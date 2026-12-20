@@ -2,6 +2,26 @@
 #include "../../../src/game/jkx/entity/LimbMotion.h"
 #include "../../../src/game/jkx/sp/entity/ObjectImpact.h"
 
+static_assert( jkx::ObjectImpactContact( 0.0f, true ) && !jkx::ObjectImpactContact( 0.0f, false ) );
+static_assert( jkx::ObjectImpactContact( 0.5f, false ) && !jkx::ObjectImpactContact( 1.0f, true ) );
+static_assert( jkx::ObjectImpactVerticalSpeed( -300.0f, 800.0f ) == -500.0f );
+static_assert( jkx::ObjectImpactVerticalSpeed( 300.0f, -800.0f ) == 500.0f );
+
+static constexpr int BombContactDamage( float speed, bool fragile, bool water ) {
+	const float magnitude = jkx::ObjectMagnitude( speed, 0.0f, fragile );
+	const float force	  = jkx::ImpactForce( jkx::gameVariant_t::JK3SP, magnitude, 1.0f, water );
+	return jkx::ObjectImpactDamage( force, false, false );
+}
+
+// No extra direct damage from the ordinary bomb drop. A boosted trDelta
+// can reach the threshold against a thin brush at half the usual speed.
+static_assert( BombContactDamage( 500.0f, true, false ) == 0 );
+static_assert( BombContactDamage( 2499.0f, true, false ) == 0 );
+static_assert( BombContactDamage( 2500.0f, true, false ) == 2 );
+static_assert( BombContactDamage( 2500.0f, false, false ) == 0 );
+static_assert( BombContactDamage( 5000.0f, false, false ) == 2 );
+static_assert( BombContactDamage( 5000.0f, false, true ) == 0 );
+
 static constexpr bool CheckObjectImpactCues( ) {
 	using variant_t						   = jkx::gameVariant_t;
 	constexpr jkx::objectImpactCue_t hurt  = jkx::ObjectImpactCue( variant_t::JK2SP, 0.5f, true, true, 101 );

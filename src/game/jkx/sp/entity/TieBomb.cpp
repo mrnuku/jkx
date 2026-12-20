@@ -3,6 +3,7 @@
 #include "../../entity/ObjectMotion.h"
 #include "../../entity/Push.h"
 #include "FlybyAttackPolicy.h"
+#include "ObjectImpact.h"
 #include "TieBomb.h"
 
 static const idEventDef EV_RunTieBomb( "<runTieBomb>", "d" );
@@ -101,14 +102,34 @@ void jkxTieBomb::Event_RunObject( int deadline ) {
 	if ( trace.fraction > 0.0f ) {
 		body.SetOrigin( trace.endpos );
 	}
-	jkxPush::MoverTouchPushTriggers( *this, start );
+	if ( jkxPush::MoverTouchPushTriggers( *this, start ) ) {
+		// trigger_push_touch overwrites trDelta and rebases the trajectory
+		// before G_RunObject resolves this same sweep's contact.
+		trBase = body.GetOrigin( );
+		trTime = deadline;
+	}
 	BecomeInactive( TH_PHYSICS );
 	UpdateVisuals( );
 	if ( jkx::TieBombTouch( trace.fraction, exploded ) ) {
 		// G_RunObject plays the generic impact only if the sweep advanced.
 		// A start-solid bomb still reaches its own explosive touch callback.
-		if ( body.GetOrigin( ) != start ) {
-			jkx::ObjectImpact( *this, trace, body.GetLinearVelocity( ) );
+		const int number = trace.c.entityNum;
+		idEntity *other	 = number >= 0 && number < ENTITYNUM_NONE ? gameLocal.entities[ number ] : NULL;
+		if ( jkx::ObjectImpactContact( trace.fraction, other && other->fl.takedamage ) ) {
+			// A zero-mass G_CreateObject normally travels too slowly to
+			// inflict impact damage. A push trigger can change that, and
+			// the damage uses trDelta, not the gravity-advanced sweep speed.
+			const idVec3 delta = body.GetLinearVelocity( );
+			if ( body.GetOrigin( ) != start ) {
+				jkx::ObjectImpact( *this, trace, delta );
+			}
+			if ( other ) {
+				idEntityPtr<jkxTieBomb> self( this );
+				jkx::DoObjectImpact( *this, *other, delta, false );
+				if ( !self.GetEntity( ) ) {
+					return;
+				}
+			}
 		}
 		TouchTieBomb( trace );
 		return;

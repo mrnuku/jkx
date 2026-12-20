@@ -239,17 +239,20 @@ void jkxThrownModel::Think( ) {
 }
 
 void jkxThrownModel::DoImpact( idEntity &other ) {
-	const jkx::gameVariant_t variant  = jkx::GameVariant( GetGameTitle( ), false );
+	jkx::DoObjectImpact( *this, other, impactVelocity, impactHurt );
+}
+
+void jkx::DoObjectImpact( idEntity &object, idEntity &other, const idVec3 &trajectory, bool damageSelf ) {
+	const jkx::gameVariant_t variant  = jkx::GameVariant( object.GetGameTitle( ), false );
 	const bool				 brush	  = other.spawnArgs.GetBool( "breakable" ) && !other.IsType( jkxThrownModel::Type );
 	const int				 material = other.spawnArgs.GetInt( "q3_material" );
 	const bool				 glass	  = other.spawnArgs.GetBool( "breakable_glass" ) || material == 1;
 	const bool				 grate	  = other.spawnArgs.GetBool( "breakable_grate" ) || material == 12;
 	const int				 flags	  = brush ? other.spawnArgs.GetInt( "q3_spawnflags" ) : 0;
 	const bool	fragile = jkx::EasyBreakBrush( variant, glass || material == 6, grate, flags, other.health );
-	const float mass	= spawnArgs.GetFloat( "mass" );
-	// Raven's non-client trajectory uses a quarter-second gravity bias.
-	idVec3 velocity = impactVelocity;
-	velocity.z -= 0.25f * g_gravity.GetFloat( );
+	const float				 mass	  = object.spawnArgs.GetFloat( "mass" );
+	idVec3					 velocity = trajectory;
+	velocity.z						  = ObjectImpactVerticalSpeed( trajectory.z, g_gravity.GetFloat( ) );
 	const float magnitude	 = jkx::ObjectMagnitude( velocity.Length( ), mass, fragile );
 	float		force		 = 0.0f;
 	const bool	architecture = !glass && brush;
@@ -261,22 +264,22 @@ void jkxThrownModel::DoImpact( idEntity &other ) {
 		if ( toward == vec3_origin ) {
 			toward = direction;
 		} else {
-			toward -= physicsObj.GetOrigin( );
+			toward -= object.GetPhysics( )->GetOrigin( );
 			toward.Normalize( );
 		}
 		const idVec3 top = other.GetPhysics( )->GetAbsBounds( )[ 1 ];
 		const bool	 water =
-			( gameLocal.Contents( this, top, NULL, mat3_identity, MASK_WATER, &other ) & MASK_WATER ) != 0;
+			( gameLocal.Contents( &object, top, NULL, mat3_identity, MASK_WATER, &other ) & MASK_WATER ) != 0;
 		force = jkx::ImpactForce( variant, magnitude, direction * toward, water );
 		idEntityPtr<idEntity> puller;
-		puller.SetSpawnId( spawnArgs.GetInt( "forcePuller" ) );
+		puller.SetSpawnId( object.spawnArgs.GetInt( "forcePuller" ) );
 		const bool recent =
-			puller.GetEntity( ) == &other && spawnArgs.GetInt( "forcePushTime" ) > gameLocal.time - 1000;
+			puller.GetEntity( ) == &other && object.spawnArgs.GetInt( "forcePushTime" ) > gameLocal.time - 1000;
 		const int harm = jkx::ObjectImpactDamage( force, other.IsType( idPlayer::Type ), recent );
 		if ( harm > 0 && other.fl.takedamage ) {
-			idEntityPtr<jkxThrownModel> self( this );
+			idEntityPtr<idEntity>		self( &object );
 			idEntityPtr<idEntity>		victim( &other );
-			other.Damage( this, this, velocity, "damage_impact", float( harm ), INVALID_JOINT );
+			other.Damage( &object, &object, velocity, "damage_impact", float( harm ), INVALID_JOINT );
 			if ( !self.GetEntity( ) ) {
 				return;
 			}
@@ -288,10 +291,10 @@ void jkxThrownModel::DoImpact( idEntity &other ) {
 			}
 		}
 	}
-	if ( impactHurt && fl.takedamage && !spawnArgs.GetBool( "no_impact_damage" ) ) {
-		const int injury = jkx::ObjectImpactInjury( variant, magnitude, health, force, architecture );
+	if ( damageSelf && object.fl.takedamage && !object.spawnArgs.GetBool( "no_impact_damage" ) ) {
+		const int injury = jkx::ObjectImpactInjury( variant, magnitude, object.health, force, architecture );
 		if ( injury > 0 ) {
-			Damage( NULL, NULL, vec3_origin, "damage_impact", float( injury ), INVALID_JOINT );
+			object.Damage( NULL, NULL, vec3_origin, "damage_impact", float( injury ), INVALID_JOINT );
 		}
 	}
 }

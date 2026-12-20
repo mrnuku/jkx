@@ -3,6 +3,18 @@
 #include "../../movement/Impact.h"
 
 namespace jkx {
+constexpr bool ObjectImpactContact( float fraction, bool damageable ) {
+	// A sweep starting solid can damage its target even when it didn't
+	// advance far enough for G_RunObject to play the impact cue.
+	return fraction >= 0.0f && fraction < 1.0f && ( fraction || damageable );
+}
+
+constexpr float ObjectImpactVerticalSpeed( float delta, float gravity ) {
+	// G_GetMassAndVelocityForEnt biases trDelta by a quarter second,
+	// independent of the time the object has spent in flight.
+	return delta - 0.25f * gravity;
+}
+
 struct objectImpactCue_t {
 	bool hit;
 	bool hurt;
@@ -14,8 +26,8 @@ struct objectImpactCue_t {
 constexpr objectImpactCue_t ObjectImpactCue( gameVariant_t variant, float fraction, bool moved, bool damageable,
 											 float mass ) {
 	const bool academy = variant == gameVariant_t::JK3SP;
-	const bool hit = ( academy || variant == gameVariant_t::JK2SP ) && moved && fraction >= 0.0f && fraction < 1.0f &&
-					 ( fraction || damageable );
+	const bool hit =
+		( academy || variant == gameVariant_t::JK2SP ) && moved && ObjectImpactContact( fraction, damageable );
 	return { hit, hit && !academy && damageable, hit && academy && mass > 100.0f, hit && academy && damageable,
 			 hit && academy && !damageable };
 }

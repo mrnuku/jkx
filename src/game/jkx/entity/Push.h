@@ -12,12 +12,13 @@ public:
 
 	static void CampaignLaunch( idActor &actor, bool resetJumpStart );
 	static bool MassiveMissile( const idEntity &missile );
-	static void MoverTouchPushTriggers( idEntity &mover, const idVec3 &oldOrigin );
+	static bool MoverTouchPushTriggers( idEntity &mover, const idVec3 &oldOrigin );
 
 private:
 	bool Brush( ) const;
 	void AimAtTarget( );
 	void CheckClear( );
+	bool ApplyTouch( idEntity *other );
 	void Event_Touch( idEntity *other, trace_t *trace );
 	void Event_Activate( idEntity *activator );
 
