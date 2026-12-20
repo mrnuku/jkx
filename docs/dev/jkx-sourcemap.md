@@ -386,16 +386,16 @@ Each active target counts once per participating variant. The same-mode column c
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 339 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 240 share every mapped decision, 53 mix common and narrower decisions, and 46 have no confirmed four-way decision.
+Of 334 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 234 share every mapped decision, 54 mix common and narrower decisions, and 46 have no confirmed four-way decision.
 
-Of 715 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 630, some decisions in 57 and no confirmed decision in 28. These figures include decisions also used in multiplayer.
+Of 714 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 629, some decisions in 57 and no confirmed decision in 28. These figures include decisions also used in multiplayer.
 
 Of 436 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 372, some decisions in 28 and no confirmed decision in 36. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 339 | 0 |
-| SP | 715 | 0 |
+| Common | 334 | 0 |
+| SP | 714 | 0 |
 | MP | 436 | 0 |
 | JK2 | 3 | 0 |
 | JK3 | 23 | 0 |
@@ -408,11 +408,11 @@ Of 436 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 ## Semantic blocks
 
-1924 explicit mappings · 1801 whole function · 123 partial function · 273 common · 806 specialized.
+1924 explicit mappings · 1803 whole function · 121 partial function · 273 common · 806 specialized.
 
 10,131 indexed symbols · 114,545 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-2014 unchanged | 1540 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+2030 unchanged | 1524 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

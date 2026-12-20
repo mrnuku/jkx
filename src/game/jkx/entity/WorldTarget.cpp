@@ -1,6 +1,6 @@
 #include "../../Game_local.h"
 #include "WorldTarget.h"
-#include "TargetPolicy.h"
+#include "TargetPolicy.inl"
 #include "../mp/Player.h"
 
 static const idEventDef EV_WorldTargetFire( "<jkxWorldTargetFire>", "E" );
@@ -110,36 +110,8 @@ void jkxWorldTarget::FireGroup( idEntity *activator, const char *key ) {
 	}
 }
 
-idEntity *jkxWorldTarget::PickTarget( const char *target, bool randomUse ) const {
-	// G_PickTarget chooses among the first 32 matches. target_random_use
-	// instead counts all other entities and skips the draw for a lone match.
-	// Neither filters out inactive or unusable recipients before selection.
-	if ( !target[ 0 ] ) {
-		return NULL;
-	}
-	idList<idEntity *> choices;
-	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
-		idEntity *other = gameLocal.entities[ i ];
-		if ( !other || ( randomUse && other == this ) || other->GetInstance( ) != GetInstance( ) ||
-			 idStr::Icmp( target, other->spawnArgs.GetString( "source_targetname" ) ) ) {
-			continue;
-		}
-		choices.Append( other );
-		if ( !randomUse && choices.Num( ) == jkx::MAX_TARGET_CHOICES ) {
-			break;
-		}
-	}
-	if ( !choices.Num( ) ) {
-		if ( !randomUse ) {
-			gameLocal.Warning( "G_PickTarget: target %s not found", target );
-		}
-		return NULL;
-	}
-	return choices[ randomUse && choices.Num( ) == 1 ? 0 : gameLocal.random.RandomInt( choices.Num( ) ) ];
-}
-
 void jkxWorldTarget::FireRandom( idEntity *activator, bool randomUse ) {
-	idEntity *choice = PickTarget( spawnArgs.GetString( "source_target" ), randomUse );
+	idEntity *choice = jkx::PickTarget( *this, spawnArgs.GetString( "source_target" ), randomUse );
 	if ( !choice || choice == this || choice->IsUseInactive( ) ) {
 		return;
 	}
