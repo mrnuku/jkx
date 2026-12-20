@@ -3814,3 +3814,11 @@ Keep the Byss integration partial. Check the production sound imports and six fl
 ### W8 security camera ownership
 
 The SP camera implementation moved intact from jk2sp/camera to sp/camera. The Outcast gate is still in effect at this structural checkpoint. The two campaign versions of camera_aim in g_misc.cpp both track a moving aim target and gate the movement loop on changing angles. Multiplayer uses the separate portal implementation. The move preserves saved class names, event registration and prior review history.
+
+### W8 security receivers
+
+The installed Academy SP maps have 19 misc_camera receivers. Ten point at func_train, seven at info_notnull and two at info_null. They occur in t1_fatal, t1_sour, t2_dpred, t2_rancor, t3_hevil and taspir1. The native exporter retains live aliases, folds static points into aim_origin and binds the head, raised base and motion loop per scene. Academy includes both impcam MD3s and cameramove_lp2.wav. The two optional camera_on and camera_off clips were absent. No substitute was added.
+
+Both SP games use [Aim](../../src/game/jkx/sp/camera/SecurityViewCamera.cpp "jkxSecurityViewCamera::Aim") every 100 ms. Wrap the scaled angular velocity before applying the timed stop and compare consecutive directions against 0.01 squared for movement audio. The player's actual command is sampled before masking. The same owner now handles timed cycling, input exit and target dispatch. See [mission evidence](jkx-mission-source-inventory.md#mission-security-view). MP has no SP security receiver. The machinery exporter leaves the existing spotlight, beacon, welder and cannon paths separate.
+
+Release and fresh diagnostics passed. Four-variant native conversion checks cover fixed aims, default and custom waits, links and both models. Native decision checks cover use on the deadline and one tick later, movement precedence, jump and Outcast block exit. Archive, material, saber sweep, combat policy, MP options and renderer contracts passed. W9 should check a moving train and private view restoration during a cycle. The destruction spark binding and screen overlays remain presentation dependencies.
