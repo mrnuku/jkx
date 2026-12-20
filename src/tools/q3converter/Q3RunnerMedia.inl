@@ -5,6 +5,7 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 	enum graph_t {
 		PARTICLES,
 		TRACE_BEAM,
+		ELECTRICITY,
 		DOME,
 		SHIELD,
 		EXPLOSION,
@@ -56,7 +57,8 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 												{ "env/water_mist", PARTICLES, true, true, true },
 												{ "env/coolant", PARTICLES, true, false, true },
 												{ "env/green_shot_spray", SHOT_SPRAY, true, false, true },
-												{ "env/red_shot_spray", SHOT_SPRAY, true, false, true } };
+												{ "env/red_shot_spray", SHOT_SPRAY, true, false, true },
+												{ "env/electricity", ELECTRICITY, true, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -118,6 +120,9 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 				case SHOT_SPRAY:
 					ok = ExportRunnerSpray( assets, root, entry.path, choices, work, output, owned );
 					break;
+				case ELECTRICITY:
+					ok = ExportRunnerElectricity( assets, root, multiplayer, work, output, owned );
+					break;
 				case TRACE_BEAM:
 					ok = ExportRunnerBeam( assets, root, work, output, owned );
 					break;
@@ -138,7 +143,7 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 		}
 		mapVolumeCue_t cue	 = { };
 		const idStr	   name	 = "effects/" + root + ( entry.graph == ION_EXPLOSION ? "_explode" : "" );
-		const bool	   trace = entry.graph == TRACE_BEAM;
+		const bool	   trace = entry.graph == TRACE_BEAM || entry.graph == ELECTRICITY;
 		if ( cues.Num( ) + 1 + ( choices > 1 ) + trace > 16384 || name.Length( ) >= int( sizeof( cue.shader ) ) ) {
 			return false;
 		}
