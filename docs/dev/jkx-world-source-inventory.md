@@ -3102,3 +3102,17 @@ The Academy MP mission owner still needs a server script entry point. The campai
 | SpotWouldTelefrag2 | Move or solidify after a blocker leaves, then cancel during the retry. |
 
 No supported MP map has a target_kill or target_escapetrig placement in the inspected archives. Keep the existing telefrag path and the separate mode dependency. No callback or live credit follows from these counts.
+
+### Campaign use response routing
+
+W1 closes the campaign TryUse receiver branch left open by 931dac4b5. In both 85f5846 and d71d53e g_utils.cpp, a direct use of an eligible ally or neutral NPC can elicit a reply independently of a button activation. [CampaignUse](../../src/game/Player.cpp "idPlayer::CampaignUse") distinguishes that reply from a player-usable script or dedicated Gonk transfer. Bare native AI activation can acquire an enemy and is inappropriate for the fallback. See [NPC responses](jkx-npc-source-inventory.md#campaign-use-responses) for actor eligibility and available media.
+
+At W9 exercise jkx_npc_use.py with jkx_campaign_lean.py on Pit. Check the first response, a debounced repeat, an explicit use script and the absence of a button pose for the non-usable ally. This maps the caller separately from the remaining NPC audio dependencies.
+
+W1 dependencies still requiring later owners include NPC grant eligibility in W2 and A1, Academy MP supply and class receivers in W5 and A7, vehicle boarding in the MP vehicle owner, and the [Academy MP script and mode gates](#academy-multiplayer-target-notices). For each pickup check a rejected request, one accepted grant, then a second use. For vehicles check an occupied seat, successful boarding and exit. No SP state may be introduced into MP to satisfy these checks.
+
+### W1 activation batch checkpoint
+
+The register now records 73 of 82 W1 outcomes implemented, five partial and four missing. JK2SP and JK3SP each have 23 of 24, JK2MP 14 of 14 and JK3MP 13 of 20. Both campaign gaps concern NPC or exceptional item grants. The seven Academy MP gaps are escape mode, three scripted setters or placement paths, two BSET_USE callbacks and specialized use receivers. See the dependency checks above.
+
+LLVM 23.1.7 Release compilation included the module, client, dedicated server and native fixtures. Native BSP, 12 archive tests, materials, combat policy and saber sweep fixtures passed, including the trigger and response assertions. Fresh diagnostics for the changed translation units reported no errors. The affected block checks and compact dashboard were refreshed. Full register validation and staged Vulkan runs remain scheduled for W9. These counts describe implementation only.

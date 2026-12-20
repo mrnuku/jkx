@@ -9360,10 +9360,10 @@ static bool ValidUseTargetSP( idEntity *target ) {
 		return false;
 	}
 	if ( target->IsType( idAI::Type ) ) {
-		// Native AI activation can mean acquiring an enemy. Only NPCs with a
-		// converted use callback or a dedicated handler expose Raven's USE.
+		// The NPC branch below owns ordinary reactions. Never send a bare
+		// activation to a native AI, which can mean acquiring an enemy.
 		return target->health > 0 && !target->IsHidden( ) && target->spawnArgs.GetBool( "actor_player_usable" ) &&
-			   ( target->spawnArgs.GetBool( "actor_native_use" ) ||
+			   ( target->IsType( jkxNPC::Type ) || target->spawnArgs.GetBool( "actor_native_use" ) ||
 				 *target->spawnArgs.GetString( "actor_use_function" ) );
 	}
 	return target->fl.usable;
@@ -9436,6 +9436,15 @@ static idEntity *CampaignUseTarget( idPlayer *player ) {
 	if ( control ) {
 		hit = control;
 	}
+	if ( hit && hit->IsType( jkxNPC::Type ) && hit->health > 0 && !hit->IsHidden( ) && !ValidUseTargetSP( hit ) &&
+		 !hit->spawnArgs.GetBool( "no_response" ) ) {
+		// TryUse allows an ally in combat to answer without a usable flag.
+		// This is not a button press and must not invoke BSET_USE.
+		jkxNPC *actor = static_cast<jkxNPC *>( hit );
+		if ( actor->team == player->team || actor->team == AITEAM_NEUTRAL ) {
+			return hit;
+		}
+	}
 	return ValidUseTargetSP( hit ) ? hit : NULL;
 }
 
@@ -9462,6 +9471,22 @@ bool idPlayer::CampaignUse( ) {
 			if ( !target || ( target->spawnArgs.GetBool( "floor_station" ) &&
 							  ( GuiActive( ) || privateCameraView || gameLocal.GetCamera( ) ) ) ) {
 				return false;
+			}
+			if ( target->IsType( jkxNPC::Type ) ) {
+				jkxNPC *actor = static_cast<jkxNPC *>( target );
+				if ( !ValidUseTargetSP( actor ) ) {
+					actor->UseResponse( this, false );
+					return true;
+				}
+				if ( !actor->spawnArgs.GetBool( "actor_native_use" ) ) {
+					StartUsePose( );
+					const bool scripted = *actor->spawnArgs.GetString( "actor_use_function" ) != '\0';
+					if ( scripted || !actor->GetEnemy( ) ) {
+						actor->UseResponse( this, scripted );
+					}
+					ClearFocus( );
+					return true;
+				}
 			}
 			if ( !UsesCampaignSeat( target ) ) {
 				StartUsePose( );
