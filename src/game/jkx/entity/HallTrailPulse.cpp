@@ -1,30 +1,27 @@
 #include "../../Game_local.h"
-#include "../../../framework/GameDirPolicy.h"
-#include "../../Projectile.h"
-#include "../../vehicle/VehicleStatic.h"
 #include "HallTrailPulse.h"
 
 static const idEventDef EV_HallTrailTick( "<jkxHallTrailTick>", NULL );
-
 
 CLASS_DECLARATION( idEntity, jkxHallTrailPulse )
 EVENT( EV_HallTrailTick, jkxHallTrailPulse::Event_Tick )
 END_CLASS
 
 void jkxHallTrailPulse::Start( idEntity *source, const idVec3 &origin, const idVec3 &heading ) {
-	// Raven fx_explosion_trail_use sends a moving effect source down the path.
+	// Raven's source is a travelling effect, not a conventional missile.
 	// Its successive samples cause damage even without a missile impact.
-	emitter	  = source;
+	emitter = source;
+	InheritGameTitle( source );
 	start	  = origin;
 	previous  = origin;
 	direction = heading;
 	startTime = gameLocal.time;
 	SetOrigin( origin );
+	if ( direction != vec3_origin ) {
+		SetAxis( direction.ToMat3( ) );
+	}
+	StartSound( "snd_move", SND_CHANNEL_BODY, SSF_LOOPING, false, NULL );
 	PostEventMS( &EV_HallTrailTick, nextSample );
-}
-
-bool jkxHallTrailPulse::BelongsTo( const idEntity *source ) const {
-	return emitter.GetEntity( ) == source;
 }
 
 void jkxHallTrailPulse::Save( idSaveGame *savefile ) const {
@@ -47,51 +44,50 @@ void jkxHallTrailPulse::Restore( idRestoreGame *savefile ) {
 }
 
 void jkxHallTrailPulse::DamageAt( const idVec3 &position ) {
-	constexpr float radius = 128.0f;
-	idEntity	   *found[ MAX_GENTITIES ];
-	const int		count =
-		gameLocal.EntitiesTouchingBounds( this, idBounds( position ).Expand( radius ), MASK_ALL, found, MAX_GENTITIES );
-	idStaticList<idEntityPtr<idEntity>, MAX_GENTITIES> victims;
-	for ( int i = 0; i < count; ++i ) {
-		idEntity *victim = found[ i ];
-		if ( victim != NULL && victim != this && victim->CanTakeDamage( ) &&
-			 victim->GetPhysics( )->GetContents( ) != 0 ) {
-			*victims.Alloc( ) = victim;
+	// The pulse owns both blast credits. Only the shot trace ignores its source.
+	gameLocal.ExplosionDamage( *this, this, this, "damage_post_hall_trail", position );
+}
+
+void jkxHallTrailPulse::Impact( const trace_t &hit ) {
+	SetOrigin( hit.endpos );
+	const bool noImpact = hit.c.material && ( hit.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT );
+	const int  damage	= spawnArgs.GetInt( "impact_damage" );
+	const int  radius	= spawnArgs.GetInt( "impact_radius" );
+	if ( jkx::TrailBlast( noImpact, damage, radius ) ) {
+		spawnArgs.SetInt( "splashDamage", damage );
+		spawnArgs.SetInt( "splashRadius", Max( 1, radius ) );
+		idEntityPtr<jkxHallTrailPulse> self( this );
+		DamageAt( hit.endpos );
+		if ( !self.GetEntity( ) ) {
+			return;
 		}
 	}
-	idEntityPtr<jkxHallTrailPulse> self( this );
-	for ( int i = 0; i < victims.Num( ); ++i ) {
-		idEntity *victim = victims[ i ].GetEntity( );
-		if ( victim == NULL ) {
-			continue;
-		}
-		idVec3	  push;
-		const int damage = gameLocal.RadiusDamagePoints( position, this, *victim, radius, 128, push );
-		if ( damage > 0 ) {
-			// The travelling pulse owns damage attribution. The map emitter only owns the travel trace.
-			victim->Damage( gameLocal.world, this, push, "damage_post_hall_trail", float( damage ), INVALID_JOINT );
-			if ( self.GetEntity( ) == NULL ) {
-				return;
-			}
-		}
+	if ( *spawnArgs.GetString( "fx_trail_impact" ) ) {
+		const idMat3 axis = hit.c.normal != vec3_origin ? hit.c.normal.ToMat3( ) : mat3_identity;
+		gameLocal.PlayEffect( spawnArgs, "fx_trail_impact", hit.endpos, axis );
 	}
+	StopSound( SND_CHANNEL_BODY, false );
+	StartSound( "snd_end", SND_CHANNEL_BODY, 0, false, NULL );
+	PostEventMS( &EV_Remove, 0 );
 }
 
 void jkxHallTrailPulse::Event_Tick( ) {
-	static const int interval	   = 50;
-	static const int traceMask	   = MASK_SHOT_BOUNDINGBOX | CONTENTS_CORPSE | CONTENTS_PROJECTILECLIP;
-	static const int maxTravelTime = 51200;
-	const int		 elapsed	   = gameLocal.time - startTime;
+	constexpr int traceMask = MASK_SHOT_BOUNDINGBOX | CONTENTS_CORPSE | CONTENTS_PROJECTILECLIP;
+	const int	  elapsed	= gameLocal.time - startTime;
+	const int	  flags		= spawnArgs.GetInt( "spawnflags" );
+	const idVec3  velocity	= direction * spawnArgs.GetFloat( "speed", "350" );
 	for ( int catchup = 0; catchup < 16 && nextSample <= elapsed; ++catchup ) {
-		if ( nextSample > maxTravelTime ) {
-			gameLocal.Warning( "JKX hall trail escaped without a shot-mask collision" );
-			PostEventMS( &EV_Remove, 0 );
-			return;
-		}
-		const idVec3 position = start + direction * ( float( nextSample ) * 0.35f );
-		trace_t		 hit;
+		const float seconds	 = MS2SEC( nextSample );
+		idVec3		position = start + velocity * seconds;
+		position.z -= jkx::TrailDrop( flags, -gameLocal.GetGravity( ).z, seconds );
+		// Sweep between Q4 samples so thin walls cannot leak a blast.
+		trace_t hit;
 		gameLocal.TracePoint( this, hit, previous, position, traceMask, emitter.GetEntity( ) );
 		if ( hit.fraction < 1.0f ) {
+			Impact( hit );
+			return;
+		}
+		if ( !gameLocal.GetWorldBounds( this ).ContainsPoint( position ) ) {
 			PostEventMS( &EV_Remove, 0 );
 			return;
 		}
@@ -99,14 +95,14 @@ void jkxHallTrailPulse::Event_Tick( ) {
 		SetOrigin( position );
 		idEntityPtr<jkxHallTrailPulse> self( this );
 		DamageAt( position );
-		if ( self.GetEntity( ) == NULL ) {
+		if ( !self.GetEntity( ) ) {
 			return;
 		}
-		if ( spawnArgs.GetString( "fx_trail_pulse" )[ 0 ] != '\0' ) {
-			// Keep particles at this sample after the moving emitter reaches its next tick or hits a wall.
-			gameLocal.PlayEffect( spawnArgs, "fx_trail_pulse", position, direction.ToMat3( ) );
+		if ( *spawnArgs.GetString( "fx_trail_pulse" ) ) {
+			// Leave each effect at its own sample after the emitter advances.
+			gameLocal.PlayEffect( spawnArgs, "fx_trail_pulse", position, GetPhysics( )->GetAxis( ) );
 		}
-		nextSample += interval;
+		nextSample += jkx::TRAIL_PULSE_INTERVAL;
 	}
 	PostEventMS( &EV_HallTrailTick, Max( 1, nextSample - elapsed ) );
 }

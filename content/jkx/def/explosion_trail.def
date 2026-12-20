@@ -1,0 +1,12 @@
+entityDef explosion_trail {
+	"spawnclass" "jkxHallTrail"
+	"noclipmodel" "1"
+	"speed" "350"
+	"damage" "128"
+	"radius" "128"
+}
+
+entityDef explosion_trail_pulse {
+	"spawnclass" "jkxHallTrailPulse"
+	"noclipmodel" "1"
+}

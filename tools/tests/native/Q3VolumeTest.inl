@@ -38,7 +38,12 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname target_play_music music kor_lite targetname music1 }\n"
 		"{ classname target_speaker noise *death3.wav spawnflags 4 }\n"
 		"{ classname target_laser angle 37 dmg 27 target eye targetname aim spawnflags 1 }\n"
-		"{ classname misc_camera targetname eye origin \"18 19 20\" }\n";
+		"{ classname misc_camera targetname eye origin \"18 19 20\" }\n"
+		"{ classname fx_target_beam target eye dmg 100 duration -1 spawnflags 16 }\n"
+		"{ classname fx_target_beam target fixed damage 25 wait 3 random 1 }\n"
+		"{ classname info_null targetname fixed origin \"20 21 22\" }\n"
+		"{ classname fx_explosion_trail targetname blaze target fixed soundSet fireburst radius 64 splashDamage 27 }\n"
+		"{ classname fx_explosion_trail soundSet unnamed }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -170,6 +175,17 @@ static void TestMapVolumes( fixture_t &fixture ) {
 				   strstr( map, "\"dmg\" \"27\"" ) && strstr( map, "\"source_angles\" \"0 37 0\"" ) &&
 				   ( strstr( map, "\"laser_aim\" \"18 19 20\"" ) != NULL ) == !mp,
 			   "laser angle, damage or campaign camera destination lost" );
+		Check( ( strstr( map, "\"classname\" \"target_beam\"" ) != NULL ) == !mp &&
+				   ( strstr( map, "\"beam_endpoint\" \"20 21 22\"" ) != NULL ) == !mp &&
+				   ( strstr( map, "\"damage\" \"25\"" ) != NULL ) == !mp && !strstr( map, "\"damage\" \"100\"" ) &&
+				   ( strstr( map, "\"speed\" \"-1\"" ) != NULL ) == !mp,
+			   "campaign beam endpoint, duration or explicit damage changed" );
+		Check( ( strstr( map, "\"classname\" \"explosion_trail\"" ) != NULL ) == !mp &&
+				   ( strstr( map, "\"trail_aim\" \"20 21 22\"" ) != NULL ) == !mp &&
+				   ( strstr( map, "\"source_soundset\" \"fireburst\"" ) != NULL ) == !mp &&
+				   !strstr( map, "\"source_soundset\" \"unnamed\"" ) &&
+				   ( strstr( map, "\"splashDamage\" \"27\"" ) != NULL ) == !mp,
+			   "campaign trail lost its aim, eligibility or separate impact damage" );
 		const char *jump = strstr( map, "\"name\" \"q3_destination_8\"" );
 		Check( strstr( map, "\"classname\" \"world_push\"" ) && strstr( map, "\"classname\" \"target_push\"" ) &&
 				   strstr( map, "\"source_angles\" \"0 -1 0\"" ) && strstr( map, "\"wait\" \"-1\"" ) &&

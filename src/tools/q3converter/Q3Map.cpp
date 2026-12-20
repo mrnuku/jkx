@@ -2042,6 +2042,81 @@ static bool WriteLaser( mapWriter_t &out, const mapSettings_t &settings, int i, 
 		   out.Text( "}\n" );
 }
 
+static bool WriteCampaignEmitter( mapWriter_t &out, const mapSettings_t &settings, int i, const char *type ) {
+	const entityView_t &entities	= *settings.entities;
+	float				origin[ 3 ] = { };
+	int					flags;
+	bool				found;
+	if ( !entities.Vector( i, "origin", origin, found ) || !ShooterFlags( entities, i, flags ) ) {
+		return false;
+	}
+	out.Text( "{\n\"classname\" \"" );
+	out.Text( type );
+	out.Text( "\"\n\"name\" \"q3_" );
+	out.Text( type );
+	out.Text( "_" );
+	out.Integer( i );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( i );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", origin );
+	return WriteTargetString( out, entities, i, "classname", "source_classname" ) &&
+		   WriteTargetString( out, entities, i, "target", "source_target" ) &&
+		   WriteTargetString( out, entities, i, "targetname", "source_targetname" ) &&
+		   WriteTargetString( out, entities, i, "script_targetname", "source_script_targetname" ) &&
+		   WriteTargetString( out, entities, i, "spawnflags", "spawnflags" ) &&
+		   WriteTargetString( out, entities, i, "damage", "damage" ) && out.SkillExclusions( flags >> 8 );
+}
+
+static bool WriteTargetBeam( mapWriter_t &out, const mapSettings_t &settings, int i, uint64_t &work ) {
+	for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
+		const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
+		if ( runner.sourceEntity == i && runner.fixedBeam ) {
+			// Keep the prepared material and moving train alias on legacy exports.
+			return true;
+		}
+	}
+	const entityView_t &entities = *settings.entities;
+	// SP_fx_target_beam reads damage again with default zero, overriding
+	// the generic dmg field. duration aliases speed in the spawn table.
+	return WriteCampaignEmitter( out, settings, i, "target_beam" ) &&
+		   WritePointAim( out, entities, i, "info_null", "beam_endpoint", work ) &&
+		   WriteTargetString( out, entities, i, "wait", "wait" ) &&
+		   WriteTargetString( out, entities, i, "random", "random" ) &&
+		   WriteTargetString( out, entities, i, entities.Find( i, "duration" ) ? "duration" : "speed", "speed" ) &&
+		   WriteTargetString( out, entities, i, "fxFile", "source_fx" ) &&
+		   WriteTargetString( out, entities, i, "fxFile2", "source_impact" ) && out.Text( "}\n" );
+}
+
+static bool WriteExplosionTrail( mapWriter_t &out, const mapSettings_t &settings, int i, uint64_t &work ) {
+	const entityView_t &entities = *settings.entities;
+	if ( !entities.Find( i, "targetname" ) ) {
+		return true;
+	}
+	for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
+		const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
+		if ( runner.sourceEntity == i && runner.walkwayTrail ) {
+			return true;
+		}
+	}
+	float angles[ 3 ] = { };
+	if ( !WriteCampaignEmitter( out, settings, i, "explosion_trail" ) || !SourceAngles( entities, i, angles ) ) {
+		return false;
+	}
+	out.VectorKey( "source_angles", angles );
+	static const char *const keys[] = { "speed", "radius", "splashDamage", "splashRadius" };
+	for ( const char *key : keys ) {
+		if ( !WriteTargetString( out, entities, i, key, key ) ) {
+			return false;
+		}
+	}
+	return WritePointAim( out, entities, i, "info_null", "trail_aim", work ) &&
+		   WriteTargetString( out, entities, i, "model", "source_model" ) &&
+		   WriteTargetString( out, entities, i, "soundSet", "source_soundset" ) &&
+		   WriteTargetString( out, entities, i, "fxFile", "source_fx" ) &&
+		   WriteTargetString( out, entities, i, "fxFile2", "source_impact" ) && out.Text( "}\n" );
+}
+
 static bool WriteScreenShake( mapWriter_t &out, const entityView_t &entities, int i ) {
 	float origin[ 3 ] = { };
 	bool  found;
@@ -2084,6 +2159,18 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 		if ( target && ( !settings.multiplayerArena || settings.academyScene ) &&
 			 entities.Equal( *target, "target_play_music" ) ) {
 			if ( !WriteTargetMusic( out, settings, i ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( target && !settings.multiplayerArena && entities.Equal( *target, "fx_target_beam" ) ) {
+			if ( !WriteTargetBeam( out, settings, i, aimWork ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( target && !settings.multiplayerArena && entities.Equal( *target, "fx_explosion_trail" ) ) {
+			if ( !WriteExplosionTrail( out, settings, i, aimWork ) ) {
 				return false;
 			}
 			continue;

@@ -1,0 +1,24 @@
+entityDef target_beam {
+	"editor_mins" "-8 -8 -8"
+	"editor_maxs" "8 8 8"
+	"editor_color" "1 0.5 0.5"
+	"spawnclass" "jkxFixedBeam"
+	"noclipmodel" "1"
+	"external_beam_target" "1"
+	"width" "0.8"
+	"shader" "jkx/laser/red"
+}
+
+entityDef damage_target_beam {
+	"damage" "1"
+	"scaleEntityDamage" "1"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
+entityDef damage_target_beam_no_knockback {
+	"inherit" "damage_target_beam"
+	"noKnockback" "1"
+	"knockback" "0"
+	"push" "0"
+}

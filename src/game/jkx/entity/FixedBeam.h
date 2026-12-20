@@ -11,6 +11,11 @@ public:
 
 private:
 	void Event_Toggle( idEntity *activator );
+	bool IsTargetBeam( ) const;
+	void LinkTargetBeam( );
+	void UseTargetBeam( idEntity *activator );
+	void ThinkTargetBeam( );
+	void FireTargetBeam( );
 
 	bool				  enabled	   = false;
 	int					  nextFire	   = 0;
