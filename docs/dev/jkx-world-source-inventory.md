@@ -3533,3 +3533,9 @@ TestEntities and Q3VolumeTest check the raw path, size and invalid-character gua
 ### W8 secret, flag and voice fixtures
 
 The LLVM 23.1.7 Release build linked jkx-game_x64.dll with SHA-256 58A67FCE326E5757D3DF698A8CC0C3CCAE00C249BA1DE6E8B1AE053ABC8444E7. The direct-run game_x64.dll in builddir/content/jkx matched. The interactive runtime was unchanged. RBSP, combat policy, saber sweep, 12 archive tests, materials and MP client options passed. The BSP fixture exercises the exact case-sensitive speaker comparison with both short and full names. These fixtures establish conversion and decision behavior. Live travel, audio playback and network delivery remain W9 checks.
+
+### W8 directed lasers
+
+All four Raven g_target paths and their OpenJK counterparts delay linking by one frame, then either follow a target or use the authored angles. The use behavior runs first in SP. The shared [laser](../../src/game/jkx/entity/Laser.cpp "jkxLaser::Event_Pulse") traces 2048 units every 100 ms and credits the activator without knockback. The original entity-number test skips slot zero even on a body hit. Native events persist the next deadline. Only the server traces in MP, with beam endpoint and visibility sent to clients.
+
+The BSP scan found cam_laser in artus_mine, hurt_gun in ns_starpad and an unconfigured laser in t1_surprise. The [writer](../../src/tools/q3converter/Q3Map.cpp "WriteLaser") keeps the camera point when no runtime camera exists. Turrets remain live targets. No scanned MP map supplies this entity. Check the four converter variants and LaserTest at the batch gate, then exercise toggle, target loss and snapshot visibility in a controlled fixture at W9.
