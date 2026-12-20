@@ -3622,3 +3622,11 @@ Release and fresh diagnostics passed. Policy checks cover link delay, cycling, w
 The retail archive audit found 47 runners on four Outcast MP maps and 309 on six Academy MP maps. Neither FFA Raven nor CTF1 uses one. Academy FFA2 has 28 damaging torches. All 225 Academy fire runners use the yavintorch_lp sound set. Its only actual cue is a looping middle sample. The native sound importer keeps empty start and stop channels empty.
 
 WriteArenaEffect keeps the Outcast fxTarget aim separate from the Academy target aim, exports target and target2 independently and preserves delays in milliseconds. Marker origins back up authored references. Academy arena entities bypass the campaign effect whitelist. Four-way RBSP map checks passed for MP-only emission, aim, cue binding, timing, damage and sky marker export. Runtime execution and individual visual declarations require separate coverage.
+
+### W8 arena runner scheduling
+
+Both Raven MP g_misc.c implementations aim once, rearm per pulse, start immediately when enabled and deliberately call the trigger twice on a one-shot. Outcast uses fxTarget for aim and target for use. It installs use before the 300 ms link, waits 100 ms and emits an unreliable effect per pulse. Academy installs use at the 400 ms link, waits 200 ms, aims at target, fires target2 and applies server-owned radius damage with flag 4. Academy portal classification tests the authored sky origin at 1050 ms. Only an activated sky runner receives a visibility exemption.
+
+Academy CG_FX receives continuous or one-shot state. The original strict comparison repeats state 10 until wrap. Independent client timing and the local sound loop survive normal snapshot updates. The new entity has 7 bits of inactive or 199 bits of active state before native delta coding. Existing player snapshots are unchanged. The native Outcast message includes the traced endpoint. OpenJK retains the title split. JKX keeps cosmetic random draws independent of server decisions.
+
+Release, resolver diagnostics, static policy checks for all variants, native map, materials, archive, saber, combat and MP option fixtures passed. Visual media and live verification are separate. W9 must check first pulse, stop, target count, torch damage, loop teardown, sky-only rendering and observer resynchronization in the staged runtime.

@@ -1,0 +1,222 @@
+#include "../../../Game_local.h"
+#include "EffectRunner.h"
+#include "EffectPolicy.h"
+
+static const idEventDef EV_EffectLink( "<jkxEffectLink>" );
+static const idEventDef EV_EffectFire( "<jkxEffectFire>" );
+static const idEventDef EV_EffectPortalify( "<jkxEffectPortalify>" );
+
+CLASS_DECLARATION( idEntity, jkxEffectRunner )
+EVENT( EV_Activate, jkxEffectRunner::Event_Activate )
+EVENT( EV_EffectLink, jkxEffectRunner::Event_Link )
+EVENT( EV_EffectFire, jkxEffectRunner::Event_Fire )
+EVENT( EV_EffectPortalify, jkxEffectRunner::Event_Portalify )
+END_CLASS
+
+void jkxEffectRunner::Spawn( ) {
+	presentationRandom.SetSeed( entityNumber );
+	const jkx::gameVariant_t		variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+	const jkx::effectRunnerPolicy_t policy	= jkx::EffectRunnerPolicy( variant );
+	if ( !policy.link || !*spawnArgs.GetString( "fxFile" ) ) {
+		if ( !gameLocal.isClient ) {
+			gameLocal.Warning( "Invalid arena fx_runner '%s' or missing fxFile", GetName( ) );
+			PostEventMS( &EV_Remove, 0 );
+		}
+		return;
+	}
+	idAngles angles = spawnArgs.GetAngles( "source_angles" );
+	if ( angles == ang_zero ) {
+		angles.pitch = -90.0f;
+	}
+	SetAxis( angles.ToMat3( ) );
+	// No draw model or physical hull. Network visibility still needs the
+	// original FX_ENT_RADIUS on the client and the authority.
+	renderEntity.bounds = idBounds( vec3_origin ).Expand( policy.radius );
+	ClearPVSAreas( );
+	if ( gameLocal.isClient ) {
+		return;
+	}
+	if ( variant == jkx::gameVariant_t::JK3MP ) {
+		if ( !spawnArgs.FindKey( "splashRadius" ) ) {
+			spawnArgs.SetInt( "splashRadius", 16 );
+		}
+		if ( !spawnArgs.FindKey( "splashDamage" ) ) {
+			spawnArgs.SetInt( "splashDamage", 5 );
+		}
+		if ( spawnArgs.FindKey( "source_skyportal" ) ) {
+			PostEventMS( &EV_EffectPortalify, 1050 );
+		}
+	}
+	// Give the other map entities time to spawn before resolving the aim.
+	nextThink = gameLocal.time + policy.link;
+	PostEventMS( &EV_EffectLink, policy.link );
+}
+
+void jkxEffectRunner::Event_Portalify( ) {
+	// G_PortalifyEntities samples once from the original sky portal, not
+	// from the player's current view or a moving camera.
+	const idVec3	  sky	  = spawnArgs.GetVector( "source_skyportal" );
+	const idVec3	  point	  = GetPhysics( )->GetOrigin( );
+	const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( sky );
+	const bool		  visible = gameLocal.pvs.InCurrentPVS( pvs, point );
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	if ( visible ) {
+		trace_t trace;
+		gameLocal.TracePoint( this, trace, sky, point, CONTENTS_SOLID, NULL );
+		if ( trace.fraction == 1.0f || trace.c.entityNum == entityNumber ) {
+			spawnArgs.SetBool( "isPortalEnt", true );
+		}
+	}
+}
+
+void jkxEffectRunner::Schedule( int deadline ) {
+	CancelEvents( &EV_EffectFire );
+	nextThink = deadline;
+	if ( deadline > 0 ) {
+		// Native events can service zero-delay requests in the same frame.
+		// G_RunThink visits even a past-due runner only once per server tick.
+		PostEventMS( &EV_EffectFire, Max( 1, deadline - gameLocal.time ) );
+	}
+}
+
+void jkxEffectRunner::Event_Link( ) {
+	const jkx::gameVariant_t		variant	 = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+	const jkx::effectRunnerPolicy_t policy	 = jkx::EffectRunnerPolicy( variant );
+	const char					   *aim		 = spawnArgs.GetString( policy.aim );
+	const char					   *fire	 = spawnArgs.GetString( policy.fire );
+	bool							found	 = false;
+	bool							receiver = false;
+	idVec3							point;
+	// G_Find chooses the first matching point, without G_PickTarget's draw.
+	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL && ( ( *aim && !found ) || ( *fire && !receiver ) ); ++i ) {
+		idEntity *other = gameLocal.entities[ i ];
+		if ( !other || other->GetInstance( ) != GetInstance( ) ) {
+			continue;
+		}
+		const char *alias = other->spawnArgs.GetString( "source_targetname" );
+		if ( !found && *aim && !idStr::Icmp( aim, alias ) ) {
+			point = other->GetPhysics( )->GetOrigin( );
+			found = true;
+		}
+		receiver |= *fire && !idStr::Icmp( fire, alias );
+	}
+	if ( *aim ) {
+		if ( found || spawnArgs.GetVector( "aim_origin", "0 0 0", point ) ) {
+			idVec3 direction = point - GetPhysics( )->GetOrigin( );
+			if ( direction.Normalize( ) > 0.0f ) {
+				SetAxis( direction.ToAngles( ).ToMat3( ) );
+			}
+		} else {
+			gameLocal.Warning( "fx_runner '%s' missing aim '%s'", GetName( ), aim );
+		}
+	}
+	if ( *fire && !receiver ) {
+		gameLocal.Warning( "fx_runner '%s' missing target '%s'", GetName( ), fire );
+	}
+	linked = true;
+	if ( !jkx::EffectStarts( spawnArgs.GetInt( "spawnflags" ) ) ) {
+		Schedule( -1 );
+		return;
+	}
+	if ( variant == jkx::gameVariant_t::JK3MP && *spawnArgs.GetString( "soundSet" ) ) {
+		loopActive = true;
+		PresentEffect( false, false );
+	}
+	Schedule( gameLocal.time + policy.first );
+}
+
+bool jkxEffectRunner::FireTargets( const char *key ) {
+	const char			 *target = spawnArgs.GetString( key );
+	idEntityPtr<idEntity> self( this );
+	if ( *target ) {
+		ActivateNamedTargets( target, GetName( ), this );
+	}
+	return self.GetEntity( ) != NULL;
+}
+
+void jkxEffectRunner::Event_Fire( ) {
+	const jkx::gameVariant_t		variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+	const jkx::effectRunnerPolicy_t policy	= jkx::EffectRunnerPolicy( variant );
+	const int						flags	= spawnArgs.GetInt( "spawnflags" );
+	const bool						academy = variant == jkx::gameVariant_t::JK3MP;
+	if ( academy ) {
+		effectState = jkx::FX_STATE_CONTINUOUS;
+	} else {
+		// Outcast sends EV_PLAY_EFFECT_ID on each server pulse. Academy
+		// publishes a persistent state with a separate clock on each client.
+		PresentEffect( false, true );
+	}
+	const int delay = spawnArgs.FindKey( "delay" ) ? spawnArgs.GetInt( "delay" ) : policy.delay;
+	// Both MP random() macros include the upper endpoint of the range.
+	const float draw = float( gameLocal.random.RandomInt( ) ) / idRandom::MAX_RAND;
+	Schedule( jkx::EffectDeadline( gameLocal.time, delay, spawnArgs.GetFloat( "random" ), draw ) );
+	if ( jkx::EffectDamage( variant, flags ) ) {
+		idEntityPtr<idEntity> self( this );
+		gameLocal.ExplosionDamage( *this, this, this, spawnArgs.GetString( "def_splash" ),
+								   GetPhysics( )->GetOrigin( ) );
+		if ( !self.GetEntity( ) ) {
+			return;
+		}
+	}
+	if ( !FireTargets( policy.fire ) || !academy || ( flags & 2 ) ) {
+		return;
+	}
+	if ( *spawnArgs.GetString( "soundSet" ) ) {
+		loopActive = true;
+	}
+	PresentEffect( false, false );
+}
+
+void jkxEffectRunner::Event_Activate( idEntity *activator ) {
+	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( gameLocal.isClient || IsUseInactive( ) || spawnArgs.GetBool( "use_disabled" ) ||
+		 !jkx::EffectUseReady( variant, *spawnArgs.GetString( "source_targetname" ) != 0, linked ) ) {
+		return;
+	}
+	// Outcast installs use at spawn. Early use replaces even the pending
+	// link callback. Academy only admits use after linking has finished.
+	CancelEvents( &EV_EffectLink );
+	const bool academy = variant == jkx::gameVariant_t::JK3MP;
+	if ( academy && spawnArgs.GetBool( "isPortalEnt" ) ) {
+		broadcast = true;
+	}
+	const bool			  sound = academy && *spawnArgs.GetString( "soundSet" );
+	idEntityPtr<idEntity> self( this );
+	if ( spawnArgs.GetInt( "spawnflags" ) & 2 ) {
+		const int shot = jkx::EffectShotState( effectState );
+		Event_Fire( );
+		if ( !self.GetEntity( ) ) {
+			return;
+		}
+		Schedule( -1 );
+		if ( academy ) {
+			effectState = shot;
+			PresentEffect( false, true );
+		}
+		// Both games fire the same group again in the ONESHOT use path,
+		// after the think callback already fired it once.
+		if ( !FireTargets( jkx::EffectRunnerPolicy( variant ).fire ) ) {
+			return;
+		}
+	} else if ( nextThink == -1 ) {
+		// Enabling fires immediately. The pulse itself schedules the repeat.
+		Event_Fire( );
+		if ( !self.GetEntity( ) ) {
+			return;
+		}
+	} else {
+		Schedule( -1 );
+		if ( academy ) {
+			effectState = jkx::FX_STATE_OFF;
+			loopActive	= false;
+			PresentEffect( true, false );
+			if ( sound && *spawnArgs.GetString( "snd_end" ) ) {
+				StartSound( "snd_end", SND_CHANNEL_ITEM, 0, true, NULL );
+			}
+		}
+		return;
+	}
+	if ( sound && *spawnArgs.GetString( "snd_start" ) ) {
+		StartSound( "snd_start", SND_CHANNEL_ITEM, 0, true, NULL );
+	}
+}

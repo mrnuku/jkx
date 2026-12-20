@@ -3,6 +3,7 @@
 #include "HullClearanceTest.inl"
 #include "PlacementTest.inl"
 #include "WallTest.inl"
+#include "EffectRunnerTest.inl"
 #include "PortalTest.inl"
 #include "FlybyAttackTest.inl"
 #include "FlybyTest.inl"

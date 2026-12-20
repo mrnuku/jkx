@@ -6,6 +6,7 @@
 #include "jkx/mp/Corpse.h"
 #include "jkx/entity/LightSwitch.h"
 #include "jkx/entity/PortalSurface.h"
+#include "jkx/mp/entity/EffectRunner.h"
 #include "jkx/weapon/SaberMoveController.h"
 #include "physics/PhysicsTelemetry.h"
 // RAVEN BEGIN
@@ -971,6 +972,11 @@ So enemy outlines stay bounded by what the player could actually see.
 ================
 */
 bool idGameLocal::SnapshotExemptFromPVS( const idEntity *ent, bool exemptAllPlayers, int exemptTeam ) const {
+	// Academy broadcasts a linked sky effect after its first use. The
+	// destination is the runner alone, never the entities that activated it.
+	if ( ent && ent->IsType( jkxEffectRunner::Type ) && static_cast<const jkxEffectRunner *>( ent )->Broadcast( ) ) {
+		return true;
+	}
 	// Academy distributes light styles as global configstrings. A switch
 	// can change lamps in rooms outside the controller's visibility set.
 	if ( ent && ent->fl.networkSync && ent->IsType( jkxLightSwitch::Type ) ) {
