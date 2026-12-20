@@ -8792,7 +8792,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   bool brushWorld = false, const idStr *bakedEntities = NULL, const arena_t *arena = NULL,
 					   const bool *terrainBlends = NULL, bool hasSceneSky = false,
 					   const idList<int> *bakedSurfaces = NULL, const idList<mapVolumeCue_t> *volumeCues = NULL,
-					   const idList<mapPortal_t> *portals = NULL, const idList<mapRemap_t> *remaps = NULL ) {
+					   const idList<mapPortal_t> *portals = NULL, const idList<mapRemap_t> *remaps = NULL,
+					   const idStr *weatherMaterials = NULL ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( brushWorld ) {
@@ -8928,6 +8929,11 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.campaignModelStem = stem;
 	settings.volumeCues		   = volumeCues;
 	settings.remaps			   = remaps;
+	if ( weatherMaterials ) {
+		for ( int i = 0; i < 4; ++i ) {
+			settings.weatherMaterials[ i ] = weatherMaterials[ i ].c_str( );
+		}
+	}
 	settings.portals		   = portals;
 	if ( campaign == NULL && idStr::Icmp( stem, "pit" ) == 0 && idStr::Icmp( outputNamespace.maps, "jk2" ) == 0 ) {
 		settings.jk2TavionDuel		 = true;
@@ -12764,6 +12770,7 @@ static bool ExportCastBindings( const char *stem, const campaignRunners_t &campa
 }
 
 #include "Q3Remap.inl"
+#include "Q3WeatherMedia.inl"
 
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
@@ -12943,6 +12950,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	campaignRunners_t		  campaign;
 	idList<mapVolumeCue_t>		   volumeCues;
 	idList<mapRemap_t>			   remaps;
+	idStr						   weatherMaterials[ 4 ];
 	if ( emitSurfaces ) {
 		emissions.SetNum( shaderCount );
 		if ( refreshMap == NULL ) {
@@ -13344,10 +13352,14 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		if ( success && modelIndex == 0 && !refreshMap &&
 			 ( emitRunners || outputNamespace.academy || !arena.longName.IsEmpty( ) || campaign.entries.Num( ) > 0 ||
 			   ( !idStr::Icmp( stem, "pit" ) && !idStr::Icmp( outputNamespace.maps, "jk2" ) ) ) ) {
-			success = ExportMapEquipment(
-				bsp, retailBase, stem, !arena.longName.IsEmpty( ), assets, volumeCues, campaign.entries,
-				baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ), remainingWork,
-				remainingOutput, owned );
+			success =
+				ExportWeatherMedia( bsp, stem, !arena.longName.IsEmpty( ), assets, weatherMaterials,
+									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
+									remainingWork, remainingOutput, owned ) &&
+				ExportMapEquipment( bsp, retailBase, stem, !arena.longName.IsEmpty( ), assets, volumeCues,
+									campaign.entries,
+									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
+									remainingWork, remainingOutput, owned );
 		}
 		if ( success && ( outputNamespace.academy || !arena.longName.IsEmpty( ) ) && modelIndex == 0 && !refreshMap ) {
 			success =
@@ -14012,14 +14024,14 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			success = false;
 		} else {
 			remainingWork -= uint64_t( owned.Num( ) );
-			success =
-				ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
-						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
-						   surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
-						   ( emitRunners || outputNamespace.academy || campaign.entries.Num( ) > 0 ) ? &campaign : NULL,
-						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
-						   triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities, isArena ? &arena : NULL,
-						   terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces, &volumeCues, &portals, &remaps );
+			success = ExportMap(
+				bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
+				remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
+				surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
+				( emitRunners || outputNamespace.academy || campaign.entries.Num( ) > 0 ) ? &campaign : NULL,
+				projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
+				triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities, isArena ? &arena : NULL,
+				terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces, &volumeCues, &portals, &remaps, weatherMaterials );
 		}
 	}
 	if ( !success ) {
