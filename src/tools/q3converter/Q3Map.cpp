@@ -1642,6 +1642,30 @@ static bool WriteRackGoods( mapWriter_t &out, const mapSettings_t &settings, con
 	return true;
 }
 
+static bool WriteBreakableCallbacks( mapWriter_t &out, const entityView_t *source, const mapScriptRunner_t &runner ) {
+	const char *keys[]		= { "function", "pain_function", "death_function" };
+	const char *callbacks[] = { runner.actorUseFunction, runner.actorPainFunction, runner.actorDeathFunction };
+	for ( int i = 0; i < 3; ++i ) {
+		if ( callbacks[ i ][ 0 ] ) {
+			out.Text( "\"" );
+			out.Text( keys[ i ] );
+			out.Text( "\" \"" );
+			out.Text( callbacks[ i ] );
+			out.Text( "\"\n" );
+		}
+	}
+	if ( source ) {
+		for ( int slot = runner.campaignBrush ? runner.numericParmCount + 1 : 1; slot <= 16; ++slot ) {
+			char key[ 24 ];
+			idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
+			if ( !WriteTargetString( out, *source, runner.sourceEntity, key + 7, key ) ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
 static bool WriteBreakableModel( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
 	if ( !idStr::Icmp( runner.sourceModelClass, "misc_replicator_item" ) ) {
 		if ( runner.replacementMask < 1 || runner.replacementMask > 6 ) {
@@ -1682,6 +1706,16 @@ static bool WriteBreakableModel( mapWriter_t &out, const mapSettings_t &settings
 	out.Text( mp ? "\"\n\"q3_spawnflags\" \"" : "\"\n\"source_spawnflags\" \"" );
 	out.Integer( runner.modelFlags | runner.cargoDrops );
 	out.Text( "\"\n" );
+	if ( !mp && !idStr::Icmp( runner.sourceModelClass, "misc_model_breakable" ) ) {
+		if ( !WriteBreakableCallbacks( out, source, runner ) ) {
+			return false;
+		}
+		if ( runner.modelFrames > 0 ) {
+			out.Text( "\"model_frames\" \"" );
+			out.Integer( runner.modelFrames );
+			out.Text( "\"\n" );
+		}
+	}
 	if ( runner.cargo ) {
 		out.Text( "\"def_medpack\" \"rack_medpac\"\n\"def_shields\" \"shield_small\"\n"
 				  "\"def_bacta\" \"bacta\"\n\"def_batteries\" \"cargo_battery\"\n" );
@@ -3883,6 +3917,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Scalar( runner.throwMass );
 				out.Text( runner.throwGravity ? "\"\n\"source_gravity\" \"1\"\n\"nodrop\" \"1\"\n"
 											  : "\"\n\"source_gravity\" \"0\"\n\"nodrop\" \"1\"\n" );
+				if ( !settings.multiplayerArena && !WriteBreakableCallbacks( out, settings.entities, runner ) ) {
+					return false;
+				}
 				if ( settings.entities && settings.entities->Entity( runner.sourceEntity ) ) {
 					const char *keys[] = { "paintarget", "NPC_targetname", "splashDamage", "splashRadius",
 										   "count",		 "radius",		   "material" };
@@ -4698,6 +4735,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					}
 					if ( runner.campaignBrush ) {
 						out.Text( "\"\n" );
+						if ( !WriteBreakableCallbacks( out, settings.entities, runner ) ) {
+							return false;
+						}
 						const char *keys[] = { "NPC_targetname", "delay",		 "wait",
 											   "splashDamage",	 "splashRadius", "radius" };
 						for ( const char *key : keys ) {

@@ -1072,17 +1072,22 @@ static int SourceParameterSlot( const char *name ) {
 	return 0;
 }
 
-static int ReadSourceWaitParm( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+static int ReadSourceParmGet( const icarusView_t &script, const icarusInstruction_t &instruction,
+							  uint32_t resultType ) {
 	icarusMember_t getToken;
 	icarusMember_t type;
 	icarusMember_t parameter;
 	if ( instruction.flags != 0 || instruction.memberCount != 3 || !script.ReadMember( instruction, 0, getToken ) ||
 		 getToken.type != ID_GET || getToken.length != 4 || ReadU32( getToken.data ) != EncodedIdentifier( ID_GET ) ||
 		 !script.ReadMember( instruction, 1, type ) || type.type != TK_FLOAT || type.length != 4 ||
-		 ReadU32( type.data ) != EncodedIdentifier( TK_FLOAT ) || !script.ReadMember( instruction, 2, parameter ) ) {
+		 ReadU32( type.data ) != EncodedIdentifier( resultType ) || !script.ReadMember( instruction, 2, parameter ) ) {
 		return 0;
 	}
 	return SourceParameterSlot( parameter.Text( ) );
+}
+
+static int ReadSourceWaitParm( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+	return ReadSourceParmGet( script, instruction, TK_FLOAT );
 }
 
 static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
@@ -3003,6 +3008,40 @@ static const scriptBlock_t *FindLocalTask( const scriptBlock_t *blocks, int coun
 	}
 }
 
+static bool SingleMoveTask( const icarusView_t &script, const scriptBlock_t &block ) {
+	icarusInstruction_t move;
+	return block.opcode == ID_TASK && script.ReadInstruction( block.begin, move ) && move.opcode == ID_MOVE &&
+		   move.nextOffset == block.end;
+}
+
+// ParseTask registers the task with the receiving sequencer. A subsequent
+// AFFECT on that same entity can DO and join it from a new script thread.
+// Only a self-contained MOVE can be joined here without any earlier locals.
+static const scriptBlock_t *PreviousMoveTask( const icarusView_t &script, const scriptBlock_t *blocks, int count,
+											  int scope, const char *name ) {
+	const scriptBlock_t *receiver = NULL;
+	for ( int i = count - 1; i >= 0; --i ) {
+		const scriptBlock_t &block = blocks[ i ];
+		if ( block.opcode != ID_AFFECT ) {
+			continue;
+		}
+		if ( !receiver ) {
+			if ( block.begin == scope ) {
+				receiver = &block;
+			}
+			continue;
+		}
+		if ( block.parentBegin != receiver->parentBegin || idStr::Icmp( block.name, receiver->name ) ) {
+			continue;
+		}
+		const scriptBlock_t *task = FindLocalTask( blocks, count, block.begin, block.end, name );
+		if ( task ) {
+			return SingleMoveTask( script, *task ) ? task : NULL;
+		}
+	}
+	return NULL;
+}
+
 // A named WAIT may occur in a fresh INSERT thread on the original actor.
 // Its caller's Q4 locals do not cross the thread boundary. Join only an
 // already dispatched literal goal on that receiver, without issuing DO again.
@@ -3044,8 +3083,16 @@ struct runBinding_t {
 	char path[ 512 ];
 	char stem[ 81 ];
 	bool complete;
+	bool modelCallbacks;
 	int	 depthBelow;
 };
+
+static bool IsModelUseCallback( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+	icarusMember_t field;
+	return script.AcademySource( ) && instruction.opcode == ID_SET && instruction.memberCount == 2 &&
+		   instruction.flags == 0 && script.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
+		   AsciiEqual( field.Text( ), "set_usescript" ) && script.LiteralDependency( instruction ) != NULL;
+}
 
 static bool IsActorCallback( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t field;
@@ -3058,7 +3105,7 @@ static bool CanonicalRunPath( const icarusView_t &script, const icarusInstructio
 							  char ( &path )[ 512 ] ) {
 	const char *dependency = script.LiteralDependency( instruction );
 	return ( ( instruction.opcode == ID_RUN && instruction.flags == 0 && instruction.memberCount == 1 ) ||
-			 IsActorCallback( script, instruction ) ) &&
+			 IsActorCallback( script, instruction ) || IsModelUseCallback( script, instruction ) ) &&
 		   dependency != NULL && CanonicalIcarusPath( dependency, path );
 }
 
@@ -3225,6 +3272,9 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								wait.flags == 0 && wait.memberCount == 1 && script.ReadMember( wait, 0, waitName ) &&
 								waitName.Text( ) != NULL && strcmp( name.Text( ), waitName.Text( ) ) == 0;
 			const scriptBlock_t *task = FindLocalTask( blocks, count, begin, instruction.offset, name.Text( ) );
+			if ( !task && joined && script.AcademySource( ) ) {
+				task = PreviousMoveTask( script, blocks, count, begin, name.Text( ) );
+			}
 			if ( task == NULL ) {
 				return false;
 			}
@@ -3537,6 +3587,18 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				result.instructions += 2;
 			} else if ( FormatTimedBodyAnimation( script, instruction, end, offset, line, taskBody ) ) {
 				++result.instructions;
+			} else if ( runs && runs->Num( ) && ( *runs )[ 0 ].modelCallbacks &&
+						IsModelUseCallback( script, instruction ) ) {
+				char path[ 512 ];
+				if ( !CanonicalRunPath( script, instruction, path ) ) {
+					return false;
+				}
+				const int target = FindRunBinding( *runs, path );
+				if ( target < 0 ) {
+					return false;
+				}
+				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"function\", \"jk3::icarus_%s\" );\n",
+								 ( *runs )[ target ].stem );
 			} else if ( IsActorCallback( script, instruction ) ) {
 				char path[ 512 ];
 				if ( runs == NULL || !CanonicalRunPath( script, instruction, path ) ) {
@@ -3646,6 +3708,21 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			}
 			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n\ticarus_%s( owner );\n",
 							 ( *runs )[ target ].stem );
+		} else if ( instruction.opcode == ID_USE && instruction.memberCount == 3 ) {
+			const int slot = ReadSourceParmGet( script, instruction, TK_STRING );
+			if ( slot == 0 ) {
+				return false;
+			}
+			// CTaskManager::Use evaluates GET on the current receiver, after
+			// any frame wait. Two switches can share a script but fire different targets.
+			const int written =
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( !owner ) { return%s; }\n"
+								 "\towner.useNamedTarget( owner.getKey( \"source_parm%d\" ), \"%s:%d\" );\n",
+								 taskBody ? " 0" : "", slot, stem, instruction.offset );
+			if ( written <= 0 || written >= int( sizeof( line ) ) ) {
+				return false;
+			}
 		} else if ( instruction.opcode == ID_PRINT || instruction.opcode == ID_USE || instruction.opcode == ID_KILL ||
 					instruction.opcode == ID_REMOVE ) {
 			icarusMember_t member;
@@ -3941,6 +4018,18 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	if ( script.AcademySource( ) && !ScriptWrite( file, "namespace jk3 {\n", result ) ) {
 		return false;
 	}
+	// Later AFFECT blocks are emitted first. Declare independent mover
+	// tasks before those callers, preserving statement order inside each body.
+	for ( int i = 0; script.AcademySource( ) && i < count; ++i ) {
+		const scriptBlock_t &block = blocks[ i ];
+		if ( block.parentBegin != icarusView_t::FIRST_INSTRUCTION && SingleMoveTask( script, block ) ) {
+			idStr::snPrintf( line, sizeof( line ), "float icarus_%s_task_%d( entity owner, float jkxWaitVoice );\n",
+							 stem, block.offset );
+			if ( !ScriptWrite( file, line, result ) ) {
+				return false;
+			}
+		}
+	}
 	for ( int i = count - 1; i >= 0; --i ) {
 		const scriptBlock_t &block = blocks[ i ];
 		if ( block.opcode == ID_IF || block.opcode == ID_ELSE || block.opcode == ID_LOOP || block.insertLoopClear ||
@@ -4193,7 +4282,8 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 	int					offset = icarusView_t::FIRST_INSTRUCTION;
 	while ( script.ReadInstruction( offset, instruction ) ) {
 		offset = instruction.nextOffset;
-		if ( instruction.opcode != ID_RUN && !IsActorCallback( script, instruction ) ) {
+		const bool deferred = link.bindings[ 0 ].modelCallbacks && IsModelUseCallback( script, instruction );
+		if ( instruction.opcode != ID_RUN && !IsActorCallback( script, instruction ) && !deferred ) {
 			continue;
 		}
 		char path[ 512 ];
@@ -4208,6 +4298,12 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 		const int existing = FindRunBinding( link.bindings, path );
 		if ( existing >= 0 ) {
 			const runBinding_t &child = link.bindings[ existing ];
+			// Q3_SetBehaviorSet only replaces the handler for the next use. A
+			// switch can point back to its first handler without recursing.
+			// Actual RUN calls must still have a completed callee.
+			if ( deferred ) {
+				continue;
+			}
 			if ( !child.complete || depth + 1 + child.depthBelow > MAX_RUN_DEPTH ) {
 				return false;
 			}
@@ -4258,10 +4354,11 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePath, const char *stem, idFile *file,
 								icarusTranslation_t &result, char ( &failurePath )[ 512 ], uint64_t &remainingWork,
 								icarusRunLoad_t load, void *loadContext, icarusSound_t sound, void *soundContext,
-								bool actorSpawn ) {
+								bool actorSpawn, bool modelCallbacks ) {
 	result			  = icarusTranslation_t( );
 	failurePath[ 0 ]  = '\0';
 	runBinding_t root = { };
+	root.modelCallbacks = modelCallbacks;
 	if ( load == NULL || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 64 ||
 		 !CanonicalIcarusPath( sourcePath, root.path ) ) {
 		return false;
