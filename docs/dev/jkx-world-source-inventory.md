@@ -4245,3 +4245,7 @@ The Release module, combat policy and saber sweep fixtures passed for this batch
 Outcast 85f5846 code/client/cl_input.cpp sends +block as button 3. Both original and OpenJK codeJK2 g_turret.cpp consume that held bit independently of automatic saber defense. Academy d71d53e and OpenJK code/game omit that exit. JKX 28ea6619b already routes _block to UCF_SABER_BLOCK. [UpdateCommand](../../src/game/jkx/sp/camera/PanelTurret.cpp "jkxPanelTurret::UpdateCommand") now passes it to PanelExit before the independent shot decision. Command and save layouts are unchanged.
 
 Release compilation passed. PanelTest checks both sides of the strict 200 ms deadline, block alone in both campaigns and the shot deadline. W9 should hold block on each active panel and repeat with attack. Expect only Outcast to exit from block alone.
+
+### W8 Arena turret origins
+
+Academy MP, Raven d71d53e `g_turret.c` and `g_turret_G2.c`, JKX bf3de8517. PVS and range tests now use the player origin 24 units above Q4 feet. Hoth acquisition and firing aim halfway from that origin to the hull top (+44 standing, +32 crouched), correcting a 12-unit undershoot. G2 and Hoth retention use eye traces. OpenJK d9ca8756 also checks temporary spectator deadlines. That clock and MP walker and NPC targets remain dependencies. TurretMPTest covers heights. W9 must check both stances at visibility and range boundaries with awake guns.

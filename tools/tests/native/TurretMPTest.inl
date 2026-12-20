@@ -1,5 +1,8 @@
 #include "src/game/jkx/jk3mp/ai/TurretMPPolicy.h"
 
+static_assert( jkx::TurretAimHeightMP( 64.0f ) == 44.0f );
+static_assert( jkx::TurretAimHeightMP( 40.0f ) == 32.0f );
+
 static_assert( jkx::TurretSettingsMP( jkx::TURRET_G2 ).damage == 5 );
 static_assert( jkx::TurretSettingsMP( jkx::TURRET_TURBO ).shotSpeed == 20000 );
 static_assert( jkx::TurretSettingsMP( jkx::TURRET_HOTH ).health == 3000 );

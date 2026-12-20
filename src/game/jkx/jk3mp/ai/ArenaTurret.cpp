@@ -220,10 +220,19 @@ static bool TurretSpectator( const idEntity &other ) {
 	return other.IsType( idPlayer::Type ) && static_cast<const idPlayer &>( other ).spectating;
 }
 
+static idVec3 TurretTargetOrigin( const idEntity &other ) {
+	idVec3 origin = other.GetPhysics( )->GetOrigin( );
+	if ( other.IsType( idPlayer::Type ) ) {
+		origin.z += 24.0f;
+	}
+	return origin;
+}
+
 static idVec3 TurretTarget( idEntity &other, bool hoth ) {
 	idVec3 point = other.GetPhysics( )->GetOrigin( );
 	if ( hoth ) {
-		point.z += other.GetPhysics( )->GetBounds( )[ 1 ].z * 0.5f;
+		const float height = other.GetPhysics( )->GetBounds( )[ 1 ].z;
+		point.z += other.IsType( idPlayer::Type ) ? jkx::TurretAimHeightMP( height ) : height * 0.5f;
 	} else if ( other.IsType( idPlayer::Type ) ) {
 		point = static_cast<idPlayer &>( other ).GetEyePosition( );
 	}
@@ -234,7 +243,7 @@ bool jkxArenaTurret::CanSee( idEntity &other, bool acquiring ) const {
 	const bool		headTrace = acquiring && kind == jkx::TURRET_HOTH;
 	const idEntity *part	  = headTrace ? Head( ) : NULL;
 	const idVec3	origin	  = part ? part->GetPhysics( )->GetOrigin( ) : GetPhysics( )->GetOrigin( );
-	const idVec3	target	  = other.GetPhysics( )->GetOrigin( );
+	const idVec3	target	  = TurretTargetOrigin( other );
 	if ( !acquiring && ( target - origin ).LengthSqr( ) >= radius * radius ) {
 		return false;
 	}
@@ -307,7 +316,7 @@ bool jkxArenaTurret::FindEnemies( ) {
 				continue;
 			}
 		}
-		const float distance = ( other.GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( );
+		const float distance = ( TurretTargetOrigin( other ) - origin ).LengthSqr( );
 		if ( jkx::TurretCandidateMP( distance, best, client && !hoth, foundClient ) && CanSee( other, true ) ) {
 			candidate = &other;
 			best	  = distance;
