@@ -2833,7 +2833,8 @@ static bool SimplePlacedModel( const entityView_t &entities, int index ) {
 }
 
 static bool ReadPlacedModel( const entityView_t &entities, int index, bool scenery, int flags,
-							 mapScriptRunner_t &runner, const char *preset = NULL ) {
+							 mapScriptRunner_t &runner, const char *preset = NULL, bool academyStatic = false,
+							 bool multiplayer = false ) {
 	char model[ 512 ];
 	char normalized[ 512 ];
 	bool found;
@@ -2841,16 +2842,8 @@ static bool ReadPlacedModel( const entityView_t &entities, int index, bool scene
 		 !archiveView_t::Normalize( preset ? preset : model, normalized ) ||
 		 idStr::Cmpn( normalized, "models/", 7 ) != 0 || !idStr::CheckExtension( normalized, ".md3" ) ||
 		 strlen( normalized ) >= sizeof( runner.placedSource ) ||
-		 entities.Find( index, "origin" ) == NULL || !entities.Vector( index, "angles", runner.placedAngles, found ) ||
-		 ( !found && !entities.Scalar( index, "angle", runner.placedAngles[ 1 ], found ) ) ) {
-		return false;
-	}
-	float uniform			= 0;
-	runner.placedScale[ 0 ] = 1;
-	runner.placedScale[ 1 ] = 1;
-	runner.placedScale[ 2 ] = 1;
-	if ( !entities.Vector( index, "modelscale_vec", runner.placedScale, found ) ||
-		 !entities.Scalar( index, "modelscale", uniform, found ) ) {
+		 ( !academyStatic && !entities.Find( index, "origin" ) ) ||
+		 !ReadPlacedTransform( entities, index, runner, academyStatic, multiplayer ) ) {
 		return false;
 	}
 	runner.placedSolid = !scenery && ( flags & 1 ) != 0;
@@ -2867,9 +2860,6 @@ static bool ReadPlacedModel( const entityView_t &entities, int index, bool scene
 		}
 	}
 	for ( int axis = 0; axis < 3; ++axis ) {
-		if ( uniform != 0 ) {
-			runner.placedScale[ axis ] = uniform;
-		}
 		if ( !( runner.placedScale[ axis ] > 0 && runner.placedScale[ axis ] <= 1024 ) ||
 			 idMath::Fabs( runner.placedAngles[ axis ] ) > 36000 ||
 			 ( runner.placedSolid &&
@@ -10884,8 +10874,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool throwable =
 			!multiplayer && entities.Equal( *type, "misc_model_breakable" ) &&
 			( entities.Find( i, "target4" ) || entities.Find( i, "throwtarget" ) || entities.Find( i, "gravity" ) );
-		const bool placed =
-			inert || animated || displaySaber || cinematicProp || entities.Equal( *type, "misc_model_static" );
+		const bool staticModel = entities.Equal( *type, "misc_model_static" );
+		const bool placed	   = inert || animated || displaySaber || cinematicProp || staticModel;
 		const bool tag	  = entities.Equal( *type, "ref_tag" );
 		const bool exit	  = entities.Equal( *type, "target_level_change" );
 		const int  goal =
@@ -10924,7 +10914,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			runner.forceVisible = found && forceVisible != 0;
 		}
 		if ( campaign.entries.Num( ) >= 4096 || !entities.Vector( i, "origin", runner.origin, found ) ||
-			 ( !brush && !found && !( worldTarget && entities.Equal( *type, "trigger_hurt" ) ) ) ||
+			 ( !brush && !found && !staticModel && !( worldTarget && entities.Equal( *type, "trigger_hurt" ) ) ) ||
 			 !RunnerText( entities, i, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
 			 !RunnerText( entities, i, "script_targetname", runner.scriptTargetName,
 						  sizeof( runner.scriptTargetName ) ) ) {
@@ -11329,7 +11319,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			runner.placedScenery = true;
 			idStr::Copynz( runner.placedSource, "models/weapons2/saber_1/saber_1.glm", sizeof( runner.placedSource ) );
 			idStr::Copynz( runner.placedModel, "cin_hilt_model", sizeof( runner.placedModel ) );
-		} else if ( !runner.placedSource[ 0 ] && !ReadPlacedModel( entities, i, true, 0, runner ) ) {
+		} else if ( !runner.placedSource[ 0 ] &&
+					!ReadPlacedModel( entities, i, true, 0, runner, NULL, staticModel, multiplayer ) ) {
 			return false;
 		}
 		const idMat3 axis =

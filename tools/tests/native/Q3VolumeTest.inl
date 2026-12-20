@@ -161,6 +161,42 @@ static void TestWeather( const char *map, int first, bool academy, bool mp ) {
 		   "campaign weather zone, wind vector or ordered puff settings" );
 }
 
+static void TestStaticModelPose( fixture_t fixture ) {
+	const char source[] =
+		"{ classname worldspawn }\n"
+		"{ classname misc_model_static angles \"0 0 180\" angle -2 modelscale_vec \"2 3 4\" modelscale 5 zoffset 48 }\n"
+		"{ classname misc_model_static angle -2 angles \"7 8 9\" modelscale_vec \"2 3 4\" }\n"
+		"{ classname misc_model_static angles \"7 8 9\" angle 0 }\n";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	entityView_t		  entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "invalid static model fixture" );
+	for ( int variant = 0; variant < 4; ++variant ) {
+		const bool		  arena	  = ( variant & 1 ) != 0;
+		const bool		  academy = variant >= 2;
+		mapScriptRunner_t first	  = { };
+		first.origin[ 2 ]		  = 12;
+		Check( ReadPlacedTransform( entities, 1, first, academy, arena ) &&
+				   first.placedAngles[ 1 ] == ( academy ? -2 : 0 ) &&
+				   first.placedAngles[ 2 ] == ( academy && !arena ? 0 : 180 ) && first.placedScale[ 0 ] == 5 &&
+				   first.placedScale[ 1 ] == 5 && first.placedScale[ 2 ] == 5 && first.origin[ 2 ] == 12 &&
+				   first.placedCullOffset == ( academy ? 48 : 0 ),
+			   "Taspir static model scalar precedence, roll and cull sample" );
+		mapScriptRunner_t second = { };
+		Check( ReadPlacedTransform( entities, 2, second, academy, arena ) && second.placedAngles[ 0 ] == 7 &&
+				   second.placedAngles[ 1 ] == ( academy && arena ? -2 : 8 ) && second.placedAngles[ 2 ] == 9 &&
+				   second.placedScale[ 0 ] == 2 && second.placedScale[ 1 ] == 3 && second.placedScale[ 2 ] == 4,
+			   "static vector after scalar yaw" );
+		mapScriptRunner_t third = { };
+		Check( ReadPlacedTransform( entities, 3, third, academy, arena ) &&
+				   third.placedAngles[ 0 ] == ( academy && !arena ? 0 : 7 ) &&
+				   third.placedAngles[ 1 ] == ( academy && !arena ? 0 : 8 ) &&
+				   third.placedAngles[ 2 ] == ( academy && !arena ? 0 : 9 ),
+			   "static zero yaw override" );
+	}
+}
+
 static void TestAsteroidField( fixture_t fixture ) {
 	const char source[] =
 		"{ classname worldspawn }\n"
@@ -229,6 +265,7 @@ static void TestAsteroidField( fixture_t fixture ) {
 // Model 1 is the 16-unit hull, model 2 the 48-unit hull. A single
 // target marker can serve multiple independently linked receivers.
 static void TestMapVolumes( fixture_t &fixture ) {
+	TestStaticModelPose( fixture );
 	TestAsteroidField( fixture );
 	const char source[] =
 		"{ classname worldspawn breath 3 clearstats 0 ls_12r az ls_12g za ls_12b mm ls_0r az ls_32r za }\n"

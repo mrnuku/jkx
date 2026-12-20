@@ -113,6 +113,7 @@ struct mapScriptRunner_t {
 	char				  placedSource[ 256 ];
 	char				  placedModel[ 256 ];
 	float				  placedScale[ 3 ];
+	float				  placedCullOffset;
 	float				  placedAngles[ 3 ];
 	float				  placedAxis[ 3 ][ 3 ];
 	float				  placedBounds[ 2 ][ 3 ];
@@ -533,6 +534,9 @@ struct mapReport_t {
 	uint64_t			 spotlightRays		 = 0;
 	int					 groupedAuthoredLights = 0;
 };
+
+bool ReadPlacedTransform( const entityView_t &entities, int index, mapScriptRunner_t &runner, bool academyStatic,
+						  bool multiplayer );
 
 // Writes a world collision map and optional zero-origin static render model.
 // Activates supplied player-start markers, not source campaign logic or portals.
