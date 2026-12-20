@@ -13,6 +13,7 @@
 #include "Interrogator.h"
 #include "Sentry.h"
 #include "../sp/ClassDamage.h"
+#include "../sp/DeathDrops.h"
 #include "../sp/script/ActorPolicy.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../vehicle/Mount.h"
@@ -1393,25 +1394,12 @@ bool jkxNPC::Surrender( ) {
 	}
 	if ( !spawnArgs.GetBool( "weapon_none" ) ) {
 		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
-		// TossClientItems leaves the Imperial blaster pistol without a pickup.
-		if ( ( academy ? weapon != jkx::weapon_t::WP_MELEE : weapon != jkx::weapon_t::WP_BRYAR_PISTOL ) &&
-			 weapon != jkx::weapon_t::WP_NONE ) {
-			const char *name = jkxWeaponFire::DefinitionName( weapon );
-			const idStr item = weapon == jkx::weapon_t::WP_BLASTER		? "item_e11"
-							   : weapon == jkx::weapon_t::WP_DEMP2		? "item_demp2"
-							   : weapon == jkx::weapon_t::WP_STUN_BATON ? "item_baton"
-																		: va( "%s_pickup", name );
-			idDict		args;
-			args.Set( "classname", item );
-			args.SetVector( "origin", physicsObj.GetAbsBounds( ).GetCenter( ) );
-			args.SetBool( "dropped", true );
-			args.SetInt( "npcDropTime", gameLocal.time );
-			idEntity *drop = NULL;
-			if ( !gameLocal.SpawnEntityDef( args, &drop ) || !drop ) {
-				return false;
-			}
+		// NPC_Surrender calls WP_DropWeapon without an override velocity.
+		if ( weapon != jkx::weapon_t::WP_NONE && weapon != jkx::weapon_t::WP_MELEE &&
+			 weapon != jkx::weapon_t::WP_SABER ) {
+			jkx::TossClientItems( *this, NULL, jkx::HL_NONE, "" );
+			Disarm( );
 		}
-		Disarm( );
 		spawnArgs.Delete( "e11_drop" );
 		spawnArgs.Delete( "def_dropsItemE11" );
 	}
@@ -4047,7 +4035,10 @@ bool jk2::TraceMovementHull( idAI &actor, trace_t &trace, const idVec3 &start, c
 
 static jkx::weapon_t RecoverableWeapon( const idItem &item, bool academy ) {
 	const int droppedAt = item.spawnArgs.GetInt( "npcDropTime", "-1" );
-	if ( droppedAt < 0 || gameLocal.time - droppedAt < 3000 || !item.CanPickUp( ) ) {
+	idEntityPtr<idEntity> owner;
+	owner.SetSpawnId( item.spawnArgs.GetInt( "dropOwner" ) );
+	const bool fromPlayer = owner.GetEntity( ) && owner.GetEntity( )->IsType( idPlayer::Type );
+	if ( droppedAt < 0 || !jkx::CanRecoverDrop( gameLocal.time - droppedAt, fromPlayer ) || !item.CanPickUp( ) ) {
 		return jkx::weapon_t::WP_NONE;
 	}
 	const jkx::weapon_t weapon = jkxWeaponFire::FromDefinition( item.spawnArgs.GetString( "inv_weapon" ) );
@@ -4225,6 +4216,10 @@ void jkxNPC::TouchDroppedWeapons( ) {
 		}
 		item.Hide( );
 		item.PostEventMS( &EV_Remove, 0 );
+		const char *target = item.spawnArgs.GetString( "source_target" );
+		if ( *target ) {
+			item.ActivateNamedTargets( target, item.GetName( ), this );
+		}
 		return;
 	}
 }

@@ -19,6 +19,38 @@ constexpr int TossQuantity( int slot ) {
 	return DroppableWeapon( slot ) ? ArenaPickupQuantity( slot ) : 0;
 }
 
+constexpr int TossCount( int slot, int reserve, bool siege ) {
+	const int quantity = TossQuantity( slot );
+	return siege || reserve <= 0 ? 0 : ( reserve < quantity ? reserve : quantity );
+}
+
+// LaunchItem compares the item tag directly to weapon numbers even for
+// powerups. Force Boon (tag 14) therefore lies like a det pack only in Academy.
+constexpr int LaunchPitch( int slot, bool academy ) {
+	return slot == 10 || slot == 11 || ( !slot && academy ) ? -90 : 0;
+}
+
+constexpr int LaunchRoll( int slot, bool academy ) {
+	return slot == 4 || slot == 11 || slot == 9 || ( !slot && academy ) ? 0 : -90;
+}
+
+// Academy picks the lowest nonzero retail weapon number before EV_NOAMMO.
+// The supported on-foot slots start at WP_MELEE; JKX slot zero is the pistol.
+constexpr int FirstWeaponJK3MP( int owned ) {
+	constexpr int slots[] = { 12, 2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
+	for ( int slot : slots ) {
+		if ( owned & ( 1 << slot ) ) {
+			return slot;
+		}
+	}
+	return -1;
+}
+
+constexpr int PowerupDeadlineMP( int now, int until, int seconds ) {
+	// Pickup_Powerup synchronizes newly acquired powers to whole seconds.
+	return ( until > now ? until : now - now % 1000 ) + seconds * 1000;
+}
+
 // G_RunItem clears the previous owner's restriction after its deadline.
 constexpr bool CanGrabToss( int owner, int player, int until, int now ) {
 	return owner != player || now > until;

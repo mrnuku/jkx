@@ -12,7 +12,11 @@ namespace jkx {
 // often they fired. A player's dropped weapon carries no spare ammunition.
 constexpr int DeathDropCount( weapon_t weapon, bool academy, bool player ) {
 	switch ( weapon ) {
+		// Academy rejects the baton explicitly. Its old Bryar is above
+		// MAX_PLAYER_WEAPONS, despite the old count case in the switch.
+		case weapon_t::WP_STUN_BATON:
 		case weapon_t::WP_BRYAR_PISTOL:
+			return academy ? -1 : ( player ? 0 : 20 );
 		case weapon_t::WP_DISRUPTOR:
 		case weapon_t::WP_REPEATER:
 			return player ? 0 : 20;
@@ -39,6 +43,17 @@ constexpr int DeathDropCount( weapon_t weapon, bool academy, bool player ) {
 		default:
 			return -1;
 	}
+}
+
+// The loose belt in Outcast is ammo. Academy leaves the three explosive
+// weapon models upright. Both avoid rolling a bowcaster onto its side.
+constexpr bool DropOnSide( weapon_t weapon, bool academy ) {
+	return weapon != weapon_t::WP_BOWCASTER && weapon != weapon_t::WP_THERMAL &&
+		   ( !academy || ( weapon != weapon_t::WP_TRIP_MINE && weapon != weapon_t::WP_DET_PACK ) );
+}
+
+constexpr bool CanRecoverDrop( int age, bool fromPlayer ) {
+	return !fromPlayer && age >= 3000;
 }
 
 // Leave the primary hilt with the hand for a potential saber amputation.

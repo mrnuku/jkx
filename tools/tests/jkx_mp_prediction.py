@@ -219,7 +219,8 @@ def launch(args, role, options, commands):
             allocation = f"7-1-01000000000000{args.seeing}111"
         settings.update(forcepowers=allocation, g_debugDamage=1, win_noActivate=1, com_showFPS=1,
                         com_showLightCount=1, net_clientServerTimeout=240, net_serverClientTimeout=240)
-    if getattr(args, "landing", False) or getattr(args, "gesture", False) or getattr(args, "roll", False):
+    if (getattr(args, "landing", False) or getattr(args, "gesture", False) or getattr(args, "roll", False)
+            or getattr(args, "death_packs", False) or getattr(args, "disarm", False)):
         settings.update(com_showFPS=1, com_showLightCount=1)
     if getattr(args, "use_repeat", False):
         settings.update(com_showFPS=1, com_showLightCount=1)
@@ -2561,8 +2562,8 @@ def run(args):
         rear = bool(args.rear and args.rear != "empty")
         walls = "front" if args.charge_guard or args.sentry == "blocked" else args.acrobatics
         # Reuse the Academy full-arsenal arena. Ordinary FFA does not grant a disruptor.
-        academy_arsenal = args.academy_contact and (args.reconnect or args.scope or args.death_packs)
-        three_spawns = args.fanout or args.reconnect or academy_arsenal
+        academy_arsenal = args.academy_contact and (args.reconnect or args.scope or args.death_packs or args.disarm)
+        three_spawns = args.fanout or args.reconnect or (academy_arsenal and not args.disarm)
         arena_name = MAP + ("_sentry_" + ("clear" if args.sentry == "reject" else args.sentry) if args.sentry else "_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if three_spawns else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
         if args.outcast_teams:
             arena_name = "jk2/ffa_raven"
@@ -2571,7 +2572,10 @@ def run(args):
         elif args.academy_pickup:
             arena_name = "jk3/pit_mp_pickup"
         elif args.academy_contact:
-            if academy_arsenal:
+            if args.disarm:
+                # The pull probe requires directly opposed starts, not the three-client triangle.
+                arena_name = "jk3/pit_mp_disarm"
+            elif academy_arsenal:
                 arena_name = "jk3/pit_mp_reconnect"
             elif args.acrobatics:
                 arena_name = "jk3/pit_mp_front" if walls == "front" else "jk3/pit_mp_walls"
@@ -3563,10 +3567,19 @@ def run(args):
             authority = log.read_text(errors="replace")
             defender = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
             caster = path.read_text(errors="replace")
+            launches = re.findall(r"JKX_LAUNCH_ITEM slot=0 item=(\d+) weapon=1 offset=24\.00 speed=500\.00 "
+                                  r"pitch=0 roll=-90 until=(\d+) time=(\d+)", authority)
+            if (len(launches) != 1 or int(launches[0][1]) - int(launches[0][2]) != 1500
+                    or f"owned=0 item={launches[0][0]} time={launches[0][2]}" not in authority
+                    or "JKX_LAUNCH_ITEM " in defender + caster):
+                raise RuntimeError(f"Incorrect server-only pull launch {launches}")
+            reserve = 100 if args.academy_contact else 300
+            pickups = re.findall(r"JKX_RECLAIM slot=1 weapon=1 before=(\d+) reserve=(\d+) ", authority)
             if ("JKX_SHOVE slot=1 target=0 pull=1 rank=3 counter=2" not in authority
                     or authority.count("JKX_DISARM ") != 1 or authority.count("JKX_RECLAIM ") != 1
-                    or "JKX_DISARM slot=0 weapon=1 count=100 reserve=200 owned=0 " not in authority
-                    or not re.search(r"JKX_RECLAIM slot=1 weapon=1 before=29[0-9] reserve=300 ", authority)
+                    or f"JKX_DISARM slot=0 weapon=1 count=100 reserve={reserve - 100} owned=0 " not in authority
+                    or not pickups or not reserve - 10 <= int(pickups[0][0]) < reserve
+                    or int(pickups[0][1]) != min(300, int(pickups[0][0]) + 100)
                     or re.search(r"JKX_(DISARM|RECLAIM) ", defender + caster)):
                 raise RuntimeError(f"Incorrect server-only disarm or pickup {re.findall('JKX_(?:DISARM|RECLAIM|SHOVE) .*', authority)}")
             for data in (authority, defender):
@@ -3575,7 +3588,7 @@ def run(args):
                     raise RuntimeError(f"Disarmed player fired {fired} instead of the flechette")
             for data in (authority, caster):
                 ammo = re.findall(r"JKX_RESERVE slot=1 .*? ammo=(\d+) ", data)
-                if not ammo or ammo[-1] != "300" or min(map(int, ammo)) >= 300:
+                if not ammo or ammo[-1] != pickups[0][1] or min(map(int, ammo)) >= reserve:
                     raise RuntimeError(f"Disarmer reserve failed to reconcile {ammo[-2:]}")
             print("One E-11 disarm and pickup, both peers fired the replacement flechette")
             return
@@ -4563,6 +4576,11 @@ def run(args):
             if len(death) != 1 or death[0][1:] != ("1", "0") or "JKX_DETPACK_DEATH" in local:
                 raise RuntimeError(f"Expected server-only priming on death, got {death}")
             before = authority.split("JKX_DETPACK_DEATH", 1)[0]
+            drops = re.findall(r"JKX_DEATH_DROP slot=0 item=(\d+) weapon=11 count=3 time=(\d+)", before)
+            launches = re.findall(r"JKX_LAUNCH_ITEM slot=0 item=(\d+) weapon=11 offset=24\.00 speed=[\d.]+ "
+                                  r"pitch=-90 roll=0 until=0 time=(\d+)", before)
+            if len(drops) != 1 or drops != launches or re.search(r"JKX_(LAUNCH_ITEM|DEATH_DROP) ", local):
+                raise RuntimeError(f"Incorrect unclaimed death drop {drops} vs {launches}")
             launched = re.findall(r"JKX_LAUNCH slot=0 weapon=11 spawn=(\d+)", before)
             if len(launched) != 1 or re.findall(r"JKX_MOUNT spawn=(\d+)", before) != launched:
                 raise RuntimeError(f"Missing attached charge before death {launched}")
@@ -5245,9 +5263,9 @@ if __name__ == "__main__":
         parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
     if args.death_packs and args.clients != 1:
         parser.error("--death-packs requires a single client")
-    if args.academy_contact and not (args.death_packs or args.scope or args.respawn or args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
+    if args.academy_contact and not (args.death_packs or args.disarm or args.scope or args.respawn or args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
                                      or args.kick or args.cartwheel or args.recovery or args.grip or args.gesture or args.gait_fix is not None or args.idle_variation or args.dual_throw or args.lightning or args.acrobatics or args.landing or args.use_repeat or args.roll):
-        parser.error("--academy-contact requires --death-packs, --scope, --respawn, --reconnect, --contact, --kick, --cartwheel, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing, --use-repeat, --roll or --binoculars")
+        parser.error("--academy-contact requires --death-packs, --disarm, --scope, --respawn, --reconnect, --contact, --kick, --cartwheel, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --gait-fix, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing, --use-repeat, --roll or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.listen_defer:

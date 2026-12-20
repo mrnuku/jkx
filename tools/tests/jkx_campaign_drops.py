@@ -1,5 +1,6 @@
 """Check campaign weapon drops and one primed, unboosted thermal release on each SP title."""
 import argparse
+import math
 from pathlib import Path
 import re
 import sys
@@ -37,7 +38,7 @@ def run(q4, title, cause):
     )):
         commands.append(
             f'spawn {actor} name {name} title {title} weapon_attack {weapon} team 1 ignore_enemies 1 '
-            f'health 30 passive 1 neverDormant 1 origin "{x + index * 64} {y} {z}"'
+            f'health 30 passive 1 neverDormant 1 angle {90 * (index + 1)} origin "{x + index * 64} {y} {z}"'
         )
     commands.extend([
         "wait 10", "damage rifle 100 damage_force_lightning",
@@ -64,7 +65,7 @@ void killTwice() {
 }
 ''')
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4, profile, ROOT / ".tmp/jkx/runtime-cache",
-                         label, ["+exec", "configs/" + cfg.name], 240, visible=True)
+                         label, ["+exec", "configs/" + cfg.name], 240, visible=True, render_api="vulkan")
     finally:
         for path in (cfg, script, *saves):
             path.unlink(missing_ok=True)
@@ -76,6 +77,19 @@ void killTwice() {
     print(game / f"logs/{label}.log", items, releases)
     if items != expected or releases != ["135.0"] or "JKX_THERMAL_SHOT" in data:
         raise AssertionError((items, expected, releases))
+    launches = re.findall(r"JKX_SP_DROP actor=(rifle|cells|belt) item=\S+ count=\d+ yaw=(\S+) "
+                          r"velocity=(\S+ \S+ \S+) side=([01]) owner=(-?\d+)", data)
+    if [actor for actor, *_ in launches] != ["rifle", "cells", "belt"] or len({row[-1] for row in launches}) != 3:
+        raise AssertionError(launches)
+    for (actor, yaw, velocity, side, owner), facing in zip(launches, (90, 180, 270)):
+        angle = math.radians(float(yaw))
+        vx, vy, vz = map(float, velocity.split())
+        # Printed yaw is rounded to a tenth of a degree. Failed trajectory
+        # bindings produce zero velocity even when inventory grants succeed.
+        if (abs(math.remainder(float(yaw) - facing, 360)) > 0.1
+                or abs(vx - 150 * math.cos(angle)) > 0.15 or abs(vy - 150 * math.sin(angle)) > 0.15
+                or not 150 <= vz <= 250 or int(side) != (actor != "belt") or not int(owner)):
+            raise AssertionError((actor, yaw, velocity, side, owner))
 
 
 if __name__ == "__main__":

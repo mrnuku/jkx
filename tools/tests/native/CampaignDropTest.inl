@@ -7,9 +7,9 @@ using jkx::weapon_t;
 
 constexpr bool CampaignDropCounts( bool academy ) {
 	return DeathDropCount( weapon_t::WP_BLASTER_PISTOL, academy, false ) == -1 &&
-		   DeathDropCount( weapon_t::WP_STUN_BATON, academy, false ) == -1 &&
+		   DeathDropCount( weapon_t::WP_STUN_BATON, academy, false ) == ( academy ? -1 : 20 ) &&
 		   DeathDropCount( weapon_t::WP_MELEE, academy, false ) == -1 &&
-		   DeathDropCount( weapon_t::WP_BRYAR_PISTOL, academy, false ) == 20 &&
+		   DeathDropCount( weapon_t::WP_BRYAR_PISTOL, academy, false ) == ( academy ? -1 : 20 ) &&
 		   DeathDropCount( weapon_t::WP_BLASTER, academy, false ) == 15 &&
 		   DeathDropCount( weapon_t::WP_DISRUPTOR, academy, false ) == 20 &&
 		   DeathDropCount( weapon_t::WP_BOWCASTER, academy, false ) == 5 &&
