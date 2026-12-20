@@ -84,7 +84,8 @@ def check_stores(log, path):
         print(record.parents[2].name, shots, drains, release)
 
 
-def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False, sentry=False, rifle=False, stores=False):
+def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False, sentry=False, rifle=False, stores=False,
+          use_brush=False):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
@@ -102,6 +103,12 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
         base = world.rstrip().removesuffix("}")
         world = base + practice_wall(x, y, z, -1) + practice_wall(x, y, z, 1) + "}\n"
     result = header + world.replace('"player" "player_pit"\n', '') + ''.join(lights)
+    if use_brush:
+        # Both native spawns face a repeatable, solid func_usable. The
+        # 50 ms rearm completes before the next 112 ms server attempt.
+        result += ('{\n"classname" "world_usable"\n"name" "use_panel"\n"model" "use_panel"\n'
+                   '"origin" "0 0 0"\n"source_classname" "func_usable"\n"source_spawnflags" "72"\n'
+                   '"solid" "1"\n"wait" "0.05"\n' + practice_wall(y - 30, x, z, 1, transpose=True) + '}\n')
     # Face both other corners regardless of the native spawn draw.
     starts = [(0, -48, 120), (0, 48, 240), (-80, 0, 0)] if fanout else [(0, -48, 90), (0, 48, 270)]
     if sentry:
@@ -2563,6 +2570,8 @@ def run(args):
                 arena_name = "jk3/pit_mp_optics"
             else:
                 arena_name = "jk3/pit_mp_bacta" if args.bacta else "jk3/pit_mp_contact"
+        if args.use_brush:
+            arena_name = "jk3/pit_mp_use" if args.academy_contact else "jk2/pit_mp_use"
         if args.hud_arena:
             if not args.hud or args.compile or arena_name != MAP or not re.fullmatch(r"(?:jk[23]/)?[a-z0-9_]+", args.hud_arena):
                 raise ValueError("A staged arena requires --hud without compilation or fixture geometry")
@@ -2579,7 +2588,8 @@ def run(args):
         if args.compile:
             directory = RUNTIME / "jkx/maps/jk2"
             fixture = arena((directory / "pit.map").read_text(), walls, rear, three_spawns, args.bacta or args.binoculars == "selector",
-                            args.binoculars in ("pickup", "selector"), args.sentry, args.academy_pickup, args.academy_stores)
+                            args.binoculars in ("pickup", "selector"), args.sentry, args.academy_pickup, args.academy_stores,
+                            args.use_brush)
             if args.academy_contact or args.academy_pickup or args.academy_stores:
                 directory = RUNTIME / "jkx/maps/jk3"
                 directory.mkdir(exist_ok=True)
@@ -4127,7 +4137,20 @@ def run(args):
             if (len(times) != 8 or intervals[:4] != [112] * 4 or intervals[4] < 400
                     or intervals[5:] != [112] * 2):
                 raise RuntimeError(f"Incorrect server use cadence or release: {times}")
-            print("Two held use commands, authority-only attempts", times)
+            authority = log.read_text(errors="replace")
+            valid = [int(value) for value in re.findall(r"JKX_USE slot=0 time=\d+ target=\d+ valid=([01])", authority)]
+            if valid != [int(args.use_brush)] * 8:
+                raise RuntimeError(f"Incorrect acceptance for use brush={args.use_brush}: {valid}")
+            holds = re.findall(r"JKX_USE_HOLD slot=0 life=\d+ time=(\d+) until=(\d+) console=0", authority)
+            lengths = [int(end) - int(begin) for begin, end in holds]
+            academy_use = args.academy_contact and args.use_brush
+            if lengths != ([350] + [500] * 7 if academy_use else []):
+                raise RuntimeError(f"Incorrect button hold timing: {lengths}")
+            for trace in (log, path):
+                posed = "JKX_HAND slot=0 pose=BOTH_BUTTON_HOLD " in trace.read_text(errors="replace")
+                if posed != academy_use:
+                    raise RuntimeError(f"Incorrect upper body use animation on {trace}")
+            print("Two held use commands, authority-only attempts", times, "button holds", lengths)
             return
         if args.landing:
             for trace in (log, path):
@@ -5024,6 +5047,7 @@ if __name__ == "__main__":
                                                   "reboundleft", "reboundright"))
     scenario.add_argument("--roll", action="store_true", help="Check predicted running roll and remote playback in Pit")
     scenario.add_argument("--use-repeat", action="store_true", help="Check repeated use and release on a Pit server")
+    parser.add_argument("--use-brush", action="store_true", help="Aim --use-repeat at a repeatable solid panel")
     scenario.add_argument("--landing", action="store_true", help="Check shallow and ordinary landing channels in Pit")
     scenario.add_argument("--flips", action="store_true")
     scenario.add_argument("--expiry", type=int, choices=(1, 2, 3))
@@ -5180,6 +5204,8 @@ if __name__ == "__main__":
         args.academy_contact = True
     if args.roll and (args.hud or args.latency or args.jitter or args.drop or args.academy_spawn):
         parser.error("--roll requires an unimpaired Pit arena without HUD capture")
+    if args.use_brush and not args.use_repeat:
+        parser.error("--use-brush requires --use-repeat")
     if args.use_repeat and (args.clients != 1 or args.hud or args.latency or args.jitter or args.drop or args.academy_spawn):
         parser.error("--use-repeat requires one unimpaired local client in the Pit contact arena")
     if args.landing and (args.clients != 1 or args.hud or args.latency or args.jitter or args.drop):

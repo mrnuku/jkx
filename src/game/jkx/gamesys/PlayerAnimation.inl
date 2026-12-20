@@ -548,7 +548,7 @@ void idPlayer::UpdateAnimState( ) {
 			}
 		}
 	}
-	const char *usePose = forcePose != NULL ? forcePose : firing || rolling || script.upper ? NULL : UpdateUsePose( );
+	const char *usePose = forcePose != NULL ? forcePose : networkPlayer || firing || rolling || script.upper ? NULL : UpdateUsePose( );
 	const bool	leaning = !networkPlayer && gameLocal.time < spawnArgs.GetInt( "leanDodgeUntil" );
 	// Idle selection follows PM_Footsteps. A slope pose is not a level
 	// standing animation and must not draw a random idle on top of it.

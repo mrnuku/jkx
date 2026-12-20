@@ -11,6 +11,7 @@
 #include "../jk3mp/PowerDuel.h"
 #include "ForcePowers.h"
 #include "Holdable.h"
+#include "Use.h"
 #include "SaberStyle.h"
 #include "../jk2mp/SaberThrow.h"
 #include "../jk2mp/SaberContact.h"
@@ -157,6 +158,7 @@ public:
 	void RequestTaunt( jkx::taunt_t taunt );
 	bool FullBodyTaunt( const char *clip );
 	bool UseButtonReadyJK3MP( );
+	void HoldUseButtonJK3MP( );
 	const char *ForceHandPose( ) const;
 	const char *JumpPose( int &start, bool &legsOnly );
 
@@ -346,6 +348,10 @@ public:
 
 private:
 	int useDelay = 0;
+	jkx::buttonHoldJK3MP_t buttonHold;
+	int					   buttonSent	   = 0;
+	int					   buttonSentUntil = 0;
+	void SendButtonHoldJK3MP( );
 	void TryUse( const usercmd_t &cmd );
 
 	// Remote appearance is client presentation, never part of a replay or snapshot.
@@ -500,7 +506,8 @@ private:
 		EVENT_ARM_INJURY,
 		EVENT_PAIN_MP,
 		EVENT_SEVER_LIMB,
-		EVENT_BODY_DIE
+		EVENT_BODY_DIE,
+		EVENT_BUTTON_HOLD
 	};
 
 	jkx::damageFeedbackMP_t damageFeedback;

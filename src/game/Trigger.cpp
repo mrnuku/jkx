@@ -490,6 +490,8 @@ void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 		} else if ( !outcastMP && ( player->health <= 0 || !player->IsType( jkxMultiplayerPlayer::Type ) ||
 									!static_cast<jkxMultiplayerPlayer *>( player )->UseButtonReadyJK3MP( ) ) ) {
 			return;
+		} else if ( !outcastMP ) {
+			static_cast<jkxMultiplayerPlayer *>( player )->HoldUseButtonJK3MP( );
 		}
 	}
 

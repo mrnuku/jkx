@@ -3053,3 +3053,9 @@ W1 compares Outcast 85f5846 and Academy d71d53e SP TryUse, Q3_Interface.cpp and 
 [Script placement](../../src/game/jkx/sp/script/PropertyEvents.inl "idEntity::Event_TryTeleport") checks requested contents, including non-client solids. The generated script owns the 100 ms retry so cancellation ends the pending move. Visibility changes preserve collision except for the Outcast keypad adapter from 7636a7e78. NPC voice selection without a script and tag operands still need their respective NPC and script owners. The use trace stays partial.
 
 TestIcarusTeleport covers both campaign translators. At W9 run jkx_campaign_lean.py on both titles for blocked placement, invisible solidity, permission changes and five accepted pulses. Gameplay verification pending.
+
+### Multiplayer use and holds
+
+W1 follows TryUse and ValidUseTarget in 85f5846 CODE-mp and d71d53e codemp g_utils.c, plus Academy Touch_Multi and bg_panimate.c. After 6af9b27f5, [TryUse](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::TryUse") keeps the server command clock and checks the active receiver. Outcast traces before movement and never requests the Academy pose. Academy checks the round, allegiance and free hands after movement. Both direct presses and touch triggers share the nominal button clip followed by 500 ms refreshes, including a held console pose.
+
+An appended Academy event carries the life and signed remaining time in six bytes. Existing IDs and snapshot layouts stay unchanged. Server sends are coalesced at 100 ms. JK2CombatPolicyTest checks timer extension, expiry and rejection of stale lives. At W9 run jkx_mp_prediction.py with --use-repeat, with and without --use-brush, on both titles. Inspect remote poses and fire suppression after release. Academy vehicle, jetpack, supply and Siege class healing use still depend on their respective MP owners. No live result claimed.
