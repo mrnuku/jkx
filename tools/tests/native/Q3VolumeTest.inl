@@ -121,6 +121,8 @@ static bool WeatherKey( const char *map, int index, const char *suffix, const ch
 
 static void TestWeather( const char *map, int first, bool academy, bool mp ) {
 	Check( SwitchKey( map, "\"mtr_haze\" \"fixture/haze\"" ) == !mp &&
+			   SwitchKey( map, "\"fx_saber_fizz\" \"effects/fixture/saber_fizz\"" ) == !mp &&
+			   SwitchKey( map, "\"fx_acid_fizz\" \"effects/fixture/acid_fizz\"" ) == academy &&
 			   SwitchKey( map, "\"mtr_haze2\" \"fixture/haze2\"" ) == !mp &&
 			   SwitchKey( map, "\"fx_huge_lightning\" \"effects/fixture/strike\"" ) == ( academy && !mp ) &&
 			   SwitchKey( map, "\"fx_lightning_impact\" \"effects/fixture/impact\"" ) == ( academy && !mp ) &&
@@ -285,6 +287,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		settings.weatherMedia[ WEATHER_LIGHTNING ]		= "effects/fixture/strike";
 		settings.weatherMedia[ WEATHER_IMPACT ]			= "effects/fixture/impact";
 		settings.weatherMedia[ WEATHER_THUNDER_CLOSE2 ] = "sound/fixture/close2";
+		settings.weatherMedia[ WEATHER_SABER_FIZZ ]		= "effects/fixture/saber_fizz";
+		settings.weatherMedia[ WEATHER_ACID_FIZZ ]		= "effects/fixture/acid_fizz";
 		mapFog_t fogs[ 3 ]								= { };
 		for ( int i = 0; i < 3; ++i ) {
 			fogs[ i ].sourceFog = i + 1;
