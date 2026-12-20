@@ -30,7 +30,10 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname target_location message @siege_dese_loc_1 }\n"
 		"{ classname waypoint origin \"4 5 6\" targetname start target last targetJump upper spawnflags 2 }\n"
 		"{ classname waypoint_small targetname last angle 170 }\n"
-		"{ classname target_screenshake targetname quake intensity 1.5 duration 413 globalshake 0 }\n";
+		"{ classname target_screenshake targetname quake intensity 1.5 duration 413 globalshake 0 }\n"
+		"{ classname target_speaker noise sound/test.wav targetname birds wait 8 random 10 spawnflags 2 }\n"
+		"{ classname target_speaker soundSet birds }\n"
+		"{ classname target_speaker sounds 2 paintarget sound/call%d.wav }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -61,11 +64,25 @@ static void TestMapVolumes( fixture_t &fixture ) {
 			settings.scriptRunners	   = &receiver;
 			settings.scriptRunnerCount = 1;
 		}
+		const mapVolumeCue_t noise = { 28, "snd_noise", "sound/test" };
+		cues.Append( noise );
+		if ( !mp ) {
+			const mapVolumeCue_t one = { 30, "snd_noise", "sound/call1" };
+			const mapVolumeCue_t two = { 30, "snd_noise", "sound/call2" };
+			cues.Append( one );
+			cues.Append( two );
+		}
+		settings.volumeCues = &cues;
 		testFile_t	output;
 		mapReport_t report;
 		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "map volume conversion failed" );
 		output.bytes.Append( 0 );
 		const char *map		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		const char *speaker	  = strstr( map, "\"name\" \"q3_noise_28\"" );
+		Check( speaker && strstr( speaker, "\"snd_noise\" \"sound/test\"" ) &&
+				   strstr( speaker, "\"source_targetname\" \"birds\"" ) && strstr( speaker, "\"random\" \"10\"" ) &&
+				   !strstr( map, "q3_noise_29" ) && ( strstr( map, "\"snd_noise2\" \"sound/call2\"" ) != NULL ) == !mp,
+			   "ambient and direct speaker routing" );
 		const char *shake	  = strstr( map, "\"classname\" \"arena_screenshake\"" );
 		Check( ( shake != NULL ) == ( mp && academy ) &&
 				   ( !shake ||

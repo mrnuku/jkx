@@ -3485,3 +3485,11 @@ The placement and wall batch passed Release compilation, fresh resolver diagnost
 Academy MP alone registers target_screenshake. Raven d71d53e codemp/game/g_misc.c and g_utils.c send intensity and milliseconds globally or by PVS. OpenJK retains the fixed 90 degree decay in CG_SE_UpdateShake and changes the random helper. JKX keeps native per-view samples, the user shake scale and native unreliable delivery. The listen server applies the same visibility rule locally. Following a player changes the destination view.
 
 No target_screenshake was found in the installed BSPs. Q3VolumeTest checks variant isolation and authored keys. ShakeTest covers routing and FOV. Live broadcast and local PVS delivery require an authored target and two views. The Rancor attack is a separate caller.
+
+### W8 direct speakers
+
+Raven 85f5846 and d71d53e8 g_target and cg_ents register target_speaker in all four games. OpenJK retains integer tenths and changes the random helper. Academy MP CTF4 uses twelve shuttle flybys with 8 seconds of wait and 10 of variance. A past deadline schedules another client frame. SP also gates explicit use and can transfer a loop to the activator. Outcast MP uses the voice channel for local use.
+
+The installed BSP inventory has 506 direct noise speakers and 1,073 sound sets, including two sets that also carry noise. ExportSpeakerNoise resolves wave and MP3 samples, normalizes path separators and publishes numbered samples atomically to the map. WriteSpeaker skips existing Kejim cinematic receivers. jkxSpeaker owns direct loops, activation and client repeat timing. The ambient set mixer still needs full set coverage. MP actor-relative star aliases and Academy MP use-script imports remain partial. No numbered or star sample occurred in this inventory.
+
+SpeakerTest checks branch order and repeat deadlines. Q3VolumeTest checks direct and numbered bindings beside an ambient set. Live PVS re-entry and restored loops remain for W9.

@@ -1,0 +1,8 @@
+entityDef target_speaker {
+	"spawnclass" "jkxSpeaker"
+	"networkSync" "1"
+	"noclipmodel" "1"
+	"s_waitfortrigger" "1"
+	"editor_mins" "-8 -8 -8"
+	"editor_maxs" "8 8 8"
+}
