@@ -1,6 +1,27 @@
 #include "../Spawn.h"
 #include "../../entity/Placement.h"
 
+void idEntity::Event_GetCount( ) {
+	if ( !gameLocal.world || gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
+		idThread::ReturnFloat( 0.0f );
+		return;
+	}
+	// Q3_GetFloat reads the current counter, even when it has reached zero.
+	// JKX preserves the original count separately for the next bounce.
+	const int count = spawnArgs.GetInt( "counter_remaining", spawnArgs.GetString( "count", "0" ) );
+	idThread::ReturnFloat( float( count ) );
+}
+
+void idEntity::Event_DamageEntity( float amount ) {
+	if ( !gameLocal.world || gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) != jkx::GAME_JK3 ||
+		 !( amount >= -2147483648.0f && amount < 2147483648.0f ) ) {
+		return;
+	}
+	// Academy SET_DAMAGEENTITY uses the receiver as both attacker and
+	// inflictor. Keep its ordinary protection, pain and death callbacks.
+	Damage( this, this, vec3_origin, "damage_script", float( int( amount ) ), INVALID_JOINT );
+}
+
 void idEntity::Event_SetActorUnsupported( const char *field, float value ) {
 	// Q3_SetPlayerUsable applies to arbitrary receivers, including useable brushes.
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET &&

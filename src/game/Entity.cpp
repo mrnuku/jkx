@@ -72,6 +72,8 @@ const idEventDef		EV_RemoveNamedTarget( "removeNamedTarget", "ss" );
 const idEventDef		EV_Kill( "jkxKill", "ss" );
 const idEventDef		EV_FloatVar( "jkxFloatVar", "sdf", 'd' );
 const idEventDef		EV_GetFloatVar( "jkxGetFloatVar", "s", 'f' );
+static const idEventDef EV_GetCount( "jkxGetCount", NULL, 'f' );
+static const idEventDef EV_DamageEntity( "jkxDamageEntity", "f" );
 const idEventDef		EV_GetWaitParm( "jkxGetWaitParm", "d", 'f' );
 const idEventDef		EV_WaitForParm( "jkxWaitForParm", "d", 'f' );
 const idEventDef		EV_TestFloatVar( "jkxTestFloatVar", "sdf", 'd' );
@@ -208,6 +210,8 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_Kill, idEntity::Event_Kill )
 	EVENT( EV_FloatVar, idEntity::Event_FloatVar )
 	EVENT( EV_GetFloatVar, idEntity::Event_GetFloatVar )
+	EVENT( EV_GetCount, idEntity::Event_GetCount )
+	EVENT( EV_DamageEntity, idEntity::Event_DamageEntity )
 	EVENT( EV_GetWaitParm, idEntity::Event_GetWaitParm )
 	EVENT( EV_WaitForParm, idEntity::Event_WaitForParm )
 	EVENT( EV_TestFloatVar, idEntity::Event_TestFloatVar )

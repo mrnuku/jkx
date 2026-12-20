@@ -810,6 +810,55 @@ static bool ReadLoopRange( const icarusView_t &script, const icarusInstruction_t
 	return maximum > minimum;
 }
 
+// A root loop has no actor patrol to stop a non-yielding script. Require
+// an unconditional sleep at its head, outside any remote receiver or IF.
+static bool StartsWithTimedWait( const icarusView_t &script, int offset ) {
+	icarusInstruction_t wait;
+	if ( !script.ReadInstruction( offset, wait ) || wait.opcode != ID_WAIT || wait.flags ) {
+		return false;
+	}
+	double		   minimum;
+	double		   maximum;
+	icarusMember_t first;
+	if ( wait.memberCount == 1 ) {
+		return WaitSeconds( script, wait, 0, minimum ) && minimum >= 0.001;
+	}
+	return wait.memberCount == 3 && script.ReadMember( wait, 0, first ) && first.type == ID_RANDOM &&
+		   WaitSeconds( script, wait, 1, minimum ) && minimum >= 0.001 && WaitSeconds( script, wait, 2, maximum ) &&
+		   maximum >= minimum;
+}
+
+static bool IsDispatchTask( const icarusView_t &script, const scriptBlock_t &task, const scriptBlock_t *blocks,
+							int count ) {
+	if ( !script.AcademySource( ) ) {
+		return false;
+	}
+	int	 offset	  = task.begin;
+	bool dispatch = false;
+	while ( offset < task.end ) {
+		icarusInstruction_t op;
+		char				line[ 384 ];
+		if ( !script.ReadInstruction( offset, op ) || op.flags ) {
+			return false;
+		}
+		if ( op.opcode == ID_SET && FormatFloatVariable( script, op, line, true ) ) {
+			offset = op.nextOffset;
+			continue;
+		}
+		int i = 0;
+		while ( i < count && blocks[ i ].offset != offset ) {
+			++i;
+		}
+		if ( i == count || op.opcode != ID_AFFECT || blocks[ i ].parentBegin != task.begin ||
+			 blocks[ i ].insertPresentation || blocks[ i ].insertLoopClear || blocks[ i ].after <= offset ) {
+			return false;
+		}
+		dispatch = true;
+		offset	 = blocks[ i ].after;
+	}
+	return dispatch && offset == task.end;
+}
+
 static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &blocks )[ MAX_SCRIPT_BLOCKS ], int &count,
 								 int &end, bool &hasNavGoal, icarusTranslation_t &result, bool actorPatrol ) {
 	int					stack[ MAX_SCRIPT_DEPTH ];
@@ -862,7 +911,9 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 					}
 					affectOwner |= opcode == ID_AFFECT;
 				}
-				if ( iterations < 0 && !affectOwner && !( actorPatrol && depth == 0 ) ) {
+				if ( iterations < 0 && !affectOwner &&
+					 !( depth == 0 &&
+						( actorPatrol || ( script.AcademySource( ) && StartsWithTimedWait( script, offset ) ) ) ) ) {
 					return false;
 				}
 			} else if ( instruction.opcode != ID_IF ) {
@@ -874,7 +925,9 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 				label = name.Text( );
 				for ( int ancestor = 0; ancestor < depth; ++ancestor ) {
 					if ( blocks[ stack[ ancestor ] ].opcode == ID_TASK &&
-						 !( ancestor == depth - 1 && instruction.opcode == ID_AFFECT ) ) {
+						 !( instruction.opcode == ID_AFFECT &&
+							( ancestor == depth - 1 ||
+							  ( script.AcademySource( ) && blocks[ stack[ ancestor + 1 ] ].opcode == ID_AFFECT ) ) ) ) {
 						return false;
 					}
 				}
@@ -917,7 +970,8 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 					const scriptBlock_t &child = blocks[ index ];
 					if ( child.opcode == ID_AFFECT && child.parentBegin == block.begin &&
 						 !IsArmMoverDispatchTask( script, block, blocks, count ) &&
-						 !IsBedMoverDispatchTask( script, block, blocks, count ) ) {
+						 !IsBedMoverDispatchTask( script, block, blocks, count ) &&
+						 !IsDispatchTask( script, block, blocks, count ) ) {
 						result.offset = child.offset;
 						result.opcode = child.opcode;
 						return false;
@@ -1284,6 +1338,16 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		return false;
 	}
 	float	   value;
+	if ( script.AcademySource( ) && AsciiEqual( field, "set_damageentity" ) && operand.type == TK_FLOAT &&
+		 operand.length == 4 ) {
+		const uint32_t bits = ReadU32( operand.data );
+		memcpy( &value, &bits, sizeof( value ) );
+		if ( !( value >= -2147483648.0f && value < 2147483648.0f ) ) {
+			return false;
+		}
+		idStr::snPrintf( line, sizeof( line ), "\towner.jkxDamageEntity( %d );\n", int( value ) );
+		return true;
+	}
 	const bool health = AsciiEqual( field, "set_health" );
 	const bool aim	  = AsciiEqual( field, "set_aim" );
 	const bool armor  = AsciiEqual( field, "set_armor" );
@@ -1650,6 +1714,45 @@ static bool FormatCameraVector( const icarusView_t &script, const icarusInstruct
 	return true;
 }
 
+static bool ShakeArgument( const icarusView_t &script, const icarusInstruction_t &instruction, int &index, float limit,
+						   char ( &expression )[ 96 ] ) {
+	icarusMember_t member;
+	if ( !script.ReadMember( instruction, index, member ) || member.length != 4 ) {
+		return false;
+	}
+	const bool range = member.type == ID_RANDOM;
+	if ( range ) {
+		++index;
+	}
+	float values[ 2 ];
+	for ( int i = 0; i < ( range ? 2 : 1 ); ++i ) {
+		if ( !script.ReadMember( instruction, index, member ) || member.type != TK_FLOAT || member.length != 4 ) {
+			return false;
+		}
+		++index;
+		const uint32_t bits = ReadU32( member.data );
+		memcpy( &values[ i ], &bits, sizeof( float ) );
+		if ( !( values[ i ] >= 0.0f && values[ i ] <= limit ) ) {
+			return false;
+		}
+	}
+	if ( range ) {
+		if ( values[ 1 ] < values[ 0 ] ) {
+			return false;
+		}
+		idStr::snPrintf( expression, sizeof( expression ), "%.9f + sys.random( %.9f )", values[ 0 ],
+						 values[ 1 ] - values[ 0 ] );
+	} else {
+		idStr::snPrintf( expression, sizeof( expression ), "%.9f", values[ 0 ] );
+	}
+	for ( char *c = expression; *c; ++c ) {
+		if ( *c == ',' ) {
+			*c = '.';
+		}
+	}
+	return true;
+}
+
 static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ],
 						  bool taskBody ) {
 	const uint32_t kind = CameraCommand( script, instruction );
@@ -1697,6 +1800,19 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 		return true;
 	}
 	if ( kind == EncodedIdentifier( TYPE_SHAKE ) ) {
+		if ( script.AcademySource( ) && instruction.memberCount > 3 ) {
+			int	 index = 1;
+			char strength[ 96 ];
+			char duration[ 96 ];
+			if ( !ShakeArgument( script, instruction, index, 65536.0f, strength ) ||
+				 !ShakeArgument( script, instruction, index, 600000.0f, duration ) ||
+				 index != instruction.memberCount ) {
+				return false;
+			}
+			idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraShake( %s, %s ) ) { return%s; }\n", strength,
+							 duration, taskBody ? " 0" : "" );
+			return true;
+		}
 		icarusMember_t amplitude;
 		icarusMember_t duration;
 		if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 1, amplitude ) ||
@@ -2586,6 +2702,12 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 			*at = '.';
 		}
 	}
+	if ( AsciiEqual( args[ 2 ].Text( ), "set_count" ) ) {
+		const char *const comparisons[] = { ">", "<", "==", "!=" };
+		idStr::snPrintf( line, sizeof( line ), "\tif ( owner.jkxGetCount() %s %s ) {\n",
+						 comparisons[ args[ 3 ].type - TK_GREATER_THAN ], number );
+		return true;
+	}
 	if ( script.AcademySource( ) && AsciiEqual( args[ 2 ].Text( ), "set_objective_lightside" ) ) {
 		const char *const comparisons[] = { ">", "<", "==", "!=" };
 		idStr::snPrintf( line, sizeof( line ),
@@ -3131,7 +3253,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 									 stem, taskBlock.offset );
 				}
 				offset = wait.nextOffset;
-			} else if ( IsSingleRoffTask( script, taskBlock, blocks, count ) ) {
+			} else if ( IsSingleRoffTask( script, taskBlock, blocks, count ) ||
+						IsDispatchTask( script, taskBlock, blocks, count ) ) {
 				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return; }\n", stem,
 								 taskBlock.offset );
 			} else if ( IsVoiceThenLoopTask( script, taskBlock ) ) {
@@ -3375,7 +3498,15 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const char	  *fieldName =
 				instruction.opcode == ID_SET && script.ReadMember( instruction, 0, field ) ? field.Text( ) : NULL;
 			const bool navGoal = fieldName != NULL && AsciiEqual( fieldName, "set_navgoal" );
-			if ( navGoal ) {
+			if ( root && script.AcademySource( ) && fieldName && AsciiEqual( fieldName, "set_collidable_roffs" ) ) {
+				icarusMember_t value;
+				if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, value ) || !value.Text( ) ||
+					 ( !AsciiEqual( value.Text( ), "true" ) && !AsciiEqual( value.Text( ), "false" ) ) ) {
+					return false;
+				}
+				// Academy ships the instruction but Q3_Set has no handler for it.
+				idStr::snPrintf( line, sizeof( line ), "\t// SET_COLLIDABLE_ROFFS has no Academy SP setter.\n" );
+			} else if ( navGoal ) {
 				const char *goal = ReadNavGoal( script, instruction );
 				if ( goal != NULL ) {
 					idStr::snPrintf( line, sizeof( line ),
@@ -3607,6 +3738,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "#ifndef JKX_NATIVE_SIGNAL_EVENT\n#define JKX_NATIVE_SIGNAL_EVENT\n"
 					   "scriptEvent float jkxScriptSignal( string name, float publish );\n#endif\n"
 					   "#ifndef JKX_NATIVE_CAMERA_EVENTS\n#define JKX_NATIVE_CAMERA_EVENTS\n"
+					   "scriptEvent float jkxGetCount();\n"
+					   "scriptEvent void jkxDamageEntity( float amount );\n"
 					   "scriptEvent void jkxFlushActor();\n"
 					   "scriptEvent float jkxRegisterCinematicSkip( string sourceScript );\n"
 					   "scriptEvent float jkxVideoPlay( string name );\n"

@@ -3802,3 +3802,11 @@ Academy d71d53e code/game/g_trigger.cpp trigger_push_touch overwrites trajectory
 [Event_RunObject](../../src/game/jkx/sp/entity/TieBomb.cpp "jkxTieBomb::Event_RunObject") uses the post-push velocity for contact cues and the shared [DoObjectImpact](../../src/game/jkx/sp/entity/ThrownModel.cpp "jkx::DoObjectImpact") before the terminal touch. The generic calculation adds the quarter-second gravity bias once. The bomb has no self-damage health. After a direct hit, revalidate the entity before splash. The original owner, deadline and saved trajectory fields still drive continuation.
 
 At gravity 800 the Vjun1 release speed of at most 300 cannot reach the generic damage threshold. LLVM Release compiled and fresh diagnostics found no errors. The deterministic sweep cases passed for the mass-one boundary for boosted impacts, fragile doubling and zero-fraction contact. W9 should compare an ordinary drop with a pad launch into a damageable target, including an equal-velocity pad, and verify one terminal event. The separate Byss fighter script remains open.
+
+### W8 Academy fighter tasks
+
+The Byss wave calls breakme without waiting for remote actors. The task increments fNumDeadTies and dispatches to TieDeathCounter. Only a zero count dispatches the player flush. The five nested turret receivers belong to a separate DamageShip task. Declaring that task does not inflict damage. See [mission event ownership](jkx-mission-source-inventory.md#w8-fighter-receivers).
+
+The native converter now accepts the shipped tie_wave_1.ibi through all 178 translated instructions with the test sound resolver. The synthetic wave fixture checks nested ownership, dispatch, both shake ranges, an uncalled damage task and rejection of a zero-minimum root wait. Outcast retains its existing task restrictions. No MP campaign commands were enabled. Release compilation, fresh clangd diagnostics, RBSP, archive, material, combat policy, saber sweep, MP options and renderer contract checks passed.
+
+Keep the Byss integration partial. Check the production sound imports and six flight tracks in the converted mission. At counter exhaustion verify the player loses only the intended queued callbacks, and that no dormant turret damage is delivered. A translation probe cannot establish live callback order.
