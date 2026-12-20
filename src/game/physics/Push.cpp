@@ -4,6 +4,7 @@
 
 #include "../Game_local.h"
 #include "../jkx/entity/PeriodicMover.h"
+#include "../jkx/entity/Train.h"
 
 // RAVEN BEGIN
 // bdube: projectile
@@ -1223,6 +1224,10 @@ float idPush::ClipTranslationalPush( trace_t &results, idEntity *pusher, const i
 
 		// enable the entity for collision detection
 		physics->EnableClip();
+		if ( res == PUSH_BLOCKED && pusher->IsType( jkxTrain::Type ) &&
+			 static_cast<jkxTrain *>( pusher )->CrushBlocker( check ) ) {
+			continue;
+		}
 		if ( res == PUSH_BLOCKED && pusher->IsType( jkxPeriodicMover::Type ) &&
 			 static_cast<jkxPeriodicMover *>( pusher )->CrushBlocker( check ) ) {
 			continue;

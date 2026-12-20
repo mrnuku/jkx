@@ -1641,7 +1641,9 @@ static bool WriteMoverKeys( mapWriter_t &out, const mapSettings_t &settings, con
 	if ( found ) {
 		out.VectorKey( "source_angles", angles );
 	}
-	if ( !WriteTargetString( out, entities, i, "delay", legacyArena ? "delay_ms" : "openWait" ) ) {
+	// In Academy MP only the door initializer converts delay from seconds.
+	const bool delayMilliseconds = legacyArena || ( settings.multiplayerArena && runner.brushTrain );
+	if ( !WriteTargetString( out, entities, i, "delay", delayMilliseconds ? "delay_ms" : "openWait" ) ) {
 		return false;
 	}
 	if ( runner.usableCallback ) {

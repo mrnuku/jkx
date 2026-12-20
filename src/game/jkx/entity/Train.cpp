@@ -1,8 +1,10 @@
 #include "../../Game_local.h"
 #include "Train.h"
 #include "TrainPolicy.h"
+#include "../mp/Corpse.h"
 
 static const idEventDef EV_TrainBeginMoving( "<jkxTrainBeginMoving>", "vd" );
+static const idEventDef EV_UseTrain( "<jkxUseTrain>", "E" );
 
 CLASS_DECLARATION( idMover, jkxTrain )
 EVENT( EV_PostSpawn, jkxTrain::Event_SetupTrainTargets )
@@ -10,6 +12,9 @@ EVENT( EV_Activate, jkxTrain::Event_Activate )
 EVENT( EV_ReachedPos, jkxTrain::Event_ReachedTrain )
 EVENT( EV_ReachedAng, jkxTrain::Event_EndTurn )
 EVENT( EV_TrainBeginMoving, jkxTrain::Event_BeginMoving )
+EVENT( EV_UseTrain, jkxTrain::Event_UseTrain )
+EVENT( EV_TeamBlocked, jkxTrain::Event_BlockedTeam )
+EVENT( EV_PartBlocked, jkxTrain::Event_BlockedPart )
 END_CLASS
 
 void jkxTrain::Spawn( ) {
@@ -113,15 +118,100 @@ void jkxTrain::Event_Activate( idEntity *activator ) {
 		return;
 	}
 	if ( gameLocal.isMultiplayer ) {
-		// MP retains InitMover's binary use. A named Academy mover first starts after the use delay.
-		if ( nextCorner == 0 && corners.Num( ) && !physicsObj.GetLinearEndTime( ) &&
-			 !EventIsPosted( &EV_TrainBeginMoving ) && !EventIsPosted( &EV_ReachedPos ) ) {
-			// Binary use delays the start 50 ms, then the initial zero-length leg lasts 1 ms.
-			PostEventMS( &EV_ReachedPos, 51 );
-			ActivateNamedTargets( spawnArgs.GetString( "source_target" ), GetName( ), activator );
+		const int flags = spawnArgs.GetInt( "source_spawnflags" );
+		if ( jkx::UnlockTrain( jkx::GameVariant( GetGameTitle( ), true ), flags ) ) {
+			// UnLockDoors retains the targetname only on toggle movers.
+			spawnArgs.SetInt( "source_spawnflags", flags & ~16 );
+			if ( !( flags & 8 ) ) {
+				spawnArgs.Delete( "source_targetname" );
+			}
+			return;
+		}
+		const int delay = GetGameTitle( ) == jkx::GAME_JK3 ? spawnArgs.GetInt( "delay_ms" ) : 0;
+		if ( delay ) {
+			// Use_BinaryMover_Go replaces the pending think, including any
+			// Think_BeginMoving previously scheduled by a waiting corner.
+			CancelEvents( &EV_TrainBeginMoving );
+			CancelEvents( &EV_UseTrain );
+			PostEventMS( &EV_UseTrain, Max( 0, delay ), activator );
+		} else {
+			Event_UseTrain( activator );
 		}
 	} else if ( spawnArgs.GetString( "source_targetname" )[ 0 ] ) {
 		Event_ReachedTrain( );
+	}
+}
+
+void jkxTrain::Event_UseTrain( idEntity *activator ) {
+	if ( gameLocal.isClient || !gameLocal.isMultiplayer || !corners.Num( ) ) {
+		return;
+	}
+	if ( !legDuration ) {
+		// G_SetOrigin leaves the named Academy train at POS1. The first
+		// zero-length leg lasts one millisecond after the 50 ms lead-in.
+		if ( !EventIsPosted( &EV_ReachedPos ) ) {
+			PostEventMS( &EV_ReachedPos, 51 );
+			StartSound( "snd_move", SND_CHANNEL_BODY, 0, true, NULL );
+			StartSound( "snd_open", SND_CHANNEL_ANY, 0, true, NULL );
+			ActivateNamedTargets( spawnArgs.GetString( "source_target" ), GetName( ), activator );
+		}
+		return;
+	}
+
+	// Unlike TrainUse in SP, both multiplayer releases keep InitMover's
+	// Use_BinaryMover. Reverse only this leg. Reached_Train still reads
+	// nextTrain, even if the train just arrived at the previous endpoint.
+	const idVec3 from	   = reversing ? legStart : legEnd;
+	const idVec3 delta	   = ( reversing ? legEnd : legStart ) - from;
+	const int	 now	   = gameLocal.time;
+	const int	 end	   = physicsObj.GetLinearEndTime( );
+	const bool	 nonlinear = physicsObj.GetLinearExtrapolationType( ) == EXTRAPOLATION_DECELSINE;
+	float		 degrees   = 0.0f;
+	if ( nonlinear ) {
+		const float distance  = delta.Length( );
+		const float remaining = ( physicsObj.GetOrigin( ) - from ).Length( );
+		const float fraction  = distance > 0 ? idMath::ClampFloat( 0.0f, 1.0f, remaining / distance ) : 0.0f;
+		degrees				  = RAD2DEG( idMath::ACos( fraction ) );
+	}
+	const int  start = jkx::TrainReverseTime( now, legDuration, legTime, end, nonlinear, degrees );
+	const bool linear =
+		jkx::TrainLinear( jkx::GameVariant( GetGameTitle( ), true ), spawnArgs.GetBool( "train_linear" ), false );
+	reversing = !reversing;
+	SetLeg( from, delta, legDuration, start, linear );
+	SetOrigin( from );
+	CancelEvents( &EV_ReachedPos );
+	if ( start + legDuration <= now ) {
+		// RunPhysics sends a reached event only on crossing a future deadline.
+		PostEventMS( &EV_ReachedPos, 0 );
+	}
+	StartSound( "snd_open", SND_CHANNEL_ANY, 0, true, NULL );
+	gameLocal.DPrintf( "JKX_TRAIN_REVERSE name=%s next=%d reverse=%d start=%d time=%d\n", GetName( ), nextCorner,
+					   int( reversing ), start, now );
+}
+
+bool jkxTrain::CrushBlocker( idEntity *obstacle ) {
+	const int amount = jkx::TrainCrush(
+		jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ), spawnArgs.GetInt( "source_spawnflags" ),
+		int( damage ), obstacle->IsType( idPlayer::Type ), obstacle->health < 1, obstacle->IsType( jkxCorpse::Type ) );
+	if ( !amount ) {
+		return false;
+	}
+	if ( !gameLocal.isClient ) {
+		obstacle->Damage( this, this, vec3_origin, "damage_mover_crush", amount, INVALID_JOINT );
+	}
+	return true;
+}
+
+void jkxTrain::Event_BlockedTeam( idEntity *part, idEntity *obstacle ) {
+	// Neither multiplayer SP_func_train installs a blocked callback.
+	if ( !gameLocal.isMultiplayer ) {
+		idMover::Event_TeamBlocked( part, obstacle );
+	}
+}
+
+void jkxTrain::Event_BlockedPart( idEntity *obstacle ) {
+	if ( !gameLocal.isMultiplayer ) {
+		idMover::Event_PartBlocked( obstacle );
 	}
 }
 
@@ -184,6 +274,16 @@ void jkxTrain::Event_ReachedTrain( ) {
 	const int	 duration =
 		jkx::TrainDuration( delta.Length( ), spawnArgs.GetFloat( "speed" ), corner->spawnArgs.GetFloat( "speed" ) );
 	const int delay = SEC2MS( corner->spawnArgs.GetFloat( "wait" ) );
+	if ( gameLocal.isMultiplayer ) {
+		legStart	= from;
+		legEnd		= next->GetPhysics( )->GetOrigin( );
+		legDuration = duration;
+		legTime		= gameLocal.time;
+		reversing	= false;
+		if ( delay ) {
+			CancelEvents( &EV_UseTrain );
+		}
+	}
 	physicsObj.SetLinearExtrapolation( EXTRAPOLATION_NONE, gameLocal.time, 0, from, vec3_origin, vec3_origin );
 	SetOrigin( from );
 	if ( !gameLocal.isMultiplayer ) {
@@ -216,22 +316,35 @@ void jkxTrain::Event_BeginMoving( const idVec3 &delta, int duration ) {
 	} else if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		StartSound( "snd_open", SND_CHANNEL_ANY, 0, true, NULL );
 	}
+	if ( gameLocal.isMultiplayer && legDuration ) {
+		const idVec3 from = reversing ? legEnd : legStart;
+		StartLeg( ( reversing ? legStart : legEnd ) - from, legDuration, true );
+		return;
+	}
 	StartLeg( delta, duration, true );
 }
 
 void jkxTrain::StartLeg( const idVec3 &delta, int duration, bool delayed ) {
 	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
 	const bool				 linear	 = jkx::TrainLinear( variant, spawnArgs.GetBool( "train_linear" ), delayed );
-	// DECELSINE integrates sqrt(1/2) of peak speed over a leg. Normalize once to reach the authored endpoint.
-	const float	 scale = 1000.0f / duration / ( linear ? 1.0f : idMath::SQRT_1OVER2 );
-	const idVec3 from  = physicsObj.GetOrigin( );
-	physicsObj.SetLinearExtrapolation( linear ? EXTRAPOLATION_LINEAR : EXTRAPOLATION_DECELSINE, gameLocal.time,
-									   duration, from, delta * scale, vec3_origin );
+	const idVec3			 from =
+		delayed && gameLocal.isMultiplayer ? ( reversing ? legEnd : legStart ) : physicsObj.GetOrigin( );
+	SetLeg( from, delta, duration, gameLocal.time, linear );
+	if ( delayed && gameLocal.isMultiplayer ) {
+		SetOrigin( from );
+	}
 	if ( !delayed || variant == jkx::gameVariant_t::JK3MP ) {
 		StartSound( "snd_move", SND_CHANNEL_BODY, 0, true, NULL );
 	}
 	gameLocal.DPrintf( "JKX_TRAIN name=%s next=%d from=%s duration=%d delayed=%d linear=%d time=%d\n", GetName( ),
 					   nextCorner, from.ToString( ), duration, delayed, linear, gameLocal.time );
+}
+
+void jkxTrain::SetLeg( const idVec3 &from, const idVec3 &delta, int duration, int startTime, bool linear ) {
+	// DECELSINE integrates sqrt(1/2) of peak speed over a leg. Normalize once to reach the authored endpoint.
+	const float scale = 1000.0f / duration / ( linear ? 1.0f : idMath::SQRT_1OVER2 );
+	physicsObj.SetLinearExtrapolation( linear ? EXTRAPOLATION_LINEAR : EXTRAPOLATION_DECELSINE, startTime, duration,
+									   from, delta * scale, vec3_origin );
 }
 
 void jkxTrain::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {

@@ -1626,7 +1626,8 @@ static void TestBaseCoolantHurt( ) {
 			"{ classname worldspawn }\n"
 			"{ classname func_door spawnflags 66 angles \"0 90 0\" delay 2 target2 close teamallow 1 }\n"
 			"{ classname path_corner origin \"1 2 3\" targetname entrance target exit wait 3 speed 111 spawnflags 2 }\n"
-			"{ classname func_plat height 42 delay 500 }\n";
+			"{ classname func_plat height 42 delay 500 }\n"
+			"{ classname func_train delay 123 target entrance spawnflags 32 }\n";
 		idList<unsigned char> moverBytes = EntityFixture( movers, sizeof( movers ) );
 		bspView_t			  moverBsp;
 		entityView_t		  moverEntities;
@@ -1659,6 +1660,17 @@ static void TestBaseCoolantHurt( ) {
 		Check( strstr( lift, "\"classname\" \"world_binary\"" ) && strstr( lift, "\"delay_ms\" \"500\"" ) &&
 				   strstr( lift, "\"height\" \"42\"" ),
 			   "Outcast platform delay or displacement changed" );
+		shutter.sourceEntity   = 4;
+		shutter.platform	   = false;
+		shutter.brushTrain	   = true;
+		converted.academyScene = true;
+		testFile_t trainFile;
+		Check( WriteCollisionMap( bsp, 0, trainFile, converted, report ), "Academy train output" );
+		trainFile.bytes.Append( 0 );
+		const char *train = reinterpret_cast<const char *>( trainFile.bytes.Ptr( ) );
+		Check( strstr( train, "\"delay_ms\" \"123\"" ) && strstr( train, "\"source_target\" \"entrance\"" ) &&
+				   strstr( train, "\"source_spawnflags\" \"32\"" ),
+			   "Academy train delay, first corner or crush flag changed" );
 	}
 
 	mapScriptRunner_t turrets[ 7 ] = { };
