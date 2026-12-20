@@ -3749,3 +3749,9 @@ Batch evidence for sampling, fizz and acid: Release game, client and dedicated b
 ### W8 Academy world story override
 
 Only Academy SP d71d53e code/game/g_spawn.cpp SP_worldspawn and its OpenJK counterpart read tier_storyinfo during map setup. Omission retains the arriving value. An explicit zero resets it independently of clearstats. The native converter writes the field only on the campaign world. RestorePersistantInfo applies it after the persistent dictionary copy, before selection and the next campaign store. This is separate from target_level_change increment handling. The mixed BSP fixture checks an authored zero in all four variants. Check a transition with a carried tier and both an absent and explicit key during W9.
+
+### W8 Academy wind reaction
+
+Raven d71d53e code/game/bg_panimate.cpp TorsoAgainstWindTest and OpenJK gate the torso pose on a gameplay gust, exterior exposure and facing into the wind. The [player review](jkx-player-source-inventory.md#w8-wind-pose) supersedes the earlier missing consumer. Neither Outcast nor the arena variants use this test. The Academy renderer computes gusts from authored weather zones independently of vegetation.
+
+PM_WalkMove is called only with pml.walking set. Negative gravity and successful jumps clear it and immediately leave the walk path. The later acceleration multiplier requires !pml.walking. Retain the native acceleration path for ordinary walking. The Academy cloud layer still requires the source archive to supply gfx/world/bhaze. Validate a supplying archive separately from stock weather.

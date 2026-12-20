@@ -1,4 +1,7 @@
 #include "PlayerAnimation.h"
+#include "../jk3sp/WindPose.h"
+#include "../entity/Weather.h"
+#include "../weapon/SaberBlade.h"
 #include "../movement/Gait.h"
 #include "../movement/Slope.h"
 #include "../sp/script/ScriptAnimation.h"
@@ -389,6 +392,37 @@ static bool AdjustStandAnimForSlope( idPlayer &actor, idAnimator &animator, cons
 	return true;
 }
 
+bool jkx::TorsoAgainstWindTest( idActor &actor, const idAngles &angles ) {
+	idVec3 wind;
+	if ( actor.health <= 0 || actor.IsInVehicle( ) ||
+		 actor.spawnArgs.GetInt( "force_drained_until" ) > gameLocal.time ||
+		 !jkxWeather::GustingAt( OutcastActorOrigin( actor ), &wind ) ||
+		 jk2::InKnockdown( *actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
+		return false;
+	}
+	// Raven exempts the Wedge mission, even outside and facing into a gust.
+	idStr map = gameLocal.GetMapName( );
+	map.StripPath( );
+	map.StripFileExtension( );
+	map.StripLeading( "campaign_" );
+	return FacingGust( angles.ToForward( ) * -wind, !map.Icmp( "t2_wedge" ) ) &&
+		   actor.GetAnimator( )->GetAnim( "BOTH_WIND" ) != 0;
+}
+
+static bool WindPoseJK3( idPlayer &actor, const idAngles &angles, rvWeapon &weapon, bool saber, int shotAge ) {
+	if ( weapon.GetNextAttackTime( ) > gameLocal.time || weapon.ChargeStart( ) >= 0 ||
+		 ( weapon.IsType( jkxWeapon::Type ) && static_cast<jkxWeapon &>( weapon ).NetworkChargeStart( ) >= 0 ) ) {
+		return false;
+	}
+	jkxWeaponSaber *blade =
+		saber && weapon.IsType( jkxWeaponSaber::Type ) ? static_cast<jkxWeaponSaber *>( &weapon ) : NULL;
+	idVec3 position;
+	idVec3 direction;
+	return jkx::WindWeaponReady( saber, blade && blade->HeldMoves( ).Current( ) == jkx::LS_READY,
+								 blade && blade->ReadThrow( position, direction, true ), shotAge ) &&
+		   jkx::TorsoAgainstWindTest( actor, angles );
+}
+
 void idPlayer::UpdateAnimState( ) {
 	if ( health > 0 && jkxSaberMoveController::IsPaired( this ) ) {
 		return;
@@ -554,6 +588,7 @@ void idPlayer::UpdateAnimState( ) {
 	// standing animation and must not draw a random idle on top of it.
 	const bool	slopeHeld = !idStr::Cmpn( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), "LEGS_", 5 );
 	const char *spIdle	= NULL;
+	bool		windPose  = false;
 	if ( !networkPlayer ) {
 		const bool busy = leaning || !script.Done( ) || firing || legTransition || usePose || gameLocal.inCinematic ||
 						  gameLocal.GetCamera( ) || privateCameraView || IsInVehicle( ) || spectating ||
@@ -563,10 +598,15 @@ void idPlayer::UpdateAnimState( ) {
 						  gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ||
 						  gameLocal.time < spawnArgs.GetInt( "gripTorsoUntil" ) ||
 						  gameLocal.time < spawnArgs.GetInt( "saberThrowLegEnd" );
-		spIdle = CheckClientIdle( legs, busy || slopeHeld );
+		windPose = variant == jkx::gameVariant_t::JK3SP && armed && !rolling && !firing && !leaning && !script.upper &&
+				   !torsoAnim.Disabled( ) && !usePose && !gameLocal.inCinematic && !spectating &&
+				   WindPoseJK3( *this, viewAngles, *weapon, saber, gameLocal.time - Max( shotTime, 0 ) );
+		spIdle	 = CheckClientIdle( legs, busy || slopeHeld || windPose );
 		if ( spIdle ) {
 			legs  = spIdle;
 			torso = spIdle;
+		} else if ( windPose ) {
+			torso = "BOTH_WIND";
 		}
 	}
 	int armStart = gameLocal.time;
@@ -692,7 +732,11 @@ void idPlayer::UpdateAnimState( ) {
 															  variant == jkx::gameVariant_t::JK3MP,
 															  gameLocal.isServer, cg_animBlend.GetBool( ) )
 											: 100;
-			if ( !torsoChannel && slopeActive ) {
+			if ( torsoChannel && windPose && !handPose ) {
+				// The authored non-looping clip holds its final pose. Keep walking
+				// independently and do not restart the torso on successive gusts.
+				animator.PlayAnim( channel, animation, gameLocal.time, 400 );
+			} else if ( !torsoChannel && slopeActive ) {
 				animator.PlayAnim( channel, animation, gameLocal.time, blend );
 			} else if ( mpIdle || spIdle ) {
 				const int idleBlend = spIdle ? 100 : 0;
