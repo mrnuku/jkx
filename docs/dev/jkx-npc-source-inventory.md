@@ -5271,3 +5271,7 @@ For authored full-width points, [NavGoalOverlapsAt](../../src/game/jkx/ai/NPC.cp
 ### W8 designer navigation inputs
 
 [Academy designer nodes](jkx-world-source-inventory.md#w8-academy-designer-nodes) supply campaign combat flags to the existing troop and bounty hunter consumers. NPC search still needs to choose linked destinations and reject unauthorized jump edges before requesting AAS movement. Check a goal-to-waypoint link, a combat-to-combat link and an obstructed jump with recovery. MP bot trails are independent of NPC graph ownership.
+
+### W8 Outcast graph recovery
+
+[Raw waypoint recovery](jkx-world-source-inventory.md#w8-outcast-raw-waypoints) feeds search, fleeing and squad path costs when no imported graph resolves. Pre-rank blocked edges remain connected. AAS supplies live movement checks. The CNavigator failed-edge scheduling and cost invalidation paths are still separate work.
