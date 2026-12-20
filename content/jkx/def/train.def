@@ -1,0 +1,11 @@
+entityDef train {
+	"spawnclass" "jkxTrain"
+	"source_classname" "func_train"
+	"networkSync" "1"
+}
+
+entityDef train_corner {
+	"spawnclass" "idPathCorner"
+	"noclipmodel" "1"
+	"source_classname" "path_corner"
+}
