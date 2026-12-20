@@ -42,4 +42,10 @@ constexpr int TurretRespawnMP( turretTypeMP_t type, int flags, int now, int coun
 constexpr bool TurretCandidateMP( float distance, float best, bool client, bool foundClient ) {
 	return distance < best || ( client && !foundClient );
 }
+
+constexpr float TurretAimHeightMP( float height ) {
+	// The Hoth gun aims halfway from Raven's player origin to the top
+	// of the hull. Native player heights include the 24 units below it.
+	return 24.0f + ( height - 24.0f ) * 0.5f;
+}
 }
