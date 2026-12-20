@@ -4,6 +4,19 @@
 #include "../../../src/game/jkx/sp/entity/ObjectImpact.h"
 #include "../../../src/game/jkx/entity/ObjectTrajectory.h"
 #include "../../../src/game/jkx/jk3sp/vehicle/Front.h"
+#include "../../../src/game/jkx/weapon/ProjectileLaunch.h"
+
+static_assert( jkx::DeploymentSpeed( jkx::gameVariant_t::JK2SP, 2, false ) == 300 );
+static_assert( jkx::DeploymentSpeed( jkx::gameVariant_t::JK3SP, 2, false ) == 300 );
+static_assert( jkx::DeploymentSpeed( jkx::gameVariant_t::JK2MP, 2, false ) == 300 );
+static_assert( jkx::DeploymentSpeed( jkx::gameVariant_t::JK3MP, 2, false ) == 300 );
+static_assert( jkx::DeploymentSpeed( jkx::gameVariant_t::JK2MP, 1, false ) == 256 );
+static_assert( jkx::DeploymentSpeed( jkx::gameVariant_t::JK3MP, 1, true ) == 512 );
+static_assert( jkx::DeploymentSpeed( jkx::gameVariant_t::JK3SP, 1, true ) == 0 );
+static_assert( jkx::DeploymentSpeed( jkx::gameVariant_t::NONE, 2, false ) == 0 );
+static_assert( jkx::ThermalSpeedMP( 0 ) == 135 && jkx::ThermalSpeedMP( 135 ) == 135 );
+static_assert( jkx::ThermalSpeedMP( 450 ) == 450 && jkx::ThermalSpeedMP( 901 ) == 900 );
+static_assert( jkx::ThermalLiftMP( -1 ) == 0 && jkx::ThermalLiftMP( 0 ) == 120 && jkx::ThermalLiftMP( 1 ) == 120 );
 
 static_assert( !jkx::CanCutSpeeder( 30, false, false, 0 ) && !jkx::CanCutSpeeder( 31, true, false, 0 ) );
 static_assert( jkx::CanCutSpeeder( 31, false, false, 30 ) && jkx::CanCutSpeeder( 31, false, true, 0 ) );

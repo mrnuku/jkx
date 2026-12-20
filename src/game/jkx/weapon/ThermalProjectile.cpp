@@ -2,6 +2,7 @@
 #include "ThermalProjectile.h"
 #include "../entity/WeaponShooter.h"
 #include "../mp/Charge.h"
+#include "../mp/ObjectTrajectory.h"
 
 static const idEventDef EV_ThermalThink( "<thermalThink>" );
 
@@ -13,13 +14,16 @@ void jkxThermalProjectile::Launch( const idVec3 &start, const idVec3 &dir, const
 								   float timeSinceFire, float power ) {
 	const bool player = GetOwner( ) && GetOwner( )->IsType( idPlayer::Type );
 	const bool fullDamage = player || jkxWeaponShooter::ArenaShooter( GetOwner( ) );
-	idProjectile::Launch( start, dir, pushVelocity, timeSinceFire, fullDamage ? power : power * 0.6f );
+	const jkx::gameVariant_t variant	= gameLocal.GameVariant( );
+	const bool				 arena		= variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP;
+	idProjectile::Launch( start, dir, arena ? vec3_origin : pushVelocity, timeSinceFire,
+						  fullDamage ? power : power * 0.6f );
 	if ( g_debugWeapon.GetBool( ) ) {
 		gameLocal.Printf( "THERMAL_EVENT %d %d launch %d\n", gameLocal.time, gameLocal.GetSpawnId( this ),
 						  spawnArgs.GetBool( "thermal_alt" ) );
 	}
-	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
-	if ( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP ) {
+	if ( arena ) {
+		physicsObj.SetGravity( idVec3( 0, 0, -jkx::objectGravityMP ) );
 		if ( variant == jkx::gameVariant_t::JK3MP ) {
 			spawnArgs.Set( "def_damage", "damage_arena_thermal" );
 		}
