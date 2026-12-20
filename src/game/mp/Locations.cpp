@@ -11,6 +11,7 @@
 #include "../Game_local.h"
 #include "Locations.h"
 #include "ItemTimers.h"
+#include "../jkx/mp/TeamLocation.h"
 
 /*
 ================
@@ -59,9 +60,79 @@ rvMapLocations::Clear
 */
 void rvMapLocations::Clear( void ) {
 	built = false;
+	locationColors.Clear( );
 	points.Clear();
 	names.Clear();
 	result.Clear();
+}
+
+void rvMapLocations::LinkLocations( const idMapFile &map ) {
+	// The map owns a single ordered list, independent of tournament copies
+	// and entity slots. TeamInfo already transports teammate coordinates.
+	for ( int i = 0; i < map.GetNumEntities( ); ++i ) {
+		const idMapEntity *marker = map.GetEntity( i );
+		if ( !marker || idStr::Icmp( marker->epairs.GetString( "classname" ), "team_location" ) ) {
+			continue;
+		}
+		if ( !marker->epairs.GetString( "message" )[ 0 ] ) {
+			gameLocal.Warning( "Team location %s has no message", marker->epairs.GetString( "name" ) );
+		}
+		const idVec3 origin = marker->epairs.GetVector( "origin" );
+		points.Append( origin.x );
+		points.Append( origin.y );
+		points.Append( origin.z );
+		names.Append( marker->epairs.GetString( "message" ) );
+		locationColors.Append( marker->epairs.GetInt( "count" ) );
+	}
+}
+
+const char *rvMapLocations::TeamGetLocation( const idVec3 &point, bool chat ) {
+	if ( !built ) {
+		Build( );
+	}
+	int	  best	  = -1;
+	float bestSqr = jkx::TEAM_LOCATION_MAX_SQR;
+	if ( locationColors.Num( ) && gameLocal.time >= jkx::TEAM_LOCATION_LINK_DELAY && gameRenderWorld ) {
+		const pvsHandle_t pvs = gameLocal.pvs.SetupCurrentPVS( point );
+		for ( int i = locationColors.Num( ) - 1; i >= 0; --i ) {
+			const idVec3 marker( points[ i * 3 ], points[ i * 3 + 1 ], points[ i * 3 + 2 ] );
+			const float	 distanceSqr = ( point - marker ).LengthSqr( );
+			if ( distanceSqr > bestSqr ||
+				 !jkx::TeamLocationCandidate( distanceSqr, bestSqr, gameLocal.pvs.InCurrentPVS( pvs, marker ) ) ) {
+				continue;
+			}
+			best	= i;
+			bestSqr = distanceSqr;
+		}
+		gameLocal.pvs.FreeCurrentPVS( pvs );
+	}
+	if ( best < 0 || names[ best ].IsEmpty( ) ) {
+		return chat ? "" : common->GetLocalizedString( "#str_232016" );
+	}
+	const char *name = common->GetLocalizedString( names[ best ] );
+	if ( !chat ) {
+		result = name;
+	} else {
+		// Team_GetLocationMsg uses the color only in chat. G_Say gives
+		// both games a 64-byte location field.
+		char location[ 64 ];
+		if ( locationColors[ best ] ) {
+			idStr::snPrintf( location, sizeof( location ), "^%d%s" S_COLOR_WHITE,
+							 jkx::LocationColor( locationColors[ best ] ), name );
+		} else {
+			idStr::Copynz( location, name, sizeof( location ) );
+		}
+		result = location;
+	}
+	return result.c_str( );
+}
+
+const char *rvMapLocations::NameForPlayer( const idVec3 &origin, bool chat ) {
+	if ( gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		// Both native players and packed team reports use the foot origin.
+		return TeamGetLocation( origin + idVec3( 0, 0, 24 ), chat );
+	}
+	return chat ? "" : NameForPoint( origin );
 }
 
 /*
@@ -75,7 +146,12 @@ and a respawn, and is the same on the server and on every client.
 void rvMapLocations::Build( void ) {
 	points.Clear();
 	names.Clear();
+	locationColors.Clear( );
 	built = true;
+	if ( gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET && gameLocal.GetMapFile( ) ) {
+		LinkLocations( *gameLocal.GetMapFile( ) );
+		return;
+	}
 
 	for ( int entityNumber = MAX_CLIENTS; entityNumber < MAX_GENTITIES; entityNumber++ ) {
 		idEntity *ent = gameLocal.entities[ entityNumber ];
@@ -130,6 +206,9 @@ const char *rvMapLocations::NameForPoint( const idVec3 &point ) {
 	result.Clear();
 	if ( !gameLocal.isMultiplayer || gameRenderWorld == NULL ) {
 		return result.c_str();
+	}
+	if ( gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		return TeamGetLocation( point, false );
 	}
 
 	// a map that names its own places is believed first

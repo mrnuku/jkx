@@ -843,7 +843,9 @@ static void TestEntities( ) {
 			   !GiveOnlyItem( mixedEntities, "unknown" ),
 		   "Only target_give items suppress respawn" );
 	const char *const maps[] = { outcastEntry, academyEntry, arenaText, academyText };
-	Check( academyTargetCount == 46 && AcademyTargetString( "@siege_dese_print_1" ) == 91150000 &&
+	Check( academyTargetCount == 81 && AcademyTargetString( "@siege_korr_loc_10" ) == 91150080 &&
+			   AcademyTargetString( "@siege_hoth_loc_1" ) == 91150059 &&
+			   AcademyTargetString( "@siege_dese_print_1" ) == 91150000 &&
 			   AcademyTargetString( "@SIEGE_HOTH_PRINT_8" ) == 91150018 &&
 			   AcademyTargetString( "@SIEGE_KORR_PRINT_26" ) == 0,
 		   "Academy StringEd target references changed slots or accepted an unknown entry" );

@@ -67,7 +67,11 @@ static bool WriteVolumeMarkers( mapWriter_t &out, const mapSettings_t &settings,
 		const entityString_t *type = entities.Find( i, "classname" );
 		const entityString_t *name = entities.Find( i, "targetname" );
 		const entityString_t *alias = entities.Find( i, "script_targetname" );
-		if ( !type || ( ( !name || !name->length ) && ( !alias || !alias->length ) ) ) {
+		if ( !type ) {
+			continue;
+		}
+		const bool location = settings.multiplayerArena && entities.Equal( *type, "target_location" );
+		if ( !location && ( !name || !name->length ) && ( !alias || !alias->length ) ) {
 			continue;
 		}
 		const bool temporary = entities.Equal( *type, "info_null" ) || entities.Equal( *type, "func_group" );
@@ -108,7 +112,7 @@ static bool WriteVolumeMarkers( mapWriter_t &out, const mapSettings_t &settings,
 			prefix = j < shooters ? "q3_shooter_point_" : "q3_destination_";
 			break;
 		}
-		if ( entities.Equal( *type, "target_location" ) && !prefix ) {
+		if ( !location && entities.Equal( *type, "target_location" ) && !prefix ) {
 			continue;
 		}
 		// A shared destination must have one live owner. Keep its unadjusted
@@ -119,8 +123,19 @@ static bool WriteVolumeMarkers( mapWriter_t &out, const mapSettings_t &settings,
 		if ( !entities.Vector( i, "origin", origin, found ) || !SourceAngles( entities, i, angles ) ) {
 			return false;
 		}
-		out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"" );
-		out.Text( prefix ? prefix : "q3_origin_" );
+		if ( location ) {
+			// A named team location can also be a shooter or launch target.
+			// Keep it in BSP order for ties and give both uses one origin.
+			out.Text( "{\n\"classname\" \"team_location\"\n" );
+			if ( !WriteTargetString( out, entities, i, "message", "message", settings.academyScene ) ||
+				 !WriteTargetString( out, entities, i, "count", "count" ) ) {
+				return false;
+			}
+			out.Text( "\"name\" \"q3_team_location_" );
+		} else {
+			out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"" );
+			out.Text( prefix ? prefix : "q3_origin_" );
+		}
 		out.Integer( i );
 		out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"q3_source_entity\" \"" );
 		out.Integer( i );
