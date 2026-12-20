@@ -1,5 +1,6 @@
 #include "src/game/jkx/movement/Stride.h"
 #include "AccuracyTest.inl"
+#include "HullClearanceTest.inl"
 #include "BodyQueueTest.inl"
 
 constexpr bool StrideCrossings( ) {

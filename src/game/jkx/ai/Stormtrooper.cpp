@@ -6,6 +6,7 @@
 #include "AlertEvents.h"
 #include "SightGrid.h"
 #include "Waypoints.h"
+#include "../movement/HullClearance.inl"
 #include "../OutcastRandom.h"
 #include "../weapon/WeaponFire.h"
 #include "../jk3sp/ai/Infantry.h"
@@ -260,38 +261,21 @@ bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum 
 	return true;
 }
 
-// NPC_ST_InvestigateEvent first tries the alert position itself. Outcast's
-// hull expands from a waist-height origin; the SDK actor origin is at its feet.
+// NPC_ST_InvestigateEvent first tries the alert position itself. Both games
+// expand the hull from the waist. The SDK actor origin is at its feet.
 bool jkxStormtrooper::InvestigationDestination( const idVec3 &position, idVec3 &goal ) {
-	const idClipModel *clip	  = physicsObj.GetClipModel( );
-	const int		   mask	  = physicsObj.GetClipMask( ) & ~CONTENTS_BODY;
+	const int		   mask	  = ( physicsObj.GetClipMask( ) & ~CONTENTS_BODY ) | CONTENTS_AAS_SOLID;
 	const idMat3	  &axis	  = physicsObj.GetAxis( );
 	const idVec3	   offset = -physicsObj.GetGravityNormal( ) * 24.0f;
 	const idBounds	   bounds = physicsObj.GetBounds( ).Rotate( axis ).Translate( -offset );
 	idVec3			   center = position;
-	bool			   fits	  = true;
-	for ( int dim = 0; dim < 3; dim++ ) {
-		idVec3 end = center;
-		end[ dim ] += bounds[ 0 ][ dim ];
-		trace_t trace;
-		gameLocal.TracePoint( this, trace, center, end, mask, this );
-		if ( trace.fraction < 1.0f ) {
-			end = center;
-			end[ dim ] += bounds[ 1 ][ dim ] - bounds[ 0 ][ dim ] * trace.fraction;
-			gameLocal.TracePoint( this, trace, center, end, mask, this );
-			if ( trace.fraction < 1.0f ) {
-				fits = false;
-				break;
-			}
-			center = end;
-		}
-	}
-	const idVec3 start = center - offset;
-	if ( fits && !gameLocal.Contents( this, start, clip, axis, mask, this ) ) {
+	if ( jkx::ExpandPointToBBox( *this, center, bounds, mask ) ) {
+		// Once the box fits, an alert more than 512 units above a floor
+		// is too high to investigate. Only expansion failure tries cover.
 		trace_t floor;
-		gameLocal.Translation( this, floor, start, start + physicsObj.GetGravityNormal( ) * 512.0f, clip, axis, mask,
+		gameLocal.TraceBounds( this, floor, center, center + physicsObj.GetGravityNormal( ) * 512.0f, bounds, mask,
 							   this );
-		goal = floor.endpos;
+		goal = floor.endpos - offset;
 		return floor.fraction < 1.0f;
 	}
 

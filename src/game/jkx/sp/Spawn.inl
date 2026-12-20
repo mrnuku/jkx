@@ -1,4 +1,5 @@
 #include "Spawn.h"
+#include "../ai/NPC.h"
 
 namespace jkx {
 static bool SpotWouldTelefrag( const idEntity &spot, const idPlayer *player ) {
@@ -26,6 +27,32 @@ bool SpawnOccupied( const idEntity &spot, const idBounds &bounds, const idEntity
 		}
 	}
 	return false;
+}
+
+// A named arrival or last-resort start may still be occupied. Both
+// ClientSpawn implementations set CONTENTS_BODY before G_KillBox. Unlike
+// SpotWouldTelefrag, the player branch has no living-client test.
+static void KillBox( idPlayer &player ) {
+	const idBounds bounds = player.GetPhysics( )->GetAbsBounds( );
+	idEntity *touch[ MAX_GENTITIES ];
+	const int count = gameLocal.EntitiesTouchingBounds( &player, bounds, CONTENTS_BODY, touch, MAX_GENTITIES );
+	idList<idEntityPtr<idEntity>> victims;
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *hit = touch[ i ];
+		if ( !hit || hit == &player || !( hit->IsType( idPlayer::Type ) || hit->IsType( jkxNPC::Type ) ) ||
+			 !( hit->GetPhysics( )->GetContents( ) & CONTENTS_BODY ) ||
+			 !bounds.IntersectsBounds( hit->GetPhysics( )->GetAbsBounds( ) ) ) {
+			continue;
+		}
+		// Death callbacks may remove another occupant before its turn.
+		victims.Alloc( ) = hit;
+	}
+	for ( int i = 0; i < victims.Num( ); ++i ) {
+		idEntity *hit = victims[ i ].GetEntity( );
+		if ( hit ) {
+			hit->Damage( &player, &player, vec3_origin, "damage_spawn_overlap", 1.0f, INVALID_JOINT );
+		}
+	}
 }
 
 static idEntity *SelectCampaignStart( const idPlayer *player ) {

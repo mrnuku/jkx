@@ -4208,7 +4208,8 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 		physicsObj.SetClipMask( MASK_PLAYERSOLID ); // the clip mask is usually maintained in Move(), but KillBox requires it
 // RAVEN BEGIN
 // abahr: this is killing the tram car when spawning in.  Ooooops!
-		if( gameLocal.isMultiplayer ) {
+		// Raven campaigns clear occupied starts too, but only client bodies.
+		if ( gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 			gameLocal.KillBox( this );
 		}
 // RAVEN END

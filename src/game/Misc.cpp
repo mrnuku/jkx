@@ -10,6 +10,7 @@ Various utility objects and functions.
 #include "Game_local.h"
 #include "mp/match/MatchDeadline.h"
 #include "jkx/jk3mp/Siege.h"
+#include "jkx/movement/HullClearance.inl"
 
 // RAVEN BEGIN
 // nmckenzie: added ai
@@ -2620,6 +2621,10 @@ void idStaticEntity::Spawn( void ) {
 	bool solid;
 	bool hidden;
 	bool keepContents;
+
+	if ( !idStr::Icmp( GetEntityDefName( ), "info_map_marker" ) ) {
+		jkx::SpawnNavigationMarker( *this );
+	}
 
 // RAVEN BEGIN
 // rjohnson: inline models can be solid, since the entities hang around anyway (don't know why it was done that way)
