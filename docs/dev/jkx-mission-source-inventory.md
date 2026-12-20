@@ -2764,7 +2764,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review mission-location
 
-- **JK2SP, JK3SP** · Read the current scripted location · partial · `src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_GetLocation` · `mission.location.sp.review1`. [Campaign location volumes](jkx-world-source-inventory.md#w8-campaign-location-volumes) now support first-contact queries on boxes, additional brush planes and unions in both SP titles. Empty results become an empty string instead of a failed query, and only literal comparisons are translated. [Prior evidence](#reverse-mission-location)
+- **JK2SP, JK3SP** · Read the current scripted location · implemented · `src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_MatchLocation` · `mission.location.sp.review1`. [Campaign location volumes](jkx-world-source-inventory.md#w8-campaign-location-volumes) now support first-contact queries on boxes, additional brush planes and unions in both SP titles. [Location comparisons](jkx-world-source-inventory.md#w8-location-comparisons) now distinguish failed queries and compare names case-insensitively. All 28 surveyed uses compare literal labels. Dynamic operands remain unsupported. [Prior evidence](#reverse-mission-location)
 
 ### Review mission-loop-sound
 

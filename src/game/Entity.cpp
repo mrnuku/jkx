@@ -96,6 +96,7 @@ const idEventDef		EV_Affect( "jkxAffect", "sss" );
 static const idEventDef EV_SetTriggerInactive( "jkxSetTriggerInactive", "f", 'f' );
 static const idEventDef EV_InsertAffect( "jkxInsertAffect", "sss" );
 static const idEventDef EV_GetLocation( "jkxGetLocation", NULL, 's' );
+static const idEventDef EV_MatchLocation( "jkxMatchLocation", "s", 'd' );
 static const idEventDef EV_MatchAnimBoth( "jkxMatchAnimBoth", "s", 'd' );
 const idEventDef		EV_ScriptSignal( "jkxScriptSignal", "sf", 'f' );
 const idEventDef		EV_FlushActor( "jkxFlushActor", NULL );
@@ -219,6 +220,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_SetTriggerInactive, idEntity::Event_SetTriggerInactive )
 	EVENT( EV_InsertAffect, idEntity::Event_InsertAffect )
 	EVENT( EV_GetLocation, idEntity::Event_GetLocation )
+	EVENT( EV_MatchLocation, idEntity::Event_MatchLocation )
 	EVENT( EV_MatchAnimBoth, idEntity::Event_MatchAnimBoth )
 	EVENT( EV_ScriptSignal, idEntity::Event_ScriptSignal )
 	EVENT( EV_FlushActor, idEntity::Event_FlushActor )
