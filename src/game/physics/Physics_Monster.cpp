@@ -783,7 +783,23 @@ bool idPhysics_Monster::Evaluate( int timeStepMSec, int endTimeMSec ) {
 			}
 		}
 
-		if ( useVelocityMove ) {
+		if ( !fly && !forceDeltaMove && !gameLocal.isMultiplayer && self->GetGameTitle( ) != jkx::TITLE_UNSET &&
+			 self->spawnArgs.FindKey( "target_friction" ) ) {
+			// Treat navigation's ground delta as PM_WalkMove's wish velocity.
+			// Keep sideways momentum on ice instead of replacing it each step.
+			idVec3		wish	= useVelocityMove ? current.velocity : delta / timeStep;
+			const float desired = wish.Normalize( );
+			const float speed	= current.velocity.Length( );
+			if ( speed < 1.0f ) {
+				current.velocity.Zero( );
+			} else {
+				const float drop = Max( speed, 100.0f ) * self->spawnArgs.GetFloat( "target_friction" ) * timeStep;
+				current.velocity *= Max( speed - drop, 0.0f ) / speed;
+			}
+			current.velocity +=
+				wish * idMath::ClampFloat( 0.0f, desired * 12.0f * timeStep, desired - current.velocity * wish );
+			delta = current.velocity * timeStep;
+		} else if ( useVelocityMove ) {
 			delta = current.velocity * timeStep;
 		} else {
 			current.velocity = delta / timeStep;

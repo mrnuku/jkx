@@ -12171,6 +12171,8 @@ void idPlayer::UpdateGravity( void ) {
 	idVec3 grav = gameLocal.GetCurrentGravity( this );
 	if ( gameLocal.isMultiplayer ) {
 		grav *= gameLocal.mpGame.HordePlayerGravityScale();
+	} else if ( GetGameTitle( ) != jkx::TITLE_UNSET && spawnArgs.FindKey( "target_gravity" ) ) {
+		grav.Set( 0, 0, -spawnArgs.GetFloat( "target_gravity" ) );
 	}
 	GetPhysics()->SetGravity( grav );
 }

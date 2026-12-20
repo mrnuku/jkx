@@ -4,6 +4,7 @@
 #include "../Game_local.h"
 #include "../bots/Bot.h"
 #include "../jkx/sp/MovementSpeed.h"
+#include "../jkx/entity/TargetActions.h"
 #include "../jkx/movement/Movement.h"
 #include "../jkx/movement/Direction.h"
 #include "../jkx/movement/Posture.h"
@@ -644,7 +645,14 @@ void idPhysics_Player::Friction( void ) {
 				if ( current.crouchSlideTime > 0 ) {
 					drop += control * PM_SLIDEFRICTION * frametime;
 				} else {
-					drop += control * PM_FRICTION * frametime;
+					float friction = PM_FRICTION;
+					if ( !gameLocal.isMultiplayer && self && self->GetGameTitle( ) != jkx::TITLE_UNSET &&
+						 self->spawnArgs.FindKey( "target_friction" ) ) {
+						friction =
+							jkx::TargetFrictionSP( self->GetGameTitle( ), self->spawnArgs.GetFloat( "target_friction" ),
+												   ( command.buttons & BUTTON_USE ) != 0 );
+					}
+					drop += control * friction * frametime;
 				}
 			}
 		}

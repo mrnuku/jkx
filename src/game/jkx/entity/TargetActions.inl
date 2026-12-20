@@ -3,6 +3,23 @@
 #include "../sp/Commands.h"
 
 namespace jkx {
+static void UseMovementTargetSP( const idDict &args, idEntity *actor, bool gravity ) {
+	const movementTarget_t effect =
+		MovementTargetSP( gravity, args.GetInt( "source_spawnflags" ), actor && actor->IsType( idActor::Type ) );
+	if ( effect == movementTarget_t::WORLD ) {
+		g_gravity.SetFloat( args.GetFloat( "gravity" ) );
+	} else if ( effect == movementTarget_t::ACTOR ) {
+		if ( gravity ) {
+			// Raven's SVF_CUSTOM_GRAVITY sticks even when the new value equals world gravity.
+			const float value = idMath::Floor( args.GetFloat( "gravity" ) );
+			actor->spawnArgs.SetFloat( "target_gravity", value );
+			actor->GetPhysics( )->SetGravity( idVec3( 0, 0, -value ) );
+		} else {
+			actor->spawnArgs.SetInt( "target_friction", args.GetInt( "friction" ) );
+		}
+	}
+}
+
 static bool CanGiveItemSP( idPlayer &player, const idItem &item ) {
 	const int now = gameLocal.time;
 	const gameTitle_t title = player.GetGameTitle( );
@@ -146,7 +163,12 @@ static void TargetKillUse( idEntity *activator, int flags ) {
 
 void jkxWorldTarget::UseAction( const char *type, idEntity *activator ) {
 	idEntityPtr<idEntity> user( activator );
-	if ( !idStr::Icmp( type, "target_give" ) ) {
+	if ( !gameLocal.isMultiplayer &&
+		 ( !idStr::Icmp( type, "target_gravity_change" ) || !idStr::Icmp( type, "target_friction_change" ) ) ) {
+		if ( UseBehavior( ) ) {
+			jkx::UseMovementTargetSP( spawnArgs, user.GetEntity( ), !idStr::Icmp( type, "target_gravity_change" ) );
+		}
+	} else if ( !idStr::Icmp( type, "target_give" ) ) {
 		if ( activator && activator->IsType( idActor::Type ) && spawnArgs.GetString( "source_target" )[ 0 ] &&
 			 UseBehavior( ) ) {
 			const idStr target = spawnArgs.GetString( "source_target" );

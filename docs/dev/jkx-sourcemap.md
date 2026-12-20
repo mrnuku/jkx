@@ -67,9 +67,9 @@ Only source-identified outcomes enter this table. It includes both native-first 
 
 | Variant | Sourced outcomes | Implemented | Partial | Missing | Blocked | Inactive | Open |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 507 | 120 | 247 | 123 | 0 | 17 | 0 |
+| JK2SP | 507 | 120 | 249 | 121 | 0 | 17 | 0 |
 | JK2MP | 336 | 71 | 173 | 84 | 1 | 7 | 0 |
-| JK3SP | 663 | 136 | 291 | 217 | 1 | 18 | 0 |
+| JK3SP | 663 | 136 | 293 | 215 | 1 | 18 | 0 |
 | JK3MP | 673 | 76 | 220 | 354 | 2 | 21 | 0 |
 
 ### Pending source review
@@ -108,13 +108,13 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 3,564 indexed functions under `src/game/jkx/`, 1,525 have an owner or block link. Reverse triage covers 1,633 functions, including 1,388 without those links. 651 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 3,567 indexed functions under `src/game/jkx/`, 1,528 have an owner or block link. Reverse triage covers 1,633 functions, including 1,388 without those links. 651 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 865 | 565 | 342 | 93 | 0 | 193 | 0 |
+| JK2SP | 868 | 565 | 342 | 93 | 0 | 193 | 0 |
 | JK2MP | 534 | 244 | 118 | 13 | 0 | 74 | 0 |
-| JK3SP | 1005 | 752 | 354 | 91 | 0 | 227 | 0 |
+| JK3SP | 1008 | 752 | 354 | 91 | 0 | 227 | 0 |
 | JK3MP | 690 | 289 | 125 | 17 | 0 | 90 | 0 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
@@ -211,9 +211,9 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 933 | 433.5 | 332 | 150.5 | 0 | 17 | 0 | 69.5 | 0 | 0 | 0 |
+| JK2SP | 933 | 433.5 | 334 | 148.5 | 0 | 17 | 0 | 69.5 | 0 | 0 | 0 |
 | JK2MP | 643 | 230.33 | 282 | 120 | 1 | 9.67 | 0 | 73.83 | 0 | 0 | 0 |
-| JK3SP | 1166 | 423.61 | 456.06 | 266.33 | 1 | 19 | 0 | 62.43 | 0 | 0 | 0 |
+| JK3SP | 1166 | 423.61 | 458.06 | 264.33 | 1 | 19 | 0 | 62.43 | 0 | 0 | 0 |
 | JK3MP | 1180 | 199.5 | 395.17 | 559.67 | 2 | 23.67 | 0 | 60.17 | 0 | 0 | 0 |
 
 ## Outcast SP outcome audit
@@ -224,7 +224,7 @@ These are unweighted counts of individual JK2SP outcomes. Open means the compari
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Player | 55 | 3 | 0 | 0 | 1 | 0 | 9 | 0 |
 | Combat | 21 | 1 | 0 | 0 | 0 | 0 | 8 | 0 |
-| World | 83 | 16 | 22 | 0 | 3 | 0 | 2 | 0 |
+| World | 83 | 18 | 20 | 0 | 3 | 0 | 2 | 0 |
 | Presentation | 20 | 111 | 40 | 0 | 3 | 0 | 2 | 0 |
 | Systems | 18 | 7 | 2 | 0 | 0 | 0 | 2 | 0 |
 | Npc | 61 | 64 | 55 | 0 | 10 | 0 | 13 | 0 |
@@ -236,7 +236,7 @@ These are unweighted counts of individual JK2SP outcomes. Open means the compari
 | Network | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Vehicle | 1 | 3 | 1 | 0 | 0 | 0 | 0 | 0 |
-| Total | 446 | 334 | 153 | 0 | 17 | 0 | 67 | 0 |
+| Total | 446 | 336 | 151 | 0 | 17 | 0 | 67 | 0 |
 
 ## Outcast MP outcome audit
 
@@ -269,7 +269,7 @@ These are unweighted counts of individual JK3SP outcomes. Open means the compari
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Player | 71 | 4 | 1 | 1 | 3 | 0 | 19 | 0 |
 | Combat | 24 | 1 | 0 | 0 | 0 | 0 | 9 | 0 |
-| World | 86 | 16 | 34 | 0 | 5 | 0 | 4 | 0 |
+| World | 86 | 18 | 32 | 0 | 5 | 0 | 4 | 0 |
 | Presentation | 19 | 120 | 53 | 0 | 1 | 0 | 2 | 0 |
 | Systems | 17 | 7 | 3 | 0 | 0 | 0 | 3 | 0 |
 | Npc | 55 | 91 | 90 | 0 | 10 | 0 | 2 | 0 |
@@ -281,7 +281,7 @@ These are unweighted counts of individual JK3SP outcomes. Open means the compari
 | Network | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Vehicle | 7 | 14 | 11 | 0 | 0 | 0 | 1 | 0 |
-| Total | 450 | 462 | 269 | 1 | 19 | 0 | 68 | 0 |
+| Total | 450 | 464 | 267 | 1 | 19 | 0 | 68 | 0 |
 
 ## Academy MP outcome audit
 
@@ -312,9 +312,9 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 
 | Variant | Q4 | Q4+JKX | JKX | Missing | Unresolved | Retain | Extract | SDK share |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 109 | 71 | 600 | 153 | 17 | 71 | 0 | 23.1% |
+| JK2SP | 109 | 71 | 602 | 151 | 17 | 71 | 0 | 23.0% |
 | JK2MP | 153 | 54 | 313 | 121 | 12 | 51 | 3 | 39.8% |
-| JK3SP | 98 | 77 | 736 | 269 | 21 | 77 | 0 | 19.2% |
+| JK3SP | 98 | 77 | 738 | 267 | 21 | 77 | 0 | 19.2% |
 | JK3MP | 146 | 69 | 389 | 560 | 26 | 69 | 0 | 35.6% |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
@@ -335,7 +335,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Systems](jkx-systems-source-inventory.md) | 9 / 10 / 6 | 8 / 3 / 3 | 9 / 10 / 5 | 8 / 3 / 3 |
 | [Vehicle](jkx-vehicle-source-inventory.md) | 0 / 0 / 4 | — | 0 / 2 / 19 | — |
 | [Weapon](jkx-weapon-source-inventory.md) | 7 / 7 / 46 | 4 / 10 / 55 | 5 / 6 / 55 | 3 / 11 / 57 |
-| [World](jkx-world-source-inventory.md) | 2 / 18 / 79 | 3 / 15 / 36 | 1 / 18 / 83 | 2 / 17 / 56 |
+| [World](jkx-world-source-inventory.md) | 2 / 18 / 81 | 3 / 15 / 36 | 1 / 18 / 85 | 2 / 17 / 56 |
 
 ### Academy ownership planning
 
@@ -356,7 +356,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Player | 100 | 115 | 103 | 1 | 25 | 4 | 16 | 54 | 44 | 8 | 0 | 0 |
 | Combat | 28 | 42 | 41 | 0 | 0 | 0 | 0 | 8 | 10 | 7 | 0 | 0 |
-| World | 203 | 230 | 75 | 0 | 32 | 39 | 5 | 53 | 105 | 59 | 3 | 0 |
+| World | 203 | 241 | 75 | 0 | 32 | 39 | 5 | 53 | 105 | 59 | 3 | 0 |
 | Presentation | 201 | 48 | 119 | 8 | 26 | 20 | 8 | 37 | 9 | 17 | 3 | 0 |
 | Systems | 29 | 43 | 7 | 0 | 0 | 3 | 0 | 5 | 1 | 0 | 2 | 0 |
 | Npc | 4 | 161 | 3 | 0 | 2 | 63 | 0 | 110 | 0 | 0 | 0 | 0 |
@@ -369,7 +369,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 2 | 43 | 0 | 0 | 0 | 3 | 0 | 51 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 904 | 1085 | 662 | 9 | 100 | 158 | 48 | 440 | 284 | 97 | 13 | 0 |
+| Total | 904 | 1096 | 662 | 9 | 100 | 158 | 48 | 440 | 284 | 97 | 13 | 0 |
 
 ### Sharing by variant
 
@@ -377,25 +377,25 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 2,243 | 2,076 | 9 | 158 |
+| JK2SP | 2,254 | 2,087 | 9 | 158 |
 | JK2MP | 1,639 | 1,576 | 15 | 48 |
-| JK3SP | 2,626 | 2,076 | 110 | 440 |
+| JK3SP | 2,637 | 2,087 | 110 | 440 |
 | JK3MP | 2,041 | 1,576 | 181 | 284 |
 
 ### Candidate overlap
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 340 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 236 share every mapped decision, 58 mix common and narrower decisions, and 46 have no confirmed four-way decision.
+Of 339 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 233 share every mapped decision, 60 mix common and narrower decisions, and 46 have no confirmed four-way decision.
 
-Of 762 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 661, some decisions in 69 and no confirmed decision in 32. These figures include decisions also used in multiplayer.
+Of 768 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 667, some decisions in 69 and no confirmed decision in 32. These figures include decisions also used in multiplayer.
 
 Of 456 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 390, some decisions in 30 and no confirmed decision in 36. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 340 | 0 |
-| SP | 762 | 0 |
+| Common | 339 | 0 |
+| SP | 768 | 0 |
 | MP | 456 | 0 |
 | JK2 | 3 | 0 |
 | JK3 | 32 | 0 |
@@ -408,20 +408,20 @@ Of 456 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 ## Semantic blocks
 
-1951 explicit mappings · 1830 whole function · 121 partial function · 277 common · 814 specialized.
+1953 explicit mappings · 1832 whole function · 121 partial function · 279 common · 814 specialized.
 
-10,147 indexed symbols · 114,704 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,147 indexed symbols · 114,708 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-2310 unchanged | 1490 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+2323 unchanged | 1488 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
 | Variant | Explicit | Owner candidate | Ambiguous | Unmapped | Excluded |
 |---|---:|---:|---:|---:|---:|
 | jk2mp | 460 | 0 | 0 | 119 | 804 |
-| jk2sp | 688 | 0 | 0 | 162 | 533 |
+| jk2sp | 690 | 0 | 0 | 160 | 533 |
 | jk3mp | 539 | 0 | 0 | 537 | 307 |
-| jk3sp | 798 | 0 | 0 | 275 | 310 |
+| jk3sp | 800 | 0 | 0 | 273 | 310 |
 
 Each row counts responsibilities once. An explicit range can cover only part of one decision. Candidates include owner-only suggestions. No candidate changes implementation or review scores.
 
@@ -432,9 +432,9 @@ The four columns partition the unmapped total above. Pending means at least one 
 | Variant | Reviewed missing | Reviewed blocked | Retail inactive | Pending |
 |---|---:|---:|---:|---:|
 | jk2mp | 111 | 1 | 7 | 0 |
-| jk2sp | 145 | 0 | 17 | 0 |
+| jk2sp | 143 | 0 | 17 | 0 |
 | jk3mp | 515 | 2 | 20 | 0 |
-| jk3sp | 256 | 1 | 18 | 0 |
+| jk3sp | 254 | 1 | 18 | 0 |
 
 
 ## Source reconciliation

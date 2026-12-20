@@ -3403,3 +3403,9 @@ The native converter now emits gun identity, use callbacks, limits, seat and muz
 The installed Academy maps include two chairs on CTF2, ten on Siege Desert and two on Siege Hoth. Outcast MP needs an external chair rig. W9 must check clean archive export and in-game joint placement, camera clearance, mount, shot and exit on both titles. Keep Siege class acquisition separate from deployment tests.
 
 The W6 operator batch passed Release compilation, native BSP conversion across all four variants, combat policy, saber sweep, material and 12 archive checks. The World register records 33 implemented and nine partial outcomes across these twelve responsibilities. This is source coverage. W9 still owns live confirmation.
+
+### W7 campaign movement targets
+
+In 85f5846 and d71d53e g_target.cpp, retained by OpenJK 260c59c2, both SP use handlers invoke BSET_USE first. Global gravity uses the world cvar. An individual actor keeps the floored value even when it equals the previous world value. Flag 1 on friction deliberately does nothing after the callback. Neither MP registry selects these targets.
+
+[UseMovementTargetSP](../../src/game/jkx/entity/TargetActions.inl "UseMovementTargetSP") extends the target chain in 1339c0e87. Saved actor arguments persist the local values. Player ground drag uses the Outcast careful modifier when holding use. Academy removed that multiplier. Monster physics interprets grounded navigation delta as desired motion only under a friction override. Test a zero override, grip recovery and an independent global change across a reload at W9. Import still pending at this stage.
