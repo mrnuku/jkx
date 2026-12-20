@@ -3,6 +3,25 @@
 #include "../GameVariant.h"
 
 namespace jkx {
+enum class movementTarget_t {
+	NONE,
+	WORLD,
+	ACTOR
+};
+
+constexpr movementTarget_t MovementTargetSP( bool gravity, int flags, bool actor ) {
+	// Both releases left the global friction branch empty.
+	if ( flags & 1 ) {
+		return gravity ? movementTarget_t::WORLD : movementTarget_t::NONE;
+	}
+	return actor ? movementTarget_t::ACTOR : movementTarget_t::NONE;
+}
+
+constexpr float TargetFrictionSP( gameTitle_t title, float friction, bool use ) {
+	// Outcast increases ground drag for careful movement. Academy dropped this modifier.
+	return title == GAME_JK2 && use ? friction * 3.0f : friction;
+}
+
 // Use_Target_Give supplies a touch even for an item that has not been linked.
 // Only the MP Touch_Item implementations reject EF_NODRAW and placeholders.
 constexpr bool TargetGiveVisible( bool multiplayer, bool hidden, bool placeholder ) {

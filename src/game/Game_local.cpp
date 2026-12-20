@@ -5362,10 +5362,12 @@ void idGameLocal::UpdateGravity( void ) {
 	}
 
 	if ( gravityCVar->IsModified() ) {
-		if ( gravityCVar->GetFloat() == 0.0f ) {
+		const bool campaign = CampaignTitle( ) != jkx::TITLE_UNSET;
+		if ( !campaign && gravityCVar->GetFloat( ) == 0.0f ) {
 			gravityCVar->SetFloat( 1.0f );
 		}
-        gravity.Set( 0, 0, -gravityCVar->GetFloat() );
+		const idVec3 previous = gravity;
+		gravity.Set( 0, 0, -gravityCVar->GetFloat( ) );
 
 		// update all physics objects
 		for( ent = spawnedEntities.Next(); ent != NULL; ent = ent->spawnNode.Next() ) {
@@ -5379,7 +5381,10 @@ void idGameLocal::UpdateGravity( void ) {
 				}
 // RAVEN BEGIN
 // ddynerman: jump pads
-			} else if ( ent->IsType( rvJumpPad::GetClassType() ) ) {
+			} else if ( campaign && ent->IsType( jkxNPC::Type ) && !ent->spawnArgs.FindKey( "target_gravity" ) &&
+						ent->GetPhysics( )->GetGravity( ) == previous ) {
+				ent->GetPhysics( )->SetGravity( gravity );
+			} else if ( ent->IsType( rvJumpPad::GetClassType( ) ) ) {
 				ent->PostEventMS( &EV_FindTargets, 0 );
 			}
 // RAVEN END
