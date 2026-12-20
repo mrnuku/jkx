@@ -15,6 +15,7 @@ private:
 	void Event_Mount( );
 	void Event_Toggle( idEntity *activator );
 	void SetArmed( bool enabled );
+	void BeginFiring( );
 	void Detonate( bool shotByPlayer );
 
 	idVec3				beamStart;

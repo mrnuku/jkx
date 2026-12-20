@@ -4,6 +4,7 @@
 #include "BodyQueueTest.inl"
 #include "TrainTest.inl"
 #include "RailTest.inl"
+#include "GasTankTest.inl"
 #include "MPBreakableTest.inl"
 #include "UsableDamageTest.inl"
 #include "GlassTest.inl"
