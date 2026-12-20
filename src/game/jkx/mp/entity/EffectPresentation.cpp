@@ -26,7 +26,9 @@ static void PlayRunnerEffect( idEntity &runner, const idVec3 &origin, const idVe
 	idVec3 end = vec3_origin;
 	if ( args.GetBool( "fx_trace" ) ) {
 		trace_t trace;
-		gameLocal.TracePoint( &runner, trace, origin, origin + forward * 16384.0f, MASK_SOLID, NULL );
+		gameLocal.TracePoint( &runner, trace, origin,
+							  origin + forward * jkx::EffectTraceDistance( gameLocal.isMultiplayer ), MASK_SOLID,
+							  NULL );
 		end = trace.endpos;
 	}
 	// Retain the authored roll while keeping a proper rotation for the

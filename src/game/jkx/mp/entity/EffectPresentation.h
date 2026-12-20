@@ -4,6 +4,12 @@
 
 namespace jkx {
 
+constexpr float EffectTraceDistance( bool multiplayer ) {
+	// FX_MAX_TRACE_DIST is the full signed world span in both campaigns.
+	// The arena clients use the shorter FX scheduler limit.
+	return multiplayer ? 16384.0f : 131072.0f;
+}
+
 struct effectSide_t {
 	float x;
 	float y;

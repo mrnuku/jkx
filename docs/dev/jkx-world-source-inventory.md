@@ -4399,3 +4399,7 @@ The Academy d71d53e G_Damage held-saber branch calls G_StartRoll for an unmounte
 Check that an accepted cut starts exactly one jump voice and body roll cue, that the Jedi moves to the selected side and regains its standing hull, and that a mid-roll restore repeats neither sound. The matrix camera request and the Rancor-held limb path remain separate gaps.
 
 W8 batch evidence for NPC keys, local supply timing and speeder rolls. Release compilation and fresh resolver diagnostics passed. The combat policy and saber sweep fixtures passed, including slot selection, countdown bounds and roll deadlines. The staged game module matches the linked Release DLL (SHA-256 E628D0ADB77406BDEA63FF1842518D5BB3C04154DA8FBEA2D6D6B58D662F3098). Live checks await W9.
+
+### W8 Effect trace distance
+
+Raven 85f5846 and d71d53e code/cgame/FxScheduler.h select WORLD_SIZE for FX_ORG2_FROM_TRACE. Both campaign headers define the span as 65536 minus −65536. The arena client schedulers use 16384 (Outcast's CHC branch is excluded). OpenJK retains the SP and MP distinction. PlayRunnerEffect previously used 16384 for both. The shared point trace now selects by session mode. Q4's CM_MAX_TRACE_DIST restriction applies to swept models, not point traces. No radius, pulse, target or damage decisions change. EffectRunnerTest checks both constants. Verify a distant solid beyond 16384 in SP and the shorter MP endpoint during qualification.
