@@ -7,6 +7,8 @@
 #include "../jk3sp/ai/Spawn.h"
 #include "Stormtrooper.h"
 #include "GroundDroid.h"
+#include "Gonk.h"
+#include "MouseDroid.h"
 #include "ImperialProbe.h"
 #include "Interrogator.h"
 #include "Sentry.h"
@@ -16,6 +18,7 @@
 #include "../vehicle/Mount.h"
 #include "../jk3sp/vehicle/Movement.h"
 #include "../sp/ai/Companion.h"
+#include "../sp/ai/UseResponse.h"
 #include "CeilingTurret.h"
 #include "Jedi.h"
 #include "../weapon/WeaponSaber.h"
@@ -85,43 +88,123 @@ int jkxNPC::PlayNumberedVoice( const char *key, int variant, bool interrupt ) {
 }
 
 void jkxNPC::RespondToMindTrick( idPlayer &caster ) {
-	if ( IsSpeaking( ) || gameLocal.time < spawnArgs.GetInt( "blockedSpeechDebounceTime" ) ) {
+	UseResponse( &caster, false );
+}
+
+void jkxNPC::UseResponse( idEntity *user, bool useWhenDone ) {
+	if ( gameLocal.isMultiplayer || health <= 0 || aifl.dead ) {
 		return;
 	}
-	if ( !jk2::RandomInteger( gameLocal.random, 2 ) && ( !focusEntity.GetEntity( ) || focusTime < gameLocal.time ) ) {
-		LookAtEntity( &caster, MS2SEC( 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) ) );
-	}
-	const char *actorClass = spawnArgs.GetString( "npc_class", spawnArgs.GetString( "voice_profile" ) );
-	const char *cue		   = NULL;
-	int			variant	   = 1;
-	if ( !idStr::Icmp( actorClass, "jan" ) ) {
-		if ( GetEnemy( ) ) {
-			if ( !jk2::RandomInteger( gameLocal.random, 3 ) ) {
-				cue = "snd_chase";
-				variant += jk2::RandomInteger( gameLocal.random, 3 );
-			} else if ( jk2::RandomInteger( gameLocal.random, 2 ) ) {
-				cue = "snd_outflank";
-				variant += jk2::RandomInteger( gameLocal.random, 2 );
-			} else {
-				cue = "snd_cover";
-				variant += jk2::RandomInteger( gameLocal.random, 5 );
+	idPlayer			 *player	   = gameLocal.GetLocalPlayer( );
+	const bool			  playerUse	   = player && user == player;
+	const bool			  friendly	   = playerUse && ( team == player->team || team == AITEAM_NEUTRAL );
+	const int			  emitterIndex = GetSoundEmitter( );
+	const idSoundEmitter *emitter =
+		emitterIndex > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, emitterIndex ) : NULL;
+	const bool talking = IsSpeaking( ) || ( emitter && emitter->CurrentlyPlaying( SND_CHANNEL_VOICE ) );
+	const bool blocked = gameLocal.time < spawnArgs.GetInt( "blockedSpeechDebounceTime" );
+	switch ( jkx::NPCUseResponse( playerUse, friendly, useWhenDone, blocked, talking ) ) {
+		case jkx::useResponse_t::Script:
+			if ( *spawnArgs.GetString( "actor_use_function" ) ) {
+				Activate( user );
 			}
-		} else if ( !jk2::RandomInteger( gameLocal.random, 3 ) ) {
-			cue		= "snd_suspicious";
-			variant = 4;
-		} else {
-			cue = jk2::RandomInteger( gameLocal.random, 2 ) ? "snd_confuse" : "snd_sound";
-		}
-	} else if ( !idStr::Icmp( actorClass, "luke" ) ) {
-		cue = GetEnemy( ) ? "snd_cover" : "snd_sound";
-		if ( !GetEnemy( ) ) {
-			variant += jk2::RandomInteger( gameLocal.random, 3 );
+			break;
+		case jkx::useResponse_t::Respond:
+			if ( !spawnArgs.GetBool( "no_response" ) ) {
+				Respond( *player );
+			}
+			break;
+		default:
+			break;
+	}
+}
+
+static jkx::responseClass_t ResponseClass( const jkxNPC &actor ) {
+	using speaker_t = jkx::responseClass_t;
+	if ( actor.IsType( jkxMouseDroid::Type ) ) {
+		return speaker_t::Mouse;
+	}
+	if ( actor.IsType( jkxGonk::Type ) ) {
+		return speaker_t::Gonk;
+	}
+
+	struct responseClassName_t {
+		const char *name;
+		speaker_t	speaker;
+	};
+
+	static const responseClassName_t names[] = { { "jan", speaker_t::Jan },		{ "lando", speaker_t::Lando },
+												 { "luke", speaker_t::Luke },	{ "jedi", speaker_t::Jedi },
+												 { "kyle", speaker_t::Kyle },	{ "prisoner", speaker_t::Prisoner },
+												 { "rebel", speaker_t::Rebel }, { "bespin_cop", speaker_t::BespinCop },
+												 { "r2d2", speaker_t::R2D2 },	{ "r5d2", speaker_t::R5D2 },
+												 { "mouse", speaker_t::Mouse }, { "gonk", speaker_t::Gonk },
+												 { "jawa", speaker_t::Jawa } };
+	const char *kind = actor.spawnArgs.GetString( "npc_class", actor.spawnArgs.GetString( "voice_profile" ) );
+	for ( const responseClassName_t &entry : names ) {
+		if ( !idStr::Icmp( kind, entry.name ) ) {
+			return entry.speaker;
 		}
 	}
-	if ( cue ) {
-		spawnArgs.SetInt( "blockedSpeechDebounceTime", gameLocal.time + 3000 );
-		PlayNumberedVoice( cue, variant );
+	return speaker_t::Other;
+}
+
+static int ResponseRandom( int bound ) {
+	return jk2::RandomInteger( gameLocal.random, bound );
+}
+
+void jkxNPC::Respond( idPlayer &user ) {
+	// NPC_TempLookTarget leaves a script-owned gaze alone.
+	if ( !ResponseRandom( 2 ) && !lookTarget && ( !focusEntity.GetEntity( ) || focusTime <= gameLocal.time ) ) {
+		LookAtEntity( &user, MS2SEC( 1000 + ResponseRandom( 2001 ) ) );
 	}
+	const bool				   academy	= GetGameTitle( ) == jkx::GAME_JK3;
+	const bool				   firstCop = !idStr::Icmp( spawnArgs.GetString( "npc_type" ), "bespincop" );
+	const jkx::responseClass_t speaker	= ResponseClass( *this );
+	const jkx::responseCue_t cue = jkx::ResponseCue( speaker, academy, GetEnemy( ) != NULL, firstCop, ResponseRandom );
+	if ( !cue.key ) {
+		return;
+	}
+	if ( !idStr::Icmp( cue.key, "snd_chatter" ) ) {
+		const bool jawa = speaker == jkx::responseClass_t::Jawa;
+		if ( jawa ) {
+			spawnArgs.SetInt( "blockedSpeechDebounceTime", gameLocal.time + 2000 );
+		}
+		const char *name = spawnArgs.GetString( cue.key );
+		if ( !*name ) {
+			return;
+		}
+		const int count = declManager->FindSound( name )->GetNumSounds( );
+		if ( count < cue.variant ) {
+			return;
+		}
+		// The droid banks follow source order, including Gonk's zero-based converted filenames.
+		const float previous = refSound.diversity;
+		refSound.diversity	 = ( cue.variant - 0.5f ) / count;
+		const bool started	 = StartSound( cue.key, jawa ? SND_CHANNEL_VOICE : SND_CHANNEL_ANY, 0, false, NULL );
+		refSound.diversity	 = previous;
+		if ( started && speaker == jkx::responseClass_t::Gonk && DebugActions( ) ) {
+			gameLocal.Printf( "GONK_USE_RESPONSE actor=%s\n", GetName( ) );
+		}
+		return;
+	}
+	// NPC_Respond deliberately borrows combat lines even with NO_COMBAT_TALK.
+	// NO_ALERT_TALK still blocks the give-up through suspicious event range.
+	if ( spawnArgs.GetBool( "no_alert_talk" ) && AlertVoice( cue.key + 4 ) ) {
+		return;
+	}
+	spawnArgs.SetInt( "blockedSpeechDebounceTime", gameLocal.time + 3000 );
+	if ( academy && !idStr::Icmp( cue.key, "snd_chase" ) ) {
+		// G_SpeechEvent falls back to anger if there is no CS_EXTRA chase.
+		// A similarly named Jedi jchase line belongs to a different event.
+		const char *name = spawnArgs.GetString( cue.key );
+		if ( !*name || !declManager->FindSound( name )->GetNumSounds( ) ||
+			 idStr::FindText( declManager->FindSound( name )->GetSound( 0 ), "jchase", false ) >= 0 ) {
+			PlayNumberedVoice( "snd_anger", 1 + ResponseRandom( 3 ) );
+			return;
+		}
+	}
+	PlayNumberedVoice( cue.key, cue.variant );
 }
 
 void jkxNPC::Charm( idPlayer &caster, int duration ) {
@@ -1631,7 +1714,8 @@ void jkxNPC::BindVoiceProfile( ) {
 		{ "confuse", "snd_confuse" },	 { "jump", "snd_jump" },		   { "land", "snd_land" },
 		{ "ffturn", "snd_ffturn" },		 { "ffwarn", "snd_ffwarn" },	   { "choke", "snd_choke" },
 		{ "outflank", "snd_outflank" },	 { "sound", "snd_sound" },		   { "gasp", "snd_gasp" },
-		{ "pushfail", "snd_pushfail" } };
+		{ "pushfail", "snd_pushfail" },	 { "detected", "snd_detected" },   { "jdetected", "snd_jdetected" },
+		{ "sight", "snd_sight" },		 { "giveup", "snd_giveup" },	   { "escaping", "snd_escaping" } };
 	for ( const binding_t &binding : bindings ) {
 		const char *sound = voice->GetString( binding.cue );
 		if ( sound[ 0 ] != '\0' ) {

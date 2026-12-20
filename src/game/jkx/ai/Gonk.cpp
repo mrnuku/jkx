@@ -50,26 +50,8 @@ void jkxGonk::Event_Use( idEntity *activator ) {
 		TransferCharge( *player );
 	}
 	const bool scripted = spawnArgs.GetString( "actor_use_function" )[ 0 ] != '\0';
-	if ( playerUse && gameLocal.time < spawnArgs.GetInt( "blockedSpeechDebounceTime" ) ) {
-		return;
-	}
-	if ( scripted ) {
-		Activate( activator );
-		return;
-	}
-	if ( !playerUse || enemy.ent || spawnArgs.GetBool( "no_response" ) ) {
-		return;
-	}
-	const int			  index	  = GetSoundEmitter( );
-	const idSoundEmitter *emitter = index > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, index ) : NULL;
-	if ( emitter && emitter->CurrentlyPlaying( SND_CHANNEL_VOICE ) ) {
-		return;
-	}
-	if ( !gameLocal.random.RandomInt( 2 ) && !lookTarget && ( !focusEntity || focusTime <= gameLocal.time ) ) {
-		LookAtEntity( player, 1.0f + gameLocal.random.RandomInt( 2001 ) * 0.001f );
-	}
-	if ( StartSound( "snd_chatter", SND_CHANNEL_ANY, 0, false, NULL ) && DebugActions( ) ) {
-		gameLocal.Printf( "GONK_USE_RESPONSE actor=%s\n", GetName( ) );
+	if ( scripted || ( playerUse && !enemy.ent ) ) {
+		UseResponse( activator, scripted );
 	}
 }
 

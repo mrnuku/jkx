@@ -39,6 +39,7 @@ public:
 	void EndControl( );
 	void ControlCommand( const idAngles &angles, const usercmd_t &cmd );
 	void RespondToMindTrick( idPlayer &caster );
+	void UseResponse( idEntity *user, bool useWhenDone );
 	int ClassDamage( int damage, const idDict &definition, const char *damageDefName ) const;
 	void SaberDamage( idActor &owner, const idVec3 &direction, const char *damageDef, float scale, int location,
 					  jkx::hitLoc_t region );
@@ -79,6 +80,7 @@ protected:
 	void PullActorsJK3( int rank );
 	void ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank );
 	void RestoreCharm( );
+	void Respond( idPlayer &user );
 	const idRenderModel *sightModel = NULL;
 	jointHandle_t		 sightJoint = INVALID_JOINT;
 	idVec3				 sightOffset;

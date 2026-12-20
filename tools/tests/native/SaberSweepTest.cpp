@@ -1151,3 +1151,4 @@ int main( ) {
 #include "WorldTargetTest.inl"
 #include "UsableTest.inl"
 #include "CampaignTriggerTest.inl"
+#include "UseResponseTest.inl"
