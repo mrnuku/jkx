@@ -1,6 +1,8 @@
 #include "../../../Game_local.h"
 #include "../Player.h"
 #include "HudState.h"
+#include "LocalTimer.h"
+#include "../../jk3mp/Dispenser.h"
 
 jkxHudState::jkxHudState( const jkxMultiplayerPlayer &view ) {
 	const jkx::predictionState_t &state = view.predicted;
@@ -16,5 +18,9 @@ jkxHudState::jkxHudState( const jkxMultiplayerPlayer &view ) {
 	sentry								= state.sentry;
 	zoom								= state.usingBinoculars || state.scope.active;
 	const idPlayer *local				= gameLocal.GetLocalPlayer( );
+	ammoTimerHeight = local == &view && !view.spectating && view.health > 0 && view.GetGameTitle( ) == jkx::GAME_JK3
+						  ? jkx::LocalTimerHeight( now, view.tossableItemDebounce, jkx::TOSS_DEBOUNCE_TIME, state.life,
+												   view.ammoTimerLife )
+						  : 0.0f;
 	concealed = trick && local && ( state.trickTargets & jkx::MindTrickBit( local->entityNumber ) ) != 0;
 }

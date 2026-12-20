@@ -1,4 +1,5 @@
 #include "src/game/jkx/jk3mp/Dispenser.h"
+#include "src/game/jkx/mp/hud/LocalTimer.h"
 
 static_assert( jkx::HasDispenserJK3MP( 1 << 8 ) );
 static_assert( jkx::HasDispenserJK3MP( 1 << 9 ) );
@@ -58,3 +59,11 @@ static_assert( Supply( 10, 10, 10, 1, 800 ) );
 static_assert( Supply( 11, 11, 10, 1, 800 ) );
 static_assert( Supply( 12, 0, 0, 0, 0 ) );
 }
+
+static_assert( jkx::LocalTimerHeight( 100, 5100, 5000, 1, 1 ) == 50 );
+static_assert( jkx::LocalTimerHeight( 2600, 5100, 5000, 1, 1 ) == 25 );
+static_assert( jkx::LocalTimerHeight( 5099, 5100, 5000, 1, 1 ) == 0.1f );
+static_assert( jkx::LocalTimerHeight( 5100, 5100, 5000, 1, 1 ) == 0 );
+static_assert( jkx::LocalTimerHeight( 99, 5100, 5000, 1, 1 ) == 0 );
+static_assert( jkx::LocalTimerHeight( 100, 5100, 5000, 2, 1 ) == 0 );
+static_assert( jkx::LocalTimerHeight( 100, 5100, 5000, 1, 2 ) == 0 );

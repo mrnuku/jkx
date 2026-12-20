@@ -7,6 +7,7 @@ public:
 	explicit jkxHudState( const jkxMultiplayerPlayer &view );
 	int	 energy;
 	int	 style;
+	float ammoTimerHeight;
 	bool speed;
 	bool grip;
 	bool lightning;

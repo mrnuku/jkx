@@ -94,6 +94,23 @@ void jkxMultiplayerPlayer::TossAmmoJK3MP( ) {
 	launch.SetVector( "supply_velocity", velocity );
 	if ( gameLocal.SpawnEntityDef( definition, &launch ) ) {
 		tossableItemDebounce = now + jkx::TOSS_DEBOUNCE_TIME;
+		// ItemUse_UseDisp emits EV_LOCALTIMER only after spawning the pack.
+		// A listen host already owns the deadline. Send only to the thrower.
+		ammoTimerLife = predicted.life;
+		if ( gameLocal.GetLocalPlayer( ) != this && !botManager.IsBot( entityNumber ) ) {
+			byte	 buffer[ 32 ];
+			idBitMsg msg;
+			msg.Init( buffer, sizeof( buffer ) );
+			msg.BeginWriting( );
+			msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+			msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+			msg.WriteByte( EVENT_AMMO_TIMER );
+			msg.WriteLong( now );
+			msg.WriteBits( 4, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+			msg.WriteByteAlign( );
+			msg.WriteLong( ammoTimerLife );
+			networkSystem->ServerSendReliableMessage( entityNumber, msg );
+		}
 		if ( d_predictionLog.GetBool( ) ) {
 			gameLocal.Printf( "JKX_AMMO_TOSS slot=%d time=%d next=%d\n", entityNumber, now, tossableItemDebounce );
 		}
