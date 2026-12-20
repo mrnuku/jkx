@@ -199,6 +199,13 @@ static void TestMapVolumes( fixture_t &fixture ) {
 			const mapVolumeCue_t exit  = { 10, "snd_teleout", "sound/test/teleout" };
 			mapVolumeCue_t		 torch = { entities.Count( ) - 2, "fx_runner", "effects/fixture/torch" };
 			cues.Append( torch );
+			// Outcast has one flame layer and two smoke choices. Academy
+			// adds a second independent three-way flame selection.
+			mapVolumeCue_t choices = { entities.Count( ) - 2, "fx_choices", "6" };
+			if ( academy ) {
+				memcpy( choices.shader, "18", 3 );
+			}
+			cues.Append( choices );
 			cues.Append( jump );
 			cues.Append( enter );
 			cues.Append( exit );
@@ -238,6 +245,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		TestFlybyMap( map, entities.Count( ) - 10, academy, mp );
 		const char *runner = strstr( map, "\"classname\" \"arena_fx_runner\"" );
 		Check( mp ? ( runner && SwitchKey( runner, "\"fx_runner\" \"effects/fixture/torch\"" ) &&
+					  SwitchKey( runner, academy ? "\"fx_choices\" \"18\"" : "\"fx_choices\" \"6\"" ) &&
 					  SwitchKey( runner, "\"source_target2\" \"alarm\"" ) && SwitchKey( runner, "\"random\" \"15\"" ) &&
 					  SwitchKey( runner, "\"splashDamage\" \"7\"" ) &&
 					  SwitchKey( runner, academy ? "\"aim_origin\" \"1 2 3\"" : "\"aim_origin\" \"8 6 2\"" ) &&

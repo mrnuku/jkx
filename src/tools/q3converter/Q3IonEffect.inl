@@ -45,7 +45,7 @@ static bool IonExplosionMedia( assetSet_t &assets, idList<idStr> &sounds, uint64
 }
 
 static bool IonFireEffect( assetSet_t &assets, const idStr &root, idStr &sounds, idStr &materials, uint64_t &work,
-						   uint64_t &output, idList<idStr> &owned ) {
+						   uint64_t &output, idList<idStr> &owned, const char *suffix = "_fire" ) {
 	idList<idStr> shaders;
 	idList<idStr> samples;
 	if ( !PanelEffectMedia( assets, "effects/env/ion_cannon.efx", shaders, samples, work ) || shaders.Num( ) != 3 ||
@@ -58,7 +58,7 @@ static bool IonFireEffect( assetSet_t &assets, const idStr &root, idStr &sounds,
 					  owned ) ) {
 		return false;
 	}
-	idStr fx = "effect effects/" + root + "_fire\n{\nsize 1200\n";
+	idStr fx = "effect effects/" + root + suffix + "\n{\nsize 1200\n";
 	fx += "spawner \"tail\" { count 1,1\nline { duration 1,1 material \"" + root +
 		  "_tail\"\n"
 		  "start { velocity { point 2000,0,0 } acceleration { point -2000,0,0 } "
@@ -82,7 +82,7 @@ static bool IonFireEffect( assetSet_t &assets, const idStr &root, idStr &sounds,
 		  "shake \"kick\" { duration 0.5,0.8 scale 1.5 attenuateEmitter attenuation 0,1400 }\n"
 		  "sound \"shot\" { soundShader \"sound/" +
 		  root + "_fire\" }\n}\n";
-	return PublishSceneMedia( "effects/" + root + "_fire.fx", fx.c_str( ), fx.Length( ), output, owned );
+	return PublishSceneMedia( "effects/" + root + suffix + ".fx", fx.c_str( ), fx.Length( ), output, owned );
 }
 
 static bool IonExplosionEffect( assetSet_t &assets, const idStr &root, idStr &sounds, idStr &materials, uint64_t &work,
