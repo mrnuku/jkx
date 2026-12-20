@@ -1,0 +1,20 @@
+entityDef world_binary {
+	"spawnclass" "jkxBinaryMover"
+	"networkSync" "1"
+	"editor_color" "0 0.5 0.8"
+}
+
+entityDef world_periodic {
+	"spawnclass" "jkxPeriodicMover"
+	"networkSync" "1"
+	"editor_color" "0 0.5 0.8"
+}
+
+entityDef damage_rotating_touch {
+	"damage" "10000"
+	"knockback" "0"
+}
+
+entityDef damage_rotating_splash {
+	"damage" "1"
+}

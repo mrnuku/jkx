@@ -3,6 +3,7 @@
 #pragma hdrstop
 
 #include "../Game_local.h"
+#include "../jkx/entity/PeriodicMover.h"
 
 // RAVEN BEGIN
 // bdube: projectile
@@ -733,8 +734,17 @@ int idPush::TryRotatePushEntity( trace_t &results, idEntity *check, idClipModel 
 	results.endAxis = newAxis;
 	memset( &results.c, 0, sizeof( results.c ) );
 
+	// Report a real contact before moving the rider. Dispatch damage in
+	// ClipRotationalPush after the victim's clip has been re-enabled.
+	idEntity  *pusher = clipModel->GetEntity( );
+	const bool impact =
+		pusher->IsType( jkxPeriodicMover::Type ) && static_cast<jkxPeriodicMover *>( pusher )->ImpactInsteadOfPush( );
+
 	// always pushed when standing on the pusher
 	if ( physics->IsGroundClipModel( clipModel->GetEntity()->entityNumber, clipModel->GetId() ) ) {
+		if ( impact ) {
+			return PUSH_BLOCKED;
+		}
 		// rotate the entity colliding with all other entities except the pusher itself
 		ClipEntityRotation( trace, check, NULL, clipModel, rotation );
 		// if there is a collision
@@ -782,6 +792,9 @@ int idPush::TryRotatePushEntity( trace_t &results, idEntity *check, idClipModel 
 			}
 #endif
 			return PUSH_NO;
+		}
+		if ( impact ) {
+			return PUSH_BLOCKED;
 		}
 		// get point to rotate bbox around back to axial
 		rotationPoint = results.c.point;
@@ -1210,6 +1223,10 @@ float idPush::ClipTranslationalPush( trace_t &results, idEntity *pusher, const i
 
 		// enable the entity for collision detection
 		physics->EnableClip();
+		if ( res == PUSH_BLOCKED && pusher->IsType( jkxPeriodicMover::Type ) &&
+			 static_cast<jkxPeriodicMover *>( pusher )->CrushBlocker( check ) ) {
+			continue;
+		}
 
 		// if the entity is pushed
 		if ( res == PUSH_OK ) {
@@ -1404,6 +1421,10 @@ float idPush::ClipRotationalPush( trace_t &results, idEntity *pusher, const int 
 
 		// enable the entity for collision detection
 		physics->EnableClip();
+		if ( res == PUSH_BLOCKED && pusher->IsType( jkxPeriodicMover::Type ) &&
+			 static_cast<jkxPeriodicMover *>( pusher )->CrushBlocker( check ) ) {
+			continue;
+		}
 
 		// if the entity is pushed
 		if ( res == PUSH_OK ) {

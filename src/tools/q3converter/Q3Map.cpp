@@ -3651,6 +3651,17 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				if ( !WriteMoverKeys( out, settings, runner, manual ) ) {
 					return false;
 				}
+				if ( runner.doorSoundSet ) {
+					const char *const keys[] = { "snd_open", "snd_move", "snd_opened", "snd_close", "snd_closed" };
+					const int		  cues[] = { 0, 1, 2, 0, 2 };
+					for ( int j = 0; j < 5; ++j ) {
+						out.Text( "\"" );
+						out.Text( keys[ j ] );
+						out.Text( "\" \"" );
+						out.Text( runner.doorSounds[ cues[ j ] ] );
+						out.Text( "\"\n" );
+					}
+				}
 				out.Text( "\"q3_mover\" \"1" );
 			} else if ( runner.scriptedMover ) {
 				out.Text( runner.collisionOnlyMover ? "\"\n\"cinematic\" \"1\"\n" : "\"\n" );

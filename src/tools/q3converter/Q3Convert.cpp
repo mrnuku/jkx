@@ -8741,6 +8741,8 @@ static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const cha
 			byEntity[ i ] = j;
 		}
 	}
+	doorSoundLibrary_t library;
+	bool			   loaded = false;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( !type || byEntity[ i ] >= 0 ) {
@@ -8799,6 +8801,33 @@ static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const cha
 				runner.binaryButton	 = button;
 				runner.brushTrain	 = train;
 				runner.periodicMover = periodic;
+			}
+		}
+		if ( runner.brushTrain || runner.binaryButton || runner.periodicMover || runner.platform ||
+			 runner.slidingDoor ) {
+			char name[ 128 ];
+			if ( !RunnerText( entities, i, "soundset", name, sizeof( name ) ) ) {
+				return false;
+			}
+			if ( name[ 0 ] ) {
+				if ( !loaded ) {
+					assetReference_t	  source;
+					idList<unsigned char> bytes;
+					if ( !assets.Find( "sound/sound.txt", source ) ||
+						 !assets.Read( source, bytes, MAX_DOOR_SOUND_FILE_BYTES ) || uint64_t( bytes.Num( ) ) > work ||
+						 !library.Open( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) ) ) {
+						return false;
+					}
+					work -= uint64_t( bytes.Num( ) );
+					loaded = true;
+				}
+				campaignSoundContext_t context = { assets, scene, campaign.sounds };
+				const int			   before  = campaign.sounds.Num( );
+				runner.doorSoundSet = CollectDoorSounds( library, name, runner, context, !runner.slidingDoor );
+				if ( !runner.doorSoundSet ) {
+					campaign.sounds.SetNum( before );
+					common->Warning( "jkxQ3Convert: unresolved mover sound set '%s' on entity %d", name, i );
+				}
 			}
 		}
 		campaign.entries.Append( runner );

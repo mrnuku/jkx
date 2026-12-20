@@ -111,7 +111,7 @@ def check_fallers(authority, local, first_use):
 
 
 def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False, sentry=False, rifle=False, stores=False,
-          use_brush=False, fallers=False):
+          use_brush=False, fallers=False, world_movers=False):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
@@ -146,6 +146,9 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
                    '"arena_item" "item_shield_lrg_instant"\n"count" "1"\n"model" "models/map_objects/mp/psd.lwo"\n'
                    '"triggerFirst" "1"\n"start_off" "1"\n"spawnflags" "1"\n'
                    f'"origin" "{x+96:g} {y:g} {z+32:g}"\n' + '}\n')
+    if world_movers:
+        from jkx_world_movers import arena_movers
+        result += arena_movers(x, y, z)
     if fallers:
         result += ('{\n"classname" "world_target"\n"name" "panel_drop"\n"source_classname" "target_relay"\n'
                    '"source_targetname" "panel_use"\n"source_target" "drop_once"\n"wait" "-1"\n}\n'
@@ -276,6 +279,8 @@ def launch(args, role, options, commands):
     if getattr(args, "appearance_swap", False) and (role == "server" or not args.academy_spawn):
         # Record actual gait contacts on the replacement body alongside its clock.
         settings["developer"] = 1
+    if getattr(args, "world_movers", False):
+        settings.update(developer=1, com_showFPS=1, com_showLightCount=1)
     if args.hud_arena:
         settings.update(developer=1, r_useLightGrid=1)
     if args.hud:
@@ -2622,6 +2627,8 @@ def run(args):
             arena_name = "jk3/pit_mp_use" if args.academy_contact else "jk2/pit_mp_use"
         if args.fallers:
             arena_name = "jk3/pit_mp_fallers"
+        if args.world_movers:
+            arena_name = "jk3/pit_mp_movers" if args.academy_contact else "jk2/pit_mp_movers"
         if args.hud_arena:
             if not args.hud or args.compile or arena_name != MAP or not re.fullmatch(r"(?:jk[23]/)?[a-z0-9_]+", args.hud_arena):
                 raise ValueError("A staged arena requires --hud without compilation or fixture geometry")
@@ -2639,7 +2646,7 @@ def run(args):
             directory = RUNTIME / "jkx/maps/jk2"
             fixture = arena((directory / "pit.map").read_text(), walls, rear, three_spawns, args.bacta or args.binoculars == "selector",
                             args.binoculars in ("pickup", "selector"), args.sentry, args.academy_pickup, args.academy_stores,
-                            args.use_brush, args.fallers)
+                            args.use_brush, args.fallers, args.world_movers)
             if args.academy_contact or args.academy_pickup or args.academy_stores:
                 directory = RUNTIME / "jkx/maps/jk3"
                 directory.mkdir(exist_ok=True)
@@ -2950,11 +2957,15 @@ def run(args):
             if args.use_repeat:
                 # A miss still consumes the strict 100 ms server deadline.
                 # Release between two bursts to detect latched use requests.
+                finish = f'waitMsec {6000 if args.fallers else 600}\n'
+                if args.world_movers:
+                    from jkx_world_movers import mp_commands
+                    finish = mp_commands()
                 (game / "actions.cfg").write_text(
                     "waitMsec 2000\necho PREDICT_START\nwaitMsec 600\n"
                     'set in_movementProbe _use\nwaitMsec 496\nset in_movementProbe ""\nwaitMsec 400\n'
                     'set in_movementProbe _use\nwaitMsec 288\nset in_movementProbe ""\n'
-                    f'waitMsec {6000 if args.fallers else 600}\necho PREDICT_END\n')
+                    + finish + 'echo PREDICT_END\n')
             if args.landing:
                 # A shallow hop and a clear descent without directional flips,
                 # using the stock pistol to observe an independent torso.
@@ -4203,6 +4214,9 @@ def run(args):
                 raise RuntimeError(f"Incorrect acceptance for use brush={args.use_brush}: {valid}")
             if args.fallers:
                 check_fallers(authority, path.read_text(errors="replace"), times[0])
+            if args.world_movers:
+                from jkx_world_movers import check as check_movers
+                check_movers(path.read_text(errors="replace"), "motion_", True)
             if args.use_brush:
                 grants = [int(value) for value in re.findall(
                     r"JKX_PICKUP slot=0 item=item_shield_lrg_instant .*? time=(\d+)", authority)]
@@ -5122,6 +5136,7 @@ if __name__ == "__main__":
     scenario.add_argument("--use-repeat", action="store_true", help="Check repeated use and release on a Pit server")
     parser.add_argument("--use-brush", action="store_true", help="Aim --use-repeat at a repeatable solid panel")
     parser.add_argument("--fallers", action="store_true", help="Add timed and panel-activated Academy fallers")
+    parser.add_argument("--world-movers", action="store_true", help="Verify replicated platform, button and periodic poses")
     scenario.add_argument("--landing", action="store_true", help="Check shallow and ordinary landing channels in Pit")
     scenario.add_argument("--flips", action="store_true")
     scenario.add_argument("--expiry", type=int, choices=(1, 2, 3))
@@ -5278,6 +5293,8 @@ if __name__ == "__main__":
         args.academy_contact = True
     if args.roll and (args.hud or args.latency or args.jitter or args.drop or args.academy_spawn):
         parser.error("--roll requires an unimpaired Pit arena without HUD capture")
+    if args.world_movers and (not args.use_brush or args.fallers):
+        parser.error("--world-movers requires --use-repeat --use-brush without --fallers")
     if args.fallers and not (args.use_brush and args.academy_contact):
         parser.error("--fallers requires --academy-contact --use-repeat --use-brush")
     if args.use_brush and not args.use_repeat:

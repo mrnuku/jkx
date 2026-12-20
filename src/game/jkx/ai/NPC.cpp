@@ -2,6 +2,8 @@
 #include "../../Target.h"
 #include "../../ai/AI_Manager.h"
 #include "NPC.h"
+#include "../entity/BinaryMover.h"
+#include "../entity/PeriodicMover.h"
 #include "../sp/Door.h"
 #include "../gamesys/Timer.h"
 #include "../jk3sp/ai/Howler.h"
@@ -4182,6 +4184,27 @@ bool jkxNPC::UpdateWeaponGoal( ) {
 						  idMath::Sqrt( best ), direct );
 	}
 	return true;
+}
+
+bool jkxNPC::Collide( const trace_t &collision, const idVec3 &velocity ) {
+	idEntity *other = gameLocal.GetTraceEntity( collision );
+	if ( gameLocal.isMultiplayer || !other ||
+		 ( !other->IsType( jkxBinaryMover::Type ) && !other->IsType( jkxPeriodicMover::Type ) ) ) {
+		return idAI::Collide( collision, velocity );
+	}
+	// ClientImpacts dispatches each touched mover only once in the movement
+	// step. Ground and step traces can independently report the same brush.
+	if ( moverTouchFrame != gameLocal.framenum ) {
+		moverTouchFrame = gameLocal.framenum;
+		moverTouches.Clear( );
+	}
+	const int spawnId = gameLocal.GetSpawnId( other );
+	if ( moverTouches.Num( ) < moverTouches.Max( ) && moverTouches.FindIndex( spawnId ) < 0 ) {
+		moverTouches.Append( spawnId );
+		trace_t touch = collision;
+		other->ProcessEvent( &EV_Touch, this, &touch );
+	}
+	return false;
 }
 
 void jkxNPC::TouchDroppedWeapons( ) {
