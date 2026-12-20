@@ -124,6 +124,9 @@ static void TestWeather( const char *map, int first, bool academy, bool mp ) {
 			   SwitchKey( map, "\"snd_level_music\" \"sound/fixture/score\"" ) &&
 			   !SwitchKey( map, "\"s_shader\" \"sound/fixture/score\"" ),
 		   "missing or auto-starting world music" );
+	Check( SwitchKey( map, "\"ambient_default\" \"birds\"" ) == ( academy || !mp ) &&
+			   SwitchKey( map, "\"ambient_birds_loop\" \"sound/fixture/birds\"" ) == ( academy || !mp ),
+		   "global sound set dispatch" );
 	Check( SwitchKey( map, "\"distanceCull\" \"1025.75\"" ) == academy,
 		   "distanceCull crossed titles or lost its fractional MP value" );
 	Check( SwitchKey( map, "\"breath\" \"3\"" ) == ( academy && !mp ) &&
@@ -521,6 +524,10 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		}
 		const mapVolumeCue_t level = { 0, "snd_level_music", "sound/fixture/score" };
 		cues.Append( level );
+		const mapVolumeCue_t bank = { 0, "ambient_default", "birds" };
+		const mapVolumeCue_t loop = { 0, "ambient_birds_loop", "sound/fixture/birds" };
+		cues.Append( bank );
+		cues.Append( loop );
 		const mapVolumeCue_t noise = { 28, "snd_noise", "sound/test" };
 		cues.Append( noise );
 		const char *alias = SpeakerVoice( "*death3.wav", academy );

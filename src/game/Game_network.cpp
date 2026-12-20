@@ -794,6 +794,9 @@ void idGameLocal::ServerWriteInitialReliableMessages( int clientNum ) {
 	networkSystem->ServerSendReliableMessage( clientNum, outMsg );
 
 	mpGame.ServerWriteInitialReliableMessages( serverReliableSender.To( clientNum, true ), clientNum );
+	if ( world ) {
+		world->SendAmbientSet( serverReliableSender.To( clientNum, true ) );
+	}
 }
 
 /*
@@ -837,6 +840,9 @@ void idGameLocal::RepeaterWriteInitialReliableMessages( int clientNum ) {
 // jmarshall end
 
 	mpGame.ServerWriteInitialReliableMessages( repeaterReliableSender.To( clientNum ), ENTITYNUM_NONE );
+	if ( world ) {
+		world->SendAmbientSet( repeaterReliableSender.To( clientNum ) );
+	}
 }
 
 /*

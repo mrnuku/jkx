@@ -244,6 +244,8 @@ static bool ExportRunnerSoundSet( const entityView_t &entities, int i, assetSet_
 	return true;
 }
 
+#include "Q3AmbientSounds.inl"
+
 // Bind only real samples present in the selected title. Both retail SP
 // defaults name sound/world/electro, which neither game's archives ship.
 static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets, const char *stem, bool mp,
@@ -373,6 +375,9 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 	// Append worldspawn last so existing trigger sample numbers stay stable.
 	if ( entities.Count( ) && entities.Find( 0, "music" ) &&
 		 !ExportTargetMusic( entities, 0, mp, assets, root, published, sounds, cues, work, output, owned ) ) {
+		return false;
+	}
+	if ( ( !mp || academy ) && !ExportAmbientSounds( entities, assets, root, sounds, cues, work, output, owned ) ) {
 		return false;
 	}
 	const idStr path = idStr( "sound/" ) + outputNamespace.assets + "_" + stem + "_triggers.sndshd";

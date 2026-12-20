@@ -34,9 +34,20 @@ public:
 	virtual int Write( const void *buffer, int length ) = 0;
 };
 
-// Formatting service mock only. Production uses the engine's idStr formatter.
+// Standalone formatter and owned map cue keys. Production uses idStr.
 class idStr {
+	char value[ 256 ];
+
 public:
+	idStr( const char *text = "" ) {
+		assert( strlen( text ) < sizeof( value ) );
+		Copynz( value, text, sizeof( value ) );
+	}
+
+	operator const char *( ) const {
+		return value;
+	}
+
 	static void Copynz( char *destination, const char *source, int size ) {
 		assert( size > 0 );
 		snprintf( destination, size_t( size ), "%s", source );
