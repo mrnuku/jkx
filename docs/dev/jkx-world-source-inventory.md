@@ -4120,3 +4120,9 @@ The Outcast and Academy campaign approach tests trace the move master, then scan
 Both Raven releases and OpenJK expand the shortest axis of the combined door bounds by 120 units on either side in all four variants. Native conversion now writes this value independently of an input Q4 `triggersize` key. No shipped door in the inspected archives sets that key. The only surveyed secondary match is Artus Detention's `tube_doors`. Its primary target has the same name, so it cannot isolate the secondary path. Use a distinct exit-only receiver in W9.
 
 The Release build, native RBSP and combat policy fixtures passed. Checks cover explicit key precedence, non-brush exclusion, contact class and target order, exported exit callbacks and fixed trigger padding. No live map claim is made.
+
+### W8 Siege ammo stations
+
+Academy d71d53e and OpenJK codemp/game/g_misc.c distinguish the generic floor refill from ammo_power_converter_use. The floor stops rockets at ten. The wall grants its ordinary 10% packet even at ten. GiveStationAmmoJK3MP now retains that distinction in StationAmmoJK3MP. CheckAmmoFloorJK3MP pairs the two cases. Live Siege qualification remains pending.
+
+CFL_EXTRA_AMMO still needs class admission at spawn and lossless reserve replay. Check the Korriban demolitionists above 511 rounds before crediting double reserves. The existing blaster field reserves 511 for infinite ammo.

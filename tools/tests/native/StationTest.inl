@@ -43,7 +43,8 @@ constexpr bool CheckAmmoFloorJK3MP( ) {
 		return false;
 	}
 	jkx::stationAmmo_t noDrain{ 1 };
-	return jkx::StationAmmoJK3MP( noDrain, 298, 300, true, true, false ) == 300 && noDrain.charge == 1 &&
+	return jkx::StationAmmoJK3MP( noDrain, 10, 25, false, true, true ) == 12 && noDrain.charge == 1 &&
+		   jkx::StationAmmoJK3MP( noDrain, 298, 300, true, true, false ) == 300 && noDrain.charge == 1 &&
 		   jkx::StationAmmoJK3MP( noDrain, 0, 300, false, true, false ) == 30 && noDrain.charge == 1;
 }
 
