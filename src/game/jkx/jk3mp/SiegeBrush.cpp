@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "Siege.h"
+#include "BrushDamage.h"
 #include "SiegeBrush.h"
 
 static const idEventDef EV_SiegeBrushDie( "<siegeBrushDie>", "E" );
@@ -14,31 +15,6 @@ void jkxSiegeBrush::Spawn( ) {
 	fl.takedamage = health > 0;
 }
 
-static bool BrushDamageAllowed( const char *name, bool heavy ) {
-	const char *const excluded[] = { "damage_bryar_player", "damage_bryar_imperial", "demp2_damage",
-									 "demp2_pulse_damage", "damage_arena_punch" };
-	for ( const char *damage : excluded ) {
-		if ( !idStr::Icmp( name, damage ) ) {
-			return false;
-		}
-	}
-	if ( !heavy ) {
-		return true;
-	}
-	const char *const allowed[] = { "damage_saber_brush",	 "damage_saber_1",		"damage_saber_2",
-									"damage_saber_3",		 "rocket_damage",		"concussion_damage",
-									"concussion_alt_damage", "repeater_alt_damage", "flechette_grenade_damage",
-									"thermal_direct",		 "thermal_damage",		"damage_arena_thermal",
-									"tripmine_damage",		 "detpack_damage",		"damage_moverCrush",
-									"damage_telefrag" };
-	for ( const char *damage : allowed ) {
-		if ( !idStr::Icmp( name, damage ) ) {
-			return true;
-		}
-	}
-	return false;
-}
-
 void jkxSiegeBrush::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 							float damageScale, int location ) {
 	if ( gameLocal.isClient || !fl.takedamage || !jkx::SiegeJK3MP( ) ) {
@@ -50,25 +26,14 @@ void jkxSiegeBrush::Damage( idEntity *inflictor, idEntity *attacker, const idVec
 			return;
 		}
 	}
-	if ( !BrushDamageAllowed( damageDefName, !idStr::Icmp( spawnArgs.GetString( "damage_filter" ), "heavy" ) ) ) {
+	if ( !jkx::BrushDamageAllowed( damageDefName, !idStr::Icmp( spawnArgs.GetString( "damage_filter" ), "heavy" ) ) ) {
 		return;
 	}
 	idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
 }
 
 bool jkxSiegeBrush::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
-	if ( painDebounceTime < 0 || painDebounceTime > gameLocal.time || !attacker ||
-		 !attacker->IsType( idPlayer::Type ) ) {
-		return false;
-	}
-	const char *target = spawnArgs.GetString( "paintarget" );
-	if ( !target[ 0 ] ) {
-		return false;
-	}
-	const int wait	 = spawnArgs.GetInt( "wait" );
-	painDebounceTime = wait == -1 ? -1 : gameLocal.time + wait;
-	ActivateNamedTargets( target, GetName( ), attacker );
-	return true;
+	return jkx::BrushPain( *this, attacker, painDebounceTime );
 }
 
 void jkxSiegeBrush::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
