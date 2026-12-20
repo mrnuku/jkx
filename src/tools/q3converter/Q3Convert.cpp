@@ -11555,10 +11555,64 @@ static bool ExportTankMedia( assetSet_t &assets, const idStr &root, uint64_t &ou
 
 static bool ExportMapMine( const char *base, idList<idStr> *published );
 
+static bool ExportReplicators( const bspView_t &bsp, const char *base, const char *scene, assetSet_t &assets,
+							   campaignRunners_t &campaign, uint64_t memory, uint64_t &work, uint64_t &output,
+							   idList<idStr> &owned ) {
+	entityView_t entities;
+	bool		 opened = false;
+	for ( int n = 0; n < campaign.entries.Num( ); ++n ) {
+		mapScriptRunner_t &runner = campaign.entries[ n ];
+		if ( idStr::Icmp( runner.sourceModelClass, "misc_replicator_item" ) ) {
+			continue;
+		}
+		if ( !opened ) {
+			entitySettings_t limits;
+			limits.limits.maximumReferences = work;
+			if ( !entities.Open( bsp, limits ) ) {
+				return false;
+			}
+			work -= entities.Diagnostic( ).references;
+			opened = true;
+		}
+		const idStr stem = idStr( scene ) + va( "_replicator_%d_", runner.sourceEntity );
+		const idStr path = outputNamespace.Assets( "models" ) + stem;
+		if ( path.Length( ) + 8 >= int( sizeof( runner.replacementStem ) ) ) {
+			return false;
+		}
+		idStr::Copynz( runner.replacementStem, path, sizeof( runner.replacementStem ) );
+		for ( int slot = 1; slot <= 6; ++slot ) {
+			char member[ 512 ];
+			if ( !RunnerText( entities, runner.sourceEntity, slot == 1 ? "model" : va( "model%d", slot ), member,
+							  sizeof( member ) ) ) {
+				return false;
+			}
+			if ( !member[ 0 ] ) {
+				break;
+			}
+			mapScriptRunner_t pose = { };
+			if ( !ReadPlacedModel( entities, runner.sourceEntity, true, 0, pose, member ) ) {
+				return false;
+			}
+			const placedMd3Export_t placed = { pose, assets, memory + PathMemory( owned ), work, output };
+			if ( !ExportStaticMd3( base, pose.placedSource, stem + va( "%d", slot ), &owned, NULL, &placed ) ) {
+				common->Warning( "jkxQ3Convert: cannot export replicator %d model %d", runner.sourceEntity, slot );
+				return false;
+			}
+			runner.replacementMask = slot;
+		}
+		if ( !runner.replacementMask ) {
+			common->Warning( "jkxQ3Convert: replicator %d has no first model", runner.sourceEntity );
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool ExportBreakableVariants( const char *base, const char *scene, assetSet_t &assets, mapScriptRunner_t &runner,
 									 uint64_t memory, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	const bool barrel = !idStr::Icmp( runner.sourceModelClass, "object_cargo_barrel1" );
-	if ( runner.cargo || ( barrel && ( runner.modelFlags & 10 ) ) ) {
+	if ( runner.cargo || !idStr::Icmp( runner.sourceModelClass, "misc_crystal_crate" ) ||
+		 ( barrel && ( runner.modelFlags & 10 ) ) ) {
 		return true;
 	}
 	const idStr stem = idStr( scene ) + va( "_prop_%d_", runner.sourceEntity );
@@ -13346,6 +13400,12 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		}
 		if ( success && emitRunners && sourceBsp != NULL ) {
 			success = ExportJK2SceneCaptions( assets, sourceBsp, stem, campaign.sounds, owned );
+		}
+		if ( success && ( emitRunners || outputNamespace.academy ) && modelIndex == 0 && !refreshMap ) {
+			success =
+				ExportReplicators( bsp, retailBase, stem, assets, campaign,
+								   baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
+								   remainingWork, remainingOutput, owned );
 		}
 		if ( success && outputNamespace.academy && modelIndex == 0 && !refreshMap ) {
 			success =

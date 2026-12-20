@@ -19,3 +19,7 @@ static_assert( jkx::CargoDropOffset( 2, false, 1 ) == -8 );
 static_assert( jkx::CargoDropOffset( 2, true, 0 ) == -16 );
 static_assert( jkx::CargoDropOffset( 3, false, 0 ) == 16 );
 static_assert( jkx::CargoDropOffset( 3, true, 0 ) == -16 );
+
+static_assert( jkx::ReplicatorHealth( 61, 100 ) == 66 );
+static_assert( jkx::ReplicatorHealth( 99, 100 ) == 100 );
+static_assert( jkx::ReplicatorHealth( 110, 100 ) == 100 );

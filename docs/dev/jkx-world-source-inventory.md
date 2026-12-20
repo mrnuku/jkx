@@ -3275,3 +3275,11 @@ The LLVM Release client, dedicated server, game and test targets built. Native B
 Both 85f5846 CODE-mp/game/g_target.c and d71d53e codemp/game/g_target.c install Use_target_remove_powerups. OpenJK retains that order. [WorldTargetClass](../../src/tools/q3converter/Q3Map.cpp "WorldTargetClass") selects the target only for MP. [RemovePowerups](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::RemovePowerups") resolves red, blue and neutral in order before clearing bonuses on the server. Native CTF owns flag reset and ClearPowerUps owns replicated timers. JKX clears the separate Boon deadline and saved energy. Holdables, skill ranks and sustained Force actions have separate lifetimes.
 
 The four-way entity fixture checks spawn eligibility. W9 must check the timed Boon pickup and glass relay through jkx_mp_prediction.py --world-movers on each title, then return a carried flag on a CTF map and confirm one reset with an empty inventory slot.
+
+### W5 crystal crates and replicators
+
+Both pinned g_misc.cpp implementations (85f5846 and d71d53e) and OpenJK separate [nonlethal pain](../../src/game/jkx/sp/entity/BreakableModel.cpp "jkxBreakableModel::Pain") from explosive death. The vent at Z +36 deals 16 damage within 32 units from Z +68. The fixed burst definition prevents reentrant damage from overwriting the authored death blast (defaults 40 within 80). Flag 1 is shot-only. The effect hook still needs the original env/crystal_crate presentation binding. Validate two successive hits against a raised victim, then kill the crate and check one death blast and target.
+
+Both releases comment out the only CrystalAmmoSettings call in G_SpawnItem, including all five legacy crystal IDs. No spawn path schedules spawn_ammo_crystal_trigger, so the 48-unit touch box and its power-cell refill are inactive. OpenJK retains those exclusions.
+
+[Replicator activation](../../src/game/jkx/sp/entity/Replicator.cpp "jkxReplicator::Event_Activate") picks from one to six contiguous model choices, ignores reuse for 4000 ms, then hides on use and adds five health capped at the activator's maximum. The reference EV_REPLICATOR case has no active client effect. Q4 owns the pending event and saved visibility. Check W9 with two activators and a save before completion. Native fixtures cover six model choices, crystal death defaults and the over-cap clamp.

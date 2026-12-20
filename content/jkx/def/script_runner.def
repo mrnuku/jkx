@@ -125,6 +125,18 @@ entityDef breakable_model {
 	"breakable" "1"
 }
 
+entityDef replicator_item {
+	"spawnclass" "jkxReplicator"
+	"noclipmodel" "1"
+}
+
+entityDef damage_crystal_burst {
+	"inherit" "damage_breakable_model"
+	"fixedBurst" "1"
+	"damage" "16"
+	"radius" "32"
+}
+
 entityDef damage_breakable_model {
 	"damage" "1"
 	"radius" "1"
