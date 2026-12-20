@@ -64,22 +64,34 @@ void StartMapScore( ) {
 		gameLocal.Warning( "No level music binding for '%s' (shader '%s')", music.c_str( ), shader.c_str( ) );
 		return;
 	}
-	// The sound shader owns the intro-to-loop transition. Sharing the world
-	// channel with target_play_music lets a subsequent use replace it.
-	gameLocal.world->StartSoundShader( track, SND_CHANNEL_AMBIENT,
-									   SSF_GLOBAL | SSF_MUSIC | SSF_NO_OCCLUSION | SSF_NO_RANDOMSTART, false, NULL );
+	// Literal maps still need a controller for ICARUS SET_MUSIC_STATE.
+	if ( jkxScore *score = jkxScore::EnsureController( ) ) {
+		score->SetCinematicCue( shader, false, true );
+	}
 }
 
 jkxScore *jkxScore::StartProfile( const idStr &profile ) {
 	if ( gameLocal.FindEntityDefDict( profile, false ) == NULL ) {
 		return NULL;
 	}
-	if ( jkxScore *score = FindScore( ) ) {
+	if ( jkxScore *score = EnsureController( ) ) {
 		score->spawnArgs.Set( "music_profile", profile );
-		score->SetCinematicCue( "", true );
+		// target_play_music changes CS_MUSIC independently of the current
+		// CS_DYNAMIC_MUSIC_STATE, even if its use script just set that state.
+		score->SetCinematicCue( "", false );
 		score->warnedBoss = false;
 		score->state	  = SCORE_START;
 		score->dmBeatTime = 0;
+		return score;
+	}
+	return NULL;
+}
+
+jkxScore *jkxScore::EnsureController( ) {
+	if ( gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
+		return NULL;
+	}
+	if ( jkxScore *score = FindScore( ) ) {
 		return score;
 	}
 	if ( gameLocal.FindEntity( SCORE_NAME ) != NULL ) {
@@ -90,13 +102,12 @@ jkxScore *jkxScore::StartProfile( const idStr &profile ) {
 	args.Set( "classname", "score_runtime" );
 	args.Set( "spawnclass", "jkxScore" );
 	args.Set( "name", SCORE_NAME );
-	args.Set( "music_profile", profile );
 	args.Set( "music_request", "dm_auto" );
 	args.Set( "cinematic", "1" );
 	args.Set( "noclipmodel", "1" );
 	idEntity *controller = NULL;
 	if ( !gameLocal.SpawnEntityDef( args, &controller, false ) || controller == NULL ) {
-		gameLocal.Warning( "Could not start JKX score profile '%s'", profile.c_str( ) );
+		gameLocal.Warning( "Could not start JKX score controller" );
 		return NULL;
 	}
 	return static_cast<jkxScore *>( controller );
@@ -271,12 +282,35 @@ int jkxScore::PassedExit( const idDict &profile, const char *track ) const {
 	return closest;
 }
 
-void jkxScore::SetCinematicCue( const char *cue, bool restart ) {
+void jkxScore::SetCinematicCue( const char *cue, bool restart, bool literalTarget ) {
 	overrideCue = restart ? "" : cue;
+	spawnArgs.SetBool( "music_literal_target", literalTarget );
 	if ( restart ) {
 		spawnArgs.Set( "music_request", "dm_auto" );
 	}
 	nextCheck = gameLocal.time;
+}
+
+void jkxScore::UpdateOverride( bool silence ) {
+	const bool started = state != SCORE_OVERRIDE || overrideCue != spawnArgs.GetString( "music_playing" );
+	if ( started ) {
+		if ( !Play( overrideCue, 0, 0 ) ) {
+			return;
+		}
+		state = SCORE_OVERRIDE;
+	}
+	const bool				muted = spawnArgs.GetBool( "music_target_muted" );
+	const jkx::targetFade_t fade  = jkx::TargetMusicFade( started, muted, silence );
+	if ( fade != jkx::targetFade_t::KEEP ) {
+		idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, GetSoundEmitter( ) );
+		if ( !emitter ) {
+			return;
+		}
+		emitter->FadeSound( Channel( channel ), fade == jkx::targetFade_t::MUTE ? -60.0f : 0.0f, 1.0f );
+	}
+	if ( started || fade != jkx::targetFade_t::KEEP ) {
+		spawnArgs.SetBool( "music_target_muted", silence );
+	}
 }
 
 void jkxScore::DynamicMusicUpdate( const idDict &profile, const idPlayer &player ) {
@@ -310,11 +344,7 @@ void jkxScore::DynamicMusicUpdate( const idDict &profile, const idPlayer &player
 		return;
 	}
 	if ( !overrideCue.IsEmpty( ) ) {
-		if ( state != SCORE_OVERRIDE || overrideCue != spawnArgs.GetString( "music_playing" ) ) {
-			if ( Play( overrideCue, 0, 0 ) ) {
-				state = SCORE_OVERRIDE;
-			}
-		}
+		UpdateOverride( false );
 		return;
 	}
 	if ( request == "boss" ) {
@@ -396,7 +426,8 @@ void jkxScore::Publish( ) {
 	spawnArgs.Set( "music_state", SCORE_STATES[ state ] );
 	spawnArgs.SetBool( "music_threat", threat );
 	idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, GetSoundEmitter( ) );
-	spawnArgs.SetBool( "music_audible", emitter != NULL && emitter->CurrentlyPlaying( Channel( channel ) ) );
+	const bool		muted	= state == SCORE_OVERRIDE && spawnArgs.GetBool( "music_target_muted" );
+	spawnArgs.SetBool( "music_audible", !muted && emitter != NULL && emitter->CurrentlyPlaying( Channel( channel ) ) );
 }
 
 void jkxScore::Think( ) {
@@ -413,6 +444,12 @@ void jkxScore::Think( ) {
 		return;
 	}
 	nextCheck				= gameLocal.time + SCORE_POLL;
+	if ( !overrideCue.IsEmpty( ) && spawnArgs.GetBool( "music_literal_target" ) ) {
+		const char *request = spawnArgs.GetString( "music_request" );
+		UpdateOverride( !idStr::Icmp( request, "dm_silence" ) || !idStr::Icmp( request, "silence" ) );
+		Publish( );
+		return;
+	}
 	const idPlayer *player	= gameLocal.GetLocalPlayer( );
 	const idDict   *profile = gameLocal.FindEntityDefDict( spawnArgs.GetString( "music_profile" ), false );
 	if ( player != NULL && profile != NULL ) {

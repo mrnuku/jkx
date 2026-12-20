@@ -15,6 +15,13 @@ static_assert( !jkx::ArenaLevelMusic( jkx::gameVariant_t::JK3MP, true ) );
 static_assert( !jkx::ArenaLevelMusic( jkx::gameVariant_t::JK2SP, false ) );
 static_assert( !jkx::ArenaLevelMusic( jkx::gameVariant_t::JK3SP, false ) );
 
+static_assert( jkx::TargetMusicFade( true, true, true ) == jkx::targetFade_t::MUTE );
+static_assert( jkx::TargetMusicFade( true, true, false ) == jkx::targetFade_t::KEEP );
+static_assert( jkx::TargetMusicFade( false, false, true ) == jkx::targetFade_t::MUTE );
+static_assert( jkx::TargetMusicFade( false, true, true ) == jkx::targetFade_t::KEEP );
+static_assert( jkx::TargetMusicFade( false, true, false ) == jkx::targetFade_t::RESUME );
+static_assert( jkx::TargetMusicFade( false, false, false ) == jkx::targetFade_t::KEEP );
+
 static_assert( SCORE_DEAD_SILENCE == 7 && SCORE_BOSS == 8 );
 static_assert( jkx::BossMusicState( SCORE_START, false ) == SCORE_EXPLORE );
 static_assert( jkx::BossMusicState( SCORE_ACTION, false ) == SCORE_ACTION );
