@@ -3321,6 +3321,9 @@ static constexpr bool CheckTargetPrintDelay( ) {
 
 static_assert( CheckTargetPrintDelay( ) );
 
+#include "MapShooterTest.inl"
+#include "WeaponShooterTest.inl"
+
 int main( ) {
 	if ( !CheckClientIdle( ) ) {
 		return 1;

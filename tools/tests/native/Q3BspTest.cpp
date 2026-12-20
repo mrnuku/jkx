@@ -9414,6 +9414,8 @@ static void TestJKXArsenalPickupPolicy( ) {
 		   "source pickup difficulty mask differs" );
 }
 
+#include "Q3ShootersTest.inl"
+
 int main( int argc, char **argv ) {
 	if ( argc == 4 && strcmp( argv[ 1 ], "--glm" ) == 0 ) {
 		return InspectGla( argv[ 2 ], argv[ 3 ] );
@@ -9574,6 +9576,7 @@ int main( int argc, char **argv ) {
 	TestCombatPointMap( );
 	TestPlacedModelMap( );
 	TestRackMap( );
+	TestShooters( );
 	TestCargoMap( );
 	TestStructuralMap( );
 	TestJKXArsenalPickupPolicy( );

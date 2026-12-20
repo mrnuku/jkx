@@ -1,0 +1,38 @@
+#pragma once
+
+#include "../weapon/WeaponIdentity.h"
+
+namespace jkx {
+constexpr int WeaponShooterWait( bool multiplayer, float wait, float random, float draw ) {
+	return int( wait ? wait : 500.0f ) + ( multiplayer ? 0 : int( draw * random ) );
+}
+
+// The MP aim callback replaces the relative vector in pos1 with the target's
+// world position before vectoangles. SP keeps the subtraction in muzzleDir.
+constexpr float WeaponShooterAim( bool multiplayer, float origin, float target ) {
+	return multiplayer ? target : target - origin;
+}
+
+struct shooterMuzzle_t {
+	float right;
+	float up;
+};
+
+constexpr shooterMuzzle_t WeaponShooterMuzzleMP( weapon_t weapon ) {
+	switch ( weapon ) {
+		case weapon_t::WP_BOWCASTER:
+			return { 2, -6 };
+		case weapon_t::WP_REPEATER:
+			return { 4.5f, -6 };
+		case weapon_t::WP_ROCKET_LAUNCHER:
+			return { 8, -4 };
+		case weapon_t::WP_THERMAL:
+		case weapon_t::WP_DET_PACK:
+			return { 0, -4 };
+		case weapon_t::WP_TRIP_MINE:
+			return { 0, -10 };
+		default:
+			return { 6, -6 };
+	}
+}
+} // namespace jkx

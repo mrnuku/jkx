@@ -1864,13 +1864,15 @@ static bool WriteTrainCorners( mapWriter_t &out, const entityView_t &entities ) 
 	return true;
 }
 
+#include "Q3Shooters.inl"
+
 static bool WriteWorldTargets( mapWriter_t &out, const mapSettings_t &settings ) {
 	if ( !settings.entities ||
 		 !( settings.multiplayerArena || settings.jk2Campaign || settings.academyScene || settings.jk2TavionDuel ) ) {
 		return true;
 	}
 	const entityView_t &entities = *settings.entities;
-	if ( !WriteTrainCorners( out, entities ) ) {
+	if ( !WriteTrainCorners( out, entities ) || !WriteShooters( out, settings ) ) {
 		return false;
 	}
 	for ( int i = 1; i < entities.Count( ); ++i ) {
