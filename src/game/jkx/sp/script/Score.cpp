@@ -24,15 +24,50 @@ void StartMapScore( ) {
 		 gameLocal.FindEntity( SCORE_NAME ) != NULL ) {
 		return;
 	}
-	idStr map = gameLocal.world->spawnArgs.GetString( "score_map" );
-	if ( map.IsEmpty( ) ) {
-		map = gameLocal.GetMapName( );
-		map.StripPath( );
-		map.StripFileExtension( );
-		map.StripLeading( "campaign_" );
+	idDict &world = gameLocal.world->spawnArgs;
+	if ( world.FindKey( "target_music" ) ) {
+		// A target already changed CS_MUSIC. Never restart its loop during
+		// a delayed startup callback or after restoring the native emitter.
+		return;
 	}
-	const idStr profile = ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "music_jk3_" : "music_" ) + map;
-	jkxScore::StartProfile( profile );
+	const idStr music  = world.GetString( "music" );
+	const idStr shader = world.GetString( "snd_level_music" );
+	const idStr prefix = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "music_jk3_" : "music_";
+	world.Set( "target_music", music );
+
+	// Music_DynamicDataAvailable uses the server level name for an empty
+	// music string. This is how both Yavin maps select their dynamic score.
+	if ( music.IsEmpty( ) && shader.IsEmpty( ) ) {
+		idStr map = world.GetString( "score_map" );
+		if ( map.IsEmpty( ) ) {
+			map = gameLocal.GetMapName( );
+			map.StripPath( );
+			map.StripFileExtension( );
+			map.StripLeading( "campaign_" );
+		}
+		jkxScore::StartProfile( prefix + map );
+		return;
+	}
+
+	// A literal file takes precedence over the map's dynamic set. For an
+	// authored dynamic label the converter also supplies an explore loop
+	// for levels without a complete transition profile.
+	if ( world.GetBool( "music_dynamic" ) ) {
+		idStr profile = world.GetString( "music_profile", music );
+		profile.StripPath( );
+		if ( !profile.IsEmpty( ) && jkxScore::StartProfile( prefix + profile ) ) {
+			return;
+		}
+	}
+	const idSoundShader *track = shader.IsEmpty( ) ? NULL : declManager->FindSound( shader, false );
+	if ( !track ) {
+		gameLocal.Warning( "No level music binding for '%s' (shader '%s')", music.c_str( ), shader.c_str( ) );
+		return;
+	}
+	// The sound shader owns the intro-to-loop transition. Sharing the world
+	// channel with target_play_music lets a subsequent use replace it.
+	gameLocal.world->StartSoundShader( track, SND_CHANNEL_AMBIENT,
+									   SSF_GLOBAL | SSF_MUSIC | SSF_NO_OCCLUSION | SSF_NO_RANDOMSTART, false, NULL );
 }
 
 jkxScore *jkxScore::StartProfile( const idStr &profile ) {

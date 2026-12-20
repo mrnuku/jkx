@@ -90,10 +90,12 @@ static bool FindTargetMusic( assetSet_t &assets, const char *member, assetRefere
 	if ( idStr::CheckExtension( path, ".wav" ) || idStr::CheckExtension( path, ".mp3" ) ) {
 		return assets.Find( track, source );
 	}
-	return assets.Find( track + ".mp3", source ) || assets.Find( track + ".wav", source );
+	// S_StartBackgroundTrack defaults extensionless names to MP3, even
+	// when the archive also contains a WAV with the same basename.
+	return assets.Find( track + ".mp3", source );
 }
 
-static bool ExportTargetMusic( const entityView_t &entities, int i, assetSet_t &assets, const idStr &root,
+static bool ExportTargetMusic( const entityView_t &entities, int i, bool mp, assetSet_t &assets, const idStr &root,
 							   idDict &published, idStr &sounds, idList<mapVolumeCue_t> &cues, uint64_t &work,
 							   uint64_t &output, idList<idStr> &owned ) {
 	char music[ 512 ];
@@ -101,6 +103,9 @@ static bool ExportTargetMusic( const entityView_t &entities, int i, assetSet_t &
 		return false;
 	}
 	const targetMusicTracks_t tracks = ParseTargetMusic( music );
+	if ( !tracks.intro[ 0 ] ) {
+		return true;
+	}
 	idStr					  track	 = tracks.intro;
 	track.BackSlashesToSlashes( );
 	track.ToLower( );
@@ -119,7 +124,7 @@ static bool ExportTargetMusic( const entityView_t &entities, int i, assetSet_t &
 		}
 		const idStr shader = "sound/" + root + va( "music_%d", published.GetNumKeyVals( ) );
 		idStr		leadin;
-		// Original Outcast passed the intro twice. OpenJK uses Academy's
+		// Original Outcast SP passed the intro twice. OpenJK uses Academy's
 		// second file when present and repeats the intro for a missing loop.
 		// A dynamic set owns its own transitions and ignores the second token.
 		if ( !dynamic && tracks.loop[ 0 ] ) {
@@ -148,10 +153,19 @@ static bool ExportTargetMusic( const entityView_t &entities, int i, assetSet_t &
 		return false;
 	}
 	cue.sourceEntity = i;
-	cue.key			 = dynamic ? "music_dynamic" : "s_shader";
+	const targetMusicBinding_t binding = TargetMusicBinding( i, mp, dynamic, idStr::Cmp( tracks.intro, music ) != 0 );
+	cue.key							   = binding.key;
 	idStr::Copynz( cue.shader, shader, sizeof( cue.shader ) );
 	cues.Append( cue );
-	if ( dynamic && idStr::Cmp( tracks.intro, music ) ) {
+	if ( binding.dynamicFlag ) {
+		if ( cues.Num( ) >= 16384 ) {
+			return false;
+		}
+		cue.key = "music_dynamic";
+		idStr::Copynz( cue.shader, "1", sizeof( cue.shader ) );
+		cues.Append( cue );
+	}
+	if ( binding.profile ) {
 		if ( cues.Num( ) >= 16384 ) {
 			return false;
 		}
@@ -266,7 +280,7 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 			}
 		}
 		if ( ( !mp || academy ) && entities.Equal( *type, "target_play_music" ) ) {
-			if ( !ExportTargetMusic( entities, i, assets, root, published, sounds, cues, work, output, owned ) ) {
+			if ( !ExportTargetMusic( entities, i, mp, assets, root, published, sounds, cues, work, output, owned ) ) {
 				return false;
 			}
 			continue;
@@ -355,6 +369,11 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 			idStr::Copynz( cue.shader, shader, sizeof( cue.shader ) );
 			cues.Append( cue );
 		}
+	}
+	// Append worldspawn last so existing trigger sample numbers stay stable.
+	if ( entities.Count( ) && entities.Find( 0, "music" ) &&
+		 !ExportTargetMusic( entities, 0, mp, assets, root, published, sounds, cues, work, output, owned ) ) {
+		return false;
 	}
 	const idStr path = idStr( "sound/" ) + outputNamespace.assets + "_" + stem + "_triggers.sndshd";
 	return sounds.IsEmpty( ) || PublishSceneMedia( path, sounds.c_str( ), sounds.Length( ), output, owned );

@@ -11,6 +11,7 @@
 
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/ai/Waypoints.h"
+#include "jkx/entity/CinematicMusic.h"
 #include "jkx/entity/PortalSurface.h"
 #include "jkx/entity/Weather.h"
 #include "jkx/combat/Radius.h"
@@ -2733,6 +2734,9 @@ void idGameLocal::LocalMapRestart( int instance ) {
 	InitScriptForMap();
 
 	MapPopulate( instance );
+	if ( isListenServer && instance > 0 ) {
+		jkxCinematicMusic::ResumeLevelMusic( );
+	}
 	// openQ4: every item of the restarted instance is back (rvItemTimers::OnMapRestart)
 	if ( isMultiplayer && !isClient ) {
 		mpGame.itemTimers.OnMapRestart( instance );

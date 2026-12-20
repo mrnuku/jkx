@@ -6,6 +6,21 @@ struct targetMusicTracks_t {
 	char loop[ 64 ];
 };
 
+struct targetMusicBinding_t {
+	const char *key;
+	bool		dynamicFlag;
+	bool		profile;
+};
+
+// The world music owner starts the track after level setup. Never let
+// idEntity::Spawn play it as an ordinary ambient sound via s_shader.
+constexpr targetMusicBinding_t TargetMusicBinding( int entity, bool mp, bool dynamic, bool compound ) {
+	if ( entity == 0 ) {
+		return { "snd_level_music", dynamic && !mp, dynamic && !mp };
+	}
+	return { dynamic ? "music_dynamic" : "s_shader", false, dynamic && compound };
+}
+
 // CG_StartMusic reads exactly two COM_Parse tokens into MAX_QPATH buffers.
 // Consume the entire token even when only the first 63 bytes fit.
 constexpr const char *ReadMusicToken( const char *text, char ( &token )[ 64 ] ) {

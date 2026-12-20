@@ -5,6 +5,8 @@ public:
 	CLASS_PROTOTYPE( jkxCinematicMusic );
 
 	void Spawn( );
+	static void StartLevelMusic( );
+	static void ResumeLevelMusic( );
 	static void WriteInitialState( const idMessageSender &sender );
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 

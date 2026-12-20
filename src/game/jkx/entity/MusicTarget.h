@@ -3,6 +3,12 @@
 #include "../GameVariant.h"
 
 namespace jkx {
+constexpr bool ArenaLevelMusic( gameVariant_t variant, bool selected ) {
+	// CG_StartMusic consumes CS_MUSIC on both titles. Only Academy can
+	// subsequently change the configstring via target_play_music.
+	return !selected && ( variant == gameVariant_t::JK2MP || variant == gameVariant_t::JK3MP );
+}
+
 constexpr bool MusicTarget( gameVariant_t variant ) {
 	return variant == gameVariant_t::JK2SP || variant == gameVariant_t::JK3SP || variant == gameVariant_t::JK3MP;
 }
