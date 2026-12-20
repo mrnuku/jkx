@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "PortableSentry.h"
+#include "../entity/ObjectDeath.h"
 #include "../../Projectile.h"
 #include "../mp/Player.h"
 
@@ -298,7 +299,25 @@ void jkxPortableSentry::Killed( idEntity *inflictor, idEntity *attacker, int dam
 		RemoveMP( true );
 		return;
 	}
-	idAnimatedEntity::Killed( inflictor, attacker, damage, dir, location );
+	if ( GetGameTitle( ) != jkx::GAME_JK2 && GetGameTitle( ) != jkx::GAME_JK3 ) {
+		idAnimatedEntity::Killed( inflictor, attacker, damage, dir, location );
+		return;
+	}
+	if ( !fl.takedamage ) {
+		return;
+	}
+	// SP_PAS installs turret_die on both placed and map sentries. Switch
+	// damage off before the blast so a chain cannot destroy this gun twice.
+	fl.takedamage = false;
+	health		  = 0;
+	BecomeInactive( TH_THINK );
+	StopSound( SND_CHANNEL_ANY, false );
+	jkx::TurretExplosion( *this, idVec3( 0, 0, 1 ) );
+	// Unlike the ceiling turret, the portable gun has no default splash.
+	if ( spawnArgs.GetInt( "splashDamage" ) > 0 && spawnArgs.GetFloat( "splashRadius" ) > 0.0f ) {
+		gameLocal.ExplosionDamage( *this, attacker, attacker, "ceiling_turret_splash", GetPhysics( )->GetOrigin( ) );
+	}
+	jkx::ObjectDie( *this, attacker );
 }
 
 void jkxPortableSentry::ThinkMP( ) {

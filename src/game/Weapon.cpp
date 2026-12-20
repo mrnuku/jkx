@@ -12,6 +12,7 @@
 #include "jkx/weapon/ArsenalPickupPolicy.h"
 #include "jkx/weapon/WeaponFire.h"
 #include "jkx/mp/Player.h"
+#include "jkx/combat/Accuracy.inl"
 #include "jkx/weapon/WeaponPresentation.h"
 
 #include "Weapon.h"
@@ -4248,9 +4249,18 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 			power *= owner->PowerUpModifier( PMOD_PROJECTILE_DAMAGE );
 			LaunchProjectiles( dict, muzzleOrigin, muzzleAxis, num_attacks, spread, fuseOffset, power, impactCharge );
 		}
-		//asalmon:  changed to keep stats even in single player 
-		statManager->WeaponFired( owner, weaponIndex, num_attacks );
-		
+		//asalmon:  changed to keep stats even in single player
+		int shots = num_attacks;
+		if ( owner->GetGameTitle( ) != jkx::TITLE_UNSET && sharedWeapon != jkx::weapon_t::WP_NONE ) {
+			if ( gameLocal.isMultiplayer ) {
+				shots = jkx::AccuracyShotsMP( sharedWeapon );
+			} else {
+				jkx::RecordMissionShots(
+					*owner, jkx::MissionShots( owner->GetGameTitle( ), sharedWeapon, altAttack, num_attacks ) );
+			}
+		}
+		statManager->WeaponFired( owner, weaponIndex, shots );
+
 	}
 // openQ4 BEGIN
 	// A client used to wait for the server's copy of its own shot, so the tracer and impacts
@@ -4422,7 +4432,10 @@ rvWeapon::OnLaunchProjectile
 ================
 */
 void rvWeapon::OnLaunchProjectile ( idProjectile* proj ) {
-	owner->AddProjectilesFired( 1 );
+	if ( gameLocal.isMultiplayer || owner->GetGameTitle( ) == jkx::TITLE_UNSET ||
+		 jkxWeaponFire::FromClass( spawnArgs.GetString( "weaponclass" ) ) == jkx::weapon_t::WP_NONE ) {
+		owner->AddProjectilesFired( 1 );
+	}
 	if ( proj ) {
 		proj->methodOfDeath = owner->GetCurrentWeapon();
 	}

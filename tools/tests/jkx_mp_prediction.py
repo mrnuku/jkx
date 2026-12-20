@@ -4759,9 +4759,13 @@ def run(args):
                 damage = re.findall(r"client:0 health:-?\d+ damage:(\d+) armor:(\d+) attacker:player2 ", data)
                 if len(damage) != 2 or any(int(taken) + int(absorbed) != 10 for taken, absorbed in damage):
                     raise RuntimeError(f"Incorrect pistol damage {damage}")
+                accuracy = r"JKX_ACCURACY slot=1 target=0 weapon=0 eligible=(\d+) hits=(\d+)"
+                credits = re.findall(accuracy, data)
+                if credits != [("1", "1"), ("1", "2")] or any(re.search(accuracy, log) for log in (owner_log, remote)):
+                    raise RuntimeError(f"Incorrect authoritative pistol accuracy {credits}")
                 previews = owner_log.count("JKX_BOLT_PREVIEW ")
                 receipts = owner_log.count("JKX_BOLT_HANDOFF ")
-                print("Close pistol", shots, damage, "preview", previews, "handoff", receipts)
+                print("Close pistol", shots, damage, "accuracy", credits, "preview", previews, "handoff", receipts)
                 if previews != 2 or receipts != 2:
                     raise RuntimeError("Missing predicted or confirmed close pistol shots")
                 launches = re.findall(r"JKX_LAUNCH slot=1 weapon=0 spawn=(\d+)", data)
