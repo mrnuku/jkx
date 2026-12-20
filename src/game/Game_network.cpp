@@ -994,10 +994,11 @@ bool idGameLocal::SnapshotExemptFromPVS( const idEntity *ent, bool exemptAllPlay
 													   ent->spawnArgs.GetBool( "isPortalEnt" ) ) ) {
 			return true;
 		}
-		if ( ent->IsType( jkxSpeaker::Type ) && ( ent->spawnArgs.GetInt( "spawnflags" ) & 4 ) &&
-			 !ent->spawnArgs.GetBool( "speaker_set" ) ) {
-			return true;
-		}
+	}
+	// Both MP titles set SVF_BROADCAST for global speakers.
+	if ( ent && ent->IsType( jkxSpeaker::Type ) && GameVariant( ) != jkx::gameVariant_t::NONE &&
+		 static_cast<const jkxSpeaker *>( ent )->Broadcast( ) ) {
+		return true;
 	}
 	// Academy distributes light styles as global configstrings. A switch
 	// can change lamps in rooms outside the controller's visibility set.
@@ -1159,6 +1160,17 @@ void idGameLocal::WriteSnapshot( snapshot_t *&clientSnapshot, entityState_t *ent
 		// mark below whatever the PVS says; skip it before the PVS test, which
 		// ran for every spawned entity once a recipient a snapshot.
 		if ( !ent->fl.networkSync && !isMapEntity[ ent->entityNumber ] ) {
+			continue;
+		}
+
+		// Academy EF_PERMANENT sound sets are already in the client map.
+		// Keep them on the local prediction list across portal boundaries
+		// using only the map visibility bit, without a loop-state payload.
+		if ( isMapEntity[ ent->entityNumber ] && ent->IsType( jkxSpeaker::Type ) &&
+			 static_cast<const jkxSpeaker *>( ent )->PermanentSet( ) ) {
+			if ( writeEntityInstances || ent->GetInstance( ) == instance ) {
+				snapshot->pvs[ ent->entityNumber >> 5 ] |= static_cast<int>( 1u << ( ent->entityNumber & 31 ) );
+			}
 			continue;
 		}
 

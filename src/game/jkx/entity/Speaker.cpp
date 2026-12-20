@@ -7,6 +7,14 @@ CLASS_DECLARATION( idEntity, jkxSpeaker )
 EVENT( EV_Activate, jkxSpeaker::Event_Activate )
 END_CLASS
 
+bool jkxSpeaker::Broadcast( ) const {
+	return jkx::SpeakerBroadcast( spawnArgs.GetInt( "spawnflags" ), useSet );
+}
+
+bool jkxSpeaker::PermanentSet( ) const {
+	return gameLocal.isMultiplayer && useSet;
+}
+
 void jkxSpeaker::Spawn( ) {
 	if ( GetGameTitle( ) == jkx::TITLE_UNSET ) {
 		return;
@@ -17,6 +25,12 @@ void jkxSpeaker::Spawn( ) {
 			BecomeActive( TH_THINK );
 		}
 		return;
+	}
+	if ( gameLocal.isMultiplayer ) {
+		// CG_Speaker owns the repeat draw. A listen host must not spend
+		// authoritative random numbers just because it has a local mixer.
+		setRandom.SetSeed( gameLocal.GetSpawnId( this ) );
+		refSound.diversity = 0.0f;
 	}
 	const int flags = spawnArgs.GetInt( "spawnflags" );
 	if ( !gameLocal.isClient && ( flags & 1 ) ) {
@@ -68,6 +82,14 @@ const idSoundShader *jkxSpeaker::Noise( int index, const idEntity *actor ) const
 		sample.StripFilename( );
 		sample.AppendPath( voice + 9 );
 		return declManager->FindSound( sample, false );
+	}
+	if ( *voice && actor && gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2 ) {
+		// Outcast CG_CustomSound falls back to slot zero for a non-client.
+		// Keep the activating entity itself as the sound emitter.
+		actor = gameLocal.entities[ jkx::SpeakerVoiceClientJK2( actor->entityNumber, MAX_CLIENTS ) ];
+		if ( !actor || !actor->IsType( idPlayer::Type ) ) {
+			return NULL;
+		}
 	}
 	const char *sample = voice[ 0 ] && actor
 							 ? actor->spawnArgs.GetString( voice )
@@ -123,8 +145,11 @@ bool jkxSpeaker::StartLocalSample( const char *key, s_channelType channel, int f
 void jkxSpeaker::PresentLocalSet( ) {
 	idPlayer		   *listener = gameLocal.GetLocalPlayer( );
 	const renderView_t *view	 = listener ? listener->GetRenderView( ) : NULL;
-	if ( !view ||
-		 ( gameLocal.isMultiplayer ? listener->GetInstance( ) != GetInstance( ) : !gameLocal.InPlayerPVS( this ) ) ) {
+	if ( !view || ( gameLocal.isMultiplayer
+						? listener->GetInstance( ) != GetInstance( ) ||
+							  !jkx::PermanentSpeakerInRange(
+								  ( listener->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).LengthSqr( ) )
+						: !gameLocal.InPlayerPVS( this ) ) ) {
 		if ( loopPlaying ) {
 			StopSound( SND_CHANNEL_AMBIENT, false );
 			loopPlaying = false;
@@ -192,8 +217,9 @@ void jkxSpeaker::PresentSpeaker( ) {
 		return;
 	}
 	StartSoundShader( Noise( index, NULL ), SND_CHANNEL_ITEM, 0, false, NULL );
+	idRandom &randomSource = gameLocal.isMultiplayer ? setRandom : gameLocal.random;
 	spawnArgs.SetInt( "speaker_repeat", jkx::SpeakerRepeatTime( gameLocal.time, spawnArgs.GetFloat( "wait" ), random,
-																gameLocal.random.CRandomFloat( ) ) );
+																randomSource.CRandomFloat( ) ) );
 }
 
 void jkxSpeaker::Think( ) {

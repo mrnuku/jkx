@@ -8,6 +8,21 @@ constexpr bool SpeakerVoiceBank( bool academyMP, bool player, bool duelBank, boo
 	return academyMP && player && ( duelBank ? duel : teamGame );
 }
 
+constexpr bool SpeakerBroadcast( int flags, bool localSet ) {
+	// SP_target_speaker returns before processing spawnflags for sound sets.
+	return !localSet && ( flags & 4 ) != 0;
+}
+
+constexpr bool PermanentSpeakerInRange( float distanceSquared ) {
+	// CG_BuildSolidList uses the snapshot player, independently of the
+	// sound's own radius, camera position and the server's distanceCull.
+	return distanceSquared <= 5500.0f * 5500.0f;
+}
+
+constexpr int SpeakerVoiceClientJK2( int entityNum, int maxClients ) {
+	return entityNum < 0 || entityNum >= maxClients ? 0 : entityNum;
+}
+
 enum class speakerAction_t {
 	Loop,
 	ActorLoop,

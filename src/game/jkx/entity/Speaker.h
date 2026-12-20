@@ -6,6 +6,8 @@ class jkxSpeaker : public idEntity {
 public:
 	CLASS_PROTOTYPE( jkxSpeaker );
 	void Spawn( );
+	bool Broadcast( ) const;
+	bool PermanentSet( ) const;
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 	void Think( ) override;
