@@ -3324,6 +3324,17 @@ static_assert( CheckTargetPrintDelay( ) );
 #include "PanelTest.inl"
 #include "TurretTest.inl"
 #include "TurretMPTest.inl"
+#include "EmplacedSPTest.inl"
+#include "src/game/jkx/vehicle/EmplacedControl.h"
+static_assert( !jkx::ExitEmplacedWeapon( false, true, false, 0, 1 ) );
+static_assert( jkx::ExitEmplacedWeapon( true, true, false, 0, 1 ) );
+static_assert( jkx::ExitEmplacedWeapon( false, true, false, -1, 0 ) );
+static_assert( !jkx::ExitEmplacedWeapon( true, false, true, -1, 1 ) );
+static_assert( jkx::EmplacedAbsorbsDamage( false, true ) );
+static_assert( !jkx::EmplacedAbsorbsDamage( true, true ) );
+static_assert( !jkx::EmplacedAbsorbsDamage( false, false ) );
+static_assert( jkx::EWebExitRadius( 40, 32, 24 ) == 42 );
+static_assert( jkx::EWebExitRadius( 41, 32, 24 ) == 49 );
 #include "MapShooterTest.inl"
 #include "WeaponShooterTest.inl"
 

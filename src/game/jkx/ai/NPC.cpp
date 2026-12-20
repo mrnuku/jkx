@@ -20,6 +20,7 @@
 #include "../sp/script/ActorPolicy.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../vehicle/Mount.h"
+#include "../vehicle/Emplaced.h"
 #include "../jk3sp/vehicle/Movement.h"
 #include "../sp/ai/Companion.h"
 #include "../sp/ai/UseResponse.h"
@@ -343,7 +344,8 @@ void jkxNPC::AlliedSplashDamage( idEntity *inflictor, idEntity *attacker, const 
 }
 
 void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
-	if ( IsInVehicle( ) && vehicleController.GetVehicle( )->IsType( jkxMount::Type ) ) {
+	if ( IsInVehicle( ) && ( vehicleController.GetVehicle( )->IsType( jkxMount::Type ) ||
+							 vehicleController.GetVehicle( )->IsType( jkxEmplaced::Type ) ) ) {
 		ExitVehicle( true );
 	}
 	RestoreCharm( );
@@ -970,7 +972,68 @@ void jkxNPC::PullActorsJK3( int rank ) {
 
 #include "../sp/ai/Fall.inl"
 
+void jkxNPC::BSEmplaced( ) {
+	jkxEmplaced				&gun  = *static_cast<jkxEmplaced *>( vehicleController.GetVehicle( ) );
+	const rvVehiclePosition *seat = gun.GetPosition( 0 );
+	idAngles				 facing =
+		seat->fl.inputValid ? seat->mInputAngles : gun.spawnArgs.GetAngles( "emplaced_start_aim", "0 0 0" );
+	usercmd_t cmd = { };
+	if ( IsFrozenSolid( ) || painTime > gameLocal.time || ai_disableAttacks.GetBool( ) ) {
+		vehicleController.SetInput( cmd, facing );
+		return;
+	}
+	// NPC_BSEmplaced checks authored fire before enemy selection. The gun
+	// still owns the shot interval and consumes at most one round.
+	const bool forced = spawnArgs.GetBool( "force_fire" );
+	if ( enemy.ent && enemy.ent->health <= 0 ) {
+		ClearEnemy( true );
+	}
+	if ( !enemy.ent && !CinematicOwnsBehavior( ) ) {
+		CheckForEnemy( false, false );
+	}
+	bool	 clear	 = false;
+	idAngles desired = spawnArgs.GetAngles( "emplaced_desired", facing.ToString( 8 ) );
+	if ( !enemy.ent ) {
+		if ( !jk2::RandomInteger( gameLocal.random, 31 ) ) {
+			desired.yaw = viewAxis[ 0 ].ToYaw( ) + jk2::RandomInteger( gameLocal.random, 181 ) - 90;
+		}
+		if ( !jk2::RandomInteger( gameLocal.random, 31 ) ) {
+			desired.pitch = jk2::RandomInteger( gameLocal.random, 41 ) - 20;
+		}
+	} else if ( CanSee( enemy.ent, false ) ) {
+		idVec3 muzzle;
+		idVec3 ray;
+		if ( gun.GetNominalShotRay( muzzle, ray ) ) {
+			const idVec3 spot = enemy.ent->GetPhysics( )->GetAbsBounds( ).GetCenter( );
+			desired			  = ( spot - muzzle ).ToAngles( );
+			trace_t hit;
+			gameLocal.Translation( this, hit, muzzle, spot, NULL, mat3_identity, MASK_SHOT_BOUNDINGBOX, this, &gun );
+			idEntity *blocker = hit.fraction < 1.0f ? gameLocal.entities[ hit.c.entityNum ] : NULL;
+			// Raven permits a shot through damageable glass and minor breakables.
+			clear = !blocker || blocker == enemy.ent.GetEntity( ) || blocker->fl.takedamage;
+			if ( clear ) {
+				enemy.lastKnownPosition = enemy.ent->GetPhysics( )->GetOrigin( );
+			}
+		}
+	}
+	spawnArgs.SetAngles( "emplaced_desired", desired );
+	const float step = ( 60.0f + 3.0f * spawnArgs.GetFloat( "yawSpeed", "90" ) ) * MS2SEC( gameLocal.GetMSec( ) );
+	facing.yaw += idMath::ClampFloat( -step, step, idMath::AngleDelta( desired.yaw, facing.yaw ) );
+	facing.pitch += idMath::ClampFloat( -step, step, idMath::AngleDelta( desired.pitch, facing.pitch ) );
+	facing.pitch =
+		gun.EWeb( ) ? idMath::ClampFloat( -15, 10, facing.pitch ) : idMath::ClampFloat( -35, 30, facing.pitch );
+	if ( forced || ( clear && !spawnArgs.GetBool( "no_ranged_fire" ) && !EnemyInSaberDuel( ) ) ) {
+		cmd.buttons = BUTTON_ATTACK;
+	}
+	vehicleController.SetInput( cmd, facing );
+}
+
 void jkxNPC::Think( ) {
+	if ( health > 0 && IsInVehicle( ) && vehicleController.GetVehicle( )->IsType( jkxEmplaced::Type ) ) {
+		BSEmplaced( );
+		idAnimatedEntity::Think( );
+		return;
+	}
 	if ( !gameLocal.isMultiplayer && health > 0 && spawnArgs.GetBool( "falling_to_death" ) ) {
 		// The committed fall suspends behavior selection until impact.
 		idAI::Think( );

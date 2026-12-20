@@ -2,20 +2,34 @@
 #include "../../vehicle/VehicleStatic.h"
 #include "../../Projectile.h"
 #include "WeaponEmplaced.h"
+#include "Emplaced.h"
+#include "../sp/vehicle/EmplacedPolicy.h"
 
 CLASS_DECLARATION( rvVehicleWeapon, jkxWeaponEmplaced )
 END_CLASS
 
 void jkxWeaponEmplaced::Spawn( ) {
-	currentAmmo				  = idMath::ClampInt( 0, 1000000, parent->spawnArgs.GetInt( "emplaced_ammo", "999" ) );
-	const char *convertedName = spawnArgs.GetString( "def_projectile" );
+	currentAmmo				  = 0;
+	const char *convertedName = parent->spawnArgs.GetString( "def_emplaced_projectile", "emplaced_retail_projectile" );
 	if ( convertedName[ 0 ] != '\0' ) {
 		const idDict *converted = gameLocal.FindEntityDefDict( convertedName, false );
 		if ( converted != NULL ) {
 			projectileDef = converted;
 			spawnArgs.Set( "def_projectile", convertedName );
+		} else {
+			gameLocal.Warning( "JKX: mounted gun '%s' lacks projectile '%s'", parent->GetName( ), convertedName );
+			projectileDef = NULL;
 		}
 	}
+}
+
+void jkxWeaponEmplaced::Load( idActor &driver ) {
+	// Both releases add the gun's count to AMMO_EMPLACED on every use.
+	// The driver keeps any rounds left over on a normal dismount.
+	const int amount = parent->spawnArgs.GetInt( "emplaced_ammo", parent->spawnArgs.GetString( "count", "999" ) );
+	currentAmmo		 = jkx::EmplacedAmmo( driver.spawnArgs.GetInt( "ammo_emplaced" ), amount );
+	driver.spawnArgs.SetInt( "ammo_emplaced", currentAmmo );
+	jointIndex = driver.spawnArgs.GetInt( "emplaced_barrel" ) & 1;
 }
 
 void jkxWeaponEmplaced::RunPostPhysics( ) {
@@ -31,11 +45,11 @@ void jkxWeaponEmplaced::RunPostPhysics( ) {
 bool jkxWeaponEmplaced::Fire( ) {
 	rvVehicle *gun	  = parent.GetEntity( );
 	idActor	  *driver = position->GetDriver( );
-	if ( gun == NULL || driver == NULL || driver->health <= 0 || currentAmmo <= 0 || !gun->IsShootingEnabled( ) ||
-		 gun->spawnArgs.GetBool( "inactive" ) || projectileDef == NULL ) {
+	if ( gun == NULL || gun->health <= 0 || driver == NULL || driver->health <= 0 || currentAmmo <= 0 ||
+		 !gun->IsShootingEnabled( ) || gun->spawnArgs.GetBool( "inactive" ) || projectileDef == NULL ) {
 		return false;
 	}
-	const int barrel = jointIndex & 1;
+	const int barrel = jkx::EmplacedBarrel( static_cast<jkxEmplaced *>( gun )->EWeb( ), jointIndex );
 	idVec3	  muzzle;
 	idVec3	  forward;
 	if ( !GetNominalShotRay( muzzle, forward ) ) {
@@ -54,8 +68,13 @@ bool jkxWeaponEmplaced::Fire( ) {
 		return false;
 	}
 	idProjectile *projectile = static_cast<idProjectile *>( entity );
+	projectile->spawnArgs.Set( "title", jkx::GameTitleName( gun->GetGameTitle( ) ) );
+	const bool npc = !driver->IsType( idPlayer::Type );
+	if ( npc ) {
+		projectile->spawnArgs.SetFloat( "speed", 6000.0f * 0.4f );
+	}
 	projectile->Create( driver, muzzle, forward, gun, driver );
-	projectile->Launch( muzzle, forward, vec3_origin );
+	projectile->Launch( muzzle, forward, vec3_origin, 0.0f, npc ? 0.1f : 1.0f );
 	idAnimator *gunAnimator	  = gun->GetAnimator( );
 	const int	fireAnimation = gunAnimator->GetAnim( "fire" );
 	if ( fireAnimation != 0 ) {
@@ -63,14 +82,20 @@ bool jkxWeaponEmplaced::Fire( ) {
 		gunAnimator->ForceUpdate( );
 		gun->UpdateVisuals( );
 	}
-	const idSoundShader *shot = declManager->FindSound( "emplaced_fire", false );
+	if ( *gun->spawnArgs.GetString( "fx_emplaced_flash" ) ) {
+		gameLocal.PlayEffect( gun->spawnArgs, "fx_emplaced_flash", muzzle, forward.ToMat3( ) );
+	}
+	const idSoundShader *shot =
+		declManager->FindSound( gun->spawnArgs.GetString( "snd_fire", "emplaced_fire" ), false );
 	if ( shot != NULL ) {
 		gun->StartSoundShader( shot, SND_CHANNEL_WEAPON, 0, false, NULL );
 	}
 	gameLocal.AlertAI( driver );
 
-	jointIndex = 1 - barrel;
+	jointIndex ^= 1;
 	--currentAmmo;
+	driver->spawnArgs.SetInt( "ammo_emplaced", currentAmmo );
+	driver->spawnArgs.SetInt( "emplaced_barrel", jointIndex );
 	gun->spawnArgs.SetInt( "emplaced_shots", gun->spawnArgs.GetInt( "emplaced_shots" ) + 1 );
 	gun->spawnArgs.SetInt( "emplaced_last_barrel", barrel + 1 );
 	gun->spawnArgs.SetVector( "emplaced_last_muzzle", muzzle );
@@ -79,5 +104,7 @@ bool jkxWeaponEmplaced::Fire( ) {
 
 bool jkxWeaponEmplaced::GetNominalShotRay( idVec3 &muzzle, idVec3 &forward ) const {
 	rvVehicle *gun = parent.GetEntity( );
-	return gun != NULL && EmplacedMuzzleRay( *gun, jointIndex & 1, muzzle, forward );
+	return gun != NULL &&
+		   EmplacedMuzzleRay( *gun, jkx::EmplacedBarrel( static_cast<jkxEmplaced *>( gun )->EWeb( ), jointIndex ),
+							  muzzle, forward );
 }
