@@ -2,14 +2,23 @@
 // their saved worldspawn bindings and create fresh render definitions.
 #ifndef __GAME_JKX_WEATHER_H__
 #define __GAME_JKX_WEATHER_H__
+#include "WeatherPolicy.h"
 
 class jkxWeather {
 public:
+	static bool RainingAtJK2( const idVec3 &point );
+	static bool AcidRainAt( const idVec3 &point );
+	static float SaberFizzChance( const idVec3 &point );
+	static bool GustingAt( const idVec3 &point, idVec3 *direction = NULL );
 	static void UpdateOutsideShake( idPlayer *player );
 	static void Present( const renderView_t &view );
 	~jkxWeather( );
 
 private:
+	static jkxWeather *Current( );
+	jkx::weatherSample_t sample;
+	bool				 rainingJK2	  = false;
+	idVec3				 globalWind	  = vec3_origin;
 	bool outsideShake = false;
 	struct cloud_t;
 

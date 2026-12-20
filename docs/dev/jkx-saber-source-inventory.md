@@ -4784,3 +4784,7 @@ At 04A77A30999D Yavin1b retained its world weapon across both body changes. In F
 ### Galak contact fixture alignment
 
 The old mixed and grazing launches missed the antenna on 5EFBEBBFD651. A prior pre-conversion log showed the same failure. The first mixed ray ended at local X −3.09 outside the antenna span from −11.00 to −4.82. The posed joint trace reproduced the arm and torso intersections. Only the two fixture platform offsets changed. On the repeat the mixed sweep hit the antenna before armor at 6160 and 6224 ms, reducing health from 926 to 925. Grazing hit only the antenna at 6160 and reduced health from 969 to 968. Both retained the down shield. Rear throw, stance, shield damage and recharge assertions passed unchanged.
+
+### W8 saber precipitation
+
+Raven 85f5846 WP_SaberDamageTrace in Outcast rolls length against 500 outdoors in rain. Academy d71d53e and OpenJK use mean precipitation gravity and WP_SabersDamageTrace suppresses extra effects on secondary broad, sai and claw blades. SubmitBlade calls SaberRainFizz only on a due SP sweep with a prior pose, after player or Jedi liquid handling. Use the actual clipped blade segment and the upward G_PlayEffect orientation. Mixed actors retain their equipment filter. MP has no corresponding roll. Check rain, snow, interior and one-unit blade cases with effects bound during W9.

@@ -3725,3 +3725,9 @@ Academy SP d71d53e and OpenJK g_fx.cpp SP_CreateRain and fx_rain_think agree on 
 StormTest checks inclusive ranges and the flash sequence. W9 should save mid-flash, verify a single resumed sequence, and check exterior strikes, indoor suppression and global fog restoration. No live verification claimed. The earlier puff note is superseded. WF_PUFFING alone has no saber consumer in the pinned game. Trace precipitation fizz, acid exposure and gust reactions separately through saber, damage and movement.
 
 Batch check across W8 cloud, import and storm changes: Release game, client and dedicated builds passed. Native BSP and material fixtures, 12 archive checks, combat policy including cloud, shake and pulse assertions, saber sweep, MP options and renderer contracts passed. The isolated rail fixture now requests two cloud layers. Its Vulkan run remains pending.
+
+### W8 weather sampling and saber exposure
+
+Outcast 85f5846 SP_CreateRain sets WF_RAINING independent of particle count. OpenJK codeJK2 later guards this flag with r_weatherScale. JKX keeps the original gameplay flag and checks explicit exterior contents. Academy d71d53e and OpenJK use the weather grid and R_GetChanceOfSaberFizz, averaging gravity divided by 20000 across water systems, excluding fog. Local wind zones have strict boundaries. Gust speed sums magnitudes independently of vector cancellation. The query requires more than 1000 units per second. Consumer coverage for acid damage and gust reactions is separate.
+
+WP_SaberDamageTrace in both campaigns runs on the damage deadline after acquiring a previous blade pose. The map supplies the precipitation rule, the wielder supplies effective equipment restrictions. See the [saber review](jkx-saber-source-inventory.md#w8-saber-precipitation). No MP blade consumer. ShakeTest checks mixed weather samples, gust threshold and zone edges. Live effects require converted declarations.

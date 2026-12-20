@@ -93,6 +93,43 @@ constexpr bool WeatherClass( const char *name, const char *lower ) {
 	return !*name && !*lower;
 }
 
+// R_GetChanceOfSaberFizz averages the individual water systems, irrespective
+// of particle count. Fog has no water flag. Even zero-gravity space dust has it.
+struct weatherSample_t {
+	float chance = 0;
+	int	  water	 = 0;
+	bool  acid	 = false;
+
+	constexpr void Add( weatherKind_t kind, float gravity ) {
+		switch ( kind ) {
+			case weatherKind_t::ACID_RAIN:
+			case weatherKind_t::RAIN:
+			case weatherKind_t::LIGHT_RAIN:
+			case weatherKind_t::HEAVY_RAIN:
+			case weatherKind_t::SNOW:
+			case weatherKind_t::DUST:
+				acid = acid || kind == weatherKind_t::ACID_RAIN;
+				chance += gravity / 20000.0f;
+				++water;
+				break;
+			default:
+				break;
+		}
+	}
+
+	constexpr float Fizz( ) const {
+		return water ? chance / water : 0.0f;
+	}
+};
+
+constexpr bool WeatherGusting( float speed ) {
+	return speed > 1000.0f;
+}
+
+constexpr bool InsideWindAxis( float point, float low, float high ) {
+	return point > low && point < high;
+}
+
 constexpr float OutsideShakeAmplitude( gameVariant_t variant, bool outside, float scale ) {
 	if ( variant != gameVariant_t::JK3SP || !outside || scale <= 0 ) {
 		return 0;

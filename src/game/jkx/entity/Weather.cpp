@@ -2,7 +2,6 @@
 #pragma hdrstop
 #include "../../Game_local.h"
 #include "Weather.h"
-#include "WeatherPolicy.h"
 #include "CloudLayer.h"
 
 static idCVar r_weatherScale( "r_weatherScale", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_FLOAT,
@@ -21,6 +20,15 @@ struct particle_t {
 bool Rain( weatherKind_t kind ) {
 	return kind == weatherKind_t::RAIN || kind == weatherKind_t::LIGHT_RAIN || kind == weatherKind_t::HEAVY_RAIN ||
 		   kind == weatherKind_t::ACID_RAIN;
+}
+
+static bool InsideWindZone( const idVec3 &point, const idBounds &bounds ) {
+	for ( int i = 0; i < 3; ++i ) {
+		if ( !jkx::InsideWindAxis( point[ i ], bounds[ 0 ][ i ], bounds[ 1 ][ i ] ) ) {
+			return false;
+		}
+	}
+	return true;
 }
 
 const char *WeatherMaterial( weatherKind_t kind ) {
@@ -120,6 +128,11 @@ jkxWeather::jkxWeather( const idDict &args ) {
 			continue;
 		}
 		const jkx::weatherPolicy_t policy = jkx::WeatherPolicy( variant, name, flags, count, speed, scale );
+		// In the Outcast release SP_CreateRain sets WF_RAINING for the map,
+		// independent of particle count. OpenJK later added a renderer scale.
+		if ( variant == jkx::gameVariant_t::JK2SP && jkx::WeatherClass( name, "fx_rain" ) ) {
+			rainingJK2 = true;
+		}
 		outsideShake					  = outsideShake || policy.outsideShake;
 		const weatherKind_t kinds[] = { policy.kind, policy.heavyFog ? weatherKind_t::HEAVY_FOG : weatherKind_t::NONE,
 										policy.fog ? weatherKind_t::FOG : weatherKind_t::NONE,
@@ -170,6 +183,9 @@ jkxWeather::jkxWeather( const idDict &args ) {
 			}
 			cloud->particles.SetNum( Min( size, maxParticles ) );
 			clouds.Append( cloud );
+			if ( variant == jkx::gameVariant_t::JK3SP ) {
+				sample.Add( kind, profile.gravity );
+			}
 		}
 		const bool local	 = policy.kind == weatherKind_t::WIND_ZONE;
 		const bool enabled[] = { policy.wind, policy.gustingWind, policy.constantWind || local, policy.snowWind };
@@ -457,7 +473,7 @@ void jkxWeather::cloud_t::UpdateJK3( const renderView_t &view, jkxWeather &weath
 		idVec3 applied = force;
 		for ( int j = 0; j < weather.winds.Num( ); ++j ) {
 			const wind_t &zone = weather.winds[ j ];
-			if ( zone.local && zone.bounds.ContainsPoint( part.position ) ) {
+			if ( zone.local && InsideWindZone( part.position, zone.bounds ) ) {
 				applied += zone.velocity;
 			}
 		}
@@ -589,12 +605,12 @@ void jkxWeather::Draw( const renderView_t &view ) {
 	const int  elapsed = initial ? 1 : Min( 1000, gameLocal.time - lastTime );
 	const bool outcast = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2SP;
 	if ( elapsed > 0 ) {
-		const idVec3 wind = outcast ? vec3_origin : UpdateWind( );
+		globalWind = outcast ? vec3_origin : UpdateWind( );
 		for ( int i = 0; i < clouds.Num( ); ++i ) {
 			if ( outcast ) {
 				clouds[ i ]->UpdateJK2( view, random, MS2SEC( elapsed ), initial );
 			} else {
-				clouds[ i ]->UpdateJK3( view, *this, wind, MS2SEC( elapsed ), initial );
+				clouds[ i ]->UpdateJK3( view, *this, globalWind, MS2SEC( elapsed ), initial );
 			}
 		}
 		lastTime = gameLocal.time;
@@ -604,18 +620,70 @@ void jkxWeather::Draw( const renderView_t &view ) {
 	}
 }
 
-void jkxWeather::Present( const renderView_t &view ) {
+jkxWeather *jkxWeather::Current( ) {
 	idWorldspawn *world = gameLocal.world;
 	if ( !world || !gameRenderWorld || world->GetGameTitle( ) == jkx::TITLE_UNSET ) {
-		return;
+		return NULL;
 	}
 	if ( !world->weather ) {
-		world->weather			  = new jkxWeather( world->spawnArgs );
-		world->weatherInitialized = world->weather->clouds.Num( ) != 0;
+		world->weather = new jkxWeather( world->spawnArgs );
 	}
-	if ( world->weatherInitialized ) {
-		world->weather->Draw( view );
+	return world->weather;
+}
+
+void jkxWeather::Present( const renderView_t &view ) {
+	jkxWeather *weather = Current( );
+	if ( weather && weather->clouds.Num( ) ) {
+		gameLocal.world->weatherInitialized = true;
+		weather->Draw( view );
 	}
+}
+
+bool jkxWeather::RainingAtJK2( const idVec3 &point ) {
+	const jkxWeather *weather = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2SP ? Current( ) : NULL;
+	return weather && weather->rainingJK2 && jkx::PointOutside( point, false );
+}
+
+bool jkxWeather::AcidRainAt( const idVec3 &point ) {
+	const jkxWeather *weather = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP ? Current( ) : NULL;
+	return weather && weather->sample.acid && jkx::PointOutside( point, gameLocal.world->weatherInitialized );
+}
+
+float jkxWeather::SaberFizzChance( const idVec3 &point ) {
+	const jkxWeather *weather = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP ? Current( ) : NULL;
+	return weather && weather->sample.water && jkx::PointOutside( point, gameLocal.world->weatherInitialized )
+			   ? weather->sample.Fizz( )
+			   : 0.0f;
+}
+
+bool jkxWeather::GustingAt( const idVec3 &point, idVec3 *direction ) {
+	const jkxWeather *weather = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP ? Current( ) : NULL;
+	if ( !weather || !weather->winds.Num( ) ) {
+		return false;
+	}
+	// R_GetWindSpeed sums local magnitudes even for opposing zones.
+	// R_GetWindVector adds those vectors to the global *direction*.
+	idVec3 wind	 = weather->globalWind;
+	float  speed = wind.Normalize( );
+	bool   local = false;
+	for ( int i = 0; i < weather->winds.Num( ); ++i ) {
+		const wind_t &zone = weather->winds[ i ];
+		if ( zone.local && InsideWindZone( point, zone.bounds ) ) {
+			speed += zone.velocity.Length( );
+			wind += zone.velocity;
+			local = true;
+		}
+	}
+	if ( !jkx::WeatherGusting( speed ) || !jkx::PointOutside( point, gameLocal.world->weatherInitialized ) ) {
+		return false;
+	}
+	if ( direction ) {
+		if ( local ) {
+			wind.Normalize( );
+		}
+		*direction = wind;
+	}
+	return true;
 }
 
 // Academy G_RunFrame refreshes a short pulse before entity thinks. A later
