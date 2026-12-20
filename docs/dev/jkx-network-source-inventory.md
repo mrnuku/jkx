@@ -634,3 +634,9 @@ Both MP variants retain global speakers through the snapshot visibility gate. Ac
 ### W8 transient transfer feedback
 
 Both arenas use the Q4 unreliable world event path for teleport and spawn feedback. The 18-byte payload carries instance, direction, optional source spawn ID and three position floats. The six-byte envelope identifies the world and event. SendUnreliableMessagePVS filters against the actor instance and the event position. The local listen view runs separately. Clients reject delayed events from other instances. A lost event can omit feedback without changing movement or replay. See [the W9 delivery checks](jkx-world-source-inventory.md#w8-arena-teleport-events).
+
+### W8 Siege reserve pairs
+
+For network.snapshot.mp.1, the original and OpenJK Academy ClientSpawn double eligible pools. JKX keeps Q4 command replay and nine-bit field order. Siege encodes a large pool of 511 to 600 as its excess over 511 and adds 256 to the paired small pool. A small pool of −1 becomes 255 in that case. The decoder recognizes only that reserved range. Ordinary counts and the original unlimited codes retain their meanings. Both ends need this implementation for over-capacity Siege reserves. Other modes keep their previous encoding.
+
+CheckSiegeAmmo round-tripped all 31,304 legal input pairs, including −1 on either side. The Release policy executable passed. This covers the codec. W9 must check both snapshot paths against rejected and accepted commands, a charge crossing 511 and respawn under latency. The existing life correction and remote limb consumers are unchanged.
