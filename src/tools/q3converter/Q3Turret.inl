@@ -124,6 +124,7 @@ static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t ki
 #include "Q3RunnerGraph.inl"
 #include "Q3RunnerParticles.inl"
 #include "Q3RunnerMedia.inl"
+#include "Q3GhoulMedia.inl"
 #include "Q3FlybyTracks.inl"
 
 static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
@@ -147,6 +148,7 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 		}
 		work -= entities.Diagnostic( ).references;
 		if ( !FindMapTurrets( entities, multiplayer, needed, chair, web ) ||
+			 ( !multiplayer && !ExportGhoulMedia( entities, assets, stem, work, output, owned ) ) ||
 			 ( !multiplayer && !ExportMachinery( entities, base, stem, assets, held, work, output, owned ) ) ||
 			 ( !multiplayer && !ExportSignalMedia( entities, base, stem, assets, held, work, output, owned ) ) ||
 			 ( !multiplayer && !ExportFlybyMedia( entities, base, stem, assets, held, work, output, owned ) ) ||

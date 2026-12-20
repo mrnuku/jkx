@@ -9141,6 +9141,20 @@ static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkel
 			   strstr( rigidMesh, "\"ModView internal default\" 0" ) != NULL &&
 			   strstr( rigidMesh, "numtris 1" ) != NULL,
 		   "built-in-bank GLM mesh lost the root or visible triangle" );
+	const char *sourceAnimation = glmView_t::SourceAnimation( data, sizeof( data ) );
+	Check( !glmView_t::SourceAnimation( data, 100 ) && sourceAnimation && !strcmp( sourceAnimation, "*default" ),
+		   "GLM dependency lookup did not validate the header before returning the skeleton" );
+	PutFloat( surface + 56, 4.0f );
+	PutFloat( surface + 60, 5.0f );
+	const float ghoulScale[] = { 2, 3, 4 };
+	testFile_t	scaledProp;
+	Check( WriteMd5Mesh( scaledProp, view, rigidSkeleton, bspSettings_t( ), NULL, false, ghoulScale ),
+		   "nonuniform Ghoul2 prop conversion failed" );
+	scaledProp.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( scaledProp.bytes.Ptr( ) ), "weight 0 1 1 ( 9 8 20 )" ) != NULL &&
+			   view.ReadVertex( 0, 0, vertex ) && vertex.position[ 0 ] == 3 && vertex.position[ 1 ] == 4 &&
+			   vertex.position[ 2 ] == 5,
+		   "Ghoul2 prop did not scale along the final model axes or modified the source pose" );
 	bspSettings_t noWork;
 	noWork.maximumReferences = 0;
 	Check( !rigidSkeleton.OpenDefault( noWork ) && rigidSkeleton.BoneCount( ) == 0,
