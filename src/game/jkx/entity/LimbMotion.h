@@ -14,8 +14,21 @@ constexpr bool LimbStopsSP( float normalZ, float outgoingZ ) {
 	return normalZ > 0.7f && outgoingZ < 40.0f;
 }
 
+// LimbThink normally runs once per FRAMETIME. G_BounceMissile delays
+// the next think for a stopped EF_BOUNCE_HALF piece.
+constexpr int LimbThinkDelaySP( bool stopped, bool hand ) {
+	return stopped && hand ? 500 : 100;
+}
+
+constexpr float LimbPitchSP( float pitch, bool protocolTorso ) {
+	if ( protocolTorso ) {
+		return pitch > 0.0f || pitch < -180.0f ? -90.0f : 90.0f;
+	}
+	return pitch > 90.0f || pitch < -90.0f ? 180.0f : 0.0f;
+}
+
 constexpr float FlatLimbAngle( float angle ) {
-	return angle > 90.0f || angle < -90.0f ? 180.0f : 0.0f;
+	return LimbPitchSP( angle, false );
 }
 
 // JK2MP G_RunMissile gets the first chance to rebound. Once it

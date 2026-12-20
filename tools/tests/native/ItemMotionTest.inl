@@ -46,6 +46,11 @@ static_assert( NoObjectImpactCue( jkx::ObjectImpactCue( jkx::gameVariant_t::JK3M
 
 static_assert( jkx::LimbBounceSP( true ) == 0.5f && jkx::LimbBounceSP( false ) == 0.25f );
 static_assert( !jkx::LimbStopsSP( 0.7f, 0 ) && !jkx::LimbStopsSP( 1, 40 ) && jkx::LimbStopsSP( 1, 39 ) );
+static_assert( jkx::LimbThinkDelaySP( false, true ) == 100 && jkx::LimbThinkDelaySP( true, true ) == 500 );
+static_assert( jkx::LimbThinkDelaySP( true, false ) == 100 );
+static_assert( jkx::LimbPitchSP( 1, true ) == -90 && jkx::LimbPitchSP( 0, true ) == 90 );
+static_assert( jkx::LimbPitchSP( -180, true ) == 90 && jkx::LimbPitchSP( -181, true ) == -90 );
+static_assert( jkx::LimbPitchSP( -180, false ) == 180 );
 static_assert( jkx::FlatLimbAngle( -90 ) == 0 && jkx::FlatLimbAngle( 91 ) == 180 );
 static_assert( !jkx::LimbStopsJK2MP( 0.2f, 0 ) && !jkx::LimbStopsJK2MP( 1, 1600 ) && jkx::LimbStopsJK2MP( 0.21f, 1599 ) );
 static_assert( jkx::LimbSlopeJK2MP( 0.7f, -800 ) && !jkx::LimbSlopeJK2MP( 1, 0 ) && !jkx::LimbSlopeJK2MP( 0.69f, -800 ) );

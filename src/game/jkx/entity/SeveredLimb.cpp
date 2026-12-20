@@ -569,6 +569,8 @@ void jkxSeveredLimb::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	const float yaw	  = jk2::RandomInteger( gameLocal.random, 2 * yawLimit + 1 ) - yawLimit;
 	limb->spawnArgs.SetBool( "limbHand", location == jkx::HL_HAND_RT || location == jkx::HL_HAND_LT );
 	limb->spawnArgs.SetBool( "limbHead", location == jkx::HL_HEAD );
+	limb->spawnArgs.SetBool( "limbTorso", location == jkx::HL_WAIST );
+	limb->spawnArgs.SetInt( "limbNextThink", gameLocal.time + jkx::LimbThinkDelaySP( false, false ) );
 	limb->spawnArgs.SetInt( "limbAngleTime", gameLocal.time );
 	limb->spawnArgs.SetAngles( "limbAngleBase", frame.axis.ToAngles( ) );
 	limb->spawnArgs.SetAngles( "limbAngleDelta", idAngles( pitch, yaw, 0 ) );
@@ -660,7 +662,10 @@ void jkxSeveredLimb::RunLimb( ) {
 	const idAngles angles = LimbAngles( );
 	idAngles	   delta( 0, 0, 0 );
 	if ( !spawnArgs.GetBool( "limbHead" ) ) {
-		delta.pitch = jkx::FlatLimbAngle( angles.pitch ) - angles.pitch;
+		const idActor *owner		 = wielder.GetEntity( );
+		const bool	   protocolTorso = spawnArgs.GetBool( "limbTorso" ) && owner &&
+									   !idStr::Icmp( owner->spawnArgs.GetString( "npc_class" ), "protocol" );
+		delta.pitch					 = jkx::LimbPitchSP( angles.pitch, protocolTorso ) - angles.pitch;
 		delta.roll	= jkx::FlatLimbAngle( angles.roll ) - angles.roll;
 		delta.Normalize180( );
 	}
@@ -668,9 +673,26 @@ void jkxSeveredLimb::RunLimb( ) {
 	spawnArgs.SetAngles( "limbAngleDelta", delta );
 	spawnArgs.SetInt( "limbAngleTime", gameLocal.time );
 	spawnArgs.SetBool( "limbSettled", true );
+	spawnArgs.SetInt( "limbNextThink",
+					  gameLocal.time + jkx::LimbThinkDelaySP( true, spawnArgs.GetBool( "limbHand" ) ) );
 }
 
 void jkxSeveredLimb::Think( ) {
+	// Keep the sight pulse before the sweep, on the campaign think clock.
+	// Physics and presentation still run on every native frame.
+	if ( gameLocal.time >= spawnArgs.GetInt( "limbNextThink" ) ) {
+		spawnArgs.SetInt( "limbNextThink", gameLocal.time + jkx::LimbThinkDelaySP( false, false ) );
+		idEntityPtr<idEntity> enemy;
+		if ( enemy.SetSpawnId( spawnArgs.GetInt( "limbEnemy" ) ) && enemy.GetEntity( ) ) {
+			// Alert nearby allies to the sight of a piece of their friend.
+			jkx::AddAlertEvent( *enemy.GetEntity( ), body.GetOrigin( ), 384, jkx::alertLevel_t::DISCOVERED,
+								jkx::alertType_t::SIGHT );
+		}
+		if ( spawnArgs.GetBool( "limbSettled" ) && gameLocal.time > spawnArgs.GetInt( "limbAngleTime" ) + 1000 ) {
+			PostEventMS( &EV_Remove, 5000 + jk2::RandomInteger( gameLocal.random, 10001 ) );
+			BecomeInactive( TH_THINK );
+		}
+	}
 	if ( !spawnArgs.GetBool( "limbSettled" ) ) {
 		RunLimb( );
 	} else if ( !body.IsAtRest( ) ) {
@@ -679,16 +701,6 @@ void jkxSeveredLimb::Think( ) {
 	UpdateVisuals( );
 	UpdateAnimation( );
 	Present( );
-	idEntityPtr<idEntity> enemy;
-	if ( enemy.SetSpawnId( spawnArgs.GetInt( "limbEnemy" ) ) && enemy.GetEntity( ) ) {
-		// Alert nearby allies to the sight of a piece of their friend.
-		jkx::AddAlertEvent( *enemy.GetEntity( ), body.GetOrigin( ), 384, jkx::alertLevel_t::DISCOVERED,
-							jkx::alertType_t::SIGHT );
-	}
-	if ( spawnArgs.GetBool( "limbSettled" ) && gameLocal.time > spawnArgs.GetInt( "limbAngleTime" ) + 1000 ) {
-		PostEventMS( &EV_Remove, 5000 + jk2::RandomInteger( gameLocal.random, 10001 ) );
-		BecomeInactive( TH_THINK );
-	}
 }
 
 void jkxSeveredLimb::Save( idSaveGame *savefile ) const {
