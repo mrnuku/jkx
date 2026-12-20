@@ -3584,3 +3584,9 @@ Release client, dedicated server, game module and native test targets compiled. 
 - Neither MP spawn table registers these actors. Native BSP fixtures cover all four routing cases, an unresolved live alias, a camera marker and the Force Sight flag. Native MD3 inspection found three surfaces and one tag_flash pose on the spotlight and five surfaces across 61 frames on the beacon. At W9 verify toggles, moving-target detection and mid-deployment save continuation with converted bindings. Activation of the complete Artus probe sequence and Wedge mission scripts requires their own campaign inputs.
 
 The Release game module, client, dedicated server and native test targets compiled. Fresh LLVM 23.1.7 diagnostics returned no errors. The BSP, combat policy, saber sweep, archive, material and MP option fixtures passed. The beacon fixture advances 90 ticks. Spotlight checks include the exact 140-unit exclusion and a clear trace. For a local retail check pass the unmodified model to `openq4-q3-bsp-test --md3 <file> [tag_flash]`. Only the spotlight requires that tag. These checks do not qualify a running scene.
+
+### W8 flight motion
+
+The SP translator binds four Outcast fighter tracks and eight Academy fighter and bomber tracks by source title, script receiver and literal. Flight clips use slots 2–13. The native mover accepts longer converted flight tracks without relaxing the hall and crystal checks. No multiplayer receiver is enabled.
+
+Release and native RBSP fixtures passed, including receiver selection. All twelve extracted retail tracks decoded at 50 ms per sample, with 50–330 samples. This checks clip data and isolated translation. Full mission execution, actor conversion and visible combat require separate evidence.

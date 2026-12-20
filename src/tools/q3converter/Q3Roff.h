@@ -42,23 +42,51 @@ static const hallRoffBinding_t HALL_ROFF_BINDINGS[] = {
 	{ "hall4d", "kejim_post/roff/tom_hall4d", "scripts/kejim_post/roff/tom_hall4d.rof", 1791, 419, 14, 4, 160 },
 };
 
-struct roffClip_t {
-	int	  milliseconds;
-	int	  frameCount;
-	float samples[ ROFF_FRAME_LIMIT ][ 6 ];
+// Source AFFECT receivers and literal PLAY_ROFF operands. Each flight
+// keeps its own slot so an interrupted task cannot play another route.
+struct flightBinding_t {
+	bool		academy;
+	bool		bomber;
+	const char *alias;
+	const char *literal;
+	int			slot;
 };
 
-inline bool ReadRoffClip( const unsigned char *data, int size, roffClip_t &out ) {
+static const flightBinding_t FLIGHT_BINDINGS[] = { { false, false, "tie1", "roff/yavin_north", 2 },
+												   { false, false, "tie1", "roff/yavin_south", 3 },
+												   { false, false, "tie2", "roff/yavin_east", 4 },
+												   { false, false, "tie2", "roff/yavin_west", 5 },
+												   { true, false, "wave1_tie1", "t3_byss/tie_01", 6 },
+												   { true, false, "wave1_tie2", "t3_byss/tie_02", 7 },
+												   { true, false, "wave1_tie3", "t3_byss/tie_03", 8 },
+												   { true, false, "wave2_tie1", "t3_byss/tie_04", 9 },
+												   { true, false, "wave2_tie2", "t3_byss/tie_05", 10 },
+												   { true, false, "wave2_tie3", "t3_byss/tie_06", 11 },
+												   { true, true, "tie1", "vjun1/bomber_run_tiebomber_new", 12 },
+												   { true, true, "tie2", "vjun1/bomber_run_tiebomber_2ndship", 13 } };
+
+// Keep the smaller inline storage on the established hallway and crystal paths.
+template<int FrameLimit> struct roffTrack_t {
+	int	  milliseconds;
+	int	  frameCount;
+	float samples[ FrameLimit ][ 6 ];
+};
+
+using roffClip_t				   = roffTrack_t<ROFF_FRAME_LIMIT>;
+static const int ROFF_FLIGHT_LIMIT = 512;
+using flightClip_t				   = roffTrack_t<ROFF_FLIGHT_LIMIT>;
+
+template<int FrameLimit> inline bool ReadRoffClip( const unsigned char *data, int size, roffTrack_t<FrameLimit> &out ) {
 	if ( data == NULL || size < 20 || memcmp( data, "ROFF", 4 ) != 0 || ReadLittleUInt32( data + 4 ) != 2 ) {
 		return false;
 	}
 	const uint32_t frames	= ReadLittleUInt32( data + 8 );
 	const uint32_t interval = ReadLittleUInt32( data + 12 );
-	if ( frames < 2 || frames > ROFF_FRAME_LIMIT || interval < 50 || interval > 1000 ||
-		 ReadLittleUInt32( data + 16 ) != 0 || size != 20 + int( frames ) * 32 ) {
+	if ( frames < 2 || frames > FrameLimit || interval < 50 || interval > 1000 || ReadLittleUInt32( data + 16 ) != 0 ||
+		 size != 20 + int( frames ) * 32 ) {
 		return false;
 	}
-	roffClip_t clip	  = { };
+	roffTrack_t<FrameLimit> clip = { };
 	clip.milliseconds = int( interval );
 	clip.frameCount	  = int( frames );
 	for ( int frame = 0; frame < clip.frameCount; ++frame ) {

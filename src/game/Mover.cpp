@@ -1491,7 +1491,8 @@ void idMover::UpdateRoff( ) {
 	const int clip	   = spawnArgs.GetInt( "roff_clip" );
 	const int frames   = spawnArgs.GetInt( va( "roff_%d_frames", clip ) );
 	const int interval = spawnArgs.GetInt( va( "roff_%d_interval", clip ) );
-	if ( frames < 2 || frames > 160 || interval < 50 || interval > 1000 ) {
+	const int limit	   = spawnArgs.GetBool( "roff_flight" ) ? 512 : 160;
+	if ( frames < 2 || frames > limit || interval < 50 || interval > 1000 ) {
 		spawnArgs.SetInt( "roff_active", 0 );
 		return;
 	}
@@ -1521,11 +1522,16 @@ void idMover::Event_StartRoff( int clip ) {
 	const bool		hall		   = spawnArgs.GetBool( "roff_hall" );
 	const bool		hall160		   = hall && spawnArgs.GetBool( "roff_hall160" );
 	const int		expectedFrames = hall ? ( hall160 ? 160 : 100 ) : ( clip == 0 ? 60 : 40 );
+	// A converted aircraft owns only its bound tracks. Keep the two older
+	// prop contracts strict even if an unrelated key happens to match a clip.
+	const bool flight	 = spawnArgs.GetBool( "roff_flight" );
+	const int  frames	 = spawnArgs.GetInt( va( "roff_%d_frames", clip ) );
+	const bool validClip = flight ? clip >= 2 && frames >= 2 && frames <= 512
+								  : clip >= 0 && clip <= ( hall ? 0 : 1 ) &&
+										( !spawnArgs.GetBool( "roff_hall_break" ) || ( hall && !IsHidden( ) ) ) &&
+										frames == ( spawnArgs.GetBool( "roff_hall_break" ) ? 60 : expectedFrames );
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || caller == NULL ||
-		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !spawnArgs.GetBool( "roff_mover" ) || clip < 0 ||
-		 clip > ( hall ? 0 : 1 ) || ( spawnArgs.GetBool( "roff_hall_break" ) && ( !hall || IsHidden( ) ) ) ||
-		 spawnArgs.GetInt( va( "roff_%d_frames", clip ) ) !=
-			 ( spawnArgs.GetBool( "roff_hall_break" ) ? 60 : expectedFrames ) ||
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !spawnArgs.GetBool( "roff_mover" ) || !validClip ||
 		 spawnArgs.GetInt( va( "roff_%d_interval", clip ) ) != 50 ) {
 		gameLocal.Warning( "JKX_ROFF_INVALID on '%s' (clip %d)", GetName( ), clip );
 		idThread::ReturnInt( 0 );
