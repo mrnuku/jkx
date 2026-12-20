@@ -23,6 +23,12 @@ constexpr int SpeakerVoiceClientJK2( int entityNum, int maxClients ) {
 	return entityNum < 0 || entityNum >= maxClients ? 0 : entityNum;
 }
 
+constexpr bool SpeakerVoiceClientJK3( int entityNum, int maxClients, bool player ) {
+	// CG_CustomSound needs npcClient outside the player slots, even for
+	// basic aliases. An entity's own snd_* keys do not supply a voice bank.
+	return player && entityNum >= 0 && entityNum < maxClients;
+}
+
 enum class speakerAction_t {
 	Loop,
 	ActorLoop,
