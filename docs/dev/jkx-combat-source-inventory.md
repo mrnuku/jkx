@@ -740,3 +740,7 @@ The Release game module under builddir/content/jkx and .install/jkx/game_x64.dll
 | --death-packs | At dc047c2aa each server primed one planted charge on death. No extra remote command was sent. |
 
 The cut trials exercise model substitution and launch. A second pair of trials inspected the victim before and after respawn in the same client slot. Both titles showed a left-arm replacement and saved mask in life 2. Both keys were gone in life 3 with positive health. Individual bounces were not measured. Campaign cliff launches, NPC pain coverage across the roster and every special death pose were not live-qualified. These observations remain recorded against their tested revision, separate from the dashboard's fixed baseline.
+
+## Remaining combat review
+
+At `cdadb644a` the register has 11 C6 outcomes, 11 C7 outcomes and 10 C8 outcomes requiring work. JK2MP object destruction is inactive because its only external call is commented out. Keep the separate Academy Siege heavy melee blocker visible. Count implementation and observed gameplay independently. For C6 compare the four radius and hit paths before changing the shared projectile, then check SP breakable and MP turret callbacks separately.
