@@ -1,0 +1,344 @@
+#include "../../../Game_local.h"
+#include "BrushChunk.h"
+#include "ChunkPolicy.h"
+#include "../../entity/ItemMotion.h"
+#include "../../mp/ObjectTrajectory.h"
+
+CLASS_DECLARATION( rvClientModel, jkxBrushChunk )
+END_CLASS
+
+namespace {
+
+struct debris_t {
+	idBounds			 bounds;
+	jkx::chunkMaterial_t material;
+	int					 count;
+	int					 explosion;
+	bool				 cargo;
+	float				 scale;
+};
+
+constexpr int noExplosion = 3;
+
+static const idSoundShader *ChunkSound( const idDict &media, const char *key ) {
+	const char *name = media.GetString( key );
+	return *name ? declManager->FindSound( name, false ) : NULL;
+}
+
+static void PlayChunkSound( const idSoundShader *sound, const idVec3 &position ) {
+	idSoundWorld *world = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );
+	if ( !sound || !world ) {
+		return;
+	}
+	idSoundEmitter			*emitter = world->AllocSoundEmitter( );
+	const soundShaderParms_t parms	 = { };
+	emitter->UpdateEmitter( position, 0, &parms );
+	emitter->StartSound( sound, SND_CHANNEL_ANY );
+	emitter->Free( false );
+}
+
+static idVec3 ChunkOrigin( const idBounds &bounds, idRandom &random ) {
+	idVec3 point;
+	for ( int i = 0; i < 3; ++i ) {
+		// Bias toward the middle. A brush rarely fills its whole box.
+		const float r = random.RandomFloat( ) * 0.8f + 0.1f;
+		point[ i ]	  = r * bounds[ 1 ][ i ] + ( 1 - r ) * bounds[ 0 ][ i ];
+	}
+	return point;
+}
+
+static void MiscModelExplosion( const idDict &media, const debris_t &debris, idRandom &random ) {
+	const jkx::chunkMedia_t profile = jkx::ChunkMedia( debris.material, debris.explosion, false );
+	if ( !profile.effect ) {
+		return;
+	}
+	const int bursts = profile.bursts + 7 * debris.explosion;
+	for ( int i = 0; i < bursts; ++i ) {
+		const idVec3 position  = ChunkOrigin( debris.bounds, random );
+		idVec3		 direction = position - debris.bounds.GetCenter( );
+		if ( !direction.Normalize( ) ) {
+			direction.Set( 0, 0, 1 );
+		}
+		const char *key		= jkx::ChunkMedia( debris.material, debris.explosion, random.RandomInt( 2 ) != 0 ).effect;
+		const int	choices = idMath::ClampInt( 1, 18, media.GetInt( va( "%s_choices", key ), "1" ) );
+		const int	choice	= choices > 1 ? random.RandomInt( choices ) : 0;
+		gameLocal.PlayEffect( media, choice ? va( "%s_%d", key, choice ) : key, position, direction.ToMat3( ) );
+	}
+}
+
+static void PresentDebris( const idDict &media, const debris_t &debris ) {
+	idRandom random( gameLocal.time ^ int( debris.bounds[ 0 ].x ) ^ debris.count );
+	if ( debris.explosion != noExplosion ) {
+		MiscModelExplosion( media, debris, random );
+	}
+	if ( debris.cargo ) {
+		PlayChunkSound( ChunkSound( media, "snd_cargo" ), debris.bounds.GetCenter( ) );
+	}
+	const jkx::chunkMedia_t profile = jkx::ChunkMedia( debris.material, 0, false );
+	if ( profile.sound ) {
+		const char *key = profile.sound;
+		if ( debris.material == jkx::chunkMaterial_t::Electrical ) {
+			key = va( "%s%d", key, 1 + random.RandomInt( 6 ) );
+		} else if ( debris.material == jkx::chunkMaterial_t::Crate1 ||
+					debris.material == jkx::chunkMaterial_t::Crate2 ) {
+			key = va( "%s%d", key, 1 + random.RandomInt( 2 ) );
+		}
+		PlayChunkSound( ChunkSound( media, key ), debris.bounds.GetCenter( ) );
+	}
+	if ( !profile.model ) {
+		return;
+	}
+	idDict args;
+	args.Set( "classname", "brush_chunk" );
+	for ( int i = 0; i < debris.count; ++i ) {
+		const char			*family = jkx::ChunkMedia( debris.material, 0, random.RandomInt( 2 ) != 0 ).model;
+		const char			*name	= media.GetString( va( "model_%s_%d", family, 1 + random.RandomInt( 4 ) ) );
+		const idRenderModel *model	= *name ? renderModelManager->CheckModel( name ) : NULL;
+		if ( !model ) {
+			continue;
+		}
+		rvClientEntity *client = NULL;
+		if ( !gameLocal.SpawnClientEntityDef( args, &client ) || !client ) {
+			break;
+		}
+		if ( !client->IsType( jkxBrushChunk::Type ) || client->entityNumber < 0 ) {
+			client->PostEventMS( &EV_Remove, 0 );
+			break;
+		}
+		const idVec3 position = ChunkOrigin( debris.bounds, random );
+		// CG_Chunks ignores the transmitted attack normal and blows the
+		// pieces outward from the brush center, even on a pain event.
+		idVec3 velocity = position - debris.bounds.GetCenter( );
+		velocity.Normalize( );
+		velocity *= ( 150.0f + 225.0f * random.RandomFloat( ) ) * profile.speed;
+		const float scale = ( debris.scale > 0 ? debris.scale : 1.0f ) * ( 0.75f + random.RandomFloat( ) * 0.5f );
+		static_cast<jkxBrushChunk *>( client )->Launch( *model, scale, position, velocity, media, profile.bounce,
+														random );
+	}
+}
+
+}
+
+void jkx::BrushChunks( idEntity &brush, bool pain, bool suppressExplosion ) {
+	if ( !gameLocal.isServer || !gameLocal.world || gameLocal.GameVariant( ) != gameVariant_t::JK3MP ) {
+		return;
+	}
+	const char			  *name	 = brush.spawnArgs.GetString( "def_chunks" );
+	const idDeclEntityDef *media = *name ? gameLocal.FindEntityDef( name, false ) : NULL;
+	if ( !media || media->IsImplicit( ) ) {
+		return;
+	}
+	debris_t debris;
+	debris.material = chunkMaterial_t( brush.spawnArgs.GetInt( "material" ) );
+	if ( ( pain && !StoneChips( debris.material ) ) || debris.material < chunkMaterial_t::Metal ||
+		 debris.material > chunkMaterial_t::SnowyRock ) {
+		return;
+	}
+	debris.bounds		= brush.GetPhysics( )->GetAbsBounds( );
+	const idVec3 extent = debris.bounds[ 1 ] - debris.bounds[ 0 ];
+	const float	 radius = brush.spawnArgs.GetFloat( "radius", "1" );
+	const float	 mass	= brush.spawnArgs.GetFloat( "mass", "1" );
+	const int	 count	= pain ? gameLocal.random.RandomInt( 3 ) + 1 : 18 + int( gameLocal.random.RandomFloat( ) * 6 );
+	// Raven's empirical fourth root sizes the chunks before the designer's
+	// quantity multiplier. Chips from a hit use the diagonal instead.
+	const float size =
+		pain ? extent.Length( ) / 100.0f : idMath::Sqrt( idMath::Sqrt( debris.bounds.GetVolume( ) ) ) * 1.75f;
+	debris.count	 = ChunkCount( count, radius, pain );
+	debris.scale	 = ( pain ? size : size / count ) * ( mass ? mass : 1 );
+	debris.explosion = pain || suppressExplosion ? noExplosion : ChunkSize( size );
+	debris.cargo =
+		!pain && brush.spawnArgs.GetFloat( "splashRadius" ) > 0 && brush.spawnArgs.GetFloat( "splashDamage" ) > 0;
+	const int area = gameLocal.pvs.GetPVSArea( debris.bounds.GetCenter( ) );
+	if ( area < 0 ) {
+		return;
+	}
+	// The parent can be freed before this arrives. Route through the
+	// permanent world and include the actual moving bounds, not a slot.
+	idBitMsg msg;
+	byte	 buffer[ 48 ];
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.WriteByte( GAME_UNRELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( gameLocal.world ), 32 );
+	msg.WriteByte( idWorldspawn::EVENT_BRUSH_CHUNKS );
+	msg.WriteByte( brush.GetInstance( ) );
+	idGameLocal::WriteDecl( msg, media );
+	msg.WriteByte( int( debris.material ) );
+	msg.WriteByte( debris.count );
+	msg.WriteByte( debris.explosion | ( debris.cargo ? 4 : 0 ) );
+	msg.WriteFloat( debris.scale );
+	for ( int i = 0; i < 2; ++i ) {
+		for ( int j = 0; j < 3; ++j ) {
+			msg.WriteFloat( debris.bounds[ i ][ j ] );
+		}
+	}
+	gameLocal.SendUnreliableMessagePVS( msg, &brush, area );
+	idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( local && local->GetInstance( ) == brush.GetInstance( ) ) {
+		const pvsHandle_t pvs	  = gameLocal.GetClientPVS( local, PVS_NORMAL );
+		const bool		  visible = gameLocal.pvs.InCurrentPVS( pvs, area );
+		gameLocal.pvs.FreeCurrentPVS( pvs );
+		if ( visible ) {
+			PresentDebris( media->dict, debris );
+		}
+	}
+}
+
+void jkx::ReceiveBrushChunks( const idBitMsg &msg ) {
+	idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( !gameLocal.isClient || !gameLocal.world || !local || gameLocal.GameVariant( ) != gameVariant_t::JK3MP ||
+		 msg.GetRemainingReadBits( ) != 288 || !gameLocal.GetNumInstances( ) || !gameLocal.GetInstance( 0 ) ) {
+		return;
+	}
+	const int instance = msg.ReadByte( );
+	if ( instance != local->GetInstance( ) || instance != gameLocal.GetInstance( 0 )->GetSpawnInstanceID( ) ) {
+		return;
+	}
+	const int index = gameLocal.NetworkDeclIndex( DECL_ENTITYDEF, msg.ReadLong( ) );
+	if ( index < 0 || index >= declManager->GetNumDecls( DECL_ENTITYDEF ) ) {
+		return;
+	}
+	const idDeclEntityDef *media =
+		static_cast<const idDeclEntityDef *>( declManager->DeclByIndex( DECL_ENTITYDEF, index ) );
+	debris_t debris;
+	debris.material	 = chunkMaterial_t( msg.ReadByte( ) );
+	debris.count	 = msg.ReadByte( );
+	const int flags	 = msg.ReadByte( );
+	debris.explosion = flags & 3;
+	debris.cargo	 = ( flags & 4 ) != 0;
+	debris.scale	 = msg.ReadFloat( );
+	if ( !media || media->IsImplicit( ) || debris.material > chunkMaterial_t::SnowyRock || flags > 7 ||
+		 !( idMath::Fabs( debris.scale ) < MAX_WORLD_SIZE ) ) {
+		return;
+	}
+	for ( int i = 0; i < 2; ++i ) {
+		for ( int j = 0; j < 3; ++j ) {
+			const float value = msg.ReadFloat( );
+			if ( !( idMath::Fabs( value ) <= MAX_WORLD_COORD ) ) {
+				return;
+			}
+			debris.bounds[ i ][ j ] = value;
+		}
+	}
+	for ( int i = 0; i < 3; ++i ) {
+		if ( debris.bounds[ 0 ][ i ] > debris.bounds[ 1 ][ i ] ) {
+			return;
+		}
+	}
+	PresentDebris( media->dict, debris );
+}
+
+jkxBrushChunk::~jkxBrushChunk( ) {
+	FreeEntityDef( );
+	if ( scaled ) {
+		renderModelManager->FreeModel( scaled );
+	}
+}
+
+void jkxBrushChunk::Launch( const idRenderModel &model, float scale, const idVec3 &position, const idVec3 &velocity,
+							const idDict &media, const char *bounce, idRandom &random ) {
+	// Q4's render axes must stay orthonormal. Scale a private copy of
+	// each static chunk once, leaving the cached asset untouched.
+	scaled = renderModelManager->AllocModel( );
+	scaled->InitEmpty( "_brush_chunk" );
+	for ( int i = 0; i < model.NumBaseSurfaces( ); ++i ) {
+		const modelSurface_t *part = model.Surface( i );
+		if ( !part || !part->geometry || !part->shader ) {
+			continue;
+		}
+		const srfTriangles_t &source = *part->geometry;
+		srfTriangles_t		 &copy	 = *scaled->AllocSurfaceTriangles( source.numVerts, source.numIndexes );
+		copy.numVerts				 = source.numVerts;
+		copy.numIndexes				 = source.numIndexes;
+		copy.bounds.Clear( );
+		for ( int v = 0; v < source.numVerts; ++v ) {
+			copy.verts[ v ] = source.verts[ v ];
+			copy.verts[ v ].xyz *= scale;
+			copy.bounds.AddPoint( copy.verts[ v ].xyz );
+		}
+		memcpy( copy.indexes, source.indexes, copy.numIndexes * sizeof( copy.indexes[ 0 ] ) );
+		modelSurface_t surface = { };
+		surface.id			   = part->id;
+		surface.geometry	   = &copy;
+		surface.shader		   = part->shader;
+		scaled->AddSurface( surface );
+	}
+	if ( !scaled->NumBaseSurfaces( ) ) {
+		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	scaled->FinishSurfaces( );
+	renderEntity.hModel	  = scaled;
+	renderEntity.bounds	  = scaled->Bounds( &renderEntity );
+	renderEntity.noShadow = true;
+	arena				  = gameLocal.GetLocalPlayer( )->GetInstance( );
+	startTime			  = gameLocal.time;
+	timeBase			  = startTime;
+	endTime				  = startTime + 1300 + int( random.RandomFloat( ) * 900 );
+	PostEventMS( &EV_Remove, endTime - startTime );
+	origin		  = position;
+	worldOrigin	  = position;
+	worldVelocity = velocity;
+	for ( int i = 0; i < 3; ++i ) {
+		angles[ i ] = random.RandomFloat( ) * 360.0f;
+	}
+	spin.pitch = random.CRandomFloat( );
+	spin.yaw   = random.CRandomFloat( );
+	spin.roll  = 0;
+	spin *= random.RandomFloat( ) * 600.0f + 200.0f;
+	worldAxis	 = angles.ToMat3( );
+	bounceFactor = 0.2f + random.RandomFloat( ) * 0.2f;
+	if ( bounce ) {
+		sounds[ 0 ] = ChunkSound( media, va( "%s1", bounce ) );
+		sounds[ 1 ] = ChunkSound( media, va( "%s2", bounce ) );
+	}
+	visual.SetSeed( random.RandomInt( ) );
+	Present( );
+}
+
+void jkxBrushChunk::BounceSound( const idVec3 &position ) {
+	// A fragment may make one sound at most. A silent bounce can
+	// also retire the cue so settling piles don't keep rattling.
+	if ( visual.RandomInt( 2 ) ) {
+		PlayChunkSound( sounds[ visual.RandomInt( 2 ) ], position );
+	} else if ( !visual.RandomInt( 2 ) ) {
+		return;
+	}
+	sounds[ 0 ] = NULL;
+	sounds[ 1 ] = NULL;
+}
+
+void jkxBrushChunk::Think( ) {
+	idPlayer *local = gameLocal.GetLocalPlayer( );
+	const int now	= gameLocal.time;
+	if ( !local || local->GetInstance( ) != arena || now < startTime || now >= endTime ) {
+		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	if ( settled ) {
+		renderEntity.shaderParms[ SHADERPARM_ALPHA ] =
+			idMath::ClampInt( 1, 255, ( endTime - now ) * 255 / 2000 ) / 255.0f;
+	} else if ( now > timeBase ) {
+		const float elapsed = MS2SEC( now - timeBase );
+		idVec3		to		= origin + elapsed * worldVelocity;
+		to.z				= origin.z + jkx::ObjectTravelMP( worldVelocity.z, elapsed );
+		trace_t trace;
+		gameLocal.TracePoint( local, trace, worldOrigin, to, CONTENTS_SOLID, NULL );
+		worldOrigin = trace.endpos;
+		if ( trace.fraction == 1.0f ) {
+			worldAxis = ( angles + spin * MS2SEC( now - startTime ) ).ToMat3( );
+		} else if ( jkx::NoDrop( *local, worldOrigin ) ) {
+			PostEventMS( &EV_Remove, 0 );
+			return;
+		} else {
+			BounceSound( worldOrigin );
+			const int previous = Max( timeBase, gameLocal.previousTime );
+			const int hit	   = previous + int( ( now - previous ) * trace.fraction );
+			worldVelocity.z -= jkx::objectGravityMP * MS2SEC( hit - timeBase );
+			worldVelocity = jkx::BounceItem( worldVelocity, trace.c.normal, bounceFactor );
+			settled		  = ( trace.c.normal.z > 0 && worldVelocity.z < 40.0f ) || trace.c.normal == vec3_zero;
+			origin		  = worldOrigin;
+			timeBase	  = now;
+		}
+	}
+	Present( );
+}

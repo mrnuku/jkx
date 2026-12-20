@@ -5,6 +5,7 @@
 #include "Q3Md3.h"
 #include "Q3Map.h"
 #include "Q3Flyby.h"
+#include "Q3Rotor.h"
 #include "Q3Ghoul.h"
 #include "Q3Rack.h"
 #include "Q3GametypeItem.h"
@@ -8739,9 +8740,11 @@ static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const cha
 				runner.brushTrain	 = train;
 				runner.periodicMover = periodic;
 				runner.railMover	 = rail;
-				if ( train && !multiplayer && FighterTrain( entities, i ) ) {
-					// Detention fighters have a brush hull but no render surfaces.
-					// Keep the clip instead of exporting an empty LWO for the brush.
+				const bool secondary = multiplayer && outputNamespace.academy &&
+									   entities.Equal( *type, "func_rotating" ) && entities.Find( i, "model2" );
+				if ( secondary || ( train && !multiplayer && FighterTrain( entities, i ) ) ) {
+					// Detention fighters and model2 rotors can use a clip-only
+					// brush. Keep its hull instead of exporting an empty LWO.
 					bspModel_t hull;
 					if ( !bsp.ReadModel( model, hull ) ) {
 						return false;

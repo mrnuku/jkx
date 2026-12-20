@@ -1,5 +1,6 @@
 #include "../../../src/game/jkx/mp/Breakable.h"
 #include "../../../src/game/jkx/jk3mp/BrushPolicy.h"
+#include "../../../src/game/jkx/jk3mp/entity/ChunkPolicy.h"
 
 static_assert( jkx::BrushTeamProtected( true, false, 1, 1 ) );
 static_assert( !jkx::BrushTeamProtected( false, false, 1, 1 ) );
@@ -16,3 +17,24 @@ static_assert( jkx::BrushBreakDelay( false, true, 550.5f, 3 ) == 550 );
 static_assert( jkx::BrushBreakDelay( false, false, 550.5f, 3 ) == 0 );
 static_assert( jkx::BrushBreakDelay( true, true, 550.5f, 0.125f ) == 125 );
 static_assert( jkx::BrushBreakDelay( true, false, 550.5f, 0.125f ) == 125 );
+
+namespace {
+using jkx::chunkMaterial_t;
+static_assert( jkx::ChunkSize( 24 ) == 0 && jkx::ChunkSize( 24.01f ) == 1 );
+static_assert( jkx::ChunkSize( 48 ) == 1 && jkx::ChunkSize( 48.01f ) == 2 );
+static_assert( jkx::ChunkCount( 3, 0.5f, true ) == 2 );
+static_assert( jkx::ChunkCount( 19, 0.5f, false ) == 9 );
+static_assert( jkx::ChunkCount( 18, 0, false ) == 18 );
+static_assert( jkx::ChunkCount( 20, 13, false ) == 4 );
+static_assert( jkx::StoneChips( chunkMaterial_t::SnowyRock ) && jkx::StoneChips( chunkMaterial_t::GreyStone ) );
+static_assert( !jkx::StoneChips( chunkMaterial_t::WhiteMetal ) && !jkx::StoneChips( chunkMaterial_t::Glass ) );
+static_assert( jkx::ChunkMedia( chunkMaterial_t::Metal, 0, false ).model[ 5 ] == '2' );
+static_assert( jkx::ChunkMedia( chunkMaterial_t::Metal2, 0, false ).model[ 5 ] == '1' );
+static_assert( jkx::ChunkMedia( chunkMaterial_t::SnowyRock, 2, false ).model[ 4 ] == '3' );
+static_assert( jkx::ChunkMedia( chunkMaterial_t::SnowyRock, 2, true ).model[ 4 ] == '1' );
+static_assert( jkx::ChunkMedia( chunkMaterial_t::GlassMetal, 1, true ).speed == 1.0f );
+static_assert( jkx::ChunkMedia( chunkMaterial_t::WhiteMetal, 2, true ).speed == 0.5f );
+static_assert( jkx::ChunkMedia( chunkMaterial_t::ElecMetal, 2, true ).speed == 0.8f );
+static_assert( !jkx::ChunkMedia( chunkMaterial_t::Grate, 2, true ).model );
+static_assert( !jkx::ChunkMedia( chunkMaterial_t::None, 0, true ).effect );
+}

@@ -1,3 +1,9 @@
+#include "src/tools/q3converter/Q3Rotor.h"
+
+static_assert( RotorModelScale( -1 ) == 1 && RotorModelScale( 0 ) == 1 && RotorModelScale( 100 ) == 1 );
+static_assert( RotorModelScale( 1 ) == 0.01f && RotorModelScale( 175.5f ) == 1.75f );
+static_assert( RotorModelScale( 1024 ) == RotorModelScale( 1023 ) && RotorModelScale( 1023 ) == 10.23f );
+
 static bool SwitchKey( const char *entity, const char *key ) {
 	if ( !entity ) {
 		return false;
@@ -264,7 +270,8 @@ static void TestFighterTrain( fixture_t fixture ) {
 static void TestSiegeHealing( fixture_t fixture ) {
 	const char source[] =
 		"{ classname worldspawn }\n"
-		"{ classname func_breakable model *1 health 400 showhealth 1 healingclass smuggler healingrate 250 }\n"
+		"{ classname func_breakable model *1 health 400 showhealth 1 healingclass smuggler healingrate 250 "
+		"numchunks 3 chunksize 0.5 material 7 }\n"
 		"{ classname emplaced_gun origin \"0 32 64\" healingclass \"Rebel Light Tech\" healingrate 200 }\n"
 		"{ classname misc_turret origin \"64 32 64\" health 120 showhealth 1 healingclass \"Imperial Tech\" "
 		"healingrate 350 }\n";
@@ -285,6 +292,8 @@ static void TestSiegeHealing( fixture_t fixture ) {
 	const mapVolumeCue_t   turret	= { 3, "snd_healing", "sound/jk3/turret_repair" };
 	const mapVolumeCue_t   healed	= { 0, "snd_med_healed", "sound/jk3/healed" };
 	const mapVolumeCue_t   supplied = { 0, "snd_med_supplied", "sound/jk3/supplied" };
+	const mapVolumeCue_t   chunks	= { 1, "def_chunks", "jk3_fixture_chunks" };
+	cues.Append( chunks );
 	cues.Append( repair );
 	cues.Append( turret );
 	cues.Append( healed );
@@ -318,7 +327,9 @@ static void TestSiegeHealing( fixture_t fixture ) {
 				   SwitchKey( map, "\"snd_med_supplied\" \"sound/jk3/supplied\"" ),
 			   "missing Siege supply loops" );
 		Check( wall && SwitchKey( wall, "\"healingclass\" \"smuggler\"" ) &&
-				   SwitchKey( wall, "\"healingrate\" \"250\"" ) &&
+				   SwitchKey( wall, "\"def_chunks\" \"jk3_fixture_chunks\"" ) &&
+				   SwitchKey( wall, "\"mass\" \"0.5\"" ) && !SwitchKey( wall, "\"radius\"" ) &&
+				   SwitchKey( wall, "\"material\" \"7\"" ) && SwitchKey( wall, "\"healingrate\" \"250\"" ) &&
 				   SwitchKey( wall, "\"snd_healing\" \"sound/jk3/repair\"" ),
 			   "missing Siege brush repair" );
 		Check( chair && SwitchKey( chair, "\"healingclass\" \"Rebel Light Tech\"" ) &&
@@ -336,6 +347,8 @@ static void TestAsteroidField( fixture_t fixture ) {
 		"{ classname worldspawn }\n"
 		"{ classname trigger_asteroid_field model *1 origin \"90 40 30\" count 4 speed 987 target rocks }\n"
 		"{ classname func_rotating model *2 targetname rocks spawnflags 2 speed 70 health 8 dmg 6 "
+		"model2 models/rocks.md3 model2scale 125 radius 2 numchunks 5 chunksize 0.75 material 5 "
+		"playfx chunks/rockbreaklg delay 250 wait 300 splashDamage 12 splashRadius 40 "
 		"targetShaderName textures/wall targetShaderNewName textures/wall2 }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	unsigned char *zone = fixture.lumps[ LUMP_MODELS ].Ptr( ) + 40;
@@ -351,6 +364,14 @@ static void TestAsteroidField( fixture_t fixture ) {
 	rock.scriptedMover	   = true;
 	rock.usableModel	   = 2;
 	memcpy( rock.targetName, "rocks", sizeof( "rocks" ) );
+	idList<mapVolumeCue_t> cues;
+	const mapVolumeCue_t   bindings[] = { { 2, "model2", "models/jk3/rocks_1.25x.lwo" },
+										  { 2, "def_chunks", "jk3_fixture_chunks" },
+										  { 2, "fx_break", "effects/jk3/fixture_chunks_rockbreaklg" },
+										  { 2, "snd_explode", "sound/jk3/fixture_cargo" } };
+	for ( const mapVolumeCue_t &binding : bindings ) {
+		cues.Append( binding );
+	}
 	for ( int variant = 0; variant < 4; ++variant ) {
 		mapSettings_t settings;
 		settings.multiplayerArena  = ( variant & 1 ) != 0;
@@ -360,6 +381,7 @@ static void TestAsteroidField( fixture_t fixture ) {
 		settings.campaignModelStem = "fixture";
 		settings.entities		   = &entities;
 		settings.scriptRunners	   = &rock;
+		settings.volumeCues		   = &cues;
 		settings.scriptRunnerCount = 1;
 		testFile_t defs;
 		settings.asteroidDefs = &defs;
@@ -377,7 +399,9 @@ static void TestAsteroidField( fixture_t fixture ) {
 				   !SwitchKey( identity + 1, "\"q3_source_entity\"" ),
 			   "duplicate or missing template identity" );
 		if ( variant != 3 ) {
-			Check( !field && !*def && !strstr( map, "\"asteroid_def\"" ), "asteroids outside Academy MP" );
+			Check( !field && !*def && !strstr( map, "\"asteroid_def\"" ) && !strstr( map, "\"def_chunks\"" ) &&
+					   !strstr( map, "rocks_1.25x.lwo" ),
+				   "asteroids outside Academy MP" );
 			continue;
 		}
 		Check( SwitchKey( field, "\"origin\" \"20 0 0\"" ) && SwitchKey( field, "\"mins\" \"-41 -1 -1\"" ) &&
@@ -385,7 +409,9 @@ static void TestAsteroidField( fixture_t fixture ) {
 				   SwitchKey( field, "\"speed\" \"987\"" ) && SwitchKey( field, "\"source_target\" \"rocks\"" ),
 			   "asteroid field lost local bounds or parameters" );
 		Check( SwitchKey( mover, "\"asteroid_def\" \"jk3_fixture_asteroid_2\"" ) &&
-				   SwitchKey( def, "entityDef jk3_fixture_asteroid_2" ) &&
+				   SwitchKey( mover, "\"delay\" \"250\"" ) && SwitchKey( mover, "\"wait\" \"300\"" ) &&
+				   SwitchKey( mover, "\"snd_explode\" \"sound/jk3/fixture_cargo\"" ) && !strstr( def, "snd_explode" ) &&
+				   !strstr( def, "splashDamage" ) && SwitchKey( def, "entityDef jk3_fixture_asteroid_2" ) &&
 				   SwitchKey( def, "\"inherit\" \"world_periodic\"" ) &&
 				   SwitchKey( def, "\"source_classname\" \"func_rotating\"" ) &&
 				   SwitchKey( def, "\"source_spawnflags\" \"2\"" ) && SwitchKey( def, "\"health\" \"8\"" ) &&
@@ -393,6 +419,17 @@ static void TestAsteroidField( fixture_t fixture ) {
 				   SwitchKey( def, "\"clipmodel\" \"q3_usable_clip_2\"" ) && !strstr( def, "source_targetname" ) &&
 				   !strstr( def, "q3_source_entity" ),
 			   "asteroid clone media, damage or source identity" );
+		const char *const common[] = { "\"model2\" \"models/jk3/rocks_1.25x.lwo\"",
+									   "\"model2scale\" \"125\"",
+									   "\"def_chunks\" \"jk3_fixture_chunks\"",
+									   "\"radius\" \"2\"",
+									   "\"mass\" \"0.75\"",
+									   "\"material\" \"5\"",
+									   "\"fx_break\" \"effects/jk3/fixture_chunks_rockbreaklg\"",
+									   "\"playfx\" \"chunks/rockbreaklg\"" };
+		for ( const char *key : common ) {
+			Check( SwitchKey( mover, key ) && SwitchKey( def, key ), "rotor and asteroid lost shared media" );
+		}
 	}
 }
 

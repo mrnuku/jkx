@@ -14,6 +14,7 @@ public:
 	bool CrushBlocker( idEntity *obstacle );
 
 private:
+	bool breakableRotor	  = false;
 	int painDebounceTime = 0;
 	bool asteroid		  = false;
 	void Rotate( bool moving );

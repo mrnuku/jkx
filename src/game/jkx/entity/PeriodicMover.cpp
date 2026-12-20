@@ -3,6 +3,7 @@
 #include "MoverPolicy.h"
 #include "MoverUse.h"
 #include "../jk3mp/BrushDamage.h"
+#include "../mp/Breakable.h"
 #include "../mp/BrushExplosion.h"
 
 const idEventDef EV_BreakRotating( "<jkxBreakRotating>", "E" );
@@ -39,7 +40,11 @@ void jkxPeriodicMover::Spawn( ) {
 		if ( !damage ) {
 			damage = academyMP && ( flags & 16 ) ? 10000 : 2;
 		}
-		fl.takedamage = academyMP && health > 0;
+		breakableRotor = academyMP && health > 0;
+		fl.takedamage  = breakableRotor;
+		if ( academyMP ) {
+			jkx::AttachBrushModel( *this );
+		}
 		Rotate( jkx::RotationStarts( gameLocal.isMultiplayer, flags ) );
 	} else if ( !idStr::Icmp( type, "func_bobbing" ) ) {
 		spawnArgs.SetVector( "bob_origin", origin );
@@ -145,10 +150,12 @@ void jkxPeriodicMover::Event_Activate( idEntity *activator ) {
 	if ( gameLocal.isMultiplayer ) {
 		// Academy defines func_rotating_use but never installs it. Only a
 		// breakable rotor retains the funcBBrushUse handler here.
-		if ( fl.takedamage ) {
+		if ( breakableRotor && !IsHidden( ) ) {
 			if ( spawnArgs.GetInt( "source_spawnflags" ) & 64 ) {
 				ActivateNamedTargets( spawnArgs.GetString( "source_target" ), GetName( ), activator );
 			} else {
+				// A repeated use can replace the pending think and attacker.
+				CancelEvents( &EV_BreakRotating );
 				Killed( this, activator, health, vec3_origin, INVALID_JOINT );
 			}
 		}
@@ -245,11 +252,12 @@ bool jkxPeriodicMover::Pain( idEntity *inflictor, idEntity *attacker, int damage
 }
 
 void jkxPeriodicMover::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
-	if ( gameLocal.isClient || !fl.takedamage ) {
+	if ( gameLocal.isClient || !breakableRotor || IsHidden( ) ) {
 		return;
 	}
 	fl.takedamage	= false;
-	const int delay = SEC2MS( spawnArgs.GetFloat( "openWait" ) );
+	const int delay =
+		jkx::BrushBreakDelay( true, false, 0, spawnArgs.GetFloat( "delay", spawnArgs.GetString( "openWait" ) ) );
 	if ( delay > 0 ) {
 		PostEventMS( &EV_BreakRotating, delay, attacker );
 	} else {
@@ -270,6 +278,6 @@ void jkxPeriodicMover::Event_Break( idEntity *attacker ) {
 			return;
 		}
 	}
-	jkx::BrushSplash( *this, origin );
-	PostEventMS( &EV_Remove, 0 );
+	jkx::BrushDeathEffects( *this, origin, spawnArgs.GetInt( "source_spawnflags" ) );
+	PostEventMS( &EV_Remove, 50 );
 }

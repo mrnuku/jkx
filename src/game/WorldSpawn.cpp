@@ -11,6 +11,7 @@ Worldspawn class.  Each map has one worldspawn which handles global spawnargs.
 #include "Game_local.h"
 #include "awakening/MissionScripts.h"
 #include "jkx/entity/Teleporter.h"
+#include "jkx/jk3mp/entity/BrushChunk.h"
 #include "jkx/mp/ShaderRemap.inl"
 #include "jkx/entity/Weather.h"
 #include "jkx/entity/CinematicMusic.h"

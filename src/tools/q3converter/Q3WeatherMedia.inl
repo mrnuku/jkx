@@ -116,6 +116,32 @@ static bool StormTemplates( assetSet_t &assets, uint64_t &work ) {
 	return true;
 }
 
+static bool ExportBurstFrames( assetSet_t &assets, const idStr &burst, int set, idStr &materials, uint64_t &work,
+							   uint64_t &output, idList<idStr> &owned ) {
+	const int rate = set == 1 ? 7 : 6;
+	materials += burst + "\n{\nnoShadows\ntranslucent\ntwoSided\n";
+	for ( int i = 0; i < 7; ++i ) {
+		const idStr path = "textures/" + burst + va( "_%d.jpg", i );
+		if ( !EmplacedImage( assets, va( "gfx/exp/exp%d_%d.jpg", set, i + 1 ), path, work, output, owned ) ) {
+			return false;
+		}
+		// Explosion 1 and 3 blend adjacent one-shot frames at 7 and 6 Hz.
+		// ClientEffect supplies the start time in seconds through parm4.
+		if ( i ) {
+			materials += va( "{\nif ( ( time - parm4 ) * %d >= %d ) && ( ( time - parm4 ) * %d < %d )\n"
+							 "rgb ( time - parm4 ) * %d - %d\n",
+							 rate, i - 1, rate, i, rate, i - 1 );
+			materials += "blend add\nmap " + path + "\nclamp\n}\n";
+		}
+		materials += va( "{\nif ( ( time - parm4 ) * %d >= %d ) && ( ( time - parm4 ) * %d < %d )\n"
+						 "rgb %d - ( time - parm4 ) * %d\n",
+						 rate, i, rate, i + 1, i + 1, rate );
+		materials += "blend add\nmap " + path + "\nclamp\n}\n";
+	}
+	materials += "}\n";
+	return true;
+}
+
 static bool ExportLightningGraph( assetSet_t &assets, const idStr &root, idStr *names, idStr &materials, uint64_t &work,
 								  uint64_t &output, idList<idStr> &owned ) {
 	if ( !PanelImage( assets, root, "_line", "gfx/misc/blueline.jpg", "add", "vertexColor", materials, work, output,
@@ -139,26 +165,9 @@ static bool ExportLightningGraph( assetSet_t &assets, const idStr &root, idStr *
 		"start { size { line 25,30 } length { line 0,0,0,0,0,0 useEndOrigin } tint { point 1,1,1 } }\n"
 		"motion { size { envelope linear } }\nend { size { point 4 } }\n}\n}\n}\n";
 	const idStr burst = root + "_burst";
-	materials += burst + "\n{\nnoShadows\ntranslucent\ntwoSided\n";
-	for ( int i = 0; i < 7; ++i ) {
-		const idStr path = "textures/" + burst + va( "_%d.jpg", i );
-		if ( !EmplacedImage( assets, va( "gfx/exp/exp1_%d.jpg", i + 1 ), path, work, output, owned ) ) {
-			return false;
-		}
-		// gfx/exp/explosion1 blends adjacent one-shot frames at 7 Hz.
-		// ClientEffect supplies the start time in seconds through parm4.
-		if ( i ) {
-			materials += va( "{\nif ( ( time - parm4 ) * 7 >= %d ) && ( ( time - parm4 ) * 7 < %d )\n"
-							 "rgb ( time - parm4 ) * 7 - %d\n",
-							 i - 1, i, i - 1 );
-			materials += "blend add\nmap " + path + "\nclamp\n}\n";
-		}
-		materials += va( "{\nif ( ( time - parm4 ) * 7 >= %d ) && ( ( time - parm4 ) * 7 < %d )\n"
-						 "rgb %d - ( time - parm4 ) * 7\n",
-						 i, i + 1, i + 1 );
-		materials += "blend add\nmap " + path + "\nclamp\n}\n";
+	if ( !ExportBurstFrames( assets, burst, 1, materials, work, output, owned ) ) {
+		return false;
 	}
-	materials += "}\n";
 	idStr fx = "effect " + names[ WEATHER_IMPACT ] + "\n{\nsize 240\n";
 	fx += "spawner \"burst\" { count 6,6\nsprite { duration 1.1,1.2 blend add material \"" + burst +
 		  "\"\n"
