@@ -3,6 +3,7 @@
 #include "../../Game_local.h"
 #include "Weather.h"
 #include "WeatherPolicy.h"
+#include "CloudLayer.h"
 
 static idCVar r_weatherScale( "r_weatherScale", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_FLOAT,
 							  "Scale Outcast precipitation and control campaign weather at map start" );
@@ -114,7 +115,12 @@ jkxWeather::jkxWeather( const idDict &args ) {
 					 &angles.roll, &speed ) != 7 ) {
 			continue;
 		}
+		if ( !gameLocal.isMultiplayer && jkx::WeatherClass( name, "fx_cloudlayer" ) ) {
+			AddCloudLayer( args, key, flags );
+			continue;
+		}
 		const jkx::weatherPolicy_t policy = jkx::WeatherPolicy( variant, name, flags, count, speed, scale );
+		outsideShake					  = outsideShake || policy.outsideShake;
 		const weatherKind_t kinds[] = { policy.kind, policy.heavyFog ? weatherKind_t::HEAVY_FOG : weatherKind_t::NONE,
 										policy.fog ? weatherKind_t::FOG : weatherKind_t::NONE,
 										policy.lightFog ? weatherKind_t::LIGHT_FOG : weatherKind_t::NONE };
@@ -215,12 +221,81 @@ jkxWeather::jkxWeather( const idDict &args ) {
 			const char	 *type = zone.local ? "zone" : zone.gusting ? "gust" : zone.remaining < 0 ? "constant" : "wind";
 			details += va( " [wind=%s velocity=%s]", type, zone.velocity.ToString( ) );
 		}
-		gameLocal.Printf( "JKX_WEATHER clouds=%d winds=%d%s\n", clouds.Num( ), winds.Num( ), details.c_str( ) );
+		gameLocal.Printf( "JKX_WEATHER clouds=%d winds=%d layers=%d%s\n", clouds.Num( ), winds.Num( ), layers.Num( ),
+						  details.c_str( ) );
 	}
+}
+
+void jkxWeather::AddCloudLayer( const idDict &args, const char *key, int flags ) {
+	const jkx::cloudLayer_t layer	= { flags, args.GetFloat( va( "%s_radius", key ), "2048" ),
+										args.GetFloat( va( "%s_random", key ), "128" ),
+										args.GetFloat( va( "%s_wait", key ), "0" ) };
+	const char			   *binding = layer.Alternate( ) ? "mtr_haze2" : "mtr_haze";
+	const char			   *shader	= args.GetString( binding );
+	if ( !*shader ) {
+		// Academy ships the declarations without the required bhaze image.
+		return;
+	}
+	const idMaterial *material = declManager->FindMaterial( shader, false );
+	if ( !material ) {
+		gameLocal.Warning( "Unbound cloud layer material %s", shader );
+		return;
+	}
+	const idVec3 origin = args.GetVector( va( "%s_origin", key ), "0 0 0" );
+	// CG_Clouds supplies fixed world geometry. Only the material scrolls,
+	// so build the surface once and let the render world handle visibility.
+	idRenderModel *model = renderModelManager->AllocModel( );
+	model->InitEmpty( "_cloud_layer" );
+	const int		segments = jkx::CLOUD_SEGMENTS;
+	srfTriangles_t &tri =
+		*model->AllocSurfaceTriangles( segments * layer.Rings( ), segments * ( layer.Rings( ) - 1 ) * 6 );
+	tri.numVerts   = 0;
+	tri.numIndexes = 0;
+	tri.bounds.Clear( );
+	float sine;
+	float cosine;
+	idMath::SinCos( DEG2RAD( 360.0f / segments ), sine, cosine );
+	for ( int i = 0; i < layer.Rings( ); ++i ) {
+		const float intensity = layer.Strip( i ).brightness;
+		const dword color	  = PackColor( idVec4( intensity, intensity, intensity, 1 ) );
+		idVec3		point( layer.Radius( i ), 0, layer.Height( i ) );
+		for ( int step = 0; step < segments; ++step ) {
+			AddVertex( tri, point, ( origin.x + point.x ) * 0.1f, ( origin.y + point.y ) * 0.1f, color );
+			const float x = cosine * point.x - sine * point.y;
+			point.y		  = sine * point.x + cosine * point.y;
+			point.x		  = x;
+			if ( i ) {
+				const int a = layer.Index( i - 1, step );
+				const int b = layer.Index( i, step );
+				const int c = layer.Index( i - 1, step + 1 );
+				const int d = layer.Index( i, step + 1 );
+				AddTriangle( tri, a, b, d );
+				AddTriangle( tri, d, c, a );
+			}
+		}
+	}
+	modelSurface_t surface = { };
+	surface.geometry	   = &tri;
+	surface.shader		   = material;
+	model->AddSurface( surface );
+	renderEntity_t entity	 = { };
+	entity.hModel			 = model;
+	entity.axis				 = mat3_identity;
+	entity.origin			 = origin;
+	entity.bounds			 = tri.bounds.Expand( 1.0f );
+	entity.noShadow			 = true;
+	const layer_t registered = { model, gameRenderWorld->AddEntityDef( &entity ) };
+	layers.Append( registered );
 }
 
 jkxWeather::~jkxWeather( ) {
 	clouds.DeleteContents( true );
+	for ( int i = 0; i < layers.Num( ); ++i ) {
+		if ( layers[ i ].handle >= 0 ) {
+			gameRenderWorld->FreeEntityDef( layers[ i ].handle );
+		}
+		renderModelManager->FreeModel( layers[ i ].model );
+	}
 }
 
 idVec3 jkxWeather::UpdateWind( ) {
@@ -540,5 +615,19 @@ void jkxWeather::Present( const renderView_t &view ) {
 	}
 	if ( world->weatherInitialized ) {
 		world->weather->Draw( view );
+	}
+}
+
+// Academy G_RunFrame refreshes a short pulse before entity thinks. A later
+// scripted kick wins this tick, and walking indoors lets the last pulse decay.
+void jkxWeather::UpdateOutsideShake( idPlayer *player ) {
+	const idWorldspawn *world = gameLocal.world;
+	if ( !player || !world || !world->weather || !world->weather->outsideShake ) {
+		return;
+	}
+	const bool	outside	  = jkx::PointOutside( player->GetPhysics( )->GetOrigin( ), world->weatherInitialized );
+	const float amplitude = jkx::OutsideShakeAmplitude( gameLocal.GameVariant( ), outside, g_screenShake.GetFloat( ) );
+	if ( amplitude > 0 ) {
+		player->playerView.StartCameraShake( amplitude, 100 );
 	}
 }

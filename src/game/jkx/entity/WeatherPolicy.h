@@ -93,6 +93,13 @@ constexpr bool WeatherClass( const char *name, const char *lower ) {
 	return !*name && !*lower;
 }
 
+constexpr float OutsideShakeAmplitude( gameVariant_t variant, bool outside, float scale ) {
+	if ( variant != gameVariant_t::JK3SP || !outside || scale <= 0 ) {
+		return 0;
+	}
+	return 0.45f * ( scale < 1 ? scale : 1 );
+}
+
 constexpr int WeatherCount( int count, float scale ) {
 	if ( count <= 0 || !( scale > 0 ) ) {
 		return 0;

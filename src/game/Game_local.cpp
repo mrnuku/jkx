@@ -11,6 +11,7 @@
 
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/entity/PortalSurface.h"
+#include "jkx/entity/Weather.h"
 #include "jkx/combat/Radius.h"
 #include "jkx/vehicle/Mount.h"
 #include "jkx/weapon/SaberSweep.h"
@@ -5890,6 +5891,8 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 		if ( gameLocal.isMultiplayer ) {
 			common->RunAlwaysThinkGUIs( time );
 		}
+
+		jkxWeather::UpdateOutsideShake( player );
 
 		// nmckenzie: Let AI System stuff update itself.
 		// openQ4 MP-26: a multiplayer server too, for Horde's monsters

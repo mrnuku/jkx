@@ -5,11 +5,18 @@
 
 class jkxWeather {
 public:
+	static void UpdateOutsideShake( idPlayer *player );
 	static void Present( const renderView_t &view );
 	~jkxWeather( );
 
 private:
+	bool outsideShake = false;
 	struct cloud_t;
+
+	struct layer_t {
+		idRenderModel *model;
+		int			   handle;
+	};
 
 	struct wind_t {
 		idBounds bounds;
@@ -21,9 +28,11 @@ private:
 	};
 
 	explicit jkxWeather( const idDict &args );
+	void AddCloudLayer( const idDict &args, const char *key, int flags );
 	void Draw( const renderView_t &view );
 	idVec3 UpdateWind( );
 	idList<cloud_t *>		 clouds;
+	idList<layer_t>			 layers;
 	idStaticList<wind_t, 12> winds;
 	int						 lastTime = -1;
 	idRandom				 random;
