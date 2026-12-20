@@ -389,6 +389,45 @@ static void VehicleTics( int x, int y, int count, float fraction, const char *ma
 	}
 }
 
+void jkxClassicHud::DrawPanelTurret( const idEntity &panel ) {
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	const idDict &args	  = panel.spawnArgs;
+	const char	 *overlay = args.GetString( "mtr_panel_overlay" );
+	renderSystem->SetColor( colorWhite );
+	if ( *overlay ) {
+		ClassicPic( 30, 90, 128, 300, overlay );
+		ClassicPic( 610, 90, -128, 300, overlay );
+	}
+	if ( args.GetInt( "spawnflags" ) & 1 ) {
+		const float fraction =
+			idMath::ClampFloat( 0, 1, float( panel.health ) / Max( 1, args.GetInt( "health", "200" ) ) );
+		if ( panel.GetGameTitle( ) == jkx::GAME_JK3 ) {
+			// CG_DrawPanelTurretHud uses the swoop shield meter for gun health.
+			ClassicPic( 200, 430, 16, 64, "jk3/classic/vehicle_frame", true );
+			ClassicPic( 436, 430, -16, 64, "jk3/classic/vehicle_frame", true );
+			VehicleTics( 203, 432, 12, fraction, "jk3/classic/vehicle_health_tick" );
+		} else {
+			renderSystem->SetColor4( 0, 0, 0, 0.3f );
+			ClassicPic( 14, 430, 94, 32, "_white" );
+			renderSystem->SetColor4( 0, 1, 0, 0.5f );
+			ClassicPic( 18, 439, 87 * fraction, 19, "_white" );
+			renderSystem->SetColor( colorWhite );
+			const char *frame = args.GetString( "mtr_panel_health" );
+			if ( *frame ) {
+				ClassicPic( 2, 416, 128, 64, frame );
+			}
+		}
+	}
+	renderSystem->SetColor( colorWhite );
+	const char *crosshair = args.GetString( "mtr_panel_crosshair" );
+	if ( *crosshair ) {
+		// The panel reticle is twice the default 24-unit crosshair.
+		ClassicPic( 296, 216, 48, 48, crosshair, true );
+	}
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
+
 void jkxClassicHud::DrawVehicleHud( const idPlayer &player, const jkxMount &mount ) {
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );

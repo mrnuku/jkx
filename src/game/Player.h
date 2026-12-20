@@ -1087,6 +1087,8 @@ public:
 
 	bool BeginRemoteView( idEntity *target, int duration );
 	void ClearRemoteMouse( );
+	bool BeginPanelTurret( class jkxPanelTurret *camera );
+	void ClearPanelTurret( );
 	bool BeginSecurityCamera( class jkxSecurityViewCamera *camera );
 	void ClearSecurityCamera( bool notify = true );
 	void					StartFxFov( float duration  );

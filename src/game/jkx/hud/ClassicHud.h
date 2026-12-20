@@ -51,6 +51,7 @@ public:
 	static int MissionInfoFlashTime( );
 	static void DrawClassicHud( idPlayer &player, int selected, int switchTime, bool datapad,
 								const idEntity *boss = NULL );
+	static void DrawPanelTurret( const idEntity &panel );
 	static void DrawVehicleHud( const idPlayer &player, const jkxMount &mount );
 	static void DrawClassicEmplaced( const idPlayer &player, const rvVehicle &mount );
 	static const char *WeaponHudIcon( const idDict &definition );

@@ -38,6 +38,7 @@
 #include "jkx/force/Powers.h"
 #include "jkx/gamesys/Footstep.h"
 #include "jkx/hud/ClassicHud.h"
+#include "jkx/sp/camera/PanelTurret.h"
 #include "jkx/mp/hud/HudState.h"
 #include "jkx/mp/hud/ClassicHud.h"
 #include "jkx/sp/hud/Datapad.h"
@@ -14725,6 +14726,12 @@ void idPlayer::Think( void ) {
 	usercmd.buttons &= ~buttonMask;
 	ApplyWeaponWheelInputMask();
 	ApplyTestInput();
+	// The panel gun owns both fire buttons before the player's saber,
+	// lean and disruptor checks can consume them or toggle the scope.
+	const bool panelControl = privateCameraView && privateCameraView->IsType( jkxPanelTurret::Type );
+	if ( panelControl ) {
+		ApplySecurityCameraInput( );
+	}
 	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "disruptor_zoom" ) &&
 		 jkx::DisruptorUnzoomSP( usercmd.forwardmove || usercmd.rightmove, usercmd.upmove,
 								 ( usercmd.buttons & BUTTON_USE ) != 0 ) ) {
@@ -15037,7 +15044,9 @@ void idPlayer::Think( void ) {
 	}
 
 	ApplyRemoteMouseInput( );
-	ApplySecurityCameraInput( );
+	if ( !panelControl ) {
+		ApplySecurityCameraInput( );
+	}
 	EvaluateControls( campaignLimit );
 
 
@@ -15759,6 +15768,7 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 	jkx::ResetMovementJK3( *this );
 	ClearRemoteMouse( );
 	ClearSecurityCamera( );
+	ClearPanelTurret( );
 	float delay;
 
 	assert( !gameLocal.isClient );
@@ -16852,6 +16862,7 @@ void idPlayer::SetPrivateCameraView( idCamera *camView ) {
 	if ( camView != privateCameraView ) {
 		ClearRemoteMouse( );
 		ClearSecurityCamera( );
+		ClearPanelTurret( );
 	}
 	privateCameraView = camView;
 	UpdateObjectiveNotice( *this );

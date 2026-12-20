@@ -57,3 +57,24 @@ entityDef emplaced_damage {
 	"noDynamicProtection" "1"
 	"filter_heavy" "1"
 }
+
+entityDef panel_turret {
+    "spawnclass" "jkxPanelTurret"
+    "noclipmodel" "1"
+}
+
+entityDef panel_projectile {
+    "inherit" "emplaced_projectile"
+    "spawnclass" "jkxBoltProjectile"
+    "model" ""
+    "mtr_light_shader" "lights/defaultPointLight"
+    "light_radius" "96"
+    "light_color" "0 0.8 0"
+}
+
+entityDef panel_turret_hit {
+    "inherit" "damage_blaster"
+    "damage" "1"
+    "noDifficultyScale" "1"
+    "noDynamicProtection" "1"
+}

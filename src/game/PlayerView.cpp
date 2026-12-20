@@ -10,6 +10,7 @@
 #include "jkx/weapon/SaberClash.h"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/hud/ClassicHud.h"
+#include "jkx/sp/camera/PanelTurret.h"
 #include "gamesys/ScriptedDepthOfField.h"
 #include "gamesys/CinematicDepthOfField.h"
 #include "VRWristDisplay.h"
@@ -864,6 +865,12 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 			renderSystem->DrawStretchPic( 0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 0.0f, 1.0f, 1.0f, tunnelMaterial );
 		}
 */
+	}
+
+	idCamera *panel = player->GetPrivateCameraView( );
+	if ( panel && panel->IsType( jkxPanelTurret::Type ) && !gameLocal.inCinematic && !rigHidesOverlay &&
+		 !g_skipViewEffects.GetBool( ) && g_showHud.GetBool( ) && jkxClassicHud::ClassicHudActive( ) ) {
+		jkxClassicHud::DrawPanelTurret( *panel );
 	}
 
 	if ( firstPersonEffects || thirdPersonHud ) {

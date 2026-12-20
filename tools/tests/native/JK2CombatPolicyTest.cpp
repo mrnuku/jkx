@@ -3321,6 +3321,7 @@ static constexpr bool CheckTargetPrintDelay( ) {
 
 static_assert( CheckTargetPrintDelay( ) );
 
+#include "PanelTest.inl"
 #include "MapShooterTest.inl"
 #include "WeaponShooterTest.inl"
 

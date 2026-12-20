@@ -9415,6 +9415,7 @@ static void TestJKXArsenalPickupPolicy( ) {
 }
 
 #include "Q3ShootersTest.inl"
+#include "Q3PanelTest.inl"
 
 int main( int argc, char **argv ) {
 	if ( argc == 4 && strcmp( argv[ 1 ], "--glm" ) == 0 ) {
@@ -9577,6 +9578,7 @@ int main( int argc, char **argv ) {
 	TestPlacedModelMap( );
 	TestRackMap( );
 	TestShooters( );
+	TestPanelTurrets( );
 	TestCargoMap( );
 	TestStructuralMap( );
 	TestJKXArsenalPickupPolicy( );
