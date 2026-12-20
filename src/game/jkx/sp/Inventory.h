@@ -24,9 +24,19 @@ constexpr bool AcceptSecurityKey( int count ) {
 	return count < MAX_SECURITY_KEYS;
 }
 
+constexpr int FreeSecurityKeySlot( const char *const ( &messages )[ MAX_SECURITY_KEYS ] ) {
+	for ( int i = 0; i < MAX_SECURITY_KEYS; ++i ) {
+		if ( !messages[ i ] || !*messages[ i ] ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
 bool GoodieKey( const idDict &item );
 const char *SecurityKeyName( const idDict &item );
 void SetKeyIdentity( idDict &item, const char *name, bool goodie );
+bool SecurityKeyGive( idActor &actor, const char *name );
 bool SecurityKeyCheck( idActor &actor, const char *name );
 void SecurityKeyTake( idActor &actor, const char *name );
 bool GoodieKeyTake( idPlayer &player );
