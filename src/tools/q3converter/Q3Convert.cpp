@@ -6453,7 +6453,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 						   : ( breakable	? breakableFlags
 							   : towerMover ? sourceCrusherFlag
 											: usableFlags ) ) ) != 0 ||
-				 ( !usable && !staticUse && callback[ 0 ] != '\0' ) ||
+				 ( !door && !usable && !staticUse && callback[ 0 ] != '\0' ) ||
 				 ( !scriptedMover && !hologram && !walkwayHall2b && !staticUse &&
 				   ( runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ) ) ||
 				 ( !breakable && !usable && !staticUse && entities.Find( index, "health" ) != NULL ) ||
@@ -7027,7 +7027,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 					}
 				}
 			}
-			if ( ( !usable && !staticUse ) || callback[ 0 ] == '\0' ) {
+			if ( ( !door && !usable && !staticUse ) || callback[ 0 ] == '\0' ) {
 				runners.entries.Append( runner );
 				++usableCount;
 				continue;
@@ -11201,8 +11201,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 					runner.breakableNoExplosion = true;
 				}
 			}
-			if ( !runner.worldBrush || !entities.Find( i, "usescript" ) || multiplayer ) {
-				if ( multiplayer && runner.worldBrush && entities.Find( i, "usescript" ) ) {
+			if ( ( !runner.worldBrush && !runner.slidingDoor ) || !entities.Find( i, "usescript" ) || multiplayer ) {
+				if ( multiplayer && ( runner.worldBrush || runner.slidingDoor ) && entities.Find( i, "usescript" ) ) {
 					common->Printf( "Academy deferred multiplayer brush script %d\n", i );
 				}
 				campaign.entries.Append( runner );

@@ -6,6 +6,10 @@
 #include "ai/AI_Manager.h"
 #include "mp/match/MatchDeadline.h"
 #include "jkx/entity/Usable.h"
+#include "jkx/entity/BinaryPolicy.h"
+#include "jkx/ai/AlertEvents.h"
+#include "jkx/weapon/DeployedCharge.h"
+#include "jkx/weapon/LooseSaber.h"
 
 // a mover will update any gui entities in it's target list with 
 // a key/val pair of "mover" "state" from below.. guis can represent
@@ -3316,22 +3320,24 @@ Pos1 is "at rest", pos2 is "activated"
 */
 
 const idEventDef EV_Mover_ReturnToPos1( "<returntopos1>", NULL );
+static const idEventDef EV_BinaryMoverGo( "<binaryMoverGo>" );
 const idEventDef EV_Mover_MatchTeam( "<matchteam>", "dd" );
 const idEventDef EV_Mover_Enable( "enable", NULL );
 const idEventDef EV_Mover_Disable( "disable", NULL );
 
 CLASS_DECLARATION( idEntity, idMover_Binary )
-	EVENT( EV_FindGuiTargets,			idMover_Binary::Event_FindGuiTargets )
-	EVENT( EV_Thread_SetCallback,		idMover_Binary::Event_SetCallback )
-	EVENT( EV_Mover_ReturnToPos1,		idMover_Binary::Event_ReturnToPos1 )
-	EVENT( EV_Activate,					idMover_Binary::Event_Use_BinaryMover )
-	EVENT( EV_ReachedPos,				idMover_Binary::Event_Reached_BinaryMover )
-	EVENT( EV_Mover_MatchTeam,			idMover_Binary::Event_MatchActivateTeam )
-	EVENT( EV_Mover_Enable,				idMover_Binary::Event_Enable )
-	EVENT( EV_Mover_Disable,			idMover_Binary::Event_Disable )
-	EVENT( EV_Mover_OpenPortal,			idMover_Binary::Event_OpenPortal )
-	EVENT( EV_Mover_ClosePortal,		idMover_Binary::Event_ClosePortal )
-	EVENT( EV_Mover_InitGuiTargets,		idMover_Binary::Event_InitGuiTargets )
+EVENT( EV_BinaryMoverGo, idMover_Binary::UseBinaryMoverGo )
+EVENT( EV_FindGuiTargets, idMover_Binary::Event_FindGuiTargets )
+EVENT( EV_Thread_SetCallback, idMover_Binary::Event_SetCallback )
+EVENT( EV_Mover_ReturnToPos1, idMover_Binary::Event_ReturnToPos1 )
+EVENT( EV_Activate, idMover_Binary::Event_Use_BinaryMover )
+EVENT( EV_ReachedPos, idMover_Binary::Event_Reached_BinaryMover )
+EVENT( EV_Mover_MatchTeam, idMover_Binary::Event_MatchActivateTeam )
+EVENT( EV_Mover_Enable, idMover_Binary::Event_Enable )
+EVENT( EV_Mover_Disable, idMover_Binary::Event_Disable )
+EVENT( EV_Mover_OpenPortal, idMover_Binary::Event_OpenPortal )
+EVENT( EV_Mover_ClosePortal, idMover_Binary::Event_ClosePortal )
+EVENT( EV_Mover_InitGuiTargets, idMover_Binary::Event_InitGuiTargets )
 END_CLASS
 
 /*
@@ -3614,7 +3620,13 @@ void idMover_Binary::Spawn( void ) {
 	} else {
 		// find the first entity spawned on this team (which could be us)
 		for( ent = gameLocal.spawnedEntities.Next(); ent != NULL; ent = ent->spawnNode.Next() ) {
-			if ( ent->IsType( idMover_Binary::Type ) && !idStr::Icmp( static_cast<idMover_Binary *>(ent)->team.c_str(), temp ) ) {
+			if ( !ent->IsType( idMover_Binary::Type ) ) {
+				continue;
+			}
+			const idMover_Binary *candidate = static_cast<idMover_Binary *>( ent );
+			if ( SourceBinaryMover( ) ? ( candidate->GetInstance( ) == GetInstance( ) &&
+										  candidate->SourceBinaryMover( ) && !candidate->team.Cmp( temp ) )
+									  : !candidate->team.Icmp( temp ) ) {
 				break;
 			}
 		}
@@ -3654,6 +3666,12 @@ void idMover_Binary::Spawn( void ) {
 
 	if ( moveMaster != this ) {
 		JoinActivateTeam( moveMaster );
+		// G_FindTeams sends named activation to the leader, including a
+		// targetname authored only on a later leaf.
+		if ( SourceBinaryMover( ) && spawnArgs.GetString( "source_targetname" )[ 0 ] ) {
+			moveMaster->spawnArgs.Set( "source_targetname", spawnArgs.GetString( "source_targetname" ) );
+			spawnArgs.Delete( "source_targetname" );
+		}
 	}
 
 	idBounds soundOrigin;
@@ -3742,6 +3760,8 @@ void idMover_Binary::UpdateMoverSound( moverState_t state ) {
 idMover_Binary::SetMoverState
 ===============
 */
+#include "jkx/entity/BinaryTravel.inl"
+
 void idMover_Binary::SetMoverState( moverState_t newstate, int time ) {
 	idVec3 	delta;
 
@@ -3765,22 +3785,12 @@ void idMover_Binary::SetMoverState( moverState_t newstate, int time ) {
 		}
 		case MOVER_1TO2: {
 			Signal( SIG_MOVER_1TO2 );
-			physicsObj.SetLinearExtrapolation( EXTRAPOLATION_LINEAR, time, duration, pos1, ( pos2 - pos1 ) * 1000.0f / duration, vec3_origin );
-			if ( accelTime != 0 || decelTime != 0 ) {
-				physicsObj.SetLinearInterpolation( time, accelTime, decelTime, duration, pos1, pos2 );
-			} else {
-				physicsObj.SetLinearInterpolation( 0, 0, 0, 0, pos1, pos2 );
-			}
+			SetBinaryTravel( pos1, pos2, time );
 			break;
 		}
 		case MOVER_2TO1: {
 			Signal( SIG_MOVER_2TO1 );
-			physicsObj.SetLinearExtrapolation( EXTRAPOLATION_LINEAR, time, duration, pos2, ( pos1 - pos2 ) * 1000.0f / duration, vec3_origin );
-			if ( accelTime != 0 || decelTime != 0 ) {
-				physicsObj.SetLinearInterpolation( time, accelTime, decelTime, duration, pos2, pos1 );
-			} else {
-				physicsObj.SetLinearInterpolation( 0, 0, 0, 0, pos1, pos2 );
-			}
+			SetBinaryTravel( pos2, pos1, time );
 			break;
 		}
 	}
@@ -3934,6 +3944,9 @@ idMover_Binary::Event_ReturnToPos1
 */
 void idMover_Binary::Event_ReturnToPos1( void ) {
 	MatchActivateTeam( MOVER_2TO1, gameLocal.time );
+	if ( SourceBinaryMover( ) ) {
+		MoverAlert( *this, "snd_close", false );
+	}
 }
 
 /*
@@ -3961,6 +3974,13 @@ void idMover_Binary::Event_Reached_BinaryMover( void ) {
 //		UpdateBuddies( 1 );
 // RAVEN END
 
+		if ( SourceBinaryMover( ) ) {
+			SetBlocked( false );
+			if ( !gameLocal.isClient ) {
+				ReachedSourceMover( true );
+			}
+			return;
+		}
 		if ( enabled && wait >= 0 && !spawnArgs.GetBool( "toggle" ) ) {
 			// return to pos1 after a delay
 			PostEventSec( &EV_Mover_ReturnToPos1, wait );
@@ -3996,6 +4016,13 @@ void idMover_Binary::Event_Reached_BinaryMover( void ) {
 			ProcessEvent( &EV_Mover_ClosePortal );
 		}
 
+		if ( SourceBinaryMover( ) ) {
+			SetBlocked( false );
+			if ( !gameLocal.isClient ) {
+				ReachedSourceMover( false );
+			}
+			return;
+		}
 		if ( enabled && wait >= 0 && spawnArgs.GetBool( "continuous" ) ) {
 			PostEventSec( &EV_Activate, wait, this );
 		}
@@ -4164,6 +4191,10 @@ void idMover_Binary::Use_BinaryMover( idEntity *activator ) {
 		return;
 	}
 
+	if ( SourceBinaryMover( ) ) {
+		UseSourceMover( activator, activator && activator->IsType( idActor::Type ) );
+		return;
+	}
 	activatedBy = activator;
 
 	if ( moverState == MOVER_POS1 && !deferedOpen) {
@@ -4329,7 +4360,8 @@ void idMover_Binary::InitSpeed( idVec3 &mpos1, idVec3 &mpos2, float mspeed, floa
 	// calculate time to reach second position from speed
 	move = pos2 - pos1;
 	distance = move.Length();
-	duration = idPhysics::SnapTimeToPhysicsFrame( distance * 1000 / speed );
+	duration = SourceBinaryMover( ) ? int( distance * 1000 / speed )
+									: idPhysics::SnapTimeToPhysicsFrame( distance * 1000 / speed );
 	if ( duration <= 0 ) {
 		duration = 1;
 	}
@@ -4653,6 +4685,13 @@ void idDoor::Spawn( void ) {
 		spawnArgs.GetFloat( "angle", "0", dir );
 	}
 	GetMovedir( dir, movedir );
+	const bool sourceDoor = SourceBinaryMover( );
+	if ( sourceDoor && spawnArgs.FindKey( "source_angles" ) ) {
+		const idAngles angles = spawnArgs.GetAngles( "source_angles" );
+		movedir				  = angles == idAngles( 0, -1, 0 )	 ? idVec3( 0, 0, 1 )
+								: angles == idAngles( 0, -2, 0 ) ? idVec3( 0, 0, -1 )
+																 : angles.ToForward( );
+	}
 
 	// default speed of 400
 	spawnArgs.GetFloat( "speed", "400", speed );
@@ -4703,9 +4742,13 @@ void idDoor::Spawn( void ) {
 	pos2 = pos1 + distance * movedir;
 
 	// if "start_open", reverse position 1 and 2
-	if ( start_open ) {
+	if ( start_open && sourceDoor ) {
+		const idVec3 start = pos1;
+		pos1			   = pos2;
+		pos2			   = start;
+	} else if ( start_open ) {
 		// post it after EV_SpawnBind
-		PostEventMS( &EV_Door_StartOpen, 1 );		
+		PostEventMS( &EV_Door_StartOpen, 1 );
 	}
 
 	if ( spawnArgs.GetFloat( "time", "1", time ) ) {
@@ -4718,7 +4761,10 @@ void idDoor::Spawn( void ) {
 		if ( health ) {
 			fl.takedamage = true;
 		}
-		if ( noTouch || health ) {
+		if ( sourceDoor ) {
+			// Defer the decision until G_FindTeams has collected all target names.
+			PostEventMS( &EV_Door_SpawnDoorTrigger, 100 );
+		} else if ( noTouch || health ) {
 			// non touch/shoot doors
 			PostEventMS( &EV_Mover_MatchTeam, 0, moverState, gameLocal.time );
 
@@ -4734,13 +4780,13 @@ void idDoor::Spawn( void ) {
 
 	// see if we are on an areaportal
 	areaPortal = gameRenderWorld->FindPortal( GetPhysics()->GetAbsBounds() );
-	if ( !start_open ) {
+	if ( !start_open || sourceDoor ) {
 		// start closed
 		ProcessEvent( &EV_Mover_ClosePortal );
 	}
 
 	int locked = spawnArgs.GetInt( "locked" );
-	if ( locked != 0 && spawnArgs.GetBool( "unpadded_travel" ) ) {
+	if ( ( sourceDoor || spawnArgs.GetBool( "unpadded_travel" ) ) && locked != 0 ) {
 		spawnArgs.SetBool( "lock_indicator", true );
 		SetShaderParm( 8, 1.0f );
 		SetShaderParm( 9, 0.0f );
@@ -4937,6 +4983,12 @@ idDoor::Use
 ================
 */
 void idDoor::Use( idEntity *other, idEntity *activator ) {
+	if ( SourceBinaryMover( ) ) {
+		if ( !IsLocked( ) ) {
+			ProcessEvent( &EV_Activate, activator );
+		}
+		return;
+	}
 	if ( IsUseInactive( ) ) {
 		return;
 	}
@@ -4997,6 +5049,13 @@ void idDoor::Lock( int f ) {
 				}
 			}
 			door->spawnArgs.SetInt( "locked", f );
+			if ( SourceBinaryMover( ) ) {
+				door->spawnArgs.SetBool( "lock_indicator", true );
+				if ( !f && !door->spawnArgs.GetBool( "toggle" ) ) {
+					// Unlocking consumes the remote name unless the door toggles.
+					door->spawnArgs.Delete( "source_targetname" );
+				}
+			}
 			if ( door->spawnArgs.GetBool( "lock_indicator" ) ) {
 				door->SetShaderParm( 8, 1.0f );
 				door->SetShaderParm( 9, f != 0 ? 0.0f : 1.0f );
@@ -5017,7 +5076,7 @@ void idDoor::Lock( int f ) {
 		}
 	}
 
-	if ( f ) {
+	if ( f && !SourceBinaryMover( ) ) {
 		Close();
 	}
 }
@@ -5073,7 +5132,7 @@ void idDoor::CalcTriggerBounds( float size, idBounds &bounds ) {
 			bounds.AddBounds( other->GetPhysics()->GetAbsBounds() );
 
 			// set all of the slaves as shootable
-			other->fl.takedamage = true;
+			other->fl.takedamage = !SourceBinaryMover( ) || health > 0;
 		}
 	}
 
@@ -5161,6 +5220,18 @@ void idDoor::Event_SpawnDoorTrigger( void ) {
 	}
 
 	// check if any of the doors are marked as toggled
+	if ( SourceBinaryMover( ) ) {
+		const int  flags  = spawnArgs.GetInt( "q3_spawnflags" );
+		const bool manual = ( !gameLocal.isMultiplayer || GetGameTitle( ) == jkx::GAME_JK3 ) && ( flags & ( 2 | 64 ) );
+		noTouch = !jkx::DoorSpawnTrigger( IsLocked( ) != 0, spawnArgs.GetString( "source_targetname" )[ 0 ] != 0,
+										  health != 0, manual );
+		if ( noTouch ) {
+			if ( moverState == MOVER_POS1 ) {
+				MatchActivateTeam( moverState, gameLocal.time );
+			}
+			return;
+		}
+	}
 	toggle = false;
 	for( other = moveMaster; other != NULL; other = other->GetActivateChain() ) {
 		if ( other->IsType( idDoor::Type ) && other->spawnArgs.GetBool( "toggle" ) ) {
@@ -5169,7 +5240,7 @@ void idDoor::Event_SpawnDoorTrigger( void ) {
 		}
 	}
 
-	if ( toggle ) {
+	if ( toggle && !SourceBinaryMover( ) ) {
 		// mark them all as toggled
 		for( other = moveMaster; other != NULL; other = other->GetActivateChain() ) {
 			if ( other->IsType( idDoor::Type ) ) {
@@ -5205,7 +5276,9 @@ void idDoor::Event_SpawnDoorTrigger( void ) {
 
 	GetLocalTriggerPosition( trigger );
 
-	MatchActivateTeam( moverState, gameLocal.time );
+	if ( !SourceBinaryMover( ) || moverState == MOVER_POS1 ) {
+		MatchActivateTeam( moverState, gameLocal.time );
+	}
 }
 
 /*
@@ -5278,6 +5351,10 @@ idDoor::Blocked_Door
 ================
 */
 void idDoor::Event_TeamBlocked( idEntity *blockedEntity, idEntity *blockingEntity ) {
+	if ( SourceBinaryMover( ) ) {
+		BlockedDoor( blockingEntity );
+		return;
+	}
 	if ( !blockingEntity->fl.takedamage ) {
 		if ( blockingEntity->IsType( idAI::GetClassType() ) ) {
 			//burning out already
@@ -5342,6 +5419,10 @@ idDoor::Event_PartBlocked
 ===============
 */
 void idDoor::Event_PartBlocked( idEntity *blockingEntity ) {
+	if ( SourceBinaryMover( ) ) {
+		// The leader already handled this obstacle in Blocked_Door.
+		return;
+	}
 	if ( damage > 0.0f ) {
 		blockingEntity->Damage( this, this, vec3_origin, "damage_moverCrush", damage, INVALID_JOINT );
 	}
@@ -5368,7 +5449,44 @@ void idDoor::Event_ReturnToPos1( void ) {
 idDoor::Event_Touch
 ================
 */
+void idDoor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+					 float damageScale, int location ) {
+	if ( gameLocal.isMultiplayer && SourceBinaryMover( ) ) {
+		// In both MP releases the health key enables the input, rather than a damage threshold.
+		if ( !gameLocal.isClient && fl.takedamage && moverState == MOVER_POS1 ) {
+			ProcessEvent( &EV_Activate, attacker );
+		}
+		return;
+	}
+	idMover_Binary::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+}
+
 void idDoor::Event_Touch( idEntity *other, trace_t *trace ) {
+	if ( SourceBinaryMover( ) ) {
+		if ( gameLocal.isClient || other == NULL || !trigger || !trace || trace->c.id != trigger->GetId( ) ) {
+			return;
+		}
+		idPlayer *player = other->IsType( idPlayer::Type ) ? static_cast<idPlayer *>( other ) : NULL;
+		if ( gameLocal.isMultiplayer && player && player->spectating ) {
+			Event_SpectatorTouch( player, trace );
+			return;
+		}
+		if ( !enabled || IsUseInactive( ) || spawnArgs.GetInt( "triggerLockCount" ) > 0 || moverState == MOVER_1TO2 ) {
+			return;
+		}
+		const bool academyMP = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3;
+		const int  side		 = player && gameLocal.IsTeamGame( ) ? ( player->team == TEAM_MARINE ? 1 : 2 ) : 0;
+		if ( !jkx::DoorTouchAllowed( IsLocked( ) != 0, academyMP, spawnArgs.GetInt( "teamallow" ), side ) ) {
+			return;
+		}
+		if ( spawnArgs.GetString( "supply_inventory_name" )[ 0 ] ) {
+			ProcessEvent( &EV_Activate, other );
+		} else {
+			// A permitted Siege team may enter without consuming the persistent lock.
+			UseSourceMover( other, false );
+		}
+		return;
+	}
 	idVec3		contact, translate;
 	idVec3		planeaxis1, planeaxis2, normal;
 	idBounds	bounds;
@@ -5415,6 +5533,37 @@ void idDoor::Event_SpectatorTouch( idEntity *other, trace_t *trace ) {
 // RAVEN END
 
 	p = static_cast< idPlayer * >( other );
+	if ( SourceBinaryMover( ) ) {
+		if ( gameLocal.isClient || !trigger || moverState == MOVER_POS2 || moverState == MOVER_1TO2 ) {
+			return;
+		}
+		// Both pinned releases exit opposite the spectator and centre both
+		// other axes. Only Academy verifies the exit hull and world cluster.
+		bounds		   = trigger->GetAbsBounds( );
+		translate	   = bounds.GetCenter( );
+		const int axis = normalAxisIndex;
+		translate[ axis ] =
+			jkx::SpectatorDoorExit( p->GetPhysics( )->GetOrigin( )[ axis ], bounds[ 0 ][ axis ], bounds[ 1 ][ axis ] );
+		if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+			const idBounds hull( idVec3( -15, -15, -24 ), idVec3( 15, 15, 40 ) );
+			trace_t		   exit;
+			gameLocal.TraceBounds( p, exit, translate, translate, hull, MASK_PLAYERSOLID, p );
+			if ( exit.fraction < 1.0f || exit.c.entityNum != ENTITYNUM_NONE ||
+				 gameRenderWorld->PointInArea( translate ) < 0 ) {
+				return;
+			}
+		}
+		normal.Zero( );
+		normal[ axis ] = translate[ axis ] < bounds[ 0 ][ axis ] ? -1.0f : 1.0f;
+		translate.z += 1.0f;
+		gameLocal.InvalidateMPLagCompensationHistory( p->entityNumber );
+		p->SetOrigin( translate );
+		p->SetViewAngles( normal.ToAngles( ) );
+		p->GetPhysics( )->SetLinearVelocity( normal * 400.0f );
+		static_cast<idPhysics_Player *>( p->GetPlayerPhysics( ) )->SetKnockBack( 160, true );
+		p->lastSpectateTeleport = gameLocal.time;
+		return;
+	}
 	// avoid flicker when stopping right at clip box boundaries
 	if ( p->lastSpectateTeleport > gameLocal.time - 1000 ) {
 		return;
@@ -5442,13 +5591,29 @@ idDoor::Event_Activate
 ================
 */
 void idDoor::Event_Activate( idEntity *activator ) {
+	if ( SourceBinaryMover( ) ) {
+		if ( gameLocal.isClient || !enabled ) {
+			return;
+		}
+		if ( moveMaster != this ) {
+			moveMaster->ProcessEvent( &EV_Activate, activator );
+			return;
+		}
+		if ( IsUseInactive( ) ) {
+			return;
+		}
+		if ( IsLocked( ) ) {
+			Lock( 0 );
+			return;
+		}
+	}
 	if ( IsUseInactive( ) ) {
 		return;
 	}
 	int old_lock;
 	const char *supplyKey = spawnArgs.GetString( "supply_inventory_name" );
-	if ( supplyKey[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+	if ( supplyKey[ 0 ] != '\0' && !( SourceBinaryMover( ) && spawnArgs.GetBool( "supply_opened" ) ) &&
+		 gameLocal.world != NULL && !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		if ( activator == NULL || !activator->IsType( idPlayer::Type ) || spawnArgs.GetBool( "supply_opened" ) ||
 			 GetMoverState( ) != MOVER_POS1 || gameLocal.time < spawnArgs.GetInt( "supply_retry_at" ) ) {
 			return;
@@ -5463,10 +5628,16 @@ void idDoor::Event_Activate( idEntity *activator ) {
 		}
 		player->RemoveInventoryItem( key );
 		spawnArgs.SetBool( "supply_opened", true );
-		fl.usable = false;
+		if ( !SourceBinaryMover( ) ) {
+			fl.usable = false;
+		}
 		StartSound( "snd_supply_pass", SND_CHANNEL_ANY, 0, false, NULL );
 	}
 
+	if ( SourceBinaryMover( ) ) {
+		Use_BinaryMover( activator );
+		return;
+	}
 	if ( spawnArgs.GetInt( "locked" ) ) {
 		if ( !trigger ) {
 			PostEventMS( &EV_Door_SpawnDoorTrigger, 0 );

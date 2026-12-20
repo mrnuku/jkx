@@ -165,6 +165,18 @@ entityDef damage_force_lightning {
 	"scaleEntityDamage" "1"
 }
 
+entityDef damage_mover_crush {
+	"damage" "1"
+	"knockback" "0"
+}
+
+entityDef damage_mover_crush_mp {
+	"inherit" "damage_mover_crush"
+	"noArmor" "1"
+	"noProtection" "1"
+	"noGod" "1"
+}
+
 entityDef damage_tower_crush {
 	"damage" "1"
 	"knockback" "0"

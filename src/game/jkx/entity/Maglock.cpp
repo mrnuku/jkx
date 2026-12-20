@@ -11,6 +11,7 @@ END_CLASS
 void jkxMaglock::Spawn( ) {
 	GetPhysics( )->SetContents( 0 );
 	fl.takedamage = false;
+	// Give the doors and their trigger volumes time to link after map startup.
 	PostEventMS( &EV_MaglockLink, 400 );
 }
 
@@ -25,6 +26,12 @@ void jkxMaglock::Restore( idRestoreGame *savefile ) {
 void jkxMaglock::Event_Link( ) {
 	const idVec3 origin	 = GetPhysics( )->GetOrigin( );
 	const idVec3 forward = GetPhysics( )->GetAxis( )[ 0 ];
+	if ( gameLocal.Contents( this, origin - 4.0f * forward, NULL, mat3_identity,
+							 MASK_SHOT_BOUNDINGBOX | CONTENTS_CORPSE, this ) ) {
+		gameLocal.Warning( "misc_maglock '%s' starts in solid at %s", GetName( ), origin.ToString( ) );
+		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
 	trace_t		 trace;
 	gameLocal.TracePoint( this, trace, origin - 4.0f * forward, origin + 128.0f * forward,
 						  MASK_SHOT_BOUNDINGBOX | CONTENTS_CORPSE, this );
@@ -39,15 +46,15 @@ void jkxMaglock::Event_Link( ) {
 	if ( !target ) {
 		target = &door;
 	}
-	receiver		= target;
-	const int count = target->spawnArgs.GetInt( "lockCount" );
-	target->spawnArgs.SetInt( "lockCount", count + 1 );
-	if ( count == 0 ) {
-		if ( target->IsType( idDoor::Type ) ) {
-			static_cast<idDoor *>( target )->Lock( 1 );
-		} else {
-			target->spawnArgs.SetBool( "inactive", true );
-		}
+	receiver = target;
+	// Q4 embeds the generated trigger in the master. Inactivating that volume
+	// must not turn a scripted activation into a permanent door unlock.
+	const bool embedded = target == &door && door.HasDoorTrigger( );
+	spawnArgs.SetBool( "embedded_trigger", embedded );
+	const char *key = embedded ? "triggerLockCount" : "lockCount";
+	target->spawnArgs.SetInt( key, target->spawnArgs.GetInt( key ) + 1 );
+	if ( !embedded ) {
+		target->SetInactive( true );
 	}
 	SetOrigin( trace.endpos );
 	SetAxis( trace.c.normal.ToAngles( ).ToMat3( ) );
@@ -71,22 +78,27 @@ void jkxMaglock::Killed( idEntity *inflictor, idEntity *attacker, int damage, co
 	GetPhysics( )->SetContents( 0 );
 	idEntity *target = receiver.GetEntity( );
 	if ( target != NULL ) {
-		const int count = target->spawnArgs.GetInt( "lockCount" ) - 1;
-		target->spawnArgs.SetInt( "lockCount", count );
-		if ( count == 0 ) {
-			if ( target->IsType( idDoor::Type ) ) {
-				static_cast<idDoor *>( target )->Lock( 0 );
-			} else {
-				target->spawnArgs.SetBool( "inactive", false );
-			}
+		const bool	embedded = spawnArgs.GetBool( "embedded_trigger" );
+		const char *key		 = embedded ? "triggerLockCount" : "lockCount";
+		const int	count	 = target->spawnArgs.GetInt( key ) - 1;
+		target->spawnArgs.SetInt( key, count );
+		if ( count == 0 && !embedded ) {
+			target->SetInactive( false );
 		}
 	}
 	receiver = NULL;
-	StartSound( "snd_break", SND_CHANNEL_ANY, 0, false, NULL );
-	Hide( );
-	PostEventMS( &EV_Remove, 0 );
 	const char *name = spawnArgs.GetString( "source_target" );
 	if ( name[ 0 ] != '\0' ) {
+		idEntityPtr<idEntity> self( this );
 		ActivateNamedTargets( name, GetName( ), attacker );
+		if ( !self.GetEntity( ) ) {
+			return;
+		}
 	}
+	StartSound( "snd_break", SND_CHANNEL_ANY, 0, false, NULL );
+	if ( spawnArgs.GetString( "fx_break" )[ 0 ] ) {
+		gameLocal.PlayEffect( spawnArgs, "fx_break", GetPhysics( )->GetOrigin( ), GetPhysics( )->GetAxis( ) );
+	}
+	Hide( );
+	PostEventMS( &EV_Remove, 0 );
 }
