@@ -3510,7 +3510,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			( classname &&
 			  ( entities.Equal( *classname, "shooter_plasma" ) || entities.Equal( *classname, "emplaced_gun" ) ||
 				entities.Equal( *classname, "target_push" ) || entities.Equal( *classname, "trigger_hurt" ) ||
-				( entities.Equal( *classname, "target_speaker" ) && entities.Find( index, "usescript" ) ) ) );
+				( ( entities.Equal( *classname, "target_speaker" ) ||
+					entities.Equal( *classname, "target_play_music" ) ) &&
+				  entities.Find( index, "usescript" ) ) ) );
 		if ( worldTarget && !entities.Find( index, "usescript" ) ) {
 			continue;
 		}
@@ -10783,7 +10785,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			  ( !multiplayer &&
 				( entities.Equal( *type, "shooter_plasma" ) || entities.Equal( *type, "emplaced_gun" ) ||
 				  entities.Equal( *type, "emplaced_eweb" ) || entities.Equal( *type, "target_push" ) ||
-				  entities.Equal( *type, "trigger_hurt" ) || entities.Equal( *type, "target_speaker" ) ) ) );
+				  entities.Equal( *type, "trigger_hurt" ) || entities.Equal( *type, "target_speaker" ) ||
+				  entities.Equal( *type, "target_play_music" ) ) ) );
 		if ( worldTarget && ( multiplayer || !entities.Find( i, "usescript" ) ) ) {
 			continue;
 		}
@@ -11337,7 +11340,8 @@ static bool ExportRackGoods( const char *base, const char *scene, assetSet_t &as
 #include "Q3TurretShots.inl"
 
 static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
-								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues, uint64_t held, uint64_t &work,
+								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues,
+								const idList<mapScriptRunner_t> &runners, uint64_t held, uint64_t &work,
 								uint64_t &output, idList<idStr> &owned );
 
 static bool ExportReplicators( const bspView_t &bsp, const char *base, const char *scene, assetSet_t &assets,
@@ -13206,10 +13210,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		if ( success && modelIndex == 0 && !refreshMap &&
 			 ( emitRunners || outputNamespace.academy || !arena.longName.IsEmpty( ) || campaign.entries.Num( ) > 0 ||
 			   ( !idStr::Icmp( stem, "pit" ) && !idStr::Icmp( outputNamespace.maps, "jk2" ) ) ) ) {
-			success =
-				ExportMapEquipment( bsp, retailBase, stem, !arena.longName.IsEmpty( ), assets, volumeCues,
-									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
-									remainingWork, remainingOutput, owned );
+			success = ExportMapEquipment(
+				bsp, retailBase, stem, !arena.longName.IsEmpty( ), assets, volumeCues, campaign.entries,
+				baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ), remainingWork,
+				remainingOutput, owned );
 		}
 		if ( success && ( outputNamespace.academy || !arena.longName.IsEmpty( ) ) && modelIndex == 0 && !refreshMap ) {
 			success =
@@ -19787,6 +19791,47 @@ static bool ReadScoreTrack( const idList<unsigned char> &bytes, const char *name
 			}
 			track.exits.Append( exit );
 		} else {
+			return false;
+		}
+	}
+	return false;
+}
+
+// Resolve levelmusic aliases before looking up the folder. Some score sets
+// share another map's tracks while retaining their own configstring name.
+static bool TargetScoreMember( assetSet_t &assets, const char *profile, idStr &member, uint64_t &work ) {
+	assetReference_t	  reference;
+	idList<unsigned char> bytes;
+	if ( !*profile || !assets.Find( "ext_data/dms.dat", reference ) || !assets.Read( reference, bytes, 64u * 1024u ) ||
+		 !bytes.Num( ) || memchr( bytes.Ptr( ), 0, bytes.Num( ) ) != NULL ) {
+		return false;
+	}
+	bytes.Append( 0 );
+	idStr map = profile;
+	for ( int depth = 0; depth < 8; ++depth ) {
+		if ( work < uint64_t( bytes.Num( ) ) ) {
+			return false;
+		}
+		work -= bytes.Num( );
+		idLexer lexer;
+		if ( !OpenScoreMetadata( lexer, bytes ) || !ReadScoreGroup( lexer, "levelmusic" ) ||
+			 !ReadScoreGroup( lexer, map ) ) {
+			return false;
+		}
+		idToken key;
+		idToken value;
+		idStr	name;
+		while ( lexer.ReadToken( &key ) && key != "}" && lexer.ReadToken( &value ) && ScoreIdentifier( value, name ) ) {
+			if ( key.Icmp( "explore" ) == 0 ) {
+				member = "music/" + map + "/" + name;
+				return true;
+			}
+			if ( key.Icmp( "uses" ) == 0 ) {
+				map = name;
+				break;
+			}
+		}
+		if ( key.Icmp( "uses" ) != 0 ) {
 			return false;
 		}
 	}

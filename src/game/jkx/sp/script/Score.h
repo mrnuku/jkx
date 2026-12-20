@@ -21,6 +21,7 @@ public:
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 	void SetCinematicCue( const char *cue, bool restart );
+	static jkxScore *StartProfile( const idStr &profile );
 
 private:
 	scoreState_t	state		   = SCORE_START;

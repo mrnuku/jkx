@@ -114,7 +114,8 @@ static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t ki
 #include "Q3VolumeSounds.inl"
 
 static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
-								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues, uint64_t held, uint64_t &work,
+								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues,
+								const idList<mapScriptRunner_t> &runners, uint64_t held, uint64_t &work,
 								uint64_t &output, idList<idStr> &owned ) {
 	bool needed[ TURRET_COUNT ] = { };
 	bool chair					= false;
@@ -133,7 +134,7 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 		}
 		work -= entities.Diagnostic( ).references;
 		if ( !FindMapTurrets( entities, multiplayer, needed, chair, web ) ||
-			 !ExportVolumeSounds( entities, assets, stem, multiplayer, volumeCues, work, output, owned ) ) {
+			 !ExportVolumeSounds( entities, assets, stem, multiplayer, volumeCues, runners, work, output, owned ) ) {
 			return false;
 		}
 	}

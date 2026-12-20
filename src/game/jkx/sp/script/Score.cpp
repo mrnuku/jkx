@@ -32,8 +32,22 @@ void StartMapScore( ) {
 		map.StripLeading( "campaign_" );
 	}
 	const idStr profile = ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "music_jk3_" : "music_" ) + map;
+	jkxScore::StartProfile( profile );
+}
+
+jkxScore *jkxScore::StartProfile( const idStr &profile ) {
 	if ( gameLocal.FindEntityDefDict( profile, false ) == NULL ) {
-		return;
+		return NULL;
+	}
+	if ( jkxScore *score = FindScore( ) ) {
+		score->spawnArgs.Set( "music_profile", profile );
+		score->SetCinematicCue( "", true );
+		score->state	  = SCORE_START;
+		score->dmBeatTime = 0;
+		return score;
+	}
+	if ( gameLocal.FindEntity( SCORE_NAME ) != NULL ) {
+		return NULL;
 	}
 
 	idDict args;
@@ -47,7 +61,9 @@ void StartMapScore( ) {
 	idEntity *controller = NULL;
 	if ( !gameLocal.SpawnEntityDef( args, &controller, false ) || controller == NULL ) {
 		gameLocal.Warning( "Could not start JKX score profile '%s'", profile.c_str( ) );
+		return NULL;
 	}
+	return static_cast<jkxScore *>( controller );
 }
 
 

@@ -60,6 +60,6 @@ private:
 void StartMapScore( );
 
 
-#include "jkx/jk2sp/script/CinematicMusic.h"
+#include "jkx/entity/CinematicMusic.h"
 
 #endif /* !__GAME_SOUND_H__ */
