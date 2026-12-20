@@ -2621,10 +2621,21 @@ def run(args):
                     "_impulse2\nwaitMsec 1500\nset in_movementProbe _forward\nwaitMsec 300\n"
                     'set in_movementProbe ""\nset in_presentationViewProbeAttack 1\n'
                     "waitMsec 2000\nset in_presentationViewProbeAttack 0\nwaitMsec 800\n")
+                if args.limb_contact and i == 1:
+                    (game / "reattach.cfg").write_text("waitMsec 100\nexec reattach.cfg\n")
+                    actions += "exec reattach.cfg\n"
+                if args.limb_contact and not args.academy_contact and i == 2:
+                    # The 60-point medium cut knocks the victim beyond reach of
+                    # the follow-up. Use Outcast's lethal 100-point strong cut.
+                    actions = actions.replace("waitMsec 1500", "waitMsec 900\n_impulse59\nwaitMsec 600")
                 if args.academy_contact:
                     # FFA starts with the saber equipped. Keep the target on its free pistol.
                     # Keep the existing medium contact baseline by cycling from fast.
                     actions = actions.replace("_impulse1", "_impulse0").replace("_impulse2", "" if args.paired_contact else "_impulse59")
+                    if args.contact and i == 2:
+                        # The return is still an active blade in mode one. Finish it before
+                        # sampling the final authoritative health, not just the strike.
+                        actions += "waitMsec 1000\n"
                 if args.pistol_contact and i == 2:
                     actions = ('_impulse0\nwaitMsec 1600\nset in_movementProbe _forward\nwaitMsec 800\n'
                                'set in_movementProbe ""\nset in_presentationViewProbeAttack 1\nwaitMsec 1050\n'
@@ -4728,7 +4739,14 @@ def run(args):
         if args.contact or args.idle_blade:
             data = log.read_text(errors="replace")
             health = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(-?\d+)", data)]
-            remote = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+            victim_log = OUT / "client1/jkx/logs/prediction.log"
+            if health and args.academy_contact and not (args.pistol_contact or args.punch_contact):
+                # PREDICT_END belongs to the attacker. The victim may still be one
+                # snapshot behind the final return hit when that command completes.
+                life, final_hp = re.findall(r"JKX_MOVE client=0 life=(\d+) .*?hp=(-?\d+)", data)[-1]
+                wait(jobs[1], victim_log, re.compile(
+                    rf"JKX_MOVE client=0 life={life} .*?hp={final_hp}\b"), timeout=10, server=server)
+            remote = victim_log.read_text(errors="replace")
             observed = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(-?\d+)", remote)]
             if args.academy_contact and "def:damage_telefrag" in data:
                 raise RuntimeError("Two combatants overlapped at spawn with an available second start")
@@ -4770,6 +4788,17 @@ def run(args):
                 print("Predicted and remote punches", strikes, "server health and armor costs", damage)
                 return
             style = {"dual": 6, "staff": 7, None: 2}[args.paired_contact]
+            if args.idle_blade and args.academy_contact:
+                # The idle sequence never sends the attack fixture's style cycle.
+                # A ready blade has a remote stance, not an active JKX_REMOTE cut.
+                style = 1
+                if (not re.search(r"JKX_STYLE_SPAWN slot=1 life=\d+ style=1 queue=0\b", data)
+                        or not re.search(r"JKX_BODY_POSE slot=1 .*?weapon=2 .*?gait=BOTH_SABERFAST_STANCE\b", remote)):
+                    raise RuntimeError("Missing Academy fast ready blade on the server or observer")
+            if args.limb_contact and not args.academy_contact:
+                style = 3
+                if not re.search(r"JKX_STYLE slot=1 time=\d+ style=3 queue=0\b", data):
+                    raise RuntimeError("The Outcast attacker did not commit strong style")
             hits = [tuple(map(int, hit)) for hit in re.findall(
                 rf"SABER_PLAYER_PASS t=(\d+) attacker=player2 armed=0 incoming=(\d+) move=(\d+) style={style} trace=(\d+)", data)]
             attacker = (OUT / "client2/jkx/logs/prediction.log").read_text(errors="replace")
@@ -4786,10 +4815,29 @@ def run(args):
                     if len(selected) != 1 or re.findall(pose, peer) != selected:
                         raise RuntimeError(f"Fatal contact pose mismatch {selected} vs {re.findall(pose, peer)}")
                 print("Fatal saber pose and severed limb", selected, sent)
+                # Wait until both peers present the actual cut. Inspect the victim
+                # on each side of an ordinary respawn in the same client slot.
+                victim = OUT / "client1/jkx"
+                advance = victim / "reattach.next"
+                advance.write_text("echo CUT_START\nlistSpawnArgs player1\necho CUT_END\n"
+                                   "waitMsec 4500\nset in_presentationViewProbeAttack 1\nwaitMsec 400\n"
+                                   "set in_presentationViewProbeAttack 0\nwaitMsec 1200\n"
+                                   "echo LIVE_START\nlistSpawnArgs player1\necho LIVE_END\n")
+                advance.replace(victim / "reattach.cfg")
+                wait(jobs[1], victim_log, "LIVE_END", server=server)
+                restored = victim_log.read_text(errors="replace")
+                cut = restored.partition("CUT_START")[2].partition("CUT_END")[0]
+                live = restored.partition("LIVE_START")[2].partition("LIVE_END")[0]
+                for key in ('"limbOriginalMask"', '"limbBodyModel"'):
+                    if key not in cut or key in live or '"classname"' not in live:
+                        raise RuntimeError(f"Failed to restore {key} after cut")
+                if not re.search(rf"JKX_MOVE client=0 life={int(sent[0][0])+1} .*?hp=[1-9]", restored):
+                    raise RuntimeError("Missing new life after limb removal")
+                print("Restored limb and cleared mask on respawn")
             swept = args.academy_contact and args.saber_damage_mode != 0
             if args.academy_contact and args.idle_blade and args.saber_damage_mode == 1:
                 if (not health or not observed or min(health) < 100 or min(observed) < 100
-                        or "JKX_REMOTE slot=1 " not in remote or "SABER_PLAYER_PASS " in data
+                        or any("SABER_PLAYER_PASS " in trace for trace in (data, remote, attacker))
                         or "attacker:player2 " in data):
                     raise RuntimeError(f"Expected no ready-blade damage in Academy mode one {hits}")
                 print("Academy mode one ready blade remained harmless")
@@ -4810,12 +4858,33 @@ def run(args):
                 if len(damage_rows) != len(hits):
                     raise RuntimeError(f"Missing Academy damage splits {damage_rows} vs {hits}")
                 shield = 25
-                for (_, incoming, _, _), (before, taken, absorbed) in zip(hits, damage_rows):
+                transitions = [hp for i, hp in enumerate(observed) if not i or hp != observed[i - 1]]
+                coalesced_from = None
+                for i, ((tick, incoming, _, _), (before, taken, absorbed)) in enumerate(zip(hits, damage_rows)):
                     if absorbed != min(shield, incoming) or taken + absorbed != incoming:
                         raise RuntimeError(f"Incorrect Academy split {damage_rows} vs {hits}")
                     shield -= absorbed
-                    if before - taken not in health or before - taken not in observed:
-                        raise RuntimeError(f"Missing replicated health {before - taken}")
+                    after = before - taken
+                    if after not in health:
+                        raise RuntimeError(f"Missing authoritative health {after}")
+                    # A moving blade can connect on consecutive 16 ms ticks. Q4
+                    # may deliver both hits in one health snapshot. Require the
+                    # exact uninterrupted damage chain and its observed endpoints.
+                    if (swept and after not in observed and i + 1 < len(hits)
+                            and hits[i + 1][0] == tick + 16 and damage_rows[i + 1][0] == after):
+                        if coalesced_from is None:
+                            coalesced_from = before
+                        if re.search(rf"JKX_PAIN_SENT slot=0 life={life} time={tick} health={after}\b", data):
+                            if not re.search(rf"JKX_PAIN slot=0 life={life} time=\d+ health={after}\b", remote):
+                                raise RuntimeError(f"Missing reliable pain for coalesced hit at {tick}")
+                        continue
+                    if after not in observed:
+                        raise RuntimeError(f"Missing replicated health {after}")
+                    if coalesced_from is not None:
+                        if (coalesced_from, after) not in zip(transitions, transitions[1:]):
+                            raise RuntimeError(f"Missing coalesced health transition {coalesced_from} to {after}")
+                        print("Coalesced adjacent hits", coalesced_from, "to", after)
+                        coalesced_from = None
                 print(f"Academy health before hit, damage and shield spent {damage_rows}")
             expected = [health[0]]
             idle_damage, idle_delay = (1, 350) if args.academy_contact else (5, 200)
@@ -4844,8 +4913,8 @@ def run(args):
                     ramp = max(2, 140 * min(time_ms - start, end - time_ms) // (end - start))
                     if abs(trace - ramp) > 1 or damage != trace * 3 // 2:
                         raise RuntimeError(f"Incorrect paired ramp {ramp} for {hits}")
-                elif damage != (trace * 3 // 2 if args.academy_contact else trace) or trace not in (idle_damage, 60):
-                    raise RuntimeError(f"Incorrect medium damage {hits}")
+                elif damage != (trace * 3 // 2 if args.academy_contact else trace) or trace not in (idle_damage, 100 if style == 3 else 60):
+                    raise RuntimeError(f"Incorrect damage for style {style}: {hits}")
                 if trace == idle_damage:
                     if time_ms <= last_idle + idle_delay:
                         raise RuntimeError(f"Idle deadline {hits}")
