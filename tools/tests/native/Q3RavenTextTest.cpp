@@ -3,6 +3,7 @@
 #include "src/game/jkx/jk3sp/ai/Spawn.h"
 #include "src/tools/q3converter/Q3Skeletal.h"
 #include "src/tools/q3converter/Q3Arena.h"
+#include "src/tools/q3converter/Q3Score.h"
 
 idCommon	 *common	 = NULL;
 idCVarSystem *cvarSystem = NULL;
@@ -61,6 +62,98 @@ void TestClassSetDontFlee( ) {
 		jkx::ClassSetDontFleeJK3( args, false );
 		Check( args.GetBool( "no_flee" ), type );
 	}
+}
+
+void TestScoreProfiles( ) {
+	const char source[] =
+		"levelmusic { first { uses second } second { uses base } "
+		"base { explore Quiet action Fight boss local useboss donor } donor { boss Finale } "
+		"empty { explore placeholder action placeholder } cycle { uses firstcycle } firstcycle { uses cycle } "
+		"missing { uses nowhere } unsafe { explore ../bad action ok } "
+		"badboss { explore quiet action fight useboss first } duplicate { explore a explore b action c } "
+		"malformed { explore a action } }";
+	idList<unsigned char> bytes;
+	bytes.SetNum( sizeof( source ) );
+	memcpy( bytes.Ptr( ), source, sizeof( source ) );
+	scoreProfile_t profile;
+	Check( HasScoreMap( bytes, "FIRST" ) && !HasScoreMap( bytes, "nowhere" ) &&
+			   ReadScoreMap( bytes, "FIRST", profile ) && profile.folder == "base" && profile.tracks[ 0 ] == "quiet" &&
+			   profile.tracks[ 1 ] == "fight" && profile.bossFolder == "donor" && profile.boss == "finale",
+		   "score alias changed the main folder or borrowed more than the boss track" );
+	const char *invalid[] = { "empty", "cycle", "missing", "unsafe", "badboss", "duplicate", "malformed" };
+	for ( const char *map : invalid ) {
+		Check( HasScoreMap( bytes, map ) && !ReadScoreMap( bytes, map, profile ) && profile.folder == "base",
+			   "invalid score profile accepted or partially published" );
+	}
+	bytes.SetNum( bytes.Num( ) - 1 );
+	Check( !ReadScoreMap( bytes, "base", profile ), "unterminated score metadata" );
+}
+
+void TestRetailScore( const char *path, bool academy ) {
+	FILE *file = fopen( path, "rb" );
+	Check( file != NULL, path );
+	idList<unsigned char> bytes;
+	bytes.SetNum( 65537 );
+	const size_t length	  = fread( bytes.Ptr( ), 1, bytes.Num( ), file );
+	const bool	 complete = !ferror( file ) && length && length <= 65536;
+	fclose( file );
+	Check( complete, "invalid dms.dat size or read error" );
+	bytes.SetNum( int( length ) + 1 );
+	bytes[ int( length ) ] = 0;
+	idLexer lexer;
+	Check( OpenScoreMetadata( lexer, bytes ) && ReadScoreGroup( lexer, "levelmusic" ), "no levelmusic table" );
+	int		profiles = 0;
+	int		aliases	 = 0;
+	int		bosses	 = 0;
+	idToken level;
+	while ( lexer.ReadToken( &level ) && level != "}" ) {
+		Check( lexer.ExpectTokenString( "{" ) && lexer.SkipBracedSection( false ) && HasScoreMap( bytes, level ),
+			   "invalid levelmusic record" );
+		scoreProfile_t profile;
+		if ( !academy && !level.Icmp( "yavin_temple" ) ) {
+			Check( !ReadScoreMap( bytes, level, profile ), "placeholder tracks exported" );
+			continue;
+		}
+		Check( ReadScoreMap( bytes, level, profile ), level.c_str( ) );
+		++profiles;
+		scoreTrack_t parsed[ 2 ];
+		for ( int i = 0; i < 2; ++i ) {
+			Check( ReadScoreTrack( bytes, profile.tracks[ i ], parsed[ i ] ), profile.tracks[ i ].c_str( ) );
+			for ( int j = 0; j < parsed[ i ].exits.Num( ); ++j ) {
+				const scoreExit_t &exit = parsed[ i ].exits[ j ];
+				Check( exit.marker.IsEmpty( ) || ( i == 1 && parsed[ 0 ].entries.FindKey( exit.marker ) ),
+					   exit.cue.c_str( ) );
+			}
+		}
+		if ( profile.folder.Icmp( level ) ) {
+			++aliases;
+		}
+		if ( !profile.boss.IsEmpty( ) ) {
+			++bosses;
+		}
+		const idStr *tracks[] = { &profile.tracks[ 0 ], &profile.tracks[ 1 ], &profile.boss };
+		for ( const idStr *track : tracks ) {
+			if ( !track->IsEmpty( ) ) {
+				idLexer music;
+				Check( OpenScoreMetadata( music, bytes ) && ReadScoreGroup( music, "musicfiles" ) &&
+						   ReadScoreGroup( music, *track ),
+					   track->c_str( ) );
+			}
+		}
+		if ( !academy && !level.Icmp( "doom_shields" ) ) {
+			Check( profile.folder == "artus_detention" && profile.bossFolder == "bespin_platform" &&
+					   profile.boss == "besplat_boss",
+				   "Outcast nested useboss lookup" );
+		}
+		if ( academy && !level.Icmp( "t3_hevil" ) ) {
+			Check( profile.folder == "t2_wedge" && profile.bossFolder == "t2_wedge" && profile.boss == "besplat_boss",
+				   "Academy inherited boss folder" );
+		}
+	}
+	Check( level == "}" && !lexer.HadError( ) && profiles == ( academy ? 24 : 26 ) && aliases == ( academy ? 9 : 11 ) &&
+			   bosses == ( academy ? 4 : 5 ),
+		   "retail profile coverage" );
+	printf( "%s: %d profiles, %d aliases, %d bosses\n", academy ? "JK3SP" : "JK2SP", profiles, aliases, bosses );
 }
 
 void TestArena( ) {
@@ -276,10 +369,16 @@ void TestRavenClip( ) {
 
 } // namespace
 
-int main( ) {
+int main( int argc, char **argv ) {
 	Mem_Init( );
 	idStr::InitMemory( );
 	idDict::Init( );
+	Check( argc == 1 || ( argc == 4 && !strcmp( argv[ 1 ], "--score" ) ), "--score <jk2 dms.dat> <jk3 dms.dat>" );
+	TestScoreProfiles( );
+	if ( argc == 4 ) {
+		TestRetailScore( argv[ 2 ], false );
+		TestRetailScore( argv[ 3 ], true );
+	}
 	TestClassSetDontFlee( );
 	TestArena( );
 	TestRavenSkin( );

@@ -3984,3 +3984,9 @@ Release module compilation, fresh diagnostics and native policy fixtures passed 
 Raven 85f5846 and d71d53e8 snd_music.cpp and OpenJK Music_StateCanBeInterrupted let a boss loop interrupt ordinary dynamic music. Only death or silence can interrupt that boss within the same profile. A missing optional cue leaves an active track running. The SP controller keeps the existing ICARUS DM_BOSS request, honors explicit cinematic overrides and accepts the appended boss ordinal on restore. Previous saved values and the wire layout are unchanged.
 
 The module and native policy fixture compiled and passed with fresh diagnostics. Assertions cover the existing last save ordinal, boss entry, missing samples, interruption and death priority. W9 must check an audible loop, transition into silence or death and mid-loop restore with a converted profile. Neither arena variant uses the campaign controller.
+
+### W8 campaign score profiles
+
+Both original snd_music.cpp readers and OpenJK follow levelmusic uses before selecting tracks. A useboss reference selects the other folder's boss alone. The shared native reader rejects the tenth redirection, broken references and placeholder tracks. Scene conversion emits the explore and action loops, entry and exit markers, death cue and available boss track. Aliases retain their requested identity while reusing audio within a scene. Kejim and Yavin retain their separate score bundles.
+
+The retail metadata fixture read 26 Outcast and 24 Academy profiles, including 11 and 9 aliases and 5 and 4 boss selections respectively. It checked the marker references and rejected Outcast's placeholder yavin_temple. Release compilation and native RBSP fixtures passed. This checks metadata separately from audio export. W9 still needs scene publication, playback, target replacement, priority and mid-loop restore checks. MP retains its existing playback path and has no SP boss controller.
