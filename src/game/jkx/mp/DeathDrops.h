@@ -1,8 +1,15 @@
 #pragma once
 
 #include "Pickup.h"
+#include "../GameVariant.h"
 
 namespace jkx {
+// Both original player_die paths return the flag on an explicit suicide,
+// not on every self-inflicted kill. Falls and no-drop volumes also return it.
+constexpr bool ReturnFlagOnDeath( gameVariant_t variant, bool suicide, bool falling, bool noDrop ) {
+	return ( variant == gameVariant_t::JK2MP || variant == gameVariant_t::JK3MP ) && ( suicide || falling || noDrop );
+}
+
 constexpr bool DroppableWeapon( int slot ) {
 	return slot == 1 || ( slot >= 3 && slot <= 11 );
 }

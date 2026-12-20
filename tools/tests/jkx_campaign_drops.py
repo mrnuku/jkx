@@ -9,18 +9,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import ROOT, RUNTIME, native_run
 
 
-
-def run(q4, title):
+def run(q4, title, cause):
     profile = ROOT / ".tmp/jkx/test-profiles/campaign-world-mode-fixture"
     game = profile / "jkx"
     label = f"drops_{title}_{uuid.uuid4().hex[:8]}"
     cfg = game / f"configs/{label}.cfg"
+    script = cfg.with_suffix(".script")
     academy = title == "jk3"
     names = ("Checkpoint0", "Checkpoint1") if academy else ()
     saves = [game / f"savegames/{name}.{ext}" for name in names for ext in ("save", "txt", "jpg")]
     if not game.is_dir() or game.resolve() != game:
         raise FileNotFoundError(game)
-    for path in (cfg, *saves):
+    for path in (cfg, script, *saves):
         if not path.resolve().is_relative_to(game) or path.exists() or path.is_symlink():
             raise FileExistsError(path)
     commands = [
@@ -40,19 +40,33 @@ def run(q4, title):
             f'health 30 passive 1 neverDormant 1 origin "{x + index * 64} {y} {z}"'
         )
     commands.extend([
-        "wait 10", "damage rifle 100 damage_force_lightning", "damage cells 100 damage_force_lightning",
+        "wait 10", "damage rifle 100 damage_force_lightning",
+        f"testMission call killTwice configs/{script.name}", "waitMsec 250",
         "damage belt 100 damage_force_lightning", "damage imperial 100 damage_force_lightning", "wait 12",
-        "openq4_testInput 1000 zoom", "waitMsec 400", "damage player1 500 damage_force_lightning",
+        # Cmd_Kill_f rejects direct suicide in the first five seconds.
+        "waitMsec 3200", "openq4_testInput 1000 zoom", "waitMsec 400",
+        "kill" if cause == "command" else "damage player1 500 damage_force_lightning",
         "waitMsec 800", "echo DROP_END", "quit",
     ])
     cfg.parent.mkdir(parents=True, exist_ok=True)
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
     try:
+        with script.open("x", encoding="ascii") as output:
+            output.write('''#ifndef JKX_NATIVE_KILL_EVENT
+#define JKX_NATIVE_KILL_EVENT
+scriptEvent void jkxKill( string target, string source );
+#endif
+void killTwice() {
+    entity victim = sys.getEntity("cells");
+    victim.jkxKill("self", "direct_drop");
+    victim.jkxKill("self", "duplicate_drop");
+}
+''')
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4, profile, ROOT / ".tmp/jkx/runtime-cache",
                          label, ["+exec", "configs/" + cfg.name], 240, visible=True)
     finally:
-        for path in (cfg, *saves):
+        for path in (cfg, script, *saves):
             path.unlink(missing_ok=True)
     data = log.partition("DROP_START")[2].partition("DROP_END")[0]
     items = re.findall(r"JKX_SP_DROP actor=(rifle|cells|belt|imperial|player1) item=(\S+) count=(\d+)", data)
@@ -68,6 +82,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--title", choices=("jk2", "jk3", "both"), default="both")
+    parser.add_argument("--cause", choices=("command", "damage"), default="command")
     args = parser.parse_args()
     for title in (("jk2", "jk3") if args.title == "both" else (args.title,)):
-        run(args.q4, title)
+        run(args.q4, title, args.cause)

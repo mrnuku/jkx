@@ -1,5 +1,15 @@
 #include "../../../src/game/jkx/mp/DeathDrops.h"
 
+static_assert( !jkx::ReturnFlagOnDeath( jkx::gameVariant_t::JK2SP, true, true, true ) );
+static_assert( !jkx::ReturnFlagOnDeath( jkx::gameVariant_t::JK3SP, true, true, true ) );
+static_assert( !jkx::ReturnFlagOnDeath( jkx::gameVariant_t::NONE, true, true, true ) );
+static_assert( !jkx::ReturnFlagOnDeath( jkx::gameVariant_t::JK2MP, false, false, false ) );
+static_assert( !jkx::ReturnFlagOnDeath( jkx::gameVariant_t::JK3MP, false, false, false ) );
+static_assert( jkx::ReturnFlagOnDeath( jkx::gameVariant_t::JK2MP, true, false, false ) );
+static_assert( jkx::ReturnFlagOnDeath( jkx::gameVariant_t::JK3MP, true, false, false ) );
+static_assert( jkx::ReturnFlagOnDeath( jkx::gameVariant_t::JK3MP, false, true, false ) );
+static_assert( jkx::ReturnFlagOnDeath( jkx::gameVariant_t::JK2MP, false, false, true ) );
+
 static_assert( jkx::DeathDropSlot( 0, 3, true, 1 << 3 ) == 3 );
 static_assert( jkx::DeathDropSlot( 0, 3, true, 1 ) == 0 );
 static_assert( jkx::DeathDropSlot( 0, 3, false, 1 << 3 ) == 0 );

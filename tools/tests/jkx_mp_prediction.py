@@ -1463,22 +1463,18 @@ def academy_ctf_starts(jobs, clients, log, arena):
         print("CTF points", slot, points)
 
     defender = teams.index(1)
+    # kill is a suicide. Both Raven versions return the flag directly and
+    # never award a recovery bonus to the defending team.
     step([f"teleport {runner} {flags[1]}", "waitMsec 1000", "openq4_reportMPState",
-          f"kill {runner}", "waitMsec 2200", "openq4_reportMPState"], "CTF_DROP_END")
+          f"kill {runner}", "waitMsec 2200", "openq4_reportMPState"], "CTF_SUICIDE_END", last=arena != "jk3/ctf1")
     authority = log.read_text(errors="replace")
     state = re.findall(r"MP_FLAG team=1 state=(\d+) entity=(\S+)", authority)
-    if [v for v, name in state[-5:]] != ["0", "2", "0", "2", "1"]:
-        raise RuntimeError(f"Incorrect flag states: {state}")
-    dropped = state[-1][1]
-    if not re.fullmatch(r"\w+", dropped) or dropped == flags[1]:
-        raise RuntimeError(f"Missing dropped flag: {dropped}")
-    step([f"teleport {defender} {dropped}", "waitMsec 1200", "openq4_reportMPState"], "CTF_RETURN_END", last=arena != "jk3/ctf1")
-    authority = log.read_text(errors="replace")
-    states = re.findall(r"MP_FLAG team=1 state=(\d+) entity=(\S+)", authority)
+    if [v for v, name in state[-5:]] != ["0", "2", "0", "2", "0"] or state[-1][1] != flags[1]:
+        raise RuntimeError(f"Incorrect suicide flag return: {state}")
     returned = re.findall(rf"MP_PLAYER slot={defender} .*?teamScore=(-?\d+)", authority)
-    if states[-1] != ("0", flags[1]) or int(returned[-1]) - int(returned[-2]) != 10:
-        raise RuntimeError(f"Flag recovery failed: {states}, {returned}")
-    print("CTF drop and recovery", dropped, states[-1], returned[-2:])
+    if len(returned) < 2 or returned[-1] != returned[-2]:
+        raise RuntimeError(f"Unexpected recovery bonus on suicide: {returned}")
+    print("CTF suicide return", state[-2:], returned[-2:])
     if arena == "jk3/ctf1":
         def observe(marker, milliseconds):
             # Use server command frames for observation, even when rendering four
@@ -1501,7 +1497,8 @@ def academy_ctf_starts(jobs, clients, log, arena):
         if bottom is None or not any(abs(z - 258) < 1 for z in heights[bottom + 1:]):
             raise RuntimeError(f"CTF lift travel {min(heights, default=None)}..{max(heights, default=None)}")
         print("CTF lift travel", min(heights), max(heights))
-        step([f"teleport {defender} q3_trigger_198"], "CTF_FALL_START", last=True)
+        step([f"teleport {defender} {flags[0]}", "waitMsec 1000", "openq4_reportMPState",
+              f"teleport {defender} q3_trigger_198"], "CTF_FALL_START")
         segment = observe("CTF_FALL_START", 3700)
         events = re.findall(rf"JKX_FALL slot={defender} life=(\d+) (start|finish)=(\d+)", segment)
         if (len(events) != 2 or events[0][0] != events[1][0] or [e[1] for e in events] != ["start", "finish"]
@@ -1510,6 +1507,11 @@ def academy_ctf_starts(jobs, clients, log, arena):
                                  segment.split("finish=")[-1])):
             raise RuntimeError(f"Incorrect fall events {events}")
         print("CTF fall deadline", events)
+        step(["openq4_reportMPState"], "CTF_FALL_END", last=True)
+        states = re.findall(r"MP_FLAG team=0 state=(\d+) entity=(\S+)", log.read_text(errors="replace"))
+        if len(states) < 2 or states[-2][0] != "2" or states[-1] != ("0", flags[0]):
+            raise RuntimeError(f"Incorrect fall flag return: {states}")
+        print("CTF fall return", states[-2:])
 
 
 
@@ -2081,11 +2083,14 @@ def academy_spawn(args):
                 connect[:0] = ["+exec", "academy_appearance.cfg"]
             else:
                 settings["model"] = appearance
+            # Keep the connection below Q4's startup command limit even with Vulkan overrides.
+            (game / "academy_network.cfg").write_text(
+                f"set net_forceLatency {args.latency}\nset net_forceJitter {args.jitter}\n"
+                f"set net_forceDrop {args.drop}\nset net_forceSeed 40708\n")
+            connect[:0] = ["+exec", "academy_network.cfg"]
             client, path = launch(args, role, dict(settings, net_port=28990+i, saber1=first, saber2=second,
                                   color1=color, color2=other, ui_name=role, ui_spectate="Play",
                                   forcepowers=allocations[i - 1][0], ui_team="Marine" if i % 2 else "Strogg",
-                                  net_forceLatency=args.latency, net_forceJitter=args.jitter,
-                                  net_forceDrop=args.drop, net_forceSeed=40708,
                                   g_autoExecAfterMapLoad="academy_spawn.cfg", g_autoExecAfterMapLoadDelayMs=500),
                                   connect)
             jobs.append(client)

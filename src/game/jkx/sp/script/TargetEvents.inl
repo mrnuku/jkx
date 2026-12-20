@@ -89,6 +89,11 @@ void idEntity::Event_Kill( const char *target, const char *source ) {
 	victim->health = 0;
 	if ( victim->IsType( idActor::Type ) ) {
 		victim->fl.noknockback = true;
+		// Q3_Kill invokes the death callback directly with MOD_UNKNOWN.
+		// Use the original held weapon before Killed clears the actor pose.
+		if ( victim->IsType( idPlayer::Type ) || victim->IsType( jkxNPC::Type ) ) {
+			jkx::TossClientItems( *static_cast<idActor *>( victim ), NULL, jkx::HL_NONE, "" );
+		}
 	}
 	victim->Killed( NULL, NULL, previousHealth, vec3_zero, INVALID_JOINT );
 }

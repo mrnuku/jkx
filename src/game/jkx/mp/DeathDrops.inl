@@ -1,6 +1,20 @@
 #include "../OutcastRandom.h"
 #include "../jk3mp/Siege.h"
 #include "DeathDrops.h"
+#include "../../Item.h"
+
+void jkxMultiplayerPlayer::ReturnCarriedFlag( bool suicide, bool noDrop ) {
+	const bool falling = noCorpse || EventIsPosted( &EV_FallingToDeath );
+	if ( !gameLocal.isServer || gameLocal.gameType != GAME_CTF ||
+		 !jkx::ReturnFlagOnDeath( gameLocal.GameVariant( ), suicide, falling, noDrop ) ) {
+		return;
+	}
+	if ( PowerUpActive( POWERUP_CTF_MARINEFLAG ) ) {
+		rvItemCTFFlag::ResetFlag( POWERUP_CTF_MARINEFLAG );
+	} else if ( PowerUpActive( POWERUP_CTF_STROGGFLAG ) ) {
+		rvItemCTFFlag::ResetFlag( POWERUP_CTF_STROGGFLAG );
+	}
+}
 
 static void DropDeathItem( jkxMultiplayerPlayer &player, const char *pickup, int slot, int quantity, float angle ) {
 	idAngles angles( 0, player.viewAngles.yaw + angle, 0 );

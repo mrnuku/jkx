@@ -3,6 +3,8 @@
 
 #include "Game_local.h"
 #include "jkx/gamesys/Footstep.h"
+#include "jkx/sp/DeathDrops.h"
+#include "jkx/ai/NPC.h"
 #include "jkx/jk3sp/Character.h"
 #include "jkx/weapon/SaberMoveController.h"
 
