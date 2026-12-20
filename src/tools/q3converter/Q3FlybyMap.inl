@@ -12,7 +12,16 @@ static bool WriteFlyby( mapWriter_t &out, const mapSettings_t &settings, int i, 
 		 !entities.Vector( i, "mins", mins, found ) || !entities.Vector( i, "maxs", maxs, found ) ) {
 		return false;
 	}
-	out.Text( "{\n\"classname\" \"flyby\"\n\"name\" \"q3_flyby_" );
+	const bool escort = kind == FLYBY_ESCORT;
+	out.Text( "{\n" );
+	if ( escort ) {
+		char index[ 16 ];
+		idStr::snPrintf( index, sizeof( index ), "%d", i );
+		TurretKey( out, settings, "classname", "", "_flight_", index );
+	} else {
+		out.Text( "\"classname\" \"flyby\"\n" );
+	}
+	out.Text( "\"name\" \"q3_flyby_" );
 	out.Integer( i );
 	out.Text( "\"\n\"q3_source_entity\" \"" );
 	out.Integer( i );
@@ -65,11 +74,13 @@ static bool WriteFlyby( mapWriter_t &out, const mapSettings_t &settings, int i, 
 	out.VectorKey( "origin", origin );
 	out.VectorKey( "mins", mins );
 	out.VectorKey( "maxs", maxs );
-	const char *stem = bomber ? "_bomber" : "_fighter";
+	const char *stem = escort ? "_escort" : bomber ? "_bomber" : "_fighter";
 	TurretKey( out, settings, "model", "models/", stem, ".lwo" );
-	TurretKey( out, settings, "def_flyby", "", stem, "_binding" );
+	if ( !escort ) {
+		TurretKey( out, settings, "def_flyby", "", stem, "_binding" );
+	}
 	for ( const flightBinding_t &flight : FLIGHT_BINDINGS ) {
-		if ( FlightReceiver( entities, i, settings.academyScene, kind, flight ) ) {
+		if ( !escort && FlightReceiver( entities, i, settings.academyScene, kind, flight ) ) {
 			// A single Outcast receiver can own more than one ROFF slot.
 			char index[ 16 ];
 			idStr::snPrintf( index, sizeof( index ), "%d", i );

@@ -4303,3 +4303,21 @@ Raven sizes debris before applying quantity and transmits an eight-bit count. Su
 Release client, dedicated, module, combat policy and native BSP builds passed. The first BSP run exposed pointer comparison for three cue keys in the fixture. Explicit text matching passed the rerun, including the synthetic rotor and cloned asteroid. Both native suites passed. No stock Academy MP rotor was identified. At W9 export a stock breakable map and the synthetic rotor, check client debris, sounds, delayed use and late joins. Archive conversion and live playback remain unverified.
 
 The remaining rotor warning belongs to Academy MP vehicle presentation. Raven and OpenJK `CG_DrawRadar` require a mounted player, rotor size and a predicted collision course. Recheck a flagged rotor on approach and departure once the MP vehicle controller supplies `m_iVehicleNum`.
+
+### W8 Flight receivers and production audio
+
+In Outcast the zero-health TIE props retain the early return in Raven's `TieFighterThink`. Yavin Canyon also sends an AFFECT to a passive X-wing. Only the matching script name, model and unflagged zero-health prop receive the escort binding. The converter gives it a native scripted mover, its own mesh and the east and west tracks in slots 4 and 5. It never schedules a TIE attack. In Academy, ordinary destructive fighters fire on activation. The separate per-frame call in `g_main` looks for an unshipped test model. Verify automatic fire before mover execution if that asset becomes available.
+
+The staged Vulkan converter ran `icarus-translate` with the original archives and an isolated profile. All five programs exported on the second pass. The native reader counts source instructions, while the production translator reports emitted operations. The two counts differ for task and control blocks.
+
+| Program | Source instructions | Audio exports |
+|---|---:|---:|
+| artus_topside/north7 | 20 | 1 |
+| yavin_canyon/fly_overs1 | 137 | 4 |
+| t3_byss/tie_wave_1 | 178 | 7 |
+| t3_byss/destroytiesobj | 5 | 2 |
+| vjun1/startbombers | 28 | 0 |
+
+The first run rejected tiepass2.wav at the X-wing callback. Its final zero pad sits outside the stated RIFF extent. Accept one trailing zero only for odd PCM8 data ending exactly at that boundary. The 5,500 Hz export matched all 11,905 source samples after unsigned-to-signed expansion. All fourteen WAVs opened. Release compilation, RBSP fixtures, fresh diagnostics and twelve native flight track reads passed at 50 ms per sample.
+
+The generated Academy wave uses slots 6–11 and dispatches the player flush only from the exhausted counter. The separate damage task remains dormant until called. The native event dispatcher resolves the player alias and preserves the executing thread. W9 still needs scene publication, actual queue ordering, damage isolation, sounds, flight and mid-track restore. The north7 green spray is a separate effect dependency.

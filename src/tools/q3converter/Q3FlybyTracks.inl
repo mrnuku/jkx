@@ -27,6 +27,10 @@ static bool ExportFlightTracks( const entityView_t &entities, const char *scene,
 			work -= assets.Diagnostic( ).references + uint64_t( bytes.Num( ) );
 			if ( def.IsEmpty( ) ) {
 				def = "entityDef " + name + "\n{\n\"roff_flight\" \"1\"\n";
+				if ( kind == FLYBY_ESCORT ) {
+					def += "\"spawnclass\" \"idMover\"\n\"roff_mover\" \"1\"\n\"scripted_mover\" \"1\"\n"
+						   "\"nopush\" \"1\"\n\"solid\" \"0\"\n";
+				}
 			}
 			def += va( "\"roff_%d_frames\" \"%d\"\n\"roff_%d_interval\" \"%d\"\n", flight.slot, clip.frameCount,
 					   flight.slot, clip.milliseconds );

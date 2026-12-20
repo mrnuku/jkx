@@ -50,12 +50,15 @@ struct flightBinding_t {
 	const char *alias;
 	const char *literal;
 	int			slot;
+	bool		escort = false;
 };
 
 static const flightBinding_t FLIGHT_BINDINGS[] = { { false, false, "tie1", "roff/yavin_north", 2 },
 												   { false, false, "tie1", "roff/yavin_south", 3 },
 												   { false, false, "tie2", "roff/yavin_east", 4 },
 												   { false, false, "tie2", "roff/yavin_west", 5 },
+												   { false, false, "x_wing2", "roff/yavin_east", 4, true },
+												   { false, false, "x_wing2", "roff/yavin_west", 5, true },
 												   { true, false, "wave1_tie1", "t3_byss/tie_01", 6 },
 												   { true, false, "wave1_tie2", "t3_byss/tie_02", 7 },
 												   { true, false, "wave1_tie3", "t3_byss/tie_03", 8 },

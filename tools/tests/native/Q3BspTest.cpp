@@ -1,4 +1,5 @@
 #include "src/tools/q3converter/Q3Bsp.h"
+#include "src/tools/q3converter/Q3Wave.h"
 #include "src/tools/q3converter/Q3TargetPrint.h"
 #include "src/tools/q3converter/Q3SourceGrid.h"
 #include "src/tools/q3converter/Q3Proc.h"
@@ -27,6 +28,14 @@
 #include <math.h>
 
 using namespace q3converter;
+
+// Include the odd-length Outcast flyby cue and a file with metadata after data.
+static_assert( Pcm8Extent( 11950, 11941, 11905, 0 ) );
+static_assert( Pcm8Extent( 28472, 28464, 28354, 0 ) );
+static_assert( !Pcm8Extent( 11950, 11941, 11905, 1 ) );
+static_assert( !Pcm8Extent( 11950, 11941, 11904, 0 ) );
+static_assert( !Pcm8Extent( 11950, 11940, 11905, 0 ) );
+static_assert( !Pcm8Extent( 11948, 11940, 11905, 0 ) );
 
 static int failures = 0;
 
@@ -8857,7 +8866,7 @@ static void TestFlightRoffs( ) {
 		Check( view.Open( bytes, offset, bspSettings_t( ), !binding.academy ) &&
 				   !WriteIcarusScript( view, "flyby", NULL, result ),
 			   "aircraft motion crossed campaign boundary" );
-		bytes[ receiver + 8 ] = 'x';
+		bytes[ receiver + 8 ] = binding.alias[ 0 ] == 'x' ? 'z' : 'x';
 		Check( view.Open( bytes, offset, bspSettings_t( ), binding.academy ) &&
 				   !WriteIcarusScript( view, "flyby", NULL, result ),
 			   "unrelated actor accepted aircraft motion" );
@@ -9440,11 +9449,13 @@ static void TestIcarusUseScriptSwitch( ) {
 }
 
 // Resolve a safe shader name for translation probes without requiring a staged sound bank.
-static bool InspectIcarusSound( const char *sample, int offset, icarusSoundMode_t, char ( &path )[ 128 ], void * ) {
+static bool InspectIcarusSound( const char *sample, int offset, icarusSoundMode_t, char ( &path )[ 128 ],
+								void *context ) {
 	if ( !sample || !sample[ 0 ] ) {
 		return false;
 	}
-	idStr::snPrintf( path, sizeof( path ), "sound/jk3/fixture_cue_%d", offset );
+	const bool academy = !context || *static_cast<const bool *>( context );
+	idStr::snPrintf( path, sizeof( path ), "sound/%s/fixture_cue_%d", academy ? "jk3" : "jk2", offset );
 	return true;
 }
 
@@ -9487,7 +9498,8 @@ static int InspectModelCallback( char *base, const char *path ) {
 	return 0;
 }
 
-static int InspectIcarus( const char *name, bool translate = false, bool academy = false, bool withSounds = false ) {
+static int InspectIcarus( const char *name, bool translate = false, bool academy = false, bool withSounds = false,
+						  bool emit = false ) {
 	FILE *file = fopen( name, "rb" );
 	if ( file == NULL ) {
 		return 2;
@@ -9504,9 +9516,15 @@ static int InspectIcarus( const char *name, bool translate = false, bool academy
 	}
 	if ( translate ) {
 		icarusTranslation_t result;
-		if ( !WriteIcarusScript( view, "probe", NULL, result, withSounds ? InspectIcarusSound : NULL ) ) {
+		testFile_t			output;
+		if ( !WriteIcarusScript( view, "probe", emit ? &output : NULL, result, withSounds ? InspectIcarusSound : NULL,
+								 &academy ) ) {
 			fprintf( stderr, "%s: translation stopped at byte %d\n", name, result.offset );
 			return 1;
+		}
+		if ( emit ) {
+			return fwrite( output.bytes.Ptr( ), 1, output.bytes.Num( ), stdout ) == size_t( output.bytes.Num( ) ) ? 0
+																												  : 1;
 		}
 	}
 	printf( "%d\n", view.Count( ) );
@@ -10034,12 +10052,12 @@ int main( int argc, char **argv ) {
 	if ( argc == 4 && !strcmp( argv[ 1 ], "--academy-model-script" ) ) {
 		return InspectModelCallback( argv[ 2 ], argv[ 3 ] );
 	}
-	if ( argc == 4 && !strcmp( argv[ 1 ], "--translate-with-sounds" ) && !strcmp( argv[ 2 ], "jk3" ) ) {
-		return InspectIcarus( argv[ 3 ], true, true, true );
-	}
-	if ( argc == 4 && strcmp( argv[ 1 ], "--translate" ) == 0 &&
-		 ( !strcmp( argv[ 2 ], "jk2" ) || !strcmp( argv[ 2 ], "jk3" ) ) ) {
-		return InspectIcarus( argv[ 3 ], true, !strcmp( argv[ 2 ], "jk3" ) );
+	if ( argc == 4 && ( !strcmp( argv[ 2 ], "jk2" ) || !strcmp( argv[ 2 ], "jk3" ) ) ) {
+		const bool emit	  = !strcmp( argv[ 1 ], "--emit-script" );
+		const bool sounds = emit || !strcmp( argv[ 1 ], "--translate-with-sounds" );
+		if ( sounds || !strcmp( argv[ 1 ], "--translate" ) ) {
+			return InspectIcarus( argv[ 3 ], true, !strcmp( argv[ 2 ], "jk3" ), sounds, emit );
+		}
 	}
 	if ( argc == 3 && strcmp( argv[ 1 ], "--icarus" ) == 0 ) {
 		return InspectIcarus( argv[ 2 ] );

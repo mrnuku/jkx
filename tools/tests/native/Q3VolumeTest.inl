@@ -54,6 +54,14 @@ static void TestLightSwitches( const char *map, bool academy, bool mp ) {
 }
 
 static void TestFlybyMap( const char *map, int first, bool academy, bool mp ) {
+	char binding[ 96 ];
+	snprintf( binding, sizeof( binding ), "\"classname\" \"jk2_fixture_flight_%d\"", first + 3 );
+	const char *escort = strstr( map, binding );
+	Check( !academy && !mp ? escort && SwitchKey( escort, "\"source_script_targetname\" \"x_wing2\"" ) &&
+								 SwitchKey( escort, "\"model\" \"models/jk2/fixture_escort.lwo\"" ) &&
+								 !SwitchKey( escort, "\"def_flyby\"" ) && !SwitchKey( escort, "\"def_flight\"" )
+						   : !escort && !strstr( map, "_escort.lwo" ),
+		   "passive Outcast escort lost its ROFF owner or acquired TIE behavior" );
 	const char *tag	 = "\"classname\" \"flyby\"";
 	const char *ship = strstr( map, tag );
 	if ( mp ) {
@@ -606,6 +614,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"script_targetname wave1_tie1 health 120 spawnflags 4096 splashDamage 60 splashRadius 170 }\n"
 		"{ classname misc_model_breakable model models/map_objects/ships/tie_bomber.md3 origin \"0 0 64\" "
 		"script_targetname tie2 }\n"
+		"{ classname misc_model_breakable model models/map_objects/ships/x_wing.md3 origin \"2 1 4\" "
+		"script_targetname x_wing2 }\n"
 		"{ classname misc_model_static model models/map_objects/ships/tie_fighter.md3 origin \"0 4 64\" }\n"
 		"{ classname func_train model *1 model2 models/map_objects/ships/tie_fighter.md3 }\n"
 		"{ classname misc_portal_camera origin \"1 2 3\" angle -2 targetname tunnel roll 30 spawnflags 2 }\n"
@@ -671,7 +681,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		}
 		settings.fogs			   = fogs;
 		settings.fogCount		   = 3;
-		const int		   tint	   = entities.Count( ) - 14;
+		const int		   tint	   = entities.Count( ) - 15;
 		const int		   panel   = tint - 1;
 		idList<mapRemap_t> remaps;
 		mapRemap_t		   row = { };
@@ -878,8 +888,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 						SwitchKey( strstr( map, relayKey ), "\"source_targetname\" \"switchPanel\"" )
 				  : !strstr( map, "\"remap_" ),
 			   "model-only remap did not preserve its relay, exact skin aliases and MP scope" );
-		TestGhoulMap( map, entities.Count( ) - 13, academy, mp );
-		TestFlybyMap( map, entities.Count( ) - 10, academy, mp );
+		TestGhoulMap( map, entities.Count( ) - 14, academy, mp );
+		TestFlybyMap( map, entities.Count( ) - 11, academy, mp );
 		const char *runner = strstr( map, "\"classname\" \"arena_fx_runner\"" );
 		Check( mp ? ( runner && SwitchKey( runner, "\"fx_runner\" \"effects/fixture/torch\"" ) &&
 					  SwitchKey( runner, academy ? "\"fx_choices\" \"18\"" : "\"fx_choices\" \"6\"" ) &&

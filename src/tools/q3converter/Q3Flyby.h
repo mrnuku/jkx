@@ -7,7 +7,8 @@ namespace q3converter {
 enum flybyKind_t {
 	FLYBY_NONE,
 	FLYBY_FIGHTER,
-	FLYBY_BOMBER
+	FLYBY_BOMBER,
+	FLYBY_ESCORT
 };
 
 inline bool FighterTrain( const entityView_t &entities, int i ) {
@@ -31,6 +32,19 @@ inline flybyKind_t FlybyKind( const entityView_t &entities, int i, bool academy 
 	if ( model && entities.Equal( *model, "models/map_objects/ships/tie_fighter.md3" ) ) {
 		return FLYBY_FIGHTER;
 	}
+	// The escort shares the east and west ROFFs but never enters
+	// TieFighterThink. Keep unrelated displays and destructible props
+	// with their original breakable owner.
+	if ( !academy && model && entities.Equal( *model, "models/map_objects/ships/x_wing.md3" ) ) {
+		const entityString_t *alias = entities.Find( i, "script_targetname" );
+		bool				  found;
+		float				  health = 0;
+		float				  flags	 = 0;
+		if ( alias && entities.Equal( *alias, "x_wing2" ) && entities.Scalar( i, "health", health, found ) &&
+			 health == 0 && entities.Scalar( i, "spawnflags", flags, found ) && flags == 0 ) {
+			return FLYBY_ESCORT;
+		}
+	}
 	return academy && model && entities.Equal( *model, "models/map_objects/ships/tie_bomber.md3" ) ? FLYBY_BOMBER
 																								   : FLYBY_NONE;
 }
@@ -39,6 +53,6 @@ inline bool FlightReceiver( const entityView_t &entities, int i, bool academy, f
 							const flightBinding_t &flight ) {
 	const entityString_t *alias = entities.Find( i, "script_targetname" );
 	return alias && kind != FLYBY_NONE && academy == flight.academy && ( kind == FLYBY_BOMBER ) == flight.bomber &&
-		   entities.Equal( *alias, flight.alias );
+		   ( kind == FLYBY_ESCORT ) == flight.escort && entities.Equal( *alias, flight.alias );
 }
 }
