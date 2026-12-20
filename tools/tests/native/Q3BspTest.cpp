@@ -9346,6 +9346,7 @@ static void TestJKXArsenalPickupPolicy( ) {
 }
 
 #include "Q3ShootersTest.inl"
+#include "Q3GametypeItemTest.inl"
 #include "Q3PanelTest.inl"
 #include "Q3TurretTest.inl"
 #include "Q3EmplacedTest.inl"
@@ -9511,6 +9512,7 @@ int main( int argc, char **argv ) {
 	TestPlacedModelMap( );
 	TestRackMap( );
 	TestShooters( );
+	TestGametypeItems( );
 	TestPanelTurrets( );
 	TestMapTurrets( );
 	TestEmplacedGuns( );
