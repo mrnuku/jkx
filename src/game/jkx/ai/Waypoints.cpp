@@ -252,13 +252,16 @@ int NearestWaypoint( idActor &actor, int previous, int target ) {
 namespace jkx {
 static float WaypointGetRadius( idEntity &marker, gameVariant_t variant, const idVec3 &origin ) {
 	const float half = WaypointHalfWidth( variant, false );
-	// Step over low ledges when measuring lateral clearance.
+	// waypoint_testDirection steps over low ledges but stops at BOTCLIP.
+	// The importer maps BOTCLIP to AAS_SOLID independently of MONSTERCLIP.
+	constexpr int mask = CONTENTS_SOLID | CONTENTS_MONSTERCLIP | CONTENTS_AAS_SOLID;
+	static_assert( ( mask & CONTENTS_AAS_SOLID ) && !( mask & CONTENTS_BODY ) );
 	const idBounds hull( idVec3( -half, -half, -24 + 18 ), idVec3( half, half, 40 ) );
 	float		   minimum = 1024.0f + 1.0f;
 	for ( int i = 0; i < 16; ++i ) {
 		const idVec3 end = origin + idAngles( 0, ( 360.0f / 16 ) * i, 0 ).ToForward( ) * minimum;
 		trace_t		 trace;
-		gameLocal.TraceBounds( &marker, trace, origin, end, hull, MASK_MONSTERSOLID & ~CONTENTS_BODY, &marker );
+		gameLocal.TraceBounds( &marker, trace, origin, end, hull, mask, &marker );
 		minimum = WaypointDistance( variant, minimum, trace.fraction );
 	}
 	return minimum;
