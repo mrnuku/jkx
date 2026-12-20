@@ -294,14 +294,64 @@ static bool FlybyAttackMedia( flybyMedia_t &media, const idStr &name, idStr &def
 	return true;
 }
 
+static bool ExportObjectImpacts( const char *scene, assetSet_t &assets, uint64_t &work, uint64_t &output,
+								 idList<idStr> &owned, idStr &root, bool &hurt ) {
+	root			   = idStr( outputNamespace.assets ) + "/" + scene + "_objects";
+	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
+	if ( !media.Audio( "/hit", "sound/movers/objects/objecthit.wav" ) ||
+		 !media.Audio( "/break", "sound/movers/objects/objectbreak.wav" ) ) {
+		return false;
+	}
+	if ( !outputNamespace.academy ) {
+		// Outcast asks for objectHurt on damageable hits, but ships no sample.
+		assetReference_t optional;
+		hurt = assets.Find( "sound/movers/objects/objecthurt.wav", optional );
+		if ( hurt && !media.Audio( "/hurt", "sound/movers/objects/objecthurt.wav" ) ) {
+			return false;
+		}
+		return PublishSceneMedia( "sound/" + root + ".sndshd", media.sounds.c_str( ), media.sounds.Length( ), output,
+								  owned );
+	}
+	idList<idStr> samples;
+	if ( !media.Audio( "/heavy", "sound/movers/objects/objecthitheavy.wav" ) ||
+		 !media.Image( "/steam", "gfx/misc/steam.jpg" ) ||
+		 !BuildObjectImpactEffects( assets, root, media.effects, media.materials, samples, work ) ) {
+		return false;
+	}
+	media.sounds += "sound/" + root + "/kick\n{\n";
+	for ( int i = 0; i < samples.Num( ); ++i ) {
+		assetReference_t source;
+		const idStr		 path = "sound/" + root + va( "/kick%d.wav", i + 1 );
+		if ( !ResolveIcarusSound( assets, samples[ i ], source ) ||
+			 !ExportResolvedSound( assets, source, path, 1024u * 1024u, &output, &work ) ) {
+			return false;
+		}
+		owned.Append( path );
+		media.sounds += path + "\n";
+	}
+	media.sounds += "}\n";
+	return media.Publish( );
+}
+
 static bool ExportFlybyMedia( const entityView_t &entities, const char *base, const char *scene, assetSet_t &assets,
-							  uint64_t held, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+							  uint64_t held, uint64_t &work, uint64_t &output, idList<idStr> &owned,
+							  campaignRunners_t &campaign ) {
 	bool fighter = false;
 	bool bomber	 = false;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const flybyKind_t kind = FlybyKind( entities, i, outputNamespace.academy );
 		fighter |= kind == FLYBY_FIGHTER;
 		bomber |= kind == FLYBY_BOMBER;
+	}
+	bool impacts = bomber;
+	for ( int i = 0; !impacts && i < campaign.entries.Num( ); ++i ) {
+		const mapScriptRunner_t &runner = campaign.entries[ i ];
+		impacts							= runner.throwGravity || runner.throwTarget[ 0 ];
+	}
+	if ( impacts &&
+		 !ExportObjectImpacts( scene, assets, work, output, owned, campaign.objectImpactRoot, campaign.objectHurt ) ) {
+		common->Warning( "jkxQ3Convert: could not bind object impacts in '%s'", scene );
+		return false;
 	}
 	if ( !fighter && !bomber ) {
 		return true;

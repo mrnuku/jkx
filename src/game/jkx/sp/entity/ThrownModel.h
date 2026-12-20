@@ -16,6 +16,8 @@ private:
 	// crosses a frame, a checkpoint or a change of map.
 	idVec3				  impactNormal	 = vec3_origin;
 	idVec3				  impactVelocity = vec3_origin;
+	idVec3				  impactEnd		 = vec3_origin;
+	float				  impactFraction = 1.0f;
 	idEntityPtr<idEntity> impactTarget;
 	bool				  impactHurt = false;
 	void DoImpact( idEntity &other );

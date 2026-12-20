@@ -2980,6 +2980,65 @@ bool Arsenal( assetSet_t &assets ) {
 #include "MovementMedia.inl"
 #include "Q3TargetPrint.inl"
 
+bool BuildObjectImpactEffects( assetSet_t &assets, const idStr &root, idStr &effects, idStr &materials,
+							   idList<idStr> &samples, uint64_t &work ) {
+	const image_t steam	  = { "gfx/misc/steam", "gfx/misc/steam.jpg" };
+	const char	 *names[] = { "kick_impact", "kick_impact_silent" };
+	for ( const char *leaf : names ) {
+		const idStr		 path = va( "effects/melee/%s.efx", leaf );
+		assetReference_t source;
+		idList<byte>	 bytes;
+		if ( !assets.Find( path, source ) || !assets.Read( source, bytes, 64u * 1024u ) ||
+			 assets.Diagnostic( ).references + uint64_t( bytes.Num( ) ) > work ) {
+			return false;
+		}
+		work -= assets.Diagnostic( ).references + uint64_t( bytes.Num( ) );
+		bytes.Append( 0 );
+		idLexer lex( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, path, lexerFlags );
+		effects += "effect effects/" + root + "/" + leaf + "\n{\n";
+		idToken token;
+		int		particles = 0;
+		bool	sound	  = false;
+		while ( lex.ReadToken( &token ) ) {
+			if ( token == "repeatDelay" ) {
+				// G_RunObject submits each impact once, without an EFX loop.
+				lex.ParseInt( );
+			} else if ( token == "Sound" ) {
+				if ( sound || !lex.ExpectTokenString( "{" ) || !lex.ExpectTokenString( "sounds" ) ||
+					 !lex.ExpectTokenString( "[" ) ) {
+					return false;
+				}
+				while ( lex.ReadToken( &token ) && token != "]" ) {
+					if ( samples.Num( ) >= 5 ||
+						 token.Icmp( va( "sound/weapons/melee/kick%d.mp3", samples.Num( ) + 1 ) ) ) {
+						return false;
+					}
+					samples.Append( token );
+				}
+				if ( token != "]" || !lex.ExpectTokenString( "}" ) ) {
+					return false;
+				}
+				sound = true;
+				effects += "sound \"kick\" { soundShader \"sound/" + root + "/kick\" }\n";
+			} else if ( token == "Particle" && particles < 4 ) {
+				// Only the last burst is spread evenly over its 200 ms delay.
+				if ( !Particle( lex, leaf, particles, effects, 0, false, &steam, 1, false, &materials, false,
+								particles == 3, NULL, root, root ) ) {
+					return false;
+				}
+				++particles;
+			} else {
+				return false;
+			}
+		}
+		if ( particles != 4 || lex.HadError( ) || sound != ( idStr::Cmp( leaf, "kick_impact" ) == 0 ) ) {
+			return false;
+		}
+		effects += "}\n";
+	}
+	return samples.Num( ) == 5;
+}
+
 bool BuildGasTankEffects( assetSet_t &assets, const idStr &root, idDict &images, idStr &materials, idStr &effects ) {
 	const image_t media[] = { { "gfx/misc/steam", "gfx/misc/steam.jpg" },
 							  { "gfx/effects/fire2", "gfx/effects/fire2.jpg" },

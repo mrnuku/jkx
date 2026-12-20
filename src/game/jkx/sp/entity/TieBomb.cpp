@@ -105,6 +105,11 @@ void jkxTieBomb::Event_RunObject( int deadline ) {
 	BecomeInactive( TH_PHYSICS );
 	UpdateVisuals( );
 	if ( jkx::TieBombTouch( trace.fraction, exploded ) ) {
+		// G_RunObject plays the generic impact only if the sweep advanced.
+		// A start-solid bomb still reaches its own explosive touch callback.
+		if ( body.GetOrigin( ) != start ) {
+			jkx::ObjectImpact( *this, trace, body.GetLinearVelocity( ) );
+		}
 		TouchTieBomb( trace );
 		return;
 	}

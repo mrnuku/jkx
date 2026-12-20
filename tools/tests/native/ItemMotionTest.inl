@@ -1,5 +1,28 @@
 #include "../../../src/game/jkx/entity/ItemMotion.h"
 #include "../../../src/game/jkx/entity/LimbMotion.h"
+#include "../../../src/game/jkx/sp/entity/ObjectImpact.h"
+
+static constexpr bool CheckObjectImpactCues( ) {
+	using variant_t						   = jkx::gameVariant_t;
+	constexpr jkx::objectImpactCue_t hurt  = jkx::ObjectImpactCue( variant_t::JK2SP, 0.5f, true, true, 101 );
+	constexpr jkx::objectImpactCue_t hit   = jkx::ObjectImpactCue( variant_t::JK2SP, 0.5f, true, false, 101 );
+	constexpr jkx::objectImpactCue_t kick  = jkx::ObjectImpactCue( variant_t::JK3SP, 0.0f, true, true, 100 );
+	constexpr jkx::objectImpactCue_t heavy = jkx::ObjectImpactCue( variant_t::JK3SP, 0.5f, true, false, 100.5f );
+	return hurt.hit && hurt.hurt && !hurt.heavy && !hurt.kick && !hurt.silent && hit.hit && !hit.hurt && !hit.heavy &&
+		   !hit.kick && !hit.silent && kick.hit && !kick.hurt && !kick.heavy && kick.kick && !kick.silent &&
+		   heavy.hit && !heavy.hurt && heavy.heavy && !heavy.kick && heavy.silent;
+}
+
+static constexpr bool NoObjectImpactCue( jkx::objectImpactCue_t cue ) {
+	return !cue.hit && !cue.hurt && !cue.heavy && !cue.kick && !cue.silent;
+}
+
+static_assert( CheckObjectImpactCues( ) );
+static_assert( NoObjectImpactCue( jkx::ObjectImpactCue( jkx::gameVariant_t::JK2SP, 1.0f, true, true, 101 ) ) );
+static_assert( NoObjectImpactCue( jkx::ObjectImpactCue( jkx::gameVariant_t::JK3SP, 0.0f, true, false, 101 ) ) );
+static_assert( NoObjectImpactCue( jkx::ObjectImpactCue( jkx::gameVariant_t::JK3SP, 0.5f, false, true, 101 ) ) );
+static_assert( NoObjectImpactCue( jkx::ObjectImpactCue( jkx::gameVariant_t::JK2MP, 0.5f, true, true, 101 ) ) );
+static_assert( NoObjectImpactCue( jkx::ObjectImpactCue( jkx::gameVariant_t::JK3MP, 0.5f, true, true, 101 ) ) );
 
 static_assert( jkx::LimbBounceSP( true ) == 0.5f && jkx::LimbBounceSP( false ) == 0.25f );
 static_assert( !jkx::LimbStopsSP( 0.7f, 0 ) && !jkx::LimbStopsSP( 1, 40 ) && jkx::LimbStopsSP( 1, 39 ) );

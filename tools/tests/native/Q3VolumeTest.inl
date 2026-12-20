@@ -485,6 +485,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 			cues.Append( one );
 			cues.Append( two );
 		}
+		settings.objectImpactRoot = "fixture/objects";
 		settings.volumeCues = &cues;
 		retainedLightSet_t lights;
 		Check( lights.Open( entities, uint64_t( bytes.Num( ) ) ), "styled source fixtures" );
@@ -494,6 +495,13 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "map volume conversion failed" );
 		output.bytes.Append( 0 );
 		const char *map		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		Check( ( strstr( map, "\"snd_object_hit\" \"sound/fixture/objects/hit\"" ) != NULL ) == !mp &&
+				   ( strstr( map, "\"snd_object_break\"" ) != NULL ) == !mp && !strstr( map, "\"snd_object_hurt\"" ) &&
+				   ( strstr( map, "\"snd_object_hit_heavy\"" ) != NULL ) == ( academy && !mp ) &&
+				   ( strstr( map, "\"fx_kick_impact\" \"effects/fixture/objects/kick_impact\"" ) != NULL ) ==
+					   ( academy && !mp ) &&
+				   ( strstr( map, "\"fx_kick_impact_silent\"" ) != NULL ) == ( academy && !mp ),
+			   "object impact bindings" );
 		TestWeather( map, panel - 9, academy, mp );
 		fixture_t marker = fixture;
 		PutInt( marker.lumps[ LUMP_MODELS ].Ptr( ) + 36, 1 );

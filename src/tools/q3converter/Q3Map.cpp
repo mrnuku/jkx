@@ -2689,6 +2689,28 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	mapWriter_t out( file, settings, report );
 	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n" );
 	if ( modelIndex == 0 && settings.entities ) {
+		if ( !settings.multiplayerArena && settings.objectImpactRoot && settings.objectImpactRoot[ 0 ] ) {
+			if ( !SafePath( settings.objectImpactRoot ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			const char *const keys[][ 2 ] = {
+				{ "snd_object_hit", "hit" },		 { "snd_object_break", "break" },
+				{ "snd_object_hurt", "hurt" },		 { "snd_object_hit_heavy", "heavy" },
+				{ "fx_kick_impact", "kick_impact" }, { "fx_kick_impact_silent", "kick_impact_silent" } };
+			for ( int i = 0; i < 6; ++i ) {
+				if ( ( i == 2 && !settings.objectHurt ) || ( i >= 3 && !settings.academyScene ) ) {
+					continue;
+				}
+				out.Text( "\"" );
+				out.Text( keys[ i ][ 0 ] );
+				out.Text( i < 4 ? "\" \"sound/" : "\" \"effects/" );
+				out.Text( settings.objectImpactRoot );
+				out.Text( "/" );
+				out.Text( keys[ i ][ 1 ] );
+				out.Text( "\"\n" );
+			}
+		}
 		// R_LoadFogs retains the last global volume. Local brush fog must
 		// keep its own color while fx_rain alternates the global one.
 		if ( settings.academyScene && !settings.multiplayerArena ) {

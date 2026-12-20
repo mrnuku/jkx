@@ -3,6 +3,23 @@
 #include "../../movement/Impact.h"
 
 namespace jkx {
+struct objectImpactCue_t {
+	bool hit;
+	bool hurt;
+	bool heavy;
+	bool kick;
+	bool silent;
+};
+
+constexpr objectImpactCue_t ObjectImpactCue( gameVariant_t variant, float fraction, bool moved, bool damageable,
+											 float mass ) {
+	const bool academy = variant == gameVariant_t::JK3SP;
+	const bool hit = ( academy || variant == gameVariant_t::JK2SP ) && moved && fraction >= 0.0f && fraction < 1.0f &&
+					 ( fraction || damageable );
+	return { hit, hit && !academy && damageable, hit && academy && mass > 100.0f, hit && academy && damageable,
+			 hit && academy && !damageable };
+}
+
 constexpr float ObjectMass( bool academy, float mass, float boundsLength ) {
 	return academy && mass != 0.0f ? mass : boundsLength;
 }

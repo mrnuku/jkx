@@ -431,6 +431,8 @@ enum weatherBinding_t {
 };
 
 struct mapSettings_t {
+	const char					 *objectImpactRoot				   = NULL;
+	bool						  objectHurt					   = false;
 	const char					 *weatherMedia[ WEATHER_BINDINGS ] = { };
 	const idList<mapPortal_t>	 *portals	 = NULL;
 	const idList<mapVolumeCue_t> *volumeCues = NULL;

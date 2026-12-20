@@ -12,6 +12,59 @@ CLASS_DECLARATION( idMoveable, jkxThrownModel )
 EVENT( EV_Activate, jkxThrownModel::Event_Activate )
 END_CLASS
 
+namespace jkx {
+static void ObjectSound( idEntity &object, const char *key ) {
+	const char *name = gameLocal.world->spawnArgs.GetString( key );
+	// Outcast requests objectHurt in addition to objectHit. The original
+	// archives omit the former, so only play it when a binding exists.
+	if ( name[ 0 ] ) {
+		const idSoundShader *sound = declManager->FindSound( name, false );
+		if ( sound ) {
+			object.StartSoundShader( sound, SND_CHANNEL_ANY, 0, false, NULL );
+		}
+	}
+}
+
+static void ObjectImpact( idEntity &object, idEntity *other, const idVec3 &position, const idVec3 &normal,
+						  const idVec3 &velocity, float fraction, bool moved ) {
+	const objectImpactCue_t cue =
+		ObjectImpactCue( GameVariant( object.GetGameTitle( ), gameLocal.isMultiplayer ), fraction, moved,
+						 other && other->fl.takedamage, object.spawnArgs.GetFloat( "mass" ) );
+	if ( !cue.hit ) {
+		return;
+	}
+	if ( cue.hurt ) {
+		ObjectSound( object, "snd_object_hurt" );
+	}
+	if ( cue.kick || cue.silent ) {
+		// Academy aims back along the trajectory when striking a damageable
+		// target. Only a hit against scenery uses the plane normal.
+		idVec3 direction = normal;
+		if ( cue.kick ) {
+			direction = -velocity;
+			direction.Normalize( );
+		}
+		const char *key	 = cue.kick ? "fx_kick_impact" : "fx_kick_impact_silent";
+		const char *name = gameLocal.world->spawnArgs.GetString( key );
+		if ( name[ 0 ] ) {
+			// This is an unconditional cue. Avoid a random effect-chance
+			// draw on the gameplay stream before resolving impact damage.
+			const idDecl *effect = declManager->FindType( DECL_EFFECT, name, false );
+			if ( effect ) {
+				gameLocal.PlayEffect( effect, position, direction.ToMat3( ) );
+			}
+		}
+	}
+	ObjectSound( object, cue.heavy ? "snd_object_hit_heavy" : "snd_object_hit" );
+}
+
+void ObjectImpact( idEntity &object, const trace_t &trace, const idVec3 &velocity ) {
+	const int number = trace.c.entityNum;
+	idEntity *other	 = number >= 0 && number < ENTITYNUM_NONE ? gameLocal.entities[ number ] : NULL;
+	ObjectImpact( object, other, trace.endpos, trace.c.normal, velocity, trace.fraction, true );
+}
+}
+
 void jkxThrownModel::Spawn( ) {
 	const int  flags   = spawnArgs.GetInt( "source_spawnflags" );
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
@@ -125,6 +178,8 @@ bool jkxThrownModel::Collide( const trace_t &collision, const idVec3 &velocity )
 	// next movement step, including damage that can remove either actor.
 	if ( impactNormal == vec3_origin ) {
 		impactNormal   = collision.c.normal;
+		impactEnd	   = collision.endpos;
+		impactFraction = collision.fraction;
 		impactVelocity = velocity;
 		impactTarget   = collision.c.entityNum >= 0 && collision.c.entityNum < ENTITYNUM_NONE
 							 ? gameLocal.entities[ collision.c.entityNum ]
@@ -150,16 +205,27 @@ void jkxThrownModel::Settle( const idVec3 &normal ) {
 void jkxThrownModel::Think( ) {
 	impactNormal.Zero( );
 	const idVec3 oldOrigin = physicsObj.GetOrigin( );
+	// The SDK callback supplies relative contact velocity for damage and
+	// bounce. Keep the object's own incoming trajectory for the kick effect.
+	const idVec3 incoming = physicsObj.GetLinearVelocity( );
 	idMoveable::Think( );
 	jkxPush::MoverTouchPushTriggers( *this, oldOrigin );
 	if ( impactNormal == vec3_origin || spawnArgs.GetBool( "broken" ) ) {
 		return;
 	}
 	idEntityPtr<jkxThrownModel> self( this );
+	jkx::ObjectImpact( *this, impactTarget.GetEntity( ), impactEnd, impactNormal, incoming, impactFraction,
+					   impactEnd != oldOrigin );
 	if ( impactTarget.GetEntity( ) ) {
 		DoImpact( *impactTarget.GetEntity( ) );
 	}
 	if ( !self.GetEntity( ) || spawnArgs.GetBool( "broken" ) ) {
+		return;
+	}
+	// A breakable model's own death handler clears takedamage and owns
+	// its explosion. G_RunObject must not add another break sound then.
+	if ( fl.takedamage && health <= 0 ) {
+		jkx::ObjectSound( *this, "snd_object_break" );
 		return;
 	}
 	if ( g_gravity.GetFloat( ) > 0.0f && impactNormal.z >= 0.7f ) {
