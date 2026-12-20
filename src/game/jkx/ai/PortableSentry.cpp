@@ -1,10 +1,12 @@
 #include "../../Game_local.h"
 #include "PortableSentry.h"
+#include "SentryClock.h"
 #include "../entity/ObjectDeath.h"
 #include "../../Projectile.h"
 #include "../mp/Player.h"
 
 CLASS_DECLARATION( idAnimatedEntity, jkxPortableSentry )
+EVENT( EV_Activate, jkxPortableSentry::Event_Activate )
 END_CLASS
 
 jkxPortableSentry::~jkxPortableSentry( ) {
@@ -109,9 +111,21 @@ void jkxPortableSentry::Spawn( ) {
 	}
 	animator.PlayAnim( ANIMCHANNEL_ALL, animator.GetAnim( "packed" ), gameLocal.time, 0 );
 	deployAt	  = gameLocal.time + ( gameLocal.isMultiplayer ? 100 : 1000 );
+	if ( !gameLocal.isMultiplayer && ( spawnArgs.GetInt( "spawnflags" ) & 1 ) ) {
+		deployAt = -1;
+	}
 	uprightOrigin = GetPhysics( )->GetOrigin( );
 	uprightAngles = GetPhysics( )->GetAxis( ).ToAngles( );
 	BecomeActive( TH_THINK );
+}
+
+void jkxPortableSentry::Event_Activate( idEntity *activator ) {
+	if ( gameLocal.isMultiplayer || health <= 0 || toppleAt >= 0 || IsUseInactive( ) ) {
+		return;
+	}
+	const int flags = spawnArgs.GetInt( "spawnflags" ) ^ 1;
+	spawnArgs.SetInt( "spawnflags", flags );
+	jkx::ToggleSentryClock( gameLocal.time, flags, deployAt, nextTrack );
 }
 
 void jkxPortableSentry::KnockDown( ) {
@@ -433,7 +447,7 @@ void jkxPortableSentry::Think( ) {
 		if ( fraction >= 1.0f ) {
 			BecomeInactive( TH_THINK );
 		}
-	} else if ( deployAt && gameLocal.time >= deployAt ) {
+	} else if ( deployAt > 0 && gameLocal.time >= deployAt ) {
 		animator.PlayAnim( ANIMCHANNEL_ALL, animator.GetAnim( "deploy" ), gameLocal.time, 0 );
 		deployAt = 0;
 		nextTrack = gameLocal.time + 1200;

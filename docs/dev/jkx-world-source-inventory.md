@@ -3039,3 +3039,9 @@ Compare `Use_Multi`, `multi_trigger_run` and `trigger_cleared_fire` in 85f5846 a
 The native converter now sends Outcast arena triggers to the same named receivers. Both arena readers and Academy SP call `ReadBrushMover` for supported doors and platforms. Upper-stop reversal and wait checks remain W3. ROFF, teamnodmg, Siege class holds and fire-button admission still need dedicated handling. No change to MP prediction or save layout.
 
 Release compilation, fresh resolver diagnostics, BSP conversion, trigger clock assertions, combat policy, saber sweep, archive and material fixtures passed. Queue `tools/tests/jkx_trigger_rearm.py` for a one-tick crossing, repeated use, delayed clear and save continuation on Pit and Yavin1b. Verify an arena door with client and nonclient activators during W9. These live checks remain pending.
+
+### Portable sentry use
+
+W1 supersedes the missing `world.portable-use` entry for both campaigns. Raven 85f5846 and d71d53e8 and OpenJK 260c59c2 agree on `g_turret.cpp`'s `pas_use` and the initial branch of `pas_think`. The placement and destruction paths in 9bc48afac left the SP clock always running. Activation now toggles bit 1, stops the clock or schedules the next think 50 ms later. A packed sentry still needs its deployment animation and 1,200 ms delay. An open one resumes tracking directly. The existing saved deadlines distinguish those cases, including START_OFF. MP keeps its independent placement, expiration and snapshot paths.
+
+Release compilation, the packed and deployed clock fixtures and fresh clangd diagnostics passed. At W9, activate a packed and an open sentry in each campaign and reload while disabled. Check ammo, deployment replay and the first tracking time separately.

@@ -27,6 +27,7 @@ public:
 	}
 
 private:
+	void Event_Activate( idEntity *activator );
 	void ApplyAim( );
 	void ThinkMP( );
 	void RemoveMP( bool explode );
