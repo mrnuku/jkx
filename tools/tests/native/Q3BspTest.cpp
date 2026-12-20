@@ -802,6 +802,22 @@ static void TestEntities( ) {
 	Check( strstr( stateText, "\"source_target\" \"group\"\n\"set_active\" \"0\"" ) &&
 			   strstr( stateText, "\"source_target\" \"group\"\n\"set_active\" \"1\"" ),
 		   "Academy MP lost activation direction on shared targets" );
+	mapScriptRunner_t faller = { };
+	faller.sourceEntity		 = 102;
+	faller.faller			 = true;
+	faller.fallerInterval	 = 525;
+	faller.fallerFudge		 = 125;
+	idStr::Copynz( faller.targetName, "start_fall", sizeof( faller.targetName ) );
+	activation.scriptRunners	 = &faller;
+	activation.scriptRunnerCount = 1;
+	testFile_t fallerMap;
+	Check( WriteCollisionMap( mixedBsp, 0, fallerMap, activation, report ), "faller export failed" );
+	fallerMap.bytes.Append( 0 );
+	const char *fallerText = reinterpret_cast<const char *>( fallerMap.bytes.Ptr( ) );
+	Check(
+		strstr( fallerText, "\"classname\" \"misc_faller\"" ) &&
+			strstr( fallerText, "\"source_targetname\" \"start_fall\"\n\"interval\" \"525\"\n\"fudgefactor\" \"125\"" ),
+		"faller lost trigger identity or millisecond schedule" );
 	testFile_t academyMap;
 	Check( WriteCollisionMap( mixedBsp, 0, academyMap, arena, report ) && report.playerStarts == 11,
 		   "Academy multiplayer starts lost" );

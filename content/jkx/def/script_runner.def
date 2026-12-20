@@ -351,3 +351,30 @@ entityDef trigger_nodrop {
 	"spawnclass" "idTrigger"
 	"editor_color" "0.8 0.3 0.1"
 }
+
+entityDef thrown_model {
+	"spawnclass" "jkxThrownModel"
+	"breakable" "1"
+}
+
+entityDef misc_faller {
+	"spawnclass" "jkxFallerSpawner"
+	"def_faller" "misc_faller_body"
+}
+
+entityDef misc_faller_body {
+	"spawnclass" "jkxFaller"
+	"model" "mp3bot_stormtrooper_default_model"
+	"mins" "-15 -15 -24"
+	"maxs" "15 15 40"
+	"networkSync" "1"
+	"death_af" "jk3_humanoid"
+	"death_af_base_joint" "pelvis"
+	"af_reference_anim" "BOTH_STAND1"
+	"af_reference_frame" "0"
+	"snd_falling" "jk3/npc/stofficer1/falling"
+	"snd_pain25" "jk3/npc/stofficer1/pain25"
+	"snd_pain50" "jk3/npc/stofficer1/pain50"
+	"snd_pain75" "jk3/npc/stofficer1/pain75"
+	"snd_impact" "jk3/anim/player/fallsplat"
+}

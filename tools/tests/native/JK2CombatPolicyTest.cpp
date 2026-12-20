@@ -2,6 +2,26 @@
 #include "AccuracyTest.inl"
 #include "HullClearanceTest.inl"
 #include "BodyQueueTest.inl"
+#include "src/game/jkx/jk3sp/entity/ModelThrow.h"
+#include "src/game/jkx/sp/entity/ObjectImpact.h"
+
+static_assert( jkx::ObjectMass( false, 150, 88 ) == 88 );
+static_assert( jkx::ObjectMass( true, 150, 88 ) == 150 && jkx::ObjectMass( true, 0, 88 ) == 88 );
+static_assert( jkx::ObjectMagnitude( 100, 0, false ) == 2 && jkx::ObjectMagnitude( 100, 5, true ) == 40 );
+static_assert( jkx::ObjectImpactDamage( 9, true, false ) == 0 && jkx::ObjectImpactDamage( 10, true, false ) == 10 );
+static_assert( jkx::ObjectImpactDamage( 1, false, false ) == 1 && !jkx::ObjectImpactDamage( 100, true, true ) );
+static_assert( jkx::ObjectImpactInjury( jkx::gameVariant_t::JK2SP, 400, 50, 8, true ) == 3 );
+static_assert( jkx::ObjectImpactInjury( jkx::gameVariant_t::JK3SP, 400, 50, 8, true ) == 4 );
+static_assert( jkx::ObjectImpactInjury( jkx::gameVariant_t::JK3SP, 399, 300, 8, true ) == 0 );
+static_assert( jkx::ObjectBounceFactor( 50 ) == 1 && jkx::ObjectBounceFactor( 120 ) == 0.5f );
+
+static_assert( jkx::ThrowKnockbackJK3( 0 ) == 200 && jkx::ThrowKnockbackJK3( 60 ) == 140 );
+static_assert( jkx::ThrowKnockbackJK3( 100 ) == 100 && jkx::ThrowKnockbackJK3( 4096 ) == 100 );
+static_assert( jkx::ThrowHorizontalJK3( 100, 1000, 0, true ) == 1600 );
+static_assert( jkx::ThrowHorizontalJK3( 100, 1000, 100, true ) == 800 );
+static_assert( jkx::ThrowHorizontalJK3( 100, 1000, 100, false ) == 1000 );
+static_assert( jkx::ThrowVerticalJK3( -500, 0, 100, 1000, 10 ) == 100 );
+static_assert( jkx::ThrowVerticalJK3( 120, 0.5f, 100, 1000, 100 ) == 870 );
 
 constexpr bool StrideCrossings( ) {
 	int cycle = 60;

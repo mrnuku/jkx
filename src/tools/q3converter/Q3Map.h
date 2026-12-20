@@ -104,6 +104,15 @@ struct mapScriptRunner_t {
 	float				  placedBounds[ 2 ][ 3 ];
 	bool				  placedSolid;
 	bool				  placedScenery;
+	char				  throwTarget[ 128 ];
+	char				  actorOpenTarget[ 128 ];
+	int					  throwFlags;
+	float				  throwGravity;
+	float				  throwMass;
+	float				  throwHealth;
+	bool				  faller;
+	int					  fallerInterval;
+	int					  fallerFudge;
 	int					  modelFrames;
 	bool				  forceVisible;
 	bool				  securityCamera;

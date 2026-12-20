@@ -2320,6 +2320,24 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			continue;
 		}
+		if ( runner.faller ) {
+			out.Text( "{\n\"classname\" \"misc_faller\"\n\"name\" \"q3_faller_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"interval\" \"" );
+			out.Integer( runner.fallerInterval );
+			out.Text( "\"\n\"fudgefactor\" \"" );
+			out.Integer( runner.fallerFudge );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( runner.environmentEffect[ 0 ] ) {
 			out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_fx_" );
 			out.Integer( runner.sourceEntity );
@@ -2357,6 +2375,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"source_targetname\" \"" );
 			out.Text( runner.targetName );
+			if ( runner.actorOpenTarget[ 0 ] ) {
+				out.Text( "\"\n\"opentarget\" \"" );
+				out.Text( runner.actorOpenTarget );
+			}
 			if ( runner.actorRemoveTarget[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"source_target3\" \"" );
 				out.Text( runner.actorRemoveTarget );
@@ -2795,7 +2817,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				return false;
 			}
 			const bool displaySaber = settings.academyScene && idStr::Icmp( runner.placedModel, "cin_hilt_model" ) == 0;
-			if ( displaySaber ) {
+			const bool loose		= runner.throwGravity || runner.throwTarget[ 0 ];
+			if ( loose ) {
+				out.Text( "{\n\"classname\" \"thrown_model\"\n\"name\" \"q3_placed_model_" );
+			} else if ( displaySaber ) {
 				out.Text(
 					"{\n\"classname\" \"cinematic_hand_prop\"\n\"cinematic\" \"1\"\n\"name\" \"q3_placed_model_" );
 			} else {
@@ -2808,16 +2833,42 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"source_class\" \"" );
 			const bool gun	= runner.rackKind == MAP_RACK_GUN;
 			const bool ammo = runner.rackKind == MAP_RACK_AMMO;
-			out.Text( displaySaber ? "weapon_saber"
-					  : gun ? "misc_model_gun_rack"
-							: ( ammo ? "misc_model_ammo_rack"
-									 : ( runner.placedScenery && !runner.modelFrames ? "misc_model_static"
-																					 : "misc_model_breakable" ) ) );
+			out.Text(
+				displaySaber ? "weapon_saber"
+				: gun ? "misc_model_gun_rack"
+					  : ( ammo ? "misc_model_ammo_rack"
+							   : ( !loose && runner.placedScenery && !runner.modelFrames ? "misc_model_static"
+																						 : "misc_model_breakable" ) ) );
 			out.Text( "\"\n\"source_model\" \"" );
 			out.Text( runner.placedSource );
 			out.Text( "\"\n\"model\" \"" );
 			out.Text( runner.placedModel );
-			out.Text( runner.placedSolid ? "\"\n\"solid\" \"1\"\n" : "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n" );
+			if ( loose ) {
+				out.Text( "\"\n\"source_target\" \"" );
+				out.Text( runner.relayTarget );
+				out.Text( "\"\n\"source_target3\" \"" );
+				out.Text( runner.actorRemoveTarget );
+				out.Text( "\"\n\"source_usescript\" \"" );
+				out.Text( runner.sourceScript );
+				out.Text( "\"\n\"source_target4\" \"" );
+				out.Text( runner.throwTarget );
+				out.Text( "\"\n\"source_targetname\" \"" );
+				out.Text( runner.targetName );
+				out.Text( "\"\n\"source_script_targetname\" \"" );
+				out.Text( runner.scriptTargetName );
+				out.Text( "\"\n\"source_spawnflags\" \"" );
+				out.Integer( runner.throwFlags );
+				out.Text( "\"\n\"health\" \"" );
+				out.Integer( int( runner.throwHealth ) );
+				out.Text( "\"\n\"mass\" \"" );
+				out.Scalar( runner.throwMass );
+				out.Text( runner.throwGravity ? "\"\n\"source_gravity\" \"1\"\n\"nodrop\" \"1\"\n"
+											  : "\"\n\"source_gravity\" \"0\"\n\"nodrop\" \"1\"\n" );
+				out.Text( ( runner.throwFlags & 1 ) ? "\"solid\" \"1\"\n" : "\"solid\" \"0\"\n" );
+			} else {
+				out.Text( runner.placedSolid ? "\"\n\"solid\" \"1\"\n"
+											 : "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n" );
+			}
 			out.VectorKey( "origin", runner.origin );
 			if ( runner.forceVisible ) {
 				out.Text( "\"forcevisible\" \"1\"\n" );
