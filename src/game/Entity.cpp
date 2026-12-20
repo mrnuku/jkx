@@ -3,6 +3,7 @@
 
 #include "Game_local.h"
 #include "jkx/gamesys/Footstep.h"
+#include "jkx/entity/Teleporter.h"
 #include "jkx/sp/DeathDrops.h"
 #include "jkx/ai/NPC.h"
 #include "jkx/jk3sp/Character.h"
@@ -5704,7 +5705,8 @@ bool idEntity::TouchTriggersLerped( const idVec3 &lastOrigin, bool moved ) const
 	idVec3		 diff		   = currentOrigin - lastOrigin;
 	const float	 dist		   = diff.Normalize( );
 	const float	 step		   = GetPhysics( )->GetBounds( )[ 1 ].y * 0.5f;
-	if ( health <= 0 || step <= 0 || ( GetGameTitle( ) == jkx::GAME_JK3 && dist > 1024 ) ) {
+	const idTypeInfo *only			= health <= 0 ? &jkxTeleporter::GetClassType( ) : NULL;
+	if ( ( only && !IsType( idPlayer::Type ) ) || step <= 0 || ( GetGameTitle( ) == jkx::GAME_JK3 && dist > 1024 ) ) {
 		return false;
 	}
 
@@ -5714,13 +5716,13 @@ bool idEntity::TouchTriggersLerped( const idVec3 &lastOrigin, bool moved ) const
 	bool				  hit					   = false;
 	idEntityPtr<idEntity> self( const_cast<idEntity *>( this ) );
 	for ( float curDist = 0; curDist < dist; curDist += step ) {
-		hit |= TouchTriggersAt( NULL, lastOrigin + diff * curDist, touched );
+		hit |= TouchTriggersAt( only, lastOrigin + diff * curDist, touched );
 		if ( !self.GetEntity( ) || GetPhysics( )->GetOrigin( ) != currentOrigin ) {
 			// A target removed or teleported us. The old path no longer applies.
 			return hit;
 		}
 	}
-	return TouchTriggersAt( NULL, currentOrigin, touched ) || hit;
+	return TouchTriggersAt( only, currentOrigin, touched ) || hit;
 }
 
 bool idEntity::TouchTriggersAt( const idTypeInfo *ownerType, const idVec3 &origin, bool *touched ) const {
@@ -5782,7 +5784,8 @@ bool idEntity::TouchTriggersAt( const idTypeInfo *ownerType, const idVec3 &origi
 		}
 		// openQ4: the SP bounds fallback stays out of MP, where clients predict the
 		// same touches and must match the retail set.
-		if ( !triggerHit && !gameLocal.isMultiplayer && IsType( idPlayer::GetClassType() ) && !ent->IsType( idTrigger_Hurt::GetClassType() ) ) {
+		if ( !triggerHit && !gameLocal.isMultiplayer && IsType( idPlayer::GetClassType( ) ) &&
+			 !ent->IsType( idTrigger_Hurt::GetClassType( ) ) && !ent->IsType( jkxTeleporter::Type ) ) {
 			// x64 can miss some trigger contacts in precise clip tests for player hulls.
 			// Fall back to bounds overlap for non-damaging player triggers to keep trigger/door activation reliable.
 			// Hurt triggers must stay on the retail precise clip path; bounds-only touches can overlap kill volumes.

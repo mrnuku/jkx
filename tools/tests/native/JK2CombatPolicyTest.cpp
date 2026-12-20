@@ -4408,3 +4408,15 @@ constexpr bool TestCampaignAnimationRate( ) {
 }
 
 static_assert( TestCampaignAnimationRate( ) );
+
+#include "src/game/jkx/entity/TeleportPolicy.h"
+static_assert( jkx::TouchTeleport( false, 16, true, false, false ) );
+static_assert( !jkx::TouchTeleport( false, 16, true, true, false ) );
+static_assert( !jkx::TouchTeleport( false, 4, false, true, false ) );
+static_assert( !jkx::TouchTeleport( true, 16, true, false, false ) );
+static_assert( !jkx::TouchTeleport( true, 1, false, false, false ) );
+static_assert( jkx::TouchTeleport( true, 1, false, false, true ) );
+static_assert( jkx::KeepTeleportAngles( true, 1000000.0f ) );
+static_assert( !jkx::KeepTeleportAngles( true, 999999.0f ) );
+static_assert( !jkx::KeepTeleportAngles( false, 1000000.0f ) );
+static_assert( jkx::TeleportFeet( 24 ) == 1 );

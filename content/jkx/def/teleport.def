@@ -1,0 +1,4 @@
+entityDef world_teleport {
+	"spawnclass" "jkxTeleporter"
+	"editor_usage" "Teleport actors to a named destination."
+}
