@@ -500,7 +500,7 @@ and a packed source-grid writer remain open.
   Windows Release selected the JKX DLL and reached player spawn on both Kejim
   structural scenes. Normal gameplay and mod-content packaging remain open.
   See [mod evidence](jkx-mod-separation.md).
-- [ ] **JKX-R05 - P1, incremental port rebuild.** Follow the [common-first campaigns](roadmap/jkx.md#common-first-campaigns) from actor foundations through integrated qualification. Review architecture at 60% per variant.
+- [ ] **JKX-R05 - P1, incremental port rebuild.** Start [W0–W2 world interaction](roadmap/jkx.md#world-entities), then continue through weapons and Force under the [common-first campaigns](roadmap/jkx.md#common-first-campaigns). Review architecture at 60% per variant.
   Naming/class-layout follow-up completed: `docs/dev/jkx-naming.json` records
   the 39 class extractions/renames and retail-first runtime mappings. Kejim
   Post/Pit Release checks passed with existing numerical lighting and grids.
