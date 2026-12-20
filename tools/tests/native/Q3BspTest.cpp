@@ -706,7 +706,7 @@ static void TestEntities( ) {
 		   "source start identity/pose changed" );
 	Check( strstr( mapText, "\"classname\" \"info_player_start\"" ) != NULL, "single-player spawn lost" );
 	const char mixed[] =
-		"{ classname worldspawn gravity 625 }\n{ classname info_player_start spawnflags 65 }\n"
+		"{ classname worldspawn gravity 625 tier_storyinfo 0 }\n{ classname info_player_start spawnflags 65 }\n"
 		"{ classname info_player_deathmatch nobots 1 }\n{ classname info_player_duel nohumans 1 }\n"
 		"{ classname info_player_duel1 }\n{ classname info_player_duel2 }\n"
 		"{ classname team_CTF_redplayer }\n{ classname team_CTF_bluespawn }\n{ classname "
@@ -885,6 +885,10 @@ static void TestEntities( ) {
 				   ( strstr( map, "\"source_classname\" \"target_random\"" ) != NULL ) == ( map != arenaText ),
 			   "Outcast MP must exclude counter and random targets" );
 	}
+	const char *storyKey = "\"tier_storyinfo\" \"0\"";
+	Check( strstr( academyEntry, storyKey ) && !strstr( outcastEntry, storyKey ) && !strstr( arenaText, storyKey ) &&
+			   !strstr( academyText, storyKey ),
+		   "explicit story reset must survive only in Academy campaign worldspawn" );
 	const char *gravityKey	= "\"gravity\" \"625\"";
 	Check( strstr( academyEntry, gravityKey ) && strstr( outcastEntry, gravityKey ) &&
 			   strstr( arenaText, gravityKey ) && strstr( academyText, gravityKey ),

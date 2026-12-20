@@ -2867,3 +2867,7 @@ Both SP dialects preserve facial holds in seconds through jkxSetActor. The recei
 The first native fixture rejected the opening command at offset 8 in both dialects. AsciiEqual folds only its input. Lowercase comparison constants repaired NULL and DEFAULT recognition. TestIcarusFace checks seven translated commands per dialect, both eye sentinels and fractional seconds.
 
 Release EE1556364104 passed the four native fixtures. Run jkx_characters.py with --expressions jk2 or --expressions jk3 and the usual --q4 root. On Pit2, Kyle and Tavion both closed and reopened their eyes by deadline, held for 2,500 ms and scheduled frown resets 12,326 and 9,772 ms ahead. Yavin1b Jaden and an Academy Kyle fixture held the same duration within 1 ms. The two normal resets requested new auxiliary expressions 6,453 and 7,955 ms ahead. The independent voice replay still recorded 14 moving jaw samples during BOTH_A3_SPECIAL. These tests invoke script events directly and check actor timers. They do not qualify the seven complete Outcast cinematics.
+
+### W8 arriving story state
+
+An Academy campaign world may replace the tier saved by jkxCampaign::Store. RestorePersistantInfo reads it before jkxCampaign::Open computes the next pending story. Exit increments remain in RecordExit. See [world defaults](jkx-world-source-inventory.md#w8-academy-world-story-override).
