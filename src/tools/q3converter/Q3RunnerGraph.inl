@@ -20,6 +20,12 @@ struct runnerStage_t {
 	bool  alpha				= false;
 	bool  light				= false;
 	bool  sound				= false;
+	bool  electricity		= false;
+	bool  traceEnd			= false;
+	bool  grow				= false;
+	bool  taper				= false;
+	bool  branch			= false;
+	float intensity[ 2 ]	= { };
 	// The extra primitives and impact fields are only admitted by the
 	// destruction and ship spray readers.
 	bool  tail			  = false;
@@ -110,7 +116,20 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris ) {
 				   stage.count[ 1 ] >= 0 && stage.count[ 0 ] <= 1024 && stage.count[ 1 ] <= 1024 &&
 				   stage.life[ 0 ] > 0 && stage.life[ 1 ] > 0;
 		}
-		if ( debris && stage.sound && !key.Icmp( "spawnFlags" ) ) {
+		if ( stage.electricity && !key.Icmp( "spawnFlags" ) ) {
+			idToken flag;
+			while ( lex.ReadTokenOnLine( &flag ) ) {
+				if ( flag.Icmp( "org2fromTrace" ) ) {
+					return false;
+				}
+				stage.traceEnd = true;
+			}
+		} else if ( stage.electricity && !key.Icmp( "intensity" ) ) {
+			if ( !RunnerRange( lex, stage.intensity, 1 ) || stage.intensity[ 0 ] < 0 ||
+				 stage.intensity[ 1 ] < stage.intensity[ 0 ] ) {
+				return false;
+			}
+		} else if ( debris && stage.sound && !key.Icmp( "spawnFlags" ) ) {
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
 				stage.lessAttenuation |= !flag.Icmp( "lessAttenuation" );
@@ -120,6 +139,19 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris ) {
 		} else if ( !key.Icmp( "flags" ) ) {
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
+				if ( stage.electricity ) {
+					// CElectricity reuses three physics bits for renderer flags.
+					if ( !flag.Icmp( "useModel" ) ) {
+						stage.taper = true;
+					} else if ( !flag.Icmp( "usePhysics" ) ) {
+						stage.branch = true;
+					} else if ( !flag.Icmp( "useBBox" ) ) {
+						stage.grow = true;
+					} else {
+						return false;
+					}
+					continue;
+				}
 				stage.alpha |= !flag.Icmp( "useAlpha" );
 				stage.physics |= debris && !flag.Icmp( "usePhysics" );
 				stage.impactKills |= debris && !flag.Icmp( "impactKills" );
@@ -234,12 +266,13 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 			return false;
 		}
 		runnerStage_t stage;
+		stage.electricity = !idStr::Icmp( member, "effects/env/electricity.efx" ) && !type.Icmp( "electricity" );
 		stage.light = !type.Icmp( "light" );
 		stage.sound = !type.Icmp( "sound" );
 		stage.tail	= debris && !type.Icmp( "tail" );
 		stage.model = debris && !type.Icmp( "emitter" );
 		stage.shake = debris && !type.Icmp( "cameraShake" );
-		if ( ( !stage.light && !stage.sound && !stage.model && !stage.shake && !stage.tail &&
+		if ( ( !stage.light && !stage.sound && !stage.model && !stage.shake && !stage.tail && !stage.electricity &&
 			   type.Icmp( "particle" ) ) ||
 			 !ReadRunnerStage( lex, stage, debris ) ) {
 			return false;

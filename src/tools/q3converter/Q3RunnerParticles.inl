@@ -146,6 +146,53 @@ static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const 
 	fx += "} } }\n";
 }
 
+static bool ExportRunnerElectricity( assetSet_t &assets, const idStr &root, bool multiplayer, uint64_t &work,
+									 uint64_t &output, idList<idStr> &owned ) {
+	runnerStage_t stages[ 6 ];
+	int			  count = 0;
+	if ( !ReadRunnerGraph( assets, "effects/env/electricity.efx", stages, count, work ) || count != 2 ) {
+		return false;
+	}
+	const runnerStage_t &bolt  = stages[ 0 ];
+	const runnerStage_t &flash = stages[ 1 ];
+	if ( !bolt.electricity || !bolt.traceEnd || bolt.refCount != 1 || bolt.refs[ 0 ].Icmp( "gfx/misc/blueLine" ) ||
+		 bolt.count[ 0 ] != 1 || bolt.count[ 1 ] != 1 || bolt.intensity[ 1 ] <= 0 || flash.electricity || flash.sound ||
+		 flash.light || flash.refCount != 1 || flash.refs[ 0 ].Icmp( "gfx/misc/lightningFlash" ) ) {
+		return false;
+	}
+	idStr materials;
+	if ( !PanelImage( assets, root, "_line", "gfx/misc/blueline.jpg", "add", "vertexColor", materials, work, output,
+					  owned ) ||
+		 !PanelImage( assets, root, "_flash", "gfx/misc/lightningflash.jpg", "add", "vertexColor", materials, work,
+					  output, owned ) ) {
+		return false;
+	}
+	idStr fx = "effect effects/" + root + "\n{\n";
+	fx += multiplayer ? "size 16384\n" : "size 131072\n";
+	fx += "spawner \"bolt\" { count 1,1 locked\nelectricity { ";
+	// SP resets the fork budget for each bolt. The MP renderer leaves
+	// its file-static counter at zero, even when RF_FORKED is present.
+	if ( bolt.branch && !multiplayer ) {
+		fx += "branch ";
+	}
+	if ( bolt.grow ) {
+		fx += "grow ";
+	}
+	if ( bolt.taper ) {
+		fx += "taper ";
+	}
+	fx +=
+		va( "intensity %g,%g jitterRate 60 jitterSize 3,7,7 duration %g,%g blend add material \"%s_line\"\n",
+			bolt.intensity[ 0 ], bolt.intensity[ 1 ], bolt.life[ 0 ] * 0.001f, bolt.life[ 1 ] * 0.001f, root.c_str( ) );
+	fx += va( "start { size { line %g,%g } length { line 0,0,0,0,0,0 useEndOrigin } }\n"
+			  "motion { size { envelope linear } }\nend { size { line %g,%g } }\n}\n}\n",
+			  bolt.size[ 0 ], bolt.size[ 1 ], bolt.sizeEnd[ 0 ], bolt.sizeEnd[ 1 ] );
+	RunnerParticle( fx, flash, 1, root + "_flash" );
+	fx += "}\n";
+	return PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
+		   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
+}
+
 static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const char *member, int &choices,
 								   uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	flybyMedia_t  media = { assets, work, output, owned, root, "", "", "" };
