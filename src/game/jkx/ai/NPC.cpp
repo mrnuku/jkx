@@ -3838,7 +3838,7 @@ static bool DoorHasApproachTrigger( const idAI &actor, const idDoor &door, const
 		if ( ( !args.GetBool( "npc_touch" ) && !args.GetBool( "actor_touch" ) ) || args.GetBool( "inactive" ) ||
 			 args.GetBool( "require_use" ) ||
 			 ( idStr::Icmp( args.GetString( "source_target" ), target ) &&
-			   idStr::Icmp( args.GetString( "source_target2" ), target ) ) ) {
+			   idStr::Icmp( jkx::DoorTriggerTarget2( args ), target ) ) ) {
 			continue;
 		}
 		const char *npcName = args.GetString( "npc_touch_name" );

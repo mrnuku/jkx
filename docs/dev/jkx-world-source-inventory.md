@@ -2269,7 +2269,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Classify traversable doors](#scope-world-door-passability)
 
-- **JK2SP, JK3SP** · implemented · `world.door-passability.sp.owner1` · `src/game/jkx/sp/Door.h:EntIsUnlockedDoor`. Roll clearance resolves the mover master, filters active named triggers and rejects locked, no-touch, use-only or Force-only doors. Academy permits the trigger_once path. See a4146a08c.
+- **JK2SP, JK3SP** · implemented · `world.door-passability.sp.owner1` · `src/game/jkx/sp/Door.h:EntIsUnlockedDoor`. Roll clearance resolves the mover master, filters active named triggers and rejects locked, no-touch, use-only or Force-only doors. Academy permits a primary trigger_once. See a4146a08c and [secondary receiver lookup](#w8-secondary-door-receivers).
 - **JK3MP** · blocked by MP NPC navigation. See [W8 arena door contacts](#w8-arena-door-contacts).
 
 ### Implementation world-door-touch
@@ -2283,9 +2283,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Build a door touch region for the linked master](#scope-world-door-trigger)
 
-- **JK2SP, JK3SP** · partial · `world.door-trigger.sp.owner1` · `src/game/Mover.cpp:idDoor::Event_SpawnDoorTrigger`. The native door examines its activation chain and constructs a touch region. Resolve retail padding and owner selection separately for explicit and implicit triggers.
-- **JK2MP** · missing. idDoor schedules Event_SpawnDoorTrigger from Spawn. No Outcast MP func_door leaves or linked master are emitted to construct a trigger from their combined brush bounds. The Academy door import does not run for Outcast.
-- **JK3MP** · partial · `world.door-trigger.mp.owner2` · `src/game/Mover.cpp:idDoor::Event_SpawnDoorTrigger`. The native door examines its activation chain and constructs a touch region. Resolve retail padding and owner selection separately for explicit and implicit triggers.
+- **All four variants** · `world.door-trigger.sp.w3` and `world.door-trigger.mp.w3` use the linked master hull and 120-unit expansion. [Secondary receivers and eligibility](#w8-secondary-door-receivers) cover both campaign approaches and Academy MP maglocks.
 
 ### Implementation world-dynamic-light
 
@@ -4114,3 +4112,11 @@ Academy `Touch_DoorTrigger` checks vehicles and mounted players before team perm
 Academy MP door passability requires the missing MP NPC navigator. Its named door query accepts active primary or secondary `trigger_multiple` even with PLAYERONLY and excludes `trigger_once`. The player bot trace policy tests proximity instead. Check NPC blocked edges on inactive, remote and shootable doors when that navigator is present. The MP escape target separately requires the match owner's GT_SINGLE_PLAYER path. Both Raven and OpenJK free it in all supported arena modes. Verify a timeout and no survivors before testing 100 survivor points and an additional 500 activator points in that mode. Neither missing producer earns credit.
 
 Release compilation passed. The focused checks cover solid versus trigger IDs, opening state, team permission, vehicle contact, emitted keys and arena escape omission. W9 must check spectator traversal, repeat contacts and blocked exits on an automatic door. Staged CTF1 only has named movers.
+
+### W8 secondary door receivers
+
+The Outcast and Academy campaign approach tests trace the move master, then scan primary targets before secondary targets. Academy alone accepts a primary `trigger_once` for this path. Both campaigns and Academy MP maglocks can bind an inactive trigger. The receiver search in a4146a08c and 050c60eb0 expected `source_target2`. The brush converter stores the exit callback as `exit_target` in 82db757bb. Door lookup and NPC approach now read that key for brush triggers when the explicit secondary field is absent. Existing explicit values, including an empty field, retain priority. Maglocks still fall back to the embedded master trigger. The native Q4 trigger and activation chain continue to own linkage and bounds.
+
+Both Raven releases and OpenJK expand the shortest axis of the combined door bounds by 120 units on either side in all four variants. Native conversion now writes this value independently of an input Q4 `triggersize` key. No shipped door in the inspected archives sets that key. The only surveyed secondary match is Artus Detention's `tube_doors`. Its primary target has the same name, so it cannot isolate the secondary path. Use a distinct exit-only receiver in W9.
+
+The Release build, native RBSP and combat policy fixtures passed. Checks cover explicit key precedence, non-brush exclusion, contact class and target order, exported exit callbacks and fixed trigger padding. No live map claim is made.
