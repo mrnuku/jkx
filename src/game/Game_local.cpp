@@ -2732,6 +2732,13 @@ void idGameLocal::LocalMapRestart( int instance ) {
 
 	program.Restart();
 
+	// A full arena restart runs SP_worldspawn again in both MP games.
+	// An individual tournament instance shares gravity with ongoing matches.
+	if ( instance == -1 && isMultiplayer && gameTitle != jkx::TITLE_UNSET ) {
+		g_mp_gravity.SetFloat( mapFile->GetEntity( 0 )->epairs.GetFloat( "gravity", "800" ) );
+		gravity.Set( 0, 0, -g_mp_gravity.GetFloat( ) );
+	}
+
 	InitScriptForMap();
 
 	MapPopulate( instance );
@@ -5380,7 +5387,7 @@ void idGameLocal::UpdateGravity( void ) {
 
 	if ( gravityCVar->IsModified() ) {
 		const bool campaign = CampaignTitle( ) != jkx::TITLE_UNSET;
-		if ( !campaign && gravityCVar->GetFloat( ) == 0.0f ) {
+		if ( gameTitle == jkx::TITLE_UNSET && gravityCVar->GetFloat( ) == 0.0f ) {
 			gravityCVar->SetFloat( 1.0f );
 		}
 		const idVec3 previous = gravity;

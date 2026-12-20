@@ -2387,3 +2387,9 @@ The native gait blend can contribute 1/150 of an incoming clip on the first fram
 Academy SP d71d53e TorsoAgainstWindTest and OpenJK agree on player and controlled actor eligibility. A gust strictly over 1000 and a facing dot strictly above 0.65 request BOTH_WIND with 400 ms of torso blending. Preserve the authored t2_wedge exception, saber readiness, post-shot interval and script ownership. Release the controlled pose when control ends. Ordinary AI does not enter this path. The 10-frame, 5 fps non-looping clip is available on 55 staged humanoid bindings. Skip unsupported rigs. The earlier P3–P5 missing input is now supplied by [weather](jkx-world-source-inventory.md#w8-academy-wind-reaction).
 
 The policy fixture checks facing and weapon boundaries. In W9 test crossing the gust boundary while walking, firing and holding a saber, including direct NPC control and release. Source and asset checks do not establish playback.
+
+### MP zero gravity
+
+Both original MP bg_pmove.c implementations call PM_CheckJump before air friction. CheckJump and AirMove now request PushOffMP through the same command path. Both trace eight units back and accept fraction one, adding twice 225 along view. Academy tests the up threshold on the ground only. Outcast requires it in air too. Air clears the up command without a ground jump event. Ground latches jump before AirMove. The legs hold can outlive horizontal floor contact. CrashLand skips ballistic damage at zero acceleration. Positive gravity, SP flight and separate PM_FLOAT dispatch retain their existing owners.
+
+The combat policy fixture checks held input, the up threshold, refusal and trace endpoints. [Arena gravity](jkx-world-source-inventory.md#w8-arena-gravity) tracks the live check. Negative gravity with an inverted native hull is outside this zero-acceleration check.

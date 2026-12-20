@@ -261,6 +261,13 @@ void idPhysics_Actor::SetGravity( const idVec3 &newGravity ) {
 		idPhysics_Base::SetGravity( newGravity );
 		SetClipModelAxis();
 	}
+	// Raven's MP ground, strafe and water probes stay Z-up even when
+	// gravity supplies no acceleration. The base constructor may already
+	// have inherited zero, so this also applies to the first unchanged set.
+	if ( newGravity == vec3_origin && gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET &&
+		 IsType( idPhysics_Player::Type ) ) {
+		gravityNormal.Set( 0, 0, -1 );
+	}
 }
 
 /*

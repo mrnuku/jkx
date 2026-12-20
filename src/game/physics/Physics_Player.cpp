@@ -880,6 +880,13 @@ void idPhysics_Player::AirMove( void ) {
 	float		wishspeed;
 	float		scale;
 
+	if ( current.movementType == PM_NORMAL && gravityVector == vec3_origin && MultiplayerMovement( self ) &&
+		 self->IsType( jkxMultiplayerPlayer::Type ) ) {
+		// PM_AirMove checks jump before friction, even immediately after
+		// walking off the ground. The held bit prevents a second push.
+		static_cast<jkxMultiplayerPlayer *>( self )->PushOffMP( *this, command, false, IsJumpHeld( ) );
+	}
+
 	// if the player isnt pressing crouch and heading down then accumulate slide time
 	if ( !MultiplayerMovement( self ) && command.upmove >= 0 && current.velocity * gravityNormal > 0 ) {
 		current.crouchSlideTime = idMath::ClampInt( 0, 2000, current.crouchSlideTime + framemsec * 2 );
@@ -1709,6 +1716,20 @@ bool idPhysics_Player::CheckJump( void ) {
 	// in MP game we always have groundPlane == walking
 	// (this mostly matters to velocity clipping against ground when the jump is ok'ed)
 	assert( groundPlane );
+
+	if ( current.movementType == PM_NORMAL && gravityVector == vec3_origin && MultiplayerMovement( self ) &&
+		 self->IsType( jkxMultiplayerPlayer::Type ) ) {
+		if ( !static_cast<jkxMultiplayerPlayer *>( self )->PushOffMP( *this, command, true, IsJumpHeld( ) ) ) {
+			return false;
+		}
+		// PM_CheckJump keeps the full directional push instead of
+		// replacing the vertical component with a standard jump.
+		groundPlane		= false;
+		walking			= false;
+		groundEntityPtr = NULL;
+		current.movementFlags |= PMF_JUMP_HELD | PMF_JUMPED;
+		return true;
+	}
 
 	if ( command.upmove < 10 ) {
 		// not holding jump

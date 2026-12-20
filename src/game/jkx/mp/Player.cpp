@@ -44,6 +44,7 @@
 #include "Pickup.h"
 #include "Charge.h"
 #include "Roll.h"
+#include "ZeroGravity.h"
 #include "../jk3mp/Knockdown.h"
 #include "../jk3mp/Wall.h"
 #include "../movement/Wall.h"
@@ -1772,6 +1773,18 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly ) {
 	}
 	const idPhysics_Player &physics = *static_cast<idPhysics_Player *>( GetPlayerPhysics( ) );
 	if ( physics.HasWalkableSupport( ) ) {
+		if ( physics.GetGravity( ) == vec3_origin && predicted.jumpMove == jkx::jumpMove_t::ForceForward ) {
+			// A horizontal push can keep contact with the floor throughout
+			// the legs hold. It never entered an ordinary jump or landing.
+			jumpPose		  = jkx::jumpPoseMP_t( );
+			const int elapsed = gameLocal.time - predicted.jumpMoveTime;
+			if ( elapsed < 0 || elapsed >= JumpLegDuration( JumpMoveLengthMP( animator, predicted.jumpMove ) ) ) {
+				return NULL;
+			}
+			start	 = predicted.jumpMoveTime;
+			legsOnly = true;
+			return jkx::JumpClip( predicted.jumpMove );
+		}
 		if ( jumpPose.airborne ) {
 			weaponLanding.time = gameLocal.time;
 		}
@@ -2546,6 +2559,35 @@ void jkxMultiplayerPlayer::StopOnSlopeReturn( idPhysics_Player &physics, bool re
 	}
 }
 
+bool jkxMultiplayerPlayer::PushOffMP( idPhysics_Player &physics, usercmd_t &cmd, bool grounded, bool held ) {
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool blocked = health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ||
+						 ( gameLocal.isClient && !IsLocalClient( ) ) || FallingToDeath( ) || OperatingGun( ) ||
+						 predicted.rejected.jump || predicted.rejected.SpawnHeld( PrimaryHeldMP( *this ) ) ||
+						 predicted.lifted || jkx::KnockedDown( predicted.hand ) ||
+						 ( jkx::InRollMP( predicted.jumpMove ) && gameLocal.time < spawnArgs.GetInt( "roll_until" ) );
+	const jkx::pushOffMP_t action = jkx::PushOffCommandMP( academy, grounded, cmd.upmove, held, blocked );
+	if ( action == jkx::pushOffMP_t::Reject ) {
+		return false;
+	}
+	// Clear upmove so command scaling does not reduce running speed.
+	cmd.upmove = 0;
+	if ( action == jkx::pushOffMP_t::ClearUp ) {
+		return false;
+	}
+	const idVec3 forward = viewAngles.ToForward( );
+	trace_t		 trace;
+	physics.ClipTranslation( trace, forward * -8.0f, NULL );
+	const float speed = jkx::PushOffSpeedMP( trace.fraction );
+	if ( speed > 0.0f ) {
+		physics.SetLinearVelocity( physics.GetLinearVelocity( ) + forward * speed );
+		StartJumpMove( jkx::jumpMove_t::ForceForward );
+		predicted.jumpLegsOnly = true;
+	}
+	// Airborne pushes do not latch the jump button or issue EV_JUMP.
+	return grounded;
+}
+
 void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd ) {
 	stepSupported = physics.HasWalkableSupport( );
 	stepVelocity  = physics.GetLinearVelocity( ) * -physics.GetGravityNormal( );
@@ -2628,10 +2670,8 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		SendButtonHoldJK3MP( );
 	}
 	const float gravity = physics.GetGravity( ).Length( );
-	if ( gravity <= 0 ) {
-		return;
-	}
-	physics.SetMaxJumpHeight( jkx::normalJumpVelocity * jkx::normalJumpVelocity / ( 2 * gravity ) );
+	physics.SetMaxJumpHeight( gravity > 0 ? jkx::normalJumpVelocity * jkx::normalJumpVelocity / ( 2 * gravity )
+										  : 0.0f );
 	physics.SetMaxStepHeight( 18.0f );
 	const bool held = predicted.rejected.attack && predicted.rejected.SpawnHeld( PrimaryHeldMP( *this ) );
 	if ( !gameLocal.isClient && !held && d_rejectFirstInput.GetBool( ) && d_predictionLog.GetBool( ) &&
@@ -2845,6 +2885,10 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	} else {
 		jkx::RegenerateForceJK2MP( gameLocal.time, base, blocked, boonUntil > gameLocal.time, predicted.forceRegenTime,
 								   predicted.forcePower );
+	}
+	if ( gravity == 0.0f ) {
+		// CheckJump and AirMove own the directional push after command processing.
+		return;
 	}
 	const int	 rank = ForceRank( "force_jump_level" );
 	const idVec3 up	  = -physics.GetGravityNormal( );
@@ -3318,13 +3362,19 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		const bool academy	= GetGameTitle( ) == jkx::GAME_JK3;
 		predicted.jumpStart = jkx::ForceJumpZStartMP( academy, origin * -physics.GetGravityNormal( ) );
 		predicted.jumping	= true;
-		if ( academy ) {
-			CheckGroundJump( physics, origin, usercmd );
-		} else if ( gameLocal.isServer && target ) {
-			ForceKickFlip( *target, physics.GetLinearVelocity( ) );
+		if ( physics.GetGravity( ) != vec3_origin ) {
+			if ( academy ) {
+				CheckGroundJump( physics, origin, usercmd );
+			} else if ( gameLocal.isServer && target ) {
+				ForceKickFlip( *target, physics.GetLinearVelocity( ) );
+			}
 		}
 	} else if ( physics.HasWalkableSupport( ) ) {
-		if ( !jkx::InRollMP( predicted.jumpMove ) ) {
+		const bool pushing = physics.GetGravity( ) == vec3_origin &&
+							 predicted.jumpMove == jkx::jumpMove_t::ForceForward &&
+							 gameLocal.time - predicted.jumpMoveTime <
+								 JumpLegDuration( JumpMoveLengthMP( animator, predicted.jumpMove ) );
+		if ( !pushing && !jkx::InRollMP( predicted.jumpMove ) ) {
 			predicted.jumpMove = jkx::jumpMove_t::None;
 		}
 		predicted.jumping	 = false;

@@ -1175,6 +1175,17 @@ static_assert( jkx::BlinkFraction( true, false, 40 ) == 0.5f && jkx::BlinkFracti
 static_assert( jkx::BlinkFraction( false, true, 0 ) == 1.0f && jkx::BlinkFraction( false, true, 80 ) == 0.0f );
 
 #include "src/game/jkx/jk2mp/Movement.h"
+#include "src/game/jkx/mp/ZeroGravity.h"
+
+static_assert( jkx::PushOffCommandMP( false, false, 9, false, false ) == jkx::pushOffMP_t::Reject );
+static_assert( jkx::PushOffCommandMP( false, false, 10, false, false ) == jkx::pushOffMP_t::Push );
+static_assert( jkx::PushOffCommandMP( false, true, 10, true, false ) == jkx::pushOffMP_t::ClearUp );
+static_assert( jkx::PushOffCommandMP( true, true, 9, false, false ) == jkx::pushOffMP_t::Reject );
+static_assert( jkx::PushOffCommandMP( true, false, 0, false, false ) == jkx::pushOffMP_t::Push );
+static_assert( jkx::PushOffCommandMP( true, false, 0, true, false ) == jkx::pushOffMP_t::ClearUp );
+static_assert( jkx::PushOffCommandMP( true, false, 0, false, true ) == jkx::pushOffMP_t::Reject );
+static_assert( jkx::PushOffSpeedMP( 0.0f ) == 450 && jkx::PushOffSpeedMP( 1.0f ) == 450 );
+static_assert( jkx::PushOffSpeedMP( 1.01f ) == 0 );
 #include "src/game/jkx/mp/Animation.h"
 #include "src/game/jkx/mp/Pose.h"
 #include "src/game/jkx/mp/Roll.h"
