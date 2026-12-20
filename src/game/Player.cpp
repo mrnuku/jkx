@@ -10625,8 +10625,9 @@ void idPlayer::UpdateFocus( void ) {
 				}
 			}
 			// Usable entities are last
-			if ( ent->fl.usable ) {
-			//jshepard: fake vehicles
+			// MP stations require TryUse. Native focus would also dispense on attack.
+			if ( ent->fl.usable && !( gameLocal.isMultiplayer && ent->spawnArgs.GetBool( "floor_station" ) ) ) {
+				//jshepard: fake vehicles
 				if ( allTrace.fraction == -1.f ) {
 					gameLocal.TracePoint( this, allTrace, start, end, MASK_ALL, this );
 				}

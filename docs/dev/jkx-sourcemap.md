@@ -356,7 +356,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Player | 100 | 115 | 103 | 1 | 25 | 4 | 16 | 54 | 44 | 8 | 0 | 0 |
 | Combat | 28 | 42 | 41 | 0 | 0 | 0 | 0 | 8 | 9 | 6 | 0 | 0 |
-| World | 189 | 130 | 50 | 0 | 3 | 50 | 5 | 25 | 37 | 43 | 3 | 0 |
+| World | 189 | 130 | 53 | 0 | 3 | 50 | 5 | 25 | 37 | 43 | 3 | 0 |
 | Presentation | 201 | 48 | 119 | 8 | 26 | 20 | 8 | 37 | 9 | 17 | 3 | 0 |
 | Systems | 29 | 43 | 7 | 0 | 0 | 3 | 0 | 5 | 1 | 0 | 2 | 0 |
 | Npc | 4 | 160 | 3 | 0 | 2 | 63 | 0 | 110 | 0 | 0 | 0 | 0 |
@@ -369,7 +369,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 2 | 43 | 0 | 0 | 0 | 3 | 0 | 51 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 890 | 984 | 630 | 9 | 71 | 169 | 48 | 412 | 203 | 80 | 13 | 0 |
+| Total | 890 | 984 | 633 | 9 | 71 | 169 | 48 | 412 | 203 | 80 | 13 | 0 |
 
 ### Sharing by variant
 
@@ -378,9 +378,9 @@ Each active target counts once per participating variant. The same-mode column c
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
 | JK2SP | 2,122 | 1,944 | 9 | 169 |
-| JK2MP | 1,593 | 1,530 | 15 | 48 |
+| JK2MP | 1,596 | 1,533 | 15 | 48 |
 | JK3SP | 2,437 | 1,944 | 81 | 412 |
-| JK3MP | 1,868 | 1,530 | 135 | 203 |
+| JK3MP | 1,871 | 1,533 | 135 | 203 |
 
 ### Candidate overlap
 
@@ -401,9 +401,9 @@ Of 433 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 | JK3 | 23 | 0 |
 | JK2SP | 123 | 0 |
 | JK2MP | 17 | 0 |
-| JK3SP | 229 | 0 |
+| JK3SP | 228 | 0 |
 | JK3MP | 105 | 0 |
-| Other | 60 | 0 |
+| Other | 61 | 0 |
 
 
 ## Semantic blocks
@@ -412,7 +412,7 @@ Of 433 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 10,132 indexed symbols · 114,572 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-1954 unchanged | 1555 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+1958 unchanged | 1554 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
