@@ -4172,3 +4172,9 @@ The native class fixture resolved a selectable weapon for all 36 active slots. D
 The generic callback is now a direct reference under world.ammo-station.mp.generic. Raven d71d53e codemp/game/g_misc.c and OpenJK keep the floor packet at 5% of the normal maximum, even with EF_DOUBLE_AMMO. An eligible class can reach 600 rounds, while Siege rockets stop at ten. The wall model still adds 10% up to ordinary capacity and preserves any surplus. Both retain their respective charge and loop decisions. Class spawn clears the emplaced pool because the generic callback visits it even without an equipped gun.
 
 CheckDoubleStationJK3MP covers crossing 511, saturation, rockets, explosives, wall surplus and the emplaced debit. W9 still needs accepted snapshot and live recharge checks on regenerated Siege class data. Earlier class producer and double-cap caveats for this packet are superseded.
+
+### W8 Fall camera lifetime
+
+Outcast 85f5846 and Academy d71d53e in g_trigger.cpp and both maintained SP branches set the fall flag and optionally freeze third-person camera damping on lethal FALLING contact. [HurtTouchSP](../../src/game/jkx/entity/Hurt.inl "idTrigger_Hurt::HurtTouchSP") stores the last view origin and latches the death once. [SpawnToPoint](../../src/game/Player.cpp "idPlayer::SpawnToPoint") now releases both on a new campaign life. A saved death retains its view. The native HurtLifeReset fixture also checks slow motion owned by an unrelated jump.
+
+Stock SP brush audit counted 85 Outcast and 95 Academy default requests for sound/world/electro. Neither archive supplies the sample. Both provide green_beam_hit.mp3 for the 19 and 2 explicit overrides. Keep the missing-media diagnostic and honor SILENT. W9 should check a locked fall followed by respawn and a second death, plus audio from a named override in each campaign.
