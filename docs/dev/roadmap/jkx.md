@@ -313,6 +313,17 @@ Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap/)
 
 ### Implementation checkpoints
 
+#### C0–C2 combat scope at `52c844f67`
+
+Start from [the four damage paths](../jkx-combat-source-inventory.md#combat-entry-points). Six responsibilities cover 15 applicable outcomes, five implemented, eight partial and two missing at intake.
+
+| Batch | Decisions | Acceptance |
+|---|---|---|
+| C0 | Trace contact or environmental damage through the actor and player entry points | Separate eligibility, push, shield spend, health damage and feedback. Keep authoritative writes distinct from previews. |
+| C1 | `combat.campaign-team`, `combat.shields`, `combat.siege-heavy-melee` | Check protected targets, self hits, immunity, bypass, shield depletion and Siege permissions. |
+| C2 | `combat.hit-region`, `combat.region-multiplier`, `combat.arm-injury` | Check traced joints, point fallback, bypass and exactly one scaling step. Exercise injury thresholds and reset with the Academy MP option off and on. |
+
+
 #### P6–P8 scope at `fc8c2e9a7`
 
 The twelve player responsibilities outside the P0–P5 lists have 24 applicable outcomes. Four are implemented, eleven partial and nine missing. Outcast MP has no automatic actor gaze and is excluded. Count each variant once per rule. Keep dependencies credited to their original batch.
