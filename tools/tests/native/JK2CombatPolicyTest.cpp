@@ -1345,6 +1345,16 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "src/idlib/math/RandomInteger.h"
 #include "../../../src/game/jkx/weapon/JK2CombatPolicy.h"
 #include "../../../src/game/jkx/gamesys/PlayerAnimation.h"
+#include "../../../src/game/jkx/jk3sp/WindPose.h"
+
+static_assert( !jkx::WindWeaponReady( false, false, false, 2999 ) );
+static_assert( jkx::WindWeaponReady( false, false, false, 3000 ) );
+static_assert( jkx::WindWeaponReady( true, true, false, 0 ) );
+static_assert( !jkx::WindWeaponReady( true, false, false, 3000 ) );
+static_assert( !jkx::WindWeaponReady( true, true, true, 3000 ) );
+static_assert( !jkx::FacingGust( 0.65f, false ) );
+static_assert( jkx::FacingGust( 0.651f, false ) );
+static_assert( !jkx::FacingGust( 1.0f, true ) );
 #include "../../../src/game/jkx/gamesys/Idle.h"
 
 static_assert( !jkx::IdleDue( 5300, 300 ) && jkx::IdleDue( 5301, 300 ) );

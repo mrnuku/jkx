@@ -8,6 +8,7 @@
 #include "../sp/Door.h"
 #include "../gamesys/Timer.h"
 #include "../jk3sp/entity/AcidRain.h"
+#include "../jk3sp/WindPose.h"
 #include "../jk3sp/ai/Howler.h"
 #include "../jk3sp/ai/Spawn.h"
 #include "Stormtrooper.h"
@@ -801,6 +802,10 @@ void jkxNPC::EndControl( ) {
 	if ( IsType( jkxJedi::Type ) ) {
 		static_cast<jkxJedi *>( this )->ClearControlledTaunt( );
 	}
+	if ( AcademyBehavior( ) && !jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time ).upper &&
+		 !idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_WIND" ) ) {
+		animator.Clear( ANIMCHANNEL_TORSO, gameLocal.time, 100 );
+	}
 	spawnArgs.Delete( "playerControlled" );
 	spawnArgs.Delete( "controlledAim" );
 	physicsObj.SetDelta( vec3_origin );
@@ -834,6 +839,25 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 			spawnArgs.SetBool( "controlledAlt", ( cmd.buttons & BUTTON_ZOOM ) != 0 );
 			Attack( jkxWeaponFire::AttackName( weapon ), INVALID_JOINT, NULL, vec3_origin );
 			spawnArgs.Delete( "controlledAlt" );
+		}
+	}
+	// G_ControlledByPlayer admits an NPC only while the player is actually
+	// directing it. Ordinary AI does not take this torso branch.
+	if ( AcademyBehavior( ) && spawnArgs.GetBool( "playerControlled" ) &&
+		 !jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time ).upper ) {
+		const jkx::weapon_t heldWeapon = jkxWeaponFire::Equipped( *this );
+		jkxJedi			   *jedi	   = IsType( jkxJedi::Type ) ? static_cast<jkxJedi *>( this ) : NULL;
+		const bool			saber	   = heldWeapon == jkx::weapon_t::WP_SABER;
+		const bool wind	   = heldWeapon != jkx::weapon_t::WP_NONE && !spawnArgs.GetBool( "forced_march" ) &&
+							 !spawnArgs.FindKey( "controlledTaunt" ) && !spawnArgs.FindKey( "weapon_charge_attack" ) &&
+							 jkx::WindWeaponReady( saber, jedi && jedi->HeldMoves( ).Current( ) == jkx::LS_READY,
+												   jedi && jedi->SaberInFlight( ), gameLocal.time - lastAttackTime ) &&
+							 jkx::TorsoAgainstWindTest( *this, angles );
+		const bool playing = !idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_WIND" );
+		if ( wind && !playing ) {
+			animator.PlayAnim( ANIMCHANNEL_TORSO, animator.GetAnim( "BOTH_WIND" ), gameLocal.time, 400 );
+		} else if ( playing && !wind ) {
+			animator.Clear( ANIMCHANNEL_TORSO, gameLocal.time, 100 );
 		}
 	}
 	UpdateVisuals( );

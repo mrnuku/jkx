@@ -47,6 +47,7 @@ public:
 	}
 
 	bool CanGuardHeldBlade( ) const;
+	bool SaberInFlight( ) const;
 	static bool KnocksAwayFlyingBlade( const idEntity *actor );
 	void KnockAwayThrow( const idEntity &defender );
 	static bool DeflectThrownHilt( idEntity *hit, const idVec3 &position );
@@ -191,7 +192,6 @@ private:
 	bool SaberThrowButton( ) const;
 	void DropThrownHilt( const idVec3 &position, const idVec3 &velocity, bool fromHand = false );
 	void PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &position, bool returning );
-	bool SaberInFlight( ) const;
 	bool ActiveOffhandJK3( ) const;
 	bool SaberUnavailable( ) const;
 	static bool ReadLitThrow( const idActor &actor, idVec3 &position, idVec3 &direction, bool includeReturning );
