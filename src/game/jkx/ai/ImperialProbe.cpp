@@ -38,8 +38,11 @@ void jkxImperialProbe::Damage( idEntity *inflictor, idEntity *attacker, const id
 	const bool	  pulse	  = dempPulse;
 	dempPulse			  = damage && damage->GetBool( "demp" ) && damage->GetFloat( "radius" ) > 0;
 	dempPrimary			  = damage && damage->GetBool( "demp" ) && !dempPulse;
-	jkxNPC::Damage( inflictor, attacker, direction, definition, dempPrimary || dempPulse ? scale * 5.0f : scale,
-					location );
+	if ( ( dempPrimary || dempPulse ) &&
+		 jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET ) {
+		scale *= 5.0f;
+	}
+	jkxNPC::Damage( inflictor, attacker, direction, definition, scale, location );
 	dempPrimary = primary;
 	dempPulse	= pulse;
 }

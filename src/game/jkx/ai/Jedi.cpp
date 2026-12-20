@@ -884,12 +884,6 @@ void jkxJedi::PlaySaberPain( int anim ) {
 	}
 }
 
-// The SDK supplies the damage definition to Damage but only its amount to Pain.
-void jkxJedi::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef,
-					  float scale, int location ) {
-	DamageFrom( inflictor, attacker, direction, damageDef, scale, location, false );
-}
-
 // A Jedi who turns on the player keeps the authored team in Outcast.
 bool jkxJedi::AreAllies( const idActor &a, const idActor &b ) {
 	if ( a.team != b.team ) {
@@ -899,16 +893,6 @@ bool jkxJedi::AreAllies( const idActor &a, const idActor &b ) {
 	const idActor &other = &npc == &a ? b : a;
 	return !other.IsType( idPlayer::Type ) || !npc.IsType( jkxJedi::Type ) ||
 		   static_cast<const jkxJedi &>( npc ).GetEnemy( ) != &other || !npc.spawnArgs.GetBool( "locked_enemy" );
-}
-
-bool jkxJedi::ReceivesAlliedHit( const idEntity *attacker ) const {
-	return team == TEAM_MARINE && attacker && attacker->IsType( idActor::Type ) &&
-		   static_cast<const idActor *>( attacker )->team == team;
-}
-
-void jkxJedi::AlliedSplashDamage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction,
-								  const char *damageDef, float scale, int location ) {
-	DamageFrom( inflictor, attacker, direction, damageDef, scale, location, true );
 }
 
 // Group names disambiguate multiple encounters. Empty groups use the retail NPC type lookup.
@@ -934,8 +918,7 @@ void jkxJedi::AdjustHealthByDamage( int damage ) {
 			damage = health - 1;
 		}
 	}
-	// Outcast G_Damage still calls the allied NPC pain function for splash.
-	if ( !alliedSplash && spawnArgs.GetInt( "swordInvincibleUntil" ) <= gameLocal.time ) {
+	if ( spawnArgs.GetInt( "swordInvincibleUntil" ) <= gameLocal.time ) {
 		idAI::AdjustHealthByDamage( damage );
 	}
 }
@@ -972,10 +955,9 @@ static void PainDefenseJK3( jkxJedi &self, idActor &attacker, const char *damage
 	jkx::ForcePowerStartJK3( self, power );
 }
 
-void jkxJedi::DamageFrom( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef,
-						  float scale, int location, bool splash ) {
-	const bool previousSplash		 = alliedSplash;
-	alliedSplash					 = splash;
+// The SDK supplies the damage definition to Damage but only its amount to Pain.
+void jkxJedi::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef,
+					  float scale, int location ) {
 	const jk2::painSource_t previous = painSource;
 	painSource						 = ClassifyPainSource( damageDef );
 	const int previousHealth		 = health;
@@ -984,7 +966,6 @@ void jkxJedi::DamageFrom( idEntity *inflictor, idEntity *attacker, const idVec3 
 		 attacker && attacker->IsType( idActor::Type ) && !AreAllies( *this, *static_cast<idActor *>( attacker ) ) ) {
 		PainDefenseJK3( *this, *static_cast<idActor *>( attacker ), damageDef, previousHealth - health );
 	}
-	alliedSplash = previousSplash;
 	painSource = previous;
 }
 

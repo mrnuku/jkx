@@ -225,10 +225,9 @@ Definitions in the retail decision unit, JKX actor implementation and inline tac
 - [`PlaySaberPain`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::PlaySaberPain")
 - [`Damage`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::Damage")
 - [`AreAllies`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::AreAllies")
-- [`ReceivesAlliedHit`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReceivesAlliedHit")
-- [`AlliedSplashDamage`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::AlliedSplashDamage")
+- [`ReceivesAlliedHit`](../../src/game/jkx/ai/NPC.cpp "jkxNPC::ReceivesAlliedHit")
+- [`AlliedSplashDamage`](../../src/game/jkx/ai/NPC.cpp "jkxNPC::AlliedSplashDamage")
 - [`AdjustHealthByDamage`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::AdjustHealthByDamage")
-- [`DamageFrom`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::DamageFrom")
 - [`Pain`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::Pain")
 - [`PlayPainSound`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::PlayPainSound")
 - [`ReactToPainSource`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReactToPainSource")
@@ -465,7 +464,7 @@ Academy escape follow-up. BreakForceJK3 owns the three escape rolls. RepelDrain 
 
 ### JK3SP defensive Force decisions
 
-AI_Jedi.cpp Jedi_Pain maps to jkxJedi::DamageFrom and PainDefenseJK3 after hostile health loss. Grip, Drain and Lightning damage can request Absorb. Ordinary damage must exceed the randomized threshold before considering Protect. The attacker type, difficulty, rank and boss draws gate the request. JediForceJK3 also applies the long-range boss restraint against players, with Kyle exempt there. BossCharacterJK3 follows NPC_spawn class and type overrides. BlockLightningJK3 uses the held controller and native view axes. This is source evidence. A scripted attack that removes no health never reaches the pain choice.
+AI_Jedi.cpp Jedi_Pain maps to jkxJedi::Damage and PainDefenseJK3 after hostile health loss. Grip, Drain and Lightning damage can request Absorb. Ordinary damage must exceed the randomized threshold before considering Protect. The attacker type, difficulty, rank and boss draws gate the request. JediForceJK3 also applies the long-range boss restraint against players, with Kyle exempt there. BossCharacterJK3 follows NPC_spawn class and type overrides. BlockLightningJK3 uses the held controller and native view axes. This is source evidence. A scripted attack that removes no health never reaches the pain choice.
 
 Academy saber follow-ups now pass the acting Jedi into the shared controller. The hilt definition supplies maxChain. Rage recovery, active Rage and hilt-specific limits precede common style rules. This does not establish autonomous dual or staff tactics.
 

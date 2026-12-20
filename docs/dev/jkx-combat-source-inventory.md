@@ -288,7 +288,7 @@ Discovery evidence in [lethal hit discovery](jkx-combat-source-inventory.md#leth
 
 ## JKX reverse discovery of allied damage and death
 
-[AreAllies](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::AreAllies") handles a same-team Jedi locked onto the player. [ReceivesAlliedHit](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReceivesAlliedHit") selects the marine-team damage exception. These decisions precede distinct direct and splash reactions. [Killed](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Killed") restores charm before Academy checks the victim team for the local kill counter. Check a charmed enemy killed before expiry as a separate case from an ordinary friendly kill. This source review establishes no gameplay result.
+[AreAllies](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::AreAllies") handles a same-team Jedi locked onto the player. [ReceivesAlliedHit](../../src/game/jkx/ai/NPC.cpp "jkxNPC::ReceivesAlliedHit") selects the marine-team damage exception. These decisions precede distinct direct and splash reactions. [Killed](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Killed") restores charm before Academy checks the victim team for the local kill counter. Check a charmed enemy killed before expiry as a separate case from an ordinary friendly kill. This source review establishes no gameplay result.
 
 ## Retail-first discovery
 
@@ -645,3 +645,16 @@ The campaign lightning definition now follows the zero damage flags in Raven and
 In both MP releases the self-hit adjustment comes before CheckArmor and leaves the original push intact. The direct baton, bowcaster, flechette pellet and moving rocket request half absorption. An exploded rocket does not. Neither shipped sniper requests the commented armor discount. DEMP2 spends shields before reducing the remaining positive health cost to a third with a minimum of one. The native MP player type now selects this calculation in both games. [DamageFlagsMP](../../src/game/jkx/mp/Player.cpp "jkx::DamageFlagsMP") identifies the direct-hit exceptions. The player damage preview remains free of inventory writes. No change to hit classification in this batch.
 
 Release compilation covered the new shield sequences in SaberSweepTest and the self-hit and DEMP assertions in JK2CombatPolicyTest. Runtime qualification pending.
+
+### Protection and actor hits
+
+The SP health gate runs after the shield transaction. A friendly actor targeting the player can hurt them, an accidental shot cannot, and self hits remain eligible. Direct player-team hits on NPCs and allied splash have distinct health results. [AlliedSplashDamage](../../src/game/jkx/ai/NPC.cpp "jkxNPC::AlliedSplashDamage") preserves virtual pain handling and restores the previous splash context on return. The Jedi-only DamageFrom wrapper folded into Damage. Probe and ground droid DEMP modifiers now share the NPC class decision with Sentry and Interrogator. Academy adds the hazard trooper saber and corrosive exceptions.
+
+Raven breakables translate team strings in both campaigns. The nonclient early damage rejection is commented out in each G_Damage. OnSameTeam still matters for opponent selection. Treating every protected nonclient as damage immune would incorrectly suppress chain explosions. Academy's free-team hostile player needs a separate allegiance producer. No new team value is inferred from native marine or strogg slots.
+
+Both multiplayer titles retain push before protection. Spawn protection defaults to 3000 ms and ends on attack. Existing prediction scenarios set the window to zero so an immediate shot remains a valid damage check. Siege explosives against saber users take the actual three-quarter multiplier. Saber hits below 100 against other loadouts scale by four up to 100. Spawn reset changes no Force loadout, reconnect, fall or style policy. The MP radius path retains its existing dispatch.
+
+**Blocked grant.** G_HeavyMelee in Academy requires a valid Siege class with CFL_HEAVYMELEE. The shipped wookie.scl comments out the grant because of damage to walls. ReadSiege resolves map themes without assigning a class to a player. A positive custom-class test needs class assignment and the dismemberment consumer. No actor receives the flag merely by joining a Siege team.
+
+The C1 Release build includes team, droid, hazard, spawn and Siege decision checks. These are source and compilation results. Live testing is tracked separately.
+Both native executables returned zero at the C1 boundary. Fresh clangd diagnostics reported no errors in the nine edited translation units.

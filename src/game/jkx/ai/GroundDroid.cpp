@@ -8,11 +8,11 @@
 CLASS_DECLARATION( jkxNPC, jkxGroundDroid )
 END_CLASS
 
-// Outcast G_Damage doubles both DEMP2 modes against Gonk, Mouse and the astromechs.
 void jkxGroundDroid::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction,
 							 const char *damageDefName, float damageScale, int location ) {
 	const idDict *damage = gameLocal.FindEntityDefDict( damageDefName, false );
-	if ( damage && damage->GetBool( "demp" ) ) {
+	if ( damage && damage->GetBool( "demp" ) &&
+		 jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET ) {
 		damageScale *= 2.0f;
 	}
 	if ( damage && damage->GetBool( "electrocute" ) ) {

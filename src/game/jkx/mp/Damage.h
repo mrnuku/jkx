@@ -11,6 +11,27 @@ struct damageFlagsMP_t {
 };
 
 damageFlagsMP_t DamageFlagsMP( const idDict &damageDef, const idEntity *inflictor );
+int SiegeDamageMP( int damage, const idDict &damageDef, bool saber );
+
+// G_Damage protects a fresh spawn from other players, never the world
+// or the player's own splash. Friendly fire does not bypass this window.
+constexpr bool PlayerDamageAllowedMP( int now, int invulnerableTimer, bool otherPlayer, bool friendly, bool godmode ) {
+	return !godmode && ( !otherPlayer || ( !friendly && now >= invulnerableTimer ) );
+}
+
+constexpr int SiegeDamageMP( int damage, bool saber, bool explosive, bool blade ) {
+	if ( damage <= 0 ) {
+		return damage;
+	}
+	if ( saber && explosive ) {
+		// Raven's actual multiplier is three quarters despite its half-damage comment.
+		return damage == 1 ? 1 : damage * 3 / 4;
+	}
+	if ( !saber && blade && damage < 100 ) {
+		return damage < 25 ? damage * 4 : 100;
+	}
+	return damage;
+}
 
 // G_Damage changes self damage before CheckArmor, leaving the full
 // impulse available for rocket jumps. Preserve an already rejected hit.

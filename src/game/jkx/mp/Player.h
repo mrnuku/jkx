@@ -84,6 +84,10 @@ struct predictionState_t {
 class jkxMultiplayerPlayer : public idPlayer {
 public:
 	static bool OnSameTeam( const idPlayer &actor, const idPlayer &target );
+	using idEntity::CanTakeDamage;
+	bool CanTakeDamage( const idEntity *attacker, const idDict &damageDef ) const;
+	void BreakSpawnProtection( );
+	void SaberAttackEvent( jkx::saberMoveName_t previous, jkx::saberMoveName_t current );
 	CLASS_PROTOTYPE( jkxMultiplayerPlayer );
 	~jkxMultiplayerPlayer( ) override;
 	void Spawn( );
@@ -511,6 +515,7 @@ private:
 	void UpdateMindTrickEnts( );
 	int	 trickSpawnIds[ MAX_CLIENTS ] = { };
 	int	 dangerTime					  = 0;
+	int	 invulnerableTimer			  = 0;
 	bool wasHidden					  = false;
 	void RunHeldPowers( const usercmd_t &cmd );
 	void ForceGrip( bool held, int rank );

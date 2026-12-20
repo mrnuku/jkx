@@ -26,6 +26,7 @@
 #include "jkx/mp/PlayerDefinition.h"
 #include "jkx/mp/Armor.h"
 #include "jkx/mp/Damage.h"
+#include "jkx/sp/TeamDamage.h"
 #include "jkx/jk3mp/Siege.h"
 #include "jkx/mp/Seeing.h"
 #include "jkx/mp/TeamForce.h"
@@ -6364,6 +6365,9 @@ Called when a weapon fires, generates head twitches, etc
 ==================
 */
 void idPlayer::WeaponFireFeedback( const idDict *weaponDef ) {
+	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->BreakSpawnProtection( );
+	}
 	// force a blink
 	blink_time = 0;
 
@@ -15856,6 +15860,9 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 	// save some from armor
 	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
 		const jkx::damageFlagsMP_t flags	= jkx::DamageFlagsMP( *damageDef, inflictor );
+		if ( jkx::SiegeJK3MP( ) ) {
+			damage = jkx::SiegeDamageMP( damage, *damageDef, weapon && weapon->IsType( jkxWeaponSaber::Type ) );
+		}
 		damage								= jkx::SelfDamageMP( damage, attacker == this, jkx::SiegeJK3MP( ) );
 		const int				  available = damageDef->GetBool( "noArmor" ) ? 0 : inventory.armor;
 		const jkx::shieldDamage_t split = jkx::CheckArmorMP( damage, available, flags.halfAbsorb, flags.halfReduction );
@@ -16002,7 +16009,7 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 	}
 
 	// MCG: player doesn't take friendly fire damage, except from self!
-	if ( !gameLocal.isMultiplayer && attacker != this ) {
+	if ( !gameLocal.isMultiplayer && !IsJK2ForceWorld( ) && attacker != this ) {
 		if ( attacker->IsType( idActor::GetClassType( ) ) &&
 			 jkxJedi::AreAllies( *this, *static_cast<idActor *>( attacker ) ) ) {
 			return;
@@ -16122,6 +16129,19 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 					physicsObj.GetKnockBack(), inventory.armor - armorSave, armorSave, previousKnockback );
 			}
 
+		}
+	}
+
+	// The initial push survives protection, but a rejected hit never consumes armor.
+	if ( IsType( jkxMultiplayerPlayer::Type ) &&
+		 !static_cast<jkxMultiplayerPlayer *>( this )->CanTakeDamage( attacker, damageDef->dict ) ) {
+		return;
+	}
+	if ( IsJK2ForceWorld( ) && attacker->IsType( idActor::Type ) ) {
+		const bool sameTeam	   = static_cast<idActor *>( attacker )->team == team;
+		const bool intentional = attacker->IsType( idAI::Type ) && static_cast<idAI *>( attacker )->GetEnemy( ) == this;
+		if ( !jkx::TeamHealthDamage( sameTeam, team == TEAM_MARINE, true, attacker == this, intentional, false ) ) {
+			damage = 0;
 		}
 	}
 

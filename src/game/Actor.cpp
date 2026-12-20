@@ -11,6 +11,7 @@
 #include "jkx/gamesys/Character.h"
 #include "jkx/gamesys/Idle.h"
 #include "jkx/sp/script/ActorPolicy.h"
+#include "jkx/sp/TeamDamage.h"
 #include "Target.h"
 #include "jkx/force/Powers.h"
 #include "jkx/weapon/ForcePresentation.h"
@@ -3345,6 +3346,10 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 		}
 	}
 
+	const bool campaignNPC = !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && IsType( jkxNPC::Type );
+	if ( campaignNPC ) {
+		damage = static_cast<jkxNPC *>( this )->ClassDamage( damage, *damageDef, damageDefName );
+	}
 	damage = jk2::UsesBlasterImpact( inflictor )
 				 ? static_cast<jkxBoltProjectile *>( inflictor )->BlasterDamage( damage, animator, location )
 				 : GetDamageForLocation( damage, location );
@@ -3358,7 +3363,8 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 
 	// friendly fire damage
 	bool noDmgFeedback = false;
-	if ( attacker->IsType( idActor::Type ) && static_cast<idActor *>( attacker )->team == team &&
+	const bool sameTeam		 = attacker->IsType( idActor::Type ) && static_cast<idActor *>( attacker )->team == team;
+	if ( sameTeam && !campaignNPC &&
 		 !( IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( this )->ReceivesAlliedHit( attacker ) ) ) {
 
 		OnFriendlyFire ( static_cast<idActor*>(attacker) );
@@ -3454,9 +3460,16 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 
 	if ( damage > 0 ) {
 		int oldHealth = health;
-		AdjustHealthByDamage ( damage );
-		CheckScriptDeath( *this, oldHealth,
-						  damageDef->GetBool( "noGod" ) || inflictor->spawnArgs.GetBool( "walkway_hurt" ) );
+		// Keep the full pain reaction even if the shooter's team protected health.
+		const bool alliedSplash =
+			( campaignNPC || IsType( jkxJedi::Type ) ) && static_cast<jkxNPC *>( this )->IsAlliedSplash( );
+		if ( campaignNPC
+				 ? jkx::TeamHealthDamage( sameTeam, team == TEAM_MARINE, false, attacker == this, false, alliedSplash )
+				 : !alliedSplash ) {
+			AdjustHealthByDamage( damage );
+			CheckScriptDeath( *this, oldHealth,
+							  damageDef->GetBool( "noGod" ) || inflictor->spawnArgs.GetBool( "walkway_hurt" ) );
+		}
 		// openQ4 MP-26: hit feedback (hitmarkers, hit sounds, damage numbers)
 		// and Vampiric Damage when a fighter hits a living Horde monster
 		if ( hordeMonsterHit && oldHealth > 0 && health < oldHealth ) {

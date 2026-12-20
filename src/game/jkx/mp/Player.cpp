@@ -54,6 +54,9 @@ static idCVar g_speed( "g_speed", "250", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERI
 static idCVar g_forceRegenTime( "g_forceRegenTime", "200", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_SERVERINFO,
 								"Multiplayer Force regeneration interval in milliseconds", 1, 60000 );
 
+static idCVar g_spawnInvulnerability( "g_spawnInvulnerability", "3000", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
+									  "Player damage immunity after spawning in multiplayer, in milliseconds" );
+
 static idCVar g_ff_objectives( "g_ff_objectives", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
 							   "Allow interaction with friendly Siege objectives" );
 
@@ -471,6 +474,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	localSequence			  = 0;
 	nextGestureRequest		  = 0;
 	dangerTime				  = 0;
+	invulnerableTimer		  = 0;
 	wasHidden				  = false;
 	saberLaunchTime			  = -1;
 	pendingTraces.Clear( );
@@ -544,6 +548,12 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	// SpawnToPoint runs the first Think before returning.
 	predicted.rejected.RestoreAttack( gameLocal.isServer && !spectating && PrimaryHeldMP( *this ), true );
 	idPlayer::SpawnToPoint( origin, angles );
+	// ClientSpawn arms protection after its first client frame, so neither
+	// the spawn killbox nor a previous life's last attack can consume it.
+	if ( gameLocal.isServer && !spectating && g_spawnInvulnerability.GetInteger( ) > 0 ) {
+		invulnerableTimer =
+			gameLocal.time + Min( g_spawnInvulnerability.GetInteger( ), idMath::INT_MAX - Max( gameLocal.time, 0 ) );
+	}
 	if ( arena && gameLocal.isServer && !spectating ) {
 		if ( academy && duel ) {
 			inventory.maxHealth = jkx::DuelSpawnHealth( entityNumber );
@@ -1623,6 +1633,7 @@ void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
 		if ( !flight.Launch( now, ForceRank( "saber_throw" ), predicted.forcePower ) ) {
 			return;
 		}
+		BreakSpawnProtection( );
 		flight.turnTime = 0;
 		flight.launchPosition = hand;
 		flight.launchRank	  = flight.rank;
@@ -2730,6 +2741,40 @@ jkx::damageFlagsMP_t jkx::DamageFlagsMP( const idDict &damageDef, const idEntity
 	return { halfAbsorb, false, demp };
 }
 
+int jkx::SiegeDamageMP( int damage, const idDict &damageDef, bool saber ) {
+	const char		 *name		   = damageDef.GetString( "classname" );
+	const char *const explosives[] = { "repeater_alt_damage",  "demp2_pulse_damage", "flechette_grenade_damage",
+									   "rocket_damage",		   "thermal_direct",	 "thermal_damage",
+									   "damage_arena_thermal", "tripmine_damage",	 "detpack_damage" };
+	for ( const char *explosive : explosives ) {
+		if ( !idStr::Icmp( name, explosive ) ) {
+			return SiegeDamageMP( damage, saber, true, false );
+		}
+	}
+	const bool blade = !idStr::Icmp( name, "damage_saber_1" ) || !idStr::Icmp( name, "damage_saber_2" ) ||
+					   !idStr::Icmp( name, "damage_saber_3" ) || !idStr::Icmp( name, "damage_saber_contact" );
+	return SiegeDamageMP( damage, saber, false, blade );
+}
+
+bool jkxMultiplayerPlayer::CanTakeDamage( const idEntity *attacker, const idDict &damageDef ) const {
+	if ( damageDef.GetBool( "telefrag" ) ) {
+		return true;
+	}
+	const bool otherPlayer = attacker && attacker != this && attacker->IsType( idPlayer::Type );
+	const bool friendly	   = otherPlayer && !gameLocal.serverInfo.GetBool( "si_teamDamage" ) &&
+							 !damageDef.GetBool( "noTeam" ) &&
+							 OnSameTeam( *this, *static_cast<const idPlayer *>( attacker ) );
+	return jkx::PlayerDamageAllowedMP( gameLocal.time, invulnerableTimer, otherPlayer, friendly,
+									   godmode && !damageDef.GetBool( "noGod" ) );
+}
+
+void jkxMultiplayerPlayer::BreakSpawnProtection( ) {
+	if ( gameLocal.isServer ) {
+		invulnerableTimer = 0;
+		dangerTime		  = gameLocal.time;
+	}
+}
+
 // Power Duel has partners even though Q4 runs it as a non-team tournament.
 bool jkxMultiplayerPlayer::OnSameTeam( const idPlayer &actor, const idPlayer &target ) {
 	if ( rvDuelGameState::PowerDuel( ) && gameLocal.mpGame.GetGameState( ) ) {
@@ -2809,6 +2854,22 @@ static bool SpinningSaberMP( const char *clip, bool academy ) {
 static bool SaberAttackMP( jkx::saberMoveName_t move, bool academy ) {
 	return ( move >= jkx::LS_A_TL2BR && move <= jkx::LS_A_FLIP_SLASH ) ||
 		   ( academy && jkx::SaberInSpecialJK3MP( move ) );
+}
+
+void jkxMultiplayerPlayer::SaberAttackEvent( jkx::saberMoveName_t previous, jkx::saberMoveName_t current ) {
+	// PM_SetSaberMove emits EV_SABER_ATTACK only after the torso accepted a
+	// new attack. Academy excludes individual kicks but not kick combinations.
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	if ( previous == current ||
+		 ( academy && ( ( current >= jkx::LS_KICK_F && current <= jkx::LS_KICK_L ) ||
+						( current >= jkx::LS_KICK_F_AIR && current <= jkx::LS_KICK_L_AIR ) ) ) ) {
+		return;
+	}
+	if ( SaberAttackMP( current, academy ) ||
+		 jkx::SpecialAttackForVariant( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
+									   jkx::GameVariant( GetGameTitle( ), true ) ) ) {
+		BreakSpawnProtection( );
+	}
 }
 
 static jkx::saberSpeedMP_t SaberSpeedMP( jkx::saberMoveName_t move, int start, int end, const char *legs,
@@ -3606,7 +3667,7 @@ void jkxMultiplayerPlayer::ForceThrow( int rank, bool pull ) {
 	if ( gameLocal.isClient ) {
 		return;
 	}
-	dangerTime				 = gameLocal.time;
+	BreakSpawnProtection( );
 	const idPlayer	 *aimed	 = rank == 1 ? AimedPlayer( 512 ) : NULL;
 	const idVec3	  origin = GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetGravityNormal( ) * 24;
 	const pvsHandle_t pvs	 = gameLocal.pvs.SetupCurrentPVS( origin );
@@ -4064,6 +4125,7 @@ void jkxMultiplayerPlayer::ForceGrip( bool held, int rank ) {
 }
 
 void jkxMultiplayerPlayer::DoGripAction( jkxMultiplayerPlayer &target, int rank ) {
+	BreakSpawnProtection( );
 	const int	 now	  = gameLocal.time;
 	const idVec3 origin	  = GetPhysics( )->GetOrigin( );
 	const idVec3 start	  = target.GetPhysics( )->GetOrigin( );
@@ -4080,7 +4142,6 @@ void jkxMultiplayerPlayer::DoGripAction( jkxMultiplayerPlayer &target, int rank 
 		StopGrip( 3000 );
 		return;
 	}
-	dangerTime					  = now;
 	target.predicted.grippedUntil = now + 1000;
 	if ( now > predicted.gripDamageTime ) {
 		predicted.gripDamageTime = now + 1000;
@@ -4175,6 +4236,7 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 }
 
 void jkxMultiplayerPlayer::ForceLightningDamage( idEntity &victim, const idVec3 &direction ) {
+	BreakSpawnProtection( );
 	if ( &victim == this || !victim.fl.takedamage || victim.health <= 0 || victim.GetInstance( ) != GetInstance( ) ) {
 		return;
 	}
@@ -4184,7 +4246,6 @@ void jkxMultiplayerPlayer::ForceLightningDamage( idEntity &victim, const idVec3 
 			return;
 		}
 	}
-	dangerTime		 = gameLocal.time;
 	const int before = victim.health;
 	victim.Damage( this, this, direction, "damage_lightning_mp", 1 + gameLocal.random.RandomInt( 2 ), INVALID_JOINT );
 	if ( victim.IsType( jkxMultiplayerPlayer::Type ) ) {
