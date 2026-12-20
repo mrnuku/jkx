@@ -8975,6 +8975,33 @@ static void TestAcademyForcePull( ) {
 		   "Academy forced pull leaked into Outcast" );
 }
 
+static void TestImmediateModelTask( ) {
+	for ( int i = 0; i < 3; ++i ) {
+		unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+		int			  offset	   = AddIcarusRunFixtureText( bytes, 8, 41, "belt" );
+		offset					   = AddIcarusRunFixtureText( bytes, offset, 30, "noise" );
+		offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+		offset = AddCameraFixtureText( bytes, offset, i == 2 ? "SET_SOLID" : "SET_DISABLE_SHADER_ANIM" );
+		offset = AddCameraFixtureText( bytes, offset, "true" );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+		offset = AddIcarusRunFixtureText( bytes, offset, 42, "belt" );
+		offset = AddIcarusRunFixtureText( bytes, offset, 30, "push" );
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			output;
+		Check( view.Open( bytes, offset, bspSettings_t( ), i != 1 ), "open immediate task" );
+		Check( WriteIcarusScript( view, "belt", &output, result ) == ( i == 0 ), "immediate task eligibility" );
+		if ( i == 0 ) {
+			output.bytes.Append( 0 );
+			const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+			const char *noise  = strstr( script, "owner.useNamedTarget( \"noise\"" );
+			const char *clock  = noise ? strstr( noise, "owner.jkxSetBrushFrame( 4, 1 )" ) : NULL;
+			const char *call   = clock ? strstr( clock, "if ( !icarus_belt_task_8( owner, 0 )" ) : NULL;
+			Check( call && strstr( call, "owner.useNamedTarget( \"push\"" ), "receiver task source order" );
+		}
+	}
+}
+
 static void TestModelPlayback( ) {
 	for ( int academy = 0; academy <= 1; ++academy ) {
 		for ( int mode = 4; mode <= 5; ++mode ) {
@@ -9979,6 +10006,7 @@ int main( int argc, char **argv ) {
 	TestAcademyDisplayHilt( );
 	TestAcademyForcePull( );
 	TestScriptedIgnition( );
+	TestImmediateModelTask( );
 	TestModelPlayback( );
 	TestAcademyFrameRange( );
 	TestAcademySkipFlush( );

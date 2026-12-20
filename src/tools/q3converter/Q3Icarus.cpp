@@ -3013,6 +3013,36 @@ static const scriptBlock_t *FindLocalTask( const scriptBlock_t *blocks, int coun
 	}
 }
 
+// Raven DO queues work without joining it. These receiver operations finish
+// in the current tick. Dispatch them in source order before the caller's
+// next USE. Solidification retries and timed movement require separate waits.
+static bool ImmediateModelTask( const icarusView_t &script, const scriptBlock_t &task ) {
+	if ( !script.AcademySource( ) || task.begin >= task.end ) {
+		return false;
+	}
+	int offset = task.begin;
+	while ( offset < task.end ) {
+		icarusInstruction_t op;
+		icarusMember_t		first;
+		if ( !script.ReadInstruction( offset, op ) || op.flags || !op.memberCount ||
+			 !script.ReadMember( op, 0, first ) || !ScriptText( first.Text( ) ) ) {
+			return false;
+		}
+		if ( op.opcode == ID_SET ) {
+			char		line[ 384 ];
+			const char *field = first.Text( );
+			if ( AsciiEqual( field, "set_solid" ) || ( !FormatTaggedOrigin( script, op, field, line, true ) &&
+													   !FormatBrushSet( script, op, field, line, true ) ) ) {
+				return false;
+			}
+		} else if ( op.opcode != ID_USE || op.memberCount != 1 ) {
+			return false;
+		}
+		offset = op.nextOffset;
+	}
+	return offset == task.end;
+}
+
 static bool SingleMoveTask( const icarusView_t &script, const scriptBlock_t &block ) {
 	icarusInstruction_t move;
 	return block.opcode == ID_TASK && script.ReadInstruction( block.begin, move ) && move.opcode == ID_MOVE &&
@@ -3320,7 +3350,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 				offset = wait.nextOffset;
 			} else if ( IsSingleRoffTask( script, taskBlock, blocks, count ) ||
-						IsDispatchTask( script, taskBlock, blocks, count ) ) {
+						IsDispatchTask( script, taskBlock, blocks, count ) ||
+						ImmediateModelTask( script, taskBlock ) ) {
 				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return; }\n", stem,
 								 taskBlock.offset );
 			} else if ( IsVoiceThenLoopTask( script, taskBlock ) ) {
