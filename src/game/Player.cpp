@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/jk3sp/Character.h"
+#include "jkx/sp/Score.h"
 #include "jkx/gamesys/Character.h"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/vehicle/Mount.h"
@@ -42,6 +43,7 @@
 #include "jkx/sp/script/ObjectiveState.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/sp/Damage.h"
+#include "jkx/combat/Overcharge.h"
 #include "jkx/sp/Knockback.h"
 #include "jkx/combat/DeathReaction.h"
 #include "jkx/jk3mp/LocationDamage.h"
@@ -67,6 +69,7 @@
 #include "jkx/ai/ImperialProbe.h"
 #include "jkx/ai/GalakMech.h"
 #include "jkx/OutcastRandom.h"
+#include "jkx/combat/Environment.h"
 #include "ai/AI_Manager.h"
 #include "Weapon.h"
 #include "jkx/weapon/WeaponSaber.h"
@@ -2471,6 +2474,10 @@ void idPlayer::Init( void ) {
 	// hurting the player there happens before the level is really playable.
 	nextLiquidDamageTime = gameLocal.time + 1000;
 	drownDamage = 1;
+	if ( GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		lastAirDamage = gameLocal.time + jkx::airSupply;
+		drownDamage	  = 2;
+	}
 // openQ4 END
 
 	gibDeath = false;
@@ -4222,6 +4229,7 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 	// set our respawn time and buttons so that if we're killed we don't respawn immediately
 	minRespawnTime = gameLocal.time;
 	maxRespawnTime = gameLocal.time;
+	spawnArgs.Delete( "overchargedHealth" );
 	if ( !spectating ) {
 		forceRespawn = false;
 	}
@@ -7568,6 +7576,24 @@ void idPlayer::UpdatePowerUps( void ) {
 		}
 	}
 
+	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+	const bool				 mpDecay = jkx::MultiplayerDecay( variant );
+	const bool				 academy = variant == jkx::gameVariant_t::JK3SP;
+	if ( !gameLocal.isClient && !hordePaused && health > 0 && ( mpDecay || academy ) ) {
+		const int pulses = jkx::ElapsedPulses( gameLocal.previousTime, gameLocal.time, minRespawnTime );
+		if ( pulses > 0 && mpDecay ) {
+			// Both MP games compare shields to STAT_MAX_HEALTH as well.
+			health			= jkx::DecayExcess( health, inventory.maxHealth, pulses );
+			inventory.armor = jkx::DecayExcess( inventory.armor, inventory.maxHealth, pulses );
+		} else if ( pulses > 0 && spawnArgs.GetBool( "overchargedHealth" ) ) {
+			if ( health <= inventory.maxHealth ) {
+				spawnArgs.Delete( "overchargedHealth" );
+			} else {
+				health = jkx::DecayExcess( health, inventory.maxHealth, pulses );
+			}
+		}
+	}
+
 	// Reneration regnerates faster when less than maxHealth and can regenerate up to maxHealth * 2
 	if ( !hordePaused && gameLocal.time > nextHealthPulse ) {
 // RITUAL BEGIN
@@ -7631,7 +7657,8 @@ void idPlayer::UpdatePowerUps( void ) {
 				}
 			// Health above max technically isnt a powerup but functions as one so handle it here
 			// openQ4: under the Classic ruleset only mega health drains (UpdateClassicMegaHealth)
-			} else if ( health > inventory.maxHealth && gameLocal.isServer && !gameLocal.IsClassicRuleset() ) { 
+			} else if ( !mpDecay && !academy && health > inventory.maxHealth && gameLocal.isServer &&
+						!gameLocal.IsClassicRuleset( ) ) {
 				nextHealthPulse = gameLocal.time + HEALTH_PULSE;
 				health--;
 			}
@@ -7729,7 +7756,7 @@ void idPlayer::UpdatePowerUps( void ) {
 			// powerup ran out, and the decay below then took a point a frame until
 			// it caught up: twenty armour gone in a third of a second.
 			nextArmorPulse = gameLocal.time + FC_ARMOR_REGEN_PULSE;
-		} else if ( inventory.armor > inventory.maxarmor && !gameLocal.IsClassicRuleset() ) {
+		} else if ( !mpDecay && !academy && inventory.armor > inventory.maxarmor && !gameLocal.IsClassicRuleset( ) ) {
 			// openQ4: Classic armour keeps its points; each tier has its own limit
 			nextArmorPulse += ARMOR_PULSE;
 			inventory.armor--;
@@ -7737,10 +7764,10 @@ void idPlayer::UpdatePowerUps( void ) {
 	}
 
 	// openQ4: Classic mega health drain
-	if ( gameLocal.isServer && gameLocal.IsClassicRuleset() ) {
+	if ( !mpDecay && !academy && gameLocal.isServer && gameLocal.IsClassicRuleset( ) ) {
 		UpdateClassicMegaHealth();
 	}
-		
+
 	// Assign the powerup skin as long as we are alive
  	if ( health > 0 ) {
  		if ( powerUpSkin ) {
@@ -11715,8 +11742,8 @@ void idPlayer::SetLiquidBubbles( bool active, const char *liquid ) {
 ==============
 idPlayer::UpdateLiquid
 
-Quake 3's PM_WaterEvents, plus the sizzle half of P_WorldEffects. Drowning is not here: it lives in
-UpdateAir, which owns the air reservoir shared with vacuum areas.
+PM_WaterEvents and stock liquid damage. Raven's drowning and sizzle decisions
+share a pain deadline and run together in UpdateAir.
 ==============
 */
 void idPlayer::UpdateLiquid( void ) {
@@ -11765,8 +11792,7 @@ void idPlayer::UpdateLiquid( void ) {
 	const bool		 retail								= GetGameTitle( ) != jkx::TITLE_UNSET;
 	if ( retail ) {
 		if ( previousWaterLevel != waterLevel ) {
-			const bool lowAir =
-				float( airTics ) * pm_waterAirTics.GetInteger( ) < 2.0f * USERCMD_HZ * pm_airTics.GetInteger( );
+			const bool lowAir = lastAirDamage - gameLocal.time < 2000;
 			jkx::PlayerWaterEvents( *this, previousWaterLevel, waterLevel, waterType, viewAngles.yaw,
 									physicsObj.OnLadder( ), lowAir );
 		}
@@ -11806,6 +11832,10 @@ void idPlayer::UpdateLiquid( void ) {
 	previousWaterType = waterType;
 	jkx::SetClientSound( *this, true,
 						 waterLevel != WATERLEVEL_NONE && ( waterType & ( CONTENTS_LAVA | CONTENTS_SLIME ) ) );
+	if ( retail ) {
+		// P_WorldEffects orders drowning before lava and slime.
+		return;
+	}
 
 	// lava and slime burn at any depth, scaled by how much of the player is submerged, exactly as
 	// Quake 3's "30 * waterlevel" and "10 * waterlevel" do
@@ -11833,6 +11863,8 @@ void idPlayer::UpdateLiquid( void ) {
 	}
 }
 // openQ4 END
+
+#include "jkx/combat/Environment.inl"
 
 /*
 ==============
@@ -11869,7 +11901,8 @@ void idPlayer::UpdateAir( void ) {
 	// A submerged head is just another way to be out of air, so drowning reuses the vacuum air
 	// reservoir along with its HUD readout and its sounds. Underwater the reservoir drains faster,
 	// so a full bar is pm_waterAir frames of swimming but still pm_air frames of vacuum.
-	const bool drowning = ( physicsObj.GetWaterLevel() == WATERLEVEL_HEAD ) && !noclip && !spectating;
+	const bool retail	= GetGameTitle( ) != jkx::TITLE_UNSET;
+	const bool drowning = !retail && ( physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD ) && !noclip && !spectating;
 	int airDrain = 1;
 
 	if ( drowning ) {
@@ -11898,7 +11931,37 @@ void idPlayer::UpdateAir( void ) {
 	}
 // openQ4 END
 
-	if ( newAirless ) {
+	if ( retail && !newAirless ) {
+		if ( gameLocal.GameState( ) != GAMESTATE_ACTIVE ) {
+			return;
+		}
+		jkxMultiplayerPlayer *network =
+			IsType( jkxMultiplayerPlayer::Type ) ? static_cast<jkxMultiplayerPlayer *>( this ) : NULL;
+		const int		liquid	 = physicsObj.GetWaterType( );
+		jkx::exposure_t exposure = { };
+		exposure.waterlevel		 = physicsObj.GetWaterLevel( );
+		exposure.lava			 = ( liquid & CONTENTS_LAVA ) != 0;
+		exposure.slime			 = ( liquid & CONTENTS_SLIME ) != 0;
+		exposure.noclip			 = noclip || spectating;
+		if ( !gameLocal.isMultiplayer && !exposure.noclip && !gameLocal.inCinematic && !privateCameraView &&
+			 !gameLocal.GetCamera( ) ) {
+			const int mask = CONTENTS_WATER | CONTENTS_SLIME;
+			exposure.mouthWet =
+				( gameLocal.Contents( this, GetEyePosition( ), NULL, mat3_identity, mask, this ) & mask ) != 0;
+		}
+		const int debounce = network ? network->PainDebounceMP( ) : GetPainDebounceTime( );
+		// The saved air clock holds Raven's absolute airOutTime for these players.
+		const jkx::worldDamage_t effects =
+			jkx::WorldEffects( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ), gameLocal.time,
+							   lastAirDamage, drownDamage, debounce, exposure );
+		lastAirDamage = effects.airOutTime;
+		drownDamage	  = effects.damage;
+		newAirless	  = !exposure.noclip && ( gameLocal.isMultiplayer ? exposure.waterlevel == 3 : exposure.mouthWet );
+		const int remaining =
+			newAirless && drownDamage > 2 ? 0 : idMath::ClampInt( 0, jkx::airSupply, lastAirDamage - gameLocal.time );
+		airTics = remaining * pm_airTics.GetInteger( ) / jkx::airSupply;
+		jkx::ApplyWorldEffects( *this, effects, network );
+	} else if ( newAirless ) {
 		if ( !airless ) {
  			StartSound( "snd_decompress", SND_CHANNEL_ANY, SSF_GLOBAL, false, NULL );
  			StartSound( "snd_noAir", SND_CHANNEL_BODY2, 0, false, NULL );
@@ -15626,6 +15689,7 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 		pfl.pain = true;
 		return;
 	}
+	jkx::ScoreDeath( *this, attacker );
 	jkxJedi::RecordOpponentDeath( attacker, *this );
 	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		SetPendingObjectives( );

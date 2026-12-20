@@ -56,7 +56,11 @@ static void ForceDrainDamage( idActor &caster, idEntity &victim, int rank, bool 
 	}
 	const int maximum = caster.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( caster ).inventory.maxHealth
 														: caster.spawnArgs.GetInt( "health", "100" );
+	const int previousHealth = caster.health;
 	caster.health = Max( caster.health, Min( rank == 3 ? maximum * 5 / 4 : maximum, caster.health + drain + damage ) );
+	if ( caster.health > maximum && caster.health > previousHealth && caster.IsType( idPlayer::Type ) ) {
+		caster.spawnArgs.SetBool( "overchargedHealth", true );
+	}
 	args.SetInt( "force_drained_until", gameLocal.time + 250 );
 	ForceSoundJK3( victim, "drained" );
 	if ( g_debugWeapon.GetBool( ) ) {

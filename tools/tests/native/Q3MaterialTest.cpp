@@ -1327,7 +1327,8 @@ int MaterialFixtures( ) {
 		"test/neutral {\n{ map $lightmap }\n}\n"
 		"test/constantalpha {\n{ map water rgbGen exactVertex alphaGen const .5 blendFunc blend }\n}\n"
 		"test/unusedspecular {\n{ map $lightmap }\n{ map a blendFunc filter alphaGen lightingSpecular }\n}\n"
-		"test/activespecular {\n{ map $lightmap }\n{ map a blendFunc blend alphaGen lightingSpecular }\n}\n";
+		"test/activespecular {\n{ map $lightmap }\n{ map a blendFunc blend alphaGen lightingSpecular }\n}\n"
+		"test/slime {\nsurfaceparm slime\n{ map a }\n}\n";
 	Check( source.Open( retailCompatibility, sizeof( retailCompatibility ) ) &&
 			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.sourceLava && plan.sourceOpaqueSort &&
 			   strcmp( plan.sourceFlare, "gfx/fx/flare" ) == 0,
@@ -1340,6 +1341,14 @@ int MaterialFixtures( ) {
 	Check( strstr( lavaText, "\nlava\n" ) && strstr( lavaText, "sort opaque\n" ) &&
 			   strstr( lavaText, "compiled flare rendering is not converted" ),
 		   "lava, opaque sort or flare limitation omitted" );
+	materialFile_t slimeOutput;
+	Check( PlanMaterial( source, 6, settings, plan, diagnostic ) && plan.sourceSlime && !plan.sourceLava &&
+			   plan.nonSolid &&
+			   WriteMaterial( source, plan, "textures/test/slime", images, 1, slimeOutput, settings, diagnostic ),
+		   "slime material write failed" );
+	slimeOutput.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( slimeOutput.bytes.Ptr( ) ), "\nslime\n" ) != NULL,
+		   "slime material lost its liquid contents" );
 	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 &&
 			   strcmp( plan.stages[ 0 ].image, "b" ) == 0,
 		   "unmasked replace did not supersede the preceding additive stage" );

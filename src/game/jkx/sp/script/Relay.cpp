@@ -3,6 +3,7 @@
 #include "../../../Projectile.h"
 #include "../../../vehicle/VehicleStatic.h"
 #include "Relay.h"
+#include "../Score.h"
 #include "ScriptRunner.h"
 #include "../../vehicle/Emplaced.h"
 
@@ -102,7 +103,11 @@ void jkxRelay::Event_UseGo( idEntity *activator ) {
 			RunTargetScript( function, this, callback, *this );
 		}
 	}
-	if ( spawnArgs.GetBool( "checkpoint" ) ) {
+	if ( spawnArgs.GetBool( "award_score" ) ) {
+		// Use_Target_Score starts BSET_USE before crediting the activator.
+		const int count = spawnArgs.GetInt( "count" );
+		jkx::AddScore( activator, count ? count : 1 );
+	} else if ( spawnArgs.GetBool( "checkpoint" ) ) {
 		// Raven target_autosave_use gives BSET_USE two frames. The native
 		// console can drain a wait before the first script tick at high FPS.
 		idPlayer *player = gameLocal.GetLocalPlayer( );

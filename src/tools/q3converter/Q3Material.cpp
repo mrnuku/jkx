@@ -60,6 +60,9 @@ static bool SurfaceParm( const shaderView_t &source, int token, materialPlan_t &
 	} else if ( source.Equal( token, "lava" ) ) {
 		plan.sourceLava = true;
 		plan.nonSolid	= true;
+	} else if ( source.Equal( token, "slime" ) ) {
+		plan.sourceSlime = true;
+		plan.nonSolid	 = true;
 	} else if ( source.Equal( token, "detail" ) ) {
 		plan.sourceDetail = true;
 	} else if ( source.Equal( token, "nolightmap" ) ) {
@@ -758,6 +761,7 @@ void materialPlan_t::Clear( ) {
 	sourceForcefield	  = false;
 	sourceWater			  = false;
 	sourceLava				  = false;
+	sourceSlime				  = false;
 	sourceFlare[ 0 ]		  = '\0';
 	sourceNoVertexShadows = false;
 	sourceOpaqueSort		  = false;
@@ -1156,8 +1160,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 	}
 	if ( plan.sourceSky ) {
 		if ( record->stageCount != 0 || plan.skyBox[ 0 ] == '\0' || plan.sourceSprite || plan.sourceWaveDeform ||
-			 plan.sourceWater || plan.sourceLava || plan.sourceSeeThroughSort || plan.sourceOpaqueSort ||
-			 settings.maximumStages < 1 ) {
+			 plan.sourceWater || plan.sourceLava || plan.sourceSlime || plan.sourceSeeThroughSort ||
+			 plan.sourceOpaqueSort || settings.maximumStages < 1 ) {
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 		}
 		plan.noShadows	  = true;
@@ -1938,6 +1942,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	}
 	if ( plan.sourceLava ) {
 		out.Text( "lava\n" );
+	}
+	if ( plan.sourceSlime ) {
+		out.Text( "slime\n" );
 	}
 	if ( plan.sourceFlare[ 0 ] != '\0' ) {
 		out.Text( "// Raven q3map_flare " );

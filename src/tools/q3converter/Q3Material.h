@@ -139,6 +139,7 @@ struct materialPlan_t {
 	bool					sourceForcefield		  = false;
 	bool					sourceWater				  = false;
 	bool					sourceLava					= false;
+	bool					sourceSlime					   = false;
 	char					sourceFlare[ 512 ]			= { 0 };
 	bool					sourceNoVertexShadows	  = false;
 	bool					sourceOpaqueSort			= false;

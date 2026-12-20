@@ -144,7 +144,7 @@ bool ExportMovementMedia( assetSet_t &assets, bool academy ) {
 			break;
 		}
 	}
-	const char *cues[] = { "watr_in",  "watr_out", "watr_un", "fry",		 "gasp",
+	const char *cues[] = { "watr_in",  "watr_out", "watr_un", "fry", "gurp1", "gurp2", "gasp",
 						   "muckexit", "inlava",   "hacking", "supp_healed", "supp_supplied" };
 	for ( const char *cue : cues ) {
 		const bool gasp = !idStr::Cmp( cue, "gasp" );
@@ -163,6 +163,22 @@ bool ExportMovementMedia( assetSet_t &assets, bool academy ) {
 		sounds += "}\n";
 		if ( gasp ) {
 			break;
+		}
+	}
+	const char *voices[] = { "kyle", "jaden_fmle", "jaden_male" };
+	const char *underwater[] = { "gurp1", "gurp2", "drown" };
+	for ( const char *voice : voices ) {
+		if ( academy == ( !idStr::Cmp( voice, "kyle" ) ) ) {
+			continue;
+		}
+		const idStr prefix = idStr( voice ) + "_";
+		for ( const char *cue : underwater ) {
+			const idStr source = va( "sound/chars/%s/misc/%s.mp3", voice, cue );
+			sounds += title + "/movement/" + prefix + cue + "\n{\nminDistance 40\nmaxDistance 600\n";
+			if ( !MovementSample( assets, title, source, sounds, prefix ) ) {
+				return false;
+			}
+			sounds += "}\n";
 		}
 	}
 	{

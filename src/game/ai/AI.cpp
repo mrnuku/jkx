@@ -14,6 +14,7 @@ AI.cpp
 #include "../jkx/weapon/ForceGrip.h"
 #include "../jkx/ai/Jedi.h"
 #include "../jkx/combat/Death.h"
+#include "../jkx/sp/Score.h"
 
 #include "AI.h"
 #include "AI_Manager.h"
@@ -22,6 +23,8 @@ AI.cpp
 #include "../Projectile.h"
 #include "../spawner.h"
 #include "AI_Tactical.h"
+
+#include "../jkx/sp/Score.inl"
 
 const char* aiTalkMessageString [ ] = {
 	"None",
@@ -2551,6 +2554,7 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	if ( gameLocal.isMultiplayer && !gameLocal.isClient ) {
 		gameLocal.mpGame.MonsterKilled( this, attacker );
 	}
+	jkx::ScoreDeath( *this, attacker );
 	jkxJedi::RecordOpponentDeath( attacker, *this );
 	StartActorCallback( *this, "death_function" );
 	const char *keyDrop = spawnArgs.GetString( "def_security_key" );

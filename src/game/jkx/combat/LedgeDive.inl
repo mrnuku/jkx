@@ -78,7 +78,8 @@ ledgeDive_t DeathLedgeDive( idActor &actor, bool firstDeath, const char *damageD
 	if ( !idStr::Icmp( kind, "mark1" ) || !idStr::Icmp( kind, "interrogator" ) || !idStr::Icmp( kind, "galakmech" ) ||
 		 !idStr::Icmp( kind, "atst" ) || ( actor.IsType( jkxNPC::Type ) && *actor.spawnArgs.GetString( "message" ) ) ||
 		 actor.spawnArgs.GetBool( "saber_hand_finisher" ) || actor.spawnArgs.GetBool( "falling_to_death" ) ||
-		 !idStr::Icmp( damageDefName, "damage_noair" ) || !idStr::Icmp( damageDefName, "damage_fall" ) ||
+		 !idStr::Icmp( damageDefName, "damage_noair" ) || !idStr::Icmp( damageDefName, "damage_openq4_drown" ) ||
+		 !idStr::Icmp( damageDefName, "damage_fall" ) ||
 		 !idStr::Icmp( damageDefName, "damage_fall_unprotected" ) || !idStr::Icmp( damageDefName, "disruptor_alt_damage" ) ||
 		 ( !idStr::Icmp( damageDefName, "damage_painTrigger" ) && actor.spawnArgs.GetInt( "shockedUntil" ) > gameLocal.time ) ||
 		 ( academy && ( !idStr::Icmp( damageDefName, "concussion_alt_damage" ) ||
