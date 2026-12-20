@@ -2254,6 +2254,7 @@ static bool WriteLightSwitch( mapWriter_t &out, const mapSettings_t &settings, i
 
 #include "Q3MachineryMap.inl"
 #include "Q3FlybyMap.inl"
+#include "Q3PortalMap.inl"
 
 static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings,
 							   mapReport_t &report ) {
@@ -2276,6 +2277,13 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 	}
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *target = entities.Find( i, "classname" );
+		if ( target &&
+			 ( entities.Equal( *target, "misc_portal_camera" ) || entities.Equal( *target, "misc_portal_surface" ) ) ) {
+			if ( !WritePortal( out, settings, i, entities.Equal( *target, "misc_portal_camera" ) ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( target && !settings.multiplayerArena ) {
 			const flybyKind_t flyby = FlybyKind( entities, i, settings.academyScene );
 			if ( flyby != FLYBY_NONE ) {

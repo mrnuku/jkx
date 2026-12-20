@@ -3600,3 +3600,9 @@ Raven 85f5846 and d71d53e8, game/g_breakable.cpp, and the corresponding OpenJK S
 - The converter excludes static displays and train attachments from ship dispatch. Ten scripted ships bind twelve flight tracks in entity definitions. Save data retains the attack deadlines, bank history, bomb trajectory and terminal flag. No multiplayer wire changes.
 
 Release, fresh diagnostics, four-variant RBSP emission, combat policy, saber sweep, archive, material and MP option checks passed. Standalone native translation accepted all 28 instructions of startbombers. Mission follow-up must recheck north7 at byte 430 (CHAN_AUTO sound), fly_overs1 at 2960 (west flight task on x_wing2, which needs its own receiver binding) and tie_wave_1 at 2589 (player AFFECT) with their surrounding script bindings. These probes do not establish end-to-end mission playback. W9 must check ship motion, enable/use, collision, death targets and mid-flight restore on the staged build.
+
+### W8 portal conversion
+
+Raven's 64-unit plane test keeps the untargeted world mirrors on duel_hangar and yavin_final. The archive scan found an orphan camera in kejim_base and no targeted pair in the shipped BSPs. The separate cairn_dock1 door material has no portal entity and uses a blended image instead of the black fade stage. That unbound overlay still needs native material handling and a door fixture.
+
+For all four variants a targeted planar portal retains its collision hull, routes only the selected shader's triangles to a dedicated model, and uses a screen-projected remoteRenderMap beneath the overlays. Multiple ambiguous bindings are rejected. The existing distance fade approximation remains. Four-way native map fixtures cover entity and model keys and mirror exclusion. Material fixtures verify unbound rejection, overlay order and both native rendering paths. These are converter checks only. Runtime selection and remote visibility require their own checks.
