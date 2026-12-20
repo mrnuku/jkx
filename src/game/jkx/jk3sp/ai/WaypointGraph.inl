@@ -105,6 +105,7 @@ static void BuildWaypointsJK3( ) {
 	for ( idEntity *marker = gameLocal.spawnedEntities.Next( ); marker; marker = marker->spawnNode.Next( ) ) {
 		const idDict &args = marker->spawnArgs;
 		if ( marker->GetGameTitle( ) != GAME_JK3 || idStr::Icmp( marker->GetEntityDefName( ), "info_map_marker" ) ||
+			 args.GetBool( "waypoint_blocked" ) ||
 			 !( args.FindKey( "waypoint_radius" ) || args.GetInt( "navgoal_half_width" ) == 16 ||
 				args.GetBool( "combat_point" ) ) ) {
 			continue;
@@ -127,6 +128,10 @@ static void BuildWaypointsJK3( ) {
 		node.spawnId		 = gameLocal.GetSpawnId( &marker );
 		node.point			 = marker.GetPhysics( )->GetOrigin( );
 		node.waypoint		 = args.FindKey( "waypoint_radius" ) != NULL;
+		if ( !node.waypoint && !args.GetBool( "combat_point" ) ) {
+			// A navgoal's script tag is raised independently of its graph point.
+			node.point = args.GetVector( "origin" );
+		}
 		node.radius			 = args.GetFloat( node.waypoint ? "waypoint_radius" : "navgoal_radius" );
 		trace_t floor;
 		gameLocal.TracePoint( &marker, floor, node.point, node.point - idVec3( 0, 0, 90 ),

@@ -533,15 +533,11 @@ void SpawnWaypoint( idEntity &marker, gameVariant_t variant, bool smallPoint ) {
 	}
 	const float distance = smallPoint ? 0.0f : WaypointGetRadius( marker, variant, origin );
 	if ( variant == gameVariant_t::JK3SP ) {
-		// NAV::SpawnedPoint checks a medium hull irrespective of point size.
-		const idBounds medium( idVec3( -20, -20, 0 ), idVec3( 20, 20, 60 ) );
-		trace_t		   hit;
-		if ( gameLocal.TraceBounds( &marker, hit, origin, origin + idVec3( 0, 0, 5 ), medium, MASK_MONSTERSOLID,
-									&marker ) ) {
-			gameLocal.Warning( "Nav point %s at %s in solid", marker.GetName( ), origin.ToString( ) );
+		if ( !NavigationNodeClearJK3( marker, origin ) ) {
 			marker.PostEventMS( &EV_Remove, 0 );
 			return;
 		}
+		trace_t		 hit;
 		const bool	 drop  = ( flags & 2 ) != 0;
 		const idVec3 floor = origin - idVec3( 0, 0, drop ? 150.0f : 90.0f );
 		gameLocal.TracePoint( &marker, hit, origin, floor, MASK_MONSTERSOLID & ~CONTENTS_BODY, &marker );
