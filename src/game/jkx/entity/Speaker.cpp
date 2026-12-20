@@ -65,12 +65,16 @@ void jkxSpeaker::Restore( idRestoreGame *savefile ) {
 }
 
 const idSoundShader *jkxSpeaker::Noise( int index, const idEntity *actor ) const {
-	const char *voice  = spawnArgs.GetString( "speaker_voice" );
+	const char *voice	  = spawnArgs.GetString( "speaker_voice" );
+	const bool	academyMP = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3;
+	const bool	player	  = *voice && actor && actor->IsType( idPlayer::Type );
+	if ( *voice && academyMP && !jkx::SpeakerVoiceClientJK3( actor ? actor->entityNumber : -1, MAX_CLIENTS, player ) ) {
+		return NULL;
+	}
 	const bool	duelBank = !idStr::Cmpn( voice, "snd_duel_", 9 );
 	if ( duelBank || !idStr::Cmpn( voice, "snd_team_", 9 ) ) {
-		if ( !jkx::SpeakerVoiceBank( GetGameTitle( ) == jkx::GAME_JK3 && gameLocal.isMultiplayer,
-									 actor && actor->IsType( idPlayer::Type ), duelBank,
-									 gameLocal.gameType == GAME_DUEL, gameLocal.IsTeamGame( ) ) ) {
+		if ( !jkx::SpeakerVoiceBank( academyMP, player, duelBank, gameLocal.gameType == GAME_DUEL,
+									 gameLocal.IsTeamGame( ) ) ) {
 			return NULL;
 		}
 		// A roster change can leave optional keys from the previous model

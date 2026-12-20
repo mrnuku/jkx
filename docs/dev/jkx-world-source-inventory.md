@@ -4257,3 +4257,9 @@ JK3MP only. Raven d71d53e and OpenJK `g_utils.c` (G_CanUseDispOn, G_UseDispenser
 The native converter binds class, timing and audio for 18 breakables, two emplacements and four turrets in Desert and Hoth. Nine Siege items, one R5 and two vehicles require their own damage receivers. W9 should check a wounded ally at 299 blaster cells, blocked enemy supply, the 250 ms repair boundary, turret head mirroring and sound expiry with two clients. Empty-use jetpack and ammo toss remain open. The latter requires a timed, physical ammo_all pickup with a one-second lock and a 20-second lifetime. Check its five-second supply cooldown in inventory work. No live Siege result claimed.
 
 Batch checks for panel exit, turret aim and field support passed in the LLVM 23.1.7 Release build. The combat policy and native RBSP fixtures passed, including the four-variant repair conversion and both supply sound keys. The first RBSP run caught an address comparison in the fixture build. Comparing the keys with idStr::Icmp restored both bindings. Live checks remain queued for W9.
+
+### W8 Arena speaker voice ownership
+
+Raven d71d53e and OpenJK `Use_Target_Speaker` → `EV_GENERAL_SOUND` → `CG_CustomSound` look up custom voice aliases on the event entity. An entity above the player slots needs an NPC voice bank. JKX af2c035e9 retained Outcast's fallback to player zero, while 604bffb0f restricted Academy team and duel calls. Basic Academy aliases could still read arbitrary entity sound keys. Reject those without a player bank. A null speaker owner means a world speaker here, distinct from a negative client number in the retail helper.
+
+The 23 Academy MP maps have 186 speakers and no star aliases. SpeakerTest checks both slot edges, null and non-player requests. W9 can use a synthetic non-player carrying snd_jump, then a player and an ordinary sound. MP NPC voice banks remain dependent on replicated actor data.
