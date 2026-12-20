@@ -1,0 +1,145 @@
+#include "TargetActions.h"
+#include "../sp/Score.h"
+
+namespace jkx {
+static void UseTargetGive( const idStr &target, int instance, idEntity *activator ) {
+	idEntityPtr<idEntity> user( activator );
+	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL && user.GetEntity( ); ++i ) {
+		idEntity *other = gameLocal.entities[ i ];
+		if ( !other || !other->IsType( idItem::Type ) || other->GetInstance( ) != instance ||
+			 idStr::Icmp( target, other->spawnArgs.GetString( "source_targetname" ) ) ) {
+			continue;
+		}
+		idItem *item = static_cast<idItem *>( other );
+		idEntityPtr<idItem> pickup( item );
+		// Use_Target_Give runs the ordinary pickup even for an unlinked item.
+		// Suppress the pickup's timer before it can notify bots of a respawn.
+		item->spawnArgs.SetBool( "no_respawn", true );
+		if ( activator->IsType( idPlayer::Type ) && activator->health > 0 ) {
+			item->pickedUp = false;
+			item->Show( );
+			item->Pickup( static_cast<idPlayer *>( activator ) );
+		}
+		// Raven unlinks the item even if the activator couldn't carry it.
+		if ( pickup.GetEntity( ) ) {
+			item->CancelEvents( &EV_RespawnItem );
+			item->Hide( );
+			item->GetPhysics( )->SetContents( 0 );
+		}
+	}
+}
+
+static void UseTargetScore( idEntity *activator, int count ) {
+	const int score = TargetScore( count );
+	if ( !gameLocal.isMultiplayer ) {
+		AddScore( activator, score );
+		return;
+	}
+	if ( !activator || !activator->IsType( idPlayer::Type ) || !gameLocal.mpGame.GetGameState( ) ) {
+		return;
+	}
+	const mpGameState_t state = gameLocal.mpGame.GetGameState( )->GetMPGameState( );
+	if ( state == WARMUP || state == COUNTDOWN ) {
+		return;
+	}
+	idPlayer *player = static_cast<idPlayer *>( activator );
+	if ( gameLocal.IsFlagGameType( ) ) {
+		gameLocal.mpGame.AddPlayerTeamScore( player, score );
+	} else {
+		gameLocal.mpGame.AddPlayerScore( player, score );
+	}
+	// GT_TEAM is the only mode where AddScore also moves the team total.
+	if ( gameLocal.gameType == GAME_TDM ) {
+		gameLocal.mpGame.AddTeamScore( player->team, score );
+	}
+	gameLocal.mpGame.UpdatePlayerRanks( );
+}
+
+static void UseTargetPrint( idEntity *activator, const char *message, int flags, int instance ) {
+	if ( !message[ 0 ] ) {
+		return;
+	}
+	const bool player = activator && activator->IsType( idPlayer::Type );
+	if ( !gameLocal.isMultiplayer ) {
+		if ( player && activator == gameLocal.GetLocalPlayer( ) ) {
+			gameLocal.GetLocalPlayer( )->playerView.ShowTargetNotice( common->GetLocalizedString( message ) );
+		}
+		return;
+	}
+	// One header byte, a terminator and 37 bits of center-print parameters.
+	idStr payload = message;
+	payload.CapLength( MAX_GAME_MESSAGE_SIZE - 7 );
+	const printAudience_t audience = PrintAudience( true, player, flags );
+	if ( audience == printAudience_t::PRIVATE ) {
+		if ( activator->GetInstance( ) == instance ) {
+			gameLocal.mpGame.CenterPrint( activator->entityNumber, payload );
+		}
+		return;
+	}
+	for ( int i = 0; i < gameLocal.numClients; ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( !entity || !entity->IsType( idPlayer::Type ) || entity->GetInstance( ) != instance ) {
+			continue;
+		}
+		// G_TeamCommand addresses members, not spectators following them.
+		idPlayer *recipient = static_cast<idPlayer *>( entity );
+		const bool selected = ( recipient->team == TEAM_MARINE && ( flags & 1 ) ) ||
+							  ( recipient->team == TEAM_STROGG && ( flags & 2 ) );
+		if ( audience == printAudience_t::ALL || ( gameLocal.IsTeamGame( ) && !recipient->spectating && selected ) ) {
+			gameLocal.mpGame.CenterPrint( i, payload );
+		}
+	}
+}
+
+static void TargetKillUse( idEntity *activator, int flags ) {
+	if ( !activator ) {
+		return;
+	}
+	const targetKill_t kill = TargetKill( gameLocal.isMultiplayer, flags );
+	const char *damage = "damage_target_kill";
+	if ( kill == targetKill_t::TELEFRAG ) {
+		damage = "damage_target_telefrag";
+	} else if ( kill == targetKill_t::FALL ) {
+		damage = "damage_target_fall";
+	} else if ( kill == targetKill_t::SHOCK ) {
+		damage = "damage_target_electrocute";
+	}
+	idEntityPtr<idEntity> victim( activator );
+	activator->Damage( NULL, NULL, vec3_origin, damage, 1.0f, INVALID_JOINT );
+	if ( !victim.GetEntity( ) ) {
+		return;
+	}
+	if ( kill == targetKill_t::FALL && activator == gameLocal.GetLocalPlayer( ) && activator->health <= 0 ) {
+		gameLocal.GetLocalPlayer( )->playerView.Fade( colorBlack, 10000 );
+	} else if ( kill == targetKill_t::SHOCK && activator->IsType( idActor::Type ) ) {
+		activator->spawnArgs.SetInt( "shockedUntil", gameLocal.time + 4000 );
+	}
+}
+} // namespace jkx
+
+void jkxWorldTarget::UseAction( const char *type, idEntity *activator ) {
+	idEntityPtr<idEntity> user( activator );
+	if ( !idStr::Icmp( type, "target_give" ) ) {
+		if ( activator && activator->IsType( idActor::Type ) && spawnArgs.GetString( "source_target" )[ 0 ] &&
+			 UseBehavior( ) ) {
+			const idStr target = spawnArgs.GetString( "source_target" );
+			jkx::UseTargetGive( target, GetInstance( ), user.GetEntity( ) );
+		}
+	} else if ( !idStr::Icmp( type, "target_score" ) ) {
+		if ( UseBehavior( ) ) {
+			jkx::UseTargetScore( user.GetEntity( ), spawnArgs.GetInt( "count" ) );
+		}
+	} else if ( !idStr::Icmp( type, "target_print" ) ) {
+		int deadline = spawnArgs.GetInt( "print_deadline" );
+		const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+		if ( !jkx::TargetPrintDue( variant, gameLocal.time, spawnArgs.GetFloat( "wait" ), deadline ) ) {
+			return;
+		}
+		spawnArgs.SetInt( "print_deadline", deadline );
+		if ( UseBehavior( ) ) {
+			jkx::UseTargetPrint( user.GetEntity( ), spawnArgs.GetString( "message" ), spawnArgs.GetInt( "source_spawnflags" ), GetInstance( ) );
+		}
+	} else if ( !idStr::Icmp( type, "target_kill" ) && UseBehavior( ) ) {
+		jkx::TargetKillUse( user.GetEntity( ), spawnArgs.GetInt( "source_spawnflags" ) );
+	}
+}

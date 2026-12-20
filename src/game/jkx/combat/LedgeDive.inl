@@ -81,6 +81,7 @@ ledgeDive_t DeathLedgeDive( idActor &actor, bool firstDeath, const char *damageD
 		 !idStr::Icmp( damageDefName, "damage_noair" ) || !idStr::Icmp( damageDefName, "damage_openq4_drown" ) ||
 		 !idStr::Icmp( damageDefName, "damage_fall" ) ||
 		 !idStr::Icmp( damageDefName, "damage_fall_unprotected" ) || !idStr::Icmp( damageDefName, "disruptor_alt_damage" ) ||
+		 !idStr::Icmp( damageDefName, "damage_target_fall" ) || !idStr::Icmp( damageDefName, "damage_target_electrocute" ) ||
 		 ( !idStr::Icmp( damageDefName, "damage_painTrigger" ) && actor.spawnArgs.GetInt( "shockedUntil" ) > gameLocal.time ) ||
 		 ( academy && ( !idStr::Icmp( damageDefName, "concussion_alt_damage" ) ||
 						!idStr::Icmp( damageDefName, "damage_force_drain" ) ||

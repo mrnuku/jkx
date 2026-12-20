@@ -3207,6 +3207,28 @@ static bool CheckAcademyTaunts( ) {
 		   !jkx::TauntAnimJK3( jkx::TAUNT_GLOAT, true, 8 ).clip;
 }
 
+#include "src/game/jkx/entity/TargetActions.h"
+
+static_assert( jkx::TargetScore( 0 ) == 1 && jkx::TargetScore( -9 ) == -9 );
+static_assert( jkx::TargetKill( true, 3 ) == jkx::targetKill_t::TELEFRAG );
+static_assert( jkx::TargetKill( false, 3 ) == jkx::targetKill_t::FALL );
+static_assert( jkx::TargetKill( false, 2 ) == jkx::targetKill_t::SHOCK );
+static_assert( jkx::TargetKill( false, 0 ) == jkx::targetKill_t::UNKNOWN );
+static_assert( jkx::PrintAudience( true, true, 7 ) == jkx::printAudience_t::PRIVATE );
+static_assert( jkx::PrintAudience( true, false, 7 ) == jkx::printAudience_t::TEAMS );
+static_assert( jkx::PrintAudience( true, false, 4 ) == jkx::printAudience_t::ALL );
+static_assert( jkx::PrintAudience( false, true, 0 ) == jkx::printAudience_t::PRIVATE );
+
+static constexpr bool CheckTargetPrintDelay( ) {
+	int deadline = 0;
+	return jkx::TargetPrintDue( jkx::gameVariant_t::JK3MP, 50, 250, deadline ) && deadline == 300 &&
+		   !jkx::TargetPrintDue( jkx::gameVariant_t::JK3MP, 300, 250, deadline ) &&
+		   jkx::TargetPrintDue( jkx::gameVariant_t::JK2MP, 300, 250, deadline ) && deadline == 300 &&
+		   jkx::TargetPrintDue( jkx::gameVariant_t::JK3MP, 301, 250, deadline ) && deadline == 551;
+}
+
+static_assert( CheckTargetPrintDelay( ) );
+
 int main( ) {
 	if ( !CheckClientIdle( ) ) {
 		return 1;

@@ -1,0 +1,51 @@
+#pragma once
+
+#include "../GameVariant.h"
+
+namespace jkx {
+
+constexpr int MAX_TARGET_CHOICES = 32;
+constexpr int TARGET_FRAME_TIME	 = 100;
+
+constexpr bool RejectDelayUse( bool multiplayer, int flags, int nextThink, int now ) {
+	return multiplayer && ( flags & 1 ) && nextThink > now;
+}
+
+constexpr float DelayWait( bool hasDelay, float delay, float wait ) {
+	// SP_target_delay checks the older key first. Explicit zero means one second.
+	const float seconds = hasDelay ? delay : wait;
+	return seconds ? seconds : 1.0f;
+}
+
+constexpr float TimerRandom( gameTitle_t title, float wait, float random ) {
+	// Raven corrected the units in Academy. Outcast subtracts a frame in
+	// milliseconds from a wait in seconds, even for the default 1 / 1 pair.
+	return random < wait ? random : wait - ( title == GAME_JK3 ? 1 : TARGET_FRAME_TIME );
+}
+
+constexpr int TargetDeadline( int time, float wait, float random, float draw ) {
+	return int( time + 1000.0f * ( wait + random * draw ) );
+}
+
+constexpr bool RelayAllowsClient( int flags, bool red, bool blue ) {
+	// In SP the two team comparisons are disabled, leaving both flags
+	// independently blocking every client, including NPCs.
+	return ( !( flags & 1 ) || red ) && ( !( flags & 2 ) || blue );
+}
+
+constexpr int CounterStart( int count ) {
+	return count ? count : 2;
+}
+
+constexpr int ResetCounter( int count, int &bounceCount ) {
+	if ( !bounceCount ) {
+		return 0;
+	}
+	// A negative bounceCount keeps resetting indefinitely.
+	if ( bounceCount > 0 ) {
+		--bounceCount;
+	}
+	return CounterStart( count );
+}
+
+} // namespace jkx

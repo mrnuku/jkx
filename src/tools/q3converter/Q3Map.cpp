@@ -1525,6 +1525,136 @@ const char *PlayerStartClass( const entityView_t &entities, int index, bool acad
 	return NULL;
 }
 
+const char *WorldTargetClass( const entityView_t &entities, int index, bool academy, bool multiplayer ) {
+	const entityString_t *type = entities.Find( index, "classname" );
+	if ( !type ) {
+		return NULL;
+	}
+	static const char *const classes[] = { "target_delay",	 "target_relay", "target_give", "target_kill",
+										   "target_score",	 "target_print", "func_timer",	"trigger_always",
+										   "target_counter", "target_random" };
+	for ( const char *name : classes ) {
+		if ( entities.Equal( *type, name ) ) {
+			// Outcast MP's spawn table has neither counters nor random targets.
+			if ( multiplayer && !academy &&
+				 ( entities.Equal( *type, "target_counter" ) || entities.Equal( *type, "target_random" ) ) ) {
+				return NULL;
+			}
+			return name;
+		}
+	}
+	return NULL;
+}
+
+bool GiveOnlyItem( const entityView_t &entities, const char *name ) {
+	bool give = false;
+	for ( int i = 1; name[ 0 ] && i < entities.Count( ); ++i ) {
+		const entityString_t *target = entities.Find( i, "target" );
+		if ( target && entities.Equal( *target, name ) ) {
+			const entityString_t *type = entities.Find( i, "classname" );
+			if ( !type || !entities.Equal( *type, "target_give" ) ) {
+				return false;
+			}
+			give = true;
+		}
+	}
+	return give;
+}
+
+static bool WriteWorldTargets( mapWriter_t &out, const mapSettings_t &settings ) {
+	if ( !settings.entities ||
+		 !( settings.multiplayerArena || settings.jk2Campaign || settings.academyScene || settings.jk2TavionDuel ) ) {
+		return true;
+	}
+	const entityView_t &entities = *settings.entities;
+	for ( int i = 1; i < entities.Count( ); ++i ) {
+		const char *type = WorldTargetClass( entities, i, settings.academyScene, settings.multiplayerArena );
+		if ( !type ) {
+			continue;
+		}
+		const mapScriptRunner_t *receiver = NULL;
+		for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
+			const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
+			if ( runner.sourceEntity == i && ( runner.worldTarget || runner.siegeTarget ) ) {
+				receiver = &runner;
+				break;
+			}
+		}
+		if ( receiver && receiver->siegeTarget ) {
+			continue;
+		}
+		float origin[ 3 ] = { };
+		bool  found;
+		if ( !entities.Vector( i, "origin", origin, found ) ) {
+			return false;
+		}
+		out.Text( "{\n\"classname\" \"world_target\"\n\"name\" \"q3_relay_" );
+		out.Integer( i );
+		out.Text( "\"\n\"q3_source_entity\" \"" );
+		out.Integer( i );
+		out.Text( "\"\n\"source_classname\" \"" );
+		out.Text( type );
+		out.Text( "\"\n" );
+		out.VectorKey( "origin", origin );
+
+		struct targetKey_t {
+			const char *source;
+			const char *dest;
+		};
+
+		static const targetKey_t keys[] = { { "target", "source_target" },
+											{ "target2", "counter_target2" },
+											{ "targetname", "source_targetname" },
+											{ "script_targetname", "source_script_targetname" },
+											{ "message", "message" } };
+		for ( const targetKey_t &key : keys ) {
+			const entityString_t *value = entities.Find( i, key.source );
+			if ( !value ) {
+				continue;
+			}
+			char text[ 4096 ];
+			if ( !entities.CopyString( *value, text, sizeof( text ) ) ) {
+				return false;
+			}
+			for ( const char *at = text; *at; ++at ) {
+				if ( *at == '"' || ( unsigned char )*at < 32 ) {
+					return false;
+				}
+			}
+			out.Text( "\"" );
+			out.Text( key.dest );
+			out.Text( "\" \"" );
+			out.Text( text );
+			out.Text( "\"\n" );
+		}
+		// Presence matters. A delay with no wait uses a different fallback from an explicit zero.
+		static const char *const numbers[] = { "spawnflags", "wait", "delay", "random", "count", "bounceCount" };
+		for ( const char *key : numbers ) {
+			float value = 0;
+			if ( !entities.Scalar( i, key, value, found ) ) {
+				return false;
+			}
+			if ( found ) {
+				out.Text( "\"" );
+				out.Text( idStr::Icmp( key, "spawnflags" ) ? key : "source_spawnflags" );
+				out.Text( "\" \"" );
+				out.Scalar( value );
+				out.Text( "\"\n" );
+			}
+		}
+		if ( receiver ) {
+			out.Text( settings.academyScene ? "\"function\" \"jk3::icarus_runner_" : "\"function\" \"icarus_runner_" );
+			out.Integer( i );
+			out.Text( "\"\n" );
+			if ( !WriteCampaignNumericParms( out, *receiver ) ) {
+				return false;
+			}
+		}
+		out.Text( "}\n" );
+	}
+	return true;
+}
+
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report ) {
 	report = mapReport_t( );
@@ -1907,6 +2037,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
+		if ( runner.worldTarget ) {
+			continue;
+		}
 		if ( runner.siegeTarget ) {
 			out.Text( "{\n\"classname\" \"siege_target\"\n\"name\" \"q3_siege_" );
 			out.Integer( runner.sourceEntity );
@@ -2719,6 +2852,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
 			if ( runner.targetName[ 0 ] != '\0' ) {
+				if ( settings.entities && GiveOnlyItem( *settings.entities, runner.targetName ) ) {
+					out.Text( "\"no_respawn\" \"1\"\n" );
+				}
 				out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n"
 						  "\"source_targetname\" \"" );
 				out.Text( runner.targetName );
@@ -2781,6 +2917,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n" );
 			if ( runner.targetName[ 0 ] != '\0' ) {
+				if ( settings.entities && GiveOnlyItem( *settings.entities, runner.targetName ) ) {
+					out.Text( "\"no_respawn\" \"1\"\n" );
+				}
 				out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n"
 						  "\"source_targetname\" \"" );
 				out.Text( runner.targetName );
@@ -3905,6 +4044,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text( "}\n" );
 	}
 	report.sourceEntities = settings.entities != NULL ? settings.entities->Count( ) : 0;
+	if ( modelIndex == 0 && !WriteWorldTargets( out, settings ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
 	if ( modelIndex == 0 && !WriteCampaignVehicles( out, settings, report ) ) {
 		return false;
 	}

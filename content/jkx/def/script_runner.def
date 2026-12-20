@@ -52,6 +52,13 @@ entityDef siege_target {
 	"spawnclass" "jkxSiegeTarget"
 }
 
+entityDef world_target {
+	"editor_mins" "-4 -4 -4"
+	"editor_maxs" "4 4 4"
+	"editor_color" "1 0.65 0.2"
+	"spawnclass" "jkxWorldTarget"
+}
+
 entityDef relay {
 	"editor_mins" "-4 -4 -4"
 	"editor_maxs" "4 4 4"

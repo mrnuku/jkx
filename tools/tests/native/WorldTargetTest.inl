@@ -1,0 +1,29 @@
+#include "../../../src/game/jkx/entity/TargetPolicy.h"
+
+static_assert( jkx::DelayWait( false, 0, 3 ) == 3 );
+static_assert( jkx::DelayWait( true, 0, 3 ) == 1 );
+static_assert( jkx::DelayWait( true, 2, 3 ) == 2 );
+static_assert( jkx::TargetDeadline( 100, 2, 0.5f, -1 ) == 1600 );
+static_assert( jkx::TargetDeadline( 100, 2, 0.5f, 1 ) == 2600 );
+static_assert( !jkx::RejectDelayUse( false, 1, 200, 100 ) );
+static_assert( !jkx::RejectDelayUse( true, 0, 200, 100 ) );
+static_assert( jkx::RejectDelayUse( true, 1, 200, 100 ) );
+static_assert( !jkx::RejectDelayUse( true, 1, 200, 200 ) );
+static_assert( jkx::TimerRandom( jkx::GAME_JK2, 1, 1 ) == -99 );
+static_assert( jkx::TimerRandom( jkx::GAME_JK3, 1, 1 ) == 0 );
+static_assert( jkx::TimerRandom( jkx::GAME_JK2, 2, 1 ) == 1 );
+static_assert( jkx::TimerRandom( jkx::GAME_JK3, 2, 1 ) == 1 );
+static_assert( jkx::MAX_TARGET_CHOICES == 32 && jkx::TARGET_FRAME_TIME == 100 );
+static_assert( !jkx::RelayAllowsClient( 1, false, false ) );
+static_assert( jkx::RelayAllowsClient( 1, true, false ) );
+static_assert( !jkx::RelayAllowsClient( 2, true, false ) );
+static_assert( jkx::RelayAllowsClient( 2, false, true ) );
+static_assert( jkx::RelayAllowsClient( 4, false, false ) );
+
+static constexpr bool CheckTargetCounter( ) {
+	int finite = 1;
+	int infinite = -1;
+	return jkx::CounterStart( 0 ) == 2 && jkx::ResetCounter( 3, finite ) == 3 && finite == 0 &&
+		   jkx::ResetCounter( 3, finite ) == 0 && jkx::ResetCounter( 0, infinite ) == 2 && infinite == -1;
+}
+static_assert( CheckTargetCounter( ) );
