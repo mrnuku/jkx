@@ -8929,7 +8929,8 @@ static int InspectIcarus( const char *name ) {
 	return 0;
 }
 
-static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkeleton ) {
+static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkeleton,
+						 const glaView_t &scaledSkeleton ) {
 	unsigned char data[ 496 ] = { };
 	PutInt( data, 0x4d474c32 );
 	PutInt( data + 4, 6 );
@@ -8968,6 +8969,10 @@ static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkel
 			   vertex.weights[ 0 ] == 1.0f && view.ReadTriangle( 0, 0, triangle ) && triangle[ 1 ] == 1 &&
 			   triangle[ 2 ] == 2,
 		   "valid GLM geometry or bone weights were rejected" );
+	glmView_t scaled;
+	Check( scaled.Open( data, sizeof( data ), scaledSkeleton ) && scaled.ReadVertex( 0, 0, vertex ) &&
+			   vertex.position[ 0 ] == 6.0f && vertex.weights[ 0 ] == 1.0f,
+		   "mesh did not inherit uniform skeleton scale" );
 	unsigned char levels[ sizeof( data ) + 184 ];
 	memcpy( levels, data, sizeof( data ) );
 	memcpy( levels + sizeof( data ), data + 312, 184 );
@@ -9124,6 +9129,11 @@ static void TestGlaView( ) {
 			   view.ReadBone( 0, bone ) && strcmp( bone.name, "root" ) == 0 && bone.parent == -1 &&
 			   view.ReadLocalPose( 0, 0, pose ) && pose.rotation[ 0 ] == 1.0f && pose.translation[ 0 ] == 1.0f,
 		   "valid GLA skeleton or compressed pose was rejected" );
+	glaView_t scaled;
+	Check( !scaled.Open( data, sizeof( data ), bspSettings_t( ), 0.0f ) &&
+			   scaled.Open( data, sizeof( data ), bspSettings_t( ), 2.0f ) && scaled.ReadLocalPose( 0, 0, pose ) &&
+			   pose.rotation[ 0 ] == 1.0f && pose.translation[ 0 ] == 2.0f,
+		   "scaled GLA translation or rotation changed" );
 	testFile_t unsupportedAF;
 	Check( !WriteRavenHumanoidAF( unsupportedAF, view, "fixture" ) && unsupportedAF.bytes.Num( ) == 0,
 		   "Single-bone GLA published an unsupported humanoid AF" );
@@ -9137,7 +9147,10 @@ static void TestGlaView( ) {
 	}
 	glaView_t rotated;
 	Check( rotated.Open( rotatedData, sizeof( rotatedData ) ), "Rotated GLA tag fixture was rejected" );
-	TestGlmView( view, rotated );
+	TestGlmView( view, rotated, scaled );
+	Check( scaled.Open( rotatedData, sizeof( rotatedData ), bspSettings_t( ), 2.0f ) && scaled.ReadBone( 0, bone ) &&
+			   bone.bind[ 0 ][ 3 ] == 4 && bone.inverseBind[ 1 ][ 3 ] == 4 && bone.bind[ 0 ][ 1 ] == -1,
+		   "uniform scale lost the inverse bind or changed rotation" );
 	int unsupportedParents[ glaView_t::MAX_BONES ];
 	Check( !RavenHumanoidParents( view, unsupportedParents ), "Anatomical export accepted a non-humanoid skeleton" );
 	bspSettings_t limits;
