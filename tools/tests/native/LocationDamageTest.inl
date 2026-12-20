@@ -30,3 +30,6 @@ static bool CheckLocationBypass( ) {
 	return jkx::NonLocationSpecificDamage( jkx::GAME_JK3, "concussion_damage" ) &&
 		   !jkx::NonLocationSpecificDamage( jkx::GAME_JK3, "concussion_alt_damage" );
 }
+
+static_assert( !jkx::CanKillFromCommand( 6999, 2000 ) );
+static_assert( jkx::CanKillFromCommand( 7000, 2000 ) );

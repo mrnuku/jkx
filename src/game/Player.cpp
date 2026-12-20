@@ -15543,6 +15543,19 @@ idPlayer::Kill
 ==============
 */
 void idPlayer::Kill( bool delayRespawn, bool nodamage ) {
+	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && !spectating && !nodamage && health > 0 ) {
+		// Both SP Cmd_Kill_f implementations check time since spawn before
+		// clearing protection. While alive minRespawnTime is the spawn stamp.
+		if ( !jkx::CanKillFromCommand( gameLocal.time, minRespawnTime ) ) {
+			GUIMainNotice( common->GetLocalizedString( "#str_981208" ) );
+			return;
+		}
+		godmode = false;
+		undying = false;
+		health	= 0;
+		Killed( this, this, 100000, vec3_origin, INVALID_JOINT );
+		return;
+	}
 	if ( spectating ) {
 		SpectateFreeFly( false );
 	} else if ( health > 0 ) {

@@ -5,6 +5,10 @@
 
 namespace jkx {
 
+constexpr bool CanKillFromCommand( int now, int respawnTime ) {
+	return now - respawnTime >= 5000;
+}
+
 // Raven's SP G_NonLocationSpecificDamage exempts direct explosive hits too.
 // MOD_CONC is the Academy primary shot. Its alternate beam still has a region:
 // Raven's flag gate exempts only hits with BOTH DAMAGE_NO_HIT_LOC and DAMAGE_RADIUS.
