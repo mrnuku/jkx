@@ -1336,6 +1336,17 @@ static_assert( CheckSaberSpeedReplayMP( ) );
 #include "src/game/jkx/jk2mp/SaberAttack.h"
 #include "src/game/jkx/force/Lightning.h"
 #include "src/game/jkx/jk2mp/ForcePowers.h"
+#include "src/game/jkx/sp/DeathDrops.h"
+#include "ArenaDropTest.inl"
+
+static_assert( jkx::DropOnSide( weapon_t::WP_BLASTER, false ) && jkx::DropOnSide( weapon_t::WP_BLASTER, true ) );
+static_assert( !jkx::DropOnSide( weapon_t::WP_BOWCASTER, false ) && !jkx::DropOnSide( weapon_t::WP_BOWCASTER, true ) );
+static_assert( !jkx::DropOnSide( weapon_t::WP_THERMAL, false ) && !jkx::DropOnSide( weapon_t::WP_THERMAL, true ) );
+static_assert( jkx::DropOnSide( weapon_t::WP_TRIP_MINE, false ) && !jkx::DropOnSide( weapon_t::WP_TRIP_MINE, true ) );
+static_assert( jkx::DropOnSide( weapon_t::WP_DET_PACK, false ) && !jkx::DropOnSide( weapon_t::WP_DET_PACK, true ) );
+static_assert( !jkx::CanRecoverDrop( 2999, false ) && jkx::CanRecoverDrop( 3000, false ) );
+static_assert( !jkx::CanRecoverDrop( 3000, true ) );
+
 #include "src/game/jkx/mp/Taunt.h"
 
 static_assert( jkx::AdmitTauntMP( false, jkx::TAUNT_TAUNT, false, true, false ) );

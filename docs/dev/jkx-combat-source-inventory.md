@@ -793,3 +793,7 @@ These results supersede the pending checks above. Recorded observations use the 
 * Saber sweep, combat policy and converter material fixtures passed. Live checks used jkx_object_destruction, jkx_campaign_score, jkx_campaign_grab, jkx_campaign_drops and jkx_mp_prediction. Separate from Vulkan results, the first Pit OpenGL run faulted before sentry setup in igxe2hpgicd64.dll at offset 0x13cdd9. The dump is retained locally. The underlying fault remains unresolved.
 
 Four death-drop outcomes stay partial pending SP carrier and loose ammo definitions, hilt data, MP timed pickup producers, Academy weapon slots and no-drop conversion. The Academy MP ObjectDie path depends on the absent turbo G2 turret spawner, articulated laser cannon, paired muzzles and damage owner. The eight checked Siege placements lack turbo flag 8. The Siege heavy melee flag has no active granting class in the checked content. The commented Wookiee entry cannot exercise it. Outcast MP ObjectDie remains inactive.
+
+### W2 death transfer
+
+Rechecked all four TossClientItems paths against 82770c61f. [Launch and reclaim](jkx-world-source-inventory.md#w2-launch-and-reclaim) now preserves campaign owner identity and orientation, and checks MP no-drop contents before weapon and flag handoff. Mark carriers, remaining timed powerups and unsupported equipment definitions keep death transfer partial. Verify with the W9 disarm and death fixtures.

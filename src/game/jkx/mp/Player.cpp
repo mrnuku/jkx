@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "../../ai/AI.h"
 #include "../gamesys/Animation.h"
+#include "../entity/ItemMotion.h"
 #include "../entity/SeveredLimb.h"
 #include "../gamesys/Footstep.h"
 #include "../gamesys/Idle.h"
@@ -921,6 +922,12 @@ void jkxMultiplayerPlayer::PresentBodyDie( ) {
 void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir,
 								   int location ) {
 	const bool wasDead = pfl.dead;
+	// Both releases query the victim's position even when the killing
+	// blow came from outside the no-drop volume. Test before the SDK
+	// hands off the weapon and the carried flag.
+	if ( !wasDead && gameLocal.isServer && jkx::NoDrop( *this, jkx::OutcastActorOrigin( *this ) ) ) {
+		noCorpse = true;
+	}
 	idPlayer::Killed( inflictor, attacker, damage, dir, location );
 	if ( wasDead && gameLocal.isServer && jkx::BodyDie( health, true, gameLocal.time - minRespawnTime ) &&
 		 predicted.life != disintegratedLife ) {
@@ -4167,7 +4174,7 @@ void jkxMultiplayerPlayer::TossClientWeapon( const idVec3 &velocity ) {
 		return;
 	}
 	const int reserve = WeaponReserve( slot );
-	const int count	  = Min( reserve, jkx::TossQuantity( slot ) );
+	const int count	  = jkx::TossCount( slot, reserve, jkx::SiegeJK3MP( ) );
 	if ( count <= 0 ) {
 		return;
 	}
@@ -4175,23 +4182,30 @@ void jkxMultiplayerPlayer::TossClientWeapon( const idVec3 &velocity ) {
 	if ( !pickup[ 0 ] ) {
 		return;
 	}
-	idDict args;
-	args.SetInt( "tossOwner", gameLocal.GetSpawnId( this ) );
-	args.SetInt( "tossUntil", gameLocal.time + 1500 );
-	args.SetInt( "tossCount", count );
-	args.SetInt( "instance", GetInstance( ) );
-	idEntity *item = DropItem( pickup, args, velocity );
+	idEntity *item = LaunchItem( *this, pickup, slot, count, velocity, true );
 	if ( !item ) {
 		return;
 	}
-	item->PostEventMS( &EV_Remove, 30000 );
 	SetWeaponReserve( slot, reserve - count );
 	if ( jkx::RemoveOnToss( slot, reserve - count ) ) {
 		inventory.weapons &= ~( 1 << slot );
 		if ( weapon ) {
 			weapon->EndAttack( );
 		}
-		jkxWeaponFire::OutOfAmmoChange( *this, jkxWeaponFire::Equipped( *this ) );
+		if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+			const int first = jkx::FirstWeaponJK3MP( inventory.weapons );
+			if ( first >= 0 ) {
+				SelectWeapon( first, false );
+				// CG_EntityEvent flashes Force on a saber and leaves it equipped.
+				// Otherwise CG_OutOfAmmoChange skips the newly selected weapon.
+				if ( first != 2 ) {
+					const char *name = spawnArgs.GetString( va( "def_weapon%d", first ) );
+					jkxWeaponFire::OutOfAmmoChange( *this, jkxWeaponFire::FromDefinition( name ) );
+				}
+			}
+		} else {
+			jkxWeaponFire::OutOfAmmoChange( *this, jkxWeaponFire::Equipped( *this ) );
+		}
 	}
 	if ( d_predictionLog.GetBool( ) ) {
 		gameLocal.Printf( "JKX_DISARM slot=%d weapon=%d count=%d reserve=%d owned=%d item=%d time=%d\n", entityNumber,
@@ -4256,7 +4270,7 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 		}
 		seeker = true;
 	} else if ( item == "item_force_boon" ) {
-		boonUntil = Max( boonUntil, gameLocal.time ) + ( count ? count : 25 ) * 1000;
+		boonUntil = jkx::PowerupDeadlineMP( gameLocal.time, boonUntil, count ? count : 25 );
 	} else if ( item == "item_medpak_instant" ) {
 		if ( health >= inventory.maxHealth ) {
 			return false;

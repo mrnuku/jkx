@@ -1,6 +1,7 @@
 #include "DeathDrops.h"
 #include "DamagePolicy.h"
 #include "../weapon/WeaponThermal.h"
+#include "../weapon/SaberBlade.h"
 
 namespace jkx {
 
@@ -59,6 +60,81 @@ static void DropDeathSaber( idActor &actor, rvWeapon *weapon, hitLoc_t hit, cons
 	}
 }
 
+static void LaunchItem( idActor &actor, weapon_t weapon, int count, const idVec3 &velocity ) {
+	const bool academy = actor.GetGameTitle( ) == GAME_JK3;
+	const char *name = jkxWeaponFire::DefinitionName( weapon );
+	idStr pickup = idStr( name ) + "_pickup";
+	if ( weapon == weapon_t::WP_BLASTER ) {
+		pickup = "item_e11";
+	} else if ( weapon == weapon_t::WP_STUN_BATON ) {
+		pickup = "item_baton";
+	} else if ( weapon == weapon_t::WP_DEMP2 ) {
+		pickup = "item_demp2";
+	} else if ( weapon == weapon_t::WP_THERMAL && !academy ) {
+		pickup = "ammo_thermal";
+	}
+	const idDict *definition = gameLocal.FindEntityDefDict( pickup, false );
+	if ( !definition ) {
+		gameLocal.Warning( "Missing drop %s for %s", pickup.c_str( ), actor.GetName( ) );
+		return;
+	}
+	idDict args;
+	args.Set( "classname", pickup );
+	args.Set( "spawnclass", "idMoveableItem" );
+	args.Set( "title", GameTitleName( actor.GetGameTitle( ) ) );
+	args.SetBool( "weapon_physics", true );
+	args.SetInt( "dropOwner", gameLocal.GetSpawnId( &actor ) );
+	args.SetBool( "dropped", true );
+	args.SetBool( "no_respawn", true );
+	args.SetInt( "npcDropTime", gameLocal.time );
+	args.SetInt( "count", count );
+	args.Set( "inv_weapon", name );
+	const idKeyValue *ammo = definition->MatchPrefix( "inv_ammo_" );
+	if ( ammo ) {
+		args.SetInt( ammo->GetKey( ), count );
+	} else if ( weapon == weapon_t::WP_CONCUSSION ) {
+		args.SetInt( "inv_ammo_metal_bolts", count );
+	}
+	if ( *actor.spawnArgs.GetString( "opentarget" ) ) {
+		args.Set( "source_target", actor.spawnArgs.GetString( "opentarget" ) );
+	}
+	// Drop_Item uses the actor base, not its bounds center or death camera.
+	const idVec3 origin = OutcastActorOrigin( actor );
+	args.SetVector( "origin", origin );
+	idVec3 mins = definition->GetVector( "source_mins" );
+	idVec3 maxs = definition->GetVector( "source_maxs" );
+	if ( mins == vec3_origin && maxs == vec3_origin ) {
+		mins.Set( -15, -15, -15 );
+		maxs.Set( 15, 15, 15 );
+	}
+	args.SetVector( "mins", mins );
+	args.SetVector( "maxs", maxs );
+	// TossClientItems cancels the normal 30 s LaunchItem expiry for both
+	// player and NPC weapons. The owner and timestamp only gate recovery.
+	const bool onSide = DropOnSide( weapon, academy );
+	if ( onSide ) {
+		args.SetMatrix( "rotation", idAngles( 0, gameLocal.random.CRandomFloat( ) * 180.0f, 90 ).ToMat3( ) );
+	}
+
+	idEntity *item = NULL;
+	if ( gameLocal.SpawnEntityDef( args, &item ) && item ) {
+		item->GetPhysics( )->SetLinearVelocity( velocity );
+		if ( developer.GetBool( ) ) {
+			gameLocal.Printf( "JKX_SP_DROP actor=%s item=%s count=%d yaw=%.1f velocity=%s side=%d owner=%d\n",
+							  actor.GetName( ), pickup.c_str( ), count, actor.viewAxis[ 0 ].ToYaw( ),
+							  item->GetPhysics( )->GetLinearVelocity( ).ToString( 2 ), int( onSide ),
+							  item->spawnArgs.GetInt( "dropOwner" ) );
+		}
+	}
+}
+
+static void DropItem( idActor &actor, weapon_t weapon, int count, float angle ) {
+	const float yaw = actor.viewAxis[ 0 ].ToYaw( ) + angle;
+	idVec3 velocity = idAngles( 0, yaw, 0 ).ToForward( ) * 150.0f;
+	velocity.z = 200.0f + gameLocal.random.CRandomFloat( ) * 50.0f;
+	LaunchItem( actor, weapon, count, velocity );
+}
+
 void TossClientItems( idActor &actor, idEntity *inflictor, hitLoc_t hit, const char *damageDefName ) {
 	const bool academy = actor.GetGameTitle( ) == GAME_JK3;
 	const char *kind = actor.spawnArgs.GetString( "npc_class" );
@@ -99,51 +175,7 @@ void TossClientItems( idActor &actor, idEntity *inflictor, hitLoc_t hit, const c
 		}
 	}
 
-	const char *name = jkxWeaponFire::DefinitionName( weapon );
-	idStr pickup = idStr( name ) + "_pickup";
-	if ( weapon == weapon_t::WP_BLASTER ) {
-		pickup = "item_e11";
-	} else if ( weapon == weapon_t::WP_DEMP2 ) {
-		pickup = "item_demp2";
-	} else if ( weapon == weapon_t::WP_THERMAL && !academy ) {
-		pickup = "ammo_thermal";
-	}
-	const idDict *definition = gameLocal.FindEntityDefDict( pickup, false );
-	if ( !definition ) {
-		gameLocal.Warning( "Missing drop %s for %s", pickup.c_str( ), actor.GetName( ) );
-		return;
-	}
-	idDict args;
-	args.Set( "classname", pickup );
-	args.Set( "spawnclass", "idMoveableItem" );
-	args.SetBool( "weapon_physics", true );
-	args.SetBool( "dropped", true );
-	args.SetBool( "no_respawn", true );
-	args.SetInt( "npcDropTime", gameLocal.time );
-	args.SetInt( "count", count );
-	args.Set( "inv_weapon", name );
-	const idKeyValue *ammo = definition->MatchPrefix( "inv_ammo_" );
-	if ( ammo ) {
-		args.SetInt( ammo->GetKey( ), count );
-	} else if ( weapon == weapon_t::WP_CONCUSSION ) {
-		args.SetInt( "inv_ammo_metal_bolts", count );
-	}
-	if ( *actor.spawnArgs.GetString( "opentarget" ) ) {
-		args.Set( "target", actor.spawnArgs.GetString( "opentarget" ) );
-	}
-	args.SetVector( "origin", actor.GetPhysics( )->GetAbsBounds( ).GetCenter( ) );
-	idEntity *item = NULL;
-	if ( gameLocal.SpawnEntityDef( args, &item ) && item ) {
-		idVec3 origin;
-		idMat3 axis;
-		actor.GetViewPos( origin, axis );
-		idVec3 velocity = idAngles( 0, axis[ 0 ].ToYaw( ), 0 ).ToForward( ) * 150.0f;
-		velocity.z = 200.0f + gameLocal.random.CRandomFloat( ) * 50.0f;
-		item->GetPhysics( )->SetLinearVelocity( velocity );
-		if ( developer.GetBool( ) ) {
-			gameLocal.Printf( "JKX_SP_DROP actor=%s item=%s count=%d\n", actor.GetName( ), pickup.c_str( ), count );
-		}
-	}
+	DropItem( actor, weapon, count, 0.0f );
 }
 
 }
