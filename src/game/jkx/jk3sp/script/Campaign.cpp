@@ -812,15 +812,19 @@ struct selectionView_t {
 		Label( idVec4( x, y, width, 19 ), va( "%s  %d", heading.c_str( ), state.GetInt( key ) ), menuBlue, 0.74f );
 	}
 
-	void Statistics( ) {
+	void Statistics( const idPlayer &player ) {
 		Label( layout.GetVec4( "summary_complete" ), Localized( layout, "summary_label_MISSION_COMPLETE" ), menuGold,
 			   1 );
 		Statistic( "ENEMIESKILLED", "enemiesKilled", 0, 52, 320 );
-		if ( state.GetInt( "secretsTotal" ) ) {
+		// A zero authored total hides this line, even if a target fired.
+		const int total = gameLocal.world->spawnArgs.GetInt( "newTotalSecrets" );
+		if ( total ) {
 			const idStr title = Localized( layout, "summary_label_SECRETAREAS" );
+			const char *of	  = layout.FindKey( "summary_label_SECRETAREAS_OF" )
+									? Localized( layout, "summary_label_SECRETAREAS_OF" )
+									: "/";
 			Label( idVec4( 320, 52, 320, 19 ),
-				   va( "%s  %d / %d", title.c_str( ), state.GetInt( "secretsFound" ), state.GetInt( "secretsTotal" ) ),
-				   menuBlue );
+				   va( "%s  %d %s %d", title.c_str( ), player.inventory.secretAreasDiscovered, of, total ), menuBlue );
 		}
 		Label( layout.GetVec4( "summary_saberuse" ), Localized( layout, "summary_label_LIGHTSABERUSE" ), menuBlue );
 		Statistic( "THROWN", "saberThrownCnt", 20, 115, 200 );
@@ -840,7 +844,7 @@ struct selectionView_t {
 		}
 	}
 
-	void Summary( int page ) {
+	void Summary( int page, const idPlayer &player ) {
 		const idStr speaker	  = state.GetString( "selection_speaker" );
 		const bool	alignment = page == ALIGNMENT;
 		Item( alignment ? "status_background" : "summary_background" );
@@ -854,7 +858,7 @@ struct selectionView_t {
 				Item( key + "_iconpic", level ? colorWhite : menuDim );
 			}
 		} else {
-			Statistics( );
+			Statistics( player );
 			Item( "summary_eyecandy1" );
 			Item( "summary_botlf" );
 		}
@@ -1095,7 +1099,7 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 	selectionView_t view{ *layout, *strings, *hud, state, declManager->FindMaterial( "jk3/selection/fonts/ergoec" ) };
 	const int		cursor = state.GetInt( "selection_cursor" );
 	if ( page >= VICTORY ) {
-		view.Summary( page );
+		view.Summary( page, player );
 	} else if ( page == MISSIONS || page == ACKNOWLEDGMENT || page == BRIEFING ||
 				state.GetBool( "selection_return" ) ) {
 		view.Missions( page, cursor );

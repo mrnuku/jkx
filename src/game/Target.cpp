@@ -1675,14 +1675,6 @@ void rvTarget_SecretArea::Event_Activate( idEntity *activator ) {
 	idPlayer *player = gameLocal.GetLocalPlayer();
 	if ( player ) { 
 		player->DiscoverSecretArea( spawnArgs.GetString ( "description" ));
-		if ( spawnArgs.GetBool( "secret" ) ) {
-			const idSoundShader *sound = declManager->FindSound( spawnArgs.GetString( "snd_secret" ), false );
-			if ( sound != NULL ) {
-				idEntity *emitter = activator != NULL ? activator : this;
-				emitter->StartSoundShader( sound, SND_CHANNEL_ANY, 0, false, NULL );
-			}
-			player->playerView.ShowSecretNotice( );
-		}
 	}
 }
 

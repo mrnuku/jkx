@@ -286,9 +286,9 @@ bool Selection( assetSet_t &assets ) {
 	const char *menuLabels[] = { "MISSION_COMPLETE", "CUR_FORCE_ALLOC", "NEXT_MISSION", "CONTINUE", "FORCE_JUMP",
 								 "FORCE_SENSE",		 "DEFENSE",			"OFFENSE",		"THROW",	"FORCE_DRAIN",
 								 "FORCE_GRIP",		 "FORCE_LIGHTNING", "RAGE" };
-	const char *stats[]		 = { "ENEMIESKILLED", "SECRETAREAS", "LIGHTSABERUSE", "THROWN", "BLOCKS", "LEGATTACKS",
-								 "ARMATTACKS",	  "BODYATTACKS", "FORCEUSE",	  "ABSORB", "HEAL",	  "MINDTRICK",
-								 "PROTECTION",	  "PULL",		 "PUSH",		  "SPEED" };
+	const char *stats[] = { "ENEMIESKILLED", "SECRETAREAS", "LIGHTSABERUSE", "THROWN", "BLOCKS",		"LEGATTACKS",
+							"ARMATTACKS",	 "BODYATTACKS", "FORCEUSE",		 "ABSORB", "HEAL",			"MINDTRICK",
+							"PROTECTION",	 "PULL",		"PUSH",			 "SPEED",  "SECRETAREAS_OF" };
 	idStrList	tables;
 	idStrList	references;
 	idStrList	names;

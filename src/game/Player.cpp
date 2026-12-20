@@ -4495,6 +4495,10 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "sentry_count", spawnArgs.GetInt( "sentry_count" ) );
 		if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
 			playerInfo.SetInt( "seeker_count", spawnArgs.GetInt( "seeker_count" ) );
+			if ( gameLocal.world ) {
+				playerInfo.SetInt( "secretsFound", inventory.secretAreasDiscovered );
+				playerInfo.SetInt( "totalSecrets", gameLocal.world->spawnArgs.GetInt( "newTotalSecrets" ) );
+			}
 			jkxCampaign::Store( spawnArgs, playerInfo );
 		}
 	}
@@ -4543,6 +4547,17 @@ void idPlayer::RestorePersistantInfo( void ) {
 		}
 	}
 	inventory.RestoreInventory( this, spawnArgs );
+	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && gameLocal.world ) {
+		// Academy ClientBegin keeps both mission counters only when the
+		// arriving world explicitly disables the normal statistics reset.
+		idDict &world = gameLocal.world->spawnArgs;
+		if ( !world.GetBool( "clearstats", "1" ) && persistent.FindKey( "totalSecrets" ) ) {
+			inventory.secretAreasDiscovered = persistent.GetInt( "secretsFound" );
+			world.SetInt( "newTotalSecrets", persistent.GetInt( "totalSecrets" ) );
+		}
+		spawnArgs.Delete( "secretsFound" );
+		spawnArgs.Delete( "totalSecrets" );
+	}
 	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && persistent.GetBool( "tier_loadout" ) ) {
 		gameLocal.DPrintf( "JKX campaign restored story=%d weapons=%d heal=%d powercell=%d\n",
 						   spawnArgs.GetInt( "tier_storyinfo" ), inventory.weapons,

@@ -55,7 +55,10 @@ void idPlayerView::DrawCampaignNotice( ) const {
 	const int		  width		  = int( strlen( text ) ) * BIGCHAR_WIDTH;
 	const bool		  useViewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( true );
-	renderSystem->DrawBigStringExt( ( SCREEN_WIDTH - width ) / 2, SCREEN_HEIGHT / 4, text, colorWhite, true, font );
+	// CG_CenterPrint centers the secret line on the quarter-screen mark.
+	const bool secret = targetNotice.IsEmpty( ) && !checkpointNotice;
+	const int  y	  = SCREEN_HEIGHT / 4 - ( secret ? BIGCHAR_HEIGHT / 2 : 0 );
+	renderSystem->DrawBigStringExt( ( SCREEN_WIDTH - width ) / 2, y, text, colorWhite, true, font );
 	renderSystem->SetUseUIViewportFor2D( useViewport );
 }
 

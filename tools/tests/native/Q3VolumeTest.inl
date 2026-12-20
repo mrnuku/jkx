@@ -2,7 +2,7 @@
 // target marker can serve multiple independently linked receivers.
 static void TestMapVolumes( fixture_t &fixture ) {
 	const char source[] =
-		"{ classname worldspawn }\n"
+		"{ classname worldspawn clearstats 0 }\n"
 		"{ classname trigger_hurt model *1 targetname c_hurt wait 1 dmg 3 }\n"
 		"{ classname trigger_hurt model *2 targetname gen_hurt spawnflags 2 wait 0.5 dmg 25 }\n"
 		"{ classname trigger_hurt model *1 targetname ww_death spawnflags 9 dmg 10000 }\n"
@@ -43,10 +43,17 @@ static void TestMapVolumes( fixture_t &fixture ) {
 	for ( int variant = 0; variant < 4; ++variant ) {
 		const bool		  mp	   = ( variant & 1 ) != 0;
 		const bool		  academy  = variant >= 2;
-		mapScriptRunner_t receiver = { };
-		receiver.sourceEntity	   = 7;
-		receiver.worldTarget	   = true;
-		receiver.relayCallback	   = true;
+		mapScriptRunner_t receivers[ 2 ] = { };
+		receivers[ 0 ].sourceEntity		 = 7;
+		receivers[ 0 ].worldTarget		 = true;
+		receivers[ 0 ].relayCallback	 = true;
+		mapScriptRunner_t &secret		 = receivers[ 1 ];
+		secret.secret					 = true;
+		secret.sourceEntity				 = 32;
+		secret.count					 = academy ? 0 : 2;
+		secret.excludedSkills			 = 4;
+		memcpy( secret.targetName, "cache", sizeof( "cache" ) );
+		memcpy( secret.triggerSound, "sound/secret", sizeof( "sound/secret" ) );
 		mapSettings_t settings;
 		settings.entities		  = &entities;
 		settings.multiplayerArena = mp;
@@ -61,10 +68,9 @@ static void TestMapVolumes( fixture_t &fixture ) {
 			cues.Append( enter );
 			cues.Append( exit );
 			settings.volumeCues = &cues;
-		} else {
-			settings.scriptRunners	   = &receiver;
-			settings.scriptRunnerCount = 1;
 		}
+		settings.scriptRunners	   = receivers;
+		settings.scriptRunnerCount = 2;
 		const mapVolumeCue_t noise = { 28, "snd_noise", "sound/test" };
 		cues.Append( noise );
 		const mapVolumeCue_t profile = { 31, "music_dynamic", "sound/score" };
@@ -81,6 +87,14 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "map volume conversion failed" );
 		output.bytes.Append( 0 );
 		const char *map		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		const char *area	  = strstr( map, "\"name\" \"q3_secret_32\"" );
+		Check( ( area != NULL ) == !mp &&
+				   ( !area ||
+					 ( strstr( area, academy ? "\"total_secrets\" \"0\"" : "\"total_secrets\" \"2\"" ) &&
+					   strstr( area, "\"source_targetname\" \"cache\"" ) &&
+					   strstr( area, "\"snd_secret\" \"sound/secret\"" ) && strstr( area, "\"not_hard\" \"1\"" ) ) ) &&
+				   ( strstr( map, "\"clearstats\" \"0\"" ) != NULL ) == ( academy && !mp ),
+			   "campaign secret export" );
 		const char *music	  = strstr( map, "\"name\" \"q3_music_31\"" );
 		Check(
 			( music != NULL ) == ( !mp || academy ) &&

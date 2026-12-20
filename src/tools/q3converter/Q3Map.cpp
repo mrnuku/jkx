@@ -2232,6 +2232,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text( "\"q3_brush_world\" \"1\"\n" );
 	}
 	if ( !settings.multiplayerArena && ( settings.jk2Campaign || settings.jk2TavionDuel || settings.academyScene ) ) {
+		if ( modelIndex == 0 && settings.academyScene && settings.entities &&
+			 !WriteTargetString( out, *settings.entities, 0, "clearstats", "clearstats" ) ) {
+			return false;
+		}
 		out.Text( settings.academyScene ? "\"title\" \"jk3\"\n\"player\" \"player_jaden\"\n" : "\"title\" \"jk2\"\n" );
 	}
 	if ( settings.multiplayerArena || settings.jk2Campaign || settings.jk2TavionDuel || settings.academyScene ) {
@@ -4589,6 +4593,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			continue;
 		}
 		if ( runner.secret ) {
+			if ( settings.multiplayerArena ) {
+				continue;
+			}
 			out.Text( "{\n\"classname\" \"secret\"\n\"name\" \"q3_secret_" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"q3_source_entity\" \"" );
@@ -4601,7 +4608,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.triggerSound );
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
-			if ( !out.Text( "}\n" ) ) {
+			if ( !out.SkillExclusions( runner.excludedSkills ) || !out.Text( "}\n" ) ) {
 				return false;
 			}
 			continue;
