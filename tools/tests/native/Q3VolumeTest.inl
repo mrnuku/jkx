@@ -365,6 +365,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname misc_weather_zone model *1 }\n"
 		"{ classname fx_wind_zone model *2 angles \"5 10 15\" speed 0 origin \"8 16 24\" }\n"
 		"{ classname fx_puff whichsystem 1 sabersparks 1 blowing \"low 3\" blowing \"duration 5\" }\n"
+		"{ classname point_combat targetname perch target2 scout target4 last spawnflags 16 origin \"1 4 7\" }\n"
+		"{ classname waypoint_navgoal targetname scout target perch target3 start targetJump cliff }\n"
 		"{ classname target_relay targetname switchPanel targetShaderName models/props/panel "
 		"targetShaderNewName models/props/on }\n"
 		"{ classname target_relay targetname tint targetShaderName textures/wall targetShaderNewName textures/wall2 }\n"
@@ -399,7 +401,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 	for ( int variant = 0; variant < 4; ++variant ) {
 		const bool		  mp	   = ( variant & 1 ) != 0;
 		const bool		  academy  = variant >= 2;
-		mapScriptRunner_t receivers[ 2 ] = { };
+		mapScriptRunner_t receivers[ 4 ] = { };
 		receivers[ 0 ].sourceEntity		 = 7;
 		receivers[ 0 ].worldTarget		 = true;
 		receivers[ 0 ].relayCallback	 = true;
@@ -499,6 +501,15 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		}
 		settings.scriptRunners	   = receivers;
 		settings.scriptRunnerCount = 2;
+		if ( academy && !mp ) {
+			receivers[ 2 ].sourceEntity		= panel - 2;
+			receivers[ 2 ].combatPoint		= true;
+			receivers[ 2 ].combatPointFlags = 16;
+			receivers[ 3 ].sourceEntity		= panel - 1;
+			receivers[ 3 ].navGoalSize		= 16;
+			memcpy( receivers[ 3 ].targetName, "scout", sizeof( "scout" ) );
+			settings.scriptRunnerCount = 4;
+		}
 		const mapVolumeCue_t noise = { 28, "snd_noise", "sound/test" };
 		cues.Append( noise );
 		const char *alias = SpeakerVoice( "*death3.wav", academy );
@@ -535,7 +546,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 					   ( academy && !mp ) &&
 				   ( strstr( map, "\"fx_kick_impact_silent\"" ) != NULL ) == ( academy && !mp ),
 			   "object impact bindings" );
-		TestWeather( map, panel - 9, academy, mp );
+		TestWeather( map, panel - 11, academy, mp );
 		fixture_t marker = fixture;
 		PutInt( marker.lumps[ LUMP_MODELS ].Ptr( ) + 36, 1 );
 		PutInt( marker.lumps[ LUMP_SHADERS ].Ptr( ) + 68, academy ? raven::CONTENTS_INSIDE : raven::CONTENTS_OUTSIDE );
@@ -686,6 +697,17 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		Check( ( strstr( map, "#str_91150046" ) != NULL ) == ( mp && academy ) &&
 				   ( strstr( map, "@siege_dese_loc_1" ) != NULL ) == ( mp && !academy ),
 			   "team location language binding" );
+		const char *perch = strstr( map, "\"waypoint_name\" \"perch\"" );
+		const char *scout = strstr( map, "\"waypoint_name\" \"scout\"" );
+		Check( ( perch != NULL ) == ( academy && !mp ) && ( scout != NULL ) == ( academy && !mp ) &&
+				   !strstr( map, "\"source_targetname\" \"perch\"" ) &&
+				   !strstr( map, "\"source_targetname\" \"scout\"" ) &&
+				   ( !perch || ( SwitchKey( perch, "\"source_target2\" \"scout\"" ) &&
+								 SwitchKey( perch, "\"source_target4\" \"last\"" ) ) ) &&
+				   ( !scout || ( SwitchKey( scout, "\"source_target\" \"perch\"" ) &&
+								 SwitchKey( scout, "\"source_target3\" \"start\"" ) &&
+								 SwitchKey( scout, "\"source_targetJump\" \"cliff\"" ) ) ),
+			   "Academy campaign graph edges lost or exposed as Use targets" );
 		const bool nodes = !mp || academy;
 		Check( ( strstr( map, "\"source_class\" \"waypoint\"" ) != NULL ) == nodes &&
 				   ( strstr( map, "\"source_class\" \"waypoint_small\"" ) != NULL ) == nodes &&

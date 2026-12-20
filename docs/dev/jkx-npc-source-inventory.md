@@ -5267,3 +5267,7 @@ Both SP NPC_behavior.cpp implementations check forced fire before the saber duel
 ### N07 campaign goal arrival after W8
 
 For authored full-width points, [NavGoalOverlapsAt](../../src/game/jkx/ai/NPC.cpp "jkxNPC::NavGoalOverlapsAt") uses the requested actor center for explicit radii. Academy also accepts the point inside the translated actor hull, including its default 12-unit arrival test. Narrow Outcast tags use box overlap. The original Outcast radius test includes vertical distance. [ReachedGoal](../../src/game/jkx/ai/NPC.cpp "jkxNPC::ReachedGoal") retains live radius handling for moving Academy actors without a tag width. See the [placement and routing evidence](jkx-world-source-inventory.md#w8-navigation-points-and-goal-arrival). W9 must recheck Jan and Rosh at steps and narrow landings.
+
+### W8 designer navigation inputs
+
+[Academy designer nodes](jkx-world-source-inventory.md#w8-academy-designer-nodes) supply campaign combat flags to the existing troop and bounty hunter consumers. NPC search still needs to choose linked destinations and reject unauthorized jump edges before requesting AAS movement. Check a goal-to-waypoint link, a combat-to-combat link and an obstructed jump with recovery. MP bot trails are independent of NPC graph ownership.

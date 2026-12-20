@@ -3218,6 +3218,33 @@ static bool ReadGlass( const bspView_t &bsp, const entityView_t &entities, int i
 	return true;
 }
 
+static bool ReadCombatPoint( const entityView_t &entities, int index, int &count, bool academy,
+							 campaignRunners_t &campaign ) {
+	mapScriptRunner_t marker = { };
+	bool			  found;
+	float			  flags = 0.0f;
+	// Academy SP_point_combat stores up to 512 points with role flags.
+	// The existing Outcast import only admits its qualified DUCK cases.
+	const int limit = academy ? 512 : COMBAT_POINT_LIMIT;
+	if ( ++count > limit || !entities.Vector( index, "origin", marker.origin, found ) || !found ||
+		 !entities.Scalar( index, "spawnflags", flags, found ) || !( flags >= 0.0f && flags < 2147483648.0f ) ||
+		 flags != int( flags ) || ( !academy && flags > 1.0f ) ) {
+		common->Warning( "jkxQ3Convert: invalid or excessive %s combat point %d", academy ? "JK3" : "JK2", index );
+		return false;
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		if ( !( marker.origin[ axis ] >= -1000000.0f && marker.origin[ axis ] <= 1000000.0f ) ) {
+			common->Warning( "jkxQ3Convert: invalid %s combat point %d origin", academy ? "JK3" : "JK2", index );
+			return false;
+		}
+	}
+	marker.combatPoint		= true;
+	marker.combatPointFlags = int( flags );
+	marker.sourceEntity		= index;
+	campaign.entries.Append( marker );
+	return true;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -3351,25 +3378,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( classname != NULL && entities.Equal( *classname, "point_combat" ) ) {
-			mapScriptRunner_t marker = { };
-			bool			  found;
-			float			  flags = 0.0f;
-			if ( ++combatPointCount > COMBAT_POINT_LIMIT || !entities.Vector( index, "origin", marker.origin, found ) ||
-				 !found || !entities.Scalar( index, "spawnflags", flags, found ) ||
-				 ( flags != 0.0f && flags != 1.0f ) ) {
-				common->Warning( "jkxQ3Convert: invalid or excessive JK2 combat point %d", index );
+			if ( !ReadCombatPoint( entities, index, combatPointCount, false, runners ) ) {
 				return false;
 			}
-			for ( int axis = 0; axis < 3; ++axis ) {
-				if ( !( marker.origin[ axis ] >= -1000000.0f && marker.origin[ axis ] <= 1000000.0f ) ) {
-					common->Warning( "jkxQ3Convert: invalid JK2 combat point %d origin", index );
-					return false;
-				}
-			}
-			marker.combatPoint		= true;
-			marker.combatPointFlags = int( flags );
-			marker.sourceEntity		= index;
-			runners.entries.Append( marker );
 			continue;
 		}
 		const jk2ArsenalPickup_t *arsenalPickup = classname != NULL ? JK2ArsenalPickup( entities, *classname ) : NULL;
@@ -10771,6 +10782,7 @@ static const char *AcademyCinematicCast( const entityView_t &entities, const ent
 static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const char *scene, const arena_t &arena,
 								campaignRunners_t &campaign, uint64_t &work ) {
 	const bool		 multiplayer = !arena.longName.IsEmpty( );
+	int				 combatPointCount = 0;
 	entityView_t	 entities;
 	entitySettings_t limits;
 	limits.limits.maximumReferences = work;
@@ -10785,6 +10797,13 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		}
 		// WriteWorldTargets owns scripted ships. Keep static displays in the scenery pass.
 		if ( !multiplayer && FlybyKind( entities, i, true ) != FLYBY_NONE ) {
+			continue;
+		}
+		if ( !multiplayer && entities.Equal( *type, "point_combat" ) ) {
+			if ( campaign.entries.Num( ) >= 4096 ||
+				 !ReadCombatPoint( entities, i, combatPointCount, true, campaign ) ) {
+				return false;
+			}
 			continue;
 		}
 		if ( !multiplayer && entities.Equal( *type, "target_secret" ) ) {
