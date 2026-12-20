@@ -1,6 +1,6 @@
 #include "../../Game_local.h"
-#include "Siege.h"
-#include "BrushDamage.h"
+#include "../jk3mp/Siege.h"
+#include "../jk3mp/BrushDamage.h"
 #include "SiegeBrush.h"
 
 static const idEventDef EV_SiegeBrushDie( "<siegeBrushDie>", "E" );

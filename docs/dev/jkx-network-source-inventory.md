@@ -571,7 +571,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Compress entity health for display](#scope-network-scaled-health)
 
-- **JK3MP** · partial · `network.scaled-health.mp.owner1` · `src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::WriteToSnapshot`. SiegeBrush transmits nonnegative health in 16 bits and ReadFromSnapshot restores the absolute value. This replaces scaling for breakables only, without the retail normalized max/current pair.
+- **JK3MP** · partial · `network.scaled-health.mp.owner1` · `src/game/jkx/mp/SiegeBrush.cpp:jkxSiegeBrush::WriteToSnapshot`. SiegeBrush transmits nonnegative health in 16 bits and ReadFromSnapshot restores the absolute value. This replaces scaling for breakables only, without the retail normalized max/current pair.
 
 ### Implementation network-scoreboard-rows
 
