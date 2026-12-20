@@ -1,4 +1,5 @@
 #include "Q3Map.h"
+#include "Q3Flyby.h"
 #include "Q3Rack.h"
 #include "Q3TargetPrint.h"
 #include "Q3ArsenalPickups.h"
@@ -2252,6 +2253,7 @@ static bool WriteLightSwitch( mapWriter_t &out, const mapSettings_t &settings, i
 }
 
 #include "Q3MachineryMap.inl"
+#include "Q3FlybyMap.inl"
 
 static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings,
 							   mapReport_t &report ) {
@@ -2275,6 +2277,13 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *target = entities.Find( i, "classname" );
 		if ( target && !settings.multiplayerArena ) {
+			const flybyKind_t flyby = FlybyKind( entities, i, settings.academyScene );
+			if ( flyby != FLYBY_NONE ) {
+				if ( !WriteFlyby( out, settings, i, flyby ) ) {
+					return false;
+				}
+				continue;
+			}
 			const char *machine = CampaignMachine( entities, *target, settings.academyScene );
 			if ( machine ) {
 				if ( !WriteCampaignMachine( out, settings, i, machine, aimWork ) ) {

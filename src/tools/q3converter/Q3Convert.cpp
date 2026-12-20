@@ -4,6 +4,7 @@
 #include "Q3Lwo.h"
 #include "Q3Md3.h"
 #include "Q3Map.h"
+#include "Q3Flyby.h"
 #include "Q3Rack.h"
 #include "Q3GametypeItem.h"
 #include "Q3Speaker.h"
@@ -2830,7 +2831,6 @@ static bool ReadPlacedModel( const entityView_t &entities, int index, bool scene
 		 !archiveView_t::Normalize( preset ? preset : model, normalized ) ||
 		 idStr::Cmpn( normalized, "models/", 7 ) != 0 || !idStr::CheckExtension( normalized, ".md3" ) ||
 		 strlen( normalized ) >= sizeof( runner.placedSource ) ||
-		 idStr::Icmp( normalized, "models/map_objects/ships/tie_fighter.md3" ) == 0 ||
 		 entities.Find( index, "origin" ) == NULL || !entities.Vector( index, "angles", runner.placedAngles, found ) ||
 		 ( !found && !entities.Scalar( index, "angle", runner.placedAngles[ 1 ], found ) ) ) {
 		return false;
@@ -3344,6 +3344,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		work -= lookup;
 		const entityString_t *classname = entities.Find( index, "classname" );
+		// WriteWorldTargets owns scripted ships. Keep static displays in the scenery pass.
+		if ( FlybyKind( entities, index, false ) != FLYBY_NONE ) {
+			continue;
+		}
 		if ( classname != NULL && entities.Equal( *classname, "point_combat" ) ) {
 			mapScriptRunner_t marker = { };
 			bool			  found;
@@ -10746,6 +10750,10 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( type == NULL ) {
+			continue;
+		}
+		// WriteWorldTargets owns scripted ships. Keep static displays in the scenery pass.
+		if ( !multiplayer && FlybyKind( entities, i, true ) != FLYBY_NONE ) {
 			continue;
 		}
 		if ( !multiplayer && entities.Equal( *type, "target_secret" ) ) {

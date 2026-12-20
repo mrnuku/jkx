@@ -3590,3 +3590,13 @@ The Release game module, client, dedicated server and native test targets compil
 The SP translator binds four Outcast fighter tracks and eight Academy fighter and bomber tracks by source title, script receiver and literal. Flight clips use slots 2–13. The native mover accepts longer converted flight tracks without relaxing the hall and crystal checks. No multiplayer receiver is enabled.
 
 Release and native RBSP fixtures passed, including receiver selection. All twelve extracted retail tracks decoded at 50 ms per sample, with 50–330 samples. This checks clip data and isolated translation. Full mission execution, actor conversion and visible combat require separate evidence.
+
+### W8 scripted flybys
+
+Raven 85f5846 and d71d53e8, game/g_breakable.cpp, and the corresponding OpenJK SP branches distinguish the map-object fighter from the legacy game/g_main.cpp test mover. Neither archive set contains models/test/mikeg/tie_fighter.md3. The mover compatibility case needs an authored mover and model for a separate flight check. Neither MP path imports these campaign owners.
+
+- Outcast schedules TieFighterThink. At zero health it returns before banking, firing or pass sounds. Neither shipped scripted fighter supplies positive health. Preserve that default. An eligible fighter uses the approach and facing gates and a single 8000-unit/s bolt.
+- Academy disables that automatic attack. The six destructive Byss fighters receive two 3000-unit/s shots per activation through TieFighterUse. Vjun's two bombers use the heavy damage gate and proximity timer. Native sweeps and the event queue carry the bomb to a single self-attributed 900 damage, 500 radius blast. The original hidden effect carrier is replaced with a bound effect. Generic object impact reactions and sound remain separate.
+- The converter excludes static displays and train attachments from ship dispatch. Ten scripted ships bind twelve flight tracks in entity definitions. Save data retains the attack deadlines, bank history, bomb trajectory and terminal flag. No multiplayer wire changes.
+
+Release, fresh diagnostics, four-variant RBSP emission, combat policy, saber sweep, archive, material and MP option checks passed. Standalone native translation accepted all 28 instructions of startbombers. Mission follow-up must recheck north7 at byte 430 (CHAN_AUTO sound), fly_overs1 at 2960 (west flight task on x_wing2, which needs its own receiver binding) and tie_wave_1 at 2589 (player AFFECT) with their surrounding script bindings. These probes do not establish end-to-end mission playback. W9 must check ship motion, enable/use, collision, death targets and mid-flight restore on the staged build.
