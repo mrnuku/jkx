@@ -29,17 +29,15 @@ static void PlayRunnerEffect( idEntity &runner, const idVec3 &origin, const idVe
 		gameLocal.TracePoint( &runner, trace, origin, origin + forward * 16384.0f, MASK_SOLID, NULL );
 		end = trace.endpos;
 	}
+	// Retain the authored roll while keeping a proper rotation for the
+	// Outcast MP unreliable effect message, which stores a quaternion.
+	const jkx::effectSide_t seed = jkx::EffectSide( forward.x, forward.y, forward.z, gameLocal.isMultiplayer );
+	idVec3					side( seed.x, seed.y, seed.z );
+	side -= forward * ( side * forward );
 	idMat3 axis = forward.ToMat3( );
-	if ( !gameLocal.isMultiplayer ) {
-		// SP fx_runner_think sends MakeNormalVectors' side vector. Raven's
-		// EV_PLAY_EFFECT rebuilds the third axis in the opposite cross order.
-		// Keeping that roll matters for off-axis particles such as steam.
-		idVec3 side( forward.z, -forward.x, forward.y );
-		side -= forward * ( side * forward );
-		if ( side.Normalize( ) > 0.0f ) {
-			axis[ 1 ] = side;
-			axis[ 2 ] = forward.Cross( side );
-		}
+	if ( side.Normalize( ) > 0.0f ) {
+		axis[ 1 ] = side;
+		axis[ 2 ] = forward.Cross( side );
 	}
 	rvClientEffect *client = gameLocal.PlayEffect( effect, origin, axis, false, end, transmit );
 	if ( client && args.GetBool( "isPortalEnt" ) ) {

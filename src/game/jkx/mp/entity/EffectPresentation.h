@@ -4,6 +4,20 @@
 
 namespace jkx {
 
+struct effectSide_t {
+	float x;
+	float y;
+	float z;
+};
+
+constexpr effectSide_t EffectSide( float x, float y, float z, bool multiplayer ) {
+	// Raven's MakeNormalVectors rotates the forward vector before
+	// projecting it onto the perpendicular plane. Campaign EV_PLAY_EFFECT
+	// recomputes up as forward x side. MP's CFxScheduler keeps side x
+	// forward instead, so convert right to Q4 left for its rotation matrix.
+	return multiplayer ? effectSide_t{ -z, x, -y } : effectSide_t{ z, -x, y };
+}
+
 constexpr bool EffectFrameDue( int state, int muzzleFlashTime, int nextEffect, int now ) {
 	// CG_FX observes the client delay before consuming a changed shot
 	// number. State 10 survives the server wrap check but is not a

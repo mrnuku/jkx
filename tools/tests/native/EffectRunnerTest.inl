@@ -1,6 +1,14 @@
 #include "src/game/jkx/mp/entity/EffectPresentation.h"
 
 namespace {
+// Default upward runners have opposite up axes in SP and MP even
+// though both start with the same forward direction.
+static_assert( jkx::EffectSide( 0, 0, 1, false ).x == 1 );
+static_assert( jkx::EffectSide( 0, 0, 1, true ).x == -1 );
+static_assert( jkx::EffectSide( 1, 0, 0, false ).y == -1 );
+static_assert( jkx::EffectSide( 1, 0, 0, true ).y == 1 );
+static_assert( jkx::EffectSide( 0, 1, 0, false ).z == 1 );
+static_assert( jkx::EffectSide( 0, 1, 0, true ).z == -1 );
 constexpr jkx::effectRunnerPolicy_t outcastRunner = jkx::EffectRunnerPolicy( jkx::gameVariant_t::JK2MP );
 constexpr jkx::effectRunnerPolicy_t academyRunner = jkx::EffectRunnerPolicy( jkx::gameVariant_t::JK3MP );
 static_assert( outcastRunner.link + outcastRunner.first == 400 && outcastRunner.delay == 400 &&

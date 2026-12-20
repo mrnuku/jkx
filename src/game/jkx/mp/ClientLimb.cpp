@@ -45,6 +45,8 @@ bool jkxClientLimb::Launch( idActor &actor, idRenderModel &model, int mask, join
 	const bool	   head	  = pivot == animator.GetJointHandle( "cranium" );
 	const float	   extent = academy ? 6.0f : 3.0f;
 	bounds				  = idBounds( idVec3( -extent, -extent, -3 ), idVec3( extent, extent, extent ) );
+	arena				  = actor.GetInstance( );
+	lastPosition		  = point;
 	worldOrigin = point;
 	worldAxis	= owner.axis;
 	idRandom  random( gameLocal.time ^ entityNumber );
@@ -57,7 +59,6 @@ bool jkxClientLimb::Launch( idActor &actor, idRenderModel &model, int mask, join
 	if ( academy ) {
 		part	 = jkx::LimbPhysicsJK3MP( head, waist );
 	} else {
-		lastPosition   = point;
 		trajectoryBase = point;
 		trajectoryTime = launchTime;
 		bounces		 = head ? 2 : 1;
@@ -123,7 +124,8 @@ void jkxClientLimb::RunObjectJK2( idClip &clip ) {
 	const int		frame = now - gameLocal.previousTime;
 	const idEntity *other =
 		hit.c.entityNum >= 0 && hit.c.entityNum < ENTITYNUM_NONE ? gameLocal.entities[ hit.c.entityNum ] : NULL;
-	if ( bounces && !( other && other->fl.takedamage ) ) {
+	const bool forceField = hit.c.material && ( hit.c.material->GetSurfaceFlags( ) & SURF_BOUNCE ) != 0;
+	if ( jkx::LimbReboundsJK2MP( bounces, other && other->fl.takedamage, forceField ) ) {
 		const int hitTime	 = gameLocal.previousTime + int( frame * hit.fraction );
 		idVec3	  velocity	 = worldVelocity;
 		velocity.z			 = jkx::LimbSpeedJK2MP( velocity.z, MS2SEC( hitTime - trajectoryTime ) );
@@ -192,15 +194,15 @@ void jkxClientLimb::RunExPhysJK3( idClip &clip ) {
 	}
 	nextStep = gameLocal.time + jkx::EX_PHYS_STEP_MSEC;
 	trace_t	   support;
-	const bool embedded = clip.TraceBounds( support, worldOrigin, worldOrigin, bounds, MASK_SOLID, NULL );
-	const bool grounded = embedded || clip.TraceBounds( support, worldOrigin, worldOrigin - idVec3( 0, 0, 0.1f ),
+	const bool embedded = clip.TraceBounds( support, lastPosition, lastPosition, bounds, MASK_SOLID, NULL );
+	const bool grounded = embedded || clip.TraceBounds( support, lastPosition, lastPosition - idVec3( 0, 0, 0.1f ),
 														bounds, MASK_SOLID, NULL );
 	gravityPull			= jkx::GravityJK3MP( gravityPull, grounded );
 	worldVelocity.z -= gravityPull;
 	if ( worldVelocity == vec3_origin ) {
 		return;
 	}
-	const idVec3 end = worldOrigin + worldVelocity * 0.1f;
+	const idVec3 end = lastPosition + worldVelocity * 0.1f;
 	worldVelocity *= 1.0f - part.mass;
 	if ( grounded && worldVelocity.LengthSqr( ) < 1.0f ) {
 		worldVelocity.Zero( );
@@ -211,20 +213,29 @@ void jkxClientLimb::RunExPhysJK3( idClip &clip ) {
 		return;
 	}
 	trace_t hit;
-	if ( clip.TraceBounds( hit, worldOrigin, end, bounds, MASK_SOLID, NULL ) ) {
+	if ( clip.TraceBounds( hit, lastPosition, end, bounds, MASK_SOLID, NULL ) ) {
 		jkx::ImpactJK3MP( part, hit.c.normal, worldVelocity, gravityPull );
 	}
-	worldOrigin = hit.endpos;
+	lastPosition = hit.endpos;
 }
 
 void jkxClientLimb::Think( ) {
 	// Native client sweeps leave no linked hull or impulses on server
 	// entities. Both LimbTouch callbacks are empty, and Outcast push
 	// triggers reject a mover without a client.
-	idClip *clip = gameLocal.GetEntityClipWorld( gameLocal.entities[ ENTITYNUM_CLIENT ] );
+	idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( !local || local->GetInstance( ) != arena ) {
+		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	idClip *clip = gameLocal.GetEntityClipWorld( local );
 	if ( clip && !settled ) {
 		if ( academy ) {
 			RunExPhysJK3( *clip );
+			const idVec3 delta	   = lastPosition - worldOrigin;
+			const float	 timeScale = cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( );
+			const float	 blend	   = jkx::LimbBlendJK3MP( delta.LengthSqr( ), timeScale );
+			worldOrigin			   = blend == 1.0f ? lastPosition : worldOrigin + delta * blend;
 		} else {
 			RunObjectJK2( *clip );
 		}
