@@ -187,6 +187,27 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(query.call_args.args[0][0]["line"], 99)
             self.assertEqual(status["test"][0]["status"], "extracted")
 
+    def test_seed_only_requested_ranges(self):
+        from unittest.mock import Mock
+        sm, index = Mock(), Mock()
+        key = ("src/file.cpp", 10, "Phase")
+        sm.resolve.return_value = key
+        index.ends = {key: 100}
+        sm.source_lines.return_value = [""] * 100
+        sm.block_range.side_effect = [(0, 91), (0, 91), (4, 8)]
+        targets = [dict(symbol="src/file.cpp:Phase") for _ in range(3)]
+        targets[2].update(first="if", last="}")
+        reg = {"responsibilities": [{"blockMap": [{"id": "test", "jkx": targets}]}]}
+        whole = dict(line=10, endLine=100, context=[], kind="Function", provisional=False)
+        branch = dict(whole, line=14, endLine=17, context=["Function"], kind="If")
+        with patch.object(blocks, "query", return_value=[[whole], [branch]]) as query:
+            blocks.seed(sm, reg, index)
+            root, nested = query.call_args.args[0]
+            self.assertIn({"kind": "Function", "line": 10}, root["anchors"])
+            self.assertEqual(nested["anchors"], [{"kind": "If", "line": 14}])
+            self.assertEqual([t["descriptor"] for t in targets], [whole, whole, branch])
+            self.assertIsNot(targets[0]["descriptor"], targets[1]["descriptor"])
+
     def test_whole_function_and_nested_queries(self):
         target = deepcopy(self.links["saber.bounce.sp.1"]["jkx"][0])
         target["symbol"] = "src/file.cpp:Phase"
