@@ -75,7 +75,11 @@ public:
 	void					SetClassicGrapple( const idVec3 &point );
 	void					ClearClassicGrapple( void );
 	bool					HasClassicGrapple( void ) const { return current.classicGrapple != 0; }
-	void					SetMovementType( const pmtype_t type );
+	void SetMovementType( const pmtype_t type );
+
+	int GetMovementType( ) const {
+		return current.movementType;
+	}
 	void					SetPlayerInput( const usercmd_t &cmd, const idAngles &newViewAngles );
 	void SetKnockBack( const int knockBackTime, bool replaceTimer = false );
 	// Isolated diagnostic replay: replace inherited movement timers exactly.

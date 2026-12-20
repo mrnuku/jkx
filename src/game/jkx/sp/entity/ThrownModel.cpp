@@ -1,6 +1,7 @@
 #include "../../../Game_local.h"
 #include "../../ai/NPC.h"
 #include "../../entity/ObjectMotion.h"
+#include "../../entity/Push.h"
 #include "../../weapon/SaberBlade.h"
 #include "../../jk3sp/entity/ModelThrow.h"
 #include "BreakableModel.h"
@@ -148,7 +149,9 @@ void jkxThrownModel::Settle( const idVec3 &normal ) {
 
 void jkxThrownModel::Think( ) {
 	impactNormal.Zero( );
+	const idVec3 oldOrigin = physicsObj.GetOrigin( );
 	idMoveable::Think( );
+	jkxPush::MoverTouchPushTriggers( *this, oldOrigin );
 	if ( impactNormal == vec3_origin || spawnArgs.GetBool( "broken" ) ) {
 		return;
 	}
