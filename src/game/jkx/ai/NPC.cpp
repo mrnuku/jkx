@@ -5,6 +5,7 @@
 #include "../movement/HullClearance.h"
 #include "../entity/BinaryMover.h"
 #include "../entity/TargetActions.h"
+#include "../sp/Inventory.h"
 #include "../sp/Look.h"
 #include "../weapon/ArsenalPickupPolicy.h"
 #include "../entity/PeriodicMover.h"
@@ -4533,7 +4534,12 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 		return false;
 	}
 	const int amount = item.spawnArgs.GetInt( "inv_health" );
-	if ( amount > 0 ) {
+	const char *key	   = jkx::SecurityKeyName( item.spawnArgs );
+	if ( *key && !item.spawnArgs.FindKey( "corpse_key" ) ) {
+		// Pickup_Holdable consumes the loose item and fires its targets
+		// even when all five security key slots are occupied.
+		jkx::SecurityKeyGive( *this, key );
+	} else if ( amount > 0 ) {
 		const int  maximum = spawnArgs.GetInt( "health" );
 		const bool rage	   = gameLocal.time < spawnArgs.GetInt( "force_rage_until" );
 		if ( !jkx::LookAtHealth( academy, rage, health, maximum ) ) {

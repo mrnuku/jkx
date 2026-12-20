@@ -4379,3 +4379,9 @@ The hull loses steering, spins and receives a ten-second destruction deadline su
 ItemMotionTest covers speed, control loss, held and thrown boundaries, boost angle and removal deadlines. Pending checks include impact before timeout, reload in flight and visual surface separation. NPC forced rolls, the matrix camera request and the Rancor-held limb exception still need their respective animation, camera and victim owners.
 
 The Release game module and native saber sweep and combat policy fixtures passed with this change. Fresh resolver diagnostics reported no errors in Mount, SeveredLimb, SaberMoveController, Player or the two fixture translation units. These checks do not qualify a live crash or mid-flight reload.
+
+### W8 Campaign NPC security keys
+
+Both Raven campaigns and OpenJK g_items.cpp Pickup_Holdable consume a loose security key after pickup eligibility even when INV_SecurityKeyGive cannot find a free slot. Keep the existing target_give team, goal and class gates. NPC pickup and the script SET_SECURITY_KEY event share SecurityKeyGive. The first empty security_key_message slot receives the 24-byte bounded identity, including duplicates. The panel needs only one matching entry. Player inventory and the separate corpse-key transfer keep their existing storage.
+
+CampaignInventoryTest checks holes, duplicates, last slot and exhaustion. Check pickup targets and single removal at a security panel across save and restore with a synthetic target_give chain. No stock chain was found. Generic NPC shield absorption, reserves, other holdables and saber equip still need inventory consumers, so both outcomes remain partial.

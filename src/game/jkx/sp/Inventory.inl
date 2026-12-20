@@ -30,6 +30,31 @@ void SetKeyIdentity( idDict &item, const char *name, bool goodie ) {
 	item.SetBool( "inv_carry", true );
 }
 
+bool SecurityKeyGive( idActor &actor, const char *name ) {
+	if ( !name || !*name ) {
+		return false;
+	}
+	if ( actor.IsType( idPlayer::Type ) ) {
+		idDict item;
+		SetKeyIdentity( item, name, false );
+		return static_cast<idPlayer &>( actor ).GiveInventoryItem( &item );
+	}
+	// INV_SecurityKeyGive fills the first hole, even for another copy of
+	// a key the actor already has. Panels take just one matching slot.
+	const char *messages[ MAX_SECURITY_KEYS ];
+	for ( int i = 0; i < MAX_SECURITY_KEYS; ++i ) {
+		messages[ i ] = actor.spawnArgs.GetString( va( "security_key_message%d", i ) );
+	}
+	const int slot = FreeSecurityKeySlot( messages );
+	if ( slot < 0 ) {
+		return false;
+	}
+	char message[ SECURITY_KEY_BYTES ];
+	idStr::Copynz( message, name, sizeof( message ) );
+	actor.spawnArgs.Set( va( "security_key_message%d", slot ), message );
+	return true;
+}
+
 static int SecurityKeyCount( const idPlayer &player ) {
 	int count = 0;
 	for ( int i = 0; i < player.inventory.items.Num( ); ++i ) {

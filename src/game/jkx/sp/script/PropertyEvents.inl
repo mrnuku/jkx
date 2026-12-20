@@ -82,21 +82,7 @@ void idEntity::Event_SecurityKey( const char *message ) {
 		jkx::SecurityKeyTake( *static_cast<idActor *>( this ), spawnArgs.GetString( "message" ) );
 		return;
 	}
-	if ( IsType( idPlayer::Type ) ) {
-		idDict item;
-		jkx::SetKeyIdentity( item, message, false );
-		static_cast<idPlayer *>( this )->GiveInventoryItem( &item );
-		return;
-	}
-	for ( int i = 0; i < jkx::MAX_SECURITY_KEYS; ++i ) {
-		const idStr slot = va( "security_key_message%d", i );
-		if ( !*spawnArgs.GetString( slot ) ) {
-			char name[ jkx::SECURITY_KEY_BYTES ];
-			idStr::Copynz( name, message, sizeof( name ) );
-			spawnArgs.Set( slot, name );
-			return;
-		}
-	}
+	jkx::SecurityKeyGive( *static_cast<idActor *>( this ), message );
 }
 
 void idEntity::Event_Objective( const char *id, int action ) {
