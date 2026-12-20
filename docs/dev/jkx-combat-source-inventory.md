@@ -685,3 +685,9 @@ All four variants used the staged runtime, isolated profiles, muted 720p windows
 | MP eligibility, JK2MP | Two clients, identical Pit saber contact setup, protection off and extended to 60 seconds | Unprotected health went 100 → 40 → −20. With protection, three 60 point strikes and two idle contacts left both views of the target at 100. |
 
 Reproduce with tools/tests/jkx_campaign_damage.py and tools/tests/jkx_mp_prediction.py using two clients and --contact, then repeat with --protected-contact or --academy-contact. The listen-server joint test uses world damage so it cannot establish the Academy player-versus-player regional multiplier. Its numeric decisions, team policy, droid exceptions and Rage survival have fixture coverage. Companion reactions, the independent saber contest, class grants and region-driven Outcast MP death presentation have no fresh live evidence here.
+
+### Reaction and death review
+
+The four variants enter C3 at the damage transaction documented above. In both campaigns G_CheckKnockdown consumes the explosive hit and G_CheckLedgeDive uses different ranges for saber push and lethal velocity. In MP the command path also owns knockdown. Native projectile, hitscan and radius impulses must be checked before supplying velocity from damage.
+
+For C4 compare PlayerPain and G_PickPainAnim separately from CG_PainEvent. For C5 follow player_die through G_PickDeathAnim, G_Dismember, CG_Limb and the living player restoration path. Keep death drops, corpse recycling, score and environmental damage with their own register IDs. A native ragdoll alone does not establish a match for the Academy effector callbacks.

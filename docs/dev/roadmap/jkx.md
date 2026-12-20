@@ -313,6 +313,16 @@ Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap/)
 
 ### Implementation checkpoints
 
+#### C3–C5 combat scope at `70b9db875`
+
+The [reaction and death review](../jkx-combat-source-inventory.md#reaction-and-death-review) starts with 35 applicable outcomes across ten responsibilities. Two have implementations, 26 are partial and seven are missing. Count pose and flight separately for each detach path.
+
+| Batch | Combat responsibilities | Acceptance |
+|---|---|---|
+| C3 | damage-impulse, knockdown-entry, ledge-dive | One push per hit, valid control lock, fall eligibility and supported landing traces |
+| C4 | pain, npc-pain-pose | Separate campaign wound reactions from replicated pain events. Verify timing and regional poses. |
+| C5 | death, death-pose, detach, reattach, ragdoll-response | Preserve the lethal contact and interrupted action, clean up once, check body substitution, physics and restoration on the next life. |
+
 #### C0–C2 combat scope at `52c844f67`
 
 Start from [the four damage paths](../jkx-combat-source-inventory.md#combat-entry-points). Six responsibilities cover 15 applicable outcomes, five implemented, eight partial and two missing at intake.
