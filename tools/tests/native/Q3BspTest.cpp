@@ -709,7 +709,12 @@ static void TestEntities( ) {
 		"{ classname target_counter targetname gates target finish target2 retry count 3 bounceCount -1 }\n"
 		"{ classname target_random target winners }\n{ classname target_give target kit }\n"
 		"{ classname target_print message @START wait 700 }\n{ classname func_timer spawnflags 1 }\n"
-		"{ classname trigger_always target start }\n";
+		"{ classname trigger_always target start }\n"
+		"{ classname trigger_entdist target near target2 far ownername pivot NPC_target \"jan rosh\" distance 64 "
+		"spawnflags 3 }\n"
+		"{ classname trigger_visible target seen random 42 FOV 30 radius 256 spawnflags 128 }\n"
+		"{ classname target_change_parm targetname edit parm1 +2 parm16 \"patrol end\" }\n"
+		"{ classname target_escapetrig escapetime 7500 }\n";
 	idList<unsigned char> mixedBytes = EntityFixture( mixed, sizeof( mixed ) );
 	bspView_t			  mixedBsp;
 	entityView_t		  mixedEntities;
@@ -804,6 +809,19 @@ static void TestEntities( ) {
 		   "Only target_give items suppress respawn" );
 	const char *const maps[] = { outcastEntry, academyEntry, arenaText, academyText };
 	for ( const char *map : maps ) {
+		const bool campaign = map == outcastEntry || map == academyEntry;
+		Check( !strstr( map, "target_escapetrig" ) &&
+				   ( strstr( map, "\"classname\" \"campaign_trigger\"" ) != NULL ) == campaign &&
+				   ( strstr( map, "\"source_classname\" \"target_change_parm\"" ) != NULL ) == campaign,
+			   "Campaign triggers or codemp GT_SINGLE_PLAYER escaped into an unsupported mode" );
+		if ( campaign ) {
+			Check( strstr( map, "\"source_target2\" \"far\"" ) && strstr( map, "\"ownername\" \"pivot\"" ) &&
+					   strstr( map, "\"NPC_target\" \"jan rosh\"" ) && strstr( map, "\"distance\" \"64\"" ) &&
+					   strstr( map, "\"source_spawnflags\" \"128\"" ) && strstr( map, "\"FOV\" \"30\"" ) &&
+					   strstr( map, "\"radius\" \"256\"" ) && strstr( map, "\"source_parm1\" \"+2\"" ) &&
+					   strstr( map, "\"source_parm16\" \"patrol end\"" ) && !strstr( map, "\"source_parm2\"" ),
+				   "Distance routing, sight aliases or sparse script parameter edits lost" );
+		}
 		Check( strstr( map, "\"world_target\"\n\"name\" \"q3_relay_12\"" ) &&
 				   strstr( map, "\"source_spawnflags\" \"1\"\n\"wait\" \"0\"\n\"random\" \"0.125\"" ) &&
 				   strstr( map, "\"message\" \"@START\"\n\"wait\" \"700\"" ) &&
