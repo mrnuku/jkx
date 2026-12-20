@@ -16,3 +16,13 @@ static_assert( CheckNavigationRelocation( jkx::gameVariant_t::JK2SP ) );
 static_assert( CheckNavigationRelocation( jkx::gameVariant_t::JK2MP ) );
 static_assert( CheckNavigationRelocation( jkx::gameVariant_t::JK3SP ) );
 static_assert( CheckNavigationRelocation( jkx::gameVariant_t::JK3MP ) );
+
+static_assert( jkx::WaypointRecoveryJK3( 2000, false, 0, true, true, false ) == jkx::waypointRecovery_t::NONE );
+static_assert( jkx::WaypointRecoveryJK3( 8000, false, 0, true, true, false ) == jkx::waypointRecovery_t::GOAL );
+static_assert( jkx::WaypointRecoveryJK3( 8001, true, 22500, true, true, false ) == jkx::waypointRecovery_t::GOAL );
+static_assert( jkx::WaypointRecoveryJK3( 8001, true, 22501, true, true, false ) == jkx::waypointRecovery_t::PREVIOUS );
+static_assert( jkx::WaypointRecoveryJK3( 15000, false, 0, true, true, false ) == jkx::waypointRecovery_t::PREVIOUS );
+static_assert( jkx::WaypointRecoveryJK3( 15001, false, 0, true, true, true ) == jkx::waypointRecovery_t::PREVIOUS );
+static_assert( jkx::WaypointRecoveryJK3( 15001, false, 0, true, false, false ) == jkx::waypointRecovery_t::PREVIOUS );
+static_assert( jkx::WaypointRecoveryJK3( 15001, false, 0, false, true, false ) == jkx::waypointRecovery_t::GOAL );
+static_assert( jkx::WaypointRecoveryJK3( 15001, false, 0, true, true, false ) == jkx::waypointRecovery_t::TELEPORT );

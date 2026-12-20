@@ -1,6 +1,16 @@
 #pragma once
 
 namespace jkx {
+// Raven marks both directions of an edge as flying when either endpoint
+// floats. A targetJump on that link adds a second independent restriction.
+constexpr bool WaypointEdgeAllowedJK3( bool fromAir, bool toAir, bool jump, bool canFly, bool canJump ) {
+	return ( !( fromAir || toAir ) || canFly ) && ( !jump || canJump );
+}
+
+constexpr bool KeepWaypointJetJK3( bool grounded, float groundFraction ) {
+	return !grounded && groundFraction > 0.9f;
+}
+
 constexpr bool AutoConnectJK3( float heightDelta, float distance, bool nonWaypoint, int &nonWaypointCount ) {
 	if ( heightDelta < -60.0f || heightDelta > 60.0f || distance > 500.0f ) {
 		return false;

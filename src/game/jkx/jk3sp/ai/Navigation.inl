@@ -7,6 +7,10 @@ void jkxNPC::ClearPathAfterRelocation( ) {
 	}
 	// G_SetOrigin forgets the actor's current and previous waypoints and
 	// NAV::ClearPath drops the route, not the NPC's goal or script task.
+	spawnArgs.Delete( "navWaypoint" );
+	spawnArgs.Delete( "navLastWaypoint" );
+	spawnArgs.Delete( "navWaypointTime" );
+	spawnArgs.Delete( "navBlockedSince" );
 	cachedAreaTime		= -1;
 	cachedMovePathTime	= -1;
 	move.myPos			= physicsObj.GetOrigin( );
@@ -24,6 +28,92 @@ void jkxNPC::ClearPathAfterRelocation( ) {
 	move.stallProgressOrigin = move.myPos;
 	move.stallTime			 = 0;
 	move.stallStage			 = 0;
+}
+
+// G_CheckInSolidTeleport tests startsolid/allsolid only. A floor touched
+// during the downward sweep is allowed, unlike a failed spawn-floor check.
+static bool CheckInSolidTeleportJK3( jkxNPC &actor, const idVec3 &point ) {
+	const idPhysics *physics = actor.GetPhysics( );
+	idBounds		 hull	 = physics->GetBounds( );
+	hull[ 0 ].z				 = 0;
+	hull[ 1 ].z -= 24.0f;
+	if ( hull[ 1 ].z <= 0 ) {
+		return true;
+	}
+	trace_t trace;
+	return gameLocal.TraceBounds( &actor, trace, point, point, hull, physics->GetClipMask( ), &actor );
+}
+
+void jkxNPC::UpdateBlockedNavigationJK3( ) {
+	const bool canFly  = CanFlyEdgeJK3( );
+	const bool pending = aifl.scripted && move.moveCommand == MOVE_NONE && move.moveStatus == MOVE_STATUS_WAITING &&
+						 move.goalEntity && spawnArgs.GetBool( "navgoal_combat" );
+	const bool walking = move.fl.moving && move.moveCommand >= NUM_NONMOVING_COMMANDS &&
+						 move.moveCommand != MOVE_RV_PLAYBACK && move.moveCommand != MOVE_SLIDE_TO_POSITION;
+	if ( ( !walking && !pending ) || aifl.dead || health <= 0 || move.fl.disabled || IsHidden( ) || IsFrozenSolid( ) ||
+		 ( !canFly && !CanJumpEdgeJK3( ) ) || spawnArgs.FindKey( "waypointJumpTime" ) ||
+		 spawnArgs.FindKey( "waypointJumpBackup" ) ) {
+		spawnArgs.Delete( "navBlockedSince" );
+		return;
+	}
+
+	// NAV::GetNearestNode retains the last valid handle before refreshing
+	// the actor's current one. AAS area IDs and an enemy's last known
+	// position are never recovery destinations.
+	const int	 now	 = gameLocal.time;
+	const idVec3 feet	 = physicsObj.GetOrigin( );
+	int			 current = spawnArgs.GetInt( "navWaypoint", "-1" );
+	if ( now > spawnArgs.GetInt( "navWaypointTime", "-1" ) ) {
+		if ( jkx::NodeIndexJK3( current ) >= 0 ) {
+			spawnArgs.SetInt( "navLastWaypoint", current );
+		}
+		current = jkx::NearestWaypointJK3( *this, current, feet, canFly );
+		spawnArgs.SetInt( "navWaypoint", current );
+		spawnArgs.SetInt( "navWaypointTime", now + 1000 );
+	}
+	if ( !pending && !move.fl.blocked && !move.fl.goalUnreachable && move.blockTime <= now ) {
+		spawnArgs.Delete( "navBlockedSince" );
+		return;
+	}
+	if ( !spawnArgs.FindKey( "navBlockedSince" ) ) {
+		spawnArgs.SetInt( "navBlockedSince", now );
+		return;
+	}
+	const int elapsed = now - spawnArgs.GetInt( "navBlockedSince" );
+	if ( elapsed <= 2000 ) {
+		return;
+	}
+	const int	 node	  = jkx::NodeIndexJK3( current );
+	const int	 previous = jkx::NodeIndexJK3( spawnArgs.GetInt( "navLastWaypoint", "-1" ) );
+	const idVec3 origin	  = feet + idVec3( 0, 0, 24 );
+	const float	 distance = node < 0 ? 0.0f : ( jkx::wayNodes[ node ].point - origin ).LengthSqr( );
+	bool		 hidden	  = false;
+	bool		 solid	  = false;
+	if ( elapsed > 15000 && previous >= 0 && ( node < 0 || distance > Square( 150.0f ) ) ) {
+		idPlayer *player = gameLocal.GetLocalPlayer( );
+		if ( player ) {
+			const idVec3	  point = jkx::wayNodes[ previous ].point;
+			const pvsHandle_t pvs	= gameLocal.pvs.SetupCurrentPVS( player->GetPhysics( )->GetOrigin( ) );
+			hidden = !gameLocal.pvs.InCurrentPVS( pvs, point ) && !gameLocal.pvs.InCurrentPVS( pvs, origin );
+			gameLocal.pvs.FreeCurrentPVS( pvs );
+			solid = hidden && CheckInSolidTeleportJK3( *this, point );
+		}
+	}
+	const jkx::waypointRecovery_t recovery =
+		jkx::WaypointRecoveryJK3( elapsed, node >= 0, distance, previous >= 0, hidden, solid );
+	if ( recovery == jkx::waypointRecovery_t::TELEPORT ) {
+		SetOrigin( jkx::wayNodes[ previous ].point - idVec3( 0, 0, 24 ) );
+		ClearPathAfterRelocation( );
+		jkx::PlayForceCue( *this, "snd_jump" );
+		return;
+	}
+	// Only waypoint orders and flee own the native jump/back-up lifecycle.
+	// Completing an unrelated scripted move here would release its waiting task.
+	if ( !aifl.scripted && ( spawnArgs.FindKey( "searchHome" ) || FleeingJK3( ) ) ) {
+		const idVec3 target =
+			recovery == jkx::waypointRecovery_t::GOAL ? move.moveDest : jkx::wayNodes[ previous ].feet;
+		TryJumpEdgeJK3( target );
+	}
 }
 
 // NAV::SafePathExists compares squared distance along the selected route.
