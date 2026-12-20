@@ -3509,7 +3509,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			WorldTargetClass( entities, index, false, false ) != NULL ||
 			( classname &&
 			  ( entities.Equal( *classname, "shooter_plasma" ) || entities.Equal( *classname, "emplaced_gun" ) ||
-				entities.Equal( *classname, "target_push" ) || entities.Equal( *classname, "trigger_hurt" ) ) );
+				entities.Equal( *classname, "target_push" ) || entities.Equal( *classname, "trigger_hurt" ) ||
+				( entities.Equal( *classname, "target_speaker" ) && entities.Find( index, "usescript" ) ) ) );
 		if ( worldTarget && !entities.Find( index, "usescript" ) ) {
 			continue;
 		}
@@ -10782,7 +10783,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			  ( !multiplayer &&
 				( entities.Equal( *type, "shooter_plasma" ) || entities.Equal( *type, "emplaced_gun" ) ||
 				  entities.Equal( *type, "emplaced_eweb" ) || entities.Equal( *type, "target_push" ) ||
-				  entities.Equal( *type, "trigger_hurt" ) ) ) );
+				  entities.Equal( *type, "trigger_hurt" ) || entities.Equal( *type, "target_speaker" ) ) ) );
 		if ( worldTarget && ( multiplayer || !entities.Find( i, "usescript" ) ) ) {
 			continue;
 		}

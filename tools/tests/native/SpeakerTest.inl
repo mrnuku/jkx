@@ -1,0 +1,17 @@
+#include "src/game/jkx/entity/SpeakerPolicy.h"
+
+static_assert( jkx::SpeakerAction( false, 1 ) == jkx::speakerAction_t::Loop );
+static_assert( jkx::SpeakerAction( false, 10 ) == jkx::speakerAction_t::ActorLoop );
+static_assert( jkx::SpeakerAction( true, 10 ) == jkx::speakerAction_t::Loop );
+static_assert( jkx::SpeakerAction( true, 12 ) == jkx::speakerAction_t::Actor );
+static_assert( jkx::SpeakerAction( true, 4 ) == jkx::speakerAction_t::Global );
+static_assert( jkx::SpeakerAction( false, 0 ) == jkx::speakerAction_t::Local );
+static_assert( jkx::SpeakerReady( true, 100, 200 ) && !jkx::SpeakerReady( false, 100, 200 ) );
+static_assert( jkx::SpeakerReady( false, 200, 200 ) && jkx::SpeakerDeadline( 500, 0.125f ) == 625 );
+static_assert( jkx::SpeakerTenths( 0.09f ) == 0 && jkx::SpeakerTenths( 0.1f ) == 1 );
+static_assert( jkx::SpeakerRepeatTime( 1100, 0.29f, 0.59f, 0.5f ) == 1550 );
+static_assert( jkx::SpeakerRepeatTime( 1100, 0.29f, 0.59f, -0.5f ) == 1050 );
+// A negative 8 +/- 10 interval makes the next frame eligible immediately.
+static_assert( jkx::SpeakerRepeatTime( 3000, 8, 10, -1.0f ) == 1000 );
+static_assert( jkx::SpeakerRepeatTime( 3000, 8, 10, 0.0f ) == 11000 );
+static_assert( jkx::SpeakerRepeatTime( 3000, 8, 10, 1.0f ) == 21000 );

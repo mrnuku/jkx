@@ -1873,6 +1873,66 @@ static bool WriteNavigationPoints( mapWriter_t &out, const mapSettings_t &settin
 	return true;
 }
 
+static bool WriteSpeaker( mapWriter_t &out, const mapSettings_t &settings, int i ) {
+	const entityView_t &entities = *settings.entities;
+	for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
+		const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
+		if ( runner.sourceEntity == i && runner.cockpitSound[ 0 ] ) {
+			return true;
+		}
+	}
+	float origin[ 3 ] = { };
+	bool  found;
+	int	  flags;
+	if ( !entities.Vector( i, "origin", origin, found ) || !ShooterFlags( entities, i, flags ) ) {
+		return false;
+	}
+	float count = 0;
+	if ( !settings.multiplayerArena && !entities.Scalar( i, "sounds", count, found ) ) {
+		return false;
+	}
+	const bool numbered = count > 0;
+	int		   samples	= 0;
+	for ( int j = 0; settings.volumeCues && j < settings.volumeCues->Num( ); ++j ) {
+		const mapVolumeCue_t &cue = ( *settings.volumeCues )[ j ];
+		if ( cue.sourceEntity != i || idStr::Icmp( cue.key, "snd_noise" ) ) {
+			continue;
+		}
+		if ( !samples ) {
+			out.Text( "{\n\"classname\" \"target_speaker\"\n\"name\" \"q3_noise_" );
+			out.Integer( i );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( i );
+			out.Text( "\"\n\"source_classname\" \"target_speaker\"\n" );
+			out.VectorKey( "origin", origin );
+			if ( !WriteTargetString( out, entities, i, "targetname", "source_targetname" ) ||
+				 !WriteTargetString( out, entities, i, "script_targetname", "source_script_targetname" ) ||
+				 !WriteTargetString( out, entities, i, "spawnflags", "spawnflags" ) ||
+				 !WriteTargetString( out, entities, i, "wait", "wait" ) ||
+				 !WriteTargetString( out, entities, i, "random", "random" ) ||
+				 !WriteWorldUseCallback( out, settings, i ) ||
+				 ( !settings.multiplayerArena && !out.SkillExclusions( flags >> 8 ) ) ) {
+				return false;
+			}
+		}
+		++samples;
+		out.Text( "\"snd_noise" );
+		if ( numbered ) {
+			out.Integer( samples );
+		}
+		out.Text( "\" \"" );
+		out.Text( cue.shader );
+		out.Text( "\"\n" );
+	}
+	if ( samples ) {
+		if ( numbered && !WriteTargetString( out, entities, i, "sounds", "sounds" ) ) {
+			return false;
+		}
+		out.Text( "}\n" );
+	}
+	return true;
+}
+
 static bool WriteScreenShake( mapWriter_t &out, const entityView_t &entities, int i ) {
 	float origin[ 3 ] = { };
 	bool  found;
@@ -1910,8 +1970,14 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 		return false;
 	}
 	for ( int i = 1; i < entities.Count( ); ++i ) {
+		const entityString_t *target = entities.Find( i, "classname" );
+		if ( target && entities.Equal( *target, "target_speaker" ) ) {
+			if ( !WriteSpeaker( out, settings, i ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( settings.multiplayerArena && settings.academyScene ) {
-			const entityString_t *target = entities.Find( i, "classname" );
 			if ( target && entities.Equal( *target, "target_screenshake" ) ) {
 				if ( !WriteScreenShake( out, entities, i ) ) {
 					return false;
