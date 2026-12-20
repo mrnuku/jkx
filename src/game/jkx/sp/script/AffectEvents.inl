@@ -72,6 +72,44 @@ void idEntity::Event_MatchAnimBoth( const char *clip ) {
 	idThread::ReturnInt( idStr::Icmp( lower, clip ) == 0 ? 1 : 0 );
 }
 
+static bool LocationContact( const idDict &args, const idBounds &bounds ) {
+	idVec3	  minimum;
+	idVec3	  maximum;
+	const int count = args.GetInt( "location_brushes" );
+	if ( !count ) {
+		return args.GetVector( "location_min", NULL, minimum ) && args.GetVector( "location_max", NULL, maximum ) &&
+			   bounds.IntersectsBounds( idBounds( minimum, maximum ) );
+	}
+	for ( int i = 0; i < count && i < args.GetNumKeyVals( ); ++i ) {
+		if ( !args.GetVector( va( "location_%d_min", i ), NULL, minimum ) ||
+			 !args.GetVector( va( "location_%d_max", i ), NULL, maximum ) ||
+			 !bounds.IntersectsBounds( idBounds( minimum, maximum ) ) ) {
+			continue;
+		}
+		// CM_TestBoxInBrush already accounted for six axial sides above.
+		// Reject this brush only if the entire actor lies beyond another face.
+		const int planes = args.GetInt( va( "location_%d_planes", i ), "-1" );
+		int		  side	 = 0;
+		for ( ; side < planes; ++side ) {
+			idVec4 plane;
+			if ( !args.GetVec4( va( "location_%d_plane_%d", i, side ), NULL, plane ) ) {
+				break;
+			}
+			idVec3 corner;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				corner[ axis ] = bounds[ plane[ axis ] < 0 ? 1 : 0 ][ axis ];
+			}
+			if ( corner * plane.ToVec3( ) > plane.w ) {
+				break;
+			}
+		}
+		if ( side == planes ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void idEntity::Event_GetLocation( ) {
 	if ( gameLocal.world != NULL && !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
 		const idBounds bounds = GetPhysics( )->GetAbsBounds( );
@@ -81,11 +119,7 @@ void idEntity::Event_GetLocation( ) {
 				continue;
 			}
 			const char *location = marker->spawnArgs.GetString( "location" );
-			idVec3		minimum;
-			idVec3		maximum;
-			if ( location[ 0 ] != '\0' && marker->spawnArgs.GetVector( "location_min", NULL, minimum ) &&
-				 marker->spawnArgs.GetVector( "location_max", NULL, maximum ) &&
-				 bounds.IntersectsBounds( idBounds( minimum, maximum ) ) ) {
+			if ( location[ 0 ] && LocationContact( marker->spawnArgs, bounds ) ) {
 				idThread::ReturnString( location );
 				return;
 			}

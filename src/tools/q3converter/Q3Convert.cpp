@@ -3342,6 +3342,24 @@ static bool BindMaglock( const entityView_t &entities, mapScriptRunner_t &lock, 
 	return CollectCampaignSound( sample, 0, ICARUS_SOUND_DEFAULT, lock.breakableSound, &sounds );
 }
 
+static void ReadCampaignLocation( const bspView_t &bsp, const entityView_t &entities, int index,
+								  campaignRunners_t &campaign ) {
+	mapScriptRunner_t marker = { };
+	marker.sourceEntity		 = index;
+	bool	   found;
+	char	   modelName[ 32 ];
+	bspModel_t model;
+	if ( !RunnerText( entities, index, "message", marker.locationName, sizeof( marker.locationName ) ) ||
+		 !marker.locationName[ 0 ] || !entities.Vector( index, "origin", marker.origin, found ) ||
+		 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
+		 !ModelIndex( modelName + 1, bsp.RecordCount( LUMP_MODELS ), marker.locationModel ) ||
+		 marker.locationModel == 0 || !bsp.ReadModel( marker.locationModel, model ) || model.brushCount < 1 ) {
+		common->Warning( "jkxQ3Convert: deferred location %d (requires a name and a brush model)", index );
+		return;
+	}
+	campaign.entries.Append( marker );
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -3911,6 +3929,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 							 index );
 			return false;
 		}
+		if ( location ) {
+			ReadCampaignLocation( bsp, entities, index, runners );
+			continue;
+		}
 		mapScriptRunner_t runner = { };
 		runner.sourceEntity		 = index;
 		const bool npcSource =
@@ -3961,47 +3983,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			runner.wait			   = 0;
 			runner.delay		   = 0;
 			flags				   = float( runner.actorSpawnFlags & ~2048 );
-		}
-		if ( location ) {
-			char	   modelName[ 32 ];
-			int		   modelIndex;
-			bspModel_t model;
-			bspBrush_t brush;
-			if ( !RunnerText( entities, index, "message", runner.locationName, sizeof( runner.locationName ) ) ||
-				 runner.locationName[ 0 ] == '\0' ||
-				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
-				 !ModelIndex( modelName + 1, bsp.RecordCount( LUMP_MODELS ), modelIndex ) || modelIndex == 0 ||
-				 !bsp.ReadModel( modelIndex, model ) || model.brushCount != 1 ||
-				 !bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 6 ) {
-				common->Warning( "jkxQ3Convert: deferred location %d (requires one rectangular brush and a name)",
-								 index );
-				continue;
-			}
-			bool rectangular = true;
-			for ( int sideIndex = 0; sideIndex < 6 && rectangular; ++sideIndex ) {
-				bspBrushSide_t side;
-				bspPlane_t	   plane;
-				const int	   axis	 = sideIndex / 2;
-				const int	   bound = sideIndex % 2;
-				const float	   sign	 = bound == 0 ? -1.0f : 1.0f;
-				if ( !bsp.ReadBrushSide( brush.firstSide + sideIndex, side ) || !bsp.ReadPlane( side.plane, plane ) ) {
-					rectangular = false;
-					break;
-				}
-				for ( int component = 0; component < 3; ++component ) {
-					rectangular &= plane.normal[ component ] == ( component == axis ? sign : 0.0f );
-				}
-				runner.locationBounds[ bound ][ axis ] = sign * plane.distance + runner.origin[ axis ];
-				if ( bound == 1 && runner.locationBounds[ 0 ][ axis ] >= runner.locationBounds[ 1 ][ axis ] ) {
-					rectangular = false;
-				}
-			}
-			if ( rectangular ) {
-				runners.entries.Append( runner );
-			} else {
-				common->Warning( "jkxQ3Convert: deferred nonrectangular location %d", index );
-			}
-			continue;
 		}
 		if ( securityCamera ) {
 			if ( !haveSecurityBundle ) {
@@ -10887,6 +10868,13 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		}
 		// WriteWorldTargets owns scripted ships. Keep static displays in the scenery pass.
 		if ( !multiplayer && FlybyKind( entities, i, true ) != FLYBY_NONE ) {
+			continue;
+		}
+		if ( !multiplayer && entities.Equal( *type, "trigger_location" ) ) {
+			if ( campaign.entries.Num( ) >= 4096 ) {
+				return false;
+			}
+			ReadCampaignLocation( bsp, entities, i, campaign );
 			continue;
 		}
 		if ( entities.Equal( *type, "point_combat" ) ) {

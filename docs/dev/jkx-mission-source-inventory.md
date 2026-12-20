@@ -2764,7 +2764,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review mission-location
 
-- **JK2SP, JK3SP** · Read the current scripted location · partial · `src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_GetLocation` · `mission.location.sp.review1`. GET SET_LOCATION comparisons call Event_GetLocation, which intersects actor bounds with location_min and location_max and returns the first matching marker. Empty results become an empty string instead of a failed query, and only literal comparisons are translated. [Prior evidence](#reverse-mission-location)
+- **JK2SP, JK3SP** · Read the current scripted location · partial · `src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_GetLocation` · `mission.location.sp.review1`. [Campaign location volumes](jkx-world-source-inventory.md#w8-campaign-location-volumes) now support first-contact queries on boxes, additional brush planes and unions in both SP titles. Empty results become an empty string instead of a failed query, and only literal comparisons are translated. [Prior evidence](#reverse-mission-location)
 
 ### Review mission-loop-sound
 
