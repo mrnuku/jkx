@@ -1,3 +1,5 @@
+#include "../Spawn.h"
+
 void idEntity::Event_SetActorUnsupported( const char *field, float value ) {
 	// Q3_SetPlayerUsable applies to arbitrary receivers, including useable brushes.
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET &&
@@ -182,7 +184,7 @@ void idEntity::Event_SetScriptInvisible( float invisible ) {
 
 // Both SP versions of SpotWouldTelefrag2 compare the mover's requested
 // contents with every overlapping entity, including non-client solids.
-static bool SpotWouldTelefrag2( idEntity &mover, const idVec3 &dest, int contents ) {
+bool jkx::SpotWouldTelefrag2( idEntity &mover, const idVec3 &dest, int contents ) {
 	if ( !contents ) {
 		return false;
 	}
@@ -211,7 +213,7 @@ void idEntity::Event_TryTeleport( const idVec3 &origin ) {
 	if ( IsType( idActor::Type ) ) {
 		dest.z -= 24.0f;
 	}
-	if ( SpotWouldTelefrag2( *this, dest, physics->GetContents( ) ) ) {
+	if ( jkx::SpotWouldTelefrag2( *this, dest, physics->GetContents( ) ) ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
@@ -226,7 +228,7 @@ static int TrySolid( idEntity &owner, bool retry ) {
 	if ( !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !physics ) {
 		return -1;
 	}
-	if ( SpotWouldTelefrag2( owner, physics->GetOrigin( ), CONTENTS_BODY ) ) {
+	if ( jkx::SpotWouldTelefrag2( owner, physics->GetOrigin( ), CONTENTS_BODY ) ) {
 		return 0;
 	}
 	physics->SetContents( CONTENTS_BODY );

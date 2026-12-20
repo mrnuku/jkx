@@ -8,6 +8,8 @@
 
 #include "Game_local.h"
 #include "jkx/jk3sp/Character.h"
+#include "jkx/entity/Teleporter.h"
+#include "jkx/entity/TeleportPolicy.h"
 #include "jkx/sp/Score.h"
 #include "jkx/sp/Inventory.h"
 #include "jkx/sp/DeathDrops.h"
@@ -15119,10 +15121,14 @@ void idPlayer::Think( void ) {
 	}
 
 	if ( !g_stopTime.GetBool() ) {
- 		if ( !noclip && !spectating && ( health > 0 ) && !IsHidden() ) {
+		if ( !noclip && !spectating &&
+			 ( ( health > 0 && !IsHidden( ) ) || ( health <= 0 && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) ) ) {
 			TouchTriggersLerped( triggerOrigin );
 		} else if ( spectating && !noclip ) {
 			TouchTriggers( &idTrigger_Multi::GetClassType() );
+			if ( gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
+				TouchTriggers( &jkxTeleporter::GetClassType( ) );
+			}
 		}
 
 		// not done on clients for various reasons. don't do it on server and save the sound channel for other things
@@ -16857,33 +16863,55 @@ void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity 
 	// and a pull left in place would drag them straight back across the map.
 	ResetClassicHook( false );
 
- 	if ( weapon ) {
- 		weapon->LowerWeapon();
- 	}
- 
-	if ( !spectating ) {
+	const bool transfer = jkxTeleporter::MapTransfer( destination );
+	if ( transfer && gameLocal.isMultiplayer && !spectating ) {
+		const char *out = destination->spawnArgs.GetString( "snd_teleout" );
+		if ( *out ) {
+			StartSoundShader( declManager->FindSound( out ), SND_CHANNEL_ANY, 0, true, NULL );
+		}
+	}
+	if ( !transfer && weapon ) {
+		weapon->LowerWeapon( );
+	}
+
+	if ( transfer ) {
+		SetOrigin( origin );
+	} else if ( !spectating ) {
 		SetOrigin( origin + idVec3( 0, 0, CM_CLIP_EPSILON ) );
 	} else {
 		SetOrigin( origin + idVec3( 0, 0, CM_CLIP_EPSILON ) + idVec3( 0, 0, SPECTATE_RAISE ) );
 	}
- 	if ( !gameLocal.isMultiplayer && GetFloorPos( 16.0f, org ) ) {
- 		SetOrigin( org );
- 	}
+	if ( !transfer && !gameLocal.isMultiplayer && GetFloorPos( 16.0f, org ) ) {
+		SetOrigin( org );
+	}
 
- 	// clear the ik heights so model doesn't appear in the wrong place
- 	walkIK.EnableAll();
+	// clear the ik heights so model doesn't appear in the wrong place
+	walkIK.EnableAll();
 
-	GetPhysics()->SetLinearVelocity( vec3_origin );
-	SetViewAngles( angles );
+	if ( !transfer ||
+		 !jkx::KeepTeleportAngles( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3, angles.pitch ) ) {
+		if ( transfer && gameLocal.isMultiplayer ) {
+			physicsObj.SetLinearVelocity( angles.ToForward( ) * 400.0f );
+			physicsObj.SetKnockBack( 160, true );
+		} else {
+			GetPhysics( )->SetLinearVelocity( vec3_origin );
+		}
+		SetViewAngles( angles );
+	}
 
 	legsYaw = 0.0f;
 	idealLegsYaw = 0.0f;
 	oldViewYaw = viewAngles.yaw;
 	leanVelocity = vec3_zero;
 
- 	if ( gameLocal.isMultiplayer ) {
- 		playerView.Flash( colorWhite, 140 );
- 	}
+	if ( transfer && gameLocal.isMultiplayer && !spectating ) {
+		const char *in = destination->spawnArgs.GetString( "snd_telein" );
+		if ( *in ) {
+			StartSoundShader( declManager->FindSound( in ), SND_CHANNEL_ANY, 0, true, NULL );
+		}
+	} else if ( !transfer && gameLocal.isMultiplayer ) {
+		playerView.Flash( colorWhite, 140 );
+	}
 
 	// don't do any smoothing with this snapshot
 	predictedFrame = gameLocal.framenum;
@@ -16891,16 +16919,16 @@ void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity 
 
 	UpdateVisuals();
 
- 	teleportEntity = destination;
+	teleportEntity = transfer ? NULL : destination;
 
 	if ( !gameLocal.isClient && !noclip && !spectating ) {
  		if ( gameLocal.isMultiplayer ) {
  			// kill anything at the new position or mark for kill depending on immediate or delayed teleport
- 			gameLocal.KillBox( this, destination != NULL );
- 		} else {
- 			// kill anything at the new position
- 			gameLocal.KillBox( this, true );
- 		}
+			gameLocal.KillBox( this, !transfer && destination != NULL );
+		} else {
+			// kill anything at the new position
+			gameLocal.KillBox( this, !transfer );
+		}
 	}
 }
 

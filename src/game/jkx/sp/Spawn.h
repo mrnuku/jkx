@@ -4,8 +4,10 @@
 
 class idEntity;
 class idBounds;
+class idVec3;
 
 namespace jkx {
+bool SpotWouldTelefrag2( idEntity &mover, const idVec3 &dest, int contents );
 bool SpawnOccupied( const idEntity &spot, const idBounds &bounds, const idEntity *ignore );
 
 constexpr bool ShySpawn( int flags, bool onStart ) {

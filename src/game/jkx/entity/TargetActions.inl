@@ -1,3 +1,4 @@
+#include "Teleporter.h"
 #include "TargetActions.h"
 #include "../sp/Score.h"
 #include "../sp/Commands.h"
@@ -167,6 +168,10 @@ void jkxWorldTarget::UseAction( const char *type, idEntity *activator ) {
 		 ( !idStr::Icmp( type, "target_gravity_change" ) || !idStr::Icmp( type, "target_friction_change" ) ) ) {
 		if ( UseBehavior( ) ) {
 			jkx::UseMovementTargetSP( spawnArgs, user.GetEntity( ), !idStr::Icmp( type, "target_gravity_change" ) );
+		}
+	} else if ( !idStr::Icmp( type, "target_teleporter" ) ) {
+		if ( activator && activator->IsType( idActor::Type ) && UseBehavior( ) ) {
+			jkxTeleporter::Use( *this, user.GetEntity( ) );
 		}
 	} else if ( !idStr::Icmp( type, "target_give" ) ) {
 		if ( activator && activator->IsType( idActor::Type ) && spawnArgs.GetString( "source_target" )[ 0 ] &&
