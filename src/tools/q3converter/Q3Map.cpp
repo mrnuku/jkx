@@ -2682,6 +2682,34 @@ static void WriteAmbientSets( mapWriter_t &out, const mapSettings_t &settings, i
 	}
 }
 
+static bool TeleportMediaKey( const char *key ) {
+	static const char *const keys[] = { "fx_teleport_in",	 "fx_teleport_out",	  "fx_teleport_shell",
+										"fx_teleport_light", "fx_teleport_bolt1", "fx_teleport_bolt2",
+										"snd_teleport_in",	 "snd_teleport_out" };
+	for ( const char *name : keys ) {
+		if ( !idStr::Icmp( key, name ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static void WriteTeleportMedia( mapWriter_t &out, const mapSettings_t &settings, int modelIndex ) {
+	if ( modelIndex != 0 || !settings.multiplayerArena || !settings.volumeCues ) {
+		return;
+	}
+	for ( int i = 0; i < settings.volumeCues->Num( ); ++i ) {
+		const mapVolumeCue_t &cue = ( *settings.volumeCues )[ i ];
+		if ( cue.sourceEntity == 0 && TeleportMediaKey( cue.key ) ) {
+			out.Text( "\"" );
+			out.Text( cue.key );
+			out.Text( "\" \"" );
+			out.Text( cue.shader );
+			out.Text( "\"\n" );
+		}
+	}
+}
+
 static bool WriteLevelMusic( mapWriter_t &out, const mapSettings_t &settings, int modelIndex ) {
 	if ( modelIndex != 0 || !settings.entities ||
 		 !( settings.multiplayerArena || settings.jk2Campaign || settings.jk2TavionDuel || settings.academyScene ) ) {
@@ -2865,6 +2893,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text( settings.academyScene ? "\"title\" \"jk3\"\n\"player\" \"player_jaden\"\n" : "\"title\" \"jk2\"\n" );
 	}
 	WriteAmbientSets( out, settings, modelIndex );
+	WriteTeleportMedia( out, settings, modelIndex );
 	if ( !WriteDistanceCull( out, settings, modelIndex ) || !WriteLevelMusic( out, settings, modelIndex ) ) {
 		report.error = MAP_BAD_INPUT;
 		return false;

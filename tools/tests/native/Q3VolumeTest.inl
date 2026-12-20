@@ -536,6 +536,16 @@ static void TestMapVolumes( fixture_t &fixture ) {
 			memcpy( receivers[ 3 ].targetName, "scout", sizeof( "scout" ) );
 			settings.scriptRunnerCount = 4;
 		}
+		// Spawn feedback is shared by the two arena transfer classes and
+		// ordinary spawning. A campaign must ignore even supplied arena cues.
+		const mapVolumeCue_t transfers[] = {
+			{ 0, "fx_teleport_in", "effects/fixture/in" },		 { 0, "fx_teleport_out", "effects/fixture/out" },
+			{ 0, "fx_teleport_shell", "effects/fixture/shell" }, { 0, "fx_teleport_light", "effects/fixture/light" },
+			{ 0, "fx_teleport_bolt1", "effects/fixture/bolt1" }, { 0, "fx_teleport_bolt2", "effects/fixture/bolt2" },
+			{ 0, "snd_teleport_in", "sound/fixture/enter" },	 { 0, "snd_teleport_out", "sound/fixture/leave" } };
+		for ( const mapVolumeCue_t &cue : transfers ) {
+			cues.Append( cue );
+		}
 		const mapVolumeCue_t level = { 0, "snd_level_music", "sound/fixture/score" };
 		cues.Append( level );
 		const mapVolumeCue_t bank = { 0, "ambient_default", "birds" };
@@ -629,6 +639,13 @@ static void TestMapVolumes( fixture_t &fixture ) {
 										: "\"weatherBrush_0_0\" \"outside 1 0 0 16 -1 0 0 16";
 		Check( ( strstr( markerMap, plane ) != NULL ) == ( academy || !mp ), "weather marker classification" );
 		TestLightSwitches( map, academy, mp );
+		for ( const mapVolumeCue_t &cue : transfers ) {
+			char pair[ 384 ];
+			snprintf( pair, sizeof( pair ), "\"%s\" \"%s\"", static_cast<const char *>( cue.key ), cue.shader );
+			const char *first = strstr( map, pair );
+			Check( SwitchKey( map, pair ) == mp && ( mp ? first && !strstr( first + 1, pair ) : !first ),
+				   "Teleport media must bind once on arena worldspawn only" );
+		}
 		TestSecurityCameraMap( map, academy, mp );
 		char mapping[ 160 ];
 		snprintf( mapping, sizeof( mapping ),

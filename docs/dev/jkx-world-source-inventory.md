@@ -4028,3 +4028,11 @@ Raven d71d53e8 codemp/game/g_target.c 899/906 and OpenJK 260c59c2 930/937 start 
 Raven g_misc.c 134/142 and OpenJK 154/162 put the use behavior before the named light style change. The converter now links that callback to the replicated light switch. Anonymous lights and campaign misc_dlight retain their paths. The 351e061a7 callback also reaches UseGo before UseWall (g_mover.c 3203/3244) and speaker playback (g_target.c 244). JK2SP shares the solid wall toggle, JK3SP additionally tracks brush contents and count. NPC-only speaker aliases still need an MP actor voice bank and a non-player sample fixture.
 
 The Release client, dedicated server and module built. Native BSP and combat-policy fixtures passed. The BSP cases check callback placement on a single group setter, named light selection across four variants, boolean case folding, malformed values and rejection of non-door locks. W9 still needs an arena chain with two clients to observe reentry, a delayed callback, group state, wall collision, audio and late-join light style.
+
+### W8 arena teleport media
+
+The installed 45 Outcast and 57 Academy BSPs contain no trigger_teleport or target_teleporter entities. CTF1 198–202 are hurt triggers. Both MP games also request the arrival effect from g_client.c, so the exporter binds media on arena worldspawn regardless of transfer brush count. Campaigns retain their separate behavior.
+
+Both archive sets have byte-identical mp/spawn, env/beam_lights and env/beam_bolts graphs, whiteLine2 image and telein/teleout samples. [ExportTeleportEffects](../../src/tools/q3converter/Q3Teleport.inl "ExportTeleportEffects") verifies the three original graph hashes before publishing native effects. Unknown graphs produce diagnostics. The two 200 ms lines share an envelope and take independent traced endpoints. The emitter has a 40 ms light and two optional bolt declarations. Native BSE fixes jitter per declaration, so the two intensity ranges use their respective midpoints. Bolt silhouettes can differ from Raven.
+
+The native BSP fixture checks all eight bindings appear once on each arena world and never in either campaign. This verifies publication of supplied cues. W9 must check converted declarations, positional playback on spawn and a controlled transfer with both clients. Existing converted maps need refreshed media and world keys.
