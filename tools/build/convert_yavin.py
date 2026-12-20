@@ -147,7 +147,15 @@ def native_programs(stem, maps, report, *, script=None):
     return text
 
 
+def scene_audio(game, stem):
+    """Stage the native scene's trigger shaders and their resolved samples together."""
+    for pattern in (f"sound/jk3/{stem}_trigger_*.wav", f"sound/jk3_{stem}_triggers.sndshd"):
+        for path in game.glob(pattern):
+            yield path.relative_to(game).as_posix()
+
+
 def campaign_audio(game, stem):
+    yield from scene_audio(game, stem)
     yield f"lipsync/jk3_{stem}_captions.lipsync"
     for pattern in (f"sound/jk3/{stem}_cue_*.wav", f"sound/jk3_{stem}_cue_*.sndshd"):
         for path in game.glob(pattern):
@@ -277,7 +285,8 @@ def publish(game):
 def scene_file(key):
     if key.startswith("models/jk3/compiled/surface_yavin1_"):
         return True
-    return key.startswith(("lipsync/jk3_yavin1_captions.lipsync", "sound/jk3/yavin1_cue_", "sound/jk3_yavin1_cue_", "maps/jk3/yavin1.", "models/jk3/map_objects/", "materials/jk3/md3_",
+    return key.startswith(("lipsync/jk3_yavin1_captions.lipsync", "sound/jk3/yavin1_cue_", "sound/jk3_yavin1_cue_",
+                           "sound/jk3/yavin1_trigger_", "sound/jk3_yavin1_triggers.sndshd", "maps/jk3/yavin1.", "models/jk3/map_objects/", "materials/jk3/md3_",
                            "materials/jk3/yavin1", "textures/jk3/md3_", "textures/jk3/yavin1"))
 
 

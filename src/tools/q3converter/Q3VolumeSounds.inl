@@ -81,6 +81,18 @@ static bool ExportSpeakerNoise( const entityView_t &entities, int i, assetSet_t 
 
 static bool TargetScoreMember( assetSet_t &assets, const char *profile, idStr &member, uint64_t &work );
 
+static bool FindTargetMusic( assetSet_t &assets, const char *member, assetReference_t &source ) {
+	char path[ 512 ];
+	if ( !archiveView_t::Normalize( member, path ) || idStr::Cmpn( path, "music/", 6 ) ) {
+		return false;
+	}
+	const idStr track = path;
+	if ( idStr::CheckExtension( path, ".wav" ) || idStr::CheckExtension( path, ".mp3" ) ) {
+		return assets.Find( track, source );
+	}
+	return assets.Find( track + ".mp3", source ) || assets.Find( track + ".wav", source );
+}
+
 static bool ExportTargetMusic( const entityView_t &entities, int i, assetSet_t &assets, const idStr &root,
 							   idDict &published, idStr &sounds, idList<mapVolumeCue_t> &cues, uint64_t &work,
 							   uint64_t &output, idList<idStr> &owned ) {
@@ -88,35 +100,46 @@ static bool ExportTargetMusic( const entityView_t &entities, int i, assetSet_t &
 	if ( !RunnerText( entities, i, "music", music, sizeof( music ) ) ) {
 		return false;
 	}
-	idStr track = music;
+	const targetMusicTracks_t tracks = ParseTargetMusic( music );
+	idStr					  track	 = tracks.intro;
 	track.BackSlashesToSlashes( );
 	track.ToLower( );
 	const bool	dynamic = track.Icmpn( "music/", 6 ) != 0;
-	const idStr key		= "score:" + track;
+	const idStr key		= idStr( "score:" ) + music;
 	if ( !published.FindKey( key ) ) {
 		idStr member = track;
-		if ( dynamic && !TargetScoreMember( assets, music, member, work ) ) {
+		if ( dynamic && !TargetScoreMember( assets, tracks.intro, member, work ) ) {
 			common->Warning( "jkxQ3Convert: unresolved music profile '%s' at %d", music, i );
 			return true;
 		}
-		char path[ 512 ];
-		if ( !archiveView_t::Normalize( member, path ) || idStr::Cmpn( path, "music/", 6 ) ) {
-			return false;
-		}
-		member = path;
-		member.StripFileExtension( );
 		assetReference_t source;
-		if ( !assets.Find( member + ".mp3", source ) && !assets.Find( member + ".wav", source ) ) {
+		if ( !FindTargetMusic( assets, member, source ) ) {
 			common->Warning( "jkxQ3Convert: missing target music '%s' at %d", music, i );
 			return true;
 		}
 		const idStr shader = "sound/" + root + va( "music_%d", published.GetNumKeyVals( ) );
+		idStr		leadin;
+		// Original Outcast passed the intro twice. OpenJK uses Academy's
+		// second file when present and repeats the intro for a missing loop.
+		// A dynamic set owns its own transitions and ignores the second token.
+		if ( !dynamic && tracks.loop[ 0 ] ) {
+			assetReference_t loop;
+			if ( FindTargetMusic( assets, tracks.loop, loop ) && idStr::Icmp( source.name, loop.name ) ) {
+				const idStr intro = shader + "_intro.wav";
+				if ( !ExportResolvedSound( assets, source, intro, 16u * 1024u * 1024u, &output, &work ) ) {
+					return false;
+				}
+				owned.Append( intro );
+				leadin = "leadin " + intro + "\n";
+				source = loop;
+			}
+		}
 		const idStr sample = shader + ".wav";
 		if ( !ExportResolvedSound( assets, source, sample, 16u * 1024u * 1024u, &output, &work ) ) {
 			return false;
 		}
 		owned.Append( sample );
-		sounds += shader + "\n{\nglobal\nlooping\nnoRandomStart\nsoundClass 3\n" + sample + "\n}\n";
+		sounds += shader + "\n{\nglobal\nlooping\nnoRandomStart\nsoundClass 3\n" + leadin + sample + "\n}\n";
 		published.Set( key, shader );
 	}
 	mapVolumeCue_t cue	  = { };
@@ -128,6 +151,14 @@ static bool ExportTargetMusic( const entityView_t &entities, int i, assetSet_t &
 	cue.key			 = dynamic ? "music_dynamic" : "s_shader";
 	idStr::Copynz( cue.shader, shader, sizeof( cue.shader ) );
 	cues.Append( cue );
+	if ( dynamic && idStr::Cmp( tracks.intro, music ) ) {
+		if ( cues.Num( ) >= 16384 ) {
+			return false;
+		}
+		cue.key = "music_profile";
+		idStr::Copynz( cue.shader, tracks.intro, sizeof( cue.shader ) );
+		cues.Append( cue );
+	}
 	return true;
 }
 
