@@ -4055,9 +4055,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				++deferred;
 				continue;
 			}
-			const int expectedFields = 2 + int( entities.Find( index, "spawnflags" ) != NULL ) +
-									   int( entities.Find( index, "count" ) != NULL ) +
-									   int( entities.Find( index, "angle" ) != NULL );
+			const int expectedFields =
+				2 + int( pointName != NULL ) + int( entities.Find( index, "script_targetname" ) != NULL ) +
+				int( entities.Find( index, "spawnflags" ) != NULL ) + int( entities.Find( index, "count" ) != NULL ) +
+				int( entities.Find( index, "angle" ) != NULL );
 			const int sourceFlags	 = int( flags );
 			if ( ( sourceFlags & ~( 8 | 256 | 512 | 1024 ) ) != 0 || entities.Find( index, "origin" ) == NULL ||
 				 entities.Entity( index )->pairCount != expectedFields ||
@@ -4095,7 +4096,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 										( entities.Find( index, "angle" ) != NULL ? 1 : 0 ) + ( authoredFlags ? 1 : 0 );
 			if ( !( bacta ? haveBactaBundle : haveShieldBundle ) || entities.Find( index, "origin" ) == NULL ||
 				 entities.Entity( index )->pairCount != expectedFields ||
-				 ( authoredFlags && ( !bacta || flags != 1536 ) ) ||
+				 ( flags != 0 && ( !bacta || flags != 1536 ) ) ||
 				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
 				common->Warning( "jkxQ3Convert: deferred %s pickup %d (source fields or missing bundle)",
 								 bacta ? "bacta" : "shield", index );

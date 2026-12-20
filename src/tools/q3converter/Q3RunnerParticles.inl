@@ -58,11 +58,12 @@ static bool ExportRunnerSpray( assetSet_t &assets, const idStr &root, const char
 		 ( green && !SpraySounds( media, stages[ 1 ] ) ) ) {
 		return false;
 	}
-	// CTail follows its flight direction. Fade starts only after the
-	// authored percentage of its life. Clamp the earlier samples at zero.
+	// CTail::CalcNewEndpoint draws back toward the previous position.
+	// These straight, impact-killed bolts keep their collision sample at
+	// the head. Fade starts only after the authored percentage of life.
 	const float rate = 100.0f / ( 100.0f - tail.fadePercent[ 0 ] );
 	media.materials += "table " + root + "_fade { clamp { 0, 1 } }\n";
-	idStr bolt = va( "spawner \"bolt\" { count %g,%g\nline { generatedLine duration %g,%g ", tail.count[ 0 ],
+	idStr bolt = va( "spawner \"bolt\" { count %g,%g\nline { trailingLine duration %g,%g ", tail.count[ 0 ],
 					 tail.count[ 1 ], tail.life[ 0 ] * 0.001f, tail.life[ 1 ] * 0.001f );
 	RunnerImpact( bolt, tail );
 	bolt += "material \"" + root + "_shot\"\nstart { ";
