@@ -53,7 +53,7 @@ bool jkxCinematicMusic::SelectMusic( ) {
 	bool selected = false;
 	if ( !gameLocal.isMultiplayer && spawnArgs.GetBool( "music_dynamic" ) ) {
 		idStr profile = variant == jkx::gameVariant_t::JK3SP ? "music_jk3_" : "music_";
-		profile += music;
+		profile += spawnArgs.GetString( "music_profile", music );
 		selected = jkxScore::StartProfile( profile ) != NULL;
 		if ( selected ) {
 			gameLocal.world->StopSound( SND_CHANNEL_AMBIENT, false );

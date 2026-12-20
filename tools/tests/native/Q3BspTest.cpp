@@ -12,6 +12,7 @@
 #include "src/tools/q3converter/Q3Md3.h"
 #include "src/tools/q3converter/Q3Map.h"
 #include "src/tools/q3converter/Q3WaypointPolicy.h"
+#include "TargetMusicTest.inl"
 #include "Q3RackTest.inl"
 #include "src/tools/q3converter/Q3ArsenalPickups.h"
 #include "src/tools/q3converter/Q3Entities.h"

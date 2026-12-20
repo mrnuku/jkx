@@ -1976,6 +1976,14 @@ static bool WriteTargetMusic( mapWriter_t &out, const mapSettings_t &settings, i
 		out.Text( "\"\n" );
 		if ( !idStr::Icmp( cue.key, "music_dynamic" ) ) {
 			out.Text( "\"music_dynamic\" \"1\"\n" );
+			if ( j + 1 < settings.volumeCues->Num( ) ) {
+				const mapVolumeCue_t &profile = ( *settings.volumeCues )[ j + 1 ];
+				if ( profile.sourceEntity == i && !idStr::Icmp( profile.key, "music_profile" ) ) {
+					out.Text( "\"music_profile\" \"" );
+					out.Text( profile.shader );
+					out.Text( "\"\n" );
+				}
+			}
 		}
 		out.VectorKey( "origin", origin );
 		if ( !WriteTargetString( out, entities, i, "targetname", "source_targetname" ) ||

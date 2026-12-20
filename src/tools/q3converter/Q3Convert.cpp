@@ -9,6 +9,7 @@
 #include "Q3Rack.h"
 #include "Q3GametypeItem.h"
 #include "Q3Speaker.h"
+#include "Q3TargetMusic.h"
 #include "Q3ArsenalPickups.h"
 #include "Q3Proc.h"
 #include "Q3Lights.h"
