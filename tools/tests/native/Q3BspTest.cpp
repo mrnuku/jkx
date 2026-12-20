@@ -718,7 +718,8 @@ static void TestEntities( ) {
 		"{ classname target_escapetrig escapetime 7500 }\n"
 		"{ classname target_print message @SIEGE_KORR_PRINT_25 }\n"
 		"{ classname target_print message @@SIEGE_KORR_PRINT_25 }\n"
-		"{ classname target_remove_powerups targetname strip }\n";
+		"{ classname target_remove_powerups targetname strip }\n"
+		"{ classname misc_model_health_power_converter count 0 chargerate 145 nodrain 1 }\n";
 	idList<unsigned char> mixedBytes = EntityFixture( mixed, sizeof( mixed ) );
 	bspView_t			  mixedBsp;
 	entityView_t		  mixedEntities;
@@ -803,6 +804,19 @@ static void TestEntities( ) {
 	Check( strstr( stateText, "\"source_target\" \"group\"\n\"set_active\" \"0\"" ) &&
 			   strstr( stateText, "\"source_target\" \"group\"\n\"set_active\" \"1\"" ),
 		   "Academy MP lost activation direction on shared targets" );
+	mapScriptRunner_t station = { };
+	station.sourceEntity	  = mixedEntities.Count( ) - 1;
+	station.floorStation	  = MAP_FLOOR_STATION_HEALTH;
+	idStr::Copynz( station.sourceModelClass, "misc_model_health_power_converter", sizeof( station.sourceModelClass ) );
+	activation.scriptRunners	 = &station;
+	activation.scriptRunnerCount = 1;
+	testFile_t stationMap;
+	Check( WriteCollisionMap( mixedBsp, 0, stationMap, activation, report ), "MP station export failed" );
+	stationMap.bytes.Append( 0 );
+	const char *stationText = reinterpret_cast<const char *>( stationMap.bytes.Ptr( ) );
+	Check( strstr( stationText, "\"classname\" \"floor_station\"" ) &&
+			   strstr( stationText, "\"station_count\" \"0\"\n\"chargerate\" \"145\"\n\"nodrain\" \"1\"" ),
+		   "MP health station lost explicit empty count or recharge metadata" );
 	mapScriptRunner_t faller = { };
 	faller.sourceEntity		 = 102;
 	faller.faller			 = true;

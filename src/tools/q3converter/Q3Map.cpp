@@ -1617,6 +1617,8 @@ static bool WriteTargetString( mapWriter_t &out, const entityView_t &entities, i
 	return true;
 }
 
+#include "Q3StationMap.inl"
+
 static bool WriteBreakableModel( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
 	if ( !idStr::Icmp( runner.sourceModelClass, "misc_replicator_item" ) ) {
 		if ( runner.replacementMask < 1 || runner.replacementMask > 6 ) {
@@ -2956,6 +2958,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			const float baseOrigin[] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] + 16.0f };
 			out.VectorKey( "origin", baseOrigin );
 			if ( !out.Text( "}\n" ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( runner.floorStation != MAP_FLOOR_STATION_NONE && runner.sourceModelClass[ 0 ] ) {
+			if ( !WriteStation( out, settings, runner ) ) {
+				report.error = MAP_BAD_INPUT;
 				return false;
 			}
 			continue;
