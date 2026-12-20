@@ -2255,6 +2255,7 @@ static bool WriteLightSwitch( mapWriter_t &out, const mapSettings_t &settings, i
 #include "Q3MachineryMap.inl"
 #include "Q3FlybyMap.inl"
 #include "Q3PortalMap.inl"
+#include "Q3RunnerMap.inl"
 
 static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings,
 							   mapReport_t &report ) {
@@ -2280,6 +2281,12 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 		if ( target &&
 			 ( entities.Equal( *target, "misc_portal_camera" ) || entities.Equal( *target, "misc_portal_surface" ) ) ) {
 			if ( !WritePortal( out, settings, i, entities.Equal( *target, "misc_portal_camera" ) ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( target && settings.multiplayerArena && entities.Equal( *target, "fx_runner" ) ) {
+			if ( !WriteArenaEffect( out, settings, i, aimWork ) ) {
 				return false;
 			}
 			continue;

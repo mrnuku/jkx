@@ -151,7 +151,10 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname func_train model *1 model2 models/map_objects/ships/tie_fighter.md3 }\n"
 		"{ classname misc_portal_camera origin \"1 2 3\" angle -2 targetname tunnel roll 30 spawnflags 2 }\n"
 		"{ classname misc_portal_surface origin \"1 4 5\" target tunnel wait 3 }\n"
-		"{ classname misc_portal_surface origin \"1 6 8\" }\n";
+		"{ classname misc_portal_surface origin \"1 6 8\" }\n"
+		"{ classname fx_runner origin \"3 5 7\" fxFile env/small_fire targetname torch target tunnel target2 alarm "
+		"fxTarget camera1 spawnflags 4 delay 80 random 15 splashDamage 7 splashRadius 18 soundSet yavintorch_lp }\n"
+		"{ classname misc_skyportal origin \"4 9 2\" }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -180,7 +183,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		settings.campaignModelStem = "fixture";
 		idList<mapPortal_t> portals;
 		mapPortal_t			remote;
-		remote.entity	   = entities.Count( ) - 2;
+		remote.entity	   = entities.Count( ) - 4;
 		remote.normal[ 1 ] = 1;
 		remote.distance	   = 4;
 		portals.Append( remote );
@@ -194,6 +197,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 			const mapVolumeCue_t jump  = { 7, "snd_push", "sound/test/jump" };
 			const mapVolumeCue_t enter = { 9, "snd_telein", "sound/test/telein" };
 			const mapVolumeCue_t exit  = { 10, "snd_teleout", "sound/test/teleout" };
+			mapVolumeCue_t		 torch = { entities.Count( ) - 2, "fx_runner", "effects/fixture/torch" };
+			cues.Append( torch );
 			cues.Append( jump );
 			cues.Append( enter );
 			cues.Append( exit );
@@ -230,7 +235,15 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		output.bytes.Append( 0 );
 		const char *map		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		TestLightSwitches( map, academy, mp );
-		TestFlybyMap( map, entities.Count( ) - 8, academy, mp );
+		TestFlybyMap( map, entities.Count( ) - 10, academy, mp );
+		const char *runner = strstr( map, "\"classname\" \"arena_fx_runner\"" );
+		Check( mp ? ( runner && SwitchKey( runner, "\"fx_runner\" \"effects/fixture/torch\"" ) &&
+					  SwitchKey( runner, "\"source_target2\" \"alarm\"" ) && SwitchKey( runner, "\"random\" \"15\"" ) &&
+					  SwitchKey( runner, "\"splashDamage\" \"7\"" ) &&
+					  SwitchKey( runner, academy ? "\"aim_origin\" \"1 2 3\"" : "\"aim_origin\" \"8 6 2\"" ) &&
+					  SwitchKey( runner, "\"source_skyportal\"" ) == academy )
+				  : !runner,
+			   "MP runner lost variant aim, targets, timing, media, or sky visibility" );
 		const char *camera	= strstr( map, "\"classname\" \"portal_camera\"" );
 		const char *surface = strstr( map, "\"classname\" \"portal_surface\"" );
 		Check( camera && SwitchKey( camera, "\"roll\" \"30\"" ) &&

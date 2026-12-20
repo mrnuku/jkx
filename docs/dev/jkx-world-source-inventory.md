@@ -3616,3 +3616,9 @@ Q4 draws the viewer-relative projection. The visible portal list adds remote are
 The SP camera_aim source in this group belongs to misc_camera. Outcast uses its security view and player input path. Academy still lacks that security owner. Do not count portal target selection for it.
 
 Release and fresh diagnostics passed. Policy checks cover link delay, cycling, wait priority, speed retention, roll truncation and MP swing. RBSP, archive, material, saber sweep, combat policy and MP option fixtures passed. Pending W9 checks require a controlled targeted plane, SP save during cycling and a second client beyond a closed visibility boundary. No stock targeted pair was found. All four outcomes remain partial.
+
+### W8 arena effect conversion
+
+The retail archive audit found 47 runners on four Outcast MP maps and 309 on six Academy MP maps. Neither FFA Raven nor CTF1 uses one. Academy FFA2 has 28 damaging torches. All 225 Academy fire runners use the yavintorch_lp sound set. Its only actual cue is a looping middle sample. The native sound importer keeps empty start and stop channels empty.
+
+WriteArenaEffect keeps the Outcast fxTarget aim separate from the Academy target aim, exports target and target2 independently and preserves delays in milliseconds. Marker origins back up authored references. Academy arena entities bypass the campaign effect whitelist. Four-way RBSP map checks passed for MP-only emission, aim, cue binding, timing, damage and sky marker export. Runtime execution and individual visual declarations require separate coverage.
