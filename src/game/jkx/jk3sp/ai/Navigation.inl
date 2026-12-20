@@ -1,3 +1,31 @@
+#include "Relocation.h"
+
+void jkxNPC::ClearPathAfterRelocation( ) {
+	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( !jkx::InvalidateRouteAfterRelocation( variant, move.myArea, move.pathArea, move.pathLen, move.pathTime ) ) {
+		return;
+	}
+	// G_SetOrigin forgets the actor's current and previous waypoints and
+	// NAV::ClearPath drops the route, not the NPC's goal or script task.
+	cachedAreaTime		= -1;
+	cachedMovePathTime	= -1;
+	move.myPos			= physicsObj.GetOrigin( );
+	move.seekPos		= move.myPos;
+	move.lastMoveOrigin = move.myPos;
+	move.lastMoveTime	= gameLocal.time;
+	move.goalEntityOrigin.Zero( );
+	move.obstacle			 = NULL;
+	move.fl.obstacleInPath	 = false;
+	move.fl.blocked			 = false;
+	move.blockTime			 = 0;
+	move.nextWanderTime		 = 0;
+	move.coverProgressOrigin = move.myPos;
+	move.coverStallTime		 = 0;
+	move.stallProgressOrigin = move.myPos;
+	move.stallTime			 = 0;
+	move.stallStage			 = 0;
+}
+
 // NAV::SafePathExists compares squared distance along the selected route.
 // Q4 supplies each transition, including the native travel restrictions.
 bool jkxNPC::SafePathExistsJK3( int destinationArea, const idVec3 &destination, const idVec3 &danger,

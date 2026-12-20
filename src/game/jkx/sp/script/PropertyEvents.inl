@@ -1,4 +1,5 @@
 #include "../Spawn.h"
+#include "../../entity/Placement.h"
 
 void idEntity::Event_SetActorUnsupported( const char *field, float value ) {
 	// Q3_SetPlayerUsable applies to arbitrary receivers, including useable brushes.
@@ -84,6 +85,9 @@ void idEntity::Event_SetScriptOrigin( const idVec3 &origin ) {
 		spawnArgs.SetVector( "source_origin", origin );
 	}
 	SetOrigin( position );
+	if ( IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC *>( this )->ClearPathAfterRelocation( );
+	}
 	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && IsType( idPlayer::Type ) ) {
 		const float height = position * -GetPhysics( )->GetGravityNormal( );
 		spawnArgs.SetFloat( "fall_departure", height );
@@ -182,8 +186,8 @@ void idEntity::Event_SetScriptInvisible( float invisible ) {
 	idThread::ReturnInt( 1 );
 }
 
-// Both SP versions of SpotWouldTelefrag2 compare the mover's requested
-// contents with every overlapping entity, including non-client solids.
+// The campaigns and Academy MP use the same test for scripted placement.
+// Multiplayer teleporter brushes use TeleportPlayer and do not wait here.
 bool jkx::SpotWouldTelefrag2( idEntity &mover, const idVec3 &dest, int contents ) {
 	if ( !contents ) {
 		return false;
@@ -194,16 +198,22 @@ bool jkx::SpotWouldTelefrag2( idEntity &mover, const idVec3 &dest, int contents 
 	const int count = gameLocal.EntitiesTouchingBounds( &mover, bounds, contents, touching, MAX_GENTITIES );
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *hit = touching[ i ];
-		if ( hit != &mover && ( hit->GetPhysics( )->GetContents( ) & contents ) ) {
+		if ( jkx::BlocksPlacement( hit == &mover, contents, hit->GetPhysics( )->GetContents( ) ) ) {
 			return true;
 		}
 	}
 	return false;
 }
 
+static bool CanPlaceScriptOwner( idEntity &owner ) {
+	return gameLocal.world && owner.GetPhysics( ) &&
+		   jkx::ScriptPlacement( jkx::GameVariant( owner.GetGameTitle( ), gameLocal.isMultiplayer ),
+								 gameLocal.isClient );
+}
+
 void idEntity::Event_TryTeleport( const idVec3 &origin ) {
 	idPhysics *physics = GetPhysics( );
-	if ( !gameLocal.world || gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !physics ) {
+	if ( !CanPlaceScriptOwner( *this ) ) {
 		idThread::ReturnInt( -1 );
 		return;
 	}
@@ -218,6 +228,9 @@ void idEntity::Event_TryTeleport( const idVec3 &origin ) {
 		return;
 	}
 	SetOrigin( dest );
+	if ( IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC *>( this )->ClearPathAfterRelocation( );
+	}
 	idThread::ReturnInt( 1 );
 }
 
@@ -225,7 +238,7 @@ void idEntity::Event_TryTeleport( const idVec3 &origin ) {
 // The script thread owns retries so cancellation cannot leave a delayed task.
 static int TrySolid( idEntity &owner, bool retry ) {
 	idPhysics *physics = owner.GetPhysics( );
-	if ( !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !physics ) {
+	if ( !CanPlaceScriptOwner( owner ) ) {
 		return -1;
 	}
 	if ( jkx::SpotWouldTelefrag2( owner, physics->GetOrigin( ), CONTENTS_BODY ) ) {
@@ -233,7 +246,9 @@ static int TrySolid( idEntity &owner, bool retry ) {
 	}
 	physics->SetContents( CONTENTS_BODY );
 	const int mask	  = physics->GetClipMask( );
-	const int updated = jkx::SolidClipMask( mask, CONTENTS_BODY, owner.IsType( idAI::Type ),
+	// Academy MP writes the mask only on immediate success. SolidifyOwner
+	// and the nonsolid branch never run the campaign NPC exception.
+	const int updated = jkx::SolidClipMask( mask, CONTENTS_BODY, !gameLocal.isMultiplayer && owner.IsType( idAI::Type ),
 											owner.spawnArgs.GetInt( "spawnflags" ), retry );
 	if ( updated != mask ) {
 		physics->SetClipMask( updated );
@@ -250,15 +265,15 @@ void idEntity::Event_RetrySolid( ) {
 }
 
 void idEntity::Event_MakeNonSolid( ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET || GetPhysics( ) == NULL ) {
+	if ( !CanPlaceScriptOwner( *this ) ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
 	// Q3_SetSolid retains projectile contact on a visible non-blocking model.
 	GetPhysics( )->SetContents( IsHidden( ) ? 0 : CONTENTS_CORPSE );
 	const int mask = GetPhysics( )->GetClipMask( );
-	const int updated =
-		jkx::NonSolidClipMask( mask, CONTENTS_BODY, IsType( idAI::Type ), spawnArgs.GetInt( "spawnflags" ) );
+	const int updated = jkx::NonSolidClipMask( mask, CONTENTS_BODY, !gameLocal.isMultiplayer && IsType( idAI::Type ),
+											   spawnArgs.GetInt( "spawnflags" ) );
 	if ( updated != mask ) {
 		GetPhysics( )->SetClipMask( updated );
 	}

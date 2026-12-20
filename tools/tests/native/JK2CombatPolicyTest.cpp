@@ -1,6 +1,7 @@
 #include "src/game/jkx/movement/Stride.h"
 #include "AccuracyTest.inl"
 #include "HullClearanceTest.inl"
+#include "PlacementTest.inl"
 #include "BodyQueueTest.inl"
 #include "TrainTest.inl"
 #include "RailTest.inl"
@@ -4424,4 +4425,5 @@ static_assert( jkx::TeleportFeet( 24 ) == 1 );
 #include "PushTest.inl"
 #include "OriginMarkerTest.inl"
 #include "NavigationMarkerTest.inl"
+#include "NavigationRelocationTest.inl"
 #include "HazardTest.inl"

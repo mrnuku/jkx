@@ -31,6 +31,7 @@ public:
 	bool UpdateAnimationHold( );
 	bool HeadsIntoFatalFall( );
 	void FallToDeath( );
+	void ClearPathAfterRelocation( );
 	bool BeginNavGoal( bool endWithIdle );
 	bool MovingWithUpperAnim( ) const;
 	void FinishPilotSidearm( );

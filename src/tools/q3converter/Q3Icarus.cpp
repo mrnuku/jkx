@@ -2313,9 +2313,11 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetInvisible( %d ) ) { return%s; }\n",
 							 enabled ? 1 : 0, taskBody ? " 0" : "" );
 		} else if ( enabled ) {
+			// SolidifyOwner waits one Raven FRAMETIME on each blocked
+			// attempt. A Q4 script frame varies with the simulation tick.
 			idStr::snPrintf( line, sizeof( line ),
 							 "\tfloat solid%d = owner.jkxTrySolid();\n"
-							 "\twhile ( solid%d == 0 ) { sys.waitFrame(); if ( !owner ) { return%s; } solid%d = "
+							 "\twhile ( solid%d == 0 ) { sys.wait( 0.1 ); if ( !owner ) { return%s; } solid%d = "
 							 "owner.jkxRetrySolid(); }\n"
 							 "\tif ( solid%d < 0 ) { return%s; }\n",
 							 instruction.offset, instruction.offset, taskBody ? " 0" : "", instruction.offset,
