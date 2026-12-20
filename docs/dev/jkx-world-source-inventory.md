@@ -3202,3 +3202,24 @@ The SP wp_saber and MP w_force throw paths share a direct door trace and endpoin
 Only d71d53e code/game/g_rail.cpp and the corresponding OpenJK SP path own this rail grid. [Setup](../../src/game/jkx/jk3sp/entity/RailTrack.cpp "jkxRailTrack::Setup") keeps the authored axis, unsnapped travel length and snapped grid bounds. [Update](../../src/game/jkx/jk3sp/entity/RailTrack.cpp "jkxRailTrack::Update") tests the leading row and reserves the full footprint. Each track persists its grid, recycled movers, lane start deadlines and center lock. Q3_Interface accepts center lock and unlock only for Academy source scripts. The native converter now preserves volume bounds, lane references, editable mover brushes and passing sound bindings.
 
 Weather remains a presentation dependency. RB_RenderWorldEffects initializes the outside cache only with a particle cloud. The map import lacks the INSIDE and OUTSIDE volume query. Test marked interiors, unmarked outdoors after initialization and a single passing cue when that owner lands. RailTest.inl covers occupancy and deadlines. Q3BspTest checks title-gated ICARUS translation, waits and original speed/fire order. The W9 jkx_rail.py probe uses an explicit outside condition and cannot qualify retail weather.
+
+### W3 multiplayer train contacts
+
+Both pinned MP versions of SP_func_train keep the binary use callback installed by InitMover. Only the reached callback changes. The same order survives in the maintained references. [Event_UseTrain](../../src/game/jkx/entity/Train.cpp "jkxTrain::Event_UseTrain") reverses the active interpolation, including the nonlinear Academy case. Reached_Train still advances the same route cursor. Academy consumes lock bit 16 before scheduling the raw millisecond delay. The seconds conversion in the door spawn path does not apply to trains.
+
+G_MoverPush checks a failed push before allowing bit 32 to crush a client. Academy then handles dead clients and bodies at 999 damage. [CrushBlocker](../../src/game/jkx/entity/Train.cpp "jkxTrain::CrushBlocker") runs after native clip reactivation. Ordinary MP train blockage skips generic SDK damage and prop cleanup. SP retains those callbacks. Only the server keeps leg timing and direction. No snapshot or save fields changed.
+
+W9 live checks must reverse an occupied leg twice, verify the next target after reversal, test Academy lock then delay, and compare blocked riders and corpses with and without bit 32. Include team movement and use script callbacks in the MP fixture.
+
+### W3 batch evidence and dependencies
+
+The 23 W3 responsibilities have 81 applicable outcomes. At 7d30dcb01 there were 10 implemented, 28 partial and 43 missing. After the train change there are 72 implemented, eight partial and one missing. These are source assessments. The LLVM Release build passed for the game, client, dedicated server and native test targets. Native BSP, combat policy including mover and rail assertions, saber sweep, material and 12 archive checks passed. The Python launch probes passed syntax checks. Vulkan gameplay remains scheduled for W9.
+
+| Remaining outcome | Required owner and check |
+|---|---|
+| Both SP train routes | W8 fighter model and effect import. Destroy the detention fighter and verify its destruction effect and third target once. |
+| Both Academy maglocks | W8 effect bindings. Verify the authored break effect once on release. |
+| Academy SP rail schedule | Weather volume classification and cloud initialization as described above. |
+| Academy MP door trigger and touch | MP vehicle support. Check vehicle-only opening against a pedestrian with identical team access. |
+| Academy MP door passability | Missing NPC navigation consumer for G_EntIsUnlockedDoor. Compare routes across a locked and unlocked doorway when that consumer exists. |
+| Academy MP rotating brush | W4 debris, W8 effect bindings and radar presentation. Verify scaled secondary model, radar removal and chunks on destruction. |

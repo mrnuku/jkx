@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../GameVariant.h"
+#include "BinaryPolicy.h"
 
 namespace jkx {
 
@@ -26,6 +27,33 @@ constexpr int TrainDuration( float distance, float speed, float cornerSpeed ) {
 
 constexpr int TrainDamage( int flags, int damage ) {
 	return flags & 4 ? 0 : ( damage != 0 ? damage : 2 );
+}
+
+constexpr int TrainCrush( gameVariant_t variant, int flags, int damage, bool client, bool dead, bool body ) {
+	if ( variant != gameVariant_t::JK2MP && variant != gameVariant_t::JK3MP ) {
+		return 0;
+	}
+	// G_MoverPush only crushes after a failed push. Academy checks for
+	// corpses after the ordinary client branch, including on BLOCK_STOPS.
+	if ( damage && client && ( flags & 32 ) ) {
+		return damage;
+	}
+	return variant == gameVariant_t::JK3MP && ( body || ( client && dead ) ) ? 999 : 0;
+}
+
+constexpr bool UnlockTrain( gameVariant_t variant, int flags ) {
+	return variant == gameVariant_t::JK3MP && ( flags & 16 );
+}
+
+constexpr int TrainReverseTime( int now, int duration, int start, int end, bool nonlinear, float degrees ) {
+	// Physical blocking can postpone the native deadline. At a waiting
+	// corner there is no active interpolation, so use SetMoverState's time.
+	if ( !nonlinear ) {
+		return BinaryReverseTime( now, duration, now - ( end ? end - duration : start ) );
+	}
+	const int total	  = duration - 50;
+	const int partial = total - int( ( 90.0f - degrees ) / 90.0f * duration );
+	return BinaryReverseTime( now, total, partial );
 }
 
 } // namespace jkx

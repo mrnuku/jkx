@@ -126,6 +126,7 @@ protected:
 	void					Event_OpenPortal( void );
 	void					Event_ClosePortal( void );
 	void					Event_PartBlocked( idEntity *blockingEntity );
+	void Event_TeamBlocked( idEntity *blockedPart, idEntity *blockingEntity );
 
 	void					MoveToPos( const idVec3 &pos);
 	void					UpdateMoveSound( moveStage_t stage );
@@ -185,7 +186,6 @@ private:
 	idCurve_Spline<idVec3> *GetSpline( idEntity *splineEntity ) const;
 
 	void					Event_SetCallback( void );	
-	void					Event_TeamBlocked( idEntity *blockedPart, idEntity *blockingEntity );
 	void					Event_StopMoving( void );
 	void					Event_StopRotating( void );
 	void					Event_UpdateMove( void );
