@@ -749,6 +749,7 @@ static void TestEntities( ) {
 		"{ classname target_print message @SIEGE_KORR_PRINT_25 }\n"
 		"{ classname target_print message @@SIEGE_KORR_PRINT_25 }\n"
 		"{ classname target_remove_powerups targetname strip }\n"
+		"{ classname item_shield_sm_instant targetname kit team TEAM_ENEMY spawnflags 4 }\n"
 		"{ classname misc_model_health_power_converter count 0 chargerate 145 nodrain 1 }\n";
 	idList<unsigned char> mixedBytes = EntityFixture( mixed, sizeof( mixed ) );
 	bspView_t			  mixedBsp;
@@ -791,6 +792,20 @@ static void TestEntities( ) {
 		   "world script must use a nonspatial campaign runner" );
 	Check( strstr( academyEntry, "\"checkpoint\" \"1\"\n\"function\" \"jk3::icarus_runner_46\"" ),
 		   "Academy checkpoint did not bind its Use callback" );
+	mapSettings_t	  grant	 = campaign;
+	mapScriptRunner_t reward = { };
+	reward.sourceEntity		 = mixedEntities.Count( ) - 2;
+	reward.pickupKind		 = MAP_PICKUP_SHIELD_SMALL;
+	idStr::Copynz( reward.targetName, "kit", sizeof( reward.targetName ) );
+	grant.scriptRunnerCount = 1;
+	grant.scriptRunners		= &reward;
+	testFile_t grantMap;
+	Check( WriteCollisionMap( mixedBsp, 0, grantMap, grant, report ), "target_give pickup conversion failed" );
+	grantMap.bytes.Append( 0 );
+	const char *grantText = reinterpret_cast<const char *>( grantMap.bytes.Ptr( ) );
+	Check( strstr( grantText, "\"source_team\" \"TEAM_ENEMY\"\n\"source_spawnflags\" \"4\"\n\"no_respawn\" \"1\"" ) &&
+			   !strstr( grantText, "\"team\" \"TEAM_ENEMY\"" ),
+		   "pickup flags or Academy team isolation lost" );
 	campaign.academyScene = false;
 	campaign.jk2Campaign  = true;
 	testFile_t outcastMap;

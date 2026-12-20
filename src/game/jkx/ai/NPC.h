@@ -62,6 +62,7 @@ public:
 	}
 	bool ApplySaberShoveDelta( idVec3 &delta, float speedScale );
 	void UpdateGait( idVec3 &delta );
+	void PickupTargetItem( idItem &item, int flags );
 	int GaitBlendTime( int channel, const idAnim *next, int requested );
 	static void RecordPlayerOpponent( idEntity *attacker, idEntity &victim, const char *damageDef );
 	bool ReadSightPose( idVec3 &eyes, idVec3 *forward, bool centerOnHull = true );
@@ -220,6 +221,7 @@ private:
 	stateResult_t State_Torso_Surrender( const stateParms_t &parms );
 	bool EquipBlaster( bool pistol = false );
 	bool CanRecoverWeapon( ) const;
+	bool EquipPickupWeapon( jkx::weapon_t weapon );
 	void TouchDroppedWeapons( );
 	int					  moverTouchFrame = -1;
 	idStaticList<int, 32> moverTouches;

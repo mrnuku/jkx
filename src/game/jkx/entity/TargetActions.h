@@ -28,6 +28,15 @@ constexpr bool TargetGiveVisible( bool multiplayer, bool hidden, bool placeholde
 	return !multiplayer || ( !hidden && !placeholder );
 }
 
+constexpr bool TargetGiveNPCSP( gameTitle_t title, int flags, bool playerTeam, bool droppedEligible, bool goal ) {
+	if ( title == GAME_JK3 ) {
+		// Academy's ITMSF_NOPLAYER tests a nonzero client number despite
+		// its name. An eligible dropped weapon must be the NPC's goal.
+		return !( flags & 2 ) && ( droppedEligible ? goal : ( flags & 4 ) != 0 );
+	}
+	return title == GAME_JK2 && !( flags & ( playerTeam ? 4 : 2 ) ) && ( droppedEligible || ( flags & 6 ) );
+}
+
 constexpr bool TargetGivePlayerSP( gameTitle_t title, int flags, bool use, int movementTime, bool held,
 								   bool knockedDown ) {
 	// Outcast ITMSF_MONSTER and Academy ITMSF_ALLOWNPC both reject the player.

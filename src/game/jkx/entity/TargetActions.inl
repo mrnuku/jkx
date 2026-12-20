@@ -1,5 +1,6 @@
 #include "Teleporter.h"
 #include "TargetActions.h"
+#include "../ai/NPC.h"
 #include "../sp/Score.h"
 #include "../sp/Commands.h"
 
@@ -21,13 +22,23 @@ static void UseMovementTargetSP( const idDict &args, idEntity *actor, bool gravi
 	}
 }
 
-static bool CanGiveItemSP( idPlayer &player, const idItem &item ) {
+static bool CanGiveItemSP( idActor &actor, const idItem &item, int flags ) {
 	const int now = gameLocal.time;
-	const gameTitle_t title = player.GetGameTitle( );
-	const campaignControl_t control =
-		CampaignControl( GameVariant( title, false ), player.health, false, now,
-						 player.spawnArgs.GetInt( "force_grip_until" ), player.spawnArgs.GetInt( "force_drain_grabbed" ) );
-	const idAnimBlend &legs = *player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+	const gameTitle_t title = actor.GetGameTitle( );
+	const char		 *team	= item.spawnArgs.GetString( "source_team" );
+	if ( title == GAME_JK3 && *team ) {
+		if ( !idStr::Icmpn( team, "TEAM_", 5 ) ) {
+			team += 5;
+		}
+		const char *expected = actor.team == TEAM_MARINE ? "player" : actor.team == TEAM_STROGG ? "enemy" : "neutral";
+		if ( idStr::Icmp( expected, team ) ) {
+			return false;
+		}
+	}
+	const campaignControl_t control	  = CampaignControl( GameVariant( title, false ), actor.health, false, now,
+														 actor.spawnArgs.GetInt( "force_grip_until" ),
+														 actor.spawnArgs.GetInt( "force_drain_grabbed" ) );
+	const idAnimBlend	   &legs	  = *actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
 	const char *clip = legs.AnimFullName( );
 	const int remaining = legs.GetEndTime( ) - now;
 	// PM_InKnockDown also covers get-ups. Touch_Item deliberately allows those.
@@ -36,9 +47,14 @@ static bool CanGiveItemSP( idPlayer &player, const idItem &item ) {
 						( !idStr::Icmp( clip, "BOTH_RELEASED" ) ||
 						  ( remaining < 550 && !idStr::Icmp( clip, "BOTH_LK_DL_ST_T_SB_1_L" ) ) ||
 						  ( remaining < 300 && !idStr::Icmp( clip, "BOTH_PLAYER_PA_3_FLY" ) ) ) );
-	const idPhysics_Player *physics = static_cast<idPhysics_Player *>( player.GetPlayerPhysics( ) );
-	return TargetGivePlayerSP( title, item.spawnArgs.GetInt( "spawnflags" ), ( player.usercmd.buttons & BUTTON_USE ) != 0,
-							   physics->GetMovementTime( ), control.held, down );
+	if ( !actor.IsType( idPlayer::Type ) ) {
+		return !control.held && !down && now >= actor.spawnArgs.GetInt( "damageMoveUntil" ) &&
+			   now >= actor.spawnArgs.GetInt( "dodgeMoveUntil" );
+	}
+	idPlayer			   &client	= static_cast<idPlayer &>( actor );
+	const idPhysics_Player *physics = static_cast<idPhysics_Player *>( client.GetPlayerPhysics( ) );
+	return TargetGivePlayerSP( title, flags, ( client.usercmd.buttons & BUTTON_USE ) != 0, physics->GetMovementTime( ),
+							   control.held, down );
 }
 
 static void UseTargetGive( const idStr &target, int instance, idEntity *activator ) {
@@ -54,15 +70,17 @@ static void UseTargetGive( const idStr &target, int instance, idEntity *activato
 		// Use_Target_Give runs the ordinary pickup even for an unlinked item.
 		// Suppress the pickup's timer before it can notify bots of a respawn.
 		item->spawnArgs.SetBool( "no_respawn", true );
-		if ( activator->IsType( idPlayer::Type ) && activator->health > 0 &&
-			 TargetGiveVisible( gameLocal.isMultiplayer, item->IsHidden( ), item->pickedUp ) ) {
-			idPlayer *player = static_cast<idPlayer *>( activator );
-			if ( gameLocal.isMultiplayer || CanGiveItemSP( *player, *item ) ) {
+		const int flags = item->spawnArgs.GetInt( "spawnflags", item->spawnArgs.GetString( "source_spawnflags", "0" ) );
+		if ( activator->health > 0 && TargetGiveVisible( gameLocal.isMultiplayer, item->IsHidden( ), item->pickedUp ) &&
+			 ( gameLocal.isMultiplayer || CanGiveItemSP( *static_cast<idActor *>( activator ), *item, flags ) ) ) {
+			if ( activator->IsType( idPlayer::Type ) ) {
 				if ( !gameLocal.isMultiplayer ) {
 					item->pickedUp = false;
 					item->Show( );
 				}
-				item->Pickup( player );
+				item->Pickup( static_cast<idPlayer *>( activator ) );
+			} else if ( !gameLocal.isMultiplayer && activator->IsType( jkxNPC::Type ) ) {
+				static_cast<jkxNPC *>( activator )->PickupTargetItem( *item, flags );
 			}
 		}
 		// Raven unlinks the item even if the activator couldn't carry it.

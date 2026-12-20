@@ -3919,6 +3919,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
+			if ( !WritePickupTeam( out, settings, runner.sourceEntity ) ) {
+				return false;
+			}
 			if ( runner.targetName[ 0 ] != '\0' ) {
 				if ( settings.entities && GiveOnlyItem( *settings.entities, runner.targetName ) ) {
 					out.Text( "\"no_respawn\" \"1\"\n" );
@@ -3984,6 +3987,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n" );
+			if ( !WritePickupTeam( out, settings, runner.sourceEntity ) ||
+				 ( settings.entities && !settings.multiplayerArena &&
+				   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "spawnflags",
+									   "source_spawnflags" ) ) ) {
+				return false;
+			}
 			if ( runner.targetName[ 0 ] != '\0' ) {
 				if ( settings.entities && GiveOnlyItem( *settings.entities, runner.targetName ) ) {
 					out.Text( "\"no_respawn\" \"1\"\n" );
