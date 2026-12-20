@@ -1,6 +1,16 @@
 #include "../../../src/game/jkx/entity/ItemMotion.h"
 #include "../../../src/game/jkx/entity/LimbMotion.h"
 #include "../../../src/game/jkx/sp/entity/ObjectImpact.h"
+#include "../../../src/game/jkx/entity/ObjectTrajectory.h"
+
+static_assert( jkx::ObjectLift( 0, true ) == 100 && jkx::ObjectLift( 0, false ) == 0 );
+static_assert( jkx::ObjectLift( -800, true ) == 0 && jkx::ObjectLift( 800, true ) == 0 );
+static_assert( jkx::ObjectFriction( 0 ) == 0.975f && jkx::ObjectFriction( -800 ) == 1 );
+static_assert( jkx::ObjectDrift( -800, true ) && jkx::ObjectDrift( 0, true ) );
+static_assert( !jkx::ObjectDrift( 0, false ) && !jkx::ObjectDrift( 800, true ) );
+static_assert( jkx::ObjectFloor( 800, 0.7f ) && !jkx::ObjectFloor( 0, 1 ) );
+static_assert( !jkx::ObjectCeilingStop( -800, -0.7f, -39 ) && !jkx::ObjectCeilingStop( -800, -1, -40 ) );
+static_assert( jkx::ObjectCeilingStop( -800, -1, -39 ) && !jkx::ObjectCeilingStop( 800, -1, -39 ) );
 
 static_assert( jkx::ObjectImpactContact( 0.0f, true ) && !jkx::ObjectImpactContact( 0.0f, false ) );
 static_assert( jkx::ObjectImpactContact( 0.5f, false ) && !jkx::ObjectImpactContact( 1.0f, true ) );

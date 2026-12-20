@@ -1853,6 +1853,16 @@ static_assert( !jkx::MindTrickTargetJK3MP( 3, false, false, 0, 0 ) );
 static_assert( jkx::MindTrickTargetJK3MP( 3, false, true, 0, 180 ) );
 #include "src/game/jkx/mp/Holdable.h"
 
+#include "src/game/jkx/mp/ObjectTrajectory.h"
+
+static_assert( jkx::ObjectTravelMP( 0, 0.125f ) == -6.25f );
+static_assert( jkx::ObjectTravelMP( 100, 0.125f ) == 6.25f );
+static_assert( jkx::ObjectTravelMP( 100, 0 ) == 0 );
+static_assert( jkx::ObjectStopsMP( 800, 0, 0.7f ) );
+static_assert( !jkx::ObjectStopsMP( 800, 0.5f, 0.699f ) );
+static_assert( !jkx::ObjectStopsMP( 800, 1, 1 ) );
+static_assert( !jkx::ObjectStopsMP( 0, 0.5f, 1 ) );
+static_assert( !jkx::ObjectStopsMP( -800, 0.5f, 1 ) );
 static_assert( jkx::CanUseSentry( true, false, true, false ) );
 static_assert( !jkx::CanUseSentry( true, true, true, false ) );
 static_assert( !jkx::CanUseSentry( false, false, true, false ) );

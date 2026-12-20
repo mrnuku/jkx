@@ -1,6 +1,24 @@
 #pragma once
 
+#include "../OutcastRandom.h"
+#include "ObjectTrajectory.h"
+
 namespace jkx {
+inline idAngles ObjectSpin( idRandom &random ) {
+	idAngles spin;
+	spin.yaw   = jk2::RandomFloat( random, -300, 300 );
+	spin.pitch = jk2::RandomFloat( random, -10, 10 );
+	spin.roll  = jk2::RandomFloat( random, -10, 10 );
+	return spin;
+}
+
+inline idVec3 ObjectAngularVelocity( idRandom &random ) {
+	// trDelta stores rates. Converting them as a finite orientation would
+	// fold large yaw rates back through the shorter rotation.
+	const idAngles spin = ObjectSpin( random );
+	return idVec3( DEG2RAD( spin.roll ), DEG2RAD( spin.pitch ), DEG2RAD( spin.yaw ) );
+}
+
 // Call once for the completed sweep, before the object's own touch response.
 void ObjectImpact( idEntity &object, const trace_t &trace, const idVec3 &velocity );
 void DoObjectImpact( idEntity &object, idEntity &other, const idVec3 &trajectory, bool damageSelf );

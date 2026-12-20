@@ -3,6 +3,14 @@
 #include "../../movement/Impact.h"
 
 namespace jkx {
+constexpr bool ObjectFloor( float gravity, float normalZ ) {
+	return gravity > 0.0f && normalZ >= 0.7f;
+}
+
+constexpr bool ObjectCeilingStop( float gravity, float normalZ, float verticalSpeed ) {
+	return gravity < 0.0f && normalZ < -0.7f && verticalSpeed > -40.0f;
+}
+
 constexpr bool ObjectImpactContact( float fraction, bool damageable ) {
 	// A sweep starting solid can damage its target even when it didn't
 	// advance far enough for G_RunObject to play the impact cue.

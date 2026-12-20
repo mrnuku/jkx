@@ -19,6 +19,7 @@
 #include "jkx/vehicle/Mount.h"
 #include "jkx/weapon/SaberSweep.h"
 #include "jkx/gamesys/ForceBindings.h"
+#include "jkx/sp/entity/ThrownModel.h"
 #include "jkx/sp/Spawn.inl"
 #include "jkx/sp/Vegetation.inl"
 #include "jkx/mp/Pickup.h"
@@ -5405,6 +5406,9 @@ void idGameLocal::UpdateGravity( void ) {
 				}
 // RAVEN BEGIN
 // ddynerman: jump pads
+			} else if ( campaign && ent->IsType( jkxThrownModel::Type ) &&
+						ent->GetPhysics( )->GetGravity( ) == previous ) {
+				static_cast<jkxThrownModel *>( ent )->ChangeGravity( gravity );
 			} else if ( campaign && ent->IsType( jkxNPC::Type ) && !ent->spawnArgs.FindKey( "target_gravity" ) &&
 						ent->GetPhysics( )->GetGravity( ) == previous ) {
 				ent->GetPhysics( )->SetGravity( gravity );
