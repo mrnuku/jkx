@@ -3227,3 +3227,7 @@ The 23 W3 responsibilities have 81 applicable outcomes. At 7d30dcb01 there were 
 ### W4 multiplayer brush ownership
 
 Moved the existing Academy brush class to the shared MP directory before adding Outcast decisions. The event names, class, damage checks, destruction scheduling and snapshot payload are unchanged. Siege and Academy damage rules still resolve through the same headers. Path ownership alone grants no shared implementation credit.
+
+### W4 shared explosive damage
+
+The rotor break path from W3 now delegates the same bounds query, radial damage calculation, impulse marking and restoration to BrushSplash. The initial caller remains the Academy MP rotor. The extraction preserves the timing relative to target use and removal.

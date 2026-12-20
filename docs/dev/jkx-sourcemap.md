@@ -108,7 +108,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 3,276 indexed functions under `src/game/jkx/`, 1,347 have an owner or block link. Reverse triage covers 1,633 functions, including 1,400 without those links. 529 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 3,277 indexed functions under `src/game/jkx/`, 1,347 have an owner or block link. Reverse triage covers 1,633 functions, including 1,400 without those links. 530 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
