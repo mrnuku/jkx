@@ -227,7 +227,12 @@ struct mapScriptRunner_t {
 	float navGoalRadius;
 	bool  navGoalSolidOK;
 	int	  usableModel;
-	bool				 playerUseBrush;
+	bool				  worldBrush;
+	bool				  staticBrush;
+	int					  brushFlags;
+	int					  brushHealth;
+	char				  brushTarget2[ 128 ];
+	bool				  playerUseBrush;
 	bool				 alwaysOnUseBrush;
 	bool  shaderFrames;
 	bool				  aimUse;

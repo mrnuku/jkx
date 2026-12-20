@@ -691,10 +691,11 @@ def main() -> int:
                                      r'sys\.println\( "JKX_RUN_PARENT_CONTINUED" \);', runner_script):
         raise AssertionError("Campaign RUN lost the child's wait or the parent's continuation")
     if (runner_text.count('"classname" "script_runner"') != 19
-            or runner_text.count('"classname" "relay"') != 6
-            or 'prepared 6 native JK2 point relays, 0 deferred' not in text
+            or runner_text.count('"classname" "relay"') != 3
+            or runner_text.count('"classname" "world_target"') != 3
+            or 'prepared 4 native JK2 point relays, 0 deferred' not in text
             or '"set_active" "1"' not in runner_text or '"set_active" "0"' not in runner_text
-            or '"counter_remaining" "7"' not in runner_text or '"counter_target2" "progress"' not in runner_text
+            or '"count" "7"' not in runner_text or '"counter_target2" "progress"' not in runner_text
             or '"source_targetname" "callback_counter"' not in runner_text
             or 'sys.println( "counter fixture" );' not in runner_script
             or 'prepared 19 native JK2 script runners, 2 deferred' not in text

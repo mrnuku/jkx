@@ -3300,13 +3300,16 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				runner.breakable && runner.breakableHealth == 0 && !runner.breakableHeavy;
 			if ( settings.campaignModelStem == NULL || ( placedBrushMover && runner.placedModel[ 0 ] == '\0' ) ||
 				 !bsp.ReadModel( runner.usableModel, model ) ||
-				 ( model.brushCount == 0 && !runner.shaderFrames && !runner.hologram && !runner.breakableThin &&
-				   !runner.projectileShield && !( activationOnlyBreakable && model.surfaceCount > 0 ) ) ) {
+				 ( model.brushCount == 0 && !runner.worldBrush && !runner.shaderFrames && !runner.hologram &&
+				   !runner.breakableThin && !runner.projectileShield &&
+				   !( activationOnlyBreakable && model.surfaceCount > 0 ) ) ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
 			const char *spawn = "{\n\"classname\" \"func_static\"\n\"name\" \"q3_usable_";
-			if ( runner.toggleFloor ) {
+			if ( runner.worldBrush ) {
+				spawn = "{\n\"classname\" \"world_usable\"\n\"name\" \"q3_usable_";
+			} else if ( runner.toggleFloor ) {
 				spawn = "{\n\"classname\" \"toggle_floor\"\n\"aas_walkable\" \"1\"\n\"toggle_actor_clip\" "
 						"\"1\"\n\"name\" \"q3_usable_";
 			}
@@ -3552,7 +3555,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			} else {
 				out.Text( "\"\n\"hide\" \"" );
 				out.Text( runner.inactive ? "1" : "0" );
-				if ( runner.playerUseBrush ) {
+				if ( !runner.worldBrush && runner.playerUseBrush ) {
 					out.Text( "\"\n\"usable\" \"1\"\n\"player_use_brush\" \"1\"\n\"source_target\" \"" );
 					out.Text( runner.relayTarget );
 					if ( runner.wait > 0 ) {
@@ -3567,7 +3570,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				if ( runner.securityDisplay ) {
 					out.Text( "\"\n\"visibility_group\" \"kejim_security_display" );
 				}
-				if ( runner.shaderFrames ) {
+				if ( !runner.worldBrush && runner.shaderFrames ) {
 					out.Text( "\"\n\"shader_frames\" \"1\"\n\"anim_end\" \"" );
 					out.Integer( runner.shaderEndFrame );
 					if ( runner.shaderEndFrame > 0 ) {
@@ -3582,6 +3585,45 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 						out.Text( "\"\n\"source_target\" \"" );
 						out.Text( runner.relayTarget );
 					}
+				}
+			}
+			if ( runner.worldBrush ) {
+				// Keep use semantics on scripted movers too. Their animator and origin
+				// still belong to the native mover, independent of activation state.
+				if ( !runner.scriptedMover && ( runner.origin[ 0 ] || runner.origin[ 1 ] || runner.origin[ 2 ] ) ) {
+					out.Text( "\"\n" );
+					out.VectorKey( "origin", runner.origin );
+					out.Text( "\"source_classname\" \"" );
+				} else {
+					out.Text( "\"\n\"source_classname\" \"" );
+				}
+				out.Text( runner.staticBrush ? "func_static" : "func_usable" );
+				out.Text( "\"\n\"source_spawnflags\" \"" );
+				out.Integer( runner.brushFlags );
+				out.Text( "\"\n\"source_target\" \"" );
+				out.Text( runner.relayTarget );
+				out.Text( "\"\n\"source_target2\" \"" );
+				out.Text( runner.brushTarget2 );
+				out.Text( "\"\n\"wait\" \"" );
+				out.Scalar( runner.wait );
+				out.Text( "\"\n\"delay\" \"" );
+				out.Scalar( runner.delay );
+				if ( runner.brushHealth ) {
+					out.Text( "\"\n\"health\" \"" );
+					out.Integer( runner.brushHealth );
+				}
+				if ( runner.painTarget[ 0 ] ) {
+					out.Text( "\"\n\"paintarget\" \"" );
+					out.Text( runner.painTarget );
+				}
+				if ( runner.shaderEndFrame ) {
+					out.Text( "\"\n\"anim_end\" \"" );
+					out.Integer( runner.shaderEndFrame );
+				}
+				if ( runner.usableCallback ) {
+					out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
+													: "\"\n\"function\" \"icarus_runner_" );
+					out.Integer( runner.sourceEntity );
 				}
 			}
 			out.Text( "\"\n\"source_targetname\" \"" );
@@ -3607,7 +3649,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				if ( !WriteCampaignBrushes( bsp, model, hiddenMaterial, out, settings, report,
 											runner.canonicalCoreShield, &runner ) ||
 					 !WritePatchCollision( bsp, model, settings, report, out,
-										   runner.scriptedMover ? runner.origin : NULL ) ) {
+										   runner.scriptedMover || runner.worldBrush ? runner.origin : NULL ) ) {
 					return false;
 				}
 			}
