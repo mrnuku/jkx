@@ -1,0 +1,21 @@
+entityDef gas_tank {
+	"spawnclass" "jkxGasTank"
+	"solid" "1"
+	"breakable" "1"
+	"health" "20"
+	"mins" "-4 -4 0"
+	"maxs" "4 4 40"
+}
+
+entityDef damage_gas_burst {
+	"inherit" "damage_gas_tank"
+	"radius" "32"
+	"push" "0"
+}
+
+entityDef planted_bomb {
+	"spawnclass" "jkxPlantedBomb"
+	"player_use_brush" "1"
+	"mins" "-16 -16 0"
+	"maxs" "16 16 70"
+}

@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../ai/AI.h"
 #include "TripMine.h"
+#include "../sp/entity/Hazards.h"
 
 CLASS_DECLARATION( idEntity, jkxTripMine )
 EVENT( EV_PostSpawn, jkxTripMine::Event_Mount )
@@ -15,7 +16,7 @@ jkxTripMine::jkxTripMine( ) {
 }
 
 void jkxTripMine::Spawn( ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+	if ( jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
@@ -44,9 +45,12 @@ void jkxTripMine::Restore( idRestoreGame *savefile ) {
 
 void jkxTripMine::Event_Mount( ) {
 	const idVec3 origin	 = GetPhysics( )->GetOrigin( );
-	const idVec3 forward = GetPhysics( )->GetAxis( )[ 0 ];
+	const idVec3 forward = spawnArgs.FindKey( "tripmine_angles" )
+							   ? spawnArgs.GetAngles( "tripmine_angles" ).ToForward( )
+							   : GetPhysics( )->GetAxis( )[ 0 ];
 	trace_t		 mount;
-	gameLocal.TracePoint( this, mount, origin, origin + forward * 128.0f, MASK_SOLID, this );
+	const int	 mask = MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP;
+	gameLocal.TracePoint( this, mount, origin, origin + forward * 128.0f, mask, this );
 	if ( mount.fraction <= 0.0f || mount.fraction >= 1.0f || mount.c.normal.LengthSqr( ) < 0.5f ) {
 		gameLocal.Warning( "JKX_TRIPMINE_INVALID_MOUNT on '%s' at %s", GetName( ), origin.ToString( ) );
 		PostEventMS( &EV_Remove, 0 );
@@ -57,18 +61,29 @@ void jkxTripMine::Event_Mount( ) {
 	const idVec3   position = mount.c.point;
 	trace_t		   trace;
 	const idBounds bounds = idBounds( vec3_origin ).Expand( 4.0f );
-	gameLocal.TraceBounds( this, trace, position + normal * 32.0f, position, bounds, MASK_SOLID, this );
+	gameLocal.TraceBounds( this, trace, position + normal * 32.0f, position, bounds, mask, this );
 	beamStart = trace.endpos + normal * CM_CLIP_EPSILON;
 	SetOrigin( position );
 	SetAxis( normal.ToMat3( ) );
 	GetPhysics( )->SetContents( CONTENTS_PROJECTILECLIP );
 	fl.takedamage = true;
 	mounted		  = true;
-	SetArmed( spawnArgs.GetBool( "tripmine_start_on" ) );
+	const bool named = spawnArgs.GetString( "source_targetname" )[ 0 ] != '\0';
+	const int  flags = spawnArgs.GetInt( "source_spawnflags" );
+	SetArmed( spawnArgs.FindKey( "tripmine_start_on" ) ? spawnArgs.GetBool( "tripmine_start_on" )
+													   : jkx::MapMineStarts( named, flags ) );
+	// Academy applies its fully-off flag after the optional initial activation.
+	if ( jkx::ConcealedTripMine( jkx::GameVariant( GetGameTitle( ), false ), named, flags ) ) {
+		Hide( );
+		GetPhysics( )->SetContents( 0 );
+		fl.takedamage = false;
+	}
+	gameLocal.DPrintf( "JKX_MAP_MINE name=%s mounted=1 hidden=%d damageable=%d\n", GetName( ), IsHidden( ),
+					   fl.takedamage );
 }
 
 void jkxTripMine::Event_Toggle( idEntity *activator ) {
-	if ( mounted ) {
+	if ( mounted && !IsUseInactive( ) && spawnArgs.GetString( "source_targetname" )[ 0 ] ) {
 		SetArmed( !armed );
 	}
 }
@@ -78,6 +93,8 @@ void jkxTripMine::SetArmed( bool enabled ) {
 		return;
 	}
 	armed = enabled;
+	gameLocal.DPrintf( "JKX_MAP_MINE name=%s armed=%d time=%d\n", GetName( ), armed, gameLocal.time );
+	spawnArgs.SetBool( "tripmine_firing", false );
 	if ( !enabled ) {
 		StopSound( SND_CHANNEL_AMBIENT, false );
 		if ( beam.GetEntity( ) != NULL ) {
@@ -87,6 +104,20 @@ void jkxTripMine::SetArmed( bool enabled ) {
 		return;
 	}
 
+	if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+		Show( );
+		GetPhysics( )->SetContents( CONTENTS_PROJECTILECLIP );
+		fl.takedamage = true;
+	}
+	// A map mine bypasses the weapon's placement delay but still waits one Raven frame for laserTrapThink.
+	nextTrace = gameLocal.time + 100;
+	BecomeActive( TH_THINK );
+}
+
+void jkxTripMine::BeginFiring( ) {
+	spawnArgs.SetBool( "tripmine_firing", true );
+	gameLocal.DPrintf( "JKX_MAP_MINE name=%s firing=1 hidden=%d damageable=%d time=%d\n", GetName( ), IsHidden( ),
+					   fl.takedamage, gameLocal.time );
 	const char *shader = spawnArgs.GetString( "beamShader" );
 	if ( beam.GetEntity( ) == NULL && shader[ 0 ] != '\0' ) {
 		idDict args;
@@ -103,12 +134,13 @@ void jkxTripMine::SetArmed( bool enabled ) {
 	}
 	StartSound( "snd_arm", SND_CHANNEL_ANY, 0, false, NULL );
 	StartSound( "snd_hum", SND_CHANNEL_AMBIENT, SSF_LOOPING, false, NULL );
-	nextTrace = gameLocal.time;
-	BecomeActive( TH_THINK );
 }
 
 void jkxTripMine::Think( ) {
 	if ( armed && gameLocal.time >= nextTrace ) {
+		if ( !spawnArgs.GetBool( "tripmine_firing" ) ) {
+			BeginFiring( );
+		}
 		const idVec3   normal = GetPhysics( )->GetAxis( )[ 0 ];
 		const idBounds bounds = idBounds( vec3_origin ).Expand( 4.0f );
 		const idVec3   end	  = GetPhysics( )->GetOrigin( ) + normal * 2048.0f;
@@ -128,7 +160,7 @@ void jkxTripMine::Think( ) {
 			visual->SetBeamTarget( trace.endpos );
 			visual->Show( );
 		}
-		nextTrace = gameLocal.time + 50;
+		nextTrace = gameLocal.time + 100;
 	}
 	Present( );
 }
