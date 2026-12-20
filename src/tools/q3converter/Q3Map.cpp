@@ -3796,9 +3796,30 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			out.Text( "\"source_target\" \"" );
 			out.Text( runner.relayTarget );
-			out.Text( "\"\n\"snd_break\" \"" );
-			out.Text( runner.breakableSound );
 			out.Text( "\"\n" );
+			if ( runner.targetName[ 0 ] ) {
+				out.Text( "\"source_targetname\" \"" );
+				out.Text( runner.targetName );
+				out.Text( "\"\n" );
+			}
+			if ( !settings.multiplayerArena ) {
+				if ( runner.breakableSplashDamage ) {
+					out.Text( "\"splashDamage\" \"" );
+					out.Integer( runner.breakableSplashDamage );
+					out.Text( "\"\n" );
+				}
+				if ( runner.breakableSplashRadius ) {
+					out.Text( "\"splashRadius\" \"" );
+					out.Integer( runner.breakableSplashRadius );
+					out.Text( "\"\n" );
+				}
+				if ( runner.breakableSound[ 0 ] ) {
+					out.Text( "\"snd_break\" \"" );
+					out.Text( runner.breakableSound );
+					out.Text( "\"\n" );
+				}
+				WriteVolumeCues( out, settings, runner.sourceEntity );
+			}
 			out.VectorKey( "origin", runner.origin );
 			if ( !out.Text( "}\n" ) ) {
 				return false;

@@ -118,6 +118,7 @@ static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t ki
 #include "Q3Machinery.inl"
 #include "Q3SignalMedia.inl"
 #include "Q3FlybyMedia.inl"
+#include "Q3Maglock.inl"
 #include "Q3RunnerExplosion.inl"
 #include "Q3RunnerSky.inl"
 #include "Q3RunnerBeam.inl"
@@ -153,6 +154,7 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 			 ( !multiplayer &&
 			   !ExportFlybyMedia( entities, base, stem, assets, held, work, output, owned, campaign ) ) ||
 			 ( !multiplayer && !ExportFlightTracks( entities, stem, assets, work, output, owned ) ) ||
+			 ( !multiplayer && !ExportMaglockMedia( campaign, assets, stem, volumeCues, work, output, owned ) ) ||
 			 !ExportRunnerMedia( entities, assets, stem, multiplayer, volumeCues, work, output, owned ) ||
 			 !ExportVolumeSounds( entities, assets, stem, multiplayer, volumeCues, campaign.entries, work, output,
 								  owned ) ) {

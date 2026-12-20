@@ -2819,6 +2819,43 @@ static void TestMaglockWriter( ) {
 			   strstr( map, "\"source_target\" \"m2\"" ) != NULL &&
 			   strstr( map, "\"snd_break\" \"sound/jk2/lock_explosion\"" ) != NULL,
 		   "maglock export lost its actor, model, target or sound" );
+	lock.breakableSplashDamage = 21;
+	lock.breakableSplashRadius = 64;
+	lock.maglockEffect		   = true;
+	memcpy( lock.targetName, "lock_a", sizeof( "lock_a" ) );
+	idList<mapVolumeCue_t> cues;
+	const mapVolumeCue_t   wrong = { 216, "fx_break", "effects/other" };
+	const mapVolumeCue_t   blast = { 217, "fx_break", "effects/test/maglock" };
+	cues.Append( wrong );
+	cues.Append( blast );
+	settings.volumeCues = &cues;
+	for ( int variant = 0; variant < 3; ++variant ) {
+		settings.jk2Campaign	  = variant == 0;
+		settings.academyScene	  = variant != 0;
+		settings.multiplayerArena = variant == 2;
+		testFile_t converted;
+		Check( WriteCollisionMap( bsp, 0, converted, settings, report ), "maglock variant export failed" );
+		converted.bytes.Append( 0 );
+		const char *text	 = reinterpret_cast<const char *>( converted.bytes.Ptr( ) );
+		const bool	campaign = !settings.multiplayerArena;
+		Check( strstr( text, "\"source_targetname\" \"lock_a\"" ) && strstr( text, "\"source_target\" \"m2\"" ) &&
+				   !strstr( text, "effects/other" ) &&
+				   ( strstr( text, "\"fx_break\" \"effects/test/maglock\"" ) != NULL ) == campaign &&
+				   ( strstr( text, "\"snd_break\" \"sound/jk2/lock_explosion\"" ) != NULL ) == campaign &&
+				   ( strstr( text, "\"splashDamage\" \"21\"" ) != NULL ) == campaign &&
+				   ( strstr( text, "\"splashRadius\" \"64\"" ) != NULL ) == campaign,
+			   "maglock receiver or campaign explosion fields crossed mode boundaries" );
+	}
+	settings.multiplayerArena = false;
+	lock.maglockEffect		  = false;
+	settings.volumeCues		  = NULL;
+	lock.breakableSound[ 0 ]  = '\0';
+	testFile_t silent;
+	Check( WriteCollisionMap( bsp, 0, silent, settings, report ), "custom lock without explosion rejected" );
+	silent.bytes.Append( 0 );
+	const char *bare = reinterpret_cast<const char *>( silent.bytes.Ptr( ) );
+	Check( !strstr( bare, "\"snd_break\"" ) && !strstr( bare, "\"fx_break\"" ),
+		   "missing lock media produced empty keys" );
 	lock.placedModel[ 0 ] = '\0';
 	testFile_t incomplete;
 	Check( !WriteCollisionMap( bsp, 0, incomplete, settings, report ), "maglock export accepted missing model" );

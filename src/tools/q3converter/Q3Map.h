@@ -347,6 +347,7 @@ struct mapScriptRunner_t {
 	bool				  breakableGlass;
 	bool				  breakableThin;
 	bool				  maglock;
+	bool				  maglockEffect;
 	bool				  gasTank;
 	int					  gasDamage;
 	int					  gasRadius;
