@@ -116,11 +116,15 @@ bool jkxCinematicMusic::SelectMusic( ) {
 			gameLocal.Warning( "JKX cinematic music target '%s' has no sound shader '%s'", GetName( ), shader );
 			return false;
 		}
-		jkxScore *score = gameLocal.isMultiplayer ? NULL : FindScore( );
+		const bool literal = spawnArgs.FindKey( "music" ) != NULL;
+		jkxScore  *score   = gameLocal.isMultiplayer ? NULL : literal ? jkxScore::EnsureController( ) : FindScore( );
+		if ( !gameLocal.isMultiplayer && literal && !score ) {
+			return false;
+		}
 		if ( score ) {
 			const bool restart = !spawnArgs.FindKey( "music" ) &&
 								 !idStr::Icmp( spawnArgs.GetString( "source_targetname" ), "restart_music02" );
-			score->SetCinematicCue( shader, restart );
+			score->SetCinematicCue( shader, restart, literal );
 		} else if ( gameLocal.isMultiplayer ) {
 			PlayArenaMusic( *sound );
 		} else {

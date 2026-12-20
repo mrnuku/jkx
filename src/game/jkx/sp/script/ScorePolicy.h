@@ -14,6 +14,25 @@ enum scoreState_t {
 };
 
 namespace jkx {
+enum class targetFade_t {
+	KEEP,
+	MUTE,
+	RESUME
+};
+
+// Raven's non-dynamic track keeps advancing during silence. Only adjust
+// its gain when the requested state changes or a new track starts.
+constexpr targetFade_t TargetMusicFade( bool started, bool muted, bool silence ) {
+	if ( started ) {
+		muted = false;
+	}
+	if ( silence == muted ) {
+		return targetFade_t::KEEP;
+	}
+	return silence ? targetFade_t::MUTE : targetFade_t::RESUME;
+}
+
+
 // Raven's S_UpdateBackgroundTrack leaves the current track alone if the
 // optional boss track is absent. A newly loaded score starts on explore.
 constexpr scoreState_t BossMusicState( scoreState_t current, bool available ) {

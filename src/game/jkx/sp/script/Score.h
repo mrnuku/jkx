@@ -11,7 +11,8 @@ public:
 	void Think( ) override;
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
-	void SetCinematicCue( const char *cue, bool restart );
+	void SetCinematicCue( const char *cue, bool restart, bool literalTarget = false );
+	static jkxScore *EnsureController( );
 	static jkxScore *StartProfile( const idStr &profile );
 
 private:
@@ -36,6 +37,7 @@ private:
 	bool PlayLoop( const char *cue, int duration, int offset, scoreState_t nextState );
 	bool HostileThreat( const idPlayer &player ) const;
 	int PassedExit( const idDict &profile, const char *track ) const;
+	void UpdateOverride( bool silence );
 	void DynamicMusicUpdate( const idDict &profile, const idPlayer &player );
 	void Publish( );
 };
