@@ -4283,3 +4283,11 @@ Raven and OpenJK MP FxScheduler use a 16,384-unit visual trace. Campaign weather
 No shipped Academy MP arena among the 23 inspected contains a lightning trigger. HazardTest and TestLightningVolumes check trace lengths, count boundaries, variant isolation and per-source keys. W9 requires a synthetic brush, start-off use, solid retry and two clients to check the impact below a hit player and absence of duplicate damage. Campaign storm playback remains a separate regression.
 
 LLVM 23.1.7 Release client, dedicated server, module, combat policy and RBSP builds passed. Both native fixtures passed. The map fixture supplies the two converted cue names directly. It verifies source isolation and map keys, leaving archive-to-effect playback for W9.
+
+### W8 Multiplayer explosive contacts
+
+Raven JK2MP 85f5846 and JK3MP d71d53e `game/g_weapon.c` and OpenJK retain the non-world check in `touchLaserTrap`. The activator is exempt. Other entity hits queue an explosion one server frame later (100 ms) without attaching or enabling a beam. This prevents a moving door leaving a floating mine. World contacts retain ordinary arming. Campaign mounts remain separate.
+
+In `charge_stick`, Academy accepts stationary breakables or upward-facing mover contacts first. Both versions use weapon impacts for immediate detonation and rebound from actors and other rejected surfaces. JKX identifies projectiles by native type and treats unbound Siege brushes as stationary. Custom weapon-bearing nonprojectiles and bound but stationary brushes still need classification. The native fixture checks contact order and component arithmetic. At W9 check delayed impact visibility, moving doors, pack rebound and explosion ownership on the server and a remote client.
+
+Release game compilation and the native JK2 combat policy fixture passed for this batch. The separate BSP fixture identified a rotor media failure under investigation.

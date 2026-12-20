@@ -4,6 +4,8 @@
 #include "../../spawner.h"
 #include "DeployedCharge.h"
 #include "../mp/Player.h"
+#include "../mp/Deployment.h"
+#include "../mp/SiegeBrush.h"
 #include "../jk3mp/Deployment.h"
 #include "../ai/AlertEvents.h"
 #include "../entity/IonCannon.h"
@@ -159,12 +161,43 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 		 static_cast<jkxIonCannon *>( hit )->Shielded( ) ) {
 		return idProjectile::Collide( collision, velocity, hitTeleporter );
 	}
-	// Raven charge_stick leaves a pack in flight on contact with a player.
-	// Let the particle physics handle deflection without firing direct damage.
-	if ( state == LAUNCHED && gameLocal.isMultiplayer && spawnArgs.GetInt( "deploy" ) == 2 && hit &&
-		 hit->IsType( idPlayer::Type ) ) {
+	if ( state == LAUNCHED && gameLocal.isMultiplayer && hit ) {
+		const bool mine = spawnArgs.GetInt( "deploy" ) == 1;
+		const bool moverTop =
+			collision.c.normal.z > 0.0f && ( hit->IsType( idMover::Type ) || hit->IsType( idMover_Binary::Type ) ||
+											 hit->IsType( idMover_Periodic::Type ) );
+		const bool					   stationaryBrush = hit->IsType( jkxSiegeBrush::Type ) && !hit->GetBindMaster( );
+		const jkx::deploymentContact_t contact =
+			jkx::DeploymentContact( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP, mine, hit == GetOwner( ),
+									stationaryBrush, moverTop, hit->IsType( idProjectile::Type ) );
 		hitTeleporter = false;
-		return false;
+		if ( contact == jkx::deploymentContact_t::SKIP_OWNER ) {
+			return false;
+		}
+		if ( contact == jkx::deploymentContact_t::REBOUND ) {
+			idVec3 normal = collision.c.normal;
+			normal.Normalize( );
+			idVec3 rebound;
+			for ( int i = 0; i < 3; ++i ) {
+				// Preserve the Y normal for Z in both Raven versions of charge_stick.
+				rebound[ i ] = jkx::DetPackRebound( velocity[ i ], normal[ i == 2 ? 1 : i ],
+													1 + gameLocal.random.RandomInt( 10 ) );
+			}
+			// SlideMove must not reflect the adjusted velocity a second time.
+			physicsObj.SetBouncyness( 0.0f, false );
+			physicsObj.SetLinearVelocity( rebound );
+			physicsObj.SetAxis( normal.ToMat3( ) );
+			return false;
+		}
+		if ( contact == jkx::deploymentContact_t::DELAY || contact == jkx::deploymentContact_t::EXPLODE ) {
+			physicsObj.SetOrigin( collision.endpos );
+			HoldStuck( );
+			physicsObj.SetContents( 0 );
+			armedAt = -1;
+			CancelEvents( &EV_Explode );
+			PostEventMS( &EV_Explode, mine ? 100 : 0 );
+			return true;
+		}
 	}
 	if ( state == LAUNCHED && collision.c.entityNum != ENTITYNUM_NONE &&
 		 ( hit == NULL || !hit->IsType( idActor::Type ) ) ) {
@@ -295,7 +328,8 @@ bool jkxDeployedCharge::TraceLaserTrap( const idVec3 &start ) {
 void jkxDeployedCharge::Think( ) {
 	idProjectile::Think( );
 	beamValid = false;
-	if ( state != STUCK || IsHidden( ) || spawnArgs.GetInt( "deploy" ) != 1 || gameLocal.time < armedAt ) {
+	if ( state != STUCK || IsHidden( ) || spawnArgs.GetInt( "deploy" ) != 1 || armedAt < 0 ||
+		 gameLocal.time < armedAt ) {
 		ClearBeam( );
 		return;
 	}

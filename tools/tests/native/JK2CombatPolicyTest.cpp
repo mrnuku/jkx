@@ -1517,6 +1517,20 @@ static_assert( !jkx::RestartBodyShot( false, true, 400, 200 ) );
 #include "../../../src/game/jkx/jk3sp/weapon/Selection.h"
 #include "../../../src/game/jkx/jk3sp/weapon/Combat.h"
 #include "src/game/jkx/jk3mp/Deployment.h"
+#include "src/game/jkx/mp/Deployment.h"
+
+static_assert( jkx::DeploymentContact( true, true, true, false, false, false ) ==
+			   jkx::deploymentContact_t::SKIP_OWNER );
+static_assert( jkx::DeploymentContact( false, true, false, false, true, false ) == jkx::deploymentContact_t::DELAY );
+static_assert( jkx::DeploymentContact( true, true, false, true, false, false ) == jkx::deploymentContact_t::DELAY );
+static_assert( jkx::DeploymentContact( true, false, false, true, false, false ) == jkx::deploymentContact_t::MOUNT );
+static_assert( jkx::DeploymentContact( true, false, false, false, true, false ) == jkx::deploymentContact_t::MOUNT );
+static_assert( jkx::DeploymentContact( false, false, false, true, true, false ) == jkx::deploymentContact_t::REBOUND );
+static_assert( jkx::DeploymentContact( true, false, false, false, false, false ) == jkx::deploymentContact_t::REBOUND );
+static_assert( jkx::DeploymentContact( true, false, false, false, false, true ) == jkx::deploymentContact_t::EXPLODE );
+static_assert( jkx::DetPackRebound( -20.0f, 1.0f, 5 ) == -10.0f );
+static_assert( jkx::DetPackRebound( 10.0f, -1.0f, 10 ) == 0.0f );
+
 
 static_assert( jkx::TrapActivationJK3( false ) == 1000 && jkx::TrapActivationJK3( true ) == 2000 );
 static_assert( !jkx::ProximityExpiredJK3( 31000, 3000 ) && jkx::ProximityExpiredJK3( 31001, 3000 ) );
