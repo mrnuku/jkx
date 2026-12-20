@@ -2569,6 +2569,8 @@ static void TestMovingTargetBeam( ) {
 	train.sourceEntity						= 1221;
 	train.beamTrainCount					= 2;
 	train.beamTrainCorners[ 0 ].speed		= 30;
+	train.beamTrainCorners[ 0 ].wait		= 2;
+	train.beamTrainCorners[ 0 ].flags		= 4;
 	train.beamTrainCorners[ 1 ].speed		= 10;
 	train.beamTrainCorners[ 1 ].origin[ 0 ] = 32;
 	memcpy( train.beamTrainCorners[ 0 ].fire, "door_corner", sizeof( "door_corner" ) );
@@ -2591,6 +2593,8 @@ static void TestMovingTargetBeam( ) {
 				   NULL &&
 			   strstr( map, "\"train_count\" \"2\"\n\"train_loop\" \"0\"\n\"train_start_on\" \"0\"" ) != NULL &&
 			   strstr( map, "\"train_speed_0\" \"30\"\n\"train_fire_0\" \"door_corner\"" ) != NULL &&
+			   strstr( map, "\"train_wait_0\" \"2\"\n\"train_flags_0\" \"4\"" ) != NULL &&
+			   strstr( map, "\"train_wait_1\"" ) == NULL &&
 			   strstr( map, "\"train_corner_1\" \"32 0 0\"\n\"train_speed_1\" \"10\"" ) != NULL &&
 			   strstr( map, "\"beam_target_alias\" \"moving_laser_end2\"" ) != NULL &&
 			   strstr( map, "\"train_fire_1\"" ) == NULL && strstr( map, "\"beam_endpoint\"" ) == NULL,
@@ -7764,6 +7768,22 @@ static void TestIcarusInactive( ) {
 		Check( strstr( commands, "owner.lock( 2 );" ) && strstr( commands, "owner.lock( 0 );" ),
 			   "SET_INACTIVE lock changed ordinary activation" );
 	}
+	offset = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset = AddCameraFixtureText( bytes, offset, "SET_RAILCENTERTRACKLOCKED" );
+	offset = AddCameraFixtureText( bytes, offset, "route" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset = AddCameraFixtureText( bytes, offset, "SET_RAILCENTERTRACKUNLOCKED" );
+	offset = AddCameraFixtureText( bytes, offset, "route" );
+	testFile_t rail;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "rail", &rail, result ),
+		   "Academy rail commands failed to translate" );
+	rail.bytes.Append( 0 );
+	const char *commands = reinterpret_cast<const char *>( rail.bytes.Ptr( ) );
+	Check( strstr( commands, "owner.jkxRailCenter( \"route\", 1 );" ) &&
+			   strstr( commands, "owner.jkxRailCenter( \"route\", 0 );" ),
+		   "rail lock order" );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "rail", NULL, result ),
+		   "Outcast accepted Academy rail commands" );
 }
 
 static void TestIcarusNestedDoorInsert( ) {

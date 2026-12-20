@@ -1543,6 +1543,8 @@ struct campaignSoundContext_t {
 };
 
 struct campaignRunners_t {
+	char					   railSounds[ 30 ][ 128 ] = { };
+	bool					   readRailSounds		   = false;
 	idList<mapScriptRunner_t> entries;
 	idFile_Memory			  script;
 	idList<icarusSoundEntry_t> sounds;
@@ -8755,7 +8757,11 @@ static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const cha
 		const bool door		= entities.Equal( *type, "func_door" );
 		const bool periodic = entities.Equal( *type, "func_rotating" ) || entities.Equal( *type, "func_bobbing" ) ||
 							  entities.Equal( *type, "func_pendulum" );
-		if ( !lock && !button && !train && !periodic && !platform && !door ) {
+		const bool academy = outputNamespace.academy && !multiplayer;
+		const bool track   = academy && entities.Equal( *type, "rail_track" );
+		const bool lane	   = academy && entities.Equal( *type, "rail_lane" );
+		const bool rail	   = academy && entities.Equal( *type, "rail_mover" );
+		if ( !track && !lane && !rail && !lock && !button && !train && !periodic && !platform && !door ) {
 			continue;
 		}
 		mapScriptRunner_t runner = { };
@@ -8791,7 +8797,22 @@ static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const cha
 				 !entities.Scalar( i, "spawnflags", flags, found ) ) {
 				return false;
 			}
-			if ( platform || door ) {
+			if ( track || lane ) {
+				runner.railTrack  = track;
+				runner.railLane	  = lane;
+				runner.railVolume = model;
+				if ( track && !campaign.readRailSounds ) {
+					campaign.readRailSounds		  = true;
+					campaignSoundContext_t sounds = { assets, scene, campaign.sounds };
+					for ( int j = 1; j <= 30; ++j ) {
+						const idStr source = j == 30 ? "sound/effects/whoosh_tunnel" : va( "sound/effects/woosh%d", j );
+						char ( &path )[ 128 ] = campaign.railSounds[ j - 1 ];
+						if ( !CollectCampaignSound( source.c_str( ), 0, ICARUS_SOUND_ATTENUATED, path, &sounds ) ) {
+							common->Warning( "jkxQ3Convert: missing rail sound %s", source.c_str( ) );
+						}
+					}
+				}
+			} else if ( platform || door ) {
 				if ( !ReadBrushMover( entities, i, model, platform, multiplayer, flags, runner ) ) {
 					return false;
 				}
@@ -8801,6 +8822,7 @@ static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const cha
 				runner.binaryButton	 = button;
 				runner.brushTrain	 = train;
 				runner.periodicMover = periodic;
+				runner.railMover	 = rail;
 			}
 		}
 		if ( runner.brushTrain || runner.binaryButton || runner.periodicMover || runner.platform ||
@@ -9072,6 +9094,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.jk2Campaign		 = !settings.academyScene && !settings.multiplayerArena;
 		settings.campaignModelStem = stem;
 		settings.scriptRunners	   = campaign->entries.Ptr( );
+		settings.railSounds			 = campaign->railSounds;
 		settings.scriptRunnerCount = campaign->entries.Num( );
 	}
 	outputs[ 5 ] = idStr( "reports/" ) + base + ".surfaces.tsv";

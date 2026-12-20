@@ -644,6 +644,7 @@ protected:
 	void					Event_ActivateTargets( idEntity *activator );
 	void Event_InterrogatorPoison( );
 	void Event_UseNamedTarget( const char *target, const char *source );
+	void Event_RailCenter( const char *track, float locked );
 	void Event_RemoveNamedTarget( const char *target, const char *source );
 	void Event_Kill( const char *target, const char *source );
 	void Event_SetActorUnsupported( const char *field, float value );

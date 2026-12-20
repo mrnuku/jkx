@@ -1,0 +1,16 @@
+entityDef rail_track {
+	"spawnclass" "jkxRailTrack"
+	"noclipmodel" "1"
+}
+
+entityDef rail_lane {
+	"spawnclass" "idSpawnableEntity"
+	"source_classname" "rail_lane"
+	"noclipmodel" "1"
+}
+
+entityDef rail_mover {
+	"spawnclass" "jkxRailMover"
+	"solid" "0"
+	"nopush" "1"
+}
