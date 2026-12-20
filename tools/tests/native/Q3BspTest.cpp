@@ -852,6 +852,7 @@ static void TestEntities( ) {
 		changes[ i ].activeState		= i != 0;
 		idStr::Copynz( changes[ i ].relayTarget, "group", sizeof( changes[ i ].relayTarget ) );
 	}
+	changes[ 1 ].relayCallback = true;
 	testFile_t stateMap;
 	Check( WriteCollisionMap( mixedBsp, 0, stateMap, activation, report ), "Academy state setter export failed" );
 	stateMap.bytes.Append( 0 );
@@ -859,6 +860,10 @@ static void TestEntities( ) {
 	Check( strstr( stateText, "\"source_target\" \"group\"\n\"set_active\" \"0\"" ) &&
 			   strstr( stateText, "\"source_target\" \"group\"\n\"set_active\" \"1\"" ),
 		   "Academy MP lost activation direction on shared targets" );
+	Check( strstr( stateText, "\"arena_script\" \"1\"" ) &&
+			   strstr( stateText, "\"function\" \"jk3::icarus_runner_101\"" ) &&
+			   !strstr( stateText, "jk3::icarus_runner_100" ),
+		   "Academy state callbacks must bind only the scripted receiver" );
 	mapScriptRunner_t station = { };
 	station.sourceEntity	  = mixedEntities.Count( ) - 1;
 	station.floorStation	  = MAP_FLOOR_STATION_HEALTH;
@@ -8005,7 +8010,12 @@ static void TestIcarusInactive( ) {
 	const char *off	   = strstr( output, "owner.jkxSetTriggerInactive( 1 )" );
 	Check( off && strstr( off, "owner.jkxSetTriggerInactive( 0 )" ),
 		   "SET_INACTIVE must address the script owner in source order" );
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && ArenaUseScript( view, result ),
+		   "Academy arena rejected mixed-case activation booleans" );
 	bytes[ value + 8 ] = 'x';
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !ArenaUseScript( view, result ) &&
+			   result.offset == 8 && result.opcode == ravenIcarus::ID_SET,
+		   "Arena incorrectly admitted malformed activation" );
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "direct_set", NULL, result ),
 		   "invalid SET_INACTIVE value was treated as a boolean" );
 	offset = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
@@ -8014,6 +8024,8 @@ static void TestIcarusInactive( ) {
 	offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
 	offset = AddCameraFixtureText( bytes, offset, "SET_INACTIVE" );
 	offset = AddCameraFixtureText( bytes, offset, "UNLOCKED" );
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !ArenaUseScript( view, result ),
+		   "Non-door arena receiver accepted a mover team lock" );
 	for ( int title = 0; title < 2; ++title ) {
 		testFile_t locks;
 		Check( view.Open( bytes, offset, bspSettings_t( ), title != 0 ) &&

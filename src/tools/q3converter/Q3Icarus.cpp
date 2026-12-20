@@ -3982,11 +3982,12 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 		if ( op.opcode == ID_SET && op.memberCount == 2 && script.ReadMember( op, 0, first ) ) {
 			const char	  *field = first.Text( );
 			icarusMember_t value;
-			supported =
-				field &&
-				( AsciiEqual( field, "set_player_usable" ) || AsciiEqual( field, "set_func_usable_visible" ) ) &&
-				script.ReadMember( op, 1, value ) && value.Text( ) &&
-				( AsciiEqual( value.Text( ), "true" ) || AsciiEqual( value.Text( ), "false" ) );
+			// LOCKED/UNLOCKED also use SET_INACTIVE, but require a door owner.
+			supported = field &&
+						( AsciiEqual( field, "set_player_usable" ) || AsciiEqual( field, "set_func_usable_visible" ) ||
+						  AsciiEqual( field, "set_inactive" ) ) &&
+						script.ReadMember( op, 1, value ) && value.Text( ) &&
+						( AsciiEqual( value.Text( ), "true" ) || AsciiEqual( value.Text( ), "false" ) );
 		} else if ( op.opcode == ID_WAIT ) {
 			double minimum;
 			double maximum;

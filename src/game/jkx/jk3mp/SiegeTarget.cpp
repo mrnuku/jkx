@@ -17,6 +17,21 @@ void jkxSiegeTarget::Event_Activate( idEntity *activator ) {
 	}
 	// g_target.c registers these state setters in every Academy mode.
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && spawnArgs.FindKey( "set_active" ) ) {
+		// target_activate_use and target_deactivate_use start BSET_USE on
+		// the setter itself before changing the entire named group.
+		const idStr callback = spawnArgs.GetString( "function" );
+		if ( GetGameTitle( ) == jkx::GAME_JK3 && !callback.IsEmpty( ) ) {
+			const function_t *function = FindTargetScript( callback, *this );
+			if ( function ) {
+				idEntityPtr<jkxSiegeTarget> self( this );
+				firing = true;
+				RunTargetScript( function, this, callback, *this );
+				if ( !self.GetEntity( ) ) {
+					return;
+				}
+				firing = false;
+			}
+		}
 		SetActiveState( spawnArgs.GetString( "source_target" ), spawnArgs.GetBool( "set_active" ) );
 		return;
 	}

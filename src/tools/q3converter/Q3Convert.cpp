@@ -10917,7 +10917,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool counter	   = arena.siege && entities.Equal( *type, "target_counter" );
 		const bool worldTarget =
 			multiplayer ? !counter && !( arena.siege && entities.Equal( *type, "target_relay" ) ) &&
-							  ArenaWorldUseTarget( entities, *type )
+							  ( ArenaWorldUseTarget( entities, *type ) ||
+								( entities.Equal( *type, "light" ) && entities.Find( i, "targetname" ) ) )
 						: WorldTargetClass( entities, i, true, false ) != NULL ||
 							  entities.Equal( *type, "shooter_plasma" ) || entities.Equal( *type, "emplaced_gun" ) ||
 							  entities.Equal( *type, "emplaced_eweb" ) || entities.Equal( *type, "target_push" ) ||
@@ -11069,14 +11070,11 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			runner.changesActiveState = true;
 			runner.activeState		  = activate;
 		}
-		if ( ( worldTarget || checkpoint || ( changeActive && !multiplayer ) ) && entities.Find( i, "usescript" ) ) {
+		if ( ( worldTarget || checkpoint || changeActive ) && entities.Find( i, "usescript" ) ) {
 			runner.worldTarget	 = worldTarget;
 			runner.checkpoint	 = checkpoint;
 			runner.relayCallback = true;
 		} else if ( changeActive ) {
-			if ( multiplayer && entities.Find( i, "usescript" ) ) {
-				common->Printf( "Academy deferred multiplayer activation script %d\n", i );
-			}
 			runner.count = -1;
 			campaign.entries.Append( runner );
 			continue;
@@ -11343,13 +11341,15 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				 !entities.Scalar( i, "delay", runner.delay, found ) ||
 				 !entities.Scalar( i, "wait", runner.wait, found ) || !entities.Scalar( i, "count", count, found ) ||
 				 flags < 0 || flags > 65535 || flags != int( flags ) ||
-				 ( !worldTarget && !runner.usableCallback && ( int( flags ) & ~129 ) ) ||
+				 ( !worldTarget && !runner.usableCallback && !runner.siegeTarget && ( int( flags ) & ~129 ) ) ||
 				 ( found && ( count < -1 || count > 100000 || count != int( count ) ) ) ) {
 				common->Warning( "jkxQ3Convert: invalid Academy script runner %d", i );
 				return false;
 			}
 			runner.count		  = runner.relayCallback ? -1 : ( found ? int( count ) : 1 );
-			if ( !runner.usableCallback ) {
+			// SP_target_activate/deactivate in codemp install only use. They
+			// never interpret the script runner's INACTIVE or run-on-activator bits.
+			if ( !runner.usableCallback && !runner.siegeTarget ) {
 				runner.inactive = ( int( flags ) & 128 ) != 0;
 			}
 			runner.runOnActivator = !runner.usableCallback && !runner.relayCallback && ( int( flags ) & 1 ) != 0;
