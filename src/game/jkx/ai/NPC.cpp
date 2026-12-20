@@ -2,6 +2,7 @@
 #include "../../Target.h"
 #include "../../ai/AI_Manager.h"
 #include "NPC.h"
+#include "../sp/Door.h"
 #include "../gamesys/Timer.h"
 #include "../jk3sp/ai/Howler.h"
 #include "../jk3sp/ai/Spawn.h"
@@ -3590,15 +3591,17 @@ static bool IsMovingLift( const idDoor *lift ) {
 static bool DoorHasApproachTrigger( const idAI &actor, const idDoor &door, const idBounds &approachBounds ) {
 	const char *target = door.spawnArgs.GetString( "source_targetname" );
 	if ( !*target ) {
-		return false;
+		return door.HasDoorTrigger( );
 	}
 	idEntity *triggers[ 32 ];
 	const int count = gameLocal.EntitiesTouchingBounds( &actor, approachBounds, CONTENTS_TRIGGER, triggers, 32 );
 	for ( int i = 0; i < count; ++i ) {
 		const idEntity *trigger = triggers[ i ];
 		const idDict   &args	= trigger->spawnArgs;
-		if ( !args.GetBool( "npc_touch" ) || args.GetBool( "inactive" ) || args.GetBool( "require_use" ) ||
-			 idStr::Icmp( args.GetString( "source_target" ), target ) != 0 ) {
+		if ( ( !args.GetBool( "npc_touch" ) && !args.GetBool( "actor_touch" ) ) || args.GetBool( "inactive" ) ||
+			 args.GetBool( "require_use" ) ||
+			 ( idStr::Icmp( args.GetString( "source_target" ), target ) &&
+			   idStr::Icmp( args.GetString( "source_target2" ), target ) ) ) {
 			continue;
 		}
 		const char *npcName = args.GetString( "npc_touch_name" );
@@ -3647,7 +3650,10 @@ bool jkxNPC::DirectNavGoalDestination( const idEntity &goal, idVec3 &destination
 		idDoor		  &door		= *static_cast<idDoor *>( blocker );
 		const idVec3   contact	= sweep.endpos - rise;
 		const idBounds approach = physicsObj.GetAbsBounds( ).Translate( contact - start );
-		if ( door.IsLocked( ) || VerticalLift( &door ) != NULL || !DoorHasApproachTrigger( *this, door, approach ) ) {
+		idDoor		  &master	= jkx::DoorMaster( door );
+		if ( VerticalLift( &door ) != NULL ||
+			 !jkx::EntIsUnlockedDoor( master, master.GetGameTitle( ) == jkx::GAME_JK3 ) ||
+			 !DoorHasApproachTrigger( *this, master, approach ) ) {
 			return false;
 		}
 		supportEnd = contact;

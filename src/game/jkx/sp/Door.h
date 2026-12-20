@@ -16,16 +16,21 @@ inline idEntity *DoorTrigger( idDoor &door, bool requireActive, bool academy ) {
 	for ( const char *key : keys ) {
 		for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
 			const idDict &args = ent->spawnArgs;
-			if ( !ent->IsType( idTrigger_Multi::Type ) || !args.GetBool( "brush_trigger" ) ||
-				 idStr::Icmp( args.GetString( key ), name ) ) {
+			if ( ent->GetInstance( ) != door.GetInstance( ) || idStr::Icmp( args.GetString( key ), name ) ) {
 				continue;
 			}
 			if ( requireActive ) {
-				// G_TriggerActive excludes PLAYERONLY. The converter emits the two other touch modes explicitly.
-				if ( args.GetBool( "inactive" ) || ( !args.GetBool( "actor_touch" ) && !args.GetBool( "npc_touch" ) ) ||
-					 ( !academy && !idStr::Icmp( args.GetString( "source_class" ), "trigger_once" ) ) ) {
+				// G_TriggerActive excludes PLAYERONLY. Academy admits trigger_once
+				// only for the primary target, never through target2.
+				const char *type = args.GetString( "source_classname", args.GetString( "source_class" ) );
+				if ( !ent->IsType( idTrigger_Multi::Type ) || !args.GetBool( "brush_trigger" ) ||
+					 args.GetBool( "inactive" ) || ( !args.GetBool( "actor_touch" ) && !args.GetBool( "npc_touch" ) ) ||
+					 ( type[ 0 ] && idStr::Icmp( type, "trigger_multiple" ) &&
+					   !( academy && key == keys[ 0 ] && !idStr::Icmp( type, "trigger_once" ) ) ) ) {
 					continue;
 				}
+			} else if ( !( ent->GetPhysics( )->GetContents( ) & CONTENTS_TRIGGER ) ) {
+				continue;
 			}
 			return ent;
 		}
@@ -39,6 +44,7 @@ inline bool EntIsUnlockedDoor( idDoor &leaf, bool academy ) {
 		return DoorTrigger( door, true, academy ) != NULL;
 	}
 	return !door.IsLocked( ) && !door.IsNoTouch( ) && !door.health && !door.spawnArgs.GetBool( "inactive" ) &&
-		   !door.spawnArgs.GetBool( "player_use_brush" ) && !door.spawnArgs.GetBool( "force_activate" );
+		   !door.spawnArgs.GetInt( "triggerLockCount" ) && !door.spawnArgs.GetBool( "player_use_brush" ) &&
+		   !door.spawnArgs.GetBool( "force_activate" );
 }
 }

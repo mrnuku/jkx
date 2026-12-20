@@ -468,6 +468,13 @@ protected:
 	void					MatchActivateTeam( moverState_t newstate, int time );
 	void					JoinActivateTeam( idMover_Binary *master );
 	idClipModel *CreatePlatTrigger( );
+	bool SourceBinaryMover( ) const;
+	void ReturnAfter( int msec );
+	void BlockedDoor( idEntity *obstacle );
+	void UseBinaryMoverGo( );
+	void UseSourceMover( idEntity *activator, bool clientUse );
+	void SetBinaryTravel( const idVec3 &from, const idVec3 &to, int time );
+	void ReachedSourceMover( bool opened );
 
 	void					UpdateMoverSound( moverState_t state );
 	void					SetMoverState( moverState_t newstate, int time );
@@ -509,7 +516,14 @@ public:
 	virtual void			Show( void );
 
 	bool					IsOpen( void );
-	bool					IsNoTouch( void );
+	bool IsNoTouch( void );
+
+	bool HasDoorTrigger( ) const {
+		return trigger != NULL;
+	}
+
+	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+				 float damageScale, int location ) override;
 	int						IsLocked( void );
 	void					Lock( int f );
 	void					Use( idEntity *other, idEntity *activator );

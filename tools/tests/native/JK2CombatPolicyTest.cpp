@@ -16,6 +16,21 @@ static_assert( jkx::ObjectImpactInjury( jkx::gameVariant_t::JK3SP, 400, 50, 8, t
 static_assert( jkx::ObjectImpactInjury( jkx::gameVariant_t::JK3SP, 399, 300, 8, true ) == 0 );
 static_assert( jkx::ObjectBounceFactor( 50 ) == 1 && jkx::ObjectBounceFactor( 120 ) == 0.5f );
 
+#include "src/game/jkx/entity/BinaryPolicy.h"
+static_assert( jkx::BinaryReturnTime( true, false, 1000, 320, true ) == 320 );
+static_assert( jkx::BinaryReturnTime( true, false, 1000, 320, false ) == 1000 );
+static_assert( jkx::BinaryReturnTime( false, true, 2000, 0, true ) == -1 );
+static_assert( jkx::BinaryReturnTime( false, true, 2000, 0, false ) == 100 );
+static_assert( jkx::BinaryReturnTime( false, true, -1000, 0, false ) == -1 );
+static_assert( jkx::BinaryReverseTime( 1100, 400, 150 ) == 850 );
+static_assert( jkx::BinaryReverseTime( 1100, 400, 450 ) == 1100 );
+static_assert( jkx::DoorTouchAllowed( true, true, 2, 2 ) && !jkx::DoorTouchAllowed( true, true, 2, 1 ) );
+static_assert( !jkx::DoorTouchAllowed( true, true, 0, 0 ) && !jkx::DoorTouchAllowed( true, false, 2, 2 ) );
+static_assert( jkx::DoorSpawnTrigger( true, true, true, true ) && !jkx::DoorSpawnTrigger( false, false, true, false ) );
+static_assert( jkx::DoorSpawnTrigger( false, false, false, false ) &&
+			   !jkx::DoorSpawnTrigger( false, true, false, false ) );
+static_assert( jkx::SpectatorDoorExit( 15, -100, 130 ) == 140 && jkx::SpectatorDoorExit( 16, -100, 130 ) == -110 );
+
 static_assert( jkx::ThrowKnockbackJK3( 0 ) == 200 && jkx::ThrowKnockbackJK3( 60 ) == 140 );
 static_assert( jkx::ThrowKnockbackJK3( 100 ) == 100 && jkx::ThrowKnockbackJK3( 4096 ) == 100 );
 static_assert( jkx::ThrowHorizontalJK3( 100, 1000, 0, true ) == 1600 );

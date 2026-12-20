@@ -3178,3 +3178,9 @@ The SP fighter death branch still needs the TIE model and fighter_explosion2 eff
 ### W3 Academy MP brush filter extraction
 
 The Siege receiver from dee84145d and d18648548 still checks match and team before applying the damage filter. The pinned codemp FL_BBRUSH exclusions and pain debounce now live in BrushDamage.h. The next consumer is the damageable rotating brush. This extraction retains the previous damage names, attacker test and absolute wait deadline. Recheck heavy-only damage and single-fire pain targets in the W3 fixtures.
+
+### W3 binary travel and door teams
+
+The 85f5846 and d71d53e g_mover paths distinguish SP and Academy MP use, arrival and return from the older Outcast MP client reuse and delay rules. [UseSourceMover](../../src/game/jkx/entity/BinaryTravel.inl "idMover_Binary::UseSourceMover") keeps callbacks and delays ahead of the travel decision. The native parametric team still moves and rolls back the leaves. The MP spectator exit follows the original opposite edge plus ten units, with the Academy hull and area veto. The later OpenJK Academy inset and retained view differ.
+
+Both SP Q3_Interface implementations use SET_INACTIVE for locked and unlocked as well as booleans. [Lock](../../src/game/Mover.cpp "idDoor::Lock") applies to the team. A trigger locked by multiple magnetic locks waits for the final release. Academy NPC passage through trigger_once applies only to its primary link. Academy MP NPC navigation and vehicle-only access await those consumers. A maglock blast still needs the converted effect. Check named doors, spectator obstruction, scripted ownership and two locks separately. JK2CombatPolicyTest and Q3BspTest cover timing and translation. Run jkx_doors.py and the two arena probes in W9.

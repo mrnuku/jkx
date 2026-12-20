@@ -847,6 +847,16 @@ void idThread::CancelCinematicScope( int scope ) {
 	}
 }
 
+bool idThread::ActorRunning( int spawnId ) {
+	for ( int i = 0; i < threadList.Num( ); ++i ) {
+		const idThread *thread = threadList[ i ];
+		if ( spawnId && thread->actorOwner == spawnId && !thread->interpreter.threadDying ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void idThread::CancelAffectThread( int spawnId, int scope ) {
 	for ( int i = 0; i < threadList.Num( ); ++i ) {
 		idThread *thread = threadList[ i ];

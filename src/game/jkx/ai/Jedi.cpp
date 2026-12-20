@@ -4,6 +4,7 @@
 #include "../gamesys/Animation.h"
 #include "../jk3sp/Character.h"
 #include "../sp/script/ScriptAnimation.h"
+#include "../sp/Door.h"
 #include "../weapon/ForceSpeed.h"
 #include "AlertEvents.h"
 #include "../weapon/SaberBlade.h"
@@ -5301,7 +5302,8 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 		const float radius	= Max( hull[ 1 ].x, hull[ 1 ].y );
 		idEntity   *blocker = gameLocal.GetTraceEntity( trace );
 		if ( distance * ( 1.0f - trace.fraction ) <= radius ||
-			 ( blocker && blocker->IsType( idDoor::Type ) && !static_cast<idDoor *>( blocker )->IsLocked( ) &&
+			 ( blocker && blocker->IsType( idDoor::Type ) &&
+			   jkx::EntIsUnlockedDoor( *static_cast<idDoor *>( blocker ), blocker->GetGameTitle( ) == jkx::GAME_JK3 ) &&
 			   ( trace.endpos - start ).LengthSqr( ) >= Square( 16.0f ) ) ) {
 			blockedAhead = false;
 		}

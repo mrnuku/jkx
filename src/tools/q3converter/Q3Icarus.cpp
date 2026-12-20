@@ -1192,8 +1192,16 @@ static bool FormatTriggerInactive( const icarusView_t &script, const icarusInstr
 								   const char *field, char ( &line )[ 384 ], bool taskBody ) {
 	icarusMember_t value;
 	if ( field == NULL || !AsciiEqual( field, "set_inactive" ) || instruction.memberCount != 2 ||
-		 !script.ReadMember( instruction, 1, value ) || value.Text( ) == NULL ||
-		 ( !AsciiEqual( value.Text( ), "true" ) && !AsciiEqual( value.Text( ), "false" ) ) ) {
+		 !script.ReadMember( instruction, 1, value ) || value.Text( ) == NULL ) {
+		return false;
+	}
+	// Q3_Interface accepts lock operations as well as activation booleans.
+	// Only the door event updates the entire mover team.
+	if ( AsciiEqual( value.Text( ), "locked" ) || AsciiEqual( value.Text( ), "unlocked" ) ) {
+		idStr::snPrintf( line, sizeof( line ), "\towner.lock( %d );\n", AsciiEqual( value.Text( ), "locked" ) ? 2 : 0 );
+		return true;
+	}
+	if ( !AsciiEqual( value.Text( ), "true" ) && !AsciiEqual( value.Text( ), "false" ) ) {
 		return false;
 	}
 	// The owner already follows AFFECT and RUN. Q3_SetInactive also applies
@@ -3576,6 +3584,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxMatchAnimBoth( string clip );\n#endif\n"
 					   "#ifndef JKX_NATIVE_TRIGGER_INACTIVE\n#define JKX_NATIVE_TRIGGER_INACTIVE\n"
 					   "scriptEvent float jkxSetTriggerInactive( float inactive );\n#endif\n"
+					   "#ifndef JKX_MOVER_LOCK\n#define JKX_MOVER_LOCK\nscriptEvent void lock( float state );\n#endif\n"
 					   "#ifndef JKX_NATIVE_ACTOR_SET_EVENT\n#define JKX_NATIVE_ACTOR_SET_EVENT\n"
 					   "scriptEvent float setNamedEnemy( string target );\n"
 					   "scriptEvent float jkxSetActor( string field, float value );\n"

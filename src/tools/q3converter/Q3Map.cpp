@@ -423,6 +423,14 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 	out.Text( trigger.targetName );
 	out.Text( "\"\n\"source_script_targetname\" \"" );
 	out.Text( trigger.scriptTargetName );
+	if ( settings.entities ) {
+		const entityString_t *type = settings.entities->Find( trigger.sourceEntity, "classname" );
+		if ( type && ( settings.entities->Equal( *type, "trigger_once" ) ||
+					   settings.entities->Equal( *type, "trigger_multiple" ) ) ) {
+			out.Text( "\"\n\"source_classname\" \"" );
+			out.Text( settings.entities->Equal( *type, "trigger_once" ) ? "trigger_once" : "trigger_multiple" );
+		}
+	}
 	if ( trigger.triggerHurtDamage > 0 ) {
 		if ( settings.multiplayerArena && trigger.triggerFalling ) {
 			out.Text( "\"\n\"falling_to_death\" \"1\"\n\"on\" \"1\"\n\"delay\" \"0\"\n\"def_damage\" "
@@ -1635,6 +1643,12 @@ static bool WriteMoverKeys( mapWriter_t &out, const mapSettings_t &settings, con
 	}
 	if ( !WriteTargetString( out, entities, i, "delay", legacyArena ? "delay_ms" : "openWait" ) ) {
 		return false;
+	}
+	if ( runner.usableCallback ) {
+		out.Text( settings.academyScene ? "\"mover_use_function\" \"jk3::icarus_runner_"
+										: "\"mover_use_function\" \"icarus_runner_" );
+		out.Integer( i );
+		out.Text( "\"\n" );
 	}
 	if ( !runner.slidingDoor ) {
 		const char *const moverKeys[] = { "speed",		 "dmg",		   "height",	   "phase",		  "lip",
@@ -3697,8 +3711,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"damage\" \"" );
 				out.Scalar( runner.doorDamage );
 				out.Text( "\"\n\"wait\" \"" );
-				// The native toggle holds at its endpoint. A wait of -1 would also block manual closing.
-				out.Scalar( runner.doorToggle ? 0 : runner.wait );
+				// Negative waits retire the use function even on toggle doors.
+				out.Scalar( runner.wait );
 				if ( runner.doorToggle ) {
 					out.Text( "\"\n\"toggle\" \"1" );
 				}

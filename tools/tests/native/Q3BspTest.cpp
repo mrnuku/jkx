@@ -1617,7 +1617,7 @@ static void TestBaseCoolantHurt( ) {
 	const char *shutterMap = reinterpret_cast<const char *>( shutterOutput.bytes.Ptr( ) );
 	Check( strstr( shutterMap, "\"classname\" \"func_door\"\n\"name\" \"q3_door_1515\"" ) != NULL &&
 			   strstr( shutterMap, "\"movedir\" \"-1\"\n\"speed\" \"20\"" ) != NULL &&
-			   strstr( shutterMap, "\"wait\" \"0\"\n\"toggle\" \"1\"\n\"locked\" \"0\"" ) != NULL &&
+			   strstr( shutterMap, "\"wait\" \"-1\"\n\"toggle\" \"1\"\n\"locked\" \"0\"" ) != NULL &&
 			   strstr( shutterMap, "\"no_touch\" \"1\"\n\"source_targetname\" \"danger_turret_2\"" ) != NULL,
 		   "Base danger shutter lost its native toggle, direction, speed or activation alias" );
 
@@ -7748,6 +7748,22 @@ static void TestIcarusInactive( ) {
 	bytes[ value + 8 ] = 'x';
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "direct_set", NULL, result ),
 		   "invalid SET_INACTIVE value was treated as a boolean" );
+	offset = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset = AddCameraFixtureText( bytes, offset, "SET_INACTIVE" );
+	offset = AddCameraFixtureText( bytes, offset, "locked" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset = AddCameraFixtureText( bytes, offset, "SET_INACTIVE" );
+	offset = AddCameraFixtureText( bytes, offset, "UNLOCKED" );
+	for ( int title = 0; title < 2; ++title ) {
+		testFile_t locks;
+		Check( view.Open( bytes, offset, bspSettings_t( ), title != 0 ) &&
+				   WriteIcarusScript( view, "locks", &locks, result ),
+			   "SET_INACTIVE door team translation" );
+		locks.bytes.Append( 0 );
+		const char *commands = reinterpret_cast<const char *>( locks.bytes.Ptr( ) );
+		Check( strstr( commands, "owner.lock( 2 );" ) && strstr( commands, "owner.lock( 0 );" ),
+			   "SET_INACTIVE lock changed ordinary activation" );
+	}
 }
 
 static void TestIcarusNestedDoorInsert( ) {

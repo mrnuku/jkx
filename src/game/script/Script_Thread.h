@@ -303,6 +303,7 @@ public:
 		icarusTask = true;
 	}
 	static void CancelAffectThread( int spawnId, int scope );
+	static bool ActorRunning( int spawnId );
 	static void FlushActorCallbacks( int spawnId );
 	static void FreeActorCallbacks( idEntity *receiver );
 
