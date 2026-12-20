@@ -29,6 +29,22 @@ static bool WriteCampaignCarrier( mapWriter_t &out, const mapScriptRunner_t &run
 	return out.Text( "\"\n" );
 }
 
+static bool WritePickupTeam( mapWriter_t &out, const mapSettings_t &settings, int source ) {
+	if ( !settings.academyScene || settings.multiplayerArena || !settings.entities ) {
+		return true;
+	}
+	// G_SpawnItem consumes team as a pickup restriction, then clears it
+	// before team chaining. Q4 must never link these items as teammates.
+	const entityString_t *team = settings.entities->Find( source, "team" );
+	if ( !team ) {
+		return true;
+	}
+	if ( settings.entities->Equal( *team, "free" ) || settings.entities->Equal( *team, "TEAM_FREE" ) ) {
+		return false;
+	}
+	return WriteTargetString( out, *settings.entities, source, "team", "source_team" );
+}
+
 static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
 	if ( settings.multiplayerArena || !runner.placedModel[ 0 ] ) {
 		return false;
@@ -68,6 +84,9 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 			out.Text( "\"inactive\" \"1\"\n" );
 		}
 	} else {
+		if ( !WritePickupTeam( out, settings, runner.sourceEntity ) ) {
+			return false;
+		}
 		out.Text( "\"snd_acquire\" \"" );
 		out.Text( runner.keyPickupSound );
 		out.Text( "\"\n" );

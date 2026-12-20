@@ -3405,6 +3405,19 @@ static_assert( jkx::TargetGiveVisible( false, true, true ) );
 static_assert( !jkx::TargetGiveVisible( true, true, false ) );
 static_assert( !jkx::TargetGiveVisible( true, false, true ) );
 static_assert( jkx::TargetGiveVisible( true, false, false ) );
+// The same low bits select opposing teams in Outcast and block or
+// admit NPCs regardless of allegiance in Academy.
+static_assert( !jkx::TargetGiveNPCSP( jkx::GAME_JK2, 0, true, false, false ) );
+static_assert( jkx::TargetGiveNPCSP( jkx::GAME_JK2, 2, true, false, false ) );
+static_assert( !jkx::TargetGiveNPCSP( jkx::GAME_JK2, 2, false, false, false ) );
+static_assert( jkx::TargetGiveNPCSP( jkx::GAME_JK2, 4, false, false, false ) );
+static_assert( !jkx::TargetGiveNPCSP( jkx::GAME_JK2, 6, true, false, false ) );
+static_assert( !jkx::TargetGiveNPCSP( jkx::GAME_JK3, 2, true, false, false ) );
+static_assert( jkx::TargetGiveNPCSP( jkx::GAME_JK3, 4, true, false, false ) );
+static_assert( jkx::TargetGiveNPCSP( jkx::GAME_JK3, 4, false, false, false ) );
+static_assert( !jkx::TargetGiveNPCSP( jkx::GAME_JK3, 6, false, false, false ) );
+static_assert( !jkx::TargetGiveNPCSP( jkx::GAME_JK3, 4, true, true, false ) );
+static_assert( jkx::TargetGiveNPCSP( jkx::GAME_JK3, 0, true, true, true ) );
 static_assert( jkx::TargetGivePlayerSP( jkx::GAME_JK2, 128, false, 0, false, false ) );
 static_assert( !jkx::TargetGivePlayerSP( jkx::GAME_JK3, 128, false, 0, false, false ) );
 static_assert( jkx::TargetGivePlayerSP( jkx::GAME_JK3, 128, true, 0, false, false ) );

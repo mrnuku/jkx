@@ -5305,3 +5305,7 @@ The initial-range fixture passed for missing, zero, below-cap, truncated and unc
 ### W8 scripted enemy team
 
 SET_ENEMY_TEAM overrides the opponent team used by HostileEnemy and CheckPlayerTeamStealth. TEAM_FREE selects no team. The receiver keeps its own affiliation. Without an override the existing native team list still supplies candidates. This does not establish parity for inherited idAI enemy scans or player targeting. Check scripted overrides and unmodified squad acquisition during SP qualification. See the [world runner evidence](jkx-world-source-inventory.md#w8-world-runner-parameter-waits).
+
+### W8 NPC pickup execution
+
+[Named grants](jkx-world-source-inventory.md#w8-campaign-npc-grants) share [EquipPickupWeapon](../../src/game/jkx/ai/NPC.cpp "jkxNPC::EquipPickupWeapon") with incidental dropped-weapon recovery. Only eligible drops depend on recovery goals in Academy. Ordinary authored grants can equip an unarmed recipient outside combat. Verify an accepted grant, a rejected class and a goal mismatch in W9 before crediting runtime behavior.
