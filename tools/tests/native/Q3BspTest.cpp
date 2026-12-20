@@ -893,6 +893,28 @@ static void TestEntities( ) {
 		   "Academy multiplayer starts lost" );
 	academyMap.bytes.Append( 0 );
 	const char *academyText = reinterpret_cast<const char *>( academyMap.bytes.Ptr( ) );
+	Check( !strstr( academyText, "\"arena_script\"" ), "unscripted arena requested campaign startup" );
+	mapScriptRunner_t receiver = { };
+	receiver.worldTarget	   = true;
+	receiver.relayCallback	   = true;
+	for ( int i = 1; i < mixedEntities.Count( ); ++i ) {
+		const entityString_t *type = mixedEntities.Find( i, "classname" );
+		if ( type && mixedEntities.Equal( *type, "target_print" ) ) {
+			receiver.sourceEntity = i;
+			break;
+		}
+	}
+	mapSettings_t scripted	   = arena;
+	scripted.scriptRunnerCount = 1;
+	scripted.scriptRunners	   = &receiver;
+	testFile_t scriptedMap;
+	Check( WriteCollisionMap( mixedBsp, 0, scriptedMap, scripted, report ), "arena script binding failed" );
+	scriptedMap.bytes.Append( 0 );
+	const char *bound = reinterpret_cast<const char *>( scriptedMap.bytes.Ptr( ) );
+	char		callback[ 80 ];
+	idStr::snPrintf( callback, sizeof( callback ), "\"function\" \"jk3::icarus_runner_%d\"", receiver.sourceEntity );
+	Check( strstr( bound, "\"arena_script\" \"1\"" ) && strstr( bound, callback ),
+		   "arena use script marker and target function must travel together" );
 	Check( GiveOnlyItem( mixedEntities, "kit" ) && !GiveOnlyItem( mixedEntities, "start" ) &&
 			   !GiveOnlyItem( mixedEntities, "unknown" ),
 		   "Only target_give items suppress respawn" );
@@ -6133,6 +6155,57 @@ static void TestIcarusWorldSpawn( ) {
 		   "Artus worldspawn accepted an unknown enemy team" );
 }
 
+static void TestArenaUseScript( ) {
+	unsigned char	  bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int				  offset	   = 8;
+	const char *const fields[]	   = { "SET_PLAYER_USABLE", "SET_FUNC_USABLE_VISIBLE" };
+	for ( const char *field : fields ) {
+		PutInt( bytes + offset, ravenIcarus::ID_SET );
+		PutInt( bytes + offset + 4, 2 );
+		offset += 9;
+		const char *const members[] = { field, "false" };
+		for ( const char *member : members ) {
+			const int length = int( strlen( member ) ) + 1;
+			PutInt( bytes + offset, ravenIcarus::TK_STRING );
+			PutInt( bytes + offset + 4, length );
+			memcpy( bytes + offset + 8, member, length );
+			offset += 8 + length;
+		}
+	}
+	PutInt( bytes + offset, ravenIcarus::ID_WAIT );
+	PutInt( bytes + offset + 4, 1 );
+	PutInt( bytes + offset + 9, ravenIcarus::TK_FLOAT );
+	PutInt( bytes + offset + 13, 4 );
+	PutFloat( bytes + offset + 17, 200.0f );
+	offset += 21;
+	const int use = offset;
+	PutInt( bytes + offset, ravenIcarus::ID_USE );
+	PutInt( bytes + offset + 4, 1 );
+	PutInt( bytes + offset + 9, ravenIcarus::TK_STRING );
+	PutInt( bytes + offset + 13, 5 );
+	memcpy( bytes + offset + 17, "gate", 5 );
+	offset += 22;
+	icarusView_t		view;
+	icarusTranslation_t result = { };
+	testFile_t			output;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
+			   WriteIcarusScript( view, "runner_42", &output, result ),
+		   "Academy arena use callback rejected" );
+	output.bytes.Append( 0 );
+	const char *script	 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *gate	 = strstr( script, "owner.jkxSetActor( \"SET_PLAYER_USABLE\", 0 )" );
+	const char *hide	 = strstr( script, "owner.jkxSetBrushVisible( 0 )" );
+	const char *wait	 = strstr( script, "sys.jkxWait(" );
+	const char *activate = strstr( script, "owner.useNamedTarget( \"gate\"" );
+	Check( strstr( script, "namespace jk3" ) && gate && hide && wait && activate && gate < hide && hide < wait &&
+			   wait < activate,
+		   "Academy use callback lost server command order" );
+	PutInt( bytes + use, ravenIcarus::ID_REMOVE );
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !ArenaUseScript( view, result ) &&
+			   result.offset == use && result.opcode == ravenIcarus::ID_REMOVE,
+		   "campaign-only operation admitted to arena" );
+}
+
 static void TestIcarusActorFlags( ) {
 	unsigned char bytes[ 2048 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	const char	 *fields[]		= { "SET_LEADER",
@@ -9737,6 +9810,7 @@ int main( int argc, char **argv ) {
 	TestIcarusNamedNavGoal( );
 	TestIcarusYaw( );
 	TestIcarusWorldSpawn( );
+	TestArenaUseScript( );
 	TestIcarusActorFlags( );
 	TestIcarusActorFlush( );
 	TestIcarusFollowLeader( );

@@ -1800,6 +1800,7 @@ struct campaignRunContext_t {
 	assetSet_t &assets;
 	uint64_t   &work;
 	idStrList  *skips = NULL;
+	bool		arenaUse = false;
 };
 
 static bool LoadCampaignIcarusRun( const char *path, idList<unsigned char> &bytes, int maximumBytes, void *context ) {
@@ -10722,6 +10723,12 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 		common->Warning( "ICARUS entity %d missing program %s", runner.sourceEntity, runner.sourceScript );
 		return false;
 	}
+	icarusTranslation_t result = { };
+	if ( context.arenaUse && !ArenaUseScript( script, result ) ) {
+		common->Warning( "jkxQ3Convert: unsupported Academy arena use callback %s (opcode %u at byte %d)",
+						 runner.sourceScript, result.opcode, result.offset );
+		return false;
+	}
 	char stem[ 64 ];
 	if ( role ) {
 		idStr::snPrintf( stem, sizeof( stem ), "%s_%d", role, runner.sourceEntity );
@@ -10729,7 +10736,6 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 		idStr::snPrintf( stem, sizeof( stem ), runner.cinematicSkip ? "skip_runner_%d" : "runner_%d",
 						 runner.cinematicSkip ? runner.skipIndex : runner.sourceEntity );
 	}
-	icarusTranslation_t	   result			  = { };
 	char				   failurePath[ 512 ] = { };
 	idFile_Memory		   translated;
 	const int			   firstSound = campaign.sounds.Num( );
@@ -10811,6 +10817,19 @@ static const char *AcademyCinematicCast( const entityView_t &entities, const ent
 		}
 	}
 	return NULL;
+}
+
+static bool ArenaWorldUseTarget( const entityView_t &entities, const entityString_t &type ) {
+	// Only receivers that call G_ActivateBehavior( BSET_USE ) in codemp.
+	static const char *const classes[] = { "target_delay",		"target_print", "target_speaker", "target_play_music",
+										   "target_teleporter", "target_relay", "target_kill",	  "target_counter",
+										   "target_random",		"func_timer" };
+	for ( const char *name : classes ) {
+		if ( entities.Equal( type, name ) ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const char *scene, const arena_t &arena,
@@ -10897,15 +10916,21 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		}
 		const bool counter	   = arena.siege && entities.Equal( *type, "target_counter" );
 		const bool worldTarget =
-			!counter && !( arena.siege && entities.Equal( *type, "target_relay" ) ) &&
-			( WorldTargetClass( entities, i, true, multiplayer ) != NULL ||
-			  ( !multiplayer &&
-				( entities.Equal( *type, "shooter_plasma" ) || entities.Equal( *type, "emplaced_gun" ) ||
-				  entities.Equal( *type, "emplaced_eweb" ) || entities.Equal( *type, "target_push" ) ||
-				  entities.Equal( *type, "trigger_hurt" ) || entities.Equal( *type, "target_speaker" ) ||
-				  entities.Equal( *type, "target_laser" ) || entities.Equal( *type, "light" ) ||
-				  entities.Equal( *type, "misc_dlight" ) || entities.Equal( *type, "target_play_music" ) ) ) );
-		if ( worldTarget && ( multiplayer || !entities.Find( i, "usescript" ) ) ) {
+			multiplayer ? !counter && !( arena.siege && entities.Equal( *type, "target_relay" ) ) &&
+							  ArenaWorldUseTarget( entities, *type )
+						: WorldTargetClass( entities, i, true, false ) != NULL ||
+							  entities.Equal( *type, "shooter_plasma" ) || entities.Equal( *type, "emplaced_gun" ) ||
+							  entities.Equal( *type, "emplaced_eweb" ) || entities.Equal( *type, "target_push" ) ||
+							  entities.Equal( *type, "trigger_hurt" ) || entities.Equal( *type, "target_speaker" ) ||
+							  entities.Equal( *type, "target_laser" ) || entities.Equal( *type, "light" ) ||
+							  entities.Equal( *type, "misc_dlight" ) || entities.Equal( *type, "target_play_music" );
+		if ( worldTarget && !entities.Find( i, "usescript" ) ) {
+			continue;
+		}
+		// target_scriptrunner may run on its activator and has a separate
+		// count/delay lifecycle. Never turn it into a receiver-local BSET_USE.
+		if ( multiplayer && entities.Equal( *type, "target_scriptrunner" ) ) {
+			common->Printf( "Academy deferred multiplayer script runner %d\n", i );
 			continue;
 		}
 		// Animated and usable props need their own model states, not a rigid cinematic mover.
@@ -10970,7 +10995,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			runner.forceVisible = found && forceVisible != 0;
 		}
 		if ( campaign.entries.Num( ) >= 4096 || !entities.Vector( i, "origin", runner.origin, found ) ||
-			 ( !brush && !found && !staticModel && !( worldTarget && entities.Equal( *type, "trigger_hurt" ) ) ) ||
+			 ( !brush && !found && !staticModel &&
+			   !( worldTarget && ( multiplayer || entities.Equal( *type, "trigger_hurt" ) ) ) ) ||
 			 !RunnerText( entities, i, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
 			 !RunnerText( entities, i, "script_targetname", runner.scriptTargetName,
 						  sizeof( runner.scriptTargetName ) ) ) {
@@ -11144,7 +11170,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 					return false;
 				}
 				// STARTOFF | BLOCKCHECK collision brushes become walkable when enabled.
-				runner.toggleFloor = usable && !runner.scriptedMover && flags == 17 && model.surfaceCount == 0;
+				runner.toggleFloor = usable && !runner.scriptedMover && flags == 17 && model.surfaceCount == 0 &&
+									 !( multiplayer && entities.Find( i, "usescript" ) );
 				if ( runner.toggleFloor ) {
 					runner.worldBrush = false;
 				}
@@ -11153,7 +11180,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				}
 			}
 			if ( ( !glass && !breakable && !runner.worldBrush && !runner.slidingDoor ) ||
-				 !entities.Find( i, "usescript" ) || multiplayer ) {
+				 !entities.Find( i, "usescript" ) || ( multiplayer && !runner.worldBrush ) ) {
 				if ( multiplayer && ( runner.worldBrush || runner.slidingDoor ) && entities.Find( i, "usescript" ) ) {
 					common->Printf( "Academy deferred multiplayer brush script %d\n", i );
 				}
@@ -11328,6 +11355,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			runner.runOnActivator = !runner.usableCallback && !runner.relayCallback && ( int( flags ) & 1 ) != 0;
 			idStrList			 skips;
 			campaignRunContext_t context = { assets, work, &skips };
+			context.arenaUse			 = multiplayer;
 			if ( !LinkCampaignRunner( context, campaign, scene, runner ) ) {
 				if ( runner.relayCallback || runner.usableCallback ) {
 					return false;
