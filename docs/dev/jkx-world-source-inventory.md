@@ -4206,3 +4206,11 @@ Release policy and RBSP fixtures passed. Native assertions cover the strict dead
 Both SP releases publish worldspawn `message` through CS_MESSAGE. CG_DrawInformation (Outcast cg_info.cpp 414, Academy 632, OpenJK 451 and 862) resolves leading @ references and quotes nonempty text. Full native conversion now publishes the corresponding mapDef in def/. Include that generated declaration when staging custom maps. JK2 reads STRIP, JK3 reads StringEd. Session selects the locale at load time with English fallback. Unresolved references warn. Existing declarations from another owner are protected.
 
 None of the 66 inspected campaign maps supplies a custom message. Release client and dedicated builds passed. Native BSP and Q3RavenTextTest passed, covering reference validation, quotes, literal percent and whitespace round trips. Custom-map display and task restore still need live qualification at W9.
+
+### W8 Arena gravity
+
+Both MP worldspawn implementations reapply gravity on full map initialization. LoadMap and full LocalMapRestart use the authored value or 800. Restarting one tournament instance leaves other instances alone. UpdateGravity keeps zero for both arena titles. No inspected retail MP map overrides gravity.
+
+At zero acceleration, idPhysics_Actor keeps a downward ground probe for MP players. Walk and air execution use the same predicted push-off decision described in [MP zero gravity](jkx-player-source-inventory.md#mp-zero-gravity). The changed guard leaves campaign target gravity and untitled Q4 behavior intact. LocalMapRestart still performs its music and client reset. No changes to network layouts or vehicle support.
+
+Release module and native combat-policy, BSP and Raven text fixtures passed. W9 needs a custom arena with explicit zero, full restart after a gravity override, a client replay and a return to a default map. Check that the normal hull remains upright and a ground push never doubles on the air step.

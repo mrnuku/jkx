@@ -189,6 +189,7 @@ public:
 	jkx::saberMoveName_t CartwheelAttackJK3MP( int style );
 	void LaunchSaberAttack( jkx::saberMoveName_t move, const idVec3 &velocity );
 	void CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd );
+	bool PushOffMP( idPhysics_Player &physics, usercmd_t &cmd, bool grounded, bool held );
 	void BeginMove( idPhysics_Player &physics, usercmd_t &cmd );
 	void StopOnSlopeReturn( idPhysics_Player &physics, bool returning );
 	bool ClientStale( ) override;

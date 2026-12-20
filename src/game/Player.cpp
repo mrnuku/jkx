@@ -11184,6 +11184,11 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity, bo
 
 	origin = GetPhysics()->GetOrigin();
 	gravityVector = physicsObj.GetGravity();
+	if ( jkx::MultiplayerBounds( variant ) && gravityVector == vec3_origin ) {
+		// The zero-gravity push can meet a floor without falling. As in
+		// the MP landing step, there is no ballistic impact to solve.
+		return;
+	}
 
 	// calculate the exact velocity on landing
 	dist = ( origin - oldOrigin ) * -gravityNormal;
