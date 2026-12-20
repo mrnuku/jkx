@@ -2158,7 +2158,8 @@ static bool ReadKejimBeamTrain( const bspView_t &bsp, const entityView_t &entiti
 		point.speed = speed;
 		if ( !entities.Vector( corner, "origin", point.origin, found ) || !found ||
 			 !entities.Scalar( corner, "speed", point.speed, found ) || point.speed < 1 || point.speed > 4096 ||
-			 entities.Find( corner, "wait" ) != NULL || entities.Find( corner, "spawnflags" ) != NULL ||
+			 !entities.Scalar( corner, "wait", point.wait, found ) ||
+			 !entities.Scalar( corner, "spawnflags", point.flags, found ) ||
 			 entities.Find( corner, "linear" ) != NULL ||
 			 !RunnerText( entities, corner, "target", next, sizeof( next ) ) ) {
 			return false;
@@ -2814,7 +2815,8 @@ static bool ReadSecurityAimPath( const entityView_t &entities, int source, uint6
 		point.speed					= speed;
 		if ( !entities.Vector( corner, "origin", point.origin, found ) || !found ||
 			 !entities.Scalar( corner, "speed", point.speed, found ) || point.speed < 1 || point.speed > 4096 ||
-			 entities.Find( corner, "wait" ) != NULL || entities.Find( corner, "spawnflags" ) != NULL ||
+			 !entities.Scalar( corner, "wait", point.wait, found ) ||
+			 !entities.Scalar( corner, "spawnflags", point.flags, found ) ||
 			 !RunnerText( entities, corner, "target", next, sizeof( next ) ) ) {
 			return false;
 		}
@@ -8677,66 +8679,129 @@ static bool NonBlockingFace( const bspView_t &bsp, const collisionHull_t &hull, 
 	return true;
 }
 
-static bool ReadBrushMover( const entityView_t &entities, int i, const bspModel_t &model, int modelIndex, bool platform,
-							bool multiplayer, float flags, mapScriptRunner_t &runner ) {
+static bool ReadBrushMover( const entityView_t &entities, int i, int modelIndex, bool platform, bool multiplayer,
+							float flags, mapScriptRunner_t &runner ) {
+	if ( flags < 0 || flags > 65535 || flags != int( flags ) ) {
+		return false;
+	}
 	bool found;
+	runner.usableModel = modelIndex;
+	runner.platform	   = platform;
 	if ( platform ) {
-		if ( flags || !entities.Scalar( i, "height", runner.platformHeight, found ) ) {
+		runner.scriptedMover = true;
+		return entities.Vector( i, "origin", runner.origin, found );
+	}
+	const bool legacyArena = multiplayer && !outputNamespace.academy;
+	runner.slidingDoor	   = true;
+	runner.doorStartOpen   = ( int( flags ) & 1 ) != 0;
+	runner.doorCrusher	   = ( int( flags ) & 4 ) != 0;
+	runner.doorToggle	   = !legacyArena && ( int( flags ) & 8 ) != 0;
+	runner.doorLocked	   = !legacyArena && ( int( flags ) & 16 ) != 0;
+	if ( !entities.Scalar( i, "delay", runner.delay, found ) ||
+		 !entities.Scalar( i, "angle", runner.doorDirection, found ) ||
+		 !entities.Scalar( i, "speed", runner.doorSpeed, found ) || !entities.Scalar( i, "wait", runner.wait, found ) ||
+		 !entities.Scalar( i, "lip", runner.doorLip, found ) ) {
+		return false;
+	}
+	if ( !found ) {
+		runner.doorLip = 8;
+	}
+	if ( !entities.Scalar( i, "dmg", runner.doorDamage, found ) ||
+		 !RunnerText( entities, i, "team", runner.doorTeam, sizeof( runner.doorTeam ) ) ||
+		 !RunnerText( entities, i, "target", runner.doorTargets[ 0 ], sizeof( runner.doorTargets[ 0 ] ) ) ||
+		 !RunnerText( entities, i, "opentarget", runner.doorTargets[ 1 ], sizeof( runner.doorTargets[ 1 ] ) ) ||
+		 !RunnerText( entities, i, "closetarget", runner.doorTargets[ 2 ], sizeof( runner.doorTargets[ 2 ] ) ) ) {
+		return false;
+	}
+	runner.doorDamage = found ? Max( 0.0f, runner.doorDamage ) : 2;
+	runner.doorSpeed  = runner.doorSpeed ? runner.doorSpeed : 400;
+	runner.wait		  = runner.wait ? runner.wait : 2;
+	return true;
+}
+
+// Keep campaign-specific script bindings and compiled beam routes. Fill only
+// the unclaimed brush entities before collecting their surface dependencies.
+static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const char *scene, bool multiplayer,
+							 campaignRunners_t &campaign, uint64_t &work ) {
+	entityView_t	 entities;
+	entitySettings_t limits;
+	limits.limits.maximumReferences = work;
+	if ( !entities.Open( bsp, limits ) ) {
+		return false;
+	}
+	work -= entities.Diagnostic( ).references;
+	idList<int> byEntity;
+	byEntity.SetNum( entities.Count( ) );
+	for ( int i = 0; i < byEntity.Num( ); ++i ) {
+		byEntity[ i ] = -1;
+	}
+	for ( int j = 0; j < campaign.entries.Num( ); ++j ) {
+		const int i = campaign.entries[ j ].sourceEntity;
+		if ( i > 0 && i < byEntity.Num( ) ) {
+			byEntity[ i ] = j;
+		}
+	}
+	for ( int i = 1; i < entities.Count( ); ++i ) {
+		const entityString_t *type = entities.Find( i, "classname" );
+		if ( !type || byEntity[ i ] >= 0 ) {
+			continue;
+		}
+		const bool lock		= outputNamespace.academy && entities.Equal( *type, "misc_maglock" );
+		const bool button	= entities.Equal( *type, "func_button" );
+		const bool train	= entities.Equal( *type, "func_train" );
+		const bool platform = entities.Equal( *type, "func_plat" );
+		const bool door		= entities.Equal( *type, "func_door" );
+		const bool periodic = entities.Equal( *type, "func_rotating" ) || entities.Equal( *type, "func_bobbing" ) ||
+							  entities.Equal( *type, "func_pendulum" );
+		if ( !lock && !button && !train && !periodic && !platform && !door ) {
+			continue;
+		}
+		mapScriptRunner_t runner = { };
+		runner.sourceEntity		 = i;
+		bool found;
+		if ( campaign.entries.Num( ) >= 4096 ||
+			 !RunnerText( entities, i, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
+			 !RunnerText( entities, i, "script_targetname", runner.scriptTargetName,
+						  sizeof( runner.scriptTargetName ) ) ||
+			 !RunnerText( entities, i, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+			 !entities.Vector( i, "origin", runner.origin, found ) ) {
 			return false;
 		}
-		if ( !found ) {
-			float lip;
-			if ( !entities.Scalar( i, "lip", lip, found ) ) {
+		if ( lock ) {
+			campaignSoundContext_t sounds = { assets, scene, campaign.sounds };
+			if ( !found || !entities.Scalar( i, "angle", runner.actorYaw, found ) ||
+				 !CollectCampaignSound( "sound/weapons/explosions/cargoexplode.wav", 0, ICARUS_SOUND_DEFAULT,
+										runner.breakableSound, &sounds ) ) {
 				return false;
 			}
-			runner.platformHeight = model.maximum[ 2 ] - model.minimum[ 2 ] - ( found ? lip : 8 );
+			runner.maglock = true;
+			for ( int axis = 0; axis < 3; ++axis ) {
+				runner.placedScale[ axis ] = 1;
+			}
+			idStr::Copynz( runner.placedSource, "models/map_objects/imp_detention/door_lock.md3",
+						   sizeof( runner.placedSource ) );
+		} else {
+			char  name[ 32 ];
+			int	  model;
+			float flags = 0;
+			if ( !RunnerText( entities, i, "model", name, sizeof( name ) ) || name[ 0 ] != '*' ||
+				 !ModelIndex( name + 1, bsp.RecordCount( LUMP_MODELS ), model ) || model <= 0 ||
+				 !entities.Scalar( i, "spawnflags", flags, found ) ) {
+				return false;
+			}
+			if ( platform || door ) {
+				if ( !ReadBrushMover( entities, i, model, platform, multiplayer, flags, runner ) ) {
+					return false;
+				}
+			} else {
+				runner.usableModel	 = model;
+				runner.scriptedMover = true;
+				runner.binaryButton	 = button;
+				runner.brushTrain	 = train;
+				runner.periodicMover = periodic;
+			}
 		}
-		if ( !entities.Scalar( i, "speed", runner.doorSpeed, found ) ) {
-			return false;
-		}
-		runner.doorSpeed = found ? runner.doorSpeed : 200;
-		if ( !entities.Scalar( i, "dmg", runner.doorDamage, found ) ) {
-			return false;
-		}
-		runner.doorDamage = found ? runner.doorDamage : 2;
-		if ( !entities.Scalar( i, "delay", runner.delay, found ) ) {
-			return false;
-		}
-		runner.delay	   = found ? runner.delay * 0.001f : 0;
-		runner.platform	   = true;
-		runner.usableModel = modelIndex;
-	} else {
-		if ( multiplayer && ( flags == 1 || flags == 4 || flags == 5 ) ) {
-			runner.doorStartOpen = ( int( flags ) & 1 ) != 0;
-			runner.doorCrusher	 = ( int( flags ) & 4 ) != 0;
-			flags				 = 0;
-		}
-		if ( multiplayer && !entities.Scalar( i, "delay", runner.delay, found ) ) {
-			return false;
-		}
-		runner.doorToggle = flags == 8;
-		if ( ( flags != 0 && !runner.doorToggle ) || runner.scriptTargetName[ 0 ] || runner.relayTarget[ 0 ] ||
-			 entities.Find( i, "team" ) || entities.Find( i, "angles" ) ) {
-			common->Printf( "Deferred door %d (activation or team)\n", i );
-			return true;
-		}
-		if ( !entities.Scalar( i, "angle", runner.doorDirection, found ) ||
-			 !entities.Scalar( i, "speed", runner.doorSpeed, found ) ||
-			 !entities.Scalar( i, "wait", runner.wait, found ) ||
-			 !entities.Scalar( i, "lip", runner.doorLip, found ) ) {
-			return false;
-		}
-		if ( !found ) {
-			runner.doorLip = 8;
-		}
-		if ( !entities.Scalar( i, "dmg", runner.doorDamage, found ) ) {
-			return false;
-		}
-		runner.doorDamage  = found ? Max( 0.0f, runner.doorDamage ) : 2;
-		runner.doorSpeed   = runner.doorSpeed ? runner.doorSpeed : 400;
-		runner.wait		   = runner.wait ? runner.wait : 2;
-		runner.slidingDoor = true;
-		runner.usableModel = modelIndex;
+		campaign.entries.Append( runner );
 	}
 	return true;
 }
@@ -8788,7 +8853,7 @@ static bool ReadOutcastArenaTriggers( const bspView_t &bsp, campaignRunners_t &c
 			}
 			runner.usableModel = modelIndex;
 		} else if ( platform || door ) {
-			if ( !ReadBrushMover( entities, i, model, modelIndex, platform, true, flags, runner ) ) {
+			if ( !ReadBrushMover( entities, i, modelIndex, platform, true, flags, runner ) ) {
 				return false;
 			}
 			if ( !runner.usableModel ) {
@@ -11009,7 +11074,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				flags = 0;
 			}
 			if ( platform || door ) {
-				if ( !ReadBrushMover( entities, i, model, modelIndex, platform, multiplayer, flags, runner ) ) {
+				if ( !ReadBrushMover( entities, i, modelIndex, platform, multiplayer, flags, runner ) ) {
 					return false;
 				}
 				if ( !runner.usableModel ) {
@@ -12855,6 +12920,12 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		} else if ( outputNamespace.academy && modelIndex == 0 && !refreshMap &&
 					!ReadAcademyScenery( bsp, assets, stem, arena, campaign, remainingWork ) ) {
 			common->Warning( "jkxQ3Convert: Academy scene preparation failed" );
+			return;
+		}
+		if ( modelIndex == 0 && !refreshMap &&
+			 ( emitRunners || outputNamespace.academy || !arena.longName.IsEmpty( ) ) &&
+			 !ReadWorldMovers( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ) {
+			common->Warning( "jkxQ3Convert: invalid world mover configuration" );
 			return;
 		}
 		if ( campaign.entries.Num( ) ) {
