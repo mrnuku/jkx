@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/hud/ClassicHud.h"
+#include "jkx/ai/Waypoints.h"
 #include "jkx/mp/hud/ClassicHud.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/TeamLocation.h"
@@ -18961,6 +18962,9 @@ void idMultiplayerGame::Run( void ) {
 
 	assert( gameLocal.isMultiplayer && gameLocal.isServer && gameState );
 
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		jkx::CheckArenaPaths( );
+	}
 	RunQueuedClientDrops();
 	// openQ4 MP-18: a shutdown the operator scheduled (serverShutdown)
 	gameLocal.RunServerShutdown( false );

@@ -10,6 +10,7 @@
 #include "../framework/BuildVersion.h"
 
 #include "jkx/ai/AlertEvents.h"
+#include "jkx/ai/Waypoints.h"
 #include "jkx/entity/PortalSurface.h"
 #include "jkx/entity/Weather.h"
 #include "jkx/combat/Radius.h"
@@ -4109,6 +4110,7 @@ void idGameLocal::MapShutdown( void ) {
 		gravityBeforeMap.Clear( );
 	}
 	jkx::ClearAlertEvents( );
+	jkx::ClearArenaWaypoints( );
 	jk2::ClearSquads( );
 	if ( ( gamestate == GAMESTATE_NOMAP || gamestate == GAMESTATE_UNINITIALIZED ) &&
 		mapFileName.IsEmpty() && gameRenderWorld == NULL ) {
@@ -8595,6 +8597,10 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 // RAVEN END
 	}
 
+	if ( isServer && GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		jkx::InitArenaWaypoints( instance );
+	}
+
 	// capture spawn count of start of map entities (after we've spawned in the physics ents)
 	const bool directAwakeningM01 = Awakening_PrepareM01Cinematic( mapFile );
 	const bool directAwakeningM01Radio = Awakening_PrepareM01Radio( mapFile );
@@ -8765,6 +8771,9 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 		}
 	}
 
+	if ( isServer && GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		jkx::FindCombatPointWaypoints( instance );
+	}
 	Awakening_StartCampaignRepairs( awakeningChapter );
 	Awakening_StartLateMissionDetails();
 	Printf( "...%i entities spawned, %i inhibited\n\n", num, inhibit );

@@ -17,3 +17,7 @@ constexpr bool CheckOutcastRanks( ) {
 }
 
 static_assert( CheckOutcastRanks( ) );
+
+static_assert( !jkx::ArenaPathsDue( true, 250, 650 ) );
+static_assert( jkx::ArenaPathsDue( true, 250, 651 ) );
+static_assert( !jkx::ArenaPathsDue( false, 250, 651 ) );

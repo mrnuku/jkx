@@ -26,7 +26,7 @@ struct waypointGraph_t {
 		ranks.Clear( );
 	}
 
-	bool ReadGraph( );
+	bool ReadGraph( bool allowEmpty );
 };
 
 struct storedWaypoint_t {
@@ -47,14 +47,15 @@ struct storedWaypoint_t {
 	}
 };
 
-bool waypointGraph_t::ReadGraph( ) {
+bool waypointGraph_t::ReadGraph( bool allowEmpty ) {
 	idStr path = gameLocal.GetMapName( );
 	path.SetFileExtension( ".waypoints" );
 	idFileLocal file( fileSystem->OpenFileRead( path ) );
 	char		magic[ 4 ];
 	int			count = 0;
 	if ( static_cast<idFile *>( file ) == NULL || file->Read( magic, 4 ) != 4 || memcmp( magic, "WPG2", 4 ) ||
-		 file->ReadInt( count ) != 4 || count <= 0 || count > 4096 || file->Length( ) > ( 64 << 20 ) ) {
+		 file->ReadInt( count ) != 4 || count < 0 || ( !allowEmpty && count == 0 ) || count > 4096 ||
+		 file->Length( ) > ( 64 << 20 ) ) {
 		return false;
 	}
 	if ( count * count > ( file->Length( ) - file->Tell( ) ) / 4 ) {
@@ -99,6 +100,31 @@ bool waypointGraph_t::ReadGraph( ) {
 		LittleRevBytes( rankRow, sizeof( int ), count );
 	}
 	return file->Tell( ) == file->Length( );
+}
+
+static int CollectNearestNodes( const waypointGraph_t &graph, const idVec3 &origin, int *indices, float *distances ) {
+	// CNavigator::CollectNearestNodes retains the nearest sixteen in map order on ties.
+	int count = 0;
+	for ( int i = 0; i < graph.nodes.Num( ); ++i ) {
+		const float d = ( graph.nodes[ i ].feet - origin ).LengthSqr( );
+		if ( d > 512.0f * 512.0f ) {
+			continue;
+		}
+		int slot = count;
+		while ( slot > 0 && d < distances[ slot - 1 ] ) {
+			if ( slot < 16 ) {
+				indices[ slot ]	  = indices[ slot - 1 ];
+				distances[ slot ] = distances[ slot - 1 ];
+			}
+			--slot;
+		}
+		if ( slot < 16 ) {
+			indices[ slot ]	  = i;
+			distances[ slot ] = d;
+			count			  = Min( count + 1, 16 );
+		}
+	}
+	return count;
 }
 
 static void CalculatePaths( waypointGraph_t &graph, const idList<storedWaypoint_t> &markers ) {
@@ -163,7 +189,7 @@ bool				 rawPending;
 bool HasWaypointGraph( ) {
 	if ( !checked ) {
 		checked	   = true;
-		rawPending = !graph.ReadGraph( );
+		rawPending = !graph.ReadGraph( false );
 		if ( rawPending ) {
 			graph.Clear( );
 		}
@@ -318,29 +344,9 @@ int NearestWaypoint( idActor &actor, int previous, int target ) {
 			return best;
 		}
 	}
-	// CNavigator::CollectNearestNodes retains the nearest sixteen in map order on ties.
-	int	  indices[ 16 ];
+	int		  indices[ 16 ];
 	float distances[ 16 ];
-	int	  count = 0;
-	for ( int i = 0; i < graph.nodes.Num( ); ++i ) {
-		const float d = ( graph.nodes[ i ].feet - origin ).LengthSqr( );
-		if ( d > 512.0f * 512.0f ) {
-			continue;
-		}
-		int slot = count;
-		while ( slot > 0 && d < distances[ slot - 1 ] ) {
-			if ( slot < 16 ) {
-				indices[ slot ]	  = indices[ slot - 1 ];
-				distances[ slot ] = distances[ slot - 1 ];
-			}
-			--slot;
-		}
-		if ( slot < 16 ) {
-			indices[ slot ]	  = i;
-			distances[ slot ] = d;
-			count			  = Min( count + 1, 16 );
-		}
-	}
+	const int count	   = jkx::CollectNearestNodes( graph, origin, indices, distances );
 	int best	 = -1;
 	int bestCost = InfiniteWaypointCost;
 	for ( int i = 0; i < count; ++i ) {
@@ -364,6 +370,113 @@ int NearestWaypoint( idActor &actor, int previous, int target ) {
 }
 
 namespace jkx {
+namespace {
+struct arenaNavigation_t {
+	waypointGraph_t			 graph;
+	idList<storedWaypoint_t> markers;
+	bool					 loaded	   = false;
+	bool					 pending   = false;
+	int						 startTime = 0;
+
+	void Clear( ) {
+		graph.Clear( );
+		markers.Clear( );
+		loaded	  = false;
+		pending	  = false;
+		startTime = 0;
+	}
+};
+
+arenaNavigation_t navigation[ MAX_INSTANCES ];
+idCVar g_allowNPC( "g_allowNPC", "1", CVAR_GAME | CVAR_BOOL, "Allow Academy multiplayer NPC navigation updates" );
+
+static int FindClosestWaypointForPoint( idEntity &point, const waypointGraph_t &graph ) {
+	const idVec3 origin = point.GetPhysics( )->GetOrigin( );
+	int			 indices[ 16 ];
+	float		 distances[ 16 ];
+	const idVec3 offset( 0, 0, 24 );
+	const int	 count = CollectNearestNodes( graph, origin - offset, indices, distances );
+	// NAV_FindClosestWaypointForPoint2 uses a temporary non-client marker.
+	// Its lower bound already includes step height. Never raise it again.
+	const idBounds hull( idVec3( -16, -16, -6 ), idVec3( 16, 16, 32 ) );
+	for ( int i = 0; i < count; ++i ) {
+		const waypoint_t &node = graph.nodes[ indices[ i ] ];
+		const idVec3	  end  = node.feet + offset;
+		if ( distances[ i ] < float( node.radius ) * node.radius && idMath::Fabs( end.z - origin.z ) < 18.0f ) {
+			return indices[ i ];
+		}
+		const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( origin );
+		const bool		  visible = gameLocal.pvs.InCurrentPVS( pvs, end );
+		gameLocal.pvs.FreeCurrentPVS( pvs );
+		if ( !visible ) {
+			continue;
+		}
+		int		mask = CONTENTS_SOLID | CONTENTS_MONSTERCLIP | CONTENTS_AAS_SOLID;
+		trace_t trace;
+		gameLocal.TraceBounds( &point, trace, origin, end, hull, mask, &point );
+		if ( trace.fraction == 0 &&
+			 gameLocal.Contents( &point, origin, NULL, mat3_identity, CONTENTS_AAS_SOLID, &point ) ) {
+			mask &= ~CONTENTS_AAS_SOLID;
+			gameLocal.TraceBounds( &point, trace, origin, end, hull, mask, &point );
+		}
+		if ( trace.fraction == 1 ) {
+			return indices[ i ];
+		}
+	}
+	return -1;
+}
+}
+
+void ClearArenaWaypoints( ) {
+	for ( arenaNavigation_t &arena : navigation ) {
+		arena.Clear( );
+	}
+}
+
+void InitArenaWaypoints( int instance ) {
+	if ( instance < 0 || instance >= MAX_INSTANCES ) {
+		return;
+	}
+	arenaNavigation_t &arena = navigation[ instance ];
+	arena.Clear( );
+	// G_InitGame treats a successful load with zero nodes as a complete
+	// graph. A stale checksum instead schedules a rebuild after map linking.
+	arena.loaded = arena.graph.ReadGraph( true );
+	if ( !arena.loaded ) {
+		arena.graph.Clear( );
+		arena.pending	= true;
+		arena.startTime = gameLocal.time;
+	}
+}
+
+void FindCombatPointWaypoints( int instance ) {
+	if ( instance < 0 || instance >= MAX_INSTANCES || !navigation[ instance ].loaded ) {
+		return;
+	}
+	for ( idEntity *point = gameLocal.spawnedEntities.Next( ); point; point = point->spawnNode.Next( ) ) {
+		if ( point->GetInstance( ) == instance && point->spawnArgs.GetBool( "combat_point" ) ) {
+			point->spawnArgs.SetInt( "combat_waypoint",
+									 FindClosestWaypointForPoint( *point, navigation[ instance ].graph ) );
+		}
+	}
+}
+
+void CheckArenaPaths( ) {
+	if ( !g_allowNPC.GetBool( ) ) {
+		return;
+	}
+	for ( arenaNavigation_t &arena : navigation ) {
+		if ( !ArenaPathsDue( arena.pending, arena.startTime, gameLocal.time ) ) {
+			continue;
+		}
+		CalculatePaths( arena.graph, arena.markers );
+		arena.markers.Clear( );
+		arena.pending = false;
+		gameLocal.DPrintf( "Academy MP instance %d built %d NPC waypoints with %d directed links\n",
+						   int( &arena - navigation ), arena.graph.nodes.Num( ), arena.graph.edges.Num( ) );
+	}
+}
+
 static float WaypointGetRadius( idEntity &marker, gameVariant_t variant, const idVec3 &origin ) {
 	const float half = WaypointHalfWidth( variant, false );
 	// waypoint_testDirection steps over low ledges but stops at BOTCLIP.
@@ -386,8 +499,16 @@ void SpawnWaypoint( idEntity &marker, gameVariant_t variant, bool smallPoint ) {
 	idDict	   &args = marker.spawnArgs;
 	const idStr name = args.GetString( "source_targetname" );
 	args.Delete( "source_targetname" );
+	arenaNavigation_t *arena = NULL;
+	if ( variant == gameVariant_t::JK3MP ) {
+		const int instance = marker.GetInstance( );
+		if ( !gameLocal.isServer || instance < 0 || instance >= MAX_INSTANCES || !navigation[ instance ].pending ) {
+			marker.PostEventMS( &EV_Remove, 0 );
+			return;
+		}
+		arena = &navigation[ instance ];
+	}
 	if ( variant == gameVariant_t::JK2SP && jk2::HasWaypointGraph( ) ) {
-		// Outcast skips raw points when the authored graph was loaded.
 		marker.PostEventMS( &EV_Remove, 0 );
 		return;
 	}
@@ -436,5 +557,15 @@ void SpawnWaypoint( idEntity &marker, gameVariant_t variant, bool smallPoint ) {
 	args.Set( "waypoint_name", name );
 	args.SetFloat( "waypoint_radius", WaypointRadius( variant, smallPoint, distance ) );
 	marker.SetOrigin( origin );
+	if ( arena ) {
+		// Raven quietly drops excess name bindings. OpenJK expands the
+		// original 64 slots to the same 512 supported by Outcast SP.
+		if ( arena->markers.Num( ) < MAX_STORED_WAYPOINTS ) {
+			arena->markers.Alloc( ).Store( marker );
+		} else {
+			gameLocal.Warning( "Too many Academy MP waypoint bindings in instance %d", marker.GetInstance( ) );
+		}
+		marker.PostEventMS( &EV_Remove, 0 );
+	}
 }
 } // namespace jkx

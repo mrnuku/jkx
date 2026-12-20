@@ -10800,7 +10800,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		if ( !multiplayer && FlybyKind( entities, i, true ) != FLYBY_NONE ) {
 			continue;
 		}
-		if ( !multiplayer && entities.Equal( *type, "point_combat" ) ) {
+		if ( entities.Equal( *type, "point_combat" ) ) {
 			if ( campaign.entries.Num( ) >= 4096 ||
 				 !ReadCombatPoint( entities, i, combatPointCount, true, campaign ) ) {
 				return false;

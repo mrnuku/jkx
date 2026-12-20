@@ -3,6 +3,12 @@
 namespace jkx {
 constexpr int MAX_STORED_WAYPOINTS = 512;
 
+// G_InitGame allows four retail frames for map objects to link.
+// NAV_CheckCalcPaths tests a strict deadline even on a faster server.
+constexpr bool ArenaPathsDue( bool pending, int startTime, int now ) {
+	return pending && now - startTime > 400;
+}
+
 struct rankEdge_t {
 	int node;
 	int cost;
