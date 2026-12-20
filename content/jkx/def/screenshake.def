@@ -1,0 +1,7 @@
+entityDef arena_screenshake {
+	"spawnclass" "jkxScreenShake"
+	"noclipmodel" "1"
+	"intensity" "10"
+	"duration" "800"
+	"globalshake" "1"
+}

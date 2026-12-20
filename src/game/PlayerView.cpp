@@ -12,6 +12,7 @@
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/sp/camera/PanelTurret.h"
 #include "jkx/mp/Player.h"
+#include "jkx/jk3mp/entity/ShakePolicy.h"
 #include "gamesys/ScriptedDepthOfField.h"
 #include "gamesys/CinematicDepthOfField.h"
 #include "VRWristDisplay.h"
@@ -1570,7 +1571,8 @@ bool idPlayerView::ApplyCameraShake( const renderView_t &source, renderView_t &d
 		return false;
 	}
 	const float amplitude = player->spawnArgs.GetFloat( "camera_shake_amplitude" );
-	const float strength  = amplitude * ( 1.0f - ( float( elapsed ) / duration ) * ( source.fov_x / 90.0f ) );
+	const float fov		  = jkx::ShakeFov( gameLocal.GameVariant( ), source.fov_x );
+	const float strength  = amplitude * ( 1.0f - ( float( elapsed ) / duration ) * ( fov / 90.0f ) );
 	// A local sample keeps render-rate jitter out of the gameplay random stream.
 	idRandom2 random( static_cast<unsigned int>( source.time ) ^ static_cast<unsigned int>( start ) * 16777619u );
 	idVec3	  offset;

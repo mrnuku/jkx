@@ -3479,3 +3479,9 @@ The 85f5846 and d71d53e8 spawn tables register func_wall in both campaigns and A
 Academy MP remains partial pending the multiplayer script loader and ReadAcademyScenery brush callback linkage. A controlled wall must invoke a use script once on the server and replicate the resulting visibility to a late client. No shipped MP wall supplies that check. Existing converted maps require a fresh native entity export before live validation.
 
 The placement and wall batch passed Release compilation, fresh resolver diagnostics, staged whitespace checks, native BSP including script output, the combat-policy and saber-sweep fixtures, 12 archive checks, material tests and the MP client-options harness. These are source and fixture results. No live map or save was changed.
+
+### W8 arena shake
+
+Academy MP alone registers target_screenshake. Raven d71d53e codemp/game/g_misc.c and g_utils.c send intensity and milliseconds globally or by PVS. OpenJK retains the fixed 90 degree decay in CG_SE_UpdateShake and changes the random helper. JKX keeps native per-view samples, the user shake scale and native unreliable delivery. The listen server applies the same visibility rule locally. Following a player changes the destination view.
+
+No target_screenshake was found in the installed BSPs. Q3VolumeTest checks variant isolation and authored keys. ShakeTest covers routing and FOV. Live broadcast and local PVS delivery require an authored target and two views. The Rancor attack is a separate caller.
