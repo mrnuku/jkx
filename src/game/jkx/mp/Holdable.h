@@ -1,6 +1,7 @@
 #pragma once
 
 namespace jkx {
+constexpr int useEWebImpulse	   = 48;
 constexpr int useShieldImpulse	   = 53;
 constexpr int useSeekerImpulse	   = 63;
 constexpr int useBactaImpulse	   = 60;

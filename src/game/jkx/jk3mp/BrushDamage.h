@@ -46,6 +46,8 @@ inline bool BrushDamageAllowed( const char *name, bool heavy ) {
 									"damage_telefrag",
 									"damage_mover_crush",
 									"damage_target_telefrag",
+									"damage_arena_emplaced_heavy",
+									"damage_eweb",
 									"damage_arena_turret_turbo",
 									"damage_arena_turret_turbo_splash" };
 	for ( const char *damage : allowed ) {

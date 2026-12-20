@@ -484,7 +484,7 @@ void idPlayer::UpdateAnimState( ) {
 	const bool	rolling	 = gameLocal.time < spawnArgs.GetInt( "roll_until" );
 	const bool jumpPose = networkPlayer ? airClip != NULL : !physicsObj.HasWalkableSupport( ) && gameLocal.time < spawnArgs.GetInt( "jump_pose_end" );
 	const bool meleeBoth	 = firing && melee && spawnArgs.GetBool( "melee_standing" );
-	const bool legTransition = meleeBoth || jumpPose || forceFullBody || resistFullBody || healFullBody || rolling ||
+	bool	   legTransition = meleeBoth || jumpPose || forceFullBody || resistFullBody || healFullBody || rolling ||
 							   gameLocal.time < spawnArgs.GetInt( "takeoff_until" ) ||
 							   gameLocal.time < spawnArgs.GetInt( "landing_until" );
 	// Despite its name TORSO_WEAPONREADY4 has a valid lower-body pose.
@@ -596,7 +596,17 @@ void idPlayer::UpdateAnimState( ) {
 	const int		  channels[]   = { ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO };
 	idStr			  slopeClip;
 	bool			  slopeActive = false;
-	const char		 *clips[]	  = { legs, torso };
+	// PM_Weapon reserves the torso only. E-Web operators strafe around
+	// the tripod, while the ordinary gun keeps the driver's leg pose.
+	if ( networkPlayer && networkPlayer->OperatingGun( ) ) {
+		torso			 = "BOTH_GUNSIT1";
+		const char *step = networkPlayer->EWebLegs( );
+		if ( step ) {
+			legs		  = step;
+			legTransition = true;
+		}
+	}
+	const char *clips[] = { legs, torso };
 	// Both requested channels use the same pre-transition legs, including
 	// Academy's long-leap exception. Keep animation ownership checks below.
 	const float		  timeScaleMod = jkx::GetTimeScaleMod( *this );

@@ -1,0 +1,47 @@
+entityDef arena_emplaced {
+	"spawnclass" "jkxArenaEmplaced"
+	"networkSync" "1"
+	"noclipmodel" "1"
+	"def_projectile" "arena_emplaced_projectile"
+	"def_projectile_jk3" "arena_emplaced_projectile_jk3"
+	"def_splash" "damage_arena_emplaced_splash"
+	"splashDamage" "80"
+	"splashRadius" "128"
+}
+
+entityDef arena_emplaced_projectile {
+	"inherit" "emplaced_retail_projectile"
+	"def_damage" "damage_arena_emplaced"
+	"velocity" "2300 0 0"
+	"mins" "-1 -1 -1"
+	"maxs" "1 1 1"
+	"push" "0"
+	"fuse" "10"
+	"detonate_on_fuse" "0"
+	"bounce_count" "8"
+	"def_splash_damage" ""
+}
+
+entityDef arena_emplaced_projectile_jk3 {
+	"inherit" "arena_emplaced_projectile"
+	"def_damage" "damage_arena_emplaced_heavy"
+}
+
+entityDef damage_arena_emplaced {
+	"damage" "20"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
+entityDef damage_arena_emplaced_heavy {
+	"inherit" "damage_arena_emplaced"
+	"filter_heavy" "1"
+}
+
+entityDef damage_arena_emplaced_splash {
+	"damage" "1"
+	"scaleEntityDamage" "1"
+	"arenaSplash" "1"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}

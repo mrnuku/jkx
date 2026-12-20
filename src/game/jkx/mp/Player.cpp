@@ -26,6 +26,9 @@
 #include "../weapon/DeployedCharge.h"
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
+#include "vehicle/ArenaEmplaced.h"
+#include "../jk3mp/vehicle/EWeb.h"
+#include "vehicle/EmplacedPolicy.h"
 #include "BodyQueue.h"
 #include "Corpse.h"
 #include "DamageContact.h"
@@ -453,6 +456,11 @@ void jkxMultiplayerPlayer::MaintainBodyQueue( ) {
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	LeaveEmplaced( );
+	jkxEWeb::Reset( *this );
+	LostEWeb( );
+	gunHidWeapon = false;
+	emplacedTime = 0;
 	MaintainBodyQueue( );
 	noCorpse									 = false;
 	renderEntity.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
@@ -922,6 +930,7 @@ void jkxMultiplayerPlayer::PresentBodyDie( ) {
 
 void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir,
 								   int location ) {
+	LeaveEmplaced( );
 	const bool wasDead = pfl.dead;
 	// Both releases query the victim's position even when the killing
 	// blow came from outside the no-drop volume. Test before the SDK
@@ -2258,6 +2267,72 @@ void jkxMultiplayerPlayer::HoldUseButtonJK3MP( ) {
 	}
 }
 
+bool jkxMultiplayerPlayer::OperatingGun( ) const {
+	return UsingEmplaced( ) || jkxEWeb::Active( *this );
+}
+
+const char *jkxMultiplayerPlayer::EWebLegs( ) const {
+	return jkxEWeb::Legs( *this );
+}
+
+bool jkxMultiplayerPlayer::SuppressHandWeapon( ) {
+	if ( OperatingGun( ) ) {
+		if ( weapon && !weapon->IsHidden( ) ) {
+			weapon->Hide( );
+			gunHidWeapon = true;
+		}
+		return true;
+	}
+	if ( gunHidWeapon ) {
+		if ( weapon && !spectating && !IsInVehicle( ) && health > 0 ) {
+			weapon->Show( );
+		}
+		gunHidWeapon = false;
+	}
+	return false;
+}
+
+void jkxMultiplayerPlayer::LostEWeb( ) {
+	spawnArgs.Delete( "has_eweb" );
+}
+
+bool jkxMultiplayerPlayer::UsingEmplaced( ) const {
+	const jkxArenaEmplaced *gun = emplaced.GetEntity( );
+	return gun && gun->OccupiedBy( *this );
+}
+
+void jkxMultiplayerPlayer::LeaveEmplaced( ) {
+	jkxArenaEmplaced *gun = emplaced.GetEntity( );
+	if ( gun && gun->OccupiedBy( *this ) ) {
+		gun->Release( );
+	}
+	emplaced = NULL;
+}
+
+void jkxMultiplayerPlayer::EmplacedCommand( idPhysics_Player &physics, usercmd_t &cmd ) {
+	const bool academy		  = GetGameTitle( ) == jkx::GAME_JK3;
+	float	   groundDistance = 0;
+	if ( academy && !physics.HasWalkableSupport( ) ) {
+		trace_t		 trace;
+		const idVec3 origin = physics.GetOrigin( );
+		gameLocal.TraceBounds( this, trace, origin, origin - idVec3( 0, 0, 4096 ), physics.GetBounds( ), MASK_SOLID,
+							   this );
+		groundDistance = ( trace.endpos - origin ).Length( );
+	}
+	if ( jkx::EmplacedExitMP( academy, cmd.forwardmove, groundDistance ) ) {
+		if ( !gameLocal.isClient ) {
+			LeaveEmplaced( );
+		}
+		return;
+	}
+	cmd.forwardmove = 0;
+	cmd.rightmove	= 0;
+	cmd.upmove		= 0;
+	emplaced.GetEntity( )->Command( *this, cmd );
+	cmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+	usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+}
+
 void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 	const int now = gameLocal.time;
 	if ( !gameLocal.isServer || !jkx::UseReadyMP( now, useDelay, ( cmd.buttons & BUTTON_USE ) != 0 ) ) {
@@ -2273,7 +2348,7 @@ void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 			return;
 		}
 	}
-	if ( academy && ( IsInVehicle( ) || !UseButtonReadyJK3MP( ) ) ) {
+	if ( OperatingGun( ) || ( academy && ( IsInVehicle( ) || !UseButtonReadyJK3MP( ) ) ) ) {
 		return;
 	}
 	trace_t		 trace;
@@ -2422,6 +2497,14 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		}
 	}
 	if ( gameLocal.isClient && !IsLocalClient( ) ) {
+		return;
+	}
+	if ( UsingEmplaced( ) ) {
+		EmplacedCommand( physics, cmd );
+		return;
+	}
+	if ( academy && jkxEWeb::Active( *this ) ) {
+		jkxEWeb::Command( *this, cmd );
 		return;
 	}
 	if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
@@ -3274,8 +3357,8 @@ void jkxMultiplayerPlayer::PredictImpulse( int impulse ) {
 	} else {
 		predicted.impulseSequence++;
 		// Fault injection after acknowledgement exercises normal snapshot correction and replay.
-		if ( impulse < jkx::saberAttackCycleImpulse && predicted.impulseSequence == 1 &&
-			 d_rejectFirstForceImpulse.GetBool( ) && d_predictionLog.GetBool( ) &&
+		if ( impulse != jkx::useEWebImpulse && impulse < jkx::saberAttackCycleImpulse &&
+			 predicted.impulseSequence == 1 && d_rejectFirstForceImpulse.GetBool( ) && d_predictionLog.GetBool( ) &&
 			 cvarSystem->GetCVarBool( "net_allowCheats" ) ) {
 			gameLocal.Printf( "JKX_REJECT slot=%d life=%d frame=%d impulse=%d energy=%d\n", entityNumber,
 							  predicted.life, gameLocal.framenum, impulse, predicted.forcePower );
@@ -3711,9 +3794,17 @@ void jkxMultiplayerPlayer::UseMedPack( ) {
 }
 
 void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
-	if ( ( impulse == jkx::useShieldImpulse || impulse == jkx::useSeekerImpulse || impulse == jkx::useBactaImpulse ||
-		   impulse == jkx::useBinocularsImpulse || impulse == jkx::useSentryImpulse ) &&
+	if ( ( impulse == jkx::useEWebImpulse || impulse == jkx::useShieldImpulse || impulse == jkx::useSeekerImpulse ||
+		   impulse == jkx::useBactaImpulse || impulse == jkx::useBinocularsImpulse ||
+		   impulse == jkx::useSentryImpulse ) &&
 		 predicted.rejected.SpawnHeld( PrimaryHeldMP( *this ) ) ) {
+		return;
+	}
+	if ( impulse == jkx::useEWebImpulse ) {
+		if ( gameLocal.isServer && spawnArgs.GetBool( "has_eweb" ) && !noclip &&
+			 !gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
+			jkxEWeb::Use( *this );
+		}
 		return;
 	}
 	if ( impulse == jkx::useShieldImpulse ) {
@@ -4285,6 +4376,14 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 	}
 	const idStr item  = args.GetString( "arena_item" );
 	const int	count = idMath::ClampInt( 0, 10000, args.GetInt( "count" ) );
+	// bg_itemlist reserves this tag for a server-issued Siege class.
+	if ( item == "item_eweb_holdable" ) {
+		if ( GetGameTitle( ) != jkx::GAME_JK3 || !jkx::SiegeJK3MP( ) || spawnArgs.GetBool( "has_eweb" ) ) {
+			return false;
+		}
+		spawnArgs.SetBool( "has_eweb", true );
+		return true;
+	}
 	if ( item == "item_medpac" ) {
 		return PickupMedPack( );
 	}

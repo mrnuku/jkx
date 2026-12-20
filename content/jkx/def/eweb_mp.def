@@ -1,0 +1,23 @@
+entityDef arena_eweb {
+	"spawnclass" "jkxEWeb"
+	"networkSync" "1"
+	"noclipmodel" "1"
+	"def_projectile" "arena_eweb_projectile"
+	"def_splash" "damage_eweb_splash"
+	"splashDamage" "90"
+	"splashRadius" "128"
+}
+
+entityDef arena_eweb_projectile {
+	"inherit" "arena_emplaced_projectile"
+	"def_damage" "damage_eweb"
+	"velocity" "1200 0 0"
+}
+
+entityDef damage_eweb {
+	"inherit" "damage_arena_emplaced_heavy"
+}
+
+entityDef damage_eweb_splash {
+	"inherit" "damage_arena_emplaced_splash"
+}

@@ -1309,6 +1309,12 @@ static void Cmd_ForceTeamPower_f( const idCmdArgs &args ) {
 	}
 }
 
+static void Cmd_UseEWeb_f( const idCmdArgs &args ) {
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		QueueHoldable( gameLocal.GetLocalPlayer( ), jkx::useEWebImpulse );
+	}
+}
+
 static void Cmd_UseShield_f( const idCmdArgs &args ) {
 	QueueHoldable( gameLocal.GetLocalPlayer( ), jkx::useShieldImpulse );
 }
@@ -7087,6 +7093,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 						   "replenish nearby teammates' Force" );
 	cmdSystem->AddCommand( "use_shield", Cmd_UseShield_f, CMD_FL_GAME, "deploy a carried portable shield" );
 	cmdSystem->AddCommand( "use_seeker", Cmd_UseSeeker_f, CMD_FL_GAME, "deploy a carried seeker drone" );
+	cmdSystem->AddCommand( "use_eweb", Cmd_UseEWeb_f, CMD_FL_GAME, "deploy or pack a carried Siege E-Web" );
 	cmdSystem->AddCommand( "use_sentry", Cmd_UseSentry_f, CMD_FL_GAME, "place a carried personal assault sentry" );
 	cmdSystem->AddCommand( "use_bacta", Cmd_UseBacta_f, CMD_FL_GAME, "use one carried bacta canister" );
 	cmdSystem->AddCommand( "openq4_killHostiles",	Cmd_OpenQ4KillHostiles_f,	CMD_FL_GAME|CMD_FL_CHEAT,	"kills the AI fighting the player through ordinary damage, for headless progression tests" );

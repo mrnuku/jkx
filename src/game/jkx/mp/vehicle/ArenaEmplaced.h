@@ -1,0 +1,48 @@
+#pragma once
+
+class jkxMultiplayerPlayer;
+
+class jkxArenaEmplaced : public idAnimatedEntity {
+public:
+	CLASS_PROTOTYPE( jkxArenaEmplaced );
+
+	void Spawn( );
+	~jkxArenaEmplaced( ) override;
+	void Think( ) override;
+	void ClientPredictionThink( ) override;
+	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
+	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
+	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+				 float damageScale, int location ) override;
+	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
+	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
+	bool OccupiedBy( const jkxMultiplayerPlayer &player ) const;
+	void Release( );
+	void Command( jkxMultiplayerPlayer &player, usercmd_t &cmd );
+
+private:
+	void Event_Use( idEntity *activator );
+	void UpdateUser( );
+	void UpdateDamage( );
+	void ResolveUser( );
+	void UpdateAppearance( );
+	void Fire( jkxMultiplayerPlayer &player );
+	idAngles Aim( const idAngles &view ) const;
+
+	idEntityPtr<jkxMultiplayerPlayer> occupant;
+	int								  ownerLife	   = 0;
+	int								  ownerSpawnId = 0;
+	int								  nextThink	   = 0;
+	int								  nextShot	   = 0;
+	int								  warningUntil = 0;
+	int								  smokeUntil   = 0;
+	int								  nextSmoke	   = 0;
+	int								  respawnTime  = 0;
+	bool							  canRespawn   = false;
+	bool							  useHeld	   = false;
+	bool							  rightBarrel  = false;
+	float							  constraint   = 60.0f;
+	idAngles						  baseAngles   = ang_zero;
+	idAngles						  aim		   = ang_zero;
+	jointHandle_t					  barrel	   = INVALID_JOINT;
+};

@@ -3389,3 +3389,9 @@ Compile-time checks cover use thresholds, facing, ammunition, exit radius, pitch
 ### W6 mounted bursts
 
 NPC_combat.cpp ShootThink and WeaponThink (Outcast 85f5846 lines 766, 875 and 986, Academy d71d53e lines 959, 1086 and 1197) supply rounds below ten and one respectively. Skill changes both the remaining burst count and the delay. Academy draws an inclusive ±150 ms variation at burst end. Reelo fires singles. Keep the vehicle weapon's fire delay as the hard floor and the remaining burst in its saved dictionary. Use EmplacedBurstTest.inl for the thresholds and W9 for intervals across reloads.
+
+### W6 arena operators
+
+Outcast 85f5846 CODE-mp/game/g_weapon.c around 3210 and Academy d71d53e codemp/game/g_weapon.c around 4995 retain separate use gates through OpenJK. Both require approach, facing, distance and stance checks. Outcast checks weapon time and limits yaw to 70 degrees around the approach. Academy checks hand state, uses the authored constraint (default 60 degrees) and releases unsupported operators. The gun owns aim and authoritative fire while the player retains equipment. Use again or back away to release. Check JKX_EMPLACED enter, shot and exit in W9, including spectator changes and reuse after destruction.
+
+Academy codemp/game/bg_misc.c around 966 and g_items.c lines 1417–1997 define a separate Siege holdable. Follow use through creation, owner positioning, bone updates, fire, pain and packing. The server validates the owner by spawn and life. Gun snapshots leave the player payload alone. The class inventory producer for rebelassault and snowtrooper is outstanding in A7/Siege. W9 needs a controlled grant to check JKX_EWEB shots, obstruction, strafing and retained health. No map pickups were found. Outcast MP has no shipped chair placements or matching multiplayer rig and still lacks Jedi Master mode. Source evidence and Release compilation only.
