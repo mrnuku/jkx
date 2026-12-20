@@ -4214,3 +4214,9 @@ Both MP worldspawn implementations reapply gravity on full map initialization. L
 At zero acceleration, idPhysics_Actor keeps a downward ground probe for MP players. Walk and air execution use the same predicted push-off decision described in [MP zero gravity](jkx-player-source-inventory.md#mp-zero-gravity). The changed guard leaves campaign target gravity and untitled Q4 behavior intact. LocalMapRestart still performs its music and client reset. No changes to network layouts or vehicle support.
 
 Release module and native combat-policy, BSP and Raven text fixtures passed. W9 needs a custom arena with explicit zero, full restart after a gravity override, a client replay and a return to a default map. Check that the normal hull remains upright and a ground push never doubles on the air step.
+
+### W8 Campaign limb scheduling
+
+Both pins (85f5846 and d71d53e) and OpenJK call LimbThink after FRAMETIME (100 ms). A sight event at radius 384 precedes the sweep. The native body continues every frame, but sight and the strict post-leveling deadline now use that saved clock. G_BounceMissile delays the first settled hand check to 500 ms. A protocol droid torso pitches to minus or plus 90 degrees according to the incoming pitch. Heads retain free pitch and roll. The fixture checks both pitch boundaries and both contact delays. W9 should check the alert pool and restore between pulses.
+
+Academy still needs the Rancor capture owner to set and clear victim ownership before the early free, and the speeder damage owner to produce an independently posed lfront surface before applying the 10–15 second vehicle lifetime. A mounted humanoid is not a vehicle fragment. Check capture before sight emission and a detached front alongside an ordinary arm when those producers exist.
