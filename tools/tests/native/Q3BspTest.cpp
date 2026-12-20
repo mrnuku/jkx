@@ -3111,6 +3111,25 @@ static void TestCargoMap( ) {
 	Check( strstr( text, "\"classname\" \"arena_model\"" ) && strstr( text, "\"q3_spawnflags\" \"97\"" ) &&
 			   !strstr( text, "\"model_use\"" ) && !strstr( text, "\"model_broken\"" ),
 		   "arena inherited campaign damage states" );
+	settings.multiplayerArena = false;
+	memcpy( cargo.sourceModelClass, "misc_crystal_crate", sizeof( "misc_crystal_crate" ) );
+	cargo.replacementMask = 0;
+	testFile_t crystals;
+	Check( WriteCollisionMap( bsp, 0, crystals, settings, report ), "crystal crate export failed" );
+	crystals.bytes.Append( 0 );
+	text = reinterpret_cast<const char *>( crystals.bytes.Ptr( ) );
+	Check( strstr( text, "\"health\" \"80\"" ) && strstr( text, "\"splashDamage\" \"40\"" ) &&
+			   strstr( text, "\"splashRadius\" \"80\"" ),
+		   "crystal crate destruction inherited pain damage" );
+	memcpy( cargo.sourceModelClass, "misc_replicator_item", sizeof( "misc_replicator_item" ) );
+	cargo.replacementMask  = 6;
+	cargo.placedModel[ 0 ] = 0;
+	testFile_t replicator;
+	Check( WriteCollisionMap( bsp, 0, replicator, settings, report ), "replicator export failed" );
+	replicator.bytes.Append( 0 );
+	text = reinterpret_cast<const char *>( replicator.bytes.Ptr( ) );
+	Check( strstr( text, "\"model_choice6\" \"models/jk3/switch_6.lwo\"" ) && !strstr( text, "model_choice7" ),
+		   "replicator must keep six choices" );
 }
 
 static void TestStructuralMap( ) {

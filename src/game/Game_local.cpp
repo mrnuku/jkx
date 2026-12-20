@@ -8928,8 +8928,13 @@ void idGameLocal::ExplosionDamage( idEntity &source, idEntity *attacker, idEntit
 		return;
 	}
 	const float base   = definition->GetFloat( "damage" );
-	const float damage = source.spawnArgs.GetFloat( "splashDamage", definition->GetString( "damage" ) );
-	const float range  = source.spawnArgs.GetFloat( "splashRadius", definition->GetString( "radius" ) );
+	// Secondary bursts have their own damage definition. The source's authored
+	// splash keys still belong to its eventual destruction, even during a chained hit.
+	const bool	fixedBurst = definition->GetBool( "fixedBurst" );
+	const float damage =
+		fixedBurst ? base : source.spawnArgs.GetFloat( "splashDamage", definition->GetString( "damage" ) );
+	const float range = fixedBurst ? definition->GetFloat( "radius" )
+								   : source.spawnArgs.GetFloat( "splashRadius", definition->GetString( "radius" ) );
 	if ( damage <= 0 || base <= 0 || range <= 0 ) {
 		return;
 	}

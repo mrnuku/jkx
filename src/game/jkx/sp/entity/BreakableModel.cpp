@@ -248,7 +248,9 @@ void jkxBreakableModel::Spawn( ) {
 		spawnArgs.SetBool( "player_use_brush", true );
 	}
 	fl.takedamage	 = health > 0;
-	const bool solid = cargo || barrel || jkx::ModelClass( *this, "misc_exploding_crate" ) || ( flags & 1 );
+	const bool crystal = jkx::ModelClass( *this, "misc_crystal_crate" );
+	const bool solid =
+		crystal ? !( flags & 1 ) : cargo || barrel || jkx::ModelClass( *this, "misc_exploding_crate" ) || ( flags & 1 );
 	GetPhysics( )->SetContents( solid		 ? CONTENTS_SOLID
 								: health > 0 ? CONTENTS_PROJECTILECLIP | CONTENTS_RENDERMODEL
 											 : 0 );
@@ -273,6 +275,18 @@ void jkxBreakableModel::Damage( idEntity *inflictor, idEntity *attacker, const i
 }
 
 bool jkxBreakableModel::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( jkx::ModelClass( *this, "misc_crystal_crate" ) ) {
+		// CrystalCratePain places the sparks at the opening and the damage
+		// above it. A hit does not empty the crate or give the attacker ammo.
+		idVec3 point = GetPhysics( )->GetOrigin( );
+		point.z += 36;
+		if ( *spawnArgs.GetString( "fx_pain" ) ) {
+			gameLocal.PlayEffect( spawnArgs, "fx_pain", point, GetPhysics( )->GetAxis( ) );
+		}
+		point.z += 32;
+		gameLocal.ExplosionDamage( *this, this, this, "damage_crystal_burst", point );
+		return true;
+	}
 	return !jkx::ModelClass( *this, "object_cargo_barrel1" ) && jkx::ModelPain( *this );
 }
 

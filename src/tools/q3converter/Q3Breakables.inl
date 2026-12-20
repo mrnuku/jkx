@@ -32,7 +32,10 @@ static bool ReadBreakableModels( const bspView_t &bsp, assetSet_t &assets, const
 		const bool cargo  = !multiplayer && entities.Equal( *type, "misc_model_cargo_small" );
 		const bool barrel = !multiplayer && entities.Equal( *type, "object_cargo_barrel1" );
 		const bool crate  = !multiplayer && entities.Equal( *type, "misc_exploding_crate" );
-		if ( !brush && !cargo && !crate && !barrel && !entities.Equal( *type, "misc_model_breakable" ) ) {
+		const bool crystal	  = !multiplayer && entities.Equal( *type, "misc_crystal_crate" );
+		const bool replicator = !multiplayer && entities.Equal( *type, "misc_replicator_item" );
+		if ( !crystal && !replicator && !brush && !cargo && !crate && !barrel &&
+			 !entities.Equal( *type, "misc_model_breakable" ) ) {
 			continue;
 		}
 		mapScriptRunner_t  fresh  = { };
@@ -50,7 +53,12 @@ static bool ReadBreakableModels( const bspView_t &bsp, assetSet_t &assets, const
 			return false;
 		}
 		runner.sourceEntity = i;
-		if ( brush ) {
+		if ( replicator ) {
+			if ( !RunnerText( entities, i, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
+				 !entities.CopyString( *type, runner.sourceModelClass, sizeof( runner.sourceModelClass ) ) ) {
+				return false;
+			}
+		} else if ( brush ) {
 			char model[ 32 ];
 			if ( !RunnerText( entities, i, "model", model, sizeof( model ) ) || model[ 0 ] != '*' ||
 				 !ModelIndex( model + 1, bsp.RecordCount( LUMP_MODELS ), runner.usableModel ) ||
@@ -79,7 +87,9 @@ static bool ReadBreakableModels( const bspView_t &bsp, assetSet_t &assets, const
 			}
 		} else {
 			const char *preset = NULL;
-			if ( crate ) {
+			if ( crystal ) {
+				preset = "models/map_objects/imp_mine/crate_open.md3";
+			} else if ( crate ) {
 				preset = "models/map_objects/nar_shaddar/crate_xplode.md3";
 			} else if ( barrel ) {
 				preset = ( flags & 8 )	 ? "models/mapobjects/cargo/barrel_wood2.md3"
@@ -105,7 +115,12 @@ static bool ReadBreakableModels( const bspView_t &bsp, assetSet_t &assets, const
 			if ( !outputNamespace.academy ) {
 				runner.excludedSkills = ( flags >> 8 ) & 7;
 			}
-			if ( cargo || barrel || crate ) {
+			if ( crystal ) {
+				for ( int axis = 0; axis < 3; ++axis ) {
+					runner.placedBounds[ 0 ][ axis ] = axis == 2 ? 0 : -34;
+					runner.placedBounds[ 1 ][ axis ] = axis == 2 ? 44 : 34;
+				}
+			} else if ( cargo || barrel || crate ) {
 				const bool smallBarrel = barrel && ( flags & 1 );
 				const float width = cargo ? 14 : crate ? 24 : smallBarrel ? 8 : 16;
 				for ( int side = 0; side < 2; ++side ) {
@@ -124,6 +139,10 @@ static bool ReadBreakableModels( const bspView_t &bsp, assetSet_t &assets, const
 													 : -16 );
 				}
 			}
+		}
+		if ( crystal && !CollectCampaignSound( "sound/weapons/explosions/cargoexplode.wav", 0, ICARUS_SOUND_ATTENUATED,
+											   runner.breakableSound, &sounds ) ) {
+			common->Warning( "jkxQ3Convert: missing crystal explosion cue on %d", i );
 		}
 		if ( !multiplayer && entities.Find( i, "noise" ) && !runner.breakableSound[ 0 ] ) {
 			char noise[ 256 ];

@@ -2,6 +2,10 @@
 
 namespace jkx {
 
+constexpr int ReplicatorHealth( int health, int maximum ) {
+	return health + 5 > maximum ? maximum : health + 5;
+}
+
 enum class modelUse_t {
 	TARGET3,
 	TOGGLE,

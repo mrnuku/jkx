@@ -1618,6 +1618,26 @@ static bool WriteTargetString( mapWriter_t &out, const entityView_t &entities, i
 }
 
 static bool WriteBreakableModel( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	if ( !idStr::Icmp( runner.sourceModelClass, "misc_replicator_item" ) ) {
+		if ( runner.replacementMask < 1 || runner.replacementMask > 6 ) {
+			return false;
+		}
+		out.Text( "{\n\"classname\" \"replicator_item\"\n\"name\" \"q3_replicator_" );
+		out.Integer( runner.sourceEntity );
+		out.Text( "\"\n\"source_targetname\" \"" );
+		out.Text( runner.targetName );
+		out.Text( "\"\n" );
+		out.VectorKey( "origin", runner.origin );
+		for ( int slot = 1; slot <= runner.replacementMask; ++slot ) {
+			out.Text( "\"model_choice" );
+			out.Integer( slot );
+			out.Text( "\" \"" );
+			out.Text( runner.replacementStem );
+			out.Integer( slot );
+			out.Text( ".lwo\"\n" );
+		}
+		return out.Text( "}\n" );
+	}
 	if ( !runner.placedModel[ 0 ] ) {
 		return false;
 	}
@@ -1641,15 +1661,16 @@ static bool WriteBreakableModel( mapWriter_t &out, const mapSettings_t &settings
 		out.Text( "\"def_medpack\" \"rack_medpac\"\n\"def_shields\" \"shield_small\"\n"
 				  "\"def_bacta\" \"bacta\"\n\"def_batteries\" \"cargo_battery\"\n" );
 	}
-	if ( crate ) {
+	const bool crystal = !idStr::Icmp( runner.sourceModelClass, "misc_crystal_crate" );
+	if ( crate || crystal ) {
 		if ( !source || !source->Find( i, "health" ) ) {
-			out.Text( "\"health\" \"40\"\n" );
+			out.Text( crystal ? "\"health\" \"80\"\n" : "\"health\" \"40\"\n" );
 		}
 		if ( !source || !source->Find( i, "splashDamage" ) ) {
-			out.Text( "\"splashDamage\" \"50\"\n" );
+			out.Text( crystal ? "\"splashDamage\" \"40\"\n" : "\"splashDamage\" \"50\"\n" );
 		}
 		if ( !source || !source->Find( i, "splashRadius" ) ) {
-			out.Text( "\"splashRadius\" \"128\"\n" );
+			out.Text( crystal ? "\"splashRadius\" \"80\"\n" : "\"splashRadius\" \"128\"\n" );
 		}
 	}
 	const bool barrel = !idStr::Icmp( runner.sourceModelClass, "object_cargo_barrel1" );
