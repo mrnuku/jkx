@@ -3676,3 +3676,11 @@ The native policy fixture checks bounds and replacement. W9 must run both MP wor
 Both MP variants rely on a level-local shader state. Raven reconstructs it from the active config string. Q4 can repopulate the same arena without deleting worldspawn. A reliable remap waiting for its snapshot time still matched that surviving entity and arena after SET_INSTANCE. ClientSetInstance calls InstanceClear before PopulateFromMessage, so the client now discards only prior remaps for this world at that boundary. The joining baseline follows SET_INSTANCE. No wire or campaign changes.
 
 InstanceEventBoundary checks removals at the head, middle and tail and preserves unrelated events in order. W9 should restart the same tournament arena with an outstanding change, then verify the next baseline wins. Model-only aliases remain a separate conversion dependency.
+
+### W8 arena model shaders
+
+The MP G_UseTargets and G_UseTargets2 paths described in [arena shader activation](#w8-arena-shader-activation) also affect shaders used only by models. R_RemapShader considers every material variant for a single source, even with different lightmaps. Use OpenJK's last filename suffix handling for both imports. This preserves dotted directories where the older Outcast first-dot rule would truncate them.
+
+The scene exporter now retains pending pairs through MD3 and GLM binding. RecordModelRemaps captures final declarations, including reused names, skin substitutions and shared asset paths. FinishArenaRemaps diagnoses an unresolved source after all supported scene models are bound. Independent character and equipment packages outside the map export are beyond this scene inventory. Campaign output is unchanged.
+
+TestMapVolumes checks a remap-only relay, two model aliases with no BSP match, a mixed brush/model pair, case and extension handling, invalid tokens, duplicate suppression and both SP exclusions. The fixture supplies model binding names directly. Real archive extraction and Vulkan display are separate from that check. W9 retains the MP replay and reset checks in [arena shader reset](#w8-arena-shader-reset).

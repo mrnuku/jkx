@@ -50,7 +50,7 @@ static bool ExportArenaRemaps( const bspView_t &bsp, const char *stem, assetSet_
 					return false;
 				}
 				--work;
-				if ( !names[ j ].IsEmpty( ) && !idStr::Icmp( shader.name, newKey ) ) {
+				if ( !names[ j ].IsEmpty( ) && SameRemapShader( shader.name, newKey ) ) {
 					destination = names[ j ];
 					break;
 				}
@@ -77,26 +77,59 @@ static bool ExportArenaRemaps( const bspView_t &bsp, const char *stem, assetSet_
 		if ( !BeginRemap( row, i, oldName, newName, destination ) ) {
 			return false;
 		}
-		bool bound = false;
 		for ( int j = 0; j < names.Num( ); ++j ) {
 			bspShader_t shader;
 			if ( !work || !bsp.ReadShader( j, shader ) ) {
 				return false;
 			}
 			--work;
-			if ( !names[ j ].IsEmpty( ) && !idStr::Icmp( shader.name, oldKey ) ) {
+			if ( !names[ j ].IsEmpty( ) && SameRemapShader( shader.name, oldKey ) ) {
 				if ( !AddRemapAlias( row, names[ j ] ) ) {
 					common->Warning( "jkxQ3Convert: shader aliases exceed worldspawn key limit for entity %d", i );
 					return false;
 				}
-				bound = true;
 			}
-		}
-		if ( !bound ) {
-			common->Warning( "jkxQ3Convert: remap source '%s' on entity %d has no bound BSP material", oldName, i );
-			continue;
 		}
 		remaps.Append( row );
 	}
 	return true;
+}
+
+// The same model can be materialized as an LWO, an animated MD3 or a native
+// skeletal mesh. Record the actual bound declaration even on cache hits.
+static bool RecordModelRemaps( const char *shader, const char *native, uint64_t &work ) {
+	idList<mapRemap_t> *rows = outputNamespace.modelRemaps;
+	if ( !rows ) {
+		return true;
+	}
+	if ( uint64_t( rows->Num( ) ) > work ) {
+		return false;
+	}
+	work -= uint64_t( rows->Num( ) );
+	for ( int i = 0; i < rows->Num( ); ++i ) {
+		mapRemap_t &row = ( *rows )[ i ];
+		if ( !BindModelRemap( row, shader, native ) ) {
+			common->Warning( "jkxQ3Convert: material remap '%s' for entity %d exceeds alias limits at '%s'", row.source,
+							 row.sourceEntity, native );
+			return false;
+		}
+	}
+	return true;
+}
+
+static void FinishArenaRemaps( idList<mapRemap_t> &remaps ) {
+	int kept = 0;
+	for ( int i = 0; i < remaps.Num( ); ++i ) {
+		const mapRemap_t &row = remaps[ i ];
+		if ( !row.bound ) {
+			common->Warning( "jkxQ3Convert: remap source '%s' on entity %d has no bound BSP or scene model material",
+							 row.source, row.sourceEntity );
+			continue;
+		}
+		if ( kept != i ) {
+			remaps[ kept ] = row;
+		}
+		++kept;
+	}
+	remaps.SetNum( kept );
 }

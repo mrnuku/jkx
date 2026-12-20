@@ -173,6 +173,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname misc_spotlight origin \"8 7 4\" target camera1 }\n"
 		"{ classname misc_camera origin \"8 6 2\" targetname camera1 }\n"
 		"{ classname misc_model_beacon origin \"4 4 4\" targetname beacon6 forcevisible 1 }\n"
+		"{ classname target_relay targetname switchPanel targetShaderName models/props/panel "
+		"targetShaderNewName models/props/on }\n"
 		"{ classname target_relay targetname tint targetShaderName textures/wall targetShaderNewName textures/wall2 }\n"
 		"{ classname misc_model_ghoul model models/map_objects/cinematics/comlink.glm origin \"4 8 10\" "
 		"mins \"-2 -3 -4\" angles \"10 20 30\" targetname display script_targetname displayActor spawnflags 256 "
@@ -227,13 +229,33 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		portals.Append( remote );
 		settings.portals		   = &portals;
 		const int		   tint	   = entities.Count( ) - 14;
+		const int		   panel   = tint - 1;
 		idList<mapRemap_t> remaps;
 		mapRemap_t		   row = { };
+		// This material occurs only on converted models, with no preceding
+		// brush alias. Its two distinct native skins share the same source.
+		char panelSource[ 64 ];
+		char panelDestination[ 64 ];
+		Check(
+			HasShaderRemap( entities, panel ) &&
+				entities.CopyAssetPath( panel, "targetShaderName", panelSource, sizeof( panelSource ) ) &&
+				entities.CopyAssetPath( panel, "targetShaderNewName", panelDestination, sizeof( panelDestination ) ) &&
+				BeginRemap( row, panel, panelSource, panelDestination, "native/panel_on" ) &&
+				SameRemapShader( "models/props.v1/panel.tga", "models/props.v1/panel" ) &&
+				!SameRemapShader( "models/props.v1/panel", "models/props.v1/other" ) &&
+				BindModelRemap( row, "models/props/panel2", "native/other" ) && !row.bound &&
+				BindModelRemap( row, "MODELS/PROPS/PANEL.TGA", "native/skin1" ) && row.bound &&
+				BindModelRemap( row, "models/props/panel.jpg", "NATIVE/SKIN1" ) &&
+				BindModelRemap( row, "models/props/panel.png", "native/skin2" ) &&
+				!BindModelRemap( row, "models/props/panel", "invalid alias" ),
+			"standalone model remap matching or alias validation failed" );
+		remaps.Append( row );
 		Check( HasShaderRemap( entities, tint ) && !HasShaderRemap( entities, tint + 1 ) &&
 				   !BeginRemap( row, tint, "bad path", "textures/wall2", "native/dst" ) &&
-				   BeginRemap( row, tint, "textures/wall", "textures/wall2", "native/dst" ) &&
+				   BeginRemap( row, tint, "textures/wall", "textures/wall2", "native/dst" ) && !row.bound &&
 				   AddRemapAlias( row, "native/brush" ) && AddRemapAlias( row, "NATIVE/BRUSH" ) &&
-				   AddRemapAlias( row, "native/vertex" ) && !AddRemapAlias( row, "broken\"key" ),
+				   AddRemapAlias( row, "native/vertex" ) && !AddRemapAlias( row, "broken\"key" ) &&
+				   BindModelRemap( row, "textures/wall.tga", "native/model" ),
 			   "invalid material remap token or alias" );
 		remaps.Append( row );
 		settings.remaps			   = &remaps;
@@ -293,7 +315,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		TestLightSwitches( map, academy, mp );
 		char mapping[ 160 ];
 		snprintf( mapping, sizeof( mapping ),
-				  "\"remap_%d\" \"textures/wall textures/wall2 native/dst native/brush native/vertex\"", tint );
+				  "\"remap_%d\" \"textures/wall textures/wall2 native/dst native/brush native/vertex native/model\"",
+				  tint );
 		char relayKey[ 96 ];
 		snprintf( relayKey, sizeof( relayKey ), "\"name\" \"q3_relay_%d\"\n\"q3_source_entity\" \"%d\"", tint, tint );
 		const char *remapRelay = strstr( map, relayKey );
@@ -301,6 +324,14 @@ static void TestMapVolumes( fixture_t &fixture ) {
 						!SwitchKey( remapRelay, "\"source_target\"" )
 				  : !strstr( map, "\"remap_" ),
 			   "arena remap-only relay lost its identity or material aliases" );
+		snprintf( mapping, sizeof( mapping ),
+				  "\"remap_%d\" \"models/props/panel models/props/on native/panel_on native/skin1 native/skin2\"",
+				  panel );
+		snprintf( relayKey, sizeof( relayKey ), "\"name\" \"q3_relay_%d\"\n\"q3_source_entity\" \"%d\"", panel, panel );
+		Check( mp ? SwitchKey( map, mapping ) &&
+						SwitchKey( strstr( map, relayKey ), "\"source_targetname\" \"switchPanel\"" )
+				  : !strstr( map, "\"remap_" ),
+			   "model-only remap did not preserve its relay, exact skin aliases and MP scope" );
 		TestGhoulMap( map, entities.Count( ) - 13, academy, mp );
 		TestFlybyMap( map, entities.Count( ) - 10, academy, mp );
 		const char *runner = strstr( map, "\"classname\" \"arena_fx_runner\"" );
