@@ -1,3 +1,4 @@
+#include "../ai/Waypoints.h"
 #pragma once
 
 #include "HullClearance.h"
@@ -43,6 +44,11 @@ inline void SpawnNavigationMarker( idEntity &marker ) {
 	}
 	const char *type	   = marker.spawnArgs.GetString( "source_class" );
 	const bool	smallPoint = !idStr::Icmp( type, "waypoint_small" );
+	if ( variant == gameVariant_t::JK3SP &&
+		 ( smallPoint || !idStr::Icmp( type, "waypoint" ) || marker.spawnArgs.GetBool( "combat_point" ) ||
+		   marker.spawnArgs.GetInt( "navgoal_half_width" ) == 16 ) ) {
+		ClearWaypointsJK3( );
+	}
 	if ( smallPoint || !idStr::Icmp( type, "waypoint" ) ) {
 		SpawnWaypoint( marker, variant, smallPoint );
 		return;

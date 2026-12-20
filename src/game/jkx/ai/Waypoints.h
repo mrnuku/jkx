@@ -3,6 +3,10 @@
 class idActor;
 class idVec3;
 
+namespace jkx {
+void ClearWaypointsJK3( );
+}
+
 namespace jk2 {
 void ClearWaypoints( );
 int NearestWaypoint( idActor &actor, int previous, int target = -1 );

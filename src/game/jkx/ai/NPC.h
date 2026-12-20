@@ -236,7 +236,13 @@ private:
 	void EndSearch( const char *next );
 	void ClearWaypointOrder( );
 	void UpdateWaypointOrder( );
+	bool CanJumpEdgeJK3( ) const;
+	bool TryJumpEdgeJK3( const idVec3 &destinationFeet );
+	bool UpdateJumpEdgeJK3( );
+	void ClearJumpEdgeJK3( );
 	int SearchNode( int previous );
+	int SearchNodeJK3( int previous, const idVec3 &feet );
+	bool MoveToBranchJK3( int from, int to, const idVec3 &position, float radius );
 	bool SearchPosition( int node, idVec3 &position ) const;
 	int SearchNeighbor( int node, const idVec3 *danger = NULL );
 	void UpdateWanderJK3( );

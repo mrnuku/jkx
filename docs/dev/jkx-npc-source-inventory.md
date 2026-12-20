@@ -5275,3 +5275,9 @@ For authored full-width points, [NavGoalOverlapsAt](../../src/game/jkx/ai/NPC.cp
 ### W8 Outcast graph recovery
 
 [Raw waypoint recovery](jkx-world-source-inventory.md#w8-outcast-raw-waypoints) feeds search, fleeing and squad path costs when no imported graph resolves. Pre-rank blocked edges remain connected. AAS supplies live movement checks. The CNavigator failed-edge scheduling and cost invalidation paths are still separate work.
+
+### W8 Academy designer traversal
+
+Raven d71d53e code/game/NPC_behavior.cpp 1101–1176, 1336 and 1826 consume navigation choices. In g_navigator.cpp 2462–2733 and 5012–5038 a rejected jump must not become a walk. Earlier JKX area selection (46c7bffe7) lacked the named links retained by 43cadbff0. Academy search, wandering and escape now use [branch movement](../../src/game/jkx/ai/NPC.cpp "jkxNPC::MoveToBranchJK3"). Native AAS supplies ordinary travel and the area fallback. Tagged node IDs stay outside squad area queries.
+
+NPC_spawn.cpp 265–387 and NPC_move.cpp 255–439 distinguish capability from immediate eligibility. The [jump request](../../src/game/jkx/jk3sp/ai/WaypointJump.inl "jkxNPC::TryJumpEdgeJK3") checks ground, acrobatic restrictions, retry deadlines and landing support. Rocket troopers allow 1200 horizontal units and 1000 down versus 750 and 450. Wall backup precedes short-distance rejection and retries the same destination. Q4 tests trajectories. OpenJK retains those gates. Region grouping, nearest-edge projection, dynamic failed links and actor-specific jump presentation remain partial. See [marker checks](jkx-world-source-inventory.md#w8-academy-designer-traversal) for fixtures and pending W9 checks.

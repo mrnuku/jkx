@@ -143,6 +143,7 @@ const alertEvent_t *CheckAlertEvents( idActor &actor, int ignoreAlert, alertLeve
 void ClearAlertEvents( ) {
 	jk2::ClearSightGrid( );
 	jk2::ClearWaypoints( );
+	ClearWaypointsJK3( );
 	alerts.Clear( );
 	nextAlertId = 0;
 }

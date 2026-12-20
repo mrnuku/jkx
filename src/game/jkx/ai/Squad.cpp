@@ -357,8 +357,10 @@ void jkxNPC::StartLostEnemySearch( int enemyNode, bool traceGroup ) {
 	if ( academy ) {
 		const int area = aas ? PointReachableAreaNum( lastKnown ) : 0;
 		aasPath_t path;
-		if ( own > 0 && area > 0 && PathToGoal( path, own, physicsObj.GetOrigin( ), area, lastKnown ) ) {
-			home = area;
+		// Search handles can name designer nodes. Only AAS areas may enter PathToGoal.
+		const int start = aas ? PointReachableAreaNum( physicsObj.GetOrigin( ) ) : 0;
+		if ( start > 0 && area > 0 && PathToGoal( path, start, physicsObj.GetOrigin( ), area, lastKnown ) ) {
+			home = SearchNodeJK3( -1, lastKnown );
 		}
 	} else if ( jk2::WaypointPathCost( own, enemyNode ) < jk2::InfiniteWaypointCost ) {
 		home = enemyNode;
