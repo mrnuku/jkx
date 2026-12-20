@@ -11523,7 +11523,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 	return true;
 }
 
-static bool PublishTankMedia( const idStr &path, const void *bytes, int size, uint64_t &output, idList<idStr> &owned ) {
+static bool PublishSceneMedia( const idStr &path, const void *bytes, int size, uint64_t &output,
+							   idList<idStr> &owned ) {
 	if ( size <= 0 || uint64_t( size ) > output || fileSystem->ReadFile( path, NULL ) >= 0 ||
 		 fileSystem->ReadFile( path + ".pending", NULL ) >= 0 || !PublishGeneratedFile( path, bytes, size ) ) {
 		return false;
@@ -11545,18 +11546,20 @@ static bool ExportTankMedia( assetSet_t &assets, const idStr &root, uint64_t &ou
 		assetReference_t  ref;
 		idList<byte>	  bytes;
 		if ( !assets.Find( entry->GetValue( ), ref ) || !assets.Read( ref, bytes ) ||
-			 !PublishTankMedia( entry->GetKey( ), bytes.Ptr( ), bytes.Num( ), output, owned ) ) {
+			 !PublishSceneMedia( entry->GetKey( ), bytes.Ptr( ), bytes.Num( ), output, owned ) ) {
 			return false;
 		}
 	}
-	return PublishTankMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
-		   PublishTankMedia( "effects/" + root + ".fx", effects.c_str( ), effects.Length( ), output, owned );
+	return PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
+		   PublishSceneMedia( "effects/" + root + ".fx", effects.c_str( ), effects.Length( ), output, owned );
 }
 
 static bool ExportMapMine( const char *base, idList<idStr> *published );
 
 static bool ExportRackGoods( const char *base, const char *scene, assetSet_t &assets, campaignRunners_t &campaign,
 							 uint64_t memory, uint64_t &work, uint64_t &output, idList<idStr> &owned );
+
+#include "Q3PanelTurret.inl"
 
 static bool ExportReplicators( const bspView_t &bsp, const char *base, const char *scene, assetSet_t &assets,
 							   campaignRunners_t &campaign, uint64_t memory, uint64_t &work, uint64_t &output,
@@ -13414,7 +13417,11 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 								   remainingWork, remainingOutput, owned ) &&
 				ExportRackGoods( retailBase, stem, assets, campaign,
 								 baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
-								 remainingWork, remainingOutput, owned );
+								 remainingWork, remainingOutput, owned ) &&
+				( !arena.longName.IsEmpty( ) ||
+				  ExportPanelTurrets( bsp, retailBase, stem, assets,
+									  baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
+									  remainingWork, remainingOutput, owned ) );
 		}
 		if ( success && ( outputNamespace.academy || !arena.longName.IsEmpty( ) ) && modelIndex == 0 && !refreshMap ) {
 			success =

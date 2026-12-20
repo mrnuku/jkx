@@ -1865,6 +1865,7 @@ static bool WriteTrainCorners( mapWriter_t &out, const entityView_t &entities ) 
 }
 
 #include "Q3Shooters.inl"
+#include "Q3PanelMap.inl"
 
 static bool WriteWorldTargets( mapWriter_t &out, const mapSettings_t &settings ) {
 	if ( !settings.entities ||
@@ -1872,7 +1873,8 @@ static bool WriteWorldTargets( mapWriter_t &out, const mapSettings_t &settings )
 		return true;
 	}
 	const entityView_t &entities = *settings.entities;
-	if ( !WriteTrainCorners( out, entities ) || !WriteShooters( out, settings ) ) {
+	if ( !WriteTrainCorners( out, entities ) || !WriteShooters( out, settings ) ||
+		 !WritePanelTurrets( out, settings ) ) {
 		return false;
 	}
 	for ( int i = 1; i < entities.Count( ); ++i ) {

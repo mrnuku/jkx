@@ -1,3 +1,37 @@
+bool idPlayer::BeginPanelTurret( jkxPanelTurret *camera ) {
+	if ( !camera || !IsJK2ForceWorld( ) || health <= 0 || spectating || noclip || gameLocal.inCinematic ||
+		 gameLocal.GetCamera( ) || IsInVehicle( ) ) {
+		return false;
+	}
+	if ( privateCameraView == camera ) {
+		return true;
+	}
+	if ( privateCameraView ) {
+		ClearRemoteMouse( );
+		ClearSecurityCamera( false );
+		ClearPanelTurret( );
+		if ( privateCameraView ) {
+			return false;
+		}
+	}
+	if ( zoomed && weapon ) {
+		Event_ZoomOut( );
+	}
+	spawnArgs.SetAngles( "panel_return_angles", viewAngles );
+	// Like G_SetViewEntity, transfer the view without hiding the player body.
+	privateCameraView = camera;
+	StopFiring( );
+	physicsObj.SetLinearVelocity( vec3_origin );
+	return true;
+}
+
+void idPlayer::ClearPanelTurret( ) {
+	if ( privateCameraView && privateCameraView->IsType( jkxPanelTurret::Type ) ) {
+		privateCameraView = NULL;
+		SetViewAngles( spawnArgs.GetAngles( "panel_return_angles" ) );
+	}
+}
+
 bool idPlayer::BeginSecurityCamera( jkxSecurityViewCamera *camera ) {
 	if ( camera == NULL || !camera->IsAvailable( ) || !IsJK2ForceWorld( ) || health <= 0 || spectating || noclip ||
 		 gameLocal.inCinematic || gameLocal.GetCamera( ) != NULL || IsInVehicle( ) ||
@@ -35,7 +69,13 @@ void idPlayer::ClearSecurityCamera( bool notify ) {
 }
 
 void idPlayer::ApplySecurityCameraInput( ) {
-	if ( privateCameraView != NULL ) {
+	if ( privateCameraView && privateCameraView->IsType( jkxPanelTurret::Type ) ) {
+		if ( health <= 0 || spectating || noclip || gameLocal.inCinematic || gameLocal.GetCamera( ) ) {
+			ClearPanelTurret( );
+		} else {
+			static_cast<jkxPanelTurret *>( privateCameraView )->UpdateCommand( *this, usercmd );
+		}
+	} else if ( privateCameraView != NULL ) {
 		if ( !privateCameraView->IsType( jkxSecurityViewCamera::Type ) ) {
 			return;
 		}
@@ -119,6 +159,7 @@ void idPlayer::Event_SetViewEntity( const char *target ) {
 	}
 	if ( idStr::Icmp( target, "NULL" ) == 0 || idStr::Icmp( target, "none" ) == 0 ) {
 		ClearRemoteMouse( );
+		ClearPanelTurret( );
 		idThread::ReturnInt( 1 );
 		return;
 	}
