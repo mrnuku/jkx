@@ -3174,6 +3174,105 @@ static bool ReadBrushUse( const entityView_t &entities, int i, bool isStatic, fl
 	return true;
 }
 
+static bool ReadMapMine( const entityView_t &entities, int i, mapScriptRunner_t &runner ) {
+	bool  found = false;
+	float flags = 0;
+	if ( !entities.Vector( i, "origin", runner.origin, found ) || !found ||
+		 !entities.Scalar( i, "spawnflags", flags, found ) || flags < 0 || flags > 65535 ||
+		 !entities.Scalar( i, "delay", runner.delay, found ) ||
+		 !RunnerText( entities, i, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
+		 !RunnerText( entities, i, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+		 !entities.Vector( i, "angles", runner.placedAngles, found ) ) {
+		return false;
+	}
+	if ( !found && !entities.Scalar( i, "angle", runner.placedAngles[ 1 ], found ) ) {
+		return false;
+	}
+	runner.actorYaw		   = runner.placedAngles[ 1 ];
+	runner.sourceEntity	   = i;
+	runner.tripMine		   = true;
+	runner.tripMineFlags   = int( flags );
+	runner.tripMineStartOn = !runner.targetName[ 0 ] || ( int( flags ) & 1 );
+	return true;
+}
+
+static bool ReadCampaignTank( const entityView_t &entities, int i, campaignSoundContext_t &sounds,
+							  mapScriptRunner_t &tank, bool bomb ) {
+	bool found = false;
+	if ( !entities.Vector( i, "origin", tank.origin, found ) || !found ||
+		 !entities.Scalar( i, "angle", tank.actorYaw, found ) ||
+		 !RunnerText( entities, i, "targetname", tank.targetName, sizeof( tank.targetName ) ) ||
+		 !RunnerText( entities, i, "target", tank.relayTarget, sizeof( tank.relayTarget ) ) ) {
+		return false;
+	}
+	tank.sourceEntity  = i;
+	tank.placedScenery = outputNamespace.academy;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		tank.placedScale[ axis ] = 1;
+	}
+	if ( bomb ) {
+		float visible = 0;
+		if ( !entities.Scalar( i, "forcevisible", visible, found ) ||
+			 !CollectCampaignAudio( sounds, "sound/interface/ammocon_run.wav", ICARUS_SOUND_ATTENUATED, false,
+									tank.bombRunSound, true ) ||
+			 !CollectCampaignSound( "sound/weapons/overchargeend.wav", 0, ICARUS_SOUND_ATTENUATED, tank.breakableSound,
+									&sounds ) ) {
+			return false;
+		}
+		tank.plantedBomb  = true;
+		tank.forceVisible = visible != 0;
+		tank.modelFrames  = 1;
+		idStr::Copynz( tank.placedSource, "models/map_objects/factory/bomb_new_deact.md3",
+					   sizeof( tank.placedSource ) );
+		return true;
+	}
+	float health = 20;
+	float radius = 48;
+	float damage = 32;
+	if ( ( entities.Find( i, "health" ) && !entities.Scalar( i, "health", health, found ) ) ||
+		 ( entities.Find( i, "splashRadius" ) && !entities.Scalar( i, "splashRadius", radius, found ) ) ||
+		 ( entities.Find( i, "splashDamage" ) && !entities.Scalar( i, "splashDamage", damage, found ) ) || health < 0 ||
+		 health > 1000000 || radius < 0 || radius > 1000000 || damage < 0 || damage > 1000000 ||
+		 !CollectCampaignSound( "sound/weapons/explosions/cargoexplode.wav", 0, ICARUS_SOUND_DEFAULT,
+								tank.breakableSound, &sounds ) ) {
+		return false;
+	}
+	tank.gasTank		 = true;
+	tank.breakable		 = true;
+	tank.breakableHealth = int( health );
+	tank.gasRadius		 = int( radius );
+	tank.gasDamage		 = int( damage );
+	idStr::Copynz( tank.placedSource, "models/map_objects/imp_mine/tank.md3", sizeof( tank.placedSource ) );
+	return true;
+}
+
+static bool ReadGlass( const bspView_t &bsp, const entityView_t &entities, int i, mapScriptRunner_t &runner,
+					   campaignSoundContext_t &sounds ) {
+	char	   name[ 32 ];
+	bspModel_t model;
+	float	   health = 0;
+	bool	   found;
+	if ( !RunnerText( entities, i, "model", name, sizeof( name ) ) || name[ 0 ] != '*' ||
+		 !ModelIndex( name + 1, bsp.RecordCount( LUMP_MODELS ), runner.usableModel ) || runner.usableModel <= 0 ||
+		 !bsp.ReadModel( runner.usableModel, model ) || model.brushCount < 1 || model.surfaceCount <= 0 ||
+		 model.firstSurface < 0 || model.firstSurface > bsp.RecordCount( LUMP_SURFACES ) - model.surfaceCount ||
+		 !RunnerText( entities, i, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+		 !entities.Scalar( i, "health", health, found ) || health < 0 || health > 1000000 || health != int( health ) ) {
+		common->Warning( "jkxQ3Convert: invalid glass pane %d", i );
+		return false;
+	}
+	if ( !CollectCampaignSound( "sound/effects/glassbreak1.wav", 0, ICARUS_SOUND_ATTENUATED, runner.breakableSound,
+								&sounds ) ) {
+		common->Warning( "jkxQ3Convert: missing glass break sound on %d", i );
+	}
+	// The same inline model can include colored displays and solid trim.
+	runner.externalBrushClip = true;
+	runner.breakable		 = true;
+	runner.breakableGlass	 = true;
+	runner.breakableHealth	 = int( health );
+	return true;
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -3450,42 +3549,12 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( classname != NULL && entities.Equal( *classname, "misc_gas_tank" ) ) {
-			mapScriptRunner_t tank	 = { };
-			float			  health = 20;
-			float			  radius = 48;
-			float			  damage = 32;
-			bool			  found	 = false;
-			if ( ++candidates > RUNNER_LIMIT || !entities.Vector( index, "origin", tank.origin, found ) || !found ||
-				 !entities.Scalar( index, "angle", tank.actorYaw, found ) ||
-				 ( entities.Find( index, "health" ) != NULL && !entities.Scalar( index, "health", health, found ) ) ||
-				 ( entities.Find( index, "splashRadius" ) != NULL &&
-				   !entities.Scalar( index, "splashRadius", radius, found ) ) ||
-				 ( entities.Find( index, "splashDamage" ) != NULL &&
-				   !entities.Scalar( index, "splashDamage", damage, found ) ) ||
-				 health < 0 || health > 1000000 || health != float( int( health ) ) ||
-				 !RunnerText( entities, index, "targetname", tank.targetName, sizeof( tank.targetName ) ) ||
-				 !RunnerText( entities, index, "target", tank.relayTarget, sizeof( tank.relayTarget ) ) ) {
+			mapScriptRunner_t	   tank	  = { };
+			campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
+			if ( ++candidates > RUNNER_LIMIT || !ReadCampaignTank( entities, index, sounds, tank, false ) ) {
 				common->Warning( "jkxQ3Convert: cannot bind JK2 gas tank %d", index );
 				return false;
 			}
-			tank.gasTankLargeBlast = radius == 72 && damage == 50;
-			if ( !tank.gasTankLargeBlast && ( radius != 48 || damage != 32 ) ) {
-				common->Warning( "jkxQ3Convert: unsupported JK2 gas-tank splash %d", index );
-				return false;
-			}
-			campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
-			if ( !CollectCampaignSound( "sound/weapons/explosions/cargoexplode.wav", 0, ICARUS_SOUND_DEFAULT,
-										tank.breakableSound, &sounds ) ) {
-				return false;
-			}
-			tank.sourceEntity	  = index;
-			tank.gasTank		  = true;
-			tank.breakable		  = true;
-			tank.breakableHealth  = int( health );
-			tank.placedScale[ 0 ] = 1;
-			tank.placedScale[ 1 ] = 1;
-			tank.placedScale[ 2 ] = 1;
-			idStr::Copynz( tank.placedSource, "models/map_objects/imp_mine/tank.md3", sizeof( tank.placedSource ) );
 			runners.entries.Append( tank );
 			continue;
 		}
@@ -4255,20 +4324,10 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( tripMine ) {
-			if ( fileSystem->ReadFile( "def/base_tripmine.def", NULL ) <= 0 ||
-				 fileSystem->ReadFile( "models/jk2/base_tripmine.lwo", NULL ) <= 0 || ( int( flags ) & ~1 ) != 0 ||
-				 runner.wait != 0 || callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
-				 entities.Find( index, "angles" ) != NULL || entities.Find( index, "target2" ) != NULL ||
-				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-				 !hasRunnerOrigin || !entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
-				 ( baseTripMine && ( flags != 0 || runner.delay != 2.0f || entities.Entity( index )->pairCount != 6 ||
-									 runner.actorYaw != 360.0f ) ) ) {
-				common->Warning( "jkxQ3Convert: deferred JK2 trip mine %d (missing bundle or unsupported fields)",
-								 index );
-				continue;
+			if ( !ReadMapMine( entities, index, runner ) ) {
+				common->Warning( "jkxQ3Convert: cannot bind JK2 placed trip mine %d", index );
+				return false;
 			}
-			runner.tripMine		   = true;
-			runner.tripMineStartOn = runner.targetName[ 0 ] == '\0' || ( int( flags ) & 1 ) != 0;
 			haveBaseTripMine |= baseTripMine;
 			runners.entries.Append( runner );
 			continue;
@@ -6201,38 +6260,16 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		}
 		runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
 		if ( sourceGlass ) {
-			char	   sourceModel[ 32 ];
-			int		   glassModel;
-			bspModel_t model;
-			float	   health		   = 0.0f;
-			const int  glassScriptOnly = 1;
-			if ( ( flags != 0 && flags != glassScriptOnly ) || !entities.Scalar( index, "health", health, found ) ||
-				 health < 0.0f || health > 1000000.0f || health != float( int( health ) ) ||
-				 !RunnerText( entities, index, "model", sourceModel, sizeof( sourceModel ) ) ||
-				 sourceModel[ 0 ] != '*' ||
-				 !ModelIndex( sourceModel + 1, bsp.RecordCount( LUMP_MODELS ), glassModel ) || glassModel == 0 ||
-				 !bsp.ReadModel( glassModel, model ) || model.brushCount != 1 || model.surfaceCount <= 0 ||
-				 model.surfaceCount > 64 || model.firstSurface < 0 ||
-				 model.firstSurface > bsp.RecordCount( LUMP_SURFACES ) - model.surfaceCount ) {
-				common->Warning( "jkxQ3Convert: deferred glass %d (unsupported model or entity fields)", index );
+			campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
+			if ( !ReadGlass( bsp, entities, index, runner, sounds ) ) {
+				return false;
+			}
+			if ( !callback[ 0 ] ) {
+				runners.entries.Append( runner );
+				++usableCount;
 				continue;
 			}
-			// Retail glass brushes can also carry colored displays and solid trim.
-			// Their face materials go through the normal inline model exporter.
-			campaignSoundContext_t soundContext = { assets, sceneStem, runners.sounds };
-			if ( !CollectCampaignSound( "sound/effects/glassbreak1.wav", 0, ICARUS_SOUND_ATTENUATED,
-										runner.breakableSound, &soundContext ) ) {
-				common->Warning( "jkxQ3Convert: deferred glass %d (missing break sound)", index );
-				continue;
-			}
-			runner.usableModel	   = glassModel;
-			runner.externalBrushClip = true;
-			runner.breakable	   = true;
-			runner.breakableGlass  = true;
-			runner.breakableHealth	 = health == 0.0f && flags == 0 ? 1 : int( health );
-			runners.entries.Append( runner );
-			++usableCount;
-			continue;
+			runner.usableCallback = true;
 		}
 		if ( dangerBlock ) {
 			char	   modelName[ 32 ];
@@ -8723,6 +8760,8 @@ static bool ReadBrushMover( const entityView_t &entities, int i, int modelIndex,
 
 // Keep campaign-specific script bindings and compiled beam routes. Fill only
 // the unclaimed brush entities before collecting their surface dependencies.
+#include "Q3ArenaBreakable.inl"
+
 static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const char *scene, bool multiplayer,
 							 campaignRunners_t &campaign, uint64_t &work ) {
 	entityView_t	 entities;
@@ -8761,7 +8800,8 @@ static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const cha
 		const bool track   = academy && entities.Equal( *type, "rail_track" );
 		const bool lane	   = academy && entities.Equal( *type, "rail_lane" );
 		const bool rail	   = academy && entities.Equal( *type, "rail_mover" );
-		if ( !track && !lane && !rail && !lock && !button && !train && !periodic && !platform && !door ) {
+		const bool glass   = multiplayer && !outputNamespace.academy && entities.Equal( *type, "func_glass" );
+		if ( !glass && !track && !lane && !rail && !lock && !button && !train && !periodic && !platform && !door ) {
 			continue;
 		}
 		mapScriptRunner_t runner = { };
@@ -8797,7 +8837,12 @@ static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const cha
 				 !entities.Scalar( i, "spawnflags", flags, found ) ) {
 				return false;
 			}
-			if ( track || lane ) {
+			if ( glass ) {
+				campaignSoundContext_t sounds = { assets, scene, campaign.sounds };
+				if ( !ReadGlass( bsp, entities, i, runner, sounds ) ) {
+					return false;
+				}
+			} else if ( track || lane ) {
 				runner.railTrack  = track;
 				runner.railLane	  = lane;
 				runner.railVolume = model;
@@ -10917,6 +10962,21 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		if ( type == NULL ) {
 			continue;
 		}
+		if ( !multiplayer &&
+			 ( entities.Equal( *type, "misc_gas_tank" ) || entities.Equal( *type, "misc_model_bomb_planted" ) ||
+			   entities.Equal( *type, "misc_trip_mine" ) ) ) {
+			mapScriptRunner_t	   hazard = { };
+			campaignSoundContext_t sounds = { assets, scene, campaign.sounds };
+			if ( !( entities.Equal( *type, "misc_trip_mine" )
+						? ReadMapMine( entities, i, hazard )
+						: ReadCampaignTank( entities, i, sounds, hazard,
+											entities.Equal( *type, "misc_model_bomb_planted" ) ) ) ) {
+				common->Warning( "jkxQ3Convert: skipped Academy hazard %d with unresolved model, cue or fields", i );
+				continue;
+			}
+			campaign.entries.Append( hazard );
+			continue;
+		}
 		const bool	followup = !idStr::Icmp( scene, "yavin1b" );
 		const char *cast = AcademyCinematicCast( entities, *type );
 		const bool	howler	 = entities.Equal( *type, "NPC_Monster_Howler" );
@@ -10975,11 +11035,12 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool usable	  = entities.Equal( *type, "func_usable" );
 		const bool staticUse	= InteractiveStatic( entities, i );
 		const bool mover		= staticUse && entities.Find( i, "script_targetname" );
-		const bool breakable  = entities.Equal( *type, "func_breakable" );
+		const bool breakable	= !multiplayer && entities.Equal( *type, "func_breakable" );
 		const bool hurt		  = entities.Equal( *type, "trigger_hurt" );
 		const bool door			= entities.Equal( *type, "func_door" );
 		const bool platform		= multiplayer && entities.Equal( *type, "func_plat" );
-		const bool brush		= usable || staticUse || trigger || breakable || hurt || door || platform;
+		const bool glass		= entities.Equal( *type, "func_glass" );
+		const bool brush		= usable || staticUse || trigger || breakable || hurt || door || platform || glass;
 		const bool relay		= arena.siege && entities.Equal( *type, "target_relay" );
 		const bool objective	= arena.siege && entities.Equal( *type, "info_siege_objective" );
 		if ( !worldTarget && !relay && !objective && !cast && !counter && !howler && !trooper && !fx && !brush &&
@@ -11125,7 +11186,14 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			if ( !found ) {
 				flags = 0;
 			}
-			if ( platform || door ) {
+			if ( glass ) {
+				campaignSoundContext_t sounds = { assets, scene, campaign.sounds };
+				if ( !ReadGlass( bsp, entities, i, runner, sounds ) ) {
+					return false;
+				}
+				runner.inactive		  = ( int( flags ) & 128 ) != 0;
+				runner.playerUseBrush = multiplayer && ( int( flags ) & 64 ) != 0;
+			} else if ( platform || door ) {
 				if ( !ReadBrushMover( entities, i, modelIndex, platform, multiplayer, flags, runner ) ) {
 					return false;
 				}
@@ -11189,59 +11257,6 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				}
 				if ( breakable ) {
 					float health;
-					if ( arena.siege ) {
-						if ( flags != 0 && flags != 1 && flags != 32 && flags != 64 && flags != 96 ) {
-							common->Warning( "jkxQ3Convert: unsupported Siege brush flags on entity %d", i );
-							return false;
-						}
-						float owner;
-						float protectedTeam;
-						float showHealth;
-						if ( !entities.Scalar( i, "health", health, found ) ) {
-							return false;
-						}
-						if ( !found || !health ) {
-							health = flags == 1 ? 0 : 10;
-						}
-						if ( health < 0 || health > 65535 || health != int( health ) ||
-							 !entities.Scalar( i, "teamowner", owner, found ) ) {
-							return false;
-						}
-						runner.teamOwner = found ? int( owner ) : 0;
-						if ( !entities.Scalar( i, "teamnodmg", protectedTeam, found ) ) {
-							return false;
-						}
-						runner.teamNoDamage = found ? int( protectedTeam ) : 0;
-						if ( !entities.Scalar( i, "showhealth", showHealth, found ) ) {
-							return false;
-						}
-						runner.showHealth = found && showHealth != 0;
-						if ( !entities.Scalar( i, "delay", runner.delay, found ) ) {
-							return false;
-						}
-						if ( !found ) {
-							runner.delay = 0;
-						}
-						if ( runner.delay < 0 || runner.delay > 3600 ||
-							 !RunnerText( entities, i, "paintarget", runner.painTarget, sizeof( runner.painTarget ) ) ||
-							 !entities.Scalar( i, "wait", runner.wait, found ) ) {
-							return false;
-						}
-						if ( !found ) {
-							runner.wait = 0;
-						}
-						if ( runner.wait < -1 || runner.wait > 3600000 ) {
-							return false;
-						}
-						runner.siegeBrush			= true;
-						runner.breakable			= true;
-						runner.breakableHealth		= int( health );
-						runner.breakableHeavy		= ( int( flags ) & 32 ) != 0;
-						runner.breakableNoExplosion = true;
-						runner.useNotBreak			= ( int( flags ) & 64 ) != 0;
-						campaign.entries.Append( runner );
-						continue;
-					}
 					if ( flags != 2128 || !entities.Scalar( i, "health", health, found ) || !found || health < 1 ||
 						 health > 100000 || health != int( health ) ) {
 						common->Printf( "Academy deferred breakable %d\n", i );
@@ -11253,7 +11268,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 					runner.breakableNoExplosion = true;
 				}
 			}
-			if ( ( !runner.worldBrush && !runner.slidingDoor ) || !entities.Find( i, "usescript" ) || multiplayer ) {
+			if ( ( !glass && !runner.worldBrush && !runner.slidingDoor ) || !entities.Find( i, "usescript" ) ||
+				 multiplayer ) {
 				if ( multiplayer && ( runner.worldBrush || runner.slidingDoor ) && entities.Find( i, "usescript" ) ) {
 					common->Printf( "Academy deferred multiplayer brush script %d\n", i );
 				}
@@ -11514,10 +11530,68 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 	return true;
 }
 
+static bool PublishTankMedia( const idStr &path, const void *bytes, int size, uint64_t &output, idList<idStr> &owned ) {
+	if ( size <= 0 || uint64_t( size ) > output || fileSystem->ReadFile( path, NULL ) >= 0 ||
+		 fileSystem->ReadFile( path + ".pending", NULL ) >= 0 || !PublishGeneratedFile( path, bytes, size ) ) {
+		return false;
+	}
+	output -= uint64_t( size );
+	owned.Append( path );
+	return true;
+}
+
+static bool ExportTankMedia( assetSet_t &assets, const idStr &root, uint64_t &output, idList<idStr> &owned ) {
+	idDict images;
+	idStr  materials;
+	idStr  effects;
+	if ( !BuildGasTankEffects( assets, root, images, materials, effects ) ) {
+		return false;
+	}
+	for ( int i = 0; i < images.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = images.GetKeyVal( i );
+		assetReference_t  ref;
+		idList<byte>	  bytes;
+		if ( !assets.Find( entry->GetValue( ), ref ) || !assets.Read( ref, bytes ) ||
+			 !PublishTankMedia( entry->GetKey( ), bytes.Ptr( ), bytes.Num( ), output, owned ) ) {
+			return false;
+		}
+	}
+	return PublishTankMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
+		   PublishTankMedia( "effects/" + root + ".fx", effects.c_str( ), effects.Length( ), output, owned );
+}
+
+static bool ExportMapMine( const char *base, idList<idStr> *published );
+
 static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t &assets, campaignRunners_t &campaign,
 								uint64_t externalMemory, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	bool tankMedia	  = false;
+	bool checkedMines = false;
+	bool mineAssets	  = false;
 	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
 		mapScriptRunner_t &runner = campaign.entries[ i ];
+		if ( runner.tripMine ) {
+			if ( !checkedMines ) {
+				mineAssets	 = ExportMapMine( base, &owned );
+				checkedMines = true;
+			}
+			if ( !mineAssets ) {
+				common->Warning( "jkxQ3Convert: cannot stage laser trap model or cues; omitted placed mine %d",
+								 runner.sourceEntity );
+				runner.omitHazard = true;
+			}
+			continue;
+		}
+		if ( runner.gasTank ) {
+			const idStr root = idStr( outputNamespace.assets ) + "/" + scene + "_gas";
+			if ( root.Length( ) + 24 >= int( sizeof( runner.gasFlame ) ) ||
+				 ( !tankMedia && !ExportTankMedia( assets, root, output, owned ) ) ) {
+				common->Warning( "jkxQ3Convert: could not export gas jets for %s", scene );
+				return false;
+			}
+			tankMedia = true;
+			idStr::snPrintf( runner.gasEffect, sizeof( runner.gasEffect ), "effects/%s/mini_gasjet", root.c_str( ) );
+			idStr::snPrintf( runner.gasFlame, sizeof( runner.gasFlame ), "effects/%s/mini_flamejet", root.c_str( ) );
+		}
 		if ( runner.placedSource[ 0 ] == '\0' ) {
 			continue;
 		}
@@ -12972,6 +13046,11 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		} else if ( outputNamespace.academy && modelIndex == 0 && !refreshMap &&
 					!ReadAcademyScenery( bsp, assets, stem, arena, campaign, remainingWork ) ) {
 			common->Warning( "jkxQ3Convert: Academy scene preparation failed" );
+			return;
+		}
+		if ( modelIndex == 0 && !refreshMap &&
+			 !ReadArenaBreakables( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ) {
+			common->Warning( "jkxQ3Convert: invalid multiplayer breakable brush" );
 			return;
 		}
 		if ( modelIndex == 0 && !refreshMap &&
@@ -18951,15 +19030,18 @@ static void ExportJK2BaseCoolantSteam( const char *base ) {
 	common->Printf( "jkxQ3Convert: exported retail coolant steam image and two native effects\n" );
 }
 
-static void ExportJK2BaseTripMine( const char *base ) {
-	const idStr descriptor = "def/base_tripmine.def";
+static bool ExportMapMine( const char *base, idList<idStr> *published ) {
+	const bool	academy	   = outputNamespace.academy;
+	const idStr descriptor = academy ? "def/academy_tripmine.def" : "def/base_tripmine.def";
 	if ( fileSystem->ReadFile( descriptor, NULL ) >= 0 || fileSystem->ReadFile( descriptor + ".pending", NULL ) >= 0 ) {
-		common->Warning( "jkxQ3Convert: JK2 Base tripmine bundle already exists" );
-		return;
+		return fileSystem->ReadFile( descriptor, NULL ) > 0 &&
+			   fileSystem->ReadFile( outputNamespace.Assets( "models" ) + "base_tripmine.lwo", NULL ) > 0 &&
+			   fileSystem->ReadFile( outputNamespace.Assets( "materials" ) + "base_tripmine.mtr", NULL ) > 0 &&
+			   fileSystem->ReadFile( outputNamespace.Assets( "effects" ) + "base_tripmine.fx", NULL ) > 0;
 	}
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
-		return;
+		return false;
 	}
 	idList<idStr> owned;
 	ExportSkeletal( base, "models/weapons2/laser_trap/laser_trap_w.glm", "*default", "base_tripmine", NULL, NULL, "-",
@@ -18967,8 +19049,8 @@ static void ExportJK2BaseTripMine( const char *base ) {
 	bool			  success		 = owned.Num( ) != 0;
 	const char *const sourceSounds[] = { "sound/weapons/laser_trap/warning.mp3",
 										 "sound/weapons/laser_trap/hum_loop.wav", "sound/weapons/thermal/explode.mp3" };
-	const char *const soundPaths[]	 = { "sound/jk2/base_tripmine_arm.wav", "sound/jk2/base_tripmine_hum.wav",
-										 "sound/jk2/base_tripmine_explode.wav" };
+	const idStr		  audio			 = outputNamespace.Assets( "sound" ) + "base_tripmine_";
+	const idStr		  soundPaths[]	 = { audio + "arm.wav", audio + "hum.wav", audio + "explode.wav" };
 	uint64_t		  outputBudget	 = 8u * 1024u * 1024u;
 	uint64_t		  workBudget	 = bspSettings_t( ).maximumReferences;
 	for ( int i = 0; i < 3 && success; ++i ) {
@@ -18981,7 +19063,8 @@ static void ExportJK2BaseTripMine( const char *base ) {
 		}
 	}
 	const char *const sourceImages[] = { "gfx/misc/whiteline2.jpg", "gfx/exp/rocket_2.jpg" };
-	const char *const imagePaths[] = { "textures/jk2/base_tripmine_beam.jpg", "textures/jk2/base_tripmine_flash.jpg" };
+	const idStr		  texture		 = outputNamespace.Assets( "textures" ) + "base_tripmine_";
+	const idStr		  imagePaths[]	 = { texture + "beam.jpg", texture + "flash.jpg" };
 	for ( int i = 0; i < 2 && success; ++i ) {
 		const idStr			  output = imagePaths[ i ];
 		assetReference_t	  reference;
@@ -19023,25 +19106,37 @@ static void ExportJK2BaseTripMine( const char *base ) {
 		"\"beamShader\" \"jkx/tripmine/base_beam\"\n\"fx_explode\" \"effects/jk2/base_tripmine\"\n"
 		"\"snd_arm\" \"sound/jk2/base_tripmine_arm\"\n"
 		"\"snd_hum\" \"sound/jk2/base_tripmine_hum\"\n}\n";
-	const idStr		  files[]	 = { "materials/jk2/base_tripmine.mtr", "effects/jk2/base_tripmine.fx", descriptor };
-	const char *const contents[] = { materials, effect, definitions };
+	const idStr files[]	   = { outputNamespace.Assets( "materials" ) + "base_tripmine.mtr",
+							   outputNamespace.Assets( "effects" ) + "base_tripmine.fx", descriptor };
+	idStr		contents[] = { materials, effect, definitions };
 	for ( int i = 0; i < 3 && success; ++i ) {
 		const idStr &output = files[ i ];
+		contents[ i ].Replace( "/jk2/", va( "/%s/", outputNamespace.assets ) );
+		if ( academy ) {
+			contents[ i ].Replace( "jkx/tripmine/", "jk3/tripmine/" );
+			contents[ i ].Replace( "entityDef base_tripmine", "entityDef academy_tripmine" );
+		}
 		success = fileSystem->ReadFile( output, NULL ) < 0 && fileSystem->ReadFile( output + ".pending", NULL ) < 0 &&
-				  PublishGeneratedFile( output, contents[ i ], int( strlen( contents[ i ] ) ) );
+				  PublishGeneratedFile( output, contents[ i ], contents[ i ].Length( ) );
 		if ( success ) {
 			owned.Append( output );
 		}
 	}
 	if ( success ) {
-		common->Printf( "jkxQ3Convert: exported JK2 Base tripmine model and authored cues (native beam and flash "
-						"approximation)\n" );
-		return;
+		if ( published ) {
+			published->Append( owned );
+		}
+		common->Printf( "jkxQ3Convert: exported %s placed tripmine model and authored cues (native beam and flash "
+						"approximation)\n",
+						outputNamespace.assets );
+		return true;
 	}
 	for ( int i = 0; i < owned.Num( ); ++i ) {
 		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
-	common->Warning( "jkxQ3Convert: JK2 Base tripmine export failed; incomplete owned outputs removed" );
+	common->Warning( "jkxQ3Convert: %s placed tripmine export failed; incomplete owned outputs removed",
+					 outputNamespace.assets );
+	return false;
 }
 
 static void ExportJK2BaseSecurity( const char *base ) {
@@ -27397,7 +27492,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-tripmine" ) == 0 ) {
-		ExportJK2BaseTripMine( args.Argv( 2 ) );
+		ExportMapMine( args.Argv( 2 ), NULL );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-cinematic-crystal" ) == 0 ) {

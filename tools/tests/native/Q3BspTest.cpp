@@ -1081,6 +1081,41 @@ static void TestNavigationObstacle( ) {
 	Check( strstr( glassMap, "\"fx_break\" \"effects/ambient/glass_shatter.fx\"" ) != NULL &&
 			   strstr( glassMap, "\"fx_break\" \"effects/explosions/surface/medium.fx\"" ) == NULL,
 		   "breakable glass lost its separate visual shatter effect" );
+	Check( strstr( glassMap, "\"classname\" \"glass_pane\"" ), "missing glass owner" );
+	{
+		static const char panes[]  = "{ classname worldspawn }\n{ classname func_glass maxshards 8 spawnflags 65 }\n";
+		idList<unsigned char> data = EntityFixture( panes, sizeof( panes ) );
+		bspView_t			  source;
+		entityView_t		  entities;
+		Check( source.Open( data.Ptr( ), data.Num( ) ) && entities.Open( source ), "glass source" );
+		mapSettings_t arena	   = settings;
+		arena.academyScene	   = true;
+		arena.multiplayerArena = true;
+		arena.entities		   = &entities;
+		glass.playerUseBrush   = true;
+		testFile_t panel;
+		Check( WriteCollisionMap( bsp, 0, panel, arena, report ), "arena glass export" );
+		panel.bytes.Append( 0 );
+		const char *result = reinterpret_cast<const char *>( panel.bytes.Ptr( ) );
+		Check( strstr( result, "\"maxshards\" \"8\"" ) && strstr( result, "\"player_use_brush\" \"1\"" ) &&
+				   strstr( result, "\"q3_spawnflags\" \"65\"" ),
+			   "arena glass lost shard, use or invincibility keys" );
+		mapScriptRunner_t mine = { };
+		mine.sourceEntity	   = 1;
+		mine.tripMine		   = true;
+		mine.tripMineFlags	   = 4;
+		mine.placedAngles[ 0 ] = 20;
+		arena.multiplayerArena = false;
+		arena.scriptRunners	   = &mine;
+		testFile_t trap;
+		Check( WriteCollisionMap( bsp, 0, trap, arena, report ), "Academy mine export" );
+		trap.bytes.Append( 0 );
+		const char *placed = reinterpret_cast<const char *>( trap.bytes.Ptr( ) );
+		Check( strstr( placed, "\"classname\" \"academy_tripmine\"" ) &&
+				   strstr( placed, "\"source_spawnflags\" \"4\"" ) &&
+				   strstr( placed, "\"tripmine_angles\" \"20 0 0\"" ),
+			   "Academy mine lost its profile, flags or pitch" );
+	}
 
 	mapScriptRunner_t nondrawFloor = { };
 	nondrawFloor.sourceEntity	   = 1785;

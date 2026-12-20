@@ -135,7 +135,7 @@ struct range_t {
 bool Particle( idLexer &lex, const char *name, int index, idStr &output, int interval = 0, bool tail = false,
 			   const image_t *media = images, int mediaCount = sizeof( images ) / sizeof( images[ 0 ] ),
 			   bool burst = false, idStr *tables = NULL, bool boltedBeam = false, bool animationPulse = false,
-			   idDict *clash = NULL, const char *movement = NULL ) {
+			   idDict *clash = NULL, const char *movement = NULL, const char *materialRoot = NULL ) {
 	idToken		token;
 	idDict		fields;
 	idList<int> shaders;
@@ -405,7 +405,10 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 						  ( !burst || material != "burst" )
 					  ? "  material "
 					  : " blend add material ";
-		output += movement ? va( "\"%s/movement/", movement ) : burst ? "\"jk3/ships/" : "\"jk3/env/";
+		output += materialRoot ? va( "\"%s/", materialRoot )
+				  : movement   ? va( "\"%s/movement/", movement )
+				  : burst	   ? "\"jk3/ships/"
+							   : "\"jk3/env/";
 		output += material + "\"\nstart { position { ";
 		output += cylinder ? "cylinder " : sphere ? "sphere " : "box ";
 		output += origin.Format( ) + " } velocity { box " + velocity.Format( );
@@ -2976,6 +2979,47 @@ bool Arsenal( assetSet_t &assets ) {
 
 #include "MovementMedia.inl"
 #include "Q3TargetPrint.inl"
+
+bool BuildGasTankEffects( assetSet_t &assets, const idStr &root, idDict &images, idStr &materials, idStr &effects ) {
+	const image_t media[] = { { "gfx/misc/steam", "gfx/misc/steam.jpg" },
+							  { "gfx/effects/fire2", "gfx/effects/fire2.jpg" },
+							  { "gfx/effects/fire3", "gfx/effects/fire3.jpg" },
+							  { "gfx/effects/fire4", "gfx/effects/fire4.jpg" } };
+	for ( const image_t &image : media ) {
+		idStr leaf = image.shader;
+		leaf.StripPath( );
+		const idStr texture = "textures/" + root + "/" + leaf + ".jpg";
+		images.Set( texture, image.source );
+		materials += root + "/" + leaf + "\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\nmap " + texture +
+					 "\nclamp\nvertexColor\n}\n}\n";
+	}
+	const char *jets[] = { "mini_gasjet", "mini_flamejet" };
+	for ( const char *jet : jets ) {
+		const idStr	 path = va( "effects/env/%s.efx", jet );
+		idList<byte> bytes;
+		if ( !Source( assets, path, bytes ) ) {
+			return false;
+		}
+		idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, path, lexerFlags );
+		effects += "effect effects/" + root + "/" + jet + "\n{\n";
+		idToken token;
+		int		index = 0;
+		while ( lex.ReadToken( &token ) ) {
+			const bool tail = !token.Icmp( "Tail" );
+			if ( ( !tail && token.Icmp( "Particle" ) ) ||
+				 !Particle( lex, jet, index, effects, 0, tail, media, sizeof( media ) / sizeof( media[ 0 ] ), false,
+							&materials, false, tail, NULL, root, root ) ) {
+				return false;
+			}
+			++index;
+		}
+		if ( lex.HadError( ) || !index ) {
+			return false;
+		}
+		effects += "}\n";
+	}
+	return true;
+}
 
 bool ExportGalakMech( assetSet_t &assets ) {
 	idDict seen;
