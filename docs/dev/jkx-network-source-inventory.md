@@ -626,3 +626,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 Academy MP adds a [world distance decision](jkx-world-source-inventory.md#w8-academy-distance-cull) after portal visibility. Each remote view measures its own entity distances. The followed player supplies the ordinary eye. Q4 keeps its player exemptions, arena isolation, demo behavior, stale transitions and resend mask. The sender still writes the same PVS bits and entity payloads. Sky effects qualify before first activation, including on the listen client. Outcast retains its existing PVS path.
 
 The policy fixture passed for equality, fractional distance, the full diagonal and disabled culling. W9 should place a remote client across the cutoff, re-enter before acknowledging the previous snapshot, and check a visible portal into a distant room. Check spectating and repeat on Outcast. Raven random terrain uses its own 5,000-unit branch, deferred with the random-map producer.
+
+### W8 permanent sound sets
+
+Both MP variants retain global speakers through the snapshot visibility gate. Academy static sets use the map PVS bit within their instance and omit the state payload. ClientReadSnapshot already admits visible map entities without a baseline. No bit widths or entity event layouts changed. See [speaker visibility and pending network checks](jkx-world-source-inventory.md#w8-speaker-visibility-and-repeats).
