@@ -3116,3 +3116,7 @@ W1 dependencies still requiring later owners include NPC grant eligibility in W2
 The register now records 73 of 82 W1 outcomes implemented, five partial and four missing. JK2SP and JK3SP each have 23 of 24, JK2MP 14 of 14 and JK3MP 13 of 20. Both campaign gaps concern NPC or exceptional item grants. The seven Academy MP gaps are escape mode, three scripted setters or placement paths, two BSET_USE callbacks and specialized use receivers. See the dependency checks above.
 
 LLVM 23.1.7 Release compilation included the module, client, dedicated server and native fixtures. Native BSP, 12 archive tests, materials, combat policy and saber sweep fixtures passed, including the trigger and response assertions. Fresh diagnostics for the changed translation units reported no errors. The affected block checks and compact dashboard were refreshed. Full register validation and staged Vulkan runs remain scheduled for W9. These counts describe implementation only.
+
+### W2 shared toss policy
+
+Both multiplayer TossClientWeapon paths use the same weapon quantity, reserve and owner-lock decisions from 0bc06fe40. Moved the three helpers into [MP death drops](../../src/game/jkx/mp/DeathDrops.h). Slots 1 and 3–7 still grant 100, slot 9 grants four, 8 and 10–11 grant three and other slots grant zero. Reclaim remains strict after the deadline. The disarm draw stays in Force. This extraction changes no scores. Check the MP transfer fixture at W2 close and live pickup on W9.
