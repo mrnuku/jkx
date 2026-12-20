@@ -4368,6 +4368,8 @@ An ordinary pack supplies 50 rounds per basic pool and two rockets. Siege suppli
 
 The native converter exports the battery mesh, pickup cue and a scene-qualified definition. The arena publisher checks all three and follows the mesh dependencies. The E-Web grate uses the existing masked diffuse path when a two-sided lit alpha stage precedes a specular detail stage. Material and BSP fixtures passed. Isolated Vulkan FFA2 conversion retained 311 source entities and 17 starts. The publisher resolved the generated definition, battery model, shader and wave. Duel1 still stops at the missing textures/mp/li_bespin.tga sky input. No live pack collection, reconnect or HUD verification is claimed.
 
+The Release package includes the arena_ammo_all base declaration in def/ammo_all.def. The staged 101-file jkx.pk4 contains the byte-identical definition and the staged DLL matches the linked module (SHA-256 2FC1D88BAE2D41938BA2FCD17615D4098FEE308A9DEE00D5B12DE22E59D29716). Existing maps without the scene binding require native re-export to supply the model and sound.
+
 ### W8 Academy speeder front
 
 Jedi-Academy d71d53e code/game/g_combat.cpp G_Damage lines 6217–6363 and OpenJK 260c59c2 lines 6231–6377 distinguish held saber hits from thrown hits. Academy SP checks a controllable speeder with commanded speed above 30 and accepted damage. Only a thrown hit draws the inclusive 0–30 roll. JKX passes the sweep throw state through ApplySaberDamage. The hit vehicle selects the rule. Outcast and MP retain ordinary damage.
