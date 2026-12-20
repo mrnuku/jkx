@@ -9121,6 +9121,11 @@ void idGameLocal::KillBox( idEntity *ent, bool catch_teleport ) {
 		return;
 	}
 
+	if ( !catch_teleport && CampaignTitle( ) != jkx::TITLE_UNSET && ent->IsType( idPlayer::Type ) ) {
+		jkx::KillBox( *static_cast<idPlayer *>( ent ) );
+		return;
+	}
+
 // RAVEN BEGIN
 // ddynerman: multiple clip worlds
 	num = ClipModelsTouchingBounds( ent, phys->GetAbsBounds(), phys->GetClipMask(), clipModels, MAX_GENTITIES );

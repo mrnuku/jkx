@@ -5,6 +5,7 @@
 #include "CinematicSpawner.h"
 #include "../../GameTitle.h"
 #include "../../ai/NPC.h"
+#include "../../movement/HullClearance.inl"
 #include "../Spawn.h"
 
 const idEventDef EV_NPCSpawnAttempt( "<jkxNPCSpawnAttempt>", "s" );
@@ -234,24 +235,6 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 		args.Set( "death_function", deathFunction );
 	}
 	idVec3	 feet = GetPhysics( )->GetOrigin( );
-	idVec3	 source;
-	idBounds hull;
-	// NPC_Begin / G_CheckInSolid sweeps the upper hull down to the authored feet.
-	// Q4 binds its actor origin at the feet rather than at the source waist.
-	if ( spawnArgs.GetBool( "check_spawn_floor" ) && definition != NULL &&
-		 spawnArgs.GetVector( "source_origin", NULL, source ) && definition->GetVector( "mins", NULL, hull[ 0 ] ) &&
-		 definition->GetVector( "maxs", NULL, hull[ 1 ] ) ) {
-		const float drop = source.z - feet.z;
-		if ( drop > 0.0f && hull[ 1 ].z > drop ) {
-			hull[ 0 ].z = 0.0f;
-			hull[ 1 ].z -= drop;
-			trace_t trace;
-			if ( gameLocal.TraceBounds( this, trace, source, feet, hull, MASK_MONSTERSOLID, this ) &&
-				 trace.fraction > 0.0f ) {
-				feet = trace.endpos;
-			}
-		}
-	}
 	// Earlier cinematic exports lacked the NOTSOLID bit. Their presentation
 	// spawners keep the original activation order until re-exported with flags.
 	const bool checkBody = combatSpawn || authored || spawnArgs.FindKey( "spawnflags" );
@@ -275,6 +258,16 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 			}
 			return;
 		}
+	}
+	// NPC_Begin checks spawn occupancy before floor correction. An
+	// obstructed hull alone does not retry or consume a second spawn.
+	idVec3	 source;
+	idBounds hull;
+	if ( jkx::CheckSpawnFloor( combatSpawn, spawnArgs.GetBool( "check_spawn_floor" ), flags ) && definition &&
+		 spawnArgs.GetVector( "source_origin", NULL, source ) && definition->GetVector( "mins", NULL, hull[ 0 ] ) &&
+		 definition->GetVector( "maxs", NULL, hull[ 1 ] ) ) {
+		const int mask = flags & 64 ? MASK_MONSTERSOLID & ~CONTENTS_BODY : MASK_MONSTERSOLID;
+		jkx::CheckInSolid( *this, feet, source.z - feet.z, hull, mask, true );
 	}
 	args.SetVector( "origin", feet );
 	args.SetFloat( "angle", spawnArgs.GetFloat( "angle" ) );

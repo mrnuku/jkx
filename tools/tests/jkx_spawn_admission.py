@@ -39,14 +39,29 @@ def run(q4):
             commands += ["trigger safe", "wait 8"]
         sample(name, True)
         commands += [f"remove {name}_actor", "wait 8"]
-    commands += [f"echo ADMISSION_{len(expected)}", "quit"]
+    commands.append(f"echo ADMISSION_{len(expected)}")
+    clearance = []
+    # Pit has a level floor at z=192 here. Sample the admitted origin,
+    # not the later position after native AI floor placement and gravity.
+    for title, model in (("jk2", "stormtrooper"), ("jk3", "academy_stormtrooper")):
+        for flags, z in ((0, 184), (64, 184), (128, 184), (0, 200)):
+            name = f"floor_{title}_{flags}_{z}"
+            commands += [
+                f'spawn combat_actor_spawner name {name} def_spawn_actor {model} title {title} '
+                f'source_spawnflags {flags} source_origin "312 -1080 {z + 24}" origin "312 -1080 {z}"',
+                "wait 3", f"trigger {name}", "wait 5", f"echo BEGIN_{name}",
+                f"listSpawnArgs {name}_actor", f"echo END_{name}", f"remove {name}_actor", "wait 5",
+            ]
+            clearance.append((name, flags, z))
+    commands.append("quit")
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
     try:
         (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
-                         ["+exec", "configs/" + cfg.name], 180, visible=True)
+                         ["+set", "win_xpos", "7680", "+set", "win_ypos", "80",
+                          "+exec", "configs/" + cfg.name], 180, visible=True)
     finally:
         cfg.unlink()
     sections = re.split(r"^ADMISSION_\d+\s*$", log, flags=re.M)[1:-1]
@@ -57,6 +72,16 @@ def run(q4):
         print(name, count)
         if count != int(present):
             raise RuntimeError(f"Expected {int(present)} {name} actors, see {label}.log")
+    for name, flags, z in clearance:
+        section = log.partition("BEGIN_" + name)[2].partition("END_" + name)[0]
+        origins = re.findall(r'"origin"\s+(?:\^\d)?"([^"]+)"', section)
+        if len(origins) != 1:
+            raise RuntimeError(f"Missing unique admitted origin for {name}: {origins}")
+        x, y, height = map(float, origins[0].split())
+        corrected = z < 192 and not (flags & 128)
+        if x != 312 or y != -1080 or not (192 <= height <= 192.5 if corrected else height == z):
+            raise RuntimeError(f"Unexpected spawn clearance for {name}: {origins}")
+        print(name, "admitted", height)
 
 
 if __name__ == "__main__":
