@@ -22,6 +22,16 @@ static_assert( jkx::StationAmmoJK2MP( 509, 2, 510 ) == 510 );
 static_assert( jkx::StationAmmoJK2MP( 510, 2, 511 ) == 511 );
 static_assert( jkx::StationAmmoJK2MP( -1, 2, 510 ) == -1 );
 
+static_assert( jkx::StationLimitMP( false, 3, 125, 25 ).maximum == 125 );
+static_assert( !jkx::StationLimitMP( false, 3, 125, 0 ).denied );
+static_assert( jkx::StationLimitMP( true, -1, 100, 25 ).maximum == 100 );
+static_assert( !jkx::StationLimitMP( true, -1, 100, 0 ).denied );
+static_assert( jkx::StationLimitMP( true, 0, 100, 0 ).maximum == 0 );
+static_assert( !jkx::StationLimitMP( true, 0, 100, 0 ).denied );
+static_assert( jkx::StationLimitMP( true, 1, 100, 0 ).denied );
+static_assert( jkx::StationLimitMP( true, 1, 100, 25 ).maximum == 25 );
+static_assert( jkx::StationLimitMP( true, 1, 75, 150 ).maximum == 150 );
+
 constexpr bool CheckVitalsMP( ) {
 	int charge = 6;
 	return jkx::StationVitalMP( charge, 20, true, false, false ) == 5 && charge == 6 &&
