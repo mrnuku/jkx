@@ -61,15 +61,15 @@ def run(q4, title):
     for index, (name, team) in enumerate((("scorer", 0), ("opponent", 1), ("mate", 0), ("hazard", 1))):
         commands.append(
             f'spawn rosh_penin_noforce name {name} source_targetname score_{name} title {title} '
-            f'team {team} ignore_enemies 1 health 50 passive 1 neverDormant 1 origin "{x + index * 64} {y} {z}"'
+            f'team {team} ignore_enemies 1 health 50 passive 1 neverDormant 1 origin "{x + index % 2 * 60} {y + index // 2 * 96} {z}"'
         )
     sample = ["npc score score_scorer", "npc score player1"]
     commands.extend([
-        "wait 10", f"testMission call awardInitial configs/{script.name}", "wait 6", "echo SCORE_START", *sample,
-        f"saveGame {label}", "waitMsec 2400", "testMission call changeScores", "wait 6", *sample,
-        f"loadGame {label}", "wait 60", *sample, "testMission call scoreEnemy", "wait 6", *sample,
-        "testMission call scoreAlly", "wait 6", *sample, "damage hazard 1000", "npc score score_hazard",
-        "damage player1 200 damage_force_lightning", "wait 3", "npc score player1", "echo SCORE_END", "quit",
+        "wait 10", f"testMission call awardInitial configs/{script.name}", "waitMsec 250", "echo SCORE_START", *sample,
+        f"saveGame {label}", "waitMsec 2400", "testMission call changeScores", "waitMsec 250", *sample,
+        f"loadGame {label}", "wait 60", *sample, "testMission call scoreEnemy", "waitMsec 250", *sample,
+        "testMission call scoreAlly", "waitMsec 250", *sample, "damage hazard 1000", "npc score score_hazard",
+        "waitMsec 5500", "kill", "waitMsec 200", "npc score player1", "echo SCORE_END", "quit",
     ])
     script.parent.mkdir(parents=True, exist_ok=True)
     created = []

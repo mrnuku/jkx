@@ -913,6 +913,10 @@ bool idItem::GiveToPlayer( idPlayer *player, bool updateHud ) {
 	if ( spawnArgs.FindKey( "tossSlot" ) && player->IsType( jkxMultiplayerPlayer::Type ) ) {
 		return static_cast<jkxMultiplayerPlayer *>( player )->PickupDroppedWeapon( spawnArgs );
 	}
+	if ( spawnArgs.GetBool( "dropped" ) && spawnArgs.FindKey( "arena_item" ) &&
+		 player->IsType( jkxMultiplayerPlayer::Type ) ) {
+		return static_cast<jkxMultiplayerPlayer *>( player )->PickupArenaItem( spawnArgs );
+	}
 
 	const int battery = spawnArgs.GetInt( "battery_pickup" );
 	if ( battery > 0 && !gameLocal.isMultiplayer && gameLocal.world != NULL &&

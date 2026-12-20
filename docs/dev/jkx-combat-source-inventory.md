@@ -743,7 +743,7 @@ The cut trials exercise model substitution and launch. A second pair of trials i
 
 ## Remaining combat review
 
-At `cdadb644a` the register has 11 C6 outcomes, 11 C7 outcomes and 10 C8 outcomes requiring work. JK2MP object destruction is inactive because its only external call is commented out. Keep the separate Academy Siege heavy melee blocker visible. Count implementation and observed gameplay independently. For C6 compare the four radius and hit paths before changing the shared projectile, then check SP breakable and MP turret callbacks separately.
+At `cdadb644a` the register has 11 C6 outcomes, 11 C7 outcomes and nine C8 outcomes requiring work. JK2MP object destruction is inactive because its only external call is commented out. Keep the separate Academy Siege heavy melee blocker visible. Count implementation and observed gameplay independently. For C6 compare the four radius and hit paths before changing the shared projectile, then check SP breakable and MP turret callbacks separately.
 
 ### Campaign kill command
 
@@ -766,3 +766,13 @@ Both MP ClientTimerActions compare health and armor to maximum health on each el
 P_WorldEffects tests SP eye immersion outside cameras and MP head immersion. The shared clock resets on surfacing and advances from the prior deadline. Drowning suppresses same-frame sizzle. Lava and slime use SP and MP rates and distinct pain gates. Q4 provides volume queries, damage and sound. The native material converter retains slime contents. Exposure covers living players. NPC weather, poison and space triggers have separate producers. No playable suit or swamp trooper grant was found for the corresponding policy inputs.
 
 Both campaign death handlers charge self and friendly kills to the attacker and world kills to the victim. The relay awards its activator after the use callback. Saved PERS_SCORE is local to the level and independent of MP stats and enemy counts. Neither travel string exports it. The campaign score fixture checks repeated lethal requests, named clients, target use and reload. The native movement and material fixtures check liquid exposure and timing. Live checks are pending.
+
+### Transfers and corpse lifetime
+
+The original campaign TossClientItems inspects held equipment before death pose replacement. The shared death path samples the hit region and primed throw, distinguishes a full disruptor shot from other alternate hits, and passes weapon loss to the existing saber owners. NPC drops use fixed quantities. The Academy OpenJK optional collectible saber setting is absent in the original release. Unsupported Mark carriers, standalone no-drop volumes and unavailable hilt metadata limit the corresponding branches.
+
+Both MP releases consider the pending weapon while lowering the pistol. Reserve eligibility precedes the full pickup quantity. The native item owner supplies motion, touch and expiry. Force Boon uses remaining whole seconds outside team deathmatch. Academy additionally excludes Siege and rejects explosive pickups at capacity. Missing old pistol and concussion slots, other timed pickup producers and converted no-drop volumes limit coverage.
+
+The server copies each outgoing body once before resetting the player. Eight native slots per arena retain a separate physics body and replicate the pose, skin, tint and limb state. The original disabled GibEntity path remains disabled. Body damage clamps at -39, with disintegration allowed on a queued body or after the player grace period. Outcast sinks after 45 seconds. Academy fades after 30 seconds and unlinks 18 seconds later. Matching clients need the new body entity definition and event. Alignment-specific effects and hilt attachments remain presentation dependencies.
+
+The previous body-drag entry predates `4d8949d5a` and `3c29b34aa`. Resolverator traced UpdateAnimationControllers into the Academy grab owner. Both saved references must agree. On a dead AF target G_BodyDragUpdate pulls horizontally above 12 units and releases above 64. The Q4 forearm constraint supplies the wrist goal. This is a reconciliation of existing code.

@@ -1217,19 +1217,26 @@ void jkxWeaponSaber::UpdateGuidingPose( ) {
 	}
 }
 
-bool jkxWeaponSaber::LoseHeldSaber( const idVec3 &velocity ) {
-	if ( flight != FLIGHT_HELD || owner == NULL || owner->health <= 0 || GetWorldModel( ) == NULL ) {
+bool jkxWeaponSaber::LoseHeldSaber( const idVec3 &velocity, bool dying ) {
+	if ( flight != FLIGHT_HELD || owner == NULL || ( owner->health <= 0 && !dying ) || GetWorldModel( ) == NULL ) {
 		return false;
 	}
 	idVec3 hand;
-	owner->spawnArgs.SetInt( "saber_throw", 1 );
+	// Academy WP_SaberLaunch's non-attack launch keeps the actual rank
+	// and checks clearance without requiring or spending Force.
+	const bool academyDrop = dying && jkx::AcademySaber( owner );
+	if ( !academyDrop ) {
+		owner->spawnArgs.SetInt( "saber_throw", 1 );
+	}
 	const int energy = owner->spawnArgs.GetInt( "forcePower", "100" );
-	if ( energy < 20 || PlayerBlocksSaberLaunch( *owner ) || !jkx::SaberThrowHand( *owner, hand ) ||
+	if ( ( !academyDrop && energy < 20 ) || PlayerBlocksSaberLaunch( *owner ) || !jkx::SaberThrowHand( *owner, hand ) ||
 		 !jkx::ClearSaberLaunch( *owner, hand ) || !jkx::InitDisarmAngles( *owner, *GetWorldModel( ) ) ) {
 		return false;
 	}
-	SpendSaberThrowForce( *owner, energy, 1 );
-	spawnArgs.SetInt( "throw_rank", 1 );
+	if ( !academyDrop ) {
+		SpendSaberThrowForce( *owner, energy, 1 );
+	}
+	spawnArgs.SetInt( "throw_rank", academyDrop ? owner->spawnArgs.GetInt( "saber_throw" ) : 1 );
 	DropHilt( hand, velocity );
 	return true;
 }

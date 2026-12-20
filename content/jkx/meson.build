@@ -87,6 +87,7 @@ runtime_data = [
   ['glprogs', 'shield_impact.fs'],
   ['def', 'script_runner.def'],
   ['def', 'client_limb.def'],
+  ['def', 'corpse.def'],
   ['def', 'jan.def'],
   ['def', 'emplaced.def'],
   ['def', 'mount.def'],

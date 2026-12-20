@@ -50,7 +50,7 @@ public:
 	static bool KnocksAwayFlyingBlade( const idEntity *actor );
 	void KnockAwayThrow( const idEntity &defender );
 	static bool DeflectThrownHilt( idEntity *hit, const idVec3 &position );
-	bool LoseHeldSaber( const idVec3 &velocity, const char *reason );
+	bool LoseHeldSaber( const idVec3 &velocity, const char *reason, bool dying = false );
 	bool TransferHeldHilt( idAnimatedEntity &hand );
 	jk2::lockInput_t LockInput( int remaining, bool held ) const;
 	bool PushLockOpponent( idActor &opponent );

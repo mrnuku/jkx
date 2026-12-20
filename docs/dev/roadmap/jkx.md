@@ -315,7 +315,7 @@ Use stable IDs from the [responsibility register](../../../tools/jkx/sourcemap/)
 
 #### C6–C8 combat scope at `cdadb644a`
 
-The [remaining combat review](../jkx-combat-source-inventory.md#remaining-combat-review) starts with 57 implemented outcomes of 90 applicable. Recheck the Academy Siege class dependency before closing C8.
+The [remaining combat review](../jkx-combat-source-inventory.md#remaining-combat-review) starts with 57 implemented outcomes of 90 registered (89 applicable). Recheck the Academy Siege class dependency before closing C8.
 
 | Batch | Combat responsibilities | Acceptance |
 |---|---|---|

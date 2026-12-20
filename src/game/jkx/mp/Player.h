@@ -114,6 +114,9 @@ public:
 	jkxBoltPrediction predictedBolts;
 	void Present( ) override;
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
+	void MaintainBodyQueue( );
+	void PresentBodyDie( );
+	bool WriteInitialBodyDie( idBitMsg &msg ) const;
 	void RecordPainMP( int damage, int armorSave, const char *damageDefName );
 	void DamageFeedbackMP( );
 
@@ -319,6 +322,7 @@ public:
 	}
 	bool PickupArenaItem( const idDict &args );
 	bool PickupDroppedWeapon( const idDict &args );
+	void TossClientItems( );
 	void AdjustClientSpeed( float &speed, float &crouchSpeed );
 	void ResetSpeedSmashJK2MP( const idVec3 &velocity );
 	void RecordHeldSpeed( jkx::saberMoveName_t move, int style, int start, int end, bool both );
@@ -493,7 +497,8 @@ private:
 		EVENT_INITIAL_DEATH_POSE,
 		EVENT_ARM_INJURY,
 		EVENT_PAIN_MP,
-		EVENT_SEVER_LIMB
+		EVENT_SEVER_LIMB,
+		EVENT_BODY_DIE
 	};
 
 	jkx::damageFeedbackMP_t damageFeedback;
@@ -523,6 +528,9 @@ private:
 
 	jkx::deathPose_t deathPose;
 	jkx::limbEventMP_t limbEvent;
+	bool			   noCorpse			 = true;
+	int				   disintegratedLife = 0;
+	int				   disintegratedTime = 0;
 	idVec3			   limbPoint	= vec3_origin;
 	idVec3			   limbVelocity = vec3_origin;
 	void WriteLimbMP( idBitMsg &msg ) const;

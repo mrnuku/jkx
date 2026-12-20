@@ -247,6 +247,26 @@ void jkxSeveredLimb::DetachMP( idActor &actor, jkx::hitLoc_t location, const idV
 	}
 }
 
+void jkxSeveredLimb::CopyBodyMP( idAnimatedEntity &corpse, jkx::hitLoc_t location ) {
+	// Reconstruct the surviving body against the client's own display
+	// settings. The original limb event must not launch another piece.
+	const cutPart_t *part	= CutPart( location );
+	renderEntity_t	&visual = *corpse.GetRenderEntity( );
+	if ( !part || !visual.hModel || !jkx::ShowLimbMP( cg_dismember.GetInteger( ), location ) ||
+		 cvarSystem->GetCVarBool( "ui_iscensored" ) ) {
+		return;
+	}
+	idStr stem = visual.hModel->Name( );
+	stem.StripFileExtension( );
+	idRenderModel *body = renderModelManager->CheckModel( stem + part->body + ".md5mesh" );
+	unsigned int   mask = 0;
+	if ( body && body->NumJoints( ) == corpse.GetAnimator( )->NumJoints( ) &&
+		 ( !visual.suppressSurfaceMask || CutSurfaceMask( visual, *body, *body, mask ) ) ) {
+		visual.hModel			   = body;
+		visual.suppressSurfaceMask = mask;
+	}
+}
+
 void jkxSeveredLimb::Reattach( idActor &actor ) {
 	if ( !actor.spawnArgs.FindKey( "limbOriginalMask" ) ) {
 		return;

@@ -38,6 +38,16 @@ entityDef player_academy_mp {
 	"def_weapon10" "weapon_tripmine"
 	"def_weapon11" "weapon_detpack"
 	"def_weapon12" "weapon_melee"
+	"def_toss1" "toss_item_e11"
+	"def_toss3" "toss_weapon_disruptor_pickup"
+	"def_toss4" "toss_weapon_bowcaster_pickup"
+	"def_toss5" "toss_weapon_repeater_pickup"
+	"def_toss6" "toss_item_demp2"
+	"def_toss7" "toss_weapon_flechette_pickup"
+	"def_toss8" "toss_weapon_rocket_pickup"
+	"def_toss9" "toss_ammo_thermal"
+	"def_toss10" "toss_ammo_tripmine"
+	"def_toss11" "toss_ammo_detpack"
 	"weapon_bits" "5"
 	// Only prediction arenas opt into an unrestricted loadout.
 	"prediction_weapon_bits" "8191"
@@ -51,6 +61,16 @@ entityDef player_academy_mp {
 	"ammo_blaster" "100"
 	"force_jump_level" "1"
 	"joint_neckLean" "cervical"
+}
+
+entityDef toss_force_boon {
+	"inherit" "arena_pickup"
+	"spawnclass" "idMoveableItem"
+	"arena_item" "item_force_boon"
+	"model" "models/map_objects/mp/force_boon.lwo"
+	"dropped" "1"
+	"no_respawn" "1"
+	"spin" "0"
 }
 
 entityDef info_player_start_red {
