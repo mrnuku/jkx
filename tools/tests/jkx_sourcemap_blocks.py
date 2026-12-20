@@ -35,6 +35,31 @@ class StorageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "mismatch"):
                 store.load(path)
 
+    def test_world_partitions(self):
+        names = ("t", "a", "s", "m", "n", "z", "f", "g")
+        rows = [{"area": "world", "id": "world." + name,
+                 "blockMap": [{"history": [{"evidence": name}]}]} for name in names]
+        data = {"schema": 5, "responsibilities": rows}
+        with tempfile.TemporaryDirectory(dir=".tmp") as work:
+            path = Path(work)
+            store.write(path, data)
+            self.assertEqual(store.load(path), data)
+            for suffix in ("a-f", "g-m", "n-s", "t-z"):
+                file = path / f"world-{suffix}.json"
+                self.assertEqual({row["id"] for row in json.loads(file.read_bytes())["responsibilities"]},
+                                 {"world." + name for name in suffix.split("-")})
+            stable = path / "world-n-s.json"
+            original = stable.stat().st_mtime_ns
+            rows[0]["blockMap"][0]["history"].append({"evidence": "changed"})
+            store.write(path, data)
+            self.assertEqual(stable.stat().st_mtime_ns, original)
+            self.assertEqual(store.load(path), data)
+            with self.assertRaisesRegex(ValueError, "Duplicate responsibility"):
+                store.write(path, dict(data, responsibilities=rows + [rows[0]]))
+            (path / "world-a-f.json").rename(path / "world.json")
+            with self.assertRaisesRegex(ValueError, "Misplaced"):
+                store.load(path)
+
     def test_compact_records_preserve_evidence(self):
         desc = {"file": "a.cpp", "range": [5, 12], "context": [], "fingerprint": 'quoted "value"'}
         link = {"jkx": [{"descriptor": desc, "sharing": "pending"}],

@@ -18,6 +18,17 @@ def _read(path):
     return json.loads(path.read_bytes(), object_pairs_hook=unique)
 
 
+def _partition(area, name):
+    # Stable boundaries keep unrelated reviews in their original files.
+    if area == "world":
+        initial = name.split(".", 1)[1][:1]
+        for last, suffix in (("f", "a-f"), ("m", "g-m"), ("s", "n-s")):
+            if initial <= last:
+                return "world-" + suffix
+        return "world-t-z"
+    return area
+
+
 def _group(rows):
     groups = {}
     seen = set()
@@ -29,7 +40,7 @@ def _group(rows):
         if name in seen:
             raise ValueError(f"Duplicate responsibility {name}")
         seen.add(name)
-        groups.setdefault(area, []).append(row)
+        groups.setdefault(_partition(area, name), []).append(row)
     return groups
 
 
@@ -47,7 +58,10 @@ def load(path=ROOT):
         data = _read(file)
         if set(data) != {"responsibilities"} or set(_group(data["responsibilities"])) != {file.stem}:
             raise ValueError(f"Misplaced sourcemap responsibility in {file}")
-        records.update((row["id"], row) for row in data["responsibilities"])
+        for row in data["responsibilities"]:
+            if row["id"] in records:
+                raise ValueError(f"Duplicate sourcemap responsibility in {file}")
+            records[row["id"]] = row
     if records.keys() != set(order):
         raise ValueError(f"Sourcemap index mismatch: {sorted(records.keys() ^ set(order))}")
     register["responsibilities"] = [records[key] for key in order]
@@ -73,9 +87,9 @@ def write(path, register):
     index = {k: v for k, v in register.items() if k != "responsibilities"}
     index["order"] = [row["id"] for row in register["responsibilities"]]
     files = {"index.json": json.dumps(index, indent=2, ensure_ascii=False) + "\n"}
-    for area, rows in groups.items():
+    for partition, rows in groups.items():
         part = {"responsibilities": rows}
-        files[area + ".json"] = render_links(json.dumps(part, indent=2, ensure_ascii=False), part) + "\n"
+        files[partition + ".json"] = render_links(json.dumps(part, indent=2, ensure_ascii=False), part) + "\n"
     path.mkdir(exist_ok=True)
     extra = {file.name for file in path.glob("*.json")} - files.keys()
     if extra:
