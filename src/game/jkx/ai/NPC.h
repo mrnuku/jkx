@@ -69,6 +69,8 @@ public:
 	CLASS_STATES_PROTOTYPE( jkxNPC );
 	void Spawn( );
 	void Think( ) override;
+	using idAI::Collide;
+	bool Collide( const trace_t &collision, const idVec3 &velocity ) override;
 	bool GetMasterPosition( idVec3 &origin, idMat3 &axis ) const override;
 	void Present( ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
@@ -216,6 +218,8 @@ private:
 	bool EquipBlaster( bool pistol = false );
 	bool CanRecoverWeapon( ) const;
 	void TouchDroppedWeapons( );
+	int					  moverTouchFrame = -1;
+	idStaticList<int, 32> moverTouches;
 	bool marchHeld = false;
 	stateResult_t State_Legs_MarchHold( const stateParms_t &parms );
 	stateResult_t State_Torso_ForcedMarch( const stateParms_t &parms );

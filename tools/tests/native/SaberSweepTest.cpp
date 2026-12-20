@@ -378,8 +378,48 @@ static_assert( !jkx::SaberBladeEffectsJK3( 1, true ) && !jkx::SaberBladeEffectsJ
 static_assert( jkx::SaberBladeEffectsJK3( 1, false ) );
 
 #include "ItemMotionTest.inl"
+#include "../../../src/game/jkx/entity/MoverPolicy.h"
+
+static bool CheckWorldMovers( ) {
+	using variant_t = jkx::gameVariant_t;
+	if ( jkx::PlatReady( variant_t::JK2MP, 300, 500, 500 ) || !jkx::PlatReady( variant_t::JK2MP, 300, 500, 501 ) ||
+		 !jkx::PlatReady( variant_t::JK3MP, 300, 500, 500 ) || jkx::HoldPlatform( variant_t::JK2MP, 300, 1 ) ||
+		 !jkx::HoldPlatform( variant_t::JK2MP, 0, 1 ) || !jkx::HoldPlatform( variant_t::JK3MP, 300, 1 ) ||
+		 jkx::HoldPlatform( variant_t::JK2SP, 0, 0 ) || !jkx::HoldPlatform( variant_t::JK3SP, 0, 1 ) ||
+		 jkx::ButtonDistance( -0.6f, 0.8f, 0, 10, 20, 32, 4 ) != 18.0f ||
+		 jkx::ButtonDistance( 0, 0, -1, 10, 20, 32, 4 ) != 28.0f ) {
+		return false;
+	}
+	if ( jkx::RotateAxis( 12 ) != 2 || jkx::RotateAxis( 8 ) != 0 || jkx::RotateAxis( 0 ) != 1 ||
+		 jkx::BobAxis( 3 ) != 0 || jkx::BobAxis( 2 ) != 1 || jkx::BobAxis( 0 ) != 2 || !jkx::BobStarts( true, 4 ) ||
+		 jkx::BobStarts( false, 4 ) || !jkx::RotationStarts( true, 0 ) || jkx::RotationStarts( false, 0 ) ||
+		 !jkx::RotationStarts( false, 1 ) || !jkx::RotationImpact( variant_t::JK2SP, 2 ) ||
+		 !jkx::RotationImpact( variant_t::JK3SP, 2 ) || jkx::RotationImpact( variant_t::JK2MP, 18 ) ||
+		 jkx::RotationImpact( variant_t::JK3MP, 2 ) || !jkx::RotationImpact( variant_t::JK3MP, 16 ) ) {
+		return false;
+	}
+	const float factor	= std::sqrt( 0.5f );
+	const int	quarter = jkx::SineQuarter( 2000 );
+	const int	start	= jkx::SineEpoch( 500, 2000, 0 );
+	if ( quarter != 500 || start != -1500 || jkx::SineEpoch( 500, 2000, 500 ) != 500 ||
+		 jkx::SineQuarter( 1879 ) != 470 || jkx::SineQuarter( 0 ) != 1 ) {
+		return false;
+	}
+	const float expected[] = { -32, 0, 32, 0, -32 };
+	for ( int i = 0; i <= 4; ++i ) {
+		const float phase = ( i * quarter - start ) * 1.570796327f / quarter;
+		const float sdk	  = std::sin( phase ) * quarter * 0.001f * factor;
+		if ( std::fabs( sdk * 32 * jkx::SineScale( quarter, factor ) - expected[ i ] ) > 0.0001f ) {
+			return false;
+		}
+	}
+	return true;
+}
 
 int main( ) {
+	if ( !CheckWorldMovers( ) ) {
+		return 204;
+	}
 	if ( !CheckItemMotion( ) ) {
 		return 203;
 	}
