@@ -949,7 +949,7 @@ bool WriteBespinDirectLights( idFile &entities, idFile &material, const bespinLi
 
 static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, const pointLightBounds_t &bounds,
 								const lightProjector_t *projector, const char *lightPrefix, bool bakeOnly,
-								float exposure ) {
+								float exposure, bool controlled, bool multiplayer ) {
 	out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_light_" );
 	out.Integer( light.sourceEntity );
 	out.Text( "\"\n\"q3_source_entity\" \"" );
@@ -965,6 +965,24 @@ static bool WriteRetainedLight( mapWriter_t &out, const retainedLight_t &light, 
 		}
 	}
 	out.VectorKey( "_color", color );
+	if ( controlled && !light.subtractive ) {
+		// The first sample can be black. Retain the source intensity so a
+		// subsequent channel can brighten without dividing by the first one.
+		float		 base[ 3 ];
+		const double brightness = double( light.intensity ) * double( light.scale ) / 300.0;
+		for ( int component = 0; component < 3; ++component ) {
+			base[ component ] = float( brightness * light.sourceColor[ component ] * exposure );
+			if ( !bspView_t::FloatIsFinite( base[ component ] ) ) {
+				return false;
+			}
+		}
+		out.VectorKey( "q3_light_base", base );
+		if ( multiplayer ) {
+			// Network the style sample once. Native color packing loses
+			// intensity for authored lights brighter than one.
+			out.Text( "\"networkSync\" \"0\"\n" );
+		}
+	}
 	if ( light.subtractive ) {
 		out.Text( "\"q3_subtractive\" \"1\"\n" );
 	}
@@ -1121,8 +1139,12 @@ static bool WriteRetainedLights( const bspView_t &bsp, const bspModel_t &model, 
 		// The test arena's six scale-4 bulbs were authored for a baked lightmap.
 		// Attenuate their native preview exposure while preserving the authored light positions.
 		const float exposure = settings.jk2TavionDuel ? 1.0f / 16.0f : 1.0f;
+		const bool	named	   = settings.entities && ( !settings.multiplayerArena || settings.academyScene ) &&
+								 settings.entities->Find( light.sourceEntity, "targetname" );
+		const bool	controlled = named || ( light.style > 0 && light.style < 64 );
 		if ( !WriteRetainedLight( out, light, bounds, light.targetEntity >= 0 ? &projector : NULL,
-								  settings.surfaceLightPrefix, bakeOnly, exposure ) ) {
+								  settings.surfaceLightPrefix, bakeOnly, exposure, controlled,
+								  settings.multiplayerArena ) ) {
 			return false;
 		}
 		++report.retainedLights;
@@ -2139,6 +2161,96 @@ static bool WriteScreenShake( mapWriter_t &out, const entityView_t &entities, in
 	return true;
 }
 
+static bool WriteWorldLightStyles( mapWriter_t &out, const entityView_t &entities ) {
+	// Slot zero is fixed and slots 32..63 are populated by named switches.
+	for ( int style = 1; style < 32; ++style ) {
+		for ( int channel = 0; channel < 3; ++channel ) {
+			char key[ 16 ];
+			idStr::snPrintf( key, sizeof( key ), "ls_%d%c", style, "rgb"[ channel ] );
+			if ( !WriteTargetString( out, entities, 0, key, key ) ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+static bool WriteLightDrivers( mapWriter_t &out, const retainedLightSet_t &lights, bool replicated ) {
+	bool animated[ 32 ] = { };
+	for ( int i = 0; i < lights.Count( ); ++i ) {
+		const retainedLight_t &light = *lights.Light( i );
+		const int			   style = light.style;
+		if ( style <= 0 || style >= 32 || animated[ style ] || light.subtractive ) {
+			continue;
+		}
+		animated[ style ] = true;
+		out.Text( "{\n\"classname\" \"light_switch\"\n\"name\" \"q3_style_" );
+		out.Integer( style );
+		out.Text( "\"\n\"q3_light_driver\" \"1\"\n\"style\" \"" );
+		out.Integer( style );
+		out.Text( "\"\n" );
+		out.VectorKey( "origin", light.origin );
+		if ( replicated ) {
+			out.Text( "\"networkSync\" \"1\"\n" );
+		}
+		if ( !out.Text( "}\n" ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool WriteLightSwitch( mapWriter_t &out, const mapSettings_t &settings, int i, bool misc ) {
+	const entityView_t &entities = *settings.entities;
+	if ( misc ? settings.multiplayerArena
+			  : ( settings.multiplayerArena && !settings.academyScene ) || !entities.Find( i, "targetname" ) ) {
+		return true;
+	}
+	float origin[ 3 ] = { };
+	bool  found;
+	int	  flags;
+	if ( !entities.Vector( i, "origin", origin, found ) || !ShooterFlags( entities, i, flags ) ) {
+		return false;
+	}
+	out.Text( "{\n\"classname\" \"light_switch\"\n\"name\" \"q3_light_switch_" );
+	out.Integer( i );
+	out.Text( "\"\n" );
+	if ( settings.multiplayerArena ) {
+		out.Text( "\"networkSync\" \"1\"\n" );
+	}
+	out.Text( "\"q3_source_entity\" \"" );
+	out.Integer( i );
+	out.Text( "\"\n" );
+	out.VectorKey( "origin", origin );
+	if ( !WriteTargetString( out, entities, i, "classname", "source_classname" ) ||
+		 !WriteTargetString( out, entities, i, "targetname", "source_targetname" ) ||
+		 !WriteTargetString( out, entities, i, "script_targetname", "source_script_targetname" ) ||
+		 !WriteTargetString( out, entities, i, "spawnflags", "spawnflags" ) ) {
+		return false;
+	}
+	if ( misc ) {
+		// SP_misc_dlight uses the generic spawn fields. Only Academy
+		// registers bounceCount. It never parses the regular light keys.
+		if ( !WriteTargetString( out, entities, i, "ownername", "source_ownername" ) ||
+			 ( settings.academyScene && !WriteTargetString( out, entities, i, "bounceCount", "bounceCount" ) ) ) {
+			return false;
+		}
+		static const char *const keys[] = { "count", "speed", "wait", "radius" };
+		for ( const char *key : keys ) {
+			if ( !WriteTargetString( out, entities, i, key, key ) ) {
+				return false;
+			}
+		}
+	} else if ( !WriteTargetString( out, entities, i, "style", "style" ) ||
+				!WriteTargetString( out, entities, i, "switch_style", "switch_style" ) ||
+				!WriteTargetString( out, entities, i, "style_off", "style_off" ) ) {
+		return false;
+	}
+	return ( settings.multiplayerArena ||
+			 ( WriteWorldUseCallback( out, settings, i ) && out.SkillExclusions( flags >> 8 ) ) ) &&
+		   out.Text( "}\n" );
+}
+
 static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings,
 							   mapReport_t &report ) {
 	if ( !settings.entities ||
@@ -2148,6 +2260,10 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 	const entityView_t &entities = *settings.entities;
 	idList<int>			markerUsers;
 	uint64_t			aimWork = settings.geometry.limits.maximumReferences;
+	if ( settings.retainedLights &&
+		 !WriteLightDrivers( out, *settings.retainedLights, settings.multiplayerArena && settings.academyScene ) ) {
+		return false;
+	}
 	if ( !WriteNavigationPoints( out, settings ) || !WriteTrainCorners( out, entities ) ||
 		 !WriteShooters( out, settings, markerUsers ) || !WriteVolumes( bsp, out, settings, report, markerUsers ) ||
 		 !WritePanelTurrets( out, settings ) || !WriteMapTurrets( out, settings ) ||
@@ -2156,6 +2272,12 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 	}
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *target = entities.Find( i, "classname" );
+		if ( target && ( entities.Equal( *target, "light" ) || entities.Equal( *target, "misc_dlight" ) ) ) {
+			if ( !WriteLightSwitch( out, settings, i, entities.Equal( *target, "misc_dlight" ) ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( target && ( !settings.multiplayerArena || settings.academyScene ) &&
 			 entities.Equal( *target, "target_play_music" ) ) {
 			if ( !WriteTargetMusic( out, settings, i ) ) {
@@ -2373,6 +2495,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	}
 	mapWriter_t out( file, settings, report );
 	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n" );
+	if ( modelIndex == 0 && settings.entities && !WriteWorldLightStyles( out, *settings.entities ) ) {
+		return false;
+	}
 	if ( settings.multiplayerArena ) {
 		if ( settings.academyScene && settings.campaignModelStem && *settings.campaignModelStem &&
 			 settings.assetNamespace ) {

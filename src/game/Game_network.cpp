@@ -4,6 +4,7 @@
 #include "Game_local.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/Corpse.h"
+#include "jkx/entity/LightSwitch.h"
 #include "jkx/weapon/SaberMoveController.h"
 #include "physics/PhysicsTelemetry.h"
 // RAVEN BEGIN
@@ -969,6 +970,11 @@ So enemy outlines stay bounded by what the player could actually see.
 ================
 */
 bool idGameLocal::SnapshotExemptFromPVS( const idEntity *ent, bool exemptAllPlayers, int exemptTeam ) const {
+	// Academy distributes light styles as global configstrings. A switch
+	// can change lamps in rooms outside the controller's visibility set.
+	if ( ent && ent->fl.networkSync && ent->IsType( jkxLightSwitch::Type ) ) {
+		return true;
+	}
 	// CopyToBodyQue broadcasts independent bodies. This only exposes the
 	// outgoing life and never the player's location after respawn.
 	if ( ent && ent->IsType( jkxCorpse::Type ) ) {

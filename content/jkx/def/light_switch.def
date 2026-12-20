@@ -1,0 +1,7 @@
+entityDef light_switch {
+	"spawnclass" "jkxLightSwitch"
+	"editor_mins" "-4 -4 -4"
+	"editor_maxs" "4 4 4"
+	"networkSync" "0"
+	"noclipmodel" "1"
+}
