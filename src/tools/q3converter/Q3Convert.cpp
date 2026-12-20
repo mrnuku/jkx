@@ -4,6 +4,7 @@
 #include "Q3Lwo.h"
 #include "Q3Md3.h"
 #include "Q3Map.h"
+#include "Q3Rack.h"
 #include "Q3ArsenalPickups.h"
 #include "Q3Proc.h"
 #include "Q3Lights.h"
@@ -2991,32 +2992,19 @@ static bool ReadThrownModel( const entityView_t &entities, int i, bool academy, 
 
 static bool PrepareRack( const entityView_t &entities, int index, bool gun, int flags, mapScriptRunner_t &runner ) {
 	const int	skillMask = 256 | 512 | 1024;
-	const int	supported = skillMask | ( gun ? 1 : ( 1 | 16 | 64 ) );
+	const int	supported = skillMask | ( gun ? 7 : 127 );
 	const char *model = gun ? "models/map_objects/kejim/weaponsrack.md3" : "models/map_objects/kejim/weaponsrung.md3";
 	if ( ( flags & ~supported ) != 0 || !SimplePlacedModel( entities, index ) ||
-		 !ReadPlacedModel( entities, index, false, 1, runner ) || idStr::Icmp( runner.placedSource, model ) != 0 ) {
+		 !ReadPlacedModel( entities, index, false, 1, runner, model ) ) {
 		return false;
 	}
 	runner.rackKind		  = gun ? MAP_RACK_GUN : MAP_RACK_AMMO;
 	runner.rackFlags	  = flags;
 	runner.excludedSkills = ( flags & skillMask ) >> 8;
 	const idAngles angles( runner.placedAngles[ 0 ], runner.placedAngles[ 1 ], runner.placedAngles[ 2 ] );
-	const idVec3   right = -angles.ToMat3( )[ 1 ];
-	const idVec3   origin( runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] );
-	for ( int slot = 0; slot < 4; ++slot ) {
-		const bool	 health		= slot == 3;
-		const float	 side		= health ? 6.0f : float( slot - 1 ) * ( gun ? 9.0f : 8.0f );
-		const float	 height		= health ? 24.0f : ( gun ? 23.0f : 7.0f );
-		const idVec3 itemOrigin = origin + right * side + idVec3( 0, 0, height );
-		idAngles	 itemAngles = angles;
-		itemAngles.yaw += gun ? 180.0f : 90.0f;
-		if ( gun ) {
-			itemAngles.pitch -= 75.0f;
-		}
-		const idMat3 axis = itemAngles.ToMat3( );
-		memcpy( runner.rackSlots[ slot ].origin, itemOrigin.ToFloatPtr( ), sizeof( runner.rackSlots[ slot ].origin ) );
-		memcpy( runner.rackSlots[ slot ].axis, axis.ToFloatPtr( ), sizeof( runner.rackSlots[ slot ].axis ) );
-	}
+	const idMat3   axis = angles.ToMat3( );
+	memcpy( runner.placedAxis, axis.ToFloatPtr( ), sizeof( runner.placedAxis ) );
+	runner.placedScenery = outputNamespace.academy;
 	return true;
 }
 
@@ -3343,8 +3331,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	const bool			  haveCargoBundle =
 		fileSystem->ReadFile( "def/cargo.def", NULL ) > 0 && fileSystem->ReadFile( "def/rack_items.def", NULL ) > 0 &&
 		fileSystem->ReadFile( "def/bacta.def", NULL ) > 0 && fileSystem->ReadFile( "def/shield_pickups.def", NULL ) > 0;
-	const bool			  haveRackBundle	= fileSystem->ReadFile( "def/rack_items.def", NULL ) > 0 &&
-											  fileSystem->ReadFile( "def/e11_player.def", NULL ) > 0;
 	const bool			  haveFloorStations = fileSystem->ReadFile( "def/floor_stations.def", NULL ) > 0 &&
 											  fileSystem->ReadFile( "sound/floor_stations.sndshd", NULL ) > 0 &&
 											  fileSystem->ReadFile( "models/jk2/floor_station_shield.lwo", NULL ) > 0 &&
@@ -4010,11 +3996,6 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			continue;
 		}
 		if ( ammoRack || gunRack ) {
-			if ( !haveRackBundle ) {
-				common->Warning( "jkxQ3Convert: deferred JK2 rack %d (missing rack or E-11 asset bundle)", index );
-				++deferred;
-				continue;
-			}
 			if ( !PrepareRack( entities, index, gunRack, int( flags ), runner ) ) {
 				common->Warning( "jkxQ3Convert: deferred JK2 rack %d with unsupported model, fields or flags", index );
 				++deferred;
@@ -10967,6 +10948,21 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			continue;
 		}
 		if ( !multiplayer &&
+			 ( entities.Equal( *type, "misc_model_ammo_rack" ) || entities.Equal( *type, "misc_model_gun_rack" ) ) ) {
+			mapScriptRunner_t rack = { };
+			rack.sourceEntity	   = i;
+			bool found;
+			int	 flags = 0;
+			if ( campaign.entries.Num( ) >= 4096 || !entities.Vector( i, "origin", rack.origin, found ) || !found ||
+				 !ArenaBrushInt( entities, i, "spawnflags", flags ) ||
+				 !PrepareRack( entities, i, entities.Equal( *type, "misc_model_gun_rack" ), flags, rack ) ) {
+				common->Warning( "jkxQ3Convert: unsupported Academy rack %d", i );
+				return false;
+			}
+			campaign.entries.Append( rack );
+			continue;
+		}
+		if ( !multiplayer &&
 			 ( entities.Equal( *type, "misc_gas_tank" ) || entities.Equal( *type, "misc_model_bomb_planted" ) ||
 			   entities.Equal( *type, "misc_trip_mine" ) ) ) {
 			mapScriptRunner_t	   hazard = { };
@@ -11556,6 +11552,9 @@ static bool ExportTankMedia( assetSet_t &assets, const idStr &root, uint64_t &ou
 }
 
 static bool ExportMapMine( const char *base, idList<idStr> *published );
+
+static bool ExportRackGoods( const char *base, const char *scene, assetSet_t &assets, campaignRunners_t &campaign,
+							 uint64_t memory, uint64_t &work, uint64_t &output, idList<idStr> &owned );
 
 static bool ExportReplicators( const bspView_t &bsp, const char *base, const char *scene, assetSet_t &assets,
 							   campaignRunners_t &campaign, uint64_t memory, uint64_t &work, uint64_t &output,
@@ -13410,7 +13409,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			success =
 				ExportReplicators( bsp, retailBase, stem, assets, campaign,
 								   baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
-								   remainingWork, remainingOutput, owned );
+								   remainingWork, remainingOutput, owned ) &&
+				ExportRackGoods( retailBase, stem, assets, campaign,
+								 baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
+								 remainingWork, remainingOutput, owned );
 		}
 		if ( success && ( outputNamespace.academy || !arena.longName.IsEmpty( ) ) && modelIndex == 0 && !refreshMap ) {
 			success =
@@ -16921,6 +16923,8 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		common->Printf( "jkxQ3Convert: wrote native MD5 mesh %s; source material names retained\n", output.c_str( ) );
 	}
 }
+
+#include "Q3RackMedia.inl"
 
 static bool EnsureKyleGameplayRig( const char *base ) {
 	if ( fileSystem->ReadFile( "models/jk2/kyle_gameplay.md5mesh", NULL ) <= 0 ) {

@@ -88,11 +88,6 @@ enum mapRackKind_t {
 	MAP_RACK_GUN
 };
 
-struct mapRackSlot_t {
-	float origin[ 3 ];
-	float axis[ 9 ];
-};
-
 struct mapScriptRunner_t {
 	bool				  campaignBrush;
 	char				  sourceModelClass[ 40 ];
@@ -103,7 +98,6 @@ struct mapScriptRunner_t {
 	int					  cargoDrops;
 	mapRackKind_t		  rackKind;
 	int					  rackFlags;
-	mapRackSlot_t		  rackSlots[ 4 ];
 	char				  placedSource[ 256 ];
 	char				  placedModel[ 256 ];
 	float				  placedScale[ 3 ];

@@ -448,3 +448,7 @@ entityDef misc_faller_body {
 	"snd_pain75" "jk3/npc/stofficer1/pain75"
 	"snd_impact" "jk3/anim/player/fallsplat"
 }
+
+entityDef campaign_rack {
+    "spawnclass" "jkxRack"
+}

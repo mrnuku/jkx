@@ -11,6 +11,7 @@
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Md3.h"
 #include "src/tools/q3converter/Q3Map.h"
+#include "Q3RackTest.inl"
 #include "src/tools/q3converter/Q3ArsenalPickups.h"
 #include "src/tools/q3converter/Q3Entities.h"
 #include "src/tools/q3converter/Q3Lights.h"
@@ -3045,14 +3046,9 @@ static void TestRackMap( ) {
 	memcpy( rack.placedSource, "models/map_objects/kejim/weaponsrung.md3",
 			sizeof( "models/map_objects/kejim/weaponsrung.md3" ) );
 	memcpy( rack.placedModel, "models/jk2/rack.lwo", sizeof( "models/jk2/rack.lwo" ) );
-	rack.rackSlots[ 0 ].origin[ 1 ] = -8;
-	rack.rackSlots[ 0 ].origin[ 2 ] = 7;
-	rack.rackSlots[ 3 ].origin[ 2 ] = 24;
-	rack.rackSlots[ 0 ].axis[ 0 ]	= 1;
-	rack.rackSlots[ 0 ].axis[ 4 ]	= 1;
-	rack.rackSlots[ 0 ].axis[ 8 ]	= 1;
 	mapSettings_t settings;
 	settings.jk2Campaign	   = true;
+	settings.campaignModelStem = "fixture";
 	settings.scriptRunners	   = &rack;
 	settings.scriptRunnerCount = 1;
 	testFile_t	output;
@@ -3060,17 +3056,23 @@ static void TestRackMap( ) {
 	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "ammo rack export failed" );
 	output.bytes.Append( 0 );
 	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( text, "\"source_class\" \"misc_model_ammo_rack\"" ) != NULL &&
-			   strstr( text, "\"classname\" \"rack_energy\"\n\"name\" \"q3_rack_item_63_0\"" ) != NULL &&
-			   strstr( text, "\"classname\" \"rack_energy_hard\"\n\"name\" \"q3_rack_item_63_0_hard\"" ) != NULL &&
-			   strstr( text, "\"classname\" \"rack_medpac\"\n\"name\" \"q3_rack_item_63_3\"" ) != NULL &&
-			   strstr( text, "q3_rack_item_63_1" ) == NULL && strstr( text, "q3_rack_item_63_2" ) == NULL,
-		   "no-fill rack must export only the first energy slot and its top-shelf medpac" );
-	Check( strstr( text, "\"origin\" \"0 -8 7\"\n\"rotation\" \"1 0 0 0 1 0 0 0 1\"\n"
-						 "\"not_easy\" \"1\"\n\"not_hard\" \"1\"" ) != NULL &&
-			   strstr( text, "\"origin\" \"0 -8 7\"\n\"rotation\" \"1 0 0 0 1 0 0 0 1\"\n"
-							 "\"not_easy\" \"1\"\n\"not_medium\" \"1\"" ) != NULL,
-		   "rack energy variants must share their native pose and have disjoint skill filters" );
+	Check( strstr( text, "\"classname\" \"campaign_rack\"" ) && strstr( text, "\"not_easy\" \"1\"" ) &&
+			   strstr( text, "\"def_goods0\" \"jk2_fixture_rack_4\"" ) &&
+			   strstr( text, "\"def_goods1\" \"jk2_fixture_rack_8\"" ) && !strstr( text, "def_goods2" ) &&
+			   strstr( text, "\"rack_pose0\" \"-8 7 0\"" ),
+		   "no-fill rack has one cell and a medpac" );
+	settings.academyScene	= true;
+	settings.jk2Campaign	= false;
+	settings.assetNamespace = "jk3";
+	rack.rackFlags			= 63;
+	testFile_t academy;
+	Check( WriteCollisionMap( bsp, 0, academy, settings, report ), "Academy rack export failed" );
+	academy.bytes.Append( 0 );
+	text = reinterpret_cast<const char *>( academy.bytes.Ptr( ) );
+	Check( strstr( text, "\"def_goods3\" \"jk3_fixture_rack_7\"" ) &&
+			   strstr( text, "\"def_goods4\" \"jk3_fixture_rack_1\"" ) &&
+			   strstr( text, "\"def_goods5\" \"jk3_fixture_rack_8\"" ),
+		   "Academy rack retains fourth ammo, weakest gun and medpac" );
 }
 
 static void TestCargoMap( ) {
