@@ -323,6 +323,8 @@ The [remaining combat review](../jkx-combat-source-inventory.md#remaining-combat
 | C7 | environment, overmax-decay, campaign-suicide, campaign-score | Check elapsed time, immunity, award attribution and restoration. |
 | C8 | death-drops, corpse-damage, corpse-queue, body-drag | Check eligibility, once-only transfers, removal and interrupted ownership. |
 
+[C6–C8 qualification](../jkx-combat-source-inventory.md#combat-qualification-december-2026) brings combat to 83/90 registered outcomes, up 26. Four equipment transfers remain partial. The Academy MP turbo turret needs a runtime actor and Siege heavy melee needs an active granting class. One Outcast MP branch is inactive. Keep these distinctions when reopening the affected equipment, map and class owners.
+
 #### C3–C5 combat scope at `70b9db875`
 
 The [reaction and death review](../jkx-combat-source-inventory.md#reaction-and-death-review) starts with 35 applicable outcomes across ten responsibilities. Two have implementations, 26 are partial and seven are missing. Count pose and flight separately for each detach path. C4 also follows the attack momentum gate through wound handling and both multiplayer contact paths. This adds four outcomes to the review, one implemented and three partial at intake.
