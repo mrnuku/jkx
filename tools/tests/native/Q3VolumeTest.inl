@@ -1,8 +1,55 @@
+static bool SwitchKey( const char *entity, const char *key ) {
+	if ( !entity ) {
+		return false;
+	}
+	const char *end	  = strchr( entity, '}' );
+	const char *match = strstr( entity, key );
+	return end && match && match < end;
+}
+
+static void TestLightSwitches( const char *map, bool academy, bool mp ) {
+	Check( SwitchKey( map, "\"ls_12r\" \"az\"" ) && SwitchKey( map, "\"ls_12g\" \"za\"" ) &&
+			   SwitchKey( map, "\"ls_12b\" \"mm\"" ) && !SwitchKey( map, "\"ls_0r\"" ) &&
+			   !SwitchKey( map, "\"ls_32r\"" ),
+		   "world light style channel or reserved slot changed" );
+	const char *light	 = NULL;
+	const char *dynamic	 = NULL;
+	int			switches = 0;
+	for ( const char *cursor = map; ( cursor = strstr( cursor, "\"classname\" \"light_switch\"" ) ) != NULL;
+		  ++cursor ) {
+		Check( SwitchKey( cursor, "\"networkSync\" \"1\"" ) == ( academy && mp ), "light controller replication" );
+		if ( SwitchKey( cursor, "\"q3_light_driver\" \"1\"" ) ) {
+			continue;
+		}
+		++switches;
+		if ( SwitchKey( cursor, "\"source_classname\" \"light\"" ) ) {
+			light = cursor;
+		} else if ( SwitchKey( cursor, "\"source_classname\" \"misc_dlight\"" ) ) {
+			dynamic = cursor;
+		}
+	}
+	Check( switches == ( mp ? ( academy ? 1 : 0 ) : 2 ), "anonymous light became a switch or receiver count changed" );
+	Check(
+		( light != NULL ) == ( !mp || academy ) &&
+			( !light || ( SwitchKey( light, "\"source_targetname\" \"hangarLamp\"" ) &&
+						  SwitchKey( light, "\"style\" \"32\"" ) && SwitchKey( light, "\"switch_style\" \"12\"" ) &&
+						  SwitchKey( light, "\"style_off\" \"9\"" ) && SwitchKey( light, "\"spawnflags\" \"4\"" ) ) ),
+		"named light lost its switch styles, initial state or title gate" );
+	Check( ( dynamic != NULL ) == !mp &&
+			   ( !dynamic ||
+				 ( SwitchKey( dynamic, "\"source_targetname\" \"movingLamp\"" ) &&
+				   SwitchKey( dynamic, "\"source_ownername\" \"cargoLift\"" ) &&
+				   SwitchKey( dynamic, "\"count\" \"34\"" ) &&
+				   SwitchKey( dynamic, "\"bounceCount\" \"10\"" ) == academy && !SwitchKey( dynamic, "\"style\"" ) &&
+				   !SwitchKey( dynamic, "\"switch_style\"" ) && SwitchKey( dynamic, "\"spawnflags\" \"1\"" ) ) ),
+		   "misc_dlight owner, initial state or campaign gate changed" );
+}
+
 // Model 1 is the 16-unit hull, model 2 the 48-unit hull. A single
 // target marker can serve multiple independently linked receivers.
 static void TestMapVolumes( fixture_t &fixture ) {
 	const char source[] =
-		"{ classname worldspawn clearstats 0 }\n"
+		"{ classname worldspawn clearstats 0 ls_12r az ls_12g za ls_12b mm ls_0r az ls_32r za }\n"
 		"{ classname trigger_hurt model *1 targetname c_hurt wait 1 dmg 3 }\n"
 		"{ classname trigger_hurt model *2 targetname gen_hurt spawnflags 2 wait 0.5 dmg 25 }\n"
 		"{ classname trigger_hurt model *1 targetname ww_death spawnflags 9 dmg 10000 }\n"
@@ -43,7 +90,14 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname fx_target_beam target fixed damage 25 wait 3 random 1 }\n"
 		"{ classname info_null targetname fixed origin \"20 21 22\" }\n"
 		"{ classname fx_explosion_trail targetname blaze target fixed soundSet fireburst radius 64 splashDamage 27 }\n"
-		"{ classname fx_explosion_trail soundSet unnamed }\n";
+		"{ classname fx_explosion_trail soundSet unnamed }\n"
+		"{ classname light targetname hangarLamp origin \"120 220 320\" style 32 switch_style 12 style_off 9 "
+		"spawnflags 4 }\n"
+		"{ classname light origin \"124 224 324\" style 33 switch_style 11 style_off 7 }\n"
+		"{ classname misc_dlight targetname movingLamp ownername cargoLift origin \"20 30 40\" spawnflags 1 count 34 "
+		"bounceCount 10 style 54 switch_style 6 }\n"
+		"{ classname light origin \"125 220 310\" style 12 light 600 }\n"
+		"{ classname light origin \"130 225 330\" style 12 light 300 }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -104,11 +158,20 @@ static void TestMapVolumes( fixture_t &fixture ) {
 			cues.Append( two );
 		}
 		settings.volumeCues = &cues;
+		retainedLightSet_t lights;
+		Check( lights.Open( entities, uint64_t( bytes.Num( ) ) ), "styled source fixtures" );
+		settings.retainedLights = &lights;
 		testFile_t	output;
 		mapReport_t report;
 		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "map volume conversion failed" );
 		output.bytes.Append( 0 );
 		const char *map		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		TestLightSwitches( map, academy, mp );
+		const char *driver = strstr( map, "\"name\" \"q3_style_12\"" );
+		const char *lamp   = strstr( map, "\"q3_light_base\" \"2 2 2\"" );
+		Check( driver && !strstr( driver + 1, "\"name\" \"q3_style_12\"" ) && lamp &&
+				   SwitchKey( lamp, "\"networkSync\" \"0\"" ) == mp,
+			   "style driver duplicated or black first frame destroyed base intensity" );
 		const char *voice	  = strstr( map, "\"name\" \"q3_noise_32\"" );
 		Check( ( voice != NULL ) == mp && ( !voice || ( strstr( voice, "\"spawnflags\" \"12\"" ) &&
 														strstr( voice, "\"speaker_voice\" \"snd_death3\"" ) ) ),

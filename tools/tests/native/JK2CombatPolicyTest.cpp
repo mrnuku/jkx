@@ -3,6 +3,7 @@
 #include "HullClearanceTest.inl"
 #include "PlacementTest.inl"
 #include "WallTest.inl"
+#include "LightStyleTest.inl"
 #include "ExplosionTrailTest.inl"
 #include "TargetBeamTest.inl"
 #include "LaserTest.inl"
