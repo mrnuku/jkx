@@ -28,6 +28,12 @@ constexpr bool ProneMP( handExtend_t hand ) {
 	return hand == handExtend_t::Knockdown || hand == handExtend_t::QuickKnockdown;
 }
 
+// ForceThrow compares the effective ranks even when the target cannot
+// counter. Only a two-rank advantage reaches beyond point-blank range.
+constexpr bool ThrowKnockdownJK3MP( int rank, int defense, float distance, bool mounted ) {
+	return !mounted && rank == 3 && defense < rank && distance <= 64 * ( rank - defense - 1 );
+}
+
 constexpr int UpdateKnockdownJK3MP( handExtend_t &hand, int &until, int now, int upmove, bool rolled ) {
 	if ( !KnockedDown( hand ) || now <= until ) {
 		return 0;

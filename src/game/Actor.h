@@ -219,6 +219,9 @@ public:
 		pain_debounce_time = until;
 	}
 
+	// Scoped to the synchronous radius damage call. Never saved or replicated.
+	bool radiusDamage = false;
+	static bool UsesDamageImpulse( const idEntity &victim );
 	void ClearPain( void );
 	virtual void PlayPainSound( int damage );
 	virtual bool			Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );

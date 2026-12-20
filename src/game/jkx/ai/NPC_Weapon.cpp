@@ -1,5 +1,7 @@
 #include "../../Game_local.h"
 #include "../gamesys/Timer.h"
+#include "../combat/LedgeDive.h"
+#include "../sp/KnockbackPolicy.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../weapon/Blaster.h"
 #include "../../Projectile.h"
@@ -204,20 +206,20 @@ bool jkxNPC::StartStaffAttack( const char *attackName, bool lunge ) {
 }
 
 // AI_Tusken.cpp and AI_Stormtrooper.cpp share three posed samples per decision.
-// Academy G_Knockdown, strength 300. The contact supplies direction without an extra impulse.
-void jkxNPC::StaffKnockdown( idActor &victim, const idVec3 &direction, bool force ) {
+// G_Knockdown. Staff contacts use strength 300. Explosion callers pass
+// the post-impulse speed and must not apply a second impulse here.
+void jkxNPC::StaffKnockdown( idActor &victim, const idVec3 &direction, bool force, float strength ) {
 	idAnimator		  &rig	= *victim.GetAnimator( );
 	const idAnimBlend &legs = *rig.CurrentAnim( ANIMCHANNEL_LEGS );
 	const char		  *pose = legs.AnimFullName( );
-	if ( jk2::InKnockdown( legs, gameLocal.time ) || jkx::SpinFlipOrRollPose( pose ) ||
-		 !idStr::Icmp( victim.spawnArgs.GetString( "npc_class" ), "rockettrooper" ) ) {
+	const bool		   academy = jkx::CampaignTitle( victim.GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::GAME_JK3;
+	if ( victim.health <= 0 ||
+		 ( academy && !idStr::Icmp( victim.spawnArgs.GetString( "npc_class" ), "rockettrooper" ) ) ) {
 		return;
 	}
 	// Academy G_Knockdown checks for the special leg poses before it
 	// breaks a saber lock. WP_ForceKnockdown checks even before Boba's evasion.
-	const bool locked =
-		jkx::GameVariant( victim.GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP &&
-		jkx::LockedAnimationJK3( pose );
+	const bool locked = academy && jkx::LockedAnimationJK3( pose );
 	if ( force && locked ) {
 		return;
 	}
@@ -225,11 +227,24 @@ void jkxNPC::StaffKnockdown( idActor &victim, const idVec3 &direction, bool forc
 		 static_cast<jkxStormtrooper &>( victim ).BobaStopKnockdown( direction, force ) ) {
 		return;
 	}
-	if ( locked ) {
+	if ( academy && !force && victim.IsType( jkxJedi::Type ) &&
+		 static_cast<jkxJedi &>( victim ).StopKnockdownJK3( direction ) ) {
+		return;
+	}
+	if ( locked || ( academy && victim.spawnArgs.GetBool( "darkRosh" ) &&
+					 ( victim.spawnArgs.GetBool( "waitingForTwins" ) ||
+					   victim.spawnArgs.GetInt( "twinInvincibleUntil" ) > gameLocal.time ) ) ) {
+		return;
+	}
+	if ( !force ) {
+		jkx::KnockdownLedgeDive( victim, direction );
+	}
+	if ( jk2::InKnockdown( legs, gameLocal.time ) || jkx::SpinFlipOrRollPose( pose ) ||
+		 ( victim.IsType( idPlayer::Type ) && ( strength < 300 || ( !academy && !g_skill.GetInteger( ) ) ) ) ) {
 		return;
 	}
 	const idVec3 forward = idAngles( 0, victim.viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( );
-	const int	 fall	 = jkx::StaffFall( jk2::CrouchPose( pose ), forward * direction );
+	const int	 fall	 = jkx::KnockdownAnim( jk2::CrouchPose( pose ), forward * direction, strength );
 	const char	*clip	 = va( "BOTH_KNOCKDOWN%d", fall );
 	const int	 anim	 = rig.GetAnim( clip );
 	if ( !anim || !rig.GetAnim( va( "BOTH_GETUP%d", fall ) ) ) {
@@ -266,7 +281,9 @@ void jkxNPC::StaffKnockdown( idActor &victim, const idVec3 &direction, bool forc
 		rig.PlayAnim( ANIMCHANNEL_TORSO, anim, gameLocal.time, 0 );
 		rig.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 0 );
 		npc.spawnArgs.SetInt( "staffFall", fall );
-		npc.spawnArgs.SetInt( "staffRiseTime", legs.GetEndTime( ) + gameLocal.random.RandomInt( 401 ) - 200 );
+		const int adjustment = academy ? jk2::RandomInteger( gameLocal.random, 401 ) - 200
+									   : jk2::RandomInteger( gameLocal.random, 1301 ) - 300;
+		npc.spawnArgs.SetInt( "staffRiseTime", legs.GetEndTime( ) + adjustment );
 	} else {
 		return;
 	}

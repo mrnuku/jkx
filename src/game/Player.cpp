@@ -41,6 +41,8 @@
 #include "jkx/sp/script/ObjectiveState.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/sp/Damage.h"
+#include "jkx/sp/Knockback.h"
+#include "jkx/combat/LedgeDive.h"
 #include "jkx/jk3mp/LocationDamage.h"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/WeaponFire.h"
@@ -15793,7 +15795,8 @@ would have killed the player, possibly allowing a "saving throw"
 */
 void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const idDict *damageDef,
 								 const float damageScale, const int location, int *health, int *armor,
-								 const idVec3 *contact, int region, int quarters, bool *shieldHit ) {
+								 const idVec3 *contact, int region, int quarters, bool *shieldHit,
+								 int *impulseDamage ) {
 	int		damage;
 	int		armorSave;
 	float	pDmgScale;
@@ -15848,6 +15851,10 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 
 	pDmgScale = damageDef->GetFloat( "playerScale", "1" );
 	damage = ceil(pDmgScale*(float)damage);
+	// Raven computes push before invulnerability and shield absorption.
+	if ( impulseDamage ) {
+		*impulseDamage = damage;
+	}
 
 	// check for completely getting out of the damage
 	if ( !damageDef->GetBool( "noGod" ) ) {
@@ -16076,9 +16083,10 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 							  static_cast<int>( posed ), location, damageDefName );
 		}
 	}
-	bool shieldHit = false;
+	int	 impulseDamage = 0;
+	bool shieldHit	   = false;
 	CalcDamagePoints( inflictor, attacker, &damageDef->dict, damageScale, location, &damage, &armorSave, contact,
-					  region, healthDamageQuarters, &shieldHit );
+					  region, healthDamageQuarters, &shieldHit, &impulseDamage );
 
 	// openQ4: Instagib. Whatever another player lands is lethal and armour
 	// saves nothing. A hit that was already worth nothing - a team mate's with
@@ -16111,25 +16119,43 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 	//
 	// determine knockback
 	//
-	damageDef->dict.GetInt( "knockback", "0", knockback );
-	if( gameLocal.isMultiplayer && gameLocal.IsTeamGame() ) {
-		damageDef->dict.GetInt( "knockback_team", va( "%d", knockback ), knockback );
-	}
+	const bool			   mpImpulse  = IsType( jkxMultiplayerPlayer::Type );
+	const bool			   spImpulse  = !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET;
+	jkx::damageImpulse_t   impulse	  = { };
+	jkx::damageImpulseMP_t netImpulse = { };
+	if ( spImpulse ) {
+		impulse	  = jkx::DamageImpulse( *this, inflictor, attacker, damageDef->dict, dir, impulseDamage );
+		knockback = 0;
+	} else if ( mpImpulse ) {
+		netImpulse = jkx::DamageImpulseMP( GetGameTitle( ) == jkx::GAME_JK3, impulseDamage, damageDef->dict );
+		knockback  = dir.LengthSqr( ) > 0.0f ? netImpulse.amount : 0;
+	} else {
+		damageDef->dict.GetInt( "knockback", "0", knockback );
+		if ( gameLocal.isMultiplayer && gameLocal.IsTeamGame( ) ) {
+			damageDef->dict.GetInt( "knockback_team", va( "%d", knockback ), knockback );
+		}
 
-	knockback *= damageScale;
+		knockback *= damageScale;
+	}
 
 	if ( knockback != 0 && !fl.noknockback && jkx::ActiveRank( *this, jkx::campaignPower_t::Protect ) != 3 ) {
 		if ( !gameLocal.isMultiplayer && attacker == this ) {
 			//In SP, no knockback from your own stuff
 			knockback = 0;
 		} else {
-			if ( attacker != this ) {
-				attackerPushScale = 1.0f;	
+			if ( mpImpulse ) {
+				attackerPushScale = netImpulse.scale;
+				if ( attackerPushScale > 0.0f && attacker != this && attacker->IsType( idPlayer::Type ) ) {
+					lastImpulsePlayer = static_cast<idPlayer *>( attacker );
+					lastImpulseTime	  = gameLocal.time + 1000;
+				}
+			} else if ( attacker != this ) {
+				attackerPushScale = 1.0f;
 			} else {
 				// since default attackerDamageScale is 0.5, default attackerPushScale should be 2
 				damageDef->dict.GetFloat( "attackerPushScale", "2", attackerPushScale );
 			}
-		
+
 			kick = dir;
 
 			kick.Normalize();
@@ -16149,7 +16175,9 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 			// An existing movement timer can refuse the requested interval.
 
 			// set the timer so that the player can't cancel out the movement immediately
-			physicsObj.SetKnockBack( idMath::ClampInt( 50, 200, knockback * 2 ) );
+			if ( !mpImpulse || netImpulse.lock ) {
+				physicsObj.SetKnockBack( idMath::ClampInt( 50, 200, knockback * 2 ) );
+			}
 			if ( gameLocal.isMultiplayer && bot_debug.GetInteger() >= 2 && botManager.IsBot( entityNumber ) ) {
 				// Friendly fire and armour can suppress health damage while the
 				// impulse still moves a bot. Keep that cause visible to fall audits.
@@ -16390,15 +16418,19 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
  
  			lastDmgTime = gameLocal.time;
 
+			if ( spImpulse && oldHealth > 0 ) {
+				jkx::DeathKnockback( *this, impulse );
+			}
+			const jkx::ledgeDive_t dive = jkx::DeathLedgeDive( *this, spImpulse && oldHealth > 0, damageDefName );
 			Killed( inflictor, attacker, damage, dir, location );
-
-			if ( oldHealth > 0 ) {	
+			jkx::ApplyLedgeDive( *this, dive );
+			if ( oldHealth > 0 && !spImpulse && !mpImpulse ) {
 				float pushScale = 1.0f;
 				if ( inflictor && inflictor->IsType ( idPlayer::Type ) ) {
 					pushScale = static_cast<idPlayer*>(inflictor)->PowerUpModifier ( PMOD_PROJECTILE_DEATHPUSH );
 				}
 				InitDeathPush ( dir, location, &damageDef->dict, pushScale );
-			}			
+			}
 		} else {
 			// force a blink
 			blink_time = 0;

@@ -1201,7 +1201,10 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		canDamage && ent->health > 0 &&
 		( ( ent->IsType( idPlayer::Type ) && spawnArgs.GetBool( "death_only_player_impulse" ) ) ||
 		  ( ent->IsType( idActor::Type ) && jk2::UsesBlasterImpact( this ) ) );
-	if ( impactDamageDef && !deferDeathImpulse ) {
+	// Living JK actors receive one push from the damage transaction. Keep
+	// this decision across Damage, which may turn the target into a corpse.
+	const bool actorImpulse = canDamage && idActor::UsesDamageImpulse( *ent );
+	if ( impactDamageDef && !deferDeathImpulse && !actorImpulse ) {
 		ent->ApplyImpulse( this, collision.c.id, collision.endpos, dir, impactDamageDef );
 	}
 // RAVEN END
@@ -1400,7 +1403,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 																			   collision, dir );
 			}
 			jkx::DamageAtContactMP( *ent, this, owner, dir, damageDefName, damagePower, hitJoint, collision.endpos );
-			if ( deferDeathImpulse && ent->health <= 0 && impactDamageDef ) {
+			if ( deferDeathImpulse && ent->health <= 0 && impactDamageDef && !actorImpulse ) {
 				ent->ApplyImpulse( this, collision.c.id, collision.endpos, dir, impactDamageDef );
 			}
 

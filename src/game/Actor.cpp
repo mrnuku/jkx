@@ -13,6 +13,8 @@
 #include "jkx/sp/script/ActorPolicy.h"
 #include "jkx/sp/TeamDamage.h"
 #include "jkx/sp/Damage.h"
+#include "jkx/sp/Knockback.h"
+#include "jkx/combat/LedgeDive.h"
 #include "Target.h"
 #include "jkx/force/Powers.h"
 #include "jkx/weapon/ForcePresentation.h"
@@ -3273,6 +3275,13 @@ static void CheckScriptDeath( idActor &actor, int before, bool bypass ) {
 	}
 }
 
+bool idActor::UsesDamageImpulse( const idEntity &victim ) {
+	if ( victim.health <= 0 || !victim.fl.takedamage || victim.GetGameTitle( ) == jkx::TITLE_UNSET ) {
+		return false;
+	}
+	return victim.IsType( idPlayer::Type ) || ( !gameLocal.isMultiplayer && victim.IsType( jkxNPC::Type ) );
+}
+
 /*
 ============
 idActor::Damage
@@ -3347,11 +3356,13 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 		}
 	}
 
+	jkx::damageImpulse_t impulse	 = { };
 	const bool campaignNPC = !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && IsType( jkxNPC::Type );
 	if ( campaignNPC ) {
 		const jkxNPC &npc = *static_cast<jkxNPC *>( this );
 		damage			  = npc.ClassDamage( damage, *damageDef, damageDefName );
 		damage			  = jkx::ForceDamage( *this, attacker, *damageDef, damage );
+		impulse			  = jkx::DamageImpulse( *this, inflictor, attacker, *damageDef, dir, damage );
 		damage =
 			jkx::LocationDamage( *this, inflictor, *damageDef, damage, location, NULL, npc.SaberDamageQuarters( ) );
 	} else {
@@ -3530,7 +3541,13 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 					gibbed = true;
 				}
 			}
+			if ( campaignNPC && oldHealth > 0 ) {
+				jkx::DeathKnockback( *this, impulse );
+			}
+			const jkx::ledgeDive_t dive =
+				jkx::DeathLedgeDive( *this, campaignNPC && oldHealth > 0 && !gibbed && !fl.quickBurn, damageDefName );
 			Killed( inflictor, attacker, damage, dir, location );
+			jkx::ApplyLedgeDive( *this, dive );
 			gibbed = saveGibbed;
 			if ( health < -20 )
 			{
@@ -3541,13 +3558,13 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 				}
 			}
 
-			if ( oldHealth > 0 && !gibbed && !fl.quickBurn) {	
-  				float pushScale = 1.0f;
-  				if ( inflictor && inflictor->IsType ( idPlayer::GetClassType() ) ) {
-  					pushScale = static_cast<idPlayer*>(inflictor)->PowerUpModifier ( PMOD_PROJECTILE_DEATHPUSH );
-  				}
-  				InitDeathPush ( dir, location, damageDef, pushScale );
-  			}
+			if ( oldHealth > 0 && !gibbed && !fl.quickBurn && !campaignNPC ) {
+				float pushScale = 1.0f;
+				if ( inflictor && inflictor->IsType( idPlayer::GetClassType( ) ) ) {
+					pushScale = static_cast<idPlayer*>(inflictor)->PowerUpModifier ( PMOD_PROJECTILE_DEATHPUSH );
+				}
+				InitDeathPush ( dir, location, damageDef, pushScale );
+			}
 		} else {
 			painType = damageDef->GetString ( "pain" );
 			Pain( inflictor, attacker, damage, dir, location );

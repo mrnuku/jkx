@@ -24,7 +24,7 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 
 class jkxNPC : public idAI {
 public:
-	static void StaffKnockdown( idActor &victim, const idVec3 &direction, bool force = false );
+	static void StaffKnockdown( idActor &victim, const idVec3 &direction, bool force = false, float strength = 300.0f );
 	bool UpdateAnimationHold( );
 	bool HeadsIntoFatalFall( );
 	void FallToDeath( );

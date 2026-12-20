@@ -32,6 +32,7 @@
 #include "Squad.h"
 #include "SquadTactics.h"
 #include "../OutcastRandom.h"
+#include "../combat/LedgeDive.inl"
 
 static const idEventDef AI_CheckRemoval( "<checkRemoval>" );
 
@@ -544,7 +545,7 @@ bool jkxNPC::ForcedMarch( ) const {
 }
 
 bool jkxNPC::CanMove( ) const {
-	return !marchHeld && idAI::CanMove( );
+	return !marchHeld && gameLocal.time >= spawnArgs.GetInt( "damageMoveUntil" ) && idAI::CanMove( );
 }
 
 bool jkxNPC::UpdateRunStatus( ) {
@@ -756,6 +757,7 @@ void jkxNPC::Present( ) {
 }
 
 #include "../jk3sp/vehicle/Pilot.inl"
+#include "../sp/Knockback.inl"
 
 // ForceThrow and G_Throw preserve the receiver's velocity and impose a minimum upward speed.
 void jkxNPC::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank ) {
@@ -804,6 +806,7 @@ void jkxNPC::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, 
 	} else if ( receiver.spawnArgs.GetInt( "dodgeMoveUntil" ) <= gameLocal.time ) {
 		receiver.spawnArgs.SetInt( "dodgeMoveUntil", gameLocal.time + hold );
 	}
+	jkx::KnockdownLedgeDive( receiver, direction );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_THROW_VELOCITY t=%d actor=%s pull=%d rank=%d distance=%.3f strength=%.3f before=%s "
 						  "impulse=%s after=%s\n",
