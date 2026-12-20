@@ -296,6 +296,14 @@ void jkxFloorStation::UseArena( idPlayer &player ) {
 	int					 next	 = spawnArgs.GetInt( "station_next_ms" );
 	int					 charge	 = spawnArgs.GetInt( "station_remaining" );
 	bool				 stop	 = true;
+	const int			 siegeClass =
+		shield && academy && jkx::SiegeJK3MP( ) ? player.spawnArgs.GetInt( "siege_class_index", "-1" ) : -1;
+	const jkx::stationLimit_t limit =
+		jkx::StationLimitMP( shield, siegeClass, player.inventory.maxHealth, player.inventory.maxarmor );
+	if ( limit.denied ) {
+		PlayCue( "snd_station_empty" );
+		return;
+	}
 	if ( jkx::StationReady( now, next ) ) {
 		BeginLoop( );
 		// Academy's generic floor unit leaves the ordinary 100 ms setTime
@@ -320,7 +328,7 @@ void jkxFloorStation::UseArena( idPlayer &player ) {
 			}
 		} else {
 			int		 &reserve = shield ? player.inventory.armor : player.health;
-			const int deficit = player.inventory.maxHealth - reserve;
+			const int deficit = limit.maximum - reserve;
 			if ( deficit > 0 ) {
 				reserve += jkx::StationVitalMP( charge, deficit, academy, shield, noDrain );
 				if ( shield && charge <= 0 ) {

@@ -54,6 +54,20 @@ constexpr bool StationRecharges( bool academy, bool held, int now, int next ) {
 	return !academy || ( !held && next < now );
 }
 
+struct stationLimit_t {
+	int	 maximum;
+	bool denied;
+};
+
+constexpr stationLimit_t StationLimitMP( bool shield, int siegeClass, int maxHealth, int maxArmor ) {
+	if ( !shield || siegeClass < 0 ) {
+		return { maxHealth, false };
+	}
+	// Raven's shield_power_converter_use checks a nonzero class for the
+	// early empty cue, but still applies the armor cap of class zero.
+	return { maxArmor, siegeClass != 0 && maxArmor == 0 };
+}
+
 constexpr int StationVitalMP( int &charge, int deficit, bool academy, bool shield, bool noDrain ) {
 	const int packet = StationPacket( charge, deficit, !shield && academy ? 5 : 2 );
 	// Raven disabled the count decrement in Academy's health converter.
