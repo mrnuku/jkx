@@ -2879,3 +2879,7 @@ Outcast 85f5846 Q3_Interface.cpp Q3_GetFloat and Academy d71d53e8 Q3_Interface.c
 [IsDispatchTask](../../src/tools/q3converter/Q3Icarus.cpp "IsDispatchTask") accepts direct variable writes and remote dispatches. Waiting stays on the receiver. Academy root loops outside actor patrols require an unconditional positive wait at entry. Camera shake samples both ranges at execution time and truncates duration at the native millisecond boundary. Actor callback cancellation excludes the executing thread. Existing conditions for voice, alignment, navigation, fade and actor animations remain independent of these branches.
 
 See [Byss translation evidence and pending checks](jkx-world-source-inventory.md#w8-academy-fighter-tasks).
+
+### W8 static navigation tag consumers
+
+Both SP translators route tagged origin, angle and rotation requests through [the shared static tag lookup](jkx-world-source-inventory.md#w8-script-lookup-of-navigation-tags). Camera pan and travel accept marker destinations without making the marker the active camera. Mover duration, task completion and actor movement goals retain their existing owners. Check the tagged origin translator fixture and the Pit and Yavin1b switch test at W9.

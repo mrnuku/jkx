@@ -3373,12 +3373,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				const int duration = int( seconds * 1000.0 + 0.5 );
 				idStr::snPrintf(
 					line, sizeof( line ),
-					"\tentity rotationTag%d = sys.getEntity( \"q3_ref_tag_%s\" );\n"
-					"\tif ( !rotationTag%d ) { return%s; }\n\tif ( !rotationTag%d.getFloatKey( \"ref_tag\" ) ) { "
-					"return%s; }\n"
+					"\tentity rotationTag%d = sys.jkxFindTag( \"%s\" );\n"
+					"\tif ( !rotationTag%d ) { return%s; }\n"
 					"\tif ( !owner.jkxRotateMover( rotationTag%d.getAngles() * 1000, %d.%03d ) ) { return%s; }\n%s",
 					instruction.offset, tag.Text( ), instruction.offset, taskBody ? " 0" : "", instruction.offset,
-					taskBody ? " 0" : "", instruction.offset, duration / 1000, duration % 1000, taskBody ? " 0" : "",
+					duration / 1000, duration % 1000, taskBody ? " 0" : "",
 					taskBody ? "\tsys.waitFor( owner );\n" : "" );
 			}
 		} else if ( instruction.opcode == ID_MOVE ) {
@@ -3805,18 +3804,20 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "\t\tsys.wait( 0.1 );\n\t\tif ( !owner ) { return 0; }\n"
 					   "\t\tmoved = owner.jkxTryTeleport( dest );\n\t}\n"
 					   "\treturn moved > 0;\n}\n#endif\n"
+					   "#ifndef JKX_NATIVE_FIND_TAG\n#define JKX_NATIVE_FIND_TAG\n"
+					   "scriptEvent entity jkxFindTag( string tag );\n#endif\n"
 					   "#ifndef JKX_NATIVE_TAGGED_ORIGIN\n#define JKX_NATIVE_TAGGED_ORIGIN\n"
 					   "scriptEvent void jkxSetScriptOrigin( vector origin );\n"
 					   "void jkxIcarusSetAngles( entity owner, vector angles ) {\n"
 					   "\tif ( owner == sys.getEntity( \"player1\" ) ) { owner.setViewAngles( angles ); }\n"
 					   "\telse { owner.setAngles( angles ); }\n}\n"
 					   "float jkxIcarusTagAngles( entity owner, string tag ) {\n"
-					   "\tentity marker = sys.getEntity( \"q3_ref_tag_\" + tag );\n"
-					   "\tif ( !owner || !marker || !marker.getFloatKey( \"ref_tag\" ) ) { return 0; }\n"
+					   "\tentity marker = sys.jkxFindTag( tag );\n"
+					   "\tif ( !owner || !marker ) { return 0; }\n"
 					   "\tjkxIcarusSetAngles( owner, marker.getAngles() );\n\treturn 1;\n}\n"
 					   "float jkxIcarusSetTaggedOrigin( entity owner, string tag ) {\n"
-					   "\tentity marker = sys.getEntity( \"q3_ref_tag_\" + tag );\n"
-					   "\tif ( !owner || !marker || !marker.getFloatKey( \"ref_tag\" ) ) {\n"
+					   "\tentity marker = sys.jkxFindTag( tag );\n"
+					   "\tif ( !owner || !marker ) {\n"
 					   "\t\tsys.println( \"JKX_TAGGED_ORIGIN_INVALID: \" + tag );\n"
 					   "\t\treturn 0;\n\t}\n"
 					   "\towner.jkxSetScriptOrigin( marker.getOrigin() );\n"

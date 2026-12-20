@@ -10,7 +10,18 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from convert_yavin import PROFILE, RUNTIME, native_run
 
-PLAYER_CHANNELS = """scriptEvent float playBodyAnim( string clip );
+TAG_FIXTURE = [
+    'spawn info_map_marker name title_tag_marker navgoal_half_width 16 navgoal_name title_heading '
+    'source_angles "9 67 5" origin "304 -4848 510" hide 1 solid 0',
+    'spawn func_cameraview name q3_ref_tag_fixture ref_tag 1 ignore_enemies 1 origin "296 -4848 510"',
+    "wait 4", "testMission call playerChannels::checkTags", "wait 2",
+]
+
+PLAYER_CHANNELS = """#ifndef JKX_NATIVE_FIND_TAG
+#define JKX_NATIVE_FIND_TAG
+scriptEvent entity jkxFindTag( string tag );
+#endif
+scriptEvent float playBodyAnim( string clip );
 scriptEvent float jkxSetActor( string field, float value );
 scriptEvent float jkxHoldAnim();
 scriptEvent float jkxHoldUpperAnim();
@@ -18,6 +29,20 @@ scriptEvent float jkxPlayUpperAnim( string clip );
 scriptEvent float jkxPlayLowerAnim( string clip );
 scriptEvent float jkxMatchAnimBoth( string clip );
 namespace playerChannels {
+void checkTags() {
+    entity goal = sys.jkxFindTag( "TITLE_HEADING" );
+    if ( !goal ) { return; }
+    if ( goal.getName() != "title_tag_marker" ) { return; }
+    if ( sys.vecLength( goal.getOrigin() - '304 -4848 510.125' ) > 0.001 ) { return; }
+    if ( sys.vecLength( goal.getAngles() - '9 67 5' ) > 0.01 ) { return; }
+    entity camera = sys.jkxFindTag( "fixture" );
+    if ( !camera ) { return; }
+    if ( camera.getName() != "q3_ref_tag_fixture" ) { return; }
+    // Actors are valid dynamic navigation targets, but are never TAG_Add entries.
+    entity alias = sys.jkxFindTag( "visitor" );
+    if ( alias ) { return; }
+    sys.println( "TITLE_TAG_LOOKUP_OK" );
+}
 void prepareDeparture() {
     $player1.setKey( "force_pull_level", "1" );
     $player1.setKey( "seeker_count", "3" );
@@ -244,6 +269,8 @@ void cinematicRequests() {
     if ( !sys.jkxCameraBegin( "", 90 ) ) { return; }
     if ( !sys.jkxCameraVector( 0, '304 -4848 510', 0 ) ) { return; }
     if ( !sys.jkxCameraBegin( "fixture", 90 ) ) { return; }
+    if ( !sys.jkxCameraMove( "title_heading", 0 ) ) { return; }
+    if ( !sys.jkxCameraPan( "title_heading", 0 ) ) { return; }
     if ( !sys.jkxCameraVector( 0, '304 -4848 510', 0.1 ) ) { return; }
     if ( !sys.jkxCameraVector( 1, '0 90 0', 0.1 ) ) { return; }
     sys.wait( 0.2 );
@@ -419,8 +446,8 @@ def main():
     commands += [
         "testMission call playerChannels::checkRelease", "waitMsec 400",
         "testMission call jk3::finishMovingHolds configs/academy_check.script", "waitMsec 2500",
-        'spawn func_cameraview name q3_ref_tag_fixture ref_tag 1 ignore_enemies 1 origin "296 -4848 510"',
-        "wait 4", "testMission call jk3::cinematicRequests configs/academy_check.script", "waitMsec 450",
+        *TAG_FIXTURE,
+        "testMission call jk3::cinematicRequests configs/academy_check.script", "waitMsec 450",
         "testMission call jk3::exercise configs/academy_check.script", "wait 30",
         "testMission visitor", "testMission resident", "waitMsec 12000", "testMission visitor", "testMission resident",
     ]
@@ -435,6 +462,7 @@ def main():
                      "devmap jk2/pit", "wait 150", "testMission player1", "testMission tavion",
                      "testMission call playerChannels::beginSplit configs/player_channels.script", "wait 4", "testMission player1",
                      "testMission call playerChannels::checkRelease", "waitMsec 400",
+                     *TAG_FIXTURE,
                      "selectedForcePower push", "devmap jk2/pit2", "wait 150", "testMission player1", "testMission tavion"]
     else:
         commands += ["testMission call jk3::prepareDeath configs/academy_check.script", "wait 4", "kill", "wait 3",
@@ -490,6 +518,8 @@ def main():
     if abs(end[1] - start[1]) < 32:
         raise RuntimeError("No substantial forward movement")
     exchange = scene[-1].split("Mission title jk2 map")[0]
+    if "TITLE_TAG_LOOKUP_OK" not in exchange:
+        raise RuntimeError("Academy failed to distinguish static ICARUS tags from actor navigation aliases")
     split_pose = r"testMissionAnim: name=player1 .*?legsClip=BOTH_WALK1 torsoClip=BOTH_RUN1\b"
     if "TITLE_PLAYER_LOCK_OK" not in scene[1] or "TITLE_PLAYER_SPLIT" not in scene[1] or not re.search(split_pose, scene[1]):
         raise RuntimeError("Academy script failed to lock the upper channel or play independent player clips")
@@ -529,6 +559,8 @@ def main():
             raise RuntimeError(f"Wrong Academy grants {initial} {before} {after}")
         for arena in ("pit", "pit2"):
             segment = log.split(f"Mission title jk2 map maps/jk2/{arena}\n")[-1].split("Mission title ")[0]
+            if arena == "pit" and "TITLE_TAG_LOOKUP_OK" not in segment:
+                raise RuntimeError("Outcast failed to resolve ICARUS marker angles, raised position or reference tag")
             if arena == "pit" and ("TITLE_PLAYER_SPLIT" not in segment or not re.search(split_pose, segment)
                                    or "TITLE_PLAYER_RELEASE_OK" not in segment):
                 raise RuntimeError("Outcast player failed to play and release independent channel poses")

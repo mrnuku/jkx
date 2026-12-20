@@ -7202,7 +7202,10 @@ static void TestIcarusTaggedOrigin( ) {
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( script, "jkxIcarusSetTaggedOrigin( owner, \"jan_in_trouble\" )" ) != NULL &&
-			   strstr( script, "marker.getFloatKey( \"ref_tag\" )" ) != NULL &&
+			   strstr( script, "scriptEvent entity jkxFindTag( string tag );" ) != NULL &&
+			   strstr( script, "entity marker = sys.jkxFindTag( tag );" ) != NULL &&
+			   strstr( script, "if ( !owner || !marker )" ) != NULL &&
+			   strstr( script, "marker.getFloatKey( \"ref_tag\" )" ) == NULL &&
 			   strstr( script, "owner.jkxSetScriptOrigin( marker.getOrigin() )" ) != NULL,
 		   "tagged actor placement lost the marker guard or feet-relative origin" );
 	PutFloat( bytes + selector + 8, 55.0f );
