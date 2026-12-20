@@ -3045,3 +3045,11 @@ Release compilation, fresh resolver diagnostics, BSP conversion, trigger clock a
 W1 supersedes the missing `world.portable-use` entry for both campaigns. Raven 85f5846 and d71d53e8 and OpenJK 260c59c2 agree on `g_turret.cpp`'s `pas_use` and the initial branch of `pas_think`. The placement and destruction paths in 9bc48afac left the SP clock always running. Activation now toggles bit 1, stops the clock or schedules the next think 50 ms later. A packed sentry still needs its deployment animation and 1,200 ms delay. An open one resumes tracking directly. The existing saved deadlines distinguish those cases, including START_OFF. MP keeps its independent placement, expiration and snapshot paths.
 
 Release compilation, the packed and deployed clock fixtures and fresh clangd diagnostics passed. At W9, activate a packed and an open sentry in each campaign and reload while disabled. Check ammo, deployment replay and the first tracking time separately.
+
+### Campaign use and placement
+
+W1 compares Outcast 85f5846 and Academy d71d53e SP TryUse, Q3_Interface.cpp and g_client.cpp with OpenJK 260c59c2. Both titles test a 64-unit eye trace and the current player-use gate. [CampaignUse](../../src/game/Player.cpp "idPlayer::CampaignUse") now shares that selection with lean. The use command owns activation even when Q4 retains a previous focus. Native seat boarding and coincident switches keep their existing adapters.
+
+[Script placement](../../src/game/jkx/sp/script/PropertyEvents.inl "idEntity::Event_TryTeleport") checks requested contents, including non-client solids. The generated script owns the 100 ms retry so cancellation ends the pending move. Visibility changes preserve collision except for the Outcast keypad adapter from 7636a7e78. NPC voice selection without a script and tag operands still need their respective NPC and script owners. The use trace stays partial.
+
+TestIcarusTeleport covers both campaign translators. At W9 run jkx_campaign_lean.py on both titles for blocked placement, invisible solidity, permission changes and five accepted pulses. Gameplay verification pending.

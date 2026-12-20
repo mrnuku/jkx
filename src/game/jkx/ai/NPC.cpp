@@ -3379,6 +3379,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		} else if ( idStr::Icmp( field, "SET_INVINCIBLE" ) == 0 ) {
 			spawnArgs.SetBool( "actor_invincible", enabled );
 		} else if ( idStr::Icmp( field, "SET_PLAYER_USABLE" ) == 0 ) {
+			fl.usable = enabled;
 			spawnArgs.SetBool( "actor_player_usable", enabled );
 		} else if ( idStr::Icmp( field, "SET_NO_ACROBATICS" ) == 0 ) {
 			spawnArgs.SetBool( "no_acrobatics", enabled );

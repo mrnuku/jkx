@@ -76,6 +76,7 @@ static const idEventDef EV_LoopSound( "jkxLoopSound", "s", 'd' );
 const idEventDef		EV_Objective( "jkxObjective", "sd", 'd' );
 const idEventDef		EV_SetBrushFrame( "jkxSetBrushFrame", "df", 'd' );
 static const idEventDef EV_SetScriptOrigin( "jkxSetScriptOrigin", "v" );
+static const idEventDef EV_TryTeleport( "jkxTryTeleport", "v", 'd' );
 static const idEventDef EV_AdvanceModelFrame( "<advanceModelFrame>" );
 const idEventDef		EV_SetScriptInvisible( "jkxSetInvisible", "f", 'd' );
 const idEventDef		EV_TrySolid( "jkxTrySolid", NULL, 'd' );
@@ -217,6 +218,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_Objective, idEntity::Event_Objective )
 	EVENT( EV_LoopSound, idEntity::Event_LoopSound )
 	EVENT( EV_SetScriptOrigin, idEntity::Event_SetScriptOrigin )
+	EVENT( EV_TryTeleport, idEntity::Event_TryTeleport )
 	EVENT( EV_SetBrushFrame, idEntity::Event_SetBrushFrame )
 	EVENT( EV_AdvanceModelFrame, idEntity::Event_AdvanceModelFrame )
 	EVENT( EV_SetScriptInvisible, idEntity::Event_SetScriptInvisible )
@@ -725,6 +727,12 @@ void idEntity::Spawn( void ) {
 // RAVEN BEGIN
 // bdube: usable
 	fl.usable = spawnArgs.GetBool ( "usable", "0" );
+	// Converted brush-model console digits use a direct aim receiver and
+	// predate the generic "usable" key. SET_PLAYER_USABLE can still revoke it.
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2 && spawnArgs.GetBool( "aim_use" ) &&
+		 !spawnArgs.FindKey( "usable" ) ) {
+		fl.usable = true;
+	}
 // RAVEN END
 
 	fl.neverDormant = spawnArgs.GetBool( "neverDormant", "0" );

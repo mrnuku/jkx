@@ -1995,7 +1995,8 @@ static bool FormatCameraGroupSet( const icarusView_t &script, const icarusInstru
 static bool FormatSpatialSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							  char ( &line )[ 384 ], bool taskBody ) {
 	icarusMember_t operand;
-	const bool	   origin = field && AsciiEqual( field, "set_origin" );
+	const bool	   teleport = field && AsciiEqual( field, "set_teleport_dest" );
+	const bool	   origin	= teleport || ( field && AsciiEqual( field, "set_origin" ) );
 	if ( !field || ( !origin && !AsciiEqual( field, "set_angles" ) ) ||
 		 !script.ReadMember( instruction, 1, operand ) ) {
 		return false;
@@ -2040,7 +2041,10 @@ static bool FormatSpatialSet( const icarusView_t &script, const icarusInstructio
 			return false;
 		}
 	}
-	if ( origin ) {
+	if ( teleport ) {
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !jkxIcarusTeleport( owner, '%.6f %.6f %.6f' ) ) { return%s; }\n",
+						 components[ 0 ], components[ 1 ], components[ 2 ], taskBody ? " 0" : "" );
+	} else if ( origin ) {
 		idStr::snPrintf( line, sizeof( line ), "\towner.jkxSetScriptOrigin( '%.6f %.6f %.6f' );\n", components[ 0 ],
 						 components[ 1 ], components[ 2 ] );
 	} else {
@@ -3577,6 +3581,14 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxSetActor( string field, float value );\n"
 					   "scriptEvent float setNamedLeader( string target );\n"
 					   "scriptEvent float jkxGetArmor();\n#endif\n"
+					   "#ifndef JKX_NATIVE_TELEPORT\n#define JKX_NATIVE_TELEPORT\n"
+					   "scriptEvent float jkxTryTeleport( vector dest );\n"
+					   "float jkxIcarusTeleport( entity owner, vector dest ) {\n"
+					   "\tfloat moved = owner.jkxTryTeleport( dest );\n"
+					   "\twhile ( moved == 0 ) {\n"
+					   "\t\tsys.wait( 0.1 );\n\t\tif ( !owner ) { return 0; }\n"
+					   "\t\tmoved = owner.jkxTryTeleport( dest );\n\t}\n"
+					   "\treturn moved > 0;\n}\n#endif\n"
 					   "#ifndef JKX_NATIVE_TAGGED_ORIGIN\n#define JKX_NATIVE_TAGGED_ORIGIN\n"
 					   "scriptEvent void jkxSetScriptOrigin( vector origin );\n"
 					   "void jkxIcarusSetAngles( entity owner, vector angles ) {\n"

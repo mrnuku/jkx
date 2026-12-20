@@ -8,7 +8,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
 
-SCRIPT = """void leanOrigin() {
+SCRIPT = """scriptEvent float jkxSetActor( string field, float value );
+scriptEvent float jkxSetBrushVisible( float visible );
+scriptEvent float jkxTryTeleport( vector dest );
+void leanOrigin() {
     $player1.setOrigin('ORIGIN');
     $player1.setViewAngles('0 90 0');
     $player1.setLinearVelocity('0 0 0');
@@ -28,6 +31,25 @@ void leanSample() {
     sys.println("LEAN_STATE " + $player1.getFloatKey("leanofs") + " " +
                 $player1.getFloatKey("leanStopDebounceTime") + " " +
                 $player1.getFloatKey("leanDodgeUntil") + " " + $player1.getFloatKey("useTime"));
+}
+void gateSwitch() {
+    entity button = sys.getEntity("lean_button");
+    entity blocker = sys.getEntity("lean_blocker");
+    vector source = button.getOrigin();
+    vector dest = blocker.getOrigin();
+    if (!blocker.jkxSetBrushVisible(0) || !blocker.isHidden()) { return; }
+    if (button.jkxTryTeleport(dest) != 0 || button.getOrigin() != source) { return; }
+    if (!blocker.jkxSetBrushVisible(1) || blocker.isHidden()) { return; }
+    blocker.setOrigin(dest + '0 100 0');
+    if (button.jkxTryTeleport(dest) != 1 || button.getOrigin() != dest) { return; }
+    if (button.jkxTryTeleport(source) != 1 || button.getOrigin() != source) { return; }
+    if (!button.jkxSetActor("SET_PLAYER_USABLE", 0)) { return; }
+    sys.println("LEAN_GATE_DISABLED");
+}
+void unlockSwitch() {
+    entity button = sys.getEntity("lean_button");
+    if (button.getFloatKey("use_ready_at") || !button.jkxSetActor("SET_PLAYER_USABLE", 1)) { return; }
+    sys.println("LEAN_GATE_ENABLED");
 }
 void watchSwitch() {
     entity button = sys.getEntity("lean_button");
@@ -103,7 +125,11 @@ def run(q4, title):
     # A one-millisecond target cooldown makes the command cadence observable.
     commands += [f'spawn func_static solid 1 name lean_button angle 0 origin "{x} {y + 48} {z + 50}" '
                  'mins "-14 -3 -48" maxs "14 3 48" usable 1 aim_use 1 player_use_brush 1 use_cooldown_ms 1',
-                 "waitMsec 550", "testMission lean_button", "testMission call watchSwitch",
+                 f'spawn func_static solid 1 name lean_blocker angle 0 origin "{x - 64} {y + 48} {z + 50}" '
+                 'mins "-14 -3 -48" maxs "14 3 48"',
+                 "waitMsec 550", "testMission lean_button", "testMission call gateSwitch", "waitMsec 100",
+                 "openq4_testInput 600 use", "waitMsec 1100", "testMission call unlockSwitch",
+                 "waitMsec 300", "testMission call watchSwitch",
                  "openq4_testInput 1150 use", "waitMsec 1800", "quit"]
     config.mkdir(parents=True, exist_ok=True)
     with setup.open("x", encoding="ascii") as output:
@@ -115,7 +141,7 @@ def run(q4, title):
             (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
             log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True), PROFILE,
                              ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                             240, visible=True)
+                             240, visible=True, render_api="vulkan")
         finally:
             cfg.unlink()
     finally:
@@ -163,6 +189,8 @@ def run(q4, title):
         for case in ("interrupted", "recovered"):
             if any(states[case]) or any("DODGE" in clip for clip in poses[case]):
                 raise AssertionError((case, poses[case], states[case]))
+    if "LEAN_GATE_DISABLED" not in log or "LEAN_GATE_ENABLED" not in log:
+        raise AssertionError((title, "scripted visibility, occupancy or player-use gate"))
     events = [int(float(stamp)) for stamp in re.findall(r"LEAN_SWITCH ([.\d]+)", log)]
     print(title, "switch", events)
     if len(events) != 5 or any(not 250 <= right - left <= 285 for left, right in zip(events, events[1:])):

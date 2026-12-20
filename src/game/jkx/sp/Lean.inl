@@ -7,20 +7,6 @@ static bool LeanThirdPerson( const idDict &args ) {
 		   !args.GetBool( "disruptor_zoom" );
 }
 
-static bool LeanUseTarget( idPlayer *player ) {
-	trace_t		 trace;
-	const idVec3 start = player->GetEyePosition( );
-	const idVec3 end   = start + player->viewAngles.ToForward( ) * 64.0f;
-	gameLocal.TracePoint( player, trace, start, end, MASK_SHOT_BOUNDINGBOX, player );
-	idEntity *hit = trace.fraction < 1.0f ? gameLocal.entities[ trace.c.entityNum ] : NULL;
-	return AimUseControl( player, hit, trace, start, end ) != NULL ||
-		   ( hit && ( hit->spawnArgs.GetBool( "floor_station" ) ||
-					  ( hit->IsType( idAI::Type ) && hit->health > 0 && !hit->IsHidden( ) &&
-						hit->spawnArgs.GetBool( "actor_player_usable" ) &&
-						( hit->spawnArgs.GetBool( "actor_native_use" ) ||
-						  hit->spawnArgs.GetString( "actor_use_function" )[ 0 ] != '\0' ) ) ) );
-}
-
 void idPlayer::UpdateLean( ) {
 	const int  now		= gameLocal.time;
 	const int  previous = spawnArgs.GetInt( "leanofs" );
@@ -75,7 +61,7 @@ void idPlayer::UpdateLean( ) {
 			( focusType == FOCUS_VEHICLE || focusType == FOCUS_USABLE_VEHICLE || focusType == FOCUS_USABLE );
 		if ( !hold.upper && !hold.lower && !legsAnim.Disabled( ) && !torsoAnim.Disabled( ) &&
 			 jkx::OkayToLeanJK3( physicsObj.HasWalkableSupport( ), dodge, busy, attack,
-								 physicsObj.GetLinearVelocity( ) != vec3_origin, focused || LeanUseTarget( this ) ) ) {
+								 physicsObj.GetLinearVelocity( ) != vec3_origin, focused || ( CampaignUseTarget( this ) != NULL ) ) ) {
 			const char *direction = jkx::LeanDirectionJK3( right, usercmd.forwardmove );
 			const bool	held	  = !idStr::Icmpn( torso, "BOTH_DODGE_HOLD_", 16 );
 			const bool	toHold	  = dodge && !held;

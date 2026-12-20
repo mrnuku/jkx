@@ -1,4 +1,11 @@
 void idEntity::Event_SetActorUnsupported( const char *field, float value ) {
+	// Q3_SetPlayerUsable applies to arbitrary receivers, including useable brushes.
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET &&
+		 !idStr::Icmp( field, "SET_PLAYER_USABLE" ) && ( value == 0 || value == 1 ) ) {
+		fl.usable = value != 0;
+		idThread::ReturnInt( 1 );
+		return;
+	}
 	gameLocal.Warning( "JKX_ACTOR_SET_REQUIRES_AI %s: '%s'", GetName( ), field );
 	idThread::ReturnInt( 0 );
 }
@@ -144,20 +151,54 @@ void idEntity::Event_SetScriptInvisible( float invisible ) {
 	idThread::ReturnInt( 1 );
 }
 
-// Q3_SetSolid and SpotWouldTelefrag2. The requesting script thread owns
-// the retry, so cancellation cannot leave behind a delayed solidification.
+// Both SP versions of SpotWouldTelefrag2 compare the mover's requested
+// contents with every overlapping entity, including non-client solids.
+static bool SpotWouldTelefrag2( idEntity &mover, const idVec3 &dest, int contents ) {
+	if ( !contents ) {
+		return false;
+	}
+	idPhysics *physics = mover.GetPhysics( );
+	const idBounds bounds = physics->GetAbsBounds( ).Translate( dest - physics->GetOrigin( ) );
+	idEntity *touching[ MAX_GENTITIES ];
+	const int count = gameLocal.EntitiesTouchingBounds( &mover, bounds, contents, touching, MAX_GENTITIES );
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *hit = touching[ i ];
+		if ( hit != &mover && ( hit->GetPhysics( )->GetContents( ) & contents ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void idEntity::Event_TryTeleport( const idVec3 &origin ) {
+	idPhysics *physics = GetPhysics( );
+	if ( !gameLocal.world || gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !physics ) {
+		idThread::ReturnInt( -1 );
+		return;
+	}
+	// Q3_SetTeleportDest uses G_SetOrigin directly. SET_ORIGIN's Academy
+	// fall-height reset and spawner pivot updates do not belong here.
+	idVec3 dest = origin;
+	if ( IsType( idActor::Type ) ) {
+		dest.z -= 24.0f;
+	}
+	if ( SpotWouldTelefrag2( *this, dest, physics->GetContents( ) ) ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	SetOrigin( dest );
+	idThread::ReturnInt( 1 );
+}
+
+// Q3_SetSolid tests the requested body contents, not the old nonsolid mask.
+// The script thread owns retries so cancellation cannot leave a delayed task.
 static int TrySolid( idEntity &owner, bool retry ) {
 	idPhysics *physics = owner.GetPhysics( );
 	if ( !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !physics ) {
 		return -1;
 	}
-	idEntity *touching[ MAX_GENTITIES ];
-	const int count =
-		gameLocal.EntitiesTouchingBounds( &owner, physics->GetAbsBounds( ), CONTENTS_BODY, touching, MAX_GENTITIES );
-	for ( int i = 0; i < count; ++i ) {
-		if ( touching[ i ] != &owner && ( touching[ i ]->GetPhysics( )->GetContents( ) & CONTENTS_BODY ) ) {
-			return 0;
-		}
+	if ( SpotWouldTelefrag2( owner, physics->GetOrigin( ), CONTENTS_BODY ) ) {
+		return 0;
 	}
 	physics->SetContents( CONTENTS_BODY );
 	const int mask	  = physics->GetClipMask( );
@@ -195,20 +236,23 @@ void idEntity::Event_MakeNonSolid( ) {
 
 void idEntity::Event_SetBrushVisible( float value ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
-		 !spawnArgs.GetBool( "shader_frames" ) || ( value != 0 && value != 1 ) ) {
+		 ( value != 0 && value != 1 ) ) {
 		gameLocal.Warning( "JKX_BRUSH_VISIBILITY_INVALID on '%s' (value %g)", GetName( ), value );
 		idThread::ReturnInt( 0 );
 		return;
 	}
-	// A hidden aim control also needs its clip restored when the script reveals it.
-	if ( spawnArgs.GetBool( "aim_use" ) ) {
+	// A converted digit starts as a hidden idStaticEntity with no clip.
+	// Retain the native paired visibility and clip for those aim controls.
+	if ( GetGameTitle( ) == jkx::GAME_JK2 && spawnArgs.GetBool( "aim_use" ) && spawnArgs.GetBool( "shader_frames" ) &&
+		 spawnArgs.GetBool( "hide" ) ) {
 		if ( value == 1 ) {
 			Show( );
 		} else {
 			Hide( );
 		}
 	} else if ( value == 1 ) {
-		// This authored command normally changes rendering only.
+		// Raven's Q3_SetFuncUsableVisible swaps overlapping animated surfaces
+		// without toggling collision, firing targets or resetting shader frames.
 		idEntity::Show( );
 	} else {
 		idEntity::Hide( );

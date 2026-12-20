@@ -9204,13 +9204,12 @@ void idPlayer::Weapon_Usable( void ) {
 	StopFiring();
 	weapon->LowerWeapon();
 
-	const idEntity *focused = focusEnt.GetEntity( );
-	if ( ( usercmd.buttons & BUTTON_ATTACK ) && !( oldButtons & BUTTON_ATTACK ) &&
-		 ( focused == NULL ||
-		   ( !UsesCampaignSeat( focused ) &&
-			 ( !IsJK2ForceWorld( ) || ( focused->spawnArgs.GetString( "security_key" )[ 0 ] == '\0' &&
-										!focused->spawnArgs.GetBool( "player_use_brush" ) ) ) ) ) ) {
-		focusEnt->ProcessEvent ( &EV_Activate, this  );
+	idEntity *focused = focusEnt.GetEntity( );
+	// Campaign controls respond to the use command alone. An attack cannot
+	// bypass a script change while the native focus cursor is fading.
+	if ( !IsJK2ForceWorld( ) && focused && !UsesCampaignSeat( focused ) && ( usercmd.buttons & BUTTON_ATTACK ) &&
+		 !( oldButtons & BUTTON_ATTACK ) ) {
+		focused->ProcessEvent( &EV_Activate, this );
 
 		ClearFocus ( );
 	}
@@ -9355,6 +9354,21 @@ void idPlayer::Weapon_GUI( void ) {
 idPlayer::UpdateWeapon
 ===============
 */
+static bool ValidUseTargetSP( idEntity *target ) {
+	if ( !target || target->IsUseInactive( ) || !target->RespondsTo( EV_Activate ) ||
+		 !idStr::Icmpn( target->spawnArgs.GetString( "classname" ), "trigger", 7 ) ) {
+		return false;
+	}
+	if ( target->IsType( idAI::Type ) ) {
+		// Native AI activation can mean acquiring an enemy. Only NPCs with a
+		// converted use callback or a dedicated handler expose Raven's USE.
+		return target->health > 0 && !target->IsHidden( ) && target->spawnArgs.GetBool( "actor_player_usable" ) &&
+			   ( target->spawnArgs.GetBool( "actor_native_use" ) ||
+				 *target->spawnArgs.GetString( "actor_use_function" ) );
+	}
+	return target->fl.usable;
+}
+
 static idEntity *AimUseControl( idPlayer *player, idEntity *hit, const trace_t &trace, const idVec3 &start,
 								const idVec3 &end ) {
 	if ( hit != NULL && !hit->IsHidden( ) && hit->spawnArgs.GetBool( "aim_use" ) ) {
@@ -9383,7 +9397,9 @@ static idEntity *AimUseControl( idPlayer *player, idEntity *hit, const trace_t &
 	for ( int i = 0; i < count; ++i ) {
 		const idClipModel *model	 = models[ i ];
 		idEntity		  *candidate = model->GetEntity( );
-		if ( candidate == NULL || candidate->IsHidden( ) || !candidate->spawnArgs.GetBool( "aim_use" ) ) {
+		if ( !candidate || candidate->IsHidden( ) ||
+			 ( !candidate->spawnArgs.GetBool( "aim_use" ) && !candidate->spawnArgs.GetBool( "player_use_brush" ) ) ||
+			 !ValidUseTargetSP( candidate ) ) {
 			continue;
 		}
 		idCollisionModel *collision = model->GetCollisionModel( );
@@ -9401,6 +9417,28 @@ static idEntity *AimUseControl( idPlayer *player, idEntity *hit, const trace_t &
 	return selected;
 }
 
+static idEntity *CampaignUseTarget( idPlayer *player ) {
+	trace_t trace;
+	// Raven's TryUse starts at eyePoint along the player's view, independently
+	// of the third-person crosshair and the longer-lived native focus cursor.
+	const idVec3 start = player->GetEyePosition( );
+	const idVec3 end   = start + player->viewAngles.ToForward( ) * 64.0f;
+	const int	 mask  = MASK_OPAQUE | MASK_SHOT_BOUNDINGBOX | CONTENTS_ITEMCLIP | CONTENTS_CORPSE;
+	gameLocal.TracePoint( player, trace, start, end, mask, player );
+	if ( trace.fraction >= 1.0f ) {
+		return NULL;
+	}
+	idEntity *hit = trace.c.entityNum < ENTITYNUM_WORLD ? gameLocal.entities[ trace.c.entityNum ] : NULL;
+	if ( hit && hit->IsType( jkxMount::Type ) && !hit->IsUseInactive( ) ) {
+		return hit;
+	}
+	idEntity *control = AimUseControl( player, hit, trace, start, end );
+	if ( control ) {
+		hit = control;
+	}
+	return ValidUseTargetSP( hit ) ? hit : NULL;
+}
+
 #include "jkx/sp/Lean.inl"
 
 bool idPlayer::CampaignUse( ) {
@@ -9413,42 +9451,24 @@ bool idPlayer::CampaignUse( ) {
 			spawnArgs.SetInt( "useTime", use.remaining );
 		}
 		if ( use.emit ) {
-			trace_t		 trace;
-			const idVec3 start = GetEyePosition( );
-			const idVec3 end   = start + viewAngles.ToForward( ) * 64.0f;
-			gameLocal.TracePoint( this, trace, start, end, MASK_SHOT_BOUNDINGBOX, this );
-			idEntity *hit = trace.fraction < 1.0f ? gameLocal.entities[ trace.c.entityNum ] : NULL;
-			idEntity *control = AimUseControl( this, hit, trace, start, end );
-			if ( control != NULL ) {
+			idEntity *target = CampaignUseTarget( this );
+			// Native mount positions also own boarding when the hull is out of
+			// reach. Keep that path separate from ordinary interactable brushes.
+			if ( !target && UsesCampaignSeat( focused ) && !focused->IsUseInactive( ) &&
+				 ( focused->IsType( jkxMount::Type ) || ValidUseTargetSP( focused ) ) &&
+				 ( focusType == FOCUS_VEHICLE || focusType == FOCUS_USABLE_VEHICLE || focusType == FOCUS_USABLE ) ) {
+				target = focused;
+			}
+			if ( !target || ( target->spawnArgs.GetBool( "floor_station" ) &&
+							  ( GuiActive( ) || privateCameraView || gameLocal.GetCamera( ) ) ) ) {
+				return false;
+			}
+			if ( !UsesCampaignSeat( target ) ) {
 				StartUsePose( );
-				control->ProcessEvent( &EV_Activate, this );
-				ClearFocus( );
-				return true;
 			}
-			if ( hit != NULL && hit->spawnArgs.GetBool( "floor_station" ) && !GuiActive( ) &&
-				 privateCameraView == NULL && gameLocal.GetCamera( ) == NULL ) {
-				StartUsePose( );
-				hit->ProcessEvent( &EV_Activate, this );
-				return true;
-			}
-			if ( hit != NULL && hit->IsType( idAI::Type ) && hit->health > 0 && !hit->IsHidden( ) &&
-				 hit->spawnArgs.GetBool( "actor_player_usable" ) &&
-				 ( hit->spawnArgs.GetBool( "actor_native_use" ) ||
-				   hit->spawnArgs.GetString( "actor_use_function" )[ 0 ] != '\0' ) ) {
-				hit->ProcessEvent( &EV_Activate, this );
-				return true;
-			}
-			if ( ( focusType == FOCUS_VEHICLE || focusType == FOCUS_USABLE_VEHICLE || focusType == FOCUS_USABLE ) &&
-				 focused != NULL &&
-				 ( UsesCampaignSeat( focused ) || focused->spawnArgs.GetString( "security_key" )[ 0 ] != '\0' ||
-				   focused->spawnArgs.GetBool( "player_use_brush" ) ) ) {
-				if ( !UsesCampaignSeat( focused ) ) {
-					StartUsePose( );
-				}
-				focused->ProcessEvent( &EV_Activate, this );
-				ClearFocus( );
-				return true;
-			}
+			target->ProcessEvent( &EV_Activate, this );
+			ClearFocus( );
+			return true;
 		}
 	}
 	return false;
