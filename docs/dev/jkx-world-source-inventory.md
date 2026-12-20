@@ -614,7 +614,7 @@ Distinguish spawn registration from runtime behavior. JK2MP frees light entities
 - new `world.damage-box` · JK2MP × 4, JK3MP × 4 · `CreateNewDamageBox`, `DmgBoxAbsorb_Die`, `DmgBoxAbsorb_Pain`, `DmgBoxUpdateSelf`. Link secondary damage boxes to their parent and forward pain and death.
 - new `world.crystal-crate` · JK2SP × 4, JK3SP × 4 · `CrystalCratePain`, `SP_misc_crystal_crate`, `spawn_ammo_crystal_trigger`, `touch_ammo_crystal_tigger`. Set crystal crate durability and activate its ammunition trigger.
 - excluded · JK2MP × 1, JK3MP × 1 · `DmgBoxHit`. DmgBoxHit immediately returns in both MP trees.
-- supporting `world.ammo-station` · JK2MP × 2, JK2SP × 8, JK3MP × 4, JK3SP × 8 · `EnergyAmmoStationSettings`, `ammo_shutdown`, `mega_ammo_use`. Handle ammo transfer cycles, shutdown and larger station variants.
+- supporting `world.ammo-station` · JK2MP × 2, JK2SP × 8, JK3MP × 3, JK3SP × 8 · `EnergyAmmoStationSettings`, `ammo_shutdown`, `mega_ammo_use`. Handle ammo transfer cycles, shutdown and larger station variants.
 - new `world.health-station` · JK2MP × 3, JK2SP × 3, JK3MP × 3, JK3SP × 3 · `EnergyHealthStationSettings`, `health_shutdown`, `health_use`. Start and stop health transfer while a player uses a station.
 - supporting `world.shield-station` · JK2MP × 3, JK2SP × 3, JK3MP × 3, JK3SP × 3 · `EnergyShieldStationSettings`, `SP_misc_model_shield_power_converter`, `SP_misc_shield_floor_unit`. Configure shield recharge capacity on converter and floor units.
 - supporting `mission.mover-tags` · JK3MP × 11 · `FirstFreeRefTag`, `TAG_GetAngles`, `ref_link`. Store named reference tags and resolve associated transforms and metadata.
@@ -4166,3 +4166,9 @@ Raven d71d53e ClientSpawn can award 600 rounds. In JKX the native player state r
 Raven d71d53e codemp/game/g_client.c and OpenJK ClientSpawn replace the normal kit before movement. A saber takes priority, otherwise the highest owned retail weapon wins. The server translates those ordinals into JKX slots, fills shared reserves once per pool and grants one or ten rockets. Only an owned nonrocket ranged weapon enables doubled capacity. The flag uses the high bit of the nine-bit detpack field (legal counts 0–20) on accepted Siege snapshots. The same reserve limit applies to predicted and authoritative spending.
 
 The native class fixture resolved a selectable weapon for all 36 active slots. Desert doubled seven, Hoth six and Korriban two. Korriban has three flagged slots, including one without an eligible gun. The Desert Merc Assault Specialist has an unsupported concussion bit. Check its firing, recoil and replicated slot during the Weapons campaign. W9 should inspect actual starting weapons, depletion across 511 and death with a different class pending.
+
+### W8 Siege double ammo stations
+
+The generic callback is now a direct reference under world.ammo-station.mp.generic. Raven d71d53e codemp/game/g_misc.c and OpenJK keep the floor packet at 5% of the normal maximum, even with EF_DOUBLE_AMMO. An eligible class can reach 600 rounds, while Siege rockets stop at ten. The wall model still adds 10% up to ordinary capacity and preserves any surplus. Both retain their respective charge and loop decisions. Class spawn clears the emplaced pool because the generic callback visits it even without an equipped gun.
+
+CheckDoubleStationJK3MP covers crossing 511, saturation, rockets, explosives, wall surplus and the emplaced debit. W9 still needs accepted snapshot and live recharge checks on regenerated Siege class data. Earlier class producer and double-cap caveats for this packet are superseded.
