@@ -4422,4 +4422,5 @@ static_assert( !jkx::KeepTeleportAngles( false, 1000000.0f ) );
 static_assert( jkx::TeleportFeet( 24 ) == 1 );
 
 #include "PushTest.inl"
+#include "OriginMarkerTest.inl"
 #include "HazardTest.inl"
