@@ -5,6 +5,7 @@
 #include "jkx/mp/Player.h"
 #include "jkx/mp/Corpse.h"
 #include "jkx/entity/LightSwitch.h"
+#include "jkx/entity/PortalSurface.h"
 #include "jkx/weapon/SaberMoveController.h"
 #include "physics/PhysicsTelemetry.h"
 // RAVEN BEGIN
@@ -1039,6 +1040,7 @@ void idGameLocal::WriteSnapshot( snapshot_t *&clientSnapshot, entityState_t *ent
 		// don't use PVSAreas for networking - PVSAreas depends on animations (and md5 bounds), which are not synchronized
 		numSourceAreas = gameRenderWorld->BoundsInAreas( pvs_bounds, sourceAreas, idEntity::MAX_PVS_AREAS );
 		pvsHandle = gameLocal.pvs.SetupCurrentPVS( sourceAreas, numSourceAreas, PVS_NORMAL );
+		jkxPortalSurface::MergeVisiblePVS( pvsHandle, instance );
 	}
 
 #if ASYNC_WRITE_TAGS
@@ -2347,6 +2349,7 @@ bool idGameLocal::ClientReadSnapshot( int clientNum, int snapshotSequence, const
 		// don't use PVSAreas for networking - PVSAreas depends on animations (and md5 bounds), which are not synchronized
 		numSourceAreas = gameRenderWorld->BoundsInAreas( spectated->GetPlayerPhysics()->GetAbsBounds(), sourceAreas, idEntity::MAX_PVS_AREAS );
 		pvsHandle = gameLocal.pvs.SetupCurrentPVS( sourceAreas, numSourceAreas, PVS_NORMAL );
+		jkxPortalSurface::MergeVisiblePVS( pvsHandle, spectated->GetInstance( ) );
 	} else {
 		gameLocal.Printf( "Client hasn't spawned self yet.\n" );
 		numSourceAreas = gameRenderWorld->BoundsInAreas( idBounds( vec3_origin ), sourceAreas, idEntity::MAX_PVS_AREAS );

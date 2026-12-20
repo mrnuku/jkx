@@ -3606,3 +3606,13 @@ Release, fresh diagnostics, four-variant RBSP emission, combat policy, saber swe
 Raven's 64-unit plane test keeps the untargeted world mirrors on duel_hangar and yavin_final. The archive scan found an orphan camera in kejim_base and no targeted pair in the shipped BSPs. The separate cairn_dock1 door material has no portal entity and uses a blended image instead of the black fade stage. That unbound overlay still needs native material handling and a door fixture.
 
 For all four variants a targeted planar portal retains its collision hull, routes only the selected shader's triangles to a dedicated model, and uses a screen-projected remoteRenderMap beneath the overlays. Multiple ambiguous bindings are rejected. The existing distance fade approximation remains. Four-way native map fixtures cover entity and model keys and mirror exclusion. Material fixtures verify unbound rejection, overlay order and both native rendering paths. These are converter checks only. Runtime selection and remote visibility require their own checks.
+
+### W8 portal cameras
+
+Raven JK2 and JK3 game/g_misc and the OpenJK branches agree on the 100 ms link delay and one-time aim. SP walks targetname order, wraps, gives a positive camera wait priority over the surface wait, and only automatically cycles unnamed surfaces with multiple owners. Manual use belongs to named SP surfaces. MP chooses once on the server and honors NOSWING. Camera angles are consumed by G_SetMovedir. JKX keeps the full native direction instead of compressing it through the Raven byte table.
+
+Q4 draws the viewer-relative projection. The visible portal list adds remote areas to the original player and snapshot visibility without recursively unfolding another portal. SP retains links and scheduled events through save, while MP sends the resolved destination on the portal entity alone. No existing player payload changed. Native remote rendering starts visibility at the transformed eye and lacks Raven's remote near clip and coincident-camera mirror fallback.
+
+The SP camera_aim source in this group belongs to misc_camera. Outcast uses its security view and player input path. Academy still lacks that security owner. Do not count portal target selection for it.
+
+Release and fresh diagnostics passed. Policy checks cover link delay, cycling, wait priority, speed retention, roll truncation and MP swing. RBSP, archive, material, saber sweep, combat policy and MP option fixtures passed. Pending W9 checks require a controlled targeted plane, SP save during cycling and a second client beyond a closed visibility boundary. No stock targeted pair was found. All four outcomes remain partial.

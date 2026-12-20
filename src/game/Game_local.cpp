@@ -10,6 +10,7 @@
 #include "../framework/BuildVersion.h"
 
 #include "jkx/ai/AlertEvents.h"
+#include "jkx/entity/PortalSurface.h"
 #include "jkx/combat/Radius.h"
 #include "jkx/vehicle/Mount.h"
 #include "jkx/weapon/SaberSweep.h"
@@ -5211,6 +5212,7 @@ void idGameLocal::UpdateClientsPVS( void ) {
 		}
 		assert( clientsPVS[ i ].i == -1 );
 		clientsPVS[ i ] = GetClientPVS( static_cast< idPlayer * >( entities[ i ] ), PVS_NORMAL );
+		jkxPortalSurface::MergeVisiblePVS( clientsPVS[ i ], entities[ i ]->GetInstance( ) );
 	}
 }
 

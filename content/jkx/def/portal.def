@@ -1,0 +1,10 @@
+entityDef portal_surface {
+	"spawnclass"	"jkxPortalSurface"
+	"noclipmodel"	"1"
+	"networkSync"	"1"
+}
+
+entityDef portal_camera {
+	"spawnclass"	"jkxPortalCamera"
+	"noclipmodel"	"1"
+}
