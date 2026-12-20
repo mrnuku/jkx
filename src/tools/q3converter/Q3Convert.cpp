@@ -10,6 +10,7 @@
 #include "Q3GametypeItem.h"
 #include "Q3Speaker.h"
 #include "Q3TargetMusic.h"
+#include "Q3Score.h"
 #include "Q3ArsenalPickups.h"
 #include "Q3Proc.h"
 #include "Q3Lights.h"
@@ -19981,202 +19982,6 @@ static void ExportJK2Cargo( const char *base ) {
 	common->Warning( "jkxQ3Convert: JK2 cargo bundle failed" );
 }
 
-struct scoreExit_t {
-	idStr		cue;
-	idStr		marker;
-	idList<int> times;
-};
-
-struct scoreTrack_t {
-	idDict				entries;
-	idList<scoreExit_t> exits;
-};
-
-static bool ScoreIdentifier( const idToken &token, idStr &name ) {
-	name = token;
-	name.ToLower( );
-	if ( name.IsEmpty( ) || name.Length( ) > 63 ) {
-		return false;
-	}
-	for ( int i = 0; i < name.Length( ); ++i ) {
-		const char ch = name[ i ];
-		if ( !( ch >= 'a' && ch <= 'z' ) && !( ch >= '0' && ch <= '9' ) && ch != '_' ) {
-			return false;
-		}
-	}
-	return true;
-}
-
-static bool ReadScoreGroup( idLexer &lexer, const char *name ) {
-	idToken key;
-	idToken value;
-	while ( lexer.ReadToken( &key ) && key != "}" && lexer.ReadToken( &value ) && value != "}" ) {
-		if ( value != "{" ) {
-			continue;
-		}
-		if ( key.Icmp( name ) == 0 ) {
-			return true;
-		}
-		if ( !lexer.SkipBracedSection( false ) ) {
-			return false;
-		}
-	}
-	return false;
-}
-
-static bool OpenScoreMetadata( idLexer &lexer, const idList<unsigned char> &bytes ) {
-	lexer.SetFlags( LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS );
-	return lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, "ext_data/dms.dat" ) !=
-		   0;
-}
-
-static bool ScoreMilliseconds( idToken &value, int &time ) {
-	if ( value.type != TT_NUMBER ) {
-		return false;
-	}
-	const double seconds = value.GetDoubleValue( );
-	if ( !( seconds >= 0 && seconds <= 600 ) ) {
-		return false;
-	}
-	time = int( seconds * 1000.0 + 0.5 );
-	return true;
-}
-
-static bool ReadScoreTimes( idLexer &lexer, idDict &times, scoreExit_t *exit ) {
-	idToken key;
-	idToken value;
-	while ( lexer.ReadToken( &key ) ) {
-		if ( key == "}" ) {
-			return !lexer.HadError( );
-		}
-		if ( !lexer.ReadToken( &value ) ) {
-			return false;
-		}
-		if ( exit != NULL && key.Icmp( "nextfile" ) == 0 ) {
-			if ( !exit->cue.IsEmpty( ) || !ScoreIdentifier( value, exit->cue ) ) {
-				return false;
-			}
-		} else if ( exit != NULL && key.Icmp( "nextmark" ) == 0 ) {
-			if ( !exit->marker.IsEmpty( ) || !ScoreIdentifier( value, exit->marker ) ) {
-				return false;
-			}
-		} else {
-			const char *prefix		 = exit != NULL ? "time" : "marker";
-			const int	prefixLength = int( strlen( prefix ) );
-			idStr		name;
-			int			milliseconds;
-			if ( !ScoreIdentifier( key, name ) || name.Icmpn( prefix, prefixLength ) != 0 ||
-				 name.Length( ) <= prefixLength || !ScoreMilliseconds( value, milliseconds ) ||
-				 times.FindKey( name ) != NULL || times.GetNumKeyVals( ) >= ( exit != NULL ? 128 : 16 ) ) {
-				return false;
-			}
-			for ( int i = prefixLength; i < name.Length( ); ++i ) {
-				if ( name[ i ] < '0' || name[ i ] > '9' ) {
-					return false;
-				}
-			}
-			times.SetInt( name, milliseconds );
-		}
-	}
-	return false;
-}
-
-static bool ReadScoreTrack( const idList<unsigned char> &bytes, const char *name, scoreTrack_t &track ) {
-	idLexer lexer;
-	if ( !OpenScoreMetadata( lexer, bytes ) || !ReadScoreGroup( lexer, "musicfiles" ) ||
-		 !ReadScoreGroup( lexer, name ) ) {
-		return false;
-	}
-	bool	haveEntries = false;
-	idToken key;
-	while ( lexer.ReadToken( &key ) ) {
-		if ( key == "}" ) {
-			return !lexer.HadError( ) && track.exits.Num( ) > 0;
-		}
-		if ( !lexer.ExpectTokenString( "{" ) ) {
-			return false;
-		}
-		if ( key.Icmp( "entry" ) == 0 ) {
-			if ( haveEntries || !ReadScoreTimes( lexer, track.entries, NULL ) ) {
-				return false;
-			}
-			haveEntries = true;
-		} else if ( key.Icmp( "exit" ) == 0 && track.exits.Num( ) < 4 ) {
-			scoreExit_t exit;
-			idDict		times;
-			if ( !ReadScoreTimes( lexer, times, &exit ) || exit.cue.IsEmpty( ) || times.GetNumKeyVals( ) == 0 ) {
-				return false;
-			}
-			for ( int i = 0; i < times.GetNumKeyVals( ); ++i ) {
-				exit.times.Append( times.GetInt( times.GetKeyVal( i )->GetKey( ) ) );
-			}
-			track.exits.Append( exit );
-		} else {
-			return false;
-		}
-	}
-	return false;
-}
-
-// Resolve levelmusic aliases before looking up the folder. Some score sets
-// share another map's tracks while retaining their own configstring name.
-static bool TargetScoreMember( assetSet_t &assets, const char *profile, idStr &member, uint64_t &work ) {
-	assetReference_t	  reference;
-	idList<unsigned char> bytes;
-	if ( !*profile || !assets.Find( "ext_data/dms.dat", reference ) || !assets.Read( reference, bytes, 64u * 1024u ) ||
-		 !bytes.Num( ) || memchr( bytes.Ptr( ), 0, bytes.Num( ) ) != NULL ) {
-		return false;
-	}
-	bytes.Append( 0 );
-	idStr map = profile;
-	for ( int depth = 0; depth < 8; ++depth ) {
-		if ( work < uint64_t( bytes.Num( ) ) ) {
-			return false;
-		}
-		work -= bytes.Num( );
-		idLexer lexer;
-		if ( !OpenScoreMetadata( lexer, bytes ) || !ReadScoreGroup( lexer, "levelmusic" ) ||
-			 !ReadScoreGroup( lexer, map ) ) {
-			return false;
-		}
-		idToken key;
-		idToken value;
-		idStr	name;
-		while ( lexer.ReadToken( &key ) && key != "}" && lexer.ReadToken( &value ) && ScoreIdentifier( value, name ) ) {
-			if ( key.Icmp( "explore" ) == 0 ) {
-				member = "music/" + map + "/" + name;
-				return true;
-			}
-			if ( key.Icmp( "uses" ) == 0 ) {
-				map = name;
-				break;
-			}
-		}
-		if ( key.Icmp( "uses" ) != 0 ) {
-			return false;
-		}
-	}
-	return false;
-}
-
-static bool ReadScoreMap( const idList<unsigned char> &bytes, const char *map, idStr ( &tracks )[ 2 ] ) {
-	idLexer lexer;
-	if ( !OpenScoreMetadata( lexer, bytes ) || !ReadScoreGroup( lexer, "levelmusic" ) ||
-		 !ReadScoreGroup( lexer, map ) ) {
-		return false;
-	}
-	idToken key;
-	idToken value;
-	while ( lexer.ReadToken( &key ) && key != "}" ) {
-		const int state = key.Icmp( "explore" ) == 0 ? 0 : key.Icmp( "action" ) == 0 ? 1 : -1;
-		if ( state < 0 || !tracks[ state ].IsEmpty( ) || !lexer.ReadToken( &value ) ||
-			 !ScoreIdentifier( value, tracks[ state ] ) ) {
-			return false;
-		}
-	}
-	return key == "}" && !lexer.HadError( ) && !tracks[ 0 ].IsEmpty( ) && !tracks[ 1 ].IsEmpty( );
-}
-
 static bool ExportScoreCue( assetSet_t &assets, const idStr &member, const idStr &cue, bool loop, idDict &durations,
 							idStr &declarations, idList<idStr> &owned, uint64_t &outputBudget, uint64_t &workBudget ) {
 	if ( durations.FindKey( cue ) != NULL ) {
@@ -20205,18 +20010,18 @@ static bool ExportScoreCue( assetSet_t &assets, const idStr &member, const idStr
 	return true;
 }
 
-static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &metadata, const char *map, bool academy,
-							const char *death, idDict &durations, idStr &declarations, idStr &defs,
-							idList<idStr> &owned, uint64_t &outputBudget, uint64_t &workBudget ) {
-	idStr		 tracks[ 2 ];
+static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &metadata, const char *map,
+							const scoreProfile_t &profile, const idStr &prefix, bool academy, const char *death,
+							idDict &durations, idStr &declarations, idStr &defs, idList<idStr> &owned,
+							uint64_t &outputBudget, uint64_t &workBudget ) {
+	const idStr *tracks = profile.tracks;
 	scoreTrack_t score[ 2 ];
-	if ( !ReadScoreMap( metadata, map, tracks ) || !ReadScoreTrack( metadata, tracks[ 0 ], score[ 0 ] ) ||
+	if ( !ReadScoreTrack( metadata, tracks[ 0 ], score[ 0 ] ) ||
 		 !ReadScoreTrack( metadata, tracks[ 1 ], score[ 1 ] ) ) {
 		common->Warning( "jkxQ3Convert: malformed or unsupported retail score metadata for %s", map );
 		return false;
 	}
-	const idStr		  prefix   = idStr( academy ? "jkx/jk3/music/" : "jkx/jk2/music/" ) + map + "/";
-	const idStr		  source   = idStr( "music/" ) + map + "/";
+	const idStr		  source   = idStr( "music/" ) + profile.folder + "/";
 	const char *const states[] = { "explore", "action" };
 	defs += va( "entityDef music_%s%s\n{\n\"death\" \"%s\"\n\"death_ms\" \"%d\"\n", academy ? "jk3_" : "", map, death,
 				durations.GetInt( death ) );
@@ -20262,6 +20067,14 @@ static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &met
 			}
 		}
 		defs += va( "\"%s_exits\" \"%d\"\n", label, count );
+	}
+	if ( !profile.boss.IsEmpty( ) ) {
+		const idStr cue	   = prefix + "boss_" + profile.bossFolder + "_" + profile.boss;
+		const idStr member = idStr( "music/" ) + profile.bossFolder + "/" + profile.boss;
+		if ( !ExportScoreCue( assets, member, cue, true, durations, declarations, owned, outputBudget, workBudget ) ) {
+			return false;
+		}
+		defs += va( "\"boss\" \"%s\"\n\"boss_ms\" \"%d\"\n", cue.c_str( ), durations.GetInt( cue ) );
 	}
 	defs += "}\n";
 	return true;
@@ -20387,16 +20200,17 @@ static void ExportCampaignScore( const char *base, bool academy ) {
 	const char *const death		   = academy ? "jkx/jk3/music/shared/death" : "jkx/jk2/music/shared/death";
 	bool success = ExportScoreCue( assets, "music/death_music", death, false, durations, declarations, owned,
 								   outputBudget, workBudget );
-	const char *const maps[]	   = { "kejim_post", "kejim_base", "yavin1" };
+	const char *const *maps			= campaignScores;
 	for ( int map = academy ? 2 : 0; success && map < ( academy ? 3 : 2 ); ++map ) {
-		success = ExportScoreMap( assets, metadata, maps[ map ], academy, death, durations, declarations, defs, owned,
-								  outputBudget, workBudget );
+		scoreProfile_t profile;
+		const idStr	   prefix = idStr( academy ? "jkx/jk3/music/" : "jkx/jk2/music/" ) + maps[ map ] + "/";
+		success = ReadScoreMap( metadata, maps[ map ], profile ) &&
+				  ExportScoreMap( assets, metadata, maps[ map ], profile, prefix, academy, death, durations,
+								  declarations, defs, owned, outputBudget, workBudget );
 	}
 	if ( success && academy ) {
-		idLexer lexer;
-		success = OpenScoreMetadata( lexer, metadata ) && ReadScoreGroup( lexer, "levelmusic" ) &&
-				  ReadScoreGroup( lexer, "yavin1b" ) && lexer.ExpectTokenString( "uses" ) &&
-				  lexer.ExpectTokenString( "yavin1" ) && lexer.ExpectTokenString( "}" );
+		scoreProfile_t alias;
+		success = ReadScoreMap( metadata, "yavin1b", alias ) && alias.folder == "yavin1";
 		if ( success ) {
 			defs += "entityDef music_jk3_yavin1b\n{\n\"inherit\" \"music_jk3_yavin1\"\n}\n";
 		}

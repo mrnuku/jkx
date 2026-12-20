@@ -79,7 +79,43 @@ static bool ExportSpeakerNoise( const entityView_t &entities, int i, assetSet_t 
 	return true;
 }
 
-static bool TargetScoreMember( assetSet_t &assets, const char *profile, idStr &member, uint64_t &work );
+struct sceneScore_t {
+	idList<unsigned char> metadata;
+	idDict				  durations;
+	idDict				  bindings;
+	idStr				  definitions;
+};
+
+static const char *const campaignScores[] = { "kejim_post", "kejim_base", "yavin1", "yavin1b" };
+
+static bool BundledScore( const idStr &name, bool academy ) {
+	const int first = academy ? 2 : 0;
+	return name == campaignScores[ first ] || name == campaignScores[ first + 1 ];
+}
+
+static bool ExportScoreCue( assetSet_t &assets, const idStr &member, const idStr &cue, bool loop, idDict &durations,
+							idStr &declarations, idList<idStr> &owned, uint64_t &outputBudget, uint64_t &workBudget );
+static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &metadata, const char *map,
+							const scoreProfile_t &profile, const idStr &prefix, bool academy, const char *death,
+							idDict &durations, idStr &declarations, idStr &defs, idList<idStr> &owned,
+							uint64_t &outputBudget, uint64_t &workBudget );
+
+static bool ResolveSceneScore( assetSet_t &assets, sceneScore_t &score, const idStr &name, scoreProfile_t &profile,
+							   uint64_t &work ) {
+	if ( score.metadata.Num( ) == 0 ) {
+		assetReference_t source;
+		if ( !assets.Find( "ext_data/dms.dat", source ) || !assets.Read( source, score.metadata, 64u * 1024u ) ) {
+			score.metadata.Clear( );
+			return false;
+		}
+		score.metadata.Append( 0 );
+	}
+	if ( work < uint64_t( score.metadata.Num( ) ) ) {
+		return false;
+	}
+	work -= score.metadata.Num( );
+	return ReadScoreMap( score.metadata, name, profile );
+}
 
 static bool FindTargetMusic( assetSet_t &assets, const char *member, assetReference_t &source ) {
 	char path[ 512 ];
@@ -95,29 +131,69 @@ static bool FindTargetMusic( assetSet_t &assets, const char *member, assetRefere
 	return assets.Find( track + ".mp3", source );
 }
 
-static bool ExportTargetMusic( const entityView_t &entities, int i, bool mp, assetSet_t &assets, const idStr &root,
-							   idDict &published, idStr &sounds, idList<mapVolumeCue_t> &cues, uint64_t &work,
-							   uint64_t &output, idList<idStr> &owned ) {
-	char music[ 512 ];
-	if ( !RunnerText( entities, i, "music", music, sizeof( music ) ) ) {
+static bool ExportTargetMusic( sceneScore_t &score, const char *stem, const entityView_t &entities, int i, bool mp,
+							   assetSet_t &assets, const idStr &root, idDict &published, idStr &sounds,
+							   idList<mapVolumeCue_t> &cues, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	char music[ 512 ] = { };
+	if ( entities.Find( i, "music" ) && !RunnerText( entities, i, "music", music, sizeof( music ) ) ) {
 		return false;
 	}
 	const targetMusicTracks_t tracks = ParseTargetMusic( music );
-	if ( !tracks.intro[ 0 ] ) {
+	const bool				  implicit = !tracks.intro[ 0 ];
+	if ( implicit && ( i || mp ) ) {
 		return true;
 	}
-	idStr					  track	 = tracks.intro;
+	idStr track = implicit ? stem : tracks.intro;
 	track.BackSlashesToSlashes( );
 	track.ToLower( );
-	const bool	dynamic = track.Icmpn( "music/", 6 ) != 0;
+	const bool dynamic = track.Icmpn( "music/", 6 ) != 0;
+	idStr	   name	   = track;
+	name.StripPath( );
+	const bool academy = outputNamespace.academy;
+	const bool bundled = !mp && BundledScore( name, academy );
+	if ( implicit && bundled ) {
+		// The separate campaign bundle already supplies the default map profile.
+		return true;
+	}
+	idStr	   profileName	= tracks.intro;
+	const bool localProfile = dynamic && !mp && !bundled;
+	if ( localProfile ) {
+		profileName = root + "dms_" + name;
+		profileName.Replace( "/", "_" );
+		if ( !score.bindings.FindKey( name ) ) {
+			scoreProfile_t profile;
+			if ( !ResolveSceneScore( assets, score, name, profile, work ) ) {
+				if ( implicit && !HasScoreMap( score.metadata, name ) ) {
+					return true;
+				}
+				common->Warning( "jkxQ3Convert: unresolved score profile '%s' at %d", name.c_str( ), i );
+				return false;
+			}
+			const idStr prefix = root + "dms_" + profile.folder + "_";
+			const idStr death  = root + "dms_death";
+			if ( !ExportScoreCue( assets, "music/death_music", death, false, score.durations, sounds, owned, output,
+								  work ) ||
+				 !ExportScoreMap( assets, score.metadata, profileName, profile, prefix, academy, death, score.durations,
+								  sounds, score.definitions, owned, output, work ) ) {
+				return false;
+			}
+			score.bindings.Set( name, prefix + profile.tracks[ 0 ] );
+		}
+	}
 	const idStr key		= idStr( "score:" ) + music;
-	if ( !published.FindKey( key ) ) {
+	if ( localProfile ) {
+		published.Set( key, score.bindings.GetString( name ) );
+	} else if ( !published.FindKey( key ) ) {
 		idStr member = track;
-		if ( dynamic && !TargetScoreMember( assets, tracks.intro, member, work ) ) {
+		scoreProfile_t profile;
+		if ( dynamic && ( ( mp && !academy ) || !ResolveSceneScore( assets, score, name, profile, work ) ) ) {
 			common->Warning( "jkxQ3Convert: unresolved music profile '%s' at %d", music, i );
 			return true;
 		}
 		assetReference_t source;
+		if ( dynamic ) {
+			member = idStr( "music/" ) + profile.folder + "/" + profile.tracks[ 0 ];
+		}
 		if ( !FindTargetMusic( assets, member, source ) ) {
 			common->Warning( "jkxQ3Convert: missing target music '%s' at %d", music, i );
 			return true;
@@ -165,12 +241,12 @@ static bool ExportTargetMusic( const entityView_t &entities, int i, bool mp, ass
 		idStr::Copynz( cue.shader, "1", sizeof( cue.shader ) );
 		cues.Append( cue );
 	}
-	if ( binding.profile ) {
-		if ( cues.Num( ) >= 16384 ) {
+	if ( binding.profile || localProfile ) {
+		if ( cues.Num( ) >= 16384 || profileName.Length( ) >= int( sizeof( cue.shader ) ) ) {
 			return false;
 		}
 		cue.key = "music_profile";
-		idStr::Copynz( cue.shader, tracks.intro, sizeof( cue.shader ) );
+		idStr::Copynz( cue.shader, profileName, sizeof( cue.shader ) );
 		cues.Append( cue );
 	}
 	return true;
@@ -255,6 +331,7 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 	const idStr root	= idStr( outputNamespace.assets ) + "/" + stem + "_trigger_";
 	idDict		published;
 	idStr		sounds;
+	sceneScore_t	   score;
 	doorSoundLibrary_t runnerSounds;
 	bool			   runnerSoundsLoaded = false;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -282,7 +359,8 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 			}
 		}
 		if ( ( !mp || academy ) && entities.Equal( *type, "target_play_music" ) ) {
-			if ( !ExportTargetMusic( entities, i, mp, assets, root, published, sounds, cues, work, output, owned ) ) {
+			if ( !ExportTargetMusic( score, stem, entities, i, mp, assets, root, published, sounds, cues, work, output,
+									 owned ) ) {
 				return false;
 			}
 			continue;
@@ -373,11 +451,16 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 		}
 	}
 	// Append worldspawn last so existing trigger sample numbers stay stable.
-	if ( entities.Count( ) && entities.Find( 0, "music" ) &&
-		 !ExportTargetMusic( entities, 0, mp, assets, root, published, sounds, cues, work, output, owned ) ) {
+	if ( entities.Count( ) && !ExportTargetMusic( score, stem, entities, 0, mp, assets, root, published, sounds, cues,
+												  work, output, owned ) ) {
 		return false;
 	}
 	if ( ( !mp || academy ) && !ExportAmbientSounds( entities, assets, root, sounds, cues, work, output, owned ) ) {
+		return false;
+	}
+	if ( !score.definitions.IsEmpty( ) &&
+		 !PublishSceneMedia( idStr( "def/" ) + outputNamespace.assets + "_" + stem + "_score.def",
+							 score.definitions.c_str( ), score.definitions.Length( ), output, owned ) ) {
 		return false;
 	}
 	const idStr path = idStr( "sound/" ) + outputNamespace.assets + "_" + stem + "_triggers.sndshd";
