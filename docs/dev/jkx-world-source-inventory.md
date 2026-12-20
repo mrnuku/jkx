@@ -3142,3 +3142,19 @@ Academy MP g_misc.c distinguishes interval plus jitter from named activation. [E
 #### W2 follow-up in F3
 
 Both releases use gravity-model eligibility in wp_saber.cpp. JKX currently applies a generic idMoveable impulse. In F3 compare distance, mass, vertical lift and puller attribution against Outcast 85f5846 lines 6280–6378 and Academy d71d53e lines 9030–9174, including Academy's horizontal enemy checks. Verify the same prop at two masses with Push and Pull and a scripted throw. W4 owns alternate models and restoring hidden collision, W8 owns the additional translated use callbacks.
+
+### W2 limb and sentry motion
+
+Compared 85f5846 and d71d53e LimbThink and the corresponding OpenJK paths with 82770c61f. [SP RunLimb](../../src/game/jkx/entity/SeveredLimb.cpp "jkxSeveredLimb::RunLimb") separates the axis-aligned sweep from the spinning cut pose, halves hand rebounds and quarters shrapnel. A vertical rebound below 40 on a normal above 0.7 begins the one-second flattening period. The head keeps its orientation. Academy's vehicle and Rancor cut producers require their own removal cases. Verify one cut per supported producer and restoration before and after rest with saber_contact_runtime and saber_lock_restore.
+
+[Outcast MP](../../src/game/jkx/mp/ClientLimb.cpp "jkxClientLimb::RunObjectJK2") tries a missile bounce before residual support. [Academy MP](../../src/game/jkx/mp/ClientLimb.cpp "jkxClientLimb::RunExPhysJK3") uses 50 ms steps, per-part mass, gravity ramp and post-drag impulse, shared with falling actors. Native client physics still supplies the hull sweep. Other callers retain frame delta. MP cut pieces remain client effects. Server-side trigger or damage interactions require an authoritative limb owner and a two-client test of the same impact. Check W9 with both arena variants.
+
+Both MP pas_fire paths recheck support after a shot. [CheckSupportMP](../../src/game/jkx/ai/PortableSentry.cpp "jkxPortableSentry::CheckSupportMP") retains the shared pitch and roll projection and lets native physics resume after support loss. The existing snapshot carries the base transform. Verify --sentry with two clients on a slope and a moving platform. The broader object trajectory outcome remains partial pending A-series thermal, trap and pack touch ordering and F3 loose-object impulse and zero-gravity checks.
+
+### W2 object motion checkpoint
+
+Of 24 applicable W2 outcomes, 17 are implemented and seven partial. JK2SP has 4 of 5, JK2MP 4 of 6, JK3SP 4 of 6 and JK3MP 5 of 7. The previous register had one implemented, 14 partial and nine missing. All four combat.death-drops reviews remain separately scored and partial.
+
+The four partial trajectory outcomes require additional producers. W4 covers gravity prop damage and W8 the Academy bomber emitter, followed by F3 impulse checks on the same objects. For MP check weapon-owned thermal bounces, traps and charges against the shot and support order in the A campaign. The remaining three outcomes concern detached pieces. Test Academy vehicle and Rancor cleanup when those actors emit the corresponding parts. Both MP variants require a separate authoritative contact owner to reproduce server-side effects. Check the same impact on two clients and reject duplicate trigger or damage events. Keep visual debris client-local.
+
+LLVM 23.1.7 Release built the game module, client, dedicated server and native test targets. Native RBSP, combat policy, saber sweep, 12 archive tests and material fixtures passed. Python launch fixtures passed syntax checks. Fresh resolver diagnostics found no errors in the changed movement owners. The compact dashboard reflects source decisions only. W9 retains full register validation, live Vulkan sessions, persistence and replication checks.

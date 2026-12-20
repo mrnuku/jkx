@@ -65,6 +65,7 @@ public:
 protected:
 
 	void				RunPhysics			( void );
+	void RunPhysics( int stepMsec );
 
 	virtual void		UpdateBind			( int presentationTime = -1 );
 	void				UpdateSound			( void );

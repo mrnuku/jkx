@@ -1,5 +1,7 @@
 #include "../../Game_local.h"
 #include "SeveredLimb.h"
+#include "ItemMotion.h"
+#include "LimbMotion.h"
 #include "../weapon/HitLocation.h"
 #include "../OutcastRandom.h"
 #include "../weapon/SaberBlade.h"
@@ -540,12 +542,13 @@ void jkxSeveredLimb::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	physics.SetSelf( limb );
 	physics.SetClipModel( new idClipModel( idTraceModel( bounds ) ), 1.0f );
 	physics.SetOrigin( point );
-	physics.SetAxis( frame.axis );
+	// LimbThink traces an axis-aligned box while the frozen pose spins.
+	physics.SetAxis( mat3_identity );
+	physics.GetClipModel( )->SetOwner( &actor );
 	physics.SetGravity( actor.GetPhysics( )->GetGravity( ) );
 	physics.SetContents( CONTENTS_CORPSE );
 	physics.SetClipMask( MASK_SOLID );
-	physics.SetBouncyness( 0.5f );
-	physics.SetFriction( 0.6f, 0.6f, 0.6f );
+	physics.SetFriction( 0.0f, 0.0f, 0.0f );
 	limb->SetPhysics( &physics );
 	idVec3 direction = impact - frame.actorOrigin;
 	direction.Normalize( );
@@ -564,7 +567,11 @@ void jkxSeveredLimb::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	physics.SetLinearVelocity( frame.velocity + direction * speed );
 	const float pitch = jk2::RandomInteger( gameLocal.random, 2 * pitchLimit + 1 ) - pitchLimit;
 	const float yaw	  = jk2::RandomInteger( gameLocal.random, 2 * yawLimit + 1 ) - yawLimit;
-	physics.SetAngularVelocity( idVec3( 0, DEG2RAD( pitch ), DEG2RAD( yaw ) ) );
+	limb->spawnArgs.SetBool( "limbHand", location == jkx::HL_HAND_RT || location == jkx::HL_HAND_LT );
+	limb->spawnArgs.SetBool( "limbHead", location == jkx::HL_HEAD );
+	limb->spawnArgs.SetInt( "limbAngleTime", gameLocal.time );
+	limb->spawnArgs.SetAngles( "limbAngleBase", frame.axis.ToAngles( ) );
+	limb->spawnArgs.SetAngles( "limbAngleDelta", idAngles( pitch, yaw, 0 ) );
 	limb->BecomeActive( TH_THINK | TH_PHYSICS );
 	limb->UpdateVisuals( );
 	visual.hModel = bodyModel;
@@ -602,22 +609,84 @@ void jkxSeveredLimb::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 
 bool jkxSeveredLimb::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
 	origin = modelOffset;
-	axis.Identity( );
+	axis   = LimbAngles( ).ToMat3( );
 	return true;
 }
 
+idAngles jkxSeveredLimb::LimbAngles( ) const {
+	int elapsed = gameLocal.time - spawnArgs.GetInt( "limbAngleTime" );
+	if ( spawnArgs.GetBool( "limbSettled" ) ) {
+		elapsed = Min( elapsed, 1000 );
+	}
+	return spawnArgs.GetAngles( "limbAngleBase" ) + spawnArgs.GetAngles( "limbAngleDelta" ) * MS2SEC( elapsed );
+}
+
+bool jkxSeveredLimb::Collide( const trace_t &collision, const idVec3 &velocity ) {
+	if ( !limbContact ) {
+		return idAnimatedEntity::Collide( collision, velocity );
+	}
+	*limbContact = collision;
+	return true;
+}
+
+void jkxSeveredLimb::RunLimb( ) {
+	const idVec3 incoming = body.GetLinearVelocity( );
+	trace_t		 hit;
+	hit.fraction = 1.0f;
+	limbContact	 = &hit;
+	RunPhysics( );
+	limbContact = NULL;
+	if ( hit.fraction == 1.0f && !body.IsAtRest( ) ) {
+		return;
+	}
+	if ( hit.fraction < 1.0f ) {
+		const int	 elapsed  = static_cast<int>( ( gameLocal.time - gameLocal.previousTime ) * hit.fraction );
+		const idVec3 velocity = incoming + body.GetGravity( ) * MS2SEC( elapsed );
+		const idVec3 outgoing =
+			jkx::BounceItem( velocity, hit.c.normal, jkx::LimbBounceSP( spawnArgs.GetBool( "limbHand" ) ) );
+		if ( !jkx::LimbStopsSP( hit.c.normal.z, outgoing.z ) ) {
+			// Raven's ten-millisecond trajectory lead separates the bounce
+			// from the plane. Keep Q4's sweep at the contact plus one unit.
+			body.SetOrigin( hit.endpos + hit.c.normal );
+			body.SetAngularVelocity( vec3_origin );
+			body.SetLinearVelocity( outgoing );
+			return;
+		}
+		body.SetOrigin( hit.endpos );
+	}
+	body.PutToRest( );
+	// SP lays the piece flat over a second. Only the head admits any
+	// pitch and roll. This is separate from G_RunObject slope alignment.
+	const idAngles angles = LimbAngles( );
+	idAngles	   delta( 0, 0, 0 );
+	if ( !spawnArgs.GetBool( "limbHead" ) ) {
+		delta.pitch = jkx::FlatLimbAngle( angles.pitch ) - angles.pitch;
+		delta.roll	= jkx::FlatLimbAngle( angles.roll ) - angles.roll;
+		delta.Normalize180( );
+	}
+	spawnArgs.SetAngles( "limbAngleBase", angles );
+	spawnArgs.SetAngles( "limbAngleDelta", delta );
+	spawnArgs.SetInt( "limbAngleTime", gameLocal.time );
+	spawnArgs.SetBool( "limbSettled", true );
+}
+
 void jkxSeveredLimb::Think( ) {
-	idAnimatedEntity::Think( );
+	if ( !spawnArgs.GetBool( "limbSettled" ) ) {
+		RunLimb( );
+	} else if ( !body.IsAtRest( ) ) {
+		body.PutToRest( );
+	}
+	UpdateVisuals( );
+	UpdateAnimation( );
+	Present( );
 	idEntityPtr<idEntity> enemy;
 	if ( enemy.SetSpawnId( spawnArgs.GetInt( "limbEnemy" ) ) && enemy.GetEntity( ) ) {
 		// Alert nearby allies to the sight of a piece of their friend.
 		jkx::AddAlertEvent( *enemy.GetEntity( ), body.GetOrigin( ), 384, jkx::alertLevel_t::DISCOVERED,
 							jkx::alertType_t::SIGHT );
 	}
-	// Raven SP LimbThink lets the part finish settling before starting the
-	// removal delay. Here the rigid body owns that transition.
-	if ( body.IsAtRest( ) ) {
-		PostEventMS( &EV_Remove, 5000 + gameLocal.random.RandomInt( 10001 ) );
+	if ( spawnArgs.GetBool( "limbSettled" ) && gameLocal.time > spawnArgs.GetInt( "limbAngleTime" ) + 1000 ) {
+		PostEventMS( &EV_Remove, 5000 + jk2::RandomInteger( gameLocal.random, 10001 ) );
 		BecomeInactive( TH_THINK );
 	}
 }

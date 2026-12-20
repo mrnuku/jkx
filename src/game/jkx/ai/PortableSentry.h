@@ -29,6 +29,7 @@ public:
 private:
 	void Event_Activate( idEntity *activator );
 	void ApplyAim( );
+	void CheckSupportMP( );
 	void ThinkMP( );
 	void RemoveMP( bool explode );
 	idPhysics_RigidBody body;

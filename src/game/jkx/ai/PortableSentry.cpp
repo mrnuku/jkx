@@ -2,6 +2,7 @@
 #include "PortableSentry.h"
 #include "SentryClock.h"
 #include "../entity/ObjectDeath.h"
+#include "../entity/ObjectMotion.h"
 #include "../../Projectile.h"
 #include "../mp/Player.h"
 
@@ -100,7 +101,7 @@ void jkxPortableSentry::Spawn( ) {
 		body.SetClipModel( new idClipModel( idTraceModel( bounds ) ), 1.0f );
 		body.SetOrigin( GetPhysics( )->GetOrigin( ) );
 		body.SetGravity( gameLocal.GetGravity( ) );
-		body.SetClipMask( MASK_PLAYERSOLID );
+		body.SetClipMask( MASK_SOLID );
 		body.SetContents( CONTENTS_SOLID );
 		SetPhysics( &body );
 		body.Activate( );
@@ -334,6 +335,36 @@ void jkxPortableSentry::Killed( idEntity *inflictor, idEntity *attacker, int dam
 	jkx::ObjectDie( *this, attacker );
 }
 
+void jkxPortableSentry::CheckSupportMP( ) {
+	// Raven's pas_fire runs G_RunObject after launching a shot. The initial
+	// SP_PAS call has zero elapsed time. Leave moving bodies to native physics.
+	if ( !body.IsAtRest( ) || gameLocal.time <= gameLocal.previousTime ) {
+		return;
+	}
+	const float elapsed = MS2SEC( gameLocal.time - gameLocal.previousTime );
+	trace_t		trace;
+	body.ClipTranslation( trace, body.GetGravity( ) * ( 0.5f * elapsed * elapsed ), NULL );
+	if ( trace.fraction == 1.0f || trace.c.normal.z < 0.7f || body.GetGravity( ).z >= 0.0f ) {
+		body.Activate( );
+		return;
+	}
+
+	// Stop on supporting ground so prediction cannot carry the sentry
+	// through it. The rigid-body snapshot carries the base tilt separately
+	// from the turret's tracking joints.
+	const idAngles angles = jkx::PitchRollForSlope( trace.c.normal, body.GetAxis( ).ToAngles( ) );
+	if ( trace.fraction > 0.0f ) {
+		body.SetOrigin( trace.endpos );
+	}
+	body.SetAxis( angles.ToMat3( ) );
+	body.PutToRest( );
+	UpdateVisuals( );
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_SENTRY_SUPPORT spawn=%d time=%d normal=%s angles=%s\n", gameLocal.GetSpawnId( this ),
+						  gameLocal.time, trace.c.normal.ToString( 3 ), angles.ToString( 2 ) );
+	}
+}
+
 void jkxPortableSentry::ThinkMP( ) {
 	idActor *player = owner.GetEntity( );
 	if ( !player || player->team != ownerTeam || player->GetInstance( ) != GetInstance( ) ||
@@ -385,6 +416,7 @@ void jkxPortableSentry::ThinkMP( ) {
 				--count;
 				if ( count > 0 ) {
 					Fire( muzzle + direction * 16.0f, direction );
+					CheckSupportMP( );
 					attackDebounce = now + 200;
 				}
 			}
