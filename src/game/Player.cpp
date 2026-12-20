@@ -15629,6 +15629,8 @@ void idPlayer::Kill( bool delayRespawn, bool nodamage ) {
 		godmode = false;
 		undying = false;
 		health	= 0;
+		// Cmd_Kill_f goes straight to player_die without a damage trace.
+		jkx::TossClientItems( *this, this, jkx::HL_NONE, "damage_suicide" );
 		Killed( this, this, 100000, vec3_origin, INVALID_JOINT );
 		return;
 	}
@@ -15903,6 +15905,12 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 			StopEffect( "fx_ctf_strogg_flag_world" );
 		} else if ( PowerUpActive( POWERUP_CTF_ONEFLAG ) ) {
 			RemoveClientModel( "mp_ctf_one_flag" );
+		}
+
+		if ( arenaDrops && IsFlagCarrier( ) ) {
+			const idDecl *cause	  = declManager->DeclByIndex( DECL_ENTITYDEF, lastDamageDef, false );
+			const bool	  suicide = !isTelefragged && cause && !idStr::Icmp( cause->GetName( ), "damage_suicide" );
+			static_cast<jkxMultiplayerPlayer *>( this )->ReturnCarriedFlag( suicide, noDrop );
 		}
 
 		if( PowerUpActive( POWERUP_CTF_STROGGFLAG ) || PowerUpActive( POWERUP_CTF_MARINEFLAG ) || PowerUpActive( POWERUP_CTF_ONEFLAG ) ) {

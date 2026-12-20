@@ -776,3 +776,9 @@ Both MP releases consider the pending weapon while lowering the pistol. Reserve 
 The server copies each outgoing body once before resetting the player. Eight native slots per arena retain a separate physics body and replicate the pose, skin, tint and limb state. The original disabled GibEntity path remains disabled. Body damage clamps at -39, with disintegration allowed on a queued body or after the player grace period. Outcast sinks after 45 seconds. Academy fades after 30 seconds and unlinks 18 seconds later. Matching clients need the new body entity definition and event. Alignment-specific effects and hilt attachments remain presentation dependencies.
 
 The previous body-drag entry predates `4d8949d5a` and `3c29b34aa`. Resolverator traced UpdateAnimationControllers into the Academy grab owner. Both saved references must agree. On a dead AF target G_BodyDragUpdate pulls horizontally above 12 units and releases above 64. The Q4 forearm constraint supplies the wrist goal. This is a reconciliation of existing code.
+
+### Death drop entry points
+
+Both campaign kill commands and ICARUS kills bypass the usual lethal damage trace. They now sample equipment before replacing the pose. A second script kill on a dead actor exits before the transfer. The explicit suicide cooldown remains in force.
+
+Both MP player_die paths (Outcast 85f5846 game/g_combat.c lines 1470–1504 and Academy d71d53e8 codemp/game/g_combat.c lines 2624–2662) distinguish explicit suicide from ordinary self damage. For CTF the server resets the carried enemy flag before native drop handling on suicide, a falling death or no-drop. Other deaths retain ordinary flag loss. Qualification uses duplicate scripted kills and a primed thermal in both campaigns, the native death policy fixture and a four-client CTF match.
