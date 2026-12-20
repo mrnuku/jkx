@@ -1,0 +1,23 @@
+entityDef laser_arm {
+	"spawnclass" "jkxLaserArm"
+	"editor_mins" "-8 -8 -8"
+	"editor_maxs" "8 8 8"
+	"noclipmodel" "1"
+}
+
+entityDef laser_arm_segment {
+	"spawnclass" "idStaticEntity"
+	"noclipmodel" "1"
+}
+
+entityDef laser_arm_head {
+	"spawnclass" "idStaticEntity"
+	"mins" "-8 -8 -8"
+	"maxs" "8 8 8"
+}
+
+entityDef damage_laser_arm {
+	"damage" "1"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}

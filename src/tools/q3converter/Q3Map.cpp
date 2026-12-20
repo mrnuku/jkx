@@ -2251,6 +2251,8 @@ static bool WriteLightSwitch( mapWriter_t &out, const mapSettings_t &settings, i
 		   out.Text( "}\n" );
 }
 
+#include "Q3MachineryMap.inl"
+
 static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings,
 							   mapReport_t &report ) {
 	if ( !settings.entities ||
@@ -2272,6 +2274,15 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 	}
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *target = entities.Find( i, "classname" );
+		if ( target && !settings.multiplayerArena ) {
+			const char *machine = CampaignMachine( entities, *target );
+			if ( machine ) {
+				if ( !WriteCampaignMachine( out, settings, i, machine, aimWork ) ) {
+					return false;
+				}
+				continue;
+			}
+		}
 		if ( target && ( entities.Equal( *target, "light" ) || entities.Equal( *target, "misc_dlight" ) ) ) {
 			if ( !WriteLightSwitch( out, settings, i, entities.Equal( *target, "misc_dlight" ) ) ) {
 				return false;

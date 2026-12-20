@@ -6,6 +6,7 @@
 #include "../mp/Player.h"
 #include "../jk3mp/Deployment.h"
 #include "../ai/AlertEvents.h"
+#include "../entity/IonCannon.h"
 
 static constexpr float TRIPWIRE_EMITTER_OFFSET = 6.6f;
 
@@ -153,6 +154,11 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 	idEntity *hit = collision.c.entityNum >= 0 && collision.c.entityNum < ENTITYNUM_MAX_NORMAL
 						? gameLocal.entities[ collision.c.entityNum ]
 						: NULL;
+	// G_MissileImpact checks the ion shield before EF_MISSILE_STICK.
+	if ( state == LAUNCHED && hit && hit->IsType( jkxIonCannon::Type ) &&
+		 static_cast<jkxIonCannon *>( hit )->Shielded( ) ) {
+		return idProjectile::Collide( collision, velocity, hitTeleporter );
+	}
 	// Raven charge_stick leaves a pack in flight on contact with a player.
 	// Let the particle physics handle deflection without firing direct damage.
 	if ( state == LAUNCHED && gameLocal.isMultiplayer && spawnArgs.GetInt( "deploy" ) == 2 && hit &&

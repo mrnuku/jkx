@@ -801,3 +801,7 @@ Rechecked all four TossClientItems paths against 82770c61f. [Launch and reclaim]
 ### W6 Academy MP object retirement
 
 The no-wreck turbo branch of codemp/game/g_turret_G2.c calls ObjectDie. The server delivers the attacker to targets and checks entity identity before removal. Neither turret exercises ExplodeDeath. See [arena turrets](jkx-world-source-inventory.md#w6-arena-turrets) for respawn and live checks.
+
+### W8 campaign cannon contacts
+
+The campaign ion shield returns from projectile collision before ordinary impact damage and accuracy credit. The DEMP2 exception reaches normal contact evaluation. Both MP variants have no cannon spawn dispatch. Recheck ordinary hit credit and reflected versus absorbed shots at W9. See [campaign machinery](jkx-world-source-inventory.md#w8-campaign-machinery).

@@ -97,7 +97,10 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname misc_dlight targetname movingLamp ownername cargoLift origin \"20 30 40\" spawnflags 1 count 34 "
 		"bounceCount 10 style 54 switch_style 6 }\n"
 		"{ classname light origin \"125 220 310\" style 12 light 600 }\n"
-		"{ classname light origin \"130 225 330\" style 12 light 300 }\n";
+		"{ classname light origin \"130 225 330\" style 12 light 300 }\n"
+		"{ classname misc_laser_arm origin \"10 20 30\" count 3 dmg 12 }\n"
+		"{ classname misc_ion_cannon origin \"14 15 16\" target2 electric wait 5150 spawnflags 260 }\n"
+		"{ classname misc_model_welder origin \"5 6 7\" angle 90 script_targetname weld }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -122,7 +125,9 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		memcpy( secret.targetName, "cache", sizeof( "cache" ) );
 		memcpy( secret.triggerSound, "sound/secret", sizeof( "sound/secret" ) );
 		mapSettings_t settings;
-		settings.entities		  = &entities;
+		settings.assetNamespace	   = academy ? "jk3" : "jk2";
+		settings.campaignModelStem = "fixture";
+		settings.entities		   = &entities;
 		settings.multiplayerArena = mp;
 		settings.academyScene	  = academy;
 		settings.jk2Campaign	  = !mp && !academy;
@@ -167,6 +172,19 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		output.bytes.Append( 0 );
 		const char *map		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		TestLightSwitches( map, academy, mp );
+		const char *arm	   = strstr( map, "\"classname\" \"laser_arm\"" );
+		const char *ion	   = strstr( map, "\"classname\" \"ion_cannon\"" );
+		const char *welder = strstr( map, "\"classname\" \"welder\"" );
+		Check( mp ? !arm && !ion && !welder
+				  : arm && ion && welder && SwitchKey( arm, "\"dmg\" \"12\"" ) &&
+						SwitchKey( ion, "\"source_target2\" \"electric\"" ) && SwitchKey( ion, "\"wait\" \"5150\"" ) &&
+						SwitchKey( ion, "\"not_easy\" \"1\"" ) &&
+						SwitchKey( ion, academy ? "\"def_turret\" \"jk3_fixture_ion_cannon_binding\""
+												: "\"def_turret\" \"jk2_fixture_ion_cannon_binding\"" ) &&
+						SwitchKey( welder, "\"source_script_targetname\" \"weld\"" ) &&
+						SwitchKey( welder, academy ? "\"def_welder\" \"jk3_fixture_welder_binding\""
+												   : "\"def_welder\" \"jk2_fixture_welder_binding\"" ),
+			   "campaign machinery routing and bindings" );
 		const char *driver = strstr( map, "\"name\" \"q3_style_12\"" );
 		const char *lamp   = strstr( map, "\"q3_light_base\" \"2 2 2\"" );
 		Check( driver && !strstr( driver + 1, "\"name\" \"q3_style_12\"" ) && lamp &&

@@ -2031,3 +2031,7 @@ See [campaign operators](jkx-world-source-inventory.md#w6-campaign-operators) an
 ### W6 arena operator weapons
 
 The mounted MP chair alternates barrels on a 100 ms server deadline. Damage starts the warning before detonation and eligible guns use the authored respawn delay. The Academy Siege E-Web independently tracks health on packing and removes the held item on destruction. See [arena control and pending checks](jkx-world-source-inventory.md#w6-arena-operators).
+
+### W8 campaign cannon contacts
+
+A launched charge contacting a shielded campaign cannon delegates to the projectile collision path before the stick decision. The shield reflects explosive as well as light missiles and skips the ordinary reflection count limit. DEMP2 still starts a shield flash but passes the bounce gate. The original mine, detpack, sentry and force-field decisions remain in force for other contacts. Check reflection versus attachment and bolt trail restart in the W9 batch. See [campaign machinery](jkx-world-source-inventory.md#w8-campaign-machinery).

@@ -16505,7 +16505,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 							const char *entityModeShader = NULL, int attachmentCount = 1, bool rigidModel = false,
 							idVec3 *weaponMuzzle = NULL, bool anatomicalHumanoid = false, bool libraryOnly = false,
 							bool refreshMesh = false, bool markersOnly = false, bool contactTag = false,
-							bool portrait = false ) {
+							bool portrait = false, float importScale = 1.0f ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "jkxQ3Convert: invalid skeletal output stem" );
 		return;
@@ -16535,7 +16535,8 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	glaView_t skeleton;
 	glmView_t mesh;
 	const bool validSkeleton =
-		useDefault ? skeleton.OpenDefault( ) : skeleton.Open( skeletonBytes.Ptr( ), skeletonBytes.Num( ) );
+		useDefault ? skeleton.OpenDefault( )
+				   : skeleton.Open( skeletonBytes.Ptr( ), skeletonBytes.Num( ), bspSettings_t( ), importScale );
 	if ( !validSkeleton || !mesh.Open( meshBytes.Ptr( ), meshBytes.Num( ), skeleton ) ) {
 		common->Warning( "jkxQ3Convert: invalid GLM mesh or mismatched GLM/GLA skeleton" );
 		return;
