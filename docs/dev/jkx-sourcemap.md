@@ -108,14 +108,14 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 3,406 indexed functions under `src/game/jkx/`, 1,425 have an owner or block link. Reverse triage covers 1,633 functions, including 1,397 without those links. 584 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 3,410 indexed functions under `src/game/jkx/`, 1,429 have an owner or block link. Reverse triage covers 1,633 functions, including 1,397 without those links. 584 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 827 | 565 | 342 | 93 | 0 | 193 | 0 |
-| JK2MP | 519 | 244 | 118 | 13 | 0 | 74 | 0 |
-| JK3SP | 949 | 752 | 354 | 91 | 0 | 227 | 0 |
-| JK3MP | 630 | 289 | 125 | 17 | 0 | 90 | 0 |
+| JK2MP | 520 | 244 | 118 | 13 | 0 | 74 | 0 |
+| JK3SP | 952 | 752 | 354 | 91 | 0 | 227 | 0 |
+| JK3MP | 631 | 289 | 125 | 17 | 0 | 90 | 0 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
@@ -356,7 +356,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Player | 100 | 115 | 103 | 1 | 25 | 4 | 16 | 54 | 44 | 8 | 0 | 0 |
 | Combat | 28 | 42 | 41 | 0 | 0 | 0 | 0 | 8 | 9 | 6 | 0 | 0 |
-| World | 197 | 164 | 65 | 0 | 23 | 48 | 5 | 28 | 38 | 43 | 3 | 0 |
+| World | 197 | 164 | 67 | 0 | 23 | 48 | 5 | 33 | 42 | 43 | 3 | 0 |
 | Presentation | 201 | 48 | 119 | 8 | 26 | 20 | 8 | 37 | 9 | 17 | 3 | 0 |
 | Systems | 29 | 43 | 7 | 0 | 0 | 3 | 0 | 5 | 1 | 0 | 2 | 0 |
 | Npc | 4 | 160 | 3 | 0 | 2 | 63 | 0 | 110 | 0 | 0 | 0 | 0 |
@@ -369,7 +369,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 2 | 43 | 0 | 0 | 0 | 3 | 0 | 51 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 898 | 1018 | 645 | 9 | 91 | 167 | 48 | 415 | 204 | 80 | 13 | 0 |
+| Total | 898 | 1018 | 647 | 9 | 91 | 167 | 48 | 420 | 208 | 80 | 13 | 0 |
 
 ### Sharing by variant
 
@@ -378,9 +378,9 @@ Each active target counts once per participating variant. The same-mode column c
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
 | JK2SP | 2,162 | 1,986 | 9 | 167 |
-| JK2MP | 1,616 | 1,553 | 15 | 48 |
-| JK3SP | 2,502 | 1,986 | 101 | 415 |
-| JK3MP | 1,912 | 1,553 | 155 | 204 |
+| JK2MP | 1,618 | 1,555 | 15 | 48 |
+| JK3SP | 2,507 | 1,986 | 101 | 420 |
+| JK3MP | 1,918 | 1,555 | 155 | 208 |
 
 ### Candidate overlap
 
@@ -390,19 +390,19 @@ Of 337 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 236 
 
 Of 714 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 629, some decisions in 57 and no confirmed decision in 28. These figures include decisions also used in multiplayer.
 
-Of 441 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 377, some decisions in 28 and no confirmed decision in 36. These figures include decisions also used in single-player.
+Of 442 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 377, some decisions in 29 and no confirmed decision in 36. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
 | Common | 337 | 0 |
 | SP | 714 | 0 |
-| MP | 441 | 0 |
+| MP | 442 | 0 |
 | JK2 | 3 | 0 |
 | JK3 | 32 | 0 |
 | JK2SP | 117 | 0 |
 | JK2MP | 17 | 0 |
-| JK3SP | 228 | 0 |
-| JK3MP | 106 | 0 |
+| JK3SP | 231 | 0 |
+| JK3MP | 107 | 0 |
 | Other | 61 | 0 |
 
 
@@ -410,9 +410,9 @@ Of 441 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 1928 explicit mappings · 1807 whole function · 121 partial function · 275 common · 806 specialized.
 
-10,134 indexed symbols · 114,584 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,134 indexed symbols · 114,593 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-2064 unchanged | 1524 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+2086 unchanged | 1513 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

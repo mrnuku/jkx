@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../weapon/DeployedCharge.h"
 #include "../weapon/WeaponFire.h"
+#include "MapShooter.h"
 #include "WeaponShooter.h"
 #include "WeaponShooterPolicy.h"
 
@@ -27,15 +28,33 @@ void jkxWeaponShooter::Spawn( ) {
 void jkxWeaponShooter::Save( idSaveGame *savefile ) const {
 	// Native events persist the next think, including any jitter already drawn.
 	savefile->WriteAngles( viewAngles );
+	enemy.Save( savefile );
+	savefile->WriteVec3( pos1 );
 	savefile->WriteBool( firing );
 }
 
 void jkxWeaponShooter::Restore( idRestoreGame *savefile ) {
 	savefile->ReadAngles( viewAngles );
+	enemy.Restore( savefile );
+	savefile->ReadVec3( pos1 );
 	savefile->ReadBool( firing );
 }
 
+bool jkxWeaponShooter::ArenaShooter( const idEntity *owner ) {
+	return gameLocal.isMultiplayer && owner &&
+		   jkx::ArenaShooter( jkx::GameVariant( owner->GetGameTitle( ), true ), owner->IsType( jkxMapShooter::Type ),
+							  owner->IsType( jkxWeaponShooter::Type ) );
+}
+
+bool jkxWeaponShooter::ThermalTarget( const idEntity *&entity, idVec3 &target ) const {
+	entity = enemy.GetEntity( );
+	target = entity ? entity->GetPhysics( )->GetOrigin( ) : pos1;
+	return jkx::ShooterLobTarget( gameLocal.isMultiplayer, *spawnArgs.GetString( "source_target" ) != '\0',
+								  entity != NULL, pos1 != vec3_origin );
+}
+
 void jkxWeaponShooter::Event_Aim( ) {
+	enemy				   = NULL;
 	const char *targetName = spawnArgs.GetString( "source_target" );
 	idVec3		target;
 	bool		found = spawnArgs.GetVector( "aim_origin", "0 0 0", target );
@@ -45,12 +64,14 @@ void jkxWeaponShooter::Event_Aim( ) {
 		idEntity *other = gameLocal.entities[ i ];
 		if ( other && other->GetInstance( ) == GetInstance( ) &&
 			 !idStr::Icmp( targetName, other->spawnArgs.GetString( "source_targetname" ) ) ) {
+			enemy  = other;
 			target = other->GetPhysics( )->GetOrigin( );
 			found  = true;
 			break;
 		}
 	}
 	if ( found ) {
+		pos1				= target;
 		const idVec3 origin = GetPhysics( )->GetOrigin( );
 		idVec3		 direction;
 		for ( int i = 0; i < 3; ++i ) {

@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "WeaponFire.h"
+#include "../entity/WeaponShooter.h"
 #include "../force/Powers.h"
 #include "../jk3sp/weapon/WeaponData.h"
 #include "../jk3sp/weapon/Selection.h"
@@ -326,23 +327,40 @@ void jkxWeaponFire::PrepareProjectile( idProjectile &projectile, jkx::weapon_t w
 }
 
 // WP_LobFire tests the ideal speed first, then searches slower and faster arcs.
-static void AimThermalAtEnemy( const idAI &owner, idProjectile &projectile, idVec3 &velocity ) {
-	const idEntity *enemy	= owner.GetEnemy( );
+static void AimThermalAtEnemy( const idEntity &owner, idProjectile &projectile, idVec3 &velocity ) {
+	const idEntity *enemy = NULL;
+	idVec3			target;
+	const bool		npc = owner.IsType( idAI::Type );
+	if ( npc ) {
+		enemy = static_cast<const idAI &>( owner ).GetEnemy( );
+		if ( !enemy ) {
+			return;
+		}
+		target = enemy->GetPhysics( )->GetOrigin( );
+	} else if ( !owner.IsType( jkxWeaponShooter::Type ) ||
+				!static_cast<const jkxWeaponShooter &>( owner ).ThermalTarget( enemy, target ) ) {
+		return;
+	}
 	idPhysics	   *physics = projectile.GetPhysics( );
-	if ( enemy == NULL || physics->GetClipModel( ) == NULL ) {
+	if ( physics->GetClipModel( ) == NULL ) {
 		return;
 	}
 	const idVec3 origin = physics->GetOrigin( );
-	idVec3		 target = enemy->GetPhysics( )->GetOrigin( );
-	if ( target.z <= origin.z ) {
-		idVec3 direction = target - origin;
-		direction.Normalize( );
-		target -= direction * ( gameLocal.random.RandomFloat( ) * 32.0f );
-	}
-	const float error = ( 6 - owner.spawnArgs.GetInt( "currentAim" ) ) * 2.0f;
-	for ( int axis = 0; axis < 3; ++axis ) {
-		target[ axis ] += gameLocal.random.CRandomFloat( ) * 5.0f;
-		target[ axis ] += gameLocal.random.CRandomFloat( ) * error;
+	if ( enemy ) {
+		// Throw a little short at actors below us. Raven also enters this
+		// branch for point shooters, which have a client but no NPC aim stat.
+		if ( target.z <= origin.z ) {
+			idVec3 direction = target - origin;
+			direction.Normalize( );
+			target -= direction * ( gameLocal.random.RandomFloat( ) * 32.0f );
+		}
+		const float error = ( 6 - owner.spawnArgs.GetInt( "currentAim" ) ) * 2.0f;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			target[ axis ] += gameLocal.random.CRandomFloat( ) * 5.0f;
+			if ( npc ) {
+				target[ axis ] += gameLocal.random.CRandomFloat( ) * error;
+			}
+		}
 	}
 	idVec3		direction = target - origin;
 	const float distance  = direction.Normalize( );
@@ -373,15 +391,16 @@ static void AimThermalAtEnemy( const idAI &owner, idProjectile &projectile, idVe
 			if ( trace.fraction < 1.0f ) {
 				const idEntity *hit			   = gameLocal.GetTraceEntity( trace );
 				const float		impactDistance = ( trace.endpos - target ).LengthSqr( );
-				blocked = hit != enemy && !( trace.c.normal.z > 0.7f && impactDistance < Square( 64.0f ) );
+				blocked =
+					( !enemy || hit != enemy ) && !( trace.c.normal.z > 0.7f && impactDistance < Square( 64.0f ) );
 				if ( blocked ) {
 					if ( impactDistance < bestDistance ) {
 						bestDistance = impactDistance;
 						velocity	 = launch;
 					}
 					if ( hit != NULL && hit->fl.takedamage &&
-						 !( hit->IsType( idActor::Type ) &&
-							static_cast<const idActor *>( hit )->team == owner.team ) ) {
+						 !( npc && hit->IsType( idActor::Type ) &&
+							static_cast<const idActor *>( hit )->team == static_cast<const idAI &>( owner ).team ) ) {
 						velocity = launch;
 					}
 				}
@@ -413,9 +432,7 @@ void jkxWeaponFire::FinishProjectile( idProjectile &projectile, jkx::weapon_t we
 		const idEntity *owner = projectile.GetOwner( );
 		if ( owner != NULL && owner->health > 0 ) {
 			velocity.z += 120.0f;
-			if ( owner->IsType( idAI::Type ) ) {
-				AimThermalAtEnemy( *static_cast<const idAI *>( owner ), projectile, velocity );
-			}
+			AimThermalAtEnemy( *owner, projectile, velocity );
 		}
 	} else if ( projectile.spawnArgs.GetBool( "repeater_alt" ) ) {
 		velocity.z += 40.0f;

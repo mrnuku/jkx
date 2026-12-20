@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "ThermalProjectile.h"
+#include "../entity/WeaponShooter.h"
 #include "../mp/Charge.h"
 
 static const idEventDef EV_ThermalThink( "<thermalThink>" );
@@ -11,7 +12,8 @@ END_CLASS
 void jkxThermalProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 &pushVelocity,
 								   float timeSinceFire, float power ) {
 	const bool player = GetOwner( ) && GetOwner( )->IsType( idPlayer::Type );
-	idProjectile::Launch( start, dir, pushVelocity, timeSinceFire, player ? power : power * 0.6f );
+	const bool fullDamage = player || jkxWeaponShooter::ArenaShooter( GetOwner( ) );
+	idProjectile::Launch( start, dir, pushVelocity, timeSinceFire, fullDamage ? power : power * 0.6f );
 	if ( g_debugWeapon.GetBool( ) ) {
 		gameLocal.Printf( "THERMAL_EVENT %d %d launch %d\n", gameLocal.time, gameLocal.GetSpawnId( this ),
 						  spawnArgs.GetBool( "thermal_alt" ) );
