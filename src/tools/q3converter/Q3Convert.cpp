@@ -1570,6 +1570,7 @@ struct localSoundSet_t {
 	idStr	  name;
 	idStr	  loop;
 	idStrList oneShots;
+	idStr	  bindings;
 	int		  radius		= 250;
 	int		  minimumWait	= 10;
 	int		  maximumWait	= 25;
@@ -1613,8 +1614,9 @@ static bool ReadLocalSoundSets( assetSet_t &assets, idList<localSoundSet_t> &set
 				} else {
 					const idStr directory = idStr( "sound/" ) + sample + "/";
 					while ( lexer.ReadTokenOnLine( &sample ) && sample != ";" ) {
-						if ( set->oneShots.Num( ) >= 16 ) {
-							return false;
+						if ( set->oneShots.Num( ) >= 8 ) {
+							common->Warning( "jkxQ3Convert: excess local waves on %s", set->name.c_str( ) );
+							break;
 						}
 						set->oneShots.Append( directory + sample );
 					}
@@ -1634,38 +1636,45 @@ static bool ReadLocalSoundSets( assetSet_t &assets, idList<localSoundSet_t> &set
 	return !lexer.HadError( );
 }
 
-static bool PublishLocalSound( assetSet_t &assets, const idStr &name, const idStrList &samples, bool looping,
-							   const localSoundSet_t &set, uint64_t &outputBudget, uint64_t &work, idStrList &owned ) {
-	const float gain = float( set.minimumVolume + set.maximumVolume ) / 510.0f;
-	idStr		decl = va( "%s\n{\nminDistance %.3f\nmaxDistance %d\nvolume %.3f\n", name.c_str( ),
-						   double( set.radius * 0.5f ), set.radius, looping ? 1.0 : double( gain ) );
-	if ( looping ) {
+static bool PublishLocalSound( assetSet_t &assets, const idStr &name, const idStr &sample, int slot,
+							   localSoundSet_t &set, uint64_t &outputBudget, uint64_t &work, idStrList &owned ) {
+	assetReference_t source;
+	if ( !ResolveIcarusSound( assets, sample, source ) ) {
+		// Keep the original subwave index. Removing a missing entry would increase
+		// the chance of picking every other sound in AS_PlayLocalSet.
+		common->Warning( "jkxQ3Convert: unresolved local sound set '%s' slot %d '%s'", set.name.c_str( ), slot,
+						 sample.c_str( ) );
+		return true;
+	}
+	const idStr leaf = name + ( slot ? va( "_%d", slot ) : "_loop" );
+	const idStr path = outputNamespace.Assets( "sound" ) + leaf + ".wav";
+	if ( !ExportResolvedSound( assets, source, path, 16u * 1024u * 1024u, &outputBudget, &work ) ) {
+		common->Warning( "jkxQ3Convert: cannot export local ambient sample '%s'", sample.c_str( ) );
+		return false;
+	}
+	owned.Append( path );
+
+	// The set's own gain and radius are applied in addition to normal spatialization.
+	const idStr shader = idStr( outputNamespace.assets ) + "_" + leaf;
+	idStr		decl   = shader + "\n{\nvolume 1\n";
+	if ( !slot ) {
 		decl += "looping\n";
 	}
-	for ( int i = 0; i < samples.Num( ); ++i ) {
-		assetReference_t source;
-		const idStr		 path = va( "sound/jk2/%s_%d.wav", name.c_str( ), i );
-		if ( !ResolveIcarusSound( assets, samples[ i ], source ) ||
-			 !ExportResolvedSound( assets, source, path, 16u * 1024u * 1024u, &outputBudget, &work ) ) {
-			common->Warning( "jkxQ3Convert: cannot export local ambient sample '%s'", samples[ i ].c_str( ) );
-			return false;
-		}
-		owned.Append( path );
-		decl += path + "\n";
-	}
-	decl += "}\n";
-	const idStr path = idStr( "sound/" ) + name + ".sndshd";
-	if ( uint64_t( decl.Length( ) ) > outputBudget || fileSystem->ReadFile( path, NULL ) >= 0 ||
-		 !PublishGeneratedFile( path, decl.c_str( ), decl.Length( ) ) ) {
+	decl += path + "\n}\n";
+	const idStr declaration = idStr( "sound/" ) + shader + ".sndshd";
+	if ( uint64_t( decl.Length( ) ) > outputBudget || fileSystem->ReadFile( declaration, NULL ) >= 0 ||
+		 !PublishGeneratedFile( declaration, decl.c_str( ), decl.Length( ) ) ) {
 		return false;
 	}
 	outputBudget -= uint64_t( decl.Length( ) );
-	owned.Append( path );
+	owned.Append( declaration );
+	set.bindings += slot ? va( "\"snd_set%d\" \"%s\"\n", slot, shader.c_str( ) )
+						 : va( "\"snd_set_loop\" \"%s\"\n", shader.c_str( ) );
 	return true;
 }
 
-static bool ExportLocalAmbience( const bspView_t &bsp, assetSet_t &assets, const char *stem, idStr &entitiesText,
-								 uint64_t &outputBudget, uint64_t &work, idStrList &owned ) {
+static bool ExportLocalAmbience( const bspView_t &bsp, assetSet_t &assets, const char *stem, bool multiplayer,
+								 idStr &entitiesText, uint64_t &outputBudget, uint64_t &work, idStrList &owned ) {
 	entityView_t	 entities;
 	entitySettings_t settings;
 	settings.limits.memoryLimit		  = size_t( bsp.FileBytes( ) ) + 8u * 1024u * 1024u;
@@ -1682,7 +1691,8 @@ static bool ExportLocalAmbience( const bspView_t &bsp, assetSet_t &assets, const
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *classname = entities.Find( i, "classname" );
 		const entityString_t *soundSet	= entities.Find( i, "soundSet" );
-		if ( classname == NULL || soundSet == NULL || !entities.Equal( *classname, "target_speaker" ) ) {
+		if ( classname == NULL || soundSet == NULL || !soundSet->length ||
+			 !entities.Equal( *classname, "target_speaker" ) ) {
 			continue;
 		}
 		if ( !loadedSets ) {
@@ -1703,50 +1713,55 @@ static bool ExportLocalAmbience( const bspView_t &bsp, assetSet_t &assets, const
 			++index;
 		}
 		if ( index == sets.Num( ) ) {
-			common->Warning( "jkxQ3Convert: source speaker %d has no local sound set", i );
+			common->Warning( "jkxQ3Convert: source speaker %d has no local sound set '%.*s'", i,
+							 int( soundSet->length ), entities.StringData( *soundSet ) );
 			continue;
 		}
 		localSoundSet_t &set  = sets[ index ];
 		const idStr		 name = va( "%s_ambient_%d", stem, index );
 		if ( !set.exported ) {
-			if ( set.radius <= 0 || set.radius > 8192 || set.minimumWait < 0 || set.maximumWait < set.minimumWait ||
+			if ( set.radius < 0 || set.radius > 8192 || set.minimumWait < 0 || set.maximumWait < set.minimumWait ||
 				 set.maximumWait > 600 || set.minimumVolume < 0 || set.maximumVolume < set.minimumVolume ||
-				 set.maximumVolume > 255 ||
-				 ( set.oneShots.Num( ) && ( set.minimumWait == 0 || set.maximumVolume == 0 ) ) ) {
+				 set.maximumVolume > 255 ) {
 				common->Warning( "jkxQ3Convert: invalid local sound set '%s'", set.name.c_str( ) );
 				return false;
 			}
-			if ( !set.loop.IsEmpty( ) ) {
-				idStrList sample;
-				sample.Append( set.loop );
-				if ( !PublishLocalSound( assets, name + "_loop", sample, true, set, outputBudget, work, owned ) ) {
+			if ( !set.loop.IsEmpty( ) &&
+				 !PublishLocalSound( assets, name, set.loop, 0, set, outputBudget, work, owned ) ) {
+				return false;
+			}
+			for ( int j = 0; j < set.oneShots.Num( ); ++j ) {
+				if ( !PublishLocalSound( assets, name, set.oneShots[ j ], j + 1, set, outputBudget, work, owned ) ) {
 					return false;
 				}
 			}
-			if ( set.oneShots.Num( ) && !PublishLocalSound( assets, name + "_oneshot", set.oneShots, false, set,
-															outputBudget, work, owned ) ) {
-				return false;
-			}
 			set.exported = true;
 		}
-		for ( int part = 0; part < 2; ++part ) {
-			const bool looping = part == 0;
-			if ( looping ? set.loop.IsEmpty( ) : set.oneShots.Num( ) == 0 ) {
-				continue;
+		entitiesText +=
+			va( "{\n\"classname\" \"target_speaker\"\n\"name\" \"q3_local_ambient_%d\"\n"
+				"\"q3_source_entity\" \"%d\"\n\"source_classname\" \"target_speaker\"\n"
+				"\"origin\" \"%.9g %.9g %.9g\"\n\"speaker_set\" \"1\"\n\"set_radius\" \"%d\"\n"
+				"\"set_wait_min\" \"%d\"\n\"set_wait_max\" \"%d\"\n"
+				"\"set_volume_min\" \"%d\"\n\"set_volume_max\" \"%d\"\n\"set_count\" \"%d\"\n",
+				i, i, double( origin[ 0 ] ), double( origin[ 1 ] ), double( origin[ 2 ] ), set.radius, set.minimumWait,
+				set.maximumWait, set.minimumVolume, set.maximumVolume, set.oneShots.Num( ) );
+		if ( !multiplayer ) {
+			float flags = 0;
+			if ( !entities.Scalar( i, "spawnflags", flags, found ) || flags < 0 || flags > 2147483520.0f ) {
+				return false;
 			}
-			const char *suffix = looping ? "loop" : "oneshot";
-			entitiesText += va( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_local_ambient_%d_%s\"\n"
-								"\"q3_source_entity\" \"%d\"\n\"origin\" \"%.9g %.9g %.9g\"\n\"s_shader\" \"%s_%s\"\n"
-								"\"s_looping\" \"%d\"\n",
-								i, suffix, i, double( origin[ 0 ] ), double( origin[ 1 ] ), double( origin[ 2 ] ),
-								name.c_str( ), suffix, int( looping ) );
-			if ( !looping ) {
-				entitiesText +=
-					va( "\"wait\" \"%.1f\"\n\"random\" \"%.1f\"\n", 0.5 * ( set.maximumWait + set.minimumWait ),
-						0.5 * ( set.maximumWait - set.minimumWait ) );
+			if ( int( flags ) & 256 ) {
+				entitiesText += "\"not_easy\" \"1\"\n";
 			}
-			entitiesText += "}\n";
+			if ( int( flags ) & 512 ) {
+				entitiesText += "\"not_medium\" \"1\"\n";
+			}
+			if ( int( flags ) & 1024 ) {
+				entitiesText += "\"not_hard\" \"1\"\n";
+			}
 		}
+		entitiesText += set.bindings;
+		entitiesText += "}\n";
 		++count;
 	}
 	common->Printf( "jkxQ3Convert: exported %d local ambient source speakers\n", count );
@@ -13455,10 +13470,12 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, owned );
 		}
+		if ( success && ( emitRunners || outputNamespace.academy ) && modelIndex == 0 && !refreshMap ) {
+			success = ExportLocalAmbience( bsp, assets, stem, isArena, campaign.ambienceEntities, remainingOutput,
+										   remainingWork, owned );
+		}
 		if ( success && emitRunners ) {
 			success =
-				ExportLocalAmbience( bsp, assets, stem, campaign.ambienceEntities, remainingOutput, remainingWork,
-									 owned ) &&
 				ExportPlacedModels( retailBase, stem, assets, campaign,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, owned );
@@ -28442,7 +28459,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		uint64_t   outputBudget = 32u * 1024u * 1024u;
 		uint64_t   work			= settings.geometry.limits.maximumReferences;
 		if ( !OpenSources( args.Argv( 3 ), assets ) ||
-			 !ExportLocalAmbience( bsp, assets, stem, entitiesText, outputBudget, work, owned ) ||
+			 !ExportLocalAmbience( bsp, assets, stem, false, entitiesText, outputBudget, work, owned ) ||
 			 uint64_t( entitiesText.Length( ) ) > outputBudget ||
 			 !PublishGeneratedFile( output, entitiesText.c_str( ), entitiesText.Length( ) ) ) {
 			for ( int i = owned.Num( ) - 1; i >= 0; --i ) {

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "LocalSoundSet.h"
+
 class jkxSpeaker : public idEntity {
 public:
 	CLASS_PROTOTYPE( jkxSpeaker );
@@ -21,6 +23,14 @@ private:
 
 	void Event_Activate( idEntity *activator );
 	void PlayGlobal( );
+	void InitLocalSet( );
+	void PresentLocalSet( );
+	bool StartLocalSample( const char *key, s_channelType channel, int flags, int volume );
+	jkx::localSoundSet_t localSet;
+	idRandom			 setRandom;
+	int					 setTime	= 0;
+	int					 loopVolume = -1;
+	bool				 useSet		= false;
 	void PresentSpeaker( );
 	const idSoundShader *Noise( int index, const idEntity *actor ) const;
 	bool loopPlaying = false;

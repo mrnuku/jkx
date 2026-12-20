@@ -11,6 +11,13 @@ void jkxSpeaker::Spawn( ) {
 	if ( GetGameTitle( ) == jkx::TITLE_UNSET ) {
 		return;
 	}
+	InitLocalSet( );
+	if ( useSet ) {
+		if ( !gameLocal.isMultiplayer || gameLocal.isClient || gameLocal.isListenServer ) {
+			BecomeActive( TH_THINK );
+		}
+		return;
+	}
 	const int flags = spawnArgs.GetInt( "spawnflags" );
 	if ( !gameLocal.isClient && ( flags & 1 ) ) {
 		// Even an activator speaker starts on the map point. It is the
@@ -24,12 +31,23 @@ void jkxSpeaker::Spawn( ) {
 
 void jkxSpeaker::Save( idSaveGame *savefile ) const {
 	savefile->WriteBool( loopPlaying );
+	if ( useSet ) {
+		savefile->WriteInt( setTime );
+		savefile->WriteInt( setRandom.GetSeed( ) );
+	}
 }
 
 void jkxSpeaker::Restore( idRestoreGame *savefile ) {
 	// Native sound emitters resume with the sound world. Do not replay
 	// an already started loop or draw a new repeat deadline here.
 	savefile->ReadBool( loopPlaying );
+	InitLocalSet( );
+	if ( useSet ) {
+		int seed;
+		savefile->ReadInt( setTime );
+		savefile->ReadInt( seed );
+		setRandom.SetSeed( seed );
+	}
 }
 
 const idSoundShader *jkxSpeaker::Noise( int index, const idEntity *actor ) const {
@@ -40,8 +58,99 @@ const idSoundShader *jkxSpeaker::Noise( int index, const idEntity *actor ) const
 	return sample[ 0 ] ? declManager->FindSound( sample, false ) : NULL;
 }
 
+void jkxSpeaker::InitLocalSet( ) {
+	useSet = spawnArgs.GetBool( "speaker_set" ) && ( !gameLocal.isMultiplayer || GetGameTitle( ) == jkx::GAME_JK3 );
+	if ( !useSet ) {
+		return;
+	}
+	localSet.radius		 = spawnArgs.GetInt( "set_radius", "250" );
+	localSet.timeStart	 = idMath::ClampInt( 0, 600, spawnArgs.GetInt( "set_wait_min", "10" ) );
+	localSet.timeEnd	 = idMath::ClampInt( 0, 600, spawnArgs.GetInt( "set_wait_max", "25" ) );
+	localSet.volumeStart = idMath::ClampInt( 0, 255, spawnArgs.GetInt( "set_volume_min", "255" ) );
+	localSet.volumeEnd	 = idMath::ClampInt( 0, 255, spawnArgs.GetInt( "set_volume_max", "255" ) );
+	localSet.count		 = jkx::LocalSetCount( spawnArgs.GetInt( "set_count" ) );
+	// Each slot is already a single sample. Neither shader diversity nor
+	// ambient timing should advance the authoritative gameplay stream.
+	refSound.diversity = 0.0f;
+	setRandom.SetSeed( gameLocal.GetSpawnId( this ) );
+}
+
+namespace {
+struct ambientDraw_t {
+	idRandom &random;
+
+	int operator( )( int low, int high ) {
+		return low + jk2::RandomInteger( random, high - low + 1 );
+	}
+};
+}
+
+bool jkxSpeaker::StartLocalSample( const char *key, s_channelType channel, int flags, int volume ) {
+	const char *name = spawnArgs.GetString( key );
+	if ( !*name || volume <= 0 ) {
+		return false;
+	}
+	const idSoundShader *sample = declManager->FindSound( name, false );
+	if ( !sample ) {
+		return false;
+	}
+	if ( gameLocal.isMultiplayer ) {
+		flags |= SSF_MP_AMBIENT;
+	}
+	SetSoundVolume( volume / 255.0f );
+	const bool started = StartSoundShader( sample, channel, flags, false, NULL );
+	SetSoundVolume( 0.0f );
+	return started;
+}
+
+void jkxSpeaker::PresentLocalSet( ) {
+	idPlayer		   *listener = gameLocal.GetLocalPlayer( );
+	const renderView_t *view	 = listener ? listener->GetRenderView( ) : NULL;
+	if ( !view ||
+		 ( gameLocal.isMultiplayer ? listener->GetInstance( ) != GetInstance( ) : !gameLocal.InPlayerPVS( this ) ) ) {
+		if ( loopPlaying ) {
+			StopSound( SND_CHANNEL_AMBIENT, false );
+			loopPlaying = false;
+		}
+		return;
+	}
+	const float distance = ( view->vieworg - GetPhysics( )->GetOrigin( ) ).Length( );
+	// Academy MP passes the current client time on every call and ignores
+	// the result. Campaign speakers keep setTime across evaluations.
+	ambientDraw_t				 draw  = { setRandom };
+	const jkx::localSoundFrame_t frame = jkx::PlayLocalSet( localSet, distance, gameLocal.time,
+															gameLocal.isMultiplayer ? gameLocal.time : setTime, draw );
+	setTime							   = frame.lastTime;
+	idSoundEmitter *emitter			   = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, GetSoundEmitter( ) );
+	if ( loopPlaying && ( !emitter || !emitter->CurrentlyPlaying( SND_CHANNEL_AMBIENT ) ) ) {
+		loopPlaying = false;
+	}
+	if ( frame.loopVolume == 0 ) {
+		if ( loopPlaying ) {
+			StopSound( SND_CHANNEL_AMBIENT, false );
+			loopPlaying = false;
+		}
+	} else if ( !loopPlaying ) {
+		loopPlaying = StartLocalSample( "snd_set_loop", SND_CHANNEL_AMBIENT, SSF_LOOPING, frame.loopVolume );
+	} else if ( loopVolume != frame.loopVolume ) {
+		if ( emitter ) {
+			soundShaderParms_t parms = { };
+			parms.volume			 = frame.loopVolume / 255.0f;
+			emitter->ModifySound( SND_CHANNEL_AMBIENT, &parms );
+		}
+	}
+	loopVolume = frame.loopVolume;
+	if ( frame.wave >= 0 ) {
+		StartLocalSample( va( "snd_set%d", frame.wave + 1 ), SND_CHANNEL_ITEM, 0, frame.waveVolume );
+	}
+}
+
 void jkxSpeaker::PresentSpeaker( ) {
 	if ( !gameLocal.isNewFrame || ( gameLocal.isMultiplayer && !gameLocal.isClient && !gameLocal.isListenServer ) ) {
+		return;
+	}
+	if ( useSet ) {
+		PresentLocalSet( );
 		return;
 	}
 	const bool loop = spawnArgs.GetBool( "speaker_loop" );
@@ -90,7 +199,7 @@ bool jkxSpeaker::ClientStale( ) {
 
 void jkxSpeaker::ClientUnstale( ) {
 	idEntity::ClientUnstale( );
-	if ( spawnArgs.GetBool( "speaker_loop" ) ) {
+	if ( useSet || spawnArgs.GetBool( "speaker_loop" ) ) {
 		BecomeActive( TH_THINK );
 	}
 }
@@ -125,7 +234,7 @@ bool jkxSpeaker::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) 
 
 void jkxSpeaker::Event_Activate( idEntity *activator ) {
 	const bool mp = gameLocal.isMultiplayer;
-	if ( gameLocal.isClient || GetGameTitle( ) == jkx::TITLE_UNSET || IsUseInactive( ) ||
+	if ( useSet || gameLocal.isClient || GetGameTitle( ) == jkx::TITLE_UNSET || IsUseInactive( ) ||
 		 spawnArgs.GetBool( "use_disabled" ) ||
 		 !jkx::SpeakerReady( mp, gameLocal.time, spawnArgs.GetInt( "speaker_ready" ) ) ) {
 		return;
@@ -154,7 +263,8 @@ void jkxSpeaker::Event_Activate( idEntity *activator ) {
 			if ( playing ) {
 				owner->StopSound( SND_CHANNEL_AMBIENT, false );
 			} else {
-				owner->StartSoundShader( Noise( index, owner ), SND_CHANNEL_AMBIENT, SSF_LOOPING, false, NULL );
+				owner->StartSoundShader( Noise( index, owner == this ? NULL : owner ), SND_CHANNEL_AMBIENT, SSF_LOOPING,
+										 false, NULL );
 			}
 			if ( owner == this ) {
 				loopPlaying = !playing;
