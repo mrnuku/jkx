@@ -8793,7 +8793,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   const bool *terrainBlends = NULL, bool hasSceneSky = false,
 					   const idList<int> *bakedSurfaces = NULL, const idList<mapVolumeCue_t> *volumeCues = NULL,
 					   const idList<mapPortal_t> *portals = NULL, const idList<mapRemap_t> *remaps = NULL,
-					   const idStr *weatherMaterials = NULL ) {
+					   const idStr *weatherMedia = NULL ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( brushWorld ) {
@@ -8929,9 +8929,9 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.campaignModelStem = stem;
 	settings.volumeCues		   = volumeCues;
 	settings.remaps			   = remaps;
-	if ( weatherMaterials ) {
-		for ( int i = 0; i < 4; ++i ) {
-			settings.weatherMaterials[ i ] = weatherMaterials[ i ].c_str( );
+	if ( weatherMedia ) {
+		for ( int i = 0; i < WEATHER_BINDINGS; ++i ) {
+			settings.weatherMedia[ i ] = weatherMedia[ i ].c_str( );
 		}
 	}
 	settings.portals		   = portals;
@@ -9296,6 +9296,7 @@ static bool PrepareFogs( const bspView_t &bsp, const bspModel_t &model, const sh
 			return false;
 		}
 		fog.sourceFog		= i;
+		fog.global			= global;
 		const int axes[ 3 ] = { ( zAxis + 1 ) % 3, ( zAxis + 2 ) % 3, zAxis };
 		for ( int axis = 0; axis < 3; ++axis ) {
 			const int	 world	= axes[ axis ];
@@ -12770,7 +12771,9 @@ static bool ExportCastBindings( const char *stem, const campaignRunners_t &campa
 }
 
 #include "Q3Remap.inl"
-#include "Q3WeatherMedia.inl"
+static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool multiplayer, assetSet_t &assets,
+								idStr names[ WEATHER_BINDINGS ], uint64_t held, uint64_t &work, uint64_t &output,
+								idList<idStr> &owned );
 
 static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
 							const char *retailBase, const lightRaySettings_t *pointTrim,
@@ -12950,7 +12953,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	campaignRunners_t		  campaign;
 	idList<mapVolumeCue_t>		   volumeCues;
 	idList<mapRemap_t>			   remaps;
-	idStr						   weatherMaterials[ 4 ];
+	idStr						   weatherMedia[ WEATHER_BINDINGS ];
 	if ( emitSurfaces ) {
 		emissions.SetNum( shaderCount );
 		if ( refreshMap == NULL ) {
@@ -13353,7 +13356,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			 ( emitRunners || outputNamespace.academy || !arena.longName.IsEmpty( ) || campaign.entries.Num( ) > 0 ||
 			   ( !idStr::Icmp( stem, "pit" ) && !idStr::Icmp( outputNamespace.maps, "jk2" ) ) ) ) {
 			success =
-				ExportWeatherMedia( bsp, stem, !arena.longName.IsEmpty( ), assets, weatherMaterials,
+				ExportWeatherMedia( bsp, stem, !arena.longName.IsEmpty( ), assets, weatherMedia,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, owned ) &&
 				ExportMapEquipment( bsp, retailBase, stem, !arena.longName.IsEmpty( ), assets, volumeCues,
@@ -14031,7 +14034,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				( emitRunners || outputNamespace.academy || campaign.entries.Num( ) > 0 ) ? &campaign : NULL,
 				projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
 				triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities, isArena ? &arena : NULL,
-				terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces, &volumeCues, &portals, &remaps, weatherMaterials );
+				terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces, &volumeCues, &portals, &remaps, weatherMedia );
 		}
 	}
 	if ( !success ) {
@@ -18578,6 +18581,7 @@ static void ExportJK2BaseCeilingTurret( const char *base, bool definitionOnly ) 
 }
 
 #include "Q3Turret.inl"
+#include "Q3WeatherMedia.inl"
 
 static void ExportJK2CrystalBreak( const char *base ) {
 	const idStr effectPath = "effects/jk2/base_crystal_break.fx";

@@ -2599,6 +2599,18 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	mapWriter_t out( file, settings, report );
 	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n" );
 	if ( modelIndex == 0 && settings.entities ) {
+		// R_LoadFogs retains the last global volume. Local brush fog must
+		// keep its own color while fx_rain alternates the global one.
+		if ( settings.academyScene && !settings.multiplayerArena ) {
+			for ( int i = settings.fogCount - 1; i >= 0; --i ) {
+				if ( settings.fogs[ i ].global ) {
+					out.Text( "\"global_fog\" \"q3_fog_" );
+					out.Integer( settings.fogs[ i ].sourceFog );
+					out.Text( "\"\n" );
+					break;
+				}
+			}
+		}
 		if ( !WriteWorldLightStyles( out, *settings.entities ) || !WriteWeather( out, bsp, settings ) ||
 			 !WriteWeatherMarkers( out, bsp, model, settings ) ) {
 			if ( report.error == MAP_OK ) {

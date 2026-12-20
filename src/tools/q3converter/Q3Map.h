@@ -32,6 +32,7 @@ struct mapFog_t {
 	float rotation[ 9 ];
 	float color[ 3 ];
 	float depth;
+	bool  global;
 };
 
 // Validate decimal inline brush indices before looking up the BSP record.
@@ -406,8 +407,26 @@ struct mapPortal_t {
 	float distance	  = 0;
 };
 
+enum weatherBinding_t {
+	WEATHER_RAIN,
+	WEATHER_SNOW,
+	WEATHER_DUST,
+	WEATHER_FOG,
+	WEATHER_HAZE,
+	WEATHER_HAZE2,
+	WEATHER_LIGHTNING,
+	WEATHER_IMPACT,
+	WEATHER_THUNDER1,
+	WEATHER_THUNDER2,
+	WEATHER_THUNDER3,
+	WEATHER_THUNDER4,
+	WEATHER_THUNDER_CLOSE1,
+	WEATHER_THUNDER_CLOSE2,
+	WEATHER_BINDINGS
+};
+
 struct mapSettings_t {
-	const char					 *weatherMaterials[ 4 ] = { };
+	const char					 *weatherMedia[ WEATHER_BINDINGS ] = { };
 	const idList<mapPortal_t>	 *portals	 = NULL;
 	const idList<mapVolumeCue_t> *volumeCues = NULL;
 	const idList<mapRemap_t>	 *remaps	 = NULL;
