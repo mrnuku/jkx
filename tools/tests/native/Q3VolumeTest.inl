@@ -1,0 +1,120 @@
+// Model 1 is the 16-unit hull, model 2 the 48-unit hull. A single
+// target marker can serve multiple independently linked receivers.
+static void TestMapVolumes( fixture_t &fixture ) {
+	const char source[] =
+		"{ classname worldspawn }\n"
+		"{ classname trigger_hurt model *1 targetname c_hurt wait 1 dmg 3 }\n"
+		"{ classname trigger_hurt model *2 targetname gen_hurt spawnflags 2 wait 0.5 dmg 25 }\n"
+		"{ classname trigger_hurt model *1 targetname ww_death spawnflags 9 dmg 10000 }\n"
+		"{ classname trigger_hurt model *2 targetname ww_death spawnflags 9 dmg 10000 }\n"
+		"{ classname trigger_hurt model *1 spawnflags 160 targetname drop dmg -1 count 250 delay 2 NPC_targetname trap "
+		"}\n"
+		"{ classname trigger_push model *1 spawnflags 384 target jump speed 925 wait -1 }\n"
+		"{ classname target_push origin \"16 32 48\" angle -1 speed 1000 spawnflags 1 target jump }\n"
+		"{ classname target_position origin \"32 64 128\" targetname jump angle 95 }\n"
+		"{ classname trigger_teleport model *2 spawnflags 7 target exit }\n"
+		"{ classname target_teleporter target exit targetname warp origin \"123 0 0\" }\n"
+		"{ classname misc_teleporter_dest targetname exit origin \"80 90 100\" angles \"10 20 30\" }\n"
+		"{ classname target_gravity_change gravity 240.5 spawnflags 1 targetname float }\n"
+		"{ classname target_friction_change health 5 friction 4 targetname slide }\n"
+		"{ classname target_friction_change friction 3 health 2 targetname slip }\n"
+		"{ classname trigger_space model *1 }\n"
+		"{ classname trigger_lightningstrike model *2 wait 275 random 125 lightningfx env/strike dmg 75 radius 65 }\n";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	entityView_t		  entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "invalid trigger volumes" );
+	for ( int variant = 0; variant < 4; ++variant ) {
+		const bool		  mp	   = ( variant & 1 ) != 0;
+		const bool		  academy  = variant >= 2;
+		mapScriptRunner_t receiver = { };
+		receiver.sourceEntity	   = 7;
+		receiver.worldTarget	   = true;
+		receiver.relayCallback	   = true;
+		mapSettings_t settings;
+		settings.entities		  = &entities;
+		settings.multiplayerArena = mp;
+		settings.academyScene	  = academy;
+		settings.jk2Campaign	  = !mp && !academy;
+		idList<mapVolumeCue_t> cues;
+		if ( mp ) {
+			const mapVolumeCue_t jump  = { 7, "snd_push", "sound/test/jump" };
+			const mapVolumeCue_t enter = { 9, "snd_telein", "sound/test/telein" };
+			const mapVolumeCue_t exit  = { 10, "snd_teleout", "sound/test/teleout" };
+			cues.Append( jump );
+			cues.Append( enter );
+			cues.Append( exit );
+			settings.volumeCues = &cues;
+		} else {
+			settings.scriptRunners	   = &receiver;
+			settings.scriptRunnerCount = 1;
+		}
+		testFile_t	output;
+		mapReport_t report;
+		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "map volume conversion failed" );
+		output.bytes.Append( 0 );
+		const char *map		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		const char *coolant	  = strstr( map, "\"source_targetname\" \"c_hurt\"" );
+		const char *generator = strstr( map, "\"source_targetname\" \"gen_hurt\"" );
+		const char *first	  = strstr( map, "\"source_targetname\" \"ww_death\"" );
+		const char *second	  = first ? strstr( first + 1, "\"source_targetname\" \"ww_death\"" ) : NULL;
+		Check( coolant && generator && first && second && coolant < generator && generator < first &&
+				   strstr( coolant, "\"wait\" \"1\"\n\"dmg\" \"3\"" ) &&
+				   strstr( generator, "\"wait\" \"0.5\"\n\"dmg\" \"25\"" ) && strstr( map, "\"spawnflags\" \"2\"" ) &&
+				   strstr( map, "\"spawnflags\" \"9\"" ) && strstr( first, "\"dmg\" \"10000\"" ) &&
+				   strstr( second, "\"dmg\" \"10000\"" ) && strstr( first, "( 1 0 0 -16 )" ) &&
+				   strstr( first, "( 1 0 0 -16 )" ) < second && strstr( second, "( 1 0 0 -48 )" ) &&
+				   strstr( second, "textures/common/trigmulti" ),
+			   "coolant, generator or walkway hazard lost brush, damage, wait or flags" );
+		const char *jump = strstr( map, "\"name\" \"q3_destination_8\"" );
+		Check( strstr( map, "\"classname\" \"world_push\"" ) && strstr( map, "\"classname\" \"target_push\"" ) &&
+				   strstr( map, "\"source_angles\" \"0 -1 0\"" ) && strstr( map, "\"wait\" \"-1\"" ) &&
+				   strstr( map, "\"speed\" \"925\"" ) && jump && !strstr( jump + 1, "\"name\" \"q3_destination_8\"" ) &&
+				   strstr( map, "\"classname\" \"world_teleport\"" ) &&
+				   strstr( map, "\"source_classname\" \"target_teleporter\"" ) &&
+				   strstr( map, "\"origin\" \"80 90 100\"" ) && strstr( map, "\"source_angles\" \"10 20 30\"" ),
+			   "jump or teleport source, marker sharing or native destination changed" );
+		Check( strstr( map, "\"classname\" \"world_hurt\"" ) && strstr( map, "\"npc_targetname\" \"trap\"" ) &&
+				   strstr( map, "\"count\" \"250\"" ) && strstr( map, "\"delay\" \"2\"" ) &&
+				   ( strstr( map, "\"falling_to_death\" \"1\"" ) != NULL ) == mp &&
+				   ( strstr( map, "\"classname\" \"world_space\"" ) != NULL ) == ( academy && mp ) &&
+				   ( strstr( map, "\"classname\" \"world_lightning\"" ) != NULL ) == ( academy && mp ) &&
+				   ( strstr( map, "\"wait\" \"275\"" ) != NULL ) == ( academy && mp ),
+			   "environmental trigger leaked across variants or lost its raw timing" );
+		if ( mp ) {
+			Check( !strstr( map, "target_gravity_change" ) && !strstr( map, "target_friction_change" ) &&
+					   strstr( map, "\"snd_push\" \"sound/test/jump\"" ) &&
+					   strstr( map, "\"snd_telein\" \"sound/test/telein\"" ) &&
+					   strstr( map, "\"snd_teleout\" \"sound/test/teleout\"" ),
+				   "invalid MP target or sound binding" );
+		} else {
+			Check( strstr( map, "\"function\" \"" ) && strstr( map, "icarus_runner_7" ) &&
+					   strstr( map, "\"spawn_excluded_skills\" \"1\"" ) && strstr( map, "\"inactive\" \"1\"" ) &&
+					   strstr( map, "\"gravity\" \"240.5\"" ) && strstr( map, "\"source_spawnflags\" \"1\"" ) &&
+					   strstr( map, "\"friction\" \"4\"" ) && strstr( map, "\"friction\" \"2\"" ),
+				   "SP alias, eligibility or callback lost" );
+		}
+	}
+	const char *const invalid[] = { "{ classname worldspawn }\n{ classname trigger_push model *0 }",
+									"{ classname worldspawn }\n{ classname trigger_hurt model *3 }",
+									"{ classname worldspawn }\n{ classname trigger_teleport model *1bad }",
+									"{ classname worldspawn }\n{ classname trigger_lightningstrike model *1 }" };
+	for ( const char *entry : invalid ) {
+		const int length = int( strlen( entry ) ) + 1;
+		memcpy( fixture.Allocate( LUMP_ENTITIES, length ), entry, length );
+		bytes = fixture.Build( );
+		bspView_t	 bad;
+		entityView_t table;
+		Check( bad.Open( bytes.Ptr( ), bytes.Num( ) ) && table.Open( bad ), "bad trigger fixture failed early" );
+		mapSettings_t settings;
+		settings.entities		  = &table;
+		settings.multiplayerArena = true;
+		settings.academyScene	  = true;
+		testFile_t	output;
+		mapReport_t report;
+		Check( !WriteCollisionMap( bad, 0, output, settings, report ) && report.error == MAP_BAD_INPUT,
+			   "invalid volume accepted" );
+	}
+	fixture.lumps[ LUMP_ENTITIES ].Clear( );
+}

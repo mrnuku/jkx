@@ -33,6 +33,22 @@ struct mapFog_t {
 	float depth;
 };
 
+// Validate decimal inline brush indices before looking up the BSP record.
+inline bool ModelIndex( const char *text, int count, int &value ) {
+	value = 0;
+	if ( text == NULL || text[ 0 ] == '\0' ) {
+		return false;
+	}
+	for ( int i = 0; text[ i ] != '\0'; ++i ) {
+		const int digit = text[ i ] - '0';
+		if ( digit < 0 || digit > 9 || value > ( 0x7fffffff - digit ) / 10 ) {
+			return false;
+		}
+		value = value * 10 + digit;
+	}
+	return value < count;
+}
+
 enum mapActorKind_t {
 	MAP_ACTOR_NONE,
 	MAP_ACTOR_JAN,
@@ -174,11 +190,6 @@ struct mapScriptRunner_t {
 	float				  triggerExitDelay;
 	bool  triggerNPCOnly;
 	bool			 triggerAnyActor;
-	int					 triggerHurtDamage;
-	bool				 triggerHurtPlayerOnly;
-	bool				 walkwayHurt;
-	bool				  triggerFalling;
-	bool				  triggerFallingNoProtection;
 	char  triggerNPCName[ 128 ];
 	char				 triggerSound[ 128 ];
 	bool  triggerCallback;
@@ -380,7 +391,14 @@ inline constexpr char PROVISIONAL_SURFACE_RAMP_DESCRIPTION[] = "JKX provisional 
 struct mapReport_t;
 class brushSiblingIndex_t;
 
+struct mapVolumeCue_t {
+	int			sourceEntity;
+	const char *key;
+	char		shader[ 256 ];
+};
+
 struct mapSettings_t {
+	const idList<mapVolumeCue_t> *volumeCues = NULL;
 	const char ( *railSounds )[ 128 ] = NULL;
 	bool inlineWorld = false;
 	// In the brush-world trial these arrays belong to the scene exporter.

@@ -413,7 +413,7 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 		return WriteCampaignBrushes( bsp, model, material, out, settings, report ) && out.Text( "}\n" );
 	}
 	out.Text( "{\n\"classname\" \"" );
-	out.Text( trigger.triggerHurtDamage > 0 ? "trigger_hurt" : "trigger_multiple" );
+	out.Text( "trigger_multiple" );
 	out.Text( "\"\n\"name\" \"q3_trigger_" );
 	out.Integer( trigger.sourceEntity );
 	out.Text( "\"\n\"model\" \"q3_trigger_" );
@@ -431,52 +431,6 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 			out.Text( "\"\n\"source_classname\" \"" );
 			out.Text( settings.entities->Equal( *type, "trigger_once" ) ? "trigger_once" : "trigger_multiple" );
 		}
-	}
-	if ( trigger.triggerHurtDamage > 0 ) {
-		if ( settings.multiplayerArena && trigger.triggerFalling ) {
-			out.Text( "\"\n\"falling_to_death\" \"1\"\n\"on\" \"1\"\n\"delay\" \"0\"\n\"def_damage\" "
-					  "\"damage_arena_fall\"\n" );
-			return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) &&
-				   out.Text( "}\n" );
-		}
-		if ( settings.academyScene && trigger.inactive && trigger.triggerHurtDamage == 5000 ) {
-			out.Text( "\"\n\"on\" \"0\"\n\"delay\" \"0.1\"\n\"def_damage\" \"damage_crushing_tree\"\n" );
-			return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) &&
-				   out.Text( "}\n" );
-		}
-		if ( trigger.triggerFalling ) {
-			out.Text( "\"\n\"falling_hurt\" \"1\"\n\"on\" \"1\"\n\"delay\" \"" );
-			out.Scalar( trigger.wait );
-			out.Text( "\"\n\"def_damage\" \"" );
-			out.Text( trigger.triggerFallingNoProtection ? "damage_fall_unprotected" : "damage_fall" );
-			out.Text( "\"\n\"snd_falling\" \"" );
-			out.Text( trigger.triggerSound );
-			out.Text( "\"\n" );
-			return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) &&
-				   out.Text( "}\n" );
-		}
-		if ( trigger.walkwayHurt ) {
-			if ( trigger.triggerHurtDamage != 10000 || trigger.triggerHurtPlayerOnly || trigger.wait != 0 ) {
-				report.error = MAP_BAD_INPUT;
-				return false;
-			}
-			out.Text( "\"\n\"coolant_hurt\" \"1\"\n\"walkway_hurt\" \"1\"\n\"on\" \"0\"\n"
-					  "\"delay\" \"0\"\n\"def_damage\" \"damage_walkway\"\n" );
-			return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) &&
-				   out.Text( "}\n" );
-		}
-		out.Text( "\"\n\"coolant_hurt\" \"1\"\n\"on\" \"1\"\n\"delay\" \"" );
-		out.Scalar( trigger.wait );
-		out.Text( "\"\n" );
-		if ( trigger.triggerHurtPlayerOnly ) {
-			out.Text( "\"playerOnly\" \"1\"\n\"def_damage\" \"damage_generator_" );
-			out.Integer( trigger.triggerHurtDamage );
-			out.Text( "\"\n" );
-		} else {
-			out.Text( "\"def_damage\" \"damage_coolant\"\n" );
-		}
-		return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) &&
-			   out.Text( "}\n" );
 	}
 	out.Text( "\"\n\"source_target\" \"" );
 	out.Text( trigger.relayTarget );
@@ -1551,16 +1505,17 @@ const char *WorldTargetClass( const entityView_t &entities, int index, bool acad
 	// The MP escape target frees itself outside GT_SINGLE_PLAYER, even in a
 	// one-client arena. Neither campaign dispatches codemp's escape rules.
 	if ( !multiplayer ) {
-		static const char *const campaign[] = { "trigger_entdist", "trigger_visible", "target_change_parm" };
+		static const char *const campaign[] = { "trigger_entdist", "trigger_visible", "target_change_parm",
+												"target_gravity_change", "target_friction_change" };
 		for ( const char *name : campaign ) {
 			if ( entities.Equal( *type, name ) ) {
 				return name;
 			}
 		}
 	}
-	static const char *const classes[] = { "target_delay",	 "target_relay", "target_give", "target_kill",
-										   "target_score",	 "target_print", "func_timer",	"trigger_always",
-										   "target_counter", "target_random" };
+	static const char *const classes[] = { "target_delay",	 "target_relay",  "target_give",	  "target_kill",
+										   "target_score",	 "target_print",  "func_timer",		  "trigger_always",
+										   "target_counter", "target_random", "target_teleporter" };
 	for ( const char *name : classes ) {
 		if ( entities.Equal( *type, name ) ) {
 			// Outcast MP's spawn table has neither counters nor random targets.
@@ -1868,16 +1823,19 @@ static bool WriteTrainCorners( mapWriter_t &out, const entityView_t &entities ) 
 #include "Q3PanelMap.inl"
 #include "Q3TurretMap.inl"
 #include "Q3EmplacedMap.inl"
+#include "Q3VolumeMap.inl"
 
-static bool WriteWorldTargets( mapWriter_t &out, const mapSettings_t &settings ) {
+static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings,
+							   mapReport_t &report ) {
 	if ( !settings.entities ||
 		 !( settings.multiplayerArena || settings.jk2Campaign || settings.academyScene || settings.jk2TavionDuel ) ) {
 		return true;
 	}
 	const entityView_t &entities = *settings.entities;
-	if ( !WriteTrainCorners( out, entities ) || !WriteShooters( out, settings ) ||
-		 !WritePanelTurrets( out, settings ) || !WriteMapTurrets( out, settings ) ||
-		 !WriteEmplacedGuns( out, settings ) ) {
+	idList<int>			markerUsers;
+	if ( !WriteTrainCorners( out, entities ) || !WriteShooters( out, settings, markerUsers ) ||
+		 !WriteVolumes( bsp, out, settings, report, markerUsers ) || !WritePanelTurrets( out, settings ) ||
+		 !WriteMapTurrets( out, settings ) || !WriteEmplacedGuns( out, settings ) ) {
 		return false;
 	}
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -1930,6 +1888,13 @@ static bool WriteWorldTargets( mapWriter_t &out, const mapSettings_t &settings )
 			if ( !WriteTargetString( out, entities, i, key.source,
 									 distance && !idStr::Icmp( key.source, "target2" ) ? "source_target2" : key.dest,
 									 academyPrint ) ) {
+				return false;
+			}
+		}
+		if ( !idStr::Icmp( type, "target_gravity_change" ) || !idStr::Icmp( type, "target_friction_change" ) ||
+			 !idStr::Icmp( type, "target_teleporter" ) ) {
+			WriteVolumeCues( out, settings, i );
+			if ( !WriteEnvironmentTarget( out, entities, i, type ) ) {
 				return false;
 			}
 		}
@@ -4535,7 +4500,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text( "}\n" );
 	}
 	report.sourceEntities = settings.entities != NULL ? settings.entities->Count( ) : 0;
-	if ( modelIndex == 0 && !WriteWorldTargets( out, settings ) ) {
+	if ( modelIndex == 0 && !WriteWorldTargets( bsp, out, settings, report ) ) {
 		report.error = MAP_BAD_INPUT;
 		return false;
 	}

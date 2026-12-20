@@ -70,14 +70,13 @@ static bool WriteShooterAim( mapWriter_t &out, const entityView_t &entities, int
 	return true;
 }
 
-static bool WriteShooters( mapWriter_t &out, const mapSettings_t &settings ) {
+static bool WriteShooters( mapWriter_t &out, const mapSettings_t &settings, idList<int> &blasters ) {
 	if ( !settings.entities ||
 		 !( settings.multiplayerArena || settings.jk2Campaign || settings.academyScene || settings.jk2TavionDuel ) ) {
 		return true;
 	}
 	const entityView_t &entities = *settings.entities;
 	const bool			mp		 = settings.multiplayerArena;
-	idList<int>			blasters;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( !type ) {
@@ -134,34 +133,6 @@ static bool WriteShooters( mapWriter_t &out, const mapSettings_t &settings ) {
 			return false;
 		}
 	}
-
-	// InitShooter_Finish picks from *all* matching targets in MP. Emit
-	// each point only once even when several blasters share a target group.
-	for ( int i = 1; blasters.Num( ) && i < entities.Count( ); ++i ) {
-		const entityString_t *type = entities.Find( i, "classname" );
-		const entityString_t *name = entities.Find( i, "targetname" );
-		if ( !type || !name || !name->length || !ShooterPoint( entities, *type, mp ) ) {
-			continue;
-		}
-		char text[ 4096 ];
-		if ( !entities.CopyString( *name, text, sizeof( text ) ) ) {
-			return false;
-		}
-		for ( int j = 0; j < blasters.Num( ); ++j ) {
-			if ( !entities.Equal( *entities.Find( blasters[ j ], "target" ), text ) ) {
-				continue;
-			}
-			out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_shooter_point_" );
-			out.Integer( i );
-			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"q3_source_entity\" \"" );
-			out.Integer( i );
-			out.Text( "\"\n" );
-			if ( !WriteTargetString( out, entities, i, "origin", "origin" ) ||
-				 !WriteTargetString( out, entities, i, "targetname", "source_targetname" ) || !out.Text( "}\n" ) ) {
-				return false;
-			}
-			break;
-		}
-	}
+	// The shared marker pass resolves shooter and pad targets together.
 	return true;
 }
