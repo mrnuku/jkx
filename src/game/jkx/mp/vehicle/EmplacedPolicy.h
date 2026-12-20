@@ -1,0 +1,39 @@
+#pragma once
+
+namespace jkx {
+
+constexpr int EmplacedHealthMP( bool canRespawn ) {
+	return canRespawn ? 320 : 800;
+}
+
+constexpr bool EmplacedUseMP( bool academy, int now, int emplacedTime, bool weaponBusy, bool handBusy, bool crouching,
+							  float z, float distance, float facing, float approach ) {
+	return now >= emplacedTime && !( academy ? handBusy : weaponBusy ) && !crouching && z <= 42.0f &&
+		   distance <= 64.0f && facing >= -0.2f && approach >= 0.6f;
+}
+
+constexpr bool EmplacedExitMP( bool academy, int forward, float groundDistance ) {
+	return forward < 0 || ( academy && groundDistance > 32.0f );
+}
+
+constexpr float EmplacedPitchMP( float pitch ) {
+	return pitch > 40.0f ? 40.0f : pitch;
+}
+
+constexpr float EmplacedYawMP( bool academy, float delta, float constraint ) {
+	return !academy ? delta : delta > constraint ? constraint : delta < -constraint ? -constraint : delta;
+}
+
+constexpr int EmplacedRespawnMP( int now, bool canRespawn, int count ) {
+	// Despite the original ammunition comment, count adds milliseconds to
+	// the dead time. Firing consumes no inventory ammunition.
+	return canRespawn ? now + 4000 + count : 0;
+}
+
+constexpr int EmplacedNextShotMP( int now, int deadline, int frameTime ) {
+	// PM_Weapon adds 100 to the decremented weaponTime. Retain the
+	// fractional frame when held without banking shots during idle.
+	return ( deadline > now - frameTime ? deadline : now ) + 100;
+}
+
+}

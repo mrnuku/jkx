@@ -2027,3 +2027,7 @@ The [campaign turret review](jkx-world-source-inventory.md#w6-campaign-turret-co
 ### W6 gun operator timing
 
 See [campaign operators](jkx-world-source-inventory.md#w6-campaign-operators) and [mounted bursts](jkx-world-source-inventory.md#w6-mounted-bursts). The shared chair and E-Web consume their own barrel and cooldown. Player control, NPC supply and script admission have separate checks. A8 owns final impact and ammo comparison.
+
+### W6 arena operator weapons
+
+The mounted MP chair alternates barrels on a 100 ms server deadline. Damage starts the warning before detonation and eligible guns use the authored respawn delay. The Academy Siege E-Web independently tracks health on packing and removes the held item on destruction. See [arena control and pending checks](jkx-world-source-inventory.md#w6-arena-operators).

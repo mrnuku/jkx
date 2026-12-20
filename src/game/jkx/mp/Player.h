@@ -84,8 +84,14 @@ struct predictionState_t {
 };
 }
 
+class jkxArenaEmplaced;
+
 class jkxMultiplayerPlayer : public idPlayer {
 public:
+	bool UsingEmplaced( ) const;
+	bool OperatingGun( ) const;
+	const char *EWebLegs( ) const;
+	bool SuppressHandWeapon( );
 	static bool OnSameTeam( const idPlayer &actor, const idPlayer &target );
 	using idEntity::CanTakeDamage;
 	bool CanTakeDamage( const idEntity *attacker, const idDict &damageDef ) const;
@@ -350,6 +356,14 @@ public:
 	void UpdateMindTrickVisibility( renderEntity_t *weaponRender );
 
 private:
+	friend class jkxArenaEmplaced;
+	friend class jkxEWeb;
+	void LostEWeb( );
+	bool						  gunHidWeapon = false;
+	idEntityPtr<jkxArenaEmplaced> emplaced;
+	int							  emplacedTime = 0;
+	void EmplacedCommand( idPhysics_Player &physics, usercmd_t &cmd );
+	void LeaveEmplaced( );
 	int useDelay = 0;
 	jkx::buttonHoldJK3MP_t buttonHold;
 	int					   buttonSent	   = 0;

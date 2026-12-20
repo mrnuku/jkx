@@ -1,0 +1,338 @@
+#include "../../../Game_local.h"
+#include "../../../Weapon.h"
+#include "../../../Projectile.h"
+#include "../Player.h"
+#include "../../jk3mp/BrushDamage.h"
+#include "ArenaEmplaced.h"
+#include "EmplacedPolicy.h"
+
+CLASS_DECLARATION( idAnimatedEntity, jkxArenaEmplaced )
+EVENT( EV_Activate, jkxArenaEmplaced::Event_Use )
+END_CLASS
+
+void jkxArenaEmplaced::Spawn( ) {
+	if ( !gameLocal.isMultiplayer || ( GetGameTitle( ) != jkx::GAME_JK2 && GetGameTitle( ) != jkx::GAME_JK3 ) ) {
+		if ( !gameLocal.isClient ) {
+			PostEventMS( &EV_Remove, 0 );
+		}
+		return;
+	}
+	canRespawn			= ( spawnArgs.GetInt( "spawnflags" ) & 1 ) != 0;
+	health				= jkx::EmplacedHealthMP( canRespawn );
+	const idVec3 angles = spawnArgs.GetVector( "source_angles" );
+	baseAngles.Set( angles.x, angles.y, angles.z );
+	aim		   = baseAngles;
+	constraint = spawnArgs.GetFloat( "constraint", "60" );
+	GetPhysics( )->SetAxis( mat3_identity );
+	const idBounds bounds( idVec3( -30, -20, 8 ), idVec3( 30, 20, 60 ) );
+	const idVec3   origin = GetPhysics( )->GetOrigin( );
+	trace_t		   trace;
+	gameLocal.TraceBounds( this, trace, origin, origin - idVec3( 0, 0, 1024 ), bounds, MASK_SOLID, this );
+	if ( trace.fraction > 0 && trace.fraction < 1 ) {
+		GetPhysics( )->SetOrigin( trace.endpos );
+	}
+	GetPhysics( )->SetClipBox( bounds, 1 );
+	GetPhysics( )->SetContents( CONTENTS_SOLID );
+	barrel		  = GetAnimator( )->GetJointHandle( "Bone02" );
+	fl.usable	  = true;
+	fl.takedamage = true;
+	nextThink	  = gameLocal.time + 50;
+	UpdateAppearance( );
+	BecomeActive( TH_THINK );
+}
+
+jkxArenaEmplaced::~jkxArenaEmplaced( ) {
+	Release( );
+}
+
+bool jkxArenaEmplaced::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
+	origin = vec3_origin;
+	axis   = baseAngles.ToMat3( );
+	return true;
+}
+
+bool jkxArenaEmplaced::OccupiedBy( const jkxMultiplayerPlayer &player ) const {
+	return occupant.GetEntity( ) == &player && ownerLife == player.predicted.life &&
+		   player.GetInstance( ) == GetInstance( );
+}
+
+static idVec3 EmplacedPlayerOrigin( const jkxMultiplayerPlayer &player ) {
+	idVec3 origin = player.GetPhysics( )->GetOrigin( );
+	origin.z += player.GetPhysics( )->GetBounds( )[ 0 ].z + 24;
+	return origin;
+}
+
+void jkxArenaEmplaced::Event_Use( idEntity *activator ) {
+	if ( !gameLocal.isServer || health <= 0 || occupant.GetEntity( ) || !activator ||
+		 !activator->IsType( jkxMultiplayerPlayer::Type ) || activator->GetInstance( ) != GetInstance( ) ) {
+		return;
+	}
+	jkxMultiplayerPlayer &player = *static_cast<jkxMultiplayerPlayer *>( activator );
+	if ( player.health <= 0 || player.spectating || player.UsingEmplaced( ) || player.IsInVehicle( ) ||
+		 player.spawnArgs.GetBool( "using_eweb" ) ) {
+		return;
+	}
+	const bool	 academy  = GetGameTitle( ) == jkx::GAME_JK3;
+	idVec3		 toGun	  = GetPhysics( )->GetOrigin( ) - EmplacedPlayerOrigin( player );
+	const float	 z		  = -toGun.z;
+	const float	 distance = toGun.Normalize( );
+	const idVec3 forward  = baseAngles.ToForward( );
+	const bool	 weaponBusy =
+		player.SaberBusy( ) ||
+		( player.weapon && ( !player.weapon->IsReady( ) || player.weapon->GetNextAttackTime( ) > gameLocal.time ) );
+	const bool handBusy = player.predicted.hand != jkx::handExtend_t::None;
+	if ( !jkx::EmplacedUseMP( academy, gameLocal.time, player.emplacedTime, weaponBusy, handBusy, player.IsCrouching( ),
+							  z, distance, player.viewAngles.ToForward( ) * forward, toGun * forward ) ) {
+		return;
+	}
+	// The MP emplacement neither binds nor teleports its user. Keep the
+	// previous weapon equipped beneath the temporary gun command owner.
+	occupant		= &player;
+	ownerLife		= player.predicted.life;
+	ownerSpawnId	= occupant.GetSpawnId( );
+	player.emplaced = this;
+	useHeld			= true;
+	nextShot =
+		academy && player.buttonHold.Active( ownerLife, gameLocal.time ) ? player.buttonHold.until : gameLocal.time;
+	aim = Aim( player.viewAngles );
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_EMPLACED enter gun=%d slot=%d life=%d time=%d weapon=%d\n", entityNumber,
+						  player.entityNumber, ownerLife, gameLocal.time, player.GetCurrentWeapon( ) );
+	}
+}
+
+void jkxArenaEmplaced::Release( ) {
+	jkxMultiplayerPlayer *player = occupant.GetEntity( );
+	if ( player && player->emplaced.GetEntity( ) == this ) {
+		player->emplaced = NULL;
+		if ( gameLocal.isServer && ownerLife == player->predicted.life ) {
+			player->emplacedTime = gameLocal.time + 1000;
+			if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+				gameLocal.Printf( "JKX_EMPLACED exit gun=%d slot=%d life=%d time=%d weapon=%d\n", entityNumber,
+								  player->entityNumber, ownerLife, gameLocal.time, player->GetCurrentWeapon( ) );
+			}
+		}
+	}
+	occupant	 = NULL;
+	ownerLife	 = 0;
+	ownerSpawnId = 0;
+}
+
+void jkxArenaEmplaced::UpdateUser( ) {
+	jkxMultiplayerPlayer *player = occupant.GetEntity( );
+	if ( !player || !OccupiedBy( *player ) || player->health <= 0 || player->spectating || player->noclip ||
+		 player->emplaced.GetEntity( ) != this || health <= 0 ||
+		 ( GetPhysics( )->GetOrigin( ) - EmplacedPlayerOrigin( *player ) ).Length( ) > 64 ) {
+		Release( );
+		return;
+	}
+	if ( !( player->usercmd.buttons & BUTTON_USE ) ) {
+		useHeld = false;
+	} else if ( !useHeld ) {
+		Release( );
+	}
+}
+
+idAngles jkxArenaEmplaced::Aim( const idAngles &view ) const {
+	idAngles result	  = view;
+	result.pitch	  = jkx::EmplacedPitchMP( result.pitch );
+	const float delta = idMath::AngleDelta( view.yaw, baseAngles.yaw );
+	result.yaw		  = baseAngles.yaw + jkx::EmplacedYawMP( GetGameTitle( ) == jkx::GAME_JK3, delta, constraint );
+	return result;
+}
+
+void jkxArenaEmplaced::Command( jkxMultiplayerPlayer &player, usercmd_t &cmd ) {
+	if ( health <= 0 || !OccupiedBy( player ) ) {
+		return;
+	}
+	const bool	   academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const idAngles capped  = Aim( player.viewAngles );
+	if ( academy ) {
+		const float excess = idMath::Fabs( idMath::AngleDelta( capped.yaw, player.viewAngles.yaw ) );
+		if ( excess > 1 ) {
+			idAngles view = player.viewAngles;
+			view.yaw	  = capped.yaw;
+			player.SetViewAngles( view );
+		} else {
+			player.viewAngles.yaw = capped.yaw;
+		}
+	} else if ( player.IsLocalClient( ) ) {
+		// Outcast constrains the local turn extent about the direction to
+		// the gun. Its server fire path caps pitch only.
+		const float yaw	  = ( GetPhysics( )->GetOrigin( ) - player.GetPhysics( )->GetOrigin( ) ).ToYaw( );
+		const float delta = idMath::AngleDelta( player.viewAngles.yaw, yaw );
+		if ( idMath::Fabs( delta ) > 70 ) {
+			idAngles view = player.viewAngles;
+			view.yaw	  = yaw + idMath::ClampFloat( -70, 70, delta );
+			player.SetViewAngles( view );
+		}
+	}
+	aim = Aim( player.viewAngles );
+	if ( gameLocal.isClient || !( cmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) || player.predicted.lifted ||
+		 player.predicted.handUntil > gameLocal.time || player.predicted.gripUntil || player.predicted.lightningUntil ||
+		 nextShot > gameLocal.time ) {
+		return;
+	}
+	nextShot = jkx::EmplacedNextShotMP( gameLocal.time, nextShot, gameLocal.GetMSec( ) );
+	Fire( player );
+}
+
+void jkxArenaEmplaced::Fire( jkxMultiplayerPlayer &player ) {
+	const bool	academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const char *def		= spawnArgs.GetString( academy ? "def_projectile_jk3" : "def_projectile" );
+	idDict		args;
+	args.SetInt( "teamnodmg", spawnArgs.GetInt( "teamnodmg" ) );
+	idEntity *shot = gameLocal.SpawnEntityDef( def, &args );
+	if ( !shot || !shot->IsType( idProjectile::Type ) ) {
+		if ( shot ) {
+			shot->PostEventMS( &EV_Remove, 0 );
+		}
+		gameLocal.Warning( "Missing emplaced projectile '%s'", def );
+		return;
+	}
+	idVec3 right;
+	player.viewAngles.ToVectors( NULL, &right, NULL );
+	idVec3 muzzle = GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 46 );
+	muzzle += right * ( rightBarrel ? 10 : -10 );
+	rightBarrel = !rightBarrel;
+	// Outcast PM_Weapon always emits EV_FIRE_WEAPON here. Academy maps
+	// alt to primary before weapon dispatch, so neither adds alt spread.
+	const idVec3  dir  = aim.ToForward( );
+	idProjectile *bolt = static_cast<idProjectile *>( shot );
+	bolt->Create( this, muzzle, dir, NULL, &player );
+	bolt->Launch( muzzle, dir, vec3_origin, 0, 1.0f );
+	player.BreakSpawnProtection( );
+	StartSound( "snd_fire", SND_CHANNEL_ANY, 0, true, NULL );
+	gameLocal.PlayEffect( spawnArgs, "fx_emplaced_flash", muzzle, dir.ToMat3( ), false, vec3_origin, true );
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_EMPLACED shot gun=%d slot=%d time=%d side=%d yaw=%.2f pitch=%.2f\n", entityNumber,
+						  player.entityNumber, gameLocal.time, int( rightBarrel ), aim.yaw, aim.pitch );
+	}
+}
+
+void jkxArenaEmplaced::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+							   float damageScale, int location ) {
+	if ( gameLocal.isClient || !fl.takedamage ||
+		 ( GetGameTitle( ) == jkx::GAME_JK3 && jkx::ProtectedBrush( *this, attacker ) ) ) {
+		return;
+	}
+	idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+}
+
+void jkxArenaEmplaced::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( gameLocal.isClient || warningUntil ) {
+		return;
+	}
+	health		  = 0;
+	fl.takedamage = false;
+	warningUntil  = gameLocal.time + 3000;
+	respawnTime	  = 0;
+}
+
+void jkxArenaEmplaced::UpdateDamage( ) {
+	const int now = gameLocal.time;
+	if ( health <= 0 ) {
+		if ( !respawnTime ) {
+			respawnTime = jkx::EmplacedRespawnMP( now, canRespawn, spawnArgs.GetInt( "count", "600" ) );
+		} else if ( respawnTime < now ) {
+			health		  = jkx::EmplacedHealthMP( true );
+			fl.takedamage = true;
+			warningUntil  = 0;
+			smokeUntil	  = 0;
+		}
+	}
+	const idVec3 origin = GetPhysics( )->GetOrigin( );
+	const idMat3 up		= idVec3( 0, 0, 1 ).ToMat3( );
+	if ( warningUntil > 0 && warningUntil < now ) {
+		warningUntil = -1;
+		smokeUntil	 = now + 2500 + gameLocal.random.RandomInt( 1001 );
+		gameLocal.PlayEffect( spawnArgs, "fx_emplaced_explode", origin + idVec3( 0, 0, 16 ), up, false, vec3_origin,
+							  true );
+		gameLocal.ExplosionDamage( *this, this, this, spawnArgs.GetString( "def_splash" ), origin );
+	}
+	if ( smokeUntil > now && nextSmoke < now ) {
+		gameLocal.PlayEffect( spawnArgs, "fx_emplaced_smoke", origin + idVec3( 0, 0, 60 ), up, false, vec3_origin,
+							  true );
+		nextSmoke = now + 250 + gameLocal.random.RandomInt( 151 );
+	}
+}
+
+void jkxArenaEmplaced::UpdateAppearance( ) {
+	if ( barrel != INVALID_JOINT ) {
+		idAngles relative = aim;
+		relative.yaw -= baseAngles.yaw;
+		GetAnimator( )->SetJointAxis( barrel, JOINTMOD_WORLD, relative.ToMat3( ) );
+	}
+	const char *damaged		  = spawnArgs.GetString( "mtr_damaged" );
+	renderEntity.customShader = warningUntil == -1 && *damaged ? declManager->FindMaterial( damaged ) : NULL;
+	if ( warningUntil > gameLocal.time ) {
+		const float pulse = ( 1 - ( warningUntil - gameLocal.time ) / 3200.0f ) * 0.3f;
+		SetColor( 1.0f + ( idMath::Sin( gameLocal.time * 0.04f ) * 0.4f + 1.0f ) * pulse, 1.0f, 1.0f );
+	} else {
+		SetColor( 1.0f, 1.0f, 1.0f );
+	}
+	UpdateVisuals( );
+	UpdateAnimation( );
+	Present( );
+}
+
+void jkxArenaEmplaced::Think( ) {
+	if ( gameLocal.isServer && nextThink <= gameLocal.time ) {
+		nextThink = gameLocal.time + 50;
+		UpdateDamage( );
+		UpdateUser( );
+	}
+	UpdateAppearance( );
+}
+
+void jkxArenaEmplaced::WriteToSnapshot( idBitMsgDelta &msg ) const {
+	msg.WriteLong( health );
+	msg.WriteLong( warningUntil );
+	msg.WriteLong( ownerSpawnId );
+	msg.WriteLong( ownerLife );
+	msg.WriteFloat( aim.pitch );
+	msg.WriteFloat( aim.yaw );
+}
+
+void jkxArenaEmplaced::ResolveUser( ) {
+	// Snapshot order is independent of player creation. Retry only the
+	// advertised spawn generation and life, never a new occupant of a slot.
+	if ( !ownerSpawnId ) {
+		return;
+	}
+	idEntityPtr<idEntity> ref;
+	if ( !ref.SetSpawnId( ownerSpawnId ) ) {
+		return;
+	}
+	idEntity *candidate = ref.GetEntity( );
+	if ( candidate && candidate->IsType( jkxMultiplayerPlayer::Type ) && candidate->GetInstance( ) == GetInstance( ) ) {
+		jkxMultiplayerPlayer *player = static_cast<jkxMultiplayerPlayer *>( candidate );
+		if ( player->predicted.life == ownerLife && player->health > 0 && !player->spectating ) {
+			occupant		 = player;
+			player->emplaced = this;
+		}
+	}
+}
+
+void jkxArenaEmplaced::ReadFromSnapshot( const idBitMsgDelta &msg ) {
+	health			   = msg.ReadLong( );
+	fl.takedamage	   = health > 0;
+	warningUntil	   = msg.ReadLong( );
+	const int incoming = msg.ReadLong( );
+	const int life	   = msg.ReadLong( );
+	aim.pitch		   = msg.ReadFloat( );
+	aim.yaw			   = msg.ReadFloat( );
+	if ( incoming != ownerSpawnId || life != ownerLife ) {
+		Release( );
+		ownerSpawnId = incoming;
+		ownerLife	 = life;
+	}
+	ResolveUser( );
+}
+
+void jkxArenaEmplaced::ClientPredictionThink( ) {
+	if ( !occupant.GetEntity( ) ) {
+		ResolveUser( );
+	}
+	UpdateAppearance( );
+}

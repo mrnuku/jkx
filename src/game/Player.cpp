@@ -8560,6 +8560,9 @@ static int SetWeaponSelectTime( idPlayer &player ) {
 }
 
 void idPlayer::NextWeapon( void ) {
+	if ( IsType( jkxMultiplayerPlayer::Type ) && static_cast<jkxMultiplayerPlayer *>( this )->OperatingGun( ) ) {
+		return;
+	}
 	const char *weap;
 	int w;
 	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "lock_player_weapons" ) ) {
@@ -8643,6 +8646,9 @@ idPlayer::PrevWeapon
 ===============
 */
 void idPlayer::PrevWeapon( void ) {
+	if ( IsType( jkxMultiplayerPlayer::Type ) && static_cast<jkxMultiplayerPlayer *>( this )->OperatingGun( ) ) {
+		return;
+	}
 	const char *weap;
 	int w;
 	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "lock_player_weapons" ) ) {
@@ -8734,6 +8740,9 @@ idPlayer::SelectWeapon
 ===============
 */
 void idPlayer::SelectWeapon( int num, bool force ) {
+	if ( IsType( jkxMultiplayerPlayer::Type ) && static_cast<jkxMultiplayerPlayer *>( this )->OperatingGun( ) ) {
+		return;
+	}
 	const char *weap;
 	const bool	academyInput =
 		!force && jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP;
@@ -9524,6 +9533,10 @@ bool idPlayer::CampaignUse( ) {
 
 void idPlayer::UpdateWeapon( void ) {
 	if ( health <= 0 ) {
+		return;
+	}
+	if ( IsType( jkxMultiplayerPlayer::Type ) && static_cast<jkxMultiplayerPlayer *>( this )->SuppressHandWeapon( ) ) {
+		StopFiring( );
 		return;
 	}
 
@@ -12886,9 +12899,10 @@ void idPlayer::PerformImpulse( int impulse ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->ForceTeamPower( impulse == jkx::teamHealImpulse );
 		return;
 	}
-	const bool seeing = impulse == jkx::seeingImpulse && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const bool academyAction = ( impulse == jkx::seeingImpulse || impulse == jkx::useEWebImpulse ) &&
+							   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) &&
-		 ( seeing || ( impulse >= jkx::useShieldImpulse && impulse <= jkx::useSeekerImpulse ) ) ) {
+		 ( academyAction || ( impulse >= jkx::useShieldImpulse && impulse <= jkx::useSeekerImpulse ) ) ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->PredictImpulse( impulse );
 		return;
 	}
