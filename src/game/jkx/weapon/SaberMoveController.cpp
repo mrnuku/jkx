@@ -8,6 +8,7 @@
 #include "SaberEquipment.h"
 #include "BoltProjectile.h"
 #include "../entity/SeveredLimb.h"
+#include "../entity/Weather.h"
 #include "SaberOffense.h"
 #include "ForceSpeed.h"
 #include "SaberModelTrace.h"
@@ -1962,6 +1963,41 @@ bool jkxSaberMoveController::ReplayGuard( idActor &owner, const idVec3 &base, co
 	return true;
 }
 
+// Raven WP_SaberDamageTrace tests the hilt outdoors before sampling a
+// point on the live blade. Wall-clipped blades can shrink to one unit.
+static void SaberRainFizz( const heldBlade_t &blade, const idActor &owner ) {
+	if ( !gameLocal.world || !SaberBladeEffects( blade, owner ) ) {
+		return;
+	}
+	const idVec3 span	= blade.tip - blade.base;
+	const float	 length = span.Length( );
+	if ( length <= 1.0f ) {
+		return;
+	}
+	// The map supplies the rain model. SaberBladeEffects above still
+	// uses the wielder's own title and equipment in mixed encounters.
+	switch ( gameLocal.GameVariant( ) ) {
+		case gameVariant_t::JK2SP:
+			if ( !jkxWeather::RainingAtJK2( blade.base ) || jk2::RandomFloat( gameLocal.random, 0, 500 ) >= length ) {
+				return;
+			}
+			break;
+		case gameVariant_t::JK3SP: {
+			const float chance = jkxWeather::SaberFizzChance( blade.base );
+			if ( chance <= 0 || jk2::RandomFloat( gameLocal.random, 0, 1 ) >= chance ) {
+				return;
+			}
+			break;
+		}
+		default:
+			return;
+	}
+	const idVec3 end = blade.base + span * jk2::RandomFloat( gameLocal.random, 0, 1 );
+	if ( *gameLocal.world->spawnArgs.GetString( "fx_saber_fizz" ) ) {
+		gameLocal.PlayEffect( gameLocal.world->spawnArgs, "fx_saber_fizz", end, idVec3( 0, 0, 1 ).ToMat3( ) );
+	}
+}
+
 void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style,
 										  bool attackWindow, int bladeIndex ) {
 	if ( bladeIndex < 0 || bladeIndex >= 16 ) {
@@ -2074,6 +2110,9 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 										   current, style, StartTime( ), EndTime( ), blade.posePower, base, tip,
 										   blade.previousBase, blade.previousTip )
 									 : 0;
+	}
+	if ( blade.due && !gameLocal.isMultiplayer ) {
+		SaberRainFizz( blade, actor );
 	}
 	if ( !continuous || blade.due ) {
 		history.base = base;
