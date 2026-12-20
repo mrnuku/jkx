@@ -136,28 +136,7 @@ CLASS_DECLARATION( idPlayer, jkxMultiplayerPlayer )
 EVENT( EV_FallingToDeath, jkxMultiplayerPlayer::Event_FallingToDeath )
 END_CLASS
 
-void jkxMultiplayerPlayer::StartFallingToDeath( ) {
-	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || !gameLocal.isServer || health <= 0 || spectating ||
-		 EventIsPosted( &EV_FallingToDeath ) ) {
-		return;
-	}
-	// ClientThink_real uses a strict comparison against FALL_FADE_TIME.
-	PostEventMS( &EV_FallingToDeath, 3001 );
-	if ( d_predictionLog.GetBool( ) ) {
-		gameLocal.Printf( "JKX_FALL slot=%d life=%d start=%d\n", entityNumber, predicted.life, gameLocal.time );
-	}
-}
-
-void jkxMultiplayerPlayer::Event_FallingToDeath( ) {
-	if ( gameLocal.isServer && health > 0 && !spectating ) {
-		if ( d_predictionLog.GetBool( ) ) {
-			gameLocal.Printf( "JKX_FALL slot=%d life=%d finish=%d\n", entityNumber, predicted.life, gameLocal.time );
-		}
-		noCorpse = true;
-		Damage( this, this, vec3_origin, "damage_arena_fall", 1.0f, INVALID_JOINT );
-		noCorpse = pfl.dead;
-	}
-}
+#include "Hazard.inl"
 
 void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteLong( life );
@@ -469,6 +448,12 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	buttonSent									 = 0;
 	buttonSentUntil								 = 0;
 	CancelEvents( &EV_FallingToDeath );
+	otherKiller				= NULL;
+	otherKillerTime			= 0;
+	otherKillerDebounceTime = 0;
+	spaceVolume				= NULL;
+	spaceLife				= 0;
+	fallLife				= 0;
 	ClearBodyShot( spawnArgs );
 	weaponLanding	   = { };
 	stepCycle  = 0;
@@ -1039,6 +1024,27 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 #include "Pose.inl"
 
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_HAZARD ) {
+		if ( msg.GetRemainingReadBits( ) == 72 ) {
+			const int life	= msg.ReadLong( );
+			const int state = msg.ReadByte( );
+			const int value = msg.ReadLong( );
+			if ( life >= predicted.life && life > 0 ) {
+				if ( state == HAZARD_FALL ) {
+					fallTime   = value;
+					fallLife   = life;
+					fallOrigin = jkx::OutcastActorOrigin( *this );
+				} else if ( state == HAZARD_SPACE && GetGameTitle( ) == jkx::GAME_JK3 ) {
+					spaceLife	= life;
+					spaceVolume = NULL;
+					if ( value ) {
+						spaceVolume.SetSpawnId( value );
+					}
+				}
+			}
+		}
+		return true;
+	}
 	if ( event == EVENT_BUTTON_HOLD ) {
 		if ( GetGameTitle( ) == jkx::GAME_JK3 && msg.GetRemainingReadBits( ) == 48 ) {
 			const int life = msg.ReadLong( );
@@ -1756,7 +1762,7 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly ) {
 				const idVec3 up		   = -physics.GetGravityNormal( );
 				const bool	 held	   = predicted.jumping && predicted.levitating && predicted.jumpHeld &&
 										 !physics.OnLadder( ) && physics.GetWaterLevel( ) < WATERLEVEL_WAIST &&
-										 !EventIsPosted( &EV_FallingToDeath );
+										 !FallingToDeath( );
 				const bool	 extending = jkx::ExtendingJumpMP(
 					ForceRank( "force_jump_level" ), physics.GetOrigin( ) * up - predicted.jumpStart,
 					physics.GetLinearVelocity( ) * up, held, predicted.forcePower );
@@ -1845,7 +1851,7 @@ void jkxMultiplayerPlayer::CheckGroundJump( idPhysics_Player &physics, const idV
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
 	// Only Outcast checks the forward wall on the initial ground jump.
 	// Academy requires another press in the air with a walkable floor below.
-	if ( EventIsPosted( &EV_FallingToDeath ) || ( academy && cmd.forwardmove > 0 && !cmd.rightmove ) ) {
+	if ( FallingToDeath( ) || ( academy && cmd.forwardmove > 0 && !cmd.rightmove ) ) {
 		return;
 	}
 	if ( !weapon || ( !weapon->IsType( jkxWeaponSaber::Type ) && !( academy && GetCurrentWeapon( ) == 12 ) ) ||
@@ -2459,6 +2465,20 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		StopActivePowersMP( );
 		return;
 	}
+	if ( academy ) {
+		UpdateSpace( physics );
+	}
+	if ( FallingToDeath( ) ) {
+		// Pmove consumes a neutral command until this life ends.
+		cmd.forwardmove			  = 0;
+		cmd.rightmove			  = 0;
+		cmd.upmove				  = 0;
+		cmd.buttons				  = 0;
+		usercmd.buttons			  = 0;
+		predicted.scope			  = { };
+		predicted.usingBinoculars = false;
+		return;
+	}
 	// Outcast traces before Pmove. Academy deliberately waits until after it.
 	if ( !academy ) {
 		TryUse( cmd );
@@ -2708,7 +2728,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	}
 	const rollGait_t &gait	   = rollGaits[ gameLocal.framenum % 256 ];
 	const bool		  sampled  = gait.frame == gameLocal.framenum && gait.life == predicted.life;
-	const bool		  allowed  = !( sampled && gait.jumpBlocked ) && !EventIsPosted( &EV_FallingToDeath );
+	const bool		  allowed  = !( sampled && gait.jumpBlocked ) && !FallingToDeath( );
 	const float	 height	  = physics.GetOrigin( ) * up - predicted.jumpStart;
 	const idVec3 velocity = physics.GetLinearVelocity( );
 	const float	 speed	  = velocity * up;
@@ -3065,6 +3085,13 @@ void jkxMultiplayerPlayer::CrashLandStep( const idPhysics_Player &physics, float
 }
 
 void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd ) {
+	if ( spaceGravity ) {
+		physics.SetGravity( previousGravity );
+		spaceGravity = false;
+	}
+	if ( gameLocal.isServer && physics.HasWalkableSupport( ) && gameLocal.time > otherKillerDebounceTime ) {
+		otherKillerTime = 0;
+	}
 	if ( gameLocal.isClient && health > 0 && !spectating ) {
 		directionHistory.Record( gameLocal.framenum, spawnArgs.GetInt( "movementDir" ) );
 	}
@@ -3278,7 +3305,7 @@ int jkx::SiegeDamageMP( int damage, const idDict &damageDef, bool saber ) {
 }
 
 bool jkxMultiplayerPlayer::CanTakeDamage( const idEntity *attacker, const idDict &damageDef ) const {
-	if ( damageDef.GetBool( "telefrag" ) ) {
+	if ( damageDef.GetBool( "telefrag" ) || damageDef.GetBool( "noProtection" ) ) {
 		return true;
 	}
 	const bool otherPlayer = attacker && attacker != this && attacker->IsType( idPlayer::Type );
@@ -3564,7 +3591,7 @@ bool jkxMultiplayerPlayer::TryRoll( const idPhysics_Player &physics, const userc
 		weapon && weapon->IsType( jkxWeaponSaber::Type ) ? static_cast<jkxWeaponSaber *>( weapon ) : NULL;
 	const rollGait_t &gait = rollGaits[ gameLocal.framenum % 256 ];
 	if ( gait.frame != gameLocal.framenum || gait.life != predicted.life || gait.rolling || gait.paired ||
-		 EventIsPosted( &EV_FallingToDeath ) ||
+		 FallingToDeath( ) ||
 		 !jkx::RollAllowedMP( academy, entityNumber, saber != NULL, GetCurrentWeapon( ) == 12, gait.busy, gait.starting,
 							  gait.soulCal ) ) {
 		return false;
@@ -4507,6 +4534,7 @@ void jkxMultiplayerPlayer::ApplyThrow( jkxMultiplayerPlayer &target, int rank, b
 		velocity.z = Max( 128.0f, velocity.z );
 	}
 	target.GetPhysics( )->SetLinearVelocity( velocity );
+	target.RememberPusher( this );
 	if ( d_predictionLog.GetBool( ) ) {
 		gameLocal.Printf(
 			"JKX_SHOVE slot=%d target=%d pull=%d rank=%d counter=%d speed=%d vz=%.2f hand=%d ready=%d frame=%d\n",
@@ -4744,6 +4772,7 @@ void jkxMultiplayerPlayer::DoGripAction( jkxMultiplayerPlayer &target, int rank 
 		return;
 	}
 	target.predicted.lifted = true;
+	target.RememberPusher( this );
 	if ( now > target.gripMoveTime ) {
 		idVec3 velocity = target.GetPhysics( )->GetLinearVelocity( );
 		if ( rank == 2 ) {

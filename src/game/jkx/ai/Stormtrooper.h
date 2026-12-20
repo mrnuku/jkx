@@ -14,6 +14,7 @@ public:
 	void ReceiveForceThrow( idActor &caster, bool pull, int rank );
 	bool BobaStopKnockdown( const idVec3 &direction, bool force );
 	void RocketeersAvoidDangerousFalls( );
+	bool FlyStartJK3( int duration );
 
 
 protected:
@@ -55,7 +56,6 @@ private:
 	void BobaFireFlameThrower( );
 	bool JetPackPoseJK3( );
 	stateResult_t State_JetPack( const stateParms_t &parms );
-	bool FlyStartJK3( int duration );
 	void FlyStopJK3( );
 	bool CheckSurrender( ) override;
 	void Investigate( );

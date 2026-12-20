@@ -8,6 +8,9 @@
 #include "mp/match/MatchDeadline.h"
 #include "jkx/mp/Player.h"
 #include "jkx/entity/TriggerPolicy.h"
+#include "jkx/entity/Hazard.h"
+#include "jkx/ai/Stormtrooper.h"
+#include "jkx/jk3mp/Siege.h"
 
 /*
 ===============================================================================
@@ -1611,7 +1614,20 @@ void idTrigger_Hurt::Spawn( void ) {
 // RAVEN END
 
 	nextTime = gameLocal.time;
-	if ( !on && spawnArgs.GetBool( "walkway_hurt" ) ) {
+	if ( spawnArgs.GetBool( "brush_trigger" ) && GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		if ( !gameLocal.isMultiplayer && TargetExcludedOnSkill( spawnArgs ) ) {
+			Disable( );
+			PostEventMS( &EV_Remove, 0 );
+			return;
+		}
+		// In campaign maps delay is F_INT seconds. Missing delay means
+		// full damage immediately rather than Q4's one-second interval.
+		delay	 = float( spawnArgs.GetInt( "delay" ) );
+		on		 = idStr::Icmp( spawnArgs.GetString( "source_class" ), "trigger_space" ) == 0 ||
+				   !( spawnArgs.GetInt( "spawnflags" ) & 1 );
+		nextTime = 0;
+	}
+	if ( !on && ( spawnArgs.GetBool( "walkway_hurt" ) || spawnArgs.GetBool( "brush_trigger" ) ) ) {
 		Disable( );
 	} else {
 		Enable( );
@@ -1625,6 +1641,8 @@ void idTrigger_Hurt::ThinkMatchPaused( int deltaMsec ) {
 	}
 }
 
+#include "jkx/entity/Hurt.inl"
+
 /*
 ================
 idTrigger_Hurt::Event_Touch
@@ -1633,6 +1651,16 @@ idTrigger_Hurt::Event_Touch
 void idTrigger_Hurt::Event_Touch( idEntity *other, trace_t *trace ) {
 	const char *damage;
 	if ( IsUseInactive( ) ) {
+		return;
+	}
+	if ( spawnArgs.GetBool( "brush_trigger" ) && GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		if ( !gameLocal.isClient && on && other ) {
+			if ( gameLocal.isMultiplayer ) {
+				HurtTouchMP( *other );
+			} else if ( other->CanTakeDamage( ) ) {
+				HurtTouchSP( *other );
+			}
+		}
 		return;
 	}
 	if ( ( spawnArgs.GetBool( "coolant_hurt" ) || spawnArgs.GetBool( "falling_hurt" ) ) && gameLocal.world != NULL &&
@@ -1656,14 +1684,18 @@ void idTrigger_Hurt::Event_Touch( idEntity *other, trace_t *trace ) {
 
 	if ( on && other && gameLocal.time >= nextTime ) {
 		if ( spawnArgs.GetBool( "falling_to_death" ) && other->IsType( jkxMultiplayerPlayer::Type ) &&
-			 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			 gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
 			// Raven hurt_touch clears the trigger timestamp so other players can fall too.
 			// Return before advancing nextTime. Only this player's pending event suppresses a repeat.
 			static_cast<jkxMultiplayerPlayer *>( other )->StartFallingToDeath( );
 			return;
 		}
 		damage = spawnArgs.GetString( "def_damage", "damage_painTrigger" );
-		other->Damage( this, NULL, vec3_origin, damage, 1.0f, INVALID_JOINT );
+		// Older campaign maps emitted a fixed lethal fall. Ordinary landings
+		// and new hurt brushes share a unit-scaled damage definition.
+		const bool oldFall =
+			!gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && spawnArgs.GetBool( "falling_hurt" );
+		other->Damage( this, NULL, vec3_origin, damage, oldFall ? 10000.0f : 1.0f, INVALID_JOINT );
 		if ( spawnArgs.GetBool( "falling_hurt" ) && other->health <= 0 && other->IsType( idPlayer::Type ) ) {
 			other->StartSoundShader( declManager->FindSound( spawnArgs.GetString( "snd_falling" ) ), SND_CHANNEL_VOICE,
 									 SSF_IS_VO, false, NULL );
@@ -1694,8 +1726,36 @@ void idTrigger_Hurt::Event_Toggle( idEntity *activator ) {
 	if ( IsUseInactive( ) ) {
 		return;
 	}
+	if ( spawnArgs.GetBool( "brush_trigger" ) ) {
+		if ( gameLocal.isClient || idStr::Icmp( spawnArgs.GetString( "source_class" ), "trigger_hurt" ) ) {
+			return;
+		}
+		if ( gameLocal.isMultiplayer ) {
+			if ( !( spawnArgs.GetInt( "spawnflags" ) & 2 ) ) {
+				return;
+			}
+			spawnArgs.SetInt( "hurt_activator", activator && activator->IsType( idPlayer::Type )
+													? gameLocal.GetSpawnId( activator )
+													: 0 );
+		} else {
+			if ( !spawnArgs.GetString( "source_targetname" )[ 0 ] ) {
+				return;
+			}
+			const idStr callback = spawnArgs.GetString( "function" );
+			if ( !callback.IsEmpty( ) ) {
+				idEntityPtr<idEntity> self( this );
+				const function_t	 *function = FindTargetScript( callback, *this );
+				if ( function ) {
+					RunTargetScript( function, this, callback, *this );
+				}
+				if ( !self.GetEntity( ) ) {
+					return;
+				}
+			}
+		}
+	}
 	on = !on;
-	if ( spawnArgs.GetBool( "walkway_hurt" ) ) {
+	if ( spawnArgs.GetBool( "walkway_hurt" ) || spawnArgs.GetBool( "brush_trigger" ) ) {
 		if ( on ) {
 			Enable( );
 		} else {

@@ -234,9 +234,11 @@ private:
 	bool				on;
 	float				delay;
 	int					nextTime;
+	void HurtTouchSP( idEntity &other );
+	void HurtTouchMP( idEntity &other );
 
-// RAVEN BEGIN
-// kfuller: added playeronly
+	// RAVEN BEGIN
+	// kfuller: added playeronly
 	bool				playerOnly;
 // RAVEN END
 

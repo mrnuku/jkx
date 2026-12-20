@@ -11,6 +11,7 @@
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/sp/camera/PanelTurret.h"
+#include "jkx/mp/Player.h"
 #include "gamesys/ScriptedDepthOfField.h"
 #include "gamesys/CinematicDepthOfField.h"
 #include "VRWristDisplay.h"
@@ -1184,6 +1185,13 @@ void idPlayerView::ScreenFade() {
 	float	t;
 	const bool previousUIViewportMode = renderSystem->GetUseUIViewportFor2D();
 
+	if ( gameLocal.isMultiplayer && player && player->IsType( jkxMultiplayerPlayer::Type ) ) {
+		const float alpha = static_cast<jkxMultiplayerPlayer *>( player )->FallFade( );
+		if ( alpha > 0 ) {
+			renderSystem->SetColor4( 0, 0, 0, alpha );
+			DrawAspectCorrectFullscreenMaterial( declManager->FindMaterial( "_white" ) );
+		}
+	}
 	if ( !fadeTime ) {
 		return;
 	}
@@ -1611,6 +1619,18 @@ void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {
 			view = mutableView;
 		}
 	
+	}
+	renderView_t fallView;
+	if ( gameLocal.isMultiplayer && player->IsType( jkxMultiplayerPlayer::Type ) &&
+		 static_cast<jkxMultiplayerPlayer *>( player )->FallingToDeath( ) ) {
+		fallView = *view;
+		static_cast<jkxMultiplayerPlayer *>( player )->FallView( fallView );
+		view = &fallView;
+	} else if ( !gameLocal.isMultiplayer && player->health <= 0 && !gameLocal.GetCamera( ) &&
+				!player->GetPrivateCameraView( ) && player->spawnArgs.FindKey( "hurt_camera" ) ) {
+		fallView		 = *view;
+		fallView.vieworg = player->spawnArgs.GetVector( "hurt_camera" );
+		view			 = &fallView;
 	}
 	bool guiRendered = false;
 

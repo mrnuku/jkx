@@ -16458,6 +16458,9 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 			}
 			
 			physicsObj.SetLinearVelocity( physicsObj.GetLinearVelocity() + kick );
+			if ( mpImpulse && kick.LengthSqr( ) > 0.0f && IsType( jkxMultiplayerPlayer::Type ) ) {
+				static_cast<jkxMultiplayerPlayer *>( this )->RememberPusher( attacker );
+			}
 			if ( gameLocal.isMultiplayer && botManager.IsBot( entityNumber ) ) {
 				// A thrown bot may need to fight its fall; see rvBot::RecoverInAir.
 				botManager.OnPlayerKnockback( this, kick );
