@@ -143,7 +143,7 @@ static bool ExportMapTurrets( const bspView_t &bsp, const char *base, const char
 							   &owned, "models/map_objects/imp_mine/turret_cannon_base", &placed ) ) {
 			return false;
 		}
-		const char *const cues[] = { "startup", "shutdown", "ping", "move" };
+		const char *const cues[] = { "startup", "ping", "move" };
 		for ( const char *cue : cues ) {
 			const bool	loop   = !idStr::Cmp( cue, "move" );
 			const idStr source = idStr( "sound/chars/turret/" ) + cue + ( loop ? ".wav" : ".mp3" );
@@ -160,6 +160,13 @@ static bool ExportMapTurrets( const bspView_t &bsp, const char *base, const char
 			 !TurretSound( assets, root + "_turret_fire", samples[ 0 ], false, sounds, work, output, owned ) ) {
 			return false;
 		}
+	}
+	// SP turret_turnoff still plays shutdown for a scripted turbo laser,
+	// even though finish_spawning_turret precaches only its turning sound.
+	if ( ( normal || ( turbo && !multiplayer ) ) &&
+		 !TurretSound( assets, root + "_turret_shutdown", "sound/chars/turret/shutdown.mp3", false, sounds, work,
+					   output, owned ) ) {
+		return false;
 	}
 	if ( hoth ) {
 		const char *const parts[] = { "_base", "_bottom", "_top", "_top_new" };

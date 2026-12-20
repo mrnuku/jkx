@@ -97,8 +97,9 @@ static bool WriteMapTurrets( mapWriter_t &out, const mapSettings_t &settings ) {
 			TurretKey( out, settings, "def_projectile", "", attack, "_projectile" );
 			TurretKey( out, settings, "fx_turret_flash", "effects/", attack, "_flash.fx" );
 			TurretKey( out, settings, "snd_move", "sound/", suffix, "_move" );
-			if ( kind == TURRET_TURBO ) {
+			if ( kind == TURRET_TURBO && !mp ) {
 				TurretKey( out, settings, "snd_fire", "sound/", "_turbo", "_fire" );
+				TurretKey( out, settings, "snd_shutdown", "sound/", "_turret", "_shutdown" );
 			}
 		} else {
 			TurretKey( out, settings, "snd_fire", "sound/", "_turret", "_fire" );
