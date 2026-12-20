@@ -150,7 +150,8 @@ bool FallingDeath( idActor &actor, const char *damageDefName ) {
 	if ( gameLocal.isMultiplayer || actor.GetGameTitle( ) == TITLE_UNSET ) {
 		return false;
 	}
-	if ( damageDefName && ( !idStr::Icmp( damageDefName, "damage_fall" ) || !idStr::Icmp( damageDefName, "damage_fall_unprotected" ) ) ) {
+	if ( damageDefName && ( !idStr::Icmp( damageDefName, "damage_fall" ) || !idStr::Icmp( damageDefName, "damage_fall_unprotected" ) ||
+							 !idStr::Icmp( damageDefName, "damage_target_fall" ) ) ) {
 		return true;
 	}
 	const char *legs = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
@@ -200,6 +201,7 @@ const char *PickDeathAnim( idActor &actor, hitLoc_t region, int damage, const ch
 	} else if ( FallingDeath( actor, name ) ) {
 		pose = FallImpactPose( actor );
 	} else if ( !idStr::Icmp( name, "damage_noair" ) || !idStr::Icmp( name, "damage_openq4_drown" ) ||
+				!idStr::Icmp( name, "damage_target_electrocute" ) ||
 				( !idStr::Icmp( name, "damage_painTrigger" ) && actor.spawnArgs.GetInt( "shockedUntil" ) > gameLocal.time ) ||
 				( academy && ( !idStr::Icmp( name, "damage_force_drain" ) || !idStr::Icmp( name, "noghri_gas_damage" ) ) ) ) {
 		pose = 17;

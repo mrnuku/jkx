@@ -698,12 +698,18 @@ static void TestEntities( ) {
 			   strstr( mapText, "\"origin\" \"1 -2.5 30\"" ) != NULL,
 		   "source start identity/pose changed" );
 	Check( strstr( mapText, "\"classname\" \"info_player_start\"" ) != NULL, "single-player spawn lost" );
-	const char mixed[] = "{ classname worldspawn gravity 625 }\n{ classname info_player_start spawnflags 65 }\n"
-						 "{ classname info_player_deathmatch nobots 1 }\n{ classname info_player_duel nohumans 1 }\n"
-						 "{ classname info_player_duel1 }\n{ classname info_player_duel2 }\n"
-						 "{ classname team_CTF_redplayer }\n{ classname team_CTF_bluespawn }\n{ classname "
-						 "info_player_start_red nobots 0 }\n{ classname info_player_start_blue nohumans -1 }\n"
-						 "{ classname info_player_siegeteam1 startoff 1 }\n{ classname info_player_siegeteam2 }\n";
+	const char mixed[] =
+		"{ classname worldspawn gravity 625 }\n{ classname info_player_start spawnflags 65 }\n"
+		"{ classname info_player_deathmatch nobots 1 }\n{ classname info_player_duel nohumans 1 }\n"
+		"{ classname info_player_duel1 }\n{ classname info_player_duel2 }\n"
+		"{ classname team_CTF_redplayer }\n{ classname team_CTF_bluespawn }\n{ classname "
+		"info_player_start_red nobots 0 }\n{ classname info_player_start_blue nohumans -1 }\n"
+		"{ classname info_player_siegeteam1 startoff 1 }\n{ classname info_player_siegeteam2 }\n"
+		"{ classname target_delay targetname start target gates wait 0 random 0.125 spawnflags 1 }\n"
+		"{ classname target_counter targetname gates target finish target2 retry count 3 bounceCount -1 }\n"
+		"{ classname target_random target winners }\n{ classname target_give target kit }\n"
+		"{ classname target_print message @START wait 700 }\n{ classname func_timer spawnflags 1 }\n"
+		"{ classname trigger_always target start }\n";
 	idList<unsigned char> mixedBytes = EntityFixture( mixed, sizeof( mixed ) );
 	bspView_t			  mixedBsp;
 	entityView_t		  mixedEntities;
@@ -793,6 +799,21 @@ static void TestEntities( ) {
 		   "Academy multiplayer starts lost" );
 	academyMap.bytes.Append( 0 );
 	const char *academyText = reinterpret_cast<const char *>( academyMap.bytes.Ptr( ) );
+	Check( GiveOnlyItem( mixedEntities, "kit" ) && !GiveOnlyItem( mixedEntities, "start" ) &&
+			   !GiveOnlyItem( mixedEntities, "unknown" ),
+		   "Only target_give items suppress respawn" );
+	const char *const maps[] = { outcastEntry, academyEntry, arenaText, academyText };
+	for ( const char *map : maps ) {
+		Check( strstr( map, "\"world_target\"\n\"name\" \"q3_relay_12\"" ) &&
+				   strstr( map, "\"source_spawnflags\" \"1\"\n\"wait\" \"0\"\n\"random\" \"0.125\"" ) &&
+				   strstr( map, "\"message\" \"@START\"\n\"wait\" \"700\"" ) &&
+				   strstr( map, "\"source_classname\" \"func_timer\"" ) &&
+				   strstr( map, "\"source_classname\" \"trigger_always\"" ),
+			   "World targets lost source timing, flags or message" );
+		Check( ( strstr( map, "\"counter_target2\" \"retry\"" ) != NULL ) == ( map != arenaText ) &&
+				   ( strstr( map, "\"source_classname\" \"target_random\"" ) != NULL ) == ( map != arenaText ),
+			   "Outcast MP must exclude counter and random targets" );
+	}
 	const char *gravityKey	= "\"gravity\" \"625\"";
 	Check( strstr( academyEntry, gravityKey ) && strstr( outcastEntry, gravityKey ) &&
 			   strstr( arenaText, gravityKey ) && strstr( academyText, gravityKey ),

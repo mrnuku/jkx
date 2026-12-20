@@ -26577,6 +26577,15 @@ static idStr MPFormatLocalizedTemplate( const char *tmpl, const char *p1, const 
 	return out;
 }
 
+static void MPShowCenterPrint( idPlayer *local, const idStr &notice, bool persist, int type1, int type2 ) {
+	if ( jkxClassicHud::MultiplayerActive( ) && !persist && type1 == idMultiplayerGame::CPARM_NONE &&
+		 type2 == idMultiplayerGame::CPARM_NONE && !notice.IsEmpty( ) ) {
+		local->playerView.ShowTargetNotice( notice.c_str( ) );
+	} else {
+		local->GUIMainNotice( notice.c_str( ), persist );
+	}
+}
+
 /*
 ================
 idMultiplayerGame::CenterPrint
@@ -26627,7 +26636,7 @@ void idMultiplayerGame::CenterPrint( int to, const char *strId, centerPrintParm_
 
 	const char *localized = common->GetLocalizedString( strId );
 	const idStr notice = MPFormatLocalizedTemplate( localized, MPFormatCenterPrintParm( type1, parm1 ), MPFormatCenterPrintParm( type2, parm2 ) );
-	local->GUIMainNotice( notice.c_str(), persist );
+	MPShowCenterPrint( local, notice, persist, type1, type2 );
 }
 
 /*
@@ -26799,7 +26808,7 @@ idMultiplayerGame::ReceiveCenterPrint
 ================
 */
 void idMultiplayerGame::ReceiveCenterPrint( const idBitMsg &msg ) {
-	char	strId[ 128 ];
+	char	strId[ MAX_GAME_MESSAGE_SIZE ];
 	bool	persist;
 	int		type1, parm1, type2, parm2;
 
@@ -26820,7 +26829,7 @@ void idMultiplayerGame::ReceiveCenterPrint( const idBitMsg &msg ) {
 
 	const char *localized = common->GetLocalizedString( strId );
 	const idStr notice = MPFormatLocalizedTemplate( localized, MPFormatCenterPrintParm( type1, parm1 ), MPFormatCenterPrintParm( type2, parm2 ) );
-	local->GUIMainNotice( notice.c_str(), persist );
+	MPShowCenterPrint( local, notice, persist, type1, type2 );
 }
 // openQ4 END
 

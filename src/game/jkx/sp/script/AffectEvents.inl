@@ -156,14 +156,20 @@ void idEntity::ActivateNamedTargets( const char *target, const char *source, idE
 	const idStr			  location( source );
 	idEntityPtr<idEntity> owner( this );
 	idEntityPtr<idEntity> activatorRef( activator );
-	int					  matched = 0;
-	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL && !name.IsEmpty( ); ++i ) {
+	// Academy SP resolves the literal "self" before the targetname scan.
+	// Both multiplayer implementations skip the sender on a group match.
+	const bool useSelf = !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && !name.Icmp( "self" );
+	const int first = useSelf ? entityNumber : 0;
+	const int end = useSelf ? first + 1 : ENTITYNUM_MAX_NORMAL;
+	int matched = 0;
+	for ( int i = first; i < end && !name.IsEmpty( ); ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
-		if ( entity == NULL || name.Icmp( entity->spawnArgs.GetString( "source_targetname" ) ) != 0 ) {
+		if ( entity == NULL || entity->GetInstance( ) != GetInstance( ) ||
+			 ( !useSelf && name.Icmp( entity->spawnArgs.GetString( "source_targetname" ) ) != 0 ) ) {
 			continue;
 		}
 		++matched;
-		if ( entity->IsUseInactive( ) ) {
+		if ( ( gameLocal.isMultiplayer && entity == this ) || entity->IsUseInactive( ) ) {
 			continue;
 		}
 		// Raven G_UseTargets2 stops if a callback removes the source. A Q4 signal can

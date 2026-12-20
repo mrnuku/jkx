@@ -25,12 +25,19 @@
 #endif
 
 void idPlayerView::ShowSecretNotice( ) {
+	targetNotice.Clear( );
 	checkpointNotice	= false;
 	campaignNoticeUntil = gameLocal.time + 3000;
 }
 
 void idPlayerView::ShowCheckpointNotice( ) {
+	targetNotice.Clear( );
 	checkpointNotice	= true;
+	campaignNoticeUntil = gameLocal.time + 3000;
+}
+
+void idPlayerView::ShowTargetNotice( const char *text ) {
+	targetNotice		= text;
 	campaignNoticeUntil = gameLocal.time + 3000;
 }
 
@@ -38,7 +45,9 @@ void idPlayerView::DrawCampaignNotice( ) const {
 	if ( campaignNoticeUntil <= gameLocal.time ) {
 		return;
 	}
-	const char		 *text		  = common->GetLocalizedString( checkpointNotice ? "#str_107656" : "#str_981153" );
+	const char		 *text		  = targetNotice.IsEmpty( )
+										? common->GetLocalizedString( checkpointNotice ? "#str_107656" : "#str_981153" )
+										: targetNotice.c_str( );
 	const idMaterial *font		  = declManager->FindMaterial( "fonts/english/bigchars" );
 	const int		  width		  = int( strlen( text ) ) * BIGCHAR_WIDTH;
 	const bool		  useViewport = renderSystem->GetUseUIViewportFor2D( );

@@ -48,6 +48,7 @@ static void DropDeathSaber( idActor &actor, rvWeapon *weapon, hitLoc_t hit, cons
 	if ( !gameLocal.random.RandomInt( 2 ) && !NonLocationSpecificDamage( actor.GetGameTitle( ), damage ) &&
 		 !( academy && !idStr::Icmp( damage, "concussion_alt_damage" ) ) && idStr::Icmp( damage, "thermal_direct" ) &&
 		 idStr::Icmp( damage, "damage_impact" ) && idStr::Icmp( damage, "damage_fall" ) &&
+		 idStr::Icmp( damage, "damage_target_fall" ) &&
 		 idStr::Icmp( damage, "damage_fall_unprotected" ) && idStr::Icmp( damage, "damage_crush" ) ) {
 		return;
 	}

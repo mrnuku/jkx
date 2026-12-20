@@ -146,6 +146,7 @@ struct mapScriptRunner_t {
 	char				  saberMenu[ 12 ];
 	char				  weaponMenu[ 12 ];
 	char				  exitFlags[ 12 ];
+	bool				  worldTarget;
 	bool				  relayCallback;
 	bool				 cinematicSkip;
 	int					  skipIndex;
@@ -417,6 +418,8 @@ struct mapSettings_t {
 	bool					  jk2Campaign		 = false;
 };
 
+const char *WorldTargetClass( const entityView_t &entities, int index, bool academy, bool multiplayer );
+bool GiveOnlyItem( const entityView_t &entities, const char *name );
 const char *PlayerStartClass( const entityView_t &entities, int index, bool academyArena );
 
 struct mapStart_t {

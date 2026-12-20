@@ -3451,9 +3451,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const int			  doorToggle  = 8;
 		const int			  doorStartOpen = 1;
 		const int			  doorLocked  = 16;
-		const bool			  delayedTarget = classname != NULL && entities.Equal( *classname, "target_delay" );
-		const bool			  relay			= activate || deactivate || counter || checkpoint || delayedTarget ||
-											  ( classname != NULL && entities.Equal( *classname, "target_relay" ) );
+		const bool			  worldTarget	= WorldTargetClass( entities, index, false, false ) != NULL;
+		if ( worldTarget && !entities.Find( index, "usescript" ) ) {
+			continue;
+		}
+		const bool			  relay = activate || deactivate || checkpoint || worldTarget;
 		const bool smallShield			 = classname != NULL && entities.Equal( *classname, "item_shield_sm_instant" );
 		const bool largeShield			 = classname != NULL && entities.Equal( *classname, "item_shield_lrg_instant" );
 		const bool			  bacta		 = classname != NULL && entities.Equal( *classname, "item_bacta" );
@@ -7104,43 +7106,23 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				continue;
 			}
 		}
-		if ( relay ) {
+		if ( worldTarget ) {
+			runner.worldTarget	 = true;
+			runner.relayCallback = true;
+		} else if ( relay ) {
 			if ( ( int( flags ) & ~128 ) != 0 ||
-				 ( !counter && !checkpoint && !activate && !deactivate && callback[ 0 ] != '\0' ) ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-				 ( runner.relayTarget[ 0 ] == '\0' && !checkpoint && ( !counter || callback[ 0 ] == '\0' ) ) ||
+				 ( runner.relayTarget[ 0 ] == '\0' && !checkpoint ) ||
 				 ( checkpoint && ( runner.targetName[ 0 ] == '\0' || flags != 0 || runner.delay != 0 ||
-								   runner.wait != 0 || runner.relayTarget[ 0 ] != '\0' ) ) ||
-				 ( delayedTarget &&
-				   ( flags != 0 || count != 1 || runner.delay != 0 || runner.wait <= 0 ||
-					 entities.Find( index, "random" ) != NULL || entities.Find( index, "target2" ) != NULL ) ) ) {
-				common->Warning(
-					"jkxQ3Convert: deferred relay entity %d (unsupported flags, callback or missing target)", index );
+								   runner.wait != 0 || runner.relayTarget[ 0 ] != '\0' ) ) ) {
+				common->Warning( "jkxQ3Convert: deferred relay entity %d (unsupported flags or missing target)",
+								 index );
 				++deferredRelays;
 				continue;
-			}
-			if ( delayedTarget ) {
-				runner.delay = runner.wait;
-				runner.wait	 = 0;
 			}
 			runner.checkpoint		  = checkpoint;
 			runner.changesActiveState = activate || deactivate;
 			runner.activeState		  = activate;
-			if ( counter ) {
-				float resets = 0;
-				if ( count < 0 || !entities.Scalar( index, "bounceCount", resets, found ) || resets != 0 ||
-					 !RunnerText( entities, index, "target2", runner.counterTarget2,
-								  sizeof( runner.counterTarget2 ) ) ) {
-					common->Warning(
-						"jkxQ3Convert: deferred counter entity %d (invalid count, reset or secondary target)", index );
-					++deferredRelays;
-					continue;
-				}
-				runner.counter = true;
-				runner.count   = count == 0 ? 2 : int( count );
-				runner.delay   = 0;
-				runner.wait	   = -1;
-			}
 			if ( callback[ 0 ] == '\0' ) {
 				runners.entries.Append( runner );
 				++relayCount;
@@ -7155,8 +7137,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		const int		 difficultyShift  = 8;
 		const int		 difficultyMask	  = 7 << difficultyShift;
 		const int		 allowedFlags	  = 1 | 128 | ( difficultyRunner ? difficultyMask : 0 );
-		if ( ( !trigger && ( int( flags ) & ~allowedFlags ) != 0 ) || !CanonicalIcarusPath( callback, path ) ||
-			 !assets.Find( path, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) ) {
+		if ( ( !trigger && !worldTarget && ( int( flags ) & ~allowedFlags ) != 0 ) ||
+			 !CanonicalIcarusPath( callback, path ) || !assets.Find( path, reference ) ||
+			 !assets.Read( reference, bytes, 1024u * 1024u ) ) {
 			common->Warning( "jkxQ3Convert: deferred runner entity %d (unsupported flags or unavailable callback '%s')",
 							 index, callback );
 			++deferredCallback;
@@ -7419,7 +7402,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		if ( skip.cinematicSkip ) {
 			runners.entries.Append( skip );
 		}
-		if ( counter || checkpoint ) {
+		if ( worldTarget || checkpoint ) {
 			++relayCount;
 		} else if ( trigger ) {
 			++triggerCount;
@@ -7428,7 +7411,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 		} else {
 			runner.count = int( count );
 		}
-		runner.runOnActivator = ( int( flags ) & 1 ) != 0;
+		runner.runOnActivator = !worldTarget && ( int( flags ) & 1 ) != 0;
 		idStr::Copynz( runner.sourceScript, path.c_str( ), sizeof( runner.sourceScript ) );
 		runners.entries.Append( runner );
 		if ( cinematic3 ) {
@@ -10622,7 +10605,12 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				cast = "cin_kothos";
 			}
 		}
-		const bool counter = entities.Equal( *type, "target_counter" );
+		const bool counter	   = arena.siege && entities.Equal( *type, "target_counter" );
+		const bool worldTarget = !counter && !( arena.siege && entities.Equal( *type, "target_relay" ) ) &&
+								 WorldTargetClass( entities, i, true, multiplayer ) != NULL;
+		if ( worldTarget && ( multiplayer || !entities.Find( i, "usescript" ) ) ) {
+			continue;
+		}
 		// Animated and usable props need their own model states, not a rigid cinematic mover.
 		const bool cinematicProp = entities.Equal( *type, "misc_model_breakable" ) &&
 								   entities.Find( i, "script_targetname" ) && !entities.Find( i, "spawnflags" );
@@ -10662,8 +10650,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool brush		= usable || mover || trigger || breakable || hurt || door || platform;
 		const bool relay		= arena.siege && entities.Equal( *type, "target_relay" );
 		const bool objective	= arena.siege && entities.Equal( *type, "info_siege_objective" );
-		if ( !relay && !objective && !cast && !counter && !howler && !trooper && !fx && !brush && !changeActive &&
-			 !checkpoint && !rosh && !placed && !tag && !exit && !goal &&
+		if ( !worldTarget && !relay && !objective && !cast && !counter && !howler && !trooper && !fx && !brush &&
+			 !changeActive && !checkpoint && !rosh && !placed && !tag && !exit && !goal &&
 			 !entities.Equal( *type, "target_scriptrunner" ) ) {
 			continue;
 		}
@@ -10742,7 +10730,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			runner.changesActiveState = true;
 			runner.activeState		  = activate;
 		}
-		if ( ( checkpoint || ( changeActive && !multiplayer ) ) && entities.Find( i, "usescript" ) ) {
+		if ( ( worldTarget || checkpoint || ( changeActive && !multiplayer ) ) && entities.Find( i, "usescript" ) ) {
+			runner.worldTarget	 = worldTarget;
 			runner.checkpoint	 = checkpoint;
 			runner.relayCallback = true;
 		} else if ( changeActive ) {
@@ -11099,7 +11088,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				 !CanonicalIcarusPath( callback, runner.sourceScript ) ||
 				 !entities.Scalar( i, "delay", runner.delay, found ) ||
 				 !entities.Scalar( i, "wait", runner.wait, found ) || !entities.Scalar( i, "count", count, found ) ||
-				 flags < 0 || flags > 129 || flags != int( flags ) || ( int( flags ) & ~129 ) ||
+				 flags < 0 || flags > 65535 || flags != int( flags ) || ( !worldTarget && ( int( flags ) & ~129 ) ) ||
 				 ( found && ( count < -1 || count > 100000 || count != int( count ) ) ) ) {
 				common->Warning( "jkxQ3Convert: invalid Academy script runner %d", i );
 				return false;
@@ -12205,11 +12194,19 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 			if ( !entities.Scalar( i, "wait", wait, found ) ) {
 				return false;
 			}
+			char targetName[ 128 ];
+			if ( !RunnerText( entities, i, "targetname", targetName, sizeof( targetName ) ) ) {
+				return false;
+			}
 			output += va( "{\n\"classname\" \"arena_pickup\"\n\"name\" \"q3_pickup_%d\"\n"
 						  "\"q3_source_entity\" \"%d\"\n\"arena_item\" \"%s\"\n\"model\" \"%s\"\n"
 						  "\"origin\" \"%.9g %.9g %.9g\"\n\"respawn\" \"%g\"\n\"no_respawn\" \"%d\"\n",
 						  i, i, item.name, model.c_str( ), origin[ 0 ], origin[ 1 ], origin[ 2 ],
-						  wait > 0 ? wait : float( item.respawn ), wait == -1 );
+						  wait > 0 ? wait : float( item.respawn ), wait == -1 || GiveOnlyItem( entities, targetName ) );
+			if ( targetName[ 0 ] ) {
+				output +=
+					va( "\"source_targetname\" \"%s\"\n\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n", targetName );
+			}
 			static const char *const keys[] = { "count", "angle", "spawnflags", "notfree", "notteam" };
 			for ( const char *key : keys ) {
 				float value = 0;
