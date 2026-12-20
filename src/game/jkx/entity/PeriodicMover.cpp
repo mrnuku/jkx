@@ -3,6 +3,7 @@
 #include "MoverPolicy.h"
 #include "MoverUse.h"
 #include "../jk3mp/BrushDamage.h"
+#include "../mp/BrushExplosion.h"
 
 const idEventDef EV_BreakRotating( "<jkxBreakRotating>", "E" );
 
@@ -234,31 +235,6 @@ void jkxPeriodicMover::Event_Break( idEntity *attacker ) {
 			return;
 		}
 	}
-	const float radius = spawnArgs.GetFloat( "splashRadius" );
-	const float amount = spawnArgs.GetFloat( "splashDamage" );
-	if ( radius > 0 && amount > 0 ) {
-		idEntity *nearby[ MAX_GENTITIES ];
-		const int count = gameLocal.EntitiesTouchingBounds( this, idBounds( origin ).Expand( radius ), MASK_ALL, nearby,
-															MAX_GENTITIES );
-		for ( int i = 0; i < count; ++i ) {
-			idEntity *victim = nearby[ i ];
-			if ( victim == this || !victim->fl.takedamage ) {
-				continue;
-			}
-			idVec3	  direction;
-			const int points = gameLocal.RadiusDamagePoints( origin, this, *victim, radius, amount, direction );
-			if ( points > 0 ) {
-				idActor	  *actor = idActor::UsesDamageImpulse( *victim ) ? static_cast<idActor *>( victim ) : NULL;
-				const bool priorRadius = actor && actor->radiusDamage;
-				if ( actor ) {
-					actor->radiusDamage = true;
-				}
-				victim->Damage( this, this, direction, "damage_rotating_splash", points, INVALID_JOINT );
-				if ( actor ) {
-					actor->radiusDamage = priorRadius;
-				}
-			}
-		}
-	}
+	jkx::BrushSplash( *this, origin );
 	PostEventMS( &EV_Remove, 0 );
 }
