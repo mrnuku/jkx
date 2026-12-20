@@ -3162,3 +3162,9 @@ LLVM 23.1.7 Release built the game module, client, dedicated server and native t
 ### W3 platform trigger extraction
 
 The Academy arena path from 85d03a93a still uses idPlat::Event_Touch. The native trigger allocation and linking now live in [CreatePlatTrigger](../../src/game/Mover.cpp "idMover_Binary::CreatePlatTrigger"). The original owner keeps the trigger pointer, lifetime and touch decision. The four Raven SpawnPlatTrigger paths need distinct contact rules in the next batch. No world.platform outcome or dashboard score changes in this extraction.
+
+### W3 native mover inputs
+
+Raven 85f5846 and d71d53e g_mover, compared with OpenJK 260c59c2, interpret targeted doors and grouped brush entities at spawn. Following 85d03a93a and 99e5463b4, [ReadBrushMover](../../src/tools/q3converter/Q3Convert.cpp "ReadBrushMover") retains door teams, initial position, use conditions and hooks. [ReadWorldMovers](../../src/tools/q3converter/Q3Convert.cpp "ReadWorldMovers") fills unclaimed brush identities without replacing existing campaign bindings. [WriteMoverKeys](../../src/tools/q3converter/Q3Map.cpp "WriteMoverKeys") keeps authored angles separate from the native brush pivot. Outcast MP platform delay is in milliseconds. SP and Academy MP doors use seconds. SP scripted beam tracks retain per-corner waits and flags. The shared writer preserves the existing rack output.
+
+The conversion stage earns no new gameplay credit. Native Q3BspTest covers targeted door flags, direction, platform delay and path aliases at the batch boundary. Check the generated definitions and native callback consumers in W9 before claiming live equivalence.

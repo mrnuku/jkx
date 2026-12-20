@@ -58,6 +58,8 @@ enum mapActorKind_t {
 static const int MAX_KEJIM_BEAM_TRAIN_CORNERS = 16;
 
 struct mapBeamTrainCorner_t {
+	float wait;
+	float flags;
 	float origin[ 3 ];
 	float speed;
 	char  fire[ 64 ];
@@ -252,8 +254,10 @@ struct mapScriptRunner_t {
 	float				 staticFrameYaw;
 	bool  usableCallback;
 	bool  slidingDoor;
+	bool				  binaryButton;
+	bool				  periodicMover;
+	bool				  brushTrain;
 	bool				  platform;
-	float				  platformHeight;
 	bool			   mouseSpawner;
 	int					 beamTrainCount;
 	bool				 beamTrainLoop;

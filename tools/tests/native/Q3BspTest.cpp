@@ -1621,6 +1621,46 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( shutterMap, "\"no_touch\" \"1\"\n\"source_targetname\" \"danger_turret_2\"" ) != NULL,
 		   "Base danger shutter lost its native toggle, direction, speed or activation alias" );
 
+	{
+		static const char movers[] =
+			"{ classname worldspawn }\n"
+			"{ classname func_door spawnflags 66 angles \"0 90 0\" delay 2 target2 close teamallow 1 }\n"
+			"{ classname path_corner origin \"1 2 3\" targetname entrance target exit wait 3 speed 111 spawnflags 2 }\n"
+			"{ classname func_plat height 42 delay 500 }\n";
+		idList<unsigned char> moverBytes = EntityFixture( movers, sizeof( movers ) );
+		bspView_t			  moverBsp;
+		entityView_t		  moverEntities;
+		Check( moverBsp.Open( moverBytes.Ptr( ), moverBytes.Num( ) ) && moverEntities.Open( moverBsp ),
+			   "invalid binary mover entities" );
+		mapSettings_t converted	   = settings;
+		converted.entities		   = &moverEntities;
+		converted.multiplayerArena = true;
+		converted.academyScene	   = true;
+		shutter.sourceEntity	   = 1;
+		testFile_t doorFile;
+		Check( WriteCollisionMap( bsp, 0, doorFile, converted, report ), "Academy door output" );
+		doorFile.bytes.Append( 0 );
+		const char *doorText = reinterpret_cast<const char *>( doorFile.bytes.Ptr( ) );
+		Check( strstr( doorText, "\"source_angles\" \"0 90 0\"" ) && strstr( doorText, "\"openWait\" \"2\"" ) &&
+				   strstr( doorText, "\"force_activate\" \"1\"" ) && strstr( doorText, "\"player_use_brush\" \"1\"" ) &&
+				   strstr( doorText, "\"door_on_closing\" \"close\"" ) && strstr( doorText, "\"teamallow\" \"1\"" ) &&
+				   strstr( doorText, "\"classname\" \"train_corner\"" ) && strstr( doorText, "\"speed\" \"111\"" ) &&
+				   strstr( doorText, "\"source_target\" \"exit\"" ),
+			   "door use flags or train route dropped" );
+		shutter.sourceEntity   = 3;
+		shutter.slidingDoor	   = false;
+		shutter.platform	   = true;
+		shutter.scriptedMover  = true;
+		converted.academyScene = false;
+		testFile_t liftFile;
+		Check( WriteCollisionMap( bsp, 0, liftFile, converted, report ), "Outcast platform output" );
+		liftFile.bytes.Append( 0 );
+		const char *lift = reinterpret_cast<const char *>( liftFile.bytes.Ptr( ) );
+		Check( strstr( lift, "\"classname\" \"world_binary\"" ) && strstr( lift, "\"delay_ms\" \"500\"" ) &&
+				   strstr( lift, "\"height\" \"42\"" ),
+			   "Outcast platform delay or displacement changed" );
+	}
+
 	mapScriptRunner_t turrets[ 7 ] = { };
 	turrets[ 0 ].sourceEntity	   = 1514;
 	turrets[ 1 ].sourceEntity	   = 1528;

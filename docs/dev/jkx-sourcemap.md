@@ -356,7 +356,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Player | 100 | 115 | 103 | 1 | 25 | 4 | 16 | 54 | 44 | 8 | 0 | 0 |
 | Combat | 28 | 42 | 41 | 0 | 0 | 0 | 0 | 8 | 9 | 6 | 0 | 0 |
-| World | 86 | 66 | 18 | 0 | 3 | 50 | 4 | 9 | 30 | 30 | 3 | 0 |
+| World | 97 | 66 | 18 | 0 | 3 | 50 | 4 | 9 | 30 | 27 | 3 | 0 |
 | Presentation | 201 | 48 | 119 | 8 | 26 | 20 | 8 | 37 | 9 | 17 | 3 | 0 |
 | Systems | 29 | 43 | 7 | 0 | 0 | 3 | 0 | 5 | 1 | 0 | 2 | 0 |
 | Npc | 4 | 160 | 3 | 0 | 2 | 63 | 0 | 110 | 0 | 0 | 0 | 0 |
@@ -369,7 +369,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 2 | 43 | 0 | 0 | 0 | 3 | 0 | 51 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 783 | 920 | 598 | 9 | 71 | 169 | 47 | 396 | 196 | 67 | 13 | 0 |
+| Total | 794 | 920 | 598 | 9 | 71 | 169 | 47 | 396 | 196 | 64 | 13 | 0 |
 
 ### Sharing by variant
 
@@ -377,16 +377,16 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 1,935 | 1,757 | 9 | 169 |
-| JK2MP | 1,456 | 1,394 | 15 | 47 |
-| JK3SP | 2,237 | 1,757 | 84 | 396 |
-| JK3MP | 1,709 | 1,394 | 119 | 196 |
+| JK2SP | 1,946 | 1,768 | 9 | 169 |
+| JK2MP | 1,464 | 1,402 | 15 | 47 |
+| JK3SP | 2,245 | 1,768 | 81 | 396 |
+| JK3MP | 1,717 | 1,402 | 119 | 196 |
 
 ### Candidate overlap
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 297 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 209 share every mapped decision, 46 mix common and narrower decisions, and 42 have no confirmed four-way decision.
+Of 299 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 211 share every mapped decision, 46 mix common and narrower decisions, and 42 have no confirmed four-way decision.
 
 Of 650 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 574, some decisions in 49 and no confirmed decision in 27. These figures include decisions also used in multiplayer.
 
@@ -394,7 +394,7 @@ Of 401 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 297 | 0 |
+| Common | 299 | 0 |
 | SP | 650 | 0 |
 | MP | 401 | 0 |
 | JK2 | 3 | 0 |
@@ -410,9 +410,9 @@ Of 401 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 1856 explicit mappings · 1725 whole function · 131 partial function · 256 common · 763 specialized.
 
-10,112 indexed symbols · 114,395 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,112 indexed symbols · 114,404 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-1697 unchanged | 1572 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+1705 unchanged | 1572 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

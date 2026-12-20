@@ -1606,12 +1606,110 @@ static bool WriteTargetString( mapWriter_t &out, const entityView_t &entities, i
 	return true;
 }
 
+static bool WriteMoverKeys( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner,
+							bool &manual ) {
+	const int i = runner.sourceEntity;
+	if ( !settings.entities || !settings.entities->Entity( i ) ) {
+		return true;
+	}
+	const entityView_t &entities	= *settings.entities;
+	const bool			legacyArena = settings.multiplayerArena && !settings.academyScene;
+	const char *const	keys[][ 2 ] = { { "classname", "source_classname" },
+										{ "target2", "source_target2" },
+										{ "spawnflags", "source_spawnflags" },
+										{ "health", "health" },
+										{ "linear", "linear" } };
+	for ( const char *const( &key )[ 2 ] : keys ) {
+		if ( !WriteTargetString( out, entities, i, key[ 0 ], key[ 1 ] ) ) {
+			return false;
+		}
+	}
+	bool  found;
+	float angles[ 3 ] = { };
+	if ( !entities.Vector( i, "angles", angles, found ) ||
+		 ( !found && !entities.Scalar( i, "angle", angles[ 1 ], found ) ) ) {
+		return false;
+	}
+	if ( found ) {
+		out.VectorKey( "source_angles", angles );
+	}
+	if ( !WriteTargetString( out, entities, i, "delay", legacyArena ? "delay_ms" : "openWait" ) ) {
+		return false;
+	}
+	if ( !runner.slidingDoor ) {
+		const char *const moverKeys[] = { "speed",		 "dmg",		   "height",	   "phase",		  "lip",
+										  "wait",		 "team",	   "spinangles",   "model2scale", "opentarget",
+										  "closetarget", "paintarget", "splashDamage", "splashRadius" };
+		for ( const char *key : moverKeys ) {
+			if ( !WriteTargetString( out, entities, i, key, key ) ) {
+				return false;
+			}
+		}
+		return WriteTargetString( out, entities, i, "target", "source_target" ) &&
+			   WriteTargetString( out, entities, i, "target3", "source_target3" ) &&
+			   ( !runner.brushTrain || legacyArena || WriteTargetString( out, entities, i, "linear", "train_linear" ) );
+	}
+	if ( !WriteTargetString( out, entities, i, "spawnflags", "q3_spawnflags" ) ||
+		 !WriteTargetString( out, entities, i, "target2", "door_on_closing" ) ||
+		 !WriteTargetString( out, entities, i, "teamallow", "teamallow" ) ||
+		 !WriteTargetString( out, entities, i, "vehopen", "vehopen" ) ||
+		 !WriteTargetString( out, entities, i, "triggersize", "triggersize" ) ) {
+		return false;
+	}
+	float flags	 = 0;
+	float health = 0;
+	if ( !entities.Scalar( i, "spawnflags", flags, found ) || !entities.Scalar( i, "health", health, found ) ||
+		 flags < 0 || flags > 65535 || flags != int( flags ) ) {
+		return false;
+	}
+	// Locked doors need the touch trigger even when targeted. A goodie
+	// requirement alone does not disable automatic approach in SP.
+	const int bits = legacyArena ? 0 : int( flags );
+	manual		   = health != 0 || ( bits & ( 2 | 64 ) ) != 0;
+	if ( bits & 2 ) {
+		out.Text( "\"force_activate\" \"1\"\n" );
+	}
+	if ( ( bits & 64 ) && !runner.doorSupplyKey ) {
+		out.Text( "\"player_use_brush\" \"1\"\n\"usable\" \"1\"\n" );
+	}
+	if ( bits & 128 ) {
+		out.Text( "\"inactive\" \"1\"\n" );
+	}
+	return true;
+}
+
+static bool WriteTrainCorners( mapWriter_t &out, const entityView_t &entities ) {
+	for ( int i = 1; i < entities.Count( ); ++i ) {
+		const entityString_t *type = entities.Find( i, "classname" );
+		if ( !type || !entities.Equal( *type, "path_corner" ) || !entities.Find( i, "targetname" ) ) {
+			continue;
+		}
+		out.Text( "{\n\"classname\" \"train_corner\"\n\"name\" \"q3_corner_" );
+		out.Integer( i );
+		out.Text( "\"\n\"source_classname\" \"path_corner\"\n\"q3_source_entity\" \"" );
+		out.Integer( i );
+		out.Text( "\"\n" );
+		if ( !WriteTargetString( out, entities, i, "targetname", "source_targetname" ) ||
+			 !WriteTargetString( out, entities, i, "target", "source_target" ) ||
+			 !WriteTargetString( out, entities, i, "spawnflags", "source_spawnflags" ) ||
+			 !WriteTargetString( out, entities, i, "origin", "origin" ) ||
+			 !WriteTargetString( out, entities, i, "speed", "speed" ) ||
+			 !WriteTargetString( out, entities, i, "wait", "wait" ) || !out.Text( "}\n" ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool WriteWorldTargets( mapWriter_t &out, const mapSettings_t &settings ) {
 	if ( !settings.entities ||
 		 !( settings.multiplayerArena || settings.jk2Campaign || settings.academyScene || settings.jk2TavionDuel ) ) {
 		return true;
 	}
 	const entityView_t &entities = *settings.entities;
+	if ( !WriteTrainCorners( out, entities ) ) {
+		return false;
+	}
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const char *type = WorldTargetClass( entities, i, settings.academyScene, settings.multiplayerArena );
 		if ( !type ) {
@@ -2796,9 +2894,17 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n\"model\" \"" );
 			out.Text( runner.placedModel );
-			out.Text( "\"\n\"angle\" \"" );
-			out.Scalar( runner.actorYaw );
-			out.Text( "\"\n\"source_target\" \"" );
+			out.Text( "\"\n" );
+			if ( settings.entities && settings.entities->Find( runner.sourceEntity, "angles" ) ) {
+				if ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "angles", "angles" ) ) {
+					return false;
+				}
+			} else {
+				out.Text( "\"angle\" \"" );
+				out.Scalar( runner.actorYaw );
+				out.Text( "\"\n" );
+			}
+			out.Text( "\"source_target\" \"" );
 			out.Text( runner.relayTarget );
 			out.Text( "\"\n\"snd_break\" \"" );
 			out.Text( runner.breakableSound );
@@ -3453,7 +3559,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 						"\"1\"\n\"name\" \"q3_usable_";
 			}
 			if ( runner.platform ) {
-				spawn = "{\n\"classname\" \"func_plat\"\n\"name\" \"q3_plat_";
+				spawn = "{\n\"classname\" \"world_binary\"\n\"name\" \"q3_plat_";
+			} else if ( runner.binaryButton ) {
+				spawn = "{\n\"classname\" \"world_binary\"\n\"name\" \"q3_mover_";
+			} else if ( runner.periodicMover ) {
+				spawn = "{\n\"classname\" \"world_periodic\"\n\"name\" \"q3_mover_";
+			} else if ( runner.brushTrain ) {
+				spawn = "{\n\"classname\" \"train\"\n\"name\" \"q3_mover_";
 			} else if ( runner.slidingDoor ) {
 				spawn = "{\n\"classname\" \"func_door\"\n\"name\" \"q3_door_";
 			} else if ( runner.scriptedMover ) {
@@ -3518,19 +3630,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.VectorKey( "maxs", maximum );
 				out.Text( thinProxy ? "\"breakable_thin\" \"1" : "\"forcefield\" \"1" );
 			}
-			if ( settings.multiplayerArena && ( runner.slidingDoor || runner.platform ) && runner.delay > 0 ) {
-				out.Text( "\"\n\"openWait\" \"" );
-				out.Scalar( runner.delay );
-			}
-			if ( runner.platform ) {
-				out.Text( "\"\n\"height\" \"" );
-				out.Scalar( runner.platformHeight );
-				out.Text( "\"\n\"speed\" \"" );
-				out.Scalar( runner.doorSpeed );
-				out.Text( "\"\n\"damage\" \"" );
-				out.Scalar( runner.doorDamage );
-				out.Text( "\"\n\"accel_time\" \"0\"\n\"decel_time\" \"0\"\n\"wait\" \"1\"\n\"no_touch\" \"" );
-				out.Text( runner.targetName[ 0 ] ? "1" : "0" );
+			bool manual = false;
+			if ( runner.platform || runner.binaryButton || runner.periodicMover || runner.brushTrain ) {
+				out.Text( "\"\n" );
+				out.VectorKey( "origin", runner.origin );
+				if ( !WriteMoverKeys( out, settings, runner, manual ) ) {
+					return false;
+				}
+				out.Text( "\"q3_mover\" \"1" );
 			} else if ( runner.scriptedMover ) {
 				out.Text( runner.collisionOnlyMover ? "\"\n\"cinematic\" \"1\"\n" : "\"\n" );
 				out.VectorKey( "origin", runner.origin );
@@ -3569,7 +3676,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					out.Text( "\"\n\"nopush\" \"1\"\n\"cinematic\" \"1" );
 				}
 			} else if ( runner.slidingDoor ) {
-				out.Text( "\"\n\"unpadded_travel\" \"1" );
+				out.Text( "\"\n" );
+				if ( !WriteMoverKeys( out, settings, runner, manual ) ) {
+					return false;
+				}
+				out.Text( "\"unpadded_travel\" \"1" );
 				// Academy touch doors keep moving while a scripted camera owns the view.
 				if ( settings.academyScene ) {
 					out.Text( "\"\n\"cinematic\" \"1" );
@@ -3597,8 +3708,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					out.Text( "\"\n\"crusher\" \"1" );
 				}
 				out.Text( "\"\n\"no_touch\" \"" );
-				out.Text( runner.doorSupplyKey || ( !runner.doorLocked && runner.targetName[ 0 ] != '\0' ) ? "1"
-																										   : "0" );
+				out.Text( runner.doorSupplyKey || ( !runner.doorLocked && ( manual || runner.targetName[ 0 ] != '\0' ) )
+							  ? "1"
+							  : "0" );
 				if ( runner.doorSupplyKey ) {
 					out.Text( "\"\n\"usable\" \"1\"\n\"player_use_brush\" \"1\"\n"
 							  "\"supply_inventory_name\" \"#str_981114\"\n\"snd_supply_fail\" \"" );
@@ -3887,6 +3999,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				idStr::snPrintf( key, sizeof( key ), "\"train_speed_%d\" \"", j );
 				out.Text( key );
 				out.Scalar( corner.speed );
+				idStr::snPrintf( key, sizeof( key ), "\"\n\"train_wait_%d\" \"", j );
+				out.Text( key );
+				out.Scalar( corner.wait );
+				idStr::snPrintf( key, sizeof( key ), "\"\n\"train_flags_%d\" \"", j );
+				out.Text( key );
+				out.Scalar( corner.flags );
 				out.Text( "\"\n" );
 				if ( corner.fire[ 0 ] != '\0' ) {
 					idStr::snPrintf( key, sizeof( key ), "\"train_fire_%d\" \"", j );
