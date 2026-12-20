@@ -4236,6 +4236,7 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 		spawnArgs.Delete( "gasChokeSound" );
 		spawnArgs.Delete( "voiceTaskUntil" );
 		spawnArgs.Delete( "painVoiceUntil" );
+		spawnArgs.Delete( "AcidPainDebounce" );
 		spawnArgs.Delete( "saberPainUntil" );
 		spawnArgs.Delete( "saberPainPose" );
 	}
@@ -11977,6 +11978,7 @@ void idPlayer::UpdateLiquid( void ) {
 // openQ4 END
 
 #include "jkx/combat/Environment.inl"
+#include "jkx/jk3sp/entity/AcidRain.inl"
 
 /*
 ==============
@@ -12073,6 +12075,9 @@ void idPlayer::UpdateAir( void ) {
 			newAirless && drownDamage > 2 ? 0 : idMath::ClampInt( 0, jkx::airSupply, lastAirDamage - gameLocal.time );
 		airTics = remaining * pm_airTics.GetInteger( ) / jkx::airSupply;
 		jkx::ApplyWorldEffects( *this, effects, network );
+		if ( !gameLocal.isMultiplayer && !exposure.noclip ) {
+			jkx::CheckAcidRain( *this );
+		}
 	} else if ( newAirless ) {
 		if ( !airless ) {
  			StartSound( "snd_decompress", SND_CHANNEL_ANY, SSF_GLOBAL, false, NULL );
@@ -16524,6 +16529,9 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 
 	// give feedback on the player view and audibly when armor is helping
 	inventory.armor -= armorSave;
+	if ( !godmode && jkx::AcademyForce( *this ) && !idStr::Icmp( damageDefName, "damage_openq4_slime" ) ) {
+		jkx::AcidDamage( *this );
+	}
 	if ( armorSave > 0 && shieldHit ) {
 		const idVec3 point =
 			jk2::ShieldContactPoint( *this, physicsObj, inflictor, damageDef->dict, contact, location, dir );

@@ -3737,3 +3737,11 @@ WP_SaberDamageTrace in both campaigns runs on the damage deadline after acquirin
 The native converter validates the stock saber/fizz and world/acid_fizz media lists against the supplying title. Each effect uses one shader with three rainfizz choices and shared steam. Only the saber has flash and flare stages, and only Outcast adds a light. Campaign slime can request the Academy acid effect without rainfall. JK3MP precaches it on acid rain, with no SP blade or damage path. Q3VolumeTest checks title and mode filtering.
 
 Raven gfx2.shader and OpenJK tr_shade apply haze scale before scrolling. Native idMaterial::MultiplyTextureMatrix postmultiplies, so export the scroll first to avoid scaling down its speed. Check authored rates on an Outcast cloud layer in W9. Stock Academy still lacks bhaze.
+
+### W8 acid exposure and protection
+
+Raven d71d53e and OpenJK P_WorldEffects check health, pain, exterior acid and AcidPainDebounce after liquid damage. ClientEndFrame and ClientThink correspond to UpdateAir and the end of NPC Think respectively. Academy NPCs knowing Protect start it directly if inactive. Other eligible actors request one point of slime damage. No other variant gains this rule.
+
+G_Damage handles MOD_SLIME separately from the outdoor eligibility check. The native trace tests occlusion and the posed model. The saved cooldown advances even on a miss or hazard immunity. Use the global water average for indoor slime too. See [combat](jkx-combat-source-inventory.md#w8-acid-damage) and [Force](jkx-force-source-inventory.md#w8-forced-protect). StormTest checks response and duration. Verify sheltered, exposed, shielded, hazard and mid-debounce reload cases in W9.
+
+Batch evidence for sampling, fizz and acid: Release game, client and dedicated builds passed, along with fresh resolver diagnostics, native BSP and material fixtures, 12 archive checks, combat policy including weather and acid assertions, saber sweep, MP client options and renderer contracts. Live weather playback and mid-exposure restoration remain pending.
