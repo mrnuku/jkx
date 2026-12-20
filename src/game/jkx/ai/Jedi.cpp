@@ -5,6 +5,7 @@
 #include "../jk3sp/Character.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../sp/Door.h"
+#include "../sp/Roll.h"
 #include "../weapon/ForceSpeed.h"
 #include "AlertEvents.h"
 #include "../weapon/SaberBlade.h"
@@ -110,13 +111,40 @@ static int WallRunSide( const idAnimBlend &legs ) {
 	return idStr::Icmp( legs.AnimFullName( ), "BOTH_WALL_RUN_RIGHT" ) == 0 ? 1 : 0;
 }
 
+static int SpeederRollSide( const idAnimBlend &legs, const idDict &args ) {
+	if ( gameLocal.time >= args.GetInt( "roll_until" ) || legs.IsDone( gameLocal.time ) ) {
+		return 0;
+	}
+	const char *clip = legs.AnimFullName( );
+	return !idStr::Icmp( clip, "BOTH_ROLL_L" ) ? 1 : !idStr::Icmp( clip, "BOTH_ROLL_R" ) ? -1 : 0;
+}
+
+bool jkxJedi::StartSpeederRollJK3( const char *clip, int hold ) {
+	if ( !AcademyBehavior( ) || health <= 0 || aifl.scripted || !StartPhase( RECOVER, clip, false, true ) ) {
+		return false;
+	}
+	// G_StartRoll sets both channels and clears the active saber move.
+	// Keep the full leg timer even after the shorter weapon delay elapses.
+	SetAnimState( ANIMCHANNEL_LEGS, "Legs_SaberEvasion", 0 );
+	PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+	animator.SyncAnimChannels( ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO, gameLocal.time, 0 );
+	phaseEnd		= phaseStart + jkx::RollWeaponTimeJK3( hold );
+	const int until = phaseStart + hold;
+	spawnArgs.SetInt( "roll_until", until );
+	spawnArgs.SetInt( "saberDuckUntil", Max( until, spawnArgs.GetInt( "saberDuckUntil" ) ) );
+	SetCombatPointCrouch( true );
+	return true;
+}
+
 stateResult_t jkxJedi::State_Legs_SaberEvasion( const stateParms_t &parms ) {
 	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	const bool		   wallFlip =
 		idStr::Icmpn( legs->AnimFullName( ), "BOTH_WALL_FLIP_", 15 ) == 0 && !legs->IsDone( gameLocal.time );
 	const bool wallRun =
 		idStr::Icmpn( legs->AnimFullName( ), "BOTH_WALL_RUN_", 14 ) == 0 && !legs->IsDone( gameLocal.time );
-	return ( wallFlip || wallRun || LateralEvasionActive( ) ) && !aifl.scripted ? SRESULT_WAIT : SRESULT_DONE;
+	return ( wallFlip || wallRun || LateralEvasionActive( ) || SpeederRollSide( *legs, spawnArgs ) ) && !aifl.scripted
+			   ? SRESULT_WAIT
+			   : SRESULT_DONE;
 }
 
 stateResult_t jkxJedi::State_Legs_JediJump( const stateParms_t &parms ) {
@@ -1564,7 +1592,8 @@ bool jkxJedi::ApplySpecialMoveDelta( idVec3 &delta, float speedScale ) {
 	const int  advanceUntil			= spawnArgs.GetInt( "chaseForwardUntil" );
 	const bool chase = advanceUntil > 0 && gameLocal.time <= advanceUntil && GetEnemy( ) && GetEnemy( )->health > 0;
 	const bool painHold = gameLocal.time <= spawnArgs.GetInt( "painMoveUntil", "-1" ) && !leader && GetEnemy( );
-	if ( ( !attack && !chase && !painHold ) || aifl.scripted || health <= 0 || !physicsObj.OnGround( ) ||
+	const int				   rollSide = SpeederRollSide( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), spawnArgs );
+	if ( ( !attack && !chase && !painHold && !rollSide ) || aifl.scripted || health <= 0 || !physicsObj.OnGround( ) ||
 		 GetPhysics( ) != &physicsObj ) {
 		return false;
 	}
@@ -1577,7 +1606,12 @@ bool jkxJedi::ApplySpecialMoveDelta( idVec3 &delta, float speedScale ) {
 	const float dt	  = MS2SEC( gameLocal.msec );
 	float		desired = 0.0f;
 	idVec3		forward = vec3_zero;
-	if ( advancing ) {
+	if ( rollSide ) {
+		// G_CheckRollSafety checks get-up rolls only. PM_CmdForRoll supplies
+		// full sidemove, then PM_WalkMove caps the crouched speed at half.
+		desired = 400.0f * 0.5f;
+		forward = idAngles( 0.0f, viewAxis[ 0 ].ToYaw( ), 0.0f ).ToMat3( )[ 1 ] * rollSide;
+	} else if ( advancing ) {
 		// The converted run cycle's root speed comes from the retail NPC definition.
 		const idAnim *run = animator.GetAnim( GetAnim( ANIMCHANNEL_LEGS, "run" ) );
 		if ( !run || run->Length( ) <= 0 ) {
@@ -1598,7 +1632,7 @@ bool jkxJedi::ApplySpecialMoveDelta( idVec3 &delta, float speedScale ) {
 	} else {
 		velocity *= Max( 0.0f, speed - Max( speed, 100.0f ) * 6.0f * dt ) / speed;
 	}
-	if ( advancing ) {
+	if ( advancing || rollSide ) {
 		velocity += forward * idMath::ClampFloat( 0.0f, 12.0f * dt * desired, desired - velocity * forward );
 	}
 	if ( DebugActions( ) && painHold && !attack ) {

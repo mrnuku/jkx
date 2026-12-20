@@ -32,6 +32,7 @@ public:
 public:
 	bool DodgeEvasion( idEntity &shooter, const idVec3 &start, const idVec3 &end );
 	static bool AreAllies( const idActor &a, const idActor &b );
+	bool StartSpeederRollJK3( const char *clip, int hold );
 	bool ApplySpecialMoveDelta( idVec3 &delta, float speedScale );
 	bool RearAttackWatchPoint( idVec3 &point );
 	bool ReadBladeSocket( idVec3 &base, idMat3 &axis );

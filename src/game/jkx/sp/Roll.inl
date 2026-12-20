@@ -73,17 +73,33 @@ static void StartRoll( idDict &args, jkxWeaponSaber *saber, int direction, int l
 
 // G_Damage calls G_StartRoll directly when a held blade shears the nose off
 // a speeder. The attacker is already swinging, so PM_TryRoll would reject it.
-void jkx::StartSpeederRollJK3( idPlayer &player ) {
+void jkx::StartSpeederRollJK3( idActor &attacker ) {
+	if ( GameVariant( attacker.GetGameTitle( ), gameLocal.isMultiplayer ) != gameVariant_t::JK3SP ||
+		 ( !attacker.IsType( idPlayer::Type ) && !attacker.IsType( jkxJedi::Type ) ) ) {
+		return;
+	}
 	const int	direction = gameLocal.random.RandomInt( 2 ) == 0 ? JK2_MOVE_LEFT : JK2_MOVE_RIGHT;
-	idAnimator &animator  = *player.GetAnimator( );
+	idAnimator &animator  = *attacker.GetAnimator( );
 	const int	clip	  = animator.GetAnim( jk2RollClips[ direction ] );
-	const int	length	  = RollHold( animator.AnimLength( clip ), GetTimeScaleMod( player ) );
-	if ( length > 0 ) {
+	const int	length	  = RollHold( animator.AnimLength( clip ), GetTimeScaleMod( attacker ) );
+	if ( length <= 0 ) {
+		return;
+	}
+	if ( attacker.IsType( jkxJedi::Type ) ) {
+		if ( !static_cast<jkxJedi &>( attacker ).StartSpeederRollJK3( jk2RollClips[ direction ], length ) ) {
+			return;
+		}
+	} else {
+		idPlayer	   &player = static_cast<idPlayer &>( attacker );
 		jkxWeaponSaber *saber = player.weapon && player.weapon->IsType( jkxWeaponSaber::Type )
 									? static_cast<jkxWeaponSaber *>( player.weapon )
 									: NULL;
 		StartRoll( player.spawnArgs, saber, direction, length );
 	}
+	// CG_EntityEvent plays both EV_ROLL cues at launch. Neither lateral
+	// roll has a matching frame command in the Academy humanoid library.
+	PlayAnimationVoice( attacker, "snd_jk3frame_0_jump1", 0 );
+	attacker.StartSoundShader( declManager->FindSound( "jk3/anim/player/roll1" ), SND_CHANNEL_BODY, 0, false, NULL );
 }
 
 static bool TryRoll( idPlayer &player, idPhysics_Player &physics, idAnimator &animator, const usercmd_t &input,

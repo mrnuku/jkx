@@ -1,10 +1,15 @@
 #pragma once
 #include "../gamesys/PlayerAnimation.h"
 
-class idPlayer;
+class idActor;
 
 namespace jkx {
-void StartSpeederRollJK3( idPlayer &player );
+void StartSpeederRollJK3( idActor &attacker );
+
+// G_StartRoll releases the weapon before either animation channel finishes.
+constexpr int RollWeaponTimeJK3( int hold ) {
+	return hold - 200;
+}
 
 // Both SP versions of PM_SetAnimFinal shorten HOLDLESS by one millisecond
 // only at normal playback speed. An absent clip has no usable hold.
