@@ -23,6 +23,7 @@ enum siblingUV_t : unsigned char {
 };
 
 struct lwoSettings_t {
+	int				   requiredShader	= -1;
 	bool			   triangleSoupOnly = false;
 	geometrySettings_t geometry;
 	uint64_t		   outputLimit	  = 512u * 1024u * 1024u;

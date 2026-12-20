@@ -832,7 +832,8 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 							bool actorFill = false, bool *opaqueOccluder = NULL, bool entityModeFrames = false,
 							bool vertexAlphaIsOpaque = false, bool boundWorldMirror = false, bool noSelfShadow = false,
 							bool vertexColorIsWhite = false, bool staticModel = false, bool customizable = false,
-							bool *terrainBlend = NULL, const float *brushVertexLight = NULL ) {
+							bool *terrainBlend = NULL, const float *brushVertexLight = NULL,
+							bool remotePortal = false ) {
 	if ( opaqueOccluder != NULL ) {
 		*opaqueOccluder = false;
 	}
@@ -846,6 +847,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	settings.vertexAlphaIsOpaque		   = vertexAlphaIsOpaque;
 	settings.vertexColorIsWhite			   = vertexColorIsWhite;
 	settings.boundWorldMirror			   = boundWorldMirror;
+	settings.remotePortal				   = remotePortal;
 	settings.limits.maximumReferences	   = remainingWork;
 	settings.assumeZeroEntityTextureOffset = compiledShader != NULL || staticModel;
 	const uint64_t	   globalBudget = settings.limits.memoryLimit;
@@ -8780,7 +8782,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   const worldTriangleTrace_t *worldTriangles = NULL, bool skipProvisionalRamps = false,
 					   bool brushWorld = false, const idStr *bakedEntities = NULL, const arena_t *arena = NULL,
 					   const bool *terrainBlends = NULL, bool hasSceneSky = false,
-					   const idList<int> *bakedSurfaces = NULL, const idList<mapVolumeCue_t> *volumeCues = NULL ) {
+					   const idList<int> *bakedSurfaces = NULL, const idList<mapVolumeCue_t> *volumeCues = NULL,
+					   const idList<mapPortal_t> *portals = NULL ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( brushWorld ) {
@@ -8915,6 +8918,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	outputs[ 4 ] = idStr( "maps/" ) + base + ".script";
 	settings.campaignModelStem = stem;
 	settings.volumeCues		   = volumeCues;
+	settings.portals		   = portals;
 	if ( campaign == NULL && idStr::Icmp( stem, "pit" ) == 0 && idStr::Icmp( outputNamespace.maps, "jk2" ) == 0 ) {
 		settings.jk2TavionDuel		 = true;
 		settings.jk2PlayerDefinition = "player_pit";
@@ -12234,8 +12238,8 @@ static bool VerifySceneVertexAlpha( const bspView_t &bsp, const idList<int> &use
 	return true;
 }
 
-static bool BindWorldMirror( const bspView_t &bsp, const bspModel_t &world, int shaderIndex, uint64_t held,
-							 uint64_t &work ) {
+static bool BindWorldMirror( mapPortal_t &binding, const bspView_t &bsp, const bspModel_t &world, int shaderIndex,
+							 uint64_t held, uint64_t &work ) {
 	idPlane	  plane;
 	bool	  hasPlane	   = false;
 	const int surfaceCount = bsp.RecordCount( LUMP_SURFACES );
@@ -12310,12 +12314,53 @@ static bool BindWorldMirror( const bspView_t &bsp, const bspModel_t &world, int 
 		// plane with this 64-unit tolerance. A target selects a remote camera.
 		if ( idMath::Fabs( plane.Distance( idVec3( origin[ 0 ], origin[ 1 ], origin[ 2 ] ) ) ) <= 64.0f ) {
 			const entityString_t *target = entities.Find( i, "target" );
-			if ( ( target != NULL && target->length != 0 ) || ++matched != 1 ) {
+			if ( ++matched != 1 ) {
 				return false;
+			}
+			if ( target && target->length ) {
+				binding.entity	 = i;
+				binding.shader	 = shaderIndex;
+				binding.distance = plane.Dist( );
+				for ( int axis = 0; axis < 3; ++axis ) {
+					binding.normal[ axis ] = plane.Normal( )[ axis ];
+				}
 			}
 		}
 	}
 	return matched == 1;
+}
+
+static bool ExportPortalModel( const bspView_t &bsp, const char *stem, const mapPortal_t &portal,
+							   const idList<const char *> &bindings, uint64_t held, uint64_t &work, uint64_t &output,
+							   idList<idStr> &owned ) {
+	const idStr	  path	  = outputNamespace.Assets( "models" ) + stem + va( "_portal_%d.lwo", portal.entity );
+	const idStr	  pending = path + ".pending";
+	lwoSettings_t settings;
+	if ( held >= settings.geometry.limits.memoryLimit || fileSystem->ReadFile( path, NULL ) >= 0 ||
+		 fileSystem->ReadFile( pending, NULL ) >= 0 ) {
+		return false;
+	}
+	settings.requiredShader = portal.shader;
+	settings.geometry.limits.memoryLimit -= size_t( held );
+	settings.geometry.limits.maximumReferences = work;
+	settings.materialNames					   = bindings.Ptr( );
+	settings.materialNameCount				   = bindings.Num( );
+	settings.outputLimit					   = output;
+	lwoReport_t report;
+	bool		written;
+	{
+		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+		written = static_cast<idFile *>( file ) != NULL &&
+				  WriteLwoModel( bsp, 0, *static_cast<idFile *>( file ), settings, report ) && file->Sync( );
+	}
+	if ( !written || !fileSystem->PromoteFile( pending, path ) ) {
+		fileSystem->RemoveFileChecked( pending );
+		return false;
+	}
+	owned.Append( path );
+	work -= report.references;
+	output -= report.bytesWritten;
+	return true;
 }
 
 static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, const unsigned char *bytes,
@@ -12842,7 +12887,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	idList<const char *> bindings;
 	idList<idStr>		 owned;
 	idList<int>			 used;
-	idList<int>			 surfaceKeys;
+	idList<mapPortal_t>				portals;
+	idList<int>						surfaceKeys;
 	idList<sceneAlphaProof_t> vertexAlphaProof;
 	idList<sceneVertexLight_t>		vertexLighting;
 	idList<mapFog_t>	 fogs;
@@ -13160,15 +13206,16 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 					continue;
 				}
 			}
-			const bool boundWorldMirror = definition != NULL && IsPortalShader( file->view, definition->shader );
+			mapPortal_t portal;
+			const bool	boundWorldMirror = definition != NULL && IsPortalShader( file->view, definition->shader );
 			if ( boundWorldMirror &&
 				 ( modelIndex != 0 ||
-				   !BindWorldMirror( bsp, model, i,
+				   !BindWorldMirror( portal, bsp, model, i,
 									 baseHeld + exportTableBudget + assets.MemoryBytes( ) + library.MemoryBytes( ) +
 										 PathMemory( owned ) + nameStorage + keyStorage,
 									 remainingWork ) ) ) {
-				common->Warning( "jkxQ3Convert: portal shader '%s' requires a coplanar world mirror with one "
-								 "untargeted source portal",
+				common->Warning( "jkxQ3Convert: portal shader '%s' requires a coplanar world surface with one "
+								 "source portal",
 								 shader.name );
 				success = false;
 				break;
@@ -13198,7 +13245,21 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				vertexAlphaProof[ i ] == SCENE_ALPHA_OPAQUE || vertexAlphaProof[ i ] == SCENE_RGBA_WHITE,
 				boundWorldMirror, false, brushWorld && vertexAlphaProof[ i ] == SCENE_RGBA_WHITE, false, false,
 				brushWorld ? &terrainBlends[ i ] : NULL,
-				brushWorld && vertexLighting[ i ].count ? vertexLighting[ i ].rgb : NULL );
+				brushWorld && vertexLighting[ i ].count ? vertexLighting[ i ].rgb : NULL, portal.entity >= 0 );
+			if ( success && portal.entity >= 0 ) {
+				for ( int portalIndex = 0; portalIndex < portals.Num( ); ++portalIndex ) {
+					const mapPortal_t &otherPortal = portals[ portalIndex ];
+					if ( otherPortal.entity == portal.entity ) {
+						common->Warning( "jkxQ3Convert: more than one shader for remote portal %d", portal.entity );
+						success = false;
+						break;
+					}
+				}
+				if ( !success ) {
+					break;
+				}
+				portals.Append( portal );
+			}
 			if ( success ) {
 				nameStorage += uint64_t( names[ i ].Allocated( ) );
 				if ( selected >= 0 ) {
@@ -13815,6 +13876,19 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		for ( int i = 0; i < shaderCount; ++i ) {
 			bindings[ i ] = names[ i ].IsEmpty( ) ? NULL : names[ i ].c_str( );
 		}
+		for ( int portalIndex = 0; portalIndex < portals.Num( ); ++portalIndex ) {
+			const mapPortal_t &portal = portals[ portalIndex ];
+			const uint64_t held = tableBudget + PathMemory( owned ) + nameStorage + keyStorage + RUNNER_SCRATCH_BYTES +
+								  staticMapBytes + staticModelBytes + worldTriangles.MemoryBytes( ) +
+								  portals.Allocated( );
+			if ( !ExportPortalModel( bsp, stem, portal, bindings, held, remainingWork, remainingOutput, owned ) ) {
+				common->Warning( "jkxQ3Convert: cannot export portal %d", portal.entity );
+				success = false;
+				break;
+			}
+			// Retain the source hull. Only the remote entity should draw this plane.
+			bindings[ portal.shader ] = "textures/common/caulk";
+		}
 		idList<int> exportedUsables;
 		for ( int i = 0; i < campaign.entries.Num( ) && success; ++i ) {
 			const int usableModel = campaign.entries[ i ].usableModel;
@@ -13916,7 +13990,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 						   ( emitRunners || outputNamespace.academy || campaign.entries.Num( ) > 0 ) ? &campaign : NULL,
 						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
 						   triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities, isArena ? &arena : NULL,
-						   terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces, &volumeCues );
+						   terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces, &volumeCues, &portals );
 		}
 	}
 	if ( !success ) {

@@ -209,6 +209,8 @@ struct materialSettings_t {
 	int			  maximumStages					= 64;
 	uint64_t	  outputLimit					= 1024u * 1024u;
 	bool		  boundWorldMirror				= false;
+	// A validated portal plane may instead be bound to a target camera.
+	bool		  remotePortal					= false;
 	bool		  actorFill						= false;
 	bool		  entityModeFrames				= false;
 	bool		  assumeZeroEntityTextureOffset = false;

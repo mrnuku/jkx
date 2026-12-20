@@ -1295,7 +1295,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 					 stage.vertexColor || stage.inverseVertexColor || stage.constantRgb ) {
 					return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 				}
-				// Native mirrors have no distance-dependent black overlay.
+				// Neither native subview has a distance-dependent black overlay.
 				plan.portalFadeDistance = stage.portalFadeDistance;
 				++plan.approximations;
 			} else if ( stage.environment && stage.blend == MATERIAL_ADD && stage.frameCount == 1 && !stage.video &&
@@ -2041,9 +2041,13 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		if ( plan.portalFadeDistance > 0 ) {
 			out.Text( "// Raven portal alpha range " );
 			out.Scalar( plan.portalFadeDistance );
-			out.Text( " is not applied by the native mirror.\n" );
+			out.Text( settings.remotePortal ? " is not applied by the native remote view.\n"
+											: " is not applied by the native mirror.\n" );
 		}
-		out.Text( "{\nblend gl_one, gl_zero\nmirrorRenderMap 512 512\nrgb 1\n}\n" );
+		// mirrorRenderMap sets TG_SCREEN implicitly. Unlike a security feed,
+		// Raven's linked view projects through the window using screen coordinates.
+		out.Text( settings.remotePortal ? "{\nblend gl_one, gl_zero\nremoteRenderMap 512 512\nscreen\nrgb 1\n}\n"
+										: "{\nblend gl_one, gl_zero\nmirrorRenderMap 512 512\nrgb 1\n}\n" );
 	}
 	bool texturedSpecular = false;
 	for ( int i = 1; i < plan.stages.Num( ); ++i ) {

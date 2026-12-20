@@ -36,6 +36,39 @@ static bool Cancel( void * ) {
 	return true;
 }
 
+static void PortalMaterialFixture( ) {
+	static const char text[] =
+		"textures/test/window\n{\nportal\nq3map_nolightmap\n"
+		"{\nmap gfx/colors/black\nblendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA\nalphaGen portal 512\n}\n"
+		"{\nmap textures/test/overlay\nblendFunc add\n}\n}\n";
+	const char			*images[] = { "textures/test/overlay.tga" };
+	shaderView_t		 source;
+	materialPlan_t		 plan;
+	materialSettings_t	 settings;
+	materialDiagnostic_t diagnostic;
+	Check( source.Open( reinterpret_cast<const unsigned char *>( text ), sizeof( text ) - 1 ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.sourcePortal &&
+			   plan.portalFadeDistance == 512 && plan.stages.Num( ) == 1,
+		   "portal planning lost its fade range or overlay" );
+	for ( int remote = 0; remote < 2; ++remote ) {
+		settings.remotePortal	  = remote != 0;
+		settings.boundWorldMirror = false;
+		materialFile_t file;
+		Check( !WriteMaterial( source, plan, "textures/test/window", images, 1, file, settings, diagnostic ) &&
+				   file.bytes.Num( ) == 0,
+			   "unbound portal was published" );
+		settings.boundWorldMirror = true;
+		Check( WriteMaterial( source, plan, "textures/test/window", images, 1, file, settings, diagnostic ),
+			   "bound portal export failed" );
+		file.bytes.Append( 0 );
+		const char *result = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		const char *view = strstr( result, remote ? "remoteRenderMap 512 512\nscreen\n" : "mirrorRenderMap 512 512\n" );
+		const char *overlay = strstr( result, "\nmap \"textures/test/overlay.tga\"" );
+		Check( view && overlay && view < overlay && !strstr( result, remote ? "mirrorRenderMap" : "remoteRenderMap" ),
+			   "portal projection or overlay ordering changed" );
+	}
+}
+
 static void AcademyWaterFixture( ) {
 	const char *const names[]  = { "textures/common/Water_Yavin2", "textures/h_evil/lakewater", "textures/h_evil/wfall",
 								   "textures/test/unrelated" };
@@ -348,6 +381,7 @@ int MaterialFixtures( ) {
 	}
 	TestCompositeShaderExclusions( );
 	KejimDomeFixture( );
+	PortalMaterialFixture( );
 	AcademyWaterFixture( );
 	ViewWeaponShadowFixture( );
 	AuthoredGlowFixtures( );

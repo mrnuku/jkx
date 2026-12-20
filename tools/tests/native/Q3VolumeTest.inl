@@ -148,7 +148,10 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname misc_model_breakable model models/map_objects/ships/tie_bomber.md3 origin \"0 0 64\" "
 		"script_targetname tie2 }\n"
 		"{ classname misc_model_static model models/map_objects/ships/tie_fighter.md3 origin \"0 4 64\" }\n"
-		"{ classname func_train model *1 model2 models/map_objects/ships/tie_fighter.md3 }\n";
+		"{ classname func_train model *1 model2 models/map_objects/ships/tie_fighter.md3 }\n"
+		"{ classname misc_portal_camera origin \"1 2 3\" angle -2 targetname tunnel roll 30 spawnflags 2 }\n"
+		"{ classname misc_portal_surface origin \"1 4 5\" target tunnel wait 3 }\n"
+		"{ classname misc_portal_surface origin \"1 6 8\" }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
@@ -175,6 +178,13 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		mapSettings_t settings;
 		settings.assetNamespace	   = academy ? "jk3" : "jk2";
 		settings.campaignModelStem = "fixture";
+		idList<mapPortal_t> portals;
+		mapPortal_t			remote;
+		remote.entity	   = entities.Count( ) - 2;
+		remote.normal[ 1 ] = 1;
+		remote.distance	   = 4;
+		portals.Append( remote );
+		settings.portals		   = &portals;
 		settings.entities		   = &entities;
 		settings.multiplayerArena = mp;
 		settings.academyScene	  = academy;
@@ -220,7 +230,18 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		output.bytes.Append( 0 );
 		const char *map		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		TestLightSwitches( map, academy, mp );
-		TestFlybyMap( map, entities.Count( ) - 5, academy, mp );
+		TestFlybyMap( map, entities.Count( ) - 8, academy, mp );
+		const char *camera	= strstr( map, "\"classname\" \"portal_camera\"" );
+		const char *surface = strstr( map, "\"classname\" \"portal_surface\"" );
+		Check( camera && SwitchKey( camera, "\"roll\" \"30\"" ) &&
+				   SwitchKey( camera, "\"source_targetname\" \"tunnel\"" ) &&
+				   SwitchKey( camera, "\"spawnflags\" \"2\"" ),
+			   "portal camera lost angle metadata or name" );
+		Check( surface && SwitchKey( surface, "\"source_target\" \"tunnel\"" ) &&
+				   SwitchKey( surface, "\"wait\" \"3\"" ) &&
+				   SwitchKey( surface, academy ? "models/jk3/fixture_portal_" : "models/jk2/fixture_portal_" ) &&
+				   !strstr( surface + 1, "\"classname\" \"portal_surface\"" ),
+			   "targeted portal needs a dedicated model, mirror must remain on world" );
 		const char *spot	   = strstr( map, "\"classname\" \"spotlight\"" );
 		const char *secondSpot = spot ? strstr( spot + 1, "\"classname\" \"spotlight\"" ) : NULL;
 		const char *beacon	   = strstr( map, "\"classname\" \"beacon\"" );

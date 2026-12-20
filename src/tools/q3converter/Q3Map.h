@@ -398,7 +398,15 @@ struct mapVolumeCue_t {
 	char		shader[ 256 ];
 };
 
+struct mapPortal_t {
+	int	  entity	  = -1;
+	int	  shader	  = -1;
+	float normal[ 3 ] = { };
+	float distance	  = 0;
+};
+
 struct mapSettings_t {
+	const idList<mapPortal_t>	 *portals	 = NULL;
 	const idList<mapVolumeCue_t> *volumeCues = NULL;
 	const char ( *railSounds )[ 128 ] = NULL;
 	bool inlineWorld = false;

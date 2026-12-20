@@ -410,9 +410,9 @@ Of 477 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 1999 explicit mappings · 1878 whole function · 121 partial function · 297 common · 829 specialized.
 
-10,166 indexed symbols · 114,885 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,166 indexed symbols · 114,887 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-2715 unchanged | 1447 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+2717 unchanged | 1445 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
