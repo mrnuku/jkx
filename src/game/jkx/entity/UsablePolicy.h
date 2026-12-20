@@ -4,6 +4,30 @@
 
 namespace jkx {
 
+constexpr bool WallRegistered( gameVariant_t variant ) {
+	return variant == gameVariant_t::JK2SP || variant == gameVariant_t::JK3SP || variant == gameVariant_t::JK3MP;
+}
+
+enum class wallChange_t {
+	Hide,
+	Solid,
+	Restore
+};
+
+constexpr wallChange_t WallChange( gameVariant_t variant, bool solid, int count ) {
+	// Academy SP keeps a separate on/off count. A clip-only wall can be on
+	// without ever having CONTENTS_SOLID, and must recover its brush mask.
+	if ( variant == gameVariant_t::JK3SP ) {
+		return count ? wallChange_t::Hide : wallChange_t::Restore;
+	}
+	return solid ? wallChange_t::Hide : wallChange_t::Solid;
+}
+
+constexpr bool BrushControlsPortal( bool multiplayer, bool wall, int flags ) {
+	// START_OFF walls never own the area portal, even after turning on.
+	return !( flags & 1 ) && ( !multiplayer || wall );
+}
+
 enum class usableDamage_t {
 	HEALTH,
 	USE,

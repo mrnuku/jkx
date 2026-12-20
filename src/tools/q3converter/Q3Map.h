@@ -229,6 +229,7 @@ struct mapScriptRunner_t {
 	float navGoalRadius;
 	bool  navGoalSolidOK;
 	int	  usableModel;
+	bool				  wallBrush;
 	bool				  worldBrush;
 	bool				  staticBrush;
 	int					  brushFlags;
