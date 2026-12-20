@@ -12517,6 +12517,41 @@ static bool ReadArenaWaypoints( assetSet_t &assets, const bspView_t &bsp, const 
 	return waypoints.Write( "WRAW", 4 ) == 4;
 }
 
+static bool ReadSiegeProfiles( assetSet_t &assets, arena_t &arena ) {
+	idList<siegeClass_t>	 classes;
+	idList<siegeTeam_t>		 teams;
+	idList<assetReference_t> files;
+	idList<unsigned char>	 data;
+	for ( int pass = 0; pass < 2; ++pass ) {
+		const bool team = pass == 1;
+		files.Clear( );
+		if ( !assets.List( team ? "ext_data/siege/teams" : "ext_data/siege/classes", team ? ".team" : ".scl",
+						   files ) ) {
+			return false;
+		}
+		for ( int i = 0; i < files.Num( ); ++i ) {
+			if ( !assets.Read( files[ i ], data, team ? 2048 : 4096 ) ) {
+				common->Warning( "jkxQ3Convert: unreadable Siege profile %s", files[ i ].name );
+				return false;
+			}
+			data.Append( 0 );
+			const char *text   = reinterpret_cast<const char *>( data.Ptr( ) );
+			const int	length = data.Num( ) - 1;
+			if ( team ? !ReadSiegeTeam( text, length, teams.Alloc( ) )
+					  : !ReadSiegeClass( text, length, classes.Alloc( ) ) ) {
+				common->Warning( "jkxQ3Convert: invalid Siege profile %s", files[ i ].name );
+				return false;
+			}
+		}
+	}
+	if ( !BindSiegeClasses( arena, teams, classes ) ) {
+		common->Warning( "jkxQ3Convert: missing or ambiguous Siege team or class for %s / %s",
+						 arena.sides[ 0 ].theme.c_str( ), arena.sides[ 1 ].theme.c_str( ) );
+		return false;
+	}
+	return true;
+}
+
 static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, const unsigned char *bytes,
 								  const char *sourceBsp, arena_t &arena, idFile_Memory &waypoints ) {
 	entityView_t entities;
@@ -12594,7 +12629,7 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 			return false;
 		}
 		data.Clear( );
-		if ( !ReadAcademyTargetPrint( assets, arena ) ) {
+		if ( !ReadSiegeProfiles( assets, arena ) || !ReadAcademyTargetPrint( assets, arena ) ) {
 			return false;
 		}
 	}
@@ -12823,6 +12858,19 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 			const siegeSide_t &side = arena.sides[ i ];
 			decl += va( "\"siege%d_theme\" \"%s\"\n\"siege%d_required\" \"%d\"\n\"siege%d_timed\" \"%d\"\n", i + 1,
 						side.theme.c_str( ), i + 1, side.required, i + 1, side.timed );
+			decl += va( "\"siege%d_classCount\" \"%d\"\n", i + 1, side.classCount );
+			for ( int slot = 0; slot < side.classCount; ++slot ) {
+				const siegeClass_t &profile = side.classes[ slot ];
+				const idStr			key		= va( "siege%d_class%d_", i + 1, slot + 1 );
+				decl += va( "\"%sname\" \"%s\"\n", key.c_str( ), profile.name.c_str( ) );
+				decl += va( "\"%smaxHealth\" \"%d\"\n", key.c_str( ), profile.maxHealth );
+				decl += va( "\"%sstartHealth\" \"%d\"\n", key.c_str( ), profile.startHealth );
+				decl += va( "\"%smaxArmor\" \"%d\"\n", key.c_str( ), profile.maxArmor );
+				decl += va( "\"%sstartArmor\" \"%d\"\n", key.c_str( ), profile.startArmor );
+				decl += va( "\"%sholdables\" \"%d\"\n", key.c_str( ), profile.holdables );
+				decl += va( "\"%sextraAmmo\" \"%d\"\n", key.c_str( ), int( profile.extraAmmo ) );
+				decl += va( "\"%ssingleRocket\" \"%d\"\n", key.c_str( ), int( profile.singleRocket ) );
+			}
 			if ( !side.roundTarget.IsEmpty( ) ) {
 				decl += va( "\"siege%d_roundTarget\" \"%s\"\n", i + 1, side.roundTarget.c_str( ) );
 			}

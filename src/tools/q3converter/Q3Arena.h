@@ -1,7 +1,28 @@
 #pragma once
 #include "../../idlib/Str.h"
+#include "../../idlib/containers/List.h"
 
 namespace q3converter {
+struct siegeClass_t {
+	idStr name;
+	int	  maxHealth	   = 100;
+	int	  startHealth  = 100;
+	int	  maxArmor	   = 0;
+	int	  startArmor   = 0;
+	int	  holdables	   = 0;
+	bool  extraAmmo	   = false;
+	bool  singleRocket = false;
+};
+
+struct siegeTeam_t {
+	idStr name;
+	idStr classes[ 16 ];
+	int	  count = 0;
+};
+
+bool ReadSiegeClass( const char *text, int length, siegeClass_t &out );
+bool ReadSiegeTeam( const char *text, int length, siegeTeam_t &out );
+
 struct siegeObjective_t {
 	int	  final = 0;
 	idStr target;
@@ -16,6 +37,8 @@ struct siegeSide_t {
 	int				 required = 0;
 	bool			 present  = false;
 	siegeObjective_t objectives[ 16 ];
+	int				 classCount = 0;
+	siegeClass_t	 classes[ 16 ];
 };
 
 struct arenaNotice_t {
@@ -50,6 +73,7 @@ struct arena_t {
 
 // Raven g_bot.c arena blocks and ai_wpnav.c LoadPathData, independent of the runtime bot manager.
 bool ReadSiege( const char *text, int length, arena_t &arena );
+bool BindSiegeClasses( arena_t &arena, const idList<siegeTeam_t> &teams, const idList<siegeClass_t> &classes );
 bool ReadArena( const char *text, int length, const char *stem, arena_t &arena );
 bool ReadBotRoute( const char *text, int length, arena_t &arena );
 } // namespace q3converter

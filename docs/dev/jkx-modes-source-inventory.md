@@ -1259,3 +1259,17 @@ The ordinary respawn rule covers resources and transient power state. Recheck tw
 - Combat protection. Both g_main.c files default g_spawnInvulnerability to 3,000 ms. ClientSpawn sets EF_INVULNERABLE and invulnerableTimer. G_Damage checks the attacking client, expiry and DAMAGE_NO_PROTECTION, and g_active cancels on offensive actions. Horde rally protection has different admission and cancellation. The missing rule cannot be inferred from initial armor or Force values.
 
 After the campaign expression changes, Release EE1556364104 repeated both respawn loopbacks. Outcast retained strong style 3. Academy recorded 65 server and 59 client samples with agreement at command 939. Peak baselines stayed at 3,084 and 3,171 bits.
+
+### W8 Siege profiles
+
+The earlier theme-only finding for `modes.siege-definitions.mp.owner1` is superseded for class lookup. Academy d71d53e and OpenJK codemp/game/bg_saga.c resolve UseTeam, numbered slots and ClassInfo by internal names. ReadSiegeTeam stops at the first missing slot. ReadSiegeClass preserves independent health defaults, explicit zero starting armor, holdable bits and both ammo flags. BindSiegeClasses rejects missing or ambiguous dependencies before publishing either side. ReadMultiplayerArena and PublishMultiplayerArena retain the existing loading-title behavior.
+
+Run `openq4-q3-raven-text-test --siege-profiles` with the original class, team and mission files as individual arguments. The native fixture read 57 classes, 10 teams and all 36 selected slots across three missions. Each side resolved six classes.
+
+| Mission | Extra ammo slots | E-Web slots |
+|---|---:|---:|
+| Desert | 7 | 1 |
+| Hoth | 6 | 1 |
+| Korriban | 3 | 0 |
+
+This tests profile parsing and binding. Map declaration publication and server grants still need integrated qualification. Class weapons, Force powers, saber precache, admission, respawn and reserve replication remain open. See [World dependencies](jkx-world-source-inventory.md#w8-siege-class-dependencies).
