@@ -1,0 +1,66 @@
+entityDef map_turret {
+	"spawnclass" "jkxCeilingTurret"
+	"noclipmodel" "1"
+	"def_projectile" "map_turret_projectile"
+	"def_turret_splash" "map_turret_splash"
+	"snd_fire" "ceiling_turret_fire"
+	"fx_turret_flash" "effects/jk2/e11_flash.fx"
+	"fx_turret_explode" "effects/jk2/turret_explosion"
+	"fx_turret_pain" "effects/jk2/turret_pain"
+}
+
+entityDef map_turret_projectile {
+	"inherit" "e11_bolt_projectile"
+	"def_damage" "map_turret_damage"
+	"velocity" "1100 0 0"
+	"mins" "-1.5 -1.5 -1.5"
+	"maxs" "1.5 1.5 1.5"
+	"fuse" "10"
+	"detonate_on_fuse" "0"
+	"clipmask_rendermodel" "0"
+	"impact_gib" "0"
+	"push" "0"
+}
+
+entityDef map_turret_damage {
+	"inherit" "damage_blaster"
+	"damage" "5"
+	"knockback" "0"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+	"scaleEntityDamage" "1"
+	"filter_heavy" "1"
+}
+
+entityDef map_turret_splash {
+	"damage" "10"
+	"radius" "25"
+	"push" "0"
+	"knockback" "0"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+	"scaleEntityDamage" "1"
+}
+
+entityDef map_turret_turbo_projectile {
+	"inherit" "map_turret_projectile"
+	"spawnclass" "jkxTurretBolt"
+	"shield_reflectable" "0"
+	"velocity" "4000 0 0"
+	"light_color" "0 0.8 0"
+	"def_damage" "map_turret_turbo_hit"
+	"def_turret_splash" "map_turret_turbo_splash"
+	"def_splash_damage" ""
+}
+
+entityDef map_turret_turbo_hit {
+	"inherit" "map_turret_damage"
+	"damage" "10"
+}
+
+entityDef map_turret_turbo_splash {
+	"inherit" "map_turret_splash"
+	"damage" "200"
+	"radius" "500"
+	"filter_heavy" "1"
+}

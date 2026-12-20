@@ -5,6 +5,7 @@
 
 #include "../weapon/WeaponPresentation.h"
 
+extern const idEventDef AI_SetNamedEnemy;
 extern const idEventDef AI_HoldAnim;
 extern const idEventDef AI_HoldUpperAnim;
 extern const idEventDef AI_PlayUpperAnim;
