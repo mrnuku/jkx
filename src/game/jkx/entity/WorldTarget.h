@@ -19,7 +19,6 @@ private:
 	void FireRelay( idEntity *activator, int flags );
 	void FireTimer( idEntity *activator );
 	void UseRandom( idEntity *activator, int flags );
-	idEntity *PickTarget( const char *target, bool randomUse ) const;
 	void FireRandom( idEntity *activator, bool randomUse );
 	void FireGroup( idEntity *activator, const char *key = "source_target" );
 };

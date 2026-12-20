@@ -124,7 +124,7 @@ bool jkxWeaponFire::Charges( jkx::weapon_t weapon, bool altFire ) {
 		   ( !altFire && weapon == jkx::weapon_t::WP_BOWCASTER ) || weapon == jkx::weapon_t::WP_THERMAL;
 }
 
-jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idActor &wielder, jkx::weapon_t weapon, bool altFire,
+jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::weapon_t weapon, bool altFire,
 												 int heldMsec, int availableAmmo ) {
 	using namespace jkx;
 	weaponFireProfile_t result = { 0.0f, 400, 1 };

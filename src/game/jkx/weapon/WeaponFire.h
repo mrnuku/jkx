@@ -26,7 +26,7 @@ public:
 	static jkx::weapon_t FromAttack( const char *name );
 	static const char *DefinitionName( jkx::weapon_t weapon );
 	static const idDict *Definition( jkx::weapon_t weapon );
-	static jkx::weaponFireProfile_t Profile( const idActor &wielder, jkx::weapon_t weapon, bool altFire,
+	static jkx::weaponFireProfile_t Profile( const idEntity &wielder, jkx::weapon_t weapon, bool altFire,
 											 int heldMsec = 0, int availableAmmo = -1 );
 	static int CycleWeaponJK3( idPlayer &player, int originalSlot, bool next, bool explosives = false );
 	static void OutOfAmmoChange( idPlayer &player, jkx::weapon_t empty );
