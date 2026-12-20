@@ -1,6 +1,7 @@
 #include "src/game/jkx/movement/Stride.h"
 #include "src/game/jkx/mp/ShaderRemap.h"
 #include "src/game/jkx/entity/WeatherPolicy.h"
+#include "CloudTest.inl"
 
 namespace {
 constexpr bool WeatherPolicies( ) {

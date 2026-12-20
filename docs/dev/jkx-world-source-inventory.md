@@ -3705,3 +3705,9 @@ The shared view hook submits world-owned transient geometry. Each distinct weath
 - Before a particle cloud exists, COutside requires an OUTSIDE brush and rejects solid or water contents. Once initialized, Academy samples 32-unit cell centers with the authored marker polarity. JKX caches visited cells per world. Rail_Update checks the actual player origin before applying the existing approach and sound latch. This supersedes W3's explicit outside assumption.
 
 WeatherPolicies and RailTest cover dispatch, count and speed settings, intensity precedence, marker polarity and snapping. W9 must check both campaign weather fields, Academy MP fog, dust and wind, and a passing cue in jkx_rail.py. The rail fixture supplies weather keys in the isolated writable profile and leaves staged geometry untouched.
+
+### W8 cloud geometry and outdoor shake
+
+Raven 85f5846 and d71d53e SP CG_Clouds and RB_SurfaceClouds agree on twelve segments, four disk or six tube rings, inverted tube curvature and world XY texture coordinates. Both campaigns build the authored ET_CLOUD mesh once, with the alternate haze option and vertex fade. Native rendering owns submission. CloudTest checks the seam, profile and ring brightness. Material availability is a separate import check.
+
+Academy g_main.cpp and OpenJK retain the outdoor shake check before entity simulation. RunFrame samples the player body against the weather cells and refreshes the 100 ms pulse once, subject to the native shake preference. Outcast and MP skip it. ShakeTest covers the policy. Live checks await W9.
