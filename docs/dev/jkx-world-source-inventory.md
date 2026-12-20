@@ -3810,3 +3810,7 @@ The Byss wave calls breakme without waiting for remote actors. The task incremen
 The native converter now accepts the shipped tie_wave_1.ibi through all 178 translated instructions with the test sound resolver. The synthetic wave fixture checks nested ownership, dispatch, both shake ranges, an uncalled damage task and rejection of a zero-minimum root wait. Outcast retains its existing task restrictions. No MP campaign commands were enabled. Release compilation, fresh clangd diagnostics, RBSP, archive, material, combat policy, saber sweep, MP options and renderer contract checks passed.
 
 Keep the Byss integration partial. Check the production sound imports and six flight tracks in the converted mission. At counter exhaustion verify the player loses only the intended queued callbacks, and that no dormant turret damage is delivered. A translation probe cannot establish live callback order.
+
+### W8 security camera ownership
+
+The SP camera implementation moved intact from jk2sp/camera to sp/camera. The Outcast gate is still in effect at this structural checkpoint. The two campaign versions of camera_aim in g_misc.cpp both track a moving aim target and gate the movement loop on changing angles. Multiplayer uses the separate portal implementation. The move preserves saved class names, event registration and prior review history.
