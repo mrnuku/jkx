@@ -3294,6 +3294,53 @@ static bool ReadCombatPoint( const entityView_t &entities, int index, int &count
 static bool LinkWorldSpawnScript( const entityView_t &entities, assetSet_t &assets, uint64_t &work, const char *scene,
 								  campaignRunners_t &campaign );
 
+static bool ArenaBrushInt( const entityView_t &entities, int i, const char *key, int &value );
+
+static bool BindMaglock( const entityView_t &entities, mapScriptRunner_t &lock, assetSet_t &assets, const char *stem,
+						 campaignRunners_t &campaign, bool multiplayer, uint64_t &work ) {
+	lock.maglock = true;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		lock.placedScale[ axis ] = 1;
+	}
+	idStr::Copynz( lock.placedSource, "models/map_objects/imp_detention/door_lock.md3", sizeof( lock.placedSource ) );
+	// codemp's maglock_die stops after unlocking and firing targets. Its
+	// WP_Explode call was disabled even though the spawn code indexes the FX.
+	if ( multiplayer ) {
+		return true;
+	}
+	if ( !ArenaBrushInt( entities, lock.sourceEntity, "splashDamage", lock.breakableSplashDamage ) ||
+		 !ArenaBrushInt( entities, lock.sourceEntity, "splashRadius", lock.breakableSplashRadius ) ) {
+		return false;
+	}
+	// WP_Explode emits the authored effect. The Boom sound is a stage of
+	// that graph, not an unconditional second sound on the lock itself.
+	assetReference_t source;
+	if ( !assets.Find( "effects/maglock/explosion.efx", source ) ) {
+		common->Warning( "jkxQ3Convert: missing maglock explosion graph on entity %d", lock.sourceEntity );
+		return true;
+	}
+	idList<byte> bytes;
+	if ( !assets.Read( source, bytes, 64u * 1024u ) ||
+		 assets.Diagnostic( ).references + uint64_t( bytes.Num( ) ) > work ) {
+		return false;
+	}
+	work -= assets.Diagnostic( ).references + uint64_t( bytes.Num( ) );
+	char hash[ 65 ];
+	HashSourceBytes( bytes, hash );
+	if ( idStr::Cmp( hash, "b0f5c861aaf4a8860a740ef4ee67cc7056994089a6047b08942c5d9c6efa268f" ) ) {
+		common->Warning( "jkxQ3Convert: unsupported maglock explosion graph on entity %d", lock.sourceEntity );
+		return true;
+	}
+	lock.maglockEffect = true;
+	const char *sample = "sound/weapons/explosions/cargoexplode.wav";
+	if ( !ResolveIcarusSound( assets, sample, source ) ) {
+		common->Warning( "jkxQ3Convert: missing maglock sound '%s'", sample );
+		return true;
+	}
+	campaignSoundContext_t sounds = { assets, stem, campaign.sounds };
+	return CollectCampaignSound( sample, 0, ICARUS_SOUND_DEFAULT, lock.breakableSound, &sounds );
+}
+
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
 	entitySettings_t settings;
@@ -3526,18 +3573,11 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				common->Warning( "jkxQ3Convert: invalid maglock entity %d", index );
 				return false;
 			}
-			campaignSoundContext_t sounds = { assets, sceneStem, runners.sounds };
-			if ( !CollectCampaignSound( "sound/weapons/explosions/cargoexplode.wav", 0, ICARUS_SOUND_DEFAULT,
-										lock.breakableSound, &sounds ) ) {
+			lock.sourceEntity = index;
+			if ( !RunnerText( entities, index, "targetname", lock.targetName, sizeof( lock.targetName ) ) ||
+				 !BindMaglock( entities, lock, assets, sceneStem, runners, false, work ) ) {
 				return false;
 			}
-			lock.maglock	  = true;
-			lock.sourceEntity = index;
-			for ( int axis = 0; axis < 3; ++axis ) {
-				lock.placedScale[ axis ] = 1;
-			}
-			idStr::Copynz( lock.placedSource, "models/map_objects/imp_detention/door_lock.md3",
-						   sizeof( lock.placedSource ) );
 			runners.entries.Append( lock );
 			continue;
 		}
@@ -8671,18 +8711,10 @@ static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const cha
 			return false;
 		}
 		if ( lock ) {
-			campaignSoundContext_t sounds = { assets, scene, campaign.sounds };
 			if ( !found || !entities.Scalar( i, "angle", runner.actorYaw, found ) ||
-				 !CollectCampaignSound( "sound/weapons/explosions/cargoexplode.wav", 0, ICARUS_SOUND_DEFAULT,
-										runner.breakableSound, &sounds ) ) {
+				 !BindMaglock( entities, runner, assets, scene, campaign, multiplayer, work ) ) {
 				return false;
 			}
-			runner.maglock = true;
-			for ( int axis = 0; axis < 3; ++axis ) {
-				runner.placedScale[ axis ] = 1;
-			}
-			idStr::Copynz( runner.placedSource, "models/map_objects/imp_detention/door_lock.md3",
-						   sizeof( runner.placedSource ) );
 		} else {
 			char  name[ 32 ];
 			int	  model;
