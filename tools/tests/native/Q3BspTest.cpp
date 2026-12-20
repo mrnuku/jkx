@@ -11,6 +11,7 @@
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Md3.h"
 #include "src/tools/q3converter/Q3Map.h"
+#include "src/tools/q3converter/Q3WaypointPolicy.h"
 #include "Q3RackTest.inl"
 #include "src/tools/q3converter/Q3ArsenalPickups.h"
 #include "src/tools/q3converter/Q3Entities.h"
@@ -40,6 +41,28 @@ static void PutInt( unsigned char *at, int value ) {
 		at[ i ] = static_cast<unsigned char>( ( bits >> ( i * 8 ) ) & 255 );
 	}
 }
+
+static constexpr bool ArenaWaypointHeaderFixture( ) {
+	constexpr unsigned checksum		= 0xfe1234abu;
+	unsigned char	   graph[ 524 ] = { '5', 'V', 'N', 'J', 0xab, 0x34, 0x12, 0xfe };
+	if ( !q3converter::UseArenaWaypoints( graph, sizeof( graph ), checksum ) ||
+		 q3converter::UseArenaWaypoints( graph, sizeof( graph ), 0xab3412feu ) ||
+		 !q3converter::UseArenaWaypoints( graph, 8, checksum ) ||
+		 q3converter::UseArenaWaypoints( graph, 7, checksum ) ||
+		 q3converter::UseArenaWaypoints( nullptr, sizeof( graph ), checksum ) ) {
+		return false;
+	}
+	for ( int i = 0; i < 8; ++i ) {
+		graph[ i ] ^= 1;
+		if ( q3converter::UseArenaWaypoints( graph, sizeof( graph ), checksum ) ) {
+			return false;
+		}
+		graph[ i ] ^= 1;
+	}
+	return true;
+}
+
+static_assert( ArenaWaypointHeaderFixture( ) );
 
 static void PutFloat( unsigned char *at, float value ) {
 	uint32_t bits;

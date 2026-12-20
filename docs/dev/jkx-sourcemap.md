@@ -359,7 +359,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | World | 342 | 356 | 141 | 0 | 40 | 38 | 5 | 113 | 146 | 148 | 4 | 0 |
 | Presentation | 201 | 48 | 119 | 8 | 26 | 20 | 8 | 40 | 9 | 17 | 3 | 0 |
 | Systems | 29 | 43 | 7 | 0 | 0 | 3 | 0 | 5 | 1 | 0 | 2 | 0 |
-| Npc | 4 | 161 | 3 | 0 | 2 | 66 | 0 | 121 | 0 | 0 | 0 | 0 |
+| Npc | 4 | 161 | 3 | 0 | 2 | 66 | 0 | 121 | 2 | 0 | 0 | 0 |
 | Jedi | 0 | 94 | 0 | 0 | 0 | 6 | 0 | 31 | 0 | 0 | 0 | 0 |
 | Saber | 157 | 62 | 59 | 0 | 15 | 8 | 9 | 37 | 15 | 2 | 4 | 0 |
 | Weapon | 164 | 31 | 65 | 0 | 0 | 4 | 2 | 24 | 15 | 4 | 0 | 0 |
@@ -369,7 +369,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 2 | 43 | 0 | 0 | 0 | 3 | 0 | 51 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 1043 | 1221 | 728 | 9 | 108 | 154 | 48 | 525 | 325 | 186 | 14 | 0 |
+| Total | 1043 | 1221 | 728 | 9 | 108 | 154 | 48 | 525 | 327 | 186 | 14 | 0 |
 
 ### Sharing by variant
 
@@ -380,7 +380,7 @@ Each active target counts once per participating variant. The same-mode column c
 | JK2SP | 2,603 | 2,440 | 9 | 154 |
 | JK2MP | 1,844 | 1,781 | 15 | 48 |
 | JK3SP | 3,083 | 2,440 | 118 | 525 |
-| JK3MP | 2,384 | 1,781 | 278 | 325 |
+| JK3MP | 2,386 | 1,781 | 278 | 327 |
 
 ### Candidate overlap
 
@@ -402,17 +402,17 @@ Of 515 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 | JK2SP | 98 | 0 |
 | JK2MP | 17 | 0 |
 | JK3SP | 293 | 0 |
-| JK3MP | 174 | 0 |
+| JK3MP | 176 | 0 |
 | Other | 114 | 0 |
 
 
 ## Semantic blocks
 
-2037 explicit mappings · 1916 whole function · 121 partial function · 308 common · 846 specialized.
+2038 explicit mappings · 1917 whole function · 121 partial function · 308 common · 847 specialized.
 
 10,175 indexed symbols · 115,031 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-2948 unchanged | 1413 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+2950 unchanged | 1413 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
@@ -420,7 +420,7 @@ Of 515 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 |---|---:|---:|---:|---:|---:|
 | jk2mp | 473 | 0 | 0 | 106 | 804 |
 | jk2sp | 707 | 0 | 0 | 143 | 533 |
-| jk3mp | 560 | 0 | 0 | 516 | 307 |
+| jk3mp | 561 | 0 | 0 | 515 | 307 |
 | jk3sp | 828 | 0 | 0 | 245 | 310 |
 
 Each row counts responsibilities once. An explicit range can cover only part of one decision. Candidates include owner-only suggestions. No candidate changes implementation or review scores.
@@ -433,7 +433,7 @@ The four columns partition the unmapped total above. Pending means at least one 
 |---|---:|---:|---:|---:|
 | jk2mp | 98 | 1 | 7 | 0 |
 | jk2sp | 125 | 0 | 18 | 0 |
-| jk3mp | 494 | 2 | 20 | 0 |
+| jk3mp | 493 | 2 | 20 | 0 |
 | jk3sp | 225 | 1 | 19 | 0 |
 
 

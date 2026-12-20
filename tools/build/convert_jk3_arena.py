@@ -164,7 +164,7 @@ def publish(stem):
     game = PROFILE / "jkx"
     installed = RUNTIME / "jkx"
     prefix = f"maps/jk3/{stem}"
-    keys = {prefix + suffix for suffix in (".map", ".cm", ".proc", ".aas32", ".lightgrid", ".lightgridpack")}
+    keys = {prefix + suffix for suffix in (".map", ".cm", ".proc", ".aas32", ".lightgrid", ".lightgridpack", ".waypoints")}
     keys.add(f"def/jk3_{stem}.def")
     for key in keys:
         require_file(game / key)
@@ -384,6 +384,7 @@ def main():
                 "jkxQ3Convert: lit scene bound " not in log):
             raise RuntimeError(f"No fresh completed native scene for {stem}. Inspect {stem}-scene.log")
         require_file(maps / f"{stem}.map")
+        require_file(maps / f"{stem}.waypoints")
         validate_starts(maps, stem)
         require_file(PROFILE / f"jkx/def/jk3_{stem}.def")
     elif args.step == "compile":
