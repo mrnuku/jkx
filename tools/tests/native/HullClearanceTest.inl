@@ -18,3 +18,5 @@ static_assert( !jkx::NavigationMarker( jkx::gameVariant_t::JK3SP, 8, false ) );
 static_assert( jkx::NavigationMarker( jkx::gameVariant_t::JK3MP, 8, false ) );
 static_assert( !jkx::NavigationMarker( jkx::gameVariant_t::NONE, 16, true ) );
 static_assert( jkx::NavigationTagHeight( -24.0f ) == -23.875f );
+static_assert( jkx::NavigationNodeHeightJK3( -24.0f, false ) == -24.0f );
+static_assert( jkx::NavigationNodeHeightJK3( -24.0f, true ) == -23.875f );

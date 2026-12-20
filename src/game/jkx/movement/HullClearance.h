@@ -68,4 +68,10 @@ constexpr bool NavigationGoalDistance( gameVariant_t variant, float distanceSqua
 constexpr float NavigationTagHeight( float z ) {
 	return z + 0.125f;
 }
+
+// SP_point_combat raises currentOrigin. SP_waypoint_navgoal raises
+// only the script tag, leaving the navigation node at its authored Z.
+constexpr float NavigationNodeHeightJK3( float z, bool combat ) {
+	return combat ? NavigationTagHeight( z ) : z;
+}
 } // namespace jkx

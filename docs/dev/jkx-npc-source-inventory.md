@@ -5309,3 +5309,7 @@ SET_ENEMY_TEAM overrides the opponent team used by HostileEnemy and CheckPlayerT
 ### W8 NPC pickup execution
 
 [Named grants](jkx-world-source-inventory.md#w8-campaign-npc-grants) share [EquipPickupWeapon](../../src/game/jkx/ai/NPC.cpp "jkxNPC::EquipPickupWeapon") with incidental dropped-weapon recovery. Only eligible drops depend on recovery goals in Academy. Ordinary authored grants can equip an unarmed recipient outside combat. Verify an accepted grant, a rejected class and a goal mismatch in W9 before crediting runtime behavior.
+
+### W8 Graph admission
+
+[Marker clearance](jkx-world-source-inventory.md#w8-marker-clearance-and-graph-admission) now applies Academy SP medium clearance before [BuildWaypointsJK3](../../src/game/jkx/jk3sp/ai/WaypointGraph.inl "BuildWaypointsJK3") links markers. Check a blocked combat point and a blocked script goal separately from tag lookup. The arena fallback retains its standing and crouched probes.

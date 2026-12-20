@@ -34,6 +34,22 @@ inline bool CheckInSolid( idEntity &self, idVec3 &feet, float drop, idBounds hul
 
 void SpawnWaypoint( idEntity &marker, gameVariant_t variant, bool smallPoint );
 
+inline bool NavigationNodeClearJK3( idEntity &marker, const idVec3 &origin ) {
+	// NAV::SpawnedPoint probes the medium hull even on small points and
+	// SOLID_OK nodes. MoveTrace ignores player zero and never retries this
+	// probe without BOTCLIP (converted to aassolid).
+	const idBounds medium( idVec3( -20, -20, 0 ), idVec3( 20, 20, 60 ) );
+	constexpr int  mask = MASK_MONSTERSOLID | CONTENTS_AAS_SOLID;
+	trace_t		   hit;
+	if ( gameLocal.TraceBounds( &marker, hit, origin, origin, medium, mask, gameLocal.entities[ 0 ] ) ||
+		 gameLocal.TraceBounds( &marker, hit, origin, origin + idVec3( 0, 0, 5 ), medium, mask,
+								gameLocal.entities[ 0 ] ) ) {
+		gameLocal.Warning( "Nav point %s at %s in solid", marker.GetName( ), origin.ToString( ) );
+		return false;
+	}
+	return true;
+}
+
 inline void SpawnNavigationMarker( idEntity &marker ) {
 	if ( ExpireOriginMarker( marker ) ) {
 		return;
@@ -82,6 +98,13 @@ inline void SpawnNavigationMarker( idEntity &marker ) {
 		marker.spawnArgs.SetInt( "navgoal_tag_radius", distance );
 		marker.spawnArgs.SetBool( "navgoal_use_radius",
 								  variant == gameVariant_t::JK3SP || ( width == 16 && radius != 0.0f ) );
+	}
+	if ( variant == gameVariant_t::JK3SP ) {
+		idVec3 node = origin;
+		node.z		= NavigationNodeHeightJK3( origin.z, combat );
+		// The separate combat point or script tag has already been
+		// registered in Raven's spawner when graph admission fails.
+		marker.spawnArgs.SetBool( "waypoint_blocked", !NavigationNodeClearJK3( marker, node ) );
 	}
 	origin.z = NavigationTagHeight( origin.z );
 	marker.SetOrigin( origin );
