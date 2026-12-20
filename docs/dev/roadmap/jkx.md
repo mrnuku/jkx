@@ -258,7 +258,7 @@ For example, if four equal outcomes are applicable, two are implemented and one 
 
 ### Common-first campaigns
 
-Start with **P0 → P1 → P2** below. Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
+Start with **[W0–W2](#world-entities)** after the Player and Combat passes. Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
 
 Within each campaign, follow this order where applicable.
 
@@ -294,6 +294,77 @@ Prioritize dependencies and observable defects within each pass. Bring a blockin
 | 20 | Completion | Integrated reconciliation and qualification | Recheck dependent variants, transitions and regressions against staged builds |
 
 The order follows dependencies. MP rules can advance once the relevant simulation paths are ready, independently of campaign AI and scripting. Bring forward scripts needed to reach a test scenario.
+
+### World, weapons and Force campaigns
+
+Follow steps 7–9 in order across JK2SP, JK2MP, JK3SP and JK3MP. Build on the [player checks](../jkx-player-source-inventory.md#integrated-player-checks-at-35cb38c35) and [combat checks](../jkx-combat-source-inventory.md#combat-qualification-december-2026). Reuse command processing, animation channels, native collision, damage, scoring and death handling. Reopen their outstanding outcomes when the required producer becomes available.
+
+At `02cb93445` the [register](../../../tools/jkx/sourcemap/) contains **661 partial or missing outcomes** in these three subsystems. Each outcome counts once per applicable variant here. The README weights progress by responsibility. Inactive paths stay visible separately.
+
+| Campaign and crosswalk | Responsibilities | Implemented | Partial | Missing | Inactive |
+|---|---:|---:|---:|---:|---:|
+| [W · World entities](../jkx-world-source-inventory.md) | 144 | 52 | 100 | 291 | 3 |
+| [A · Weapons and inventory](../jkx-weapon-source-inventory.md) | 92 | 122 | 137 | 42 | 4 |
+| [F · Force powers](../jkx-force-source-inventory.md) | 32 | 42 | 65 | 26 | 0 |
+
+Use the IDs below as entry points. At intake assign every unfinished outcome in the subsystem to a batch, including title and mode exceptions. At close compare the same IDs to intake and list new discoveries separately. Each applicable outcome needs an implementation or a documented dependency, responsible owner and reproducible acceptance check. A percentage alone cannot close a campaign.
+
+#### World entities
+
+Start with one complete interaction. Spawn a usable entity, activate it through normal input, then follow a released item until it settles. World owns placement, motion and activation. Weapons owns eligibility, grants and inventory. Combat decides when a dying actor releases equipment.
+
+| Batch | Register entry points and scope | Acceptance |
+|---|---|---|
+| W0 | `world.spawn`, `world.activation-state`, `world.hull-clearance` | Check spawn filters, initial visibility, contents and occupancy on spawn, reset and restore. |
+| W1 | `world.use-trace`, `world.swept-triggers`, buttons, delays and target chains | Reject blocked use. Preserve activator identity, order, repeat gates and one event per eligible touch. |
+| W2 | `world.item-launch`, `world.dropped-item-motion`, loose objects and weapon toss | Trace launch, support, collision, no-drop rejection and expiry. Recheck all four `combat.death-drops` paths. |
+| W3 | `world.binary-mover`, doors, platforms, trains and synchronized movers | Test locks, obstruction, reversal, rider displacement and NPC passage. |
+| W4 | `world.breakable-brush`, models, glass, damage boxes and explosive objects | Check damage eligibility, collision removal, splash and exactly one target activation. |
+| W5 | `world.health-station`, shields, ammunition, racks, keys and dispensers | Check capacity, depletion, reuse and access. Trace missing grants to A1 and A7. |
+| W6 | `world.skeletal-turret`, emplacements, automated weapons and destruction | Check acquisition, aim, fire and wreck selection. Reopen Academy MP `combat.object-destruction` with a turbo G2 turret. |
+| W7 | `world.hurt-trigger`, jump pads, teleporters, gravity and environmental hazards | Check entry, sustained effects, destination clearance and exit cleanup. |
+| W8 | `world.script-occupancy`, remaining authored machinery, effects and variant exceptions | Compare authored target chains with native converter output. Identify absent map, actor or mode producers explicitly. |
+| W9 | Persistence and four-variant qualification | Restore during a delayed activation, moving platform and item flight. Check authoritative ownership, late joins and reset. |
+
+#### Weapons and inventory A0–A9
+
+Use W1–W2 to exercise pickups and drops, W4 for impacts and W5–W6 for stations and mounted attacks. Keep each shared projectile's simulation and presentation under their existing owners.
+
+| Batch | Register entry points and scope | Acceptance |
+|---|---|---|
+| A0 | `weapon.item-definitions`, ammunition, fire definitions and slot eligibility | Resolve retail identifiers, quantities and allowed slots independently for each variant. |
+| A1 | `weapon.pickup-touch`, grants, limits and respawn | Check full and empty inventories, contested pickups, denial and one authoritative grant. |
+| A2 | `weapon.switch`, depletion, charging and fire windows | Replay switch, interruption and release at boundary frames. Recheck `player.channel-holds`. |
+| A3 | `weapon.muzzle`, bolt launch, trajectory, interception and impact | Trace one shot from command to impact, hit credit and remote feedback without duplicate effects. |
+| A4 | `weapon.bryar`, blasters, bowcaster, disruptor and DEMP2 | Compare primary and alternate fire, ammunition, spread, charge and scope timing. |
+| A5 | `weapon.detpack`, rockets, thermals, mines and flechettes | Check attachment, fuse, proximity, splash, owner death and cleanup. |
+| A6 | `weapon.academy-melee`, specialist attacks and Academy MP arsenal | Check reach, contact timing and missing slots. Revisit `combat.siege-heavy-melee` only with a real class grant and damage consumer. |
+| A7 | `weapon.mp-holdable-grant`, campaign equipment, deployables and timed powerups | Check activation, consumption, interruption and expiry. Recheck `player.jetpack-pose` and Siege dispenser cues in `player.hazard-loop` with W5. |
+| A8 | `weapon.npc-fire`, NPC charge, emplaced and mounted attacks | Exercise aim and accepted attacks through the actual owner. Leave tactical selection with NPC and vehicle AI. |
+| A9 | `weapon.pull-disarm`, death drops and integrated qualification | Follow equipment from pickup through use, disarm or death and reacquisition. Recheck save/load, respawn and rejected prediction. |
+
+#### Force powers F0–F9
+
+Build on W2 object motion, A9 equipment transfer and Combat's damage and immunity paths. Separate power selection from execution so later Jedi AI and bots can issue the same requests as players.
+
+| Batch | Register entry points and scope | Acceptance |
+|---|---|---|
+| F0 | `force.initial`, ranks, alignment, presets and MP validation | Check legal allocations, rejected requests and independent campaign progression. |
+| F1 | `force.eligibility`, dispatch, buttons, lifecycle and reserves | Check press, hold, release, cost, regeneration and cooldown boundaries with command replay. |
+| F2 | `force.counter`, visibility, target selection and immunities | Check obstruction, protected targets, counters and loss of a sustained target. |
+| F3 | `force.throw`, Push, Pull and disarming | Verify impulse, object motion and weapon transfer exactly once, including rejected targets. |
+| F4 | `force.charged-jump`, Speed and movement restrictions | Reopen `player.force-jump` and `player.speed-modifiers`. Compare ascent, expenditure, interruption and landing. |
+| F5 | `force.grip`, Lightning and Drain | Check acquisition, tick timing, damage, transfer, interruption and release on death. |
+| F6 | `force.heal`, Protect, Absorb, Rage and Sight | Compare resource caps, damage modifiers, reveals and recovery after restore. |
+| F7 | `force.trick`, team recipients, scaling and mode exceptions | Verify concealment, eligibility and distribution with multiple recipients under server authority. |
+| F8 | `force.cast-glow`, selection, poses and equipment conflicts | Check interruption during weapon changes, saber actions and cinematic takeover. Release channels and effects together. |
+| F9 | Persistence, prediction and four-variant qualification | Save during sustained powers and replay rejected commands. Verify resources, affected actors and remote effects after recovery. |
+
+#### Qualification and handoff
+
+Follow [batched qualification](../jkx-sourcemap-qualification.md). Compile each implementation stage, run focused fixtures at batch boundaries and group live checks at W9, A9 and F9. Use Kejim Post and Yavin1b for interactions, Pit or Pit2 for controlled combat, and FFA Raven and Academy FFA2 for prediction and remote state. Add a team or Siege fixture where the producer requires it. Record the build, inputs and observed outcomes in the owning crosswalk and refresh the dashboard.
+
+Next, run Saber configuration and combat, then recheck advanced acrobatics and combat restrictions before common NPC behavior and Jedi AI. Keep Academy MP `player.push-command` with the NPC navigator that produces the push vector. Revisit `player.network-pose` with NPC replication and `player.monster-capture` with the specialist captors. Carry unresolved hilt drops into Saber and missing Siege grants into class and loadout work.
 
 ### First campaign batches
 
