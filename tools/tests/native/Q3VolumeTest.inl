@@ -208,6 +208,59 @@ static void TestStaticModelPose( fixture_t fixture ) {
 	}
 }
 
+static void TestFighterTrain( fixture_t fixture ) {
+	const char source[] =
+		"{ classname worldspawn }\n"
+		"{ classname func_train model *1 spawnflags 2049 health 10 target start target3 destroyed linear 1 }\n"
+		"{ classname func_train model *2 spawnflags 1 target start model2 models/map_objects/ships/tie_fighter.md3 }\n"
+		"{ classname path_corner origin \"16 32 48\" targetname start target end }\n"
+		"{ classname path_corner origin \"32 64 96\" targetname end }\n";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t			  bsp;
+	entityView_t		  entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "invalid train fighter fixture" );
+	for ( int variant = 0; variant < 4; ++variant ) {
+		mapSettings_t settings;
+		settings.multiplayerArena	  = ( variant & 1 ) != 0;
+		settings.academyScene		  = variant >= 2;
+		settings.jk2Campaign		  = variant == 0;
+		settings.assetNamespace		  = settings.academyScene ? "jk3" : "jk2";
+		settings.campaignModelStem	  = "fixture";
+		settings.entities			  = &entities;
+		mapScriptRunner_t trains[ 2 ] = { };
+		for ( int j = 0; j < 2; ++j ) {
+			trains[ j ].sourceEntity  = j + 1;
+			trains[ j ].usableModel	  = j + 1;
+			trains[ j ].brushTrain	  = true;
+			trains[ j ].scriptedMover = true;
+		}
+		trains[ 0 ].collisionOnlyMover = !settings.multiplayerArena;
+		settings.scriptRunners		   = trains;
+		settings.scriptRunnerCount	   = 2;
+		testFile_t	output;
+		mapReport_t report;
+		Check( WriteCollisionMap( bsp, 0, output, settings, report ), "train fighter conversion" );
+		output.bytes.Append( 0 );
+		const char *map		 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		const char *ship	 = strstr( map, "\"name\" \"q3_mover_1\"" );
+		const char *ordinary = strstr( map, "\"name\" \"q3_mover_2\"" );
+		Check( ship && ordinary && !strstr( map, "\"classname\" \"flyby\"" ) &&
+				   !SwitchKey( ordinary, "\"def_flight\"" ),
+			   "duplicate train rendering or model2-only fighter" );
+		if ( settings.multiplayerArena ) {
+			Check( !strstr( map, "\"def_flight\"" ), "campaign train fighter leaked to multiplayer" );
+			continue;
+		}
+		Check( SwitchKey( ship, settings.academyScene ? "\"def_flight\" \"jk3_fixture_fighter_binding\""
+													  : "\"def_flight\" \"jk2_fixture_fighter_binding\"" ) &&
+				   SwitchKey( ship, "fixture_fighter.lwo" ) && SwitchKey( ship, "fixture_clip_b1.lwo" ) &&
+				   SwitchKey( ship, "\"health\" \"10\"" ) && SwitchKey( ship, "\"source_target3\" \"destroyed\"" ) &&
+				   SwitchKey( ship, "\"source_target\" \"start\"" ),
+			   "train fighter lost media, collision or targets" );
+	}
+}
+
 static void TestSiegeHealing( fixture_t fixture ) {
 	const char source[] =
 		"{ classname worldspawn }\n"
@@ -378,6 +431,7 @@ static void TestSecurityCameraMap( const char *map, bool academy, bool mp ) {
 // target marker can serve multiple independently linked receivers.
 static void TestMapVolumes( fixture_t &fixture ) {
 	TestStaticModelPose( fixture );
+	TestFighterTrain( fixture );
 	TestSiegeHealing( fixture );
 	TestAsteroidField( fixture );
 	const char source[] =

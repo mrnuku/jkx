@@ -5,6 +5,10 @@
 
 namespace jkx {
 
+constexpr bool TrainFighter( gameVariant_t variant, int flags ) {
+	return ( variant == gameVariant_t::JK2SP || variant == gameVariant_t::JK3SP ) && ( flags & 2048 );
+}
+
 constexpr bool TrainStarts( gameVariant_t variant, bool named, int flags ) {
 	return variant == gameVariant_t::JK2MP || !named || ( flags & 1 );
 }
