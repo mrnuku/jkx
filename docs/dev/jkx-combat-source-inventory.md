@@ -624,3 +624,16 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### Review combat-siege-heavy-melee
 
 - **JK3MP** · Apply Siege heavy melee damage and cutting exceptions · missing. The Siege loadout and melee attack paths have no CFL_HEAVYMELEE eligibility query for the class-specific damage and dismemberment exceptions. [Prior evidence](#scope-combat-siege-heavy-melee)
+
+## Combat entry points
+
+C0 baseline at `52c844f67`. Compare Raven Outcast `85f5846` (`code` and `CODE-mp`), Academy `d71d53e` (`code` and `codemp`) and OpenJK `260c59c2` for the maintained paths. All use `game/g_combat` for the damage transaction. Source review alone gives no new gameplay verification.
+
+| Scope | Retail decision | JKX entry and risk |
+|---|---|---|
+| Both campaigns | OnSameTeam and G_Damage distinguish direct hits, player safety and friendly splash. CheckArmor spends a point on a one-point hit without shielding health. | [Actor damage](../../src/game/Actor.cpp "idActor::Damage") and [player damage](../../src/game/Player.cpp "idPlayer::DamageAtContact") take separate team branches. Check both receivers. |
+| Both multiplayer titles | CheckArmor normally absorbs the full hit up to remaining shields. Weapon flags can reduce eligible damage before clamping. | [CalcDamagePoints](../../src/game/Player.cpp "idPlayer::CalcDamagePoints") also serves damage previews. At intake only Academy used CheckArmorMP from `4ec362205`. Preserve the distinction between computing a split and charging inventory. |
+| Outcast MP | G_GetHitLocation supports death and sever choices. Its presence does not imply Academy's live damage modifier. | Keep contact classification independent from health scaling. |
+| Academy MP | G_LocationBasedDamageModifier precedes armor. G_HeavyMelee depends on Siege class flags. G_BreakArm requires optional cumulative injury. | Check the hit point at the caller, active class at the server and remote presentation after injury and death. |
+
+Native Q4 owns collision results, authoritative player entry, movement impulses and replication. JKX determines which retail rules apply. Qualification must distinguish a rejected hit, a hit absorbed in full and a hit that spends shields while still damaging health.
