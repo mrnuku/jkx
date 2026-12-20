@@ -4239,3 +4239,9 @@ In 85f5846 and d71d53e, both LimbTouch callbacks are empty. The MP effect remain
 - Academy LimbThink and OpenJK call G_RunExPhys after 100 ms, then at 50 ms intervals. Subtract the accumulated gravity before the zero-speed exit. Apply drag after projecting motion, stop slow grounded parts and remove embedded moving pieces. No bolt list is supplied. The client effect cannot reconstruct a fragment predating a late join. That check belongs to network event history.
 
 The Release module, combat policy and saber sweep fixtures passed for this batch. The fixtures cover SP alert intervals and leveling, object gravity and support, negative snap coordinates, MP deadlines, travel and part-specific impulses. W9 must compare two clients after a wall impact, a grounded cut and an embedded spawn. Check that the fragment neither moves another actor nor operates a trigger. No live result is claimed here.
+
+### W8 Panel block command
+
+Outcast 85f5846 code/client/cl_input.cpp sends +block as button 3. Both original and OpenJK codeJK2 g_turret.cpp consume that held bit independently of automatic saber defense. Academy d71d53e and OpenJK code/game omit that exit. JKX 28ea6619b already routes _block to UCF_SABER_BLOCK. [UpdateCommand](../../src/game/jkx/sp/camera/PanelTurret.cpp "jkxPanelTurret::UpdateCommand") now passes it to PanelExit before the independent shot decision. Command and save layouts are unchanged.
+
+Release compilation passed. PanelTest checks both sides of the strict 200 ms deadline, block alone in both campaigns and the shot deadline. W9 should hold block on each active panel and repeat with attack. Expect only Outcast to exit from block alone.
