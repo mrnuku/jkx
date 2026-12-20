@@ -1254,6 +1254,7 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 
 #include "../../../src/game/jkx/entity/StationPolicy.h"
 #include "StationTest.inl"
+#include "CampaignInventoryTest.inl"
 #include "../../../src/game/jkx/ai/GalakShield.h"
 #include "../../../src/game/jkx/ai/ProbeFlight.h"
 #include "../../../src/game/jkx/ai/JediTactics.h"

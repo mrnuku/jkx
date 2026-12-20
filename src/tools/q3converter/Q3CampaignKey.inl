@@ -1,0 +1,100 @@
+// Included by Q3Map.cpp. These are native item and actor fields, not display names.
+static void WriteSupplyGate( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "\"supply_inventory_name\" \"#str_981114\"\n" );
+	if ( runner.doorSupplySounds[ 0 ][ 0 ] ) {
+		out.Text( "\"snd_supply_fail\" \"" );
+		out.Text( runner.doorSupplySounds[ 0 ] );
+		out.Text( "\"\n" );
+	}
+	if ( runner.doorSupplySounds[ 1 ][ 0 ] ) {
+		out.Text( "\"snd_supply_pass\" \"" );
+		out.Text( runner.doorSupplySounds[ 1 ] );
+		out.Text( "\"\n" );
+	}
+}
+
+static bool WriteCampaignCarrier( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	if ( !runner.campaignCarrier ) {
+		return true;
+	}
+	if ( !runner.placedModel[ 0 ] || !runner.keyMessage[ 0 ] ) {
+		return false;
+	}
+	out.Text( "\"message\" \"" );
+	out.Text( runner.keyMessage );
+	out.Text( "\"\n\"def_security_key\" \"campaign_key\"\n\"key_model\" \"" );
+	out.Text( runner.placedModel );
+	out.Text( "\"\n\"snd_key_pickup\" \"" );
+	out.Text( runner.keyPickupSound );
+	return out.Text( "\"\n" );
+}
+
+static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
+	if ( settings.multiplayerArena || !runner.placedModel[ 0 ] ) {
+		return false;
+	}
+	const bool panel   = runner.baseSecurityPanel;
+	const bool battery = runner.pickupKind == MAP_PICKUP_BATTERY;
+	out.Text( "{\n\"classname\" \"" );
+	out.Text( panel ? "campaign_panel" : battery ? "campaign_battery" : "campaign_key" );
+	out.Text( "\"\n\"name\" \"q3_inventory_" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"q3_source_entity\" \"" );
+	out.Integer( runner.sourceEntity );
+	out.Text( "\"\n\"source_classname\" \"" );
+	out.Text( runner.sourceModelClass );
+	out.Text( "\"\n\"model\" \"" );
+	out.Text( runner.placedModel );
+	out.Text( "\"\n\"source_targetname\" \"" );
+	out.Text( runner.targetName );
+	out.Text( "\"\n\"source_target\" \"" );
+	out.Text( runner.relayTarget );
+	out.Text( "\"\n\"source_spawnflags\" \"" );
+	out.Integer( runner.modelFlags );
+	out.Text( "\"\n" );
+	if ( panel ) {
+		out.Text( "\"security_key\" \"" );
+		out.Text( runner.keyMessage );
+		out.Text( "\"\n\"snd_pass\" \"" );
+		out.Text( runner.keyPassSound );
+		out.Text( "\"\n\"snd_fail\" \"" );
+		out.Text( runner.keyFailSound );
+		out.Text( "\"\n" );
+		if ( !settings.entities ||
+			 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "target2", "source_target2" ) ) {
+			return false;
+		}
+		if ( runner.modelFlags & 128 ) {
+			out.Text( "\"inactive\" \"1\"\n" );
+		}
+	} else {
+		out.Text( "\"snd_acquire\" \"" );
+		out.Text( runner.keyPickupSound );
+		out.Text( "\"\n" );
+		if ( battery ) {
+			out.Text( "\"battery_pickup\" \"" );
+			out.Integer( runner.pickupCount );
+			out.Text( "\"\n" );
+		} else if ( !idStr::Icmp( runner.sourceModelClass, "item_goodie_key" ) ) {
+			out.Text( "\"inv_name\" \"#str_981114\"\n\"inv_goodie_key\" \"1\"\n" );
+		} else {
+			out.Text( "\"inv_security_key\" \"" );
+			out.Text( runner.keyMessage );
+			out.Text( "\"\n" );
+		}
+		if ( runner.targetName[ 0 ] ) {
+			out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n" );
+			if ( settings.entities && GiveOnlyItem( *settings.entities, runner.targetName ) ) {
+				out.Text( "\"no_respawn\" \"1\"\n" );
+			}
+		}
+		if ( runner.modelFlags & 1 ) {
+			out.Text( "\"nodrop\" \"1\"\n" );
+		}
+	}
+	out.VectorKey( "origin", runner.origin );
+	if ( settings.academyScene ) {
+		out.VectorKey( "angles", runner.placedAngles );
+	}
+	return out.SkillExclusions( runner.excludedSkills ) && out.Text( "}\n" );
+}

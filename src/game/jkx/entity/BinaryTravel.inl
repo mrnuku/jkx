@@ -103,6 +103,9 @@ void idMover_Binary::UseSourceMover( idEntity *activator, bool clientUse ) {
 	}
 	const bool outcastMP = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2;
 	if ( !gameLocal.isMultiplayer ) {
+		if ( !UnlockSupplyMover( *this, activator ) ) {
+			return;
+		}
 		const idStr callback = spawnArgs.GetString( "mover_use_function", spawnArgs.GetString( "function" ) );
 		if ( !callback.IsEmpty( ) ) {
 			idEntityPtr<idEntity> self( this );

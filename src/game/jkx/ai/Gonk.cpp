@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "Gonk.h"
+#include "../sp/Inventory.h"
 
 // Copyright (C) 2026 DarkMatter Productions
 
@@ -13,13 +14,12 @@ EVENT( EV_Activate, jkxGonk::Event_Use )
 END_CLASS
 
 void jkxGonk::Spawn( ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK2 ) {
+	if ( gameLocal.world == NULL ||
+		 jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
-	const int reserves[] = { 2000, 1875, 1250 };
-	const int skill		 = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-	spawnArgs.SetInt( "battery_charge", reserves[ skill ] );
+	spawnArgs.SetInt( "battery_charge", jkx::GonkReserve( g_skill.GetInteger( ) ) );
 	fl.usable				= true;
 	fl.notarget				= true;
 	combat.fl.ignoreEnemies = true;
@@ -57,26 +57,23 @@ void jkxGonk::Event_Use( idEntity *activator ) {
 
 void jkxGonk::TransferCharge( idPlayer &player ) {
 	const int charge  = player.spawnArgs.GetInt( "battery_charge", "2500" );
-	const int reserve = spawnArgs.GetInt( "battery_charge" );
-	if ( charge < 0 || charge > GONK_BATTERY_CAPACITY || reserve < 0 || reserve > GONK_BATTERY_CAPACITY ) {
+	int		  reserve = spawnArgs.GetInt( "battery_charge" );
+	if ( charge < 0 || charge > jkx::MAX_BATTERIES || reserve < 0 || reserve > jkx::MAX_BATTERIES ) {
 		gameLocal.Warning( "JKX: invalid equipment charge on Gonk '%s'", GetName( ) );
 		return;
 	}
-	// Raven's NPC_Use leaves surplus charge on the Gonk so the player can come back
-	// after spending more battery power.
-	const int amount = Min( reserve, GONK_BATTERY_CAPACITY - charge );
-	if ( amount == 0 ) {
+	const int initialReserve = reserve;
+	if ( !player.AddBatteries( reserve ) ) {
 		return;
 	}
+	const int amount = initialReserve - reserve;
+	spawnArgs.SetInt( "battery_charge", reserve );
 	const idSoundShader *cue = declManager->FindSound( spawnArgs.GetString( "snd_charge" ), false );
 	if ( cue == NULL || cue->GetState( ) == DS_DEFAULTED ) {
 		gameLocal.Warning( "JKX: missing Gonk charging cue on '%s'", GetName( ) );
-		return;
+	} else {
+		player.StartSoundShader( cue, SND_CHANNEL_ITEM, 0, false, NULL );
 	}
-	player.spawnArgs.SetInt( "battery_charge", charge + amount );
-	player.spawnArgs.SetInt( "battery_charge_until", gameLocal.time + 3000 );
-	spawnArgs.SetInt( "battery_charge", reserve - amount );
-	player.StartSoundShader( cue, SND_CHANNEL_ITEM, 0, false, NULL );
 	gameLocal.Printf( "JKX_GONK_TRANSFER actor=%s amount=%d player=%d reserve=%d\n", GetName( ), amount,
-					  charge + amount, reserve - amount );
+					  charge + amount, reserve );
 }

@@ -9,6 +9,7 @@
 #include "Game_local.h"
 #include "jkx/jk3sp/Character.h"
 #include "jkx/sp/Score.h"
+#include "jkx/sp/Inventory.h"
 #include "jkx/sp/DeathDrops.h"
 #include "jkx/gamesys/Character.h"
 #include "jkx/jk3sp/script/Campaign.h"
@@ -843,6 +844,12 @@ void idInventory::GetPersistantData( idDict &dict ) {
 	num = 0;
 	for( i = 0; i < items.Num(); i++ ) {
 		item = items[ i ];
+
+		// Both ClientBegin paths clear keys on entering a new level, but not on save restoration.
+		if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && !gameLocal.isMultiplayer &&
+			 ( jkx::GoodieKey( *item ) || *jkx::SecurityKeyName( *item ) ) ) {
+			continue;
+		}
 
 		// copy all keys with "inv_"
 		kv = item->MatchPrefix( "inv_" );
@@ -7954,8 +7961,16 @@ void idPlayer::GiveWeaponMod ( const char* weaponmod ) {
 idPlayer::GiveInventoryItem
 ===============
 */
+#include "jkx/sp/Inventory.inl"
+
 bool idPlayer::GiveInventoryItem( idDict *item, bool updateHud ) {
 	if ( gameLocal.isMultiplayer && spectating ) {
+		return false;
+	}
+	const char *security = jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET
+							   ? jkx::SecurityKeyName( *item )
+							   : "";
+	if ( *security && !jkx::AcceptSecurityKey( jkx::SecurityKeyCount( *this ) ) ) {
 		return false;
 	}
 
@@ -7963,9 +7978,15 @@ bool idPlayer::GiveInventoryItem( idDict *item, bool updateHud ) {
 // mwhitlock: Dynamic memory consolidation
 	RV_PUSH_HEAP_MEM(this);
 // RAVEN END
-	inventory.items.Append( new idDict( *item ) );
-// RAVEN BEGIN
-// mwhitlock: Dynamic memory consolidation
+	idDict *entry = new idDict( *item );
+	if ( *security ) {
+		char message[ jkx::SECURITY_KEY_BYTES ];
+		idStr::Copynz( message, security, sizeof( message ) );
+		entry->Set( "inv_security_key", message );
+	}
+	inventory.items.Append( entry );
+	// RAVEN BEGIN
+	// mwhitlock: Dynamic memory consolidation
 	RV_POP_HEAP();
 // RAVEN END
 

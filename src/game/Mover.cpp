@@ -7,6 +7,7 @@
 #include "mp/match/MatchDeadline.h"
 #include "jkx/entity/Usable.h"
 #include "jkx/entity/BinaryPolicy.h"
+#include "jkx/sp/Inventory.h"
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/LooseSaber.h"
@@ -3760,6 +3761,31 @@ void idMover_Binary::UpdateMoverSound( moverState_t state ) {
 idMover_Binary::SetMoverState
 ===============
 */
+static bool UnlockSupplyMover( idMover_Binary &mover, idEntity *activator ) {
+	idDict &args = mover.spawnArgs;
+	if ( !*args.GetString( "supply_inventory_name" ) || args.GetBool( "supply_opened" ) ||
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
+		return true;
+	}
+	if ( !activator || !activator->IsType( idPlayer::Type ) || gameLocal.time < args.GetInt( "supply_retry_at" ) ) {
+		return false;
+	}
+	idPlayer   &player	 = *static_cast<idPlayer *>( activator );
+	const bool	accepted = jkx::GoodieKeyTake( player );
+	const char *sound	 = args.GetString( accepted ? "snd_supply_pass" : "snd_supply_fail" );
+	if ( *sound ) {
+		player.StartSoundShader( declManager->FindSound( sound ), SND_CHANNEL_ANY, 0, false, NULL );
+	}
+	if ( !accepted ) {
+		args.SetInt( "supply_retry_at", gameLocal.time + 5000 );
+		player.ShowTip( "#str_981114", "#str_981115", true );
+		return false;
+	}
+	// Use_BinaryMover clears MOVER_GOODIE permanently after the first successful use.
+	args.SetBool( "supply_opened", true );
+	return true;
+}
+
 #include "jkx/entity/BinaryTravel.inl"
 
 void idMover_Binary::SetMoverState( moverState_t newstate, int time ) {
@@ -5611,27 +5637,13 @@ void idDoor::Event_Activate( idEntity *activator ) {
 		return;
 	}
 	int old_lock;
-	const char *supplyKey = spawnArgs.GetString( "supply_inventory_name" );
-	if ( supplyKey[ 0 ] != '\0' && !( SourceBinaryMover( ) && spawnArgs.GetBool( "supply_opened" ) ) &&
-		 gameLocal.world != NULL && !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
-		if ( activator == NULL || !activator->IsType( idPlayer::Type ) || spawnArgs.GetBool( "supply_opened" ) ||
-			 GetMoverState( ) != MOVER_POS1 || gameLocal.time < spawnArgs.GetInt( "supply_retry_at" ) ) {
+	if ( !SourceBinaryMover( ) && *spawnArgs.GetString( "supply_inventory_name" ) &&
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		if ( spawnArgs.GetBool( "supply_opened" ) || GetMoverState( ) != MOVER_POS1 ||
+			 !UnlockSupplyMover( *this, activator ) ) {
 			return;
 		}
-		idPlayer *player = static_cast<idPlayer *>( activator );
-		idDict	 *key	 = player->FindInventoryItem( supplyKey );
-		if ( key == NULL ) {
-			StartSound( "snd_supply_fail", SND_CHANNEL_ANY, 0, false, NULL );
-			spawnArgs.SetInt( "supply_retry_at", gameLocal.time + 5000 );
-			player->ShowTip( "#str_981114", "#str_981115", true );
-			return;
-		}
-		player->RemoveInventoryItem( key );
-		spawnArgs.SetBool( "supply_opened", true );
-		if ( !SourceBinaryMover( ) ) {
-			fl.usable = false;
-		}
-		StartSound( "snd_supply_pass", SND_CHANNEL_ANY, 0, false, NULL );
+		fl.usable = false;
 	}
 
 	if ( SourceBinaryMover( ) ) {

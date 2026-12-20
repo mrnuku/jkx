@@ -1,0 +1,34 @@
+#pragma once
+
+class idActor;
+class idDict;
+class idPlayer;
+
+namespace jkx {
+
+constexpr int MAX_SECURITY_KEYS	 = 5;
+constexpr int SECURITY_KEY_BYTES = 24;
+constexpr int MAX_BATTERIES		 = 2500;
+
+constexpr int BatteryTransfer( int charge, int reserve ) {
+	return charge < 0 || charge >= MAX_BATTERIES || reserve <= 0 ? 0
+		   : reserve < MAX_BATTERIES - charge					 ? reserve
+																 : MAX_BATTERIES - charge;
+}
+
+constexpr int GonkReserve( int skill ) {
+	return skill <= 0 ? 2000 : skill == 1 ? 1875 : 1250;
+}
+
+constexpr bool AcceptSecurityKey( int count ) {
+	return count < MAX_SECURITY_KEYS;
+}
+
+bool GoodieKey( const idDict &item );
+const char *SecurityKeyName( const idDict &item );
+void SetKeyIdentity( idDict &item, const char *name, bool goodie );
+bool SecurityKeyCheck( idActor &actor, const char *name );
+void SecurityKeyTake( idActor &actor, const char *name );
+bool GoodieKeyTake( idPlayer &player );
+
+} // namespace jkx
