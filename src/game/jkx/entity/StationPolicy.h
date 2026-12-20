@@ -80,10 +80,13 @@ constexpr int StationAmmoJK3MP( stationAmmo_t &state, int current, int maximum, 
 								bool siegeRocket ) {
 	const int fraction = maximum / ( floorUnit ? 20 : 10 );
 	const int add	   = fraction > 0 ? fraction : 1;
+	// Only the generic floor unit has Raven's ten-rocket Siege limit.
+	// The model converter always fills to ammoData[i].max.
+	const bool limitRockets = floorUnit && siegeRocket;
 	if ( current >= 0 && current < maximum ) {
-		state.gaveSome = !siegeRocket || current < 10;
+		state.gaveSome = !limitRockets || current < 10;
 		current += add;
-		if ( siegeRocket && current >= 10 ) {
+		if ( limitRockets && current >= 10 ) {
 			current = 10;
 		} else if ( current >= maximum ) {
 			current = maximum;
