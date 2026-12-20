@@ -60,12 +60,13 @@ bool ReadGLABone( const unsigned char *record, glaBone_t &out ) {
 
 } // namespace
 
-bool glaView_t::Open( const unsigned char *data, int length, const bspSettings_t &limits ) {
+bool glaView_t::Open( const unsigned char *data, int length, const bspSettings_t &limits, float scale ) {
 	bytes = NULL;
 	defaultSkeleton = false;
-	if ( data == NULL || length < int( GLA_HEADER ) || ReadSkeletalU32( data ) != 0x41474c32 ||
-		 ReadSkeletalU32( data + 4 ) != 6 || ReadSkeletalU32( data + 96 ) != uint32_t( length ) ||
-		 !std::isfinite( ReadSkeletalFloat( data + 72 ) ) ) {
+	importScale		= scale;
+	if ( !std::isfinite( scale ) || scale <= 0.0f || data == NULL || length < int( GLA_HEADER ) ||
+		 ReadSkeletalU32( data ) != 0x41474c32 || ReadSkeletalU32( data + 4 ) != 6 ||
+		 ReadSkeletalU32( data + 96 ) != uint32_t( length ) || !std::isfinite( ReadSkeletalFloat( data + 72 ) ) ) {
 		return false;
 	}
 	const uint32_t frameCount  = ReadSkeletalU32( data + 76 );
@@ -162,6 +163,7 @@ bool glaView_t::Open( const unsigned char *data, int length, const bspSettings_t
 }
 
 bool glaView_t::OpenDefault( const bspSettings_t &limits ) {
+	importScale		= 1.0f;
 	bytes			= NULL;
 	defaultSkeleton = limits.memoryLimit >= sizeof( *this ) && limits.maximumReferences >= 1 &&
 					  ( limits.cancelled == NULL || !limits.cancelled( limits.context ) );
@@ -185,7 +187,19 @@ bool glaView_t::ReadBone( int bone, glaBone_t &out ) const {
 		return false;
 	}
 	if ( !defaultSkeleton ) {
-		return ReadGLABone( bytes + boneOffsets[ bone ], out );
+		if ( !ReadGLABone( bytes + boneOffsets[ bone ], out ) ) {
+			return false;
+		}
+		// Uniform scaling changes the translation of both transforms. The
+		// rotation and the inverse rotation remain orthonormal.
+		for ( int i = 0; i < 3; ++i ) {
+			out.bind[ i ][ 3 ] *= importScale;
+			out.inverseBind[ i ][ 3 ] *= importScale;
+			if ( !std::isfinite( out.bind[ i ][ 3 ] ) || !std::isfinite( out.inverseBind[ i ][ 3 ] ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 	out = glaBone_t( );
 	memcpy( out.name, "ModView internal default", sizeof( "ModView internal default" ) );
@@ -202,7 +216,16 @@ bool glaView_t::ReadLocalPose( int frame, int bone, glaPose_t &out ) const {
 		return false;
 	}
 	if ( !defaultSkeleton ) {
-		return ReadPose( frame, bone, out );
+		if ( !ReadPose( frame, bone, out ) ) {
+			return false;
+		}
+		for ( float &value : out.translation ) {
+			value *= importScale;
+			if ( !std::isfinite( value ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 	out				  = glaPose_t( );
 	out.rotation[ 0 ] = 1.0f;
@@ -325,6 +348,7 @@ bool ValidateGLMSurface( const unsigned char *surface, uint32_t size, uint32_t b
 } // namespace
 
 bool glmView_t::Open( const unsigned char *data, int length, const glaView_t &skeleton, const bspSettings_t &limits ) {
+	importScale = skeleton.ImportScale( );
 	bytes = NULL;
 	if ( data == NULL || length < int( GLM_HEADER ) || ReadSkeletalU32( data ) != 0x4d474c32 ||
 		 ReadSkeletalU32( data + 4 ) != 6 || ReadSkeletalU32( data + 160 ) != uint32_t( length ) ||
@@ -500,7 +524,16 @@ bool glmView_t::ReadVertex( int surface, int vertex, glmVertex_t &out ) const {
 		return false;
 	}
 	const unsigned char *record = bytes + surfaceOffsets[ surface ];
-	return uint32_t( vertex ) < ReadSkeletalU32( record + 12 ) && DecodeGLMVertex( record, uint32_t( vertex ), out );
+	if ( uint32_t( vertex ) >= ReadSkeletalU32( record + 12 ) || !DecodeGLMVertex( record, uint32_t( vertex ), out ) ) {
+		return false;
+	}
+	for ( float &value : out.position ) {
+		value *= importScale;
+		if ( !std::isfinite( value ) ) {
+			return false;
+		}
+	}
+	return true;
 }
 
 bool glmView_t::ReadTriangle( int surface, int triangle, uint32_t ( &out )[ 3 ] ) const {

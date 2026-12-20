@@ -24,7 +24,13 @@ struct glaPose_t {
 class glaView_t {
 public:
 	static const int MAX_BONES = 256;
-	bool Open( const unsigned char *data, int length, const bspSettings_t &limits = bspSettings_t( ) );
+	bool Open( const unsigned char *data, int length, const bspSettings_t &limits = bspSettings_t( ),
+			   float scale = 1.0f );
+
+	// The mesh inherits the same units as bone translations and bolt offsets.
+	float ImportScale( ) const {
+		return importScale;
+	}
 	// Raven's built-in one-bone, one-frame identity skeleton.
 	bool OpenDefault( const bspSettings_t &limits = bspSettings_t( ) );
 	bool IsDefault( ) const;
@@ -34,6 +40,7 @@ public:
 	bool ReadLocalPose( int frame, int bone, glaPose_t &out ) const;
 
 private:
+	float importScale = 1.0f;
 	bool ReadPose( int frame, int bone, glaPose_t &out ) const;
 	bool				 defaultSkeleton = false;
 	const unsigned char *bytes		 = NULL;
@@ -79,6 +86,7 @@ public:
 	bool ReadTriangle( int surface, int triangle, uint32_t ( &out )[ 3 ] ) const;
 
 private:
+	float				 importScale = 1.0f;
 	const unsigned char *bytes	  = NULL;
 	int					 surfaces = 0;
 	int					 lods	  = 0;
