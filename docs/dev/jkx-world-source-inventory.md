@@ -3731,3 +3731,9 @@ Batch check across W8 cloud, import and storm changes: Release game, client and 
 Outcast 85f5846 SP_CreateRain sets WF_RAINING independent of particle count. OpenJK codeJK2 later guards this flag with r_weatherScale. JKX keeps the original gameplay flag and checks explicit exterior contents. Academy d71d53e and OpenJK use the weather grid and R_GetChanceOfSaberFizz, averaging gravity divided by 20000 across water systems, excluding fog. Local wind zones have strict boundaries. Gust speed sums magnitudes independently of vector cancellation. The query requires more than 1000 units per second. Consumer coverage for acid damage and gust reactions is separate.
 
 WP_SaberDamageTrace in both campaigns runs on the damage deadline after acquiring a previous blade pose. The map supplies the precipitation rule, the wielder supplies effective equipment restrictions. See the [saber review](jkx-saber-source-inventory.md#w8-saber-precipitation). No MP blade consumer. ShakeTest checks mixed weather samples, gust threshold and zone edges. Live effects require converted declarations.
+
+### W8 fizz assets and cloud scrolling
+
+The native converter validates the stock saber/fizz and world/acid_fizz media lists against the supplying title. Each effect uses one shader with three rainfizz choices and shared steam. Only the saber has flash and flare stages, and only Outcast adds a light. Campaign slime can request the Academy acid effect without rainfall. JK3MP precaches it on acid rain, with no SP blade or damage path. Q3VolumeTest checks title and mode filtering.
+
+Raven gfx2.shader and OpenJK tr_shade apply haze scale before scrolling. Native idMaterial::MultiplyTextureMatrix postmultiplies, so export the scroll first to avoid scaling down its speed. Check authored rates on an Outcast cloud layer in W9. Stock Academy still lacks bhaze.

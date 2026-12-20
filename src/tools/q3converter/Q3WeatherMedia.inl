@@ -66,8 +66,10 @@ static bool ExportCloudLayer( assetSet_t &assets, const idStr &root, idStr *name
 		names[ i ]	   = root + ( alt ? "_haze2" : "_haze" );
 		materials +=
 			names[ i ] + "\n{\nnoShadows\ntranslucent\ntwoSided\n{\nblend add\nmap " + texture + "\nvertexColor\n";
+		// gfx2.shader scales, then scrolls. Native stages postmultiply
+		// texture matrices, so emit the scroll first to keep its full rate.
 		materials +=
-			alt ? "scale 0.008,0.007\nscroll time * 0.08,time * 0.09\n" : "scale 0.006,0.004\nscroll time * 0.1,0\n";
+			alt ? "scroll time * 0.08,time * 0.09\nscale 0.008,0.007\n" : "scroll time * 0.1,0\nscale 0.006,0.004\n";
 		materials += "}\n}\n";
 	}
 	return true;
@@ -192,6 +194,98 @@ static bool ExportStorm( assetSet_t &assets, const idStr &root, idStr *names, id
 		   PublishSceneMedia( names[ WEATHER_IMPACT ] + ".fx", fx.c_str( ), fx.Length( ), output, owned );
 }
 
+// The saber and acid effects carry the same three sound choices and
+// steam image. Resolve Raven's WAV names against the shipped MP3s once.
+static bool ExportWeatherFizz( assetSet_t &assets, const idStr &root, idStr *names, bool saber, bool acid,
+							   idStr &materials, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	if ( names[ WEATHER_LIGHTNING ].IsEmpty( ) && !PanelImage( assets, root, "_steam", "gfx/misc/steam.jpg", "add",
+															   "vertexColor", materials, work, output, owned ) ) {
+		return false;
+	}
+	if ( saber && ( !PanelImage( assets, root, "_white", "gfx/effects/whiteflare.jpg", "add", "vertexColor", materials,
+								 work, output, owned ) ||
+					!PanelImage( assets, root, "_flare", "gfx/effects/flare1.jpg", "add",
+								 "vertexColor\nrotate time * -0.011111111", materials, work, output, owned ) ) ) {
+		return false;
+	}
+	bool haveSounds = false;
+	for ( int i = WEATHER_SABER_FIZZ; i <= WEATHER_ACID_FIZZ; ++i ) {
+		const bool blade = i == WEATHER_SABER_FIZZ;
+		if ( !( blade ? saber : acid ) ) {
+			continue;
+		}
+		const char	 *member = blade ? "effects/saber/fizz.efx" : "effects/world/acid_fizz.efx";
+		idList<idStr> shaders;
+		idList<idStr> samples;
+		if ( !PanelEffectMedia( assets, member, shaders, samples, work ) || samples.Num( ) != 3 ||
+			 shaders.Num( ) != ( blade ? 3 : 1 ) || shaders[ 0 ].Icmp( "gfx/misc/steam" ) ||
+			 ( blade &&
+			   ( shaders[ 1 ].Icmp( "gfx/effects/whiteFlare" ) || shaders[ 2 ].Icmp( "gfx/effects/flare1" ) ) ) ) {
+			common->Warning( "jkxQ3Convert: unsupported weather effect '%s'", member );
+			return false;
+		}
+		for ( int j = 0; j < samples.Num( ); ++j ) {
+			idStr sample = samples[ j ];
+			sample.StripFileExtension( );
+			if ( sample.Icmp( va( "sound/weapons/saber/rainfizz%d", j + 1 ) ) ) {
+				common->Warning( "jkxQ3Convert: unexpected weather sample '%s'", samples[ j ].c_str( ) );
+				return false;
+			}
+		}
+		if ( !haveSounds ) {
+			idStr sounds;
+			idStr path = root + "_fizz.sndshd";
+			path.Replace( "/", "_" );
+			if ( !PanelAudio( assets, root, "_fizz", samples, sounds, work, output, owned ) ||
+				 !PublishSceneMedia( "sound/" + path, sounds.c_str( ), sounds.Length( ), output, owned ) ) {
+				return false;
+			}
+			haveSounds = true;
+		}
+		names[ i ] = "effects/" + root + ( blade ? "_saber_fizz" : "_acid_fizz" );
+		// evenDistribution spreads 4..8 puffs over half a second. BSE
+		// measures the emitter count in particles per second.
+		idStr fx = "effect " + names[ i ] +
+				   "\n{\nsize 144\n"
+				   "emitter \"steam\" { duration 0.5,0.5 count 8,16\n"
+				   "sprite { duration 0.9,1 blend add material \"" +
+				   root +
+				   "_steam\" gravity -12,-6\n"
+				   "start { velocity { box 7,-3,-3,11,3,3 } rotate { box 0,0.5 } "
+				   "size { point 1,1 } fade { line 0.5,0.8 } ";
+		if ( !blade ) {
+			fx += "tint { line 0.04314,0.8667,0.6,0.5255,0.8902,0.7529 } ";
+		}
+		fx += "}\nmotion { size { envelope linear } fade { envelope linear } }\n"
+			  "end { size { line 3,3,5,5 } fade { point 0 } }\n}\n}\n"
+			  "sound \"fizz\" { soundShader \"sound/" +
+			  root + "_fizz\" }\n";
+		if ( blade && !outputNamespace.academy ) {
+			// Only Outcast's saber/fizz template contains a light.
+			fx += "light \"flash\" { light { duration 0.07,0.07 material \"lights/defaultPointLight\"\n"
+				  "start { position { point 30,0,0 } tint { line 1,1,0,0.6,0.6,0.502 } size { point 100,100,100 } }\n"
+				  "motion { size { envelope linear } }\nend { size { point 20,20,20 } }\n}\n}\n";
+		}
+		if ( blade ) {
+			fx += "spawner \"white\" { count 1,1\nsprite { duration 0.09,0.1 blend add material \"" + root +
+				  "_white\"\n"
+				  "start { rotate { box 0,1 } size { line 4,4,7,7 } fade { line 0.3,0.4 } }\n"
+				  "motion { size { envelope linear } fade { envelope linear } }\n"
+				  "end { size { line 1,1,2,2 } fade { point 0.2 } }\n}\n}\n"
+				  "spawner \"flare\" { count 3,4 start 0,0.045\nsprite { duration 0.05,0.065 blend add material \"" +
+				  root +
+				  "_flare\"\nstart { rotate { box 0,1 } size { line 2,2,5,5 } fade { line 0.5,0.75 } }\n"
+				  "motion { size { envelope linear } fade { envelope linear } }\n"
+				  "end { size { point 1,1 } fade { point 0.6 } }\n}\n}\n";
+		}
+		fx += "}\n";
+		if ( !PublishSceneMedia( names[ i ] + ".fx", fx.c_str( ), fx.Length( ), output, owned ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool multiplayer, assetSet_t &assets,
 								idStr names[ WEATHER_BINDINGS ], uint64_t held, uint64_t &work, uint64_t &output,
 								idList<idStr> &owned ) {
@@ -214,6 +308,7 @@ static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool mul
 	bool needed[ 4 ] = { };
 	bool clouds		 = false;
 	bool lightning	 = false;
+	bool acid		 = false;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( !type ) {
@@ -238,6 +333,7 @@ static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool mul
 		// Academy campaign maps without intensity flags use OpenJK's drizzle.
 		// Wind can also carry fog independently of rain or snow.
 		if ( rain ) {
+			acid |= academy && ( flags & 15 ) == 8;
 			lightning |= academy && !multiplayer && ( ( flags & 64 ) || ( flags & 7 ) == 4 );
 			needed[ 0 ] |= !multiplayer || !flags || ( flags & 15 );
 			needed[ 3 ] |= academy && ( ( flags & 32 ) || ( flags & 7 ) == 4 );
@@ -276,11 +372,33 @@ static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool mul
 				names[ i ] + "\n{\nnoShadows\ntranslucent\ntwoSided\n{\nblend blend\nmap _white\nvertexColor\n}\n}\n";
 		}
 	}
-	if ( ( clouds || lightning ) && entities.MemoryBytes( ) + 3u * 1024u * 1024u > limits.limits.memoryLimit ) {
+	// G_Damage requests the same effect for any MOD_SLIME hit in Academy
+	// SP, including authored slime volumes on maps without weather.
+	if ( academy && !multiplayer && !acid ) {
+		for ( int i = 0; i < bsp.RecordCount( LUMP_BRUSHES ); ++i ) {
+			bspBrush_t	brush;
+			bspShader_t shader;
+			if ( work < 2 || !bsp.ReadBrush( i, brush ) || !bsp.ReadShader( brush.shader, shader ) ) {
+				return false;
+			}
+			work -= 2;
+			if ( shader.contents & raven::CONTENTS_SLIME ) {
+				acid = true;
+				break;
+			}
+		}
+	}
+	// Outcast checks WF_RAINING. Academy averages every water cloud's
+	// gravity, which includes snow. No arena calls the saber consumer.
+	const bool saber = !multiplayer && ( needed[ WEATHER_RAIN ] || ( academy && needed[ WEATHER_SNOW ] ) );
+	if ( ( clouds || lightning || saber || acid ) &&
+		 entities.MemoryBytes( ) + 3u * 1024u * 1024u > limits.limits.memoryLimit ) {
 		return false;
 	}
 	if ( ( clouds && !ExportCloudLayer( assets, root, names, materials, work, output, owned ) ) ||
-		 ( lightning && !ExportStorm( assets, root, names, materials, work, output, owned ) ) ) {
+		 ( lightning && !ExportStorm( assets, root, names, materials, work, output, owned ) ) ||
+		 ( ( acid || saber ) &&
+		   !ExportWeatherFizz( assets, root, names, saber, acid, materials, work, output, owned ) ) ) {
 		return false;
 	}
 	return materials.IsEmpty( ) ||

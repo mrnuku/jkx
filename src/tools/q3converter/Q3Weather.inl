@@ -168,15 +168,18 @@ static bool WriteWeather( mapWriter_t &out, const bspView_t &bsp, const mapSetti
 			return false;
 		}
 	}
-	if ( active ) {
+	// A campaign slime volume can request acid fizz without fx_rain.
+	if ( active ||
+		 ( settings.academyScene && !settings.multiplayerArena && settings.weatherMedia[ WEATHER_ACID_FIZZ ] ) ) {
 		const char *const names[ WEATHER_BINDINGS ] = {
-			"mtr_rain",			  "mtr_snow",		   "mtr_dust",			"mtr_fog",
-			"mtr_haze",			  "mtr_haze2",		   "fx_huge_lightning", "fx_lightning_impact",
-			"snd_thunder1",		  "snd_thunder2",	   "snd_thunder3",		"snd_thunder4",
-			"snd_thunder_close1", "snd_thunder_close2" };
+			"mtr_rain",			  "mtr_snow",			"mtr_dust",			 "mtr_fog",
+			"mtr_haze",			  "mtr_haze2",			"fx_huge_lightning", "fx_lightning_impact",
+			"snd_thunder1",		  "snd_thunder2",		"snd_thunder3",		 "snd_thunder4",
+			"snd_thunder_close1", "snd_thunder_close2", "fx_saber_fizz",	 "fx_acid_fizz" };
 		for ( int i = 0; i < WEATHER_BINDINGS; ++i ) {
-			if ( ( i >= WEATHER_HAZE && settings.multiplayerArena ) ||
-				 ( i >= WEATHER_LIGHTNING && !settings.academyScene ) ) {
+			if ( ( !active && i != WEATHER_ACID_FIZZ ) ||
+				 ( i >= WEATHER_HAZE && settings.multiplayerArena && i != WEATHER_ACID_FIZZ ) ||
+				 ( i >= WEATHER_LIGHTNING && !settings.academyScene && i != WEATHER_SABER_FIZZ ) ) {
 				continue;
 			}
 			const char *media = settings.weatherMedia[ i ];
