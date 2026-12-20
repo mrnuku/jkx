@@ -96,6 +96,9 @@ static_assert( jkx::ItemContact( true, false, false, 0, 0 ) == jkx::itemContact_
 static_assert( jkx::ItemContact( false, false, false, 1, 40 ) == jkx::itemContact_t::Bounce );
 static_assert( jkx::ItemContact( false, false, false, 0.1f, 39 ) == jkx::itemContact_t::Settle );
 
+static_assert( jkx::RollWeaponTimeJK3( jkx::RollHold( 750, 1.0f ) ) == 549 );
+static_assert( jkx::RollWeaponTimeJK3( jkx::RollHold( 750, 2.0f ) ) == 175 );
+
 static bool CheckItemMotion( ) {
 	const vector_t incoming = { 12, 4, -80 };
 	const vector_t up = { 0, 0, 1 };

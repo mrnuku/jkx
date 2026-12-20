@@ -190,8 +190,8 @@ void jkxMount::SaberDamageJK3( idActor &attacker, const idVec3 &dir, const char 
 	fl.takedamage = false;
 	CancelEvents( &EV_MountDeathUpdate );
 	PostEventMS( &EV_MountDeathUpdate, 10000, &attacker, &attacker, before, dir, location );
-	if ( !thrown && !attacker.IsInVehicle( ) && attacker.IsType( idPlayer::Type ) ) {
-		jkx::StartSpeederRollJK3( static_cast<idPlayer &>( attacker ) );
+	if ( !thrown && !attacker.IsInVehicle( ) ) {
+		jkx::StartSpeederRollJK3( attacker );
 	}
 	idActor *pilot = GetPosition( 0 )->GetDriver( );
 	if ( pilot && !pilot->IsType( idPlayer::Type ) && pilot->spawnArgs.FindKey( "snd_falling" ) ) {
