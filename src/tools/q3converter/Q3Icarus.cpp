@@ -2699,8 +2699,8 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 		 AsciiEqual( args[ 2 ].Text( ), "set_location" ) &&
 		 ( args[ 3 ].type == TK_EQUALS || args[ 3 ].type == TK_NOT ) && args[ 3 ].length == 4 &&
 		 ReadU32( args[ 3 ].data ) == 0 && ScriptText( args[ 4 ].Text( ) ) && args[ 4 ].Text( )[ 0 ] != '\0' ) {
-		idStr::snPrintf( line, sizeof( line ), "\tif ( owner.jkxGetLocation( ) %s \"%s\" ) {\n",
-						 args[ 3 ].type == TK_EQUALS ? "==" : "!=", args[ 4 ].Text( ) );
+		idStr::snPrintf( line, sizeof( line ), "\tif ( owner.jkxMatchLocation( \"%s\" ) == %d ) {\n", args[ 4 ].Text( ),
+						 args[ 3 ].type == TK_EQUALS ? 1 : 0 );
 		return true;
 	}
 	if ( args[ 0 ].type != ID_GET || args[ 0 ].length != 4 ||
@@ -3906,6 +3906,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxTestFloatVar( string name, float comparison, float value );\n#endif\n"
 					   "#ifndef JKX_NATIVE_LOCATION_EVENT\n#define JKX_NATIVE_LOCATION_EVENT\n"
 					   "scriptEvent string jkxGetLocation();\n#endif\n"
+					   "#ifndef JKX_NATIVE_MATCH_LOCATION\n#define JKX_NATIVE_MATCH_LOCATION\n"
+					   "scriptEvent float jkxMatchLocation( string label );\n#endif\n"
 					   "#ifndef JKX_NATIVE_MATCH_ANIM_EVENT\n#define JKX_NATIVE_MATCH_ANIM_EVENT\n"
 					   "scriptEvent float jkxMatchAnimBoth( string clip );\n#endif\n"
 					   "#ifndef JKX_SECURITY_KEY\n#define JKX_SECURITY_KEY\n"

@@ -23,6 +23,7 @@
 #include "src/tools/q3converter/Q3Surface.h"
 #include "src/tools/q3converter/RavenFlags.h"
 #include "../../../src/game/jkx/weapon/ArsenalPickupPolicy.h"
+#include "../../../src/game/jkx/sp/script/LocationPolicy.h"
 #include <math.h>
 
 using namespace q3converter;
@@ -7752,6 +7753,9 @@ static void TestIcarusAnimationCondition( ) {
 }
 
 static void TestIcarusLocationCondition( ) {
+	Check( jkx::MatchLocation( NULL, "here" ) == -1 && jkx::MatchLocation( "", "here" ) == -1 &&
+			   jkx::MatchLocation( "HERE", "here" ) == 1 && jkx::MatchLocation( "here", "there" ) == 0,
+		   "location GET must distinguish failure from case-insensitive mismatch" );
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 38, 5 );
 	PutInt( bytes + offset, 36 );
@@ -7771,8 +7775,19 @@ static void TestIcarusLocationCondition( ) {
 		   "ICARUS location equality failed to translate" );
 	output.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( output.bytes.Ptr( ) ),
-				   "owner.jkxGetLocation( ) == \"bottom_ele\"" ) != NULL,
+				   "owner.jkxMatchLocation( \"bottom_ele\" ) == 1" ) != NULL,
 		   "ICARUS location equality lost the source label" );
+	PutInt( bytes + comparison, 18 );
+	for ( int i = 0; i < 2; ++i ) {
+		testFile_t different;
+		Check( view.Open( bytes, offset, bspSettings_t( ), i != 0 ) &&
+				   WriteIcarusScript( view, "outside", &different, result ),
+			   "ICARUS location inequality failed to translate" );
+		different.bytes.Append( 0 );
+		Check( strstr( reinterpret_cast<const char *>( different.bytes.Ptr( ) ),
+					   "owner.jkxMatchLocation( \"bottom_ele\" ) == 0" ),
+			   "ICARUS location inequality must exclude failed queries" );
+	}
 	PutInt( bytes + comparison, 15 );
 	testFile_t invalid;
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "location", &invalid, result ) &&

@@ -1,3 +1,5 @@
+#include "LocationPolicy.h"
+
 static idEntity *FindAffectReceiver( const char *target ) {
 	// The source game assigns this script alias to the single-player client.
 	const char *playerName = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "player" : "kyle";
@@ -110,9 +112,9 @@ static bool LocationContact( const idDict &args, const idBounds &bounds ) {
 	return false;
 }
 
-void idEntity::Event_GetLocation( ) {
+static const char *GetLocationForEnt( const idEntity &entity ) {
 	if ( gameLocal.world != NULL && !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
-		const idBounds bounds = GetPhysics( )->GetAbsBounds( );
+		const idBounds bounds = entity.GetPhysics( )->GetAbsBounds( );
 		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 			const idEntity *marker = gameLocal.entities[ i ];
 			if ( marker == NULL ) {
@@ -120,12 +122,22 @@ void idEntity::Event_GetLocation( ) {
 			}
 			const char *location = marker->spawnArgs.GetString( "location" );
 			if ( location[ 0 ] && LocationContact( marker->spawnArgs, bounds ) ) {
-				idThread::ReturnString( location );
-				return;
+				return location;
 			}
 		}
 	}
-	idThread::ReturnString( "" );
+	return "";
+}
+
+void idEntity::Event_GetLocation( ) {
+	idThread::ReturnString( GetLocationForEnt( *this ) );
+}
+
+void idEntity::Event_MatchLocation( const char *name ) {
+	// Raven's sequencer fails the GET before evaluating either comparison
+	// when no location touches this actor. Preserve that third result.
+	const char *location = GetLocationForEnt( *this );
+	idThread::ReturnInt( jkx::MatchLocation( location, name ) );
 }
 
 static void Affect( idEntity &owner, const char *target, const char *callback, const char *source, bool insert ) {

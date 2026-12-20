@@ -673,6 +673,7 @@ protected:
 	void Event_SetTriggerInactive( float inactive );
 	void Event_InsertAffect( const char *target, const char *callback, const char *source );
 	void Event_GetLocation( );
+	void Event_MatchLocation( const char *name );
 	void Event_MatchAnimBoth( const char *clip );
 	void Event_ScriptSignal( const char *name, float publish );
 	void Event_FlushActor( );
