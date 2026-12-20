@@ -12,6 +12,7 @@
 #include "BSE_Particle.h"
 #include "BSE.h"
 #include "BSE_SpawnDomains.h"
+#include "ParticleMath.h"
 
 rvTrailInfo rvParticleTemplate::sTrailInfo;
 rvElectricityInfo rvParticleTemplate::sElectricityInfo;
@@ -1447,8 +1448,23 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				mTrailInfo->mTrailType = 3;
 				mTrailInfo->mTrailTypeName = token;
 			}
-		}
-		else if (!token.Icmp("fork")) {
+		} else if ( mType == PTYPE_ELECTRICITY && !token.Icmp( "grow" ) ) {
+			AllocElectricityInfo( );
+			mElecInfo->mGrow = true;
+		} else if ( mType == PTYPE_ELECTRICITY && !token.Icmp( "taper" ) ) {
+			AllocElectricityInfo( );
+			mElecInfo->mTaper = true;
+		} else if ( mType == PTYPE_ELECTRICITY && !token.Icmp( "branch" ) ) {
+			AllocElectricityInfo( );
+			mElecInfo->mBranch = true;
+		} else if ( mType == PTYPE_ELECTRICITY && !token.Icmp( "intensity" ) ) {
+			AllocElectricityInfo( );
+			mElecInfo->mIntensity.x = src->ParseFloat( );
+			if ( !src->ExpectTokenString( "," ) ) {
+				return false;
+			}
+			mElecInfo->mIntensity.y = src->ParseFloat( );
+		} else if ( !token.Icmp( "fork" ) ) {
 			AllocElectricityInfo();
 			int forks = src->ParseInt();
 			if (forks < 0) {
@@ -1457,25 +1473,20 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				forks = BSE_MAX_FORKS;
 			}
 			mElecInfo->mNumForks = forks;
-		}
-		else if (!token.Icmp("forkMins")) {
+		} else if ( !token.Icmp( "forkMins" ) ) {
 			AllocElectricityInfo();
 			src->Parse1DMatrix(3, mElecInfo->mForkSizeMins.ToFloatPtr(), true);
-		}
-		else if (!token.Icmp("forkMaxs")) {
+		} else if ( !token.Icmp( "forkMaxs" ) ) {
 			AllocElectricityInfo();
 			src->Parse1DMatrix(3, mElecInfo->mForkSizeMaxs.ToFloatPtr(), true);
-		}
-		else if (!token.Icmp("jitterSize")) {
+		} else if ( !token.Icmp( "jitterSize" ) ) {
 			AllocElectricityInfo();
 			src->Parse1DMatrix(3, mElecInfo->mJitterSize.ToFloatPtr(), true);
-		}
-		else if (!token.Icmp("jitterRate")) {
+		} else if ( !token.Icmp( "jitterRate" ) ) {
 			AllocElectricityInfo();
 			const float rate = src->ParseFloat();
 			mElecInfo->mJitterRate = (rate > 0.0f) ? rate : 0.0f;
-		}
-		else if (!token.Icmp("jitterTable")) {
+		} else if ( !token.Icmp( "jitterTable" ) ) {
 			AllocElectricityInfo();
 			if (!src->ReadToken(&token)) {
 				return false;
@@ -1489,22 +1500,18 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				mElecInfo->mJitterTableName = "";
 				mElecInfo->mJitterTable = NULL;
 			}
-		}
-		else if (!token.Icmp("gravity")) {
+		} else if ( !token.Icmp( "gravity" ) ) {
 			mGravity.x = src->ParseFloat();
 			src->ExpectTokenString(",");
 			mGravity.y = src->ParseFloat();
-		}
-		else if (!token.Icmp("duration")) {
+		} else if ( !token.Icmp( "duration" ) ) {
 			// Particle lifetimes are clamped to [0.002, 60] seconds.
 			mDuration.x = idMath::ClampFloat(BSE_TIME_EPSILON, 60.0f, src->ParseFloat());
 			src->ExpectTokenString(",");
 			mDuration.y = idMath::ClampFloat(BSE_TIME_EPSILON, 60.0f, src->ParseFloat());
-		}
-		else if (!token.Icmp("parentvelocity")) {
+		} else if ( !token.Icmp( "parentvelocity" ) ) {
 			mFlags |= 0x2000000u;
-		}
-		else if (!token.Icmp("tiling")) {
+		} else if ( !token.Icmp( "tiling" ) ) {
 			mFlags |= 0x100000u;
 			float srca = src->ParseFloat();
 			float v7 = 0.0020000001;
@@ -1517,11 +1524,9 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			{
 				mTiling = 1024.0;
 			}
-		}
-		else if (!token.Icmp("persist")) {
+		} else if ( !token.Icmp( "persist" ) ) {
 			mFlags |= 0x200000u;
-		}
-		else if (!token.Icmp("generatedLine")) {
+		} else if ( !token.Icmp( "generatedLine" ) ) {
 			mFlags |= 0x10000u;
 		} else if ( mType == PTYPE_LINE && !token.Icmp( "trailingLine" ) ) {
 			mFlags |= PTFLAG_GENERATED_LINE | PTFLAG_TRAILING_LINE;
@@ -1725,7 +1730,9 @@ void  rvParticleTemplate::Finish()
 	case 7:
 		v12 = this->mElecInfo;
 		{
-			const int numForks = v12 != NULL ? idMath::ClampInt( 0, BSE_MAX_FORKS, v12->mNumForks ) : 0;
+			const int numForks = v12 == NULL	? 0
+								 : v12->mBranch ? openq4::bse::MAX_BOLT_BRANCHES
+												: idMath::ClampInt( 0, BSE_MAX_FORKS, v12->mNumForks );
 			this->mVertexCount = 20 * ( numForks + 1 );
 			this->mIndexCount = 60 * ( numForks + 1 );
 		}
@@ -2279,12 +2286,13 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 		if (!mElecInfo || !a.mElecInfo) {
 			return false;
 		}
-		if (mElecInfo->mNumForks != a.mElecInfo->mNumForks ||
-			mElecInfo->mForkSizeMins != a.mElecInfo->mForkSizeMins ||
-			mElecInfo->mForkSizeMaxs != a.mElecInfo->mForkSizeMaxs ||
-			mElecInfo->mJitterSize != a.mElecInfo->mJitterSize ||
-			mElecInfo->mJitterRate != a.mElecInfo->mJitterRate ||
-			mElecInfo->mJitterTableName != a.mElecInfo->mJitterTableName) {
+		if ( mElecInfo->mNumForks != a.mElecInfo->mNumForks || mElecInfo->mGrow != a.mElecInfo->mGrow ||
+			 mElecInfo->mTaper != a.mElecInfo->mTaper || mElecInfo->mBranch != a.mElecInfo->mBranch ||
+			 mElecInfo->mIntensity != a.mElecInfo->mIntensity ||
+			 mElecInfo->mForkSizeMins != a.mElecInfo->mForkSizeMins ||
+			 mElecInfo->mForkSizeMaxs != a.mElecInfo->mForkSizeMaxs ||
+			 mElecInfo->mJitterSize != a.mElecInfo->mJitterSize || mElecInfo->mJitterRate != a.mElecInfo->mJitterRate ||
+			 mElecInfo->mJitterTableName != a.mElecInfo->mJitterTableName ) {
 			return false;
 		}
 	}

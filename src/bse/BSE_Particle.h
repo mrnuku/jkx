@@ -647,7 +647,11 @@ struct rvTrailInfo {
 };
 
 struct rvElectricityInfo {
-	int						mNumForks;								// Number of forks for 
+	int						mNumForks;								// Number of forks for
+	bool					 mGrow		= false;
+	bool					 mTaper		= false;
+	bool					 mBranch	= false;
+	idVec2					 mIntensity = idVec2( 1.0f, 1.0f );
 	byte					mStatic;
 	byte					mPad;
 	idVec3					mForkSizeMins;
