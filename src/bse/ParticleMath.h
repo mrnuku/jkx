@@ -23,6 +23,29 @@ constexpr float GeneratedLineLength( float magnitude, bool trailing ) {
 	return trailing ? -magnitude : magnitude;
 }
 
+// RB_SurfaceElectricity uses elapsed lifetime in Outcast and both maintained
+// OpenJK campaigns. Academy's original 0..5 ms random offset was superseded.
+constexpr float BoltGrowth( float age, float inverseDuration ) {
+	const float fraction = age * inverseDuration;
+	return fraction < 0.0f ? 0.0f : fraction > 1.0f ? 1.0f : fraction;
+}
+
+constexpr float BoltRadiusScale( float fraction ) {
+	return 1.0f - fraction * fraction;
+}
+
+// DoBoltSeg steps every 16 units. Its last segment reaches the endpoint
+// even when the remaining length is not an exact multiple of 16.
+constexpr float BoltFraction( int distance, float length ) {
+	return distance + 16 > length ? 1.0f : distance / length;
+}
+
+constexpr int MAX_BOLT_BRANCHES = 3;
+
+constexpr bool BoltBranches( int remaining, float fraction, float draw ) {
+	return remaining > 0 && draw > 0.93f && 1.0f - fraction > 0.8f;
+}
+
 // Angles at or past this many radians go to the C library: the three-part
 // reduction below keeps its precision only while the octant count is small.
 constexpr float SIN_COS_KERNEL_LIMIT = 8192.0f;

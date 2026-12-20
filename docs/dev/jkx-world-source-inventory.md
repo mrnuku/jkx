@@ -4403,3 +4403,9 @@ W8 batch evidence for NPC keys, local supply timing and speeder rolls. Release c
 ### W8 Effect trace distance
 
 Raven 85f5846 and d71d53e code/cgame/FxScheduler.h select WORLD_SIZE for FX_ORG2_FROM_TRACE. Both campaign headers define the span as 65536 minus −65536. The arena client schedulers use 16384 (Outcast's CHC branch is excluded). OpenJK retains the SP and MP distinction. PlayRunnerEffect previously used 16384 for both. The shared point trace now selects by session mode. Q4's CM_MAX_TRACE_DIST restriction applies to swept models, not point traces. No radius, pulse, target or damage decisions change. EffectRunnerTest checks both constants. Verify a distant solid beyond 16384 in SP and the shorter MP endpoint during qualification.
+
+### W8 Native electricity envelope
+
+The stock env/electricity flags alias useModel to taper, usePhysics to branching and useBBox to growth. CElectricity::Initialize in the Raven effect clients sets the corresponding render flags. RB_SurfaceElectricity and DoBoltSeg control the actual ribbon. Both maintained OpenJK campaigns use elapsed age. Academy d71d53e instead substituted a random 0–5 ms remaining lifetime. JKX follows the maintained growth rule, with taper proportional to one minus squared distance fraction. Both SP renderers reset a three-fork budget, but both MP renderers leave the static budget at zero.
+
+The native BSE electricity template now accepts independent grow, taper, branch and intensity controls. Existing templates retain their previous defaults. The branching path uses 16-unit steps with a 2000-unit tessellation limit and child offsets up to 80 units per axis. Native tessellation, random stream and child draw ordering remain BSE-owned. Individual ribbons need not match frame by frame. BSEParticleMathTest checks growth, taper, the endpoint fallback, fork budget and strict random and distance gates. Conversion and gameplay verification are separate.

@@ -32,6 +32,8 @@ struct SElecWork {
 	float alpha;
 	float step;
 	float fraction;
+	float			branchDistance;
+	bool			taper;
 };
 
 namespace {
@@ -1496,6 +1498,10 @@ void rvElectricityParticle::RenderBranch(const rvBSE* effect, struct SElecWork* 
 	idVec3 old = start;
 	idVec3 current = start;
 	idVec3 accumulatedOffset(vec3_origin);
+	if ( work->branchDistance > 0.0f ) {
+		accumulatedOffset.Set( 10, 10, 10 );
+	}
+	float previous	 = 0.0f;
 	int pointCount = 0;
 	bool evaluate = true;
 
@@ -1505,7 +1511,11 @@ void rvElectricityParticle::RenderBranch(const rvBSE* effect, struct SElecWork* 
 		}
 		work->coords[pointCount++] = old;
 
-		if (1.0f - work->step * 0.5f <= fraction) {
+		if ( work->branchDistance > 0.0f ) {
+			fraction   = openq4::bse::BoltFraction( pointCount * 16, work->branchDistance );
+			work->step = fraction - previous;
+			evaluate   = fraction < 1.0f;
+		} else if ( 1.0f - work->step * 0.5f <= fraction ) {
 			fraction = 1.0f;
 			evaluate = false;
 		}
@@ -1514,13 +1524,16 @@ void rvElectricityParticle::RenderBranch(const rvBSE* effect, struct SElecWork* 
 		accumulatedOffset += left * rvRandom::flrand(-mJitterSize.y, mJitterSize.y);
 		accumulatedOffset += down * rvRandom::flrand(-mJitterSize.z, mJitterSize.z);
 
-		const float noise = resolvedJitterTable ? resolvedJitterTable->TableLookupInline(fraction) : 0.0f;
+		const float noise = work->branchDistance > 0.0f ? 1.0f - fraction
+							: resolvedJitterTable		? resolvedJitterTable->TableLookupInline( fraction )
+														: 0.0f;
 		current = start + (end - start) * fraction + accumulatedOffset * noise;
 
 		work->fraction = fraction - work->step;
 		ApplyShape(effect, work, old, current, 2, 0.0f, 1.0f);
 
 		old = current;
+		previous = fraction;
 		fraction += work->step;
 		if (!evaluate) {
 			break;
@@ -1568,11 +1581,19 @@ bool rvElectricityParticle::RenderLineSegment(const rvBSE* effect, struct SElecW
 	}
 
 	const float s = startFraction * work->step + work->fraction;
+	idVec3		side = work->sideOffset;
+	if ( work->taper ) {
+		// Interpolate the radii of the two coarse vertices across the
+		// finer ApplyShape subdivisions, just as DoBoltSeg does.
+		const float from = openq4::bse::BoltRadiusScale( idMath::ClampFloat( 0.0f, 1.0f, work->fraction ) );
+		const float to = openq4::bse::BoltRadiusScale( idMath::ClampFloat( 0.0f, 1.0f, work->fraction + work->step ) );
+		side *= from + ( to - from ) * startFraction;
+	}
 	const int baseVert = work->tri->numVerts;
 	byte unpackedColor[4];
 	UnpackColor(work->packedColor, unpackedColor);
-	SetDrawVertUnpacked(work->tri->verts[baseVert + 0], start + work->sideOffset, s, 0.0f, unpackedColor);
-	SetDrawVertUnpacked(work->tri->verts[baseVert + 1], start - work->sideOffset, s, 1.0f, unpackedColor);
+	SetDrawVertUnpacked( work->tri->verts[ baseVert + 0 ], start + side, s, 0.0f, unpackedColor );
+	SetDrawVertUnpacked( work->tri->verts[ baseVert + 1 ], start - side, s, 1.0f, unpackedColor );
 	work->tri->numVerts += 2;
 	return true;
 }
@@ -1615,6 +1636,36 @@ void rvElectricityParticle::ApplyShape(const rvBSE* effect, struct SElecWork* wo
 	RenderLineSegment(effect, work, start, startFraction);
 }
 
+// A branch can split again. Share the three-fork budget, but finish each
+// ribbon's indices before appending its children to the same BSE surface.
+static void RenderBoltBranches( rvElectricityParticle &particle, const rvBSE *effect, SElecWork work,
+								const idVec3 &start, const idVec3 &end, const idVec3 &tip, int &remaining ) {
+	work.forward		= end - start;
+	work.branchDistance = Min( 2000.0f, work.forward.Length( ) );
+	if ( work.branchDistance < 16.0f || !HasTriCapacity( work.tri, 2, 0 ) ) {
+		return;
+	}
+	idVec3 coordinates[ 256 ]; // RenderBranch's scratch space, private to this recursion level
+	work.coords = coordinates;
+	particle.RenderBranch( effect, &work, start, end, NULL );
+	for ( int i = 1; i < work.coordCount - 1 && remaining > 0; ++i ) {
+		const float fraction = openq4::bse::BoltFraction( i * 16, work.branchDistance );
+		if ( !openq4::bse::BoltBranches( remaining, fraction, rvRandom::flrand( ) ) ) {
+			continue;
+		}
+		--remaining;
+		idVec3 destination = ( coordinates[ i ] + tip ) * 0.5f;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			destination[ axis ] += rvRandom::flrand( -80.0f, 80.0f );
+		}
+		SElecWork child = work;
+		if ( work.taper ) {
+			child.sideOffset *= openq4::bse::BoltRadiusScale( fraction );
+		}
+		RenderBoltBranches( particle, effect, child, coordinates[ i ], destination, tip, remaining );
+	}
+}
+
 int rvElectricityParticle::Update(rvParticleTemplate* pt, float time) {
 	if (!pt || !pt->mpLengthEnvelope) {
 		mNumBolts = 0;
@@ -1625,6 +1676,11 @@ int rvElectricityParticle::Update(rvParticleTemplate* pt, float time) {
 	idVec3 length;
 	EvaluateLength(pt->mpLengthEnvelope, evalTime, mOneOverDuration, length);
 	mNumBolts = GetBoltCount(length.LengthFast());
+	// A short growing bolt may split toward a point up to 80 units off
+	// each axis. Reserve enough geometry for its children as well.
+	if ( pt->mElecInfo && pt->mElecInfo->mBranch ) {
+		mNumBolts = Max( mNumBolts, 12 );
+	}
 	return mNumBolts;
 }
 
@@ -1672,6 +1728,10 @@ bool rvElectricityParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, 
 		length = velocity * generatedLength;
 	}
 
+	const rvElectricityInfo *info = pt->mElecInfo;
+	if ( info && info->mGrow ) {
+		length *= openq4::bse::BoltGrowth( evalTime, mOneOverDuration );
+	}
 	const float mainLength = length.LengthFast();
 	if (mainLength < 0.1f) {
 		return false;
@@ -1696,6 +1756,7 @@ bool rvElectricityParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, 
 	work.coordCount = 0;
 	work.tint = tint;
 	work.size = width;
+	work.taper			   = info && info->mTaper;
 	work.alpha = override;
 	work.length = length;
 	work.forward = length;
@@ -1713,6 +1774,12 @@ bool rvElectricityParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, 
 	}
 
 	const idVec3 endPos = position + length;
+	if ( info && info->mBranch ) {
+		int remaining = openq4::bse::MAX_BOLT_BRANCHES;
+		RenderBoltBranches( *this, effect, work, position, endPos, endPos, remaining );
+		rvRandom::Init( previousSeed );
+		return true;
+	}
 	const idDeclTable* jitterTable = mJitterTable;
 	if (!mJitterTableResolved && (jitterTable == NULL || jitterTable->IsImplicit())) {
 		jitterTable = (pt->mElecInfo != NULL)
@@ -1783,6 +1850,12 @@ void rvElectricityParticle::SetupElectricity(rvParticleTemplate* pt) {
 	mForkSizeMins = info->mForkSizeMins;
 	mForkSizeMaxs = info->mForkSizeMaxs;
 	mJitterSize = info->mJitterSize;
+	// CElectricity samples chaos once per particle. Forward jitter stays
+	// independent of intensity, and ordinary BSE effects take no new draw.
+	const float intensity =
+		info->mIntensity.x == info->mIntensity.y ? info->mIntensity.x : rvRandom::flrand( info->mIntensity );
+	mJitterSize.y *= intensity;
+	mJitterSize.z *= intensity;
 	mLastJitter = 0.0f;
 	mJitterRate = info->mJitterRate;
 

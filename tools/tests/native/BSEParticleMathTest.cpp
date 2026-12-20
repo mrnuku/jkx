@@ -35,6 +35,19 @@ int main() {
 	CHECK( 400.0f + tail == 270.0f );
 	CHECK( 0.6f * tail == -78.0f && 0.8f * tail == -104.0f );
 	CHECK( GeneratedLineLength( 0.0f, true ) == 0.0f );
+	CHECK( BoltGrowth( -0.01f, 4.0f ) == 0.0f );
+	CHECK( BoltGrowth( 0.125f, 4.0f ) == 0.5f );
+	CHECK( BoltGrowth( 0.275f, 4.0f ) == 1.0f );
+	CHECK( BoltRadiusScale( 0.0f ) == 1.0f );
+	CHECK( BoltRadiusScale( 0.5f ) == 0.75f );
+	CHECK( BoltRadiusScale( 1.0f ) == 0.0f );
+	CHECK( BoltFraction( 16, 31.0f ) == 1.0f );
+	CHECK( BoltFraction( 16, 32.0f ) == 0.5f );
+	CHECK( BoltFraction( 2000, 2000.0f ) == 1.0f );
+	CHECK( MAX_BOLT_BRANCHES == 3 && BoltBranches( 1, 0.19f, 0.94f ) );
+	CHECK( !BoltBranches( 0, 0.19f, 1.0f ) );
+	CHECK( !BoltBranches( 1, 0.19f, 0.93f ) );
+	CHECK( !BoltBranches( 1, 0.20f, 1.0f ) );
 	std::mt19937 random(1234);
 
 	// Sine and cosine against the library, over a particle's rotation in radians:
