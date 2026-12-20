@@ -23,6 +23,22 @@ void idEntity::Event_DamageEntity( float amount ) {
 }
 
 void idEntity::Event_SetActorUnsupported( const char *field, float value ) {
+	if ( gameLocal.world && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		// Q3_SetEnemyTeam and Q3_SetLockedEnemy reject non-client and
+		// non-NPC receivers respectively, but ICARUS still completes SET.
+		if ( !idStr::Icmp( field, "SET_ENEMY_TEAM" ) && ( value == 0 || value == 1 || value == 2 ) ) {
+			if ( IsType( idActor::Type ) ) {
+				spawnArgs.SetInt( "script_enemy_team",
+								  value == 0 ? -1 : ( value == 1 ? AITEAM_MARINE : AITEAM_STROGG ) );
+			}
+			idThread::ReturnInt( 1 );
+			return;
+		}
+		if ( !idStr::Icmp( field, "SET_LOCKED_ENEMY" ) && ( value == 0 || value == 1 ) ) {
+			idThread::ReturnInt( 1 );
+			return;
+		}
+	}
 	// Q3_SetPlayerUsable applies to arbitrary receivers, including useable brushes.
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET &&
 		 !idStr::Icmp( field, "SET_PLAYER_USABLE" ) && ( value == 0 || value == 1 ) ) {

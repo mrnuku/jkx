@@ -6060,6 +6060,64 @@ static void TestIcarusActorFlush( ) {
 		   "ICARUS accepted unexpected actor flush flags" );
 }
 
+static void TestIcarusWorldSpawn( ) {
+	// Artus Detention's get_warden3 uses a runtime GET, even though
+	// worldspawn has no authored parm1. Don't bake a delay into the script.
+	unsigned char	  bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const char *const fields[]	   = { "SET_ENEMY_TEAM", "SET_PARM1", "SET_ENEMY", "SET_LOCKED_ENEMY" };
+	const char *const operands[]   = { "TEAM_ENEMY", NULL, "warden", "true" };
+	int				  offset	   = 8;
+	int				  teamOffset   = 0;
+	for ( int i = 0; i < 4; ++i ) {
+		const bool wait = operands[ i ] == NULL;
+		PutInt( bytes + offset, wait ? ravenIcarus::ID_WAIT : ravenIcarus::ID_SET );
+		PutInt( bytes + offset + 4, wait ? 3 : 2 );
+		offset += 9;
+		if ( wait ) {
+			// ICARUS encodes GET and its requested return type as numeric members.
+			PutInt( bytes + offset, ravenIcarus::ID_GET );
+			PutInt( bytes + offset + 4, 4 );
+			PutFloat( bytes + offset + 8, 36.0f );
+			PutInt( bytes + offset + 12, ravenIcarus::TK_FLOAT );
+			PutInt( bytes + offset + 16, 4 );
+			PutFloat( bytes + offset + 20, 6.0f );
+			offset += 24;
+		}
+		const char *const texts[] = { fields[ i ], operands[ i ] };
+		for ( const char *text : texts ) {
+			if ( text ) {
+				if ( text == operands[ 0 ] ) {
+					teamOffset = offset + 8;
+				}
+				const int length = int( strlen( text ) ) + 1;
+				PutInt( bytes + offset, ravenIcarus::TK_STRING );
+				PutInt( bytes + offset + 4, length );
+				memcpy( bytes + offset + 8, text, length );
+				offset += 8 + length;
+			}
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t translation;
+	testFile_t			output;
+	Check( offset == 199 && view.Open( bytes, offset ) &&
+			   WriteIcarusScript( view, "get_warden3", &output, translation ) && translation.instructions == 4,
+		   "Artus worldspawn team, parameter wait, enemy and lock did not translate" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *team   = strstr( script, "owner.jkxSetActor( \"SET_ENEMY_TEAM\", 2 )" );
+	const char *wait   = strstr( script, "owner.jkxWaitForParm( 1 )" );
+	const char *enemy  = strstr( script, "owner.setNamedEnemy( \"warden\" )" );
+	const char *lock   = strstr( script, "owner.jkxSetActor( \"SET_LOCKED_ENEMY\", 1 )" );
+	Check( team && wait && enemy && lock && team < wait && wait < enemy && enemy < lock,
+		   "Artus worldspawn lost the owner, authored operation order or runtime parameter slot" );
+	memcpy( bytes + teamOffset, "TEAM_BOGUS", sizeof( "TEAM_BOGUS" ) );
+	testFile_t invalid;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "get_warden3", &invalid, translation ) &&
+			   translation.offset == 8,
+		   "Artus worldspawn accepted an unknown enemy team" );
+}
+
 static void TestIcarusActorFlags( ) {
 	unsigned char bytes[ 2048 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	const char	 *fields[]		= { "SET_LEADER",
@@ -9663,6 +9721,7 @@ int main( int argc, char **argv ) {
 	TestIcarusViewTarget( );
 	TestIcarusNamedNavGoal( );
 	TestIcarusYaw( );
+	TestIcarusWorldSpawn( );
 	TestIcarusActorFlags( );
 	TestIcarusActorFlush( );
 	TestIcarusFollowLeader( );

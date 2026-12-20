@@ -4,10 +4,12 @@
 #include "../../../vehicle/VehicleStatic.h"
 #include "ScriptRunner.h"
 
+extern const idEventDef AI_SetNamedEnemy;
 const idEventDef EV_RunnerExecute( "<jkxRunnerExecute>", "E" );
 
 
 CLASS_DECLARATION( idTarget, jkxScriptRunner )
+EVENT( AI_SetNamedEnemy, jkxScriptRunner::Event_SetNamedEnemy )
 EVENT( EV_Activate, jkxScriptRunner::Event_Use )
 EVENT( EV_RunnerExecute, jkxScriptRunner::Event_Run )
 EVENT( EV_SetUseScript, jkxScriptRunner::Event_SetUseScript )
@@ -50,6 +52,29 @@ void jkxScriptRunner::Restore( idRestoreGame *savefile ) {
 	// event already carries the deadline and activator. Posting it again would run the use twice.
 	savefile->ReadBool( pending );
 	savefile->ReadInt( useScriptSelection );
+}
+
+void jkxScriptRunner::Event_SetNamedEnemy( const char *target ) {
+	if ( !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !*target ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	// Q3_SetEnemy also accepts a non-NPC owner. G_Find uses targetname
+	// in entity order and deliberately allows dead targets.
+	if ( !idStr::Icmp( target, "none" ) || !idStr::Icmp( target, "null" ) ) {
+		spawnArgs.Delete( "script_enemy" );
+	} else {
+		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
+			idEntity *candidate = gameLocal.entities[ i ];
+			if ( candidate && !idStr::Icmp( target, candidate->spawnArgs.GetString( "source_targetname" ) ) ) {
+				spawnArgs.SetInt( "script_enemy", gameLocal.GetSpawnId( candidate ) );
+				idThread::ReturnInt( 1 );
+				return;
+			}
+		}
+		gameLocal.Warning( "JKX_ENEMY_INVALID on '%s' (target '%s')", GetName( ), target );
+	}
+	idThread::ReturnInt( 1 );
 }
 
 void jkxScriptRunner::Event_SetUseScript( float selection ) {

@@ -2883,3 +2883,7 @@ See [Byss translation evidence and pending checks](jkx-world-source-inventory.md
 ### W8 static navigation tag consumers
 
 Both SP translators route tagged origin, angle and rotation requests through [the shared static tag lookup](jkx-world-source-inventory.md#w8-script-lookup-of-navigation-tags). Camera pan and travel accept marker destinations without making the marker the active camera. Mover duration, task completion and actor movement goals retain their existing owners. Check the tagged origin translator fixture and the Pit and Yavin1b switch test at W9.
+
+### W8 scripted enemy team
+
+FormatActorSet converts TEAM_FREE, TEAM_PLAYER and TEAM_ENEMY for both SP dialects. Unknown teams fail translation. A non-client runner can finish the team setter and remain suspended on a missing parameter table across a save. Other actor setters retain their existing dispatch. See the [world runner evidence](jkx-world-source-inventory.md#w8-world-runner-parameter-waits).

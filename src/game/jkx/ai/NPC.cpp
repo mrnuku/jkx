@@ -2132,6 +2132,10 @@ idEntity *jkxNPC::HostileEnemy( idEntity *candidate, bool actorsOnly ) const {
 	} else {
 		return NULL;
 	}
+	int enemyTeam;
+	if ( spawnArgs.GetInt( "script_enemy_team", "-1", enemyTeam ) ) {
+		return targetTeam == enemyTeam ? candidate : NULL;
+	}
 	if ( ( team == AITEAM_MARINE && targetTeam == AITEAM_STROGG ) ||
 		 ( team == AITEAM_STROGG && targetTeam == AITEAM_MARINE ) ) {
 		return candidate;
@@ -2598,9 +2602,19 @@ bool jkxNPC::CheckEnemyStealth( idActor &target ) {
 
 bool jkxNPC::CheckPlayerTeamStealth( ) {
 	idList<int> candidates;
-	for ( idActor *actor = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) ); actor;
-		  actor			 = actor->teamNode.Next( ) ) {
-		if ( actor->health > 0 && !actor->fl.notarget && !actor->IsHidden( ) && IsAllowedTarget( actor ) ) {
+	int			enemyTeam;
+	idActor	   *first;
+	if ( spawnArgs.GetInt( "script_enemy_team", "-1", enemyTeam ) ) {
+		if ( enemyTeam < 0 ) {
+			return false;
+		}
+		first = aiManager.GetAllyTeam( static_cast<aiTeam_t>( enemyTeam ) );
+	} else {
+		first = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) );
+	}
+	for ( idActor *actor = first; actor; actor = actor->teamNode.Next( ) ) {
+		if ( actor != this && actor->health > 0 && !actor->fl.notarget && !actor->IsHidden( ) &&
+			 IsAllowedTarget( actor ) ) {
 			candidates.Append( actor->entityNumber );
 		}
 	}
@@ -3378,6 +3392,10 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 	}
 	if ( SetScriptFace( field, value ) ) {
 		idThread::ReturnInt( 1 );
+		return;
+	}
+	if ( !idStr::Icmp( field, "SET_ENEMY_TEAM" ) ) {
+		Event_SetActorUnsupported( field, value );
 		return;
 	}
 	if ( idStr::Icmp( field, "SET_FORCE_PULL" ) == 0 && AcademyBehavior( ) ) {

@@ -89,6 +89,21 @@ void idEntity::Event_GetWaitParm( int slot ) {
 }
 
 void idEntity::Event_WaitForParm( int slot ) {
+	// Raven's Q3_GetFloat fails without a parms table. CTaskManager::Wait
+	// leaves the task pending and retries GET, even on a world runner.
+	// Once any slot exists, an untouched slot reads as an empty string (zero).
+	if ( slot >= 1 && slot <= 16 && gameLocal.world && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		char key[ 24 ];
+		idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
+		if ( !*spawnArgs.GetString( key ) ) {
+			if ( !spawnArgs.MatchPrefix( "source_parm" ) ) {
+				idThread::BeginMultiFrameEvent( this, &EV_WaitForParm );
+				return;
+			}
+			idThread::WaitForParm( this, 0.0f );
+			return;
+		}
+	}
 	idThread::WaitForParm( this, float( WaitParmMilliseconds( *this, slot ) ) );
 }
 

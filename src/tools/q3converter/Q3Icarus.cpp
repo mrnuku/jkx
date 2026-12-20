@@ -1510,7 +1510,18 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 							 taskBody ? " 0" : "" );
 			return true;
 		}
-		if ( AsciiEqual( field, "set_weapon" ) ) {
+		if ( AsciiEqual( field, "set_enemy_team" ) ) {
+			// Both SP team tables reserve zero for TEAM_FREE (no enemy).
+			if ( AsciiEqual( text, "team_free" ) ) {
+				value = 0;
+			} else if ( AsciiEqual( text, "team_player" ) ) {
+				value = 1;
+			} else if ( AsciiEqual( text, "team_enemy" ) ) {
+				value = 2;
+			} else {
+				return false;
+			}
+		} else if ( AsciiEqual( field, "set_weapon" ) ) {
 			if ( AsciiEqual( text, "wp_blaster" ) ) {
 				value = 1;
 			} else if ( script.AcademySource( ) && AsciiEqual( text, "wp_blaster_pistol" ) ) {
