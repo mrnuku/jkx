@@ -4132,3 +4132,9 @@ CFL_EXTRA_AMMO still needs class admission at spawn and lossless reserve replay.
 Raven Touch_Item in 85f5846 code/game/g_items.cpp and d71d53e code/game/g_items.cpp fires pickup targets and frees a successful item. JKX 01f09c758 could clear pickedUp and grant it again. UseTargetGive now retires the name and schedules native removal only on success. A rejected hidden grant can be retried. MP still rejects hidden and placeholder items. NPC reserves, shields, holdables and saber equip need inventory support.
 
 The policy assertions distinguish hidden from consumed items. The pending Pit fixture in jkx_world_targets.py primes thermal ammo at eight, consumes two grants, clears ammo and retries only the third. Check both title overrides before and after the removal event.
+
+### W8 Siege class dependencies
+
+Academy MP d71d53e and OpenJK codemp/game/bg_saga.c load teams and classes separately. ReadSiegeProfiles now resolves the authored UseTeam name to a team and its numbered classes to ClassInfo names. Both sides must resolve before publication. This extends the theme-only import at d581d182e. See [Siege profile evidence](jkx-modes-source-inventory.md#w8-siege-profiles).
+
+The map declaration now carries the class inputs for stations and E-Web eligibility. Server admission, class grants at spawn and respawn, and double-ammo replay still need gameplay consumers. Check rejection of another team's class, ordinary spectator exclusion, Hoth and Desert E-Web possession and Korriban reserve reconciliation. No inventory or deployment credit is inferred from conversion.

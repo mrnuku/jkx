@@ -98,6 +98,179 @@ static bool SiegeNumber( const idStr &value, int &number ) {
 	return true;
 }
 
+static bool OpenSiegeDefinition( idLexer &lexer, idList<char> &input, const char *text, int length, int limit ) {
+	if ( !text || length <= 0 || length >= limit || memchr( text, 0, length ) ) {
+		return false;
+	}
+	input.SetNum( length + 1 );
+	memcpy( input.Ptr( ), text, length );
+	input[ length ] = 0;
+	return lexer.LoadMemory( input.Ptr( ), length, "siege definition" );
+}
+
+static bool SiegeDisplayName( const idStr &name ) {
+	return name.Length( ) > 0 && name.Length( ) < 512 &&
+		   strspn( name.c_str( ), "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_@.- " ) ==
+			   size_t( name.Length( ) );
+}
+
+static void SiegeFlags( const char *value, bool holdables, siegeClass_t &entry ) {
+	// BG_SiegeTranslateGenericTable stores a bit at the retail ordinal.
+	// Unknown names (including the shipped HI_YSALIMIRI) add nothing.
+	const char *const names[] = { "HI_NONE",	   "HI_SEEKER",		"HI_SHIELD",	 "HI_MEDPAC",
+								  "HI_MEDPAC_BIG", "HI_BINOCULARS", "HI_SENTRY_GUN", "HI_JETPACK",
+								  "HI_HEALTHDISP", "HI_AMMODISP",	"HI_EWEB",		 "HI_CLOAK" };
+	while ( *value ) {
+		value += strspn( value, " |" );
+		const int length = int( strcspn( value, " |" ) );
+		if ( !length ) {
+			break;
+		}
+		const idStr token( value, 0, length );
+		if ( holdables ) {
+			for ( int i = 0; i < int( sizeof( names ) / sizeof( names[ 0 ] ) ); ++i ) {
+				if ( !token.Icmp( names[ i ] ) ) {
+					entry.holdables |= 1 << i;
+					break;
+				}
+			}
+		} else if ( !token.Icmp( "CFL_EXTRA_AMMO" ) ) {
+			entry.extraAmmo = true;
+		} else if ( !token.Icmp( "CFL_SINGLE_ROCKET" ) ) {
+			entry.singleRocket = true;
+		}
+		value += length;
+	}
+}
+
+bool ReadSiegeClass( const char *text, int length, siegeClass_t &out ) {
+	idList<char> input;
+	idLexer		 lexer( arenaLexerFlags | LEXFL_ALLOWPATHNAMES );
+	if ( !OpenSiegeDefinition( lexer, input, text, length, 4096 ) ) {
+		return false;
+	}
+	idToken key;
+	idToken value;
+	while ( lexer.ReadToken( &key ) && key.Icmp( "ClassInfo" ) ) {
+		if ( !lexer.ReadToken( &value ) ) {
+			return false;
+		}
+	}
+	if ( !lexer.CheckTokenString( "{" ) ) {
+		return false;
+	}
+	siegeClass_t entry;
+	bool		 startArmor = false;
+	while ( lexer.ReadToken( &key ) ) {
+		if ( key == "}" ) {
+			if ( entry.name.IsEmpty( ) || lexer.HadError( ) ) {
+				return false;
+			}
+			// Raven defaults starthealth to 100 independently of maxhealth.
+			// Armor instead inherits its partner, preserving an explicit zero start.
+			if ( !startArmor ) {
+				entry.startArmor = entry.maxArmor;
+			} else if ( !entry.maxArmor ) {
+				entry.maxArmor = entry.startArmor;
+			}
+			out = entry;
+			return true;
+		}
+		if ( key == "{" || !lexer.ReadToken( &value ) || value == "}" || value == "{" ) {
+			return false;
+		}
+		if ( !key.Icmp( "name" ) ) {
+			if ( !entry.name.IsEmpty( ) || !SiegeDisplayName( value ) ) {
+				return false;
+			}
+			entry.name = value;
+		} else if ( !key.Icmp( "maxhealth" ) ) {
+			if ( !SiegeNumber( value, entry.maxHealth ) ) {
+				return false;
+			}
+		} else if ( !key.Icmp( "starthealth" ) ) {
+			if ( !SiegeNumber( value, entry.startHealth ) ) {
+				return false;
+			}
+		} else if ( !key.Icmp( "maxarmor" ) ) {
+			if ( !SiegeNumber( value, entry.maxArmor ) ) {
+				return false;
+			}
+		} else if ( !key.Icmp( "startarmor" ) ) {
+			if ( !SiegeNumber( value, entry.startArmor ) ) {
+				return false;
+			}
+			startArmor = true;
+		}
+		// Unquoted weapons and force lists also contain pipes and level
+		// commas. Consume the entire value without interpreting those fields.
+		const bool holdables = !key.Icmp( "holdables" );
+		const bool flags	 = !key.Icmp( "classflags" );
+		for ( ;; ) {
+			if ( holdables || flags ) {
+				SiegeFlags( value, holdables, entry );
+			}
+			if ( !lexer.CheckTokenString( "|" ) && !lexer.CheckTokenString( "||" ) && !lexer.CheckTokenString( "," ) ) {
+				break;
+			}
+			if ( !lexer.ReadToken( &value ) || value == "}" || value == "{" ) {
+				return false;
+			}
+		}
+	}
+	return false;
+}
+
+bool ReadSiegeTeam( const char *text, int length, siegeTeam_t &out ) {
+	idList<char> input;
+	idLexer		 lexer( arenaLexerFlags | LEXFL_ALLOWPATHNAMES );
+	if ( !OpenSiegeDefinition( lexer, input, text, length, 2048 ) ) {
+		return false;
+	}
+	siegeTeam_t team;
+	idToken		key;
+	idToken		value;
+	bool		classes = false;
+	bool		closed	= false;
+	while ( lexer.ReadToken( &key ) ) {
+		if ( key == "}" && classes ) {
+			classes = false;
+			closed	= true;
+			continue;
+		}
+		if ( key == "{" || key == "}" || !lexer.ReadToken( &value ) || value == "}" ) {
+			return false;
+		}
+		if ( value == "{" ) {
+			if ( classes || closed || key.Icmp( "Classes" ) ) {
+				return false;
+			}
+			classes = true;
+		} else if ( classes && !key.Icmpn( "class", 5 ) ) {
+			int slot;
+			if ( !SiegeNumber( key.c_str( ) + 5, slot ) || slot < 1 || slot > 16 ||
+				 !team.classes[ slot - 1 ].IsEmpty( ) || !SiegeDisplayName( value ) ) {
+				return false;
+			}
+			team.classes[ slot - 1 ] = value;
+		} else if ( !classes && !key.Icmp( "name" ) ) {
+			if ( !team.name.IsEmpty( ) || !SiegeDisplayName( value ) ) {
+				return false;
+			}
+			team.name = value;
+		}
+	}
+	if ( !closed || team.name.IsEmpty( ) || team.classes[ 0 ].IsEmpty( ) || lexer.HadError( ) ) {
+		return false;
+	}
+	// BG_SiegeParseTeamFile looks up class1, class2, ... until the first gap.
+	while ( team.count < 16 && !team.classes[ team.count ].IsEmpty( ) ) {
+		++team.count;
+	}
+	out = team;
+	return true;
+}
+
 // The Teams block names both localized side groups. Resolve it before interpreting either group.
 bool ReadSiege( const char *text, int length, arena_t &arena ) {
 	if ( !arena.siege || !text || length <= 0 || length > 65536 || memchr( text, 0, length ) ) {
@@ -210,6 +383,54 @@ bool ReadSiege( const char *text, int length, arena_t &arena ) {
 	}
 	arena.sides[ 0 ] = sides[ 0 ];
 	arena.sides[ 1 ] = sides[ 1 ];
+	return true;
+}
+
+bool BindSiegeClasses( arena_t &arena, const idList<siegeTeam_t> &teams, const idList<siegeClass_t> &classes ) {
+	// Match BG_SiegeSetTeamTheme and BG_SiegeFindClassByName by name,
+	// not by file stem. Resolve both sides before changing the arena.
+	const siegeClass_t *resolved[ 2 ][ 16 ] = { };
+	for ( int i = 0; i < 2; ++i ) {
+		const idStr		  &theme = arena.sides[ i ].theme;
+		const siegeTeam_t *team	 = NULL;
+		for ( int j = 0; j < teams.Num( ); ++j ) {
+			if ( !teams[ j ].name.Icmp( theme ) ) {
+				if ( team ) {
+					return false;
+				}
+				team = &teams[ j ];
+			}
+		}
+		if ( theme.IsEmpty( ) || !team || team->count < 1 || team->count > 16 ) {
+			return false;
+		}
+		for ( int slot = 0; slot < team->count; ++slot ) {
+			const idStr &name = team->classes[ slot ];
+			for ( int j = 0; j < classes.Num( ); ++j ) {
+				if ( !classes[ j ].name.Icmp( name ) ) {
+					if ( resolved[ i ][ slot ] ) {
+						return false;
+					}
+					resolved[ i ][ slot ] = &classes[ j ];
+				}
+			}
+			if ( name.IsEmpty( ) || !resolved[ i ][ slot ] ) {
+				return false;
+			}
+		}
+	}
+	for ( int i = 0; i < 2; ++i ) {
+		siegeSide_t &side = arena.sides[ i ];
+		side.classCount	  = 0;
+		for ( int slot = 0; slot < 16; ++slot ) {
+			if ( resolved[ i ][ slot ] ) {
+				side.classes[ slot ] = *resolved[ i ][ slot ];
+				++side.classCount;
+			} else {
+				side.classes[ slot ] = siegeClass_t( );
+			}
+		}
+	}
 	return true;
 }
 

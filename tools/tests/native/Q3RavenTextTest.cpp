@@ -89,17 +89,21 @@ void TestScoreProfiles( ) {
 	Check( !ReadScoreMap( bytes, "base", profile ), "unterminated score metadata" );
 }
 
-void TestRetailScore( const char *path, bool academy ) {
+void ReadProfile( const char *path, idList<unsigned char> &bytes ) {
 	FILE *file = fopen( path, "rb" );
 	Check( file != NULL, path );
-	idList<unsigned char> bytes;
 	bytes.SetNum( 65537 );
 	const size_t length	  = fread( bytes.Ptr( ), 1, bytes.Num( ), file );
 	const bool	 complete = !ferror( file ) && length && length <= 65536;
 	fclose( file );
-	Check( complete, "invalid dms.dat size or read error" );
+	Check( complete, path );
 	bytes.SetNum( int( length ) + 1 );
 	bytes[ int( length ) ] = 0;
+}
+
+void TestRetailScore( const char *path, bool academy ) {
+	idList<unsigned char> bytes;
+	ReadProfile( path, bytes );
 	idLexer lexer;
 	Check( OpenScoreMetadata( lexer, bytes ) && ReadScoreGroup( lexer, "levelmusic" ), "no levelmusic table" );
 	int		profiles = 0;
@@ -156,6 +160,115 @@ void TestRetailScore( const char *path, bool academy ) {
 	printf( "%s: %d profiles, %d aliases, %d bosses\n", academy ? "JK3SP" : "JK2SP", profiles, aliases, bosses );
 }
 
+constexpr int siegeEWeb = 1 << 10;
+
+void TestSiegeProfiles( arena_t &scenario ) {
+	const char assault[] =
+		"ClassInfo { name \"Heavy Gunner\" weapons WP_BLASTER|WP_REPEATER maxhealth 125 maxarmor 100 startarmor 0 "
+		"holdables HI_EWEB|HI_YSALIMIRI|HI_SEEKER } description \"@GUNNER\"";
+	const char demo[]  = "ClassInfo { name Demo starthealth 90 maxarmor 45 classflags CFL_SINGLE_ROCKET|CFL_EXTRA_AMMO "
+						 "holdables \"HI_SHIELD | HI_MEDPAC\" }";
+	const char scout[] = "ClassInfo { name Scout startarmor 30 }";
+	const char offense[]   = "name A FriendlyShader \"sprites/attack\" Classes { class2 Demo class1 \"Heavy Gunner\" }";
+	const char defense[]   = "name B Classes { class1 Scout class3 Demo }";
+	const char duplicate[] = "name A Classes { class1 Demo class1 Scout }";
+	const char overflow[]  = "name A Classes { class1 Demo class17 Scout }";
+	siegeClass_t		 entry;
+	idList<siegeClass_t> classes;
+	Check( ReadSiegeClass( demo, sizeof( demo ) - 1, entry ) && entry.name == "Demo" && entry.maxHealth == 100 &&
+			   entry.startHealth == 90 && entry.startArmor == 45 && entry.extraAmmo && entry.singleRocket &&
+			   entry.holdables == ( ( 1 << 2 ) | ( 1 << 3 ) ),
+		   "Siege class flags and inherited starting armor" );
+	classes.Append( entry );
+	Check( ReadSiegeClass( assault, sizeof( assault ) - 1, entry ) && entry.maxHealth == 125 &&
+			   entry.startHealth == 100 && entry.maxArmor == 100 && entry.startArmor == 0 && !entry.extraAmmo &&
+			   !entry.singleRocket && entry.holdables == ( siegeEWeb | ( 1 << 1 ) ),
+		   "Siege explicit zero armor or class-only holdable" );
+	classes.Append( entry );
+	siegeTeam_t			team;
+	idList<siegeTeam_t> teams;
+	Check( ReadSiegeTeam( offense, sizeof( offense ) - 1, team ) && team.name == "A" && team.count == 2 &&
+			   team.classes[ 0 ] == "Heavy Gunner" && team.classes[ 1 ] == "Demo",
+		   "Siege team class order" );
+	teams.Append( team );
+	Check( ReadSiegeTeam( defense, sizeof( defense ) - 1, team ) && team.count == 1 && team.classes[ 0 ] == "Scout",
+		   "Siege team must stop at first missing class number" );
+	teams.Append( team );
+	Check( !ReadSiegeTeam( duplicate, sizeof( duplicate ) - 1, team ) &&
+			   !ReadSiegeTeam( overflow, sizeof( overflow ) - 1, team ) &&
+			   !ReadSiegeClass( demo, sizeof( demo ) - 2, entry ),
+		   "malformed Siege profile accepted" );
+	arena_t incomplete = scenario;
+	Check( !BindSiegeClasses( incomplete, teams, classes ) && !incomplete.sides[ 0 ].classCount,
+		   "unresolved Siege class published a partial team" );
+	Check( ReadSiegeClass( scout, sizeof( scout ) - 1, entry ) && entry.maxArmor == 30 && entry.startArmor == 30 &&
+			   !entry.holdables,
+		   "Siege inherited armor cap" );
+	classes.Append( entry );
+	const siegeTeam_t duplicateTeam = teams[ 1 ];
+	teams.Append( duplicateTeam );
+	Check( !BindSiegeClasses( incomplete, teams, classes ), "ambiguous Siege team accepted" );
+	teams.RemoveIndex( 2 );
+	classes.Append( entry );
+	Check( !BindSiegeClasses( incomplete, teams, classes ), "ambiguous Siege class accepted" );
+	classes.RemoveIndex( 3 );
+	Check( BindSiegeClasses( scenario, teams, classes ) && scenario.sides[ 0 ].classCount == 2 &&
+			   scenario.sides[ 0 ].classes[ 0 ].name == "Heavy Gunner" &&
+			   ( scenario.sides[ 0 ].classes[ 0 ].holdables & siegeEWeb ) &&
+			   scenario.sides[ 0 ].classes[ 1 ].extraAmmo && scenario.sides[ 1 ].classCount == 1 &&
+			   scenario.sides[ 1 ].classes[ 0 ].name == "Scout",
+		   "Siege theme or ordered class binding" );
+}
+
+void TestRetailSiege( int argc, char **argv ) {
+	idList<siegeClass_t>  classes;
+	idList<siegeTeam_t>	  teams;
+	idList<idStr>		  missions;
+	idList<unsigned char> bytes;
+	for ( int i = 2; i < argc; ++i ) {
+		const char *extension = strrchr( argv[ i ], '.' );
+		Check( extension != NULL, argv[ i ] );
+		if ( !idStr::Icmp( extension, ".siege" ) ) {
+			missions.Append( idStr( argv[ i ] ) );
+			continue;
+		}
+		ReadProfile( argv[ i ], bytes );
+		const char *text = reinterpret_cast<const char *>( bytes.Ptr( ) );
+		if ( !idStr::Icmp( extension, ".scl" ) ) {
+			siegeClass_t entry;
+			Check( ReadSiegeClass( text, bytes.Num( ) - 1, entry ), argv[ i ] );
+			classes.Append( entry );
+		} else {
+			siegeTeam_t team;
+			Check( !idStr::Icmp( extension, ".team" ) && ReadSiegeTeam( text, bytes.Num( ) - 1, team ), argv[ i ] );
+			teams.Append( team );
+		}
+	}
+	Check( classes.Num( ) && teams.Num( ) && missions.Num( ),
+		   "--siege-profiles requires .scl, .team and .siege inputs" );
+	printf( "Siege classes=%d teams=%d maps=%d\n", classes.Num( ), teams.Num( ), missions.Num( ) );
+	for ( int m = 0; m < missions.Num( ); ++m ) {
+		const idStr &path = missions[ m ];
+		arena_t		 arena;
+		arena.siege = true;
+		ReadProfile( path.c_str( ), bytes );
+		Check( ReadSiege( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, arena ) &&
+				   BindSiegeClasses( arena, teams, classes ),
+			   path.c_str( ) );
+		int extraAmmo = 0;
+		int eweb	  = 0;
+		for ( const siegeSide_t &side : arena.sides ) {
+			Check( side.classCount > 0 && side.classCount <= 16, path.c_str( ) );
+			for ( int i = 0; i < side.classCount; ++i ) {
+				extraAmmo += side.classes[ i ].extraAmmo ? 1 : 0;
+				eweb += ( side.classes[ i ].holdables & siegeEWeb ) != 0 ? 1 : 0;
+			}
+		}
+		printf( "%s team1=%d team2=%d extra_ammo=%d eweb=%d\n", path.c_str( ), arena.sides[ 0 ].classCount,
+				arena.sides[ 1 ].classCount, extraAmmo, eweb );
+	}
+}
+
 void TestArena( ) {
 	const char info[] =
 		"{ map other type duel }\n{ map \"ffa_test\" longname \"A: B\" type \"ffa jedimaster duel team\" }";
@@ -184,6 +297,7 @@ void TestArena( ) {
 			   scenario.sides[ 0 ].objectives[ 5 ].final == 1 && scenario.sides[ 0 ].roundTarget == "end" &&
 			   scenario.sides[ 1 ].theme == "B" && scenario.sides[ 1 ].objectives[ 0 ].final == 0,
 		   "Siege objective groups" );
+	TestSiegeProfiles( scenario );
 	Check( !ReadSiege( mission, sizeof( mission ) - 2, scenario ) &&
 			   !ReadSiege( mission, sizeof( mission ) - 1, arena ),
 		   "truncated or non-Siege definition" );
@@ -373,9 +487,13 @@ int main( int argc, char **argv ) {
 	Mem_Init( );
 	idStr::InitMemory( );
 	idDict::Init( );
-	Check( argc == 1 || ( argc == 4 && !strcmp( argv[ 1 ], "--score" ) ), "--score <jk2 dms.dat> <jk3 dms.dat>" );
+	const bool siege = argc > 1 && !strcmp( argv[ 1 ], "--siege-profiles" );
+	Check( argc == 1 || siege || ( argc == 4 && !strcmp( argv[ 1 ], "--score" ) ),
+		   "--score <jk2 dms.dat> <jk3 dms.dat> or --siege-profiles path.scl ... path.team ... path.siege ..." );
 	TestScoreProfiles( );
-	if ( argc == 4 ) {
+	if ( siege ) {
+		TestRetailSiege( argc, argv );
+	} else if ( argc == 4 ) {
 		TestRetailScore( argv[ 2 ], false );
 		TestRetailScore( argv[ 3 ], true );
 	}

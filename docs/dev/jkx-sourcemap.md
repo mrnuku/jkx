@@ -366,10 +366,10 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Force | 12 | 41 | 43 | 0 | 0 | 0 | 3 | 29 | 15 | 0 | 1 | 0 |
 | Mission | 6 | 233 | 0 | 0 | 0 | 5 | 0 | 35 | 2 | 0 | 0 | 0 |
 | Network | 0 | 5 | 27 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 0 | 0 |
-| Modes | 0 | 2 | 43 | 0 | 0 | 0 | 3 | 0 | 51 | 0 | 0 | 0 |
+| Modes | 0 | 2 | 43 | 0 | 0 | 0 | 3 | 0 | 56 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 1092 | 1280 | 761 | 9 | 112 | 151 | 49 | 536 | 361 | 243 | 14 | 0 |
+| Total | 1092 | 1280 | 761 | 9 | 112 | 151 | 49 | 536 | 366 | 243 | 14 | 0 |
 
 ### Sharing by variant
 
@@ -380,7 +380,7 @@ Each active target counts once per participating variant. The same-mode column c
 | JK2SP | 2,765 | 2,599 | 15 | 151 |
 | JK2MP | 1,927 | 1,863 | 15 | 49 |
 | JK3SP | 3,257 | 2,599 | 122 | 536 |
-| JK3MP | 2,563 | 1,863 | 339 | 361 |
+| JK3MP | 2,568 | 1,863 | 339 | 366 |
 
 ### Candidate overlap
 
@@ -402,7 +402,7 @@ Of 525 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 | JK2SP | 96 | 0 |
 | JK2MP | 18 | 0 |
 | JK3SP | 293 | 0 |
-| JK3MP | 209 | 0 |
+| JK3MP | 214 | 0 |
 | Other | 135 | 0 |
 
 
@@ -410,9 +410,9 @@ Of 525 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 2067 explicit mappings · 1946 whole function · 121 partial function · 321 common · 852 specialized.
 
-10,178 indexed symbols · 115,101 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,178 indexed symbols · 115,102 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-3222 unchanged | 1386 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+3227 unchanged | 1386 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
@@ -446,7 +446,7 @@ Schema 5 tracks three independent reviews per variant. Counts below are pending 
 | JK2SP | 650 | 647 | 412 | 650 | 396 |
 | JK2MP | 767 | 765 | 607 | 767 | 601 |
 | JK3SP | 523 | 516 | 234 | 523 | 220 |
-| JK3MP | 417 | 414 | 236 | 417 | 231 |
+| JK3MP | 417 | 413 | 236 | 417 | 231 |
 
 Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`. For an ownerless blocked outcome, use `blocked` only on axes with an evidenced dependency preventing comparison. Identify the dependency and the unavailable decision in the notes. Leave uninvestigated axes pending.
 
