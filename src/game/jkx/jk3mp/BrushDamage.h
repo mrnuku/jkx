@@ -28,12 +28,26 @@ inline bool BrushDamageAllowed( const char *name, bool heavy ) {
 	if ( !heavy ) {
 		return true;
 	}
-	const char *const allowed[] = { "damage_saber_brush",	 "damage_saber_1",		"damage_saber_2",
-									"damage_saber_3",		 "rocket_damage",		"concussion_damage",
-									"concussion_alt_damage", "repeater_alt_damage", "flechette_grenade_damage",
-									"thermal_direct",		 "thermal_damage",		"damage_arena_thermal",
-									"tripmine_damage",		 "detpack_damage",		"damage_moverCrush",
-									"damage_telefrag",		 "damage_mover_crush",	"damage_target_telefrag" };
+	const char *const allowed[] = { "damage_saber_brush",
+									"damage_saber_1",
+									"damage_saber_2",
+									"damage_saber_3",
+									"rocket_damage",
+									"concussion_damage",
+									"concussion_alt_damage",
+									"repeater_alt_damage",
+									"flechette_grenade_damage",
+									"thermal_direct",
+									"thermal_damage",
+									"damage_arena_thermal",
+									"tripmine_damage",
+									"detpack_damage",
+									"damage_moverCrush",
+									"damage_telefrag",
+									"damage_mover_crush",
+									"damage_target_telefrag",
+									"damage_arena_turret_turbo",
+									"damage_arena_turret_turbo_splash" };
 	for ( const char *damage : allowed ) {
 		if ( !idStr::Icmp( name, damage ) ) {
 			return true;

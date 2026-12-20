@@ -3323,6 +3323,7 @@ static_assert( CheckTargetPrintDelay( ) );
 
 #include "PanelTest.inl"
 #include "TurretTest.inl"
+#include "TurretMPTest.inl"
 #include "MapShooterTest.inl"
 #include "WeaponShooterTest.inl"
 

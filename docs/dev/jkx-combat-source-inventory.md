@@ -797,3 +797,7 @@ Four death-drop outcomes stay partial pending SP carrier and loose ammo definiti
 ### W2 death transfer
 
 Rechecked all four TossClientItems paths against 82770c61f. [Launch and reclaim](jkx-world-source-inventory.md#w2-launch-and-reclaim) now preserves campaign owner identity and orientation, and checks MP no-drop contents before weapon and flag handoff. Mark carriers, remaining timed powerups and unsupported equipment definitions keep death transfer partial. Verify with the W9 disarm and death fixtures.
+
+### W6 Academy MP object retirement
+
+The no-wreck turbo branch of codemp/game/g_turret_G2.c calls ObjectDie. The server delivers the attacker to targets and checks entity identity before removal. Neither turret exercises ExplodeDeath. See [arena turrets](jkx-world-source-inventory.md#w6-arena-turrets) for respawn and live checks.
