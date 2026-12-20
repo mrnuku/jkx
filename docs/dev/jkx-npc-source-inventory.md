@@ -5301,3 +5301,7 @@ NPC_combat.c CP_FindCombatPointWaypoints runs for an imported graph. [FindCombat
 After the shared names in 3209416b6, V30 still used an Outcast floor for Academy. Raven d71d53e8 NPC_stats.cpp and AI_Stormtrooper.cpp, retained in OpenJK, allow a shorter Academy sight range. The native profile import preserves zero and ignores invalid negative overrides. Academy actors initialize both the SDK combat field and the alert and troop keys. Only Academy worlds supply the [initial cap](jkx-world-source-inventory.md#w8-academy-distance-cull). Script changes bypass it, and native actor saves retain the result.
 
 The initial-range fixture passed for missing, zero, below-cap, truncated and uncapped values. At W9 regenerate duelist profiles and check the roster fixture for both rocket roles (2,048), the Tusken sniper (3,000) and Boba Fett (4,096). Exercise a script override through save and restore and an Outcast actor on the same map. No gameplay verification yet.
+
+### W8 scripted enemy team
+
+SET_ENEMY_TEAM overrides the opponent team used by HostileEnemy and CheckPlayerTeamStealth. TEAM_FREE selects no team. The receiver keeps its own affiliation. Without an override the existing native team list still supplies candidates. This does not establish parity for inherited idAI enemy scans or player targeting. Check scripted overrides and unmodified squad acquisition during SP qualification. See the [world runner evidence](jkx-world-source-inventory.md#w8-world-runner-parameter-waits).

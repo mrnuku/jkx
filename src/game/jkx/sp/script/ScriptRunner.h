@@ -14,6 +14,7 @@ private:
 	bool pending;
 	int	 useScriptSelection;
 
+	void Event_SetNamedEnemy( const char *target );
 	void Event_Use( idEntity *activator );
 	void Event_Run( idEntity *activator );
 	void Event_SetUseScript( float selection );

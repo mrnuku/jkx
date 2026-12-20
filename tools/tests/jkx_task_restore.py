@@ -190,6 +190,12 @@ void restoreWorld(entity owner) {
         sys.println("RESTORE_WORLD bad_time");
     }
     sys.println("RESTORE_WORLD " + owner.getName());
+    if (!owner.jkxSetActor("SET_ENEMY_TEAM", 2)) { return; }
+    if (!owner.jkxWaitForParm(1)) { return; }
+    if (!owner.setNamedEnemy("fixture_warden")) { return; }
+    if (!owner.jkxSetActor("SET_LOCKED_ENEMY", 1)) { return; }
+    if (owner.getKey("script_enemy_team") != "" || owner.getKey("script_enemy") == "") { return; }
+    sys.println("RESTORE_WARDEN resumed");
 }
 void beginRestoreTasks() {
     $player1.setKey("world_start", "" + sys.getTime());
@@ -245,6 +251,9 @@ void verifyRestoreTasks() {
     entity cancelled = sys.getEntity("task_cancel");
     kept.setKey("resume_leaf", "1");
     cancelled.setKey("resume_leaf", "1");
+    // Allocating a different slot leaves parm1 empty, which now reads as zero.
+    entity worldRunner = sys.getEntity("task_world");
+    worldRunner.setKey("source_parm2", "1");
     thread restoreParmChange(sys.getEntity("task_parm"));
     entity repeated = sys.getEntity("task_repeat");
     while (!repeated.getFloatKey("second_done")) { sys.waitFrame(); }
@@ -263,6 +272,10 @@ def run(q4, title):
     source = SCRIPT.replace("@STAMP@", uuid.uuid4().hex)
     commands = ["developer 1", "timescale 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
                 "com_showFPS 1", "com_showLightCount 1"]
+    for event, signature in (("jkxSetActor", "string field, float value"), ("setNamedEnemy", "string target")):
+        if title == "jk2" or event + "(" not in (RUNTIME / "jkx/maps/jk3/yavin1b.script").read_text(
+                encoding="utf-8", errors="replace"):
+            source = f"scriptEvent float {event}({signature});\n" + source
     if title == "jk2" or "jkxWaitForParm(" not in (RUNTIME / "jkx/maps/jk3/yavin1b.script").read_text(
             encoding="utf-8", errors="replace"):
         source = "scriptEvent float jkxWaitForParm(float slot);\n" + source
@@ -289,7 +302,7 @@ def run(q4, title):
         "spawn script_runner name task_activator function restoreDirect run_on_activator 1",
         "spawn script_runner name task_interrupter function restoreActivatorInsert run_on_activator 1",
         "spawn script_runner name task_parm source_script_targetname parm source_parm16 900",
-        "spawn script_runner name task_repeat function restoreRepeat count 3",
+        "spawn script_runner name task_repeat source_targetname fixture_warden function restoreRepeat count 3",
         "spawn script_runner name task_delay function restoreDelayed delay 3 count 1", "wait 6",
         f"testMission call beginRestoreTasks configs/{script.name}",
         "spawn script_runner name task_world world_spawn 1 function restoreWorld count 3 run_on_activator 1",
@@ -322,6 +335,8 @@ def run(q4, title):
     world = re.findall(r"^RESTORE_WORLD (\w+)", log, re.M)
     if world != ["task_world"] or "RESTORE_WORLD task_world" not in before:
         raise RuntimeError(f"{title} incorrect world spawn timing, owner or replay: {world}")
+    if "RESTORE_WARDEN" in before or re.findall(r"^RESTORE_WARDEN (\w+)", after, re.M) != ["resumed"]:
+        raise RuntimeError(f"{title} missing parameter wait did not survive restore or resume once")
     # The in-flight GET is saved behind INSERT. Its new duration must be
     # reread even after recall, without resetting the timestamp on every poll.
     parm = re.findall(r"^RESTORE_PARM (\w+)", after, re.M)
