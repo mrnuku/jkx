@@ -41,10 +41,13 @@ bool idPlayer::BeginSecurityCamera( jkxSecurityViewCamera *camera ) {
 	if ( camera == privateCameraView ) {
 		return true;
 	}
+	if ( !camera->FireViewTarget( this, true ) ) {
+		return false;
+	}
 	if ( privateCameraView == NULL ) {
 		spawnArgs.SetVector( "security_return_angles", idVec3( viewAngles.pitch, viewAngles.yaw, viewAngles.roll ) );
 	}
-	spawnArgs.SetBool( "security_use_held", ( usercmd.buttons & BUTTON_USE ) != 0 );
+	camera->spawnArgs.SetInt( "security_action", 0 );
 	spawnArgs.SetInt( "security_next_use", gameLocal.time + camera->UseDelay( ) );
 	// Avoid SetPrivateCameraView: its generic path hides the player body.
 	privateCameraView = camera;
@@ -59,10 +62,12 @@ void idPlayer::ClearSecurityCamera( bool notify ) {
 		return;
 	}
 	jkxSecurityViewCamera *camera = static_cast<jkxSecurityViewCamera *>( privateCameraView );
+	if ( notify && !camera->FireViewTarget( this, false ) ) {
+		return;
+	}
 	privateCameraView			  = NULL;
 	const idVec3 restore		  = spawnArgs.GetVector( "security_return_angles" );
 	SetViewAngles( idAngles( restore.x, restore.y, restore.z ) );
-	spawnArgs.SetInt( "security_exit_until", gameLocal.time + 500 );
 	if ( notify ) {
 		camera->NotifyView( this, false );
 	}
@@ -80,20 +85,11 @@ void idPlayer::ApplySecurityCameraInput( ) {
 			return;
 		}
 		jkxSecurityViewCamera *camera	  = static_cast<jkxSecurityViewCamera *>( privateCameraView );
-		const bool			   useHeld	  = ( usercmd.buttons & BUTTON_USE ) != 0;
-		const bool			   usePressed = useHeld && !spawnArgs.GetBool( "security_use_held" );
-		spawnArgs.SetBool( "security_use_held", useHeld );
 		if ( !camera->IsAvailable( ) || health <= 0 || spectating || noclip || gameLocal.inCinematic ||
-			 gameLocal.GetCamera( ) != NULL || usercmd.forwardmove != 0 || usercmd.rightmove != 0 ||
-			 usercmd.upmove != 0 || ( usercmd.buttons & BUTTON_ZOOM ) != 0 ) {
+			 gameLocal.GetCamera( ) != NULL ) {
 			ClearSecurityCamera( );
-		} else if ( usePressed && gameLocal.time >= spawnArgs.GetInt( "security_next_use" ) ) {
-			jkxSecurityViewCamera *next = camera->NextCamera( );
-			if ( next == camera ) {
-				spawnArgs.SetInt( "security_next_use", gameLocal.time + camera->UseDelay( ) );
-			} else if ( next == NULL || !BeginSecurityCamera( next ) ) {
-				ClearSecurityCamera( );
-			}
+		} else {
+			camera->UpdateCommand( usercmd );
 		}
 	} else if ( gameLocal.time >= spawnArgs.GetInt( "security_exit_until" ) ) {
 		return;

@@ -13,9 +13,15 @@ public:
 
 	bool IsAvailable( ) const;
 	int UseDelay( ) const;
-	jkxSecurityViewCamera *NextCamera( ) const;
+	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
+	void UpdateCommand( const usercmd_t &cmd );
+	bool FireViewTarget( idPlayer *player, bool enabled );
 	void NotifyView( idPlayer *player, bool enabled );
 
 private:
+	idEntity *FindTarget( const char *key, const char *entityKey ) const;
+	void Aim( );
+	void Event_Sparks( );
+	bool firingTarget = false;
 	void Event_Use( idEntity *activator );
 };

@@ -65,6 +65,15 @@ static_assert( ShaderStateFixture( ) );
 #include "WallTest.inl"
 #include "EffectRunnerTest.inl"
 #include "PortalTest.inl"
+#include "src/game/jkx/sp/camera/SecurityPolicy.h"
+
+static_assert( jkx::SecurityCommand( true, false, 0, true, true ) == jkx::SECURITY_LEAVE );
+static_assert( jkx::SecurityCommand( false, false, 0, true, true ) == jkx::SECURITY_CYCLE );
+static_assert( jkx::SecurityCommand( false, true, 1, false, true ) == jkx::SECURITY_JUMP );
+static_assert( jkx::SecurityCommand( false, false, -1, false, true ) == jkx::SECURITY_LEAVE );
+static_assert( !jkx::SecurityCycleReady( jkx::SECURITY_CYCLE, 500, 500 ) );
+static_assert( jkx::SecurityCycleReady( jkx::SECURITY_CYCLE, 501, 500 ) );
+static_assert( !jkx::SecurityCycleReady( jkx::SECURITY_LEAVE, 501, 500 ) );
 #include "FlybyAttackTest.inl"
 #include "FlybyTest.inl"
 #include "SpotlightTest.inl"

@@ -77,16 +77,36 @@ static bool ExportSignalMedia( const entityView_t &entities, const char *base, c
 							   uint64_t held, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	bool beacon	   = false;
 	bool spotlight = false;
+	bool camera	   = false;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( type ) {
 			beacon |= outputNamespace.academy && entities.Equal( *type, "misc_model_beacon" );
+			camera |= outputNamespace.academy && entities.Equal( *type, "misc_camera" );
 			spotlight |= entities.Equal( *type, "misc_spotlight" ) && entities.Find( i, "target" ) != NULL;
 		}
 	}
 	mapScriptRunner_t pose = { };
 	for ( int axis = 0; axis < 3; ++axis ) {
 		pose.placedScale[ axis ] = 1;
+	}
+	if ( camera ) {
+		const idStr				stem = idStr( scene ) + "_security_camera";
+		const idStr				root = idStr( outputNamespace.assets ) + "/" + stem;
+		const placedMd3Export_t head = { pose, assets, held + PathMemory( owned ), work, output };
+		if ( !ExportStaticMd3( base, "models/map_objects/kejim/impcam.md3", stem + "_head", &owned, NULL, &head ) ) {
+			return false;
+		}
+		const placedMd3Export_t mount = { pose, assets, held + PathMemory( owned ), work, output };
+		idStr					sounds;
+		if ( !ExportStaticMd3( base, "models/map_objects/kejim/impcam_base.md3", stem + "_base", &owned, NULL,
+							   &mount ) ||
+			 !TurretSound( assets, root, "sound/movers/objects/cameramove_lp2.wav", true, sounds, work, output,
+						   owned ) ||
+			 !PublishSceneMedia( idStr( "sound/" ) + outputNamespace.assets + "_" + stem + ".sndshd", sounds.c_str( ),
+								 sounds.Length( ), output, owned ) ) {
+			return false;
+		}
 	}
 	if ( spotlight ) {
 		const char			   *member = "models/map_objects/imp_mine/spotlight.md3";

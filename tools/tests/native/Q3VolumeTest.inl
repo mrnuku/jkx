@@ -262,6 +262,37 @@ static void TestAsteroidField( fixture_t fixture ) {
 	}
 }
 
+static void TestSecurityCameraMap( const char *map, bool academy, bool mp ) {
+	const char *head = strstr( map, "\"classname\" \"security_camera\"" );
+	const char *base = strstr( map, "\"name\" \"q3_security_camera_base_34\"" );
+	if ( !academy || mp ) {
+		Check( !head && !base, "Academy campaign security camera crossed title or session dispatch" );
+		return;
+	}
+	const char *second = head ? strstr( head + 1, "\"classname\" \"security_camera\"" ) : NULL;
+	Check(
+		SwitchKey( head, "\"source_targetname\" \"eye\"" ) && SwitchKey( head, "\"source_target\" \"fixed\"" ) &&
+			SwitchKey( head, "\"aim_origin\" \"20 21 22\"" ) && SwitchKey( head, "\"source_target2\" \"camera1\"" ) &&
+			SwitchKey( head, "\"source_target3\" \"entered\"" ) && SwitchKey( head, "\"source_target4\" \"left\"" ) &&
+			SwitchKey( head, "\"security_close_target\" \"destroyed\"" ) && SwitchKey( head, "\"spawnflags\" \"1\"" ),
+		"security camera lost its aim, cycle, entry, exit or destruction bindings" );
+	Check( SwitchKey( head, "\"model\" \"models/jk3/fixture_security_camera_head.lwo\"" ) &&
+			   SwitchKey( head, "\"snd_security_move\" \"sound/jk3/fixture_security_camera\"" ) &&
+			   SwitchKey( head, "\"source_angles\" \"10 20 30\"" ) && SwitchKey( head, "\"angles\" \"10 20 30\"" ) &&
+			   SwitchKey( head, "\"security_wait_ms\" \"500\"" ) &&
+			   SwitchKey( base, "\"model\" \"models/jk3/fixture_security_camera_base.lwo\"" ) &&
+			   SwitchKey( base, "\"angles\" \"10 20 30\"" ) && SwitchKey( base, "\"solid\" \"0\"" ) &&
+			   SwitchKey( base, "\"origin\" \"18 19 36\"" ),
+		   "security camera lost its pose, default cooldown or separate raised base" );
+	const char *secondBase = strstr( map, "\"name\" \"q3_security_camera_base_50\"" );
+	Check( SwitchKey( second, "\"source_targetname\" \"camera1\"" ) &&
+			   SwitchKey( second, "\"aim_origin\" \"24 25 26\"" ) &&
+			   SwitchKey( second, "\"security_wait_ms\" \"750\"" ) &&
+			   SwitchKey( secondBase, "\"origin\" \"8 6 18\"" ) &&
+			   !strstr( second + 1, "\"classname\" \"security_camera\"" ),
+		   "security camera cycle destination lost its info_notnull aim, explicit cooldown or base" );
+}
+
 // Model 1 is the 16-unit hull, model 2 the 48-unit hull. A single
 // target marker can serve multiple independently linked receivers.
 static void TestMapVolumes( fixture_t &fixture ) {
@@ -288,7 +319,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname trigger_lightningstrike model *2 wait 275 random 125 lightningfx env/strike dmg 75 radius 65 }\n"
 		"{ classname info_null targetname tempAim }\n"
 		"{ classname func_group targetname lightAim spawnflags 1 }\n"
-		"{ classname info_notnull script_targetname scriptAim }\n"
+		"{ classname info_notnull script_targetname scriptAim targetname northAim origin \"24 25 26\" }\n"
 		"{ classname target_position targetname permanentAim origin \"41 42 43\" }\n"
 		"{ classname info_camp targetname campAim }\n"
 		"{ classname target_location message Elevator count 9 origin \"105 200 300\" }\n"
@@ -304,7 +335,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname target_play_music music kor_lite targetname music1 }\n"
 		"{ classname target_speaker noise *death3.wav spawnflags 4 }\n"
 		"{ classname target_laser angle 37 dmg 27 target eye targetname aim spawnflags 1 }\n"
-		"{ classname misc_camera targetname eye origin \"18 19 20\" }\n"
+		"{ classname misc_camera targetname eye origin \"18 19 20\" angles \"10 20 30\" target fixed "
+		"target2 camera1 target3 entered target4 left closetarget destroyed spawnflags 1 }\n"
 		"{ classname fx_target_beam target eye dmg 100 duration -1 spawnflags 16 }\n"
 		"{ classname fx_target_beam target fixed damage 25 wait 3 random 1 }\n"
 		"{ classname info_null targetname fixed origin \"20 21 22\" }\n"
@@ -322,7 +354,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname misc_model_welder origin \"5 6 7\" angle 90 script_targetname weld }\n"
 		"{ classname misc_spotlight origin \"8 6 4\" target spot1 target2 alarm spawnflags 1 }\n"
 		"{ classname misc_spotlight origin \"8 7 4\" target camera1 }\n"
-		"{ classname misc_camera origin \"8 6 2\" targetname camera1 }\n"
+		"{ classname misc_camera origin \"8 6 2\" targetname camera1 target northAim wait 0.75 }\n"
 		"{ classname misc_model_beacon origin \"4 4 4\" targetname beacon6 forcevisible 1 }\n"
 		"{ classname fx_snow }\n"
 		"{ classname fx_rain }\n"
@@ -519,6 +551,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 										: "\"weatherBrush_0_0\" \"outside 1 0 0 16 -1 0 0 16";
 		Check( ( strstr( markerMap, plane ) != NULL ) == ( academy || !mp ), "weather marker classification" );
 		TestLightSwitches( map, academy, mp );
+		TestSecurityCameraMap( map, academy, mp );
 		char mapping[ 160 ];
 		snprintf( mapping, sizeof( mapping ),
 				  "\"remap_%d\" \"textures/wall textures/wall2 native/dst native/brush native/vertex native/model\"",

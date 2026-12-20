@@ -1,4 +1,7 @@
 static const char *CampaignMachine( const entityView_t &entities, const entityString_t &type, bool academy ) {
+	if ( academy && entities.Equal( type, "misc_camera" ) ) {
+		return "security_camera";
+	}
 	if ( entities.Equal( type, "misc_spotlight" ) ) {
 		return "spotlight";
 	}
@@ -63,7 +66,34 @@ static bool WriteCampaignMachine( mapWriter_t &out, const mapSettings_t &setting
 			 !*settings.assetNamespace ) {
 			return false;
 		}
-		if ( !strcmp( machine, "spotlight" ) ) {
+		if ( !strcmp( machine, "security_camera" ) ) {
+			float wait = 0.5f;
+			if ( !entities.Scalar( i, "wait", wait, found ) || !( wait >= 0.0f && wait <= 60.0f ) ||
+				 !WriteTargetString( out, entities, i, "target3", "source_target3" ) ||
+				 !WriteTargetString( out, entities, i, "target4", "source_target4" ) ||
+				 !WriteTargetString( out, entities, i, "closetarget", "security_close_target" ) ||
+				 !WritePointAim( out, entities, i, "info_null", "aim_origin", work ) ||
+				 !WritePointAim( out, entities, i, "info_notnull", "aim_origin", work ) ) {
+				return false;
+			}
+			// A train remains a live receiver. Only fixed markers can be folded into the aim point.
+			out.VectorKey( "angles", angles );
+			out.Text( "\"security_wait_ms\" \"" );
+			out.Integer( int( wait * 1000.0f ) );
+			out.Text( "\"\n" );
+			TurretKey( out, settings, "model", "models/", "_security_camera_head", ".lwo" );
+			TurretKey( out, settings, "snd_security_move", "sound/", "_security_camera", "" );
+			if ( !out.SkillExclusions( flags >> 8 ) ) {
+				return false;
+			}
+			out.Text( "}\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_security_camera_base_" );
+			out.Integer( i );
+			out.Text( "\"\n\"noclipmodel\" \"1\"\n\"solid\" \"0\"\n" );
+			TurretKey( out, settings, "model", "models/", "_security_camera_base", ".lwo" );
+			origin[ 2 ] += 16.0f;
+			out.VectorKey( "origin", origin );
+			out.VectorKey( "angles", angles );
+		} else if ( !strcmp( machine, "spotlight" ) ) {
 			TurretKey( out, settings, "def_signal", "", "_spotlight", "_binding" );
 			// Preserve live targets (particularly trains). Only bake a point for a
 			// camera marker that the game module will not spawn.
