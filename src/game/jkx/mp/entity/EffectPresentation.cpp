@@ -2,12 +2,21 @@
 #include "EffectRunner.h"
 #include "EffectPresentation.h"
 
-static void PlayRunnerEffect( idEntity &runner, const idVec3 &origin, const idVec3 &direction, bool transmit ) {
+static void PlayRunnerEffect( idEntity &runner, const idVec3 &origin, const idVec3 &direction, bool transmit,
+							  idRandom &random ) {
 	const idDict &args = runner.spawnArgs;
-	const char	 *name = args.GetString( "fx_runner" );
-	// The effect is a single explicit declaration. Calling the randomized
-	// weapon effect selector here would advance the server's gameplay RNG.
-	const idDecl *effect = *name ? declManager->FindType( DECL_EFFECT, name, false ) : NULL;
+	idStr		  name = args.GetString( "fx_runner" );
+	if ( name.IsEmpty( ) ) {
+		return;
+	}
+	// Pick the EFX material combination once per pulse without drawing
+	// from the server's gameplay or scheduling random streams.
+	const int choices = idMath::ClampInt( 1, 18, args.GetInt( "fx_choices", "1" ) );
+	const int choice  = choices > 1 ? random.RandomInt( choices ) : 0;
+	if ( choice ) {
+		name += va( "_%d", choice );
+	}
+	const idDecl *effect = declManager->FindType( DECL_EFFECT, name, false );
 	if ( !effect ) {
 		return;
 	}
@@ -31,7 +40,8 @@ void jkxEffectRunner::PresentEffect( bool stop, bool oneShot ) {
 		// Outcast emits EV_PLAY_EFFECT_ID on each server tick. The native
 		// unreliable effect message carries its position and orientation.
 		if ( !stop && oneShot ) {
-			PlayRunnerEffect( *this, GetPhysics( )->GetOrigin( ), GetPhysics( )->GetAxis( )[ 0 ], true );
+			PlayRunnerEffect( *this, GetPhysics( )->GetOrigin( ), GetPhysics( )->GetAxis( )[ 0 ], true,
+							  presentationRandom );
 		}
 		return;
 	}
@@ -84,7 +94,7 @@ void jkxEffectRunner::PresentClientEffect( ) {
 	nextEffect				= jkx::EffectDeadline( gameLocal.time, spawnArgs.GetInt( "delay", "200" ), jitter, draw );
 	const idVec3 &origin	= gameLocal.isClient ? presentationOrigin : GetPhysics( )->GetOrigin( );
 	const idVec3 &direction = gameLocal.isClient ? presentationDirection : GetPhysics( )->GetAxis( )[ 0 ];
-	PlayRunnerEffect( *this, origin, direction, false );
+	PlayRunnerEffect( *this, origin, direction, false, presentationRandom );
 }
 
 void jkxEffectRunner::Think( ) {
