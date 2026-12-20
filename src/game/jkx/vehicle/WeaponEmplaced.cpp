@@ -100,6 +100,12 @@ bool jkxWeaponEmplaced::Fire( ) {
 	const bool npc = !driver->IsType( idPlayer::Type );
 	if ( npc ) {
 		projectile->spawnArgs.SetFloat( "speed", 6000.0f * 0.4f );
+		// FX_EmplacedProjectileThink distinguishes the chair's operator.
+		// Choose once at launch so dismounting cannot change a bolt in flight.
+		const char *shortBolt = projectileDef->GetString( "def_bolt_npc" );
+		if ( *shortBolt ) {
+			projectile->spawnArgs.Set( "def_bolt", shortBolt );
+		}
 	}
 	projectile->Create( driver, muzzle, forward, gun, driver );
 	projectile->Launch( muzzle, forward, vec3_origin, 0.0f, npc ? 0.1f : 1.0f );

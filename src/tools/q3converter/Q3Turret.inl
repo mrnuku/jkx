@@ -1,6 +1,7 @@
 #include "Q3TurretKind.inl"
 
-static bool FindMapTurrets( const bspView_t &bsp, bool multiplayer, uint64_t held, uint64_t &work, bool *needed ) {
+static bool FindMapTurrets( const bspView_t &bsp, bool multiplayer, uint64_t held, uint64_t &work, bool *needed,
+							bool &chair, bool &web ) {
 	entityView_t	 entities;
 	entitySettings_t limits;
 	if ( held >= limits.limits.memoryLimit || held < uint64_t( bsp.FileBytes( ) ) ) {
@@ -19,6 +20,11 @@ static bool FindMapTurrets( const bspView_t &bsp, bool multiplayer, uint64_t hel
 			return false;
 		}
 		needed[ kind ] = true;
+		const entityString_t *type = entities.Find( i, "classname" );
+		if ( type ) {
+			chair |= entities.Equal( *type, "emplaced_gun" );
+			web |= !multiplayer && outputNamespace.academy && entities.Equal( *type, "emplaced_eweb" );
+		}
 	}
 	return true;
 }
@@ -115,14 +121,18 @@ static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t ki
 	return PublishSceneMedia( "def/" + name + ".def", def.c_str( ), def.Length( ), output, owned );
 }
 
+#include "Q3Emplaced.inl"
+
 static bool ExportMapTurrets( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
 							  assetSet_t &assets, uint64_t held, uint64_t &work, uint64_t &output,
 							  idList<idStr> &owned ) {
-	if ( multiplayer && !outputNamespace.academy ) {
-		return true;
-	}
 	bool needed[ TURRET_COUNT ] = { };
-	if ( !FindMapTurrets( bsp, multiplayer, held + assets.MemoryBytes( ) + PathMemory( owned ), work, needed ) ) {
+	bool chair					= false;
+	bool web					= multiplayer && outputNamespace.academy;
+	if ( !FindMapTurrets( bsp, multiplayer, held + assets.MemoryBytes( ) + PathMemory( owned ), work, needed, chair,
+						  web ) ||
+		 ( chair && !ExportEmplaced( base, stem, false, multiplayer, assets, work, output, owned ) ) ||
+		 ( web && !ExportEmplaced( base, stem, true, multiplayer, assets, work, output, owned ) ) ) {
 		return false;
 	}
 	const bool normal = needed[ TURRET_CEILING ] || needed[ TURRET_NS ];

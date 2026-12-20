@@ -1867,6 +1867,7 @@ static bool WriteTrainCorners( mapWriter_t &out, const entityView_t &entities ) 
 #include "Q3Shooters.inl"
 #include "Q3PanelMap.inl"
 #include "Q3TurretMap.inl"
+#include "Q3EmplacedMap.inl"
 
 static bool WriteWorldTargets( mapWriter_t &out, const mapSettings_t &settings ) {
 	if ( !settings.entities ||
@@ -1875,7 +1876,8 @@ static bool WriteWorldTargets( mapWriter_t &out, const mapSettings_t &settings )
 	}
 	const entityView_t &entities = *settings.entities;
 	if ( !WriteTrainCorners( out, entities ) || !WriteShooters( out, settings ) ||
-		 !WritePanelTurrets( out, settings ) || !WriteMapTurrets( out, settings ) ) {
+		 !WritePanelTurrets( out, settings ) || !WriteMapTurrets( out, settings ) ||
+		 !WriteEmplacedGuns( out, settings ) ) {
 		return false;
 	}
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -2051,6 +2053,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	mapWriter_t out( file, settings, report );
 	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n" );
 	if ( settings.multiplayerArena ) {
+		if ( settings.academyScene && settings.campaignModelStem && *settings.campaignModelStem &&
+			 settings.assetNamespace ) {
+			// A class loadout can deploy an E-Web even on a map without pickups.
+			TurretKey( out, settings, "def_eweb", "", "_eweb", "_binding" );
+		}
 		if ( settings.botLevelFlags >= 0 ) {
 			out.Text( "\"bot_levelFlags\" \"" );
 			out.Integer( settings.botLevelFlags );
@@ -2452,43 +2459,6 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.VectorKey( "origin", runner.origin );
 			out.VectorKey( "mins", model.minimum );
 			out.VectorKey( "maxs", model.maximum );
-			out.Text( "}\n" );
-			continue;
-		}
-		if ( runner.emplacedGun ) {
-			out.Text( "{\n\"classname\" \"emplaced\"\n\"name\" \"q3_emplaced_" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"q3_source_entity\" \"" );
-			out.Integer( runner.sourceEntity );
-			out.Text( "\"\n\"source_targetname\" \"" );
-			out.Text( runner.targetName );
-			out.Text( "\"\n\"source_script_targetname\" \"" );
-			out.Text( runner.scriptTargetName );
-			out.Text( "\"\n\"seat_bone\" \"" );
-			out.Text( runner.emplacedSeat.bone );
-			out.Text( "\"\n\"inactive\" \"" );
-			out.Text( runner.inactive ? "1" : "0" );
-			out.Text( "\"\n\"angle\" \"" );
-			out.Scalar( runner.emplacedYaw );
-			out.Text( "\"\n\"emplaced_ammo\" \"" );
-			out.Integer( runner.emplacedAmmo );
-			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
-			out.VectorKey( "seat_offset", runner.emplacedSeat.offset );
-			out.MatrixKey( "seat_axis", runner.emplacedSeat.axis );
-			const char *const boneKeys[]   = { "muzzle1_bone", "muzzle2_bone" };
-			const char *const offsetKeys[] = { "muzzle1_offset", "muzzle2_offset" };
-			const char *const axisKeys[]   = { "muzzle1_axis", "muzzle2_axis" };
-			for ( int muzzle = 0; muzzle < 2; ++muzzle ) {
-				const mapEmplacedTag_t &tag = runner.emplacedMuzzles[ muzzle ];
-				out.Text( "\"" );
-				out.Text( boneKeys[ muzzle ] );
-				out.Text( "\" \"" );
-				out.Text( tag.bone );
-				out.Text( "\"\n" );
-				out.VectorKey( offsetKeys[ muzzle ], tag.offset );
-				out.MatrixKey( axisKeys[ muzzle ], tag.axis );
-			}
 			out.Text( "}\n" );
 			continue;
 		}

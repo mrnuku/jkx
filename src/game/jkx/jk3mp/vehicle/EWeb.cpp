@@ -160,7 +160,7 @@ void jkxEWeb::Spawn( ) {
 		Disattach( );
 		return;
 	}
-	const char *keys[] = { "snd_fire", "fx_emplaced_flash", "fx_emplaced_explode" };
+	const char *keys[] = { "def_projectile", "snd_fire", "fx_emplaced_flash", "fx_emplaced_explode" };
 	for ( const char *key : keys ) {
 		spawnArgs.Set( key, binding->GetString( key ) );
 	}

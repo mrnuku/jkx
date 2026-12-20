@@ -10,7 +10,7 @@ entityDef arena_emplaced {
 }
 
 entityDef arena_emplaced_projectile {
-	"inherit" "emplaced_retail_projectile"
+	"inherit" "emplaced_round"
 	"def_damage" "damage_arena_emplaced"
 	"velocity" "2300 0 0"
 	"mins" "-1 -1 -1"
