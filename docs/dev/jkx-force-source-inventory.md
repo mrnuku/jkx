@@ -945,3 +945,7 @@ In both MP titles BG_ForcePowerDrain replaces a nonzero Levitation request with 
 ### W3 door targets
 
 Raven 85f5846 and d71d53e and the OpenJK SP and Academy MP counterparts require a stationary force-enabled door under direct aim. [ForceDoor](../../src/game/jkx/force/Door.h "ForceDoor") runs alongside existing loose-object and player handling. Only the server issues multiplayer activation. See [endpoint and test details](jkx-world-source-inventory.md#w3-force-door-activation). Other throw outcomes retain their existing evidence.
+
+### W8 forced Protect
+
+Academy SP NPCs knowing Protect enter WP_ForcePowerStart directly on outdoor acid exposure. StartTimedPowerJK3 shares the active deadline and sound with a voluntary activation. Input eligibility, gesture and toggle debounce remain on the command path. An already active NPC skips both refresh and damage. Players still request damage. See [W8](jkx-world-source-inventory.md#w8-acid-exposure-and-protection).

@@ -13,6 +13,7 @@
 #include "jkx/sp/script/ActorPolicy.h"
 #include "jkx/sp/TeamDamage.h"
 #include "jkx/sp/Damage.h"
+#include "jkx/jk3sp/entity/AcidRain.h"
 #include "jkx/sp/Knockback.h"
 #include "jkx/sp/Ragdoll.h"
 #include "jkx/combat/DeathReaction.h"
@@ -3469,13 +3470,19 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 
 	jkx::damageImpulse_t impulse	 = { };
 	const bool campaignNPC = !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && IsType( jkxNPC::Type );
+	const bool			 acid =
+		campaignNPC && GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( damageDefName, "damage_openq4_slime" );
 	if ( campaignNPC ) {
 		const jkxNPC &npc = *static_cast<jkxNPC *>( this );
 		damage			  = npc.ClassDamage( damage, *damageDef, damageDefName );
 		damage			  = jkx::ForceDamage( *this, attacker, *damageDef, damage );
 		impulse			  = jkx::DamageImpulse( *this, inflictor, attacker, *damageDef, dir, damage );
+		if ( acid ) {
+			jkx::AcidDamage( *this );
+		}
 		damage =
-			jkx::LocationDamage( *this, inflictor, *damageDef, damage, location, NULL, npc.SaberDamageQuarters( ) );
+			jkx::LocationDamage( *this, inflictor, *damageDef, damage, location, NULL,
+								 acid ? jkx::HitWeight( jkx::HL_CHEST ).damageQuarters : npc.SaberDamageQuarters( ) );
 	} else {
 		damage = !gameLocal.isMultiplayer && jk2::UsesBlasterImpact( inflictor )
 					 ? static_cast<jkxBoltProjectile *>( inflictor )->BlasterDamage( damage, animator, location )
@@ -3684,7 +3691,7 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 			painType = damageDef->GetString ( "pain" );
 			if ( Pain( inflictor, attacker, damage, dir, location ) && campaignNPC ) {
 				jkx::ChoosePainAnimation( *this, painAnim, damageDefName,
-										  jkx::PainLocation( *this, inflictor, location ) );
+										  acid ? jkx::HL_CHEST : jkx::PainLocation( *this, inflictor, location ) );
 			}
 		}
 	} else {

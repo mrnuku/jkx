@@ -805,3 +805,7 @@ The no-wreck turbo branch of codemp/game/g_turret_G2.c calls ObjectDie. The serv
 ### W8 campaign cannon contacts
 
 The campaign ion shield returns from projectile collision before ordinary impact damage and accuracy credit. The DEMP2 exception reaches normal contact evaluation. Both MP variants have no cannon spawn dispatch. Recheck ordinary hit credit and reflected versus absorbed shots at W9. See [campaign machinery](jkx-world-source-inventory.md#w8-campaign-machinery).
+
+### W8 acid damage
+
+Academy SP P_WorldEffects requests one point of slime damage after drowning and liquid hazards. As in G_Damage, hazard trooper immunity preserves the sizzle check. A native solid and actor trace limits the posed mesh test. Only a contact spawns the upward effect. All eligible slime hits update the saved deadline using precipitation gravity, irrespective of exposure indoors. See [W8](jkx-world-source-inventory.md#w8-acid-exposure-and-protection) for qualification.

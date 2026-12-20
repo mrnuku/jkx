@@ -649,11 +649,16 @@ bool jkxWeather::AcidRainAt( const idVec3 &point ) {
 	return weather && weather->sample.acid && jkx::PointOutside( point, gameLocal.world->weatherInitialized );
 }
 
-float jkxWeather::SaberFizzChance( const idVec3 &point ) {
+// G_Damage uses the global water average for slime hits even indoors.
+// Only the blade contact check tests the sampled point for exposure.
+float jkxWeather::WaterFizzChance( ) {
 	const jkxWeather *weather = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP ? Current( ) : NULL;
-	return weather && weather->sample.water && jkx::PointOutside( point, gameLocal.world->weatherInitialized )
-			   ? weather->sample.Fizz( )
-			   : 0.0f;
+	return weather ? weather->sample.Fizz( ) : 0.0f;
+}
+
+float jkxWeather::SaberFizzChance( const idVec3 &point ) {
+	const float chance = WaterFizzChance( );
+	return chance > 0 && jkx::PointOutside( point, gameLocal.world->weatherInitialized ) ? chance : 0.0f;
 }
 
 bool jkxWeather::GustingAt( const idVec3 &point, idVec3 *direction ) {

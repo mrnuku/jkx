@@ -8,6 +8,7 @@ class jkxWeather {
 public:
 	static bool RainingAtJK2( const idVec3 &point );
 	static bool AcidRainAt( const idVec3 &point );
+	static float WaterFizzChance( );
 	static float SaberFizzChance( const idVec3 &point );
 	static bool GustingAt( const idVec3 &point, idVec3 *direction = NULL );
 	static void UpdateOutsideShake( idPlayer *player );

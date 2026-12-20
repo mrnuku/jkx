@@ -7,6 +7,7 @@
 #include "../entity/PeriodicMover.h"
 #include "../sp/Door.h"
 #include "../gamesys/Timer.h"
+#include "../jk3sp/entity/AcidRain.h"
 #include "../jk3sp/ai/Howler.h"
 #include "../jk3sp/ai/Spawn.h"
 #include "Stormtrooper.h"
@@ -245,7 +246,8 @@ void jkxNPC::RestoreCharm( ) {
 static void ClearNPCTimers( jkxNPC &actor ) {
 	// Only release names used by this behavior set. In particular, "running"
 	// and "walking" are timers on Howlers but can be controls on other actors.
-	static const char *const common[] = { "aimDebounce",
+	static const char *const common[] = { "AcidPainDebounce",
+										  "aimDebounce",
 										  "attackDelay",
 										  "duck",
 										  "stand",
@@ -1031,6 +1033,18 @@ void jkxNPC::BSEmplaced( ) {
 }
 
 void jkxNPC::Think( ) {
+	// ClientThink applies world effects after the movement owner returns,
+	// including mounted and script-controlled NPCs.
+	struct acidExposure_t {
+		jkxNPC &actor;
+
+		~acidExposure_t( ) {
+			if ( actor.AcademyBehavior( ) && !actor.IsHidden( ) &&
+				 !actor.spawnArgs.FindKey( "noClipPreviousMoveType" ) ) {
+				jkx::CheckAcidRain( actor );
+			}
+		}
+	} exposure = { *this };
 	if ( health > 0 && IsInVehicle( ) && vehicleController.GetVehicle( )->IsType( jkxEmplaced::Type ) ) {
 		BSEmplaced( );
 		idAnimatedEntity::Think( );
