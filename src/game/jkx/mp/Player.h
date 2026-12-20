@@ -327,6 +327,7 @@ public:
 	bool PickupDroppedWeapon( const idDict &args );
 	void TossClientItems( );
 	void ReturnCarriedFlag( bool suicide, bool noDrop );
+	void RemovePowerups( );
 	void AdjustClientSpeed( float &speed, float &crouchSpeed );
 	void ResetSpeedSmashJK2MP( const idVec3 &velocity );
 	void RecordHeldSpeed( jkx::saberMoveName_t move, int style, int start, int end, bool both );

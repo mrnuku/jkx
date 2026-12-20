@@ -717,7 +717,8 @@ static void TestEntities( ) {
 		"{ classname target_change_parm targetname edit parm1 +2 parm16 \"patrol end\" }\n"
 		"{ classname target_escapetrig escapetime 7500 }\n"
 		"{ classname target_print message @SIEGE_KORR_PRINT_25 }\n"
-		"{ classname target_print message @@SIEGE_KORR_PRINT_25 }\n";
+		"{ classname target_print message @@SIEGE_KORR_PRINT_25 }\n"
+		"{ classname target_remove_powerups targetname strip }\n";
 	idList<unsigned char> mixedBytes = EntityFixture( mixed, sizeof( mixed ) );
 	bspView_t			  mixedBsp;
 	entityView_t		  mixedEntities;
@@ -855,6 +856,9 @@ static void TestEntities( ) {
 				   strstr( map, "\"source_classname\" \"func_timer\"" ) &&
 				   strstr( map, "\"source_classname\" \"trigger_always\"" ),
 			   "World targets lost source timing, flags or message" );
+		Check( ( strstr( map, "\"source_classname\" \"target_remove_powerups\"" ) != NULL ) ==
+				   ( map == arenaText || map == academyText ),
+			   "Powerup removal must only spawn in multiplayer" );
 		Check( ( strstr( map, "\"counter_target2\" \"retry\"" ) != NULL ) == ( map != arenaText ) &&
 				   ( strstr( map, "\"source_classname\" \"target_random\"" ) != NULL ) == ( map != arenaText ),
 			   "Outcast MP must exclude counter and random targets" );

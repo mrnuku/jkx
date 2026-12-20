@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "WorldTarget.h"
 #include "TargetPolicy.h"
+#include "../mp/Player.h"
 
 static const idEventDef EV_WorldTargetFire( "<jkxWorldTargetFire>", "E" );
 
@@ -286,6 +287,11 @@ void jkxWorldTarget::Event_Activate( idEntity *activator ) {
 		// This is a leaf operation on the activator, not a relay.
 		if ( !gameLocal.isMultiplayer && activator ) {
 			ChangeParms( *activator, false );
+		}
+	} else if ( !type.Icmp( "target_remove_powerups" ) ) {
+		if ( gameLocal.isMultiplayer && activator && activator->IsType( jkxMultiplayerPlayer::Type ) &&
+			 activator->GetInstance( ) == GetInstance( ) ) {
+			static_cast<jkxMultiplayerPlayer *>( activator )->RemovePowerups( );
 		}
 	} else if ( !type.Icmp( "target_delay" ) ) {
 		if ( !jkx::RejectDelayUse( gameLocal.isMultiplayer, flags, spawnArgs.GetInt( "nextthink" ), gameLocal.time ) &&

@@ -1544,6 +1544,9 @@ const char *WorldTargetClass( const entityView_t &entities, int index, bool acad
 	if ( !type ) {
 		return NULL;
 	}
+	if ( multiplayer && entities.Equal( *type, "target_remove_powerups" ) ) {
+		return "target_remove_powerups";
+	}
 	// The MP escape target frees itself outside GT_SINGLE_PLAYER, even in a
 	// one-client arena. Neither campaign dispatches codemp's escape rules.
 	if ( !multiplayer ) {
