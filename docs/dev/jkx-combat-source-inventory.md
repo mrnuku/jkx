@@ -758,3 +758,11 @@ Both campaigns separate player hit eligibility from mission weapon statistics. T
 SP_PAS assigns turret_die to deployed sentries in both games. [Killed](../../src/game/jkx/ai/PortableSentry.cpp "jkxPortableSentry::Killed") disables further hits before optional splash and activates targets before removal. The wreck path remains separate. No cargo barrel placements or supporting Elite Force models were found in the eight archives. The delayed barrel path remains unsupported. JK2MP has no live ObjectDie caller. Academy MP requires a no-wreck G2 turret (turbo flag 8). None of the six Desert or two Hoth G2 placements sets it. The custom turret path still needs its own spawner and damage owner.
 
 Pending checks include the RadiusTest and AccuracyTest fixtures, both campaign sentry commands and server hit credit for two Academy pistol shots.
+
+### Exposure, timed decay and campaign score
+
+Both MP ClientTimerActions compare health and armor to maximum health on each elapsed second. Spawn-relative elapsed intervals retain the remainder across pickups. Academy SP instead marks only excess health granted by rank-three Drain and clears that mark on a subsequent tick at or below maximum. The campaign uses saved actor arguments and the existing spawn stamp. Outcast SP keeps the existing powerup path.
+
+P_WorldEffects tests SP eye immersion outside cameras and MP head immersion. The shared clock resets on surfacing and advances from the prior deadline. Drowning suppresses same-frame sizzle. Lava and slime use SP and MP rates and distinct pain gates. Q4 provides volume queries, damage and sound. The native material converter retains slime contents. Exposure covers living players. NPC weather, poison and space triggers have separate producers. No playable suit or swamp trooper grant was found for the corresponding policy inputs.
+
+Both campaign death handlers charge self and friendly kills to the attacker and world kills to the victim. The relay awards its activator after the use callback. Saved PERS_SCORE is local to the level and independent of MP stats and enemy counts. Neither travel string exports it. The campaign score fixture checks repeated lethal requests, named clients, target use and reload. The native movement and material fixtures check liquid exposure and timing. Live checks are pending.

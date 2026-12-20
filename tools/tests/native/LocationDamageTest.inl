@@ -33,3 +33,15 @@ static bool CheckLocationBypass( ) {
 
 static_assert( !jkx::CanKillFromCommand( 6999, 2000 ) );
 static_assert( jkx::CanKillFromCommand( 7000, 2000 ) );
+
+#include "../../../src/game/jkx/combat/Overcharge.h"
+
+static_assert( jkx::ElapsedPulses( 512, 1511, 512 ) == 0 );
+static_assert( jkx::ElapsedPulses( 1511, 1512, 512 ) == 1 );
+static_assert( jkx::ElapsedPulses( 1512, 3513, 512 ) == 2 );
+static_assert( jkx::DecayExcess( 101, 100, 2 ) == 100 );
+static_assert( jkx::DecayExcess( 90, 100, 2 ) == 90 );
+static_assert( jkx::DecayExcess( 125, 100, 2 ) == 123 );
+static_assert( jkx::MultiplayerDecay( jkx::gameVariant_t::JK2MP ) );
+static_assert( jkx::MultiplayerDecay( jkx::gameVariant_t::JK3MP ) );
+static_assert( !jkx::MultiplayerDecay( jkx::gameVariant_t::JK3SP ) );

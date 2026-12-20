@@ -199,7 +199,7 @@ const char *PickDeathAnim( idActor &actor, hitLoc_t region, int damage, const ch
 		pose = RegionalDeathMP( region, damage, maximum, velocity.LengthSqr( ) != 0, !idStr::Icmpn( name, "damage_saber_", 13 ), DrawDeathPose );
 	} else if ( FallingDeath( actor, name ) ) {
 		pose = FallImpactPose( actor );
-	} else if ( !idStr::Icmp( name, "damage_noair" ) ||
+	} else if ( !idStr::Icmp( name, "damage_noair" ) || !idStr::Icmp( name, "damage_openq4_drown" ) ||
 				( !idStr::Icmp( name, "damage_painTrigger" ) && actor.spawnArgs.GetInt( "shockedUntil" ) > gameLocal.time ) ||
 				( academy && ( !idStr::Icmp( name, "damage_force_drain" ) || !idStr::Icmp( name, "noghri_gas_damage" ) ) ) ) {
 		pose = 17;

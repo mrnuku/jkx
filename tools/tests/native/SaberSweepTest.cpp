@@ -325,6 +325,7 @@ static_assert( jkx::PlayerPainTier( 24 ) == 0 && jkx::PlayerPainTier( 25 ) == 1 
 #include "PainPoseTest.inl"
 #include "DeathPoseTest.inl"
 #include "RadiusTest.inl"
+#include "EnvironmentTest.inl"
 #include "../../../src/game/jkx/sp/Ragdoll.h"
 static_assert( !jkx::RagDollEligibleJK3( 0, 0, 100, false ) && !jkx::RagDollEligibleJK3( 2, -1, 100, false ) );
 static_assert( !jkx::RagDollEligibleJK3( 1, 100, 100, false ) && jkx::RagDollEligibleJK3( 1, 100, 101, false ) );

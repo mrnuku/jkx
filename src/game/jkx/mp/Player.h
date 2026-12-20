@@ -116,6 +116,14 @@ public:
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
 	void RecordPainMP( int damage, int armorSave, const char *damageDefName );
 	void DamageFeedbackMP( );
+
+	int PainDebounceMP( ) const {
+		return damageFeedback.debounce;
+	}
+
+	void SuppressPainMP( int until ) {
+		damageFeedback.debounce = until;
+	}
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void SaberClash( const idVec3 &point );

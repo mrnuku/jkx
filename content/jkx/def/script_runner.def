@@ -59,6 +59,11 @@ entityDef relay {
 	"spawnclass" "jkxRelay"
 }
 
+entityDef target_score {
+	"inherit" "relay"
+	"award_score" "1"
+}
+
 entityDef post_hall_trail {
 	"editor_mins" "-4 -4 -4"
 	"editor_maxs" "4 4 4"
