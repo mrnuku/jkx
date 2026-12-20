@@ -2319,9 +2319,8 @@ static bool WriteLightSwitch( mapWriter_t &out, const mapSettings_t &settings, i
 				!WriteTargetString( out, entities, i, "style_off", "style_off" ) ) {
 		return false;
 	}
-	return ( settings.multiplayerArena ||
-			 ( WriteWorldUseCallback( out, settings, i ) && out.SkillExclusions( flags >> 8 ) ) ) &&
-		   out.Text( "}\n" );
+	return WriteWorldUseCallback( out, settings, i ) &&
+		   ( settings.multiplayerArena || out.SkillExclusions( flags >> 8 ) ) && out.Text( "}\n" );
 }
 
 #include "Q3MachineryMap.inl"
@@ -2779,6 +2778,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			for ( int i = 0; i < settings.scriptRunnerCount; ++i ) {
 				const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
 				if ( ( runner.worldTarget && runner.relayCallback ) ||
+					 ( runner.siegeTarget && runner.changesActiveState && runner.relayCallback ) ||
 					 ( runner.worldBrush && runner.usableCallback ) ) {
 					out.Text( "\"arena_script\" \"1\"\n" );
 					break;
@@ -3216,6 +3216,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			if ( runner.changesActiveState ) {
 				out.Text( runner.activeState ? "\"set_active\" \"1\"\n" : "\"set_active\" \"0\"\n" );
+				if ( runner.relayCallback ) {
+					out.Text( "\"function\" \"jk3::icarus_runner_" );
+					out.Integer( runner.sourceEntity );
+					out.Text( "\"\n" );
+				}
 			} else if ( runner.siegeObjective ) {
 				out.Text( "\"side\" \"" );
 				out.Integer( runner.siegeSide );

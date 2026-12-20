@@ -35,6 +35,8 @@ static void TestLightSwitches( const char *map, bool academy, bool mp ) {
 						  SwitchKey( light, "\"style\" \"32\"" ) && SwitchKey( light, "\"switch_style\" \"12\"" ) &&
 						  SwitchKey( light, "\"style_off\" \"9\"" ) && SwitchKey( light, "\"spawnflags\" \"4\"" ) ) ),
 		"named light lost its switch styles, initial state or title gate" );
+	Check( SwitchKey( light, "\"function\" \"jk3::icarus_runner_" ) == ( academy && mp ),
+		   "Scripted Academy arena light lost its callback or leaked into another variant" );
 	Check( ( dynamic != NULL ) == !mp &&
 			   ( !dynamic ||
 				 ( SwitchKey( dynamic, "\"source_targetname\" \"movingLamp\"" ) &&
@@ -513,6 +515,18 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		}
 		settings.scriptRunners	   = receivers;
 		settings.scriptRunnerCount = 2;
+		if ( academy && mp ) {
+			for ( int i = 1; i < entities.Count( ); ++i ) {
+				const entityString_t *name = entities.Find( i, "targetname" );
+				if ( name && entities.Equal( *name, "hangarLamp" ) ) {
+					receivers[ 2 ].sourceEntity	 = i;
+					receivers[ 2 ].worldTarget	 = true;
+					receivers[ 2 ].relayCallback = true;
+					settings.scriptRunnerCount	 = 3;
+					break;
+				}
+			}
+		}
 		if ( academy && !mp ) {
 			receivers[ 2 ].sourceEntity		= panel - 2;
 			receivers[ 2 ].combatPoint		= true;
