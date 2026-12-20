@@ -589,6 +589,20 @@ int MaterialFixtures( ) {
 	Check( strstr( hairText, "twoSided\nforceShadows\nnoSelfShadow\n" ) != NULL &&
 			   strstr( hairText, "blend diffusemap\nalphaTest 0.5\n" ) != NULL,
 		   "two-sided hair lost shadow casting or native diffuse alpha testing" );
+	const unsigned char grating[]	  = "models/test/grating {\nsurfaceparm trans\nq3map_nolightmap\ncull twosided\n"
+										"{map grate blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse}\n"
+										"{map spec blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen lightingSpecular}\n}\n";
+	const char		   *grateImages[] = { "textures/test/grate.png", "textures/test/spec.jpg" };
+	materialFile_t		grateFile;
+	Check( foliageSource.Open( grating, sizeof( grating ) ) &&
+			   PlanMaterial( foliageSource, 0, materialSettings_t( ), foliagePlan, diagnostic ) &&
+			   WriteMaterial( foliageSource, foliagePlan, "textures/test/grate", grateImages, 2, grateFile,
+							  materialSettings_t( ), diagnostic ),
+		   "lit grate with a specular detail stage" );
+	grateFile.bytes.Append( 0 );
+	const char *grateText = reinterpret_cast<const char *>( grateFile.bytes.Ptr( ) );
+	Check( strstr( grateText, "blend diffusemap\nalphaTest 0.5\n" ) && strstr( grateText, "blend specularmap\n" ),
+		   "grate lost diffuse coverage or authored specular texture" );
 	materialFile_t cancelled;
 	Check( !WriteMaterial( source, plan, "textures/test/cancelled", images, 2, cancelled, settings, diagnostic ) &&
 			   diagnostic.error == MATERIAL_CANCELLED && cancelled.bytes.Num( ) == 0,

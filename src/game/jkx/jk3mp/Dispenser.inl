@@ -54,6 +54,52 @@ void jkxMultiplayerPlayer::UpdateDispenserSoundJK3MP( ) {
 	}
 }
 
+void jkxMultiplayerPlayer::TossAmmoJK3MP( ) {
+	const int now = gameLocal.time;
+	// TryUse allows an existing use pose to continue. ItemUse_UseDisp
+	// still requires a free weapon and hand before starting a new toss.
+	const bool busy = buttonHold.Active( predicted.life, now ) || repairHold.Active( predicted.life, now ) ||
+					  SaberBusy( ) || ( weapon && !weapon->IsReady( ) );
+	if ( !gameLocal.isServer || !gameLocal.world ||
+		 !jkx::TossReadyJK3MP( now, tossableItemDebounce, busy, predicted.hand != jkx::handExtend_t::None,
+							   hasAmmoDispenser ) ) {
+		return;
+	}
+	// Trace the standing hull horizontally from ps.origin even when
+	// crouched or looking up. The actual pack leaves from eye height.
+	const idVec3   feet = GetPhysics( )->GetOrigin( );
+	const idVec3   end	= feet + idAngles( 0, viewAngles.yaw, 0 ).ToForward( ) * 64;
+	const idBounds hull( idVec3( -15, -15, 0 ), idVec3( 15, 15, 64 ) );
+	trace_t		   trace;
+	const int	   mask = GetPhysics( )->GetClipMask( );
+	gameLocal.TraceBounds( this, trace, feet, feet, hull, mask, this );
+	if ( trace.fraction < 1 ) {
+		return;
+	}
+	gameLocal.TraceBounds( this, trace, feet, end, hull, mask, this );
+	if ( trace.fraction < 1 ) {
+		return;
+	}
+	const char	 *definition = gameLocal.world->spawnArgs.GetString( "def_ammo_all" );
+	const idDict *args		 = *definition ? gameLocal.FindEntityDefDict( definition, false ) : NULL;
+	if ( !args || idStr::Icmp( args->GetString( "spawnclass" ), "jkxAmmoSupply" ) ) {
+		return;
+	}
+	idVec3 velocity = viewAngles.ToForward( ) * 128;
+	velocity.z		= 16;
+	idDict launch;
+	launch.SetInt( "instance", GetInstance( ) );
+	launch.SetInt( "supplier", entityNumber );
+	launch.SetVector( "origin", CommandEyePosition( ) );
+	launch.SetVector( "supply_velocity", velocity );
+	if ( gameLocal.SpawnEntityDef( definition, &launch ) ) {
+		tossableItemDebounce = now + jkx::TOSS_DEBOUNCE_TIME;
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_AMMO_TOSS slot=%d time=%d next=%d\n", entityNumber, now, tossableItemDebounce );
+		}
+	}
+}
+
 bool jkxMultiplayerPlayer::UseDispenserOnJK3MP( jkxMultiplayerPlayer &target ) {
 	if ( &target == this || target.spectating || target.health <= 0 || !OnSameTeam( *this, target ) ) {
 		return false;

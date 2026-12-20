@@ -67,7 +67,8 @@ static void WriteSiegeSupport( mapWriter_t &out, const mapSettings_t &settings, 
 	for ( int i = 0; i < settings.volumeCues->Num( ); ++i ) {
 		const mapVolumeCue_t &cue = ( *settings.volumeCues )[ i ];
 		if ( !cue.sourceEntity &&
-			 ( !idStr::Icmp( cue.key, "snd_med_healed" ) || !idStr::Icmp( cue.key, "snd_med_supplied" ) ) ) {
+			 ( !idStr::Icmp( cue.key, "snd_med_healed" ) || !idStr::Icmp( cue.key, "snd_med_supplied" ) ||
+			   !idStr::Icmp( cue.key, "def_ammo_all" ) ) ) {
 			out.Text( "\"" );
 			out.Text( cue.key );
 			out.Text( "\" \"" );

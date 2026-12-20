@@ -130,6 +130,31 @@ static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t ki
 #include "Q3GhoulMedia.inl"
 #include "Q3FlybyTracks.inl"
 
+// Academy's dispenser comes from a loadout, so its dropped ammo_all
+// needs precached media even when the map has no authored ammo_all.
+static bool ExportAmmoSupply( const char *base, const char *stem, assetSet_t &assets, uint64_t held,
+							  idList<mapVolumeCue_t> &cues, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	const char		 *model = "models/items/battery.md3";
+	const idStr		  name	= idStr( outputNamespace.assets ) + "_" + stem + "_ammo_all";
+	const idStr		  root	= idStr( outputNamespace.assets ) + "/" + stem + "_ammo_all";
+	mapScriptRunner_t pose	= { };
+	for ( float &factor : pose.placedScale ) {
+		factor = 1;
+	}
+	const placedMd3Export_t placed = { pose, assets, held + PathMemory( owned ), work, output };
+	idStr					sounds;
+	if ( !ExportStaticMd3( base, model, NULL, &owned, NULL, &placed, true ) ||
+		 !TurretSound( assets, root, "sound/player/pickupenergy.wav", false, sounds, work, output, owned ) ) {
+		common->Warning( "jkxQ3Convert: missing Academy ammo_all pickup media" );
+		return false;
+	}
+	const idStr def = "entityDef " + name + "\n{\n\"inherit\" \"arena_ammo_all\"\n\"model\" \"" +
+					  StaticModelPath( model, idVec3( 1, 1, 1 ) ) + "\"\n\"snd_acquire\" \"sound/" + root + "\"\n}\n";
+	return PublishSceneMedia( "sound/" + root + ".sndshd", sounds.c_str( ), sounds.Length( ), output, owned ) &&
+		   PublishSceneMedia( "def/" + root + ".def", def.c_str( ), def.Length( ), output, owned ) &&
+		   RotorCue( cues, 0, "def_ammo_all", name );
+}
+
 static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
 								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues, campaignRunners_t &campaign,
 								uint64_t held, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
@@ -165,7 +190,9 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 			return false;
 		}
 	}
-	if ( ( chair && !ExportEmplaced( base, stem, false, multiplayer, assets, work, output, owned ) ) ||
+	if ( ( multiplayer && outputNamespace.academy &&
+		   !ExportAmmoSupply( base, stem, assets, held, volumeCues, work, output, owned ) ) ||
+		 ( chair && !ExportEmplaced( base, stem, false, multiplayer, assets, work, output, owned ) ) ||
 		 ( web && !ExportEmplaced( base, stem, true, multiplayer, assets, work, output, owned ) ) ) {
 		return false;
 	}

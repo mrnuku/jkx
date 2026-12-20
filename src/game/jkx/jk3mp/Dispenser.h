@@ -41,6 +41,26 @@ constexpr int SupplyAmountJK3MP( int current, int maximum, int amount ) {
 	return current < 0 || current >= maximum ? 0 : ( maximum - current < amount ? maximum - current : amount );
 }
 
+constexpr int TOSS_DEBOUNCE_TIME	  = 5000;
+constexpr int TOSSED_ITEM_STAY_PERIOD = 20000;
+
+constexpr bool TossReadyJK3MP( int now, int debounce, bool busy, bool hand, bool ammoDispenser ) {
+	return ammoDispenser && !busy && !hand && now >= debounce;
+}
+
+constexpr bool TouchSupplyJK3MP( bool owner, int age, float x, float y, float z ) {
+	// G_TouchTriggers searches 40 units plus the 8-unit pack and 1-unit
+	// link padding. This clips the -50 edge of BG_PlayerTouchesItem.
+	return ( !owner || age >= 1000 ) && x >= -49 && x <= 44 && y >= -36 && y <= 36 && z >= -36 && z <= 36;
+}
+
+constexpr int AmmoAllGainJK3MP( int slot, bool siege, bool doubled, bool owned, int reserve ) {
+	// Pickup_Ammo always grants the four basic pools. Only Siege also
+	// supplies explosives, and only for weapons the player already has.
+	const int amount = slot >= 9 ? ( siege && owned ? 2 : 0 ) : slot == 8 ? ( siege ? 5 : 2 ) : ( siege ? 100 : 50 );
+	return SupplyAmountJK3MP( reserve, ArenaAmmoLimit( slot, 300 ) * ( doubled ? 2 : 1 ), amount );
+}
+
 constexpr int DispenserLoopJK3MP( int now, int healedUntil, int suppliedUntil ) {
 	return now < healedUntil ? 1 : now < suppliedUntil ? 2 : 0;
 }

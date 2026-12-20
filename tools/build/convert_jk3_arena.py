@@ -159,6 +159,23 @@ def validate_starts(maps, stem):
     print(f"{stem}: validated {len(actual)} source start roles and positions")
 
 
+def ammo_supply_media(game, stem, text):
+    """Validate the scene-owned dispenser output, including its non-map mesh."""
+    name = f"jk3_{stem}_ammo_all"
+    if f'"def_ammo_all" "{name}"' not in text:
+        raise ValueError(f"Missing dispenser binding for {stem}")
+    root = f"jk3/{stem}_ammo_all"
+    declaration = f"def/{root}.def"
+    media = {declaration, f"sound/{root}.sndshd", f"sound/{root}.wav"}
+    for key in media:
+        require_file(game / key)
+    body = (game / declaration).read_text()
+    models = re.findall(r'"model" "(models/jk3/[\w./-]+\.lwo)"', body)
+    if len(models) != 1 or ".." in models[0].split("/") or f'"snd_acquire" "sound/{root}"' not in body:
+        raise ValueError(f"Invalid dispenser media for {stem}")
+    return media, models[0]
+
+
 def publish(stem):
     """Promote only validated native outputs and dependencies used by this arena."""
     game = PROFILE / "jkx"
@@ -188,6 +205,9 @@ def publish(stem):
     keys.update(p.relative_to(game).as_posix() for p in (game / "textures/jk3").glob(f"{stem}_*/**/*")
                 if p.is_file())
     meshes = set(re.findall(r'"model" "(models/jk3/[\w./-]+\.(?:lwo|md3))"', text))
+    supply, battery = ammo_supply_media(game, stem, text)
+    keys.update(supply)
+    meshes.add(battery)
     if any(".." in key.split("/") for key in meshes):
         raise ValueError("Invalid arena model path")
     keys.update(meshes)
