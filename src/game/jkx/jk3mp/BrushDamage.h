@@ -33,7 +33,7 @@ inline bool BrushDamageAllowed( const char *name, bool heavy ) {
 									"concussion_alt_damage", "repeater_alt_damage", "flechette_grenade_damage",
 									"thermal_direct",		 "thermal_damage",		"damage_arena_thermal",
 									"tripmine_damage",		 "detpack_damage",		"damage_moverCrush",
-									"damage_telefrag" };
+									"damage_telefrag",		 "damage_mover_crush",	"damage_target_telefrag" };
 	for ( const char *damage : allowed ) {
 		if ( !idStr::Icmp( name, damage ) ) {
 			return true;

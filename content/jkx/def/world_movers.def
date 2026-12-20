@@ -18,3 +18,9 @@ entityDef damage_rotating_touch {
 entityDef damage_rotating_splash {
 	"damage" "1"
 }
+
+entityDef arena_model {
+	"spawnclass" "jkxArenaModel"
+	"noclipmodel" "1"
+	"networkSync" "1"
+}

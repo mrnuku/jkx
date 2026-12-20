@@ -115,6 +115,24 @@ entityDef breakable {
 	"spawnclass" "idDamagable"
 }
 
+entityDef campaign_brush {
+	"spawnclass" "jkxBreakableBrush"
+	"breakable" "1"
+}
+
+entityDef breakable_model {
+	"spawnclass" "jkxBreakableModel"
+	"breakable" "1"
+}
+
+entityDef damage_breakable_model {
+	"damage" "1"
+	"radius" "1"
+	"scaleEntityDamage" "1"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
+}
+
 entityDef damage_bridge_crate {
 	"damage" "50"
 	"radius" "128"
