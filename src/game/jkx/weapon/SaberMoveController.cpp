@@ -985,6 +985,12 @@ struct saberTracePose_t {
 	}
 };
 
+static bool ArenaMaglock( const idEntity &victim ) {
+	// Academy's CheckSaberDamage accepts a depleted, still damageable
+	// object unless it disintegrated. maglock_die leaves the lock in place.
+	return gameLocal.GameVariant( ) == gameVariant_t::JK3MP && victim.IsType( jkxMaglock::Type );
+}
+
 bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTracePose_t &tracePose,
 						  const idVec3 &start, const idVec3 &end, float multiplier, bool extrapolate,
 						  const idVec3 &bladeAxis ) {
@@ -1074,7 +1080,8 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 		if ( victim == owner || victim == mount || victim->IsHidden( ) || !victim->fl.takedamage ) {
 			continue;
 		}
-		if ( victim->health <= 0 && !victim->IsType( jkxNPC::Type ) && !victim->IsType( idPlayer::Type ) ) {
+		if ( victim->health <= 0 && !victim->IsType( jkxNPC::Type ) && !victim->IsType( idPlayer::Type ) &&
+			 !ArenaMaglock( *victim ) ) {
 			continue;
 		}
 		// Outcast protects the player from an ally's accidental hit, but allows direct hits on allied NPCs.
@@ -1105,8 +1112,16 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 					const float fraction = entry / reach;
 					const bool	endsInside =
 						startsInside && physics->GetBounds( ).ContainsPoint( local + ( direction * inverse ) * reach );
-					const float amount =
-						SaberBoundsDamage( sweep.baseDamage * multiplier, reach, fraction, startsInside, endsInside );
+					float amount;
+					if ( sweep.sweptMP ) {
+						const int raw =
+							int( idMath::Ceil( SaberRayDamageJK3MP( sweep.baseDamage, length, fraction ) ) );
+						amount = InjuredSaberDamageJK3MP(
+							raw, static_cast<jkxMultiplayerPlayer *>( owner )->BrokenLimbsAtJK3( gameLocal.time ) );
+					} else {
+						amount = SaberBoundsDamage( sweep.baseDamage * multiplier, reach, fraction, startsInside,
+													endsInside );
+					}
 					AddSaberDamage( pass, *victim, amount, fraction, HitWeight( HL_NONE ), start + direction * entry,
 									direction, startsInside ? direction : -direction );
 				}
@@ -1398,7 +1413,7 @@ void PrepareDuelDamage( jkxMultiplayerPlayer &owner, const heldBlade_t &sweep, c
 		return;
 	}
 	idEntity *victim = first->entity.GetEntity( );
-	if ( !victim || !victim->fl.takedamage || victim->health <= 0 ) {
+	if ( !victim || !victim->fl.takedamage || ( victim->health <= 0 && !ArenaMaglock( *victim ) ) ) {
 		return;
 	}
 	const bool player = victim->IsType( idPlayer::Type );
@@ -1896,6 +1911,12 @@ static void PredictAttackBounce( jkxMultiplayerPlayer &player, const heldBlade_t
 	TraceSaberDamage( blade, pass );
 	const victimContact_t *first = FirstBodyContact( pass );
 	if ( first ) {
+		if ( first->entity.GetEntity( ) && ArenaMaglock( *first->entity.GetEntity( ) ) ) {
+			// A lock spends the same wound deadline as an unblocked player hit.
+			player.RecordSaberWound( saberContact_t::HIT, int( blade.baseDamage ), blade.style,
+									 pass.sampleRays == 1 ? first->fraction : 1.0f );
+			return;
+		}
 		if ( !first->entity.GetEntity( ) || !first->entity.GetEntity( )->IsType( jkxMultiplayerPlayer::Type ) ) {
 			return;
 		}

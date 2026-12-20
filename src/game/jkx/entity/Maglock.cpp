@@ -11,6 +11,16 @@ END_CLASS
 void jkxMaglock::Spawn( ) {
 	GetPhysics( )->SetContents( 0 );
 	fl.takedamage = false;
+	Hide( );
+	if ( gameLocal.isMultiplayer ) {
+		if ( GetGameTitle( ) != jkx::GAME_JK3 ) {
+			return;
+		}
+		fl.networkSync = true;
+		if ( gameLocal.isClient ) {
+			return;
+		}
+	}
 	// Give the doors and their trigger volumes time to link after map startup.
 	PostEventMS( &EV_MaglockLink, 400 );
 }
@@ -21,6 +31,36 @@ void jkxMaglock::Save( idSaveGame *savefile ) const {
 
 void jkxMaglock::Restore( idRestoreGame *savefile ) {
 	receiver.Restore( savefile );
+}
+
+void jkxMaglock::WriteToSnapshot( idBitMsgDelta &msg ) const {
+	msg.WriteBits( fl.takedamage, 1 );
+	msg.WriteBits( health > 0, 1 );
+	GetPhysics( )->WriteToSnapshot( msg );
+}
+
+void jkxMaglock::ReadFromSnapshot( const idBitMsgDelta &msg ) {
+	const bool linked = msg.ReadBits( 1 ) != 0;
+	const bool intact = msg.ReadBits( 1 ) != 0;
+	GetPhysics( )->ReadFromSnapshot( msg );
+	if ( msg.IsReadOverflowed( ) ) {
+		return;
+	}
+	if ( linked && ( !fl.takedamage || msg.HasChanged( ) ) ) {
+		// Static snapshots decode the transform without relinking the clip.
+		// Only the server traces against doors and changes their lock counts.
+		GetPhysics( )->SetOrigin( GetPhysics( )->GetOrigin( ) );
+		GetPhysics( )->SetContents( CONTENTS_CORPSE );
+		Show( );
+		UpdateVisuals( );
+	} else if ( !linked && fl.takedamage ) {
+		GetPhysics( )->SetContents( 0 );
+		Hide( );
+	}
+	fl.takedamage = linked;
+	// Thrown hilts require a live target even though held blades can
+	// still touch a defeated lock in Academy multiplayer.
+	health = linked && intact ? 10 : 0;
 }
 
 void jkxMaglock::Event_Link( ) {
@@ -61,21 +101,21 @@ void jkxMaglock::Event_Link( ) {
 	GetPhysics( )->SetContents( CONTENTS_CORPSE );
 	health		  = 10;
 	fl.takedamage = true;
+	Show( );
 }
 
 void jkxMaglock::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 						 float damageScale, int location ) {
-	if ( damageDefName && idStr::Icmpn( damageDefName, "damage_saber_", 13 ) == 0 ) {
+	if ( !gameLocal.isClient && damageDefName && idStr::Icmpn( damageDefName, "damage_saber_", 13 ) == 0 ) {
 		idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
 	}
 }
 
 void jkxMaglock::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
-	if ( !fl.takedamage ) {
+	if ( gameLocal.isClient || !fl.takedamage ) {
 		return;
 	}
 	fl.takedamage = false;
-	GetPhysics( )->SetContents( 0 );
 	idEntity *target = receiver.GetEntity( );
 	if ( target != NULL ) {
 		const bool	embedded = spawnArgs.GetBool( "embedded_trigger" );
@@ -86,19 +126,50 @@ void jkxMaglock::Killed( idEntity *inflictor, idEntity *attacker, int damage, co
 			target->SetInactive( false );
 		}
 	}
-	receiver = NULL;
+	idEntityPtr<idEntity> self( this );
 	const char *name = spawnArgs.GetString( "source_target" );
-	if ( name[ 0 ] != '\0' ) {
-		idEntityPtr<idEntity> self( this );
+	if ( name[ 0 ] || gameLocal.isMultiplayer ) {
 		ActivateNamedTargets( name, GetName( ), attacker );
 		if ( !self.GetEntity( ) ) {
 			return;
 		}
 	}
-	StartSound( "snd_break", SND_CHANNEL_ANY, 0, false, NULL );
+	if ( gameLocal.isMultiplayer ) {
+		// Academy MP never invokes WP_Explode. The linked lock survives,
+		// so another accepted saber hit can invoke maglock_die again.
+		fl.takedamage = true;
+		return;
+	}
+	Explode( );
+}
+
+void jkxMaglock::Explode( ) {
+	idEntityPtr<idEntity> self( this );
+	if ( spawnArgs.GetString( "snd_break" )[ 0 ] ) {
+		StartSound( "snd_break", SND_CHANNEL_ANY, 0, false, NULL );
+	}
 	if ( spawnArgs.GetString( "fx_break" )[ 0 ] ) {
 		gameLocal.PlayEffect( spawnArgs, "fx_break", GetPhysics( )->GetOrigin( ), GetPhysics( )->GetAxis( ) );
 	}
-	Hide( );
-	PostEventMS( &EV_Remove, 0 );
+	// A map lock has no projectile owner. WP_Explode credits the linked
+	// trigger or door and deliberately fires the targets a second time.
+	if ( spawnArgs.GetInt( "splashDamage" ) > 0 && spawnArgs.GetFloat( "splashRadius" ) > 0 ) {
+		idEntity *attacker = receiver.GetEntity( );
+		if ( !attacker ) {
+			attacker = this;
+		}
+		gameLocal.ExplosionDamage( *this, attacker, GetGameTitle( ) == jkx::GAME_JK2 ? attacker : NULL,
+								   "damage_breakable_model", GetPhysics( )->GetOrigin( ) );
+		if ( !self.GetEntity( ) ) {
+			return;
+		}
+	}
+	const char *name = spawnArgs.GetString( "source_target" );
+	if ( name[ 0 ] ) {
+		ActivateNamedTargets( name, GetName( ), receiver.GetEntity( ) ? receiver.GetEntity( ) : this );
+		if ( !self.GetEntity( ) ) {
+			return;
+		}
+	}
+	PostEventMS( &EV_Remove, 50 );
 }
