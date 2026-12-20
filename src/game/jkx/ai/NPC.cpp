@@ -449,6 +449,7 @@ void jkxNPC::SetNoClipOrder( bool enabled ) {
 		spawnArgs.Delete( "noClipPreviousMoveType" );
 		spawnArgs.Delete( "noClipGoal" );
 		physicsObj.SetOrigin( physicsObj.GetOrigin( ) + idVec3( 0, 0, 0.125f ) );
+		ClearPathAfterRelocation( );
 	}
 	physicsObj.SetLinearVelocity( vec3_origin );
 }

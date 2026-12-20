@@ -104,6 +104,7 @@ bool jkxStormtrooper::BobaPoint( bool sniper, bool respawn ) {
 	if ( respawn ) {
 		StopMove( MOVE_STATUS_DONE );
 		SetOrigin( goal );
+		ClearPathAfterRelocation( );
 		health = spawnArgs.GetInt( "health" );
 		spawnArgs.SetInt( "bobaCount", 1 + spawnArgs.GetInt( "bobaCount" ) );
 		spawnArgs.Delete( "bobaFlee" );

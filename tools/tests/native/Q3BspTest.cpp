@@ -8188,7 +8188,7 @@ static void TestSolidRetry( ) {
 	file.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
 	const char *first  = strstr( script, "owner.jkxTrySolid();" );
-	const char *wait   = first ? strstr( first, "sys.waitFrame(); if ( !owner )" ) : NULL;
+	const char *wait   = first ? strstr( first, "sys.wait( 0.1 ); if ( !owner )" ) : NULL;
 	Check( wait && strstr( wait, "owner.jkxRetrySolid();" ), "Solidification retry lost the delayed mask rule" );
 }
 
