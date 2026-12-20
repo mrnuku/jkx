@@ -1,15 +1,6 @@
 #pragma once
 
-enum scoreState_t {
-	SCORE_START,
-	SCORE_EXPLORE,
-	SCORE_ACTION,
-	SCORE_TRANSITION,
-	SCORE_SILENCE,
-	SCORE_OVERRIDE,
-	SCORE_DEATH,
-	SCORE_DEAD_SILENCE
-};
+#include "ScorePolicy.h"
 
 class jkxScore : public idEntity {
 public:
