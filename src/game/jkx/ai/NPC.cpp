@@ -4333,21 +4333,8 @@ bool jkxNPC::EquipBlaster( bool pistol ) {
 	return true;
 }
 
-static bool CanPickUpWeapons( const char *kind, bool academy ) {
-	// Touch_Item excludes these classes even for explicitly flagged pickups.
-	static const char *const excluded[] = { "atst",		"gonk", "mark1", "mark2",  "mouse",	 "probe",
-											"protocol", "r2d2", "r5d2",	 "seeker", "remote", "sentry" };
-	for ( const char *name : excluded ) {
-		if ( !idStr::Icmp( kind, name ) ) {
-			return false;
-		}
-	}
-	return !academy || ( idStr::Icmp( kind, "rancor" ) && idStr::Icmp( kind, "wampa" ) && idStr::Icmp( kind, "jawa" ) &&
-						 idStr::Icmp( kind, "ugnaught" ) );
-}
-
 bool jkxNPC::CanRecoverWeapon( ) const {
-	if ( AcademyBehavior( ) && !CanPickUpWeapons( spawnArgs.GetString( "npc_class" ), true ) ) {
+	if ( !jkx::CanPickUpWeapons( spawnArgs.GetString( "npc_class" ), AcademyBehavior( ) ) ) {
 		return false;
 	}
 	return health > 0 && !aifl.dead && spawnArgs.GetBool( "weapon_none" ) &&
@@ -4575,19 +4562,7 @@ static const char *NPCHoldableCounter( const idItem &pickup ) {
 			source = first->GetString( "source_classname" );
 		}
 	}
-	if ( item.GetBool( "inv_bacta" ) || !idStr::Icmp( source, "item_bacta" ) ) {
-		return "bacta_count";
-	}
-	if ( !idStr::Icmp( item.GetString( "inv_name" ), "#str_981128" ) || !idStr::Icmp( source, "item_la_goggles" ) ) {
-		return "goggles_count";
-	}
-	if ( item.GetBool( "inv_binoculars" ) || !idStr::Icmp( source, "item_binoculars" ) ) {
-		return "binoculars_count";
-	}
-	if ( item.GetBool( "inv_sentry" ) || !idStr::Icmp( source, "item_sentry_gun" ) ) {
-		return "sentry_count";
-	}
-	return !idStr::Icmp( source, "item_seeker" ) ? "seeker_count" : NULL;
+	return jkx::HoldableCounterSP( item, source );
 }
 
 static jkx::weapon_t NPCAmmoPickup( const idItem &item, bool &ammoOnly, int &quantity ) {
@@ -4632,8 +4607,7 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 	const bool academy = AcademyBehavior( );
 	const bool dropped = EligibleDrop( item ) && CanRecoverWeapon( );
 	const bool goal	   = move.goalEntity == &item;
-	if ( !jkx::TargetGiveNPCSP( GetGameTitle( ), flags, team == TEAM_MARINE, dropped, goal ) ||
-		 !CanPickUpWeapons( spawnArgs.GetString( "npc_class" ), academy ) ) {
+	if ( !jkx::TargetGiveNPCSP( GetGameTitle( ), flags, team == TEAM_MARINE, dropped, goal ) ) {
 		return false;
 	}
 	const int amount = item.spawnArgs.GetInt( "inv_health" );
@@ -4740,9 +4714,14 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 		}
 		jkx::SetNPCAmmo( spawnArgs, weapon, after );
 	}
+	if ( dropped && DebugActions( ) && *item.spawnArgs.GetString( "inv_weapon" ) ) {
+		gameLocal.Printf( "NPC_RECOVER_WEAPON actor=%s item=%s age=%d\n", GetName( ), item.GetName( ),
+						  gameLocal.time - item.spawnArgs.GetInt( "npcDropTime" ) );
+	}
 	if ( dropped && goal ) {
 		StopMove( MOVE_STATUS_DONE );
 		spawnArgs.Delete( "weaponPickupGoal" );
+		spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::STAND_AND_SHOOT ) );
 		if ( academy ) {
 			spawnArgs.SetInt( "flee", gameLocal.time - 1 );
 		}
@@ -4756,6 +4735,24 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 	return true;
 }
 
+// Touch_Item and Use_Target_Give share admission and grants. Only a
+// successful physical pickup removes the item from the world here.
+void jkx::TouchCampaignItemSP( idEntity &actor, idItem &item ) {
+	if ( !actor.IsType( jkxNPC::Type ) || item.pickedUp || !item.CanPickUp( ) ) {
+		return;
+	}
+	jkxNPC	 &npc	= static_cast<jkxNPC &>( actor );
+	const int flags = item.spawnArgs.GetInt( "spawnflags", item.spawnArgs.GetString( "source_spawnflags", "0" ) );
+	if ( !CanGiveItemSP( npc, item, flags ) ) {
+		return;
+	}
+	idEntityPtr<idItem> pickup( &item );
+	if ( npc.PickupTargetItem( item, flags ) && pickup.GetEntity( ) ) {
+		item.Hide( );
+		item.PostEventMS( &EV_Remove, 0 );
+	}
+}
+
 void jkxNPC::TouchDroppedWeapons( ) {
 	idClipModel *contacts[ MAX_GENTITIES ];
 	const int count = gameLocal.ClipModelsTouchingBounds( this, physicsObj.GetAbsBounds( ), CONTENTS_TRIGGER, contacts,
@@ -4766,26 +4763,16 @@ void jkxNPC::TouchDroppedWeapons( ) {
 			continue;
 		}
 		idItem	 &item		= *static_cast<idItem *>( entity );
-		const int droppedAt = item.spawnArgs.GetInt( "npcDropTime", "-1" );
 		const jkx::weapon_t weapon	  = RecoverableWeapon( item, AcademyBehavior( ) );
 		if ( weapon == jkx::weapon_t::WP_NONE || !physicsObj.ClipContents( contacts[ i ] ) ) {
 			continue;
 		}
 
-		if ( !EquipPickupWeapon( weapon ) ) {
-			continue;
+		idEntityPtr<idItem> pickup( &item );
+		jkx::TouchCampaignItemSP( *this, item );
+		if ( !pickup.GetEntity( ) || item.pickedUp ) {
+			return;
 		}
-		if ( DebugActions( ) ) {
-			gameLocal.Printf( "NPC_RECOVER_WEAPON actor=%s item=%s age=%d\n", GetName( ), item.GetName( ),
-							  gameLocal.time - droppedAt );
-		}
-		item.Hide( );
-		item.PostEventMS( &EV_Remove, 0 );
-		const char *target = item.spawnArgs.GetString( "source_target" );
-		if ( *target ) {
-			item.ActivateNamedTargets( target, item.GetName( ), this );
-		}
-		return;
 	}
 }
 

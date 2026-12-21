@@ -1,6 +1,15 @@
 #include "src/game/jkx/jk3mp/Dispenser.h"
 #include "src/game/jkx/mp/hud/LocalTimer.h"
 
+static_assert( jkx::PlayerTouchesItemMP( -49, -36, 36, false ) );
+static_assert( !jkx::PlayerTouchesItemMP( -50, 0, 0, false ) );
+static_assert( jkx::PlayerTouchesItemMP( -50, 36, -36, true ) );
+static_assert( !jkx::PlayerTouchesItemMP( -51, 0, 0, true ) );
+static_assert( jkx::PlayerTouchesItemMP( 44, 36, 36, false ) );
+static_assert( !jkx::PlayerTouchesItemMP( 45, 0, 0, true ) );
+static_assert( !jkx::PlayerTouchesItemMP( 0, -37, 0, false ) );
+static_assert( !jkx::PlayerTouchesItemMP( 0, 0, -37, true ) );
+
 static_assert( jkx::HasDispenserJK3MP( 1 << 8 ) );
 static_assert( jkx::HasDispenserJK3MP( 1 << 9 ) );
 static_assert( !jkx::HasDispenserJK3MP( ( 1 << 7 ) | ( 1 << 10 ) ) );

@@ -710,6 +710,25 @@ void idItem::InstanceLeave( void ) {
 	StopEffect( "fx_idle", true );
 }
 
+static idBounds CampaignItemBounds( const idItem &item ) {
+	const idDict &args	 = item.spawnArgs;
+	const char	 *source = args.GetString( "source_classname", args.GetString( "source_class" ) );
+	const idDict *data	 = jkx::FindItemSP( jkx::GameVariant( item.GetGameTitle( ), false ), source );
+	idBounds	  bounds;
+	if ( !data || !data->GetVector( "source_min", "0 0 0", bounds[ 0 ] ) ||
+		 !data->GetVector( "source_max", "0 0 0", bounds[ 1 ] ) ) {
+		// Standalone conversions can supply the hull without a campaign data bank.
+		args.GetVector( "mins", "-8 -8 -4", bounds[ 0 ] );
+		args.GetVector( "maxs", "8 8 16", bounds[ 1 ] );
+	}
+	if ( bounds[ 0 ] == vec3_origin && bounds[ 1 ] == vec3_origin ) {
+		// FinishSpawningItem defaults a completely unset box to ITEM_RADIUS.
+		bounds[ 0 ].Set( -15, -15, -2 );
+		bounds[ 1 ].Set( 15, 15, 15 );
+	}
+	return bounds;
+}
+
 /*
 ================
 idItem::Spawn
@@ -726,8 +745,7 @@ void idItem::Spawn( void ) {
 	// check for triggerbounds, which allows for non-square triggers (useful for, say, a CTF flag)
 	const bool looseItem = jkx::IsLooseCampaignItem( spawnArgs );
 	if ( looseItem ) {
-		spawnArgs.GetVector( "mins", "-8 -8 -4", bounds[ 0 ] );
-		spawnArgs.GetVector( "maxs", "8 8 16", bounds[ 1 ] );
+		bounds = CampaignItemBounds( *this );
 	} else if ( !launch && spawnArgs.GetVector( "triggerbounds", "16 16 16", vSize ) ) {
 		bounds.AddPoint(idVec3( vSize.x*0.5f,  vSize.y*0.5f, 0.0f));
 		bounds.AddPoint(idVec3(-vSize.x*0.5f, -vSize.y*0.5f, vSize.z));
@@ -1048,6 +1066,12 @@ idItem::Pickup
 ================
 */
 bool idItem::Pickup( idPlayer *player ) {
+	// Touch_Item rejects both hidden entities and visible placeholders.
+	// A second player's queued contact can outlive the trigger contents.
+	if ( gameLocal.isMultiplayer && ( pickedUp || IsHidden( ) ) &&
+		 ( spawnArgs.FindKey( "arena_item" ) || spawnArgs.FindKey( "tossSlot" ) ) ) {
+		return false;
+	}
 	if ( gameLocal.isMultiplayer && spawnArgs.GetInt( "givenToPlayer", "-1" ) == -1 &&
 		gameLocal.mpGame.GetGameState() != NULL && gameLocal.mpGame.GetGameState()->PickupsDisabled() ) {
 		return false;
@@ -1470,19 +1494,23 @@ idItem::Event_Touch
 ================
 */
 void idItem::Event_Touch( idEntity *other, trace_t *trace ) {
-// RAVEN BEGIN
-// jnewquist: Use accessor for static class type 
-	if ( !other->IsType( idPlayer::GetClassType() ) ) {
-// RAVEN END
+	if ( !canPickUp ) {
 		return;
 	}
-
-	if ( !canPickUp ) {
+	const bool campaign		 = gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
+	const bool droppedWeapon = spawnArgs.FindKey( "npcDropTime" ) != NULL;
+	// RAVEN BEGIN
+	// jnewquist: Use accessor for static class type
+	if ( !other->IsType( idPlayer::GetClassType() ) ) {
+// RAVEN END
+if ( campaign && ( droppedWeapon || jkx::IsLooseCampaignItem( spawnArgs ) ) ) {
+	jkx::TouchCampaignItemSP( *other, *this );
+}
 		return;
 	}
 
 	idPlayer &player = *static_cast<idPlayer *>( other );
-	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && spawnArgs.GetBool( "campaign_pickup" ) ) {
+	if ( campaign && ( droppedWeapon || spawnArgs.GetBool( "campaign_pickup" ) ) ) {
 		const int flags = spawnArgs.GetInt( "spawnflags", spawnArgs.GetString( "source_spawnflags", "0" ) );
 		if ( player.health <= 0 || !jkx::CanGiveItemSP( player, *this, flags ) ) {
 			return;
@@ -1563,6 +1591,37 @@ void idItem::Event_Trigger( idEntity *activator ) {
 	}
 }
 
+static bool PlaceCampaignItem( idItem &item ) {
+	idPhysics		  *body = item.GetPhysics( );
+	const idClipModel *hull = body->GetClipModel( );
+	const idMat3	  &axis = body->GetAxis( );
+	const int		   mask = MASK_SOLID | CONTENTS_PLAYERCLIP;
+	// WritePickupOrigin already lifted the authored position one unit off
+	// coplanar floors. Test only that start, before any swept contact.
+	idVec3 start = body->GetOrigin( );
+	if ( !( start.z >= MIN_WORLD_COORD && start.z <= MAX_WORLD_COORD ) ||
+		 gameLocal.Contents( &item, start, hull, axis, mask, &item ) ) {
+		gameLocal.Warning( "Removing campaign pickup '%s' in solid at %s", item.GetName( ), start.ToString( ) );
+		return false;
+	}
+	while ( start.z != jkx::ITEM_FLOOR_Z_SP ) {
+		idVec3 end = start;
+		end.z	   = jkx::ItemFloorStepSP( start.z, CM_MAX_TRACE_DIST - 1.0f );
+		trace_t trace;
+		gameLocal.Translation( &item, trace, start, end, hull, axis, mask, &item );
+		if ( trace.fraction < 1.0f ) {
+			start = trace.endpos;
+			break;
+		}
+		start = end;
+	}
+	item.SetOrigin( start );
+	body->PutToRest( );
+	// Q4 pushers use the ground contact list to carry their riders.
+	body->EvaluateContacts( );
+	return true;
+}
+
 /*
 ================
 idItem::Event_Respawn
@@ -1575,12 +1634,16 @@ void idItem::Event_Respawn( void ) {
 		if ( jkx::itemStageSP_t( spawnArgs.GetInt( "item_stage" ) ) != jkx::itemStageSP_t::FINISHING ) {
 			return;
 		}
-		spawnArgs.SetInt( "item_stage", int( jkx::itemStageSP_t::ACTIVE ) );
 		const int flags = spawnArgs.GetInt( "spawnflags", spawnArgs.GetString( "source_spawnflags", "0" ) );
-		if ( !( flags & 1 ) && !spawnArgs.GetBool( "nodrop" ) && !GetBindMaster( ) ) {
-			physicsObj.Activate( );
-			Event_DropToFloor( );
+		if ( jkx::ItemDropsSP( flags, spawnArgs.GetBool( "nodrop" ), GetBindMaster( ) != NULL ) ) {
+			if ( !PlaceCampaignItem( *this ) ) {
+				spawnArgs.Delete( "source_targetname" );
+				PostEventMS( &EV_Remove, 0 );
+				return;
+			}
+			UpdateTrigger( );
 		}
+		spawnArgs.SetInt( "item_stage", int( jkx::itemStageSP_t::ACTIVE ) );
 		canPickUp = jkx::ItemHasTriggerSP( flags ) && !spawnArgs.GetBool( "no_touch" );
 		if ( !( flags & 32 ) ) {
 			Show( );

@@ -35,4 +35,21 @@ constexpr bool ItemHasTriggerSP( int flags ) {
 	return !( flags & ( 8 | 32 ) );
 }
 
+constexpr bool ItemDropsSP( int flags, bool suspended, bool bound ) {
+	return !( flags & 1 ) && !suspended && !bound;
+}
+
+// Both campaign traces end at Raven's MIN_WORLD_COORD. Q4 uses a
+// different world size and limits the length of each swept hull trace.
+constexpr float ITEM_FLOOR_Z_SP = -65536.0f;
+
+constexpr float ItemFloorStepSP( float start, float limit ) {
+	if ( start > ITEM_FLOOR_Z_SP + limit ) {
+		return start - limit;
+	}
+	if ( start < ITEM_FLOOR_Z_SP - limit ) {
+		return start + limit;
+	}
+	return ITEM_FLOOR_Z_SP;
+}
 }

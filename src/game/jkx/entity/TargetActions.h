@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../GameVariant.h"
+#include "../sp/Inventory.h"
 
 namespace jkx {
 // Campaign ICARUS and Academy arena scripts bind each sequence to the
@@ -40,7 +41,7 @@ constexpr bool TargetGiveVisible( bool multiplayer, bool hidden, bool pickedUp )
 // through sentry separately. INV_GOODIE_KEY follows that range in both games.
 // A key still attached to its carrier belongs to NPC_Touch, not Touch_Item.
 constexpr bool CanTakeHoldableNPCSP( int count, bool goodie, bool carrier ) {
-	return !carrier && ( goodie || count < 5 );
+	return !carrier && ( goodie || HoldableRoomSP( count ) );
 }
 
 constexpr bool TargetGiveNPCSP( gameTitle_t title, int flags, bool playerTeam, bool droppedEligible, bool goal ) {
