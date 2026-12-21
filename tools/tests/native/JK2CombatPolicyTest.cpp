@@ -578,6 +578,11 @@ static_assert( jkx::ClientSoundChange( jkx::clientSound_t::FRY, jkx::clientSound
 #include "src/game/jkx/mp/TeamForce.h"
 #include "src/game/jkx/mp/Use.h"
 
+static_assert( jkx::UseWeaponReadyJK3MP( false, false, false, false ) );
+static_assert( !jkx::UseWeaponReadyJK3MP( false, true, false, false ) );
+static_assert( !jkx::UseWeaponReadyJK3MP( false, false, true, false ) );
+static_assert( !jkx::UseWeaponReadyJK3MP( false, false, false, true ) );
+static_assert( jkx::UseWeaponReadyJK3MP( true, true, false, false ) );
 static_assert( !jkx::UseReadyMP( 0, 0, true ) );
 static_assert( !jkx::UseReadyMP( 200, 200, true ) );
 static_assert( jkx::UseReadyMP( 201, 200, true ) );

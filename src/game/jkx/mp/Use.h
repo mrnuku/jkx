@@ -8,6 +8,12 @@ constexpr bool UseReadyMP( int now, int useDelay, bool held ) {
 	return held && useDelay < now;
 }
 
+// Raven TryUse checks weaponTime. BOTH_BUTTON_HOLD and BOTH_CONSOLE1
+// may continue through the timer they set themselves.
+constexpr bool UseWeaponReadyJK3MP( bool holding, bool attacking, bool changing, bool reloading ) {
+	return holding || ( !attacking && !changing && !reloading );
+}
+
 // TryUse and multi_trigger share the same upper-body timer. Only the
 // first press starts a new clip. Repeated presses can also extend CONSOLE1.
 constexpr int ButtonHoldTimeJK3MP( bool holding, int nominal ) {

@@ -181,10 +181,11 @@ void jkxWorldTarget::FireRelay( idEntity *activator, int flags ) {
 		return;
 	}
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.GetFloat( "wait" ) == -1 ) {
-		// A one-shot relay must survive as the script owner across waits.
-		if ( started ) {
-			spawnArgs.SetBool( "use_disabled", true );
-		} else {
+		// Raven's one-shot relay survives as the script owner across waits.
+		// Q4 services removal after player input, so retire the use callback
+		// now or a held button can reach it again on the removal frame.
+		spawnArgs.SetBool( "use_disabled", true );
+		if ( !started ) {
 			PostEventMS( &EV_Remove, jkx::TARGET_FRAME_TIME );
 		}
 	}

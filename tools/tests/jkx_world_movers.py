@@ -6,6 +6,8 @@ import re
 import struct
 import sys
 
+from jkx_world_log import sample_section
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
@@ -99,7 +101,7 @@ def sample(prefix, label):
 
 def read_sample(log, prefix, label):
     tag = f"MOVER_{prefix}{label}"
-    section = log.partition("BEGIN_" + tag + "\n")[2].partition("END_" + tag + "\n")[0]
+    section = sample_section(log, tag)
     vectors = [tuple(map(float, match)) for match in
                re.findall(r"^([-\d.]+) ([-\d.]+) ([-\d.]+)$", section, re.M)]
     if len(vectors) != 5:

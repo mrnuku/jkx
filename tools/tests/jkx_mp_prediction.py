@@ -191,9 +191,9 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
         # Both native spawns face a repeatable, solid func_usable. The
         # 50 ms rearm completes before the next 112 ms server attempt.
         result += ('{\n"classname" "world_usable"\n"name" "use_panel"\n"model" "use_panel"\n'
-                   '"origin" "0 0 0"\n"source_classname" "func_usable"\n"source_spawnflags" "72"\n'
+                   f'"origin" "{x:g} {y:g} {z:g}"\n"source_classname" "func_usable"\n"source_spawnflags" "72"\n'
                    '"source_target" "panel_use"\n'
-                   '"solid" "1"\n"wait" "0.05"\n' + practice_wall(y - 30, x, z, 1, transpose=True) + '}\n')
+                   '"solid" "1"\n"wait" "0.05"\n' + practice_wall(-30, 0, 0, 1, transpose=True) + '}\n')
         # Source order matters. Each use attempts a grant before releasing the
         # named pickup. Only Academy consumes a wait=-1 MP relay after one use.
         result += ('{\n"classname" "world_target"\n"name" "panel_give"\n"source_classname" "target_give"\n'
