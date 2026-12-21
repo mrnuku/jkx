@@ -13,6 +13,10 @@ bool jkxGalakMech::ShieldActive( ) const {
 	return health > 0 && shield.armor > 0;
 }
 
+bool jkxGalakMech::PickupArmor( int quantity ) {
+	return shield.PickupArmor( spawnArgs.GetInt( "health" ), quantity );
+}
+
 void jkxGalakMech::Spawn( ) {
 	if ( !cinematic ) {
 		shield.Raise( );

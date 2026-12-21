@@ -4584,3 +4584,11 @@ Raven 85f5846 g_combat.c:1777,1897, g_missile.c:565, g_object.c:167–268 and g_
 [LaunchJK2MP](../../src/game/jkx/entity/SeveredLimb.cpp "jkxSeveredLimb::LaunchJK2MP") creates one non-networked server entity for an accepted Outcast MP sever. Its own arena and pause-adjusted deadlines survive respawn of the actor. [LimbThinkJK2MP](../../src/game/jkx/entity/SeveredLimb.cpp "jkxSeveredLimb::LimbThinkJK2MP") applies ObjectContactMP from the second impact point only. The client can calculate contact but has no damage callback. Academy MP uses separate ex-physics. Neither campaign enters this branch.
 
 SaberSweepTest and JK2CombatPolicyTest passed, including residual contact fractions, material boundaries and water. W9 needs a damageable solid under a stopped part with client display off and on, plus pause and transfer checks. Late join still needs in-flight state beyond the original sever event.
+
+### W8 Galak armor grants
+
+Both SP Touch_Item paths admit Galak under their normal NPC gates. Pickup_Armor caps STAT_ARMOR at maximum health. The converted Outcast mech has 1,000 health and its generator restores only 500. UseTargetGive now credits the actual shield, including while exposed. Only NPC_BSGM_Default's timed recharge checks room to expand the hull. A pickup neither repairs a broken generator nor resets an existing deadline. Academy's equivalent grant applies to the actual mech class. This does not establish a separate Academy mech profile. Arena grants have a separate caller.
+
+CheckGalakSaberDamage covers clipping, full rejection, depletion during pending recharge and a broken generator. W9 still needs an eligible target grant followed by save and restore while exposed. The focused policy executable passed. Live restoration remains pending.
+
+Remaining target_give dependency for the inventory owner. NPCAmmoPickup and EquipPickupWeapon currently handle gun and ammunition grants. Outcast Pickup_Weapon initializes blade data on first ownership and equips an unarmed NPC. Academy BG_CanItemBeGrabbed accepts another saber and Touch_Item still rejects it during the pickup delay. Check an armed recipient, an unarmed one and a repeated named hilt grant against the actual saber controller and attachment, including rejection before any targets fire. Keep the suspended cinematic display separate.
