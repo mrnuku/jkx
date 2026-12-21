@@ -1,0 +1,213 @@
+#include "src/tools/q3converter/Q3SubmapEntities.h"
+#include "src/tools/q3converter/Q3SubmapGeometry.h"
+
+// The standalone test's idStr only implements formatting short map keys.
+struct submapTextFixture_t {
+	char data[ 4096 ] = { };
+	int	 used		  = 0;
+
+	int Length( ) const {
+		return used;
+	}
+
+	void Append( const char *text, int count ) {
+		if ( count < 0 || count >= int( sizeof( data ) ) - used ) {
+			Check( false, "submap entity fixture overflow" );
+			return;
+		}
+		memcpy( data + used, text, count );
+		used += count;
+		data[ used ] = '\0';
+	}
+};
+
+// Each BSP has a world and an inline model. A second insertion must move
+// the first instance's inline ranges without changing its '*n' identity.
+static idList<unsigned char> SubmapBytes( const char *text, bool child ) {
+	fixture_t fixture;
+	const int length = int( strlen( text ) ) + 1;
+	memcpy( fixture.Allocate( LUMP_ENTITIES, length ), text, length );
+	if ( child ) {
+		memcpy( fixture.lumps[ LUMP_SHADERS ].Ptr( ), "textures/test/ship", sizeof( "textures/test/ship" ) );
+	}
+	unsigned char *models	= fixture.Allocate( LUMP_MODELS, 2 * 40 );
+	unsigned char *brushes	= fixture.Allocate( LUMP_BRUSHES, 2 * 12 );
+	unsigned char *sides	= fixture.Allocate( LUMP_BRUSH_SIDES, 12 * 12 );
+	unsigned char *planes	= fixture.Allocate( LUMP_PLANES, 12 * 16 );
+	unsigned char *vertices = fixture.Allocate( LUMP_VERTICES, 6 * 80 );
+	unsigned char *indices	= fixture.Allocate( LUMP_INDICES, 6 * 4 );
+	unsigned char *surfaces = fixture.Allocate( LUMP_SURFACES, 2 * 148 );
+	for ( int i = 0; i < 2; ++i ) {
+		unsigned char *model = models + 40 * i;
+		for ( int axis = 0; axis < 3; ++axis ) {
+			PutFloat( model + axis * 4, -8.0f );
+			PutFloat( model + 12 + axis * 4, 8.0f );
+		}
+		PutInt( model + 24, i );
+		PutInt( model + 28, 1 );
+		PutInt( model + 32, i );
+		PutInt( model + 36, 1 );
+		PutInt( brushes + 12 * i, i * 6 );
+		PutInt( brushes + 12 * i + 4, 6 );
+		for ( int j = 0; j < 6; ++j ) {
+			const int side = i * 6 + j;
+			PutFloat( planes + side * 16 + ( j / 2 ) * 4, j % 2 ? 1.0f : -1.0f );
+			PutFloat( planes + side * 16 + 12, 8.0f );
+			// A compiler can reuse the same plane for world and inline brushes.
+			// The importer must rotate only the world reference.
+			PutInt( sides + side * 12, child ? j : side );
+			PutInt( sides + side * 12 + 8, i );
+		}
+		unsigned char *surface = surfaces + 148 * i;
+		PutInt( surface + 4, -1 );
+		PutInt( surface + 8, MST_PLANAR );
+		PutInt( surface + 12, i * 3 );
+		PutInt( surface + 16, 3 );
+		PutInt( surface + 20, i * 3 );
+		PutInt( surface + 24, 3 );
+		for ( int j = 0; j < 4; ++j ) {
+			PutInt( surface + 36 + j * 4, -1 );
+		}
+		for ( int j = 0; j < 3; ++j ) {
+			unsigned char *vertex = vertices + ( 3 * i + j ) * 80;
+			PutFloat( vertex, 2.0f + i );
+			PutFloat( vertex + 4, j == 1 ? 2.0f : 1.0f );
+			PutFloat( vertex + 8, j == 2 ? 2.0f : 1.0f );
+			PutFloat( vertex + 52, 1.0f );
+			PutInt( indices + ( 3 * i + j ) * 4, j );
+		}
+	}
+	return fixture.Build( );
+}
+
+static bool SubmapValue( const entityView_t &entities, int i, const char *key, const char *value ) {
+	const entityString_t *field = entities.Find( i, key );
+	return field && entities.Equal( *field, value );
+}
+
+static bool SubmapVector( const entityView_t &entities, int i, const char *key, float x, float y, float z ) {
+	float p[ 3 ];
+	bool  found = false;
+	return entities.Vector( i, key, p, found ) && found && p[ 0 ] == x && p[ 1 ] == y && p[ 2 ] == z;
+}
+
+static bool SubmapPiece( const bspView_t &view, int modelNumber, int piece, bool child, float x, float y, float z,
+						 float nx, float ny, float distance ) {
+	bspModel_t	   model;
+	bspSurface_t   surface;
+	bspShader_t	   shader;
+	bspVertex_t	   vertex;
+	bspBrush_t	   brush;
+	bspBrushSide_t side;
+	bspPlane_t	   plane;
+	int			   index;
+	return view.ReadModel( modelNumber, model ) && piece < model.surfaceCount && piece < model.brushCount &&
+		   view.ReadSurface( model.firstSurface + piece, surface ) && view.ReadVertex( surface.firstVertex, vertex ) &&
+		   view.ReadIndex( surface.firstIndex + 2, index ) && index == 2 && view.ReadShader( surface.shader, shader ) &&
+		   !strcmp( shader.name, child ? "textures/test/ship" : "textures/test/lamp" ) &&
+		   view.ReadBrush( model.firstBrush + piece, brush ) && brush.shader == surface.shader &&
+		   view.ReadBrushSide( brush.firstSide + 1, side ) && side.shader == surface.shader &&
+		   side.surface == model.firstSurface + piece && view.ReadPlane( side.plane, plane ) &&
+		   fabsf( vertex.xyz[ 0 ] - x ) < .001f && fabsf( vertex.xyz[ 1 ] - y ) < .001f &&
+		   fabsf( vertex.xyz[ 2 ] - z ) < .001f && fabsf( vertex.normal[ 0 ] - nx ) < .001f &&
+		   fabsf( vertex.normal[ 1 ] - ny ) < .001f && fabsf( plane.normal[ 0 ] - nx ) < .001f &&
+		   fabsf( plane.normal[ 1 ] - ny ) < .001f && fabsf( plane.distance - distance ) < .001f;
+}
+
+static void TestSubmaps( ) {
+	const char parentText[] = "{\"classname\" \"worldspawn\"}\n{\"classname\" \"func_static\" \"model\" \"*1\"}\n";
+	const char childText[] =
+		"{\"classname\" \"worldspawn\" \"message\" \"child\"}\n"
+		"{\"classname\" \"func_static\" \"model\" \"*1\" \"origin\" \"10 2 3\" \"angles\" \"0 300 0\" "
+		"\"targetname\" \"door\" \"direction\" \"0 5 0\" \"spawnflags\" \"512\"}\n"
+		"{\"classname\" \"target_relay\" \"target\" \"door\" \"target2\" \"shared\" \"angle\" \"20\" "
+		"\"killtarget\" \"door\" \"brushparent\" \"door\" \"brushchild\" \"door\" \"enemy\" \"door\" \"ICARUSname\" "
+		"\"door\"}\n";
+	const idList<unsigned char> parentBytes = SubmapBytes( parentText, false );
+	const idList<unsigned char> childBytes	= SubmapBytes( childText, true );
+	bspView_t					parent;
+	bspView_t					child;
+	entityView_t				children;
+	if ( !parent.Open( parentBytes.Ptr( ), parentBytes.Num( ) ) ||
+		 !child.Open( childBytes.Ptr( ), childBytes.Num( ) ) || !children.Open( child ) ) {
+		Check( false, "invalid source BSP for submap fixture" );
+		return;
+	}
+	const float			first[]	 = { 30, 40, 50 };
+	const float			second[] = { 60, 70, -20 };
+	submapTextFixture_t rejected;
+	Check( !AppendSubmapEntities( children, first, 90, false, 1, "", 2, rejected, 1 ),
+		   "submap accepted out-of-range inline model" );
+	const idList<unsigned char> recursive =
+		SubmapBytes( "{\"classname\" \"worldspawn\"}\n{\"classname\" \"misc_bsp\" \"bspmodel\" \"nested\"}\n", true );
+	bspView_t			nested;
+	entityView_t		nestedEntities;
+	submapTextFixture_t nestedOutput;
+	Check( nested.Open( recursive.Ptr( ), recursive.Num( ) ) && nestedEntities.Open( nested ) &&
+			   !AppendSubmapEntities( nestedEntities, first, 0, true, 1, "", 2, nestedOutput, 2 ),
+		   "nested submap silently omitted" );
+	const idList<unsigned char> filtered =
+		SubmapBytes( "{\"classname\" \"worldspawn\"}\n{\"classname\" \"target_relay\" \"notsingle\" \"1\"}\n", true );
+	bspView_t			filterMap;
+	entityView_t		filterEntities;
+	submapTextFixture_t filteredOutput;
+	Check( filterMap.Open( filtered.Ptr( ), filtered.Num( ) ) && filterEntities.Open( filterMap ) &&
+			   AppendSubmapEntities( filterEntities, first, 0, false, 1, "", 2, filteredOutput, 2 ) &&
+			   !filteredOutput.Length( ) &&
+			   AppendSubmapEntities( filterEntities, first, 0, true, 1, "", 2, filteredOutput, 2 ) &&
+			   filteredOutput.Length( ) > 0,
+		   "submap notsingle applied outside campaign" );
+	const bool modes[] = { false, true };
+	for ( const bool arena : modes ) {
+		submapTextFixture_t text;
+		text.Append( parentText, sizeof( parentText ) - 1 );
+		const bspSettings_t	  limits;
+		idList<unsigned char> bytes;
+		idList<unsigned char> repeated;
+		bspView_t			  once;
+		bspView_t			  merged;
+		entityView_t		  entities;
+		if ( !AppendSubmapEntities( children, first, 90, arena, 1, "red", 2, text, 2 ) ||
+			 !MergeSubmapGeometry( parent, child, first, 90, text.data, text.Length( ) + 1, bytes, limits ) ||
+			 !once.Open( bytes.Ptr( ), bytes.Num( ) ) ||
+			 !AppendSubmapEntities( children, second, 180, arena, 2, "blue", 3, text, 2 ) ||
+			 !MergeSubmapGeometry( once, child, second, 180, text.data, text.Length( ) + 1, repeated, limits ) ||
+			 !merged.Open( repeated.Ptr( ), repeated.Num( ) ) || !entities.Open( merged ) ) {
+			Check( false, "repeated submap import failed" );
+			continue;
+		}
+		Check( merged.RecordCount( LUMP_MODELS ) == 4 && entities.Count( ) == 6 && !entities.Find( 0, "message" ) &&
+				   SubmapValue( entities, 1, "model", "*1" ) && SubmapValue( entities, 2, "model", "*2" ) &&
+				   SubmapValue( entities, 4, "model", "*3" ) && SubmapValue( entities, 4, "spawnflags", "512" ),
+			   "submap model numbering or world isolation" );
+		Check( SubmapPiece( merged, 0, 0, false, 2, 1, 1, 1, 0, 8 ) &&
+				   SubmapPiece( merged, 0, 1, true, 29, 42, 51, 0, 1, 48 ) &&
+				   SubmapPiece( merged, 0, 2, true, 58, 69, -19, -1, 0, -52 ),
+			   "submap world transforms and references" );
+		Check( SubmapPiece( merged, 1, 0, false, 3, 1, 1, 1, 0, 8 ) &&
+				   SubmapPiece( merged, 2, 0, true, 3, 1, 1, 1, 0, 8 ) &&
+				   SubmapPiece( merged, 3, 0, true, 3, 1, 1, 1, 0, 8 ),
+			   "submap inline model geometry was transformed twice" );
+		Check( SubmapVector( entities, 2, "origin", arena ? 28 : 40, arena ? 50 : 42, 53 ) &&
+				   SubmapVector( entities, 4, "origin", arena ? 50 : 70, arena ? 68 : 72, -17 ) &&
+				   SubmapVector( entities, 2, "angles", 0, arena ? 30 : 390, 0 ) &&
+				   SubmapVector( entities, 2, "direction", 0, arena ? 95 : 5, 0 ) &&
+				   SubmapValue( entities, 3, "angle", "110" ),
+			   "submap SP offsets versus arena yaw adjustment" );
+		Check( SubmapValue( entities, 2, "targetname", arena ? "1-door" : "door" ) &&
+				   SubmapValue( entities, 4, "targetname", arena ? "2-door" : "door" ) &&
+				   SubmapValue( entities, 3, "target2", "shared" ),
+			   "submap target namespace" );
+		const char *const aliases[] = { "target", "killtarget", "brushparent", "brushchild", "enemy", "ICARUSname" };
+		for ( const char *key : aliases ) {
+			Check( SubmapValue( entities, 3, key, arena ? "1-door" : "door" ) &&
+					   SubmapValue( entities, 5, key, arena ? "2-door" : "door" ),
+				   "submap reference crossed instances" );
+		}
+		Check( arena ? SubmapValue( entities, 2, "BSPInstanceID", "1-" ) &&
+						   SubmapValue( entities, 3, "jkx_submap_team", "red" ) &&
+						   SubmapValue( entities, 5, "jkx_submap_team", "blue" )
+					 : !entities.Find( 2, "BSPInstanceID" ) && !entities.Find( 3, "jkx_submap_team" ),
+			   "submap leaked arena identity or team filter" );
+	}
+}
