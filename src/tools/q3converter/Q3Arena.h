@@ -7,6 +7,7 @@ struct siegeClass_t {
 	int	  index	  = -1;
 	int	  weapons = 0;
 	idStr name;
+	char  forcePowers[ 19 ] = "000000000000000000";
 	int	  maxHealth	   = 100;
 	int	  startHealth  = 100;
 	int	  maxArmor	   = 0;

@@ -63,7 +63,6 @@
 #include "../jk2mp/ForcePowers.h"
 #include "../jk2mp/SeekerDrone.h"
 #include "../jk2mp/PortableShield.h"
-#include "../jk2mp/ai/BotPersonality.h"
 #include "../jk2mp/SaberAttack.h"
 #include "../jk3mp/SaberAttack.h"
 #include "../weapon/ArsenalPickupPolicy.h"
@@ -158,9 +157,10 @@ static idCVar d_rejectFirstInput(
 
 #include "Character.inl"
 #include "../jk3mp/Telepathy.h"
+#include "../jk3mp/SiegeLoadout.inl"
+#include "ForceLoadout.inl"
 #include "../jk3mp/ForceLoadout.inl"
 #include "../jk3mp/SaberLoadout.inl"
-#include "../jk3mp/SiegeLoadout.inl"
 #include "../jk3mp/SiegeAmmo.h"
 
 // Q4 already transmits the blaster and rocket inventory slots.
@@ -600,18 +600,6 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	classicSelector.itemEndTime = 0;
 	ClearTimedPowerupsMP( );
 	prePower				 = 0;
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-		InitForcePowersJK3( *this );
-		predicted.style.saberAnimLevel = jkx::SpawnSabersJK3MP( *this, saberLevel );
-	} else if ( gameLocal.isServer && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
-		// WP_InitForcePowers reads the same alignment field in Outcast.
-		// Its existing rank and weapon settings remain independent.
-		const bool	aligned = gameLocal.IsTeamGame( ) && gameLocal.serverInfo.GetBool( "g_forceBasedTeams" );
-		const int	side	= !aligned ? 0 : ( team == TEAM_MARINE ? 2 : team == TEAM_STROGG ? 1 : 0 );
-		const char *request = GetUserInfo( )->GetString( "forcepowers", defaultForcePowers );
-		spawnArgs.SetInt( "force_side",
-						  jkx::LegalizedForcePowers( request, 7, false, side, gameLocal.IsTeamGame( ), 0 ).side );
-	}
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
 	const bool				 academy = variant == jkx::gameVariant_t::JK3MP;
 	const bool				 duel	 = gameLocal.gameType == GAME_DUEL;
@@ -636,6 +624,12 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		spawnArgs.SetInt( "ammo_emplaced", 0 );
 	}
 	const jkx::siegeLoadout_t siege = arena && academy ? jkx::SiegeLoadoutJK3MP( *this ) : jkx::siegeLoadout_t( );
+	if ( academy ) {
+		InitForcePowersMP( *this, true );
+		predicted.style.saberAnimLevel = jkx::SpawnSabersJK3MP( *this, saberLevel );
+	} else if ( variant == jkx::gameVariant_t::JK2MP && !predictionArsenal ) {
+		InitForcePowersMP( *this, false );
+	}
 	if ( siege.slot ) {
 		const int					mask   = siege.map->GetInt( siege.key + "holdables" );
 		const jkx::siegeHoldables_t grants = jkx::SiegeHoldables( mask );
@@ -653,9 +647,6 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		hasHealthDispenser = grants.healthDispenser;
 	}
 	if ( arenaLoadout ) {
-		if ( variant == jkx::gameVariant_t::JK2MP ) {
-			jkxBotPersonality::ApplyForceRanks( *this );
-		}
 		const bool saber = ForceRank( "saber_offense" ) != 0;
 		const int  melee = saber ? 2 : 12;
 		const bool bryar = jkx::StartWithBryar( variant, ArenaWeaponMask( ) );
@@ -1553,10 +1544,16 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 			spawnArgs.SetInt( "maxhealth", inventory.maxHealth );
 			replicatedDuelTeam = static_cast<jkx::duelTeam_t>( msg.ReadBits( 2 ) );
 		}
-		ReadForceLoadoutJK3( spawnArgs, msg );
+		ReadForceLoadoutJK3( *this, msg );
 		jkx::ReadSabersJK3MP( *this, msg );
 	}
 	predicted.Read( msg );
+	// Outcast has no rank payload. Sample replicated inputs once per life
+	// before replay so a userinfo edit cannot change a living player's kit.
+	if ( life != predicted.life && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.world &&
+		 !gameLocal.world->spawnArgs.GetBool( "predictionArsenal" ) ) {
+		InitForcePowersMP( *this, false );
+	}
 	RestoreEquipmentMP( );
 	if ( life != predicted.life ) {
 		// A snapshot can skip the entire death between two living players.
@@ -1588,10 +1585,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		ClearBodyShot( spawnArgs );
 		weaponLanding = { };
 	}
-	if ( d_predictionLog.GetBool( ) && life != predicted.life &&
-		 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+	if ( d_predictionLog.GetBool( ) && life != predicted.life ) {
 		idStr levels;
-		for ( const char *key : forceKeysJK3 ) {
+		for ( const char *key : forceKeysMP ) {
 			levels += char( '0' + spawnArgs.GetInt( key ) );
 		}
 		gameLocal.Printf( "JKX_LOADOUT_ACK slot=%d side=%d powers=%s\n", entityNumber, spawnArgs.GetInt( "force_side" ),

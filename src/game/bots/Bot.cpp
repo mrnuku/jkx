@@ -1280,6 +1280,12 @@ void rvBot::FillUserInfo( idDict &info ) {
 	info.Set( "ui_name", name.c_str() );
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		jkxBot::FillUserInfoJK3( name, info );
+	} else if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		// The profile requests ranks before the ordinary player budget check.
+		const idDict *profile = jkxBot::FindProfile( name );
+		if ( profile ) {
+			info.Set( "forcepowers", profile->GetString( "forceinfo" ) );
+		}
 	}
 	info.SetBool( "ui_autoJoin", true );
 	info.SetBool( "ui_joined", true );

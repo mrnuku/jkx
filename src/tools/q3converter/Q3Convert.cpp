@@ -13011,6 +13011,12 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 			decl += va( "\"siege%d_classCount\" \"%d\"\n", i + 1, side.classCount );
 			for ( int slot = 0; slot < side.classCount; ++slot ) {
 				const siegeClass_t &profile = side.classes[ slot ];
+				// Siege profiles accept ranks through five. Only the ordinary
+				// two-bit player levels can be represented in arena snapshots.
+				if ( strpbrk( profile.forcePowers, "45" ) ) {
+					common->Warning( "jkxQ3Convert: unsupported Force rank in Siege class %s", profile.name.c_str( ) );
+					return false;
+				}
 				const idStr			key		= va( "siege%d_class%d_", i + 1, slot + 1 );
 				decl += va( "\"%sname\" \"%s\"\n", key.c_str( ), profile.name.c_str( ) );
 				decl += va( "\"%smaxHealth\" \"%d\"\n", key.c_str( ), profile.maxHealth );
@@ -13019,6 +13025,7 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 				decl += va( "\"%sstartArmor\" \"%d\"\n", key.c_str( ), profile.startArmor );
 				decl += va( "\"%sindex\" \"%d\"\n", key.c_str( ), profile.index );
 				decl += va( "\"%sweapons\" \"%d\"\n", key.c_str( ), profile.weapons );
+				decl += va( "\"%sforcepowers\" \"%s\"\n", key.c_str( ), profile.forcePowers );
 				decl += va( "\"%sholdables\" \"%d\"\n", key.c_str( ), profile.holdables );
 				decl += va( "\"%sextraAmmo\" \"%d\"\n", key.c_str( ), int( profile.extraAmmo ) );
 				decl += va( "\"%ssingleRocket\" \"%d\"\n", key.c_str( ), int( profile.singleRocket ) );

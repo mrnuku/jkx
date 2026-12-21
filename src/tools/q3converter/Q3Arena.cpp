@@ -167,6 +167,39 @@ static void SiegeFlags( const char *value, siegeField_t field, siegeClass_t &ent
 	}
 }
 
+// BG_SiegeTranslateForcePowers uses FPTable order directly. Unlike the
+// userinfo budget, a class can name both sides and omit levitation entirely.
+static void SiegeForcePowers( const char *value, siegeClass_t &entry ) {
+	const char *const names[] = { "FP_HEAL",		  "FP_LEVITATION",	  "FP_SPEED",	   "FP_PUSH",  "FP_PULL",
+								  "FP_TELEPATHY",	  "FP_GRIP",		  "FP_LIGHTNING",  "FP_RAGE",  "FP_PROTECT",
+								  "FP_ABSORB",		  "FP_TEAM_HEAL",	  "FP_TEAM_FORCE", "FP_DRAIN", "FP_SEE",
+								  "FP_SABER_OFFENSE", "FP_SABER_DEFENSE", "FP_SABERTHROW" };
+	static_assert( sizeof( names ) / sizeof( names[ 0 ] ) == sizeof( entry.forcePowers ) - 1 );
+	const bool all = !idStr::Icmp( value, "FP_ALL" );
+	memset( entry.forcePowers, all ? '3' : '0', sizeof( entry.forcePowers ) - 1 );
+	if ( all ) {
+		return;
+	}
+	while ( *value ) {
+		value += strspn( value, " |" );
+		const int length = int( strcspn( value, " |" ) );
+		if ( !length ) {
+			break;
+		}
+		const int	split = int( strcspn( value, " |," ) );
+		const idStr token( value, 0, split );
+		const char *name  = !token.Icmp( "FP_JUMP" ) ? "FP_LEVITATION" : token.c_str( );
+		const long	level = split < length ? strtol( value + split + 1, NULL, 10 ) : 3;
+		for ( int i = 0; i < int( sizeof( names ) / sizeof( names[ 0 ] ) ); ++i ) {
+			if ( !idStr::Icmp( name, names[ i ] ) ) {
+				entry.forcePowers[ i ] = char( '0' + ( level < 0 ? 0 : level > 5 ? 5 : level ) );
+				break;
+			}
+		}
+		value += length;
+	}
+}
+
 bool ReadSiegeClass( const char *text, int length, siegeClass_t &out ) {
 	idList<char> input;
 	idLexer		 lexer( arenaLexerFlags | LEXFL_ALLOWPATHNAMES );
@@ -239,20 +272,37 @@ bool ReadSiegeClass( const char *text, int length, siegeClass_t &out ) {
 		haveWeapons |= weapons;
 		const bool holdables = !key.Icmp( "holdables" );
 		const bool flags	 = !key.Icmp( "classflags" );
+		const bool force	 = !key.Icmp( "forcepowers" );
+		idStr	   powers;
 		for ( ;; ) {
-			if ( weapons || holdables || flags ) {
+			if ( force ) {
+				powers += value;
+			} else if ( weapons || holdables || flags ) {
 				SiegeFlags( value,
 							weapons		? siegeField_t::WEAPONS
 							: holdables ? siegeField_t::HOLDABLES
 										: siegeField_t::FLAGS,
 							entry );
 			}
-			if ( !lexer.CheckTokenString( "|" ) && !lexer.CheckTokenString( "||" ) && !lexer.CheckTokenString( "," ) ) {
+			const bool separator = lexer.CheckTokenString( "|" ) || lexer.CheckTokenString( "||" );
+			if ( !separator && !lexer.CheckTokenString( "," ) ) {
 				break;
+			}
+			if ( force ) {
+				powers += separator ? '|' : ',';
 			}
 			if ( !lexer.ReadToken( &value ) || value == "}" || value == "{" ) {
 				return false;
 			}
+			if ( force && !separator && value == "-" ) {
+				powers += '-';
+				if ( !lexer.ReadToken( &value ) || value == "}" || value == "{" ) {
+					return false;
+				}
+			}
+		}
+		if ( force ) {
+			SiegeForcePowers( powers.c_str( ), entry );
 		}
 	}
 	return false;

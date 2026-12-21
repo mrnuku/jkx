@@ -675,7 +675,16 @@ public:
 	// whole team every decision without a ring of probes per player.
 	int						ClientNavNode( int clientNum ) const;
 
-	bool					IsBot( int clientNum ) const;
+	bool IsBot( int clientNum ) const;
+
+	int SpawnSkillLevel( int clientNum, int defaultLevel ) const {
+		if ( !IsBot( clientNum ) ) {
+			return 0;
+		}
+		// Spawn loadouts run before OnPlayerRespawned refreshes the traits.
+		const int level = bots[ clientNum ].skillOverride;
+		return level > 0 ? level : defaultLevel;
+	}
 	// The pad a bot is about to enter, with when it came within reach and the
 	// flight it will make, or false when it is approaching none this frame.
 	bool					PadApproachOf( int clientNum, int &padEntityNum, int &since,
