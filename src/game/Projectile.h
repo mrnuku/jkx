@@ -79,6 +79,11 @@ public :
 	virtual bool			ClientStale( void );
 	
 protected:
+	// Special trajectories replace only the step. Keep liquid crossings,
+	// trails and presentation on the normal projectile path.
+	virtual void RunProjectilePhysics( ) {
+		RunPhysics( );
+	}
 	void					SpawnImpactEntities(const trace_t& collision, const idVec3 projectileDirection);
 	void					ApplyImpactForce	( idEntity *ent, const trace_t &collision, const idVec3 &dir );
 	void					ReadStickSettings	( void );

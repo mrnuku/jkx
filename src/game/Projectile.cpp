@@ -713,8 +713,8 @@ void idProjectile::Think( void ) {
 				updateVelocity = false;
 			}
 		}
-		
-		RunPhysics();
+
+		RunProjectilePhysics( );
 
 		if ( !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET && state == LAUNCHED &&
 			 jkxPush::MassiveMissile( *this ) ) {

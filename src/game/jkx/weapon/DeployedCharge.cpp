@@ -4,6 +4,9 @@
 #include "../../spawner.h"
 #include "DeployedCharge.h"
 #include "ProjectileLaunch.h"
+#include "../../mp/match/MatchDeadline.h"
+#include "../entity/ObjectTrajectory.h"
+#include "../entity/Push.h"
 #include "../mp/ObjectTrajectory.h"
 #include "../mp/Player.h"
 #include "../mp/Deployment.h"
@@ -92,6 +95,17 @@ void jkxDeployedCharge::Launch( const idVec3 &start, const idVec3 &dir, const id
 	}
 	const bool arena =
 		deploymentSpeed > 0.0f && ( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP );
+	nextTrapThink = 0;
+	if ( arena && role == 1 ) {
+		// ET_GENERAL mines run only TrapThink. Never integrate a projectile
+		// prestep during creation or the first synchronized client snapshot.
+		predictedProjectiles = false;
+		prePredictTime		 = 0;
+		trajectoryBase		 = start;
+		trajectoryBase.SnapInt( );
+		trajectoryTime = gameLocal.time;
+		nextTrapThink  = mpMatchAddMillisecondsClamped( gameLocal.time, jkx::MineThinkDelayMP( true ) );
+	}
 	idProjectile::Launch( start, dir, arena ? vec3_origin : pushVelocity, timeSinceFire, damagePower );
 	if ( arena ) {
 		physicsObj.SetGravity( idVec3( 0, 0, -jkx::objectGravityMP ) );
@@ -120,6 +134,67 @@ void jkxDeployedCharge::Launch( const idVec3 &start, const idVec3 &dir, const id
 		traps[ i ]->CancelEvents( &EV_Explode );
 		traps[ i ]->PostEventMS( &EV_Remove, 0 );
 	}
+}
+
+void jkxDeployedCharge::ThinkMatchPaused( int deltaMsec ) {
+	idProjectile::ThinkMatchPaused( deltaMsec );
+	if ( nextTrapThink && state == LAUNCHED ) {
+		mpMatchShiftTimeOrigin( trajectoryTime, deltaMsec );
+		mpMatchShiftOptionalDeadline( nextTrapThink, deltaMsec );
+	}
+	mpMatchShiftOptionalDeadline( armedAt, deltaMsec );
+}
+
+void jkxDeployedCharge::RunProjectilePhysics( ) {
+	if ( !nextTrapThink || state != LAUNCHED ) {
+		idProjectile::RunProjectilePhysics( );
+		return;
+	}
+	if ( !gameLocal.isClient && !IsHidden( ) && jkx::MineThinkDueMP( gameLocal.time, nextTrapThink ) ) {
+		RunObjectMP( );
+	}
+}
+
+void jkxDeployedCharge::RunObjectMP( ) {
+	// G_RunThink services one deadline, without replaying missed ticks.
+	const int now		   = gameLocal.time;
+	nextTrapThink		   = mpMatchAddMillisecondsClamped( now, jkx::MineThinkDelayMP( false ) );
+	const idVec3 oldOrigin = physicsObj.GetOrigin( );
+	const idVec3 delta	   = physicsObj.GetLinearVelocity( );
+	const float	 elapsed   = MS2SEC( now - trajectoryTime );
+	idVec3		 end	   = trajectoryBase + delta * elapsed;
+	end.z				   = trajectoryBase.z + jkx::ObjectTravelMP( delta.z, elapsed );
+	if ( end == oldOrigin ) {
+		return;
+	}
+
+	// The first trace starts at the unsnapped muzzle. LT_SIZE is half
+	// the mounted extent and the flight hull never rotates with the model.
+	const idBounds bounds( idVec3( -1.5f, -1.5f, -1.5f ), idVec3( 1.5f, 1.5f, 1.5f ) );
+	trace_t		   trace;
+	gameLocal.TraceBounds( this, trace, oldOrigin, end, bounds, MASK_SHOT_BOUNDINGBOX, this );
+	if ( trace.fraction > 0.0f ) {
+		physicsObj.SetOrigin( trace.endpos );
+		UpdateVisuals( );
+	}
+	const bool pushed =
+		gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && jkxPush::MoverTouchPushTriggers( *this, oldOrigin );
+	const float gravity = -gameLocal.GetGravity( ).z;
+	if ( pushed || ( trace.fraction == 1.0f && gravity == 0.0f ) ) {
+		trajectoryBase = physicsObj.GetOrigin( );
+		trajectoryTime = now;
+	}
+	if ( trace.fraction == 1.0f ) {
+		if ( gravity == 0.0f ) {
+			physicsObj.SetLinearVelocity( physicsObj.GetLinearVelocity( ) * jkx::ObjectFriction( gravity ) );
+		}
+		return;
+	}
+
+	// touchLaserTrap replaces the trajectory on both terminal paths.
+	// The shared charge contact owns attachment and delayed explosions.
+	bool hitTeleporter = false;
+	Collide( trace, physicsObj.GetLinearVelocity( ), hitTeleporter );
 }
 
 bool jkxDeployedCharge::HasDetPacks( const idEntity *source, const char *weaponName ) {
