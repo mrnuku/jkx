@@ -14,6 +14,7 @@ namespace {
 struct Catalog {
 	const char *converting;
 	const char *baking;
+	const char *enhancing;
 	const char *elapsed;
 	const char *maps;
 	const char *hintMaps;
@@ -37,6 +38,7 @@ struct Catalog {
 const Catalog english = {
 	"JKX   /   CONVERTING MAP",
 	"JKX   /   BAKING LIGHTING",
+	"JKX   /   ENHANCING MATERIALS",
 	"Elapsed",
 	"JKX   /   CHOOSE MAP",
 	"Click a map or use the arrow keys and Enter to play.",
@@ -63,6 +65,7 @@ const Catalog english = {
 const Catalog german = {
 	"JKX   /   KARTE KONVERTIEREN",
 	"JKX   /   LICHT BERECHNEN",
+	"JKX   /   MATERIALIEN OPTIMIEREN",
 	"Verstrichen",
 	"JKX   /   KARTENWAHL",
 	"Karte anklicken oder mit Pfeiltasten und Eingabe starten.",
@@ -89,6 +92,7 @@ const Catalog german = {
 const Catalog french = {
 	"JKX   /   CONVERSION DE CARTE",
 	"JKX   /   CALCUL DE L'ECLAIRAGE",
+	"JKX   /   AMELIORATION DES MATERIAUX",
 	"Temps ecoule",
 	"JKX   /   CHOIX DE LA CARTE",
 	"Cliquez sur une carte ou utilisez les fleches et la touche Entree.",
@@ -117,6 +121,7 @@ const Catalog french = {
 const Catalog spanish = {
 	"JKX   /   CONVERSION DEL MAPA",
 	"JKX   /   CALCULO DE ILUMINACION",
+	"JKX   /   MEJORA DE MATERIALES",
 	"Tiempo transcurrido",
 	"JKX   /   ELEGIR MAPA",
 	"Haz clic en un mapa o usa las flechas y pulsa Intro para jugar.",
@@ -594,7 +599,7 @@ void EndProgress( ) {
 	SDL_QuitSubSystem( SDL_INIT_VIDEO );
 }
 
-bool BeginProgress( const char *map, bool baking ) {
+bool BeginProgress( const char *map, bool baking, int materials ) {
 	EndProgress( );
 	if ( cvarSystem->GetCVarBool( "r_hiddenWindow" ) ) {
 		return true;
@@ -604,6 +609,9 @@ bool BeginProgress( const char *map, bool baking ) {
 	}
 	progress.text	= &Language( );
 	progress.title	= baking ? progress.text->baking : progress.text->converting;
+	if ( materials > 0 ) {
+		progress.title = progress.text->enhancing;
+	}
 	progress.map	= map ? map : "";
 	progress.window = SDL_CreateWindow( progress.title, 936, 276, SDL_WINDOW_RESIZABLE );
 	if ( !progress.window ) {
@@ -622,14 +630,14 @@ bool BeginProgress( const char *map, bool baking ) {
 	progress.cancelled = false;
 	progress.start	   = SDL_GetTicks( );
 	progress.nextDraw  = 0;
-	if ( !Progress( 0, 0 ) ) {
+	if ( !Progress( 0, materials ) ) {
 		EndProgress( );
 		return false;
 	}
 	return true;
 }
 
-bool Progress( int step, int total ) {
+bool Progress( int step, int total, const char *item ) {
 	if ( !progress.window ) {
 		return true;
 	}
@@ -643,6 +651,9 @@ bool Progress( int step, int total ) {
 	SDL_Renderer  *renderer = progress.renderer;
 	const Catalog &text		= *progress.text;
 	Header( renderer, progress.title, progress.map.Right( 71 ).c_str( ) );
+	if ( item && *item ) {
+		Label( renderer, 20, 118, idStr( item ).Right( 71 ).c_str( ), 0xb6e5f5 );
+	}
 	Plate( renderer, { 20, 84, 584, 23 }, 0x183048 );
 	if ( total > 0 ) {
 		const int	completed = SDL_clamp( step, 0, total );
@@ -650,8 +661,8 @@ bool Progress( int step, int total ) {
 		if ( fraction > 0 ) {
 			Plate( renderer, { 20, 84, SDL_max( 12.0f, 584 * fraction ), 23 }, 0x155f76 );
 		}
-		Label( renderer, 273, 92, va( "%d%%  %d / %d", static_cast<int>( 100 * fraction ), completed, total ),
-			   0xebf6ff );
+		const char *label = va( "%d%%  %d / %d", static_cast<int>( 100 * fraction ), completed, total );
+		Label( renderer, ( width - SDL_strlen( label ) * 8.0f ) * 0.5f, 92, label, 0xebf6ff );
 	} else {
 		const float offset = static_cast<float>( ( now - progress.start ) % 2000 ) / 1000;
 		Plate( renderer, { 20 + 500 * ( offset > 1 ? 2 - offset : offset ), 84, 84, 23 }, 0x155f76 );
