@@ -1,5 +1,5 @@
 #pragma once
-#include "../entity/LimbMotion.h"
+#include "LimbFlight.h"
 
 // A frozen cut pose is a client effect. Never allocate a server entity
 // number on a network client or let cosmetic debris affect gameplay.
@@ -12,23 +12,15 @@ public:
 	void Think( ) override;
 
 private:
-	void RunObjectJK2( idClip &clip );
+	jkx::limbFlight_t flight;
 	void RunExPhysJK3( idClip &clip );
-	void RestJK2( const idMat3 &axis );
 	idBounds			bounds;
 	int					arena = -1;
-	idVec3				trajectoryBase;
 	idVec3				lastPosition;
-	int					trajectoryTime = 0;
-	bool				settled		   = false;
 	bool				academy		= false;
 	int					nextStep	= 0;
 	jkx::exPhysics_t	part		= { };
 	float				gravityPull = 0.0f;
-	int					bounces		= 0;
 	int					expire		= 0;
-	idAngles			launchAngles;
-	idAngles			spin;
-	int					launchTime = 0;
 	idList<idJointMat>	pose;
 };
