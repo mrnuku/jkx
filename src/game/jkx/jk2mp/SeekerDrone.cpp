@@ -1,7 +1,8 @@
-// Raven JK2MP, g_items.c ItemUse_Seeker and w_force.c SeekerDroneUpdate.
+// Raven JK2MP and JK3MP, g_items.c ItemUse_Seeker and w_force.c SeekerDroneUpdate.
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "SeekerDrone.h"
+#include "../mp/Holdable.h"
 
 CLASS_DECLARATION( idEntity, jkxSeekerDrone )
 END_CLASS
@@ -21,7 +22,7 @@ bool jkxSeekerDrone::Deploy( idPlayer &player ) {
 	jkxSeekerDrone *drone = static_cast<jkxSeekerDrone *>( body );
 	drone->SetInstance( player.GetInstance( ) );
 	drone->owner		  = &player;
-	drone->droneExistTime = gameLocal.time + 30000;
+	drone->droneExistTime = gameLocal.time + jkx::seekerLifetimeMP;
 	drone->droneFireTime  = gameLocal.time + 1500;
 	return true;
 }
@@ -44,7 +45,8 @@ void jkxSeekerDrone::ClientPredictionThink( ) {
 
 void jkxSeekerDrone::UpdateOrbit( ) {
 	idPlayer *player = owner.GetEntity( );
-	if ( !player || player->health <= 0 || player->spectating || droneExistTime <= gameLocal.time ) {
+	if ( !player || player->health <= 0 || player->spectating ||
+		 !jkx::SeekerActiveMP( gameLocal.time, droneExistTime ) ) {
 		Hide( );
 		return;
 	}
@@ -103,7 +105,7 @@ void jkxSeekerDrone::Think( ) {
 	}
 	Present( );
 	idPlayer *player = owner.GetEntity( );
-	if ( !player || gameLocal.time >= droneExistTime - 5000 || gameLocal.time < droneFireTime ) {
+	if ( !player || !jkx::SeekerFireReadyMP( gameLocal.time, droneExistTime, droneFireTime ) ) {
 		return;
 	}
 	enemy			 = FindGenericEnemyIndex( *player );

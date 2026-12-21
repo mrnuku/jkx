@@ -1,6 +1,7 @@
 // Raven JK2MP g_items.c PlaceShield / CreateShield / ShieldThink.
 #include "../../Game_local.h"
 #include "PortableShield.h"
+#include "../mp/Holdable.h"
 
 CLASS_DECLARATION( idEntity, jkxPortableShield )
 END_CLASS
@@ -24,17 +25,20 @@ bool jkxPortableShield::Place( idPlayer &player ) {
 	const idVec3 org	 = player.GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
 	idVec3		 forward = player.viewAngles.ToForward( );
 	forward.z			 = 0;
-	const idBounds hull( idVec3( -4, -4, 0 ), idVec3( 4, 4, 4 ) );
+	const float	   size	 = jkx::ShieldHullMP( false );
+	const idBounds hull( idVec3( -size, -size, 0 ), idVec3( size, size, size ) );
 	trace_t		   tr;
 	gameLocal.TraceBounds( &player, tr, org, org + forward * 64, hull, MASK_SHOT_BOUNDINGBOX, &player );
 	if ( tr.fraction <= 0.9f ) {
 		return false;
 	}
 	const idVec3 start = tr.endpos;
-	gameLocal.TraceBounds( &player, tr, start, start - idVec3( 0, 0, 4096 ), hull, MASK_SOLID, &player );
-	if ( tr.fraction <= 0 || tr.fraction >= 1 ) {
+	const idTraceModel shape( hull );
+	const idClipModel  clip( shape );
+	if ( gameLocal.Contents( &player, start, &clip, mat3_identity, MASK_SOLID, &player ) ) {
 		return false;
 	}
+	gameLocal.TraceBounds( &player, tr, start, start - idVec3( 0, 0, 4096 ), hull, MASK_SOLID, &player );
 	idDict args;
 	args.SetVector( "origin", tr.endpos );
 	idEntity *entity = gameLocal.SpawnEntityDef( "portable_shield_mp", &args );

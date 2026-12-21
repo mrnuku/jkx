@@ -334,7 +334,7 @@ public:
 	}
 
 	bool SeekerActive( ) const {
-		return droneUntil > gameLocal.time;
+		return jkx::SeekerActiveMP( gameLocal.time, droneUntil );
 	}
 
 	bool HasSeeker( ) const {
