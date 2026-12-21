@@ -22,7 +22,7 @@ entityDef pas_mp {
 	"networkSync" "1"
 	"radius" "800"
 	"count" "40"
-	"def_projectile" "pas_projectile_mp"
+	"def_projectile" "pas_turret_projectile_mp"
 	"def_damage" "pas_explode_mp"
 	"fx_explode" "effects/jk2/turret_explosion"
 	"snd_explode" "thermal_explode"
@@ -33,6 +33,13 @@ entityDef pas_projectile_mp {
 	"velocity" "2300 0 0"
 	"networkSync" "1"
 	"def_damage" "pas_damage_mp"
+}
+
+// The seeker shares the projectile media, but not the portable gun's point trace.
+entityDef pas_turret_projectile_mp {
+	"inherit" "pas_projectile_mp"
+	"mins" "0 0 0"
+	"maxs" "0 0 0"
 }
 
 entityDef pas_damage_mp {
