@@ -1964,6 +1964,7 @@ idMoveableItem::~idMoveableItem
 ================
 */
 idMoveableItem::~idMoveableItem() {
+	delete tossPose;
 	// If this entity has been allocated, but not spawned, the physics object will
 	// not have a self pointer, and will not unregister itself from the entity.
 	SetPhysics( NULL );
@@ -1986,6 +1987,34 @@ idMoveableItem::Restore
 void idMoveableItem::Restore( idRestoreGame *savefile ) {
 	savefile->ReadPhysicsObject( physicsObj, this );
 	RestorePhysics ( &physicsObj );
+	RestoreItemPose( );
+}
+
+// Changing simple-item style rebuilds renderEntity without its joint buffer.
+void idItem::BindPickupPose( idAnimator &pose, const char *binding ) {
+	if ( !renderEntity.hModel || !renderEntity.hModel->NumJoints( ) ) {
+		return;
+	}
+	if ( pose.ModelHandle( ) != renderEntity.hModel && pose.SetModel( binding ) != renderEntity.hModel ) {
+		gameLocal.Error( "Missing arena item pose %s for %s", binding, spawnArgs.GetString( "model" ) );
+		return;
+	}
+	pose.GetJoints( &renderEntity.numJoints, &renderEntity.joints );
+}
+
+void idMoveableItem::RestoreItemPose( ) {
+	if ( !gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET || !spawnArgs.FindKey( "tossSlot" ) ||
+		 !renderEntity.hModel || !renderEntity.hModel->NumJoints( ) ) {
+		return;
+	}
+	// Dropped weapons inherit the loose MD5 mesh from their item definition.
+	// Resolve its bind pose through the same world model used when equipped.
+	const idDict *weapon = gameLocal.FindEntityDefDict( spawnArgs.GetString( "inv_weapon" ), false );
+	if ( !tossPose ) {
+		tossPose = new idAnimator;
+	}
+	const char *model = spawnArgs.GetString( "model" );
+	BindPickupPose( *tossPose, weapon ? weapon->GetString( "model_world", model ) : model );
 }
 
 /*
@@ -1994,6 +2023,7 @@ idMoveableItem::Spawn
 ================
 */
 void idMoveableItem::Spawn( void ) {
+	RestoreItemPose( );
 	idTraceModel trm;
 	float density, friction, bouncyness;
 	idStr		 clipModelName;

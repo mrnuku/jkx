@@ -6572,3 +6572,9 @@ The client copies the server pose transform and spin for the remaining lifetime,
 ### W8 Outcast fragment visibility
 
 The earlier proposed post-respawn mesh cache is unnecessary. A new client can duplicate the dead owner only while the matching part exists. The local corpse queue still owns its appearance separately. See [retail gates and qualification](jkx-world-source-inventory.md#w8-outcast-fragment-visibility).
+
+### A0 arena weapon poses
+
+Placed and launched arena weapons use the same bind-pose check in idItem. Both MP titles retain the animator with the render entity so the joint buffer survives drawing. A tossed item resolves its equipped world model from inv_weapon. The native simple-item reset invokes RestoreItemPose again. Static items, unrelated moveables and both SP titles skip the new allocation. No pose buffer is serialized.
+
+Release compilation and semantic review cover the ownership change. Check thrown skeletal weapons on server and remote client after g_simpleItems toggles, pickup and removal in the MP batch.

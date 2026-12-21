@@ -357,7 +357,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Player | 100 | 115 | 103 | 1 | 25 | 4 | 16 | 58 | 44 | 8 | 0 | 0 |
 | Combat | 28 | 42 | 41 | 0 | 0 | 0 | 0 | 12 | 10 | 7 | 0 | 0 |
 | World | 409 | 467 | 224 | 0 | 71 | 50 | 27 | 149 | 260 | 200 | 4 | 0 |
-| Presentation | 201 | 55 | 119 | 8 | 26 | 20 | 8 | 40 | 9 | 17 | 3 | 0 |
+| Presentation | 201 | 55 | 121 | 8 | 26 | 20 | 8 | 40 | 9 | 17 | 3 | 0 |
 | Systems | 29 | 43 | 7 | 0 | 0 | 3 | 0 | 5 | 1 | 0 | 2 | 0 |
 | Npc | 4 | 161 | 3 | 0 | 2 | 63 | 0 | 124 | 8 | 7 | 0 | 0 |
 | Jedi | 0 | 94 | 0 | 0 | 0 | 6 | 0 | 31 | 0 | 0 | 0 | 0 |
@@ -369,7 +369,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 2 | 43 | 0 | 0 | 0 | 3 | 0 | 65 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 1129 | 1396 | 880 | 9 | 139 | 163 | 70 | 559 | 469 | 245 | 14 | 0 |
+| Total | 1129 | 1396 | 882 | 9 | 139 | 163 | 70 | 559 | 469 | 245 | 14 | 0 |
 
 ### Sharing by variant
 
@@ -378,9 +378,9 @@ Each active target counts once per participating variant. The same-mode column c
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
 | JK2SP | 2,932 | 2,754 | 15 | 163 |
-| JK2MP | 2,104 | 2,019 | 15 | 70 |
+| JK2MP | 2,106 | 2,021 | 15 | 70 |
 | JK3SP | 3,462 | 2,754 | 149 | 559 |
-| JK3MP | 2,856 | 2,019 | 368 | 469 |
+| JK3MP | 2,858 | 2,021 | 368 | 469 |
 
 ### Candidate overlap
 
@@ -390,13 +390,13 @@ Of 439 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 305 
 
 Of 994 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 856, some decisions in 83 and no confirmed decision in 55. These figures include decisions also used in multiplayer.
 
-Of 654 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 525, some decisions in 39 and no confirmed decision in 90. These figures include decisions also used in single-player.
+Of 656 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 527, some decisions in 39 and no confirmed decision in 90. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
 | Common | 439 | 0 |
 | SP | 994 | 0 |
-| MP | 654 | 0 |
+| MP | 656 | 0 |
 | JK2 | 3 | 0 |
 | JK3 | 49 | 0 |
 | JK2SP | 102 | 0 |
@@ -410,9 +410,9 @@ Of 654 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 2084 explicit mappings · 1963 whole function · 121 partial function · 326 common · 857 specialized.
 
-10,186 indexed symbols · 115,326 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,186 indexed symbols · 115,324 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-3731 unchanged | 1342 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+3733 unchanged | 1342 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
