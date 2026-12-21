@@ -96,6 +96,7 @@ public:
 protected:
 
 	void					UpdateTrigger( void );
+	void BindPickupPose( idAnimator &pose, const char *binding );
 	void RunItem( );
 	trace_t *itemContact = NULL;
 	void					SendPickupMsg( int clientNum );
@@ -302,6 +303,7 @@ public:
 
 							idMoveableItem();
 	virtual					~idMoveableItem();
+	void RestoreItemPose( ) override;
 
 	void					Save( idSaveGame *savefile ) const;
 	void					Restore( idRestoreGame *savefile );
@@ -317,8 +319,9 @@ public:
 
 private:
 	idPhysics_RigidBody		physicsObj;
+	idAnimator			   *tossPose = NULL;
 
- 	void					Gib( const idVec3 &dir, const char *damageDefName );
+	void					Gib( const idVec3 &dir, const char *damageDefName );
  	void					Event_Gib( const char *damageDefName );
 };
 
