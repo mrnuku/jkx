@@ -1,6 +1,20 @@
 #pragma once
 
 namespace jkx {
+// Only Academy arms a proximity sensor. Outcast's alternate trap
+// goes straight to laserTrapExplode at LT_ALT_TIME.
+constexpr bool TimedTrapMP( bool academy, bool alternate ) {
+	return alternate && !academy;
+}
+
+constexpr int TrapActivationMP( bool alternate ) {
+	return alternate ? 2000 : 1000;
+}
+
+constexpr bool TripwireTriggeredMP( bool client, bool startSolid ) {
+	return client || startSolid;
+}
+
 enum class deploymentContact_t {
 	MOUNT,
 	SKIP_OWNER,

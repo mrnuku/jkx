@@ -4504,3 +4504,11 @@ Raven JK2MP 85f5846 and JK3MP d71d53e, game/g_weapon.c CreateLaserTrap and TrapT
 The authority sweeps from the raw muzzle toward the snapped trajectory base plus unsnapped throw velocity and fixed gravity. It tests Academy push triggers before empty-flight drag. A delayed tick schedules from actual service time. Match pause shifts the clock. The SDK hook leaves ordinary physics and projectile presentation in place. No save or network fields added.
 
 The combat policy fixture checks first, repeat, late and inactive deadlines. Pending W9 checks include paused flight, trigger edges, first client snapshot and late joins. Mounted contact and damage require separate review.
+
+### W8 Arena mine contact
+
+Raven JK2MP 85f5846 and JK3MP d71d53e, game/g_object.c G_RunObject (258–325 and 169–240), g_active.c DoImpact (187 and 217), g_weapon.c touchLaserTrap, laserTrapThink and laserTrapStick (1897–2007 and 2258–2429). Apply impact before touch. Use post-trigger trDelta with the quarter-gravity adjustment, unit mass, direction to the victim and water at its upper bounds. Academy starts easyBreakBrush true. Both releases reserve the higher damage gate for slot zero. OpenJK codemp/game/g_active.c instead protects all client slots. JKX follows the releases. Native pushability and rest state gate impulses to non-client bodies. Damage uses the existing unarmored arena crush declaration.
+
+Flying mines cannot take damage. Stick retains the sweep endpoint, activation and shot eligibility. Both arenas poll a point ray from the mount every 100 ms after one second and delay a trip by 50 ms. Outcast alternate is timed and cannot be shot. Academy alternate arms its proximity check after two seconds. Campaign mines retain their offset and thick beam.
+
+Release compilation and openq4-jk2-combat-policy-test passed for material, slot, water, angle, trigger and alternate timing boundaries. W9 still needs actual damage delivery, mount collision, late-join beam, pause and alternate trap regressions. Shot-triggered blast scaling and other object producers remain separate checks.
