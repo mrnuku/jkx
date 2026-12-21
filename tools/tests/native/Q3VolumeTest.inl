@@ -693,7 +693,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 	for ( int variant = 0; variant < 4; ++variant ) {
 		const bool		  mp	   = ( variant & 1 ) != 0;
 		const bool		  academy  = variant >= 2;
-		mapScriptRunner_t receivers[ 4 ] = { };
+		mapScriptRunner_t receivers[ 6 ] = { };
 		receivers[ 0 ].sourceEntity		 = 7;
 		receivers[ 0 ].worldTarget		 = true;
 		receivers[ 0 ].relayCallback	 = true;
@@ -813,6 +813,16 @@ static void TestMapVolumes( fixture_t &fixture ) {
 			receivers[ 3 ].navGoalSize		= 16;
 			memcpy( receivers[ 3 ].targetName, "scout", sizeof( "scout" ) );
 			settings.scriptRunnerCount = 4;
+		}
+		// Supply both candidates even on Outcast to check that the writer
+		// independently enforces the arena title and TOGGLE gate.
+		if ( mp ) {
+			for ( int i = 1; i <= 2; ++i ) {
+				mapScriptRunner_t &volume = receivers[ settings.scriptRunnerCount++ ];
+				volume.sourceEntity = i;
+				volume.worldTarget = true;
+				volume.relayCallback = true;
+			}
 		}
 		// Spawn feedback is shared by the two arena transfer classes and
 		// ordinary spawning. A campaign must ignore even supplied arena cues.
@@ -1044,6 +1054,10 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		const char *generator = strstr( map, "\"source_targetname\" \"gen_hurt\"" );
 		const char *first	  = strstr( map, "\"source_targetname\" \"ww_death\"" );
 		const char *second	  = first ? strstr( first + 1, "\"source_targetname\" \"ww_death\"" ) : NULL;
+		Check( !SwitchKey( coolant, "\"function\"" ) &&
+				SwitchKey( generator, "\"function\" \"jk3::icarus_runner_2\"" ) == ( academy && mp ) &&
+				( !mp || academy || !SwitchKey( generator, "\"function\"" ) ),
+			   "hurt use must bind only the Academy MP toggle callback in this fixture" );
 		Check( coolant && generator && first && second && coolant < generator && generator < first &&
 				   strstr( coolant, "\"wait\" \"1\"\n\"dmg\" \"3\"" ) &&
 				   strstr( generator, "\"wait\" \"0.5\"\n\"dmg\" \"25\"" ) && strstr( map, "\"spawnflags\" \"2\"" ) &&

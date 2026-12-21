@@ -286,6 +286,9 @@ static bool WriteVolumes( const bspView_t &bsp, mapWriter_t &out, const mapSetti
 				return false;
 			}
 		} else if ( hurt ) {
+			if ( settings.academyScene && ( flags & 2 ) && !WriteWorldUseCallback( out, settings, i ) ) {
+				return false;
+			}
 			float damage = 0;
 			if ( !entities.Scalar( i, "dmg", damage, found ) ) {
 				return false;
