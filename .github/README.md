@@ -4,7 +4,9 @@
 
 **[Join the JKX Discord][discord]** for development updates, playtesting and modding discussions.
 
-[![Watch the Pit 2 duel on YouTube. Kyle Katarn faces Tavion in the glow of their blue and red lightsabers.](../assets/docs/jkx/pit2.jpg)][pit2]
+<p align="center">
+  <img src="../assets/icons/jkx.svg" alt="JKX" width="320">
+</p>
 
 **Watch gameplay** · [Kejim Post — Infiltrating the Imperial outpost][post] · [Pit 2 — Kyle Katarn vs. Tavion][pit2] · [Yavin 4 — Jedi Academy’s opening mission][yavin]
 
