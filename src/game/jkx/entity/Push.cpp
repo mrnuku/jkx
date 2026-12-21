@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "Push.h"
 #include "PushPolicy.h"
+#include "../mp/Player.h"
 #include "MapShooterPolicy.h"
 #include "TargetPolicy.inl"
 #include "../weapon/SaberBlade.h"
@@ -205,7 +206,8 @@ bool jkxPush::MoverTouchPushTriggers( idEntity &mover, const idVec3 &oldOrigin )
 	return pushed;
 }
 
-static bool PushClient( idEntity *other, bool linearArena = false ) {
+static bool PushClient( idEntity *other, jkx::pushReceiver_t receiver ) {
+	const bool linearArena = receiver == jkx::pushReceiver_t::Linear;
 	if ( !other || !other->IsType( idActor::Type ) || ( other->health <= 0 && !linearArena ) ) {
 		return false;
 	}
@@ -216,12 +218,20 @@ static bool PushClient( idEntity *other, bool linearArena = false ) {
 		}
 		const int movement = static_cast<idPhysics_Player *>( player.GetPlayerPhysics( ) )->GetMovementType( );
 		// Native PM_SPECTATOR with a body is the collision-aware Grip float.
-		// Academy's server linear case explicitly excludes it.
+		const bool floating = gameLocal.isMultiplayer && movement == PM_SPECTATOR &&
+							  ( player.GetPlayerPhysics( )->GetContents( ) & CONTENTS_BODY );
+		if ( gameLocal.isMultiplayer && player.GetGameTitle( ) == jkx::GAME_JK3 ) {
+			// JetpackMoveJK3MP runs inside PM_NORMAL, after dead and freeze.
+			const bool jetpack = movement == PM_NORMAL && player.IsType( jkxMultiplayerPlayer::Type ) &&
+								 static_cast<jkxMultiplayerPlayer &>( player ).Jetpack( ).active;
+			if ( !jkx::PushFlightJK3MP( receiver, jetpack, floating ) ) {
+				return false;
+			}
+		}
 		if ( linearArena ) {
 			return movement == PM_NORMAL || movement == PM_DEAD || movement == PM_FREEZE;
 		}
-		return movement == PM_NORMAL || ( gameLocal.isMultiplayer && movement == PM_SPECTATOR &&
-										  ( player.GetPlayerPhysics( )->GetContents( ) & CONTENTS_BODY ) );
+		return movement == PM_NORMAL || floating;
 	}
 	return true;
 }
@@ -238,7 +248,7 @@ bool jkxPush::ApplyTouch( idEntity *other ) {
 	const int  flags   = spawnArgs.GetInt( "spawnflags" );
 	idPhysics &physics = *other->GetPhysics( );
 	if ( gameLocal.isMultiplayer && jkx::PushJumpPadMP( GetGameTitle( ), flags, gameLocal.isClient ) ) {
-		if ( PushClient( other ) ) {
+		if ( PushClient( other, jkx::pushReceiver_t::JumpPad ) ) {
 			physics.SetLinearVelocity( origin2 );
 			return true;
 		}
@@ -270,7 +280,7 @@ bool jkxPush::ApplyTouch( idEntity *other ) {
 		}
 		return false;
 	}
-	if ( !PushClient( other, gameLocal.isMultiplayer ) ) {
+	if ( !PushClient( other, gameLocal.isMultiplayer ? jkx::pushReceiver_t::Linear : jkx::pushReceiver_t::JumpPad ) ) {
 		return false;
 	}
 	const float speed	 = jkx::PushSpeed( true, flags, spawnArgs.GetFloat( "speed" ) );
@@ -300,7 +310,7 @@ bool jkxPush::ApplyTouch( idEntity *other ) {
 }
 
 void jkxPush::Event_Activate( idEntity *activator ) {
-	if ( gameLocal.isClient || Brush( ) || IsUseInactive( ) || !PushClient( activator ) ) {
+	if ( gameLocal.isClient || Brush( ) || IsUseInactive( ) || !PushClient( activator, jkx::pushReceiver_t::Target ) ) {
 		return;
 	}
 	const int flags = spawnArgs.GetInt( "spawnflags" );
