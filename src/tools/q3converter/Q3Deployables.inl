@@ -1,0 +1,179 @@
+// Both MP clients use the same directed spark graph. Academy moved
+// the parent and its smoke references into separate effect directories.
+static bool ExportSeekerSmoke( flybyMedia_t &media ) {
+	const idStr directory = outputNamespace.academy ? "effects/volumetric/" : "effects/";
+	const idStr root	  = "effects/" + media.root + "/";
+	for ( int i = 0; i < 2; ++i ) {
+		const char	 *leaf	 = i ? "black_smoke" : "smoke";
+		const idStr	  member = directory + leaf + ".efx";
+		runnerStage_t stages[ 6 ];
+		int			  count = 0;
+		idStr		  image;
+		if ( !ReadRunnerGraph( media.assets, member, stages, count, media.work ) || count != 1 ||
+			 !RunnerSmokeImage( media.assets, stages[ 0 ], image, media.work ) ) {
+			return false;
+		}
+		const idStr suffix = i ? "/black_smoke" : "/steam";
+		if ( i ? !media.Image( suffix, image, true ) : image.Icmp( "gfx/misc/steam.jpg" ) != 0 ) {
+			return false;
+		}
+		idStr fx = "effect " + root + leaf + "\n{\nsize 128\n";
+		RunnerParticle( fx, stages[ 0 ], i, media.root + suffix );
+		fx += "}\n";
+		if ( !PublishSceneMedia( root + leaf + ".fx", fx.c_str( ), fx.Length( ), media.output, media.owned ) ) {
+			return false;
+		}
+	}
+	// The FxRunner rolls once for the count, then independently selects
+	// the material and delay for each child. Native SEG_EFFECT chooses
+	// one of its effect references per invocation.
+	for ( int count = 1; count <= 2; ++count ) {
+		const idStr name = root + ( count == 1 ? "single" : "double" );
+		idStr		fx	 = "effect " + name + "\n{\nsize 128\n";
+		for ( int i = 0; i < count; ++i ) {
+			fx += va( "effect \"puff%d\" { start 0,0.1 effect \"%ssmoke\" effect \"%sblack_smoke\" }\n", i,
+					  root.c_str( ), root.c_str( ) );
+		}
+		fx += "}\n";
+		if ( !PublishSceneMedia( name + ".fx", fx.c_str( ), fx.Length( ), media.output, media.owned ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool DeployableTexture( flybyMedia_t &media, const char *name ) {
+	const idStr		 file = idStr( name ) + ".jpg";
+	const idStr		 path = "textures/" + media.root + "/" + file;
+	assetReference_t source;
+	idList<byte>	 bytes;
+	if ( !media.assets.Find( "gfx/effects/" + file, source ) || !media.assets.Read( source, bytes, 1024u * 1024u ) ||
+		 media.assets.Diagnostic( ).references > media.work ) {
+		return false;
+	}
+	media.work -= media.assets.Diagnostic( ).references;
+	return PublishSceneMedia( path, bytes.Ptr( ), bytes.Num( ), media.output, media.owned );
+}
+
+// shaders/mp.shader gfx/misc/{red,blue}_{porta,dmg}shield. Only the
+// damaged blue overlay uses a non-additive destination blend factor.
+static bool ExportShieldMaterials( flybyMedia_t &media ) {
+	for ( int i = 0; i < 2; ++i ) {
+		const idStr image = i ? "mp_r_forcefield" : "mp_b_forcefield";
+		if ( !DeployableTexture( media, image ) || !DeployableTexture( media, image + "_d" ) ||
+			 !DeployableTexture( media, image + "_d1" ) ) {
+			return false;
+		}
+		const idStr path = "textures/" + media.root + "/" + image;
+		media.materials += media.root + ( i ? "/red" : "/blue" ) + "\n{\nnoShadows\ntranslucent\ntwoSided\n";
+		for ( int damaged = 0; damaged < 2; ++damaged ) {
+			const idStr condition = damaged ? "if ( parm7 != 0 )\n" : "if ( parm7 == 0 )\n";
+			media.materials += "{\n" + condition + "blend add\nmap " + path + ( damaged ? "_d" : "" ) +
+							   ".jpg\nrgb 0.65 + 0.35 * sinTable[ time * 0.2 ]\nscroll -1 * time, 2 * time\n}\n";
+			media.materials += "{\n" + condition +
+							   ( damaged && !i ? "blend gl_one, gl_one_minus_src_color\n" : "blend add\n" ) + "map " +
+							   path + ( damaged ? "_d1" : "" ) + ".jpg\nscroll 2 * time, time\n}\n";
+		}
+		media.materials += "}\n";
+	}
+	return true;
+}
+
+// Academy's cloakedShader maps chrome2 through tcGen environment at
+// stage zero. The animated modifiers remain in the native material.
+static bool ExportCloakCube( flybyMedia_t &media ) {
+	const idStr root = "textures/" + media.root + "/chrome2";
+	idStr		paths[ 6 ];
+	for ( int i = 0; i < 6; ++i ) {
+		paths[ i ] = root + "_" + reflectionFaceNames[ i ] + ".tga";
+		if ( fileSystem->ReadFile( paths[ i ], NULL ) >= 0 ||
+			 fileSystem->ReadFile( paths[ i ] + ".pending", NULL ) >= 0 ) {
+			return false;
+		}
+	}
+	materialPlan_t plan;
+	idStr::Copynz( plan.nativeReflectionImage, "gfx/effects/chrome2", sizeof( plan.nativeReflectionImage ) );
+	plan.nativeReflectionGain  = 1.0f;
+	plan.nativeReflectionStage = 0;
+	materialSettings_t settings;
+	int				   created	 = 0;
+	uint64_t		   imageWork = 16u * 1024u * 1024u;
+	bool success = ExportReflectionCube( media.assets, plan, root, settings.limits.memoryLimit, created, media.work,
+										 media.output, imageWork, settings );
+	for ( int i = 0; i < created; ++i ) {
+		const idStr pending = paths[ i ] + ".pending";
+		if ( success && fileSystem->PromoteFile( pending, paths[ i ] ) ) {
+			media.owned.Append( paths[ i ] );
+		} else {
+			success = false;
+			fileSystem->RemoveFileChecked( pending );
+		}
+	}
+	return success;
+}
+
+static bool ExportDeployables( flybyMedia_t &media ) {
+	const bool				 academy = outputNamespace.academy;
+	const char				*member	 = academy ? "effects/sparks/spark_explosion.efx" : "effects/spark_explosion.efx";
+	static const char *const refs[]	 = { "gfx/misc/spark",
+										 "gfx/misc/spark2",
+										 "gfx/misc/spark",
+										 "gfx/misc/steam",
+										 "black_smoke",
+										 "smoke",
+										 "sound/effects/explode10.wav" };
+	if ( !media.Effect( member, refs, sizeof( refs ) / sizeof( refs[ 0 ] ) ) ||
+		 !media.Audio( "/attach", "sound/weapons/detpack/stick.mp3" ) ||
+		 !media.Audio( "/loop", "sound/movers/doors/forcefield_lp.wav", true ) ||
+		 !media.Audio( "/on", "sound/movers/doors/forcefield_on.mp3" ) ||
+		 !media.Audio( "/off", "sound/movers/doors/forcefield_off.mp3" ) ||
+		 !media.Audio( "/damage", "sound/effects/bumpfield.mp3" ) || !media.Audio( "/expire", refs[ 6 ] ) ||
+		 !media.Image( "/spark", "gfx/misc/spark.jpg" ) || !media.Image( "/spark2", "gfx/misc/spark2.jpg" ) ||
+		 !media.Image( "/steam", "gfx/misc/steam.jpg" ) || !ExportSeekerSmoke( media ) ||
+		 !ExportShieldMaterials( media ) ) {
+		return false;
+	}
+	if ( academy && ( !ExportCloakCube( media ) || !media.Audio( "/jeton", "sound/chars/boba/jeton.wav" ) ||
+					  !media.Audio( "/cloak", "sound/chars/shadowtrooper/cloak.wav" ) ||
+					  !media.Audio( "/decloak", "sound/chars/shadowtrooper/decloak.wav" ) ) ) {
+		return false;
+	}
+	const idStr &root = media.root;
+	idStr		&fx	  = media.effects;
+	fx = "effect effects/" + root + "\n{\nsize 640\nsound \"burst\" { soundShader \"sound/" + root + "/expire\" }\n";
+	// Like FlybyExplosion, split the line count across the two spark materials.
+	for ( int i = 0; i < 2; ++i ) {
+		fx += va( "spawner \"lines%d\" { count 2,5\nline { duration 0.1,0.2 blend add material \"%s/spark%s\"\n"
+				  "start { size { line 0.2,0.5 } length { box 12,-10,-10,18,10,10 } fade { box 0.25,1 } }\n"
+				  "motion { fade { envelope linear } } end { fade { point 0 } }\n}\n}\n",
+				  i, root.c_str( ), i ? "2" : "" );
+	}
+	fx += "spawner \"tails\" { count 8,21\nline { trailingLine duration 0.7,1.1 blend add gravity 0.4375,0.5625 "
+		  "material \"" +
+		  root +
+		  "/spark\"\nstart { velocity { box 120,-80,-80,250,80,80 } size { line 0.3,0.4 } length { line 4,0,0,10,0,0 } "
+		  "}\n"
+		  "motion { length { envelope linear } } end { length { line 0.1,0,0,1,0,0 } }\n}\n}\n";
+	fx += "spawner \"steam\" { count 4,7\nsprite { duration 0.9,1 blend add gravity -0.03,-0.015 material \"" + root +
+		  "/steam\"\nstart { velocity { box 8,-12,-12,16,12,12 } size { line 4,4,12,12 } fade { box 0.2,0.4 } }\n"
+		  "motion { size { envelope linear } fade { envelope linear } } end { size { line 12,12,24,24 } fade { point 0 "
+		  "} }\n}\n}\n";
+	fx += "effect \"smoke\" { effect \"effects/" + root + "/single\" effect \"effects/" + root + "/double\" }\n}\n";
+	return media.Publish( );
+}
+
+static void ExportArenaDeployables( const char *base ) {
+	assetSet_t	  assets;
+	uint64_t	  work	 = bspSettings_t( ).maximumReferences;
+	uint64_t	  output = 8u * 1024u * 1024u;
+	idList<idStr> owned;
+	flybyMedia_t  media = { assets, work, output, owned, idStr( outputNamespace.assets ) + "/deployables", "", "", "" };
+	if ( !OpenSources( base, assets ) || !ExportDeployables( media ) ) {
+		for ( int i = 0; i < owned.Num( ); ++i ) {
+			fileSystem->RemoveFileChecked( owned[ i ] );
+		}
+		common->Warning( "jkxQ3Convert: incomplete %s deployables", outputNamespace.assets );
+		return;
+	}
+	common->Printf( "jkxQ3Convert: exported %s deployables\n", outputNamespace.assets );
+}

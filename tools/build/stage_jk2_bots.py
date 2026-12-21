@@ -51,12 +51,50 @@ def cap_refresh(previous: bytes, generated: bytes) -> bool:
     return cursor == len(before)
 
 
+def publish_deployables(title, base, q4, runtime, profile, cache):
+    """Stage only native deployable outputs and protect edited retail conversions."""
+    from hashlib import sha256
+    import json
+    from convert_yavin import promote_scene
+
+    receipt = ROOT / ".tmp/jkx" / f"{title}-deployables.json"
+    installed = runtime / "jkx"
+    game = profile / "jkx"
+    if receipt.exists():
+        for key, digest in json.loads(receipt.read_text(encoding="utf-8")).items():
+            path = installed / key
+            if (not path.is_relative_to(installed) or path.resolve() != path
+                    or sha256(path.read_bytes()).hexdigest() != digest):
+                raise ValueError(f"Changed deployable asset {path}")
+        return
+    label = f"{title}-deployables"
+    for path in (profile / f"{label}-process.log", game / f"logs/{label}.log"):
+        path.unlink(missing_ok=True)
+    log = native_run(runtime / "jkx.exe", runtime, q4, profile, cache, label,
+                     ["+set", "s_noSound", "1", "+jkxQ3Convert", "--title", title, label, str(base)],
+                     180, visible=True, render_api="vulkan")
+    if f"jkxQ3Convert: exported {title} deployables" not in log:
+        raise RuntimeError(f"Check {label}.log for deployable conversion errors")
+    keys = [f"materials/{title}/deployables.mtr", f"sound/{title}/deployables.sndshd",
+            f"effects/{title}/deployables.fx"]
+    for folder in ("sound", "textures", "effects"):
+        keys.extend(path.relative_to(game).as_posix()
+                    for path in (game / folder / title / "deployables").rglob("*") if path.is_file())
+    for key in keys:
+        src, dest = game / key, installed / key
+        if src.resolve() != src or dest.resolve() != dest or dest.exists() or not src.stat().st_size:
+            raise ValueError(f"Unexpected deployable output {key}")
+    promote_scene(game, installed, keys, {}, receipt)
+    print(f"Published {len(keys)} {title} deployable assets")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--retail-base", type=Path, required=True)
     parser.add_argument("--x", type=int, required=True)
     parser.add_argument("--title", choices=("jk2", "jk3"), default="jk2")
+    parser.add_argument("--deployables-only", action="store_true")
     args = parser.parse_args()
     title = args.title
     academy = title == "jk3"
@@ -67,6 +105,9 @@ def main():
     runtime = ROOT / ".install"
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
     cache = ROOT / ".tmp/jkx/runtime-cache"
+    publish_deployables(title, args.retail_base.resolve(), args.q4.resolve(), runtime, profile, cache)
+    if args.deployables_only:
+        return
     output = Path(f"jkx/def/{title}mp_roster.def")
     label = "academy-roster" if academy else "ffa-roster"
     for path in (profile / f"{label}-process.log", profile / f"jkx/logs/{label}.log"):

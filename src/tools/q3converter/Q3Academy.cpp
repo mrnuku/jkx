@@ -711,6 +711,35 @@ bool AddString( idStr &output, int slot, idStr value ) {
 
 #include "Q3Selection.inl"
 
+// CG_DrawInvenSelect resolves SP_INGAME_<classname>. Keep the MP additions
+// separate so a refresh doesn't republish the campaign layout or its icons.
+static bool HoldableLabels( assetSet_t &assets ) {
+	static const char *const keys[]		 = { "ITEM_SHIELD", "ITEM_MEDPAC_BIG", "ITEM_EWEB_HOLDABLE", "ITEM_CLOAK",
+											 "ITEM_MEDPAC" };
+	const int				 count		 = sizeof( keys ) / sizeof( keys[ 0 ] );
+	const int				 first		 = 91200102;
+	idStr					 declaration = "entityDef academy_holdable_labels\n{\n";
+	for ( int i = 0; i < count; ++i ) {
+		declaration += va( "\"%s\" \"#str_%d\"\n", keys[ i ], first + i );
+	}
+	for ( const char *language : languages ) {
+		idDict values;
+		if ( !StringTable( assets, language, "sp_ingame", values, keys, count ) ) {
+			return false;
+		}
+		idStr text = "{\n";
+		for ( int i = 0; i < count; ++i ) {
+			if ( !AddString( text, first + i, values.GetString( keys[ i ] ) ) ) {
+				return false;
+			}
+		}
+		if ( !WriteText( va( "strings/%s_jk3_holdables.lang", language ), text + "}\n" ) ) {
+			return false;
+		}
+	}
+	return WriteText( "def/jk3_holdables.def", declaration + "}\n" );
+}
+
 bool Presentation( assetSet_t &assets ) {
 	idStr declaration = "entityDef jk3_presentation\n{\n";
 	for ( const char *language : languages ) {
@@ -3379,6 +3408,9 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	}
 	if ( task == "arsenal" ) {
 		return ExportArsenalBatch( assets, true );
+	}
+	if ( task == "hud-holdables" ) {
+		return HoldableLabels( assets );
 	}
 	if ( task == "character" && args.Argc( ) == 5 ) {
 		return Character( assets, args.Argv( 4 ) );

@@ -12747,7 +12747,8 @@ static bool PublishArenaDecl( const idStr &path, const idStr &text, idStrList &o
 }
 
 // Outcast and Academy MP bg_itemlist. Keep the retail identity for bot goal association.
-static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &output, idStrList &owned ) {
+static bool ExportArenaItems( const bspView_t &bsp, const char *base, const char *stem, idStr &output,
+							  idStrList &owned ) {
 	struct pickup_t {
 		const char *name;
 		const char *model;
@@ -12756,48 +12757,63 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 		bool		academyOnly = false;
 	};
 
-	static const pickup_t pickups[] = { { "item_medpak_instant", "models/map_objects/mp/medpac.md3", 30 },
-										{ "item_shield_sm_instant", "models/map_objects/mp/psd_sm.md3", 20 },
-										{ "item_shield_lrg_instant", "models/map_objects/mp/psd.md3", 20 },
-										{ "item_medpac", "models/map_objects/mp/bacta.md3", 60 },
-										{ "item_force_boon", "models/map_objects/mp/force_boon.md3", 120 },
-										{ "item_seeker", "models/items/remote.md3", 60 },
-										{ "item_shield", "models/map_objects/mp/shield.md3", 60 },
-										{ "item_sentry_gun", "psgun", 60 },
-										// Academy's old Bryar retains the original item classname.
-										// Both melee pickups use the baton world model in bg_itemlist.
-										{ "weapon_blaster_pistol", "academy_pistol_model", 5, NULL, true },
-										{ "weapon_bryar_pistol", "bryar_world_model", 5, NULL, true },
-										{ "weapon_concussion_rifle", "academy_concussion_model", 5, NULL, true },
-										{ "weapon_stun_baton", "baton_world_model", 5, NULL, true },
-										{ "weapon_melee", "baton_world_model", 5, NULL, true },
-										{ "weapon_blaster", "e11_world_model", 5 },
-										{ "weapon_disruptor", "disruptor_world_model", 5 },
-										{ "weapon_demp2", "demp2_world_model", 5 },
-										{ "weapon_rocket_launcher", "rocket_world_model", 5 },
-										// Both MP CG_RegisterItemVisuals paths use world_model[1] for
-										// these weapons. Keep their weapon identities even though they
-										// share the ammo meshes and adjustRespawnTime's ammo interval.
-										{ "weapon_thermal", "models/weapons2/thermal/thermal_pu.md3", 40 },
-										{ "weapon_trip_mine", "models/weapons2/laser_trap/laser_trap_pu.md3", 40 },
-										{ "weapon_det_pack", "models/weapons2/detpack/det_pack_pu.md3", 40 },
-										{ "ammo_rockets", "models/items/rockets.md3", 40 },
-										{ "ammo_thermal", "models/weapons2/thermal/thermal_pu.md3", 40 },
-										{ "ammo_tripmine", "models/weapons2/laser_trap/laser_trap_pu.md3", 40 },
-										{ "ammo_detpack", "models/weapons2/detpack/det_pack_pu.md3", 40 },
-										{ "weapon_bowcaster", "models/jk2/bowcaster_world.md5mesh", 5 },
-										{ "weapon_repeater", "models/jk2/repeater_world.md5mesh", 5 },
-										{ "weapon_flechette", "models/jk2/flechette_world.md5mesh", 5 },
-										{ "ammo_blaster", "models/items/energy_cell.md3", 40 },
-										{ "ammo_powercell", "models/items/power_cell.md3", 40 },
-										{ "ammo_metallic_bolts", "models/items/metallic_bolts.md3", 40 },
-										{ "team_CTF_redflag", "models/flags/r_flag.md3", 0, "mp_ctf_marine_flag" },
-										{ "team_CTF_blueflag", "models/flags/b_flag.md3", 0, "mp_ctf_strogg_flag" } };
+	static const pickup_t pickups[] = {
+		{ "item_medpak_instant", "models/map_objects/mp/medpac.md3", 30 },
+		{ "item_shield_sm_instant", "models/map_objects/mp/psd_sm.md3", 20 },
+		{ "item_shield_lrg_instant", "models/map_objects/mp/psd.md3", 20 },
+		{ "item_medpac", "models/map_objects/mp/bacta.md3", 60 },
+		{ "item_medpac_big", "models/items/big_bacta.md3", 60, NULL, true },
+		{ "item_binoculars", "models/items/binoculars.md3", 60 },
+		// Academy uses sentry and bacta models for the unfinished pickup art.
+		{ "item_jetpack", "psgun", 60, NULL, true },
+		{ "item_cloak", "psgun", 60, NULL, true },
+		{ "item_ammodisp", "models/map_objects/mp/bacta.md3", 60, NULL, true },
+		{ "item_healthdisp", "models/map_objects/mp/bacta.md3", 60, NULL, true },
+		{ "item_eweb_holdable", "", 60, NULL, true },
+		{ "item_force_boon", "models/map_objects/mp/force_boon.md3", 120 },
+		{ "item_force_enlighten_light", "models/map_objects/mp/jedi_enlightenment.md3", 120 },
+		{ "item_force_enlighten_dark", "models/map_objects/mp/dk_enlightenment.md3", 120 },
+		{ "item_ysalimari", "models/map_objects/mp/ysalimari.md3", 120 },
+		{ "item_seeker", "models/items/remote.md3", 60 },
+		{ "item_shield", "models/map_objects/mp/shield.md3", 60 },
+		{ "item_sentry_gun", "psgun", 60 },
+		// Academy's old Bryar retains the original item classname.
+		// Both melee pickups use the baton world model in bg_itemlist.
+		{ "weapon_blaster_pistol", "academy_pistol_model", 5, NULL, true },
+		{ "weapon_bryar_pistol", "bryar_world_model", 5, NULL, true },
+		{ "weapon_concussion_rifle", "academy_concussion_model", 5, NULL, true },
+		{ "weapon_stun_baton", "baton_world_model", 5, NULL, true },
+		{ "weapon_melee", "baton_world_model", 5, NULL, true },
+		{ "weapon_blaster", "e11_world_model", 5 },
+		{ "weapon_disruptor", "disruptor_world_model", 5 },
+		{ "weapon_demp2", "demp2_world_model", 5 },
+		{ "weapon_rocket_launcher", "rocket_world_model", 5 },
+		// Both MP CG_RegisterItemVisuals paths use world_model[1] for
+		// these weapons. Keep their weapon identities even though they
+		// share the ammo meshes and adjustRespawnTime's ammo interval.
+		{ "weapon_thermal", "models/weapons2/thermal/thermal_pu.md3", 40 },
+		{ "weapon_trip_mine", "models/weapons2/laser_trap/laser_trap_pu.md3", 40 },
+		{ "weapon_det_pack", "models/weapons2/detpack/det_pack_pu.md3", 40 },
+		{ "ammo_rockets", "models/items/rockets.md3", 40 },
+		{ "ammo_thermal", "models/weapons2/thermal/thermal_pu.md3", 40 },
+		{ "ammo_tripmine", "models/weapons2/laser_trap/laser_trap_pu.md3", 40 },
+		{ "ammo_detpack", "models/weapons2/detpack/det_pack_pu.md3", 40 },
+		{ "weapon_bowcaster", "models/jk2/bowcaster_world.md5mesh", 5 },
+		{ "weapon_repeater", "models/jk2/repeater_world.md5mesh", 5 },
+		{ "weapon_flechette", "models/jk2/flechette_world.md5mesh", 5 },
+		{ "ammo_blaster", "models/items/energy_cell.md3", 40 },
+		{ "ammo_powercell", "models/items/power_cell.md3", 40 },
+		{ "ammo_metallic_bolts", "models/items/metallic_bolts.md3", 40 },
+		{ "team_CTF_redflag", "models/flags/r_flag.md3", 0, "mp_ctf_marine_flag" },
+		{ "team_CTF_blueflag", "models/flags/b_flag.md3", 0, "mp_ctf_strogg_flag" } };
 	entityView_t		  entities;
 	if ( !entities.Open( bsp ) ) {
 		return false;
 	}
 	idStrList converted;
+	idStrList	drops;
+	idStr		definitions;
+	const idStr dropRoot = idStr( outputNamespace.assets ) + "_" + stem + "_toss";
 	for ( int i = 1; i < entities.Count( ); i++ ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( !type ) {
@@ -12828,6 +12844,10 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 				return false;
 			}
 			idStr model = item.model;
+			if ( model.IsEmpty( ) ) {
+				// Every Academy arena exports the same E-Web rig for class deployment.
+				model = idStr( outputNamespace.assets ) + "_" + stem + "_eweb_model";
+			}
 			if ( idStr::CheckExtension( item.model, ".md3" ) ) {
 				model = StaticModelPath( item.model, idVec3( 1, 1, 1 ) );
 				// Retail flag models may contain animated cloth. Rebind the native
@@ -12871,6 +12891,20 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 						  wait > 0 ? wait : float( item.respawn ), wait == -1 || GiveOnlyItem( entities, targetName ) );
 			// A mapped wait equal to the default still overrides adaptation.
 			output += va( "\"arena_wait\" \"%.9g\"\n\"arena_random\" \"%.9g\"\n", wait, random );
+			if ( !idStr::Icmpn( item.name, "item_force_", 11 ) || !idStr::Icmp( item.name, "item_ysalimari" ) ) {
+				// Drops are dynamically spawned. The native definition supplies the
+				// title-specific mesh to joining clients as well as the authority.
+				const idStr drop = dropRoot + "_" + item.name;
+				output += "\"toss_powerup\" \"" + drop + "\"\n";
+				if ( drops.FindIndex( drop ) < 0 ) {
+					drops.Append( drop );
+					definitions +=
+						va( "entityDef %s\n{\n\"inherit\" \"arena_pickup\"\n\"spawnclass\" \"idMoveableItem\"\n"
+							"\"arena_item\" \"%s\"\n\"model\" \"%s\"\n\"toss_powerup\" \"%s\"\n"
+							"\"dropped\" \"1\"\n\"no_respawn\" \"1\"\n\"spin\" \"0\"\n}\n",
+							drop.c_str( ), item.name, model.c_str( ), drop.c_str( ) );
+				}
+			}
 			if ( team[ 0 ] ) {
 				output += va( "\"arena_team\" \"%s\"\n", team );
 			}
@@ -12898,6 +12932,13 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 			output += "}\n";
 			break;
 		}
+	}
+	if ( !definitions.IsEmpty( ) ) {
+		const idStr path = "def/" + dropRoot + ".def";
+		if ( !PublishGeneratedFile( path, definitions.c_str( ), definitions.Length( ) ) ) {
+			return false;
+		}
+		owned.Append( path );
 	}
 	return true;
 }
@@ -14365,7 +14406,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 	if ( success && isArena ) {
 		success = ( !outputNamespace.academy || PublishArenaWaypoints( stem, waypoints, remainingOutput, owned ) ) &&
 				  PublishMultiplayerArena( arena, stem, owned ) &&
-				  ExportArenaItems( bsp, retailBase, bakedEntities, owned );
+				  ExportArenaItems( bsp, retailBase, stem, bakedEntities, owned );
 		bakedEntities += arena.entities;
 	} else if ( success && !loadingKeys.IsEmpty( ) ) {
 		success = PublishCampaignLoading( stem, loadingKeys, owned );
@@ -19021,6 +19062,7 @@ static void ExportJK2BaseCeilingTurret( const char *base, bool definitionOnly ) 
 }
 
 #include "Q3Turret.inl"
+#include "Q3Deployables.inl"
 #include "Q3WeatherMedia.inl"
 
 static void ExportJK2CrystalBreak( const char *base ) {
@@ -23883,6 +23925,67 @@ static void ExportJK2TurretAudio( const char *base ) {
 	common->Warning( "jkxQ3Convert: failed to export JK2 turret firing sounds" );
 }
 
+// CG_DrawInvenSelect resolves INGAME_<classname>. ITEM_BINOCULARS is
+// already published by the datapad. The other four MP keys are distinct.
+static bool ExportOutcastHoldables( const char *base ) {
+	static const char *const keys[] = { "ITEM_SEEKER", "ITEM_SHIELD", "ITEM_MEDPAC", "ITEM_SENTRY_GUN" };
+	const int				 count	= sizeof( keys ) / sizeof( keys[ 0 ] );
+	jk2ObjectiveText_t		 entries[ count ];
+	assetSet_t				 assets;
+	if ( !OpenSources( base, assets ) || !ReadJK2ObjectiveText( assets, "strip/sp_ingame.sp", entries, keys, count ) ) {
+		return false;
+	}
+	idStr					 materials;
+	static const char *const names[] = { "seeker", "shieldwall" };
+	for ( const char *name : names ) {
+		const idStr		 source = va( "gfx/hud/i_icon_%s.tga", name );
+		assetReference_t ref;
+		idList<byte>	 bytes;
+		idStr			 path;
+		if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 4u * 1024u * 1024u ) ||
+			 !SharedSource( source, bytes, "image", path ) ) {
+			return false;
+		}
+		void	 *prior	 = NULL;
+		const int length = fileSystem->ReadFile( path, &prior );
+		if ( length >= 0 ) {
+			const bool same = prior && length == bytes.Num( ) && !memcmp( prior, bytes.Ptr( ), length );
+			if ( prior ) {
+				fileSystem->FreeFile( prior );
+			}
+			if ( !same ) {
+				return false;
+			}
+		} else if ( !PublishGeneratedFile( path, bytes.Ptr( ), bytes.Num( ) ) ) {
+			return false;
+		}
+		materials +=
+			va( "jk2/classic/%s\n{\nnoShadows\n{\nblend blend\nclamp\nmap %s\ncolored\n}\n}\n", name, path.c_str( ) );
+	}
+	for ( int i = 0; i < jk2ObjectiveLanguageCount; ++i ) {
+		idStr table = "{\n";
+		for ( const jk2ObjectiveText_t &entry : entries ) {
+			if ( entry.texts[ 0 ].IsEmpty( ) ) {
+				return false;
+			}
+			if ( !entry.texts[ i ].IsEmpty( ) ) {
+				AppendJK2ObjectiveString( table, entry.stringId, entry.texts[ i ] );
+			}
+		}
+		table += "}\n";
+		const idStr output = va( "strings/%s_jk2_holdables_datapad.lang", jk2ObjectiveLanguages[ i ].language );
+		if ( !PublishGeneratedFile( "q3campaign/" + output, table.c_str( ), table.Length( ) ) ) {
+			return false;
+		}
+		common->Printf( "jkxQ3Convert: campaign output %s\n", output.c_str( ) );
+	}
+	if ( !PublishGeneratedFile( "q3campaign/materials/jk2/holdables.mtr", materials.c_str( ), materials.Length( ) ) ) {
+		return false;
+	}
+	common->Printf( "jkxQ3Convert: campaign output materials/jk2/holdables.mtr\n" );
+	return true;
+}
+
 // Local retail media for the classic Outcast HUD. See Raven's CG_RegisterGraphics.
 static void ExportClassicDatapad( const char *base ) {
 	assetSet_t assets;
@@ -27586,6 +27689,11 @@ static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   
 										   "shadowtrooper", "shadowtrooper2" };
 
 static void ConvertWithNamespace( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 &&
+		 !idStr::Icmp( args.Argv( 1 ), outputNamespace.academy ? "jk3-deployables" : "jk2-deployables" ) ) {
+		ExportArenaDeployables( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), outputNamespace.academy ? "jk3-bots" : "jk2-bots" ) ) {
 		if ( !ExportBotRoster( args.Argv( 2 ) ) ) {
 			common->Warning( "jkxQ3Convert: bot roster export failed" );
@@ -27730,6 +27838,14 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-tripmine" ) == 0 ) {
 		ExportJK2PlayerDeployable( args.Argv( 2 ), false );
+		return;
+	}
+	if ( !outputNamespace.academy && args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "jk2-hud-holdables" ) ) {
+		if ( !ExportOutcastHoldables( args.Argv( 2 ) ) ) {
+			common->Warning( "jkxQ3Convert: Outcast holdable export failed" );
+		} else {
+			common->Printf( "jkxQ3Convert: Outcast holdable export complete\n" );
+		}
 		return;
 	}
 	if ( !outputNamespace.academy && !idStr::Icmp( args.Argv( 1 ), "jk2-arsenal-data" ) &&
@@ -28515,10 +28631,12 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert sound <retail base directory> <logical sample> <output stem>\n" );
 		common->Printf( "jkxQ3Convert jk2-local-ambience <OS BSP path> <retail base directory> <output stem>\n" );
 		common->Printf( "jkxQ3Convert roq <retail base directory> <video member> <output stem>\n" );
-		common->Printf( "jkxQ3Convert --title jk3 campaign-assets <retail base> "
-						"environment|presentation|captions|link|cast-plan|students-plan|cast|students|voice|movies|"
-						"jaden|academy_reborn|rosh_penin [arguments]\n" );
+		common->Printf(
+			"jkxQ3Convert --title jk3 campaign-assets <retail base> "
+			"environment|presentation|hud-holdables|captions|link|cast-plan|students-plan|cast|students|voice|movies|"
+			"jaden|academy_reborn|rosh_penin [arguments]\n" );
 		common->Printf( "jkxQ3Convert jk2-force-puff <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-hud-holdables <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-crawl <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-objectives <retail base directory>\n" );
 		common->Printf(
@@ -28601,6 +28719,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		}
 		common->Printf( "jkxQ3Convert jk2-npc-footsteps <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-mp-splashes <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert --title <jk2|jk3> <jk2-deployables|jk3-deployables> <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-anim-sounds <retail base directory>\njkxQ3Convert jk2-victory <retail base "
 						"directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-bacta <retail base directory>\n" );
@@ -28772,7 +28891,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		idStrList owned;
 		idStr	  items;
 		if ( !idGameDirPolicy::IsPortableSegment( stem ) || mapName.Icmp( stem ) ||
-			 !ExportArenaItems( bsp, args.Argv( 4 ), items, owned ) || items.IsEmpty( ) ||
+			 !ExportArenaItems( bsp, args.Argv( 4 ), stem, items, owned ) || items.IsEmpty( ) ||
 			 !PublishGeneratedFile( outputNamespace.Map( stem ) + ".items", items.c_str( ), items.Length( ) ) ) {
 			for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
 				fileSystem->RemoveFileChecked( owned[ i ] );

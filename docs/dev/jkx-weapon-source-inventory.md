@@ -2497,3 +2497,11 @@ Academy [gas pulses](../../src/game/jkx/weapon/BoltProjectile.cpp "jkxBoltProjec
 Correction to the earlier Wampa review. Academy bg_pmove.cpp PM_WeaponWampa runs on the captive. AI_Wampa.cpp owns EF_HELD_BY_WAMPA acquisition and release. JKX lacks that owner. Check BOTH_HANG_IDLE to BOTH_HANG_ATTACK, 150 ms saber trail, switch countdown, idle reset and release once capture exists.
 
 Release compilation, the combat policy fixture and native class parser passed. Converted punch media were staged. A9 still owes live contact, interruption, gas, brush and client feedback checks. No gameplay verification credit here.
+
+### A7 equipment media and definitions
+
+Native jkxQ3Convert imports Outcast and Academy deployable materials, sparks, nested smoke, sound stages, shield damage overlays and the Academy cloak reflection cube. Run tools/build/stage_jk2_bots.py with the matching --title, --q4, --retail-base, --x and --deployables-only to refresh an existing roster. The arena exporter carries the scene stem for E-Web placement and title-specific dropped powerup definitions. Maps need a new arena-item export for those attributes. No existing campaign geometry changed.
+
+Use tools/build/convert_yavin.py with --title, --q4 and --retail-base for equipment and hud-holdables. The shared campaign seeker selects the Outcast remote mesh and hiss or the Academy media. Academy bacta uses the four male and four female healing variants. Separate selector tables retain the retail item names and material bindings.
+
+Release converter and LLVM diagnostics passed. Native imports in the isolated Vulkan profile published 23 Outcast and 32 Academy deployable files. Academy check_media validated 25 rectangles, 102 base keys, 98 materials and the five supplementary names in the four retail languages. Full check_languages still fails on missing Brazilian entries from the existing 91000100 and 91200094 series. Check all 15 language tables independently of this media pass. In-match playback remains for A9.
