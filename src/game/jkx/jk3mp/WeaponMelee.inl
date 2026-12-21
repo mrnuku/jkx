@@ -53,21 +53,25 @@ void jkxWeaponMelee::FireMeleeJK3MP( bool alternate ) {
 	if ( gameLocal.isClient ) {
 		return;
 	}
+	PunchJK3MP( *owner, owner->GetEyePosition( ), owner->viewAngles.ToMat3( ), punch );
+}
+
+void jkxWeaponMelee::PunchJK3MP( idEntity &attacker, const idVec3 &eye, const idMat3 &axis, int punch ) {
 	trace_t		   trace;
-	idEntity	  *hit = jkxWeaponFire::TraceMeleeMP( *owner, trace );
+	idEntity	  *hit = jkxWeaponFire::TraceMeleeMP( attacker, eye, axis, trace );
 	if ( !hit ) {
 		return;
 	}
 	// WP_FireMelee plays contact on the attacker, even against the world.
-	owner->StartSound( va( "snd_kick%d", 1 + gameLocal.random.RandomInt( 4 ) ), SND_CHANNEL_ANY, 0, true, NULL );
+	attacker.StartSound( va( "snd_kick%d", 1 + gameLocal.random.RandomInt( 4 ) ), SND_CHANNEL_ANY, 0, true, NULL );
 	if ( hit->fl.takedamage ) {
 		// Raven WP_FireMelee rewards the second right hook. The swing, rather than
 		// the trigger button, selects the higher damage.
-		const bool heavy  = jkx::HeavyMeleeJK3MP( owner );
+		const bool heavy  = jkx::HeavyMeleeJK3MP( &attacker );
 		const int  damage = jkx::PunchDamageJK3MP( punch, heavy );
 		const int  before = hit->health;
-		jkx::DamageAtContactMP( *hit, owner, owner, owner->viewAngles.ToForward( ), "damage_arena_punch",
-								float( damage ), INVALID_JOINT, trace.endpos );
+		jkx::DamageAtContactMP( *hit, &attacker, &attacker, axis[ 0 ], "damage_arena_punch", float( damage ),
+								INVALID_JOINT, trace.endpos );
 		// player_die admits heavy melee claws alongside saber kills. A punch
 		// supplies the contact point but no saber sweep velocity.
 		if ( heavy && before > 0 && hit->health <= 0 && hit->IsType( jkxMultiplayerPlayer::Type ) ) {

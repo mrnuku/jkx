@@ -49,14 +49,7 @@ bool jkxMount::FireATST( idEntity *owner, int index, const idVec3 &aim ) {
 		return false;
 	}
 	const bool npc	 = owner == this;
-	const int  skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-	idStr	   name	 = index < 3 ? "legacy_shot_main" : index == 3 ? "legacy_shot_side" : "legacy_shot_rocket";
-	if ( npc ) {
-		name += "_ai";
-		if ( index >= 3 ) {
-			name += va( "%d", skill );
-		}
-	}
+	const idStr name  = jkx::WalkerShotSP( index, npc );
 	idVec3 muzzle;
 	if ( !LaunchShot( owner, index, name, aim, npc ? &aim : NULL, muzzle ) ) {
 		return false;

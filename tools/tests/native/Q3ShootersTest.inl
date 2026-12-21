@@ -9,7 +9,10 @@ static void TestShooters( ) {
 								  "{ classname info_notnull targetname entry origin \"23 24 25\" }\n"
 								  "{ classname target_position targetname entry origin \"33 34 35\" }\n"
 								  "{ classname misc_weapon_shooter weapon WP_THERMAL angle 90 wait 250 delay 600 random 400 "
-								  "spawnflags 3 target entry targetname mine }\n";
+								  "spawnflags 3 target entry targetname mine }\n"
+								  "{ classname misc_weapon_shooter weapon WP_RAPID_FIRE_CONC spawnflags 1 }\n"
+								  "{ classname misc_weapon_shooter weapon WP_TIE_FIGHTER }\n"
+								  "{ classname misc_weapon_shooter weapon WP_STUN_BATON }\n";
 	idList<unsigned char> bytes = EntityFixture( source, sizeof( source ) );
 	bspView_t			  bsp;
 	entityView_t		  entities;
@@ -22,6 +25,8 @@ static void TestShooters( ) {
 		const bool	  mp	  = ( variant & 1 ) != 0;
 		const bool	  academy = variant >= 2;
 		mapSettings_t settings;
+		settings.assetNamespace	   = academy ? "jk3" : "jk2";
+		settings.campaignModelStem = "shooter";
 		settings.entities		   = &entities;
 		settings.multiplayerArena  = mp;
 		settings.academyScene	   = academy;
@@ -38,6 +43,13 @@ static void TestShooters( ) {
 				   ( strstr( text, "shooter_blaster" ) != NULL ) == mp &&
 				   ( strstr( text, "misc_weapon_shooter" ) != NULL ) == academy,
 			   "shooter classes leaked across variants" );
+		const char *shot = strstr( text, "\"def_emplaced_projectile\"" );
+		Check( ( shot != NULL ) == ( academy && !mp ) &&
+				   ( !shot || ( strstr( shot, "\"jk3_shooter_emplaced_projectile\"" ) &&
+								!strstr( shot + 1, "\"def_emplaced_projectile\"" ) ) ),
+			   "point shooters lost the SP gun bolt or assigned it to a Repeater grenade" );
+		Check( ( strstr( text, "\"snd_kick4\" \"jkx/jk2/melee/punch4\"" ) != NULL ) == ( academy && mp ),
+			   "point baton lost the MP contact cues" );
 		if ( mp ) {
 			const char *point = strstr( text, "q3_shooter_point_7" );
 			Check( point && !strstr( point + 1, "q3_shooter_point_7" ) && strstr( text, "q3_shooter_point_8" ) &&

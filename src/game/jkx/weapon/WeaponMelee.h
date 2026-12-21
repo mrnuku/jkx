@@ -7,7 +7,8 @@ public:
 	void Spawn( );
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
-	static bool Melee( idActor &attacker, const idVec3 &muzzle, const idVec3 &direction, bool alternate );
+	static void PunchJK3MP( idEntity &attacker, const idVec3 &eye, const idMat3 &axis, int punch );
+	static bool Melee( idEntity &attacker, const idVec3 &muzzle, const idVec3 &direction, bool alternate );
 
 	int ActivePunch( ) const;
 	void ReceivePunch( int punch, int deadline );

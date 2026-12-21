@@ -1,6 +1,9 @@
 #include "../../Game_local.h"
 #include "../weapon/DeployedCharge.h"
 #include "../weapon/WeaponFire.h"
+#include "../weapon/WeaponMelee.h"
+#include "../ai/NPC.h"
+#include "../sp/vehicle/WalkerShot.h"
 #include "../weapon/Blaster.h"
 #include "../weapon/BoltProjectile.h"
 #include "MapShooter.h"
@@ -145,6 +148,13 @@ jkx::weapon_t jkxWeaponShooter::ShooterWeapon( const char *name ) {
 		const char *name;
 		weapon_t	weapon;
 	} choices[] = { { "WP_BOT_LASER", weapon_t::WP_BOT_LASER },
+					{ "WP_STUN_BATON", weapon_t::WP_STUN_BATON },
+					{ "WP_MELEE", weapon_t::WP_MELEE },
+					{ "WP_JAWA", weapon_t::WP_JAWA },
+					{ "WP_TUSKEN_RIFLE", weapon_t::WP_TUSKEN_RIFLE },
+					{ "WP_TUSKEN_STAFF", weapon_t::WP_TUSKEN_STAFF },
+					{ "WP_NOGHRI_STICK", weapon_t::WP_NOGHRI_STICK },
+					{ "WP_SCEPTER", weapon_t::WP_SCEPTER },
 					{ "WP_BRYAR_PISTOL", weapon_t::WP_BRYAR_PISTOL },
 					{ "WP_BLASTER_PISTOL", weapon_t::WP_BLASTER_PISTOL },
 					{ "WP_BLASTER", weapon_t::WP_BLASTER },
@@ -161,23 +171,112 @@ jkx::weapon_t jkxWeaponShooter::ShooterWeapon( const char *name ) {
 
 	for ( int i = 0; i < int( sizeof( choices ) / sizeof( choices[ 0 ] ) ); ++i ) {
 		if ( !idStr::Icmp( name, choices[ i ].name ) ) {
-			return choices[ i ].weapon;
+			const weapon_t weapon = choices[ i ].weapon;
+			return gameLocal.isMultiplayer &&
+						   ( weapon == weapon_t::WP_BOT_LASER || jkx::AcademySpecialistWeapon( weapon ) )
+					   ? weapon_t::WP_NONE
+					   : weapon;
 		}
 	}
 	return weapon_t::WP_NONE;
 }
 
-bool jkxWeaponShooter::FireWeapon( ) {
-	using jkx::weapon_t;
-	const weapon_t weapon	  = ShooterWeapon( spawnArgs.GetString( "weapon" ) );
-	if ( weapon == weapon_t::WP_BOT_LASER && gameLocal.isMultiplayer ) {
+bool jkxWeaponShooter::FireMountedSP( int walker, const idVec3 &start, idVec3 direction ) {
+	idStr key;
+	if ( walker ) {
+		key = jkx::WalkerShotSP( walker, true );
+		// With no enemy the AT-ST uses the last muzzle direction. With a
+		// live one FireWeapon recomputes SPOT_HEAD on each repeating shot.
+		idEntity *target = enemy.GetEntity( );
+		if ( target ) {
+			const idVec3 head = target->IsType( idActor::Type )
+									? jk2::ActorHeadSpot( *static_cast<idActor *>( target ) )
+									: target->GetPhysics( )->GetOrigin( );
+			direction		  = head - start;
+			if ( direction.Normalize( ) == 0.0f ) {
+				return false;
+			}
+		}
+	} else {
+		// The dummy has a client, but neither an NPC record nor a gun
+		// owner. WP_EmplacedFire uses the full-speed, full-damage shot.
+		key = spawnArgs.GetString( "def_emplaced_projectile", "emplaced_round" );
+	}
+	idDict args;
+	args.SetInt( "instance", GetInstance( ) );
+	idEntity *entity = gameLocal.SpawnEntityDef( key, &args );
+	if ( !entity || !entity->IsType( idProjectile::Type ) ) {
+		if ( entity ) {
+			entity->PostEventMS( &EV_Remove, 0 );
+		}
 		return false;
 	}
-	const idDict  *definition = jkxWeaponFire::Definition( weapon );
+	idProjectile &shot = *static_cast<idProjectile *>( entity );
+	if ( walker ) {
+		jkx::BindWalkerShotSP( shot, GetGameTitle( ), walker );
+	}
+	shot.Create( this, start, direction );
+	shot.Launch( start, direction, vec3_origin );
+	return true;
+}
+
+bool jkxWeaponShooter::FireWeapon( ) {
+	using jkx::weapon_t;
+	const char	*name	   = spawnArgs.GetString( "weapon" );
+	const bool	 alternate = ( spawnArgs.GetInt( "source_spawnflags" ) & 1 ) != 0;
+	const idMat3 aim	   = viewAngles.ToMat3( );
+	idVec3		 start	   = GetPhysics( )->GetOrigin( );
+	weapon_t	 weapon	   = ShooterWeapon( name );
+	if ( !gameLocal.isMultiplayer ) {
+		const bool side = !idStr::Icmp( name, "WP_ATST_SIDE" );
+		if ( side || !idStr::Icmp( name, "WP_ATST_MAIN" ) ) {
+			return FireMountedSP( jkx::WalkerShooterIndex( side, alternate ), start, aim[ 0 ] );
+		}
+		const bool rapid = !idStr::Icmp( name, "WP_RAPID_FIRE_CONC" );
+		if ( ( rapid && !alternate ) || !idStr::Icmp( name, "WP_EMPLACED_GUN" ) ||
+			 !idStr::Icmp( name, "WP_TIE_FIGHTER" ) ) {
+			return FireMountedSP( 0, start, aim[ 0 ] );
+		}
+		if ( rapid ) {
+			weapon = weapon_t::WP_REPEATER;
+		}
+	} else if ( !idStr::Icmp( name, "WP_EMPLACED_GUN" ) ) {
+		// OpenJK's zeroed client has no emplacedIndex. WP_FireEmplaced
+		// returns before spawning a missile, leaving repeat timing intact.
+		return true;
+	}
+	const jkx::npcAttack_t request = jkx::ShooterAttackJK3( gameLocal.isMultiplayer, weapon, alternate );
+	if ( request == jkx::npcAttack_t::Animation ) {
+		return true;
+	}
+	if ( request == jkx::npcAttack_t::Melee || weapon == weapon_t::WP_STUN_BATON ) {
+		// MP's melee code bypasses CalcMuzzlePoint. G_ClientForShooter
+		// initializes neither ps.origin nor viewheight nor a right hook.
+		if ( gameLocal.isMultiplayer ) {
+			if ( weapon == weapon_t::WP_MELEE ) {
+				jkxWeaponMelee::PunchJK3MP( *this, vec3_origin, aim, 1 );
+			} else {
+				jkxWeaponFire::FireStunBatonMP( *this, vec3_origin, aim, aim[ 0 ] );
+			}
+		} else if ( request == jkx::npcAttack_t::Melee ) {
+			jkxWeaponMelee::Melee( *this, start, aim[ 0 ], alternate );
+		} else {
+			StartSoundShader( declManager->FindSound( "baton_fire", false ), SND_CHANNEL_WEAPON, 0, false, NULL );
+			jkxWeaponFire::FireStunBaton( *this, start, aim[ 0 ] );
+		}
+		// A miss is still a valid shot and may schedule another attack.
+		return true;
+	}
+	if ( weapon == weapon_t::WP_NOGHRI_STICK ) {
+		// Both SP sources dereference NPC->currentAim unconditionally here.
+		// A point shooter has no NPC. Let the caller diagnose this profile.
+		return false;
+	}
+	const idDict *definition = jkxWeaponFire::Definition( weapon );
 	if ( !definition ) {
 		return false;
 	}
-	const bool alt = weapon != weapon_t::WP_BOT_LASER && ( spawnArgs.GetInt( "source_spawnflags" ) & 1 ) != 0;
+	const bool alt = request == jkx::npcAttack_t::Secondary;
 	if ( weapon == weapon_t::WP_DET_PACK && alt ) {
 		jkxDeployedCharge::DetonateDetPacks( this );
 		return true;
@@ -195,10 +294,8 @@ bool jkxWeaponShooter::FireWeapon( ) {
 		return false;
 	}
 
-	const idMat3 aim = viewAngles.ToMat3( );
 	// SP keeps the authored muzzle current indefinitely. MP computes its
 	// weapon offset from the dummy client's zero viewheight instead.
-	idVec3 start = GetPhysics( )->GetOrigin( );
 	if ( gameLocal.isMultiplayer ) {
 		start = jkxWeaponFire::CalcMuzzlePointMP( weapon, true, start, aim );
 	}

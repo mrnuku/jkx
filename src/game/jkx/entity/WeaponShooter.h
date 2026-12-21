@@ -22,4 +22,5 @@ private:
 	void Event_Fire( );
 	void Event_Use( idEntity *activator );
 	bool FireWeapon( );
+	bool FireMountedSP( int walker, const idVec3 &start, idVec3 direction );
 };

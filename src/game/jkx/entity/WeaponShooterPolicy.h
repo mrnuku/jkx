@@ -2,11 +2,28 @@
 
 #include "../GameVariant.h"
 #include "../weapon/WeaponIdentity.h"
+#include "../jk3sp/weapon/Combat.h"
 
 namespace jkx {
 constexpr bool ArenaShooter( gameVariant_t variant, bool mapShooter, bool weaponShooter ) {
 	return ( variant == gameVariant_t::JK2MP && mapShooter ) ||
 		   ( variant == gameVariant_t::JK3MP && ( mapShooter || weaponShooter ) );
+}
+
+// Only SP has the walker and special NPC weapon names. A point shooter
+// never has the actor animation events used to inflict staff damage.
+constexpr int WalkerShooterIndex( bool side, bool alternate ) {
+	return side ? ( alternate ? 4 : 3 ) : 1;
+}
+
+constexpr npcAttack_t ShooterAttackJK3( bool multiplayer, weapon_t weapon, bool alternate ) {
+	if ( weapon == weapon_t::WP_MELEE ) {
+		return npcAttack_t::Melee;
+	}
+	if ( !multiplayer && AcademySpecialistWeapon( weapon ) ) {
+		return NpcAttackJK3( weapon, alternate );
+	}
+	return alternate && weapon != weapon_t::WP_BOT_LASER ? npcAttack_t::Secondary : npcAttack_t::Primary;
 }
 
 constexpr bool ShooterLobTarget( bool multiplayer, bool hasTarget, bool enemy, bool hasPosition ) {

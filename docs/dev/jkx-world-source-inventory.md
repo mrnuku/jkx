@@ -4719,3 +4719,13 @@ The W8 ledger recorded jump-pad.launch as waiting for MP jetpack movement. A7 no
 Raven d71d53e8 and OpenJK BG_TouchJumpPad accept both jetpack and floating movement. The client predicts this path even on a LINEAR brush. The server trigger_push_touch linear path rejects both kinds of flight, while Use_target_push accepts a floating Grip victim and rejects active jetpacks. Preserve dead and frozen handling, ordinary pad launches and both SP paths. The shared PushClient checks player state and the Academy predicate owns the receiver exceptions.
 
 F9PushTest.inl covers ordinary, floating and jetpack admission and the client versus server split. The live follow-up is to compare launch velocity on the same three receivers with an active pack and a lifted player. This supersedes the earlier missing movement producer, without claiming a live pad test.
+
+### W8 specialist shooters
+
+Academy SP d71d53e8 g_weapon.cpp misc_weapon_shooter_fire supplies a client without an NPC. FireWeapon dispatches AT-ST main and side shots, emplaced and TIE rounds, rapid concussion and its repeater alternate, Jawa, Tusken, Scepter, melee and baton. Shared walker shot selection and presentation retain the operator skill and title. The map point supplies its own aim. Converter media collection now handles standalone mounted shots independently of occupied chairs.
+
+Academy MP d71d53e8 g_misc.c disables SP_misc_weapon_shooter. OpenJK enables it. G_ClientForShooter clears the temporary player state, while the entity retains the map origin. WP_FireMelee and WP_FireStunBaton use that zeroed player origin and view height. Ranged attacks use the emitter. WP_FireEmplaced returns without an emplacedIndex. This is fork behavior, with no shipped arena point shooter to qualify. The MP mapping covers supported on-foot profiles. A hypothetical custom Siege class-zero heavy melee flag needs a separately authored case.
+
+The SP Noghri primary reads NPC currentAim unconditionally in the release and OpenJK. A point has no NPC. The source supplies no legal aim value, so the existing failed-shot diagnostic identifies the profile. Staff and Noghri alternate contacts require the actor animation event, which a point cannot produce. Recheck if the source actor contract changes. This supersedes the shared A6/A8 dependency in the W8 ledger.
+
+The Vulkan Yavin1b probe in tools/tests/jkx_point_weapons.py activated 13 isolated emitters on medium difficulty. Native entities included main, side and rocket walker shots, emplaced rounds, a repeater grenade and Jawa and Tusken bolts. The Scepter dispatch trace and expected Noghri warning were present. This checks launches, not impact damage. No authored maps changed.
