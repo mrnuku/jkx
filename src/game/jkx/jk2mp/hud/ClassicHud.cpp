@@ -10,17 +10,16 @@
 // medpac and binoculars is never placed and has no selectable icon.
 struct outcastHoldable_t {
 	bool jkxHudState::*owned;
-	int				   impulse;
 	const char		  *icon;
 	const char		  *label;
 };
 
 static constexpr outcastHoldable_t outcastHoldables[] = {
-	{ &jkxHudState::seeker, jkx::useSeekerImpulse, "jk2/classic/seeker", "#str_90001900" },
-	{ &jkxHudState::portableShield, jkx::useShieldImpulse, "jk2/classic/shieldwall", "#str_90001971" },
-	{ &jkxHudState::medpac, jkx::useBactaImpulse, "jk2/classic/holdable0", "#str_90001970" },
-	{ &jkxHudState::binoculars, jkx::useBinocularsImpulse, "jk2/classic/holdable1", "#str_90001898" },
-	{ &jkxHudState::sentry, jkx::useSentryImpulse, "jk2/classic/holdable2", "#str_90001902" } };
+	{ &jkxHudState::seeker, "jk2/classic/seeker", "#str_90001900" },
+	{ &jkxHudState::portableShield, "jk2/classic/shieldwall", "#str_90001971" },
+	{ &jkxHudState::medpac, "jk2/classic/holdable0", "#str_90001970" },
+	{ &jkxHudState::binoculars, "jk2/classic/holdable1", "#str_90001898" },
+	{ &jkxHudState::sentry, "jk2/classic/holdable2", "#str_90001902" } };
 static constexpr int outcastItemCount = sizeof( outcastHoldables ) / sizeof( outcastHoldables[ 0 ] );
 
 static bool HasHoldable( const jkxHudState &state, int item ) {
@@ -35,7 +34,7 @@ void jkxClassicMatchHud::InventoryCommand( idPlayer &view, const char *command )
 	int				 &item = view.classicSelector.item;
 	if ( !idStr::Icmp( command, "invuse" ) ) {
 		if ( HasHoldable( state, item ) ) {
-			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "_impulse%d\n", outcastHoldables[ item ].impulse ) );
+			static_cast<jkxMultiplayerPlayer &>( view ).TapItemMP( );
 		}
 		return;
 	}

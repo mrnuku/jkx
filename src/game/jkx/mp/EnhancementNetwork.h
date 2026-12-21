@@ -11,15 +11,16 @@ struct enhancementSampleMP_t {
 	enhancementMP_t state;
 	int				seeingUntil = 0;
 
-	// Dodge uses 0..4, leaving bit 3 for Academy's independent
-	// get-up torso push. Leave all other bits for Valid() to reject.
+	// Academy uses bit 3 for the get-up torso and bit 5 for PW_PULL.
+	// The separate throwReady snapshot supplies the effect deadline.
 	constexpr int PoseByte( bool academy ) const {
-		return state.dodgeAnim | ( academy && state.getupPush ? 8 : 0 );
+		return state.dodgeAnim | ( academy && state.getupPush ? 8 : 0 ) | ( academy && state.pullEffect ? 32 : 0 );
 	}
 
 	constexpr void ReadPoseByte( bool academy, int value ) {
 		state.getupPush = academy && ( value & 8 ) != 0;
-		state.dodgeAnim = academy ? value & ~8 : value;
+		state.pullEffect = academy && ( value & 32 ) != 0;
+		state.dodgeAnim	 = academy ? value & ~40 : value;
 	}
 
 	constexpr bool Deadline( int value, int duration ) const {
@@ -47,7 +48,8 @@ struct enhancementSampleMP_t {
 			   state.rageDrainTime != old.rageDrainTime || state.protectDrainTime != old.protectDrainTime ||
 			   state.absorbDrainTime != old.absorbDrainTime || seeingUntil != previous.seeingUntil ||
 			   state.dodgeAnim != old.dodgeAnim || state.dodgeUntil != old.dodgeUntil ||
-			   state.pushEffectTime != old.pushEffectTime || state.getupPush != old.getupPush;
+			   state.pushEffectTime != old.pushEffectTime || state.getupPush != old.getupPush ||
+			   state.pullEffect != old.pullEffect;
 	}
 
 	constexpr enhancementSampleMP_t At( int currentLife, int instance, int snapshot, bool alive ) const {

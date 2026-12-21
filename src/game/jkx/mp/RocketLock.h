@@ -8,6 +8,17 @@ struct rocketLock_t {
 	static constexpr int feedback = 8 * wedge;
 	static constexpr int guidance = 10 * wedge;
 
+	// PM_RocketLock tests the ordinal PW_CLOAKED (11) against the packed
+	// powerup mask. Of the available arena powers, PW_PULL (bit 3) matches.
+	// Actual cloak only breaks guidance in rocketThink after launch.
+	static constexpr bool BreakLockJK3MP( bool pull, int until, int now ) {
+		return pull && until > 0 && until >= now;
+	}
+
+	static constexpr bool IgnoreTarget( bool notarget, bool academyMP, bool cloakOwned ) {
+		return notarget && !( academyMP && cloakOwned );
+	}
+
 	static constexpr int Wedges( int elapsed, bool siege ) {
 		const int count = elapsed / ( siege ? 2 * wedge : wedge );
 		return count < 0 ? 0 : count > 8 ? 8 : count;

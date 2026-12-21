@@ -13334,6 +13334,10 @@ void idPlayer::PerformImpulse( int impulse, bool consoleRequest ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->ForceTeamPower( impulse == jkx::teamHealImpulse );
 		return;
 	}
+	if ( jkx::ItemButtonImpulseMP( impulse ) && IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->ItemButtonEventMP( impulse );
+		return;
+	}
 	const bool enhancement	 = impulse == jkx::seeingImpulse || impulse == jkx::rageImpulse ||
 							   impulse == jkx::protectImpulse || impulse == jkx::absorbImpulse;
 	const bool academyAction = ( impulse == jkx::useEWebImpulse || jkx::AcademyEquipmentImpulse( impulse ) ) &&
@@ -15268,7 +15272,7 @@ void idPlayer::Think( void ) {
 		usercmd.upmove		= 0;
 		// MLOOK is a native preference. Synthesizing a release recenters the view.
 		usercmd.buttons &= BUTTON_MLOOK;
-		usercmd.flags &= ~( UCF_SABER_BLOCK | UCF_GESTURE );
+		usercmd.flags &= ~( UCF_SABER_BLOCK | UCF_GESTURE | UCF_USE_ITEM );
 		if ( control.scripted ) {
 			oldFlags = usercmd.flags;
 		}
