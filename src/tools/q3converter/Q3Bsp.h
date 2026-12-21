@@ -155,6 +155,10 @@ struct bspBrushSide_t {
 class bspView_t {
 public:
 	bool Open( const unsigned char *bytes, int length, const bspSettings_t &settings = bspSettings_t( ) );
+	// Expanded world brushes follow the original world range but have no
+	// leaves in its compiled tree. This metadata lives only on the view.
+	bool SetSubmapBrushRange( const bspView_t &original );
+	int SubmapBrushCount( const bspModel_t &world ) const;
 	bool IsValid( ) const;
 	const bspDiagnostic_t &Diagnostic( ) const;
 	const unsigned char *LumpData( lumpKind_t kind ) const;
@@ -192,6 +196,9 @@ private:
 	bool				 valid	  = false;
 	int					 clusters = 0;
 	int					 rowBytes = 0;
+	int					 originalWorldBrushes = 0;
+	int					 worldBrushStart	  = 0;
+	int					 worldBrushCount	  = 0;
 
 	static int Stride( lumpKind_t kind );
 	static uint32_t Unsigned( const unsigned char *at );

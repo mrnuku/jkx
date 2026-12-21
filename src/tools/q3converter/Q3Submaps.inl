@@ -86,7 +86,7 @@ static bool ExpandSubmaps( const bspView_t &original, const unsigned char *origi
 		}
 		budget.memoryLimit -= size_t( resident );
 		if ( !MergeSubmapGeometry( bsp, child, origin, yaw, text.c_str( ), text.Length( ) + 1, merged, budget ) ||
-			 !bsp.Open( merged.Ptr( ), merged.Num( ), budget ) ) {
+			 !bsp.Open( merged.Ptr( ), merged.Num( ), budget ) || !bsp.SetSubmapBrushRange( original ) ) {
 			common->Warning( "jkxQ3Convert: invalid or over-budget submap geometry in %s at %d", path.c_str( ), i );
 			return false;
 		}

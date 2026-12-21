@@ -28,7 +28,10 @@ static idList<unsigned char> SubmapBytes( const char *text, bool child ) {
 	const int length = int( strlen( text ) ) + 1;
 	memcpy( fixture.Allocate( LUMP_ENTITIES, length ), text, length );
 	if ( child ) {
-		memcpy( fixture.lumps[ LUMP_SHADERS ].Ptr( ), "textures/test/ship", sizeof( "textures/test/ship" ) );
+		unsigned char *shader = fixture.lumps[ LUMP_SHADERS ].Ptr( );
+		memcpy( shader, "textures/test/ship", sizeof( "textures/test/ship" ) );
+		PutInt( shader + 64, 0 );
+		PutInt( shader + 68, raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE );
 	}
 	unsigned char *models	= fixture.Allocate( LUMP_MODELS, 2 * 40 );
 	unsigned char *brushes	= fixture.Allocate( LUMP_BRUSHES, 2 * 12 );
@@ -180,6 +183,25 @@ static void TestSubmaps( ) {
 				   SubmapValue( entities, 1, "model", "*1" ) && SubmapValue( entities, 2, "model", "*2" ) &&
 				   SubmapValue( entities, 4, "model", "*3" ) && SubmapValue( entities, 4, "spawnflags", "512" ),
 			   "submap model numbering or world isolation" );
+		// Neither instance is in the parent leaf tree. Both world hulls
+		// must occlude, but their opaque inline brushes remain model-local.
+		bspModel_t	 world;
+		worldRay_t	 hit;
+		uint64_t	 work		   = 1024;
+		const double firstStart[]  = { 14, 40, 50 };
+		const double firstEnd[]	   = { 46, 40, 50 };
+		const double secondStart[] = { 60, 54, -20 };
+		const double secondEnd[]   = { 60, 86, -20 };
+		const double inlineStart[] = { -16, 0, 0 };
+		const double inlineEnd[]   = { 16, 0, 0 };
+		Check( merged.SetSubmapBrushRange( parent ) && merged.ReadModel( 0, world ) &&
+				   TraceWorldRay( merged, world, firstStart, firstEnd, limits, work, hit ) && hit.brush == 1 &&
+				   fabs( hit.fraction - 0.25 ) < 0.001 &&
+				   TraceWorldRay( merged, world, secondStart, secondEnd, limits, work, hit ) && hit.brush == 2 &&
+				   fabs( hit.fraction - 0.25 ) < 0.001 &&
+				   TraceWorldRay( merged, world, inlineStart, inlineEnd, limits, work, hit ) && hit.brush == -1 &&
+				   hit.fraction == 1 && !hit.startSolid,
+			   "world ray missed an inserted submap hull or hit inline-only geometry" );
 		Check( SubmapPiece( merged, 0, 0, false, 2, 1, 1, 1, 0, 8 ) &&
 				   SubmapPiece( merged, 0, 1, true, 29, 42, 51, 0, 1, 48 ) &&
 				   SubmapPiece( merged, 0, 2, true, 58, 69, -19, -1, 0, -52 ),
