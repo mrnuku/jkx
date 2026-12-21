@@ -1,0 +1,13 @@
+JKX offline upscale model package
+
+Kim2091 publishes the PBRify V3 and V4 weights under CC0.
+https://github.com/Kim2091/Kim2091-Models/releases/tag/4x-PBRify_RPLKSRd_V3
+https://github.com/Kim2091/Kim2091-Models/releases/tag/4x-PBRify_UpscalerV4
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The SPAN Neutral, Normal V3 and Roughness V2 ONNX exports come from
+Jedi Knight Luminous 0.1, Setup/models. Its JSON sidecars identify
+the corresponding PBRify .pth sources. Redistribution terms for these
+specific exports remain unverified. Keep this archive local pending review.
+
+The manifest records SHA-256 digests of the inputs and derived ncnn files.
