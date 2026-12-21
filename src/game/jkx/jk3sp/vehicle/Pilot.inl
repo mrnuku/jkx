@@ -440,7 +440,7 @@ void jkxNPC::PilotUpdateEnemy( idEntity &opponent, rvVehicle &ride ) {
 }
 
 bool jkxNPC::PilotMasterUpdate( ) {
-	if ( !spawnArgs.GetBool( "pilot" ) ) {
+	if ( !spawnArgs.GetBool( "pilot" ) || spawnArgs.GetInt( "force_grip_until" ) > gameLocal.time ) {
 		return false;
 	}
 	idEntity *opponent = enemy.ent.GetEntity( );

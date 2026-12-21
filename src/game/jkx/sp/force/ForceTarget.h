@@ -2,6 +2,10 @@
 
 namespace jkx {
 
+constexpr bool GripPilotJK3( bool academy, bool occupied, bool driverVisible, bool hidden ) {
+	return academy && occupied && driverVisible && !hidden;
+}
+
 constexpr bool TryGripSP( bool held, int now, int weaponUntil ) {
 	return held && now >= weaponUntil;
 }
