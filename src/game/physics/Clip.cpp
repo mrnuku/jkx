@@ -3,6 +3,7 @@
 #pragma hdrstop
 
 #include "../Game_local.h"
+#include "../Projectile.h"
 #include "../jkx/weapon/SaberMoveController.h"
 
 #define	MAX_SECTOR_DEPTH				12
@@ -1598,10 +1599,19 @@ int idClip::GetTraceClipModels( const idBounds &bounds, int contentMask, const i
 			clipModelList[i] = NULL;
 			continue;
 		}
-		if ( passEntity && cm->contents == jkxSaberMoveController::HELD_GUARD_CONTENTS &&
-			 jkxSaberMoveController::IgnoreRearBolt( cm->entity, *passEntity ) ) {
-			clipModelList[i] = NULL;
-			continue;
+		if ( passEntity && cm->contents == jkxSaberMoveController::HELD_GUARD_CONTENTS ) {
+			// A campaign missile tests the confirmed guard hit in SlideMove.
+			// Its retrace excludes only the missed blade, leaving the body solid.
+			if ( !gameLocal.isMultiplayer && cm->entity && cm->entity->GetGameTitle( ) != jkx::TITLE_UNSET &&
+				 passEntity->IsType( idProjectile::Type ) ) {
+				if ( static_cast<const idProjectile *>( passEntity )->SkippedGuard( cm->entity ) ) {
+					clipModelList[ i ] = NULL;
+					continue;
+				}
+			} else if ( jkxSaberMoveController::IgnoreRearBolt( cm->entity, *passEntity ) ) {
+				clipModelList[ i ] = NULL;
+				continue;
+			}
 		}
 		if ( passEntity != NULL || passEntity2 != NULL ) {
 			if ( passEntity != NULL && cm->entity == passEntity ) {

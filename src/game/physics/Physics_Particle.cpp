@@ -3,6 +3,8 @@
 
 #include "../Game_local.h"
 #include "../Projectile.h"
+#include "../jkx/sp/weapon/MissileImpact.inl"
+#include "../jkx/weapon/SaberMoveController.h"
 
 CLASS_DECLARATION( idPhysics_Base, rvPhysics_Particle )
 END_CLASS
@@ -904,6 +906,24 @@ bool rvPhysics_Particle::SlideMove( idVec3 &start, idVec3 &velocity, const idVec
 // openQ4 END
 	for( i = 0; i < 3; i++ ) { // be sure if you change this upper value in the for() to update the exit condition below!!!!!
 		gameLocal.Translation( self, tr, start, start + move, clipModel, clipModel->GetAxis(), moveClipMask, self, extraPassEntity );
+		idEntityPtr<idProjectile> retracing;
+		if ( tr.fraction < 1.0f && tr.c.contents == jkxSaberMoveController::HELD_GUARD_CONTENTS &&
+			 !gameLocal.isMultiplayer && self && self->IsType( idProjectile::Type ) ) {
+			idEntity *guard = gameLocal.GetTraceEntity( tr );
+			if ( guard && guard->IsType( idActor::Type ) &&
+				 jkx::SkipGuardSP( *static_cast<idActor *>( guard ), start ) ) {
+				// G_RunMissile resumes at first contact, preserving the original
+				// destination. Only one guard retry is allowed for this sweep.
+				const idVec3 contact	= tr.endpos;
+				retracing				= static_cast<idProjectile *>( self );
+				retracing->skippedGuard = guard;
+				gameLocal.Translation( self, tr, contact, start + move, clipModel, clipModel->GetAxis( ), moveClipMask,
+									   self, extraPassEntity );
+				if ( tr.fraction == 1.0f ) {
+					retracing->skippedGuard = NULL;
+				}
+			}
+		}
 
 		start = tr.endpos;
 
@@ -918,7 +938,10 @@ bool rvPhysics_Particle::SlideMove( idVec3 &start, idVec3 &velocity, const idVec
 		
 		// let the entity know about the collision
 		collide = self->Collide( tr, current.velocity, hitTeleporter );
-		
+		if ( retracing.GetSpawnId( ) && retracing.GetEntity( ) ) {
+			retracing->skippedGuard = NULL;
+		}
+
 		idEntity* ent;
 		ent = ( tr.c.entityNum >= 0 && tr.c.entityNum < MAX_GENTITIES ) ? gameLocal.entities[tr.c.entityNum] : NULL;
 		if ( !ent ) {

@@ -18,6 +18,12 @@
 #include "jkx/combat/Accuracy.inl"
 #include "jkx/weapon/WeaponSaber.h"
 #include "jkx/weapon/RocketIntercept.h"
+#include "jkx/weapon/MissileBounce.h"
+#include "jkx/weapon/TurretBolt.h"
+#include "jkx/mp/MissileLaunch.inl"
+#include "jkx/weapon/Ricochet.inl"
+#include "jkx/mp/MissileImpact.inl"
+#include "jkx/jk3mp/MissileShield.inl"
 #include "spawner.h"
 
 // Render Raven-style axial bolt layers on the native projectile trajectory.
@@ -518,6 +524,12 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 	gravity				= spawnArgs.GetFloat( "gravity" );
 	fuse				= spawnArgs.GetFloat( "fuse" ) + ( spawnArgs.GetFloat( "fuse_random", "0" ) * gameLocal.random.RandomFloat() );
 	bounceCount			= spawnArgs.GetInt( "bounce_count", "-1" );
+	if ( spawnArgs.GetBool( "bowcaster_alt" ) ) {
+		bounceCount = 3;
+	} else if ( jkx::FlechetteGrenadeMP( *this ) ) {
+		bounceCount = 50;
+		jkx::FlechetteBaseMP( *this, start );
+	}
 	ReadStickSettings();
 	
 	//spawn impact entity information
@@ -559,7 +571,10 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 		 ( IsType( jkxBoltProjectile::Type ) && !spawnArgs.GetString( "def_splash_damage" )[ 0 ] &&
 		   ( jk2::SaberMissileWeapon( spawnArgs ) != jkx::weapon_t::WP_NONE ||
 			 spawnArgs.GetBool( "shield_reflectable", "1" ) ) ) ) {
-		clipMask |= jkxSaberMoveController::HELD_GUARD_CONTENTS;
+		if ( !gameLocal.isMultiplayer || ( !jk2::ExplodesOnSaberGuard( spawnArgs ) &&
+										   jk2::SaberMissileWeapon( spawnArgs ) != jkx::weapon_t::WP_DEMP2 ) ) {
+			clipMask |= jkxSaberMoveController::HELD_GUARD_CONTENTS;
+		}
 	}
 
 	if ( spawnArgs.GetBool( "corpse_impacts" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
@@ -592,8 +607,14 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 	// detected from the travelled segment in Think so the projectile can splash without being
 	// repeatedly clipped back onto the same contents plane.
 	physicsObj.SetClipMask( clipMask );
-	physicsObj.SetLinearVelocity( dir * speed.GetCurrentValue(gameLocal.time) + pushVelocity );
-	physicsObj.SetOrigin( start );
+	idVec3 launchPoint = start;
+	velocity		   = dir * speed.GetCurrentValue( gameLocal.time ) + pushVelocity;
+	if ( gameLocal.isMultiplayer && IsType( jkxBoltProjectile::Type ) && !IsType( jkxTurretBolt::Type ) ) {
+		launchPoint.SnapInt( );
+		velocity = jkx::MissileVelocityMP( dir, speed.GetCurrentValue( gameLocal.time ) );
+	}
+	physicsObj.SetLinearVelocity( velocity );
+	physicsObj.SetOrigin( launchPoint );
 	physicsObj.SetAxis( dir.ToMat3() );
 	
 	if ( !gameLocal.isClient ) {
@@ -1132,10 +1153,29 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		jkx::RecordMissileAccuracySP( *static_cast<idPlayer *>( owner.GetEntity( ) ), *ent, damageDefName );
 	}
 
+	if ( !gameLocal.isClient && gameLocal.isMultiplayer && ent->GetGameTitle( ) == jkx::GAME_JK3 &&
+		 IsType( jkxBoltProjectile::Type ) && jkx::DeflectsBoltJK3MP( *ent, damageDefName ) ) {
+		const idVec3 outgoing = jkx::DeflectMissileJK3MP( *ent, collision.c.normal );
+		jkx::PlayRicochet( *this, collision, velocity, false, true );
+		SetOwner( ent );
+		physicsObj.GetClipModel( )->SetOwner( ent );
+		physicsObj.SetBouncyness( 0.0f, false );
+		launchOrig		  = collision.endpos;
+		launchDir		  = outgoing;
+		launchTime		  = gameLocal.time;
+		deadReckonPrestep = 0;
+		physicsObj.SetOrigin( launchOrig );
+		physicsObj.SetLinearVelocity( outgoing * velocity.Length( ) );
+		physicsObj.SetAxis( outgoing.ToMat3( ) );
+		static_cast<jkxBoltProjectile *>( this )->RestartBlasterTrail( );
+		return false;
+	}
+
 	// Redirect direct bolts before impact, retaining explicit exclusions on the projectile.
 	const bool playerSaberGuard = ent->IsType( idPlayer::Type );
+	const bool gas = !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.GetBool( "noghri_gas" );
 	if ( !gameLocal.isClient && collision.c.contents == jkxSaberMoveController::HELD_GUARD_CONTENTS &&
-		 jk2::ExplodesOnSaberGuard( spawnArgs ) ) {
+		 ( gas || jk2::ExplodesOnSaberGuard( spawnArgs ) ) ) {
 		// G_MissileImpact detonates the DEMP2 pulse before counting saber blocks.
 		if ( playerSaberGuard && !spawnArgs.GetBool( "demp2_alt" ) ) {
 			ent->spawnArgs.SetInt( "saberBlocksCnt", ent->spawnArgs.GetInt( "saberBlocksCnt" ) + 1 );
@@ -1147,7 +1187,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		Explode( &collision, false, NULL );
 		return true;
 	}
-	if ( !gameLocal.isClient && canDamage && IsType( jkxBoltProjectile::Type ) &&
+	if ( !gameLocal.isClient && canDamage && !gas && !SkippedGuard( ent ) && IsType( jkxBoltProjectile::Type ) &&
 		 spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' ) {
 		const float	 speedSquared = velocity.LengthSqr( );
 		idVec3		 outgoing;
@@ -1161,6 +1201,11 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		if ( validFlight && blockable && ent->IsType( idAI::Type ) ) {
 			saberContact =
 				static_cast<idAI *>( ent )->TrySaberBoltParry( GetOwner( ), collision, dir, outgoing, canReflect );
+		} else if ( validFlight && gameLocal.isMultiplayer && ent->IsType( jkxMultiplayerPlayer::Type ) ) {
+			if ( weapon != jkx::weapon_t::WP_DEMP2 ) {
+				saberContact =
+					static_cast<jkxMultiplayerPlayer *>( ent )->BlockMissileMP( GetOwner( ), collision, dir, outgoing );
+			}
 		} else if ( validFlight && blockable && playerSaberGuard ) {
 			saberContact = jkxWeaponSaber::DeflectBolt( *static_cast<idPlayer *>( ent ), GetOwner( ), collision, dir,
 														outgoing, canReflect );
@@ -1168,6 +1213,10 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		if ( saberContact == idAI::saberBoltContact_t::IMPACT ||
 			 ( saberContact == idAI::saberBoltContact_t::MISS &&
 			   collision.c.contents == jkxSaberMoveController::HELD_GUARD_CONTENTS ) ) {
+			if ( gameLocal.isMultiplayer ||
+				 ( !canReflect && collision.c.contents == jkxSaberMoveController::HELD_GUARD_CONTENTS ) ) {
+				jkx::PlayRicochet( *this, collision, velocity, true );
+			}
 			if ( playerSaberGuard ) {
 				ent->spawnArgs.SetInt( "saberBlocksCnt", ent->spawnArgs.GetInt( "saberBlocksCnt" ) + 1 );
 			}
@@ -1175,6 +1224,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 			return true;
 		}
 		if ( saberContact == idAI::saberBoltContact_t::REFLECT ) {
+			jkx::PlayRicochet( *this, collision, velocity, true );
 			RedirectSaberBolt( *static_cast<idActor *>( ent ), collision.endpos + outgoing * CM_CLIP_EPSILON, outgoing,
 							   idMath::Sqrt( speedSquared ) );
 			if ( cvarSystem->GetCVarBool( "developer" ) ) {
@@ -1199,7 +1249,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 	const bool ionShield = jk2 && ent->IsType( jkxIonCannon::Type ) &&
 						   static_cast<jkxIonCannon *>( ent )->Shielded( ) &&
 						   static_cast<jkxIonCannon *>( ent )->HitShield( spawnArgs );
-	if ( ionShield || ( ( sentryShield || ( forceField && lightBolt ) ) &&
+	if ( ionShield || ( !gas && ( sentryShield || ( forceField && lightBolt ) ) &&
 						spawnArgs.GetString( "def_splash_damage" )[ 0 ] == '\0' ) ) {
 		const int	 reflections  = spawnArgs.GetInt( "shield_reflections" );
 		const idVec3 normal		  = collision.c.normal;
@@ -1216,6 +1266,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		const idMat3 axis		 = reflected.ToNormal( ).ToMat3( );
 		const idQuat orientation = axis.ToQuat( );
 		physicsObj.SetOrigin( collision.endpos + normal * CM_CLIP_EPSILON );
+		physicsObj.SetBouncyness( 0.0f, false );
 		physicsObj.SetLinearVelocity( reflected );
 		physicsObj.SetAxis( axis );
 		rotation.Init( gameLocal.time, 0.0f, orientation, orientation );
@@ -1229,7 +1280,9 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		if ( forceField && cvarSystem->GetCVarBool( "developer" ) ) {
 			gameLocal.Printf( "JKX_FORCEFIELD_REFLECT %s %s %.2f\n", GetName( ), ent->GetName( ), reflected.Length( ) );
 		}
-		StartSound( "snd_ricochet", SND_CHANNEL_ITEM, 0, true, NULL );
+		if ( !jkx::PlayRicochet( *this, collision, velocity ) ) {
+			StartSound( "snd_ricochet", SND_CHANNEL_ITEM, 0, true, NULL );
+		}
 		return false;
 	}
 
@@ -1242,7 +1295,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 	// Living JK actors receive one push from the damage transaction. Keep
 	// this decision across Damage, which may turn the target into a corpse.
 	const bool actorImpulse = canDamage && idActor::UsesDamageImpulse( *ent );
-	if ( impactDamageDef && !deferDeathImpulse && !actorImpulse ) {
+	if ( impactDamageDef && !deferDeathImpulse && !actorImpulse && !jkx::FlechetteGrenadeMP( *this ) ) {
 		ent->ApplyImpulse( this, collision.c.id, collision.endpos, dir, impactDamageDef );
 	}
 // RAVEN END
@@ -1303,7 +1356,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		bounce = !physicsObj.IsInWater() && !projectileFlags.detonate_on_world && !canDamage;
 		bounce = bounce && (bounceCount == -1 || bounceCount > 0);
 		//assert(collision.c.material);
-		if ( !bounce && !forceField && collision.c.material &&
+		if ( !bounce && !forceField && !gas && collision.c.material &&
 			 ( collision.c.material->GetSurfaceFlags( ) & SURF_BOUNCE ) ) {
 			bounce = !projectileFlags.detonate_on_bounce;
 		}
@@ -1318,25 +1371,52 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 								  entityNumber, bounceCount, double( velocity.Length( ) ), double( collision.endpos.x ),
 								  double( collision.endpos.y ), double( collision.endpos.z ) );
 			}
-			const bool flechettePellet	= spawnArgs.GetBool( "flechette_pellet" );
-			const bool flechetteGrenade = spawnArgs.GetBool( "flechette_grenade" );
-			if ( flechettePellet || flechetteGrenade ) {
-				const idVec3 normal	   = collision.c.normal;
-				const float	 damping   = flechettePellet ? 0.25f : 0.5f;
-				const idVec3 reflected = ( velocity - normal * ( 2.0f * ( velocity * normal ) ) ) * damping;
-				physicsObj.SetLinearVelocity( reflected );
-				if ( flechettePellet ) {
-					// Retail shrapnel starts falling only after its first ricochet.
+			const bool pellet = spawnArgs.GetBool( "flechette_pellet" );
+			const bool bow	  = spawnArgs.GetBool( "bowcaster_alt" );
+			const bool arena  = gameLocal.isMultiplayer;
+			if ( pellet || bow || spawnArgs.GetBool( "flechette_grenade" ) ||
+				 ( arena && IsType( jkxThermalProjectile::Type ) ) ) {
+				const idVec3 normal = collision.c.normal;
+				const int	 frame	= gameLocal.time - gameLocal.previousTime;
+				const idVec3 impact = velocity + physicsObj.GetGravity( ) * MS2SEC( int( frame * collision.fraction ) );
+				const idVec3 reflected =
+					( impact - normal * ( 2.0f * ( impact * normal ) ) ) * jkx::MissileDamping( pellet, bow, arena );
+				jkx::PlayRicochet( *this, collision, velocity );
+				// SlideMove passes its live velocity by reference. Do not have
+				// the particle reflect the already redirected shot a second time.
+				physicsObj.SetBouncyness( 0.0f, false );
+				if ( pellet ) {
 					physicsObj.SetGravity( gameLocal.GetCurrentGravity( this ) );
 				}
-				if ( normal.z > 0.7f && reflected.z < 40.0f ) {
+				if ( jkx::MissileStops( pellet, bow, arena, normal.z, reflected.z, reflected.LengthSqr( ) ) ) {
 					physicsObj.PutToRest( );
-					if ( flechettePellet ) {
-						PostEventMS( &EV_Fizzle, 100 );
+					if ( arena && bounceCount >= 0 ) {
+						// A stopped arena grenade returns before the count decrement.
+						++bounceCount;
+					}
+					if ( !gameLocal.isClient && ( pellet || !arena ) ) {
+						CancelEvents( &EV_Explode );
+						PostEventMS( pellet ? &EV_Fizzle : &EV_Explode, pellet ? 100 : 500 );
+					}
+				} else {
+					const idVec3 origin = collision.endpos + normal;
+					physicsObj.SetOrigin( origin );
+					// Evaluate adds one full gravity step after SlideMove. Begin
+					// the new leg at the impact velocity instead of applying it twice.
+					physicsObj.SetLinearVelocity( reflected - physicsObj.GetGravity( ) * MS2SEC( frame ) );
+					jkx::FlechetteBaseMP( *this, origin );
+					if ( bow && arena && !gameLocal.isClient ) {
+						launchOrig		  = origin;
+						launchDir		  = reflected.ToNormal( );
+						launchTime		  = gameLocal.time;
+						deadReckonPrestep = 0;
 					}
 				}
+				return false;
 			}
-			StartSound( "snd_ricochet", SND_CHANNEL_ITEM, 0, true, NULL );
+			if ( !jkx::PlayRicochet( *this, collision, velocity ) ) {
+				StartSound( "snd_ricochet", SND_CHANNEL_ITEM, 0, true, NULL );
+			}
 
 			float len = velocity.Length();
 			if ( len > BOUNCE_SOUND_MIN_VELOCITY ) {
@@ -1444,11 +1524,15 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 			if ( bolt ) {
 				bolt->LocateBlasterImpact( *static_cast<idActor *>( ent ), collision, dir );
 			}
-			jkx::DamageAtContactMP( *ent, this, owner, dir, damageDefName, damagePower, hitJoint, collision.endpos );
+			if ( !jkx::FlechetteImpactMP( *this, collision.endpos, damagePower ) ) {
+				jkx::DamageAtContactMP( *ent, this, owner, dir, damageDefName, damagePower, hitJoint,
+										collision.endpos );
+			}
 			if ( bolt ) {
 				bolt->ClearImpactRegion( );
 			}
-			if ( deferDeathImpulse && ent->health <= 0 && impactDamageDef && !actorImpulse ) {
+			if ( deferDeathImpulse && ent->health <= 0 && impactDamageDef && !actorImpulse &&
+				 !jkx::FlechetteGrenadeMP( *this ) ) {
 				ent->ApplyImpulse( this, collision.c.id, collision.endpos, dir, impactDamageDef );
 			}
 
@@ -2105,6 +2189,9 @@ idProjectile::Event_RadiusDamage
 ================
 */
 void idProjectile::Event_RadiusDamage( idEntity *ignore ) {
+	if ( jkx::FlechetteSplashMP( *this, ignore, damagePower, hitCount ) ) {
+		return;
+	}
 	const char *splash_damage = spawnArgs.GetString( "def_splash_damage" );
 	if ( splash_damage[0] != '\0' ) {
 		gameLocal.RadiusDamage( physicsObj.GetOrigin(), this, owner, ignore, this, splash_damage, damagePower, &hitCount );
@@ -2152,6 +2239,14 @@ void idProjectile::RedirectSaberBolt( idActor &wielder, const idVec3 &origin, co
 	physicsObj.GetClipModel( )->SetOwner( &wielder );
 	if ( IsType( jkxBoltProjectile::Type ) ) {
 		static_cast<jkxBoltProjectile *>( this )->RestartBlasterTrail( );
+	}
+	physicsObj.SetBouncyness( 0.0f, false );
+	if ( gameLocal.isMultiplayer && !gameLocal.isClient ) {
+		// A redirected bolt starts a new flight leg without the muzzle prestep.
+		launchOrig		  = origin;
+		launchDir		  = direction;
+		launchTime		  = gameLocal.time;
+		deadReckonPrestep = 0;
 	}
 	physicsObj.SetOrigin( origin );
 	physicsObj.SetLinearVelocity( direction * speed );
@@ -2241,7 +2336,8 @@ void idProjectile::Explode( const trace_t *collision, const bool showExplodeFX, 
 	// when attached to a moving surface.
 	// RocketDie detonates in flight. There is no impact plane to clear.
 	const bool intercepted = !collision && spawnArgs.GetBool( "interceptable_rocket" );
-	if ( !gameLocal.isMultiplayer || ( spawnArgs.GetInt( "deploy" ) != 2 && !intercepted ) ) {
+	if ( !gameLocal.isMultiplayer ||
+		 ( spawnArgs.GetInt( "deploy" ) != 2 && !intercepted && !jkx::FlechetteGrenadeMP( *this ) ) ) {
 		GetPhysics( )->SetOrigin( GetPhysics( )->GetOrigin( ) + 8.0f * normal );
 	}
 
@@ -2536,7 +2632,7 @@ void idProjectile::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	msg.WriteBits( state, 3 );
 	if ( state >= LAUNCHED ) {
 		// feed the client with start position, direction and time. let the client do everything else
-		// this won't change during projectile life and be completely deltified away
+		// Each uninterrupted flight leg keeps the same launch fields.
 		msg.WriteLong( launchTime );
 		msg.WriteFloat( launchOrig[ 0 ] );
 		msg.WriteFloat( launchOrig[ 1 ] );

@@ -4859,6 +4859,10 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "ThermalRollTest.inl"
 #include "StickyImpactTest.inl"
 #include "TurretLaunchTest.inl"
+#include "MissileBounceTest.inl"
+#include "RicochetTest.inl"
+#include "MissileImpactSPTest.inl"
+#include "MissileImpactMPTest.inl"
 #include "ArenaPrecacheTest.inl"
 static_assert( jkx::ArenaWeaponQuantity( 0, 100, true ) == 100 );
 static_assert( jkx::ArenaWeaponQuantity( 0, 100, false ) == 50 );

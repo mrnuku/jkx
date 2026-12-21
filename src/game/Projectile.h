@@ -45,6 +45,16 @@ public :
 
 	void RedirectSaberBolt( idActor &wielder, const idVec3 &origin, const idVec3 &direction, float speed );
 
+	bool SkippedGuard( const idEntity *actor ) const {
+		return skippedGuard != NULL && actor == skippedGuard;
+	}
+
+private:
+	friend class rvPhysics_Particle;
+	// Only valid across one campaign missile retrace and its collision callback.
+	const idEntity *skippedGuard = NULL;
+
+public:
 	// openQ4: drops the burst globs clinging to anything in this entity's bind team (ClingTo)
 	static void				DropClingingFrom( idEntity *anchor );
 

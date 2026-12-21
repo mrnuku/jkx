@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "TurretBolt.h"
 #include "../mp/TurretLaunch.h"
+#include "../mp/MissileLaunch.inl"
 
 CLASS_DECLARATION( jkxBoltProjectile, jkxTurretBolt )
 END_CLASS
@@ -18,8 +19,7 @@ void jkx::LaunchTurretMP( idProjectile &shot, idEntity &owner, idEntity *mount, 
 	// Keep the deployer as owner while passing through the gun itself.
 	// SnapVector truncates the scaled velocity, not the unit direction.
 	const float speed	 = idProjectile::GetVelocity( &shot.spawnArgs ).x;
-	idVec3		velocity = direction * speed;
-	velocity.SnapInt( );
+	const idVec3 velocity = MissileVelocityMP( direction, speed );
 	idVec3 aim = velocity;
 	if ( aim.Normalize( ) == 0.0f ) {
 		aim = direction;

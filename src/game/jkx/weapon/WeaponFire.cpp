@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
+#include "MissileBounce.h"
 #include "WeaponFire.h"
 #include "BoltProjectile.h"
 #include "ProjectileLaunch.h"
@@ -391,9 +392,12 @@ void jkxWeaponFire::PrepareProjectile( idProjectile &projectile, jkx::weapon_t w
 		projectile.spawnArgs.SetFloat( "speed", 1300.0f * ( 1.0f + 0.3f * gameLocal.random.CRandomFloat( ) ) );
 	}
 	if ( flechette && projectile.spawnArgs.GetBool( "flechette_grenade" ) ) {
-		projectile.spawnArgs.SetFloat( "speed", 950.0f + gameLocal.random.RandomFloat( ) * 700.0f );
+		projectile.spawnArgs.SetFloat( "speed", ( gameLocal.isMultiplayer ? 700.0f : 950.0f ) +
+													gameLocal.random.RandomFloat( ) * 700.0f );
 	} else if ( flechette ) {
-		projectile.spawnArgs.SetInt( "bounce_count", 1 + gameLocal.random.RandomInt( 2 ) );
+		projectile.spawnArgs.SetInt(
+			"bounce_count", jkx::ShrapnelBounces( gameLocal.isMultiplayer,
+												  gameLocal.random.RandomInt( gameLocal.isMultiplayer ? 4 : 2 ) ) );
 	}
 	if ( impactCharge > 0.0f ) {
 		projectile.spawnArgs.SetFloat( "impact_charge", impactCharge );

@@ -31,6 +31,7 @@
 #include "Deployment.h"
 #include "DeadSaber.h"
 #include "DeadSaberPolicy.h"
+#include "MissileImpact.h"
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
 #include "vehicle/ArenaEmplaced.h"
@@ -2476,6 +2477,14 @@ jkx::saberMoveName_t jkxMultiplayerPlayer::SaberBlockMove( const idVec3 &point, 
 		 ( missile && defense == 3 && GetGameTitle( ) == jkx::GAME_JK3 && facing <= 0.3f ) ) {
 		return jkx::LS_NONE;
 	}
+	return SaberBlockQuadrant( point );
+}
+
+jkx::saberMoveName_t jkxMultiplayerPlayer::SaberBlockQuadrant( const idVec3 &point ) const {
+	const idMat3 yaw	= idAngles( 0, viewAngles.yaw, 0 ).ToMat3( );
+	idVec3		 offset = point - jkx::OutcastActorOrigin( *this );
+	offset.z			= 0;
+	offset.Normalize( );
 	const float			 side	   = offset * -yaw[ 1 ];
 	const float			 height	   = point.z - CommandEyePosition( ).z;
 	const float			 threshold = height > 0 ? 0.3f : 0.1f;
@@ -2491,34 +2500,72 @@ jkx::saberMoveName_t jkxMultiplayerPlayer::SaberBlockMove( const idVec3 &point, 
 }
 
 bool jkxMultiplayerPlayer::BlockDeadSaber( const idVec3 &point, idVec3 &delta ) {
-	if ( gameLocal.isClient || health <= 0 || spectating ) {
+	idVec3						   outgoing;
+	idVec3						   incoming = delta;
+	const float					   speed	= incoming.Normalize( );
+	const idAI::saberBoltContact_t contact	= MissileDefenseMP( point, false, NULL, incoming, outgoing );
+	// A loose hilt has no idProjectile impact to emit the block cue.
+	if ( contact != idAI::saberBoltContact_t::MISS ) {
+		SaberClash( point );
+	}
+	if ( contact != idAI::saberBoltContact_t::REFLECT ) {
 		return false;
 	}
-	const jkx::saberMoveName_t parry = SaberBlockMove( point, 0, false, true );
-	if ( parry == jkx::LS_NONE ) {
-		return false;
+	delta = outgoing * speed;
+	return true;
+}
+
+idAI::saberBoltContact_t jkxMultiplayerPlayer::BlockMissileMP( idEntity *shooter, const trace_t &impact,
+															   const idVec3 &incoming, idVec3 &outgoing ) {
+	const bool blade = impact.c.contents == jkxSaberMoveController::HELD_GUARD_CONTENTS;
+	return MissileDefenseMP( impact.endpos, blade, shooter, incoming, outgoing );
+}
+
+idAI::saberBoltContact_t jkxMultiplayerPlayer::MissileDefenseMP( const idVec3 &point, bool blade, idEntity *shooter,
+																 const idVec3 &incoming, idVec3 &outgoing ) {
+	if ( gameLocal.isClient || health <= 0 || spectating || !weapon || !weapon->IsType( jkxWeaponSaber::Type ) ) {
+		return idAI::saberBoltContact_t::MISS;
 	}
-	const jkx::saberMoveName_t move =
-		static_cast<jkx::saberMoveName_t>( jkx::LS_REFLECT_UP + ( parry - jkx::LS_PARRY_UP ) );
-	if ( static_cast<jkxWeaponSaber *>( weapon )->PlayBladeReaction( move ) ) {
-		RecordSaberGuard( int( move ) );
+	jkx::saberMoveName_t	   parry   = jkx::LS_NONE;
+	const bool				   academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool				   busy	   = academy && blade && ( SaberBusy( ) || WeaponDropping( ) || WeaponRaising( ) );
+	const jkx::missilePoseMP_t pose	   = jkx::MissileBladePoseMP( academy, blade, busy );
+	if ( pose == jkx::missilePoseMP_t::Quadrant ) {
+		// Academy uses WP_SaberBlockNonRandom directly for a blade hit.
+		parry = SaberBlockQuadrant( point );
+	} else if ( pose == jkx::missilePoseMP_t::Check ) {
+		parry = SaberBlockMove( point, 0, false, true );
 	}
-	SaberClash( point );
 	const int rank = jkx::DeadSaberDefenseMP( ForceRank( "saber_defense" ), GetPhysics( )->GetLinearVelocity( ).z,
 											  usercmd.forwardmove );
+	const jkx::missileGuardMP_t response = jkx::MissileGuardMP( blade, parry != jkx::LS_NONE, rank );
+	if ( response == jkx::missileGuardMP_t::Miss ) {
+		return idAI::saberBoltContact_t::MISS;
+	}
+	if ( parry != jkx::LS_NONE ) {
+		const jkx::saberMoveName_t move =
+			static_cast<jkx::saberMoveName_t>( jkx::LS_REFLECT_UP + ( parry - jkx::LS_PARRY_UP ) );
+		if ( static_cast<jkxWeaponSaber *>( weapon )->PlayBladeReaction( move ) ) {
+			RecordSaberGuard( int( move ) );
+		}
+	}
 	saberBlockTime = rank == 3 ? 0 : jkx::SaberBlockUntil( gameLocal.time, rank );
-	// Only effective rank one absorbs the missile. Raven's reduced
-	// rank zero falls through to reflection, just like rank three.
-	if ( rank == 1 ) {
-		return false;
+	if ( response == jkx::missileGuardMP_t::Absorb ) {
+		return idAI::saberBoltContact_t::IMPACT;
 	}
 	const idVec3 forward   = viewAngles.ToForward( );
-	const float	 speed	   = delta.Normalize( );
 	idVec3		 bounceDir = forward;
 	float		 spread	   = 1.0f;
-	if ( rank != 2 ) {
-		// G_ReflectMissile never aims a WP_SABER back at its owner.
-		bounceDir = delta * ( forward * ( jkx::OutcastActorOrigin( *this ) - point ) );
+	if ( response == jkx::missileGuardMP_t::Reflect ) {
+		if ( shooter && shooter != this ) {
+			const idVec3 source = shooter->IsType( idActor::Type )
+									  ? jkx::OutcastActorOrigin( *static_cast<idActor *>( shooter ) )
+									  : shooter->GetPhysics( )->GetOrigin( );
+			bounceDir			= source - point;
+		} else {
+			// A loose WP_SABER never aims back at its former owner.
+			bounceDir = incoming * ( forward * ( jkx::OutcastActorOrigin( *this ) - point ) );
+		}
 		bounceDir.Normalize( );
 		spread = 0.2f;
 	}
@@ -2526,8 +2573,8 @@ bool jkxMultiplayerPlayer::BlockDeadSaber( const idVec3 &point, idVec3 &delta ) 
 		bounceDir[ i ] += gameLocal.random.CRandomFloat( ) * spread;
 	}
 	bounceDir.Normalize( );
-	delta = bounceDir * speed;
-	return true;
+	outgoing = bounceDir;
+	return idAI::saberBoltContact_t::REFLECT;
 }
 
 bool jkxMultiplayerPlayer::BlockThrownSaber( const idVec3 &point ) {
