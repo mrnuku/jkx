@@ -9427,6 +9427,10 @@ void idPlayer::Weapon_Combat( void ) {
 
 	if ( weaponCatchup ) {
 		ResetWeaponSwitch( );
+	} else if ( weapon && gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type ) &&
+				static_cast<jkxMultiplayerPlayer *>( this )->PauseWeaponHand( weaponSwitch ) ) {
+		StopFiring( );
+		return;
 	} else if ( weapon && UpdateWeaponSwitch( ) ) {
 		StopFiring( );
 		return;
@@ -16095,7 +16099,9 @@ bool idPlayer::GetHeldWeaponInput( bool &alternate, bool *paused ) {
 					   GetBindMaster( ) == NULL && currentWeapon == idealWeapon &&
 					   gameLocal.time >= spawnArgs.GetInt( gameLocal.isMultiplayer ? "roll_until" : "leanDodgeUntil" );
 	// A genuine interruption (even during a roll) still cancels a held shot.
-	const bool wait = valid && ( weaponReadyFrame == gameLocal.framenum || jkx::WeaponBlockedSP( *this ) );
+	const bool wait = valid && ( weaponReadyFrame == gameLocal.framenum || jkx::WeaponBlockedSP( *this ) ||
+								 ( gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type ) &&
+								   static_cast<jkxMultiplayerPlayer *>( this )->WeaponHandActive( ) ) );
 	if ( paused ) {
 		*paused = wait;
 	}
