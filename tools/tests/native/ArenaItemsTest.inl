@@ -35,3 +35,19 @@ static_assert( jkx::ArenaWeaponTag( 0, false ) == 3 && jkx::ArenaWeaponTag( 0, t
 static_assert( jkx::ArenaWeaponDisabled( 1 << 1, 12, false ) && !jkx::ArenaWeaponDisabled( 1, -1, false ) );
 static_assert( jkx::ArenaPickupQuantity( 14, true ) == 50 && jkx::ArenaPickupQuantity( 14, false ) == 0 );
 static_assert( jkx::ArenaComparisonSlot( 0, false ) == 4 && jkx::ArenaComparisonSlot( 0, true ) == 5 );
+
+constexpr int CheckArenaArmor( bool academy, int armor, int maxHealth, int tag ) {
+	return jkx::ArenaArmorGain( academy, armor, maxHealth, *jkx::FindItemByTagMP( jkx::arenaItemType_t::ARMOR, tag, academy ) );
+}
+static_assert( CheckArenaArmor( false, 25, 100, 1 ) == 25 && CheckArenaArmor( true, 85, 100, 1 ) == 15 );
+static_assert( CheckArenaArmor( false, 100, 100, 2 ) == 100 && CheckArenaArmor( true, 100, 100, 2 ) == 0 );
+static_assert( CheckArenaArmor( true, 99, 100, 2 ) == 100 && CheckArenaArmor( false, 199, 100, 2 ) == 1 );
+static_assert( CheckArenaArmor( true, 69, 70, 2 ) == 71 );
+static_assert( jkx::ArenaAmmoLimit( 1, 0 ) == 300 && jkx::ArenaAmmoLimit( 13, 0 ) == 300 );
+static_assert( jkx::ArenaAmmoLimit( 14, 0 ) == 300 && jkx::ArenaAmmoLimit( 15, 0 ) == 0 );
+static_assert( jkx::ArenaAmmoAfterPickup( false, 310, 300, 10, false ) == 300 );
+static_assert( jkx::ArenaAmmoAfterPickup( true, 310, 300, 10, false ) == 310 );
+static_assert( jkx::ArenaAmmoAfterPickup( true, 290, 300, 100, true ) == 390 );
+static_assert( jkx::ArenaAmmoAfterPickup( true, 580, 300, 100, true ) == 600 );
+static_assert( !jkx::CanGrabDroppedWeapon( true, 9, 10, 10 ) );
+static_assert( jkx::ArenaAmmoAfterPickup( true, 9, 10, 4, true ) == 13 );

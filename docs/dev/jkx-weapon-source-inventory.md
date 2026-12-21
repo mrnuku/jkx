@@ -1683,14 +1683,14 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Grant ammunition within capacity](#scope-weapon-ammo-grant)
 
 - **JK2SP, JK3SP** · partial · `weapon.ammo-grant.sp.owner1` · `src/game/jkx/weapon/ArsenalPickup.cpp:jkxArsenalPickup::GiveToPlayer`. GiveToPlayer runs PlanArsenalPickup against owned slots and reserves, granting deployable weapons with ammo but only replenishing rockets. Generic ammo coverage remains incomplete.
-- **JK2MP, JK3MP** · partial · `weapon.ammo-grant.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem`. Arena touch checks reserves against per-slot maxima and grants weapons with explosive ammo, excluding loose rockets. All slot quantities and dropped ammo remain separate.
+- **JK2MP, JK3MP** · partial · `weapon.ammo-grant.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem`. See [arena shields and ammunition](#a1-arena-shields-and-ammunition).
 
 ### Implementation weapon-armor-grant
 
 [Apply armor pickup caps](#scope-weapon-armor-grant)
 
 - **JK2SP, JK3SP** · partial · `weapon.armor-grant.sp.owner1` · `src/game/Player.cpp:idPlayer::Give`. GiveItem forwards armor stats to Give, which rejects at boundaryArmor and clamps the increment. Retail pickup-specific caps still need comparison.
-- **JK2MP, JK3MP** · partial · `weapon.armor-grant.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem`. Arena touch caps small shields at maxHealth and large shields at twice maxHealth with optional count override. Other armor sources unverified.
+- **JK2MP, JK3MP** · implemented · `weapon.armor-grant.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem`. See [arena shields and ammunition](#a1-arena-shields-and-ammunition).
 
 ### Implementation weapon-bacta
 
@@ -2234,3 +2234,13 @@ Academy d71d53e g_vehicles.c Board, cg_weapons.cpp cycle and selection, g_active
 Outcast has no corresponding exposed seat. Legacy walkers and emplacements keep their own selection behavior. MP remains separate. CampaignSelectionTest covers the cycle, side choice and deadlines. Check both vehicle course families with --rider-blaster --restore and --saber --restore at qualification. Empty E11 automatic selection belongs to A2.
 
 The Release build and the three native policy, BSP and Raven text executables passed. Rider firing takes the active seat permission each frame. On-foot CanFire can retain a stale focus lock because the mounted Think path returns before UpdateWeapon. No live claim for mounted effects, ammunition or restore.
+
+### A1 arena shields and ammunition
+
+JK2MP and JK3MP Pickup_Armor ignore the entity count. Small and large shields add 25 and 100. At 100 health and 99 armor, a large shield reaches 199. Academy BG_CanItemBeGrabbed rejects the same item at 100 armor, while Outcast allows a second grant up to 200. Native inventory retains the authoritative result.
+
+ArenaAmmoLimit follows both bg_weapons tables for the carried pools. At pickup, Academy checks base limits before Add_Ammo. JKX follows the OpenJK double-ammo correction inside Add_Ammo and preserves surplus. Outcast clamps excess. Siege does not receive GT_TEAM weapon top-ups. The all-ammo item includes owned explosives in Siege only. Check signed map counts separately. No MP state layout changes.
+
+The use-brush cadence fixture uses one blaster round per grant. Late join checks use 25-point shields to keep both grants below the cap. Regenerate those fixture maps with --compile at grouped qualification. Campaign items follow their own quantity and cap rules.
+
+Release 165CE9138EAC matched the staged DLL. JK2CombatPolicyTest, Q3BspTest and Q3RavenTextTest passed. Both multiplayer Python harnesses compiled. The modified fixture maps and live authority/replication checks are pending.
