@@ -1272,7 +1272,7 @@ public:
 	idUserInterface*		GetCursorGUI( void );
 
 	bool					CanFire( void ) const;
-	bool GetHeldWeaponInput( bool &alternate );
+	bool GetHeldWeaponInput( bool &alternate, bool *paused = NULL );
 
 	bool					AllowedVoiceDest( int from );
 

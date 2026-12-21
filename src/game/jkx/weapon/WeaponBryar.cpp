@@ -4,6 +4,7 @@
 #include "WeaponFire.h"
 #include "../mp/Charge.h"
 #include "../sp/weapon/LastCharge.h"
+#include "TriggerPolicy.h"
 #include "../mp/Player.h"
 
 
@@ -29,6 +30,7 @@ void jkxWeaponBryar::CancelCharge( ) {
 }
 
 void jkxWeaponBryar::CleanupWeapon( ) {
+	resumeCharge = false;
 	CancelCharge( );
 }
 
@@ -123,7 +125,11 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 		return SRESULT_DONE;
 	}
 	bool altFire = false;
-	if ( owner == NULL || !owner->GetHeldWeaponInput( altFire ) ) {
+	bool paused	 = false;
+	if ( owner == NULL || wfl.disabled || IsHidden( ) || !owner->GetHeldWeaponInput( altFire, &paused ) ) {
+		if ( paused ) {
+			return SRESULT_WAIT;
+		}
 		CancelCharge( );
 		resumeCharge	  = false;
 		requireAltRelease = altFire;
@@ -165,7 +171,8 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 			weaponChargeTime = gameLocal.time;
 			StartSound( "snd_charge", SND_CHANNEL_ITEM, 0, false, NULL );
 		}
-		if ( weaponChargeTime < 0 || freeShot || jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
+		if ( weaponChargeTime < 0 || ( freeShot ? jkx::FreePistolHeldJK3MP( gameLocal.time - weaponChargeTime )
+												: jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) ) {
 			return SRESULT_WAIT;
 		}
 	}

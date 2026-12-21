@@ -20,6 +20,7 @@ public:
 	}
 
 	void Spawn( );
+	void CleanupWeapon( ) override;
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 

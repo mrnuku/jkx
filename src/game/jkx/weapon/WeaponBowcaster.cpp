@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "../../Projectile.h"
 #include "WeaponBowcaster.h"
+#include "TriggerPolicy.h"
 #include "../sp/weapon/LastCharge.h"
 #include "Weapon.h"
 
@@ -17,7 +18,8 @@ void jkxWeaponBowcaster::CancelTrigger( ) {
 }
 
 void jkxWeaponBowcaster::CleanupWeapon( ) {
-	CancelTrigger( );
+	resumeCharge = false;
+	jkxWeapon::CleanupWeapon( );
 }
 
 void jkxWeaponBowcaster::Save( idSaveGame *savefile ) const {
@@ -30,13 +32,14 @@ void jkxWeaponBowcaster::Restore( idRestoreGame *savefile ) {
 }
 
 void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
+	const jkx::chargeButton_t button = jkx::BowcasterButton( wsfl.attack, altFire );
 	if ( resumeCharge ) {
 		resumeCharge = false;
-		if ( !wsfl.attack || altFire ) {
+		if ( button != jkx::chargeButton_t::PRIMARY ) {
 			CancelTrigger( );
 		}
 	}
-	if ( altFire ) {
+	if ( button == jkx::chargeButton_t::ALT_FIRE ) {
 		CancelTrigger( );
 		const fireProfile_t profile = jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BOWCASTER, true );
 		if ( gameLocal.time >= nextAttackTime &&
