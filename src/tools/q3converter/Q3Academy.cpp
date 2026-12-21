@@ -2863,6 +2863,12 @@ bool Movies( assetSet_t &assets ) {
 // Academy's weapon, ammo and item tables use symbolic record keys and one
 // property per line. Later values replace earlier ones (Tusken rifle fireTime).
 bool ArsenalTable( assetSet_t &assets, const char *path, bool items, idDict &records, idStr &output ) {
+	idDict itemDefaults;
+	if ( items ) {
+		itemDefaults.Set( "min", "-16 -16 -2" );
+		itemDefaults.Set( "max", "16 16 16" );
+		itemDefaults.Set( "pickupsound", "sound/weapons/w_pkup.wav" );
+	}
 	idList<byte> bytes;
 	if ( !Source( assets, path, bytes ) ) {
 		return false;
@@ -2881,7 +2887,33 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, idDict &rec
 				common->Warning( "jkxQ3Convert: %s:%d missing value for %s", path, lex.GetLineNum( ), token.c_str( ) );
 				return false;
 			}
-			fields.Set( token, value );
+			// IT_Min/Max and WPN_MissileLightColor consume three components.
+			// idLexer splits a leading minus from the numeric token.
+			const bool vector = items ? !token.Icmp( "min" ) || !token.Icmp( "max" )
+									  : !token.Icmp( "missilelightcolor" ) || !token.Icmp( "altmissilelightcolor" );
+			idStr	   fieldValue;
+			for ( int i = 0; i < ( vector ? 3 : 1 ); ++i ) {
+				if ( i > 0 ) {
+					if ( !lex.ReadTokenOnLine( &value ) ) {
+						common->Warning( "jkxQ3Convert: %s incomplete %s", path, token.c_str( ) );
+						return false;
+					}
+					fieldValue += " ";
+				}
+				const bool negative = value.type == TT_PUNCTUATION && value == "-";
+				if ( negative ) {
+					if ( !lex.ReadTokenOnLine( &value ) ) {
+						return false;
+					}
+					fieldValue += "-";
+				}
+				if ( ( vector || negative ) && value.type != TT_NUMBER ) {
+					common->Warning( "jkxQ3Convert: %s invalid %s component %s", path, token.c_str( ), value.c_str( ) );
+					return false;
+				}
+				fieldValue += value;
+			}
+			fields.Set( token, fieldValue );
 			lex.SkipRestOfLine( );
 		}
 		const bool	ammo = !items && fields.FindKey( "ammo" );
@@ -2900,6 +2932,10 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, idDict &rec
 			}
 		}
 		records.Set( name, path );
+		if ( items ) {
+			// IT_SetDefaults initializes each record before its overrides.
+			fields.SetDefaults( &itemDefaults );
+		}
 		output += "entityDef jk3_data_" + name + " {\n";
 		const char *const keys[] = { "weapontype",
 									 "ammo",
@@ -2908,6 +2944,33 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, idDict &rec
 									 "weaponmodel",
 									 "weaponicon",
 									 "ammotype",
+									 "min",
+									 "max",
+									 "pickupsound",
+									 "ammoicon",
+									 "range",
+									 "altrange",
+									 "barrelcount",
+									 "firingsound",
+									 "altfiringsound",
+									 "stopsound",
+									 "chargesound",
+									 "altchargesound",
+									 "selectsound",
+									 "missilemodel",
+									 "altmissilemodel",
+									 "missilesound",
+									 "altmissilesound",
+									 "missilelight",
+									 "altmissilelight",
+									 "missilelightcolor",
+									 "altmissilelightcolor",
+									 "missilefuncname",
+									 "altmissilefuncname",
+									 "missilehitsound",
+									 "altmissilehitsound",
+									 "muzzleeffect",
+									 "altmuzzleeffect",
 									 "ammolowcount",
 									 "energypershot",
 									 "altenergypershot",
