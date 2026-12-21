@@ -145,6 +145,7 @@ private: // FIXME: Temp hack while Eric gets back to me about why GameState.cpp 
 	void					Event_Touch			( idEntity *other, trace_t *trace );
 	void					Event_Trigger		( idEntity *activator );
 	void					Event_Respawn		( void );
+	void RespawnHere( void );
 	void					Event_RespawnFx		( void );
 	void					Event_Pickup		( int clientNum );
   

@@ -1,3 +1,5 @@
+#include "../../../src/game/jkx/mp/ArenaRespawn.h"
+
 constexpr bool CheckArenaItems( bool academy ) {
 	bool seen[ 51 ] = {};
 	const int last = academy ? 50 : 41;
@@ -51,3 +53,32 @@ static_assert( jkx::ArenaAmmoAfterPickup( true, 290, 300, 100, true ) == 390 );
 static_assert( jkx::ArenaAmmoAfterPickup( true, 580, 300, 100, true ) == 600 );
 static_assert( !jkx::CanGrabDroppedWeapon( true, 9, 10, 10 ) );
 static_assert( jkx::ArenaAmmoAfterPickup( true, 9, 10, 4, true ) == 13 );
+
+constexpr bool CheckArenaRespawns( bool academy ) {
+	const jkx::arenaItemDef_t &gun = *jkx::FindWeaponForSlotMP( 1, academy );
+	const jkx::arenaItemDef_t &boon = *jkx::FindItemForPowerupMP( 14, academy );
+	for ( int i = 9; i <= 11; ++i ) {
+		if ( jkx::ArenaRespawnBase( *jkx::FindWeaponForSlotMP( i, academy ), academy, true, 5 ) != 40 ) {
+			return false;
+		}
+	}
+	return jkx::ArenaRespawnBase( gun, academy, false, 7 ) == 7 &&
+		   jkx::ArenaRespawnBase( gun, academy, true, 7 ) == 30 &&
+		   jkx::ArenaRespawnBase( boon, academy, false, 5 ) == 120 &&
+		   !jkx::AdaptivePickupMP( boon ) && jkx::AdaptivePickupMP( gun );
+}
+static_assert( CheckArenaRespawns( false ) && CheckArenaRespawns( true ) );
+static_assert( jkx::AdjustRespawnTimeMP( 40, true, 4 ) == 40 );
+static_assert( jkx::AdjustRespawnTimeMP( 40, true, 12 ) == 20 );
+static_assert( jkx::AdjustRespawnTimeMP( 40, true, 13 ) == 38 );
+static_assert( jkx::AdjustRespawnTimeMP( 40, true, 32 ) == 20 );
+static_assert( jkx::AdjustRespawnTimeMP( 40, true, 33 ) == 10 );
+static_assert( jkx::AdjustRespawnTimeMP( 0, true, 4 ) == 1 );
+static_assert( jkx::AdjustRespawnTimeMP( 0, false, 4 ) == 0 );
+static_assert( jkx::ArenaRespawnTime( 0, 5, 0, 0 ) == 0 );
+static_assert( jkx::ArenaRespawnTime( 20, -1, 8, 0.5f ) == 0 );
+static_assert( jkx::ArenaRespawnTime( 20, 0, 0, 0 ) == 20 );
+static_assert( jkx::ArenaRespawnTime( 20, 0.5f, 0, 0 ) == 0 );
+static_assert( jkx::ArenaRespawnTime( 20, 5.9f, 3, 0.5f ) == 6 );
+static_assert( jkx::ArenaRespawnTime( 20, 2, 4, -0.75f ) == 1 );
+static_assert( jkx::ArenaTeamIndex( 4, 0 ) == 0 && jkx::ArenaTeamIndex( 4, 1 ) == 3 && jkx::ArenaTeamIndex( 4, 3 ) == 1 );

@@ -10,6 +10,7 @@
 #include "jkx/weapon/ArsenalPickupPolicy.h"
 #include "jkx/weapon/SaberPickup.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/ArenaRespawn.inl"
 #include "jkx/sp/Inventory.h"
 #include "jkx/sp/ItemData.h"
 #include "mp/match/MatchDeadline.h"
@@ -784,6 +785,7 @@ void idItem::Spawn( void ) {
 	physicsObj.SetFriction( 0.0f, 0.0f, 6.0f );
 	SetPhysics( &physicsObj );
 
+	jkx::JoinPickupTeam( *this );
 	if ( spawnArgs.GetBool( "start_off" ) ) {
 		trigger->SetContents( 0 );
 		Hide();
@@ -1071,6 +1073,13 @@ bool idItem::Pickup( idPlayer *player ) {
 		return false;
 	}
 
+	const jkx::arenaItemDef_t *arenaItem = jkx::ArenaMapItem( *this );
+	const int				   adjusted	 = arenaItem ? jkx::PickupDelayMP( *this, *arenaItem ) : 0;
+	if ( arenaItem && !adjusted ) {
+		// Touch_Item grants ownership before checking a disabled weapon delay.
+		return true;
+	}
+
 	if ( gameLocal.isServer ) {
 		SendPickupMsg( player->entityNumber );
 	}
@@ -1085,7 +1094,14 @@ bool idItem::Pickup( idPlayer *player ) {
 	// trigger our targets
 	const bool namedDrop = ( dropped || spawnArgs.GetBool( "campaign_pickup" ) ) && !gameLocal.isMultiplayer &&
 						   GetGameTitle( ) != jkx::TITLE_UNSET && *spawnArgs.GetString( "source_target" );
-	if ( !namedDrop ) {
+	if ( arenaItem && *spawnArgs.GetString( "source_target" ) ) {
+		idEntityPtr<idItem>	  source( this );
+		idEntityPtr<idPlayer> user( player );
+		ActivateNamedTargets( spawnArgs.GetString( "source_target" ), GetName( ), player );
+		if ( !source.GetEntity( ) || !user.GetEntity( ) ) {
+			return true;
+		}
+	} else if ( !namedDrop ) {
 		ActivateTargets( player );
 	}
 
@@ -1139,6 +1155,11 @@ bool idItem::Pickup( idPlayer *player ) {
 	}
 
 	bool no_respawn = spawnArgs.GetBool( "no_respawn" );
+	if ( arenaItem && !no_respawn ) {
+		respawn = jkx::PickupTimerMP( *this, *arenaItem, adjusted );
+		// A nonpositive interval leaves the hidden item available to Use_Item.
+		no_respawn = respawn <= 0.0f;
+	}
 
 	if ( !gameLocal.isMultiplayer ) {
 		respawn = 0.0f;
@@ -1151,7 +1172,7 @@ bool idItem::Pickup( idPlayer *player ) {
 	// openQ4: the server's weapon respawn time, and Weapons Frenzy, which brings
 	// weapons and ammo back in a quarter of the time. Decided before the bots
 	// and the item timers hear about the pickup, so they see the real delay.
-	if ( gameLocal.isMultiplayer && respawn > 0.0f && !dropped ) {
+	if ( gameLocal.isMultiplayer && !arenaItem && respawn > 0.0f && !dropped ) {
 		const bool weaponItem = ( spawnArgs.FindKey( "weaponclass" ) != NULL );
 		const bool ammoItem = ( idStr::FindText( spawnArgs.GetString( "classname" ), "ammo_" ) == 0 );
 		if ( weaponItem && rvMPModifiers::WeaponRespawnSeconds() > 0.0f ) {
@@ -1190,7 +1211,11 @@ bool idItem::Pickup( idPlayer *player ) {
 		if ( sfx && *sfx ) {
 			PostEventSec( &EV_RespawnFx, respawn - 0.5f );
 		}
-		PostEventSec( &EV_RespawnItem, respawn );
+		if ( arenaItem ) {
+			PostEventMS( &EV_RespawnItem, int( respawn ) * 1000 );
+		} else {
+			PostEventSec( &EV_RespawnItem, respawn );
+		}
 		gameLocal.mpGame.ObserveCompetitiveItemPickup( this, respawn );
 	} else if ( !spawnArgs.GetBool( "inv_objective" ) && !no_respawn ) {
 		// give some time for the pickup sound to play
@@ -1456,8 +1481,6 @@ void idItem::Event_Trigger( idEntity *activator ) {
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && spawnArgs.GetBool( "triggerFirst" ) &&
 		 *spawnArgs.GetString( "arena_item" ) && *spawnArgs.GetString( "source_targetname" ) ) {
 		if ( !gameLocal.isClient ) {
-			canPickUp = true;
-			Show( );
 			Event_Respawn( );
 		}
 		return;
@@ -1498,6 +1521,16 @@ idItem::Event_Respawn
 ================
 */
 void idItem::Event_Respawn( void ) {
+	if ( gameLocal.isServer && jkx::ArenaMapItem( *this ) ) {
+		idItem *chosen	  = jkx::RespawnMemberMP( *this );
+		chosen->canPickUp = true;
+		chosen->RespawnHere( );
+		return;
+	}
+	RespawnHere( );
+}
+
+void idItem::RespawnHere( void ) {
 
 	// with simple items, re-show the item, but still set srvReady to true to let clients
 	// know how to deal

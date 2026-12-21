@@ -1871,7 +1871,7 @@ Additional variants reviewed against `2909bd671`
 [Respawn or activate map pickups](#scope-weapon-pickup-respawn)
 
 - **JK2SP, JK3SP** · partial · `weapon.pickup-respawn.sp.owner1` · `src/game/Item.cpp:idItem::Event_Trigger`. EV_Activate can enable or grant an item and show_on_release can reveal it. Retail SP RespawnItem is empty. Per-class Use_Item behavior remains unverified.
-- **JK2MP, JK3MP** · partial · `weapon.pickup-respawn.mp.owner2` · `src/game/Item.cpp:idItem::Pickup`. Successful idItem::Pickup posts EV_RespawnItem from respawn unless dropped or disabled. Per-mode delays and changes from retail adjustRespawnTime need comparison.
+- **JK2MP, JK3MP** · implemented · `weapon.pickup-respawn.mp.owner2` · `src/game/Item.cpp:idItem::Pickup`. Successful idItem::Pickup posts EV_RespawnItem from respawn unless dropped or disabled. [Multiplayer map respawn](#a1-multiplayer-map-respawn) covers timing and release.
 
 ### Implementation weapon-pickup-touch
 
@@ -2258,3 +2258,11 @@ Release compilation and the native override fixture passed. The staged converter
 CG_Missile checks alt_fire at 85f5846 lines 1035/1054 and d71d53e lines 1090/1109 in code/cgame/cg_ents.cpp. OpenJK retains both branches. Players, NPCs and point shooters now pass the firing mode to [PrepareProjectile](../../src/game/jkx/weapon/WeaponFire.cpp "jkxWeaponFire::PrepareProjectile"). [BindMissileTrail](../../src/game/jkx/weapon/BoltProjectile.cpp "jkxBoltProjectile::BindMissileTrail") captures the firing actor's campaign callback before launch. The projectile owns that label after a weapon change. Reflection resets the layer cache. Existing MP effects and impact decisions are unchanged.
 
 The native RBSP fixture checked 12 [callback mappings](../../src/game/jkx/weapon/MissileTrail.h "MissileTrailSP"), including NPC, charge, title exclusion and missing callbacks. Separate model, sound and light owners still need comparison for rockets, alternate flechettes, concussion and scene weapons in A3–A8. Live flight and reflection remain for A9.
+
+### A1 multiplayer map respawn
+
+Both g_items.c implementations apply adjustRespawnTime before Touch_Item handles wait and random. GT_TEAM weapons use 30 seconds, explosives use ammo time, and mega health and powerups skip population adjustment. [PickupDelayMP](../../src/game/jkx/mp/ArenaRespawn.inl "PickupDelayMP") counts active non-spectators in the instance. [AdjustRespawnTimeMP](../../src/game/jkx/mp/ArenaRespawn.h "AdjustRespawnTimeMP") keeps Raven's discontinuities at 13 and 33. Native fixtures cover both titles, 4/12/13/32/33 players, disabled adjustment, separate truncations, negative waits and reverse team chain order.
+
+[ExportArenaItems](../../src/tools/q3converter/Q3Convert.cpp "ExportArenaItems") retains wait, random, target and team. Older exports flatten an explicit wait equal to the default and need re-export to distinguish it. The server activates targets after grant. Use_Item and scheduled respawn converge on [Event_Respawn](../../src/game/Item.cpp "idItem::Event_Respawn"), selecting one pickup and using the existing ready bit. Neither campaign gains timed respawn. Only pickup groups participate here. Cross-class teams, pickup placeholder art and respawn audio need separate world or presentation review. A9 should verify contested collection, release and remote visibility in both MP games.
+
+Release compilation and all three native suites (combat policy, RBSP and Raven text) passed after staged formatting. The staged game module matched the linked module at SHA-256 3EF7B25E8F50BB6C01D21A30E1E37D0A5D5C3C6085ED3A36A4D58539E8AA8B4B. This checks timer decisions and team ordering. Server lifecycle and client visibility remain unverified in play.
