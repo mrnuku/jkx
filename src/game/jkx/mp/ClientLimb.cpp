@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "ClientLimb.h"
+#include "Player.h"
 #include "LimbTrajectory.h"
 
 CLASS_DECLARATION( rvClientModel, jkxClientLimb )
@@ -47,7 +48,11 @@ bool jkxClientLimb::Launch( idActor &actor, idRenderModel &model, int mask, join
 	lastPosition		  = point;
 	worldOrigin = point;
 	worldAxis	= owner.axis;
-	idRandom  random( gameLocal.time ^ entityNumber );
+	// The recipient's life is part of the existing cut event, unlike
+	// the local client model index or the time the snapshot arrived.
+	const int seed =
+		academy ? gameLocal.time ^ entityNumber : static_cast<jkxMultiplayerPlayer &>( actor ).LimbSeedMP( );
+	idRandom  random( seed );
 	const int lifetime = academy ? 8000 : 4000;
 	expire			   = gameLocal.time + lifetime + random.RandomInt( lifetime + 1 );
 	PostEventMS( &EV_Remove, expire - gameLocal.time );

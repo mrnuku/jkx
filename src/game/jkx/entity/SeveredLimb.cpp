@@ -10,6 +10,8 @@
 #include "../combat/HitLocation.h"
 #include "../mp/Player.h"
 #include "../mp/ClientLimb.h"
+#include "../mp/ObjectContact.h"
+#include "../../mp/match/MatchDeadline.h"
 #include "../mp/Dismemberment.h"
 #include "../weapon/SaberClash.h"
 #include "../ai/AlertEvents.h"
@@ -190,6 +192,64 @@ void jkxSeveredLimb::CheckForDismembermentMP( idActor &actor, jkx::hitLoc_t loca
 		}
 	}
 	static_cast<jkxMultiplayerPlayer &>( actor ).SeverLimbMP( region, point, launch );
+}
+
+void jkxSeveredLimb::LaunchJK2MP( idActor &actor, jkx::hitLoc_t region, const idVec3 &point, const idVec3 &velocity,
+								  int seed ) {
+	// G_Dismember creates a simulation object even if the viewer omits
+	// the model. The cut event already owns presentation on each client.
+	idDict args;
+	args.SetVector( "origin", point );
+	args.SetBool( "networkSync", false );
+	args.SetBool( "neverDormant", true );
+	jkxSeveredLimb *limb = static_cast<jkxSeveredLimb *>( gameLocal.SpawnEntityType( GetClassType( ), &args ) );
+	if ( !limb ) {
+		return;
+	}
+	limb->SetInstance( actor.GetInstance( ) );
+	limb->GetPhysics( )->SetContents( 0 );
+	idRandom  random( seed );
+	const int expire = gameLocal.time + 4000 + random.RandomInt( 4001 );
+	limb->flight.LaunchJK2( point, velocity, actor.GetRenderEntity( )->axis[ 0 ].ToYaw( ), region == jkx::HL_HEAD,
+							region == jkx::HL_WAIST, random, expire );
+	limb->BecomeActive( TH_THINK );
+	limb->PostEventMS( &EV_Remove, expire - gameLocal.time );
+}
+
+void jkxSeveredLimb::ThinkMatchPaused( int deltaMsec ) {
+	idAnimatedEntity::ThinkMatchPaused( deltaMsec );
+	if ( flight.expire && deltaMsec > 0 ) {
+		mpMatchShiftTimeOrigin( flight.launchTime, deltaMsec );
+		mpMatchShiftTimeOrigin( flight.trajectoryTime, deltaMsec );
+		mpMatchShiftOptionalDeadline( flight.nextStep, deltaMsec );
+		mpMatchShiftOptionalDeadline( flight.expire, deltaMsec );
+	}
+}
+
+void jkxSeveredLimb::LimbThinkJK2MP( ) {
+	if ( gameLocal.time < flight.nextStep || gameLocal.time >= flight.expire ) {
+		return;
+	}
+	idClip *clip = gameLocal.GetEntityClipWorld( this );
+	if ( !clip ) {
+		return;
+	}
+	const int deadline = flight.expire;
+	flight.RunObjectJK2( *clip );
+	GetPhysics( )->SetOrigin( flight.worldOrigin );
+	if ( flight.settled ) {
+		BecomeInactive( TH_THINK );
+		if ( flight.expire < deadline ) {
+			PostEventMS( &EV_Remove, flight.expire - gameLocal.time );
+		}
+	}
+	// G_SetOrigin zeroed the incoming missile delta before the residual
+	// trace. Only a zero-gravity restart can supply a nonzero lift.
+	if ( flight.impactEntity != ENTITYNUM_NONE ) {
+		const float	 gravity = -gameLocal.GetGravity( ).z;
+		const idVec3 delta( 0, 0, jkx::ObjectLift( gravity, true ) );
+		jkx::ObjectContactMP( *this, *gameLocal.entities[ flight.impactEntity ], delta, gravity );
+	}
 }
 
 void jkxSeveredLimb::DetachMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &velocity ) {
@@ -750,6 +810,10 @@ void jkxSeveredLimb::RunLimb( ) {
 }
 
 void jkxSeveredLimb::Think( ) {
+	if ( flight.expire ) {
+		LimbThinkJK2MP( );
+		return;
+	}
 	// Keep the sight pulse before the sweep, on the campaign think clock.
 	// Physics and presentation still run on every native frame.
 	if ( gameLocal.time >= spawnArgs.GetInt( "limbNextThink" ) ) {

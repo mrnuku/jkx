@@ -4576,3 +4576,11 @@ JK2CombatPolicyTest covers variant, stationary, alternate and clock gates and th
 Outcast MP 85f5846 g_combat.c LimbThink feeds G_RunMissile into G_RunObject. A clean step or ordinary rebound has no second displacement. A stationary stop restarts gravity from the previous frame. [RunObjectJK2](../../src/game/jkx/mp/LimbFlight.h "limbFlight_t::RunObjectJK2") retains the existing sweep body verbatim. Launch retains the original lifetime draw before the spin draws. Rest calculates the same earlier expiry for the client to schedule. Academy MP still uses ex-physics. The SP titles retain their own actor fragment paths.
 
 The extraction changes no damage or network behavior. Release compilation and source comparison cover the split. W9 should compare an ordinary bounce, a stopped part and a transfer between arenas.
+
+### W8 Authoritative Outcast limb contacts
+
+Raven 85f5846 g_combat.c:1777,1897, g_missile.c:565, g_object.c:167–268 and g_active.c:194–277 govern this path. After a stationary missile stop, G_SetOrigin has cleared its launch velocity. Only a blocked second trace can hit, including a zero fraction on a damageable brush. A part with unassigned mass uses one. At gravity 800 the quarter-gravity adjustment cannot reach the damage gate. At full alignment, dry glass reaches it at 2000 and ordinary solids at 4000. The water, dot and client-zero gates still apply.
+
+[LaunchJK2MP](../../src/game/jkx/entity/SeveredLimb.cpp "jkxSeveredLimb::LaunchJK2MP") creates one non-networked server entity for an accepted Outcast MP sever. Its own arena and pause-adjusted deadlines survive respawn of the actor. [LimbThinkJK2MP](../../src/game/jkx/entity/SeveredLimb.cpp "jkxSeveredLimb::LimbThinkJK2MP") applies ObjectContactMP from the second impact point only. The client can calculate contact but has no damage callback. Academy MP uses separate ex-physics. Neither campaign enters this branch.
+
+SaberSweepTest and JK2CombatPolicyTest passed, including residual contact fractions, material boundaries and water. W9 needs a damageable solid under a stopped part with client display off and on, plus pause and transfer checks. Late join still needs in-flight state beyond the original sever event.

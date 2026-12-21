@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../mp/LimbFlight.h"
+
 namespace jkx {
 enum hitLoc_t : int;
 }
@@ -29,18 +31,23 @@ public:
 	static void Detach( idActor &actor, const pose_t &pose, jkx::hitLoc_t location, const idVec3 &impact );
 	static void CheckForDismembermentMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &impact, int damage,
 										 const idVec3 *saberMotion );
+	static void LaunchJK2MP( idActor &actor, jkx::hitLoc_t region, const idVec3 &point, const idVec3 &velocity,
+							 int seed );
 	static void DetachMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &velocity );
 	static void Reattach( idActor &actor );
 	static void CopyBodyMP( idAnimatedEntity &corpse, jkx::hitLoc_t location );
 	static bool CanSever( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &travel,
 						  const idVec3 &blade, bool realistic );
 	void Think( ) override;
+	void ThinkMatchPaused( int deltaMsec ) override;
 	bool Collide( const trace_t &collision, const idVec3 &velocity ) override;
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
 
 private:
+	jkx::limbFlight_t flight;
+	void LimbThinkJK2MP( );
 	void LaunchSP( idActor &actor, const idBounds &bounds, const idVec3 &point, const idVec3 &velocity,
 				   const idAngles &angles, const idAngles &spin );
 	idAngles LimbAngles( ) const;
