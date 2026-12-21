@@ -4536,3 +4536,9 @@ Raven JK2MP 85f5846 and JK3MP d71d53e. Compare g_weapon.c drop_charge (2306 and 
 A remote request consumes the owner's planted bit even if no pack survived. A shot disables further damage before replacing the pending deadline with a 50–100 ms delay. An ordinary mount expires after 30 seconds. Both releases overwrite a short pending deadline on landing. JKX keeps Sil's later OpenJK correction so a primed airborne pack still goes off. Direct Academy damage applies to stationary breakables. The shared 100-point declaration uses a scale of two for MP splash at the charge origin. The native eight-unit blast offset remains for other projectiles.
 
 Check with the combat policy fixture and the live packs, death-packs and charge-guard scenarios. W9 must also compare a blocked throw into no-drop contents, a due update on the same frame, an attached brush, pause, remote landing and a late observer. Other G_RunObject producers still depend on saber drops, server limbs, Jedi Master and Holocron.
+
+### W8 Siege detpack cleanup
+
+The server handles team withdrawal before Q4's no-damage Kill skips Killed. In both multiplayer titles, an active player leaving for spectator or changing ordinary teams primes the owned packs. Academy Siege switches between playing sides instead consume the planted flag and retire active owned detpacks without damage. Spectate re-entry observes the cleared flag. SP keeps its independent activation and ownership path.
+
+Raven Academy d71d53e g_combat.c:2395 and Outcast 85f5846 player_die call BlowDetpacks. OpenJK b319c52f adds MOD_TEAM_CHANGE and RemoveDetpacks. See [weapon evidence](jkx-weapon-source-inventory.md#w8-siege-detpack-cleanup). The W9 live check needs two owners, a side switch and spectator withdrawal, including a primed charge and a trip mine.

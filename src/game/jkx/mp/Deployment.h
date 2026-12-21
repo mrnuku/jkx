@@ -49,6 +49,19 @@ constexpr int DetPackRemoteDelayMP( float draw ) {
 	return 100 + int( draw * 200.0f );
 }
 
+enum class packExit_t {
+	KEEP,
+	PRIME,
+	REMOVE
+};
+
+constexpr packExit_t DetPackExitMP( bool planted, bool spectating, int health, bool switchingSides, bool siege ) {
+	if ( !planted || spectating || health <= 0 ) {
+		return packExit_t::KEEP;
+	}
+	return switchingSides && siege ? packExit_t::REMOVE : packExit_t::PRIME;
+}
+
 constexpr bool DetPackContactMP( float fraction ) {
 	return fraction < 1.0f;
 }

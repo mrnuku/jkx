@@ -23,6 +23,7 @@ public:
 				 float damagePower ) override;
 	static bool HasDetPacks( const idEntity *owner, const char *weaponName );
 	static int DetonateDetPacks( idEntity *owner );
+	static void RemoveDetPacks( idEntity &source );
 
 private:
 	void RunProjectilePhysics( ) override;

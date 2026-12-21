@@ -404,6 +404,18 @@ bool jkxDeployedCharge::HasDetPacks( const idEntity *source, const char *weaponN
 	return false;
 }
 
+void jkxDeployedCharge::RemoveDetPacks( idEntity &source ) {
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
+		if ( !ent->IsType( Type ) ) {
+			continue;
+		}
+		jkxDeployedCharge *pack = static_cast<jkxDeployedCharge *>( ent );
+		if ( pack->arenaPack && pack->GetOwner( ) == &source && pack->ActiveDeployment( ) ) {
+			pack->RetireDetPackMP( );
+		}
+	}
+}
+
 int jkxDeployedCharge::DetonateDetPacks( idEntity *source ) {
 	if ( gameLocal.isMultiplayer && source && source->IsType( jkxMultiplayerPlayer::Type ) ) {
 		jkxMultiplayerPlayer *player = static_cast<jkxMultiplayerPlayer *>( source );
