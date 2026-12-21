@@ -1313,6 +1313,7 @@ static void Cmd_DuelTeam_f( const idCmdArgs &args ) {
 }
 
 #include "../jkx/mp/ForceTemplate.inl"
+#include "../jkx/mp/ForceMenu.inl"
 
 static void Cmd_ForceTeamPower_f( const idCmdArgs &args ) {
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameLocal.GetLocalPlayer( ) ) {
@@ -7174,6 +7175,8 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "use_seeker", Cmd_UseSeeker_f, CMD_FL_GAME, "deploy a carried seeker drone" );
 	cmdSystem->AddCommand( "forcePreset", Cmd_ForcePreset_f, CMD_FL_GAME,
 						   "list, save or load a multiplayer Force template" );
+	cmdSystem->AddCommand( "forceMenu", Cmd_ForceMenu_f, CMD_FL_GAME,
+						   "edit next spawn's Force ranks [open|up|down|left|right|enter|commit|cancel]" );
 	cmdSystem->AddCommand( "use_jetpack", Cmd_UseEquipmentJK3MP_f, CMD_FL_GAME, "use Academy multiplayer equipment" );
 	cmdSystem->AddCommand( "use_cloak", Cmd_UseEquipmentJK3MP_f, CMD_FL_GAME, "use Academy multiplayer equipment" );
 	cmdSystem->AddCommand( "use_bactabig", Cmd_UseEquipmentJK3MP_f, CMD_FL_GAME, "use Academy multiplayer equipment" );

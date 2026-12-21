@@ -6,6 +6,8 @@
 #include "../../weapon/WeaponRocket.h"
 #include "../RocketLock.h"
 #include "../../jk3mp/Siege.h"
+#include "../ForceMenu.h"
+#include "ForceMenu.inl"
 
 void jkxClassicMatchHud::DrawRocketLock( idPlayer &view ) {
 	if ( view.weapon && view.weapon->IsType( jkxWeaponRocket::Type ) ) {

@@ -134,6 +134,7 @@ public:
 	jkxBoltPrediction predictedBolts;
 	void Present( ) override;
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
+	bool ForceUserInfoChangedMP( idDict &info );
 	void MaintainBodyQueue( );
 	void ClearSiegeClass( );
 	void ReleaseDetPacks( bool switchingSides );
@@ -473,6 +474,10 @@ private:
 	bool				   hasDetPackPlanted  = false;
 	int					   detPackCommandTime = 0;
 	jkx::predictionState_t predicted;
+	idStr				   activeForceJK2;
+	idStr				   lastForceRequest;
+	void PublishForceLoadoutJK2( );
+	bool RestoreForceLoadoutJK2( const idDict &info );
 	int					   saberLaunchTime	   = -1;
 	idVec3				   saberLaunchVelocity = vec3_origin;
 	jkx::saberMoveName_t   saberLaunchMove	   = jkx::LS_NONE;

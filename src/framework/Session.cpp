@@ -11008,6 +11008,47 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 		return true;
 	}
 
+	// The game owns the allocation draft. Route only presses after console
+	// and menu handling, leaving releases to the native input pipeline.
+	if ( event->evType == SE_KEY && event->evValue2 == 1 && cvarSystem->GetCVarBool( "ui_forceMenu" ) ) {
+		const char *command = NULL;
+		switch ( event->evValue ) {
+			case K_UPARROW:
+			case K_KP_UPARROW:
+			case K_JOY9:
+				command = "forceMenu up";
+				break;
+			case K_DOWNARROW:
+			case K_KP_DOWNARROW:
+			case K_JOY10:
+				command = "forceMenu down";
+				break;
+			case K_LEFTARROW:
+			case K_KP_LEFTARROW:
+			case K_BACKSPACE:
+			case K_JOY12:
+				command = "forceMenu left";
+				break;
+			case K_RIGHTARROW:
+			case K_KP_RIGHTARROW:
+			case K_JOY11:
+				command = "forceMenu right";
+				break;
+			case K_ENTER:
+			case K_KP_ENTER:
+			case K_JOY3:
+				command = "forceMenu enter";
+				break;
+			case K_JOY4:
+				command = "forceMenu cancel";
+				break;
+		}
+		if ( command ) {
+			cmdSystem->BufferCommandText( CMD_EXEC_NOW, command );
+		}
+		return true;
+	}
+
 	// in game, exec bindings for all key downs
 	if ( event->evType == SE_KEY && event->evValue2 == 1 ) {
 		idKeyInput::ExecKeyBinding( event->evValue );

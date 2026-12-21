@@ -5273,6 +5273,9 @@ bool idPlayer::UserInfoChanged( void ) {
 	// force alpha to 1
 	hitscanTint.w = 1.0f;
 
+	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+		modifiedInfo |= static_cast<jkxMultiplayerPlayer *>( this )->ForceUserInfoChangedMP( *userInfo );
+	}
 	return modifiedInfo;
 }
    
@@ -6355,10 +6358,12 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 		}
 		if ( _mphud ) {
 			gameLocal.mpGame.UpdateHud( _mphud );
-			if ( jkxClassicHud::MultiplayerActive( ) ) {
-				jkxClassicMatchHud::DrawMatch( *this, *_mphud );
-			} else {
-				_mphud->Redraw( gameLocal.time );
+			if ( !jkxClassicMatchHud::DrawForceMenu( ) ) {
+				if ( jkxClassicHud::MultiplayerActive( ) ) {
+					jkxClassicMatchHud::DrawMatch( *this, *_mphud );
+				} else {
+					_mphud->Redraw( gameLocal.time );
+				}
 			}
 		}
 		

@@ -1,0 +1,113 @@
+#pragma once
+
+#include "ForceLoadout.h"
+
+namespace jkx {
+// A local edit never changes the active life. The server validates the
+// resulting forcepowers request again when the next character spawns.
+struct forceMenu_t {
+	enum row_t {
+		Rank = forceLoadout_t::Count,
+		Side,
+		Commit,
+		Cancel,
+		Rows
+	};
+
+	forceLoadout_t powers;
+	int			   rank		 = 7;
+	int			   maxRank	 = 7;
+	int			   selected	 = forceLoadout_t::Levitation;
+	int			   disabled	 = 0;
+	int			   teamForce = 0;
+	bool		   teams	 = false;
+	bool		   academy	 = false;
+	bool		   freeSaber = false;
+
+	constexpr bool CanChangeSide( ) const {
+		return !teamForce;
+	}
+
+	constexpr bool Fixed( int power ) const {
+		using fp = forceLoadout_t;
+		if ( !academy && disabled && ( power == fp::Levitation || power >= fp::SaberOffense ) ) {
+			return true;
+		}
+		return ( disabled & ( 1 << power ) ) || ( !teams && ( power == fp::TeamHeal || power == fp::TeamForce ) );
+	}
+
+	constexpr int Remaining( ) const {
+		int budget = forceMasteryPoints[ rank ];
+		for ( int power = 0; power < forceLoadout_t::Count; ++power ) {
+			// Server-forced ranks are granted after the cost pass.
+			if ( Fixed( power ) ) {
+				continue;
+			}
+			for ( int i = powers.level[ power ]; i > FreeForceLevel( power, freeSaber ); --i ) {
+				budget -= forcePowerCost[ power ][ i ];
+			}
+		}
+		return budget;
+	}
+
+	constexpr bool CanAdjust( int power, int delta ) const {
+		using fp = forceLoadout_t;
+		if ( power < 0 || power >= fp::Count || Fixed( power ) ||
+			 ( forcePowerSide[ power ] && forcePowerSide[ power ] != powers.side ) ) {
+			return false;
+		}
+		if ( ( power == fp::SaberDefense || power == fp::SaberThrow ) && !powers.level[ fp::SaberOffense ] ) {
+			return false;
+		}
+		const int level = powers.level[ power ];
+		if ( delta < 0 ) {
+			return level > FreeForceLevel( power, freeSaber );
+		}
+		return delta > 0 && level < 3 && forcePowerCost[ power ][ level + 1 ] <= Remaining( );
+	}
+
+	constexpr void Move( int direction ) {
+		// UpdateForceUsed in both games always uses the server mastery rank.
+		selected = ( selected + Rows + direction ) % Rows;
+		if ( selected == Rank ) {
+			selected += direction;
+		}
+	}
+
+	constexpr void Adjust( int delta ) {
+		using fp = forceLoadout_t;
+		if ( selected == Side && CanChangeSide( ) ) {
+			powers.side = 3 - powers.side;
+			for ( int i = 0; i < fp::Count; ++i ) {
+				if ( forcePowerSide[ i ] && forcePowerSide[ i ] != powers.side ) {
+					powers.level[ i ] = 0;
+				}
+			}
+		} else if ( CanAdjust( selected, delta ) ) {
+			powers.level[ selected ] += delta < 0 ? -1 : 1;
+			if ( selected == fp::SaberOffense ) {
+				if ( !powers.level[ fp::SaberOffense ] ) {
+					powers.level[ fp::SaberDefense ] = 0;
+					powers.level[ fp::SaberThrow ]	 = 0;
+				} else if ( disabled & ( 1 << fp::SaberDefense ) ) {
+					powers.level[ fp::SaberDefense ] = 3;
+				}
+			}
+		}
+	}
+
+	constexpr void Request( char ( &out )[ 23 ] ) const {
+		out[ 0 ] = char( '0' + rank );
+		out[ 1 ] = '-';
+		out[ 2 ] = char( '0' + powers.side );
+		out[ 3 ] = '-';
+		for ( int i = 0; i < forceLoadout_t::Count; ++i ) {
+			out[ 4 + i ] = Fixed( i ) ? '0' : char( '0' + powers.level[ i ] );
+		}
+		out[ 22 ] = 0;
+	}
+};
+
+const forceMenu_t *CurrentForceMenuMP( );
+void CloseForceMenuMP( );
+} // namespace jkx

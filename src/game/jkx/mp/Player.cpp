@@ -45,6 +45,7 @@
 #include "DamageContact.h"
 #include "Damage.h"
 #include "PlayerDefinition.h"
+#include "../../../framework/ForceTemplate.h"
 #include "ForceLoadout.h"
 #include "Seeing.h"
 #include "TeamForce.h"
@@ -474,6 +475,76 @@ void jkxMultiplayerPlayer::MaintainBodyQueue( ) {
 							  limb );
 }
 
+// Outcast has no rank snapshot. Keep the server-approved allocation in
+// the existing reliable userinfo dictionary, separate from the next request.
+static idCVar ui_forceActive( "ui_forceActive", "", CVAR_GAME | CVAR_USERINFO | CVAR_ROM,
+							  "Outcast multiplayer server allocation for the current life" );
+
+void jkxMultiplayerPlayer::PublishForceLoadoutJK2( ) {
+	if ( !gameLocal.isServer || IsFakeClient( ) ) {
+		return;
+	}
+	activeForceJK2.Clear( );
+	if ( !spectating ) {
+		activeForceJK2 = va( "%d:%d:%d-%d-", gameLocal.GetSpawnId( this ), predicted.life,
+							 spawnArgs.GetInt( "force_rank" ), spawnArgs.GetInt( "force_side" ) );
+		for ( const char *key : forceKeysMP ) {
+			activeForceJK2 += char( '0' + spawnArgs.GetInt( key ) );
+		}
+	}
+	// Queue the broadcast only from spawn. updateUI itself calls UserInfoChanged.
+	cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "updateUI %d\n", entityNumber ) );
+}
+
+bool jkxMultiplayerPlayer::RestoreForceLoadoutJK2( const idDict &info ) {
+	if ( !gameLocal.isClient || spectating || !predicted.life ) {
+		return false;
+	}
+	const idStr prefix = va( "%d:%d:", gameLocal.GetSpawnId( this ), predicted.life );
+	const char *active = info.GetString( "ui_forceActive" );
+	if ( idStr::Cmpn( active, prefix, prefix.Length( ) ) ) {
+		return false;
+	}
+	const char *levels = active + prefix.Length( );
+	if ( idStr::Length( levels ) != 22 || !jkx::ValidForceTemplate( levels, 22 ) ) {
+		return false;
+	}
+	// Do not reapply a newer mastery limit or disable mask to frozen ranks.
+	spawnArgs.SetInt( "force_rank", levels[ 0 ] - '0' );
+	spawnArgs.SetInt( "force_side", levels[ 2 ] - '0' );
+	for ( int i = 0; i < jkx::forceLoadout_t::Count; ++i ) {
+		spawnArgs.SetInt( forceKeysMP[ i ], levels[ 4 + i ] - '0' );
+	}
+	return true;
+}
+
+bool jkxMultiplayerPlayer::ForceUserInfoChangedMP( idDict &info ) {
+	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+	const bool				 academy = variant == jkx::gameVariant_t::JK3MP;
+	if ( !academy && variant != jkx::gameVariant_t::JK2MP ) {
+		return false;
+	}
+	const bool	fixture = !academy && gameLocal.world && gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
+	const char *request = info.GetString( "forcepowers", jkx::defaultForcePowers );
+	// Cmd_ForceChanged_f lets spectators preview new ranks immediately.
+	// A playing client's pending request is read only in SpawnToPoint.
+	if ( request != lastForceRequest ) {
+		lastForceRequest = request;
+		if ( spectating && !fixture && !jkx::SiegeJK3MP( ) ) {
+			InitForcePowersMP( *this, academy );
+		}
+	}
+	if ( !academy && !fixture && gameLocal.isClient ) {
+		RestoreForceLoadoutJK2( info );
+	}
+	// Never accept a client-supplied life marker, even on an unrelated edit.
+	if ( gameLocal.isServer && activeForceJK2 != info.GetString( "ui_forceActive" ) ) {
+		info.Set( "ui_forceActive", activeForceJK2 );
+		return true;
+	}
+	return false;
+}
+
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
 	LeaveEmplaced( );
 	if ( gameLocal.isServer && spawnArgs.GetString( "siege_class" )[ 0 ] ) {
@@ -629,6 +700,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		predicted.style.saberAnimLevel = jkx::SpawnSabersJK3MP( *this, saberLevel );
 	} else if ( variant == jkx::gameVariant_t::JK2MP && !predictionArsenal ) {
 		InitForcePowersMP( *this, false );
+		PublishForceLoadoutJK2( );
 	}
 	if ( siege.slot ) {
 		const int					mask   = siege.map->GetInt( siege.key + "holdables" );
@@ -1548,11 +1620,14 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		jkx::ReadSabersJK3MP( *this, msg );
 	}
 	predicted.Read( msg );
-	// Outcast has no rank payload. Sample replicated inputs once per life
-	// before replay so a userinfo edit cannot change a living player's kit.
+	// Userinfo can arrive before or after this life transition. Predict
+	// from current settings until its authoritative ranks arrive.
 	if ( life != predicted.life && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.world &&
 		 !gameLocal.world->spawnArgs.GetBool( "predictionArsenal" ) ) {
-		InitForcePowersMP( *this, false );
+		const idDict *info = GetUserInfo( );
+		if ( !info || !RestoreForceLoadoutJK2( *info ) ) {
+			InitForcePowersMP( *this, false );
+		}
 	}
 	RestoreEquipmentMP( );
 	if ( life != predicted.life ) {
