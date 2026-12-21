@@ -60,6 +60,7 @@ idCVar gamename( "gamename", game_name.string, CVAR_GAME | CVAR_SERVERINFO | CVA
 #include "Weapon.h"
 #include "jkx/weapon/WeaponSaber.h"
 #include "jkx/weapon/WeaponFire.h"
+#include "jkx/weapon/Terminal.inl"
 #include "../game/LightGridBakeFilter.h"
 #include "ai/AI.h"
 #include "jkx/ai/Jedi.h"
@@ -13278,16 +13279,17 @@ idEntity* idGameLocal::HitScan(
 			// If the hitscan hit a no impact surface we can just return out
 			//assert( tr.c.material );
 			if ( tr.fraction >= 1.0f || (tr.c.material && tr.c.material->GetSurfaceFlags() & SURF_NOIMPACT) ) {
-				if ( drawShotEffects ) {
+				const bool line = drawShotEffects && jkx::DisruptorLine( hitscanDict, fxOrigin, tr.endpos );
+				if ( drawShotEffects && !line ) {
 					PlayEffect( hitscanDict, "fx_path", fxOrigin, dir.ToMat3(), false, tr.endpos, false, false, EC_IGNORE, hitscanTint );
 				}
 				const bool liquidTracer = drawShotEffects && crossedLiquid && PlayLiquidTrailToExit( trailLiquidContents, trailLiquidStart, tr.endpos, owner );
 				if ( drawShotEffects && random.RandomFloat( ) < tracerChance ) {
 // openQ4 BEGIN
 					// Never lay an air tracer over the underwater bubbles drawn above.
-					if ( !liquidTracer ) {
-						PlayEffect( hitscanDict, "fx_tracer", fxOrigin, dir.ToMat3(), false, tr.endpos );
-					}
+if ( !liquidTracer && !line ) {
+	PlayEffect( hitscanDict, "fx_tracer", fxOrigin, dir.ToMat3( ), false, tr.endpos );
+}
 // openQ4 END
 					tracer = true;
 				} else {
@@ -13521,15 +13523,16 @@ idEntity* idGameLocal::HitScan(
 		// Path effect 
 		fxDir = collisionPoint - fxOrigin;
 		fxDir.Normalize( );
-		if ( drawShotEffects ) {
+		const bool line = drawShotEffects && jkx::DisruptorLine( hitscanDict, fxOrigin, collisionPoint );
+		if ( drawShotEffects && !line ) {
 			PlayEffect( hitscanDict, "fx_path", fxOrigin, fxDir.ToMat3(), false, collisionPoint, false, false, EC_IGNORE, hitscanTint );
 		}
 		const bool liquidTracer = drawShotEffects && crossedLiquid && PlayLiquidTrailToExit( trailLiquidContents, trailLiquidStart, collisionPoint, owner );
 		if ( drawShotEffects && !ent->fl.takedamage && random.RandomFloat ( ) < tracerChance ) {
 // openQ4 BEGIN
-			if ( !liquidTracer ) {
-				PlayEffect( hitscanDict, "fx_tracer", fxOrigin, fxDir.ToMat3(), false, collisionPoint );
-			}
+if ( !liquidTracer && !line ) {
+	PlayEffect( hitscanDict, "fx_tracer", fxOrigin, fxDir.ToMat3( ), false, collisionPoint );
+}
 // openQ4 END
 			tracer = true;
 		} else {

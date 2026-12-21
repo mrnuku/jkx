@@ -31,6 +31,18 @@ CHAIR = "models/map_objects/imp_mine/turret_chair"
 PAS = "models/items/psgun"
 # pas_think plays frames [0, 11) at 0.8 of Ghoul2's 20 Hz and holds the last.
 PAS_CLIPS = {"packed": (0, 1, 1), "deploy": (0, 11, 16), "idle": (10, 1, 1)}
+WEAPON_EFFECT_MEDIA = ("models/jk2/demp2_shell.lwo", "textures/jk2/demp2_shell.jpg",
+                  "materials/jk2/demp2_shell.mtr", "effects/jk2/demp2_shell_1300_2.fx",
+                        "effects/jk2/demp2_shell_1300_4.fx",
+                        "effects/jk2/demp2_shell_1300_6.fx",
+                        "effects/jk2/demp2_shell_800_2.fx",
+                        "effects/jk2/demp2_shell_800_4.fx",
+                        "effects/jk2/demp2_shell_800_6.fx",
+                  "textures/jk2/disruptor_redline.jpg", "textures/jk2/disruptor_whiteline.jpg",
+                  "materials/jk2/disruptor_lines.mtr", "effects/jk2/disruptor_main_sp.fx",
+                        "effects/jk2/disruptor_main_mp.fx",
+                        "effects/jk2/disruptor_alt.fx",
+                        "effects/jk2/disruptor_full.fx")
 PHASES = {
     "foundation": (
         ("jk2-e11-effects", "def/e11_effects.def"),
@@ -611,6 +623,25 @@ def export_movement_media(game, run, retail, title):
     return collect_campaign_batch(game, run, f"{title}-movement", command, "jkxQ3Convert: movement media complete")
 
 
+def stage_weapon_effects(game: Path, destination: Path) -> None:
+    """Stage an additive jk2-weapon-presentation export without changing maps."""
+    additions = []
+    for media in WEAPON_EFFECT_MEDIA:
+        source, target = game / media, destination / media
+        require_file(source)
+        if source.resolve() != source or target.resolve() != target:
+            raise ValueError(f"Redirected weapon media: {media}")
+        if target.exists():
+            if sha256_file(target) != sha256_file(source):
+                raise FileExistsError(target)
+        else:
+            additions.append((source, target))
+    for source, target in additions:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with source.open("rb") as reader, target.open("xb") as writer:
+            shutil.copyfileobj(reader, writer)
+
+
 def export_assets(run, game: Path, retail: Path) -> None:
     export_movement_media(game, run, retail, "jk2")
     run("baton-idle", ["+jkxQ3Convert", "sound", str(retail), "sound/weapons/baton/idle.wav", "baton_idle"])
@@ -632,6 +663,8 @@ def export_assets(run, game: Path, retail: Path) -> None:
             require_file(game / relative)
             if name in ADDITIONAL_OUTPUTS:
                 require_file(game / ADDITIONAL_OUTPUTS[name])
+    for media in WEAPON_EFFECT_MEDIA:
+        require_file(game / media)
     for optic in ("lagoggleswindow.jpg", "amp_mask.tga", "binmask.tga", "cropcircle2.tga", "cropcircle.tga", "scanline.jpg"):
         require_file(game / "textures/jk2/goggles" / optic)
     opening_movies = ("jk0101", "jk0101_sw")

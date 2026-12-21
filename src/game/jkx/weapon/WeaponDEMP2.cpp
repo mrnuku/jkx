@@ -66,6 +66,10 @@ void jkxWeaponDEMP2::CancelTrigger( ) {
 
 void jkxWeaponDEMP2::OnLaunchProjectile( idProjectile *projectile ) {
 	jkxWeapon::OnLaunchProjectile( projectile );
+	if ( projectile && projectile->spawnArgs.GetBool( "demp2_alt" ) ) {
+		// Quad damage changes power, never the number of charge steps.
+		projectile->spawnArgs.SetInt( "demp2_charge", idMath::ClampInt( 1, 3, firingCharge ) );
+	}
 	if ( projectile != NULL && cvarSystem->GetCVarBool( "developer" ) ) {
 		gameLocal.Printf( "JKX_DEMP2_SHOT %d %d %d %.2f\n", gameLocal.time, firingCharge, TotalAmmoCount( ),
 						  projectile->GetPhysics( )->GetLinearVelocity( ).Length( ) );

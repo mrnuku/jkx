@@ -60,6 +60,40 @@ class CampaignAssetClosure(unittest.TestCase):
         self.assertIn(game / "def/jk2_arsenal_data.def", checked)
         self.assertIn(game / "def/arsenal_pickups.def", checked)
         self.assertIn(game / "models/jk2/arsenal_rockets.lwo", checked)
+        for media in ("models/jk2/demp2_shell.lwo", "textures/jk2/demp2_shell.jpg",
+                      "materials/jk2/demp2_shell.mtr", "effects/jk2/demp2_shell_1300_2.fx",
+                      "effects/jk2/demp2_shell_1300_4.fx",
+                      "effects/jk2/demp2_shell_1300_6.fx",
+                      "effects/jk2/demp2_shell_800_2.fx",
+                      "effects/jk2/demp2_shell_800_4.fx",
+                      "effects/jk2/demp2_shell_800_6.fx",
+                      "textures/jk2/disruptor_redline.jpg", "textures/jk2/disruptor_whiteline.jpg",
+                      "materials/jk2/disruptor_lines.mtr", "effects/jk2/disruptor_main_sp.fx",
+                      "effects/jk2/disruptor_main_mp.fx",
+                      "effects/jk2/disruptor_alt.fx",
+                      "effects/jk2/disruptor_full.fx"):
+            self.assertIn(game / media, checked)
+
+    def test_weapon_effects_preflight_prevents_partial_refresh(self):
+        module = driver()
+        with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as directory:
+            root = Path(directory).resolve()
+            source, dest = root / "export", root / "stage"
+            for media in module.WEAPON_EFFECT_MEDIA:
+                (source / media).parent.mkdir(parents=True, exist_ok=True)
+                (source / media).write_bytes(b"native")
+            conflict = dest / module.WEAPON_EFFECT_MEDIA[-1]
+            conflict.parent.mkdir(parents=True)
+            conflict.write_bytes(b"edited")
+            with self.assertRaises(FileExistsError):
+                module.stage_weapon_effects(source, dest)
+            self.assertFalse((dest / module.WEAPON_EFFECT_MEDIA[0]).exists())
+            self.assertEqual(conflict.read_bytes(), b"edited")
+            conflict.write_bytes(b"native")
+            module.stage_weapon_effects(source, dest)
+            module.stage_weapon_effects(source, dest)
+            for media in module.WEAPON_EFFECT_MEDIA:
+                self.assertEqual((dest / media).read_bytes(), b"native")
 
     def test_missing_arsenal_marker_stops_dependency_pipeline(self):
         module = driver()

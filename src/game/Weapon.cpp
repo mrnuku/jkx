@@ -4596,22 +4596,36 @@ void rvWeapon::Hitscan( const idDict& dict, const idVec3& muzzleOrigin, const id
 	const int spreadSeed = idGameLocal::HitscanSpreadSeed( owner ? owner->entityNumber : 0, gameLocal.time );
 	idRandom shotRandom( spreadSeed );
 	idRandom &spreadRandom = gameLocal.isMultiplayer ? shotRandom : gameLocal.random;
+	// Use the same declaration for prediction and observer playback. The
+	// primary index cannot distinguish the alternate path or its charged core.
+	int shotDef = hitscanAttackDef;
+	if ( gameLocal.isMultiplayer && !idStr::Icmp( dict.GetString( "def_damage" ), "disruptor_alt_damage" ) ) {
+		const int			   hits = dict.GetInt( "penetrate_max_hits" );
+		const char			  *name = dict.GetBool( "hide_killed" ) ? "disruptor_alt_full_hitscan"
+									  : hits >= 3					? "disruptor_alt_three_hitscan"
+									  : hits == 2					? "disruptor_alt_two_hitscan"
+																	: "disruptor_alt_hitscan";
+		const idDeclEntityDef *decl = gameLocal.FindEntityDef( name, false );
+		if ( decl ) {
+			shotDef = decl->Index( );
+		}
+	}
 	const bool predicted = gameLocal.isClient;
 	if ( predicted ) {
-		gameLocal.NotePredictedHitscan( hitscanAttackDef );
+		gameLocal.NotePredictedHitscan( shotDef );
 	}
 // openQ4 END
 
 	if ( gameLocal.isServer ) {
 
-		assert( hitscanAttackDef >= 0 );
+		assert( shotDef >= 0 );
 		assert( owner && owner->entityNumber < MAX_CLIENTS );
 		int ownerId = owner ? owner->entityNumber : 0;
 
 		msg.Init( msgBuf, sizeof( msgBuf ) );
 		msg.BeginWriting();
 		msg.WriteByte( GAME_UNRELIABLE_MESSAGE_HITSCAN );
-		msg.WriteLong( hitscanAttackDef );
+		msg.WriteLong( shotDef );
 		msg.WriteBits( ownerId, idMath::BitsForInteger( MAX_CLIENTS ) );
 		msg.WriteFloat( muzzleOrigin[0] );
 		msg.WriteFloat( muzzleOrigin[1] );
@@ -4705,7 +4719,7 @@ void rvWeapon::Hitscan( const idDict& dict, const idVec3& muzzleOrigin, const id
 									 NULL, areas );
 		}
 		if ( i == 0 && gameLocal.isMultiplayer && net_mpHitscanDebug.GetBool() ) {
-			LogHitscanDebug( predicted ? "predicted" : "server", hitscanAttackDef, fxOrigin, dir, spreadSeed, hit );
+			LogHitscanDebug( predicted ? "predicted" : "server", shotDef, fxOrigin, dir, spreadSeed, hit );
 		}
 		if ( predicted ) {
 			continue;
