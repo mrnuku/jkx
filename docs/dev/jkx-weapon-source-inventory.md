@@ -704,7 +704,7 @@ Mapped blocks `weapon.switch.sp.1`, `weapon.switch.sp.2`, `weapon.switch.sp.3`, 
 
 **JK2SP** Outcast starts dropping then commits the slot before raising. In JKX the ideal slot is distinct from the current weapon. Weapon_Combat requests PutAway, waits for holstering and calls SetWeapon then Raise. Check an interruption before holster and another during raise. The SDK readiness tests do not guarantee Raven’s 200 and 250 ms increments.
 
-**JK3SP** Academy cycles owned weapons through CycleWeaponJK3 and checks the manual selection deadline separately. The shared holster branch consumes the ideal slot. Compare next and previous across concussion and rocket, then switch again during a raise. OpenJK changes the SP player selection check in PM_BeginWeaponChange.
+**JK3SP** Academy cycles owned weapons through CycleWeaponSP and the CycleWeaponJK3 order and checks the manual selection deadline separately. The shared holster branch consumes the ideal slot. Compare next and previous across concussion and rocket, then switch again during a raise. OpenJK changes the SP player selection check in PM_BeginWeaponChange.
 
 **JK2MP, JK3MP** JKX selection admits an owned remote without ammo. SDK catchup installs the weapon directly while ordinary selection waits for holstering. Compare a local request with snapshot catchup. Neither proves the 200 ms dropping and 250 ms raising windows are identical.
 
@@ -1927,9 +1927,9 @@ Additional variants reviewed against `2909bd671`
 
 [Filter direct and cycling weapon requests](#scope-weapon-slot-eligibility)
 
-- **JK2SP** · partial · `weapon.slot-eligibility.sp.owner1` · `src/game/Player.cpp:idPlayer::NextWeapon`. NextWeapon checks cycle permission, owned slots and ammo, allowing planted detpacks as an exception. Direct selection and alternate cycling remain unverified.
-- **JK2MP, JK3MP** · partial · `weapon.slot-eligibility.mp.owner2` · `src/game/Player.cpp:idPlayer::NextWeapon`. NextWeapon and PrevWeapon gate owned slots on ammunition or planted packs. No full comparison of direct slot and clean-switch commands.
-- **JK3SP** · partial · `weapon.slot-eligibility.sp.owner3` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::CycleWeaponJK3`. NextWeapon and PrevWeapon apply SelectionReadyJK3 and cycle through WeaponSelectableJK3 in retail order. Direct slot commands remain separate.
+- **JK2SP** · partial · `weapon.slot-eligibility.sp.owner1` · `src/game/Player.cpp:idPlayer::NextWeapon`. Campaign cycles check ammunition except for the det pack. Direct requests can select an owned empty weapon.
+- **JK2MP, JK3MP** · partial · `weapon.slot-eligibility.mp.owner2` · `src/game/Player.cpp:idPlayer::NextWeapon`. Arena wheel and retail number commands check either shot cost or a planted pack. See [A0 selection](#a0-campaign-and-arena-selection) for missing slots.
+- **JK3SP** · partial · `weapon.slot-eligibility.sp.owner3` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::CycleWeaponSP`. Wheel and direct input use shared campaign selection with Academy ordering and final ammunition checks.
 
 ### Implementation weapon-sp-charge
 
@@ -2100,3 +2100,11 @@ All 92 registered responsibilities retain their IDs. The 305 outcomes include 12
 Academy d71d53e code/game/g_itemLoad.cpp IT_SetDefaults initializes minimum bounds (-16, -16, -2), maximum bounds (16, 16, 16) and sound/weapons/w_pkup.wav before record overrides. IT_Min and IT_Max read three signed values. The previous importer discarded all but the first token of a property, including the remaining components after a leading minus. ArsenalTable now consumes complete vectors for bounds and missile light colors. Source material names, callbacks, ranges and alternate-fire parameters remain data, without executing arbitrary callbacks or overriding the shared presentation path. OpenJK retains both range readers and adds damage fields. Neither range key alone establishes weapon reach in gameplay. Outcast uses its own campaign import. The two MP tables remain compiled rules.
 
 The native arsenal export from GameData/base passed jkx_academy_arsenal.py with 29 weapon, 10 ammo and 59 item records including the saber minimum, pistol bounds, default pickup sound and both range keys. JK2CombatPolicyTest and Q3BspTest passed on the A0 build. Existing maps and saves were untouched. Validate runtime cap consumption and presentation routing separately.
+
+### A0 campaign and arena selection
+
+The two SP versions of `cg_weapons.cpp` (Raven 85f5846 and d71d53e) give a newly selected saber 500 ms and other weapons 200 ms. Inventory or Force overlap adds 130 ms. Cycling through the only available slot still refreshes selection. Outcast accepts an owned empty weapon on the final directed check. Academy retests selectability. OpenJK 260c59c2 moves Academy's saber fallback ahead of the failed ownership check and restores explosive cycling. JKX follows those changes. An emplaced gun blocks switching. The walker consumes wheel input at the seat and numbered input switches its guns.
+
+Both MP `cg_weapons.c` implementations map player numbers separately from native impulses. Outcast enters explosives at the requested weapon, Academy starts with thermals. Both advance from an equipped explosive. Academy's `weaponclean 3` selects a saber without the repeated first-key toggle. The resolved slot travels through the existing reliable impulse event. Q4 owns acknowledgement, lowering and raising. Registering these commands leaves the existing SDK registrations in place.
+
+Source review covers native slots 0–12 in MP. Academy still lacks independent concussion, old Bryar and baton bindings. FFA1 contains a concussion pickup. Check the converter, player definition, ammo and prediction together before crediting those slots. The policy fixture compiles assertions for both directions, missing weapons, timing, turbo and explosive fallback. Gameplay checks remain pending for selection during a raise, mounted control, lock feedback and remote acknowledgement. Inspect direct and cycling inputs separately on both titles.

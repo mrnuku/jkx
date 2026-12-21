@@ -1529,7 +1529,7 @@ static_assert( jkx::RestartBodyShot( true, true, 400, 200 ) );
 static_assert( !jkx::RestartBodyShot( true, true, 400, 400 ) );
 static_assert( !jkx::RestartBodyShot( true, false, 400, 200 ) );
 static_assert( !jkx::RestartBodyShot( false, true, 400, 200 ) );
-#include "../../../src/game/jkx/jk3sp/weapon/Selection.h"
+#include "../../../src/game/jkx/sp/WeaponSelection.h"
 #include "../../../src/game/jkx/jk3sp/weapon/Combat.h"
 #include "src/game/jkx/jk3mp/Deployment.h"
 #include "src/game/jkx/mp/Deployment.h"
@@ -1969,6 +1969,20 @@ static_assert( !jkx::WeaponSelectable( jkx::weapon_t::WP_DET_PACK, 0, false, tru
 static_assert( jkx::WeaponSelectable( jkx::weapon_t::WP_DET_PACK, 0, true, true ) );
 static_assert( jkx::ShotCost( jkx::weapon_t::WP_ROCKET_LAUNCHER, true ) == 2 );
 static_assert( jkx::WeaponSelectable( jkx::weapon_t::WP_ROCKET_LAUNCHER, 1, false ) );
+static_assert( jkx::ArenaCycleStep( 2, true ) == 0 && jkx::ArenaCycleStep( 0, false ) == 2 );
+static_assert( jkx::ArenaCycleStep( 11, true ) == 12 && jkx::ArenaCycleStep( 12, true ) == 2 );
+static_assert( jkx::ArenaSelection( false, false, 1, false ) == 12 );
+static_assert( jkx::ArenaSelection( true, true, 1, true ) == 2 );
+static_assert( jkx::ArenaSelection( true, true, 2, true ) == 12 );
+static_assert( jkx::ArenaSelection( true, true, 3, false ) == 2 );
+static_assert( jkx::ArenaSelection( true, true, 4, true ) == 0 );
+static_assert( jkx::ArenaSelection( false, true, 4, true ) == -1 );
+static_assert( jkx::ArenaSelection( true, true, 15, true ) == -1 );
+static_assert( jkx::ArenaExplosiveCandidate( false, 0, 11, 0 ) == 11 );
+static_assert( jkx::ArenaExplosiveCandidate( false, 0, 11, 1 ) == -1 );
+static_assert( jkx::ArenaExplosiveCandidate( false, 0, 9, 1, true ) == 10 );
+static_assert( jkx::ArenaExplosiveCandidate( true, 0, 11, 0 ) == 9 );
+static_assert( jkx::ArenaExplosiveCandidate( true, 10, 9, 0 ) == 11 );
 static_assert( jkx::ArenaWeapon( 0, true ) == jkx::weapon_t::WP_BRYAR_PISTOL );
 static_assert( jkx::ArenaWeapon( 12, false ) == jkx::weapon_t::WP_STUN_BATON );
 static_assert( jkx::ArenaWeapon( 12, true ) == jkx::weapon_t::WP_MELEE );
@@ -2487,11 +2501,23 @@ static bool CheckIdleDecisions( ) {
 
 static bool CheckWeaponNumbers( ) {
 	using namespace jkx;
-	static_assert( !SelectionReadyJK3( 1199, 1000, false ) && SelectionReadyJK3( 1200, 1000, false ) );
-	static_assert( !SelectionReadyJK3( 1499, 1000, true ) && SelectionReadyJK3( 1500, 1000, true ) );
-	static_assert( SelectionTimeJK3( 1000, 1000, 999 ) == 1000 );
-	static_assert( SelectionTimeJK3( 1000, 1001, 0 ) == 1130 );
-	static_assert( SelectionTimeJK3( 1000, 0, 1001 ) == 1130 );
+	static_assert( CycleWeaponSP( 13, true, false ) == 1 && CycleWeaponSP( 1, false, false ) == 13 );
+	static_assert( CycleWeaponSP( 8, true, true ) == 13 && CycleWeaponSP( 9, false, true ) == 13 );
+	static_assert( DirectedWeaponNumberSP( 1, false, false, false ) == 13 );
+	static_assert( DirectedWeaponNumberSP( 1, true, false, true ) == 17 );
+	static_assert( DirectedWeaponNumberSP( 1, true, false, false ) == 14 );
+	static_assert( CycleExplosiveSP( 2 ) == 10 && CycleExplosiveSP( 10 ) == 11 && CycleExplosiveSP( 12 ) == 10 );
+	static_assert( WeaponSelectableSP( 12, false, true, 0, 1, false, false ) );
+	static_assert( !WeaponSelectableSP( 12, true, false, 1, 0, false, false ) );
+	static_assert( !WeaponSelectableSP( 3, true, true, 2, 1, true, true ) );
+	static_assert( WeaponSelectableSP( 3, true, true, 2, 1, true, false ) );
+	static_assert( !WeaponSelectableSP( 4, true, true, 10, 5, true, false ) );
+	static_assert( !WeaponSelectableSP( 3, false, true, 0, 1, false, false ) );
+	static_assert( !SelectionReadySP( 1199, 1000, false ) && SelectionReadySP( 1200, 1000, false ) );
+	static_assert( !SelectionReadySP( 1499, 1000, true ) && SelectionReadySP( 1500, 1000, true ) );
+	static_assert( SelectionTimeSP( 1000, 1000, 999 ) == 1000 );
+	static_assert( SelectionTimeSP( 1000, 1001, 0 ) == 1130 );
+	static_assert( SelectionTimeSP( 1000, 0, 1001 ) == 1130 );
 	static_assert( !TuskenAttackAnimDamage( 1, 300, 1000 ) && TuskenAttackAnimDamage( 1, 301, 1000 ) );
 	static_assert( TuskenAttackAnimDamage( 2, 699, 1000 ) && !TuskenAttackAnimDamage( 2, 700, 1000 ) );
 	static_assert( !TuskenAttackAnimDamage( 3, 100, 1000 ) && TuskenAttackAnimDamage( 3, 101, 1000 ) );

@@ -16,6 +16,58 @@ constexpr weapon_t ArenaWeapon( int slot, bool academy ) {
 	return slot >= 0 && slot < 12 ? weapons[ slot ] : weapon_t::WP_NONE;
 }
 
+// CG_NextWeapon_f / CG_PrevWeapon_f follow weapon ordinals, not native
+// impulse numbers. Academy inserts the concussion rifle before rockets and
+// old Bryar after detpacks. Neither has a selectable arena binding yet.
+constexpr int ArenaCycleStep( int selected, bool next ) {
+	constexpr int order[] = { 12, 2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
+	for ( int i = 0; i < 13; ++i ) {
+		if ( order[ i ] == selected ) {
+			return order[ ( i + ( next ? 1 : 12 ) ) % 13 ];
+		}
+	}
+	return -1;
+}
+
+// Raven's weapon command uses SP numbering, with the first key shared
+// by saber and close combat. Academy's weaponclean accepts MP numbers.
+constexpr int ArenaSelection( bool academy, bool clean, int number, bool saberOwned ) {
+	if ( number < 1 || ( clean && !academy ) ) {
+		return -1;
+	}
+	if ( number == 1 ) {
+		return saberOwned ? 2 : 12;
+	}
+	if ( clean ) {
+		if ( number <= 3 ) {
+			return number == 2 ? 12 : 2;
+		}
+		number -= 2;
+	}
+	if ( number <= 3 ) {
+		return number - 2;
+	}
+	// Outcast permits WP_DET_PACK+1 through the range check, then
+	// wraps it into the explosive group instead of selecting the gun.
+	if ( !academy && number == 13 ) {
+		return 9;
+	}
+	return number <= 12 ? number - 1 : -1;
+}
+
+constexpr int ArenaExplosiveCandidate( bool academy, int current, int requested, int attempt, bool wrapped = false ) {
+	if ( requested < 9 || requested > 11 || attempt < 0 || attempt >= 3 ) {
+		return -1;
+	}
+	if ( current >= 9 && current <= 11 ) {
+		return 9 + ( current - 9 + 1 + attempt ) % 3;
+	}
+	// Outcast stops at prenum when entering from outside the group,
+	// except when prenum was already beyond the last explosive.
+	// Academy always searches from thermal, even when asked for a mine.
+	return academy || wrapped ? 9 + attempt : attempt == 0 ? requested : -1;
+}
+
 // MP weaponData (bg_weapons.c). A zero interval leaves the existing
 // execution profile in charge, including charge-release rules below.
 struct fireRule_t {

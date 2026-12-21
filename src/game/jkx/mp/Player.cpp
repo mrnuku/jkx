@@ -4774,6 +4774,43 @@ bool jkxMultiplayerPlayer::CanSelectArenaWeapon( int slot ) const {
 	return jkx::WeaponSelectable( type, ammo, HasDetPackPlanted( ), academy );
 }
 
+int jkxMultiplayerPlayer::CycleArenaWeapon( int selected, bool next ) const {
+	for ( int i = 0; i < 13; ++i ) {
+		selected = jkx::ArenaCycleStep( selected, next );
+		if ( selected < 0 || CanSelectArenaWeapon( selected ) ) {
+			return selected;
+		}
+	}
+	return -1;
+}
+
+int jkxMultiplayerPlayer::ArenaExplosive( int current, int requested, bool wrapped ) const {
+	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	for ( int i = 0; i < 3; ++i ) {
+		const int slot = jkx::ArenaExplosiveCandidate( academy, current, requested, i, wrapped );
+		if ( slot < 0 || CanSelectArenaWeapon( slot ) ) {
+			return slot;
+		}
+	}
+	return -1;
+}
+
+int jkxMultiplayerPlayer::RetailArenaWeapon( int current, int number, bool clean ) const {
+	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	if ( spectating || OperatingGun( ) || ( clean && !academy ) ) {
+		return -1;
+	}
+	if ( number == 1 && current == 2 ) {
+		// CG_Weapon_f routes a repeated saber command through sv_saberswitch.
+		return SaberBusy( ) ? -1 : -2;
+	}
+	const int slot = jkx::ArenaSelection( academy, clean, number, ( inventory.weapons & ( 1 << 2 ) ) != 0 );
+	if ( slot >= 9 && slot <= 11 ) {
+		return ArenaExplosive( current, slot, !academy && number == 13 );
+	}
+	return CanSelectArenaWeapon( slot ) ? slot : -1;
+}
+
 // Only Q4 blaster and rocket ammo live in the SDK inventory. The other
 // reserves use the same keys as HoldCharge and the JKX snapshot extension.
 int jkxMultiplayerPlayer::WeaponReserve( int slot ) const {
