@@ -2020,6 +2020,8 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review weapon-pull-disarm
 
+The findings below describe the earlier review. [A9 weapon transfer](#a9-weapon-transfer) supersedes these implementation states.
+
 - **JK2SP, JK3SP** · Remove and launch a carried weapon when Force Pull disarms its owner · missing. ApplyForceThrow handles loose pickups and target reactions. No campaign pull path calls Disarm and launches the equipped weapon. Surrender drops are a separate caller. [Prior evidence](#reverse-weapon-pull-disarm)
 - **JK2MP** · Remove and launch a carried weapon when Force Pull disarms its owner · partial · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::TossClientWeapon` · `weapon.pull-disarm.mp.review1`. ApplyThrow tests rank, counter and distance up to 256 before TossClientWeapon launches a def_toss pickup at 500. Ammo and RemoveOnToss determine loss. Eligibility for every retail slot remains unverified. [Prior evidence](#reverse-weapon-pull-disarm)
 - **JK3MP** · Remove and launch a carried weapon when Force Pull disarms its owner · missing. ApplyThrow can request TossClientWeapon, but it returns before DropItem when def_toss is empty. The slot declarations belong to player_outcast_mp and are absent from player_academy_mp and player_jaden. [Prior evidence](#reverse-weapon-pull-disarm)
@@ -2547,3 +2549,7 @@ The four `weapon.pull-disarm` outcomes cover removal and launch after an accepte
 - Both MP references separate `w_force.c` counter, range and probability decisions from `g_combat.c` weapon transfer. [ApplyThrow](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ApplyThrow") shares those decisions with Academy charge and Siege exceptions. [TossClientWeapon](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::TossClientWeapon") requires a living unmounted server player, cancels charging and uses the existing replacement order. The server keeps the 1500 ms owner delay across match pause. Clients lacking owner metadata wait for confirmation. The pickup event retires the remote model before the server frees the entity. No save or network layout change.
 
 The campaign and multiplayer policy fixtures cover rejection, launch, reserve and timing boundaries. Live evidence is recorded separately below.
+
+### A9 inventory fixture
+
+The mixed-title Pit probe first sent the localization key as two console tokens. Both doors failed to spawn, and trailing spaces on the echo markers hid valid panel counters. Quoting the key, delimiting whole marker lines and giving each process log a new name allow repeated runs in the isolated profile. On game revision 79a5f386d, both title runs produced six accepted keys, two refusals and two distinct door unlocks. Battery charge clamped at 2500 and the unconsumed pickup gave 1000 on retry. The probe still requires both doors and the exact counter values.
