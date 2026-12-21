@@ -7,6 +7,7 @@ public:
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 	void Launch( idEntity &ship, const idVec3 &base, const idVec3 &velocity );
+	void ThrowSP( const idVec3 &velocity );
 	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
 
 private:

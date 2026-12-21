@@ -44,6 +44,7 @@ public:
 	static void CopyBodyMP( idAnimatedEntity &corpse, jkx::hitLoc_t location );
 	static bool CanSever( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &travel,
 						  const idVec3 &blade, bool realistic );
+	void ThrowSP( const idVec3 &velocity, float yaw );
 	void Think( ) override;
 	void ThinkMatchPaused( int deltaMsec ) override;
 	bool Collide( const trace_t &collision, const idVec3 &velocity ) override;

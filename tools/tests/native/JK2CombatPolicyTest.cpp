@@ -1,6 +1,7 @@
 #include "src/game/jkx/movement/Stride.h"
 #include "src/game/jkx/sp/force/ForceTarget.h"
 #include "src/game/jkx/jk3sp/ai/Disarm.h"
+#include "src/game/jkx/sp/force/ThrowObject.h"
 #include "src/game/jkx/mp/ShaderRemap.h"
 #include "src/game/jkx/entity/WeatherPolicy.h"
 #include "CloudTest.inl"
@@ -3847,6 +3848,7 @@ static_assert( jkx::EWebExitRadius( 41, 32, 24 ) == 49 );
 #include "../../../src/game/jkx/sp/NPCCharge.h"
 int main( ) {
 #include "ForceTargetSPTest.inl"
+#include "ThrowObjectTest.inl"
 #include "ArenaDeployableTest.inl"
 #include "CampaignEquipmentTest.inl"
 #include "NPCChargeTest.inl"
@@ -4698,6 +4700,7 @@ static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 90, true, 90, 0 ) );
 #include "ForceCounterSPTest.inl"
 #include "ThrowDefenseTest.inl"
 #include "ThrowActorTest.inl"
+#include "ThrowMPTest.inl"
 static_assert( !jkx::KylePullReadyJK3( true, true, 1, 2999, 3000 ) );
 static_assert( jkx::KylePullReadyJK3( true, true, 1, 3000, 3000 ) );
 static_assert( !jkx::KylePullReadyJK3( false, true, 1, 3000, 3000 ) );

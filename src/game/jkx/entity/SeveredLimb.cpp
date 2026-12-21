@@ -744,6 +744,16 @@ void jkxSeveredLimb::LaunchSP( idActor &actor, const idBounds &bounds, const idV
 	UpdateVisuals( );
 }
 
+void jkxSeveredLimb::ThrowSP( const idVec3 &velocity, float yaw ) {
+	spawnArgs.SetAngles( "limbAngleBase", LimbAngles( ) );
+	spawnArgs.SetAngles( "limbAngleDelta", idAngles( 0, yaw, 0 ) );
+	spawnArgs.SetInt( "limbAngleTime", gameLocal.time );
+	spawnArgs.Delete( "limbSettled" );
+	spawnArgs.SetInt( "limbNextThink", gameLocal.time + 100 );
+	body.SetLinearVelocity( velocity );
+	BecomeActive( TH_THINK | TH_PHYSICS );
+}
+
 bool jkxSeveredLimb::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
 	origin = modelOffset;
 	axis   = LimbAngles( ).ToMat3( );

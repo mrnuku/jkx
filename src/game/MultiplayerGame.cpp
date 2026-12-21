@@ -30985,6 +30985,9 @@ void idMultiplayerGame::ServerWriteInitialReliableMessages( const idMessageSende
 	gameState->SendInitialState( sender, clientNum );
 	jkxCinematicMusic::WriteInitialState( sender );
 	jkxUsable::WriteInitialState( sender, clientNum );
+	if ( gameLocal.world ) {
+		gameLocal.world->SendMissileSpeedsMP( sender, clientNum );
+	}
 
 	if ( sender.GetChannelType() != CHANNEL_DEST_RELIABLE_REPEATER ) {
 		SynchronizeMatchParticipant( clientNum );

@@ -3,6 +3,7 @@
 #define __GAME_WORLDSPAWN_H__
 #include "jkx/entity/AmbientSet.h"
 #include "jkx/entity/Outside.h"
+#include "jkx/mp/Throw.h"
 
 class jkxWeather;
 
@@ -32,8 +33,14 @@ public:
 		EVENT_SHADER_REMAP = idEntity::EVENT_MAXEVENTS,
 		EVENT_AMBIENT_SET,
 		EVENT_TELEPORT_PULSE,
-		EVENT_BRUSH_CHUNKS
+		EVENT_BRUSH_CHUNKS,
+		EVENT_MISSILE_SPEED
 	};
+
+	void SetMissileSpeedMP( const idEntity &missile, float speed );
+	void SendMissileSpeedsMP( const idMessageSender &sender, int clientNum ) const;
+	void ReceiveMissileSpeedMP( const idBitMsg &msg );
+	float MissileSpeedMP( int spawnId, int launchTime ) const;
 
 	void SetAmbientSet( const char *name );
 	void SendAmbientSet( const idMessageSender &sender ) const;
@@ -45,6 +52,7 @@ public:
 	void Restore( idRestoreGame *savefile );
 
 private:
+	idList<jkx::missileSpeedMP_t> missileSpeeds;
 	void StartStorms( );
 	void Event_RainThink( int source, int count );
 	void Event_StartScore( );

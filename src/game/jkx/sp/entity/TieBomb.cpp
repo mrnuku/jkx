@@ -72,6 +72,15 @@ void jkxTieBomb::Launch( idEntity &ship, const idVec3 &base, const idVec3 &veloc
 	PostEventMS( &EV_RunTieBomb, deadline - trTime, deadline );
 }
 
+void jkxTieBomb::ThrowSP( const idVec3 &velocity ) {
+	// Keep the pending G_RunObject tick, but apply the new delta only
+	// from the point of the throw, never from the original carrier.
+	trBase = body.GetOrigin( );
+	trTime = gameLocal.time;
+	body.SetLinearVelocity( velocity );
+	BecomeInactive( TH_PHYSICS );
+}
+
 void jkxTieBomb::Event_StopTrail( ) {
 	StopEffect( "fx_bomb_falling" );
 }

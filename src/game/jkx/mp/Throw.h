@@ -1,0 +1,34 @@
+#pragma once
+
+namespace jkx {
+// ForceThrow gathers ET_ITEM, loose limbs and settled thermals too, but
+// neither arena game has an impulse branch for them. Pull does not
+// reflect a moving missile.
+constexpr bool PushMissileMP( bool pull, bool moving, bool deployment ) {
+	return !pull && moving && !deployment;
+}
+
+constexpr bool PushButtonJK3MP( bool pull, int flags ) {
+	return !pull && ( flags & 2 ) != 0;
+}
+
+constexpr bool ThrowReachMP( float distance, float dot, bool waistClear, bool academy, bool eyeClear ) {
+	return distance < 1024.0f && dot >= 0.6 && ( waistClear || ( academy && eyeClear ) );
+}
+
+constexpr float ReflectedSpeedMP( float speed, bool own ) {
+	return own ? speed * 1.5f : speed;
+}
+
+// Reliable corrections can arrive before a missile enters the PVS.
+// Never apply a future leg to the old trajectory, or reuse a freed slot.
+struct missileSpeedMP_t {
+	int	  spawnId = 0;
+	int	  time	  = 0;
+	float speed	  = 0.0f;
+
+	constexpr bool Matches( int id, int launchTime ) const {
+		return spawnId == id && time <= launchTime && speed > 0.0f;
+	}
+};
+}

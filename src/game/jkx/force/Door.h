@@ -4,6 +4,12 @@
 
 namespace jkx {
 
+inline bool ForceStatic( const idEntity &entity, bool pull ) {
+	return !entity.IsHidden( ) && !entity.IsUseInactive( ) &&
+		   !idStr::Icmp( entity.spawnArgs.GetString( "source_classname" ), "func_static" ) &&
+		   ( entity.spawnArgs.GetInt( "source_spawnflags" ) & ( pull ? 2 : 1 ) );
+}
+
 inline bool ForceDoorVisible( idPlayer &actor, const idDoor &door, const idVec3 &start, const idVec3 &center ) {
 	trace_t trace;
 	gameLocal.TracePoint( &actor, trace, start, center, MASK_SHOT_BOUNDINGBOX, &actor );
@@ -49,9 +55,18 @@ inline bool ForceDoor( idPlayer &actor, const idVec3 &origin, const idVec3 &eye,
 			 ( outcastMP || !ForceDoorVisible( actor, door, eye, center ) ) ) {
 			return false;
 		}
-	} else if ( ( cone >= 1.0f && aimed != hit ) ||
-				( actor.GetGameTitle( ) == GAME_JK2 && !ForceDoorVisible( actor, door, eye, center ) ) ) {
-		return false;
+	} else {
+		if ( cone >= 1.0f && aimed != hit ) {
+			return false;
+		}
+		// Academy already identified the forward brush. Outcast only skips
+		// the center visibility test for a narrow, directly aimed cast.
+		if ( actor.GetGameTitle( ) == GAME_JK2 && cone < 1.0f ) {
+			gameLocal.TracePoint( &actor, trace, eye, center, MASK_OPAQUE | CONTENTS_SOLID, &actor );
+			if ( trace.fraction < 1.0f && gameLocal.GetTraceEntity( trace ) != hit ) {
+				return false;
+			}
+		}
 	}
 	idVec3 pos1;
 	idVec3 pos2;

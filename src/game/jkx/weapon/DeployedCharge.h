@@ -12,6 +12,7 @@ public:
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	bool ApplyDeploymentSplash( );
+	void ForcePushSP( );
 	void Think( ) override;
 	void ThinkMatchPaused( int deltaMsec ) override;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;

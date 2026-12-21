@@ -178,6 +178,11 @@ void rvInstance::JoinInstance( idPlayer* player ) {
 		gameLocal.mpGame.ServerSetInstance( instanceID );
 	} else {
 		networkSystem->ServerSendReliableMessage( player->entityNumber, mapEntityMsg );
+		// New connections get the baseline with the initial player list.
+		if ( gameLocal.world && gameLocal.mpGame.IsInGame( player->entityNumber ) ) {
+			gameLocal.world->SendMissileSpeedsMP( serverReliableSender.To( player->entityNumber, true ),
+												  player->entityNumber );
+		}
 	}
 	SendShaderState( player->entityNumber );
 	jkxMultiplayerPlayer::SendInstanceLimbsJK2MP( *player );

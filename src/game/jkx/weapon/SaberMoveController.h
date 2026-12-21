@@ -24,6 +24,9 @@ public:
 	}
 	idVec3 ReflectedBoltDirection( idActor &wielder, idEntity *enemy, idEntity *shooter, const idVec3 &origin,
 								   const idVec3 &incoming, const idVec3 &forward, int rank, bool trace ) const;
+	static idVec3 ReflectedMissileDirection( idActor &wielder, idEntity *enemy, idEntity *shooter, const idVec3 &origin,
+											 const idVec3 &incoming, const idVec3 &forward, int rank,
+											 jkx::saberMoveName_t move, bool saber, bool inFlight, bool trace );
 	phase_t Phase( ) const;
 	void TracePose( idActor &actor, const idVec3 &base, const idVec3 &tip ) const;
 	static phase_t Phase( jkx::saberMoveName_t move );

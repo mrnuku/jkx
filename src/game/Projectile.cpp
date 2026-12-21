@@ -1541,8 +1541,17 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 				bolt->LocateBlasterImpact( *static_cast<idActor *>( ent ), collision, dir );
 			}
 			if ( !jkx::FlechetteImpactMP( *this, collision.endpos, damagePower ) ) {
-				jkx::DamageAtContactMP( *ent, this, owner, dir, damageDefName, damagePower, hitJoint,
-										collision.endpos );
+				float direct = damagePower;
+				if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && impactDamageDef &&
+					 spawnArgs.GetBool( "force_pushed" ) &&
+					 !idStr::Icmp( spawnArgs.GetString( "def_splash_damage" ), "rocket_damage" ) ) {
+					// Pushing a weak NPC rocket raises its direct hit only.
+					const int base = impactDamageDef->GetInt( "damage" );
+					if ( base > 0 ) {
+						direct = Max( direct, 60.0f / base );
+					}
+				}
+				jkx::DamageAtContactMP( *ent, this, owner, dir, damageDefName, direct, hitJoint, collision.endpos );
 			}
 			if ( bolt ) {
 				bolt->ClearImpactRegion( );
@@ -2251,6 +2260,37 @@ void idProjectile::Event_EmitDamage ( idEntity* ignore ) {
 }
 
 void idProjectile::RedirectSaberBolt( idActor &wielder, const idVec3 &origin, const idVec3 &direction, float speed ) {
+	RedirectMissile( wielder, origin, direction, speed, true );
+}
+
+void idProjectile::RedirectForceMissile( idActor &wielder, const idVec3 &direction, float velocity ) {
+	if ( IsType( idGuidedProjectile::Type ) &&
+		 !idStr::Icmp( spawnArgs.GetString( "def_splash_damage" ), "rocket_damage" ) ) {
+		static_cast<idGuidedProjectile *>( this )->CancelGuide( );
+	}
+	if ( gameLocal.isMultiplayer && !idStr::Icmp( spawnArgs.GetString( "def_splash_damage" ), "rocket_damage" ) ) {
+		// G_ReflectMissile clears the rocket's think and nextthink.
+		CancelEvents( &EV_Fizzle );
+	}
+	RedirectMissile( wielder, physicsObj.GetOrigin( ), direction, velocity, false );
+}
+
+void idProjectile::RestoreForceMissileMP( ) {
+	if ( syncPhysics || state != LAUNCHED || !gameLocal.world || !gameLocal.isClient ) {
+		return;
+	}
+	const float velocity = gameLocal.world->MissileSpeedMP( gameLocal.GetSpawnId( this ), launchTime );
+	if ( velocity > 0.0f && ( launchSpeed != velocity || deadReckonPrestep ) ) {
+		launchSpeed		  = velocity;
+		deadReckonPrestep = 0;
+		physicsObj.SetOrigin( DeadReckonOrigin( gameLocal.time ) );
+		physicsObj.SetLinearVelocity( velocity * launchDir );
+		UpdateVisuals( );
+	}
+}
+
+void idProjectile::RedirectMissile( idActor &wielder, const idVec3 &origin, const idVec3 &direction, float velocity,
+									bool saber ) {
 	const idMat3 axis		 = direction.ToMat3( );
 	const idQuat orientation = axis.ToQuat( );
 	// G_ReflectMissile retains the first shooter when a bolt changes hands again.
@@ -2262,19 +2302,28 @@ void idProjectile::RedirectSaberBolt( idActor &wielder, const idVec3 &origin, co
 	if ( IsType( jkxBoltProjectile::Type ) ) {
 		static_cast<jkxBoltProjectile *>( this )->RestartBlasterTrail( );
 	}
-	physicsObj.SetBouncyness( 0.0f, false );
+	if ( saber ) {
+		physicsObj.SetBouncyness( 0.0f, false );
+	} else {
+		updateVelocity = false;
+		speed.Init( gameLocal.time, 0, velocity, velocity );
+	}
 	if ( gameLocal.isMultiplayer && !gameLocal.isClient ) {
 		// A redirected bolt starts a new flight leg without the muzzle prestep.
 		launchOrig		  = origin;
 		launchDir		  = direction;
 		launchTime		  = gameLocal.time;
 		deadReckonPrestep = 0;
+		if ( !saber && !syncPhysics && gameLocal.world && velocity != launchSpeed ) {
+			launchSpeed = velocity;
+			gameLocal.world->SetMissileSpeedMP( *this, velocity );
+		}
 	}
 	physicsObj.SetOrigin( origin );
-	physicsObj.SetLinearVelocity( direction * speed );
+	physicsObj.SetLinearVelocity( direction * velocity );
 	physicsObj.SetAxis( axis );
 	rotation.Init( gameLocal.time, 0.0f, orientation, orientation );
-	if ( wielder.IsType( idPlayer::Type ) ) {
+	if ( saber && wielder.IsType( idPlayer::Type ) ) {
 		wielder.spawnArgs.SetInt( "saberBlocksCnt", wielder.spawnArgs.GetInt( "saberBlocksCnt" ) + 1 );
 	}
 }
@@ -2752,6 +2801,13 @@ void idProjectile::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		if ( ownerNum >= 0 && ownerNum < MAX_CLIENTS && gameLocal.entities[ ownerNum ] && gameLocal.entities[ ownerNum ]->IsType( idPlayer::GetClassType() ) ) {
 			ownerEnt = gameLocal.entities[ ownerNum ];
 		}
+		if ( ownerEnt && ownerEnt != GetOwner( ) && state == LAUNCHED && newState == LAUNCHED &&
+			 ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
+			   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
+			// A reflected missile can change hands without being relaunched.
+			SetOwner( ownerEnt );
+			physicsObj.GetClipModel( )->SetOwner( ownerEnt );
+		}
 
 		if ( predictedProjectiles && launchTime != newLaunchTime ) {
 			launchTime = newLaunchTime;
@@ -2907,6 +2963,9 @@ void idProjectile::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 			physicsObj.SetLinearVelocity( launchSpeed * launchDir );
 		}
 		UpdateVisuals();
+	}
+	if ( newState == LAUNCHED ) {
+		RestoreForceMissileMP( );
 	}
 	if ( firstLaunch && IsType( jkxBoltProjectile::Type ) ) {
 		spawnArgs.SetInt( "bolt_birth", newLaunchTime );

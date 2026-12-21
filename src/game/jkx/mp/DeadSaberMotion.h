@@ -17,6 +17,7 @@ struct deadSaberMotion_t {
 	bool Run( idEntity &self );
 	void ShiftTime( int deltaMsec );
 	void Touch( );
+	void Push( const idVec3 &caster, const idVec3 &forward );
 
 private:
 	enum class rotation_t {
