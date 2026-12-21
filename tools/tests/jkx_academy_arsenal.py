@@ -13,6 +13,17 @@ def check(path):
         if total != expected:
             raise ValueError((group, total, expected))
         print(group, total)
+    for key, fields in records.items():
+        if key.startswith("itm_"):
+            lower = tuple(map(int, fields["min"].split()))
+            upper = tuple(map(int, fields["max"].split()))
+            if len(lower) != 3 or len(upper) != 3 or any(a > b for a, b in zip(lower, upper, strict=True)):
+                raise ValueError((key, lower, upper))
+            if not fields["pickupsound"]:
+                raise ValueError(f"{key} lost its pickup sound")
+        for field in ("missilelightcolor", "altmissilelightcolor"):
+            if field in fields and len(tuple(map(float, fields[field].split()))) != 3:
+                raise ValueError((key, field, fields[field]))
     for record, field, expected in (
         ("wp_blaster_pistol", "weaponclass", "weapon_blaster_pistol"),
         ("wp_bryar_pistol", "weaponclass", "weapon_bryar_pistol"),
@@ -20,6 +31,13 @@ def check(path):
         ("wp_concussion", "altenergypershot", "50"),
         ("wp_tusken_rifle", "firetime", "600"),
         ("wp_det_pack", "altenergypershot", "0"),
+        ("wp_bryar_pistol", "range", "8192"),
+        ("wp_blaster", "altrange", "8192"),
+        ("wp_concussion", "missilelightcolor", "0.75 0.25 1.0"),
+        ("itm_saber_pickup", "min", "-16 -16 -8"),
+        ("itm_blaster_pistol_pickup", "min", "-10 -10 -2"),
+        ("itm_blaster_pistol_pickup", "max", "10 10 12"),
+        ("itm_blaster_pistol_pickup", "pickupsound", "sound/weapons/w_pkup.wav"),
         ("ammo_rockets", "ammomax", "10"),
         ("itm_bacta_pickup", "count", "25"),
         ("itm_seeker_pickup", "tag", "INV_SEEKER"),
