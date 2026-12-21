@@ -1927,9 +1927,9 @@ Additional variants reviewed against `2909bd671`
 
 [Filter direct and cycling weapon requests](#scope-weapon-slot-eligibility)
 
-- **JK2SP** · partial · `weapon.slot-eligibility.sp.owner1` · `src/game/Player.cpp:idPlayer::NextWeapon`. Campaign cycles check ammunition except for the det pack. Direct requests can select an owned empty weapon.
+- **JK2SP** · implemented · `weapon.slot-eligibility.sp.owner1` · `src/game/Player.cpp:idPlayer::NextWeapon`. Campaign cycles check ammunition except for the det pack. Direct requests can select an owned empty weapon. See [campaign switch timing](#a0-campaign-switch-timing).
 - **JK2MP, JK3MP** · implemented · `weapon.slot-eligibility.mp.owner2` · `src/game/Player.cpp:idPlayer::NextWeapon`. [Arena cycle validation](#a0-arena-cycle-validation) covers both complete rings and directed commands. Network verification remains separate.
-- **JK3SP** · partial · `weapon.slot-eligibility.sp.owner3` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::CycleWeaponSP`. Wheel and direct input use shared campaign selection with Academy ordering and final ammunition checks.
+- **JK3SP** · partial · `weapon.slot-eligibility.sp.owner3` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::CycleWeaponSP`. Wheel and direct input use shared campaign selection with Academy ordering and final ammunition checks. See [campaign switch timing](#a0-campaign-switch-timing).
 
 ### Implementation weapon-sp-charge
 
@@ -2202,3 +2202,11 @@ Both campaigns resolve FindItem by the source classname and FindItemForWeapon / 
 Both MP peers build the registered set during SpawnMapEntities and use native CacheDictionaryMedia for deferred entities. This replaces SaveRegisteredItems transport. Academy registers both active Siege themes and unconditional dispenser and E-Web media. OpenJK restores the weapon shooter disabled in d71d53e g_misc.c. JKX registers its actual weapon even without a placed pickup. Registration does not verify each sound or effect.
 
 Release compiled. Campaign inventory and arena registration fixtures and live pickup checks await batch qualification.
+
+### A0 campaign switch timing
+
+PM_Weapon in 85f5846 bg_pmove.cpp lines 8241–8256 and d71d53e lines 13801–13816 waits for committed firing, including dry recovery. A charge can still be cancelled under the release rules. Weapon_Combat uses the existing attack deadline, with saber transitions left to the controller. A held trigger cannot overwrite a pending choice.
+
+Both CG_ToggleATSTWeapon paths now consume one seat impulse and stamp the selection time. Only directed input checks the 200 ms delay. Ordinary Academy rider selection between unarmed, E11 and saber still depends on mounted handheld weapon support. Live checks await campaign qualification.
+
+The three native executables for JK2 combat policy, Q3 BSP and Raven text passed with the selection change. The staged Release DLL matched the linked module (SHA-256 prefix CD0AE13775B2). The SP and MP switch mappings track the same native handoff branch. MP bypasses the new deadline guard. Live switch and pickup scenarios remain pending.

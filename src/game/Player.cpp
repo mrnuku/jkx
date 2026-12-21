@@ -6586,8 +6586,11 @@ void idPlayer::FireWeapon( void ) {
 	// their comment - "consistent with the visual feedback clients are getting" - is the
 	// argument for applying it to every weapon.  It is also what Q3/QL do: no firing
 	// during a weapon change.
+	// In campaigns the held trigger must not replace a queued selection
+	// with a new shot or the native empty-weapon fallback.
 	const bool noFireWhileSwitching =
-		( gameLocal.isMultiplayer && idealWeapon != currentWeapon && weapon->NoFireWhileSwitching() );
+		idealWeapon != currentWeapon &&
+		( gameLocal.isMultiplayer ? weapon->NoFireWhileSwitching( ) : GetGameTitle( ) != jkx::TITLE_UNSET );
 
 	if ( noFireWhileSwitching ) {
 		// Answered before the IsReloading() branch below on purpose: CancelReload()
@@ -8667,17 +8670,16 @@ static int SetWeaponSelectTime( idPlayer &player ) {
 	return selected + WEAPON_SWITCH_DELAY;
 }
 
-static bool MountedWeaponSelectionSP( idPlayer &player, bool directed ) {
+static bool MountedWeaponSelectionSP( idPlayer &player, int &switchTime ) {
 	rvVehicle *ride = player.GetVehicleController( ).GetVehicle( );
 	if ( !ride ) {
 		return false;
 	}
 	if ( ride->IsType( jkxMount::Type ) && ride->spawnArgs.GetBool( "legacy_walker" ) ) {
 		// CG_ToggleATSTWeapon switches guns instead of the rider's inventory.
-		// The vehicle already consumes next/previous from its seat command.
-		if ( directed ) {
-			ride->spawnArgs.SetBool( "sideGuns", !ride->spawnArgs.GetBool( "sideGuns" ) );
-		}
+		// Only directed selection checks the debounce before reaching here.
+		ride->spawnArgs.SetBool( "sideGuns", !ride->spawnArgs.GetBool( "sideGuns" ) );
+		switchTime = SetWeaponSelectTime( player );
 		return true;
 	}
 	return ride->IsType( jkxEmplaced::Type );
@@ -8709,7 +8711,8 @@ void idPlayer::CycleWeapon( bool next ) {
 
 	int slot = idealWeapon;
 	if ( campaign ) {
-		if ( MountedWeaponSelectionSP( *this, false ) || !SelectionReadySP( weaponSwitchTime, idealWeapon ) ) {
+		if ( MountedWeaponSelectionSP( *this, weaponSwitchTime ) ||
+			 !SelectionReadySP( weaponSwitchTime, idealWeapon ) ) {
 			return;
 		}
 		slot = jkxWeaponFire::CycleWeaponSP( *this, idealWeapon, next );
@@ -8750,7 +8753,7 @@ void idPlayer::SelectCampaignWeapon( int slot ) {
 		 spawnArgs.GetBool( "lock_player_weapons" ) || !SelectionReadySP( weaponSwitchTime, -1 ) ) {
 		return;
 	}
-	if ( MountedWeaponSelectionSP( *this, true ) ) {
+	if ( MountedWeaponSelectionSP( *this, weaponSwitchTime ) ) {
 		return;
 	}
 	// CG_Weapon_f toggles before Academy checks its longer saber selection delay.
@@ -9218,11 +9221,16 @@ void idPlayer::Weapon_Combat( void ) {
 			SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 0 );
 			UpdateState();
 		} else {
- 			if ( weapon->IsReady() || weapon->IsReloading() ) {
- 				weapon->PutAway();
- 			}
- 
- 			if ( weapon->IsHolstered() && weaponViewModel ) {
+			// PM_Weapon delays lowering until the firing deadline. The original
+			// games still allow cancelling a charge before a shot commits.
+			const bool ready = gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET ||
+							   jkx::WeaponChangeReadySP( gameLocal.time, weapon->GetNextAttackTime( ),
+														 weapon->IsType( jkxWeaponSaber::Type ) );
+			if ( ready && ( weapon->IsReady( ) || weapon->IsReloading( ) ) ) {
+				weapon->PutAway( );
+			}
+
+			if ( weapon->IsHolstered() && weaponViewModel ) {
 				assert( idealWeapon >= 0 );
 				assert( idealWeapon < MAX_WEAPONS );
 
