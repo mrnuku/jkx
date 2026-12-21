@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "../../Projectile.h"
 #include "WeaponBowcaster.h"
+#include "../sp/weapon/LastCharge.h"
 #include "Weapon.h"
 
 
@@ -37,8 +38,10 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 	}
 	if ( altFire ) {
 		CancelTrigger( );
-		if ( gameLocal.time >= nextAttackTime && AmmoAvailable( ) >= 5 ) {
-			FireShot( true, jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BOWCASTER, true ) );
+		const fireProfile_t profile = jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BOWCASTER, true );
+		if ( gameLocal.time >= nextAttackTime &&
+			 AmmoAvailable( ) >= ( gameLocal.isMultiplayer ? 5 : profile.energyPerShot ) ) {
+			FireShot( true, profile );
 		}
 		return;
 	}
@@ -58,7 +61,9 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 		}
 		return;
 	}
-	if ( wsfl.attack && gameLocal.time >= nextAttackTime && AmmoAvailable( ) >= 5 ) {
+	const int ammo = AmmoAvailable( );
+	if ( wsfl.attack && gameLocal.time >= nextAttackTime &&
+		 ( gameLocal.isMultiplayer ? ammo >= 5 : jkx::CanStartChargeSP( ammo ) ) ) {
 		weaponChargeTime = gameLocal.time;
 		StartSound( "snd_charge", SND_CHANNEL_ITEM, 0, false, NULL );
 		if ( !jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {

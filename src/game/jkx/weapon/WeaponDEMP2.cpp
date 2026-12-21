@@ -3,6 +3,7 @@
 #include "../../Projectile.h"
 #include "WeaponDEMP2.h"
 #include "Weapon.h"
+#include "../sp/weapon/LastCharge.h"
 
 
 CLASS_DECLARATION( jkxWeapon, jkxWeaponDEMP2 )
@@ -41,8 +42,9 @@ void jkxWeaponDEMP2::ProcessTrigger( bool altFire ) {
 		return;
 	}
 	if ( altFire ) {
+		const int ammo = AmmoAvailable( );
 		if ( gameLocal.time >= nextAttackTime &&
-			 AmmoAvailable( ) >= ( gameLocal.isMultiplayer ? 6 : FireProfile( true ).energyPerShot ) ) {
+			 ( gameLocal.isMultiplayer ? ammo >= 6 : jkx::CanStartChargeSP( ammo ) ) ) {
 			weaponChargeTime = gameLocal.time;
 			StartSound( "snd_charge", SND_CHANNEL_WEAPON, 0, false, NULL );
 			if ( !jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {

@@ -2170,3 +2170,11 @@ Release compilation and policy fixture compilation passed. Runtime and determini
 ### A0 arena cycle validation
 
 Both multiplayer CG_WeaponSelectable paths depend on a real weapon record. Native CycleWeapon assigns idealWeapon directly, so CanSelectArenaWeapon now rejects absent, defaulted and mismatched definitions before reserve lookup. The regular and clean command tables and both cycle directions match the original JK2MP and JK3MP cgame orders. The Academy ring puts concussion before rockets and old Bryar after detpack. Outcast number 13 wraps to explosives. Selection eligibility is source implemented for both arenas. ArenaCycleOrder and ArenaCommandOrder check every ordinal, boundary and wrap. Live reliable rejection and prediction remain separate checks.
+
+### A0 campaign charge units
+
+PM_DoChargedWeapons admits positive reserves before the final cost is known. Both SP PM_DoChargingAmmoUsage paths shorten the requested charge on release. The bowcaster rounds to odd before limiting by ammo, then recomputes its odd projectile count. Bowcaster and pistol pay full units at 200 ms. Academy also charges its blaster pistol. DEMP2 and scoped disruptor consume a final partial unit at 500 and 150 ms respectively. The former gates incorrectly required 10 or 3 before entry. Native shot payment stays with AttackWithAmmoCost. Existing MP drain, timing and replication remain independent.
+
+LastChargeTest.inl covers zero, partial, unlimited and non-unit costs. Verify scoped release with 1–2 and DEMP2 with 1–9, then a short bowcaster reserve, both Academy pistols and restore during charge in the gameplay batch. No live qualification claimed.
+
+The staged data audit found the active authored fields in all 86 Outcast and 98 Academy campaign rows. The two keys omit count and default to zero. Immersion-only force-feedback keys are skipped by OpenJK. Damage and splash parser overrides are later additions, absent from the pinned SP weapon tables. Table presence alone does not establish consumer coverage.

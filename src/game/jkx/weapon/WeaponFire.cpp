@@ -5,6 +5,7 @@
 #include "../entity/WeaponShooter.h"
 #include "../force/Powers.h"
 #include "../sp/WeaponData.h"
+#include "../sp/weapon/LastCharge.h"
 #include "../sp/WeaponSelection.h"
 #include "../vehicle/Mount.h"
 #include "../mp/Player.h"
@@ -243,7 +244,7 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 					count	   = Max( 1, availableAmmo / unit );
 					chargeTime = count * 150;
 				}
-				result.energyPerShot = availableAmmo < 0 ? count * unit : Min( availableAmmo, count * unit );
+				result.energyPerShot = LastChargeCostSP( availableAmmo, count * unit );
 				result.charge		 = idMath::ClampInt( 1, 10, ( chargeTime - 50 ) / 150 );
 				result.power		 = ( 12 * result.charge + 7 ) / 12.0f;
 			}
@@ -264,6 +265,10 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 			 !( weapon == weapon_t::WP_DISRUPTOR && altFire ) ) {
 			result.energyPerShot = cost;
 		}
+	}
+	if ( altFire && weapon == weapon_t::WP_DEMP2 &&
+		 ( variant == gameVariant_t::JK2SP || variant == gameVariant_t::JK3SP ) ) {
+		result.energyPerShot = LastChargeCostSP( availableAmmo, result.energyPerShot );
 	}
 	if ( variant == gameVariant_t::JK2MP || variant == gameVariant_t::JK3MP ) {
 		const bool			  academy = variant == gameVariant_t::JK3MP;

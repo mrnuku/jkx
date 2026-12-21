@@ -3,6 +3,7 @@
 #include "WeaponBryar.h"
 #include "WeaponFire.h"
 #include "../mp/Charge.h"
+#include "../sp/weapon/LastCharge.h"
 #include "../mp/Player.h"
 
 
@@ -59,7 +60,7 @@ void jkxWeaponBryar::FireBryarPistol( bool altFire, int charge, float impactChar
 	}
 	const jkx::weaponFireProfile_t profile =
 		jkxWeaponFire::Profile( *owner, jkxWeaponFire::Equipped( *owner ), altFire );
-	const int cost = mp ? profile.energyPerShot : charge;
+	const int cost = mp ? profile.energyPerShot : profile.energyPerShot * charge;
 	if ( !AttackWithAmmoCost( altFire, 1, 0.0f, 0.0f, float( charge ), cost, true, impactCharge ) ) {
 		return;
 	}
@@ -175,7 +176,10 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 		const int	  level		 = jkxWeaponFire::Profile( *owner, pistol, true, held ).charge;
 		CancelCharge( );
 		if ( ammo != 0 ) {
-			const int	availableCharge = mp || ammo < 0 ? maxCharge : Min( ammo, maxCharge );
+			const int availableCharge =
+				mp ? maxCharge
+				   : jkx::ChargeLimitSP( ammo, jkxWeaponFire::Profile( *owner, pistol, true ).energyPerShot,
+										 maxCharge );
 			const float visualCharge	= idMath::ClampFloat( 0.0f, float( availableCharge ) / maxCharge,
 															  float( held ) / ( chargeStep * maxCharge ) );
 			FireBryarPistol( true, Min( level, availableCharge ), visualCharge );
