@@ -33,6 +33,16 @@ constexpr deadSaberAction_t DeadSaberActionMP( bool academy, bool active, bool d
 	return deadSaberAction_t::Keep;
 }
 
+constexpr bool DeadSaberReboundsMP( int bounces, bool damageable, bool forceField ) {
+	return bounces > 0 && ( !damageable || forceField );
+}
+
+// Raven lets a defender charge forward at full strength. Rising and
+// backpedalling together still cost only one rank in G_MissileImpact.
+constexpr int DeadSaberDefenseMP( int rank, float verticalSpeed, int forward ) {
+	return rank > 0 && ( verticalSpeed > 0 || forward < 0 ) ? rank - 1 : rank;
+}
+
 constexpr float DeadSaberHalfHeightMP( bool academy ) {
 	return academy ? 1.5f : 3.0f;
 }

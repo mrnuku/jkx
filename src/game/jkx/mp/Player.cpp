@@ -1649,7 +1649,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 			snapshotSaberSpeed = { };
 		}
 		if ( saber && IsLocalClient( ) && life == predicted.life && guardTime > previousGuard &&
-			 snapshotTime - guardTime < 500 && guardMove >= jkx::LS_PARRY_UP && guardMove <= jkx::LS_PARRY_LL ) {
+			 snapshotTime - guardTime < 500 && guardMove >= jkx::LS_PARRY_UP && guardMove <= jkx::LS_REFLECT_LL ) {
 			saber->QueueNetworkGuard( static_cast<jkx::saberMoveName_t>( guardMove ), guardTime );
 		}
 		// The first unacknowledged tick needs the other end of its sweep.
@@ -2395,7 +2395,8 @@ void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
 }
 
 // WP_SaberCanBlock with attackStr 8 and WP_SaberBlockNonRandom.
-jkx::saberMoveName_t jkxMultiplayerPlayer::SaberBlockMove( const idVec3 &point, int strength, bool thrown ) {
+jkx::saberMoveName_t jkxMultiplayerPlayer::SaberBlockMove( const idVec3 &point, int strength, bool thrown,
+														   bool missile ) {
 	if ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) || !weapon->IsReady( ) ||
 		 !spawnArgs.GetBool( "saber_active", "1" ) || ( usercmd.buttons & BUTTON_ATTACK ) || predicted.flight.rank ||
 		 predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil ) {
@@ -2420,7 +2421,11 @@ jkx::saberMoveName_t jkxMultiplayerPlayer::SaberBlockMove( const idVec3 &point, 
 	idVec3		 offset = point - jkx::OutcastActorOrigin( *this );
 	offset.z			= 0;
 	offset.Normalize( );
-	if ( !jkx::SaberBlockFacing( defense, offset * yaw[ 0 ], thrown ) ) {
+	const float facing = offset * yaw[ 0 ];
+	// Academy's default Ghoul2 collision setting narrows rank three
+	// projectile defense. An unlit loose hilt gets no thrown-blade bonus.
+	if ( !jkx::SaberBlockFacing( defense, facing, thrown ) ||
+		 ( missile && defense == 3 && GetGameTitle( ) == jkx::GAME_JK3 && facing <= 0.3f ) ) {
 		return jkx::LS_NONE;
 	}
 	const float			 side	   = offset * -yaw[ 1 ];
@@ -2435,6 +2440,46 @@ jkx::saberMoveName_t jkxMultiplayerPlayer::SaberBlockMove( const idVec3 &point, 
 		move = jkx::LS_PARRY_UL;
 	}
 	return move;
+}
+
+bool jkxMultiplayerPlayer::BlockDeadSaber( const idVec3 &point, idVec3 &delta ) {
+	if ( gameLocal.isClient || health <= 0 || spectating ) {
+		return false;
+	}
+	const jkx::saberMoveName_t parry = SaberBlockMove( point, 0, false, true );
+	if ( parry == jkx::LS_NONE ) {
+		return false;
+	}
+	const jkx::saberMoveName_t move =
+		static_cast<jkx::saberMoveName_t>( jkx::LS_REFLECT_UP + ( parry - jkx::LS_PARRY_UP ) );
+	if ( static_cast<jkxWeaponSaber *>( weapon )->PlayBladeReaction( move ) ) {
+		RecordSaberGuard( int( move ) );
+	}
+	SaberClash( point );
+	const int rank = jkx::DeadSaberDefenseMP( ForceRank( "saber_defense" ), GetPhysics( )->GetLinearVelocity( ).z,
+											  usercmd.forwardmove );
+	saberBlockTime = rank == 3 ? 0 : jkx::SaberBlockUntil( gameLocal.time, rank );
+	// Only effective rank one absorbs the missile. Raven's reduced
+	// rank zero falls through to reflection, just like rank three.
+	if ( rank == 1 ) {
+		return false;
+	}
+	const idVec3 forward   = viewAngles.ToForward( );
+	const float	 speed	   = delta.Normalize( );
+	idVec3		 bounceDir = forward;
+	float		 spread	   = 1.0f;
+	if ( rank != 2 ) {
+		// G_ReflectMissile never aims a WP_SABER back at its owner.
+		bounceDir = delta * ( forward * ( jkx::OutcastActorOrigin( *this ) - point ) );
+		bounceDir.Normalize( );
+		spread = 0.2f;
+	}
+	for ( int i = 0; i < 3; ++i ) {
+		bounceDir[ i ] += gameLocal.random.CRandomFloat( ) * spread;
+	}
+	bounceDir.Normalize( );
+	delta = bounceDir * speed;
+	return true;
 }
 
 bool jkxMultiplayerPlayer::BlockThrownSaber( const idVec3 &point ) {

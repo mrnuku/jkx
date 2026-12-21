@@ -2,10 +2,16 @@
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/SaberEquipment.h"
 #include "DeadSaber.h"
+#include "Player.h"
 
 CLASS_DECLARATION( idAnimatedEntity, jkxDeadSaber )
 EVENT( EV_Touch, jkxDeadSaber::Event_Touch )
 END_CLASS
+
+bool jkx::deadSaberMotion_t::Redirect( idEntity &other ) {
+	return other.IsType( jkxMultiplayerPlayer::Type ) &&
+		   static_cast<jkxMultiplayerPlayer &>( other ).BlockDeadSaber( origin, delta );
+}
 
 void jkxDeadSaber::Event_Touch( idEntity *other, trace_t * ) {
 	if ( gameLocal.isServer && other && other->IsType( idActor::Type ) ) {

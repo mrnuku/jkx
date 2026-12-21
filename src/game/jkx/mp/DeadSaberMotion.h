@@ -25,6 +25,7 @@ private:
 		Linear
 	};
 	bool RunMissile( idEntity &self );
+	bool Redirect( idEntity &other );
 	bool RunObject( idEntity &self );
 	idVec3 Position( int now ) const;
 	idVec3 Rebound( const trace_t &hit, int hitTime, float factor ) const;
@@ -125,8 +126,17 @@ inline bool deadSaberMotion_t::RunMissile( idEntity &self ) {
 	origin			= hit.endpos;
 	const int flags = hit.c.material ? hit.c.material->GetSurfaceFlags( ) : 0;
 	idEntity *other = gameLocal.GetTraceEntity( hit );
-	if ( ( flags & SURF_NOIMPACT ) || !bounces || ( other && other->fl.takedamage && !( flags & SURF_BOUNCE ) ) ) {
+	if ( flags & SURF_NOIMPACT ) {
 		return true;
+	}
+	const bool damageable = other && other->fl.takedamage;
+	if ( !DeadSaberReboundsMP( bounces, damageable, ( flags & SURF_BOUNCE ) != 0 ) ) {
+		if ( !damageable || !Redirect( *other ) ) {
+			return true;
+		}
+		base		   = origin;
+		trajectoryTime = now;
+		return false;
 	}
 	const int hitTime = gameLocal.previousTime + int( ( now - gameLocal.previousTime ) * hit.fraction );
 	delta			  = Rebound( hit, hitTime, 0.65f );

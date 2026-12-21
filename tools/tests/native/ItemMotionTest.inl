@@ -108,6 +108,15 @@ constexpr bool DeferredLimbJK2MP( ) {
 }
 static_assert( DeferredLimbJK2MP( ) );
 
+static_assert( jkx::DeadSaberReboundsMP( 1, false, false ) );
+static_assert( !jkx::DeadSaberReboundsMP( 1, true, false ) );
+static_assert( jkx::DeadSaberReboundsMP( 1, true, true ) );
+static_assert( !jkx::DeadSaberReboundsMP( 0, true, true ) );
+static_assert( jkx::DeadSaberDefenseMP( 3, 0, 127 ) == 3 );
+static_assert( jkx::DeadSaberDefenseMP( 3, 1, -127 ) == 2 );
+static_assert( jkx::DeadSaberDefenseMP( 2, -1, -1 ) == 1 );
+static_assert( jkx::DeadSaberDefenseMP( 1, 1, 0 ) == 0 );
+
 constexpr bool DeadSaberOwnerMP( bool academy ) {
 	using jkx::DeadSaberActionMP;
 	using jkx::deadSaberAction_t;
