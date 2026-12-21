@@ -414,6 +414,20 @@ bool TraceWorldRay( const bspView_t &bsp, const bspModel_t &world, const double 
 		return false;
 	}
 	worldRay_t hit;
+	// MergeSubmapGeometry preserves the parent tree and shifts its inline
+	// references past the inserted world hulls. Test those hulls once, using
+	// the same mask, clipping and work budget as the leaf traversal below.
+	const int treeBrushes = world.brushCount - bsp.SubmapBrushCount( world );
+	for ( int i = treeBrushes; i < world.brushCount; ++i ) {
+		if ( !RayStep( limits, remainingWork ) ||
+			 !TraceBrush( bsp, world.firstBrush + i, start, end, limits, remainingWork, hit ) ) {
+			return false;
+		}
+		if ( hit.startSolid ) {
+			out = hit;
+			return true;
+		}
+	}
 	int		   pending = 1;
 	stack[ 0 ]		   = { 0, 0, 1 };
 	while ( pending != 0 ) {
@@ -434,7 +448,7 @@ bool TraceWorldRay( const bspView_t &bsp, const bspModel_t &world, const double 
 				if ( !RayStep( limits, remainingWork ) || !bsp.ReadLeafBrush( leaf.firstBrush + i, brush ) ) {
 					return false;
 				}
-				if ( brush >= world.firstBrush && brush - world.firstBrush < world.brushCount &&
+				if ( brush >= world.firstBrush && brush - world.firstBrush < treeBrushes &&
 					 !TraceBrush( bsp, brush, start, end, limits, remainingWork, hit ) ) {
 					return false;
 				}

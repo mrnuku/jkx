@@ -60,6 +60,9 @@ bool bspView_t::Open( const unsigned char *bytes, int length, const bspSettings_
 	diagnostic.workingBytes = sizeof( bspView_t ) + 1024;
 	clusters				= 0;
 	rowBytes				= 0;
+	originalWorldBrushes	= 0;
+	worldBrushStart			= 0;
+	worldBrushCount			= 0;
 	for ( int i = 0; i < LUMP_COUNT; ++i ) {
 		lumps[ i ] = lump_t( );
 	}
@@ -414,6 +417,25 @@ bool bspView_t::ValidateTree( ) {
 		return Fail( BSP_BAD_TREE, LUMP_NODES );
 	}
 	return true;
+}
+
+bool bspView_t::SetSubmapBrushRange( const bspView_t &original ) {
+	bspModel_t base;
+	bspModel_t world;
+	if ( !original.ReadModel( 0, base ) || !ReadModel( 0, world ) || base.firstBrush != world.firstBrush ||
+		 base.brushCount > world.brushCount ) {
+		return false;
+	}
+	originalWorldBrushes = base.brushCount - original.SubmapBrushCount( base );
+	worldBrushStart		 = world.firstBrush;
+	worldBrushCount		 = world.brushCount;
+	return true;
+}
+
+int bspView_t::SubmapBrushCount( const bspModel_t &world ) const {
+	return world.firstBrush == worldBrushStart && world.brushCount == worldBrushCount
+			   ? worldBrushCount - originalWorldBrushes
+			   : 0;
 }
 
 bool bspView_t::IsValid( ) const {
