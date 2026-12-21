@@ -66,7 +66,7 @@ void jkxMultiplayerPlayer::TossClientItems( ) {
 		if ( *pickup ) {
 			// Unlike Force Pull, death drops use the full item quantity,
 			// even if the victim had just one shot left.
-			DropDeathItem( *this, pickup, slot, jkx::ArenaPickupQuantity( slot ), 0.0f );
+			DropDeathItem( *this, pickup, slot, jkx::ArenaPickupQuantity( slot, GetGameTitle( ) == jkx::GAME_JK3 ), 0.0f );
 		}
 	}
 	// The native CTF owner already returns or drops flags. Boon is the

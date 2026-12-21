@@ -16,7 +16,7 @@ constexpr bool DroppableWeapon( int slot, bool academy = false ) {
 
 // TossClientWeapon uses the same item-table quantity as a placed weapon.
 constexpr int TossQuantity( int slot, bool academy = false ) {
-	return DroppableWeapon( slot, academy ) ? ArenaPickupQuantity( slot ) : 0;
+	return DroppableWeapon( slot, academy ) ? ArenaPickupQuantity( slot, academy ) : 0;
 }
 
 constexpr int TossCount( int slot, int reserve, bool siege, bool academy = false ) {

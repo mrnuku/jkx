@@ -4841,6 +4841,7 @@ static_assert( jkx::SpawnSaberStyle( 2, 3 ) == 2 && jkx::SpawnSaberStyle( 3, 3 )
 static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 ) == 1 );
 
 #include "src/game/jkx/mp/Pickup.h"
+#include "ArenaItemsTest.inl"
 static_assert( jkx::ArenaWeaponQuantity( 0, 100, true ) == 100 );
 static_assert( jkx::ArenaWeaponQuantity( 0, 100, false ) == 50 );
 static_assert( jkx::ArenaWeaponQuantity( 11, 5, false ) == 6 );

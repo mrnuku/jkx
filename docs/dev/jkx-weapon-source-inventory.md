@@ -1827,7 +1827,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Resolve item definitions by class or tag](#scope-weapon-item-definitions)
 
 - **JK2SP** · partial · `weapon.item-definitions.sp.owner1` · `src/tools/q3converter/Q3ArsenalPickups.h:JK2ArsenalPickup@2`. Q3Convert looks up a campaign classname with JK2ArsenalPickup and binds the matching slot and ammo-only policy. No complete items.dat table or registered item list.
-- **JK2MP, JK3MP** · partial · `weapon.item-definitions.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ArenaItemSlot`. PickupArenaItem and arena inhibition resolve item strings through ArenaItemSlot. Holdables use separate branches. No complete reverse lookup by retail tag.
+- **JK2MP, JK3MP** · implemented · `weapon.item-definitions.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ArenaItemSlot`. [Typed arena lookup](#a0-arena-item-identities) resolves class, item index, category, tag and quantity in both games.
 - **JK3SP** · partial · `weapon.item-definitions.sp.owner3` · `src/tools/q3converter/Q3Academy.cpp:ArsenalTable`. Arsenal imports ext_data/items.dat tags, names, model, count and icon via ArsenalTable. Bounds, pickup sound and complete runtime lookup coverage remain unverified.
 
 ### Implementation weapon-item-precache
@@ -1858,7 +1858,7 @@ Additional variants reviewed against `2909bd671`
 
 [Fire the multiplayer concussion weapon](#scope-weapon-mp-concussion)
 
-- **JK3MP** · missing. jkxWeaponConcussion::ProcessTrigger returns unless JK3SP. SiegeBrush damage keys do not expose primary or secondary MP firing.
+- **JK3MP** · partial. [Academy arena arsenal](#a0-academy-arena-arsenal) adds primary and alternate firing in 905e8b73f. Impact exceptions remain open.
 
 ### Implementation weapon-outcast-seeker
 
@@ -1928,14 +1928,14 @@ Additional variants reviewed against `2909bd671`
 [Filter direct and cycling weapon requests](#scope-weapon-slot-eligibility)
 
 - **JK2SP** · partial · `weapon.slot-eligibility.sp.owner1` · `src/game/Player.cpp:idPlayer::NextWeapon`. Campaign cycles check ammunition except for the det pack. Direct requests can select an owned empty weapon.
-- **JK2MP, JK3MP** · partial · `weapon.slot-eligibility.mp.owner2` · `src/game/Player.cpp:idPlayer::NextWeapon`. Arena wheel and retail number commands check either shot cost or a planted pack. See [A0 selection](#a0-campaign-and-arena-selection) for missing slots.
+- **JK2MP, JK3MP** · implemented · `weapon.slot-eligibility.mp.owner2` · `src/game/Player.cpp:idPlayer::NextWeapon`. [Arena cycle validation](#a0-arena-cycle-validation) covers both complete rings and directed commands. Network verification remains separate.
 - **JK3SP** · partial · `weapon.slot-eligibility.sp.owner3` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::CycleWeaponSP`. Wheel and direct input use shared campaign selection with Academy ordering and final ammunition checks.
 
 ### Implementation weapon-sp-charge
 
 [Consume ammunition at campaign charge thresholds](#scope-weapon-sp-charge)
 
-- **JK2SP, JK3SP** · partial · `weapon.sp-charge.sp.owner1` · `src/game/jkx/weapon/WeaponBowcaster.cpp:jkxWeaponBowcaster::ProcessTrigger`. Bowcaster ProcessTrigger holds primary charge and recalculates profile cost from elapsed time and SP reserves before paying on release (24d109cfc). Other charging intervals unverified.
+- **JK2SP, JK3SP** · implemented · `weapon.sp-charge.sp.owner1` · `src/game/jkx/weapon/WeaponBowcaster.cpp:jkxWeaponBowcaster::ProcessTrigger`. [Campaign charge units](#a0-campaign-charge-units) extends the bowcaster release review (24d109cfc) to pistols, DEMP2 and scoped disruptor.
 
 ### Implementation weapon-thermal-drop
 
@@ -2107,7 +2107,7 @@ The two SP versions of `cg_weapons.cpp` (Raven 85f5846 and d71d53e) give a newly
 
 Both MP `cg_weapons.c` implementations map player numbers separately from native impulses. Outcast enters explosives at the requested weapon, Academy starts with thermals. Both advance from an equipped explosive. Academy's `weaponclean 3` selects a saber without the repeated first-key toggle. The resolved slot travels through the existing reliable impulse event. Q4 owns acknowledgement, lowering and raising. Registering these commands leaves the existing SDK registrations in place.
 
-Source review covers native slots 0–12 in MP. Academy still lacks independent concussion, old Bryar and baton bindings. FFA1 contains a concussion pickup. Check the converter, player definition, ammo and prediction together before crediting those slots. The policy fixture compiles assertions for both directions, missing weapons, timing, turbo and explosive fallback. Gameplay checks remain pending for selection during a raise, mounted control, lock feedback and remote acknowledgement. Inspect direct and cycling inputs separately on both titles.
+Before 905e8b73f the source review covered native slots 0–12 in MP. Academy then lacked independent concussion, old Bryar and baton bindings. See [the subsequent arena changes](#a0-academy-arena-arsenal). FFA1 contains a concussion pickup. Check the converter, player definition, ammo and prediction together before crediting those slots. The policy fixture compiles assertions for both directions, missing weapons, timing, turbo and explosive fallback. Gameplay checks remain pending for selection during a raise, mounted control, lock feedback and remote acknowledgement. Inspect direct and cycling inputs separately on both titles.
 
 ### A0 arena item registration
 
@@ -2178,3 +2178,13 @@ PM_DoChargedWeapons admits positive reserves before the final cost is known. Bot
 LastChargeTest.inl covers zero, partial, unlimited and non-unit costs. Verify scoped release with 1–2 and DEMP2 with 1–9, then a short bowcaster reserve, both Academy pistols and restore during charge in the gameplay batch. No live qualification claimed.
 
 The staged data audit found the active authored fields in all 86 Outcast and 98 Academy campaign rows. The two keys omit count and default to zero. Immersion-only force-feedback keys are skipped by OpenJK. Damage and splash parser overrides are later additions, absent from the pinned SP weapon tables. Table presence alone does not establish consumer coverage.
+
+### A0 arena item identities
+
+The retail bg_itemlist comparison covered all 41 Outcast and 50 Academy entries, checking class, item index, type, tag and quantity. A missing class returns no slot. Zero is a valid pistol slot in both games. BG_FindItemForPowerup also accepts team items, both cube placeholders share tag zero and BG_GetItemIndexByTag returns the first match. Academy alone has the all-ammo tag −1. Items without a handheld equivalent retain their identity without acquiring a slot.
+
+The same lookup feeds weapon masks, bot ownership, authoritative pickup, top-up comparison and drop quantities. ArenaItemsTest checks complete ordinal coverage, typed reverse lookup, alias precedence, mask bits and quantity boundaries. This closes identification only. Holdable execution, missing media, spawn availability and network pickup checks remain independent. Check the two pistols and explosive ammo with an occupied reserve in loopback.
+
+### A0 selection, charge and item fixture batch
+
+Release compilation and the native combat policy, Q3 BSP and Raven text executables passed. The staged game module matches the linked DLL (SHA-256 `803D694C25E144AD69F558F460C70A1D5662F3FA90B4C7FF0FB2DF98FFCD9728`). The compiled assertions cover both MP orders, SP charge payment boundaries and both retail item tables. This batch does not establish in-game animation, pickup delivery or network acknowledgement.
