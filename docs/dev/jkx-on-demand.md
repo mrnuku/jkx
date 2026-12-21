@@ -1,0 +1,36 @@
+# JKX on-demand installation and texture enhancement
+
+This is an experimental Windows packaging path under [JKX-R06](roadmap.md#jkx-rebuild-from-the-upstream-baseline). The existing installer remains available.
+
+## Building and staging
+
+Use the normal JKX Windows Release configuration with SDL3. Add `-Djkx_ncnn=<absolute path to the ncnn SDK x64 directory>` for local inference. The alternative `-Djkx_ncnn=source` uses the pinned CMake subproject and still needs independent build qualification. An empty option omits inference.
+
+Run `python tools/build/meson_setup.py compile -C builddir jkx-stage` to publish the linked Windows entry points, matching renderer modules and runtime packs. Stage the game module and remaining dependencies through the usual installation process. A renderer built against the previous export table is incompatible. The engine verifies pack digests before setup can load a map.
+
+Use `python tools/build/package_jkx_windows.py --on-demand --baked-maps .install/jkx/maps` to include map recipes and available lighting grids. For a **local test only**, add `--upscale-pack <path to jkxUpscale.pk4>`. See [model provenance](../../LICENSES/jkx-upscale.txt). Redistribution of three model exports remains unverified. Do not distribute that pack.
+
+## Player flow
+
+Launch the packaged client directly. Select Quake 4 and either Jedi game or both. Use `+set jkx_setup 1` to reopen setup. Quake 4 is required at runtime. JKX requests repair of an unavailable Jedi source when conversion needs it. The catalog currently covers Pit, Yavin1 and Yavin1b. This path does not install all maps available through other development workflows.
+
+Use `jkxMaps` to open the picker and `jkxPrepareMap jk2/pit` to prepare a map without entering it. The same executable runs hidden native conversion and map compilation in isolated pending directories. The parent checks worker receipts, required outputs and content hashes before mounting the finished result. Interrupted work is kept separate. The catalog key identifies the recipe. Update the recipe when conversion changes invalidate existing outputs.
+
+The lighting archive sits outside the normal search path. A grid must match its map and pack hashes. Without a matching grid, interactive setup offers to bake locally or play without one. Hidden runs skip the prompt. Changing texture quality does not rebuild geometry or lighting.
+
+## Enhancement controls
+
+- Select original textures, automatic selection, SPAN, V3 or V4. Automatic selection probes a Vulkan tile and memory headroom on a cache miss. CPU inference requires an explicit console request.
+- Choose loading-time preparation or nearest-visible background processing. The graphics menu exposes Gameplay, Balanced and Maximum budgets through `jkx_enhancementBudget` values 0–2. One background worker runs at a time.
+- Use `jkxUpscale auto` to inspect the recommendation, `jkxUpscale imageName span cpu` to precompute an image manually or `jkxEnhanceMap v3` to process eligible loaded materials. `jkx_enhanceModel` overrides the selection for the next map. `jkx_traceEnhancement 1` logs selection, binding and blend weights.
+- The initial target is opaque, constant, untransformed diffuse material shading with a flat normal and constant specular input. Authored PBR, layered and alpha-tested materials stay intact. Images over 1024 pixels on either axis are outside this pass.
+- The renderer interpolates texture inputs over 1.5 seconds. The lighting equation changes immediately, so brightness can change at the first frame. A long pipeline stall contributes at most 100 ms of fade progress per frame. Pressure postpones new transitions. Map unload cancels work and retires generated bindings.
+
+
+## Qualification evidence
+
+- Windows x64 Release with LLVM 23.1.7 and the local ncnn SDK. The staged client, dedicated server, both renderer modules, inference DLL and five runtime packs matched their build outputs by SHA-256. Three stage tests and six release map tests passed.
+- Separate Outcast-only and Academy-only preparation produced 3,699 Pit files and 7,927 Yavin1b files. All recorded digests matched. Yavin1b preparation took about 11 minutes on the development machine. This run preceded the final manifest completion marker. Pit was prepared again with the marker, then loaded through Vulkan with the Outcast path unavailable. Player 0 spawned and the process exited normally.
+- On the B580, the muted 720p Vulkan material room completed a SPAN job for the nearest floor material. A repeat used the verified cache without running a model. Matched frames showed mean RGB code values of 67.20 before activation, 69.33 immediately after, about 69.86 near midpoint and 69.63 near completion. The initial switch was visible. A cold Vulkan pipeline took about 9.8 seconds on one run. The warm replay reached full weight and peaked at 4,345 MiB private commit under a 6 GiB job limit.
+- OpenGL gameplay remains unqualified after a crash in the Intel OpenGL driver during an earlier Pit run. This was separate from the Vulkan inference teardown fault addressed by explicit device shutdown.
+- Pending release gates include a clean packaged first launch, both titles together, final-format Yavin loads and transitions, local baking and cancellation, multiplayer preparation, other hardware and platforms, CPU output comparisons, and sustained frame-time measurements on real campaign materials. The material-room results do not establish campaign coverage.
