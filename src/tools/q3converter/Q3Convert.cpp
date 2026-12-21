@@ -10,6 +10,8 @@
 #include "Q3Ghoul.h"
 #include "Q3Rack.h"
 #include "Q3GametypeItem.h"
+#include "Q3SubmapEntities.h"
+#include "Q3SubmapGeometry.h"
 #include "Q3Speaker.h"
 #include "Q3TargetMusic.h"
 #include "Q3Score.h"
@@ -12579,10 +12581,11 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 		const entityString_t *classname = entities.Find( i, "classname" );
 		if ( classname &&
 			 ( entities.Equal( *classname, "info_player_deathmatch" ) ||
-			   ( outputNamespace.academy && ( entities.Equal( *classname, "team_CTF_redplayer" ) ||
-											  entities.Equal( *classname, "team_CTF_blueplayer" ) ||
-											  entities.Equal( *classname, "info_player_siegeteam1" ) ||
-											  entities.Equal( *classname, "info_player_siegeteam2" ) ) ) ) ) {
+			   ( outputNamespace.academy &&
+				 ( entities.Equal( *classname, "misc_bsp" ) || entities.Equal( *classname, "team_CTF_redplayer" ) ||
+				   entities.Equal( *classname, "team_CTF_blueplayer" ) ||
+				   entities.Equal( *classname, "info_player_siegeteam1" ) ||
+				   entities.Equal( *classname, "info_player_siegeteam2" ) ) ) ) ) {
 			deathmatch = true;
 			break;
 		}
@@ -12661,6 +12664,8 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 	}
 	return true;
 }
+
+#include "Q3Submaps.inl"
 
 static bool PublishArenaDecl( const idStr &path, const idStr &text, idStrList &owned ) {
 	{
@@ -12747,7 +12752,11 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 			if ( !GametypeItemCTF( entities, i ) ) {
 				continue;
 			}
-			flagClass = GametypeItem( entities, i, "" );
+			char teamFilter[ 64 ];
+			if ( !RunnerText( entities, i, "jkx_submap_team", teamFilter, sizeof( teamFilter ) ) ) {
+				return false;
+			}
+			flagClass = GametypeItem( entities, i, teamFilter );
 			if ( !flagClass ) {
 				continue;
 			}
@@ -13024,8 +13033,8 @@ static bool ExportWeatherMedia( const bspView_t &bsp, const char *stem, bool mul
 								idStr names[ WEATHER_BINDINGS ], uint64_t held, uint64_t &work, uint64_t &output,
 								idList<idStr> &owned );
 
-static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, int modelIndex, const char *stem,
-							const char *retailBase, const lightRaySettings_t *pointTrim,
+static void ExportLitScene( const bspView_t &original, const unsigned char *originalBytes, int modelIndex,
+							const char *stem, const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
 							const char *projectorProc, uint32_t projectorMapCRC, bool inlineWorld, bool bakeOnlyPoints,
 							const char *baseExitStem, bool trimWorldTriangles, const idList<char> *refreshMap = NULL,
@@ -13034,6 +13043,14 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 							const mapScriptRunner_t *refreshRamp = NULL, const char *playerDefinition = NULL,
 							bool skipProvisionalRamps = false, const char *sourceBsp = NULL, bool captionsOnly = false,
 							bool scriptOnly = false, bool brushWorld = false, bool castOnly = false ) {
+	idList<unsigned char> expanded;
+	bspView_t			  bsp = original;
+	if ( outputNamespace.academy && modelIndex == 0 &&
+		 !ExpandSubmaps( original, originalBytes, retailBase, sourceBsp, bsp, expanded ) ) {
+		common->Warning( "jkxQ3Convert: could not expand Academy submaps for %s", stem );
+		return;
+	}
+	const unsigned char *bytes = expanded.Num( ) ? expanded.Ptr( ) : originalBytes;
 	if ( playerDefinition != NULL ) {
 		const bool bryarOnly = idStr::Cmp( playerDefinition, "player_bryar" ) == 0;
 		if ( !HasPlayerBryarSceneBundle( ) || ( !bryarOnly && !HasPlayerE11SceneBundle( ) ) ) {
@@ -13056,7 +13073,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		  sizeof( sceneVertexLight_t ) + sizeof( bool ) + ( trimWorldTriangles ? sizeof( bool ) : 0 ) );
 	const uint64_t fogBudget = uint64_t( 1024 + 16 ) * sizeof( mapFog_t );
 	const uint64_t baseHeld =
-		uint64_t( bsp.FileBytes( ) ) + tableBudget + fogBudget + staticMapBytes +
+		uint64_t( original.FileBytes( ) ) + expanded.NumAllocated( ) + tableBudget + fogBudget + staticMapBytes +
 		uint64_t( MAX_SCENE_SUNS + MAX_SCENE_SKY_FILLS + 16 ) * sizeof( sunLight_t ) + 262144 +
 		( emitSurfaces ? uint64_t( shaderCount + 16 ) * sizeof( surfaceEmission_t ) * ( refreshMap == NULL ? 2 : 1 ) +
 							 uint64_t( MAX_SURFACE_LIGHTS + 16 ) * sizeof( mapSurfaceLight_t )
@@ -13080,7 +13097,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		bool prepared;
 		if ( scriptOnly && outputNamespace.academy ) {
 			arena_t arena;
-			prepared = ReadMultiplayerArena( assets, bsp, bytes, sourceBsp, arena, waypoints ) &&
+			prepared = ReadMultiplayerArena( assets, original, originalBytes, sourceBsp, arena, waypoints ) &&
 					   arena.longName.IsEmpty( ) && ReadAcademyScenery( bsp, assets, stem, arena, campaign, work );
 		} else {
 			prepared = PrepareCampaignRunners( bsp, assets,
@@ -13289,7 +13306,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			return;
 		}
 		if ( modelIndex == 0 && !emitRunners && !refreshMap && sourceBsp != NULL &&
-			 !ReadMultiplayerArena( assets, bsp, bytes, sourceBsp, arena, waypoints ) ) {
+			 !ReadMultiplayerArena( assets, original, originalBytes, sourceBsp, arena, waypoints ) ) {
 			common->Warning( "jkxQ3Convert: could not read arena dependencies for %s", sourceBsp );
 			return;
 		}
