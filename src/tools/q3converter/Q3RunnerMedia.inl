@@ -4,6 +4,7 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 							   idList<mapVolumeCue_t> &cues, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	enum graph_t {
 		PARTICLES,
+		SMOKE,
 		TRACE_BEAM,
 		ELECTRICITY,
 		DOME,
@@ -58,7 +59,9 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 												{ "env/coolant", PARTICLES, true, false, true },
 												{ "env/green_shot_spray", SHOT_SPRAY, true, false, true },
 												{ "env/red_shot_spray", SHOT_SPRAY, true, false, true },
-												{ "env/electricity", ELECTRICITY, true, true } };
+												{ "env/electricity", ELECTRICITY, true, true },
+												{ "smoke", SMOKE, true, false, true },
+												{ "volumetric/droid_smoke", SMOKE, false, true, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -114,8 +117,9 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 					break;
 				}
 				case PARTICLES:
+				case SMOKE:
 					ok = ExportRunnerParticles( assets, root, idStr( "effects/" ) + entry.path + ".efx", choices, work,
-												output, owned );
+												output, owned, entry.graph == SMOKE );
 					break;
 				case SHOT_SPRAY:
 					ok = ExportRunnerSpray( assets, root, entry.path, choices, work, output, owned );

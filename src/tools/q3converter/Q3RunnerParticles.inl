@@ -193,12 +193,42 @@ static bool ExportRunnerElectricity( assetSet_t &assets, const idStr &root, bool
 		   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
 }
 
+// Outcast smoke uses additive steam. Academy droid smoke instead supplies
+// FX_USE_ALPHA and a shader alias whose source image lives under gfx/effects.
+static bool RunnerSmokeImage( assetSet_t &assets, const runnerStage_t &stage, idStr &image, uint64_t &work ) {
+	assetReference_t source;
+	idList<byte>	 bytes;
+	if ( stage.refCount != 1 || stage.light || stage.sound || !assets.Find( "shaders/effects.shader", source ) ||
+		 !assets.Read( source, bytes, 1024u * 1024u ) || assets.Diagnostic( ).references > work ) {
+		return false;
+	}
+	work -= assets.Diagnostic( ).references;
+	shaderSettings_t settings;
+	settings.limits.maximumReferences = work;
+	shaderView_t shaders;
+	char		 path[ 512 ];
+	char		 normalized[ 512 ];
+	if ( !shaders.Open( bytes.Ptr( ), bytes.Num( ), settings ) ||
+		 !SimpleRunnerShader( shaders, stage.refs[ 0 ], stage.alpha, path, sizeof( path ) ) ||
+		 !archiveView_t::Normalize( path, normalized ) || idStr::Icmpn( normalized, "gfx/", 4 ) ) {
+		return false;
+	}
+	work -= shaders.Diagnostic( ).references;
+	image = normalized;
+	if ( !idStr::CheckExtension( normalized, ".tga" ) && !idStr::CheckExtension( normalized, ".jpg" ) ) {
+		image += assets.Find( image + ".tga", source ) ? ".tga" : ".jpg";
+	}
+	return true;
+}
+
 static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const char *member, int &choices,
-								   uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+								   uint64_t &work, uint64_t &output, idList<idStr> &owned, bool smoke ) {
 	flybyMedia_t  media = { assets, work, output, owned, root, "", "", "" };
 	runnerStage_t stages[ 6 ];
 	int			  count = 0;
-	if ( !ReadRunnerGraph( assets, member, stages, count, work ) ) {
+	idStr		  smokeImage;
+	if ( !ReadRunnerGraph( assets, member, stages, count, work ) ||
+		 ( smoke && ( count != 1 || !RunnerSmokeImage( assets, stages[ 0 ], smokeImage, work ) ) ) ) {
 		return false;
 	}
 	choices = 1;
@@ -220,7 +250,8 @@ static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const 
 				}
 			} else {
 				assetReference_t source;
-				const idStr		 image = ref + ( assets.Find( ref + ".jpg", source ) ? ".jpg" : ".tga" );
+				const idStr		 image =
+					smoke ? smokeImage : ref + ( assets.Find( ref + ".jpg", source ) ? ".jpg" : ".tga" );
 				if ( !media.Image( suffix, image, stage.alpha ) ) {
 					return false;
 				}
