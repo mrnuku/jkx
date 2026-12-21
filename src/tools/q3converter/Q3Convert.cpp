@@ -10958,10 +10958,18 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				cast = "cin_kothos";
 			}
 		}
+		// SP_trigger_hurt installs hurt_use only for TOGGLE. A dormant
+		// usescript on an ordinary damage volume is never scheduled.
+		int		   hurtFlags = 0;
+		const bool arenaHurt =
+			multiplayer && entities.Equal( *type, "trigger_hurt" ) && entities.Find( i, "usescript" );
+		if ( arenaHurt && !ArenaBrushInt( entities, i, "spawnflags", hurtFlags ) ) {
+			return false;
+		}
 		const bool counter	   = arena.siege && entities.Equal( *type, "target_counter" );
 		const bool worldTarget =
 			multiplayer ? !counter && !( arena.siege && entities.Equal( *type, "target_relay" ) ) &&
-							  ( ArenaWorldUseTarget( entities, *type ) ||
+							  ( ( arenaHurt && ( hurtFlags & 2 ) ) || ArenaWorldUseTarget( entities, *type ) ||
 								( entities.Equal( *type, "light" ) && entities.Find( i, "targetname" ) ) )
 						: WorldTargetClass( entities, i, true, false ) != NULL ||
 							  entities.Equal( *type, "shooter_plasma" ) || entities.Equal( *type, "emplaced_gun" ) ||

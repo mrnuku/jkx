@@ -113,7 +113,7 @@ Of 4,316 indexed functions under `src/game/jkx/`, 2,066 have an owner or block l
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 1117 | 565 | 341 | 93 | 0 | 194 | 0 |
-| JK2MP | 743 | 244 | 118 | 13 | 0 | 74 | 0 |
+| JK2MP | 744 | 244 | 118 | 13 | 0 | 74 | 0 |
 | JK3SP | 1335 | 754 | 358 | 91 | 0 | 229 | 0 |
 | JK3MP | 1021 | 290 | 125 | 17 | 0 | 91 | 0 |
 
@@ -356,7 +356,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Player | 100 | 115 | 103 | 1 | 25 | 4 | 16 | 58 | 44 | 8 | 0 | 0 |
 | Combat | 28 | 42 | 41 | 0 | 0 | 0 | 0 | 12 | 10 | 7 | 0 | 0 |
-| World | 409 | 465 | 224 | 0 | 71 | 50 | 27 | 144 | 258 | 198 | 4 | 0 |
+| World | 409 | 465 | 224 | 0 | 71 | 50 | 27 | 144 | 259 | 200 | 4 | 0 |
 | Presentation | 201 | 48 | 119 | 8 | 26 | 20 | 8 | 40 | 9 | 17 | 3 | 0 |
 | Systems | 29 | 43 | 7 | 0 | 0 | 3 | 0 | 5 | 1 | 0 | 2 | 0 |
 | Npc | 4 | 161 | 3 | 0 | 2 | 63 | 0 | 124 | 8 | 7 | 0 | 0 |
@@ -369,7 +369,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 2 | 43 | 0 | 0 | 0 | 3 | 0 | 65 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 1115 | 1352 | 859 | 9 | 139 | 163 | 70 | 560 | 463 | 243 | 14 | 0 |
+| Total | 1115 | 1352 | 859 | 9 | 139 | 163 | 70 | 560 | 464 | 245 | 14 | 0 |
 
 ### Sharing by variant
 
@@ -377,42 +377,42 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 2,872 | 2,694 | 15 | 163 |
+| JK2SP | 2,874 | 2,696 | 15 | 163 |
 | JK2MP | 2,069 | 1,984 | 15 | 70 |
-| JK3SP | 3,403 | 2,694 | 149 | 560 |
-| JK3MP | 2,813 | 1,984 | 366 | 463 |
+| JK3SP | 3,405 | 2,696 | 149 | 560 |
+| JK3MP | 2,816 | 1,984 | 368 | 464 |
 
 ### Candidate overlap
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 435 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 303 share every mapped decision, 76 mix common and narrower decisions, and 56 have no confirmed four-way decision.
+Of 436 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 303 share every mapped decision, 76 mix common and narrower decisions, and 57 have no confirmed four-way decision.
 
 Of 973 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 840, some decisions in 83 and no confirmed decision in 50. These figures include decisions also used in multiplayer.
 
-Of 628 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 506, some decisions in 38 and no confirmed decision in 84. These figures include decisions also used in single-player.
+Of 630 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 506, some decisions in 38 and no confirmed decision in 86. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 435 | 0 |
+| Common | 436 | 0 |
 | SP | 973 | 0 |
-| MP | 628 | 0 |
+| MP | 630 | 0 |
 | JK2 | 3 | 0 |
 | JK3 | 49 | 0 |
 | JK2SP | 98 | 0 |
 | JK2MP | 17 | 0 |
 | JK3SP | 308 | 0 |
-| JK3MP | 256 | 0 |
-| Other | 136 | 0 |
+| JK3MP | 255 | 0 |
+| Other | 135 | 0 |
 
 
 ## Semantic blocks
 
 2079 explicit mappings · 1958 whole function · 121 partial function · 323 common · 855 specialized.
 
-10,184 indexed symbols · 115,304 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,184 indexed symbols · 115,305 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-3635 unchanged | 1352 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+3638 unchanged | 1352 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

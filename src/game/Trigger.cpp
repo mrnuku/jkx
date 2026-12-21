@@ -8,6 +8,7 @@
 #include "mp/match/MatchDeadline.h"
 #include "jkx/mp/Player.h"
 #include "jkx/entity/TriggerPolicy.h"
+#include "jkx/entity/TargetActions.h"
 #include "jkx/entity/Hazard.h"
 #include "jkx/ai/Stormtrooper.h"
 #include "jkx/jk3mp/Siege.h"
@@ -1742,10 +1743,12 @@ void idTrigger_Hurt::Event_Toggle( idEntity *activator ) {
 			spawnArgs.SetInt( "hurt_activator", activator && activator->IsType( idPlayer::Type )
 													? gameLocal.GetSpawnId( activator )
 													: 0 );
-		} else {
-			if ( !spawnArgs.GetString( "source_targetname" )[ 0 ] ) {
-				return;
-			}
+		} else if ( !spawnArgs.GetString( "source_targetname" )[ 0 ] ) {
+			return;
+		}
+		// Academy hurt_use records the fall-credit activator first. The
+		// volume owns BSET_USE and schedules it before changing the link.
+		if ( jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) ) {
 			const idStr callback = spawnArgs.GetString( "function" );
 			if ( !callback.IsEmpty( ) ) {
 				idEntityPtr<idEntity> self( this );
