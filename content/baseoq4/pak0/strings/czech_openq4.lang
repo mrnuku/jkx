@@ -2731,4 +2731,7 @@
 	"#str_234250"	"Sdílený"
 	"#str_234251"	"Odděluje grafiku, zvuk, pohodlí a vazby ovladačů pro VR v openQ4_vr.cfg."
 	"#str_234252"	"Zobrazte stav VR profilu, zkopírujte nastavení z plochy nebo obnovte openQ4_vr.cfg."
+	"#str_234253"	"Využití GPU"
+	"#str_234254"	"Hra;Vyvážené;Maximální"
+	"#str_234255"	"Omezuje využití GPU pro vylepšování textur. Hra upřednostní snímkovou frekvenci. Maximální zpracuje textury rychleji."
 }

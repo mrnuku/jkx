@@ -2745,4 +2745,7 @@
 	"#str_234250"	"Partagé"
 	"#str_234251"	"Sépare graphismes, audio, confort et touches VR dans openQ4_vr.cfg."
 	"#str_234252"	"Consultez le profil VR, copiez les réglages bureau ou réinitialisez openQ4_vr.cfg."
+	"#str_234253"	"Budget GPU"
+	"#str_234254"	"Jeu;Équilibré;Maximum"
+	"#str_234255"	"Limite les ressources GPU utilisées pour améliorer les textures. Jeu privilégie la fluidité. Maximum accélère le traitement des textures."
 }
