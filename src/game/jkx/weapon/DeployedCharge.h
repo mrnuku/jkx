@@ -10,6 +10,7 @@ public:
 	void Restore( idRestoreGame *savefile );
 	bool Collide( const trace_t &collision, const idVec3 &velocity, bool &hitTeleporter ) override;
 	void Think( ) override;
+	void ThinkMatchPaused( int deltaMsec ) override;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	void Present( ) override;
@@ -22,6 +23,12 @@ public:
 	static int DetonateDetPacks( idEntity *owner );
 
 private:
+	void RunProjectilePhysics( ) override;
+	void RunObjectMP( );
+	// Server trajectory state. Clients receive the particle pose and mount.
+	idVec3 trajectoryBase = vec3_origin;
+	int	   trajectoryTime = 0;
+	int	   nextTrapThink  = 0;
 	void TraceMount( ) const;
 	bool ActiveDeployment( ) const;
 	bool CheckProximity( const idVec3 &start );

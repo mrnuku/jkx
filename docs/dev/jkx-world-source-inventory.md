@@ -4496,3 +4496,11 @@ The native converter now resolves the single vertex-colored stage in shaders/eff
 The retail entity inventory contains one placement in Artus Detention, three in Artus Mine, five in Doom Shields, eight in T1 Fatal and two in T2 Rogue. Release native RBSP fixtures passed both aliases, wrong blend rejection, unsupported scrolling and absent shader checks. Full Artus Mine conversion stopped at the unrelated security camera 255 link check. T1 Fatal stopped during Academy scene preparation. Neither is counted as a live check.
 
 Staged Vulkan client 5BFFDCF88E7D with linked game module BD110A698643 exported minimal RBSPs using both retail archives in the isolated charge-light profile. Native printEffects resolved both declarations. Outcast emitted additive 0.8–1.2 s sprites, Academy alpha 0.8–2.5 s sprites. The other full scenes stopped on kejim_light sky emission (Artus Detention), antenna GE192 (Doom Shields) and rocky_ruins/screen5 (T2 Rogue). This verifies effect conversion and declaration loading only. Inspect visible emission and repeat timing after those map dependencies resolve.
+
+### W8 Arena mine flight
+
+Raven JK2MP 85f5846 and JK3MP d71d53e, game/g_weapon.c CreateLaserTrap and TrapThink (2010–2070 and 2433–2492), g_main.c G_RunThink and g_object.c G_RunObject (179–252 and 90–163). These ET_GENERAL mines have no physicsObject flag. TrapThink first runs at 50 ms. G_RunObject replaces the requested repeat with FRAMETIME even on a stationary tick. OpenJK codemp retains the call order.
+
+The authority sweeps from the raw muzzle toward the snapped trajectory base plus unsnapped throw velocity and fixed gravity. It tests Academy push triggers before empty-flight drag. A delayed tick schedules from actual service time. Match pause shifts the clock. The SDK hook leaves ordinary physics and projectile presentation in place. No save or network fields added.
+
+The combat policy fixture checks first, repeat, late and inactive deadlines. Pending W9 checks include paused flight, trigger edges, first client snapshot and late joins. Mounted contact and damage require separate review.

@@ -1869,6 +1869,12 @@ static_assert( jkx::MindTrickTargetJK3MP( 3, false, true, 0, 180 ) );
 
 #include "src/game/jkx/mp/ObjectTrajectory.h"
 
+static_assert( !jkx::MineThinkDueMP( 49, jkx::MineThinkDelayMP( true ) ) );
+static_assert( jkx::MineThinkDueMP( 50, jkx::MineThinkDelayMP( true ) ) );
+static_assert( !jkx::MineThinkDueMP( 149, 50 + jkx::MineThinkDelayMP( false ) ) );
+static_assert( jkx::MineThinkDueMP( 150, 50 + jkx::MineThinkDelayMP( false ) ) );
+static_assert( !jkx::MineThinkDueMP( 150, 64 + jkx::MineThinkDelayMP( false ) ) );
+static_assert( !jkx::MineThinkDueMP( 150, 0 ) );
 static_assert( jkx::ObjectTravelMP( 0, 0.125f ) == -6.25f );
 static_assert( jkx::ObjectTravelMP( 100, 0.125f ) == 6.25f );
 static_assert( jkx::ObjectTravelMP( 100, 0 ) == 0 );
