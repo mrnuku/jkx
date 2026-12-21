@@ -2,6 +2,8 @@
 
 **Jedi Outcast and Jedi Academy on id Tech 4**, built on [openQ4](https://github.com/themuffinator/openQ4).
 
+**[Join the JKX Discord][discord]** for development updates, playtesting and modding discussions.
+
 [![Watch the Pit 2 duel on YouTube. Kyle Katarn faces Tavion in the glow of their blue and red lightsabers.](../assets/docs/jkx/pit2.jpg)][pit2]
 
 **Watch gameplay** · [Kejim Post — Infiltrating the Imperial outpost][post] · [Pit 2 — Kyle Katarn vs. Tavion][pit2] · [Yavin 4 — Jedi Academy’s opening mission][yavin]
@@ -90,3 +92,4 @@ The engine and SDK-derived game code have different [licensing terms](../LICENSI
 [post]: https://www.youtube.com/watch?v=skhJiA0QPHI
 [pit2]: https://www.youtube.com/watch?v=n213Hskxt5c
 [yavin]: https://www.youtube.com/watch?v=aAePzgshhW0
+[discord]: https://discord.gg/XymwAeknS
