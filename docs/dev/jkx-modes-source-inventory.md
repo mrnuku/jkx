@@ -1291,3 +1291,16 @@ Team admission now supplies supported weapons and their shared ammunition pools.
 Both pinned Cmd_EngageDuel_f implementations (85f5846 and d71d53e8) require a live, nearby saber opponent. OpenJK Academy comments out the busy and cooldown checks. Both JKX arenas retain the release checks. The server traces the challenge, checks reciprocal identity and starts both countdowns. The final five-second assignment on the accepting actor is intentional. The first expired two-second deadline draws both sabers. Match pauses shift deadlines. Range loss cancels the pair. Death resolution awards the survivor health and preserves overheal.
 
 [EngageDuelMP](../../src/game/jkx/mp/PrivateDuel.inl "jkxMultiplayerPlayer::EngageDuelMP") owns eligibility and acceptance. Reliable player events carry state to both clients and late joiners. Campaigns, tournament rotation and snapshot layout are unchanged. The registered outcome covers challenging and accepting. Spectator cleanup, simultaneous deaths, third-party interference and late joins still require live checks.
+
+### Private duel qualification
+
+Release build of 87e0524ef. The staged game DLL and linked module shared SHA-256 `945FA27C0B46241BFF714F4D9D9AEA667EF7B5244F25F3C1032950FD3AF3BE91`. The two-client Vulkan loopback ran muted at 720p on the secondary display with isolated profiles. Run `tools/tests/jkx_mp_prediction.py --private-duel` and repeat with `--academy-contact`.
+
+| Fixture | Invite expires (ms) | Acceptor deadline (ms) | Challenger deadline (ms) |
+|---|---:|---:|---:|
+| Outcast Pit MP | 28200 | 28472 | 25472 |
+| Academy contact | 26424 | 26744 | 23744 |
+
+Both peers observed identical deadlines, reciprocal opponent slots and both countdowns clearing on saber activation. These are server simulation timestamps. The trials ended at the draw and did not verify damage, victory, simultaneous death, abandonment, spectators or third-party interference.
+
+All five native suites passed (combat policy, saber sweep, BSE particle math, BSP and Raven text). Fresh clangd diagnostics reported no errors across nine translation units. The inventory checked 1,941 files without issues. Sourcemap validation used fresh affected targets and cached unchanged targets. The full pre-change resolver scan was stopped before completion.
