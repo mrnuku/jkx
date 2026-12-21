@@ -328,7 +328,7 @@ Start with one complete interaction. Spawn a usable entity, activate it through 
 
 #### Weapons and inventory A0–A9
 
-Use W1–W2 to exercise pickups and drops, W4 for impacts and W5–W6 for stations and mounted attacks. Keep each shared projectile's simulation and presentation under their existing owners.
+[Intake assignments](../jkx-weapon-source-inventory.md#weapons-campaign-intake-at-08102e0e3) cover all 174 unfinished outcomes. Use W1–W2 to exercise pickups and drops, W4 for impacts and W5–W6 for stations and mounted attacks. Keep each shared projectile's simulation and presentation under their existing owners.
 
 | Batch | Register entry points and scope | Acceptance |
 |---|---|---|
