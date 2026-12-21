@@ -817,3 +817,7 @@ The W8 [campaign scheduling](jkx-world-source-inventory.md#w8-campaign-limb-sche
 ### W8 Outcast multiplayer fragment authority
 
 The successful life gate in [SeverLimbMP](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::SeverLimbMP") now launches [server contact simulation](jkx-world-source-inventory.md#w8-authoritative-outcast-limb-contacts) before client presentation. Outcast uses slot and life as a common seed for the lifetime and spin draws. No native packet layout change. Academy retains client ex-physics. W9 must check attribution and absence of duplicate hits on a listen server.
+
+### W8 Outcast fragment baseline
+
+DetachMP retains the original surface mask on the dead player even when no loose part survives. Reattach still restores the player on respawn. Impact damage stays with the server proxy. See [scope and outstanding checks](jkx-world-source-inventory.md#w8-outcast-fragment-baseline).

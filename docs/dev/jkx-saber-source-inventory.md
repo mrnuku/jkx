@@ -4794,3 +4794,7 @@ Raven 85f5846 WP_SaberDamageTrace in Outcast rolls length against 500 outdoors i
 Academy d71d53e codemp/game/w_saber.c:3887, 4187 and 5595–5649 distinguish held and thrown blades. OpenJK 260c59c2 retains the distinction at 4152, 4533 and 5989–6045. [ArenaMaglock](../../src/game/jkx/weapon/SaberMoveController.cpp "ArenaMaglock") preserves held contact after depletion. The arena path applies ray damage and limb impairment before the wound deadline. Campaign face tests stay separate.
 
 [ThrownSaberLockJK3](../../src/game/jkx/mp/Player.cpp "ThrownSaberLockJK3") checks active locks after player candidates in entity order with radius, PVS and sight checks. A successful throw requests return, deals five points on the server and sets a 500 ms wound deadline. The lock snapshot keeps prediction independent of the receiver. Check repeated held hits and rejection of a second throw after depletion in W9. Projectile shield reflection belongs to weapon response.
+
+### W8 Outcast fragment baseline
+
+Joining peers restore a severed hand without replaying the blade clash. Live hand cuts retain their effect. See [scope and outstanding checks](jkx-world-source-inventory.md#w8-outcast-fragment-baseline).

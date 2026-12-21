@@ -830,6 +830,8 @@ const char *jkxMultiplayerPlayer::ArmPainJK3( int &start ) const {
 
 static constexpr int limbMessageSize = 4 + 1 + 6 * 4;
 static_assert( limbMessageSize <= MAX_EVENT_PARAM_SIZE );
+static constexpr int limbBodySize = 4 + 1;
+static_assert( limbBodySize + jkx::limbFlight_t::initialBytes <= MAX_EVENT_PARAM_SIZE );
 
 void jkxMultiplayerPlayer::WriteLimbMP( idBitMsg &msg ) const {
 	msg.WriteLong( limbEvent.life );
@@ -847,11 +849,29 @@ bool jkxMultiplayerPlayer::WriteInitialLimbMP( idBitMsg &msg ) const {
 	msg.BeginWriting( );
 	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
 	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
-	msg.WriteByte( EVENT_SEVER_LIMB );
+	// Outcast keeps the cut after the independent G2_MODEL_PART expires.
+	// Never replay the original impulse or impact effects on connection.
+	const bool				 outcast = GetGameTitle( ) == jkx::GAME_JK2;
+	const jkxSeveredLimb	*part	 = serverLimb.GetEntity( );
+	const jkx::limbFlight_t *flight	 = NULL;
+	if ( outcast && part && part->GetInstance( ) == GetInstance( ) &&
+		 jkx::LimbInitialVisibleJK2MP( part->FlightJK2MP( ).expire, gameLocal.time ) ) {
+		flight = &part->FlightJK2MP( );
+	}
+	const int size = limbBodySize + ( flight ? jkx::limbFlight_t::initialBytes : 0 );
+	msg.WriteByte( outcast ? EVENT_INITIAL_LIMB_JK2 : EVENT_SEVER_LIMB );
 	msg.WriteLong( gameLocal.time );
-	msg.WriteBits( limbMessageSize, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	msg.WriteBits( outcast ? size : limbMessageSize, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
 	msg.WriteByteAlign( );
-	WriteLimbMP( msg );
+	if ( outcast ) {
+		msg.WriteLong( limbEvent.life );
+		msg.WriteByte( limbEvent.region );
+		if ( flight ) {
+			flight->WriteInitialJK2( msg );
+		}
+	} else {
+		WriteLimbMP( msg );
+	}
 	return true;
 }
 
@@ -861,7 +881,9 @@ void jkxMultiplayerPlayer::PresentLimbMP( ) {
 		return;
 	}
 	if ( gameLocal.isClient || gameLocal.isListenServer ) {
-		jkxSeveredLimb::DetachMP( *this, limbEvent.region, limbPoint, limbVelocity );
+		const jkx::limbFlight_t *resume =
+			initialLimb && jkx::LimbInitialVisibleJK2MP( initialFlight.expire, gameLocal.time ) ? &initialFlight : NULL;
+		jkxSeveredLimb::DetachMP( *this, limbEvent.region, limbPoint, limbVelocity, initialLimb, resume );
 	}
 	if ( d_predictionLog.GetBool( ) ) {
 		gameLocal.Printf( "JKX_LIMB slot=%d life=%d region=%d point=%s velocity=%s shown=%d\n", entityNumber,
@@ -876,7 +898,7 @@ void jkxMultiplayerPlayer::SeverLimbMP( jkx::hitLoc_t region, const idVec3 &poin
 		return;
 	}
 	if ( GetGameTitle( ) == jkx::GAME_JK2 ) {
-		jkxSeveredLimb::LaunchJK2MP( *this, region, point, direction, LimbSeedMP( ) );
+		serverLimb = jkxSeveredLimb::LaunchJK2MP( *this, region, point, direction, LimbSeedMP( ) );
 	}
 	limbPoint	 = point;
 	limbVelocity = direction;
@@ -1234,10 +1256,39 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 		}
 		return true;
 	}
+	if ( event == EVENT_INITIAL_LIMB_JK2 ) {
+		const int bits = msg.GetRemainingReadBits( );
+		if ( GetGameTitle( ) != jkx::GAME_JK2 || !jkx::LimbInitialSizeJK2MP( bits, jkx::limbFlight_t::initialBytes ) ) {
+			return true;
+		}
+		const int		  life	 = msg.ReadLong( );
+		const int		  region = msg.ReadByte( );
+		const bool		  active = bits > limbBodySize * 8;
+		jkx::limbFlight_t flight;
+		if ( active && !flight.ReadInitialJK2( msg, time ) ) {
+			return true;
+		}
+		// Validate before consuming this life. A reliable event can arrive
+		// before the snapshot that makes the victim dead on this client.
+		if ( limbEvent.Queue( predicted.life, life, region ) ) {
+			initialLimb			 = true;
+			initialFlight.expire = 0;
+			limbPoint.Zero( );
+			limbVelocity.Zero( );
+			if ( active ) {
+				initialFlight = flight;
+				limbPoint	  = flight.worldOrigin;
+				limbVelocity  = flight.worldVelocity;
+			}
+			PresentLimbMP( );
+		}
+		return true;
+	}
 	if ( event == EVENT_SEVER_LIMB ) {
 		if ( msg.GetRemainingReadBits( ) == limbMessageSize * 8 ) {
 			const int life = msg.ReadLong( );
 			if ( limbEvent.Queue( predicted.life, life, msg.ReadByte( ) ) ) {
+				initialLimb = false;
 				for ( int i = 0; i < 3; ++i ) {
 					limbPoint[ i ]	  = msg.ReadFloat( );
 					limbVelocity[ i ] = msg.ReadFloat( );

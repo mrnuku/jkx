@@ -31,9 +31,15 @@ public:
 	static void Detach( idActor &actor, const pose_t &pose, jkx::hitLoc_t location, const idVec3 &impact );
 	static void CheckForDismembermentMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &impact, int damage,
 										 const idVec3 *saberMotion );
-	static void LaunchJK2MP( idActor &actor, jkx::hitLoc_t region, const idVec3 &point, const idVec3 &velocity,
-							 int seed );
-	static void DetachMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &velocity );
+	static jkxSeveredLimb *LaunchJK2MP( idActor &actor, jkx::hitLoc_t region, const idVec3 &point,
+										const idVec3 &velocity, int seed );
+
+	const jkx::limbFlight_t &FlightJK2MP( ) const {
+		return flight;
+	}
+
+	static void DetachMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &velocity,
+						  bool initial = false, const jkx::limbFlight_t *resume = NULL );
 	static void Reattach( idActor &actor );
 	static void CopyBodyMP( idAnimatedEntity &corpse, jkx::hitLoc_t location );
 	static bool CanSever( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &travel,

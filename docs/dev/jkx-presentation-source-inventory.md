@@ -6560,3 +6560,7 @@ Both multiplayer players reach idPlayer::SpawnToPoint from jkxMultiplayerPlayer:
 ### Campaign loading title selection
 
 Both loading interfaces receive the same quoted campaign message from Session. Only declarations with `jkx_campaign_message` use the converter's locale keys. Ordinary arena names still use the Q4 language dictionary. See [W8 campaign loading messages](jkx-world-source-inventory.md#w8-campaign-loading-messages) for source and qualification.
+
+### W8 Outcast fragment baseline
+
+The client copies the server pose transform and spin for the remaining lifetime, preserving a settled axis. It still samples the dead actor for the local mesh pose. Post-respawn pieces require independent appearance data. See [scope and outstanding checks](jkx-world-source-inventory.md#w8-outcast-fragment-baseline).

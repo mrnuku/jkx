@@ -9,6 +9,11 @@ namespace jkx {
 // G2_MODEL_PART uses an axis-aligned sweep independent of the frozen
 // render pose. Its missile and object passes share one trajectory.
 struct limbFlight_t {
+	// Four clocks, two bytes of state, launch yaw and eight triples of full-precision floats.
+	static constexpr int initialBytes = 4 * 4 + 2 + 4 + 8 * 3 * 4;
+	void WriteInitialJK2( idBitMsg &msg ) const;
+	bool ReadInitialJK2( const idBitMsg &msg, int eventTime );
+
 	void LaunchJK2( const idVec3 &point, const idVec3 &velocity, float yaw, bool head, bool waist, idRandom &random,
 					int deadline );
 	void RunObjectJK2( idClip &clip );
@@ -30,6 +35,78 @@ struct limbFlight_t {
 	int		 launchTime		= 0;
 	bool	 settled		= false;
 };
+
+inline void limbFlight_t::WriteInitialJK2( idBitMsg &msg ) const {
+	msg.WriteLong( launchTime );
+	msg.WriteLong( trajectoryTime );
+	msg.WriteLong( nextStep );
+	msg.WriteLong( expire );
+	msg.WriteByte( bounces );
+	msg.WriteByte( settled );
+	msg.WriteFloat( launchAngles.yaw );
+	for ( int i = 0; i < 3; ++i ) {
+		msg.WriteFloat( worldOrigin[ i ] );
+		msg.WriteFloat( worldVelocity[ i ] );
+		msg.WriteFloat( trajectoryBase[ i ] );
+		msg.WriteFloat( lastPosition[ i ] );
+		msg.WriteFloat( spin[ i ] );
+		for ( int row = 0; row < 3; ++row ) {
+			msg.WriteFloat( worldAxis[ row ][ i ] );
+		}
+	}
+}
+
+inline bool limbFlight_t::ReadInitialJK2( const idBitMsg &msg, int eventTime ) {
+	if ( msg.IsReadOverflowed( ) || msg.GetRemainingReadBits( ) < initialBytes * 8 ) {
+		return false;
+	}
+	limbFlight_t state;
+	state.launchTime	 = msg.ReadLong( );
+	state.trajectoryTime = msg.ReadLong( );
+	state.nextStep		 = msg.ReadLong( );
+	state.expire		 = msg.ReadLong( );
+	state.bounces		 = msg.ReadByte( );
+	const int	resting	 = msg.ReadByte( );
+	const float yaw		 = msg.ReadFloat( );
+	if ( state.launchTime < 0 || state.trajectoryTime < state.launchTime || state.trajectoryTime > eventTime ||
+		 state.expire <= eventTime || state.expire - state.launchTime > 8000 ||
+		 state.nextStep <= state.trajectoryTime || state.nextStep - eventTime > LIMB_THINK_MSEC || state.bounces > 2 ||
+		 resting > 1 || !( idMath::Fabs( yaw ) <= 360.0f ) ) {
+		return false;
+	}
+	state.settled = resting != 0;
+	state.bounds  = idBounds( idVec3( -3, -3, -3 ), idVec3( 3, 3, 3 ) );
+	// LaunchJK2 fixes pitch and roll. A rebound restarts only translation,
+	// so resume spin from the original yaw and launch clock, not the last sweep.
+	state.launchAngles = idAngles( 0, yaw, 90 );
+	for ( int i = 0; i < 3; ++i ) {
+		state.worldOrigin[ i ]	  = msg.ReadFloat( );
+		state.worldVelocity[ i ]  = msg.ReadFloat( );
+		state.trajectoryBase[ i ] = msg.ReadFloat( );
+		state.lastPosition[ i ]	  = msg.ReadFloat( );
+		state.spin[ i ]			  = msg.ReadFloat( );
+		if ( !( idMath::Fabs( state.worldOrigin[ i ] ) <= MAX_WORLD_COORD &&
+				idMath::Fabs( state.worldVelocity[ i ] ) <= MAX_WORLD_SIZE &&
+				idMath::Fabs( state.trajectoryBase[ i ] ) <= MAX_WORLD_COORD &&
+				idMath::Fabs( state.lastPosition[ i ] ) <= MAX_WORLD_COORD &&
+				idMath::Fabs( state.spin[ i ] ) <= 300.0f ) ) {
+			return false;
+		}
+		for ( int row = 0; row < 3; ++row ) {
+			state.worldAxis[ row ][ i ] = msg.ReadFloat( );
+			if ( !( idMath::Fabs( state.worldAxis[ row ][ i ] ) <= 1.001f ) ) {
+				return false;
+			}
+		}
+	}
+	if ( msg.IsReadOverflowed( ) || ( state.settled && state.worldVelocity != vec3_origin ) ||
+		 !( state.worldAxis * state.worldAxis.Transpose( ) ).IsIdentity( 0.001f ) ||
+		 state.worldAxis.Determinant( ) < 0.0f ) {
+		return false;
+	}
+	*this = state;
+	return true;
+}
 
 inline void limbFlight_t::LaunchJK2( const idVec3 &point, const idVec3 &velocity, float yaw, bool head, bool waist,
 									 idRandom &random, int deadline ) {

@@ -8,7 +8,7 @@ public:
 	CLASS_PROTOTYPE( jkxClientLimb );
 	~jkxClientLimb( ) override;
 	bool Launch( idActor &actor, idRenderModel &model, int mask, jointHandle_t pivot, const idVec3 &point,
-				 const idVec3 &velocity, bool waist );
+				 const idVec3 &velocity, bool waist, const jkx::limbFlight_t *resume = NULL );
 	void Think( ) override;
 
 private:
