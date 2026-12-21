@@ -1273,9 +1273,9 @@ def check_lightning(args, authority):
         mounted = re.findall(r"JKX_DEPLOY_STUCK name=\S+_(\d+) role=2 ", authority)
         skipped = re.findall(r"JKX_LIGHTNING_OWNED slot=0 target=(\d+) time=(\d+) hp=(\d+)", authority)
         if (len(mounted) != 1 or "JKX_SHOCK" in authority or "JKX_LIGHTNING_OWNED" in owner
-                or skipped != [(mounted[0], str(t), "5") for t in ticks]):
+                or skipped != [(mounted[0], str(t), "1") for t in ticks]):
             raise RuntimeError(f"Lightning vs own detpack {mounted}, {skipped[:2]} ... {skipped[-2:]}")
-        print("Visible owned detpack excluded for", len(skipped), "ticks at 5 HP")
+        print("Visible owned detpack excluded for", len(skipped), "ticks at 1 HP")
     victims = [check_lightning_victim(authority, peers, caster, slot) for slot in range(caster)]
     if args.shock_respawn:
         if victims[0][1] > 0:

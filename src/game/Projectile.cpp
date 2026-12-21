@@ -2231,7 +2231,11 @@ void idProjectile::Explode( const trace_t *collision, const bool showExplodeFX, 
 	Hide();
 	FreeLightDef();
 
-	GetPhysics()->SetOrigin( GetPhysics()->GetOrigin() + 8.0f * normal );
+	// Arena DetPackBlow applies splash at the charge itself, including
+	// when attached to a moving surface.
+	if ( !gameLocal.isMultiplayer || spawnArgs.GetInt( "deploy" ) != 2 ) {
+		GetPhysics( )->SetOrigin( GetPhysics( )->GetOrigin( ) + 8.0f * normal );
+	}
 
 	fl.takedamage = false;
 	physicsObj.SetContents( 0 );

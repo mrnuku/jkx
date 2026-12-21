@@ -1529,6 +1529,13 @@ static_assert( jkx::DeploymentContact( true, false, false, false, true, false ) 
 static_assert( jkx::DeploymentContact( false, false, false, true, true, false ) == jkx::deploymentContact_t::REBOUND );
 static_assert( jkx::DeploymentContact( true, false, false, false, false, false ) == jkx::deploymentContact_t::REBOUND );
 static_assert( jkx::DeploymentContact( true, false, false, false, false, true ) == jkx::deploymentContact_t::EXPLODE );
+static_assert( jkx::DetPackMountDelayMP( 120, 0 ) == 30000 );
+static_assert( jkx::DetPackMountDelayMP( 120, 180 ) == 60 );
+static_assert( jkx::DetPackMountDelayMP( 120, 120 ) == 0 );
+static_assert( jkx::DetPackDamageDelayMP( 0 ) == 50 && jkx::DetPackDamageDelayMP( 50 ) == 100 );
+static_assert( jkx::DetPackRemoteDelayMP( 0 ) == 100 && jkx::DetPackRemoteDelayMP( 0.5f ) == 200 );
+static_assert( jkx::DetPackRemoteDelayMP( 0.999f ) == 299 );
+static_assert( jkx::DetPackContactMP( 0 ) && jkx::DetPackContactMP( 0.5f ) && !jkx::DetPackContactMP( 1 ) );
 static_assert( jkx::DetPackRebound( -20.0f, 1.0f, 5 ) == -10.0f );
 static_assert( jkx::DetPackRebound( 10.0f, -1.0f, 10 ) == 0.0f );
 
@@ -1874,6 +1881,9 @@ static_assert( jkx::MindTrickTargetJK3MP( 3, false, true, 0, 180 ) );
 #include "src/game/jkx/mp/Holdable.h"
 
 #include "src/game/jkx/mp/ObjectTrajectory.h"
+
+static_assert( !jkx::MineThinkDueMP( 30119, 120 + jkx::DetPackMountDelayMP( 120, 0 ) ) );
+static_assert( jkx::MineThinkDueMP( 30120, 120 + jkx::DetPackMountDelayMP( 120, 0 ) ) );
 
 static_assert( jkx::MineImpactMP( jkx::gameVariant_t::JK2MP, 512, 1, false, 1, 0 ) == 0 );
 static_assert( jkx::MineImpactMP( jkx::gameVariant_t::JK2MP, 500, 1, false, 1, 1 ) == 2 );
