@@ -4,6 +4,7 @@
 #include "WeaponDisruptor.h"
 #include "Weapon.h"
 #include "../mp/Player.h"
+#include "../sp/weapon/LastCharge.h"
 
 
 CLASS_DECLARATION( jkxWeapon, jkxWeaponDisruptor )
@@ -42,7 +43,8 @@ void jkxWeaponDisruptor::ProcessTrigger( bool altFire ) {
 			 !static_cast<jkxMultiplayerPlayer *>( owner )->ScopeLocked( ) ) {
 			return;
 		}
-		if ( AmmoAvailable( ) >= ( gameLocal.isMultiplayer ? 6 : 3 ) ) {
+		const int ammo = AmmoAvailable( );
+		if ( gameLocal.isMultiplayer ? ammo >= 6 : jkx::CanStartChargeSP( ammo ) ) {
 			weaponChargeTime = gameLocal.time;
 			StartSound( "snd_charge", SND_CHANNEL_WEAPON, 0, false, NULL );
 			if ( !jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {

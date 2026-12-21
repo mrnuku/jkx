@@ -1533,6 +1533,7 @@ static_assert( !jkx::RestartBodyShot( true, true, 400, 400 ) );
 static_assert( !jkx::RestartBodyShot( true, false, 400, 200 ) );
 static_assert( !jkx::RestartBodyShot( false, true, 400, 200 ) );
 #include "../../../src/game/jkx/sp/WeaponSelection.h"
+#include "LastChargeTest.inl"
 #include "../../../src/game/jkx/jk3sp/weapon/Combat.h"
 #include "src/game/jkx/jk3mp/Deployment.h"
 #include "src/game/jkx/mp/Deployment.h"
