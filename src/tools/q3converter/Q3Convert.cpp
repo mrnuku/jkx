@@ -18734,7 +18734,8 @@ static void ExportJK2AnatomicalStormtrooper( const char *base ) {
 static bool JK2AnatomicalGuardReady( ) {
 	const char *path = "def/stormtrooper_af_model.def";
 	idFileLocal file( fileSystem->OpenFileRead( path ) );
-	if ( static_cast<idFile *>( file ) == NULL || file->Length( ) <= 0 || file->Length( ) > 16384 ) {
+	// The full death set plus walking IK exceeds 16 KiB on a clean export.
+	if ( static_cast<idFile *>( file ) == NULL || file->Length( ) <= 0 || file->Length( ) > 64 * 1024 ) {
 		return false;
 	}
 	idList<char> bytes;
