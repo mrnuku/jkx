@@ -2376,3 +2376,11 @@ The Academy roll-getup branch was rebound to the same AdjustClientSpeed conditio
 The A2 Release combat-policy executable passed with GenericCommandTest, CampaignWeaponTriggerTest, ArenaChargeTest and ArenaTriggerTest. Fresh clangd diagnostics reported no errors in the changed translation units. The staged game DLL matches the linked module at SHA-256 `3DA17C8153B75902B928E8EB61AC0A195EB011274E24FB81429846B43D85486E`. Live verification remains scheduled for A9.
 
 Rechecked `player.channel-holds` for A2. SP scripted holds and arena roll ownership remain independent of trigger polling. JK3MP SaberAttackEvent excludes the individual airborne kick tags, and KickFlipContact accepts only Outcast wall flips. Neither supplies the missing Academy aerial kick contact and recovery. Keep that outcome partial and verify an accepted airborne kick against a target before granting credit.
+
+### A3 Academy rocket interception
+
+Academy MP d71d53e8 g_weapon.c WP_FireRocket arms both launcher rounds at ten health. RocketDie disables its own callback and shot contents before G_ExplodeMissile. OpenJK retains that ordering. JK2MP 85f5846 and both campaign paths lack this shoot-down rule.
+
+[ArmRocketJK3MP](../../src/game/jkx/weapon/WeaponRocket.cpp "jkx::ArmRocketJK3MP") selects the generated rocket_projectile and rocket_guided definitions. The existing guided death callback releases its target. [Killed](../../src/game/Projectile.cpp "idProjectile::Killed") delegates to Explode with no direct victim. No impact plane exists, so interception keeps the missile origin for splash. Contents and damageability clear before radial damage, with credit retained by the launcher. Q4 owns cleanup and networking. Vehicle-specific health remains separate.
+
+RocketInterceptTest covers variant and projectile admission. Release compilation and fresh diagnostics passed. At A9 intercept guided and unguided rounds just below and at ten damage, verify one explosion and launcher attribution, then repeat against Outcast as a negative control.

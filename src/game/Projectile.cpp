@@ -17,6 +17,7 @@
 #include "jkx/mp/DamageContact.h"
 #include "jkx/combat/Accuracy.inl"
 #include "jkx/weapon/WeaponSaber.h"
+#include "jkx/weapon/RocketIntercept.h"
 #include "spawner.h"
 
 // Render Raven-style axial bolt layers on the native projectile trajectory.
@@ -573,6 +574,8 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
  	if ( !spawnArgs.GetBool( "no_contents", "1" ) ) {
  		contents |= CONTENTS_PROJECTILE;
  	}
+
+	jkx::ArmRocketJK3MP( *this, contents );
 
 	// don't do tracers on client, we don't know origin and direction
 	if ( spawnArgs.GetBool( "tracers" ) && gameLocal.random.RandomFloat() > 0.5f ) {
@@ -2233,7 +2236,9 @@ void idProjectile::Explode( const trace_t *collision, const bool showExplodeFX, 
 
 	// Arena DetPackBlow applies splash at the charge itself, including
 	// when attached to a moving surface.
-	if ( !gameLocal.isMultiplayer || spawnArgs.GetInt( "deploy" ) != 2 ) {
+	// RocketDie detonates in flight. There is no impact plane to clear.
+	const bool intercepted = !collision && spawnArgs.GetBool( "interceptable_rocket" );
+	if ( !gameLocal.isMultiplayer || ( spawnArgs.GetInt( "deploy" ) != 2 && !intercepted ) ) {
 		GetPhysics( )->SetOrigin( GetPhysics( )->GetOrigin( ) + 8.0f * normal );
 	}
 
