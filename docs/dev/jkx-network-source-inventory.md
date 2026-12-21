@@ -258,6 +258,8 @@ network.academy-owner.mp.1 covers the human definition and life reset. Roster bo
 
 network.command-replay.mp.1 follows [the native replay loop](../../src/framework/async/AsyncClient.cpp#L3326) into Game_network. OpenJK adds pmove_float to the Academy setup. Q4 owns its simulation clock and physics. The historical FFA evidence does not establish matching trigger or recoil decisions.
 
+The A1 [local pickup path](jkx-weapon-source-inventory.md#a1-local-arena-pickup-prediction) supersedes the earlier server-only item finding for eligible arena items. Native player snapshots restore weapon bits before replay. Both variants reapply a speculative weapon at most once per snapshot and track the cosmetic cue independently. The item receipt may arrive before the item snapshot. Matching local feedback is suppressed without consuming another player's event. The overall trigger and recoil outcomes remain partial.
+
 ### Network vehicle-replay
 
 **JK3MP** CG_Piloting requires a nonzero vehicle number and a current owner equal to the predicted client. CG_PredictPlayerState runs a separate vehicle move outside intermission, restricts input during talk and attaches passengers separately. OpenJK retains the owner check. JKX has no replicated pilot state or second movement replay. After MP seating exists, switch pilot and passenger between snapshots and check that only the owner steers.

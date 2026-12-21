@@ -1068,7 +1068,7 @@ idItem::Pickup
 bool idItem::Pickup( idPlayer *player ) {
 	// Touch_Item rejects both hidden entities and visible placeholders.
 	// A second player's queued contact can outlive the trigger contents.
-	if ( gameLocal.isMultiplayer && ( pickedUp || IsHidden( ) ) &&
+	if ( gameLocal.isServer && ( pickedUp || IsHidden( ) ) &&
 		 ( spawnArgs.FindKey( "arena_item" ) || spawnArgs.FindKey( "tossSlot" ) ) ) {
 		return false;
 	}
@@ -1094,8 +1094,13 @@ bool idItem::Pickup( idPlayer *player ) {
 		}
 	}
 
-	// only predict noacquire on client
 	if ( gameLocal.isClient ) {
+		if ( player && player->entityNumber == gameLocal.localClientNum &&
+			 player->IsType( jkxMultiplayerPlayer::Type ) &&
+			 ( spawnArgs.FindKey( "arena_item" ) || spawnArgs.FindKey( "tossSlot" ) ) &&
+			 static_cast<jkxMultiplayerPlayer *>( player )->PredictPickupMP( *this ) ) {
+			Event_Pickup( player->entityNumber );
+		}
 		return false;
 	}
 
@@ -1447,6 +1452,13 @@ bool idItem::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 	switch( event ) {
 		case EVENT_PICKUP: {
 			int clientNum = msg.ReadByte();
+			if ( clientNum == gameLocal.localClientNum && clientNum >= 0 && clientNum < MAX_CLIENTS ) {
+				const idEntity *player = gameLocal.entities[ clientNum ];
+				if ( player && player->IsType( jkxMultiplayerPlayer::Type ) &&
+					 static_cast<const jkxMultiplayerPlayer *>( player )->PresentedPickupMP( *this ) ) {
+					return true;
+				}
+			}
 			if( clientNum >= 0 && clientNum < MAX_CLIENTS ) {
 				Event_Pickup( clientNum );
 			}
