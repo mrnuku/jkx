@@ -43,4 +43,6 @@ public:
 	static bool GuideRocket( idProjectile &projectile, idEntity *target, int lockMsec );
 	static void ShotShaderParms( idEntity &model, float diversity );
 	static bool FireStunBaton( idActor &owner, const idVec3 &origin, const idVec3 &direction );
+	static idEntity *TraceMeleeJK3MP( idPlayer &owner, trace_t &trace );
+	static void ConcussionImpactJK3MP( idEntity &owner, idEntity &victim, const idVec3 &direction );
 };

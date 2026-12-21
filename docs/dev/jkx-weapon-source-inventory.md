@@ -2156,3 +2156,13 @@ Both Classic selectors and campaign datapads now evaluate CG_WeaponCheck using t
 WX04 now evaluates selected ammo in local campaign Think. Each distinct entry into low or empty requests the title’s global noammo shader. DrawHUD checks the equipped weapon, health, Classic mode and cg_drawAmmoWarning for the localized empty message. The SDK unlimited sentinel suppresses depletion. The native movement-media export supplies the original warning sound and missing unavailable icons. Campaign and arena interfaces use the same weapon image decision without inheriting campaign warnings. No protocol or save changes.
 
 JK2CombatPolicyTest compiles checks for equality, cheaper alternate fire, a free trigger, unlimited reserves, both threshold ranges, silent recovery, empty-to-low sound and the display gate. Live warning and selector verification remains pending.
+
+### A0 Academy arena arsenal
+
+Academy MP now uses slot 0 for the free blaster pistol, 12 for melee, 13 for the old Bryar, 14 for concussion and 15 for the baton. The normal spawn mask stays at 5. The full inventory fixture uses all 16 bits. Native reload and cycling retain impulses 13–15. Extended reliable selection uses 64–66 with server-side validation. Check weapon 13 and weaponclean 15 for concussion, weapon 14 and weaponclean 16 for old Bryar, and cycling for baton. Repeat with empty reserves, switch rejection and a planted detpack. Outcast retains its existing slots.
+
+The converter admits Academy pickups independently of SP. Check authored concussion pickup on FFA1 when available. FFA2, CTF1 and Duel8 have no such pickup. Death drops and Siege supply use the selected identity. Bot tactical preferences for added slots remain open.
+
+WP_FireConcussion and WP_FireConcussionAlt dispatch through the existing trigger. Primary uses the MP projectile and alternate uses native hitscan with living-player impulse. Verify push at the distance clamp, friendly fire and knockdown. Private duels, non-player exceptions and movement lock timing remain partial. WP_FireStunBaton uses the melee trace with 20 damage and 700 ms player shock. Vehicle and NPC exceptions still need review. The previous pistol observations predate the two distinct pistol slots. Recheck both with two clients.
+
+Release compilation and policy fixture compilation passed. Runtime and deterministic execution remain queued for batched qualification.

@@ -12720,6 +12720,7 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 		const char *model;
 		int			respawn;
 		const char *flag = NULL;
+		bool		academyOnly = false;
 	};
 
 	static const pickup_t pickups[] = { { "item_medpak_instant", "models/map_objects/mp/medpac.md3", 30 },
@@ -12730,6 +12731,13 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 										{ "item_seeker", "models/items/remote.md3", 60 },
 										{ "item_shield", "models/map_objects/mp/shield.md3", 60 },
 										{ "item_sentry_gun", "psgun", 60 },
+										// Academy's old Bryar retains the original item classname.
+										// Both melee pickups use the baton world model in bg_itemlist.
+										{ "weapon_blaster_pistol", "academy_pistol_model", 5, NULL, true },
+										{ "weapon_bryar_pistol", "bryar_world_model", 5, NULL, true },
+										{ "weapon_concussion_rifle", "academy_concussion_model", 5, NULL, true },
+										{ "weapon_stun_baton", "baton_world_model", 5, NULL, true },
+										{ "weapon_melee", "baton_world_model", 5, NULL, true },
 										{ "weapon_blaster", "e11_world_model", 5 },
 										{ "weapon_disruptor", "disruptor_world_model", 5 },
 										{ "weapon_demp2", "demp2_world_model", 5 },
@@ -12777,7 +12785,7 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 			}
 		}
 		for ( const pickup_t &item : pickups ) {
-			if ( ( item.flag && !outputNamespace.academy ) ||
+			if ( ( ( item.flag || item.academyOnly ) && !outputNamespace.academy ) ||
 				 ( flagClass ? idStr::Icmp( flagClass, item.name ) != 0 : !entities.Equal( *type, item.name ) ) ) {
 				continue;
 			}

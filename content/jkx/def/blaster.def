@@ -49,6 +49,8 @@ entityDef weapon_concussion_rifle {
 	"def_projectile" "concussion_projectile"
 	"def_altprojectile" ""
 	"def_althitscan" "concussion_alt_hitscan"
+	"def_projectile_arena" "concussion_arena_projectile"
+	"def_althitscan_arena" "concussion_arena_alt_hitscan"
 	"snd_fire" "sound/jk3/academy_concussion_fire.wav"
 	"snd_alt_fire" "sound/jk3/academy_concussion_alt_fire.wav"
 	"snd_raise" "sound/jk3/academy_concussion_select.wav"
@@ -95,6 +97,23 @@ entityDef concussion_splash {
 	"noDifficultyScale" "1"
 }
 
+entityDef concussion_arena_projectile {
+	"inherit" "concussion_projectile"
+	"def_damage" "concussion_arena_damage"
+	"def_splash_damage" "concussion_arena_splash"
+}
+
+entityDef concussion_arena_damage {
+	"inherit" "concussion_damage"
+	"damage" "75"
+}
+
+entityDef concussion_arena_splash {
+	"inherit" "concussion_splash"
+	"damage" "40"
+	"radius" "200"
+}
+
 entityDef concussion_alt_hitscan {
 	"inherit" "disruptor_hitscan"
 	"def_damage" "concussion_alt_damage"
@@ -102,6 +121,18 @@ entityDef concussion_alt_hitscan {
 	"penetrate_max_hits" "3"
 	"segmented_trace" "1"
 	"trace_size" "1"
+}
+
+entityDef concussion_arena_alt_hitscan {
+	"inherit" "concussion_alt_hitscan"
+	"def_damage" "concussion_arena_alt_damage"
+}
+
+entityDef concussion_arena_alt_damage {
+	"damage" "25"
+	"noHitLoc" "1"
+	"noKnockback" "1"
+	"noDifficultyScale" "1"
 }
 
 entityDef concussion_alt_damage {

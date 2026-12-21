@@ -7,7 +7,6 @@
 #include "../sp/WeaponData.h"
 #include "../sp/WeaponSelection.h"
 #include "../vehicle/Mount.h"
-#include "DeployedCharge.h"
 #include "../mp/Player.h"
 #include "../mp/DamageContact.h"
 #include "../mp/Pickup.h"
@@ -504,7 +503,67 @@ void jkxWeaponFire::PrepareHitscan( idDict &attack, jkx::weapon_t weapon, bool a
 	attack.SetBool( "hide_killed", full );
 }
 
+void jkxWeaponFire::ConcussionImpactJK3MP( idEntity &owner, idEntity &victim, const idVec3 &direction ) {
+	if ( gameLocal.isClient || &owner == &victim || victim.health <= 0 || victim.fl.noknockback ||
+		 !victim.IsType( jkxMultiplayerPlayer::Type ) ) {
+		return;
+	}
+	jkxMultiplayerPlayer &target = static_cast<jkxMultiplayerPlayer &>( victim );
+	if ( target.IsInVehicle( ) || target.OperatingGun( ) || target.BotState( ).hand == jkx::handExtend_t::Knockdown ) {
+		return;
+	}
+	// WP_FireConcussionAlt applies its own push to a surviving player
+	// after G_Damage, even when friendly fire rejected the damage.
+	const float distance = ( target.GetPhysics( )->GetOrigin( ) - owner.GetPhysics( )->GetOrigin( ) ).Length( );
+	const float strength = jkx::ConcussionPushJK3MP( distance );
+	if ( strength > 200.0f ) {
+		target.KnockDown( );
+	}
+	target.RememberPusher( &owner );
+	idVec3 velocity = target.GetPhysics( )->GetLinearVelocity( ) + direction * strength;
+	velocity.z		= strength;
+	target.GetPhysics( )->SetLinearVelocity( velocity );
+}
+
+idEntity *jkxWeaponFire::TraceMeleeJK3MP( idPlayer &owner, trace_t &trace ) {
+	const idMat3 axis	= owner.viewAngles.ToMat3( );
+	const idVec3 muzzle = owner.GetEyePosition( ) - idVec3( 0, 0, 6 ) + 20.0f * axis[ 0 ] - 4.0f * axis[ 1 ];
+	// The initial fist or baton hull can already overlap a touching opponent.
+	// Q4 tests contents on a stationary trace and crossings on a sweep.
+	const idBounds bounds = idBounds( vec3_origin ).Expand( 6.0f );
+	gameLocal.TraceBounds( &owner, trace, muzzle, muzzle, bounds, MASK_SHOT_BOUNDINGBOX, &owner );
+	if ( trace.fraction == 1.0f ) {
+		gameLocal.TraceBounds( &owner, trace, muzzle, muzzle + 8.0f * axis[ 0 ], bounds, MASK_SHOT_BOUNDINGBOX,
+							   &owner );
+	}
+	return trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
+}
+
+static bool FireStunBatonJK3MP( idPlayer &owner, const idVec3 &direction ) {
+	trace_t	  trace;
+	idEntity *hit = jkxWeaponFire::TraceMeleeJK3MP( owner, trace );
+	if ( !hit || !hit->fl.takedamage || hit == gameLocal.world ) {
+		return false;
+	}
+	gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, "effects/jk2/baton_impact", false ), trace.endpos,
+						  trace.c.normal.ToMat3( ) );
+	const char *sound = owner.spawnArgs.GetString( va( "snd_kick%d", 1 + gameLocal.random.RandomInt( 4 ) ) );
+	if ( *sound ) {
+		hit->StartSoundShader( declManager->FindSound( sound, false ), SND_CHANNEL_WEAPON, 0, true, NULL );
+	}
+	// Preserve the stun baton damage identity for half absorption and no knockback.
+	jkx::DamageAtContactMP( *hit, &owner, &owner, direction, "damage_stun_baton", 20.0f / 22.0f, INVALID_JOINT,
+							trace.endpos );
+	if ( hit->IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( hit )->BatonShockJK3MP( );
+	}
+	return true;
+}
+
 bool jkxWeaponFire::FireStunBaton( idActor &owner, const idVec3 &origin, const idVec3 &direction ) {
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && owner.IsType( idPlayer::Type ) ) {
+		return !gameLocal.isClient && FireStunBatonJK3MP( static_cast<idPlayer &>( owner ), direction );
+	}
 	// Outcast WP_TraceSetStart and WP_FireStunBaton use the same five-unit hull.
 	const idBounds hull	  = idBounds( vec3_origin ).Expand( 5.0f );
 	idVec3		   center = owner.GetPhysics( )->GetOrigin( );
@@ -667,22 +726,15 @@ static bool SelectReplacement( idPlayer &player, int index ) {
 	if ( slot < 0 ) {
 		return false;
 	}
-	const arsenalPickupPolicy_t *reserve = ArsenalPickupPolicy( slot );
 	if ( gameLocal.isMultiplayer ) {
-		const jkx::weapon_t weapon = static_cast<jkx::weapon_t>( index );
-		const bool			academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-		const int			cost	= jkx::MinimumAmmo( weapon, academy );
-		const bool			custom = reserve && !idStr::Icmp( name, reserve->weapon ) && reserve->ammoKey[ 0 ];
-		const bool			available =
-			( academy && cost == 0 ) ||
-			( custom ? player.spawnArgs.GetInt( reserve->ammoKey ) >= cost
-					 : player.inventory.HasAmmo( player.inventory.AmmoIndexForWeaponClass( name ), cost ) != 0 );
-		if ( !available && !jkxDeployedCharge::HasDetPacks( &player, name ) ) {
+		if ( !player.IsType( jkxMultiplayerPlayer::Type ) ||
+			 !static_cast<jkxMultiplayerPlayer &>( player ).CanSelectArenaWeapon( slot ) ) {
 			return false;
 		}
 		player.SelectWeapon( slot, false );
 		return true;
 	}
+	const arsenalPickupPolicy_t *reserve = ArsenalPickupPolicy( slot );
 	if ( !player.inventory.HasAmmo( name ) ) {
 		return false;
 	}
@@ -700,20 +752,17 @@ static bool SelectReplacement( idPlayer &player, int index ) {
 
 void jkxWeaponFire::OutOfAmmoChange( idPlayer &player, jkx::weapon_t empty ) {
 	if ( gameLocal.isMultiplayer ) {
-		for ( int index = int( jkx::weapon_t::WP_DET_PACK ); index >= int( jkx::weapon_t::WP_SABER ); --index ) {
-			const jkx::weapon_t candidate = static_cast<jkx::weapon_t>( index );
+		const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+		for ( int ordinal = academy ? 16 : 13; ordinal > 0; --ordinal ) {
+			const jkx::weapon_t candidate = jkx::AutoSwitchWeaponMP( academy, ordinal );
 			if ( !jkx::AutoSwitchCandidate( candidate, empty, cg_autoswitch.GetInteger( ) == 1 ) ) {
 				continue;
 			}
-			if ( SelectReplacement( player, index ) ) {
-				return;
+			if ( SelectReplacement( player, int( candidate ) ) ) {
+				break;
 			}
 		}
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && empty != jkx::weapon_t::WP_MELEE &&
-			 SelectReplacement( player, int( jkx::weapon_t::WP_MELEE ) ) ) {
-			return;
-		}
-		SelectReplacement( player, int( jkx::weapon_t::WP_STUN_BATON ) );
+		player.StopSound( SND_CHANNEL_WEAPON, false );
 		return;
 	}
 	// Both SP games search retail numbers 9..1. Number 2 means the new pistol in Academy.

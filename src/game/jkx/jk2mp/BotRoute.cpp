@@ -167,8 +167,9 @@ bool BotHasAssociated( jkxMultiplayerPlayer &player, const waypoint_t &wp ) {
 	if ( kind == "item_sentry_gun" ) {
 		return player.BotState( ).sentry;
 	}
-	const int slot = player.ArenaItemSlot( kind );
-	if ( !slot ) {
+	const bool academy = player.GetGameTitle( ) == jkx::GAME_JK3;
+	const int  slot	   = player.ArenaItemSlot( kind, academy );
+	if ( slot < 0 || ( !slot && !academy ) ) {
 		return true;
 	}
 	if ( kind[ 0 ] == 'w' ) {

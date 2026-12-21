@@ -1,6 +1,7 @@
 #include "../mp/Player.h"
 
 #include "../mp/DamageContact.h"
+#include "../weapon/WeaponFire.h"
 
 // PM_Weapon and WP_FireMelee. Ordinary punches use the weaponData interval
 // on either trigger. The optional debugMelee kick and grapple are separate.
@@ -48,21 +49,12 @@ void jkxWeaponMelee::FireMeleeJK3MP( bool alternate ) {
 	if ( gameLocal.isClient ) {
 		return;
 	}
-	const idMat3 axis	= owner->viewAngles.ToMat3( );
-	const idVec3 muzzle = owner->GetEyePosition( ) - idVec3( 0, 0, 6 ) + 20.0f * axis[ 0 ] - 4.0f * axis[ 1 ];
-	// The initial punch hull can already overlap a touching opponent.
-	// Q4 tests contents on a stationary trace and crossings on a sweep.
-	const idBounds bounds = idBounds( vec3_origin ).Expand( 6.0f );
 	trace_t		   trace;
-	gameLocal.TraceBounds( owner, trace, muzzle, muzzle, bounds, MASK_SHOT_BOUNDINGBOX, owner );
-	if ( trace.fraction == 1.0f ) {
-		gameLocal.TraceBounds( owner, trace, muzzle, muzzle + 8.0f * axis[ 0 ], bounds, MASK_SHOT_BOUNDINGBOX, owner );
-	}
-	idEntity *hit = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
+	idEntity *hit = jkxWeaponFire::TraceMeleeJK3MP( *owner, trace );
 	if ( hit && hit->fl.takedamage ) {
 		// Raven WP_FireMelee rewards the second right hook. The swing, rather than
 		// the trigger button, selects the higher damage.
-		jkx::DamageAtContactMP( *hit, owner, owner, axis[ 0 ], "damage_arena_punch", punch == 2 ? 12.0f : 10.0f,
+		jkx::DamageAtContactMP( *hit, owner, owner, owner->viewAngles.ToForward( ), "damage_arena_punch", punch == 2 ? 12.0f : 10.0f,
 								INVALID_JOINT, trace.endpos );
 	}
 }

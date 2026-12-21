@@ -6,6 +6,18 @@ namespace jkx {
 // The arena inventory keeps the sidearm at native slot zero. Raven's
 // WP_NONE is a distinct, unselectable identity in both CG_WeaponSelectable paths.
 constexpr weapon_t ArenaWeapon( int slot, bool academy ) {
+	if ( academy ) {
+		switch ( slot ) {
+			case 0:
+				return weapon_t::WP_BLASTER_PISTOL;
+			case 13:
+				return weapon_t::WP_BRYAR_PISTOL;
+			case 14:
+				return weapon_t::WP_CONCUSSION;
+			case 15:
+				return weapon_t::WP_STUN_BATON;
+		}
+	}
 	constexpr weapon_t weapons[] = { weapon_t::WP_BRYAR_PISTOL, weapon_t::WP_BLASTER,	weapon_t::WP_SABER,
 									 weapon_t::WP_DISRUPTOR,	weapon_t::WP_BOWCASTER, weapon_t::WP_REPEATER,
 									 weapon_t::WP_DEMP2,		weapon_t::WP_FLECHETTE, weapon_t::WP_ROCKET_LAUNCHER,
@@ -18,12 +30,15 @@ constexpr weapon_t ArenaWeapon( int slot, bool academy ) {
 
 // CG_NextWeapon_f / CG_PrevWeapon_f follow weapon ordinals, not native
 // impulse numbers. Academy inserts the concussion rifle before rockets and
-// old Bryar after detpacks. Neither has a selectable arena binding yet.
-constexpr int ArenaCycleStep( int selected, bool next ) {
-	constexpr int order[] = { 12, 2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
-	for ( int i = 0; i < 13; ++i ) {
+// old Bryar after detpacks.
+constexpr int ArenaCycleStep( int selected, bool next, bool academy = false ) {
+	constexpr int outcast[]		= { 12, 2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
+	constexpr int jediAcademy[] = { 15, 12, 2, 0, 1, 3, 4, 5, 6, 7, 14, 8, 9, 10, 11, 13 };
+	const int	 *order			= academy ? jediAcademy : outcast;
+	const int	  count			= academy ? 16 : 13;
+	for ( int i = 0; i < count; ++i ) {
 		if ( order[ i ] == selected ) {
-			return order[ ( i + ( next ? 1 : 12 ) ) % 13 ];
+			return order[ ( i + ( next ? 1 : count - 1 ) ) % count ];
 		}
 	}
 	return -1;
@@ -51,6 +66,9 @@ constexpr int ArenaSelection( bool academy, bool clean, int number, bool saberOw
 	// wraps it into the explosive group instead of selecting the gun.
 	if ( !academy && number == 13 ) {
 		return 9;
+	}
+	if ( academy && ( number == 13 || number == 14 ) ) {
+		return number == 13 ? 14 : 13;
 	}
 	return number <= 12 ? number - 1 : -1;
 }
@@ -94,7 +112,14 @@ constexpr fireRule_t FireRule( weapon_t weapon, bool altFire, bool academy = fal
 			// rapid placement. Remote detonation still costs no ammunition.
 			return altFire ? fireRule_t{ 0, 400 } : fireRule_t{ 1, academy && siege ? 1600 : 800 };
 		case weapon_t::WP_BRYAR_PISTOL:
-			return academy ? fireRule_t{ 0, pistolIntervalJK3MP } : fireRule_t{ 2, 400 };
+			return { 2, 400 };
+		case weapon_t::WP_BLASTER_PISTOL:
+			return academy ? fireRule_t{ 0, pistolIntervalJK3MP } : fireRule_t{ };
+		case weapon_t::WP_CONCUSSION:
+			return academy ? ( altFire ? fireRule_t{ 50, 1200 } : fireRule_t{ 40, 800 } ) : fireRule_t{ };
+		case weapon_t::WP_STUN_BATON:
+		case weapon_t::WP_MELEE:
+			return academy ? fireRule_t{ 0, 400 } : fireRule_t{ };
 		case weapon_t::WP_BOWCASTER:
 			return altFire ? fireRule_t{ 5, 750 } : fireRule_t{ };
 		case weapon_t::WP_DEMP2:
@@ -106,10 +131,10 @@ constexpr fireRule_t FireRule( weapon_t weapon, bool altFire, bool academy = fal
 	}
 }
 
-// CG_OutOfAmmoChange iterates down from the det pack and skips all
-// four explosives when the player requests safe switching.
+// CG_OutOfAmmoChange skips just these four explosives when the player
+// requests safe switching. Academy can still pick the concussion rifle.
 constexpr bool AutoSwitchCandidate( weapon_t weapon, weapon_t empty, bool safe ) {
-	return weapon != empty && ( !safe || weapon < weapon_t::WP_ROCKET_LAUNCHER );
+	return weapon != empty && ( !safe || weapon < weapon_t::WP_ROCKET_LAUNCHER || weapon > weapon_t::WP_DET_PACK );
 }
 
 // PmoveSingle filters movement before speed, scope toggles and PM_Weapon.
@@ -171,10 +196,10 @@ struct chargeRule_t {
 	}
 };
 
-constexpr chargeRule_t ChargeRule( weapon_t weapon, bool academy = false ) {
+constexpr chargeRule_t ChargeRule( weapon_t weapon, bool = false ) {
 	switch ( weapon ) {
 		case weapon_t::WP_BRYAR_PISTOL:
-			return academy ? chargeRule_t{ } : chargeRule_t{ 2, 400, 200, 1, 1500, true };
+			return { 2, 400, 200, 1, 1500, true };
 		case weapon_t::WP_BOWCASTER:
 			return { 5, 1000, 400, 5, 1700, true };
 		case weapon_t::WP_DEMP2:

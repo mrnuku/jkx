@@ -143,16 +143,20 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 		PlayCycle( ANIMCHANNEL_ALL, "idle", 0 );
 		shotAnimating = false;
 	}
-	const bool freeShot = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const bool			academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const jkx::weapon_t pistol	= jkxWeaponFire::Equipped( *owner );
+	// Academy's starting pistol is free. WP_BRYAR_OLD shares the blaster
+	// reserve and uses the same charged release rules as Outcast.
+	const bool freeShot = academy && pistol == jkx::weapon_t::WP_BLASTER_PISTOL;
 	const int  ammo		= freeShot ? -1 : AmmoAvailable( );
-	const bool mp	= gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP;
-	const bool empty = mp ? ( !gameLocal.isClient || owner->IsLocalClient( ) ) &&
-								!jkx::WeaponSelectable( jkx::weapon_t::WP_BRYAR_PISTOL, ammo, false )
-						  : ammo == 0 && ( altFire || wsfl.attack || weaponChargeTime >= 0 );
+	const bool mp		= academy || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP;
+	const bool empty	= mp ? ( !gameLocal.isClient || owner->IsLocalClient( ) ) &&
+								   !jkx::WeaponSelectable( pistol, ammo, false, academy )
+							 : ammo == 0 && ( altFire || wsfl.attack || weaponChargeTime >= 0 );
 	if ( empty && gameLocal.time >= nextAttackTime ) {
 		CancelCharge( );
 		nextAttackTime = gameLocal.time + 500;
-		jkxWeaponFire::OutOfAmmoChange( *owner, jkxWeaponFire::Equipped( *owner ) );
+		jkxWeaponFire::OutOfAmmoChange( *owner, pistol );
 		return SRESULT_WAIT;
 	}
 	if ( altFire ) {
@@ -168,7 +172,7 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 		constexpr int chargeStep = 200;
 		constexpr int maxCharge	 = 5;
 		const int	  held		 = gameLocal.time - weaponChargeTime;
-		const int	  level = jkxWeaponFire::Profile( *owner, jkxWeaponFire::Equipped( *owner ), true, held ).charge;
+		const int	  level		 = jkxWeaponFire::Profile( *owner, pistol, true, held ).charge;
 		CancelCharge( );
 		if ( ammo != 0 ) {
 			const int	availableCharge = mp || ammo < 0 ? maxCharge : Min( ammo, maxCharge );

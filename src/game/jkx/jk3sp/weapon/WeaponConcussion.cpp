@@ -6,19 +6,26 @@ CLASS_DECLARATION( jkxWeapon, jkxWeaponConcussion )
 END_CLASS
 
 void jkxWeaponConcussion::ProcessTrigger( bool altFire ) {
-	if ( jkx::GameVariant( owner->GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3SP ) {
+	const jkx::gameVariant_t variant = jkx::GameVariant( owner->GetGameTitle( ), gameLocal.isMultiplayer );
+	const bool				 arena	 = variant == jkx::gameVariant_t::JK3MP;
+	if ( !arena && variant != jkx::gameVariant_t::JK3SP ) {
 		return;
 	}
 	const int previous = nextAttackTime;
 	jkxWeapon::ProcessTrigger( altFire );
-	if ( nextAttackTime == previous ) {
+	if ( nextAttackTime == previous ||
+		 ( arena && ( !altFire || ( gameLocal.isClient && !owner->IsLocalClient( ) ) ) ) ) {
 		return;
 	}
 	idPhysics_Player *physics = static_cast<idPhysics_Player *>( owner->GetPlayerPhysics( ) );
 	if ( altFire ) {
 		physics->SetLinearVelocity( physics->GetLinearVelocity( ) - owner->viewAngles.ToForward( ) * 200.0f );
 	}
-	physics->SetKnockBack( altFire ? ( owner->IsCrouching( ) ? 100 : 250 ) : 300, true );
+	// Academy MP comments out the primary hold and the alternate
+	// PMF_TIME_KNOCKBACK flag. Only the alternate kick changes velocity.
+	if ( !arena ) {
+		physics->SetKnockBack( altFire ? ( owner->IsCrouching( ) ? 100 : 250 ) : 300, true );
+	}
 	if ( g_debugWeapon.GetBool( ) ) {
 		gameLocal.Printf( "CONCUSSION alt=%d ammo=%d delay=%d\n", int( altFire ), AmmoAvailable( ),
 						  nextAttackTime - gameLocal.time );

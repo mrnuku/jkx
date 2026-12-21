@@ -111,7 +111,10 @@ constexpr bool CheckSiegeWeapons( ) {
 		   mixed.blaster == 600 && mixed.metalBolts == 600 && mixed.detpack == 20 && mixed.doubleAmmo &&
 		   !mixed.powercell && !mixed.rockets && demo.slot == 10 && demo.powercell == 600 && demo.thermal == 20 &&
 		   demo.tripmine == 20 && demo.rockets == 10 && !demo.detpack &&
-		   jkx::SiegeWeapons( 1 << 15, false, false ).unsupported == ( 1 << 15 );
+		   jkx::SiegeWeapons( 1 << 15, false, false ).metalBolts == 300 &&
+		   jkx::SiegeWeapons( 1 << 16, true, false ).blaster == 600 &&
+		   jkx::SiegeWeapons( 1 << 17, false, false ).unsupported == ( 1 << 17 ) &&
+		   jkx::SiegeWeapons( ( 1 << 1 ) | ( 1 << 15 ) | ( 1 << 16 ), false, false ).mask == 0xf000;
 }
 
 static_assert( CheckSiegeWeapons( ) );
@@ -1982,7 +1985,7 @@ static_assert( jkx::MedPackHeal( true, 1, 200, true ) == 25 );
 
 static_assert( jkx::ShotCost( jkx::weapon_t::WP_REPEATER, true, true ) == 15 );
 static_assert( jkx::ShotCost( jkx::weapon_t::WP_REPEATER, true ) == 8 );
-static_assert( jkx::WeaponSelectable( jkx::weapon_t::WP_BRYAR_PISTOL, 0, false, true ) );
+static_assert( jkx::WeaponSelectable( jkx::weapon_t::WP_BLASTER_PISTOL, 0, false, true ) );
 static_assert( !jkx::WeaponSelectable( jkx::weapon_t::WP_BRYAR_PISTOL, 0, false ) );
 static_assert( !jkx::WeaponSelectable( jkx::weapon_t::WP_DET_PACK, 0, false, true ) );
 static_assert( jkx::WeaponSelectable( jkx::weapon_t::WP_DET_PACK, 0, true, true ) );
@@ -1996,17 +1999,62 @@ static_assert( jkx::ArenaSelection( true, true, 2, true ) == 12 );
 static_assert( jkx::ArenaSelection( true, true, 3, false ) == 2 );
 static_assert( jkx::ArenaSelection( true, true, 4, true ) == 0 );
 static_assert( jkx::ArenaSelection( false, true, 4, true ) == -1 );
-static_assert( jkx::ArenaSelection( true, true, 15, true ) == -1 );
+static_assert( jkx::ArenaSelection( true, true, 15, true ) == 14 );
 static_assert( jkx::ArenaExplosiveCandidate( false, 0, 11, 0 ) == 11 );
 static_assert( jkx::ArenaExplosiveCandidate( false, 0, 11, 1 ) == -1 );
 static_assert( jkx::ArenaExplosiveCandidate( false, 0, 9, 1, true ) == 10 );
 static_assert( jkx::ArenaExplosiveCandidate( true, 0, 11, 0 ) == 9 );
 static_assert( jkx::ArenaExplosiveCandidate( true, 10, 9, 0 ) == 11 );
-static_assert( jkx::ArenaWeapon( 0, true ) == jkx::weapon_t::WP_BRYAR_PISTOL );
+static_assert( jkx::ArenaWeapon( 0, true ) == jkx::weapon_t::WP_BLASTER_PISTOL );
 static_assert( jkx::ArenaWeapon( 12, false ) == jkx::weapon_t::WP_STUN_BATON );
 static_assert( jkx::ArenaWeapon( 12, true ) == jkx::weapon_t::WP_MELEE );
 static_assert( !jkx::WeaponSelectable( jkx::ArenaWeapon( -1, false ), -1, false ) );
-static_assert( !jkx::WeaponSelectable( jkx::ArenaWeapon( 13, true ), 10, true, true ) );
+#include "src/game/jkx/mp/SlotImpulse.h"
+static_assert( jkx::ArenaSelection( true, true, 16, true ) == 13 );
+static_assert( jkx::ArenaSelection( true, false, 13, true ) == 14 );
+static_assert( jkx::ArenaSelection( true, false, 14, true ) == 13 );
+static_assert( jkx::ArenaSelection( true, true, 17, true ) == -1 );
+static_assert( jkx::ArenaWeapon( 13, true ) == jkx::weapon_t::WP_BRYAR_PISTOL );
+static_assert( jkx::ArenaWeapon( 14, true ) == jkx::weapon_t::WP_CONCUSSION );
+static_assert( jkx::ArenaWeapon( 15, true ) == jkx::weapon_t::WP_STUN_BATON );
+static_assert( !jkx::WeaponSelectable( jkx::ArenaWeapon( 13, true ), 1, false, true ) );
+static_assert( jkx::WeaponSelectable( jkx::ArenaWeapon( 13, true ), 2, false, true ) );
+static_assert( !jkx::WeaponSelectable( jkx::ArenaWeapon( 14, true ), 39, false, true ) );
+static_assert( jkx::WeaponSelectable( jkx::ArenaWeapon( 14, true ), 40, false, true ) );
+static_assert( jkx::ShotCost( jkx::ArenaWeapon( 14, true ), true, true ) == 50 );
+static_assert( jkx::FireRule( jkx::ArenaWeapon( 14, true ), true, true ).fireTime == 1200 );
+static_assert( jkx::FireRule( jkx::ArenaWeapon( 15, true ), false, true ).fireTime == 400 );
+
+constexpr bool ArenaSlotRoundTrip( ) {
+	int slot = 15;
+	int mask = 0;
+	for ( int i = 0; i < 16; ++i ) {
+		mask |= 1 << slot;
+		const int next = jkx::ArenaCycleStep( slot, true, true );
+		if ( next < 0 || next > 15 || jkx::ArenaCycleStep( next, false, true ) != slot ) {
+			return false;
+		}
+		const int event = jkx::ArenaWeaponImpulse( slot );
+		if ( slot >= 13 &&
+			 ( jkx::ExtendedArenaSlot( event, true ) != slot || jkx::ExtendedArenaSlot( event, false ) != -1 ||
+			   jkx::ArenaWeapon( slot, false ) != jkx::weapon_t::WP_NONE ) ) {
+			return false;
+		}
+		if ( jkx::ExtendedArenaSlot( slot, true ) != -1 || ( slot < 13 && event != slot ) ) {
+			return false;
+		}
+		slot = next;
+	}
+	return slot == 15 && mask == 65535;
+}
+
+static_assert( ArenaSlotRoundTrip( ) );
+static_assert( jkx::AutoSwitchWeaponMP( true, 16 ) == jkx::weapon_t::WP_BRYAR_PISTOL );
+static_assert( jkx::AutoSwitchWeaponMP( true, 15 ) == jkx::weapon_t::WP_CONCUSSION );
+static_assert( jkx::AutoSwitchWeaponMP( true, 4 ) == jkx::weapon_t::WP_BLASTER_PISTOL );
+static_assert( jkx::AutoSwitchWeaponMP( false, 13 ) == jkx::weapon_t::WP_DET_PACK );
+static_assert( jkx::ConcussionPushJK3MP( 299.f ) == 201.f && jkx::ConcussionPushJK3MP( 300.f ) == 200.f );
+static_assert( jkx::ConcussionPushJK3MP( 800.f ) == 150.f );
 static_assert( jkx::FireRule( jkx::weapon_t::WP_DET_PACK, false, true, true ).fireTime == 1600 );
 static_assert( jkx::FireRule( jkx::weapon_t::WP_DET_PACK, true, true, true ).fireTime == 400 );
 static_assert( jkx::FireRule( jkx::weapon_t::WP_DET_PACK, false, true ).fireTime == 800 );
@@ -4768,9 +4816,9 @@ static_assert( jkx::ArenaComparisonSlot( 3, true ) == 0 && jkx::ArenaComparisonS
 static_assert( jkx::ArenaComparisonSlot( 8, true ) == 0 && jkx::ArenaComparisonSlot( 8, false ) == 0 );
 static_assert( jkx::FireRule( jkx::weapon_t::WP_REPEATER, true, true ).energyPerShot == 15 );
 static_assert( jkx::FireRule( jkx::weapon_t::WP_REPEATER, true, false ).energyPerShot == 8 );
-static_assert( jkx::FireRule( jkx::weapon_t::WP_BRYAR_PISTOL, true, true ).fireTime == 800 );
+static_assert( jkx::FireRule( jkx::weapon_t::WP_BLASTER_PISTOL, true, true ).fireTime == 800 );
 static_assert( jkx::FireRule( jkx::weapon_t::WP_DISRUPTOR, false, true ).energyPerShot == 5 );
-static_assert( jkx::ChargeRule( jkx::weapon_t::WP_BRYAR_PISTOL, true ).chargeSub == 0 );
+static_assert( jkx::ChargeRule( jkx::weapon_t::WP_BLASTER_PISTOL, true ).chargeSub == 0 );
 static_assert( jkx::ChargeRule( jkx::weapon_t::WP_DEMP2, true ).energyPerShot == 6 );
 static_assert( jkx::RegisterInhibitedItem( jkx::gameVariant_t::JK2MP, true ) );
 static_assert( jkx::RegisterInhibitedItem( jkx::gameVariant_t::JK2MP, false ) );
@@ -4781,7 +4829,7 @@ static_assert( jkx::HasSetSaberOnly( 65530, false ) && !jkx::HasSetSaberOnly( 65
 static_assert( jkx::HasSetSaberOnly( 524278, true ) && !jkx::HasSetSaberOnly( 524278 ^ ( 1 << 18 ), true ) );
 static_assert( jkx::ArenaWeaponDisabled( 1 << 6, 3, true ) && !jkx::ArenaWeaponDisabled( 1 << 6, 3, false ) );
 static_assert( jkx::ArenaWeaponDisabled( 1 << 10, 8, false ) && jkx::ArenaWeaponDisabled( 1 << 11, 8, true ) );
-static_assert( !jkx::ArenaWeaponDisabled( -1, 0, true ) && !jkx::ArenaWeaponDisabled( -1, 12, true ) );
+static_assert( jkx::ArenaWeaponDisabled( 1 << 4, 0, true ) && jkx::ArenaWeaponDisabled( 1 << 2, 12, true ) );
 static_assert( jkx::ArenaWeaponDisabled( 1 << 11, 9, false ) && !jkx::ArenaWeaponDisabled( 1 << 11, 9, true ) );
 static_assert( jkx::ArenaWeaponDisabled( 1 << 12, 9, true ) && jkx::ArenaWeaponDisabled( 1 << 12, 10, false ) );
 static_assert( jkx::ArenaWeaponDisabled( 1 << 13, 10, true ) && jkx::ArenaWeaponDisabled( 1 << 13, 11, false ) );

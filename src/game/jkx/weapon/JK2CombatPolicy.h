@@ -85,6 +85,10 @@ inline int RangedAttackDebounce( jkx::weapon_t weapon, bool alternate, int skill
 } // namespace jk2
 
 namespace jkx {
+constexpr float ConcussionPushJK3MP( float distance ) {
+	return distance < 350.0f ? 500.0f - distance : 150.0f;
+}
+
 struct shieldDamage_t {
 	int healthDamage;
 	int shieldSpent;

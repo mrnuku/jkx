@@ -20,11 +20,22 @@ constexpr bool HasSetSaberOnly( int disabled, bool academy ) {
 }
 
 constexpr int ArenaWeaponTag( int slot, bool academy ) {
-	return ( slot == 1 ? 4 : slot + 2 ) + int( academy );
+	if ( academy ) {
+		constexpr int tags[] = { 4, 5, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 2, 16, 15, 1 };
+		return slot >= 0 && slot < 16 ? tags[ slot ] : 0;
+	}
+	return slot == 1 ? 4 : slot + 2;
 }
 
 constexpr bool ArenaWeaponDisabled( int disabled, int slot, bool academy ) {
-	return ( slot == 1 || ( slot >= 3 && slot <= 11 ) ) && ( disabled & ( 1 << ArenaWeaponTag( slot, academy ) ) );
+	const bool mapped = academy ? slot >= 0 && slot < 16 : slot == 1 || ( slot >= 3 && slot <= 11 );
+	return mapped && ( disabled & ( 1 << ArenaWeaponTag( slot, academy ) ) );
+}
+
+// Both sidearms share the blaster pool. Concussion draws from the same
+// metal bolts as the repeater; none of these require a new snapshot field.
+constexpr int ArenaAmmoSlot( int slot ) {
+	return slot == 0 || slot == 13 ? 1 : slot == 14 ? 5 : slot;
 }
 
 // Academy tests the base ammoData maximum even for a double-ammo class.
@@ -47,7 +58,7 @@ constexpr int ArenaAmmoLimit( int slot, int maximum ) {
 	if ( slot >= 9 && slot <= 11 ) {
 		return 10;
 	}
-	return slot == 5 || slot == 7 ? 300 : maximum;
+	return slot == 5 || slot == 7 || slot == 14 ? 300 : maximum;
 }
 
 // Pickup_Weapon reads ammo[giTag] for the top-up comparison, then credits
@@ -72,6 +83,9 @@ constexpr int ArenaComparisonSlot( int slot, bool academy ) {
 }
 
 constexpr int ArenaPickupQuantity( int slot ) {
+	if ( slot == 14 ) {
+		return 50;
+	}
 	return slot == 9 ? 4 : slot == 8 || slot == 10 || slot == 11 ? 3 : 100;
 }
 
