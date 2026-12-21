@@ -2069,3 +2069,20 @@ JK2CombatPolicyTest covers the exit decisions. Owner filtering, no second blast 
 ### W8 Thermal support after missile travel
 
 Both MP primary grenades now run the [settled-object check](jkx-world-source-inventory.md#w8-settled-arena-thermals) after native projectile movement, including during the warning. Alternate impact, ordinary flight, SP proximity timers and blast authority keep their existing owners. Release compilation and JK2CombatPolicyTest passed. W9 still needs server and observer traces for an interrupted rest and a single terminal blast.
+
+### Weapons campaign intake at 08102e0e3
+
+All 92 registered responsibilities retain their IDs. The 305 outcomes include 127 implemented, 140 partial, 34 missing and four inactive. The table assigns all 174 unfinished outcomes once by responsibility suffix under `weapon.`. Keep implemented siblings as controls. Reuse W9's authority, release and restoration checks at A1 and A9.
+
+| Batch | Partial | Missing | Responsibility suffixes |
+|---|---:|---:|---|
+| A0 | 16 | 0 | `item-definitions`, `ammo-definitions`, `fire-definitions`, `slot-eligibility`, `item-precache`, `presentation-definitions` |
+| A1 | 22 | 0 | `pickup`, `pickup-touch`, `pickup-respawn`, `ammo-grant`, `armor-grant`, `health-grant` |
+| A2 | 16 | 1 | `trigger`, `depletion`, `switch`, `charge`, `usability`, `sp-charge`, `immediate-fire` |
+| A3 | 19 | 8 | `bolt-launch`, `muzzle`, `terminal-fx`, `missile-impact`, `ricochet-fx`, `rolling-missile`, `stuck-support`, `missile-speed`, `lob-solution`, `rocket-interception` |
+| A4 | 10 | 0 | `bryar`, `disruptor`, `demp` |
+| A5 | 11 | 2 | `mine`, `detpack`, `rocket`, `explosive-destruction`, `flechette-proximity`, `thermal-drop` |
+| A6 | 5 | 5 | `academy-mp-punch`, `academy-pistol`, `noghri`, `baton`, `academy-melee`, `mp-concussion`, `droid-melee`, `wampa-timing` |
+| A7 | 24 | 5 | `seeker`, `large-medpack`, `mp-eweb`, `mp-jetpack`, `portable-shield`, `mp-holdable-grant`, `bacta`, `campaign-binoculars`, `campaign-holdable-grant`, `campaign-sentry`, `cloak`, `dispenser`, `outcast-seeker`, `powerup-expiry`, `sentry-expiry`, `sentry-target`, `shield-life`, `shield-solidity` |
+| A8 | 16 | 10 | `npc-fire`, `mounted-fx`, `npc-charge`, `bot-laser`, `emplaced-damage`, `emplaced-fire`, `eweb-damage`, `eweb-fire`, `turret-missile` |
+| A9 | 1 | 3 | `pull-disarm` |
