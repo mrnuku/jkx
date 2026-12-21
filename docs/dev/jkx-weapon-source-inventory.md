@@ -1890,8 +1890,8 @@ Additional variants reviewed against `2909bd671`
 
 [Load weapon presentation bindings](#scope-weapon-presentation-definitions)
 
-- **JK2SP** · partial · `weapon.presentation-definitions.sp.owner2` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PlayerBryar`. [Fire and missile declarations](#a0-fire-and-missile-declarations) covers callback selection at import. Runtime correspondence remains under review.
-- **JK3SP** · partial · `weapon.presentation-definitions.sp.owner1` · `src/tools/q3converter/Q3Academy.cpp:ArsenalTable`. [Fire and missile declarations](#a0-fire-and-missile-declarations) covers callback selection at import. Runtime correspondence remains under review.
+- **JK2SP** · partial · `weapon.presentation-definitions.sp.owner2` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PlayerBryar`. [Fire and missile declarations](#a0-fire-and-missile-declarations) covers callback selection at import. [Campaign missile trails](#a0-campaign-missile-trails) covers 12 callbacks.
+- **JK3SP** · partial · `weapon.presentation-definitions.sp.owner1` · `src/tools/q3converter/Q3Academy.cpp:ArsenalTable`. [Fire and missile declarations](#a0-fire-and-missile-declarations) covers callback selection at import. [Campaign missile trails](#a0-campaign-missile-trails) covers 12 callbacks.
 
 ### Implementation weapon-rocket-interception
 
@@ -2252,3 +2252,9 @@ Raven used constants in both campaigns. OpenJK moved six independently overridab
 This outcome measures loading. Actual contact, splash, charge and NPC skill scaling belong to A3–A8. No runtime damage parity is implied. Check both stock exports with the arsenal fixture and independent overrides with the Raven text fixture.
 
 Release compilation and the native override fixture passed. The staged converter re-exported both arsenals. The archive checks matched all six values for each of 23 Outcast and 29 Academy weapons.
+
+### A0 campaign missile trails
+
+CG_Missile checks alt_fire at 85f5846 lines 1035/1054 and d71d53e lines 1090/1109 in code/cgame/cg_ents.cpp. OpenJK retains both branches. Players, NPCs and point shooters now pass the firing mode to [PrepareProjectile](../../src/game/jkx/weapon/WeaponFire.cpp "jkxWeaponFire::PrepareProjectile"). [BindMissileTrail](../../src/game/jkx/weapon/BoltProjectile.cpp "jkxBoltProjectile::BindMissileTrail") captures the firing actor's campaign callback before launch. The projectile owns that label after a weapon change. Reflection resets the layer cache. Existing MP effects and impact decisions are unchanged.
+
+The native RBSP fixture checked 12 [callback mappings](../../src/game/jkx/weapon/MissileTrail.h "MissileTrailSP"), including NPC, charge, title exclusion and missing callbacks. Separate model, sound and light owners still need comparison for rockets, alternate flechettes, concussion and scene weapons in A3–A8. Live flight and reflection remain for A9.

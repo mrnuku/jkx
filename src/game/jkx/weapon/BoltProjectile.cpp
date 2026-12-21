@@ -2,6 +2,8 @@
 #include "Blaster.h"
 #include "WeaponPresentation.h"
 #include "BoltFlight.h"
+#include "MissileTrail.h"
+#include "../sp/WeaponData.h"
 #include "HitLocation.h"
 #include "../../ai/AI_Manager.h"
 #include "../../Projectile.h"
@@ -303,6 +305,21 @@ int jkxBoltProjectile::BlasterDamage( int damage, const idAnimator &animator, in
 	return damage;
 }
 
+void jkxBoltProjectile::BindMissileTrail( jkx::weapon_t weapon, bool alternate ) {
+	const idEntity *shooter = GetOwner( );
+	if ( !shooter || gameLocal.isMultiplayer ) {
+		return;
+	}
+	const idDict *data = jkx::WeaponDataSP( jkx::GameVariant( shooter->GetGameTitle( ), false ), weapon );
+	const char	 *callback =
+		data ? data->GetString( alternate ? "source_altmissilecallback" : "source_missilecallback" ) : "";
+	if ( callback[ 0 ] ) {
+		// Save the imported callback identity, never a pointer or a reference
+		// to the firer's mutable inventory. Reflection can change the owner.
+		spawnArgs.Set( "missile_callback", callback );
+	}
+}
+
 void jkxBoltProjectile::RestartBlasterTrail( ) {
 	if ( !jk2::UsesBlasterImpact( this ) ) {
 		return;
@@ -327,6 +344,7 @@ void jkxBoltProjectile::presentation_t::Clear( ) {
 		}
 	}
 	layerCount = -1;
+	trailProfile = NULL;
 }
 
 void jkxBoltProjectile::presentation_t::ReadLayers( const char *name, int charge ) {
@@ -376,8 +394,16 @@ void jkxBoltProjectile::Present( ) {
 		return;
 	}
 	const char *key = spawnArgs.GetBool( "bolt_charged" ) ? "def_bolt_charged" : "def_bolt";
-	Present( visual, entityNumber, spawnArgs.GetString( key ), spawnArgs.GetInt( "bolt_charge" ), blaster,
-			 gameLocal.time - spawnArgs.GetInt( "bolt_birth" ), GetPhysics( )->GetOrigin( ), direction );
+	const int	charge = spawnArgs.GetInt( "bolt_charge" );
+	if ( !gameLocal.isMultiplayer && visual.layerCount < 0 ) {
+		const bool	npc		= owner && !owner->IsType( idPlayer::Type );
+		const char *profile = jkx::MissileTrailSP( spawnArgs.GetString( "missile_callback" ), npc, charge );
+		if ( profile && gameLocal.FindEntityDefDict( profile, false ) ) {
+			visual.trailProfile = profile;
+		}
+	}
+	Present( visual, entityNumber, visual.trailProfile ? visual.trailProfile : spawnArgs.GetString( key ), charge,
+			 blaster, gameLocal.time - spawnArgs.GetInt( "bolt_birth" ), GetPhysics( )->GetOrigin( ), direction );
 }
 
 void jkxBoltProjectile::Present( presentation_t &visual, int entityNumber, const char *profile, int charge,
