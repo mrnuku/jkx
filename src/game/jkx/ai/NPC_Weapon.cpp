@@ -4,6 +4,7 @@
 #include "../sp/KnockbackPolicy.h"
 #include "../sp/NPCFire.h"
 #include "../sp/NPCInventory.h"
+#include "../sp/weapon/ThermalDrop.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../weapon/Blaster.h"
 #include "../force/Powers.h"
@@ -1268,7 +1269,11 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 										 ? jkxWeaponFire::FromAttack( attackName )
 										 : jkx::weapon_t::WP_NONE;
 	const bool alternate  = UsesAlternateFire( attackName );
-	const int  chargeTime = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
+	int					chargeTime = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
+	const bool			thermal	   = weapon == jkx::weapon_t::WP_THERMAL;
+	if ( thermal ) {
+		chargeTime = jkx::ThermalDelaySP( gameLocal.time, spawnArgs.GetInt( "attackDebounceTime" ), chargeTime );
+	}
 	if ( jkxWeaponFire::Charges( weapon, alternate ) && chargeTime > 0 &&
 		 !spawnArgs.GetBool( "weapon_charge_releasing" ) ) {
 		if ( spawnArgs.GetString( "weapon_charge_attack" )[ 0 ] != '\0' ||
@@ -1278,6 +1283,15 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 		if ( NPCShotAmmo( *this, weapon, IsInVehicle( ), aifl.scripted ) == 0 ) {
 			spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + 500 );
 			return;
+		}
+		if ( thermal ) {
+			// PM_Weapon winds up before the missile event. Keep the existing
+			// action thread so pain and death can still interrupt the throw.
+			const int clip = animator.GetAnim( "BOTH_ATTACK10" );
+			if ( !clip || jkx::TimedLockedChannelJK3( *this, ANIMCHANNEL_TORSO ) ) {
+				return;
+			}
+			torsoAnim.PlayAnim( clip );
 		}
 		EnsureWeaponAttachment( attackName );
 		spawnArgs.Set( "weapon_charge_attack", attackName );
@@ -1345,6 +1359,12 @@ void jkxNPC::Event_WeaponChargeFire( const char *attackName, const char *jointNa
 		 spawnArgs.GetBool( "no_ranged_fire" ) ||
 		 ( !spawnArgs.GetBool( "force_fire" ) &&
 		   ( target == NULL || gameLocal.GetSpawnId( target ) != targetSpawnId ) ) ) {
+		return;
+	}
+	// PM_Weapon discards the delayed thermal if another pose took over.
+	if ( jkxWeaponFire::FromAttack( attackName ) == jkx::weapon_t::WP_THERMAL &&
+		 !jkx::PrimedThermalSP( jkxWeaponFire::Equipped( *this ), animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ),
+								animator.GetAnim( "BOTH_ATTACK10" ) ) ) {
 		return;
 	}
 	spawnArgs.SetBool( "weapon_charge_releasing", true );

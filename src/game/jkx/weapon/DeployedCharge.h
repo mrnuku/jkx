@@ -11,6 +11,7 @@ public:
 	bool Collide( const trace_t &collision, const idVec3 &velocity, bool &hitTeleporter ) override;
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
+	bool ApplyDeploymentSplash( );
 	void Think( ) override;
 	void ThinkMatchPaused( int deltaMsec ) override;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
@@ -23,9 +24,12 @@ public:
 				 float damagePower ) override;
 	static bool HasDetPacks( const idEntity *owner, const char *weaponName );
 	static int DetonateDetPacks( idEntity *owner );
+	static int FireDetPacks( idEntity *owner );
 	static void RemoveDetPacks( idEntity &source );
 
 private:
+	static void LimitDeployments( idEntity *source, int role, jkxDeployedCharge *incoming );
+	void MountHull( );
 	void RunProjectilePhysics( ) override;
 	// Contact result consumed within the same particle evaluation.
 	enum class stickyContact_t {
@@ -49,7 +53,7 @@ private:
 	int	   nextTrapThink  = 0;
 	void TraceMount( ) const;
 	bool ActiveDeployment( ) const;
-	bool CheckProximity( const idVec3 &start );
+	bool CheckProximity( );
 	bool TraceLaserTrap( const idVec3 &start );
 	void ClearBeam( );
 	int		  armedAt	 = 0;

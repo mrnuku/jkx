@@ -1,12 +1,10 @@
 #include "../../../Game_local.h"
 #include "../../mp/hud/ClassicHud.h"
-#include "../../mp/RocketLock.h"
 #include "../../mp/hud/HudState.h"
 #include "../../mp/Player.h"
 #include "../../hud/ClassicHud.h"
 #include "../../gamesys/ForceBindings.h"
 #include "../../../Weapon.h"
-#include "../../weapon/WeaponRocket.h"
 
 static bool HasHoldable( const jkxHudState &state, int item ) {
 	switch ( item ) {
@@ -52,19 +50,7 @@ void jkxClassicMatchHud::DrawPlayer( idPlayer &view ) {
 	const int		  now	= gameLocal.time;
 	const float		  scale = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
 	int				  y		= 340;
-	if ( view.weapon && view.weapon->IsType( jkxWeaponRocket::Type ) ) {
-		const int time = static_cast<jkxWeaponRocket *>( view.weapon )->LockTime( );
-		if ( time > 0 ) {
-			const int count = idMath::ClampInt( 1, 8, 8 * time / jkx::rocketLock_t::feedback );
-			renderSystem->SetColor4( 1, .15f, .08f, 1 );
-			for ( int i = 0; i < count; i++ ) {
-				const float angle = i * idMath::PI / 4;
-				renderSystem->DrawStretchPic( 318 + 15 * idMath::Cos( angle ), 238 + 20 * idMath::Sin( angle ), 3, 4, 0,
-											  0, 1, 1, declManager->FindMaterial( "_white" ) );
-			}
-			renderSystem->SetColor( colorWhite );
-		}
-	}
+	DrawRocketLock( view );
 	if ( view.inventory.armor > 0 && view.inventory.armor < view.inventory.maxHealth / 4 && ( now / 400 ) % 2 ) {
 		renderSystem->SetColor4( 1, .1f, .1f, .65f );
 		jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/armor2" );
