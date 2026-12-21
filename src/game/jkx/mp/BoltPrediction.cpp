@@ -3,6 +3,7 @@
 #include "../weapon/WeaponFire.h"
 #include "BoltPrediction.h"
 #include "Charge.h"
+#include "MissileLaunch.inl"
 
 jkxBoltPrediction::~jkxBoltPrediction( ) {
 	Clear( );
@@ -37,6 +38,7 @@ void jkxBoltPrediction::Start( idPlayer &player, const idDict &projectile, const
 		speed = jkx::pistolSpeedMP;
 	}
 	start			= muzzle;
+	start.SnapInt( );
 	startTime		= gameLocal.time;
 	for ( int i = 0; i < count; ++i ) {
 		shots[ i ].pending			= true;
@@ -64,14 +66,14 @@ void jkxBoltPrediction::Update( idPlayer &player ) {
 	// Present the same first movement tick as the authoritative projectile. No projectile
 	// entity, impact, damage or random draws are created during command replay.
 	const bool	blaster = !profile.Icmp( "bolt_bryar" ) || !profile.Icmp( "bolt_e11" );
-	const float travel	= speed * MS2SEC( elapsed + gameLocal.GetMSec( ) );
+	const float travel	= MS2SEC( elapsed + gameLocal.GetMSec( ) );
 	for ( shot_t &shot : shots ) {
 		if ( !shot.pending ) {
 			shot.visual.Clear( );
 			continue;
 		}
 		trace_t trace;
-		const idVec3 end = start + travel * shot.direction;
+		const idVec3 end = start + travel * jkx::MissileVelocityMP( shot.direction, speed );
 		if ( radius > 0.0f ) {
 			gameLocal.TraceBounds( &player, trace, start, end, idBounds( vec3_origin ).Expand( radius ),
 								   MASK_SHOT_BOUNDINGBOX, &player );

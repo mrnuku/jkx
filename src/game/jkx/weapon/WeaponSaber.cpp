@@ -16,6 +16,7 @@
 #include "../sp/StrongMomentum.h"
 #include "../sp/PlayerPain.h"
 #include "../sp/weapon/Trigger.h"
+#include "../sp/weapon/MissileImpact.inl"
 #include "../gamesys/Timer.h"
 #include "../combat/Pain.h"
 #include "WeaponIdentity.h"
@@ -1072,16 +1073,22 @@ idAI::saberBoltContact_t jkxWeaponSaber::DeflectBolt( idPlayer &player, idEntity
 		if ( impact.c.contents != jkxSaberMoveController::HELD_GUARD_CONTENTS ) {
 			return idAI::saberBoltContact_t::MISS;
 		}
-		idVec3 source = impact.endpos - jkx::OutcastActorOrigin( player );
-		source.Normalize( );
 		outgoing   = player.viewAngles.ToForward( );
-		canReflect = canReflect && outgoing * source > 0.2f;
+		if ( gameLocal.isMultiplayer || player.GetGameTitle( ) == jkx::TITLE_UNSET ) {
+			idVec3 source = impact.endpos - jkx::OutcastActorOrigin( player );
+			source.Normalize( );
+			canReflect = canReflect && outgoing * source > 0.2f;
+		}
+	}
+	if ( impact.c.contents == jkxSaberMoveController::HELD_GUARD_CONTENTS && !gameLocal.isMultiplayer &&
+		 player.GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		canReflect = canReflect && jkx::InGuardConeSP( player, impact.endpos );
 	}
 	const int defense	 = player.spawnArgs.GetInt( "saber_defense" );
 	int ( *draw )( int ) = []( int bound ) {
 		return jk2::RandomInteger( gameLocal.random, bound );
 	};
-	const bool reflected = canReflect && jk2::ReflectSaberBolt( draw, defense );
+	const bool reflected = canReflect && jkx::ReflectBoltSP( player, draw, defense );
 	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 		gameLocal.Printf( "PLAYER_BOLT_GUARD t=%d move=%d volume=%d eligible=%d defense=%d reflected=%d\n",
 						  gameLocal.time, int( saber->saberMoves.Current( ) ),
