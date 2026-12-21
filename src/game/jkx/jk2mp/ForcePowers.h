@@ -9,14 +9,14 @@ constexpr int ElectrifyTime( int now, int until ) {
 }
 
 // WP_ForcePowerStart charges the activation tick before ForcePowerRun.
-inline bool RunLightning( int rank, bool held, bool busy, int now, int &energy, int &until, int &ready ) {
+constexpr bool RunLightning( int rank, bool held, bool busy, int now, int &energy, int &until, int &ready ) {
 	if ( !until ) {
 		if ( !held || busy || rank < 1 || rank > 3 || now < ready || energy < 25 ) {
 			return false;
 		}
 		until = now + 500;
 		--energy;
-	} else if ( held && rank > 1 ) {
+	} else if ( held && rank > 1 && now <= until ) {
 		until = now + 500;
 	}
 	// WP_ForcePowersUpdate cancels a released button before WP_ForcePowerRun.

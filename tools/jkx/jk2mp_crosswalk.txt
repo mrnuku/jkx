@@ -106,11 +106,11 @@ ForceProtect M - No Protect activation or incoming damage reduction.
 ForceAbsorb M - No Absorb activation.
 ForceRage M - No Rage boost or recovery phase.
 ForceLightning P f.RunLightning Held input, drain and release implemented. Missing counters affect eligibility.
-ForceLightningDamage P m.ForceLightningDamage Authoritative hit and replicated shock. Absorb and occasional hit sound unresolved.
+ForceLightningDamage P m.ForceLightningDamage Authoritative hit and replicated shock. Absorb and unnumbered Outcast hit sound unresolved.
 ForceShootLightning P m.ForceShootLightning Directed trace and fan-out implemented. Team rules open.
-ForceDrain M - No Drain activation.
-ForceDrainDamage M - No victim resource transfer.
-ForceShootDrain M - No line or radius Drain targeting.
+ForceDrain P drain.ForceDrain Command activation and hold, with live replay pending.
+ForceDrainDamage P drain.ForceDrainDamage Server transfer and healing. Absorb reduction awaits F6.
+ForceShootDrain P drain.ForceShootDrain Narrow client hit and wide PVS cone payment. Nonplayer recipients remain open.
 ForceJumpCharge P jump.ChargeJumpMP Explicit selection alone charges. Bots convert the timer to held up input. Verify replay at release.
 WP_GetVelocityForForceJump P launch.ChargedLaunchMP Tap boost and fall clamp before the lateral push. Verify the resulting clip.
 ForceJump P jump.ChargeJumpMP Grounded release restores the original launch height and spends levitation through the velocity policy.
@@ -124,7 +124,7 @@ DoGripAction P m.DoGripAction Transport, squeeze and release implemented. Other 
 G_IsMindTricked P m.UpdateMindTrickVisibility Viewer bit test in supported slot range.
 RemoveTrickedEnt P m.UpdateMindTrickEnts Clears bit for supported slots. See mask width above.
 WP_UpdateMindtrickEnts P m.UpdateMindTrickEnts Visibility and release tracked. Seeing cancellation absent.
-WP_ForcePowerRun P m.RunHeldPowers Sustained Grip and Lightning. Drain and passive powers incomplete.
+WP_ForcePowerRun P m.RunHeldPowers Sustained Grip, Lightning and Drain. Passive counters await F6.
 WP_DoSpecificPower P m.ApplyForceImpulse Existing actions dispatch by impulse. Full selected-power menu unavailable.
 FindGenericEnemyIndex P drone.FindGenericEnemyIndex Forward visibility and target retention. Needs remote checks.
 SeekerDroneUpdate P drone.Think Dedicated server orbit and 400 to 700 ms refire. Live damage and remote presentation remain pending.

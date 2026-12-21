@@ -745,8 +745,8 @@ def main():
                     *targets,
                     *setup, "ai_debugActions patroller", "d_saberBattleLog 1", "openq4_testInput 250 aim patroller joint cervical",
                     "waitMsec 270", "testMission call reportDisruptorTarget", "waitMsec 100",
-                    "openq4_testInput 430 forcelightning aim patroller joint cervical", "waitMsec 450",
-                    "testMission call reportDisruptorTarget", "waitMsec 500"]
+                    "openq4_testInput 430 forcelightning aim patroller joint cervical", "waitMsec 1010",
+                    "testMission call reportDisruptorTarget", "waitMsec 100"]
     if args.disruptor_dodge:
         joint = "thoracic" if not args.disruptor_dodge.startswith("leg") else "rtibia"
         aim = f"aim patroller joint {joint}"
@@ -1254,6 +1254,7 @@ void presentBackstab() {
 }
 void grantNarrowLightning() {
     $player1.setKey("force_lightning_level", "2");
+    $disruptor_backstop.setHealth(500);
 }
 void addConeReceiver(string label, vector offset) {
     sys.setSpawnArg("name", label);
@@ -1261,7 +1262,8 @@ void addConeReceiver(string label, vector offset) {
     sys.setSpawnArg("origin", $player1.getOrigin() + offset);
     sys.setSpawnArg("mins", "-8 -8 -16");
     sys.setSpawnArg("maxs", "8 8 16");
-    sys.setSpawnArg("health", "100");
+    // The full 430 ms input plus the release tail can hit once per command.
+    sys.setSpawnArg("health", "500");
     sys.setSpawnArg("solid", "1");
     sys.spawn("func_static");
 }
@@ -2273,10 +2275,10 @@ void killShadow() {
         left = {t for t, who, dmg in hits if who == "cone_left" and int(dmg) > 0}
         right = {t for t, who, dmg in hits if who == "cone_right" and int(dmg) > 0}
         hp = re.findall(r"^CONE_HEALTH (\d+) (\d+) (\d+)$", log, re.M)
-        expected = tuple(str(100 - sum(int(dmg) for _, who, dmg in hits if who == name))
+        expected = tuple(str(500 - sum(int(dmg) for _, who, dmg in hits if who == name))
                          for name in ("cone_left", "cone_right", "cone_rear"))
         if (not left & right or any(who == "cone_rear" for _, who, _ in hits) or len(hp) != 2
-                or hp[0] != ("100", "100", "100") or hp[1] != expected):
+                or hp[0] != ("500", "500", "500") or hp[1] != expected):
             raise RuntimeError(f"Wide Lightning receiver mismatch: {hits}, health {hp}")
         print("Wide Lightning simultaneous hits:", sorted(left & right), "health:", hp)
         return

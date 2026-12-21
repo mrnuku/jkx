@@ -68,6 +68,7 @@
 #include "MovementSpeed.h"
 #include "../weapon/SaberOffense.h"
 #include "../jk2mp/ForcePowers.h"
+#include "HeldForce.h"
 #include "../jk2mp/SeekerDrone.h"
 #include "../jk2mp/PortableShield.h"
 #include "../jk2mp/SaberAttack.h"
@@ -387,8 +388,11 @@ void jkxMultiplayerPlayer::PresentShock( ) {
 	}
 }
 
+#include "DrainFX.inl"
+
 void jkxMultiplayerPlayer::Present( ) {
 	jkx::PresentSpeedLoop( *this, health > 0 && !spectating && !IsHidden( ) && ForceSpeedActive( gameLocal.time ) );
+	PresentDrainMP( );
 	PresentShock( );
 	idPlayer::Present( );
 	if ( !gameLocal.isNewFrame || lightningFrame == gameLocal.framenum ) {
@@ -615,6 +619,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	rejectedShot			  = false;
 	gripOwner				  = NULL;
 	gripMoveTime			  = 0;
+	gripSoundTime			  = 0;
+	gripStarted				  = 0;
 	gripSqueezed			  = false;
 	// The session retains its committed stance across lives, never a pending input.
 	int saberLevel = predicted.life ? predicted.style.saberAnimLevel : 0;
@@ -636,6 +642,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		armInjury = { };
 	}
 	predicted				  = jkx::predictionState_t( );
+	drainSoundTime			  = 0;
+	drainFrame				  = -1;
 	predicted.life			  = nextLife;
 	weaponHand				  = { };
 	idlePose				  = jkx::idlePoseJK3MP_t( );
@@ -997,7 +1005,7 @@ void jkxMultiplayerPlayer::ClearInstanceLimbsJK2MP( idEventQueue &queue ) {
 	}
 }
 
-void jkxMultiplayerPlayer::SendInstanceLimbsJK2MP( idPlayer &viewer ) {
+void jkxMultiplayerPlayer::SendInstanceStateMP( idPlayer &viewer ) {
 	// Initial connections get their baseline after all peer spawn messages.
 	if ( !gameLocal.mpGame.IsInGame( viewer.entityNumber ) ) {
 		return;
@@ -1008,11 +1016,17 @@ void jkxMultiplayerPlayer::SendInstanceLimbsJK2MP( idPlayer &viewer ) {
 	for ( int i = 0; i < MAX_CLIENTS; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
 		if ( !entity || entity == &viewer || entity->GetInstance( ) != viewer.GetInstance( ) ||
-			 !entity->IsType( jkxMultiplayerPlayer::Type ) ||
-			 static_cast<jkxMultiplayerPlayer *>( entity )->GetGameTitle( ) != jkx::GAME_JK2 ) {
+			 !entity->IsType( jkxMultiplayerPlayer::Type ) ) {
 			continue;
 		}
 		jkxMultiplayerPlayer *actor = static_cast<jkxMultiplayerPlayer *>( entity );
+		if ( !( gameLocal.isListenServer && &viewer == gameLocal.GetLocalPlayer( ) ) &&
+			 actor->WriteInitialDrainMP( msg ) ) {
+			networkSystem->ServerSendReliableMessage( viewer.entityNumber, msg );
+		}
+		if ( actor->GetGameTitle( ) != jkx::GAME_JK2 ) {
+			continue;
+		}
 		if ( gameLocal.isListenServer && &viewer == gameLocal.GetLocalPlayer( ) ) {
 			const jkx::limbFlight_t *flight = actor->ActiveLimbJK2MP( );
 			if ( flight ) {
@@ -1155,6 +1169,10 @@ void jkxMultiplayerPlayer::StopActivePowersMP( ) {
 	gripOwner				 = NULL;
 	predicted.jumpMove		 = jkx::jumpMove_t::None;
 	predicted.lightningUntil = 0;
+	predicted.jumpCharge	 = 0.0f;
+	predicted.jumpAddTime	 = 0;
+	StopDrain( );
+	SendDrainMP( );
 	predicted.trickUntil	 = 0;
 	predicted.trickTargets	 = 0;
 	predicted.hand			 = jkx::handExtend_t::None;
@@ -1351,6 +1369,10 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 				}
 			}
 		}
+		return true;
+	}
+	if ( event == EVENT_DRAIN ) {
+		ReceiveDrainMP( msg, time );
 		return true;
 	}
 	if ( event == EVENT_EQUIPMENT ) {
@@ -1702,6 +1724,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	guardTime				= msg.ReadLong( );
 	guardMove				= guardTime ? msg.ReadBits( 8 ) : 0;
 	const int snapshotTime = msg.ReadLong( );
+	RestoreDrainMP( snapshotTime );
 	if ( pfl.dead && health <= 0 ) {
 		PresentDeathPose( );
 		PresentLimbMP( );
@@ -2593,7 +2616,8 @@ jkx::saberMoveName_t jkxMultiplayerPlayer::SaberBlockMove( const idVec3 &point, 
 														   bool missile ) {
 	if ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) || !weapon->IsReady( ) ||
 		 !spawnArgs.GetBool( "saber_active", "1" ) || ( usercmd.buttons & BUTTON_ATTACK ) || predicted.flight.rank ||
-		 predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil ) {
+		 predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil ||
+		 predicted.drainUntil ) {
 		return jkx::LS_NONE;
 	}
 	jkxWeaponSaber						 *saber = static_cast<jkxWeaponSaber *>( weapon );
@@ -2896,7 +2920,7 @@ bool jkxMultiplayerPlayer::UseButtonReadyJK3MP( ) {
 						  int( !weapon || weapon->IsReady( ) ), predicted.handUntil );
 	}
 	return health > 0 && !spectating && !jkx::KnockedDown( predicted.hand ) && predicted.handUntil <= gameLocal.time &&
-		   !predicted.gripUntil && !predicted.lightningUntil && ready;
+		   !predicted.gripUntil && !predicted.lightningUntil && !predicted.drainUntil && ready;
 }
 
 void jkxMultiplayerPlayer::SendButtonHoldJK3MP( bool repair ) {
@@ -3180,6 +3204,8 @@ void jkxMultiplayerPlayer::RegenerateForceMP( bool special, int prePower ) {
 	if ( !jkx::SpeedActive( gameLocal.time, predicted.speedUntil ) ) {
 		predicted.speedUntil = 0;
 	}
+	// Both WP_ForcePowersUpdate paths allow regeneration during solo
+	// Drain. Only a paid ray or arc advances its regeneration deadline.
 	const bool blocked = predicted.levitating || predicted.trickUntil > gameLocal.time || predicted.seeingUntil ||
 						 predicted.speedUntil || predicted.flight.rank || predicted.gripUntil ||
 						 predicted.lightningUntil;
@@ -3281,6 +3307,23 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		UpdateSpace( physics );
 	}
 	StopIneligibleForceMP( );
+	if ( GripCrippledJK3MP( ) ) {
+		// Academy keeps the blade off throughout the lingering cripple,
+		// retrying the toggle after a busy hand or weapon has recovered.
+		cmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+		if ( !gameLocal.isClient && weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
+			 spawnArgs.GetBool( "saber_active", "1" ) && !WeaponHandActive( ) && !SaberBusy( ) && !WeaponDropping( ) &&
+			 !WeaponRaising( ) && !jkxSaberMoveController::IsPaired( this ) ) {
+			if ( weapon->GetNextAttackTime( ) <= gameLocal.time &&
+				 static_cast<jkxWeaponSaber *>( weapon )->SetSaberActive( false ) ) {
+				weapon->nextAttackTime = gameLocal.time + 400;
+			}
+		}
+	}
+	if ( !gameLocal.isClient && jkx::GripSoundDueMP( predicted.grippedUntil, gameLocal.time, gripSoundTime ) ) {
+		StartSoundShader( declManager->FindSound( "jkx/jk2/force/grip" ), SND_CHANNEL_BODY, 0, true, NULL );
+	}
 	if ( FallingToDeath( ) ) {
 		// Pmove consumes a neutral command until this life ends.
 		cmd.forwardmove			  = 0;
@@ -3482,7 +3525,8 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		// PM_SaberDualJumpAttackMove defers takeoff to the animation. Suppress
 		// native jump input only when the forward attack can take the command.
 		const bool busy = weapon->GetNextAttackTime( ) > gameLocal.time || GetCurrentWeapon( ) != GetIdealWeapon( ) ||
-						  predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil;
+						  predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil ||
+						  predicted.drainUntil;
 		const bool request =
 			gameLocal.isNewFrame &&
 			jkx::DualJumpAttackJK3MP( SaberStyle( ), moves.Current( ), cmd.forwardmove, cmd.rightmove,
@@ -3940,6 +3984,7 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		}
 	}
 	SendEquipmentMP( );
+	SendDrainMP( );
 	if ( medLoop ) {
 		UpdateDispenserSoundJK3MP( );
 	}
@@ -4204,10 +4249,10 @@ static bool GripTeammateBlocked( const idPlayer &actor, const idPlayer &target )
 	return jkxMultiplayerPlayer::OnSameTeam( actor, target ) && !gameLocal.serverInfo.GetBool( "si_teamDamage" );
 }
 
-idPlayer *jkxMultiplayerPlayer::AimedPlayer( float range ) {
+idPlayer *jkxMultiplayerPlayer::AimedPlayer( float range, int mask ) {
 	trace_t		 trace;
 	const idVec3 eye = CommandEyePosition( );
-	gameLocal.TracePoint( this, trace, eye, eye + viewAngles.ToForward( ) * range, MASK_SHOT_BOUNDINGBOX, this );
+	gameLocal.TracePoint( this, trace, eye, eye + viewAngles.ToForward( ) * range, mask, this );
 	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
 		gameLocal.Printf( "JKX_AIM slot=%d time=%d eye=%s hit=%d end=%s fraction=%.3f\n", entityNumber, gameLocal.time,
 						  eye.ToString( 2 ), trace.c.entityNum, trace.endpos.ToString( 2 ), trace.fraction );
@@ -4902,8 +4947,8 @@ void jkxMultiplayerPlayer::ForceTeamPower( bool heal ) {
 
 void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 	if ( spectating || health <= 0 || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ||
-		 ( impulse != 56 &&
-		   ( predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil ) ) ) {
+		 ( impulse != 56 && ( predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil ||
+							  predicted.drainUntil ) ) ) {
 		return;
 	}
 	const int now	 = gameLocal.time;
@@ -5026,7 +5071,8 @@ void jkxMultiplayerPlayer::RequestTaunt( jkx::taunt_t taunt ) {
 	const bool busy = health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) || !weapon ||
 					  !weapon->IsReady( ) || GetIdealWeapon( ) != GetCurrentWeapon( ) || predicted.handUntil > now ||
 					  jkx::KnockedDown( predicted.hand ) || predicted.gripUntil || predicted.lightningUntil ||
-					  jumpPose.until > now || SaberBusy( ) || jkxSaberMoveController::IsPaired( this );
+					  predicted.drainUntil || jumpPose.until > now || SaberBusy( ) ||
+					  jkxSaberMoveController::IsPaired( this );
 	if ( !jkx::AdmitTauntMP( academy, taunt, duel, moving, busy ) ) {
 		return;
 	}
@@ -5125,6 +5171,9 @@ int jkxMultiplayerPlayer::GestureTime( ) const {
 
 const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
 	const int now = GestureTime( );
+	if ( predicted.drainUntil > now ) {
+		return "BOTH_FORCEGRIP_HOLD";
+	}
 	if ( predicted.lightningUntil > now || predicted.gripUntil > now ) {
 		const bool				 academy = GetGameTitle( ) == jkx::GAME_JK3;
 		const jkx::forceHoldMP_t hold = jkx::ForceHoldMP( academy, predicted.gripUntil > now, GetCurrentWeapon( ) == 12,
@@ -5872,6 +5921,9 @@ void jkxMultiplayerPlayer::StopIneligibleForceMP( ) {
 	if ( predicted.gripUntil && ( !use.CanUseFPNow( power::Grip ) || !ForceRank( "force_grip_level" ) ) ) {
 		StopGrip( 3000 );
 	}
+	if ( predicted.drainUntil && ( !use.CanUseFPNow( power::Drain ) || !ForceRank( "force_drain_level" ) ) ) {
+		StopDrain( );
+	}
 	if ( predicted.lightningUntil &&
 		 ( !use.CanUseFPNow( power::Lightning ) || !ForceRank( "force_lightning_level" ) ) ) {
 		jkx::RunLightning( ForceRank( "force_lightning_level" ), false, false, gameLocal.time, predicted.forcePower,
@@ -5912,7 +5964,7 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 	const idVec3	origin = GetPhysics( )->GetOrigin( );
 	const int		radius = academy ? jkx::MindTrickRadiusJK3MP( rank ) : jkx::mindTrickDistance;
 	const idBounds	box	   = idBounds( origin, origin ).Expand( radius );
-	const idPlayer *aimed = rank == 1 ? AimedPlayer( jkx::mindTrickDistance / 2 ) : NULL;
+	const idPlayer *aimed  = rank == 1 ? AimedPlayer( jkx::mindTrickDistance / 2, MASK_SHOT_BOUNDINGBOX ) : NULL;
 	pvsHandle_t		pvs	  = { };
 	if ( !academy && rank == 3 ) {
 		pvs = gameLocal.pvs.SetupCurrentPVS( origin );
@@ -6030,6 +6082,10 @@ void jkxMultiplayerPlayer::StopGrip( int cooldown ) {
 		target.SetSpawnId( predicted.gripTarget );
 		jkxMultiplayerPlayer *victim = target.GetEntity( );
 		if ( victim && victim->gripOwner.GetEntity( ) == this ) {
+			if ( jkx::GripGaspMP( ForceRank( "force_grip_level" ), gameLocal.time - gripStarted,
+								  victim->health > 0 ) ) {
+				victim->StartSound( "snd_gasp", SND_CHANNEL_VOICE, 0, true, NULL );
+			}
 			victim->predicted.lifted = false;
 			victim->gripOwner		 = NULL;
 		}
@@ -6047,10 +6103,11 @@ void jkxMultiplayerPlayer::ForceGrip( bool held, int rank ) {
 	const int now = gameLocal.time;
 	if ( !predicted.gripUntil ) {
 		if ( !held || predicted.lightningUntil || now < predicted.gripReady || rank < 1 || rank > 3 ||
-			 predicted.forcePower < ( rank == 3 ? 60 : 30 ) || ( weapon && weapon->GetNextAttackTime( ) > now ) ) {
+			 predicted.forcePower < jkx::GripReserveMP( rank ) || WeaponDropping( ) || WeaponRaising( ) ||
+			 ( weapon && weapon->GetNextAttackTime( ) > now ) ) {
 			return;
 		}
-		idPlayer *aimed = AimedPlayer( 256 );
+		idPlayer *aimed = AimedPlayer( 256, MASK_PLAYERSOLID );
 		if ( !aimed || !aimed->IsType( jkxMultiplayerPlayer::Type ) || GripTeammateBlocked( *this, *aimed ) ) {
 			return;
 		}
@@ -6060,7 +6117,7 @@ void jkxMultiplayerPlayer::ForceGrip( bool held, int rank ) {
 		}
 		predicted.gripTarget	 = gameLocal.GetSpawnId( victim );
 		predicted.gripUntil		 = now + jkx::GripDuration( rank );
-		predicted.gripDamageTime = 0;
+		// A new cast clears the squeeze latch, not FP_GRIP's damage clock.
 		// During a hold the existing predicted clock can track FP_PULL.
 		// Its 100 ms debit has always expired by the next legal cast,
 		// even after the shorter 1000 ms push escape cooldown.
@@ -6070,6 +6127,7 @@ void jkxMultiplayerPlayer::ForceGrip( bool held, int rank ) {
 		predicted.forcePower -= 30;
 		if ( !gameLocal.isClient ) {
 			victim->gripOwner = this;
+			gripStarted		  = now;
 			gripSqueezed	  = false;
 		}
 		if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
@@ -6080,7 +6138,7 @@ void jkxMultiplayerPlayer::ForceGrip( bool held, int rank ) {
 	if ( !held ||
 		 ( GetGameTitle( ) == jkx::GAME_JK3 &&
 		   !jkx::DrainGripJK3MP( now, predicted.gripReady, predicted.forcePower ) ) ||
-		 now > predicted.gripUntil ) {
+		 ( now > predicted.gripUntil && ( gameLocal.isClient || rank == 1 ) ) ) {
 		StopGrip( 3000 );
 		return;
 	}
@@ -6097,6 +6155,10 @@ void jkxMultiplayerPlayer::ForceGrip( bool held, int rank ) {
 		return;
 	}
 	DoGripAction( *victim, rank );
+	// Higher ranks release from DoGripAction after the final lift tick.
+	if ( predicted.gripUntil && now > predicted.gripUntil ) {
+		StopGrip( 3000 );
+	}
 }
 
 void jkxMultiplayerPlayer::DoGripAction( jkxMultiplayerPlayer &target, int rank ) {
@@ -6110,7 +6172,7 @@ void jkxMultiplayerPlayer::DoGripAction( jkxMultiplayerPlayer &target, int rank 
 	dir -= up * ( dir * up );
 	dir.Normalize( );
 	trace_t trace;
-	gameLocal.TracePoint( this, trace, origin + up * 24, start + up * 24, MASK_SHOT_BOUNDINGBOX, this );
+	gameLocal.TracePoint( this, trace, origin + up * 24, start + up * 24, MASK_PLAYERSOLID, this );
 	const bool clear = trace.fraction == 1 || trace.c.entityNum == target.entityNumber;
 	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	if ( !jkx::KeepGrip( academy, rank, distance, dir * idAngles( 0, viewAngles.yaw, 0 ).ToForward( ), clear ) ) {
@@ -6118,9 +6180,12 @@ void jkxMultiplayerPlayer::DoGripAction( jkxMultiplayerPlayer &target, int rank 
 		return;
 	}
 	target.predicted.grippedUntil = now + 1000;
+	if ( academy ) {
+		target.predicted.jetpack.active = false;
+	}
 	if ( now > predicted.gripDamageTime ) {
 		predicted.gripDamageTime = now + 1000;
-		target.Damage( this, this, dir, "damage_force_grip", 2, INVALID_JOINT );
+		target.Damage( this, this, vec3_origin, "damage_force_grip", 2, INVALID_JOINT );
 		if ( d_predictionLog.GetBool( ) ) {
 			gameLocal.Printf( "JKX_GRIPPED target=%d time=%d hp=%d z=%.2f\n", target.entityNumber, now, target.health,
 							  start.z );
@@ -6147,11 +6212,13 @@ void jkxMultiplayerPlayer::DoGripAction( jkxMultiplayerPlayer &target, int rank 
 							  velocity.ToString( 2 ) );
 		}
 	}
-	const int elapsed = now + jkx::GripDuration( rank ) - predicted.gripUntil;
+	const int elapsed = now - gripStarted;
 	const int squeeze = jkx::GripSqueeze( rank, elapsed, gripSqueezed );
 	if ( squeeze ) {
 		gripSqueezed = true;
-		target.Damage( this, this, dir, "damage_force_grip", squeeze, INVALID_JOINT );
+		target.Damage( this, this, vec3_origin, "damage_force_grip", squeeze, INVALID_JOINT );
+		// Custom choke samples must come from the victim's voice bank.
+		target.StartSound( "snd_choke", SND_CHANNEL_VOICE, 0, true, NULL );
 		if ( target.predicted.gripUntil ) {
 			target.StopGrip( 3000 );
 		}
@@ -6166,7 +6233,7 @@ void jkxMultiplayerPlayer::DoGripAction( jkxMultiplayerPlayer &target, int rank 
 
 bool jkxMultiplayerPlayer::WeaponHandActive( ) const {
 	return jkx::WeaponHandActiveMP( predicted.hand, predicted.handUntil, gameLocal.time, predicted.gripUntil != 0,
-									predicted.lightningUntil != 0 );
+									predicted.lightningUntil != 0 || predicted.drainUntil != 0 );
 }
 
 bool jkxMultiplayerPlayer::PauseWeaponHand( jkx::weaponSwitch_t &change ) {
@@ -6191,6 +6258,8 @@ bool jkxMultiplayerPlayer::PauseWeaponHand( jkx::weaponSwitch_t &change ) {
 }
 
 #include "ChargedJump.inl"
+#include "Drain.inl"
+#include "DrainNetwork.inl"
 
 void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 	bool	  charge = false;
@@ -6225,6 +6294,23 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 						   ( predicted.lightningUntil || CanStartForcePower( jkx::forceLoadout_t::Lightning ) );
 	if ( predicted.handUntil > now ||
 		 jkx::WeaponHandActiveMP( predicted.hand, predicted.handUntil, now, false, false ) ) {
+		// WP_ForcePowerRun stops each held power when another hand state
+		// replaces its hold. A choke or knockdown cannot pause the cast.
+		if ( predicted.gripUntil ) {
+			StopGrip( 3000 );
+		}
+		if ( predicted.lightningUntil ) {
+			jkx::RunLightning( ForceRank( "force_lightning_level" ), false, false, now, predicted.forcePower,
+							   predicted.lightningUntil, predicted.lightningReady );
+		}
+		StopDrain( );
+		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+		return;
+	}
+	const bool drain	= ( buttons & BUTTON_FORCE_DRAIN ) != 0;
+	const bool handBusy = WeaponDropping( ) || WeaponRaising( ) || ( weapon && weapon->GetNextAttackTime( ) > now );
+	if ( predicted.drainUntil ) {
+		ForceDrain( drain, handBusy, ForceRank( "force_drain_level" ) );
 		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		return;
 	}
@@ -6235,12 +6321,17 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 	}
 	const int  rank	  = ForceRank( "force_lightning_level" );
 	const bool active = predicted.lightningUntil != 0;
-	const bool busy	  = weapon && weapon->GetNextAttackTime( ) > now;
-	if ( jkx::RunLightning( rank, lightning, busy, now, predicted.forcePower, predicted.lightningUntil,
+	if ( jkx::RunLightning( rank, lightning, handBusy, now, predicted.forcePower, predicted.lightningUntil,
 							predicted.lightningReady ) ) {
 		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		if ( !gameLocal.isClient ) {
 			ForceShootLightning( rank );
+		}
+	}
+	if ( drain && !active && !predicted.lightningUntil && CanStartForcePower( jkx::forceLoadout_t::Drain ) ) {
+		ForceDrain( true, handBusy, ForceRank( "force_drain_level" ) );
+		if ( predicted.drainUntil ) {
+			usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		}
 	}
 	if ( active != ( predicted.lightningUntil != 0 ) && d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
@@ -6265,9 +6356,14 @@ void jkxMultiplayerPlayer::ForceLightningDamage( idEntity &victim, const idVec3 
 		return;
 	}
 	const int before = victim.health;
-	jkx::DamageAtContactMP( victim, this, this, direction, "damage_lightning_mp", 1 + gameLocal.random.RandomInt( 2 ),
-							INVALID_JOINT, impactPoint );
-	target.DempDecloakJK3MP( );
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const int damage = jkx::LightningDamageMP( academy, GetCurrentWeapon( ) == 12, ForceRank( "force_lightning_level" ),
+											   1 + gameLocal.random.RandomInt( 2 ) );
+	jkx::DamageAtContactMP( victim, this, this, direction, "damage_lightning_mp", damage, INVALID_JOINT, impactPoint );
+	if ( academy && !gameLocal.random.RandomInt( 3 ) ) {
+		target.StartSound( va( "snd_lightninghit%d", 1 + gameLocal.random.RandomInt( 3 ) ), SND_CHANNEL_BODY, 0, true,
+						   NULL );
+	}
 	int		 &until	   = target.predicted.electrifyTime;
 	const int deadline = jkx::ElectrifyTime( gameLocal.time, until );
 	if ( until != deadline ) {
@@ -6277,6 +6373,7 @@ void jkxMultiplayerPlayer::ForceLightningDamage( idEntity &victim, const idVec3 
 							  target.predicted.life, gameLocal.time, until );
 		}
 	}
+	target.DempDecloakJK3MP( );
 	if ( d_predictionLog.GetBool( ) ) {
 		gameLocal.Printf( "JKX_SHOCK slot=%d target=%d time=%d before=%d hp=%d\n", entityNumber, victim.entityNumber,
 						  gameLocal.time, before, victim.health );
@@ -6288,6 +6385,9 @@ void jkxMultiplayerPlayer::ForceShootLightning( int rank ) {
 	const idVec3 forward = viewAngles.ToForward( );
 	trace_t		 trace;
 	if ( rank < 3 ) {
+		if ( gameLocal.Contents( this, origin, NULL, mat3_identity, MASK_SHOT_BOUNDINGBOX, this ) ) {
+			return;
+		}
 		gameLocal.TracePoint( this, trace, origin, origin + forward * 2048, MASK_SHOT_BOUNDINGBOX, this );
 		if ( trace.fraction < 1 && trace.c.entityNum >= 0 && trace.c.entityNum < MAX_GENTITIES ) {
 			idEntity *hit = gameLocal.GetTraceEntity( trace );

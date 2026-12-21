@@ -2,6 +2,7 @@
 #include "src/game/jkx/sp/force/ForceTarget.h"
 #include "src/game/jkx/jk3sp/ai/Disarm.h"
 #include "src/game/jkx/sp/force/ThrowObject.h"
+#include "src/game/jkx/mp/Drain.h"
 #include "src/game/jkx/mp/ShaderRemap.h"
 #include "src/game/jkx/entity/WeatherPolicy.h"
 #include "CloudTest.inl"
@@ -3846,9 +3847,14 @@ static_assert( jkx::EWebExitRadius( 41, 32, 24 ) == 49 );
 #include "src/game/jkx/mp/Deployable.h"
 
 #include "../../../src/game/jkx/sp/NPCCharge.h"
+#include "F5SPTest.inl"
+#include "F5MPTest.inl"
+#include "F5NetworkTest.inl"
+
 int main( ) {
 #include "ForceTargetSPTest.inl"
 #include "SpeedF4Test.inl"
+#include "F5DrainTest.inl"
 #include "ThrowObjectTest.inl"
 #include "ArenaDeployableTest.inl"
 #include "CampaignEquipmentTest.inl"

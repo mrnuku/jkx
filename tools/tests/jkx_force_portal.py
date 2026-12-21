@@ -71,9 +71,11 @@ def run(q4):
                 "echo BEFORE_RELOAD", "loadGame academy_sight", "wait 65", "echo AFTER_RELOAD",
                 "testMission call inspectSight", "wait 10", 'screenshot "screenshots/sight-restored.png"',
                 "waitMsec 1800", "force_sight", "wait 30", 'screenshot "screenshots/sight-off.png"', "wait 10",
-                "trigger gate", "testMission call setupDrain", "wait 20", "force_drain", "waitMsec 420",
+                # Save before the second pulse. Leave enough of the 100-point
+                # reserve for the restored channel and its 500 ms release tail.
+                "trigger gate", "testMission call setupDrain", "wait 20", "force_drain", "waitMsec 160",
                 "saveGame academy_channel", "wait 30", "forceStop", "waitMsec 1000",
-                "loadGame academy_channel", "wait 15", "echo CHANNEL_RESTORED", "waitMsec 1500",
+                "loadGame academy_channel", "wait 8", "echo CHANNEL_RESTORED", "waitMsec 600",
                 "echo CHANNEL_RELEASE", "forceStop", "waitMsec 900", "quit"]
     if unit.exists() or cfg.exists():
         raise FileExistsError(unit)
@@ -83,7 +85,7 @@ def run(q4):
         (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", name, ["+exec", "configs/" + cfg.name],
-                         180, visible=True)
+                         180, visible=True, render_api="vulkan")
     finally:
         cfg.unlink(missing_ok=True)
         unit.unlink(missing_ok=True)
@@ -96,11 +98,21 @@ def run(q4):
     channel, _, release = log.partition("CHANNEL_RESTORED")[2].partition("CHANNEL_RELEASE")
     ticks = re.findall(r"FORCE_DRAIN actor=player1 target=witness .* hp=(\d+) t=(\d+)", channel)
     print("restored channel", ticks)
-    assert len(ticks) >= 5 and "FORCE_STOP actor=player1 power=drain" not in channel
-    samples = [(int(hp), int(time)) for hp, time in ticks]
+    assert len(ticks) >= 2 and "FORCE_STOP actor=player1 power=drain" not in channel
+    before_load, _, after_load = log.rpartition("Game Map Init SaveGame")
+    pattern = r"FORCE_DRAIN actor=player1 target=witness .* hp=(\d+) t=(\d+)"
+    saved = re.findall(pattern, before_load)
+    resumed = re.findall(pattern, after_load)
+    assert saved and resumed, (saved, resumed)
+    samples = [(int(saved[0][0]), int(saved[0][1]))]
+    samples.extend((int(hp), int(time)) for hp, time in resumed)
+    assert len(samples) >= 6, samples
     for (hp, time), (new_hp, new_time) in zip(samples, samples[1:]):
-        assert new_hp == hp + 4 and 200 <= new_time - time < 225
-    assert "FORCE_STOP actor=player1 power=drain" in release
+        assert new_hp == hp + 4 and new_time - time == 208, samples
+    stop = re.search(r"FORCE_STOP actor=player1 power=drain t=(\d+) energy=(\d+)", release)
+    assert stop and int(stop[2]) > 0, release[-900:]
+    # The saved activation costs one, then the restored beam drains every command.
+    assert int(stop[2]) == 99 - (int(stop[1]) - samples[0][1]) // 16, samples
     assert "FORCE_DRAIN actor=" not in release.partition("FORCE_STOP actor=player1 power=drain")[2]
     restored = log.partition("AFTER_RELOAD")[2]
     assert "FORCE_START actor=player1" not in restored and "FORCE_STOP actor=player1 power=sight" in restored

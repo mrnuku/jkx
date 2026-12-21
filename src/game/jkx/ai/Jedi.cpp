@@ -4643,6 +4643,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	idVec3 saberStart;
 	if ( power == FORCE_GRIP &&
 		 ( !jkx::GripVictimSP( *this, target ) || target.spawnArgs.GetInt( "force_grip_until" ) > now ||
+		   jkx::GrabConversionJK3( *this, target, rank ) >= 0 ||
 		   ( target.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( target ).RepelGrip( *this, rank ) ) ||
 		   ( rank == 1 && !target.GetPhysics( )->HasGroundContacts( ) ) ) ) {
 		return false;
@@ -4885,7 +4886,7 @@ void jkxJedi::UpdateForcePower( ) {
 		// ForceGrip refreshes the existing power for 100 ms on each held input.
 		phaseEnd = now + 100;
 	}
-	const bool expired = grip ? now > phaseEnd : now >= phaseEnd;
+	const bool expired = now > phaseEnd;
 	if ( target == NULL || target->health <= 0 || target->IsHidden( ) || expired || energy < 1 ||
 		 ( grip && !jkx::GripVictimSP( *this, *target ) ) || health < spawnArgs.GetInt( "npc_force_health" ) ||
 		 now < spawnArgs.GetInt( "force_grip_until" ) || ( !grip && !ForceTrace( *target, 512.0f ) ) ) {
@@ -4893,6 +4894,7 @@ void jkxJedi::UpdateForcePower( ) {
 		return;
 	}
 	FaceChaseGoal( target->GetPhysics( )->GetAbsBounds( ).GetCenter( ) );
+	int residual = -1;
 	if ( grip ) {
 		if ( target->spawnArgs.GetInt( "force_grip_owner" ) != gameLocal.GetSpawnId( this ) ||
 			 ( spawnArgs.GetInt( "force_grip_level" ) == 1 && !target->GetPhysics( )->HasGroundContacts( ) ) ) {
@@ -4903,13 +4905,19 @@ void jkxJedi::UpdateForcePower( ) {
 		const int due = spawnArgs.GetInt( "gripEscapeCheck" );
 		if ( now >= due ) {
 			spawnArgs.SetInt( "gripEscapeCheck", Max( due + 50, now + 1 ) );
-			if ( target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->BreakGrip( *this ) ) {
+			if ( jkx::JetEscapeJK3( *this, *target, false, spawnArgs.GetInt( "npc_force_tick" ) ) ||
+				 ( target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->BreakGrip( *this ) ) ) {
 				EndForceChannel( true );
 				return;
 			}
 		}
+		const int rank	 = spawnArgs.GetInt( "force_grip_level" );
+		const int absorb = jkx::ActiveRank( *target, jkx::campaignPower_t::Absorb );
+		if ( AcademyBehavior( ) && absorb ) {
+			residual = now >= due ? jkx::GrabConversionJK3( *this, *target, rank ) : Max( 0, rank - absorb );
+		}
 		const idAngles view( lookAng.pitch, move.current_yaw, 0.0f );
-		if ( !jkx::UpdateGripHold( *this, *target, spawnArgs.GetInt( "force_grip_level" ), view ) ) {
+		if ( !residual || !jkx::UpdateGripHold( *this, *target, rank, view ) ) {
 			EndForceChannel( true );
 			return;
 		}
@@ -4946,20 +4954,44 @@ void jkxJedi::UpdateForcePower( ) {
 	if ( grip ? now > due : now >= due ) {
 		const idVec3 direction = ( target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).ToNormal( );
 		const int	 rank		  = spawnArgs.GetInt( "force_grip_level" );
-		const int	 damage		  = grip ? jk2::GripDamage( rank ) : 2;
+		const int	 damage		  = jkx::GripDamageSP( jk2::GripDamage( rank ), residual );
 		const bool	 playerTarget = target->IsType( idPlayer::Type );
 		if ( !grip ) {
 			const idAngles view( lookAng.pitch, move.current_yaw, 0.0f );
 			if ( spawnArgs.GetInt( "force_lightning_level" ) < 3 ) {
 				jkx::ShootNarrowLightning( *this, view.ToForward( ) );
 			} else {
-				jkx::ShootWideLightning( *this, view.ToForward( ) );
+				jkx::ShootWideLightning( *this, view.ToForward( ), jkx::LightningPoseTwoHandedSP( *this ) );
 			}
 		} else if ( damage > 0 ) {
+			target->SetPainDebounceTime( 0 );
 			target->Damage( this, this, direction, "damage_force_grip", damage, INVALID_JOINT );
+			if ( reference.GetEntity( ) && target->health > 0 ) {
+				target->SetPainDebounceTime( now + 2000 );
+			}
 		}
-		const int delay = grip ? jk2::GripTickDelay( gameLocal.random, rank, playerTarget ) : 100;
-		spawnArgs.SetInt( "npc_force_tick", now + delay );
+		// Lightning fires on each NPC ClientThink (FRAMETIME/2).
+		const int delay = grip ? jk2::GripTickDelay( gameLocal.random, rank, playerTarget ) : 50;
+		spawnArgs.SetInt( "npc_force_tick", grip ? now + delay : Max( due + delay, now + 1 ) );
+		if ( grip && AcademyBehavior( ) && reference.GetEntity( ) &&
+			 jkx::BossGripTossJK3( jkx::ForceClass( *this, "kyle" ), spawnArgs.GetInt( "spawnflags" ) ) &&
+			 !JediRandomInt( 3 ) ) {
+			// Boss Kyle releases first so the normal Grip speed limit cannot
+			// clip the toss. Raven passes right to G_Knockdown on both sides.
+			const idVec3 right = -viewAxis[ 1 ];
+			spawnArgs.SetInt( "gripping", -now );
+			EndForceChannel( false );
+			const bool left	 = JediRandomInt( 2 ) != 0;
+			const bool posed = StartPhase( RECOVER, left ? "BOTH_TOSS1" : "BOTH_TOSS2" );
+			target->GetPhysics( )->SetLinearVelocity( right * jkx::GripTossSpeedJK3( left ) );
+			StaffKnockdown( *target, right, false, 500.0f, this );
+			nextAttack = ( posed ? phaseEnd : now ) + 2000;
+			spawnArgs.SetInt( "attackDelay", nextAttack );
+			SetPainDebounceTime( nextAttack );
+			StopMove( MOVE_STATUS_DONE );
+			physicsObj.SetLinearVelocity( vec3_zero );
+			return;
+		}
 		if ( grip && DebugActions( ) ) {
 			gameLocal.Printf( "DUEL_GRIP_TICK t=%d actor=%s rank=%d player=%d damage=%d delay=%d\n", now, GetName( ),
 							  rank, int( playerTarget ), damage, delay );

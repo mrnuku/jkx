@@ -23,6 +23,7 @@ OWNERS = {
     "m": "jkx/mp/Player.cpp", "v": "jkx/mp/Player.h",
     "a": "jkx/jk2mp/SaberAttack.h", "t": "jkx/jk2mp/SaberContact.h",
     "force": "jkx/mp/ForcePowers.h", "speed": "jkx/force/Speed.h",
+    "drain": "jkx/mp/Drain.inl",
     "jump": "jkx/mp/ChargedJump.inl", "launch": "jkx/mp/ChargedJump.h",
     "h": "jkx/jk2mp/Movement.h", "f": "jkx/jk2mp/ForcePowers.h",
     "b": "jkx/weapon/WeaponSaber.cpp", "c": "jkx/weapon/SaberMoveController.cpp",
@@ -145,7 +146,7 @@ def render(groups, counts, rows, skipped):
         "Conditional definitions remain indexed. Retail links require the local reference checkout.",
         "", "## Gameplay implications", "",
         "- Local command replay, held and thrown blades, Force actions and ranged fire have working paths. "
-        "Team powers, Seeing, Rage, Protect, Absorb and Drain leave missing attacks and counters even when individual actions work.",
+        "Seeing, Rage, Protect and Absorb still need full arena execution and counters.",
         "- Review neutral quadrant selection, bottom starts, strong chain limits and broken parries at MP callers. "
         "Helper differences alone cannot establish that a live duel diverges.",
         "- The [MP test record](jkx-mp-sourcemap.md) documents prior runtime results. "

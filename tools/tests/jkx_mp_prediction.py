@@ -312,6 +312,10 @@ def launch(args, role, options, commands):
         if args.lightning:
             allocation = (lightning_loadout(args.lightning, args.melee_lightning) if role == "client2"
                           else "7-1-010000000000000111")
+        if getattr(args, "drain", None):
+            # Dark side FP_DRAIN is index 13 in both MP allocation strings.
+            allocation = (f"7-2-0100000000000{args.drain}0111" if role == "client2"
+                          else "7-1-010000000000000111")
         if args.punch_contact:
             allocation = "7-1-010000000000000000"
         if args.seeing and role == "client1":
@@ -1246,6 +1250,39 @@ def check_lightning_pose(args, data, caster):
     if len(frames) < 2:
         raise RuntimeError(f"Missing or frozen Lightning pose: {rows[:3]}")
     print("Lightning pose", expected, "distinct frames", len(frames))
+
+
+def check_drain(args, authority):
+    victim, owner = [(OUT / role / "jkx/logs/prediction.log").read_text(errors="replace")
+                     for role in ("client1", "client2")]
+    if any("JKX_DRAIN_HIT " in data for data in (victim, owner)):
+        raise RuntimeError("Client authored a Force Drain transfer")
+    charge = 5 if args.academy_contact else 1
+    transfer = args.drain + 1
+    pattern = (rf"JKX_DRAIN slot=1 time=(\d+) rank={args.drain} hit=(\d+) "
+               r"cost=(\d+) energy=(\d+) until=(\d+)")
+    rows = [tuple(map(int, row)) for row in re.findall(pattern, authority)]
+    hits = [tuple(map(int, hit)) for hit in re.findall(
+        r"JKX_DRAIN_HIT slot=1 target=0 time=(\d+) hp=(\d+) victimEnergy=(\d+)", authority)]
+    if not 3 <= len(rows) <= 16 or len(rows) != len(hits):
+        raise RuntimeError(f"Drain did not acquire the stationary opponent once per tick: {rows} {hits}")
+    for index, ((now, hit, cost, energy, until), (stamp, _, reserve)) in enumerate(zip(rows, hits), 1):
+        deadline = (rows[0][0] if args.drain == 1 else now) + 500
+        if (stamp != now or hit != 1 or cost != charge or energy != 100 - charge * index
+                or until != deadline or reserve != 100 - transfer * index
+                or (index > 1 and now != rows[index - 2][0] + 16)):
+            raise RuntimeError(f"Incorrect Drain payment or target transfer: {rows} {hits}")
+    predicted = [tuple(map(int, row)) for row in re.findall(pattern, owner)]
+    if not predicted or any(row[2] != charge for row in predicted):
+        raise RuntimeError(f"Owner failed to predict Drain costs: {predicted}")
+    # Reconciliation can replay a different number of commands. Check each
+    # local player's observed plateau before the +500/+800 regen deadlines.
+    for slot, data, expected in ((0, victim, hits[-1][2]), (1, owner, rows[-1][3])):
+        levels = [int(value) for value in re.findall(
+            rf"JKX_MOVE client={slot} life=\d+ frame=\d+ replay=0 .*?energy=(\d+) speed=", data)]
+        if levels.count(expected) < 3 or not any(level > expected for level in levels[levels.index(expected):]):
+            raise RuntimeError(f"Drain reserve failed to settle and recover on slot {slot}: {expected}, {levels[-90:]}")
+    print("Force Drain", args.drain, "payments", len(rows), "power", rows[-1][3], "target", hits[-1][2])
 
 
 def check_lightning(args, authority):
@@ -2732,7 +2769,7 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        rank = (2 if args.guard == "mutual" or args.bacta else 0) or args.throw_guard or (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
+        rank = (2 if args.guard == "mutual" or args.bacta else 0) or args.throw_guard or (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.drain or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank, com_showAsyncStats=1,
                              d_saberSPStyleDamage=args.saber_damage_mode,
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input or args.reject_saber or args.sentry == "reject"),
@@ -2870,6 +2907,13 @@ def run(args):
                 if i == 2:
                     hold = 1750 if args.grip == 1 else 6000
                     commands.extend(["set in_forceProbe 1", f"waitMsec {hold}", "set in_forceProbe 0", "waitMsec 3500"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.drain:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == 2:
+                    # Keep both players stationary at the opposed starts.
+                    # Release before rank one expires or Academy runs dry.
+                    commands.extend(["set in_forceProbe 3", "waitMsec 160", "set in_forceProbe 0", "waitMsec 2000"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.lightning:
                 commands = ["waitMsec 18000" if args.academy_contact else "waitMsec 2000", "echo PREDICT_START"]
@@ -3956,6 +4000,9 @@ def run(args):
                 if uses != expected:
                     raise RuntimeError(f"Bacta {role}: {uses} vs {expected}")
                 print(role, "medpac uses", uses)
+            return
+        if args.drain:
+            check_drain(args, log.read_text(errors="replace"))
             return
         if args.lightning:
             check_lightning(args, log.read_text(errors="replace"))
@@ -5211,6 +5258,7 @@ if __name__ == "__main__":
     scenario.add_argument("--binoculars", choices=["pickup", "empty", "selector"])
     scenario.add_argument("--bacta", action="store_true", help="Pick up and use a medpac after Lightning")
     scenario.add_argument("--fanout", action="store_true", help="Rank-three Lightning against two live players")
+    scenario.add_argument("--drain", type=int, choices=(1, 2, 3), help="Check Drain payment, transfer and reconciliation")
     scenario.add_argument("--lightning", type=int, choices=(1, 2, 3))
     parser.add_argument("--seeing", type=int, choices=(1, 2, 3))
     scenario.add_argument("--trick", type=int, choices=(1, 2, 3))
@@ -5416,8 +5464,8 @@ if __name__ == "__main__":
     if args.death_packs and args.clients != 1:
         parser.error("--death-packs requires a single client")
     if args.academy_contact and not (args.death_packs or args.disarm or args.scope or args.respawn or args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
-                                     or args.kick or args.cartwheel or args.recovery or args.grip or args.gesture or args.gait_fix is not None or args.idle_variation or args.dual_throw or args.lightning or args.acrobatics or args.landing or args.use_repeat or args.roll):
-        parser.error("--academy-contact requires --death-packs, --disarm, --scope, --respawn, --reconnect, --contact, --kick, --cartwheel, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --gait-fix, --idle-variation, --dual-throw, --lightning, --acrobatics, --landing, --use-repeat, --roll or --binoculars")
+                                     or args.kick or args.cartwheel or args.recovery or args.grip or args.gesture or args.gait_fix is not None or args.idle_variation or args.dual_throw or args.lightning or args.drain or args.acrobatics or args.landing or args.use_repeat or args.roll):
+        parser.error("--academy-contact requires --death-packs, --disarm, --scope, --respawn, --reconnect, --contact, --kick, --cartwheel, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --gait-fix, --idle-variation, --dual-throw, --lightning, --drain, --acrobatics, --landing, --use-repeat, --roll or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.listen_defer:
@@ -5443,7 +5491,7 @@ if __name__ == "__main__":
         parser.error("--last-alt requires --empty 8")
     if args.lunge and args.clients != 1:
         parser.error("--lunge checks unobstructed single-client movement")
-    if args.sentry or args.bacta or args.aerial in ("cut", "flip") or args.rear or args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.idle_blade or args.push or args.pull or args.throw_guard:
+    if args.sentry or args.bacta or args.aerial in ("cut", "flip") or args.rear or args.guard or args.crossing or args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.drain or args.recovery or args.trick or args.lock or args.contact or args.idle_blade or args.push or args.pull or args.throw_guard:
         args.clients = 2
     if args.outcast_teams and (args.compile or args.hud or args.hud_arena):
         parser.error("--outcast-teams uses the staged Imperial Labs map")
