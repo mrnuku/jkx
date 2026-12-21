@@ -1188,7 +1188,7 @@ int idInventory::MaxAmmoForAmmoClass( idPlayer *owner, const char *ammo_classnam
 idInventory::AmmoIndexForWeaponClass
 ==============
 */
-int idInventory::AmmoIndexForWeaponClass( const char *weapon_classname, int *ammoRequired ) {
+int idInventory::AmmoIndexForWeaponClass( const char *weapon_classname, int *ammoRequired ) const {
 	const idDeclEntityDef *decl = gameLocal.FindEntityDef( weapon_classname, false );
 	if ( !decl ) {
 		gameLocal.Error( "Unknown weapon in decl '%s'", weapon_classname );
@@ -8656,7 +8656,11 @@ void idPlayer::NextWeapon( void ) {
 	}
 	
 	w = idealWeapon;
-	while ( true ) {
+	// Even an owned arsenal can have no selectable slot.
+	for ( int attempts = 0;; ++attempts ) {
+		if ( attempts >= MAX_WEAPONS ) {
+			return;
+		}
 		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
 			if ( !SelectionReadyJK3( weaponSwitchTime, idealWeapon ) ) {
 				return;
@@ -8678,7 +8682,9 @@ void idPlayer::NextWeapon( void ) {
 		if ( ( inventory.weapons & ( 1 << w ) ) == 0 ) {
 			continue;
 		}
-		if ( inventory.HasAmmo( weap ) || jkxDeployedCharge::HasDetPacks( this, weap ) ) {
+		if ( IsType( jkxMultiplayerPlayer::Type )
+				 ? static_cast<jkxMultiplayerPlayer *>( this )->CanSelectArenaWeapon( w )
+				 : inventory.HasAmmo( weap ) || jkxDeployedCharge::HasDetPacks( this, weap ) ) {
 			break;
 		}
 	}
@@ -8741,7 +8747,11 @@ void idPlayer::PrevWeapon( void ) {
 	}
 
 	w = idealWeapon;
-	while ( true ) {
+	// Even an owned arsenal can have no selectable slot.
+	for ( int attempts = 0;; ++attempts ) {
+		if ( attempts >= MAX_WEAPONS ) {
+			return;
+		}
 		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
 			if ( !SelectionReadyJK3( weaponSwitchTime, idealWeapon ) ) {
 				return;
@@ -8763,7 +8773,9 @@ void idPlayer::PrevWeapon( void ) {
 		if ( ( inventory.weapons & ( 1 << w ) ) == 0 ) {
 			continue;
 		}
-		if ( inventory.HasAmmo( weap ) || jkxDeployedCharge::HasDetPacks( this, weap ) ) {
+		if ( IsType( jkxMultiplayerPlayer::Type )
+				 ? static_cast<jkxMultiplayerPlayer *>( this )->CanSelectArenaWeapon( w )
+				 : inventory.HasAmmo( weap ) || jkxDeployedCharge::HasDetPacks( this, weap ) ) {
 			break;
 		}
 	}
@@ -8863,8 +8875,12 @@ void idPlayer::SelectWeapon( int num, bool force ) {
 	} 
 
 	if ( force || ( inventory.weapons & ( 1 << num ) ) ) {
-		if ( !inventory.HasAmmo( weap ) && !jkxDeployedCharge::HasDetPacks( this, weap ) &&
-			 !spawnArgs.GetBool( va( "weapon%d_allowempty", num ) ) ) {
+		if ( !force && IsType( jkxMultiplayerPlayer::Type ) ) {
+			if ( !static_cast<jkxMultiplayerPlayer *>( this )->CanSelectArenaWeapon( num ) ) {
+				return;
+			}
+		} else if ( !inventory.HasAmmo( weap ) && !jkxDeployedCharge::HasDetPacks( this, weap ) &&
+					!spawnArgs.GetBool( va( "weapon%d_allowempty", num ) ) ) {
 			return;
 		}
 		if ( gameLocal.isClient && entityNumber == gameLocal.localClientNum ) {

@@ -157,7 +157,7 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 			break;
 		case jkx::weapon_t::WP_TRIP_MINE:
 		case jkx::weapon_t::WP_DET_PACK:
-			result = { 0.0f, altFire ? 400 : 800, 1 };
+			result = { 0.0f, altFire ? 400 : 800, weapon == weapon_t::WP_DET_PACK && altFire ? 0 : 1 };
 			break;
 		case jkx::weapon_t::WP_CONCUSSION:
 			result = altFire ? weaponFireProfile_t{ 0.0f, 1200, 50 } : weaponFireProfile_t{ 0.0f, 800, 40 };
@@ -231,7 +231,8 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 		}
 	}
 	if ( variant == gameVariant_t::JK2MP || variant == gameVariant_t::JK3MP ) {
-		const jkx::fireRule_t rule = jkx::FireRule( weapon, altFire, variant == gameVariant_t::JK3MP );
+		const bool			  academy = variant == gameVariant_t::JK3MP;
+		const jkx::fireRule_t rule	  = jkx::FireRule( weapon, altFire, academy, academy && jkx::SiegeJK3MP( ) );
 		if ( rule.fireTime ) {
 			result.energyPerShot  = rule.energyPerShot;
 			result.fireTime		  = rule.fireTime;

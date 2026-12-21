@@ -11,7 +11,8 @@ CLASS_DECLARATION( jkxWeapon, jkxWeaponTripMine )
 END_CLASS
 
 jkxWeapon::fireProfile_t jkxWeaponTripMine::FireProfile( bool altFire ) const {
-	return jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_TRIP_MINE, altFire );
+	// Det packs inherit the launcher but use their own timer in Siege.
+	return jkxWeapon::FireProfile( altFire );
 }
 
 void jkxWeaponTripMine::OnLaunchProjectile( idProjectile *projectile ) {

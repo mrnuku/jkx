@@ -265,7 +265,7 @@ public:
 	void					Drop( const idDict &spawnArgs, const char *weapon_classname, int weapon_index );
 	int						AmmoIndexForAmmoClass( const char *ammo_classname ) const;
 	int						MaxAmmoForAmmoClass( idPlayer *owner, const char *ammo_classname ) const;
-	int						AmmoIndexForWeaponClass( const char *weapon_classname, int *ammoRequired = NULL );
+	int AmmoIndexForWeaponClass( const char *weapon_classname, int *ammoRequired = NULL ) const;
 	const char *			AmmoClassForWeaponClass( const char *weapon_classname);
 
 // RAVEN BEGIN

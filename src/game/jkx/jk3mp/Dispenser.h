@@ -26,14 +26,8 @@ constexpr dispenserAmmo_t DispenserAmmoJK3MP( int slot ) {
 	if ( slot < 0 || slot == 2 || slot > 11 ) {
 		return { };
 	}
-	constexpr weapon_t weapons[] = { weapon_t::WP_BRYAR_PISTOL, weapon_t::WP_BLASTER,	weapon_t::WP_SABER,
-									 weapon_t::WP_DISRUPTOR,	weapon_t::WP_BOWCASTER, weapon_t::WP_REPEATER,
-									 weapon_t::WP_DEMP2,		weapon_t::WP_FLECHETTE, weapon_t::WP_ROCKET_LAUNCHER,
-									 weapon_t::WP_THERMAL,		weapon_t::WP_TRIP_MINE, weapon_t::WP_DET_PACK };
-	const weapon_t	   weapon	 = weapons[ slot ];
-	const int		   interval	 = slot >= 9   ? 800
-								   : slot == 4 ? ChargeRule( weapon, true ).fireTime
-											   : FireRule( weapon, false, true ).fireTime;
+	const weapon_t weapon = ArenaWeapon( slot, true );
+	const int interval	  = slot == 4 ? ChargeRule( weapon, true ).fireTime : FireRule( weapon, false, true ).fireTime;
 	return { slot ? slot : 1, ArenaAmmoLimit( slot, 300 ), ShotCost( weapon, false, true ), interval };
 }
 

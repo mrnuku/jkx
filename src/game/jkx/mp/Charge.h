@@ -3,6 +3,19 @@
 #include "../jk3mp/Pistol.h"
 
 namespace jkx {
+// The arena inventory keeps the sidearm at native slot zero. Raven's
+// WP_NONE is a distinct, unselectable identity in both CG_WeaponSelectable paths.
+constexpr weapon_t ArenaWeapon( int slot, bool academy ) {
+	constexpr weapon_t weapons[] = { weapon_t::WP_BRYAR_PISTOL, weapon_t::WP_BLASTER,	weapon_t::WP_SABER,
+									 weapon_t::WP_DISRUPTOR,	weapon_t::WP_BOWCASTER, weapon_t::WP_REPEATER,
+									 weapon_t::WP_DEMP2,		weapon_t::WP_FLECHETTE, weapon_t::WP_ROCKET_LAUNCHER,
+									 weapon_t::WP_THERMAL,		weapon_t::WP_TRIP_MINE, weapon_t::WP_DET_PACK };
+	if ( slot == 12 ) {
+		return academy ? weapon_t::WP_MELEE : weapon_t::WP_STUN_BATON;
+	}
+	return slot >= 0 && slot < 12 ? weapons[ slot ] : weapon_t::WP_NONE;
+}
+
 // MP weaponData (bg_weapons.c). A zero interval leaves the existing
 // execution profile in charge, including charge-release rules below.
 struct fireRule_t {
@@ -11,7 +24,7 @@ struct fireRule_t {
 	int numProjectiles = 1;
 };
 
-constexpr fireRule_t FireRule( weapon_t weapon, bool altFire, bool academy = false ) {
+constexpr fireRule_t FireRule( weapon_t weapon, bool altFire, bool academy = false, bool siege = false ) {
 	switch ( weapon ) {
 		case weapon_t::WP_BLASTER:
 			return altFire ? fireRule_t{ 3, 150 } : fireRule_t{ 2, 350 };
@@ -21,6 +34,13 @@ constexpr fireRule_t FireRule( weapon_t weapon, bool altFire, bool academy = fal
 			return altFire ? fireRule_t{ 15, 800, 2 } : fireRule_t{ 10, 700, 5 };
 		case weapon_t::WP_ROCKET_LAUNCHER:
 			return altFire ? fireRule_t{ 2, 1200 } : fireRule_t{ 1, 900 };
+		case weapon_t::WP_THERMAL:
+		case weapon_t::WP_TRIP_MINE:
+			return { 1, altFire ? 400 : 800 };
+		case weapon_t::WP_DET_PACK:
+			// Academy PM_Weapon doubles only the Siege planting delay to curb
+			// rapid placement. Remote detonation still costs no ammunition.
+			return altFire ? fireRule_t{ 0, 400 } : fireRule_t{ 1, academy && siege ? 1600 : 800 };
 		case weapon_t::WP_BRYAR_PISTOL:
 			return academy ? fireRule_t{ 0, pistolIntervalJK3MP } : fireRule_t{ 2, 400 };
 		case weapon_t::WP_BOWCASTER:
@@ -117,14 +137,8 @@ constexpr chargeRule_t ChargeRule( weapon_t weapon, bool academy = false ) {
 // PM_Weapon and CG_WeaponSelectable use the initial cost, independent
 // of extra charge ticks. Empty detonators require an existing pack.
 constexpr int ShotCost( weapon_t weapon, bool altFire, bool academy = false ) {
-	if ( weapon == weapon_t::WP_THERMAL || weapon == weapon_t::WP_TRIP_MINE ) {
-		return 1;
-	}
-	if ( weapon == weapon_t::WP_DET_PACK ) {
-		return altFire ? 0 : 1;
-	}
-	const int base = FireRule( weapon, altFire, academy ).energyPerShot;
-	return base ? base : ChargeRule( weapon, academy ).energyPerShot;
+	const fireRule_t base = FireRule( weapon, altFire, academy );
+	return base.fireTime ? base.energyPerShot : ChargeRule( weapon, academy ).energyPerShot;
 }
 
 constexpr int MinimumAmmo( weapon_t weapon, bool academy = false ) {
@@ -137,7 +151,8 @@ constexpr int MinimumAmmo( weapon_t weapon, bool academy = false ) {
 }
 
 constexpr bool WeaponSelectable( weapon_t weapon, int ammo, bool planted, bool academy = false ) {
-	return ammo < 0 || ammo >= MinimumAmmo( weapon, academy ) || ( weapon == weapon_t::WP_DET_PACK && planted );
+	return weapon != weapon_t::WP_NONE &&
+		   ( ammo < 0 || ammo >= MinimumAmmo( weapon, academy ) || ( weapon == weapon_t::WP_DET_PACK && planted ) );
 }
 
 // Both MP titles share the countdown. Only Outcast calls Release from the input path.

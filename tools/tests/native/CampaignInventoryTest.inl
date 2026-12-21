@@ -36,6 +36,11 @@ static_assert( jkx::GonkReserve( 2 ) == 1250 && jkx::GonkReserve( 3 ) == 1250 );
 
 #include "src/game/jkx/sp/NPCInventory.h"
 
+static_assert( jkx::NPCAmmoMax( jkx::weapon_t::WP_MELEE ) == 300 );
+static_assert( jkx::NPCAmmo( jkx::weapon_t::WP_NONE ).key == nullptr );
+static_assert( !jkx::AmmoGrantsWeapon( jkx::weapon_t::WP_MELEE ) );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_DISRUPTOR, false, true, false, 100, 100, 0 ) == 200 );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_DISRUPTOR, false, true, false, 300, 100, 0 ) == -1 );
 static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_BLASTER, true, false, false, 300, 10, 1 ) == -1 );
 static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_BLASTER, false, false, false, 300, 10, 1 ) == 300 );
 static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_BLASTER, true, false, false, 100, 10, 1 ) == 110 );
