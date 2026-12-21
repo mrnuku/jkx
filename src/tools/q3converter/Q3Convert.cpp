@@ -12819,11 +12819,16 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 				break;
 			}
 			float wait = 0;
-			if ( !entities.Scalar( i, "wait", wait, found ) ) {
+			float random = 0;
+			if ( !entities.Scalar( i, "wait", wait, found ) || !entities.Scalar( i, "random", random, found ) ) {
 				return false;
 			}
 			char targetName[ 128 ];
-			if ( !RunnerText( entities, i, "targetname", targetName, sizeof( targetName ) ) ) {
+			char target[ 128 ];
+			char team[ 128 ];
+			if ( !RunnerText( entities, i, "targetname", targetName, sizeof( targetName ) ) ||
+				 !RunnerText( entities, i, "target", target, sizeof( target ) ) ||
+				 !RunnerText( entities, i, "team", team, sizeof( team ) ) ) {
 				return false;
 			}
 			output += va( "{\n\"classname\" \"arena_pickup\"\n\"name\" \"q3_pickup_%d\"\n"
@@ -12831,6 +12836,14 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 						  "\"origin\" \"%.9g %.9g %.9g\"\n\"respawn\" \"%g\"\n\"no_respawn\" \"%d\"\n",
 						  i, i, item.name, model.c_str( ), origin[ 0 ], origin[ 1 ], origin[ 2 ],
 						  wait > 0 ? wait : float( item.respawn ), wait == -1 || GiveOnlyItem( entities, targetName ) );
+			// A mapped wait equal to the default still overrides adaptation.
+			output += va( "\"arena_wait\" \"%.9g\"\n\"arena_random\" \"%.9g\"\n", wait, random );
+			if ( team[ 0 ] ) {
+				output += va( "\"arena_team\" \"%s\"\n", team );
+			}
+			if ( target[ 0 ] ) {
+				output += va( "\"source_target\" \"%s\"\n", target );
+			}
 			if ( targetName[ 0 ] ) {
 				output +=
 					va( "\"source_targetname\" \"%s\"\n\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n", targetName );
