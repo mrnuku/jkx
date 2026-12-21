@@ -1,5 +1,6 @@
 // Native engine tool command, independent of campaign state.
 #include "Q3Convert.h"
+#include "../../framework/ForceTemplate.h"
 #include "../../imagetools/PNG/PNGCodec.h"
 #include "Q3Lwo.h"
 #include "Q3Md3.h"
@@ -27591,6 +27592,32 @@ static bool ExportPlayerAppearances( const char *base, assetSet_t &assets, idStr
 		   PublishArenaDecl( "def/jk3mp_players.def", mappings + bodies + voices, owned );
 }
 
+static bool ExportForceTemplates( assetSet_t &assets, const idStr &prefix, idStrList &owned ) {
+	idStr decl = idStr( "entityDef " ) + prefix + "_forcecfg {\n";
+	for ( const char *side : { "light", "dark" } ) {
+		idList<assetReference_t> files;
+		if ( !assets.List( idStr( "forcecfg/" ) + side, ".fcf", files ) ) {
+			return false;
+		}
+		for ( int i = 0; i < files.Num( ); ++i ) {
+			idStr name;
+			idStr( files[ i ].name ).ExtractFileBase( name );
+			idList<byte> bytes;
+			if ( !jkx::ForceTemplateName( name ) || !assets.Read( files[ i ], bytes, 8191 ) ||
+				 !jkx::ValidForceTemplate( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) ) ) {
+				common->Warning( "jkxQ3Convert: invalid Force preset %s", files[ i ].name );
+				continue;
+			}
+			bytes.SetNum( 23 );
+			bytes[ 22 ] = 0;
+			decl += va( "\t\"%s/%s\" \"%s\"\n", side, name.c_str( ), reinterpret_cast<const char *>( bytes.Ptr( ) ) );
+		}
+	}
+	decl += "}\n";
+	return PublishArenaDecl( idStr( "def/" ) + prefix + "_forcecfg.def", decl, owned );
+}
+
+
 static bool ExportBotRoster( const char *base ) {
 	assetSet_t	 assets;
 	idList<byte> bytes;
@@ -27669,7 +27696,7 @@ static bool ExportBotRoster( const char *base ) {
 	roster += va( "\"count\" \"%d\"\n}\n", names.Num( ) );
 	roster += definitions;
 	idStrList owned;
-	if ( !names.Num( ) || lexer.HadError( ) ||
+	if ( !names.Num( ) || lexer.HadError( ) || !ExportForceTemplates( assets, prefix, owned ) ||
 		 ( academy && !ExportPlayerAppearances( base, assets, models, samples, owned, duelSounds, teamSounds ) ) ||
 		 ( !teamSounds.IsEmpty( ) && !PublishArenaDecl( "sound/" + prefix + "_team.sndshd", teamSounds, owned ) ) ||
 		 ( !duelSounds.IsEmpty( ) && !PublishArenaDecl( "sound/" + prefix + "_duel.sndshd", duelSounds, owned ) ) ||

@@ -803,7 +803,7 @@ Additional variants reviewed against `2909bd671`
 
 [Read and save Force presets](#scope-force-mp-presets)
 
-- **JK2MP, JK3MP** · missing. The MP userinfo request is a serialized build. No Force template browser or preset save and translation handler accompanies it.
+- **JK2MP, JK3MP** · [F0 multiplayer presets](#f0-multiplayer-presets) adds named template selection and persistence after the initial userinfo-only implementation.
 
 ### Implementation force-mp-validation
 
@@ -949,3 +949,9 @@ Raven 85f5846 and d71d53e and the OpenJK SP and Academy MP counterparts require 
 ### W8 forced Protect
 
 Academy SP NPCs knowing Protect enter WP_ForcePowerStart directly on outdoor acid exposure. StartTimedPowerJK3 shares the active deadline and sound with a voluntary activation. Input eligibility, gesture and toggle debounce remain on the command path. An already active NPC skips both refresh and damage. Players still request damage. See [W8](jkx-world-source-inventory.md#w8-acid-exposure-and-protection).
+
+### F0 multiplayer presets
+
+Both retail MP clients reserve index zero for Custom, keep a side-specific list and retry the opposite folder when a template is missing. JKX uses names instead of transient feeder offsets. [The preset command](../../src/game/jkx/mp/ForceTemplate.inl "Cmd_ForcePreset_f") lists imported and saved builds. Use `forcePreset load Knight`, `forcePreset save mybuild` and `forcePreset custom`. Saving writes the 18 requested ranks, side and mastery to a title-specific profile directory. Loading only changes userinfo. Server legalization and timing belong to `force.mp-validation`.
+
+The native roster export imports both sides into title-specific declarations. The retail archives contain five light and five dark templates per title. Existing roster conversion and SP console registrations retain their roles. Build-time assertions cover invalid names, sides, ranks and line endings. F9 still needs both roster exports, a Custom → preset → Custom round trip, profile save/reload and rejection of a malformed file without changing the prior request.

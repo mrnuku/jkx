@@ -8,6 +8,7 @@
 #include "../jkx/sp/Score.h"
 #include "../jkx/gamesys/ForceBindings.h"
 #include "../jkx/hud/ClassicHud.h"
+#include "../../framework/ForceTemplate.h"
 #include "../jkx/mp/Holdable.h"
 #include "../jkx/mp/Player.h"
 #include "../jkx/mp/Seeing.h"
@@ -1310,6 +1311,8 @@ static void Cmd_DuelTeam_f( const idCmdArgs &args ) {
 		static_cast<jkxMultiplayerPlayer *>( player )->DuelTeamCommand( args );
 	}
 }
+
+#include "../jkx/mp/ForceTemplate.inl"
 
 static void Cmd_ForceTeamPower_f( const idCmdArgs &args ) {
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameLocal.GetLocalPlayer( ) ) {
@@ -7169,6 +7172,8 @@ void idGameLocal::InitConsoleCommands( void ) {
 						   "replenish nearby teammates' Force" );
 	cmdSystem->AddCommand( "use_shield", Cmd_UseShield_f, CMD_FL_GAME, "deploy a carried portable shield" );
 	cmdSystem->AddCommand( "use_seeker", Cmd_UseSeeker_f, CMD_FL_GAME, "deploy a carried seeker drone" );
+	cmdSystem->AddCommand( "forcePreset", Cmd_ForcePreset_f, CMD_FL_GAME,
+						   "list, save or load a multiplayer Force template" );
 	cmdSystem->AddCommand( "use_jetpack", Cmd_UseEquipmentJK3MP_f, CMD_FL_GAME, "use Academy multiplayer equipment" );
 	cmdSystem->AddCommand( "use_cloak", Cmd_UseEquipmentJK3MP_f, CMD_FL_GAME, "use Academy multiplayer equipment" );
 	cmdSystem->AddCommand( "use_bactabig", Cmd_UseEquipmentJK3MP_f, CMD_FL_GAME, "use Academy multiplayer equipment" );
