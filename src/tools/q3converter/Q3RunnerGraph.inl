@@ -36,8 +36,8 @@ struct runnerStage_t {
 	bool  physics		  = false;
 	bool  impactKills	   = false;
 	bool  lessAttenuation  = false;
-	bool  nonlinearFade	   = false;
-	float fadePercent[ 2 ] = { };
+	runnerCurve_t alphaCurve;
+	runnerCurve_t sizeCurve;
 	float bounce[ 2 ]	  = { };
 	float radius[ 2 ]	  = { };
 	float length[ 2 ]	  = { };
@@ -68,7 +68,7 @@ static bool RunnerRange( idLexer &lex, float *values, int components ) {
 	return n == components || n == 2 * components;
 }
 
-static bool RunnerEnvelope( idLexer &lex, float *start, float *end, int components, runnerStage_t *tail = NULL ) {
+static bool RunnerEnvelope( idLexer &lex, float *start, float *end, int components, runnerCurve_t *curve = NULL ) {
 	if ( !lex.ExpectTokenString( "{" ) ) {
 		return false;
 	}
@@ -76,21 +76,21 @@ static bool RunnerEnvelope( idLexer &lex, float *start, float *end, int componen
 	idToken key;
 	while ( lex.ReadToken( &key ) ) {
 		if ( key == "}" ) {
-			if ( !hasEnd ) {
+			if ( !hasEnd && !curve ) {
 				memcpy( end, start, 2 * components * sizeof( float ) );
 			}
 			return true;
 		}
-		if ( tail && !key.Icmp( "parm" ) ) {
-			if ( !RunnerRange( lex, tail->fadePercent, 1 ) ) {
+		if ( curve && ( !key.Icmp( "parm" ) || !key.Icmp( "parms" ) ) ) {
+			if ( !RunnerRange( lex, curve->parm, 1 ) ) {
 				return false;
 			}
 			continue;
 		}
-		if ( tail && !key.Icmp( "flags" ) ) {
+		if ( curve && ( !key.Icmp( "flags" ) || !key.Icmp( "flag" ) ) ) {
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
-				tail->nonlinearFade |= !flag.Icmp( "nonlinear" );
+				curve->AddFlag( flag.c_str( ) );
 			}
 			continue;
 		}
@@ -107,7 +107,7 @@ static bool RunnerEnvelope( idLexer &lex, float *start, float *end, int componen
 	return false;
 }
 
-static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bool drain ) {
+static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bool drain, bool sprite ) {
 	if ( !lex.ExpectTokenString( "{" ) ) {
 		return false;
 	}
@@ -199,11 +199,11 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				return false;
 			}
 		} else if ( !key.Icmp( "size" ) ) {
-			if ( !RunnerEnvelope( lex, stage.size, stage.sizeEnd, 1 ) ) {
+			if ( !RunnerEnvelope( lex, stage.size, stage.sizeEnd, 1, sprite ? &stage.sizeCurve : NULL ) ) {
 				return false;
 			}
 		} else if ( !key.Icmp( "alpha" ) ) {
-			if ( !RunnerEnvelope( lex, stage.fade, stage.fadeEnd, 1, stage.tail ? &stage : NULL ) ) {
+			if ( !RunnerEnvelope( lex, stage.fade, stage.fadeEnd, 1, sprite || stage.tail ? &stage.alphaCurve : NULL ) ) {
 				return false;
 			}
 		} else {
@@ -282,9 +282,10 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		stage.tail	= debris && !type.Icmp( "tail" );
 		stage.model = debris && !type.Icmp( "emitter" );
 		stage.shake = debris && !type.Icmp( "cameraShake" );
+		const bool sprite = !type.Icmp( "particle" );
 		if ( ( !stage.light && !stage.sound && !stage.model && !stage.shake && !stage.tail && !stage.electricity &&
-			   type.Icmp( "particle" ) ) ||
-			 !ReadRunnerStage( lex, stage, debris, drain ) ) {
+			   !sprite ) ||
+			 !ReadRunnerStage( lex, stage, debris, drain, sprite ) ) {
 			return false;
 		}
 		stages[ count++ ] = stage;

@@ -17,6 +17,65 @@
 
 namespace openq4::bse {
 
+// A missing directive leaves the native envelope active. An explicit
+// zero holds the start value, even if the EFX also gives an end value.
+struct SpriteCurve {
+	int	  flags	  = -1;
+	float minimum = 0.0f;
+	float maximum = 0.0f;
+
+	bool operator!=( const SpriteCurve &other ) const {
+		return flags != other.flags || minimum != other.minimum || maximum != other.maximum;
+	}
+
+	bool Valid( ) const {
+		const int shape = flags & ~16;
+		return ( ( shape >= 0 && shape <= 5 ) || shape == 8 || shape == 9 ) && std::isfinite( minimum ) &&
+			   std::isfinite( maximum ) && minimum <= maximum;
+	}
+
+	bool Randomized( ) const {
+		return flags >= 0 && ( flags & 16 ) != 0;
+	}
+
+	float Sample( float fraction ) const {
+		return minimum + fraction * ( maximum - minimum );
+	}
+
+	// CParticle::UpdateAlpha and UpdateSize weight the start endpoint.
+	// Nonlinear waits for the breakpoint, clamp finishes there. Linear
+	// averages with either of those but multiplies the cosine wave.
+	float StartWeight( float age, float elapsed, float parameter ) const {
+		const float t	   = age < 0.0f ? 0.0f : age > 1.0f ? 1.0f : age;
+		const float linear = ( flags & 1 ) ? 1.0f - t : 1.0f;
+		if ( flags & 8 ) {
+			return linear * std::cos( elapsed * parameter * 3.14159265358979323846f );
+		}
+		const float point = parameter * 0.01f;
+		float		weight;
+		if ( flags & 2 ) {
+			weight = t > point ? 1.0f - ( t - point ) / ( 1.0f - point ) : 1.0f;
+		} else if ( flags & 4 ) {
+			weight = t < point ? ( point - t ) / point : 0.0f;
+		} else {
+			return linear;
+		}
+		return ( flags & 1 ) ? ( linear + weight ) * 0.5f : weight;
+	}
+};
+
+// Render views at the same presentation time share one local random
+// sequence. Neither a pause nor a portal advances another emitter's RNG.
+constexpr unsigned int SpriteCurveSeed( unsigned int spawnSeed, int time ) {
+	return spawnSeed ^ ( static_cast<unsigned int>( time ) * 0x9e3779b9u );
+}
+
+inline float SpriteAlpha( float start, float end, float weight, float scale = 1.0f ) {
+	const float value = start * weight + end * ( 1.0f - weight );
+	// Alpha randomizes the clamped result. Size randomizes the weight.
+	return scale * ( value < 0.0f ? 0.0f : value > 1.0f ? 1.0f : value );
+}
+
 // Raven sprite rates are degrees per 100 ms. Only Academy MP damps the
 // rate, after the visible step. Separate views can share one sample.
 struct SpriteRotation {

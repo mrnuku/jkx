@@ -48,8 +48,8 @@ static bool ExportRunnerSpray( assetSet_t &assets, const idStr &root, const char
 		return false;
 	}
 	const runnerStage_t &tail = stages[ 0 ];
-	if ( !tail.tail || !tail.physics || !tail.impactKills || !tail.alpha || !tail.nonlinearFade ||
-		 tail.fadePercent[ 0 ] != tail.fadePercent[ 1 ] || tail.fadePercent[ 0 ] < 0 || tail.fadePercent[ 0 ] >= 100 ||
+	if ( !tail.tail || !tail.physics || !tail.impactKills || !tail.alpha || !( tail.alphaCurve.flags & runnerCurve_t::NONLINEAR ) ||
+		 tail.alphaCurve.parm[ 0 ] != tail.alphaCurve.parm[ 1 ] || tail.alphaCurve.parm[ 0 ] < 0 || tail.alphaCurve.parm[ 0 ] >= 100 ||
 		 tail.refCount != 1 || tail.refs[ 0 ].Icmp( green ? "gfx/effects/greenShot" : "gfx/effects/blaster_blob" ) ) {
 		return false;
 	}
@@ -61,7 +61,7 @@ static bool ExportRunnerSpray( assetSet_t &assets, const idStr &root, const char
 	// CTail::CalcNewEndpoint draws back toward the previous position.
 	// These straight, impact-killed bolts keep their collision sample at
 	// the head. Fade starts only after the authored percentage of life.
-	const float rate = 100.0f / ( 100.0f - tail.fadePercent[ 0 ] );
+	const float rate = 100.0f / ( 100.0f - tail.alphaCurve.parm[ 0 ] );
 	media.materials += "table " + root + "_fade { clamp { 0, 1 } }\n";
 	idStr bolt = va( "spawner \"bolt\" { count %g,%g\nline { trailingLine duration %g,%g ", tail.count[ 0 ],
 					 tail.count[ 1 ], tail.life[ 0 ] * 0.001f, tail.life[ 1 ] * 0.001f );
@@ -101,9 +101,13 @@ static bool ExportRunnerSpray( assetSet_t &assets, const idStr &root, const char
 	return media.Publish( );
 }
 
-static void RunnerRotation( idStr &fx, const runnerStage_t &stage, bool multiplayer ) {
+static void RunnerSpriteMotion( idStr &fx, const runnerStage_t &stage, bool multiplayer ) {
 	char text[ 96 ];
 	RunnerRotationText( text, stage.rotationDelta, outputNamespace.academy, multiplayer );
+	fx += text;
+	stage.alphaCurve.Write( text, true, stage.fade, stage.fadeEnd );
+	fx += text;
+	stage.sizeCurve.Write( text, false, stage.size, stage.sizeEnd );
 	fx += text;
 }
 
@@ -140,7 +144,7 @@ static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const 
 	const float b = stage.gravity[ 1 ] / -800.0f;
 	fx += va( "\nsprite { duration %g,%g %s material \"%s\" gravity %g,%g\n", stage.life[ 0 ] * 0.001f,
 			  stage.life[ 1 ] * 0.001f, stage.alpha ? "" : "blend add", material.c_str( ), Min( a, b ), Max( a, b ) );
-	RunnerRotation( fx, stage, multiplayer );
+	RunnerSpriteMotion( fx, stage, multiplayer );
 	RunnerImpact( fx, stage );
 	fx += "start { ";
 	RunnerVector( fx, "position", stage.origin );

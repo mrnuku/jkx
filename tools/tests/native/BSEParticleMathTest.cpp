@@ -25,7 +25,65 @@ static bool SameBits(float a, float b) { return std::memcmp(&a, &b, 4) == 0; }
 
 struct Vert { float xyz[3]; unsigned char color[4]; float rest[12]; };
 
+static void CheckSpriteCurves( ) {
+	using namespace openq4::bse;
+	SpriteCurve curve;
+	CHECK( !curve.Valid( ) );
+	curve.flags = 0;
+	CHECK( curve.Valid( ) && curve.StartWeight( 0.75f, 0.15f, 0 ) == 1.0f );
+	curve.flags = 1;
+	CHECK( curve.StartWeight( 0.75f, 0.15f, 0 ) == 0.25f );
+	curve.flags = 2;
+	CHECK( curve.StartWeight( 0.5f, 0.15f, 50 ) == 1.0f );
+	CHECK( curve.StartWeight( 0.75f, 0.15f, 50 ) == 0.5f );
+	CHECK( curve.StartWeight( 1.0f, 0.15f, 100 ) == 1.0f );
+	CHECK( curve.StartWeight( 1.0f, 0.15f, 50 ) == 0.0f );
+	curve.flags	  = 3;
+	curve.minimum = 70;
+	curve.maximum = 80;
+	CHECK( curve.Valid( ) && curve.Sample( 0.5f ) == 75.0f );
+	CHECK( curve.Sample( 0 ) == 70.0f && curve.Sample( 1 ) == 80.0f );
+	// The first small_fire particle combines both linear blends.
+	CHECK( curve.StartWeight( 0.5f, 0.25f, 80 ) == 0.75f );
+	curve.flags = 4;
+	CHECK( curve.StartWeight( 0.0f, 0.0f, 0 ) == 0.0f );
+	CHECK( curve.StartWeight( 0.0f, 0.0f, 50 ) == 1.0f );
+	CHECK( curve.StartWeight( 0.25f, 0.15f, 50 ) == 0.5f );
+	CHECK( curve.StartWeight( 0.5f, 0.15f, 50 ) == 0.0f );
+	curve.flags = 5;
+	CHECK( curve.StartWeight( 0.5f, 0.25f, 50 ) == 0.25f );
+	curve.flags = 6;
+	CHECK( !curve.Valid( ) );
+	curve.flags = 8;
+	CHECK( curve.Valid( ) && std::fabs( curve.StartWeight( 0.75f, 0.5f, 2 ) + 1.0f ) < 0.00001f );
+	curve.flags = 9;
+	CHECK( curve.Valid( ) && std::fabs( curve.StartWeight( 0.75f, 0.5f, 2 ) + 0.25f ) < 0.00001f );
+	CHECK( SpriteAlpha( 1.0f, 0.0f, -0.5f ) == 0.0f );
+	CHECK( SpriteAlpha( 0.0f, 1.0f, -0.5f ) == 1.0f );
+	CHECK( SpriteAlpha( 0.0f, 0.25f, -0.5f ) == 0.375f );
+	// RAND can accompany each shape, including an otherwise fixed value.
+	for ( int i = 0; i <= 9; ++i ) {
+		curve.flags = 16 | i;
+		CHECK( curve.Valid( ) == ( i != 6 && i != 7 ) );
+		CHECK( curve.Randomized( ) );
+	}
+	curve.flags = 16;
+	CHECK( curve.StartWeight( 0.5f, 0.1f, 40 ) == 1.0f );
+	CHECK( SpriteAlpha( 0.0f, 1.0f, -0.5f, 0.5f ) == 0.5f );
+	CHECK( SpriteAlpha( 0.5f, 0.75f, 1.0f, 0.5f ) == 0.25f );
+	const unsigned int frame = SpriteCurveSeed( 11, 120 );
+	CHECK( frame == SpriteCurveSeed( 11, 120 ) );
+	CHECK( frame != SpriteCurveSeed( 11, 121 ) );
+	CHECK( frame != SpriteCurveSeed( 12, 120 ) );
+	curve.flags = 32;
+	CHECK( !curve.Valid( ) );
+	curve.flags	  = 9;
+	curve.minimum = 90;
+	CHECK( !curve.Valid( ) );
+}
+
 int main() {
+	CheckSpriteCurves( );
 	using namespace openq4::bse;
 	// The same timestamp can be rendered by a main view and a portal.
 	SpriteRotation steady;

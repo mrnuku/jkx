@@ -1,5 +1,6 @@
 #include "src/tools/q3converter/Q3Rotor.h"
 #include "src/tools/q3converter/Q3Flyby.h"
+#include "src/tools/q3converter/Q3RunnerCurve.h"
 #include "src/tools/q3converter/Q3RunnerRotation.h"
 
 // Five silent pulses and one choice per CHAN_LESS_ATTEN sample.
@@ -577,6 +578,52 @@ static void TestSilentSpeaker( fixture_t fixture ) {
 		   "missing Academy NPC voice discarded the speaker use callback or supplied a substitute sound" );
 }
 
+static void TestRunnerCurves( ) {
+	char text[ 96 ];
+	const float start[] = { 4, 5 };
+	const float end[] = { 12, 12 };
+	runnerCurve_t size;
+	size.Write( text, false, end, end );
+	Check( !text[ 0 ], "leave fixed sprites unchanged" );
+	size.Write( text, false, start, start );
+	Check( !strcmp( text, "ravenSizeCurve 0 0 0\n" ), "hold one random size sample without interpolation" );
+	size.Write( text, false, start, end );
+	Check( !strcmp( text, "ravenSizeCurve 0 0 0\n" ), "ignore unflagged fire endpoint" );
+	size.AddFlag( "Linear" );
+	size.Write( text, false, start, end );
+	Check( !text[ 0 ], "use native linear sprite motion" );
+	size.AddFlag( "clamp" );
+	size.parm[ 0 ] = 20;
+	size.parm[ 1 ] = 10;
+	size.Write( text, false, start, end );
+	Check( !strcmp( text, "ravenSizeCurve 5 10 20\n" ), "storm blast size clamp and reversed range" );
+	runnerCurve_t alpha;
+	alpha.AddFlag( "nonlinear" );
+	alpha.parm[ 0 ] = 50;
+	alpha.parm[ 1 ] = 60;
+	alpha.Write( text, true, start, end );
+	Check( !strcmp( text, "ravenAlphaCurve 2 50 60\n" ), "storm spark alpha" );
+	runnerCurve_t steam = alpha;
+	steam.AddFlag( "linear" );
+	steam.Write( text, true, start, end );
+	Check( !strcmp( text, "ravenAlphaCurve 3 50 60\n" ), "storm steam alpha" );
+	alpha.AddFlag( "random" );
+	alpha.Write( text, true, start, end );
+	Check( !strcmp( text, "ravenAlphaCurve 18 50 60\n" ), "storm randomized spark alpha" );
+	runnerCurve_t wave;
+	wave.AddFlag( "wave" );
+	wave.parm[ 0 ] = 2;
+	wave.parm[ 1 ] = 5;
+	wave.Write( text, true, start, end );
+	Check( !strcmp( text, "ravenAlphaCurve 8 2 5\n" ), "fire wave frequency in source units" );
+	wave.AddFlag( "linear" );
+	wave.parm[ 0 ] = -0.5f;
+	wave.Write( text, false, start, end );
+	Check( !strcmp( text, "ravenSizeCurve 9 -0.5 5\n" ), "linear motion with signed wave" );
+	wave.AddFlag( "nonlinear" );
+	Check( wave.flags == 5, "Raven parameter modes share two bits" );
+}
+
 // Model 1 is the 16-unit hull, model 2 the 48-unit hull. A single
 // target marker can serve multiple independently linked receivers.
 static void TestMapVolumes( fixture_t &fixture ) {
@@ -595,6 +642,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 	Check( !strcmp( rotation, "ravenRotationDelta -3 3 1\nravenRotationNear 4\n" ), "Academy arena spin decay" );
 	RunnerRotationText( rotation, still, true, true );
 	Check( !rotation[ 0 ], "leave static sprites unchanged" );
+	TestRunnerCurves( );
 	TestSilentSpeaker( fixture );
 	TestLightningVolumes( fixture );
 	TestStaticModelPose( fixture );

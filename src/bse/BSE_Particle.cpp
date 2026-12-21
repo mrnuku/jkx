@@ -1112,10 +1112,15 @@ void rvSpriteParticle::FinishSpawn( rvBSE *effect, rvSegment *segment, float bir
 	if ( pt ) {
 		const idVec2 &range	 = pt->mRotationDelta;
 		mSpriteRotation.rate = range.x;
-		if ( range.x != range.y ) {
+		if ( range.x != range.y || pt->mAlphaCurve.flags >= 0 || pt->mSizeCurve.flags >= 0 ) {
 			// Sample once without shifting the random sequence of other emitters.
 			idRandom2 random( rvRandom::GetSeed( ) );
-			mSpriteRotation.rate += random.RandomFloat( ) * ( range.y - range.x );
+			if ( range.x != range.y ) {
+				mSpriteRotation.rate += random.RandomFloat( ) * ( range.y - range.x );
+			}
+			mAlphaParameter = pt->mAlphaCurve.Sample( random.RandomFloat( ) );
+			mSizeParameter	= pt->mSizeCurve.Sample( random.RandomFloat( ) );
+			mCurveSeed		= random.GetSeed( );
 		}
 	}
 }
@@ -1193,6 +1198,28 @@ bool rvSpriteParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const
 	// evaluated in place instead of through the particle's virtual table.
 	float size[2] = { 1.0f, 1.0f };
 	pt->mpSizeEnvelope->Evaluate(mSizeEnv, evalTime, mOneOverDuration, size);
+	float sizeScale	 = 1.0f;
+	float alphaScale = 1.0f;
+	if ( pt->mSizeCurve.Randomized( ) || pt->mAlphaCurve.Randomized( ) ) {
+		idRandom2 random( openq4::bse::SpriteCurveSeed( mCurveSeed, effect->GetPresentationMsec( ) ) );
+		if ( pt->mSizeCurve.Randomized( ) ) {
+			sizeScale = random.RandomFloat( );
+		}
+		if ( pt->mAlphaCurve.Randomized( ) ) {
+			alphaScale = random.RandomFloat( );
+		}
+	}
+	if ( pt->mAlphaCurve.flags >= 0 ) {
+		const float weight = pt->mAlphaCurve.StartWeight( evalTime * mOneOverDuration, evalTime, mAlphaParameter );
+		color[ 3 ]		   = openq4::bse::SpriteAlpha( *mFadeEnv.GetStart( ), *mFadeEnv.GetEnd( ), weight, alphaScale );
+	}
+	if ( pt->mSizeCurve.flags >= 0 ) {
+		const float weight =
+			sizeScale * pt->mSizeCurve.StartWeight( evalTime * mOneOverDuration, evalTime, mSizeParameter );
+		for ( int i = 0; i < 2; ++i ) {
+			size[ i ] = mSizeEnv.GetStart( )[ i ] * weight + mSizeEnv.GetEnd( )[ i ] * ( 1.0f - weight );
+		}
+	}
 	float rotation = 0.0f;
 	pt->mpRotateEnvelope->Evaluate(mRotationEnv, evalTime, mOneOverDuration, &rotation);
 	if ( mSpriteRotation.rate != 0.0f || mSpriteRotation.degrees != 0.0f ) {
