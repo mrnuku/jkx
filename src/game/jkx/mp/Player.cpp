@@ -875,6 +875,9 @@ void jkxMultiplayerPlayer::SeverLimbMP( jkx::hitLoc_t region, const idVec3 &poin
 		 !limbEvent.Queue( predicted.life, predicted.life, region ) ) {
 		return;
 	}
+	if ( GetGameTitle( ) == jkx::GAME_JK2 ) {
+		jkxSeveredLimb::LaunchJK2MP( *this, region, point, direction, LimbSeedMP( ) );
+	}
 	limbPoint	 = point;
 	limbVelocity = direction;
 	byte	 buffer[ limbMessageSize ];

@@ -813,3 +813,7 @@ Academy SP P_WorldEffects requests one point of slime damage after drowning and 
 ### Detached part motion after combat
 
 The W8 [campaign scheduling](jkx-world-source-inventory.md#w8-campaign-limb-scheduling) and [arena motion](jkx-world-source-inventory.md#w8-arena-fragment-motion) findings supersede the earlier rigid-body description for MP. SP retains native body motion. MP uses the event's pose and launch state with client-only box sweeps. Earlier two-peer contact results establish delivery on that build only. The new flight paths need fresh W9 checks.
+
+### W8 Outcast multiplayer fragment authority
+
+The successful life gate in [SeverLimbMP](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::SeverLimbMP") now launches [server contact simulation](jkx-world-source-inventory.md#w8-authoritative-outcast-limb-contacts) before client presentation. Outcast uses slot and life as a common seed for the lifetime and spin draws. No native packet layout change. Academy retains client ex-physics. W9 must check attribution and absence of duplicate hits on a listen server.

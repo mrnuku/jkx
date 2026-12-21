@@ -163,6 +163,10 @@ public:
 	bool WriteInitialDeathPose( idBitMsg &msg );
 	void SeverLimbMP( jkx::hitLoc_t region, const idVec3 &point, const idVec3 &direction );
 	bool WriteInitialLimbMP( idBitMsg &msg ) const;
+
+	int LimbSeedMP( ) const {
+		return ( entityNumber << 8 ) ^ predicted.life;
+	}
 	bool WriteInitialLookJK3( idBitMsg &msg );
 	bool CorrectMotionMP( );
 	void ApplyBodyPoseMP( bool aim, const idAngles &correction, float legTurn, int direction );

@@ -22,6 +22,7 @@ struct limbFlight_t {
 	idVec3	 lastPosition;
 	idAngles launchAngles;
 	idAngles spin;
+	int		 impactEntity	= ENTITYNUM_NONE;
 	int		 trajectoryTime = 0;
 	int		 nextStep		= 0;
 	int		 bounces		= 0;
@@ -63,6 +64,7 @@ inline void limbFlight_t::RestJK2( const idMat3 &axis ) {
 }
 
 inline void limbFlight_t::RunObjectJK2( idClip &clip ) {
+	impactEntity		   = ENTITYNUM_NONE;
 	const int	   now	   = gameLocal.time;
 	const float	   seconds = MS2SEC( now - trajectoryTime );
 	const idAngles angles  = launchAngles + spin * MS2SEC( now - launchTime );
@@ -138,6 +140,11 @@ inline void limbFlight_t::RunObjectJK2( idClip &clip ) {
 		if ( clip.TraceBounds( support, worldOrigin, worldOrigin, bounds, MASK_SOLID, NULL ) ||
 			 clip.TraceBounds( support, worldOrigin, end, bounds, MASK_SOLID, NULL ) ) {
 			worldOrigin = support.endpos;
+			const int		number = support.c.entityNum;
+			const idEntity *target = number >= 0 && number < ENTITYNUM_WORLD ? gameLocal.entities[ number ] : NULL;
+			if ( target && LimbImpactJK2MP( support.fraction, target->fl.takedamage ) ) {
+				impactEntity = number;
+			}
 			if ( jkx::LimbSlopeJK2MP( support.c.normal.z, -gravity ) ) {
 				RestJK2( jkx::PitchRollForSlope( support.c.normal, angles ).ToMat3( ) );
 				return;

@@ -5,6 +5,12 @@
 namespace jkx {
 constexpr int LIMB_THINK_MSEC = 100;
 
+// G_RunObject calls DoImpact on a second blocked sweep, including a
+// zero-length trace against a damageable brush. Never use missile speed.
+constexpr bool LimbImpactJK2MP( float fraction, bool damageable ) {
+	return fraction < 1.0f && ( fraction > 0.0f || damageable );
+}
+
 // CG_General smooths the Academy model part only, never its physics.
 // A correction beyond this distance replaces the displayed origin.
 constexpr float LimbBlendJK3MP( float distanceSquared, float timeScale ) {

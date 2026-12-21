@@ -82,6 +82,14 @@ static_assert( !jkx::LimbStopsSP( 0.7f, 0 ) && !jkx::LimbStopsSP( 1, 40 ) && jkx
 static_assert( jkx::LIMB_THINK_MSEC == 100 && jkx::EX_PHYS_STEP_MSEC == 50 );
 static_assert( jkx::LimbBlendJK3MP( 18000, 1 ) == 0.5f && jkx::LimbBlendJK3MP( 18001, 1 ) == 1.0f );
 static_assert( jkx::LimbBlendJK3MP( 4, 0.5f ) == 0.25f && jkx::LimbBlendJK3MP( 4, 3 ) == 1.5f );
+static_assert( jkx::LimbImpactJK2MP( 0, true ) && !jkx::LimbImpactJK2MP( 0, false ) );
+static_assert( jkx::LimbImpactJK2MP( 0.5f, false ) && !jkx::LimbImpactJK2MP( 1, true ) );
+static_assert( jkx::MineImpactMP( jkx::gameVariant_t::JK2MP, 800 * 0.25f, 1, false, 1, 1 ) == 0 );
+static_assert( jkx::MineImpactMP( jkx::gameVariant_t::JK2MP, 1999 * 0.25f, 1, false, 1, 1 ) == 0 );
+static_assert( jkx::MineImpactMP( jkx::gameVariant_t::JK2MP, 2000 * 0.25f, 1, false, 1, 1 ) == 2 );
+static_assert( jkx::MineImpactMP( jkx::gameVariant_t::JK2MP, 3999 * 0.25f, 1, false, 1, 0 ) == 0 );
+static_assert( jkx::MineImpactMP( jkx::gameVariant_t::JK2MP, 4000 * 0.25f, 1, false, 1, 0 ) == 2 );
+static_assert( jkx::MineImpactMP( jkx::gameVariant_t::JK2MP, 4000 * 0.25f, 1, true, 1, 0 ) == 0 );
 static_assert( jkx::LimbReboundsJK2MP( 1, false, false ) && !jkx::LimbReboundsJK2MP( 1, true, false ) );
 static_assert( jkx::LimbReboundsJK2MP( 1, true, true ) && !jkx::LimbReboundsJK2MP( 0, true, true ) );
 static_assert( jkx::LimbRestDeadlineJK2MP( 1100, 8000 ) == 6100 );
