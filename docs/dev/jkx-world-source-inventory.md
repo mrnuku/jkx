@@ -4558,3 +4558,7 @@ Outcast 85f5846 code/game/g_items.cpp:207 and Academy d71d53e code/game/g_items.
 [PickupTargetItem](../../src/game/jkx/ai/NPC.cpp "jkxNPC::PickupTargetItem") and [GiveToPlayer](../../src/game/Item.cpp "idItem::GiveToPlayer") resolve the loose amount through BatteryPickupQuantity. An eligible NPC starts empty and stores the accepted charge on its own actor. BatteryTransfer rejects a full pool and caps partial fills at 2500. Overflow is lost, while the separate Gonk path keeps its reserve. Only a successful NPC grant runs the pickup targets. Generic saber handoff and special mechanical shields remain separate dependencies.
 
 CampaignInventoryTest covers empty, nearly full, full and count override cases. W9 needs a synthetic flagged battery, an eligible recipient, a repeat at capacity and a Gonk exclusion in each campaign.
+
+### W8 Arena object impact owner
+
+[ObjectContactMP](../../src/game/jkx/mp/ObjectContact.h "ObjectContactMP") moves the shared G_RunObject damage and knockback calculation out of the mine implementation. The two MP callers preserve trace eligibility and supply the moving entity, post-trigger velocity and local gravity. The change retains their material, slot-zero, water, ownership and hit-response rules. Both campaigns use their separate DoObjectImpact path. Compare blocked and unobstructed sweeps in the W9 batch.
