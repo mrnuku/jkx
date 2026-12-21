@@ -702,11 +702,11 @@ Academy SP g_cmds.cpp 875. JKX c17f6d932 owns use and 49bea8c3e adds persistence
 
 Mapped blocks `weapon.switch.sp.1`, `weapon.switch.sp.2`, `weapon.switch.sp.3`, `weapon.switch.mp.1`, `weapon.switch.mp.2`.
 
-**JK2SP** Outcast starts dropping then commits the slot before raising. In JKX the ideal slot is distinct from the current weapon. Weapon_Combat requests PutAway, waits for holstering and calls SetWeapon then Raise. Check an interruption before holster and another during raise. The SDK readiness tests do not guarantee Raven’s 200 and 250 ms increments.
+**All four variants** use the [player switch clock](#a2-weapon-switch-clock) for ordinary changes. A0 and the earlier 86b38d529 firing gate still inform admission. Previously ordinary weapons waited for native holstering and the saber holstered immediately.
 
-**JK3SP** Academy cycles owned weapons through CycleWeaponSP and the CycleWeaponJK3 order and checks the manual selection deadline separately. The shared holster branch consumes the ideal slot. Compare next and previous across concussion and rocket, then switch again during a raise. OpenJK changes the SP player selection check in PM_BeginWeaponChange.
+**JK3SP** cycles through CycleWeaponSP and CycleWeaponJK3. Manual selector deadlines remain independent. Compare switching in both directions across concussion and rocket, then retarget during raise. OpenJK changes the SP player selection check in PM_BeginWeaponChange.
 
-**JK2MP, JK3MP** JKX selection admits an owned remote without ammo. SDK catchup installs the weapon directly while ordinary selection waits for holstering. Compare a local request with snapshot catchup. Neither proves the 200 ms dropping and 250 ms raising windows are identical.
+**JK2MP, JK3MP** allow the empty remote with a planted pack. Compare predicted and accepted selections against direct SDK catch-up, including a rejected selection that returns to the weapon still in hand.
 
 SP begin 5481/8893, MP 2729/5604. The former JK2MP candidate ScheduleWeaponSwitch is inside _XENON, inherited from c54fdfc3e. The active branch at the same revision survives in upstream 9453fe45b. JKX 95a149c8e adds Academy SP selection guards. The historical multiplayer reserve check is preserved.
 
@@ -2327,4 +2327,14 @@ Both MP releases search descending ordinals, exclude four explosives in safe mod
 
 LLVM 23.1.7 Release and the combat policy fixture passed. WeaponReplacementTest covers all 13 and 16 arena ordinals, safe filtering, planted and absent packs, both campaign orders and the original explosive exclusion. The staged game module matches the linked DLL (SHA-256 C4F8B627E21CD0E40BA10583DC71B160376636E344900DCFC3E731AEEC9FC686).
 
-The remaining A2 timing work belongs to Weapon_Combat and the weapon states. Check the latest requested slot at the 200 ms drop boundary, 250 ms raise and interruption during both phases. Arena replay needs a separate repeated generic-command check. Academy pilot immediate fire requires the absent MP vehicle command producer. Verify the piloted CLASS_VEHICLE path directly when that producer exists.
+At 9fbb98217, Weapon_Combat and the weapon states still awaited the [A2 weapon switch clock](#a2-weapon-switch-clock). Arena replay needs a separate repeated generic-command check. Academy pilot immediate fire requires the absent MP vehicle command producer. Verify the piloted CLASS_VEHICLE path directly when that producer exists.
+
+### A2 weapon switch clock
+
+Raven 85f5846 and d71d53e share PM_BeginWeaponChange and PM_FinishWeaponChange ordering across the four player paths. Upstream 9453fe45b supplies the view weapon, states and snapshot transport. The previous 86b38d529 cooldown check guarded campaign lowering only. [UpdateWeaponSwitch](../../src/game/jkx/weapon/Switch.inl "idPlayer::UpdateWeaponSwitch") now accepts the request after a committed shot or saber move, clears zoom and runs [Begin](../../src/game/jkx/weapon/Switch.h "Begin") once. A second request during the 200 ms drop changes only the desired slot. [FinishDrop](../../src/game/jkx/weapon/Switch.h "FinishDrop") checks the deadline. The player checks ownership again before switching and spending 250 ms raising, even when reselecting the original slot. An intervening request during raise adds 200 ms to the remaining time. The ready command consumes no attack.
+
+Both arena PM_Weapon implementations and Outcast SP ordinary weapons subtract frame time without clamping. The first 8 ms overdue frame therefore leaves 242 ms of raise. Outcast SP saber and Academy SP clamp the same frame and start a full 250 ms raise. The native view and torso states still play. Initial equips, forced grants and network catch-up keep their direct paths.
+
+The player dictionary persists campaign phase and absolute deadline independently of the current, ideal and previous slots. A rebuilt ordinary weapon resumes the old slot during a drop. The saber retains its saved thread. Arena matching snapshots keep a live clock. A rejected local drop back to the current slot clears the pending lower request. Player lifetime, spectator and entity changes reset the clock. Existing packets cannot tell a late observer the exact age of a missed switch.
+
+Release and fresh LLVM 23.1.7 diagnostics passed. WeaponSwitchTest in the native combat policy suite checks firing rejection, drop, reselect, retarget, frame overshoot, pause and copied state. The staged DLL matched the linked CADD4B4C7E363212E02366A73881329BBCB54508552E33BF26C48C99FC92EE3C build. A9 still needs actual save restoration, held fire at both deadlines, saber interruption and delayed or rejected multiplayer changes on Vulkan.

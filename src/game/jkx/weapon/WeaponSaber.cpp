@@ -2946,15 +2946,36 @@ bool jkxWeaponSaber::ReadBladeSocket( idVec3 &origin, idMat3 &axis, const idVec3
 }
 
 stateResult_t jkxWeaponSaber::State_Raise( const stateParms_t &parms ) {
-	SetStatus( WP_RISING );
+	if ( parms.stage == 0 ) {
+		SetStatus( WP_RISING );
+	}
+	if ( owner->WeaponRaising( ) ) {
+		return parms.stage == 0 ? SRESULT_STAGE( 1 ) : SRESULT_WAIT;
+	}
 	SetState( "Idle", parms.blendFrames );
+	if ( parms.stage == 1 ) {
+		// LaunchSaber reads the alternate button directly. Do not let it
+		// bypass the return from PM_Weapon on the ready command.
+		SetStatus( WP_READY );
+		return SRESULT_DONE_WAIT;
+	}
 	return SRESULT_DONE;
 }
 
 stateResult_t jkxWeaponSaber::State_Lower( const stateParms_t &parms ) {
+	// The requested slot can change back to this weapon during the drop.
+	if ( owner->WeaponRaising( ) ) {
+		SetState( "Raise", parms.blendFrames );
+		return SRESULT_DONE;
+	}
 	if ( parms.stage == 0 ) {
 		StopSwing( );
 		SetStatus( WP_LOWERING );
+	}
+	if ( parms.stage == 0 || parms.stage == 2 ) {
+		if ( owner->WeaponDropping( ) ) {
+			return parms.stage == 0 ? SRESULT_STAGE( 2 ) : SRESULT_WAIT;
+		}
 		SetStatus( WP_HOLSTERED );
 		return SRESULT_STAGE( 1 );
 	}

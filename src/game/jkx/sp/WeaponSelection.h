@@ -3,12 +3,6 @@
 #include "../jk3sp/weapon/Selection.h"
 
 namespace jkx {
-// PM_WeaponLightsaber owns its own move transitions. For the other
-// weapons only firing commits a positive cooldown, not holding a charge.
-constexpr bool WeaponChangeReadySP( int now, int nextAttack, bool saber ) {
-	return saber || now >= nextAttack;
-}
-
 // Raven's cycle debounce gives the skeletal model time to switch. A
 // newly selected saber stays up for at least half a second.
 constexpr bool SelectionReadySP( int now, int selected, bool saber ) {
