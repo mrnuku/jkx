@@ -178,7 +178,7 @@ struct chargeRule_t {
 	int	 maxCharge;
 	bool timedRelease;
 
-	bool Hold( int now, int start, int ammo, int &subtractTime, int &cost ) const {
+	constexpr bool Hold( int now, int start, int ammo, int &subtractTime, int &cost ) const {
 		cost = 0;
 		if ( now == start ) {
 			subtractTime = start + chargeSubTime;
@@ -195,6 +195,28 @@ struct chargeRule_t {
 		return true;
 	}
 };
+
+// The weapon firing routines use elapsed time, not the remaining ammo or
+// the number of PM_DoChargedWeapons debits. Siege can hold the scope long
+// after its last debit to reach the higher disintegration threshold.
+constexpr int DisruptorMaximumMP( bool siege ) {
+	return siege ? 200 : 60;
+}
+
+constexpr int DisruptorChargeMP( int held, bool siege ) {
+	const int count = held / 50 * 2;
+	const int limit = DisruptorMaximumMP( siege );
+	return count < 1 ? 1 : count < limit ? count : limit;
+}
+
+constexpr int DisruptorTracesMP( int charge ) {
+	return charge < 10 ? 1 : charge < 20 ? 2 : 3;
+}
+
+constexpr int DempChargeMP( int held ) {
+	const int count = held / 700;
+	return count < 1 ? 1 : count < 3 ? count : 3;
+}
 
 constexpr chargeRule_t ChargeRule( weapon_t weapon, bool = false ) {
 	switch ( weapon ) {
