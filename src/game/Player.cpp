@@ -45,6 +45,7 @@
 #include "jkx/mp/TeamForce.h"
 #include "jkx/mp/SlotImpulse.h"
 #include "jkx/gamesys/ForceBindings.h"
+#include "jkx/gamesys/ForceInput.h"
 #include "jkx/force/Powers.h"
 #include "jkx/gamesys/Footstep.h"
 #include "jkx/hud/ClassicHud.h"
@@ -163,7 +164,6 @@ static const float JK2_JUMP_HEIGHTS[]	   = { 32.0f, 96.0f, 192.0f, 384.0f };
 static const int   JK2_JUMP_ENERGY_COST		= 5;
 static const int   JK2_JUMP_DRAIN_INTERVAL	= 100;
 static const float JK2_JUMP_STRENGTHS[]		= { 0.0f, 420.0f, 590.0f, 840.0f };
-static const int   JK2_FORCE_RECOVERY_DELAY = 1000;
 static const int   JK2_FORCE_RECOVERY_STEP	= 100;
 
 static const int JK2_FORCE_PUSH_IMPULSE	  = 54;
@@ -186,10 +186,11 @@ static const int   JK2_FORCE_GRIP_HOLD_MSEC		= 100;
 
 static const int JK2_MIND_TRICK_IMPULSE		= 58;
 static const int JK2_MIND_TRICK_COST		= 20;
-static const int JK2_LIGHTNING_START_ENERGY = 25;
 static const int JK2_LIGHTNING_TICK_COST	= 2;
 static const int JK2_LIGHTNING_TICK_MSEC	= 100;
 
+idCVar jkx::g_saberRestrictForce( "g_saberRestrictForce", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_SERVERINFO | CVAR_BOOL,
+								  "Apply Academy saber restrictions to Force gestures" );
 static idCVar selectedForcePower( "selectedForcePower", "push", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO,
 								  "selected JK2 Force power" );
 
@@ -13314,7 +13315,9 @@ void idPlayer::PerformImpulse( int impulse, bool consoleRequest ) {
 	}
 	// Team powers depend on server-only target acceptance. The client already sent EVENT_IMPULSE.
 	if ( ( impulse == jkx::teamHealImpulse || impulse == jkx::teamForceImpulse ) &&
-		 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && IsType( jkxMultiplayerPlayer::Type ) ) {
+		 ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
+		   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) &&
+		 IsType( jkxMultiplayerPlayer::Type ) ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->ForceTeamPower( impulse == jkx::teamHealImpulse );
 		return;
 	}
@@ -13675,10 +13678,8 @@ void idPlayer::EvaluateControls( int campaignLimit ) {
 	UpdateViewAngles();
 	if ( IsJK2ForceWorld( ) && gameLocal.isNewFrame ) {
 		if ( jkx::AcademyForce( *this ) ) {
-			const int drain = firstAcademyBinding + int( jkx::campaignPower_t::Drain );
 			jkx::ForceDrainJK3( *this, viewAngles.ToForward( ),
-								CanUseJK2Force( this ) &&
-									( forceHeldBinding == drain || forceConsoleBinding == drain ) );
+								CanUseJK2Force( this ) && ( usercmd.buttons & BUTTON_FORCE_DRAIN ) );
 		}
 		UpdateJK2ForceGrip( );
 		UpdateJK2ForceLightning( );
@@ -15960,6 +15961,8 @@ void Cmd_OpenQ4TestInput_f( const idCmdArgs &args ) {
 			openq4TestInput.buttons |= BUTTON_FORCE_GRIP;
 		} else if ( !idStr::Icmp( arg, "forcelightning" ) ) {
 			openq4TestInput.buttons |= BUTTON_FORCE_LIGHTNING;
+		} else if ( !idStr::Icmp( arg, "forcedrain" ) ) {
+			openq4TestInput.buttons |= BUTTON_FORCE_DRAIN;
 		} else if ( !idStr::Icmp( arg, "zoom" ) ) {
 			openq4TestInput.buttons |= BUTTON_ZOOM;
 		} else if ( !idStr::Icmp( arg, "run" ) ) {

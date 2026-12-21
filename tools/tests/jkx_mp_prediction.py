@@ -3809,8 +3809,15 @@ def run(args):
             target = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
             for data in (authority, owner):
                 casts = re.findall(r"JKX_GRIP slot=1 time=(\d+) active=(\d) energy=(\d+) (\w+)=(\d+)", data)
+                expected = 70
+                if args.academy_contact and len(casts) == 2:
+                    # Academy debits the first held command, then the first
+                    # 16 ms tick strictly past each 100 ms deadline. Rank one
+                    # is released by input. Higher ranks end in DoGripAction.
+                    elapsed = int(casts[1][0]) - int(casts[0][0])
+                    expected -= 1 + (elapsed - int(args.grip == 1)) // 112
                 if (len(casts) != 2 or casts[0][1:] != ("1", "70", "rank", str(args.grip))
-                        or casts[1][1:] != ("0", "70", "cooldown", "3000")):
+                        or casts[1][1:] != ("0", str(expected), "cooldown", "3000")):
                     raise RuntimeError(f"Grip failed {casts}")
                 print("Grip", casts)
             for data in (authority, owner, target):

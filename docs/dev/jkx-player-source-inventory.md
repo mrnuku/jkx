@@ -1911,7 +1911,7 @@ Academy G_Knockdown protects PM_LockedAnim legs before breaking a lock. WP_Force
 
 ### Locked torso and Force activation
 
-Academy's WP_ForcePowerUsable checks the timed torso, separate from G_Knockdown's leg decision. [ForcePoseLockedJK3](../../src/game/jkx/jk3sp/force/Powers.inl "ForcePoseLockedJK3") checks the active actor and shares the script replacement timer. It gates new casts without keeping an existing toggle alive. The Academy Force fixture requests Sight, Protect and Heal under an upper-only lock and checks health, energy and timers before release. Ordinary Outcast and MP execution keep their existing gates.
+Academy's WP_ForcePowerUsable checks the timed torso, separate from G_Knockdown's leg decision. F1 moved ForcePoseLockedJK3 into the Academy branch of [ForceStartBlockedSP](../../src/game/jkx/sp/force/Eligibility.h "ForceStartBlockedSP"). The check shares the script replacement timer and gates new casts without keeping an existing toggle alive. The Academy Force fixture requests Sight, Protect and Heal under an upper-only lock and checks health, energy and timers before release. Outcast and MP skip the Academy campaign pose check.
 
 ### Academy grapple command ownership
 

@@ -54,6 +54,8 @@ const int BUTTON_INGAMESTATS = BIT(5);
 const int BUTTON_VOICECHAT = BIT(6);
 // ddynerman: tourney display
 const int BUTTON_TOURNEY = BIT(7);
+// The old tourney bit has no producer in JKX. Keep the 16-bit user command.
+const int BUTTON_FORCE_DRAIN = BIT( 7 );
 // twhitaker: strafe
 const int BUTTON_STRAFE = BIT(8);
 const int BUTTON_WEAPONWHEEL = BIT(9);

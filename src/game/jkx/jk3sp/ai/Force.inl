@@ -25,7 +25,7 @@ static bool JediForceJK3( jkxJedi &self, idActor &target, float reach, const idV
 		 JediRandomInt( 4 - idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) ) ) {
 		return false;
 	}
-	if ( args.GetInt( "force_heal_level" ) && JediRandomInt( 2 ) ) {
+	if ( args.GetInt( "force_heal_level" ) && JediRandomInt( 2 ) && !jkx::ForceStartBlockedSP( self ) ) {
 		args.SetInt( "force_heal_remaining", 25 );
 		args.SetInt( "force_heal_next", now );
 		return true;

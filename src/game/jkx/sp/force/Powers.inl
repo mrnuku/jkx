@@ -1,3 +1,5 @@
+#include "Eligibility.h"
+
 // Console and held selection retain the seven Outcast slots and the non-cycling jump binding.
 static constexpr int firstAcademyBinding = JK2_SELECTABLE_FORCE_COUNT + 1;
 
@@ -14,10 +16,10 @@ static int CampaignBinding( const idPlayer &player, const char *name ) {
 }
 
 // Keep the balance sampled by the action. Target callbacks can run between
-// the affordability check and the debit. Grip refreshes recovery independently.
+// the affordability check and the debit. Neither campaign sets a recovery
+// penalty here. Drain explicitly delays recovery for both participants.
 static void SpendForcePower( idDict &args, int remaining ) {
-	args.SetInt( "forcePower", remaining );
-	args.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+	args.SetInt( "forcePower", Max( 0, remaining ) );
 }
 
 static int ForceHealAmount( const idPlayer &player ) {
@@ -27,14 +29,19 @@ static int ForceHealAmount( const idPlayer &player ) {
 static int RegenerateForce( idPlayer &player ) {
 	idDict &args   = player.spawnArgs;
 	int		energy = GetForcePower( args );
-	if ( !gameLocal.isNewFrame || player.health <= 0 || gameLocal.time <= GetForcePowerRegenDebounceTime( args ) ||
-		 jkx::PlayerForceTimeScale( player ) != 1.0f || jkxWeaponSaber::UsingForceInFlight( player ) ) {
+	if ( !gameLocal.isNewFrame || player.health <= 0 || gameLocal.time <= GetForcePowerRegenDebounceTime( args ) ) {
 		return energy;
 	}
 	const bool academy = jkx::AcademyForce( player );
-	if ( academy &&
-		 ( jkx::UsingCampaignPower( player ) || args.GetInt( "force_grip_target" ) ||
-		   args.GetInt( "force_heal_remaining" ) || args.GetInt( "force_lightning_until" ) > gameLocal.time ) ) {
+	const bool active  = args.GetInt( "force_speed_until" ) > gameLocal.time || args.GetInt( "force_grip_target" ) ||
+						 args.GetInt( "force_heal_remaining" ) ||
+						 args.GetInt( "force_lightning_until" ) > gameLocal.time ||
+						 ( args.GetBool( "jump_extend" ) && args.GetBool( "jump_played_cue" ) ) ||
+						 ( academy && jkx::UsingCampaignPower( player ) );
+	const bool pose	   = academy && jkx::ForceUsingSaberAnimJK3(
+										player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+	if ( !jkx::ForceRegenDueSP( gameLocal.time, GetForcePowerRegenDebounceTime( args ), active,
+								jkxWeaponSaber::UsingForceInFlight( player ), academy, pose ) ) {
 		return energy;
 	}
 	if ( energy < JK2_FORCE_MAX_ENERGY ) {

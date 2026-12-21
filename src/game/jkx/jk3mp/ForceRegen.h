@@ -9,8 +9,10 @@ constexpr bool SaberInSpecialJK3MP( saberMoveName_t move ) {
 		   ( move >= LS_JUMPATTACK_CART_LEFT && move <= LS_HILT_BASH );
 }
 
-constexpr int ForceRegenIntervalJK3MP( int base, bool lone, int wins, int limit ) {
-	const int interval = lone ? int( base * ( limit > 0 ? 0.6 + 0.3 * wins / limit : 0.7 ) ) : base;
+constexpr int ForceRegenIntervalJK3MP( int base, bool lone, int wins, int limit, bool fastClass = false ) {
+	const int interval = fastClass ? base / 5
+						 : lone	   ? int( base * ( limit > 0 ? 0.6 + 0.3 * wins / limit : 0.7 ) )
+								   : base;
 	return interval > 0 ? interval : 1;
 }
 

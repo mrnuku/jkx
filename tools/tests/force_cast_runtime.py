@@ -20,6 +20,7 @@ void printHeal() {
 void setupAlly() {
     $player1.setOrigin('940 -1092 0');
     $player1.setKey("force_mindtrick_level", "1");
+    $player1.setKey("force_regen_at", "999999");
     $player1.setKey("forcePower", "100");
     sys.setSpawnArg("name", "ally_target");
     sys.setSpawnArg("origin", "820 -1092 4");
@@ -31,6 +32,7 @@ void reportAlly() {
 }
 void setupTrooper() {
     $player1.setOrigin('940 -1092 0');
+    $player1.setKey("force_regen_at", "999999");
     $player1.setKey("forcePower", "100");
     $player1.setKey("force_mindtrick_level", "3");
     sys.setSpawnArg("name", "charm_target");
@@ -70,6 +72,7 @@ void aimAtWall() {
 RESPONSE_SCRIPT = """
 void setupResponse(string actor) {
     $player1.setOrigin('940 -1092 0');
+    $player1.setKey("force_regen_at", "999999");
     $player1.setKey("force_mindtrick_level", "2");
     $player1.setKey("forcePower", "100");
     sys.setSpawnArg("name", "ally_target");
@@ -128,7 +131,8 @@ LIGHTNING_SCRIPT = """void prepareLightning() {
 void sampleLightning() {
     sys.println("LIGHTNING_SAMPLE " + $player1.getIntKey("forcePower") + " " +
         $player1.getIntKey("force_lightning_tick") + " " +
-        $player1.getIntKey("force_regen_at") + " " + $player1.getIntKey("force_lightning_until"));
+        $player1.getIntKey("force_regen_at") + " " + $player1.getIntKey("force_lightning_until") + " " +
+        $player1.getIntKey("lightningDebounce"));
 }
 """
 
@@ -202,9 +206,11 @@ def lightning(q4, arena):
                         'passive 1 neverDormant 1')
     commands += ["waitMsec 800", f"testMission call prepareLightning configs/{script.name}", "wait 5",
                  "testMission cone_front", "testMission cone_rear",
-                 "openq4_testInput 550 forcelightning aim cone_front", "waitMsec 300", "testMission player1",
-                 "waitMsec 380", "openq4_testInput 0", "testMission player1",
-                 "testMission call sampleLightning", "waitMsec 300", "testMission call sampleLightning",
+                 "openq4_testInput 550 forcelightning aim cone_front", "waitMsec 200", "testMission call sampleLightning",
+                 "waitMsec 100", "testMission player1", "waitMsec 120", "testMission call sampleLightning",
+                 "waitMsec 260", "openq4_testInput 0", "testMission call sampleLightning",
+                 "waitMsec 480", "testMission player1", "testMission call sampleLightning",
+                 "openq4_testInput 200 forcelightning aim cone_front", "waitMsec 300", "testMission call sampleLightning",
                  "testMission cone_front", "testMission cone_rear",
                  "waitMsec 900", "testMission call sampleLightning", "wait 5", "quit"]
     with script.open("x", encoding="ascii") as output:
@@ -221,7 +227,7 @@ def lightning(q4, arena):
             cfg.unlink()
     finally:
         script.unlink()
-    samples = [tuple(map(int, row)) for row in re.findall(r"^LIGHTNING_SAMPLE (\d+) (\d+) (\d+) (\d+)", log, re.M)]
+    samples = [tuple(map(int, row)) for row in re.findall(r"^LIGHTNING_SAMPLE (\d+) (\d+) (\d+) (\d+) (\d+)", log, re.M)]
     front_hp, rear_hp = ([int(hp) for hp in re.findall(rf"testMission: name=cone_{side} health=(\d+)", log)]
                          for side in ("front", "rear"))
     print(arena, "Lightning samples", samples, "front", front_hp, "rear", rear_hp)
@@ -230,12 +236,19 @@ def lightning(q4, arena):
     poses = re.findall(r"^testMissionAnim: name=player1 .*?legsClip=(\S*) torsoClip=(\S+)", log, re.M)
     assert [torso for legs, torso in poses] == [stem + "_HOLD", stem + "_RELEASE"], poses
     assert all("LIGHTNING" not in legs for legs, torso in poses), poses
-    assert len(samples) == 3 and samples[0] == samples[1], samples
-    energy, tick, regen, until = samples[0]
-    # Each hit schedules the next tick at +100 ms and recovery at +1000 ms.
-    # Check the two deadlines directly to tolerate different render rates.
-    assert 0 < energy <= 96 and energy % 2 == 0 and tick > 0 and regen - tick == 900 and until == 0, samples
-    assert samples[2][0] > energy and samples[2][1] == tick and samples[2][2] > regen, samples
+    assert len(samples) == 6, samples
+    early, held, tail, stopped, recovering, final = samples
+    # The active channel blocks regeneration without moving its deadline.
+    # After release the next due pulse can run immediately in both campaigns.
+    assert 0 < held[0] < early[0] < 100 and held[1] > early[1] and held[3] > 0, samples
+    assert held[2] == early[2] and held[0] % 2 == 0, samples
+    assert tail[0] < held[0] and tail[2] == held[2] and tail[3] > held[3], samples
+    # The last held command leaves a 500 ms tail. The first command after
+    # expiry sets a one-second cooldown, during which another press is ignored.
+    assert 1000 < stopped[4] - tail[3] <= 1100, samples
+    assert all(row[3] == 0 and row[1] == stopped[1] and row[4] == stopped[4] for row in samples[3:]), samples
+    assert stopped[0] < recovering[0] <= final[0] <= 100, samples
+    assert held[2] < recovering[2] < final[2], samples
     assert len(front_hp) == 2 and front_hp[1] < front_hp[0], front_hp
     assert len(rear_hp) == 2 and rear_hp[1] == rear_hp[0], rear_hp
     assert "clip model outside world bounds for entity 'cone_" not in log

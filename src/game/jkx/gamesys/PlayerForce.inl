@@ -1,3 +1,36 @@
+const jk2ForceBinding_t &jkx::ForceBinding( int power ) {
+	using fp = forceLoadout_t;
+	if ( power == fp::Heal ) {
+		return JK2_FORCE_BINDINGS[ 0 ];
+	}
+	if ( power >= fp::Speed && power <= fp::Lightning ) {
+		return JK2_FORCE_BINDINGS[ power - 1 ];
+	}
+	// The two team commands occupy the middle of the MP index range.
+	static const jk2ForceBinding_t extra[] = { { "rage", "force_rage_level", -1, 0 },
+											   { "protect", "force_protect_level", -1, 0 },
+											   { "absorb", "force_absorb_level", -1, 0 },
+											   { "healother", "force_team_heal_level", teamHealImpulse, 0 },
+											   { "forcepowerother", "force_team_force_level", teamForceImpulse, 0 },
+											   { "drain", "force_drain_level", -1, BUTTON_FORCE_DRAIN },
+											   { "sight", "force_sight_level", seeingImpulse, 0 } };
+	static_assert( sizeof( extra ) / sizeof( extra[ 0 ] ) == fp::See - fp::Rage + 1 );
+	if ( power >= fp::Rage && power <= fp::See ) {
+		return extra[ power - fp::Rage ];
+	}
+	assert( power == fp::Levitation );
+	return JK2_FORCE_BINDINGS[ JK2_SELECTABLE_FORCE_COUNT ];
+}
+
+int jkx::SelectedForceMP( const char *name ) {
+	for ( int power : forceOrder::arena ) {
+		if ( !idStr::Icmp( name, ForceBinding( power ).name ) ) {
+			return power;
+		}
+	}
+	return -1;
+}
+
 const char *jkx::SelectedForcePower( const idPlayer &player ) {
 	if ( gameLocal.CampaignTitle( ) == TITLE_UNSET ) {
 		return selectedForcePower.GetString( );
@@ -35,36 +68,59 @@ void jkx::RestoreCampaignSelectors( idPlayer &player ) {
 }
 
 void idPlayer::CycleJK2ForceSelection( bool reverse ) {
-	if ( !IsJK2ForceWorld( ) && !( jkxClassicHud::MultiplayerActive( ) && !spectating && health > 0 ) ) {
-		return;
-	}
-	const int count =
-		JK2_SELECTABLE_FORCE_COUNT + ( jkx::AcademyForce( *this ) ? int( jkx::campaignPower_t::Count ) : 0 );
-	int candidate = CampaignBinding( *this, jkx::SelectedForcePower( *this ) );
-	if ( candidate >= firstAcademyBinding ) {
-		--candidate;
-	} else if ( candidate < 0 || candidate == JK2_SELECTABLE_FORCE_COUNT ) {
-		candidate = reverse ? 0 : count - 1;
-	}
-	for ( int i = 0; i < count; ++i ) {
-		candidate		  = ( candidate + ( reverse ? count - 1 : 1 ) ) % count;
-		const int	extra = candidate - JK2_SELECTABLE_FORCE_COUNT;
-		const char *level =
-			extra < 0 ? JK2_FORCE_BINDINGS[ candidate ].powerLevelKey : jkx::campaignPowers[ extra ].level;
-		if ( spawnArgs.GetInt( level ) > 0 ) {
-			const char *selection =
-				extra < 0 ? JK2_FORCE_BINDINGS[ candidate ].name : jkx::campaignPowers[ extra ].name;
-			if ( gameLocal.isMultiplayer ) {
-				selectedForcePower.SetString( selection );
-			} else {
-				spawnArgs.Set( "force_selection", selection );
-				selectedForcePower.ClearModified( );
-			}
-			if ( GetHud( ) != NULL ) {
-				classicSelector.forceEndTime = gameLocal.time + CLASSIC_SELECTOR_HOLD_TIME;
-			}
+	const jkx::gameVariant_t	variant = gameLocal.GameVariant( );
+	const jkx::forceOrder_t		order	= jkx::ForceOrder( variant );
+	const jkxMultiplayerPlayer *arena	= NULL;
+	if ( gameLocal.isMultiplayer ) {
+		if ( !IsType( jkxMultiplayerPlayer::Type ) || spectating || health <= 0 ) {
 			return;
 		}
+		arena = static_cast<const jkxMultiplayerPlayer *>( this );
+	} else if ( !IsJK2ForceWorld( ) || gameLocal.inCinematic ) {
+		return;
+	}
+	const char *current = jkx::SelectedForcePower( *this );
+	int			index	= reverse ? 0 : order.count - 1;
+	for ( int i = 0; i < order.count; ++i ) {
+		if ( !idStr::Icmp( current, jkx::ForceBinding( order.powers[ i ] ).name ) ) {
+			index = i;
+			break;
+		}
+	}
+	for ( int i = 0; i < order.count; ++i ) {
+		index							 = ( index + ( reverse ? order.count - 1 : 1 ) ) % order.count;
+		const jk2ForceBinding_t &binding = jkx::ForceBinding( order.powers[ index ] );
+		const int level = arena ? arena->ForceRank( binding.powerLevelKey ) : spawnArgs.GetInt( binding.powerLevelKey );
+		if ( level <= 0 ) {
+			continue;
+		}
+		if ( arena ) {
+			selectedForcePower.SetString( binding.name );
+		} else {
+			spawnArgs.Set( "force_selection", binding.name );
+			selectedForcePower.ClearModified( );
+		}
+		if ( GetHud( ) ) {
+			classicSelector.forceEndTime = gameLocal.time + CLASSIC_SELECTOR_HOLD_TIME;
+		}
+		return;
+	}
+}
+
+void idPlayer::UseGivenForceSP( int number ) {
+	if ( !IsJK2ForceWorld( ) ) {
+		return;
+	}
+	const int power = jkx::GivenForcePowerSP( number, jkx::AcademyForce( *this ) );
+	if ( power < 0 ) {
+		return;
+	}
+	const jk2ForceBinding_t &binding = jkx::ForceBinding( power );
+	if ( binding.heldButton ) {
+		// GENCMD_FORCE_* requests one invocation, not a latched console channel.
+		forceGivenButton = binding.heldButton;
+	} else {
+		UseJK2ForceBinding( binding.name );
 	}
 }
 
@@ -128,7 +184,7 @@ void idPlayer::UseJK2ForceBinding( const char *name ) {
 void idPlayer::ReleaseJK2ForceBinding( ) {
 	spawnArgs.Delete( "force_console_channel" );
 	forceConsoleBinding = -1;
-	forceHeldBinding	= -1;
+	forceGivenButton	= 0;
 	forceJumpRequested	= false;
 }
 
@@ -137,28 +193,26 @@ void idPlayer::UpdateJK2ForceBinding( ) {
 		ReleaseJK2ForceBinding( );
 		return;
 	}
-	const bool down	  = ( usercmd.buttons & BUTTON_FORCE ) != 0;
-	const bool direct = ( usercmd.buttons & ( BUTTON_FORCE_GRIP | BUTTON_FORCE_LIGHTNING ) ) != 0;
-	if ( direct || down ) {
+	const bool academy	= jkx::AcademyForce( *this );
+	const bool down		= ( usercmd.buttons & BUTTON_FORCE ) != 0;
+	const int  channels = BUTTON_FORCE_GRIP | BUTTON_FORCE_LIGHTNING | ( academy ? BUTTON_FORCE_DRAIN : 0 );
+	if ( down || ( usercmd.buttons & channels ) ) {
 		spawnArgs.Delete( "force_console_channel" );
-	}
-	if ( !down ) {
-		forceHeldBinding = -1;
-	} else if ( ( oldButtons & BUTTON_FORCE ) == 0 ) {
 		forceConsoleBinding = -1;
-		forceHeldBinding	= CampaignBinding( *this, jkx::SelectedForcePower( *this ) );
-		if ( !direct && forceHeldBinding >= 0 ) {
-			TriggerJK2ForceBinding( forceHeldBinding );
-		}
 	}
-	if ( direct ) {
-		forceConsoleBinding = -1;
-	} else {
-		const int selected = down ? forceHeldBinding : forceConsoleBinding;
-		if ( selected >= 0 && selected < firstAcademyBinding &&
-			 spawnArgs.GetInt( JK2_FORCE_BINDINGS[ selected ].powerLevelKey ) > 0 ) {
-			usercmd.buttons |= JK2_FORCE_BINDINGS[ selected ].heldButton;
-		}
+
+	// PM_CheckForceUseButton samples the current selection on every command.
+	// A direct channel and selected use can coexist. Only Academy's instant
+	// powers require a release, even when selection changes during a hold.
+	const int selected = down ? CampaignBinding( *this, jkx::SelectedForcePower( *this ) ) : forceConsoleBinding;
+	usercmd.buttons |= forceGivenButton;
+	forceGivenButton = 0;
+	if ( selected == firstAcademyBinding + int( jkx::campaignPower_t::Drain ) ) {
+		usercmd.buttons |= BUTTON_FORCE_DRAIN;
+	} else if ( selected >= 0 && selected < firstAcademyBinding && JK2_FORCE_BINDINGS[ selected ].heldButton ) {
+		usercmd.buttons |= JK2_FORCE_BINDINGS[ selected ].heldButton;
+	} else if ( selected >= 0 && down && jkx::CampaignForceTap( academy, ( oldButtons & BUTTON_FORCE ) != 0 ) ) {
+		TriggerJK2ForceBinding( selected );
 	}
 	if ( gameLocal.time < spawnArgs.GetInt( "force_weapon_until" ) || spawnArgs.GetInt( "force_grip_target" ) != 0 ) {
 		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
@@ -174,7 +228,7 @@ void idPlayer::ForceHeal( ) {
 		return;
 	}
 	const int energy = GetForcePower( spawnArgs );
-	if ( !jkx::ForcePoseLockedJK3( *this ) && spawnArgs.GetInt( "force_heal_level" ) > 0 &&
+	if ( !jkx::ForceStartBlockedSP( *this ) && spawnArgs.GetInt( "force_heal_level" ) > 0 &&
 		 spawnArgs.GetInt( "force_heal_remaining" ) == 0 && health < inventory.maxHealth &&
 		 energy >= JK2_FORCE_HEAL_MIN_ENERGY && ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) == 0 &&
 		 ( lastDmgTime == 0 || gameLocal.time - lastDmgTime >= 500 ) ) {
@@ -205,7 +259,8 @@ void idPlayer::ForceSpeed( ) {
 		return;
 	}
 	if ( spawnArgs.GetInt( "force_speed_level" ) > 0 && gameLocal.time >= spawnArgs.GetInt( "force_speed_until" ) &&
-		 energy >= JK2_FORCE_SPEED_COST && !jkx::ForcePoseLockedJK3( *this ) ) {
+		 jkx::ForceAvailableSP( energy, JK2_FORCE_SPEED_COST ) &&
+		 !jkx::ForceStartBlockedSP( *this, jkx::forceActionSP_t::Speed ) ) {
 		SpendForcePower( spawnArgs, energy - JK2_FORCE_SPEED_COST );
 		const float scale = jkx::ForceSpeedScale( spawnArgs.GetInt( "force_speed_level" ) );
 		if ( jkx::AcademyForce( *this ) ) {
@@ -296,7 +351,8 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		}
 	} else {
 		if ( !pressed || spawnArgs.GetInt( "leanofs" ) || energy < jk2::GRIP_MIN_ENERGY ||
-			 jkxSaberMoveController::IsPaired( this ) || jkx::ForcePoseLockedJK3( *this ) ) {
+			 jkxSaberMoveController::IsPaired( this ) ||
+			 jkx::ForceStartBlockedSP( *this, jkx::forceActionSP_t::Grip ) ) {
 			return;
 		}
 		gameLocal.TracePoint( this, trace, eye, eye + forward * JK2_FORCE_GRIP_RANGE, MASK_SHOT_BOUNDINGBOX, this );
@@ -349,7 +405,6 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		return;
 	}
 	target->spawnArgs.SetInt( "force_grip_until", gameLocal.time + JK2_FORCE_GRIP_HOLD_MSEC );
-	spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 	usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 }
 
@@ -383,7 +438,8 @@ void idPlayer::ForceTelepathy( ) {
 	const int powerLevel = idMath::ClampInt( 0, 4, spawnArgs.GetInt( "force_mindtrick_level" ) );
 	const int energy	 = GetForcePower( spawnArgs );
 	if ( powerLevel == 0 || energy < JK2_MIND_TRICK_COST || !CanUseJK2Force( this ) ||
-		 jkx::ForcePoseLockedJK3( *this ) || spawnArgs.GetInt( "force_grip_target" ) != 0 ) {
+		 jkx::ForceStartBlockedSP( *this, jkx::forceActionSP_t::MindTrick ) ||
+		 spawnArgs.GetInt( "force_grip_target" ) != 0 ) {
 		return;
 	}
 	const idVec3 eye = GetEyePosition( );
@@ -492,30 +548,41 @@ void idPlayer::ForceTelepathy( ) {
 
 void idPlayer::UpdateJK2ForceLightning( ) {
 	const bool held	   = ( usercmd.buttons & BUTTON_FORCE_LIGHTNING ) != 0;
-	const bool pressed = held && !spawnArgs.GetBool( "force_lightning_held" );
-	spawnArgs.SetBool( "force_lightning_held", held );
+	int		   lightningEndTime = spawnArgs.GetInt( "force_lightning_until" );
+	if ( !held && !lightningEndTime ) {
+		return;
+	}
+	const int now		 = gameLocal.time;
 	const int powerLevel = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_lightning_level" ) );
 	const int energy	 = GetForcePower( spawnArgs );
 	if ( powerLevel == 0 || !CanUseJK2Force( this ) || spawnArgs.GetInt( "force_grip_target" ) != 0 ||
-		 ( powerLevel > 1 && !held ) || energy < JK2_LIGHTNING_TICK_COST ) {
-		spawnArgs.SetInt( "force_lightning_until", 0 );
+		 energy < JK2_LIGHTNING_TICK_COST || ( lightningEndTime && now > lightningEndTime ) ) {
+		if ( lightningEndTime ) {
+			spawnArgs.SetInt( "force_lightning_until", 0 );
+			spawnArgs.SetInt( "lightningDebounce", now + jkx::LightningCooldownSP( powerLevel ) );
+		}
 		return;
 	}
-	int lightningEndTime = spawnArgs.GetInt( "force_lightning_until" );
-	if ( pressed && !spawnArgs.GetInt( "leanofs" ) && energy >= JK2_LIGHTNING_START_ENERGY &&
-		 gameLocal.time >= lightningEndTime &&
-		 !( jkx::AcademyForce( *this ) && jkxSaberMoveController::IsPaired( this ) ) &&
-		 !jkx::ForcePoseLockedJK3( *this ) ) {
+	if ( !lightningEndTime ) {
+		if ( !jkx::LightningReadySP( powerLevel, now, spawnArgs.GetInt( "lightningDebounce" ), energy ) ||
+			 spawnArgs.GetInt( "leanofs" ) || IsZoomed( ) || spawnArgs.GetBool( "binoculars_active" ) ||
+			 spawnArgs.GetBool( "goggles_active" ) || jkxSaberMoveController::IsPaired( this ) ||
+			 jkx::ForceStartBlockedSP( *this, jkx::forceActionSP_t::Lightning ) ) {
+			return;
+		}
+		if ( powerLevel == 1 ) {
+			const int duration = jkx::NominalAnimLength( animator, animator.GetAnim( "BOTH_FORCELIGHTNING" ) );
+			if ( duration <= 0 ) {
+				return;
+			}
+			lightningEndTime = now + duration;
+		}
 		jkx::StopForceDefenses( *this );
-		lightningEndTime = gameLocal.time + ( powerLevel == 1 ? 300 : 3000 );
-		spawnArgs.SetInt( "force_lightning_until", lightningEndTime );
-		spawnArgs.SetInt( "force_lightning_tick", gameLocal.time );
+		spawnArgs.SetInt( "force_lightning_tick", now );
 		jkxCampaign::RecordPower( *this, "lightning" );
 		jkx::PlayForceCue( *this, "snd_lightning" );
 	}
-	if ( gameLocal.time >= lightningEndTime ) {
-		return;
-	}
+	spawnArgs.SetInt( "force_lightning_until", jkx::LightningDeadlineSP( powerLevel, now, held, lightningEndTime ) );
 	usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 	if ( gameLocal.time < spawnArgs.GetInt( "force_lightning_tick" ) ) {
 		return;

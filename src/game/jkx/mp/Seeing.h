@@ -7,13 +7,13 @@ constexpr int SeeingDuration( int rank ) {
 	return rank >= 1 && rank <= 3 ? 10000 * rank : 0;
 }
 
-constexpr bool ForceSeeingJK3MP( int rank, int now, int &energy, int &until ) {
+constexpr bool ForceSeeingJK3MP( int rank, int now, int &energy, int &until, int cancelTime = -1 ) {
 	const int duration = SeeingDuration( rank );
 	if ( !duration ) {
 		return false;
 	}
 	if ( until && until >= now ) {
-		if ( now <= until - duration + 1500 ) {
+		if ( now <= ( cancelTime >= 0 ? cancelTime : until - duration + 1500 ) ) {
 			return false;
 		}
 		until = 0;

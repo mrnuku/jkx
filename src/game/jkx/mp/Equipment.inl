@@ -6,7 +6,7 @@ int jkxMultiplayerPlayer::EquipmentFlagsMP( ) const {
 		   ( int( hasHealthDispenser ) << 3 ) | ( int( hasAmmoDispenser ) << 4 ) |
 		   ( int( spawnArgs.GetBool( "has_eweb" ) ) << 5 ) | ( int( predicted.jetpack.carried ) << 6 ) |
 		   ( int( predicted.jetpack.active ) << 7 ) | ( int( predicted.cloak.carried ) << 8 ) |
-		   ( int( predicted.cloak.active ) << 9 );
+		   ( int( predicted.cloak.active ) << 9 ) | ( int( spawnArgs.GetBool( "siege_fast_regen" ) ) << 10 );
 }
 
 void jkxMultiplayerPlayer::WriteEquipmentMP( idBitMsg &msg ) const {
@@ -168,6 +168,7 @@ void jkxMultiplayerPlayer::RestoreEquipmentMP( ) {
 		hasAmmoDispenser	= ( flags & 16 ) != 0;
 		hasDispenser		= hasHealthDispenser || hasAmmoDispenser;
 		spawnArgs.SetBool( "has_eweb", ( flags & 32 ) != 0 );
+		spawnArgs.SetBool( "siege_fast_regen", ( flags & 1024 ) != 0 );
 		predicted.jetpack	= current ? equipment.pack : jkx::jetpack_t( );
 		const bool previous = predicted.cloak.active;
 		predicted.cloak		= current ? equipment.cloak : jkx::cloak_t( );
