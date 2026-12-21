@@ -54,7 +54,8 @@ static void TestShooters( ) {
 			Check( strstr( text, "\"weapon\" \"WP_THERMAL\"" ) && strstr( text, "\"angles\" \"0 90 0\"" ) &&
 					   strstr( text, "\"source_spawnflags\" \"3\"" ) && strstr( text, "\"wait\" \"250\"" ) &&
 					   strstr( text, "\"delay\" \"600\"" ) && strstr( text, "\"random\" \"400\"" ) &&
-					   strstr( text, mp ? "\"aim_origin\" \"23 24 25\"" : "\"aim_origin\" \"13 14 15\"" ),
+					   ( mp ? strstr( text, "\"aim_origin\" \"23 24 25\"" ) != NULL :
+							strstr( text, "q3_origin_6" ) && !strstr( text, "\"aim_origin\"" ) ),
 				   "Academy weapon shooter lost fuse, repeat timing or variant-specific link target" );
 		}
 	}
