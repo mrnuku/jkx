@@ -4745,3 +4745,15 @@ Both SP releases (Outcast 85f5846 g_items.cpp 264–281 and Academy d71d53e8 g_i
 Ordinary recipients keep their weapons bitset and Force pool. Equipping while empty reuses the attachment builder and disables ranged fire until removal. A Jedi also clears obsolete sweep samples and updates the controller. Academy shares the player pickup color routine, including the first parse's random draw. A second eligible hilt uses the left joint. Remaining limitations are rigs lacking a compatible joint and infantry without Jedi tactics. Neither a grant nor a model creates a new combat controller.
 
 On matching staged Vulkan DLL D1A2258CCBAC, tools/tests/jkx_npc_grant.py gave an E-11 carrier the saber bit (mask 10) and 50 Force ammo while leaving e11 active. The unarmed Kejim Post Reborn received one right hilt and reached 125 energy. The Yavin1b Jedi equipped single_1 and then single_3, purple and orange, offhand index 8 and 150 energy. Reload preserved these fields and the remaining target counts of 18 and 17. Repeated relay activations never granted the same item again. Both campaign disarm regressions passed on that DLL. The first fixture used transient console snippets and failed to reload the console compilation unit. All scripted readers now stay in the fixture file until shutdown.
+
+### W9 world caller review
+
+Source review at `19ab639eb` covers the converter, native particle lifetime and arena event dispatch. These call edges have different owners.
+
+- In `841db4777`, `ShooterFlags` moved to Q3ShooterMedia.inl. Light switches, lasers, navigation markers, Ghoul models, speakers and target music still accept a missing flag field as zero and reject fractional, negative or out-of-range values. These receivers share validation with point shooters. Their activation rules remain independent.
+- In both arenas, `idWorldspawn::ClientReceiveEvent` consumes reflected missile speed before shader remaps (`737328e29`). The 96-bit event checks the world, projectile slot, speed and ordering. The 72-bit shader branch retains its own instance, index and time checks. Teleporter callers acquire no projectile policy.
+- At BSE_SegmentRuntime.cpp, `rvSegment::UpdateGenericParticles` still checks the end time before timeout and removes stopped nonpersistent particles. The source retains `GetFlags() & PTFLAG_PERSIST` even where clangd omits references inside the conditional. Sprite spin (`e04beaeb5`) changes the particle angle without transferring lifetime ownership to JKX.
+
+The call tree and behavior review includes the corresponding reverse callers within each variant. Keep the existing sharing decisions. Dependency indexing alone supplies no new gameplay evidence.
+
+The smoke-puff presentation target also reaches rvSpriteParticle::Render. The W8 spin branch requires a nonzero rate or accumulated angle. The ordinary puff supplies neither, preserving its rotation envelope and quad path.

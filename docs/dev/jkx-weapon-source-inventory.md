@@ -2648,3 +2648,15 @@ On Vulkan build FC5C779E28BC the Kejim Post and Yavin1b probes initially read 87
 ### W8 NPC pickup integration
 
 Both campaigns passed the seven combined E-11 disarm cases again on D1A2258CCBAC after [NPC saber grants](jkx-world-source-inventory.md#w8-npc-saber-grants) added hilt teardown to Disarm. Both front-facing rank-two drops retained 15 rounds and velocity (-492, 0, 150). This does not resolve signed ammo debt.
+
+### A9 weapon caller review
+
+Source review at `19ab639eb` followed the callers through their mode gates.
+
+- Both arena bot paths reach `CombatBotAI` after alignment and reaction delay. `WeaponReserve` gained a const qualifier in `89f224c30`. The Bryars still read blaster ammunition and concussion uses metal bolts. Reserve availability affects fire selection independently of bot reaction policy.
+- The Academy MP dual jump still checks and spends 25 points. `647c42aa9` moved the constant into RollStab.h. Clearance and roll-stab selection remain separate decisions.
+- `PredictAttackBounce` and `CheckBodyParry` retain the default false missile argument of `SaberBlockMove` (`10fecef58`). The rank-three projectile test requires an explicit missile request. The body-parry caller runs in MP. Campaign guard decisions remain in `DecideGuards`.
+- After raise and drop checks, Academy MP punch exits through `FireMeleeJK3MP`. The SP call still passes its owner even though `Melee` now also accepts a point shooter (`841db4777`). The wider attacker type does not expand player attack eligibility.
+- `idPlayer::PerformImpulse` sends real campaign throws with the default false fake argument (`aacbada49`). MP weapon slots never enter that SP branch. Academy arena inventory cycling moved into `jkxClassicHud::CycleInvenJK3MP` (`c90130613`). It still returns before the campaign selector and checks living, nonspectating owners and carried items.
+
+The same caller boundaries apply to the affected switch, selection and hit reactions. Preserve the observed sharing and prior runtime evidence. No new attack qualification follows from a signature change.

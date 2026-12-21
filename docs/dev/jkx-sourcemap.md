@@ -386,22 +386,22 @@ Each active target counts once per participating variant. The same-mode column c
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 518 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 357 share every mapped decision, 94 mix common and narrower decisions, and 67 have no confirmed four-way decision.
+Of 517 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 355 share every mapped decision, 95 mix common and narrower decisions, and 67 have no confirmed four-way decision.
 
 Of 1,189 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,003, some decisions in 98 and no confirmed decision in 88. These figures include decisions also used in multiplayer.
 
-Of 877 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 713, some decisions in 45 and no confirmed decision in 119. These figures include decisions also used in single-player.
+Of 875 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 711, some decisions in 45 and no confirmed decision in 119. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 518 | 0 |
+| Common | 517 | 0 |
 | SP | 1189 | 0 |
-| MP | 877 | 0 |
+| MP | 875 | 0 |
 | JK2 | 3 | 0 |
 | JK3 | 49 | 0 |
 | JK2SP | 115 | 0 |
 | JK2MP | 16 | 0 |
-| JK3SP | 343 | 0 |
+| JK3SP | 342 | 0 |
 | JK3MP | 260 | 0 |
 | Other | 144 | 0 |
 
@@ -412,7 +412,7 @@ Of 877 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 10,205 indexed symbols · 116,016 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-3705 unchanged | 2279 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+3022 unchanged | 2962 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
