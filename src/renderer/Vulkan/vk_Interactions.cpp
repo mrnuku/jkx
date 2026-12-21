@@ -2678,7 +2678,7 @@ static bool VK_PBRDirectMaterial( const drawSurf_t *surf,
 		VK_PBRRegisterValue( surf, info.aoRegister, 1.0f ) );
 	R_PBRNative_ResolveParallax( surf, out.dataFlags, out.dataImage,
 		out.parallax, out.parallaxScale, out.parallaxBias );
-	return true;
+	return R_PBRNative_ResolveGenerated( material, out.roughness, out.blend );
 }
 
 /*
@@ -2964,6 +2964,10 @@ static bool VK_PBR_PrepareEnvironment( VkCommandBuffer cmd, const viewDef_t *vie
 	memcpy( push.mvp, mvp, sizeof( push.mvp ) );
 	push.a[0] = vertexColor == SVC_MODULATE ? 1.0f : vertexColor == SVC_INVERSE_MODULATE ? -1.0f : 0.0f;
 	push.a[1] = vertexColor == SVC_MODULATE ? 0.0f : 1.0f;
+	if ( blendLayer && info.generatedWeight ) {
+		push.a[ 0 ] = 0.0f;
+		push.a[ 1 ] = surf->material->GeneratedPBRContribution( );
+	}
 	push.a[3] = alphaScale;
 	push.b[0] = idMath::ClampFloat( 0.0f, 1.0f, VK_PBRRegisterValue( surf, info.aoRegister, 1.0f ) );
 	// Weight of the analytic studio environment under authored probes: the
@@ -3718,6 +3722,10 @@ static void VK_DrawSingleInteractionMode( const drawInteraction_t *din,
 			break;
 	}
 	push.a[ 2 ] = din->ambientLight ? 1.0f : 0.0f;
+	if ( blendPBR && din->surf->material->GetPBRInfo( ).generatedWeight ) {
+		push.a[ 0 ] = 0.0f;
+		push.a[ 1 ] = din->surf->material->GeneratedPBRContribution( );
+	}
 	if ( nativePBR ) {
 		// PBR never reads the classic tangent-space ambient direction. Its
 		// ambient light stage takes the material AO scalar from b.x instead,

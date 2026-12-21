@@ -1713,13 +1713,17 @@ void RB_GLPBR_UnbindReceiverUnits( void ) {
 	RB_GLPBR_RestoreTrackedUnit();
 }
 
-static void RB_GLPBR_SetVertexColorParams( GLint location, stageVertexColor_t vertexColor ) {
+static void RB_GLPBR_SetVertexColorParams( GLint location, stageVertexColor_t vertexColor,
+										   const idMaterial *material ) {
 	if ( location < 0 ) {
 		return;
 	}
 	float modulate = 0.0f;
 	float add = 1.0f;
-	if ( vertexColor == SVC_MODULATE ) {
+	if ( material->GetPBRInfo( ).generatedWeight ) {
+		// Supply a constant layer weight in place of painted terrain weights.
+		add = material->GeneratedPBRContribution( );
+	} else if ( vertexColor == SVC_MODULATE ) {
 		modulate = 1.0f;
 		add = 0.0f;
 	} else if ( vertexColor == SVC_INVERSE_MODULATE ) {
@@ -1744,7 +1748,7 @@ static void RB_GLPBR_DrawUnshadowedInteraction( const drawInteraction_t *din ) {
 	glUniform4fvARB( program.specularMatrixS, 1, din->specularMatrix[0].ToFloatPtr() );
 	glUniform4fvARB( program.specularMatrixT, 1, din->specularMatrix[1].ToFloatPtr() );
 	glUniform4fvARB( program.diffuseColor, 1, din->diffuseColor.ToFloatPtr() );
-	RB_GLPBR_SetVertexColorParams( program.vertexColorParams, din->vertexColor );
+	RB_GLPBR_SetVertexColorParams( program.vertexColorParams, din->vertexColor, din->surf->material );
 
 	GL_SelectTextureNoClient( GL_PBR_UNIT_FALLOFF );
 	din->lightFalloffImage->Bind();
@@ -1992,7 +1996,7 @@ static void RB_GLPBR_EnvironmentPass( const drawSurf_t *surf, const pbrNativeMat
 		if ( program.diffuseColor >= 0 ) glUniform4fvARB( program.diffuseColor, 1, white );
 		vertexColor = material.blend.inverted ? SVC_INVERSE_MODULATE : SVC_MODULATE;
 	}
-	RB_GLPBR_SetVertexColorParams( program.vertexColorParams, vertexColor );
+	RB_GLPBR_SetVertexColorParams( program.vertexColorParams, vertexColor, surf->material );
 	RB_GLPBR_SetMaterialUniforms( program.pbr, material, false, alphaScale, coverageOnly );
 	if ( program.environment >= 0 ) {
 		// A grid-only pass keeps its baked diffuse and adds no reflection.

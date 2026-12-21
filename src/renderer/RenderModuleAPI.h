@@ -133,7 +133,8 @@
 //      trigger clipboard copy, shutter cue and capture notices.
 // 43: JKX event pump, light-grid filter and HUD statistics.
 // 45: renderView_t carries the remote portal destination and clipping normal.
-#define RENDER_API_VERSION			45
+// 46: renderer-owned texture enhancement candidates and material updates.
+#define RENDER_API_VERSION			46
 #define RENDER_API_ENTRY_POINT		"GetRenderAPI"
 
 class idSys;
@@ -500,6 +501,14 @@ struct renderImagePolicy_t;
 struct renderImageRecoveryLease_t;
 struct renderDeviceCatalog_t;
 
+struct renderEnhancementAPI_t {
+	bool ( *Next )( char *material, int size, char *image, int imageSize );
+	bool ( *NextLoaded )( char *material, int size, char *image, int imageSize );
+	void ( *Clear )( );
+	void ( *Skip )( const char *material );
+	bool ( *Apply )( const char *material, const char *image, const char *base, float weight );
+};
+
 typedef struct renderExport_s {
 	int										version;		// RENDER_API_VERSION
 	const char *							backendName;	// "gl" / "vulkan" -> r_actualRenderApi
@@ -545,6 +554,7 @@ typedef struct renderExport_s {
 	// failure after that leaves the device running with the window possibly
 	// part-way; the caller restores its captured display or restarts the device.
 	bool			( *TryDisplayTransition )( const renderWindowRequest_t *request, char *error, int errorSize );
+	renderEnhancementAPI_t enhancement;
 } renderExport_t;
 
 extern "C" {

@@ -4,6 +4,7 @@
 #include "tr_local.h"
 #include "RenderModuleAPI.h"
 #include "RendererModule.h"
+#include "Enhancement.h"
 #include "RendererDeviceCatalog.h"
 #include "../ui/SettingsService.h"
 #include "../framework/RenderDoc.h"
@@ -103,6 +104,49 @@ typedef struct rendererModuleState_s {
 } rendererModuleState_t;
 
 static rendererModuleState_t rm_state;
+
+static const renderEnhancementAPI_t &RM_EnhancementServices( ) {
+	if ( rm_state.interfacesPublished && rm_state.moduleExportValid ) {
+		return rm_state.moduleExport.enhancement;
+	}
+#if !defined( OPENQ4_RENDERER_MODULE_ONLY ) && !defined( ID_DEDICATED )
+	if ( rm_state.status.disposition != RENDER_MODULE_DISPOSITION_NONE ) {
+		return R_EnhancementAPI( );
+	}
+#endif
+	static const renderEnhancementAPI_t unavailable = { };
+	return unavailable;
+}
+
+bool R_NextEnhancement( char *material, int size, char *image, int imageSize ) {
+	const renderEnhancementAPI_t &api = RM_EnhancementServices( );
+	return api.Next && api.Next( material, size, image, imageSize );
+}
+
+bool R_NextLoadedEnhancement( char *material, int size, char *image, int imageSize ) {
+	const renderEnhancementAPI_t &api = RM_EnhancementServices( );
+	return api.NextLoaded && api.NextLoaded( material, size, image, imageSize );
+}
+
+void R_ClearEnhancements( ) {
+	const renderEnhancementAPI_t &api = RM_EnhancementServices( );
+	if ( api.Clear ) {
+		api.Clear( );
+	}
+}
+
+void R_SkipEnhancement( const char *material ) {
+	const renderEnhancementAPI_t &api = RM_EnhancementServices( );
+	if ( api.Skip ) {
+		api.Skip( material );
+	}
+}
+
+bool R_ApplyEnhancement( const char *material, const char *image, const char *base, float weight ) {
+	const renderEnhancementAPI_t &api = RM_EnhancementServices( );
+	return api.Apply && api.Apply( material, image, base, weight );
+}
+
 static idStr rm_bootDevicePreference;
 static bool rm_selectionReloadPending = false;
 

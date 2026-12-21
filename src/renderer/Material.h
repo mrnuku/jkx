@@ -93,6 +93,7 @@ typedef struct {
 
 typedef struct {
 	bool				enabled;
+	byte				 generatedWeight; // 0 for authored materials, 1..255 for a runtime enhancement
 	pbrWorkflow_t		workflow;
 	pbrNormalFormat_t	normalFormat;
 	pbrMaterialTexture_t albedo;
@@ -652,7 +653,15 @@ public:
 	// PBR metadata is consumed only by explicitly enabled modern renderer paths.
 	// Classic callers continue to use the unchanged stage list.
 	bool				HasPBR(void) const { return pbrInfo.enabled; }
-	const pbrMaterialInfo_t& GetPBRInfo(void) const { return pbrInfo; }
+	const pbrMaterialInfo_t& GetPBRInfo(void) const { return pbrInfo;
+	}
+
+	bool CanApplyGeneratedPBR( const char *sourceImage ) const;
+	bool ApplyGeneratedPBR( const char *sourceImage, const char *cacheBase, float weight = 1.0f ) const;
+
+	float GeneratedPBRContribution( ) const {
+		return pbrInfo.generatedWeight / 255.0f;
+	}
 
 	// openQ4-authored light-material metadata. Classic material stages and
 	// every public render-light/game ABI remain unchanged.
@@ -1081,7 +1090,7 @@ private:
 
 	bool				suppressInSubview;
 	bool				portalSky;
-	pbrMaterialInfo_t	pbrInfo;
+	mutable pbrMaterialInfo_t	pbrInfo;
 	specularProbeMaterialInfo_t specularProbeInfo;
 	// parse-time structural fact: some stage carries an active-able customLighting
 	// GLSL program (newStage with customLighting + glslProgram). Lets the hot

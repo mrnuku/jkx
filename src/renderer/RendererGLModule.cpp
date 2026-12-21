@@ -31,6 +31,7 @@
 #include "tr_local.h"
 #include "RendererResourceSettings.h"
 #include "RenderModuleAPI.h"
+#include "Enhancement.h"
 #include "RendererModule.h"
 #include "../bse/BSEInterface.h"
 #include "../framework/EventLoop.h"
@@ -661,6 +662,7 @@ renderExport_t *GetRenderAPI( renderImport_t *moduleImport ) {
 	rgm_export.renderSystem = renderSystem;			// the module's statically-initialized &tr
 	rgm_export.renderModelManager = renderModelManager;
 	rgm_export.SyncConfiguration = RGM_SyncConfiguration;
+	rgm_export.enhancement					 = R_EnhancementAPI( );
 	rgm_export.TryDeviceRestart = R_TryFullVidRestart;
 	rgm_export.GetDisplayPresentation = R_GetDisplayPresentation;
 	rgm_export.TryInitializeDisplay = R_TryInitializeDisplay;
