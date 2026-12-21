@@ -12,6 +12,7 @@
 #include "Q3Combat.h"
 #include "Q3ItemIndex.h"
 #include "Q3MissileCallback.h"
+#include "Q3WeaponDamage.h"
 #include "Q3WeaponFields.h"
 #include "../../idlib/LangDict.h"
 
@@ -2978,6 +2979,9 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academ
 		if ( items ) {
 			// IT_SetDefaults initializes each record before its overrides.
 			fields.SetDefaults( &itemDefaults );
+		} else if ( weapon && !ApplyWeaponDamageDefaults( name, academy, fields ) ) {
+			common->Warning( "jkxQ3Convert: %s:%d no campaign damage defaults for %s", path, lex.GetLineNum( ),
+							 name.c_str( ) );
 		}
 		output += ( academy ? "entityDef jk3_data_" : "entityDef jk2_data_" ) + name + " {\n";
 		const char *const keys[] = { "weapontype",

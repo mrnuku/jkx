@@ -1797,8 +1797,8 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Load firing and damage profiles](#scope-weapon-fire-definitions)
 
-- **JK2SP** · partial · `weapon.fire-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. [Fire and missile declarations](#a0-fire-and-missile-declarations) covers timing and range. OpenJK damage fallback remains under review.
-- **JK3SP** · partial · `weapon.fire-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. [Fire and missile declarations](#a0-fire-and-missile-declarations) covers timing and range. OpenJK damage fallback remains under review.
+- **JK2SP** · implemented · `weapon.fire-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. [Fire and missile declarations](#a0-fire-and-missile-declarations) covers timing and range. [Campaign damage profiles](#a0-campaign-damage-profiles) covers the OpenJK extension.
+- **JK3SP** · implemented · `weapon.fire-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. [Fire and missile declarations](#a0-fire-and-missile-declarations) covers timing and range. [Campaign damage profiles](#a0-campaign-damage-profiles) covers the OpenJK extension.
 
 ### Implementation weapon-flechette-proximity
 
@@ -2244,3 +2244,11 @@ ArenaAmmoLimit follows both bg_weapons tables for the carried pools. At pickup, 
 The use-brush cadence fixture uses one blaster round per grant. Late join checks use 25-point shields to keep both grants below the cap. Regenerate those fixture maps with --compile at grouped qualification. Campaign items follow their own quantity and cap rules.
 
 Release 165CE9138EAC matched the staged DLL. JK2CombatPolicyTest, Q3BspTest and Q3RavenTextTest passed. Both multiplayer Python harnesses compiled. The modified fixture maps and live authority/replication checks are pending.
+
+### A0 campaign damage profiles
+
+Raven used constants in both campaigns. OpenJK moved six independently overridable fields into the loader in 03965b67 and 12078085. The native [importer](../../src/tools/q3converter/Q3Academy.cpp "ArsenalTable") applies [defaults](../../src/tools/q3converter/Q3WeaponDamage.h "ApplyWeaponDamageDefaults") by weapon identity after reading overrides. Zero is a value, including for the alternate splash radius. The loader keeps fractional radii. The campaign tables are independent of MP.
+
+This outcome measures loading. Actual contact, splash, charge and NPC skill scaling belong to A3–A8. No runtime damage parity is implied. Check both stock exports with the arsenal fixture and independent overrides with the Raven text fixture.
+
+Release compilation and the native override fixture passed. The staged converter re-exported both arsenals. The archive checks matched all six values for each of 23 Outcast and 29 Academy weapons.
