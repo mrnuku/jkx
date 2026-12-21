@@ -1,0 +1,9 @@
+#pragma once
+#include "SetupUI.h"
+
+namespace jkxSetup {
+void Startup( );
+bool Repair( const char *title );
+const Settings *Active( );
+const char *Root( );
+} // namespace jkxSetup
