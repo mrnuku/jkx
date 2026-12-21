@@ -2399,3 +2399,11 @@ The combat policy fixture checks held input, the up threshold, refusal and trace
 Academy MP feeds the active equipment state into [JumpPose](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::JumpPose"). Lateral input wins over back and forward. Flight uses native player hull distance, gravity and air control. The pose owner stays separate from SP rocket trooper animation. Check directional changes, ground release and DEMP under server correction at A9. The equipment fixtures passed in Release. The optional saber spin variation remains outside the directional decision.
 
 [Supply audio](../../src/game/jkx/jk3mp/Dispenser.inl "jkxMultiplayerPlayer::UpdateDispenserSoundJK3MP") feeds the existing client sound arbitration. The hacking loop still needs an MP objective to supply a timed use and cancellation. See [A7](jkx-weapon-source-inventory.md#a7-holdable-ownership-and-expiry).
+
+### F4 movement and holds
+
+Both SP ClientThink paths update active Force powers before Pmove. A sustained ascent first pays on the following eligible command. Releasing the button does not bypass the post-move height cap. The SP Speed correction scales physics integration, preserving the command clock. Original Outcast bg_pmove.cpp limits compensation to an unlocked player or Tavion. OpenJK expands NPC compensation. JKX retains its existing OpenJK NPC policy. Academy also compensates Rage translation once while keeping turn rate separate.
+
+MP landing resolution uses pre-step velocity and water, crouch, roll, levitation height and the Academy knockdown and Siege thresholds. EndMove owns damage and attribution. Native CrashLand keeps camera response. F9 should compare drops with and without a Force launch, pusher attribution and zero-gravity contact.
+
+Possessed campaign NPC vetoes require viewEntity controls. Academy mounted and thrown restrictions need those MP states. Recheck Rage recovery in F6. Private-duel startup, carrying a body and mounted speed remain under their respective mode and actor owners. See [F4](jkx-force-source-inventory.md#f4-jump-and-speed).

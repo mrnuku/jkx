@@ -7,6 +7,7 @@
 #include "../sp/Door.h"
 #include "../sp/Roll.h"
 #include "../weapon/ForceSpeed.h"
+#include "../force/ChargedJump.h"
 #include "AlertEvents.h"
 #include "../weapon/SaberBlade.h"
 #include "../weapon/BoltProjectile.h"
@@ -3409,13 +3410,12 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 	if ( chase || charge == 225 ) {
 		launch.z = charge;
 	} else {
-		// WP_GetVelocityForForceJump builds its final velocity from the current velocity and right input.
-		// Forward input still selects the forward/backward animation.
-		launch = physics->GetLinearVelocity( );
-		if ( right ) {
-			const float speed = forward ? 50.0f : 100.0f;
-			launch += viewAxis[ 1 ] * ( right > 0 ? -speed : speed );
+		// NPCs bypass WP_ForcePowerDrain in both campaigns.
+		if ( !jkx::ChargedJumpReadySP( spawnArgs.GetInt( "force_jump_level", "3" ), physicsObj.OnGround( ),
+									   saberMoves.Paired( ), health ) ) {
+			return false;
 		}
+		launch = physics->GetLinearVelocity( ) - viewAxis[ 1 ] * jkx::ChargedJumpRight( forward, right );
 		launch.z += charge;
 	}
 	const char *reason;
@@ -3466,6 +3466,11 @@ bool jkxJedi::JumpWithClearance( int charge, const idVec3 &horizontal, bool chas
 }
 
 void jkxJedi::ApplyJumpCommand( const jumpCommand_t &command, bool chase, bool specialAttack ) {
+	// A deferred evasion can lose support or enter a lock during combat arbitration.
+	if ( command.charge != 225 && !jkx::ChargedJumpReadySP( spawnArgs.GetInt( "force_jump_level", "3" ),
+															physicsObj.OnGround( ), saberMoves.Paired( ), health ) ) {
+		return;
+	}
 	GetPhysics( )->SetLinearVelocity( command.velocity );
 	spawnArgs.SetBool( "duelJumping", true );
 	if ( command.charge == 225 && GetPhysics( )->GetGravity( ).z >= 0.0f ) {

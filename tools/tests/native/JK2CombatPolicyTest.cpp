@@ -3848,6 +3848,7 @@ static_assert( jkx::EWebExitRadius( 41, 32, 24 ) == 49 );
 #include "../../../src/game/jkx/sp/NPCCharge.h"
 int main( ) {
 #include "ForceTargetSPTest.inl"
+#include "SpeedF4Test.inl"
 #include "ThrowObjectTest.inl"
 #include "ArenaDeployableTest.inl"
 #include "CampaignEquipmentTest.inl"
@@ -4701,6 +4702,9 @@ static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 90, true, 90, 0 ) );
 #include "ThrowDefenseTest.inl"
 #include "ThrowActorTest.inl"
 #include "ThrowMPTest.inl"
+#include "JumpSPTest.inl"
+#include "JumpMPTest.inl"
+#include "ChargedJumpTest.inl"
 static_assert( !jkx::KylePullReadyJK3( true, true, 1, 2999, 3000 ) );
 static_assert( jkx::KylePullReadyJK3( true, true, 1, 3000, 3000 ) );
 static_assert( !jkx::KylePullReadyJK3( false, true, 1, 3000, 3000 ) );

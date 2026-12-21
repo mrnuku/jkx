@@ -58,7 +58,9 @@ struct predictionState_t {
 	int	  forcePower	  = 100;
 	int	  forceRegenTime  = 0;
 	int	  jumpDrainTime	  = 0;
-	float jumpStart		  = 0.0f;
+	float			 jumpCharge		 = 0.0f;
+	int				 jumpAddTime	 = 0;
+	float			 jumpStart		 = -24.0f; // Zero Raven origin, expressed as native feet.
 	bool  jumping		  = false;
 	bool  levitating	  = false;
 	int	  speedUntil	  = 0;
@@ -544,6 +546,9 @@ private:
 
 	// Replay uses the original pre-duck gait, never a later presentation frame.
 	struct rollGait_t {
+		bool				chargeSelected = false;
+		float				jumpCharge	   = 0.0f;
+		int					jumpAddTime	   = 0;
 		int	 life	  = 0;
 		int	 frame	  = -1;
 		bool				forwardAir = false;
@@ -566,10 +571,13 @@ private:
 	bool TryRoll( const idPhysics_Player &physics, const usercmd_t &cmd, float delta );
 	float LandingDelta( const idPhysics_Player &physics, const idVec3 &origin ) const;
 	// Scratch between BeginMove and EndMove on authority and local prediction.
+	bool		 chargedLaunch = false;
 	bool		 stepSupported = false;
 	float		 stepVelocity  = 0.0f;
 	waterLevel_t stepWater	   = WATERLEVEL_NONE;
 	void CrashLandStep( const idPhysics_Player &physics, float delta );
+	void CrashLandDamageMP( const idPhysics_Player &physics, float delta, bool rolled );
+	bool landingDamage = false;
 	// Client presentation only. Compatible model swaps retain the underlying track.
 	const idMD5Anim *stepMotion = NULL;
 	int				 stepStart	= 0;
@@ -762,6 +770,7 @@ private:
 	int	 invulnerableTimer			  = 0;
 	bool wasHidden					  = false;
 	void RunHeldPowers( const usercmd_t &cmd );
+	void ChargeJumpMP( const usercmd_t &cmd, bool selected );
 	void ForceGrip( bool held, int rank );
 	void StopGrip( int cooldown );
 	void DoGripAction( jkxMultiplayerPlayer &target, int rank );

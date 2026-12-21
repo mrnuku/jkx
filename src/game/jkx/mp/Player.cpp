@@ -1,4 +1,6 @@
 #include "../../Game_local.h"
+#include "../../mp/Modifiers.h"
+#include "Jump.h"
 #include "../../Weapon.h"
 #include "../../ai/AI.h"
 #include "../gamesys/Animation.h"
@@ -22,6 +24,7 @@
 #include "../weapon/SaberClash.h"
 #include "../weapon/SaberSweep.h"
 #include "../weapon/ForcePresentation.h"
+#include "../weapon/ForceSpeed.h"
 #include "../ai/ActorShock.h"
 #include "../ai/PortableSentry.h"
 #include "../entity/Maglock.h"
@@ -385,6 +388,7 @@ void jkxMultiplayerPlayer::PresentShock( ) {
 }
 
 void jkxMultiplayerPlayer::Present( ) {
+	jkx::PresentSpeedLoop( *this, health > 0 && !spectating && !IsHidden( ) && ForceSpeedActive( gameLocal.time ) );
 	PresentShock( );
 	idPlayer::Present( );
 	if ( !gameLocal.isNewFrame || lightningFrame == gameLocal.framenum ) {
@@ -1140,6 +1144,7 @@ void jkxMultiplayerPlayer::StopActivePowersMP( ) {
 		UpdateDispenserSoundJK3MP( );
 	}
 	predicted.flight	 = jkx::saberFlight_t( );
+	predicted.jumpStart	 = -24.0f;
 	predicted.jumping	 = false;
 	predicted.levitating = false;
 	if ( predicted.gripUntil ) {
@@ -1210,6 +1215,14 @@ void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int 
 								   int location ) {
 	LeaveEmplaced( );
 	const bool wasDead = pfl.dead;
+	// player_die credits a recent pusher on a lethal fall. The impact
+	// itself remains world damage, without team or attacker modifiers.
+	if ( landingDamage && !wasDead && otherKillerTime > gameLocal.time ) {
+		idPlayer *pusher = otherKiller.GetEntity( );
+		if ( pusher && pusher->GetInstance( ) == GetInstance( ) ) {
+			attacker = pusher;
+		}
+	}
 	// Both releases query the victim's position even when the killing
 	// blow came from outside the no-drop volume. Test before the SDK
 	// hands off the weapon and the carried flag.
@@ -2169,6 +2182,14 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly ) {
 		const int duration = JumpMoveLengthMP( *GetAnimator( ), predicted.jumpMove );
 		jumpPose.Airborne( predicted.jumpMove, predicted.jumpMoveTime, JumpLegDuration( duration ),
 						   predicted.jumpLegsOnly, clearBelow, predicted.jumping && usercmd.forwardmove < 0 );
+		if ( predicted.levitating && !predicted.jumping && jumpPose.move >= jkx::jumpMove_t::ForceForward &&
+			 jumpPose.move <= jkx::jumpMove_t::ForceLeft && jumpPose.Active( gameLocal.time ) ) {
+			static const char *const air[] = { "BOTH_FORCEINAIR1", "BOTH_FORCEINAIRBACK1", "BOTH_FORCEINAIRRIGHT1",
+											   "BOTH_FORCEINAIRLEFT1" };
+			start						   = jumpPose.start;
+			legsOnly					   = jumpPose.legsOnly;
+			return air[ int( jumpPose.move ) - int( jkx::jumpMove_t::ForceForward ) ];
+		}
 		if ( jumpPose.airLandStart || !jumpPose.Active( gameLocal.time ) ) {
 			const char *clip = jkx::AirLandClipMP( jumpPose.move );
 			if ( !clip ) {
@@ -2266,19 +2287,20 @@ void jkxMultiplayerPlayer::ForceKickFlip( jkxMultiplayerPlayer &target, const id
 
 void jkxMultiplayerPlayer::CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd ) {
 	using jkx::jumpMove_t;
-	if ( ( gameLocal.isClient && !IsLocalClient( ) ) || health <= 0 || spectating || noclip ) {
+	if ( ( gameLocal.isClient && !IsLocalClient( ) ) || health <= 0 || spectating || noclip ||
+		 jkx::KnockedDown( predicted.hand ) || jkx::InRollMP( predicted.jumpMove ) ) {
 		return;
 	}
 	predicted.jumpMove = jumpMove_t::None;
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
 	// Only Outcast checks the forward wall on the initial ground jump.
 	// Academy requires another press in the air with a walkable floor below.
-	if ( FallingToDeath( ) || ( academy && cmd.forwardmove > 0 && !cmd.rightmove ) ) {
+	if ( !ForceUse( ).CanUseFPNow( jkx::forceLoadout_t::Levitation ) ||
+		 ( academy && cmd.forwardmove > 0 && !cmd.rightmove ) ) {
 		return;
 	}
 	if ( !weapon || ( !weapon->IsType( jkxWeaponSaber::Type ) && !( academy && GetCurrentWeapon( ) == 12 ) ) ||
-		 physics.GetWaterLevel( ) >= WATERLEVEL_WAIST || predicted.handUntil > gameLocal.time || predicted.gripUntil ||
-		 predicted.lightningUntil ) {
+		 physics.GetWaterLevel( ) >= WATERLEVEL_WAIST ) {
 		return;
 	}
 	const jumpMove_t move = jkx::GroundJump( ForceRank( "force_jump_level" ), cmd.forwardmove, cmd.rightmove,
@@ -2307,6 +2329,9 @@ void jkxMultiplayerPlayer::CheckGroundJump( idPhysics_Player &physics, const idV
 	physics.SetLinearVelocity( velocity );
 	predicted.levitating = true;
 	StartJumpMove( move );
+	if ( gameLocal.isServer ) {
+		StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, true, NULL );
+	}
 	if ( gameLocal.isServer && !run && contact >= 0 && contact < MAX_CLIENTS ) {
 		idPlayer *target = gameLocal.GetClientByNum( contact );
 		if ( target && target->IsType( jkxMultiplayerPlayer::Type ) ) {
@@ -3183,9 +3208,17 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	stepSupported = physics.HasWalkableSupport( );
 	stepVelocity  = physics.GetLinearVelocity( ) * -physics.GetGravityNormal( );
 	stepWater	  = physics.GetWaterLevel( );
+	if ( stepSupported && ( !gameLocal.isClient || IsLocalClient( ) ) ) {
+		// Pmove clears the previous takeoff at its initial ground trace,
+		// after the previous frame's landing used it for damage.
+		predicted.jumpStart = -24.0f;
+	}
 	if ( !gameLocal.isClient || ( IsLocalClient( ) && gameLocal.isNewFrame ) ) {
 		rollGait_t &gait = rollGaits[ gameLocal.framenum % 256 ];
-		gait.frame		 = gameLocal.framenum;
+		gait.jumpCharge		= 0.0f;
+		gait.jumpAddTime	= 0;
+		gait.chargeSelected = false;
+		gait.frame			= gameLocal.framenum;
 		gait.life		 = predicted.life;
 		gait.slopeStop	 = false;
 		const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
@@ -3413,7 +3446,11 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	}
 	UpdateTaunt( cmd );
 	const int prePower = HasForceBoon( ) ? predicted.forcePower : 0;
+	chargedLaunch	   = false;
 	RunHeldPowers( cmd );
+	if ( chargedLaunch ) {
+		cmd.upmove = 0;
+	}
 	if ( predicted.lifted ) {
 		if ( !gameLocal.isClient && ( !gripOwner.GetEntity( ) ||
 									  gripOwner.GetEntity( )->predicted.gripTarget != gameLocal.GetSpawnId( this ) ) ) {
@@ -3455,7 +3492,12 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 			cmd.upmove = 0;
 		}
 	}
-	const bool pressed = cmd.upmove >= 10 && !predicted.jumpHeld;
+	// The second press shares the entry restrictions. A running wall
+	// adjustment and an automatic release don't require another press.
+	const bool pressed =
+		cmd.upmove >= 10 && !predicted.jumpHeld && physics.GetWaterLevel( ) < WATERLEVEL_WAIST && weapon &&
+		( weapon->IsType( jkxWeaponSaber::Type ) || ( academy && GetCurrentWeapon( ) == 12 ) ) &&
+		ForceRank( "force_jump_level" ) > 0 && ForceUse( ).CanUseFPNow( jkx::forceLoadout_t::Levitation );
 	predicted.jumpHeld = cmd.upmove >= 10;
 	if ( academy && predicted.jetpack.active ) {
 		// PM_CheckJump suppresses ground jumps and Levitation during thrust.
@@ -3468,6 +3510,9 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		// CheckJump and AirMove own the directional push after command processing.
 		return;
 	}
+	if ( jkx::KnockedDown( predicted.hand ) || jkx::InRollMP( predicted.jumpMove ) || held ) {
+		return;
+	}
 	const int	 rank = ForceRank( "force_jump_level" );
 	const idVec3 up	  = -physics.GetGravityNormal( );
 	// Wall adjustment precedes PM_CheckJump, while a fresh wall launch
@@ -3477,6 +3522,9 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	if ( predicted.levitating ) {
 		jkx::DrainJump( rank, physics.GetLinearVelocity( ) * up, gameLocal.time, predicted.forcePower,
 						predicted.jumpDrainTime );
+	}
+	if ( chargedLaunch ) {
+		return;
 	}
 	if ( adjusted || ( academy && !adjusting && UpdateWallJK3MP( physics, cmd, pressed ) ) ) {
 		return;
@@ -3490,7 +3538,8 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	}
 	const rollGait_t &gait	   = rollGaits[ gameLocal.framenum % 256 ];
 	const bool		  sampled  = gait.frame == gameLocal.framenum && gait.life == predicted.life;
-	const bool allowed = !( sampled && gait.jumpBlocked ) && ForceUse( ).CanUseFPNow( jkx::forceLoadout_t::Levitation );
+	const bool	 allowed  = jkx::JumpAscentMP( predicted.levitating, predicted.jumpCharge, sampled && gait.jumpBlocked,
+											   ForceUse( ).CanUseFPNow( jkx::forceLoadout_t::Levitation ) );
 	const float	 height	  = physics.GetOrigin( ) * up - predicted.jumpStart;
 	const idVec3 velocity = physics.GetLinearVelocity( );
 	const float	 speed	  = velocity * up;
@@ -3498,6 +3547,9 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	const float next = jkx::ForceJumpVelocity( rank, height, speed, allowed && cmd.upmove >= 10, predicted.forcePower,
 											   predicted.levitating );
 	if ( !rising && predicted.levitating ) {
+		if ( gameLocal.isServer ) {
+			StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, true, NULL );
+		}
 		idVec3 forward;
 		idVec3 right;
 		idAngles( 0, viewAngles.yaw, 0 ).ToVectors( &forward, &right, NULL );
@@ -3809,7 +3861,7 @@ float jkxMultiplayerPlayer::LandingDelta( const idPhysics_Player &physics, const
 		return 0.0f;
 	}
 	// The sound threshold uses Raven's impact delta before Force protection.
-	// Q4 still owns the collision, velocity and fall damage.
+	// Q4 still owns collision and velocity.
 	const float dist = ( physics.GetOrigin( ) - origin ) * -physics.GetGravityNormal( );
 	const float acc	 = -physics.GetGravity( ).Length( );
 	const float a	 = acc / 2.0f;
@@ -3851,6 +3903,33 @@ void jkxMultiplayerPlayer::CrashLandStep( const idPhysics_Player &physics, float
 	}
 }
 
+void jkxMultiplayerPlayer::CrashLandDamageMP( const idPhysics_Player &physics, float delta, bool rolled ) {
+	if ( !gameLocal.isServer || delta <= 0 || health <= 0 || spectating || noclip || FallingToDeath( ) ||
+		 pfl.noFallingDamage || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
+		return;
+	}
+	const float		  scale	  = rvMPModifiers::FallDamageScale( );
+	const idMaterial *surface = physics.GetNumContacts( ) ? physics.GetContact( 0 ).material : NULL;
+	if ( scale <= 0 || ( surface && ( surface->GetSurfaceFlags( ) & SURF_NODAMAGE ) ) ) {
+		return;
+	}
+	const int severity =
+		jkx::JumpLandingMP( delta, physics.IsCrouching( ), stepWater == WATERLEVEL_FEET, stepWater == WATERLEVEL_WAIST,
+							rolled, predicted.jumpStart, physics.GetOrigin( ).z, ForceRank( "force_jump_level" ) );
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const int  damage =
+		jkx::JumpDamageMP( severity, academy, jkx::ProneMP( predicted.hand ), academy && jkx::SiegeJK3MP( ) );
+	if ( damage > 0 ) {
+		SetPainDebounceTime( gameLocal.time + 200 );
+		landingDamage = true;
+		Damage( NULL, NULL, vec3_origin, "damage_fall", damage * scale, INVALID_JOINT );
+		landingDamage = false;
+		if ( academy && health <= 0 ) {
+			StartSoundShader( declManager->FindSound( "jk3/anim/player/fallsplat" ), SND_CHANNEL_ANY, 0, true, NULL );
+		}
+	}
+}
+
 void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd ) {
 	if ( gameLocal.isServer ) {
 		int *const timers[] = { &lightUntil, &darkUntil, &boonUntil, &ysalamiriUntil };
@@ -3868,8 +3947,14 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		physics.SetGravity( previousGravity );
 		spaceGravity = false;
 	}
-	if ( gameLocal.isServer && physics.HasWalkableSupport( ) && gameLocal.time > otherKillerDebounceTime ) {
-		otherKillerTime = 0;
+	if ( gameLocal.isServer && otherKillerTime > gameLocal.time ) {
+		// ClientThink_real checks the previous ground state before Pmove.
+		// Keep push credit through impact and 100 ms of ground debounce.
+		if ( !stepSupported ) {
+			otherKillerDebounceTime = Max( gameLocal.time + 100, otherKillerDebounceTime );
+		} else if ( gameLocal.time > otherKillerDebounceTime ) {
+			otherKillerTime = 0;
+		}
 	}
 	if ( gameLocal.isClient && health > 0 && !spectating ) {
 		directionHistory.Record( gameLocal.framenum, spawnArgs.GetInt( "movementDir" ) );
@@ -3881,6 +3966,7 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		jkx::PlayCrashLandEffect( physics );
 	}
 	const bool	rolled = ( !gameLocal.isClient || IsLocalClient( ) ) && TryRoll( physics, cmd, delta );
+	CrashLandDamageMP( physics, delta, rolled );
 	if ( gameLocal.isServer && ( GetGameTitle( ) == jkx::GAME_JK2 || GetGameTitle( ) == jkx::GAME_JK3 ) ) {
 		if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
 			stepCycle = 0;
@@ -4816,7 +4902,8 @@ void jkxMultiplayerPlayer::ForceTeamPower( bool heal ) {
 
 void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 	if ( spectating || health <= 0 || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ||
-		 predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil ) {
+		 ( impulse != 56 &&
+		   ( predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil ) ) ) {
 		return;
 	}
 	const int now	 = gameLocal.time;
@@ -4833,10 +4920,13 @@ void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 			break;
 		}
 		case 56:
-			if ( !CanStartForcePower( jkx::forceLoadout_t::Speed ) ||
+			if ( ( !ForceSpeedActive( now ) && !CanStartForcePower( jkx::forceLoadout_t::Speed ) ) ||
 				 !jkx::ForceSpeed( ForceRank( "force_speed_level" ), now, energy, predicted.speedUntil,
-								   predicted.speedCancelTime, predicted.speedScale ) ) {
+								   predicted.speedCancelTime, predicted.speedScale, gameLocal.GameVariant( ) ) ) {
 				return;
+			}
+			if ( gameLocal.isServer && predicted.speedUntil ) {
+				StartSound( "snd_speed", SND_CHANNEL_BODY, 0, true, NULL );
 			}
 			predicted.trickCancelTime = predicted.speedCancelTime;
 			break;
@@ -6100,7 +6190,10 @@ bool jkxMultiplayerPlayer::PauseWeaponHand( jkx::weaponSwitch_t &change ) {
 	return false;
 }
 
+#include "ChargedJump.inl"
+
 void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
+	bool	  charge = false;
 	const int now = gameLocal.time;
 	UpdateMindTrickEnts( );
 	int buttons = cmd.buttons;
@@ -6110,13 +6203,15 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 		const char	 *selection = IsLocalClient( ) ? cvarSystem->GetCVarString( "selectedForcePower" )
 								  : info		   ? info->GetString( "selectedForcePower", "push" )
 												   : "";
-		const int	  power		= jkx::SelectedForceMP( selection );
+		charge					= !idStr::Icmp( selection, "jump" );
+		const int power			= jkx::SelectedForceMP( selection );
 		if ( power >= 0 && ForceUse( ).CanUseFPNow( power ) ) {
 			selected = &jkx::ForceBinding( power );
 			// WP_ForcePowersUpdate processes dedicated buttons independently.
 			buttons |= selected->heldButton;
 		}
 	}
+	ChargeJumpMP( cmd, charge );
 	if ( IsLocalClient( ) &&
 		 jkx::ForcePressMP( gameLocal.isNewFrame, selected != NULL, selected && !selected->heldButton,
 							forceButtonNeedRelease ) &&

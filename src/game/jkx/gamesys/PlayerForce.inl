@@ -249,22 +249,26 @@ void idPlayer::ForceHeal( ) {
 }
 
 void idPlayer::ForceSpeed( ) {
-	if ( !CanUseJK2Force( this ) || jkxSaberMoveController::IsPaired( this ) ) {
+	if ( !CanUseJK2Force( this ) ) {
 		return;
 	}
-	const int energy = GetForcePower( spawnArgs );
-	if ( jkx::AcademyForce( *this ) && spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time &&
-		 spawnArgs.GetInt( "force_deactivate" ) < gameLocal.time ) {
+	const int until = spawnArgs.GetInt( "force_speed_until" );
+	if ( jkx::CancelSpeed( jkx::GameVariant( GetGameTitle( ), false ), gameLocal.time, until,
+						   spawnArgs.GetInt( "force_deactivate" ) ) ) {
 		spawnArgs.SetInt( "force_speed_until", 0 );
 		return;
 	}
-	if ( spawnArgs.GetInt( "force_speed_level" ) > 0 && gameLocal.time >= spawnArgs.GetInt( "force_speed_until" ) &&
+	const int rank	 = spawnArgs.GetInt( "force_speed_level" );
+	const int energy = GetForcePower( spawnArgs );
+	if ( rank > 0 && !jkx::SpeedActive( gameLocal.time, until ) && !jkxSaberMoveController::IsPaired( this ) &&
 		 jkx::ForceAvailableSP( energy, JK2_FORCE_SPEED_COST ) &&
 		 !jkx::ForceStartBlockedSP( *this, jkx::forceActionSP_t::Speed ) ) {
 		SpendForcePower( spawnArgs, energy - JK2_FORCE_SPEED_COST );
-		const float scale = jkx::ForceSpeedScale( spawnArgs.GetInt( "force_speed_level" ) );
+		const float scale = jkx::ForceSpeedScale( rank );
 		if ( jkx::AcademyForce( *this ) ) {
-			spawnArgs.SetInt( "force_speed_started", gameLocal.time );
+			if ( rank > 2 ) {
+				spawnArgs.SetInt( "force_speed_started", gameLocal.time );
+			}
 			jkx::DebounceForceDeactivateTime( *this, gameLocal.time );
 		}
 		spawnArgs.SetInt( "force_speed_until", gameLocal.time + idMath::FtoiFast( JK2_FORCE_SPEED_DURATION * scale ) );
@@ -360,8 +364,9 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 	// WP_ForcePowersUpdate samples the held button each command. A miss
 	// still starts weaponTime, then a later command can try again.
 	const int	weaponUntil = spawnArgs.GetInt( "force_weapon_until" );
-	const float scale =
-		spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time ? jkx::PlayerForceTimeScale( *this ) : 1.0f;
+	const float scale		= jkx::SpeedActive( gameLocal.time, spawnArgs.GetInt( "force_speed_until" ) )
+								  ? jkx::PlayerForceTimeScale( *this )
+								  : 1.0f;
 	const int gripTime = jkx::GripWeaponTimeSP( scale );
 	int		  energy = GetForcePower( spawnArgs );
 	idEntity *target = NULL;
