@@ -2051,3 +2051,7 @@ See [arena flight](jkx-world-source-inventory.md#w8-arena-mine-flight) and [cont
 ### W8 Campaign NPC ammunition
 
 [Pickup and firing decisions](jkx-world-source-inventory.md#w8-campaign-npc-ammunition) link NPC weapon ownership to the equipped reserve. Shared shots pay once per salvo. Automatic top-up follows the actor’s campaign rules. Native assertions passed. Scripted and controlled firing, grants and restoration remain pending live checks.
+
+### W8 Arena detpack lifetime
+
+[Item flight and damage order](jkx-world-source-inventory.md#w8-arena-detpack-contacts) covers both arena releases and the retained OpenJK primed landing correction. Killed and Pain share the single-shot fuse. A pack that sticks after being shot stays invulnerable during its short delay. The original owner flag survives silent volume removal until a detonation request. Historical five-health captures predate this change. Repeat the Lightning owner exclusion check at one health alongside deployment and death tests at W9.

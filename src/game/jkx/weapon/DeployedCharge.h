@@ -9,6 +9,8 @@ public:
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 	bool Collide( const trace_t &collision, const idVec3 &velocity, bool &hitTeleporter ) override;
+	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
+	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void Think( ) override;
 	void ThinkMatchPaused( int deltaMsec ) override;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
@@ -25,6 +27,13 @@ public:
 private:
 	void RunProjectilePhysics( ) override;
 	void RunObjectMP( );
+	void RunDetPackMP( );
+	void DetPackPainMP( );
+	void DetPackBlowMP( );
+	void RetireDetPackMP( );
+	bool	 arenaPack	   = false;
+	int		 detPackBlowAt = 0;
+	idAngles throwAngles   = ang_zero;
 	// Server trajectory state. Clients receive the particle pose and mount.
 	idVec3 trajectoryBase = vec3_origin;
 	int	   trajectoryTime = 0;

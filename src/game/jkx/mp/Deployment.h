@@ -35,6 +35,24 @@ constexpr deploymentContact_t DeploymentContact( bool academy, bool mine, bool o
 	return weapon ? deploymentContact_t::EXPLODE : deploymentContact_t::REBOUND;
 }
 
+// A primed pack can land during the short remote fuse. Preserve Sil's
+// OpenJK correction instead of replacing that fuse with another 30 seconds.
+constexpr int DetPackMountDelayMP( int now, int pending ) {
+	return pending > now ? pending - now : pending > 0 ? 0 : 30000;
+}
+
+constexpr int DetPackDamageDelayMP( int draw ) {
+	return 50 + draw;
+}
+
+constexpr int DetPackRemoteDelayMP( float draw ) {
+	return 100 + int( draw * 200.0f );
+}
+
+constexpr bool DetPackContactMP( float fraction ) {
+	return fraction < 1.0f;
+}
+
 constexpr float DetPackRebound( float velocity, float normal, int draw ) {
 	const float magnitude = velocity < 0.0f ? -velocity : velocity;
 	return velocity + normal * ( magnitude * ( draw * 0.1f ) );

@@ -7,6 +7,7 @@
 #include "SaberBlade.h"
 #include "../../mp/match/MatchDeadline.h"
 #include "../entity/ObjectTrajectory.h"
+#include "../entity/ItemMotion.h"
 #include "../entity/Push.h"
 #include "../mp/ObjectTrajectory.h"
 #include "../mp/Player.h"
@@ -96,19 +97,38 @@ void jkxDeployedCharge::Launch( const idVec3 &start, const idVec3 &dir, const id
 	}
 	const bool arena =
 		deploymentSpeed > 0.0f && ( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP );
+	arenaPack		 = arena && role == 2;
 	nextTrapThink = 0;
-	if ( arena && role == 1 ) {
-		// ET_GENERAL mines run only TrapThink. Never integrate a projectile
-		// prestep during creation or the first synchronized client snapshot.
+	detPackBlowAt	 = 0;
+	idVec3 origin	 = start;
+	idVec3 direction = dir;
+	if ( arenaPack ) {
+		direction.Normalize( );
+		// WP_DropDetPack backs off four units from the firing muzzle.
+		origin -= direction * 4.0f;
+		throwAngles = direction.ToAngles( );
+	}
+	if ( arena ) {
+		// Both use server object trajectories. Detpacks additionally move
+		// as items each frame and keep the unsnapped launch point.
 		predictedProjectiles = false;
 		prePredictTime		 = 0;
-		trajectoryBase		 = start;
-		trajectoryBase.SnapInt( );
+		trajectoryBase		 = origin;
+		if ( !arenaPack ) {
+			trajectoryBase.SnapInt( );
+		}
 		trajectoryTime = gameLocal.time;
-		nextTrapThink  = mpMatchAddMillisecondsClamped( gameLocal.time, jkx::MineThinkDelayMP( true ) );
+		nextTrapThink  = mpMatchAddMillisecondsClamped( gameLocal.time, jkx::MineThinkDelayMP( !arenaPack ) );
 	}
-	idProjectile::Launch( start, dir, arena ? vec3_origin : pushVelocity, timeSinceFire, damagePower );
-	if ( nextTrapThink ) {
+	idProjectile::Launch( origin, direction, arena ? vec3_origin : pushVelocity, timeSinceFire, damagePower );
+	if ( arenaPack ) {
+		health			 = 1;
+		fl.takedamage	 = !gameLocal.isClient;
+		idEntity *placer = GetOwner( );
+		if ( placer && !gameLocal.isClient && placer->IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( placer )->PredictDetPack( true );
+		}
+	} else if ( arena ) {
 		fl.takedamage = false;
 	}
 	if ( arena ) {
@@ -147,6 +167,7 @@ void jkxDeployedCharge::ThinkMatchPaused( int deltaMsec ) {
 	}
 	mpMatchShiftOptionalDeadline( nextTrapThink, deltaMsec );
 	mpMatchShiftOptionalDeadline( armedAt, deltaMsec );
+	mpMatchShiftOptionalDeadline( detPackBlowAt, deltaMsec );
 }
 
 void jkxDeployedCharge::RunProjectilePhysics( ) {
@@ -154,7 +175,12 @@ void jkxDeployedCharge::RunProjectilePhysics( ) {
 		idProjectile::RunProjectilePhysics( );
 		return;
 	}
-	if ( !gameLocal.isClient && !IsHidden( ) && jkx::MineThinkDueMP( gameLocal.time, nextTrapThink ) ) {
+	if ( gameLocal.isClient || IsHidden( ) ) {
+		return;
+	}
+	if ( arenaPack ) {
+		RunDetPackMP( );
+	} else if ( jkx::MineThinkDueMP( gameLocal.time, nextTrapThink ) ) {
 		RunObjectMP( );
 	}
 }
@@ -198,6 +224,108 @@ static void MineContactMP( jkxDeployedCharge &mine, idEntity &other, const idVec
 	body->SetLinearVelocity( body->GetLinearVelocity( ) + knockback );
 }
 
+void jkxDeployedCharge::RetireDetPackMP( ) {
+	fl.takedamage = false;
+	detPackBlowAt = 0;
+	CancelEvents( NULL );
+	Hide( );
+	physicsObj.SetContents( 0 );
+	physicsObj.PutToRest( );
+	PostEventMS( &EV_Remove, 0 );
+}
+
+void jkxDeployedCharge::DetPackPainMP( ) {
+	if ( gameLocal.isClient || !fl.takedamage || !ActiveDeployment( ) ) {
+		return;
+	}
+	fl.takedamage	= false;
+	const int delay = jkx::DetPackDamageDelayMP( gameLocal.random.RandomInt( 51 ) );
+	detPackBlowAt	= mpMatchAddMillisecondsClamped( gameLocal.time, delay );
+}
+
+bool jkxDeployedCharge::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( !arenaPack ) {
+		return idProjectile::Pain( inflictor, attacker, damage, dir, location );
+	}
+	DetPackPainMP( );
+	return true;
+}
+
+void jkxDeployedCharge::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( !arenaPack ) {
+		idProjectile::Killed( inflictor, attacker, damage, dir, location );
+		return;
+	}
+	DetPackPainMP( );
+}
+
+void jkxDeployedCharge::DetPackBlowMP( ) {
+	detPackBlowAt	 = 0;
+	fl.takedamage	 = false;
+	idEntity *target = GetBindMaster( );
+	if ( target && target->IsType( jkxSiegeBrush::Type ) && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		// charge_stick records a direct target only for stationary breakables.
+		idEntityPtr<idEntity> self( this );
+		target->Damage( this, GetOwner( ), physicsObj.GetAxis( )[ 2 ], "detpack_damage", 1.0f, INVALID_JOINT );
+		if ( !self.GetEntity( ) || !ActiveDeployment( ) ) {
+			return;
+		}
+	}
+	// The shared declaration has 100 direct damage. Both arenas apply
+	// 200 splash at the same radius through the native radius callback.
+	damagePower = 2.0f;
+	Explode( NULL, true );
+}
+
+void jkxDeployedCharge::RunDetPackMP( ) {
+	// G_RunItem links the entire frame's sweep before G_RunThink. A due
+	// G_RunObject can therefore trace the remainder and touch first.
+	const int	 now	 = gameLocal.time;
+	const float	 elapsed = MS2SEC( now - trajectoryTime );
+	const idVec3 delta	 = physicsObj.GetLinearVelocity( );
+	idVec3		 end	 = trajectoryBase + delta * elapsed;
+	end.z				 = trajectoryBase.z + jkx::ObjectTravelMP( delta.z, elapsed );
+	const idBounds bounds( idVec3( -2, -2, -2 ), idVec3( 2, 2, 2 ) );
+	trace_t		   trace;
+	gameLocal.TraceBounds( this, trace, physicsObj.GetOrigin( ), end, bounds, MASK_SHOT_BOUNDINGBOX, this );
+	physicsObj.SetOrigin( trace.endpos );
+	UpdateVisuals( );
+	if ( detPackBlowAt ) {
+		if ( now >= detPackBlowAt ) {
+			DetPackBlowMP( );
+			return;
+		}
+	} else if ( jkx::MineThinkDueMP( now, nextTrapThink ) ) {
+		idAngles angles = throwAngles;
+		angles.pitch += jkx::ObjectTravelMP( 300.0f, elapsed );
+		physicsObj.SetAxis( angles.ToMat3( ) );
+		idEntityPtr<idEntity> self( this );
+		RunObjectMP( );
+		if ( !self.GetEntity( ) || !ActiveDeployment( ) ) {
+			return;
+		}
+	}
+	if ( !jkx::DetPackContactMP( trace.fraction ) ) {
+		return;
+	}
+	if ( jkx::NoDrop( *this, physicsObj.GetOrigin( ) ) ) {
+		RetireDetPackMP( );
+		return;
+	}
+	// drop_charge never sets physicsBounce. G_BounceItem still calls
+	// charge_stick with zero trDelta, leaving the original base and clock
+	// intact when an actor rejects the charge.
+	if ( state == LAUNCHED ) {
+		physicsObj.SetLinearVelocity( vec3_origin );
+		bool hitTeleporter = false;
+		Collide( trace, vec3_origin, hitTeleporter );
+	} else if ( state == STUCK && !GetBindMaster( ) ) {
+		const idVec3 origin =
+			trace.c.normal.z > 0.0f ? jkx::RestItem( trace.endpos, true ) : physicsObj.GetOrigin( ) + trace.c.normal;
+		SetOrigin( origin );
+	}
+}
+
 void jkxDeployedCharge::RunObjectMP( ) {
 	// G_RunThink services one deadline, without replaying missed ticks.
 	const int now		   = gameLocal.time;
@@ -213,7 +341,8 @@ void jkxDeployedCharge::RunObjectMP( ) {
 
 	// The first trace starts at the unsnapped muzzle. LT_SIZE is half
 	// the mounted extent and the flight hull never rotates with the model.
-	const idBounds bounds( idVec3( -1.5f, -1.5f, -1.5f ), idVec3( 1.5f, 1.5f, 1.5f ) );
+	const float	   extent = arenaPack ? 2.0f : 1.5f;
+	const idBounds bounds( idVec3( -extent, -extent, -extent ), idVec3( extent, extent, extent ) );
 	trace_t		   trace;
 	gameLocal.TraceBounds( this, trace, oldOrigin, end, bounds, MASK_SHOT_BOUNDINGBOX, this );
 	if ( trace.fraction > 0.0f ) {
@@ -244,17 +373,23 @@ void jkxDeployedCharge::RunObjectMP( ) {
 			return;
 		}
 	}
-	// touchLaserTrap replaces the trajectory on both terminal paths.
-	// The shared charge contact owns attachment and delayed explosions.
+	// A level floor stops an object before its touch callback. A pack
+	// has no EF_BOUNCE flags, so a steep impact retains its delta here.
+	const bool stopped = arenaPack && jkx::ObjectStopsMP( gravity, trace.fraction, trace.c.normal.z );
+	if ( stopped ) {
+		trajectoryBase = physicsObj.GetOrigin( );
+		trajectoryTime = now;
+		physicsObj.SetLinearVelocity( vec3_origin );
+	}
 	bool hitTeleporter = false;
-	Collide( trace, velocity, hitTeleporter );
+	Collide( trace, stopped ? vec3_origin : velocity, hitTeleporter );
 }
 
 bool jkxDeployedCharge::HasDetPacks( const idEntity *source, const char *weaponName ) {
 	if ( idStr::Icmp( weaponName, "weapon_detpack" ) ) {
 		return false;
 	}
-	if ( gameLocal.isClient && source && source->IsType( jkxMultiplayerPlayer::Type ) ) {
+	if ( gameLocal.isMultiplayer && source && source->IsType( jkxMultiplayerPlayer::Type ) ) {
 		return static_cast<const jkxMultiplayerPlayer *>( source )->HasDetPackPlanted( );
 	}
 	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent != NULL; ent = ent->spawnNode.Next( ) ) {
@@ -270,6 +405,15 @@ bool jkxDeployedCharge::HasDetPacks( const idEntity *source, const char *weaponN
 }
 
 int jkxDeployedCharge::DetonateDetPacks( idEntity *source ) {
+	if ( gameLocal.isMultiplayer && source && source->IsType( jkxMultiplayerPlayer::Type ) ) {
+		jkxMultiplayerPlayer *player = static_cast<jkxMultiplayerPlayer *>( source );
+		if ( gameLocal.isClient || !player->HasDetPackPlanted( ) ) {
+			return 0;
+		}
+		// G_FreeEntity does not clear this bit when the last pack enters
+		// a no-drop volume. Only the next remote command consumes it.
+		player->PredictDetPack( false );
+	}
 	int count = 0;
 	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent != NULL; ent = ent->spawnNode.Next( ) ) {
 		if ( !ent->IsType( Type ) ) {
@@ -279,10 +423,15 @@ int jkxDeployedCharge::DetonateDetPacks( idEntity *source ) {
 		if ( pack->GetOwner( ) == source && pack->spawnArgs.GetInt( "deploy" ) == 2 && pack->ActiveDeployment( ) &&
 			 !pack->spawnArgs.GetBool( "remoteTriggered" ) ) {
 			// OpenJK charge_stick (Sil's fix) preserves the short detonation
-			// deadline if a primed pack lands. Stick must leave this event queued.
+			// deadline if a primed pack lands. SP retains the native event.
 			pack->spawnArgs.SetBool( "remoteTriggered", true );
 			pack->CancelEvents( &EV_Explode );
-			pack->PostEventMS( &EV_Explode, 100 + gameLocal.random.RandomInt( gameLocal.isMultiplayer ? 201 : 101 ) );
+			if ( pack->arenaPack ) {
+				const int delay		= jkx::DetPackRemoteDelayMP( gameLocal.random.RandomFloat( ) );
+				pack->detPackBlowAt = mpMatchAddMillisecondsClamped( gameLocal.time, delay );
+			} else {
+				pack->PostEventMS( &EV_Explode, 100 + gameLocal.random.RandomInt( 101 ) );
+			}
 			++count;
 		}
 	}
@@ -335,7 +484,11 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 			physicsObj.SetContents( 0 );
 			armedAt = -1;
 			CancelEvents( &EV_Explode );
-			PostEventMS( &EV_Explode, mine ? 100 : 0 );
+			if ( arenaPack ) {
+				DetPackBlowMP( );
+			} else {
+				PostEventMS( &EV_Explode, mine ? 100 : 0 );
+			}
 			return true;
 		}
 	}
@@ -364,7 +517,7 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 		GetPhysics( )->SetAxis( mount );
 		applyRotation	= false;
 		trace_t contact = collision;
-		if ( !tripMine ) {
+		if ( !tripMine && !arenaPack ) {
 			contact.endpos = collision.endpos + normal * 2.0f;
 		} else if ( !gameLocal.isMultiplayer ) {
 			contact.endpos = collision.c.point + normal * CM_CLIP_EPSILON;
@@ -384,8 +537,13 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 			GetPhysics( )->GetClipModel( )->SetOwner( this );
 		}
 		GetPhysics( )->LinkClip( );
-		health		  = tripMine && !arenaMine ? 15 : 5;
-		fl.takedamage = !arenaMine || !jkx::TimedTrapMP( academy, alternate );
+		if ( arenaPack ) {
+			detPackBlowAt = mpMatchAddMillisecondsClamped( gameLocal.time,
+														   jkx::DetPackMountDelayMP( gameLocal.time, detPackBlowAt ) );
+		} else {
+			health		  = tripMine && !arenaMine ? 15 : 5;
+			fl.takedamage = !arenaMine || !jkx::TimedTrapMP( academy, alternate );
+		}
 		BecomeActive( TH_THINK );
 		hitTeleporter = false;
 		if ( cvarSystem->GetCVarBool( "developer" ) ) {
@@ -485,6 +643,11 @@ bool jkxDeployedCharge::TraceLaserTrap( const idVec3 &start ) {
 
 void jkxDeployedCharge::Think( ) {
 	idProjectile::Think( );
+	if ( arenaPack && !gameLocal.isClient && state == STUCK && !IsHidden( ) && detPackBlowAt > 0 &&
+		 gameLocal.time >= detPackBlowAt ) {
+		DetPackBlowMP( );
+		return;
+	}
 	beamValid = false;
 	if ( state != STUCK || IsHidden( ) || spawnArgs.GetInt( "deploy" ) != 1 || armedAt < 0 ||
 		 gameLocal.time < armedAt ) {
