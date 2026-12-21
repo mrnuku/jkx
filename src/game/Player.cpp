@@ -87,6 +87,8 @@
 #include "ai/AI_Manager.h"
 #include "Weapon.h"
 #include "jkx/weapon/WeaponSaber.h"
+#include "jkx/weapon/Weapon.h"
+#include "jkx/weapon/WeaponBryar.h"
 #include "Projectile.h"
 #include "vehicle/VehicleStatic.h"
 #include "Moveable.h"
@@ -8658,7 +8660,8 @@ static int SetWeaponSelectTime( idPlayer &player ) {
 	return selected + WEAPON_SWITCH_DELAY;
 }
 
-static bool MountedWeaponSelectionSP( idPlayer &player, int &switchTime ) {
+// WP_NONE is a selection on an exposed Academy seat, never a native inventory slot.
+static bool MountedWeaponSelectionSP( idPlayer &player, int &switchTime, int &ideal, int requested, bool next ) {
 	rvVehicle *ride = player.GetVehicleController( ).GetVehicle( );
 	if ( !ride ) {
 		return false;
@@ -8670,7 +8673,52 @@ static bool MountedWeaponSelectionSP( idPlayer &player, int &switchTime ) {
 		switchTime = SetWeaponSelectTime( player );
 		return true;
 	}
-	return ride->IsType( jkxEmplaced::Type );
+	if ( !ride->IsType( jkxMount::Type ) || !ride->spawnArgs.FindKey( "riderWeapon" ) ) {
+		return ride->IsType( jkxEmplaced::Type );
+	}
+	const int original = ride->spawnArgs.GetInt( "riderWeapon" );
+	if ( gameLocal.time < static_cast<jkxMount *>( ride )->TurboTime( ) ||
+		 !SelectionReadySP( switchTime, original == 1 ? IMPULSE_2 : -1 ) ||
+		 player.spawnArgs.GetBool( "saber_inflight" ) ) {
+		return true;
+	}
+	const bool cycle  = requested < 0;
+	int		   number = original;
+	for ( int i = 0; i < ( cycle ? 3 : 1 ); ++i ) {
+		if ( cycle ) {
+			number = jkx::CycleRiderWeaponJK3( number, next );
+		} else if ( requested == MAX_WEAPONS ) {
+			number = 0;
+		} else if ( requested == player.SlotForWeapon( "weapon_saber" ) ) {
+			number = 1;
+		} else if ( requested == player.SlotForWeapon( "weapon_e11" ) ) {
+			number = 3;
+		} else {
+			return true;
+		}
+		if ( number ) {
+			const int slot = jkxWeaponFire::RetailWeaponSlotSP( player, number );
+			if ( slot < 0 ||
+				 jkxWeaponFire::DirectedWeaponSP( player, player.GetCurrentWeapon( ), slot, true ) != slot ) {
+				continue;
+			}
+			if ( number == 1 && player.weapon && player.GetCurrentWeapon( ) == slot ) {
+				if ( !cycle && original == 1 ) {
+					player.weapon->ToggleSaber( );
+				} else if ( original != 1 && player.weapon->IsType( jkxWeaponSaber::Type ) ) {
+					static_cast<jkxWeaponSaber *>( player.weapon )->SetSaberActive( true );
+				}
+			}
+			ideal = slot;
+		} else {
+			// Keep the hidden weapon available for dismount without a fake inventory bit.
+			ideal = player.GetCurrentWeapon( );
+		}
+		ride->spawnArgs.SetInt( "riderWeapon", number );
+		switchTime = SetWeaponSelectTime( player );
+		break;
+	}
+	return true;
 }
 
 void idPlayer::NextWeapon( void ) {
@@ -8699,7 +8747,7 @@ void idPlayer::CycleWeapon( bool next ) {
 
 	int slot = idealWeapon;
 	if ( campaign ) {
-		if ( MountedWeaponSelectionSP( *this, weaponSwitchTime ) ||
+		if ( MountedWeaponSelectionSP( *this, weaponSwitchTime, idealWeapon, -1, next ) ||
 			 !SelectionReadySP( weaponSwitchTime, idealWeapon ) ) {
 			return;
 		}
@@ -8741,7 +8789,7 @@ void idPlayer::SelectCampaignWeapon( int slot ) {
 		 spawnArgs.GetBool( "lock_player_weapons" ) || !SelectionReadySP( weaponSwitchTime, -1 ) ) {
 		return;
 	}
-	if ( MountedWeaponSelectionSP( *this, weaponSwitchTime ) ) {
+	if ( MountedWeaponSelectionSP( *this, weaponSwitchTime, idealWeapon, slot, false ) || slot >= MAX_WEAPONS ) {
 		return;
 	}
 	// CG_Weapon_f toggles before Academy checks its longer saber selection delay.
@@ -8774,7 +8822,12 @@ void idPlayer::SelectRetailWeapon( int number, bool clean ) {
 			PerformImpulse( jkx::ArenaWeaponImpulse( slot ), true );
 		}
 	} else if ( !clean && jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET ) {
-		SelectCampaignWeapon( jkxWeaponFire::RetailWeaponSlotSP( *this, number ) );
+		const rvVehicle *ride = vehicleController.GetVehicle( );
+		if ( number == 0 && ride && ride->spawnArgs.FindKey( "riderWeapon" ) ) {
+			SelectCampaignWeapon( MAX_WEAPONS );
+		} else {
+			SelectCampaignWeapon( jkxWeaponFire::RetailWeaponSlotSP( *this, number ) );
+		}
 	}
 }
 
@@ -12501,6 +12554,17 @@ bool idPlayer::EnterVehicle( idEntity* vehicle ) {
 		vrVehicleYawValid = false;
 		vrVehicleSeatPending = false;
 		const rvVehicle *entered = vehicleController.GetVehicle();
+		if ( weapon && entered && entered->IsType( jkxMount::Type ) && entered->spawnArgs.FindKey( "riderWeapon" ) ) {
+			// Boarding cancels a held on-foot charge. It must not release
+			// on dismount after the weapon has been hidden for several seconds.
+			StopFiring( );
+			if ( weapon->IsType( jkxWeapon::Type ) ) {
+				static_cast<jkxWeapon *>( weapon )->ReconcileCharge( -1, gameLocal.time );
+			} else if ( weapon->IsType( jkxWeaponBryar::Type ) ) {
+				static_cast<jkxWeaponBryar *>( weapon )->ReconcileCharge( -1, gameLocal.time );
+			}
+			idealWeapon = currentWeapon;
+		}
 		const rvVehiclePosition *seat = entered != NULL ? entered->GetPosition( vehicleController.GetPosition() ) : NULL;
 		vrFrameState_t vrFrame;
 		float vrTrackingYaw;
@@ -15106,6 +15170,19 @@ void idPlayer::Think( void ) {
 		const rvVehicle *mounted = vehicleController.GetVehicle( );
 		if ( UsesCampaignSeat( mounted ) && IsJK2ForceWorld( ) ) {
 			UpdateViewAngles( );
+			if ( mounted->IsType( jkxMount::Type ) && mounted->spawnArgs.FindKey( "riderWeapon" ) ) {
+				const jkxMount &ride	 = *static_cast<const jkxMount *>( mounted );
+				const bool		animal	 = !idStr::Icmp( ride.spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
+				const bool		turbo	 = gameLocal.time < ride.TurboTime( ) && ( !animal || ride.Speed( ) > 0.0f );
+				const int		selected = weaponSwitchTime ? weaponSwitchTime - WEAPON_SWITCH_DELAY : 0;
+				if ( jkx::HolsterRiderWeaponJK3( ride.spawnArgs.GetInt( "riderWeapon" ), animal, turbo,
+												 spawnArgs.GetBool( "saber_active", "1" ),
+												 gameLocal.time - selected ) ) {
+					vehicleController.GetVehicle( )->spawnArgs.SetInt( "riderWeapon", 0 );
+					idealWeapon		 = currentWeapon;
+					weaponSwitchTime = SetWeaponSelectTime( *this );
+				}
+			}
 		}
 		FreeJK2ForceLightning( );
 		if ( !gameLocal.isMultiplayer ) {

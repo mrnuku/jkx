@@ -1929,7 +1929,7 @@ Additional variants reviewed against `2909bd671`
 
 - **JK2SP** · implemented · `weapon.slot-eligibility.sp.owner1` · `src/game/Player.cpp:idPlayer::NextWeapon`. Campaign cycles check ammunition except for the det pack. Direct requests can select an owned empty weapon. See [campaign switch timing](#a0-campaign-switch-timing).
 - **JK2MP, JK3MP** · implemented · `weapon.slot-eligibility.mp.owner2` · `src/game/Player.cpp:idPlayer::NextWeapon`. [Arena cycle validation](#a0-arena-cycle-validation) covers both complete rings and directed commands. Network verification remains separate.
-- **JK3SP** · partial · `weapon.slot-eligibility.sp.owner3` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::CycleWeaponSP`. Wheel and direct input use shared campaign selection with Academy ordering and final ammunition checks. See [campaign switch timing](#a0-campaign-switch-timing).
+- **JK3SP** · implemented · `weapon.slot-eligibility.sp.owner3` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::CycleWeaponSP`. Wheel and direct input use shared campaign selection with Academy ordering and final ammunition checks. See [campaign switch timing](#a0-campaign-switch-timing). [Exposed seats](#a0-visible-academy-seats) add the mounted selection ring.
 
 ### Implementation weapon-sp-charge
 
@@ -2226,3 +2226,11 @@ Both campaign parsers reject invalid integer assignments before replacing earlie
 The native importer resolves 18 common labels and three Academy-only labels, separately for primary and alternate fire. Unknown labels emit a diagnostic without replacing an earlier valid callback. The original token and canonical function identity remain available. Raven CG_Missile selects by fire mode. JKX retains native projectile presentation. Callback metadata alone cannot establish that every native effect consumes the equivalent binding.
 
 Q3RavenTextTest passed parser limits and callback gating. Re-exporting the two arsenals in the staged Vulkan runtime passed per-weapon checks for both fire modes across 23 Outcast and 29 Academy weapon records. No map changes.
+
+### A0 visible Academy seats
+
+Academy d71d53e g_vehicles.c Board, cg_weapons.cpp cycle and selection, g_active.cpp and bg_pmove.cpp PM_Weapon restrict exposed riders to unarmed, saber and E11. The native seat consumes the edge once. The rider keeps inventory on dismount and uses a separate unarmed choice. The gun uses the held world muzzle and existing primary ammunition transaction. g_weapon.cpp follows the current forward or flank attack with a one-in-three target correction. Animal and speeder boost holstering differ. Both respect the strict half-second delay.
+
+Outcast has no corresponding exposed seat. Legacy walkers and emplacements keep their own selection behavior. MP remains separate. CampaignSelectionTest covers the cycle, side choice and deadlines. Check both vehicle course families with --rider-blaster --restore and --saber --restore at qualification. Empty E11 automatic selection belongs to A2.
+
+The Release build and the three native policy, BSP and Raven text executables passed. Rider firing takes the active seat permission each frame. On-foot CanFire can retain a stale focus lock because the mounted Think path returns before UpdateWeapon. No live claim for mounted effects, ammunition or restore.

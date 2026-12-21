@@ -295,6 +295,38 @@ def reticle(q4, family):
             raise RuntimeError("Invalid screen projection")
 
 
+def rider_blaster(q4, family, restore):
+    if family not in ("animal", "speeder"):
+        raise ValueError("Select animal or speeder for mounted E11 attacks")
+    profile, radius = FAMILIES[family]
+    pitch = 32 if family == "speeder" else 0
+    prefix = "BOTH_VS_" if family == "speeder" else "BOTH_VT_"
+    commands = ["developer 1", "com_skipLoadingContinue 1", "devmap jk3/vehicle_course", "waitMsec 1200",
+                "give weapons", "give ammo",
+                f'spawn jk3_vehicle_{profile} name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
+                "waitMsec 450", f"setviewpos {-2500-radius-28} -768 72 {pitch} 0 0", "waitMsec 400",
+                "openq4_testInput 80 use", "waitMsec 1400", "weapon 0", "waitMsec 300",
+                "openq4_testInput 32 impulse 15", "waitMsec 500", "openq4_testInput 80 attack", "waitMsec 160"]
+    if restore:
+        commands += ["saveGame course_rifle", "wait 15", "loadGame course_rifle", "wait 3"]
+    commands += ["waitMsec 500", "openq4_testInput 80 attack left 127", "waitMsec 620",
+                 "openq4_testInput 80 attack right 127", "waitMsec 620", "openq4_testInput 32 impulse 14",
+                 "waitMsec 300", "weapon 1", "waitMsec 600", "openq4_testInput 80 jump",
+                 "waitMsec 1100", "openq4_viewReport", "quit"]
+    log = run_course(q4, "vehicle-course-rifle-" + family, commands)
+    shots = re.findall(r"^riderBlaster \d+ pose=(\S+) side=(-?\d+) ammo=(\d+)", log, re.M)
+    expected = [(prefix + "AT" + side + "_G", str(n)) for side, n in (("F", 0), ("L", -1), ("R", 1))]
+    if [(pose, side) for pose, side, ammo in shots] != expected or "vehicleShot " in log:
+        raise RuntimeError(f"Unexpected mounted E11 sequence {shots}")
+    if [int(shot[2]) for shot in shots] != [int(shots[0][2]) - i for i in range(3)]:
+        raise RuntimeError(f"Mounted E11 ammunition did not persist {shots}")
+    if restore and not re.search(r"riderBlaster .*loading a v\d+ savegame.*riderBlaster ", log, re.S):
+        raise RuntimeError("Mounted E11 restore did not run between shots")
+    if not re.search(r"riderBlaster .*riderSaber .*openq4_viewReport: [^\n]*vehicle 0 .*weapon weapon_saber", log, re.S):
+        raise RuntimeError("Rider did not return to the saber before dismount")
+    print(family, shots)
+
+
 def rider_saber(q4, family, restore, impact):
     profile, radius = FAMILIES[family]
     if family not in ("animal", "speeder"):
@@ -306,7 +338,7 @@ def rider_saber(q4, family, restore, impact):
                 f'spawn jk3_vehicle_{profile} name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
                 "waitMsec 450", f"setviewpos {-2500-radius-28} -768 72 {pitch} 0 0", "waitMsec 400",
                 "openq4_testInput 80 use", "waitMsec 1400", "openq4_viewReport",
-                "openq4_testInput 32 impulse 2", "waitMsec 700",
+                "weapon 0", "waitMsec 300", "openq4_testInput 32 impulse 2", "waitMsec 700",
                 "openq4_testInput 128 attack", "waitMsec 1400",
                 "openq4_testInput 800 attack left 127", "waitMsec 620"]
     if impact:
@@ -556,10 +588,12 @@ def crash(q4, hand):
                 "openq4_testInput 160 use", "waitMsec 1000", "openq4_testInput 7240 run forward 127",
                 "waitMsec 7700", 'script "sys.println($ride.getHealth())"', "waitMsec 200", "openq4_viewReport", "quit"]
     label = "vehicle-course-crash"
+    commands.insert(commands.index("openq4_testInput 7240 run forward 127"), "weapon 0")
     if hand:
         label += "-" + hand
         at = commands.index("openq4_testInput 7240 run forward 127")
-        commands[at:at] = ["openq4_testInput 32 impulse 2", "waitMsec 500"]
+        commands[at:at] = ["waitMsec 300", "openq4_testInput 32 impulse 2", "waitMsec 500"]
+        at += 1
         if hand == "left":
             commands[at+2:at+2] = ["openq4_testInput 128 attack left 127", "waitMsec 900"]
         if hand == "cut":
@@ -606,6 +640,7 @@ def bank(q4):
                 "waitMsec 1700", "openq4_testInput 48 run forward 127 yaw 1400", "waitMsec 48",
                 "openq4_testInput 48 run forward 127 yaw -1400", "waitMsec 48",
                 "openq4_testInput 240 run forward 127", "waitMsec 480", "quit"]
+    commands.insert(commands.index("openq4_testInput 2000 run forward 127"), "weapon 0")
     log = run_course(q4, "vehicle-course-bank", commands)
     rolls = [float(x) for x in re.findall(r"^bank \d+ ride flying=0 .* roll=(\S+)", log, re.M)]
     poses = re.findall(r"^rider \d+ ride pose=(\S+) clip=\d+", log, re.M)
@@ -651,6 +686,8 @@ def impact(q4, family):
                 "waitMsec 400", "openq4_testInput 160 use", "waitMsec 1800",
                 'script "sys.println($victim.getHealth())"', "waitMsec 100", "openq4_testInput 48 attack",
                 "waitMsec 1000", 'script "sys.println($victim.getHealth())"', "waitMsec 200", "quit"]
+    if family == "speeder":
+        commands.insert(commands.index("waitMsec 1800") + 1, "weapon 0")
     log = run_course(q4, "vehicle-course-impact-" + family, commands)
     shots = re.findall(r"^vehicleShot \d+ ride (\w+) muzzle=1 ammo=(\d+)", log, re.M)
     health = [int(x) for x in re.findall(r"^(\d+)$", log, re.M)]
@@ -1007,7 +1044,7 @@ def run(q4, family, restore, destroy, hud, fire, turbo=False):
         commands[at:at] = ["openq4_testInput 850 attack", "waitMsec 950"]
         if speeder:
             # Exercise the entire salvo after boarding and rising to the hover plane.
-            commands.insert(at, "waitMsec 550")
+            commands[at:at] = ["waitMsec 550", "weapon 0"]
         if legacy:
             commands[at+2:at+2] = ["openq4_testInput 250 zoom", "waitMsec 350", "openq4_testInput 32 impulse 14", "waitMsec 250",
                                    "openq4_testInput 240 attack", "waitMsec 500", "openq4_testInput 240 zoom", "waitMsec 350"]
@@ -1177,6 +1214,7 @@ if __name__ == "__main__":
     parser.add_argument("--sound", action="store_true")
     parser.add_argument("--reticle", action="store_true")
     parser.add_argument("--saber", action="store_true")
+    parser.add_argument("--rider-blaster", action="store_true")
     parser.add_argument("--jump-off", action="store_true")
     parser.add_argument("--transfer", choices=("left", "right", "away", "brake", "confused"))
     parser.add_argument("--ram", choices=("left", "right"))
@@ -1199,6 +1237,8 @@ if __name__ == "__main__":
         sound(args.q4, args.family, args.restore)
     elif args.reticle:
         reticle(args.q4, args.family)
+    elif args.rider_blaster:
+        rider_blaster(args.q4, args.family, args.restore)
     elif args.saber:
         rider_saber(args.q4, args.family, args.restore, args.impact)
     elif args.jump_off:
