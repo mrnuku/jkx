@@ -2660,3 +2660,9 @@ Source review at `19ab639eb` followed the callers through their mode gates.
 - `idPlayer::PerformImpulse` sends real campaign throws with the default false fake argument (`aacbada49`). MP weapon slots never enter that SP branch. Academy arena inventory cycling moved into `jkxClassicHud::CycleInvenJK3MP` (`c90130613`). It still returns before the campaign selector and checks living, nonspectating owners and carried items.
 
 The same caller boundaries apply to the affected switch, selection and hit reactions. Preserve the observed sharing and prior runtime evidence. No new attack qualification follows from a signature change.
+
+### A9 reserve and captive-state audit
+
+The remaining ammo-grant result concerns signed counts. The retail Add_Ammo paths cap the upper bound. PM_Weapon exempts exactly -1 when spending. In JKX negative reserves conflict with unlimited ammo, failed pickup results and the native nine-bit arena reserve. A reserve of 2 followed by grants of -8, 4 and 3 should reach -6, -2 and 1. JKX currently reaches 0, 4 and 7. Check the -1 case separately, including later pickups. The inventory, save and replay owners must agree on signed balance before removing the clamp. The campaign BSP survey found no negative placed counts, so the reproducer needs a modified drop or a script-supplied count.
+
+Academy d71d53e8 AI_Wampa.cpp and bg_pmove.cpp make the captive the owner of PM_WeaponWampa. Capture requires a living eligible enemy within 64 units of the hand near the end of BOTH_HOLD_START. The hand transform and reciprocal ownership constrain movement before PM_Weapon runs. Jaden has the HANG clips. The Wampa rig is present in retail assets, but JKX lacks the converted attacker, capture event, hand binding and saved relationship. Check switch recovery, a 150 ms saber trail from hang idle, interruption and release after restore against the real capture owner. A forced player flag alone would skip these dependencies.
