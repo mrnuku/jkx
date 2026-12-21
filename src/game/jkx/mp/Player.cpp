@@ -562,6 +562,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	predicted.sentryDeployed  = deployedSentry.GetEntity( ) != NULL;
 	spawnArgs.SetBool( "binoculars_active", false );
 	localSequence			  = 0;
+	genericCommand			  = { };
 	nextGestureRequest		  = 0;
 	dangerTime				  = 0;
 	invulnerableTimer		  = 0;
@@ -1734,6 +1735,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		}
 	}
 	if ( life != predicted.life ) {
+		genericCommand	   = { };
 		nextGestureRequest = 0;
 	}
 	if ( life != predicted.life || localSequence < predicted.impulseSequence ) {
@@ -3897,9 +3899,13 @@ idPlayer *jkxMultiplayerPlayer::AimedPlayer( float range ) {
 	return target;
 }
 
+bool jkxMultiplayerPlayer::AdmitGenericCommand( int command ) {
+	return GetGameTitle( ) != jkx::GAME_JK3 || genericCommand.Admit( command, gameLocal.time );
+}
+
 // Count every saber selection on both peers, even if they disagree about the equipped slot.
 // Reliable selection can arrive after newer movement commands. Only the weapon plays the toggle.
-void jkxMultiplayerPlayer::AcknowledgeSaberSelection( ) {
+bool jkxMultiplayerPlayer::AcknowledgeSaberSelection( ) {
 	if ( gameLocal.isClient ) {
 		// PerformImpulse already excluded replay while admitting one-shot console input.
 		if ( IsLocalClient( ) ) {
@@ -3908,6 +3914,8 @@ void jkxMultiplayerPlayer::AcknowledgeSaberSelection( ) {
 	} else {
 		predicted.impulseSequence++;
 	}
+	// An ordinary equipment change is not GENCMD_SABERSWITCH.
+	return GetCurrentWeapon( ) != 2 || GetIdealWeapon( ) != 2 || !weapon || AdmitGenericCommand( 2 );
 }
 
 // Q4 transmits impulses as reliable events, outside the usercmd delta.
@@ -3922,8 +3930,15 @@ void jkxMultiplayerPlayer::PredictImpulse( int impulse ) {
 		pending.frame	   = gameLocal.framenum;
 		pending.value	   = impulse;
 		pending.sequence   = ++localSequence;
+		pending.admitted   = AdmitGenericCommand( impulse );
+		if ( !pending.admitted ) {
+			return;
+		}
 	} else {
 		predicted.impulseSequence++;
+		if ( !AdmitGenericCommand( impulse ) ) {
+			return;
+		}
 		// Fault injection after acknowledgement exercises normal snapshot correction and replay.
 		if ( impulse != jkx::useEWebImpulse && impulse < jkx::saberAttackCycleImpulse &&
 			 predicted.impulseSequence == 1 && d_rejectFirstForceImpulse.GetBool( ) && d_predictionLog.GetBool( ) &&
@@ -3988,7 +4003,8 @@ void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed )
 	}
 	if ( gameLocal.isClient && IsLocalClient( ) && !gameLocal.isNewFrame ) {
 		const impulse_t &pending = impulses[ gameLocal.framenum % 256 ];
-		if ( pending.frame == gameLocal.framenum && pending.life == predicted.life &&
+		// The receipt clock is independent of rewound player snapshots.
+		if ( pending.admitted && pending.frame == gameLocal.framenum && pending.life == predicted.life &&
 			 pending.sequence > predicted.impulseSequence ) {
 			ApplyImpulseCommand( pending.value );
 		}
@@ -4477,6 +4493,9 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 // Both titles select every eligible teammate before computing the per-player share.
 // The legalized alignment allows only one team power per life.
 void jkxMultiplayerPlayer::ForceTeamPower( bool heal ) {
+	if ( !AdmitGenericCommand( heal ? jkx::teamHealImpulse : jkx::teamForceImpulse ) ) {
+		return;
+	}
 	if ( gameLocal.isClient || !gameLocal.IsTeamGame( ) || health <= 0 || spectating || noclip ||
 		 gameLocal.mpGame.ArenaCampaignLocksPlayers( ) || IsInVehicle( ) ) {
 		return;
@@ -4606,10 +4625,14 @@ static const idSoundShader *DuelTauntSoundJK3( const char *ordinary, jkx::taunt_
 void jkxMultiplayerPlayer::RequestTaunt( jkx::taunt_t taunt ) {
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
 	const bool duel	   = gameLocal.gameType == GAME_DUEL;
+	const int  command = jkx::genericCommandJK3MP_t::Gesture( int( taunt ) );
 	if ( gameLocal.isClient ) {
 		if ( !IsLocalClient( ) || !jkx::AdmitTauntMP( academy, taunt, duel, false, false ) ) {
 			return;
 		}
+		// Record the intervening command locally. Only the server plays
+		// the gesture, so always send the request for its own clock check.
+		AdmitGenericCommand( command );
 		byte	 buffer[ 1 ];
 		idBitMsg msg;
 		msg.Init( buffer, sizeof( buffer ) );
@@ -4621,6 +4644,9 @@ void jkxMultiplayerPlayer::RequestTaunt( jkx::taunt_t taunt ) {
 			msg.WriteByte( int( taunt ) );
 			ClientSendRequestEvent( EVENT_DUEL_TAUNT, &msg );
 		}
+		return;
+	}
+	if ( !AdmitGenericCommand( command ) ) {
 		return;
 	}
 	const int  now	  = gameLocal.time;

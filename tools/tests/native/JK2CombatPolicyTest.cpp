@@ -4848,6 +4848,7 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "TriggerTest.inl"
 #include "WeaponReplacementTest.inl"
 #include "WeaponSwitchTest.inl"
+#include "GenericCommandTest.inl"
 #include "ArenaPrecacheTest.inl"
 static_assert( jkx::ArenaWeaponQuantity( 0, 100, true ) == 100 );
 static_assert( jkx::ArenaWeaponQuantity( 0, 100, false ) == 50 );

@@ -2338,3 +2338,11 @@ Both arena PM_Weapon implementations and Outcast SP ordinary weapons subtract fr
 The player dictionary persists campaign phase and absolute deadline independently of the current, ideal and previous slots. A rebuilt ordinary weapon resumes the old slot during a drop. The saber retains its saved thread. Arena matching snapshots keep a live clock. A rejected local drop back to the current slot clears the pending lower request. Player lifetime, spectator and entity changes reset the clock. Existing packets cannot tell a late observer the exact age of a missed switch.
 
 Release and fresh LLVM 23.1.7 diagnostics passed. WeaponSwitchTest in the native combat policy suite checks firing rejection, drop, reselect, retarget, frame overshoot, pause and copied state. The staged DLL matched the linked CADD4B4C7E363212E02366A73881329BBCB54508552E33BF26C48C99FC92EE3C build. A9 still needs actual save restoration, held fire at both deadlines, saber interruption and delayed or rejected multiplayer changes on Vulkan.
+
+### A2 Academy generic commands
+
+Raven JK3MP d71d53e8 `codemp/game/g_active.c` ClientThink_real and OpenJK both write the identity before item admission. The code sets 300 ms despite the older 100 ms comment. At equality the repeated request still fails. Push and pull replace the identity but retain the last deadline. JK2MP 85f5846 has no such gate.
+
+[Admit](../../src/game/jkx/jk3mp/GenericCommand.h "Admit") tracks that per-life decision for Academy, including failed attempts, saber toggles, team powers and gestures. [PredictImpulse](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::PredictImpulse") counts rejected inputs for acknowledgment. Replay uses the original admission bit and leaves the clock alone. Server arrival time remains authoritative under jitter. Native emote flood protection precedes gesture admission. No packet fields changed.
+
+GenericCommandTest covers the equality boundary, intervening commands, push/pull and reset. Release compilation passed. Pending A9 checks include replay under packet loss, a denied item followed by another attempt and reconnect. Generic impulse admission does not supply the separate held-item button, large bacta slot or denial feedback.

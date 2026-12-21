@@ -9,6 +9,7 @@
 #include "LimbFlight.h"
 #include "Pain.h"
 #include "../jk3mp/Arm.h"
+#include "../jk3mp/GenericCommand.h"
 #include "../jk3mp/Idle.h"
 #include "../jk3mp/PowerDuel.h"
 #include "ForcePowers.h"
@@ -217,7 +218,7 @@ public:
 	}
 	void PredictImpulse( int impulse );
 	void ForceTeamPower( bool heal );
-	void AcknowledgeSaberSelection( );
+	bool AcknowledgeSaberSelection( );
 
 	void PredictBladeState( ) {
 		bladeCommandTime = gameLocal.time;
@@ -466,8 +467,11 @@ private:
 		int frame	 = -1;
 		int value	 = 0;
 		int sequence = 0;
+		bool admitted = false;
 	};
 
+	jkx::genericCommandJK3MP_t genericCommand;
+	bool AdmitGenericCommand( int command );
 	bool	  lastImpulseBit = false;
 	impulse_t impulses[ 256 ];
 	int		  localSequence = 0;

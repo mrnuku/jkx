@@ -13227,7 +13227,9 @@ void idPlayer::PerformImpulse( int impulse, bool consoleRequest ) {
 	}
 
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) && impulse == IMPULSE_2 ) {
-		static_cast<jkxMultiplayerPlayer *>( this )->AcknowledgeSaberSelection( );
+		if ( !static_cast<jkxMultiplayerPlayer *>( this )->AcknowledgeSaberSelection( ) ) {
+			return;
+		}
 		if ( currentWeapon == IMPULSE_2 && idealWeapon == currentWeapon && weapon && weapon->ToggleSaber( ) ) {
 			return;
 		}
