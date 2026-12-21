@@ -166,7 +166,7 @@ def check_breakables(authority, client, academy):
 
 
 def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False, sentry=False, rifle=False, stores=False,
-          use_brush=False, fallers=False, world_movers=False, panel_shield=False):
+          use_brush=False, fallers=False, world_movers=False, panel_shield=False, *, lightning_fanout=False):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
@@ -221,6 +221,11 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
                    f'"origin" "{x+320:g} {y+180:g} {z+280:g}"\n' + '}\n')
     # Face both other corners regardless of the native spawn draw.
     starts = [(0, -48, 120), (0, 48, 240), (-80, 0, 0)] if fanout else [(0, -48, 90), (0, 48, 270)]
+    if lightning_fanout:
+        # Center the same triangle on the lower landing (x=96..352, floor z=8).
+        # Lightning knockback can push a living target off the raised walkway
+        # and below the arc before the last pulse, even without movement input.
+        x, y, z = x - 48, y - 8, z - 184
     if sentry:
         # Keep both players on the upper walkway, clear of the 184-unit drop.
         starts = [(0, -64, 90), (0, 56, 270)]
@@ -2705,7 +2710,9 @@ def run(args):
         academy_arsenal = args.academy_contact and (args.reconnect or args.scope or args.death_packs or args.disarm)
         three_spawns = args.fanout or args.reconnect or (academy_arsenal and not args.disarm)
         arena_name = MAP + ("_sentry_" + ("clear" if args.sentry == "reject" else args.sentry) if args.sentry else "_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if three_spawns else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
-        if args.outcast_teams:
+        if args.fanout:
+            arena_name = MAP + "_lightning"
+        elif args.outcast_teams:
             arena_name = "jk2/ffa_raven"
         elif args.academy_stores:
             arena_name = "jk3/pit_mp_stores"
@@ -2740,7 +2747,7 @@ def run(args):
             declarations.mkdir(exist_ok=True)
             (declarations / f"{Path(arena_name).name}.def").write_text(
                 f'mapDef {arena_name} {{\n"name" "Pit MP"\n"DM" "1"\n"Duel" "1"\n"Tourney" "1"\n}}\n')
-        if (args.reconnect or academy_arsenal) and not args.compile:
+        if (args.reconnect or academy_arsenal or args.fanout) and not args.compile:
             fixture_map = RUNTIME / f"jkx/maps/{arena_name}.map"
             if not fixture_map.is_file() or '"predictionArsenal" "1"' not in fixture_map.read_text():
                 raise RuntimeError(f"Missing or outdated full-arsenal fixture {fixture_map}. Rerun with --compile.")
@@ -2748,7 +2755,7 @@ def run(args):
             directory = RUNTIME / "jkx/maps/jk2"
             fixture = arena((directory / "pit.map").read_text(), walls, rear, three_spawns, args.bacta or args.binoculars == "selector",
                             args.binoculars in ("pickup", "selector"), args.sentry, args.academy_pickup, args.academy_stores,
-                            args.use_brush, args.fallers, args.world_movers)
+                            args.use_brush, args.fallers, args.world_movers, lightning_fanout=args.fanout)
             if args.academy_contact or args.academy_pickup or args.academy_stores:
                 directory = RUNTIME / "jkx/maps/jk3"
                 directory.mkdir(exist_ok=True)
