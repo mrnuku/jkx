@@ -8,6 +8,7 @@
 #include "../sp/Inventory.h"
 #include "../sp/NPCInventory.h"
 #include "../sp/Look.h"
+#include "../entity/HealthPickup.h"
 #include "../weapon/ArsenalPickupPolicy.h"
 #include "../entity/PeriodicMover.h"
 #include "../sp/Door.h"
@@ -4673,7 +4674,7 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 			return false;
 		}
 		const int count = item.spawnArgs.GetInt( "count" );
-		health			= Min( maximum, health + ( count ? count : amount ) );
+		health += jkx::HealthPickupAmount( health, maximum, amount, count );
 	} else {
 		bool				ammoOnly  = false;
 		int					quantity  = 0;

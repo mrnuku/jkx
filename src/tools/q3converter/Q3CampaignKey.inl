@@ -51,8 +51,9 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 	}
 	const bool panel   = runner.baseSecurityPanel;
 	const bool battery = runner.pickupKind == MAP_PICKUP_BATTERY;
+	const bool medpac = !idStr::Icmp( runner.sourceModelClass, "item_medpak_instant" );
 	out.Text( "{\n\"classname\" \"" );
-	out.Text( panel ? "campaign_panel" : battery ? "campaign_battery" : "campaign_key" );
+	out.Text( panel ? "campaign_panel" : battery ? "campaign_battery" : medpac ? "campaign_medpac" : "campaign_key" );
 	out.Text( "\"\n\"name\" \"q3_inventory_" );
 	out.Integer( runner.sourceEntity );
 	out.Text( "\"\n\"q3_source_entity\" \"" );
@@ -90,7 +91,25 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 		out.Text( "\"snd_acquire\" \"" );
 		out.Text( runner.keyPickupSound );
 		out.Text( "\"\n" );
-		if ( battery ) {
+		if ( medpac ) {
+			// FinishSpawningItem only replaces count on ammunition and
+			// batteries. Pickup_Health consumes a nonzero authored override.
+			if ( settings.entities &&
+				 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "count", "count" ) ||
+				   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "script_targetname",
+									   "source_script_targetname" ) ) ) {
+				return false;
+			}
+			out.Text( settings.academyScene ? "\"mins\" \"-8 -8 -3\"\n" : "\"mins\" \"-8 -8 -4\"\n" );
+			out.Text( "\"maxs\" \"8 8 16\"\n" );
+			// A targetname alone does not hide a medpac. Use_Item restores
+			// trigger contents only when clearing the invisible flag.
+			if ( runner.modelFlags & 32 ) {
+				out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n" );
+			} else if ( runner.modelFlags & 8 ) {
+				out.Text( "\"no_touch\" \"1\"\n" );
+			}
+		} else if ( battery ) {
 			out.Text( "\"battery_pickup\" \"" );
 			out.Integer( runner.pickupCount );
 			out.Text( "\"\n" );
@@ -102,7 +121,9 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 			out.Text( "\"\n" );
 		}
 		if ( runner.targetName[ 0 ] ) {
-			out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n" );
+			if ( !medpac ) {
+				out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n" );
+			}
 			if ( settings.entities && GiveOnlyItem( *settings.entities, runner.targetName ) ) {
 				out.Text( "\"no_respawn\" \"1\"\n" );
 			}
@@ -111,7 +132,14 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 			out.Text( "\"nodrop\" \"1\"\n" );
 		}
 	}
-	out.VectorKey( "origin", runner.origin );
+	// Both campaigns raise the medpac off coplanar floors before
+	// choosing between suspension and the normal floor trace.
+	if ( medpac ) {
+		const float origin[] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] + 1.0f };
+		out.VectorKey( "origin", origin );
+	} else {
+		out.VectorKey( "origin", runner.origin );
+	}
 	if ( settings.academyScene ) {
 		out.VectorKey( "angles", runner.placedAngles );
 	}

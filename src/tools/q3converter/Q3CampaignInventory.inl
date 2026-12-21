@@ -86,7 +86,8 @@ static bool ReadCampaignKeys( const bspView_t &bsp, assetSet_t &assets, const ch
 		const bool panel	= entities.Equal( *type, "misc_security_panel" );
 		const bool security = entities.Equal( *type, "item_security_key" );
 		const bool battery	= entities.Equal( *type, "item_battery" );
-		if ( !panel && !security && !battery && !entities.Equal( *type, "item_goodie_key" ) ) {
+		const bool medpac = entities.Equal( *type, "item_medpak_instant" );
+		if ( !panel && !security && !battery && !medpac && !entities.Equal( *type, "item_goodie_key" ) ) {
 			continue;
 		}
 		mapScriptRunner_t runner = { };
@@ -116,6 +117,11 @@ static bool ReadCampaignKeys( const bspView_t &bsp, assetSet_t &assets, const ch
 										&sounds ) ||
 				 !CollectCampaignSound( "sound/movers/sec_panel_fail.mp3", 0, ICARUS_SOUND_DEFAULT, runner.keyFailSound,
 										&sounds ) ) {
+				return false;
+			}
+		} else if ( medpac ) {
+			// Both items.dat entries use the default g_itemLoad pickup sound.
+			if ( !CollectKeyMedia( assets, sounds, runner, "models/items/medpac.md3", "sound/weapons/w_pkup.wav" ) ) {
 				return false;
 			}
 		} else if ( battery ) {

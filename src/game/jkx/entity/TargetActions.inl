@@ -2,6 +2,7 @@
 #include "TargetActions.h"
 #include "../ai/NPC.h"
 #include "../sp/Score.h"
+#include "../sp/Inventory.h"
 #include "../sp/Commands.h"
 
 namespace jkx {
@@ -22,7 +23,7 @@ static void UseMovementTargetSP( const idDict &args, idEntity *actor, bool gravi
 	}
 }
 
-static bool CanGiveItemSP( idActor &actor, const idItem &item, int flags ) {
+bool CanGiveItemSP( idActor &actor, const idItem &item, int flags ) {
 	const int now = gameLocal.time;
 	const gameTitle_t title = actor.GetGameTitle( );
 	const char		 *team	= item.spawnArgs.GetString( "source_team" );

@@ -3,6 +3,7 @@
 #include "../../ai/AI.h"
 #include "../gamesys/Animation.h"
 #include "../entity/ItemMotion.h"
+#include "../entity/HealthPickup.h"
 #include "../entity/SeveredLimb.h"
 #include "../entity/Usable.h"
 #include "../entity/UsablePolicy.h"
@@ -4933,7 +4934,7 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 		if ( health >= inventory.maxHealth ) {
 			return false;
 		}
-		health = Min( inventory.maxHealth, health + ( count ? count : 25 ) );
+		health += jkx::HealthPickupAmount( health, inventory.maxHealth, 25, args.GetInt( "count" ) );
 	} else if ( item == "item_shield_sm_instant" || item == "item_shield_lrg_instant" ) {
 		const bool large = item == "item_shield_lrg_instant";
 		const int  limit = inventory.maxHealth * ( large ? 2 : 1 );

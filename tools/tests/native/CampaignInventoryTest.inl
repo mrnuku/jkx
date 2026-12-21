@@ -1,3 +1,12 @@
+#include "src/game/jkx/entity/HealthPickup.h"
+
+static_assert( jkx::HealthPickupAmount( 50, 100, 20, 7 ) == 7 );
+static_assert( jkx::HealthPickupAmount( 50, 100, 20, 0 ) == 20 );
+static_assert( jkx::HealthPickupAmount( 50, 100, 25, 0 ) == 25 );
+static_assert( jkx::HealthPickupAmount( 50, 100, 25, -5 ) == -5 );
+static_assert( jkx::HealthPickupAmount( 90, 100, 25, 100 ) == 10 );
+static_assert( jkx::HealthPickupAmount( 100, 100, 20, 7 ) == 0 );
+
 #include "src/game/jkx/sp/Inventory.h"
 
 static_assert( jkx::ForceCrystalGain( 0, 100 ) == 100 );
