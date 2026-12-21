@@ -4530,9 +4530,15 @@ if get_option('build_jkx_mod')
     # Keep upstream target names for engine tooling. Publish the same linked
     # binaries for JKX, including installs after an incremental engine build.
     jkx_stage = files('tools/build/stage_jkx_windows.py')
+    jkx_stage_content = [] + openq4_pak_files
+    foreach renderer : ['renderer_gl_module_target', 'renderer_vk_module_target']
+      if is_variable(renderer)
+        jkx_stage_content += [get_variable(renderer)]
+      endif
+    endforeach
     run_target('jkx-stage', command: [
       py, jkx_stage, install_root_dir, windows_client, windows_server,
-      files(application_icon),
+      files(application_icon), jkx_stage_content,
     ])
     meson.add_install_script(py, jkx_stage[0], install_root_dir,
       windows_client.full_path(), windows_server.full_path(),
