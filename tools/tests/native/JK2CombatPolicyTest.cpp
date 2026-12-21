@@ -3853,6 +3853,9 @@ static_assert( jkx::EWebExitRadius( 41, 32, 24 ) == 49 );
 #include "F6DefenseTest.inl"
 #include "F6DodgeTest.inl"
 #include "F6SPTest.inl"
+#include "F7TeamTest.inl"
+#include "F7SPTest.inl"
+#include "F7MPTest.inl"
 #include "F5NetworkTest.inl"
 
 int main( ) {

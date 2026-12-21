@@ -2909,3 +2909,7 @@ Run openq4-q3-bsp-test --academy-model-script with the extracted script root and
 ### W8 flight script qualification
 
 [Native campaign import results](jkx-world-source-inventory.md#w8-flight-receivers-and-production-audio) supersede the earlier X-wing and Byss player binding gaps. Use the RBSP fixture with `--emit-script jk2` or `--emit-script jk3` and an IBI path to inspect generated receiver tasks. That probe uses placeholder cues. The separate staged converter verified the actual sounds. Live cancellation and counter ordering remain W9 checks.
+
+### F7 Mind Trick callbacks
+
+The native SP converter binds mindtrickscript and SET_MINDTRICKSCRIPT through the same campaign runner names, including clear and deferred self-reference. A spawned NPC receives mindtrick_function and tries that slot before normal ally and enemy reactions. Outcast bespin_undercity 72, cairn_assembly 255 and doom_detention 156 still need actor admission when those maps are converted. Verify clearing the callback in all three and restoring it in Bespin. No Academy stock placement was found.

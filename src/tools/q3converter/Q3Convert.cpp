@@ -10818,8 +10818,31 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 	return true;
 }
 
-static bool LinkPickupScripts( const bspView_t &bsp, assetSet_t &assets, const char *scene, campaignRunners_t &campaign,
-							   uint64_t &work ) {
+static bool LinkMindTrickScript( const entityView_t &entities, campaignRunContext_t &context,
+								 campaignRunners_t &campaign, const char *scene, mapScriptRunner_t &actor ) {
+	char callback[ 512 ];
+	if ( !RunnerText( entities, actor.sourceEntity, "mindtrickscript", callback, sizeof( callback ) ) ) {
+		return false;
+	}
+	if ( !callback[ 0 ] || !idStr::Icmp( callback, "null" ) || !idStr::Icmp( callback, "none" ) ) {
+		return true;
+	}
+	// The actor's spawn script still has its own entry point. Register the
+	// deferred behavior independently without adding a second map entity.
+	mapScriptRunner_t link = { };
+	link.sourceEntity	   = actor.sourceEntity;
+	if ( !CanonicalIcarusPath( callback, link.sourceScript ) ||
+		 !LinkCampaignRunner( context, campaign, scene, link, "mindtrick" ) ) {
+		common->Warning( "jkxQ3Convert: cannot bind actor %d mindtrickscript %s", actor.sourceEntity, callback );
+		return false;
+	}
+	idStr::snPrintf( actor.actorMindTrickFunction, sizeof( actor.actorMindTrickFunction ), "%sicarus_mindtrick_%d",
+					 outputNamespace.academy ? "jk3::" : "", actor.sourceEntity );
+	return true;
+}
+
+static bool LinkCampaignEntityScripts( const bspView_t &bsp, assetSet_t &assets, const char *scene,
+									   campaignRunners_t &campaign, uint64_t &work ) {
 	entityView_t	 entities;
 	entitySettings_t limits;
 	limits.limits.maximumReferences = work;
@@ -10830,6 +10853,12 @@ static bool LinkPickupScripts( const bspView_t &bsp, assetSet_t &assets, const c
 	campaignRunContext_t context = { assets, work };
 	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
 		mapScriptRunner_t &item = campaign.entries[ i ];
+		if ( item.actorSpawnDef[ 0 ] || item.actorKind != MAP_ACTOR_NONE ) {
+			if ( !LinkMindTrickScript( entities, context, campaign, scene, item ) ) {
+				return false;
+			}
+			continue;
+		}
 		if ( item.baseSecurityPanel ||
 			 ( !item.campaignPickup && !item.arsenalPickupSlot && item.pickupKind == MAP_PICKUP_NONE ) ) {
 			continue;
@@ -13466,7 +13495,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 			   !ReadWorldMovers( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ||
 			   ( arena.longName.IsEmpty( ) &&
 				 ( !ReadCampaignKeys( bsp, assets, stem, campaign, remainingWork ) ||
-				   !LinkPickupScripts( bsp, assets, stem, campaign, remainingWork ) ) ) ) ) {
+				   !LinkCampaignEntityScripts( bsp, assets, stem, campaign, remainingWork ) ) ) ) ) {
 			common->Warning( "jkxQ3Convert: invalid world mover configuration" );
 			return;
 		}
@@ -20445,6 +20474,29 @@ static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &met
 #include "Q3ForceDrain.inl"
 
 // Original presentation assets resolved from the player's local Jedi Outcast installation.
+// Both mp.shader files use two counter-rotating ysalshell stages.
+// cg_players supplies the recipient tint and remaining lifetime.
+static bool ExportTeamPowerShell( assetSet_t &assets, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	assetReference_t source;
+	idList<byte>	 bytes;
+	const idStr		 texture  = "textures/jk2/force_team.jpg";
+	const idStr		 material = "materials/jk2/force_team.mtr";
+	if ( !assets.Find( "gfx/mp/ysalshell.jpg", source ) || !assets.Read( source, bytes, 1024u * 1024u ) ||
+		 assets.Diagnostic( ).references > work ||
+		 !PublishSceneMedia( texture, bytes.Ptr( ), bytes.Num( ), output, owned ) ) {
+		return false;
+	}
+	work -= assets.Diagnostic( ).references;
+	idStr stages = "jk2/force_team\n{\nnoShadows\ntranslucent\ndeform expand sinTable[ time ]\n";
+	for ( int i = 0; i < 2; ++i ) {
+		stages += "{\nblend gl_src_alpha, gl_one\nmap " + texture + "\ncolored\n";
+		stages += i == 0 ? "rotate time * -0.08333333\n" : "rotate time * 0.05\n";
+		stages += "}\n";
+	}
+	stages += "}\n";
+	return PublishSceneMedia( material, stages.c_str( ), stages.Length( ), output, owned );
+}
+
 static void ExportJK2ForceAudio( const char *base ) {
 	struct forceAudio_t {
 		const char *power;
@@ -20456,6 +20508,8 @@ static void ExportJK2ForceAudio( const char *base ) {
 		{ "push", "push.mp3" },
 		{ "pull", "pull.mp3" },
 		{ "heal", "heal.wav" },
+		{ "teamheal", "teamheal.mp3" },
+		{ "teamforce", "teamforce.mp3" },
 		{ "rage", "rage.mp3" },
 		{ "rageloop", "rageloop.wav" },
 		{ "protect", "protect.mp3" },
@@ -20513,6 +20567,10 @@ static void ExportJK2ForceAudio( const char *base ) {
 		defs += va( "\"snd_%s\" \"%s\"\n", cue.power, shader.c_str( ) );
 	}
 	const int cueCount = owned.Num( );
+	if ( complete && !ExportTeamPowerShell( assets, workBudget, outputBudget, owned ) ) {
+		common->Warning( "jkxQ3Convert: unavailable team power shell" );
+		complete = false;
+	}
 	if ( complete && !ExportForceDrain( assets, defs, workBudget, outputBudget, owned ) ) {
 		common->Warning( "jkxQ3Convert: unavailable MP Force Drain effects" );
 		complete = false;

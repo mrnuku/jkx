@@ -338,13 +338,16 @@ def run(q4, responses=False):
     alerts = re.findall(r"NPC_ALERT .*?owner=player1 .*?type=(\d+) level=1 radius=512 ", log)
     assert alerts == ["0", "1"], alerts
     controls = re.findall(r"^CONTROL_RESULT (\d+) (\d+) (.+)$", log, re.M)
-    assert [row[0] for row in controls] == ["1", "1", "1", "0", "0", "0", "0"], controls
+    assert [row[0] for row in controls] == ["1", "1", "1", "1", "0", "0", "0"], controls
     assert 1 <= int(controls[1][1]) - int(controls[0][1]) <= 2, controls
     assert controls[0][2].split()[3:] == controls[1][2].split()[3:], controls
     assert controls[0][2] != controls[1][2] and controls[1] == controls[2], controls
+    # A timed Mind Trick passes jump to the controlled actor, unlike the scripted mouse view.
+    restored, jumped = (row[2].split() for row in controls[2:4])
+    assert float(jumped[2]) > float(restored[2]) and jumped[3:] == restored[3:], controls
     assert re.findall(r"^JEDI_CONTROL (\d+) (\d+)", log, re.M) == [("1", "1"), ("0", "0")]
     release_times = re.findall(r"^CONTROL_RELEASE t=(\d+) deadline=(\d+)", log, re.M)
-    assert any(0 <= int(now) - int(deadline) <= 32 for now, deadline in release_times), release_times
+    assert any(0 < int(now) - int(deadline) <= 32 for now, deadline in release_times), release_times
     print("Possession, movement/fire, restore and release:", controls)
     print("Heal start, stop and recovery:", poses)
     print("Charm before save, after restore and after expiry:", casts)

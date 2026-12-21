@@ -2340,6 +2340,8 @@ void jkxWeaponSaber::ClearAdditionalBlades( ) {
 }
 
 void jkxWeaponSaber::PresentAdditionalBlades( float extension, int viewID ) {
+	const bool concealed =
+		owner->IsType( jkxMultiplayerPlayer::Type ) && static_cast<jkxMultiplayerPlayer *>( owner )->MindTrickHidden( );
 	const idDict *primary = jkx::EquippedSaber( owner );
 	const idDict *second  = owner->IsInVehicle( ) ? NULL : jkx::EquippedSaber( owner, 2 );
 	if ( !primary || ( !second && primary->GetInt( "numBlades", "1" ) == 1 ) ) {
@@ -2366,7 +2368,7 @@ void jkxWeaponSaber::PresentAdditionalBlades( float extension, int viewID ) {
 		model.axis					  = handAxis;
 		model.callback				  = NULL;
 		model.callbackData			  = NULL;
-		model.suppressSurfaceInViewID = 0;
+		model.suppressSurfaceInViewID = concealed ? owner->GetRenderEntity( )->suppressSurfaceInViewID : 0;
 		model.weaponDepthHackInViewID = viewID;
 		offhandPose->GetJoints( &model.numJoints, &model.joints );
 		model.bounds = model.hModel->Bounds( &model );
@@ -2426,6 +2428,12 @@ void jkxWeaponSaber::PresentAdditionalBlades( float extension, int viewID ) {
 												 saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL );
 				saberMoves.SubmitBlade( *owner, base, solid.endpos, moveStyle, attacking,
 										( slot - 1 ) * 8 + blade - 1 );
+			}
+			if ( concealed ) {
+				if ( effect ) {
+					effect->Clear( );
+				}
+				continue;
 			}
 			if ( !effect ) {
 				effect = new jkxSaberPresentation;
@@ -2706,7 +2714,11 @@ void jkxWeaponSaber::PresentBlade( ) {
 		}
 	}
 	const int viewID = firstPerson ? owner->entityNumber + 1 : 0;
-	if ( ( tip - base ).LengthSqr( ) < 0.0001f ) {
+	// CG_Player still renders a thrown saber. Conceal only the held
+	// presentation after the authoritative hit samples have been submitted.
+	const bool concealed =
+		owner->IsType( jkxMultiplayerPlayer::Type ) && static_cast<jkxMultiplayerPlayer *>( owner )->MindTrickHidden( );
+	if ( concealed || ( tip - base ).LengthSqr( ) < 0.0001f ) {
 		// The ignition's first frame is zero length. Keep its sound/timing,
 		// and submit only after a nondegenerate segment exists.
 		owner->spawnArgs.SetBool( "saber_rendered", false );

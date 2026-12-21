@@ -671,3 +671,7 @@ Both MP variants retain the existing player snapshot layout for reserve and heal
 ### F6 enhancement replay
 
 Both arenas retain their existing player snapshot. Academy Sight remains in that payload. A 46-byte reliable instance event carries life, instance, eight enhancement clocks, Outcast Sight and the independent rifle dodge clip and deadline. Initial state and pause shifts use the same fields. Apply samples no newer than the restored snapshot before replay. Reject another life, instance or invalid pose. Confirm remote activation, expiry and instance changes at F9.
+
+### F7 team recipients
+
+The arena server builds one 32-bit mask from accepted slots, covering the Q4 client limit. The transient unreliable event sends the type and mask in the caster PVS. The listen server handles its own visible copy. Receipt plays feedback only, without modifying resources. Check multiple simultaneous beneficiaries and loss in [F9](jkx-force-source-inventory.md#f7-telepathy-and-team-powers).

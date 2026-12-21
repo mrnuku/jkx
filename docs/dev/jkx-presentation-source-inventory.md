@@ -6590,3 +6590,7 @@ Remote charge now uses the world attachment and local viewer. The shooter owns c
 ### F1 selector presentation
 
 [F1 selector presentation](jkx-force-source-inventory.md#f1-selector-presentation) covers the order, labels and art consumed by ClassicSelection and DrawSelection. Academy adds seven native materials for the expanded campaign and team choices. Outcast keeps its campaign icons separate from the arena set. Validate the highlighted icon and label against the next cast after rank changes at F9.
+
+### F7 concealment and team feedback
+
+Both arenas fade by viewer and reset on slot changes. Conceal held weapons after blade contact submission. Keep thrown sabers visible. Opaque skins can ignore intermediate alpha and require a material review. The team shell uses the retail ysalshell image, counter-rotation and recipient tint. Native expansion lacks the spatial wave phase and secondary UV turbulence. Verify the one-second green or blue shell and sound on each accepted teammate in the staged runtime.

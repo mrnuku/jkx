@@ -231,6 +231,10 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 	if ( angerFunction[ 0 ] != '\0' ) {
 		args.Set( "anger_function", angerFunction );
 	}
+	const char *mindTrickFunction = spawnArgs.GetString( "mindtrick_function" );
+	if ( *mindTrickFunction ) {
+		args.Set( "mindtrick_function", mindTrickFunction );
+	}
 	const char *deathFunction = spawnArgs.GetString( "death_function" );
 	if ( deathFunction[ 0 ] != '\0' ) {
 		args.Set( "death_function", deathFunction );

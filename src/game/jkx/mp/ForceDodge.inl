@@ -27,9 +27,9 @@ bool jkxMultiplayerPlayer::JediDodgeEvasionMP( const idVec3 &point ) {
 	const int  sight	= predicted.seeingUntil && predicted.seeingUntil >= now ? ForceRank( "force_sight_level" ) : 0;
 	const bool busy		= WeaponDropping( ) || WeaponRaising( ) || WeaponHandActive( ) || predicted.handUntil > now ||
 						  ( weapon && weapon->GetNextAttackTime( ) > now );
-	const bool active	= predicted.levitating || predicted.trickUntil > now || predicted.seeingUntil ||
-						  ForceSpeedActive( now ) || predicted.enhancement.Active( ) || predicted.gripUntil ||
-						  predicted.lightningUntil || predicted.drainUntil;
+	const bool active	= predicted.levitating || jkx::TrickActiveMP( predicted.trickUntil, now ) ||
+						  predicted.seeingUntil || ForceSpeedActive( now ) || predicted.enhancement.Active( ) ||
+						  predicted.gripUntil || predicted.lightningUntil || predicted.drainUntil;
 	const bool grounded = static_cast<idPhysics_Player *>( GetPlayerPhysics( ) )->HasWalkableSupport( );
 	if ( !jkx::CanDodgeMP( mode, grounded, busy, sight, active, speed, predicted.forcePower ) ||
 		 ( mode == 2 &&

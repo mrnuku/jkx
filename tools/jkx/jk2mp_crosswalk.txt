@@ -96,9 +96,9 @@ WP_AbsorbConversion D defense.AbsorbConversionMP Residual rank and capped reserv
 WP_ForcePowerRegenerate P m.BeginMove Energy recovers with action gates. Check mode and artifact modifiers.
 WP_ForcePowerStart P m.ApplyForceImpulse Distributed starts and cooldowns for supported actions only.
 ForceHeal D force.ForceHeal Living, injured player spends 25 for 10, 25 or 50 capped healing. Server owns health. Global usability counted separately.
-WP_AddToClientBitflags U - Compare broadcast recipient packing for team effects.
-ForceTeamHeal M - No team healing action.
-ForceTeamForceReplenish M - No team energy transfer.
+WP_AddToClientBitflags D m.ForceTeamPower One bit for each accepted recipient in the 32-slot Q4 instance.
+ForceTeamHeal D m.ForceTeamPower Require a living injured ally in radius and PVS. No Outcast team cooldown.
+ForceTeamForceReplenish D m.ForceTeamPower Check reserve only. A fallen ally below maximum also affects the split.
 ForceGrip P m.ForceGrip Authoritative acquisition and sustained victim state with absorption. Team interactions require live checks.
 ForceSpeed P speed.ForceSpeed Rank timers and strict 1500 ms cancellation gate implemented. Check loop feedback and smash state.
 ForceSeeing D enhance.ToggleEnhancementMP Activate and cancel with the shared lock. Counter concealment on the server.
@@ -114,16 +114,16 @@ ForceShootDrain P drain.ForceShootDrain Narrow client hit and wide PVS cone paym
 ForceJumpCharge P jump.ChargeJumpMP Explicit selection alone charges. Bots convert the timer to held up input. Verify replay at release.
 WP_GetVelocityForForceJump P launch.ChargedLaunchMP Tap boost and fall clamp before the lateral push. Verify the resulting clip.
 ForceJump P jump.ChargeJumpMP Grounded release restores the original launch height and spends levitation through the velocity policy.
-WP_AddAsMindtricked P force.MindTrickBit One 32-bit mask versus four retail 16-bit spans. Check reachable client cap.
-ForceTelepathy P m.ForceTelepathy Aimed, volume and PVS selection by rank. Seeing and team cases missing.
+WP_AddAsMindtricked D force.MindTrickBit One native bit per supported client.
+ForceTelepathy D m.ForceTelepathy Check hand, weapon and flag before cancellation. Select by trace, box or PVS.
 GEntity_UseFunc U - Check Force activation of world entities.
 CanCounterThrow P force.ThrowDefense Moving defense and rank handled. See CanCounterThrowMP for action gates.
 ForceThrow P m.ForceThrow Client impulse, grip escape and weapon toss exercised. World objects and counters incomplete.
 WP_ForcePowerStop P m.StopGrip Grip cleanup and separate timed expiries. Full power matrix unavailable.
 DoGripAction P m.DoGripAction Transport, squeeze and release implemented. Other power interactions incomplete.
-G_IsMindTricked P m.UpdateMindTrickVisibility Viewer bit test in supported slot range.
-RemoveTrickedEnt P m.UpdateMindTrickEnts Clears bit for supported slots. See mask width above.
-WP_UpdateMindtrickEnts P m.UpdateMindTrickEnts Track viewer release and Sight. Remaining visibility exceptions require F7.
+G_IsMindTricked D m.UpdateMindTrickVisibility Viewer bit and active deadline gate visibility.
+RemoveTrickedEnt D m.UpdateMindTrickEnts Clear only the affected slot and verify the spawn identity.
+WP_UpdateMindtrickEnts D m.UpdateMindTrickEnts Sight, suppression, death and recent danger terminate concealment per viewer.
 WP_ForcePowerRun P m.RunHeldPowers Sustained Grip, Lightning and Drain. UpdateEnhancementMP owns passive protection ticks separately.
 WP_DoSpecificPower P m.ApplyForceImpulse Existing actions dispatch by impulse. Full selected-power menu unavailable.
 FindGenericEnemyIndex P drone.FindGenericEnemyIndex Forward visibility and target retention. Needs remote checks.

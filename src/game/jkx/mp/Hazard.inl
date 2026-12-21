@@ -28,6 +28,9 @@ void jkxMultiplayerPlayer::ThinkMatchPaused( int deltaMsec ) {
 	mpMatchShiftOptionalDeadline( otherKillerDebounceTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( spaceSuffocation, deltaMsec );
 	ShiftEnhancementMP( predicted.enhancement, deltaMsec );
+	mpMatchShiftOptionalDeadline( teamPowerReady[ 0 ], deltaMsec );
+	mpMatchShiftOptionalDeadline( teamPowerReady[ 1 ], deltaMsec );
+	mpMatchShiftOptionalDeadline( teamPowerUntil, deltaMsec );
 	mpMatchShiftOptionalDeadline( predicted.seeingUntil, deltaMsec );
 	mpMatchShiftOptionalDeadline( predicted.speedUntil, deltaMsec );
 	mpMatchShiftOptionalDeadline( predicted.speedCancelTime, deltaMsec );
