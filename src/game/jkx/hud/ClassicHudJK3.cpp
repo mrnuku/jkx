@@ -1,6 +1,6 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
-#include "../gamesys/ForceBindings.h"
+#include "ForceSelector.h"
 #include "../jk3sp/weapon/SaberCombat.h"
 #include "ClassicHud.h"
 #include "../vehicle/Mount.h"
@@ -217,6 +217,7 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 	int								 center = -1;
 	const char						*label	= NULL;
 	const bool						 mpItems = items && player.IsType( jkxMultiplayerPlayer::Type );
+	const char						*forceLabel = NULL;
 	if ( mpItems ) {
 		const jkxHudState state( static_cast<const jkxMultiplayerPlayer &>( player ) );
 		for ( const academyHoldable_t &item : academyHoldables ) {
@@ -242,18 +243,30 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 			icons.Append( va( "jk3/classic/i_icon_%s", inventoryItems[ i ].icon ) );
 		}
 	} else if ( force ) {
-		static const char *const names[]  = { "lt_heal", "speed", "push", "pull", "lt_telepathy", "dk_grip", "dk_l1" };
-		static const char *const labels[] = { "HEAL2",		"SPEED2", "PUSH2",	   "PULL2",
-											  "MINDTRICK2", "GRIP2",  "LIGHTNING2" };
-		for ( int i = 0; i < JK2_SELECTABLE_FORCE_COUNT; ++i ) {
-			if ( player.spawnArgs.GetInt( JK2_FORCE_BINDINGS[ i ].powerLevelKey ) <= 0 ) {
+		const jkxMultiplayerPlayer *arena =
+			player.IsType( jkxMultiplayerPlayer::Type ) ? static_cast<const jkxMultiplayerPlayer *>( &player ) : NULL;
+		const jkx::forceOrder_t order = jkx::ForceOrder( gameLocal.GameVariant( ) );
+		for ( int i = 0; i < order.count; ++i ) {
+			const int				 power	 = order.powers[ i ];
+			const jk2ForceBinding_t &binding = jkx::ForceBinding( power );
+			const int				 level =
+				arena ? arena->ForceRank( binding.powerLevelKey ) : player.spawnArgs.GetInt( binding.powerLevelKey );
+			if ( level <= 0 ) {
 				continue;
 			}
-			if ( !idStr::Icmp( jkx::SelectedForcePower( player ), JK2_FORCE_BINDINGS[ i ].name ) ) {
+			if ( !idStr::Icmp( jkx::SelectedForcePower( player ), binding.name ) ) {
 				center = icons.Num( );
-				label  = labels[ i ];
+				static const char *const campaignLabels[] = { "HEAL2", "JUMP2",		 "SPEED2", "PUSH2",
+															  "PULL2", "MINDTRICK2", "GRIP2",  "LIGHTNING2" };
+				if ( arena ) {
+					forceLabel = jkxClassicMatchHud::ForceLabelMP( true, power );
+				} else if ( power <= jkx::forceLoadout_t::Lightning ) {
+					label = campaignLabels[ power ];
+				} else {
+					forceLabel = common->GetLocalizedString( va( "#str_%d", 91200300 + power ) );
+				}
 			}
-			icons.Append( va( "jk3/classic/f_icon_%s", names[ i ] ) );
+			icons.Append( va( "jk3/classic/f_icon_%s", jkx::ForceIcon( power ) ) );
 		}
 	} else {
 		for ( const classicWeaponEntry_t &entry : academyWeapons ) {
@@ -285,7 +298,9 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 		player.StartSoundShader( declManager->FindSound( force || items ? "jk3/hud_select" : "jk3/hud_change" ),
 								 SND_CHANNEL_ITEM, 0, false, NULL );
 	}
-	if ( !mpItems && player.objectiveSystem && label ) {
+	if ( forceLabel && !gameLocal.isMultiplayer && player.objectiveSystem ) {
+		player.objectiveSystem->SetStateString( "selector_weapon_name", forceLabel );
+	} else if ( !mpItems && player.objectiveSystem && label ) {
 		player.objectiveSystem->SetStateString( "selector_weapon_name",
 												common->GetLocalizedString( layout.GetString( label ) ) );
 	}
@@ -304,7 +319,9 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 		jkxClassicHud::ClassicPic( x, 440 - width / 2, width, width,
 								   icons[ ( center + offset + icons.Num( ) ) % icons.Num( ) ], true );
 	}
-	if ( mpItems ) {
+	if ( forceLabel && gameLocal.isMultiplayer ) {
+		jkxClassicMatchHud::Text( forceLabel, 320, 455, 260, idVec4( .312f, .75f, .621f, 1.f ) );
+	} else if ( mpItems ) {
 		const char *localized = layout.GetString( label );
 		if ( !*localized ) {
 			const idDict *holdables = gameLocal.FindEntityDefDict( "academy_holdable_labels", false );
@@ -341,8 +358,9 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 	} else {
 		known = player.spawnArgs.GetInt( "saber_offense" ) > 0 || player.spawnArgs.GetInt( "saber_defense" ) > 0 ||
 				player.spawnArgs.GetInt( "saber_throw" ) > 0;
-		for ( const jk2ForceBinding_t &power : JK2_FORCE_BINDINGS ) {
-			if ( player.spawnArgs.GetInt( power.powerLevelKey ) > 0 ) {
+		known = known || player.spawnArgs.GetInt( "force_jump_level" ) > 0;
+		for ( int power : jkx::forceOrder::academy ) {
+			if ( player.spawnArgs.GetInt( jkx::ForceBinding( power ).powerLevelKey ) > 0 ) {
 				known = true;
 				break;
 			}

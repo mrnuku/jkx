@@ -78,7 +78,8 @@ def publish(base, members, run, read, profile, runtime, receipt, promote):
     outputs["sound/jk3_classic.sndshd"] = "".join(
         f"jk3/{stem}\n{{\nglobal\nsound/jk3/{stem}.wav\n}}\n" for stem in sounds)
     material = "materials/jk3/classic.mtr"
-    for key in [material, *outputs]:
+    selector = [f"strings/{language}_jk3_selector.lang" for language in ("english", "french", "german", "spanish")]
+    for key in [material, *outputs, *selector]:
         path = installed / key
         if path.is_symlink() or (path.exists() and sha256(path.read_bytes()).hexdigest() != previous.get(key)):
             raise FileExistsError(path)
@@ -106,7 +107,7 @@ def publish(base, members, run, read, profile, runtime, receipt, promote):
         "".join(f'"snd_{stem}" "jk3/{stem}"\n' for stem in sounds) + "}\n")
     if len(paths) < 70:
         raise ValueError("Incomplete HUD dependency list")
-    keys = [material, *outputs, *audio]
+    keys = [material, *outputs, *audio, *selector]
     for key in set(paths):
         if (scratch / key).is_file() and not (installed / key).exists():
             if key.startswith("textures/jk3/"):

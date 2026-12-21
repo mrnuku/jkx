@@ -6586,3 +6586,7 @@ Remote charge now uses the world attachment and local viewer. The shooter owns c
 ### A5 multiplayer lock feedback
 
 [DrawRocketLock](../../src/game/jkx/mp/hud/ClassicHud.cpp "jkxClassicMatchHud::DrawRocketLock") now serves both Classic arena paths. The first step appears after 75 ms or 150 ms in Siege. Eight steps fill the indicator, while ten permit guidance. The previously indexed Outcast DrawPlayer branch delegates to this shared owner. Target-space marker placement and individual tick audio remain open in both titles. See [A5 timing and pending checks](jkx-weapon-source-inventory.md#a5-explosive-lifecycle).
+
+### F1 selector presentation
+
+[F1 selector presentation](jkx-force-source-inventory.md#f1-selector-presentation) covers the order, labels and art consumed by ClassicSelection and DrawSelection. Academy adds seven native materials for the expanded campaign and team choices. Outcast keeps its campaign icons separate from the arena set. Validate the highlighted icon and label against the next cast after rank changes at F9.

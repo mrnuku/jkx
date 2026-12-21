@@ -24165,11 +24165,17 @@ static void ExportClassicDatapad( const char *base ) {
 	common->Printf( "Exported classic datapad text and icons\n" );
 }
 
+#include "Q3ForceMenu.inl"
+
 // Academy SP ui/hud.menu, datapad menus and cg_main.cpp.
 static void ExportAcademyHud( const char *base ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
 		return;
+	}
+	idStrList labels;
+	if ( !ExportForceLabels( assets, true, labels, true ) ) {
+		common->Error( "jkxQ3Convert: missing Academy Force selector text" );
 	}
 	static const char *const sources[] = {
 		"gfx/hud/hudleft.tga",
@@ -24241,6 +24247,13 @@ static void ExportAcademyHud( const char *base ) {
 		"gfx/mp/f_icon_lt_telepathy.tga",
 		"gfx/mp/f_icon_dk_grip.tga",
 		"gfx/mp/f_icon_dk_l1.tga",
+		"gfx/mp/f_icon_dk_rage.tga",
+		"gfx/mp/f_icon_lt_protect.tga",
+		"gfx/mp/f_icon_lt_absorb.tga",
+		"gfx/mp/f_icon_lt_healother.tga",
+		"gfx/mp/f_icon_dk_forceother.tga",
+		"gfx/mp/f_icon_dk_drain.tga",
+		"gfx/mp/f_icon_sight.tga",
 		"gfx/mp/f_icon_saber_throw.tga",
 		"gfx/mp/f_icon_saber_defend.tga",
 		"gfx/mp/f_icon_saber_attack.tga",
@@ -27600,41 +27613,60 @@ static bool ExportPlayerAppearances( const char *base, assetSet_t &assets, idStr
 		   PublishArenaDecl( "def/jk3mp_players.def", mappings + bodies + voices, owned );
 }
 
-#include "Q3ForceMenu.inl"
+static bool ExportForceArt( assetSet_t &assets, idStrList &owned, idStr &materials, const idStr &leaf, bool selector ) {
+	const idStr		 source = selector ? "gfx/mp/" + leaf + ".tga" : "gfx/menus/" + leaf + ".jpg";
+	assetReference_t ref;
+	idList<byte>	 bytes;
+	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 4u * 1024u * 1024u ) ) {
+		common->Warning( "jkxQ3Convert: missing Force allocation art %s", source.c_str( ) );
+		return false;
+	}
+	idStr path;
+	if ( !SharedSource( source, bytes, "image", path ) ) {
+		path = outputNamespace.Assets( "textures" ) + "classic/" + leaf + ( selector ? ".tga" : ".jpg" );
+	}
+	idFileLocal prior( fileSystem->OpenFileRead( path, false ) );
+	if ( static_cast<idFile *>( prior ) != NULL ) {
+		idList<byte> existing;
+		existing.SetNum( bytes.Num( ) );
+		if ( prior->Length( ) != bytes.Num( ) || prior->Read( existing.Ptr( ), bytes.Num( ) ) != bytes.Num( ) ||
+			 memcmp( existing.Ptr( ), bytes.Ptr( ), bytes.Num( ) ) ) {
+			common->Warning( "jkxQ3Convert: conflicting Force allocation art %s", path.c_str( ) );
+			return false;
+		}
+	} else if ( !PublishGeneratedFile( path, bytes.Ptr( ), bytes.Num( ) ) ) {
+		return false;
+	} else {
+		owned.Append( path );
+	}
+	materials += outputNamespace.assets;
+	materials += "/classic/" + leaf + "\n{\nnoShadows\n{\n";
+	materials += selector ? "blend blend\n" : "blend add\n";
+	materials += "clamp\nmap " + path + "\ncolored\n}\n}\n";
+	return true;
+}
 
 static bool ExportForceStars( assetSet_t &assets, idStrList &owned ) {
 	idStr materials;
+	if ( !outputNamespace.academy ) {
+		// Academy already publishes these with its campaign HUD. The
+		// original Outcast campaign uses a different set of seven images.
+		static const char *const icons[] = { "lt_heal",		 "speed",		  "push",	  "pull",		"lt_telepathy",
+											 "dk_grip",		 "dk_l1",		  "dk_rage",  "lt_protect", "lt_absorb",
+											 "lt_healother", "dk_forceother", "dk_drain", "sight" };
+		for ( const char *icon : icons ) {
+			if ( !ExportForceArt( assets, owned, materials, idStr( "f_icon_" ) + icon, true ) ) {
+				return false;
+			}
+		}
+	}
 	for ( int i = 0; i <= 8; ++i ) {
 		// UI_InitForceShaders uses the same star for both free states.
 		for ( int filled = i == 0 ? 1 : 0; filled <= 1; ++filled ) {
-			const idStr		 leaf	= va( "force%s%d", filled ? "star" : "circle", i );
-			const idStr		 source = "gfx/menus/" + leaf + ".jpg";
-			assetReference_t ref;
-			idList<byte>	 bytes;
-			if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 4u * 1024u * 1024u ) ) {
-				common->Warning( "jkxQ3Convert: missing Force allocation art %s", source.c_str( ) );
+			const idStr leaf = va( "force%s%d", filled ? "star" : "circle", i );
+			if ( !ExportForceArt( assets, owned, materials, leaf, false ) ) {
 				return false;
 			}
-			idStr path;
-			if ( !SharedSource( source, bytes, "image", path ) ) {
-				path = outputNamespace.Assets( "textures" ) + "classic/" + leaf + ".jpg";
-			}
-			idFileLocal prior( fileSystem->OpenFileRead( path, false ) );
-			if ( static_cast<idFile *>( prior ) != NULL ) {
-				idList<byte> existing;
-				existing.SetNum( bytes.Num( ) );
-				if ( prior->Length( ) != bytes.Num( ) || prior->Read( existing.Ptr( ), bytes.Num( ) ) != bytes.Num( ) ||
-					 memcmp( existing.Ptr( ), bytes.Ptr( ), bytes.Num( ) ) ) {
-					common->Warning( "jkxQ3Convert: conflicting Force allocation art %s", path.c_str( ) );
-					return false;
-				}
-			} else if ( !PublishGeneratedFile( path, bytes.Ptr( ), bytes.Num( ) ) ) {
-				return false;
-			} else {
-				owned.Append( path );
-			}
-			materials += outputNamespace.assets;
-			materials += "/classic/" + leaf + "\n{\nnoShadows\n{\nblend add\nclamp\nmap " + path + "\ncolored\n}\n}\n";
 		}
 	}
 	return PublishArenaDecl( outputNamespace.Assets( "materials" ) + "force_stars.mtr", materials, owned ) &&
