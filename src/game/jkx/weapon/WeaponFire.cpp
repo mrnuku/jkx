@@ -117,6 +117,26 @@ const idDict *jkxWeaponFire::Definition( jkx::weapon_t weapon ) {
 	return name[ 0 ] != '\0' ? gameLocal.FindEntityDefDict( name, false ) : NULL;
 }
 
+int jkxWeaponFire::AmmoMaximumSP( const idEntity &owner, const char *reserve, int fallback ) {
+	if ( jkx::GameVariant( owner.GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3SP || !reserve ||
+		 !*reserve ) {
+		return fallback;
+	}
+	// The native rocket inventory uses a different name from AMMO_ROCKETS.
+	const char		 *key	  = !idStr::Icmp( reserve, "ammo_rocketlauncher" ) ? "ammo_rockets" : reserve;
+	const char *const pools[] = { "ammo_blaster", "ammo_powercell", "ammo_metal_bolts", "ammo_rockets",
+								  "ammo_thermal", "ammo_tripmine",	"ammo_detpack" };
+	for ( const char *pool : pools ) {
+		if ( !idStr::Icmp( pool, key ) ) {
+			const idDict *data	  = gameLocal.FindEntityDefDict( va( "jk3_data_%s", pool ), false );
+			const int	  maximum = data ? data->GetInt( "source_ammomax", "-1" ) : -1;
+			// WPN_AmmoMax permits an explicit zero capacity.
+			return jkx::AmmoParameterSP( maximum, fallback );
+		}
+	}
+	return fallback;
+}
+
 bool jkxWeaponFire::HoldCharge( idPlayer &player, int start ) {
 	return !player.IsType( jkxMultiplayerPlayer::Type ) ||
 		   static_cast<jkxMultiplayerPlayer &>( player ).HoldCharge( start );
@@ -137,7 +157,21 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 	const idDict	   *data	  = variant == gameVariant_t::JK3SP ? WeaponDataJK3( weapon ) : NULL;
 	const char		   *energyKey = altFire ? "source_altenergypershot" : "source_energypershot";
 	const char		   *timeKey	  = altFire ? "source_altfiretime" : "source_firetime";
-	const int			cost	  = data ? data->GetInt( energyKey, "-1" ) : -1;
+	// WP_LoadWeaponParms zeroes each weapon before parsing. An absent
+	// alternate cost in a loaded row (e.g. the scepter) stays zero. Only
+	// missing tables use the built-in profile.
+	int cost = -1;
+	if ( data ) {
+		const int value = data->GetInt( energyKey );
+		cost			= AmmoParameterSP( value, 0 );
+	} else if ( variant == gameVariant_t::JK2SP ) {
+		if ( weapon == weapon_t::WP_BLASTER_PISTOL ) {
+			// Outcast's enemy pistol costs twice as much as the player's Bryar.
+			cost = 2;
+		} else if ( weapon == weapon_t::WP_MELEE ) {
+			result.energyPerShot = 0;
+		}
+	}
 	const int			delay	  = data ? data->GetInt( timeKey ) : 0;
 	switch ( weapon ) {
 		case jkx::weapon_t::WP_BLASTER:
@@ -171,12 +205,12 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 			result.impactCharge	 = altFire ? idMath::ClampFloat( 0.0f, 1.0f, held / 1000.0f ) : 0.0f;
 			break;
 		case jkx::weapon_t::WP_BOWCASTER: {
-			const int unit	= cost > 0 ? cost : 5;
+			const int unit	= cost >= 0 ? cost : 5;
 			int		  count = altFire ? 1 : idMath::ClampInt( 1, 5, held / 200 );
 			// Raven's WP_BowcasterMainFire rounds an even volley down so one
 			// bolt stays on the aim yaw. An ammo cap can make the count even again.
 			count -= ( count + 1 ) % 2;
-			if ( availableAmmo >= 0 ) {
+			if ( availableAmmo >= 0 && unit > 0 ) {
 				count = Min( count, Max( 1, availableAmmo / unit ) );
 			}
 			result.numProjectiles = count - ( count + 1 ) % 2;
@@ -189,11 +223,11 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 		}
 		case jkx::weapon_t::WP_DEMP2:
 			result		  = altFire ? weaponFireProfile_t{ 0.0f, 1200, 10 } : weaponFireProfile_t{ 0.0f, 450, 8 };
-			if ( cost > 0 ) {
+			if ( cost >= 0 ) {
 				result.energyPerShot = cost;
 			}
 			result.charge = altFire ? idMath::ClampInt( 1, 3, held / 500 ) : 1;
-			if ( availableAmmo >= 0 && altFire ) {
+			if ( availableAmmo >= 0 && altFire && result.energyPerShot > 0 ) {
 				result.charge = Min( result.charge, Max( 1, availableAmmo / result.energyPerShot ) );
 			}
 			result.energyPerShot *= result.charge;
@@ -202,10 +236,10 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 		case jkx::weapon_t::WP_DISRUPTOR: {
 			result = { 0.0f, altFire ? 1300 : 600, 3 };
 			if ( altFire ) {
-				const int unit		 = cost > 0 ? cost : 3;
+				const int unit		 = cost >= 0 ? cost : 3;
 				int		  count		 = idMath::ClampInt( 1, 10, held / 150 );
 				int chargeTime = held;
-				if ( availableAmmo >= 0 && availableAmmo < count * unit ) {
+				if ( availableAmmo >= 0 && unit > 0 && availableAmmo < count * unit ) {
 					count	   = Max( 1, availableAmmo / unit );
 					chargeTime = count * 150;
 				}
@@ -569,7 +603,8 @@ static int WeaponSelectableSP( idPlayer &player, int number, bool academy ) {
 													jkxWeaponFire::Profile( player, weapon, true ).energyPerShot );
 		const arsenalPickupPolicy_t *reserve = ArsenalPickupPolicy( slot );
 		if ( reserve && reserve->ammoKey[ 0 ] && !idStr::Icmp( name, reserve->weapon ) ) {
-			ammo = player.spawnArgs.GetInt( reserve->ammoKey );
+			const int maximum = jkxWeaponFire::AmmoMaximumSP( player, reserve->ammoKey, reserve->maximum );
+			ammo			  = idMath::ClampInt( 0, maximum, player.spawnArgs.GetInt( reserve->ammoKey ) );
 		} else {
 			const int index = player.inventory.AmmoIndexForWeaponClass( name );
 			// Native unlimited ammunition can always pay the minimum shot.
@@ -827,28 +862,30 @@ const char *rvWeapon::ReserveKey( int &maximum ) const {
 	maximum = 0;
 	if ( owner != NULL && UsesJediReserves( ) ) {
 		if ( spawnArgs.GetBool( "tripmine_ammo" ) ) {
-			maximum = extra						? 20
-					  : gameLocal.isMultiplayer ? jkx::ArenaAmmoLimit( 10, TRIPMINE_AMMO_MAX )
-												: TRIPMINE_AMMO_MAX;
+			maximum = extra ? 20
+					  : gameLocal.isMultiplayer
+						  ? jkx::ArenaAmmoLimit( 10, TRIPMINE_AMMO_MAX )
+						  : jkxWeaponFire::AmmoMaximumSP( *owner, "ammo_tripmine", TRIPMINE_AMMO_MAX );
 			return "ammo_tripmine";
 		}
 		if ( spawnArgs.GetBool( "detpack_ammo" ) ) {
-			maximum = extra						? 20
-					  : gameLocal.isMultiplayer ? jkx::ArenaAmmoLimit( 11, DETPACK_AMMO_MAX )
-												: DETPACK_AMMO_MAX;
+			maximum = extra ? 20
+					  : gameLocal.isMultiplayer
+						  ? jkx::ArenaAmmoLimit( 11, DETPACK_AMMO_MAX )
+						  : jkxWeaponFire::AmmoMaximumSP( *owner, "ammo_detpack", DETPACK_AMMO_MAX );
 			return "ammo_detpack";
 		}
 	}
 	if ( owner != NULL && UsesJediReserves( ) && spawnArgs.GetBool( "thermal_ammo" ) ) {
-		maximum = extra ? 20 : 10;
+		maximum = extra ? 20 : jkxWeaponFire::AmmoMaximumSP( *owner, "ammo_thermal", 10 );
 		return "ammo_thermal";
 	}
 	if ( UsesMetalBoltAmmo( ) ) {
-		maximum = extra ? 600 : 400;
+		maximum = extra ? 600 : jkxWeaponFire::AmmoMaximumSP( *owner, "ammo_metal_bolts", 400 );
 		return "ammo_metal_bolts";
 	}
 	if ( owner != NULL && UsesJediReserves( ) && spawnArgs.GetBool( "power_cell_ammo" ) ) {
-		maximum = extra ? 600 : 300;
+		maximum = extra ? 600 : jkxWeaponFire::AmmoMaximumSP( *owner, "ammo_powercell", 300 );
 		return "ammo_powercell";
 	}
 	return NULL;

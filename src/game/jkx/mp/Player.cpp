@@ -3851,7 +3851,8 @@ idPlayer *jkxMultiplayerPlayer::AimedPlayer( float range ) {
 // Reliable selection can arrive after newer movement commands. Only the weapon plays the toggle.
 void jkxMultiplayerPlayer::AcknowledgeSaberSelection( ) {
 	if ( gameLocal.isClient ) {
-		if ( IsLocalClient( ) && gameLocal.isNewFrame ) {
+		// PerformImpulse already excluded replay while admitting one-shot console input.
+		if ( IsLocalClient( ) ) {
 			bladeImpulseSequence = ++localSequence;
 		}
 	} else {
