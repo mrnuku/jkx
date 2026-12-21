@@ -1048,7 +1048,7 @@ public:
 	bool					CanBuy( void );
 	int						CanSelectWeapon				( const char* weaponName );
 	int						GetItemCost(const char* itemName);
-	void					PerformImpulse( int impulse );
+	void PerformImpulse( int impulse, bool consoleRequest = false );
 	void CycleJK2ForceSelection( bool reverse );
 	void UseJK2ForceBinding( const char *name );
 	void ReleaseJK2ForceBinding( );

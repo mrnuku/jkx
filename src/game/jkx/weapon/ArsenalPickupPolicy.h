@@ -8,6 +8,14 @@ constexpr int ROCKET_AMMO_MAX	= 10;
 constexpr int TRIPMINE_AMMO_MAX = 5;
 constexpr int DETPACK_AMMO_MAX	= 5;
 
+namespace jkx {
+// WPN_AmmoMax and WPN_EnergyPerShot accept zero. A missing table
+// uses the caller's defaults, while a loaded, zeroed weapon row is free.
+constexpr int AmmoParameterSP( int value, int fallback ) {
+	return value >= 0 && value <= 1000 ? value : fallback;
+}
+}
+
 struct arsenalPickupPolicy_t {
 	int			slot;
 	const char *weapon;

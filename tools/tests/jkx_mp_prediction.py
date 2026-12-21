@@ -560,6 +560,8 @@ def check_arsenal(log, path):
     launches = [s for s, a, cost, count in ARSENAL for _ in range(count)]
     for trace in (log, path):
         data = trace.read_text(errors="replace")
+        if re.search(r"EVENT_ACK seq -?\d+ while not expecting one", data):
+            raise RuntimeError(f"Unmatched weapon acknowledgement on {trace}")
         shots = re.findall(r"JKX_SHOT slot=0 frame=(\d+) weapon=(\d+) alt=(\d) cost=(\d+) remaining=(\d+)", data)
         fired = [(int(s), int(a), int(cost)) for _, s, a, cost, _ in shots]
         actual = re.findall(r"JKX_LAUNCH slot=0 weapon=(\d+) spawn=(\d+)", data)
@@ -3261,9 +3263,16 @@ def run(args):
                 (game / "actions.cfg").write_text("\n".join(commands + [""]))
             if args.arsenal:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if args.retail_selection:
+                    # Equip then toggle before leaving the saber for the first shot.
+                    commands.extend(["weapon 1", "waitMsec 1500", "weapon 1", "waitMsec 1500"])
                 for slot, alt, *_ in ARSENAL:
+                    select = f"_impulse{slot}"
+                    if args.retail_selection:
+                        number = {0: 2, 1: 3, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8, 8: 9}[slot]
+                        select = f"weapon {number}"
                     probe = "in_presentationViewProbe" + ("Zoom" if alt else "Attack")
-                    commands += [f"_impulse{slot}", "waitMsec 1100", f"set {probe} 1", "waitMsec 60",
+                    commands += [select, "waitMsec 1100", f"set {probe} 1", "waitMsec 60",
                                  f"set {probe} 0"]
                     if args.capture_bolts and slot in (0, 1, 4, 5, 6):
                         commands += [f'screenshot "screenshots/bolt-{slot}-{alt}.png"', "waitMsec 1350"]
@@ -5220,6 +5229,8 @@ if __name__ == "__main__":
     scenario.add_argument("--packs", action="store_true")
     scenario.add_argument("--death-packs", action="store_true", help="Prime the owner's deployed detpack on death")
     scenario.add_argument("--arsenal", action="store_true")
+    parser.add_argument("--retail-selection", action="store_true",
+                        help="Use Outcast weapon numbers instead of slot impulses during --arsenal")
     scenario.add_argument("--bolt-hit", action="store_true", help="Check a close Bryar hit on both clients")
     parser.add_argument("--capture-bolts", action="store_true", help="Capture graphics during --arsenal, --charge or --bolt-hit")
     scenario.add_argument("--charge", action="store_true")
@@ -5265,6 +5276,8 @@ if __name__ == "__main__":
     duel_test.add_argument("--duel-drop", type=int, choices=(0, 1, 2))
     duel_test.add_argument("--duel-draw", action="store_true", help="Resolve a scoreless one-minute Academy Duel")
     args = parser.parse_args()
+    if args.retail_selection and not args.arsenal:
+        parser.error("--retail-selection requires --arsenal")
     if args.acrobatics and args.acrobatics.startswith("rebound") and not args.academy_contact:
         parser.error("Wall rebounds require --academy-contact")
     if args.speed_jump and not args.acrobatics:

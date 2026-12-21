@@ -1177,10 +1177,13 @@ idInventory::MaxAmmoForAmmoClass
 */
 int idInventory::MaxAmmoForAmmoClass( idPlayer *owner, const char *ammo_classname ) const {
 	// Outcast keeps the rocket capacity even on loadouts that inherit the marine defaults.
-	if ( idPlayer::UsesJediMovementBounds( ) && idStr::Icmp( ammo_classname, "ammo_rocketlauncher" ) == 0 ) {
-		return ROCKET_AMMO_MAX;
+	if ( !owner ) {
+		return 0;
 	}
-	return owner->spawnArgs.GetInt( va( "max_%s", ammo_classname ), "0" );
+	const bool rockets =
+		idPlayer::UsesJediMovementBounds( ) && idStr::Icmp( ammo_classname, "ammo_rocketlauncher" ) == 0;
+	const int maximum = rockets ? ROCKET_AMMO_MAX : owner->spawnArgs.GetInt( va( "max_%s", ammo_classname ), "0" );
+	return jkxWeaponFire::AmmoMaximumSP( *owner, ammo_classname, maximum );
 }
 
 /*
@@ -8727,10 +8730,10 @@ void idPlayer::SelectRetailWeapon( int number, bool clean ) {
 	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
 		const int slot = static_cast<jkxMultiplayerPlayer *>( this )->RetailArenaWeapon( currentWeapon, number, clean );
 		if ( slot == -2 ) {
-			PerformImpulse( IMPULSE_2 );
+			PerformImpulse( IMPULSE_2, true );
 		} else if ( slot >= 0 && !( slot == IMPULSE_2 && currentWeapon == slot && idealWeapon == slot ) ) {
 			// Send only the resolved native slot through the existing reliable event.
-			PerformImpulse( slot );
+			PerformImpulse( slot, true );
 		}
 	} else if ( !clean && jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET ) {
 		SelectCampaignWeapon( jkxWeaponFire::RetailWeaponSlotSP( *this, number ) );
@@ -12885,7 +12888,7 @@ void idPlayer::GenerateImpulseForBuyAttempt( const char* itemName ) {
 idPlayer::PerformImpulse
 ==============
 */
-void idPlayer::PerformImpulse( int impulse ) {
+void idPlayer::PerformImpulse( int impulse, bool consoleRequest ) {
 	if ( IsJK2ForceWorld( ) ) {
 		if ( impulse == JK2_FORCE_PUSH_IMPULSE || impulse == JK2_FORCE_PULL_IMPULSE ) {
 			ForceThrow( this, impulse == JK2_FORCE_PULL_IMPULSE );
@@ -12911,7 +12914,15 @@ void idPlayer::PerformImpulse( int impulse ) {
 		return;
 	}
 
+	const bool arenaWeapon =
+		IsType( jkxMultiplayerPlayer::Type ) &&
+		( ( impulse >= IMPULSE_0 && impulse <= IMPULSE_12 ) || impulse == IMPULSE_14 || impulse == IMPULSE_15 );
 	if ( gameLocal.isClient ) {
+		// Console selections run once between prediction passes. A replayed
+		// usercmd must neither resend nor arm a new weapon prediction hold.
+		if ( arenaWeapon && !consoleRequest && !gameLocal.isNewFrame ) {
+			return;
+		}
 		idBitMsg	msg;
 		byte		msgBuf[MAX_EVENT_PARAM_SIZE];
 
@@ -12919,7 +12930,19 @@ void idPlayer::PerformImpulse( int impulse ) {
 		msg.Init( msgBuf, sizeof( msgBuf ) );
 		msg.BeginWriting();
 		msg.WriteBits( impulse, IMPULSE_NUMBER_OF_BITS );
-		ClientSendEvent( EVENT_IMPULSE, &msg );
+		if ( consoleRequest ) {
+			ClientSendRequestEvent( EVENT_IMPULSE, &msg );
+		} else {
+			ClientSendEvent( EVENT_IMPULSE, &msg );
+		}
+		if ( arenaWeapon && net_clientPredictWeaponSwitch.GetBool( ) ) {
+			clientIdealWeaponPredictFrame = gameLocal.framenum;
+		}
+	} else if ( arenaWeapon && serverReceiveEvent ) {
+		// The same slot can mean equip on the client and toggle on the
+		// server. Acknowledge once before either path can reject or return.
+		CheckAckReply( );
+		serverReceiveEvent = false;
 	}
 
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) && impulse == IMPULSE_2 ) {
@@ -13124,7 +13147,7 @@ void idPlayer::PerformImpulse( int impulse ) {
 #endif
 //RAVEN END
 }
-   
+
 /*
 ==============
 idPlayer::HandleESC

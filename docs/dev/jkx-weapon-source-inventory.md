@@ -2116,3 +2116,13 @@ Raven 85f5846 and d71d53e clear the set before population and publish CS_ITEMS a
 Q4 already reads the selected player definition and its weapon dependencies in PrecacheMultiplayerSpawn. Both peers load map overrides through SpawnMapEntities. The new RegisterInhibitedItem rule preserves the eligible overrides for inhibited pickups, using Q4's existing media cache for duplicate references. This adds no protocol field. Academy G_PrecacheDispensers needs ammo_all and item_medpak_instant even in the absence of map pickups. Native conversion now exports both dependencies and their pickup sounds through worldspawn. Existing maps require a later conversion refresh.
 
 The policy fixture covers both mask orders and unset titles. Still partial pending a client media comparison of late join, both Siege class sets, E-Web, shooter-only dependencies and item-specific sounds. Check duplicate pickups and a map with no placed supplies during A9.
+
+### A0 ammunition and selection delivery
+
+Both SP loaders (85f5846 and d71d53e, g_weaponLoad.cpp) initialize weapon rows to zero. WPN_EnergyPerShot and WPN_AmmoMax admit 0 through 1000. Academy's imported alternate costs therefore stay zero when omitted from a present row. Bowcaster, disruptor and DEMP2 charge limits avoid division by zero. Outcast keeps its fixed cost table, with two units for the enemy blaster pistol, one for the player's Bryar and none for melee.
+
+The equipped actor's variant governs Academy's seven handheld reserve limits. The native rocket name maps to AMMO_ROCKETS. MaxAmmoForAmmoClass handles native inventory. ReserveKey and WeaponSelectableSP use the same converted limits for dictionary pools. MP keeps its own firing policy and Siege limits. Station grants, NPC refill limits, icons, low-ammo thresholds and an Outcast data import still need review.
+
+Both arena titles use reliable impulses for retail weapon requests. Console selection can arrive between prediction passes. ClientSendRequestEvent handles it once, while replays skip resending ordinary weapon impulses. The server acknowledges before choosing between equip, rejection and saber toggle. Both peers count a saber request even if they disagree about the current weapon. No wire fields changed.
+
+Release compilation includes the parameter boundary assertions. Run the existing arsenal fixture again with `--arsenal --retail-selection` at the batch boundary. Compare the same shot sequence, reserve changes, predicted poses and server launches and reject unexpected acknowledgements. Recheck a refused selection and Academy clean selection separately under latency.

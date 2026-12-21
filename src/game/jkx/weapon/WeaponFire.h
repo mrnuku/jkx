@@ -26,6 +26,7 @@ public:
 	static jkx::weapon_t FromAttack( const char *name );
 	static const char *DefinitionName( jkx::weapon_t weapon );
 	static const idDict *Definition( jkx::weapon_t weapon );
+	static int AmmoMaximumSP( const idEntity &owner, const char *reserve, int fallback );
 	static jkx::weaponFireProfile_t Profile( const idEntity &wielder, jkx::weapon_t weapon, bool altFire,
 											 int heldMsec = 0, int availableAmmo = -1 );
 	static int RetailWeaponSlotSP( idPlayer &player, int number );

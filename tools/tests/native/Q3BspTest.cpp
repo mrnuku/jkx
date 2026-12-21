@@ -25,6 +25,10 @@
 #include "src/tools/q3converter/Q3Surface.h"
 #include "src/tools/q3converter/RavenFlags.h"
 #include "../../../src/game/jkx/weapon/ArsenalPickupPolicy.h"
+static_assert( jkx::AmmoParameterSP( 0, 5 ) == 0 );
+static_assert( jkx::AmmoParameterSP( 1000, 5 ) == 1000 );
+static_assert( jkx::AmmoParameterSP( 1001, 0 ) == 0 );
+static_assert( jkx::AmmoParameterSP( -1, 10 ) == 10 );
 #include "../../../src/game/jkx/sp/script/LocationPolicy.h"
 #include <math.h>
 
