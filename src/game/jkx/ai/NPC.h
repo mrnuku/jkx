@@ -40,6 +40,9 @@ public:
 	void BeginControl( );
 	void EndControl( );
 	void ControlCommand( const idAngles &angles, const usercmd_t &cmd );
+	bool ActivateMindTrick( );
+	void Confuse( idPlayer &caster );
+	void ResistMindTrick( );
 	void RespondToMindTrick( idPlayer &caster );
 	void UseResponse( idEntity *user, bool useWhenDone );
 	int ClassDamage( int damage, const idDict &definition, const char *damageDefName ) const;

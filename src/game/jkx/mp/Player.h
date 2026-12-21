@@ -16,6 +16,7 @@
 #include "../jk3mp/PowerDuel.h"
 #include "ForcePowers.h"
 #include "ForceEligibility.h"
+#include "MindTrick.h"
 #include "DrainNetwork.h"
 #include "Enhancement.h"
 #include "EnhancementNetwork.h"
@@ -445,6 +446,10 @@ public:
 
 	void UpdateMindTrickVisibility( renderEntity_t *weaponRender, renderEntity_t *headRender = NULL );
 
+	bool MindTrickHidden( ) const {
+		return wasHidden;
+	}
+
 private:
 	friend class jkxArenaEmplaced;
 	void PresentCloakJK3MP( idPlayer &viewer, renderEntity_t *weaponRender, renderEntity_t *headRender );
@@ -619,7 +624,14 @@ private:
 	void PresentBinoculars( idInterpolate<float> &viewFov );
 	void ApplyImpulseCommand( int impulse );
 	void ApplyForceImpulse( int impulse );
-	int teamPowerReady = 0;
+	int	 teamPowerReady[ 2 ] = { };
+	int	 teamPowerHandle	 = -1;
+	int	 teamPowerUntil		 = 0;
+	bool teamPowerHeal		 = false;
+	void SendTeamPowerMP( bool heal, unsigned int recipients );
+	void ReceiveTeamPowerMP( const idBitMsg &msg );
+	void PresentTeamPowerMP( );
+	void ClearTeamPowerMP( );
 	void RunSaberThrow( const usercmd_t &cmd );
 	void CheckThrownSaberDamage( int touched, float distance );
 	bool BlockThrownSaber( const idVec3 &point );
@@ -671,7 +683,8 @@ private:
 		EVENT_INITIAL_LIMB_JK2,
 		EVENT_EQUIPMENT,
 		EVENT_DRAIN,
-		EVENT_ENHANCEMENT
+		EVENT_ENHANCEMENT,
+		EVENT_TEAM_POWER
 	};
 
 	jkx::damageFeedbackMP_t damageFeedback;
@@ -790,6 +803,8 @@ private:
 	void StopIneligibleForceMP( );
 	void ForceTelepathy( int rank );
 	void UpdateMindTrickEnts( );
+	jkx::trickFade_t trickFade;
+	int				 trickViewer				  = -1;
 	int	 trickSpawnIds[ MAX_CLIENTS ] = { };
 	int	 dangerTime					  = 0;
 	int	 invulnerableTimer			  = 0;
@@ -824,5 +839,6 @@ private:
 	void ForceShootLightning( int rank );
 	void ForceLightningDamage( idEntity &victim, const idVec3 &direction, const idVec3 &impactPoint );
 	idVec3 CommandEyePosition( ) const;
+	void TraceForceAim( trace_t &trace, float range, int mask );
 	idPlayer *AimedPlayer( float range, int mask );
 };

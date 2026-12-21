@@ -5327,3 +5327,7 @@ The native policy fixture checks link direction, simultaneous flight and jump re
 ### A4 direct-fire integration
 
 The Academy Saboteur can now lose cloak to a DEMP2 hit or pulse for 3–10 seconds. Other decloak calls keep the two-second default. Check re-entry before and after the saved deadline. See [A4 weapon evidence](jkx-weapon-source-inventory.md#a4-direct-fire-and-penetration). Live verification remains scheduled for A9.
+
+### F7 possession
+
+The controlled NPC consumes the jump command through native monster movement. Restore prior team membership on charm expiry. Reset guard awareness after the confusion response. Check [control release and exceptions](jkx-force-source-inventory.md#f7-telepathy-and-team-powers) after save and reload.

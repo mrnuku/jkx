@@ -165,7 +165,8 @@ static bool UseForce( jkxMultiplayerPlayer &self, jkxBot &state, bool facing, fl
 		return false;
 	}
 	int impulse = 0;
-	if ( facing && distance < 512 && ranks.GetInt( "force_mindtrick_level" ) && energy >= 20 && ps.trickUntil <= now ) {
+	if ( facing && distance < 512 && ranks.GetInt( "force_mindtrick_level" ) && energy >= 20 &&
+		 !jkx::TrickActiveMP( ps.trickUntil, now ) ) {
 		impulse = 58;
 	} else if ( facing && ps.grippedUntil > now && ranks.GetInt( "force_push_level" ) && energy >= 20 ) {
 		impulse = 54;

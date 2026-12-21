@@ -12,7 +12,7 @@ jkxHudState::jkxHudState( const jkxMultiplayerPlayer &view ) {
 	speed								= jkx::SpeedActive( now, state.speedUntil );
 	grip								= state.gripUntil > now;
 	lightning							= state.lightningUntil > now;
-	trick								= state.trickUntil > now;
+	trick								= jkx::TrickActiveMP( state.trickUntil, now );
 	medpac								= state.medpac;
 	medpacBig							= state.medpacBig;
 	portableShield						= view.HasPortableShield( );

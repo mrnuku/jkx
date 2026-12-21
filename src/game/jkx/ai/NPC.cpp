@@ -109,6 +109,32 @@ int jkxNPC::PlayNumberedVoice( const char *key, int variant, bool interrupt ) {
 	return length;
 }
 
+bool jkxNPC::ActivateMindTrick( ) {
+	return ActivateBehaviorSlot( "mindtrick_function" );
+}
+
+void jkxNPC::Confuse( idPlayer &caster ) {
+	// NPC_PlayConfusionSound distinguishes an alert guard from someone
+	// merely investigating. Either way reset awareness after choosing the line.
+	const bool alert		 = GetEnemy( ) || !jkx::TimerDone( spawnArgs, "enemyLastVisible", gameLocal.time ) ||
+							   lookTarget.GetEntity( ) == &caster;
+	const bool investigating = spawnArgs.GetInt( "investigateUntil" ) > gameLocal.time;
+	if ( health > 0 && ( alert || investigating ) ) {
+		spawnArgs.SetInt( "blockedSpeechDebounceTime", 0 );
+		PlayNumberedVoice( "snd_confuse", alert ? 2 + jk2::RandomInteger( gameLocal.random, 2 ) : 1 );
+		spawnArgs.SetInt( "blockedSpeechDebounceTime", gameLocal.time + 2000 );
+	}
+	if ( investigating && spawnArgs.GetBool( "investigateWalk" ) && move.moveCommand == MOVE_TO_POSITION &&
+		 !aifl.scripted ) {
+		StopMove( MOVE_STATUS_DONE );
+	}
+	spawnArgs.SetInt( "enemyLastVisible", gameLocal.time );
+	spawnArgs.Delete( "investigateCount" );
+	spawnArgs.Delete( "investigateUntil" );
+	spawnArgs.Delete( "investigateWalk" );
+	ClearEnemy( );
+}
+
 void jkxNPC::RespondToMindTrick( idPlayer &caster ) {
 	UseResponse( &caster, false );
 }
@@ -175,6 +201,27 @@ static int ResponseRandom( int bound ) {
 	return jk2::RandomInteger( gameLocal.random, bound );
 }
 
+// Academy also sends non-saber Reborn here. Retain the OpenJK Outcast
+// correction for ordinary Jedi whose voice sets lack the original CONFUSE lines.
+void jkxNPC::ResistMindTrick( ) {
+	if ( health <= 0 || spawnArgs.GetBool( "no_mind_trick" ) ) {
+		return;
+	}
+	const bool	boss  = jkx::ForceClass( *this, "tavion" ) || jkx::ForceClass( *this, "desann" ) ||
+						( AcademyBehavior( ) && jkx::ForceClass( *this, "alora" ) );
+	const char *key	  = boss ? "snd_confuse" : ResponseRandom( 2 ) ? "snd_taunt" : "snd_gloat";
+	const int	event = 1 + ResponseRandom( 3 );
+	if ( gameLocal.time < spawnArgs.GetInt( "voice_next" ) || IsSpeaking( ) ) {
+		return;
+	}
+	const int length = PlayNumberedVoice( key, event );
+	spawnArgs.SetInt( "voice_next", gameLocal.time + 2000 );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_MIND_RESIST t=%d actor=%s cue=%s event=%d sound=%d\n", gameLocal.time, GetName( ), key,
+						  event, length );
+	}
+}
+
 void jkxNPC::Respond( idPlayer &user ) {
 	// NPC_TempLookTarget leaves a script-owned gaze alone.
 	if ( !ResponseRandom( 2 ) && !lookTarget && ( !focusEntity.GetEntity( ) || focusTime <= gameLocal.time ) ) {
@@ -233,7 +280,6 @@ void jkxNPC::Charm( idPlayer &caster, int duration ) {
 	spawnArgs.Delete( "mind_trick_owner" );
 	spawnArgs.Delete( "mind_trick_until" );
 	spawnArgs.SetInt( "charmPreviousTeam", team );
-	spawnArgs.SetInt( "charmPreviousLeader", leader ? gameLocal.GetSpawnId( leader ) : 0 );
 	spawnArgs.SetInt( "charmUntil", gameLocal.time + duration );
 	ClearEnemy( );
 	aiManager.RemoveTeammate( this );
@@ -246,13 +292,16 @@ void jkxNPC::RestoreCharm( ) {
 	if ( !spawnArgs.FindKey( "charmUntil" ) ) {
 		return;
 	}
-	idEntityPtr<idEntity> previousLeader;
-	previousLeader.SetSpawnId( spawnArgs.GetInt( "charmPreviousLeader" ) );
 	ClearEnemy( );
 	aiManager.RemoveTeammate( this );
 	team = spawnArgs.GetInt( "charmPreviousTeam" );
 	aiManager.AddTeammate( this );
-	SetLeader( previousLeader.GetEntity( ) );
+	SetLeader( NULL );
+	if ( health > 0 && gameLocal.time >= spawnArgs.GetInt( "blockedSpeechDebounceTime" ) ) {
+		// NPC_CheckCharmed voices the return to the original team.
+		PlayNumberedVoice( "snd_confuse", 1 + ResponseRandom( 3 ) );
+		spawnArgs.SetInt( "blockedSpeechDebounceTime", gameLocal.time + 2000 );
+	}
 	spawnArgs.Delete( "charmUntil" );
 	spawnArgs.Delete( "charmPreviousTeam" );
 	spawnArgs.Delete( "charmPreviousLeader" );
@@ -862,6 +911,7 @@ void jkxNPC::EndControl( ) {
 	}
 	spawnArgs.Delete( "playerControlled" );
 	spawnArgs.Delete( "controlledAim" );
+	spawnArgs.Delete( "controlledJumpHeld" );
 	physicsObj.SetDelta( vec3_origin );
 	move.ideal_yaw						 = move.current_yaw;
 	renderEntity.suppressSurfaceInViewID = 0;
@@ -885,6 +935,18 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 	const idAnimBlend &legs	  = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	const bool		   throwing =
 		legs.GetEndTime( ) > gameLocal.time && !idStr::Icmp( legs.AnimFullName( ), "BOTH_THERMAL_THROW" );
+	// ClientThink transfers upmove as well as direction. Only the scripted
+	// droid camera consumes jump to return to the player. Keep one launch
+	// per press and let the native monster physics resolve the flight.
+	const bool jump = cmd.upmove >= 10;
+	if ( jump && !spawnArgs.GetBool( "controlledJumpHeld" ) && !paused && !held &&
+		 !jkx::ForceClass( *this, "sentry" ) && !jkx::ForceClass( *this, "atst" ) && physicsObj.HasGroundContacts( ) &&
+		 physicsObj.GetGravity( ).LengthSqr( ) > 0.0f ) {
+		physicsObj.SetLinearVelocity( delta * speed - physicsObj.GetGravityNormal( ) * 225.0f );
+	}
+	if ( jump != spawnArgs.GetBool( "controlledJumpHeld" ) ) {
+		spawnArgs.SetBool( "controlledJumpHeld", jump );
+	}
 	if ( !paused && !throwing && !held && anim && legs.AnimNum( ) != anim ) {
 		animator.CycleAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 100 );
 	}
@@ -1339,7 +1401,7 @@ void jkxNPC::Think( ) {
 		 spawnArgs.GetBool( "passive" ) && move.moveCommand == MOVE_NONE ) {
 		TouchTriggers( idDoor::Type );
 	}
-	if ( spawnArgs.FindKey( "charmUntil" ) && gameLocal.time >= spawnArgs.GetInt( "charmUntil" ) ) {
+	if ( spawnArgs.FindKey( "charmUntil" ) && gameLocal.time > spawnArgs.GetInt( "charmUntil" ) ) {
 		RestoreCharm( );
 	}
 	marchHeld = false;

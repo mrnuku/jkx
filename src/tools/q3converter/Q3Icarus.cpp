@@ -1184,6 +1184,8 @@ static bool FormatActorCallbackClear( const icarusView_t &script, const icarusIn
 		key = "actor_pain_function";
 	} else if ( AsciiEqual( field, "set_angerscript" ) ) {
 		key = "anger_function";
+	} else if ( AsciiEqual( field, "set_mindtrickscript" ) ) {
+		key = "mindtrick_function";
 	} else if ( AsciiEqual( field, "set_awakescript" ) ) {
 		key = "awakescript";
 	} else if ( AsciiEqual( field, "set_lostenemyscript" ) ) {
@@ -3128,18 +3130,23 @@ static bool IsModelUseCallback( const icarusView_t &script, const icarusInstruct
 		   AsciiEqual( field.Text( ), "set_usescript" ) && script.LiteralDependency( instruction ) != NULL;
 }
 
-static bool IsActorCallback( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+static const char *ActorCallbackKey( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t field;
-	return script.AcademySource( ) && instruction.opcode == ID_SET && instruction.memberCount == 2 &&
-		   instruction.flags == 0 && script.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
-		   AsciiEqual( field.Text( ), "set_angerscript" ) && script.LiteralDependency( instruction ) != NULL;
+	if ( instruction.opcode != ID_SET || instruction.memberCount != 2 || instruction.flags ||
+		 !script.ReadMember( instruction, 0, field ) || !field.Text( ) || !script.LiteralDependency( instruction ) ) {
+		return NULL;
+	}
+	if ( AsciiEqual( field.Text( ), "set_mindtrickscript" ) ) {
+		return "mindtrick_function";
+	}
+	return script.AcademySource( ) && AsciiEqual( field.Text( ), "set_angerscript" ) ? "anger_function" : NULL;
 }
 
 static bool CanonicalRunPath( const icarusView_t &script, const icarusInstruction_t &instruction,
 							  char ( &path )[ 512 ] ) {
 	const char *dependency = script.LiteralDependency( instruction );
 	return ( ( instruction.opcode == ID_RUN && instruction.flags == 0 && instruction.memberCount == 1 ) ||
-			 IsActorCallback( script, instruction ) || IsModelUseCallback( script, instruction ) ) &&
+			 ActorCallbackKey( script, instruction ) || IsModelUseCallback( script, instruction ) ) &&
 		   dependency != NULL && CanonicalIcarusPath( dependency, path );
 }
 
@@ -3634,16 +3641,18 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"function\", \"jk3::icarus_%s\" );\n",
 								 ( *runs )[ target ].stem );
-			} else if ( IsActorCallback( script, instruction ) ) {
+			} else if ( ActorCallbackKey( script, instruction ) ) {
 				char path[ 512 ];
 				if ( runs == NULL || !CanonicalRunPath( script, instruction, path ) ) {
 					return false;
 				}
 				const int target = FindRunBinding( *runs, path );
-				if ( target < 0 || !( *runs )[ target ].complete ) {
+				if ( target < 0 ||
+					 ( !( *runs )[ target ].complete && !AsciiEqual( fieldName, "set_mindtrickscript" ) ) ) {
 					return false;
 				}
-				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"anger_function\", \"jk3::icarus_%s\" );\n",
+				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"%s\", \"%sicarus_%s\" );\n",
+								 ActorCallbackKey( script, instruction ), script.AcademySource( ) ? "jk3::" : "",
 								 ( *runs )[ target ].stem );
 			} else if ( !FormatUseScriptSwitch( script, instruction, fieldName, line, taskBody ) &&
 						!FormatActorCallbackClear( script, instruction, fieldName, line ) &&
@@ -4319,8 +4328,12 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 	int					offset = icarusView_t::FIRST_INSTRUCTION;
 	while ( script.ReadInstruction( offset, instruction ) ) {
 		offset = instruction.nextOffset;
-		const bool deferred = link.bindings[ 0 ].modelCallbacks && IsModelUseCallback( script, instruction );
-		if ( instruction.opcode != ID_RUN && !IsActorCallback( script, instruction ) && !deferred ) {
+		const char *callback = ActorCallbackKey( script, instruction );
+		// The Ugnaught restores his own handler after operating the console.
+		// Updating BSET_MINDTRICK is deferred, unlike an immediate RUN.
+		const bool deferred = ( callback && AsciiEqual( callback, "mindtrick_function" ) ) ||
+							  ( link.bindings[ 0 ].modelCallbacks && IsModelUseCallback( script, instruction ) );
+		if ( instruction.opcode != ID_RUN && !callback && !deferred ) {
 			continue;
 		}
 		char path[ 512 ];

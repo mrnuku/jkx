@@ -30,7 +30,7 @@ jkxMultiplayerPlayer *jkxBotCombat::ScanForEnemies( jkxMultiplayerPlayer &self, 
 		const idVec3		  origin	= other->GetPhysics( )->GetOrigin( );
 		const idVec3		  delta		= origin - eye;
 		const float			  distance	= delta.Length( );
-		const bool			  hidden = candidate->BotState( ).trickUntil > now &&
+		const bool			  hidden = jkx::TrickActiveMP( candidate->BotState( ).trickUntil, now ) &&
 									   ( candidate->BotState( ).trickTargets & jkx::MindTrickBit( self.entityNumber ) );
 		const rvBotManager::botNoise_t &noise = botManager.GetNoise( i );
 		const float						range = noise.range >= 700 ? 512.0f : 256.0f;

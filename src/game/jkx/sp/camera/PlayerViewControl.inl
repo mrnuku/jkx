@@ -114,7 +114,7 @@ void idPlayer::ClearRemoteMouse( ) {
 	privateCameraView = NULL;
 	SetViewAngles( camera->GetReturnAngles( ) );
 	camera->PostEventMS( &EV_Remove, 0 );
-	if ( !camera->spawnArgs.FindKey( "controlledTime" ) || usercmd.upmove > 0 ) {
+	if ( !camera->spawnArgs.FindKey( "controlledTime" ) ) {
 		spawnArgs.SetInt( "remote_mouse_exit_until", gameLocal.time + 500 );
 	}
 }
@@ -130,10 +130,9 @@ void idPlayer::ApplyRemoteMouseInput( ) {
 			  ( ( usercmd.buttons & BUTTON_FORCE ) && !camera->spawnArgs.GetBool( "controlForceHeld" ) &&
 				!idStr::Icmp( jkx::SelectedForcePower( *this ), "mindtrick" ) ) );
 		camera->spawnArgs.SetBool( "controlForceHeld", ( usercmd.buttons & BUTTON_FORCE ) != 0 );
-		if ( recast ||
-			 ( deadline && ( gameLocal.time >= deadline || spawnArgs.GetInt( "force_mindtrick_level" ) < 4 ) ) ||
-			 mouse == NULL || mouse->health <= 0 || health <= 0 || spectating || gameLocal.GetCamera( ) != NULL ||
-			 usercmd.upmove > 0 ) {
+		if ( jkx::ReleaseRemoteSP( gameLocal.time, deadline, recast, usercmd.upmove > 0 ) ||
+			 ( deadline && spawnArgs.GetInt( "force_mindtrick_level" ) < 4 ) || mouse == NULL || mouse->health <= 0 ||
+			 health <= 0 || spectating || gameLocal.GetCamera( ) != NULL ) {
 			ClearRemoteMouse( );
 		} else {
 			camera->UpdateCommand( usercmd );

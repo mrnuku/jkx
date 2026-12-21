@@ -3490,6 +3490,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"source_target3\" \"" );
 				out.Text( runner.actorRemoveTarget );
 			}
+			if ( runner.actorMindTrickFunction[ 0 ] ) {
+				out.Text( "\"\n\"mindtrick_function\" \"" );
+				out.Text( runner.actorMindTrickFunction );
+			}
 			if ( runner.actorAwakeScript[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"awakescript\" \"" );
 				out.Text( runner.actorAwakeScript );
@@ -3644,6 +3648,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( runner.actorRemoveTarget[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"source_target3\" \"" );
 				out.Text( runner.actorRemoveTarget );
+			}
+			if ( runner.actorMindTrickFunction[ 0 ] ) {
+				out.Text( "\"\n\"mindtrick_function\" \"" );
+				out.Text( runner.actorMindTrickFunction );
 			}
 			if ( runner.actorAwakeScript[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"awakescript\" \"" );

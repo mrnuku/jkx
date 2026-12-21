@@ -350,6 +350,7 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 }
 
 jkxMultiplayerPlayer::~jkxMultiplayerPlayer( ) {
+	ClearTeamPowerMP( );
 	ReconcilePickupsMP( true );
 	jkx::ClearForceArc( lightningLight );
 }
@@ -396,6 +397,7 @@ void jkxMultiplayerPlayer::Present( ) {
 	PresentDrainMP( );
 	PresentShock( );
 	idPlayer::Present( );
+	PresentTeamPowerMP( );
 	if ( !gameLocal.isNewFrame || lightningFrame == gameLocal.framenum ) {
 		return;
 	}
@@ -607,7 +609,9 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		speedJump = jkx::speedJumpJK2MP_t( );
 	}
 	predictedBolts.Clear( );
-	teamPowerReady = 0;
+	ClearTeamPowerMP( );
+	teamPowerReady[ 0 ]	   = 0;
+	teamPowerReady[ 1 ]	   = 0;
 	forceButtonNeedRelease = false;
 	if ( shockDeadline ) {
 		shockDeadline = gameLocal.time;
@@ -659,6 +663,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	dangerTime				  = 0;
 	invulnerableTimer		  = 0;
 	wasHidden				  = false;
+	trickFade.time			  = 0;
 	saberLaunchTime			  = -1;
 	pendingTraces.Clear( );
 	replayTime				  = -1;
@@ -1377,6 +1382,10 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 		}
 		return true;
 	}
+	if ( event == EVENT_TEAM_POWER ) {
+		ReceiveTeamPowerMP( msg );
+		return true;
+	}
 	if ( event == EVENT_ENHANCEMENT ) {
 		ReceiveEnhancementMP( msg, time );
 		return true;
@@ -1680,6 +1689,8 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	if ( life != predicted.life ) {
 		// A snapshot can skip the entire death between two living players.
 		ResetWeaponSwitch( );
+		trickFade.time		   = 0;
+		wasHidden			   = false;
 		forceButtonNeedRelease = false;
 		jkxSeveredLimb::Reattach( *this );
 		renderEntity.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
@@ -3216,8 +3227,9 @@ void jkxMultiplayerPlayer::RegenerateForceMP( bool special, int prePower ) {
 	// Both WP_ForcePowersUpdate paths allow regeneration during solo
 	// Drain. Only a paid ray or arc advances its regeneration deadline.
 	const bool blocked = predicted.enhancement.Active( ) || predicted.levitating ||
-						 predicted.trickUntil > gameLocal.time || predicted.seeingUntil || predicted.speedUntil ||
-						 predicted.flight.rank || predicted.gripUntil || predicted.lightningUntil;
+						 jkx::TrickActiveMP( predicted.trickUntil, gameLocal.time ) || predicted.seeingUntil ||
+						 predicted.speedUntil || predicted.flight.rank || predicted.gripUntil ||
+						 predicted.lightningUntil;
 	const int  base	   = gameLocal.serverInfo.GetInt( "g_forceRegenTime", "200" );
 	if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
 		const bool lone =
@@ -3316,6 +3328,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		UpdateSpace( physics );
 	}
 	StopIneligibleForceMP( );
+	UpdateMindTrickEnts( );
 	const int prePower = HasForceBoon( ) ? predicted.forcePower : 0;
 	UpdateEnhancementMP( );
 	if ( GripCrippledJK3MP( ) ) {
@@ -3692,6 +3705,7 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 }
 
 bool jkxMultiplayerPlayer::ClientStale( ) {
+	ClearTeamPowerMP( );
 	ReconcilePickupsMP( true );
 	stepMotion = NULL;
 	// Only the player leaving the snapshot retires its world effects. The
@@ -4260,14 +4274,18 @@ static bool GripTeammateBlocked( const idPlayer &actor, const idPlayer &target )
 	return jkxMultiplayerPlayer::OnSameTeam( actor, target ) && !gameLocal.serverInfo.GetBool( "si_teamDamage" );
 }
 
-idPlayer *jkxMultiplayerPlayer::AimedPlayer( float range, int mask ) {
-	trace_t		 trace;
+void jkxMultiplayerPlayer::TraceForceAim( trace_t &trace, float range, int mask ) {
 	const idVec3 eye = CommandEyePosition( );
 	gameLocal.TracePoint( this, trace, eye, eye + viewAngles.ToForward( ) * range, mask, this );
 	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
 		gameLocal.Printf( "JKX_AIM slot=%d time=%d eye=%s hit=%d end=%s fraction=%.3f\n", entityNumber, gameLocal.time,
 						  eye.ToString( 2 ), trace.c.entityNum, trace.endpos.ToString( 2 ), trace.fraction );
 	}
+}
+
+idPlayer *jkxMultiplayerPlayer::AimedPlayer( float range, int mask ) {
+	trace_t trace;
+	TraceForceAim( trace, range, mask );
 	if ( trace.fraction >= 1 || trace.c.entityNum < 0 || trace.c.entityNum >= MAX_CLIENTS ) {
 		return NULL;
 	}
@@ -4903,10 +4921,12 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 	}
 }
 
+#include "TeamForce.inl"
+
 // Both titles select every eligible teammate before computing the per-player share.
-// The legalized alignment allows only one team power per life.
 void jkxMultiplayerPlayer::ForceTeamPower( bool heal ) {
-	if ( !AdmitGenericCommand( heal ? jkx::teamHealImpulse : jkx::teamForceImpulse ) ) {
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	if ( academy && !AdmitGenericCommand( heal ? jkx::teamHealImpulse : jkx::teamForceImpulse ) ) {
 		return;
 	}
 	if ( gameLocal.isClient || !gameLocal.IsTeamGame( ) || health <= 0 || spectating || noclip ||
@@ -4917,25 +4937,27 @@ void jkxMultiplayerPlayer::ForceTeamPower( bool heal ) {
 		return;
 	}
 	const int rank = ForceRank( heal ? "force_team_heal_level" : "force_team_force_level" );
-	if ( !jkx::CanUseTeamPower( rank, predicted.forcePower, gameLocal.time, teamPowerReady ) ) {
+	int		 &deadline = teamPowerReady[ heal ? 0 : 1 ];
+	if ( !jkx::CanUseTeamPower( rank, predicted.forcePower, gameLocal.time, deadline, academy ) ) {
 		return;
 	}
-	const idVec3									  origin = GetPhysics( )->GetOrigin( );
+	const idVec3									  origin = jkx::OutcastActorOrigin( *this );
 	const int										  radius = jkx::TeamPowerRadius( rank );
 	const pvsHandle_t								  pvs	 = gameLocal.pvs.SetupCurrentPVS( origin );
 	idStaticList<jkxMultiplayerPlayer *, MAX_CLIENTS> recipients;
 	for ( int i = 0; i < gameLocal.numClients; ++i ) {
 		idPlayer *other = gameLocal.GetClientByNum( i );
 		if ( !other || other == this || !other->IsType( jkxMultiplayerPlayer::Type ) || other->team != team ||
-			 other->GetInstance( ) != GetInstance( ) || other->spectating || other->health <= 0 ) {
+			 other->GetInstance( ) != GetInstance( ) || other->spectating ) {
 			continue;
 		}
 		jkxMultiplayerPlayer *target = static_cast<jkxMultiplayerPlayer *>( other );
-		if ( ( heal ? target->health >= target->inventory.maxHealth : target->predicted.forcePower >= 100 ) ||
+		if ( !jkx::TeamPowerRecipient( heal, target->health, target->inventory.maxHealth,
+									   target->predicted.forcePower ) ||
 			 !ForcePowerUsableOn( *target, heal ? jkx::forceLoadout_t::TeamHeal : jkx::forceLoadout_t::TeamForce ) ) {
 			continue;
 		}
-		const idVec3 position = target->GetPhysics( )->GetOrigin( );
+		const idVec3 position = jkx::OutcastActorOrigin( *target );
 		if ( ( position - origin ).LengthSqr( ) <= Square( radius ) && gameLocal.pvs.InCurrentPVS( pvs, position ) ) {
 			recipients.Append( target );
 		}
@@ -4948,12 +4970,14 @@ void jkxMultiplayerPlayer::ForceTeamPower( bool heal ) {
 		return;
 	}
 	predicted.forcePower -= jkx::TeamPowerCost( rank );
-	teamPowerReady = gameLocal.time + 2000;
+	deadline					= jkx::TeamPowerDeadline( academy, gameLocal.time );
+	unsigned int recipientsMask = 0;
 	for ( int i = 0; i < recipients.Num( ); ++i ) {
 		jkxMultiplayerPlayer &target   = *recipients[ i ];
 		int					 &resource = heal ? target.health : target.predicted.forcePower;
 		const int			  before   = resource;
 		resource					   = Min( heal ? target.inventory.maxHealth : 100, before + amount );
+		recipientsMask |= 1u << target.entityNumber;
 		if ( d_predictionLog.GetBool( ) ) {
 			gameLocal.Printf(
 				"JKX_TEAM_POWER slot=%d target=%d heal=%d time=%d energy=%d before=%d after=%d count=%d\n",
@@ -4961,6 +4985,7 @@ void jkxMultiplayerPlayer::ForceTeamPower( bool heal ) {
 				recipients.Num( ) );
 		}
 	}
+	SendTeamPowerMP( heal, recipientsMask );
 }
 
 void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
@@ -5023,7 +5048,8 @@ void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 			ToggleEnhancementMP( jkx::forceLoadout_t::See );
 			break;
 		case 58:
-			if ( predicted.trickUntil > now || CanStartForcePower( jkx::forceLoadout_t::Telepathy ) ) {
+			if ( jkx::TrickActiveMP( predicted.trickUntil, now ) ||
+				 CanStartForcePower( jkx::forceLoadout_t::Telepathy ) ) {
 				ForceTelepathy( ForceRank( "force_mindtrick_level" ) );
 			}
 			return;
@@ -5970,32 +5996,57 @@ void jkxMultiplayerPlayer::StopIneligibleForceMP( ) {
 void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 	const int now = gameLocal.time;
 	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-	if ( IsFlagCarrier( ) || ( academy && SaberBusy( ) ) ) {
+	// ForceTelepathy checks the hand and weapon timers even on manual
+	// cancellation. Merely having a saber in flight is not a weapon timer.
+	const bool replay = gameLocal.isClient && !gameLocal.isNewFrame;
+	if ( IsFlagCarrier( ) || WeaponHandActive( ) || ( !replay && weaponHand.pending ) || WeaponDropping( ) ||
+		 WeaponRaising( ) || buttonHold.Active( predicted.life, now ) ||
+		 ( weapon && weapon->GetNextAttackTime( ) > now ) ) {
 		return;
 	}
-	if ( predicted.trickUntil > now ) {
+	if ( jkx::TrickActiveMP( predicted.trickUntil, now ) ) {
 		if ( now > predicted.trickCancelTime ) {
 			predicted.trickTargets = 0;
 			predicted.trickUntil   = 0;
 		}
 		return;
 	}
-	if ( !jkx::MindTrickDuration( rank ) || predicted.forcePower < 20 || ( !academy && SaberBusy( ) ) ) {
+	if ( !jkx::MindTrickDuration( rank ) || predicted.forcePower < 20 ) {
 		return;
 	}
 	static_assert( MAX_CLIENTS <= 32 );
-	const idVec3	origin = GetPhysics( )->GetOrigin( );
+	int				aimed = -1;
+	jkx::trickAim_t aim	  = jkx::trickAim_t::Players;
+	if ( academy || rank == 1 ) {
+		trace_t trace;
+		TraceForceAim( trace, jkx::mindTrickDistance / 2, MASK_PLAYERSOLID );
+		if ( trace.fraction < 1 && trace.c.entityNum != ENTITYNUM_NONE ) {
+			aimed = trace.c.entityNum;
+			if ( academy && aimed >= MAX_CLIENTS ) {
+				const bool solid =
+					gameLocal.Contents( this, CommandEyePosition( ), NULL, mat3_identity, MASK_PLAYERSOLID, this ) != 0;
+				aim = jkx::TrickAimMP( academy, rank, true, solid, trace.fraction );
+				if ( aim == jkx::trickAim_t::Diversion && gameLocal.isServer ) {
+					const idDecl *effect = declManager->FindType( DECL_EFFECT, "effects/jk2/force_touch", false );
+					if ( effect ) {
+						gameLocal.PlayEffect( effect, trace.endpos, trace.c.normal.ToMat3( ), false, vec3_origin, true,
+											  false, EC_IMPACT );
+					}
+				}
+			}
+		}
+	}
+	const idVec3	origin = jkx::OutcastActorOrigin( *this );
 	const int		radius = academy ? jkx::MindTrickRadiusJK3MP( rank ) : jkx::mindTrickDistance;
 	const idBounds	box	   = idBounds( origin, origin ).Expand( radius );
-	const idPlayer *aimed  = rank == 1 ? AimedPlayer( jkx::mindTrickDistance / 2, MASK_SHOT_BOUNDINGBOX ) : NULL;
 	pvsHandle_t		pvs	  = { };
 	if ( !academy && rank == 3 ) {
 		pvs = gameLocal.pvs.SetupCurrentPVS( origin );
 	}
 	unsigned int targets = 0;
-	for ( int i = 0; i < gameLocal.numClients; ++i ) {
+	for ( int i = 0; aim == jkx::trickAim_t::Players && i < gameLocal.numClients; ++i ) {
 		idPlayer *viewer = gameLocal.GetClientByNum( i );
-		if ( !viewer || viewer == this || viewer->spectating || viewer->health <= 0 ||
+		if ( !viewer || viewer == this || viewer->spectating || ( rank > 1 && viewer->health <= 0 ) ||
 			 viewer->GetInstance( ) != GetInstance( ) || !viewer->IsType( jkxMultiplayerPlayer::Type ) ) {
 			continue;
 		}
@@ -6009,13 +6060,13 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 		if ( academy ) {
 			idAngles delta = ang_zero;
 			if ( rank == 2 && inBox ) {
-				delta = ( viewer->GetPhysics( )->GetOrigin( ) - GetEyePosition( ) ).ToAngles( ) - viewAngles;
+				delta = ( jkx::OutcastActorOrigin( *viewer ) - CommandEyePosition( ) ).ToAngles( ) - viewAngles;
 				delta.Normalize180( );
 			}
-			affected = jkx::MindTrickTargetJK3MP( rank, viewer == aimed, inBox, delta.pitch, delta.yaw );
+			affected = jkx::MindTrickTargetJK3MP( rank, i == aimed, inBox, delta.pitch, delta.yaw );
 		} else {
-			const bool inPVS = rank == 3 && gameLocal.pvs.InCurrentPVS( pvs, viewer->GetPhysics( )->GetOrigin( ) );
-			affected		 = jkx::MindTrickTarget( rank, viewer == aimed, inBox, inPVS );
+			const bool inPVS = rank == 3 && gameLocal.pvs.InCurrentPVS( pvs, jkx::OutcastActorOrigin( *viewer ) );
+			affected		 = jkx::MindTrickTarget( rank, i == aimed, inBox, inPVS );
 		}
 		if ( affected ) {
 			targets |= jkx::MindTrickBit( i );
@@ -6027,16 +6078,26 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 	if ( !academy && rank == 3 ) {
 		gameLocal.pvs.FreeCurrentPVS( pvs );
 	}
-	if ( !targets ) {
+	if ( !targets && aim == jkx::trickAim_t::Players ) {
 		return;
 	}
 	predicted.trickTargets	  = targets;
-	predicted.trickUntil	  = now + jkx::MindTrickDuration( rank );
-	predicted.trickCancelTime = jkx::ForceCancelTimeMP( now, predicted.speedCancelTime, rank == 1 );
+	predicted.trickUntil	  = aim == jkx::trickAim_t::Gesture ? 0 : now + jkx::MindTrickDuration( rank );
+	predicted.trickCancelTime = jkx::ForceCancelTimeMP( now, predicted.speedCancelTime, rank == 1 && targets );
 	predicted.speedCancelTime = predicted.trickCancelTime;
 	predicted.hand			  = jkx::handExtend_t::Push;
 	predicted.handUntil		  = now + 1000;
-	predicted.forcePower -= 20;
+	if ( !targets && !replay ) {
+		// Academy pauses the extra weaponTime during the gesture. Like
+		// PauseWeaponHand, keep the latch outside rewound command state.
+		weaponHand.Hold( now, now + 1000, false );
+	}
+	if ( predicted.trickUntil ) {
+		predicted.forcePower -= 20;
+	}
+	if ( gameLocal.isServer ) {
+		StartSoundShader( declManager->FindSound( "jkx/jk2/force/mindtrick" ), SND_CHANNEL_ANY, 0, true, NULL );
+	}
 	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
 		gameLocal.Printf( "JKX_TRICK slot=%d rank=%d time=%d until=%d mask=%u energy=%d\n", entityNumber, rank, now,
 						  predicted.trickUntil, targets, predicted.forcePower );
@@ -6044,10 +6105,10 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 }
 
 void jkxMultiplayerPlayer::UpdateMindTrickEnts( ) {
-	if ( !predicted.trickTargets ) {
+	if ( !predicted.trickUntil ) {
 		return;
 	}
-	if ( predicted.trickUntil <= gameLocal.time || IsFlagCarrier( ) ) {
+	if ( !predicted.trickTargets || predicted.trickUntil < gameLocal.time || IsFlagCarrier( ) ) {
 		predicted.trickUntil   = 0;
 		predicted.trickTargets = 0;
 		return;
@@ -6060,7 +6121,7 @@ void jkxMultiplayerPlayer::UpdateMindTrickEnts( ) {
 	const bool	reveal	   = lastDanger > 0 && gameLocal.time - lastDanger < 4 * gameLocal.msec;
 	pvsHandle_t pvs		   = { };
 	if ( reveal ) {
-		pvs = gameLocal.pvs.SetupCurrentPVS( GetPhysics( )->GetOrigin( ) );
+		pvs = gameLocal.pvs.SetupCurrentPVS( jkx::OutcastActorOrigin( *this ) );
 	}
 	for ( int i = 0; i < MAX_CLIENTS; ++i ) {
 		const unsigned int bit = jkx::MindTrickBit( i );
@@ -6079,11 +6140,11 @@ void jkxMultiplayerPlayer::UpdateMindTrickEnts( ) {
 			}
 		}
 		bool visible = false;
-		if ( !stop && reveal && gameLocal.pvs.InCurrentPVS( pvs, viewer->GetPhysics( )->GetOrigin( ) ) ) {
+		if ( !stop && reveal && gameLocal.pvs.InCurrentPVS( pvs, jkx::OutcastActorOrigin( *viewer ) ) ) {
 			trace_t sight;
-			gameLocal.TracePoint( this, sight, viewer->GetPhysics( )->GetOrigin( ), GetPhysics( )->GetOrigin( ),
-								  MASK_OPAQUE, viewer );
-			visible = sight.fraction == 1 || sight.c.entityNum == entityNumber;
+			gameLocal.TracePoint( this, sight, jkx::OutcastActorOrigin( *viewer ), jkx::OutcastActorOrigin( *this ),
+								  MASK_SOLID, viewer );
+			visible = sight.fraction == 1;
 		}
 		if ( stop || jkx::RevealMindTrickMP( reveal, visible,
 											 viewer->IsType( jkxMultiplayerPlayer::Type ) &&
@@ -6294,7 +6355,6 @@ bool jkxMultiplayerPlayer::PauseWeaponHand( jkx::weaponSwitch_t &change ) {
 void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 	bool	  charge = false;
 	const int now = gameLocal.time;
-	UpdateMindTrickEnts( );
 	int buttons = cmd.buttons;
 	const jk2ForceBinding_t *selected = NULL;
 	if ( buttons & BUTTON_FORCE ) {
@@ -6488,21 +6548,39 @@ void jkxMultiplayerPlayer::UpdateMindTrickVisibility( renderEntity_t *weaponRend
 	if ( viewer && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		PresentCloakJK3MP( *viewer, weaponRender, headRender );
 	}
-	if ( !viewer || viewer == this ) {
+	const int viewerId = viewer ? gameLocal.GetSpawnId( viewer ) : -1;
+	if ( viewerId != trickViewer ) {
+		trickFade.time = 0;
+		trickViewer	   = viewerId;
+	}
+	if ( ( !viewer || viewer == this ) && !wasHidden && trickFade.alpha == 255 ) {
 		return;
 	}
-	const bool hidden = health > 0 && !spectating && predicted.trickUntil > gameLocal.time &&
-						( predicted.trickTargets & jkx::MindTrickBit( viewer->entityNumber ) ) != 0;
+	const bool tricked = viewer && viewer != this && health > 0 && !spectating &&
+						 jkx::TrickActiveMP( predicted.trickUntil, gameLocal.time ) &&
+						 ( predicted.trickTargets & jkx::MindTrickBit( viewer->entityNumber ) ) != 0;
+	const bool fading  = trickFade.alpha < 255;
+	const bool hidden  = trickFade.Update( gameLocal.time, tricked );
 	if ( hidden != wasHidden ) {
 		wasHidden = hidden;
 		if ( d_predictionLog.GetBool( ) ) {
 			gameLocal.Printf( "JKX_TRICK_VIEW slot=%d viewer=%d hidden=%d time=%d\n", entityNumber,
-							  viewer->entityNumber, int( hidden ), gameLocal.time );
+							  viewer ? viewer->entityNumber : -1, int( hidden ), gameLocal.time );
 		}
 	}
 	const int  suppress					 = hidden ? viewer->entityNumber + 1 : entityNumber + 1;
-	renderEntity.suppressSurfaceInViewID = suppress;
-	if ( weaponRender ) {
-		weaponRender->suppressSurfaceInViewID = suppress;
+	renderEntity_t *parts[]					  = { &renderEntity, headRender, weaponRender };
+	for ( renderEntity_t *part : parts ) {
+		if ( !part ) {
+			continue;
+		}
+		part->suppressSurfaceInViewID = suppress;
+		if ( ( fading || trickFade.alpha < 255 ) &&
+			 ( part != &renderEntity || !disintegratedLife || disintegratedLife != predicted.life ) ) {
+			// CG_Player clamps the final visible frame to one before
+			// skipping the body. The separate thrown hilt stays visible.
+			part->shaderParms[ SHADERPARM_ALPHA ] =
+				part == weaponRender && predicted.flight.rank ? 1.0f : Max( 1, trickFade.alpha ) / 255.0f;
+		}
 	}
 }

@@ -25,7 +25,7 @@ The M identifiers correspond to the [saber decision rows](jkx-saber-source-inven
 | <a id="m078"></a>M078 | [`NPC_ShadowTrooper_Precache`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L105) | [`ExportJK2Duelist`](../../src/tools/q3converter/Q3Convert.cpp "ExportJK2Duelist"), [`jkxJedi::SetCloaked`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::SetCloaked") | Assets are prepared during conversion. Runtime visibility is actor state. |
 | <a id="m079"></a>M079 | [`Jedi_PlayBlockedPushSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L137) | [`jkxJedi::PlayThrowResistance`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::PlayThrowResistance") | Push resistance chooses a reaction and plays its associated sound. |
 | <a id="m080"></a>M080 | [`Jedi_PlayDeflectSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L150) | [`jkxJedi::PlayDeflectSound`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::PlayDeflectSound") | The actor owns deflection speech and its debounce. |
-| <a id="m081"></a>M081 | [`NPC_Jedi_PlayConfusionSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L163) | [`jkxJedi::ResistMindTrick`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ResistMindTrick") | Mind-trick resistance includes actor-specific feedback. |
+| <a id="m081"></a>M081 | [`NPC_Jedi_PlayConfusionSound`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L163) | [`jkxNPC::ResistMindTrick`](../../src/game/jkx/ai/NPC.cpp "jkxNPC::ResistMindTrick") | Mind-trick resistance includes actor-specific feedback. |
 | <a id="m082"></a>M082 | [`Jedi_Cloak`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L182), [`Jedi_Decloak`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L197) | [`jkxJedi::SetCloaked`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::SetCloaked") | Cloak and decloak share one state-changing method. |
 | <a id="m083"></a>M083 | [`Jedi_CheckCloak`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L211) | [`jkxJedi::CheckCloak`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::CheckCloak") | Eligibility and changing visibility have separate owners. |
 | <a id="m084"></a>M084 | [`Jedi_Aggression`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L234) | [`jkxJedi::Aggression`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::Aggression") | Adjust mutable aggression within the actor’s allowed range. |
@@ -349,7 +349,7 @@ Definitions in the retail decision unit, JKX actor implementation and inline tac
 - [`UpdateBlade`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::UpdateBlade")
 - [`PlayDeflectSound`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::PlayDeflectSound")
 - [`PlayLockPushedVoice`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::PlayLockPushedVoice")
-- [`ResistMindTrick`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ResistMindTrick")
+- [`ResistMindTrick`](../../src/game/jkx/ai/NPC.cpp "jkxNPC::ResistMindTrick")
 - [`PursuitSpeech`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::PursuitSpeech")
 - [`BattleTaunt`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::BattleTaunt")
 - [`PlayBladeSwitchSound`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::PlayBladeSwitchSound")
@@ -1337,3 +1337,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### F6 Jedi Rage
 
 Academy AI_Jedi.cpp at 704, 718, 1647 and 1959 separates intent, active Rage and discontinuation. Combat distance and Force selection can change aggression even if the power cannot start. Timed exit and enemy loss use the existing actor deadlines. See [F6](jkx-force-source-inventory.md#f6-enhancements).
+
+### F7 resistance response
+
+The NPC owns the response so an armed Academy Reborn without a saber can use it too. Academy includes Alora in the named confusion group. Ordinary Outcast opponents retain OpenJK taunt and gloat selection instead of requesting the original absent confusion clips. This supersedes the earlier Alora finding. Test a busy voice channel and an immune target separately.

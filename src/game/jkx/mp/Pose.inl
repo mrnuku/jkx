@@ -17,7 +17,7 @@ jkxMultiplayerPlayer *jkxMultiplayerPlayer::FindLookTargetJK3( ) {
 			continue;
 		}
 		jkxMultiplayerPlayer *candidate = static_cast<jkxMultiplayerPlayer *>( other );
-		if ( candidate->predicted.trickUntil > gameLocal.time &&
+		if ( jkx::TrickActiveMP( candidate->predicted.trickUntil, gameLocal.time ) &&
 			 ( candidate->predicted.trickTargets & jkx::MindTrickBit( entityNumber ) ) ) {
 			continue;
 		}

@@ -124,6 +124,8 @@ void idPlayer::UseGivenForceSP( int number ) {
 	}
 }
 
+#include "../sp/force/Telepathy.h"
+
 void idPlayer::TriggerJK2ForceBinding( int selected ) {
 	if ( selected >= firstAcademyBinding ) {
 		if ( CanUseJK2Force( this ) ) {
@@ -133,7 +135,8 @@ void idPlayer::TriggerJK2ForceBinding( int selected ) {
 	}
 	const jk2ForceBinding_t &binding = JK2_FORCE_BINDINGS[ selected ];
 	if ( binding.impulse == JK2_MIND_TRICK_IMPULSE && privateCameraView &&
-		 privateCameraView->spawnArgs.FindKey( "controlledTime" ) ) {
+		 privateCameraView->spawnArgs.GetInt( "controlledTime" ) > gameLocal.time &&
+		 spawnArgs.GetInt( "force_mindtrick_level" ) > 3 ) {
 		ClearRemoteMouse( );
 		return;
 	}
@@ -485,6 +488,29 @@ static bool PilotAnyVehiclesRegistered( ) {
 	return false;
 }
 
+static bool TelepathyTargetSP( idEntity &target, bool academy ) {
+	if ( !target.IsType( jkxNPC::Type ) ) {
+		return target.IsType( idAI::Type ) && target.spawnArgs.GetBool( "mind_trickable" ) &&
+			   ( !academy || target.health > 0 );
+	}
+	// The telepathy list differs from Grip. In particular Sentry is not excluded.
+	const char *machines[] = { "galakmech", "atst",	 "probe", "gonk",	"r2d2",	  "r5d2",
+							   "mark1",		"mark2", "mouse", "seeker", "remote", "protocol" };
+	for ( const char *name : machines ) {
+		if ( jkx::ForceClass( target, name ) ) {
+			return false;
+		}
+	}
+	const bool machine = target.IsType( jkxGroundDroid::Type ) || target.IsType( jkxImperialProbe::Type ) ||
+						 target.IsType( jkxGalakMech::Type );
+	const bool mutant =
+		jkx::ForceClass( target, "rancor" ) &&
+		( target.spawnArgs.GetInt( "source_spawnflags", target.spawnArgs.GetString( "spawnflags" ) ) & 1 );
+	const bool excluded = mutant || jkx::ForceClass( target, "assassin_droid" ) ||
+						  jkx::ForceClass( target, "saber_droid" ) || jkx::ForceClass( target, "bobafett" );
+	return jkx::MindTrickActorSP( academy, target.health, machine, excluded );
+}
+
 void idPlayer::ForceTelepathy( ) {
 	const int powerLevel = idMath::ClampInt( 0, 4, spawnArgs.GetInt( "force_mindtrick_level" ) );
 	const int energy	 = GetForcePower( spawnArgs );
@@ -493,9 +519,20 @@ void idPlayer::ForceTelepathy( ) {
 		 spawnArgs.GetInt( "force_grip_target" ) != 0 ) {
 		return;
 	}
+	int weaponUntil = Max( spawnArgs.GetInt( "force_weapon_until" ), weapon ? weapon->GetNextAttackTime( ) : 0 );
+	if ( WeaponDropping( ) || WeaponRaising( ) ) {
+		weaponUntil = Max( weaponUntil, weaponSwitch.deadline );
+	}
+	if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+		weaponUntil = Max( weaponUntil, static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).EndTime( ) );
+	}
+	if ( weaponUntil - gameLocal.time >= 800 || jkxSaberMoveController::IsPaired( this ) ) {
+		return;
+	}
 	const idVec3 eye = GetEyePosition( );
 	trace_t		 trace;
-	gameLocal.TracePoint( this, trace, eye, eye + viewAngles.ToForward( ) * 2048.0f, MASK_SHOT_BOUNDINGBOX, this );
+	const int	 mask = MASK_OPAQUE | CONTENTS_SLIME | CONTENTS_LAVA | CONTENTS_BODY;
+	gameLocal.TracePoint( this, trace, eye, eye + viewAngles.ToForward( ) * 2048.0f, mask, this );
 	const bool debug = !idStr::Cmp( ai_debugActions.GetString( ), "*" );
 	if ( trace.fraction >= 1.0f ) {
 		if ( debug ) {
@@ -504,10 +541,8 @@ void idPlayer::ForceTelepathy( ) {
 		return;
 	}
 	idEntity *target = gameLocal.GetTraceEntity( trace );
-	if ( !target || jkx::ActiveRank( *target, jkx::campaignPower_t::Sight ) ||
-		 target->spawnArgs.GetBool( "force_immune" ) || trace.fraction <= 0.0f ||
-		 jkxSaberMoveController::IsPaired( this ) ||
-		 spawnArgs.GetInt( "force_weapon_until" ) - gameLocal.time >= 800 ) {
+	if ( !target || trace.fraction <= 0.0f || target->spawnArgs.GetBool( "force_immune" ) ||
+		 target->spawnArgs.GetBool( "no_force" ) ) {
 		return;
 	}
 	idVec3		touchPoint	   = trace.endpos;
@@ -515,10 +550,8 @@ void idPlayer::ForceTelepathy( ) {
 	bool		playTouch	   = false;
 	int			cost		   = JK2_MIND_TRICK_COST;
 	const char *gesture		   = "BOTH_MINDTRICK1";
-	const bool	organic		   = target->IsType( jkxNPC::Type ) && !target->IsType( jkxGroundDroid::Type ) &&
-								 !target->IsType( jkxImperialProbe::Type ) && !target->IsType( jkxGalakMech::Type );
-	const bool academy	= jkx::AcademyForce( *this );
-	const int  duration = academy ? ( powerLevel == 1 ? 10000 : powerLevel == 2 ? 15000 : 30000 ) : 5000 * powerLevel;
+	const bool	academy		   = jkx::AcademyForce( *this );
+	const int	duration	   = jkx::MindTrickDurationSP( academy, powerLevel );
 	if ( academy && powerLevel <= 3 && target->IsType( jkxMount::Type ) && target->health > 0 &&
 		 !target->spawnArgs.GetBool( "no_mind_trick" ) &&
 		 !idStr::Icmp( target->spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
@@ -526,42 +559,53 @@ void idPlayer::ForceTelepathy( ) {
 		target->spawnArgs.SetInt( "mind_trick_owner", gameLocal.GetSpawnId( this ) );
 		spawnArgs.SetInt( "mind_trick_target", gameLocal.GetSpawnId( target ) );
 		playTouch = true;
-	} else if ( organic || ( target->IsType( idAI::Type ) && !target->IsType( jkxNPC::Type ) &&
-							 target->spawnArgs.GetBool( "mind_trickable" ) ) ) {
+	} else if ( TelepathyTargetSP( *target, academy ) ) {
 		idAI *actor = static_cast<idAI *>( target );
-		if ( actor->health <= 0 || actor->IsHidden( ) ) {
+		jkxNPC *npc	  = actor->IsType( jkxNPC::Type ) ? static_cast<jkxNPC *>( actor ) : NULL;
+		if ( actor->IsHidden( ) ) {
 			return;
 		}
-		if ( actor->team == team ) {
-			cost = actor->spawnArgs.GetBool( "no_response" ) ? 0 : 1;
-			if ( cost && actor->IsType( jkxNPC::Type ) ) {
-				static_cast<jkxNPC *>( actor )->RespondToMindTrick( *this );
-			}
-		} else if ( actor->spawnArgs.GetBool( "no_mind_trick" ) ) {
-			// Protected actors still consume the cast.
-		} else if ( powerLevel == 4 && actor->IsType( jkxNPC::Type ) ) {
-			if ( !BeginRemoteView( actor, 30000 ) ) {
-				return;
-			}
-		} else if ( actor->IsType( jkxJedi::Type ) && jkxWeaponFire::Equipped( *actor ) == jkx::weapon_t::WP_SABER ) {
-			static_cast<jkxJedi *>( actor )->ResistMindTrick( );
-		} else if ( powerLevel == 3 && actor->IsType( jkxNPC::Type ) &&
-					( !academy || ( jkxWeaponFire::Equipped( *actor ) != jkx::weapon_t::WP_NONE &&
-									idStr::Icmp( actor->spawnArgs.GetString( "npc_class" ), "tusken" ) &&
-									idStr::Icmp( actor->spawnArgs.GetString( "npc_class" ), "noghri" ) &&
-									!PilotAnyVehiclesRegistered( ) ) ) ) {
-			cost = 50;
-			if ( energy < cost ) {
-				return;
-			}
-			if ( jkxWeaponFire::Equipped( *actor ) != jkx::weapon_t::WP_NONE ) {
-				static_cast<jkxNPC *>( actor )->Charm( *this, duration );
+		if ( npc && npc->ActivateMindTrick( ) ) {
+			// BSET_MINDTRICK takes precedence even for allies and immune actors.
+		} else if ( actor->team == team ) {
+			cost = actor->health <= 0 || actor->spawnArgs.GetBool( "no_response" ) ? 0 : 1;
+			if ( cost && npc ) {
+				npc->RespondToMindTrick( *this );
 			}
 		} else {
-			actor->spawnArgs.SetInt( "mind_trick_owner", gameLocal.GetSpawnId( this ) );
-			actor->spawnArgs.SetInt( "mind_trick_until", gameLocal.time + duration );
-			spawnArgs.SetInt( "mind_trick_target", gameLocal.GetSpawnId( actor ) );
-			actor->ClearEnemy( );
+			const jkx::weapon_t held	= jkxWeaponFire::Equipped( *actor );
+			const bool			armed	= held != jkx::weapon_t::WP_NONE;
+			const bool			noCharm = jkx::ForceClass( *actor, "tusken" ) || jkx::ForceClass( *actor, "noghri" );
+			const bool vehicles = academy && powerLevel == 3 && armed && !noCharm && PilotAnyVehiclesRegistered( );
+			const jkx::trickEnemy_t action = jkx::MindTrickEnemySP(
+				academy, powerLevel, actor->spawnArgs.GetBool( "no_mind_trick" ), held == jkx::weapon_t::WP_SABER,
+				jkx::ForceClass( *actor, "reborn" ), armed, noCharm, vehicles );
+			if ( action == jkx::trickEnemy_t::Control && npc ) {
+				if ( !BeginRemoteView( npc, duration ) ) {
+					return;
+				}
+			} else if ( action == jkx::trickEnemy_t::Resist ) {
+				if ( npc ) {
+					npc->ResistMindTrick( );
+				}
+			} else if ( action == jkx::trickEnemy_t::Charm && npc ) {
+				cost = 50;
+				if ( energy < cost ) {
+					return;
+				}
+				if ( armed ) {
+					npc->Charm( *this, duration );
+				}
+			} else if ( action != jkx::trickEnemy_t::Blocked ) {
+				actor->spawnArgs.SetInt( "mind_trick_owner", gameLocal.GetSpawnId( this ) );
+				actor->spawnArgs.SetInt( "mind_trick_until", gameLocal.time + duration );
+				spawnArgs.SetInt( "mind_trick_target", gameLocal.GetSpawnId( actor ) );
+				if ( npc ) {
+					npc->Confuse( *this );
+				} else {
+					actor->ClearEnemy( );
+				}
+			}
 		}
 		touchDirection = actor->viewAxis[ 0 ];
 		jk2::ActorSightPose( *actor, touchPoint, &touchDirection, false );
@@ -585,7 +629,10 @@ void idPlayer::ForceTelepathy( ) {
 		jkxCampaign::RecordPower( *this, "mindtrick" );
 		SpendForcePower( spawnArgs, energy - cost );
 	}
-	StartJK2ForceGesture( *this, gesture, 1000 );
+	const float scale = jkx::SpeedActive( gameLocal.time, spawnArgs.GetInt( "force_speed_until" ) )
+							? jkx::PlayerForceTimeScale( *this )
+							: 1.0f;
+	StartJK2ForceGesture( *this, gesture, jkx::GripWeaponTimeSP( scale ) );
 	if ( playTouch ) {
 		rvClientEffect *effect =
 			gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, "effects/jk2/force_touch", false ), touchPoint,
