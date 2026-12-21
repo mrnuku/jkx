@@ -2731,4 +2731,7 @@
 	"#str_234250"	"Paylaşılan"
 	"#str_234251"	"VR grafik, ses aygıtı, konfor ve kontrolcü tuşlarını openQ4_vr.cfg dosyasında ayrı tutar."
 	"#str_234252"	"VR profil durumunu görün, masaüstü ayarlarını kopyalayın veya openQ4_vr.cfg dosyasını sıfırlayın."
+	"#str_234253"	"GPU Bütçesi"
+	"#str_234254"	"Oyun;Dengeli;Maksimum"
+	"#str_234255"	"Doku iyileştirmede GPU kullanımını sınırlar. Oyun kare hızına öncelik verir. Maksimum dokuları daha hızlı işler."
 }

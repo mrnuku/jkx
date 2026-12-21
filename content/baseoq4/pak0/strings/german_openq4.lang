@@ -2731,4 +2731,7 @@
 	"#str_234250"	"Geteilt"
 	"#str_234251"	"Trennt VR-Grafik, Audiogerät, Komfort und Controller-Belegungen in openQ4_vr.cfg."
 	"#str_234252"	"VR-Profilstatus prüfen, Desktop-Einstellungen kopieren oder openQ4_vr.cfg zurücksetzen."
+	"#str_234253"	"GPU-Budget"
+	"#str_234254"	"Spiel;Ausgewogen;Maximum"
+	"#str_234255"	"Begrenzt die GPU-Nutzung für Texturverbesserungen. Spiel bevorzugt die Bildrate. Maximum beschleunigt die Texturverarbeitung."
 }

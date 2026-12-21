@@ -2731,4 +2731,7 @@
 	"#str_234250"	"Shared"
 	"#str_234251"	"Keeps VR graphics, audio device, comfort settings and controller binds separate in openQ4_vr.cfg."
 	"#str_234252"	"Inspect active VR profile status, copy desktop settings into VR, or reset openQ4_vr.cfg to safe defaults."
+	"#str_234253"	"GPU Budget"
+	"#str_234254"	"Gameplay;Balanced;Maximum"
+	"#str_234255"	"Limits GPU use for texture enhancement. Gameplay favors frame rate. Maximum processes textures faster."
 }

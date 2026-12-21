@@ -2731,4 +2731,7 @@
 	"#str_234250"	"Compartido"
 	"#str_234251"	"Separa gráficos, audio, comodidad y controles de VR en openQ4_vr.cfg."
 	"#str_234252"	"Consulta el perfil VR, copia ajustes de escritorio o restablece openQ4_vr.cfg."
+	"#str_234253"	"Uso de GPU"
+	"#str_234254"	"Juego;Equilibrado;Máximo"
+	"#str_234255"	"Limita el uso de la GPU para mejorar texturas. Juego da prioridad a la fluidez. Máximo acelera el procesamiento de texturas."
 }

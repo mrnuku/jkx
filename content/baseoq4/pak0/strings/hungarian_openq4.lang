@@ -2731,4 +2731,7 @@
 	"#str_234250"	"Megosztott"
 	"#str_234251"	"Külön openQ4_vr.cfg fájlban tartja a VR-grafikát, hangot, kényelmet és gombokat."
 	"#str_234252"	"VR-profil állapota, asztali beállítások másolása vagy openQ4_vr.cfg alaphelyzetbe állítása."
+	"#str_234253"	"GPU-keret"
+	"#str_234254"	"Játék;Kiegyensúlyozott;Maximum"
+	"#str_234255"	"Korlátozza a textúrajavítás GPU-használatát. A Játék a képkockasebességet részesíti előnyben. A Maximum gyorsítja a textúrák feldolgozását."
 }

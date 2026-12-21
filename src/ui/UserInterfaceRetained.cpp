@@ -479,6 +479,7 @@ const PlayerSetting* FindPlayerSetting(const std::string& cvar) {
 		{"r_rendererSSGI",{1}},{"r_rayTracing",{0,0,2,true,{},{0,1,2}}},{"r_rendererDynamicResolution",{1}},
 		{"r_dynamicResolutionMinScale",{0,50,85,true,{},{50,60,70,75,85}}},
 		{"r_gpuSkinning",{1}},{"r_md5Subdivision",{0,0,2,true,{},{0,1,2}}},
+		{ "jkx_enhancementBudget", { 0, 0, 2, true, { }, { 0, 1, 2 } } },
 		{"g_crosshairCustom",{2,0,0,false,{"0","1"}}},
 		{"g_crosshairSize",{0,16,48,true,{},{16,24,32,40,48}}},
 		{"g_crosshairColor",{2,0,0,false,{"1 1 1 1","1 0 0 1","1 0.5 0 1","1 1 0 1","0 1 0 1","0 1 1 1","0 0 1 1","1 0 0.5 1"}}},

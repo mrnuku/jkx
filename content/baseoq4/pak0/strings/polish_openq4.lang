@@ -2795,4 +2795,7 @@
 	"#str_234250"	"Wspólny"
 	"#str_234251"	"Oddziela grafikę, audio, komfort i klawisze VR w pliku openQ4_vr.cfg."
 	"#str_234252"	"Sprawdź stan profilu VR, skopiuj ustawienia z pulpitu lub zresetuj openQ4_vr.cfg."
+	"#str_234253"	"Użycie GPU"
+	"#str_234254"	"Gra;Zrównoważone;Maksymalne"
+	"#str_234255"	"Ogranicza użycie GPU do poprawy tekstur. Gra daje priorytet płynności. Maksymalne przyspiesza przetwarzanie tekstur."
 }

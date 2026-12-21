@@ -2731,4 +2731,7 @@
 	"#str_234250"	"Compartilhado"
 	"#str_234251"	"Mantém gráficos, áudio, conforto e botões de RV separados em openQ4_vr.cfg."
 	"#str_234252"	"Veja o status do perfil RV, copie ajustes do desktop ou redefina openQ4_vr.cfg."
+	"#str_234253"	"Uso da GPU"
+	"#str_234254"	"Jogo;Equilibrado;Máximo"
+	"#str_234255"	"Limita o uso da GPU para melhorar texturas. Jogo prioriza a taxa de quadros. Máximo processa texturas mais rápido."
 }
