@@ -340,7 +340,8 @@ public:
 
 	void SentryRemoved( idEntity *sentry );
 	void SendSentryExplosion( idEntity *sentry );
-	int WeaponReserve( int slot );
+	bool CanSelectArenaWeapon( int slot ) const;
+	int WeaponReserve( int slot ) const;
 	static int ArenaItemSlot( const idStr &item );
 
 	const jkx::predictionState_t &BotState( ) const {

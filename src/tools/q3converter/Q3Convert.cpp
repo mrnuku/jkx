@@ -12734,6 +12734,12 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 										{ "weapon_disruptor", "disruptor_world_model", 5 },
 										{ "weapon_demp2", "demp2_world_model", 5 },
 										{ "weapon_rocket_launcher", "rocket_world_model", 5 },
+										// Both MP CG_RegisterItemVisuals paths use world_model[1] for
+										// these weapons. Keep their weapon identities even though they
+										// share the ammo meshes and adjustRespawnTime's ammo interval.
+										{ "weapon_thermal", "models/weapons2/thermal/thermal_pu.md3", 40 },
+										{ "weapon_trip_mine", "models/weapons2/laser_trap/laser_trap_pu.md3", 40 },
+										{ "weapon_det_pack", "models/weapons2/detpack/det_pack_pu.md3", 40 },
 										{ "ammo_rockets", "models/items/rockets.md3", 40 },
 										{ "ammo_thermal", "models/weapons2/thermal/thermal_pu.md3", 40 },
 										{ "ammo_tripmine", "models/weapons2/laser_trap/laser_trap_pu.md3", 40 },

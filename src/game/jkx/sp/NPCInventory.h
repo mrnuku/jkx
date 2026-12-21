@@ -22,6 +22,9 @@ constexpr npcAmmo_t NPCAmmo( weapon_t weapon ) {
 		case weapon_t::WP_BOWCASTER:
 		case weapon_t::WP_DISRUPTOR:
 		case weapon_t::WP_DEMP2:
+		// Both campaigns assign melee to the power cell pool. NPC_SetWeapons
+		// seeds that reserve even though a punch costs no ammunition.
+		case weapon_t::WP_MELEE:
 		case weapon_t::WP_TUSKEN_RIFLE:
 		case weapon_t::WP_TUSKEN_STAFF:
 		case weapon_t::WP_NOGHRI_STICK:

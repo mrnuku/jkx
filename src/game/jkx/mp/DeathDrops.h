@@ -80,9 +80,4 @@ constexpr int DeathPowerupSeconds( int until, int now, bool teamDeathmatch ) {
 	return seconds > 0 ? seconds : 1;
 }
 
-// Academy rejects another explosive weapon at the corresponding ammo cap.
-// Ordinary dropped guns can still be scavenged at full reserve in both games.
-constexpr bool CanGrabDroppedWeapon( bool academy, int slot, int reserve, int maximum ) {
-	return !academy || slot < 9 || slot > 11 || reserve < maximum;
-}
 } // namespace jkx

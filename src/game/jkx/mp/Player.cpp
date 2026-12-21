@@ -4762,9 +4762,21 @@ void jkxMultiplayerPlayer::ForceThrow( int rank, bool pull ) {
 	jkx::ForceDoor( *this, origin, CommandEyePosition( ), viewAngles.ToForward( ), 1024.0f, 0.6f, pull, rank );
 }
 
+bool jkxMultiplayerPlayer::CanSelectArenaWeapon( int slot ) const {
+	const bool			academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const jkx::weapon_t type	= jkx::ArenaWeapon( slot, academy );
+	if ( type == jkx::weapon_t::WP_NONE || !( inventory.weapons & ( 1 << slot ) ) || spectating || OperatingGun( ) ) {
+		return false;
+	}
+	// CG_WeaponSelectable accepts either fire mode. The shared blaster
+	// supply pays for Outcast's pistol, while Academy's pistol is free.
+	const int ammo = slot == 2 || slot == 12 ? 0 : WeaponReserve( slot == 0 ? 1 : slot );
+	return jkx::WeaponSelectable( type, ammo, HasDetPackPlanted( ), academy );
+}
+
 // Only Q4 blaster and rocket ammo live in the SDK inventory. The other
 // reserves use the same keys as HoldCharge and the JKX snapshot extension.
-int jkxMultiplayerPlayer::WeaponReserve( int slot ) {
+int jkxMultiplayerPlayer::WeaponReserve( int slot ) const {
 	if ( slot == 1 || slot == 8 ) {
 		return inventory.ammo[ inventory.AmmoIndexForWeaponClass( spawnArgs.GetString( va( "def_weapon%d", slot ) ) ) ];
 	}
@@ -4871,13 +4883,13 @@ int jkxMultiplayerPlayer::ArenaItemSlot( const idStr &item ) {
 	if ( item == "weapon_rocket_launcher" || item == "ammo_rockets" ) {
 		return 8;
 	}
-	if ( item == "ammo_thermal" ) {
+	if ( item == "ammo_thermal" || item == "weapon_thermal" ) {
 		return 9;
 	}
-	if ( item == "ammo_tripmine" ) {
+	if ( item == "ammo_tripmine" || item == "weapon_trip_mine" ) {
 		return 10;
 	}
-	if ( item == "ammo_detpack" ) {
+	if ( item == "ammo_detpack" || item == "weapon_det_pack" ) {
 		return 11;
 	}
 	if ( item == "weapon_disruptor" ) {
@@ -4959,7 +4971,9 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 		const int  maximum	= slot == 1 ? inventory.MaxAmmoForAmmoClass( this, "ammo_blaster" )
 										: jkx::ArenaAmmoLimit( slot, ArsenalPickupPolicy( slot )->maximum );
 		const int current = WeaponReserve( slot );
-		if ( isWeapon ? ( inventory.weapons & ( 1 << slot ) ) != 0 : current >= maximum ) {
+		const bool owned	= ( inventory.weapons & ( 1 << slot ) ) != 0;
+		if ( isWeapon ? !jkx::CanGrabArenaWeapon( GetGameTitle( ) == jkx::GAME_JK3, slot, owned, current, maximum )
+					  : current >= maximum ) {
 			return false;
 		}
 		int quantity = count ? count : jkx::ArenaPickupQuantity( slot );

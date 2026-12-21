@@ -15,7 +15,19 @@ constexpr int ArenaWeaponTag( int slot, bool academy ) {
 }
 
 constexpr bool ArenaWeaponDisabled( int disabled, int slot, bool academy ) {
-	return ( slot == 1 || ( slot >= 3 && slot <= 8 ) ) && ( disabled & ( 1 << ArenaWeaponTag( slot, academy ) ) );
+	return ( slot == 1 || ( slot >= 3 && slot <= 11 ) ) && ( disabled & ( 1 << ArenaWeaponTag( slot, academy ) ) );
+}
+
+// Academy tests the base ammoData maximum even for a double-ammo class.
+// Ordinary dropped guns can still be scavenged at full reserve in both games.
+constexpr bool CanGrabDroppedWeapon( bool academy, int slot, int reserve, int maximum ) {
+	return !academy || slot < 9 || slot > 11 || reserve < maximum;
+}
+
+// BG_CanItemBeGrabbed exempts all three explosive weapons from weapon stay.
+// Their ammo gate is the same for placed and dropped weapons.
+constexpr bool CanGrabArenaWeapon( bool academy, int slot, bool owned, int reserve, int maximum ) {
+	return ( !owned || ( slot >= 9 && slot <= 11 ) ) && CanGrabDroppedWeapon( academy, slot, reserve, maximum );
 }
 
 // Both MP ammoData tables cap blaster cells, power cells and metal bolts at 300.

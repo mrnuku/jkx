@@ -1969,6 +1969,15 @@ static_assert( !jkx::WeaponSelectable( jkx::weapon_t::WP_DET_PACK, 0, false, tru
 static_assert( jkx::WeaponSelectable( jkx::weapon_t::WP_DET_PACK, 0, true, true ) );
 static_assert( jkx::ShotCost( jkx::weapon_t::WP_ROCKET_LAUNCHER, true ) == 2 );
 static_assert( jkx::WeaponSelectable( jkx::weapon_t::WP_ROCKET_LAUNCHER, 1, false ) );
+static_assert( jkx::ArenaWeapon( 0, true ) == jkx::weapon_t::WP_BRYAR_PISTOL );
+static_assert( jkx::ArenaWeapon( 12, false ) == jkx::weapon_t::WP_STUN_BATON );
+static_assert( jkx::ArenaWeapon( 12, true ) == jkx::weapon_t::WP_MELEE );
+static_assert( !jkx::WeaponSelectable( jkx::ArenaWeapon( -1, false ), -1, false ) );
+static_assert( !jkx::WeaponSelectable( jkx::ArenaWeapon( 13, true ), 10, true, true ) );
+static_assert( jkx::FireRule( jkx::weapon_t::WP_DET_PACK, false, true, true ).fireTime == 1600 );
+static_assert( jkx::FireRule( jkx::weapon_t::WP_DET_PACK, true, true, true ).fireTime == 400 );
+static_assert( jkx::FireRule( jkx::weapon_t::WP_DET_PACK, false, true ).fireTime == 800 );
+static_assert( jkx::FireRule( jkx::weapon_t::WP_TRIP_MINE, false, true, true ).fireTime == 800 );
 static_assert( jkx::ShotCost( jkx::weapon_t::WP_DET_PACK, true ) == 0 );
 static_assert( jkx::MinimumAmmo( jkx::weapon_t::WP_DISRUPTOR ) == 5 );
 static_assert( jkx::MinimumAmmo( jkx::weapon_t::WP_DEMP2 ) == 6 );
@@ -4722,7 +4731,22 @@ static_assert( jkx::HasSetSaberOnly( 65530, false ) && !jkx::HasSetSaberOnly( 65
 static_assert( jkx::HasSetSaberOnly( 524278, true ) && !jkx::HasSetSaberOnly( 524278 ^ ( 1 << 18 ), true ) );
 static_assert( jkx::ArenaWeaponDisabled( 1 << 6, 3, true ) && !jkx::ArenaWeaponDisabled( 1 << 6, 3, false ) );
 static_assert( jkx::ArenaWeaponDisabled( 1 << 10, 8, false ) && jkx::ArenaWeaponDisabled( 1 << 11, 8, true ) );
-static_assert( !jkx::ArenaWeaponDisabled( -1, 0, true ) && !jkx::ArenaWeaponDisabled( -1, 9, true ) );
+static_assert( !jkx::ArenaWeaponDisabled( -1, 0, true ) && !jkx::ArenaWeaponDisabled( -1, 12, true ) );
+static_assert( jkx::ArenaWeaponDisabled( 1 << 11, 9, false ) && !jkx::ArenaWeaponDisabled( 1 << 11, 9, true ) );
+static_assert( jkx::ArenaWeaponDisabled( 1 << 12, 9, true ) && jkx::ArenaWeaponDisabled( 1 << 12, 10, false ) );
+static_assert( jkx::ArenaWeaponDisabled( 1 << 13, 10, true ) && jkx::ArenaWeaponDisabled( 1 << 13, 11, false ) );
+static_assert( jkx::ArenaWeaponDisabled( 1 << 14, 11, true ) && !jkx::ArenaWeaponDisabled( 1 << 14, 11, false ) );
+static_assert( !jkx::CanGrabArenaWeapon( false, 8, true, 0, 25 ) && jkx::CanGrabDroppedWeapon( false, 8, 0, 25 ) );
+static_assert( jkx::CanGrabArenaWeapon( true, 8, false, 25, 25 ) && !jkx::CanGrabArenaWeapon( true, 8, true, 0, 25 ) );
+static_assert( jkx::CanGrabArenaWeapon( false, 9, true, 10, 10 ) &&
+			   jkx::CanGrabArenaWeapon( false, 11, true, 10, 10 ) );
+static_assert( jkx::CanGrabArenaWeapon( true, 10, true, 9, 10 ) && !jkx::CanGrabArenaWeapon( true, 10, true, 10, 10 ) );
+static_assert( !jkx::CanGrabArenaWeapon( true, 9, false, 10, 10 ) &&
+			   !jkx::CanGrabArenaWeapon( true, 11, true, 20, 10 ) );
+static_assert( jkx::ArenaPickupQuantity( 9 ) == 4 && jkx::ArenaPickupQuantity( 10 ) == 3 &&
+			   jkx::ArenaPickupQuantity( 11 ) == 3 );
+static_assert( jkx::ArenaComparisonSlot( 9, false ) == 0 && jkx::ArenaComparisonSlot( 11, true ) == 0 );
+static_assert( jkx::ArenaWeaponQuantity( 6, 0, false ) == 6 && jkx::ArenaWeaponQuantity( -1, 0, false ) == 0 );
 
 static_assert( jkx::CaptureBonusJK3MP( true, 25000, 24000, 24500 ) == 100 );
 static_assert( jkx::CaptureBonusJK3MP( false, 25000, 15000, 15000 ) == 25 );
