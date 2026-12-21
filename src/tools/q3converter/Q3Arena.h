@@ -14,6 +14,7 @@ struct siegeClass_t {
 	int	  holdables	   = 0;
 	bool  extraAmmo	   = false;
 	bool  singleRocket = false;
+	bool  heavyMelee   = false;
 };
 
 struct siegeTeam_t {

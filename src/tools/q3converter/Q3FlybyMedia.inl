@@ -295,6 +295,29 @@ static bool FlybyAttackMedia( flybyMedia_t &media, const idStr &name, idStr &def
 	return true;
 }
 
+static bool ExportMeleeImpacts( flybyMedia_t &media, bool punch ) {
+	idList<idStr> samples;
+	if ( !media.Image( "/steam", "gfx/misc/steam.jpg" ) ||
+		 !BuildObjectImpactEffects( media.assets, media.root, media.effects, media.materials, samples, media.work,
+									punch ) ) {
+		return false;
+	}
+	const idStr shader = "sound/" + media.root + ( punch ? "/punch" : "/kick" );
+	media.sounds += shader + "\n{\n";
+	for ( int i = 0; i < samples.Num( ); ++i ) {
+		assetReference_t source;
+		const idStr		 path = shader + va( "%d.wav", i + 1 );
+		if ( !ResolveIcarusSound( media.assets, samples[ i ], source ) ||
+			 !ExportResolvedSound( media.assets, source, path, 1024u * 1024u, &media.output, &media.work ) ) {
+			return false;
+		}
+		media.owned.Append( path );
+		media.sounds += path + "\n";
+	}
+	media.sounds += "}\n";
+	return media.Publish( );
+}
+
 static bool ExportObjectImpacts( const char *scene, assetSet_t &assets, uint64_t &work, uint64_t &output,
 								 idList<idStr> &owned, idStr &root, bool &hurt ) {
 	root			   = idStr( outputNamespace.assets ) + "/" + scene + "_objects";
@@ -313,25 +336,7 @@ static bool ExportObjectImpacts( const char *scene, assetSet_t &assets, uint64_t
 		return PublishSceneMedia( "sound/" + root + ".sndshd", media.sounds.c_str( ), media.sounds.Length( ), output,
 								  owned );
 	}
-	idList<idStr> samples;
-	if ( !media.Audio( "/heavy", "sound/movers/objects/objecthitheavy.wav" ) ||
-		 !media.Image( "/steam", "gfx/misc/steam.jpg" ) ||
-		 !BuildObjectImpactEffects( assets, root, media.effects, media.materials, samples, work ) ) {
-		return false;
-	}
-	media.sounds += "sound/" + root + "/kick\n{\n";
-	for ( int i = 0; i < samples.Num( ); ++i ) {
-		assetReference_t source;
-		const idStr		 path = "sound/" + root + va( "/kick%d.wav", i + 1 );
-		if ( !ResolveIcarusSound( assets, samples[ i ], source ) ||
-			 !ExportResolvedSound( assets, source, path, 1024u * 1024u, &output, &work ) ) {
-			return false;
-		}
-		owned.Append( path );
-		media.sounds += path + "\n";
-	}
-	media.sounds += "}\n";
-	return media.Publish( );
+	return media.Audio( "/heavy", "sound/movers/objects/objecthitheavy.wav" ) && ExportMeleeImpacts( media, false );
 }
 
 static bool ExportFlybyMedia( const entityView_t &entities, const char *base, const char *scene, assetSet_t &assets,

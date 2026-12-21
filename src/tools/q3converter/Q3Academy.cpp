@@ -401,7 +401,8 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			if ( tail && !fields.FindKey( "origin2" ) ) {
 				output += " generatedLine";
 			}
-			if ( cylinder && spawnFlags.Find( "axisFromSphere" ) >= 0 ) {
+			if ( ( cylinder || ( sphere && !idStr::Cmp( name, "punch_impact" ) ) ) &&
+				 spawnFlags.Find( "axisFromSphere" ) >= 0 ) {
 				output += " generatedNormal";
 			}
 		}
@@ -3149,10 +3150,13 @@ bool ReadAcademyLoading( assetSet_t &assets, const char *table, const char *refe
 }
 
 bool BuildObjectImpactEffects( assetSet_t &assets, const idStr &root, idStr &effects, idStr &materials,
-							   idList<idStr> &samples, uint64_t &work ) {
+							   idList<idStr> &samples, uint64_t &work, bool punch ) {
 	const image_t steam	  = { "gfx/misc/steam", "gfx/misc/steam.jpg" };
-	const char	 *names[] = { "kick_impact", "kick_impact_silent" };
-	for ( const char *leaf : names ) {
+	const char	 *names[] = { "kick_impact", "kick_impact_silent", "punch_impact" };
+	const char	 *cue	  = punch ? "punch" : "kick";
+	const int	  count	  = punch ? 4 : 5;
+	for ( int effect = punch ? 2 : 0; effect < ( punch ? 3 : 2 ); ++effect ) {
+		const char		*leaf = names[ effect ];
 		const idStr		 path = va( "effects/melee/%s.efx", leaf );
 		assetReference_t source;
 		idList<byte>	 bytes;
@@ -3177,8 +3181,8 @@ bool BuildObjectImpactEffects( assetSet_t &assets, const idStr &root, idStr &eff
 					return false;
 				}
 				while ( lex.ReadToken( &token ) && token != "]" ) {
-					if ( samples.Num( ) >= 5 ||
-						 token.Icmp( va( "sound/weapons/melee/kick%d.mp3", samples.Num( ) + 1 ) ) ) {
+					if ( samples.Num( ) >= count ||
+						 token.Icmp( va( "sound/weapons/melee/%s%d.mp3", cue, samples.Num( ) + 1 ) ) ) {
 						return false;
 					}
 					samples.Append( token );
@@ -3187,7 +3191,7 @@ bool BuildObjectImpactEffects( assetSet_t &assets, const idStr &root, idStr &eff
 					return false;
 				}
 				sound = true;
-				effects += "sound \"kick\" { soundShader \"sound/" + root + "/kick\" }\n";
+				effects += va( "sound \"%s\" { soundShader \"sound/%s/%s\" }\n", cue, root.c_str( ), cue );
 			} else if ( token == "Particle" && particles < 4 ) {
 				// Only the last burst is spread evenly over its 200 ms delay.
 				if ( !Particle( lex, leaf, particles, effects, 0, false, &steam, 1, false, &materials, false,
@@ -3199,12 +3203,12 @@ bool BuildObjectImpactEffects( assetSet_t &assets, const idStr &root, idStr &eff
 				return false;
 			}
 		}
-		if ( particles != 4 || lex.HadError( ) || sound != ( idStr::Cmp( leaf, "kick_impact" ) == 0 ) ) {
+		if ( particles != ( punch ? 1 : 4 ) || lex.HadError( ) || sound != ( effect != 1 ) ) {
 			return false;
 		}
 		effects += "}\n";
 	}
-	return samples.Num( ) == 5;
+	return samples.Num( ) == count;
 }
 
 bool BuildGasTankEffects( assetSet_t &assets, const idStr &root, idDict &images, idStr &materials, idStr &effects ) {
