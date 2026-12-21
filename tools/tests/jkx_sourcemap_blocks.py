@@ -35,9 +35,14 @@ class StorageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "mismatch"):
                 store.load(path)
 
-    def test_world_partitions(self):
+    def test_large_partitions(self):
+        for area in ("world", "weapon"):
+            with self.subTest(area=area):
+                self.check_partitions(area)
+
+    def check_partitions(self, area):
         names = ("t", "a", "s", "m", "n", "z", "f", "g")
-        rows = [{"area": "world", "id": "world." + name,
+        rows = [{"area": area, "id": area + "." + name,
                  "blockMap": [{"history": [{"evidence": name}]}]} for name in names]
         data = {"schema": 5, "responsibilities": rows}
         with tempfile.TemporaryDirectory(dir=".tmp") as work:
@@ -45,10 +50,10 @@ class StorageTests(unittest.TestCase):
             store.write(path, data)
             self.assertEqual(store.load(path), data)
             for suffix in ("a-f", "g-m", "n-s", "t-z"):
-                file = path / f"world-{suffix}.json"
+                file = path / f"{area}-{suffix}.json"
                 self.assertEqual({row["id"] for row in json.loads(file.read_bytes())["responsibilities"]},
-                                 {"world." + name for name in suffix.split("-")})
-            stable = path / "world-n-s.json"
+                                 {area + "." + name for name in suffix.split("-")})
+            stable = path / f"{area}-n-s.json"
             original = stable.stat().st_mtime_ns
             rows[0]["blockMap"][0]["history"].append({"evidence": "changed"})
             store.write(path, data)
@@ -56,7 +61,7 @@ class StorageTests(unittest.TestCase):
             self.assertEqual(store.load(path), data)
             with self.assertRaisesRegex(ValueError, "Duplicate responsibility"):
                 store.write(path, dict(data, responsibilities=rows + [rows[0]]))
-            (path / "world-a-f.json").rename(path / "world.json")
+            (path / f"{area}-a-f.json").rename(path / f"{area}.json")
             with self.assertRaisesRegex(ValueError, "Misplaced"):
                 store.load(path)
 
