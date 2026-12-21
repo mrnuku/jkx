@@ -6,6 +6,8 @@
 #include "../entity/ObjectMotion.h"
 #include "../entity/Push.h"
 #include "../mp/ObjectContact.h"
+#include "../sp/weapon/ThermalRoll.h"
+#include "../ai/AlertEvents.h"
 
 static const idEventDef EV_ThermalThink( "<thermalThink>" );
 
@@ -43,11 +45,231 @@ void jkxThermalProjectile::Launch( const idVec3 &start, const idVec3 &dir, const
 		}
 		return;
 	}
+	if ( !spawnArgs.GetBool( "thermal_alt" ) && !gameLocal.isMultiplayer ) {
+		spawnArgs.SetInt( "thermalLaunch", gameLocal.time );
+		spawnArgs.SetInt( "thermalDeadline", gameLocal.time + 4000 );
+		spawnArgs.SetBool( "thermalProximity", player );
+		// idProjectile::Collide plays the bounce through its ricochet channel.
+		const char *bounce = spawnArgs.GetString( "snd_bounce" );
+		if ( *bounce ) {
+			spawnArgs.Set( "snd_ricochet", bounce );
+		}
+	}
 	if ( player && !gameLocal.isClient && !spawnArgs.GetBool( "thermal_alt" ) ) {
 		CancelEvents( &EV_Explode );
-		spawnArgs.SetInt( "thermalDeadline", gameLocal.time + 4000 );
 		PostEventMS( &EV_ThermalThink, 300 );
 	}
+}
+
+void jkxThermalProjectile::ThermalAlertSP( ) {
+	idEntity *source = GetOwner( );
+	if ( !source ) {
+		return;
+	}
+	// Only player primaries set delay. NPCs schedule the fuse directly
+	// and G_MissileAddAlerts sees their zero delay even on the first bounce.
+	const int  delay	 = spawnArgs.GetBool( "thermalProximity" ) ? spawnArgs.GetInt( "thermalDeadline" ) : 0;
+	const int  remaining = delay - gameLocal.time;
+	const bool danger =
+		GetGameTitle( ) == jkx::GAME_JK3 && ( remaining < 2000 || spawnArgs.GetBool( "thermalRolling" ) );
+	const jkx::alertLevel_t level	 = !danger			 ? jkx::alertLevel_t::DISCOVERED
+									   : remaining < 500 ? jkx::alertLevel_t::DANGER_GREAT
+														 : jkx::alertLevel_t::DANGER;
+	const idVec3		   &position = physicsObj.GetOrigin( );
+	jkx::AddAlertEvent( *source, position, danger ? 256.0f : 128.0f, level, jkx::alertType_t::SOUND );
+	jkx::AddAlertEvent( *source, position, 256.0f, level, jkx::alertType_t::SIGHT, false, danger ? 20.0f : 40.0f );
+}
+
+bool jkxThermalProjectile::ThermalImpactSP( const trace_t &trace, const idVec3 &velocity ) {
+	// A shield reflection and a teleport each take ownership of the new
+	// trajectory. Do not bounce again after either of them.
+	const int reflections = spawnArgs.GetInt( "shield_reflections" );
+	bool	  teleported  = false;
+	return Collide( trace, velocity, teleported ) || teleported || state != LAUNCHED || IsHidden( ) ||
+		   reflections != spawnArgs.GetInt( "shield_reflections" );
+}
+
+void jkxThermalProjectile::RunProjectilePhysics( ) {
+	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( ( variant != jkx::gameVariant_t::JK2SP && variant != jkx::gameVariant_t::JK3SP ) ||
+		 spawnArgs.GetBool( "thermal_alt" ) || state != LAUNCHED ) {
+		idProjectile::RunProjectilePhysics( );
+		return;
+	}
+	const int frame = gameLocal.time - Max( gameLocal.previousTime, spawnArgs.GetInt( "thermalLaunch" ) );
+	if ( frame <= 0 ) {
+		return;
+	}
+	if ( spawnArgs.GetBool( "thermalRolling" ) ) {
+		RollMissileSP( frame );
+		return;
+	}
+
+	const int lead = spawnArgs.GetInt( "thermalBounceLead" );
+	if ( lead ) {
+		spawnArgs.Delete( "thermalBounceLead" );
+	}
+	const float	 elapsed  = MS2SEC( frame + lead );
+	const idVec3 gravity  = physicsObj.GetGravity( );
+	const idVec3 start	  = physicsObj.GetOrigin( );
+	const idVec3 velocity = physicsObj.GetLinearVelocity( );
+	const idVec3 end	  = start + ( velocity + gravity * ( 0.5f * elapsed ) ) * elapsed;
+	trace_t		 trace;
+	// idProjectile::Think owns liquid crossings over the complete displacement.
+	const int mask = physicsObj.GetClipMask( ) & ~MASK_WATER;
+	gameLocal.TraceBounds( this, trace, start, end, physicsObj.GetBounds( ), mask, this );
+	if ( trace.fraction == 1.0f ) {
+		physicsObj.SetOrigin( end );
+		physicsObj.SetLinearVelocity( velocity + gravity * elapsed );
+	} else {
+		const idVec3 impact = velocity + gravity * MS2SEC( lead + int( frame * trace.fraction ) );
+		physicsObj.SetOrigin( trace.endpos );
+		if ( ThermalImpactSP( trace, impact ) ) {
+			return;
+		}
+		const idVec3 rebound = BounceThermalSP( trace, impact );
+		if ( jkx::ThermalRollSP( trace.c.normal.z, rebound.z ) ) {
+			// A rolling missile ignores itself rather than the thrower.
+			spawnArgs.SetBool( "thermalRolling", true );
+			physicsObj.GetClipModel( )->SetOwner( this );
+			visualAngles  = rotation.GetCurrentValue( gameLocal.time ).ToMat3( ).ToAngles( );
+			applyRotation = false;
+		} else {
+			spawnArgs.SetInt( "thermalBounceLead", jkx::ThermalLeadSP( frame, trace.fraction ) );
+		}
+		ThermalAlertSP( );
+	}
+	UpdateVisuals( );
+}
+
+idVec3 jkxThermalProjectile::BounceThermalSP( const trace_t &trace, const idVec3 &velocity ) {
+	const idVec3 rebound = jkx::BounceItem( velocity, trace.c.normal, 0.5f );
+	physicsObj.SetOrigin( trace.endpos + trace.c.normal );
+	physicsObj.SetLinearVelocity( rebound );
+	spawnArgs.SetBool( "hasBounced", true );
+	return rebound;
+}
+
+// G_RollMissile clips both the displacement velocity and the velocity at
+// the end of the gravity step. A third opposing plane stops the grenade.
+static bool ClipThermalPlanes( const idVec3 *planes, int count, float bounce, idVec3 &move, idVec3 &end ) {
+	for ( int i = 0; i < count; ++i ) {
+		if ( move * planes[ i ] >= 0.1f ) {
+			continue;
+		}
+		idVec3 clipped		 = move;
+		idVec3 finalVelocity = end;
+		clipped.ProjectOntoPlane( planes[ i ], bounce );
+		finalVelocity.ProjectOntoPlane( planes[ i ], bounce );
+		for ( int j = 0; j < count; ++j ) {
+			if ( i == j || clipped * planes[ j ] >= 0.1f ) {
+				continue;
+			}
+			clipped.ProjectOntoPlane( planes[ j ], bounce );
+			finalVelocity.ProjectOntoPlane( planes[ j ], bounce );
+			if ( clipped * planes[ i ] >= 0.0f ) {
+				continue;
+			}
+			idVec3 crease = planes[ i ].Cross( planes[ j ] );
+			crease.Normalize( );
+			clipped		  = crease * ( crease * move );
+			finalVelocity = crease * ( crease * end );
+			for ( int k = 0; k < count; ++k ) {
+				if ( k != i && k != j && clipped * planes[ k ] < 0.1f ) {
+					return false;
+				}
+			}
+		}
+		move = clipped;
+		end	 = finalVelocity;
+		break;
+	}
+	end *= jkx::ThermalRollDampingSP( false );
+	return true;
+}
+
+void jkxThermalProjectile::RollMissileSP( int frame ) {
+	const idVec3   start   = physicsObj.GetOrigin( );
+	const idBounds bounds  = physicsObj.GetBounds( );
+	const int	   mask	   = physicsObj.GetClipMask( ) & ~MASK_WATER;
+	const float	   elapsed = MS2SEC( frame );
+	idVec3		   move	   = physicsObj.GetLinearVelocity( );
+	idVec3		   end	   = move + gameLocal.GetGravity( ) * elapsed;
+	idVec3		   planes[ 5 ];
+	int			   count = 0;
+	trace_t		   trace;
+	gameLocal.TraceBounds( this, trace, start, start - idVec3( 0, 0, 0.25f ), bounds, mask, this );
+	const bool support = trace.fraction < 1.0f && trace.c.normal.LengthSqr( ) > 0.0f &&
+						 jkx::ThermalSupportSP( trace.fraction, move.z, move * trace.c.normal );
+	move.z			   = ( move.z + end.z ) * 0.5f;
+	if ( support ) {
+		planes[ count++ ] = trace.c.normal;
+		move.ProjectOntoPlane( trace.c.normal, jkx::ThermalOverbounceSP( false ) );
+		move *= jkx::ThermalRollDampingSP( true );
+	}
+
+	float  remaining = elapsed;
+	idVec3 position	 = start;
+	for ( int bump = 0; bump < 4; ++bump ) {
+		gameLocal.TraceBounds( this, trace, position, position + move * remaining, bounds, mask, this );
+		if ( trace.fraction == 1.0f ) {
+			position = trace.endpos;
+			break;
+		}
+		idEntity  *other = gameLocal.GetTraceEntity( trace );
+		const bool actor = other && other->IsType( idActor::Type );
+		// Check a live body before handling a sweep starting inside it.
+		if ( other && other->fl.takedamage && ( !actor || other->health > 0 ) && ThermalImpactSP( trace, move ) ) {
+			return;
+		}
+		if ( trace.c.normal.LengthSqr( ) == 0.0f ) {
+			end	  = move;
+			end.z = 0.0f;
+			break;
+		}
+		position = trace.endpos;
+		remaining *= 1.0f - trace.fraction;
+		if ( count >= 5 ) {
+			end.Zero( );
+			break;
+		}
+		int plane = 0;
+		while ( plane < count && trace.c.normal * planes[ plane ] <= 0.99f ) {
+			++plane;
+		}
+		if ( plane < count ) {
+			move += trace.c.normal;
+			continue;
+		}
+		planes[ count++ ] = trace.c.normal;
+		if ( !ClipThermalPlanes( planes, count, jkx::ThermalOverbounceSP( actor ), move, end ) ) {
+			end.Zero( );
+			break;
+		}
+	}
+	// G_RunMissile retraces the complete displacement after the slide.
+	gameLocal.TraceBounds( this, trace, start, position, bounds, mask, this );
+	physicsObj.SetOrigin( trace.endpos );
+	physicsObj.SetLinearVelocity( end );
+	if ( trace.fraction < 1.0f ) {
+		if ( ThermalImpactSP( trace, end ) ) {
+			return;
+		}
+		BounceThermalSP( trace, end );
+		ThermalAlertSP( );
+	} else if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+		ThermalAlertSP( );
+	}
+	// Only the visual model rolls. The native sweep keeps the launch hull.
+	applyRotation	 = false;
+	const idMat3 yaw = idAngles( 0, visualAngles.yaw, 0 ).ToMat3( );
+	idVec3		 rate( yaw[ 0 ] * end, 0.0f, -( yaw[ 1 ] * end ) );
+	if ( rate.Normalize( ) > 0.0f ) {
+		visualAngles += idAngles( rate.x, 0, rate.z ) * ( end.Length( ) * 4.0f * elapsed );
+	}
+	const idQuat orientation = visualAngles.ToQuat( );
+	rotation.Init( gameLocal.time, 0, orientation, orientation );
+	UpdateVisuals( );
 }
 
 void jkxThermalProjectile::Think( ) {

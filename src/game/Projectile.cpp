@@ -1077,11 +1077,14 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
  
 	// get the entity the projectile collided with
 	ent = ( collision.c.entityNum >= 0 && collision.c.entityNum < MAX_GENTITIES ) ? gameLocal.entities[ collision.c.entityNum ] : NULL;
-	if ( !ent || ent == owner.GetEntity() ) {
+	// SP G_RollMissile passes the missile itself to the trace. Once a thermal
+	// rolls back to its thrower it can hit them like any other live actor.
+	if ( !ent ||
+		 ( ent == owner.GetEntity( ) && ( gameLocal.isMultiplayer || !spawnArgs.GetBool( "thermalRolling" ) ) ) ) {
 		return true;
 	}
 
- 	// just get rid of the projectile when it hits a player in noclip
+	// just get rid of the projectile when it hits a player in noclip
  	if ( ent->IsType( idPlayer::GetClassType() ) && static_cast<idPlayer *>( ent )->noclip ) {
    		PostEventMS( &EV_Remove, 0 );
   		common->DPrintf( "Projectile collision no impact\n" );

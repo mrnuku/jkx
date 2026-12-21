@@ -27,6 +27,14 @@ public:
 
 private:
 	void RunProjectilePhysics( ) override;
+	// Contact result consumed within the same particle evaluation.
+	enum class stickyContact_t {
+		NONE,
+		STOP,
+		REBOUND
+	};
+	stickyContact_t stickyContact  = stickyContact_t::NONE;
+	idVec3			stickyVelocity = vec3_origin;
 	void RunObjectMP( );
 	void RunDetPackMP( );
 	void DetPackPainMP( );

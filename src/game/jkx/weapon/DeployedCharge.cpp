@@ -15,6 +15,8 @@
 #include "../mp/SiegeBrush.h"
 #include "../jk3mp/Deployment.h"
 #include "../ai/AlertEvents.h"
+#include "../ai/NPC.h"
+#include "../sp/weapon/StickyImpact.h"
 #include "../entity/IonCannon.h"
 
 static constexpr float TRIPWIRE_EMITTER_OFFSET = 6.6f;
@@ -172,7 +174,27 @@ void jkxDeployedCharge::ThinkMatchPaused( int deltaMsec ) {
 
 void jkxDeployedCharge::RunProjectilePhysics( ) {
 	if ( !nextTrapThink || state != LAUNCHED ) {
+		// The first sweep after a rebound gets G_MissileStick's 10 ms head start.
+		// Keep it in saved spawn args across a save between the two frames.
+		if ( !gameLocal.isMultiplayer && spawnArgs.GetBool( "sticky_rebound" ) ) {
+			predictTime += jkx::STICKY_LEAD_SP;
+			spawnArgs.Delete( "sticky_rebound" );
+		}
 		idProjectile::RunProjectilePhysics( );
+		// Particle physics applies a full frame of gravity after Collide. Commit
+		// the trajectory sampled at the actual hit time only after that step.
+		if ( stickyContact == stickyContact_t::REBOUND ) {
+			physicsObj.SetLinearVelocity( stickyVelocity );
+			spawnArgs.SetBool( "sticky_rebound", true );
+		} else if ( stickyContact == stickyContact_t::STOP ) {
+			physicsObj.PutToRest( );
+			// Only the unmounted detpack has a free-entity think. A trip mine
+			// without a mount has no think yet and must not arm here.
+			if ( spawnArgs.GetInt( "deploy" ) == 2 && !spawnArgs.GetBool( "remoteTriggered" ) ) {
+				PostEventMS( &EV_Remove, 100 );
+			}
+		}
+		stickyContact = stickyContact_t::NONE;
 		return;
 	}
 	if ( gameLocal.isClient || IsHidden( ) ) {
@@ -465,12 +487,13 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 			return true;
 		}
 	}
+	const bool reboundSP =
+		hit && !gameLocal.isMultiplayer &&
+		jkx::StickyReboundSP( gameLocal.GameVariant( ), hit->IsType( jkxNPC::Type ),
+							  !idStr::Icmp( hit->spawnArgs.GetString( "source_classname" ), "misc_model_breakable" ) );
 	if ( state == LAUNCHED && collision.c.entityNum != ENTITYNUM_NONE &&
-		 ( hit == NULL || !hit->IsType( idActor::Type ) ) ) {
+		 ( reboundSP || hit == NULL || !hit->IsType( idActor::Type ) ) ) {
 		const idVec3 normal	 = collision.c.normal;
-		idVec3		 tangent = idMath::Fabs( normal.x ) < 0.9f ? idVec3( 1, 0, 0 ) : idVec3( 0, 1, 0 );
-		tangent -= normal * ( tangent * normal );
-		tangent.Normalize( );
 		const bool	 tripMine = spawnArgs.GetInt( "deploy" ) == 1;
 		if ( owner && !gameLocal.isClient && !gameLocal.isMultiplayer ) {
 			float soundRadius = 128.0f;
@@ -486,6 +509,20 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 			jkx::AddAlertEvent( *owner.GetEntity( ), collision.endpos, sightRadius, jkx::alertLevel_t::DISCOVERED,
 								jkx::alertType_t::SIGHT );
 		}
+		if ( reboundSP ) {
+			const int	 elapsed  = predictTime + static_cast<int>( ( gameLocal.time - gameLocal.GetPreviousTime( ) ) *
+																	collision.fraction );
+			const idVec3 incoming = velocity + physicsObj.GetGravity( ) * MS2SEC( elapsed );
+			stickyVelocity		  = incoming + normal * jkx::StickyImpulseSP( incoming * normal );
+			stickyContact =
+				jkx::StickyStopsSP( normal.z, stickyVelocity.z ) ? stickyContact_t::STOP : stickyContact_t::REBOUND;
+			physicsObj.SetBouncyness( 0.0f, false );
+			hitTeleporter = false;
+			return false;
+		}
+		idVec3 tangent = idMath::Fabs( normal.x ) < 0.9f ? idVec3( 1, 0, 0 ) : idVec3( 0, 1, 0 );
+		tangent -= normal * ( tangent * normal );
+		tangent.Normalize( );
 		const idMat3 mount	  = tripMine ? normal.ToMat3( ) : idMat3( tangent, normal.Cross( tangent ), normal );
 		GetPhysics( )->SetAxis( mount );
 		applyRotation	= false;

@@ -15,6 +15,11 @@ public:
 
 private:
 	idAngles driftRate = ang_zero;
+	void RunProjectilePhysics( ) override;
+	void RollMissileSP( int frame );
+	idVec3 BounceThermalSP( const trace_t &trace, const idVec3 &velocity );
+	bool ThermalImpactSP( const trace_t &trace, const idVec3 &velocity );
+	void ThermalAlertSP( );
 	void CheckSupportMP( int frame );
 	void ThermalThink( );
 };
