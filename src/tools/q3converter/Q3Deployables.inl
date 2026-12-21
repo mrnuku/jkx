@@ -18,7 +18,7 @@ static bool ExportSeekerSmoke( flybyMedia_t &media ) {
 			return false;
 		}
 		idStr fx = "effect " + root + leaf + "\n{\nsize 128\n";
-		RunnerParticle( fx, stages[ 0 ], i, media.root + suffix );
+		RunnerParticle( fx, stages[ 0 ], i, media.root + suffix, true );
 		fx += "}\n";
 		if ( !PublishSceneMedia( root + leaf + ".fx", fx.c_str( ), fx.Length( ), media.output, media.owned ) ) {
 			return false;

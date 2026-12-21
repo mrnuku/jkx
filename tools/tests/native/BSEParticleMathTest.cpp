@@ -27,6 +27,29 @@ struct Vert { float xyz[3]; unsigned char color[4]; float rest[12]; };
 
 int main() {
 	using namespace openq4::bse;
+	// The same timestamp can be rendered by a main view and a portal.
+	SpriteRotation steady;
+	steady.rate = -4.0f;
+	steady.Advance( 100, 100, false, 1.0f, 256.0f, 256.0f );
+	steady.Advance( 100, 100, false, 1.0f, 256.0f, 256.0f );
+	CHECK( steady.degrees == -4.0f && steady.rate == -4.0f );
+	steady.Advance( 150, 50, false, -1.0f, 256.0f, 256.0f );
+	steady.Advance( 200, 50, false, 1.0f, 255.0f, 256.0f );
+	steady.Advance( 250, 0, false, 1.0f, 256.0f, 256.0f );
+	CHECK( steady.degrees == -4.0f );
+	steady.Advance( 300, 50, false, 0.0f, 256.0f, 256.0f );
+	CHECK( steady.degrees == -6.0f );
+
+	SpriteRotation damped;
+	damped.rate = 10.0f;
+	damped.Advance( 100, 100, true, 1.0f, 15.0f, 16.0f );
+	CHECK( damped.rate == 10.0f && damped.degrees == 0.0f );
+	damped.Advance( 100, 100, true, 1.0f, 16.0f, 16.0f );
+	CHECK( std::fabs( damped.rate - 9.3f ) < 0.00001f && damped.degrees == 10.0f );
+	damped.Advance( 150, 50, true, 1.0f, 16.0f, 16.0f );
+	damped.Advance( 150, 50, true, 1.0f, 16.0f, 16.0f );
+	CHECK( std::fabs( damped.degrees - 14.65f ) < 0.00001f );
+	CHECK( std::fabs( damped.rate - 8.9745f ) < 0.00001f );
 	// Compare the native forward line with an Outcast shot spray, whose
 	// 130-unit tail ends behind the moving head even for oblique shots.
 	const float forward = GeneratedLineLength( 130.0f, false );

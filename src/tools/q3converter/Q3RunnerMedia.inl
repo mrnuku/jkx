@@ -119,7 +119,7 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 				case PARTICLES:
 				case SMOKE:
 					ok = ExportRunnerParticles( assets, root, idStr( "effects/" ) + entry.path + ".efx", choices, work,
-												output, owned, entry.graph == SMOKE );
+												output, owned, entry.graph == SMOKE, multiplayer );
 					break;
 				case SHOT_SPRAY:
 					ok = ExportRunnerSpray( assets, root, entry.path, choices, work, output, owned );

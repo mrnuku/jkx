@@ -1448,6 +1448,21 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				mTrailInfo->mTrailType = 3;
 				mTrailInfo->mTrailTypeName = token;
 			}
+		} else if ( mType == PTYPE_SPRITE && !token.Icmp( "ravenRotationDelta" ) ) {
+			mRotationDelta.x = src->ParseFloat( );
+			mRotationDelta.y = src->ParseFloat( );
+			if ( FLOAT_IS_NAN( mRotationDelta.x ) || FLOAT_IS_NAN( mRotationDelta.y ) ||
+				 mRotationDelta.x > mRotationDelta.y || !src->ReadToken( &token ) ||
+				 ( token != "0" && token != "1" ) ) {
+				return false;
+			}
+			mRotationDecay = token == "1";
+		} else if ( mType == PTYPE_SPRITE && !token.Icmp( "ravenRotationNear" ) ) {
+			const float distance = src->ParseFloat( );
+			if ( FLOAT_IS_NAN( distance ) || distance < 0.0f ) {
+				return false;
+			}
+			mRotationNearSquared = distance * distance;
 		} else if ( mType == PTYPE_ELECTRICITY && !token.Icmp( "grow" ) ) {
 			AllocElectricityInfo( );
 			mElecInfo->mGrow = true;
@@ -1915,6 +1930,9 @@ void rvParticleTemplate::Init(void)
 	}
 	v1->mFlags = 0;
 	v1->mType = 0;
+	v1->mRotationDelta.Zero( );
+	v1->mRotationNearSquared = 0.0f;
+	v1->mRotationDecay		 = false;
 	//v2 = sdSingleton<sdDeclTypeHolder>::GetInstance();
 	v1->SetMaterial((idMaterial *)declManager->FindMaterial("_default"));
 	v1->mModel = renderModelManager->FindModel("_default");
@@ -2244,27 +2262,15 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 		return true;
 	}
 
-	if (mFlags != a.mFlags ||
-		mTraceModelIndex != a.mTraceModelIndex ||
-		mType != a.mType ||
-		mMaterial != a.mMaterial ||
-		mModel != a.mModel ||
-		mEntityDefName != a.mEntityDefName ||
-		mGravity != a.mGravity ||
-		mDuration != a.mDuration ||
-		mCentre != a.mCentre ||
-		mTiling != a.mTiling ||
-		mBounce != a.mBounce ||
-		mPhysicsDistance != a.mPhysicsDistance ||
-		mWindDeviationAngle != a.mWindDeviationAngle ||
-		mVertexCount != a.mVertexCount ||
-		mIndexCount != a.mIndexCount ||
-		mTrailRepeat != a.mTrailRepeat ||
-		mNumSizeParms != a.mNumSizeParms ||
-		mNumRotateParms != a.mNumRotateParms ||
-		mNumFrames != a.mNumFrames ||
-		mNumImpactEffects != a.mNumImpactEffects ||
-		mNumTimeoutEffects != a.mNumTimeoutEffects) {
+	if ( mFlags != a.mFlags || mTraceModelIndex != a.mTraceModelIndex || mType != a.mType || mMaterial != a.mMaterial ||
+		 mModel != a.mModel || mEntityDefName != a.mEntityDefName || mGravity != a.mGravity ||
+		 mDuration != a.mDuration || mCentre != a.mCentre || mTiling != a.mTiling || mBounce != a.mBounce ||
+		 mPhysicsDistance != a.mPhysicsDistance || mWindDeviationAngle != a.mWindDeviationAngle ||
+		 mRotationDelta != a.mRotationDelta || mRotationNearSquared != a.mRotationNearSquared ||
+		 mRotationDecay != a.mRotationDecay || mVertexCount != a.mVertexCount || mIndexCount != a.mIndexCount ||
+		 mTrailRepeat != a.mTrailRepeat || mNumSizeParms != a.mNumSizeParms || mNumRotateParms != a.mNumRotateParms ||
+		 mNumFrames != a.mNumFrames || mNumImpactEffects != a.mNumImpactEffects ||
+		 mNumTimeoutEffects != a.mNumTimeoutEffects ) {
 		return false;
 	}
 

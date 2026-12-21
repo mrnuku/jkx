@@ -387,7 +387,7 @@ static bool ExportSiegeSupport( assetSet_t &assets, const idStr &root, idStr &so
 
 static bool StormTemplates( assetSet_t &assets, uint64_t &work );
 static bool ExportLightningGraph( assetSet_t &assets, const idStr &root, idStr *names, idStr &materials, uint64_t &work,
-								  uint64_t &output, idList<idStr> &owned );
+								  uint64_t &output, idList<idStr> &owned, bool multiplayer );
 
 static bool ExportLightningTrigger( const entityView_t &entities, int i, assetSet_t &assets, const idStr &root,
 									idStr *names, idList<mapVolumeCue_t> &cues, uint64_t &work, uint64_t &output,
@@ -413,7 +413,7 @@ static bool ExportLightningTrigger( const entityView_t &entities, int i, assetSe
 			return true;
 		}
 		idStr materials;
-		if ( !ExportLightningGraph( assets, root, names, materials, work, output, owned ) ||
+		if ( !ExportLightningGraph( assets, root, names, materials, work, output, owned, true ) ||
 			 !PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output,
 								 owned ) ) {
 			return false;

@@ -11,6 +11,7 @@ struct runnerStage_t {
 	float acceleration[ 6 ] = { };
 	float gravity[ 2 ]		= { };
 	float rotation[ 2 ]		= { };
+	float rotationDelta[ 2 ] = { };
 	float size[ 2 ]			= { 1, 1 };
 	float sizeEnd[ 2 ]		= { 1, 1 };
 	float tint[ 6 ]			= { 1, 1, 1, 1, 1, 1 };
@@ -139,7 +140,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			while ( lex.ReadTokenOnLine( &flag ) ) {
 				stage.lessAttenuation |= !flag.Icmp( "lessAttenuation" );
 			}
-		} else if ( !key.Icmp( "name" ) || !key.Icmp( "spawnFlags" ) || !key.Icmp( "rotationDelta" ) ) {
+		} else if ( !key.Icmp( "name" ) || !key.Icmp( "spawnFlags" ) ) {
 			lex.SkipRestOfLine( );
 		} else if ( !key.Icmp( "flags" ) ) {
 			idToken flag;
@@ -223,6 +224,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 									   { "acceleration", stage.acceleration, 3 },
 									   { "gravity", stage.gravity, 1 },
 									   { "rotation", stage.rotation, 1 },
+									   { "rotationDelta", stage.rotationDelta, 1 },
 									   { "cullrange", cull, 1 } };
 			bool		  found	   = false;
 			for ( const range_t &range : ranges ) {

@@ -1,5 +1,6 @@
 #include "src/tools/q3converter/Q3Rotor.h"
 #include "src/tools/q3converter/Q3Flyby.h"
+#include "src/tools/q3converter/Q3RunnerRotation.h"
 
 // Five silent pulses and one choice per CHAN_LESS_ATTEN sample.
 static_assert( SpraySoundIndex( 0 ) == -1 && SpraySoundIndex( 1 ) == -1 && SpraySoundIndex( 2 ) == -1 &&
@@ -579,6 +580,21 @@ static void TestSilentSpeaker( fixture_t fixture ) {
 // Model 1 is the 16-unit hull, model 2 the 48-unit hull. A single
 // target marker can serve multiple independently linked receivers.
 static void TestMapVolumes( fixture_t &fixture ) {
+	char		rotation[ 96 ];
+	const float fire[]	= { -4, 4 };
+	const float dust[]	= { 3, -3 };
+	const float fixed[] = { -0.5f, -0.5f };
+	const float still[] = { 0, 0 };
+	for ( int title = 0; title < 2; ++title ) {
+		RunnerRotationText( rotation, fire, title != 0, false );
+		Check( !strcmp( rotation, "ravenRotationDelta -4 4 0\nravenRotationNear 16\n" ), "campaign fire spin" );
+	}
+	RunnerRotationText( rotation, fixed, false, true );
+	Check( !strcmp( rotation, "ravenRotationDelta -0.5 -0.5 0\nravenRotationNear 12\n" ), "Outcast arena spin" );
+	RunnerRotationText( rotation, dust, true, true );
+	Check( !strcmp( rotation, "ravenRotationDelta -3 3 1\nravenRotationNear 4\n" ), "Academy arena spin decay" );
+	RunnerRotationText( rotation, still, true, true );
+	Check( !rotation[ 0 ], "leave static sprites unchanged" );
 	TestSilentSpeaker( fixture );
 	TestLightningVolumes( fixture );
 	TestStaticModelPose( fixture );

@@ -544,7 +544,16 @@ public:
 	rvSegment* GetTrailSegment(int child) { return (child >= 0 && child < mSegments.Num()) ? &mSegments[child] : NULL; }
 	rvSegment* GetTrailSegment(const idStr& name);
 
-	const idVec3& GetViewOrg(void) const { return(mViewOrg); }
+	const idVec3& GetViewOrg(void) const { return(mViewOrg);
+	}
+
+	int GetPresentationMsec( ) const {
+		return mPresentationMsec;
+	}
+
+	int GetPresentationStep( ) const {
+		return mPresentationStep;
+	}
 	const idMat3& GetViewAxis(void) const { return(mViewAxis); }
 
 	const idVec3& GetGravity(void) const { return(mGravity); }
@@ -610,6 +619,8 @@ private:
 	idVec3					mLastOrigin;
 
 	float					mCurrentTime;
+	int						mPresentationMsec;
+	int						mPresentationStep;
 	idVec3					mCurrentOrigin;				// Current origin in world space
 	idVec3					mCurrentVelocity;			// Current velocity in world space
 	idVec3					mCurrentEndOrigin;			// Current end origin in world space
