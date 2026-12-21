@@ -2047,3 +2047,7 @@ Both multiplayer versions of Raven's `VectorNPos` take the absolute value of eac
 ### W8 Multiplayer trip mines
 
 See [arena flight](jkx-world-source-inventory.md#w8-arena-mine-flight) and [contact](jkx-world-source-inventory.md#w8-arena-mine-contact) for the shared object clock, damage order and mounted beam. The alternate deployment uses a timed fuse in JK2MP and an armed proximity sensor in JK3MP. The previous network run predates this correction. Repeat placement, shooting and observer checks at W9.
+
+### W8 Campaign NPC ammunition
+
+[Pickup and firing decisions](jkx-world-source-inventory.md#w8-campaign-npc-ammunition) link NPC weapon ownership to the equipped reserve. Shared shots pay once per salvo. Automatic top-up follows the actor’s campaign rules. Native assertions passed. Scripted and controlled firing, grants and restoration remain pending live checks.

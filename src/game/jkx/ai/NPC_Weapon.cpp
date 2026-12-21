@@ -2,6 +2,8 @@
 #include "../gamesys/Timer.h"
 #include "../combat/LedgeDive.h"
 #include "../sp/KnockbackPolicy.h"
+#include "../sp/NPCFire.h"
+#include "../sp/NPCInventory.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../weapon/Blaster.h"
 #include "../../Projectile.h"
@@ -596,6 +598,28 @@ static idVec3 SniperFaceEnemyJK3( jkxNPC &actor, idEntity &target, const idVec3 
 	return spot;
 }
 
+static int NPCShotAmmo( jkxNPC &actor, jkx::weapon_t weapon, bool mounted, bool scripted ) {
+	const jkx::gameVariant_t variant = jkx::GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( ( variant != jkx::gameVariant_t::JK2SP && variant != jkx::gameVariant_t::JK3SP ) ||
+		 weapon == jkx::weapon_t::WP_NONE || weapon != jkxWeaponFire::Equipped( actor ) ) {
+		return -1;
+	}
+	idDict	 &args = actor.spawnArgs;
+	const int ammo = jkx::NPCAmmoCount( args, weapon );
+	if ( ammo < 0 ||
+		 !jkx::NPCWeaponThink( args.GetBool( "playerControlled" ), mounted, scripted, args.GetBool( "force_fire" ) ) ) {
+		return ammo;
+	}
+	const bool academy	 = variant == jkx::gameVariant_t::JK3SP;
+	const int  primary	 = academy ? jkxWeaponFire::Profile( actor, weapon, false ).energyPerShot : 0;
+	const int  secondary = academy ? jkxWeaponFire::Profile( actor, weapon, true ).energyPerShot : 0;
+	const int  refill	 = jkx::NPCRefillAmmo( variant, ammo, jkx::NPCAmmoMax( weapon ), primary, secondary );
+	if ( refill != ammo ) {
+		jkx::SetNPCAmmo( args, weapon, refill );
+	}
+	return refill;
+}
+
 idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attackDict, jointHandle_t joint,
 									idEntity *target, const idVec3 &pushVelocity ) {
 	const bool authoredFire = spawnArgs.GetBool( "force_fire" ) || CinematicDirectFire( );
@@ -629,8 +653,23 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		}
 		alternate = request == jkx::npcAttack_t::Secondary;
 	}
-	const int  held		 = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
-	jkx::weaponFireProfile_t	   profile		= jkxWeaponFire::Profile( *this, sharedWeapon, alternate, held );
+	const idDict *weaponDefinition =
+		sharedWeapon != jkx::weapon_t::WP_NONE ? jkxWeaponFire::Definition( sharedWeapon ) : NULL;
+	if ( sharedWeapon != jkx::weapon_t::WP_NONE &&
+		 ( !weaponDefinition || gameLocal.time < spawnArgs.GetInt( va( "weapon_next_%s", attackName ) ) ) ) {
+		return NULL;
+	}
+	const bool				 direct = CinematicDirectFire( ) && joint == INVALID_JOINT && !target;
+	const int				 ammo	= direct ? -1 : NPCShotAmmo( *this, sharedWeapon, IsInVehicle( ), aifl.scripted );
+	const int				 held	= spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
+	jkx::weaponFireProfile_t profile =
+		jkxWeaponFire::Profile( *this, sharedWeapon, alternate, held, held > 0 && ammo > 0 ? ammo : -1 );
+	if ( ammo >= 0 && held > 0 && alternate && jkx::PistolAim( sharedWeapon ) && profile.charge > 1 ) {
+		const int unit = profile.energyPerShot / profile.charge;
+		if ( unit > 0 && ammo < profile.energyPerShot ) {
+			profile = jkxWeaponFire::Profile( *this, sharedWeapon, true, Max( 1, ammo / unit ) * 200 );
+		}
+	}
 	if ( sharedWeapon == jkx::weapon_t::WP_CONCUSSION ) {
 		const int skill		  = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 		const int primary[]	  = { 15, 30, 50 };
@@ -643,14 +682,9 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		profile.charge				= alternate ? 10 : 1;
 		profile.power				= alternate ? sniperDamage[ skill ] / 12.0f : ( 5 + 5 * skill ) / 14.0f;
 	}
-	const idDict *weaponDefinition =
-		sharedWeapon != jkx::weapon_t::WP_NONE ? jkxWeaponFire::Definition( sharedWeapon ) : NULL;
 	idDict sharedAttack;
 	bool   sharedHitscan = false;
 	if ( sharedWeapon != jkx::weapon_t::WP_NONE ) {
-		if ( weaponDefinition == NULL || gameLocal.time < spawnArgs.GetInt( va( "weapon_next_%s", attackName ) ) ) {
-			return NULL;
-		}
 		if ( sharedWeapon == jkx::weapon_t::WP_DET_PACK && alternate ) {
 			jkxDeployedCharge::DetonateDetPacks( this );
 			weaponPresentation.Fired( *this, *weaponDefinition, true, GetEyePosition( ), viewAxis );
@@ -814,6 +848,20 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 								 attack_predict, attack_cone, authoredFire || coverFire ? &dir : NULL );
 	}
 
+	// PM_Weapon pays once for the trigger pull, before issuing the fire
+	// event. Individual pellets and callbacks must see the debited reserve.
+	if ( ammo >= 0 && attack_count > 0 ) {
+		const bool partial = held > 0 && alternate &&
+							 ( sharedWeapon == jkx::weapon_t::WP_DEMP2 || sharedWeapon == jkx::weapon_t::WP_DISRUPTOR );
+		const int  amount  = jkx::NPCShotCost( ammo, profile.energyPerShot, partial );
+		if ( amount > ammo ) {
+			spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + 500 );
+			return NULL;
+		}
+		if ( amount ) {
+			jkx::SetNPCAmmo( spawnArgs, sharedWeapon, ammo - amount );
+		}
+	}
 	for ( i = 0; i < attack_count; i++ ) {
 		if ( sharedWeapon == jkx::weapon_t::WP_BLASTER ) {
 			float		spread	 = profile.spread;
@@ -1216,6 +1264,10 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 		 !spawnArgs.GetBool( "weapon_charge_releasing" ) ) {
 		if ( spawnArgs.GetString( "weapon_charge_attack" )[ 0 ] != '\0' ||
 			 gameLocal.time < spawnArgs.GetInt( va( "weapon_next_%s", attackName ) ) ) {
+			return;
+		}
+		if ( NPCShotAmmo( *this, weapon, IsInVehicle( ), aifl.scripted ) == 0 ) {
+			spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + 500 );
 			return;
 		}
 		EnsureWeaponAttachment( attackName );

@@ -5319,3 +5319,7 @@ SET_ENEMY_TEAM overrides the opponent team used by HostileEnemy and CheckPlayerT
 Raven d71d53e and OpenJK NPC_spawn.cpp supply flight capability independently of the active move type. g_navigator.cpp marks a link as flying when either endpoint floats. Jump permission is an additional test. [SearchNeighbor](../../src/game/jkx/ai/NPC.cpp "jkxNPC::SearchNeighbor") now checks both endpoints. [MoveToBranchJK3](../../src/game/jkx/ai/NPC.cpp "jkxNPC::MoveToBranchJK3") checks the hull before launching a grounded jetpack actor and uses native direct flight to preserve altitude. Between branches NPC_HandleAIFlags retains flight above the 60-unit ground probe's 90 percent threshold. Search and flee can retry jumps during [blocked recovery](jkx-world-source-inventory.md#w8-blocked-actor-clearance).
 
 The native policy fixture checks link direction, simultaneous flight and jump requirements and ground distance. Live jetpack takeoff, interrupted travel, landing and saved ownership remain pending. AAS remains responsible for ordinary travel. Graph region grouping, changing blockers and nearest-edge projection need separate work.
+
+### W8 Campaign NPC ammunition
+
+[Pickup and firing decisions](jkx-world-source-inventory.md#w8-campaign-npc-ammunition) link NPC weapon ownership to the equipped reserve. Shared shots pay once per salvo. Automatic top-up follows the actor’s campaign rules. Native assertions passed. Scripted and controlled firing, grants and restoration remain pending live checks.
