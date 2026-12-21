@@ -58,24 +58,24 @@ Only fully implemented outcomes earn credit. **Common** measures completion acro
 
 | Subsystem | Common | SP | MP | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Player | 🟢 78.5% | 🟢 93.1% | 🟢 74.7% | 🟢 93.1% | 🟢 89.5% | 🟢 88.0% | 🟢 74.0% |
-| Combat | 🟢 86.7% | 🟢 95.2% | 🟢 89.5% | 🟢 95.2% | 🟢 89.5% | 🟢 95.8% | 🟢 86.4% |
-| World entities | 🔴 3.2% | 🔴 7.4% | 🔴 4.3% | 🟠 23.4% | 🔴 7.1% | 🔴 8.6% | 🔴 6.5% |
-| Presentation | 🔴 3.7% | 🔴 9.2% | 🔴 3.6% | 🔴 11.0% | 🔴 6.4% | 🔴 9.6% | 🔴 3.8% |
+| Player | 🟢 78.5% | 🟢 93.1% | 🟢 74.7% | 🟢 93.1% | 🟢 89.5% | 🟢 89.3% | 🟢 75.5% |
+| Combat | 🟢 86.7% | 🟢 95.2% | 🟢 89.5% | 🟢 95.2% | 🟢 89.5% | 🟢 95.8% | 🟢 95.5% |
+| World entities | 🟢 83.1% | 🟢 88.4% | 🟢 86.4% | 🟢 94.2% | 🟢 92.9% | 🟢 86.3% | 🟢 80.8% |
+| Presentation | 🔴 3.7% | 🔴 9.8% | 🔴 3.6% | 🔴 11.6% | 🔴 6.4% | 🔴 10.7% | 🔴 3.8% |
 | Game systems | 🟠 39.3% | 🟢 63.0% | 🟠 36.7% | 🟢 66.7% | 🟡 40.0% | 🟢 63.0% | 🟠 28.9% |
-| NPCs | 🔴 0.0% | 🟠 20.8% | 🔴 0.0% | 🟠 30.7% | 🟠 33.3% | 🟠 20.7% | 🔴 0.0% |
+| NPCs | 🔴 0.0% | 🟠 21.4% | 🔴 0.0% | 🟠 31.3% | 🟠 33.3% | 🟠 21.1% | 🔴 0.0% |
 | Jedi AI | 🔴 0.0% | 🟡 41.3% | 🔴 0.0% | 🟢 89.1% | 🔴 0.0% | 🟠 36.8% | 🔴 0.0% |
 | Saber | 🔴 10.8% | 🟠 39.6% | 🔴 8.8% | 🟢 68.2% | 🟡 43.9% | 🟠 25.2% | 🔴 6.8% |
-| Weapons | 🟠 28.8% | 🟡 40.9% | 🟠 30.1% | 🟡 44.8% | 🟡 46.6% | 🟡 43.6% | 🟠 27.6% |
+| Weapons | 🟢 80.8% | 🟢 93.9% | 🟢 82.2% | 🟢 94.0% | 🟢 89.0% | 🟢 93.6% | 🟢 81.6% |
 | Force | 🔴 5.0% | 🟠 29.0% | 🔴 7.1% | 🟠 34.8% | 🟠 21.2% | 🟡 43.7% | 🟠 23.1% |
-| Mission scripting | 🔴 0.0% | 🟠 34.0% | 🔴 0.0% | 🟠 39.4% | 🔴 0.0% | 🟠 36.7% | 🔴 0.0% |
+| Mission scripting | 🔴 0.0% | 🟠 37.3% | 🔴 0.0% | 🟡 41.0% | 🟠 25.0% | 🟠 39.6% | 🔴 0.0% |
 | Networking | — | 🔴 0.0% | 🟠 26.3% | 🔴 0.0% | 🟡 42.1% | 🔴 0.0% | 🔴 18.5% |
 | Game modes | 🔴 0.0% | 🔴 0.0% | 🔴 7.7% | 🔴 0.0% | 🔴 7.0% | 🔴 0.0% | 🔴 12.5% |
 | Bots | — | — | 🟠 21.1% | — | 🟠 27.5% | — | 🔴 18.6% |
 | Vehicles | — | 🟠 28.6% | — | 🟠 28.6% | 🔴 0.0% | 🟠 32.5% | 🔴 0.0% |
-| **Overall** | **20.8%** | **30.4%** | **19.1%** | **40.6%** | **28.8%** | **29.9%** | **12.9%** |
+| **Overall** | **40.0%** | **45.6%** | **34.5%** | **53.8%** | **43.1%** | **43.2%** | **23.9%** |
 
-The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) separately tracks 723 decisions shared across all four variants, 881 shared only by the two campaigns and 585 shared only by the two multiplayer games. See the [map tracker](#playable-map-tracker) for playability.
+The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) separately tracks 1242 decisions shared across all four variants, 1576 shared only by the two campaigns and 1036 shared only by the two multiplayer games. See the [map tracker](#playable-map-tracker) for playability.
 
 ## Help test JKX
 
