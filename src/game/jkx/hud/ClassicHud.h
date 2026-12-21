@@ -54,11 +54,13 @@ public:
 	static void DrawPanelTurret( const idEntity &panel );
 	static void DrawVehicleHud( const idPlayer &player, const jkxMount &mount );
 	static void DrawClassicEmplaced( const idPlayer &player, const rvVehicle &mount );
-	static const char *WeaponHudIcon( const idDict &definition );
+	static const char *WeaponHudIcon( const idDict &definition, bool empty = false );
 	static void ClassicPic( float x, float y, float width, float height, const char *material, bool centered = false,
 							bool datapad = false, bool topAligned = false );
 
-	static int WeaponAmmo( idPlayer &player, int slot, const char *weapon );
+	static int WeaponAmmo( const idPlayer &player, int slot, const char *weapon );
+	static bool WeaponIconAvailable( const idPlayer &player, int slot );
+	static void DrawAmmoWarning( );
 	static const char *WeaponIconJK3( const char *weapon, bool empty = false );
 	static void InventoryCommand( const idCmdArgs &args );
 

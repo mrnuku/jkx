@@ -9,6 +9,12 @@ constexpr int TRIPMINE_AMMO_MAX = 5;
 constexpr int DETPACK_AMMO_MAX	= 5;
 
 namespace jkx {
+// CG_WeaponCheck tests the two base costs. The remote still has a free
+// trigger even when CG_WeaponSelectable requires an existing charge.
+constexpr bool WeaponCheck( int ammo, int primary, int alternate ) {
+	return ammo < 0 || ammo >= primary || ammo >= alternate;
+}
+
 // WPN_AmmoMax and WPN_EnergyPerShot accept zero. A missing table
 // uses the caller's defaults, while a loaded, zeroed weapon row is free.
 constexpr int AmmoParameterSP( int value, int fallback ) {
