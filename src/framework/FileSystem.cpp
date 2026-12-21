@@ -1501,7 +1501,11 @@ class idLevelLoadCacheManager;
 
 class idFileSystemLocal : public idFileSystem {
 public:
-							idFileSystemLocal( void );
+#ifdef JKX_SETUP
+	friend void MountConvertedContent( const char *path );
+#endif
+
+	idFileSystemLocal( void );
 
 	virtual void			Init( void );
 	virtual void			StartBackgroundDownloadThread( void );
@@ -1804,6 +1808,13 @@ static idCVar fs_mmapPacks( "fs_mmapPacks", "1", CVAR_SYSTEM | CVAR_BOOL, "memor
 
 idFileSystemLocal	fileSystemLocal;
 idFileSystem *		fileSystem = &fileSystemLocal;
+#ifdef JKX_SETUP
+void MountConvertedContent( const char *path ) {
+	fileSystemLocal.AddGameDirectory( path, "jkx" );
+	fileSystemLocal.ClearDirCache( );
+}
+#endif
+
 
 /*
 ================
@@ -5814,6 +5825,23 @@ void idFileSystemLocal::AddGameDirectory( const char *path, const char *dir ) {
 		searchPaths->next = search;
 		common->Printf( "Loaded pk4 %s with checksum 0x%x\n", pakfile.c_str(), pak->checksum );
 	}
+#ifdef JKX_SETUP
+	// A worker must see the same inputs as a clean installation. Loose
+	// editor and developer outputs alongside jkx.pk4 are not dependencies.
+	if ( !idStr::Icmp( dir, "jkx" ) &&
+		 ( cvarSystem->GetCVarBool( "jkx_worker" ) || cvarSystem->GetCVarBool( "jkx_configured" ) ) ) {
+		idStr executable = Sys_EXEPath( );
+		executable.StripFilename( ).BackSlashesToSlashes( );
+		idStr directory = path;
+		directory.BackSlashesToSlashes( );
+		if ( !directory.Icmp( executable ) ) {
+			searchpath_t *loose = searchPaths;
+			searchPaths			= loose->next;
+			delete loose->dir;
+			delete loose;
+		}
+	}
+#endif
 }
 
 /*

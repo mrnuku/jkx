@@ -3,6 +3,7 @@
 
 namespace jkxSetup {
 void Startup( );
+bool ValidSource( idStr &folder, bool academy );
 bool Repair( const char *title );
 const Settings *Active( );
 const char *Root( );

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Failure gates for native JKX module packaging; no real modules are modified."""
 
+import argparse
+import hashlib
 import importlib.util
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -44,6 +47,39 @@ class ModuleInterfaceTests(unittest.TestCase):
 
 
 class ReleaseMapTests(unittest.TestCase):
+    def test_on_demand_catalog_and_unmounted_grid(self):
+        (ROOT / ".tmp").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as tmp:
+            root = Path(tmp)
+            (root / "renderer-vk_x64.dll").write_bytes(b"fixture")
+            maps = root / "maps"
+            source = maps / "jk3/yavin1b.map"
+            source.parent.mkdir(parents=True)
+            source.write_bytes(b"scene")
+            metadata = source.with_suffix(".lightgrid")
+            metadata.write_text('map "maps/jk3/yavin1b" bounces 2 settingsHash 0x12345678')
+            pack = b"LGPK\x02" + bytes(11) + b"xV4\x12!"
+            source.with_suffix(".lightgridpack").write_bytes(pack)
+            args = argparse.Namespace(runtime=root, baked_maps=maps, upscale_pack=None)
+            with ZipFile(root / "package.zip", "x") as archive:
+                package.add_on_demand(archive, root, args)
+            with ZipFile(root / "package.zip") as archive:
+                self.assertEqual(set(archive.namelist()),
+                                 {"jkx/catalog.cfg", "lighting/grids.pk4", "renderer-vk_x64.dll"})
+                catalog = archive.read("jkx/catalog.cfg").decode()
+                for name in ("jk2/pit", "jk3/yavin1", "jk3/yavin1b"):
+                    self.assertRegex(catalog, rf'map "{name}" "[a-f0-9]{{64}}"')
+                with ZipFile(io.BytesIO(archive.read("lighting/grids.pk4"))) as grids:
+                    member = "maps/jk3/yavin1b.lightgridpack"
+                    self.assertEqual(grids.read(member), pack)
+                    scene_hash = hashlib.sha256(b"scene").hexdigest()
+                    pack_hash = hashlib.sha256(pack).hexdigest()
+                    self.assertEqual(grids.read("index.cfg").decode(),
+                                     f'grid "jk3/yavin1b" "{scene_hash}" "{pack_hash}" "{member}"\n')
+            metadata.write_text('map "maps/jk3/yavin1b" bounces 2 settingsHash 0x12345679')
+            with self.assertRaisesRegex(ValueError, "yavin1b"):
+                package.build_lighting(root / "bad.pk4", ["jk3/yavin1b"], maps)
+
     def test_movement_media_ownership(self):
         phases = [phase for phase in package.recipe()["phases"] if phase["name"] == "jk2-movement"]
         self.assertEqual(len(phases), 1)

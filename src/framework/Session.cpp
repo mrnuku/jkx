@@ -27,8 +27,7 @@ If you have questions concerning this license or the applicable additional terms
 */
 
 
-
-
+#include "../tools/setup/MapCache.h"
 #include "NativeInputDispatch.h"
 #include "Session_local.h"
 #include "NativeInputPublications.h"
@@ -4009,6 +4008,9 @@ static void Session_Map_f( const idCmdArgs &args ) {
 	string = "maps/";
 	string += map;
 	string.SetFileExtension( ".map" );
+	if ( !jkxSetup::Prepare( map ) ) {
+		return;
+	}
 	ff = fileSystem->FindFile( string, true );
 	switch ( ff ) {
 	case FIND_NO:
@@ -4078,6 +4080,9 @@ static void Session_DevMap_f( const idCmdArgs &args ) {
 	string = "maps/";
 	string += map;
 	string.SetFileExtension( ".map" );
+	if ( !jkxSetup::Prepare( map ) ) {
+		return;
+	}
 	ff = fileSystem->FindFile( string, true );
 	switch ( ff ) {
 	case FIND_NO:
@@ -6897,7 +6902,7 @@ void idSessionLocal::MoveToNewMap( const char *mapName ) {
 	idStr embeddedEntityFilter;
 	// Preserve filters already chosen by map/devmap/session-command callers.
 	Session_NormalizeMapPathAndEntityFilter( mapName, "", normalizedMapName, embeddedEntityFilter, false );
-	if ( normalizedMapName.Length() == 0 ) {
+	if ( normalizedMapName.Length( ) == 0 || !jkxSetup::Prepare( normalizedMapName ) ) {
 		return;
 	}
 	if ( embeddedEntityFilter.Length() > 0 ) {
@@ -8569,6 +8574,11 @@ Exits with mapSpawned = true
 ===============
 */
 void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
+	// Includes network joins and rotations that did not use the map command.
+	if ( !jkxSetup::Prepare( mapSpawnData.serverInfo.GetString( "si_map" ) ) ) {
+		common->Warning( "Map preparation failed before session handoff" );
+		return;
+	}
 	int		i;
 	bool	reloadingSameMap;
 
@@ -10553,7 +10563,8 @@ bool idSessionLocal::LoadGame( const char *saveName ) {
 		if ( !Session_IsSafeNormalizedMapPath( normalizedSaveMap ) ) {
 			common->Warning( "Savegame '%s' has unsafe map path '%s'", in.c_str(), saveMap.c_str() );
 			headerValid = false;
-		} else if ( !Session_SaveGameMapExists( normalizedSaveMap, normalizedEntityFilter ) ) {
+		} else if ( !jkxSetup::Prepare( normalizedSaveMap ) ||
+					!Session_SaveGameMapExists( normalizedSaveMap, normalizedEntityFilter ) ) {
 			common->Warning( "Savegame '%s' references unavailable map '%s'", in.c_str(), normalizedSaveMap.c_str() );
 			headerValid = false;
 			loadGameFailure = LOADGAME_FAILURE_MAP;

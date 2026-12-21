@@ -27,8 +27,7 @@ If you have questions concerning this license or the applicable additional terms
 */
 
 
-
-
+#include "../../tools/setup/MapCache.h"
 #include "AsyncNetwork.h"
 #include "ConnectRoster.h"
 #include "OutOfBandReply.h"
@@ -642,6 +641,9 @@ void idAsyncServer::ExecuteMapChange( void ) {
 		}
 	}
 
+	if ( !jkxSetup::Prepare( cvarSystem->GetCVarString( "si_map" ) ) ) {
+		return;
+	}
 	// make sure the map/gametype combo is good
 	//game->GetBestGameType( cvarSystem->GetCVarString("si_map"), cvarSystem->GetCVarString("si_gametype"), bestGameType );
 	//cvarSystem->SetCVarString("si_gametype", bestGameType );
