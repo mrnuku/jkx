@@ -375,7 +375,7 @@ Each ID links back from either definition index. Within the NPC rows, a function
 |---|---|---|
 | <a id="m118"></a>M118 | [`WP_ResistForcePush`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5431), [`WP_ForceKnockdown`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5491) | [`jkxJedi::ResistJediThrow`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ResistJediThrow"), [`jkxJedi::PlayThrowResistance`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::PlayThrowResistance"), [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReceiveForceThrow") |
 | <a id="m119"></a>M119 | [`G_Throw`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L308), [`ForceThrow`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5605) | [`ForceThrow`](../../src/game/jkx/sp/force/Throw.inl "ForceThrow"), [`jkxNPC::ApplyThrowVelocity`](../../src/game/jkx/ai/NPC.cpp "jkxNPC::ApplyThrowVelocity"), [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReceiveForceThrow") |
-| <a id="m120"></a>M120 | [`ForceSpeed`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6557) | [`ForceSpeedScale`](../../src/game/jkx/weapon/ForceSpeed.h "ForceSpeedScale"), [`PlayerForceTimeScale`](../../src/game/jkx/weapon/ForceSpeed.h "PlayerForceTimeScale") |
+| <a id="m120"></a>M120 | [`ForceSpeed`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6557) | [`ForceSpeedScale`](../../src/game/jkx/force/Speed.h "ForceSpeedScale"), [`PlayerForceTimeScale`](../../src/game/jkx/weapon/ForceSpeed.h "PlayerForceTimeScale") |
 | <a id="m121"></a>M121 | [`ForceHeal`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6583) | [`idPlayer::UpdateJK2ForceHeal`](../../src/game/jkx/gamesys/PlayerForce.inl "idPlayer::UpdateJK2ForceHeal"), [`idPlayer::ForceHeal`](../../src/game/jkx/gamesys/PlayerForce.inl "idPlayer::ForceHeal") |
 | <a id="m122"></a>M122 | [`ForceTelepathy`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6710), [`WP_CheckBreakControl`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6669) | [`idPlayer::ForceTelepathy`](../../src/game/jkx/gamesys/PlayerForce.inl "idPlayer::ForceTelepathy"), [`jkxJedi::ResistMindTrick`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ResistMindTrick") |
 | <a id="m123"></a>M123 | [`ForceGrip`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6894) | [`idPlayer::UpdateJK2ForceGrip`](../../src/game/jkx/gamesys/PlayerForce.inl "idPlayer::UpdateJK2ForceGrip"), [`UpdateGripHold`](../../src/game/jkx/weapon/ForceGrip.h "UpdateGripHold"), [`jkxJedi::BreakGrip`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::BreakGrip") |
@@ -1854,7 +1854,7 @@ Declaration, data table or other file-level reference.
 
 | Line | Definition | Crosswalk |
 |---:|---|---|
-| — | [`ForceSpeedScale`](../../src/game/jkx/weapon/ForceSpeed.h "ForceSpeedScale") | [M120](#m120) · Retained · component of paired rule |
+| — | [`ForceSpeedScale`](../../src/game/jkx/force/Speed.h "ForceSpeedScale") | [M120](#m120) · Retained · component of paired rule |
 | — | [`PlayerForceTimeScale`](../../src/game/jkx/weapon/ForceSpeed.h "PlayerForceTimeScale") | [M120](#m120) · Retained · presentation |
 | — | [`ForceMovementRate`](../../src/game/jkx/weapon/ForceSpeed.h "ForceMovementRate") | Calls [`PlayerForceTimeScale`](../../src/game/jkx/weapon/ForceSpeed.h "PlayerForceTimeScale") |
 

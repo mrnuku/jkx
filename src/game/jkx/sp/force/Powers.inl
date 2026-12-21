@@ -33,8 +33,8 @@ static int RegenerateForce( idPlayer &player ) {
 		return energy;
 	}
 	const bool academy = jkx::AcademyForce( player );
-	const bool active  = args.GetInt( "force_speed_until" ) > gameLocal.time || args.GetInt( "force_grip_target" ) ||
-						 args.GetInt( "force_heal_remaining" ) ||
+	const bool active  = jkx::SpeedActive( gameLocal.time, args.GetInt( "force_speed_until" ) ) ||
+						 args.GetInt( "force_grip_target" ) || args.GetInt( "force_heal_remaining" ) ||
 						 args.GetInt( "force_lightning_until" ) > gameLocal.time ||
 						 ( args.GetBool( "jump_extend" ) && args.GetBool( "jump_played_cue" ) ) ||
 						 ( academy && jkx::UsingCampaignPower( player ) );

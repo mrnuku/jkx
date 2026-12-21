@@ -1,27 +1,54 @@
 #pragma once
 
 #include "../force/Powers.h"
+#include "../force/Speed.h"
 #include "../gamesys/PlayerAnimation.h"
 
 namespace jkx {
 
-// Outcast SP forceSpeedValue. Durations are measured on the slowed simulation clock.
-inline float ForceSpeedScale( int rank ) {
-	return 1.0f - 0.25f * idMath::ClampInt( 0, 3, rank );
+inline void PresentSpeedLoop( idPlayer &player, bool active ) {
+	if ( !gameLocal.isNewFrame || !gameLocal.GetLocalPlayer( ) ) {
+		return;
+	}
+	// The separate loop must not replace the start cue. Derive playback
+	// from current state so snapshot correction and save restore can stop it.
+	const int			  channel = SND_CHANNEL_CUSTOM + 2;
+	const int			  index	  = player.GetSoundEmitter( );
+	const idSoundEmitter *emitter = index > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, index ) : NULL;
+	const bool			  playing = emitter && emitter->CurrentlyPlaying( channel );
+	if ( active == playing ) {
+		return;
+	}
+	if ( !active ) {
+		player.StopSound( channel, false );
+		return;
+	}
+	const idDict *args =
+		gameLocal.isMultiplayer ? &player.spawnArgs : gameLocal.FindEntityDefDict( "force_assets", false );
+	const char *cue = args ? args->GetString( "snd_speed_loop" ) : "";
+	if ( *cue ) {
+		const idSoundShader *sound = declManager->FindSound( cue, false );
+		if ( sound ) {
+			player.StartSoundShader( sound, channel, 0, false, NULL );
+		}
+	}
 }
 
 inline float PlayerForceTimeScale( const idPlayer &player ) {
 	if ( player.health <= 0 ) {
 		return 1.0f;
 	}
-	const int speed = player.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time
+	const int speed = SpeedActive( gameLocal.time, player.spawnArgs.GetInt( "force_speed_until" ) )
 						  ? player.spawnArgs.GetInt( "force_speed_level" )
 						  : 0;
-	return ForceSpeedScale( Max( speed, ActiveRank( player, campaignPower_t::Rage ) - 1 ) );
+	return CampaignSpeedScale( speed, ActiveRank( player, campaignPower_t::Rage ) );
 }
 
-inline float ForceMovementRate( const idActor &actor ) {
-	if ( actor.spawnArgs.GetInt( "force_speed_until" ) <= gameLocal.time ) {
+// Both NPC_UpdateAngles paths compensate Speed alone. Academy PmoveSingle
+// also compensates Rage, using the same single simulation clock.
+inline float ForceMovementRate( const idActor &actor, bool translation = false ) {
+	if ( !SpeedActive( gameLocal.time, actor.spawnArgs.GetInt( "force_speed_until" ) ) &&
+		 !( translation && ActiveRank( actor, campaignPower_t::Rage ) ) ) {
 		return 1.0f;
 	}
 	const idPlayer *player = gameLocal.GetLocalPlayer( );
@@ -58,7 +85,7 @@ inline void SetScriptedPlaybackRate( idAnimator &animator, float timeScaleMod, b
 
 inline float GetTimeScaleMod( idActor &actor ) {
 	if ( gameLocal.isMultiplayer || gameLocal.inCinematic ||
-		 actor.spawnArgs.GetInt( "force_speed_until" ) <= gameLocal.time ) {
+		 !SpeedActive( gameLocal.time, actor.spawnArgs.GetInt( "force_speed_until" ) ) ) {
 		return 1.0f;
 	}
 	const idPlayer *player = gameLocal.GetLocalPlayer( );

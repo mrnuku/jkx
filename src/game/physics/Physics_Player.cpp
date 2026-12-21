@@ -4,6 +4,7 @@
 #include "../Game_local.h"
 #include "../bots/Bot.h"
 #include "../jkx/sp/MovementSpeed.h"
+#include "../jkx/weapon/ForceSpeed.h"
 #include "../jkx/entity/TargetActions.h"
 #include "../jkx/movement/Movement.h"
 #include "../jkx/movement/Direction.h"
@@ -1981,6 +1982,15 @@ void idPhysics_Player::MovePlayer( int msec ) {
 	// determine the time
 	framemsec = msec;
 	frametime = framemsec * 0.001f;
+	if ( !gameLocal.isMultiplayer && !gameLocal.inCinematic && self && self->GetGameTitle( ) != jkx::TITLE_UNSET &&
+		 self->IsType( idPlayer::Type ) ) {
+		// PmoveSingle compensates slide distance, gravity, friction and
+		// acceleration together. Keep movement timers in game milliseconds.
+		const idPlayer &actor = *static_cast<const idPlayer *>( self );
+		frametime *=
+			jkx::PlayerMoveRateSP( jkx::GameVariant( actor.GetGameTitle( ), false ), jkx::PlayerForceTimeScale( actor ),
+								   actor.spawnArgs.GetBool( "script_player_locked" ) );
+	}
 
 	// default speed
 	playerSpeed = walkSpeed;

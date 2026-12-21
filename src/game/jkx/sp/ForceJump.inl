@@ -4,6 +4,7 @@
 #include "../gamesys/Jump.h"
 #include "../movement/Movement.h"
 #include "../jk3sp/Movement.h"
+#include "force/Jump.h"
 
 namespace jkx {
 static bool SetJumpPose( idPlayer &player, const char *clip ) {
@@ -74,6 +75,8 @@ static void LandFromJump( idPlayer &player, int direction ) {
 	args.Delete( "takeoff_until" );
 	args.Delete( "jump_start_height" );
 	args.Delete( "jump_extend" );
+	args.Delete( "jump_played_cue" );
+	args.Delete( "jump_drain_at" );
 }
 
 static void SelectRisingPose( idPlayer &player, int rank, const idVec3 &velocity, const idAngles &angles ) {
@@ -127,27 +130,29 @@ static void ExtendForceJump( idPlayer &player, idPhysics_Player &physics, int ra
 	const idVec3 up		  = -physics.GetGravityNormal( );
 	const idVec3 velocity = physics.GetLinearVelocity( );
 	const float	 ascent	  = velocity * up;
-	const float	 height	  = physics.GetOrigin( ) * up - args.GetFloat( "jump_start_height" );
+	const float	 start	   = args.GetFloat( "jump_start_height" );
+	const float	 height	   = physics.GetOrigin( ) * up - start;
 	const float	 cap	  = JK2_JUMP_HEIGHTS[ rank ];
-	// PM_AirMove also caps a coasting jump after the button has been released.
-	if ( eligible && !physics.HasWalkableSupport( ) && ascent > 0 &&
-		 height + MS2SEC( gameLocal.msec ) * ascent >= cap ) {
-		physics.SetLinearVelocity( velocity - up * ascent );
-		args.Delete( "jump_extend" );
-		return;
-	}
-	if ( !args.GetBool( "jump_extend" ) || args.GetBool( "trigger_pushed" ) ) {
-		return;
-	}
+	const bool	 airborne  = !physics.HasWalkableSupport( ) && ascent > 0;
+	const bool	 extending = args.GetBool( "jump_extend" );
+	const int	 deadline  = args.GetInt( "jump_drain_at" );
+	float		 speed	   = ascent;
 	// PM_ForceJumpingUp is stricter than PM_AirMove's coasting height cap.
 	const char *legs	= player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 	const bool	special = InSpecialJump( legs ) || ( player.GetGameTitle( ) == GAME_JK3 && SpecialJumpJK3( legs ) );
-	if ( eligible && !special && player.usercmd.upmove >= 10 && !physics.HasWalkableSupport( ) && ascent > 0 &&
-		 physics.GetWaterLevel( ) < WATERLEVEL_HEAD && !args.GetBool( "lock_player_weapons" ) &&
-		 !args.GetBool( "slowMoFall" ) && physics.GetGravity( ).LengthSqr( ) > 0 ) {
-		if ( ( height <= JK2_JUMP_HEIGHTS[ 0 ] || energy > 0 ) && height < cap ) {
+	if ( extending && airborne && eligible && !special && !args.GetBool( "trigger_pushed" ) &&
+		 JumpHeldSP( player.usercmd.upmove, deadline != 0 ) && physics.GetWaterLevel( ) < WATERLEVEL_HEAD &&
+		 !args.GetBool( "lock_player_weapons" ) && !args.GetBool( "slowMoFall" ) &&
+		 physics.GetGravity( ).LengthSqr( ) > 0 ) {
+		const bool active = args.GetBool( "jump_played_cue" );
+		if ( gameLocal.isNewFrame && JumpDrainDueSP( active, player.usercmd.upmove, gameLocal.time, deadline ) ) {
+			energy = Max( 0, energy - JK2_JUMP_ENERGY_COST );
+			SpendForcePower( args, energy );
+			args.SetInt( "jump_drain_at", gameLocal.time + JK2_JUMP_DRAIN_INTERVAL );
+		}
+		if ( ExtendAscentSP( height, JK2_JUMP_HEIGHTS[ 0 ], cap, energy ) ) {
 			if ( height > JK2_JUMP_HEIGHTS[ 0 ] && gameLocal.isNewFrame ) {
-				if ( !args.GetBool( "jump_played_cue" ) ) {
+				if ( !active ) {
 					// Raven PM_CheckJump chooses the flip after clearing ordinary jump height.
 					// Read direction here so a player can steer after takeoff.
 					SelectRisingPose( player, rank, velocity, angles );
@@ -161,22 +166,24 @@ static void ExtendForceJump( idPlayer &player, idPhysics_Player &physics, int ra
 						SetJumpPose( player, land );
 					}
 				}
-				if ( gameLocal.time >= args.GetInt( "jump_drain_at" ) ) {
-					SpendForcePower( args, Max( 0, energy - JK2_JUMP_ENERGY_COST ) );
-					args.SetInt( "jump_drain_at", gameLocal.time + JK2_JUMP_DRAIN_INTERVAL );
-				}
 			}
-			const float speed	   = JK2_JUMP_VELOCITY + ( 1.0f - height / cap ) * JK2_JUMP_STRENGTHS[ rank ] * 0.1f;
-			const bool	reachesCap = height + MS2SEC( gameLocal.msec ) * speed >= cap;
-			physics.SetLinearVelocity( velocity + up * ( ( reachesCap ? 0.0f : speed ) - ascent ) );
-			return;
+			speed = JumpSpeedSP( height, cap, JK2_JUMP_STRENGTHS[ rank ], JK2_JUMP_VELOCITY );
+		} else {
+			// WP_ForcePowerAvailable always accepts levitation. A held,
+			// depleted jump still blocks recovery while rising.
+			speed = JumpCoastSP( height, JK2_JUMP_HEIGHTS[ 0 ], cap, ascent, JK2_JUMP_VELOCITY );
 		}
-		const float remaining = height > JK2_JUMP_HEIGHTS[ 0 ] && height < cap - JK2_JUMP_HEIGHTS[ 0 ]
-									? Min( ascent, JK2_JUMP_VELOCITY )
-									: 0.0f;
-		physics.SetLinearVelocity( velocity + up * ( remaining - ascent ) );
+	} else if ( extending ) {
+		args.Delete( "jump_extend" );
+		args.Delete( "jump_drain_at" );
 	}
-	args.Delete( "jump_extend" );
+	// PM_AirMove checks the result of PM_CheckJump, including released jumps.
+	if ( eligible && airborne && JumpAtCapSP( start, height, speed, MS2SEC( gameLocal.msec ), cap ) ) {
+		speed = 0.0f;
+	}
+	if ( speed != ascent ) {
+		physics.SetLinearVelocity( velocity + up * ( speed - ascent ) );
+	}
 }
 
 static trace_t JumpTrace( idPlayer &player, const idBounds &hull, const idVec3 &from, const idVec3 &delta, int mask ) {

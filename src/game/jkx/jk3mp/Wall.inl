@@ -135,9 +135,7 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 		WallEventJK3MP( false );
 		return true;
 	}
-	if ( !pressed || EventIsPosted( &EV_FallingToDeath ) || !weapon ||
-		 ( !weapon->IsType( jkxWeaponSaber::Type ) && GetCurrentWeapon( ) != 12 ) || jkx::InRollMP( move ) ||
-		 jkx::KnockedDown( predicted.hand ) ||
+	if ( !pressed || jkx::InRollMP( move ) || jkx::KnockedDown( predicted.hand ) ||
 		 ( jkx::SpecialJumpMP( move, true ) && move != jumpMove_t::Backflip && remaining > 0 ) ) {
 		return false;
 	}

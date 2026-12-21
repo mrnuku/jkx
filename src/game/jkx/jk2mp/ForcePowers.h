@@ -3,26 +3,6 @@
 #include "../mp/DeathDrops.h"
 
 namespace jkx {
-// ForceSpeed and WP_ForcePowerStart. Cancellation is strictly after the
-// deactivation deadline, even when the owner cannot afford a new cast.
-inline bool ForceSpeed( int rank, int now, int &energy, int &until, int &cancelTime, float &scale ) {
-	if ( SpeedActive( now, until ) ) {
-		if ( now <= cancelTime ) {
-			return false;
-		}
-		until = 0;
-		return true;
-	}
-	if ( rank < 1 || rank > 3 || energy < 50 ) {
-		return false;
-	}
-	energy -= 50;
-	cancelTime = now + 1500;
-	until	   = now + 5000 * ( rank + 1 );
-	scale	   = 2.0f;
-	return true;
-}
-
 // ForceLightningDamage only refreshes the victim when less than 400 ms remain.
 constexpr int ElectrifyTime( int now, int until ) {
 	return until < now + 400 ? now + 800 : until;

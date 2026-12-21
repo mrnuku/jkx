@@ -39,9 +39,9 @@ void ForcePowerStopJK3( idActor &actor, campaignPower_t power ) {
 // toggle is running. Sample before publishing the new power's deadline.
 static void DebounceForceDeactivateTime( idActor &actor, int now ) {
 	const int delay = ForceDeactivateDelayJK3(
-		actor.spawnArgs.GetInt( "force_speed_until" ) > now, ActiveRank( actor, campaignPower_t::Protect ) != 0,
-		ActiveRank( actor, campaignPower_t::Absorb ) != 0, ActiveRank( actor, campaignPower_t::Rage ) != 0,
-		ActiveRank( actor, campaignPower_t::Sight ) != 0 );
+		SpeedActive( now, actor.spawnArgs.GetInt( "force_speed_until" ) ),
+		ActiveRank( actor, campaignPower_t::Protect ) != 0, ActiveRank( actor, campaignPower_t::Absorb ) != 0,
+		ActiveRank( actor, campaignPower_t::Rage ) != 0, ActiveRank( actor, campaignPower_t::Sight ) != 0 );
 	actor.spawnArgs.SetInt( "force_deactivate", now + delay );
 }
 

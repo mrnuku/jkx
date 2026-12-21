@@ -11516,6 +11516,11 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity, bo
 
 	origin = GetPhysics()->GetOrigin();
 	gravityVector = physicsObj.GetGravity();
+	if ( jkx::MultiplayerBounds( variant ) ) {
+		// EndMove has the pre-step velocity and Force jump origin. Keep
+		// the view response here without dealing a second landing hit.
+		noDamage = true;
+	}
 	if ( jkx::MultiplayerBounds( variant ) && gravityVector == vec3_origin ) {
 		// The zero-gravity push can meet a floor without falling. As in
 		// the MP landing step, there is no ballistic impact to solve.
@@ -13670,6 +13675,8 @@ void idPlayer::EvaluateControls( int campaignLimit ) {
 			}
 		}
 		UpdateJK2ForceBinding( );
+		jkx::PresentSpeedLoop( *this, health > 0 &&
+										  jkx::SpeedActive( gameLocal.time, spawnArgs.GetInt( "force_speed_until" ) ) );
 		UpdateJK2ForceHeal( );
 	}
 	AdjustSpeed( campaignLimit );
@@ -13764,11 +13771,6 @@ void idPlayer::AdjustSpeed( int campaignLimit ) {
 		speed *= 0.33f;
 	}
 
-	if ( IsJK2ForceWorld( ) && CanUseJK2Force( this ) && jkx::PlayerForceTimeScale( *this ) < 1.0f ) {
-		const float scale = jkx::PlayerForceTimeScale( *this );
-		speed /= scale;
-		crouchSpeed /= scale;
-	}
 	if ( OpenQ4_TurboModeActive() ) {
 		speed *= OPENQ4_TURBO_MOVE_SCALE;
 		crouchSpeed *= OPENQ4_TURBO_MOVE_SCALE;

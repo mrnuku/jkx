@@ -25,7 +25,7 @@ further changes to the system possible.
 #include "../jkx/ai/PushCommand.inl"
 
 static void ApplyDuelistMovement( idAI &actor, idVec3 &delta ) {
-	const float scale = jkx::ForceMovementRate( actor );
+	const float scale = jkx::ForceMovementRate( actor, true );
 	if ( actor.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( actor ).ApplySpecialMoveDelta( delta, scale ) ) {
 		return;
 	}

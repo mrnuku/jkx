@@ -20450,9 +20450,16 @@ static void ExportJK2ForceAudio( const char *base ) {
 	};
 
 	const forceAudio_t cues[] = {
-		{ "jump", "jump.mp3" },			 { "push", "push.mp3" },		   { "pull", "pull.mp3" },
-		{ "heal", "heal.wav" },			 { "speed", "speed.mp3" },		   { "grip", "grip.mp3" },
-		{ "mindtrick", "distract.wav" }, { "lightning", "lightning.mp3" },
+		{ "jump", "jump.mp3" },
+		{ "push", "push.mp3" },
+		{ "pull", "pull.mp3" },
+		{ "heal", "heal.wav" },
+		{ "speed", "speed.mp3" },
+		{ "speed_loop", "speedloop.wav" },
+		{ "jump_build", "jumpbuild.mp3" },
+		{ "grip", "grip.mp3" },
+		{ "mindtrick", "distract.wav" },
+		{ "lightning", "lightning.mp3" },
 	};
 	const idStr definition = "def/force_assets.def";
 	const idStr sounds	   = "sound/force.sndshd";
@@ -20484,8 +20491,8 @@ static void ExportJK2ForceAudio( const char *base ) {
 			break;
 		}
 		owned.Append( output );
-		declarations +=
-			va( "%s\n{\nminDistance 2\nmaxDistance 24\nvolumeDb 0\n%s\n}\n", shader.c_str( ), output.c_str( ) );
+		declarations += va( "%s\n{\n%sminDistance 2\nmaxDistance 24\nvolumeDb 0\n%s\n}\n", shader.c_str( ),
+							!idStr::Cmp( cue.power, "speed_loop" ) ? "looping\n" : "", output.c_str( ) );
 		defs += va( "\"snd_%s\" \"%s\"\n", cue.power, shader.c_str( ) );
 	}
 	defs += "}\n";

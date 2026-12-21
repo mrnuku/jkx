@@ -14,6 +14,7 @@
 #include "../mp/Player.h"
 #include "../mp/ai/Bot.h"
 #include "ai/BotTactics.h"
+#include "../mp/ai/Jump.h"
 
 namespace {
 idCVar bot_camp( "bot_camp", "1", CVAR_GAME | CVAR_BOOL, "Allow Outcast bots to use authored camping points" );
@@ -51,6 +52,9 @@ struct navigation_t {
 	int				isCamping			= 0;
 	int				duckTime			= 0;
 	int				jumpTime			= 0;
+	int				jumpPrep			= 0;
+	int				jumpHoldTime		= 0;
+	bool			jumpForward			= false;
 	jkx::campPose_t campPose			= jkx::campPose_t::none;
 	int	 wpSeenTime			 = 0;
 	int	 wpTravelTime		 = 0;
@@ -201,6 +205,7 @@ static int CheckForShorterRoutes( idPlayer *self, int current, int destination )
 	}
 	const int rank		= self->spawnArgs.GetInt( "force_jump_level" );
 	int		  bestIndex = current;
+	bool	  jump		= false;
 	float	  bestLen	= TotalTrailDistance( current, destination );
 	for ( int i = 0; i < trail[ current ].neighbors.Num( ); i++ ) {
 		const shortcut_t &link = trail[ current ].neighbors[ i ];
@@ -210,7 +215,15 @@ static int CheckForShorterRoutes( idPlayer *self, int current, int destination )
 		const float length = TotalTrailDistance( link.target, destination );
 		if ( length >= 0 && ( bestLen < 0 || length < bestLen - 64 ) ) {
 			bestIndex = link.target;
+			jump	  = link.forceJumpTo > 0;
 			bestLen	  = length;
+		}
+	}
+	if ( jump ) {
+		state.beStill = gameLocal.time + 1000;
+		if ( state.jumpPrep <= gameLocal.time ) {
+			state.jumpHoldTime = gameLocal.time + jkx::BotJumpHoldMP( true, false, false );
+			state.jumpForward  = trail[ bestIndex ].origin.z - self->GetPhysics( )->GetOrigin( ).z - 24 < 64;
 		}
 	}
 	return bestIndex;
@@ -318,6 +331,8 @@ void DropWaypoint( idPlayer *self, navigation_t &state, jkx::routeStatus_t reaso
 						  state.wpCurrent, static_cast<int>( reason ), gameLocal.time, state.wpSeenTime,
 						  state.wpTravelTime );
 	}
+	state.jumpHoldTime = 0;
+	state.jumpPrep	   = 0;
 	state.avoidPoint = state.wpCurrent;
 	state.wpCurrent	 = -1;
 }
@@ -341,7 +356,18 @@ void jkxBotRoute::ApplyTraversal( int slot, usercmd_t &cmd ) {
 		cmd.forwardmove = 0;
 		cmd.rightmove	= 0;
 		cmd.upmove		= 0;
-	} else if ( state.duckTime > gameLocal.time ) {
+	}
+	// beStill suppresses path steering, not the later EA_Jump command.
+	if ( !state.waitingForNow && state.jumpHoldTime > gameLocal.time ) {
+		cmd.upmove = 127;
+		if ( state.jumpForward ) {
+			cmd.forwardmove = 127;
+		}
+	}
+	if ( state.waitingForNow || state.beStill > gameLocal.time ) {
+		return;
+	}
+	if ( state.duckTime > gameLocal.time ) {
 		cmd.upmove = -127;
 	} else if ( state.jumpTime > gameLocal.time ) {
 		cmd.upmove = 127;
@@ -652,6 +678,8 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 	state.refreshRoute	  = false;
 	state.waitingForNow	  = false;
 	if ( pursuingEnemy ) {
+		state.jumpHoldTime	= 0;
+		state.jumpPrep		= 0;
 		state.duckTime		= 0;
 		state.jumpTime		= 0;
 		state.beStill		= 0;
@@ -678,6 +706,27 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 		state.duckTime = gameLocal.time + 100;
 	}
 	UpdateMoverWait( self, state, origin );
+	const int	now		  = gameLocal.time;
+	const float rise	  = trail[ current ].origin.z - origin.z;
+	const bool	knowsJump = self->spawnArgs.GetInt( "force_jump_level" ) > 0;
+	const bool	high	  = ( flags & jkx::WPFLAG_JUMP ) && rise + 16 > 40;
+	if ( high && !knowsJump && rise + 16 > 64 ) {
+		DropWaypoint( self, state, jkx::routeStatus_t::unreachable );
+		return true;
+	}
+	if ( high && knowsJump ) {
+		if ( self->GetPhysics( )->HasGroundContacts( ) && state.jumpPrep < now - 300 ) {
+			state.jumpPrep = now + 700;
+		}
+		state.beStill	 = now + 300;
+		state.jumpTime	 = 0;
+		state.wpSeenTime = Max( state.wpSeenTime, now + 600 );
+	}
+	const int hold = jkx::BotJumpHoldMP( high && knowsJump, trail[ current ].forceJumpTo != 0, state.jumpPrep > now );
+	if ( hold ) {
+		state.jumpHoldTime = now + hold;
+	}
+	state.jumpForward	 = rise < 64;
 	const float distance = ( trail[ current ].origin - origin ).Length( );
 	if ( !jkx::BotTouchesDestination( distance ) ) {
 		return refresh;

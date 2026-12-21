@@ -1,4 +1,5 @@
 #pragma once
+#include "../force/Speed.h"
 
 namespace jkx {
 // CanCounterThrow uses weaponTime for both the fire and switch timers.
@@ -55,11 +56,6 @@ inline int ForceHeal( bool academy, int rank, int health, int maximum, int &ener
 	energy -= cost;
 	const int amount = academy ? healJK3[ rank ] : healJK2[ rank ];
 	return amount < maximum - health ? amount : maximum - health;
-}
-
-// WP_ForcePowersUpdate stops timed powers strictly after their deadline.
-constexpr bool SpeedActive( int now, int until ) {
-	return until != 0 && now <= until;
 }
 
 enum class handExtend_t {

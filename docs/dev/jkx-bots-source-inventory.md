@@ -876,3 +876,7 @@ On the isolated Outcast loopback, JKX_BOT_FORGET reported slot 2 before the huma
 ### W8 Academy multiplayer voices
 
 The native roster exporter now publishes a separate team sound declaration. Staging verifies all 29 calls per voice and checks that every referenced sample is present. See [speaker coverage and pending live checks](jkx-world-source-inventory.md#w8-academy-speaker-voice-banks).
+
+### F4 waypoint jumps
+
+The earlier charged-bot finding missed the second timer assignment in StandardBotAI (Outcast ai_main.c around 6712 and Academy around 7295). Both games convert remaining charge time to a half-duration jump hold and clear it before the later Force selection block. The waypoint controller now requests that hold, including preparation, shortcut and forward-movement gates. It does not grant levitation. Check the first rising waypoint and an explicitly marked neighbor with and without sufficient rank in F9.
