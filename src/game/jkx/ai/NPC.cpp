@@ -6,6 +6,7 @@
 #include "../entity/BinaryMover.h"
 #include "../entity/TargetActions.h"
 #include "../sp/Inventory.h"
+#include "../sp/NPCInventory.h"
 #include "../sp/Look.h"
 #include "../weapon/ArsenalPickupPolicy.h"
 #include "../entity/PeriodicMover.h"
@@ -374,7 +375,29 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 	}
 }
 
+int jkx::NPCAmmoCount( const idDict &args, weapon_t weapon ) {
+	const char *key = NPCAmmo( weapon ).key;
+	return key ? args.GetInt( key ) : -1;
+}
+
+void jkx::SetNPCAmmo( idDict &args, weapon_t weapon, int amount ) {
+	const char *key = NPCAmmo( weapon ).key;
+	if ( key ) {
+		args.SetInt( key, amount );
+	}
+}
+
 void jkxNPC::Spawn( ) {
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+		spawnArgs.SetInt( "npc_weapons", spawnArgs.GetInt( "npc_weapons" ) | jkx::NPCWeaponBit( weapon ) );
+		const char *key = jkx::NPCAmmo( weapon ).key;
+		if ( key && !spawnArgs.FindKey( key ) ) {
+			// NPC_SetWeapons deliberately starts team-assigned weapons at
+			// 100, even when the ordinary pickup ceiling is lower.
+			jkx::SetNPCAmmo( spawnArgs, weapon, 100 );
+		}
+	}
 	spawnArgs.SetInt( "respawnTime", gameLocal.time );
 	if ( AcademyBehavior( ) ) {
 		jkx::ClassSetDontFleeJK3( spawnArgs, team == TEAM_MARINE );
@@ -3591,7 +3614,14 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 0.0f ) {
 		Disarm( );
 	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && ( value == 1.0f || value == 2.0f ) ) {
-		idThread::ReturnInt( EquipBlaster( value == 2.0f ) );
+		const bool equipped = EquipBlaster( value == 2.0f );
+		if ( equipped && !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
+			// Q3_SetWeapon replaces the loadout and bypasses the pickup ceiling.
+			const jkx::weapon_t weapon = value == 2.0f ? jkx::weapon_t::WP_BRYAR_PISTOL : jkx::weapon_t::WP_BLASTER;
+			spawnArgs.SetInt( "npc_weapons", jkx::NPCWeaponBit( weapon ) );
+			jkx::SetNPCAmmo( spawnArgs, weapon, 999 );
+		}
+		idThread::ReturnInt( equipped );
 		return;
 	} else if ( idStr::Icmp( field, "SET_AGGRESSION" ) == 0 ) {
 		if ( value >= 1 && value < 6 && jkx::ScriptAggression( int( value ) ) ) {
@@ -4545,6 +4575,32 @@ static const char *NPCHoldableCounter( const idDict &item ) {
 	return !idStr::Icmp( source, "item_seeker" ) ? "seeker_count" : NULL;
 }
 
+static jkx::weapon_t NPCAmmoPickup( const idDict &args, bool &ammoOnly, int &quantity ) {
+	const arsenalPickupPolicy_t *policy		= ArsenalPickupPolicy( args.GetInt( "arsenal_slot" ) );
+	const char					*definition = policy ? policy->weapon : args.GetString( "inv_weapon" );
+	jkx::weapon_t				 weapon		= jkxWeaponFire::FromDefinition( definition );
+	ammoOnly								= policy ? args.GetBool( "arsenal_ammo_only" ) : !*definition;
+	if ( !ammoOnly ) {
+		quantity = weapon == jkx::weapon_t::WP_BRYAR_PISTOL || weapon == jkx::weapon_t::WP_BLASTER_PISTOL ||
+						   weapon == jkx::weapon_t::WP_BLASTER
+					   ? 10
+					   : 50;
+		return weapon;
+	}
+	static constexpr jkx::weapon_t pools[] = { jkx::weapon_t::WP_BLASTER,  jkx::weapon_t::WP_DISRUPTOR,
+											   jkx::weapon_t::WP_REPEATER, jkx::weapon_t::WP_ROCKET_LAUNCHER,
+											   jkx::weapon_t::WP_THERMAL,  jkx::weapon_t::WP_TRIP_MINE,
+											   jkx::weapon_t::WP_DET_PACK };
+	for ( jkx::weapon_t pool : pools ) {
+		const char *key = va( "inv_%s", jkx::NPCAmmo( pool ).key );
+		if ( args.FindKey( key ) ) {
+			quantity = args.GetInt( key );
+			return pool;
+		}
+	}
+	return jkx::weapon_t::WP_NONE;
+}
+
 bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 	const bool academy = AcademyBehavior( );
 	const bool dropped = EligibleDrop( item ) && CanRecoverWeapon( );
@@ -4603,18 +4659,41 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 		const int count = item.spawnArgs.GetInt( "count" );
 		health			= Min( maximum, health + ( count ? count : amount ) );
 	} else {
-		// Pickup_Weapon changes the NPC's active gun only when unarmed.
-		const jkx::weapon_t weapon = PickupWeapon( item, academy );
-		if ( item.spawnArgs.GetBool( "arsenal_ammo_only" ) || !spawnArgs.GetBool( "weapon_none" ) ||
-			 weapon == jkx::weapon_t::WP_NONE || !EquipPickupWeapon( weapon ) ) {
+		bool				ammoOnly  = false;
+		int					quantity  = 0;
+		const jkx::weapon_t weapon	  = NPCAmmoPickup( item.spawnArgs, ammoOnly, quantity );
+		const bool			explosive = jkx::AmmoGrantsWeapon( weapon );
+		if ( weapon == jkx::weapon_t::WP_NONE ||
+			 ( !ammoOnly && !explosive && PickupWeapon( item, academy ) != weapon ) ) {
 			return false;
 		}
-		const int until = gameLocal.time + 1000 + jk2::RandomInteger( gameLocal.random, 2001 );
-		spawnArgs.SetInt( "duck", until );
-		spawnArgs.SetInt( "roamTime", until );
-		spawnArgs.SetInt( "stick", until );
-		spawnArgs.SetInt( "verifyCP", until );
-		spawnArgs.SetInt( "attackDelay", gameLocal.time + 600 );
+		const int  bit	   = jkx::NPCWeaponBit( weapon );
+		const int  weapons = spawnArgs.GetInt( "npc_weapons" );
+		const bool owned   = ( weapons & bit ) != 0 || jkxWeaponFire::Equipped( *this ) == weapon;
+		const int  reserve = Max( 0, jkx::NPCAmmoCount( spawnArgs, weapon ) );
+		const int  after =
+			jkx::NPCAmmoAfterPickup( weapon, owned, ammoOnly, item.spawnArgs.FindKey( "npcDropTime" ) != NULL, reserve,
+									 quantity, item.spawnArgs.GetInt( "count" ) );
+		if ( after < 0 ) {
+			return false;
+		}
+		// Pickup_Weapon changes an unarmed NPC's gun. A second weapon or
+		// loose explosive ammo grants ownership without changing the pose.
+		if ( !ammoOnly && spawnArgs.GetBool( "weapon_none" ) ) {
+			if ( !EquipPickupWeapon( weapon ) ) {
+				return false;
+			}
+			const int until = gameLocal.time + 1000 + jk2::RandomInteger( gameLocal.random, 2001 );
+			spawnArgs.SetInt( "duck", until );
+			spawnArgs.SetInt( "roamTime", until );
+			spawnArgs.SetInt( "stick", until );
+			spawnArgs.SetInt( "verifyCP", until );
+			spawnArgs.SetInt( "attackDelay", gameLocal.time + 600 );
+		}
+		if ( !ammoOnly || explosive ) {
+			spawnArgs.SetInt( "npc_weapons", weapons | bit );
+		}
+		jkx::SetNPCAmmo( spawnArgs, weapon, after );
 	}
 	if ( dropped && goal ) {
 		StopMove( MOVE_STATUS_DONE );

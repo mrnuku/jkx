@@ -19,3 +19,17 @@ static_assert( jkx::BatteryTransfer( 2499, 1000 ) == 1 && jkx::BatteryTransfer( 
 static_assert( jkx::BatteryTransfer( 100, 1000 ) == 1000 && jkx::BatteryTransfer( 0, 0 ) == 0 );
 static_assert( jkx::GonkReserve( 0 ) == 2000 && jkx::GonkReserve( 1 ) == 1875 );
 static_assert( jkx::GonkReserve( 2 ) == 1250 && jkx::GonkReserve( 3 ) == 1250 );
+
+
+#include "src/game/jkx/sp/NPCInventory.h"
+
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_BLASTER, true, false, false, 300, 10, 1 ) == -1 );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_BLASTER, false, false, false, 300, 10, 1 ) == 300 );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_BLASTER, true, false, false, 100, 10, 1 ) == 110 );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_BLASTER, true, false, true, 100, 10, 1 ) == 101 );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_FLECHETTE, false, true, false, 390, 50, 5 ) == 395 );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_REPEATER, false, true, false, 390, 50, 2147483647 ) == 400 );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_TRIP_MINE, false, true, false, 5, 3, 0 ) == 5 );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_TRIP_MINE, true, true, false, 5, 3, 0 ) == -1 );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_ROCKET_LAUNCHER, false, true, false, 10, 3, 0 ) == -1 );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_STUN_BATON, false, false, false, 0, 50, 0 ) == 0 );

@@ -4512,3 +4512,13 @@ Raven JK2MP 85f5846 and JK3MP d71d53e, game/g_object.c G_RunObject (258–325 an
 Flying mines cannot take damage. Stick retains the sweep endpoint, activation and shot eligibility. Both arenas poll a point ray from the mount every 100 ms after one second and delay a trip by 50 ms. Outcast alternate is timed and cannot be shot. Academy alternate arms its proximity check after two seconds. Campaign mines retain their offset and thick beam.
 
 Release compilation and openq4-jk2-combat-policy-test passed for material, slot, water, angle, trigger and alternate timing boundaries. W9 still needs actual damage delivery, mount collision, late-join beam, pause and alternate trap regressions. Shot-triggered blast scaling and other object producers remain separate checks.
+
+### W8 Campaign NPC ammunition
+
+Raven JK2SP 85f5846 and JK3SP d71d53e, game/bg_misc.cpp BG_CanItemBeGrabbed, g_items.cpp Pickup_Ammo, Add_Ammo2 and Pickup_Weapon, NPC_spawn.cpp NPC_SetWeapons, Q3_Interface.cpp Q3_SetWeapon, NPC_combat.cpp WeaponThink and bg_pmove.cpp PM_Weapon. OpenJK retains the distinction between an owned weapon, an active weapon and a shared reserve. Both items.dat tables give a pistol or blaster ten rounds and the remaining supported long guns fifty.
+
+UseTargetGive calls PickupTargetItem after the existing actor filters. A full pool rejects duplicates but permits a new weapon. Loose explosive ammo also gives ownership. A loose ammo count overrides quantity, while weapon count applies only on drops. An armed recipient keeps the gun, attachment and timers. An unarmed recipient must successfully equip before spending the item. Existing actor spawn arguments carry the ownership mask and pool counts through saves. Team equipment starts with 100 and supported scripted blaster replacement sets 999. Full authored multi-weapon initialization, saber handoff and special armor remain separate.
+
+AttackRanged charges the active campaign pool once before the accepted salvo. Outcast replenishes below ten. Academy tests the primary then alternate cost. Native firing requests are the refill boundary. Cinematic direct fire bypasses PM_Weapon. Mounted and player-controlled requests receive no autonomous refill. The MP command and inventory path is unchanged.
+
+Release and openq4-jk2-combat-policy-test passed with duplicate, cap, drop, explosive, charging, refill-order and command ownership assertions. W9 must check armed and unarmed grants, duplicate retry after spending, scripted shots, save continuity and attachment retention in both campaigns.
