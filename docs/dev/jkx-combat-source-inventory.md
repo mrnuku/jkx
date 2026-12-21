@@ -840,3 +840,7 @@ The explicit CFL_HEAVYMELEE grant now travels from native class conversion throu
 ### F6 defensive powers
 
 Both MP damage paths halve active Rage damage before armor. After armor, Protect computes the chargeable cap and reserve shortfall. A client-sourced Rage hit also gets rank reduction and a one-health floor. Academy exempts unprotected damage. SP Academy grants Absorb reserve on an actual hostile cast, never a second time on the resulting raw damage. See [F6](jkx-force-source-inventory.md#f6-enhancements).
+
+### Private duel boundaries
+
+Both MP titles reject third-party player damage and non-saber damage inside the pair before knockback. DEMP electrification runs first. World damage remains eligible. Campaigns bypass the gate. See [pair authority](jkx-modes-source-inventory.md#private-duel-authority).

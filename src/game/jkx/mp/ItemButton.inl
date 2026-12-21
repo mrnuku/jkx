@@ -82,8 +82,11 @@ void jkxMultiplayerPlayer::ItemButtonEventMP( int impulse ) {
 
 void jkxMultiplayerPlayer::UseSelectedItemMP( int tag ) {
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	// Only Academy PM_ItemUsable rejects selected use. The separate
+	// G_ItemUsable generic command path in both games lacks this check.
 	if ( health <= 0 || spectating || IsInVehicle( ) || WeaponHandActive( ) ||
-		 predicted.rejected.SpawnHeld( PrimaryHeldMP( *this ) ) || !HasHoldableMP( tag ) ) {
+		 ( academy && jkx::DuelOpponentMP( *this ) >= 0 ) || predicted.rejected.SpawnHeld( PrimaryHeldMP( *this ) ) ||
+		 !HasHoldableMP( tag ) ) {
 		return;
 	}
 	itemPressFrame = gameLocal.framenum;

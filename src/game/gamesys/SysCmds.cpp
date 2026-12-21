@@ -1305,6 +1305,13 @@ static void Cmd_LoadDeferred_f( const idCmdArgs & ) {
 	jkxMultiplayerPlayer::LoadDeferredPlayers( );
 }
 
+static void Cmd_EngageDuel_f( const idCmdArgs & ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( gameLocal.isMultiplayer && player && player->IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( player )->PrivateDuelCommand( );
+	}
+}
+
 static void Cmd_DuelTeam_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player && player->IsType( jkxMultiplayerPlayer::Type ) && rvDuelGameState::PowerDuel( ) ) {
@@ -7188,6 +7195,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "use_lightamp_goggles", Cmd_UseLightAmpGoggles_f, CMD_FL_GAME,
 						   "toggle carried light amplification goggles" );
 	cmdSystem->AddCommand( "loaddeferred", Cmd_LoadDeferred_f, CMD_FL_GAME, "load queued multiplayer player models" );
+	cmdSystem->AddCommand( "engage_duel", Cmd_EngageDuel_f, CMD_FL_GAME, "challenge or accept a private saber duel" );
 	cmdSystem->AddCommand( "duelteam", Cmd_DuelTeam_f, CMD_FL_GAME, "duelteam [free|single|double]" );
 	cmdSystem->AddCommand( "force_healother", Cmd_ForceTeamPower_f, CMD_FL_GAME, "heal nearby teammates" );
 	cmdSystem->AddCommand( "force_forcepowerother", Cmd_ForceTeamPower_f, CMD_FL_GAME,

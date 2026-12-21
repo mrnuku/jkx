@@ -48,4 +48,10 @@
 	"#str_989880" "Raketen"
 	"#str_989881" "Energiezellen"
 	"#str_989882" "Metallbolzen"
+	"#str_989890" "Duellherausforderung [engage_duel]"
+	"#str_989891" "Mach dich bereit"
+	"#str_989892" "Kämpfe!"
+	"#str_989893" "Sieg"
+	"#str_989894" "Niederlage"
+	"#str_989895" "Unentschieden"
 }

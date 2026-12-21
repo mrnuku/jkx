@@ -14,6 +14,7 @@
 #include "jkx/entity/IonCannon.h"
 #include "jkx/entity/Push.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/DuelContact.h"
 #include "jkx/mp/DamageContact.h"
 #include "jkx/combat/Accuracy.inl"
 #include "jkx/weapon/WeaponSaber.h"
@@ -1169,6 +1170,16 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 	const bool originalOwner = !redirected || originalShooter == owner.GetSpawnId( );
 	const bool playerOwner	 = owner && owner->IsType( idPlayer::Type );
 	const bool jediOwner	 = playerOwner && owner->GetGameTitle( ) != jkx::TITLE_UNSET;
+	// G_MissileImpact ends an outsider's missile before either the
+	// blade or body can deflect it. The splash excludes the direct hit.
+	if ( gameLocal.isMultiplayer && !gameLocal.isClient && ent->fl.takedamage &&
+		 ent->IsType( jkxMultiplayerPlayer::Type ) && jkx::DuelIgnoresShotMP( *ent, GetOwner( ) ) ) {
+		SetOrigin( collision.endpos );
+		GetPhysics( )->UnlinkClip( );
+		DefaultDamageEffect( collision, velocity, damageDefName );
+		Explode( &collision, false, collision.c.contents == jkxSaberMoveController::HELD_GUARD_CONTENTS ? NULL : ent );
+		return true;
+	}
 	// G_MissileImpact logs campaign hits before testing for a bounce. A
 	// blade clip is not a body contact just because it belongs to a player.
 	if ( jediOwner && !gameLocal.isMultiplayer && originalOwner &&

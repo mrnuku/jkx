@@ -371,6 +371,8 @@ def launch(args, role, options, commands):
     if role == "server":
         # The dedicated process has no renderer. Keep room for mode-specific rules.
         settings = {k: v for k, v in settings.items() if not k.startswith("r_")}
+        if getattr(args, "private_duel", False):
+            settings["g_privateDuel"] = 1
         settings.setdefault("si_teamDamage", 0)
     cmd = [RUNTIME / (WINDOWS_SERVER if role == "server" else WINDOWS_CLIENT)]
     for k, v in settings.items():
@@ -1290,6 +1292,52 @@ def check_lightning_pose(args, data, caster):
     if len(frames) < 2:
         raise RuntimeError(f"Missing or frozen Lightning pose: {rows[:3]}")
     print("Lightning pose", expected, "distinct frames", len(frames))
+
+
+def check_private_duel(clients, server):
+    # The Pit starts face each other 96 units apart. Wait for both weapons
+    # before opening the five-second invitation, independent of load time.
+    logs = [OUT / f"client{i}/jkx/logs/prediction.log" for i in (1, 2)]
+
+    def engage(slot):
+        game = logs[slot].parents[1]
+        pending = game / "pending.cfg"
+        pending.write_text("engage_duel\n")
+        pending.replace(game / "challenge.cfg")
+
+    def both(pattern):
+        for proc, log in zip(clients, logs):
+            wait(proc, log, pattern, timeout=20, server=server)
+
+    invite = re.compile(r"JKXDUEL actor=1 opponent=0 challenge=1 until=([1-9]\d*) result=0\b")
+    engage(1)
+    both(invite)
+    engage(0)
+    active = []
+    draws = []
+    for slot in (0, 1):
+        prefix = rf"JKXDUEL actor={slot} opponent={2 - slot} challenge=0 until="
+        active.append(re.compile(prefix + r"([1-9]\d*) result=0\b"))
+        draws.append(re.compile(prefix + r"0 result=0\b"))
+        both(draws[-1])
+
+    deadlines = []
+    for log in logs:
+        trace = log.read_text(errors="replace")
+        challenge = invite.search(trace)
+        acceptance = [pattern.search(trace, challenge.end()) for pattern in active]
+        if not all(acceptance) or any(not draw.search(trace, ready.end())
+                                      for draw, ready in zip(draws, acceptance)):
+            raise RuntimeError(f"Missing private duel countdown or draw in {log}")
+        acceptor, challenger = (int(match[1]) for match in acceptance)
+        # Both release pins overwrite the accepting actor's two-second
+        # countdown with five seconds. The first draw still activates both.
+        if acceptor - challenger != 3000 or not 0 <= acceptor - int(challenge[1]) <= 5000:
+            raise RuntimeError(f"Invalid duel deadlines {challenge[1]} {acceptor} {challenger} in {log}")
+        deadlines.append((int(challenge[1]), acceptor, challenger))
+    if deadlines[0] != deadlines[1]:
+        raise RuntimeError(f"Private duel clocks diverged: {deadlines}")
+    print("Both peers received the challenge, acceptance and draw", deadlines[0])
 
 
 def check_drain(args, authority):
@@ -3463,6 +3511,13 @@ def run(args):
                 appearance = dict(model="kyle", team_model=("Tavion/blue", "Morgan/red")[i-1],
                                   ui_team=("Marine", "Strogg")[i-1])
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\nwaitMsec 2500\necho PREDICT_END\n")
+            if args.private_duel:
+                # Academy FFA starts armed with a saber. Outcast uses slot 2.
+                equip = "" if args.academy_contact else "_impulse2\n"
+                (game / "challenge.cfg").write_text("waitMsec 100\nexec challenge.cfg\n")
+                (game / "actions.cfg").write_text(
+                    "waitMsec 2000\n" + equip + "waitMsec 1500\necho PREDICT_START\n"
+                    "exec challenge.cfg\necho PREDICT_END\n")
             proc, path = launch(args, role, dict(appearance, net_port=28990+i, ui_name=role, ui_spectate="Play",
                                 d_saberBattleLog=int(args.guard == "mutual" or args.shock_respawn),
                                 net_forceLatency=args.latency, net_forceJitter=args.jitter,
@@ -3472,7 +3527,7 @@ def run(args):
             jobs.append(proc)
             # Academy Grip waits 18 simulation seconds after each cold map load
             # for overhealth decay. Keep startup latency out of the cast checks.
-            cold_start = args.hud or args.outcast_teams or (args.academy_contact and args.grip)
+            cold_start = args.hud or args.outcast_teams or (args.academy_contact and (args.grip or args.private_duel))
             wait(proc, path, "PREDICT_START", timeout=420 if cold_start else 60, server=server)
             if args.appearance_swap and i == 2:
                 continue_after_swap(proc, path, server)
@@ -3480,6 +3535,9 @@ def run(args):
                 # The spectator also has 100 HP. Require the pickup life to lose spawn overhealth.
                 wait(server, log, re.compile(
                     r"JKX_MEDPAC_PICKUP slot=0 life=(\d+)\b[\s\S]*?JKX_MOVE client=0 life=\1 .*?hp=100\b"))
+        if args.private_duel:
+            check_private_duel(jobs[-2:], server)
+            return
         if args.grip_absorb:
             victim = OUT / "client1/jkx"
             pending = victim / "pending.cfg"
@@ -5347,6 +5405,8 @@ if __name__ == "__main__":
     scenario.add_argument("--binoculars", choices=["pickup", "empty", "selector"])
     scenario.add_argument("--bacta", action="store_true", help="Pick up and use a medpac after Lightning")
     scenario.add_argument("--fanout", action="store_true", help="Rank-three Lightning against two live players")
+    scenario.add_argument("--private-duel", action="store_true",
+                          help="Challenge, accept and draw both sabers in FFA on two peers")
     scenario.add_argument("--drain", type=int, choices=(1, 2, 3), help="Check Drain payment, transfer and reconciliation")
     scenario.add_argument("--lightning", type=int, choices=(1, 2, 3))
     parser.add_argument("--seeing", type=int, choices=(1, 2, 3))
@@ -5565,9 +5625,13 @@ if __name__ == "__main__":
         parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
     if args.death_packs and args.clients != 1:
         parser.error("--death-packs requires a single client")
-    if args.academy_contact and not (args.death_packs or args.disarm or args.scope or args.respawn or args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
+    if args.private_duel:
+        if args.hud or args.hud_arena or args.latency or args.jitter or args.drop or args.clients > 2:
+            parser.error("--private-duel requires two unimpaired FFA clients")
+        args.clients = 2
+    if args.academy_contact and not (args.private_duel or args.death_packs or args.disarm or args.scope or args.respawn or args.reconnect or args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars
                                      or args.kick or args.cartwheel or args.recovery or args.grip or args.gesture or args.gait_fix is not None or args.idle_variation or args.dual_throw or args.lightning or args.drain or args.acrobatics or args.landing or args.use_repeat or args.roll):
-        parser.error("--academy-contact requires --death-packs, --disarm, --scope, --respawn, --reconnect, --contact, --kick, --cartwheel, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --gait-fix, --idle-variation, --dual-throw, --lightning, --drain, --acrobatics, --landing, --use-repeat, --roll or --binoculars")
+        parser.error("--academy-contact requires --private-duel, --death-packs, --disarm, --scope, --respawn, --reconnect, --contact, --kick, --cartwheel, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --gait-fix, --idle-variation, --dual-throw, --lightning, --drain, --acrobatics, --landing, --use-repeat, --roll or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.listen_defer:

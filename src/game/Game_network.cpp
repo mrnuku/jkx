@@ -782,6 +782,9 @@ void idGameLocal::ServerWriteInitialReliableMessages( int clientNum ) {
 			if ( actor->WriteInitialEquipmentMP( outMsg ) ) {
 				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
 			}
+			if ( actor->WriteInitialDuelMP( outMsg ) ) {
+				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
+			}
 			if ( actor->WriteInitialArmJK3( outMsg ) ) {
 				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
 			}

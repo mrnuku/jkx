@@ -22,6 +22,14 @@ static void ShiftEnhancementMP( jkx::enhancementMP_t &state, int deltaMsec ) {
 
 void jkxMultiplayerPlayer::ThinkMatchPaused( int deltaMsec ) {
 	idPlayer::ThinkMatchPaused( deltaMsec );
+	const char *deadlines[] = { "privateDuelUntil", "privateDuelGestureUntil", "privateDuelCooldown" };
+	for ( const char *key : deadlines ) {
+		int deadline = spawnArgs.GetInt( key );
+		if ( deadline ) {
+			mpMatchShiftOptionalDeadline( deadline, deltaMsec );
+			spawnArgs.SetInt( key, deadline );
+		}
+	}
 	if ( fallLife ) {
 		mpMatchShiftTimeOrigin( fallTime, deltaMsec );
 	}

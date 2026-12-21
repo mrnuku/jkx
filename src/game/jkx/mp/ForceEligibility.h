@@ -1,5 +1,6 @@
 #pragma once
 #include "ForceLoadout.h"
+#include "PrivateDuel.h"
 
 namespace jkx {
 // WP_ForcePowersUpdate lends matching and neutral powers at level three.
@@ -15,11 +16,18 @@ struct forceUseMP_t {
 	bool falling;
 	bool mounted;
 	bool brokenArm;
+	bool privateDuel = false;
 
 	// BG_CanUseFPNow is also checked on running powers. A lock keeps Push
 	// available to break the lock, not to start an ordinary throw.
 	constexpr bool CanUseFPNow( int power ) const {
 		if ( suppressed || falling || ( paired && power != forceLoadout_t::Push ) ) {
+			return false;
+		}
+		if ( privateDuel &&
+			 !DuelPowerAllowedMP( academy, power == forceLoadout_t::Levitation,
+								  power == forceLoadout_t::SaberOffense || power == forceLoadout_t::SaberDefense,
+								  power == forceLoadout_t::SaberThrow, power == forceLoadout_t::Push, paired ) ) {
 			return false;
 		}
 		if ( !academy ) {

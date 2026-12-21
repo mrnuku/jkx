@@ -18,6 +18,7 @@
 #include "../sp/WeaponSelection.h"
 #include "../vehicle/Mount.h"
 #include "../mp/Player.h"
+#include "../mp/DuelContact.h"
 #include "../mp/DamageContact.h"
 #include "../mp/Pickup.h"
 #include "../jk3mp/Siege.h"
@@ -628,7 +629,8 @@ idEntity *jkxWeaponFire::TraceMeleeMP( idEntity &owner, const idVec3 &eye, const
 bool jkxWeaponFire::FireStunBatonMP( idEntity &owner, const idVec3 &eye, const idMat3 &axis, const idVec3 &direction ) {
 	trace_t	  trace;
 	idEntity *hit = TraceMeleeMP( owner, eye, axis, trace );
-	if ( !hit || !hit->fl.takedamage || hit == gameLocal.world ) {
+	if ( !hit || !hit->fl.takedamage || hit == gameLocal.world ||
+		 ( hit->IsType( idPlayer::Type ) && jkx::DuelIsolatedMP( owner, *hit ) ) ) {
 		return false;
 	}
 	gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, "effects/jk2/baton_impact", false ), trace.endpos,

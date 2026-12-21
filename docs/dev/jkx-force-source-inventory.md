@@ -1213,3 +1213,7 @@ Private challenges need a reciprocal opponent and match lifetime in both arenas.
 Academy MP still needs Jedi versus Mercenary admission and role reassignment, per-hilt restriction masks for custom sabers, Siege objective possession, allied NPC responses and mounted ejection. The forceRestrict token appeared only in format documentation in the surveyed retail saber files. Check each active hilt and the holstered case with a controlled restricted definition. Preserve the existing team-alignment path independently.
 
 For cast-glow, the installed Academy assets include models/weaphits/testboom.md3 and effects/refraction. Pull direction already reaches the client. The missing owners are native half-shield conversion and a projected, screen-clamped distortion capture. Raven d71d53e8 cg_players.c follows the hand for less than 200 ms, then fixes the origin until 500 ms. Verify opposite Push and Pull scales across the 128, 256 and 512 distance boundaries, including the screen edge. Retain the puff path for body calls, Grip and disabled distortion.
+
+### Private duel eligibility
+
+Both MP variants retain levitation and saber skills, with Push reserved for a saber lock. Only Outcast also permits Throw. Check active powers as well as initiation. Actor targeting rejects duel participants. See [pair authority](jkx-modes-source-inventory.md#private-duel-authority). Other restricted-player and custom saber cases remain separate.

@@ -47,4 +47,10 @@
 	"#str_989880" "Rockets"
 	"#str_989881" "Power cells"
 	"#str_989882" "Metal bolts"
+	"#str_989890" "Duel challenge [engage_duel]"
+	"#str_989891" "Get ready"
+	"#str_989892" "Fight!"
+	"#str_989893" "Victory"
+	"#str_989894" "Defeat"
+	"#str_989895" "Draw"
 }

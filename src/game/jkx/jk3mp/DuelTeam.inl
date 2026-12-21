@@ -30,6 +30,13 @@ void jkxMultiplayerPlayer::DuelTeamCommand( const idCmdArgs &args ) {
 }
 
 bool jkxMultiplayerPlayer::ServerReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_PRIVATE_DUEL ) {
+		if ( !msg.IsReadOverflowed( ) && msg.GetRemainingReadBits( ) == 8 && msg.ReadByte( ) == 0 &&
+			 gameLocal.CheckClientReliableFlood( entityNumber, RELIABLE_FLOOD_EMOTE, RELIABLE_FLOOD_EMOTE_DELAY ) ) {
+			EngageDuelMP( );
+		}
+		return true;
+	}
 	if ( event == EVENT_DUEL_TAUNT ) {
 		// ServerProcessEntityNetworkEventQueue has already verified the sender
 		// owns this player. Only the gesture number may come from the client.
