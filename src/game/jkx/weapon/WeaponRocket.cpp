@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "../../Projectile.h"
 #include "WeaponRocket.h"
+#include "RocketIntercept.h"
 #include "../mp/RocketLock.h"
 #include "../mp/Player.h"
 #include "Weapon.h"
@@ -9,6 +10,28 @@
 
 CLASS_DECLARATION( jkxWeapon, jkxWeaponRocket )
 END_CLASS
+
+void jkx::ArmRocketJK3MP( idProjectile &projectile, int &contents ) {
+	const gameVariant_t variant = gameLocal.GameVariant( );
+	if ( variant != gameVariant_t::JK3MP ) {
+		return;
+	}
+	const char *name = projectile.GetEntityDefName( );
+	const int	health =
+		RocketHealthMP( variant, !idStr::Icmp( name, "rocket_projectile" ), !idStr::Icmp( name, "rocket_guided" ) );
+	if ( !health ) {
+		return;
+	}
+	// Raven assigns MASK_SHOT to contents as well as the movement mask.
+	// Native shots use either the solid/body hull or CONTENTS_PROJECTILE.
+	contents |= MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILE;
+	projectile.health		 = health;
+	projectile.fl.takedamage = true;
+	// Killed delegates to Explode with no direct victim. That disarms
+	// the missile before splash and keeps credit with its launcher.
+	projectile.spawnArgs.SetBool( "detonate_on_death", true );
+	projectile.spawnArgs.SetBool( "interceptable_rocket", true );
+}
 
 jkxWeapon::fireProfile_t jkxWeaponRocket::FireProfile( bool altFire ) const {
 	return jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_ROCKET_LAUNCHER, altFire );
