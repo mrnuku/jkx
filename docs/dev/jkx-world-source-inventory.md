@@ -4690,3 +4690,24 @@ The installed Pit map takes precedence over a same-name writable profile overlay
 Raven d71d53e codemp/game/g_utils.c TryUse checks weaponTime with exceptions for BOTH_BUTTON_HOLD and BOTH_CONSOLE1. OpenJK retains those exceptions. In the dedicated Pit fixture a stationary saber user had no active action but rvWeapon::IsReady returned false. The Academy gate now checks saber activity, weapon change and reload independently of first-person presentation. The JK2MP gate and both snapshot formats stay unchanged.
 
 In codemp/game/g_target.c target_relay_use, wait=-1 means one use. A running script retains its owner. Otherwise Raven frees the relay after FRAMETIME. JKX services deferred events after command movement, allowing a second activation at 112 ms before the 100 ms removal ran. FireRelay retires the callback immediately in both cases and keeps the original removal schedule. The dedicated regression in tools/tests/jkx_world_arena.py checks the resulting hidden item releases against the timestamps of three held-button attempts.
+
+### W9 live qualification
+
+These are recorded runs on the staged development build, separate from verification against the frozen baseline. Automated clients used isolated profiles, muted Vulkan and the existing Pit geometry.
+
+* SP at 232386c9a, DLL CE35413F952C. The two campaign entity variants passed jkx_world_targets (delay, automatic trigger, timer, counter, random selection, scoring and grants), jkx_activation, jkx_doors, jkx_usable, jkx_world_movers, jkx_spawn_admission and jkx_campaign_triggers. The last fixture used saber_return_portal. The saved counter restored at nine with one event pending, decremented to eight as in uninterrupted play and stayed there through a further 2.5 seconds. The Academy rail fixture admitted the side lane under the central lock and launched the central bridge once upon release.
+* jkx_world_restore saved two moving platforms and two airborne E-11 drops together. For both title overrides, continuous and restored play at 2.240 s agreed on lift height 145.619736, drop position x 746.112183 and z 79.667191 and velocity x 48 and z -195.199997. At 3.152 s the lift reached 160 and the drop had stopped at z -16.75. Both lifts returned to 112. These mixed-entity tests do not establish campaign transition coverage.
+* MP at caea91edc, linked and staged DLL 9FD4C2B57220B0F81733A3FCD50320186DE8725254847A33223FEC5F8DB6764F. The jkx_world_arena dedicated server accepted Outcast uses at 9248, 9360 and 9472 ms. Armor rose from 25 to 26 to 27. Academy uses at 9952, 10064 and 10176 ms yielded a single grant at 10064 and armor 26. The first activation exposed the pickup. Only Outcast released it again. Each late client applied source 902 with the final original clock (9.47 or 10.18 seconds). Restart restored source 901 and 25 armor on both clients. No client issued an authoritative pickup or remap. These runs exercise ordinary FFA forwarding. Team filters, random selection and Siege require separate checks.
+
+The follow-up jkx_trains run at caea91edc confirmed delayed train and beam departures, terminal positions, two departure activations and a -18 degree bank for both campaigns. The fixture specifies yaw zero because Cmd_Spawn_f otherwise faces the viewer. This result excludes the optional fighter binding.
+
+### W9 intake comparison
+
+Matching the exact responsibility, variant and outcome IDs at 02cb93445 against caea91edc gives 52 → 394 implemented out of 446. All 52 previously implemented outcomes remain implemented. No World outcome IDs were added or removed. Of the 342 gains, 251 were missing and 91 partial at intake. Twelve further outcomes became inactive. Those do not earn implementation credit. The [W8 ledger](#w8-world-dependency-ledger) tracks the 37 active gaps.
+
+| Variant | Intake | W9 | Gain | Partial | Missing | Blocked | Inactive |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| JK2SP | 29 | 117 | 88 | 2 | 0 | 0 | 5 |
+| JK2MP | 5 | 67 | 62 | 3 | 1 | 1 | 0 |
+| JK3SP | 11 | 122 | 111 | 11 | 0 | 0 | 8 |
+| JK3MP | 7 | 88 | 81 | 14 | 3 | 2 | 2 |

@@ -324,7 +324,7 @@ Start with one complete interaction. Spawn a usable entity, activate it through 
 | W6 | `world.skeletal-turret`, emplacements, automated weapons and destruction | Check acquisition, aim, fire and wreck selection. Reopen Academy MP `combat.object-destruction` with a turbo G2 turret. |
 | W7 | `world.hurt-trigger`, jump pads, teleporters, gravity and environmental hazards | Check entry, sustained effects, destination clearance and exit cleanup. |
 | W8 | `world.script-occupancy`, remaining authored machinery, effects and variant exceptions | Compare authored target chains with native converter output. Check the [remaining World dependencies](../jkx-world-source-inventory.md#w8-world-dependency-ledger) by producer and variant. |
-| W9 | Persistence and four-variant qualification | Restore during a delayed activation, moving platform and item flight. Check authoritative ownership, late joins and reset. |
+| W9 | Persistence and four-variant qualification | Restore during a delayed activation, moving platform and item flight. Check authoritative ownership, late joins and reset. [Recorded runs and intake comparison](../jkx-world-source-inventory.md#w9-live-qualification). |
 
 #### Weapons and inventory A0–A9
 

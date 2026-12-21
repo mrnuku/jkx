@@ -4,6 +4,8 @@ from pathlib import Path
 import re
 import sys
 
+from jkx_world_log import sample_section
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
@@ -61,7 +63,7 @@ def run(q4):
     finally:
         cfg.unlink()
     for tag, expected in samples:
-        section = log.partition("BEGIN_" + tag + "\n")[2].partition("END_" + tag + "\n")[0]
+        section = sample_section(log, tag)
         counts = tuple(int(value) for value in re.findall(r'"counter_remaining"\s+(?:\^\d)?"(\d+)"', section))
         if counts != expected:
             raise RuntimeError(f"{tag} expected {expected}, got {counts}, see {label}.log")
