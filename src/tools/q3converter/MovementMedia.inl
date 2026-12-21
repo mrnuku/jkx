@@ -69,6 +69,31 @@ static bool MovementEffect( assetSet_t &assets, const idStr &title, const char *
 	return index && ( step != sound ) && WriteText( effect + ".fx", output + "}\n" );
 }
 
+// The campaign and arena HUDs register the same weapon image with a "_na"
+// suffix. Academy's Classic HUD already exports every entry except the saber.
+static bool WeaponFeedback( assetSet_t &assets, const idStr &title, idStr &sounds, idStr &materials ) {
+	sounds += title + "/noammo\n{\nglobal\n";
+	if ( !MovementSample( assets, title, "sound/weapons/noammo.wav", sounds ) ) {
+		return false;
+	}
+	sounds += "}\n";
+	const char *icons[] = { "lightsaber", "stunbaton", "briar", "blaster", "disruptor", "bowcaster", "repeater",
+							"demp2", "flechette", "merrsonn", "thermal", "tripmine", "detpack" };
+	for ( const char *icon : icons ) {
+		const idStr leaf = va( "w_icon_%s_na", icon );
+		const idStr path = "textures/" + title + "/classic/" + leaf + ".tga";
+		if ( !CopyImage( assets, "gfx/hud/" + leaf + ".tga", path ) ) {
+			return false;
+		}
+		materials += title + "/classic/" + leaf + "\n{\nnoShadows\n{\nblend blend\nclamp\nmap " + path +
+					 "\ncolored\n}\n}\n";
+		if ( title == "jk3" ) {
+			break;
+		}
+	}
+	return true;
+}
+
 bool ExportMovementMedia( assetSet_t &assets, bool academy ) {
 	const idStr	  title = academy ? "jk3" : "jk2";
 	idStr		  materials;
@@ -216,6 +241,7 @@ bool ExportMovementMedia( assetSet_t &assets, bool academy ) {
 			sounds += "}\n";
 		}
 	}
-	return WriteText( "materials/" + title + "_movement.mtr", materials ) &&
+	return WeaponFeedback( assets, title, sounds, materials ) &&
+		   WriteText( "materials/" + title + "_movement.mtr", materials ) &&
 		   WriteText( "sound/" + title + "_movement.sndshd", sounds );
 }

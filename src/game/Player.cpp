@@ -61,6 +61,8 @@
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/WeaponFire.h"
 #include "jkx/sp/WeaponSelection.h"
+#include "jkx/sp/WeaponData.h"
+#include "jkx/sp/hud/AmmoWarning.h"
 #include "jkx/weapon/ArsenalPickupPolicy.h"
 #include "jkx/weapon/JK2CombatPolicy.h"
 #include "jkx/weapon/SaberSweep.h"
@@ -124,6 +126,9 @@ static idCVar g_locationBasedDamage( "g_locationBasedDamage", "1", CVAR_GAME | C
 									 "Scale Academy multiplayer damage by hit region" );
 static idCVar campaignHandicap( "handicap", "100", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
 								"Jedi campaign maximum health (1-100)" );
+
+static idCVar cg_drawAmmoWarning( "cg_drawAmmoWarning", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+								  "Show the empty ammo warning on the classic campaign HUD" );
 
 static void CampaignUserInfo( idPlayer &player ) {
 	const int maximum = jkx::CampaignHandicap( campaignHandicap.GetInteger( ) );
@@ -2369,6 +2374,7 @@ void idPlayer::Init( void ) {
 	previousWeapon			= -1;
 	weaponSwitchTime		= 0;
 	classicSelector			= { };
+	lowAmmoWarning			= 0;
 	weaponEnabled			= true;
 	startupLoadoutDepth		= 0;
  	showWeaponViewModel		= userInfo ? userInfo->GetBool( "ui_showGun" ) : cvarSystem->GetCVarBool( "ui_showGun" );
@@ -5884,6 +5890,37 @@ static void Player_RefreshCrosshairGUI( idUserInterface *cursor, const rvWeapon 
 	g_crosshairCustomFile.ClearModified();
 }
 
+static const idDict *AmmoWarningWeaponSP( const idPlayer &player, int slot, const char *&name ) {
+	const jkx::gameVariant_t variant = jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( slot < 0 || slot >= MAX_WEAPONS ||
+		 ( variant != jkx::gameVariant_t::JK2SP && variant != jkx::gameVariant_t::JK3SP ) ) {
+		return NULL;
+	}
+	name					   = player.spawnArgs.GetString( va( "def_weapon%d", slot ) );
+	const jkx::weapon_t weapon = *name ? jkxWeaponFire::FromDefinition( name )
+									   : jkx::CampaignWeapon( slot, variant == jkx::gameVariant_t::JK3SP );
+	if ( !*name ) {
+		name = jkx::GiveWeaponName( int( weapon ) );
+	}
+	return name ? jkx::WeaponDataSP( variant, weapon ) : NULL;
+}
+
+void idPlayer::CheckAmmoSP( ) {
+	const char	 *name		= NULL;
+	const idDict *data		= AmmoWarningWeaponSP( *this, idealWeapon, name );
+	const int	  total		= data ? jkxClassicHud::WeaponAmmo( *this, idealWeapon, name ) : 0;
+	const bool	  academy	= GetGameTitle( ) == jkx::GAME_JK3;
+	const int	  threshold = data ? jkx::AmmoLowCountSP( academy, data->GetInt( "source_ammolowcount" ) ) : 0;
+	const int	  previous	= lowAmmoWarning;
+	lowAmmoWarning			= jkx::CheckAmmoSP( previous, data != NULL, total, threshold );
+	if ( jkx::AmmoWarningSoundSP( previous, lowAmmoWarning ) ) {
+		const char *sound = academy ? "jk3/noammo" : "jk2/noammo";
+		if ( declManager->FindSound( sound, false ) ) {
+			soundSystem->PlayShaderDirectly( SOUNDWORLD_GAME, sound );
+		}
+	}
+}
+
 /*
 ===============
 idPlayer::DrawHUD
@@ -6244,6 +6281,14 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 			if ( health > 0 && !spawnArgs.GetBool( "binoculars_active" ) && !spawnArgs.GetBool( "goggles_active" ) &&
 				 !spawnArgs.GetBool( "disruptor_zoom" ) ) {
 				jkxClassicHud::DrawClassicHud( *this, idealWeapon, weaponSwitchTime, false, bossEnemy.GetEntity( ) );
+			}
+			if ( health > 0 && lowAmmoWarning ) {
+				const char	 *name	   = NULL;
+				const idDict *equipped = AmmoWarningWeaponSP( *this, currentWeapon, name );
+				if ( jkx::DrawAmmoWarningSP( lowAmmoWarning, equipped && equipped->GetInt( "source_ammotype" ) != 0,
+											 cg_drawAmmoWarning.GetBool( ) ) ) {
+					jkxClassicHud::DrawAmmoWarning( );
+				}
 			}
 		} else if ( !VRWrist_HudOnWrists( ) ) {
 			DrawHudWithStatusBar( _hud );
@@ -15227,6 +15272,9 @@ void idPlayer::Think( void ) {
 		UpdateSpectating();
 	} else if ( health > 0 && !gameLocal.inCinematic ) {
 		UpdateWeapon();
+	}
+	if ( !gameLocal.isMultiplayer && gameLocal.GetLocalPlayer( ) == this ) {
+		CheckAmmoSP( );
 	}
 
 // openQ4 BEGIN

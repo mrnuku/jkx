@@ -73,8 +73,9 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 			if ( def != NULL && idStr::Icmp( def->GetName( ), source.weapon ) == 0 ) {
 				datapadEntry_t &entry = entries.Alloc( );
 				entry.title			  = DatapadText( *strings, source.title );
-				entry.icon =
-					academy ? jkxClassicHud::WeaponIconJK3( source.weapon ) : jkxClassicHud::WeaponHudIcon( def->dict );
+				const bool empty	  = !jkxClassicHud::WeaponIconAvailable( player, slot );
+				entry.icon			  = academy ? jkxClassicHud::WeaponIconJK3( source.weapon, empty )
+												: jkxClassicHud::WeaponHudIcon( def->dict, empty );
 				if ( academy ) {
 					entry.count = jkxClassicHud::WeaponAmmo( player, slot, source.weapon );
 				}

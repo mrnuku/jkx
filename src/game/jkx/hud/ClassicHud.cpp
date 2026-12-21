@@ -2,10 +2,44 @@
 #include "../../Weapon.h"
 #include "ClassicHud.h"
 #include "../sp/hud/Datapad.h"
+#include "../mp/hud/ClassicHud.h"
+#include "../weapon/ArsenalPickupPolicy.h"
+#include "../weapon/WeaponFire.h"
+#include "../mp/Charge.h"
+#include "../sp/WeaponData.h"
 static idCVar cg_hudStyle( "cg_hudStyle", "classic", CVAR_GAME | CVAR_ARCHIVE, "Jedi gameplay HUD: classic or stock" );
 
 static idCVar cg_missionInfoFlashTime( "cg_missionInfoFlashTime", "10000", CVAR_GAME | CVAR_INTEGER,
 									   "Datapad update duration in milliseconds" );
+
+void jkxClassicHud::DrawAmmoWarning( ) {
+	jkxClassicMatchHud::Text( common->GetLocalizedString( "#str_981194" ), 320, 64, 560,
+							  idVec4( 1.f, .86f, .52f, 1.f ) );
+}
+
+bool jkxClassicHud::WeaponIconAvailable( const idPlayer &player, int slot ) {
+	if ( slot < 0 || slot >= MAX_WEAPONS ) {
+		return false;
+	}
+	const idStr name = player.spawnArgs.GetString( va( "def_weapon%d", slot ) );
+	if ( name.IsEmpty( ) ) {
+		return false;
+	}
+	const int  ammo	   = WeaponAmmo( player, slot, name.c_str( ) );
+	const bool academy = player.GetGameTitle( ) == jkx::GAME_JK3;
+	if ( gameLocal.isMultiplayer ) {
+		const jkx::weapon_t weapon = jkx::ArenaWeapon( slot, academy );
+		return jkx::WeaponCheck( ammo, jkx::ShotCost( weapon, false, academy ),
+								 jkx::ShotCost( weapon, true, academy ) );
+	}
+	const jkx::weapon_t weapon = jkxWeaponFire::FromDefinition( name.c_str( ) );
+	const idDict	   *data   = jkx::WeaponDataSP( jkx::GameVariant( player.GetGameTitle( ), false ), weapon );
+	// Follow OpenJK's corrected Outcast reserve comparison as well as Academy's.
+	if ( !data || weapon == jkx::weapon_t::WP_SABER || weapon == jkx::weapon_t::WP_STUN_BATON ) {
+		return true;
+	}
+	return jkx::WeaponCheck( ammo, data->GetInt( "source_energypershot" ), data->GetInt( "source_altenergypershot" ) );
+}
 
 int jkxClassicHud::MissionInfoFlashTime( ) {
 	return Max( 0, cg_missionInfoFlashTime.GetInteger( ) );
@@ -28,9 +62,35 @@ void jkxClassicHud::ClassicPic( float x, float y, float width, float height, con
 								  width < 0 ? 0 : 1, height < 0 ? 0 : 1, declManager->FindMaterial( material ) );
 }
 
-const char *jkxClassicHud::WeaponHudIcon( const idDict &definition ) {
+const char *jkxClassicHud::WeaponHudIcon( const idDict &definition, bool empty ) {
 	const char *name = definition.GetString( "classname" );
-	if ( idStr::Icmp( name, "weapon_blaster" ) == 0 || idStr::Icmp( name, "weapon_e11" ) == 0 ) {
+	if ( !idStr::Icmp( name, "weapon_blaster" ) ) {
+		name = "weapon_e11";
+	}
+	if ( empty ) {
+		// The selector retains each pointer while it assembles the whole strip.
+		static const char *const depleted[] = { NULL,
+												"jk2/classic/w_icon_briar_na",
+												"jk2/classic/w_icon_blaster_na",
+												"jk2/classic/w_icon_disruptor_na",
+												"jk2/classic/w_icon_bowcaster_na",
+												"jk2/classic/w_icon_repeater_na",
+												"jk2/classic/w_icon_demp2_na",
+												"jk2/classic/w_icon_flechette_na",
+												"jk2/classic/w_icon_merrsonn_na",
+												"jk2/classic/w_icon_thermal_na",
+												"jk2/classic/w_icon_tripmine_na",
+												"jk2/classic/w_icon_detpack_na",
+												"jk2/classic/w_icon_stunbaton_na" };
+		static_assert( sizeof( depleted ) / sizeof( depleted[ 0 ] ) ==
+					   sizeof( classicWeapons ) / sizeof( classicWeapons[ 0 ] ) );
+		for ( int i = 0; i < int( sizeof( depleted ) / sizeof( depleted[ 0 ] ) ); ++i ) {
+			if ( depleted[ i ] && !idStr::Icmp( name, classicWeapons[ i ].weapon ) ) {
+				return depleted[ i ];
+			}
+		}
+	}
+	if ( idStr::Icmp( name, "weapon_e11" ) == 0 ) {
 		return "textures/jk2/e11_icon";
 	}
 	if ( idStr::Icmp( name, "weapon_saber" ) == 0 ) {

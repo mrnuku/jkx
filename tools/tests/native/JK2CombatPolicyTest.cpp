@@ -1575,6 +1575,25 @@ static_assert( jkx::LimitDeploymentsJK3( 2, false ) );
 
 #include "src/game/jkx/mp/RocketLock.h"
 #include "src/game/jkx/mp/Charge.h"
+#include "src/game/jkx/weapon/ArsenalPickupPolicy.h"
+#include "src/game/jkx/sp/hud/AmmoWarning.h"
+
+static_assert( jkx::WeaponCheck( 0, 1, 0 ) );
+static_assert( !jkx::WeaponCheck( 5, 8, 6 ) );
+static_assert( jkx::WeaponCheck( 6, 8, 6 ) );
+static_assert( jkx::WeaponCheck( -1, 40, 50 ) );
+static_assert( jkx::AmmoLowCountSP( false, 120 ) == 0 );
+static_assert( jkx::AmmoLowCountSP( true, 120 ) == 120 );
+static_assert( jkx::CheckAmmoSP( 1, false, 0, 15 ) == 1 );
+static_assert( jkx::CheckAmmoSP( 0, true, 15, 15 ) == 1 );
+static_assert( jkx::CheckAmmoSP( 1, true, 0, 15 ) == 2 );
+static_assert( jkx::CheckAmmoSP( 2, true, 16, 15 ) == 0 );
+static_assert( jkx::CheckAmmoSP( 2, true, -1, 15 ) == 0 );
+static_assert( jkx::AmmoWarningSoundSP( 2, 1 ) && jkx::AmmoWarningSoundSP( 1, 2 ) );
+static_assert( !jkx::AmmoWarningSoundSP( 1, 1 ) && !jkx::AmmoWarningSoundSP( 1, 0 ) );
+static_assert( jkx::DrawAmmoWarningSP( 2, true, true ) );
+static_assert( !jkx::DrawAmmoWarningSP( 1, true, true ) && !jkx::DrawAmmoWarningSP( 2, false, true ) );
+static_assert( !jkx::DrawAmmoWarningSP( 2, true, false ) );
 #include "src/game/jkx/mp/MovementSpeed.h"
 
 constexpr bool CheckClientSpeedMP( ) {

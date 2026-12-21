@@ -1346,6 +1346,8 @@ private:
 	int						weaponSwitchTime;
 	void CycleWeapon( bool next );
 	void SelectCampaignWeapon( int slot );
+	void CheckAmmoSP( );
+	int						lowAmmoWarning = 0;
 	bool					weaponEnabled;
  	bool					showWeaponViewModel;
 

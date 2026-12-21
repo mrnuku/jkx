@@ -67,13 +67,18 @@ static void ClassicSelection( idPlayer &player, int selected, bool selectingForc
 				continue;
 			}
 			const idDeclEntityDef *def = player.GetWeaponDef( i );
-			if ( def == NULL || !jkxClassicHud::WeaponHudIcon( def->dict )[ 0 ] ) {
+			if ( def == NULL ) {
+				continue;
+			}
+			const char *icon =
+				jkxClassicHud::WeaponHudIcon( def->dict, !jkxClassicHud::WeaponIconAvailable( player, i ) );
+			if ( !icon[ 0 ] ) {
 				continue;
 			}
 			if ( selected == i ) {
 				center = icons.Num( );
 			}
-			icons.Append( jkxClassicHud::WeaponHudIcon( def->dict ) );
+			icons.Append( icon );
 		}
 	}
 	if ( center < 0 ) {

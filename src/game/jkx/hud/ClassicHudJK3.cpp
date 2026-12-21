@@ -8,6 +8,8 @@
 #include "../mp/Player.h"
 #include "../mp/hud/HudState.h"
 #include "../weapon/ArsenalPickupPolicy.h"
+#include "../weapon/WeaponFire.h"
+#include "../sp/WeaponData.h"
 
 // Academy SP and MP consume the signed rectangles from ui/hud.menu.
 static void DrawElement( const idDict &layout, const char *key, const char *material ) {
@@ -104,7 +106,32 @@ static void DrawAmmo( idPlayer &player, const idDict &layout, int style ) {
 	DrawAmount( layout, "ammoamount", rounds, color );
 }
 
-int jkxClassicHud::WeaponAmmo( idPlayer &player, int slot, const char *weapon ) {
+int jkxClassicHud::WeaponAmmo( const idPlayer &player, int slot, const char *weapon ) {
+	const jkx::gameVariant_t variant = jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer );
+	const idDict			*data	 = jkx::WeaponDataSP( variant, jkxWeaponFire::FromDefinition( weapon ) );
+	if ( data ) {
+		// The campaigns use the same weapons.h ammo_t order. The SDK owns
+		// blaster and rocket ammunition, the other pools live on the actor.
+		static const char *const keys[] = { "",
+											"",
+											"ammo_blaster",
+											"ammo_powercell",
+											"ammo_metal_bolts",
+											"ammo_rocketlauncher",
+											"ammo_emplaced",
+											"ammo_thermal",
+											"ammo_tripmine",
+											"ammo_detpack" };
+		const int				 pool	= data->GetInt( "source_ammotype" );
+		if ( pool < 2 || pool >= int( sizeof( keys ) / sizeof( keys[ 0 ] ) ) ) {
+			return -1;
+		}
+		if ( pool != 2 && pool != 5 ) {
+			return player.spawnArgs.GetInt( keys[ pool ] );
+		}
+		const int index = player.inventory.AmmoIndexForAmmoClass( keys[ pool ] );
+		return index > 0 && index < MAX_AMMO ? player.inventory.ammo[ index ] : 0;
+	}
 	if ( !idStr::Icmp( weapon, "weapon_saber" ) || !idStr::Icmp( weapon, "weapon_baton" ) ) {
 		return -1;
 	}
@@ -112,7 +139,8 @@ int jkxClassicHud::WeaponAmmo( idPlayer &player, int slot, const char *weapon ) 
 	if ( policy && *policy->ammoKey && !idStr::Icmp( policy->weapon, weapon ) ) {
 		return player.spawnArgs.GetInt( policy->ammoKey );
 	}
-	return player.inventory.HasAmmo( player.inventory.AmmoIndexForWeaponClass( weapon ), 1 );
+	const int index = player.inventory.AmmoIndexForWeaponClass( weapon );
+	return index > 0 && index < MAX_AMMO ? player.inventory.ammo[ index ] : -1;
 }
 
 const char *jkxClassicHud::WeaponIconJK3( const char *weapon, bool empty ) {
@@ -252,8 +280,8 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 				center = icons.Num( );
 				label  = entry.title;
 			}
-			icons.Append( jkxClassicHud::WeaponIconJK3(
-				entry.weapon, jkxClassicHud::WeaponAmmo( player, slot, entry.weapon ) == 0 ) );
+			icons.Append(
+				jkxClassicHud::WeaponIconJK3( entry.weapon, !jkxClassicHud::WeaponIconAvailable( player, slot ) ) );
 		}
 	}
 	if ( center < 0 ) {

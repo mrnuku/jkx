@@ -2148,3 +2148,11 @@ Q3BspTest covers missing versus owned equipment at full and zero capacity. Campa
 WX04 remains open. In both campaigns CG_CheckAmmo reads the selected weapon’s ammoIndex and ammoLow after respawn handling. No selection leaves the prior warning alone. Above the threshold it clears silently. Entering either low or empty plays the local noammo sound, including an empty-to-low refill. CG_DrawAmmoWarning separately gates the empty message on the equipped weapon’s ammoIndex and cg_drawAmmoWarning. The two MP clients compile out this warning. Q4’s low-ammo crosshair threshold cannot establish either SP transition.
 
 Check with an E-11 reserve sequence of 16, 15, 14, 0, 1 and 16. Expect sounds at 15, 0 and 1 only, with the caption at zero. Repeat with the equipped and selected weapons differing and verify no SP warnings in arena play. Retail inventory icons require their own affordability decision separate from slot selection. No gameplay credit for this audit.
+
+### A0 ammunition feedback
+
+Both Classic selectors and campaign datapads now evaluate CG_WeaponCheck using the viewed actor’s two base costs. The pinned Outcast SP comparison checks a positive minimum without actually testing stock. JKX follows the corrected OpenJK reserve comparison and keeps saber and baton available. Academy SP uses its weapon table. Both MP clients use ShotCost without the det pack override in MinimumAmmo. An empty detonator still has a free alternate action for icon purposes. The independent switching policy still checks deployed charges.
+
+WX04 now evaluates selected ammo in local campaign Think. Each distinct entry into low or empty requests the title’s global noammo shader. DrawHUD checks the equipped weapon, health, Classic mode and cg_drawAmmoWarning for the localized empty message. The SDK unlimited sentinel suppresses depletion. The native movement-media export supplies the original warning sound and missing unavailable icons. Campaign and arena interfaces use the same weapon image decision without inheriting campaign warnings. No protocol or save changes.
+
+JK2CombatPolicyTest compiles checks for equality, cheaper alternate fire, a free trigger, unlimited reserves, both threshold ranges, silent recovery, empty-to-low sound and the display gate. Live warning and selector verification remains pending.

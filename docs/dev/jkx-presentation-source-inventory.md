@@ -4601,6 +4601,10 @@ Additional variants reviewed against `2909bd671`
 
 [Trigger campaign ammunition warnings](#scope-presentation-campaign-ammo-warning)
 
+Both campaigns now use the local player’s selection and imported low threshold in [CheckAmmoSP](../../src/game/Player.cpp "idPlayer::CheckAmmoSP"). The equipped weapon and cg_drawAmmoWarning gate [DrawAmmoWarning](../../src/game/jkx/hud/ClassicHud.cpp "jkxClassicHud::DrawAmmoWarning") independently. Both arena clients skip campaign checks. The [A0 feedback review](jkx-weapon-source-inventory.md#a0-ammunition-feedback) covers the separate Classic icon rule and the native sound export. Both Vulkan movement-media passes generated a 20,780-byte noammo.wav and a title-qualified shader in the staged runtime. Release compilation includes the threshold and display assertions. Listening, HUD placement and mid-switch behavior remain unverified.
+
+Earlier source findings
+
 - **JK2SP** · missing. DrawHUDJK2 changes number color when empty. The standalone campaign warning text and cg_drawAmmoWarning gate are absent.
 - **JK3SP** · missing. Classic meters show current ammunition but do not evaluate the SP lowAmmoWarning text gate or its warning setting.
 
