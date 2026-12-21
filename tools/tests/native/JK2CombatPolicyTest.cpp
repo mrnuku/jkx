@@ -2448,6 +2448,7 @@ static bool CheckRoamAggression( ) {
 	return jk2::JediRoamAggression( weapon_t::WP_THERMAL, false, 0, 0, 100 ) == 0 &&
 		   jk2::JediRoamAggression( weapon_t::WP_SABER, true, 256, 100, 100 ) == 1 &&
 		   jk2::JediRoamAggression( weapon_t::WP_SABER, false, 256, 100, 100 ) == 2 &&
+		   jk2::RangedAttackDebounce( weapon_t::WP_BOT_LASER, false, 0 ) == 2000 &&
 		   jk2::RangedAttackDebounce( weapon_t::WP_BRYAR_PISTOL, false, 2 ) == 1000 &&
 		   jk2::RangedAttackDebounce( weapon_t::WP_BLASTER, true, 1 ) == 1000 &&
 		   jk2::RangedAttackDebounce( weapon_t::WP_ROCKET_LAUNCHER, false, 2 ) == 1500;
@@ -3838,9 +3839,11 @@ static_assert( jkx::EWebExitRadius( 41, 32, 24 ) == 49 );
 #include "src/game/jkx/sp/Inventory.h"
 #include "src/game/jkx/mp/Deployable.h"
 
+#include "../../../src/game/jkx/sp/NPCCharge.h"
 int main( ) {
 #include "ArenaDeployableTest.inl"
 #include "CampaignEquipmentTest.inl"
+#include "NPCChargeTest.inl"
 	{
 		jkx::jetpack_t pack;
 		pack.Toggle( 5, false, false );
@@ -4927,6 +4930,14 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "ConcussionTest.inl"
 #include "StrikeTest.inl"
 #include "ArenaEquipmentTest.inl"
+#include "MountedMPTest.inl"
+#include "MountedSPTest.inl"
+static_assert( jkx::WeaponFromRetail( 16, false ) == jkx::weapon_t::WP_BOT_LASER );
+static_assert( jkx::WeaponFromRetail( 20, true ) == jkx::weapon_t::WP_BOT_LASER );
+static_assert( jkx::WeaponFromRetail( 16, true ) != jkx::weapon_t::WP_BOT_LASER );
+static_assert( !jkx::AcademySpecialistWeapon( jkx::weapon_t::WP_BOT_LASER ) );
+static_assert( jkx::BotLaserDamageSP( false, 20 ) == 20 && jkx::BotLaserDamageSP( true, 20 ) == 14 );
+static_assert( jkx::CinematicBurstSpacing( jkx::weapon_t::WP_BOT_LASER, false, 1 ) == 400 );
 static_assert( jkx::PickupSlotMP( false, 1 ) == 0 && jkx::PickupSlotMP( false, 6 ) == 4 );
 static_assert( !jkx::SelectablePickupMP( false, 4 ) && jkx::SelectablePickupMP( true, 4 ) );
 static_assert( !jkx::SelectablePickupMP( true, 7 ) && !jkx::SelectablePickupMP( true, 9 ) );

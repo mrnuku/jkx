@@ -12,6 +12,7 @@ public:
 	void ClientPredictionThink( ) override;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
+	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 				 float damageScale, int location ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
@@ -22,6 +23,13 @@ public:
 	void Command( jkxMultiplayerPlayer &player, usercmd_t &cmd );
 
 private:
+	enum {
+		EVENT_RECOIL = idAnimatedEntity::EVENT_MAXEVENTS
+	};
+
+	void StartRecoil( int time );
+	void AimBarrel( );
+	void MuzzleFlash( int index, idVec3 origin, idVec3 direction );
 	void Event_Use( idEntity *activator );
 	void UpdateUser( );
 	void UpdateDamage( );

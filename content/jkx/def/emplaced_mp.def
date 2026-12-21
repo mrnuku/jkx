@@ -12,9 +12,11 @@ entityDef arena_emplaced {
 entityDef arena_emplaced_projectile {
 	"inherit" "emplaced_round"
 	"def_damage" "damage_arena_emplaced"
+	// FX_TurretHitWall selects the Bryar effect in both games.
+	"fx_impact" "effects/jk2/bryar_impact.fx"
 	"velocity" "2300 0 0"
-	"mins" "-1 -1 -1"
-	"maxs" "1 1 1"
+	"mins" "0 0 0"
+	"maxs" "0 0 0"
 	"push" "0"
 	"fuse" "10"
 	"detonate_on_fuse" "0"

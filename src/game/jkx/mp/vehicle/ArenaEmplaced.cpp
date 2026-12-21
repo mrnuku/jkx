@@ -19,6 +19,9 @@ void jkxArenaEmplaced::Spawn( ) {
 		return;
 	}
 	canRespawn			= ( spawnArgs.GetInt( "spawnflags" ) & 1 ) != 0;
+	// SP_emplaced_gun overwrites the parsed splash fields in both arenas.
+	spawnArgs.SetInt( "splashDamage", 80 );
+	spawnArgs.SetInt( "splashRadius", 128 );
 	health				= jkx::EmplacedHealthMP( canRespawn );
 	const idVec3 angles = spawnArgs.GetVector( "source_angles" );
 	baseAngles.Set( angles.x, angles.y, angles.z );
@@ -194,6 +197,7 @@ void jkxArenaEmplaced::Fire( jkxMultiplayerPlayer &player ) {
 	const bool	academy = GetGameTitle( ) == jkx::GAME_JK3;
 	const char *def		= spawnArgs.GetString( academy ? "def_projectile_jk3" : "def_projectile" );
 	idDict		args;
+	args.SetInt( "instance", GetInstance( ) );
 	args.SetInt( "teamnodmg", spawnArgs.GetInt( "teamnodmg" ) );
 	idEntity *shot = gameLocal.SpawnEntityDef( def, &args );
 	if ( !shot || !shot->IsType( idProjectile::Type ) ) {
@@ -206,7 +210,8 @@ void jkxArenaEmplaced::Fire( jkxMultiplayerPlayer &player ) {
 	idVec3 right;
 	player.viewAngles.ToVectors( NULL, &right, NULL );
 	idVec3 muzzle = GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 46 );
-	muzzle += right * ( rightBarrel ? 10 : -10 );
+	const int flash	 = jkx::EmplacedFlashMP( rightBarrel );
+	muzzle += right * jkx::EmplacedOffsetMP( rightBarrel );
 	rightBarrel = !rightBarrel;
 	// Outcast PM_Weapon always emits EV_FIRE_WEAPON here. Academy maps
 	// alt to primary before weapon dispatch, so neither adds alt spread.
@@ -216,11 +221,52 @@ void jkxArenaEmplaced::Fire( jkxMultiplayerPlayer &player ) {
 	bolt->Launch( muzzle, dir, vec3_origin, 0, 1.0f );
 	player.BreakSpawnProtection( );
 	StartSound( "snd_fire", SND_CHANNEL_ANY, 0, true, NULL );
-	gameLocal.PlayEffect( spawnArgs, "fx_emplaced_flash", muzzle, dir.ToMat3( ), false, vec3_origin, true );
+	if ( academy ) {
+		StartRecoil( gameLocal.time );
+		ServerSendEvent( EVENT_RECOIL, NULL, false, -1 );
+	}
+	MuzzleFlash( flash, muzzle, dir );
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_EMPLACED shot gun=%d slot=%d time=%d side=%d yaw=%.2f pitch=%.2f\n", entityNumber,
 						  player.entityNumber, gameLocal.time, int( rightBarrel ), aim.yaw, aim.pitch );
 	}
+}
+
+void jkxArenaEmplaced::StartRecoil( int time ) {
+	const int clip = animator.GetAnim( "fire" );
+	if ( clip ) {
+		animator.PlayAnim( ANIMCHANNEL_ALL, clip, time, 300 );
+	}
+}
+
+bool jkxArenaEmplaced::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event != EVENT_RECOIL ) {
+		return idAnimatedEntity::ClientReceiveEvent( event, time, msg );
+	}
+	const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	if ( gameLocal.isClient && viewer && viewer->GetInstance( ) == GetInstance( ) && GetGameTitle( ) == jkx::GAME_JK3 &&
+		 health > 0 ) {
+		StartRecoil( time );
+	}
+	return true;
+}
+
+void jkxArenaEmplaced::MuzzleFlash( int index, idVec3 origin, idVec3 direction ) {
+	// CG_EntityEvent samples the animated flash bolt. The projectile itself
+	// retains FireEmplaced's static offset even as the barrel recoils.
+	const char	 *name	  = spawnArgs.GetString( "def_emplaced" );
+	const idDict *binding = *name ? gameLocal.FindEntityDefDict( name, false ) : NULL;
+	if ( binding ) {
+		AimBarrel( );
+		const jointHandle_t joint = animator.GetJointHandle( binding->GetString( va( "muzzle%d_bone", index ) ) );
+		idMat3				axis;
+		idVec3				point;
+		if ( joint != INVALID_JOINT && GetJointWorldTransform( joint, gameLocal.time, point, axis ) ) {
+			origin	  = point + binding->GetVector( va( "muzzle%d_offset", index ) ) * axis;
+			direction = -binding->GetMatrix( va( "muzzle%d_axis", index ) )[ 0 ] * axis;
+		}
+	}
+	gameLocal.PlayEffect( spawnArgs, "fx_emplaced_flash", origin, direction.ToMat3( ), false, vec3_origin, true );
 }
 
 void jkxArenaEmplaced::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
@@ -256,7 +302,7 @@ void jkxArenaEmplaced::UpdateDamage( ) {
 	}
 	const idVec3 origin = GetPhysics( )->GetOrigin( );
 	const idMat3 up		= idVec3( 0, 0, 1 ).ToMat3( );
-	if ( warningUntil > 0 && warningUntil < now ) {
+	if ( jkx::EmplacedBlastDueMP( warningUntil, now ) ) {
 		warningUntil = -1;
 		smokeUntil	 = now + 2500 + gameLocal.random.RandomInt( 1001 );
 		gameLocal.PlayEffect( spawnArgs, "fx_emplaced_explode", origin + idVec3( 0, 0, 16 ), up, false, vec3_origin,
@@ -270,12 +316,16 @@ void jkxArenaEmplaced::UpdateDamage( ) {
 	}
 }
 
-void jkxArenaEmplaced::UpdateAppearance( ) {
+void jkxArenaEmplaced::AimBarrel( ) {
 	if ( barrel != INVALID_JOINT ) {
 		idAngles relative = aim;
 		relative.yaw -= baseAngles.yaw;
 		GetAnimator( )->SetJointAxis( barrel, JOINTMOD_WORLD, relative.ToMat3( ) );
 	}
+}
+
+void jkxArenaEmplaced::UpdateAppearance( ) {
+	AimBarrel( );
 	const char *damaged		  = spawnArgs.GetString( "mtr_damaged" );
 	renderEntity.customShader = warningUntil == -1 && *damaged ? declManager->FindMaterial( damaged ) : NULL;
 	if ( warningUntil > gameLocal.time ) {

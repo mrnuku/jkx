@@ -212,6 +212,9 @@ private:
 	void Event_ScriptedE11Shot( const char *jointName );
 	void Event_CombatE11Shot( const char *jointName, int targetSpawnId );
 	void Event_WeaponChargeFire( const char *attackName, const char *jointName, int targetSpawnId );
+	bool WeaponPausedSP( );
+	bool BeginWeaponCharge( const char *attackName, bool alternate );
+	void ControlWeapon( const idAngles &angles, const usercmd_t &cmd );
 	void Event_MeleeContact( const char *attackName );
 	bool StartMeleeSP( const char *attackName, bool rifle );
 	void CancelWeaponCharge( );

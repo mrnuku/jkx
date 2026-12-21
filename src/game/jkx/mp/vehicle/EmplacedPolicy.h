@@ -2,6 +2,20 @@
 
 namespace jkx {
 
+// Both FireEmplaced paths select the bolt using the new side value
+// while the authoritative shot starts on the previous side.
+constexpr int EmplacedFlashMP( bool rightBarrel ) {
+	return rightBarrel ? 1 : 2;
+}
+
+constexpr float EmplacedOffsetMP( bool rightBarrel ) {
+	return rightBarrel ? 10.0f : -10.0f;
+}
+
+constexpr bool EmplacedBlastDueMP( int warningUntil, int now ) {
+	return warningUntil > 0 && warningUntil < now;
+}
+
 constexpr int EmplacedHealthMP( bool canRespawn ) {
 	return canRespawn ? 320 : 800;
 }

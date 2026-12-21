@@ -1088,6 +1088,10 @@ bool jkxMount::LaunchShot( idEntity *owner, int index, const char *name, const i
 		return false;
 	}
 	idProjectile *shot = static_cast<idProjectile *>( entity );
+	if ( spawnArgs.GetBool( "legacy_walker" ) && index < 3 ) {
+		shot->spawnArgs.Set( "title", jkx::GameTitleName( GetGameTitle( ) ) );
+		shot->spawnArgs.Set( "def_bolt", GetGameTitle( ) == jkx::GAME_JK3 ? "academy_atst_bolt" : "atst_bolt" );
+	}
 	shot->Create( owner, muzzle, forward, this, owner );
 	shot->Launch( muzzle, forward, vec3_origin );
 	return true;

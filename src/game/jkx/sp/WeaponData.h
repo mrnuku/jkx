@@ -20,11 +20,15 @@ inline const idDict *WeaponDataSP( gameVariant_t variant, weapon_t weapon ) {
 	if ( variant != gameVariant_t::JK2SP && variant != gameVariant_t::JK3SP ) {
 		return NULL;
 	}
-	if ( variant == gameVariant_t::JK2SP && ( weapon == weapon_t::WP_CONCUSSION || weapon >= weapon_t::WP_JAWA ) ) {
+	if ( variant == gameVariant_t::JK2SP &&
+		 ( weapon == weapon_t::WP_CONCUSSION || AcademySpecialistWeapon( weapon ) ) ) {
 		return NULL;
 	}
 	const char *name;
 	switch ( weapon ) {
+		case weapon_t::WP_BOT_LASER:
+			name = "wp_bot_laser";
+			break;
 		case weapon_t::WP_SABER:
 			name = "wp_saber";
 			break;

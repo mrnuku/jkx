@@ -391,6 +391,14 @@ void jkx::SetNPCAmmo( idDict &args, weapon_t weapon, int amount ) {
 
 void jkxNPC::Spawn( ) {
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		// NPC_WeaponsForTeam assigns the common laser even when the droid
+		// has a separate autonomous burst. Keep explicit loadouts intact.
+		const char *kind = spawnArgs.GetString( "npc_type", spawnArgs.GetString( "npc_class" ) );
+		if ( !spawnArgs.FindKey( "weapon_attack" ) && !spawnArgs.GetBool( "weapon_none" ) &&
+			 ( !idStr::Icmp( kind, "probe" ) || !idStr::Icmp( kind, "seeker" ) || !idStr::Icmpn( kind, "remote", 6 ) ||
+			   !idStr::Icmp( kind, "mark1" ) || !idStr::Icmp( kind, "mark2" ) ) ) {
+			spawnArgs.Set( "weapon_attack", "bot_laser" );
+		}
 		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
 		spawnArgs.SetInt( "npc_weapons", spawnArgs.GetInt( "npc_weapons" ) | jkx::NPCWeaponBit( weapon ) );
 		const char *key = jkx::NPCAmmo( weapon ).key;
@@ -838,6 +846,7 @@ void jkxNPC::BeginControl( ) {
 }
 
 void jkxNPC::EndControl( ) {
+	CancelWeaponCharge( );
 	if ( IsType( jkxJedi::Type ) ) {
 		static_cast<jkxJedi *>( this )->ClearControlledTaunt( );
 	}
@@ -866,19 +875,17 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 	const char *clip = direction.LengthSqr( ) == 0 ? "idle" : ( cmd.buttons & BUTTON_RUN ? "run" : "walk" );
 	const int	anim = animator.GetAnim( clip );
 	const bool	held = spawnArgs.FindKey( "controlledTaunt" ) && GetGameTitle( ) == jkx::GAME_JK2;
-	if ( !held && anim && animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) != anim ) {
+	const bool		   paused = WeaponPausedSP( );
+	const idAnimBlend &legs	  = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	const bool		   throwing =
+		legs.GetEndTime( ) > gameLocal.time && !idStr::Icmp( legs.AnimFullName( ), "BOTH_THERMAL_THROW" );
+	if ( !paused && !throwing && !held && anim && legs.AnimNum( ) != anim ) {
 		animator.CycleAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 100 );
 	}
 	if ( IsType( jkxJedi::Type ) ) {
 		static_cast<jkxJedi *>( this )->ControlledSaber( cmd );
-	} else if ( cmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) {
-		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
-		if ( weapon != jkx::weapon_t::WP_NONE ) {
-			spawnArgs.SetAngles( "controlledAim", angles );
-			spawnArgs.SetBool( "controlledAlt", ( cmd.buttons & BUTTON_ZOOM ) != 0 );
-			Attack( jkxWeaponFire::AttackName( weapon ), INVALID_JOINT, NULL, vec3_origin );
-			spawnArgs.Delete( "controlledAlt" );
-		}
+	} else if ( !paused ) {
+		ControlWeapon( angles, cmd );
 	}
 	// G_ControlledByPlayer admits an NPC only while the player is actually
 	// directing it. Ordinary AI does not take this torso branch.
@@ -1146,6 +1153,8 @@ void jkxNPC::Think( ) {
 	}
 	if ( health > 0 && spawnArgs.GetBool( "playerControlled" ) ) {
 		idAnimatedEntity::Think( );
+		// Direct control skips idAI::Think and the patrol holster logic.
+		jkxNPC::UpdateWeaponPresentation( );
 		TouchTriggersLerped( triggerOrigin );
 		return;
 	}
@@ -3615,6 +3624,18 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		SetBehaviorOrder( int( value ) );
 	} else if ( idStr::Icmp( field, "SET_LEADER" ) == 0 && value == 0.0f ) {
 		SetLeader( NULL );
+	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 3.0f && !gameLocal.isMultiplayer &&
+				GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		// Q3_SetWeapon replaces the loadout. The bot laser has no hand model.
+		CancelWeaponCharge( );
+		Disarm( );
+		const jkx::weapon_t laser = jkx::weapon_t::WP_BOT_LASER;
+		spawnArgs.Set( "weapon_attack", jkxWeaponFire::AttackName( laser ) );
+		spawnArgs.SetBool( "weapon_none", false );
+		spawnArgs.SetInt( "npc_weapons", jkx::NPCWeaponBit( laser ) );
+		jkx::SetNPCAmmo( spawnArgs, laser, 999 );
+		idThread::ReturnInt( 1 );
+		return;
 	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 0.0f ) {
 		Disarm( );
 	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && ( value == 1.0f || value == 2.0f ) ) {
@@ -3716,6 +3737,9 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "force_fire", enabled );
 			if ( !enabled ) {
 				CancelScriptedShots( );
+				if ( spawnArgs.GetBool( "weapon_charge_forced" ) ) {
+					CancelWeaponCharge( );
+				}
 			}
 		} else if ( AcademyBehavior( ) && idStr::Icmp( field, "SET_FIRE_WEAPON_NO_ANIM" ) == 0 ) {
 			spawnArgs.SetBool( "fire_weapon_no_anim", enabled );
@@ -3725,6 +3749,9 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "no_npc_shots", enabled );
 		} else if ( idStr::Icmp( field, "SET_DONTFIRE" ) == 0 ) {
 			spawnArgs.SetBool( "no_ranged_fire", enabled );
+			if ( enabled ) {
+				CancelWeaponCharge( );
+			}
 		} else if ( idStr::Icmp( field, "SET_LOCKED_ENEMY" ) == 0 ) {
 			spawnArgs.SetBool( "locked_enemy", enabled );
 		} else if ( idStr::Icmp( field, "SET_NOTARGET" ) == 0 ) {

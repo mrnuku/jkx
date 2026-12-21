@@ -23,6 +23,7 @@ model probe_flight_model {
 entityDef probe {
 	"inherit" "probe_media"
 	"spawnclass" "jkxImperialProbe"
+	"weapon_attack" "bot_laser"
 	"model" "probe_flight_model"
 	"flying" "1"
 	// Retail droids do not bank in response to flight velocity.
@@ -47,6 +48,27 @@ entityDef probe {
 	"vfov" "44"
 	"fx_probe_muzzle" "effects/jk2/bryar_flash.fx"
 	"fx_probe_death" "effects/jk2/probe_explosion.fx"
+}
+
+// WP_BotLaser uses the ordinary Bryar shot. AI_ImperialProbe fires its
+// separate lower-damage burst through probe_bolt.
+entityDef npc_weapon_bot_laser {
+	"def_projectile" "bot_laser_projectile"
+}
+
+entityDef bot_laser_projectile {
+	"inherit" "bryar_player_projectile"
+	"def_damage" "damage_bot_laser"
+	"mins" "0 0 0"
+	"maxs" "0 0 0"
+	"death_only_player_impulse" "1"
+}
+
+entityDef damage_bot_laser {
+	"inherit" "damage_blaster"
+	"damage" "14"
+	"noDifficultyScale" "1"
+	"noDynamicProtection" "1"
 }
 
 entityDef probe_bolt {
