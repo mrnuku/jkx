@@ -564,9 +564,22 @@ void jkxMount::RunPrePhysics( ) {
 	if ( spawnArgs.GetBool( "legacy_walker" ) ) {
 		// Position input flags advance in RunPostPhysics, including across saved games.
 		const usercmd_t &input = seat->mInputCmd;
-		if ( input.upmove <= 0 && ( ( input.flags ^ seat->mOldInputFlags ) & UCF_IMPULSE_SEQUENCE ) &&
-			 ( input.impulse == IMPULSE_14 || input.impulse == IMPULSE_15 ) ) {
-			spawnArgs.SetBool( "sideGuns", !spawnArgs.GetBool( "sideGuns" ) );
+		if ( input.upmove <= 0 && ( ( input.flags ^ seat->mOldInputFlags ) & UCF_IMPULSE_SEQUENCE ) ) {
+			// A seated player bypasses EvaluateControls. Route each edge once
+			// through CG_ToggleATSTWeapon's owner, including the number keys.
+			idActor *driver = seat->GetDriver( );
+			if ( driver && driver->IsType( idPlayer::Type ) ) {
+				idPlayer *player = static_cast<idPlayer *>( driver );
+				if ( input.impulse == IMPULSE_14 ) {
+					player->NextWeapon( );
+				} else if ( input.impulse == IMPULSE_15 ) {
+					player->PrevWeapon( );
+				} else if ( input.impulse >= IMPULSE_0 && input.impulse <= IMPULSE_12 ) {
+					player->PerformImpulse( input.impulse );
+				}
+			} else if ( input.impulse == IMPULSE_14 || input.impulse == IMPULSE_15 ) {
+				spawnArgs.SetBool( "sideGuns", !spawnArgs.GetBool( "sideGuns" ) );
+			}
 		}
 		DriveATST( input, seat->mInputAngles );
 		if ( seat->mInputCmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) &&
