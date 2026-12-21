@@ -24513,6 +24513,8 @@ bool AcademyBladeTag( assetSet_t &assets, const char *path, int blade, idStr &ou
 	return true;
 }
 
+#include "Q3DempShell.inl"
+#include "Q3DisruptorLines.inl"
 
 static void ExportJK2WeaponPresentation( const char *base ) {
 	assetSet_t assets;
@@ -24565,6 +24567,14 @@ static void ExportJK2WeaponPresentation( const char *base ) {
 			common->Warning( "jkxQ3Convert: weapon presentation materials could not be written" );
 			return;
 		}
+	}
+	if ( !ExportDempShell( assets ) ) {
+		common->Warning( "jkxQ3Convert: DEMP2 shell export failed, check sphere, plasma and output slots" );
+		return;
+	}
+	if ( !ExportDisruptorLines( assets ) ) {
+		common->Warning( "jkxQ3Convert: disruptor line export failed, check line images and output slots" );
+		return;
 	}
 	common->Printf( "jkxQ3Convert: exported JK2 charge, impact and weapon icon media\n" );
 }

@@ -3,6 +3,7 @@
 #include "WeaponPresentation.h"
 #include "BoltFlight.h"
 #include "Muzzle.h"
+#include "Terminal.h"
 #include "MissileTrail.h"
 #include "../sp/WeaponData.h"
 #include "HitLocation.h"
@@ -66,6 +67,18 @@ void jkxBoltProjectile::Explode( const trace_t *collision, bool showExplodeFX, i
 	if ( pulse ) {
 		// The expanding shell owns all impact damage, including a direct hit.
 		spawnArgs.Set( "def_splash_damage", "" );
+		// DEMP2_AltDetonate emits a second, world-aligned model at the same
+		// endpoint. Send it once from the authority, never on a snapshot replay.
+		const int duration = jkx::DempShellDuration( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) );
+		if ( duration ) {
+			const int	  scale = jkx::DempShellScale( spawnArgs.GetInt( "demp2_charge", "1" ) );
+			const char	 *name	= va( "effects/jk2/demp2_shell_%d_%d", duration, scale );
+			const idDecl *shell = declManager->FindType( DECL_EFFECT, name, false );
+			if ( shell ) {
+				gameLocal.PlayEffect( shell, origin, mat3_identity, false, vec3_origin, gameLocal.isMultiplayer, false,
+									  EC_IMPACT );
+			}
+		}
 	}
 	const bool gas = state == LAUNCHED && collision && !gameLocal.isMultiplayer && spawnArgs.GetBool( "noghri_gas" );
 	if ( state == LAUNCHED && collision && !idStr::Icmp( spawnArgs.GetString( "def_bolt" ), "bolt_tusken" ) ) {

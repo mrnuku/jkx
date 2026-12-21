@@ -18,10 +18,12 @@ inline jkx::weapon_t SaberMissileWeapon( const idDict &args ) {
 	if ( !idStr::Icmp( damage, "demp2_damage" ) ) {
 		return jkx::weapon_t::WP_DEMP2;
 	}
-	if ( !idStr::Icmp( damage, "flechette_pellet_damage" ) ) {
+	if ( !idStr::Icmp( damage, "flechette_pellet_damage" ) || !idStr::Icmp( damage, "flechette_npc_pellet_damage" ) ) {
 		return jkx::weapon_t::WP_FLECHETTE;
 	}
-	if ( !idStr::Icmp( damage, "bowcaster_damage" ) ) {
+	if ( !idStr::Icmp( damage, "bowcaster_damage" ) || !idStr::Icmp( damage, "bowcaster_damage_npc_easy" ) ||
+		 !idStr::Icmp( damage, "bowcaster_damage_npc_normal" ) ||
+		 !idStr::Icmp( damage, "bowcaster_damage_npc_hard" ) ) {
 		return jkx::weapon_t::WP_BOWCASTER;
 	}
 	if ( !idStr::Icmp( damage, "repeater_primary_damage" ) ) {

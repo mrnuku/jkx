@@ -293,3 +293,22 @@ entityDef bryar_player_projectile_alt_5 {
 	"inherit" "bryar_player_projectile_alt"
 	"bryar_charge" "5"
 }
+
+// The existing hitscan message carries the visual declaration index.
+// Replicate the selected penetration limit and full-charge stripe together.
+entityDef disruptor_alt_two_hitscan {
+	"inherit" "disruptor_alt_hitscan"
+	"penetrate" "1"
+	"penetrate_damageable" "1"
+	"penetrate_max_hits" "2"
+}
+
+entityDef disruptor_alt_three_hitscan {
+	"inherit" "disruptor_alt_two_hitscan"
+	"penetrate_max_hits" "3"
+}
+
+entityDef disruptor_alt_full_hitscan {
+	"inherit" "disruptor_alt_three_hitscan"
+	"hide_killed" "1"
+}

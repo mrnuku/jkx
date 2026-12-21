@@ -22,6 +22,7 @@
 #include "jkx/weapon/TurretBolt.h"
 #include "jkx/mp/MissileLaunch.inl"
 #include "jkx/weapon/Ricochet.inl"
+#include "jkx/weapon/TerminalWall.inl"
 #include "jkx/mp/MissileImpact.inl"
 #include "jkx/jk3mp/MissileShield.inl"
 #include "spawner.h"
@@ -2093,6 +2094,9 @@ void idProjectile::DefaultDamageEffect( const trace_t &tr, const idVec3 &velocit
 
 	float		  particleAttenuation;
 	const idDecl *impact = gameLocal.WeaponImpactEffect( spawnArgs, tr, particleAttenuation );
+	if ( !ent || ( !ent->IsType( idActor::Type ) && !ent->IsType( idAFAttachment::Type ) ) ) {
+		impact = jkx::PelletWallEffect( *this, tr, impact );
+	}
 
 	// Play an impact effect on the entity that got hit
 	rvClientEffect *effect;
@@ -2510,6 +2514,9 @@ void idProjectile::PlayDetonateEffect( const idVec3& origin, const idMat3& axis,
 	// detonation effects flashes the room, so this is the whole of it.
 	G_ClassicExplosionFlash( spawnArgs, origin );
 // openQ4 END
+	if ( jkx::PlayRocketBlast( *this, origin, axis ) ) {
+		return;
+	}
 
 	if ( !spawnArgs.GetBool( "detonate_fx_only" ) &&
 		 ( physicsObj.HasGroundContacts( ) || ( forceImpact && predictedProjectiles ) ) ) {

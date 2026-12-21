@@ -4861,6 +4861,7 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "TurretLaunchTest.inl"
 #include "MissileBounceTest.inl"
 #include "LobTest.inl"
+#include "TerminalTest.inl"
 #include "RicochetTest.inl"
 #include "MissileImpactSPTest.inl"
 #include "MissileImpactMPTest.inl"
