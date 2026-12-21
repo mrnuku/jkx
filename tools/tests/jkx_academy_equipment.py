@@ -28,10 +28,11 @@ def run(q4):
     commands = ["developer 1", "cg_hudStyle classic", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "devmap jk3/yavin1b", "waitMsec 10000", "notarget", "give inventory",
                 "testMission call prepareEquipment configs/" + unit.name, "wait 10"]
-    for action in ("", "invnext", "invnext", "invnext"):
-        if action:
-            commands += [action, "wait 10"]
-        commands += ["invuse", "wait 15", "testMission call inventorySample", "wait 10"]
+    # First press opens binoculars. Academy's invuse skips bacta, but the
+    # explicit command still uses it. Leave seeker deployment until later.
+    for action in (["invnext", "invuse"], ["invnext", "invuse"], ["use_bacta"],
+                   ["invnext", "invnext", "invuse"], ["invnext", "invuse"]):
+        commands += action + ["wait 6", "testMission call inventorySample", "wait 2"]
     # The initial direction has no accepted footprint. Turn toward the flat ground,
     # then try the occupied spot again without consuming a second sentry.
     commands += ["setviewpos 294 -4843 510 270", "waitMsec 1200"]
@@ -44,7 +45,7 @@ def run(q4):
                  "waitMsec 900", "testWeaponScope weapon_saber", "waitMsec 1500", "testMission player1",
                  "testMission call meleePose", "waitMsec 500", "setviewpos 294 -4843 510 90", "waitMsec 1200",
                  'spawn academy_reborn name resident navgoal_radius 64 navgoal_name resident source_script_targetname resident origin "368 -4656 470" angle 180',
-                 "waitMsec 500", "invnext", "wait 10", "echo SELECT_DRONE", "invuse", "waitMsec 200", "echo REPEAT_DRONE", "use_seeker",
+                 "waitMsec 500", "invprev", "invprev", "invprev", "wait 10", "echo SELECT_DRONE", "invuse", "waitMsec 200", "echo REPEAT_DRONE", "use_seeker",
                  "waitMsec 500", "saveGame academy_drone", "wait 20", "loadGame academy_drone", "wait 60",
                  "waitMsec 3800", "remove resident", "waitMsec 250", "echo FOLLOW_BEGIN",
                  "setviewpos 1182 -3648 315 47 180 0", "waitMsec 6500", "getviewpos", "quit"]
@@ -88,7 +89,7 @@ def run(q4):
             poses[0] != (attacks[0][1],) * 2 or poses[1][1] != attacks[1][1] or
             poses[1][0].startswith("BOTH_MELEE") or any("MELEE" in part for part in poses[2])):
         raise AssertionError(PROFILE / f"jkx/logs/{label}.log")
-    if samples != [("50", "1", "0", "5"), ("75", "1", "0", "5"),
+    if samples != [("50", "1", "0", "5"), ("50", "1", "0", "5"), ("75", "1", "0", "5"),
                    ("75", "0", "1", "5"), ("75", "0", "1", "5"),
                    ("75", "0", "1", "4"), ("75", "0", "1", "4")]:
         raise AssertionError(PROFILE / f"jkx/logs/{label}.log")

@@ -38,7 +38,8 @@ def run(q4, title):
         commands += ["devmap jk3/yavin1b", "waitMsec 10000"]
     else:
         commands += ["devmap jk2/pit", "waitMsec 1000", "remove tavion"]
-    previous_item = ["invprev"] if academy else []
+    # First press opens the inventory. Neither selector timer survives restore.
+    previous_item = ["invprev", "wait 2", "invprev"]
     commands += [
         "god", "notarget", f"testMission call prepareSelectors configs/{script.name}", "wait 5",
         "selectedForcePower push", "forceNext", *previous_item, "wait 5",
@@ -66,7 +67,7 @@ def run(q4, title):
         script.unlink()
     rows = re.findall(r"^SELECTORS (\w+) (\d+) (\w+)$", log, re.M)
     print(title, rows)
-    first, second = ("4", "3") if academy else ("0", "0")
+    first, second = "3", "4"
     if "loadingSaveGame=1" not in log or rows != [
         ("pull", first, "push"), ("pull", first, "speed"),
         ("mindtrick", second, "speed"), ("speed", second, "heal"),

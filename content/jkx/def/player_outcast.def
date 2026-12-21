@@ -192,6 +192,9 @@ entityDef seeker_mp {
  "model" "models/items/remote.lwo"
  "networkSync" "1"
  "snd_fire" "bryar_primary"
+ "snd_warning" "tripmine_warning"
+ "fx_expire_academy" "effects/jk3/deployables"
+ "fx_expire_outcast" "effects/jk2/deployables"
  "def_projectile" "seeker_projectile_mp"
 }
 
@@ -209,5 +212,28 @@ entityDef seeker_damage_mp {
 entityDef portable_shield_mp {
 	"spawnclass" "jkxPortableShield"
 	"networkSync" "1"
-	"mtr_field" "jk2mp/portable_shield"
+	"mtr_field_jk2" "jk2/deployables/blue"
+	"mtr_field_jk3" "jk3/deployables/blue"
+}
+
+entityDef portable_shield_red_mp {
+	"inherit" "portable_shield_mp"
+	"mtr_field_jk2" "jk2/deployables/red"
+	"mtr_field_jk3" "jk3/deployables/red"
+}
+
+entityDef shield_sounds_outcast {
+	"snd_attach" "sound/jk2/deployables/attach"
+	"snd_on" "sound/jk2/deployables/on"
+	"snd_off" "sound/jk2/deployables/off"
+	"snd_loop" "sound/jk2/deployables/loop"
+	"snd_damage" "sound/jk2/deployables/damage"
+}
+
+entityDef shield_sounds_academy {
+	"snd_attach" "sound/jk3/deployables/attach"
+	"snd_on" "sound/jk3/deployables/on"
+	"snd_off" "sound/jk3/deployables/off"
+	"snd_loop" "sound/jk3/deployables/loop"
+	"snd_damage" "sound/jk3/deployables/damage"
 }

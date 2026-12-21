@@ -17,12 +17,19 @@ struct siegeHoldables_t {
 	bool binoculars;
 	bool sentry;
 	bool eweb;
+	bool medpacBig;
+	bool jetpack;
+	bool healthDispenser;
+	bool ammoDispenser;
+	bool cloak;
 };
 
 // HoldableTable bits are retail ordinals. HI_MEDPAC_BIG has a separate
 // heal amount and cannot be granted as a regular medpac.
 constexpr siegeHoldables_t SiegeHoldables( int mask ) {
 	return { ( mask & ( 1 << 1 ) ) != 0, ( mask & ( 1 << 2 ) ) != 0, ( mask & ( 1 << 3 ) ) != 0,
-			 ( mask & ( 1 << 5 ) ) != 0, ( mask & ( 1 << 6 ) ) != 0, ( mask & ( 1 << 10 ) ) != 0 };
+			 ( mask & ( 1 << 5 ) ) != 0, ( mask & ( 1 << 6 ) ) != 0, ( mask & ( 1 << 10 ) ) != 0,
+			 ( mask & ( 1 << 4 ) ) != 0, ( mask & ( 1 << 7 ) ) != 0, ( mask & ( 1 << 8 ) ) != 0,
+			 ( mask & ( 1 << 9 ) ) != 0, ( mask & ( 1 << 11 ) ) != 0 };
 }
 } // namespace jkx

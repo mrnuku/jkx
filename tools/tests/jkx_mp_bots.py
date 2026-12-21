@@ -576,8 +576,8 @@ def main():
             return
         if client:
             remote = capture.read_text(errors="replace")
-            assert "loading 'materials/portable_shield.mtr'" in remote
-            assert "Couldn't load image: jk2mp/portable_shield" not in remote
+            assert "loading 'materials/jk2/deployables.mtr'" in remote
+            assert "Couldn't load image: textures/jk2/deployables/mp_" not in remote
             assert "file sound/jk2mp_voices.sndshd" not in remote
             check_item_poses(remote)
             assert "ERROR:" not in remote and "disconnected from server" not in remote

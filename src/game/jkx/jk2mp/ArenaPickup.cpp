@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "../mp/Player.h"
+#include "../mp/Pickup.h"
 #include "ArenaPickup.h"
 
 CLASS_DECLARATION( idItem, jkxArenaPickup )
@@ -11,7 +12,8 @@ void jkxArenaPickup::Spawn( ) {
 		spawnArgs.SetBool( "nodrop", true );
 	}
 	const idStr item = spawnArgs.GetString( "arena_item" );
-	spin			 = item.Icmpn( "weapon_", 7 ) == 0 || item == "item_force_boon";
+	const jkx::arenaItemDef_t *definition = jkx::FindItemMP( item, GetGameTitle( ) == jkx::GAME_JK3 );
+	spin = item.Icmpn( "weapon_", 7 ) == 0 || ( definition && definition->type == jkx::arenaItemType_t::POWERUP );
 	RestoreItemPose( );
 	UpdateVisuals( );
 }
@@ -37,7 +39,7 @@ bool jkxArenaPickup::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis )
 	const bool	weapon = item.Icmpn( "weapon_", 7 ) == 0;
 	origin.Zero( );
 	axis.Identity( );
-	if ( weapon || item == "item_force_boon" ) {
+	if ( weapon || spin ) {
 		const int	number = spawnArgs.GetInt( "q3_source_entity" );
 		const float scale  = 0.005f + number * 0.00001f;
 		const float yaw	   = ( gameLocal.time & 2047 ) * 360.0f / 2048.0f;

@@ -1304,7 +1304,7 @@ Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md
 
 ## JKX reverse discovery of companion and seeker targeting
 
-[FindEnemy](../../src/game/jkx/jk3sp/ai/Seeker.cpp "jkxSeeker::FindEnemy") compares squared 3D distances with a strict less-than test. Academy Seeker_FindEnemy uses horizontal distance and replaces on ties. Test two visible enemies with different elevations and a second pair at equal horizontal range. This affects target choice independently of navigation. The campaign NPC path is distinct from the multiplayer device. The [reverse register](../../tools/jkx/sourcemap/) also separates the scout arrival decision from the delay before scouting.
+[FindEnemy](../../src/game/jkx/sp/ai/Seeker.cpp "jkxSeeker::FindEnemy") compares squared 3D distances with a strict less-than test. Academy Seeker_FindEnemy uses horizontal distance and replaces on ties. Test two visible enemies with different elevations and a second pair at equal horizontal range. This affects target choice independently of navigation. The campaign NPC path is distinct from the multiplayer device. The [reverse register](../../tools/jkx/sourcemap/) also separates the scout arrival decision from the delay before scouting.
 
 ## JKX reverse scope
 
@@ -4022,7 +4022,7 @@ Additional variants reviewed against `2909bd671`
 - **JK2SP** · partial · `src/tools/q3converter/Q3Convert.cpp:PrepareCampaignRunners`. Campaign conversion selects probe, interrogator, sentry and Gonk spawners under authored restrictions. Mark and Remote families are not covered. Bound through `npc.droid-profile.sp.candidate`.
   - Mixed structure, different call tree. Kejim import validates specific actor identities and media before appending the Gonk, Interrogator, Probe and Sentry runners (e1441733f, 8a9354174, bf00c8484). The other seven registered aliases have no corresponding general spawner in these branches.
   - `SP_NPC_Droid_Gonk → PrepareCampaignRunners [if ( gonk )] / SP_NPC_Droid_Interrogator → PrepareCampaignRunners [if ( interrogator )] / SP_NPC_Droid_Mark1 → no equivalent identified / SP_NPC_Droid_Mark2 → no equivalent identified / SP_NPC_Droid_Probe → PrepareCampaignRunners [if ( probeDroid )] / SP_NPC_Droid_Protocol → no equivalent identified / SP_NPC_Droid_R2D2 → no equivalent identified / SP_NPC_Droid_R5D2 → no equivalent identified / SP_NPC_Droid_Remote → no equivalent identified / SP_NPC_Droid_Seeker → no equivalent identified / SP_NPC_Droid_Sentry → PrepareCampaignRunners [if ( sentry )]`
-- **JK3SP** · partial · `npc.droid-profile.sp.owner1` · `src/game/jkx/jk3sp/ai/Seeker.cpp:jkxSeeker::Use`. Cmd_UseSeeker_f dispatches jkxSeeker::Use, which spawns academy_seeker when clearance allows (e09a8af62). This replaces the SP_NPC_Droid_Seeker item route only, not general droid alias mapping.
+- **JK3SP** · partial · `npc.droid-profile.sp.owner1` · `src/game/jkx/sp/ai/Seeker.cpp:jkxSeeker::Use`. Cmd_UseSeeker_f dispatches jkxSeeker::Use, which spawns academy_seeker when clearance allows (e09a8af62). This replaces the SP_NPC_Droid_Seeker item route only, not general droid alias mapping.
 - **JK3MP** · missing. SP_NPC_Droid_Gonk — Arena import has no corresponding mechanical NPC controller to resolve mechanical spawn aliases. Deployable sentry and seeker items use separate entities.
 
 ### Implementation npc-droid-speech
@@ -5104,13 +5104,13 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### Review npc-seeker-acquisition
 
 - **JK2SP** · missing. CLASS_SEEKER dispatches to NPC_BSSeeker_Default. jkxSeeker::Use requires JK3SP (95aef4d58), while seeker_mp deploys a player-owned drone without the NPC acquisition and round budget path. [Prior evidence](#reverse-npc-seeker-acquisition)
-- **JK3SP** · Choose a visible enemy for a Seeker NPC · partial · `src/game/jkx/jk3sp/ai/Seeker.cpp:jkxSeeker::FindEnemy` · `npc.seeker-acquisition.sp.review1`. Think retries acquisition every 500 ms without a target. FindEnemy ranks visible actors by squared 3D distance inside 1024, unlike the horizontal ordering in Seeker_FindEnemy. [Prior evidence](#reverse-npc-seeker-acquisition)
+- **JK3SP** · Choose a visible enemy for a Seeker NPC · partial · `src/game/jkx/sp/ai/Seeker.cpp:jkxSeeker::FindEnemy` · `npc.seeker-acquisition.sp.review1`. Think retries acquisition every 500 ms without a target. FindEnemy ranks visible actors by squared 3D distance inside 1024, unlike the horizontal ordering in Seeker_FindEnemy. [Prior evidence](#reverse-npc-seeker-acquisition)
 - **JK3MP** · missing. CLASS_SEEKER dispatches to NPC_BSSeeker_Default. jkxSeeker::Use requires JK3SP (95aef4d58), while seeker_mp deploys a player-owned drone without the NPC acquisition and round budget path. [Prior evidence](#reverse-npc-seeker-acquisition)
 
 ### Review npc-seeker-fire
 
 - **JK2SP** · missing. CLASS_SEEKER dispatches to NPC_BSSeeker_Default. jkxSeeker::Use requires JK3SP (95aef4d58), while seeker_mp deploys a player-owned drone without the NPC acquisition and round budget path. [Prior evidence](#reverse-npc-seeker-fire)
-- **JK3SP** · Spend Seeker ammunition and schedule the next shot · implemented · `src/game/jkx/jk3sp/ai/Seeker.cpp:jkxSeeker::Fire` · `npc.seeker-fire.sp.review1`. Think checks attackDelay and available count. After successful projectile launch Fire spends one round and schedules 250–2500 ms. Empty reserve removes the deployed actor. [Prior evidence](#reverse-npc-seeker-fire)
+- **JK3SP** · Spend Seeker ammunition and schedule the next shot · implemented · `src/game/jkx/sp/ai/Seeker.cpp:jkxSeeker::Fire` · `npc.seeker-fire.sp.review1`. Think checks attackDelay and available count. After successful projectile launch Fire spends one round and schedules 250–2500 ms. Empty reserve removes the deployed actor. [Prior evidence](#reverse-npc-seeker-fire)
 - **JK3MP** · missing. CLASS_SEEKER dispatches to NPC_BSSeeker_Default. jkxSeeker::Use requires JK3SP (95aef4d58), while seeker_mp deploys a player-owned drone without the NPC acquisition and round budget path. [Prior evidence](#reverse-npc-seeker-fire)
 
 ### Review npc-troop-flank

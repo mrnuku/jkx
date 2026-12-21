@@ -3,6 +3,7 @@
 #include "../../Projectile.h"
 #include "SeekerDrone.h"
 #include "../mp/Holdable.h"
+#include "../mp/Deployable.h"
 
 CLASS_DECLARATION( idEntity, jkxSeekerDrone )
 END_CLASS
@@ -45,19 +46,43 @@ void jkxSeekerDrone::ClientPredictionThink( ) {
 
 void jkxSeekerDrone::UpdateOrbit( ) {
 	idPlayer *player = owner.GetEntity( );
-	if ( !player || player->health <= 0 || player->spectating ||
-		 !jkx::SeekerActiveMP( gameLocal.time, droneExistTime ) ) {
+	if ( !player || player->GetInstance( ) != GetInstance( ) || player->spectating ) {
+		Hide( );
+		return;
+	}
+	const int	 remaining = droneExistTime - gameLocal.time;
+	const bool	 expired   = player->health <= 0 || !jkx::SeekerActiveMP( gameLocal.time, droneExistTime );
+	const float	 angle	   = ( ( gameLocal.time / 12 ) & 255 ) * idMath::TWO_PI / 255;
+	const float	 x		   = idMath::Cos( angle );
+	const float	 y		   = idMath::Sin( angle );
+	const int	 drop	   = expired ? ( player->health <= 0 ? 0 : 54 ) : jkx::SeekerDropMP( remaining );
+	const idVec3 org	   = player->GetPhysics( )->GetOrigin( ) + idVec3( 20 * x, 20 * y, 64 + 5 * x - drop );
+	if ( expired ) {
+		if ( !gameLocal.isClient ) {
+			const char *effect = GetGameTitle( ) == jkx::GAME_JK3 ? "fx_expire_academy" : "fx_expire_outcast";
+			gameLocal.PlayEffect( spawnArgs, effect, org, idVec3( 0, 0, 1 ).ToMat3( ), false, vec3_origin, true );
+		}
 		Hide( );
 		return;
 	}
 	if ( IsHidden( ) ) {
 		Show( );
 	}
-	const float	 angle = ( ( gameLocal.time / 12 ) & 255 ) * idMath::TWO_PI / 255;
-	const float	 x	   = idMath::Cos( angle );
-	const idVec3 offset( 20 * x, 20 * idMath::Sin( angle ), 64 + 5 * x );
-	SetOrigin( player->GetPhysics( )->GetOrigin( ) + offset );
-	SetAxis( idAngles( 0, player->viewAngles.yaw, 0 ).ToMat3( ) );
+	SetOrigin( org );
+	// Target retention runs every update, including the initial fire delay.
+	// Remote clients only reconstruct the visual aim from visible players.
+	if ( remaining >= 5000 ) {
+		enemy = FindGenericEnemyIndex( *player );
+	} else {
+		enemy = NULL;
+	}
+	idPlayer *target = enemy.GetEntity( );
+	if ( target ) {
+		const idVec3 aim = target->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 ) - org;
+		SetAxis( aim.ToAngles( ).ToMat3( ) );
+	} else {
+		SetAxis( idAngles( y * 30, RAD2DEG( angle ) + 90, 0 ).ToMat3( ) );
+	}
 	UpdateVisuals( );
 }
 
@@ -68,8 +93,9 @@ idPlayer *jkxSeekerDrone::FindGenericEnemyIndex( idPlayer &player ) {
 	idPlayer	*best	 = NULL;
 	for ( int i = 0; i < gameLocal.numClients; i++ ) {
 		idPlayer *other = gameLocal.GetClientByNum( i );
-		if ( !other || other == &player || other->health <= 0 || other->spectating || other->fl.notarget ||
-			 other->GetInstance( ) != GetInstance( ) || !gameLocal.mpGame.CanPlay( other ) ||
+		if ( !other || other == &player || other->health <= 0 || other->spectating ||
+			 other->GetInstance( ) != GetInstance( ) ||
+			 ( gameLocal.isClient ? other->IsHidden( ) : !gameLocal.mpGame.CanPlay( other ) ) ||
 			 ( gameLocal.PlayersShareSide( ) && other->team == player.team ) ) {
 			continue;
 		}
@@ -105,10 +131,14 @@ void jkxSeekerDrone::Think( ) {
 	}
 	Present( );
 	idPlayer *player = owner.GetEntity( );
+	if ( player && gameLocal.time > droneExistTime - 5000 && droneFireTime < gameLocal.time ) {
+		player->StartSoundShader( declManager->FindSound( spawnArgs.GetString( "snd_warning" ), false ),
+								  SND_CHANNEL_BODY, 0, true, NULL );
+		droneFireTime = gameLocal.time + 100;
+	}
 	if ( !player || !jkx::SeekerFireReadyMP( gameLocal.time, droneExistTime, droneFireTime ) ) {
 		return;
 	}
-	enemy			 = FindGenericEnemyIndex( *player );
 	idPlayer *target = enemy.GetEntity( );
 	if ( !target ) {
 		return;
@@ -122,7 +152,7 @@ void jkxSeekerDrone::Think( ) {
 	}
 	idVec3 dir = end - org;
 	dir.Normalize( );
-	idEntity *entity = gameLocal.SpawnEntityDef( "seeker_projectile_mp", NULL );
+	idEntity *entity = gameLocal.SpawnEntityDef( spawnArgs.GetString( "def_projectile" ), NULL );
 	if ( entity && entity->IsType( idProjectile::Type ) ) {
 		idProjectile *shot = static_cast<idProjectile *>( entity );
 		shot->SetInstance( GetInstance( ) );

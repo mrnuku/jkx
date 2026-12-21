@@ -457,7 +457,7 @@ def main():
                      # Leave with both selector clocks running and independent channels locked.
                      "echo TITLE_RESET_START", "selectedForcePower invalid", "testMission player1",
                      "testMission call playerChannels::prepareDeparture", "wait 5", "selectedForcePower push",
-                     "forceNext", "invprev", "wait 5", "testMission call playerChannels::beginSplit",
+                     "forceNext", "invprev", "wait 2", "invprev", "wait 5", "testMission call playerChannels::beginSplit",
                      "wait 4", "testMission player1", "selectedForcePower sight", "testMission player1",
                      "devmap jk2/pit", "wait 150", "testMission player1", "testMission tavion",
                      "testMission call playerChannels::beginSplit configs/player_channels.script", "wait 4", "testMission player1",
@@ -548,8 +548,8 @@ def main():
                   r"itemEnd=(\d+) torsoHold=(-?\d+) legsHold=(-?\d+)")
         fallback, primed, leaving = re.findall(client, departure)
         now = int(re.findall(r"testMissionPlayer: name=player1 armor=\d+ time=(\d+)", departure)[-1])
-        if (fallback[:2] != ("absorb", "invalid") or primed[:3] != ("pull", "push", "4")
-                or leaving[:3] != ("sight", "sight", "4") or min(map(int, leaving[3:5])) <= now
+        if (fallback[:2] != ("absorb", "invalid") or primed[:3] != ("pull", "push", "3")
+                or leaving[:3] != ("sight", "sight", "3") or min(map(int, leaving[3:5])) <= now
                 or leaving[5:] != ("-1", "-1") or not re.search(split_pose, departure)):
             raise RuntimeError(f"Academy client reset precondition failed: {fallback} {primed} {leaving}")
         inventory = r"testMissionPlayer: name=player1 armor=(\d+) time=\d+ weapon=-?\d+ weapons=(\d+)"

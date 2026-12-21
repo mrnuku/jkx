@@ -1,9 +1,12 @@
-// Raven JK2MP g_items.c PlaceShield / CreateShield / ShieldThink.
+// Raven JK2MP and JK3MP g_items.c PlaceShield / CreateShield / ShieldThink.
 #include "../../Game_local.h"
 #include "PortableShield.h"
 #include "../mp/Holdable.h"
+#include "../mp/Deployable.h"
+#include "../jk3mp/Siege.h"
 
 CLASS_DECLARATION( idEntity, jkxPortableShield )
+EVENT( EV_Touch, jkxPortableShield::Event_Touch )
 END_CLASS
 
 jkxPortableShield::~jkxPortableShield( ) {
@@ -15,7 +18,14 @@ jkxPortableShield::~jkxPortableShield( ) {
 }
 
 void jkxPortableShield::Spawn( ) {
-	health = 250;
+	const char	 *media	 = GetGameTitle( ) == jkx::GAME_JK3 ? "shield_sounds_academy" : "shield_sounds_outcast";
+	const idDict *sounds = gameLocal.FindEntityDefDict( media, false );
+	if ( sounds ) {
+		spawnArgs.SetDefaults( sounds );
+	}
+	siege		  = jkx::SiegeJK3MP( );
+	health		  = jkx::ShieldHealthMP( siege );
+	fl.takedamage = false;
 	GetPhysics( )->SetContents( 0 );
 	Hide( );
 	BecomeActive( TH_THINK );
@@ -28,7 +38,8 @@ bool jkxPortableShield::Place( idPlayer &player ) {
 	const float	   size	 = jkx::ShieldHullMP( false );
 	const idBounds hull( idVec3( -size, -size, 0 ), idVec3( size, size, size ) );
 	trace_t		   tr;
-	gameLocal.TraceBounds( &player, tr, org, org + forward * 64, hull, MASK_SHOT_BOUNDINGBOX, &player );
+	gameLocal.TraceBounds( &player, tr, org, org + forward * 64, hull, MASK_SHOT_BOUNDINGBOX | CONTENTS_CORPSE,
+						   &player );
 	if ( tr.fraction <= 0.9f ) {
 		return false;
 	}
@@ -41,7 +52,10 @@ bool jkxPortableShield::Place( idPlayer &player ) {
 	gameLocal.TraceBounds( &player, tr, start, start - idVec3( 0, 0, 4096 ), hull, MASK_SOLID, &player );
 	idDict args;
 	args.SetVector( "origin", tr.endpos );
-	idEntity *entity = gameLocal.SpawnEntityDef( "portable_shield_mp", &args );
+	// The field keeps the team color it had when placed. Replicate it
+	// through the spawn definition even after the owner has disconnected.
+	const bool red	  = gameLocal.PlayersShareSide( ) && player.team == TEAM_MARINE;
+	idEntity  *entity = gameLocal.SpawnEntityDef( red ? "portable_shield_red_mp" : "portable_shield_mp", &args );
 	if ( !entity || !entity->IsType( Type ) ) {
 		return false;
 	}
@@ -50,19 +64,21 @@ bool jkxPortableShield::Place( idPlayer &player ) {
 	shield->owner	  = &player;
 	shield->alongX	  = idMath::Fabs( forward.x ) <= idMath::Fabs( forward.y );
 	shield->nextThink = gameLocal.time + 500;
+	shield->StartSound( "snd_attach", SND_CHANNEL_ANY, 0, true, NULL );
 	return true;
 }
 
 void jkxPortableShield::CreateShield( ) {
 	const idVec3 base = GetPhysics( )->GetOrigin( );
 	trace_t		 tr;
-	gameLocal.TracePoint( this, tr, base, base + idVec3( 0, 0, 254 ), MASK_SHOT_BOUNDINGBOX, this );
+	const int	 mask = MASK_SHOT_BOUNDINGBOX | CONTENTS_CORPSE;
+	gameLocal.TracePoint( this, tr, base, base + idVec3( 0, 0, 254 ), mask, this );
 	const int	 height = int( 254 * tr.fraction );
 	const idVec3 center = base + idVec3( 0, 0, height / 2 );
 	const idVec3 side	= alongX ? idVec3( 1, 0, 0 ) : idVec3( 0, 1, 0 );
-	gameLocal.TracePoint( this, tr, center, base + side * 255, MASK_SHOT_BOUNDINGBOX, this );
+	gameLocal.TracePoint( this, tr, center, base + side * 255, mask, this );
 	const int positive = int( 255 * tr.fraction );
-	gameLocal.TracePoint( this, tr, center, base - side * 255, MASK_SHOT_BOUNDINGBOX, this );
+	gameLocal.TracePoint( this, tr, center, base - side * 255, mask, this );
 	const int negative = int( 255 * tr.fraction );
 	halfWidth		   = ( positive + negative ) / 2;
 	halfHeight		   = height / 2;
@@ -82,7 +98,12 @@ void jkxPortableShield::BuildField( ) {
 	const idVec3   edge = alongX ? idVec3( halfWidth, 0, 0 ) : idVec3( 0, halfWidth, 0 );
 	const idVec3   up( 0, 0, halfHeight );
 	const idVec3   extent = edge + up + ( alongX ? idVec3( 0, 4, 0 ) : idVec3( 4, 0, 0 ) );
-	const idBounds bounds( -extent, extent );
+	idBounds	   bounds( -extent, extent );
+	// Both releases give the north/south field a full-height upper
+	// clip extent, while the quad remains centered on the measured span.
+	if ( !alongX ) {
+		bounds[ 1 ].z *= 2.0f;
+	}
 	GetPhysics( )->SetClipModel( new idClipModel( idTraceModel( bounds ) ), 1.0f );
 	GetPhysics( )->SetContents( 0 );
 	if ( !gameLocal.isServer || gameLocal.isListenServer ) {
@@ -102,7 +123,8 @@ void jkxPortableShield::BuildField( ) {
 		}
 		memcpy( quad->indexes, indices, sizeof( indices ) );
 		modelSurface_t surface = { };
-		surface.shader		   = declManager->FindMaterial( "jk2mp/portable_shield" );
+		const char	  *key	   = GetGameTitle( ) == jkx::GAME_JK3 ? "mtr_field_jk3" : "mtr_field_jk2";
+		surface.shader		   = declManager->FindMaterial( spawnArgs.GetString( key ) );
 		surface.geometry	   = quad;
 		field->AddSurface( surface );
 		renderEntity.hModel	  = field;
@@ -112,7 +134,25 @@ void jkxPortableShield::BuildField( ) {
 }
 
 void jkxPortableShield::ClientPredictionThink( ) {
+	if ( damageUntil && gameLocal.time >= damageUntil ) {
+		SetShaderParm( SHADERPARM_MODE, 0 );
+		damageUntil = 0;
+	}
 	Present( );
+}
+
+bool jkxPortableShield::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	// ShieldPain always sends the damage sound. Observe its existing
+	// server timestamp without consuming the SDK's sound message.
+	if ( event == EVENT_STARTSOUNDSHADER && time + 400 > gameLocal.clientSnapshotTime ) {
+		idBitMsg	  copy	= msg;
+		const idDecl *sound = idGameLocal::ReadDecl( copy, DECL_SOUND );
+		if ( !idStr::Icmp( sound->GetName( ), spawnArgs.GetString( "snd_damage" ) ) ) {
+			damageUntil = gameLocal.time + Min( 400, time + 400 - gameLocal.clientSnapshotTime );
+			SetShaderParm( SHADERPARM_MODE, 1 );
+		}
+	}
+	return idEntity::ClientReceiveEvent( event, time, msg );
 }
 
 void jkxPortableShield::SetSolid( bool solid ) {
@@ -120,10 +160,34 @@ void jkxPortableShield::SetSolid( bool solid ) {
 	GetPhysics( )->SetContents( solid ? CONTENTS_SOLID : 0 );
 	if ( solid ) {
 		Show( );
+		StartSound( "snd_loop", SND_CHANNEL_BODY, 0, false, NULL );
 	} else {
+		StopSound( SND_CHANNEL_BODY, false );
 		Hide( );
 	}
+	if ( !gameLocal.isClient ) {
+		StartSound( solid ? "snd_on" : "snd_off", SND_CHANNEL_ANY, 0, true, NULL );
+	}
 	UpdateVisuals( );
+}
+
+void jkxPortableShield::Event_Touch( idEntity *other, trace_t *trace ) {
+	idPlayer *player = owner.GetEntity( );
+	if ( gameLocal.isClient || IsHidden( ) || health <= 0 || !player || !other || !other->IsType( idPlayer::Type ) ) {
+		return;
+	}
+	if ( jkx::ShieldPassMP( gameLocal.PlayersShareSide( ), player == other,
+							player->team == static_cast<idPlayer *>( other )->team ) ) {
+		SetSolid( false );
+		nextThink = gameLocal.time + 200;
+	}
+}
+
+bool jkxPortableShield::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	nextThink = gameLocal.time + 400;
+	SetShaderParm( SHADERPARM_MODE, 1 );
+	StartSound( "snd_damage", SND_CHANNEL_ANY, 0, true, NULL );
+	return true;
 }
 
 void jkxPortableShield::Think( ) {
@@ -144,38 +208,38 @@ void jkxPortableShield::Think( ) {
 			return;
 		}
 	}
-	idPlayer *player = owner.GetEntity( );
-	if ( !IsHidden( ) && player &&
-		 player->GetPhysics( )->GetAbsBounds( ).IntersectsBounds( GetPhysics( )->GetAbsBounds( ).Expand( 2 ) ) ) {
-		SetSolid( false );
-		nextThink = now + 200;
-		return;
-	}
 	if ( now >= nextThink ) {
+		health -= jkx::ShieldDrainMP( siege, !IsHidden( ) );
+		if ( health <= 0 ) {
+			RemoveField( );
+			return;
+		}
 		if ( IsHidden( ) ) {
-			health--;
 			nextThink = now + 200;
 			trace_t		 tr;
 			const idVec3 center = GetPhysics( )->GetOrigin( );
 			gameLocal.TraceBounds( this, tr, center, center, GetPhysics( )->GetBounds( ), CONTENTS_BODY, this );
-			if ( tr.fraction == 1 && health > 0 ) {
+			if ( tr.fraction == 1 ) {
 				SetSolid( true );
 				nextThink = now + 1000;
 			}
 		} else {
-			health -= 10;
+			SetShaderParm( SHADERPARM_MODE, 0 );
 			nextThink = now + 1000;
-		}
-		if ( health <= 0 ) {
-			Killed( NULL, NULL, 0, vec3_origin, -1 );
-			return;
 		}
 	}
 	Present( );
 }
 
 void jkxPortableShield::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
-	SetSolid( false );
+	StartSound( "snd_damage", SND_CHANNEL_ANY, 0, true, NULL );
+	RemoveField( );
+}
+
+void jkxPortableShield::RemoveField( ) {
+	fl.takedamage = false;
+	StopSound( SND_CHANNEL_BODY, false );
+	StartSound( "snd_off", SND_CHANNEL_ANY, 0, true, NULL );
 	PostEventMS( &EV_Remove, 100 );
 }
 

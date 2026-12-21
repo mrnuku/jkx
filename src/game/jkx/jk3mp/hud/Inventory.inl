@@ -7,10 +7,16 @@ struct academyHoldable_t {
 	int				   impulse;
 };
 
+// BG_IsItemSelectable excludes the jetpack and both dispensers.
 static constexpr academyHoldable_t academyHoldables[] = {
-	{ 3, &jkxHudState::medpac, "ITEM_BACTA", "bacta", jkx::useBactaImpulse },
+	{ 1, &jkxHudState::seeker, "ITEM_SEEKER", "seeker", jkx::useSeekerImpulse },
+	{ 2, &jkxHudState::portableShield, "ITEM_SHIELD", "shieldwall", jkx::useShieldImpulse },
+	{ 3, &jkxHudState::medpac, "ITEM_MEDPAC", "bacta", jkx::useBactaImpulse },
+	{ 4, &jkxHudState::medpacBig, "ITEM_MEDPAC_BIG", "big_bacta", jkx::useBactaBigImpulse },
 	{ 5, &jkxHudState::binoculars, "ITEM_BINOCULARS", "zoom", jkx::useBinocularsImpulse },
-	{ 6, &jkxHudState::sentry, "ITEM_SENTRY_GUN", "sentrygun", jkx::useSentryImpulse } };
+	{ 6, &jkxHudState::sentry, "ITEM_SENTRY_GUN", "sentrygun", jkx::useSentryImpulse },
+	{ 10, &jkxHudState::eweb, "ITEM_EWEB_HOLDABLE", "eweb", jkx::useEWebImpulse },
+	{ 11, &jkxHudState::cloak, "ITEM_CLOAK", "cloak", jkx::useSelectedCloakImpulse } };
 
 static void CycleInvenJK3MP( idPlayer &player, const char *command ) {
 	if ( !player.IsType( jkxMultiplayerPlayer::Type ) || player.health <= 0 || player.spectating ) {
@@ -37,7 +43,11 @@ static void CycleInvenJK3MP( idPlayer &player, const char *command ) {
 		if ( state.*item.owned && ( !use || !selected || item.tag == selected ) ) {
 			selected = item.tag;
 			if ( use ) {
-				cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", item.impulse ) );
+				if ( jkx::AcademyEquipmentImpulse( item.impulse ) ) {
+					player.PerformImpulse( item.impulse, true );
+				} else {
+					cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", item.impulse ) );
+				}
 			} else {
 				player.classicSelector.itemEndTime = gameLocal.time + CLASSIC_SELECTOR_HOLD_TIME;
 			}

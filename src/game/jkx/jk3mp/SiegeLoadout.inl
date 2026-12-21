@@ -86,6 +86,11 @@ void jkxMultiplayerPlayer::ClearSiegeClass( ) {
 	jkxEWeb::Reset( *this );
 	LostEWeb( );
 	hasDispenser			  = false;
+	hasHealthDispenser		  = false;
+	ApplyCloakJK3MP( false, false );
+	predicted.cloak			  = jkx::cloak_t( );
+	predicted.jetpack		  = jkx::jetpack_t( );
+	predicted.medpacBig		  = false;
 	hasAmmoDispenser		  = false;
 	tossableItemDebounce	  = 0;
 	medSupplyDebounce		  = 0;

@@ -37,21 +37,11 @@ bool TryHealJK3MP( idPlayer &actor, idEntity &target, int maxHealth, idEntity *l
 }
 
 void jkxMultiplayerPlayer::UpdateDispenserSoundJK3MP( ) {
-	// G_SetClientSound prioritizes a healing loop over ammunition.
-	const int next = jkx::DispenserLoopJK3MP( gameLocal.time, isMedHealed, isMedSupplied );
-	if ( medLoop == next ) {
-		return;
-	}
-	if ( medLoop ) {
-		StopSound( SND_CHANNEL_AMBIENT, true );
-	}
-	medLoop = next;
-	if ( next && gameLocal.world ) {
-		const char *sound = gameLocal.world->spawnArgs.GetString( next == 1 ? "snd_med_healed" : "snd_med_supplied" );
-		if ( *sound ) {
-			StartSoundShader( declManager->FindSound( sound, false ), SND_CHANNEL_AMBIENT, 0, true, NULL );
-		}
-	}
+	// G_SetClientSound owns the one ambient channel. Publish both
+	// deadlines so expiry can fall back to supply or hazardous water.
+	medLoop = jkx::DispenserLoopJK3MP( gameLocal.time, isMedHealed, isMedSupplied );
+	spawnArgs.SetInt( "isMedHealed", isMedHealed );
+	spawnArgs.SetInt( "isMedSupplied", isMedSupplied );
 }
 
 void jkxMultiplayerPlayer::TossAmmoJK3MP( ) {

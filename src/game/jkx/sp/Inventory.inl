@@ -45,7 +45,7 @@ const char *HoldableCounterSP( const idDict &item, const char *source ) {
 	if ( item.GetBool( "inv_sentry" ) || !idStr::Icmp( source, "item_sentry_gun" ) ) {
 		return "sentry_count";
 	}
-	return !idStr::Icmp( source, "item_seeker" ) ? "seeker_count" : NULL;
+	return item.GetBool( "inv_seeker" ) || !idStr::Icmp( source, "item_seeker" ) ? "seeker_count" : NULL;
 }
 
 static const char *PlayerHoldableSP( const idDict &item ) {
@@ -53,8 +53,9 @@ static const char *PlayerHoldableSP( const idDict &item ) {
 							item.GetString( "source_class", item.GetString( "classname" ) ) ) );
 }
 
-static int CountHoldableSP( const idPlayer &player, const char *counter ) {
-	int count = 0;
+int CountHoldableSP( const idPlayer &player, const char *counter ) {
+	// ClientSpawn supplies Outcast binoculars before the first pickup.
+	int count = player.GetGameTitle( ) == GAME_JK2 && !idStr::Cmp( counter, "binoculars_count" ) ? 1 : 0;
 	for ( int i = 0; i < player.inventory.items.Num( ); ++i ) {
 		const char *held = PlayerHoldableSP( *player.inventory.items[ i ] );
 		if ( held && !idStr::Cmp( counter, held ) ) {
@@ -62,6 +63,34 @@ static int CountHoldableSP( const idPlayer &player, const char *counter ) {
 		}
 	}
 	return count;
+}
+
+bool HasHoldableSP( const idPlayer &player, int slot ) {
+	static const char *const counters[] = { "binoculars_count", "bacta_count", "goggles_count", "sentry_count",
+											"seeker_count" };
+	if ( slot < 0 || slot >= CLASSIC_SP_ITEM_COUNT ) {
+		return false;
+	}
+	return slot >= 3 ? player.spawnArgs.GetInt( counters[ slot ] ) > 0
+					 : CountHoldableSP( player, counters[ slot ] ) > 0;
+}
+
+void SelectHoldableSP( idPlayer &player, int step ) {
+	int &selection = player.classicSelector.item;
+	if ( step == 0 && HasHoldableSP( player, selection ) ) {
+		return;
+	}
+	int index = 0;
+	while ( index < CLASSIC_SP_ITEM_COUNT && InventorySlotSP( index ) != selection ) {
+		++index;
+	}
+	for ( int i = 0; i < CLASSIC_SP_ITEM_COUNT; ++i ) {
+		index = ( index + ( step < 0 ? CLASSIC_SP_ITEM_COUNT - 1 : 1 ) ) % CLASSIC_SP_ITEM_COUNT;
+		if ( HasHoldableSP( player, InventorySlotSP( index ) ) ) {
+			selection = InventorySlotSP( index );
+			return;
+		}
+	}
 }
 
 bool GoodieKey( const idDict &item ) {

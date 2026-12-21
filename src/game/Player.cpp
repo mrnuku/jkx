@@ -4534,8 +4534,8 @@ void idPlayer::SavePersistantInfo( void ) {
 		// SV_Player_EndOfLevelSave carries inventory counts. These deployables
 		// live outside Q4's inv_* dictionaries. Deployed actors stay in the old map.
 		playerInfo.SetInt( "sentry_count", spawnArgs.GetInt( "sentry_count" ) );
+		playerInfo.SetInt( "seeker_count", spawnArgs.GetInt( "seeker_count" ) );
 		if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
-			playerInfo.SetInt( "seeker_count", spawnArgs.GetInt( "seeker_count" ) );
 			if ( gameLocal.world ) {
 				playerInfo.SetInt( "secretsFound", inventory.secretAreasDiscovered );
 				playerInfo.SetInt( "totalSecrets", gameLocal.world->spawnArgs.GetInt( "newTotalSecrets" ) );
@@ -5712,7 +5712,7 @@ void idPlayer::UpdateMultiplayerVisibilityEffects( renderEntity_t *headRenderEnt
 	Player_ClearVisibilityEffects( headRenderEnt );
 	Player_ClearVisibilityEffects( weaponRenderEnt );
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) {
-		static_cast<jkxMultiplayerPlayer *>( this )->UpdateMindTrickVisibility( weaponRenderEnt );
+		static_cast<jkxMultiplayerPlayer *>( this )->UpdateMindTrickVisibility( weaponRenderEnt, headRenderEnt );
 	}
 	if ( weaponRenderEnt != NULL ) {
 		weaponRenderEnt->flatDiffuseFlags = 0;
@@ -8225,6 +8225,9 @@ bool idPlayer::GiveInventoryItem( idDict *item, bool updateHud ) {
 		// RAVEN END
 	}
 
+	if ( holdable ) {
+		jkx::SelectHoldableSP( *this, 0 );
+	}
 	if ( updateHud && hud ) {
 		const char *itemName = common->GetLocalizedString( item->GetString( "inv_name" ) );
 		hud->SetStateString ( "itemtext", itemName );
@@ -13275,7 +13278,8 @@ void idPlayer::PerformImpulse( int impulse, bool consoleRequest ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->ForceTeamPower( impulse == jkx::teamHealImpulse );
 		return;
 	}
-	const bool academyAction = ( impulse == jkx::seeingImpulse || impulse == jkx::useEWebImpulse ) &&
+	const bool academyAction = ( impulse == jkx::seeingImpulse || impulse == jkx::useEWebImpulse ||
+								 jkx::AcademyEquipmentImpulse( impulse ) ) &&
 							   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) &&
 		 ( academyAction || ( impulse >= jkx::useShieldImpulse && impulse <= jkx::useSeekerImpulse ) ) ) {

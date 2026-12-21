@@ -69,10 +69,18 @@ void jkxMultiplayerPlayer::TossClientItems( ) {
 			DropDeathItem( *this, pickup, slot, jkx::ArenaPickupQuantity( slot, GetGameTitle( ) == jkx::GAME_JK3 ), 0.0f );
 		}
 	}
-	// The native CTF owner already returns or drops flags. Boon is the
-	// remaining timed arena pickup. Its count is in whole seconds.
-	const int seconds = jkx::DeathPowerupSeconds( boonUntil, gameLocal.time, gameLocal.gameType == GAME_TDM );
-	if ( seconds ) {
-		DropDeathItem( *this, "toss_force_boon", 0, seconds, 45.0f );
+	// The native CTF owner handles flags. Drop timed pickups in tag order.
+	const int timers[] = { lightUntil, darkUntil, boonUntil, ysalamiriUntil };
+	float	  angle	   = 45.0f;
+	for ( int i = 0; i < 4; ++i ) {
+		const int seconds = jkx::DeathPowerupSeconds( timers[ i ], gameLocal.time, gameLocal.gameType == GAME_TDM );
+		if ( seconds ) {
+			const char *pickup =
+				spawnArgs.GetString( va( "toss_powerup_%d", i + 12 ), i == 2 ? "toss_force_boon" : "" );
+			if ( *pickup ) {
+				DropDeathItem( *this, pickup, 0, seconds, angle );
+				angle += 45.0f;
+			}
+		}
 	}
 }

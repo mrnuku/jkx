@@ -2393,3 +2393,9 @@ The policy fixture checks facing and weapon boundaries. In W9 test crossing the 
 Both original MP bg_pmove.c implementations call PM_CheckJump before air friction. CheckJump and AirMove now request PushOffMP through the same command path. Both trace eight units back and accept fraction one, adding twice 225 along view. Academy tests the up threshold on the ground only. Outcast requires it in air too. Air clears the up command without a ground jump event. Ground latches jump before AirMove. The legs hold can outlive horizontal floor contact. CrashLand skips ballistic damage at zero acceleration. Positive gravity, SP flight and separate PM_FLOAT dispatch retain their existing owners.
 
 The combat policy fixture checks held input, the up threshold, refusal and trace endpoints. [Arena gravity](jkx-world-source-inventory.md#w8-arena-gravity) tracks the live check. Negative gravity with an inverted native hull is outside this zero-acceleration check.
+
+### A7 jetpack pose and supply audio
+
+Academy MP feeds the active equipment state into [JumpPose](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::JumpPose"). Lateral input wins over back and forward. Flight uses native player hull distance, gravity and air control. The pose owner stays separate from SP rocket trooper animation. Check directional changes, ground release and DEMP under server correction at A9. The equipment fixtures passed in Release. The optional saber spin variation remains outside the directional decision.
+
+[Supply audio](../../src/game/jkx/jk3mp/Dispenser.inl "jkxMultiplayerPlayer::UpdateDispenserSoundJK3MP") feeds the existing client sound arbitration. The hacking loop still needs an MP objective to supply a timed use and cancellation. See [A7](jkx-weapon-source-inventory.md#a7-holdable-ownership-and-expiry).

@@ -6,6 +6,7 @@
 #include "../entity/Push.h"
 #include "../../Projectile.h"
 #include "../mp/Player.h"
+#include "../mp/Deployable.h"
 #include "../mp/ObjectTrajectory.h"
 #include "../mp/TurretLaunch.h"
 
@@ -160,6 +161,14 @@ bool jkxPortableSentry::ReadMuzzle( idVec3 &origin, idVec3 &direction ) {
 
 bool jkxPortableSentry::Visible( const idActor &actor, const idVec3 &muzzle, bool acquiring ) const {
 	trace_t trace;
+	if ( gameLocal.isMultiplayer ) {
+		// pas_find_enemies traces between the two bases. pas_adjust_enemy
+		// lowers only the target by 15 and accepts the final tenth of the ray.
+		idVec3 end = actor.GetPhysics( )->GetOrigin( );
+		end.z += actor.GetPhysics( )->GetBounds( )[ 0 ].z + ( acquiring ? 24.0f : 9.0f );
+		gameLocal.TracePoint( this, trace, uprightOrigin, end, MASK_SHOT_BOUNDINGBOX | CONTENTS_CORPSE, this );
+		return jkx::SentrySightMP( acquiring, trace.fraction, trace.c.entityNum == actor.entityNumber );
+	}
 	gameLocal.TracePoint( this, trace, muzzle, actor.GetEyePosition( ) - idVec3( 0, 0, 15 ), MASK_SHOT_BOUNDINGBOX,
 						  this );
 	return trace.fraction > 0.0f &&
@@ -177,6 +186,10 @@ idActor *jkxPortableSentry::FindEnemy( const idVec3 &muzzle ) {
 			continue;
 		}
 		idActor *actor = static_cast<idActor *>( ent );
+		if ( gameLocal.isMultiplayer &&
+			 ( !actor->IsType( idPlayer::Type ) || static_cast<idPlayer *>( actor )->spectating ) ) {
+			continue;
+		}
 		if ( actor == deployer || actor->GetInstance( ) != GetInstance( ) ||
 			 ( deployer && ( !gameLocal.isMultiplayer || gameLocal.IsTeamGame( ) ) &&
 			   actor->team == deployer->team ) ) {
@@ -232,6 +245,16 @@ void jkxPortableSentry::ApplyAim( ) {
 	animator.SetJointAxis( animator.GetJointHandle( "Bone_gback" ), JOINTMOD_WORLD, incline );
 }
 
+void jkxPortableSentry::TurnToward( float turn, float tilt ) {
+	if ( idMath::Fabs( turn ) > 0.25f ) {
+		yaw = idMath::AngleNormalize180( yaw + idMath::ClampFloat( -10, 10, turn ) );
+	}
+	if ( idMath::Fabs( tilt ) > 0.25f ) {
+		pitch = idMath::AngleNormalize180( pitch + idMath::ClampFloat( -4, 4, tilt ) );
+	}
+	ApplyAim( );
+}
+
 void jkxPortableSentry::Track( ) {
 	idVec3 muzzle;
 	idVec3 forward;
@@ -270,13 +293,7 @@ void jkxPortableSentry::Track( ) {
 		turn				   = idMath::AngleNormalize180( desired.yaw - actual.yaw );
 		tilt				   = idMath::AngleNormalize180( desired.pitch - actual.pitch );
 	}
-	if ( idMath::Fabs( turn ) > 0.25f ) {
-		yaw = idMath::AngleNormalize180( yaw + idMath::ClampFloat( -10, 10, turn ) );
-	}
-	if ( idMath::Fabs( tilt ) > 0.25f ) {
-		pitch = idMath::AngleNormalize180( pitch + idMath::ClampFloat( -4, 4, tilt ) );
-	}
-	ApplyAim( );
+	TurnToward( turn, tilt );
 	if ( target && attackDebounce < now && gameLocal.random.RandomFloat( ) > 0.3f ) {
 		--count;
 		if ( count && ReadMuzzle( muzzle, forward ) ) {
@@ -415,6 +432,20 @@ void jkxPortableSentry::CheckSupportMP( ) {
 	}
 }
 
+// pas_think leaves the body non-solid while a client is trapped inside
+// the inset hull. Test it directly because a non-solid body won't touch.
+static bool SentryTrappedMP( jkxPortableSentry &sentry ) {
+	const idBounds inside = sentry.GetPhysics( )->GetAbsBounds( ).Expand( -4.0f );
+	for ( int i = 0; i < gameLocal.numClients; ++i ) {
+		idPlayer *other = gameLocal.GetClientByNum( i );
+		if ( other && !other->spectating && other->GetInstance( ) == sentry.GetInstance( ) &&
+			 inside.IntersectsBounds( other->GetPhysics( )->GetAbsBounds( ) ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void jkxPortableSentry::ThinkMP( ) {
 	idActor *player = owner.GetEntity( );
 	if ( !player || player->team != ownerTeam || player->GetInstance( ) != GetInstance( ) ||
@@ -433,6 +464,11 @@ void jkxPortableSentry::ThinkMP( ) {
 		return;
 	}
 	nextTrack = now + 100;
+	const bool trapped = SentryTrappedMP( *this );
+	body.SetContents( trapped ? 0 : CONTENTS_SOLID );
+	if ( trapped ) {
+		return;
+	}
 	if ( deployAt ) {
 		animator.PlayAnim( ANIMCHANNEL_ALL, animator.GetAnim( "deploy" ), now, 0 );
 		deployAt = 0;
@@ -441,27 +477,50 @@ void jkxPortableSentry::ThinkMP( ) {
 	uprightOrigin		= body.GetOrigin( );
 	const idVec3 muzzle = uprightOrigin + idVec3( 0, 0, 24 );
 	idActor		*target = enemy.GetEntity( );
-	if ( target &&
-		 ( target->health <= 0 || target->IsHidden( ) || target->GetInstance( ) != GetInstance( ) ||
-		   ( gameLocal.IsTeamGame( ) && target->team == ownerTeam ) || !Visible( *target, muzzle, false ) ) ) {
+	if ( now > expireTime ) {
 		target = NULL;
-		enemy  = NULL;
-	}
-	if ( !target ) {
-		target = FindEnemy( muzzle );
-		enemy  = target;
-		if ( target && attackDebounce + 100 < now ) {
-			attackDebounce = now + 900 + gameLocal.random.RandomInt( 201 );
+	} else if ( target ) {
+		const bool invalid = target->health <= 0 || target->IsHidden( ) || target->GetInstance( ) != GetInstance( ) ||
+							 ( gameLocal.IsTeamGame( ) && target->team == ownerTeam );
+		if ( ( invalid || !Visible( *target, muzzle, false ) ) && lostTargetUntil < now ) {
+			// Unlike SP, only an actual loss starts the anti-oscillation timer.
+			lostTargetUntil = now + 500 + int( gameLocal.random.RandomFloat( ) * 150 );
+			pingUntil		= now + 5000;
+			StartSound( "snd_shutdown", SND_CHANNEL_BODY, 0, true, NULL );
+			target = NULL;
+		}
+		if ( invalid ) {
+			target = NULL;
 		}
 	}
-	if ( target && now <= expireTime ) {
+	if ( !target && now <= expireTime ) {
+		if ( now < pingUntil && now > nextPing ) {
+			StartSound( "snd_ping", SND_CHANNEL_BODY, 0, true, NULL );
+			nextPing = now + 1000;
+		}
+		target = FindEnemy( muzzle );
+		if ( target && attackDebounce + 100 < now ) {
+			StartSound( "snd_startup", SND_CHANNEL_BODY, 0, true, NULL );
+			attackDebounce = now + 900 + int( gameLocal.random.RandomFloat( ) * 200 );
+		}
+	}
+	enemy = target;
+	if ( now <= expireTime ) {
+		float turn = -idMath::Sin( now * 0.0001f + count ) * 2.0f;
+		float tilt = 0.0f;
+		if ( target ) {
+			idVec3 aim = target->GetPhysics( )->GetOrigin( ) - uprightOrigin;
+			aim.z += target->GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
+			const idAngles desired = aim.ToAngles( );
+			turn				   = idMath::AngleNormalize180( desired.yaw - yaw );
+			tilt				   = idMath::AngleNormalize180( desired.pitch - pitch );
+		}
+		TurnToward( turn, tilt );
+	}
+	if ( target ) {
 		idVec3 direction = target->GetPhysics( )->GetOrigin( ) - muzzle;
 		direction.z += target->GetPhysics( )->GetBounds( )[ 0 ].z + 48.0f;
 		if ( direction.Normalize( ) > 0.0f ) {
-			const idAngles desired = direction.ToAngles( );
-			yaw					   = desired.yaw;
-			pitch				   = desired.pitch;
-			ApplyAim( );
 			if ( attackDebounce < now ) {
 				--count;
 				if ( count > 0 ) {
@@ -472,7 +531,7 @@ void jkxPortableSentry::ThinkMP( ) {
 			}
 		}
 	}
-	if ( !count || now > expireTime ) {
+	if ( jkx::SentryExpiredMP( now, expireTime, count ) ) {
 		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 			gameLocal.Printf( "JKX_SENTRY_SHUTDOWN time=%d ammo=%d spawn=%d\n", now, count,
 							  gameLocal.GetSpawnId( this ) );
@@ -501,6 +560,7 @@ void jkxPortableSentry::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		return;
 	}
 	owner.SetSpawnId( ownerId );
+	body.SetContents( SentryTrappedMP( *this ) ? 0 : CONTENTS_SOLID );
 	if ( !received && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_SENTRY_SPAWN id=%d owner=%d spawn=%d\n", entityNumber, ownerId & ( MAX_GENTITIES - 1 ),
 						  gameLocal.GetSpawnId( this ) );

@@ -12,11 +12,15 @@ public:
 	void Spawn( );
 	void Think( ) override;
 	void ClientPredictionThink( ) override;
+	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
+	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 
 private:
+	void Event_Touch( idEntity *other, trace_t *trace );
+	void RemoveField( );
 	void CreateShield( );
 	void BuildField( );
 	void SetSolid( bool solid );
@@ -24,6 +28,8 @@ private:
 	int					  halfWidth	 = 0;
 	int					  halfHeight = 0;
 	int					  nextThink	 = 0;
+	int					  damageUntil = 0;
 	bool				  alongX	 = false;
+	bool				  siege		  = false;
 	idRenderModel		 *field		 = NULL;
 };

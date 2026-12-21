@@ -10,6 +10,8 @@
 #include "Pain.h"
 #include "../jk3mp/Arm.h"
 #include "../jk3mp/GenericCommand.h"
+#include "../jk3mp/Jetpack.h"
+#include "../jk3mp/Cloak.h"
 #include "../jk3mp/Idle.h"
 #include "../jk3mp/PowerDuel.h"
 #include "ForcePowers.h"
@@ -79,6 +81,9 @@ struct predictionState_t {
 	int	  trickUntil	  = 0;
 	int				 impulseSequence = 0;
 	bool			 medpac			 = false;
+	bool			 medpacBig		 = false;
+	jetpack_t		 jetpack;
+	cloak_t			 cloak;
 	bool			 binoculars		 = false;
 	bool			 usingBinoculars = false;
 	bool			 sentry			 = false;
@@ -105,6 +110,7 @@ public:
 	void BreakSpawnProtection( );
 	void SaberAttackEvent( jkx::saberMoveName_t previous, jkx::saberMoveName_t current );
 	void RecordArmDamageJK3( jkx::hitLoc_t region, int damage );
+	bool WriteInitialEquipmentMP( idBitMsg &msg ) const;
 	bool WriteInitialArmJK3( idBitMsg &msg ) const;
 
 	int BrokenLimbsJK3( ) const {
@@ -364,8 +370,28 @@ public:
 	}
 
 	bool HasForceBoon( ) const {
-		return boonUntil > gameLocal.time;
+		return jkx::TimedPowerupActiveMP( gameLocal.time, boonUntil );
 	}
+
+	bool HasYsalamiri( ) const {
+		return jkx::TimedPowerupActiveMP( gameLocal.time, ysalamiriUntil );
+	}
+
+	bool HasEnlightenment( bool dark ) const {
+		return jkx::TimedPowerupActiveMP( gameLocal.time, dark ? darkUntil : lightUntil );
+	}
+
+	const jkx::jetpack_t &Jetpack( ) const {
+		return predicted.jetpack;
+	}
+
+	bool Cloaked( ) const {
+		return predicted.cloak.active;
+	}
+
+	void ApplyCloakJK3MP( bool active, bool sound );
+	void UpdateCloakJK3MP( );
+	void DempDecloakJK3MP( );
 	bool PickupArenaItem( const idDict &args );
 	bool PredictPickupMP( idItem &item );
 	bool PresentedPickupMP( const idItem &item ) const;
@@ -390,10 +416,13 @@ public:
 		detPackCommandTime = gameLocal.time;
 	}
 
-	void UpdateMindTrickVisibility( renderEntity_t *weaponRender );
+	void UpdateMindTrickVisibility( renderEntity_t *weaponRender, renderEntity_t *headRender = NULL );
 
 private:
 	friend class jkxArenaEmplaced;
+	void PresentCloakJK3MP( idPlayer &viewer, renderEntity_t *weaponRender, renderEntity_t *headRender );
+	const idDeclSkin	 *cloakSkin			 = NULL;
+	const idDeclSkin	 *cloakPrevious[ 3 ] = { };
 	idEntityPtr<idPlayer> otherKiller;
 	int					  otherKillerTime		  = 0;
 	int					  otherKillerDebounceTime = 0;
@@ -418,6 +447,7 @@ private:
 	jkx::buttonHoldJK3MP_t buttonHold;
 	jkx::buttonHoldJK3MP_t repairHold;
 	bool				   hasDispenser		 = false;
+	bool				   hasHealthDispenser	= false;
 	bool				   hasAmmoDispenser		= false;
 	int					   tossableItemDebounce = 0;
 	int					   ammoTimerLife		= 0;
@@ -542,7 +572,7 @@ private:
 	jkx::saberMoveName_t SaberBlockQuadrant( const idVec3 &point ) const;
 	idAI::saberBoltContact_t MissileDefenseMP( const idVec3 &point, bool blade, idEntity *shooter,
 											   const idVec3 &incoming, idVec3 &outgoing );
-	void UseMedPack( );
+	void UseMedPack( bool large = false );
 	void UseSentry( );
 	idEntityPtr<idEntity> deployedSentry;
 	void UseBinoculars( );
@@ -598,7 +628,8 @@ private:
 		EVENT_HAZARD,
 		EVENT_REPAIR_HOLD,
 		EVENT_AMMO_TIMER,
-		EVENT_INITIAL_LIMB_JK2
+		EVENT_INITIAL_LIMB_JK2,
+		EVENT_EQUIPMENT
 	};
 
 	jkx::damageFeedbackMP_t damageFeedback;
@@ -663,10 +694,39 @@ private:
 	int	   guardMove			 = 0;
 	bool CanThrow( ) const;
 	void TossClientWeapon( const idVec3 &velocity );
+	int selectedHoldable = 0;
+	int selectionSerial	 = 0;
+
+	struct equipmentMP_t {
+		int			   light	= 0;
+		int			   dark		= 0;
+		int			   lizard	= 0;
+		int			   selected = 0;
+		int			   serial	= 0;
+		int			   life		= -1;
+		int			   time		= 0;
+		int			   sequence = 0;
+		int			   flags	= 0;
+		int			   drone	= 0;
+		int			   boon		= 0;
+		jkx::jetpack_t pack;
+		jkx::cloak_t   cloak;
+	};
+
+	equipmentMP_t equipment;
+	int EquipmentFlagsMP( ) const;
+	void WriteEquipmentMP( idBitMsg &msg ) const;
+	void SendEquipmentMP( );
+	void ReceiveEquipmentMP( const idBitMsg &msg, int time );
+	void RestoreEquipmentMP( );
 	bool portableShield = false;
 	bool seeker			= false;
 	int	 droneUntil = 0;
 	int	 boonUntil	= 0;
+	int	 lightUntil		= 0;
+	int	 darkUntil		= 0;
+	int	 ysalamiriUntil = 0;
+	void ClearTimedPowerupsMP( );
 	int prePower  = 0;
 	void SetWeaponReserve( int slot, int amount );
 	bool CanGrabArenaItem( const idDict &args, const jkx::arenaItemDef_t &definition ) const;

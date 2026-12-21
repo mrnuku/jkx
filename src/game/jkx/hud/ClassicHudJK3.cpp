@@ -10,6 +10,7 @@
 #include "../weapon/ArsenalPickupPolicy.h"
 #include "../weapon/WeaponFire.h"
 #include "../sp/WeaponData.h"
+#include "../sp/Inventory.h"
 
 // Academy SP and MP consume the signed rectangles from ui/hud.menu.
 static void DrawElement( const idDict &layout, const char *key, const char *material ) {
@@ -159,30 +160,18 @@ const char *jkxClassicHud::WeaponIconJK3( const char *weapon, bool empty ) {
 }
 
 struct hudItem_t {
-	const char *key;
 	const char *label;
 	const char *icon;
 	const char *command;
 };
 
-static const hudItem_t inventoryItems[] = { { "", "ITEM_BINOCULARS", "zoom", "use_electrobinoculars" },
-											{ "#str_981113", "ITEM_BACTA", "bacta", "use_bacta" },
-											{ "#str_981128", "ITEM_LA_GOGGLES", "goggles", "use_lightamp_goggles" },
-											{ "sentry_count", "ITEM_SENTRY_GUN", "sentrygun", "use_sentry" },
-											{ "seeker_count", "ITEM_SEEKER", "seeker", "use_seeker" } };
+static const hudItem_t inventoryItems[] = { { "ITEM_BINOCULARS", "zoom", "use_electrobinoculars" },
+											{ "ITEM_BACTA", "bacta", "use_bacta" },
+											{ "ITEM_LA_GOGGLES", "goggles", "use_lightamp_goggles" },
+											{ "ITEM_SENTRY_GUN", "sentrygun", "use_sentry" },
+											{ "ITEM_SEEKER", "seeker", "use_seeker" } };
 static constexpr int   itemCount		= sizeof( inventoryItems ) / sizeof( inventoryItems[ 0 ] );
 static_assert( itemCount == CLASSIC_SP_ITEM_COUNT );
-
-static bool HasItem( idPlayer &player, int index ) {
-	if ( index < 0 || index >= itemCount ) {
-		return false;
-	}
-	const char *key = inventoryItems[ index ].key;
-	if ( !idStr::Cmp( key, "sentry_count" ) || !idStr::Cmp( key, "seeker_count" ) ) {
-		return player.spawnArgs.GetInt( key ) > 0;
-	}
-	return !key[ 0 ] || player.FindInventoryItem( key ) != NULL;
-}
 
 #include "../jk3mp/hud/Inventory.inl"
 
@@ -196,23 +185,22 @@ void jkxClassicHud::InventoryCommand( const idCmdArgs &args ) {
 		return;
 	}
 	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( !player || player->health <= 0 || gameLocal.CampaignTitle( ) != jkx::GAME_JK3 || !ClassicHudActive( ) ||
+	if ( !player || player->health <= 0 ||
+		 jkx::CampaignTitle( player->GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET ||
 		 gameLocal.inCinematic || player->objectiveSystemOpen ) {
 		return;
 	}
 	int &item = player->classicSelector.item;
 	if ( !idStr::Icmp( args.Argv( 0 ), "invuse" ) ) {
-		if ( HasItem( *player, item ) ) {
+		if ( jkx::UseSelectedItemSP( player->GetGameTitle( ) == jkx::GAME_JK3, item ) &&
+			 jkx::HasHoldableSP( *player, item ) ) {
 			cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "%s\n", inventoryItems[ item ].command ) );
 		}
 		return;
 	}
-	const int step = !idStr::Icmp( args.Argv( 0 ), "invprev" ) ? itemCount - 1 : 1;
-	for ( int i = 0; i < itemCount; ++i ) {
-		item = ( item + step ) % itemCount;
-		if ( HasItem( *player, item ) ) {
-			break;
-		}
+	// CG_NextInventory_f and CG_PrevInventory_f first open the selector.
+	if ( player->classicSelector.itemEndTime > gameLocal.time ) {
+		jkx::SelectHoldableSP( *player, !idStr::Icmp( args.Argv( 0 ), "invprev" ) ? -1 : 1 );
 	}
 	player->classicSelector.itemEndTime = gameLocal.time + CLASSIC_SELECTOR_HOLD_TIME;
 }
@@ -242,8 +230,9 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 			icons.Append( va( "jk3/classic/i_icon_%s", item.icon ) );
 		}
 	} else if ( items ) {
-		for ( int i = 0; i < itemCount; ++i ) {
-			if ( !HasItem( player, i ) ) {
+		for ( int slot = 0; slot < itemCount; ++slot ) {
+			const int i = jkx::InventorySlotSP( slot );
+			if ( !jkx::HasHoldableSP( player, i ) ) {
 				continue;
 			}
 			if ( i == player.classicSelector.item ) {
@@ -316,7 +305,14 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 								   icons[ ( center + offset + icons.Num( ) ) % icons.Num( ) ], true );
 	}
 	if ( mpItems ) {
-		jkxClassicMatchHud::Text( common->GetLocalizedString( layout.GetString( label ) ), 320, 455, 260,
+		const char *localized = layout.GetString( label );
+		if ( !*localized ) {
+			const idDict *holdables = gameLocal.FindEntityDefDict( "academy_holdable_labels", false );
+			if ( holdables ) {
+				localized = holdables->GetString( label );
+			}
+		}
+		jkxClassicMatchHud::Text( common->GetLocalizedString( localized ), 320, 455, 260,
 								  idVec4( .312f, .75f, .621f, 1.f ) );
 	}
 }

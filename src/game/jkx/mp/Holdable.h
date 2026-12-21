@@ -7,6 +7,37 @@ constexpr int useSeekerImpulse	   = 63;
 constexpr int useBactaImpulse	   = 60;
 constexpr int useBinocularsImpulse = 61;
 constexpr int useSentryImpulse	   = 62;
+constexpr int useJetpackImpulse		  = 67;
+constexpr int useCloakImpulse		  = 68;
+constexpr int useBactaBigImpulse	  = 69;
+constexpr int useHealthDispImpulse	  = 70;
+constexpr int useAmmoDispImpulse	  = 71;
+constexpr int useSelectedCloakImpulse = 72;
+
+constexpr bool AcademyEquipmentImpulse( int impulse ) {
+	return impulse >= useJetpackImpulse && impulse <= useSelectedCloakImpulse;
+}
+
+constexpr bool TimedPowerupActiveMP( int now, int until ) {
+	return until > 0 && until >= now;
+}
+
+// BG_CanItemBeGrabbed checks Ysalamiri. The extra alignment check
+// belongs to server-side Touch_Item and does not run in prediction.
+constexpr bool CanGrabPowerupMP( int tag, bool ysalamiri, int side, bool server ) {
+	if ( tag == 15 ) {
+		return true;
+	}
+	return !ysalamiri && ( tag == 14 || ( ( tag == 12 || tag == 13 ) && ( !server || side == tag - 11 ) ) );
+}
+
+constexpr bool SelectablePickupMP( bool academy, int tag ) {
+	return tag >= 1 && ( academy ? ( tag <= 6 || tag == 10 || tag == 11 ) : ( tag <= 6 && tag != 4 ) );
+}
+
+constexpr int PickupSlotMP( bool academy, int tag ) {
+	return academy ? tag : tag - ( tag > 4 ? 2 : 1 );
+}
 
 constexpr int seekerLifetimeMP = 30000;
 
@@ -44,11 +75,11 @@ constexpr bool CanUseBinoculars( bool carried, bool ready, bool saber, bool scop
 }
 
 // G_ItemUsable and ItemUse_MedPack. A rejected use keeps the holdable.
-constexpr int MedPackHeal( bool carried, int health, int maximum, bool academy ) {
+constexpr int MedPackHeal( bool carried, int health, int maximum, bool academy, bool large = false ) {
 	if ( !carried || health <= 0 || health >= maximum ) {
 		return 0;
 	}
-	const int amount = academy ? 25 : 100;
+	const int amount = academy ? ( large ? 50 : 25 ) : 100;
 	return maximum - health < amount ? maximum - health : amount;
 }
 }

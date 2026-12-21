@@ -29,6 +29,7 @@ public:
 private:
 	void Event_Activate( idEntity *activator );
 	void ApplyAim( );
+	void TurnToward( float turn, float tilt );
 	void CheckSupportMP( );
 	void ThinkMP( );
 	void RemoveMP( bool destroyed, idEntity *attacker );

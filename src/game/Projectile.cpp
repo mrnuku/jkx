@@ -3059,7 +3059,9 @@ bool idGuidedProjectile::GetGuideDir ( idVec3 &outDir, float& outDist  ) {
 				const idEntity *target = guideEnt.GetEntity( );
 				const bool		player = target && target->IsType( idPlayer::Type );
 				const bool		cloaked =
-					player && static_cast<const idPlayer *>( target )->PowerUpActive( POWERUP_INVISIBILITY );
+					player && ( static_cast<const idPlayer *>( target )->PowerUpActive( POWERUP_INVISIBILITY ) ||
+								( target->IsType( jkxMultiplayerPlayer::Type ) &&
+								  static_cast<const jkxMultiplayerPlayer *>( target )->Cloaked( ) ) );
 				if ( jkx::LauncherLostTarget( jkx::GameVariant( GetGameTitle( ), true ), player && target->health > 0,
 											  cloaked ) ) {
 					CancelGuide( );
