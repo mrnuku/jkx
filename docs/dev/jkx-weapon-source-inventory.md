@@ -1814,7 +1814,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [W8 conversion, touch order and fixtures](jkx-world-source-inventory.md#w8-instant-health-pickups)
 
 - **JK2SP, JK3SP** · partial · `weapon.health-grant.sp.owner1` · `src/game/Player.cpp:idPlayer::Give`. GiveItem now checks maximum health and Academy Rage before applying the signed count or item quantity. Give retains the final cap. Retail per-class exceptions remain unconfirmed.
-- **JK2MP, JK3MP** · partial · `weapon.health-grant.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem`. PickupArenaItem applies signed nonzero count or 25 up to maxHealth. Arena Rage needs an active power producer. Overhealth classes remain unverified.
+- **JK2MP, JK3MP** · implemented · `weapon.health-grant.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem`. See [multiplayer grant pools](#a1-multiplayer-grant-pools).
 
 ### Implementation weapon-immediate-fire
 
@@ -2266,3 +2266,11 @@ Both g_items.c implementations apply adjustRespawnTime before Touch_Item handles
 [ExportArenaItems](../../src/tools/q3converter/Q3Convert.cpp "ExportArenaItems") retains wait, random, target and team. Older exports flatten an explicit wait equal to the default and need re-export to distinguish it. The server activates targets after grant. Use_Item and scheduled respawn converge on [Event_Respawn](../../src/game/Item.cpp "idItem::Event_Respawn"), selecting one pickup and using the existing ready bit. Neither campaign gains timed respawn. Only pickup groups participate here. Cross-class teams, pickup placeholder art and respawn audio need separate world or presentation review. A9 should verify contested collection, release and remote visibility in both MP games.
 
 Release compilation and all three native suites (combat policy, RBSP and Raven text) passed after staged formatting. The staged game module matched the linked module at SHA-256 3EF7B25E8F50BB6C01D21A30E1E37D0A5D5C3C6085ED3A36A4D58539E8AA8B4B. This checks timer decisions and team ordering. Server lifecycle and client visibility remain unverified in play.
+
+### A1 multiplayer grant pools
+
+Both MP Pickup_Weapon implementations compare ammo at giTag before crediting weaponData[giTag].ammoIndex. Ordinal six compares the station reserve for Outcast bowcaster and Academy disruptor. [PickupArenaItem](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::PickupArenaItem") and [PickupDroppedWeapon](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::PickupDroppedWeapon") now require an equippable declaration. Team DM and drops take the whole quantity, negative weapon counts give ownership only. Loose rockets do not grant the launcher. The server resets the station pool on spawn.
+
+Pickup_Health chooses double capacity for quantities 5 and 100 before applying an override. The shipped instant pack uses 25. The separate touch veto for active Rage in both BG_CanItemBeGrabbed implementations requires the F campaign to produce replicated active Rage. Test before and after interruption. Signed ammo deductions stop at zero because the native nine-bit reserve cannot represent debt and minus one means unlimited. No wire change. Mounted-only weapon tags and unused AMMO_FORCE have no placed on-foot recipient.
+
+Release and combat policy fixtures passed for both tag orders, placed versus dropped counts, health boundaries, deductions, Siege excess and the unlimited sentinel. Live contested pickups and death drops remain for A9.

@@ -1,4 +1,5 @@
 #include "../../../src/game/jkx/mp/ArenaRespawn.h"
+#include "../../../src/game/jkx/entity/HealthPickup.h"
 
 constexpr bool CheckArenaItems( bool academy ) {
 	bool seen[ 51 ] = {};
@@ -53,6 +54,18 @@ static_assert( jkx::ArenaAmmoAfterPickup( true, 290, 300, 100, true ) == 390 );
 static_assert( jkx::ArenaAmmoAfterPickup( true, 580, 300, 100, true ) == 600 );
 static_assert( !jkx::CanGrabDroppedWeapon( true, 9, 10, 10 ) );
 static_assert( jkx::ArenaAmmoAfterPickup( true, 9, 10, 4, true ) == 13 );
+static_assert( jkx::ArenaAmmoAfterPickup( false, 8, 10, -3, false ) == 5 );
+static_assert( jkx::ArenaAmmoAfterPickup( true, 8, 10, -9, false ) == 0 );
+static_assert( jkx::ArenaAmmoAfterPickup( true, -1, 10, 4, false ) == -1 );
+static_assert( jkx::ArenaAmmoAfterPickup( true, 15, 10, -3, false ) == 15 );
+static_assert( jkx::CompareEmplacedMP( 4, false ) && jkx::CompareEmplacedMP( 3, true ) );
+static_assert( !jkx::CompareEmplacedMP( 4, true ) && !jkx::CompareEmplacedMP( 3, false ) );
+static_assert( jkx::ArenaWeaponQuantity( 100, 40, false ) == 60 );
+static_assert( jkx::ArenaWeaponQuantity( 100, 40, false, true ) == 100 );
+static_assert( jkx::ArenaWeaponQuantity( -1, 40, false, true ) == 0 );
+static_assert( jkx::ArenaHealthLimit( 100, 5 ) == 200 && jkx::ArenaHealthLimit( 100, 100 ) == 200 );
+static_assert( jkx::HealthPickupAmount( 85, jkx::ArenaHealthLimit( 100, 25 ), 25, 100 ) == 15 );
+static_assert( jkx::HealthPickupAmount( 85, jkx::ArenaHealthLimit( 100, 25 ), 25, -5 ) == -5 );
 
 constexpr bool CheckArenaRespawns( bool academy ) {
 	const jkx::arenaItemDef_t &gun = *jkx::FindWeaponForSlotMP( 1, academy );

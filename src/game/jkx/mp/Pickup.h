@@ -67,8 +67,16 @@ constexpr int ArenaAmmoLimit( int slot, int maximum ) {
 // subsequent Add_Ammo honors OpenJK's EF_DOUBLE_AMMO fix.
 constexpr int ArenaAmmoAfterPickup( bool academy, int reserve, int maximum, int quantity, bool doubled ) {
 	const int limit = academy && doubled ? maximum * 2 : maximum;
-	if ( reserve >= limit ) {
-		return academy ? reserve : limit;
+	// Pickup_Ammo honors signed counts. The native inventory reserves -1
+	// for unlimited ammunition and cannot transmit arbitrary negative debt.
+	if ( reserve < 0 ) {
+		return reserve;
+	}
+	if ( academy && reserve >= limit ) {
+		return reserve;
+	}
+	if ( quantity < -reserve ) {
+		return 0;
 	}
 	return quantity > limit - reserve ? limit : reserve + quantity;
 }
@@ -85,7 +93,11 @@ constexpr int ArenaArmorGain( bool academy, int armor, int maxHealth, const aren
 
 // Pickup_Weapon reads ammo[giTag] for the top-up comparison, then credits
 // weaponData[giTag].ammoIndex. Translate those distinct retail indexes separately.
-// Unused and emplacement reserves are zero in an on-foot match.
+// The station can charge AMMO_EMPLACED (6) without a corresponding item.
+constexpr bool CompareEmplacedMP( int slot, bool academy ) {
+	return ArenaWeaponTag( slot, academy ) == 6;
+}
+
 constexpr int ArenaComparisonSlot( int slot, bool academy ) {
 	const arenaItemDef_t *ammo = FindItemByTagMP( arenaItemType_t::AMMO, ArenaWeaponTag( slot, academy ), academy );
 	return ammo && ammo->slot[ academy ] >= 0 ? ammo->slot[ academy ] : 0;
@@ -96,15 +108,19 @@ constexpr int ArenaPickupQuantity( int slot, bool academy = false ) {
 	return item ? item->quantity : 0;
 }
 
-// Pickup_Weapon for placed arena weapons. GT_TEAM grants the full amount.
-constexpr int ArenaWeaponQuantity( int count, int current, bool teamDeathmatch ) {
+// Pickup_Weapon for placed arena weapons. Drops and GT_TEAM always grant the full amount.
+constexpr int ArenaWeaponQuantity( int count, int current, bool teamDeathmatch, bool dropped = false ) {
 	if ( count < 0 ) {
 		return 0;
 	}
 	const int quantity = count ? count : 100;
-	if ( teamDeathmatch ) {
+	if ( teamDeathmatch || dropped ) {
 		return quantity;
 	}
 	return current * 2 < quantity ? quantity - current : quantity / 2;
+}
+
+constexpr int ArenaHealthLimit( int maximum, int quantity ) {
+	return quantity == 5 || quantity == 100 ? maximum * 2 : maximum;
 }
 } // namespace jkx
