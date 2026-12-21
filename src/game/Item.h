@@ -305,6 +305,7 @@ public:
 							idMoveableItem();
 	virtual					~idMoveableItem();
 	void RestoreItemPose( ) override;
+	void ThinkMatchPaused( int deltaMsec ) override;
 
 	void					Save( idSaveGame *savefile ) const;
 	void					Restore( idRestoreGame *savefile );

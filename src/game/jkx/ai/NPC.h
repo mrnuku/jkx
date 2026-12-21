@@ -63,6 +63,8 @@ public:
 	bool ApplySaberShoveDelta( idVec3 &delta, float speedScale );
 	void UpdateGait( idVec3 &delta );
 	bool PickupTargetItem( idItem &item, int flags );
+	static bool CanPullWeapon( idActor &caster, idActor &receiver, int rank );
+	void ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank );
 	int GaitBlendTime( int channel, const idAnim *next, int requested );
 	static void RecordPlayerOpponent( idEntity *attacker, idEntity &victim, const char *damageDef );
 	bool ReadSightPose( idVec3 &eyes, idVec3 *forward, bool centerOnHull = true );
@@ -83,7 +85,6 @@ protected:
 	bool alliedSplash = false;
 	int	 saberDamageRegion = -1;
 	void PullActorsJK3( int rank );
-	void ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank );
 	void RestoreCharm( );
 	void Respond( idPlayer &user );
 	const idRenderModel *sightModel = NULL;

@@ -28,6 +28,7 @@
 #include "Sentry.h"
 #include "../sp/ClassDamage.h"
 #include "../sp/DeathDrops.h"
+#include "../sp/force/PullDisarm.h"
 #include "../sp/script/ActorPolicy.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../vehicle/Mount.h"
@@ -928,9 +929,65 @@ void jkxNPC::Present( ) {
 #include "../sp/Knockback.inl"
 #include "../combat/Death.inl"
 
+bool jkxNPC::CanPullWeapon( idActor &caster, idActor &receiver, int rank ) {
+	const bool player = receiver.IsType( idPlayer::Type );
+	if ( gameLocal.isMultiplayer || caster.GetGameTitle( ) == jkx::TITLE_UNSET ||
+		 receiver.GetGameTitle( ) == jkx::TITLE_UNSET || receiver.health <= 0 ||
+		 ( !player && !receiver.IsType( jkxNPC::Type ) ) || receiver.IsHidden( ) || receiver.IsBound( ) ||
+		 receiver.spawnArgs.GetBool( "force_immune" ) || receiver.spawnArgs.GetBool( "no_force" ) ) {
+		return false;
+	}
+	const bool academy = caster.GetGameTitle( ) == jkx::GAME_JK3;
+	// Key carriers take the knockdown branch before the weapon yank.
+	if ( !player &&
+		 ( *receiver.spawnArgs.GetString( "message" ) || *receiver.spawnArgs.GetString( "def_security_key" ) ||
+		   ( academy && receiver.fl.noknockback ) ) ) {
+		return false;
+	}
+	const char *kind = receiver.spawnArgs.GetString( "npc_class", receiver.GetEntityDefName( ) );
+	if ( !idStr::Icmp( kind, "mark1" ) || !idStr::Icmp( kind, "galakmech" ) || !idStr::Icmp( kind, "galak_mech" ) ||
+		 !idStr::Icmp( kind, "atst" ) ||
+		 ( academy && ( !idStr::Icmp( kind, "rancor" ) || !idStr::Icmp( kind, "wampa" ) ||
+						!idStr::Icmp( kind, "sand_creature" ) ) ) ) {
+		return false;
+	}
+	const bool	 protectedClass = !idStr::Icmp( kind, "rockettrooper" ) || !idStr::Icmp( kind, "vehicle" ) ||
+								  !idStr::Icmp( kind, "bobafett" ) || !idStr::Icmp( kind, "tusken" ) ||
+								  !idStr::Icmp( kind, "hazard_trooper" ) || !idStr::Icmp( kind, "assassin_droid" );
+	const float	 yaw	= player ? static_cast<idPlayer &>( receiver ).viewAngles.yaw : receiver.viewAxis[ 0 ].ToYaw( );
+	const idVec3 offset = jkx::OutcastActorOrigin( caster ) - jkx::OutcastActorOrigin( receiver );
+	const float	 facing = idAngles( 0, yaw, 0 ).ToForward( ) * offset;
+	return jkx::PullDisarmsSP( jkxWeaponFire::Equipped( receiver ), rank, facing, academy,
+							   !player && receiver.spawnArgs.GetBool( "no_flee" ), protectedClass );
+}
+
 // ForceThrow and G_Throw preserve the receiver's velocity and impose a minimum upward speed.
 void jkxNPC::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank ) {
 	idVec3		direction = jkx::OutcastActorOrigin( receiver ) - jkx::OutcastActorOrigin( caster );
+	if ( pull && CanPullWeapon( caster, receiver, rank ) ) {
+		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( receiver );
+		idEntity		   *item   = jkx::TossClientItems( receiver, NULL, jkx::HL_NONE, "" );
+		// WP_DropWeapon removes the held weapon even when TossClientItems
+		// has no world pickup for it (e.g. Academy's blaster pistol).
+		if ( receiver.IsType( idPlayer::Type ) ) {
+			static_cast<idPlayer &>( receiver ).DisarmSP( );
+		} else {
+			jkxNPC &npc = static_cast<jkxNPC &>( receiver );
+			npc.Disarm( );
+			npc.ForceTacticalUpdate( );
+		}
+		idVec3 launch = direction * -3.0f;
+		launch.z	  = jkx::PullWeaponLiftSP( -direction.z );
+		if ( item ) {
+			item->GetPhysics( )->SetLinearVelocity( launch );
+			item->spawnArgs.SetInt( "forcePushTime", gameLocal.time + 600 );
+		}
+		if ( developer.GetBool( ) ) {
+			gameLocal.Printf( "JKX_PULL_DISARM actor=%s weapon=%s rank=%d dropped=%d velocity=%s\n",
+							  receiver.GetName( ), jkxWeaponFire::AttackName( weapon ), rank, int( item != NULL ),
+							  launch.ToString( 2 ) );
+		}
+	}
 	const float distance  = direction.Normalize( );
 	const float strength  = jk2::JediThrowStrength( pull, rank, distance );
 	if ( pull ) {
@@ -4807,6 +4864,15 @@ void jkxNPC::TouchDroppedWeapons( ) {
 
 void jkxNPC::Disarm( ) {
 	if ( !spawnArgs.GetBool( "weapon_none" ) ) {
+		// Forget ownership, not the ammo pool. Otherwise a full reserve
+		// rejects recovery of the lost gun as a redundant pickup.
+		const int bit = jkx::NPCWeaponBit( jkxWeaponFire::Equipped( *this ) );
+		spawnArgs.SetInt( "npc_weapons", spawnArgs.GetInt( "npc_weapons" ) & ~bit );
+		CancelWeaponCharge( );
+		CancelScriptedShots( );
+		CancelEvents( &AI_CombatE11Shot );
+		spawnArgs.Delete( "e11_drop" );
+		spawnArgs.Delete( "def_dropsItemE11" );
 		spawnArgs.SetBool( "weapon_none", true );
 		for ( int i = 0; i < attachments.Num( ); ++i ) {
 			idEntity *attachment = attachments[ i ].ent.GetEntity( );

@@ -1030,6 +1030,7 @@ public:
  	void					WeaponLoweringCallback		( void );
  	void					WeaponRisingCallback		( void );
 	void					RemoveWeapon				( const char *weap );
+	void DisarmSP( );
 	void					Flashlight					( bool on );
 	void					ToggleFlashlight			( void );
  	bool					CanShowWeaponViewmodel		( void ) const;

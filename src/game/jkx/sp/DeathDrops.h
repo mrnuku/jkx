@@ -62,5 +62,5 @@ constexpr bool ReserveSaberForCut( bool academy, hitLoc_t hit ) {
 	return hit == HL_HAND_RT || ( academy && ( hit == HL_CHEST_RT || hit == HL_ARM_RT || hit == HL_BACK_LT ) );
 }
 
-void TossClientItems( idActor &actor, idEntity *inflictor, hitLoc_t hit, const char *damageDefName );
+idEntity *TossClientItems( idActor &actor, idEntity *inflictor, hitLoc_t hit, const char *damageDefName );
 }

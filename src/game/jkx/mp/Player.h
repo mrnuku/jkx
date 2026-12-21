@@ -739,7 +739,7 @@ private:
 
 	idList<pickupContact_t> pickupContacts;
 	void ReconcilePickupsMP( bool reset );
-	void StartThrowGesture( bool pull );
+	void StartThrowGesture( bool pull, bool counter );
 	void ForceThrow( int rank, bool pull );
 	void ApplyThrow( jkxMultiplayerPlayer &target, int rank, bool pull );
 	int ForceRank( const char *key ) const;

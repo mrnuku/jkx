@@ -66,7 +66,7 @@ static void DropDeathSaber( idActor &actor, rvWeapon *weapon, hitLoc_t hit, cons
 	}
 }
 
-static void LaunchItem( idActor &actor, weapon_t weapon, int count, const idVec3 &velocity ) {
+static idEntity *LaunchItem( idActor &actor, weapon_t weapon, int count, const idVec3 &velocity ) {
 	const bool academy = actor.GetGameTitle( ) == GAME_JK3;
 	const char *name = jkxWeaponFire::DefinitionName( weapon );
 	idStr pickup = idStr( name ) + "_pickup";
@@ -82,7 +82,7 @@ static void LaunchItem( idActor &actor, weapon_t weapon, int count, const idVec3
 	const idDict *definition = gameLocal.FindEntityDefDict( pickup, false );
 	if ( !definition ) {
 		gameLocal.Warning( "Missing drop %s for %s", pickup.c_str( ), actor.GetName( ) );
-		return;
+		return NULL;
 	}
 	idDict args;
 	args.Set( "classname", pickup );
@@ -132,55 +132,55 @@ static void LaunchItem( idActor &actor, weapon_t weapon, int count, const idVec3
 							  item->spawnArgs.GetInt( "dropOwner" ) );
 		}
 	}
+	return item;
 }
 
-static void DropItem( idActor &actor, weapon_t weapon, int count, float angle ) {
+static idEntity *DropItem( idActor &actor, weapon_t weapon, int count, float angle ) {
 	const float yaw = actor.viewAxis[ 0 ].ToYaw( ) + angle;
 	idVec3 velocity = idAngles( 0, yaw, 0 ).ToForward( ) * 150.0f;
 	velocity.z = 200.0f + gameLocal.random.CRandomFloat( ) * 50.0f;
-	LaunchItem( actor, weapon, count, velocity );
+	return LaunchItem( actor, weapon, count, velocity );
 }
 
-void TossClientItems( idActor &actor, idEntity *inflictor, hitLoc_t hit, const char *damageDefName ) {
+idEntity *TossClientItems( idActor &actor, idEntity *inflictor, hitLoc_t hit, const char *damageDefName ) {
 	const bool academy = actor.GetGameTitle( ) == GAME_JK3;
 	const char *kind = actor.spawnArgs.GetString( "npc_class" );
 	if ( gameLocal.isMultiplayer || actor.GetGameTitle( ) == TITLE_UNSET ||
 		 !idStr::Icmp( kind, "seeker" ) || !idStr::Icmp( kind, "remote" ) ||
 		 ( academy && ( !idStr::Icmp( kind, "vehicle" ) || !idStr::Icmp( kind, "atst" ) ||
 						!idStr::Icmp( kind, "saber_droid" ) ) ) ) {
-		return;
+		return NULL;
 	}
 	const bool player = actor.IsType( idPlayer::Type );
 	rvWeapon *held = player ? static_cast<idPlayer &>( actor ).weapon : NULL;
 	const weapon_t weapon = jkxWeaponFire::Equipped( actor );
 	if ( weapon == weapon_t::WP_SABER ) {
 		DropDeathSaber( actor, held, hit, damageDefName );
-		return;
+		return NULL;
 	}
 	if ( !idStr::Icmp( kind, "galakmech" ) || !idStr::Icmp( kind, "galak_mech" ) ||
 		 actor.sniperDamage ||
 		 ( inflictor && inflictor->IsType( idTrigger_Hurt::Type ) && inflictor->spawnArgs.GetBool( "nodrop" ) ) ) {
-		return;
+		return NULL;
 	}
 	// The Imperial pistol currently shares the Bryar attack binding.
 	if ( !player && weapon == weapon_t::WP_BRYAR_PISTOL &&
 		 !idStr::Icmp( actor.spawnArgs.GetString( "def_attack_bryar" ), "bryar_imperial_projectile" ) ) {
-		return;
+		return NULL;
 	}
 	const int count = DeathDropCount( weapon, academy, player );
 	if ( count < 0 ) {
-		return;
+		return NULL;
 	}
 	if ( weapon == weapon_t::WP_THERMAL ) {
 		idAnimator &rig = *actor.GetAnimator( );
 		if ( PrimedThermalSP( weapon, rig.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ),
 							  rig.GetAnim( "BOTH_ATTACK10" ) ) ) {
 			DropThermal( actor, held );
-			return;
+			return NULL;
 		}
 	}
 
-	DropItem( actor, weapon, count, 0.0f );
+	return DropItem( actor, weapon, count, 0.0f );
 }
-
 }
