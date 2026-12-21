@@ -1,3 +1,49 @@
+// Academy MP g_turret_G2 binds turb_impact to the missile, independent of
+// the firing mount. Keep the one-shot frame clock local to each BSE burst.
+static bool ExportTurboImpact( assetSet_t &assets, const idStr &root, idStr &materials, idStr &sounds, uint64_t &work,
+							   uint64_t &output, idList<idStr> &owned ) {
+	idList<idStr> shaders;
+	idList<idStr> audio;
+	if ( !PanelEffectMedia( assets, "effects/turret/turb_impact.efx", shaders, audio, work ) || shaders.Num( ) != 3 ||
+		 shaders[ 0 ].Icmp( "gfx/exp/wookie" ) || shaders[ 1 ].Icmp( shaders[ 0 ] ) ||
+		 shaders[ 2 ].Icmp( "gfx/effects/whiteglow" ) ||
+		 !PanelAudio( assets, root, "_impact", audio, sounds, work, output, owned ) ||
+		 !PanelImage( assets, root, "_impact_glow", "gfx/effects/whiteglow.jpg", "add", "vertexColor", materials, work,
+					  output, owned ) ) {
+		return false;
+	}
+	idStr fx = "effect effects/" + root + "_impact\n{\nsize 512\n";
+	// gfx/exp/wookie crossfades six frames at 17 Hz, then black. Use
+	// the midpoint radii from the oriented particle's 350 ms envelope.
+	for ( int i = 0; i < 6; ++i ) {
+		const idStr source = va( "gfx/exp/kwookie%d.jpg", i + 1 );
+		const idStr suffix = va( "_burst%d", i );
+		if ( !PanelImage( assets, root, suffix, source, "add", "vertexColor", materials, work, output, owned ) ) {
+			return false;
+		}
+		for ( int fadeIn = 0; fadeIn <= 1 && i >= fadeIn; ++fadeIn ) {
+			const float begin = ( i - fadeIn ) / 17.0f;
+			const float end	  = Min( begin + 1.0f / 17.0f, 0.35f );
+			const float first = 135.0f + 600.0f * begin;
+			const float last  = 135.0f + 600.0f * end;
+			fx += va( "spawner \"burst%d_%d\" { start %f,%f count 1,1\n"
+					  "oriented { duration %f,%f blend add material \"%s%s\"\n"
+					  "start { rotate { point 0,0,-0.125 } size { point %f,%f } fade { point %d } }\n"
+					  "motion { size { envelope linear } fade { envelope linear } }\n"
+					  "end { size { point %f,%f } fade { point %d } }\n}\n}\n",
+					  i, fadeIn, begin, begin, end - begin, end - begin, root.c_str( ), suffix.c_str( ), first, first,
+					  1 - fadeIn, last, last, fadeIn );
+		}
+	}
+	fx += "spawner \"glow\" { count 1,1\noriented { duration 0.35,0.35 blend add material \"" + root +
+		  "_impact_glow\"\nstart { size { point 240,240 } tint { point 0.2,0.5,0 } fade { point 1 } }\n"
+		  "motion { fade { envelope linear } }\nend { fade { point 0 } }\n}\n}\n"
+		  "shake \"shock\" { duration 0.5,0.8 scale 1 attenuateEmitter attenuation 0,250 }\n"
+		  "sound \"impact\" { soundShader \"sound/" +
+		  root + "_impact\" }\n}\n";
+	return PublishSceneMedia( "effects/" + root + "_impact.fx", fx.c_str( ), fx.Length( ), output, owned );
+}
+
 // Raven MP uses a custom effect on the Hoth barrel and turbo G2 shot.
 // Like the panel gun, evaluate the stock line ranges at their midpoint.
 // Keep the profile in the projectile declaration for remote clients.
@@ -71,6 +117,13 @@ static bool ExportTurretShot( assetSet_t &assets, const char *stem, bool multipl
 			   root + "_glow\"\n}\n";
 		def += "entityDef " + name + "_projectile\n{\n\"inherit\" \"arena_turret_projectile\"\n\"def_bolt\" \"" + name +
 			   "_bolt\"\n";
+		if ( turbo ) {
+			if ( !ExportTurboImpact( assets, root, materials, sounds, work, output, owned ) ) {
+				return false;
+			}
+			def += "\"mins\" \"0 0 0\"\n\"maxs\" \"0 0 0\"\n\"fx_impact\" \"effects/" + root +
+				   "_impact\"\n\"fx_impact_actor\" \"effects/" + root + "_impact\"\n";
+		}
 		def += turbo ? "\"def_damage\" \"damage_arena_turret_turbo\"\n\"shield_reflectable\" \"0\"\n"
 					   "\"def_turret_splash\" \"damage_arena_turret_turbo_splash\"\n\"velocity\" \"20000 0 "
 					   "0\"\n\"fuse\" \"5\"\n\"light_color\" \"0 0.8 0\"\n}\n"

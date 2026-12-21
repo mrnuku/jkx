@@ -47,6 +47,8 @@ entityDef map_turret_turbo_projectile {
 	"spawnclass" "jkxTurretBolt"
 	"shield_reflectable" "0"
 	"velocity" "4000 0 0"
+	"mins" "0 0 0"
+	"maxs" "0 0 0"
 	"light_color" "0 0.8 0"
 	"def_damage" "map_turret_turbo_hit"
 	"def_turret_splash" "map_turret_turbo_splash"

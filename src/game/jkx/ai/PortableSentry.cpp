@@ -7,6 +7,7 @@
 #include "../../Projectile.h"
 #include "../mp/Player.h"
 #include "../mp/ObjectTrajectory.h"
+#include "../mp/TurretLaunch.h"
 
 CLASS_DECLARATION( idAnimatedEntity, jkxPortableSentry )
 EVENT( EV_Activate, jkxPortableSentry::Event_Activate )
@@ -206,8 +207,13 @@ void jkxPortableSentry::Fire( const idVec3 &position, const idVec3 &direction ) 
 		return;
 	}
 	idProjectile *bolt = static_cast<idProjectile *>( entity );
-	bolt->Create( gameLocal.isMultiplayer ? static_cast<idEntity *>( owner.GetEntity( ) ) : this, position, direction );
-	bolt->Launch( position, direction, vec3_origin );
+	if ( gameLocal.isMultiplayer ) {
+		// ThinkMP validates the deployer before aiming and firing.
+		jkx::LaunchTurretMP( *bolt, *owner.GetEntity( ), this, position, direction, false, 1.0f );
+	} else {
+		bolt->Create( this, position, direction );
+		bolt->Launch( position, direction, vec3_origin );
+	}
 	if ( gameLocal.isMultiplayer && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_SENTRY_FIRE target=%d ammo=%d time=%d\n", enemy.GetEntity( )->entityNumber, count,
 						  gameLocal.time );

@@ -5,6 +5,7 @@
 #include "../BrushDamage.h"
 #include "../Dispenser.h"
 #include "../../mp/SiegeBrush.h"
+#include "../../mp/TurretLaunch.h"
 #include "../../entity/ObjectDeath.h"
 #include "../../weapon/WeaponIdentity.h"
 
@@ -453,9 +454,6 @@ void jkxArenaTurret::Fire( ) {
 		args.Set( "maxs", "1.5 1.5 1.5" );
 	}
 	args.SetFloat( "speed", shotSpeed );
-	args.SetFloat( "fuse", turbo ? 5 : 10 );
-	args.SetInt( "bounce_count", turbo ? 8 : 0 );
-	args.SetBool( "detonate_on_fuse", false );
 	args.SetInt( "teamnodmg", spawnArgs.GetInt( "teamnodmg" ) );
 	const int splash = kind == jkx::TURRET_HOTH ? shotDamage : spawnArgs.GetInt( "splashDamage" );
 	args.SetInt( "splashDamage", splash );
@@ -469,8 +467,7 @@ void jkxArenaTurret::Fire( ) {
 		return;
 	}
 	idProjectile *shot = static_cast<idProjectile *>( bolt );
-	shot->Create( owner, start, dir );
-	shot->Launch( start, dir, vec3_origin, 0.0f, shotDamage );
+	jkx::LaunchTurretMP( *shot, *owner, NULL, start, dir, turbo, shotDamage );
 	gameLocal.PlayEffect( spawnArgs, "fx_turret_flash", muzzle, dir.ToMat3( ), false, vec3_origin, true );
 	if ( kind == jkx::TURRET_G2 ) {
 		StartSound( "snd_fire", SND_CHANNEL_ANY, 0, true, NULL );
