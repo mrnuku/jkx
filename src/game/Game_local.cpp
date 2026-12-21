@@ -60,11 +60,13 @@ idCVar gamename( "gamename", game_name.string, CVAR_GAME | CVAR_SERVERINFO | CVA
 #include "Weapon.h"
 #include "jkx/weapon/WeaponSaber.h"
 #include "jkx/weapon/WeaponFire.h"
+#include "jkx/jk3sp/weapon/Noghri.h"
 #include "jkx/weapon/Terminal.inl"
 #include "../game/LightGridBakeFilter.h"
 #include "ai/AI.h"
 #include "jkx/ai/Jedi.h"
 #include "jkx/weapon/Disruptor.inl"
+#include "jkx/jk3mp/Concussion.h"
 #include "ai/AI_Manager.h"
 #include "ai/AAS_tactical.h"
 #include "Game_Log.h"
@@ -9425,8 +9427,9 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 	// close to a stock grenade's 250, and not at all beyond; read from its RadiusDamage.
 	// Without the rule a grenade going off far away still cost the player health.
 	const bool attackerConcussionRadius = !idStr::Icmp( damageDefName, "damage_grenadeSplashConcussion" );
+	const bool gas						= !isMultiplayer && !idStr::Icmp( damageDefName, "noghri_gas_damage" );
 
-// ddynerman: multiple clip worlds
+	// ddynerman: multiple clip worlds
 	numListedClipModels = ClipModelsTouchingBounds( inflictor, idBounds(origin).Expand(radius), MASK_ALL, clipModelList, MAX_GENTITIES );
 	if( numListedClipModels > 0 ) {
 		//Sort list by unique entities for easier searching
@@ -9457,6 +9460,16 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 		// Dont damage inflictor or the ignore entity
 		if( ent == inflictor || ent == ignoreDamage ) {
 			continue;
+		}
+
+		if ( gas ) {
+			idStr kind = ent->spawnArgs.GetString( "npc_class" );
+			kind.ToLower( );
+			if ( jkx::ImmuneToGasJK3( ent->IsType( idActor::Type ),
+									  jkxWeaponFire::Equipped( *ent ) == jkx::weapon_t::WP_NOGHRI_STICK,
+									  kind.c_str( ) ) ) {
+				continue;
+			}
 		}
 
 		idBounds absBounds = clipModel->GetAbsBounds();
@@ -13188,6 +13201,9 @@ idEntity* idGameLocal::HitScan(
 	const int  maximumHits		   = idMath::ClampInt( 0, 64, hitscanDict.GetInt( "penetrate_max_hits" ) );
 	const bool penetrateDamageable = hitscanDict.GetBool( "penetrate_damageable" );
 	const char *shotDamage			= hitscanDict.GetString( "def_damage" );
+	const bool	concussion =
+		isMultiplayer && !idStr::Icmp( shotDamage, "concussion_arena_alt_damage" ) &&
+		( owner ? owner->GetGameTitle( ) == jkx::GAME_JK3 : GameVariant( ) == jkx::gameVariant_t::JK3MP );
 	const bool				 scoped				 = !idStr::Icmp( shotDamage, "disruptor_alt_damage" );
 	const jkx::gameVariant_t variant =
 		scoped || !idStr::Icmp( shotDamage, "disruptor_damage" )
@@ -13456,8 +13472,8 @@ if ( !liquidTracer && !line ) {
 
 				continue;
 			// Reflect off a bounce target?
-			} else if ( !disruptor && tr.c.material != NULL && ( tr.c.material->GetSurfaceFlags( ) & SURF_BOUNCE ) &&
-						!hitscanDict.GetBool( "noBounce" ) ) {
+			} else if ( !disruptor && !concussion && tr.c.material != NULL &&
+						( tr.c.material->GetSurfaceFlags( ) & SURF_BOUNCE ) && !hitscanDict.GetBool( "noBounce" ) ) {
 				if ( totalBounces < maxBounces ) {
 					reflect++;
 					totalBounces++;
@@ -13473,7 +13489,7 @@ if ( !liquidTracer && !line ) {
 			// Classify before Damage can break a brush or clear takedamage.
 			// The SDK liquid boundary above is not a Raven shot contact.
 			const jkx::disruptorTarget_t target =
-				disruptor ? jkx::DisruptorTarget( *ent ) : jkx::disruptorTarget_t::SOLID;
+				( disruptor || concussion ) ? jkx::DisruptorTarget( *ent ) : jkx::disruptorTarget_t::SOLID;
 			if ( disruptor && isMultiplayer ) {
 				// Academy's maglock has FL_SHIELDED. Primary stops before
 				// the beam event. The alternate non-client branch still runs.
@@ -13489,12 +13505,17 @@ if ( !liquidTracer && !line ) {
 				}
 				skipImpact = scoped && target == jkx::disruptorTarget_t::MOVER && !ent->fl.takedamage;
 			}
-			const bool through = disruptor && scoped && ++traces < traceLimit &&
-								 jkx::DisruptorThrough( variant, target, ent->fl.takedamage );
-			if ( !gameLocal.isClient ) {
+			// Concussion passes HL_NONE to Jedi_DodgeEvasion, which always
+			// rejects that hit location. There is no disruptor block attempt.
+			const bool selfContact = concussion && ent == owner;
+			const bool through = concussion
+									 ? jkx::ConcussionThroughJK3MP( ++traces, target, ent->fl.takedamage, selfContact )
+									 : disruptor && scoped && ++traces < traceLimit &&
+										   jkx::DisruptorThrough( variant, target, ent->fl.takedamage );
+			if ( !gameLocal.isClient && !selfContact ) {
 
 				// Apply force to the entity that was hit
-				if ( !idActor::UsesDamageImpulse( *ent ) ) {
+				if ( !concussion && !idActor::UsesDamageImpulse( *ent ) ) {
 					ent->ApplyImpulse( owner, tr.c.id, tr.c.point, -tr.c.normal, &hitscanDict );
 				}
 
@@ -13551,9 +13572,9 @@ if ( !liquidTracer && !line ) {
 						const float scale = target == jkx::disruptorTarget_t::GALAK_MECH && !isMultiplayer
 												? ( scoped ? 10.0f / 12.0f : 3.0f / 14.0f )
 												: damageScale;
+						const bool	concuss = concussion && owner && !ent->fl.noknockback;
 						jkx::DamageAtContactMP( *ent, owner, owner, dir, damage, scale, hitJoint, tr.endpos );
-						if ( owner && GameVariant( ) == jkx::gameVariant_t::JK3MP &&
-							 !idStr::Icmp( damage, "concussion_arena_alt_damage" ) ) {
+						if ( concuss ) {
 							jkxWeaponFire::ConcussionImpactJK3MP( *owner, *ent, dir );
 						}
 						if ( victim ) {
@@ -13598,7 +13619,7 @@ if ( !liquidTracer && !line ) {
 
 
 			// Keep the SDK rail policy separate from the Raven actor and mover rules.
-			const bool rail = !disruptor &&
+			const bool rail = !disruptor && !concussion &&
 							  ( ent->IsType( idActor::Type ) || ( penetrateDamageable && inflictedDamage ) ) &&
 							  penetrate > 0.0f && ( maximumHits == 0 || damagedEntities < maximumHits ) &&
 							  ( !isMultiplayer || penetrations < maxPenetrations );
@@ -13608,8 +13629,10 @@ if ( !liquidTracer && !line ) {
 						 jkx::DisruptorLine( hitscanDict, fxOrigin, collisionPoint ) ) {
 						fxOrigin = collisionPoint;
 					}
-					HitScanImpact( *ent, owner, hitscanDict, tr, dir, collisionPoint, hitscanTint, drawActorImpacts,
-								   drawShotEffects );
+					if ( !concussion ) {
+						HitScanImpact( *ent, owner, hitscanDict, tr, dir, collisionPoint, hitscanTint, drawActorImpacts,
+									   drawShotEffects );
+					}
 					// Ignore just the previous contact. No clearance nudge: it
 					// would skip a thin surface directly behind the actor.
 					start = traceEnd;

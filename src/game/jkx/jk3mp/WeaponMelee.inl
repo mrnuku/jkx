@@ -1,7 +1,10 @@
 #include "../mp/Player.h"
 
 #include "../mp/DamageContact.h"
+#include "../entity/SeveredLimb.h"
 #include "../weapon/WeaponFire.h"
+#include "../weapon/Strike.h"
+#include "Siege.h"
 
 // PM_Weapon and WP_FireMelee. Ordinary punches use the weaponData interval
 // on either trigger. The optional debugMelee kick and grapple are separate.
@@ -33,7 +36,8 @@ void jkxWeaponMelee::FireMeleeJK3MP( bool alternate ) {
 	// WP_FireMelee rejects the contact after PM_Weapon has already
 	// selected a hand. Leave that cadence intact so the other hand can hit.
 	if ( owner->IsType( jkxMultiplayerPlayer::Type ) &&
-		 static_cast<jkxMultiplayerPlayer *>( owner )->BrokenLimbsJK3( ) == ( punch == 2 ? jkx::ARM_RIGHT : jkx::ARM_LEFT ) ) {
+		 ( static_cast<jkxMultiplayerPlayer *>( owner )->BrokenLimbsJK3( ) &
+		   ( punch == 2 ? jkx::ARM_RIGHT : jkx::ARM_LEFT ) ) ) {
 		return;
 	}
 	if ( gameLocal.isClient ) {
@@ -50,11 +54,25 @@ void jkxWeaponMelee::FireMeleeJK3MP( bool alternate ) {
 		return;
 	}
 	trace_t		   trace;
-	idEntity *hit = jkxWeaponFire::TraceMeleeJK3MP( *owner, trace );
-	if ( hit && hit->fl.takedamage ) {
+	idEntity	  *hit = jkxWeaponFire::TraceMeleeMP( *owner, trace );
+	if ( !hit ) {
+		return;
+	}
+	// WP_FireMelee plays contact on the attacker, even against the world.
+	owner->StartSound( va( "snd_kick%d", 1 + gameLocal.random.RandomInt( 4 ) ), SND_CHANNEL_ANY, 0, true, NULL );
+	if ( hit->fl.takedamage ) {
 		// Raven WP_FireMelee rewards the second right hook. The swing, rather than
 		// the trigger button, selects the higher damage.
-		jkx::DamageAtContactMP( *hit, owner, owner, owner->viewAngles.ToForward( ), "damage_arena_punch", punch == 2 ? 12.0f : 10.0f,
-								INVALID_JOINT, trace.endpos );
+		const bool heavy  = jkx::HeavyMeleeJK3MP( owner );
+		const int  damage = jkx::PunchDamageJK3MP( punch, heavy );
+		const int  before = hit->health;
+		jkx::DamageAtContactMP( *hit, owner, owner, owner->viewAngles.ToForward( ), "damage_arena_punch",
+								float( damage ), INVALID_JOINT, trace.endpos );
+		// player_die admits heavy melee claws alongside saber kills. A punch
+		// supplies the contact point but no saber sweep velocity.
+		if ( heavy && before > 0 && hit->health <= 0 && hit->IsType( jkxMultiplayerPlayer::Type ) ) {
+			jkxSeveredLimb::CheckForDismembermentMP( *static_cast<jkxMultiplayerPlayer *>( hit ), jkx::HL_NONE,
+													 trace.endpos, before - hit->health, NULL );
+		}
 	}
 }

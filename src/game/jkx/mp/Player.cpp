@@ -2818,8 +2818,8 @@ void jkxMultiplayerPlayer::HoldUseButtonJK3MP( bool repair, bool dispensing ) {
 	}
 }
 
-void jkxMultiplayerPlayer::BatonShockJK3MP( ) {
-	predicted.electrifyTime = gameLocal.time + 700;
+void jkxMultiplayerPlayer::BatonShockMP( int duration ) {
+	predicted.electrifyTime = gameLocal.time + duration;
 }
 
 void jkxMultiplayerPlayer::DempShockJK3MP( ) {

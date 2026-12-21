@@ -95,7 +95,7 @@ class jkxMultiplayerPlayer : public idPlayer {
 public:
 	bool UsingEmplaced( ) const;
 	bool OperatingGun( ) const;
-	void BatonShockJK3MP( );
+	void BatonShockMP( int duration );
 	void DempShockJK3MP( );
 	const char *EWebLegs( ) const;
 	bool SuppressHandWeapon( );

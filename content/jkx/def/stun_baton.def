@@ -1,4 +1,5 @@
 entityDef damage_stun_baton {
+	"scaleEntityDamage" "1"
 	"damage" "22"
 	"knockback" "0"
 	"noDifficultyScale" "1"

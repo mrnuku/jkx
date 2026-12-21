@@ -36,9 +36,14 @@ inline bool ProtectedBrush( const idEntity &brush, const idEntity *attacker ) {
 	return BrushTeamProtected( SiegeJK3MP( ), cvarSystem->GetCVarBool( "g_ff_objectives" ), protectedTeam, side );
 }
 
-inline bool BrushDamageAllowed( const char *name, bool heavy ) {
+inline bool BrushDamageAllowed( const char *name, bool heavy, const idEntity *attacker = NULL ) {
+	// G_Damage allows heavy melee through both the heavy-weapon filter
+	// and the normal breakable brush exclusion. Team and saber gates stand.
+	if ( !idStr::Icmp( name, "damage_arena_punch" ) ) {
+		return HeavyMeleeJK3MP( attacker );
+	}
 	const char *const excluded[] = { "damage_bryar_player", "damage_bryar_imperial", "demp2_damage",
-									 "demp2_pulse_damage", "damage_arena_punch" };
+									 "demp2_pulse_damage" };
 	for ( const char *damage : excluded ) {
 		if ( !idStr::Icmp( name, damage ) ) {
 			return false;

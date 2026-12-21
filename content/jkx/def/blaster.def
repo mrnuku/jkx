@@ -177,12 +177,14 @@ entityDef scepter_damage {
 	"damage" "1"
 }
 entityDef damage_arena_punch {
+	"scaleEntityDamage" "1"
 	"damage" "1"
 	"noArmor" "1"
 	"noDifficultyScale" "1"
 }
 
 entityDef academy_melee_damage {
+	"scaleEntityDamage" "1"
 	"damage" "1"
 	"knockback" "0"
 	"noDifficultyScale" "1"
@@ -222,7 +224,12 @@ entityDef tusken_damage_npc_hard {
 	"knockback" "0"
 	"noDifficultyScale" "1"
 }
+entityDef academy_heavy_melee_damage {
+	"inherit" "academy_melee_damage"
+	"knockback" "1"
+}
 entityDef noghri_gas_damage {
+	"noArmor" "1"
 	"ignore_protect" "1"
 	"inherit" "academy_melee_damage"
 	"radius" "100"

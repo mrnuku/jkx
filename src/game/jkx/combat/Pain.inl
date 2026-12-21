@@ -55,7 +55,7 @@ void ChoosePainAnimation( idActor &actor, idStr &painAnim, const char *damageDef
 	const jk2::painSource_t source = jkxNPC::ClassifyPainSource( damageDefName );
 	int anim;
 	if ( source == jk2::painSource_t::MELEE || !idStr::Icmp( damageDefName, "academy_melee_damage" ) ||
-		 HasEquippedSaber( actor ) ) {
+		 !idStr::Icmp( damageDefName, "academy_heavy_melee_damage" ) || HasEquippedSaber( actor ) ) {
 		anim = PickSaberPainAnim( animator );
 	} else {
 		const int pose = source == jk2::painSource_t::ELECTROCUTION

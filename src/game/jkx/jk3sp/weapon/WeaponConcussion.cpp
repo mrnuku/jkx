@@ -1,6 +1,7 @@
 #include "../../../Game_local.h"
 #include "../../../Weapon.h"
 #include "WeaponConcussion.h"
+#include "../../jk3mp/Concussion.h"
 
 CLASS_DECLARATION( jkxWeapon, jkxWeaponConcussion )
 END_CLASS
@@ -21,9 +22,9 @@ void jkxWeaponConcussion::ProcessTrigger( bool altFire ) {
 	if ( altFire ) {
 		physics->SetLinearVelocity( physics->GetLinearVelocity( ) - owner->viewAngles.ToForward( ) * 200.0f );
 	}
-	// Academy MP comments out the primary hold and the alternate
-	// PMF_TIME_KNOCKBACK flag. Only the alternate kick changes velocity.
-	if ( !arena ) {
+	if ( arena ) {
+		physics->ConcussionRecoilJK3MP( jkx::ConcussionRecoilTimeJK3MP( owner->IsCrouching( ) ) );
+	} else {
 		physics->SetKnockBack( altFire ? ( owner->IsCrouching( ) ? 100 : 250 ) : 300, true );
 	}
 	if ( g_debugWeapon.GetBool( ) ) {

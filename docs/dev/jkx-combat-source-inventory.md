@@ -833,3 +833,7 @@ The first accepted multiplayer death now [hands off the mid-flight hilt](jkx-wor
 ### A4 direct-fire integration
 
 A scoped campaign beam retains the contact joint without the location multiplier. In MP a full-charge kill enters the existing body event immediately. Ordinary postmortem hits still need the cooldown. Check one event per life and no copied corpse. See [A4 weapon evidence](jkx-weapon-source-inventory.md#a4-direct-fire-and-penetration). Live verification remains scheduled for A9.
+
+### A6 Siege heavy melee
+
+The explicit CFL_HEAVYMELEE grant now travels from native class conversion through selection and reset to [the server eligibility check](../../src/game/jkx/jk3mp/Siege.h "HeavyMeleeJK3MP"). Academy G_HeavyMelee affects punches, protected brush eligibility and lethal dismemberment requests. The shipped Wookiee comment grants nothing. Parser and strike fixtures exercised explicit grants and ordinary damage. A9 still needs a controlled class change and lethal contact check. See [A6](jkx-weapon-source-inventory.md#a6-melee-and-specialist-weapons).

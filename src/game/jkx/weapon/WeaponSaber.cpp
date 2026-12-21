@@ -436,9 +436,10 @@ int jkxWeaponSaber::PlayerPain( idPlayer &player, const char *damageDefName, int
 	const bool thirdPerson = pm_thirdPerson.GetBool( ) && !player.IsZoomed( ) &&
 							 !player.spawnArgs.GetBool( "binoculars_active" ) &&
 							 !player.spawnArgs.GetBool( "goggles_active" );
-	const bool melee	   = !idStr::Icmp( damageDefName, "academy_melee_damage" ) ||
-							 !idStr::Icmp( damageDefName, "damage_stun_baton" ) ||
-							 !idStr::Icmp( damageDefName, "damage_baton" );
+	const bool melee = !idStr::Icmp( damageDefName, "academy_melee_damage" ) ||
+					   !idStr::Icmp( damageDefName, "academy_heavy_melee_damage" ) ||
+					   !idStr::Icmp( damageDefName, "damage_stun_baton" ) ||
+					   !idStr::Icmp( damageDefName, "damage_baton" );
 	const bool crush =
 		!idStr::Icmp( damageDefName, "damage_crush" ) || !idStr::Icmp( damageDefName, "damage_moverCrush" ) ||
 		!idStr::Icmp( damageDefName, "damage_crushing_tree" ) || !idStr::Icmp( damageDefName, "damage_tower_crush" ) ||

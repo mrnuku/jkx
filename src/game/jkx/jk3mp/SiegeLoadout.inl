@@ -49,6 +49,7 @@ static siegeLoadout_t SiegeLoadoutJK3MP( jkxMultiplayerPlayer &player ) {
 	player.spawnArgs.Set( "siege_class", name );
 	player.spawnArgs.SetInt( "siege_class_slot", loadout.slot );
 	player.spawnArgs.SetInt( "siege_class_index", index );
+	player.spawnArgs.SetBool( "siege_heavy_melee", loadout.map->GetBool( loadout.key + "heavyMelee" ) );
 	const int maxHealth = loadout.map->GetInt( loadout.key + "maxHealth" );
 	player.spawnArgs.SetInt( "maxhealth", maxHealth > 0 ? maxHealth : 100 );
 	player.spawnArgs.SetInt( "maxarmor", loadout.map->GetInt( loadout.key + "maxArmor" ) );
@@ -97,6 +98,7 @@ void jkxMultiplayerPlayer::ClearSiegeClass( ) {
 	spawnArgs.SetBool( "binoculars_active", false );
 	spawnArgs.Delete( "siege_class" );
 	spawnArgs.Delete( "siege_double_ammo" );
+	spawnArgs.Delete( "siege_heavy_melee" );
 	spawnArgs.Delete( "siege_class_slot" );
 	spawnArgs.SetInt( "siege_class_index", -1 );
 	const idDict *definition =
