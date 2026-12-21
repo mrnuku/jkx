@@ -2,6 +2,7 @@
 #include "../../vehicle/VehicleStatic.h"
 #include "../../Projectile.h"
 #include "WeaponEmplaced.h"
+#include "../weapon/WeaponFire.h"
 #include "Emplaced.h"
 #include "../OutcastRandom.h"
 #include "../sp/vehicle/EmplacedBurst.h"
@@ -29,7 +30,8 @@ void jkxWeaponEmplaced::Load( idActor &driver ) {
 	// Both releases add the gun's count to AMMO_EMPLACED on every use.
 	// The driver keeps any rounds left over on a normal dismount.
 	const int amount = parent->spawnArgs.GetInt( "emplaced_ammo", parent->spawnArgs.GetString( "count", "999" ) );
-	currentAmmo		 = jkx::EmplacedAmmo( driver.spawnArgs.GetInt( "ammo_emplaced" ), amount );
+	const int maximum = jkxWeaponFire::AmmoMaximumSP( driver, "ammo_emplaced", 999 );
+	currentAmmo		  = jkx::EmplacedAmmo( Max( 0, driver.spawnArgs.GetInt( "ammo_emplaced" ) ), amount, maximum );
 	driver.spawnArgs.SetInt( "ammo_emplaced", currentAmmo );
 	jointIndex = driver.spawnArgs.GetInt( "emplaced_barrel" ) & 1;
 	spawnArgs.SetInt( "emplaced_burst", 0 );

@@ -16,3 +16,6 @@ static_assert( jkx::EmplacedAmmo( 0, 999 ) == 999 && jkx::EmplacedAmmo( 995, 10 
 static_assert( jkx::EmplacedAmmo( 8, 42 ) == 50 && jkx::EmplacedAmmo( 0, 0 ) == 0 );
 static_assert( jkx::EmplacedBlastDelay( false ) == 3000 && jkx::EmplacedBlastDelay( true ) == 0 );
 static_assert( jkx::EmplacedBarrel( false, 1 ) == 1 && jkx::EmplacedBarrel( true, 1 ) == 0 );
+static_assert( jkx::EmplacedAmmo( 0, 999, 0 ) == 0 );
+static_assert( jkx::EmplacedAmmo( 240, 15, 250 ) == 250 );
+static_assert( jkx::EmplacedAmmo( 200, -25, 250 ) == 175 );

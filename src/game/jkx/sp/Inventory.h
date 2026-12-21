@@ -14,15 +14,18 @@ constexpr int MAX_BATTERIES		 = 2500;
 // Raven Pickup_Ammo uses a nonzero entity count in place of the item quantity.
 // Add_Ammo2 gives only 25 per crystal once fully charged. Reaching the double
 // cap still consumes this pickup. BG_CanItemBeGrabbed rejects the next one.
-constexpr int ForceCrystalGain( int energy, int quantity, int count = 0 ) {
+constexpr int ForceCrystalGain( int energy, int quantity, int count = 0, int maximum = 100 ) {
 	const int amount = count ? count : quantity;
-	if ( energy < 0 || energy >= 200 || amount <= 0 ) {
+	if ( maximum <= 0 || maximum > 1000 || energy < 0 || energy >= 2 * maximum || amount <= 0 ) {
 		return 0;
 	}
-	if ( energy >= 100 ) {
-		return energy > 175 ? 200 - energy : 25;
+	const int room = 2 * maximum - energy;
+	if ( energy >= maximum ) {
+		return room < 25 ? room : 25;
 	}
-	return amount < 125 - energy ? amount : 125 - energy;
+	const int overcharge = maximum + 25 - energy;
+	const int limit		 = room < overcharge ? room : overcharge;
+	return amount < limit ? amount : limit;
 }
 
 // FinishSpawningItem sets count to the definition quantity. A later

@@ -6667,7 +6667,8 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 
 	if ( UsesJediMovementBounds( ) && idStr::Icmp( statname, "ammo_force" ) == 0 ) {
 		const int energy = GetForcePower( spawnArgs );
-		const int gain	 = jkx::ForceCrystalGain( energy, atoi( value ) );
+		const int gain =
+			jkx::ForceCrystalGain( energy, atoi( value ), 0, jkxWeaponFire::AmmoMaximumSP( *this, statname, 100 ) );
 		if ( !gain ) {
 			return false;
 		}
@@ -6675,44 +6676,31 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 		return true;
 	}
 
-	// These reserves are shared with JK2 weapon spending, stations and saves.
-	// idItem strips inv_ before calling Give, preserving ordinary partial pickups.
-	if ( UsesJediMovementBounds( ) &&
-		 ( idStr::Icmp( statname, "ammo_powercell" ) == 0 || idStr::Icmp( statname, "ammo_metal_bolts" ) == 0 ) ) {
-		const bool	powercell = idStr::Icmp( statname, "ammo_powercell" ) == 0;
-		const char *key		  = powercell ? "ammo_powercell" : "ammo_metal_bolts";
-		const int	maximum	  = powercell ? 300 : 400;
-		const int	current	  = idMath::ClampInt( 0, maximum, spawnArgs.GetInt( key ) );
-		const int	requested = atoi( value );
-		if ( requested <= 0 || current == maximum ) {
-			return false;
+	// idItem strips inv_ before Give. Read the same campaign limits as
+	// direct arsenal pickups and stations, including an explicit zero cap.
+	if ( UsesJediMovementBounds( ) ) {
+		int fallback = -1;
+		if ( !idStr::Icmp( statname, "ammo_powercell" ) ) {
+			fallback = 300;
+		} else if ( !idStr::Icmp( statname, "ammo_metal_bolts" ) ) {
+			fallback = 400;
+		} else if ( !idStr::Icmp( statname, "ammo_tripmine" ) ) {
+			fallback = TRIPMINE_AMMO_MAX;
+		} else if ( !idStr::Icmp( statname, "ammo_detpack" ) ) {
+			fallback = DETPACK_AMMO_MAX;
+		} else if ( !idStr::Icmp( statname, "ammo_thermal" ) ) {
+			fallback = 10;
 		}
-		const int added = Min( requested, maximum - current );
-		spawnArgs.SetInt( key, current + added );
-		return true;
-	}
-
-	if ( UsesJediMovementBounds( ) &&
-		 ( idStr::Icmp( statname, "ammo_tripmine" ) == 0 || idStr::Icmp( statname, "ammo_detpack" ) == 0 ) ) {
-		const char *key		  = idStr::Icmp( statname, "ammo_tripmine" ) == 0 ? "ammo_tripmine" : "ammo_detpack";
-		const int	maximum	  = idStr::Icmp( key, "ammo_tripmine" ) == 0 ? TRIPMINE_AMMO_MAX : DETPACK_AMMO_MAX;
-		const int	current	  = idMath::ClampInt( 0, maximum, spawnArgs.GetInt( key ) );
-		const int	requested = atoi( value );
-		if ( requested <= 0 || current == maximum ) {
-			return false;
+		if ( fallback >= 0 ) {
+			const int maximum	= jkxWeaponFire::AmmoMaximumSP( *this, statname, fallback );
+			const int current	= idMath::ClampInt( 0, maximum, spawnArgs.GetInt( statname ) );
+			const int requested = atoi( value );
+			if ( requested <= 0 || current == maximum ) {
+				return false;
+			}
+			spawnArgs.SetInt( statname, current + Min( requested, maximum - current ) );
+			return true;
 		}
-		spawnArgs.SetInt( key, current + Min( requested, maximum - current ) );
-		return true;
-	}
-
-	if ( UsesJediMovementBounds( ) && idStr::Icmp( statname, "ammo_thermal" ) == 0 ) {
-		const int current	= idMath::ClampInt( 0, 10, spawnArgs.GetInt( "ammo_thermal" ) );
-		const int requested = atoi( value );
-		if ( requested <= 0 || current == 10 ) {
-			return false;
-		}
-		spawnArgs.SetInt( "ammo_thermal", current + Min( requested, 10 - current ) );
-		return true;
 	}
 
 	if ( IsInVehicle ( ) ) {

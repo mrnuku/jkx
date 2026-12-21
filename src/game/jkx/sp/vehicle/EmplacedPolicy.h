@@ -21,8 +21,8 @@ constexpr bool EmplacedUseScript( bool academy, bool player, int flags ) {
 	return academy && ( player || !( flags & 8 ) );
 }
 
-constexpr int EmplacedAmmo( int current, int count ) {
-	return count >= 999 - current ? 999 : count <= -current ? 0 : current + count;
+constexpr int EmplacedAmmo( int current, int count, int maximum = 999 ) {
+	return count >= maximum - current ? maximum : count <= -current ? 0 : current + count;
 }
 
 constexpr int EmplacedBlastDelay( bool eweb ) {
