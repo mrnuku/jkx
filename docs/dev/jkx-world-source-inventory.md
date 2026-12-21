@@ -4550,3 +4550,11 @@ Academy SP d71d53e code/game/g_weapon.cpp misc_weapon_shooter_aim samples the fi
 [WriteShooterAim](../../src/tools/q3converter/Q3Shooters.inl "WriteShooterAim") leaves campaign info_null timing and difficulty exclusions to the marker itself. [Event_Aim](../../src/game/jkx/entity/WeaponShooter.cpp "jkxWeaponShooter::Event_Aim") prefers the lowest authored BSP slot among live matches and discards the old static hint on acquisition. Missing live matches can seed a direction from a converter hint once. Only live targets keep the timer running. Untagged ties retain native slot order.
 
 The four-variant Q3BspTest marker fixture and JK2CombatPolicyTest ordering cases passed. W9 should observe a temporary target at 100 and 200 ms, then the next live match or no callback after removal. Specialist map weapons remain partial pending A6/A8.
+
+### W8 Campaign battery recipients
+
+Outcast 85f5846 code/game/g_items.cpp:207 and Academy d71d53e code/game/g_items.cpp:210 select count or item quantity. FinishSpawningItem sets the authored battery to its definition quantity in both releases. OpenJK retains both operations. The MP target paths have no campaign battery grant.
+
+[PickupTargetItem](../../src/game/jkx/ai/NPC.cpp "jkxNPC::PickupTargetItem") and [GiveToPlayer](../../src/game/Item.cpp "idItem::GiveToPlayer") resolve the loose amount through BatteryPickupQuantity. An eligible NPC starts empty and stores the accepted charge on its own actor. BatteryTransfer rejects a full pool and caps partial fills at 2500. Overflow is lost, while the separate Gonk path keeps its reserve. Only a successful NPC grant runs the pickup targets. Generic saber handoff and special mechanical shields remain separate dependencies.
+
+CampaignInventoryTest covers empty, nearly full, full and count override cases. W9 needs a synthetic flagged battery, an eligible recipient, a repeat at capacity and a Gonk exclusion in each campaign.

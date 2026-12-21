@@ -951,9 +951,11 @@ bool idItem::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		return static_cast<jkxMultiplayerPlayer *>( player )->PickupArenaItem( spawnArgs );
 	}
 
-	int battery = spawnArgs.GetInt( "battery_pickup" );
+	const int battery = spawnArgs.GetInt( "battery_pickup" );
 	if ( battery > 0 && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
-		return player->AddBatteries( battery );
+		const int count	   = spawnArgs.GetInt( "count" );
+		int		  quantity = jkx::BatteryPickupQuantity( battery, count );
+		return player->AddBatteries( quantity );
 	}
 
 	if ( spawnArgs.GetBool( "inv_carry" ) ) {

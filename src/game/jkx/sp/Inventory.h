@@ -24,6 +24,12 @@ constexpr int ForceCrystalGain( int energy, int quantity, int count = 0 ) {
 	return amount < 125 - energy ? amount : 125 - energy;
 }
 
+// FinishSpawningItem sets count to the definition quantity. A later
+// script can still change it before Pickup_Battery reads the item.
+constexpr int BatteryPickupQuantity( int quantity, int count ) {
+	return count ? count : quantity;
+}
+
 constexpr int BatteryTransfer( int charge, int reserve ) {
 	return charge < 0 || charge >= MAX_BATTERIES || reserve <= 0 ? 0
 		   : reserve < MAX_BATTERIES - charge					 ? reserve
