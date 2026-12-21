@@ -60,23 +60,37 @@ def check_languages(game):
 
 def check(game):
     check_languages(game)
+    check_media(game)
+
+
+def check_media(game):
     source = (game / "def/jk3_classic.def").read_text(encoding="utf8")
     rects = re.findall(r'^"(\w+)" "(-?\d+ -?\d+ -?\d+ -?\d+)"$', source, re.M)
     if len(rects) != 25 or dict(rects).get("righthud") != "640 368 -112 112":
         raise ValueError("Check signed Academy frame and gauge coordinates")
     keys = re.findall(r'"(#str_\d+)"', source)
-    if len(keys) != 94 or len(set(keys)) != len(keys):
+    if len(keys) != 102 or len(set(keys)) != len(keys):
         raise ValueError("Expected distinct Academy menu keys")
+    holdables = (game / "def/jk3_holdables.def").read_text(encoding="utf8")
+    labels = dict(re.findall(r'^"(ITEM_\w+)" "(#str_\d+)"$', holdables, re.M))
+    if (set(labels) != {"ITEM_SHIELD", "ITEM_MEDPAC_BIG", "ITEM_EWEB_HOLDABLE", "ITEM_CLOAK", "ITEM_MEDPAC"}
+            or len(set(labels.values())) != 5 or set(keys).intersection(labels.values())):
+        raise ValueError("Check Academy holdable localization identifiers")
     for language in ("english", "french", "german", "spanish"):
         table = (game / f"strings/{language}_jk3_classic.lang").read_text(encoding="utf8")
         entries = re.findall(r'^"(#str_\d+)" (".*")$', table, re.M)
         if sorted(key for key, _ in entries) != sorted(keys) or not all(json.loads(value) for _, value in entries):
             raise ValueError(language)
+        table = (game / f"strings/{language}_jk3_holdables.lang").read_text(encoding="utf8")
+        entries = re.findall(r'^"(#str_\d+)" (".*")$', table, re.M)
+        if sorted(key for key, _ in entries) != sorted(labels.values()) or not all(json.loads(value) for _, value in entries):
+            raise ValueError(f"{language} holdables")
     materials = (game / "materials/jk3/classic.mtr").read_text(encoding="utf8")
     media = re.findall(r'^"mtr_hud\d+" "([^"]+)"', source, re.M)
     declared = re.findall(r"^jk3/classic/\w+", materials, re.M)
     paths = re.findall(r"^map (textures/\S+)", materials, re.M)
-    if len(set(declared)) != 85 or sorted(media) != sorted(declared) or len(paths) != len(media):
+    icons = {"jk3/classic/i_icon_" + name for name in ("seeker", "shieldwall", "big_bacta", "eweb", "cloak")}
+    if not icons.issubset(declared) or len(set(declared)) != 98 or sorted(media) != sorted(declared) or len(paths) != len(media):
         raise ValueError("Check Academy material registration and preload list")
     for path in paths:
         if not (game / path).is_file():

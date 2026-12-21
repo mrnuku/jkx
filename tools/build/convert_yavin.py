@@ -1248,6 +1248,50 @@ def native_campaign_batch(run, label, command, completion):
     return collect_campaign_batch(PROFILE / "jkx", run, label, command, completion)
 
 
+def publish_equipment(base, run, title):
+    """Use the native asset commands for campaign-specific equipment."""
+    installed = RUNTIME / "jkx"
+    game = PROFILE / "jkx"
+    receipt = ROOT / ".tmp/jkx" / f"{title}-equipment.json"
+    if receipt.resolve() != receipt:
+        raise ValueError(receipt)
+    if receipt.exists():
+        for key, digest in json.loads(receipt.read_text(encoding="utf-8")).items():
+            path = installed / key
+            if (not path.is_relative_to(installed) or path.resolve() != path
+                    or sha256(path.read_bytes()).hexdigest() != digest):
+                raise ValueError(f"Changed equipment media {path}")
+        return
+    convert = ["+jkxQ3Convert", "--title", title, "--namespace", title]
+    if title == "jk2":
+        stem = "outcast_seeker"
+        command = (convert + ["md3-model", str(base), "models/players/remote/lower.md3", stem]
+                   + convert + ["sound", str(base), "sound/chars/seeker/misc/hiss.wav", stem])
+        keys = [f"sound/jk2/{stem}.wav", f"models/jk2/{stem}.lwo"]
+    else:
+        command = []
+        keys = []
+        for sex in ("m", "f"):
+            for i in range(1, 5):
+                name = f"heal{i}_{sex}"
+                command += convert + ["sound", str(base), f"sound/weapons/force/{name}.mp3", f"bacta_{name}"]
+                keys.append(f"sound/jk3/bacta_{name}.wav")
+    for key in keys:
+        if (game / key).exists() or (installed / key).exists():
+            raise FileExistsError(key)
+    run(f"{title}-equipment", command + ["+quit"])
+    if title == "jk2":
+        for directory in ("textures/jk2", "materials/jk2"):
+            for entry in (game / directory).glob(stem + "*"):
+                paths = entry.rglob("*") if entry.is_dir() else [entry]
+                keys.extend(path.relative_to(game).as_posix() for path in paths if path.is_file())
+    for key in keys:
+        if (game / key).resolve() != game / key or (installed / key).resolve() != installed / key or (installed / key).exists():
+            raise FileExistsError(key)
+        require_file(game / key)
+    promote_scene(game, installed, keys, {}, receipt)
+
+
 def publish_movement(base, run, title, *, refresh=False):
     """Keep a single conversion receipt across campaign maps and MP arenas."""
     receipt = ROOT / ".tmp/jkx" / f"{title}-movement.json"
@@ -1319,7 +1363,10 @@ def publish_score(base, run):
 def publish_campaign(base, run, task, filename):
     receipt = ROOT / ".tmp/jkx" / filename
     previous = json.loads(receipt.read_text()) if receipt.exists() else {}
-    if task == "jk2-arsenal-data":
+    if task == "jk2-hud-holdables":
+        keys = native_campaign_batch(run, "outcast-hud-holdables", ["+jkxQ3Convert", task, str(base)],
+                                     "jkxQ3Convert: Outcast holdable export complete")
+    elif task == "jk2-arsenal-data":
         keys = native_campaign_batch(run, "outcast-arsenal", ["+jkxQ3Convert", task, str(base), "--batch"],
                                      "jkxQ3Convert: Outcast arsenal export complete")
         if keys != ["def/jk2_arsenal_data.def"]:
@@ -1337,8 +1384,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", "--retail-base", type=Path, required=True, help="GameData/base")
-    parser.add_argument("--title", choices=("jk2", "jk3"), default="jk3", help="Title for movement-media or arsenal")
-    parser.add_argument("step", choices=("movement-media", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("--title", choices=("jk2", "jk3"), default="jk3", help="Title for movement-media, equipment or arsenal")
+    parser.add_argument("step", choices=("movement-media", "equipment", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1346,9 +1393,9 @@ def main():
     if args.map == "academy1" and args.step not in ("refresh", "refresh-script", "scene", "compile", "grid", "restore-grid", "ceremony-cast", "inventory", "publish"):
         parser.error("unsupported academy1 operation")
     base = args.academy.resolve(strict=True)
-    if args.title != "jk3" and args.step not in ("movement-media", "arsenal"):
-        parser.error("--title jk2 applies only to movement-media or arsenal")
-    members = source_members(base) if args.title == "jk3" and args.step != "movement-media" else {}
+    if args.title != "jk3" and args.step not in ("movement-media", "equipment", "arsenal", "hud-holdables"):
+        parser.error("--title jk2 applies only to movement-media, equipment, hud-holdables or arsenal")
+    members = source_members(base) if args.title == "jk3" and args.step not in ("movement-media", "equipment") else {}
     maps = PROFILE / "jkx/maps/jk3"
     if not PROFILE.is_dir():
         raise FileNotFoundError(PROFILE)
@@ -1359,12 +1406,17 @@ def main():
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800, visible=True,
                          cinematics=args.step in ("grid", "restore-grid"),
                          render_api="vulkan" if label in ("academy-vegetation", "academy-arsenal", "outcast-arsenal",
-                                                          "jk2-movement", "jk3-movement") else "gl")
+                                                          "jk2-movement", "jk3-movement", "jk2-equipment", "jk3-equipment",
+                                                          "academy-hud-holdables", "outcast-hud-holdables") else "gl")
         print(label, PROFILE / "jkx/logs" / f"{label}.log", flush=True)
         if re.search(r"\*{3,}\s+leaked|(?:FATAL )?ERROR:|WARNING: .*jkxQ3Convert:", log, re.I):
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
+    if args.step in ("equipment", "weapon-views", "arsenal"):
+        publish_equipment(base, run, args.title)
+        if args.step == "equipment":
+            return
     if args.step == "movement-media":
         publish_movement(base, run, args.title, refresh=True)
         return
@@ -1554,7 +1606,11 @@ def main():
         publish_campaign(base, run, "selection", "jk3-selection.json")
         if args.step == "selection":
             return
-    if args.step in ("hud", "presentation"):
+    if args.step in ("hud", "presentation", "hud-holdables"):
+        task = "jk2-hud-holdables" if args.title == "jk2" else "hud-holdables"
+        publish_campaign(base, run, task, f"{args.title}-hud-holdables.json")
+        if args.step == "hud-holdables":
+            return
         from academy_hud import publish as publish_hud
         publish_hud(base, members, run, read_member, PROFILE, RUNTIME, ROOT / ".tmp/jkx/jk3-hud.json", promote_scene)
         if args.step == "presentation":
