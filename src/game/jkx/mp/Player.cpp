@@ -28,6 +28,8 @@
 #include "../weapon/WeaponMelee.h"
 #include "../weapon/DeployedCharge.h"
 #include "Deployment.h"
+#include "DeadSaber.h"
+#include "DeadSaberPolicy.h"
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
 #include "vehicle/ArenaEmplaced.h"
@@ -1115,6 +1117,7 @@ void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int 
 	health	 = Max( health, jkx::gibHealthMP + 1 );
 	// player_die cancels zoom and removes temporary powers. A death
 	// between movement commands must not publish the previous active hand.
+	InterruptSaberThrow( false, false );
 	StopActivePowersMP( );
 	predicted.scope			  = { };
 	predicted.usingBinoculars = false;
@@ -2236,12 +2239,52 @@ static void ThrownHiltImpact( jkxMultiplayerPlayer &owner, idAnimatedEntity &hil
 	}
 }
 
+void jkxMultiplayerPlayer::InterruptSaberThrow( bool disconnected, bool spectator ) {
+	jkx::saberFlight_t &flight = predicted.flight;
+	if ( !flight.rank ) {
+		return;
+	}
+	const jkx::deadSaberAction_t action = jkx::DeadSaberActionMP(
+		GetGameTitle( ) == jkx::GAME_JK3, flight.rank != 0, disconnected, pfl.dead || health <= 0, spectator,
+		ForceRank( "saber_offense" ) > 0, ForceRank( "saber_throw" ) > 0 );
+	if ( action == jkx::deadSaberAction_t::Keep ) {
+		return;
+	}
+	if ( action == jkx::deadSaberAction_t::Return ) {
+		if ( !flight.returning ) {
+			flight.BeginReturn( gameLocal.time );
+		}
+		return;
+	}
+	if ( action == jkx::deadSaberAction_t::Drop && gameLocal.isServer && gameLocal.GameState( ) == GAMESTATE_ACTIVE ) {
+		// Freeze the hilt at the same spin or return pose as PresentNetworkFlight.
+		idAngles aim = viewAngles;
+		if ( pm_thirdPerson.GetBool( ) ) {
+			aim.pitch -= 5.0f;
+		}
+		const idAngles angles = jkx::FlyingHiltAngles( flight.returning, aim.ToForward( ), flight.yaw, 800.0f,
+													   gameLocal.time - flight.launchTime );
+		jkxDeadSaber::MakeDeadSaber( *this, flight.position, flight.velocity, angles );
+	}
+	// Clearing the outbound and turn samples also prevents a late snapshot
+	// from drawing the previous throw alongside its detached hilt.
+	flight			  = jkx::saberFlight_t( );
+	flight.throwDelay = gameLocal.time + 500;
+	predictedTurnTime = 0;
+}
+
 // JK2MP saberFirstThrown and saberBackToOwner. The owned hilt is snapshot state,
 // never a client-spawned projectile. Returning blades pass through scenery.
 void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
 	jkx::saberFlight_t &flight = predicted.flight;
 	const int			now	   = gameLocal.time;
 	const bool			held   = ( cmd.buttons & BUTTON_ZOOM ) != 0;
+	if ( flight.rank ) {
+		InterruptSaberThrow( false, false );
+		if ( !flight.rank ) {
+			return;
+		}
+	}
 	if ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) ) {
 		flight = jkx::saberFlight_t( );
 		return;

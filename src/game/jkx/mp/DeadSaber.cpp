@@ -1,0 +1,134 @@
+#include "../../Game_local.h"
+#include "../weapon/WeaponSaber.h"
+#include "../weapon/SaberEquipment.h"
+#include "DeadSaber.h"
+
+CLASS_DECLARATION( idAnimatedEntity, jkxDeadSaber )
+EVENT( EV_Touch, jkxDeadSaber::Event_Touch )
+END_CLASS
+
+void jkxDeadSaber::Event_Touch( idEntity *other, trace_t * ) {
+	if ( gameLocal.isServer && other && other->IsType( idActor::Type ) ) {
+		motion.Touch( );
+	}
+}
+
+void jkxDeadSaber::Spawn( ) {
+	GetPhysics( )->SetContents( 0 );
+	Hide( );
+}
+
+void jkxDeadSaber::MakeDeadSaber( idPlayer &actor, const idVec3 &position, const idVec3 &velocity,
+								  const idAngles &angles ) {
+	if ( !gameLocal.isServer || !gameLocal.isMultiplayer ) {
+		return;
+	}
+	const bool	academy = actor.GetGameTitle( ) == jkx::GAME_JK3;
+	const char *name	= "saber_hilt_model";
+	if ( academy ) {
+		const idDict *primary = jkx::SaberDefinition( actor.spawnArgs.GetString( "sab_primary" ) );
+		if ( !primary ) {
+			return;
+		}
+		name = primary->GetString( "hilt" );
+	}
+	const idDeclModelDef *definition =
+		static_cast<const idDeclModelDef *>( declManager->FindType( DECL_MODELDEF, name, false ) );
+	if ( !definition || !definition->ModelHandle( ) || definition->ModelHandle( )->IsDefaultModel( ) ) {
+		return;
+	}
+	idDict args;
+	args.SetVector( "origin", position );
+	idEntity *entity = gameLocal.SpawnEntityDef( "deadsaber", &args );
+	if ( !entity || !entity->IsType( Type ) ) {
+		return;
+	}
+	jkxDeadSaber *part = static_cast<jkxDeadSaber *>( entity );
+	part->SetInstance( actor.GetInstance( ) );
+	part->model = definition->Index( );
+	part->SetModel( name );
+	idAnimatedEntity *hilt = actor.GetWeaponWorldModel( );
+	if ( academy && hilt && hilt->GetAnimator( )->ModelDef( ) == definition && hilt->GetSkin( ) ) {
+		part->skin = hilt->GetSkin( )->Index( );
+		part->SetSkin( hilt->GetSkin( ) );
+	}
+	// The trigger stays axis aligned even while the rendered hilt tumbles.
+	const float	   height = jkx::DeadSaberHalfHeightMP( academy );
+	const idBounds bounds( idVec3( -3, -3, -height ), idVec3( 3, 3, height ) );
+	idPhysics	  *physics = part->GetPhysics( );
+	physics->SetClipModel( new idClipModel( idTraceModel( bounds ) ), 1.0f );
+	physics->SetClipMask( MASK_PLAYERSOLID );
+	part->motion.Launch( academy, position, velocity, angles );
+	physics->SetOrigin( part->motion.origin );
+	part->Show( );
+	physics->SetContents( CONTENTS_TRIGGER );
+	part->BecomeActive( TH_THINK );
+	part->UpdateVisuals( );
+}
+
+void jkxDeadSaber::Think( ) {
+	if ( gameLocal.isServer ) {
+		if ( motion.Run( *this ) ) {
+			BecomeInactive( TH_THINK );
+			GetPhysics( )->SetContents( 0 );
+			Hide( );
+			PostEventMS( &EV_Remove, 0 );
+			return;
+		}
+		GetPhysics( )->SetOrigin( motion.origin );
+		UpdateVisuals( );
+	}
+	idAnimatedEntity::Think( );
+}
+
+void jkxDeadSaber::ThinkMatchPaused( int deltaMsec ) {
+	idAnimatedEntity::ThinkMatchPaused( deltaMsec );
+	if ( gameLocal.isServer && deltaMsec > 0 ) {
+		motion.ShiftTime( deltaMsec );
+	}
+}
+
+bool jkxDeadSaber::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
+	origin.Zero( );
+	axis = motion.angles.ToMat3( );
+	return true;
+}
+
+void jkxDeadSaber::ClientPredictionThink( ) {
+	idAnimatedEntity::Think( );
+}
+
+void jkxDeadSaber::WriteToSnapshot( idBitMsgDelta &msg ) const {
+	msg.WriteLong( model );
+	msg.WriteLong( skin );
+	for ( int i = 0; i < 3; ++i ) {
+		msg.WriteFloat( motion.origin[ i ] );
+		msg.WriteFloat( motion.angles[ i ] );
+	}
+}
+
+void jkxDeadSaber::ReadFromSnapshot( const idBitMsgDelta &msg ) {
+	const int nextModel = msg.ReadLong( );
+	const int nextSkin	= msg.ReadLong( );
+	for ( int i = 0; i < 3; ++i ) {
+		motion.origin[ i ] = msg.ReadFloat( );
+		motion.angles[ i ] = msg.ReadFloat( );
+	}
+	if ( nextModel < 0 || nextModel >= declManager->GetNumDecls( DECL_MODELDEF ) || nextSkin < -1 ||
+		 nextSkin >= declManager->GetNumDecls( DECL_SKIN ) ) {
+		Hide( );
+		return;
+	}
+	if ( model != nextModel || skin != nextSkin ) {
+		model = nextModel;
+		skin  = nextSkin;
+		SetModel( declManager->DeclByIndex( DECL_MODELDEF, model )->GetName( ) );
+		if ( skin >= 0 ) {
+			SetSkin( static_cast<const idDeclSkin *>( declManager->DeclByIndex( DECL_SKIN, skin ) ) );
+		}
+	}
+	GetPhysics( )->SetOrigin( motion.origin );
+	Show( );
+	GetPhysics( )->SetContents( 0 );
+	UpdateVisuals( );
+}

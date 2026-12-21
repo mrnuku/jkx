@@ -24499,27 +24499,23 @@ static void ExportJK2WeaponPresentation( const char *base ) {
 	common->Printf( "jkxQ3Convert: exported JK2 charge, impact and weapon icon media\n" );
 }
 
-static void ExportJK2SaberContacts( const char *base ) {
-	const idStr output = "sound/saber_contacts.sndshd";
-	if ( !RefreshFileSlotAvailable( output ) ) {
-		common->Warning( "jkxQ3Convert: JK2 saber contact sound bundle already exists" );
-		return;
-	}
-	assetSet_t assets;
-	if ( !OpenSources( base, assets ) ) {
-		return;
-	}
-	const char *const names[] = { "saberhit", "saberhitwall" };
+struct saberContact_t {
+	const char *member;
+	const char *shader;
+	const char *sample;
+};
+
+static bool ExportSaberContacts( assetSet_t &assets, const idStr &output, const saberContact_t *cues, int count ) {
 	idList<idStr>	  owned;
 	idStr			  sounds;
 	uint64_t		  outputBudget = 2u * 1024u * 1024u;
 	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
 	bool			  success	   = true;
-	for ( const char *name : names ) {
-		sounds += va( "%s\n{\n", name );
+	for ( int cue = 0; success && cue < count; ++cue ) {
+		sounds += va( "%s\n{\n", cues[ cue ].shader );
 		for ( int i = 1; success && i <= 3; ++i ) {
-			const idStr		 source = va( "sound/weapons/saber/%s%d.wav", name, i );
-			const idStr		 sample = va( "sound/jk2/%s%d.wav", name, i );
+			const idStr		 source = va( "sound/weapons/saber/%s%d.wav", cues[ cue ].member, i );
+			const idStr		 sample = va( "sound/%s%d.wav", cues[ cue ].sample, i );
 			assetReference_t reference;
 			success = RefreshFileSlotAvailable( sample ) && ResolveIcarusSound( assets, source, reference ) &&
 					  ExportResolvedSound( assets, reference, sample, 512u * 1024u, &outputBudget, &workBudget );
@@ -24531,13 +24527,48 @@ static void ExportJK2SaberContacts( const char *base ) {
 		sounds += "}\n";
 	}
 	if ( success && PublishGeneratedFile( output, sounds.c_str( ), sounds.Length( ) ) ) {
-		common->Printf( "jkxQ3Convert: exported six JK2 saber contact sounds\n" );
-		return;
+		return true;
 	}
 	for ( int i = 0; i < owned.Num( ); ++i ) {
 		fileSystem->RemoveFile( owned[ i ] );
 	}
-	common->Warning( "jkxQ3Convert: could not export JK2 saber contact sounds" );
+	return false;
+}
+
+static void ExportSaberBounce( assetSet_t &assets ) {
+	// Both titles ship the same three MP3s. Publish independently so a
+	// missing optional bounce never rolls back the original contact bank.
+	const idStr output = "sound/saber_bounce.sndshd";
+	if ( !RefreshFileSlotAvailable( output ) ) {
+		common->Printf( "jkxQ3Convert: saber bounce sound bundle already exists\n" );
+		return;
+	}
+	const saberContact_t bounce = { "bounce", "saber_bounce", "jkx/saber_bounce" };
+	if ( !ExportSaberContacts( assets, output, &bounce, 1 ) ) {
+		common->Warning( "jkxQ3Convert: could not export saber bounce sounds" );
+		return;
+	}
+	common->Printf( "jkxQ3Convert: exported three shared saber bounce sounds\n" );
+}
+
+static void ExportJK2SaberContacts( const char *base ) {
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	ExportSaberBounce( assets );
+	const idStr output = "sound/saber_contacts.sndshd";
+	if ( !RefreshFileSlotAvailable( output ) ) {
+		common->Warning( "jkxQ3Convert: JK2 saber contact sound bundle already exists" );
+		return;
+	}
+	const saberContact_t contacts[] = { { "saberhit", "saberhit", "jk2/saberhit" },
+										{ "saberhitwall", "saberhitwall", "jk2/saberhitwall" } };
+	if ( !ExportSaberContacts( assets, output, contacts, 2 ) ) {
+		common->Warning( "jkxQ3Convert: could not export JK2 saber contact sounds" );
+		return;
+	}
+	common->Printf( "jkxQ3Convert: exported six JK2 saber contact sounds\n" );
 }
 
 static void ExportJK2Duelist( const char *base, const char *actor, bool definitionOnly, bool meshOnly ) {
@@ -27657,6 +27688,13 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2TurretEffects( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "saber-bounce" ) ) {
+		assetSet_t assets;
+		if ( OpenSources( args.Argv( 2 ), assets ) ) {
+			ExportSaberBounce( assets );
+		}
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-saber-contacts" ) == 0 ) {
 		ExportJK2SaberContacts( args.Argv( 2 ) );
 		return;
@@ -28393,6 +28431,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-<duelist> <retail base directory> [--definition-only|--mesh-only]\n"
 						"  duelists: luke, tavion, desann, reborn, rebornacrobat, rebornforceuser, rebornfencer, "
 						"rebornboss, shadowtrooper, shadowtrooper2\n" );
+		common->Printf( "jkxQ3Convert saber-bounce <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-saber-contacts <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-saber-directions <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-saber-styles <retail base directory>\n" );

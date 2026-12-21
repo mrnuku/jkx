@@ -4318,7 +4318,9 @@ Additional variants reviewed against `2909bd671`
 
 [Simulate a discarded multiplayer hilt](#scope-saber-dead-hilt)
 
-- **JK2MP, JK3MP** · missing. BeginMove clears predicted.flight on death and spectating. No independent bouncing dead hilt persists after that reset. Campaign LooseSaber is a separate owner.
+- **JK2MP, JK3MP** · partial. The initial comparison found that BeginMove cleared prediction without leaving a hilt. [InterruptSaberThrow](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::InterruptSaberThrow") now hands off the in-flight pose and velocity before that reset. [MakeDeadSaber](../../src/game/jkx/mp/DeadSaber.cpp "jkxDeadSaber::MakeDeadSaber") creates a separate server entity. Independent snapshots carry model, skin, origin and angles. SP LooseSaber remains recoverable and has a different lifetime.
+- **JK2MP** · Outcast uses its stock model and a six-unit cube. A disconnect or loss of throw rank drops the hilt. **JK3MP** · Academy keeps the primary model and skin with half the vertical extent. Disconnect clears invalid ownership and losing only throw rank recalls the weapon. Both drop on death, spectating and loss of offense.
+- [World motion and qualification](jkx-world-source-inventory.md#w8-discarded-arena-hilts) includes remaining missile deflection and live checks. The native saber-bounce command exported three byte-identical WAVs and the same sound shader in independent Outcast and Academy runs. The standard jk2-saber-contacts conversion includes the shared bank.
 
 ### Implementation saber-drop-command
 
