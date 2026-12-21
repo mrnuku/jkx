@@ -4838,3 +4838,7 @@ The Academy arena roll-stab uses the existing held move. It has a 400 ms attack 
 ### W8 NPC pickup integration
 
 The [NPC grant checks](jkx-world-source-inventory.md#w8-npc-saber-grants) exercised the shared hilt builder, Academy color selection and preserved offhand blade index on reload. Blade index 8 uses the second tint when present. The default remains the primary tint. No multiplayer loadout or snapshot fields changed.
+
+### Private duel boundaries
+
+The held-blade pass checks mutual private opponents before admitting a lock in FFA. Tournament eligibility, the server lock switch and both SP paths retain their existing decisions. Contact replay and thrown blades also skip unrelated duelists. See [pair authority](jkx-modes-source-inventory.md#private-duel-authority).

@@ -35,6 +35,7 @@
 #include "jkx/jk3mp/ForceRegen.h"
 #include "jkx/movement/Posture.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/DuelContact.h"
 #include "jkx/mp/PlayerDefinition.h"
 #include "jkx/mp/Armor.h"
 #include "jkx/mp/Damage.h"
@@ -16763,6 +16764,15 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && IsType( jkxMultiplayerPlayer::Type ) &&
 		 !idStr::Icmp( damageDefName, "demp2_damage" ) ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->DempShockJK3MP( );
+	}
+
+	// G_Damage checks the client pair after DEMP electrification but
+	// before knockback or protection. The world can still hurt duelists.
+	if ( gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type ) && attacker &&
+		 attacker->IsType( idPlayer::Type ) &&
+		 !jkx::DuelDamageAllowedMP( entityNumber, jkx::DuelOpponentMP( *this ), attacker->entityNumber,
+									jkx::DuelOpponentMP( *attacker ), jkx::SaberDamageMP( damageDefName ) ) ) {
+		return;
 	}
 
 	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "script_invincible" ) &&

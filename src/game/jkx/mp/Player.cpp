@@ -40,6 +40,7 @@
 #include "MissileImpact.h"
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
+#include "DuelContact.h"
 #include "vehicle/ArenaEmplaced.h"
 #include "SiegeBrush.h"
 #include "../jk3mp/Dispenser.h"
@@ -563,6 +564,7 @@ bool jkxMultiplayerPlayer::ForceUserInfoChangedMP( idDict &info ) {
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	EndPrivateDuelMP( false );
 	LeaveEmplaced( );
 	if ( gameLocal.isServer && spawnArgs.GetString( "siege_class" )[ 0 ] ) {
 		ClearSiegeClass( );
@@ -1377,11 +1379,103 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 
 #include "../jk3mp/Idle.inl"
 #include "../jk3mp/DuelTeam.inl"
+static idCVar g_privateDuel( "g_privateDuel", "1", CVAR_GAME | CVAR_BOOL,
+							 "Allow private saber challenges outside team and duel modes" );
+#include "PrivateDuel.inl"
+
+void jkxMultiplayerPlayer::PrivateDuelCommand( ) {
+	if ( !gameLocal.isClient ) {
+		EngageDuelMP( );
+		return;
+	}
+	// Only intent crosses the network. The server traces the current aim.
+	byte	 data[ 1 ];
+	idBitMsg msg;
+	msg.Init( data, sizeof( data ) );
+	msg.BeginWriting( );
+	msg.WriteByte( 0 );
+	ClientSendRequestEvent( EVENT_PRIVATE_DUEL, &msg );
+}
+
+void jkxMultiplayerPlayer::PresentDuelMP( ) const {
+	const int opponent	= spawnArgs.GetInt( "privateDuelOpponent" );
+	const int challenge = spawnArgs.GetInt( "privateDuelChallenge" );
+	const int until		= spawnArgs.GetInt( "privateDuelUntil" );
+	const int result	= spawnArgs.GetInt( "privateDuelResult" );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKXDUEL actor=%d opponent=%d challenge=%d until=%d result=%d\n", entityNumber, opponent,
+						  challenge, until, result );
+	}
+	const idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( !local ) {
+		return;
+	}
+	const char *label = NULL;
+	if ( challenge == local->entityNumber + 1 ) {
+		label = "#str_989890";
+	} else if ( this == local ) {
+		if ( opponent ) {
+			label = until ? "#str_989891" : "#str_989892";
+		} else if ( result ) {
+			label = result == 1 ? "#str_989893" : result == 2 ? "#str_989894" : "#str_989895";
+		}
+	}
+	if ( label ) {
+		gameLocal.mpGame.AddChatLine( "%s", common->GetLocalizedString( label ) );
+	}
+}
+
+static constexpr int duelBytes = 11;
+
+void jkxMultiplayerPlayer::WriteDuelMP( idBitMsg &msg ) const {
+	msg.WriteByte( spawnArgs.GetInt( "privateDuelOpponent" ) );
+	msg.WriteByte( spawnArgs.GetInt( "privateDuelChallenge" ) );
+	msg.WriteLong( spawnArgs.GetInt( "privateDuelUntil" ) );
+	msg.WriteLong( spawnArgs.GetInt( "privateDuelGestureUntil" ) );
+	msg.WriteByte( spawnArgs.GetInt( "privateDuelResult" ) );
+}
+
+bool jkxMultiplayerPlayer::WriteInitialDuelMP( idBitMsg &msg ) const {
+	if ( !spawnArgs.GetInt( "privateDuelOpponent" ) && !spawnArgs.GetInt( "privateDuelChallenge" ) ) {
+		return false;
+	}
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+	msg.WriteByte( EVENT_PRIVATE_DUEL );
+	msg.WriteLong( gameLocal.time );
+	msg.WriteBits( duelBytes, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	msg.WriteByteAlign( );
+	WriteDuelMP( msg );
+	return true;
+}
+
+void jkxMultiplayerPlayer::SendPrivateDuelMP( ) const {
+	byte	 data[ duelBytes ];
+	idBitMsg msg;
+	msg.Init( data, sizeof( data ) );
+	msg.BeginWriting( );
+	WriteDuelMP( msg );
+	ServerSendInstanceEvent( EVENT_PRIVATE_DUEL, &msg, false, -1 );
+	PresentDuelMP( );
+}
+
 #include "../jk2mp/ForceRegen.h"
 #include "../jk3mp/ForceRegen.h"
 #include "Pose.inl"
 
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_PRIVATE_DUEL ) {
+		if ( !msg.IsReadOverflowed( ) && msg.GetRemainingReadBits( ) == duelBytes * 8 ) {
+			spawnArgs.SetInt( "privateDuelOpponent", msg.ReadByte( ) );
+			spawnArgs.SetInt( "privateDuelChallenge", msg.ReadByte( ) );
+			spawnArgs.SetInt( "privateDuelUntil", msg.ReadLong( ) );
+			spawnArgs.SetInt( "privateDuelGestureUntil", msg.ReadLong( ) );
+			spawnArgs.SetInt( "privateDuelResult", msg.ReadByte( ) );
+			PresentDuelMP( );
+		}
+		return true;
+	}
 	if ( event == EVENT_ITEM_FAILURE ) {
 		if ( gameLocal.isClient && IsLocalClient( ) && health > 0 && !spectating && msg.GetRemainingReadBits( ) == 40 &&
 			 msg.ReadLong( ) == predicted.life ) {
@@ -2330,7 +2424,7 @@ int jkxMultiplayerPlayer::KnockDown( ) {
 // PM_CheckJump predicts the flip. Only ClientThink_real applies the contact.
 void jkxMultiplayerPlayer::ForceKickFlip( jkxMultiplayerPlayer &target, const idVec3 &velocity ) {
 	if ( &target == this || !target.fl.takedamage || target.health <= 0 || target.spectating ||
-		 target.GetInstance( ) != GetInstance( ) ||
+		 jkx::DuelIsolatedMP( *this, target ) || target.GetInstance( ) != GetInstance( ) ||
 		 ( gameLocal.IsTeamGame( ) && target.team == team && !gameLocal.serverInfo.GetBool( "si_teamDamage" ) ) ) {
 		return;
 	}
@@ -2726,6 +2820,11 @@ jkx::saberMoveName_t jkxMultiplayerPlayer::SaberBlockQuadrant( const idVec3 &poi
 }
 
 bool jkxMultiplayerPlayer::BlockDeadSaber( const idVec3 &point, idVec3 &delta ) {
+	// MakeDeadSaber assigns the hilt entity as owner, never a client
+	// opponent. Its normal missile pass ends before saber deflection.
+	if ( jkx::DuelOpponentMP( *this ) >= 0 ) {
+		return false;
+	}
 	idVec3						   outgoing;
 	idVec3						   incoming = delta;
 	const float					   speed	= incoming.Normalize( );
@@ -2872,7 +2971,8 @@ void jkxMultiplayerPlayer::CheckThrownSaberDamage( int touched, float distance )
 	for ( int i = 0; i < gameLocal.numClients; i++ ) {
 		idPlayer *target = gameLocal.GetClientByNum( i );
 		if ( !target || target == this || target->health <= 0 || target->spectating || !target->fl.takedamage ||
-			 target->GetInstance( ) != GetInstance( ) || ( gameLocal.IsTeamGame( ) && target->team == team ) ) {
+			 target->GetInstance( ) != GetInstance( ) || jkx::DuelIsolatedMP( *this, *target ) ||
+			 ( gameLocal.IsTeamGame( ) && target->team == team ) ) {
 			continue;
 		}
 		const idVec3 origin = jkx::OutcastActorOrigin( *target );
@@ -3287,6 +3387,17 @@ void jkxMultiplayerPlayer::RegenerateForceMP( bool special, int prePower ) {
 }
 
 void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd ) {
+	UpdatePrivateDuelMP( );
+	if ( jkx::DuelCountdownMP( spawnArgs.GetInt( "privateDuelUntil" ), gameLocal.time ) ) {
+		if ( spawnArgs.GetInt( "privateDuelOpponent" ) ) {
+			cmd.forwardmove = 0;
+			cmd.rightmove	= 0;
+			cmd.upmove		= 0;
+		}
+		if ( !spawnArgs.GetBool( "saber_active", "1" ) ) {
+			cmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+		}
+	}
 	stepSupported = physics.HasWalkableSupport( );
 	stepVelocity  = physics.GetLinearVelocity( ) * -physics.GetGravityNormal( );
 	stepWater	  = physics.GetWaterLevel( );
@@ -3906,6 +4017,9 @@ void jkxMultiplayerPlayer::ReplaySaberWounds( ) {
 // cut. Compare the original owner's world-space ray with the replayed hand.
 // Never replay damage, target reactions, lock rolls or clash presentation.
 void jkxMultiplayerPlayer::ReplayBladeContact( jkxMultiplayerPlayer &remote ) {
+	if ( jkx::DuelIsolatedMP( *this, remote ) ) {
+		return;
+	}
 	if ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) || health <= 0 || spectating ||
 		 !spawnArgs.GetBool( "saber_active", "1" ) || !remote.spawnArgs.GetBool( "saber_active", "1" ) ) {
 		return;
@@ -4277,7 +4391,7 @@ jkx::damageFlagsMP_t jkx::DamageFlagsMP( const idDict &damageDef, const idEntity
 	return { halfAbsorb, false, demp };
 }
 
-static bool SaberDamageMP( const char *name ) {
+bool jkx::SaberDamageMP( const char *name ) {
 	return !idStr::Icmp( name, "damage_saber_1" ) || !idStr::Icmp( name, "damage_saber_2" ) ||
 		   !idStr::Icmp( name, "damage_saber_3" ) || !idStr::Icmp( name, "damage_saber_contact" );
 }
@@ -4379,6 +4493,9 @@ bool jkxMultiplayerPlayer::AcknowledgeSaberSelection( ) {
 		}
 	} else {
 		predicted.impulseSequence++;
+	}
+	if ( jkx::DuelCountdownMP( spawnArgs.GetInt( "privateDuelUntil" ), gameLocal.time ) ) {
+		return false;
 	}
 	// An ordinary equipment change is not GENCMD_SABERSWITCH.
 	return GetCurrentWeapon( ) != 2 || GetIdealWeapon( ) != 2 || !weapon || AdmitGenericCommand( 2 );
@@ -5277,6 +5394,10 @@ bool jkxMultiplayerPlayer::FullBodyTaunt( const char *clip ) {
 }
 
 void jkxMultiplayerPlayer::UpdateTaunt( usercmd_t &cmd ) {
+	if ( predicted.hand == jkx::handExtend_t::Taunt &&
+		 predicted.handUntil == spawnArgs.GetInt( "privateDuelGestureUntil" ) ) {
+		return;
+	}
 	const int  now	   = gameLocal.time;
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
 	if ( !academy || predicted.handUntil <= now ) {
@@ -5360,6 +5481,10 @@ const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
 	}
 	const int taunt = jkx::TauntNumberMP( predicted.hand );
 	if ( taunt >= 0 ) {
+		if ( predicted.hand == jkx::handExtend_t::Taunt &&
+			 predicted.handUntil == spawnArgs.GetInt( "privateDuelGestureUntil" ) ) {
+			return "BOTH_ENGAGETAUNT";
+		}
 		return jkx::TauntAnimMP( GetGameTitle( ) == jkx::GAME_JK3, static_cast<jkx::taunt_t>( taunt ),
 								 weapon && weapon->IsType( jkxWeaponSaber::Type ), SaberStyle( ) )
 			.clip;
@@ -5585,6 +5710,9 @@ static bool BoundArenaWeapon( const idDict &args, int slot, bool academy ) {
 }
 
 bool jkxMultiplayerPlayer::CanSelectArenaWeapon( int slot ) const {
+	if ( slot != 2 && spawnArgs.GetInt( "privateDuelOpponent" ) ) {
+		return false;
+	}
 	const bool			academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	const jkx::weapon_t type	= jkx::ArenaWeapon( slot, academy );
 	if ( type == jkx::weapon_t::WP_NONE || !( inventory.weapons & ( 1 << slot ) ) || spectating || OperatingGun( ) ||
@@ -5766,7 +5894,7 @@ static idCVar cg_predictItems( "cg_predictItems", "1", CVAR_GAME | CVAR_ARCHIVE 
 							   "Predict local multiplayer item pickups" );
 
 bool jkxMultiplayerPlayer::CanGrabArenaItem( const idDict &args, const jkx::arenaItemDef_t &definition ) const {
-	if ( health <= 0 || spectating ||
+	if ( health <= 0 || spectating || jkx::DuelOpponentMP( *this ) >= 0 ||
 		 jkx::ExcludeArenaItem( gameLocal.IsTeamGame( ), args.GetInt( "notfree" ), args.GetInt( "notteam" ) ) ) {
 		return false;
 	}
@@ -5842,7 +5970,7 @@ bool jkxMultiplayerPlayer::CanGrabTossMP( const idDict &args ) const {
 	}
 	const int  slot	   = args.GetInt( "tossSlot" );
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
-	return health > 0 && !spectating && jkx::TossQuantity( slot, academy ) &&
+	return health > 0 && !spectating && jkx::DuelOpponentMP( *this ) < 0 && jkx::TossQuantity( slot, academy ) &&
 		   BoundArenaWeapon( spawnArgs, slot, academy ) &&
 		   jkx::CanGrabToss( args.GetInt( "tossOwner" ), gameLocal.GetSpawnId( this ), args.GetInt( "tossUntil" ),
 							 gameLocal.time ) &&
@@ -6081,10 +6209,16 @@ jkx::forceUseMP_t jkxMultiplayerPlayer::ForceUse( ) const {
 			 paired,
 			 FallingToDeath( ),
 			 academy && ( OperatingGun( ) || IsInVehicle( ) ),
-			 academy && BrokenLimbsAtJK3( gameLocal.time ) != 0 };
+			 academy && BrokenLimbsAtJK3( gameLocal.time ) != 0,
+			 jkx::DuelOpponentMP( *this ) >= 0 };
 }
 
 bool jkxMultiplayerPlayer::ForcePowerUsableOn( jkxMultiplayerPlayer &target, int power ) const {
+	// Lock-breaking Push goes directly to PushSaberLock. A normal cast
+	// cannot affect either duelist, even when aimed at the opponent.
+	if ( jkx::DuelOpponentMP( *this ) >= 0 || jkx::DuelOpponentMP( target ) >= 0 ) {
+		return false;
+	}
 	const jkx::forceUseMP_t use		  = ForceUse( );
 	const bool				ysalamiri = target.HasYsalamiri( );
 	if ( use.GripAbsorbed( power, ysalamiri, target.predicted.enhancement.absorbUntil, gameLocal.time ) ) {

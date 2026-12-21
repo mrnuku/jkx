@@ -1285,3 +1285,9 @@ This only covers the spawn portion of modes.siege-class. Raven Cmd_SiegeClass_f 
 ### W8 Siege weapon grants
 
 Team admission now supplies supported weapons and their shared ammunition pools. One of 36 authored slots needs an additional weapon. Class switching, powers, unsupported holdables and integrated qualification are still partial. See [class fixture results](jkx-world-source-inventory.md#w8-siege-starting-weapons).
+
+### Private duel authority
+
+Both pinned Cmd_EngageDuel_f implementations (85f5846 and d71d53e8) require a live, nearby saber opponent. OpenJK Academy comments out the busy and cooldown checks. Both JKX arenas retain the release checks. The server traces the challenge, checks reciprocal identity and starts both countdowns. The final five-second assignment on the accepting actor is intentional. The first expired two-second deadline draws both sabers. Match pauses shift deadlines. Range loss cancels the pair. Death resolution awards the survivor health and preserves overheal.
+
+[EngageDuelMP](../../src/game/jkx/mp/PrivateDuel.inl "jkxMultiplayerPlayer::EngageDuelMP") owns eligibility and acceptance. Reliable player events carry state to both clients and late joiners. Campaigns, tournament rotation and snapshot layout are unchanged. The registered outcome covers challenging and accepting. Spectator cleanup, simultaneous deaths, third-party interference and late joins still require live checks.

@@ -26,6 +26,7 @@ constexpr damageImpulseMP_t DamageImpulseMP( bool academy, int damage, bool noKn
 	return { amount, 1.0f, true };
 }
 
+bool SaberDamageMP( const char *name );
 damageImpulseMP_t DamageImpulseMP( bool academy, int damage, const idDict &damageDef );
 
 struct damageFlagsMP_t {

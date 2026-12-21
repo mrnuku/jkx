@@ -25,6 +25,7 @@
 #include "jkx/mp/Pickup.h"
 #include "jkx/mp/ForceMenu.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/DuelContact.h"
 #include "jkx/mp/DamageContact.h"
 #include "jkx/combat/Accuracy.inl"
 #include "jkx/mp/ai/Bot.h"
@@ -13502,10 +13503,11 @@ if ( !liquidTracer && !line ) {
 				if ( !scoped && variant == jkx::gameVariant_t::JK3MP && ent->IsType( jkxMaglock::Type ) ) {
 					goto hitScanDone;
 				}
-				// Both arena rifles test evasion before a saber block. A
-				// dodge consumes one trace, with no beam or hit on that leg.
+				// Skip unrelated duelists before dodge or defense. Both
+				// rifle modes spend a trace without a beam on that leg.
 				if ( ent->IsType( jkxMultiplayerPlayer::Type ) &&
-					 static_cast<jkxMultiplayerPlayer *>( ent )->JediDodgeEvasionMP( tr.endpos ) ) {
+					 ( jkx::DuelIgnoresShotMP( *ent, owner ) ||
+					   static_cast<jkxMultiplayerPlayer *>( ent )->JediDodgeEvasionMP( tr.endpos ) ) ) {
 					if ( ++traces >= traceLimit ) {
 						goto hitScanDone;
 					}

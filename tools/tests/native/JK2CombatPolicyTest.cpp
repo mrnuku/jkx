@@ -3868,6 +3868,7 @@ static_assert( jkx::EWebExitRadius( 41, 32, 24 ) == 49 );
 #include "ARevisitRocketTest.inl"
 #include "ARevisitSPTest.inl"
 #include "ARevisitRollTest.inl"
+#include "PrivateDuelTest.inl"
 #include "ARevisitMPTest.inl"
 #include "src/game/jkx/gamesys/ForceInput.h"
 

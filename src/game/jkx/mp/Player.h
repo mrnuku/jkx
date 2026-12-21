@@ -180,6 +180,8 @@ public:
 	void FallView( renderView_t &view ) const;
 	void SpaceTouch( idEntity &volume );
 	void DuelTeamCommand( const idCmdArgs &args );
+	void PrivateDuelCommand( );
+	bool WriteInitialDuelMP( idBitMsg &msg ) const;
 	bool ServerReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
@@ -703,7 +705,8 @@ private:
 		EVENT_DRAIN,
 		EVENT_ENHANCEMENT,
 		EVENT_TEAM_POWER,
-		EVENT_ITEM_FAILURE
+		EVENT_ITEM_FAILURE,
+		EVENT_PRIVATE_DUEL
 	};
 
 	jkx::damageFeedbackMP_t damageFeedback;
@@ -758,6 +761,12 @@ private:
 	int shockFrame	  = -1;
 	void PresentShock( );
 	void UpdateTaunt( usercmd_t &cmd );
+	void EngageDuelMP( );
+	void UpdatePrivateDuelMP( );
+	void EndPrivateDuelMP( bool lost );
+	void SendPrivateDuelMP( ) const;
+	void WriteDuelMP( idBitMsg &msg ) const;
+	void PresentDuelMP( ) const;
 	int GestureTime( ) const;
 	int saberAttackWound = 0;
 	int										   saberBlockTime	= 0;

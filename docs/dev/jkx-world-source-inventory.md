@@ -4777,3 +4777,7 @@ The isolated native conversion probe in tools/tests/jkx_storm_media.py exercises
 On the same Release build (game DLL SHA-256 FEBB6DC7033235B629AD68F66CE18B397C6E865DB9B6C4DD5292CB44F85FA42F), the Yavin1b point probe passed the existing 13 profiles. The extra WP_TURRET requested a 100 ms delay. Six activations at 22112 through 22672 ms were each 112 ms apart, with no emission and no further activation during the 600 ms cancellation window. BSE particle math, native RBSP, saber sweep, combat policy and Raven text fixtures passed.
 
 Remaining effect work belongs to the graph importer and particle emitter. Check per-particle material choice against the present per-pulse choice and verify layer distribution and culling. In particular, Outcast env/impact_dust needs a cylindrical distribution with radial axes. Academy volumetric/steam_jet needs a mixed sprite and tail graph, and env/spout needs absolute velocity. A registered runner name alone does not establish presentation coverage.
+
+### Private duel object contacts
+
+Both arenas now consult [pair authority](jkx-modes-source-inventory.md#private-duel-authority) before discarded saber guard reactions and unrelated missile impacts. Academy shield flags and live third-party contacts remain separate checks.

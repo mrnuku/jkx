@@ -27,6 +27,7 @@
 #include "../gamesys/Animation.h"
 #include "../jk2mp/SaberAttack.h"
 #include "../mp/Player.h"
+#include "../mp/DuelContact.h"
 
 // Decision and playback rules adapted from Outcast SP PM_SetSaberMove,
 // PM_SaberKataDone and PM_SpinningSaberAnim (Raven Software / OpenJK).
@@ -817,7 +818,7 @@ bool HeldGuardsMeet( const heldBlade_t &sweep, const heldBlade_t &other, float s
 
 static bool SaberAllies( const idActor &first, const idActor &second ) {
 	if ( gameLocal.isMultiplayer && first.IsType( idPlayer::Type ) && second.IsType( idPlayer::Type ) ) {
-		return first.GetInstance( ) != second.GetInstance( ) ||
+		return first.GetInstance( ) != second.GetInstance( ) || jkx::DuelIsolatedMP( first, second ) ||
 			   ( gameLocal.IsTeamGame( ) && first.team == second.team );
 	}
 	return jkxJedi::AreAllies( first, second );
@@ -1089,6 +1090,7 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 		if ( gameLocal.isMultiplayer && victim->IsType( idPlayer::Type ) ) {
 			const idPlayer *opponent = static_cast<idPlayer *>( victim );
 			if ( opponent->spectating || opponent->GetInstance( ) != owner->GetInstance( ) ||
+				 jkx::DuelIsolatedMP( *owner, *opponent ) ||
 				 ( gameLocal.IsTeamGame( ) && opponent->team == owner->team &&
 				   !gameLocal.serverInfo.GetBool( "si_teamDamage" ) ) ) {
 				continue;
@@ -3955,9 +3957,8 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			}
 		}
 	}
-	// Q4 seats duelists in Duel and Tourney. Private duel challenges are pending.
 	const bool duel		  = gameLocal.gameType == GAME_TOURNEY || gameLocal.gameType == GAME_DUEL;
-	const bool allowLocks = !gameLocal.isMultiplayer || ( g_saberLocking.GetBool( ) && SaberLockMode( duel, false ) );
+	const bool allowLocks = !gameLocal.isMultiplayer || g_saberLocking.GetBool( );
 	for ( int i = 0; allowLocks && i < heldBlades.Num( ); ++i ) {
 		const int j = passes[ i ].guard.defender;
 		if ( j < 0 ) {
@@ -3977,6 +3978,13 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		idActor *defender = b.actor.GetEntity( );
 		if ( !attacker || !defender || a.controller->Paired( ) || b.controller->Paired( ) ) {
 			continue;
+		}
+		if ( gameLocal.isMultiplayer ) {
+			const bool mutual = jkx::DuelOpponentMP( *attacker ) == defender->entityNumber &&
+								jkx::DuelOpponentMP( *defender ) == attacker->entityNumber;
+			if ( !SaberLockMode( duel, mutual ) ) {
+				continue;
+			}
 		}
 		const bool attackA = AttackingAtClash( a.move, a.power, a.specialAttack, UsesAcademyReturns( *attacker ) );
 		const bool attackB = AttackingAtClash( b.move, b.posePower, b.specialAttack, UsesAcademyReturns( *defender ) );

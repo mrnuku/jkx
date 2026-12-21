@@ -687,3 +687,7 @@ Game_network restores the acknowledged frame before incrementing into replay. Ke
 ### A2 selected equipment and A5 guidance
 
 Matching builds use the existing reliable impulse channel for release (73) and selected tags (74-84). The local use key never widens the transmitted command. A private failure event carries the player's life and reason. Academy reserves bit 5 of the existing enhancement pose byte for Pull, leaving the snapshot deadline, payload size and Outcast layout intact. Check a stale-life failure after respawn and a rejected press during replay.
+
+### Private duel boundaries
+
+An appended reliable event sends a one-byte intent and publishes eleven bytes of server state per actor, including on initial join. Only the server traces the target and checks player lifetime. No snapshot fields changed. Initial join during a duel still needs live verification. See [pair authority](jkx-modes-source-inventory.md#private-duel-authority).

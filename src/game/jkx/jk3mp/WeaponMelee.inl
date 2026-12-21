@@ -1,4 +1,5 @@
 #include "../mp/Player.h"
+#include "../mp/DuelContact.h"
 
 #include "../mp/DamageContact.h"
 #include "../entity/SeveredLimb.h"
@@ -64,7 +65,7 @@ void jkxWeaponMelee::PunchJK3MP( idEntity &attacker, const idVec3 &eye, const id
 	}
 	// WP_FireMelee plays contact on the attacker, even against the world.
 	attacker.StartSound( va( "snd_kick%d", 1 + gameLocal.random.RandomInt( 4 ) ), SND_CHANNEL_ANY, 0, true, NULL );
-	if ( hit->fl.takedamage ) {
+	if ( hit->fl.takedamage && !( hit->IsType( idPlayer::Type ) && jkx::DuelIsolatedMP( attacker, *hit ) ) ) {
 		// Raven WP_FireMelee rewards the second right hook. The swing, rather than
 		// the trigger button, selects the higher damage.
 		const bool heavy  = jkx::HeavyMeleeJK3MP( &attacker );
