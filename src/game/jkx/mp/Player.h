@@ -15,6 +15,7 @@
 #include "../jk3mp/Idle.h"
 #include "../jk3mp/PowerDuel.h"
 #include "ForcePowers.h"
+#include "ForceEligibility.h"
 #include "Holdable.h"
 #include "WeaponHand.h"
 #include "Use.h"
@@ -382,6 +383,8 @@ public:
 		return jkx::TimedPowerupActiveMP( gameLocal.time, dark ? darkUntil : lightUntil );
 	}
 
+	int ForceRank( const char *key ) const;
+
 	const jkx::jetpack_t &Jetpack( ) const {
 		return predicted.jetpack;
 	}
@@ -476,6 +479,7 @@ private:
 	jkx::predictionState_t predicted;
 	idStr				   activeForceJK2;
 	idStr				   lastForceRequest;
+	bool				   forceButtonNeedRelease = false;
 	void PublishForceLoadoutJK2( );
 	bool RestoreForceLoadoutJK2( const idDict &info );
 	int					   saberLaunchTime	   = -1;
@@ -732,7 +736,7 @@ private:
 	int	 darkUntil		= 0;
 	int	 ysalamiriUntil = 0;
 	void ClearTimedPowerupsMP( );
-	int prePower  = 0;
+	void RegenerateForceMP( bool special, int prePower );
 	void SetWeaponReserve( int slot, int amount );
 	bool CanGrabArenaItem( const idDict &args, const jkx::arenaItemDef_t &definition ) const;
 	bool CanGrabTossMP( const idDict &args ) const;
@@ -747,7 +751,9 @@ private:
 	void StartThrowGesture( bool pull, bool counter );
 	void ForceThrow( int rank, bool pull );
 	void ApplyThrow( jkxMultiplayerPlayer &target, int rank, bool pull );
-	int ForceRank( const char *key ) const;
+	jkx::forceUseMP_t ForceUse( ) const;
+	bool CanStartForcePower( int power ) const;
+	void StopIneligibleForceMP( );
 	void ForceTelepathy( int rank );
 	void UpdateMindTrickEnts( );
 	int	 trickSpawnIds[ MAX_CLIENTS ] = { };

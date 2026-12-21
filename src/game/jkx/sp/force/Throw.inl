@@ -49,9 +49,15 @@ static bool ApplyForceThrow( idPlayer *player, idEntity *entity, bool pull, int 
 }
 
 static bool CanUseJK2Force( idPlayer *player ) {
+	const rvVehicle *ride = player->GetVehicleController( ).GetVehicle( );
+	if ( player->IsInVehicle( ) &&
+		 ( !ride || !jkx::MountedForceSP( jkx::AcademyForce( *player ), ride->IsType( jkxMount::Type ),
+										  ride->spawnArgs.GetInt( "veh_numHands" ) ) ) ) {
+		return false;
+	}
 	return player->health > 0 && !player->noclip && !player->spectating && !player->IsHidden( ) &&
 		   !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && player->GetPrivateCameraView( ) == NULL &&
-		   !player->GuiActive( ) && !player->IsInVehicle( );
+		   !player->GuiActive( );
 }
 
 static void StartJK2ForceGesture( idPlayer &player, const char *clip, int weaponHold ) {
@@ -62,6 +68,7 @@ static void StartJK2ForceGesture( idPlayer &player, const char *clip, int weapon
 
 static void ForceThrow( idPlayer *player, bool pull ) {
 	if ( !CanUseJK2Force( player ) || player->spawnArgs.GetInt( "leanofs" ) ||
+		 jkx::ForceStartBlockedSP( *player, jkx::forceActionSP_t::PushPull ) ||
 		 gameLocal.time < player->spawnArgs.GetInt( "force_throw_ready" ) ) {
 		return;
 	}

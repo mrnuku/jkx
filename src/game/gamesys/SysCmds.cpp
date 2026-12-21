@@ -1316,7 +1316,9 @@ static void Cmd_DuelTeam_f( const idCmdArgs &args ) {
 #include "../jkx/mp/ForceMenu.inl"
 
 static void Cmd_ForceTeamPower_f( const idCmdArgs &args ) {
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameLocal.GetLocalPlayer( ) ) {
+	if ( ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
+		   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) &&
+		 gameLocal.GetLocalPlayer( ) ) {
 		const int impulse =
 			!idStr::Icmp( args.Argv( 0 ), "force_healother" ) ? jkx::teamHealImpulse : jkx::teamForceImpulse;
 		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", impulse ) );
@@ -6871,6 +6873,16 @@ static void Cmd_ForceBinding_f( const idCmdArgs &args ) {
 		return;
 	}
 	const char *command = args.Argv( 0 );
+	if ( !idStr::Icmp( command, "useGivenForce" ) ) {
+		if ( args.Argc( ) == 2 && idStr::IsNumeric( args.Argv( 1 ) ) ) {
+			player->UseGivenForceSP( atoi( args.Argv( 1 ) ) );
+		}
+		return;
+	}
+	if ( !idStr::Icmp( command, "force_seeing" ) && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP ) {
+		player->UseJK2ForceBinding( "sight" );
+		return;
+	}
 	if ( !idStr::Icmp( command, "force_seeing" ) ||
 		 ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && !idStr::Icmp( command, "force_sight" ) ) ) {
 		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
@@ -7089,11 +7101,13 @@ void idGameLocal::InitConsoleCommands( void ) {
 // RAVEN END
 	cmdSystem->AddCommand( "setForceMindTrick", Cmd_SetForceMindTrick_f, CMD_FL_GAME | CMD_FL_CHEAT,
 						   "set Mind Trick rank (0-4)" );
+	cmdSystem->AddCommand( "useGivenForce", Cmd_ForceBinding_f, CMD_FL_GAME,
+						   "use an Academy campaign Force power by number" );
 	cmdSystem->AddCommand( "force", Cmd_ForceBinding_f, CMD_FL_GAME, "use a campaign Force power" );
 	cmdSystem->AddCommand( "force_protect", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Protect" );
 	cmdSystem->AddCommand( "force_absorb", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Absorb" );
 	cmdSystem->AddCommand( "force_rage", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Rage" );
-	cmdSystem->AddCommand( "force_seeing", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Academy MP Force Seeing" );
+	cmdSystem->AddCommand( "force_seeing", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Academy Force Seeing" );
 	cmdSystem->AddCommand( "force_sight", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Sight" );
 	cmdSystem->AddCommand( "force_drain", Cmd_ForceBinding_f, CMD_FL_GAME, "hold Force Drain until forceStop" );
 	cmdSystem->AddCommand( "forceStop", Cmd_ForceBinding_f, CMD_FL_GAME, "release a held JK2 Force power" );

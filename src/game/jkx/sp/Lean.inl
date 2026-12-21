@@ -50,7 +50,7 @@ void idPlayer::UpdateLean( ) {
 		const char				  *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
 		const bool				   dodge = !idStr::Icmpn( torso, "BOTH_DODGE_", 11 );
 		const bool attack = ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM | BUTTON_FORCE | BUTTON_FORCE_GRIP |
-												  BUTTON_FORCE_LIGHTNING ) ) ||
+												  BUTTON_FORCE_LIGHTNING | BUTTON_FORCE_DRAIN ) ) ||
 							forceConsoleBinding >= 0;
 		const bool busy	  = ( weapon && ( !weapon->IsReady( ) || weapon->GetNextAttackTime( ) > now ) ) ||
 							now < spawnArgs.GetInt( "force_weapon_until" ) || now < spawnArgs.GetInt( "roll_until" ) ||

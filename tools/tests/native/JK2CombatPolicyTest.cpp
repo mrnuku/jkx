@@ -4688,6 +4688,10 @@ static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 90, true, 90, 0 ) );
 
 #include "ForceReserveTest.inl"
 #include "ForceMenuTest.inl"
+#include "CampaignForceLifecycleTest.inl"
+#include "ForceReserveMPTest.inl"
+#include "ForceEligibilityTest.inl"
+#include "ForceInputTest.inl"
 
 namespace {
 #include "ForceAllocationJK2MPTest.inl"
@@ -4775,7 +4779,7 @@ constexpr bool OutcastRegenDeadlines( ) {
 	if ( jkx::RegenerateForceJK2MP( 1201, 200, false, true, deadline, energy ) != 4 || energy != 100 ) {
 		return false;
 	}
-	return !jkx::RegenerateForceJK2MP( 1500, 200, false, true, deadline, energy ) && deadline == 1401;
+	return !jkx::RegenerateForceJK2MP( 1500, 200, false, true, deadline, energy ) && deadline == 1700;
 }
 
 static_assert( OutcastRegenDeadlines( ) );

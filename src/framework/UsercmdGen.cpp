@@ -224,6 +224,7 @@ typedef enum {
 
 	UB_FORCE_GRIP,
 	UB_FORCE_LIGHTNING,
+	UB_FORCE_DRAIN,
 	UB_FORCE,
 	UB_SABER_BLOCK,
 	UB_GESTURE,
@@ -254,25 +255,26 @@ userCmdString_t userCmdStrings[] = {
 	{ "_gesture", UB_GESTURE },
 	{ "_forceGrip", UB_FORCE_GRIP },
 	{ "_forceLightning", UB_FORCE_LIGHTNING },
-	{ "_attack",		UB_ATTACK },
-	{ "_speed",			UB_SPEED },
-	{ "_zoom",			UB_ZOOM },
-	{ "_showScores",	UB_SHOWSCORES },
-	{ "_mlook",			UB_MLOOK },
-	{ "_weaponWheel",	UB_WEAPONWHEEL },
-	{ "_quickChat",		UB_QUICKCHAT },
-	{ "_hook",			UB_HOOK },		// openQ4: Classic ruleset grappling hook
-	{ "_gyro",			UB_GYRO },		// openQ4 (PAD-04): pauses or enables gyro aim, by in_gyroActivation
-	{ "_altattack",		UB_ZOOM },		// the Awakening's name for zoom / alternate fire
+	{ "_forceDrain", UB_FORCE_DRAIN },
+	{ "_attack", UB_ATTACK },
+	{ "_speed", UB_SPEED },
+	{ "_zoom", UB_ZOOM },
+	{ "_showScores", UB_SHOWSCORES },
+	{ "_mlook", UB_MLOOK },
+	{ "_weaponWheel", UB_WEAPONWHEEL },
+	{ "_quickChat", UB_QUICKCHAT },
+	{ "_hook", UB_HOOK },	   // openQ4: Classic ruleset grappling hook
+	{ "_gyro", UB_GYRO },	   // openQ4 (PAD-04): pauses or enables gyro aim, by in_gyroActivation
+	{ "_altattack", UB_ZOOM }, // the Awakening's name for zoom / alternate fire
 	// openQ4: a key bound to centerview (default.cfg's End and R3, the
 	// expansion's End, the Controls row) recentres by the stock impulse. The
 	// console command of that name turns only the local player, which a
 	// multiplayer client's next snapshot turns straight back; the impulse
 	// reaches the server, and eases the view level as Quake 4 did.
-	{ "centerview",		UB_IMPULSE18 },
-	{ "_ingameStats",	UB_BUTTON5 },
-	{ "_voiceChat",		UB_BUTTON6 },
-	{ "_tourney",		UB_BUTTON7 },
+	{ "centerview", UB_IMPULSE18 },
+	{ "_ingameStats", UB_BUTTON5 },
+	{ "_voiceChat", UB_BUTTON6 },
+	{ "_tourney", UB_BUTTON7 },
 
 	{ "_button0", UB_BUTTON0 },
 	{ "_button1", UB_BUTTON1 },
@@ -629,9 +631,9 @@ idCVar idUsercmdGenLocal::in_presentationView( "in_presentationView", "0", CVAR_
 idCVar idUsercmdGenLocal::in_presentationViewProbe( "in_presentationViewProbe", "0", CVAR_SYSTEM | CVAR_CHEAT | CVAR_FLOAT, "development probe: synthetic horizontal mouse counts per second, delivered through the ordinary mouse path for no-input latency measurements; requires cheats" );
 idCVar idUsercmdGenLocal::in_presentationViewProbeZoom( "in_presentationViewProbeZoom", "0", CVAR_SYSTEM | CVAR_CHEAT | CVAR_BOOL, "development probe: hold the zoom button, for no-input zoomed late-look measurements; requires cheats" );
 idCVar idUsercmdGenLocal::in_presentationViewProbeAttack( "in_presentationViewProbeAttack", "0", CVAR_SYSTEM | CVAR_CHEAT | CVAR_BOOL, "development probe: hold the attack button, so muzzle flashes, view lights and tracers can be reviewed under late look without input; requires cheats" );
-idCVar idUsercmdGenLocal::in_forceProbe( "in_forceProbe", "0", CVAR_SYSTEM | CVAR_CHEAT | CVAR_INTEGER,
-										 "development probe: hold Grip (1) or Lightning (2) through JKX user commands",
-										 0, 2 );
+idCVar idUsercmdGenLocal::in_forceProbe(
+	"in_forceProbe", "0", CVAR_SYSTEM | CVAR_CHEAT | CVAR_INTEGER,
+	"development probe: hold Grip (1), Lightning (2) or Drain (3) through JKX user commands", 0, 3 );
 idCVar idUsercmdGenLocal::in_movementProbe(
 	"in_movementProbe", "", CVAR_SYSTEM | CVAR_CHEAT,
 	"development probe: hold the named movement buttons (_forward, _back, _moveLeft, _moveRight, _moveUp, _moveDown, "
@@ -1535,6 +1537,9 @@ void idUsercmdGenLocal::CmdButtons( void ) {
 		}
 		if ( ButtonState( UB_FORCE_LIGHTNING ) || in_forceProbe.GetInteger( ) == 2 ) {
 			cmd.buttons |= BUTTON_FORCE_LIGHTNING;
+		}
+		if ( ButtonState( UB_FORCE_DRAIN ) || in_forceProbe.GetInteger( ) == 3 ) {
+			cmd.buttons |= BUTTON_FORCE_DRAIN;
 		}
 	} else {
 		// in_movementProbe can hold the hook as well, so the grapple qualifies without input

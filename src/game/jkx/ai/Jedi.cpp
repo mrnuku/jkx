@@ -24,6 +24,7 @@
 #include "../sp/weapon/MissileImpact.inl"
 #include "../jk3sp/ai/JediTactics.h"
 #include "../jk3sp/force/Reserve.h"
+#include "../sp/force/Eligibility.h"
 #include "GalakMech.h"
 #include "PortableSentry.h"
 #include "../../ai/AI_Manager.h"
@@ -4464,7 +4465,11 @@ static bool LightningHandsFree( const idDict &args ) {
 bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	// Direct counters and autonomous requests share WP_ForcePowerUsable's
 	// hold check before facing or asking the opponent for a reaction.
-	if ( jkx::TimedLockedChannelJK3( *this, ANIMCHANNEL_TORSO ) ) {
+	static const jkx::forceActionSP_t action[] = { jkx::forceActionSP_t::PushPull,	jkx::forceActionSP_t::PushPull,
+												   jkx::forceActionSP_t::Speed,		jkx::forceActionSP_t::Grip,
+												   jkx::forceActionSP_t::Lightning, jkx::forceActionSP_t::Throw };
+	static_assert( sizeof( action ) / sizeof( action[ 0 ] ) == FORCE_POWER_COUNT );
+	if ( rank <= 0 || jkx::ForceStartBlockedSP( *this, action[ power ] ) ) {
 		return false;
 	}
 	const forceMove_t &powerDef = forceMoves[ power ];
@@ -4659,7 +4664,7 @@ void jkxJedi::EndForceChannel( bool playRelease ) {
 	}
 	if ( !grip ) {
 		StopSound( SND_CHANNEL_POWERUP, false );
-		const int delay = spawnArgs.GetInt( "force_lightning_level" ) < 2 ? 3000 : 1000;
+		const int delay = jkx::LightningCooldownSP( spawnArgs.GetInt( "force_lightning_level" ) );
 		spawnArgs.SetInt( "lightningDebounce", gameLocal.time + delay );
 		spawnArgs.Delete( "holdLightning" );
 	}
@@ -4696,7 +4701,8 @@ void jkxJedi::UpdateForcePower( ) {
 		if ( AcademyBehavior( ) ) {
 			// NPCs cast freely, but Drain can deplete them and delay regeneration.
 			if ( now <= spawnArgs.GetInt( "force_regen_at" ) || jkx::UsingCampaignPower( *this ) ||
-				 spawnArgs.GetInt( "force_heal_remaining" ) ) {
+				 spawnArgs.GetInt( "force_heal_remaining" ) ||
+				 jkx::ForceUsingSaberAnimJK3( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) ) ) {
 				return;
 			}
 			const int maximum = jkx::ForceMaximumJK3( spawnArgs.GetInt( "forcePowerMax" ) );

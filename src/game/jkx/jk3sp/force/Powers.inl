@@ -2,12 +2,6 @@
 #include "Reserve.h"
 
 namespace jkx {
-// Academy WP_ForcePowerUsable checks the torso timer on activation.
-// Existing powers may still run out or be switched off during the hold.
-static bool ForcePoseLockedJK3( idActor &actor ) {
-	return TimedLockedChannelJK3( actor, ANIMCHANNEL_TORSO );
-}
-
 static void ForceSoundJK3( idEntity &actor, const char *name ) {
 	const idSoundShader *sound = declManager->FindSound( va( "sound/jk3/force_%s.wav", name ) );
 	if ( sound ) {
@@ -43,8 +37,11 @@ void ForcePowerStopJK3( idActor &actor, campaignPower_t power ) {
 // Raven WP_DebounceForceDeactivateTime shortens the lockout when another
 // toggle is running. Sample before publishing the new power's deadline.
 static void DebounceForceDeactivateTime( idActor &actor, int now ) {
-	const bool running = UsingCampaignPower( actor ) || actor.spawnArgs.GetInt( "force_speed_until" ) > now;
-	actor.spawnArgs.SetInt( "force_deactivate", now + ( running ? 500 : 1500 ) );
+	const int delay = ForceDeactivateDelayJK3(
+		actor.spawnArgs.GetInt( "force_speed_until" ) > now, ActiveRank( actor, campaignPower_t::Protect ) != 0,
+		ActiveRank( actor, campaignPower_t::Absorb ) != 0, ActiveRank( actor, campaignPower_t::Rage ) != 0,
+		ActiveRank( actor, campaignPower_t::Sight ) != 0 );
+	actor.spawnArgs.SetInt( "force_deactivate", now + delay );
 }
 
 static void StartTimedPowerJK3( idActor &actor, campaignPower_t power, int rank ) {
@@ -71,7 +68,9 @@ bool ForcePowerStartJK3( idActor &actor, campaignPower_t power ) {
 		}
 		return false;
 	}
-	if ( ForcePoseLockedJK3( actor ) || GetForcePower( args ) < def.cost ||
+	if ( ForceStartBlockedSP( actor,
+							  power == campaignPower_t::Rage ? forceActionSP_t::Rage : forceActionSP_t::Other ) ||
+		 !ForceAvailableSP( GetForcePower( args ), def.cost ) ||
 		 ( power == campaignPower_t::Rage &&
 		   ( args.GetInt( "force_rage_recovery" ) >= now || actor.health < ( player ? 25 : 10 ) ) ) ) {
 		return false;
