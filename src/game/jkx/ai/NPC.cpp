@@ -29,6 +29,8 @@
 #include "../sp/ClassDamage.h"
 #include "../sp/DeathDrops.h"
 #include "../sp/force/PullDisarm.h"
+#include "../sp/force/ThrowActor.h"
+#include "../sp/ai/ForceCounter.h"
 #include "../force/Powers.h"
 #include "../jk3sp/force/ThrowDefense.h"
 #include "../sp/script/ForceRanks.h"
@@ -932,28 +934,59 @@ void jkxNPC::Present( ) {
 #include "../sp/Knockback.inl"
 #include "../combat/Death.inl"
 
-bool jkxNPC::CanPullWeapon( idActor &caster, idActor &receiver, int rank ) {
+bool jkxNPC::CanThrowActorSP( idActor &caster, idActor &receiver, bool pull, int rank ) {
 	const bool player = receiver.IsType( idPlayer::Type );
-	if ( gameLocal.isMultiplayer || caster.GetGameTitle( ) == jkx::TITLE_UNSET ||
+	if ( &caster == &receiver || gameLocal.isMultiplayer || caster.GetGameTitle( ) == jkx::TITLE_UNSET ||
 		 receiver.GetGameTitle( ) == jkx::TITLE_UNSET || receiver.health <= 0 ||
 		 ( !player && !receiver.IsType( jkxNPC::Type ) ) || receiver.IsHidden( ) || receiver.IsBound( ) ||
 		 receiver.spawnArgs.GetBool( "force_immune" ) || receiver.spawnArgs.GetBool( "no_force" ) ) {
 		return false;
 	}
 	const bool academy = caster.GetGameTitle( ) == jkx::GAME_JK3;
-	// Key carriers take the knockdown branch before the weapon yank.
-	if ( !player &&
-		 ( *receiver.spawnArgs.GetString( "message" ) || *receiver.spawnArgs.GetString( "def_security_key" ) ||
-		   ( academy && receiver.fl.noknockback ) ) ) {
+	const bool mark1	= jkx::ForceClass( receiver, "mark1" );
+	const bool heavy	= jkx::ForceClass( receiver, "galakmech" ) || jkx::ForceClass( receiver, "galak_mech" ) ||
+						  jkx::ForceClass( receiver, "atst" );
+	const bool creature = jkx::ForceClass( receiver, "rancor" ) || jkx::ForceClass( receiver, "wampa" ) ||
+						  jkx::ForceClass( receiver, "sand_creature" );
+	if ( !jkx::ThrowClassAllowedSP( academy, pull, rank, mark1, heavy, creature ) ) {
 		return false;
 	}
-	const char *kind = receiver.spawnArgs.GetString( "npc_class", receiver.GetEntityDefName( ) );
-	if ( !idStr::Icmp( kind, "mark1" ) || !idStr::Icmp( kind, "galakmech" ) || !idStr::Icmp( kind, "galak_mech" ) ||
-		 !idStr::Icmp( kind, "atst" ) ||
-		 ( academy && ( !idStr::Icmp( kind, "rancor" ) || !idStr::Icmp( kind, "wampa" ) ||
-						!idStr::Icmp( kind, "sand_creature" ) ) ) ) {
+	if ( receiver.spawnArgs.GetBool( "emplaced" ) ||
+		 ( receiver.IsInVehicle( ) && receiver.GetVehicleController( ).GetVehicle( )->IsType( jkxEmplaced::Type ) ) ) {
 		return false;
 	}
+	// In combat the cone must not pick up a teammate by accident.
+	if ( !mark1 && receiver.team == caster.team ) {
+		idEntity *enemy = NULL;
+		if ( caster.IsType( idPlayer::Type ) ) {
+			enemy = PlayerOpponent( static_cast<idPlayer &>( caster ) );
+		} else if ( caster.IsType( jkxNPC::Type ) ) {
+			enemy = static_cast<jkxNPC &>( caster ).GetEnemy( );
+		}
+		if ( enemy && enemy != &receiver ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static jkx::throwResponseSP_t ThrowResponse( idActor &caster, idActor &receiver ) {
+	const idDict &args = receiver.spawnArgs;
+	const bool	  key  = *args.GetString( "message" ) || *args.GetString( "def_security_key" );
+	return receiver.IsType( idPlayer::Type )
+			   ? jkx::throwResponseSP_t::Shove
+			   : jkx::ThrowResponseSP( jkx::AcademyForce( caster ), args.GetInt( "jumpPhase" ) == 2, key,
+									   receiver.fl.noknockback );
+}
+
+bool jkxNPC::CanPullWeapon( idActor &caster, idActor &receiver, int rank ) {
+	if ( !CanThrowActorSP( caster, receiver, true, rank ) ||
+		 ThrowResponse( caster, receiver ) != jkx::throwResponseSP_t::Shove ) {
+		return false;
+	}
+	const bool	 academy		= jkx::AcademyForce( caster );
+	const bool	 player			= receiver.IsType( idPlayer::Type );
+	const char	*kind			= receiver.spawnArgs.GetString( "npc_class", receiver.GetEntityDefName( ) );
 	const bool	 protectedClass = !idStr::Icmp( kind, "rockettrooper" ) || !idStr::Icmp( kind, "vehicle" ) ||
 								  !idStr::Icmp( kind, "bobafett" ) || !idStr::Icmp( kind, "tusken" ) ||
 								  !idStr::Icmp( kind, "hazard_trooper" ) || !idStr::Icmp( kind, "assassin_droid" );
@@ -964,8 +997,107 @@ bool jkxNPC::CanPullWeapon( idActor &caster, idActor &receiver, int rank ) {
 							   !player && receiver.spawnArgs.GetBool( "no_flee" ), protectedClass );
 }
 
-// ForceThrow and G_Throw preserve the receiver's velocity and impose a minimum upward speed.
+// WP_ForceKnockdown has its own direction and strength rules, but uses the
+// same held channels and recovery owners as G_Knockdown.
+void jkxNPC::ThrowKnockdown( idActor &caster, idActor &receiver, bool pull, bool strong ) {
+	if ( receiver.IsType( jkxJedi::Type ) ) {
+		static_cast<jkxJedi &>( receiver ).ForceKnockdown( caster, pull, strong, false );
+		return;
+	}
+	idAnimator		  &rig	   = *receiver.GetAnimator( );
+	const bool		   academy = jkx::AcademyForce( receiver );
+	const idAnimBlend &legs	   = *rig.CurrentAnim( ANIMCHANNEL_LEGS );
+	if ( receiver.health <= 0 || ( academy && ( jkx::ForceClass( receiver, "rockettrooper" ) ||
+												jkx::LockedAnimationJK3( legs.AnimFullName( ) ) ) ) ) {
+		return;
+	}
+	idPlayer	   *player = receiver.IsType( idPlayer::Type ) ? static_cast<idPlayer *>( &receiver ) : NULL;
+	jkxWeaponSaber *saber  = player && player->weapon && player->weapon->IsType( jkxWeaponSaber::Type )
+								 ? static_cast<jkxWeaponSaber *>( player->weapon )
+								 : NULL;
+	const idVec3	direction =
+		( jkx::OutcastActorOrigin( caster ) - jkx::OutcastActorOrigin( receiver ) ) * ( pull ? 1.0f : -1.0f );
+	if ( player ) {
+		if ( player->IsInVehicle( ) || gameLocal.inCinematic ) {
+			return;
+		}
+		if ( saber && saber->HeldMoves( ).Paired( ) ) {
+			if ( !academy || !saber->HeldMoves( ).PairedWith( caster ) ) {
+				return;
+			}
+			saber->HeldMoves( ).UpdateSaberLock( *player, true );
+		}
+		jkxWeaponSaber::PlayerPainEvent( *player,
+										 int( player->health * 100.0f / Max( 1, player->inventory.maxHealth ) ) );
+	} else {
+		receiver.Pain( &caster, &caster, 0, direction, INVALID_JOINT );
+		if ( academy && receiver.IsType( jkxStormtrooper::Type ) &&
+			 static_cast<jkxStormtrooper &>( receiver ).BobaStopKnockdown( direction, true ) ) {
+			return;
+		}
+	}
+	jkx::KnockdownLedgeDive( receiver, direction );
+	if ( jkx::SpinFlipOrRollPose( legs.AnimFullName( ) ) || jk2::InKnockdown( legs, gameLocal.time ) ) {
+		return;
+	}
+	strong				  = strong || ( jkx::ForceClass( caster, "desann" ) && !jkx::ForceClass( receiver, "luke" ) );
+	const float targetYaw = player ? player->viewAngles.yaw : receiver.viewAxis[ 0 ].ToYaw( );
+	const float casterYaw = caster.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( caster ).viewAngles.yaw
+															: caster.viewAxis[ 0 ].ToYaw( );
+	const int	fall	  = jkx::CounterFallPoseSP( jk2::CrouchPose( legs.AnimFullName( ) ), pull,
+													idMath::Cos( DEG2RAD( targetYaw - casterYaw ) ), strong );
+	if ( player ) {
+		// A skilled player (or any player on easy) flinches at a weak shove.
+		const bool pain = !strong && ( player->spawnArgs.GetInt( pull ? "force_pull_level" : "force_push_level" ) > 1 ||
+									   g_skill.GetInteger( ) == 0 );
+		const int  anim = pain ? ( saber ? jkx::PickSaberPainAnim( rig )
+										 : jkx::RandomPainAnim( rig, 1, jkx::LastPainPose( player->GetGameTitle( ) ) ) )
+							   : rig.GetAnim( va( "BOTH_KNOCKDOWN%d", fall ) );
+		if ( !anim ) {
+			return;
+		}
+		if ( saber ) {
+			if ( !saber->PlayThrowReaction( rig.GetAnim( anim )->FullName( ) ) ) {
+				return;
+			}
+		} else {
+			if ( !player->StartSaberAttackPose( anim, 0, true ) ) {
+				return;
+			}
+			player->spawnArgs.SetInt( "parryFallPose", anim );
+		}
+		if ( !pain && academy ) {
+			player->spawnArgs.SetInt( "staffFallPose", anim );
+		}
+	} else if ( !static_cast<jkxNPC &>( receiver ).BeginFall( fall, true ) ) {
+		return;
+	}
+	if ( caster.IsType( jkxNPC::Type ) && static_cast<jkxNPC &>( caster ).GetEnemy( ) == &receiver ) {
+		static_cast<jkxNPC &>( caster ).PlayNumberedVoice( "snd_gloat", 1 + jk2::RandomInteger( gameLocal.random, 3 ) );
+		caster.spawnArgs.SetInt( "voice_next", gameLocal.time + 3000 );
+	}
+}
+
+// ForceThrow adds a minimum upward launch to G_Throw on eligible actors.
 void jkxNPC::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank ) {
+	const bool academy = jkx::AcademyForce( receiver );
+	if ( academy && receiver.IsType( jkxStormtrooper::Type ) && jkx::ForceClass( receiver, "hazard_trooper" ) ) {
+		static_cast<jkxStormtrooper &>( receiver ).ReceiveForceThrow( caster, pull, rank );
+		return;
+	}
+	const jkx::throwResponseSP_t response = ThrowResponse( caster, receiver );
+	if ( response == jkx::throwResponseSP_t::Effect ) {
+		receiver.spawnArgs.SetInt( "forcePushTime", gameLocal.time + 600 );
+		return;
+	}
+	if ( response == jkx::throwResponseSP_t::Knockdown ) {
+		ThrowKnockdown( caster, receiver, pull, false );
+		return;
+	}
+	if ( pull && caster.IsType( jkxJedi::Type ) && !jkx::InOnGroundAnim( receiver ) &&
+		 static_cast<jkxJedi &>( caster ).TakeSaberJK3( receiver, rank ) ) {
+		return;
+	}
 	idVec3		direction = jkx::OutcastActorOrigin( receiver ) - jkx::OutcastActorOrigin( caster );
 	if ( pull && CanPullWeapon( caster, receiver, rank ) ) {
 		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( receiver );
@@ -996,51 +1128,41 @@ void jkxNPC::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, 
 	const int	absorb = receiver.IsType( idPlayer::Type ) || receiver.IsType( jkxJedi::Type )
 							 ? jkx::ActiveRank( receiver, jkx::campaignPower_t::Absorb )
 							 : 0;
+	// Academy treats assassin droids as having absorbed the entire attack.
+	const bool	assassin = academy && jkx::ForceClass( receiver, "assassin_droid" );
 	const float strength =
-		jkx::AbsorbedThrowStrengthJK3( jk2::JediThrowStrength( pull, rank, distance ), rank, absorb );
+		jkx::AbsorbedThrowStrengthJK3( jk2::JediThrowStrength( pull, rank, distance ), rank, assassin ? rank : absorb );
 	if ( pull ) {
 		direction = -direction;
 	}
-	const float mass	= receiver.spawnArgs.GetFloat( "physicsBounce" );
-	const float scale	= g_knockback.GetFloat( ) * strength / ( mass > 0.0f ? mass : 200.0f );
-	idVec3		impulse = direction * scale;
+	idPhysics  &physics	 = *receiver.GetPhysics( );
+	const bool	grounded = physics.HasGroundContacts( );
+	const float scale =
+		jkx::ThrowSpeedSP( g_knockback.GetFloat( ), strength, receiver.spawnArgs.GetFloat( "physicsBounce" ) );
+	idVec3 impulse = direction * scale;
 	if ( g_gravity.GetFloat( ) > 0.0f ) {
 		impulse.x *= 0.8f;
 		impulse.y *= 0.8f;
-		impulse.z *= 1.5f;
+		impulse.z *= jkx::ThrowVerticalScaleSP( academy, grounded, true );
 	}
-	const idVec3 previous = receiver.GetPhysics( )->GetLinearVelocity( );
+	const idVec3 previous = physics.GetLinearVelocity( );
 	idVec3		 velocity = previous + impulse;
-	velocity.z			  = Max( velocity.z, strength );
-	receiver.GetPhysics( )->SetLinearVelocity( velocity );
-	receiver.spawnArgs.SetInt( "forcePushTime", gameLocal.time + 600 );
-	const int hold = idMath::ClampInt( 50, 200, int( strength * 2 ) );
-	if ( receiver.IsType( idPlayer::Type ) ) {
-		idPlayer &player = static_cast<idPlayer &>( receiver );
-		static_cast<idPhysics_Player *>( player.GetPlayerPhysics( ) )->SetKnockBack( hold );
-		const idAnimBlend &legs	   = *player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
-		const char		  *legPose = legs.AnimFullName( );
-		if ( player.health > 0 && player.weapon && player.weapon->IsType( jkxWeaponSaber::Type ) &&
-			 !jkx::SpinFlipOrRollPose( legPose ) && !jk2::InKnockdown( legs, gameLocal.time ) ) {
-			const bool	strong = ( !pull && strength > 150.0f ) || !idStr::Icmp( caster.GetEntityDefName( ), "desann" );
-			const char *clip;
-			if ( !strong && ( player.spawnArgs.GetInt( pull ? "force_pull_level" : "force_push_level" ) > 1 ||
-							  g_skill.GetInteger( ) == 0 ) ) {
-				clip = jk2::RandomInteger( gameLocal.random, 2 ) ? "BOTH_PAIN3" : "BOTH_PAIN2";
-			} else if ( jk2::CrouchPose( legPose ) ) {
-				clip = "BOTH_KNOCKDOWN4";
-			} else {
-				const idVec3 facing		  = idAngles( 0, player.viewAngles.yaw, 0 ).ToForward( );
-				const idVec3 casterFacing = idAngles( 0, caster.viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( );
-				const bool	 faceDown	  = ( casterFacing * facing > 0.2f ) != pull;
-				clip = faceDown ? "BOTH_KNOCKDOWN3" : strong ? "BOTH_KNOCKDOWN2" : "BOTH_KNOCKDOWN1";
-			}
-			static_cast<jkxWeaponSaber *>( player.weapon )->PlayThrowReaction( clip );
-		}
+	if ( jkx::ThrowLiftSP( academy, grounded ) ) {
+		velocity.z = Max( velocity.z, strength );
+	}
+	physics.SetLinearVelocity( velocity );
+	receiver.spawnArgs.SetInt( "forcePuller", gameLocal.GetSpawnId( &caster ) );
+	const int  hold	  = jkx::ThrowHoldSP( strength );
+	const bool player = receiver.IsType( idPlayer::Type );
+	if ( player ) {
+		static_cast<idPhysics_Player *>( static_cast<idPlayer &>( receiver ).GetPlayerPhysics( ) )
+			->SetKnockBack( hold );
 	} else if ( receiver.spawnArgs.GetInt( "dodgeMoveUntil" ) <= gameLocal.time ) {
 		receiver.spawnArgs.SetInt( "dodgeMoveUntil", gameLocal.time + hold );
 	}
-	jkx::KnockdownLedgeDive( receiver, direction );
+	const int defense = receiver.spawnArgs.GetInt( pull ? "force_pull_level" : "force_push_level" );
+	ThrowKnockdown( caster, receiver, pull, jkx::StrongThrowSP( player, pull, rank, defense, strength ) );
+	receiver.spawnArgs.SetInt( "forcePushTime", gameLocal.time + 600 );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_THROW_VELOCITY t=%d actor=%s pull=%d rank=%d distance=%.3f strength=%.3f before=%s "
 						  "impulse=%s after=%s\n",
@@ -1048,22 +1170,6 @@ void jkxNPC::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, 
 						  previous.ToString( 3 ), impulse.ToString( 3 ),
 						  receiver.GetPhysics( )->GetLinearVelocity( ).ToString( 3 ) );
 	}
-}
-
-// WP_ForceThrowable still filters friendly fire and heavy actors on forced casts.
-// Only the normal resistance decision is bypassed by the script request.
-static bool CanPullActorJK3( jkxNPC &caster, idActor &target ) {
-	if ( &target == &caster || target.health <= 0 || target.IsHidden( ) || target.IsBound( ) ||
-		 target.spawnArgs.GetBool( "force_immune" ) || target.spawnArgs.GetBool( "no_force" ) ) {
-		return false;
-	}
-	if ( target.team == caster.team && caster.GetEnemy( ) && caster.GetEnemy( ) != &target ) {
-		return false;
-	}
-	const char *npcClass = target.spawnArgs.GetString( "npc_class", target.GetEntityDefName( ) );
-	return idStr::Icmp( npcClass, "mark1" ) && idStr::Icmp( npcClass, "galakmech" ) &&
-		   idStr::Icmp( npcClass, "atst" ) && idStr::Icmp( npcClass, "rancor" ) && idStr::Icmp( npcClass, "wampa" ) &&
-		   idStr::Icmp( npcClass, "sand_creature" );
 }
 
 void jkxNPC::PullActorsJK3( int rank ) {
@@ -1080,7 +1186,7 @@ void jkxNPC::PullActorsJK3( int rank ) {
 	}
 	if ( rank < 3 ) {
 		if ( forwardEnt && forwardEnt->IsType( idActor::Type ) &&
-			 CanPullActorJK3( *this, *static_cast<idActor *>( forwardEnt ) ) ) {
+			 CanThrowActorSP( *this, *static_cast<idActor *>( forwardEnt ), true, rank ) ) {
 			ApplyThrowVelocity( *this, *static_cast<idActor *>( forwardEnt ), true, rank );
 		}
 		return;
@@ -1094,7 +1200,7 @@ void jkxNPC::PullActorsJK3( int rank ) {
 			continue;
 		}
 		idActor &target = *static_cast<idActor *>( targets[ i ] );
-		if ( !CanPullActorJK3( *this, target ) ) {
+		if ( !CanThrowActorSP( *this, target, true, rank ) ) {
 			continue;
 		}
 		const idVec3 center = target.GetPhysics( )->GetAbsBounds( ).GetCenter( );

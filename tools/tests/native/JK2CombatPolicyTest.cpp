@@ -1,5 +1,6 @@
 #include "src/game/jkx/movement/Stride.h"
 #include "src/game/jkx/sp/force/ForceTarget.h"
+#include "src/game/jkx/jk3sp/ai/Disarm.h"
 #include "src/game/jkx/mp/ShaderRemap.h"
 #include "src/game/jkx/entity/WeatherPolicy.h"
 #include "CloudTest.inl"
@@ -4696,6 +4697,15 @@ static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 90, true, 90, 0 ) );
 #include "ForceTargetMPTest.inl"
 #include "ForceCounterSPTest.inl"
 #include "ThrowDefenseTest.inl"
+#include "ThrowActorTest.inl"
+static_assert( !jkx::KylePullReadyJK3( true, true, 1, 2999, 3000 ) );
+static_assert( jkx::KylePullReadyJK3( true, true, 1, 3000, 3000 ) );
+static_assert( !jkx::KylePullReadyJK3( false, true, 1, 3000, 3000 ) );
+static_assert( !jkx::KylePullReadyJK3( true, true, 0, 3000, 3000 ) );
+static_assert( !jkx::KylePullReadyJK3( true, false, 1, 3000, 3000 ) );
+static_assert( !jkx::TakeSaberAllowedJK3( 2, true, true ) );
+static_assert( !jkx::TakeSaberAllowedJK3( 3, true, false ) );
+static_assert( jkx::TakeSaberAllowedJK3( 3, true, true ) );
 #include "ForceInputTest.inl"
 
 namespace {

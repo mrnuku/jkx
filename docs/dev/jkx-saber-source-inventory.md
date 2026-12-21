@@ -4814,3 +4814,7 @@ Raven d71d53e Pickup_Saber has no separate first-hilt override. The policy fixtu
 ### A4 direct-fire integration
 
 MP disruptor interception reuses missile parry selection at defense rank three and stops the shot. Compare it with a reflectable bolt at the same guard angle. See [A4 weapon evidence](jkx-weapon-source-inventory.md#a4-direct-fire-and-penetration). Live verification remains scheduled for A9.
+
+### F3 forced saber loss
+
+[Campaign throws](jkx-force-source-inventory.md#f3-actor-throws) request a real loose hilt before applying recovery. Academy allows the living disarm path and retains launch restrictions. The staged Jaden definitions expose BOTH_LOSE_SABER across all six families. This establishes clip availability only. Playback and return are pending F9.

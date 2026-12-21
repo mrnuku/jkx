@@ -1,4 +1,5 @@
 #include "Impact.h"
+#include "../sp/force/ThrowActor.h"
 
 namespace jkx {
 // G_Throw, without the minimum upward launch added by ForceThrow.
@@ -12,18 +13,16 @@ static void ThrowOnImpact( idActor &target, const idVec3 &direction, float force
 		}
 	}
 	const float mass	= target.spawnArgs.GetFloat( "physicsBounce" );
-	const float speed	= g_knockback.GetFloat( ) * force / ( mass > 0.0f ? mass : 200.0f );
+	const float speed	= ThrowSpeedSP( g_knockback.GetFloat( ), force, mass );
 	idPhysics  *body	= target.GetPhysics( );
 	idVec3		impulse = direction * speed;
 	if ( g_gravity.GetFloat( ) > 0 ) {
 		impulse *= 0.8f;
-		if ( !academy || body->HasGroundContacts( ) ) {
-			impulse.z = direction.z * speed * 1.5f;
-		}
+		impulse.z = direction.z * speed * ThrowVerticalScaleSP( academy, body->HasGroundContacts( ), true );
 	}
 	body->SetLinearVelocity( body->GetLinearVelocity( ) + impulse );
 	if ( target.spawnArgs.GetInt( "dodgeMoveUntil" ) <= gameLocal.time ) {
-		target.spawnArgs.SetInt( "dodgeMoveUntil", gameLocal.time + idMath::ClampInt( 50, 200, int( force * 2.0f ) ) );
+		target.spawnArgs.SetInt( "dodgeMoveUntil", gameLocal.time + ThrowHoldSP( force ) );
 	}
 }
 
@@ -83,7 +82,12 @@ static bool ClientImpact( idPlayer &player, const trace_t &trace, const idVec3 &
 		const bool	 water =
 			( gameLocal.Contents( &player, top, NULL, mat3_identity, MASK_WATER, other ) & MASK_WATER ) != 0;
 		force = ImpactForce( variant, magnitude, dir1 * dir2, water );
-		if ( force >= 1.0f ) {
+		// A recently pulled actor must not slam its caster on the return trip.
+		const bool puller =
+			!gameLocal.isMultiplayer &&
+			IgnorePullerImpactSP( gameLocal.time, player.spawnArgs.GetInt( "forcePushTime" ),
+								  player.spawnArgs.GetInt( "forcePuller" ), gameLocal.GetSpawnId( other ) );
+		if ( force >= 1.0f && !puller ) {
 			if ( other->IsType( idActor::Type ) && other->GetGameTitle( ) != TITLE_UNSET ) {
 				// Both campaigns call pain, not G_Damage, when a player runs into an NPC.
 				if ( other->fl.takedamage ) {

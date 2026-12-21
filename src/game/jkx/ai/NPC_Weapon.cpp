@@ -304,25 +304,37 @@ void jkxNPC::StaffKnockdown( idActor &victim, const idVec3 &direction, bool forc
 			return;
 		}
 	} else if ( victim.IsType( jkxNPC::Type ) ) {
-		jkxNPC &npc = static_cast<jkxNPC &>( victim );
-		if ( npc.aifl.scripted || npc.CinematicOwnsBehavior( ) ) {
+		if ( !static_cast<jkxNPC &>( victim ).BeginFall( fall, false ) ) {
 			return;
 		}
-		npc.StopMove( MOVE_STATUS_DONE );
-		npc.SetAnimState( ANIMCHANNEL_TORSO, "StaffFall", 0 );
-		npc.SetAnimState( ANIMCHANNEL_LEGS, "StaffFall", 0 );
-		rig.PlayAnim( ANIMCHANNEL_TORSO, anim, gameLocal.time, 0 );
-		rig.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 0 );
-		npc.spawnArgs.SetInt( "staffFall", fall );
-		const int adjustment = academy ? jk2::RandomInteger( gameLocal.random, 401 ) - 200
-									   : jk2::RandomInteger( gameLocal.random, 1301 ) - 300;
-		npc.spawnArgs.SetInt( "staffRiseTime", legs.GetEndTime( ) + adjustment );
 	} else {
 		return;
 	}
 	if ( g_debugWeapon.GetBool( ) ) {
 		gameLocal.Printf( "STAFF_FALL actor=%s fall=%d t=%d\n", victim.GetName( ), fall, gameLocal.time );
 	}
+}
+
+bool jkxNPC::BeginFall( int fall, bool thrown ) {
+	const int anim = animator.GetAnim( va( "BOTH_KNOCKDOWN%d", fall ) );
+	if ( !anim || !animator.GetAnim( va( "BOTH_GETUP%d", fall ) ) || aifl.scripted || CinematicOwnsBehavior( ) ) {
+		return false;
+	}
+	StopMove( MOVE_STATUS_DONE );
+	SetAnimState( ANIMCHANNEL_TORSO, "StaffFall", 0 );
+	SetAnimState( ANIMCHANNEL_LEGS, "StaffFall", 0 );
+	animator.PlayAnim( ANIMCHANNEL_TORSO, anim, gameLocal.time, 0 );
+	animator.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 0 );
+	spawnArgs.SetInt( "staffFall", fall );
+	// WP_ForceKnockdown lets Boba recover early and uses a wider range
+	// than Academy's ordinary G_Knockdown for the other NPCs.
+	const bool academy	  = AcademyBehavior( );
+	const bool boba		  = academy && thrown && jkx::ForceClass( *this, "bobafett" );
+	const int  low		  = boba ? -500 : academy && !thrown ? -200 : -300;
+	const int  high		  = boba ? 0 : !academy ? 1000 : thrown ? 300 : 200;
+	const int  adjustment = jk2::RandomInteger( gameLocal.random, high - low + 1 ) + low;
+	spawnArgs.SetInt( "staffRiseTime", animator.CurrentAnim( ANIMCHANNEL_LEGS )->GetEndTime( ) + adjustment );
+	return true;
 }
 
 bool jkxNPC::UpdateStaffFall( ) {

@@ -273,27 +273,7 @@ bool jkxStormtrooper::BobaReceiver( ) const {
 
 // G_Throw precedes WP_ForceKnockdown. Avoiding the fall doesn't undo the shove.
 void jkxStormtrooper::ReceiveBobaThrow( idActor &caster, bool pull, int rank ) {
-	idVec3		dir		 = physicsObj.GetOrigin( ) - caster.GetPhysics( )->GetOrigin( );
-	const float distance = dir.Normalize( );
-	if ( pull ) {
-		dir = -dir;
-	}
-	const float strength = jk2::JediThrowStrength( pull, rank, distance );
-	const float mass	 = spawnArgs.GetFloat( "physicsBounce" );
-	const float speed	 = g_knockback.GetFloat( ) * strength / ( mass > 0 ? mass : 200 );
-	idVec3		impulse	 = dir * speed;
-	if ( g_gravity.GetFloat( ) > 0 ) {
-		impulse *= 0.8f;
-		if ( physicsObj.OnGround( ) ) {
-			impulse.z = dir.z * speed * 1.5f;
-		}
-	}
-	if ( physicsObj.OnGround( ) ) {
-		impulse.z = Max( impulse.z, strength - physicsObj.GetLinearVelocity( ).z );
-	}
-	physicsObj.ApplyImpulse( 0, physicsObj.GetOrigin( ), impulse * physicsObj.GetMass( ) );
-	spawnArgs.SetInt( "forcePushTime", gameLocal.time + 600 );
-	StaffKnockdown( *this, dir, true );
+	ApplyThrowVelocity( caster, *this, pull, rank );
 }
 
 bool jkxStormtrooper::BobaStopKnockdown( const idVec3 &direction, bool force ) {
