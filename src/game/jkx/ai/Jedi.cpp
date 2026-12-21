@@ -4296,11 +4296,7 @@ static bool CanInterruptResistJK3( const idAnimBlend &torso, const jkxSaberMoveC
 }
 }
 
-static bool ForcedKylePull( const idActor &caster, bool pull ) {
-	return pull && jkx::AcademyForce( caster ) && jkx::ForceClass( caster, "kyle" ) &&
-		   ( caster.spawnArgs.GetInt( "spawnflags" ) & 1 ) &&
-		   caster.spawnArgs.GetInt( "kyleTakesSaber" ) <= gameLocal.time;
-}
+#include "../jk3sp/ai/Disarm.inl"
 
 // ForceThrow gives the human defender a counter before testing the ordinary shove.
 bool jkxJedi::PlayerResistsThrow( idPlayer &player, bool pull, int rank ) {
@@ -4469,13 +4465,16 @@ bool jkxJedi::ResistJediThrow( idActor &caster, bool pull, int rank ) {
 	return PlayThrowResistance( caster, pull, false );
 }
 
-void jkxJedi::ForceKnockdown( idActor &caster, bool pull, bool strong ) {
+void jkxJedi::ForceKnockdown( idActor &caster, bool pull, bool strong, bool breakLock ) {
 	const bool academy = AcademyBehavior( );
 	if ( health <= 0 ||
 		 ( academy && jkx::LockedAnimationJK3( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ) ) {
 		return;
 	}
 	if ( saberMoves.Paired( ) ) {
+		if ( !breakLock && ( !academy || !saberMoves.PairedWith( caster ) ) ) {
+			return;
+		}
 		saberMoves.UpdateSaberLock( *this, true );
 	}
 	const idVec3 direction =
@@ -4718,6 +4717,9 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 				{ source, direction, float( jk2::ThrowRadius( rank ) ), 1.1f, now, -1, pull ? WIND_PULL : WIND_PUSH } );
 		}
 		ReactToProtectedThrowTargets( *this, pull, jk2::ThrowRadius( rank ) );
+		if ( !CanThrowActorSP( *this, target, pull, rank ) ) {
+			return true;
+		}
 		// Jedi and player counters need the original attack rank even when
 		// Absorb reduces the rear impulse to a fraction of its usual strength.
 		if ( !target.IsType( jkxJedi::Type ) && !target.IsType( idPlayer::Type ) ) {
@@ -4727,28 +4729,14 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 			return true;
 		}
 
-		const idVec3 origin	   = GetPhysics( )->GetOrigin( );
 		if ( target.IsType( jkxJedi::Type ) ) {
-			if ( !target.spawnArgs.GetBool( "force_immune" ) ) {
-				static_cast<jkxJedi &>( target ).ReceiveForceThrow( *this, pull, rank );
-			}
-		} else if ( target.IsType( idPlayer::Type ) && !target.spawnArgs.GetBool( "force_immune" ) ) {
+			static_cast<jkxJedi &>( target ).ReceiveForceThrow( *this, pull, rank );
+		} else if ( target.IsType( idPlayer::Type ) ) {
 			if ( !PlayerResistsThrow( static_cast<idPlayer &>( target ), pull, rank ) ) {
 				ApplyThrowVelocity( *this, target, pull, rank );
 			}
-		} else if ( pull && CanPullWeapon( *this, target, rank ) ) {
-			ApplyThrowVelocity( *this, target, true, rank );
-		} else if ( !target.spawnArgs.GetBool( "force_immune" ) ) {
-			idPhysics *physics	  = target.GetPhysics( );
-			idVec3	   direction  = physics->GetOrigin( ) - origin;
-			direction.z			  = 0.0f;
-			const float	 distance = direction.Normalize( );
-			const float	 speed	  = pull ? Min( distance * 2.0f, 160.0f + 60.0f * rank ) : 210.0f + 65.0f * rank;
-			const idVec3 velocity = direction * ( pull ? -speed : speed ) + idVec3( 0, 0, pull ? 96.0f : 125.0f );
-			// Native damage impulses from one actor to another are filtered out.
-			// Force knockback supplies launch velocity to the ordinary collision solver.
-			physics->SetLinearVelocity( velocity );
-			target.spawnArgs.SetInt( "forcePushTime", now + 600 );
+		} else {
+			ApplyThrowVelocity( *this, target, pull, rank );
 		}
 	} else if ( power == FORCE_SPEED ) {
 		spawnArgs.SetInt( "force_speed_until", now + idMath::FtoiFast( 10000 * jkx::ForceSpeedScale( rank ) ) );
@@ -5084,7 +5072,7 @@ bool jkxJedi::LoseHeldSaber( const idVec3 &velocity, const char *reason, bool dy
 	if ( SaberInFlight( ) || hilt.GetEntity( ) == NULL || ( health <= 0 && !dying ) ) {
 		return false;
 	}
-	const bool academyDrop = dying && AcademyBehavior( );
+	const bool academyDrop = AcademyBehavior( );
 	if ( !academyDrop ) {
 		spawnArgs.SetInt( "force_saber_throw_level", 1 );
 	}

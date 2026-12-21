@@ -67,6 +67,8 @@ public:
 	bool ResistLightning( );
 	static void ReactToProtectedThrowTargets( idActor &caster, bool pull, float range );
 	bool ReceiveForceThrow( idActor &caster, bool pull, int rank );
+	bool TakeSaberJK3( idActor &receiver, int rank );
+	void ForceKnockdown( idActor &caster, bool pull, bool strong, bool breakLock = true );
 	bool RepelGrip( idActor &caster, int gripRank );
 	bool BreakGrip( idActor &caster );
 	bool RepelDrain( idActor &caster, int rank );
@@ -179,7 +181,6 @@ private:
 	bool HoldingStrongGrip( ) const;
 	bool PlayerResistsThrow( idPlayer &player, bool pull, int rank );
 	bool ResistJediThrow( idActor &caster, bool pull, int rank );
-	void ForceKnockdown( idActor &caster, bool pull, bool strong );
 	void HoldForceThrow( bool pull, bool torsoOnly );
 	bool StartForcePower( forcePower_t power, idActor &target, int rank );
 	void UpdateForcePower( );

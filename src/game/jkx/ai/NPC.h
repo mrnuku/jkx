@@ -63,6 +63,7 @@ public:
 	bool ApplySaberShoveDelta( idVec3 &delta, float speedScale );
 	void UpdateGait( idVec3 &delta );
 	bool PickupTargetItem( idItem &item, int flags );
+	static bool CanThrowActorSP( idActor &caster, idActor &receiver, bool pull, int rank );
 	static bool CanPullWeapon( idActor &caster, idActor &receiver, int rank );
 	void ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank );
 	int GaitBlendTime( int channel, const idAnim *next, int requested );
@@ -207,6 +208,8 @@ protected:
 	bool EnsureWeaponAttachment( const char *attackName );
 
 private:
+	static void ThrowKnockdown( idActor &caster, idActor &receiver, bool pull, bool strong );
+	bool BeginFall( int fall, bool thrown );
 	jkxWeaponPresentation weaponPresentation;
 	void Event_Attack( const char *attackName, const char *jointName );
 	void CancelScriptedShots( );

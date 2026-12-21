@@ -1030,3 +1030,9 @@ ForceGrip first tries a visible enemy, then traces from the hand. Both the playe
 ThrowDefenseTest, ForceCounterSPTest and ForceTargetSPTest cover eligibility boundaries. At F9 test a protected actor behind another, a moving victim behind cover, rank-three absorption from front and rear, interruption during Drain, and restore with the same hold owner. Confirm the reaction and energy credit each occur once.
 
 F2 Release compiled. The BSP, saber sweep, combat policy and Raven text executables passed, including the campaign and arena boundary assertions. Fresh diagnostics reported no errors. These checks do not qualify live acquisition, motion, saves or network replay.
+
+### F3 actor throws
+
+Raven 85f5846 and d71d53e, game/wp_saber.cpp (ForceThrow, WP_ForceKnockdown, G_Throw) and game/g_active.cpp (DoImpact), checked against OpenJK. Both campaigns filter the receiver before the counter and disarm attempt. Native actor physics receives the resulting impulse once. Academy limits airborne lift, protects key carriers and checks the lock opponent before interrupting a duel. Boba uses the same receiver path.
+
+Boss Kyle bypasses normal resistance when his disarm is ready. A successful rank-three pull sends the hilt toward Kyle, extends the victim pose by 500 ms, reserves Kyle for two seconds and resets the 60–180 second cooldown. Failure to launch falls through to the shove. See ThrowActorTest.inl for eligibility and impulse boundaries. Mounted ejection, the scripted pull-attack producer and non-player impact handling require separate coverage. Live disarm and recovery checks remain queued for F9.

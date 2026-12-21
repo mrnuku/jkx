@@ -350,6 +350,9 @@ static bool UpdateParryFall( idPlayer &player ) {
 	} else if ( staff ) {
 		deadline += player.usercmd.upmove > 0 ? -jkx::StaffGetUpLead( levitation ) : 4000;
 	}
+	if ( variant == jkx::gameVariant_t::JK3SP && !idStr::Icmp( name, "BOTH_LOSE_SABER" ) ) {
+		deadline += 500;
+	}
 	if ( interrupted || gameLocal.time >= deadline ) {
 		player.spawnArgs.Delete( "staffFallPose" );
 		if ( !interrupted && fall ) {
@@ -1309,7 +1312,8 @@ bool jkxWeaponSaber::LoseHeldSaber( const idVec3 &velocity, bool dying ) {
 	idVec3 hand;
 	// Academy WP_SaberLaunch's non-attack launch keeps the actual rank
 	// and checks clearance without requiring or spending Force.
-	const bool academyDrop = dying && jkx::AcademySaber( owner );
+	const bool academyDrop =
+		jkx::GameVariant( owner->GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP;
 	if ( !academyDrop ) {
 		owner->spawnArgs.SetInt( "saber_throw", 1 );
 	}
