@@ -8,6 +8,7 @@
 #pragma hdrstop
 
 #include "Instance.h"
+#include "jkx/mp/Player.h"
 
 rvInstance::rvInstance( int id, bool deferPopulate ) {
 	instanceID = id;
@@ -77,6 +78,7 @@ void rvInstance::Populate( int serverChecksum ) {
 				idPlayer* player = (idPlayer*)gameLocal.entities[ i ];
 				if( player && player->GetInstance() == instanceID ) {
 					networkSystem->ServerSendReliableMessage( player->entityNumber, mapEntityMsg );
+					jkxMultiplayerPlayer::SendInstanceLimbsJK2MP( *player );
 				}
 			}
 		}
@@ -178,6 +180,7 @@ void rvInstance::JoinInstance( idPlayer* player ) {
 		networkSystem->ServerSendReliableMessage( player->entityNumber, mapEntityMsg );
 	}
 	SendShaderState( player->entityNumber );
+	jkxMultiplayerPlayer::SendInstanceLimbsJK2MP( *player );
 }
 
 void rvInstance::PrintMapNumbers( void ) {
