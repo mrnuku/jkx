@@ -3469,6 +3469,14 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 			cmd.upmove		= 0;
 			return;
 		}
+		if ( academy && moves.Current( ) == jkx::LS_ROLL_STAB ) {
+			special = moves.StartTime( ) <= gameLocal.time && gameLocal.time < moves.EndTime( );
+			if ( special ) {
+				cmd.forwardmove = 0;
+				cmd.rightmove	= 0;
+				cmd.upmove		= 0;
+			}
+		}
 		if ( academy && moves.Current( ) == jkx::LS_JUMPATTACK_DUAL ) {
 			const int elapsed	= gameLocal.time - moves.StartTime( );
 			const int remaining = moves.EndTime( ) - gameLocal.time;
@@ -4575,6 +4583,13 @@ void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed )
 	crouchSpeed = movement.speed * 0.5f;
 }
 
+bool jkxMultiplayerPlayer::MustKeepSaberJK2MP( ) const {
+	const rollGait_t &gait = rollGaits[ gameLocal.framenum % 256 ];
+	return GetGameTitle( ) == jkx::GAME_JK2 &&
+		   jkx::KeepSaberJK2MP( predicted.jumpMove,
+								gait.frame == gameLocal.framenum && gait.life == predicted.life && gait.rolling );
+}
+
 bool jkxMultiplayerPlayer::UpdateRoll( jkx::speedMP_t &movement ) {
 	const jkx::jumpMove_t move = predicted.jumpMove;
 	if ( !jkx::InRollMP( move ) ) {
@@ -4593,6 +4608,28 @@ bool jkxMultiplayerPlayer::UpdateRoll( jkx::speedMP_t &movement ) {
 		spawnArgs.Delete( "roll_until" );
 		jumpPose = jkx::jumpPoseMP_t( );
 		return false;
+	}
+	if ( movement.academy && !getup && move == jkx::jumpMove_t::RollForward && remaining <= 250 &&
+		 ( usercmd.buttons & BUTTON_ATTACK ) && weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
+		 !predicted.flight.rank && !predicted.rejected.attack && !WeaponHandActive( ) && !spectating &&
+		 !FallingToDeath( ) ) {
+		jkxWeaponSaber				 &saber = *static_cast<jkxWeaponSaber *>( weapon );
+		const jkxSaberMoveController &moves = saber.HeldMoves( );
+		// As for the dual jump, replay the debit from the accepted pose.
+		// Never restart the weapon thread or repeat ignition on command replay.
+		const bool replay  = gameLocal.isClient && IsLocalClient( ) && !gameLocal.isNewFrame;
+		const bool started = replay ? moves.Current( ) == jkx::LS_ROLL_STAB && moves.StartTime( ) == gameLocal.time
+									: saber.TryRollStab( true, remaining, predicted.forcePower );
+		if ( started ) {
+			if ( replay ) {
+				predicted.forcePower = Max( 0, predicted.forcePower - jkx::saberAltAttackPowerFB );
+			}
+			predicted.jumpMove = jkx::jumpMove_t::None;
+			spawnArgs.Delete( "roll_until" );
+			jumpPose = jkx::jumpPoseMP_t( );
+			usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+			return false;
+		}
 	}
 	const int deadline = gameLocal.time + remaining;
 	if ( deadline != spawnArgs.GetInt( "roll_until" ) ) {

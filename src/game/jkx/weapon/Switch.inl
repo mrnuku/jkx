@@ -46,6 +46,10 @@ bool idPlayer::UpdateWeaponSwitch( ) {
 		 ( gameLocal.isMultiplayer && !IsType( jkxMultiplayerPlayer::Type ) ) ) {
 		return false;
 	}
+	if ( gameLocal.isMultiplayer && currentWeapon == 2 && ( inventory.weapons & ( 1 << 2 ) ) &&
+		 static_cast<jkxMultiplayerPlayer *>( this )->MustKeepSaberJK2MP( ) ) {
+		idealWeapon = currentWeapon;
+	}
 	if ( !WeaponDropping( ) && !WeaponRaising( ) && currentWeapon == idealWeapon ) {
 		return false;
 	}

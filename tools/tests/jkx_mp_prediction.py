@@ -3071,6 +3071,9 @@ def run(args):
                     commands.extend(["set in_movementProbe _forward", "waitMsec 260",
                                      "set in_movementProbe _forward,_moveDown", "waitMsec 160",
                                      'set in_movementProbe ""', "waitMsec 1800"])
+                    if args.roll_stab:
+                        commands[-1:] = ["waitMsec 670", "set in_presentationViewProbeAttack 1", "waitMsec 120",
+                                         "set in_presentationViewProbeAttack 0", "waitMsec 1600"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.use_repeat:
                 # A miss still consumes the strict 100 ms server deadline.
@@ -4333,7 +4336,22 @@ def run(args):
                                     or legs.upper() != "BOTH_ROLL_F" or torso.upper() != "BOTH_ROLL_F"
                                     for now, origin, legs, torso in poses):
                     raise RuntimeError(f"Incorrect roll playback on {trace}: {poses[:3]}")
-                if trace in (log, path) and int(poses[-1][0]) < start + duration - 64:
+                if args.roll_stab and trace in (log, path):
+                    moves = set(re.findall(rf"JKX_CUT slot={slot} frame=\d+ move=\d+ start=(\d+) end=(\d+) "
+                                           r".*?clip=BOTH_ROLL_STAB\b", data))
+                    if len(moves) != 1:
+                        raise RuntimeError(f"Roll stab on {trace}: {moves}")
+                    stab_time, end = map(int, next(iter(moves)))
+                    remaining = start + duration - stab_time
+                    energy = re.findall(rf"JKX_MOVE client={slot} .*?frame={stab_time // 16} .*?energy=(\d+)", data)
+                    if not (1 <= remaining <= 250 and end > stab_time > int(poses[-1][0])) or set(energy) != {"75"}:
+                        raise RuntimeError(f"Roll stab on {trace}: {moves}, {remaining} ms remaining, energy {energy}")
+                    if trace == log:
+                        expected_move = moves
+                    elif moves != expected_move:
+                        raise RuntimeError(f"Predicted roll stab {moves} differs from server {expected_move}")
+                    print("Roll stab", moves, "remaining", remaining, "energy", energy)
+                elif trace in (log, path) and int(poses[-1][0]) < start + duration - 64:
                     raise RuntimeError(f"Roll did not survive input release on {trace}: {poses[-1]}")
             return
         if args.use_repeat:
@@ -5278,6 +5296,7 @@ if __name__ == "__main__":
     parser.add_argument("--speed-jump", action="store_true", help="Cast Speed before the acrobatics fixture")
     scenario.add_argument("--acrobatics", choices=("back", "front", "left", "right", "runleft", "runright",
                                                   "reboundleft", "reboundright"))
+    scenario.add_argument("--roll-stab", action="store_true", help="Attack during the final 250 ms of an Academy forward roll")
     scenario.add_argument("--roll", action="store_true", help="Check predicted running roll and remote playback in Pit")
     scenario.add_argument("--use-repeat", action="store_true", help="Check repeated use and release on a Pit server")
     parser.add_argument("--use-brush", action="store_true", help="Aim --use-repeat at a repeatable solid panel")
@@ -5439,6 +5458,8 @@ if __name__ == "__main__":
         if not (args.contact or args.cartwheel):
             parser.error("--paired-contact requires --contact or --cartwheel")
         args.academy_contact = True
+    if args.roll_stab:
+        args.roll = args.academy_contact = True
     if args.binoculars == "selector":
         args.academy_contact = True
     if args.melee_lightning:

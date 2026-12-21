@@ -14,6 +14,13 @@ public:
 	void UpdateHeldPresentation( );
 	void ClearRemotePresentation( );
 	void CleanupWeapon( ) override;
+
+	bool RollStabActive( ) const {
+		return saberMoves.Current( ) == jkx::LS_ROLL_STAB && saberMoves.StartTime( ) <= gameLocal.time &&
+			   saberMoves.Committed( );
+	}
+
+	bool TryRollStab( bool forward, int remaining, int &power );
 	bool RiderAttack( bool animal, const char *pose, bool attack, int rightMove, bool trace );
 	void EndRiderAttack( );
 	static void AdjustSaberAttackStates( idPlayer &player );

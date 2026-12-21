@@ -11950,7 +11950,10 @@ void idPlayer::UpdateViewAngles( void ) {
 	const bool wheelHoldsView = gameLocal.isMultiplayer ?
 		( ( weaponWheelActive || ( usercmd.buttons & ( BUTTON_WEAPONWHEEL | BUTTON_QUICKCHAT ) ) != 0 ) && !spectating && health > 0 ) :
 		weaponWheelActive;
-	if ( wheelHoldsView && !vrTrackedAim ) {
+	// PM_CmdForSaberMoves and G_CheckClampUcmd both lock a roll stab's facing.
+	const bool rollStab = health > 0 && weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
+						  static_cast<jkxWeaponSaber *>( weapon )->RollStabActive( );
+	if ( ( wheelHoldsView || rollStab ) && !vrTrackedAim ) {
 		UpdateDeltaViewAngles( viewAngles );
 		// The gun's turning sway reads this ring by frame number. A held view
 		// that skipped it left the slots of the last 64 tics in place, and the

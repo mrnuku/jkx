@@ -3016,6 +3016,37 @@ stateResult_t jkxWeaponSaber::State_Lower( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
+static idCVar g_saberNewControlScheme( "g_saberNewControlScheme", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+									   "Charge Force for the Academy campaign roll stab" );
+
+bool jkxWeaponSaber::TryRollStab( bool forward, int remaining, int &power ) {
+	if ( !owner || !handMountReady || wfl.disabled || IsHidden( ) || wsfl.lowerWeapon || owner->health <= 0 ||
+		 owner->WeaponDropping( ) || owner->WeaponRaising( ) ||
+		 owner->GetCurrentWeapon( ) != owner->GetIdealWeapon( ) || saberMoves.Paired( ) || saberMoves.Committed( ) ||
+		 gameLocal.time < saberMoves.LockWeaponUntil( ) || owner->spawnArgs.GetBool( "lock_player_weapons" ) ||
+		 ( gameLocal.isClient && !owner->IsLocalClient( ) ) ) {
+		return false;
+	}
+	const jkx::gameVariant_t variant = jkx::GameVariant( owner->GetGameTitle( ), gameLocal.isMultiplayer );
+	// OpenJK added the hilt veto to both versions. Check both equipped sabers.
+	const int cost = jkx::RollStabCost( variant, g_saberNewControlScheme.GetBool( ), forward, remaining,
+										( owner->usercmd.buttons & BUTTON_ATTACK ) != 0, flight != FLIGHT_HELD,
+										jkx::SaberFlagJK3( *owner, "noRollStab" ), power );
+	if ( cost < 0 || !StartMove( jkx::LS_ROLL_STAB, jkxSaberMoveController::JUMP_ATTACK ) ) {
+		return false;
+	}
+	if ( !owner->spawnArgs.GetBool( "saber_active", "1" ) ) {
+		if ( gameLocal.isClient && owner->IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( owner )->PredictBladeState( );
+		}
+		owner->spawnArgs.SetBool( "saber_active", true );
+		SetBladeTravel( true, false );
+	}
+	power -= cost;
+	SetState( "Fire", 0 );
+	return true;
+}
+
 stateResult_t jkxWeaponSaber::State_Idle( const stateParms_t &parms ) {
 	if ( parms.stage == 0 ) {
 		SetStatus( WP_READY );

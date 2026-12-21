@@ -97,25 +97,25 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Npc | 99.9% · 32.1% · 0.0% | N/A · 33.3% · 0.0% | 99.7% · 22.4% · 0.0% | 99.7% · 0.0% · N/A |
 | Jedi | 100.0% · 89.1% · 0.0% | N/A · 0.0% · N/A | 100.0% · 38.6% · 0.0% | N/A · 0.0% · N/A |
 | Saber | 100.0% · 68.4% · 0.0% | 100.0% · 43.8% · 0.0% | 99.7% · 25.0% · 0.0% | 100.0% · 6.5% · 0.0% |
-| Weapon | 100.0% · 94.0% · 0.0% | 100.0% · 90.4% · 0.0% | 100.0% · 93.6% · 0.0% | 100.0% · 81.6% · 0.0% |
+| Weapon | 100.0% · 95.5% · 0.0% | 100.0% · 91.8% · 0.0% | 100.0% · 93.6% · 0.0% | 100.0% · 82.8% · 0.0% |
 | Force | N/A · 100.0% · 0.0% | 100.0% · 97.2% · 0.0% | N/A · 87.5% · 0.0% | 100.0% · 87.2% · 0.0% |
 | Mission | 100.0% · 42.7% · 0.0% | N/A · 25.0% · 0.0% | 100.0% · 46.0% · 0.0% | 99.7% · 0.0% · N/A |
 | Network | 100.0% · 0.0% · N/A | 100.0% · 42.1% · 0.0% | 100.0% · 0.0% · N/A | 99.1% · 19.2% · 0.0% |
 | Modes | 60.0% · 0.0% · N/A | 100.0% · 7.1% · 0.0% | 60.0% · 0.0% · N/A | 100.0% · 13.8% · 0.0% |
 | Bots | N/A · N/A · N/A | 99.7% · 27.5% · 0.0% | N/A · N/A · N/A | 99.7% · 18.6% · 0.0% |
 | Vehicle | 100.0% · 20.0% · 0.0% | N/A · 0.0% · N/A | 97.9% · 21.9% · 0.0% | 98.7% · 0.0% · N/A |
-| All | 99.4% · 56.0% · 0.0% | 97.1% · 47.9% · 0.0% | 99.4% · 45.5% · 0.0% | 98.8% · 26.5% · 0.0% |
+| All | 99.4% · 56.1% · 0.0% | 97.1% · 48.1% · 0.0% | 99.4% · 45.5% · 0.0% | 98.8% · 26.6% · 0.0% |
 
 ## JKX reverse discovery
 
-Of 4,993 indexed functions under `src/game/jkx/`, 2,589 have an owner or block link. Reverse triage covers 1,632 functions, including 1,306 without those links. 1,098 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 4,998 indexed functions under `src/game/jkx/`, 2,594 have an owner or block link. Reverse triage covers 1,632 functions, including 1,306 without those links. 1,098 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 1372 | 568 | 342 | 93 | 0 | 194 | 0 |
-| JK2MP | 1039 | 251 | 118 | 13 | 0 | 78 | 0 |
-| JK3SP | 1604 | 754 | 358 | 91 | 0 | 229 | 0 |
-| JK3MP | 1325 | 291 | 125 | 17 | 0 | 93 | 0 |
+| JK2SP | 1375 | 568 | 342 | 93 | 0 | 194 | 0 |
+| JK2MP | 1045 | 251 | 118 | 13 | 0 | 78 | 0 |
+| JK3SP | 1606 | 754 | 358 | 91 | 0 | 229 | 0 |
+| JK3MP | 1330 | 291 | 125 | 17 | 0 | 93 | 0 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
@@ -176,7 +176,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [Npc](jkx-npc-source-inventory.md) | 242 | 603 · 123/703 · 58.17/186 | 0 · N/A · 1/3 | 543 · 156/907 · 50.67/240 | 609 · 177/726 · 0/197 |
 | [Jedi](jkx-jedi-source-inventory.md) | 54 | 56 · 55/56 · 41/46 | 0 · N/A · 0/1 | 52 · 59/84 · 22/57 | 0 · N/A · 0/46 |
 | [Saber](jkx-saber-source-inventory.md) | 126 | 65 · 61/65 · 52.5/77 | 23 · 39/46 · 32.5/74 | 86 · 73/307 · 31.5/125 | 51 · 50/326 · 8.5/125 |
-| [Weapon](jkx-weapon-source-inventory.md) | 92 | 94 · 46/174 · 63/67 | 76 · 62/120 · 66/73 | 90 · 49/194 · 73/78 | 77 · 72/164 · 71/87 |
+| [Weapon](jkx-weapon-source-inventory.md) | 92 | 94 · 46/174 · 64/67 | 76 · 62/120 · 67/73 | 90 · 49/194 · 73/78 | 77 · 72/164 · 72/87 |
 | [Force](jkx-force-source-inventory.md) | 32 | 0 · N/A · 23/23 | 22 · 45/62 · 32/33 | 0 · N/A · 25.33/29 | 21 · 44/67 · 31.67/36 |
 | [Mission](jkx-mission-source-inventory.md) | 125 | 66 · 67/803 · 50.83/124 | 0 · N/A · 1/4 | 61 · 66/584 · 54.28/137 | 56 · 28/767 · 0/73 |
 | [Network](jkx-network-source-inventory.md) | 23 | 34 · 3/67 · 0/1 | 28 · 12/71 · 8/19 | 35 · 4/80 · 0/1 | 28 · 15/112 · 5/27 |
@@ -211,10 +211,10 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 933 | 516.5 | 276 | 120.5 | 0 | 20 | 0 | 92.5 | 0 | 0 | 0 |
-| JK2MP | 643 | 304.33 | 239 | 88 | 1 | 10.67 | 0 | 84.83 | 0 | 0 | 0 |
+| JK2SP | 933 | 517.5 | 275 | 120.5 | 0 | 20 | 0 | 92.5 | 0 | 0 | 0 |
+| JK2MP | 643 | 305.33 | 238 | 88 | 1 | 10.67 | 0 | 84.83 | 0 | 0 | 0 |
 | JK3SP | 1166 | 517.28 | 407.39 | 216.33 | 2 | 23 | 0 | 89.43 | 0 | 0 | 0 |
-| JK3MP | 1180 | 305.83 | 341.5 | 503 | 4 | 25.67 | 0 | 73.17 | 0 | 0 | 0 |
+| JK3MP | 1180 | 306.83 | 340.5 | 503 | 4 | 25.67 | 0 | 73.17 | 0 | 0 | 0 |
 
 ## Outcast SP outcome audit
 
@@ -230,13 +230,13 @@ These are unweighted counts of individual JK2SP outcomes. Open means the compari
 | Npc | 61 | 64 | 55 | 0 | 10 | 0 | 13 | 0 |
 | Jedi | 41 | 5 | 0 | 0 | 0 | 0 | 9 | 0 |
 | Saber | 52 | 23 | 1 | 0 | 0 | 0 | 15 | 0 |
-| Weapon | 63 | 3 | 0 | 0 | 1 | 0 | 9 | 0 |
+| Weapon | 64 | 2 | 0 | 0 | 1 | 0 | 9 | 0 |
 | Force | 26 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
 | Mission | 56 | 52 | 23 | 0 | 0 | 0 | 1 | 0 |
 | Network | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Vehicle | 1 | 3 | 1 | 0 | 0 | 0 | 0 | 0 |
-| Total | 532 | 277 | 121 | 0 | 20 | 0 | 89 | 0 |
+| Total | 533 | 276 | 121 | 0 | 20 | 0 | 89 | 0 |
 
 ## Outcast MP outcome audit
 
@@ -252,14 +252,14 @@ These are unweighted counts of individual JK2MP outcomes. Open means the compari
 | Npc | 1 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Jedi | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
 | Saber | 32 | 39 | 2 | 0 | 0 | 0 | 15 | 0 |
-| Weapon | 66 | 4 | 0 | 0 | 3 | 0 | 23 | 0 |
+| Weapon | 67 | 3 | 0 | 0 | 3 | 0 | 23 | 0 |
 | Force | 35 | 1 | 0 | 0 | 0 | 0 | 13 | 0 |
 | Mission | 1 | 1 | 2 | 0 | 0 | 0 | 1 | 0 |
 | Network | 8 | 9 | 2 | 0 | 0 | 0 | 1 | 0 |
 | Modes | 3 | 20 | 19 | 0 | 0 | 0 | 1 | 0 |
 | Bots | 11 | 20 | 9 | 0 | 0 | 0 | 2 | 0 |
 | Vehicle | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
-| Total | 313 | 241 | 87 | 1 | 11 | 0 | 81 | 0 |
+| Total | 314 | 240 | 87 | 1 | 11 | 0 | 81 | 0 |
 
 ## Academy SP outcome audit
 
@@ -297,14 +297,14 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Npc | 0 | 5 | 183 | 0 | 13 | 0 | 0 | 0 |
 | Jedi | 0 | 0 | 46 | 0 | 0 | 0 | 0 | 0 |
 | Saber | 8 | 73 | 42 | 0 | 1 | 0 | 2 | 0 |
-| Weapon | 71 | 9 | 3 | 1 | 3 | 0 | 10 | 0 |
+| Weapon | 72 | 8 | 3 | 1 | 3 | 0 | 10 | 0 |
 | Force | 34 | 5 | 0 | 0 | 0 | 0 | 10 | 0 |
 | Mission | 0 | 2 | 72 | 0 | 0 | 0 | 0 | 0 |
 | Network | 5 | 16 | 5 | 0 | 0 | 0 | 1 | 0 |
 | Modes | 9 | 34 | 22 | 0 | 0 | 0 | 5 | 0 |
 | Bots | 8 | 25 | 10 | 0 | 0 | 0 | 4 | 0 |
 | Vehicle | 0 | 0 | 30 | 0 | 0 | 0 | 0 | 0 |
-| Total | 315 | 344 | 501 | 4 | 26 | 0 | 57 | 0 |
+| Total | 316 | 343 | 501 | 4 | 26 | 0 | 57 | 0 |
 
 ## Decision ownership
 
@@ -362,14 +362,14 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Npc | 4 | 165 | 3 | 0 | 2 | 63 | 0 | 120 | 8 | 7 | 0 | 0 |
 | Jedi | 0 | 94 | 0 | 0 | 0 | 6 | 0 | 31 | 0 | 0 | 0 | 0 |
 | Saber | 151 | 64 | 90 | 0 | 15 | 8 | 9 | 37 | 15 | 2 | 4 | 0 |
-| Weapon | 304 | 244 | 253 | 0 | 4 | 4 | 1 | 42 | 67 | 4 | 0 | 0 |
+| Weapon | 304 | 244 | 255 | 0 | 8 | 4 | 3 | 43 | 69 | 4 | 0 | 0 |
 | Force | 31 | 122 | 160 | 1 | 1 | 0 | 4 | 63 | 14 | 5 | 0 | 0 |
 | Mission | 6 | 233 | 4 | 0 | 0 | 5 | 0 | 35 | 2 | 0 | 0 | 0 |
 | Network | 0 | 5 | 33 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 43 | 0 | 0 | 0 | 3 | 0 | 65 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 1265 | 1661 | 1164 | 10 | 144 | 163 | 69 | 613 | 522 | 250 | 13 | 0 |
+| Total | 1265 | 1661 | 1166 | 10 | 148 | 163 | 71 | 614 | 524 | 250 | 13 | 0 |
 
 ### Sharing by variant
 
@@ -378,31 +378,31 @@ Each active target counts once per participating variant. The same-mode column c
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
 | JK2SP | 3,334 | 3,155 | 16 | 163 |
-| JK2MP | 2,529 | 2,444 | 16 | 69 |
-| JK3SP | 3,927 | 3,155 | 159 | 613 |
-| JK3MP | 3,339 | 2,444 | 373 | 522 |
+| JK2MP | 2,533 | 2,446 | 16 | 71 |
+| JK3SP | 3,932 | 3,155 | 163 | 614 |
+| JK3MP | 3,347 | 2,446 | 377 | 524 |
 
 ### Candidate overlap
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 507 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 348 share every mapped decision, 94 mix common and narrower decisions, and 65 have no confirmed four-way decision.
+Of 509 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 348 share every mapped decision, 94 mix common and narrower decisions, and 67 have no confirmed four-way decision.
 
-Of 1,160 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 991, some decisions in 94 and no confirmed decision in 75. These figures include decisions also used in multiplayer.
+Of 1,161 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 991, some decisions in 94 and no confirmed decision in 76. These figures include decisions also used in multiplayer.
 
-Of 870 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 715, some decisions in 43 and no confirmed decision in 112. These figures include decisions also used in single-player.
+Of 874 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 715, some decisions in 43 and no confirmed decision in 116. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 507 | 0 |
-| SP | 1160 | 0 |
-| MP | 870 | 0 |
+| Common | 509 | 0 |
+| SP | 1161 | 0 |
+| MP | 874 | 0 |
 | JK2 | 3 | 0 |
 | JK3 | 48 | 0 |
 | JK2SP | 115 | 0 |
 | JK2MP | 16 | 0 |
-| JK3SP | 340 | 0 |
-| JK3MP | 260 | 0 |
+| JK3SP | 339 | 0 |
+| JK3MP | 259 | 0 |
 | Other | 144 | 0 |
 
 
@@ -410,9 +410,9 @@ Of 870 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 2113 explicit mappings · 1996 whole function · 117 partial function · 336 common · 854 specialized.
 
-10,205 indexed symbols · 115,990 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,205 indexed symbols · 116,004 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-3564 unchanged | 2310 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+3585 unchanged | 2300 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

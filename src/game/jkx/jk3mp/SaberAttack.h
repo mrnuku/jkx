@@ -1,9 +1,9 @@
 #pragma once
 #include "../movement/JumpAttack.h"
 #include "../weapon/SaberMoveData.h"
+#include "../weapon/RollStab.h"
 
 namespace jkx {
-constexpr int saberAltAttackPowerFB = 25;
 
 // PM_SaberAttackForMovement checks the forward dual attack before the
 // ordinary downward cut. Even rank-zero levitation can perform this move.
@@ -59,7 +59,8 @@ constexpr butterflyMotion_t ButterflyMotionJK3MP( saberMoveName_t move, int rema
 }
 
 constexpr bool HeldMoveAllowedMP( int index, int style, bool academy ) {
-	return index <= LS_REFLECT_LL || ( academy && ( ( style == 6 && index == LS_JUMPATTACK_DUAL ) ||
-													( style == 7 && ButterflyJK3MP( index ) ) ) );
+	return index <= LS_REFLECT_LL ||
+		   ( academy && ( index == LS_ROLL_STAB || ( style == 6 && index == LS_JUMPATTACK_DUAL ) ||
+						  ( style == 7 && ButterflyJK3MP( index ) ) ) );
 }
 } // namespace jkx
