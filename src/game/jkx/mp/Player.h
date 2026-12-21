@@ -225,7 +225,8 @@ public:
 			   !predicted.gripUntil && !predicted.lightningUntil && !IsCrouching( );
 	}
 
-	jkx::saberMoveName_t SaberBlockMove( const idVec3 &point, int strength, bool thrown );
+	jkx::saberMoveName_t SaberBlockMove( const idVec3 &point, int strength, bool thrown, bool missile = false );
+	bool BlockDeadSaber( const idVec3 &point, idVec3 &delta );
 
 	void InvalidateReplayBlade( ) {
 		replayTime = -1;
