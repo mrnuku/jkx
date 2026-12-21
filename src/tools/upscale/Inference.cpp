@@ -181,8 +181,8 @@ bool jkxInference::Load( const void *param, size_t paramSize, const void *weight
 	return false;
 }
 
-bool jkxInference::Apply( const unsigned char *src, int width, int height, unsigned char *dst,
-						  bool alpha ) const noexcept try {
+bool jkxInference::Apply( const unsigned char *src, int width, int height, unsigned char *dst, bool alpha,
+						  bool ( *allowTile )( void * ), void *context ) const noexcept try {
 	if ( !net || !src || !dst || src == dst || width <= 0 || height <= 0 || width > 65536 || height > 65536 ) {
 		return false;
 	}
@@ -192,6 +192,9 @@ bool jkxInference::Apply( const unsigned char *src, int width, int height, unsig
 	const int pad  = scale == 4 ? 16 : 32;
 	for ( int y = 0; y < height; y += tile ) {
 		for ( int x = 0; x < width; x += tile ) {
+			if ( allowTile && !allowTile( context ) ) {
+				return false;
+			}
 			const int w = width - x < tile ? width - x : tile;
 			const int h = height - y < tile ? height - y : tile;
 			ncnn::Mat input( scale == 4 ? 160 : w + 2 * pad, scale == 4 ? 160 : h + 2 * pad, 3 );

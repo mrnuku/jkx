@@ -35,8 +35,8 @@ public:
 			   int threads = 6 ) noexcept;
 
 	// Separate packed RGBA8 buffers. Writes RGB or A into the scaled destination.
-	bool Apply( const unsigned char *src, int width, int height, unsigned char *dst,
-				bool alpha = false ) const noexcept;
+	bool Apply( const unsigned char *src, int width, int height, unsigned char *dst, bool alpha = false,
+				bool ( *allowTile )( void * ) = nullptr, void *context = nullptr ) const noexcept;
 
 private:
 	ncnn::Net *net	 = nullptr;

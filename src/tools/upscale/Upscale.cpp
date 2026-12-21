@@ -4,12 +4,26 @@
 #include "../../idlib/CryptoHash.h"
 #include "../../imagetools/ImageTools.h"
 #include "Inference.h"
+#include <SDL3/SDL_thread.h>
+#include <SDL3/SDL_mutex.h>
+#include <SDL3/SDL_atomic.h>
 
 namespace jkxUpscale {
 namespace {
+struct ModelView {
+	const byte *param;
+	int			paramSize;
+	const byte *weights;
+	int			weightSize;
+};
+
 struct ModelData {
 	idList<byte> param;
 	idList<byte> weights;
+
+	ModelView View( ) const {
+		return { param.Ptr( ), param.Num( ), weights.Ptr( ), weights.Num( ) };
+	}
 };
 
 // Pin the exported payloads in tools/build/upscale/models.json before passing
@@ -45,7 +59,7 @@ idStr DigestText( const byte *digest ) {
 	return result;
 }
 
-bool ReadMember( const char *path, int size, const char *expected, idList<byte> &bytes, idCrypto::SHA256Stream &key ) {
+bool ReadMember( const char *path, int size, const char *expected, idList<byte> &bytes ) {
 	idFile *file = fileSystem->OpenFileReadFromPak( path, false );
 	if ( !file ) {
 		common->Warning( "Missing model in PK4 %s", path );
@@ -66,50 +80,83 @@ bool ReadMember( const char *path, int size, const char *expected, idList<byte> 
 		common->Warning( "SHA-256 mismatch for %s", path );
 		return false;
 	}
-	key.Update( digest, sizeof( digest ) );
+
 	return true;
 }
 
-bool ReadModel( const char *name, ModelData &model, idCrypto::SHA256Stream &key ) {
+bool ReadModel( const char *name, ModelData &model ) {
 	for ( const ModelReference &entry : models ) {
 		if ( !idStr::Cmp( name, entry.name ) ) {
 			const idStr base = va( "upscale/%s/model", name );
-			return ReadMember( base + ".param", entry.paramSize, entry.paramHash, model.param, key ) &&
-				   ReadMember( base + ".bin", entry.weightSize, entry.weightHash, model.weights, key );
+			return ReadMember( base + ".param", entry.paramSize, entry.paramHash, model.param ) &&
+				   ReadMember( base + ".bin", entry.weightSize, entry.weightHash, model.weights );
 		}
 	}
 	return false;
 }
 
-bool Load( jkxInference &model, const ModelData &data, int scale, int gpu ) {
-	return model.Load( data.param.Ptr( ), data.param.Num( ), data.weights.Ptr( ), data.weights.Num( ), scale, gpu );
+bool Load( jkxInference &model, const ModelView &data, int scale, int gpu ) {
+	return model.Load( data.param, data.paramSize, data.weights, data.weightSize, scale, gpu );
+}
+
+// This worker view only borrows buffers prepared on the main thread. No
+// engine allocators, filesystem calls or console callbacks run on the worker.
+struct Work {
+	ModelView	   models[ 3 ];
+	const byte	  *src;
+	byte		  *color;
+	byte		  *normal;
+	byte		  *roughness;
+	byte		  *scratch;
+	int			   w;
+	int			   h;
+	int			   gpu;
+	SDL_Semaphore *permit	 = nullptr;
+	SDL_AtomicInt  cancelled = { };
+	SDL_AtomicInt  done		 = { };
+};
+
+bool Stopped( Work &work ) {
+	return SDL_GetAtomicInt( &work.cancelled ) != 0;
+}
+
+bool WaitForTile( void *context ) {
+	Work &work = *static_cast<Work *>( context );
+	if ( work.permit ) {
+		SDL_WaitSemaphore( work.permit );
+	}
+	return !Stopped( work );
 }
 
 float Sinc( float x ) {
-	const float radians = x * idMath::PI;
+	const float radians = x * 3.14159265f;
 	return x == 0 ? 1 : sinf( radians ) / radians;
 }
 
 byte Quantize( float value ) {
-	return static_cast<byte>( idMath::ClampInt( 0, 255, int( roundf( value ) ) ) );
+	return value <= 0 ? 0 : ( value >= 255 ? 255 : static_cast<byte>( roundf( value ) ) );
 }
 
 // Filter both axes separately, wrapping across the original texture seams.
 // Lanczos3 resizes the images. A Gaussian isolates the low frequencies.
-void Filter( const byte *src, int w, int h, byte *dst, int outW, int outH, bool blur = false ) {
-	idTempArray<byte> intermediate( outW * h * 4 );
+bool Filter( Work &work, const byte *src, int w, int h, byte *dst, int outW, int outH, bool blur = false ) {
+	// Input sizes are 1x, 2x or 4x and the destination is always 2x.
+	byte *intermediate = work.scratch + 64 * work.w * work.h;
 	for ( int axis = 0; axis < 2; axis++ ) {
-		const int		   inLength	 = axis ? h : w;
-		const int		   outLength = axis ? outH : outW;
-		const int		   lines	 = axis ? outW : h;
-		const float		   ratio	 = float( inLength ) / outLength;
-		const float		   span		 = ratio > 1 ? ratio : 1;
-		const int		   radius	 = blur ? 24 : int( ceilf( 3 * span ) );
-		const byte		  *in		 = axis ? intermediate.Ptr( ) : src;
-		byte			  *out		 = axis ? dst : intermediate.Ptr( );
-		idTempArray<float> weights( 2 * radius + 1 );
-		idTempArray<int>   offsets( 2 * radius + 1 );
+		const int	inLength  = axis ? h : w;
+		const int	outLength = axis ? outH : outW;
+		const int	lines	  = axis ? outW : h;
+		const float ratio	  = float( inLength ) / outLength;
+		const float span	  = ratio > 1 ? ratio : 1;
+		const int	radius	  = blur ? 24 : int( ceilf( 3 * span ) );
+		const byte *in		  = axis ? intermediate : src;
+		byte	   *out		  = axis ? dst : intermediate;
+		float		weights[ 49 ];
+		int			offsets[ 49 ];
 		for ( int i = 0; i < outLength; i++ ) {
+			if ( Stopped( work ) ) {
+				return false;
+			}
 			const float center = ( i + 0.5f ) * ratio - 0.5f;
 			const int	first  = int( floorf( center ) ) - radius;
 			float		sum	   = 0;
@@ -135,48 +182,62 @@ void Filter( const byte *src, int w, int h, byte *dst, int outW, int outH, bool 
 			}
 		}
 	}
+	return true;
 }
 
-bool Color( const ModelData &data, int gpu, const byte *src, int w, int h, byte *dst ) {
-	jkxInference	  model;
-	idTempArray<byte> enhanced( w * h * 64 );
-	memset( enhanced.Ptr( ), 255, enhanced.Size( ) );
-	if ( !Load( model, data, 4, gpu ) || !model.Apply( src, w, h, enhanced.Ptr( ) ) ) {
+bool Color( Work &work ) {
+	const int	 w	 = work.w;
+	const int	 h	 = work.h;
+	const byte	*src = work.src;
+	byte		*dst = work.color;
+	jkxInference model;
+	byte		*enhanced = work.scratch;
+	memset( enhanced, 255, w * h * 64 );
+	if ( Stopped( work ) || !Load( model, work.models[ 0 ], 4, work.gpu ) ||
+		 !model.Apply( src, w, h, enhanced, false, WaitForTile, &work ) ) {
 		return false;
 	}
 	for ( int i = 3; i < w * h * 4; i += 4 ) {
 		if ( src[ i ] != 255 ) {
-			if ( !model.Apply( src, w, h, enhanced.Ptr( ), true ) ) {
+			if ( !model.Apply( src, w, h, enhanced, true, WaitForTile, &work ) ) {
 				return false;
 			}
 			break;
 		}
 	}
-
-	const int		  width	 = w * 2;
-	const int		  height = h * 2;
-	const int		  bytes	 = width * height * 4;
-	idTempArray<byte> original( bytes );
-	idTempArray<byte> low( bytes );
-	idTempArray<byte> reference( bytes );
-	Filter( enhanced.Ptr( ), w * 4, h * 4, dst, width, height );
-	Filter( src, w, h, original.Ptr( ), width, height );
-	Filter( dst, width, height, low.Ptr( ), width, height, true );
-	Filter( original.Ptr( ), width, height, reference.Ptr( ), width, height, true );
+	const int width	 = w * 2;
+	const int height = h * 2;
+	const int bytes	 = width * height * 4;
+	if ( !Filter( work, enhanced, w * 4, h * 4, dst, width, height ) ) {
+		return false;
+	}
+	// The full 4x raster is dead after downsampling. Reuse it for three 2x images.
+	byte *original	= enhanced;
+	byte *low		= original + bytes;
+	byte *reference = low + bytes;
+	if ( !Filter( work, src, w, h, original, width, height ) ||
+		 !Filter( work, dst, width, height, low, width, height, true ) ||
+		 !Filter( work, original, width, height, reference, width, height, true ) ) {
+		return false;
+	}
 	// Preserve the original palette while adding high-frequency detail.
 	for ( int i = 0; i < bytes; i++ ) {
 		if ( i % 4 != 3 ) {
-			const int corrected = idMath::ClampInt( 0, 255, dst[ i ] - low[ i ] + reference[ i ] );
+			const int corrected = Quantize( float( dst[ i ] - low[ i ] + reference[ i ] ) );
 			dst[ i ]			= Quantize( 0.2f * original[ i ] + 0.8f * corrected );
 		}
 	}
 	return true;
 }
 
-bool Material( const ModelData &data, int gpu, const byte *color, int w, int h, byte *dst, bool roughness ) {
+bool Material( Work &work, bool roughness ) {
+	const int	 w	 = work.w * 2;
+	const int	 h	 = work.h * 2;
+	byte		*dst = roughness ? work.roughness : work.normal;
 	jkxInference model;
 	memset( dst, 255, w * h * 4 );
-	if ( !Load( model, data, 1, gpu ) || !model.Apply( color, w, h, dst ) ) {
+	if ( Stopped( work ) || !Load( model, work.models[ roughness ? 2 : 1 ], 1, work.gpu ) ||
+		 !model.Apply( work.color, w, h, dst, false, WaitForTile, &work ) ) {
 		return false;
 	}
 	if ( roughness ) {
@@ -243,42 +304,129 @@ bool Cached( const idStr &base, int bytes ) {
 		   !memcmp( expected, actual.c_str( ), length );
 }
 
-bool Process( const byte *src, int w, int h, const char *name, int gpu ) {
+// All ownership stays on the main thread through SDL_WaitThread. Only
+// Work, its borrowed buffers, and the SDL synchronization objects are shared.
+struct Job {
+	idStr		 base;
+	ModelData	 data[ 3 ];
+	idList<byte> pixels;
+	Work		 work	= { };
+	byte		*source = nullptr;
+	SDL_Thread	*thread = nullptr;
+	bool		 cached = false;
+
+	~Job( ) {
+		if ( work.permit ) {
+			SDL_DestroySemaphore( work.permit );
+		}
+		if ( source ) {
+			R_StaticFree( source );
+		}
+	}
+};
+
+Job *active = nullptr;
+
+idStr CachePath( const Work &work, const idStr &name, bool cpu ) {
+	// Bind output to the decoded image, filter revision and pinned graph
+	// identities. A compatible cached bake is independent of the adapter.
 	idCrypto::SHA256Stream key;
-	const char *identity = va( "v2/%s/%dx%d/%s", name, w, h, gpu < 0 ? "cpu" : jkxInference::GpuName( gpu ) );
+	const char			  *identity = va( "v3/%s/%dx%d/%s", name.c_str( ), work.w, work.h, cpu ? "cpu" : "vulkan" );
 	key.Update( identity, strlen( identity ) + 1 );
-	key.Update( src, w * h * 4 );
-	ModelData up;
-	ModelData normal;
-	ModelData rough;
-	if ( !ReadModel( name, up, key ) || !ReadModel( "normal", normal, key ) || !ReadModel( "roughness", rough, key ) ) {
-		return false;
+	key.Update( work.src, work.w * work.h * 4 );
+	const char *names[] = { name.c_str( ), "normal", "roughness" };
+	for ( const char *required : names ) {
+		for ( const ModelReference &entry : models ) {
+			if ( !idStr::Cmp( required, entry.name ) ) {
+				key.Update( entry.paramHash, 64 );
+				key.Update( entry.weightHash, 64 );
+				break;
+			}
+		}
 	}
 	byte digest[ idCrypto::SHA256_DIGEST_BYTES ];
 	key.Final( digest );
-	const idStr base	   = idStr( "upscale/" ) + DigestText( digest );
-	const idStr colorPath  = base + "/color.tga";
-	const idStr normalPath = base + "/normal.tga";
-	const idStr roughPath  = base + "/roughness.tga";
-	const int	width	   = w * 2;
-	const int	height	   = h * 2;
-	const int	bytes	   = width * height * 4;
-	if ( Cached( base, bytes ) ) {
-		common->Printf( "jkxUpscale cache hit %s\n", base.c_str( ) );
-		return true;
-	}
-	idTempArray<byte> color( bytes );
-	idTempArray<byte> normals( bytes );
-	idTempArray<byte> roughness( bytes );
-	if ( !Color( up, gpu, src, w, h, color.Ptr( ) ) ||
-		 !Material( normal, gpu, color.Ptr( ), width, height, normals.Ptr( ), false ) ||
-		 !Material( rough, gpu, color.Ptr( ), width, height, roughness.Ptr( ), true ) ) {
-		common->Warning( "Model inference failed" );
+	return idStr( "upscale/" ) + DigestText( digest );
+}
+
+bool Prepare( Job &job, const char *image, const char *model, bool cpu, bool cacheOnly ) {
+	if ( !image || !*image || !model ) {
 		return false;
 	}
-	if ( !R_WriteTGA( colorPath, color.Ptr( ), width, height, false, "fs_savepath" ) ||
-		 !R_WriteTGA( normalPath, normals.Ptr( ), width, height, false, "fs_savepath" ) ||
-		 !R_WriteTGA( roughPath, roughness.Ptr( ), width, height, false, "fs_savepath" ) ) {
+	idStr name = model;
+	name.ToLower( );
+	if ( name != "span" && name != "v3" && name != "v4" ) {
+		return false;
+	}
+	Work &work = job.work;
+	R_LoadImage( image, &job.source, &work.w, &work.h, nullptr, false );
+	if ( !job.source || work.w < 1 || work.h < 1 || work.w > 1024 || work.h > 1024 ) {
+		common->Warning( "jkxUpscale requires a readable image with dimensions from 1 to 1024" );
+		return false;
+	}
+	work.src		= job.source;
+	const int bytes = work.w * work.h * 16;
+	job.base		= CachePath( work, name, cpu );
+	job.cached		= Cached( job.base, bytes );
+	if ( !cpu && !job.cached ) {
+		const idStr alternate = CachePath( work, name, true );
+		if ( Cached( alternate, bytes ) ) {
+			job.cached = true;
+			job.base   = alternate;
+		}
+	}
+	if ( job.cached ) {
+		common->Printf( "jkxUpscale cache hit %s\n", job.base.c_str( ) );
+		return true;
+	}
+	if ( cacheOnly ) {
+		return false;
+	}
+	const char *names[] = { name.c_str( ), "normal", "roughness" };
+	work.gpu			= cpu ? -1 : jkxInference::DefaultGpu( );
+	if ( !cpu && !jkxInference::GpuName( work.gpu ) ) {
+		common->Warning( "No Vulkan adapter available for jkxUpscale" );
+		return false;
+	}
+	for ( int i = 0; i < 3; i++ ) {
+		if ( !ReadModel( names[ i ], job.data[ i ] ) ) {
+			return false;
+		}
+		work.models[ i ] = job.data[ i ].View( );
+	}
+	// Three 2x outputs, a 4x enhanced image and a 2x-by-4x filter buffer.
+	job.pixels.SetNum( bytes * 9 );
+	work.color	   = job.pixels.Ptr( );
+	work.normal	   = work.color + bytes;
+	work.roughness = work.normal + bytes;
+	work.scratch   = work.roughness + bytes;
+	common->Printf( "jkxUpscale %s on %s\n", name.c_str( ), cpu ? "CPU" : jkxInference::GpuName( work.gpu ) );
+	return true;
+}
+
+bool Infer( Work &work ) {
+	return Color( work ) && Material( work, false ) && Material( work, true );
+}
+
+int SDLCALL Run( void *context ) {
+	Work	  &work	   = *static_cast<Work *>( context );
+	const bool success = Infer( work );
+	SDL_SetAtomicInt( &work.done, 1 );
+	return success ? 1 : -1;
+}
+
+bool Publish( const Job &job ) {
+	const idStr &base		= job.base;
+	const Work	&work		= job.work;
+	const int	 width		= work.w * 2;
+	const int	 height		= work.h * 2;
+	const int	 bytes		= width * height * 4;
+	const idStr	 colorPath	= base + "/color.tga";
+	const idStr	 normalPath = base + "/normal.tga";
+	const idStr	 roughPath	= base + "/roughness.tga";
+	if ( !R_WriteTGA( colorPath, work.color, width, height, false, "fs_savepath" ) ||
+		 !R_WriteTGA( normalPath, work.normal, width, height, false, "fs_savepath" ) ||
+		 !R_WriteTGA( roughPath, work.roughness, width, height, false, "fs_savepath" ) ) {
 		common->Warning( "Failed to write %s", base.c_str( ) );
 		return false;
 	}
@@ -293,6 +441,76 @@ bool Process( const byte *src, int w, int h, const char *name, int gpu ) {
 	common->Printf( "jkxUpscale wrote %dx%d color, normal and roughness maps to %s\n", width, height, base.c_str( ) );
 	return true;
 }
+
+}
+
+static bool Start( const char *image, const char *model, bool cacheOnly ) {
+	if ( active ) {
+		return false;
+	}
+	Job *job = new Job;
+	if ( !Prepare( *job, image, model, false, cacheOnly ) ) {
+		delete job;
+		return false;
+	}
+	if ( !job->cached ) {
+		job->work.permit = SDL_CreateSemaphore( 0 );
+		if ( job->work.permit ) {
+			job->thread = SDL_CreateThread( Run, "jkxUpscale", &job->work );
+		}
+		if ( !job->thread ) {
+			delete job;
+			return false;
+		}
+	}
+	active = job;
+	return true;
+}
+
+bool Begin( const char *image, const char *model ) {
+	return Start( image, model, false );
+}
+
+bool BeginCached( const char *image, const char *model ) {
+	return Start( image, model, true );
+}
+
+void AllowTile( ) {
+	if ( active && active->thread && SDL_GetSemaphoreValue( active->work.permit ) == 0 ) {
+		SDL_SignalSemaphore( active->work.permit );
+	}
+}
+
+int Poll( idStr &base ) {
+	if ( !active ) {
+		return -1;
+	}
+	bool success = active->cached;
+	if ( active->thread ) {
+		if ( !SDL_GetAtomicInt( &active->work.done ) ) {
+			return 0;
+		}
+		int status = -1;
+		SDL_WaitThread( active->thread, &status );
+		active->thread = nullptr;
+		success		   = status == 1 && Publish( *active );
+	}
+	if ( success ) {
+		base = active->base;
+	}
+	delete active;
+	active = nullptr;
+	return success ? 1 : -1;
+}
+
+void Cancel( ) {
+	if ( active && active->thread ) {
+		SDL_SetAtomicInt( &active->work.cancelled, 1 );
+		SDL_SignalSemaphore( active->work.permit );
+		SDL_WaitThread( active->thread, nullptr );
+	}
+	delete active;
+	active = nullptr;
 }
 
 bool Recommend( idStr &model, int &workers ) {
@@ -304,6 +522,9 @@ bool Recommend( idStr &model, int &workers ) {
 	model	= "original";
 	if ( selected == "original" ) {
 		return true;
+	}
+	if ( active ) {
+		return false;
 	}
 	const bool automatic = selected == "auto";
 	if ( !automatic && selected != "span" && selected != "v3" && selected != "v4" ) {
@@ -326,11 +547,10 @@ bool Recommend( idStr &model, int &workers ) {
 
 	// Always time just one synchronous inference. Exclude PK4 reads, digest
 	// verification and pipeline setup. Never read or populate the image cache.
-	ModelData			   data;
-	idCrypto::SHA256Stream key;
-	jkxInference		   probe;
-	const char			  *probeName = automatic ? "span" : selected.c_str( );
-	if ( !ReadModel( probeName, data, key ) || !Load( probe, data, 4, gpu ) ) {
+	ModelData	 data;
+	jkxInference probe;
+	const char	*probeName = automatic ? "span" : selected.c_str( );
+	if ( !ReadModel( probeName, data ) || !Load( probe, data.View( ), 4, gpu ) ) {
 		common->Warning( "jkxUpscale cannot load %s for the Vulkan benchmark", probeName );
 		return false;
 	}
@@ -370,6 +590,10 @@ bool Recommend( idStr &model, int &workers ) {
 }
 
 void Command( const idCmdArgs &args ) {
+	if ( active ) {
+		common->Warning( "jkxUpscale is busy" );
+		return;
+	}
 	if ( args.Argc( ) == 2 && !idStr::Icmp( args.Argv( 1 ), "auto" ) ) {
 		idStr model	  = "auto";
 		int	  workers = 1;
@@ -386,28 +610,11 @@ void Command( const idCmdArgs &args ) {
 		common->Printf( "Usage jkxUpscale auto or jkxUpscale imageName [span|v3|v4] [cpu]\n" );
 		return;
 	}
-	const int gpu = cpu ? -1 : jkxInference::DefaultGpu( );
-	if ( !cpu && !jkxInference::GpuName( gpu ) ) {
-		common->Warning( "No Vulkan adapter available. Append cpu to select CPU inference." );
-		return;
+	Job job;
+	if ( !Prepare( job, args.Argv( 1 ), name.c_str( ), cpu, false ) ||
+		 ( !job.cached && ( !Infer( job.work ) || !Publish( job ) ) ) ) {
+		common->Warning( "jkxUpscale failed for %s", args.Argv( 1 ) );
 	}
-	byte *src	 = nullptr;
-	int	  width	 = 0;
-	int	  height = 0;
-	R_LoadImage( args.Argv( 1 ), &src, &width, &height, nullptr, false );
-	if ( !src ) {
-		common->Warning( "Could not load %s", args.Argv( 1 ) );
-		return;
-	}
-	if ( width < 1 || height < 1 || width > 1024 || height > 1024 ) {
-		common->Warning( "jkxUpscale requires input dimensions from 1 to 1024" );
-	} else {
-		common->Printf( "jkxUpscale %s on %s\n", name.c_str( ), cpu ? "CPU" : jkxInference::GpuName( gpu ) );
-		if ( !Process( src, width, height, name, gpu ) ) {
-			common->Warning( "jkxUpscale failed for %s", args.Argv( 1 ) );
-		}
-	}
-	R_StaticFree( src );
 }
 }
 #endif
