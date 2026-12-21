@@ -4,11 +4,14 @@
 #include "WeaponFire.h"
 #include "BoltProjectile.h"
 #include "ProjectileLaunch.h"
+#include "SaberBlade.h"
+#include "../OutcastRandom.h"
 #include "../entity/WeaponShooter.h"
 #include "../entity/WeaponShooterPolicy.h"
 #include "../force/Powers.h"
 #include "../sp/WeaponData.h"
 #include "../sp/weapon/LastCharge.h"
+#include "../sp/weapon/Lob.h"
 #include "../sp/WeaponSelection.h"
 #include "../vehicle/Mount.h"
 #include "../mp/Player.h"
@@ -414,7 +417,6 @@ static void AimThermalAtEnemy( const idEntity &owner, idProjectile &projectile, 
 		if ( !enemy ) {
 			return;
 		}
-		target = enemy->GetPhysics( )->GetOrigin( );
 	} else if ( !owner.IsType( jkxWeaponShooter::Type ) ||
 				!static_cast<const jkxWeaponShooter &>( owner ).ThermalTarget( enemy, target ) ) {
 		return;
@@ -425,34 +427,36 @@ static void AimThermalAtEnemy( const idEntity &owner, idProjectile &projectile, 
 	}
 	const idVec3 origin = physics->GetOrigin( );
 	if ( enemy ) {
+		target = enemy->IsType( idActor::Type ) ? jkx::OutcastActorOrigin( *static_cast<const idActor *>( enemy ) )
+												: enemy->GetPhysics( )->GetOrigin( );
 		// Throw a little short at actors below us. Raven also enters this
 		// branch for point shooters, which have a client but no NPC aim stat.
 		if ( target.z <= origin.z ) {
 			idVec3 direction = target - origin;
 			direction.Normalize( );
-			target -= direction * ( gameLocal.random.RandomFloat( ) * 32.0f );
+			target += direction * jk2::RandomFloat( gameLocal.random, 0.0f, -32.0f );
 		}
-		const float error = ( 6 - owner.spawnArgs.GetInt( "currentAim" ) ) * 2.0f;
+		const int aim = owner.spawnArgs.GetInt( "currentAim" );
 		for ( int axis = 0; axis < 3; ++axis ) {
-			target[ axis ] += gameLocal.random.CRandomFloat( ) * 5.0f;
+			float offset = jk2::RandomFloat( gameLocal.random, -5.0f, 5.0f );
 			if ( npc ) {
-				target[ axis ] += gameLocal.random.CRandomFloat( ) * error;
+				offset += jkx::LobAimError( jk2::RandomInteger( gameLocal.random, 32768 ), aim );
 			}
+			target[ axis ] += offset;
 		}
 	}
 	idVec3		direction = target - origin;
 	const float distance  = direction.Normalize( );
-	if ( distance <= 0.0f ) {
-		return;
-	}
-	const float speeds[]	 = { 300, 200, 400, 500, 600, 700, 800 };
-	float		bestDistance = idMath::INFINITY;
-	const bool	startSolid	 = gameLocal.Contents( &projectile, origin, physics->GetClipModel( ), mat3_identity,
-												   physics->GetClipMask( ), &owner ) != 0;
-	for ( float speed : speeds ) {
+	jkx::lobFallback_t fallback;
+	const idClipModel *hull		  = physics->GetClipModel( );
+	const int		   mask		  = physics->GetClipMask( );
+	const bool		   startSolid = gameLocal.Contents( &projectile, origin, hull, mat3_identity, mask, &owner ) != 0;
+	for ( int attempt = 0; attempt < jkx::LOB_ATTEMPTS; ++attempt ) {
+		const float	 speed		= jkx::LobSpeed( attempt );
 		const float	 travelTime = distance / speed;
 		const idVec3 launch		= direction * speed - physics->GetGravity( ) * ( 0.5f * travelTime );
-		if ( speed == speeds[ 0 ] ) {
+		if ( attempt == 0 ) {
+			// Both thermal callers keep the ideal throw if every arc starts solid.
 			velocity = launch;
 		}
 		if ( startSolid ) {
@@ -460,25 +464,30 @@ static void AimThermalAtEnemy( const idEntity &owner, idProjectile &projectile, 
 		}
 		bool   blocked	= false;
 		idVec3 previous = origin;
-		for ( int step = 1;; ++step ) {
-			const float	 time  = Min( step * 0.5f, travelTime );
+		const int duration = static_cast<int>( travelTime * 1000.0f );
+		int		  elapsed  = 0;
+		while ( elapsed < duration ) {
+			// Raven rejects startsolid before checking an enemy or the floor.
+			// A native translation reports the fraction but not initial overlap.
+			if ( elapsed && gameLocal.Contents( &projectile, previous, hull, mat3_identity, mask, &owner ) ) {
+				blocked = true;
+				break;
+			}
+			elapsed			   = jkx::LobNextSample( elapsed, duration );
+			const float	 time  = MS2SEC( elapsed );
 			const idVec3 point = origin + launch * time + physics->GetGravity( ) * ( 0.5f * time * time );
 			trace_t		 trace;
-			gameLocal.Translation( &projectile, trace, previous, point, physics->GetClipModel( ), mat3_identity,
-								   physics->GetClipMask( ), &owner );
+			gameLocal.Translation( &projectile, trace, previous, point, hull, mat3_identity, mask, &owner );
 			if ( trace.fraction < 1.0f ) {
 				const idEntity *hit			   = gameLocal.GetTraceEntity( trace );
 				const float		impactDistance = ( trace.endpos - target ).LengthSqr( );
-				blocked =
-					( !enemy || hit != enemy ) && !( trace.c.normal.z > 0.7f && impactDistance < Square( 64.0f ) );
+				blocked = !jkx::LobAccepted( enemy && hit == enemy, trace.c.normal.z, impactDistance );
 				if ( blocked ) {
-					if ( impactDistance < bestDistance ) {
-						bestDistance = impactDistance;
-						velocity	 = launch;
-					}
-					if ( hit != NULL && hit->fl.takedamage &&
-						 !( npc && hit->IsType( idActor::Type ) &&
-							static_cast<const idActor *>( hit )->team == static_cast<const idAI &>( owner ).team ) ) {
+					const bool damageable = hit && hit->entityNumber < ENTITYNUM_WORLD && hit->fl.takedamage;
+					const bool ally =
+						npc && hit && hit->IsType( idActor::Type ) &&
+						static_cast<const idActor *>( hit )->team == static_cast<const idAI &>( owner ).team;
+					if ( fallback.Replace( impactDistance, damageable, ally ) ) {
 						velocity = launch;
 					}
 				}
@@ -486,9 +495,6 @@ static void AimThermalAtEnemy( const idEntity &owner, idProjectile &projectile, 
 					gameLocal.Printf( "THERMAL_ARC speed=%.0f blocked=%d miss2=%.2f hit=%s velocity=(%s)\n", speed,
 									  blocked, impactDistance, hit ? hit->GetName( ) : "", launch.ToString( 5 ) );
 				}
-				break;
-			}
-			if ( time >= travelTime ) {
 				break;
 			}
 			previous = point;
