@@ -4353,6 +4353,25 @@ void jkxMultiplayerPlayer::UseMedPack( ) {
 	}
 }
 
+static bool ShieldUsableMP( idPlayer &player ) {
+	const idVec3 origin	 = player.GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+	idVec3		 forward = player.viewAngles.ToForward( );
+	// Preserve the shorter horizontal reach when looking up or down.
+	forward.z				= 0;
+	const float		   size = jkx::ShieldHullMP( true );
+	const idBounds	   bounds( idVec3( -size, -size, 0 ), idVec3( size, size, size ) );
+	const idTraceModel hull( bounds );
+	const idClipModel  clip( hull );
+	trace_t			   trace;
+	gameLocal.TraceBounds( &player, trace, origin, origin + forward * 64, bounds, MASK_SHOT_BOUNDINGBOX, &player );
+	// Q4 sweeps do not report startsolid. Only the start of the second
+	// trace matters for admission, so check that volume directly.
+	return jkx::ShieldClearMP(
+		trace.fraction,
+		gameLocal.Contents( &player, origin, &clip, mat3_identity, MASK_SHOT_BOUNDINGBOX, &player ) != 0,
+		gameLocal.Contents( &player, trace.endpos, &clip, mat3_identity, MASK_SOLID, &player ) != 0 );
+}
+
 void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 	if ( ( impulse == jkx::useEWebImpulse || impulse == jkx::useShieldImpulse || impulse == jkx::useSeekerImpulse ||
 		   impulse == jkx::useBactaImpulse || impulse == jkx::useBinocularsImpulse ||
@@ -4369,7 +4388,10 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 	}
 	if ( impulse == jkx::useShieldImpulse ) {
 		if ( gameLocal.isServer && portableShield && !spectating && health > 0 && !IsInVehicle( ) &&
-			 jkxPortableShield::Place( *this ) ) {
+			 ShieldUsableMP( *this ) ) {
+			// Both generic commands consume the item on admission, independently
+			// of the smaller placement trace in ItemUse_Shield.
+			jkxPortableShield::Place( *this );
 			portableShield = false;
 			if ( d_predictionLog.GetBool( ) ) {
 				gameLocal.Printf( "JKX_SHIELD_USE slot=%d time=%d\n", entityNumber, gameLocal.time );
@@ -4378,10 +4400,10 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 		return;
 	}
 	if ( impulse == jkx::useSeekerImpulse ) {
-		if ( gameLocal.isServer && seeker && droneUntil <= gameLocal.time && !spectating && health > 0 &&
-			 !IsInVehicle( ) && jkxSeekerDrone::Deploy( *this ) ) {
+		if ( gameLocal.isServer && seeker && !SeekerActive( ) && !spectating && health > 0 && !IsInVehicle( ) &&
+			 jkxSeekerDrone::Deploy( *this ) ) {
 			seeker	   = false;
-			droneUntil = gameLocal.time + 30000;
+			droneUntil = gameLocal.time + jkx::seekerLifetimeMP;
 			if ( d_predictionLog.GetBool( ) ) {
 				gameLocal.Printf( "JKX_SEEKER_USE slot=%d time=%d\n", entityNumber, gameLocal.time );
 			}

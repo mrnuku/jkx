@@ -1,7 +1,22 @@
 #include "../../../src/game/jkx/mp/ArenaRespawn.h"
+#include "../../../src/game/jkx/mp/Holdable.h"
 #include "../../../src/game/jkx/mp/ItemEligibility.h"
 #include "../../../src/game/jkx/mp/ItemPrediction.h"
 #include "../../../src/game/jkx/entity/HealthPickup.h"
+
+static_assert( jkx::ShieldHullMP( true ) == 8.0f && jkx::ShieldHullMP( false ) == 4.0f );
+static_assert( !jkx::ShieldClearMP( 0.9f, false, false ) );
+static_assert( jkx::ShieldClearMP( 0.901f, false, false ) );
+static_assert( !jkx::ShieldClearMP( 1.0f, true, false ) );
+static_assert( !jkx::ShieldClearMP( 1.0f, false, true ) );
+static_assert( jkx::ShieldClearMP( 1.0f, false, false ) );
+static_assert( !jkx::SeekerActiveMP( 0, 0 ) );
+static_assert( jkx::SeekerActiveMP( 30000, jkx::seekerLifetimeMP ) );
+static_assert( !jkx::SeekerActiveMP( 30001, jkx::seekerLifetimeMP ) );
+static_assert( !jkx::SeekerFireReadyMP( 1500, 30000, 1500 ) );
+static_assert( jkx::SeekerFireReadyMP( 1501, 30000, 1500 ) );
+static_assert( jkx::SeekerFireReadyMP( 25000, 30000, 24000 ) );
+static_assert( !jkx::SeekerFireReadyMP( 25001, 30000, 24000 ) );
 
 constexpr bool CheckArenaItems( bool academy ) {
 	bool seen[ 51 ] = {};

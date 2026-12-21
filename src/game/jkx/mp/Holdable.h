@@ -8,6 +8,27 @@ constexpr int useBactaImpulse	   = 60;
 constexpr int useBinocularsImpulse = 61;
 constexpr int useSentryImpulse	   = 62;
 
+constexpr int seekerLifetimeMP = 30000;
+
+// SeekerDroneUpdate keeps EF_SEEKERDRONE through the deadline itself.
+constexpr bool SeekerActiveMP( int now, int until ) {
+	return until > 0 && now <= until;
+}
+
+constexpr bool SeekerFireReadyMP( int now, int until, int nextShot ) {
+	return now <= until - 5000 && nextShot < now;
+}
+
+// PM_ItemUsable and G_ItemUsable reserve more clearance than PlaceShield.
+// Neither downward sweep requires a floor hit, only a non-solid start.
+constexpr float ShieldHullMP( bool admission ) {
+	return admission ? 8.0f : 4.0f;
+}
+
+constexpr bool ShieldClearMP( float forwardFraction, bool forwardSolid, bool dropSolid ) {
+	return forwardFraction > 0.9f && !forwardSolid && !dropSolid;
+}
+
 constexpr bool CanUseSentry( bool carried, bool deployed, bool alive, bool mounted ) {
 	return carried && !deployed && alive && !mounted;
 }
