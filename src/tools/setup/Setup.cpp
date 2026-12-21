@@ -193,6 +193,10 @@ bool Save( const idStr &path, const Settings &candidate ) {
 }
 } // namespace
 
+bool ValidSource( idStr &folder, bool academy ) {
+	return FindBase( folder, academy );
+}
+
 const Settings *Active( ) {
 	return managed ? &settings : nullptr;
 }

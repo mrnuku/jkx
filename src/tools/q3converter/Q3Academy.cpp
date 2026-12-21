@@ -896,7 +896,18 @@ bool Script( assetSet_t &assets, const idCmdArgs &args, bool link ) {
 			seen.Set( name, "1" );
 			script += "\n" + part;
 		}
-		return seen.GetNumKeyVals( ) && WriteText( "maps/jk3/" + stem + ".linked", script + "\nvoid main() {}\n" );
+		if ( !seen.GetNumKeyVals( ) || script.Find( "void main()" ) >= 0 ) {
+			return false;
+		}
+		script += "\nvoid main() {}\n";
+		if ( idStr::Cmp( args.Argv( 3 ), "link-scene" ) ) {
+			return WriteText( "maps/jk3/" + stem + ".linked", script );
+		}
+		// Native setup promotes the completed script and its captions together.
+		// Preserve the separate .linked output for the developer's two-step import.
+		if ( !WriteText( "maps/jk3/" + stem + ".script", script ) ) {
+			return false;
+		}
 	}
 	const char *cursor = script.c_str( );
 	idStr		line;
@@ -2717,7 +2728,7 @@ static bool AnimationVoice( assetSet_t &assets, const idStr &speaker, const idDi
 	return true;
 }
 
-bool Voice( assetSet_t &assets, const idStr &speaker ) {
+bool Voice( assetSet_t &assets, const idStr &speaker, const idStr &scene ) {
 	idList<assetReference_t> files;
 	if ( !assets.List( "sound/chars/" + speaker + "/misc", ".mp3", files ) ) {
 		return false;
@@ -2787,8 +2798,11 @@ bool Voice( assetSet_t &assets, const idStr &speaker ) {
 		idStrList	dialogue;
 		const char *maps[] = { "yavin1", "yavin1b" };
 		for ( const char *stem : maps ) {
+			if ( !scene.IsEmpty( ) && scene != stem ) {
+				continue;
+			}
 			idStr script;
-			if ( !ReadGenerated( idStr( "maps/jk3/" ) + stem + ".script", script ) ) {
+			if ( !ReadGenerated( idStr( "maps/jk3/" ) + stem + ".script", script, !scene.IsEmpty( ) ) ) {
 				return false;
 			}
 			const char *cursor = script.c_str( );
@@ -2819,7 +2833,7 @@ bool Voice( assetSet_t &assets, const idStr &speaker ) {
 				idStr original;
 				idStr leaf = cue;
 				leaf.StripPath( );
-				if ( !ReadGenerated( "sound/jk3_" + leaf + ".sndshd", original ) ||
+				if ( !ReadGenerated( "sound/jk3_" + leaf + ".sndshd", original, !scene.IsEmpty( ) ) ||
 					 original.Find( cue + ".wav" ) < 0 ) {
 					return false;
 				}
@@ -2846,7 +2860,7 @@ bool Voice( assetSet_t &assets, const idStr &speaker ) {
 		   WriteText( "sound/jk3_" + speaker + ".sndshd", shaders ) && WriteText( "jobs/voice.txt", jobs );
 }
 
-bool Movies( assetSet_t &assets ) {
+bool Movies( assetSet_t &assets, const idStr &scene ) {
 	idFile_Memory audio;
 	idStr		  binding;
 	if ( !BuildCrawlAudio( assets, "sound/jk3/crawl.wav", audio, binding ) ||
@@ -2858,6 +2872,10 @@ bool Movies( assetSet_t &assets ) {
 	idStr		sounds	= "jk3/crawl_music\n{\nglobal\n" + binding + "\n}\n";
 	const char *names[] = { "jk0101_sw", "ja01", "ja02", "ja03" };
 	for ( const char *name : names ) {
+		// The followup script retains the opening callbacks as well as JA03.
+		if ( scene == "yavin1" && !idStr::Cmp( name, "ja03" ) ) {
+			continue;
+		}
 		const bool crawl = !idStr::Cmp( name, "jk0101_sw" );
 		int		   duration;
 		if ( !AcademyMovieDuration( assets, name, crawl, duration ) ) {
@@ -3338,7 +3356,7 @@ bool ExportLegacyWalker( assetSet_t &assets ) {
 // source MD3. Resolve the final model after scene publication, without editing it.
 #include "Q3Vegetation.inl"
 
-static bool ExportVegetation( assetSet_t &assets ) {
+static bool ExportVegetation( assetSet_t &assets, const idStr &scene ) {
 	const char *scenes[] = { "maps/jk3/yavin1.map", "maps/jk3/yavin1b.map" };
 	const char *trees[]	 = { "tree02_b", "tree06_b", "tree08_b", "tree09_b", "tree10_b", "tree_sidehill_b" };
 	idDict		profiles;
@@ -3350,6 +3368,9 @@ static bool ExportVegetation( assetSet_t &assets ) {
 		return false;
 	}
 	for ( const char *path : scenes ) {
+		if ( !scene.IsEmpty( ) && "maps/jk3/" + scene + ".map" != path ) {
+			continue;
+		}
 		if ( fileSystem->ReadFile( path, NULL ) < 0 ) {
 			continue;
 		}
@@ -3421,8 +3442,17 @@ static bool ExportVegetation( assetSet_t &assets ) {
 
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	const idStr task = args.Argv( 3 );
-	if ( task == "vegetation" ) {
-		return ExportVegetation( assets );
+	if ( task == "vegetation" || task == "movies" || task == "voice" ) {
+		const int	sceneArg = task == "voice" ? 5 : 4;
+		const idStr scene	 = args.Argv( sceneArg );
+		if ( args.Argc( ) > sceneArg + 1 || ( !scene.IsEmpty( ) && scene != "yavin1" && scene != "yavin1b" ) ) {
+			return false;
+		}
+		if ( task == "voice" ) {
+			const idStr speaker = args.Argc( ) == 4 ? "rosh" : args.Argv( 4 );
+			return idGameDirPolicy::IsPortableSegment( speaker ) && Voice( assets, speaker, scene );
+		}
+		return task == "vegetation" ? ExportVegetation( assets, scene ) : Movies( assets, scene );
 	}
 	if ( task == "vehicle-hud" ) {
 		return VehicleHUD( assets );
@@ -3476,13 +3506,6 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	if ( task == "footsteps" ) {
 		return FootstepSounds( assets );
 	}
-	if ( task == "voice" ) {
-		const idStr speaker = args.Argc( ) == 4 ? "rosh" : args.Argv( 4 );
-		return idGameDirPolicy::IsPortableSegment( speaker ) && Voice( assets, speaker );
-	}
-	if ( task == "movies" ) {
-		return Movies( assets );
-	}
 	if ( task == "portraits" || task == "portraits-plan" ) {
 		return Portraits( task == "portraits-plan" );
 	}
@@ -3492,8 +3515,8 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	if ( task == "presentation" ) {
 		return Presentation( assets );
 	}
-	if ( task == "link" || task == "captions" ) {
-		return Script( assets, args, task == "link" );
+	if ( task == "link" || task == "link-scene" || task == "captions" ) {
+		return Script( assets, args, task != "captions" );
 	}
 	return task == "environment" && Environment( assets );
 }

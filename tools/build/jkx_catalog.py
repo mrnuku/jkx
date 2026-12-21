@@ -1,0 +1,300 @@
+"""Emit the native setup map catalog, with one digest per ordered recipe."""
+
+import argparse
+import hashlib
+from pathlib import Path
+
+import package_jkx_windows
+
+VERSION = 1
+RETAIL = "@retail@"
+BSP = "@bsp@"
+HUMANOID = "models/players/_humanoid/_humanoid.gla"
+
+
+class Recipe:
+    def __init__(self, name):
+        self.name = name
+        self.lines = []
+        self.required = []
+
+    def emit(self, directive, *args):
+        if any(not arg or any(c in arg for c in '"\\\r\n') for arg in args):
+            raise ValueError(args)
+        self.lines.append(directive + "".join(f' "{arg}"' for arg in args))
+
+    def command(self, *args):
+        self.emit("command", *args)
+
+    def convert(self, *args):
+        self.command("jkxQ3Convert", *args)
+
+    def academy(self, *args):
+        self.convert("--title", "jk3", "--namespace", "jk3", *args)
+
+    def campaign(self, *args):
+        self.convert("--title", "jk3", "campaign-assets", RETAIL, *args)
+
+    def require(self, *paths):
+        self.required.extend(paths)
+
+    def compile(self, *suffixes):
+        self.emit("restart")
+        path = f"maps/{self.name}"
+        self.command(
+            "dmap",
+            "savePath",
+            "shadowOpt",
+            "1",
+            path if self.name.startswith("jk2/") else self.name,
+        )
+        for suffix in ("map", "entities.json", "proc", "cm", "aas32", *suffixes):
+            self.require(f"{path}.{suffix}")
+        for output in self.required:
+            self.emit("require", output)
+        body = "".join(f"    {line}\n" for line in self.lines)
+        digest = hashlib.sha256(
+            f"{VERSION}\n{self.name}\n{body}".encode("ascii")
+        ).hexdigest()
+        return f'map "{self.name}" "{digest}" {{\n{body}}}\n'
+
+
+def pit():
+    plan = package_jkx_windows.recipe()
+    recipe = Recipe("jk2/pit")
+    # Keep the player, saber, HUD and Tavion phases in standalone setup order.
+    phases = {
+        "jk2-movement",
+        "sound",
+        "force-puff",
+        "bryar",
+        "arsenal",
+        "score",
+        "force-audio",
+        "tavion",
+        "duel-media",
+    }
+    shared = {
+        "jk2-shuttle-guards",
+        "jk2-base-security",
+        "jk2-default-imperial",
+        "jk2-e11-effects",
+        "jk2-npc-voices",
+        "jk2-npc-footsteps",
+        "jk2-mp-splashes",
+        "jk2-anim-sounds",
+        "jk2-victory",
+        "jk2-classic-datapad",
+        "jk2-classic-hud",
+        "jk2-light-amp-goggles",
+        "jk2-bacta",
+    }
+    for phase in plan["phases"]:
+        if phase["name"] in phases:
+            for cmd in phase["commands"]:
+                recipe.command(*cmd)
+            recipe.require(*phase["outputs"])
+        elif phase["name"] in {"foundation", "actors", "objects"}:
+            for cmd, output in zip(phase["commands"], phase["outputs"], strict=False):
+                if cmd[1] in shared:
+                    recipe.command(*cmd)
+                    recipe.require(output)
+    for cmd in plan["maps"]["pit"]["commands"]:
+        recipe.command(*cmd)
+    return recipe.compile("waypoints")
+
+
+def academy_cast(recipe, stem):
+    for model, actor in (
+        ("jedi_hm", "jaden"),
+        ("reborn", "academy_reborn"),
+        ("rosh_penin", "rosh_penin"),
+    ):
+        base = f"models/players/{model}"
+        recipe.academy(
+            "skeletal-skin",
+            RETAIL,
+            base + "/model.glm",
+            HUMANOID,
+            base + "/model_default.skin",
+            actor,
+            "actor-fill",
+        )
+        recipe.require(f"models/jk3/{actor}.md5mesh", f"def/jk3_{actor}.def")
+    recipe.academy(
+        "skeletal-skin",
+        RETAIL,
+        "models/weapons2/blaster_pistol/blaster_pistol_w.glm",
+        "*default",
+        "-",
+        "academy_pistol",
+    )
+    for rig, name, pose, speed in (
+        (
+            "models/players/_humanoid_yavin1b/_humanoid_yavin1b.gla",
+            "yavin1b_cin_46",
+            "BOTH_CIN_46",
+            "0",
+        ),
+        (HUMANOID, "rosh_penin_walk", "BOTH_WALK1", "90"),
+        (HUMANOID, "rosh_penin_run", "BOTH_RUN1", "300"),
+        (HUMANOID, "rosh_penin_pull", "BOTH_FORCEPULL", "0"),
+    ):
+        recipe.academy(
+            "skeletal-clip",
+            RETAIL,
+            "models/players/rosh_penin/model.glm",
+            rig,
+            name,
+            pose,
+            speed,
+            "anatomical",
+        )
+    # Character() binds the opening cinematic aliases even for followup actors.
+    recipe.campaign("cast-plan")
+    recipe.emit("jobs", "jobs/cast.txt")
+    for family in ("jedi_tf", "jedi_hm", "jedi_hf", "jedi_kdm", "jedi_rm", "jedi_zf"):
+        recipe.academy(
+            "skeletal-skin",
+            RETAIL,
+            f"models/players/{family}/model.glm",
+            HUMANOID,
+            "playerchoice",
+            family,
+            "actor-fill",
+        )
+        recipe.campaign("character", family)
+        recipe.require(f"def/jk3_character_{family}.def")
+    recipe.campaign("jaden")
+    recipe.campaign("rosh_penin")
+    # Duelist gait jobs supply aliases used by the base Reborn declaration.
+    recipe.campaign("duelists-plan")
+    recipe.emit("jobs", "jobs/duelists.txt")
+    recipe.campaign("duelists")
+    recipe.campaign("academy_reborn")
+    recipe.campaign("cast")
+    recipe.campaign("students-plan")
+    recipe.emit("jobs", "jobs/cast.txt")
+    recipe.campaign("students")
+    recipe.require(
+        "def/jk3_duelists.def",
+        "def/jk3_intro.def",
+        "def/jk3_students.def",
+    )
+    if stem == "yavin1b":
+        recipe.campaign("followup-plan")
+        recipe.emit("jobs", "jobs/yavin1b.txt")
+        recipe.campaign("followup")
+        recipe.require(
+            "def/jk3_yavin1b_cast.def",
+            "def/jk3_cultist1_voice.def",
+            "sound/jk3_cultist1.sndshd",
+            "af/jk3_humanoid.af",
+            "sound/jk3_howler.sndshd",
+        )
+
+
+def academy(stem):
+    recipe = Recipe("jk3/" + stem)
+    recipe.convert("--title", "jk3", "movement-media", RETAIL)
+    for task in (
+        "environment",
+        "presentation",
+        "hud-holdables",
+        "arsenal",
+    ):
+        recipe.campaign(task)
+    recipe.require(
+        "materials/jk3/env.mtr",
+        "def/jk3_presentation.def",
+        "def/jk3_holdables.def",
+        "def/jk3_arsenal_data.def",
+        "models/vegetation.wind",
+    )
+    recipe.convert("jk3-score", RETAIL)
+    recipe.require("def/yavin_score.def", "sound/yavin_score.sndshd")
+    recipe.campaign("sabers")
+    recipe.emit("jobs", "jobs/sabers.txt")
+    recipe.require("def/jk3_sabers.def")
+    recipe.campaign("footsteps")
+    recipe.emit("jobs", "jobs/voice.txt")
+    for speaker in ("rosh", "jaden_male"):
+        recipe.campaign("voice", speaker)
+        recipe.emit("jobs", "jobs/voice.txt")
+    academy_cast(recipe, stem)
+    movies = ("jk0101_sw", "ja01", "ja02")
+    if stem == "yavin1b":
+        movies += ("ja03",)
+    for movie in movies:
+        recipe.academy("roq", RETAIL, f"video/{movie}.roq", movie)
+        recipe.require(f"video/jk3/{movie}.roq")
+    recipe.campaign("movies", stem)
+    recipe.require(
+        "def/jk3_opening_movies.def",
+        "materials/jk3/opening.mtr",
+        "sound/jk3_opening.sndshd",
+    )
+    if stem == "yavin1b":
+        recipe.academy("sight-grid", BSP, stem)
+        recipe.require(f"maps/jk3/{stem}.sightgrid")
+    recipe.academy(
+        "scene",
+        BSP,
+        "0",
+        stem,
+        RETAIL,
+        "trim-lights",
+        "8",
+        "64",
+        "surface-lights",
+        "group-points",
+        "brush-world",
+    )
+    if stem == "yavin1":
+        # Nine student spawnscript bindings share four retail programs.
+        callbacks = []
+        for pose in ("leaning", "sitting1", "sitting2", "standing"):
+            script = f"jedi_stud_{pose}"
+            callback = f"{stem}_{script}"
+            recipe.academy(
+                "icarus-translate",
+                RETAIL,
+                f"scripts/{stem}/{script}.ibi",
+                callback,
+                "actor-spawn",
+            )
+            callbacks.append(callback)
+        recipe.campaign("link-scene", stem, *callbacks)
+    else:
+        recipe.campaign("captions", stem)
+    recipe.require(f"lipsync/jk3_{stem}_captions.lipsync")
+    # Dialogue cue numbers and foliage model names are assigned by scene export.
+    recipe.campaign("voice", "jaden_fmle", stem)
+    recipe.emit("jobs", "jobs/voice.txt")
+    recipe.require(
+        "def/jk3_jaden_fmle_voice.def",
+        "sound/jk3_jaden_fmle.sndshd",
+        "lipsync/jk3_jaden_fmle.lipsync",
+    )
+    recipe.campaign("vegetation", stem)
+    return recipe.compile("script", "foliage")
+
+
+def recipes():
+    return {
+        "jk2/pit": pit(),
+        "jk3/yavin1b": academy("yavin1b"),
+        "jk3/yavin1": academy("yavin1"),
+    }
+
+
+def catalog():
+    return "".join(recipes().values())
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", required=True, type=Path)
+    output = parser.parse_args().output
+    output.parent.mkdir(exist_ok=True, parents=True)
+    output.write_text(catalog(), encoding="ascii", newline="\n")

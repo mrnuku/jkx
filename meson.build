@@ -3883,6 +3883,9 @@ if build_engine
   endif
 
   if get_option('build_jkx_mod') and use_sdl3_backend
+    openq4_engine_sources += files('src/tools/setup/Setup.cpp', 'src/tools/setup/SetupUI.cpp',
+                                   'src/tools/setup/MapCache.cpp')
+    client_engine_cpp_args += ['-DJKX_SETUP']
     ncnn_root = get_option('jkx_ncnn')
     if ncnn_root != ''
       if ncnn_root == 'source'

@@ -47,6 +47,10 @@ If you have questions concerning this license or the applicable additional terms
 #include "../renderer/Vulkan/VulkanStereoPanel.h"
 #include "../renderer/RendererModule.h"
 #include "../tools/q3converter/Q3Convert.h"
+#ifdef JKX_SETUP
+#include "../tools/setup/Setup.h"
+#include "../tools/setup/MapCache.h"
+#endif
 #ifdef JKX_NCNN
 #include "../tools/upscale/Upscale.h"
 #include "../tools/upscale/Inference.h"
@@ -7557,6 +7561,9 @@ void idCommonLocal::InitCommands( void ) {
 	cmdSystem->AddCommand( "netIPv6SelfTest", Com_NetIPv6SelfTest_f, CMD_FL_SYSTEM, "validates IPv6 parsing and UDP loopback transport" );
 
 	cmdSystem->AddCommand("dmap", Dmap_f, CMD_FL_TOOL, "compiles a map", idCmdSystem::ArgCompletion_MapName);
+#ifdef JKX_SETUP
+	jkxSetup::RegisterCommands( );
+#endif
 #ifdef JKX_NCNN
 	cmdSystem->AddCommand( "jkxUpscale", jkxUpscale::Command, CMD_FL_TOOL, "enhance one cached texture" );
 #endif
@@ -9109,6 +9116,9 @@ void idCommonLocal::Init( int argc, const char **argv, const char *cmdline ) {
 		// override cvars from command line
 		StartupVariable( NULL, false );
 		ApplyAutomaticPlatformProfile();
+#ifdef JKX_SETUP
+		jkxSetup::Startup( );
+#endif
 
 #ifndef ID_DEDICATED
 		// The splash must respect launch settings before creating any visible window.
@@ -9186,7 +9196,13 @@ void idCommonLocal::Init( int argc, const char **argv, const char *cmdline ) {
 			}
 		}
 
-		if ( com_WriteSingleDeclFile.GetBool() ) {
+
+#ifdef JKX_SETUP
+		if ( jkxSetup::Active( ) && !cvarSystem->GetCVarBool( "r_hiddenWindow" ) ) {
+			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "jkxMaps\n" );
+		}
+#endif
+		if ( com_WriteSingleDeclFile.GetBool( ) ) {
 			declManager->WriteDeclFile();
 		}
 
@@ -9467,7 +9483,7 @@ void idCommonLocal::InitGame( void ) {
 		cmdSystem->ExecuteCommandBuffer();
 		savedLanguage = cvarSystem->GetCVarString( "sys_lang" );
 	}
-	if ( fileSystem->ReadFile( "autoexec.cfg", NULL ) >= 0 ) {
+	if ( !cvarSystem->GetCVarBool( "jkx_worker" ) && fileSystem->ReadFile( "autoexec.cfg", NULL ) >= 0 ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "exec autoexec.cfg\n" );
 	}
 
@@ -9576,7 +9592,9 @@ void idCommonLocal::InitGame( void ) {
 
 	// init async network
 	idAsyncNetwork::Init();
-	Updater_Init();
+	if ( !cvarSystem->GetCVarBool( "jkx_worker" ) ) {
+		Updater_Init( );
+	}
 	StartupCheckpoint();
 
 	// A first launch's detected preset, applied once the device exists.

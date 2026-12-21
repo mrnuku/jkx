@@ -92,16 +92,70 @@ def build_grids(target, plan, baked_maps, pit2):
     plan["gridPackHash"] = hashlib.sha256(target.read_bytes()).hexdigest()
 
 
+def build_lighting(target, names, maps):
+    """Keep prebaked lighting outside the VFS until setup matches a converted map."""
+    rows = []
+    with ZipFile(target, "x", ZIP_DEFLATED, compresslevel=6) as grids:
+        for name in names:
+            source = (maps / name).with_suffix(".map")
+            packed = source.with_suffix(".lightgridpack")
+            if not packed.exists():
+                continue
+            metadata = source.with_suffix(".lightgrid").read_text(encoding="utf-8")
+            pack = packed.read_bytes()
+            if (not 20 < len(pack) <= 256 * 1024**2 or pack[:8] != b"LGPK\x02\0\0\0"
+                    or f'map "maps/{name}"' not in metadata or " bounces 2 " not in metadata
+                    or f"settingshash 0x{struct.unpack_from('<I', pack, 16)[0]:08x}" not in metadata.lower()
+                    or source.stat().st_mtime_ns > packed.stat().st_mtime_ns):
+                raise ValueError(f"Invalid or stale two-bounce grid for {name}")
+            with source.open("rb") as stream:
+                map_hash = hashlib.file_digest(stream, "sha256").hexdigest()
+            member = f"maps/{name}.lightgridpack"
+            pack_hash = hashlib.sha256(pack).hexdigest()
+            rows.append(f'grid "{name}" "{map_hash}" "{pack_hash}" "{member}"\n')
+            grids.writestr(member, pack)
+        if not rows:
+            raise ValueError(f"No catalog grids under {maps} (expected jk2/ or jk3/)")
+        grids.writestr("index.cfg", "".join(rows))
+
+
+def add_on_demand(archive, temp, args):
+    from jkx_catalog import recipes
+
+    entries = recipes()
+    archive.writestr("jkx/catalog.cfg", "".join(entries.values()))
+    archive.write(args.runtime / "renderer-vk_x64.dll", "renderer-vk_x64.dll")
+    if args.baked_maps:
+        grids = temp / "grids.pk4"
+        build_lighting(grids, entries, args.baked_maps)
+        archive.write(grids, "lighting/grids.pk4", compress_type=0)
+    if args.upscale_pack:
+        # Explicit local packaging only. The Luminous ONNX exports still need review.
+        with args.upscale_pack.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != (
+                "fd17d5722ff02eb901154456576ead8c48521cdd9b6418a1a84f4a1554d6a666"
+            ):
+                raise ValueError("Expected the verified tools/build/upscale/package.py output")
+        print("Local package only. See LICENSES/jkx-upscale.txt before redistribution.")
+        archive.write(args.upscale_pack, "jkx/jkxUpscale.pk4", compress_type=0)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime", type=Path, default=ROOT / ".install")
     parser.add_argument("--pit2", type=Path, default=ROOT / ".install/jkx/maps/jk2/pit2.map")
-    parser.add_argument("--baked-maps", type=Path, help="Include two-bounce grids from a completed setup's content/jkx/maps/jk2 and the Pit2 source directory")
+    parser.add_argument("--on-demand", action="store_true", help="Package native setup and map recipes")
+    parser.add_argument("--upscale-pack", type=Path, help="Local on-demand package only, see LICENSES/jkx-upscale.txt")
+    parser.add_argument("--baked-maps", type=Path, help="Two-bounce grids under jkx/maps for --on-demand, otherwise jkx/maps/jk2")
     parser.add_argument("--output", type=Path, help="defaults to builddir/jkx-<version>-windows-x64.zip")
     parser.add_argument("--test-install", type=Path, metavar="EMPTY_DIRECTORY",
                         help="extract this ZIP, run retail setup and enter each packaged map on Windows")
     args = parser.parse_args()
-    if not args.pit2.exists():
+    if args.upscale_pack and not args.on_demand:
+        parser.error("--upscale-pack requires --on-demand")
+    if args.on_demand and args.test_install:
+        parser.error("--test-install exercises the PowerShell installer only")
+    if not args.on_demand and not args.pit2.exists():
         from pit2_map import ensure
         ensure(args.pit2)
     default_name = archive_name(args.runtime / "jkx/mod.json")
@@ -116,15 +170,20 @@ def main():
         parser.error("Choose a new ZIP filename")
     with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
         product = Path(temp) / args.output.name
-        plan = recipe()
         with ZipFile(product, "x", ZIP_DEFLATED, compresslevel=1) as archive:
-            archive.write(args.pit2, "pit2.map")
-            if args.baked_maps:
-                grids = Path(temp) / "jkx_grids.pk4"
-                build_grids(grids, plan, args.baked_maps, args.pit2)
-                archive.write(grids, "jkx/jkx_grids.pk4", compress_type=0)
+            if args.on_demand:
+                add_on_demand(archive, Path(temp), args)
+            else:
+                plan = recipe()
+                archive.write(args.pit2, "pit2.map")
+                if args.baked_maps:
+                    grids = Path(temp) / "jkx_grids.pk4"
+                    build_grids(grids, plan, args.baked_maps, args.pit2)
+                    archive.write(grids, "jkx/jkx_grids.pk4", compress_type=0)
             if b"jkx-inference.dll" in (args.runtime / WINDOWS_CLIENT).read_bytes().lower():
                 archive.write(args.runtime / "jkx-inference.dll", "jkx-inference.dll")
+            elif args.upscale_pack:
+                parser.error("--upscale-pack requires an inference-enabled Windows client")
             for name in FILES:
                 archive.write(args.runtime / name, name)
             for name in ("LICENSE", "LICENSING.md", "CONTRIBUTORS.md"):
@@ -132,9 +191,10 @@ def main():
             for path in sorted((ROOT / "LICENSES").rglob("*")):
                 if path.is_file():
                     archive.write(path, path.relative_to(ROOT))
-            for path in sorted(TEMPLATES.iterdir()):
-                archive.write(path, path.name)
-            archive.writestr("conversion.json", json.dumps(plan, indent=2))
+            if not args.on_demand:
+                for path in sorted(TEMPLATES.iterdir()):
+                    archive.write(path, path.name)
+                archive.writestr("conversion.json", json.dumps(plan, indent=2))
         product.rename(args.output)
     with args.output.open("rb") as stream:
         print(hashlib.file_digest(stream, "sha256").hexdigest(), args.output, flush=True)
