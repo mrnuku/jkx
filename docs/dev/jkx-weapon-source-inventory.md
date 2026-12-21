@@ -2346,3 +2346,11 @@ Raven JK3MP d71d53e8 `codemp/game/g_active.c` ClientThink_real and OpenJK both w
 [Admit](../../src/game/jkx/jk3mp/GenericCommand.h "Admit") tracks that per-life decision for Academy, including failed attempts, saber toggles, team powers and gestures. [PredictImpulse](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::PredictImpulse") counts rejected inputs for acknowledgment. Replay uses the original admission bit and leaves the clock alone. Server arrival time remains authoritative under jitter. Native emote flood protection precedes gesture admission. No packet fields changed.
 
 GenericCommandTest covers the equality boundary, intervening commands, push/pull and reset. Release compilation passed. Pending A9 checks include replay under packet loss, a denied item followed by another attempt and reconnect. Generic impulse admission does not supply the separate held-item button, large bacta slot or denial feedback.
+
+### A2 campaign weapon interruptions
+
+Raven JK2SP 85f5846 and JK3SP d71d53e8 PM_Weapon both leave the selected weapon pending during knockdown and rolls, even while the weapon timer runs down. Academy close Drain returns before the decrement. PM_WeaponLightsaber gives the Academy spawn lock precedence over recovery. [WeaponPauseSP](../../src/game/jkx/sp/weapon/Trigger.h "WeaponPauseSP") separates the two clocks.
+
+[Weapon_Combat](../../src/game/Player.cpp "idPlayer::Weapon_Combat") now stops stale attacks before changing slots and carries the deadline forward only for frozen time. [LaunchSaber](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::LaunchSaber") checks the same gate on direct alternate input. Disarm and forced drop remain separate. CampaignWeaponTriggerTest covers overlapping gates and expiry at a frame boundary. Release compiled. A9 should hold a charged shot through knockdown, change the selected slot during recovery and attempt a throw during Drain.
+
+Outstanding Academy branches include the saber controller's forward roll-stab request in the last 250 ms, specialist Wampa victim ownership and the delayed thermal release in A5. Check each restriction against an actual capture or animation request before closing the aggregate.
