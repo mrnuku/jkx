@@ -221,3 +221,4 @@ option(
   value: '',
   description: 'Directory holding prebuilt openQ4 content packs and their content-packs.json (tools/build/content_pack_release.py build). Each pack target copies the prebuilt file after checking that its recorded source digest matches the checked-out sources, so every platform build of a release carries the same pack bytes. Empty packs from source.',
 )
+option('jkx_ncnn', type: 'string', value: '', description: 'JKX enhancement backend: empty, source or absolute ncnn SDK prefix')

@@ -1,0 +1,4 @@
+[wrap-git]
+url = https://github.com/Tencent/ncnn.git
+revision = 7e36d25cb153092ba87a60530455c7376fedf452
+clone-recursive = true

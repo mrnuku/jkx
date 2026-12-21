@@ -12,6 +12,9 @@ from jkx_runtime import WINDOWS_CLIENT, WINDOWS_ICON, WINDOWS_SERVER
 
 def stage(destination: Path, client: Path, server: Path, icon: Path) -> None:
     files = [(client, WINDOWS_CLIENT), (server, WINDOWS_SERVER), (icon, WINDOWS_ICON)]
+    backend = client.with_name("jkx-inference.dll")
+    if client.is_file() and b"jkx-inference.dll" in client.read_bytes().lower():
+        files.insert(0, (backend, backend.name))
     for source, _ in files:
         if not source.is_file():
             raise FileNotFoundError(source)
