@@ -108,14 +108,14 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 4,999 indexed functions under `src/game/jkx/`, 2,595 have an owner or block link. Reverse triage covers 1,632 functions, including 1,306 without those links. 1,098 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 5,001 indexed functions under `src/game/jkx/`, 2,597 have an owner or block link. Reverse triage covers 1,632 functions, including 1,306 without those links. 1,098 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 1375 | 568 | 342 | 93 | 0 | 194 | 0 |
-| JK2MP | 1046 | 251 | 118 | 13 | 0 | 78 | 0 |
+| JK2MP | 1048 | 251 | 118 | 13 | 0 | 78 | 0 |
 | JK3SP | 1606 | 754 | 358 | 91 | 0 | 229 | 0 |
-| JK3MP | 1331 | 291 | 125 | 17 | 0 | 93 | 0 |
+| JK3MP | 1333 | 291 | 125 | 17 | 0 | 93 | 0 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
@@ -363,13 +363,13 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Jedi | 0 | 94 | 0 | 0 | 0 | 6 | 0 | 31 | 0 | 0 | 0 | 0 |
 | Saber | 151 | 64 | 90 | 0 | 15 | 8 | 9 | 37 | 15 | 2 | 4 | 0 |
 | Weapon | 305 | 249 | 255 | 0 | 8 | 4 | 4 | 44 | 69 | 4 | 0 | 0 |
-| Force | 31 | 122 | 160 | 1 | 1 | 0 | 4 | 63 | 14 | 5 | 0 | 0 |
+| Force | 31 | 122 | 160 | 1 | 1 | 0 | 4 | 63 | 20 | 5 | 0 | 0 |
 | Mission | 6 | 233 | 4 | 0 | 0 | 5 | 0 | 35 | 2 | 0 | 0 | 0 |
 | Network | 0 | 5 | 33 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 43 | 0 | 0 | 0 | 3 | 0 | 65 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 1266 | 1666 | 1166 | 10 | 148 | 163 | 72 | 615 | 524 | 250 | 13 | 0 |
+| Total | 1266 | 1666 | 1166 | 10 | 148 | 163 | 72 | 615 | 530 | 250 | 13 | 0 |
 
 ### Sharing by variant
 
@@ -380,7 +380,7 @@ Each active target counts once per participating variant. The same-mode column c
 | JK2SP | 3,340 | 3,161 | 16 | 163 |
 | JK2MP | 2,535 | 2,447 | 16 | 72 |
 | JK3SP | 3,939 | 3,161 | 163 | 615 |
-| JK3MP | 3,348 | 2,447 | 377 | 524 |
+| JK3MP | 3,354 | 2,447 | 377 | 530 |
 
 ### Candidate overlap
 
@@ -390,13 +390,13 @@ Of 509 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 348 
 
 Of 1,161 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 991, some decisions in 94 and no confirmed decision in 76. These figures include decisions also used in multiplayer.
 
-Of 875 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 715, some decisions in 43 and no confirmed decision in 117. These figures include decisions also used in single-player.
+Of 877 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 715, some decisions in 43 and no confirmed decision in 119. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
 | Common | 509 | 0 |
 | SP | 1161 | 0 |
-| MP | 875 | 0 |
+| MP | 877 | 0 |
 | JK2 | 3 | 0 |
 | JK3 | 48 | 0 |
 | JK2SP | 115 | 0 |
@@ -412,7 +412,7 @@ Of 875 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 10,205 indexed symbols · 116,007 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-3600 unchanged | 2293 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+3606 unchanged | 2293 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

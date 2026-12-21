@@ -314,6 +314,8 @@ def launch(args, role, options, commands):
         if args.grip:
             allocation = (f"7-2-010000{args.grip}00000000111" if role == "client2"
                           else "7-1-010000000000000111")
+            if args.grip_absorb and role == "client1":
+                allocation = "7-1-010000000020000111"
         if args.lightning:
             allocation = (lightning_loadout(args.lightning, args.melee_lightning) if role == "client2"
                           else "7-1-010000000000000111")
@@ -1103,6 +1105,39 @@ def check_lightning_victim(authority, peers, caster, victim):
               "frames, released at", frames[-1][3])
     print("Authoritative hits", len(hits), "victim", victim, "HP", hits[-1][2])
     return [int(t) for t, _, _ in hits], int(hits[-1][2])
+
+
+def check_grip_absorb(authority, owner, target):
+    # Rank two Absorb costs 25 and spends one immediately. The next
+    # 25-point drop is its reactivation during the same held Grip.
+    def samples(data, slot):
+        return [(int(frame) * 16, int(energy), int(hp)) for frame, energy, hp in re.findall(
+            rf"JKX_MOVE client={slot} life=\d+ frame=(\d+) replay=0 .*? energy=(\d+) .*? hp=(\d+)", data)]
+
+    victim = samples(authority, 0)
+    casts = re.findall(r"JKX_GRIP slot=1 time=(\d+) active=(\d) energy=(\d+) (\w+)=(\d+)", authority)
+    if (len(casts) != 2 or casts[0][1:] != ("1", "70", "rank", "3")
+            or casts[1][1] != "0" or casts[1][3:] != ("cooldown", "3000")):
+        raise RuntimeError(f"Expected one Grip across Absorb toggles: {casts}")
+    start, stop = int(casts[0][0]), int(casts[1][0])
+    payments = [row[0] for prev, row in zip(victim, victim[1:]) if prev[1] - row[1] >= 25]
+    if (len(payments) != 2 or start - payments[0] < 1500 or not start < payments[1] < start + 1000
+            or abs(stop - payments[1]) > 16
+            or int(casts[1][2]) != 69 - (stop - start) // 112):
+        raise RuntimeError(f"Grip payment or Absorb recheck failed: {payments} {casts}")
+    ticks = re.findall(r"JKX_GRIPPED target=0 time=(\d+) hp=(\d+)", authority)
+    if (ticks != [(str(start), "98")] or "JKX_SQUEEZE " in authority
+            or any(marker in owner + target for marker in ("JKX_GRIPPED ", "JKX_LIFT ", "JKX_SQUEEZE "))):
+        raise RuntimeError(f"Expected just the unprotected Grip tick: {ticks}")
+    for data in (authority, target):
+        after = [row for row in samples(data, 0) if row[0] >= stop + 500]
+        if not after or after[-1][2] != 98 or after[-1][1] > 60:
+            raise RuntimeError(f"Absorb or damage did not reconcile: {after[-1:]}")
+    for data in (authority, owner):
+        protected = [e for t, e, _ in samples(data, 1) if payments[0] + 500 <= t <= start - 300]
+        if not protected or min(protected) != 100:
+            raise RuntimeError("Protected Grip attempt consumed reserve")
+    print("Academy Absorb payments", payments, "Grip start/stop", casts)
 
 
 def check_grip_posture(data, role):
@@ -2904,7 +2939,12 @@ def run(args):
                                      "waitMsec 900", "emote taunt", "waitMsec 650", "echo GESTURE_BUSY", "taunt",
                                      "waitMsec 5300", "taunt", "waitMsec 6100"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
-            if args.grip:
+            if args.grip_absorb:
+                # Defer both peers until the second client is fully in game.
+                (game / "absorb.cfg").write_text("waitMsec 100\nexec absorb.cfg\n")
+                (game / "actions.cfg").write_text(
+                    "waitMsec 18000\necho PREDICT_START\nexec absorb.cfg\necho PREDICT_END\n")
+            elif args.grip:
                 # Let Academy spawn overhealth decay before measuring damage.
                 commands = ["waitMsec 18000" if args.academy_contact else "waitMsec 2000", "echo PREDICT_START"]
                 if args.grip == 2:
@@ -3440,6 +3480,25 @@ def run(args):
                 # The spectator also has 100 HP. Require the pickup life to lose spawn overhealth.
                 wait(server, log, re.compile(
                     r"JKX_MEDPAC_PICKUP slot=0 life=(\d+)\b[\s\S]*?JKX_MOVE client=0 life=\1 .*?hp=100\b"))
+        if args.grip_absorb:
+            victim = OUT / "client1/jkx"
+            pending = victim / "pending.cfg"
+            pending.write_text("force_absorb\nwaitMsec 100\nexec recast.cfg\n")
+            (victim / "recast.cfg").write_text("waitMsec 100\nexec recast.cfg\n")
+            pending.replace(victim / "absorb.cfg")
+            wait(server, log, re.compile(r"JKX_MOVE client=0 .*?replay=0 .*? energy=74\b"))
+            # Keep pressing through cancellation and the recheck. Waiting
+            # for the owner's marker proves the initial attempt took place.
+            cast = game / "pending.cfg"
+            cast.write_text("waitMsec 400\nset in_forceProbe 1\nwaitMsec 1600\necho GRIP_HELD\n"
+                            "waitMsec 2400\nset in_forceProbe 0\nwaitMsec 1500\n")
+            cast.replace(game / "absorb.cfg")
+            wait(proc, path, "GRIP_HELD", server=server)
+            if "JKX_GRIP slot=1 " in log.read_text(errors="replace"):
+                raise RuntimeError("Academy Grip began through active Absorb")
+            pending.write_text("force_absorb\nwaitMsec 480\nforce_absorb\nwaitMsec 2000\n")
+            pending.replace(victim / "recast.cfg")
+            wait(jobs[1], victim / "logs/prediction.log", "PREDICT_END", server=server)
         if args.seeing:
             viewer = OUT / "client1/jkx"
             wait(jobs[1], viewer / "logs/prediction.log", "JKX_TRICK_VIEW slot=1 viewer=0 hidden=1", server=server)
@@ -3861,6 +3920,9 @@ def run(args):
             authority = log.read_text(errors="replace")
             owner = path.read_text(errors="replace")
             target = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+            if args.grip_absorb:
+                check_grip_absorb(authority, owner, target)
+                return
             for data in (authority, owner):
                 casts = re.findall(r"JKX_GRIP slot=1 time=(\d+) active=(\d) energy=(\d+) (\w+)=(\d+)", data)
                 expected = 70
@@ -5278,6 +5340,8 @@ if __name__ == "__main__":
     scenario.add_argument("--gait-fix", type=int, choices=(0, 1),
                           help="Check Academy pistol run/walk limits with server-selected g_fixRunWalkAnims")
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
+    scenario.add_argument("--grip-absorb", action="store_true",
+                          help="Check Academy Absorb denial and interruption during one held Grip")
     scenario.add_argument("--charge-guard", action="store_true", help="Cast Lightning toward an owned wall charge")
     scenario.add_argument("--sentry", choices=["clear", "blocked", "reject", "expiry", "exhaust", "destroy"])
     scenario.add_argument("--binoculars", choices=["pickup", "empty", "selector"])
@@ -5368,6 +5432,11 @@ if __name__ == "__main__":
     duel_test.add_argument("--duel-drop", type=int, choices=(0, 1, 2))
     duel_test.add_argument("--duel-draw", action="store_true", help="Resolve a scoreless one-minute Academy Duel")
     args = parser.parse_args()
+    if args.grip_absorb:
+        if args.hud or args.latency or args.jitter or args.drop or args.academy_spawn:
+            parser.error("--grip-absorb uses the unimpaired Academy contact arena")
+        args.grip = 3
+        args.academy_contact = True
     if args.retail_selection and not args.arsenal:
         parser.error("--retail-selection requires --arsenal")
     if args.acrobatics and args.acrobatics.startswith("rebound") and not args.academy_contact:

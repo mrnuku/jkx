@@ -40,6 +40,13 @@ int jkxMultiplayerPlayer::DefendDamageMP( int damage, idEntity *attacker, idEnti
 	return damage;
 }
 
+void jkxMultiplayerPlayer::AbsorbHitJK3MP( ) {
+	if ( gameLocal.isServer && gameLocal.time > forcePowerSoundDebounce ) {
+		StartSound( "snd_absorbhit", SND_CHANNEL_ANY, 0, true, NULL );
+		forcePowerSoundDebounce = gameLocal.time + 400;
+	}
+}
+
 int jkxMultiplayerPlayer::AbsorbConversionMP( jkxMultiplayerPlayer &target, int rank, int spent ) {
 	const int now = gameLocal.time;
 	if ( !target.predicted.enhancement.absorbUntil || target.predicted.enhancement.absorbUntil < now ) {
@@ -52,9 +59,8 @@ int jkxMultiplayerPlayer::AbsorbConversionMP( jkxMultiplayerPlayer &target, int 
 		// sound deadline across protection, conversion and Drain.
 		if ( target.GetGameTitle( ) == jkx::GAME_JK2 ) {
 			StartSound( "snd_absorbhit", SND_CHANNEL_ANY, 0, true, NULL );
-		} else if ( now > target.forcePowerSoundDebounce ) {
-			target.StartSound( "snd_absorbhit", SND_CHANNEL_ANY, 0, true, NULL );
-			target.forcePowerSoundDebounce = now + 400;
+		} else {
+			target.AbsorbHitJK3MP( );
 		}
 	}
 	return residual;
