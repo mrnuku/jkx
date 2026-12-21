@@ -2,7 +2,7 @@
 #include "../../Projectile.h"
 #include "../weapon/WeaponFire.h"
 #include "BoltPrediction.h"
-#include "../jk3mp/Pistol.h"
+#include "Charge.h"
 
 jkxBoltPrediction::~jkxBoltPrediction( ) {
 	Clear( );
@@ -29,8 +29,12 @@ void jkxBoltPrediction::Start( idPlayer &player, const idDict &projectile, const
 						  ? projectile.GetString( "def_bolt_charged" )
 						  : profile.c_str( );
 	speed			= projectile.GetBool( "demp2_alt" ) ? 4096.0f : idProjectile::GetVelocity( &projectile ).Length( );
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && !profile.Icmp( "bolt_bryar" ) ) {
-		speed = jkx::pistolSpeedJK3MP;
+	radius			= 0.0f;
+	if ( !profile.Icmp( "bolt_bryar" ) ) {
+		if ( projectile.GetString( "def_bolt_charged" )[ 0 ] ) {
+			radius = jkx::PistolRadiusMP( charge );
+		}
+		speed = jkx::pistolSpeedMP;
 	}
 	start			= muzzle;
 	startTime		= gameLocal.time;
@@ -38,7 +42,8 @@ void jkxBoltPrediction::Start( idPlayer &player, const idDict &projectile, const
 		shots[ i ].pending			= true;
 		shots[ i ].awaitingSnapshot = true;
 		// Only Bowcaster fan directions are deterministic. Leave random spread to the server.
-		shots[ i ].direction = count > 1 ? jkxWeaponFire::BowcasterDirection( aim, false, i, count, 0.0f ) : aim[ 0 ];
+		shots[ i ].direction =
+			count > 1 ? jkxWeaponFire::BowcasterDirection( aim, false, i, count, 0.0f, true ) : aim[ 0 ];
 	}
 	Update( player );
 }
@@ -66,7 +71,13 @@ void jkxBoltPrediction::Update( idPlayer &player ) {
 			continue;
 		}
 		trace_t trace;
-		gameLocal.TracePoint( &player, trace, start, start + travel * shot.direction, MASK_SHOT_BOUNDINGBOX, &player );
+		const idVec3 end = start + travel * shot.direction;
+		if ( radius > 0.0f ) {
+			gameLocal.TraceBounds( &player, trace, start, end, idBounds( vec3_origin ).Expand( radius ),
+								   MASK_SHOT_BOUNDINGBOX, &player );
+		} else {
+			gameLocal.TracePoint( &player, trace, start, end, MASK_SHOT_BOUNDINGBOX, &player );
+		}
 		jkxBoltProjectile::Present( shot.visual, player.entityNumber, materialProfile.c_str( ), charge, blaster,
 									elapsed, trace.endpos, shot.direction );
 		if ( trace.fraction < 1.0f ) {

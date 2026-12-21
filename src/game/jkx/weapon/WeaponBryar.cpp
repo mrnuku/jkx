@@ -58,6 +58,9 @@ void jkxWeaponBryar::FireBryarPistol( bool altFire, int charge, float impactChar
 		const char *base = spawnArgs.GetString( "def_altprojectile" );
 		if ( !idStr::Icmp( base, "bryar_player_projectile_alt" ) ) {
 			attackAltDict.Set( "classname", charge > 1 ? va( "%s_%d", base, charge ) : base );
+			// LaunchProjectiles spawns the prepared dictionary without merging
+			// the selected definition again. Mirror its charge on the server.
+			attackAltDict.SetInt( "bryar_charge", charge );
 		}
 	}
 	const jkx::weaponFireProfile_t profile =

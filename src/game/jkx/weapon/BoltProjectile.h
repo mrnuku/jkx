@@ -44,7 +44,7 @@ public:
 	void Present( ) override;
 	static void Present( presentation_t &visual, int entityNumber, const char *profile, int charge, bool blaster,
 						 int age, const idVec3 &origin, const idVec3 &direction );
-	static idVec3 TraceSetStart( idEntity &owner, const idVec3 &muzzle );
+	static idVec3 TraceSetStart( idEntity &owner, const idVec3 &muzzle, jkx::weapon_t weapon, bool alternate );
 	void Launch( const idVec3 &start, const idVec3 &direction, const idVec3 &pushVelocity, float timeSinceFire,
 				 float damagePower ) override;
 

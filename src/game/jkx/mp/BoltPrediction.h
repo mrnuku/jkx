@@ -22,6 +22,7 @@ private:
 	idStr  profile;
 	idStr  materialProfile;
 	idVec3 start;
+	float  radius	 = 0;
 	float  speed	 = 0;
 	int	   charge	 = 0;
 	int	   startTime = -1;

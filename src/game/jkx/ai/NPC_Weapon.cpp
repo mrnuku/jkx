@@ -868,6 +868,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			jkx::SetNPCAmmo( spawnArgs, sharedWeapon, ammo - amount );
 		}
 	}
+	const idVec3 shotOrigin = jkxBoltProjectile::TraceSetStart( *this, muzzleOrigin, sharedWeapon, alternate );
 	for ( i = 0; i < attack_count; i++ ) {
 		if ( sharedWeapon == jkx::weapon_t::WP_BLASTER ) {
 			float		spread	 = profile.spread;
@@ -930,18 +931,18 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			}
 		}
 		if ( attack_hitscan ) {
-			gameLocal.HitScan( *attackDict, muzzleOrigin, dir, muzzleOrigin, this, false,
+			gameLocal.HitScan( *attackDict, shotOrigin, dir, muzzleOrigin, this, false,
 							   weaponDefinition != NULL ? profile.power : combat.aggressiveScale );
 		} else {
 			// launch the projectile
 			if ( !projectile.GetEntity( ) ) {
-				CreateProjectile( attackDict, muzzleOrigin, dir );
+				CreateProjectile( attackDict, shotOrigin, dir );
 			}
 			lastProjectile = projectile.GetEntity( );
 			if ( weaponDefinition != NULL ) {
 				jkxWeaponFire::PrepareProjectile( *lastProjectile, sharedWeapon, profile.impactCharge, alternate );
 			}
-			lastProjectile->Launch( muzzleOrigin, dir, pushVelocity, 0.0f,
+			lastProjectile->Launch( shotOrigin, dir, pushVelocity, 0.0f,
 									weaponDefinition != NULL ? profile.power : combat.aggressiveScale );
 			if ( weaponDefinition != NULL ) {
 				jkxWeaponFire::FinishProjectile( *lastProjectile, sharedWeapon, held );
@@ -1165,7 +1166,7 @@ void jkxNPC::UpdateWeaponPresentation( ) {
 bool jkxNPC::HasRifleShot( idActor &target, const idVec3 &attachment, idEntity **obstruction, idVec3 *impact ) {
 	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
 	const bool			bolt   = weapon == jkx::weapon_t::WP_BLASTER || weapon == jkx::weapon_t::WP_BRYAR_PISTOL;
-	const idVec3		muzzle = bolt ? jkxBoltProjectile::TraceSetStart( *this, attachment ) : attachment;
+	const idVec3 muzzle = bolt ? jkxBoltProjectile::TraceSetStart( *this, attachment, weapon, false ) : attachment;
 	trace_t trace;
 	// NPC_ShotEntity uses SPOT_CHEST and sweeps a four-unit box for the blaster.
 	const idPhysics *body  = target.GetPhysics( );

@@ -4638,10 +4638,12 @@ constexpr allocation unarmed = jkx::LegalizedForcePowers( "7-1-01000000000000003
 static_assert( !unarmed.level[ allocation::SaberDefense ] && !unarmed.level[ allocation::SaberThrow ] );
 }
 
-static_assert( jkx::PistolDamageJK3MP( false, 1 ) == 10 );
-static_assert( jkx::PistolDamageJK3MP( true, 1 ) == 15 );
-static_assert( jkx::PistolDamageJK3MP( true, 3 ) == 51 );
-static_assert( jkx::PistolDamageJK3MP( true, 5 ) == 85 );
+static_assert( jkx::PistolDamageMP( false, 1 ) == 10 );
+static_assert( jkx::PistolDamageMP( true, 1 ) == 15 );
+static_assert( jkx::PistolDamageMP( true, 3 ) == 51 );
+static_assert( jkx::PistolDamageMP( true, 5 ) == 85 );
+static_assert( jkx::pistolSpeedMP == 1600 );
+static_assert( jkx::PistolRadiusMP( 1 ) == 0.5f && jkx::PistolRadiusMP( 5 ) == 2.5f );
 
 static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_READY, 2, 351, 0, 0, 100, 350 ) == 1 );
 static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_READY, 2, 350, 0, 0, 100, 350 ) == 0 );
@@ -4853,6 +4855,7 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "ArenaTriggerTest.inl"
 #include "RocketInterceptTest.inl"
 #include "MissileSpeedTest.inl"
+#include "MuzzleTest.inl"
 #include "ArenaPrecacheTest.inl"
 static_assert( jkx::ArenaWeaponQuantity( 0, 100, true ) == 100 );
 static_assert( jkx::ArenaWeaponQuantity( 0, 100, false ) == 50 );

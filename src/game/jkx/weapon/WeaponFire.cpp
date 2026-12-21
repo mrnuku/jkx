@@ -4,6 +4,7 @@
 #include "BoltProjectile.h"
 #include "ProjectileLaunch.h"
 #include "../entity/WeaponShooter.h"
+#include "../entity/WeaponShooterPolicy.h"
 #include "../force/Powers.h"
 #include "../sp/WeaponData.h"
 #include "../sp/weapon/LastCharge.h"
@@ -297,14 +298,27 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 	return result;
 }
 
-idVec3 jkxWeaponFire::BowcasterDirection( const idMat3 &aim, bool altFire, int bolt, int count, float npcSpread ) {
+idVec3 jkxWeaponFire::CalcMuzzlePointMP( jkx::weapon_t weapon, bool academy, const idVec3 &eye, const idMat3 &aim ) {
+	// CalcMuzzlePoint offsets height along world Z even when looking up.
+	// Q4 axis 1 points left. Raven's WP_MuzzlePoint stores positive right.
+	const jkx::shooterMuzzle_t offset = jkx::WeaponShooterMuzzleMP( weapon, academy );
+	idVec3					   point  = eye + aim[ 0 ] * offset.forward - aim[ 1 ] * offset.right;
+	point.z += offset.up;
+	point.SnapInt( );
+	return point;
+}
+
+idVec3 jkxWeaponFire::BowcasterDirection( const idMat3 &aim, bool altFire, int bolt, int count, float npcSpread,
+										  bool predictFan ) {
 	if ( altFire ) {
 		return aim[ 0 ];
 	}
 	idAngles angles = aim[ 0 ].ToAngles( );
-	angles.pitch += gameLocal.random.CRandomFloat( );
+	if ( !predictFan ) {
+		angles.pitch += gameLocal.random.CRandomFloat( );
+	}
 	angles.yaw += 5.0f * ( bolt - ( count - 1 ) * 0.5f );
-	if ( npcSpread > 0.0f ) {
+	if ( !predictFan && npcSpread > 0.0f ) {
 		angles.pitch += gameLocal.random.CRandomFloat( ) * npcSpread;
 		angles.yaw += gameLocal.random.CRandomFloat( ) * npcSpread;
 	}
@@ -589,13 +603,8 @@ bool jkxWeaponFire::FireStunBaton( idActor &owner, const idVec3 &origin, const i
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && owner.IsType( idPlayer::Type ) ) {
 		return !gameLocal.isClient && FireStunBatonJK3MP( static_cast<idPlayer &>( owner ), direction );
 	}
-	// Outcast WP_TraceSetStart and WP_FireStunBaton use the same five-unit hull.
 	const idBounds hull	  = idBounds( vec3_origin ).Expand( 5.0f );
-	idVec3		   center = owner.GetPhysics( )->GetOrigin( );
-	center.z			  = origin.z;
-	trace_t clearance;
-	gameLocal.TraceBounds( &owner, clearance, center, origin, hull, MASK_SOLID | CONTENTS_PROJECTILECLIP, &owner );
-	const idVec3 start = clearance.fraction > 0.0f && clearance.fraction < 1.0f ? clearance.endpos : origin;
+	const idVec3   start  = jkxBoltProjectile::TraceSetStart( owner, origin, jkx::weapon_t::WP_STUN_BATON, false );
 	trace_t trace;
 	gameLocal.TraceBounds( &owner, trace, start, start + 25.0f * direction, hull,
 						   CONTENTS_SOLID | CONTENTS_BODY | CONTENTS_PROJECTILECLIP, &owner );

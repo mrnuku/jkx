@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../weapon/DeployedCharge.h"
 #include "../weapon/WeaponFire.h"
+#include "../weapon/BoltProjectile.h"
 #include "MapShooter.h"
 #include "WeaponShooter.h"
 #include "WeaponShooterPolicy.h"
@@ -194,12 +195,9 @@ bool jkxWeaponShooter::FireWeapon( ) {
 	// weapon offset from the dummy client's zero viewheight instead.
 	idVec3 start = GetPhysics( )->GetOrigin( );
 	if ( gameLocal.isMultiplayer ) {
-		const jkx::shooterMuzzle_t muzzle = jkx::WeaponShooterMuzzleMP( weapon );
-		start += aim[ 0 ] * 12.0f;
-		start -= aim[ 1 ] * muzzle.right;
-		start.z += muzzle.up;
-		start.SnapInt( );
+		start = jkxWeaponFire::CalcMuzzlePointMP( weapon, true, start, aim );
 	}
+	start = jkxBoltProjectile::TraceSetStart( *this, start, weapon, alt );
 
 	// The shooter has no charge command. Raven's zero-initialized client
 	// measures held time from the beginning of the level.
