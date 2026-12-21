@@ -52,15 +52,17 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 		if ( wsfl.attack && jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
 			return;
 		}
+		// On a forced MP release, PM_DoChargedWeapons restores ATTACK
+		// without clearing ALT_ATTACK. PM_Weapon then prefers alternate.
+		const bool			alternate = gameLocal.isMultiplayer && altFire;
 		const int			elapsed = Max( 0, gameLocal.time - weaponChargeTime );
-		const fireProfile_t profile = jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BOWCASTER, false, elapsed,
-															  gameLocal.isMultiplayer ? -1 : AmmoAvailable( ) );
+		const fireProfile_t profile	  = jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BOWCASTER, alternate, elapsed,
+																gameLocal.isMultiplayer ? -1 : AmmoAvailable( ) );
 		CancelTrigger( );
 		// Raven's PM_DoChargedWeapons reasserts attack on button-up. This
 		// release path calls FireShot directly after the MP drain has run.
-		const int cost = gameLocal.isMultiplayer ? 5 : profile.energyPerShot;
-		if ( AmmoAvailable( ) >= cost ) {
-			FireShot( false, profile );
+		if ( AmmoAvailable( ) >= profile.energyPerShot ) {
+			FireShot( alternate, profile );
 		}
 		return;
 	}
@@ -71,7 +73,7 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 		StartSound( "snd_charge", SND_CHANNEL_ITEM, 0, false, NULL );
 		if ( !jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
 			CancelTrigger( );
-			FireShot( false, FireProfile( false ) );
+			FireShot( altFire, FireProfile( altFire ) );
 		}
 	}
 }

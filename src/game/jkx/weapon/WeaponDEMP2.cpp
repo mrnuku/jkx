@@ -31,8 +31,6 @@ void jkxWeaponDEMP2::ProcessTrigger( bool altFire ) {
 		const int	  held	  = gameLocal.time - weaponChargeTime;
 		fireProfile_t profile = jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_DEMP2, true, held, AmmoAvailable( ) );
 		if ( mp ) {
-			// WP_DEMP2_AltFire uses a 700 ms charge unit independently of ammo drain.
-			profile.charge = idMath::ClampInt( 1, 3, held / 700 );
 			profile.power  = float( 1 + profile.charge * ( profile.charge - 1 ) );
 		}
 		CancelTrigger( );
@@ -49,7 +47,9 @@ void jkxWeaponDEMP2::ProcessTrigger( bool altFire ) {
 			StartSound( "snd_charge", SND_CHANNEL_WEAPON, 0, false, NULL );
 			if ( !jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
 				CancelTrigger( );
+				firingCharge = 1;
 				FireShot( true, FireProfile( true ) );
+				firingCharge = 0;
 			}
 		}
 		return;

@@ -50,15 +50,12 @@ void jkxWeapon::PresentRemoteShot( bool altFire ) {
 }
 
 void jkxWeapon::FireShot( bool altFire, const fireProfile_t &profile, float power ) {
-	const jkx::weapon_t		type	= jkxWeaponFire::FromClass( GetClassname( ) );
-	const jkx::chargeRule_t rule	= jkx::ChargeRule( type, owner->GetGameTitle( ) == jkx::GAME_JK3 );
-	const bool charged = gameLocal.isMultiplayer && rule.chargeSub && jkxWeaponFire::Charges( type, altFire );
-	const int				cost	= charged ? rule.energyPerShot : profile.energyPerShot;
-	if ( !AttackWithAmmoCost( altFire, profile.numProjectiles, profile.spread, 0.0f, power, cost, true ) ) {
+	if ( !AttackWithAmmoCost( altFire, profile.numProjectiles, profile.spread, 0.0f, power, profile.energyPerShot,
+							  true ) ) {
 		return;
 	}
 	alternateShot  = altFire;
-	nextAttackTime = gameLocal.time + ( charged ? rule.fireTime : profile.fireTime );
+	nextAttackTime = gameLocal.time + profile.fireTime;
 	PlayShot( altFire );
 	if ( gameLocal.isMultiplayer && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_FIRE_POSE slot=%d frame=%d weapon=%d alt=%d replay=%d\n", owner->entityNumber,

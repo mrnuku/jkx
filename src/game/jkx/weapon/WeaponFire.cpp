@@ -279,6 +279,17 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 			result.energyPerShot  = rule.energyPerShot;
 			result.fireTime		  = rule.fireTime;
 			result.numProjectiles = rule.numProjectiles;
+		} else if ( Charges( weapon, altFire ) ) {
+			// PM_DoChargedWeapons already paid the intervening ticks. Apply
+			// the release cost and delay before any firing-time modifier.
+			const chargeRule_t charge = ChargeRule( weapon, academy );
+			result.energyPerShot	  = charge.energyPerShot;
+			result.fireTime			  = charge.fireTime;
+			if ( weapon == weapon_t::WP_DISRUPTOR ) {
+				result.charge = DisruptorChargeMP( held, academy && SiegeJK3MP( ) );
+			} else if ( weapon == weapon_t::WP_DEMP2 ) {
+				result.charge = DempChargeMP( held );
+			}
 		}
 	}
 	result.fireTime = jkx::RageFireTime( result.fireTime, jkx::ActiveRank( wielder, jkx::campaignPower_t::Rage ),
@@ -506,8 +517,11 @@ void jkxWeaponFire::PrepareHitscan( idDict &attack, jkx::weapon_t weapon, bool a
 	if ( weapon != jkx::weapon_t::WP_DISRUPTOR || !altFire ) {
 		return;
 	}
-	const bool full = charge == 10;
-	const int  traces = charge < 3 ? 1 : ( charge < 6 ? 2 : 3 );
+	const bool full = gameLocal.isMultiplayer ? charge == jkx::DisruptorMaximumMP( jkx::SiegeJK3MP( ) ) : charge == 10;
+	const int  traces = gameLocal.isMultiplayer ? jkx::DisruptorTracesMP( charge )
+												: ( charge < 3	 ? 1
+													: charge < 6 ? 2
+																 : 3 );
 	attack.SetFloat( "penetrate", traces > 1 ? 1.0f : 0.0f );
 	attack.SetBool( "penetrate_damageable", traces > 1 );
 	attack.SetInt( "penetrate_max_hits", traces );
