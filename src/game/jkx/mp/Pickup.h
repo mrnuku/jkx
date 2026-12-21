@@ -1,7 +1,16 @@
 #pragma once
 
+#include "../GameVariant.h"
+
 namespace jkx {
 bool InhibitArenaPickup( const char *name );
+
+// Outcast G_SpawnItem registers the pickup before FinishSpawningItem
+// applies the weapon mask. Academy tests the mask first. Both register
+// ammunition and deployables before saber-only play removes them.
+constexpr bool RegisterInhibitedItem( gameVariant_t variant, bool weapon ) {
+	return variant == gameVariant_t::JK2MP || ( variant == gameVariant_t::JK3MP && !weapon );
+}
 
 // HasSetSaberOnly includes the non-selectable emplacement and turret bits.
 constexpr bool HasSetSaberOnly( int disabled, bool academy ) {
