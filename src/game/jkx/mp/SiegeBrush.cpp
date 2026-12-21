@@ -40,7 +40,7 @@ void jkxSiegeBrush::Damage( idEntity *inflictor, idEntity *attacker, const idVec
 		 idStr::Icmp( damageDefName, "damage_saber_3" ) ) {
 		return;
 	}
-	if ( !jkx::BrushDamageAllowed( damageDefName, !idStr::Icmp( filter, "heavy" ) ) ) {
+	if ( !jkx::BrushDamageAllowed( damageDefName, !idStr::Icmp( filter, "heavy" ), attacker ) ) {
 		return;
 	}
 	idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );

@@ -5,6 +5,7 @@
 #include "../sp/NPCFire.h"
 #include "../sp/NPCInventory.h"
 #include "../sp/weapon/ThermalDrop.h"
+#include "../sp/weapon/Melee.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../weapon/Blaster.h"
 #include "../force/Powers.h"
@@ -23,6 +24,7 @@
 #include "SquadTactics.h"
 #include "StormtrooperTactics.h"
 extern const idEventDef AI_WeaponChargeFire( "<weaponChargeFire>", "ssd" );
+extern const idEventDef AI_MeleeContact( "<campaignMeleeContact>", "s" );
 extern const idEventDef AI_CombatE11Shot( "<jkxCombatE11Shot>", "sd" );
 extern const idEventDef AI_ScriptedE11Shot( "<jkxScriptedE11Shot>", "s" );
 
@@ -452,6 +454,55 @@ bool jkxNPC::ProtectedOpponent( const idEntity *target ) const {
 			 target->spawnArgs.GetBool( "forced_march" ) );
 }
 
+void jkxNPC::Event_MeleeContact( const char *attackName ) {
+	if ( health <= 0 || IsHidden( ) || ai_disableAttacks.GetBool( ) || spawnArgs.GetBool( "weapon_none" ) ||
+		 spawnArgs.GetBool( "no_ranged_fire" ) || ProtectedOpponent( enemy.ent ) ||
+		 jkxWeaponFire::Equipped( *this ) != jkxWeaponFire::FromAttack( attackName ) ) {
+		return;
+	}
+	const bool rifle = jkxWeaponFire::FromAttack( attackName ) == jkx::weapon_t::WP_TUSKEN_RIFLE;
+	// FireWeapon resamples the actor's current aim at contact.
+	jkxWeaponMelee::Melee( *this, rifle ? InfantryMuzzle( attackName ) : GetEyePosition( ), viewAxis[ 0 ], false );
+}
+
+bool jkxNPC::StartMeleeSP( const char *attackName, bool rifle ) {
+	const char *deadline = rifle ? "weapon_next_tusken_rifle" : "weapon_next_melee";
+	if ( health <= 0 || gameLocal.time < spawnArgs.GetInt( deadline ) ||
+		 jkx::TimedLockedChannelJK3( *this, ANIMCHANNEL_TORSO ) ) {
+		return false;
+	}
+	if ( CinematicDirectFire( ) ) {
+		return jkxWeaponMelee::Melee( *this, rifle ? InfantryMuzzle( attackName ) : GetEyePosition( ), viewAxis[ 0 ],
+									  false );
+	}
+	const bool droid = !rifle && jkx::DroidMeleeSP( *this );
+	int		   pose	 = 0;
+	if ( rifle ) {
+		for ( int i = 0; i < 1000 && !pose; ++i ) {
+			pose = animator.GetAnim( staffMoves[ 1 + gameLocal.random.RandomInt( 3 ) ] );
+		}
+	} else {
+		pose = jkx::PickMeleeAnimSP( *this, false, droid );
+	}
+	if ( pose ) {
+		torsoAnim.PlayAnim( pose );
+		if ( droid || ( !move.fl.crouching && GetPhysics( )->GetLinearVelocity( ) == vec3_zero ) ) {
+			legsAnim.PlayAnim( pose );
+		}
+	}
+	// PM_Weapon reuses the remaining torso time at contact. Its expiry
+	// is relative to the swing start, not an extra delay after impact.
+	const int delay = jkx::MeleeDelaySP( droid, gameLocal.time, spawnArgs.GetInt( "attackDebounceTime" ) );
+	const int hold	= pose ? jkx::MeleeDurationSP( *this, pose ) : 0;
+	spawnArgs.SetInt( deadline, gameLocal.time + Max( delay, hold ) );
+	if ( delay ) {
+		PostEventMS( &AI_MeleeContact, delay, attackName );
+		return true;
+	}
+	return jkxWeaponMelee::Melee( *this, rifle ? InfantryMuzzle( attackName ) : GetEyePosition( ), viewAxis[ 0 ],
+								  false );
+}
+
 bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *target, const idVec3 &pushVelocity ) {
 	if ( ProtectedOpponent( target ) ) {
 		return false;
@@ -474,13 +525,11 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 									 weapon == jkx::weapon_t::WP_TUSKEN_STAFF && UsesAlternateFire( attackName ) );
 		}
 		if ( request == jkx::npcAttack_t::Melee ) {
-			if ( gameLocal.time < spawnArgs.GetInt( "weapon_next_tusken_rifle" ) ) {
-				return false;
-			}
-			spawnArgs.SetInt( "weapon_next_tusken_rifle",
-							  gameLocal.time + jkxWeaponFire::Profile( *this, weapon, false ).fireTime );
-			return jkxWeaponMelee::Melee( *this, InfantryMuzzle( attackName ), viewAxis[ 0 ], false );
+			return StartMeleeSP( attackName, true );
 		}
+	}
+	if ( weapon == jkx::weapon_t::WP_MELEE ) {
+		return StartMeleeSP( attackName, false );
 	}
 	const idDict *attackDict =
 		gameLocal.FindEntityDefDict( spawnArgs.GetString( va( "def_attack_%s", attackName ) ), false );
@@ -497,14 +546,6 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 			}
 			attackDict = gameLocal.FindEntityDefDict( key, false );
 		}
-	}
-	if ( weapon == jkx::weapon_t::WP_MELEE && AcademyBehavior( ) ) {
-		if ( gameLocal.time < spawnArgs.GetInt( "weapon_next_melee" ) ) {
-			return false;
-		}
-		spawnArgs.SetInt( "weapon_next_melee",
-						  gameLocal.time + jkxWeaponFire::Profile( *this, weapon, false ).fireTime );
-		return jkxWeaponMelee::Melee( *this, GetEyePosition( ), viewAxis[ 0 ], false );
 	}
 	if ( weapon == jkx::weapon_t::WP_STUN_BATON ) {
 		if ( gameLocal.time < spawnArgs.GetInt( "weapon_next_baton" ) ) {

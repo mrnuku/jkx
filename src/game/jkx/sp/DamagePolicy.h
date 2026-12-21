@@ -23,8 +23,9 @@ inline bool NonLocationSpecificDamage( gameTitle_t title, const char *name ) {
 		   !strcmp( name, "flechette_grenade_damage" ) || !strcmp( name, "thermal_damage" ) ||
 		   !strcmp( name, "detpack_damage" ) || !strcmp( name, "tripmine_damage" ) ||
 		   !strcmp( name, "damage_tripmine" ) || !strcmp( name, "damage_tripmine_player_shot" ) ||
-		   !strcmp( name, "academy_melee_damage" ) || !strcmp( name, "damage_force_grip" ) ||
-		   !strcmp( name, "damage_crushing_tree" ) || !strcmp( name, "damage_tower_crush" );
+		   !strcmp( name, "academy_melee_damage" ) || !strcmp( name, "academy_heavy_melee_damage" ) ||
+		   !strcmp( name, "damage_force_grip" ) || !strcmp( name, "damage_crushing_tree" ) ||
+		   !strcmp( name, "damage_tower_crush" );
 }
 
 constexpr int RegionDamage( int damage, int quarters ) {

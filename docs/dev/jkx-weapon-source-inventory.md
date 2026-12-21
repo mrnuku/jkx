@@ -2485,3 +2485,15 @@ Release client, dedicated server, module and combat policy fixture passed. The s
 The native converter reads effects/melee/punch_impact.efx through the same particle parser as the two kick effects. The punch has one spherical burst and four sound choices. The kick graphs keep four stages and five samples. The Yavin weapon-views step stages the punch separately so existing specialist receipts stay valid. Release conversion through `jkxQ3Convert --title jk3 jk3-punch` produced eight files including the steam material, sprite graph and decoded samples. The generated BSE uses generatedNormal for axisFromSphere. Actual playback remains an A9 check.
 
 The arena reader passes an explicit CFL_HEAVYMELEE flag through the editable class declaration. The only occurrence in the shipped Wookiee profile is commented out. The native Raven text fixture checks an authored grant and reset on the next class. This stage verifies import only.
+
+### A6 melee and specialist weapons
+
+The campaign [strike](../../src/game/jkx/weapon/WeaponMelee.cpp "jkxWeaponMelee::Melee") follows Raven 85f5846 and d71d53e8 WP_Melee. Both sweep a six-unit box over 32 units for players or 64 for NPCs. Both use primary damage on the ordinary fire event. Academy adds the non-Chewie heavy multiplier from NPC_SetMiscDefaultData and the OpenJK world impact. The native contact event preserves the attacker's authority. [NPC windup](../../src/game/jkx/ai/NPC_Weapon.cpp "jkxNPC::StartMeleeSP") skips 300 ms for PM_DroidMelee's five classes and repeat swings. Animation duration counts all frames in Outcast and one fewer in Academy. This does not grant equipment.
+
+Both MP titles use a six-unit baton box, eight-unit reach, 20 damage and 700 ms of shock. Campaigns retain 5, 25, 22 and 1500 ms respectively. Academy MP punch cadence precedes arm rejection. Contact sounds play on the attacker and the Siege grant doubles 10/12 damage. JK3MP baton vehicle electrification and dead NPC handling need MP actor support. Check an occupied speeder and dead droid after those producers land.
+
+Academy [gas pulses](../../src/game/jkx/weapon/BoltProjectile.cpp "jkxBoltProjectile::NoghriGasCloudThink") filter the current stick carrier, mechanical and protected classes before bypassing armor. The separate direct hit remains intact. Compare a disarmed Noghri with a new stick carrier. Academy MP concussion bursts on a raised saber. Alternate fire clears support, sets 100/250 ms recoil and permits three traces with mover and solid stops. Galak Mech's 10 damage exception needs an MP Galak actor and a paired ordinary target.
+
+Correction to the earlier Wampa review. Academy bg_pmove.cpp PM_WeaponWampa runs on the captive. AI_Wampa.cpp owns EF_HELD_BY_WAMPA acquisition and release. JKX lacks that owner. Check BOTH_HANG_IDLE to BOTH_HANG_ATTACK, 150 ms saber trail, switch countdown, idle reset and release once capture exists.
+
+Release compilation, the combat policy fixture and native class parser passed. Converted punch media were staged. A9 still owes live contact, interruption, gas, brush and client feedback checks. No gameplay verification credit here.

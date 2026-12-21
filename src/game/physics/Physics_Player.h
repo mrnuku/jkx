@@ -82,6 +82,7 @@ public:
 	}
 	void					SetPlayerInput( const usercmd_t &cmd, const idAngles &newViewAngles );
 	void SetKnockBack( const int knockBackTime, bool replaceTimer = false );
+	void ConcussionRecoilJK3MP( int msec );
 	// Isolated diagnostic replay: replace inherited movement timers exactly.
 	void					RestoreKnockBack( const int knockBackTime );
 	int						GetKnockBack( void ) const;

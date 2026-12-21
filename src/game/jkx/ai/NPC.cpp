@@ -1376,6 +1376,7 @@ static const idEventDef AI_SetNamedLeader( "setNamedLeader", "s", 'd' );
 extern const idEventDef AI_ScriptedE11Shot;
 extern const idEventDef AI_CombatE11Shot;
 extern const idEventDef AI_WeaponChargeFire;
+extern const idEventDef AI_MeleeContact;
 
 CLASS_DECLARATION( idAI, jkxNPC )
 EVENT( AI_CheckRemoval, jkxNPC::Event_CheckRemoval )
@@ -1383,6 +1384,7 @@ EVENT( AI_Attack, jkxNPC::Event_Attack )
 EVENT( AI_ScriptedE11Shot, jkxNPC::Event_ScriptedE11Shot )
 EVENT( AI_CombatE11Shot, jkxNPC::Event_CombatE11Shot )
 EVENT( AI_WeaponChargeFire, jkxNPC::Event_WeaponChargeFire )
+EVENT( AI_MeleeContact, jkxNPC::Event_MeleeContact )
 EVENT( AI_StartNavGoal, jkxNPC::Event_StartNavGoal )
 EVENT( AI_SetActor, jkxNPC::Event_SetActor )
 EVENT( AI_LookTarget, jkxNPC::Event_LookTarget )

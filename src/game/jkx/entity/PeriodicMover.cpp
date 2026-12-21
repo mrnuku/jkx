@@ -238,7 +238,7 @@ void jkxPeriodicMover::Damage( idEntity *inflictor, idEntity *attacker, const id
 							   float damageScale, int location ) {
 	// SP_func_rotating clears the flags while calling SP_func_breakable.
 	// Rotation axes and radar flags must not become brush damage filters.
-	if ( gameLocal.isClient || !fl.takedamage || !jkx::BrushDamageAllowed( damageDefName, false ) ) {
+	if ( gameLocal.isClient || !fl.takedamage || !jkx::BrushDamageAllowed( damageDefName, false, attacker ) ) {
 		return;
 	}
 	if ( jkx::ProtectedBrush( *this, attacker ) ) {

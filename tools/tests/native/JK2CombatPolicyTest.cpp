@@ -3832,7 +3832,14 @@ static_assert( jkx::EWebExitRadius( 41, 32, 24 ) == 49 );
 #include "MapShooterTest.inl"
 #include "WeaponShooterTest.inl"
 
+#include "src/game/jkx/jk3sp/weapon/Noghri.h"
+
 int main( ) {
+	if ( !jkx::ImmuneToGasJK3( false, false, "" ) || !jkx::ImmuneToGasJK3( true, true, "jedi" ) ||
+		 !jkx::ImmuneToGasJK3( true, false, "hazard_trooper" ) || !jkx::ImmuneToGasJK3( true, false, "sentry" ) ||
+		 jkx::ImmuneToGasJK3( true, false, "noghri" ) || jkx::ImmuneToGasJK3( true, false, "player" ) ) {
+		return 1;
+	}
 	if ( !CheckSiegeAmmo( ) ) {
 		return 1;
 	}
@@ -4865,6 +4872,9 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "BryarTest.inl"
 #include "DempTest.inl"
 #include "DisruptorTest.inl"
+#include "ConcussionTest.inl"
+#include "StrikeTest.inl"
+#include "CampaignMeleeTest.inl"
 #include "DeployTest.inl"
 #include "ExplosiveTest.inl"
 #include "ThermalDropTest.inl"

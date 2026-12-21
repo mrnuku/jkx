@@ -2425,6 +2425,15 @@ int idPhysics_Player::GetKnockBack( void ) const {
 	return ( current.movementFlags & PMF_TIME_KNOCKBACK ) ? current.movementTime : 0;
 }
 
+void idPhysics_Player::ConcussionRecoilJK3MP( int msec ) {
+	// WP_FireConcussionAlt clears support and replaces pm_time. Water jumps
+	// check that clock even though Raven leaves the timed flags untouched.
+	groundPlane			 = false;
+	walking				 = false;
+	groundEntityPtr		 = NULL;
+	current.movementTime = msec;
+}
+
 bool idPhysics_Player::IsJumpHeld( void ) const {
 	return ( current.movementFlags & PMF_JUMP_HELD ) != 0;
 }

@@ -7,6 +7,7 @@
 #include "BoltProjectile.h"
 #include "ProjectileLaunch.h"
 #include "SaberBlade.h"
+#include "Strike.h"
 #include "../OutcastRandom.h"
 #include "../entity/WeaponShooter.h"
 #include "../entity/WeaponShooterPolicy.h"
@@ -577,12 +578,12 @@ void jkxWeaponFire::PrepareHitscan( idDict &attack, jkx::weapon_t weapon, bool a
 }
 
 void jkxWeaponFire::ConcussionImpactJK3MP( idEntity &owner, idEntity &victim, const idVec3 &direction ) {
-	if ( gameLocal.isClient || &owner == &victim || victim.health <= 0 || victim.fl.noknockback ||
+	if ( gameLocal.isClient || &owner == &victim || victim.health <= 0 ||
 		 !victim.IsType( jkxMultiplayerPlayer::Type ) ) {
 		return;
 	}
 	jkxMultiplayerPlayer &target = static_cast<jkxMultiplayerPlayer &>( victim );
-	if ( target.IsInVehicle( ) || target.OperatingGun( ) || target.BotState( ).hand == jkx::handExtend_t::Knockdown ) {
+	if ( target.IsInVehicle( ) || target.OperatingGun( ) || target.KnockedDown( ) ) {
 		return;
 	}
 	// WP_FireConcussionAlt applies its own push to a surviving player
@@ -598,23 +599,24 @@ void jkxWeaponFire::ConcussionImpactJK3MP( idEntity &owner, idEntity &victim, co
 	target.GetPhysics( )->SetLinearVelocity( velocity );
 }
 
-idEntity *jkxWeaponFire::TraceMeleeJK3MP( idPlayer &owner, trace_t &trace ) {
+idEntity *jkxWeaponFire::TraceMeleeMP( idPlayer &owner, trace_t &trace ) {
+	const jkx::batonStrike_t strike = jkx::BatonStrike( gameLocal.GameVariant( ) );
 	const idMat3 axis	= owner.viewAngles.ToMat3( );
 	const idVec3 muzzle = owner.GetEyePosition( ) - idVec3( 0, 0, 6 ) + 20.0f * axis[ 0 ] - 4.0f * axis[ 1 ];
 	// The initial fist or baton hull can already overlap a touching opponent.
 	// Q4 tests contents on a stationary trace and crossings on a sweep.
-	const idBounds bounds = idBounds( vec3_origin ).Expand( 6.0f );
-	gameLocal.TraceBounds( &owner, trace, muzzle, muzzle, bounds, MASK_SHOT_BOUNDINGBOX, &owner );
+	const idBounds bounds = idBounds( vec3_origin ).Expand( strike.radius );
+	const int	   mask	  = MASK_SHOT_BOUNDINGBOX | CONTENTS_CORPSE;
+	gameLocal.TraceBounds( &owner, trace, muzzle, muzzle, bounds, mask, &owner );
 	if ( trace.fraction == 1.0f ) {
-		gameLocal.TraceBounds( &owner, trace, muzzle, muzzle + 8.0f * axis[ 0 ], bounds, MASK_SHOT_BOUNDINGBOX,
-							   &owner );
+		gameLocal.TraceBounds( &owner, trace, muzzle, muzzle + strike.reach * axis[ 0 ], bounds, mask, &owner );
 	}
 	return trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
 }
 
-static bool FireStunBatonJK3MP( idPlayer &owner, const idVec3 &direction ) {
+static bool FireStunBatonMP( idPlayer &owner, const idVec3 &direction ) {
 	trace_t	  trace;
-	idEntity *hit = jkxWeaponFire::TraceMeleeJK3MP( owner, trace );
+	idEntity *hit = jkxWeaponFire::TraceMeleeMP( owner, trace );
 	if ( !hit || !hit->fl.takedamage || hit == gameLocal.world ) {
 		return false;
 	}
@@ -625,23 +627,30 @@ static bool FireStunBatonJK3MP( idPlayer &owner, const idVec3 &direction ) {
 		hit->StartSoundShader( declManager->FindSound( sound, false ), SND_CHANNEL_WEAPON, 0, true, NULL );
 	}
 	// Preserve the stun baton damage identity for half absorption and no knockback.
-	jkx::DamageAtContactMP( *hit, &owner, &owner, direction, "damage_stun_baton", 20.0f / 22.0f, INVALID_JOINT,
+	const jkx::batonStrike_t strike = jkx::BatonStrike( gameLocal.GameVariant( ) );
+	jkx::DamageAtContactMP( *hit, &owner, &owner, direction, "damage_stun_baton", strike.damage / 22.0f, INVALID_JOINT,
 							trace.endpos );
 	if ( hit->IsType( jkxMultiplayerPlayer::Type ) ) {
-		static_cast<jkxMultiplayerPlayer *>( hit )->BatonShockJK3MP( );
+		static_cast<jkxMultiplayerPlayer *>( hit )->BatonShockMP( strike.shock );
 	}
 	return true;
 }
 
 bool jkxWeaponFire::FireStunBaton( idActor &owner, const idVec3 &origin, const idVec3 &direction ) {
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && owner.IsType( idPlayer::Type ) ) {
-		return !gameLocal.isClient && FireStunBatonJK3MP( static_cast<idPlayer &>( owner ), direction );
+	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+	if ( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP ) {
+		return !gameLocal.isClient && owner.IsType( idPlayer::Type ) &&
+			   FireStunBatonMP( static_cast<idPlayer &>( owner ), direction );
 	}
-	const idBounds hull	  = idBounds( vec3_origin ).Expand( 5.0f );
+	const jkx::batonStrike_t strike = jkx::BatonStrike( variant );
+	const idBounds			 hull	= idBounds( vec3_origin ).Expand( strike.radius );
 	const idVec3   start  = jkxBoltProjectile::TraceSetStart( owner, origin, jkx::weapon_t::WP_STUN_BATON, false );
 	trace_t trace;
-	gameLocal.TraceBounds( &owner, trace, start, start + 25.0f * direction, hull,
-						   CONTENTS_SOLID | CONTENTS_BODY | CONTENTS_PROJECTILECLIP, &owner );
+	const int				 mask = CONTENTS_SOLID | CONTENTS_BODY | CONTENTS_PROJECTILECLIP;
+	gameLocal.TraceBounds( &owner, trace, start, start, hull, mask, &owner );
+	if ( trace.fraction == 1.0f ) {
+		gameLocal.TraceBounds( &owner, trace, start, start + strike.reach * direction, hull, mask, &owner );
+	}
 	idEntity *victim = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
 	if ( victim == NULL || !victim->fl.takedamage ) {
 		return false;
@@ -653,7 +662,7 @@ bool jkxWeaponFire::FireStunBaton( idActor &owner, const idVec3 &origin, const i
 		victim->Damage( &owner, &owner, direction, "damage_stun_baton_breakable", 1.0f, INVALID_JOINT );
 		return true;
 	}
-	victim->spawnArgs.SetInt( "shockedUntil", gameLocal.time + 1500 );
+	victim->spawnArgs.SetInt( "shockedUntil", gameLocal.time + strike.shock );
 	gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, "effects/jk2/baton_impact", false ), trace.endpos,
 						  trace.c.normal.ToMat3( ) );
 	jkx::DamageAtContactMP( *victim, &owner, &owner, direction, "damage_stun_baton", 1.0f, INVALID_JOINT,

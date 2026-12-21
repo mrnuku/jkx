@@ -464,6 +464,13 @@ idVec3 idProjectile::DeadReckonOrigin( int atTime ) const {
 	return launchOrig + ( flightMS * 0.001f ) * launchSpeed * launchDir;
 }
 
+namespace jkx {
+static bool ConcussionMissileJK3MP( const idProjectile &missile ) {
+	return gameLocal.isMultiplayer && missile.GetGameTitle( ) == GAME_JK3 &&
+		   !idStr::Icmp( missile.spawnArgs.GetString( "def_damage" ), "concussion_arena_damage" );
+}
+} // namespace jkx
+
 /*
 =================
 idProjectile::Launch
@@ -570,10 +577,14 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 	contents = 0;
 	clipMask = GetClipMask( &spawnArgs );
 
-	if ( jk2::ExplodesOnSaberGuard( spawnArgs ) ||
-		 ( IsType( jkxBoltProjectile::Type ) && !spawnArgs.GetString( "def_splash_damage" )[ 0 ] &&
-		   ( jk2::SaberMissileWeapon( spawnArgs ) != jkx::weapon_t::WP_NONE ||
-			 spawnArgs.GetBool( "shield_reflectable", "1" ) ) ) ) {
+	if ( jkx::ConcussionMissileJK3MP( *this ) ) {
+		// Academy's primary traces CONTENTS_LIGHTSABER even though MOD_CONC
+		// excludes both saber reflection branches in G_MissileImpact.
+		clipMask |= jkxSaberMoveController::HELD_GUARD_CONTENTS;
+	} else if ( jk2::ExplodesOnSaberGuard( spawnArgs ) ||
+				( IsType( jkxBoltProjectile::Type ) && !spawnArgs.GetString( "def_splash_damage" )[ 0 ] &&
+				  ( jk2::SaberMissileWeapon( spawnArgs ) != jkx::weapon_t::WP_NONE ||
+					spawnArgs.GetBool( "shield_reflectable", "1" ) ) ) ) {
 		if ( !gameLocal.isMultiplayer || ( !jk2::ExplodesOnSaberGuard( spawnArgs ) &&
 										   jk2::SaberMissileWeapon( spawnArgs ) != jkx::weapon_t::WP_DEMP2 ) ) {
 			clipMask |= jkxSaberMoveController::HELD_GUARD_CONTENTS;
@@ -1180,9 +1191,9 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 	const bool playerSaberGuard = ent->IsType( idPlayer::Type );
 	const bool gas = !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.GetBool( "noghri_gas" );
 	if ( !gameLocal.isClient && collision.c.contents == jkxSaberMoveController::HELD_GUARD_CONTENTS &&
-		 ( gas || jk2::ExplodesOnSaberGuard( spawnArgs ) ) ) {
+		 ( gas || jk2::ExplodesOnSaberGuard( spawnArgs ) || jkx::ConcussionMissileJK3MP( *this ) ) ) {
 		// G_MissileImpact detonates the DEMP2 pulse before counting saber blocks.
-		if ( playerSaberGuard && !spawnArgs.GetBool( "demp2_alt" ) ) {
+		if ( !gameLocal.isMultiplayer && playerSaberGuard && !spawnArgs.GetBool( "demp2_alt" ) ) {
 			ent->spawnArgs.SetInt( "saberBlocksCnt", ent->spawnArgs.GetInt( "saberBlocksCnt" ) + 1 );
 		}
 		// The blade receives the impact. Its wielder is still in range of the splash.

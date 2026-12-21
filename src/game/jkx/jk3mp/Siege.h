@@ -10,6 +10,11 @@ inline bool SiegeJK3MP( ) {
 	return map && map->GetBool( "Siege" );
 }
 
+inline bool HeavyMeleeJK3MP( const idEntity *attacker ) {
+	return attacker && attacker->IsType( idPlayer::Type ) && attacker->spawnArgs.GetBool( "siege_heavy_melee" ) &&
+		   attacker->spawnArgs.GetInt( "siege_class_index", "-1" ) >= 0 && SiegeJK3MP( );
+}
+
 inline const char *SiegeSpawnRole( int team ) {
 	return team == TEAM_MARINE ? "info_player_siegeteam1" : "info_player_siegeteam2";
 }
