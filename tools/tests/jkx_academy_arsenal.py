@@ -4,11 +4,57 @@ from pathlib import Path
 import re
 
 
+def check_callbacks(records, title):
+    bryar = ("bryar", "BryarProjectileThink")
+    bryar_alt = ("bryar_alt", "BryarAltProjectileThink")
+    bowcaster = ("bowcaster", "BowcasterProjectileThink")
+    repeater_alt = ("repeater_alt", "RepeaterAltProjectileThink")
+    emplaced = ("emplaced", "EmplacedProjectileThink")
+    walker = ("atstmain", "ATSTMainProjectileThink")
+    expected = {
+        "bryar_pistol": (bryar, bryar_alt),
+        "blaster_pistol": (bryar, bryar_alt),
+        "bot_laser": (bryar, None),
+        "blaster": (("blaster", "BlasterProjectileThink"), ("blaster_alt", "BlasterAltFireThink")),
+        "bowcaster": (bowcaster, bowcaster),
+        "repeater": (("repeater", "RepeaterProjectileThink"), repeater_alt),
+        "demp2": (("demp2", "DEMP2_ProjectileThink"), ("demp2_alt", "DEMP2_AltProjectileThink")),
+        "flechette": (("flechette", "FlechetteProjectileThink"), ("flechette_alt", "FlechetteAltProjectileThink")),
+        "rocket_launcher": (("rocket", "RocketProjectileThink"), ("rocket_alt", "RocketAltProjectileThink")),
+        "emplaced_gun": (emplaced, emplaced),
+        "atst_main": (walker, walker),
+        "atst_side": (("atst_side_main", "ATSTSideMainProjectileThink"), ("atst_side_alt", "ATSTSideAltProjectileThink")),
+        "tie_fighter": (emplaced, emplaced),
+        "rapid_fire_conc": (emplaced, repeater_alt),
+        "turret": (("turret", "TurretProjectileThink"), None),
+    }
+    if title == "jk3":
+        tusken = ("tusk_shot", "TuskenShotProjectileThink")
+        expected.update({
+            "concussion": (("conc", "ConcProjectileThink"), None),
+            "jawa": (bryar, bryar_alt),
+            "tusken_rifle": (tusken, tusken),
+            "noghri_stick": (("noghri_shot", "NoghriShotProjectileThink"), None),
+        })
+    missing = {"wp_" + weapon for weapon in expected} - records.keys()
+    if missing:
+        raise ValueError((title, "missing missile weapons", sorted(missing)))
+    for key, fields in records.items():
+        if not key.startswith("wp_"):
+            continue
+        for prefix, pair in zip(("", "alt"), expected.get(key[3:], (None, None)), strict=True):
+            actual = fields.get(prefix + "missilefuncname"), fields.get(prefix + "missilecallback")
+            wanted = (pair[0] + "_func", "FX_" + pair[1]) if pair else (None, None)
+            if actual != wanted:
+                raise ValueError((title, key, prefix, actual, wanted))
+
+
 def check(path, title="jk3"):
     blocks = re.findall(rf"^entityDef {title}_data_(\w+) \{{\n([^}}]*)\}}", path.read_text(encoding="utf-8"), re.M)
     records = {key: dict(re.findall(r'"source_(\w+)" "([^"]*)"', body)) for key, body in blocks}
     if len(blocks) != len(records):
         raise ValueError(f"Duplicate {title} record")
+    check_callbacks(records, title)
     fields = re.findall(r'"([^"]+)" "([^"]+)"', dict(blocks)["item_index"])
     index = {name.lower(): value for name, value in fields}
     expected_index = {}
