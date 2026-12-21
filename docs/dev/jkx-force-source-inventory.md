@@ -311,7 +311,7 @@ BG_LegalizedForcePowers validates rank, point cost and side before player initia
 
 Native assertions cover alignment, team powers, disabled Speed, an over-budget rank-one allocation, malformed input, free saber and offense prerequisites. These checks do not qualify the configuration menu or activation of every power.
 
-Both MP WP_InitForcePowers functions interpret zero server mastery as Jedi Master. Outcast uses a local fallback. Academy also resets the cvar for invalid ranks before BG_LegalizedForcePowers. Its bg_misc.c table grants 100 points at rank seven despite the old comment saying 50. Neither campaign has this server budget. [InitForcePowersJK3](../../src/game/jkx/jk3mp/ForceLoadout.inl "InitForcePowersJK3") normalizes the setting at Academy spawn and keeps the shared zero-cost table entry intact.
+Both MP WP_InitForcePowers functions interpret zero server mastery as Jedi Master. Outcast uses a local fallback. Academy also resets the cvar for invalid ranks before BG_LegalizedForcePowers. Its bg_misc.c table grants 100 points at rank seven despite the old comment saying 50. Neither campaign has this server budget. [InitForcePowersMP](../../src/game/jkx/mp/ForceLoadout.inl "InitForcePowersMP") normalizes the setting at Academy spawn and keeps the shared zero-cost table entry intact.
 
 On 1e8a6db10 with FFA2 and --academy-rank-reset the server reduced 032330000000001333 to 010000000000000000. After normalization the server and client retained the requested ranks, pistol and saber. Both recorded the same jump at frame 951 with an apex of 187.73 units. The baseline occupied 3,171 of 4,096 bits. A second FFA2 run with two model selections and rank reset at 100 ms passed both jump checks, both saber sequences, three pistol previews, handoffs and renders per shooter, and 16 pickup types per client. The separated shooters do not reproduce the earlier point-blank handoff failure.
 
@@ -809,8 +809,8 @@ Additional variants reviewed against `2909bd671`
 
 [Legalize and commit multiplayer Force settings](#scope-force-mp-validation)
 
-- **JK2MP** · missing. SpawnToPoint applies Outcast bot ranks or default spawn settings. InitForcePowersJK3 is Academy-only and does not legalize human Outcast build requests.
-- **JK3MP** · partial · `force.mp-validation.mp.owner1` · `src/game/jkx/jk3mp/ForceLoadout.inl:InitForcePowersJK3`. SpawnToPoint invokes InitForcePowersJK3 and LegalizedForcePowers with mastery cap, team side and disabled mask. Mid-session spectator updates and UI validation remain separate.
+- **JK2MP** · missing. SpawnToPoint applies Outcast bot ranks or default spawn settings. InitForcePowersMP is Academy-only and does not legalize human Outcast build requests.
+- **JK3MP** · partial · `force.mp-validation.mp.owner1` · `src/game/jkx/mp/ForceLoadout.inl:InitForcePowersMP`. SpawnToPoint invokes InitForcePowersMP and LegalizedForcePowers with mastery cap, team side and disabled mask. Mid-session spectator updates and UI validation remain separate.
 
 ### Implementation force-team-recipients
 
@@ -955,3 +955,11 @@ Academy SP NPCs knowing Protect enter WP_ForcePowerStart directly on outdoor aci
 Both retail MP clients reserve index zero for Custom, keep a side-specific list and retry the opposite folder when a template is missing. JKX uses names instead of transient feeder offsets. [The preset command](../../src/game/jkx/mp/ForceTemplate.inl "Cmd_ForcePreset_f") lists imported and saved builds. Use `forcePreset load Knight`, `forcePreset save mybuild` and `forcePreset custom`. Saving writes the 18 requested ranks, side and mastery to a title-specific profile directory. Loading only changes userinfo. Server legalization and timing belong to `force.mp-validation`.
 
 The native roster export imports both sides into title-specific declarations. The retail archives contain five light and five dark templates per title. Existing roster conversion and SP console registrations retain their roles. Build-time assertions cover invalid names, sides, ranks and line endings. F9 still needs both roster exports, a Custom → preset → Custom round trip, profile save/reload and rejection of a malformed file without changing the prior request.
+
+### F0 arena ranks
+
+Raven Outcast 85f5846 and Academy d71d53e share the 18-power order and cumulative budget. In both, zero mastery means rank seven. Only Academy writes back the repaired server setting. Outcast checks proficiency before free saber grants and any disable mask forces its baseline jump and saber kit. Academy restores disabled proficiency and defense separately before checking prerequisites. Preserve safe rejection of out-of-range levels even where the original trusted a digit.
+
+[Spawn allocation](../../src/game/jkx/mp/ForceLoadout.inl "InitForcePowersMP") follows team and class selection. Outcast profile requests now use the same budget as human requests. The explicit test arsenal stays independent. Academy class powers replace personal requests, including neutral alignment and no automatic jump. Per-class levels above three cannot fit the existing two-bit field and fail arena export. Outside Siege, Academy bots get the retail post-budget skill grants. Regenerate Siege declarations before live use.
+
+Q4 supplies userinfo, serverinfo and command replay. Outcast samples the replicated inputs on a new life. A late observer cannot recover a superseded request from those fields alone. Check this in F9 alongside death, reconnect, rejected edits, bot profiles and class changes. Academy retains the existing 37-bit allocation payload. The earlier Academy-only path in 443ba3550 predates this split. Source review and compilation are separate from fixture and live evidence.

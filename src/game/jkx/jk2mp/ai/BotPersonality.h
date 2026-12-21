@@ -2,7 +2,6 @@
 
 class jkxBotPersonality {
 public:
-	static void ApplyForceRanks( idPlayer &player );
 	static jkxBotPersonality &ForClient( int slot );
 	static void Reset( int slot );
 	static bool PassLovedOneCheck( int slot, int other );

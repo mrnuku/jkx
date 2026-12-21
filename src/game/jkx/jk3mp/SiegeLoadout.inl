@@ -1,6 +1,7 @@
 #include "Siege.h"
 #include "SiegeLoadout.h"
 #include "SiegeWeapons.h"
+#include "ForceAllocation.h"
 
 static idCVar siegeClassJK3( "siegeclass", "none", CVAR_GAME | CVAR_USERINFO,
 							 "Requested Academy Siege class for the next spawn" );
@@ -54,6 +55,39 @@ static siegeLoadout_t SiegeLoadoutJK3MP( jkxMultiplayerPlayer &player ) {
 	player.spawnArgs.SetInt( "maxhealth", maxHealth > 0 ? maxHealth : 100 );
 	player.spawnArgs.SetInt( "maxarmor", loadout.map->GetInt( loadout.key + "maxArmor" ) );
 	return loadout;
+}
+
+static bool HasClassPowersJK3MP( const jkxMultiplayerPlayer &player ) {
+	if ( !SiegeJK3MP( ) || player.spectating || ( player.team != TEAM_MARINE && player.team != TEAM_STROGG ) ) {
+		return false;
+	}
+	if ( gameLocal.isServer ) {
+		return player.spawnArgs.GetInt( "siege_class_index", "-1" ) >= 0;
+	}
+	// The snapshot carries the ranks themselves. Active members of a
+	// class-bearing team have neutral alignment, independent of the slot.
+	const idDict *map = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
+	return map && map->GetInt( player.team == TEAM_MARINE ? "siege1_classCount" : "siege2_classCount" ) > 0;
+}
+
+static bool InitClassPowersJK3MP( const jkxMultiplayerPlayer &player, forceLoadout_t &powers ) {
+	if ( !gameLocal.isServer || !HasClassPowersJK3MP( player ) ) {
+		return false;
+	}
+	const int	  side	 = player.team == TEAM_MARINE ? 1 : 2;
+	const int	  slot	 = player.spawnArgs.GetInt( "siege_class_slot" );
+	const idDict *map	 = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
+	const char	 *levels = map->GetString( va( "siege%d_class%d_forcepowers", side, slot ) );
+	if ( !ClassForceRanksJK3MP( levels, powers ) ) {
+		gameLocal.Warning( "Missing or invalid Siege Force ranks for side %d class %d", side, slot );
+	}
+	return true;
+}
+
+static void BotPowersJK3MP( const jkxMultiplayerPlayer &player, forceLoadout_t &powers ) {
+	if ( gameLocal.isServer && !SiegeJK3MP( ) ) {
+		BotForceRanksJK3MP( botManager.SpawnSkillLevel( player.entityNumber, bot_skill.GetInteger( ) ), powers );
+	}
 }
 
 static void GrantSiegeWeapons( idDict &args, const siegeLoadout_t &loadout ) {

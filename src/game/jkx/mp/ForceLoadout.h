@@ -27,7 +27,16 @@ struct forceLoadout_t {
 
 	int side		   = 1;
 	int level[ Count ] = { };
+	bool valid			= true;
 };
+
+constexpr char defaultForcePowers[] = "7-1-032330000000001333";
+
+// WP_InitForcePowers repairs the server setting before BG_LegalizedForcePowers.
+// The point table itself still has a valid entry for zero.
+constexpr int MasteryRankMP( int rank ) {
+	return rank <= 0 || rank > 7 ? 7 : rank;
+}
 
 constexpr int forceMasteryPoints[]						   = { 0, 5, 10, 20, 30, 50, 75, 100 };
 constexpr int forcePowerCost[ forceLoadout_t::Count ][ 4 ] = {
@@ -44,15 +53,23 @@ constexpr int FreeForceLevel( int power, bool freeSaber ) {
 }
 
 constexpr forceLoadout_t LegalizedForcePowers( const char *request, int maxRank, bool freeSaber, int teamForce,
-											   bool teamGame, int disabled ) {
+											   bool teamGame, int disabled, bool academy = true ) {
 	using power = forceLoadout_t;
 	forceLoadout_t result;
 	int			   length = 0;
-	while ( request && request[ length ] && length <= power::Count + 4 ) {
+	while ( request && length < 128 && request[ length ] ) {
 		length++;
 	}
-	if ( length != power::Count + 4 || request[ 1 ] != '-' || request[ 3 ] != '-' ) {
+	if ( length >= 128 ) {
+		request		 = defaultForcePowers;
+		result.valid = false;
+	} else if ( length != power::Count + 4 || request[ 1 ] != '-' || request[ 3 ] != '-' ) {
+		// Use OpenJK's bounded fallback rather than reading a partial rank array.
 		request = "5-1-000000000000000000";
+		result.valid = false;
+	}
+	if ( request[ 2 ] != '1' && request[ 2 ] != '2' ) {
+		result.valid = false;
 	}
 	result.side		 = teamForce ? teamForce : ( request[ 2 ] == '1' ? 1 : 2 );
 	const int budget = forceMasteryPoints[ maxRank < 0 ? 0 : ( maxRank > 7 ? 7 : maxRank ) ];
@@ -60,7 +77,9 @@ constexpr forceLoadout_t LegalizedForcePowers( const char *request, int maxRank,
 	for ( int i = 0; i < power::Count; ++i ) {
 		const int rank = request[ i + 4 ] - '0';
 		if ( rank < 0 || rank > 3 ) {
-			break;
+			// Never index the four-entry cost row with an untrusted level.
+			result.valid = false;
+			continue;
 		}
 		if ( ( forcePowerSide[ i ] && forcePowerSide[ i ] != result.side ) || ( disabled & ( 1 << i ) ) ||
 			 ( !teamGame && ( i == power::TeamHeal || i == power::TeamForce ) ) ) {
@@ -72,6 +91,9 @@ constexpr forceLoadout_t LegalizedForcePowers( const char *request, int maxRank,
 		}
 	}
 	// Remove low ranks first. Throw and defense depend on offense and must be drained before it.
+	if ( used > budget ) {
+		result.valid = false;
+	}
 	for ( int cycle = 2; used > budget && cycle <= power::Count + 2; ++cycle ) {
 		for ( int i = 0; i < power::Count && used > budget; ++i ) {
 			if ( !result.level[ i ] || result.level[ i ] >= cycle ) {
@@ -91,10 +113,26 @@ constexpr forceLoadout_t LegalizedForcePowers( const char *request, int maxRank,
 			}
 		}
 	}
+	// Outcast checks proficiency before the free saber grant. Academy
+	// instead applies the prerequisite after disabled-power overrides.
+	if ( !academy && !result.level[ power::SaberOffense ] ) {
+		result.level[ power::SaberDefense ] = 0;
+		result.level[ power::SaberThrow ]	= 0;
+	}
 	for ( int i = 0; i < power::Count; ++i ) {
 		if ( used > budget || result.level[ i ] < FreeForceLevel( i, freeSaber ) ) {
 			result.level[ i ] = FreeForceLevel( i, freeSaber );
 		}
+	}
+	if ( !academy ) {
+		// Outcast treats ANY disable mask as the no-Force saber kit.
+		if ( disabled ) {
+			result.level[ power::Levitation ]	= 1;
+			result.level[ power::SaberOffense ] = 3;
+			result.level[ power::SaberDefense ] = 3;
+			result.level[ power::SaberThrow ]	= 0;
+		}
+		return result;
 	}
 	if ( disabled & ( 1 << power::SaberOffense ) ) {
 		result.level[ power::SaberOffense ] = 3;

@@ -4687,6 +4687,7 @@ static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 90, true, 90, 0 ) );
 } // namespace
 
 namespace {
+#include "ForceAllocationJK2MPTest.inl"
 using allocation		  = jkx::forceLoadout_t;
 constexpr allocation dark = jkx::LegalizedForcePowers( "7-2-111111111111111111", 7, false, 0, false, 0 );
 static_assert( dark.level[ allocation::Heal ] == 0 && dark.level[ allocation::Grip ] == 1 );
@@ -5080,3 +5081,4 @@ static_assert( !jkx::BeamChild( 0.83f ) && jkx::BeamChild( 0.84f ) );
 #include "WaypointPolicyTest.inl"
 #include "NavigationRelocationTest.inl"
 #include "HazardTest.inl"
+#include "ForceAllocationJK3MPTest.inl"
