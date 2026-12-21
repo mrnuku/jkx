@@ -24,6 +24,8 @@ public:
 	jkxInference &operator=( const jkxInference & ) = delete;
 
 	static int DefaultGpu( ) noexcept;
+	// Device-local budget less current usage, or zero when unknown.
+	static int AvailableGpuMiB( int gpu ) noexcept;
 	// Borrowed device name, valid while the backend is loaded.
 	static const char *GpuName( int gpu ) noexcept;
 
