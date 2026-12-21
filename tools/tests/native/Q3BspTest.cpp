@@ -21,6 +21,7 @@
 #include "src/tools/q3converter/Q3Icarus.h"
 #include "src/tools/q3converter/Q3Skeletal.h"
 #include "src/tools/q3converter/Q3Shader.h"
+#include "src/tools/q3converter/Q3RunnerShader.h"
 #include "src/tools/q3converter/Q3Surface.h"
 #include "src/tools/q3converter/RavenFlags.h"
 #include "../../../src/game/jkx/weapon/ArsenalPickupPolicy.h"
@@ -483,6 +484,32 @@ static void TestFogVolume( ) {
 	PutInt( fog + 68, 5 );
 	PutInt( fog + 64, 1 );
 	ExpectError( fixture.Build( ), BSP_BAD_REFERENCE, "out-of-range fog brush" );
+}
+
+static void TestRunnerSmokeShader( ) {
+	const char source[] =
+		"gfx/misc/steam\n{\ncull disable\n{\nmap gfx/misc/steam\nblendFunc GL_ONE GL_ONE\nrgbGen vertex\n}\n}\n"
+		"gfx/misc/black_smoke\n{\ncull twosided\n{\nmap gfx/effects/black_smoke\n"
+		"blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA\nrgbGen vertex\n}\n}\n"
+		"gfx/scroll\n{\ncull disable\n{\nmap gfx/misc/steam\nblendFunc GL_ONE GL_ONE\n"
+		"rgbGen vertex\ntcMod scroll 1 1\n}\n}\n";
+	shaderView_t shaders;
+	char		 image[ 512 ];
+	if ( !shaders.Open( reinterpret_cast<const unsigned char *>( source ), sizeof( source ) - 1 ) ) {
+		Check( false, "runner smoke shader fixture did not parse" );
+		return;
+	}
+	Check( SimpleRunnerShader( shaders, "gfx/misc/steam", false, image, sizeof( image ) ) &&
+			   !strcmp( image, "gfx/misc/steam" ),
+		   "Outcast smoke lost additive steam" );
+	Check( SimpleRunnerShader( shaders, "gfx/misc/black_smoke", true, image, sizeof( image ) ) &&
+			   !strcmp( image, "gfx/effects/black_smoke" ),
+		   "Academy droid smoke lost alpha image alias" );
+	Check( !SimpleRunnerShader( shaders, "gfx/misc/black_smoke", false, image, sizeof( image ) ) &&
+			   !SimpleRunnerShader( shaders, "gfx/misc/steam", true, image, sizeof( image ) ) &&
+			   !SimpleRunnerShader( shaders, "gfx/scroll", false, image, sizeof( image ) ) &&
+			   !SimpleRunnerShader( shaders, "gfx/missing", false, image, sizeof( image ) ),
+		   "runner sprite silently changed a blend or texture stage" );
 }
 
 static void TestShaderFogParameters( ) {
@@ -10190,6 +10217,7 @@ int main( int argc, char **argv ) {
 	TestCollisionGeometry( );
 	TestFogVolume( );
 	TestShaderFogParameters( );
+	TestRunnerSmokeShader( );
 	TestStaticMd3( );
 	TestMd3WeaponTagTrack( );
 	TestLwoExport( );

@@ -34,6 +34,7 @@
 #include "Q3Combat.h"
 #include "Q3Archive.h"
 #include "Q3Shader.h"
+#include "Q3RunnerShader.h"
 #include "Q3Material.h"
 #include "Q3Assets.h"
 #include "Q3Arena.h"
