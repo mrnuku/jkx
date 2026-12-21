@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../GameVariant.h"
+#include "ItemDefinitions.h"
 
 namespace jkx {
 bool InhibitArenaPickup( const char *name );
@@ -20,16 +21,13 @@ constexpr bool HasSetSaberOnly( int disabled, bool academy ) {
 }
 
 constexpr int ArenaWeaponTag( int slot, bool academy ) {
-	if ( academy ) {
-		constexpr int tags[] = { 4, 5, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 2, 16, 15, 1 };
-		return slot >= 0 && slot < 16 ? tags[ slot ] : 0;
-	}
-	return slot == 1 ? 4 : slot + 2;
+	const arenaItemDef_t *item = FindWeaponForSlotMP( slot, academy );
+	return item ? item->tag[ academy ] : 0;
 }
 
 constexpr bool ArenaWeaponDisabled( int disabled, int slot, bool academy ) {
-	const bool mapped = academy ? slot >= 0 && slot < 16 : slot == 1 || ( slot >= 3 && slot <= 11 );
-	return mapped && ( disabled & ( 1 << ArenaWeaponTag( slot, academy ) ) );
+	const int tag = ArenaWeaponTag( slot, academy );
+	return tag > 0 && ( disabled & ( 1 << tag ) );
 }
 
 // Both sidearms share the blaster pool. Concussion draws from the same
@@ -65,28 +63,13 @@ constexpr int ArenaAmmoLimit( int slot, int maximum ) {
 // weaponData[giTag].ammoIndex. Translate those distinct retail indexes separately.
 // Unused and emplacement reserves are zero in an on-foot match.
 constexpr int ArenaComparisonSlot( int slot, bool academy ) {
-	const int tag = ArenaWeaponTag( slot, academy );
-	switch ( tag ) {
-		case 4:
-			return 5; // AMMO_METAL_BOLTS
-		case 5:
-			return 8; // AMMO_ROCKETS
-		case 7:
-			return 9; // AMMO_THERMAL
-		case 8:
-			return 10; // AMMO_TRIPMINE
-		case 9:
-			return 11; // AMMO_DETPACK
-		default:
-			return 0;
-	}
+	const arenaItemDef_t *ammo = FindItemByTagMP( arenaItemType_t::AMMO, ArenaWeaponTag( slot, academy ), academy );
+	return ammo && ammo->slot[ academy ] >= 0 ? ammo->slot[ academy ] : 0;
 }
 
-constexpr int ArenaPickupQuantity( int slot ) {
-	if ( slot == 14 ) {
-		return 50;
-	}
-	return slot == 9 ? 4 : slot == 8 || slot == 10 || slot == 11 ? 3 : 100;
+constexpr int ArenaPickupQuantity( int slot, bool academy = false ) {
+	const arenaItemDef_t *item = FindWeaponForSlotMP( slot, academy );
+	return item ? item->quantity : 0;
 }
 
 // Pickup_Weapon for placed arena weapons. GT_TEAM grants the full amount.

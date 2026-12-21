@@ -169,7 +169,7 @@ bool BotHasAssociated( jkxMultiplayerPlayer &player, const waypoint_t &wp ) {
 	}
 	const bool academy = player.GetGameTitle( ) == jkx::GAME_JK3;
 	const int  slot	   = player.ArenaItemSlot( kind, academy );
-	if ( slot < 0 || ( !slot && !academy ) ) {
+	if ( slot < 0 ) {
 		return true;
 	}
 	if ( kind[ 0 ] == 'w' ) {
