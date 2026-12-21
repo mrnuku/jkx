@@ -1,4 +1,5 @@
 #include "src/game/jkx/movement/Stride.h"
+#include "src/game/jkx/sp/force/ForceTarget.h"
 #include "src/game/jkx/mp/ShaderRemap.h"
 #include "src/game/jkx/entity/WeatherPolicy.h"
 #include "CloudTest.inl"
@@ -3844,6 +3845,7 @@ static_assert( jkx::EWebExitRadius( 41, 32, 24 ) == 49 );
 
 #include "../../../src/game/jkx/sp/NPCCharge.h"
 int main( ) {
+#include "ForceTargetSPTest.inl"
 #include "ArenaDeployableTest.inl"
 #include "CampaignEquipmentTest.inl"
 #include "NPCChargeTest.inl"
@@ -4692,6 +4694,8 @@ static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 90, true, 90, 0 ) );
 #include "ForceReserveMPTest.inl"
 #include "ForceEligibilityTest.inl"
 #include "ForceTargetMPTest.inl"
+#include "ForceCounterSPTest.inl"
+#include "ThrowDefenseTest.inl"
 #include "ForceInputTest.inl"
 
 namespace {

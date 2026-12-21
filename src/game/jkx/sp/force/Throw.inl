@@ -8,7 +8,8 @@ static bool ForceThrowable( idPlayer &player, idEntity *entity, bool pull, int r
 			 ( pull && entity->IsType( jkxNPC::Type ) &&
 			   jkxNPC::CanPullWeapon( player, *static_cast<jkxNPC *>( entity ), rank ) ) ||
 			 IsLooseForceTarget( *entity ) ) &&
-		   !entity->IsHidden( ) && entity->GetBindMaster( ) == NULL && !entity->spawnArgs.GetBool( "force_immune" );
+		   !entity->IsHidden( ) && entity->GetBindMaster( ) == NULL && !entity->spawnArgs.GetBool( "force_immune" ) &&
+		   !entity->spawnArgs.GetBool( "no_force" );
 }
 
 static bool ApplyForceThrow( idPlayer *player, idEntity *entity, bool pull, int powerLevel ) {
@@ -20,10 +21,6 @@ static bool ApplyForceThrow( idPlayer *player, idEntity *entity, bool pull, int 
 		return true;
 	}
 	if ( entity->IsType( jkxJedi::Type ) ) {
-		powerLevel = jkx::AbsorbConversion( *entity, powerLevel, 15 );
-		if ( !powerLevel ) {
-			return true;
-		}
 		return static_cast<jkxJedi *>( entity )->ReceiveForceThrow( *player, pull, powerLevel );
 	}
 	if ( entity->IsType( jkxNPC::Type ) ) {
@@ -63,7 +60,10 @@ static bool CanUseJK2Force( idPlayer *player ) {
 static void StartJK2ForceGesture( idPlayer &player, const char *clip, int weaponHold ) {
 	player.spawnArgs.Set( "force_pose", clip );
 	player.spawnArgs.SetInt( "force_pose_start", gameLocal.time );
-	player.spawnArgs.SetInt( "force_weapon_until", gameLocal.time + weaponHold );
+	// Releasing Grip changes the pose but does not clear the cast's weaponTime.
+	if ( idStr::Cmp( clip, "BOTH_FORCEGRIP_RELEASE" ) ) {
+		player.spawnArgs.SetInt( "force_weapon_until", gameLocal.time + weaponHold );
+	}
 }
 
 static void ForceThrow( idPlayer *player, bool pull ) {
@@ -90,7 +90,6 @@ static void ForceThrow( idPlayer *player, bool pull ) {
 	const idVec3	   eye		   = player->GetEyePosition( );
 	const idVec3	   forward	   = player->viewAngles.ToForward( );
 	trace_t			   trace;
-	int				   moved = 0;
 	// Retail starts the cast even when there is no eligible receiver.
 	if ( player->weapon && player->weapon->IsType( jkxWeaponSaber::Type ) ) {
 		static_cast<jkxWeaponSaber *>( player->weapon )->InterruptMoveForForceThrow( );
@@ -108,39 +107,46 @@ static void ForceThrow( idPlayer *player, bool pull ) {
 		target			 = FindAimedLooseTarget( eye, forward, range * trace.fraction, target );
 		if ( target && target->IsType( idDoor::Type ) ) {
 			jkx::ForceDoor( *player, origin, eye, forward, range, cone, pull, powerLevel, target );
-		} else if ( ForceThrowable( *player, target, pull, powerLevel ) &&
-					ApplyForceThrow( player, target, pull, powerLevel ) ) {
-			moved = 1;
+		} else if ( ForceThrowable( *player, target, pull, powerLevel ) ) {
+			ApplyForceThrow( player, target, pull, powerLevel );
 		}
 	} else {
-		int traces = 0;
-		if ( jkx::ForceDoor( *player, origin, eye, forward, range, cone, pull, powerLevel ) ) {
-			++moved;
-		}
+		jkx::ForceDoor( *player, origin, eye, forward, range, cone, pull, powerLevel );
 		// Raven collects push_list before applying impulses. Do not pull a
 		// weapon a second time when this very cast spawns it in a later slot.
-		idStaticList<idEntityPtr<idEntity>, 16> receivers;
-		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL && traces < 64 && receivers.Num( ) + moved < 16; ++i ) {
+		idList<idEntityPtr<idEntity>> receivers;
+		const pvsHandle_t			  pvs = gameLocal.pvs.SetupCurrentPVS( eye );
+		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 			idEntity *target = gameLocal.entities[ i ];
 			if ( !ForceThrowable( *player, target, pull, powerLevel ) ) {
 				continue;
 			}
-			const idVec3 center	   = target->GetPhysics( )->GetAbsBounds( ).GetCenter( );
-			idVec3		 direction = center - eye;
-			const float	 distance  = direction.Normalize( );
-			if ( distance > range || direction * forward < cone ) {
+			const idBounds bounds	 = target->GetPhysics( )->GetAbsBounds( );
+			const idVec3   center	 = bounds.GetCenter( );
+			idVec3		   direction = center - origin;
+			direction.Normalize( );
+			// Give the victim a wider cone when pushing away the actor holding them.
+			const bool gripped = player->spawnArgs.GetInt( "force_grip_until" ) > gameLocal.time &&
+								 player->spawnArgs.GetInt( "force_grip_owner" ) == gameLocal.GetSpawnId( target );
+			const bool drained = jkx::AcademyForce( *player ) &&
+								 player->spawnArgs.GetInt( "force_drain_grabbed" ) > gameLocal.time &&
+								 target->spawnArgs.GetInt( "force_drain_target" ) == gameLocal.GetSpawnId( player );
+			if ( !jkx::ThrowConeSP( bounds.ShortestDistance( origin ), range, direction * forward, cone,
+									!pull && ( gripped || drained ) ) ) {
 				continue;
 			}
-			++traces;
-			gameLocal.TracePoint( player, trace, eye, center, MASK_SHOT_BOUNDINGBOX, player );
-			if ( trace.fraction == 1.0f || trace.c.entityNum == target->entityNumber ) {
-				if ( pull ) {
-					*receivers.Alloc( ) = target;
-				} else if ( ApplyForceThrow( player, target, false, powerLevel ) ) {
-					++moved;
-				}
+			const idClipModel *clip	 = target->GetPhysics( )->GetClipModel( );
+			const bool		   brush = clip && !clip->IsTraceModel( ) && !clip->IsRenderModel( );
+			if ( !brush && !gameLocal.pvs.InCurrentPVS( pvs, center ) ) {
+				continue;
+			}
+			// The Raven area trace ignores bodies so a row of actors can be pushed together.
+			gameLocal.TracePoint( player, trace, eye, center, MASK_OPAQUE | CONTENTS_SOLID, player );
+			if ( trace.fraction == 1.0f || gameLocal.GetTraceEntity( trace ) == target ) {
+				receivers.Alloc( ) = target;
 			}
 		}
+		gameLocal.pvs.FreeCurrentPVS( pvs );
 		for ( int i = 0; i < receivers.Num( ); ++i ) {
 			if ( receivers[ i ].GetEntity( ) ) {
 				ApplyForceThrow( player, receivers[ i ].GetEntity( ), pull, powerLevel );

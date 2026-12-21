@@ -1,3 +1,4 @@
+#include "../../sp/force/ActorTarget.h"
 #include "../../sp/script/ScriptAnimation.h"
 #include "Reserve.h"
 
