@@ -15,6 +15,8 @@ def storm_scene():
     lumps = [b""] * 18
     lumps[0] = (b'{ "classname" "worldspawn" "message" "Test" }\n'
                 b'{ "classname" "info_player_start" "origin" "0 0 56" }\n'
+                b'{ "classname" "fx_runner" "fxFile" "env/small_fire" "origin" "52 0 64" }\n'
+                b'{ "classname" "fx_runner" "fxFile" "chunks/dustFall" "origin" "0 0 96" }\n'
                 b'{ "classname" "fx_rain" "spawnflags" "64" "origin" "24 24 48" }\n\0')
     lumps[1] = pack("<64sii", b"textures/common/caulk", 128, 1)
     planes = [(1, 0, 0, 256), (-1, 0, 0, 256), (0, 1, 0, 256),
@@ -56,6 +58,17 @@ def main():
         impacts = int(name.startswith("sparks"))
         if stage.count("impact {") != impacts or stage.count("impact { bounce 0.2 }") != impacts:
             raise AssertionError(stage)
+    # Check the imported declarations rather than depending on catalog indices.
+    rates = set()
+    for graph in path.parent.glob(f"{stem}_runner_*.fx"):
+        lines = graph.read_text().splitlines()
+        for i, line in enumerate(lines):
+            if line.startswith("ravenRotationDelta "):
+                rates.add((line, lines[i+1]))
+    for speed in (3, 4):
+        if (f"ravenRotationDelta -{speed} {speed} 0", "ravenRotationNear 16") not in rates:
+            raise AssertionError((path, rates))
+    print("Verified dust and fire rotation", rates)
     print(f"Verified burst, steam and both bouncing spark stages in {path}")
 
 

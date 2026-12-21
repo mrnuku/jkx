@@ -1103,6 +1103,23 @@ void rvParticle::DoRenderBurnTrail(rvBSE* effect, rvParticleTemplate* pt, const 
 // ---------------------------------------------------------------------------
 //  per-type spawn data
 // ---------------------------------------------------------------------------
+void rvSpriteParticle::FinishSpawn( rvBSE *effect, rvSegment *segment, float birthTime, float fraction,
+									const idVec3 &initOffset, const idMat3 &initAxis ) {
+	rvParticle::FinishSpawn( effect, segment, birthTime, fraction, initOffset, initAxis );
+	mSpriteRotation				 = openq4::bse::SpriteRotation( );
+	rvSegmentTemplate		 *st = segment ? segment->GetSegmentTemplate( ) : NULL;
+	const rvParticleTemplate *pt = st ? st->GetParticleTemplate( ) : NULL;
+	if ( pt ) {
+		const idVec2 &range	 = pt->mRotationDelta;
+		mSpriteRotation.rate = range.x;
+		if ( range.x != range.y ) {
+			// Sample once without shifting the random sequence of other emitters.
+			idRandom2 random( rvRandom::GetSeed( ) );
+			mSpriteRotation.rate += random.RandomFloat( ) * ( range.y - range.x );
+		}
+	}
+}
+
 void rvSpriteParticle::GetSpawnInfo(idVec4& tint, idVec3& size, idVec3& rotate) {
 	const float* tintStart = mTintEnv.GetStart();
 	tint.Set(tintStart[0], tintStart[1], tintStart[2], mFadeEnv.GetStart()[0]);
@@ -1178,6 +1195,15 @@ bool rvSpriteParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const
 	pt->mpSizeEnvelope->Evaluate(mSizeEnv, evalTime, mOneOverDuration, size);
 	float rotation = 0.0f;
 	pt->mpRotateEnvelope->Evaluate(mRotationEnv, evalTime, mOneOverDuration, &rotation);
+	if ( mSpriteRotation.rate != 0.0f || mSpriteRotation.degrees != 0.0f ) {
+		// Raven only updates rotation when CParticle::Cull passes. Keep BSE's
+		// own draw policy, including its extra views, independent of this gate.
+		const idVec3 relative = WorldFromLocal( effect, pos ) - effect->GetViewOrg( );
+		mSpriteRotation.Advance( effect->GetPresentationMsec( ), effect->GetPresentationStep( ), pt->mRotationDecay,
+								 relative * effect->GetViewAxis( )[ 0 ], relative.LengthSqr( ),
+								 pt->mRotationNearSquared );
+		rotation += DEG2RAD( mSpriteRotation.degrees );
+	}
 
 	// sin(+-0) is +-0 and cos(+-0) is 1 exactly, so an unturned sprite skips both.
 	float s, c;

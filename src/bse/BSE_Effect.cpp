@@ -36,6 +36,8 @@ void rvBSE::Init(const rvDeclEffect* declEffect, renderEffect_s* parms, float ti
 	mStartTime = parms->startTime;
 	mDeclEffect = declEffect;
 	mLastTime = time;
+	mPresentationMsec = idMath::Ftoi( time * 1000.0f + 0.5f );
+	mPresentationStep = 0;
 	mFlags = 0;
 	mDuration = 0.0f;
 	mAttenuation = 1.0f;
@@ -310,6 +312,9 @@ bool rvBSE::Service(renderEffect_t* parms, float ownerTime, float presentationTi
 	v5 = parms;
 	// Keep owner interpolation keyed to authoritative snapshot time while the
 	// particle runtime/lifetime advances on the current presentation frame.
+	const int now	  = idMath::Ftoi( presentationTime * 1000.0f + 0.5f );
+	mPresentationStep = Max( 0, now - mPresentationMsec );
+	mPresentationMsec = now;
 	UpdateFromOwner(parms, ownerTime, 0);
 	UpdateAttenuation();
 	if (spawn)

@@ -140,7 +140,7 @@ static bool ExportBurstFrames( assetSet_t &assets, const idStr &burst, int set, 
 }
 
 static bool ExportLightningGraph( assetSet_t &assets, const idStr &root, idStr *names, idStr &materials, uint64_t &work,
-								  uint64_t &output, idList<idStr> &owned ) {
+								  uint64_t &output, idList<idStr> &owned, bool multiplayer ) {
 	const char *const impact[] = { "gfx/exp/explosion1", "gfx/misc/steam", "gfx/misc/spark", "gfx/misc/spark" };
 	runnerStage_t stages[ 6 ];
 	int count = 0;
@@ -179,14 +179,14 @@ static bool ExportLightningGraph( assetSet_t &assets, const idStr &root, idStr *
 		return false;
 	}
 	idStr fx = "effect " + names[ WEATHER_IMPACT ] + "\n{\nsize 240\n";
-	fx += "spawner \"burst\" { count 6,6\nsprite { duration 1.1,1.2 blend add material \"" + burst +
-		  "\"\n"
-		  "start { position { box -5,-5,-5,5,5,5 } velocity { box -3,-3,-3,3,3,3 } "
+	fx += "spawner \"burst\" { count 6,6\nsprite { duration 1.1,1.2 blend add material \"" + burst + "\"\n";
+	RunnerRotation( fx, stages[ 0 ], multiplayer );
+	fx += "start { position { box -5,-5,-5,5,5,5 } velocity { box -3,-3,-3,3,3,3 } "
 		  "acceleration { box 0,0,0,0,0,5 } size { line 1,1,3,3 } rotate { box 0,1 } }\n"
 		  "motion { size { envelope linear } }\nend { size { line 8,8,16,16 } }\n}\n}\n";
-	fx += "spawner \"steam\" { count 5,5\nsprite { duration 1.8,2.4 blend add material \"" + root +
-		  "_steam\"\n"
-		  "start { position { box -2,-2,-2,2,2,2 } velocity { box -6,-10,-10,6,10,10 } "
+	fx += "spawner \"steam\" { count 5,5\nsprite { duration 1.8,2.4 blend add material \"" + root + "_steam\"\n";
+	RunnerRotation( fx, stages[ 1 ], multiplayer );
+	fx += "start { position { box -2,-2,-2,2,2,2 } velocity { box -6,-10,-10,6,10,10 } "
 		  "acceleration { box 0,0,6,0,0,20 } rotate { box 0,1 } size { line 3,3,4,4 } fade { line 0.6,0.8 } }\n"
 		  "motion { size { envelope linear } fade { envelope linear } }\n"
 		  "end { size { line 12,12,16,16 } fade { point 0 } }\n}\n}\n";
@@ -194,6 +194,7 @@ static bool ExportLightningGraph( assetSet_t &assets, const idStr &root, idStr *
 		const runnerStage_t &spark = stages[ i + 2 ];
 		fx += va( "spawner \"sparks%d\" { count %g,%g\nsprite { duration 0.7,0.9 blend add material \"%s_spark\"\n", i,
 				  spark.count[ 0 ], spark.count[ 1 ], root.c_str( ) );
+		RunnerRotation( fx, spark, multiplayer );
 		RunnerImpact( fx, spark );
 		fx += "start { position { box -2,-2,-2,2,2,2 } velocity { box -100,-80,-80,100,80,80 } "
 			  "acceleration { box 0,0,-240,0,0,-120 } rotate { box 0,1 } size { line 0.3,0.3,0.8,0.8 } "
@@ -225,7 +226,7 @@ static bool ExportStorm( assetSet_t &assets, const idStr &root, idStr *names, id
 	soundPath.Replace( "/", "_" );
 	soundPath = "sound/" + soundPath;
 	return PublishSceneMedia( soundPath, sounds.c_str( ), sounds.Length( ), output, owned ) &&
-		   ExportLightningGraph( assets, root, names, materials, work, output, owned );
+		   ExportLightningGraph( assets, root, names, materials, work, output, owned, false );
 }
 
 // The saber and acid effects carry the same three sound choices and

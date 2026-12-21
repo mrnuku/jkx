@@ -17,6 +17,25 @@
 
 namespace openq4::bse {
 
+// Raven sprite rates are degrees per 100 ms. Only Academy MP damps the
+// rate, after the visible step. Separate views can share one sample.
+struct SpriteRotation {
+	float degrees = 0.0f;
+	float rate	  = 0.0f;
+	int	  sample  = -1;
+
+	void Advance( int time, int frameMsec, bool decay, float forward, float distanceSquared, float nearSquared ) {
+		if ( time <= sample || frameMsec <= 0 || forward < 0.0f || distanceSquared < nearSquared ) {
+			return;
+		}
+		sample = time;
+		degrees += frameMsec * 0.01f * rate;
+		if ( decay ) {
+			rate *= 1.0f - frameMsec * 0.0007f;
+		}
+	}
+};
+
 // The particle position remains the physics sample. Only the rendered
 // endpoint moves behind it when a line is authored as a tail.
 constexpr float GeneratedLineLength( float magnitude, bool trailing ) {

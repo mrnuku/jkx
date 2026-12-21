@@ -159,7 +159,7 @@ static bool RotorGraph( flybyMedia_t &media, const char *leaf, idDict &materials
 			if ( stage.model || stage.tail || stage.shake ) {
 				RotorPrimitive( fx, stage, i, stage.tail ? materials.GetString( ref ) : ref.c_str( ) );
 			} else {
-				RunnerParticle( fx, stage, i, materials.GetString( ref ) );
+				RunnerParticle( fx, stage, i, materials.GetString( ref ), true );
 			}
 		}
 		fx += "}\n";

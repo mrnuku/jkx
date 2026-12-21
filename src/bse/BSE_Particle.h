@@ -8,6 +8,7 @@
 #include "../renderer/ModelManager.h"
 #include "../renderer/RenderWorld.h"
 #include "BSE_Math.h"
+#include "ParticleMath.h"
 
 #if defined( _MSC_VER ) && ( defined( _M_X64 ) || defined( _M_IX86 ) )
 #include <xmmintrin.h>
@@ -306,6 +307,9 @@ class rvSpriteParticle : public rvParticle
 public:
 	friend		class			rvParticleTemplate;
 
+	void FinishSpawn( rvBSE *effect, rvSegment *segment, float birthTime, float fraction, const idVec3 &initOffset,
+					  const idMat3 &initAxis ) override;
+
 	virtual		rvParticle		*GetArrayEntry( int i ) const;
 	virtual		int				GetArrayIndex( rvParticle *p ) const;
 
@@ -337,6 +341,7 @@ protected:
 				// Fixed at spawn time
 				rvEnvParms2Particle		mSizeEnv;
 				rvEnvParms1Particle		mRotationEnv;
+				openq4::bse::SpriteRotation mSpriteRotation;
 };
 
 class rvLineParticle : public rvParticle
@@ -881,6 +886,9 @@ private:
 			float					mBounce;
 			float					mPhysicsDistance;
 			float					mWindDeviationAngle;
+			idVec2					mRotationDelta		 = idVec2( 0.0f, 0.0f );
+			float					mRotationNearSquared = 0.0f;
+			bool					mRotationDecay		 = false;
 
 			int						mVertexCount;
 			int						mIndexCount;

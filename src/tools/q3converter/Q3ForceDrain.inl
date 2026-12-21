@@ -51,7 +51,7 @@ static bool ExportForceDrain( assetSet_t &assets, idStr &defs, uint64_t &work, u
 		fx += "} } }\n";
 		// CParticle leaves RGB biased to start without an interpolation flag.
 		memcpy( flash.tintEnd, flash.tint, sizeof( flash.tint ) );
-		RunnerParticle( fx, flash, 1, root + "_flash" );
+		RunnerParticle( fx, flash, 1, root + "_flash", true );
 		fx += "}\n";
 		if ( !PublishSceneMedia( effect + ".fx", fx.c_str( ), fx.Length( ), output, owned ) ) {
 			return false;

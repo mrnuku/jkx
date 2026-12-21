@@ -101,7 +101,13 @@ static bool ExportRunnerSpray( assetSet_t &assets, const idStr &root, const char
 	return media.Publish( );
 }
 
-static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const idStr &material ) {
+static void RunnerRotation( idStr &fx, const runnerStage_t &stage, bool multiplayer ) {
+	char text[ 96 ];
+	RunnerRotationText( text, stage.rotationDelta, outputNamespace.academy, multiplayer );
+	fx += text;
+}
+
+static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool multiplayer ) {
 	if ( stage.sound ) {
 		fx += "sound \"rocks\" { soundShader \"sound/" + material + "\" }\n";
 		return;
@@ -134,6 +140,7 @@ static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const 
 	const float b = stage.gravity[ 1 ] / -800.0f;
 	fx += va( "\nsprite { duration %g,%g %s material \"%s\" gravity %g,%g\n", stage.life[ 0 ] * 0.001f,
 			  stage.life[ 1 ] * 0.001f, stage.alpha ? "" : "blend add", material.c_str( ), Min( a, b ), Max( a, b ) );
+	RunnerRotation( fx, stage, multiplayer );
 	RunnerImpact( fx, stage );
 	fx += "start { ";
 	RunnerVector( fx, "position", stage.origin );
@@ -187,7 +194,7 @@ static bool ExportRunnerElectricity( assetSet_t &assets, const idStr &root, bool
 	fx += va( "start { size { line %g,%g } length { line 0,0,0,0,0,0 useEndOrigin } }\n"
 			  "motion { size { envelope linear } }\nend { size { line %g,%g } }\n}\n}\n",
 			  bolt.size[ 0 ], bolt.size[ 1 ], bolt.sizeEnd[ 0 ], bolt.sizeEnd[ 1 ] );
-	RunnerParticle( fx, flash, 1, root + "_flash" );
+	RunnerParticle( fx, flash, 1, root + "_flash", multiplayer );
 	fx += "}\n";
 	return PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
 		   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
@@ -222,7 +229,8 @@ static bool RunnerSmokeImage( assetSet_t &assets, const runnerStage_t &stage, id
 }
 
 static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const char *member, int &choices,
-								   uint64_t &work, uint64_t &output, idList<idStr> &owned, bool smoke ) {
+								   uint64_t &work, uint64_t &output, idList<idStr> &owned, bool smoke,
+								   bool multiplayer ) {
 	flybyMedia_t  media = { assets, work, output, owned, root, "", "", "" };
 	runnerStage_t stages[ 6 ];
 	int			  count = 0;
@@ -270,7 +278,7 @@ static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const 
 		int choice = k;
 		for ( int i = 0; i < count; ++i ) {
 			const int alternatives = Max( 1, stages[ i ].refCount );
-			RunnerParticle( fx, stages[ i ], i, root + va( "_s%d_%d", i, choice % alternatives ) );
+			RunnerParticle( fx, stages[ i ], i, root + va( "_s%d_%d", i, choice % alternatives ), multiplayer );
 			choice /= alternatives;
 		}
 		fx += "}\n";
