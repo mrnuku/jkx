@@ -8,6 +8,9 @@
 #endif
 
 namespace {
+#if NCNN_VULKAN
+bool probed = false;
+#endif
 // Do not let ncnn retain pointers into the temporary archive member.
 class jkxWeightReader final : public ncnn::DataReaderFromMemory {
 public:
@@ -79,8 +82,20 @@ jkxInference::~jkxInference( ) {
 	delete net;
 }
 
+// Release the device while the Vulkan loader and driver are still alive.
+// Windows DLL detach is too late to join driver threads or unload Vulkan.
+void jkxInference::Shutdown( ) noexcept {
+#if NCNN_VULKAN
+	if ( probed ) {
+		ncnn::destroy_gpu_instance( );
+		probed = false;
+	}
+#endif
+}
+
 int jkxInference::DefaultGpu( ) noexcept try {
 #if NCNN_VULKAN
+	probed = true;
 	return ncnn::get_default_gpu_index( );
 #else
 	return -1;
