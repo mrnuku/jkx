@@ -1,5 +1,11 @@
 # JKX unreleased changes
 
+## Installation and graphics
+
+- Experimental Windows packages can prepare Pit and the two Yavin maps on first use. Select Outcast, Academy or both. Quake 4 remains required.
+- Local test builds with a model pack can enhance simple opaque textures while loading or in the background. The graphics menu offers three GPU budgets. A small brightness change can occur as the material switches lighting models.
+- Update the client, renderers and runtime packs together. The Windows JKX staging target now refreshes them as a set.
+
 ## Combat
 
 - Shields now absorb Force lightning in both campaigns. A head hit scales the damage left after shields absorb their share.

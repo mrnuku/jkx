@@ -2752,10 +2752,9 @@ and a packed source-grid writer remain open.
   Keep layout-only and semantic changes distinguishable. No full rebuild,
   mod-runtime or campaign qualification is implied by the formatting foundation.
 
-- [ ] **JKX-R06 - P1, reusable Q3-family converter.** On feature/q3-converter, rebuild
-  conversion under src/tools/q3converter/ as a native engine tool, using idTech library
-  classes and the existing tool-command registration pattern. Proposed command:
-  jkxQ3Convert. Separate shared conversion from explicit game/format adapters;
+- [ ] **JKX-R06 - P1, reusable Q3-family converter.** Qualify [on-demand setup and enhancement](jkx-on-demand.md)
+  using native jkxQ3Convert under src/tools/q3converter/.
+  Separate shared conversion from explicit game/format adapters;
   initial reference scope is Raven JK2/JK3. Qualify each additional title or BSP
   variant independently instead of assuming all Q3 derivatives are compatible.
   Share native compiler functionality with dmap directly; do not put
