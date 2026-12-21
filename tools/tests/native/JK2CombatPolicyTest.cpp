@@ -4691,6 +4691,7 @@ static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 90, true, 90, 0 ) );
 #include "CampaignForceLifecycleTest.inl"
 #include "ForceReserveMPTest.inl"
 #include "ForceEligibilityTest.inl"
+#include "ForceTargetMPTest.inl"
 #include "ForceInputTest.inl"
 
 namespace {

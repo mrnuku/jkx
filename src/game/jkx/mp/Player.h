@@ -701,7 +701,7 @@ private:
 	idVec3 predictedTurnPosition = vec3_origin;
 	int	   guardTime			 = 0;
 	int	   guardMove			 = 0;
-	bool CanThrow( ) const;
+	bool CanThrow( bool pull = false ) const;
 	void TossClientWeapon( const idVec3 &velocity );
 	int selectedHoldable = 0;
 	int selectionSerial	 = 0;
@@ -752,6 +752,7 @@ private:
 	void ForceThrow( int rank, bool pull );
 	void ApplyThrow( jkxMultiplayerPlayer &target, int rank, bool pull );
 	jkx::forceUseMP_t ForceUse( ) const;
+	bool ForcePowerUsableOn( const jkxMultiplayerPlayer &target, int power ) const;
 	bool CanStartForcePower( int power ) const;
 	void StopIneligibleForceMP( );
 	void ForceTelepathy( int rank );
