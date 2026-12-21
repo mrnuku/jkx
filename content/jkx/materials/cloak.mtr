@@ -1,0 +1,13 @@
+// Academy gfx/effects/cloakedShader, using the native reflection cube
+// generated from chrome2 by jk3-deployables.
+jk3/deployables/cloak
+{
+	translucent
+	noShadows
+	{
+		blend gl_dst_color, gl_one
+		scroll time * 0.3, time * 0.2
+		texgen reflect
+		cubeMap textures/jk3/deployables/chrome2
+	}
+}

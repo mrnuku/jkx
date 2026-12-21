@@ -1,9 +1,10 @@
-// Jedi Academy g_cmds.cpp PickSeekerSpawnPoint and AI_Seeker.cpp.
+// Both campaigns use g_cmds.cpp PickSeekerSpawnPoint and AI_Seeker.cpp.
 #include "../../../Game_local.h"
 #include "../../../Projectile.h"
 #include "../../../ai/AI_Manager.h"
 #include "../../../../aas/AASFile.h"
 #include "Seeker.h"
+#include "../Inventory.h"
 
 CLASS_DECLARATION( idEntity, jkxSeeker )
 END_CLASS
@@ -11,10 +12,11 @@ END_CLASS
 static const idBounds seekerBounds( idVec3( -8, -8, -24 ), idVec3( 8, 8, 8 ) );
 
 void jkxSeeker::Use( idPlayer &player ) {
-	const int inventory = player.spawnArgs.GetInt( "seeker_count" );
-	if ( jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3SP ||
-		 player.health <= 0 || gameLocal.inCinematic || gameLocal.GetCamera( ) || player.GetPrivateCameraView( ) ||
-		 inventory <= 0 || gameLocal.time <= player.spawnArgs.GetInt( "seeker_until" ) ) {
+	const int			   inventory = player.spawnArgs.GetInt( "seeker_count" );
+	const jkx::gameTitle_t title	 = jkx::CampaignTitle( player.GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( title == jkx::TITLE_UNSET || player.health <= 0 || gameLocal.inCinematic || gameLocal.GetCamera( ) ||
+		 player.GetPrivateCameraView( ) ||
+		 !jkx::SeekerReadySP( inventory, gameLocal.time, player.spawnArgs.GetInt( "seeker_until" ) ) ) {
 		return;
 	}
 	const idMat3 axis = player.viewAngles.ToMat3( );
@@ -32,7 +34,9 @@ void jkxSeeker::Use( idPlayer &player ) {
 		idDict args;
 		args.SetVector( "origin", trace.endpos );
 		args.Set( "title", jkx::GameTitleName( player.GetGameTitle( ) ) );
-		idEntity *entity = gameLocal.SpawnEntityDef( "academy_seeker", &args );
+		args.SetFloat( "angle", player.viewAngles.yaw );
+		idEntity *entity =
+			gameLocal.SpawnEntityDef( title == jkx::GAME_JK3 ? "academy_seeker" : "outcast_seeker", &args );
 		if ( !entity || !entity->IsType( Type ) ) {
 			return;
 		}
@@ -45,7 +49,8 @@ void jkxSeeker::Use( idPlayer &player ) {
 		player.spawnArgs.SetInt( "seeker_count", inventory - 1 );
 		player.spawnArgs.SetInt( "seeker_until", gameLocal.time + 1000 );
 		if ( developer.GetBool( ) ) {
-			gameLocal.Printf( "ACADEMY_SEEKER deploy=%d inventory=%d origin=%s\n", drone->entityNumber, inventory - 1,
+			gameLocal.Printf( "%s_SEEKER deploy=%d inventory=%d origin=%s\n",
+							  title == jkx::GAME_JK3 ? "ACADEMY" : "OUTCAST", drone->entityNumber, inventory - 1,
 							  trace.endpos.ToString( 1 ) );
 		}
 		return;
@@ -129,7 +134,8 @@ void jkxSeeker::Fire( const idActor &target ) {
 	attackDelay = gameLocal.time + 250 + gameLocal.random.RandomInt( 2251 );
 	--count;
 	if ( developer.GetBool( ) ) {
-		gameLocal.Printf( "ACADEMY_SEEKER target=%d ammo=%d\n", target.entityNumber, count );
+		gameLocal.Printf( "%s_SEEKER target=%d ammo=%d\n", GetGameTitle( ) == jkx::GAME_JK3 ? "ACADEMY" : "OUTCAST",
+						  target.entityNumber, count );
 	}
 }
 

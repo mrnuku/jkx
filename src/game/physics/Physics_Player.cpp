@@ -869,6 +869,35 @@ static void SetMovementDir( idEntity *actor, const usercmd_t &cmd ) {
 	}
 }
 
+bool idPhysics_Player::JetpackActiveJK3MP( ) const {
+	return current.movementType == PM_NORMAL && gameLocal.isMultiplayer && self &&
+		   self->IsType( jkxMultiplayerPlayer::Type ) && self->GetGameTitle( ) == jkx::GAME_JK3 &&
+		   static_cast<const jkxMultiplayerPlayer *>( self )->Jetpack( ).active;
+}
+
+void idPhysics_Player::JetpackMoveJK3MP( ) {
+	trace_t ground;
+	gameLocal.Translation( self, ground, current.origin, current.origin + gravityNormal * 4096.0f, clipModel,
+						   clipModel->GetAxis( ), MASK_SOLID, self );
+	const float distance = ( current.origin - ground.endpos ).Length( );
+	const bool	thrust	 = command.upmove > 0;
+	const float velocity = current.velocity * -gravityNormal;
+	current.velocity -= gravityNormal * ( jkx::JetpackVelocityJK3MP( velocity, distance, thrust ) - velocity );
+	// PmoveSingle reduces gravity for this move only. Leave the world
+	// gravity and the next non-jetpack command untouched.
+	const idVec3 gravity = gravityVector;
+	const float	 speed	 = playerSpeed;
+	gravityVector *= jkx::JetpackGravityJK3MP( distance );
+	if ( waterLevel > WATERLEVEL_FEET ) {
+		WaterMove( );
+	} else {
+		playerSpeed *= thrust ? 2.0f : 0.8f;
+		AirMove( );
+	}
+	playerSpeed	  = speed;
+	gravityVector = gravity;
+}
+
 /*
 ===================
 idPhysics_Player::AirMove
@@ -1378,7 +1407,7 @@ void idPhysics_Player::CheckGround( bool checkStuck ) {
 	}
 
 	// if the trace didn't hit anything, we are in free fall
-	if ( groundTrace.fraction == 1.0f ) {
+	if ( groundTrace.fraction == 1.0f || JetpackActiveJK3MP( ) ) {
 		groundPlane = false;
 		walking = false;
 		groundEntityPtr = NULL;
@@ -2071,27 +2100,25 @@ void idPhysics_Player::MovePlayer( int msec ) {
 	if ( current.movementType == PM_DEAD ) {
 		// dead
 		idPhysics_Player::DeadMove();
-	}
-	else if ( ClassicGrapplePulling() ) {
+	} else if ( JetpackActiveJK3MP( ) ) {
+		JetpackMoveJK3MP( );
+	} else if ( ClassicGrapplePulling( ) ) {
 		// openQ4: reeled in by the Classic grappling hook
 		idPhysics_Player::ClassicGrappleMove();
-	}
-	else if ( ladder ) {
+	} else if ( ladder ) {
 		// going up or down a ladder
 		idPhysics_Player::LadderMove();
 	}
-// openQ4 BEGIN
+	// openQ4 BEGIN
 	else if ( current.movementFlags & PMF_TIME_WATERJUMP ) {
 
 		// jumping out of water
 		idPhysics_Player::WaterJumpMove();
-	}
-	else if ( waterLevel > WATERLEVEL_FEET ) {
-// openQ4 END
+	} else if ( waterLevel > WATERLEVEL_FEET ) {
+		// openQ4 END
 		// swimming
 		idPhysics_Player::WaterMove();
-	}
-	else if ( walking ) {
+	} else if ( walking ) {
 		// walking on ground
 		idPhysics_Player::WalkMove();
 	} else if ( current.movementType == PM_NORMAL && self &&

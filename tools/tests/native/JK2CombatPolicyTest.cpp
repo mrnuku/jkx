@@ -3834,7 +3834,59 @@ static_assert( jkx::EWebExitRadius( 41, 32, 24 ) == 49 );
 
 #include "src/game/jkx/jk3sp/weapon/Noghri.h"
 
+#include "src/game/jkx/jk3mp/Jetpack.h"
+#include "src/game/jkx/sp/Inventory.h"
+#include "src/game/jkx/mp/Deployable.h"
+
 int main( ) {
+#include "ArenaDeployableTest.inl"
+#include "CampaignEquipmentTest.inl"
+	{
+		jkx::jetpack_t pack;
+		pack.Toggle( 5, false, false );
+		if ( !( !pack.active ) ) {
+			return 1;
+		}
+		pack.carried = true;
+		pack.fuel	 = 4;
+		pack.Toggle( 5, false, false );
+		if ( !( !pack.active && !pack.toggle ) ) {
+			return 1;
+		}
+		pack.Update( 6, false, true );
+		pack.Toggle( 10, true, false );
+		if ( !( !pack.active && pack.toggle == 1010 ) ) {
+			return 1;
+		}
+		pack.Toggle( 1010, false, false );
+		if ( !( !pack.active ) ) {
+			return 1;
+		}
+		pack.Toggle( 1011, false, false );
+		pack.Update( 1012, true, true );
+		pack.Update( 1212, true, true );
+		if ( !( pack.active && pack.fuel == 3 && pack.started == 1011 ) ) {
+			return 1;
+		}
+		pack.Update( 1213, false, true );
+		pack.Update( 1414, true, true );
+		if ( !( !pack.active && !pack.fuel ) ) {
+			return 1;
+		}
+		pack.Update( 1415, false, true );
+		if ( !( pack.fuel == 1 ) ) {
+			return 1;
+		}
+		if ( !( !strcmp( jkx::JetpackPoseJK3MP( -1, 1 ), "BOTH_INAIRRIGHT1" ) ) ) {
+			return 1;
+		}
+	}
+	static_assert( jkx::JetpackGravityJK3MP( 127 ) == 0.1f && jkx::JetpackGravityJK3MP( 128 ) == 0.25f );
+	static_assert( jkx::JetpackVelocityJK3MP( 0, 900, true ) == 12 && jkx::JetpackVelocityJK3MP( 8, 768, true ) == 8 );
+	static_assert( jkx::JetpackVelocityJK3MP( -140, 63, false ) == -98 &&
+				   jkx::JetpackVelocityJK3MP( -140, 64, false ) == -100 );
+	static_assert( jkx::JetpackVelocityJK3MP( 255, 64, true ) == 266 &&
+				   jkx::JetpackVelocityJK3MP( 256, 64, true ) == 256 );
 	if ( !jkx::ImmuneToGasJK3( false, false, "" ) || !jkx::ImmuneToGasJK3( true, true, "jedi" ) ||
 		 !jkx::ImmuneToGasJK3( true, false, "hazard_trooper" ) || !jkx::ImmuneToGasJK3( true, false, "sentry" ) ||
 		 jkx::ImmuneToGasJK3( true, false, "noghri" ) || jkx::ImmuneToGasJK3( true, false, "player" ) ) {
@@ -4874,6 +4926,11 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "DisruptorTest.inl"
 #include "ConcussionTest.inl"
 #include "StrikeTest.inl"
+#include "ArenaEquipmentTest.inl"
+static_assert( jkx::PickupSlotMP( false, 1 ) == 0 && jkx::PickupSlotMP( false, 6 ) == 4 );
+static_assert( !jkx::SelectablePickupMP( false, 4 ) && jkx::SelectablePickupMP( true, 4 ) );
+static_assert( !jkx::SelectablePickupMP( true, 7 ) && !jkx::SelectablePickupMP( true, 9 ) );
+static_assert( jkx::SelectablePickupMP( true, 11 ) && jkx::PickupSlotMP( true, 10 ) == 10 );
 #include "CampaignMeleeTest.inl"
 #include "DeployTest.inl"
 #include "ExplosiveTest.inl"

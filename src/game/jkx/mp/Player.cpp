@@ -482,6 +482,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		jkxEWeb::Reset( *this );
 		LostEWeb( );
 	}
+	ApplyCloakJK3MP( false, false );
 	gunHidWeapon = false;
 	emplacedTime = 0;
 	MaintainBodyQueue( );
@@ -489,6 +490,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	renderEntity.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
 	useDelay = 0;
 	hasDispenser								 = false;
+	hasHealthDispenser							 = false;
 	hasAmmoDispenser							 = false;
 	tossableItemDebounce						 = 0;
 	ammoTimerLife								 = 0;
@@ -592,11 +594,23 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	seeker					 = false;
 	portableShield			 = false;
 	droneUntil				 = 0;
-	boonUntil				 = 0;
+	selectedHoldable			= 0;
+	selectionSerial				= 0;
+	classicSelector.item		= 0;
+	classicSelector.itemEndTime = 0;
+	ClearTimedPowerupsMP( );
 	prePower				 = 0;
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		InitForcePowersJK3( *this );
 		predicted.style.saberAnimLevel = jkx::SpawnSabersJK3MP( *this, saberLevel );
+	} else if ( gameLocal.isServer && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		// WP_InitForcePowers reads the same alignment field in Outcast.
+		// Its existing rank and weapon settings remain independent.
+		const bool	aligned = gameLocal.IsTeamGame( ) && gameLocal.serverInfo.GetBool( "g_forceBasedTeams" );
+		const int	side	= !aligned ? 0 : ( team == TEAM_MARINE ? 2 : team == TEAM_STROGG ? 1 : 0 );
+		const char *request = GetUserInfo( )->GetString( "forcepowers", defaultForcePowers );
+		spawnArgs.SetInt( "force_side",
+						  jkx::LegalizedForcePowers( request, 7, false, side, gameLocal.IsTeamGame( ), 0 ).side );
 	}
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
 	const bool				 academy = variant == jkx::gameVariant_t::JK3MP;
@@ -628,11 +642,15 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		seeker							   = grants.seeker;
 		portableShield					   = grants.shield;
 		predicted.medpac				   = grants.medpac;
+		predicted.medpacBig				   = grants.medpacBig;
+		predicted.cloak.carried			   = grants.cloak;
+		predicted.jetpack.carried		   = grants.jetpack;
 		predicted.binoculars			   = grants.binoculars;
 		predicted.sentry				   = grants.sentry;
 		spawnArgs.SetBool( "has_eweb", grants.eweb );
 		hasDispenser = jkx::HasDispenserJK3MP( mask );
-		hasAmmoDispenser = ( mask & ( 1 << 9 ) ) != 0;
+		hasAmmoDispenser   = grants.ammoDispenser;
+		hasHealthDispenser = grants.healthDispenser;
 	}
 	if ( arenaLoadout ) {
 		if ( variant == jkx::gameVariant_t::JK2MP ) {
@@ -834,6 +852,8 @@ void jkxMultiplayerPlayer::RecordArmDamageJK3( jkx::hitLoc_t region, int damage 
 						  gameLocal.time );
 	}
 }
+
+#include "Equipment.inl"
 
 bool jkxMultiplayerPlayer::WriteInitialArmJK3( idBitMsg &msg ) const {
 	if ( !BrokenLimbsJK3( ) ) {
@@ -1046,6 +1066,8 @@ void jkxMultiplayerPlayer::PresentDeathPose( ) {
 }
 
 void jkxMultiplayerPlayer::StopActivePowersMP( ) {
+	ApplyCloakJK3MP( false, false );
+	predicted.jetpack.active = false;
 	if ( medLoop ) {
 		isMedHealed	  = 0;
 		isMedSupplied = 0;
@@ -1162,7 +1184,7 @@ void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int 
 	StopActivePowersMP( );
 	predicted.scope			  = { };
 	predicted.usingBinoculars = false;
-	boonUntil				  = 0;
+	ClearTimedPowerupsMP( );
 	prePower				  = 0;
 	ClearLightning( );
 	// Both releases prime planted charges on owner death. A pack that
@@ -1251,6 +1273,10 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 				}
 			}
 		}
+		return true;
+	}
+	if ( event == EVENT_EQUIPMENT ) {
+		ReceiveEquipmentMP( msg, time );
 		return true;
 	}
 	if ( event == EVENT_HAZARD ) {
@@ -1531,6 +1557,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		jkx::ReadSabersJK3MP( *this, msg );
 	}
 	predicted.Read( msg );
+	RestoreEquipmentMP( );
 	if ( life != predicted.life ) {
 		// A snapshot can skip the entire death between two living players.
 		ResetWeaponSwitch( );
@@ -1985,6 +2012,12 @@ const char *jkxMultiplayerPlayer::JumpPose( int &start, bool &legsOnly ) {
 		 legsAnim.Disabled( ) ) {
 		jumpPose = jkx::jumpPoseMP_t( );
 		return NULL;
+	}
+	if ( predicted.jetpack.active ) {
+		jumpPose = jkx::jumpPoseMP_t( );
+		start	 = predicted.jetpack.started;
+		legsOnly = true;
+		return jkx::JetpackPoseJK3MP( usercmd.forwardmove, usercmd.rightmove );
 	}
 	if ( jkx::InRollMP( predicted.jumpMove ) && gameLocal.time < spawnArgs.GetInt( "roll_until" ) ) {
 		jumpPose	   = jkx::jumpPoseMP_t( );
@@ -2822,7 +2855,13 @@ void jkxMultiplayerPlayer::BatonShockMP( int duration ) {
 	predicted.electrifyTime = gameLocal.time + duration;
 }
 
+#include "../jk3mp/Cloak.inl"
+
 void jkxMultiplayerPlayer::DempShockJK3MP( ) {
+	if ( predicted.jetpack.active ) {
+		predicted.jetpack.active = false;
+		predicted.jetpack.toggle = gameLocal.time + 3000 + gameLocal.random.RandomInt( 7001 );
+	}
 	// WP_DEMP2_AltRadiusDamage leaves an existing electrical reaction alone.
 	if ( predicted.electrifyTime < gameLocal.time ) {
 		predicted.electrifyTime = gameLocal.time + 300 + gameLocal.random.RandomInt( 501 );
@@ -2915,6 +2954,11 @@ void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 	if ( OperatingGun( ) || ( academy && ( IsInVehicle( ) || !UseButtonReadyJK3MP( ) ) ) ) {
 		return;
 	}
+	// A running pack owns Use even when a target is in range.
+	if ( academy && predicted.jetpack.active ) {
+		predicted.jetpack.Toggle( now, predicted.grippedUntil >= now, FallingToDeath( ) );
+		return;
+	}
 	trace_t		 trace;
 	const idVec3 eye  = CommandEyePosition( );
 	const int	 mask = MASK_OPAQUE | MASK_SHOT_BOUNDINGBOX | CONTENTS_ITEMCLIP | CONTENTS_CORPSE;
@@ -2961,6 +3005,12 @@ void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 		if ( healed ) {
 			return;
 		}
+	}
+	// Starting a pack via Use requires open air and no targeted interaction.
+	if ( academy && predicted.jetpack.carried &&
+		 !static_cast<idPhysics_Player *>( GetPlayerPhysics( ) )->HasWalkableSupport( ) ) {
+		predicted.jetpack.Toggle( now, predicted.grippedUntil >= now, FallingToDeath( ) );
+		return;
 	}
 	if ( academy && hasAmmoDispenser ) {
 		TossAmmoJK3MP( );
@@ -3066,7 +3116,14 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	bool	   special = false;
 	forceKickFlip	   = NULL;
-	prePower = boonUntil > gameLocal.time ? predicted.forcePower : 0;
+	if ( academy ) {
+		if ( predicted.grippedUntil >= gameLocal.time || FallingToDeath( ) ) {
+			predicted.jetpack.active = false;
+		}
+		predicted.jetpack.Update( gameLocal.time, cmd.upmove > 0, health > 0 && !spectating && !noclip );
+		UpdateCloakJK3MP( );
+	}
+	prePower = HasForceBoon( ) ? predicted.forcePower : 0;
 	if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
 		if ( health <= 0 && predicted.style.saberCycleQueue && ( !gameLocal.isClient || IsLocalClient( ) ) ) {
 			const mpGameState_t state =
@@ -3308,16 +3365,22 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 			static_cast<rvDuelGameState *>( gameLocal.mpGame.GetGameState( ) )->GetContender( 0 ) == entityNumber;
 		const int interval = jkx::ForceRegenIntervalJK3MP( base, lone, gameLocal.mpGame.GetWins( entityNumber ),
 														   gameLocal.serverInfo.GetInt( "duel_fraglimit", "10" ) );
-		const int gained =
-			jkx::RegenerateForceJK3MP( gameLocal.time, interval, blocked || special, boonUntil > gameLocal.time,
-									   predicted.forceRegenTime, predicted.forcePower );
+		const int gained   = jkx::RegenerateForceJK3MP( gameLocal.time, interval, blocked || special, HasForceBoon( ),
+														predicted.forceRegenTime, predicted.forcePower );
 		if ( gained && gameLocal.isNewFrame && d_predictionLog.GetBool( ) ) {
 			gameLocal.Printf( "JKX_REGEN slot=%d time=%d interval=%d next=%d energy=%d gain=%d\n", entityNumber,
 							  gameLocal.time, interval, predicted.forceRegenTime, predicted.forcePower, gained );
 		}
 	} else {
-		jkx::RegenerateForceJK2MP( gameLocal.time, base, blocked, boonUntil > gameLocal.time, predicted.forceRegenTime,
+		jkx::RegenerateForceJK2MP( gameLocal.time, base, blocked, HasForceBoon( ), predicted.forceRegenTime,
 								   predicted.forcePower );
+	}
+	if ( academy && predicted.jetpack.active ) {
+		// PM_CheckJump suppresses ground jumps and Levitation during thrust.
+		predicted.jumping	 = false;
+		predicted.levitating = false;
+		predicted.jumpMove	 = jkx::jumpMove_t::None;
+		return;
 	}
 	if ( gravity == 0.0f ) {
 		// CheckJump and AirMove own the directional push after command processing.
@@ -3379,8 +3442,9 @@ void jkxMultiplayerPlayer::DrainDualJumpJK3MP( ) {
 }
 
 bool jkxMultiplayerPlayer::CanSaberJump( ) const {
-	return predicted.jumpMove == jkx::jumpMove_t::None && !jkx::KnockedDown( predicted.hand ) &&
-		   !predicted.flight.rank && !predicted.lifted && health > 0 && !spectating;
+	return !predicted.jetpack.active && predicted.jumpMove == jkx::jumpMove_t::None &&
+		   !jkx::KnockedDown( predicted.hand ) && !predicted.flight.rank && !predicted.lifted && health > 0 &&
+		   !spectating;
 }
 
 jkx::saberMoveName_t jkxMultiplayerPlayer::CartwheelAttackJK3MP( int style ) {
@@ -3706,6 +3770,15 @@ void jkxMultiplayerPlayer::CrashLandStep( const idPhysics_Player &physics, float
 }
 
 void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd ) {
+	if ( gameLocal.isServer ) {
+		int *const timers[] = { &lightUntil, &darkUntil, &boonUntil, &ysalamiriUntil };
+		for ( int *timer : timers ) {
+			if ( *timer < gameLocal.time ) {
+				*timer = 0;
+			}
+		}
+	}
+	SendEquipmentMP( );
 	if ( medLoop ) {
 		UpdateDispenserSoundJK3MP( );
 	}
@@ -4187,7 +4260,7 @@ void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed )
 	} else {
 		snapshotSaberSpeed = { };
 	}
-	if ( UpdateRoll( movement ) ) {
+	if ( !predicted.jetpack.active && UpdateRoll( movement ) ) {
 		// PM_WalkMove excludes active rolls from the lowered hull speed cap.
 		speed		= movement.speed;
 		crouchSpeed = movement.speed;
@@ -4456,13 +4529,14 @@ bool jkxMultiplayerPlayer::PickupMedPack( ) {
 	return true;
 }
 
-void jkxMultiplayerPlayer::UseMedPack( ) {
-	const int amount = spectating || IsInVehicle( )
-						   ? 0
-						   : jkx::MedPackHeal( predicted.medpac, health, inventory.maxHealth,
-											   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP );
+void jkxMultiplayerPlayer::UseMedPack( bool large ) {
+	bool	 &carried = large ? predicted.medpacBig : predicted.medpac;
+	const int amount  = spectating || IsInVehicle( )
+							? 0
+							: jkx::MedPackHeal( carried, health, inventory.maxHealth,
+												gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP, large );
 	if ( amount ) {
-		predicted.medpac = false;
+		carried = false;
 		if ( !gameLocal.isClient ) {
 			health += amount;
 			StartSound( "snd_medpac", SND_CHANNEL_ITEM, 0, true, NULL );
@@ -4470,7 +4544,7 @@ void jkxMultiplayerPlayer::UseMedPack( ) {
 	}
 	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
 		gameLocal.Printf( "JKX_MEDPAC slot=%d life=%d time=%d amount=%d carried=%d hp=%d\n", entityNumber,
-						  predicted.life, gameLocal.time, amount, int( predicted.medpac ), health );
+						  predicted.life, gameLocal.time, amount, int( carried ), health );
 	}
 }
 
@@ -4496,8 +4570,24 @@ static bool ShieldUsableMP( idPlayer &player ) {
 void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 	if ( ( impulse == jkx::useEWebImpulse || impulse == jkx::useShieldImpulse || impulse == jkx::useSeekerImpulse ||
 		   impulse == jkx::useBactaImpulse || impulse == jkx::useBinocularsImpulse ||
-		   impulse == jkx::useSentryImpulse ) &&
+		   impulse == jkx::useSentryImpulse || jkx::AcademyEquipmentImpulse( impulse ) ) &&
 		 predicted.rejected.SpawnHeld( PrimaryHeldMP( *this ) ) ) {
+		return;
+	}
+	if ( jkx::AcademyEquipmentImpulse( impulse ) ) {
+		if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || health <= 0 || spectating || IsInVehicle( ) ) {
+			return;
+		}
+		if ( impulse == jkx::useJetpackImpulse ) {
+			predicted.jetpack.Toggle( gameLocal.time, predicted.grippedUntil >= gameLocal.time, FallingToDeath( ) );
+		} else if ( impulse == jkx::useBactaBigImpulse ) {
+			UseMedPack( true );
+		} else if ( gameLocal.isServer &&
+					( impulse == jkx::useCloakImpulse || impulse == jkx::useSelectedCloakImpulse ) &&
+					predicted.cloak.Admit( gameLocal.time, impulse == jkx::useSelectedCloakImpulse ) ) {
+			ApplyCloakJK3MP( !predicted.cloak.active, true );
+		}
+		// Raven's dispenser commands emit empty events. TryUse owns actual supply.
 		return;
 	}
 	if ( impulse == jkx::useEWebImpulse ) {
@@ -5050,6 +5140,13 @@ void jkxMultiplayerPlayer::SetWeaponReserve( int slot, int amount ) {
 
 #include "DeathDrops.inl"
 
+void jkxMultiplayerPlayer::ClearTimedPowerupsMP( ) {
+	lightUntil	   = 0;
+	darkUntil	   = 0;
+	boonUntil	   = 0;
+	ysalamiriUntil = 0;
+}
+
 void jkxMultiplayerPlayer::RemovePowerups( ) {
 	if ( !gameLocal.isServer ) {
 		return;
@@ -5069,9 +5166,10 @@ void jkxMultiplayerPlayer::RemovePowerups( ) {
 			}
 		}
 	}
-	// Boon is tracked alongside native powerups. Holdables, Force ranks
+	// Force timers are tracked alongside native powerups. Holdables, Force ranks
 	// and sustained Force actions have separate owners in both titles.
-	boonUntil = 0;
+	ClearTimedPowerupsMP( );
+	ApplyCloakJK3MP( false, true );
 	prePower  = 0;
 	ClearPowerUps( );
 	if ( d_predictionLog.GetBool( ) ) {
@@ -5148,10 +5246,26 @@ bool jkxMultiplayerPlayer::CanGrabArenaItem( const idDict &args, const jkx::aren
 		case jkx::arenaItemType_t::ARMOR:
 			return jkx::ArenaArmorGain( academy, inventory.armor, inventory.maxHealth, definition ) != 0;
 		case jkx::arenaItemType_t::POWERUP:
-			return &definition == jkx::FindItemForPowerupMP( 14, academy );
+			return jkx::CanGrabPowerupMP( definition.tag[ academy ], HasYsalamiri( ), spawnArgs.GetInt( "force_side" ),
+										  gameLocal.isServer );
 		case jkx::arenaItemType_t::HOLDABLE:
 			if ( item == "item_medpac" ) {
 				return !predicted.medpac;
+			}
+			if ( item == "item_medpac_big" ) {
+				return academy && !predicted.medpacBig;
+			}
+			if ( item == "item_jetpack" ) {
+				return academy && !predicted.jetpack.carried;
+			}
+			if ( item == "item_cloak" ) {
+				return academy && !predicted.cloak.carried;
+			}
+			if ( item == "item_healthdisp" ) {
+				return academy && !hasHealthDispenser;
+			}
+			if ( item == "item_ammodisp" ) {
+				return academy && !hasAmmoDispenser;
 			}
 			if ( item == "item_binoculars" ) {
 				return !predicted.binoculars;
@@ -5159,12 +5273,8 @@ bool jkxMultiplayerPlayer::CanGrabArenaItem( const idDict &args, const jkx::aren
 			if ( item == "item_sentry_gun" ) {
 				return !predicted.sentry;
 			}
-			// These carried bits currently exist only on the server.
-			if ( !gameLocal.isServer ) {
-				return false;
-			}
 			if ( item == "item_eweb_holdable" ) {
-				return academy && jkx::SiegeJK3MP( ) && !spawnArgs.GetBool( "has_eweb" );
+				return academy && !spawnArgs.GetBool( "has_eweb" );
 			}
 			return ( item == "item_shield" && !portableShield ) || ( item == "item_seeker" && !seeker );
 		case jkx::arenaItemType_t::TEAM:
@@ -5228,7 +5338,37 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 		// BG_CanItemBeGrabbed accepts the all-ammo tag even at capacity.
 		return true;
 	}
-	// bg_itemlist reserves this tag for a server-issued Siege class.
+	if ( definition->type == jkx::arenaItemType_t::HOLDABLE ) {
+		// Pickup_Holdable selects the acquired item. Preserve the last
+		// selection on a duplicate or when BG_IsItemSelectable excludes it.
+		const int tag = definition->tag[ academy ? 1 : 0 ];
+		if ( jkx::SelectablePickupMP( academy, tag ) ) {
+			selectedHoldable	 = jkx::PickupSlotMP( academy, tag );
+			classicSelector.item = selectedHoldable;
+			++selectionSerial;
+		}
+	}
+	if ( item == "item_medpac_big" ) {
+		predicted.medpacBig = true;
+		return true;
+	}
+	if ( item == "item_jetpack" ) {
+		predicted.jetpack.carried = true;
+		return true;
+	}
+	if ( item == "item_cloak" ) {
+		predicted.cloak.carried = true;
+		return true;
+	}
+	if ( item == "item_ammodisp" || item == "item_healthdisp" ) {
+		hasDispenser = true;
+		if ( item == "item_ammodisp" ) {
+			hasAmmoDispenser = true;
+		} else {
+			hasHealthDispenser = true;
+		}
+		return true;
+	}
 	if ( item == "item_eweb_holdable" ) {
 		spawnArgs.SetBool( "has_eweb", true );
 		return true;
@@ -5246,9 +5386,19 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 		portableShield = true;
 	} else if ( item == "item_seeker" ) {
 		seeker = true;
-	} else if ( definition == jkx::FindItemForPowerupMP( 14, academy ) ) {
-		const int seconds = idMath::ClampInt( 0, 10000, count );
-		boonUntil = jkx::PowerupDeadlineMP( gameLocal.time, boonUntil, seconds ? seconds : definition->quantity );
+	} else if ( definition->type == jkx::arenaItemType_t::POWERUP ) {
+		const int tag = definition->tag[ academy ];
+		if ( tag == 15 ) {
+			lightUntil = 0;
+			darkUntil  = 0;
+			boonUntil  = 0;
+			prePower   = 0;
+		}
+		int *const timers[] = { &lightUntil, &darkUntil, &boonUntil, &ysalamiriUntil };
+		int		  &deadline = *timers[ tag - 12 ];
+		deadline			= jkx::PowerupDeadlineMP( gameLocal.time, deadline, count ? count : definition->quantity );
+		spawnArgs.Set( va( "toss_powerup_%d", tag ),
+					   args.GetString( "toss_powerup", tag == 14 ? "toss_force_boon" : "" ) );
 	} else if ( definition->type == jkx::arenaItemType_t::HEALTH ) {
 		const int maximum = jkx::ArenaHealthLimit( inventory.maxHealth, definition->quantity );
 		health += jkx::HealthPickupAmount( health, maximum, definition->quantity, count );
@@ -5706,6 +5856,7 @@ void jkxMultiplayerPlayer::ForceLightningDamage( idEntity &victim, const idVec3 
 							INVALID_JOINT, impactPoint );
 	if ( victim.IsType( jkxMultiplayerPlayer::Type ) ) {
 		jkxMultiplayerPlayer &target   = static_cast<jkxMultiplayerPlayer &>( victim );
+		target.DempDecloakJK3MP( );
 		int					 &until	   = target.predicted.electrifyTime;
 		const int			  deadline = jkx::ElectrifyTime( gameLocal.time, until );
 		if ( until != deadline ) {
@@ -5773,8 +5924,11 @@ void jkxMultiplayerPlayer::ForceShootLightning( int rank ) {
 	gameLocal.pvs.FreeCurrentPVS( pvs );
 }
 
-void jkxMultiplayerPlayer::UpdateMindTrickVisibility( renderEntity_t *weaponRender ) {
+void jkxMultiplayerPlayer::UpdateMindTrickVisibility( renderEntity_t *weaponRender, renderEntity_t *headRender ) {
 	idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	if ( viewer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		PresentCloakJK3MP( *viewer, weaponRender, headRender );
+	}
 	if ( !viewer || viewer == this ) {
 		return;
 	}

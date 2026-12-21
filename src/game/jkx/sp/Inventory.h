@@ -71,6 +71,32 @@ constexpr bool HoldableRoomSP( int count ) {
 	return count < 5;
 }
 
+// Cmd_UseInventory_f omits the Academy bacta slot, even though its
+// explicit use_bacta command still consumes carried canisters.
+constexpr bool UseSelectedItemSP( bool academy, int slot ) {
+	return slot >= 0 && slot < 5 && ( !academy || slot != 1 );
+}
+
+// Keep existing save IDs while traversing the g_items.h inventory order.
+constexpr int InventorySlotSP( int index ) {
+	return index == 2 ? 4 : index == 3 ? 2 : index == 4 ? 3 : index;
+}
+
+constexpr int BactaHealthSP( int health, int maximum ) {
+	if ( health <= 0 || health >= maximum ) {
+		return health;
+	}
+	return maximum - health < 25 ? maximum : health + 25;
+}
+
+constexpr bool SeekerReadySP( int count, int now, int until ) {
+	return count > 0 && now > until;
+}
+
+int CountHoldableSP( const idPlayer &player, const char *counter );
+bool HasHoldableSP( const idPlayer &player, int slot );
+void SelectHoldableSP( idPlayer &player, int step );
+
 bool CanPickUpWeapons( const char *kind, bool academy );
 bool PickupActorSP( idActor &actor );
 const char *HoldableCounterSP( const idDict &item, const char *source );

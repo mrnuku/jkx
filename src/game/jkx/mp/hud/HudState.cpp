@@ -14,6 +14,11 @@ jkxHudState::jkxHudState( const jkxMultiplayerPlayer &view ) {
 	lightning							= state.lightningUntil > now;
 	trick								= state.trickUntil > now;
 	medpac								= state.medpac;
+	medpacBig							= state.medpacBig;
+	portableShield						= view.HasPortableShield( );
+	seeker								= view.HasSeeker( );
+	eweb								= view.spawnArgs.GetBool( "has_eweb" );
+	cloak								= state.cloak.carried;
 	binoculars							= state.binoculars;
 	sentry								= state.sentry;
 	zoom								= state.usingBinoculars || state.scope.active;

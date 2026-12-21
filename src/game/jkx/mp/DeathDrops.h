@@ -48,7 +48,8 @@ constexpr int FirstWeaponJK3MP( int owned ) {
 
 constexpr int PowerupDeadlineMP( int now, int until, int seconds ) {
 	// Pickup_Powerup synchronizes newly acquired powers to whole seconds.
-	return ( until > now ? until : now - now % 1000 ) + seconds * 1000;
+	const long long deadline = ( until > 0 && until >= now ? until : now - now % 1000 ) + seconds * 1000LL;
+	return deadline > 2147483647 ? 2147483647 : deadline <= 0 ? 0 : int( deadline );
 }
 
 // G_RunItem clears the previous owner's restriction after its deadline.

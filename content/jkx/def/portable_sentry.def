@@ -87,6 +87,12 @@ entityDef academy_seeker {
  "health" "10"
 }
 
+entityDef outcast_seeker {
+	"inherit" "academy_seeker"
+	"model" "models/jk2/outcast_seeker.lwo"
+	"snd_hiss" "sound/jk2/outcast_seeker.wav"
+}
+
 entityDef academy_seeker_projectile {
  "inherit" "pas_projectile"
  "velocity" "1000 0 0"

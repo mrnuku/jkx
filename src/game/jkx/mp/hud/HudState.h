@@ -13,6 +13,11 @@ public:
 	bool lightning;
 	bool trick;
 	bool medpac;
+	bool  medpacBig;
+	bool  portableShield;
+	bool  seeker;
+	bool  eweb;
+	bool  cloak;
 	bool binoculars;
 	bool sentry;
 	bool zoom;

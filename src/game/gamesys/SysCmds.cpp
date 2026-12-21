@@ -66,7 +66,8 @@ extern void Awakening_TestM01Feedback_f( const idCmdArgs &args );
 #include "../jkx/jk2sp/camera/MouseCamera.h"
 #include "../jkx/weapon/WeaponSaber.h"
 #include "../jkx/ai/PortableSentry.h"
-#include "../jkx/jk3sp/ai/Seeker.h"
+#include "../jkx/sp/ai/Seeker.h"
+#include "../jkx/sp/Inventory.h"
 
 
 /*
@@ -1039,13 +1040,18 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 	}
 	if ( items ) {
 		player.spawnArgs.SetInt( "sentry_count", 5 );
-		if ( jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
-			player.spawnArgs.SetInt( "seeker_count", 5 );
+		player.spawnArgs.SetInt( "seeker_count", 5 );
+		if ( !jkx::HasHoldableSP( player, 0 ) ) {
+			idDict binoculars;
+			binoculars.SetBool( "inv_carry", true );
+			binoculars.SetBool( "inv_binoculars", true );
+			player.GiveInventoryItem( &binoculars, false );
 		}
 		const idDict *goggles = gameLocal.FindEntityDefDict( "light_amp_goggles", false );
 		if ( goggles != NULL && player.FindInventoryItem( "#str_981128" ) == NULL ) {
 			idDict attributes;
 			attributes.Set( "inv_name", goggles->GetString( "inv_name" ) );
+			attributes.SetBool( "inv_carry", true );
 			player.GiveInventoryItem( &attributes, false );
 		}
 		const idDict *bacta = gameLocal.FindEntityDefDict( "bacta", false );
@@ -1252,6 +1258,10 @@ static void Cmd_AdjustOptics_f( const idCmdArgs &args ) {
 	const bool binoculars = state.GetBool( "binoculars_active" );
 	const bool scoped	  = state.GetBool( "disruptor_zoom" );
 	if ( toggle || ( increase && !binoculars && !scoped ) ) {
+		if ( ( toggle || !player->weapon || !player->weapon->spawnArgs.GetBool( "disruptor" ) ) &&
+			 !jkx::HasHoldableSP( *player, 0 ) ) {
+			return;
+		}
 		if ( !binoculars && LitSaberInFlight( *player ) ) {
 			return;
 		}
@@ -1277,7 +1287,7 @@ static void Cmd_UseLightAmpGoggles_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player == NULL || !idPlayer::UsesJediMovementBounds( ) || player->health <= 0 || gameLocal.inCinematic ||
 		 gameLocal.GetCamera( ) != NULL || player->GetPrivateCameraView( ) != NULL || player->IsInVehicle( ) ||
-		 player->FindInventoryItem( "#str_981128" ) == NULL ) {
+		 !jkx::HasHoldableSP( *player, 2 ) ) {
 		return;
 	}
 	const bool enable = !player->spawnArgs.GetBool( "goggles_active" );
@@ -1306,6 +1316,40 @@ static void Cmd_ForceTeamPower_f( const idCmdArgs &args ) {
 		const int impulse =
 			!idStr::Icmp( args.Argv( 0 ), "force_healother" ) ? jkx::teamHealImpulse : jkx::teamForceImpulse;
 		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", impulse ) );
+	}
+}
+
+static void Cmd_UseEquipmentJK3MP_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( !player || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ||
+		 !player->IsType( jkxMultiplayerPlayer::Type ) ) {
+		return;
+	}
+	// These extended requests fit EVENT_IMPULSE, outside the engine's
+	// bound _impulse table. Use the same reliable path as weapon selection.
+	if ( !idStr::Icmp( args.Argv( 0 ), "use_jetpack" ) ) {
+		player->PerformImpulse( jkx::useJetpackImpulse, true );
+		return;
+	}
+	if ( !idStr::Icmp( args.Argv( 0 ), "use_cloak" ) ) {
+		player->PerformImpulse( jkx::useCloakImpulse, true );
+		return;
+	}
+	if ( !idStr::Icmp( args.Argv( 0 ), "use_bactabig" ) ) {
+		player->PerformImpulse( jkx::useBactaBigImpulse, true );
+		return;
+	}
+	if ( !idStr::Icmp( args.Argv( 0 ), "use_healthdisp" ) ) {
+		player->PerformImpulse( jkx::useHealthDispImpulse, true );
+		return;
+	}
+	if ( !idStr::Icmp( args.Argv( 0 ), "use_ammodisp" ) ) {
+		player->PerformImpulse( jkx::useAmmoDispImpulse, true );
+		return;
+	}
+	if ( !idStr::Icmp( args.Argv( 0 ), "use_cloak_selected" ) ) {
+		player->PerformImpulse( jkx::useSelectedCloakImpulse, true );
+		return;
 	}
 }
 
@@ -1346,18 +1390,35 @@ static void Cmd_UseBacta_f( const idCmdArgs &args ) {
 	if ( QueueHoldable( player, jkx::useBactaImpulse ) ) {
 		return;
 	}
-	if ( player == NULL || player->health <= 0 || gameLocal.inCinematic || gameLocal.IsCinematicSkipRunning( ) ||
-		 !idPlayer::UsesJediMovementBounds( ) ) {
+	if ( player == NULL || gameLocal.inCinematic || gameLocal.IsCinematicSkipRunning( ) || gameLocal.GetCamera( ) ||
+		 player->GetPrivateCameraView( ) ||
+		 jkx::CampaignTitle( player->GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET ) {
 		return;
 	}
-	idDict *item = player->FindInventoryItem( "#str_981113" );
-	if ( item == NULL || !item->GetBool( "inv_bacta" ) || !player->Give( "health", "25" ) ) {
+	// ItemUse_Bacta heals directly. Touch_Item's Rage and loose pickup
+	// restrictions do not apply to a canister already in the inventory.
+	const int healed = jkx::BactaHealthSP( player->health, player->inventory.maxHealth );
+	if ( healed == player->health ) {
 		return;
 	}
+	idDict *item = NULL;
+	for ( int i = 0; i < player->inventory.items.Num( ); ++i ) {
+		if ( player->inventory.items[ i ]->GetBool( "inv_bacta" ) ) {
+			item = player->inventory.items[ i ];
+			break;
+		}
+	}
+	if ( !item ) {
+		return;
+	}
+	player->health = healed;
 	player->RemoveInventoryItem( item );
 	const int			 sample = 1 + gameLocal.random.RandomInt( 4 );
-	const idSoundShader *sound	= declManager->FindSound( va( "sound/jk2/bacta_heal%d", sample ) );
-	player->StartSoundShader( sound, SND_CHANNEL_ITEM, 0, false, NULL );
+	const bool	female = !idStr::Icmp( player->spawnArgs.GetString( "sex", cvarSystem->GetCVarString( "sex" ) ), "f" );
+	const char *cue	   = player->GetGameTitle( ) == jkx::GAME_JK3
+							 ? va( "sound/jk3/bacta_heal%d_%c.wav", sample, female ? 'f' : 'm' )
+							 : va( "sound/jk2/bacta_heal%d.wav", sample );
+	player->StartSoundShader( declManager->FindSound( cue ), SND_CHANNEL_VOICE, 0, false, NULL );
 }
 
 /*
@@ -7032,9 +7093,9 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "force_sight", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Sight" );
 	cmdSystem->AddCommand( "force_drain", Cmd_ForceBinding_f, CMD_FL_GAME, "hold Force Drain until forceStop" );
 	cmdSystem->AddCommand( "forceStop", Cmd_ForceBinding_f, CMD_FL_GAME, "release a held JK2 Force power" );
-	cmdSystem->AddCommand( "invnext", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "select next Academy item" );
-	cmdSystem->AddCommand( "invprev", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "select previous Academy item" );
-	cmdSystem->AddCommand( "invuse", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "use selected Academy item" );
+	cmdSystem->AddCommand( "invnext", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "select next inventory item" );
+	cmdSystem->AddCommand( "invprev", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "select previous inventory item" );
+	cmdSystem->AddCommand( "invuse", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "use selected inventory item" );
 	cmdSystem->AddCommand( "forceNext", Cmd_ForceBinding_f, CMD_FL_GAME, "select the next unlocked JK2 Force power" );
 	cmdSystem->AddCommand( "forcePrev", Cmd_ForceBinding_f, CMD_FL_GAME,
 						   "select the previous unlocked JK2 Force power" );
@@ -7108,6 +7169,14 @@ void idGameLocal::InitConsoleCommands( void ) {
 						   "replenish nearby teammates' Force" );
 	cmdSystem->AddCommand( "use_shield", Cmd_UseShield_f, CMD_FL_GAME, "deploy a carried portable shield" );
 	cmdSystem->AddCommand( "use_seeker", Cmd_UseSeeker_f, CMD_FL_GAME, "deploy a carried seeker drone" );
+	cmdSystem->AddCommand( "use_jetpack", Cmd_UseEquipmentJK3MP_f, CMD_FL_GAME, "use Academy multiplayer equipment" );
+	cmdSystem->AddCommand( "use_cloak", Cmd_UseEquipmentJK3MP_f, CMD_FL_GAME, "use Academy multiplayer equipment" );
+	cmdSystem->AddCommand( "use_bactabig", Cmd_UseEquipmentJK3MP_f, CMD_FL_GAME, "use Academy multiplayer equipment" );
+	cmdSystem->AddCommand( "use_healthdisp", Cmd_UseEquipmentJK3MP_f, CMD_FL_GAME,
+						   "use Academy multiplayer equipment" );
+	cmdSystem->AddCommand( "use_ammodisp", Cmd_UseEquipmentJK3MP_f, CMD_FL_GAME, "use Academy multiplayer equipment" );
+	cmdSystem->AddCommand( "use_cloak_selected", Cmd_UseEquipmentJK3MP_f, CMD_FL_GAME,
+						   "use Academy multiplayer equipment" );
 	cmdSystem->AddCommand( "use_eweb", Cmd_UseEWeb_f, CMD_FL_GAME, "deploy or pack a carried Siege E-Web" );
 	cmdSystem->AddCommand( "use_sentry", Cmd_UseSentry_f, CMD_FL_GAME, "place a carried personal assault sentry" );
 	cmdSystem->AddCommand( "use_bacta", Cmd_UseBacta_f, CMD_FL_GAME, "use one carried bacta canister" );

@@ -67,10 +67,12 @@ void jkxBoltProjectile::Explode( const trace_t *collision, bool showExplodeFX, i
 	}
 	const bool	 pulse	= state == LAUNCHED && !gameLocal.isClient && spawnArgs.GetBool( "demp2_alt" );
 	const idVec3 origin = collision ? collision->endpos : GetPhysics( )->GetOrigin( );
-	if ( state == LAUNCHED && collision && !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 &&
-		 !idStr::Icmp( spawnArgs.GetString( "def_bolt" ), "demp2_bolt" ) ) {
+	if ( state == LAUNCHED && collision && ( !gameLocal.isMultiplayer || ( !pulse && gameLocal.isServer ) ) &&
+		 GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( spawnArgs.GetString( "def_bolt" ), "demp2_bolt" ) ) {
 		idEntity *hit = gameLocal.GetTraceEntity( *collision );
-		if ( hit && hit->IsType( jkxStormtrooper::Type ) && hit->fl.takedamage ) {
+		if ( gameLocal.isMultiplayer && hit && hit->IsType( jkxMultiplayerPlayer::Type ) && hit->fl.takedamage ) {
+			static_cast<jkxMultiplayerPlayer *>( hit )->DempDecloakJK3MP( );
+		} else if ( !gameLocal.isMultiplayer && hit && hit->IsType( jkxStormtrooper::Type ) && hit->fl.takedamage ) {
 			static_cast<jkxStormtrooper *>( hit )->DempDecloakJK3( );
 		}
 	}
@@ -211,6 +213,7 @@ void jkxBoltProjectile::AltRadiusDamage( const idVec3 &origin, int startTime, fl
 				}
 			} else if ( variant == jkx::gameVariant_t::JK3MP && target->IsType( jkxMultiplayerPlayer::Type ) ) {
 				static_cast<jkxMultiplayerPlayer *>( target )->DempShockJK3MP( );
+				static_cast<jkxMultiplayerPlayer *>( target )->DempDecloakJK3MP( );
 			}
 		}
 		if ( g_debugWeapon.GetBool( ) ) {

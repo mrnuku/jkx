@@ -204,7 +204,9 @@ private:
 	void					WaterJumpMove( void );
 	void					WaterMove( void );
 	void					FlyMove( void );
-	void					AirMove( void );
+	bool JetpackActiveJK3MP( ) const;
+	void JetpackMoveJK3MP( );
+	void AirMove( void );
 	void					WalkMove( void );
 	void					DeadMove( void );
 	void					NoclipMove( void );

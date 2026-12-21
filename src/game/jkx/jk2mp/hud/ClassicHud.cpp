@@ -6,17 +6,25 @@
 #include "../../gamesys/ForceBindings.h"
 #include "../../../Weapon.h"
 
+// BG_CycleInven visits the holdable tags in order. HI_DATAPAD between
+// medpac and binoculars is never placed and has no selectable icon.
+struct outcastHoldable_t {
+	bool jkxHudState::*owned;
+	int				   impulse;
+	const char		  *icon;
+	const char		  *label;
+};
+
+static constexpr outcastHoldable_t outcastHoldables[] = {
+	{ &jkxHudState::seeker, jkx::useSeekerImpulse, "jk2/classic/seeker", "#str_90001900" },
+	{ &jkxHudState::portableShield, jkx::useShieldImpulse, "jk2/classic/shieldwall", "#str_90001971" },
+	{ &jkxHudState::medpac, jkx::useBactaImpulse, "jk2/classic/holdable0", "#str_90001970" },
+	{ &jkxHudState::binoculars, jkx::useBinocularsImpulse, "jk2/classic/holdable1", "#str_90001898" },
+	{ &jkxHudState::sentry, jkx::useSentryImpulse, "jk2/classic/holdable2", "#str_90001902" } };
+static constexpr int outcastItemCount = sizeof( outcastHoldables ) / sizeof( outcastHoldables[ 0 ] );
+
 static bool HasHoldable( const jkxHudState &state, int item ) {
-	switch ( item ) {
-		case 0:
-			return state.medpac;
-		case 1:
-			return state.binoculars;
-		case 2:
-			return state.sentry;
-		default:
-			return false;
-	}
+	return item >= 0 && item < outcastItemCount && state.*outcastHoldables[ item ].owned;
 }
 
 void jkxClassicMatchHud::InventoryCommand( idPlayer &view, const char *command ) {
@@ -27,15 +35,16 @@ void jkxClassicMatchHud::InventoryCommand( idPlayer &view, const char *command )
 	int				 &item = view.classicSelector.item;
 	if ( !idStr::Icmp( command, "invuse" ) ) {
 		if ( HasHoldable( state, item ) ) {
-			static const int impulses[] = { jkx::useBactaImpulse, jkx::useBinocularsImpulse, jkx::useSentryImpulse };
-			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "_impulse%d\n", impulses[ item ] ) );
+			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "_impulse%d\n", outcastHoldables[ item ].impulse ) );
 		}
 		return;
 	}
-	const int step = !idStr::Icmp( command, "invprev" ) ? 2 : 1;
-	for ( int i = 0; i < 3; i++ ) {
-		item = ( item + step ) % 3;
-		if ( HasHoldable( state, item ) ) {
+	const int step		= !idStr::Icmp( command, "invprev" ) ? outcastItemCount - 1 : 1;
+	int		  candidate = item;
+	for ( int i = 0; i < outcastItemCount; i++ ) {
+		candidate = ( candidate + step ) % outcastItemCount;
+		if ( HasHoldable( state, candidate ) ) {
+			item							 = candidate;
 			view.classicSelector.itemEndTime = gameLocal.time + CLASSIC_SELECTOR_HOLD_TIME;
 			return;
 		}
@@ -48,7 +57,6 @@ void jkxClassicMatchHud::DrawPlayer( idPlayer &view ) {
 	}
 	const jkxHudState state( *static_cast<jkxMultiplayerPlayer *>( &view ) );
 	const int		  now	= gameLocal.time;
-	const float		  scale = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
 	int				  y		= 340;
 	DrawRocketLock( view );
 	if ( view.inventory.armor > 0 && view.inventory.armor < view.inventory.maxHealth / 4 && ( now / 400 ) % 2 ) {
@@ -72,22 +80,30 @@ void jkxClassicMatchHud::DrawPlayer( idPlayer &view ) {
 	if ( &view != gameLocal.GetLocalPlayer( ) ) {
 		return;
 	}
-	if ( view.classicSelector.itemEndTime > now &&
+	if ( view.health > 0 && view.classicSelector.itemEndTime > now &&
 		 view.classicSelector.itemEndTime > view.classicSelector.forceEndTime &&
 		 HasHoldable( state, view.classicSelector.item ) ) {
 		const int item = view.classicSelector.item;
-		for ( int i = 0; i < 3; i++ ) {
-			if ( !HasHoldable( state, i ) ) {
-				continue;
+		idStaticList<int, outcastItemCount> visible;
+		int									center = 0;
+		for ( int i = 0; i < outcastItemCount; ++i ) {
+			if ( HasHoldable( state, i ) ) {
+				if ( i == item ) {
+					center = visible.Num( );
+				}
+				visible.Append( i );
 			}
-			const int offset = ( i - item + 4 ) % 3 - 1;
-			const int size	 = offset ? 36 : 60;
-			jkxClassicHud::ClassicPic( 320 + offset * 60 - size / 2, 438 - size / 2, size, size,
-									   va( "jk2/classic/holdable%d", i ), true );
 		}
-		Text( common->GetLocalizedString( item == 0	  ? "#str_90001899"
-										  : item == 1 ? "#str_90001898"
-													  : "#str_981193" ),
-			  320, 480 - 94 * scale, 260, colorWhite );
+		// CG_DrawInvenSelect places the extra icon on the right for even inventories.
+		const int left = ( visible.Num( ) - 1 ) / 2;
+		for ( int offset = -left; offset < visible.Num( ) - left; ++offset ) {
+			const int slot = visible[ ( center + offset + visible.Num( ) ) % visible.Num( ) ];
+			const int size = offset ? 40 : 80;
+			const int x	   = offset < 0 ? 280 + offset * 56 : offset > 0 ? 320 + offset * 56 : 280;
+			renderSystem->SetColor( colorWhite );
+			jkxClassicHud::ClassicPic( x, 440 - size / 2, size, size, outcastHoldables[ slot ].icon, true );
+		}
+		Text( common->GetLocalizedString( outcastHoldables[ item ].label ), 320, 455, 260,
+			  idVec4( .312f, .75f, .621f, 1.f ) );
 	}
 }
