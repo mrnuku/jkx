@@ -6084,14 +6084,20 @@ jkx::forceUseMP_t jkxMultiplayerPlayer::ForceUse( ) const {
 			 academy && BrokenLimbsAtJK3( gameLocal.time ) != 0 };
 }
 
-bool jkxMultiplayerPlayer::ForcePowerUsableOn( const jkxMultiplayerPlayer &target, int power ) const {
+bool jkxMultiplayerPlayer::ForcePowerUsableOn( jkxMultiplayerPlayer &target, int power ) const {
+	const jkx::forceUseMP_t use		  = ForceUse( );
+	const bool				ysalamiri = target.HasYsalamiri( );
+	if ( use.GripAbsorbed( power, ysalamiri, target.predicted.enhancement.absorbUntil, gameLocal.time ) ) {
+		target.AbsorbHitJK3MP( );
+		return false;
+	}
 	const bool special =
 		power == jkx::forceLoadout_t::Grip && target.weapon && target.weapon->IsType( jkxWeaponSaber::Type ) &&
 		jkx::SaberInSpecialJK3MP( static_cast<jkxWeaponSaber *>( target.weapon )->HeldMoves( ).Current( ) );
 	// BG_InKnockDown includes the roll recovery clips after the hand clears.
 	const bool down = target.KnockedDown( ) ||
 					  jkx::RollGetupClipMP( target.predicted.jumpMove, target.predicted.jumpLegsOnly ) != NULL;
-	return ForceUse( ).CanAffect( power, target.HasYsalamiri( ), special, down );
+	return use.CanAffect( power, ysalamiri, special, down );
 }
 
 bool jkxMultiplayerPlayer::CanStartForcePower( int power ) const {
@@ -6186,7 +6192,7 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 			 viewer->GetInstance( ) != GetInstance( ) || !viewer->IsType( jkxMultiplayerPlayer::Type ) ) {
 			continue;
 		}
-		const jkxMultiplayerPlayer &target = *static_cast<jkxMultiplayerPlayer *>( viewer );
+		jkxMultiplayerPlayer &target = *static_cast<jkxMultiplayerPlayer *>( viewer );
 		if ( !jkx::MindTrickViewerMP( rank, OnSameTeam( *this, target ),
 									  ForcePowerUsableOn( target, jkx::forceLoadout_t::Telepathy ) ) ) {
 			continue;
@@ -6328,11 +6334,12 @@ void jkxMultiplayerPlayer::ForceGrip( bool held, int rank ) {
 			return;
 		}
 		idPlayer *aimed = AimedPlayer( 256, MASK_PLAYERSOLID );
-		if ( !aimed || !aimed->IsType( jkxMultiplayerPlayer::Type ) || GripTeammateBlocked( *this, *aimed ) ) {
+		if ( !aimed || !aimed->IsType( jkxMultiplayerPlayer::Type ) ) {
 			return;
 		}
 		jkxMultiplayerPlayer *victim = static_cast<jkxMultiplayerPlayer *>( aimed );
-		if ( victim->predicted.grippedUntil >= now || !ForcePowerUsableOn( *victim, jkx::forceLoadout_t::Grip ) ) {
+		if ( victim->predicted.grippedUntil >= now || !ForcePowerUsableOn( *victim, jkx::forceLoadout_t::Grip ) ||
+			 GripTeammateBlocked( *this, *victim ) ) {
 			return;
 		}
 		predicted.gripTarget	 = gameLocal.GetSpawnId( victim );

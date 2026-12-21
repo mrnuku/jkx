@@ -827,7 +827,7 @@ private:
 	void ForceThrow( int rank, bool pull );
 	void ApplyThrow( jkxMultiplayerPlayer &target, int rank, bool pull );
 	jkx::forceUseMP_t ForceUse( ) const;
-	bool ForcePowerUsableOn( const jkxMultiplayerPlayer &target, int power ) const;
+	bool ForcePowerUsableOn( jkxMultiplayerPlayer &target, int power ) const;
 	bool CanStartForcePower( int power ) const;
 	void StopIneligibleForceMP( );
 	void ForceTelepathy( int rank );
@@ -853,6 +853,7 @@ private:
 	void ReceiveEnhancementMP( const idBitMsg &msg, int time );
 	void RestoreEnhancementMP( int snapshotTime );
 	int AbsorbConversionMP( jkxMultiplayerPlayer &target, int rank, int spent );
+	void AbsorbHitJK3MP( );
 	jkx::drainNetworkMP_t drainNetwork;
 	void SendDrainMP( );
 	void ReceiveDrainMP( const idBitMsg &msg, int time );

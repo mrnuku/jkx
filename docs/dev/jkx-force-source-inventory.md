@@ -1157,3 +1157,11 @@ Rank-two Grip raised the victim in both arenas and the server and victim logged 
 ### A5 Pull visibility
 
 Academy MP publishes the distinction between Push and Pull to rocket acquisition, including counter throws. The existing throw deadline owns expiration. Test Push and Pull on the same target, then cloak after launch. See [weapon acquisition](jkx-weapon-source-inventory.md#a5-pull-and-cloak).
+
+### F9 Grip Absorb
+
+Academy MP d71d53e8, game/w_force.c ForcePowerUsableOn, checks active Absorb before taking the Grip cost and again during WP_ForcePowerRun. OpenJK retains this check. Outcast MP 85f5846 reaches DoGripAction and converts damage instead. The SP titles use their own acquisition and hold conversion.
+
+The shared MP target query now admits a mutable recipient for server sound feedback. Academy alone rejects an absorbed Grip and uses the existing 400 ms victim debounce. Push, Pull and Lightning keep their prior conversion order. The player command and snapshot layouts are unchanged. Check the initial denial, cancellation and reactivation with jkx_mp_prediction.py --grip-absorb. Private challenges still need a native participant pair.
+
+Two local Vulkan clients on build 26CF46AEE5DA passed the Absorb toggle test. Payment at 58112 ms prevented Grip. The caster spent 30 at 60352 ms after cancellation. Recasting Absorb at 60800 ms stopped Grip in that server frame with 65 energy, 98 victim health and a 3000 ms cooldown. The largest player baseline occupied 3171 of 4096 bits.

@@ -43,6 +43,13 @@ struct forceUseMP_t {
 				 power != forceLoadout_t::Drain );
 	}
 
+	// Academy rejects Grip outright before the saber-special check and
+	// before paying for the cast. Outcast converts it in DoGripAction.
+	constexpr bool GripAbsorbed( int power, bool ysalamiri, int absorbUntil, int now ) const {
+		return academy && power == forceLoadout_t::Grip && !ysalamiri && CanUseFPNow( power ) && absorbUntil > 0 &&
+			   absorbUntil >= now;
+	}
+
 	// ForcePowerUsableOn is consulted again while holding Grip. The
 	// victim need not be allowed to cast the incoming power.
 	constexpr bool CanAffect( int power, bool ysalamiri, bool saberSpecial, bool knockdown ) const {
