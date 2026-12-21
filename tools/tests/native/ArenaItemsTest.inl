@@ -1,5 +1,6 @@
 #include "../../../src/game/jkx/mp/ArenaRespawn.h"
 #include "../../../src/game/jkx/mp/ItemEligibility.h"
+#include "../../../src/game/jkx/mp/ItemPrediction.h"
 #include "../../../src/game/jkx/entity/HealthPickup.h"
 
 constexpr bool CheckArenaItems( bool academy ) {
@@ -30,6 +31,26 @@ constexpr bool CheckArenaItems( bool academy ) {
 }
 
 static_assert( CheckArenaItems( false ) && CheckArenaItems( true ) );
+static_assert( jkx::PredictTouchMP( false, true, true, 80, 64 ) );
+static_assert( !jkx::PredictTouchMP( true, true, true, 80, 64 ) );
+static_assert( !jkx::PredictTouchMP( false, false, false, 80, 64 ) );
+static_assert( !jkx::PredictTouchMP( true, false, true, 80, 80 ) );
+constexpr bool CheckPredictedPickup( ) {
+	jkx::itemPrediction_t touch = { 1, 80, 80, false, false, false };
+	if ( touch.Present( 64, true ) || touch.Present( 80, false ) || !touch.ApplyWeapon( ) ||
+		 !touch.Present( 96, true ) || touch.ApplyWeapon( ) || touch.Present( 112, true ) ) {
+		return false;
+	}
+	touch.weaponApplied = false;
+	if ( !touch.Pending( 79 ) || !touch.ApplyWeapon( ) || touch.Present( 80, true ) || touch.lastTouch != 112 ||
+		 touch.Pending( 80 ) ) {
+		return false;
+	}
+	touch.denied = true;
+	touch.weaponApplied = false;
+	return !touch.Pending( 64 ) && !touch.ApplyWeapon( ) && !touch.Present( 128, true );
+}
+static_assert( CheckPredictedPickup( ) );
 static_assert( jkx::ExcludeArenaItem( false, 1, 0 ) && !jkx::ExcludeArenaItem( true, 1, 0 ) );
 static_assert( jkx::ExcludeArenaItem( true, 0, 2 ) && !jkx::ExcludeArenaItem( false, 0, 2 ) );
 static_assert( jkx::CanCarryHoldableMP( 1, false, false ) && !jkx::CanCarryHoldableMP( 1, false, true ) );

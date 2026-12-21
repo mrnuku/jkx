@@ -1,6 +1,7 @@
 #pragma once
 #include "../gamesys/Taunt.h"
 #include "BoltPrediction.h"
+#include "ItemPrediction.h"
 #include "Animation.h"
 #include "Pose.h"
 #include "MovementSpeed.h"
@@ -22,6 +23,7 @@
 
 // Owner command state. No handles, entity pointers or presentation clocks.
 namespace jkx {
+struct arenaItemDef_t;
 struct saberFlight_t : saberThrow_t {
 	idVec3 position		= vec3_origin;
 	idVec3 velocity		= vec3_origin;
@@ -356,6 +358,8 @@ public:
 		return boonUntil > gameLocal.time;
 	}
 	bool PickupArenaItem( const idDict &args );
+	bool PredictPickupMP( idItem &item );
+	bool PresentedPickupMP( const idItem &item ) const;
 	bool PickupDroppedWeapon( const idDict &args );
 	void TossClientItems( );
 	void ReturnCarriedFlag( bool suicide, bool noDrop );
@@ -648,6 +652,16 @@ private:
 	int	 boonUntil	= 0;
 	int prePower  = 0;
 	void SetWeaponReserve( int slot, int amount );
+	bool CanGrabArenaItem( const idDict &args, const jkx::arenaItemDef_t &definition ) const;
+	bool CanGrabTossMP( const idDict &args ) const;
+
+	struct pickupContact_t {
+		int					  spawnId;
+		jkx::itemPrediction_t state;
+	};
+
+	idList<pickupContact_t> pickupContacts;
+	void ReconcilePickupsMP( bool reset );
 	void StartThrowGesture( bool pull );
 	void ForceThrow( int rank, bool pull );
 	void ApplyThrow( jkxMultiplayerPlayer &target, int rank, bool pull );
