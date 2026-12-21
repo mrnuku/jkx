@@ -60,7 +60,7 @@ void jkxMultiplayerPlayer::TossClientItems( ) {
 		return;
 	}
 	const int slot = jkx::DeathDropSlot( GetCurrentWeapon( ), GetIdealWeapon( ), weapon && weapon->IsLowering( ),
-										inventory.weapons );
+										inventory.weapons, GetGameTitle( ) == jkx::GAME_JK3 );
 	if ( slot && WeaponReserve( slot ) > 0 ) {
 		const char *pickup = spawnArgs.GetString( va( "def_toss%d", slot ) );
 		if ( *pickup ) {

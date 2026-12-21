@@ -23,17 +23,17 @@ constexpr siegeWeapons_t SiegeWeapons( int weapons, bool extraAmmo, bool singleR
 	constexpr int  pistol  = 4;
 	constexpr int  rocket  = 11;
 	constexpr int  detpack = 14;
-	constexpr int  slots[] = { -1, -1, 12, 2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
+	constexpr int  oldBryar = 16;
+	constexpr int  slots[]	= { -1, 15, 12, 2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 13 };
 	siegeWeapons_t result  = { };
 	// BG_SiegeParseClassFile ensures a melee fallback for every non-Jedi.
 	const bool hasSaber = ( weapons & ( 1 << saber ) ) != 0;
 	if ( !hasSaber ) {
 		weapons |= 1 << melee;
 	}
-	// Stun baton, concussion, old Bryar and mounted guns lack selectable
-	// Academy MP slots. Do not silently substitute a different weapon.
-	result.unsupported = weapons & ( ( 1 << 1 ) | ~( ( 1 << ( detpack + 1 ) ) - 1 ) );
-	for ( int weapon = melee; weapon <= detpack; ++weapon ) {
+	// Emplaced and turret weapons remain owned by their mounted actors.
+	result.unsupported = weapons & ~( ( 1 << ( oldBryar + 1 ) ) - 1 );
+	for ( int weapon = 1; weapon <= oldBryar; ++weapon ) {
 		if ( !( weapons & ( 1 << weapon ) ) ) {
 			continue;
 		}
@@ -55,6 +55,7 @@ constexpr siegeWeapons_t SiegeWeapons( int weapons, bool extraAmmo, bool singleR
 		// Each owned weapon fills its ammoData pool, even when shared.
 		switch ( weapon ) {
 			case pistol:
+			case oldBryar:
 			case 5: // blaster
 				result.blaster = maximum;
 				break;
@@ -65,6 +66,7 @@ constexpr siegeWeapons_t SiegeWeapons( int weapons, bool extraAmmo, bool singleR
 				break;
 			case 8:	 // repeater
 			case 10: // flechette
+			case 15: // concussion
 				result.metalBolts = maximum;
 				break;
 			case 12:

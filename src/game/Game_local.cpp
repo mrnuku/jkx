@@ -57,6 +57,7 @@ idCVar gamename( "gamename", game_name.string, CVAR_GAME | CVAR_SERVERINFO | CVA
 #include "Light.h"
 #include "Weapon.h"
 #include "jkx/weapon/WeaponSaber.h"
+#include "jkx/weapon/WeaponFire.h"
 #include "../game/LightGridBakeFilter.h"
 #include "ai/AI.h"
 #include "jkx/ai/Jedi.h"
@@ -13424,6 +13425,10 @@ idEntity* idGameLocal::HitScan(
 							victim->sniperDamage = hideKilled;
 						}
 						jkx::DamageAtContactMP( *ent, owner, owner, dir, damage, damageScale, hitJoint, tr.endpos );
+						if ( owner && GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+							 !idStr::Icmp( damage, "concussion_arena_alt_damage" ) ) {
+							jkxWeaponFire::ConcussionImpactJK3MP( *owner, *ent, dir );
+						}
 						if ( victim ) {
 							victim->sniperDamage = priorSniper;
 						}

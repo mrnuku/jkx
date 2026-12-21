@@ -112,7 +112,7 @@ bool jkx::InhibitArenaPickup( const char *name ) {
 	const int	disabled = ArenaWeaponMask( );
 	const idStr item	 = name;
 	if ( item.Icmpn( "weapon_", 7 ) == 0 ) {
-		return ArenaWeaponDisabled( disabled, jkxMultiplayerPlayer::ArenaItemSlot( item ), academy );
+		return ArenaWeaponDisabled( disabled, jkxMultiplayerPlayer::ArenaItemSlot( item, academy ), academy );
 	}
 	return HasSetSaberOnly( disabled, academy ) && ( item.Icmpn( "ammo_", 5 ) == 0 || item == "item_seeker" ||
 													 item == "item_shield" || item == "item_sentry_gun" );
@@ -1795,8 +1795,8 @@ bool jkxMultiplayerPlayer::HoldCharge( int start ) {
 	if ( gameLocal.isClient && ( !IsLocalClient( ) || !gameLocal.isNewFrame ) ) {
 		return true;
 	}
-	const jkx::chargeRule_t rule =
-		jkx::ChargeRule( jkxWeaponFire::FromClass( weapon->GetClassname( ) ), GetGameTitle( ) == jkx::GAME_JK3 );
+	const bool				academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const jkx::chargeRule_t rule	= jkx::ChargeRule( jkx::ArenaWeapon( GetCurrentWeapon( ), academy ), academy );
 	const int				ammo = weapon->AmmoAvailable( );
 	int						cost;
 	if ( !rule.Hold( gameLocal.time, start, ammo, weaponChargeSubtractTime, cost ) ) {
@@ -2691,6 +2691,10 @@ void jkxMultiplayerPlayer::HoldUseButtonJK3MP( bool repair, bool dispensing ) {
 		gameLocal.Printf( "JKX_USE_HOLD slot=%d life=%d time=%d until=%d console=%d\n", entityNumber, predicted.life,
 						  now, hold.until, int( console ) );
 	}
+}
+
+void jkxMultiplayerPlayer::BatonShockJK3MP( ) {
+	predicted.electrifyTime = gameLocal.time + 700;
 }
 
 bool jkxMultiplayerPlayer::OperatingGun( ) const {
@@ -4771,13 +4775,14 @@ bool jkxMultiplayerPlayer::CanSelectArenaWeapon( int slot ) const {
 	}
 	// CG_WeaponSelectable accepts either fire mode. The shared blaster
 	// supply pays for Outcast's pistol, while Academy's pistol is free.
-	const int ammo = slot == 2 || slot == 12 ? 0 : WeaponReserve( slot == 0 ? 1 : slot );
+	const int ammo = WeaponReserve( slot );
 	return jkx::WeaponSelectable( type, ammo, HasDetPackPlanted( ), academy );
 }
 
 int jkxMultiplayerPlayer::CycleArenaWeapon( int selected, bool next ) const {
-	for ( int i = 0; i < 13; ++i ) {
-		selected = jkx::ArenaCycleStep( selected, next );
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	for ( int i = 0; i < ( academy ? 16 : 13 ); ++i ) {
+		selected = jkx::ArenaCycleStep( selected, next, academy );
 		if ( selected < 0 || CanSelectArenaWeapon( selected ) ) {
 			return selected;
 		}
@@ -4815,18 +4820,24 @@ int jkxMultiplayerPlayer::RetailArenaWeapon( int current, int number, bool clean
 // Only Q4 blaster and rocket ammo live in the SDK inventory. The other
 // reserves use the same keys as HoldCharge and the JKX snapshot extension.
 int jkxMultiplayerPlayer::WeaponReserve( int slot ) const {
+	slot = jkx::ArenaAmmoSlot( slot );
 	if ( slot == 1 || slot == 8 ) {
 		return inventory.ammo[ inventory.AmmoIndexForWeaponClass( spawnArgs.GetString( va( "def_weapon%d", slot ) ) ) ];
 	}
-	return spawnArgs.GetInt( ArsenalPickupPolicy( slot )->ammoKey );
+	const arsenalPickupPolicy_t *policy = ArsenalPickupPolicy( slot );
+	return policy && *policy->ammoKey ? spawnArgs.GetInt( policy->ammoKey ) : 0;
 }
 
 void jkxMultiplayerPlayer::SetWeaponReserve( int slot, int amount ) {
+	slot = jkx::ArenaAmmoSlot( slot );
 	if ( slot == 1 || slot == 8 ) {
 		inventory.ammo[ inventory.AmmoIndexForWeaponClass( spawnArgs.GetString( va( "def_weapon%d", slot ) ) ) ] =
 			amount;
 	} else {
-		spawnArgs.SetInt( ArsenalPickupPolicy( slot )->ammoKey, amount );
+		const arsenalPickupPolicy_t *policy = ArsenalPickupPolicy( slot );
+		if ( policy && *policy->ammoKey ) {
+			spawnArgs.SetInt( policy->ammoKey, amount );
+		}
 	}
 }
 
@@ -4863,12 +4874,13 @@ void jkxMultiplayerPlayer::RemovePowerups( ) {
 }
 
 void jkxMultiplayerPlayer::TossClientWeapon( const idVec3 &velocity ) {
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
 	const int slot = GetCurrentWeapon( );
-	if ( !jkx::TossQuantity( slot ) || !( inventory.weapons & ( 1 << slot ) ) ) {
+	if ( !jkx::TossQuantity( slot, academy ) || !( inventory.weapons & ( 1 << slot ) ) ) {
 		return;
 	}
 	const int reserve = WeaponReserve( slot );
-	const int count	  = jkx::TossCount( slot, reserve, jkx::SiegeJK3MP( ) );
+	const int count	  = jkx::TossCount( slot, reserve, jkx::SiegeJK3MP( ), academy );
 	if ( count <= 0 ) {
 		return;
 	}
@@ -4881,7 +4893,7 @@ void jkxMultiplayerPlayer::TossClientWeapon( const idVec3 &velocity ) {
 		return;
 	}
 	SetWeaponReserve( slot, reserve - count );
-	if ( jkx::RemoveOnToss( slot, reserve - count ) ) {
+	if ( jkx::RemoveOnToss( slot, reserve - count, academy ) ) {
 		inventory.weapons &= ~( 1 << slot );
 		if ( weapon ) {
 			weapon->EndAttack( );
@@ -4908,7 +4920,24 @@ void jkxMultiplayerPlayer::TossClientWeapon( const idVec3 &velocity ) {
 	}
 }
 
-int jkxMultiplayerPlayer::ArenaItemSlot( const idStr &item ) {
+int jkxMultiplayerPlayer::ArenaItemSlot( const idStr &item, bool academy ) {
+	if ( academy ) {
+		if ( item == "weapon_blaster_pistol" ) {
+			return 0;
+		}
+		if ( item == "weapon_melee" ) {
+			return 12;
+		}
+		if ( item == "weapon_bryar_pistol" ) {
+			return 13;
+		}
+		if ( item == "weapon_concussion_rifle" ) {
+			return 14;
+		}
+		if ( item == "weapon_stun_baton" ) {
+			return 15;
+		}
+	}
 	if ( item == "weapon_blaster" || item == "ammo_blaster" ) {
 		return 1;
 	}
@@ -4936,7 +4965,16 @@ int jkxMultiplayerPlayer::ArenaItemSlot( const idStr &item ) {
 	if ( item == "weapon_demp2" ) {
 		return 6;
 	}
-	return item == "weapon_flechette" ? 7 : 0;
+	return item == "weapon_flechette" ? 7 : academy ? -1 : 0;
+}
+
+static int ArenaReserveLimit( jkxMultiplayerPlayer &player, int slot ) {
+	slot = jkx::ArenaAmmoSlot( slot );
+	if ( slot == 1 ) {
+		return player.inventory.MaxAmmoForAmmoClass( &player, "ammo_blaster" );
+	}
+	const arsenalPickupPolicy_t *policy = ArsenalPickupPolicy( slot );
+	return policy ? jkx::ArenaAmmoLimit( slot, policy->maximum ) : 0;
 }
 
 bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
@@ -5001,13 +5039,13 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 		}
 		inventory.armor = Min( limit, inventory.armor + ( count ? count : ( large ? 100 : 25 ) ) );
 	} else {
-		const int slot = ArenaItemSlot( item );
-		if ( !slot ) {
+		const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+		const int  slot	   = ArenaItemSlot( item, academy );
+		if ( slot < 0 || ( !slot && !academy ) ) {
 			return false;
 		}
 		const bool isWeapon = item[ 0 ] == 'w';
-		const int  maximum	= slot == 1 ? inventory.MaxAmmoForAmmoClass( this, "ammo_blaster" )
-										: jkx::ArenaAmmoLimit( slot, ArsenalPickupPolicy( slot )->maximum );
+		const int  maximum	= ArenaReserveLimit( *this, slot );
 		const int current = WeaponReserve( slot );
 		const bool owned	= ( inventory.weapons & ( 1 << slot ) ) != 0;
 		if ( isWeapon ? !jkx::CanGrabArenaWeapon( GetGameTitle( ) == jkx::GAME_JK3, slot, owned, current, maximum )
@@ -5045,13 +5083,13 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 bool jkxMultiplayerPlayer::PickupDroppedWeapon( const idDict &args ) {
 	const int slot	= args.GetInt( "tossSlot" );
 	const int count = args.GetInt( "tossCount" );
-	if ( !gameLocal.isServer || health <= 0 || spectating || count <= 0 || !jkx::TossQuantity( slot ) ||
+	if ( !gameLocal.isServer || health <= 0 || spectating || count <= 0 ||
+		 !jkx::TossQuantity( slot, GetGameTitle( ) == jkx::GAME_JK3 ) ||
 		 !jkx::CanGrabToss( args.GetInt( "tossOwner" ), gameLocal.GetSpawnId( this ), args.GetInt( "tossUntil" ),
 							gameLocal.time ) ) {
 		return false;
 	}
-	const int maximum = slot == 1 ? inventory.MaxAmmoForAmmoClass( this, "ammo_blaster" )
-								  : jkx::ArenaAmmoLimit( slot, ArsenalPickupPolicy( slot )->maximum );
+	const int maximum = ArenaReserveLimit( *this, slot );
 	const int reserve = WeaponReserve( slot );
 	if ( !jkx::CanGrabDroppedWeapon( GetGameTitle( ) == jkx::GAME_JK3, slot, reserve, maximum ) ) {
 		return false;

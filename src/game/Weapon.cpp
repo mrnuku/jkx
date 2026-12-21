@@ -1290,7 +1290,12 @@ void rvWeapon::InitDefs( void ) {
 	attackDict.Clear();
 
 	// Projectile
-	if ( spawnArgs.GetString( "def_projectile", "", &name ) && *name ) {
+	const bool	academyArena = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const char *projectileKey =
+		academyArena && spawnArgs.FindKey( "def_projectile_arena" ) ? "def_projectile_arena" : "def_projectile";
+	const char *altScanKey =
+		academyArena && spawnArgs.FindKey( "def_althitscan_arena" ) ? "def_althitscan_arena" : "def_althitscan";
+	if ( spawnArgs.GetString( projectileKey, "", &name ) && *name ) {
 		def = gameLocal.FindEntityDef( name, false );
 		if ( !def ) {
 			gameLocal.Warning( "Unknown projectile '%s' for weapon '%s'", name, weaponDef->GetName() );
@@ -1312,7 +1317,7 @@ void rvWeapon::InitDefs( void ) {
 			hitscanAttackDef = def->Index();
 		}
 		wfl.attackHitscan = true;
-	} 
+	}
 
 	// Alternate projectile
 	attackAltDict.Clear ();
@@ -1329,7 +1334,7 @@ void rvWeapon::InitDefs( void ) {
 				attackAltDict = def->dict;
 			}
 		}
-	} else if ( spawnArgs.GetString( "def_althitscan", "", &name ) && *name ) {
+	} else if ( spawnArgs.GetString( altScanKey, "", &name ) && *name ) {
 		def = gameLocal.FindEntityDef( name, false );
 		if ( !def ) {
 			gameLocal.Warning( "Unknown hitscan '%s' for weapon '%s'", name, weaponDef->GetName ( ) );

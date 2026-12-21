@@ -182,7 +182,7 @@ constexpr botFire_t ShouldSecondaryFire( int weapon, float distance, int ammo, i
 	weapon_t alternate;
 	switch ( weapon ) {
 		case 0:
-			alternate = weapon_t::WP_BRYAR_PISTOL;
+			alternate = ArenaWeapon( weapon, academy );
 			break;
 		case 1:
 			alternate = weapon_t::WP_BLASTER;

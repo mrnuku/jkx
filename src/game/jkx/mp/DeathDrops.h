@@ -10,17 +10,17 @@ constexpr bool ReturnFlagOnDeath( gameVariant_t variant, bool suicide, bool fall
 	return ( variant == gameVariant_t::JK2MP || variant == gameVariant_t::JK3MP ) && ( suicide || falling || noDrop );
 }
 
-constexpr bool DroppableWeapon( int slot ) {
-	return slot == 1 || ( slot >= 3 && slot <= 11 );
+constexpr bool DroppableWeapon( int slot, bool academy = false ) {
+	return slot == 1 || ( slot >= 3 && slot <= 11 ) || ( academy && ( slot == 13 || slot == 14 ) );
 }
 
 // TossClientWeapon uses the same item-table quantity as a placed weapon.
-constexpr int TossQuantity( int slot ) {
-	return DroppableWeapon( slot ) ? ArenaPickupQuantity( slot ) : 0;
+constexpr int TossQuantity( int slot, bool academy = false ) {
+	return DroppableWeapon( slot, academy ) ? ArenaPickupQuantity( slot ) : 0;
 }
 
-constexpr int TossCount( int slot, int reserve, bool siege ) {
-	const int quantity = TossQuantity( slot );
+constexpr int TossCount( int slot, int reserve, bool siege, bool academy = false ) {
+	const int quantity = TossQuantity( slot, academy );
 	return siege || reserve <= 0 ? 0 : ( reserve < quantity ? reserve : quantity );
 }
 
@@ -35,9 +35,9 @@ constexpr int LaunchRoll( int slot, bool academy ) {
 }
 
 // Academy picks the lowest nonzero retail weapon number before EV_NOAMMO.
-// The supported on-foot slots start at WP_MELEE; JKX slot zero is the pistol.
+// The first ordinal is the stun baton; JKX slot zero is the pistol.
 constexpr int FirstWeaponJK3MP( int owned ) {
-	constexpr int slots[] = { 12, 2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
+	constexpr int slots[] = { 15, 12, 2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 13 };
 	for ( int slot : slots ) {
 		if ( owned & ( 1 << slot ) ) {
 			return slot;
@@ -56,20 +56,20 @@ constexpr bool CanGrabToss( int owner, int player, int until, int now ) {
 	return owner != player || now > until;
 }
 
-constexpr bool RemoveOnToss( int slot, int remaining ) {
-	return TossQuantity( slot ) && slot != 11 && ( ( slot != 9 && slot != 10 ) || remaining == 0 );
+constexpr bool RemoveOnToss( int slot, int remaining, bool academy = false ) {
+	return TossQuantity( slot, academy ) && slot != 11 && ( ( slot != 9 && slot != 10 ) || remaining == 0 );
 }
 
 // TossClientItems checks the newly picked-up weapon during the pistol
 // putaway, before the next weapon has become the visible one.
-constexpr int DeathDropSlot( int current, int requested, bool lowering, int owned ) {
+constexpr int DeathDropSlot( int current, int requested, bool lowering, int owned, bool academy = false ) {
 	if ( current == 0 && lowering ) {
-		if ( !DroppableWeapon( requested ) || !( owned & ( 1 << requested ) ) ) {
+		if ( !DroppableWeapon( requested, academy ) || !( owned & ( 1 << requested ) ) ) {
 			return 0;
 		}
 		return requested;
 	}
-	return DroppableWeapon( current ) ? current : 0;
+	return DroppableWeapon( current, academy ) ? current : 0;
 }
 
 constexpr int DeathPowerupSeconds( int until, int now, bool teamDeathmatch ) {

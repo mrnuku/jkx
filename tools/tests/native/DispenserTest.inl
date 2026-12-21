@@ -58,6 +58,9 @@ static_assert( Supply( 9, 9, 10, 1, 800 ) );
 static_assert( Supply( 10, 10, 10, 1, 800 ) );
 static_assert( Supply( 11, 11, 10, 1, 800 ) );
 static_assert( Supply( 12, 0, 0, 0, 0 ) );
+static_assert( Supply( 13, 1, 300, 2, 400 ) );
+static_assert( Supply( 14, 5, 300, 40, 800 ) );
+static_assert( Supply( 15, 0, 0, 0, 0 ) );
 }
 
 static_assert( jkx::LocalTimerHeight( 100, 5100, 5000, 1, 1 ) == 50 );

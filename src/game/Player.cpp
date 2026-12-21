@@ -42,6 +42,7 @@
 #include "jkx/jk3mp/SiegeAmmo.h"
 #include "jkx/mp/Seeing.h"
 #include "jkx/mp/TeamForce.h"
+#include "jkx/mp/SlotImpulse.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/force/Powers.h"
 #include "jkx/gamesys/Footstep.h"
@@ -1664,7 +1665,8 @@ idInventory::HasAmmo
 ===============
 */
 int idInventory::HasAmmo( const char *weapon_classname ) {
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && !idStr::Icmp( weapon_classname, "weapon_bryar" ) ) {
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+		 !idStr::Icmp( weapon_classname, "weapon_blaster_pistol" ) ) {
 		return -1;
 	}
 	int ammoRequired;
@@ -8778,7 +8780,7 @@ void idPlayer::SelectRetailWeapon( int number, bool clean ) {
 			PerformImpulse( IMPULSE_2, true );
 		} else if ( slot >= 0 && !( slot == IMPULSE_2 && currentWeapon == slot && idealWeapon == slot ) ) {
 			// Send only the resolved native slot through the existing reliable event.
-			PerformImpulse( slot, true );
+			PerformImpulse( jkx::ArenaWeaponImpulse( slot ), true );
 		}
 	} else if ( !clean && jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET ) {
 		SelectCampaignWeapon( jkxWeaponFire::RetailWeaponSlotSP( *this, number ) );
@@ -12959,9 +12961,13 @@ void idPlayer::PerformImpulse( int impulse, bool consoleRequest ) {
 		return;
 	}
 
-	const bool arenaWeapon =
-		IsType( jkxMultiplayerPlayer::Type ) &&
-		( ( impulse >= IMPULSE_0 && impulse <= IMPULSE_12 ) || impulse == IMPULSE_14 || impulse == IMPULSE_15 );
+	static_assert( IMPULSE_NUMBER_OF_BITS >= 7 && MAX_WEAPONS >= 16 );
+	const int extendedSlot = jkx::ExtendedArenaSlot(
+		impulse, ( consoleRequest || serverReceiveEvent ) && IsType( jkxMultiplayerPlayer::Type ) &&
+					 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP );
+	const bool arenaWeapon = IsType( jkxMultiplayerPlayer::Type ) &&
+							 ( extendedSlot >= 0 || ( impulse >= IMPULSE_0 && impulse <= IMPULSE_12 ) ||
+							   impulse == IMPULSE_14 || impulse == IMPULSE_15 );
 	if ( gameLocal.isClient ) {
 		// Console selections run once between prediction passes. A replayed
 		// usercmd must neither resend nor arm a new weapon prediction hold.
@@ -13010,7 +13016,10 @@ void idPlayer::PerformImpulse( int impulse, bool consoleRequest ) {
 		return;
 	}
 
-	if ( impulse >= IMPULSE_0 && impulse <= IMPULSE_12 ) {
+	if ( extendedSlot >= 0 || ( impulse >= IMPULSE_0 && impulse <= IMPULSE_12 ) ) {
+		if ( extendedSlot >= 0 ) {
+			impulse = extendedSlot;
+		}
 		const jkx::gameTitle_t campaign = jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer );
 		if ( campaign != jkx::TITLE_UNSET ) {
 			if ( campaign == jkx::GAME_JK3 && impulse == IMPULSE_0 ) {

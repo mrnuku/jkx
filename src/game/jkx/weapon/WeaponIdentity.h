@@ -27,6 +27,28 @@ enum class weapon_t {
 	WP_NOGHRI_STICK
 };
 
+// CG_OutOfAmmoChange walks descending weapon ordinals. Unlike manual
+// cycling, it tries Academy's concussion rifle before the det pack.
+constexpr weapon_t AutoSwitchWeaponMP( bool academy, int ordinal ) {
+	if ( ordinal == 1 ) {
+		return weapon_t::WP_STUN_BATON;
+	}
+	if ( academy ) {
+		switch ( ordinal ) {
+			case 2:
+				return weapon_t::WP_MELEE;
+			case 4:
+				return weapon_t::WP_BLASTER_PISTOL;
+			case 15:
+				return weapon_t::WP_CONCUSSION;
+			case 16:
+				return weapon_t::WP_BRYAR_PISTOL;
+		}
+	}
+	const int index = ordinal - ( academy ? 2 : 1 );
+	return index > 0 && index <= int( weapon_t::WP_DET_PACK ) ? static_cast<weapon_t>( index ) : weapon_t::WP_NONE;
+}
+
 // Decode the campaign tables only. MP commands use their existing slot protocol.
 inline weapon_t WeaponFromRetail( int number, bool academy ) {
 	if ( academy ) {

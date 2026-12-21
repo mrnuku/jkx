@@ -23,12 +23,12 @@ struct dispenserAmmo_t {
 constexpr dispenserAmmo_t DispenserAmmoJK3MP( int slot ) {
 	// G_CanUseDispOn reads the stock ammoData maximum, even for an
 	// extra-ammo Siege class. A pistol uses blaster cells but costs zero.
-	if ( slot < 0 || slot == 2 || slot > 11 ) {
+	if ( slot < 0 || slot == 2 || slot == 12 || slot > 14 ) {
 		return { };
 	}
 	const weapon_t weapon = ArenaWeapon( slot, true );
 	const int interval	  = slot == 4 ? ChargeRule( weapon, true ).fireTime : FireRule( weapon, false, true ).fireTime;
-	return { slot ? slot : 1, ArenaAmmoLimit( slot, 300 ), ShotCost( weapon, false, true ), interval };
+	return { ArenaAmmoSlot( slot ), ArenaAmmoLimit( slot, 300 ), ShotCost( weapon, false, true ), interval };
 }
 
 constexpr int SupplyAmountJK3MP( int current, int maximum, int amount ) {

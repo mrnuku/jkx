@@ -28,6 +28,8 @@ entityDef player_academy_mp {
 	"def_damage_lightning" "damage_lightning_mp"
 	"fx_force_arc" "effects/jk2/force_arc"
 	"mtr_force_arc" "lights/charge"
+	"def_weapon0" "weapon_blaster_pistol"
+	"weapon" "weapon_blaster_pistol"
 	"def_weapon3" "weapon_disruptor"
 	"def_weapon4" "weapon_bowcaster"
 	"def_weapon5" "weapon_repeater"
@@ -38,6 +40,9 @@ entityDef player_academy_mp {
 	"def_weapon10" "weapon_tripmine"
 	"def_weapon11" "weapon_detpack"
 	"def_weapon12" "weapon_melee"
+	"def_weapon13" "weapon_bryar"
+	"def_weapon14" "weapon_concussion_rifle"
+	"def_weapon15" "weapon_baton"
 	"def_toss1" "toss_item_e11"
 	"def_toss3" "toss_weapon_disruptor_pickup"
 	"def_toss4" "toss_weapon_bowcaster_pickup"
@@ -48,9 +53,11 @@ entityDef player_academy_mp {
 	"def_toss9" "toss_ammo_thermal"
 	"def_toss10" "toss_ammo_tripmine"
 	"def_toss11" "toss_ammo_detpack"
+	"def_toss13" "toss_weapon_bryar_pickup"
+	"def_toss14" "toss_weapon_concussion_rifle_pickup"
 	"weapon_bits" "5"
 	// Only prediction arenas opt into an unrestricted loadout.
-	"prediction_weapon_bits" "8191"
+	"prediction_weapon_bits" "65535"
 	"prediction_ammo_powercell" "300"
 	"prediction_ammo_metal_bolts" "400"
 	"prediction_ammo_rocketlauncher" "10"
@@ -61,6 +68,25 @@ entityDef player_academy_mp {
 	"ammo_blaster" "100"
 	"force_jump_level" "1"
 	"joint_neckLean" "cervical"
+}
+
+entityDef toss_weapon_bryar_pickup {
+	"inherit" "weapon_bryar_pickup"
+	"spawnclass" "idMoveableItem"
+	"dropped" "1"
+	"no_respawn" "1"
+	"spin" "0"
+	"tossSlot" "13"
+}
+
+entityDef toss_weapon_concussion_rifle_pickup {
+	"inherit" "weapon_concussion_rifle_pickup"
+	"spawnclass" "idMoveableItem"
+	"dropped" "1"
+	"no_respawn" "1"
+	"spin" "0"
+	"tossSlot" "14"
+	"inv_weapon" "weapon_concussion_rifle"
 }
 
 entityDef toss_force_boon {

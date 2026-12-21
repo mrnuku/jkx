@@ -84,25 +84,13 @@ jkxMultiplayerPlayer *jkxBotCombat::ScanForEnemies( jkxMultiplayerPlayer &self, 
 
 int jkxBotCombat::BotSelectIdealWeapon( jkxMultiplayerPlayer &self, const idDict &profile, idPlayer *enemy,
 										float distance ) {
+	const bool				 academy   = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	static const char *const weights[] = { "WP_BRYAR_PISTOL",	 "WP_BLASTER",	"WP_SABER",		"WP_DISRUPTOR",
 										   "WP_BOWCASTER",		 "WP_REPEATER", "WP_DEMP2",		"WP_FLECHETTE",
 										   "WP_ROCKET_LAUNCHER", "WP_THERMAL",	"WP_TRIP_MINE", "WP_DET_PACK",
 										   "WP_STUN_BATON" };
 	const int				 costs[]   = {
-		jkx::FireRule( jkx::weapon_t::WP_BRYAR_PISTOL, false, gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP )
-			.energyPerShot,
-		2,
-		0,
-		5,
-		5,
-		1,
-		8,
-		10,
-		1,
-		1,
-		1,
-		1,
-		0 };
+		jkx::ShotCost( jkx::ArenaWeapon( 0, academy ), false, academy ), 2, 0, 5, 5, 1, 8, 10, 1, 1, 1, 1, 0 };
 	static const int		 order[]   = { 12, 2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
 	int						 best	   = -1;
 	int						 weight	   = -1;

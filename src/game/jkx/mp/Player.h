@@ -91,6 +91,7 @@ class jkxMultiplayerPlayer : public idPlayer {
 public:
 	bool UsingEmplaced( ) const;
 	bool OperatingGun( ) const;
+	void BatonShockJK3MP( );
 	const char *EWebLegs( ) const;
 	bool SuppressHandWeapon( );
 	static bool OnSameTeam( const idPlayer &actor, const idPlayer &target );
@@ -345,7 +346,7 @@ public:
 	int ArenaExplosive( int current, int requested, bool wrapped = false ) const;
 	int RetailArenaWeapon( int current, int number, bool clean ) const;
 	int WeaponReserve( int slot ) const;
-	static int ArenaItemSlot( const idStr &item );
+	static int ArenaItemSlot( const idStr &item, bool academy = false );
 
 	const jkx::predictionState_t &BotState( ) const {
 		return predicted;
