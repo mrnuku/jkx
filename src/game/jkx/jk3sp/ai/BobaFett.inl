@@ -1,4 +1,5 @@
 #include "../../ai/JediTactics.h"
+#include "../weapon/MissileSpeed.h"
 
 // Academy AI_BobaFett.cpp. Tactical state lives with the actor, including
 // deadlines and encounter count. Movement and projectile creation stay native.
@@ -237,6 +238,30 @@ void jkxStormtrooper::BobaTacticsSelect( float distance, int count ) {
 		gameLocal.Printf( "JK3_BOBA actor=%s count=%d weapon=%s flame=%d t=%d\n", GetName( ), count, attack,
 						  spawnArgs.GetInt( "flameTime" ), now );
 	}
+}
+
+// Jedi_FaceEnemy leads from eye to eye. Use the same sample for facing
+// and for the shot so the SDK trajectory solver does not lead it again.
+bool jkxStormtrooper::BobaFaceEnemy( idActor &target, jkx::weapon_t weapon, bool alternate, idVec3 &direction ) {
+	if ( !BobaReceiver( ) || &target != GetEnemy( ) || weapon != jkxWeaponFire::Equipped( *this ) ) {
+		return false;
+	}
+	const float speed = jkx::BobaLeadSpeed( weapon, alternate, health, spawnArgs.GetInt( "health" ),
+											jkx::TimerDone( spawnArgs, "flameTime", gameLocal.time ) );
+	if ( speed == 0.0f ) {
+		return false;
+	}
+	const idVec3 eyes	= GetEyePosition( );
+	idVec3		 point	= target.GetEyePosition( );
+	const float	 travel = ( point - eyes ).Length( ) / speed;
+	point +=
+		target.GetPhysics( )->GetLinearVelocity( ) * ( travel * jk2::RandomFloat( gameLocal.random, 0.95f, 1.25f ) );
+	direction = point - eyes;
+	if ( direction.Normalize( ) == 0.0f ) {
+		return false;
+	}
+	TurnToward( point );
+	return true;
 }
 
 bool jkxStormtrooper::BobaReceiver( ) const {
