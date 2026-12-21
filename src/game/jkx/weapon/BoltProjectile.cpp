@@ -2,6 +2,7 @@
 #include "Blaster.h"
 #include "WeaponPresentation.h"
 #include "BoltFlight.h"
+#include "Muzzle.h"
 #include "MissileTrail.h"
 #include "../sp/WeaponData.h"
 #include "HitLocation.h"
@@ -10,7 +11,7 @@
 #include "../../spawner.h"
 #include "BoltProjectile.h"
 #include "../entity/WeaponShooter.h"
-#include "../jk3mp/Pistol.h"
+#include "../mp/Charge.h"
 #include "../mp/DamageContact.h"
 #include "../ai/AlertEvents.h"
 #include "../OutcastRandom.h"
@@ -166,23 +167,57 @@ void jkxBoltProjectile::Hide( ) {
 	visual.Clear( );
 }
 
-idVec3 jkxBoltProjectile::TraceSetStart( idEntity &owner, const idVec3 &muzzle ) {
-	// WP_TraceSetStart checks from the shooter's center at muzzle height.
-	idVec3 center = owner.GetPhysics( )->GetOrigin( );
-	center.z	  = muzzle.z;
-	trace_t clearance;
-	gameLocal.TraceBounds( &owner, clearance, center, muzzle, idBounds( vec3_origin ).Expand( 5.0f ),
-						   CONTENTS_SOLID | CONTENTS_PROJECTILECLIP, &owner );
-	if ( clearance.fraction > 0.0f && clearance.fraction < 1.0f ) {
-		return clearance.endpos;
+idVec3 jkxBoltProjectile::TraceSetStart( idEntity &owner, const idVec3 &muzzle, jkx::weapon_t weapon, bool alternate ) {
+	const jkx::muzzleTrace_t trace =
+		jkx::MuzzleTrace( jkx::GameVariant( owner.GetGameTitle( ), gameLocal.isMultiplayer ), weapon, alternate );
+	const bool actor = owner.IsType( idActor::Type );
+	if ( trace == jkx::muzzleTrace_t::None || ( !actor && !owner.IsType( jkxWeaponShooter::Type ) ) ) {
+		return muzzle;
 	}
-	return muzzle;
+	idVec3		   start = owner.GetPhysics( )->GetOrigin( );
+	const idBounds box	 = idBounds( vec3_origin ).Expand( jkx::MuzzleRadius( trace ) );
+	if ( trace == jkx::muzzleTrace_t::AtMuzzleHeight ) {
+		// SP WP_TraceSetStart always uses a five-unit box on the muzzle plane.
+		start.z = muzzle.z;
+	} else {
+		// MP G_BoxInBounds skips the trace only for complete containment.
+		const idBounds &bounds = owner.GetPhysics( )->GetAbsBounds( );
+		if ( bounds.ContainsPoint( muzzle + box[ 0 ] ) && bounds.ContainsPoint( muzzle + box[ 1 ] ) ) {
+			return muzzle;
+		}
+		if ( actor ) {
+			if ( trace == jkx::muzzleTrace_t::FromEye ) {
+				start = static_cast<idActor &>( owner ).GetEyePosition( );
+			} else {
+				// Q4's origin is at the feet. Arena ps.origin is 24 units up.
+				start.z += 24.0f;
+			}
+		}
+	}
+	const int mask = CONTENTS_SOLID | CONTENTS_PROJECTILECLIP;
+	trace_t clearance;
+	if ( trace == jkx::muzzleTrace_t::FromOrigin ) {
+		if ( gameLocal.Contents( &owner, start, NULL, mat3_identity, mask, &owner ) ||
+			 !gameLocal.TracePoint( &owner, clearance, start, muzzle, mask, &owner ) ) {
+			return muzzle;
+		}
+	} else if ( gameLocal.TraceBounds( &owner, clearance, start, start, box, mask, &owner ) ||
+				!gameLocal.TraceBounds( &owner, clearance, start, muzzle, box, mask, &owner ) ) {
+		// A solid starting hull leaves the original muzzle alone.
+		return muzzle;
+	}
+	return clearance.endpos;
 }
 
 void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, const idVec3 &pushVelocity,
 								float timeSinceFire, float damagePower ) {
 	spawnArgs.SetInt( "bolt_birth", gameLocal.time - SEC2MS( timeSinceFire ) );
-	const int charge = gameLocal.isClient ? spawnArgs.GetInt( "bryar_charge", "1" ) : int( damagePower );
+	const bool arenaPistol = gameLocal.isMultiplayer && jk2::IsBryarBolt( this );
+	// The native projectile definition carries the authoritative charge on
+	// both peers. Damage power can also contain a player power-up multiplier.
+	const int charge = gameLocal.isClient || ( arenaPistol && owner && owner->IsType( idPlayer::Type ) )
+						   ? spawnArgs.GetInt( "bryar_charge", "1" )
+						   : int( damagePower );
 	spawnArgs.SetBool( "bolt_charged", charge > 1 && spawnArgs.GetString( "def_bolt_charged" )[ 0 ] != '\0' );
 	if ( spawnArgs.GetBool( "demp2_alt" ) ) {
 		spawnArgs.SetInt( "speed", 4096 );
@@ -213,15 +248,19 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 		int		   damage = 14;
 		float	   speed  = 1800.0f;
 		if ( rifle ) {
+			// Academy's Boba Fett explicitly bypasses both NPC reductions.
+			const bool reduced = npc && !( jkx::GameVariant( owner->GetGameTitle( ), gameLocal.isMultiplayer ) ==
+											   jkx::gameVariant_t::JK3SP &&
+										   !idStr::Icmp( owner->spawnArgs.GetString( "npc_class" ), "bobafett" ) );
 			spawnArgs.Set( "def_bolt", npc ? "bolt_e11_npc" : "bolt_e11" );
-			damage			   = npc ? ( skill <= 0 ? 6 : skill == 1 ? 12 : 16 ) : 20;
+			damage			   = reduced ? ( skill <= 0 ? 6 : skill == 1 ? 12 : 16 ) : 20;
 			const idDict *base = gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_damage" ), false );
 			if ( base && base->GetInt( "damage" ) > 0 ) {
 				damagePower *= float( damage ) / base->GetInt( "damage" );
 			}
 			// SP reduces damage by entity number, but reduces speed only
 			// for a nonzero clientNum. The shooter client starts zeroed.
-			speed = npc && !owner->IsType( jkxWeaponShooter::Type ) ? ( skill < 2 ? 1150.0f : 1610.0f ) : 2300.0f;
+			speed = reduced && !owner->IsType( jkxWeaponShooter::Type ) ? ( skill < 2 ? 1150.0f : 1610.0f ) : 2300.0f;
 		} else {
 			if ( npc ) {
 				spawnArgs.Set( "def_damage", "damage_bryar_imperial" );
@@ -230,20 +269,26 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 			const bool alternate = spawnArgs.GetString( "def_bolt_charged" )[ 0 ] != '\0';
 			spawnArgs.Set( "def_bolt", npc && !alternate ? "bolt_bryar_npc" : "bolt_bryar" );
 			spawnArgs.SetInt( "bolt_charge", idMath::ClampInt( 1, 5, charge ) );
-			if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && !npc ) {
-				speed			   = jkx::pistolSpeedJK3MP;
-				damage			   = jkx::PistolDamageJK3MP( alternate, spawnArgs.GetInt( "bolt_charge" ) );
+			if ( arenaPistol && !npc ) {
+				const int level	   = spawnArgs.GetInt( "bolt_charge" );
+				speed			   = jkx::pistolSpeedMP;
+				damage			   = jkx::PistolDamageMP( alternate, level );
 				const idDict *base = gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_damage" ), false );
 				if ( base && base->GetInt( "damage" ) > 0 ) {
-					damagePower = float( damage ) / base->GetInt( "damage" );
+					damagePower = ( damagePower / level ) * damage / base->GetInt( "damage" );
+				}
+				if ( alternate ) {
+					const idBounds box	= idBounds( vec3_origin ).Expand( jkx::PistolRadiusMP( level ) );
+					idClipModel	  *clip = new idClipModel( idTraceModel( box ) );
+					clip->SetOwner( GetPhysics( )->GetClipModel( )->GetOwner( ) );
+					GetPhysics( )->SetClipModel( clip, 1.0f );
 				}
 			} else {
 				damage *= spawnArgs.GetInt( "bolt_charge" );
 			}
 		}
 		spawnArgs.SetFloat( "speed", speed );
-		const idVec3 muzzle = owner ? TraceSetStart( *owner, start ) : start;
-		idProjectile::Launch( muzzle, direction, vec3_origin, timeSinceFire, damagePower );
+		idProjectile::Launch( start, direction, vec3_origin, timeSinceFire, damagePower );
 		if ( g_debugWeapon.GetBool( ) ) {
 			gameLocal.Printf( "%s_LAUNCH time=%d shooter=%s speed=%.0f damage=%d\n", rifle ? "E11" : "BRYAR",
 							  gameLocal.time, owner ? owner->GetName( ) : "",

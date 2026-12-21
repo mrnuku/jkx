@@ -32,16 +32,22 @@ constexpr float WeaponShooterAim( bool multiplayer, float origin, float target )
 struct shooterMuzzle_t {
 	float right;
 	float up;
+	float forward = 12.0f;
 };
 
-constexpr shooterMuzzle_t WeaponShooterMuzzleMP( weapon_t weapon ) {
+constexpr shooterMuzzle_t WeaponShooterMuzzleMP( weapon_t weapon, bool academy = true ) {
 	switch ( weapon ) {
+		case weapon_t::WP_STUN_BATON:
+		case weapon_t::WP_MELEE:
+			return { 8, 0, 0 };
+		case weapon_t::WP_SABER:
+			return { 16, 0, 8 };
 		case weapon_t::WP_BOWCASTER:
 			return { 2, -6 };
 		case weapon_t::WP_REPEATER:
 			return { 4.5f, -6 };
 		case weapon_t::WP_ROCKET_LAUNCHER:
-			return { 8, -4 };
+			return { 8, academy ? -4.0f : 0.0f };
 		case weapon_t::WP_THERMAL:
 		case weapon_t::WP_DET_PACK:
 			return { 0, -4 };

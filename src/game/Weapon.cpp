@@ -11,6 +11,7 @@
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/weapon/ArsenalPickupPolicy.h"
 #include "jkx/weapon/WeaponFire.h"
+#include "jkx/weapon/BoltProjectile.h"
 #include "jkx/mp/Player.h"
 #include "jkx/combat/Accuracy.inl"
 #include "jkx/weapon/WeaponPresentation.h"
@@ -4032,6 +4033,15 @@ rvWeapon::Attack
 ================
 */
 void rvWeapon::GetAttackMuzzle( idVec3 &origin, idMat3 &axis ) {
+	if ( gameLocal.isMultiplayer && owner->IsType( jkxMultiplayerPlayer::Type ) && !owner->IsVRHandAiming( ) ) {
+		const jkx::weapon_t weapon = jkxWeaponFire::FromClass( spawnArgs.GetString( "weaponclass" ) );
+		if ( weapon != jkx::weapon_t::WP_NONE ) {
+			axis   = playerViewAxis;
+			origin = jkxWeaponFire::CalcMuzzlePointMP( weapon, owner->GetGameTitle( ) == jkx::GAME_JK3,
+													   owner->GetEyePosition( ), axis );
+			return;
+		}
+	}
 	if ( barrelJointView != INVALID_JOINT && spawnArgs.GetBool( "launchFromBarrel" ) ) {
 		GetGlobalJointTransform( true, barrelJointView, origin, axis );
 	} else {
@@ -4057,8 +4067,18 @@ bool rvWeapon::GetNominalShotRay( idVec3 &origin, idVec3 &direction ) {
 	// The HUD traces once per rendered frame, between authoritative weapon ticks.
 	idMat3 aim;
 	owner->GetPresentationViewPos( origin, aim );
-	origin += aim[ 0 ] * muzzleOffset;
-	if ( barrelJointView != INVALID_JOINT && viewAnimator != NULL && spawnArgs.GetBool( "launchFromBarrel" ) ) {
+	const jkx::weapon_t weapon = jkxWeaponFire::FromClass( spawnArgs.GetString( "weaponclass" ) );
+	const bool			retail =
+		weapon != jkx::weapon_t::WP_NONE && owner->GetGameTitle( ) != jkx::TITLE_UNSET && !owner->IsVRHandAiming( );
+	const bool arena = retail && gameLocal.isMultiplayer && owner->IsType( jkxMultiplayerPlayer::Type );
+	if ( arena ) {
+		origin = jkxWeaponFire::CalcMuzzlePointMP( weapon, owner->GetGameTitle( ) == jkx::GAME_JK3,
+												   owner->GetEyePosition( ), aim );
+	} else {
+		origin += aim[ 0 ] * muzzleOffset;
+	}
+	if ( !arena && barrelJointView != INVALID_JOINT && viewAnimator != NULL &&
+		 spawnArgs.GetBool( "launchFromBarrel" ) ) {
 		idVec3 jointOrigin;
 		idMat3 jointAxis;
 		if ( viewAnimator->GetPresentationJointTransform( barrelJointView, jointOrigin, jointAxis ) ||
@@ -4069,13 +4089,19 @@ bool rvWeapon::GetNominalShotRay( idVec3 &origin, idVec3 &direction ) {
 			origin = modelOrigin + jointOrigin * ForeshortenAxis( modelAxis );
 		}
 	}
+	if ( retail ) {
+		origin = jkxBoltProjectile::TraceSetStart( *owner, origin, weapon, wsfl.zoom );
+	}
 	direction = aim[ 0 ];
 	if ( !( wsfl.zoom ? wfl.attackAltHitscan : wfl.attackHitscan ) ) {
 		idVec3 startOffset;
 		idVec3 dirOffset;
 		spawnArgs.GetVector( "startOffset", "0 0 0", startOffset );
 		spawnArgs.GetVector( "dirOffset", "0 0 0", dirOffset );
-		origin += aim[ 0 ] * 2.0f + startOffset;
+		if ( !retail ) {
+			origin += aim[ 0 ] * 2.0f;
+		}
+		origin += startOffset;
 		direction += dirOffset;
 	}
 	return direction.Normalize( ) > 0.001f;
@@ -4294,7 +4320,12 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 	if ( ammoClip == 0 && AmmoAvailable() == 0 ) {
 		viewModel->PostGUIEvent ( "weapon_noammo" );
 	}
-	
+
+	// Keep muzzle flashes on the attachment. Clear the shot once before
+	// the authoritative launch and the client's predicted presentation.
+	if ( sharedWeapon != jkx::weapon_t::WP_NONE && !owner->IsVRHandAiming( ) ) {
+		muzzleOrigin = jkxBoltProjectile::TraceSetStart( *owner, muzzleOrigin, sharedWeapon, altAttack );
+	}
 	// The attack is either a hitscan or a launched projectile, do that now.
 	if ( !gameLocal.isClient ) {
 		idDict &dict = altAttack ? attackAltDict : attackDict;
@@ -4419,8 +4450,10 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 
 		projBounds = proj->GetPhysics()->GetBounds().Rotate( proj->GetPhysics()->GetAxis() );
 
-		// make sure the projectile starts inside the bounding box of the owner
-		if ( i == 0 ) {
+		// A second Q4 clearance would shift the corrected start two units
+		// forward. VR still traces from the tracked hand with its own hull.
+		if ( i == 0 && ( jkxWeaponFire::FromClass( spawnArgs.GetString( "weaponclass" ) ) == jkx::weapon_t::WP_NONE ||
+						 owner->GetGameTitle( ) == jkx::TITLE_UNSET || owner->IsVRHandAiming( ) ) ) {
 			idVec3  start;
 			float   distance;
 			trace_t	tr;

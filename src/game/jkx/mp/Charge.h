@@ -3,6 +3,18 @@
 #include "../jk3mp/Pistol.h"
 
 namespace jkx {
+// Both arena games use WP_FireBryarPistol for the charged bolt. Academy
+// shares the projectile between its starting pistol and WP_BRYAR_OLD.
+constexpr int pistolSpeedMP = 1600;
+
+constexpr int PistolDamageMP( bool alternate, int charge ) {
+	return !alternate ? 10 : charge <= 1 ? 15 : 17 * charge;
+}
+
+constexpr float PistolRadiusMP( int charge ) {
+	return charge * 0.5f;
+}
+
 // The arena inventory keeps the sidearm at native slot zero. Raven's
 // WP_NONE is a distinct, unselectable identity in both CG_WeaponSelectable paths.
 constexpr weapon_t ArenaWeapon( int slot, bool academy ) {
