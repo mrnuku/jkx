@@ -22,17 +22,18 @@ def run(q4):
         commands.extend([f"echo ADMISSION_{len(expected)}", f"listEntities {actor}_actor", "wait 3"])
         expected.append((actor, present))
 
+    # setviewpos subtracts 68 before teleporting. Start above the 192-unit floor.
     for name, title, model, flags, x in [
         ("blocked", "jk2", "stormtrooper", 0, 312),
         ("shy", "jk2", "stormtrooper", 2048, 392),
         ("safe", "jk3", "academy_stormtrooper", 4096, 352),
     ]:
-        commands += ["setviewpos 312 -1080 256 0", "wait 8",
+        commands += ["setviewpos 312 -1080 264 0", "wait 8",
                      f'spawn combat_actor_spawner name {name} def_spawn_actor {model} title {title} '
                      f'source_spawnflags {flags} origin "{x} -1080 193"', "wait 3",
                      f"trigger {name}", "waitMsec 1100"]
         sample(name, False)
-        commands += ["setviewpos 232 -1080 256 180", "waitMsec 1200"]
+        commands += ["setviewpos 232 -1080 264 180", "waitMsec 1200"]
         if name == "safe":
             # Ordinary SAFE declines without starting the SHY poll.
             sample(name, False)

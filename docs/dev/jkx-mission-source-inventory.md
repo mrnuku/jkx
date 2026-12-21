@@ -518,13 +518,13 @@ JKX 6521766f1 selected the campaign boundary. OpenJK retains the SP count orderi
 
 ### Mission relay
 
-Mapped blocks `mission.relay.sp.1`, `mission.relay.mp.1`.
+Mapped blocks `mission.relay.sp.1`, `mission.relay.mp.1`, `mission.relay.mp.arena`.
 
 **JK2SP, JK3SP** Activation rejects reentry and inactive relays. Delay replaces the pending event. An intermediate counter uses target2 and the final one runs the callback and primary target with the activator. Raven can rearm a counter with bounceCount. JKX retires the counter at zero. Compare two complete cycles and the last activator after a delayed repeat.
 
-**JK2MP** Outcast MP tests team flags before choosing a random target or forwarding all uses. The campaign relay refuses MP. Direct mover targets do not provide this relay. Check red and blue activators against one random relay.
+**JK2MP** Outcast MP tests team flags before choosing a random target or forwarding all uses. The W9 review supersedes the earlier missing assessment. Arena conversion routes target_relay to world_target. UseRelay filters teams and FireRelay retains the activator through FireRandom or FireGroup. [Two-client evidence](jkx-world-source-inventory.md#w9-live-qualification) covers repeated group forwarding in FFA. Check red and blue activators against one random relay separately.
 
-**JK3MP** Academy MP also checks inactivity and script ownership. JKX SiegeTarget decrements the server counter and forwards target2 before the last use. Siege conversion rejects relay flags and use scripts. Verify the supported counter chain separately from team-filtered or random relays.
+**JK3MP** Academy MP also checks inactivity and script ownership. Outside Siege the shared arena route consumes wait=-1 once, including when removal falls on the next use frame. JKX SiegeTarget decrements the server counter and forwards target2 before the last use. Siege conversion rejects relay flags and use scripts. Verify the supported counter chain separately from team-filtered or random relays.
 
 JKX 84e62163a names the SP dispatch. 09d498f34 adds the Siege path. OpenJK retains the intermediate target ordering.
 

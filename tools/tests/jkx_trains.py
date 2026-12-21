@@ -3,13 +3,14 @@ import argparse
 from pathlib import Path
 import re
 import sys
+import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
 
 def run(q4, fighter_binding=None):
-    label = "campaign_trains"
+    label = f"campaign_trains_{uuid.uuid4().hex[:8]}"
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
     cfg.parent.mkdir(parents=True, exist_ok=True)
     commands = ["developer 1", "timescale 1", "com_skipLoadingContinue 1",
@@ -26,7 +27,9 @@ def run(q4, fighter_binding=None):
             f'spawn train_corner title {title} source_targetname {title}_b source_target {title}_c '
             f'origin "840 {y} 80" wait 0.25 source_spawnflags 12',
             f'spawn train_corner title {title} source_targetname {title}_c origin "840 {y + 40} 80"',
-            f'spawn train title {title} name {title}_train model models/jk2/cargo_battery.lwo '
+            # Cmd_Spawn_f defaults to the viewer's yaw + 180. Establish a
+            # +90 degree turn so the expected -18 degree bank is deterministic.
+            f'spawn train title {title} name {title}_train angle 0 model models/jk2/cargo_battery.lwo '
             f'mins "-4 -4 -4" maxs "4 4 4" origin "800 {y} 80" source_targetname {title}_parked '
             f'source_target {title}_a train_linear {linear}',
             f'spawn moving_beam_target title {title} name {title}_beam train_count 3 '
@@ -59,10 +62,12 @@ def run(q4, fighter_binding=None):
                           "+exec", "configs/" + cfg.name], 180, visible=True, render_api="vulkan")
     finally:
         cfg.unlink()
-    initial, _, active = log.partition("TRAIN_GO\n")
+    initial, active = re.split(r"(?m)^TRAIN_GO[ \t]*$", log)
     if "JKX_TRAIN name=" in initial or "JKX_BEAM_LEG name=" in initial:
         raise AssertionError("Named movers departed without activation")
-    active, _, fighter = active.partition("TRAIN_FIGHTER\n")
+    fighter = ""
+    if fighter_binding:
+        active, fighter = re.split(r"(?m)^TRAIN_FIGHTER[ \t]*$", active)
     if fighter_binding and (not re.search(r'"fx_break"\s+(?:\^\d)?"effects/[^"]+_break"', fighter)
                             or re.findall(r'"counter_remaining"\s+(?:\^\d)?"(\d+)"', fighter) != ["2"]):
         raise AssertionError("Expected the converted effect and exactly one target3 activation")

@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 import re
 import sys
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
@@ -77,6 +78,24 @@ def run(q4):
                      f"trigger {title}_give", f"trigger {title}_empty", f"trigger {title}_give",
                      "wait 2", f"trigger {title}_give", f"echo END_ACTION_{title}"]
         sample(("untouched",), [10])
+    # Let the original events expire first. A failed load would otherwise
+    # leave the original queue running and could look like a successful restore.
+    slot = f"w9delay_{time.time_ns()}"
+    saves = [PROFILE / "jkx/savegames" / f"{slot}.{ext}" for ext in ("save", "txt", "jpg")]
+    for path in saves:
+        if path.exists() or path.is_symlink():
+            raise FileExistsError(path)
+    for title in ("jk2", "jk3"):
+        commands.append(f"spawn world_target title {title} name {title}_pending source_classname target_delay "
+                        f"source_target {title}_on_delay delay 2 random 0")
+    commands += ["wait 4", "trigger jk2_pending", "trigger jk3_pending", "wait 6", f"saveGame {slot}"]
+    for phase in ("original", "restored", "resumed", "settled"):
+        if phase == "restored":
+            commands += [f"loadGame {slot}", "wait 8"]
+        else:
+            commands.append("waitMsec 2500")
+        commands += [f"echo BEGIN_QUEUE_{phase}", "listSpawnArgs jk2_delay", "listSpawnArgs jk3_delay",
+                     "listSpawnArgs jk2_pending", "listSpawnArgs jk3_pending", f"echo END_QUEUE_{phase}"]
     # Exercise the renderer loaded by this client, including the portal exit plane.
     commands.extend(("rendererClassicSubviewDomainSelfTest", "quit"))
     with cfg.open("x", encoding="ascii") as output:
@@ -89,10 +108,18 @@ def run(q4):
                           "+exec", "configs/" + cfg.name], 180, visible=True, render_api="vulkan")
     finally:
         cfg.unlink()
+        for path in saves:
+            path.unlink(missing_ok=True)
     if "RendererClassicSubviewDomain self-test passed" not in log:
         raise RuntimeError(f"Remote portal subview contract failed, see {label}.log")
     # Console echo may append whitespace after the last argument.
     log = re.sub(r"(?m)^(\b(?:BEGIN|END)_\w+)[ \t]+$", r"\1", log)
+    for phase, count in (("original", 8), ("restored", 9), ("resumed", 8), ("settled", 8)):
+        segment = log.partition(f"BEGIN_QUEUE_{phase}\n")[2].partition(f"END_QUEUE_{phase}\n")[0]
+        counts = re.findall(r'"counter_remaining"\s+(?:\^\d)?"(\d+)"', segment)
+        deadlines = re.findall(r'"nextthink"\s+(?:\^\d)?"(\d+)"', segment)
+        if counts != [str(count)] * 2 or [int(d) > 0 for d in deadlines] != [phase == "restored"] * 2:
+            raise RuntimeError(f"{phase} delayed activations had counts {counts}, deadlines {deadlines}")
     for tag, title, names, expected in samples:
         section = log.partition("BEGIN_" + tag + "\n")[2].partition("END_" + tag + "\n")[0]
         counts = [int(value) for value in re.findall(r'"counter_remaining"\s+(?:\^\d)?"(\d+)"', section)]

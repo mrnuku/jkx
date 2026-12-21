@@ -4,6 +4,8 @@ from pathlib import Path
 import re
 import sys
 
+from jkx_world_log import sample_section
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
@@ -47,7 +49,7 @@ def run(q4):
     finally:
         cfg.unlink()
     for tag, name, inactive, count in samples:
-        section = log.partition("BEGIN_" + tag + "\n")[2].partition("END_" + tag + "\n")[0]
+        section = sample_section(log, tag)
         for key, value in (("inactive", inactive), ("counter_remaining", count)):
             if value is not None and re.findall(rf'"{key}"\s+(?:\^\d)?"(\d+)"', section) != [str(value)]:
                 raise RuntimeError(f"{tag} {name} expected {key} {value}, see {label}.log")
