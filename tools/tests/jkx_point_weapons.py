@@ -22,6 +22,13 @@ def check(log):
                  "emplaced_round", "repeater_alt_projectile", "jawa_projectile", "tusken_projectile"):
         assert re.search(rf"\d+: {shot}\s+(?:jkxBoltProjectile|idProjectile)\s", log), shot
     assert "source=check9 weapon=WP_SCEPTER alt=0" in log
+    before, stopped, after = log.partition("PROBE_SILENT_STOP")
+    assert stopped and "misc_weapon_shooter silent cannot fire" not in log
+    assert not re.search(r"WEAPON_SHOOTER time=\d+ source=silent\b", log)
+    pattern = r"WEAPON_SHOOTER_NO_SHOT time=(\d+) source=silent weapon=WP_TURRET\b"
+    times = [int(value) for value in re.findall(pattern, before)]
+    assert len(times) >= 2 and all(b - a >= 100 for a, b in zip(times, times[1:])), times
+    assert not re.search(pattern, after)
 
 
 def run(q4):
@@ -42,7 +49,11 @@ def run(q4):
         commands.extend([f'spawn weapon_shooter name check{i} origin "500 {-5443+90*i} 1100" '
                          f'angles "0 0 0" weapon WP_{weapon} source_spawnflags {flags}',
                          "wait 2", f"echo PROBE_{i}_{weapon}", f"trigger check{i}"])
-    commands.extend(["wait 1", "listEntities", "waitMsec 600", "echo PROBE_END", "quit"])
+    commands.extend(["wait 1", "listEntities",
+                     'spawn weapon_shooter name silent origin "500 -5443 1100" '
+                     'weapon WP_TURRET source_spawnflags 2 wait 100',
+                     "wait 2", "trigger silent", "waitMsec 600", "trigger silent",
+                     "echo PROBE_SILENT_STOP", "waitMsec 600", "echo PROBE_END", "quit"])
     print(label, flush=True)
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")

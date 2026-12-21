@@ -246,6 +246,14 @@ bool jkxWeaponShooter::FireWeapon( ) {
 		return true;
 	}
 	const jkx::npcAttack_t request = jkx::ShooterAttackJK3( gameLocal.isMultiplayer, weapon, alternate );
+	if ( weapon == weapon_t::WP_NONE &&
+		 jkx::SilentShooterJK3SP( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ), name ) ) {
+		if ( g_debugWeapon.GetBool( ) ) {
+			gameLocal.Printf( "WEAPON_SHOOTER_NO_SHOT time=%d source=%s weapon=%s\n", gameLocal.time, GetName( ),
+							  name );
+		}
+		return true;
+	}
 	if ( request == jkx::npcAttack_t::Animation ) {
 		return true;
 	}

@@ -10,6 +10,29 @@ constexpr bool ArenaShooter( gameVariant_t variant, bool mapShooter, bool weapon
 		   ( variant == gameVariant_t::JK3MP && ( mapShooter || weaponShooter ) );
 }
 
+// Academy WPTable accepts these names. FireWeapon returns without
+// a shot, but misc_weapon_shooter_fire still schedules its next think.
+constexpr bool SilentShooterJK3SP( gameVariant_t variant, const char *name ) {
+	if ( variant != gameVariant_t::JK3SP || !name ) {
+		return false;
+	}
+	constexpr const char *profiles[] = { "WP_SABER", "WP_TURRET", "WP_NONE", "NULL" };
+	for ( const char *profile : profiles ) {
+		int i = 0;
+		while ( profile[ i ] ) {
+			const char c = name[ i ];
+			if ( ( c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c ) != profile[ i ] ) {
+				break;
+			}
+			++i;
+		}
+		if ( !profile[ i ] && !name[ i ] ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // Only SP has the walker and special NPC weapon names. A point shooter
 // never has the actor animation events used to inflict staff damage.
 constexpr int WalkerShooterIndex( bool side, bool alternate ) {

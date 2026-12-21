@@ -4,6 +4,18 @@
 
 namespace shooterFollowup {
 using namespace jkx;
+static_assert( SilentShooterJK3SP( gameVariant_t::JK3SP, "WP_SABER" ) );
+static_assert( SilentShooterJK3SP( gameVariant_t::JK3SP, "wp_Turret" ) );
+static_assert( SilentShooterJK3SP( gameVariant_t::JK3SP, "WP_NONE" ) );
+static_assert( SilentShooterJK3SP( gameVariant_t::JK3SP, "NULL" ) );
+static_assert( !SilentShooterJK3SP( gameVariant_t::JK3SP, "" ) );
+static_assert( !SilentShooterJK3SP( gameVariant_t::JK3SP, "WP_TURRET_ALT" ) );
+static_assert( !SilentShooterJK3SP( gameVariant_t::JK3SP, "WP_TURRE" ) );
+static_assert( !SilentShooterJK3SP( gameVariant_t::JK3SP, "WP_BLASTER" ) );
+static_assert( !SilentShooterJK3SP( gameVariant_t::JK3SP, "WP_NOGHRI_STICK" ) );
+static_assert( !SilentShooterJK3SP( gameVariant_t::JK3MP, "WP_TURRET" ) );
+static_assert( !SilentShooterJK3SP( gameVariant_t::JK2SP, "WP_TURRET" ) );
+static_assert( !SilentShooterJK3SP( gameVariant_t::JK2MP, "WP_TURRET" ) );
 static_assert( ShooterAttackJK3( false, weapon_t::WP_MELEE, true ) == npcAttack_t::Melee );
 static_assert( ShooterAttackJK3( true, weapon_t::WP_MELEE, false ) == npcAttack_t::Melee );
 static_assert( ShooterAttackJK3( false, weapon_t::WP_JAWA, true ) == npcAttack_t::Primary );

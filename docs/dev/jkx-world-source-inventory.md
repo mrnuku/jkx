@@ -4757,3 +4757,9 @@ Source review at `19ab639eb` covers the converter, native particle lifetime and 
 The call tree and behavior review includes the corresponding reverse callers within each variant. Keep the existing sharing decisions. Dependency indexing alone supplies no new gameplay evidence.
 
 The smoke-puff presentation target also reaches rvSpriteParticle::Render. The W8 spin branch requires a nonzero rate or accumulated angle. The ordinary puff supplies neither, preserving its rotation envelope and quad path.
+
+### W9 silent point weapons
+
+Academy d71d53e8, code/game/Q3_Interface.cpp WPTable and g_weapon.cpp FireWeapon and misc_weapon_shooter_fire, accepts WP_TURRET, WP_SABER, WP_NONE and NULL. OpenJK retains the distinction between recognizing a name and producing a projectile. The SP callback still schedules the next think under flag 2. JKX previously reported these as invalid, ending the repeat. A recognized silent request now reaches the normal repeat and cancellation path. Unknown names still warn. An omitted weapon retains the blaster default. Neither MP path nor Outcast SP gains a shooter profile.
+
+Check ShooterFollowupTest and jkx_point_weapons.py for recognized names, mode isolation, repeat spacing and cancellation. The 11 surveyed Academy campaign placements use conventional weapons. The custom Noghri primary still requires NPC aim data that the zeroed shooter client lacks. Keep the explicit diagnostic and the partial outcome.
