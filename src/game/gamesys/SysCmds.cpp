@@ -6883,12 +6883,19 @@ static void Cmd_ForceBinding_f( const idCmdArgs &args ) {
 		player->UseJK2ForceBinding( "sight" );
 		return;
 	}
-	if ( !idStr::Icmp( command, "force_seeing" ) ||
-		 ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && !idStr::Icmp( command, "force_sight" ) ) ) {
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-			cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", jkx::seeingImpulse ) );
+	if ( player->IsType( jkxMultiplayerPlayer::Type ) ) {
+		const char *name	= !idStr::Icmpn( command, "force_", 6 )					  ? command + 6
+							  : !idStr::Icmp( command, "force" ) && args.Argc( ) == 2 ? args.Argv( 1 )
+																					  : "";
+		const int	impulse = !idStr::Icmp( name, "seeing" ) || !idStr::Icmp( name, "sight" ) ? jkx::seeingImpulse
+							  : !idStr::Icmp( name, "protect" )								  ? jkx::protectImpulse
+							  : !idStr::Icmp( name, "absorb" )								  ? jkx::absorbImpulse
+							  : !idStr::Icmp( name, "rage" )								  ? jkx::rageImpulse
+																							  : -1;
+		if ( impulse >= 0 ) {
+			cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", impulse ) );
+			return;
 		}
-		return;
 	}
 	if ( !idStr::Icmpn( command, "force_", 6 ) ) {
 		player->UseJK2ForceBinding( command + 6 );

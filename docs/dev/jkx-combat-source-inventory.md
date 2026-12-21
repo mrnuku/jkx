@@ -837,3 +837,6 @@ A scoped campaign beam retains the contact joint without the location multiplier
 ### A6 Siege heavy melee
 
 The explicit CFL_HEAVYMELEE grant now travels from native class conversion through selection and reset to [the server eligibility check](../../src/game/jkx/jk3mp/Siege.h "HeavyMeleeJK3MP"). Academy G_HeavyMelee affects punches, protected brush eligibility and lethal dismemberment requests. The shipped Wookiee comment grants nothing. Parser and strike fixtures exercised explicit grants and ordinary damage. A9 still needs a controlled class change and lethal contact check. See [A6](jkx-weapon-source-inventory.md#a6-melee-and-specialist-weapons).
+### F6 defensive powers
+
+Both MP damage paths halve active Rage damage before armor. After armor, Protect computes the chargeable cap and reserve shortfall. A client-sourced Rage hit also gets rank reduction and a one-health floor. Academy exempts unprotected damage. SP Academy grants Absorb reserve on an actual hostile cast, never a second time on the resulting raw damage. See [F6](jkx-force-source-inventory.md#f6-enhancements).

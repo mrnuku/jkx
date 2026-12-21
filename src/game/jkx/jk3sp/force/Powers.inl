@@ -24,6 +24,9 @@ void ForcePowerStopJK3( idActor &actor, campaignPower_t power ) {
 	}
 	if ( power == campaignPower_t::Rage ) {
 		args.SetInt( "force_rage_recovery", RageRecovery( gameLocal.time, end ) );
+		if ( actor.IsType( jkxJedi::Type ) ) {
+			static_cast<jkxJedi &>( actor ).RageStopJK3( );
+		}
 	}
 	args.Delete( def.until );
 	if ( power == campaignPower_t::Drain && actor.IsType( idPlayer::Type ) && actor.health <= 0 ) {
@@ -73,7 +76,7 @@ bool ForcePowerStartJK3( idActor &actor, campaignPower_t power ) {
 							  power == campaignPower_t::Rage ? forceActionSP_t::Rage : forceActionSP_t::Other ) ||
 		 !ForceAvailableSP( GetForcePower( args ), def.cost ) ||
 		 ( power == campaignPower_t::Rage &&
-		   ( args.GetInt( "force_rage_recovery" ) >= now || actor.health < ( player ? 25 : 10 ) ) ) ) {
+		   !RageReadyJK3( player, actor.health, args.GetInt( "force_rage_recovery" ), now ) ) ) {
 		return false;
 	}
 	if ( power == campaignPower_t::Rage ) {
@@ -85,6 +88,9 @@ bool ForcePowerStartJK3( idActor &actor, campaignPower_t power ) {
 	DebounceForceDeactivateTime( actor, now );
 	StartTimedPowerJK3( actor, power, rank );
 	if ( ForceGestureJK3( power, rank, jkxSaberMoveController::IsPaired( &actor ) ) ) {
+		if ( rank == 1 && power != campaignPower_t::Rage && actor.GetPhysics( )->HasGroundContacts( ) ) {
+			actor.GetPhysics( )->SetLinearVelocity( vec3_origin );
+		}
 		const char *clip = power == campaignPower_t::Rage	  ? "BOTH_FORCE_RAGE"
 						   : power == campaignPower_t::Absorb ? "BOTH_FORCE_ABSORB"
 						   : rank == 1						  ? "BOTH_FORCE_PROTECT"
@@ -97,8 +103,12 @@ bool ForcePowerStartJK3( idActor &actor, campaignPower_t power ) {
 				StartJK2ForceGesture( static_cast<idPlayer &>( actor ), clip, hold );
 			} else {
 				rig.PlayAnim( ANIMCHANNEL_TORSO, anim, now, 0 );
-				if ( rank == 1 ) {
+				args.SetInt( "force_weapon_until", now + hold );
+				if ( jkx::ForceGestureLegsJK3( power, rank ) ) {
 					rig.PlayAnim( ANIMCHANNEL_LEGS, anim, now, 0 );
+				}
+				if ( rank == 1 ) {
+					actor.SetPainDebounceTime( now + hold );
 				}
 			}
 			if ( rank == 1 ) {
@@ -135,11 +145,9 @@ int AbsorbConversion( idEntity &target, int level, int spent ) {
 	if ( !absorb ) {
 		return level;
 	}
-	if ( spent > 0 ) {
-		const int maximum = ForceMaximumJK3( target.spawnArgs.GetInt( "forcePowerMax" ) );
-		target.spawnArgs.SetInt( "forcePower",
-								 Min( maximum, GetForcePower( target.spawnArgs ) + AbsorbGain( spent, absorb ) ) );
-	}
+	const int maximum = ForceMaximumJK3( target.spawnArgs.GetInt( "forcePowerMax" ) );
+	const int energy  = target.spawnArgs.GetInt( "forcePower", "100" );
+	target.spawnArgs.SetInt( "forcePower", AbsorbBalanceJK3( energy, maximum, spent, absorb ) );
 	ForceSoundJK3( target, "absorbhit" );
 	return Max( 0, level - absorb );
 }
@@ -155,13 +163,8 @@ int ForceDamage( idActor &actor, const idEntity *attacker, const idDict &def, in
 		return damage / ( 2 * rage );
 	}
 	if ( def.GetBool( "force_hostile" ) ) {
-		const int absorb = ActiveRank( actor, campaignPower_t::Absorb );
-		if ( absorb && def.GetBool( "electrocute" ) ) {
-			const int gain = Min( damage, absorb * 5 );
-			const int maximum = ForceMaximumJK3( actor.spawnArgs.GetInt( "forcePowerMax" ) );
-			actor.spawnArgs.SetInt( "forcePower", Min( maximum, GetForcePower( actor.spawnArgs ) + gain ) );
-			return damage - gain;
-		}
+		// The power already applied WP_AbsorbConversion. Raven disabled
+		// the former damage-to-Force conversion in G_Damage.
 		return damage;
 	}
 	const int protect = ActiveRank( actor, campaignPower_t::Protect );

@@ -2407,3 +2407,6 @@ Both SP ClientThink paths update active Force powers before Pmove. A sustained a
 MP landing resolution uses pre-step velocity and water, crouch, roll, levitation height and the Academy knockdown and Siege thresholds. EndMove owns damage and attribution. Native CrashLand keeps camera response. F9 should compare drops with and without a Force launch, pusher attribution and zero-gravity contact.
 
 Possessed campaign NPC vetoes require viewEntity controls. Academy mounted and thrown restrictions need those MP states. Recheck Rage recovery in F6. Private-duel startup, carrying a body and mounted speed remain under their respective mode and actor owners. See [F4](jkx-force-source-inventory.md#f4-jump-and-speed).
+### F6 player restrictions
+
+Both campaigns preserve Heal pulse deadlines on interruption. Both arenas suppress horizontal input speed while dodging. Outcast stacks Rage with Speed while Academy prioritizes Speed and gates forward wall runs during recovery. See [F6](jkx-force-source-inventory.md#f6-enhancements).

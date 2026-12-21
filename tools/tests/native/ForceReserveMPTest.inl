@@ -40,9 +40,9 @@ constexpr bool ForceExpenseMP( ) {
 	energy			 = 20;
 	int		  sight	 = 0;
 	const int shared = jkx::ForceCancelTimeMP( 900, 0, false );
-	return jkx::ForceSeeingJK3MP( 1, 100, energy, sight, 0 ) && jkx::ForceCancelTimeMP( 1700, shared, true ) == 2400 &&
-		   !jkx::ForceSeeingJK3MP( 1, 2400, energy, sight, shared ) &&
-		   jkx::ForceSeeingJK3MP( 1, 2401, energy, sight, shared ) && !sight;
+	return jkx::ForceSeeingMP( 1, 100, energy, sight, 0 ) && jkx::ForceCancelTimeMP( 1700, shared, true ) == 2400 &&
+		   !jkx::ForceSeeingMP( 1, 2400, energy, sight, shared ) &&
+		   jkx::ForceSeeingMP( 1, 2401, energy, sight, shared ) && !sight;
 }
 
 static_assert( ForceExpenseMP( ) );

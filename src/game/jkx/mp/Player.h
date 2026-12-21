@@ -17,6 +17,9 @@
 #include "ForcePowers.h"
 #include "ForceEligibility.h"
 #include "DrainNetwork.h"
+#include "Enhancement.h"
+#include "EnhancementNetwork.h"
+#include "ForceDefense.h"
 #include "Holdable.h"
 #include "WeaponHand.h"
 #include "Use.h"
@@ -85,6 +88,7 @@ struct predictionState_t {
 	int	  gripTarget	  = 0;
 	unsigned int	 trickTargets	 = 0;
 	int				 trickCancelTime = 0;
+	jkx::enhancementMP_t enhancement;
 	int				 seeingUntil	 = 0;
 	int	  trickUntil	  = 0;
 	int				 impulseSequence = 0;
@@ -118,6 +122,10 @@ public:
 	void BreakSpawnProtection( );
 	void SaberAttackEvent( jkx::saberMoveName_t previous, jkx::saberMoveName_t current );
 	void RecordArmDamageJK3( jkx::hitLoc_t region, int damage );
+	bool WriteInitialEnhancementMP( idBitMsg &msg ) const;
+	int RageDamageMP( int damage, const idDict &def ) const;
+	int DefendDamageMP( int damage, idEntity *attacker, idEntity *inflictor, const idDict &def );
+	int RageFireTimeMP( int delay ) const;
 	bool WriteInitialDrainMP( idBitMsg &msg ) const;
 	bool WriteInitialEquipmentMP( idBitMsg &msg ) const;
 	bool WriteInitialArmJK3( idBitMsg &msg ) const;
@@ -183,6 +191,9 @@ public:
 	}
 
 	bool WeaponHandActive( ) const;
+	bool JediDodgeEvasionMP( const idVec3 &point );
+	const char *DodgePoseMP( ) const;
+	bool DodgingMP( ) const;
 	bool PauseWeaponHand( jkx::weaponSwitch_t &change );
 
 	bool WriteInitialIdlePoseJK3( idBitMsg &msg );
@@ -659,7 +670,8 @@ private:
 		EVENT_AMMO_TIMER,
 		EVENT_INITIAL_LIMB_JK2,
 		EVENT_EQUIPMENT,
-		EVENT_DRAIN
+		EVENT_DRAIN,
+		EVENT_ENHANCEMENT
 	};
 
 	jkx::damageFeedbackMP_t damageFeedback;
@@ -785,13 +797,24 @@ private:
 	void RunHeldPowers( const usercmd_t &cmd );
 	void ChargeJumpMP( const usercmd_t &cmd, bool selected );
 	void ForceGrip( bool held, int rank );
+	jkx::enhancementNetworkMP_t enhancementNetwork;
+	bool ToggleEnhancementMP( int power );
+	void UpdateEnhancementMP( );
+	void ClearEnhancementMP( );
+	int	 enhancementLoop = 0;
+	bool seeingLoop		 = false;
+	void PresentEnhancementMP( );
+	void SendEnhancementMP( );
+	void ReceiveEnhancementMP( const idBitMsg &msg, int time );
+	void RestoreEnhancementMP( int snapshotTime );
+	int AbsorbConversionMP( jkxMultiplayerPlayer &target, int rank, int spent );
 	jkx::drainNetworkMP_t drainNetwork;
 	void SendDrainMP( );
 	void ReceiveDrainMP( const idBitMsg &msg, int time );
 	void RestoreDrainMP( int snapshotTime );
 	void PresentDrainMP( );
 	int drainFrame	   = -1;
-	int drainSoundTime = 0;
+	int forcePowerSoundDebounce = 0;
 	void ForceDrain( bool held, bool busy, int rank );
 	bool ForceShootDrain( int rank );
 	void ForceDrainDamage( jkxMultiplayerPlayer &target, int rank );

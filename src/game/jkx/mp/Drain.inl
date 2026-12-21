@@ -62,16 +62,15 @@ void jkxMultiplayerPlayer::ForceDrainDamage( jkxMultiplayerPlayer &target, int r
 		 !ForcePowerUsableOn( target, jkx::forceLoadout_t::Drain ) ) {
 		return;
 	}
-	// A learned Absorb rank alone cannot reduce Drain. WP_AbsorbConversion
-	// returns -1 until the defender has actually activated that power.
-	const int amount				= jkx::DrainAmountMP( rank, -1 );
+	const int residual				= AbsorbConversionMP( target, rank, academy ? 1 : 0 );
+	const int amount				= jkx::DrainAmountMP( rank, residual );
 	target.predicted.forcePower		= Max( 0, target.predicted.forcePower - amount );
 	health							= jkx::DrainHealMP( health, inventory.maxHealth, amount );
 	target.predicted.forceRegenTime = now + 800;
-	if ( jkx::DrainSoundMP( academy, now, target.drainSoundTime ) ) {
+	if ( jkx::DrainSoundMP( academy, now, target.forcePowerSoundDebounce ) ) {
 		target.StartSound( "snd_drained", SND_CHANNEL_ANY, 0, true, NULL );
 		if ( academy ) {
-			target.drainSoundTime = now + 400;
+			target.forcePowerSoundDebounce = now + 400;
 		}
 	}
 	if ( d_predictionLog.GetBool( ) ) {

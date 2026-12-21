@@ -13502,6 +13502,20 @@ if ( !liquidTracer && !line ) {
 				if ( !scoped && variant == jkx::gameVariant_t::JK3MP && ent->IsType( jkxMaglock::Type ) ) {
 					goto hitScanDone;
 				}
+				// Both arena rifles test evasion before a saber block. A
+				// dodge consumes one trace, with no beam or hit on that leg.
+				if ( ent->IsType( jkxMultiplayerPlayer::Type ) &&
+					 static_cast<jkxMultiplayerPlayer *>( ent )->JediDodgeEvasionMP( tr.endpos ) ) {
+					if ( ++traces >= traceLimit ) {
+						goto hitScanDone;
+					}
+					start = traceEnd;
+					if ( scoped ) {
+						end = start + traceRange;
+					}
+					additionalIgnore = ent;
+					continue;
+				}
 				if ( ent->IsType( jkxMultiplayerPlayer::Type ) &&
 					 static_cast<jkxMultiplayerPlayer *>( ent )->BlockDisruptor( tr.endpos ) ) {
 					if ( drawShotEffects ) {

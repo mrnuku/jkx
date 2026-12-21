@@ -144,7 +144,7 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 	if ( gait.frame != gameLocal.framenum || gait.life != predicted.life ) {
 		return false;
 	}
-	if ( rank >= 2 && cmd.forwardmove > 0 && gait.forwardAir ) {
+	if ( rank >= 2 && cmd.forwardmove > 0 && gait.forwardAir && predicted.enhancement.rageRecovery < gameLocal.time ) {
 		// MP has no ground-time field. Use the same walkable floor probe
 		// as PM_WalkableGroundDistance, not the campaign's grace timer.
 		trace_t floor;

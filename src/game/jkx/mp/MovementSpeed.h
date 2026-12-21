@@ -56,7 +56,8 @@ struct speedMP_t {
 		}
 	}
 
-	constexpr void Force( bool backwardRun, bool grip, float speedSmash, bool scoped, bool gripped ) {
+	constexpr void Force( bool backwardRun, bool grip, float speedSmash, bool scoped, bool gripped, bool rage = false,
+						  bool recovering = false ) {
 		if ( academy && backwardRun ) {
 			Scale( 0.75f );
 		}
@@ -66,11 +67,19 @@ struct speedMP_t {
 		if ( speedSmash > 1.0f ) {
 			Scale( academy ? 1.7f : speedSmash );
 		}
+		// Outcast compounds Speed and Rage. Academy uses an else-if.
+		if ( !academy || speedSmash <= 1.0f ) {
+			if ( rage ) {
+				Scale( 1.3f );
+			} else if ( recovering ) {
+				Scale( 0.75f );
+			}
+		}
 		if ( academy && scoped ) {
 			Scale( 0.5f );
 		}
 		if ( gripped ) {
-			Scale( speedSmash > 1.0f ? 0.8f : 0.2f );
+			Scale( rage ? 0.9f : speedSmash > 1.0f ? 0.8f : 0.2f );
 		}
 	}
 

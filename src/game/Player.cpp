@@ -13324,11 +13324,13 @@ void idPlayer::PerformImpulse( int impulse, bool consoleRequest ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->ForceTeamPower( impulse == jkx::teamHealImpulse );
 		return;
 	}
-	const bool academyAction = ( impulse == jkx::seeingImpulse || impulse == jkx::useEWebImpulse ||
-								 jkx::AcademyEquipmentImpulse( impulse ) ) &&
+	const bool enhancement	 = impulse == jkx::seeingImpulse || impulse == jkx::rageImpulse ||
+							   impulse == jkx::protectImpulse || impulse == jkx::absorbImpulse;
+	const bool academyAction = ( impulse == jkx::useEWebImpulse || jkx::AcademyEquipmentImpulse( impulse ) ) &&
 							   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) &&
-		 ( academyAction || ( impulse >= jkx::useShieldImpulse && impulse <= jkx::useSeekerImpulse ) ) ) {
+		 ( enhancement || academyAction ||
+		   ( impulse >= jkx::useShieldImpulse && impulse <= jkx::useSeekerImpulse ) ) ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->PredictImpulse( impulse );
 		return;
 	}
@@ -16582,6 +16584,9 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 
 	pDmgScale = damageDef->GetFloat( "playerScale", "1" );
 	damage = ceil(pDmgScale*(float)damage);
+	if ( networkActor ) {
+		damage = static_cast<const jkxMultiplayerPlayer *>( this )->RageDamageMP( damage, *damageDef );
+	}
 	// Raven computes push before invulnerability and shield absorption.
 	if ( impulseDamage ) {
 		*impulseDamage = damage;
@@ -16993,6 +16998,8 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 
 	// move the world direction vector to local coordinates
 	if ( mpImpulse ) {
+		damage =
+			static_cast<jkxMultiplayerPlayer *>( this )->DefendDamageMP( damage, attacker, inflictor, damageDef->dict );
 		static_cast<jkxMultiplayerPlayer *>( this )->RecordPainMP( damage, armorSave, damageDefName );
 	}
 	ClientDamageEffects( damageDef->dict, dir, damage, damageDefName );

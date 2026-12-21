@@ -43,7 +43,7 @@ constexpr int ForceHealCost( bool academy, int rank ) {
 // Raven reduced Academy's top-rank award from 50 to 25 for balance.
 // Both simulations pay the full rank cost even for a single missing point.
 // Only the server applies the returned health gain.
-inline int ForceHeal( bool academy, int rank, int health, int maximum, int &energy ) {
+constexpr int ForceHeal( bool academy, int rank, int health, int maximum, int &energy ) {
 	if ( rank < 1 || rank > 3 || health <= 0 || health >= maximum ) {
 		return 0;
 	}

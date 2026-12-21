@@ -1915,10 +1915,9 @@ static_assert( TestDeathPoses( ) );
 constexpr bool TestAcademySeeing( ) {
 	int energy = 20;
 	int until  = 0;
-	return !jkx::ForceSeeingJK3MP( 0, 100, energy, until ) && jkx::ForceSeeingJK3MP( 2, 100, energy, until ) &&
-		   energy == 0 && until == 20100 && !jkx::ForceSeeingJK3MP( 2, 1600, energy, until ) && until == 20100 &&
-		   jkx::ForceSeeingJK3MP( 2, 1601, energy, until ) && until == 0 &&
-		   !jkx::ForceSeeingJK3MP( 2, 1602, energy, until );
+	return !jkx::ForceSeeingMP( 0, 100, energy, until ) && jkx::ForceSeeingMP( 2, 100, energy, until ) && energy == 0 &&
+		   until == 20100 && !jkx::ForceSeeingMP( 2, 1600, energy, until ) && until == 20100 &&
+		   jkx::ForceSeeingMP( 2, 1601, energy, until ) && until == 0 && !jkx::ForceSeeingMP( 2, 1602, energy, until );
 }
 
 static_assert( TestAcademySeeing( ) );
@@ -3849,6 +3848,11 @@ static_assert( jkx::EWebExitRadius( 41, 32, 24 ) == 49 );
 #include "../../../src/game/jkx/sp/NPCCharge.h"
 #include "F5SPTest.inl"
 #include "F5MPTest.inl"
+#include "F6NetworkTest.inl"
+#include "F6MPTest.inl"
+#include "F6DefenseTest.inl"
+#include "F6DodgeTest.inl"
+#include "F6SPTest.inl"
 #include "F5NetworkTest.inl"
 
 int main( ) {

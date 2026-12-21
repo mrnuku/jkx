@@ -318,6 +318,10 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 			}
 		}
 	}
+	if ( gameLocal.isMultiplayer && wielder.IsType( jkxMultiplayerPlayer::Type ) ) {
+		result.fireTime = static_cast<const jkxMultiplayerPlayer &>( wielder ).RageFireTimeMP( result.fireTime );
+		return result;
+	}
 	result.fireTime = jkx::RageFireTime( result.fireTime, jkx::ActiveRank( wielder, jkx::campaignPower_t::Rage ),
 										 jkx::RageRecoveryActive( wielder ) );
 	return result;

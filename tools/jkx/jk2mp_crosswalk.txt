@@ -92,24 +92,24 @@ ForcePowerUsableOn P m.ForceShootLightning Target filtering per action. Team and
 WP_ForcePowerAvailable P m.ApplyForceImpulse Individual energy checks. No full mode-dependent policy.
 WP_ForcePowerInUse P speed.SpeedActive Individual deadlines and active fields replace part of the retail mask.
 WP_ForcePowerUsable P m.ApplyForceImpulse Busy and resource gates exist. Ysalamiri and full gametype restrictions outstanding.
-WP_AbsorbConversion M - Absorb cannot turn hostile power into energy.
+WP_AbsorbConversion D defense.AbsorbConversionMP Residual rank and capped reserve refund from spent thirds. Outcast uses the attacker emitter.
 WP_ForcePowerRegenerate P m.BeginMove Energy recovers with action gates. Check mode and artifact modifiers.
 WP_ForcePowerStart P m.ApplyForceImpulse Distributed starts and cooldowns for supported actions only.
 ForceHeal D force.ForceHeal Living, injured player spends 25 for 10, 25 or 50 capped healing. Server owns health. Global usability counted separately.
 WP_AddToClientBitflags U - Compare broadcast recipient packing for team effects.
 ForceTeamHeal M - No team healing action.
 ForceTeamForceReplenish M - No team energy transfer.
-ForceGrip P m.ForceGrip Authoritative acquisition and sustained victim state. Absorb and team interactions missing.
+ForceGrip P m.ForceGrip Authoritative acquisition and sustained victim state with absorption. Team interactions require live checks.
 ForceSpeed P speed.ForceSpeed Rank timers and strict 1500 ms cancellation gate implemented. Check loop feedback and smash state.
-ForceSeeing M - No MP Seeing activation or counter to Mind Trick.
-ForceProtect M - No Protect activation or incoming damage reduction.
-ForceAbsorb M - No Absorb activation.
-ForceRage M - No Rage boost or recovery phase.
+ForceSeeing D enhance.ToggleEnhancementMP Activate and cancel with the shared lock. Counter concealment on the server.
+ForceProtect D enhance.ToggleEnhancementMP Rank cost and mutual exclusion. Reserve drain and damage reduction have separate clocks.
+ForceAbsorb D enhance.ToggleEnhancementMP Start protection and consume reserve every 300 ms.
+ForceRage D enhance.ToggleEnhancementMP Require ten health. Drain health, then apply movement and weapon recovery.
 ForceLightning P f.RunLightning Held input, drain and release implemented. Missing counters affect eligibility.
-ForceLightningDamage P m.ForceLightningDamage Authoritative hit and replicated shock. Absorb and unnumbered Outcast hit sound unresolved.
+ForceLightningDamage P m.ForceLightningDamage Authoritative hit, Absorb and replicated shock. Missing unnumbered Outcast hit sample.
 ForceShootLightning P m.ForceShootLightning Directed trace and fan-out implemented. Team rules open.
 ForceDrain P drain.ForceDrain Command activation and hold, with live replay pending.
-ForceDrainDamage P drain.ForceDrainDamage Server transfer and healing. Absorb reduction awaits F6.
+ForceDrainDamage D drain.ForceDrainDamage Reduce transfer by residual rank before healing. Outcast reports zero spend to Absorb.
 ForceShootDrain P drain.ForceShootDrain Narrow client hit and wide PVS cone payment. Nonplayer recipients remain open.
 ForceJumpCharge P jump.ChargeJumpMP Explicit selection alone charges. Bots convert the timer to held up input. Verify replay at release.
 WP_GetVelocityForForceJump P launch.ChargedLaunchMP Tap boost and fall clamp before the lateral push. Verify the resulting clip.
@@ -123,15 +123,15 @@ WP_ForcePowerStop P m.StopGrip Grip cleanup and separate timed expiries. Full po
 DoGripAction P m.DoGripAction Transport, squeeze and release implemented. Other power interactions incomplete.
 G_IsMindTricked P m.UpdateMindTrickVisibility Viewer bit test in supported slot range.
 RemoveTrickedEnt P m.UpdateMindTrickEnts Clears bit for supported slots. See mask width above.
-WP_UpdateMindtrickEnts P m.UpdateMindTrickEnts Visibility and release tracked. Seeing cancellation absent.
-WP_ForcePowerRun P m.RunHeldPowers Sustained Grip, Lightning and Drain. Passive counters await F6.
+WP_UpdateMindtrickEnts P m.UpdateMindTrickEnts Track viewer release and Sight. Remaining visibility exceptions require F7.
+WP_ForcePowerRun P m.RunHeldPowers Sustained Grip, Lightning and Drain. UpdateEnhancementMP owns passive protection ticks separately.
 WP_DoSpecificPower P m.ApplyForceImpulse Existing actions dispatch by impulse. Full selected-power menu unavailable.
 FindGenericEnemyIndex P drone.FindGenericEnemyIndex Forward visibility and target retention. Needs remote checks.
 SeekerDroneUpdate P drone.Think Dedicated server orbit and 400 to 700 ms refire. Live damage and remote presentation remain pending.
 HolocronUpdate M - No Holocron mode grants.
 JediMasterUpdate M - No Jedi Master mode power rules.
 WP_ForcePowersUpdate P m.BeginMove Per-command simulation plus held powers and end-of-move recovery. Mode updates incomplete.
-Jedi_DodgeEvasion U - Establish which MP hits invoke dodge before assessing parity.
+Jedi_DodgeEvasion D dodge.JediDodgeEvasionMP Disruptor traces check grounded Sight or Speed evasion before a block. Concussion supplies no hit location.
 [game/w_saber.c]
 RandFloat U - Check draw range and call sites before assigning a native replacement.
 SaberUpdateSelf U - Compare entity ownership and lifecycle with held collision proxies.
