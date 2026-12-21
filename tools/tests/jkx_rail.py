@@ -4,6 +4,7 @@ from contextlib import ExitStack
 from pathlib import Path
 import re
 import sys
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
@@ -23,7 +24,7 @@ void release() {
 
 
 def run(q4):
-    label = "rail_tracks"
+    label = f"rail_tracks_{time.time_ns()}"
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
     cfg.parent.mkdir(parents=True, exist_ok=True)
     script = cfg.with_suffix(".script")
@@ -34,7 +35,7 @@ def run(q4):
     cues = " ".join(f"snd_woosh{i} jk3/steps/stone_run" for i in (7, 8, 9, 24, 25))
     commands = [
         "developer 1", "r_weatherScale 1", "timescale 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
-        "com_showFPS 1", "com_showLightCount 1", "devmap jk2/pit", "waitMsec 1200", "god", "notarget",
+        "com_showFPS 1", "com_showLightCount 1", f"devmap jk2/{label}", "waitMsec 1200", "god", "notarget",
         "remove tavion", "wait 6", "setviewpos 820 -1220 80 0",
         f"{mover} name bridge source_target main source_spawnflags 1",
         f"{mover} name traffic source_target west",
@@ -58,9 +59,17 @@ def run(q4):
                b'"weather_902" "fx_snow 0 32 0 0 0 0"\n"mtr_snow" "_white"\n'
                b'"weather_903" "fx_cloudlayer 0 0 0 0 0 0"\n"mtr_haze" "_white"\n'
                b'"weather_904" "fx_cloudlayer 3 0 0 0 0 0"\n"mtr_haze2" "_white"')
-    overlay = PROFILE / relative
+    # The package precedes the writable profile in the search path.
+    # A same-name overlay silently runs the unmodified map instead.
+    overlay = PROFILE / relative.with_name(label + ".map")
     overlay.parent.mkdir(parents=True, exist_ok=True)
     with ExitStack() as cleanup:
+        navigation = [path.suffix for path in (RUNTIME / relative).parent.glob("pit.aas*")]
+        for suffix in (".proc", ".cm", *navigation, ".lightgrid", ".lightgridpack"):
+            sidecar = overlay.with_suffix(suffix)
+            with sidecar.open("xb") as output:
+                cleanup.callback(sidecar.unlink)
+                output.write((RUNTIME / relative).with_suffix(suffix).read_bytes())
         with overlay.open("xb") as output:
             cleanup.callback(overlay.unlink)
             output.write(original.replace(world, world + weather))
@@ -77,8 +86,10 @@ def run(q4):
     locks = re.findall(r"JKX_RAIL_LOCK track=main_track locked=(\d) time=(\d+)", log)
     if [lock for lock, _ in locks] != ["1", "0"]:
         raise AssertionError(locks)
+    # g_rail divides 512 by the float rate 0.256f, truncates to
+    # 1999 ms, then adds one grid row (125 ms).
     passes = re.findall(r"JKX_RAIL_PASS track=(\w+) mover=(\w+) row=\d+ col=(\d+) width=1 length=1 "
-                        r"duration=2125 time=(\d+)", log)
+                        r"duration=2124 time=(\d+)", log)
     if [row[:3] for row in passes] != [("side_track", "traffic", "0"), ("main_track", "bridge", "2")]:
         raise AssertionError(passes)
     if not int(locks[0][1]) <= int(passes[0][3]) < int(locks[1][1]) <= int(passes[1][3]):
