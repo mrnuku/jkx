@@ -731,68 +731,54 @@ int jkxWeaponFire::DirectedWeaponSP( idPlayer &player, int originalSlot, int req
 	return name ? player.CanSelectWeapon( name ) : -1;
 }
 
-static bool SelectReplacement( idPlayer &player, int index ) {
-	const char *name = jkx::GiveWeaponName( index );
-	const int	slot = player.CanSelectWeapon( name );
-	if ( slot < 0 ) {
-		return false;
+static int SelectReplacement( idPlayer &player, jkx::weapon_t candidate ) {
+	if ( !gameLocal.isMultiplayer ) {
+		const bool academy = player.GetGameTitle( ) == jkx::GAME_JK3;
+		return WeaponSelectableSP( player, academy ? jkx::WeaponNumberJK3( candidate ) : int( candidate ), academy );
 	}
-	if ( gameLocal.isMultiplayer ) {
-		if ( !player.IsType( jkxMultiplayerPlayer::Type ) ||
-			 !static_cast<jkxMultiplayerPlayer &>( player ).CanSelectArenaWeapon( slot ) ) {
-			return false;
-		}
-		player.SelectWeapon( slot, false );
-		return true;
+	const int slot = player.CanSelectWeapon( jkx::GiveWeaponName( int( candidate ) ) );
+	if ( slot < 0 || !player.IsType( jkxMultiplayerPlayer::Type ) ||
+		 !static_cast<jkxMultiplayerPlayer &>( player ).CanSelectArenaWeapon( slot ) ) {
+		return -1;
 	}
-	const arsenalPickupPolicy_t *reserve = ArsenalPickupPolicy( slot );
-	if ( !player.inventory.HasAmmo( name ) ) {
-		return false;
-	}
-	if ( reserve && !idStr::Icmp( name, reserve->weapon ) && reserve->ammoKey[ 0 ] ) {
-		const jkx::weapon_t weapon = static_cast<jkx::weapon_t>( index );
-		const int			cost   = Min( jkxWeaponFire::Profile( player, weapon, false ).energyPerShot,
-										  jkxWeaponFire::Profile( player, weapon, true ).energyPerShot );
-		if ( player.spawnArgs.GetInt( reserve->ammoKey ) < cost ) {
-			return false;
-		}
-	}
-	player.SelectWeapon( slot, false );
-	return true;
+	return slot;
 }
 
 void jkxWeaponFire::OutOfAmmoChange( idPlayer &player, jkx::weapon_t empty ) {
+	const bool academy = player.GetGameTitle( ) == jkx::GAME_JK3;
+	const bool safe	   = cg_autoswitch.GetInteger( ) == 1;
 	if ( gameLocal.isMultiplayer ) {
-		const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 		for ( int ordinal = academy ? 16 : 13; ordinal > 0; --ordinal ) {
 			const jkx::weapon_t candidate = jkx::AutoSwitchWeaponMP( academy, ordinal );
-			if ( !jkx::AutoSwitchCandidate( candidate, empty, cg_autoswitch.GetInteger( ) == 1 ) ) {
+			if ( !jkx::AutoSwitchCandidate( candidate, empty, safe ) ) {
 				continue;
 			}
-			if ( SelectReplacement( player, int( candidate ) ) ) {
+			const int slot = SelectReplacement( player, candidate );
+			if ( slot >= 0 ) {
+				player.SelectWeapon( slot, false );
 				break;
 			}
 		}
 		player.StopSound( SND_CHANNEL_WEAPON, false );
 		return;
 	}
-	// Both SP games search retail numbers 9..1. Number 2 means the new pistol in Academy.
-	const bool academy =
-		jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP;
-	for ( int number = 9; number >= 1; --number ) {
-		const jkx::weapon_t candidate = jkx::WeaponFromRetail( number, academy );
-		if ( candidate != empty && SelectReplacement( player, int( candidate ) ) ) {
-			return;
+	const int original = WeaponNumberSP( player, player.GetIdealWeapon( ), academy );
+	const int packs	   = player.spawnArgs.GetInt( "ammo_detpack" );
+	int		  slot	   = -1;
+	for ( int attempt = 0;; ++attempt ) {
+		const int number = jkx::ReplacementNumberSP( attempt, academy, safe );
+		if ( !number ) {
+			break;
+		}
+		if ( !jkx::ReplacementAllowedSP( number, original, packs ) ) {
+			continue;
+		}
+		slot = SelectReplacement( player, jkx::WeaponFromRetail( number, academy ) );
+		if ( slot >= 0 ) {
+			break;
 		}
 	}
-	if ( cg_autoswitch.GetInteger( ) != 1 ) {
-		for ( int index = int( jkx::weapon_t::WP_THERMAL ); index <= int( jkx::weapon_t::WP_DET_PACK ); ++index ) {
-			if ( SelectReplacement( player, index ) ) {
-				return;
-			}
-		}
-	}
-	SelectReplacement( player, int( jkx::weapon_t::WP_STUN_BATON ) );
+	player.SelectReplacementSP( slot );
 }
 
 // Project through collision-only brushes onto the surface that is actually drawn.

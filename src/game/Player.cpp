@@ -8897,6 +8897,28 @@ void idPlayer::CycleWeapon( bool next ) {
 	UpdateHudWeapon( );
 }
 
+void idPlayer::SelectReplacementSP( int slot ) {
+	if ( gameLocal.isMultiplayer || !weaponEnabled || spectating || gameLocal.inCinematic || health <= 0 ||
+		 spawnArgs.GetBool( "lock_player_weapons" ) || !SelectionReadySP( weaponSwitchTime, -1 ) ) {
+		return;
+	}
+	// CG_OutOfAmmoChange toggles the AT-ST guns before searching the
+	// inventory. An empty inventory must never turn into a rider cycle.
+	const rvVehicle *ride = GetVehicleController( ).GetVehicle( );
+	if ( ride && ride->IsType( jkxMount::Type ) && ride->spawnArgs.GetBool( "legacy_walker" ) ) {
+		MountedWeaponSelectionSP( *this, weaponSwitchTime, idealWeapon, -1, false );
+		return;
+	}
+	if ( slot < 0 || slot >= MAX_WEAPONS || !( inventory.weapons & ( 1 << slot ) ) ||
+		 !SelectionReadySP( weaponSwitchTime, idealWeapon ) ||
+		 MountedWeaponSelectionSP( *this, weaponSwitchTime, idealWeapon, slot, false ) ) {
+		return;
+	}
+	idealWeapon		 = slot;
+	weaponSwitchTime = SetWeaponSelectTime( *this );
+	UpdateHudWeapon( );
+}
+
 void idPlayer::SelectCampaignWeapon( int slot ) {
 	if ( slot < 0 || !weaponEnabled || spectating || gameLocal.inCinematic || health <= 0 ||
 		 spawnArgs.GetBool( "lock_player_weapons" ) || !SelectionReadySP( weaponSwitchTime, -1 ) ) {

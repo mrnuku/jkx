@@ -1012,6 +1012,7 @@ public:
 
 	void					Reload						( void );
 	void SelectRetailWeapon( int number, bool clean );
+	void SelectReplacementSP( int slot );
 	void					NextWeapon					( void );
 	void					NextBestWeapon				( void );
 	void					PrevWeapon					( void );
