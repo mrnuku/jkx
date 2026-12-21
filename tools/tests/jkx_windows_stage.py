@@ -32,6 +32,24 @@ class StageTest(unittest.TestCase):
             copy_matches(build, dest, ROOT_RUNTIME_PATTERNS, excluded)
             self.assertEqual({p.name for p in dest.iterdir()}, {"jkx.exe", "jkx-ded.exe", "jkx.ico"})
 
+    def test_stage_matching_engine_content(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as work:
+            root = Path(work)
+            dest = root / "stage"
+            inputs = [root / name for name in ("client", "ded", "icon")]
+            runtime = (root / "pak0.pk4", root / "pak3.pk4", root / "renderer-vk_x64.dll")
+            for path in inputs + list(runtime):
+                path.write_bytes(path.name.encode())
+            stage(dest, *inputs, runtime)
+            for path in runtime:
+                out = dest / "baseoq4" if path.suffix == ".pk4" else dest
+                self.assertEqual((out / path.name).read_bytes(), path.read_bytes())
+            inputs[0].write_bytes(b"new")
+            runtime[1].unlink()
+            with self.assertRaises(FileNotFoundError):
+                stage(dest, *inputs, runtime)
+            self.assertEqual((dest / "jkx.exe").read_bytes(), b"client")
+
     def test_publish_and_refresh(self):
         scratch = ROOT / ".tmp"
         scratch.mkdir(exist_ok=True)
