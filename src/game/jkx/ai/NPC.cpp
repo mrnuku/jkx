@@ -4903,6 +4903,15 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 			return false;
 		}
 		spawnArgs.SetInt( "battery_charge", charge + gain );
+	} else if ( item.spawnArgs.FindKey( "inv_ammo_emplaced" ) ) {
+		const int maximum = jkxWeaponFire::AmmoMaximumSP( *this, "ammo_emplaced", 999 );
+		const int count	  = jkx::PickupQuantitySP( true, false, item.spawnArgs.GetInt( "inv_ammo_emplaced" ),
+												   item.spawnArgs.GetInt( "count" ) );
+		const int after	  = jkx::AmmoAfterPickupSP( spawnArgs.GetInt( "ammo_emplaced" ), maximum, count, false );
+		if ( after < 0 ) {
+			return false;
+		}
+		spawnArgs.SetInt( "ammo_emplaced", after );
 	} else if ( item.spawnArgs.FindKey( "inv_ammo_force" ) ) {
 		const char *kind	= spawnArgs.GetString( "npc_class" );
 		const bool	jetpack = academy && ( !idStr::Icmp( kind, "bobafett" ) || !idStr::Icmp( kind, "rockettrooper" ) );

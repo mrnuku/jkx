@@ -4565,6 +4565,7 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "ammo_thermal", spawnArgs.GetInt( "ammo_thermal" ) );
 		playerInfo.SetInt( "ammo_tripmine", spawnArgs.GetInt( "ammo_tripmine" ) );
 		playerInfo.SetInt( "ammo_detpack", spawnArgs.GetInt( "ammo_detpack" ) );
+		playerInfo.SetInt( "ammo_emplaced", spawnArgs.GetInt( "ammo_emplaced" ) );
 		playerInfo.SetInt( "battery_charge", spawnArgs.GetInt( "battery_charge", "2500" ) );
 		// SV_Player_EndOfLevelSave carries inventory counts. These deployables
 		// live outside Q4's inv_* dictionaries. Deployed actors stay in the old map.
@@ -6938,6 +6939,9 @@ static bool GiveLooseAmmoSP( idPlayer &player, const char *key, int requested, b
 		}
 		native	 = &player.inventory.ammo[ index ];
 		fallback = !idStr::Icmp( key, "ammo_blaster" ) ? 300 : ROCKET_AMMO_MAX;
+	} else if ( !idStr::Icmp( key, "ammo_emplaced" ) ) {
+		// AMMO_EMPLACED belongs to the driver, without granting a weapon slot.
+		fallback = 999;
 	} else {
 		const arsenalPickupPolicy_t *policy = ReservePolicySP( key );
 		if ( !policy ) {

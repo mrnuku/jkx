@@ -33,6 +33,8 @@ inline const campaignSupply_t *CampaignSupply( const char *name ) {
 		{ "item_shield_sm_instant", "models/items/psd_sm.md3", "inv_armor", "#str_981112", 25, 8, 0 },
 		{ "item_shield_lrg_instant", "models/items/psd.md3", "inv_armor", "#str_981112", 50, 8, -4 },
 		{ "ammo_force", "models/items/forcegem.md3", "inv_ammo_force", "", 100, 8, 0 },
+		// Both shipped noweap.md3 files contain tags only, no surfaces.
+		{ "ammo_emplaced", "", "inv_ammo_emplaced", "", 100, 8, 0 },
 		{ "ammo_blaster", "models/items/energy_cell.md3", "inv_ammo_blaster", "#str_981150", 25, 8, 0 },
 		{ "ammo_powercell", "models/items/power_cell.md3", "inv_ammo_powercell", "#str_989881", 100, 8, 0 },
 		{ "ammo_metallic_bolts", "models/items/metallic_bolts.md3", "inv_ammo_metal_bolts", "#str_989882", 100, 8, 0 },

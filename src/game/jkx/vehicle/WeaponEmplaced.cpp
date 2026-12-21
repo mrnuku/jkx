@@ -63,6 +63,10 @@ void jkxWeaponEmplaced::RunPostPhysics( ) {
 	}
 	idActor	  *driver = position->GetDriver( );
 	const bool npc	  = driver && !driver->IsType( idPlayer::Type );
+	// A target_give can modify the driver's shared reserve while mounted.
+	if ( driver && !gameLocal.isMultiplayer && driver->spawnArgs.FindKey( "ammo_emplaced" ) ) {
+		currentAmmo = driver->spawnArgs.GetInt( "ammo_emplaced" );
+	}
 	if ( npc ) {
 		currentAmmo = jkx::EmplacedReserve( parent->GetGameTitle( ) == jkx::GAME_JK3, currentAmmo );
 	}

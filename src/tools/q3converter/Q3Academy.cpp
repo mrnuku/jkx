@@ -3088,6 +3088,10 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academ
 		if ( weapon && alternate ) {
 			output += va( "\t\"source_altmissilecallback\" \"%s\"\n", alternate->function );
 		}
+		if ( academy && weapon && !name.Icmp( "wp_concussion" ) &&
+			 !idStr::Icmp( fields.GetString( "missilesound" ), "sound/weapons/concussion/missleloop.wav" ) ) {
+			output += "\t\"snd_missile\" \"jk3/concussion_flight\"\n";
+		}
 		if ( weapon ) {
 			authoredPool = fields.FindKey( "ammotype" ) != NULL;
 			if ( !authoredPool ) {
@@ -3155,8 +3159,19 @@ bool BuildArsenalData( assetSet_t &assets, bool academy, idStr &output ) {
 
 bool ExportArsenalBatch( assetSet_t &assets, bool academy ) {
 	idStr output;
-	return BuildArsenalData( assets, academy, output ) &&
-		   WriteText( academy ? "def/jk3_arsenal_data.def" : "def/jk2_arsenal_data.def", output );
+	if ( !BuildArsenalData( assets, academy, output ) ) {
+		return false;
+	}
+	if ( academy && output.Find( "\"jk3/concussion_flight\"" ) >= 0 ) {
+		idFile_Memory audio;
+		if ( !BuildCampaignSound( assets, "sound/weapons/concussion/missleloop.wav", audio ) ||
+			 !WriteAsset( "sound/jk3/concussion_flight.wav", audio.GetDataPtr( ), audio.Length( ) ) ||
+			 !WriteText( "sound/jk3_concussion_flight.sndshd",
+						 "jk3/concussion_flight\n{\nlooping\nsound/jk3/concussion_flight.wav\n}\n" ) ) {
+			return false;
+		}
+	}
+	return WriteText( academy ? "def/jk3_arsenal_data.def" : "def/jk2_arsenal_data.def", output );
 }
 
 #include "MovementMedia.inl"

@@ -908,7 +908,8 @@ static void TestEntities( ) {
 									 "ammo_blaster",		   "ammo_powercell",
 									 "ammo_metallic_bolts",	   "ammo_rockets",
 									 "ammo_thermal",		   "ammo_tripmine",
-									 "ammo_detpack",		   "ammo_force" };
+									 "ammo_detpack",		   "ammo_force",
+									 "ammo_emplaced" };
 	const char *const grants[]	 = { "\"inv_armor\" \"25\"",
 									 "\"inv_armor\" \"50\"",
 									 "\"inv_ammo_blaster\" \"25\"",
@@ -918,7 +919,8 @@ static void TestEntities( ) {
 									 "\"inv_ammo_thermal\" \"4\"",
 									 "\"inv_ammo_tripmine\" \"3\"",
 									 "\"inv_ammo_detpack\" \"3\"",
-									 "\"inv_ammo_force\" \"100\"" };
+									 "\"inv_ammo_force\" \"100\"",
+									 "\"inv_ammo_emplaced\" \"100\"" };
 	reward.modelFlags			 = 0;
 	reward.targetName[ 0 ]		 = 0;
 	idStr::Copynz( reward.actorUseFunction, "icarus_pickup_7", sizeof( reward.actorUseFunction ) );
@@ -927,6 +929,9 @@ static void TestEntities( ) {
 			grant.academyScene = title != 0;
 			grant.jk2Campaign  = !grant.academyScene;
 			idStr::Copynz( reward.sourceModelClass, supplies[ i ], sizeof( reward.sourceModelClass ) );
+			if ( !strcmp( supplies[ i ], "ammo_emplaced" ) ) {
+				reward.placedModel[ 0 ] = 0;
+			}
 			testFile_t emitted;
 			Check( WriteCollisionMap( mixedBsp, 0, emitted, grant, report ), "campaign supply export failed" );
 			emitted.bytes.Append( 0 );
@@ -936,6 +941,11 @@ static void TestEntities( ) {
 			Check( record && strstr( record, grants[ i ] ) && strstr( record, "\"function\" \"icarus_pickup_7\"" ) &&
 					   !strstr( record, "\"start_off\"" ) && strstr( record, "\"origin\" \"0 0 8\"" ),
 				   supplies[ i ] );
+			if ( !strcmp( supplies[ i ], "ammo_emplaced" ) ) {
+				Check( record && strstr( record, "\"model\" \"\"" ) && strstr( record, "\"mins\" \"-8 -8 0\"" ) &&
+						   strstr( record, "\"maxs\" \"8 8 16\"" ),
+					   "tag-only emplaced pickup lost its trigger hull" );
+			}
 			if ( !i ) {
 				Check( record && strstr( record, title ? "\"mins\" \"-8 -8 0\"" : "\"mins\" \"-8 -8 -4\"" ),
 					   "small shield bounds must follow the source title" );

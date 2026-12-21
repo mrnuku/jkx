@@ -442,6 +442,27 @@ void jkxBoltProjectile::BindMissileTrail( jkx::weapon_t weapon, bool alternate )
 	}
 	const jkx::gameVariant_t variant = jkx::GameVariant( shooter->GetGameTitle( ), false );
 	const idDict			*data	 = jkx::WeaponDataSP( variant, weapon );
+	if ( data ) {
+		// CG_Missile selects the flight light and loop independently of the
+		// trail callback. Reuse Create's light and Launch's sound channel.
+		const char *flight = data->GetString( alternate ? "snd_altmissile" : "snd_missile" );
+		if ( *flight && declManager->FindSound( flight, false ) ) {
+			spawnArgs.Set( "snd_fly", flight );
+		}
+		float  radius;
+		idVec3 color;
+		if ( renderLight.shader &&
+			 data->GetFloat( alternate ? "source_altmissilelight" : "source_missilelight", "0", radius ) &&
+			 radius >= 0 &&
+			 data->GetVector( alternate ? "source_altmissilelightcolor" : "source_missilelightcolor", "1 1 1",
+							  color ) ) {
+			renderLight.lightRadius.Set( radius, radius, radius );
+			for ( int i = 0; i < 3; ++i ) {
+				renderLight.shaderParms[ i ] = color[ i ];
+			}
+			lightColor = color;
+		}
+	}
 	if ( data && weapon == jkx::weapon_t::WP_DEMP2 ) {
 		spawnArgs.SetInt( alternate ? "demp2_pulse_amount" : "campaign_bolt_damage",
 						  data->GetInt( alternate ? "source_altdamage" : "source_damage", "15" ) );

@@ -137,7 +137,9 @@ static bool ReadCampaignKeys( const bspView_t &bsp, assetSet_t &assets, const ch
 			}
 		} else if ( supply ) {
 			const char *cue = !idStr::Icmp( name, "ammo_force" ) ? "sound/player/enlightenment.wav" : "sound/weapons/w_pkup.wav";
-			if ( !CollectKeyMedia( assets, sounds, runner, supply->model, cue ) ) {
+			if ( supply->model[ 0 ]
+					 ? !CollectKeyMedia( assets, sounds, runner, supply->model, cue )
+					 : !CollectCampaignSound( cue, 0, ICARUS_SOUND_DEFAULT, runner.keyPickupSound, &sounds ) ) {
 				return false;
 			}
 		} else if ( medpac || saber ) {

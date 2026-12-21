@@ -4,6 +4,7 @@
 #include "../../Projectile.h"
 #include "Boarding.h"
 #include "../sp/WeaponSelection.h"
+#include "../sp/WeaponData.h"
 #include "../sp/LookEnemy.h"
 #include "../weapon/WeaponFire.h"
 #include "../weapon/WeaponSaber.h"
@@ -1091,6 +1092,19 @@ bool jkxMount::LaunchShot( idEntity *owner, int index, const char *name, const i
 	if ( spawnArgs.GetBool( "legacy_walker" ) && index < 3 ) {
 		shot->spawnArgs.Set( "title", jkx::GameTitleName( GetGameTitle( ) ) );
 		shot->spawnArgs.Set( "def_bolt", GetGameTitle( ) == jkx::GAME_JK3 ? "academy_atst_bolt" : "atst_bolt" );
+	} else if ( index == 4 && spawnArgs.GetBool( "legacy_walker" ) && !gameLocal.isMultiplayer ) {
+		// CG_Missile draws the launcher model only on WP_ATST_SIDE's alternate
+		// shot. The walker owns this presentation even with a mixed-title pilot.
+		const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), false );
+		const idDict			*side	 = jkx::ArsenalDataSP( variant, "wp_atst_side" );
+		if ( side &&
+			 !idStr::Icmp( side->GetString( "source_altmissilemodel" ), "models/weapons2/merr_sonn/projectile.md3" ) ) {
+			const char *model = variant == jkx::gameVariant_t::JK3SP ? "models/jk3/weapons2/merr_sonn/projectile.lwo"
+																	 : "models/jk2/rocket_projectile.lwo";
+			if ( renderModelManager->CheckModel( model ) ) {
+				shot->SetModel( model );
+			}
+		}
 	}
 	shot->Create( owner, muzzle, forward, this, owner );
 	shot->Launch( muzzle, forward, vec3_origin );
