@@ -3,6 +3,9 @@
 #include "../ai/NPC.h"
 #include "../../Projectile.h"
 #include "Boarding.h"
+#include "../sp/WeaponSelection.h"
+#include "../sp/LookEnemy.h"
+#include "../weapon/WeaponFire.h"
 #include "../weapon/WeaponSaber.h"
 #include "../jk3sp/vehicle/Movement.h"
 #include "../jk3sp/vehicle/Front.h"
@@ -86,6 +89,12 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 	const int added = rvVehicleAnimated::AddDriver( position, driver );
 	if ( added >= 0 && spawnArgs.GetBool( "legacy_walker" ) ) {
 		spawnArgs.SetBool( "sideGuns", false );
+	} else if ( added >= 0 && GetPosition( 0 )->fl.driverVisible && spawnArgs.GetInt( "veh_numHands" ) == 2 &&
+				driver->IsType( idPlayer::Type ) && driver->GetGameTitle( ) == jkx::GAME_JK3 ) {
+		// Board grants WP_NONE, keeping only a carried blaster or saber.
+		const jkx::weapon_t held = jkxWeaponFire::Equipped( *driver );
+		spawnArgs.SetInt( "riderWeapon",
+						  held == jkx::weapon_t::WP_SABER ? 1 : ( held == jkx::weapon_t::WP_BLASTER ? 3 : 0 ) );
 	}
 	if ( added >= 0 ) {
 		PlayMountSound( *this, "snd_soundLoop", SND_CHANNEL_AMBIENT );
@@ -154,6 +163,7 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 		}
 	}
 	spawnArgs.Delete( "riderSaber" );
+	spawnArgs.Delete( "riderWeapon" );
 	spawnArgs.Delete( "pilotSpeed" );
 	spawnArgs.Delete( "pilotShotPose" );
 	spawnArgs.Delete( "pilotPoseUntil" );
@@ -373,6 +383,62 @@ bool jkxMount::TagPoint( const char *prefix, idVec3 &point ) {
 	return true;
 }
 
+// AnimateRiders selects the attack side. FireWeapon follows the active pose
+// until its final frame, even when the player reverses strafe during the shot.
+static void RiderBlasterPose( idPlayer &player, const idMat3 &axis, bool animal, const char *pose, int rightMove,
+							  bool attack, bool trace ) {
+	idAnimator	&animator = *player.GetAnimator( );
+	idAnimBlend *current  = animator.CurrentAnim( ANIMCHANNEL_ALL );
+	const char	*prefix	  = animal ? "BOTH_VT_" : "BOTH_VS_";
+	const char	*active	  = current->AnimFullName( );
+	int			 side	  = 0;
+	idActor		*enemy	  = jkx::PlayerLookEnemy( player );
+	idVec3		 toEnemy  = vec3_origin;
+	if ( enemy ) {
+		toEnemy = enemy->GetPhysics( )->GetOrigin( ) - player.GetPhysics( )->GetOrigin( );
+		toEnemy.Normalize( );
+	}
+	if ( active && current->GetEndTime( ) > gameLocal.time && !idStr::Icmpn( active, prefix, 8 ) &&
+		 ( !idStr::Icmp( active + 8, "ATL_G" ) || !idStr::Icmp( active + 8, "ATR_G" ) ||
+		   !idStr::Icmp( active + 8, "ATF_G" ) ) ) {
+		side = active[ 10 ] == 'L' ? -1 : ( active[ 10 ] == 'R' ? 1 : 0 );
+	} else {
+		side				  = jkx::RiderAimSideJK3( rightMove, -( toEnemy * axis[ 1 ] ) );
+		const char *suffix	  = side < 0 ? "ATL_G" : ( side > 0 ? "ATR_G" : "ATF_G" );
+		const bool	turbo	  = !idStr::Icmp( pose + 8, "TURBO" );
+		const bool	landing	  = !animal && !attack && !idStr::Icmp( pose + 8, "LAND" );
+		const bool	finishing = active && !attack && current->GetEndTime( ) > gameLocal.time &&
+								!idStr::Icmp( active, "BOTH_VS_LAND_G" ) && idStr::Icmp( pose, "BOTH_VS_AIR" );
+		const idStr name	  = attack ? va( "%s%s", prefix, suffix ) : ( turbo ? pose : va( "%s_G", pose ) );
+		const int	clip	  = animator.GetAnim( name );
+		if ( clip && !finishing && ( attack || current->AnimNum( ) != clip ) ) {
+			animator.ClearAllAnims( gameLocal.time, 0 );
+			if ( attack || landing ) {
+				animator.PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 100 );
+			} else {
+				animator.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, animal ? 100 : 300 );
+			}
+		}
+	}
+	idVec3 direction = side ? axis[ 1 ] * float( -side ) : axis[ 0 ];
+	if ( attack && enemy && gameLocal.time >= player.weapon->GetNextAttackTime( ) &&
+		 player.weapon->AmmoAvailable( ) != 0 ) {
+		if ( toEnemy * direction > 0.75f && !gameLocal.random.RandomInt( 3 ) ) {
+			direction = toEnemy;
+		} else {
+			for ( int i = 0; i < 3; ++i ) {
+				direction[ i ] += gameLocal.random.CRandomFloat( ) * 0.1f;
+			}
+			direction.Normalize( );
+		}
+	}
+	if ( player.weapon->RiderBlasterJK3( direction, attack ) && trace ) {
+		gameLocal.Printf( "riderBlaster %d pose=%s side=%d ammo=%d\n", gameLocal.time,
+						  animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimFullName( ), side,
+						  player.weapon->AmmoAvailable( ) );
+	}
+}
+
 void jkxMount::AttachRiders( ) {
 	rvVehiclePosition *seat	  = GetPosition( 0 );
 	idActor			  *driver = seat->GetDriver( );
@@ -402,22 +468,50 @@ void jkxMount::AttachRiders( ) {
 	} else if ( !animal && idMath::Fabs( viewAngles.roll ) >= 20.0f ) {
 		pose = viewAngles.roll < 0 ? "BOTH_VS_LEANL" : "BOTH_VS_LEANR";
 	}
-	if ( jkxWeaponSaber *saber = RiderSaber( driver ) ) {
+	if ( driver->IsType( idPlayer::Type ) && driver->GetGameTitle( ) == jkx::GAME_JK3 &&
+		 spawnArgs.GetInt( "veh_numHands" ) == 2 && health > 0 && driver->health > 0 ) {
+		idPlayer		&player = *static_cast<idPlayer *>( driver );
 		const usercmd_t &input = seat->mInputCmd;
-		const bool		 toggle =
-			( ( input.flags ^ seat->mOldInputFlags ) & UCF_IMPULSE_SEQUENCE ) && input.impulse == IMPULSE_2;
-		const bool active = spawnArgs.GetBool( "riderSaber" );
-		if ( active != toggle && gameLocal.time >= turboTime && health > 0 &&
-			 saber->RiderAttack( animal, pose, IsShootingEnabled( ) && ( input.buttons & BUTTON_ATTACK ),
-								 input.rightmove, spawnArgs.GetBool( "trace_vehicle" ) ) ) {
-			if ( !active ) {
-				spawnArgs.SetBool( "riderSaber", true );
-			}
-			return;
+		// Keep the old seat state when loading a save from before WP_NONE.
+		if ( !spawnArgs.FindKey( "riderWeapon" ) ) {
+			spawnArgs.SetInt( "riderWeapon", spawnArgs.GetBool( "riderSaber" ) ? 1 : 0 );
 		}
-		if ( active ) {
-			saber->EndRiderAttack( );
+		const int  selected = spawnArgs.GetInt( "riderWeapon" );
+		const int  slot		= selected ? jkxWeaponFire::RetailWeaponSlotSP( player, selected ) : -1;
+		const bool active = spawnArgs.GetBool( "riderSaber" );
+		if ( active && ( selected != 1 || !player.spawnArgs.GetBool( "saber_active", "1" ) ) ) {
+			if ( jkxWeaponSaber *saber = RiderSaber( driver ) ) {
+				saber->EndRiderAttack( );
+			}
 			spawnArgs.Delete( "riderSaber" );
+		}
+		if ( selected && slot >= 0 && player.GetCurrentWeapon( ) != slot &&
+			 ( !player.weapon || gameLocal.time >= player.weapon->GetNextAttackTime( ) ) ) {
+			player.SetWeapon( slot );
+			if ( player.weapon ) {
+				player.weapon->Hide( );
+			}
+		}
+		const bool attack = IsShootingEnabled( ) && player.WeaponIsEnabled( ) && !gameLocal.inCinematic &&
+							( input.buttons & BUTTON_ATTACK ) && !( input.buttons & BUTTON_ZOOM );
+		if ( selected == 1 && player.spawnArgs.GetBool( "saber_active", "1" ) ) {
+			jkxWeaponSaber *saber = RiderSaber( driver );
+			if ( saber &&
+				 saber->RiderAttack( animal, pose, attack, input.rightmove, spawnArgs.GetBool( "trace_vehicle" ) ) ) {
+				if ( !active ) {
+					spawnArgs.SetBool( "riderSaber", true );
+				}
+				return;
+			}
+		} else if ( selected == 3 && slot == player.GetCurrentWeapon( ) && player.weapon ) {
+			player.weapon->ShowWorldModel( );
+			const bool boostRight = animal && speed > 0.0f && gameLocal.time < turboTime;
+			RiderBlasterPose( player, viewAxis, animal, pose, boostRight ? 1 : input.rightmove, attack,
+							  spawnArgs.GetBool( "trace_vehicle" ) );
+			return;
+		} else if ( !selected && player.weapon && player.weapon->GetWorldModel( ) &&
+					!player.weapon->GetWorldModel( )->IsHidden( ) ) {
+			player.weapon->Hide( );
 		}
 	}
 	idAnimator *rider = driver->GetAnimator( );
@@ -561,26 +655,27 @@ void jkxMount::RunPrePhysics( ) {
 			}
 		}
 	}
-	if ( spawnArgs.GetBool( "legacy_walker" ) ) {
-		// Position input flags advance in RunPostPhysics, including across saved games.
-		const usercmd_t &input = seat->mInputCmd;
-		if ( input.upmove <= 0 && ( ( input.flags ^ seat->mOldInputFlags ) & UCF_IMPULSE_SEQUENCE ) ) {
-			// A seated player bypasses EvaluateControls. Route each edge once
-			// through CG_ToggleATSTWeapon's owner, including the number keys.
-			idActor *driver = seat->GetDriver( );
-			if ( driver && driver->IsType( idPlayer::Type ) ) {
-				idPlayer *player = static_cast<idPlayer *>( driver );
-				if ( input.impulse == IMPULSE_14 ) {
-					player->NextWeapon( );
-				} else if ( input.impulse == IMPULSE_15 ) {
-					player->PrevWeapon( );
-				} else if ( input.impulse >= IMPULSE_0 && input.impulse <= IMPULSE_12 ) {
-					player->PerformImpulse( input.impulse );
-				}
-			} else if ( input.impulse == IMPULSE_14 || input.impulse == IMPULSE_15 ) {
-				spawnArgs.SetBool( "sideGuns", !spawnArgs.GetBool( "sideGuns" ) );
+	// Seat input bypasses EvaluateControls. Consume each edge once before
+	// RunPostPhysics advances the sequence, including across saved games.
+	const bool		 legacy = spawnArgs.GetBool( "legacy_walker" );
+	const usercmd_t &input	= seat->mInputCmd;
+	if ( ( legacy || spawnArgs.FindKey( "riderWeapon" ) ) && input.upmove <= 0 &&
+		 ( ( input.flags ^ seat->mOldInputFlags ) & UCF_IMPULSE_SEQUENCE ) ) {
+		idActor *driver = seat->GetDriver( );
+		if ( driver && driver->IsType( idPlayer::Type ) ) {
+			idPlayer *player = static_cast<idPlayer *>( driver );
+			if ( input.impulse == IMPULSE_14 ) {
+				player->NextWeapon( );
+			} else if ( input.impulse == IMPULSE_15 ) {
+				player->PrevWeapon( );
+			} else if ( input.impulse >= IMPULSE_0 && input.impulse <= IMPULSE_12 ) {
+				player->PerformImpulse( input.impulse );
 			}
+		} else if ( legacy && ( input.impulse == IMPULSE_14 || input.impulse == IMPULSE_15 ) ) {
+			spawnArgs.SetBool( "sideGuns", !spawnArgs.GetBool( "sideGuns" ) );
 		}
+	}
+	if ( legacy ) {
 		DriveATST( input, seat->mInputAngles );
 		if ( seat->mInputCmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) &&
 			 gameLocal.time >= spawnArgs.GetInt( "atkDelay" ) ) {
@@ -902,7 +997,7 @@ void jkxMount::UpdateWeapons( const rvVehiclePosition &seat ) {
 			spawnArgs.SetInt( va( "lastAmmoInc%d", slot ), gameLocal.time );
 			spawnArgs.SetInt( va( "rounds%d", slot ), ++ammo );
 		}
-		if ( !spawnArgs.GetBool( "riderSaber" ) &&
+		if ( !spawnArgs.GetInt( "riderWeapon" ) && !spawnArgs.GetBool( "riderSaber" ) &&
 			 ( seat.mInputCmd.buttons & ( slot == 1 ? BUTTON_ATTACK : BUTTON_ZOOM ) ) && ammo > 0 &&
 			 gameLocal.time > spawnArgs.GetInt( va( "muzzleWait%d", slot ) ) && IsShootingEnabled( ) &&
 			 seat.GetDriver( )->health > 0 ) {

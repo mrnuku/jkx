@@ -19,6 +19,28 @@ constexpr int SelectionTimeSP( int now, int inventoryEnd, int forceEnd ) {
 	return now + ( inventoryEnd > now || forceEnd > now ? 130 : 0 );
 }
 
+// Two-handed Academy mounts add WP_NONE to the rider's cycle. These
+// are campaign ordinals, not SDK slots (slot zero is a pistol).
+constexpr int CycleRiderWeaponJK3( int current, bool next ) {
+	if ( next ) {
+		return current == 0 ? 1 : ( current == 1 ? 3 : 0 );
+	}
+	return current == 0 ? 3 : ( current == 3 ? 1 : 0 );
+}
+
+// AnimateRiders holsters the blaster on a boosting speeder only.
+// Both mounts put an unlit saber away after the same strict delay.
+constexpr bool HolsterRiderWeaponJK3( int weapon, bool animal, bool turbo, bool lit, int elapsed ) {
+	return elapsed > 500 && ( ( weapon == 1 && ( !lit || turbo ) ) || ( weapon == 3 && !animal && turbo ) );
+}
+
+constexpr int RiderAimSideJK3( int strafe, float enemyRight ) {
+	if ( strafe != 0 ) {
+		return strafe < 0 ? -1 : 1;
+	}
+	return enemyRight < -0.5f ? -1 : ( enemyRight > 0.5f ? 1 : 0 );
+}
+
 // All numbers in these decisions are Raven campaign weapon identifiers.
 constexpr int CycleWeaponSP( int current, bool next, bool academy ) {
 	if ( academy ) {

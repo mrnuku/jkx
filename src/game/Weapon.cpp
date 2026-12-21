@@ -4085,8 +4085,53 @@ void rvWeapon::Attack( bool altAttack, int num_attacks, float spread, float fuse
 	AttackWithAmmoCost( altAttack, num_attacks, spread, fuseOffset, power, 1, false );
 }
 
+// Academy FireWeapon aims from the visible rider's hand. The E11's
+// converted world model shares its attachment and muzzle with e11_held.
+bool rvWeapon::RiderBlasterJK3( const idVec3 &direction, bool fire ) {
+	if ( gameLocal.isMultiplayer || !owner || owner->GetGameTitle( ) != jkx::GAME_JK3 || !owner->IsInVehicle( ) ||
+		 !worldModel || jkxWeaponFire::Equipped( *owner ) != jkx::weapon_t::WP_BLASTER ) {
+		return false;
+	}
+	const idDict *held = gameLocal.FindEntityDefDict( "e11_held", false );
+	idVec3		  offset;
+	idVec3		  hand;
+	idMat3		  joint;
+	if ( !held || !held->GetVector( "muzzle_offset", NULL, offset ) || !worldModel->GetMasterPosition( hand, joint ) ) {
+		return false;
+	}
+	const idMat3 axis	= owner->spawnArgs.GetAngles( "weapon_angles" ).ToMat3( ) * joint;
+	const idVec3 muzzle = hand + owner->spawnArgs.GetVector( "weapon_offset" ) * joint + offset * axis;
+	weaponPresentation.UpdateMuzzle( muzzle );
+	// The vehicle returns from Think before UpdateWeapon. Its seat checks
+	// attack permission each frame. CanFire would retain the on-foot focus
+	// state from the use request that put the player in this seat.
+	if ( !fire || gameLocal.time < nextAttackTime || wfl.disabled || owner->health <= 0 ) {
+		return false;
+	}
+	const jkx::weaponFireProfile_t shot			  = jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BLASTER, false );
+	const idVec3				   previousOrigin = playerViewOrigin;
+	const idMat3				   previousAxis	  = playerViewAxis;
+	const idVec3				   previousPush	  = pushVelocity;
+	playerViewOrigin							  = muzzle;
+	playerViewAxis								  = direction.ToMat3( );
+	pushVelocity.Zero( );
+	const bool fired = AttackWithAmmoCost( false, shot.numProjectiles, shot.spread, 0.0f, shot.power,
+										   shot.energyPerShot, true, 0.0f, &muzzle );
+	playerViewOrigin = previousOrigin;
+	playerViewAxis	 = previousAxis;
+	pushVelocity	 = previousPush;
+	if ( fired ) {
+		const int base = nextAttackTime > gameLocal.previousTime ? nextAttackTime : gameLocal.time;
+		nextAttackTime = base + shot.fireTime;
+	} else {
+		nextAttackTime = gameLocal.time + 500;
+	}
+	return fired;
+}
+
 bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread, float fuseOffset, float power,
-								   int ammoCost, bool explicitAltFlash, float impactCharge ) {
+								   int ammoCost, bool explicitAltFlash, float impactCharge,
+								   const idVec3 *riderMuzzle ) {
 	idVec3 muzzleOrigin;
 	idMat3 muzzleAxis;
 	
@@ -4094,8 +4139,8 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 		common->Warning( "NULL viewmodel %s\n", __FUNCTION__ );
 		return false;
 	}
-	
-	if ( viewModel->IsHidden() ) {
+
+	if ( !riderMuzzle && viewModel->IsHidden( ) ) {
 		return false;
 	}
 
@@ -4147,7 +4192,12 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 										viewModel->GetRenderEntity( )->shaderParms[ SHADERPARM_DIVERSITY ] );
 	}
 
-	GetAttackMuzzle( muzzleOrigin, muzzleAxis );
+	if ( riderMuzzle ) {
+		muzzleOrigin = *riderMuzzle;
+		muzzleAxis	 = playerViewAxis;
+	} else {
+		GetAttackMuzzle( muzzleOrigin, muzzleAxis );
+	}
 	// openQ4 VR: a gun in the hand has its muzzle ahead of the hand, which
 	// may be right up against a wall: a shot from there started on the far
 	// side. The muzzle stays short of whatever lies between it and the hand,
