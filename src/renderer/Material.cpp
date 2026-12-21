@@ -30,6 +30,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "tr_local.h"
+#include "Enhancement.h"
 #include "RendererResourceSettings.h"
 
 #include <atomic>
@@ -6546,6 +6547,128 @@ bool R_PBRMaterialParserSelfTest( void ) {
 		&& rejectsPBRDeclaration( nestedMutableRenderTargetToken, "R_PBRMaterialParserSelfTest nested mutable target" )
 		&& rejectsPBRDeclaration( nestedStageStateToken, "R_PBRMaterialParserSelfTest nested stage state" );
 	return pbrRejectionsValid && R_SpecularProbeMaterialParserSelfTest();
+}
+
+// Only the converter's plain opaque interaction can safely change ownership.
+// The parser sorts its _flat, diffuse and constant specular stages.
+bool idMaterial::CanApplyGeneratedPBR( const char *sourceImage ) const {
+	if ( !sourceImage || !globalImages || HasPBR( ) || Coverage( ) != MC_OPAQUE || numStages != 3 ||
+		 TestMaterialFlag( MF_DEFAULTED ) || TestMaterialFlag( MF_POLYGONOFFSET ) || stages[ 0 ].lighting != SL_BUMP ||
+		 stages[ 0 ].texture.image != globalImages->flatNormalMap || stages[ 1 ].lighting != SL_DIFFUSE ||
+		 stages[ 2 ].lighting != SL_SPECULAR ||
+		 ( stages[ 2 ].texture.image != globalImages->whiteImage &&
+		   stages[ 2 ].texture.image != globalImages->blackImage ) ) {
+		return false;
+	}
+	const idImage *source = stages[ 1 ].texture.image;
+	if ( !source || !source->IsFileBacked( ) || source->IsDefaulted( ) ||
+		 idStr::Icmp( sourceImage, source->GetName( ) ) || !R_EnhancementPath( sourceImage ) ) {
+		return false;
+	}
+	for ( int i = 0; i < numStages; ++i ) {
+		const shaderStage_t &stage = stages[ i ];
+		float				 condition;
+		if ( stage.newStage || stage.hasAlphaTest || stage.privatePolygonOffset != 0.0f ||
+			 stage.vertexColor != SVC_IGNORE || stage.texture.cinematic || stage.texture.hasMatrix ||
+			 stage.texture.dynamic != DI_STATIC || stage.texture.texgen != TG_EXPLICIT ||
+			 !GetConstantRegisterValue( stage.conditionRegister, condition ) || condition == 0.0f ) {
+			return false;
+		}
+		for ( int channel = 0; channel < 4; ++channel ) {
+			float color;
+			if ( !GetConstantRegisterValue( stage.color.registers[ channel ], color ) ||
+				 ( stage.lighting == SL_DIFFUSE && color != 1.0f ) ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+static bool R_LoadGeneratedTexture( pbrMaterialTexture_t &target, const char *name, const idImage &source,
+									textureUsage_t usage ) {
+	// Mid-level uploads normally pin an image across map changes. Preserve
+	// existing owners' lifetime even if ImageFromFile merges downsizing flags.
+	const idImage *existing =
+		globalImages->GetImageWithParameters( name, source.GetFilter( ), source.GetRepeat( ), usage, CF_2D, false );
+	if ( !existing ) {
+		existing =
+			globalImages->GetImageWithParameters( name, source.GetFilter( ), source.GetRepeat( ), usage, CF_2D, true );
+	}
+	const bool pinned = existing && existing->IsReferencedOutsideLevelLoad( );
+	idImage *image = globalImages->ImageFromFile( name, source.GetFilter( ), source.GetRepeat( ), usage, CF_2D, false );
+	if ( image && image != globalImages->defaultImage ) {
+		image->SetLevelLoadLifetime( pinned );
+	}
+	if ( !image || image->IsDefaulted( ) || !image->IsLoaded( ) || image->GetUsage( ) != usage ) {
+		return false;
+	}
+	target.image   = image;
+	target.filter  = source.GetFilter( );
+	target.repeat  = source.GetRepeat( );
+	target.present = true;
+	return true;
+}
+
+bool idMaterial::ApplyGeneratedPBR( const char *sourceImage, const char *cacheBase, float weight ) const {
+	if ( pbrInfo.generatedWeight ) {
+		if ( !sourceImage || numStages != 3 || !stages[ 1 ].texture.image ||
+			 idStr::Icmp( sourceImage, stages[ 1 ].texture.image->GetName( ) ) ) {
+			return false;
+		}
+		if ( !cacheBase ) {
+			R_RenderThread_Sync( "retire generated PBR" );
+			pbrInfo.enabled					   = false;
+			pbrInfo.generatedWeight			   = 0;
+			pbrInfo.hasAuthoredClassicFallback = false;
+			pbrInfo.workflow				   = PBR_WORKFLOW_NONE;
+			pbrInfo.normalFormat			   = PBR_NORMAL_UNSPECIFIED;
+			pbrInfo.albedo					   = { };
+			pbrInfo.normal					   = { };
+			pbrInfo.roughness				   = { };
+			pbrInfo.legacyDiffuse			   = { };
+			return true;
+		}
+	} else if ( !cacheBase || !CanApplyGeneratedPBR( sourceImage ) ) {
+		return false;
+	}
+	if ( !( weight >= 0.0f && weight <= 1.0f ) || idStr::Cmpn( cacheBase, "upscale/", 8 ) ||
+		 strlen( cacheBase + 8 ) != 64 || strspn( cacheBase + 8, "0123456789abcdef" ) != 64 ) {
+		return false;
+	}
+	const byte	amount = static_cast<byte>( idMath::ClampInt( 1, 255, int( weight * 255.0f + 0.5f ) ) );
+	const idStr base   = cacheBase;
+	if ( pbrInfo.generatedWeight ) {
+		if ( base + "/color" != pbrInfo.albedo.image->GetName( ) ) {
+			return false;
+		}
+		if ( pbrInfo.generatedWeight != amount ) {
+			R_RenderThread_Sync( "generated PBR weight" );
+			pbrInfo.generatedWeight = amount;
+		}
+		return true;
+	}
+	if ( globalImages->insideLevelLoad || R_ImagePolicyActive( ) ) {
+		return false;
+	}
+	// Acquire all typed image handles before publishing any change. The
+	// original diffuse needs an sRGB view for interpolation in linear light.
+	const idImage	 &source	= *stages[ 1 ].texture.image;
+	pbrMaterialInfo_t candidate = pbrInfo;
+	if ( !R_LoadGeneratedTexture( candidate.legacyDiffuse, sourceImage, source, TD_PBR_COLOR ) ||
+		 !R_LoadGeneratedTexture( candidate.albedo, base + "/color.tga", source, TD_PBR_COLOR ) ||
+		 !R_LoadGeneratedTexture( candidate.normal, base + "/normal.tga", source, TD_MATERIAL_DATA ) ||
+		 !R_LoadGeneratedTexture( candidate.roughness, base + "/roughness.tga", source, TD_MATERIAL_DATA ) ) {
+		return false;
+	}
+	candidate.enabled					 = true;
+	candidate.generatedWeight			 = amount;
+	candidate.hasAuthoredClassicFallback = true;
+	candidate.workflow					 = PBR_WORKFLOW_METALLIC_ROUGHNESS;
+	candidate.normalFormat				 = PBR_NORMAL_TANGENT_XYZ;
+	R_RenderThread_Sync( "publish generated PBR" );
+	pbrInfo = candidate;
+	return true;
 }
 
 /*

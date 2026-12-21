@@ -433,6 +433,30 @@ void R_Parallax_PrintInfo( void ) {
 		stats.admitted, stats.flat, stats.draws, stats.lastDecline != NULL ? stats.lastDecline : "none" );
 }
 
+// A generated surface still has a single classic interaction. Only the
+// native draw uses a second layer, and only while its inputs are fading in.
+bool R_PBRNative_ResolveGenerated( const idMaterial *material, float &roughness, pbrNativeBlendLayer_t &blend ) {
+	const pbrMaterialInfo_t &info = material->GetPBRInfo( );
+	if ( !info.generatedWeight ) {
+		return true;
+	}
+	// The separate roughness texture contains absolute values.
+	roughness = 1.0f;
+	if ( info.generatedWeight == 255 ) {
+		return true;
+	}
+	if ( !R_PBRNative_ImageReady( info.legacyDiffuse.image, TD_PBR_COLOR ) ) {
+		return false;
+	}
+	blend.enabled	  = true;
+	blend.albedoImage = info.legacyDiffuse.image;
+	blend.normalImage = globalImages->flatNormalMap;
+	blend.dataImage	  = globalImages->whiteImage;
+	blend.roughness	  = 1.0f;
+	blend.ao		  = 1.0f;
+	return true;
+}
+
 bool R_PBRNative_Material( const drawSurf_t *surf, bool translucentAdmitted, pbrNativeMaterial_t &out ) {
 	memset( &out, 0, sizeof( out ) );
 	if ( !r_rendererModernQuality.GetBool() || !r_pbrMaterials.GetBool() || r_skipBump.GetBool()
@@ -577,7 +601,7 @@ bool R_PBRNative_Material( const drawSurf_t *surf, bool translucentAdmitted, pbr
 		R_Parallax_TouchStats();
 		g_parallaxStats.admitted++;
 	}
-	return true;
+	return R_PBRNative_ResolveGenerated( material, out.roughness, out.blend );
 }
 
 bool R_PBRNative_IsReplacedEmissionStage( const drawSurf_t *surf, int stageIndex ) {

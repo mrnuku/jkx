@@ -10979,6 +10979,10 @@ static void RB_GLSLShadowMap_DrawInteraction( const drawInteraction_t *din ) {
 	default:
 		break;
 	}
+	if ( g_activeReceiverPBRUniforms && din->surf->material->GetPBRInfo( ).generatedWeight ) {
+		modulate = 0.0f;
+		add		 = din->surf->material->GeneratedPBRContribution( );
+	}
 	const float vertexColorParams[2] = { modulate, add };
 	RB_GLSLInteractionUniform2fv( g_shadowMapProgram.vertexColorParams, GLSL_INTERACTION_CACHE_VERTEX_COLOR_PARAMS, vertexColorParams );
 	if ( g_shadowMapProgram.shadowReceiverDebugReason >= 0 ) {
@@ -11063,6 +11067,10 @@ static void RB_GLSLPointShadowMap_DrawInteraction( const drawInteraction_t *din 
 	case SVC_IGNORE:
 	default:
 		break;
+	}
+	if ( g_activeReceiverPBRUniforms && din->surf->material->GetPBRInfo( ).generatedWeight ) {
+		modulate = 0.0f;
+		add		 = din->surf->material->GeneratedPBRContribution( );
 	}
 	const float vertexColorParams[2] = { modulate, add };
 	RB_GLSLInteractionUniform2fv( g_pointShadowMapProgram.vertexColorParams, GLSL_INTERACTION_CACHE_VERTEX_COLOR_PARAMS, vertexColorParams );

@@ -8,6 +8,13 @@
 #include "DisplayPresentation.h"
 #include "RendererResourceSettings.h"
 
+// Main-thread queries. No material or image pointer survives a frame boundary.
+bool R_NextEnhancement( char *material, int size, char *image, int imageSize );
+bool R_NextLoadedEnhancement( char *material, int size, char *image, int imageSize );
+void R_ClearEnhancements( );
+void R_SkipEnhancement( const char *material );
+bool R_ApplyEnhancement( const char *material, const char *image, const char *base, float weight );
+
 /*
 ===============================================================================
 

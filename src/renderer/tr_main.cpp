@@ -34,6 +34,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "LevelShotDepth.h"
 #include "RendererMetrics.h"
 #include "ScenePackets.h"
+#include "Enhancement.inl"
 #ifdef __ppc__
 #include <vecLib/vecLib.h>
 #endif
@@ -1679,6 +1680,7 @@ void R_RenderView( viewDef_t *parms ) {
 
 	// sort all the ambient surfaces for translucency ordering
 	R_SortDrawSurfs();
+	TrackEnhancements( *parms );
 	if ( globalImages->PendingMipStreams() > 0 && tr.viewDef != NULL ) {
 		const idVec3 viewOrg = tr.viewDef->renderView.vieworg;
 		const uint32_t visFrame = static_cast<uint32_t>( tr.frameCount );
