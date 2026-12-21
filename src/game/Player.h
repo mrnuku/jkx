@@ -8,6 +8,7 @@
 
 #include "PlayerAirReadout.h"
 #include "jkx/gamesys/Taunt.h"
+#include "jkx/weapon/Switch.h"
 #include "mp/WeaponOrder.h"
 #include "../framework/VRTouchCore.h"
 #include "../framework/ScreenTouchCore.h"
@@ -1013,6 +1014,8 @@ public:
 	void					Reload						( void );
 	void SelectRetailWeapon( int number, bool clean );
 	void SelectReplacementSP( int slot );
+	bool WeaponDropping( ) const;
+	bool WeaponRaising( ) const;
 	void					NextWeapon					( void );
 	void					NextBestWeapon				( void );
 	void					PrevWeapon					( void );
@@ -1301,6 +1304,7 @@ public:
 	void					WriteAirReadoutMessage( idBitMsg &msg, bool reliable ) const;
 
 protected:
+	void ResetWeaponSwitch( );
 	void					SetupHead( const char* modelKeyName = "", idVec3 headOffset = idVec3(0, 0, 0) );
 
 private:
@@ -1347,6 +1351,11 @@ private:
 	int						weaponSwitchTime;
 	void CycleWeapon( bool next );
 	void SelectCampaignWeapon( int slot );
+	jkx::weaponSwitch_t weaponSwitch;
+	int					weaponReadyFrame = -1;
+	void StoreWeaponSwitch( );
+	void RestoreWeaponSwitch( );
+	bool UpdateWeaponSwitch( );
 	void CheckAmmoSP( );
 	int						lowAmmoWarning = 0;
 	bool					weaponEnabled;

@@ -2168,6 +2168,7 @@ void idPlayer::SetWeapon( int weaponIndex ) {
 	weaponGone		= false;		
 
 	if ( weaponIndex < 0 ) {
+		ResetWeaponSwitch( );
 		weaponGone = true;
 		return;
 	}
@@ -2257,6 +2258,10 @@ void idPlayer::SetCurrentWeaponReady( void ) {
 
 	weaponGone = false;
 	weaponCatchup = false;
+	if ( WeaponDropping( ) ) {
+		weapon->SetStatus( WP_RISING );
+	}
+	ResetWeaponSwitch( );
 	weapon->SetReadyState();
 	SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 0 );
 	UpdateHudWeapon();
@@ -2343,6 +2348,7 @@ void idPlayer::ApplyCharacterSkin( ) {
 }
 
 void idPlayer::Init( void ) {
+	ResetWeaponSwitch( );
 	jkx::ResetMovementJK3( *this );
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
 		spawnArgs.Delete( "useTime" );
@@ -3711,6 +3717,7 @@ void idPlayer::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( idealWeapon );
 	savefile->ReadInt( previousWeapon );
  	savefile->ReadInt( weaponSwitchTime );
+	RestoreWeaponSwitch( );
 	savefile->ReadBool( weaponEnabled );
 
 	savefile->ReadBool ( flashlightOn );
@@ -9341,6 +9348,8 @@ idUserInterface *idPlayer::ActiveGui( void ) {
 	return focusUI;
 }
 
+#include "jkx/weapon/Switch.inl"
+
 /*
 ===============
 idPlayer::Weapon_Combat
@@ -9385,6 +9394,13 @@ void idPlayer::Weapon_Combat( void ) {
  		}
 	}
 
+	if ( weaponCatchup ) {
+		ResetWeaponSwitch( );
+	} else if ( weapon && UpdateWeaponSwitch( ) ) {
+		StopFiring( );
+		return;
+	}
+
 	if ( idealWeapon != currentWeapon ) {
  		if ( !weapon || weaponCatchup ) {
  			assert( gameLocal.isClient );
@@ -9397,12 +9413,7 @@ void idPlayer::Weapon_Combat( void ) {
 			SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 0 );
 			UpdateState();
 		} else {
-			// PM_Weapon delays lowering until the firing deadline. The original
-			// games still allow cancelling a charge before a shot commits.
-			const bool ready = gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET ||
-							   jkx::WeaponChangeReadySP( gameLocal.time, weapon->GetNextAttackTime( ),
-														 weapon->IsType( jkxWeaponSaber::Type ) );
-			if ( ready && ( weapon->IsReady( ) || weapon->IsReloading( ) ) ) {
+			if ( weapon->IsReady( ) || weapon->IsReloading( ) ) {
 				weapon->PutAway( );
 			}
 
@@ -9833,7 +9844,18 @@ void idPlayer::UpdateWeapon( void ) {
 	// always make sure the weapon is correctly setup before accessing it
 	if ( !weapon ) {
 		if ( idealWeapon != -1 ) {
-			SetWeapon( idealWeapon );
+			// Ordinary weapons are rebuilt on campaign load. Resume a drop
+			// with the old model until the pending command takes ownership.
+			const bool resumeDrop = WeaponDropping( ) && !gameLocal.isMultiplayer && currentWeapon >= 0;
+			const int  prior	  = previousWeapon;
+			SetWeapon( resumeDrop ? currentWeapon : idealWeapon );
+			if ( resumeDrop || WeaponRaising( ) ) {
+				previousWeapon = prior;
+			}
+			if ( resumeDrop ) {
+				weapon->SetReadyState( );
+				weapon->PutAway( );
+			}
 			// A snapshot can replace the weapon while a demo seek skips its
 			// animation frames. Honour that catch-up request before clearing it,
 			// just as Weapon_Combat does for an existing weapon. Otherwise the
@@ -9841,6 +9863,7 @@ void idPlayer::UpdateWeapon( void ) {
 			// A weapon for a new life the client saw begin raises with the
 			// server's instead (netWeaponRaiseTime, set in ReadFromSnapshot).
 			if ( weaponCatchup ) {
+				ResetWeaponSwitch( );
 				weapon->NetCatchup( );
 			} else if ( netWeaponRaiseTime >= 0 ) {
 				weapon->SetNetRaiseStartTime( netWeaponRaiseTime );
@@ -12555,6 +12578,7 @@ void idPlayer::Spectate( bool spectate, bool force ) {
 	bool inOtherInstance = gameLocal.isClient && gameLocal.GetLocalPlayer() && gameLocal.GetLocalPlayer()->GetInstance() != instance;
 
 	if ( spectate && IsType( jkxMultiplayerPlayer::Type ) ) {
+		ResetWeaponSwitch( );
 		if ( !spectating && gameLocal.isServer ) {
 			static_cast<jkxMultiplayerPlayer *>( this )->InterruptSaberThrow( false, true );
 		}
@@ -14940,7 +14964,7 @@ void idPlayer::LoadDeferredModel( void ) {
 	SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 0 );
 	UpdateState();
 
-	if( weapon ) {
+	if ( weapon && !WeaponDropping( ) && !WeaponRaising( ) ) {
 		weapon->NetCatchup();
 	}
 
@@ -15221,7 +15245,8 @@ void idPlayer::Think( void ) {
 
 
 	// Disruptor zoom is toggled independently of its primary charge button.
-	const bool disruptorZoom = IsJK2ForceWorld( ) && weapon != NULL && weapon->spawnArgs.GetBool( "disruptor" );
+	const bool disruptorZoom = IsJK2ForceWorld( ) && !WeaponDropping( ) && !WeaponRaising( ) && weapon != NULL &&
+							   weapon->spawnArgs.GetBool( "disruptor" );
 	const bool binoculars	 = spawnArgs.GetBool( "binoculars_active" );
 	if ( binoculars && !gameLocal.isMultiplayer ) {
 		const int input = usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM );
@@ -15694,6 +15719,7 @@ void idPlayer::ThinkMatchPaused( int deltaMsec ) {
 		SHIFT_PLAYER_TIME( stepUpTime );
 		SHIFT_PLAYER_TIME( landTime );
 		SHIFT_PLAYER_TIME( weaponSwitchTime );
+		weaponSwitch.Shift( deltaMsec );
 		SHIFT_PLAYER_TIME( lastAirDamage );
 		SHIFT_PLAYER_TIME( demoViewAngleTime );
 		SHIFT_PLAYER_TIME( focusTime );
@@ -16029,13 +16055,14 @@ void idPlayer::ApplyTestInput( void ) {
 
 bool idPlayer::GetHeldWeaponInput( bool &alternate, bool *paused ) {
 	alternate = ( usercmd.buttons & BUTTON_ZOOM ) != 0;
-	const bool valid = ( IsJK2ForceWorld( ) || IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) && health > 0 &&
-					   !gameLocal.inCinematic && !hiddenWeapon && !influenceActive && !weaponGone && !GuiActive( ) &&
-					   CanFire( ) && !spawnArgs.GetBool( "script_player_locked" ) && GetPrivateCameraView( ) == NULL &&
+	const bool valid = ( IsJK2ForceWorld( ) || IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) &&
+					   !WeaponDropping( ) && !WeaponRaising( ) && health > 0 && !gameLocal.inCinematic &&
+					   !hiddenWeapon && !influenceActive && !weaponGone && !GuiActive( ) && CanFire( ) &&
+					   !spawnArgs.GetBool( "script_player_locked" ) && GetPrivateCameraView( ) == NULL &&
 					   GetBindMaster( ) == NULL && currentWeapon == idealWeapon &&
 					   gameLocal.time >= spawnArgs.GetInt( gameLocal.isMultiplayer ? "roll_until" : "leanDodgeUntil" );
 	// A genuine interruption (even during a roll) still cancels a held shot.
-	const bool wait = valid && jkx::WeaponBlockedSP( *this );
+	const bool wait = valid && ( weaponReadyFrame == gameLocal.framenum || jkx::WeaponBlockedSP( *this ) );
 	if ( paused ) {
 		*paused = wait;
 	}
@@ -16052,7 +16079,7 @@ bool idPlayer::CanZoom( void  )
 		return weapon && weapon->CanZoom();
 	}
 
-	return weapon && weapon->CanZoom() && !weapon->IsReloading ( );
+	return weapon && !WeaponDropping( ) && !WeaponRaising( ) && weapon->CanZoom( ) && !weapon->IsReloading( );
 }
 
 /*
@@ -16149,6 +16176,7 @@ idPlayer::Killed
 ==================
 */
 void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	ResetWeaponSwitch( );
 	jkx::ResetMovementJK3( *this );
 	ClearRemoteMouse( );
 	ClearSecurityCamera( );
@@ -22608,6 +22636,13 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 
 	if ( weaponChange ) {
+		// A refused predicted selection can return the ideal slot to the
+		// weapon still in hand. Cancel the lower request on that same entity.
+		if ( weapon && newIdealWeapon == currentWeapon && WeaponDropping( ) && IsLocalClient( ) ) {
+			ResetWeaponSwitch( );
+			weapon->SetStatus( WP_RISING );
+			weapon->SetReadyState( );
+		}
 		// openQ4: a change of weapon across a state hitch is a swap the client missed, so the
 		// weapon catches up.  One read while a new life's raise time still waits for its weapon
 		// is not: the respawn's Init() cleared idealWeapon, and this snapshot only names the
@@ -22777,6 +22812,7 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		}		
 
 		if ( weapon ) {
+			ResetWeaponSwitch( );
 			weapon->OwnerDied();
 
 			// Get rid of the weapon now

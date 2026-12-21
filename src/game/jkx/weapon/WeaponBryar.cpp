@@ -79,13 +79,15 @@ stateResult_t jkxWeaponBryar::State_Raise( const stateParms_t &parms ) {
 	if ( parms.stage == 0 ) {
 		SetStatus( WP_RISING );
 		PlayAnim( ANIMCHANNEL_ALL, "raise", parms.blendFrames );
-		return SRESULT_STAGE( 1 );
+		// During a weapon change the command deadline owns readiness. Initial
+		// equip and other untimed raises still wait for the SDK animation.
+		return SRESULT_STAGE( owner->WeaponRaising( ) ? 2 : 1 );
 	}
 	if ( wsfl.lowerWeapon ) {
 		SetState( "Lower", 0 );
 		return SRESULT_DONE;
 	}
-	if ( AnimDone( ANIMCHANNEL_ALL, 0 ) ) {
+	if ( parms.stage == 2 ? !owner->WeaponRaising( ) : AnimDone( ANIMCHANNEL_ALL, 0 ) ) {
 		SetState( "Idle", 0 );
 		return SRESULT_DONE;
 	}
@@ -93,6 +95,11 @@ stateResult_t jkxWeaponBryar::State_Raise( const stateParms_t &parms ) {
 }
 
 stateResult_t jkxWeaponBryar::State_Lower( const stateParms_t &parms ) {
+	// The requested slot can change back to this weapon during the drop.
+	if ( owner->WeaponRaising( ) ) {
+		SetState( "Raise", parms.blendFrames );
+		return SRESULT_DONE;
+	}
 	if ( parms.stage == 0 ) {
 		CancelCharge( );
 		shotAnimating = false;
@@ -101,7 +108,7 @@ stateResult_t jkxWeaponBryar::State_Lower( const stateParms_t &parms ) {
 		return SRESULT_STAGE( 1 );
 	}
 	if ( parms.stage == 1 ) {
-		if ( AnimDone( ANIMCHANNEL_ALL, 0 ) ) {
+		if ( !owner->WeaponDropping( ) && AnimDone( ANIMCHANNEL_ALL, 0 ) ) {
 			SetStatus( WP_HOLSTERED );
 			return SRESULT_STAGE( 2 );
 		}

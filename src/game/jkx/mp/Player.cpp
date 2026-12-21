@@ -1521,6 +1521,8 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	predicted.Read( msg );
 	if ( life != predicted.life ) {
+		// A snapshot can skip the entire death between two living players.
+		ResetWeaponSwitch( );
 		jkxSeveredLimb::Reattach( *this );
 		renderEntity.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
 		painEvent = { };
@@ -1741,8 +1743,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 
 bool jkxMultiplayerPlayer::ScopeZoom( usercmd_t &cmd, bool enabled, idInterpolate<float> &viewFov ) {
 	jkx::disruptorScope_t &scope = predicted.scope;
+	const bool			   switching = WeaponDropping( ) || WeaponRaising( );
 	if ( !gameLocal.isClient || IsLocalClient( ) ) {
-		if ( GetCurrentWeapon( ) != GetIdealWeapon( ) || !weapon ||
+		if ( switching || GetCurrentWeapon( ) != GetIdealWeapon( ) || !weapon ||
 			 !jkx::BinocularWeaponAllowed( weapon->IsType( jkxWeaponSaber::Type ),
 										   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ||
 			 health <= 0 || spectating || IsInVehicle( ) ) {
@@ -1750,8 +1753,8 @@ bool jkxMultiplayerPlayer::ScopeZoom( usercmd_t &cmd, bool enabled, idInterpolat
 		}
 	}
 	const bool academy	 = GetGameTitle( ) == jkx::GAME_JK3;
-	const bool disruptor = enabled && !predicted.usingBinoculars && !jkx::KnockedDown( predicted.hand ) && health > 0 &&
-						   !spectating && weapon && weapon->spawnArgs.GetBool( "disruptor" );
+	const bool disruptor = enabled && !switching && !predicted.usingBinoculars && !jkx::KnockedDown( predicted.hand ) &&
+						   health > 0 && !spectating && weapon && weapon->spawnArgs.GetBool( "disruptor" );
 	scopeSlow			 = jkx::DisruptorSlowMP( academy, disruptor && scope.active, scope.lockTime, gameLocal.time );
 	if ( !gameLocal.isClient || IsLocalClient( ) ) {
 		const bool active = scope.active;
@@ -1795,6 +1798,11 @@ bool jkxMultiplayerPlayer::ScopeZoom( usercmd_t &cmd, bool enabled, idInterpolat
 		}
 		scope.Update( gameLocal.time, disruptor, weapon && gameLocal.time >= weapon->GetNextAttackTime( ) && !charging,
 					  ( cmd.buttons & BUTTON_ZOOM ) != 0, input.unzoom );
+		// PM_AdjustAttackStates still records EF_ALT_FIRING while raising.
+		// Holding alt through a swap does not create a fresh zoom press.
+		if ( switching && health > 0 && !spectating ) {
+			scope.held = ( cmd.buttons & BUTTON_ZOOM ) != 0;
+		}
 		if ( d_predictionLog.GetBool( ) && ( active != scope.active || locked != scope.locked ) &&
 			 ( !gameLocal.isClient || gameLocal.isNewFrame ) ) {
 			gameLocal.Printf( "JKX_SCOPE slot=%d time=%d active=%d locked=%d\n", entityNumber, gameLocal.time,

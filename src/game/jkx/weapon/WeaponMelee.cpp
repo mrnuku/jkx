@@ -48,11 +48,23 @@ bool jkxWeaponMelee::Melee( idActor &attacker, const idVec3 &muzzle, const idVec
 #include "../jk3mp/WeaponMelee.inl"
 
 stateResult_t jkxWeaponMelee::State_Idle( const stateParms_t &parms ) {
+	if ( owner && owner->WeaponRaising( ) ) {
+		if ( status != WP_RISING ) {
+			SetStatus( WP_RISING );
+		}
+		return SRESULT_WAIT;
+	}
 	if ( wsfl.lowerWeapon ) {
+		if ( owner->WeaponDropping( ) ) {
+			if ( !IsLowering( ) ) {
+				SetStatus( WP_LOWERING );
+			}
+			return SRESULT_WAIT;
+		}
 		SetStatus( WP_HOLSTERED );
 		return SRESULT_WAIT;
 	}
-	if ( parms.stage == 0 || wsfl.raiseWeapon ) {
+	if ( parms.stage == 0 || wsfl.raiseWeapon || status == WP_RISING ) {
 		SetStatus( WP_READY );
 		return SRESULT_STAGE( 1 );
 	}
