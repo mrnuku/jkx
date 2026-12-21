@@ -106,11 +106,8 @@ static bool StormTemplate( assetSet_t &assets, const char *member, const char *c
 
 static bool StormTemplates( assetSet_t &assets, uint64_t &work ) {
 	const char *const strike[] = { "gfx/misc/blueLine", "env/small_explode" };
-	const char *const impact[] = { "gfx/exp/explosion1", "gfx/misc/steam", "gfx/misc/spark", "gfx/misc/spark" };
-	if ( !StormTemplate( assets, "effects/env/huge_lightning.efx", strike, 2, work ) ||
-		 !StormTemplate( assets, "effects/env/small_explode.efx", impact, 4, work ) ) {
-		common->Warning(
-			"jkxQ3Convert: missing or unsupported effects/env/huge_lightning.efx or env/small_explode.efx template" );
+	if ( !StormTemplate( assets, "effects/env/huge_lightning.efx", strike, 2, work ) ) {
+		common->Warning( "jkxQ3Convert: missing or unsupported effects/env/huge_lightning.efx template" );
 		return false;
 	}
 	return true;
@@ -144,6 +141,19 @@ static bool ExportBurstFrames( assetSet_t &assets, const idStr &burst, int set, 
 
 static bool ExportLightningGraph( assetSet_t &assets, const idStr &root, idStr *names, idStr &materials, uint64_t &work,
 								  uint64_t &output, idList<idStr> &owned ) {
+	const char *const impact[] = { "gfx/exp/explosion1", "gfx/misc/steam", "gfx/misc/spark", "gfx/misc/spark" };
+	runnerStage_t stages[ 6 ];
+	int count = 0;
+	if ( !ReadRunnerGraph( assets, "effects/env/small_explode.efx", stages, count, work, true ) || count != 4 ) {
+		common->Warning( "jkxQ3Convert: missing or unsupported effects/env/small_explode.efx template" );
+		return false;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		if ( stages[ i ].refCount != 1 || stages[ i ].refs[ 0 ].Icmp( impact[ i ] ) ) {
+			common->Warning( "jkxQ3Convert: unexpected effects/env/small_explode.efx stage %d", i );
+			return false;
+		}
+	}
 	if ( !PanelImage( assets, root, "_line", "gfx/misc/blueline.jpg", "add", "vertexColor", materials, work, output,
 					  owned ) ||
 		 !PanelImage( assets, root, "_steam", "gfx/misc/steam.jpg", "add", "vertexColor", materials, work, output,
@@ -181,8 +191,10 @@ static bool ExportLightningGraph( assetSet_t &assets, const idStr &root, idStr *
 		  "motion { size { envelope linear } fade { envelope linear } }\n"
 		  "end { size { line 12,12,16,16 } fade { point 0 } }\n}\n}\n";
 	for ( int i = 0; i < 2; ++i ) {
-		fx += va( "spawner \"sparks%d\" { count %s\nsprite { duration 0.7,0.9 blend add material \"%s_spark\"\n", i,
-				  i ? "6,6" : "16,20", root.c_str( ) );
+		const runnerStage_t &spark = stages[ i + 2 ];
+		fx += va( "spawner \"sparks%d\" { count %g,%g\nsprite { duration 0.7,0.9 blend add material \"%s_spark\"\n", i,
+				  spark.count[ 0 ], spark.count[ 1 ], root.c_str( ) );
+		RunnerImpact( fx, spark );
 		fx += "start { position { box -2,-2,-2,2,2,2 } velocity { box -100,-80,-80,100,80,80 } "
 			  "acceleration { box 0,0,-240,0,0,-120 } rotate { box 0,1 } size { line 0.3,0.3,0.8,0.8 } "
 			  "tint { line 1,1,1,0.9608,0.6627,0 } fade { point 1 } }\n"
