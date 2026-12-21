@@ -644,3 +644,7 @@ CheckSiegeAmmo round-tripped all 31,304 legal input pairs, including −1 on eit
 ### W8 Siege weapon grants
 
 The later Siege weapon grant also carries EF_DOUBLE_AMMO in the high bit of the detpack field. Accepted snapshots restore it before replay. Check the first shot after respawn and after a rejected command with a 600-round reserve. See [class fixture results](jkx-world-source-inventory.md#w8-siege-starting-weapons).
+
+### W8 Outcast fragment baseline
+
+ServerWriteInitialReliableMessages now uses an appended JK2MP event with an exact 5 or 123 byte payload. ClientReceiveEvent validates the flight before accepting the life and defers presentation until the matching death. The live payload, snapshot layout and Academy path are unchanged. See [scope and outstanding checks](jkx-world-source-inventory.md#w8-outcast-fragment-baseline).

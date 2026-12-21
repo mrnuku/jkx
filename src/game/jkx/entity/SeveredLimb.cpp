@@ -194,8 +194,8 @@ void jkxSeveredLimb::CheckForDismembermentMP( idActor &actor, jkx::hitLoc_t loca
 	static_cast<jkxMultiplayerPlayer &>( actor ).SeverLimbMP( region, point, launch );
 }
 
-void jkxSeveredLimb::LaunchJK2MP( idActor &actor, jkx::hitLoc_t region, const idVec3 &point, const idVec3 &velocity,
-								  int seed ) {
+jkxSeveredLimb *jkxSeveredLimb::LaunchJK2MP( idActor &actor, jkx::hitLoc_t region, const idVec3 &point,
+											 const idVec3 &velocity, int seed ) {
 	// G_Dismember creates a simulation object even if the viewer omits
 	// the model. The cut event already owns presentation on each client.
 	idDict args;
@@ -204,7 +204,7 @@ void jkxSeveredLimb::LaunchJK2MP( idActor &actor, jkx::hitLoc_t region, const id
 	args.SetBool( "neverDormant", true );
 	jkxSeveredLimb *limb = static_cast<jkxSeveredLimb *>( gameLocal.SpawnEntityType( GetClassType( ), &args ) );
 	if ( !limb ) {
-		return;
+		return NULL;
 	}
 	limb->SetInstance( actor.GetInstance( ) );
 	limb->GetPhysics( )->SetContents( 0 );
@@ -214,6 +214,7 @@ void jkxSeveredLimb::LaunchJK2MP( idActor &actor, jkx::hitLoc_t region, const id
 							region == jkx::HL_WAIST, random, expire );
 	limb->BecomeActive( TH_THINK );
 	limb->PostEventMS( &EV_Remove, expire - gameLocal.time );
+	return limb;
 }
 
 void jkxSeveredLimb::ThinkMatchPaused( int deltaMsec ) {
@@ -252,7 +253,8 @@ void jkxSeveredLimb::LimbThinkJK2MP( ) {
 	}
 }
 
-void jkxSeveredLimb::DetachMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &velocity ) {
+void jkxSeveredLimb::DetachMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &velocity,
+							   bool initial, const jkx::limbFlight_t *resume ) {
 	if ( !gameLocal.isMultiplayer || !actor.IsType( jkxMultiplayerPlayer::Type ) ||
 		 !jkx::ShowLimbMP( cg_dismember.GetInteger( ), location ) || cvarSystem->GetCVarBool( "ui_iscensored" ) ||
 		 actor.spawnArgs.FindKey( "limbOriginalMask" ) || !gameLocal.entities[ ENTITYNUM_CLIENT ] ) {
@@ -271,41 +273,44 @@ void jkxSeveredLimb::DetachMP( idActor &actor, jkx::hitLoc_t location, const idV
 	}
 	idStr stem = visual.hModel->Name( );
 	stem.StripFileExtension( );
-	idRenderModel *piece	 = renderModelManager->CheckModel( stem + part->piece + ".md5mesh" );
+	// A joining observer can still see the cut corpse after its loose piece expired.
 	idRenderModel *bodyModel = renderModelManager->CheckModel( stem + part->body + ".md5mesh" );
-	if ( !piece || !bodyModel || piece->NumJoints( ) != pose.NumJoints( ) ||
-		 bodyModel->NumJoints( ) != pose.NumJoints( ) ) {
-		return;
-	}
-	unsigned int pieceMask = 0;
 	unsigned int bodyMask  = 0;
-	if ( visual.suppressSurfaceMask && ( !CutSurfaceMask( visual, *piece, *piece, pieceMask ) ||
-										 !CutSurfaceMask( visual, *bodyModel, *bodyModel, bodyMask ) ) ) {
+	if ( !bodyModel || bodyModel->NumJoints( ) != pose.NumJoints( ) ||
+		 ( visual.suppressSurfaceMask && !CutSurfaceMask( visual, *bodyModel, *bodyModel, bodyMask ) ) ) {
 		return;
 	}
-	idDict args;
-	args.Set( "classname", "client_limb" );
-	rvClientEntity *effect = NULL;
-	if ( !gameLocal.SpawnClientEntityDef( args, &effect ) || !effect ) {
-		return;
-	}
-	if ( !effect->IsType( jkxClientLimb::Type ) ||
-		 !static_cast<jkxClientLimb *>( effect )->Launch( actor, *piece, pieceMask, pivot, point, velocity,
-														  location == jkx::HL_WAIST ) ) {
-		effect->PostEventMS( &EV_Remove, 0 );
-		return;
+	if ( !initial || ( resume && resume->expire > gameLocal.time ) ) {
+		idRenderModel *piece	 = renderModelManager->CheckModel( stem + part->piece + ".md5mesh" );
+		unsigned int   pieceMask = 0;
+		if ( !piece || piece->NumJoints( ) != pose.NumJoints( ) ||
+			 ( visual.suppressSurfaceMask && !CutSurfaceMask( visual, *piece, *piece, pieceMask ) ) ) {
+			return;
+		}
+		idDict args;
+		args.Set( "classname", "client_limb" );
+		rvClientEntity *effect = NULL;
+		if ( !gameLocal.SpawnClientEntityDef( args, &effect ) || !effect ) {
+			return;
+		}
+		if ( !effect->IsType( jkxClientLimb::Type ) ||
+			 !static_cast<jkxClientLimb *>( effect )->Launch( actor, *piece, pieceMask, pivot, point, velocity,
+															  location == jkx::HL_WAIST, resume ) ) {
+			effect->PostEventMS( &EV_Remove, 0 );
+			return;
+		}
 	}
 	actor.spawnArgs.SetInt( "limbOriginalMask", visual.suppressSurfaceMask );
 	actor.spawnArgs.Set( "limbBodyModel", bodyModel->Name( ) );
 	visual.hModel			   = bodyModel;
 	visual.suppressSurfaceMask = bodyMask;
 	actor.UpdateVisuals( );
-	if ( location == jkx::HL_HAND_RT ) {
+	if ( !initial && location == jkx::HL_HAND_RT ) {
 		jkx::BladeClashEffect( point );
 	}
 	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
-		gameLocal.Printf( "SABER_LIMB_MP actor=%s model=%s piece=%s point=%s velocity=%s\n", actor.GetName( ),
-						  bodyModel->Name( ), piece->Name( ), point.ToString( ), velocity.ToString( ) );
+		gameLocal.Printf( "SABER_LIMB_MP actor=%s model=%s piece=%s%s.md5mesh point=%s velocity=%s\n", actor.GetName( ),
+						  bodyModel->Name( ), stem.c_str( ), part->piece, point.ToString( ), velocity.ToString( ) );
 	}
 }
 

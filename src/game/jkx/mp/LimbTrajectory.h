@@ -5,6 +5,16 @@
 namespace jkx {
 constexpr int LIMB_THINK_MSEC = 100;
 
+// Late joins always receive the corpse cut. Only a complete, still-live
+// trajectory can also supply a loose part inside the event parameter limit.
+constexpr bool LimbInitialSizeJK2MP( int bits, int flightBytes ) {
+	return bits == 5 * 8 || ( flightBytes > 0 && flightBytes <= 128 - 5 && bits == ( 5 + flightBytes ) * 8 );
+}
+
+constexpr bool LimbInitialVisibleJK2MP( int expiry, int now ) {
+	return expiry > 0 && expiry > now;
+}
+
 // G_RunObject calls DoImpact on a second blocked sweep, including a
 // zero-length trace against a damageable brush. Never use missile speed.
 constexpr bool LimbImpactJK2MP( float fraction, bool damageable ) {

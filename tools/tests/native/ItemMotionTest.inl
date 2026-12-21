@@ -1,6 +1,7 @@
 #include "../../../src/game/jkx/entity/ItemMotion.h"
 #include "../../../src/game/jkx/entity/LimbMotion.h"
 #include "../../../src/game/jkx/mp/LimbTrajectory.h"
+#include "../../../src/game/jkx/mp/DeathPose.h"
 #include "../../../src/game/jkx/sp/entity/ObjectImpact.h"
 #include "../../../src/game/jkx/entity/ObjectTrajectory.h"
 #include "../../../src/game/jkx/jk3sp/vehicle/Front.h"
@@ -80,6 +81,25 @@ static_assert( NoObjectImpactCue( jkx::ObjectImpactCue( jkx::gameVariant_t::JK3M
 static_assert( jkx::LimbBounceSP( true ) == 0.5f && jkx::LimbBounceSP( false ) == 0.25f );
 static_assert( !jkx::LimbStopsSP( 0.7f, 0 ) && !jkx::LimbStopsSP( 1, 40 ) && jkx::LimbStopsSP( 1, 39 ) );
 static_assert( jkx::LIMB_THINK_MSEC == 100 && jkx::EX_PHYS_STEP_MSEC == 50 );
+static_assert( jkx::LimbInitialSizeJK2MP( 40, 123 ) && jkx::LimbInitialSizeJK2MP( 1024, 123 ) );
+static_assert( !jkx::LimbInitialSizeJK2MP( 39, 123 ) && !jkx::LimbInitialSizeJK2MP( 41, 123 ) );
+static_assert( !jkx::LimbInitialSizeJK2MP( 1023, 123 ) && !jkx::LimbInitialSizeJK2MP( 1025, 123 ) );
+static_assert( !jkx::LimbInitialSizeJK2MP( 1032, 124 ) && !jkx::LimbInitialSizeJK2MP( 32, -1 ) );
+static_assert( !jkx::LimbInitialVisibleJK2MP( 0, -1 ) && !jkx::LimbInitialVisibleJK2MP( -1, -2 ) );
+static_assert( jkx::LimbInitialVisibleJK2MP( 100, 99 ) && !jkx::LimbInitialVisibleJK2MP( 100, 101 ) );
+
+constexpr bool DeferredLimbJK2MP( ) {
+	jkx::limbEventMP_t event;
+	// Flight expires while the matching death snapshot is in transit.
+	// Consume the cut once anyway, rejecting a duplicate even before display.
+	if ( !event.Queue( 1, 2, jkx::HL_ARM_LT ) || event.Queue( 1, 2, jkx::HL_HEAD ) || event.Consume( 1, true ) ||
+		 event.Consume( 2, false ) || !event.Consume( 2, true ) || event.region != jkx::HL_ARM_LT ||
+		 jkx::LimbInitialVisibleJK2MP( 100, 100 ) || event.Queue( 2, 2, jkx::HL_HEAD ) || event.Consume( 2, true ) ) {
+		return false;
+	}
+	return event.Queue( 3, 3, jkx::HL_HEAD ) && event.Consume( 3, true ) && jkx::LimbInitialVisibleJK2MP( 200, 199 );
+}
+static_assert( DeferredLimbJK2MP( ) );
 static_assert( jkx::LimbBlendJK3MP( 18000, 1 ) == 0.5f && jkx::LimbBlendJK3MP( 18001, 1 ) == 1.0f );
 static_assert( jkx::LimbBlendJK3MP( 4, 0.5f ) == 0.25f && jkx::LimbBlendJK3MP( 4, 3 ) == 1.5f );
 static_assert( jkx::LimbImpactJK2MP( 0, true ) && !jkx::LimbImpactJK2MP( 0, false ) );

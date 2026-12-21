@@ -5,6 +5,7 @@
 #include "Pose.h"
 #include "MovementSpeed.h"
 #include "DeathPose.h"
+#include "LimbFlight.h"
 #include "Pain.h"
 #include "../jk3mp/Arm.h"
 #include "../jk3mp/Idle.h"
@@ -565,7 +566,8 @@ private:
 		EVENT_BUTTON_HOLD,
 		EVENT_HAZARD,
 		EVENT_REPAIR_HOLD,
-		EVENT_AMMO_TIMER
+		EVENT_AMMO_TIMER,
+		EVENT_INITIAL_LIMB_JK2
 	};
 
 	jkx::damageFeedbackMP_t damageFeedback;
@@ -595,6 +597,9 @@ private:
 
 	jkx::deathPose_t deathPose;
 	jkx::limbEventMP_t limbEvent;
+	idEntityPtr<class jkxSeveredLimb> serverLimb;
+	jkx::limbFlight_t				  initialFlight;
+	bool							  initialLimb		= false;
 	bool			   noCorpse			 = true;
 	int				   disintegratedLife = 0;
 	int				   disintegratedTime = 0;

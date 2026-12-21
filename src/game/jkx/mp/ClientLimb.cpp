@@ -11,7 +11,7 @@ jkxClientLimb::~jkxClientLimb( ) {
 }
 
 bool jkxClientLimb::Launch( idActor &actor, idRenderModel &model, int mask, jointHandle_t pivot, const idVec3 &point,
-							const idVec3 &velocity, bool waist ) {
+							const idVec3 &velocity, bool waist, const jkx::limbFlight_t *resume ) {
 	idAnimator &animator = *actor.GetAnimator( );
 	idVec3		center;
 	idMat3		axis;
@@ -45,6 +45,15 @@ bool jkxClientLimb::Launch( idActor &actor, idRenderModel &model, int mask, join
 	const float	   extent = academy ? 6.0f : 3.0f;
 	bounds				  = idBounds( idVec3( -extent, -extent, -3 ), idVec3( extent, extent, extent ) );
 	arena				  = actor.GetInstance( );
+	if ( !academy && resume ) {
+		flight		= *resume;
+		worldOrigin = flight.worldOrigin;
+		worldAxis	= flight.worldAxis;
+		expire		= flight.expire;
+		PostEventMS( &EV_Remove, expire - gameLocal.time );
+		Present( );
+		return true;
+	}
 	lastPosition		  = point;
 	worldOrigin = point;
 	worldAxis	= owner.axis;
