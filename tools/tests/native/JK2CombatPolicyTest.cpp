@@ -1904,6 +1904,13 @@ static_assert( !jkx::MineThinkDueMP( 149, 50 + jkx::MineThinkDelayMP( false ) ) 
 static_assert( jkx::MineThinkDueMP( 150, 50 + jkx::MineThinkDelayMP( false ) ) );
 static_assert( !jkx::MineThinkDueMP( 150, 64 + jkx::MineThinkDelayMP( false ) ) );
 static_assert( !jkx::MineThinkDueMP( 150, 0 ) );
+static_assert( jkx::ThermalSupportMP( jkx::gameVariant_t::JK2MP, false, true, 16 ) );
+static_assert( jkx::ThermalSupportMP( jkx::gameVariant_t::JK3MP, false, true, 16 ) );
+static_assert( !jkx::ThermalSupportMP( jkx::gameVariant_t::JK2SP, false, true, 16 ) );
+static_assert( !jkx::ThermalSupportMP( jkx::gameVariant_t::JK3SP, false, true, 16 ) );
+static_assert( !jkx::ThermalSupportMP( jkx::gameVariant_t::JK3MP, true, true, 16 ) );
+static_assert( !jkx::ThermalSupportMP( jkx::gameVariant_t::JK2MP, false, false, 16 ) );
+static_assert( !jkx::ThermalSupportMP( jkx::gameVariant_t::JK2MP, false, true, 0 ) );
 static_assert( jkx::ObjectTravelMP( 0, 0.125f ) == -6.25f );
 static_assert( jkx::ObjectTravelMP( 100, 0.125f ) == 6.25f );
 static_assert( jkx::ObjectTravelMP( 100, 0 ) == 0 );

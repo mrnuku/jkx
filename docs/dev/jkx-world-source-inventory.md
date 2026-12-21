@@ -4562,3 +4562,11 @@ CampaignInventoryTest covers empty, nearly full, full and count override cases. 
 ### W8 Arena object impact owner
 
 [ObjectContactMP](../../src/game/jkx/mp/ObjectContact.h "ObjectContactMP") moves the shared G_RunObject damage and knockback calculation out of the mine implementation. The two MP callers preserve trace eligibility and supply the moving entity, post-trigger velocity and local gravity. The change retains their material, slot-zero, water, ownership and hit-response rules. Both campaigns use their separate DoObjectImpact path. Compare blocked and unobstructed sweeps in the W9 batch.
+
+### W8 Settled arena thermals
+
+Both MP thermalThinkStandard callbacks run G_RunObject after G_RunMissile (Outcast 85f5846 g_weapon.c:1716, Academy d71d53e g_weapon.c:1934). OpenJK retains the stationary restart. For ordinary flight the evaluated positions already agree. Only a settled primary needs the extra sweep. The SP proximity think and the alternate impact grenade keep their existing paths.
+
+[Think](../../src/game/jkx/weapon/ThermalProjectile.cpp "jkxThermalProjectile::Think") stays active when the server particle sleeps. [CheckSupportMP](../../src/game/jkx/weapon/ThermalProjectile.cpp "jkxThermalProjectile::CheckSupportMP") sweeps the actual clip hull from rest with previous-frame time and 800 trajectory gravity. Level gravity selects the 100-unit zero-gravity lift, trigger response, drag and slope behavior. An unobstructed downward step hands the new velocity back to particle physics. Blocked movement uses ObjectContactMP and the half rebound for this secondary contact. Particle angular setters are inert, so the server tracks free spin in the visual quaternion. Unbound particle snapshots have no rotation field. Remote spin phase is unverified and the wire layout is unchanged.
+
+JK2CombatPolicyTest covers variant, stationary, alternate and clock gates and the two travel directions. W9 should remove a platform under a resting primary, compare zero-gravity lift and blocked rebound through warning, and verify that a client observes one explosion.

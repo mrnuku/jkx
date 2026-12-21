@@ -30,6 +30,11 @@ constexpr float MineImpactMP( gameVariant_t variant, float speed, float dot, boo
 	return force >= ( target == 0 ? 10.0f : 1.0f ) ? force : 0.0f;
 }
 
+constexpr bool ThermalSupportMP( gameVariant_t variant, bool alternate, bool stationary, int frame ) {
+	return ( variant == gameVariant_t::JK2MP || variant == gameVariant_t::JK3MP ) && !alternate && stationary &&
+		   frame > 0;
+}
+
 constexpr float ObjectTravelMP( float lift, float elapsed ) {
 	return lift * elapsed - 0.5f * objectGravityMP * elapsed * elapsed;
 }
