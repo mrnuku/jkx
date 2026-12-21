@@ -6612,12 +6612,11 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 
 	if ( UsesJediMovementBounds( ) && idStr::Icmp( statname, "ammo_force" ) == 0 ) {
 		const int energy = GetForcePower( spawnArgs );
-		const int count	 = atoi( value );
-		if ( count <= 0 || energy >= 2 * JK2_FORCE_MAX_ENERGY ) {
+		const int gain	 = jkx::ForceCrystalGain( energy, atoi( value ) );
+		if ( !gain ) {
 			return false;
 		}
-		const int gain = energy >= JK2_FORCE_MAX_ENERGY ? 25 : Min( count, JK2_FORCE_MAX_ENERGY + 25 - energy );
-		spawnArgs.SetInt( "forcePower", Min( energy + gain, 2 * JK2_FORCE_MAX_ENERGY ) );
+		spawnArgs.SetInt( "forcePower", energy + gain );
 		return true;
 	}
 
@@ -6793,6 +6792,12 @@ bool idPlayer::GiveItem( idItem *item, bool updateHud ) {
 	}
 
 	item->GetAttributes( attr );
+	if ( !gameLocal.isMultiplayer && attr.FindKey( "ammo_force" ) && UsesJediMovementBounds( ) ) {
+		const int count = item->spawnArgs.GetInt( "count" );
+		if ( count ) {
+			attr.SetInt( "ammo_force", count );
+		}
+	}
 
 	if( gameLocal.isServer || !gameLocal.isMultiplayer ) {
 		gave = false;

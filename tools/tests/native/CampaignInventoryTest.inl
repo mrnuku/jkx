@@ -1,5 +1,14 @@
 #include "src/game/jkx/sp/Inventory.h"
 
+static_assert( jkx::ForceCrystalGain( 0, 100 ) == 100 );
+static_assert( jkx::ForceCrystalGain( 50, 100 ) == 75 );
+static_assert( jkx::ForceCrystalGain( 99, 100, 1 ) == 1 );
+static_assert( jkx::ForceCrystalGain( 100, 100, 1 ) == 25 );
+static_assert( jkx::ForceCrystalGain( 175, 1 ) == 25 );
+static_assert( jkx::ForceCrystalGain( 190, 100 ) == 10 );
+static_assert( jkx::ForceCrystalGain( 200, 100 ) == 0 );
+static_assert( jkx::ForceCrystalGain( 60, 2147483647 ) == 65 );
+
 static_assert( jkx::AcceptSecurityKey( 4 ) && !jkx::AcceptSecurityKey( 5 ) );
 static_assert( jkx::SECURITY_KEY_BYTES == 24 );
 static_assert( jkx::FreeSecurityKeySlot( { } ) == 0 );
