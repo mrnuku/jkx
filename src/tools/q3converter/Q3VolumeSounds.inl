@@ -22,18 +22,17 @@ static bool ExportSpeakerNoise( const entityView_t &entities, int i, assetSet_t 
 		return true;
 	}
 	if ( mp && *noise == '*' ) {
-		const char *voice = SpeakerVoice( noise, outputNamespace.academy );
-		if ( !voice ) {
+		mapVolumeCue_t cue = { };
+		const bool receiver = BindSpeakerVoice( noise, outputNamespace.academy, i, cue );
+		if ( !cue.shader[ 0 ] ) {
 			common->Warning( "jkxQ3Convert: unsupported custom speaker %d '%s'", i, noise );
+		}
+		if ( !receiver ) {
 			return true;
 		}
 		if ( cues.Num( ) >= 16384 ) {
 			return false;
 		}
-		mapVolumeCue_t cue = { };
-		cue.sourceEntity   = i;
-		cue.key			   = "speaker_voice";
-		idStr::Copynz( cue.shader, voice, sizeof( cue.shader ) );
 		cues.Append( cue );
 		return true;
 	}

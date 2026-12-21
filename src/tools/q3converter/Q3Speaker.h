@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Q3Map.h"
+
 namespace q3converter {
 // bg_customSiegeSoundNames is also used in Team FFA and CTF.
 inline constexpr const char *const teamSpeakerKeys[] = {
@@ -67,5 +69,22 @@ inline const char *SpeakerVoice( const char *noise, bool academy ) {
 		}
 	}
 	return NULL;
+}
+
+// Academy Use_Target_Speaker runs BSET_USE before CG_CustomSound can
+// reject an alias. Preserve the activator and loop flags even when there
+// is no matching client bank. An empty voice key never names a sample.
+inline bool BindSpeakerVoice( const char *noise, bool academy, int entity, mapVolumeCue_t &cue ) {
+	if ( !noise || noise[ 0 ] != '*' ) {
+		return false;
+	}
+	const char *voice = SpeakerVoice( noise, academy );
+	if ( !voice && !academy ) {
+		return false;
+	}
+	cue.sourceEntity = entity;
+	cue.key			 = "speaker_voice";
+	idStr::Copynz( cue.shader, voice ? voice : "", sizeof( cue.shader ) );
+	return true;
 }
 }

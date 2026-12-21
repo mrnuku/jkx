@@ -531,9 +531,55 @@ static void TestLightningVolumes( fixture_t fixture ) {
 	}
 }
 
+static void TestSilentSpeaker( fixture_t fixture ) {
+	const char source[] =
+		"{ classname worldspawn }\n"
+		"{ classname target_speaker noise *confuse1 targetname alert spawnflags 4 usescript test/alert }\n";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
+	idList<unsigned char> bytes = fixture.Build( );
+	bspView_t bsp;
+	entityView_t entities;
+	char noise[ 64 ];
+	if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !entities.Open( bsp ) ||
+		 !entities.CopyAssetPath( 1, "noise", noise, sizeof( noise ) ) ) {
+		Check( false, "invalid silent speaker fixture" );
+		return;
+	}
+	mapVolumeCue_t cue = { };
+	Check( !BindSpeakerVoice( "*confuse1.wav", false, 1, cue ) &&
+			   !BindSpeakerVoice( "sound/test.wav", true, 1, cue ) &&
+			   BindSpeakerVoice( "*death3", true, 1, cue ) && !strcmp( cue.shader, "snd_death3" ) &&
+			   BindSpeakerVoice( noise, true, 1, cue ) && !cue.shader[ 0 ],
+		   "unavailable Academy voice retained a different sample" );
+	idList<mapVolumeCue_t> cues;
+	cues.Append( cue );
+	mapScriptRunner_t runner = { };
+	runner.sourceEntity = 1;
+	runner.worldTarget = true;
+	runner.relayCallback = true;
+	mapSettings_t settings;
+	settings.multiplayerArena = true;
+	settings.academyScene = true;
+	settings.entities = &entities;
+	settings.volumeCues = &cues;
+	settings.scriptRunners = &runner;
+	settings.scriptRunnerCount = 1;
+	testFile_t output;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, output, settings, report ), "silent Academy MP speaker conversion" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *speaker = strstr( map, "\"name\" \"q3_noise_1\"" );
+	Check( SwitchKey( speaker, "\"source_targetname\" \"alert\"" ) && SwitchKey( speaker, "\"spawnflags\" \"12\"" ) &&
+			   SwitchKey( speaker, "\"function\" \"jk3::icarus_runner_1\"" ) &&
+			   SwitchKey( speaker, "\"speaker_voice\" \"\"" ) && !SwitchKey( speaker, "\"snd_noise\"" ),
+		   "missing Academy NPC voice discarded the speaker use callback or supplied a substitute sound" );
+}
+
 // Model 1 is the 16-unit hull, model 2 the 48-unit hull. A single
 // target marker can serve multiple independently linked receivers.
 static void TestMapVolumes( fixture_t &fixture ) {
+	TestSilentSpeaker( fixture );
 	TestLightningVolumes( fixture );
 	TestStaticModelPose( fixture );
 	TestFighterTrain( fixture );
