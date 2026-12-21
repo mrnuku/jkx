@@ -8,6 +8,8 @@
 #include "src/framework/SessionLoading.h"
 #include "src/tools/q3converter/Q3Score.h"
 #include "src/tools/q3converter/Q3ItemIndex.h"
+#include "src/tools/q3converter/Q3WeaponFields.h"
+#include "src/tools/q3converter/Q3MissileCallback.h"
 
 idCommon	 *common	 = NULL;
 idCVarSystem *cvarSystem = NULL;
@@ -567,6 +569,17 @@ void TestRavenClip( ) {
 } // namespace
 
 int main( int argc, char **argv ) {
+	Check( AcceptWeaponField( "fireTime", "10000", false ) && !AcceptWeaponField( "altRange", "10001", true ),
+		   "fire and range limits" );
+	Check( !AcceptWeaponField( "energyPerShot", "-1", true ) && AcceptWeaponField( "altEnergyPerShot", "0", true ),
+		   "energy validation" );
+	Check( AcceptWeaponField( "ammoType", "AMMO_NONE", false ) && !AcceptWeaponField( "ammoType", "10", true ),
+		   "ammo ordinal validation" );
+	Check( !AcceptWeaponField( "ammoLowCount", "120", false ) && AcceptWeaponField( "ammoLowCount", "120", true ),
+		   "Academy concussion warning threshold" );
+	Check( MissileCallback( "BRYAR_FUNC", false ) && !MissileCallback( "tusk_shot_func", false ) &&
+			   MissileCallback( "tusk_shot_func", true ) && !MissileCallback( "unknown", true ),
+		   "missile callback lookup" );
 	Mem_Init( );
 	idStr::InitMemory( );
 	idDict::Init( );

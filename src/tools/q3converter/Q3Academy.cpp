@@ -11,6 +11,8 @@
 #include "Q3Skeletal.h"
 #include "Q3Combat.h"
 #include "Q3ItemIndex.h"
+#include "Q3MissileCallback.h"
+#include "Q3WeaponFields.h"
 #include "../../idlib/LangDict.h"
 
 namespace q3converter {
@@ -2885,6 +2887,8 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academ
 			return false;
 		}
 		idDict fields;
+		const missileCallback_t *primary   = NULL;
+		const missileCallback_t *alternate = NULL;
 		while ( lex.ReadToken( &token ) && token != "}" ) {
 			idToken value;
 			if ( !lex.ReadTokenOnLine( &value ) || value == "}" ) {
@@ -2916,6 +2920,25 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academ
 					return false;
 				}
 				fieldValue += value;
+			}
+			if ( !items && !AcceptWeaponField( token, fieldValue, academy ) ) {
+				common->Warning( "jkxQ3Convert: %s:%d ignoring out-of-range %s '%s'", path, lex.GetLineNum( ),
+								 token.c_str( ), fieldValue.c_str( ) );
+				continue;
+			}
+			const bool altCallback = !token.Icmp( "altmissilefuncname" );
+			if ( !items && ( altCallback || !token.Icmp( "missilefuncname" ) ) ) {
+				// WPN_FuncName and WPN_AltFuncName leave an earlier
+				// successful binding in place on an unknown label.
+				const missileCallback_t *callback = MissileCallback( fieldValue, academy );
+				if ( !callback ) {
+					common->Warning( "jkxQ3Convert: %s:%d %s unresolved %s '%s'", path, lex.GetLineNum( ),
+									 fields.GetString( "weapontype" ), token.c_str( ), fieldValue.c_str( ) );
+				} else if ( altCallback ) {
+					alternate = callback;
+				} else {
+					primary = callback;
+				}
 			}
 			fields.Set( token, fieldValue );
 			lex.SkipRestOfLine( );
@@ -3022,6 +3045,12 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academ
 				weaponPool = output.Length( );
 			}
 			output += va( "\t\"source_%s\" \"%s\"\n", field, value.c_str( ) );
+		}
+		if ( weapon && primary ) {
+			output += va( "\t\"source_missilecallback\" \"%s\"\n", primary->function );
+		}
+		if ( weapon && alternate ) {
+			output += va( "\t\"source_altmissilecallback\" \"%s\"\n", alternate->function );
 		}
 		if ( weapon ) {
 			authoredPool = fields.FindKey( "ammotype" ) != NULL;

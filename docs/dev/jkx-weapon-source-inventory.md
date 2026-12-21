@@ -1797,8 +1797,8 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Load firing and damage profiles](#scope-weapon-fire-definitions)
 
-- **JK2SP** · partial · `weapon.fire-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. Weapon FireProfile callers resolve primary and alternate delay from the Outcast switch. This does not supply the complete data-driven range, damage and splash schema.
-- **JK3SP** · partial · `weapon.fire-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. Weapon FireProfile reads converted fire and altfire delays from WeaponDataSP. ArsenalTable carries damage and splash fields but omits the range keys.
+- **JK2SP** · partial · `weapon.fire-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. [Fire and missile declarations](#a0-fire-and-missile-declarations) covers timing and range. OpenJK damage fallback remains under review.
+- **JK3SP** · partial · `weapon.fire-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. [Fire and missile declarations](#a0-fire-and-missile-declarations) covers timing and range. OpenJK damage fallback remains under review.
 
 ### Implementation weapon-flechette-proximity
 
@@ -1890,8 +1890,8 @@ Additional variants reviewed against `2909bd671`
 
 [Load weapon presentation bindings](#scope-weapon-presentation-definitions)
 
-- **JK2SP** · partial · `weapon.presentation-definitions.sp.owner2` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PlayerBryar`. The converter command calls ExportJK2PlayerBryar, emitting weaponclass, viewmodel, projectile definitions, fire and charge sounds and icon. This covers a fixed profile, not all weapons.dat callbacks.
-- **JK3SP** · partial · `weapon.presentation-definitions.sp.owner1` · `src/tools/q3converter/Q3Academy.cpp:ArsenalTable`. ArsenalTable emits weaponclass, weaponmodel and weaponicon. Callback, lights, sound and effect keys are outside this whitelist and consumption of the exported fields needs review.
+- **JK2SP** · partial · `weapon.presentation-definitions.sp.owner2` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PlayerBryar`. [Fire and missile declarations](#a0-fire-and-missile-declarations) covers callback selection at import. Runtime correspondence remains under review.
+- **JK3SP** · partial · `weapon.presentation-definitions.sp.owner1` · `src/tools/q3converter/Q3Academy.cpp:ArsenalTable`. [Fire and missile declarations](#a0-fire-and-missile-declarations) covers callback selection at import. Runtime correspondence remains under review.
 
 ### Implementation weapon-rocket-interception
 
@@ -2218,3 +2218,11 @@ Raven 85f5846 and OpenJK codeJK2 keep weaponNum between WP_ParseWeaponParms bloc
 In both campaigns the selected weapon supplies the warning threshold, with blaster and rockets in native inventory, power cells, bolts, explosives and emplaced rounds in actor state. Force crystals supply forcePower through Add_Ammo2. Player and NPC grant rules now read the receiving campaign maximum, as does gun loading. Full charge grants 25, partial charge stops at maximum plus 25 and the final ceiling is twice the maximum. Multiplayer grant and prediction rules remain separate.
 
 Both campaign exports passed the table checks (106 and 117 item keys). CampaignInventoryTest and EmplacedSPTest passed zero capacity, reduced maxima and overcharge boundaries on Release F30B48DC5179. Live pickup and seat checks remain pending.
+
+### A0 fire and missile declarations
+
+Both campaign parsers reject invalid integer assignments before replacing earlier values. This includes the 10000 limit for range and fire time and Academy’s larger low-ammo threshold. Both OpenJK game trees only write range and altRange. Damage and splash keys came with OpenJK 03965b67 and 12078085. Neither original campaign asset table sets them. Confirm default damage consumers independently before closing fire definitions.
+
+The native importer resolves 18 common labels and three Academy-only labels, separately for primary and alternate fire. Unknown labels emit a diagnostic without replacing an earlier valid callback. The original token and canonical function identity remain available. Raven CG_Missile selects by fire mode. JKX retains native projectile presentation. Callback metadata alone cannot establish that every native effect consumes the equivalent binding.
+
+Q3RavenTextTest passed parser limits and callback gating. Re-exporting the two arsenals in the staged Vulkan runtime passed per-weapon checks for both fire modes across 23 Outcast and 29 Academy weapon records. No map changes.
