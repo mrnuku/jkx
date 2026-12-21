@@ -27,6 +27,8 @@ constexpr int SaberPowerJK3MP( saberMoveName_t move, int style, int elapsed, int
 			return elapsed >= 600 && remaining > 1000 ? 3 : 0;
 		case LS_A_FLIP_STAB:
 			return elapsed > 300 && remaining > 1300 ? 3 : 0;
+		case LS_ROLL_STAB:
+			return elapsed <= 400 ? 3 : 0;
 		case LS_JUMPATTACK_DUAL:
 			return ( elapsed >= 400 && remaining >= 1450 ) || ( elapsed >= 1100 && remaining >= 400 ) ? 3 : 0;
 		case LS_BUTTERFLY_LEFT:
@@ -38,7 +40,8 @@ constexpr int SaberPowerJK3MP( saberMoveName_t move, int style, int elapsed, int
 }
 
 constexpr bool SaberSpecialContactJK3MP( saberMoveName_t move ) {
-	return ( move >= LS_A_BACKSTAB && move <= LS_A_FLIP_SLASH ) || move == LS_JUMPATTACK_DUAL || ButterflyJK3MP( move );
+	return ( move >= LS_A_BACKSTAB && move <= LS_A_FLIP_SLASH ) || move == LS_ROLL_STAB || move == LS_JUMPATTACK_DUAL ||
+		   ButterflyJK3MP( move );
 }
 
 constexpr bool SaberAttackContactJK3MP( saberMoveName_t move ) {
@@ -87,13 +90,13 @@ constexpr int InjuredSaberDamageJK3MP( int damage, int limbs ) {
 }
 
 // G_GetAttackDamage uses remaining torso time. The controller already scales the duration.
-constexpr int AttackDamageJK3MP( int duration, int remaining, int maximum, float peak ) {
+constexpr int AttackDamageJK3MP( int duration, int remaining, int maximum, float peak, int minimum = 2 ) {
 	if ( duration <= 0 ) {
-		return 2;
+		return minimum;
 	}
 	const float point  = remaining / ( duration * ( 1.0f - peak ) );
 	const int	damage = int( maximum * ( point > 1.0f ? 2.0f - point : point ) );
-	return damage < 2 ? 2 : damage;
+	return damage < minimum ? minimum : damage;
 }
 
 constexpr int SaberTraceDamageJK3MP( saberMoveName_t move, int style, int time, int start, int end, int attackWound,
@@ -106,6 +109,14 @@ constexpr int SaberTraceDamageJK3MP( saberMoveName_t move, int style, int time, 
 	}
 	const int duration	= end - start;
 	const int remaining = end - time;
+	if ( move == LS_ROLL_STAB ) {
+		// CheckSaberDamage applies the generic special ramp after the style's own damage.
+		const int base = style == 6 || style == 7 ? AttackDamageJK3MP( duration, remaining, 90, 0.5f )
+						 : style == 3			  ? 100
+						 : style == 2			  ? 60
+												  : 35;
+		return AttackDamageJK3MP( duration, remaining, base + 5, 0.5f, 5 );
+	}
 	if ( style == 6 || style == 7 ) {
 		const int damage = AttackDamageJK3MP( duration, remaining, move <= LS_A_T2B ? 70 : 90, 0.5f );
 		// The general special-attack branch ramps a second time after the

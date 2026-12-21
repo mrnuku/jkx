@@ -280,6 +280,22 @@ void jkxWeaponSaber::AdjustAttackJK3( idPlayer &actor ) {
 		return;
 	}
 	usercmd_t &cmd		= actor.usercmd;
+	const int  roll		= actor.spawnArgs.GetInt( "roll_until" ) - gameLocal.time;
+	if ( roll > 0 ) {
+		int power = actor.spawnArgs.GetInt( "forcePower", "100" );
+		if ( TryRollStab( actor.spawnArgs.GetInt( "roll_direction" ) == 0, roll, power ) ) {
+			actor.spawnArgs.Delete( "roll_until" );
+			actor.spawnArgs.SetInt( "forcePower", power );
+		} else {
+			return;
+		}
+	}
+	if ( RollStabActive( ) ) {
+		cmd.forwardmove = 0;
+		cmd.rightmove	= 0;
+		cmd.upmove		= -127;
+		return;
+	}
 	idPhysics *physics	= actor.GetPhysics( );
 	const idPhysics_Player &body	 = *static_cast<idPhysics_Player *>( actor.GetPlayerPhysics( ) );
 	const bool				grounded = body.HasWalkableSupport( );

@@ -249,6 +249,12 @@ constexpr bool SpecialJumpMP( jumpMove_t move, bool academy ) {
 						  InVerticalWallMoveMP( move ) || AerialMP( move ) ) );
 }
 
+// Outcast PM_Weapon writes WP_SABER into both the command and current slot.
+// PM_InRollComplete still applies after the legs timer hits zero.
+constexpr bool KeepSaberJK2MP( jumpMove_t move, bool lastRoll ) {
+	return InRollMP( move ) || SpecialJumpMP( move, false ) || lastRoll;
+}
+
 // PM_CrashLand restores the weapon stance before PM_Weapon can start
 // another attack. Don't restart the interrupted pose after the legs recover.
 struct weaponLandingMP_t {

@@ -4830,3 +4830,7 @@ The casting owner resets the equipped player saber or Jedi held controller when 
 ### F9 Lightning defense
 
 Academy tests actual hilt availability and special move ownership before parry. Delay and damage reduction are separate decisions. See [F9](jkx-force-source-inventory.md#f9-persistence-and-defense).
+
+### A2 roll-stab contact
+
+The Academy arena roll-stab uses the existing held move. It has a 400 ms attack power window and a five-point minimum on the special damage ramp. The existing ramp retains its two-point default for other attacks. ARevisitRollTest checks trigger costs, style damage, deadlines and snapshot admissibility. [Live roll and replay evidence](jkx-weapon-source-inventory.md#a2-roll-stab) covers the request only.

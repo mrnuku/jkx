@@ -247,6 +247,7 @@ public:
 	void ClientPredictionThink( ) override;
 	void EndMove( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd );
 
+	bool MustKeepSaberJK2MP( ) const;
 	bool RolledOnLanding( ) const {
 		return !stepSupported && predicted.jumpMoveTime == gameLocal.time && jkx::InRollMP( predicted.jumpMove );
 	}
