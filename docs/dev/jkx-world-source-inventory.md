@@ -4480,3 +4480,11 @@ Raven d71d53e codemp/game/g_spawn.c:519–521 disables misc_bsp registration. Fo
 Staged Release 38E49DBC7F38 and game module 5ADC11B51DA1 matched the linked build. Native RBSP fixtures passed, including CTF case sensitivity and both Duel rules. Synthetic Vulkan FFA conversion excluded a missing notfree child and emitted three solid brushes with aliases 1-test and 2-test at (90, 9, 17) and (-90, 9, 17). With Team enabled on the same input the converter diagnosed mode-specific collision at entity 2 instead of exporting incorrect permanent hulls.
 
 The scene converter merges world hulls statically. Conditional placements need a mode-aware collision and child activation owner before one output can serve incompatible rules. Check the same placement in both modes with a blocked hull trace, alias lookup and client join. No live match credit.
+
+### W8 Campaign Force crystals
+
+Raven 85f5846 code/game/g_items.cpp:111–181 and d71d53e code/game/g_items.cpp:114–184 share the Add_Ammo2 and Pickup_Ammo Force path, retained in OpenJK. A positive authored count overrides item quantity. Below 100 a crystal can reach 125. From 100 onward each adds 25 up to 200. BG_CanItemBeGrabbed rejects a subsequent full-pool touch. A pickup reaching 200 still succeeds because Pickup_Ammo ignores the capped return from Add_Ammo2.
+
+The original Shadowtrooper implementation in ebad55ba2 handled player charge. Player and NPC now share the positive grant calculation. An explicit actor forcePower wins. Jedi and Academy jetpack troops start from 100 when unset, ordinary NPCs from zero. Gated campaign target grants complete through the existing item owner, without player notifications on the NPC path. Arena callers, ordinary health, armor and MP pickup messages are unchanged. NPC conventional ammunition, extra weapon slots, saber handoff and specialized shields remain separate.
+
+The Release combat policy fixture passed quantity override, threshold, saturation and overflow boundaries. For W9 use a flagged item with an NPC activator. Check that repeated target chains consume only accepted crystals, the local player keeps its own charge, and save/load retains the recipient pool.

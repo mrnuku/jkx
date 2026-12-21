@@ -4569,6 +4569,18 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 		// Pickup_Holdable consumes the loose item and fires its targets
 		// even when all five security key slots are occupied.
 		jkx::SecurityKeyGive( *this, key );
+	} else if ( item.spawnArgs.FindKey( "inv_ammo_force" ) ) {
+		const char *kind	= spawnArgs.GetString( "npc_class" );
+		const bool	jetpack = academy && ( !idStr::Icmp( kind, "bobafett" ) || !idStr::Icmp( kind, "rockettrooper" ) );
+		// NPC_Begin gives jetpack troops Levitation. Ordinary NPCs have no
+		// initial pool, but can still receive crystals through Touch_Item.
+		const int energy = spawnArgs.GetInt( "forcePower", IsType( jkxJedi::Type ) || jetpack ? "100" : "0" );
+		const int gain	 = jkx::ForceCrystalGain( energy, item.spawnArgs.GetInt( "inv_ammo_force" ),
+												  item.spawnArgs.GetInt( "count" ) );
+		if ( !gain ) {
+			return false;
+		}
+		spawnArgs.SetInt( "forcePower", energy + gain );
 	} else if ( armorQuantity > 0 ) {
 		// CheckArmor gives mechanical shields their own damage and recharge rules.
 		const char *kind = spawnArgs.GetString( "npc_class" );
