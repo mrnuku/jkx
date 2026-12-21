@@ -2,12 +2,10 @@
 static bool Drainable( idActor &caster, idEntity *target ) {
 	return target && target != &caster && target->IsType( idActor::Type ) && target->health > 0 &&
 		   target->fl.takedamage && !target->IsHidden( ) && !target->spawnArgs.GetBool( "force_immune" ) &&
-		   !target->IsType( jkxGroundDroid::Type ) && !target->IsType( jkxImperialProbe::Type ) &&
-		   !target->IsType( jkxGalakMech::Type ) && !target->spawnArgs.GetBool( "droid" ) &&
-		   !ForceClass( *target, "sand_creature" ) && !ForceClass( *target, "atst" ) &&
-		   !ForceClass( *target, "minemonster" ) && !ForceClass( *target, "seeker" ) &&
-		   !ForceClass( *target, "sentry" ) && !ForceClass( *target, "saber_droid" ) &&
-		   !ForceClass( *target, "assassin_droid" ) && static_cast<idActor *>( target )->team != caster.team &&
+		   !target->spawnArgs.GetBool( "no_force" ) && !MechanicalActorSP( *target ) &&
+		   !ForceClass( *target, "sand_creature" ) && !ForceClass( *target, "vehicle" ) &&
+		   !ForceClass( *target, "minemonster" ) &&
+		   ( static_cast<idActor *>( target )->team != caster.team || ForceEnemySP( caster ) == target ) &&
 		   !jkxSaberMoveController::IsPaired( target );
 }
 
@@ -72,7 +70,7 @@ static void ForceDrainDamage( idActor &caster, idEntity &victim, int rank, bool 
 static idEntity *DrainTrace( idActor &caster, const idVec3 &start, const idVec3 &end ) {
 	trace_t trace;
 	gameLocal.TracePoint( &caster, trace, start, end, MASK_SHOT_BOUNDINGBOX, &caster );
-	return trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
+	return trace.fraction > 0.0f && trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
 }
 
 bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
@@ -92,7 +90,7 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 	}
 	const idVec3 eye = caster.GetEyePosition( );
 	if ( !active ) {
-		idEntity  *target = DrainTrace( caster, eye, eye + forward * 64.0f );
+		idEntity  *target = DrainTrace( caster, eye, eye + forward * drainGrabRangeJK3 );
 		const bool grab	  = !args.GetBool( "saber_active" ) && Drainable( caster, target ) &&
 							CanHoldJK3( *target, true ) && caster.GetPhysics( )->HasGroundContacts( ) &&
 							target->GetPhysics( )->HasGroundContacts( );
@@ -133,9 +131,11 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 	if ( args.GetInt( "force_drain_target" ) ) {
 		ref.SetSpawnId( args.GetInt( "force_drain_target" ) );
 		idEntity *target = ref.GetEntity( );
+		// Once grabbed, Raven checks separation rather than retracing
+		// the original eye ray as the victim moves against the caster.
 		if ( !Drainable( caster, target ) ||
-			 ( target->GetPhysics( )->GetOrigin( ) - caster.GetPhysics( )->GetOrigin( ) ).LengthSqr( ) > 96 * 96 ||
-			 DrainTrace( caster, eye, target->GetPhysics( )->GetAbsBounds( ).GetCenter( ) ) != target ) {
+			 !KeepDrainGrabJK3(
+				 ( target->GetPhysics( )->GetOrigin( ) - caster.GetPhysics( )->GetOrigin( ) ).LengthSqr( ) ) ) {
 			ForcePowerStopJK3( caster, campaignPower_t::Drain );
 			return false;
 		}
@@ -161,7 +161,7 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 													  : 200 + gameLocal.random.RandomInt( 601 ) ) );
 		drained = 3;
 	} else if ( rank == 2 ) {
-		idEntity *target = DrainTrace( caster, eye, eye + forward * 512.0f );
+		idEntity *target = TraceForceRaySP( caster, forward, true );
 		if ( Drainable( caster, target ) ) {
 			if ( CheckForceDraineeStopMe( caster, *target, false ) ) {
 				return false;
@@ -171,24 +171,43 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 		}
 	} else {
 		const idVec3 hand = LightningHand( caster );
+		const idVec3 origin = caster.GetPhysics( )->GetOrigin( ) - caster.GetPhysics( )->GetGravityNormal( ) * 24.0f;
 		idEntity	*targets[ MAX_GENTITIES ];
 		const int	 count =
-			gameLocal.EntitiesTouchingBounds( &caster, idBounds( eye ).Expand( 512 ), -1, targets, MAX_GENTITIES );
+			gameLocal.EntitiesTouchingBounds( &caster, idBounds( origin ).Expand( 512 ), -1, targets, MAX_GENTITIES );
+		const pvsHandle_t pvs = gameLocal.pvs.SetupCurrentPVS( hand );
 		for ( int i = 0; i < count; ++i ) {
 			idEntity *target = targets[ i ];
 			if ( !Drainable( caster, target ) ) {
 				continue;
 			}
-			const idVec3 center = target->GetPhysics( )->GetAbsBounds( ).GetCenter( );
-			idVec3		 dir	= center - hand;
-			if ( dir.Normalize( ) < 512 && dir * forward >= 0.5f && DrainTrace( caster, hand, center ) == target ) {
-				if ( CheckForceDraineeStopMe( caster, *target, false ) ) {
-					continue;
-				}
-				ForceDrainDamage( caster, *target, rank, false, dir );
-				++drained;
+			const idBounds bounds = target->GetPhysics( )->GetAbsBounds( );
+			const idVec3   center = bounds.GetCenter( );
+			idVec3		   dir	  = center - origin;
+			dir.Normalize( );
+			// Like Lightning, measure to the bounds and aim at their center.
+			// Drain checks the hand PVS but traces from the caster origin.
+			if ( !LightningTarget( bounds.ShortestDistance( origin ), dir * forward, 512.0f ) ||
+				 !gameLocal.pvs.InCurrentPVS( pvs, center ) ) {
+				continue;
 			}
+			trace_t hit;
+			gameLocal.TracePoint( &caster, hit, origin, center, MASK_SHOT_RENDERMODEL, &caster );
+			if ( hit.fraction < 1.0f && gameLocal.GetTraceEntity( hit ) != target ) {
+				continue;
+			}
+			if ( target->IsType( jkxJedi::Type ) && target->spawnArgs.GetInt( "force_jump_level" ) > 0 &&
+				 gameLocal.random.RandomInt( 5 ) == 0 &&
+				 !static_cast<jkxJedi *>( target )->DodgeEvasion( caster, origin, center ) ) {
+				continue;
+			}
+			if ( CheckForceDraineeStopMe( caster, *target, false ) ) {
+				continue;
+			}
+			ForceDrainDamage( caster, *target, rank, false, dir );
+			++drained;
 		}
+		gameLocal.pvs.FreeCurrentPVS( pvs );
 	}
 	ForcePowerDrain( caster, Max( 1, drained ) );
 	return true;

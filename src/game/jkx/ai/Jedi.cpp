@@ -24,7 +24,11 @@
 #include "../sp/weapon/MissileImpact.inl"
 #include "../jk3sp/ai/JediTactics.h"
 #include "../jk3sp/force/Reserve.h"
+#include "../jk3sp/force/ThrowDefense.h"
 #include "../sp/force/Eligibility.h"
+#include "../sp/ai/ForceCounter.h"
+#include "../sp/force/ActorTarget.h"
+#include "../combat/LedgeDive.h"
 #include "GalakMech.h"
 #include "PortableSentry.h"
 #include "../../ai/AI_Manager.h"
@@ -1000,9 +1004,9 @@ static bool DeflectGrab( const idActor &actor ) {
 }
 
 static bool BossCharacterJK3( const idActor &actor ) {
-	return DeflectGrab( actor ) || jkx::ForceClass( actor, "alora_dual" ) ||
-		   jkx::ForceClass( actor, "tavion_scepter" ) || jkx::ForceClass( actor, "yoda" ) ||
-		   actor.spawnArgs.GetBool( "boss_character" );
+	const char *type = actor.spawnArgs.GetString( "npc_type", actor.GetEntityDefName( ) );
+	return DeflectGrab( actor ) || !idStr::Icmp( type, "alora_dual" ) || !idStr::Icmp( type, "tavion_scepter" ) ||
+		   !idStr::Icmp( type, "yoda" ) || actor.spawnArgs.GetBool( "boss_character" );
 }
 
 static void PainDefenseJK3( jkxJedi &self, idActor &attacker, const char *damageDef, int damage ) {
@@ -3713,8 +3717,10 @@ bool jkxJedi::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const 
 // Outcast AI_Jedi::Jedi_DodgeEvasion and G_GetHitLocFromSurfName (MOD_UNKNOWN).
 bool jkxJedi::DodgeEvasion( idEntity &shooter, const idVec3 &start, const idVec3 &end ) {
 	const int now = gameLocal.time;
-	if ( health <= 0 || !jkx::HasEquippedSaber( *this ) || !GetPhysics( )->HasGroundContacts( ) ||
-		 now < spawnArgs.GetInt( "dodgeMoveUntil" ) || GetModelDefHandle( ) < 0 ) {
+	const bool saber = jkx::HasEquippedSaber( *this );
+	if ( health <= 0 || ( !saber && !( AcademyBehavior( ) && spawnArgs.GetInt( "force_jump_level" ) > 0 ) ) ||
+		 !GetPhysics( )->HasGroundContacts( ) || now < spawnArgs.GetInt( "dodgeMoveUntil" ) ||
+		 GetModelDefHandle( ) < 0 ) {
 		return false;
 	}
 	modelTrace_t hit;
@@ -3771,11 +3777,12 @@ bool jkxJedi::DodgeEvasion( idEntity &shooter, const idVec3 &start, const idVec3
 	} else if ( !clip ) {
 		return false;
 	}
-	if ( CombatPhase( ) == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel" ) == FORCE_GRIP ) {
+	const bool shortJump = low && AcademyBehavior( ) && !saber && jkx::ForceClass( *this, "reborn" );
+	if ( !shortJump && CombatPhase( ) == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel" ) == FORCE_GRIP ) {
 		EndForceChannel( false );
 	}
 	if ( low ) {
-		JumpWithClearance( 320, vec3_zero, false, false );
+		JumpWithClearance( shortJump ? 280 : 320, vec3_zero, false, false );
 	} else {
 		if ( !StartPhase( RECOVER, clip ) ) {
 			return false;
@@ -4125,9 +4132,9 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 }
 
 bool jkxJedi::ResistLightning( ) {
-	if ( health <= 0 || ( jkx::AcademyForce( *this ) ? !BossCharacterJK3( *this )
-													 : ( idStr::Icmp( GetEntityDefName( ), "luke" ) &&
-														 idStr::Icmp( GetEntityDefName( ), "desann" ) ) ) ) {
+	if ( health <= 0 || ( jkx::AcademyForce( *this )
+							  ? !BossCharacterJK3( *this )
+							  : ( !jkx::ForceClass( *this, "luke" ) && !jkx::ForceClass( *this, "desann" ) ) ) ) {
 		return false;
 	}
 	const bool fullBody = ResistPoseUsesBothChannels( *this );
@@ -4144,10 +4151,19 @@ bool jkxJedi::ResistPoseUsesBothChannels( idActor &actor ) {
 		   !jkx::SpinFlipOrRollPose( actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
 }
 
+static bool RankedGrabDefender( const idActor &actor ) {
+	// Legacy Outcast profiles such as rebornfencer carry the archetype in
+	// their definition name. An explicit NPC class always takes precedence.
+	const bool reborn = !jkx::AcademyForce( actor ) && !actor.spawnArgs.FindKey( "npc_class" ) &&
+						!idStr::Icmpn( actor.GetEntityDefName( ), "reborn", 6 );
+	return reborn || jkx::ForceClass( actor, "reborn" ) || jkx::ForceClass( actor, "shadowtrooper" ) ||
+		   jkx::ForceClass( actor, "jedi" );
+}
 
 bool jkxJedi::RepelDrain( idActor &caster, int rank ) {
-	if ( !DeflectGrab( *this ) &&
-		 ( jkx::ForceClass( *this, "alora" ) || rank > 1 || WeaponBusy( ) || Rank( ) == jk2::RANK_CIVILIAN ) ) {
+	// Raven excludes Alora from Drain's rank check, but includes her for Grip.
+	if ( !jkx::CounterGrabSP( DeflectGrab( *this ), RankedGrabDefender( *this ), Rank( ) > jk2::RANK_CIVILIAN, rank,
+							  true, WeaponBusy( ) ) ) {
 		return false;
 	}
 	PlayDeflectSound( );
@@ -4191,12 +4207,12 @@ bool jkxJedi::BreakForceJK3( idActor &caster, bool drain, bool grab ) {
 }
 
 bool jkxJedi::RepelGrip( idActor &caster, int gripRank ) {
-	if ( jkx::AcademyForce( *this ) && DeflectGrab( *this ) ) {
-		PlayDeflectSound( );
-		PushGripCaster( caster );
-		return true;
-	}
-	if ( idStr::Icmp( GetEntityDefName( ), "desann" ) != 0 && ( Rank( ) == jk2::RANK_CIVILIAN || gripRank > 1 ) ) {
+	const bool academy = jkx::AcademyForce( *this );
+	const bool always  = academy ? DeflectGrab( *this ) : jkx::ForceClass( *this, "desann" );
+	const bool ranked  = RankedGrabDefender( *this ) ||
+						 ( academy ? jkx::ForceClass( *this, "alora" )
+								   : ( jkx::ForceClass( *this, "tavion" ) || jkx::ForceClass( *this, "luke" ) ) );
+	if ( !jkx::CounterGrabSP( always, ranked, Rank( ) > jk2::RANK_CIVILIAN, gripRank, false, false ) ) {
 		return false;
 	}
 	PlayDeflectSound( );
@@ -4254,35 +4270,93 @@ void jkxJedi::HoldForceThrow( bool pull, bool torsoOnly ) {
 	}
 }
 
+namespace jkx {
+// PM_SaberCanInterruptMove protects a matching move, not an old controller
+// identity left over after script or pain took the torso. Single kicks are
+// interruptible even though the broader special-attack test includes them.
+static bool CanInterruptResistJK3( const idAnimBlend &torso, const jkxSaberMoveController &moves, int style ) {
+	const char			 *clip = torso.AnimFullName( );
+	const saberMoveName_t move = moves.Current( );
+	const bool kick = ( move >= LS_KICK_F && move <= LS_KICK_L ) || ( move >= LS_KICK_F_AIR && move <= LS_KICK_L_AIR );
+	if ( !kick && move != LS_JUMPATTACK_ARIAL_LEFT && move != LS_JUMPATTACK_ARIAL_RIGHT &&
+		 moves.Phase( ) != jkxSaberMoveController::PHASE_NONE &&
+		 moves.Phase( ) != jkxSaberMoveController::PHASE_RETURN &&
+		 !idStr::Icmp( clip, jkxSaberMoveController::Clip( move, style ) ) ) {
+		return false;
+	}
+	static const char *const singleKicks[] = { "BOTH_A7_KICK_F",	 "BOTH_A7_KICK_B",	   "BOTH_A7_KICK_L",
+											   "BOTH_A7_KICK_R",	 "BOTH_A7_KICK_F_AIR", "BOTH_A7_KICK_B_AIR",
+											   "BOTH_A7_KICK_L_AIR", "BOTH_A7_KICK_R_AIR" };
+	for ( const char *name : singleKicks ) {
+		if ( !idStr::Icmp( clip, name ) ) {
+			return true;
+		}
+	}
+	return !SpecialAttackForVariant( clip, gameVariant_t::JK3SP );
+}
+}
+
+static bool ForcedKylePull( const idActor &caster, bool pull ) {
+	return pull && jkx::AcademyForce( caster ) && jkx::ForceClass( caster, "kyle" ) &&
+		   ( caster.spawnArgs.GetInt( "spawnflags" ) & 1 ) &&
+		   caster.spawnArgs.GetInt( "kyleTakesSaber" ) <= gameLocal.time;
+}
+
 // ForceThrow gives the human defender a counter before testing the ordinary shove.
 bool jkxJedi::PlayerResistsThrow( idPlayer &player, bool pull, int rank ) {
 	const int		   now	 = gameLocal.time;
 	const idAnimBlend &legs	 = *player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
 	const bool		   saber = player.weapon && player.weapon->IsType( jkxWeaponSaber::Type );
-	if ( player.health <= 0 || player.spawnArgs.GetInt( "force_grip_target" ) != 0 ||
-		 ( !idStr::Icmp( GetEntityDefName( ), "desann" ) && JediRandomInt( 3 ) != 0 ) ||
-		 !player.GetPhysics( )->HasGroundContacts( ) || jk2::InKnockdown( legs, now ) ||
-		 jkxSaberMoveController::IsPaired( &player ) ||
-		 ( !saber && idStr::Icmp( player.spawnArgs.GetString( va( "def_weapon%d", player.GetCurrentWeapon( ) ) ),
-								  "weapon_fists" ) != 0 ) ) {
+	const bool		   academy = jkx::AcademyForce( player );
+	const int		   absorb  = jkx::ActiveRank( player, jkx::campaignPower_t::Absorb );
+	const float		   facing =
+		jkx::ForceFacingSP( jkx::OutcastActorOrigin( *this ) - player.GetEyePosition( ), player.viewAngles );
+	const bool noResist = ForcedKylePull( *this, pull );
+	if ( absorb ) {
+		jkx::AbsorbConversion( player, rank, jkx::ThrowAbsorbCostJK3( rank ) );
+	}
+	if ( noResist || player.health <= 0 ) {
 		return false;
 	}
-	int weaponEnd = player.spawnArgs.GetInt( "force_weapon_until" );
-	if ( saber ) {
-		weaponEnd = Max( weaponEnd, static_cast<jkxWeaponSaber *>( player.weapon )->HeldMoves( ).EndTime( ) );
+	if ( jkx::AbsorbCountersThrowJK3( absorb, facing ) ) {
+		// At master rank, the incoming power disappears without a reaction.
+		if ( absorb == 3 ) {
+			return true;
+		}
+	} else {
+		const bool boss = jkx::ForceClass( *this, "desann" ) ||
+						  ( AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_type" ), "yoda" ) );
+		if ( ( academy && jkx::BusyResistingThrowJK3( now, player.spawnArgs.GetInt( "force_rage_recovery" ),
+													  player.spawnArgs.GetInt( "force_drain_target" ) != 0 ) ) ||
+			 player.spawnArgs.GetInt( "force_grip_target" ) != 0 || ( boss && JediRandomInt( 3 ) != 0 ) ||
+			 !player.GetPhysics( )->HasGroundContacts( ) || jk2::InKnockdown( legs, now ) ||
+			 jkxSaberMoveController::IsPaired( &player ) ||
+			 ( !saber && idStr::Icmp( player.spawnArgs.GetString( va( "def_weapon%d", player.GetCurrentWeapon( ) ) ),
+									  "weapon_fists" ) != 0 ) ) {
+			return false;
+		}
+		int weaponEnd = player.spawnArgs.GetInt( "force_weapon_until" );
+		if ( saber ) {
+			weaponEnd = Max( weaponEnd, static_cast<jkxWeaponSaber *>( player.weapon )->HeldMoves( ).EndTime( ) );
+		}
+		if ( weaponEnd - now >= now ) {
+			return false;
+		}
+		const int defense = player.spawnArgs.GetInt( pull ? "force_pull_level" : "force_push_level" );
+		if ( player.spawnArgs.GetInt( "forcePushUntil" ) <= now &&
+			 JediRandomInt( Max( 1, ( defense - rank ) * 2 + 2 ) ) == 0 ) {
+			return false;
+		}
+		if ( facing <= 0.3f ) {
+			return false;
+		}
 	}
-	if ( weaponEnd - now >= now ) {
-		return false;
-	}
-	const int defense = player.spawnArgs.GetInt( pull ? "force_pull_level" : "force_push_level" );
-	if ( player.spawnArgs.GetInt( "forcePushUntil" ) <= now &&
-		 JediRandomInt( Max( 1, ( defense - rank ) * 2 + 2 ) ) == 0 ) {
-		return false;
-	}
-	idVec3 towardCaster = jkx::OutcastActorOrigin( *this ) - player.GetEyePosition( );
-	towardCaster.Normalize( );
-	if ( towardCaster * player.viewAngles.ToForward( ) <= 0.3f ) {
-		return false;
+	if ( academy && saber ) {
+		jkxWeaponSaber &weapon = *static_cast<jkxWeaponSaber *>( player.weapon );
+		if ( !jkx::CanInterruptResistJK3( *player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO ), weapon.HeldMoves( ),
+										  weapon.MoveStyle( ) ) ) {
+			return true;
+		}
 	}
 	if ( saber ) {
 		static_cast<jkxWeaponSaber *>( player.weapon )->StopSwing( );
@@ -4300,12 +4374,17 @@ bool jkxJedi::PlayerResistsThrow( idPlayer &player, bool pull, int rank ) {
 		physics.SetLinearVelocity( vec3_zero );
 		physics.SetKnockBack( hold );
 	}
-	const int clip = player.GetAnimator( )->GetAnim( "BOTH_RESISTPUSH" );
 	player.spawnArgs.SetBool( "force_resist_both", both );
 	player.spawnArgs.Set( "force_pose", "BOTH_RESISTPUSH" );
 	player.spawnArgs.SetInt( "force_pose_start", now );
 	player.spawnArgs.SetInt( "force_weapon_until", now + hold );
-	player.spawnArgs.SetInt( "forcePushUntil", now + player.GetAnimator( )->AnimLength( clip ) + 500 );
+	// Only Outcast makes this reaction count as another active hand push.
+	if ( !academy ) {
+		const int clip = player.GetAnimator( )->GetAnim( "BOTH_RESISTPUSH" );
+		player.spawnArgs.SetInt( "forcePushUntil", now + player.GetAnimator( )->AnimLength( clip ) + 500 );
+	} else if ( !running ) {
+		player.spawnArgs.SetInt( "forcePushTime", now + 600 );
+	}
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "PLAYER_THROW_RESIST t=%d caster=%s pull=%d rank=%d both=%d until=%d\n", now, GetName( ),
 						  int( pull ), rank, int( both ), now + hold );
@@ -4316,22 +4395,45 @@ bool jkxJedi::PlayerResistsThrow( idPlayer &player, bool pull, int rank ) {
 // ForceThrow's target-side automatic defense for a living saber NPC.
 bool jkxJedi::ResistJediThrow( idActor &caster, bool pull, int rank ) {
 	const int now = gameLocal.time;
+	const bool academy	= AcademyBehavior( );
+	const bool noResist = ForcedKylePull( caster, pull );
+	const int  absorb	= jkx::ActiveRank( *this, jkx::campaignPower_t::Absorb );
+	if ( absorb ) {
+		jkx::AbsorbConversion( *this, rank, jkx::ThrowAbsorbCostJK3( rank ) );
+		const float facing =
+			jkx::ForceFacingSP( jkx::OutcastActorOrigin( caster ) - GetEyePosition( ), viewAxis.ToAngles( ) );
+		if ( jkx::AbsorbCountersThrowJK3( absorb, facing, noResist ) ) {
+			// A master absorbs the attack without interrupting the current move.
+			if ( absorb < 3 ) {
+				PlayThrowResistance( caster, pull, false );
+			}
+			return true;
+		}
+	}
+	if ( spawnArgs.FindKey( "ambushMoveType" ) ) {
+		ForceKnockdown( caster, pull, true );
+		return true;
+	}
+	const bool boss =
+		jkx::ForceClass( caster, "desann" ) ||
+		( jkx::AcademyForce( caster ) && !idStr::Icmp( caster.spawnArgs.GetString( "npc_type" ), "yoda" ) );
 	const bool playerRoll = caster.IsType( idPlayer::Type ) && JediRandomInt( 3 ) != 0;
 	if ( ( !playerRoll && JediRandomInt( 3 ) == 0 ) || health <= 0 || !spawnArgs.GetBool( "saber_equipped" ) ||
-		 ( !idStr::Icmp( caster.GetEntityDefName( ), "desann" ) && JediRandomInt( 3 ) != 0 ) ||
+		 ( academy && spawnArgs.GetInt( "force_rage_recovery" ) >= now ) || ( boss && JediRandomInt( 3 ) != 0 ) ||
 		 !GetPhysics( )->HasGroundContacts( ) ) {
 		return false;
 	}
-	idVec3 direction = caster.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
-	direction.Normalize( );
-	// Outcast compares remaining weaponTime against absolute level.time here.
+	// Both releases compare remaining weaponTime against absolute level.time here.
 	const int remaining = Max( phaseEnd, saberMoves.EndTime( ) ) - now;
-	if ( direction * viewAxis[ 0 ] <= 0.3f || ( remaining >= now && spawnArgs.GetInt( "forcePushUntil" ) <= now ) ) {
+	if ( jkx::ForceFacingSP( jkx::OutcastActorOrigin( caster ) - GetPhysics( )->GetOrigin( ), viewAxis.ToAngles( ) ) <=
+			 0.3f ||
+		 ( remaining >= now && spawnArgs.GetInt( "forcePushUntil" ) <= now ) ) {
 		return false;
 	}
 	// ForceThrow clears the caster's half first. The defender still knows who held the lock.
 	if ( saberMoves.Paired( ) ) {
-		if ( !saberMoves.PairedWith( caster ) || pull || rank < 3 || spawnArgs.GetInt( "force_push_level" ) > 2 ) {
+		if ( jkx::LockStopsThrowSP( saberMoves.PairedWith( caster ), pull, rank,
+									spawnArgs.GetInt( "force_push_level" ) ) ) {
 			if ( DebugActions( ) ) {
 				gameLocal.Printf( "JEDI_LOCK_THROW_HELD t=%d actor=%s caster=%s partnerCast=%d pull=%d rank=%d\n", now,
 								  GetName( ), caster.GetName( ), int( saberMoves.PairedWith( caster ) ), int( pull ),
@@ -4354,36 +4456,65 @@ bool jkxJedi::ResistJediThrow( idActor &caster, bool pull, int rank ) {
 							  caster.GetName( ), hold );
 		}
 	}
-	if ( !pull && rank > 2 && JediRandomInt( 3 ) == 0 && spawnArgs.GetInt( "force_push_level" ) < 3 ) {
-		const idAnimBlend &pose = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
-		if ( jk2::InKnockdown( pose, now ) || !ResistPoseUsesBothChannels( *this ) ) {
-			return true;
-		}
-		const float yawDelta = viewAxis[ 0 ].ToYaw( ) - caster.viewAxis[ 0 ].ToYaw( );
-		int fall = jk2::CrouchPose( pose.AnimFullName( ) ) ? 4 : ( idMath::Cos( DEG2RAD( yawDelta ) ) > 0.2f ? 3 : 1 );
-		if ( fall == 1 && !idStr::Icmp( caster.GetEntityDefName( ), "desann" ) &&
-			 idStr::Icmp( GetEntityDefName( ), "luke" ) ) {
-			fall = 2;
-		}
-		if ( StartPhase( KNOCKDOWN, va( "BOTH_KNOCKDOWN%d", fall ) ) ) {
-			spawnArgs.SetInt( "knockdownAnim", fall );
-			phaseEnd += JediRandomInt( 1301 ) - 300;
-			if ( caster.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( caster ).GetEnemy( ) == this ) {
-				static_cast<jkxJedi &>( caster ).PlayNumberedVoice( "snd_gloat", 1 + JediRandomInt( 3 ) );
-				caster.spawnArgs.SetInt( "voice_next", now + 3000 );
-			}
+	int roll = academy || ( !pull && rank > 2 ) ? JediRandomInt( 3 ) : 0;
+	if ( jkx::CounterSecondRollSP( academy, g_skill.GetInteger( ) ) ) {
+		roll = JediRandomInt( 4 );
+	}
+	if ( jkx::CounterFallsSP( noResist, pull, absorb != 0, rank, spawnArgs.GetInt( "force_push_level" ), roll ) ) {
+		if ( !jk2::InKnockdown( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), now ) ) {
+			ForceKnockdown( caster, pull, false );
 		}
 		return true;
 	}
 	return PlayThrowResistance( caster, pull, false );
 }
 
+void jkxJedi::ForceKnockdown( idActor &caster, bool pull, bool strong ) {
+	const bool academy = AcademyBehavior( );
+	if ( health <= 0 ||
+		 ( academy && jkx::LockedAnimationJK3( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ) ) {
+		return;
+	}
+	if ( saberMoves.Paired( ) ) {
+		saberMoves.UpdateSaberLock( *this, true );
+	}
+	const idVec3 direction =
+		( jkx::OutcastActorOrigin( caster ) - jkx::OutcastActorOrigin( *this ) ) * ( pull ? 1.0f : -1.0f );
+	Pain( &caster, &caster, 0, direction, INVALID_JOINT );
+	if ( academy && StopKnockdownJK3( direction ) ) {
+		return;
+	}
+	jkx::KnockdownLedgeDive( *this, direction );
+	const idAnimBlend &pose = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	if ( jk2::InKnockdown( pose, gameLocal.time ) || jkx::SpinFlipOrRollPose( pose.AnimFullName( ) ) ) {
+		return;
+	}
+	const float yawDelta = viewAxis[ 0 ].ToYaw( ) - caster.viewAxis[ 0 ].ToYaw( );
+	strong				 = strong || ( jkx::ForceClass( caster, "desann" ) && !jkx::ForceClass( *this, "luke" ) );
+	const int fall		 = jkx::CounterFallPoseSP( jk2::CrouchPose( pose.AnimFullName( ) ), pull,
+												   idMath::Cos( DEG2RAD( yawDelta ) ), strong );
+	if ( StartPhase( KNOCKDOWN, va( "BOTH_KNOCKDOWN%d", fall ) ) ) {
+		spawnArgs.SetInt( "knockdownAnim", fall );
+		phaseEnd += JediRandomInt( academy ? 601 : 1301 ) - 300;
+		if ( caster.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( caster ).GetEnemy( ) == this ) {
+			static_cast<jkxJedi &>( caster ).PlayNumberedVoice( "snd_gloat", 1 + JediRandomInt( 3 ) );
+			caster.spawnArgs.SetInt( "voice_next", gameLocal.time + 3000 );
+		}
+	}
+}
+
 bool jkxJedi::PlayThrowResistance( idActor &caster, bool pull, bool noPenalty ) {
 	const int  now = gameLocal.time;
-	const bool running =
-		( !idStr::Icmp( GetEntityDefName( ), "desann" ) || !idStr::Icmp( GetEntityDefName( ), "luke" ) ) &&
-		( physicsObj.GetLinearVelocity( ).LengthSqr( ) > 10000.0f || spawnArgs.GetInt( "force_push_level" ) >= 3 ||
-		  spawnArgs.GetInt( "force_pull_level" ) >= 3 );
+	const bool academy = AcademyBehavior( );
+	if ( academy &&
+		 !jkx::CanInterruptResistJK3( *animator.CurrentAnim( ANIMCHANNEL_TORSO ), saberMoves, saberAnimLevel ) ) {
+		// OpenJK protects major attacks without turning a successful counter into a shove.
+		return true;
+	}
+	const bool running = jkx::RunningCounterSP(
+		academy, jkx::ForceClass( *this, "desann" ) || jkx::ForceClass( *this, "luke" ),
+		BossCharacterJK3( *this ) || IsShadowtrooper( ), physicsObj.GetLinearVelocity( ).LengthSqr( ),
+		spawnArgs.GetInt( "force_push_level" ), spawnArgs.GetInt( "force_pull_level" ) );
 	const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	const bool both = !running && GetPhysics( )->HasGroundContacts( ) && !jk2::CrouchPose( legs.AnimFullName( ) ) &&
 					  !jk2::InKnockdown( legs, now ) && ResistPoseUsesBothChannels( *this );
@@ -4399,8 +4530,10 @@ bool jkxJedi::PlayThrowResistance( idActor &caster, bool pull, bool noPenalty ) 
 	} else if ( !StartPhase( RECOVER, "BOTH_RESISTPUSH", false, !both ) ) {
 		return false;
 	}
-	const int animEnd = animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( );
-	spawnArgs.SetInt( "forcePushUntil", animEnd + 500 );
+	if ( !academy ) {
+		// Only Outcast makes the defensive gesture count as an active throw.
+		spawnArgs.SetInt( "forcePushUntil", animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) + 500 );
+	}
 	int penalty = running ? 600 : 1000;
 	if ( spawnArgs.GetInt( "force_speed_until" ) > now ) {
 		penalty = int( penalty * cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( ) );
@@ -4410,10 +4543,11 @@ bool jkxJedi::PlayThrowResistance( idActor &caster, bool pull, bool noPenalty ) 
 	}
 	if ( !running && !noPenalty ) {
 		physicsObj.SetLinearVelocity( vec3_zero );
+		spawnArgs.SetInt( "forcePushTime", now + 600 );
 		spawnArgs.SetInt( "dodgeMoveUntil", phaseEnd );
 	}
 	int sound = 0;
-	if ( spawnArgs.GetInt( "voice_next" ) < now ) {
+	if ( ( !academy || GetEnemy( ) == &caster || team != caster.team ) && spawnArgs.GetInt( "voice_next" ) < now ) {
 		if ( !IsSpeaking( ) ) {
 			StartSound( "snd_pushfail", SND_CHANNEL_VOICE, 0, false, &sound );
 		}
@@ -4447,6 +4581,24 @@ bool jkxJedi::ReceiveForceThrow( idActor &caster, bool pull, int rank ) {
 		idEntity *opponent = PlayerOpponent( static_cast<idPlayer &>( caster ) );
 		if ( opponent && opponent != this ) {
 			return false;
+		}
+	}
+	if ( AcademyBehavior( ) ) {
+		// The player's counter releases the hold before Rosh or Absorb can reject the throw.
+		if ( caster.IsType( idPlayer::Type ) ) {
+			const int owner = gameLocal.GetSpawnId( &caster );
+			if ( spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP &&
+				 spawnArgs.GetInt( "npc_force_target" ) == owner ) {
+				EndForceChannel( true );
+			}
+			if ( spawnArgs.GetInt( "force_drain_target" ) == owner &&
+				 jkx::ActiveRank( *this, jkx::campaignPower_t::Drain ) ) {
+				jkx::ForcePowerStopJK3( *this, jkx::campaignPower_t::Drain );
+			}
+		}
+		if ( spawnArgs.GetBool( "darkRosh" ) && ( spawnArgs.GetBool( "waitingForTwins" ) ||
+												  spawnArgs.GetInt( "twinInvincibleUntil" ) > gameLocal.time ) ) {
+			return true;
 		}
 	}
 	if ( !ResistJediThrow( caster, pull, rank ) ) {
@@ -4486,8 +4638,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	}
 	idVec3 saberStart;
 	if ( power == FORCE_GRIP &&
-		 ( jkx::ActiveRank( target, jkx::campaignPower_t::Absorb ) || target.spawnArgs.GetBool( "force_immune" ) ||
-		   target.spawnArgs.GetInt( "force_grip_until" ) > now ||
+		 ( !jkx::GripVictimSP( *this, target ) || target.spawnArgs.GetInt( "force_grip_until" ) > now ||
 		   ( target.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( target ).RepelGrip( *this, rank ) ) ||
 		   ( rank == 1 && !target.GetPhysics( )->HasGroundContacts( ) ) ) ) {
 		return false;
@@ -4567,7 +4718,11 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 				{ source, direction, float( jk2::ThrowRadius( rank ) ), 1.1f, now, -1, pull ? WIND_PULL : WIND_PUSH } );
 		}
 		ReactToProtectedThrowTargets( *this, pull, jk2::ThrowRadius( rank ) );
-		rank = jkx::AbsorbConversion( target, rank, powerDef.energyRequired );
+		// Jedi and player counters need the original attack rank even when
+		// Absorb reduces the rear impulse to a fraction of its usual strength.
+		if ( !target.IsType( jkxJedi::Type ) && !target.IsType( idPlayer::Type ) ) {
+			rank = jkx::AbsorbConversion( target, rank, powerDef.energyRequired );
+		}
 		if ( !rank ) {
 			return true;
 		}
@@ -4739,9 +4894,8 @@ void jkxJedi::UpdateForcePower( ) {
 	}
 	const bool expired = grip ? now > phaseEnd : now >= phaseEnd;
 	if ( target == NULL || target->health <= 0 || target->IsHidden( ) || expired || energy < 1 ||
-		 ( grip && jkx::ActiveRank( *target, jkx::campaignPower_t::Absorb ) ) ||
-		 health < spawnArgs.GetInt( "npc_force_health" ) || now < spawnArgs.GetInt( "force_grip_until" ) ||
-		 ( !grip && !ForceTrace( *target, 512.0f ) ) ) {
+		 ( grip && !jkx::GripVictimSP( *this, *target ) ) || health < spawnArgs.GetInt( "npc_force_health" ) ||
+		 now < spawnArgs.GetInt( "force_grip_until" ) || ( !grip && !ForceTrace( *target, 512.0f ) ) ) {
 		EndForceChannel( true );
 		return;
 	}

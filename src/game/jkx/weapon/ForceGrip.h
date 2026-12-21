@@ -4,6 +4,8 @@
 #include "JK2CombatPolicy.h"
 #include "WeaponFire.h"
 #include "../sp/LookEnemy.h"
+#include "../sp/force/ForceTarget.h"
+#include "../force/Powers.h"
 
 namespace jkx {
 
@@ -47,26 +49,46 @@ inline void GripVictimPose( idActor &target, int rank ) {
 	}
 }
 
+inline float ForceFacingSP( idVec3 direction, const idAngles &view ) {
+	direction.z = 0.0f;
+	direction.Normalize( );
+	return direction * idAngles( 0.0f, view.yaw, 0.0f ).ToForward( );
+}
+
+inline bool GripKeyCarrier( const idEntity &target ) {
+	return *target.spawnArgs.GetString( "message" ) || *target.spawnArgs.GetString( "def_security_key" );
+}
+
 // WP_ForcePowerRun aims from the posed left hand and measures displacement at the target's head.
 inline bool UpdateGripHold( idActor &caster, idActor &target, int rank, const idAngles &view ) {
 	idVec3 velocity = vec3_zero;
 	if ( rank > 1 ) {
 		const idVec3 hand	   = GripJoint( caster, "lhand" );
 		const idVec3 head	   = GripJoint( target, "cranium" );
-		idVec3		 direction = head - hand;
-		const float	 distance  = direction.Normalize( );
-		idAngles	 angles	   = view;
-		angles.pitch -= 10.0f;
-		const idVec3 aim = angles.ToForward( );
-		if ( rank == 2 ) {
-			if ( distance > 512.0f || direction * view.ToForward( ) < 0.3f ) {
+		const idVec3 direction = head - hand;
+		const float	 distance  = direction.Length( );
+		if ( !KeepGripSP( rank, ForceFacingSP( direction, view ), distance ) ) {
+			return false;
+		}
+		const bool academy = AcademyForce( caster );
+		if ( academy ) {
+			// Academy drops a lifted victim when solid cover separates the
+			// hand and head. A bystander crossing the line does not break it.
+			trace_t trace;
+			gameLocal.TracePoint( &caster, trace, hand, head, MASK_OPAQUE | CONTENTS_SOLID, NULL );
+			if ( trace.fraction < 1.0f ) {
 				return false;
 			}
+		}
+		idAngles angles = view;
+		angles.pitch -= 10.0f;
+		const idVec3 aim = angles.ToForward( );
+		if ( rank == 2 || ( academy && ( GripKeyCarrier( target ) || target.fl.noknockback ) ) ) {
 			velocity = caster.spawnArgs.GetVector( "force_grip_anchor" ) - head;
 		} else {
 			velocity		   = hand + aim * idMath::ClampFloat( 128.0f, 256.0f, distance ) - head;
 			const float offset = velocity.Normalize( );
-			velocity *= jk2::GripCarrySpeed( offset );
+			velocity *= academy ? GripCarrySpeedJK3( offset ) : jk2::GripCarrySpeed( offset );
 		}
 		if ( target.IsType( idAI::Type ) ) {
 			target.spawnArgs.SetAngles( "gripFacing", ( -aim ).ToAngles( ) );

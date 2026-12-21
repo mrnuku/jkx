@@ -298,12 +298,34 @@ void idPlayer::UpdateJK2ForceHeal( ) {
 	}
 }
 
+static idEntity *GripTargetSP( idPlayer &player, const idVec3 &eye, const idVec3 &forward ) {
+	idActor *enemy = jkx::PlayerLookEnemy( player );
+	trace_t	 trace;
+	if ( enemy && !enemy->IsHidden( ) ) {
+		const idVec3 point = enemy->GetPhysics( )->GetOrigin( ) - enemy->GetPhysics( )->GetGravityNormal( ) * 24.0f;
+		const float	 distanceSquared =
+			( enemy->GetPhysics( )->GetOrigin( ) - player.GetPhysics( )->GetOrigin( ) ).LengthSqr( );
+		if ( jkx::GripEnemySP( jkx::AcademyForce( player ), jkx::ForceFacingSP( point - eye, player.viewAngles ),
+							   distanceSquared, jkx::GripKeyCarrier( *enemy ), player.fl.noknockback ) ) {
+			const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( eye );
+			const bool		  visible = gameLocal.pvs.InCurrentPVS( pvs, point );
+			gameLocal.pvs.FreeCurrentPVS( pvs );
+			if ( visible ) {
+				gameLocal.TracePoint( &player, trace, eye, point, MASK_SHOT_BOUNDINGBOX, &player );
+				if ( trace.fraction == 1.0f || gameLocal.GetTraceEntity( trace ) == enemy ) {
+					return enemy;
+				}
+			}
+		}
+	}
+	const idVec3 hand = jkx::GripJoint( player, "lhand" );
+	gameLocal.TracePoint( &player, trace, hand, hand + forward * JK2_FORCE_GRIP_RANGE, MASK_SHOT_BOUNDINGBOX, &player );
+	return trace.fraction > 0.0f && trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
+}
+
 static bool CanGripJK2Actor( const idPlayer *player, const idEntity *target ) {
-	return target != NULL && target->IsType( idAI::Type ) && target->health > 0 && target->fl.takedamage &&
-		   !target->IsHidden( ) && ( !jkx::AcademyForce( *player ) || jkx::CanHoldJK3( *target, false ) ) &&
-		   !jkx::ActiveRank( *target, jkx::campaignPower_t::Absorb ) && target->GetBindMaster( ) == NULL &&
-		   ( target->IsType( jkxJedi::Type ) || target->spawnArgs.GetBool( "force_grippable" ) ) &&
-		   !target->spawnArgs.GetBool( "force_immune" ) && static_cast<const idActor *>( target )->team != player->team;
+	return target && target->IsType( idAI::Type ) && jkx::GripVictimSP( *player, *target ) &&
+		   ( target->IsType( jkxNPC::Type ) || target->spawnArgs.GetBool( "force_grippable" ) );
 }
 
 void idPlayer::StopJK2ForceGrip( ) {
@@ -322,8 +344,6 @@ void idPlayer::StopJK2ForceGrip( ) {
 
 void idPlayer::UpdateJK2ForceGrip( ) {
 	const bool held	   = ( usercmd.buttons & BUTTON_FORCE_GRIP ) != 0;
-	const bool pressed = held && !spawnArgs.GetBool( "force_grip_held" );
-	spawnArgs.SetBool( "force_grip_held", held );
 	const int powerLevel = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_grip_level" ) );
 	if ( ( !held && powerLevel > 1 ) || powerLevel == 0 || !CanUseJK2Force( this ) ) {
 		StopJK2ForceGrip( );
@@ -337,9 +357,14 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		StopJK2ForceGrip( );
 		return;
 	}
+	// WP_ForcePowersUpdate samples the held button each command. A miss
+	// still starts weaponTime, then a later command can try again.
+	const int	weaponUntil = spawnArgs.GetInt( "force_weapon_until" );
+	const float scale =
+		spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time ? jkx::PlayerForceTimeScale( *this ) : 1.0f;
+	const int gripTime = jkx::GripWeaponTimeSP( scale );
 	int		  energy = GetForcePower( spawnArgs );
 	idEntity *target = NULL;
-	trace_t	  trace;
 	if ( targetSpawnId != 0 ) {
 		idEntityPtr<idEntity> reference;
 		reference.SetSpawnId( targetSpawnId );
@@ -349,18 +374,26 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 			StopJK2ForceGrip( );
 			return;
 		}
+		if ( powerLevel > 1 && !IsZoomed( ) && !spawnArgs.GetInt( "leanofs" ) ) {
+			spawnArgs.SetInt( "force_weapon_until", gameLocal.time + gripTime );
+		}
 	} else {
-		if ( !pressed || spawnArgs.GetInt( "leanofs" ) || energy < jk2::GRIP_MIN_ENERGY ||
-			 jkxSaberMoveController::IsPaired( this ) ||
+		if ( !jkx::TryGripSP( held, gameLocal.time, weaponUntil ) || IsZoomed( ) || spawnArgs.GetInt( "leanofs" ) ||
+			 energy < jk2::GRIP_MIN_ENERGY || jkxSaberMoveController::IsPaired( this ) ||
 			 jkx::ForceStartBlockedSP( *this, jkx::forceActionSP_t::Grip ) ) {
 			return;
 		}
-		gameLocal.TracePoint( this, trace, eye, eye + forward * JK2_FORCE_GRIP_RANGE, MASK_SHOT_BOUNDINGBOX, this );
-		if ( trace.fraction >= 1.0f || trace.c.entityNum < 0 || trace.c.entityNum >= ENTITYNUM_MAX_NORMAL ) {
+		StartJK2ForceGesture( *this, "BOTH_FORCEGRIP_HOLD", gripTime );
+		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+		target = GripTargetSP( *this, eye, forward );
+		if ( !CanGripJK2Actor( this, target ) || target->spawnArgs.GetInt( "force_grip_until" ) > gameLocal.time ||
+			 ( target->spawnArgs.GetBool( "duelJumping" ) && target->spawnArgs.GetFloat( "jumpStartHeight" ) != 0 ) ) {
 			return;
 		}
-		target = gameLocal.entities[ trace.c.entityNum ];
-		if ( !CanGripJK2Actor( this, target ) || target->spawnArgs.GetInt( "force_grip_until" ) > gameLocal.time ) {
+		// Avoid accidentally choking an ally during combat. Raven permits
+		// a deliberate grip without an enemy or against the enemy itself.
+		const idActor *enemy = jkx::PlayerLookEnemy( *this );
+		if ( enemy && enemy != target && static_cast<idActor *>( target )->team == team ) {
 			return;
 		}
 		if ( ( target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->RepelGrip( *this, powerLevel ) ) ||
@@ -378,6 +411,10 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		jkx::PlayForceCue( *this, "snd_grip" );
 	}
 	if ( target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->BreakGrip( *this ) ) {
+		StopJK2ForceGrip( );
+		return;
+	}
+	if ( !jkx::UpdateGripHold( *this, *static_cast<idActor *>( target ), powerLevel, viewAngles ) ) {
 		StopJK2ForceGrip( );
 		return;
 	}
@@ -399,10 +436,6 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		}
 		spawnArgs.SetInt( "force_grip_tick",
 						  gameLocal.time + jk2::GripTickDelay( gameLocal.random, powerLevel, false ) );
-	}
-	if ( !jkx::UpdateGripHold( *this, *static_cast<idActor *>( target ), powerLevel, viewAngles ) ) {
-		StopJK2ForceGrip( );
-		return;
 	}
 	target->spawnArgs.SetInt( "force_grip_until", gameLocal.time + JK2_FORCE_GRIP_HOLD_MSEC );
 	usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );

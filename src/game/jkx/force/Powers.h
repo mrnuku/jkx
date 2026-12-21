@@ -37,8 +37,24 @@ inline bool ForceClass( const idEntity &target, const char *name ) {
 	return !idStr::Icmp( target.spawnArgs.GetString( "npc_class", target.GetEntityDefName( ) ), name );
 }
 
+inline bool MechanicalForceTargetSP( const idEntity &target ) {
+	if ( target.spawnArgs.GetBool( "droid" ) ) {
+		return true;
+	}
+	static const char *const classes[] = {
+		"galakmech", "atst",  "gonk",	"r2d2",	  "r5d2",	"mark1",		"mark2",	   "mouse",
+		"protocol",	 "probe", "seeker", "remote", "sentry", "interrogator", "saber_droid", "assassin_droid" };
+	for ( const char *name : classes ) {
+		if ( ForceClass( target, name ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 inline bool CanHoldJK3( const idEntity &target, bool drain ) {
-	if ( target.spawnArgs.GetBool( "emplaced" ) || ForceClass( target, "hazard_trooper" ) ||
+	if ( MechanicalForceTargetSP( target ) || ForceClass( target, "sand_creature" ) ||
+		 target.spawnArgs.GetBool( "emplaced" ) || ForceClass( target, "hazard_trooper" ) ||
 		 ForceClass( target, "rancor" ) || ForceClass( target, "wampa" ) ) {
 		return false;
 	}

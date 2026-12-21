@@ -1,5 +1,7 @@
 #pragma once
 #include "../force/Lightning.h"
+#include "../sp/force/ForceTarget.h"
+#include "../sp/force/ActorTarget.h"
 #include "../force/Powers.h"
 
 #include "../ai/Jedi.h"
@@ -108,9 +110,8 @@ inline void ForceLightningDamage( idActor &caster, idEntity *target, const idVec
 		return;
 	}
 	if ( target->IsType( idActor::Type ) && static_cast<idActor *>( target )->team == caster.team ) {
-		const bool hostileCaster = caster.IsType( idAI::Type ) && static_cast<idAI &>( caster ).GetEnemy( ) == target;
-		const bool hostileTarget =
-			target->IsType( idAI::Type ) && static_cast<idAI *>( target )->GetEnemy( ) == &caster;
+		const bool hostileCaster = ForceEnemySP( caster ) == target;
+		const bool hostileTarget = ForceEnemySP( *static_cast<idActor *>( target ) ) == &caster;
 		if ( !hostileCaster && !hostileTarget ) {
 			return;
 		}
@@ -152,25 +153,29 @@ inline void ForceLightningDamage( idActor &caster, idEntity *target, const idVec
 	}
 }
 
-inline void ShootNarrowLightning( idActor &caster, const idVec3 &forward ) {
+inline idEntity *TraceForceRaySP( idActor &caster, const idVec3 &forward, bool drain ) {
 	idVec3		 start	= LightningHand( caster );
-	const idVec3 end	= start + forward * 2048.0f;
+	const idVec3 end	= start + forward * ( drain ? 512.0f : 2048.0f );
 	idEntity	*ignore = &caster;
 	idEntity	*target = NULL;
 	for ( int i = 0; i < 10; ++i ) {
 		trace_t hit;
 		gameLocal.TracePoint( &caster, hit, start, end, MASK_SHOT_RENDERMODEL, ignore );
 		if ( hit.fraction <= 0.0f || hit.fraction >= 1.0f ) {
-			return;
+			return NULL;
 		}
 		target = gameLocal.GetTraceEntity( hit );
 		if ( !target ) {
-			return;
+			return NULL;
 		}
-		// The retail trace continues past a saber NPC when its dodge is declined.
-		if ( target->IsType( jkxJedi::Type ) && HasEquippedSaber( *target ) &&
+		// A declined dodge passes the ray through the NPC. Outcast checks
+		// the saber, Academy checks Levitation and only rolls on some Drain hits.
+		if ( target->IsType( jkxJedi::Type ) &&
+			 DodgeLightningSP( AcademyForce( caster ), HasEquippedSaber( *target ),
+							   target->spawnArgs.GetInt( "force_jump_level" ) ) &&
+			 ( !drain || gameLocal.random.RandomInt( 3 ) == 0 ) &&
 			 !static_cast<jkxJedi *>( target )->DodgeEvasion( caster, start, end ) ) {
-			if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+			if ( !drain && cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 				gameLocal.Printf( "JEDI_LIGHTNING_PASS t=%d caster=%s target=%s\n", gameLocal.time, caster.GetName( ),
 								  target->GetName( ) );
 			}
@@ -180,7 +185,14 @@ inline void ShootNarrowLightning( idActor &caster, const idVec3 &forward ) {
 		}
 		break;
 	}
-	ForceLightningDamage( caster, target, forward, 0 );
+	return target;
+}
+
+inline void ShootNarrowLightning( idActor &caster, const idVec3 &forward ) {
+	idEntity *target = TraceForceRaySP( caster, forward, false );
+	if ( target ) {
+		ForceLightningDamage( caster, target, forward, 0 );
+	}
 }
 
 inline void ShootWideLightning( idActor &caster, const idVec3 &forward ) {
@@ -189,7 +201,7 @@ inline void ShootWideLightning( idActor &caster, const idVec3 &forward ) {
 	idEntity	*targets[ MAX_GENTITIES ];
 	const int	 count = gameLocal.EntitiesTouchingBounds( &caster, idBounds( center ).Expand( lightningRadiusSP ), -1,
 														   targets, MAX_GENTITIES );
-	const pvsHandle_t pvs = gameLocal.pvs.SetupCurrentPVS( hand, PVS_ALL_PORTALS_OPEN );
+	const pvsHandle_t pvs	= gameLocal.pvs.SetupCurrentPVS( hand );
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *target = targets[ i ];
 		if ( target == &caster || !target->fl.takedamage || target->health <= 0 ) {

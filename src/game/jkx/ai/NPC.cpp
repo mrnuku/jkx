@@ -29,6 +29,8 @@
 #include "../sp/ClassDamage.h"
 #include "../sp/DeathDrops.h"
 #include "../sp/force/PullDisarm.h"
+#include "../force/Powers.h"
+#include "../jk3sp/force/ThrowDefense.h"
 #include "../sp/script/ForceRanks.h"
 #include "../sp/script/ActorPolicy.h"
 #include "../sp/script/ScriptAnimation.h"
@@ -990,7 +992,12 @@ void jkxNPC::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, 
 		}
 	}
 	const float distance  = direction.Normalize( );
-	const float strength  = jk2::JediThrowStrength( pull, rank, distance );
+	// Only these counter paths pass the original attack rank through.
+	const int	absorb = receiver.IsType( idPlayer::Type ) || receiver.IsType( jkxJedi::Type )
+							 ? jkx::ActiveRank( receiver, jkx::campaignPower_t::Absorb )
+							 : 0;
+	const float strength =
+		jkx::AbsorbedThrowStrengthJK3( jk2::JediThrowStrength( pull, rank, distance ), rank, absorb );
 	if ( pull ) {
 		direction = -direction;
 	}
