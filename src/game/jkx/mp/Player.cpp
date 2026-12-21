@@ -103,7 +103,7 @@ static int ArenaWeaponMask( ) {
 				: gameLocal.serverInfo.GetInt( "g_weaponDisable" );
 }
 
-static const jkx::arenaItemDef_t *FindItemMP( const char *classname, bool academy ) {
+const jkx::arenaItemDef_t *jkx::FindItemMP( const char *classname, bool academy ) {
 	for ( const jkx::arenaItemDef_t &item : jkx::arenaItems ) {
 		if ( item.index[ academy ] && !idStr::Icmp( classname, item.classname ) ) {
 			return &item;
@@ -4947,7 +4947,7 @@ void jkxMultiplayerPlayer::TossClientWeapon( const idVec3 &velocity ) {
 }
 
 int jkxMultiplayerPlayer::ArenaItemSlot( const idStr &item, bool academy ) {
-	const jkx::arenaItemDef_t *definition = FindItemMP( item, academy );
+	const jkx::arenaItemDef_t *definition = jkx::FindItemMP( item, academy );
 	return definition ? definition->slot[ academy ] : -1;
 }
 
@@ -4967,7 +4967,7 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 		return false;
 	}
 	const bool				   academy	  = GetGameTitle( ) == jkx::GAME_JK3;
-	const jkx::arenaItemDef_t *definition = FindItemMP( args.GetString( "arena_item" ), academy );
+	const jkx::arenaItemDef_t *definition = jkx::FindItemMP( args.GetString( "arena_item" ), academy );
 	if ( !definition ) {
 		return false;
 	}

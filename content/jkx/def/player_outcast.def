@@ -209,4 +209,5 @@ entityDef seeker_damage_mp {
 entityDef portable_shield_mp {
 	"spawnclass" "jkxPortableShield"
 	"networkSync" "1"
+	"mtr_field" "jk2mp/portable_shield"
 }

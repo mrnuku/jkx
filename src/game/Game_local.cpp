@@ -28,6 +28,7 @@
 #include "jkx/combat/Accuracy.inl"
 #include "jkx/mp/ai/Bot.h"
 #include "jkx/jk3mp/Siege.h"
+#include "jkx/mp/ArenaPrecache.inl"
 #include "jkx/jk3mp/CTF.inl"
 #include "jkx/jk3mp/Duel.inl"
 #include "jkx/jk3sp/script/Campaign.h"
@@ -8619,6 +8620,22 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 		jkx::InitArenaWaypoints( instance );
 	}
 
+	jkx::arenaPrecache_t registered;
+	const bool			 arena =
+		isMultiplayer && ( GameVariant( ) == jkx::gameVariant_t::JK2MP || GameVariant( ) == jkx::gameVariant_t::JK3MP );
+	if ( arena ) {
+		const bool siege = jkx::SiegeJK3MP( );
+		registered.ClearRegisteredItems( GameVariant( ), siege );
+		if ( siege ) {
+			const idDict *mapDecl = MultiplayerResolveMapDecl( serverInfo.GetString( "si_map" ) );
+			if ( mapDecl ) {
+				jkx::RegisterSiegeItems( registered, *mapDecl );
+			} else {
+				Warning( "Cannot precache Siege classes for unknown map '%s'", serverInfo.GetString( "si_map" ) );
+			}
+		}
+	}
+
 	// capture spawn count of start of map entities (after we've spawned in the physics ents)
 	const bool directAwakeningM01 = Awakening_PrepareM01Cinematic( mapFile );
 	const bool directAwakeningM01Radio = Awakening_PrepareM01Radio( mapFile );
@@ -8687,15 +8704,19 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 
 		// Q4 clients load the same map overrides as the server. Keep the
 		// registered media even when this ruleset removes the pickup.
-		if ( inhibitSpawn && isMultiplayer && !idStr::Icmp( args.GetString( "classname" ), "arena_pickup" ) ) {
+		if ( inhibitSpawn && arena && !idStr::Icmp( args.GetString( "classname" ), "arena_pickup" ) ) {
 			const char *item = args.GetString( "arena_item" );
 			if ( *item && jkx::RegisterInhibitedItem( GameVariant( ), !idStr::Icmpn( item, "weapon_", 7 ) ) &&
 				 jkx::InhibitArenaPickup( item ) ) {
+				jkx::RegisterMapItem( registered, args );
 				CacheDictionaryMedia( &mapEnt->epairs );
 			}
 		}
 
 		if ( !inhibitSpawn ) {
+			if ( arena ) {
+				jkx::RegisterMapItem( registered, args );
+			}
 
 			if( args.GetBool( "inv_item" ) ) {
 				// openQ4: an item with no inv_icon was looked up and stored under an
@@ -8799,6 +8820,9 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 		}
 	}
 
+	if ( arena ) {
+		jkx::CacheRegisteredItems( registered, world->spawnArgs );
+	}
 	if ( isServer && GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		jkx::FindCombatPointWaypoints( instance );
 	}

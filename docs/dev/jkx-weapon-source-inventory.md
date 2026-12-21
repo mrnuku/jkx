@@ -1826,15 +1826,15 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Resolve item definitions by class or tag](#scope-weapon-item-definitions)
 
-- **JK2SP** · partial · `weapon.item-definitions.sp.owner1` · `src/tools/q3converter/Q3ArsenalPickups.h:JK2ArsenalPickup@2`. Q3Convert looks up a campaign classname with JK2ArsenalPickup and binds the matching slot and ammo-only policy. No complete items.dat table or registered item list.
+- **JK2SP** · implemented · `weapon.item-definitions.sp.owner1` · `src/tools/q3converter/Q3ArsenalPickups.h:JK2ArsenalPickup@2`. [Campaign and arena items](#a0-campaign-and-arena-items) covers the typed runtime lookup and campaign quantities.
 - **JK2MP, JK3MP** · implemented · `weapon.item-definitions.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ArenaItemSlot`. [Typed arena lookup](#a0-arena-item-identities) resolves class, item index, category, tag and quantity in both games.
-- **JK3SP** · partial · `weapon.item-definitions.sp.owner3` · `src/tools/q3converter/Q3Academy.cpp:ArsenalTable`. Arsenal imports ext_data/items.dat tags, names, model, count and icon via ArsenalTable. Bounds, pickup sound and complete runtime lookup coverage remain unverified.
+- **JK3SP** · implemented · `weapon.item-definitions.sp.owner3` · `src/tools/q3converter/Q3Academy.cpp:ArsenalTable`. [Campaign and arena items](#a0-campaign-and-arena-items) covers the typed runtime lookup and campaign quantities.
 
 ### Implementation weapon-item-precache
 
 [Precache the server item set](#scope-weapon-item-precache)
 
-- **JK2MP, JK3MP** · partial · `weapon.item-precache.mp.owner1` · `src/game/Game_local.cpp:idGameLocal::CacheDictionaryMedia`. MP map population scans each map entity override through CacheDictionaryMedia after declaration caching (f48fdd35b). This loads item media without replicating the Raven used-item bits. Full list parity unverified.
+- **JK2MP, JK3MP** · implemented · `weapon.item-precache.mp.owner1` · `src/game/Game_local.cpp:idGameLocal::CacheDictionaryMedia`. [Campaign and arena items](#a0-campaign-and-arena-items) covers deferred registration on both peers.
 
 ### Implementation weapon-lob-solution
 
@@ -2194,3 +2194,11 @@ Release compilation and the native combat policy, Q3 BSP and Raven text executab
 Raven 85f5846 and d71d53e8 and both OpenJK campaign loaders populate ordinal slots. FindItem, FindItemForWeapon and FindItemForInventory scan from ordinal 1. The native converter now builds separate classname and typed tag keys in that order. Academy puts the blaster pistol before the old Bryar. Its bacta and medpak share a health tag, so the first match is bacta and the class item_medpak_instant still returns the medpak. Arena item lookups stay separate.
 
 The isolated Vulkan arsenal steps refreshed only the two declaration files. The staged checker verified every key across 53 Outcast and 59 Academy rows (106 and 117 keys). Q3RavenTextTest passed the duplicate, case and excluded sentinel fixture. Gameplay consumers are separate from conversion.
+
+### A0 campaign and arena items
+
+Both campaigns resolve FindItem by the source classname and FindItemForWeapon / FindItemForInventory by typed tag. FinishSpawningItem sets ammunition and battery counts before scripted adjustments. Pickup_Weapon preserves dropped quantities, including GunRackAddItem. Academy item_bacta is instant health, while Outcast stores a canister. Player and NPC pickup use the same source quantities.
+
+Both MP peers build the registered set during SpawnMapEntities and use native CacheDictionaryMedia for deferred entities. This replaces SaveRegisteredItems transport. Academy registers both active Siege themes and unconditional dispenser and E-Web media. OpenJK restores the weapon shooter disabled in d71d53e g_misc.c. JKX registers its actual weapon even without a placed pickup. Registration does not verify each sound or effect.
+
+Release compiled. Campaign inventory and arena registration fixtures and live pickup checks await batch qualification.

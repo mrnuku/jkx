@@ -4,6 +4,7 @@
 #include "ItemDefinitions.h"
 
 namespace jkx {
+const arenaItemDef_t *FindItemMP( const char *classname, bool academy );
 bool InhibitArenaPickup( const char *name );
 
 // Outcast G_SpawnItem registers the pickup before FinishSpawningItem

@@ -10,6 +10,7 @@
 #include "../sp/Look.h"
 #include "../entity/HealthPickup.h"
 #include "../weapon/ArsenalPickupPolicy.h"
+#include "../sp/ItemData.h"
 #include "../entity/PeriodicMover.h"
 #include "../sp/Door.h"
 #include "../gamesys/Timer.h"
@@ -4559,8 +4560,21 @@ bool jkxNPC::EquipPickupWeapon( jkx::weapon_t weapon ) {
 
 // The converted carry items use the same inv_* identities as the player
 // inventory. Keep separate stacks on the receiving actor, not the local client.
-static const char *NPCHoldableCounter( const idDict &item ) {
-	const char *source = item.GetString( "source_classname", item.GetString( "classname" ) );
+static const char *NPCHoldableCounter( const idItem &pickup ) {
+	const idDict &item = pickup.spawnArgs;
+	if ( item.GetInt( "inv_health" ) > 0 ) {
+		return NULL;
+	}
+	const char *source =
+		item.GetString( "source_classname", item.GetString( "source_class", item.GetString( "classname" ) ) );
+	const jkx::gameVariant_t variant = jkx::GameVariant( pickup.GetGameTitle( ), gameLocal.isMultiplayer );
+	const idDict			*record	 = jkx::FindItemSP( variant, source );
+	if ( record && !idStr::Icmp( record->GetString( "source_type" ), "IT_HOLDABLE" ) ) {
+		const idDict *first = jkx::FindItemForInventorySP( variant, record->GetString( "source_tag" ) );
+		if ( first ) {
+			source = first->GetString( "source_classname" );
+		}
+	}
 	if ( item.GetBool( "inv_bacta" ) || !idStr::Icmp( source, "item_bacta" ) ) {
 		return "bacta_count";
 	}
@@ -4576,16 +4590,28 @@ static const char *NPCHoldableCounter( const idDict &item ) {
 	return !idStr::Icmp( source, "item_seeker" ) ? "seeker_count" : NULL;
 }
 
-static jkx::weapon_t NPCAmmoPickup( const idDict &args, bool &ammoOnly, int &quantity ) {
+static jkx::weapon_t NPCAmmoPickup( const idItem &item, bool &ammoOnly, int &quantity ) {
+	const idDict				&args		= item.spawnArgs;
+	const jkx::gameVariant_t	 variant	= jkx::GameVariant( item.GetGameTitle( ), gameLocal.isMultiplayer );
 	const arsenalPickupPolicy_t *policy		= ArsenalPickupPolicy( args.GetInt( "arsenal_slot" ) );
 	const char					*definition = policy ? policy->weapon : args.GetString( "inv_weapon" );
 	jkx::weapon_t				 weapon		= jkxWeaponFire::FromDefinition( definition );
 	ammoOnly								= policy ? args.GetBool( "arsenal_ammo_only" ) : !*definition;
 	if ( !ammoOnly ) {
+		const idDict *data = jkx::FindItemForWeaponSP( variant, weapon );
+		if ( data ) {
+			quantity = data->GetInt( "source_count" );
+			return weapon;
+		}
 		quantity = weapon == jkx::weapon_t::WP_BRYAR_PISTOL || weapon == jkx::weapon_t::WP_BLASTER_PISTOL ||
 						   weapon == jkx::weapon_t::WP_BLASTER
 					   ? 10
 					   : 50;
+		return weapon;
+	}
+	if ( policy ) {
+		const idDict *data = jkx::FindItemForAmmoSP( variant, jkx::NPCAmmo( weapon ).key );
+		quantity		   = data ? data->GetInt( "source_count" ) : ( policy->slot == 9 ? 4 : 3 );
 		return weapon;
 	}
 	static constexpr jkx::weapon_t pools[] = { jkx::weapon_t::WP_BLASTER,  jkx::weapon_t::WP_DISRUPTOR,
@@ -4615,7 +4641,7 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 	const int	armorQuantity = item.spawnArgs.GetInt( "inv_armor" );
 	const char *key	   = jkx::SecurityKeyName( item.spawnArgs );
 	const bool	goodie		  = jkx::GoodieKey( item.spawnArgs );
-	const char *counter		  = goodie ? "goodie_key_count" : NPCHoldableCounter( item.spawnArgs );
+	const char *counter		  = goodie ? "goodie_key_count" : NPCHoldableCounter( item );
 	if ( counter ) {
 		const int count = spawnArgs.GetInt( counter );
 		if ( !jkx::CanTakeHoldableNPCSP( count, goodie, item.spawnArgs.FindKey( "corpse_key" ) != NULL ) ) {
@@ -4678,7 +4704,7 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 	} else {
 		bool				ammoOnly  = false;
 		int					quantity  = 0;
-		const jkx::weapon_t weapon	  = NPCAmmoPickup( item.spawnArgs, ammoOnly, quantity );
+		const jkx::weapon_t weapon	  = NPCAmmoPickup( item, ammoOnly, quantity );
 		const bool			explosive = jkx::AmmoGrantsWeapon( weapon );
 		if ( weapon == jkx::weapon_t::WP_NONE ||
 			 ( !ammoOnly && !explosive && PickupWeapon( item, academy ) != weapon ) ) {
@@ -4690,9 +4716,8 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 		const int  reserve = Max( 0, jkx::NPCAmmoCount( spawnArgs, weapon ) );
 		const jkx::npcAmmo_t pool	 = jkx::NPCAmmo( weapon );
 		const int			 maximum = jkxWeaponFire::AmmoMaximumSP( *this, pool.key, pool.maximum );
-		const int			 after =
-			jkx::NPCAmmoAfterPickup( weapon, owned, ammoOnly, item.spawnArgs.FindKey( "npcDropTime" ) != NULL, reserve,
-									 quantity, item.spawnArgs.GetInt( "count" ), maximum );
+		const int after = jkx::NPCAmmoAfterPickup( weapon, owned, ammoOnly, jkx::DroppedItemSP( item.spawnArgs ),
+												   reserve, quantity, item.spawnArgs.GetInt( "count" ), maximum );
 		if ( after < 0 ) {
 			return false;
 		}

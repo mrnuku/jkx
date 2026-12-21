@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../weapon/WeaponIdentity.h"
+#include "../weapon/ArsenalPickupPolicy.h"
 
 class idDict;
 
@@ -71,7 +72,7 @@ constexpr int NPCAmmoAfterPickup( weapon_t weapon, bool owned, bool ammoOnly, bo
 		 ( reserve >= maximum && ( owned || ( ammoOnly && !AmmoGrantsWeapon( weapon ) ) ) ) ) {
 		return -1;
 	}
-	const int amount = ammoOnly ? ( count ? count : quantity ) : ( dropped ? count : ( quantity ? quantity : 50 ) );
+	const int amount = PickupQuantitySP( ammoOnly, dropped, quantity, count );
 	if ( amount < 0 ) {
 		return -1;
 	}

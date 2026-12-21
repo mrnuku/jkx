@@ -2,6 +2,7 @@
 #include "ArsenalPickupPolicy.h"
 #include "ArsenalPickup.h"
 #include "WeaponFire.h"
+#include "../sp/ItemData.h"
 
 CLASS_DECLARATION( idItem, jkxArsenalPickup )
 END_CLASS
@@ -52,8 +53,13 @@ bool jkxArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		current = player->spawnArgs.GetInt( policy.ammoKey );
 	}
 	current	   = idMath::ClampInt( 0, policy.maximum, current );
+	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+	const idDict *data = ammoOnly ? jkx::FindItemForAmmoSP( variant, reserve )
+								  : jkx::FindItemForWeaponSP( variant, jkxWeaponFire::FromDefinition( policy.weapon ) );
+	const int	  quantity = data ? data->GetInt( "source_count" ) : -1;
 	int amount = 0;
-	if ( !PlanArsenalPickup( policy, ammoOnly, spawnArgs.GetInt( "count" ), owned, current, amount ) ||
+	if ( !PlanArsenalPickup( policy, ammoOnly, spawnArgs.GetInt( "count" ), owned, current, amount,
+							 jkx::DroppedItemSP( spawnArgs ), quantity ) ||
 		 gameLocal.FindEntityDefDict( policy.weapon, false ) == NULL ) {
 		return false;
 	}

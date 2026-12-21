@@ -1,4 +1,5 @@
 #pragma once
+#include "../weapon/WeaponIdentity.h"
 
 class jkxWeaponShooter : public idEntity {
 public:
@@ -9,6 +10,7 @@ public:
 	void Restore( idRestoreGame *savefile );
 	bool ThermalTarget( const idEntity *&entity, idVec3 &target ) const;
 	static bool ArenaShooter( const idEntity *owner );
+	static jkx::weapon_t ShooterWeapon( const char *name );
 
 private:
 	idAngles viewAngles = ang_zero;
