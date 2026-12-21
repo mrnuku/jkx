@@ -4610,6 +4610,7 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 		return false;
 	}
 	const int amount = item.spawnArgs.GetInt( "inv_health" );
+	const int	battery		  = item.spawnArgs.GetInt( "battery_pickup" );
 	const int	armorQuantity = item.spawnArgs.GetInt( "inv_armor" );
 	const char *key	   = jkx::SecurityKeyName( item.spawnArgs );
 	const bool	goodie		  = jkx::GoodieKey( item.spawnArgs );
@@ -4625,6 +4626,16 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 		// Pickup_Holdable consumes the loose item and fires its targets
 		// even when all five security key slots are occupied.
 		jkx::SecurityKeyGive( *this, key );
+	} else if ( battery > 0 ) {
+		// Pickup_Battery discards any charge left in a loose pickup.
+		// The separate Gonk transfer keeps its unused reserve.
+		const int charge = spawnArgs.GetInt( "battery_charge" );
+		const int count	 = item.spawnArgs.GetInt( "count" );
+		const int gain	 = jkx::BatteryTransfer( charge, jkx::BatteryPickupQuantity( battery, count ) );
+		if ( !gain ) {
+			return false;
+		}
+		spawnArgs.SetInt( "battery_charge", charge + gain );
 	} else if ( item.spawnArgs.FindKey( "inv_ammo_force" ) ) {
 		const char *kind	= spawnArgs.GetString( "npc_class" );
 		const bool	jetpack = academy && ( !idStr::Icmp( kind, "bobafett" ) || !idStr::Icmp( kind, "rockettrooper" ) );
