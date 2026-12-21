@@ -42,5 +42,39 @@ struct forceUseMP_t {
 				 power != forceLoadout_t::Grip && power != forceLoadout_t::Lightning &&
 				 power != forceLoadout_t::Drain );
 	}
+
+	// ForcePowerUsableOn is consulted again while holding Grip. The
+	// victim need not be allowed to cast the incoming power.
+	constexpr bool CanAffect( int power, bool ysalamiri, bool saberSpecial, bool knockdown ) const {
+		if ( ysalamiri || !CanUseFPNow( power ) ) {
+			return false;
+		}
+		if ( academy ) {
+			if ( power == forceLoadout_t::Grip && saberSpecial ) {
+				// Pulling a saber special out of its move breaks the attack.
+				return false;
+			}
+			if ( power == forceLoadout_t::Push || power == forceLoadout_t::Pull ) {
+				return !knockdown;
+			}
+		}
+		return true;
+	}
 };
+
+// Outcast puts a rank-one trace straight on the push list. Academy
+// checks the player at the trace as well as in the area search.
+constexpr bool CheckThrowTargetMP( bool academy, int rank ) {
+	return academy || rank > 1;
+}
+
+// The direct player trick bypasses the area search in both games.
+// WP_UpdateMindtrickEnts can drop a protected viewer afterwards.
+constexpr bool MindTrickViewerMP( int rank, bool teammate, bool usable ) {
+	return rank == 1 || ( !teammate && usable );
+}
+
+constexpr bool RevealMindTrickMP( bool recentFire, bool visible, bool ysalamiri ) {
+	return recentFire ? visible : ysalamiri;
+}
 }
