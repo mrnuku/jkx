@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "WeaponFire.h"
+#include "BoltProjectile.h"
 #include "ProjectileLaunch.h"
 #include "../entity/WeaponShooter.h"
 #include "../force/Powers.h"
@@ -320,7 +321,11 @@ idVec3 jkxWeaponFire::Direction( const idMat3 &aim, float spread, bool flechette
 	return direction;
 }
 
-void jkxWeaponFire::PrepareProjectile( idProjectile &projectile, jkx::weapon_t weapon, float impactCharge ) {
+void jkxWeaponFire::PrepareProjectile( idProjectile &projectile, jkx::weapon_t weapon, float impactCharge,
+									   bool alternate ) {
+	if ( !gameLocal.isMultiplayer && projectile.IsType( jkxBoltProjectile::Type ) ) {
+		static_cast<jkxBoltProjectile &>( projectile ).BindMissileTrail( weapon, alternate );
+	}
 	const bool		flechette = weapon == jkx::weapon_t::WP_FLECHETTE;
 	const idEntity *shooter	  = projectile.GetOwner( );
 	if ( shooter != NULL && !shooter->IsType( idPlayer::Type ) ) {

@@ -935,7 +935,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			}
 			lastProjectile = projectile.GetEntity( );
 			if ( weaponDefinition != NULL ) {
-				jkxWeaponFire::PrepareProjectile( *lastProjectile, sharedWeapon, profile.impactCharge );
+				jkxWeaponFire::PrepareProjectile( *lastProjectile, sharedWeapon, profile.impactCharge, alternate );
 			}
 			lastProjectile->Launch( muzzleOrigin, dir, pushVelocity, 0.0f,
 									weaponDefinition != NULL ? profile.power : combat.aggressiveScale );

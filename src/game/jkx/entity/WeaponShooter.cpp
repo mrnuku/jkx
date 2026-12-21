@@ -247,7 +247,7 @@ bool jkxWeaponShooter::FireWeapon( ) {
 		idProjectile *projectile = static_cast<idProjectile *>( entity );
 		projectile->Create( this, start, dir );
 		if ( !gameLocal.isMultiplayer ) {
-			jkxWeaponFire::PrepareProjectile( *projectile, weapon, profile.impactCharge );
+			jkxWeaponFire::PrepareProjectile( *projectile, weapon, profile.impactCharge, alt );
 		}
 		projectile->Launch( start, dir, vec3_origin, 0.0f, profile.power );
 		// OpenJK's arena shooter starts with a zeroed weaponChargeTime.

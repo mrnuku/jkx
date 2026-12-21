@@ -4467,7 +4467,7 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 			}
 		}
 
-		jkxWeaponFire::PrepareProjectile( *proj, firedWeapon, impactCharge );
+		jkxWeaponFire::PrepareProjectile( *proj, firedWeapon, impactCharge, &dict == &attackAltDict );
 		// Launch the actual projectile
 		proj->Launch( muzzle_pos + startOffset, dir, pushVelocity, fuseOffset, power );
 		

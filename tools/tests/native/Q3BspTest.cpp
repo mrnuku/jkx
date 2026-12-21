@@ -51,6 +51,8 @@ static void Check( bool condition, const char *message ) {
 	}
 }
 
+#include "MissileTrailTest.inl"
+
 static void PutInt( unsigned char *at, int value ) {
 	const uint32_t bits = uint32_t( value );
 	for ( int i = 0; i < 4; ++i ) {
@@ -10263,6 +10265,7 @@ int main( int argc, char **argv ) {
 	TestIcarusNamedNavGoal( );
 	TestIcarusYaw( );
 	TestIcarusWorldSpawn( );
+	TestMissileTrails( );
 	TestArenaUseScript( );
 	TestIcarusActorFlags( );
 	TestIcarusActorFlush( );

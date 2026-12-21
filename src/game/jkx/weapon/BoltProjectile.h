@@ -1,6 +1,7 @@
 #include "../../Projectile.h"
 #pragma once
 #include "../combat/HitRegion.h"
+#include "WeaponIdentity.h"
 
 class jkxBoltProjectile : public idProjectile {
 public:
@@ -18,6 +19,7 @@ public:
 
 		boltLayer_t layers[ MAX_BOLT_LAYERS ];
 		int			layerCount = -1;
+		const char *trailProfile = NULL;
 
 		void ReadLayers( const char *name, int charge );
 	};
@@ -26,6 +28,7 @@ public:
 	~jkxBoltProjectile( ) override;
 	void Think( ) override;
 	void RestartBlasterTrail( );
+	void BindMissileTrail( jkx::weapon_t weapon, bool alternate );
 	void LocateBlasterImpact( idActor &actor, const trace_t &collision, const idVec3 &direction );
 
 	jkx::hitLoc_t ImpactRegion( ) const {
