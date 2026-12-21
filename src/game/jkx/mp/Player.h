@@ -309,6 +309,8 @@ public:
 		return predicted.flight;
 	}
 
+	void InterruptSaberThrow( bool disconnected, bool spectator );
+
 	bool ScopeActive( ) const {
 		return predicted.scope.active;
 	}

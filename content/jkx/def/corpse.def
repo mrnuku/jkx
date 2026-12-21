@@ -2,3 +2,10 @@ entityDef bodyque {
 	"spawnclass" "jkxCorpse"
 	"networkSync" "1"
 }
+
+entityDef deadsaber {
+	"spawnclass" "jkxDeadSaber"
+	"networkSync" "1"
+	"neverDormant" "1"
+	"snd_bounce" "saber_bounce"
+}

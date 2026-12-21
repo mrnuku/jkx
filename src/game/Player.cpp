@@ -12330,6 +12330,9 @@ void idPlayer::Spectate( bool spectate, bool force ) {
 	bool inOtherInstance = gameLocal.isClient && gameLocal.GetLocalPlayer() && gameLocal.GetLocalPlayer()->GetInstance() != instance;
 
 	if ( spectate && IsType( jkxMultiplayerPlayer::Type ) ) {
+		if ( !spectating && gameLocal.isServer ) {
+			static_cast<jkxMultiplayerPlayer *>( this )->InterruptSaberThrow( false, true );
+		}
 		static_cast<jkxMultiplayerPlayer *>( this )->ReleaseDetPacks( false );
 		static_cast<jkxMultiplayerPlayer *>( this )->MaintainBodyQueue( );
 		static_cast<jkxMultiplayerPlayer *>( this )->ClearSiegeClass( );

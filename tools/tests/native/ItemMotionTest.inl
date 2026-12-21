@@ -2,6 +2,7 @@
 #include "../../../src/game/jkx/entity/LimbMotion.h"
 #include "../../../src/game/jkx/mp/LimbTrajectory.h"
 #include "../../../src/game/jkx/mp/DeathPose.h"
+#include "../../../src/game/jkx/mp/DeadSaberPolicy.h"
 #include "../../../src/game/jkx/sp/entity/ObjectImpact.h"
 #include "../../../src/game/jkx/entity/ObjectTrajectory.h"
 #include "../../../src/game/jkx/jk3sp/vehicle/Front.h"
@@ -106,6 +107,26 @@ constexpr bool DeferredLimbJK2MP( ) {
 	return event.Queue( 3, 3, jkx::HL_HEAD ) && event.Consume( 3, true ) && jkx::LimbInitialVisibleJK2MP( 200, 199 );
 }
 static_assert( DeferredLimbJK2MP( ) );
+
+constexpr bool DeadSaberOwnerMP( bool academy ) {
+	using jkx::DeadSaberActionMP;
+	using jkx::deadSaberAction_t;
+	return DeadSaberActionMP( academy, false, true, true, true, false, false ) == deadSaberAction_t::Keep &&
+		   DeadSaberActionMP( academy, true, false, false, false, true, true ) == deadSaberAction_t::Keep &&
+		   DeadSaberActionMP( academy, true, false, true, false, true, true ) == deadSaberAction_t::Drop &&
+		   DeadSaberActionMP( academy, true, false, false, true, true, true ) == deadSaberAction_t::Drop &&
+		   DeadSaberActionMP( academy, true, false, false, false, false, false ) == deadSaberAction_t::Drop &&
+		   DeadSaberActionMP( academy, true, false, false, false, false, true ) == deadSaberAction_t::Drop;
+}
+
+static_assert( DeadSaberOwnerMP( false ) && DeadSaberOwnerMP( true ) );
+static_assert( jkx::DeadSaberActionMP( false, true, true, false, false, true, true ) == jkx::deadSaberAction_t::Drop );
+static_assert( jkx::DeadSaberActionMP( true, true, true, true, true, false, false ) == jkx::deadSaberAction_t::Clear );
+static_assert( jkx::DeadSaberActionMP( false, true, false, false, false, true, false ) == jkx::deadSaberAction_t::Drop );
+static_assert( jkx::DeadSaberActionMP( true, true, false, false, false, true, false ) == jkx::deadSaberAction_t::Return );
+static_assert( jkx::DeadSaberHalfHeightMP( false ) == 3.0f && jkx::DeadSaberHalfHeightMP( true ) == 1.5f );
+static_assert( jkx::DEAD_SABER_LEAD == 50 && jkx::DEAD_SABER_BOUNCES == 12 && jkx::DEAD_SABER_LIFETIME == 4000 );
+static_assert( !jkx::DeadSaberExpiredMP( 5000, 5000 ) && jkx::DeadSaberExpiredMP( 5001, 5000 ) );
 static_assert( jkx::LimbBlendJK3MP( 18000, 1 ) == 0.5f && jkx::LimbBlendJK3MP( 18001, 1 ) == 1.0f );
 static_assert( jkx::LimbBlendJK3MP( 4, 0.5f ) == 0.25f && jkx::LimbBlendJK3MP( 4, 3 ) == 1.5f );
 static_assert( jkx::LimbImpactJK2MP( 0, true ) && !jkx::LimbImpactJK2MP( 0, false ) );

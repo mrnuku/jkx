@@ -825,3 +825,7 @@ DetachMP retains the original surface mask on the dead player even when no loose
 ### W8 Outcast fragment visibility
 
 Raven 85f5846 cg_ents.c:510–549 requires a dead owner for a new copy. Existing viewers may keep an independent piece after the owner respawns. A new viewer must never duplicate a respawned or reused slot. See [retail gates and qualification](jkx-world-source-inventory.md#w8-outcast-fragment-visibility).
+
+### W8 Arena hilt handoff
+
+The first accepted multiplayer death now [hands off the mid-flight hilt](jkx-world-source-inventory.md#w8-discarded-arena-hilts) before clearing Force state. A subsequent death or spectator transition cannot release the same flight twice. Ordinary power cleanup on noclip remains independent. Check lethal interruption and slot reuse in W9.

@@ -591,6 +591,10 @@ void idGameLocal::ServerClientDisconnect( int clientNum ) {
 	botManager.OnClientDisconnect( clientNum );
 
 	if ( clientNum < MAX_CLIENTS ) {
+		if ( GameState( ) == GAMESTATE_ACTIVE && entities[ clientNum ] &&
+			 entities[ clientNum ]->IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( entities[ clientNum ] )->InterruptSaberThrow( true, false );
+		}
 		outMsg.Init( msgBuf, sizeof( msgBuf ) );
 		outMsg.BeginWriting();
 		outMsg.WriteByte( GAME_RELIABLE_MESSAGE_DELETE_ENT );
