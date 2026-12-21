@@ -59,6 +59,9 @@ void jkx::StoreCampaignSelectors( idPlayer &player ) {
 }
 
 void jkx::RestoreCampaignSelectors( idPlayer &player ) {
+	if ( IsJK2ForceWorld( ) ) {
+		player.RestoreForceSP( );
+	}
 	if ( CampaignBinding( player, player.spawnArgs.GetString( "force_selection" ) ) < 0 ) {
 		player.spawnArgs.Delete( "force_selection" );
 	}
@@ -196,9 +199,7 @@ void idPlayer::UseJK2ForceBinding( const char *name ) {
 	if ( binding.heldButton != 0 ) {
 		if ( CanUseJK2Force( this ) && spawnArgs.GetInt( binding.powerLevelKey ) > 0 ) {
 			forceConsoleBinding = selected;
-			if ( jkx::AcademyForce( *this ) ) {
-				spawnArgs.Set( "force_console_channel", binding.name );
-			}
+			spawnArgs.Set( "force_console_channel", binding.name );
 		}
 		return;
 	}
@@ -261,7 +262,7 @@ void idPlayer::ForceHeal( ) {
 	if ( !CanUseJK2Force( this ) || jkxSaberMoveController::IsPaired( this ) ) {
 		return;
 	}
-	const int energy = GetForcePower( spawnArgs );
+	const int energy = CampaignForcePower( *this );
 	if ( !jkx::ForceStartBlockedSP( *this ) && spawnArgs.GetInt( "force_heal_level" ) > 0 &&
 		 spawnArgs.GetInt( "force_heal_remaining" ) == 0 && health < inventory.maxHealth &&
 		 energy >= JK2_FORCE_HEAL_MIN_ENERGY && !HealBusySP( *this ) ) {
@@ -291,7 +292,7 @@ void idPlayer::ForceSpeed( ) {
 		return;
 	}
 	const int rank	 = spawnArgs.GetInt( "force_speed_level" );
-	const int energy = GetForcePower( spawnArgs );
+	const int energy = CampaignForcePower( *this );
 	if ( rank > 0 && !jkx::SpeedActive( gameLocal.time, until ) && !jkxSaberMoveController::IsPaired( this ) &&
 		 jkx::ForceAvailableSP( energy, JK2_FORCE_SPEED_COST ) &&
 		 !jkx::ForceStartBlockedSP( *this, jkx::forceActionSP_t::Speed ) ) {
@@ -315,7 +316,7 @@ void idPlayer::UpdateJK2ForceHeal( ) {
 		return;
 	}
 	const int  rank				   = spawnArgs.GetInt( "force_heal_level" );
-	const int  energy			   = GetForcePower( spawnArgs );
+	const int				energy				= CampaignForcePower( *this );
 	const bool interruptedByCombat = ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) != 0 || HealBusySP( *this );
 	const bool moving			   = usercmd.forwardmove != 0 || usercmd.rightmove != 0 || usercmd.upmove > 0;
 	const jkx::healStepSP_t step =
@@ -365,6 +366,66 @@ static bool CanGripJK2Actor( const idPlayer *player, const idEntity *target ) {
 		   ( target->IsType( jkxNPC::Type ) || target->spawnArgs.GetBool( "force_grippable" ) );
 }
 
+void idPlayer::RestoreForceSP( ) {
+	// The engine has restored the spawn generations and every actor's
+	// dictionary. Validate the existing cast without tracing for a new target,
+	// charging its activation cost again, or replaying an input pulse.
+	const bool allowed	= CanUseJK2Force( this );
+	forceGivenButton	= 0;
+	forceJumpRequested	= false;
+	forceConsoleBinding = -1;
+	if ( spawnArgs.FindKey( "force_console_channel" ) ) {
+		const int  selected = CampaignBinding( *this, spawnArgs.GetString( "force_console_channel" ) );
+		const bool drain	= selected == firstAcademyBinding + int( jkx::campaignPower_t::Drain );
+		const bool held = selected >= 0 && selected < firstAcademyBinding && JK2_FORCE_BINDINGS[ selected ].heldButton;
+		const int  rank = drain	 ? spawnArgs.GetInt( "force_drain_level" )
+						  : held ? spawnArgs.GetInt( JK2_FORCE_BINDINGS[ selected ].powerLevelKey )
+								 : 0;
+		if ( jkx::RestoreForceHoldSP( held, drain, jkx::AcademyForce( *this ), rank, allowed ) ) {
+			forceConsoleBinding = selected;
+		} else {
+			spawnArgs.Delete( "force_console_channel" );
+		}
+	}
+	const int owner = gameLocal.GetSpawnId( this );
+	const int grip	= spawnArgs.GetInt( "force_grip_target" );
+	if ( grip ) {
+		idEntityPtr<idEntity> ref;
+		ref.SetSpawnId( grip );
+		const idEntity *target = ref.GetEntity( );
+		if ( !allowed ||
+			 !jkx::RestoreForceLinkSP( CanGripJK2Actor( this, target ),
+									   target ? target->spawnArgs.GetInt( "force_grip_owner" ) : 0, owner ) ) {
+			StopJK2ForceGrip( );
+			if ( forceConsoleBinding == CampaignBinding( *this, "grip" ) ) {
+				ReleaseJK2ForceBinding( );
+			}
+		}
+	}
+	const int trick = spawnArgs.GetInt( "mind_trick_target" );
+	if ( trick ) {
+		idEntityPtr<idEntity> ref;
+		ref.SetSpawnId( trick );
+		const idEntity *target = ref.GetEntity( );
+		if ( !jkx::RestoreForceLinkSP( target != NULL, target ? target->spawnArgs.GetInt( "mind_trick_owner" ) : 0,
+									   owner ) ||
+			 target->spawnArgs.GetInt( "mind_trick_until" ) <= gameLocal.time ) {
+			spawnArgs.Delete( "mind_trick_target" );
+		}
+	}
+	const int drainTarget = spawnArgs.GetInt( "force_drain_target" );
+	if ( drainTarget && jkx::AcademyForce( *this ) ) {
+		idEntityPtr<idEntity> ref;
+		ref.SetSpawnId( drainTarget );
+		if ( !allowed || !jkx::Drainable( *this, ref.GetEntity( ) ) ) {
+			jkx::ForcePowerStopJK3( *this, jkx::campaignPower_t::Drain );
+			if ( forceConsoleBinding == firstAcademyBinding + int( jkx::campaignPower_t::Drain ) ) {
+				ReleaseJK2ForceBinding( );
+			}
+		}
+	}
+}
+
 void idPlayer::StopJK2ForceGrip( ) {
 	const int targetSpawnId = spawnArgs.GetInt( "force_grip_target" );
 	if ( targetSpawnId == 0 ) {
@@ -390,7 +451,7 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 	const idVec3 eye		   = GetEyePosition( );
 	const idVec3 forward	   = viewAngles.ToForward( );
 	const int	 targetSpawnId = spawnArgs.GetInt( "force_grip_target" );
-	if ( targetSpawnId != 0 && ( GetForcePower( spawnArgs ) < 1 ||
+	if ( targetSpawnId != 0 && ( CampaignForcePower( *this ) < 1 ||
 								 ( powerLevel == 1 && gameLocal.time > spawnArgs.GetInt( "force_grip_end" ) ) ) ) {
 		StopJK2ForceGrip( );
 		return;
@@ -402,7 +463,7 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 								  ? jkx::PlayerForceTimeScale( *this )
 								  : 1.0f;
 	const int gripTime = jkx::GripWeaponTimeSP( scale );
-	int		  energy = GetForcePower( spawnArgs );
+	int			energy		= CampaignForcePower( *this );
 	idEntity *target = NULL;
 	if ( targetSpawnId != 0 ) {
 		idEntityPtr<idEntity> reference;
@@ -429,6 +490,10 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 			 ( target->spawnArgs.GetBool( "duelJumping" ) && target->spawnArgs.GetFloat( "jumpStartHeight" ) != 0 ) ) {
 			return;
 		}
+		// Named Jedi can counter the attempt before the team and Absorb checks.
+		if ( target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->RepelGrip( *this, powerLevel ) ) {
+			return;
+		}
 		// Avoid accidentally choking an ally during combat. Raven permits
 		// a deliberate grip without an enemy or against the enemy itself.
 		const idActor *enemy = jkx::PlayerLookEnemy( *this );
@@ -436,7 +501,6 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 			return;
 		}
 		if ( jkx::GrabConversionJK3( *this, *target, powerLevel ) >= 0 ||
-			 ( target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->RepelGrip( *this, powerLevel ) ) ||
 			 ( powerLevel == 1 && !target->GetPhysics( )->HasGroundContacts( ) ) ) {
 			return;
 		}
@@ -534,7 +598,7 @@ static bool TelepathyTargetSP( idEntity &target, bool academy ) {
 
 void idPlayer::ForceTelepathy( ) {
 	const int powerLevel = idMath::ClampInt( 0, 4, spawnArgs.GetInt( "force_mindtrick_level" ) );
-	const int energy	 = GetForcePower( spawnArgs );
+	const int energy	 = CampaignForcePower( *this );
 	if ( powerLevel == 0 || energy < JK2_MIND_TRICK_COST || !CanUseJK2Force( this ) ||
 		 jkx::ForceStartBlockedSP( *this, jkx::forceActionSP_t::MindTrick ) ||
 		 spawnArgs.GetInt( "force_grip_target" ) != 0 ) {
@@ -673,7 +737,7 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 	}
 	const int now		 = gameLocal.time;
 	const int powerLevel = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_lightning_level" ) );
-	const int energy	 = GetForcePower( spawnArgs );
+	const int energy	 = CampaignForcePower( *this );
 	if ( powerLevel == 0 || !CanUseJK2Force( this ) || spawnArgs.GetInt( "force_grip_target" ) != 0 || energy < 1 ||
 		 ( lightningEndTime && now > lightningEndTime ) ) {
 		if ( lightningEndTime ) {

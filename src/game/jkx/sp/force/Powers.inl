@@ -1,5 +1,15 @@
 #include "Eligibility.h"
 #include "Heal.h"
+#include "Persistence.h"
+#include "../../jk3sp/force/Reserve.h"
+
+static int ForceMaximumSP( const idEntity &actor ) {
+	return jkx::CampaignReserveSP( jkx::AcademyForce( actor ), actor.spawnArgs.GetInt( "forcePowerMax" ) );
+}
+
+static int CampaignForcePower( const idEntity &actor ) {
+	return GetForcePower( actor.spawnArgs, ForceMaximumSP( actor ) );
+}
 
 // Console and held selection retain the seven Outcast slots and the non-cycling jump binding.
 static constexpr int firstAcademyBinding = JK2_SELECTABLE_FORCE_COUNT + 1;
@@ -29,7 +39,7 @@ static int ForceHealAmount( const idPlayer &player ) {
 
 static int RegenerateForce( idPlayer &player ) {
 	idDict &args   = player.spawnArgs;
-	int		energy = GetForcePower( args );
+	int		energy = CampaignForcePower( player );
 	if ( !gameLocal.isNewFrame || player.health <= 0 || gameLocal.time <= GetForcePowerRegenDebounceTime( args ) ) {
 		return energy;
 	}
@@ -45,10 +55,14 @@ static int RegenerateForce( idPlayer &player ) {
 								jkxWeaponSaber::UsingForceInFlight( player ), academy, pose ) ) {
 		return energy;
 	}
-	if ( energy < JK2_FORCE_MAX_ENERGY ) {
-		args.SetInt( "forcePower", ++energy );
+	const int maximum = ForceMaximumSP( player );
+	if ( energy < maximum ) {
+		energy = academy ? jkx::ForceRegenBalanceJK3( energy, maximum, args.GetInt( "forceRegenAmount" ) ) : energy + 1;
+		args.SetInt( "forcePower", energy );
 	}
 	const bool tired = academy && args.GetInt( "force_rage_recovery" ) >= gameLocal.time;
-	args.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_STEP * ( tired ? 2 : 1 ) );
+	const int  interval =
+		academy ? jkx::ForceRegenIntervalJK3( args.GetInt( "forceRegenRate" ), tired ) : JK2_FORCE_RECOVERY_STEP;
+	args.SetInt( "force_regen_at", gameLocal.time + interval );
 	return energy;
 }

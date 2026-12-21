@@ -72,7 +72,7 @@ static void ForceDrainDamage( idActor &caster, idEntity &victim, int rank, bool 
 	}
 	idDict	 &args		= victim.spawnArgs;
 	const int available = victim.IsType( idPlayer::Type ) || victim.IsType( jkxJedi::Type )
-							  ? GetForcePower( args )
+							  ? CampaignForcePower( victim )
 							  : args.GetInt( "forcePower" );
 	const int drain		= Min( available, amount );
 	// Raven disabled the no-kill clamp. Health credit precedes G_Damage
@@ -134,7 +134,7 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 	}
 	if ( !AcademyForce( caster ) || rank < 1 || rank > 3 || caster.health <= 0 || gameLocal.inCinematic ||
 		 args.GetInt( "force_lightning_until" ) > now || args.GetInt( "force_grip_target" ) ||
-		 jkxSaberMoveController::IsPaired( &caster ) || GetForcePower( args ) < ( active ? 1 : 25 ) ||
+		 jkxSaberMoveController::IsPaired( &caster ) || CampaignForcePower( caster ) < ( active ? 1 : 25 ) ||
 		 args.GetInt( "force_drain_ready" ) > now ) {
 		ForcePowerStopJK3( caster, campaignPower_t::Drain );
 		return false;

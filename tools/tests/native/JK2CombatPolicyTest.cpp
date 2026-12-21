@@ -3859,6 +3859,9 @@ static_assert( jkx::EWebExitRadius( 41, 32, 24 ) == 49 );
 #include "F8SPTest.inl"
 #include "F8MPTest.inl"
 #include "F8GlowTest.inl"
+#include "F9MPTest.inl"
+#include "F9SPTest.inl"
+#include "F9CounterTest.inl"
 #include "src/game/jkx/gamesys/ForceInput.h"
 
 static_assert( jkx::CycleInventoryForForce( gameVariant_t::JK3MP, true, true ) );

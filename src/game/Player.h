@@ -1058,6 +1058,7 @@ public:
 	void UseJK2ForceBinding( const char *name );
 	void UseGivenForceSP( int number );
 	void ReleaseJK2ForceBinding( );
+	void RestoreForceSP( );
 	void					Spectate( bool spectate, bool force = false );
 	// openQ4: Classic ruleset
 	void					StartClassicMegaHealth( void );

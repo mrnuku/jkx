@@ -34,6 +34,10 @@ public:
 
 	static int MovementSpeed( idPlayer &actor, bool grounded, bool recovering );
 	bool CanGuardHeldBlade( ) const;
+
+	bool HeldForLightning( ) const {
+		return flight == FLIGHT_HELD;
+	}
 	bool HoldingGuard( ) const;
 	bool PlayParryKnockdown( );
 	static int PlayerPain( idPlayer &player, const char *damageDefName, int damage, int priorDebounce );

@@ -37,13 +37,9 @@ inline bool ForceClass( const idEntity &target, const char *name ) {
 	return !idStr::Icmp( target.spawnArgs.GetString( "npc_class", target.GetEntityDefName( ) ), name );
 }
 
-inline bool MechanicalForceTargetSP( const idEntity &target ) {
-	if ( target.spawnArgs.GetBool( "droid" ) ) {
-		return true;
-	}
-	static const char *const classes[] = {
-		"galakmech", "atst",  "gonk",	"r2d2",	  "r5d2",	"mark1",		"mark2",	   "mouse",
-		"protocol",	 "probe", "seeker", "remote", "sentry", "interrogator", "saber_droid", "assassin_droid" };
+inline bool LongShockClassSP( const idEntity &target ) {
+	static const char *const classes[] = { "atst",	   "gonk",	"r2d2",	  "r5d2",	"mark1",  "mark2",		 "mouse",
+										   "protocol", "probe", "seeker", "remote", "sentry", "interrogator" };
 	for ( const char *name : classes ) {
 		if ( ForceClass( target, name ) ) {
 			return true;
@@ -52,14 +48,21 @@ inline bool MechanicalForceTargetSP( const idEntity &target ) {
 	return false;
 }
 
+inline bool MechanicalForceTargetSP( const idEntity &target ) {
+	return target.spawnArgs.GetBool( "droid" ) || ForceClass( target, "galakmech" ) ||
+		   ForceClass( target, "galak_mech" ) || ForceClass( target, "saber_droid" ) ||
+		   ForceClass( target, "assassin_droid" ) || LongShockClassSP( target );
+}
+
 inline bool CanHoldJK3( const idEntity &target, bool drain ) {
-	if ( MechanicalForceTargetSP( target ) || ForceClass( target, "sand_creature" ) ||
-		 target.spawnArgs.GetBool( "emplaced" ) || ForceClass( target, "hazard_trooper" ) ||
-		 ForceClass( target, "rancor" ) || ForceClass( target, "wampa" ) ) {
+	if ( MechanicalForceTargetSP( target ) || ForceClass( target, "vehicle" ) ||
+		 ForceClass( target, "sand_creature" ) || target.spawnArgs.GetBool( "emplaced" ) ||
+		 ForceClass( target, "hazard_trooper" ) || ForceClass( target, "rancor" ) || ForceClass( target, "wampa" ) ) {
 		return false;
 	}
-	return !drain || !( ForceClass( target, "rockettrooper" ) || ForceClass( target, "lizard" ) ||
-						ForceClass( target, "murjj" ) || ForceClass( target, "swamp" ) );
+	return !drain ||
+		   !( ForceClass( target, "minemonster" ) || ForceClass( target, "rockettrooper" ) ||
+			  ForceClass( target, "lizard" ) || ForceClass( target, "murjj" ) || ForceClass( target, "swamp" ) );
 }
 
 bool ForceDrainJK3( idActor &actor, const idVec3 &forward, bool held );

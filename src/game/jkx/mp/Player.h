@@ -584,8 +584,8 @@ private:
 	// Replay uses the original pre-duck gait, never a later presentation frame.
 	struct rollGait_t {
 		int					forceSelection = -1;
+		int					forceInstance  = -1;
 		bool				needRelease	   = false;
-		bool				chargeSelected = false;
 		float				jumpCharge	   = 0.0f;
 		int					jumpAddTime	   = 0;
 		int	 life	  = 0;

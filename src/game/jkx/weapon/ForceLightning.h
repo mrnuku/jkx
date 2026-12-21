@@ -1,5 +1,9 @@
 #pragma once
 #include "../force/Lightning.h"
+#include "../force/Counter.h"
+#include "../jk3sp/force/SaberPose.h"
+#include "../jk3sp/Movement.h"
+#include "ForcePresentation.h"
 #include "../sp/force/ForceTarget.h"
 #include "../sp/force/ActorTarget.h"
 #include "../force/Powers.h"
@@ -58,13 +62,21 @@ inline bool BlockLightningJK3( idActor &caster, idEntity &target, int &damage ) 
 	rvWeapon	   *weapon = target.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( target ).weapon : NULL;
 	jkxWeaponSaber *saber =
 		weapon && weapon->IsType( jkxWeaponSaber::Type ) ? static_cast<jkxWeaponSaber *>( weapon ) : NULL;
-	if ( jedi ? ( jedi->Rank( ) < jk2::RANK_LT_COMM || !jedi->CanGuardHeldBlade( ) )
-			  : ( !saber || !saber->CanGuardHeldBlade( ) ) ) {
+	if ( !jedi && !saber ) {
 		return false;
 	}
+	// Lightning has its own ready/parry/return gate. In particular it
+	// doesn't require an active melee block or a positive defense rank.
 	const saberMoveName_t move = jedi ? jedi->HeldMoves( ).Current( ) : saber->HeldMoves( ).Current( );
-	if ( move != LS_READY && !( move >= LS_R_TL2BR && move <= LS_R_T2B ) &&
-		 !( move >= LS_PARRY_UP && move <= LS_PARRY_LL ) ) {
+	const bool			  ready = move == LS_READY || ( move >= LS_R_TL2BR && move <= LS_R_T2B ) ||
+								  ( move >= LS_PARRY_UP && move <= LS_PARRY_LL );
+	idAnimator			 &rig	= *target.GetAnimator( );
+	const char			 *torso = rig.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+	const bool special = ForceSuperBreakJK3( torso ) || SpecialAttackForVariant( torso, gameVariant_t::JK3SP ) ||
+						 InSpecialJump( torso ) || SpecialJumpJK3( torso );
+	if ( !LightningParrySP( !jedi || jedi->Rank( ) >= jk2::RANK_LT_COMM,
+							jedi ? !jedi->SaberInFlight( ) : saber->HeldForLightning( ), ready,
+							jk2::InKnockdown( *rig.CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ), special ) ) {
 		return false;
 	}
 	idVec3 eye;
@@ -88,10 +100,7 @@ inline bool BlockLightningJK3( idActor &caster, idEntity &target, int &damage ) 
 		}
 		int debounce;
 		if ( jedi ) {
-			const bool fast	 = ForceClass( target, "alora" ) || ForceClass( target, "tavion" ) ||
-							   ForceClass( target, "shadowtrooper" ) || !jk2::RandomInteger( gameLocal.random, 3 );
-			const int  skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-			debounce		 = ( fast ? 200 : 400 ) >> skill;
+			debounce = jedi->LightningParryDelay( );
 		} else {
 			static const int parryDebounce[] = { 500, 300, 150, 50 };
 			debounce						 = parryDebounce[ defense ];
@@ -126,10 +135,8 @@ inline void ForceLightningDamage( idActor &caster, idEntity *target, const idVec
 			gameLocal.Printf( "JEDI_LIGHTNING_RESIST t=%d caster=%s target=%s\n", gameLocal.time, caster.GetName( ),
 							  target->GetName( ) );
 		}
-		if ( !academy ) {
-			return;
-		}
-		damage = jk2::RandomInteger( gameLocal.random, 2 );
+		// Outcast bosses resist all damage, but still receive the hit cue and shock.
+		damage = academy ? jk2::RandomInteger( gameLocal.random, 2 ) : 0;
 	} else if ( HasEquippedSaber( *target ) && !( academy && BlockLightningJK3( caster, *target, damage ) ) ) {
 		damage = jk2::RandomInteger( gameLocal.random, 2 ) ? 0 : 1;
 	}
@@ -140,15 +147,23 @@ inline void ForceLightningDamage( idActor &caster, idEntity *target, const idVec
 	if ( academy && target->IsType( jkxGalakMech::Type ) && static_cast<jkxGalakMech *>( target )->ShieldActive( ) ) {
 		damage = 0;
 	}
-	if ( ( academy || damage > 0 ) && ActiveRank( *target, campaignPower_t::Absorb ) ) {
+	if ( academy && ActiveRank( *target, campaignPower_t::Absorb ) ) {
 		const int residual = AbsorbConversion( *target, caster.spawnArgs.GetInt( "force_lightning_level" ), 1 );
-		damage			   = residual == 0 ? 0 : damage / ( residual == 1 ? 4 : 2 );
+		damage			   = LightningAbsorbedSP( damage, residual );
 	}
 	if ( damage > 0 ) {
 		target->Damage( &caster, &caster, forward, "damage_force_lightning", damage, INVALID_JOINT );
 	}
 	if ( target->IsType( idActor::Type ) ) {
-		const int deadline = gameLocal.time + ( target->health <= 0 ? 4000 : 500 );
+		if ( !jk2::RandomInteger( gameLocal.random, 3 ) ) {
+			PlayForceCue( *target, va( "snd_lightninghit%d", 1 + jk2::RandomInteger( gameLocal.random, 3 ) ) );
+		}
+		// Only the original mechanical classes use the long shock while alive.
+		// Academy's saber and assassin droids are immune to Grip, not on this list.
+		const bool droid	= target->IsType( jkxGroundDroid::Type ) || target->IsType( jkxSentry::Type ) ||
+							  target->IsType( jkxInterrogator::Type ) || target->IsType( jkxImperialProbe::Type ) ||
+							  LongShockClassSP( *target );
+		const int  deadline = gameLocal.time + LightningShockTimeSP( target->health <= 0, droid );
 		target->spawnArgs.SetInt( "shockedUntil", Max( target->spawnArgs.GetInt( "shockedUntil" ), deadline ) );
 	}
 }

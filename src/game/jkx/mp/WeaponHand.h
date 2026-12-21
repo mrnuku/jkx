@@ -16,16 +16,19 @@ struct weaponHandMP_t {
 	bool pending   = false;
 	int	 remaining = 0;
 	int	 sequence  = 0;
+	int	 selectedFrame = -1;
 	int	 start	   = 0;
 
-	constexpr void Reconcile( int acknowledged, int until, bool active ) {
-		if ( sequence && acknowledged >= sequence ) {
+	constexpr void Reconcile( int acknowledged, int until, bool active, int frame = -1 ) {
+		// BUTTON_FORCE travels in the usercmd, independently of reliable impulses.
+		if ( ( sequence && acknowledged >= sequence ) || ( selectedFrame >= 0 && frame >= selectedFrame ) ) {
 			// A refused predicted push must not manufacture WEAPONREADY.
 			if ( !active && until < start ) {
 				pending	  = false;
 				remaining = 0;
 			}
 			sequence = 0;
+			selectedFrame = -1;
 		}
 	}
 

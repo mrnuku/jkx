@@ -679,3 +679,7 @@ The arena server builds one 32-bit mask from accepted slots, covering the Q4 cli
 ### F8 arena gestures
 
 The 46-byte enhancement event still carries Seeing for Outcast. Academy uses the same slot for the push deadline because its snapshot already carries Seeing. Academy reserves bit 3 of the dodge byte for the get-up Push torso. Use matching builds. The event length and player snapshot layouts are unchanged. Recheck life and instance rejection, late joins and reordered delivery in F9. See [F8](jkx-force-source-inventory.md#f8-presentation).
+
+### F9 Force rewind
+
+Game_network restores the acknowledged frame before incrementing into replay. Keep the outgoing press latch by frame, life and instance. Reconcile the predicted hand separately from the reliable impulse sequence. No snapshot fields changed. See [F9](jkx-force-source-inventory.md#f9-persistence-and-defense).

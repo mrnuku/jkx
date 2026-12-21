@@ -4826,3 +4826,7 @@ Academy MP blocks ignition during the lingering Grip cripple even when the input
 ### F8 casting interruption
 
 The casting owner resets the equipped player saber or Jedi held controller when Raven requests LS_READY. Protect preserves the move. Arena get-up Push keeps the legs in recovery. Recheck switching during a swing and cinematic takeover in F9. See [F8](jkx-force-source-inventory.md#f8-presentation).
+
+### F9 Lightning defense
+
+Academy tests actual hilt availability and special move ownership before parry. Delay and damage reduction are separate decisions. See [F9](jkx-force-source-inventory.md#f9-persistence-and-defense).

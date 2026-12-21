@@ -1707,8 +1707,16 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	if ( life != predicted.life || health <= 0 || spectating ) {
 		directionHistory = jkx::movementDirHistory_t( );
 		weaponHand		 = { };
+		forceButtonNeedRelease = false;
 	} else if ( IsLocalClient( ) ) {
-		weaponHand.Reconcile( predicted.impulseSequence, predicted.handUntil, WeaponHandActive( ) );
+		// ClientPrediction increments framenum before the first replayed move.
+		// Restore the latch leaving the last acknowledged move, never the one
+		// from the speculative end of the command stream.
+		const rollGait_t &ack  = rollGaits[ gameLocal.framenum % 256 ];
+		forceButtonNeedRelease = jkx::ForceCommandMatchesMP( gameLocal.framenum, predicted.life, GetInstance( ),
+															 ack.frame, ack.life, ack.forceInstance ) &&
+								 ack.needRelease;
+		weaponHand.Reconcile( predicted.impulseSequence, predicted.handUntil, WeaponHandActive( ), gameLocal.framenum );
 	}
 	const int direction = directionHistory.Restore( gameLocal.framenum );
 	if ( direction != spawnArgs.GetInt( "movementDir" ) ) {
@@ -3268,11 +3276,8 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	}
 	if ( !gameLocal.isClient || ( IsLocalClient( ) && gameLocal.isNewFrame ) ) {
 		rollGait_t &gait = rollGaits[ gameLocal.framenum % 256 ];
-		gait.jumpCharge		= 0.0f;
-		gait.jumpAddTime	= 0;
-		gait.chargeSelected = false;
 		gait.forceSelection = -1;
-		gait.needRelease	= forceButtonNeedRelease;
+		gait.forceInstance	= GetInstance( );
 		gait.frame			= gameLocal.framenum;
 		gait.life		 = predicted.life;
 		gait.slopeStop	 = false;
@@ -3308,6 +3313,13 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 				}
 			}
 		}
+	}
+	// A neutralized move can return before RunHeldPowers even on replay.
+	if ( !gameLocal.isClient || IsLocalClient( ) ) {
+		rollGait_t &sample = rollGaits[ gameLocal.framenum % 256 ];
+		sample.needRelease = false;
+		sample.jumpCharge  = 0.0f;
+		sample.jumpAddTime = 0;
 	}
 	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	bool	   special = false;
@@ -4369,6 +4381,7 @@ void jkxMultiplayerPlayer::PredictImpulse( int impulse ) {
 	ApplyImpulseCommand( impulse );
 	if ( gameLocal.isClient && predicted.handUntil > prior ) {
 		weaponHand.sequence = localSequence;
+		weaponHand.selectedFrame = -1;
 		weaponHand.start	= gameLocal.time;
 	}
 }
@@ -6401,11 +6414,14 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 	using fp		   = jkx::forceLoadout_t;
 	const bool	replay = gameLocal.isClient && !gameLocal.isNewFrame;
 	rollGait_t &sample = rollGaits[ gameLocal.framenum % 256 ];
-	if ( replay && ( sample.frame != gameLocal.framenum || sample.life != predicted.life ) ) {
+	if ( replay && !jkx::ForceCommandMatchesMP( gameLocal.framenum, predicted.life, GetInstance( ), sample.frame,
+												sample.life, sample.forceInstance ) ) {
+		forceButtonNeedRelease = false;
 		return;
 	}
 	// Userinfo can change between the original command and its replay.
-	// Keep the choice and the incoming edge, not the result of the cast.
+	// Keep only the choice. Corrected reserve can change which command
+	// first qualifies for the press, including during consecutive rewinds.
 	if ( !replay && ( cmd.buttons & BUTTON_FORCE ) ) {
 		const idDict *info		= GetUserInfo( );
 		const char	 *selection = IsLocalClient( ) ? cvarSystem->GetCVarString( "selectedForcePower" )
@@ -6442,20 +6458,23 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 	const bool available = selected && selected->impulse >= 0 &&
 						   jkx::SpecificPowerAvailableMP( academy, power, ForceRank( selected->powerLevelKey ),
 														  predicted.forcePower, active );
-	bool	   latch	 = sample.needRelease;
 	const bool bot =
 		gameLocal.isServer && entityNumber >= 0 && entityNumber < MAX_CLIENTS && botManager.IsBot( entityNumber );
-	const bool cast = jkx::SpecificPowerPressMP( academy, bot, power, available, latch );
-	if ( !replay ) {
-		forceButtonNeedRelease = latch;
-	}
+	const bool cast	   = jkx::SpecificPowerPressMP( academy, bot, power, available, forceButtonNeedRelease );
+	sample.needRelease = forceButtonNeedRelease;
 	if ( cast && selected ) {
 		// This is BUTTON_FORCEPOWER, not a second generic command. Both
 		// peers already have the usercmd. Do not send a reliable impulse.
+		const int prior = predicted.handUntil;
 		if ( power == fp::TeamHeal || power == fp::TeamForce ) {
 			ForceTeamPower( power == fp::TeamHeal, true );
 		} else {
 			ApplyImpulseCommand( selected->impulse );
+		}
+		if ( gameLocal.isClient && !replay && predicted.handUntil > prior ) {
+			weaponHand.sequence		 = 0;
+			weaponHand.selectedFrame = gameLocal.framenum;
+			weaponHand.start		 = gameLocal.time;
 		}
 	}
 }
