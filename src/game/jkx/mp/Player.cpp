@@ -4996,20 +4996,22 @@ const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
 }
 
 bool jkxMultiplayerPlayer::CanThrow( ) const {
-	return !BrokenLimbsJK3( ) && predicted.forcePower >= 20 && predicted.throwReady <= gameLocal.time &&
+	return !BrokenLimbsJK3( ) && !HasYsalamiri( ) && !WeaponDropping( ) && !WeaponRaising( ) &&
+		   predicted.forcePower >= 20 && predicted.throwReady <= gameLocal.time &&
 		   predicted.handUntil <= gameLocal.time && !predicted.gripUntil && !predicted.lightningUntil &&
 		   ( !weapon || weapon->GetNextAttackTime( ) <= gameLocal.time );
 }
 
-void jkxMultiplayerPlayer::StartThrowGesture( bool pull ) {
+void jkxMultiplayerPlayer::StartThrowGesture( bool pull, bool counter ) {
+	const bool siegeSaber = !counter && pull && GetCurrentWeapon( ) == 2 && jkx::SiegeJK3MP( );
 	predicted.hand		 = pull ? jkx::handExtend_t::Pull : jkx::handExtend_t::Push;
-	predicted.handUntil	 = gameLocal.time + jkx::ThrowDuration( pull );
-	predicted.throwReady = predicted.handUntil + 200;
+	predicted.handUntil	  = gameLocal.time + jkx::ThrowDuration( pull, siegeSaber );
+	predicted.throwReady  = predicted.handUntil + ( !counter && !pull && GetGameTitle( ) == jkx::GAME_JK3 ? 100 : 200 );
 }
 
 void jkxMultiplayerPlayer::ForceThrow( int rank, bool pull ) {
 	predicted.forcePower -= 20;
-	StartThrowGesture( pull );
+	StartThrowGesture( pull, false );
 	if ( gameLocal.isClient ) {
 		return;
 	}
@@ -5021,7 +5023,7 @@ void jkxMultiplayerPlayer::ForceThrow( int rank, bool pull ) {
 		idPlayer *other = gameLocal.GetClientByNum( i );
 		if ( !other || other == this || !other->IsType( jkxMultiplayerPlayer::Type ) || other->spectating ||
 			 other->health <= 0 || other->GetInstance( ) != GetInstance( ) || OnSameTeam( *this, *other ) ||
-			 ( rank == 1 && other != aimed ) ) {
+			 ( rank == 1 && other != aimed ) || static_cast<jkxMultiplayerPlayer *>( other )->HasYsalamiri( ) ) {
 			continue;
 		}
 		const idBounds &bounds = other->GetPhysics( )->GetAbsBounds( );
@@ -5179,6 +5181,11 @@ void jkxMultiplayerPlayer::RemovePowerups( ) {
 }
 
 void jkxMultiplayerPlayer::TossClientWeapon( const idVec3 &velocity ) {
+	// Mounted guns replace ps.weapon in Raven. The native mount hides
+	// the carried weapon instead, so never disarm that underlying slot.
+	if ( !gameLocal.isServer || health <= 0 || spectating || OperatingGun( ) ) {
+		return;
+	}
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
 	const int slot = GetCurrentWeapon( );
 	if ( !jkx::TossQuantity( slot, academy ) || !( inventory.weapons & ( 1 << slot ) ) ) {
@@ -5201,6 +5208,13 @@ void jkxMultiplayerPlayer::TossClientWeapon( const idVec3 &velocity ) {
 	if ( jkx::RemoveOnToss( slot, reserve - count, academy ) ) {
 		inventory.weapons &= ~( 1 << slot );
 		if ( weapon ) {
+			// A disarm replaces the weapon. Ending input alone would release
+			// a charged shot while the native replacement is being selected.
+			if ( weapon->IsType( jkxWeapon::Type ) ) {
+				static_cast<jkxWeapon *>( weapon )->ReconcileCharge( -1, gameLocal.time );
+			} else if ( weapon->IsType( jkxWeaponBryar::Type ) ) {
+				static_cast<jkxWeaponBryar *>( weapon )->ReconcileCharge( -1, gameLocal.time );
+			}
 			weapon->EndAttack( );
 		}
 		if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
@@ -5301,6 +5315,12 @@ bool jkxMultiplayerPlayer::CanGrabArenaItem( const idDict &args, const jkx::aren
 }
 
 bool jkxMultiplayerPlayer::CanGrabTossMP( const idDict &args ) const {
+	// A moveable item's physics snapshot does not contain Raven's previous
+	// owner or regrab deadline. A client cannot distinguish a death drop
+	// from its own recent disarm, so wait for the server pickup in that case.
+	if ( gameLocal.isClient && ( !args.FindKey( "tossOwner" ) || !args.FindKey( "tossUntil" ) ) ) {
+		return false;
+	}
 	const int  slot	   = args.GetInt( "tossSlot" );
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
 	return health > 0 && !spectating && jkx::TossQuantity( slot, academy ) &&
@@ -5459,22 +5479,28 @@ bool jkxMultiplayerPlayer::PickupDroppedWeapon( const idDict &args ) {
 }
 
 void jkxMultiplayerPlayer::ApplyThrow( jkxMultiplayerPlayer &target, int rank, bool pull ) {
+	const bool	 academy	  = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool	 siegePull	  = academy && pull && jkx::SiegeJK3MP( );
+	const idVec3 towardCaster = GetPhysics( )->GetOrigin( ) - target.GetPhysics( )->GetOrigin( );
+	const float	 yaw	 = siegePull ? idMath::AngleNormalize180( towardCaster.ToYaw( ) - target.viewAngles.yaw ) : 0;
 	const int defense = jkx::ThrowDefense( target.ForceRank( pull ? "force_pull_level" : "force_push_level" ),
 										   target.usercmd.forwardmove || target.usercmd.rightmove );
-	const int counter = target.CanThrow( ) && target.GetPhysics( )->HasGroundContacts( ) ? defense : 0;
+	const bool	 ready	 = defense && target.CanThrow( ) &&
+						   jkx::CanCounterThrowMP( academy, target.GetPhysics( )->HasGroundContacts( ),
+												   NetworkChargeStart( target.weapon ) >= 0, siegePull, pull, yaw );
+	const int	 counter = ready ? defense : 0;
 	if ( counter ) {
-		target.StartThrowGesture( pull );
+		target.StartThrowGesture( pull, true );
 		target.predicted.hand = pull ? jkx::handExtend_t::CounterPull : jkx::handExtend_t::CounterPush;
 	}
-	idVec3		dir		 = target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
+	idVec3		dir		 = -towardCaster;
 	const float distance = dir.Normalize( );
 	if ( pull && distance <= 256.0f &&
 		 jkx::CanPullWeapon( rank, counter, distance, 1 + gameLocal.random.RandomInt( 10 ) ) ) {
-		idVec3 direction = GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 64 ) - target.GetPhysics( )->GetOrigin( );
+		idVec3 direction = towardCaster + idVec3( 0, 0, 64 );
 		direction.Normalize( );
 		target.TossClientWeapon( direction * 500.0f );
 	}
-	const bool academy	 = GetGameTitle( ) == jkx::GAME_JK3;
 	const bool knockdown = academy ? jkx::ThrowKnockdownJK3MP( rank, defense, distance, target.IsInVehicle( ) )
 								   : jkx::ThrowKnockdown( rank, defense, distance );
 	if ( knockdown && ( !jkx::KnockedDown( target.predicted.hand ) || target.predicted.handUntil <= gameLocal.time ) ) {

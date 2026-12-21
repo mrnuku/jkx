@@ -4572,6 +4572,8 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 			if ( !PlayerResistsThrow( static_cast<idPlayer &>( target ), pull, rank ) ) {
 				ApplyThrowVelocity( *this, target, pull, rank );
 			}
+		} else if ( pull && CanPullWeapon( *this, target, rank ) ) {
+			ApplyThrowVelocity( *this, target, true, rank );
 		} else if ( !target.spawnArgs.GetBool( "force_immune" ) ) {
 			idPhysics *physics	  = target.GetPhysics( );
 			idVec3	   direction  = physics->GetOrigin( ) - origin;

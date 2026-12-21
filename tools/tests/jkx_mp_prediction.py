@@ -3703,15 +3703,18 @@ def run(args):
                     or int(pickups[0][1]) != min(300, int(pickups[0][0]) + 100)
                     or re.search(r"JKX_(DISARM|RECLAIM) ", defender + caster)):
                 raise RuntimeError(f"Incorrect server-only disarm or pickup {re.findall('JKX_(?:DISARM|RECLAIM|SHOVE) .*', authority)}")
+            # CG_OutOfAmmoChange scans downward. Academy's old Bryar shares
+            # the exhausted E-11 reserve, leaving the concussion rifle next.
+            replacement = "14" if args.academy_contact else "7"
             for data in (authority, defender):
                 fired = set(re.findall(r"JKX_TRIGGER slot=0 frame=\d+ weapon=(\d+) ", data))
-                if fired != {"7"}:
-                    raise RuntimeError(f"Disarmed player fired {fired} instead of the flechette")
+                if fired != {replacement}:
+                    raise RuntimeError(f"Disarmed player fired {fired} instead of slot {replacement}")
             for data in (authority, caster):
                 ammo = re.findall(r"JKX_RESERVE slot=1 .*? ammo=(\d+) ", data)
                 if not ammo or ammo[-1] != pickups[0][1] or min(map(int, ammo)) >= reserve:
                     raise RuntimeError(f"Disarmer reserve failed to reconcile {ammo[-2:]}")
-            print("One E-11 disarm and pickup, both peers fired the replacement flechette")
+            print(f"One E-11 disarm and pickup, server and defender fired slot {replacement}")
             return
         if args.expiry:
             samples = []

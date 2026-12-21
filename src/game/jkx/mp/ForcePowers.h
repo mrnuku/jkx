@@ -1,6 +1,33 @@
 #pragma once
 
 namespace jkx {
+// CanCounterThrow uses weaponTime for both the fire and switch timers.
+// Academy also lets a charging player be caught off guard. In Siege only
+// a pull needs to come from the front, so runners cannot parry it blindly.
+constexpr bool CanCounterThrowMP( bool academy, bool grounded, bool charging, bool siege, bool pull, float yaw ) {
+	return grounded && ( !academy || ( !charging && ( !siege || !pull || ( yaw >= -60 && yaw <= 60 ) ) ) );
+}
+
+// Siege saber users recover early after casting a pull. A counter-pull
+// still plays for the full 400 ms even when the defender holds a saber.
+constexpr int ThrowDuration( bool pull, bool siegeSaber = false ) {
+	return pull ? ( siegeSaber ? 200 : 400 ) : 1000;
+}
+
+// Moving costs one defense rank. Knockdown compares this rank even when
+// the defender cannot actually counter the incoming push or pull.
+constexpr int ThrowDefense( int rank, bool moving ) {
+	return moving && rank > 0 ? rank - 1 : rank;
+}
+
+// ForceThrow uses an inclusive draw from 1 through 10 in both titles.
+constexpr bool CanPullWeapon( int rank, int counter, float distance, int draw ) {
+	return rank >= 1 && rank <= 3 && counter < rank && distance <= 256.0f && draw >= 1 &&
+		   draw <= ( rank == 1	 ? 3
+					 : rank == 2 ? 7
+								 : 10 );
+}
+
 // Raven DoGripAction drops the facing test at rank three. Only Outcast
 // also lets the caster keep a victim after cover breaks line of sight.
 constexpr bool KeepGrip( bool academy, int rank, float distance, float dot, bool clear ) {

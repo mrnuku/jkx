@@ -62,6 +62,7 @@
 #include "jkx/jk3mp/LocationDamage.h"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/WeaponFire.h"
+#include "jkx/sp/weapon/Disarm.h"
 #include "jkx/sp/weapon/Trigger.h"
 #include "jkx/sp/script/ScriptAnimation.h"
 #include "jkx/sp/WeaponSelection.h"
@@ -2136,6 +2137,37 @@ idPlayer::SetShowHud
 */
 bool idPlayer::GetShowHud( void )	{
 	return !disableHud;
+}
+
+void idPlayer::DisarmSP( ) {
+	if ( gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || health <= 0 || currentWeapon < 0 ||
+		 currentWeapon >= MAX_WEAPONS ) {
+		return;
+	}
+	const jkx::weapon_t equipped = jkxWeaponFire::Equipped( *this );
+	if ( equipped == jkx::weapon_t::WP_NONE ) {
+		return;
+	}
+	// Both WP_DropWeapon paths select WP_NONE even when TossClientItems
+	// produced no pickup. Keep reserves shared by the remaining weapons.
+	if ( equipped == jkx::weapon_t::WP_THERMAL && weapon ) {
+		inventory.UseAmmo( weapon->GetAmmoType( ), jkxWeaponFire::Profile( *this, equipped, false ).energyPerShot );
+	}
+	inventory.weapons = jkx::DisarmedWeaponsSP( inventory.weapons, currentWeapon, equipped );
+	StopFiring( );
+	if ( weapon ) {
+		weapon->Hide( );
+	}
+	if ( weaponViewModel ) {
+		weaponViewModel->StopSound( SND_CHANNEL_WEAPON, false );
+	}
+	spawnArgs.SetBool( "disruptor_zoom", false );
+	zoomed		= false;
+	idealWeapon = -1;
+	UpdateHudWeapon( );
+	SetWeapon( -1 );
+	previousWeapon = -1;
+	animPrefix.Clear( );
 }
 
 /*

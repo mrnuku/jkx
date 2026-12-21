@@ -1,10 +1,12 @@
 #include "../../force/Door.h"
 
-static bool ForceThrowable( const idEntity *entity ) {
+static bool ForceThrowable( idPlayer &player, idEntity *entity, bool pull, int rank ) {
 	return entity != NULL &&
 		   ( entity->IsType( idMoveable::Type ) || entity->IsType( jkxJedi::Type ) ||
 			 ( entity->IsType( jkxStormtrooper::Type ) &&
 			   static_cast<const jkxStormtrooper *>( entity )->ForceThrowReceiver( ) ) ||
+			 ( pull && entity->IsType( jkxNPC::Type ) &&
+			   jkxNPC::CanPullWeapon( player, *static_cast<jkxNPC *>( entity ), rank ) ) ||
 			 IsLooseForceTarget( *entity ) ) &&
 		   !entity->IsHidden( ) && entity->GetBindMaster( ) == NULL && !entity->spawnArgs.GetBool( "force_immune" );
 }
@@ -13,7 +15,7 @@ static bool ApplyForceThrow( idPlayer *player, idEntity *entity, bool pull, int 
 	if ( IsLooseForceTarget( *entity ) ) {
 		return ThrowLooseTarget( *player, *entity, pull, powerLevel );
 	}
-	if ( entity->IsType( jkxStormtrooper::Type ) ) {
+	if ( entity->IsType( jkxStormtrooper::Type ) && static_cast<jkxStormtrooper *>( entity )->ForceThrowReceiver( ) ) {
 		static_cast<jkxStormtrooper *>( entity )->ReceiveForceThrow( *player, pull, powerLevel );
 		return true;
 	}
@@ -23,6 +25,11 @@ static bool ApplyForceThrow( idPlayer *player, idEntity *entity, bool pull, int 
 			return true;
 		}
 		return static_cast<jkxJedi *>( entity )->ReceiveForceThrow( *player, pull, powerLevel );
+	}
+	if ( entity->IsType( jkxNPC::Type ) ) {
+		jkxNPC &npc = *static_cast<jkxNPC *>( entity );
+		npc.ApplyThrowVelocity( *player, npc, pull, powerLevel );
+		return true;
 	}
 	idPhysics	*physics   = entity->GetPhysics( );
 	const idVec3 center	   = physics->GetAbsBounds( ).GetCenter( );
@@ -94,7 +101,8 @@ static void ForceThrow( idPlayer *player, bool pull ) {
 		target			 = FindAimedLooseTarget( eye, forward, range * trace.fraction, target );
 		if ( target && target->IsType( idDoor::Type ) ) {
 			jkx::ForceDoor( *player, origin, eye, forward, range, cone, pull, powerLevel, target );
-		} else if ( ForceThrowable( target ) && ApplyForceThrow( player, target, pull, powerLevel ) ) {
+		} else if ( ForceThrowable( *player, target, pull, powerLevel ) &&
+					ApplyForceThrow( player, target, pull, powerLevel ) ) {
 			moved = 1;
 		}
 	} else {
@@ -102,9 +110,12 @@ static void ForceThrow( idPlayer *player, bool pull ) {
 		if ( jkx::ForceDoor( *player, origin, eye, forward, range, cone, pull, powerLevel ) ) {
 			++moved;
 		}
-		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL && traces < 64 && moved < 16; ++i ) {
+		// Raven collects push_list before applying impulses. Do not pull a
+		// weapon a second time when this very cast spawns it in a later slot.
+		idStaticList<idEntityPtr<idEntity>, 16> receivers;
+		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL && traces < 64 && receivers.Num( ) + moved < 16; ++i ) {
 			idEntity *target = gameLocal.entities[ i ];
-			if ( !ForceThrowable( target ) ) {
+			if ( !ForceThrowable( *player, target, pull, powerLevel ) ) {
 				continue;
 			}
 			const idVec3 center	   = target->GetPhysics( )->GetAbsBounds( ).GetCenter( );
@@ -115,9 +126,17 @@ static void ForceThrow( idPlayer *player, bool pull ) {
 			}
 			++traces;
 			gameLocal.TracePoint( player, trace, eye, center, MASK_SHOT_BOUNDINGBOX, player );
-			if ( ( trace.fraction == 1.0f || trace.c.entityNum == target->entityNumber ) &&
-				 ApplyForceThrow( player, target, pull, powerLevel ) ) {
-				++moved;
+			if ( trace.fraction == 1.0f || trace.c.entityNum == target->entityNumber ) {
+				if ( pull ) {
+					*receivers.Alloc( ) = target;
+				} else if ( ApplyForceThrow( player, target, false, powerLevel ) ) {
+					++moved;
+				}
+			}
+		}
+		for ( int i = 0; i < receivers.Num( ); ++i ) {
+			if ( receivers[ i ].GetEntity( ) ) {
+				ApplyForceThrow( player, receivers[ i ].GetEntity( ), pull, powerLevel );
 			}
 		}
 	}

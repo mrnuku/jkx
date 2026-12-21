@@ -1066,6 +1066,10 @@ idItem::Pickup
 ================
 */
 bool idItem::Pickup( idPlayer *player ) {
+	const bool campaignDrop = gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && spawnArgs.FindKey( "npcDropTime" );
+	if ( campaignDrop && ( pickedUp || !CanPickUp( ) ) ) {
+		return false;
+	}
 	// Touch_Item rejects both hidden entities and visible placeholders.
 	// A second player's queued contact can outlive the trigger contents.
 	if ( gameLocal.isServer && ( pickedUp || IsHidden( ) ) &&
@@ -1263,6 +1267,16 @@ bool idItem::Pickup( idPlayer *player ) {
 			PostEventSec( &EV_RespawnItem, respawn );
 		}
 		gameLocal.mpGame.ObserveCompetitiveItemPickup( this, respawn );
+	} else if ( campaignDrop ) {
+		// SP Touch_Item always frees after firing targets, even when the
+		// original drop had no expiry. Defer deletion through target dispatch.
+		canPickUp = false;
+		PostEventMS( &EV_Remove, 0 );
+	} else if ( gameLocal.isMultiplayer && MovingDrop( *this ) &&
+				( spawnArgs.FindKey( "tossSlot" ) || spawnArgs.FindKey( "arena_item" ) ) ) {
+		// Both Touch_Item paths free a consumed drop after EVENT_VALID_MSEC.
+		// Retain the entity briefly so the pickup cue can still resolve it.
+		PostEventMS( &EV_Remove, 301 );
 	} else if ( !spawnArgs.GetBool( "inv_objective" ) && !no_respawn ) {
 		// give some time for the pickup sound to play
 		// FIXME: Play on the owner
@@ -1270,7 +1284,7 @@ bool idItem::Pickup( idPlayer *player ) {
 			PostEventMS( &EV_Remove, 5000 );
 		}
 	}
-	
+
 	trigger->SetContents( 0 );	
 	
 	StopEffect( "fx_idle" );
@@ -1452,6 +1466,13 @@ bool idItem::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 	switch( event ) {
 		case EVENT_PICKUP: {
 			int clientNum = msg.ReadByte();
+			if ( MovingDrop( *this ) && ( spawnArgs.FindKey( "tossSlot" ) || spawnArgs.FindKey( "arena_item" ) ) ) {
+				// idMoveableItem snapshots carry the rigid body only. Retire
+				// the visible pickup on confirmation, even for remote players.
+				pickedUp = true;
+				Hide( );
+				StopEffect( "fx_idle" );
+			}
 			if ( clientNum == gameLocal.localClientNum && clientNum >= 0 && clientNum < MAX_CLIENTS ) {
 				const idEntity *player = gameLocal.entities[ clientNum ];
 				if ( player && player->IsType( jkxMultiplayerPlayer::Type ) &&
@@ -2172,15 +2193,16 @@ void idItem::BindPickupPose( idAnimator &pose, const char *binding ) {
 		return;
 	}
 	if ( pose.ModelHandle( ) != renderEntity.hModel && pose.SetModel( binding ) != renderEntity.hModel ) {
-		gameLocal.Error( "Missing arena item pose %s for %s", binding, spawnArgs.GetString( "model" ) );
+		gameLocal.Error( "Missing item pose %s for %s", binding, spawnArgs.GetString( "model" ) );
 		return;
 	}
 	pose.GetJoints( &renderEntity.numJoints, &renderEntity.joints );
 }
 
 void idMoveableItem::RestoreItemPose( ) {
-	if ( !gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET || !spawnArgs.FindKey( "tossSlot" ) ||
-		 !renderEntity.hModel || !renderEntity.hModel->NumJoints( ) ) {
+	if ( GetGameTitle( ) == jkx::TITLE_UNSET ||
+		 !spawnArgs.FindKey( gameLocal.isMultiplayer ? "tossSlot" : "npcDropTime" ) || !renderEntity.hModel ||
+		 !renderEntity.hModel->NumJoints( ) ) {
 		return;
 	}
 	// Dropped weapons inherit the loose MD5 mesh from their item definition.
@@ -2288,6 +2310,15 @@ void idMoveableItem::Think( void ) {
 	RunItem( );
 	UpdateTrigger( );
 	Present();
+}
+
+void idMoveableItem::ThinkMatchPaused( int deltaMsec ) {
+	idItem::ThinkMatchPaused( deltaMsec );
+	int until;
+	if ( gameLocal.isServer && spawnArgs.GetInt( "tossUntil", "0", until ) && until > 0 ) {
+		mpMatchShiftOptionalDeadline( until, deltaMsec );
+		spawnArgs.SetInt( "tossUntil", until );
+	}
 }
 
 /*

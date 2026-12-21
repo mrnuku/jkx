@@ -3,14 +3,6 @@
 #include "../mp/DeathDrops.h"
 
 namespace jkx {
-// JK2MP ForceThrow and TossClientWeapon. The draw is inclusive, 1..10.
-constexpr bool CanPullWeapon( int rank, int counter, float distance, int draw ) {
-	return rank >= 1 && rank <= 3 && counter < rank && distance <= 256.0f && draw >= 1 &&
-		   draw <= ( rank == 1	 ? 3
-					 : rank == 2 ? 7
-								 : 10 );
-}
-
 // ForceSpeed and WP_ForcePowerStart. Cancellation is strictly after the
 // deactivation deadline, even when the owner cannot afford a new cast.
 inline bool ForceSpeed( int rank, int now, int &energy, int &until, int &cancelTime, float &scale ) {
@@ -82,12 +74,6 @@ inline int UpdateKnockdown( handExtend_t &hand, int &until, int now, int upmove,
 	return 0;
 }
 
-// Raven JK2MP ForceThrow. Moving costs a rank even if the remaining
-// defense is unusable. Knockdown compares ranks before the counter check.
-constexpr int ThrowDefense( int rank, bool moving ) {
-	return moving && rank > 0 ? rank - 1 : rank;
-}
-
 constexpr int ThrowSpeed( int rank, int counter, float distance ) {
 	const int power	   = 256 * rank;
 	const int resisted = !counter ? power : counter >= rank ? 0 : rank - counter == 1 ? power / 5 : power * 3 / 5;
@@ -97,10 +83,6 @@ constexpr int ThrowSpeed( int rank, int counter, float distance ) {
 
 constexpr bool ThrowKnockdown( int rank, int defense, float distance ) {
 	return rank == 3 && defense < rank && distance <= 128;
-}
-
-constexpr int ThrowDuration( bool pull ) {
-	return pull ? 400 : 1000;
 }
 
 constexpr bool MindTrickTarget( int rank, bool aimed, bool inBox, bool inPVS ) {

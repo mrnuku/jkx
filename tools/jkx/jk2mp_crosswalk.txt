@@ -117,7 +117,7 @@ ForceJump U m.CheckGroundJump Establish reachability of explicit Levitation rele
 WP_AddAsMindtricked P force.MindTrickBit One 32-bit mask versus four retail 16-bit spans. Check reachable client cap.
 ForceTelepathy P m.ForceTelepathy Aimed, volume and PVS selection by rank. Seeing and team cases missing.
 GEntity_UseFunc U - Check Force activation of world entities.
-CanCounterThrow P f.ThrowDefense Moving defense and rank handled. Full state restrictions open.
+CanCounterThrow P force.ThrowDefense Moving defense and rank handled. See CanCounterThrowMP for action gates.
 ForceThrow P m.ForceThrow Client impulse, grip escape and weapon toss exercised. World objects and counters incomplete.
 WP_ForcePowerStop P m.StopGrip Grip cleanup and separate timed expiries. Full power matrix unavailable.
 DoGripAction P m.DoGripAction Transport, squeeze and release implemented. Other power interactions incomplete.
