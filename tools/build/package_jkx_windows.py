@@ -123,6 +123,8 @@ def main():
                 grids = Path(temp) / "jkx_grids.pk4"
                 build_grids(grids, plan, args.baked_maps, args.pit2)
                 archive.write(grids, "jkx/jkx_grids.pk4", compress_type=0)
+            if b"jkx-inference.dll" in (args.runtime / WINDOWS_CLIENT).read_bytes().lower():
+                archive.write(args.runtime / "jkx-inference.dll", "jkx-inference.dll")
             for name in FILES:
                 archive.write(args.runtime / name, name)
             for name in ("LICENSE", "LICENSING.md", "CONTRIBUTORS.md"):

@@ -47,6 +47,9 @@ If you have questions concerning this license or the applicable additional terms
 #include "../renderer/Vulkan/VulkanStereoPanel.h"
 #include "../renderer/RendererModule.h"
 #include "../tools/q3converter/Q3Convert.h"
+#ifdef JKX_NCNN
+#include "../tools/upscale/Upscale.h"
+#endif
 #include "../ui/RetainedUI.h"
 #include "../ui/SettingsService.h"
 #include "ArenaCampaign.h"
@@ -7553,6 +7556,9 @@ void idCommonLocal::InitCommands( void ) {
 	cmdSystem->AddCommand( "netIPv6SelfTest", Com_NetIPv6SelfTest_f, CMD_FL_SYSTEM, "validates IPv6 parsing and UDP loopback transport" );
 
 	cmdSystem->AddCommand("dmap", Dmap_f, CMD_FL_TOOL, "compiles a map", idCmdSystem::ArgCompletion_MapName);
+#ifdef JKX_NCNN
+	cmdSystem->AddCommand( "jkxUpscale", jkxUpscale::Command, CMD_FL_TOOL, "enhance one cached texture" );
+#endif
 	cmdSystem->AddCommand( "jkxQ3Convert", q3converter::Convert_f, CMD_FL_TOOL,
 						   "converts supported Q3-family source assets into native formats" );
 	// The AAS compiler ships with dmap rather than the optional editor tools, so

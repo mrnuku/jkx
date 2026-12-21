@@ -3882,6 +3882,45 @@ if build_engine
     # link_whole keeps that glue in the application shared library.
   endif
 
+  if get_option('build_jkx_mod') and use_sdl3_backend
+    ncnn_root = get_option('jkx_ncnn')
+    if ncnn_root != ''
+      if ncnn_root == 'source'
+        jkx_cmake = import('cmake')
+        ncnn_options = jkx_cmake.subproject_options()
+        ncnn_options.add_cmake_defines({
+          'NCNN_VULKAN': true, 'NCNN_OPENMP': false, 'NCNN_BUILD_TOOLS': false,
+          'NCNN_BUILD_EXAMPLES': false, 'NCNN_BUILD_BENCHMARK': false,
+          'NCNN_BUILD_TESTS': false, 'NCNN_SHARED_LIB': false,
+        })
+        ncnn_project = jkx_cmake.subproject('jkx-ncnn', options: ncnn_options)
+        ncnn_deps = [ncnn_project.dependency('ncnn')]
+      else
+        ncnn_deps = [declare_dependency(compile_args: ['-I' + (ncnn_root / 'include/ncnn')])]
+        foreach lib : ['ncnn', 'glslang', 'SPIRV', 'GenericCodeGen', 'MachineIndependent', 'OSDependent', 'glslang-default-resource-limits']
+          ncnn_deps += cpp.find_library(lib, dirs: [ncnn_root / 'lib'])
+        endforeach
+        if host_system == 'windows'
+          ncnn_deps += cpp.find_library('vcomp')
+        endif
+      endif
+      if host_system == 'windows' and ncnn_root != 'source'
+        jkx_backend = shared_library('jkx-inference', 'src/tools/upscale/Inference.cpp',
+          dependencies: ncnn_deps, cpp_args: ['-DJKX_INFERENCE_EXPORTS'],
+          override_options: ['b_vscrt=from_buildtype', 'cpp_eh=default'],
+          install: true, install_dir: install_engine_dir)
+        client_engine_cpp_args += ['-DJKX_INFERENCE_IMPORTS']
+      else
+        jkx_backend = static_library('jkx-inference', 'src/tools/upscale/Inference.cpp',
+          dependencies: ncnn_deps, install: false)
+      endif
+      client_link_with += [jkx_backend]
+      client_engine_cpp_args += ['-DJKX_NCNN']
+      openq4_engine_sources += files('src/tools/upscale/Upscale.cpp')
+    endif
+  endif
+
+
   if host_system == 'android'
     android_link_whole = []
     if build_sigmatouch
