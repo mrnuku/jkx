@@ -53,11 +53,21 @@ If you have questions concerning this license or the applicable additional terms
 #endif
 #ifdef JKX_NCNN
 #include "../tools/upscale/Upscale.h"
+#include "../tools/upscale/Schedule.h"
 #include "../tools/upscale/Inference.h"
 #endif
 #include "../ui/RetainedUI.h"
 #include "../ui/SettingsService.h"
 #include "ArenaCampaign.h"
+static idCVar jkx_enhancementBudget( "jkx_enhancementBudget", "0", CVAR_ARCHIVE | CVAR_SYSTEM | CVAR_INTEGER,
+									 "texture enhancement budget", 0, 2 );
+#ifdef JKX_NCNN
+static idCVar jkx_enhancementAvailable( "jkx_enhancementAvailable", "1", CVAR_SYSTEM | CVAR_BOOL | CVAR_ROM,
+										"texture enhancement available" );
+#else
+static idCVar jkx_enhancementAvailable( "jkx_enhancementAvailable", "0", CVAR_SYSTEM | CVAR_BOOL | CVAR_ROM,
+										"texture enhancement available" );
+#endif
 #include "CVarCompletionSnapshot.h"
 #include "GameModuleDiagnostics.h"
 #include "RenderDoc.h"
@@ -7565,6 +7575,7 @@ void idCommonLocal::InitCommands( void ) {
 	jkxSetup::RegisterCommands( );
 #endif
 #ifdef JKX_NCNN
+	cmdSystem->AddCommand( "jkxEnhanceMap", jkxUpscale::Precompute, CMD_FL_TOOL, "enhance loaded map textures" );
 	cmdSystem->AddCommand( "jkxUpscale", jkxUpscale::Command, CMD_FL_TOOL, "enhance one cached texture" );
 #endif
 	cmdSystem->AddCommand( "jkxQ3Convert", q3converter::Convert_f, CMD_FL_TOOL,
@@ -8156,6 +8167,9 @@ void idCommonLocal::Frame( void ) {
 			session->UpdateScreen( false );
 		}
 		Common_MarkFrameWork(openq4::FrameWorkPhase::Draw);
+#ifdef JKX_NCNN
+		jkxUpscale::Frame( );
+#endif
 
 		// report timing information
 		if ( com_speeds.GetBool() ) {
@@ -9118,6 +9132,11 @@ void idCommonLocal::Init( int argc, const char **argv, const char *cmdline ) {
 		ApplyAutomaticPlatformProfile();
 #ifdef JKX_SETUP
 		jkxSetup::Startup( );
+		if ( const jkxSetup::Settings *settings = jkxSetup::Active( ) ) {
+			jkx_enhancementBudget.SetInteger( settings->preset == "maximum"	   ? 2
+											  : settings->preset == "balanced" ? 1
+																			   : 0 );
+		}
 #endif
 
 #ifndef ID_DEDICATED
@@ -9249,6 +9268,7 @@ void idCommonLocal::Shutdown( void ) {
 	// Running jobs receive cancellation and are joined; queued jobs never start.
 	jobSystem.Shutdown( idJobShutdownMode::CANCEL_PENDING );
 #ifdef JKX_NCNN
+	jkxUpscale::EndMap( );
 	jkxInference::Shutdown( );
 #endif
 	const idJobSystemMetrics shutdownJobMetrics = jobSystem.GetMetrics();

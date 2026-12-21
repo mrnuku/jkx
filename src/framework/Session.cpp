@@ -28,6 +28,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "../tools/setup/MapCache.h"
+#include "../tools/upscale/Schedule.h"
 #include "NativeInputDispatch.h"
 #include "Session_local.h"
 #include "NativeInputPublications.h"
@@ -7257,6 +7258,9 @@ Exits with mapSpawned = false
 ===============
 */
 void idSessionLocal::UnloadMap() {
+#ifdef JKX_NCNN
+	jkxUpscale::EndMap( );
+#endif
 	StopMovie( "map unload", false );
 	FinishPendingSave( true );
 	RetainedUI_Close();
@@ -8882,6 +8886,9 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 	uiManager->EndLevelLoad();
 	mediaUiMsec = Sys_Milliseconds() - mediaPhaseStart;
 	FS_ReleaseLevelLoadCache();
+#ifdef JKX_NCNN
+	jkxUpscale::StartMap( mapString );
+#endif
 	mediaFinishMsec = Sys_Milliseconds() - phaseStart;
 	phaseStart = Sys_Milliseconds();
 
