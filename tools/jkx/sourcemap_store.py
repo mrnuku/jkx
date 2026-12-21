@@ -20,12 +20,12 @@ def _read(path):
 
 def _partition(area, name):
     # Stable boundaries keep unrelated reviews in their original files.
-    if area == "world":
+    if area in ("world", "weapon"):
         initial = name.split(".", 1)[1][:1]
         for last, suffix in (("f", "a-f"), ("m", "g-m"), ("s", "n-s")):
             if initial <= last:
-                return "world-" + suffix
-        return "world-t-z"
+                return area + "-" + suffix
+        return area + "-t-z"
     return area
 
 
