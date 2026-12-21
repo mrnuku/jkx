@@ -1,6 +1,14 @@
 #pragma once
 
 namespace jkx {
+constexpr float ThrowAimConeSP( bool pull, int rank ) {
+	return rank >= 3 ? ( pull ? 0.8f : 0.6f ) : ( !pull && rank == 2 ? 0.8f : 1.0f );
+}
+
+constexpr int ThrowDebounceSP( bool npc, int torsoTime ) {
+	return npc ? 200 : torsoTime + 500;
+}
+
 enum class throwResponseSP_t {
 	Shove,
 	Knockdown,

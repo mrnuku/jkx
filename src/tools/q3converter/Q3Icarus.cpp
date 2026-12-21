@@ -1367,7 +1367,17 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		  AsciiEqual( field, "set_force_protect_level" ) || AsciiEqual( field, "set_force_rage_level" ) ||
 		  AsciiEqual( field, "set_force_sight_level" ) );
 	const bool saberRank = AsciiEqual( field, "set_saber_throw" ) || AsciiEqual( field, "set_saber_defense" );
-	if ( AnimationHoldField( field ) ) {
+	const bool fakePush	 = AsciiEqual( field, "set_force_push_fake" );
+	if ( script.AcademySource( ) &&
+		 ( fakePush || AsciiEqual( field, "set_force_push" ) || AsciiEqual( field, "set_force_pull" ) ) ) {
+		// Academy's Q3_Set compares the stringified operand to "true".
+		// A numeric 1 clears the request. Fake push fires even on "false".
+		const char *text = operand.Text( );
+		if ( !text && operand.type != TK_FLOAT && operand.type != TK_INT ) {
+			return false;
+		}
+		value = fakePush || ( text && AsciiEqual( text, "true" ) ) ? 1 : 0;
+	} else if ( AnimationHoldField( field ) ) {
 		int duration;
 		if ( !AnimationHoldDuration( operand, duration ) ||
 			 ( duration == -1 && !AsciiEqual( field, "set_anim_holdtime_lower" ) ) ) {
@@ -1589,7 +1599,6 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				 !AsciiEqual( field, "set_no_alert_talk" ) && !AsciiEqual( field, "set_no_mindtrick" ) &&
 				 !AsciiEqual( field, "set_no_force" ) && !AsciiEqual( field, "set_no_acrobatics" ) &&
 				 !AsciiEqual( field, "set_noavoid" ) &&
-				 !( script.AcademySource( ) && AsciiEqual( field, "set_force_pull" ) ) &&
 				 !( script.AcademySource( ) && AsciiEqual( field, "set_no_impact_damage" ) ) &&
 				 !( script.AcademySource( ) && AsciiEqual( field, "set_no_pvs_cull" ) ) &&
 				 !AsciiEqual( field, "set_saberactive" ) && !AsciiEqual( field, "set_morelight" ) &&

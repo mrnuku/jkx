@@ -30,6 +30,7 @@
 #include "../sp/DeathDrops.h"
 #include "../sp/force/PullDisarm.h"
 #include "../sp/force/ThrowActor.h"
+#include "../jk3sp/force/ScriptThrow.h"
 #include "../sp/ai/ForceCounter.h"
 #include "../force/Powers.h"
 #include "../jk3sp/force/ThrowDefense.h"
@@ -1234,48 +1235,7 @@ void jkxNPC::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, 
 	}
 }
 
-void jkxNPC::PullActorsJK3( int rank ) {
-	const idVec3 eye	 = GetEyePosition( );
-	const idVec3 forward = viewAxis[ 0 ];
-	const float	 radius	 = jk2::ThrowRadius( rank );
-	trace_t		 trace;
-	gameLocal.TracePoint( this, trace, eye, eye + forward * radius, MASK_SHOT_BOUNDINGBOX, this );
-	idEntity *forwardEnt = trace.fraction < 1.0f ? gameLocal.entities[ trace.c.entityNum ] : NULL;
-	if ( DebugActions( ) ) {
-		gameLocal.Printf( "NPC_SCRIPT_PULL actor=%s rank=%d eye=%s direction=%s hit=%s end=%s\n", GetName( ), rank,
-						  eye.ToString( 2 ), forward.ToString( 2 ), forwardEnt ? forwardEnt->GetName( ) : "none",
-						  trace.endpos.ToString( 2 ) );
-	}
-	if ( rank < 3 ) {
-		if ( forwardEnt && forwardEnt->IsType( idActor::Type ) &&
-			 CanThrowActorSP( *this, *static_cast<idActor *>( forwardEnt ), true, rank ) ) {
-			ApplyThrowVelocity( *this, *static_cast<idActor *>( forwardEnt ), true, rank );
-		}
-		return;
-	}
-
-	idEntity *targets[ MAX_GENTITIES ];
-	const int count = gameLocal.EntitiesTouchingBounds( this, idBounds( eye ).Expand( radius ), MASK_SHOT_BOUNDINGBOX,
-														targets, MAX_GENTITIES );
-	for ( int i = 0; i < count; i++ ) {
-		if ( !targets[ i ]->IsType( idActor::Type ) ) {
-			continue;
-		}
-		idActor &target = *static_cast<idActor *>( targets[ i ] );
-		if ( !CanThrowActorSP( *this, target, true, rank ) ) {
-			continue;
-		}
-		const idVec3 center = target.GetPhysics( )->GetAbsBounds( ).GetCenter( );
-		idVec3		 dir	= center - eye;
-		if ( dir.Normalize( ) > radius || dir * forward < 0.8f ) {
-			continue;
-		}
-		gameLocal.TracePoint( this, trace, eye, center, MASK_SHOT_BOUNDINGBOX, this );
-		if ( trace.fraction == 1.0f || trace.c.entityNum == target.entityNumber ) {
-			ApplyThrowVelocity( *this, target, true, rank );
-		}
-	}
-}
+#include "../jk3sp/force/ScriptThrow.inl"
 
 #include "../sp/ai/Fall.inl"
 
@@ -1358,18 +1318,15 @@ void jkxNPC::Think( ) {
 		idAI::Think( );
 		return;
 	}
-	// Academy consumes a forced pull once on the next actor update. The
-	// sequence owns subsequent USE commands, independently of this cast.
-	if ( spawnArgs.GetBool( "script_force_pull" ) ) {
-		spawnArgs.Delete( "script_force_pull" );
-		const bool upperOnly = physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0.0f || move.fl.crouching;
-		const int  rank		 = spawnArgs.GetInt( "force_pull_level" );
-		if ( AcademyBehavior( ) && health > 0 && rank > 0 && rank <= 3 &&
-			 PlayAnimation( "BOTH_FORCEPULL", upperOnly ) ) {
-			const int clip = GetAnim( ANIMCHANNEL_TORSO, "BOTH_FORCEPULL" );
-			spawnArgs.SetInt( "forcePushUntil", gameLocal.time + animator.AnimLength( clip ) + 500 );
-			jkx::PlayForceCue( *this, "snd_pull" );
-			PullActorsJK3( rank );
+	// Keep each request set through the cast so the victim can distinguish
+	// forced knockdown from an ordinary counter. Push precedes Pull.
+	if ( AcademyBehavior( ) ) {
+		for ( int i = 0; i < 2; ++i ) {
+			const bool pull = i != 0;
+			if ( jkx::ForcedThrowJK3( *this, pull ) ) {
+				ScriptThrowJK3( pull, false );
+				spawnArgs.Delete( jkx::ThrowRequestKey( pull ) );
+			}
 		}
 	}
 	if ( spawnArgs.FindKey( "throwPilotUntil" ) && PilotThrown( ) ) {
@@ -3727,14 +3684,11 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 	const char *rankKey = jkx::ForceRankSP( field, value, AcademyBehavior( ), true );
 	if ( rankKey ) {
 		spawnArgs.SetInt( rankKey, int( value ) );
-	} else if ( idStr::Icmp( field, "SET_FORCE_PULL" ) == 0 && AcademyBehavior( ) ) {
-		if ( value != 0 &&
-			 ( !GetAnim( ANIMCHANNEL_TORSO, "BOTH_FORCEPULL" ) || spawnArgs.GetInt( "force_pull_level" ) <= 0 ) ) {
-			gameLocal.Warning( "ICARUS SET_FORCE_PULL unavailable on %s", GetName( ) );
-			idThread::ReturnInt( 0 );
-			return;
-		}
-		spawnArgs.SetBool( "script_force_pull", value != 0 );
+	} else if ( AcademyBehavior( ) && !idStr::Icmp( field, "SET_FORCE_PUSH_FAKE" ) ) {
+		ScriptThrowJK3( false, true );
+	} else if ( AcademyBehavior( ) && jkx::SetThrowRequestJK3( spawnArgs, field, value ) ) {
+		idThread::ReturnInt( 1 );
+		return;
 	} else if ( idStr::Icmp( field, "SET_SABERACTIVE" ) == 0 && ( value == 0.0f || value == 1.0f ) ) {
 		if ( IsType( jkxJedi::Type ) ) {
 			idThread::ReturnInt( static_cast<jkxJedi *>( this )->SetSaberActive( value != 0.0f ) );

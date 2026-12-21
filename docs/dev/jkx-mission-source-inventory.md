@@ -798,7 +798,7 @@ JKX 0beec4497 introduced tag moves. Event_MoveToTagParameter resolves the parame
 
 ### Mission forced-pull
 
-Mapped blocks `mission.forced-pull.sp.1`. See [target selection](../../src/game/jkx/ai/NPC.cpp "jkxNPC::PullActorsJK3") and [throw execution](../../src/game/jkx/ai/NPC.cpp "jkxNPC::ApplyThrowVelocity").
+Mapped blocks `mission.forced-pull.sp.1`. See [target selection](../../src/game/jkx/jk3sp/force/ScriptThrow.inl "jkxNPC::ScriptThrowJK3") and [throw execution](../../src/game/jkx/ai/NPC.cpp "jkxNPC::ApplyThrowVelocity").
 
 **JK3SP** Q3_SetForcePower sets or clears the bit. Raven and OpenJK call ForceThrow with pull enabled while the forced bit suppresses resistance, then clear it. JKX a3431e188 consumes script_force_pull before ordinary behavior. At that revision the cast only set the pose, sound and deadline.
 
@@ -2913,3 +2913,7 @@ Run openq4-q3-bsp-test --academy-model-script with the extracted script root and
 ### F7 Mind Trick callbacks
 
 The native SP converter binds mindtrickscript and SET_MINDTRICKSCRIPT through the same campaign runner names, including clear and deferred self-reference. A spawned NPC receives mindtrick_function and tries that slot before normal ally and enemy reactions. Outcast bespin_undercity 72, cairn_assembly 255 and doom_detention 156 still need actor admission when those maps are converted. Verify clearing the callback in all three and restoring it in Bespin. No Academy stock placement was found.
+
+### Academy scripted pushes and pulls
+
+The [F3 script dispatch](jkx-force-source-inventory.md#f3-scripted-throws) extends the Rosh request path. Native ICARUS conversion recognizes the Academy push, fake push and pull setters. Q3_SetForcePower queues a request on the addressed actor. A later false cancels before Think. The fake operation ignores the argument and completes during the setter. NPC object interactions still need their own caster support. A separate scripted USE remains independent of the throw.

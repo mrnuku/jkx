@@ -169,7 +169,6 @@ static const int   JK2_FORCE_RECOVERY_STEP	= 100;
 static const int JK2_FORCE_PUSH_IMPULSE	  = 54;
 static const int JK2_FORCE_PULL_IMPULSE	  = 55;
 static const int JK2_FORCE_THROW_COST	  = 15;
-static const int JK2_FORCE_THROW_COOLDOWN = 500;
 
 static const int JK2_FORCE_SPEED_IMPULSE   = 56;
 static const int JK2_FORCE_HEAL_IMPULSE	   = 57;

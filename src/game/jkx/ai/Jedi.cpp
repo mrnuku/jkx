@@ -31,6 +31,7 @@
 #include "../sp/force/Gesture.h"
 #include "../sp/ai/ForceCounter.h"
 #include "../sp/force/ActorTarget.h"
+#include "../jk3sp/force/ScriptThrow.h"
 #include "../combat/LedgeDive.h"
 #include "GalakMech.h"
 #include "PortableSentry.h"
@@ -4359,6 +4360,13 @@ bool jkxJedi::PlayerResistsThrow( idPlayer &player, bool pull, int rank ) {
 			return false;
 		}
 	}
+	return PlayPlayerThrowResistance( *this, player, pull, rank );
+}
+
+bool jkxJedi::PlayPlayerThrowResistance( idActor &caster, idPlayer &player, bool pull, int rank ) {
+	const int  now	   = gameLocal.time;
+	const bool academy = jkx::AcademyForce( player );
+	const bool saber   = player.weapon && player.weapon->IsType( jkxWeaponSaber::Type );
 	if ( academy && saber ) {
 		jkxWeaponSaber &weapon = *static_cast<jkxWeaponSaber *>( player.weapon );
 		if ( !jkx::CanInterruptResistJK3( *player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO ), weapon.HeldMoves( ),
@@ -4394,9 +4402,9 @@ bool jkxJedi::PlayerResistsThrow( idPlayer &player, bool pull, int rank ) {
 	if ( jkx::CounterGlowSP( running, false ) ) {
 		player.spawnArgs.SetInt( "forcePushTime", now + 600 );
 	}
-	if ( DebugActions( ) ) {
-		gameLocal.Printf( "PLAYER_THROW_RESIST t=%d caster=%s pull=%d rank=%d both=%d until=%d\n", now, GetName( ),
-						  int( pull ), rank, int( both ), now + hold );
+	if ( caster.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( caster ).DebugActions( ) ) {
+		gameLocal.Printf( "PLAYER_THROW_RESIST t=%d caster=%s pull=%d rank=%d both=%d until=%d\n", now,
+						  caster.GetName( ), int( pull ), rank, int( both ), now + hold );
 	}
 	return true;
 }
@@ -4405,7 +4413,7 @@ bool jkxJedi::PlayerResistsThrow( idPlayer &player, bool pull, int rank ) {
 bool jkxJedi::ResistJediThrow( idActor &caster, bool pull, int rank ) {
 	const int now = gameLocal.time;
 	const bool academy	= AcademyBehavior( );
-	const bool noResist = ForcedKylePull( caster, pull );
+	const bool noResist = ForcedKylePull( caster, pull ) || jkx::ForcedThrowJK3( caster, pull );
 	const int  absorb	= jkx::ActiveRank( *this, jkx::campaignPower_t::Absorb );
 	if ( absorb ) {
 		jkx::AbsorbConversion( *this, rank, jkx::ThrowAbsorbCostJK3( rank ) );
