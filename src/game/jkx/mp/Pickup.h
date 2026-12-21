@@ -51,13 +51,36 @@ constexpr bool CanGrabArenaWeapon( bool academy, int slot, bool owned, int reser
 
 // Both MP ammoData tables cap blaster cells, power cells and metal bolts at 300.
 constexpr int ArenaAmmoLimit( int slot, int maximum ) {
+	if ( slot == 0 || slot == 1 || ( slot >= 3 && slot <= 7 ) || slot == 13 || slot == 14 ) {
+		return 300;
+	}
 	if ( slot == 8 ) {
 		return 25;
 	}
 	if ( slot >= 9 && slot <= 11 ) {
 		return 10;
 	}
-	return slot == 5 || slot == 7 || slot == 14 ? 300 : maximum;
+	return maximum;
+}
+
+// BG_CanItemBeGrabbed checks the base limit even in Siege. Only the
+// subsequent Add_Ammo honors OpenJK's EF_DOUBLE_AMMO fix.
+constexpr int ArenaAmmoAfterPickup( bool academy, int reserve, int maximum, int quantity, bool doubled ) {
+	const int limit = academy && doubled ? maximum * 2 : maximum;
+	if ( reserve >= limit ) {
+		return academy ? reserve : limit;
+	}
+	return quantity > limit - reserve ? limit : reserve + quantity;
+}
+
+// Academy tests normal armor capacity before Pickup_Armor. Both games
+// then use the item's multiplier and quantity, ignoring the map count.
+constexpr int ArenaArmorGain( bool academy, int armor, int maxHealth, const arenaItemDef_t &item ) {
+	const int limit = maxHealth * item.tag[ academy ];
+	if ( armor >= ( academy ? maxHealth : limit ) ) {
+		return 0;
+	}
+	return limit - armor < item.quantity ? limit - armor : item.quantity;
 }
 
 // Pickup_Weapon reads ammo[giTag] for the top-up comparison, then credits

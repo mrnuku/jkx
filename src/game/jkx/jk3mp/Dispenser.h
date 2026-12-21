@@ -52,7 +52,8 @@ constexpr int AmmoAllGainJK3MP( int slot, bool siege, bool doubled, bool owned, 
 	// Pickup_Ammo always grants the four basic pools. Only Siege also
 	// supplies explosives, and only for weapons the player already has.
 	const int amount = slot >= 9 ? ( siege && owned ? 2 : 0 ) : slot == 8 ? ( siege ? 5 : 2 ) : ( siege ? 100 : 50 );
-	return SupplyAmountJK3MP( reserve, ArenaAmmoLimit( slot, 300 ) * ( doubled ? 2 : 1 ), amount );
+	return reserve < 0 ? 0
+					   : ArenaAmmoAfterPickup( true, reserve, ArenaAmmoLimit( slot, 300 ), amount, doubled ) - reserve;
 }
 
 constexpr int DispenserLoopJK3MP( int now, int healedUntil, int suppliedUntil ) {

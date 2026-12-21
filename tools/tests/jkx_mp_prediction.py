@@ -166,7 +166,7 @@ def check_breakables(authority, client, academy):
 
 
 def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False, sentry=False, rifle=False, stores=False,
-          use_brush=False, fallers=False, world_movers=False):
+          use_brush=False, fallers=False, world_movers=False, panel_shield=False):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
@@ -196,12 +196,16 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
                    '"solid" "1"\n"wait" "0.05"\n' + practice_wall(-30, 0, 0, 1, transpose=True) + '}\n')
         # Source order matters. Each use attempts a grant before releasing the
         # named pickup. Only Academy consumes a wait=-1 MP relay after one use.
+        # Ammo honors count, so seven successful grants stay below capacity.
+        # The shorter late-join probe uses shields to observe replicated armor.
+        item, model = (("item_shield_sm_instant", "map_objects/mp/psd_sm") if panel_shield
+                       else ("ammo_blaster", "items/energy_cell"))
         result += ('{\n"classname" "world_target"\n"name" "panel_give"\n"source_classname" "target_give"\n'
                    '"source_targetname" "panel_use"\n"source_target" "panel_stock"\n}\n'
                    '{\n"classname" "world_target"\n"name" "panel_release"\n"source_classname" "target_relay"\n'
                    '"source_targetname" "panel_use"\n"source_target" "panel_stock"\n"wait" "-1"\n}\n'
-                   '{\n"classname" "arena_pickup"\n"name" "panel_shield"\n"source_targetname" "panel_stock"\n'
-                   '"arena_item" "item_shield_lrg_instant"\n"count" "1"\n"model" "models/map_objects/mp/psd.lwo"\n'
+                   '{\n"classname" "arena_pickup"\n"name" "panel_pickup"\n"source_targetname" "panel_stock"\n'
+                   f'"arena_item" "{item}"\n"count" "1"\n"model" "models/{model}.lwo"\n'
                    '"triggerFirst" "1"\n"start_off" "1"\n"spawnflags" "1"\n'
                    f'"origin" "{x+96:g} {y:g} {z+32:g}"\n' + '}\n')
     if world_movers:
@@ -4292,10 +4296,13 @@ def run(args):
                 check_breakables(authority, client, args.academy_contact)
             if args.use_brush:
                 grants = [int(value) for value in re.findall(
-                    r"JKX_PICKUP slot=0 item=item_shield_lrg_instant .*? time=(\d+)", authority)]
+                    r"JKX_PICKUP slot=0 item=ammo_blaster .*? time=(\d+)", authority)]
                 expected_grants = times[1:2] if args.academy_contact else times[1:]
                 if grants != expected_grants:
                     raise RuntimeError(f"Incorrect hidden/released target_give grants: {grants}, expected {expected_grants}")
+                reserves = re.findall(r"JKX_RESERVE slot=0 item=ammo_blaster before=(\d+) after=(\d+)", authority)
+                if reserves != [(str(100+i), str(101+i)) for i in range(len(expected_grants))]:
+                    raise RuntimeError(f"Incorrect count on repeated ammo grants: {reserves}")
             holds = re.findall(r"JKX_USE_HOLD slot=0 life=\d+ time=(\d+) until=(\d+) console=0", authority)
             lengths = [int(end) - int(begin) for begin, end in holds]
             academy_use = args.academy_contact and args.use_brush

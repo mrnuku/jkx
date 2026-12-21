@@ -13,7 +13,7 @@ from jkx_world_movers import check_remaps, remap_world
 
 def compile_fixture(args, title, arena, cleanup):
     maps = mp.RUNTIME / "jkx/maps"
-    text = mp.arena((maps / "jk2/pit.map").read_text(), use_brush=True)
+    text = mp.arena((maps / "jk2/pit.map").read_text(), use_brush=True, panel_shield=True)
     # Use ordinary DM starting armor, without the weapon prediction loadout.
     text = remap_world(text.replace('"title" "jk2"\n"predictionArsenal" "1"', f'"title" "{title}"', 1))
     text += ('{\n"classname" "world_target"\n"name" "initial_shader"\n"source_classname" "trigger_always"\n'
@@ -81,20 +81,20 @@ def run(args, title, cleanup):
             active = rf"MP_LOCAL client={slot} entity={slot} [^\n]*spectating=0 "
             mp.wait(proc, path, re.compile(active), timeout=420, server=server)
             if not slot:
-                # The first use releases the hidden pickup. Subsequent uses grant
-                # one shield point until the Academy one-use relay is consumed.
-                final = 26 if title == "jk3" else 27
+                # Pickup_Armor ignores count. Small shields give 25 each and
+                # stay below the decay threshold even on the second grant.
+                final = 50 if title == "jk3" else 75
                 mp.wait(proc, path, re.compile(rf"MP_LOADOUT slot=0 .* armor={final}\b"), server=server)
                 authority = log.read_text(errors="replace")
                 times = list(map(int, re.findall(r"JKX_USE slot=0 time=(\d+) target=\d+ valid=1", authority)))
-                gains = re.findall(r"JKX_PICKUP slot=0 item=item_shield_lrg_instant .* armor=(\d+) time=(\d+)", authority)
+                gains = re.findall(r"JKX_PICKUP slot=0 item=item_shield_sm_instant .* armor=(\d+) time=(\d+)", authority)
                 expected = times[1:2] if title == "jk3" else times[1:]
-                if len(times) != 3 or gains != [(str(26+i), str(ms)) for i, ms in enumerate(expected)]:
+                if len(times) != 3 or gains != [(str(50+25*i), str(ms)) for i, ms in enumerate(expected)]:
                     raise RuntimeError(f"{title} incorrect grants {gains} for uses {times}")
                 client = path.read_text(errors="replace")
                 check_remaps(authority, client, times)
                 armor = re.findall(r"MP_LOADOUT slot=0 .* armor=(\d+)", client)
-                if not armor or armor[0] != "25" or int(armor[-1]) != 25 + len(gains):
+                if not armor or armor[0] != "25" or int(armor[-1]) != final:
                     raise RuntimeError(f"{title} pickup did not replicate")
                 latest = re.findall(r"JKX_REMAP server (slot=0 arena=0 source=902 .*destination=\S+)", authority)[-1]
             else:
