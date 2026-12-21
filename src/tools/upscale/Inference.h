@@ -23,6 +23,7 @@ public:
 	jkxInference( const jkxInference & )			= delete;
 	jkxInference &operator=( const jkxInference & ) = delete;
 
+	static void Shutdown( ) noexcept;
 	static int DefaultGpu( ) noexcept;
 	// Device-local budget less current usage, or zero when unknown.
 	static int AvailableGpuMiB( int gpu ) noexcept;

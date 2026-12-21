@@ -49,6 +49,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "../tools/q3converter/Q3Convert.h"
 #ifdef JKX_NCNN
 #include "../tools/upscale/Upscale.h"
+#include "../tools/upscale/Inference.h"
 #endif
 #include "../ui/RetainedUI.h"
 #include "../ui/SettingsService.h"
@@ -9231,6 +9232,9 @@ void idCommonLocal::Shutdown( void ) {
 	// Stop every engine job before any subsystem it may reference is torn down.
 	// Running jobs receive cancellation and are joined; queued jobs never start.
 	jobSystem.Shutdown( idJobShutdownMode::CANCEL_PENDING );
+#ifdef JKX_NCNN
+	jkxInference::Shutdown( );
+#endif
 	const idJobSystemMetrics shutdownJobMetrics = jobSystem.GetMetrics();
 	if ( jobSystem.IsInitialized() || shutdownJobMetrics.queuedLists != 0 || shutdownJobMetrics.runningJobs != 0 ) {
 		Warning( "jobsShutdown FAILED v1 initialized=%d queued=%llu running=%llu",
