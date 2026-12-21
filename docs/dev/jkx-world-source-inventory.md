@@ -4542,3 +4542,11 @@ Check with the combat policy fixture and the live packs, death-packs and charge-
 The server handles team withdrawal before Q4's no-damage Kill skips Killed. In both multiplayer titles, an active player leaving for spectator or changing ordinary teams primes the owned packs. Academy Siege switches between playing sides instead consume the planted flag and retire active owned detpacks without damage. Spectate re-entry observes the cleared flag. SP keeps its independent activation and ownership path.
 
 Raven Academy d71d53e g_combat.c:2395 and Outcast 85f5846 player_die call BlowDetpacks. OpenJK b319c52f adds MOD_TEAM_CHANGE and RemoveDetpacks. See [weapon evidence](jkx-weapon-source-inventory.md#w8-siege-detpack-cleanup). The W9 live check needs two owners, a side switch and spectator withdrawal, including a primed charge and a trip mine.
+
+### W8 Weapon shooter target lifetime
+
+Academy SP d71d53e code/game/g_weapon.cpp misc_weapon_shooter_aim samples the first G_Find result every 100 ms. On loss it clears enemy, keeps pos1 for thermal targeting and stops scheduling. The pinned codemp/game/g_misc.c SP_misc_weapon_shooter has its spawn body disabled. Academy MP follows the later OpenJK restoration. Outcast blaster points use a different class.
+
+[WriteShooterAim](../../src/tools/q3converter/Q3Shooters.inl "WriteShooterAim") leaves campaign info_null timing and difficulty exclusions to the marker itself. [Event_Aim](../../src/game/jkx/entity/WeaponShooter.cpp "jkxWeaponShooter::Event_Aim") prefers the lowest authored BSP slot among live matches and discards the old static hint on acquisition. Missing live matches can seed a direction from a converter hint once. Only live targets keep the timer running. Untagged ties retain native slot order.
+
+The four-variant Q3BspTest marker fixture and JK2CombatPolicyTest ordering cases passed. W9 should observe a temporary target at 100 and 200 ms, then the next live match or no callback after removal. Specialist map weapons remain partial pending A6/A8.

@@ -56,28 +56,39 @@ bool jkxWeaponShooter::ThermalTarget( const idEntity *&entity, idVec3 &target ) 
 void jkxWeaponShooter::Event_Aim( ) {
 	enemy				   = NULL;
 	const char *targetName = spawnArgs.GetString( "source_target" );
-	idVec3		target;
-	bool		found = spawnArgs.GetVector( "aim_origin", "0 0 0", target );
-	// Raven's G_Find takes the first match each think, even for a fixed
-	// target. The converter keeps the position of static map-only markers.
+	int			first	   = 0;
 	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *other = gameLocal.entities[ i ];
-		if ( other && other->GetInstance( ) == GetInstance( ) &&
-			 !idStr::Icmp( targetName, other->spawnArgs.GetString( "source_targetname" ) ) ) {
-			enemy  = other;
-			target = other->GetPhysics( )->GetOrigin( );
-			found  = true;
-			break;
+		if ( !other || other->GetInstance( ) != GetInstance( ) ||
+			 idStr::Icmp( targetName, other->spawnArgs.GetString( "source_targetname" ) ) ) {
+			continue;
+		}
+		const int slot = other->spawnArgs.GetInt( "q3_source_entity" );
+		if ( !enemy.GetEntity( ) || jkx::EarlierShooterTarget( slot, first ) ) {
+			first = slot;
+			enemy = other;
 		}
 	}
-	if ( found ) {
-		pos1				= target;
-		const idVec3 origin = GetPhysics( )->GetOrigin( );
-		idVec3		 direction;
-		for ( int i = 0; i < 3; ++i ) {
-			direction[ i ] = jkx::WeaponShooterAim( gameLocal.isMultiplayer, origin[ i ], target[ i ] );
-		}
-		viewAngles = direction.ToAngles( );
+
+	// Raven keeps pos1 for thermal lobs after a failed lookup. A static
+	// import hint can seed that position but cannot keep an expired
+	// info_null alive or restart the aim callback after target loss.
+	const idEntity *match = enemy.GetEntity( );
+	idVec3			target;
+	if ( match ) {
+		target = match->GetPhysics( )->GetOrigin( );
+		spawnArgs.Delete( "aim_origin" );
+	} else if ( !spawnArgs.GetVector( "aim_origin", "0 0 0", target ) ) {
+		return;
+	}
+	pos1				= target;
+	const idVec3 origin = GetPhysics( )->GetOrigin( );
+	idVec3		 direction;
+	for ( int i = 0; i < 3; ++i ) {
+		direction[ i ] = jkx::WeaponShooterAim( gameLocal.isMultiplayer, origin[ i ], target[ i ] );
+	}
+	viewAngles = direction.ToAngles( );
+	if ( match ) {
 		PostEventMS( &EV_WeaponShooterAim, 100 );
 	}
 }

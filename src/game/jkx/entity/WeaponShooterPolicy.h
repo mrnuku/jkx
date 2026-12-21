@@ -13,6 +13,12 @@ constexpr bool ShooterLobTarget( bool multiplayer, bool hasTarget, bool enemy, b
 	return !multiplayer && hasTarget && ( enemy || hasPosition );
 }
 
+// Native spawn order groups entities by converter pass. G_Find instead
+// visits the BSP slots in order. Keep the first match for equal slots.
+constexpr bool EarlierShooterTarget( int candidate, int current ) {
+	return candidate > 0 && ( current <= 0 || candidate < current );
+}
+
 constexpr int WeaponShooterWait( bool multiplayer, float wait, float random, float draw ) {
 	return int( wait ? wait : 500.0f ) + ( multiplayer ? 0 : int( draw * random ) );
 }

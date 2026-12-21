@@ -57,6 +57,9 @@ static bool WriteShooterAim( mapWriter_t &out, const entityView_t &entities, int
 			if ( multiplayer || ( flags & 1 ) ) {
 				continue;
 			}
+			// WriteVolumeMarkers emits this named point for the link frame.
+			// Baking its origin into the shooter would bypass skill exclusions.
+			return true;
 		} else if ( !ShooterPoint( entities, *type, multiplayer ) ) {
 			return true;
 		}
