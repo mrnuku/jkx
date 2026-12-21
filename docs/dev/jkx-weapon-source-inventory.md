@@ -2384,3 +2384,11 @@ Academy MP d71d53e8 g_weapon.c WP_FireRocket arms both launcher rounds at ten he
 [ArmRocketJK3MP](../../src/game/jkx/weapon/WeaponRocket.cpp "jkx::ArmRocketJK3MP") selects the generated rocket_projectile and rocket_guided definitions. The existing guided death callback releases its target. [Killed](../../src/game/Projectile.cpp "idProjectile::Killed") delegates to Explode with no direct victim. No impact plane exists, so interception keeps the missile origin for splash. Contents and damageability clear before radial damage, with credit retained by the launcher. Q4 owns cleanup and networking. Vehicle-specific health remains separate.
 
 RocketInterceptTest covers variant and projectile admission. Release compilation and fresh diagnostics passed. At A9 intercept guided and unguided rounds just below and at ten damage, verify one explosion and launcher attribution, then repeat against Outcast as a negative control.
+
+### A3 missile speed for target leading
+
+Academy SP d71d53e8 g_weapon.cpp weaponSpeed and AI_Jedi.cpp Jedi_FaceEnemy agree with OpenJK on the low-health test, fire-mode exclusions and random lead. [BobaFaceEnemy](../../src/game/jkx/jk3sp/ai/BobaFett.inl "jkxStormtrooper::BobaFaceEnemy") checks the current enemy and equipped weapon before [BobaLeadSpeed](../../src/game/jkx/jk3sp/weapon/MissileSpeed.h "BobaLeadSpeed") selects the primary or alternate coefficient. These are aim values, including hitscan ranges. They do not change projectile physics.
+
+JKX samples the eye-to-eye lead at prefire in AttackRanged, then passes that direction through the usual cone and spread without applying a second prediction. Retail samples during Jedi facing. Between shots JKX keeps its existing tactical facing. Scripted and cover shots retain their own aim. MissileSpeedTest covers the mode table and half-health boundary. Release compiled. A9 should compare a moving enemy at and below half health, then switch to flame, sniper and guided rocket.
+
+JK2SP lacks this decision. JK2MP bot lead remains independent. Academy MP NPC_AI_Jedi uses the constant 500 from g_weapon.c. An MP server NPC owner is still required to exercise that facing decision. Check a moving target at a known distance once that owner can dispatch, without modifying player bot commands.

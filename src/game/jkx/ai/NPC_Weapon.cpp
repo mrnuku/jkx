@@ -846,8 +846,12 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		dir.Normalize( );
 		axis = dir.ToMat3( );
 	} else {
+		const bool leading = !authoredFire && !coverFire && target && target->IsType( idActor::Type ) &&
+							 IsType( jkxStormtrooper::Type ) &&
+							 static_cast<jkxStormtrooper *>( this )->BobaFaceEnemy( *static_cast<idActor *>( target ),
+																					sharedWeapon, alternate, dir );
 		axis = RangedAttackAxis( attackName, attackDict, joint, target, muzzleOrigin, muzzleAxis, attack_accuracy,
-								 attack_predict, attack_cone, authoredFire || coverFire ? &dir : NULL );
+								 attack_predict, attack_cone, authoredFire || coverFire || leading ? &dir : NULL );
 	}
 
 	// PM_Weapon pays once for the trigger pull, before issuing the fire
