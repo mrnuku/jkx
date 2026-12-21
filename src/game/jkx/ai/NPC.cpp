@@ -4669,8 +4669,9 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 		// NPC_Begin gives jetpack troops Levitation. Ordinary NPCs have no
 		// initial pool, but can still receive crystals through Touch_Item.
 		const int energy = spawnArgs.GetInt( "forcePower", IsType( jkxJedi::Type ) || jetpack ? "100" : "0" );
-		const int gain	 = jkx::ForceCrystalGain( energy, item.spawnArgs.GetInt( "inv_ammo_force" ),
-												  item.spawnArgs.GetInt( "count" ) );
+		const int maximum = jkxWeaponFire::AmmoMaximumSP( *this, "ammo_force", 100 );
+		const int gain	  = jkx::ForceCrystalGain( energy, item.spawnArgs.GetInt( "inv_ammo_force" ),
+												   item.spawnArgs.GetInt( "count" ), maximum );
 		if ( !gain ) {
 			return false;
 		}

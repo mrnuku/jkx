@@ -124,8 +124,9 @@ int jkxWeaponFire::AmmoMaximumSP( const idEntity &owner, const char *reserve, in
 	}
 	// The native rocket inventory uses a different name from AMMO_ROCKETS.
 	const char		 *key	  = !idStr::Icmp( reserve, "ammo_rocketlauncher" ) ? "ammo_rockets" : reserve;
-	const char *const pools[] = { "ammo_blaster", "ammo_powercell", "ammo_metal_bolts", "ammo_rockets",
-								  "ammo_thermal", "ammo_tripmine",	"ammo_detpack" };
+	const char *const pools[] = { "ammo_force",		"ammo_emplaced",	"ammo_blaster",
+								  "ammo_powercell", "ammo_metal_bolts", "ammo_rockets",
+								  "ammo_thermal",	"ammo_tripmine",	"ammo_detpack" };
 	for ( const char *pool : pools ) {
 		if ( !idStr::Icmp( pool, key ) ) {
 			const idDict *data	  = jkx::ArsenalDataSP( variant, pool );

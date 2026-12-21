@@ -2861,10 +2861,12 @@ bool Movies( assetSet_t &assets ) {
 		   WriteText( "materials/jk3/opening.mtr", materials ) && WriteText( "sound/jk3_opening.sndshd", sounds );
 }
 
-// Academy's weapon, ammo and item tables use symbolic record keys and one
+// The campaign weapon, ammo and item tables use symbolic record keys and one
 // property per line. Later values replace earlier ones (Tusken rifle fireTime).
 bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academy, idDict &records, idStr &output ) {
 	campaignItemIndex_t itemIndex;
+	int					weaponPool	 = -1;
+	bool				authoredPool = false;
 	idDict itemDefaults;
 	if ( items ) {
 		itemDefaults.Set( "min", "-16 -16 -2" );
@@ -2924,6 +2926,7 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academ
 								 !fields.GetKeyVal( 0 )->GetKey( ).Icmp( "ammotype" ) &&
 								 !idStr::Icmp( fields.GetString( "ammotype" ), "AMMO_NONE" );
 		const bool	ammo	   = !items && fields.FindKey( "ammo" );
+		const bool	weapon	   = !items && !legacyNone && !ammo;
 		const char *key		   = items ? "itemname" : legacyNone ? "ammotype" : ammo ? "ammo" : "weapontype";
 		idStr		name = fields.GetString( key );
 		name.ToLower( );
@@ -2939,6 +2942,16 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academ
 			}
 		}
 		records.Set( name, path );
+		if ( legacyNone && weaponPool >= 0 ) {
+			// WP_ParseWeaponParms keeps weaponNum across braces. Outcast's
+			// AMMOTYPE AMMO_NONE therefore calls WPN_AmmoType on the last
+			// weapon (stock WP_TURRET). COM_ParseInt uses atoi, yielding zero.
+			// Keep the authored binding alongside the effective value.
+			if ( authoredPool ) {
+				output.Insert( "authored_", weaponPool + idStr::Length( "\t\"source_" ) );
+			}
+			output.Insert( "\t\"source_ammotype\" \"0\"\n", weaponPool );
+		}
 		if ( items ) {
 			// IT_SetDefaults initializes each record before its overrides.
 			fields.SetDefaults( &itemDefaults );
@@ -3005,7 +3018,16 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academ
 			if ( value.Find( '"' ) >= 0 || value.Find( '\n' ) >= 0 || value.Find( '\r' ) >= 0 ) {
 				return false;
 			}
+			if ( weapon && !idStr::Cmp( field, "ammotype" ) ) {
+				weaponPool = output.Length( );
+			}
 			output += va( "\t\"source_%s\" \"%s\"\n", field, value.c_str( ) );
+		}
+		if ( weapon ) {
+			authoredPool = fields.FindKey( "ammotype" ) != NULL;
+			if ( !authoredPool ) {
+				weaponPool = output.Length( );
+			}
 		}
 		output += "}\n";
 		if ( items ) {

@@ -17,6 +17,12 @@ static_assert( jkx::ForceCrystalGain( 175, 1 ) == 25 );
 static_assert( jkx::ForceCrystalGain( 190, 100 ) == 10 );
 static_assert( jkx::ForceCrystalGain( 200, 100 ) == 0 );
 static_assert( jkx::ForceCrystalGain( 60, 2147483647 ) == 65 );
+static_assert( jkx::ForceCrystalGain( 0, 100, 0, 0 ) == 0 );
+static_assert( jkx::ForceCrystalGain( 0, 100, 0, 10 ) == 20 );
+static_assert( jkx::ForceCrystalGain( 79, 100, 0, 80 ) == 26 );
+static_assert( jkx::ForceCrystalGain( 80, 1, 0, 80 ) == 25 );
+static_assert( jkx::ForceCrystalGain( 159, 100, 0, 80 ) == 1 );
+static_assert( jkx::ForceCrystalGain( 160, 100, 0, 80 ) == 0 );
 
 static_assert( jkx::AcceptSecurityKey( 4 ) && !jkx::AcceptSecurityKey( 5 ) );
 static_assert( jkx::SECURITY_KEY_BYTES == 24 );

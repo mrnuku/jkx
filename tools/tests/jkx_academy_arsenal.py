@@ -57,8 +57,13 @@ def check(path, title="jk3"):
                 raise ValueError((key, actual, expected))
         if records["ammo_none"]["ammotype"] != "AMMO_NONE" or "wp_concussion" in records:
             raise ValueError("Invalid Outcast table identity")
+        turret = records["wp_turret"]
+        if turret["authored_ammotype"] != "6" or turret["ammotype"] != "0":
+            raise ValueError("Outcast's trailing AMMOTYPE did not override the active weapon")
         return
     for record, field, expected in (
+        ("wp_turret", "ammotype", "6"),
+        ("ammo_none", "ammomax", "0"),
         ("wp_blaster_pistol", "weaponclass", "weapon_blaster_pistol"),
         ("wp_bryar_pistol", "weaponclass", "weapon_bryar_pistol"),
         ("wp_concussion", "energypershot", "40"),

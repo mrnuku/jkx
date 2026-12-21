@@ -1675,8 +1675,8 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Load ammunition caps and shot costs](#scope-weapon-ammo-definitions)
 
-- **JK2SP** · partial · `weapon.ammo-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. Profile now resolves both costs from the Outcast table. See [A0 campaign data](#a0-shared-campaign-data) for the remaining consumers.
-- **JK3SP** · partial · `weapon.ammo-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. ArsenalTable exports ammo type, max and low count. Profile reads converted shot costs via WeaponDataSP. Ammo icon and complete cap consumption remain unverified.
+- **JK2SP** · implemented · `weapon.ammo-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. [Reserve bindings](#a0-campaign-reserve-bindings) cover class and actor limits, warning thresholds, costs and the ammo icon import.
+- **JK3SP** · implemented · `weapon.ammo-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. [Reserve bindings](#a0-campaign-reserve-bindings) cover class and actor limits, warning thresholds, costs and the ammo icon import.
 
 ### Implementation weapon-ammo-grant
 
@@ -2210,3 +2210,11 @@ PM_Weapon in 85f5846 bg_pmove.cpp lines 8241–8256 and d71d53e lines 13801–13
 Both CG_ToggleATSTWeapon paths now consume one seat impulse and stamp the selection time. Only directed input checks the 200 ms delay. Ordinary Academy rider selection between unarmed, E11 and saber still depends on mounted handheld weapon support. Live checks await campaign qualification.
 
 The three native executables for JK2 combat policy, Q3 BSP and Raven text passed with the selection change. The staged Release DLL matched the linked module (SHA-256 prefix CD0AE13775B2). The SP and MP switch mappings track the same native handoff branch. MP bypasses the new deadline guard. Live switch and pickup scenarios remain pending.
+
+### A0 campaign reserve bindings
+
+Raven 85f5846 and OpenJK codeJK2 keep weaponNum between WP_ParseWeaponParms blocks. The trailing AMMOTYPE AMMO_NONE converts to integer zero on the last weapon. The native exporter retains the authored six separately. Academy uses AMMO AMMO_NONE and keeps the turret on pool six.
+
+In both campaigns the selected weapon supplies the warning threshold, with blaster and rockets in native inventory, power cells, bolts, explosives and emplaced rounds in actor state. Force crystals supply forcePower through Add_Ammo2. Player and NPC grant rules now read the receiving campaign maximum, as does gun loading. Full charge grants 25, partial charge stops at maximum plus 25 and the final ceiling is twice the maximum. Multiplayer grant and prediction rules remain separate.
+
+Both campaign exports passed the table checks (106 and 117 item keys). CampaignInventoryTest and EmplacedSPTest passed zero capacity, reduced maxima and overcharge boundaries on Release F30B48DC5179. Live pickup and seat checks remain pending.
