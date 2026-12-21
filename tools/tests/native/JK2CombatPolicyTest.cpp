@@ -2049,6 +2049,44 @@ constexpr bool ArenaSlotRoundTrip( ) {
 }
 
 static_assert( ArenaSlotRoundTrip( ) );
+
+// An inverse pair can still cycle in the wrong order. Check the actual
+// neighbours from CG_NextWeapon_f/CG_PrevWeapon_f, including both wraps.
+constexpr bool ArenaCycleOrder( bool academy ) {
+	constexpr int outcast[]		= { 12, 2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
+	constexpr int jediAcademy[] = { 15, 12, 2, 0, 1, 3, 4, 5, 6, 7, 14, 8, 9, 10, 11, 13 };
+	const int	 *order			= academy ? jediAcademy : outcast;
+	const int	  count			= academy ? 16 : 13;
+	for ( int i = 0; i < count; ++i ) {
+		const int before = order[ i ];
+		const int after	 = order[ ( i + 1 ) % count ];
+		if ( jkx::ArenaCycleStep( before, true, academy ) != after ||
+			 jkx::ArenaCycleStep( after, false, academy ) != before ) {
+			return false;
+		}
+	}
+	return jkx::ArenaCycleStep( -1, false, academy ) == -1 && jkx::ArenaCycleStep( count, true, academy ) == -1;
+}
+
+constexpr bool ArenaCommandOrder( ) {
+	// CG_Weapon_f uses the SP offset, while CG_WeaponClean_f takes
+	// MP ordinals. Both reserve 1 for the saber/melee toggle.
+	constexpr int numbered[] = { -1, 2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 13, -1, -1, -1 };
+	constexpr int clean[]	 = { -1, 2, 12, 2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 13, -1 };
+	for ( int number = 0; number <= 17; ++number ) {
+		const int outcast = number == 13 ? 9 : number > 13 ? -1 : numbered[ number ];
+		if ( jkx::ArenaSelection( true, false, number, true ) != numbered[ number ] ||
+			 jkx::ArenaSelection( true, true, number, true ) != clean[ number ] ||
+			 jkx::ArenaSelection( false, false, number, true ) != outcast ||
+			 jkx::ArenaSelection( false, true, number, true ) != -1 ) {
+			return false;
+		}
+	}
+	return jkx::ArenaSelection( true, true, 1, false ) == 12 && jkx::ArenaSelection( true, false, 1, false ) == 12;
+}
+
+static_assert( ArenaCycleOrder( false ) && ArenaCycleOrder( true ) );
+static_assert( ArenaCommandOrder( ) );
 static_assert( jkx::AutoSwitchWeaponMP( true, 16 ) == jkx::weapon_t::WP_BRYAR_PISTOL );
 static_assert( jkx::AutoSwitchWeaponMP( true, 15 ) == jkx::weapon_t::WP_CONCUSSION );
 static_assert( jkx::AutoSwitchWeaponMP( true, 4 ) == jkx::weapon_t::WP_BLASTER_PISTOL );

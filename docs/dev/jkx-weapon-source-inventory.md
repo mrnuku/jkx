@@ -2166,3 +2166,7 @@ The converter admits Academy pickups independently of SP. Check authored concuss
 WP_FireConcussion and WP_FireConcussionAlt dispatch through the existing trigger. Primary uses the MP projectile and alternate uses native hitscan with living-player impulse. Verify push at the distance clamp, friendly fire and knockdown. Private duels, non-player exceptions and movement lock timing remain partial. WP_FireStunBaton uses the melee trace with 20 damage and 700 ms player shock. Vehicle and NPC exceptions still need review. The previous pistol observations predate the two distinct pistol slots. Recheck both with two clients.
 
 Release compilation and policy fixture compilation passed. Runtime and deterministic execution remain queued for batched qualification.
+
+### A0 arena cycle validation
+
+Both multiplayer CG_WeaponSelectable paths depend on a real weapon record. Native CycleWeapon assigns idealWeapon directly, so CanSelectArenaWeapon now rejects absent, defaulted and mismatched definitions before reserve lookup. The regular and clean command tables and both cycle directions match the original JK2MP and JK3MP cgame orders. The Academy ring puts concussion before rockets and old Bryar after detpack. Outcast number 13 wraps to explosives. Selection eligibility is source implemented for both arenas. ArenaCycleOrder and ArenaCommandOrder check every ordinal, boundary and wrap. Live reliable rejection and prediction remain separate checks.

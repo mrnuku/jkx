@@ -4773,6 +4773,16 @@ bool jkxMultiplayerPlayer::CanSelectArenaWeapon( int slot ) const {
 	if ( type == jkx::weapon_t::WP_NONE || !( inventory.weapons & ( 1 << slot ) ) || spectating || OperatingGun( ) ) {
 		return false;
 	}
+	// Raven's weaponData always has the selected ordinal. Native cycling
+	// commits the ideal slot directly, so validate its binding here too.
+	const char *name = spawnArgs.GetString( va( "def_weapon%d", slot ) );
+	if ( jkxWeaponFire::FromDefinition( name ) != type ) {
+		return false;
+	}
+	const idDeclEntityDef *definition = gameLocal.FindEntityDef( name, false );
+	if ( !definition || definition->GetState( ) == DS_DEFAULTED ) {
+		return false;
+	}
 	// CG_WeaponSelectable accepts either fire mode. The shared blaster
 	// supply pays for Outcast's pistol, while Academy's pistol is free.
 	const int ammo = WeaponReserve( slot );
