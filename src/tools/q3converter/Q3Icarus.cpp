@@ -1358,13 +1358,13 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	const bool armor  = AsciiEqual( field, "set_armor" );
 	const bool moveSpeed	= AsciiEqual( field, "set_walkspeed" ) || AsciiEqual( field, "set_runspeed" );
 	const bool width		= AsciiEqual( field, "set_width" );
-	const bool saberOffense = AsciiEqual( field, "set_saber_offense" ) || AsciiEqual( field, "set_saber_defense" );
+	const bool saberOffense = AsciiEqual( field, "set_saber_offense" );
 	const bool academyRank =
 		script.AcademySource( ) &&
 		( AsciiEqual( field, "set_force_absorb_level" ) || AsciiEqual( field, "set_force_drain_level" ) ||
 		  AsciiEqual( field, "set_force_protect_level" ) || AsciiEqual( field, "set_force_rage_level" ) ||
 		  AsciiEqual( field, "set_force_sight_level" ) );
-	const bool saberReset	= AsciiEqual( field, "set_saber_throw" );
+	const bool saberRank = AsciiEqual( field, "set_saber_throw" ) || AsciiEqual( field, "set_saber_defense" );
 	if ( AnimationHoldField( field ) ) {
 		int duration;
 		if ( !AnimationHoldDuration( operand, duration ) ||
@@ -1430,7 +1430,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			 ( !AsciiEqual( field, "set_shootdist" ) && !( value >= -360000.0f && value <= 360000.0f ) ) ) {
 			return false;
 		}
-	} else if ( academyRank || saberOffense || saberReset || AsciiEqual( field, "set_force_jump_level" ) ||
+	} else if ( academyRank || saberOffense || saberRank || AsciiEqual( field, "set_force_jump_level" ) ||
 				AsciiEqual( field, "set_force_push_level" ) || AsciiEqual( field, "set_force_pull_level" ) ||
 				AsciiEqual( field, "set_force_speed_level" ) || AsciiEqual( field, "set_force_heal_level" ) ||
 				AsciiEqual( field, "set_force_grip_level" ) || AsciiEqual( field, "set_force_mindtrick_level" ) ||
@@ -1440,17 +1440,14 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			memcpy( &value, &bits, sizeof( value ) );
 		} else {
 			const char *text = operand.Text( );
-			if ( text == NULL || text[ 0 ] < '0' || text[ 0 ] > '3' || text[ 1 ] != '\0' ) {
+			if ( text == NULL || text[ 0 ] < '0' || text[ 0 ] > '7' || text[ 1 ] != '\0' ) {
 				return false;
 			}
 			value = float( text[ 0 ] - '0' );
 		}
-		float maximumRank = 3.0f;
-		if ( saberReset && !script.AcademySource( ) ) {
-			maximumRank = 0.0f;
-		} else if ( saberOffense && !script.AcademySource( ) ) {
-			maximumRank = 1.0f;
-		}
+		// Academy Q3_SetForcePowerLevel also admits the saber style IDs
+		// through SS_STAFF. Defense and throw are ordinary ranks in both games.
+		const float maximumRank = saberOffense && script.AcademySource( ) ? 7.0f : 3.0f;
 		if ( !( value >= 0.0f && value <= maximumRank ) || value != float( int( value ) ) ) {
 			return false;
 		}

@@ -1,4 +1,5 @@
 #include "../../sp/script/ScriptAnimation.h"
+#include "Reserve.h"
 
 namespace jkx {
 // Academy WP_ForcePowerUsable checks the torso timer on activation.
@@ -135,8 +136,9 @@ int AbsorbConversion( idEntity &target, int level, int spent ) {
 		return level;
 	}
 	if ( spent > 0 ) {
+		const int maximum = ForceMaximumJK3( target.spawnArgs.GetInt( "forcePowerMax" ) );
 		target.spawnArgs.SetInt( "forcePower",
-								 Min( 100, GetForcePower( target.spawnArgs ) + AbsorbGain( spent, absorb ) ) );
+								 Min( maximum, GetForcePower( target.spawnArgs ) + AbsorbGain( spent, absorb ) ) );
 	}
 	ForceSoundJK3( target, "absorbhit" );
 	return Max( 0, level - absorb );
@@ -156,7 +158,8 @@ int ForceDamage( idActor &actor, const idEntity *attacker, const idDict &def, in
 		const int absorb = ActiveRank( actor, campaignPower_t::Absorb );
 		if ( absorb && def.GetBool( "electrocute" ) ) {
 			const int gain = Min( damage, absorb * 5 );
-			actor.spawnArgs.SetInt( "forcePower", Min( 100, GetForcePower( actor.spawnArgs ) + gain ) );
+			const int maximum = ForceMaximumJK3( actor.spawnArgs.GetInt( "forcePowerMax" ) );
+			actor.spawnArgs.SetInt( "forcePower", Min( maximum, GetForcePower( actor.spawnArgs ) + gain ) );
 			return damage - gain;
 		}
 		return damage;

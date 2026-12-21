@@ -4686,6 +4686,8 @@ static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 132, true, 132, 0 ) 
 static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 90, true, 90, 0 ) );
 } // namespace
 
+#include "ForceReserveTest.inl"
+
 namespace {
 #include "ForceAllocationJK2MPTest.inl"
 using allocation		  = jkx::forceLoadout_t;

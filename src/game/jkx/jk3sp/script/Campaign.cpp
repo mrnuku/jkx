@@ -987,7 +987,7 @@ struct selectionView_t {
 			   Localized( layout, state.GetInt( "selection_power", "-1" ) >= 0 ? "ALLOCATED_FP" : "ALLOCATE_FP" ),
 			   menuBlue );
 		const char *core[] = { "force_jump_level",	"force_pull_level", "force_push_level", "force_sight_level",
-							   "force_speed_level", "saber_defense",	"saber_offense",	"force_saber_throw_level" };
+							   "force_speed_level", "saber_defense",	"saber_offense",	"saber_throw" };
 		for ( int i = 0; i < 16; ++i ) {
 			const idStr	 key	 = idStr( "power_" ) + powerItems[ i ];
 			const bool	 pending = state.GetInt( "selection_power", "-1" ) == i;

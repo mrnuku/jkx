@@ -433,7 +433,7 @@ Mapped blocks `force.team-energy.mp.1`.
 
 ### Force initial
 
-Mapped blocks `force.initial.sp.1`, `force.initial.mp.1`, `force.initial.mp.2`.
+Mapped blocks `force.initial.sp.1`, `force.initial.mp.1`, `force.initial.mp.2`. For changes since this baseline see [F0 campaign ranks](#f0-campaign-ranks) and [F0 arena ranks](#f0-arena-ranks).
 
 **JK2SP** Spawn arguments carry rank keys. Restore clamps jump and reads energy before setting a new clock-relative regen delay. Script setters can replace ranks. The old FindJK2ForceBinding candidate only finds names. NPC class grants in WP_InitForcePowers require a separate profile comparison.
 
@@ -963,3 +963,17 @@ Raven Outcast 85f5846 and Academy d71d53e share the 18-power order and cumulativ
 [Spawn allocation](../../src/game/jkx/mp/ForceLoadout.inl "InitForcePowersMP") follows team and class selection. Outcast profile requests now use the same budget as human requests. The explicit test arsenal stays independent. Academy class powers replace personal requests, including neutral alignment and no automatic jump. Per-class levels above three cannot fit the existing two-bit field and fail arena export. Outside Siege, Academy bots get the retail post-budget skill grants. Regenerate Siege declarations before live use.
 
 Q4 supplies userinfo, serverinfo and command replay. Outcast samples the replicated inputs on a new life. A late observer cannot recover a superseded request from those fields alone. Check this in F9 alongside death, reconnect, rejected edits, bot profiles and class changes. Academy retains the existing 37-bit allocation payload. The earlier Academy-only path in 443ba3550 predates this split. Source review and compilation are separate from fixture and live evidence.
+
+### F0 campaign ranks
+
+The initial comparison above predates the F0 changes. In Outcast 85f5846 and Academy d71d53e, WP_InitForcePowers resets the entry debounce. Academy ClientSpawn also refills the carried reserve with health and shields unless KEEP_PREV applies. Save restoration keeps the saved dictionary and deadline. Campaign progression uses neither MP budgets nor submitted presets.
+
+[Script rank mapping](../../src/game/jkx/sp/script/ForceRanks.h "ForceRankSP") distinguishes NPC and player field names, checks integer levels and admits Academy offense through SS_STAFF. That exception permits a style ID without widening ordinary level tables. Outcast courtyard, Doom Comm and Cairn scripts require ranks above the previous converter caps. Jaden starts without throw until the Yavin scripts grant it. The allocation page now reads the player's own key.
+
+Outcast's ten supported duelist definitions already encode the class table. Four additional Jedi profiles require the NPC asset producer before checking their class grants. Academy NPCs with authored pools now start at the configured maximum and honor their own recharge delay and increment after Drain. Active powers suspend recovery. The separate F1 reserve audit still covers individual spending and interrupt paths.
+
+| Mapping | Input and expected result | Build | Fixture | Live check |
+|---|---|---|---|---|
+| force.initial.sp.1 JK2SP | Carry energy, clear entry deadline, accept throw rank 3 | Release | CampaignForceRanks passed | Kejim and Pit pending F9 |
+| force.initial.sp.1 JK3SP | Refill on ordinary entry, preserve KEEP_PREV, teach throw by script | Release | CampaignForceRanks and SaberSweep passed | Regenerate Jaden and scripts, compare Yavin1b transition and save restore at F9 |
+| force.reserve.sp.3 JK3SP | 200-point pool, two-point recovery every 50 ms, no early refill | Release | ForceReserve passed | Regenerate Academy duelist profiles and check Drain at F9 |

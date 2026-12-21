@@ -7,6 +7,12 @@ constexpr int CampaignHandicap( int requested ) {
 	return requested < 1 || requested > 100 ? 100 : requested;
 }
 
+// Academy ClientSpawn refills health, armor and Force together after
+// Player_RestoreFromPrevLevel. Outcast retains the imported amounts.
+constexpr bool CampaignSpawnRefill( bool academy, bool keepPrev ) {
+	return academy && !keepPrev;
+}
+
 constexpr int CampaignSpawnHealth( int maximum, bool refill, bool carried, int health ) {
 	return !refill && carried ? health : maximum;
 }

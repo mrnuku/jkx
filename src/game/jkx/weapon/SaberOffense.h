@@ -342,9 +342,8 @@ inline void PlaySaberEntitySparks( const trace_t &contact, const idEntity &targe
 // The weapon uses this attack timer to gate missile defense.
 class saberOffense_t {
 public:
-
-	bool Begin( int rank, int now, int duration ) {
-		if ( !SaberOffenseSupported( rank ) || duration <= 0 || duration > SABER_MAX_SWING_MSEC ||
+	bool Begin( int rank, int now, int duration, bool academySP = false ) {
+		if ( !SaberOffenseSupported( rank, academySP ) || duration <= 0 || duration > SABER_MAX_SWING_MSEC ||
 			 ( this->duration > 0 && now - started < this->duration ) ) {
 			return false;
 		}
