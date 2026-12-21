@@ -4711,3 +4711,11 @@ Matching the exact responsibility, variant and outcome IDs at 02cb93445 against 
 | JK2MP | 5 | 67 | 62 | 3 | 1 | 1 | 0 |
 | JK3SP | 11 | 122 | 111 | 11 | 0 | 0 | 8 |
 | JK3MP | 7 | 88 | 81 | 14 | 3 | 2 | 2 |
+
+### W7 jetpack follow-up
+
+The W8 ledger recorded jump-pad.launch as waiting for MP jetpack movement. A7 now supplies that producer. Academy MP runs JetpackMoveJK3MP inside native PM_NORMAL, so testing only the native movement type admitted active packs at every receiver.
+
+Raven d71d53e8 and OpenJK BG_TouchJumpPad accept both jetpack and floating movement. The client predicts this path even on a LINEAR brush. The server trigger_push_touch linear path rejects both kinds of flight, while Use_target_push accepts a floating Grip victim and rejects active jetpacks. Preserve dead and frozen handling, ordinary pad launches and both SP paths. The shared PushClient checks player state and the Academy predicate owns the receiver exceptions.
+
+F9PushTest.inl covers ordinary, floating and jetpack admission and the client versus server split. The live follow-up is to compare launch velocity on the same three receivers with an active pack and a lifted player. This supersedes the earlier missing movement producer, without claiming a live pad test.

@@ -36,6 +36,21 @@ constexpr bool PushActorSP( int flags, bool player, bool npc, bool grounded ) {
 	return ( !( flags & 32 ) || grounded ) && ( flags & 1 ? player : !( flags & 8 ) || npc );
 }
 
+enum class pushReceiver_t {
+	JumpPad,
+	Linear,
+	Target
+};
+
+// BG_TouchJumpPad admits both kinds of flight. Academy's server checks
+// PM_FLOAT but not PM_JETPACK for Use_target_push, and neither for LINEAR.
+constexpr bool PushFlightJK3MP( pushReceiver_t receiver, bool jetpack, bool floating ) {
+	if ( receiver == pushReceiver_t::JumpPad ) {
+		return true;
+	}
+	return !jetpack && ( !floating || receiver == pushReceiver_t::Target );
+}
+
 constexpr bool PushJumpPadMP( gameTitle_t title, int flags, bool prediction ) {
 	// CG_TouchTriggerPrediction always calls BG_TouchJumpPad. Only the
 	// Academy server runs the additional linear touch rules.
