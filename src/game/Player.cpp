@@ -2382,6 +2382,7 @@ void idPlayer::Init( void ) {
 	ResetWeaponSwitch( );
 	jkx::ResetMovementJK3( *this );
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		jkx::ClearForcePoseSP( *this );
 		spawnArgs.Delete( "useTime" );
 		spawnArgs.SetInt( "idleTime", gameLocal.time );
 		spawnArgs.Delete( "leanofs" );
@@ -6391,6 +6392,10 @@ idPlayer::EnterCinematic
 ===============
 */
 void idPlayer::EnterCinematic( void ) {
+	if ( IsJK2ForceWorld( ) ) {
+		jkx::ClearForcePoseSP( *this );
+		FreeJK2ForceLightning( );
+	}
 	jkx::ResetMovementJK3( *this );
 	UpdateObjectiveNotice( *this );
 	Hide();
@@ -16264,6 +16269,10 @@ idPlayer::Killed
 ==================
 */
 void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( IsJK2ForceWorld( ) ) {
+		jkx::ClearForcePoseSP( *this );
+		FreeJK2ForceLightning( );
+	}
 	ResetWeaponSwitch( );
 	jkx::ResetMovementJK3( *this );
 	ClearRemoteMouse( );

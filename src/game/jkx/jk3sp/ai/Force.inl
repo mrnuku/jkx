@@ -58,6 +58,7 @@ static bool JediForceJK3( jkxJedi &self, idActor &target, float reach, const idV
 		}
 		args.SetInt( "force_heal_remaining", 25 );
 		if ( args.GetInt( "force_heal_level" ) == 1 ) {
+			self.HeldMoves( ).Reset( );
 			self.SetSaberActive( false );
 			idAnimator &rig	 = *self.GetAnimator( );
 			const int	anim = rig.GetAnim( "BOTH_FORCEHEAL_START" );
@@ -117,6 +118,7 @@ static void UpdateJediForceJK3( jkxJedi &self, const idVec3 &forward, bool allow
 			args.SetInt( "force_heal_next", now + jkx::HealIntervalSP( rank ) );
 		}
 		if ( !args.GetInt( "force_heal_remaining" ) && rank == 1 ) {
+			self.HeldMoves( ).Reset( );
 			idAnimator &rig	  = *self.GetAnimator( );
 			const int	start = rig.GetAnim( "BOTH_FORCEHEAL_START" );
 			const int	stop  = rig.GetAnim( "BOTH_FORCEHEAL_STOP" );

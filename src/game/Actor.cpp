@@ -22,6 +22,7 @@
 #include "Target.h"
 #include "jkx/force/Powers.h"
 #include "jkx/weapon/ForcePresentation.h"
+#include "jkx/mp/Player.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/SaberMoveController.h"
 #include "jkx/weapon/WeaponSaber.h"
@@ -543,7 +544,7 @@ idActor::~idActor( void ) {
 	if ( !gameLocal.isMultiplayer ) {
 		jkx::ClearGrab( *this );
 	}
-	jkx::ClearForceGlows( forceGlowHandles );
+	ClearForceGlow( );
 	// RAVEN BEGIN
 	// bdube: flashlights
 	if ( flashlightHandle != -1 )	{
@@ -1397,6 +1398,11 @@ void idActor::ThinkMatchPaused( int deltaMsec ) {
 		return;
 	}
 
+	// Retain the last presented pair while the simulation is paused.
+	forceGlowFrame = gameLocal.framenum;
+	for ( int i = 0; i < forcePuffs.Num( ); ++i ) {
+		mpMatchShiftTimeOrigin( forcePuffs[ i ].start, deltaMsec );
+	}
 	mpMatchShiftOptionalDeadline( lightningNextTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( pain_debounce_time, deltaMsec );
 	mpMatchShiftOptionalDeadline( blink_time, deltaMsec );
@@ -1644,6 +1650,12 @@ idEntity* idActor::GetGroundEntity( void ) const {
 	return static_cast<idPhysics_Actor*>(GetPhysics())->GetGroundEntity();
 }
 
+void idActor::ClearForceGlow( ) {
+	jkx::ClearForceGlows( forceGlowHandles );
+	forcePuffs.Clear( );
+	forceGlowFrame = -1;
+}
+
 /*
 =====================
 idActor::Present
@@ -1651,7 +1663,27 @@ idActor::Present
 */
 void idActor::Present( void ) {
 	jk2::PresentActorShock( *this );
-	jkx::PresentForceGlow( *this, forceGlowHandles );
+	if ( gameLocal.isNewFrame && forceGlowFrame != gameLocal.framenum ) {
+		forceGlowFrame = gameLocal.framenum;
+		if ( !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+			jkx::PresentForceGlow( *this, forceGlowHandles, forcePuffs, jkx::CampaignForceGlow( *this ) );
+		} else if ( gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type ) ) {
+			jkxMultiplayerPlayer &player = static_cast<jkxMultiplayerPlayer &>( *this );
+			if ( player.spectating || player.MindTrickHidden( ) ) {
+				ClearForceGlow( );
+			} else {
+				const jkx::predictionState_t &state = player.ForceGlowStateMP( );
+				const int					  now	= player.ForceGlowTimeMP( );
+				jkx::forceGlowSource_t		  source;
+				source.hand =
+					jkx::HandGlowMP( now, state.throwReady, state.gripUntil, jkx::FirstPersonForceView( *this ) );
+				source.body = jkx::BodyGlowMP( GetGameTitle( ) == jkx::GAME_JK3, now, state.enhancement.pushEffectTime,
+											   player.MindTrickHidden( ) );
+				source.academyBody = source.body;
+				jkx::PresentForceGlow( *this, forceGlowHandles, forcePuffs, source );
+			}
+		}
+	}
 	idAFEntity_Gibbable::Present();
 	jkx::BreathPuffs( *this );
 

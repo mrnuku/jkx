@@ -95,7 +95,9 @@ static bool ReadCampaignKeys( const bspView_t &bsp, assetSet_t &assets, const ch
 			continue;
 		}
 		const campaignSupply_t *supply = CampaignSupply( name );
-		if ( !panel && !security && !battery && !medpac && !saber && !supply && !entities.Equal( *type, "item_goodie_key" ) ) {
+		const int				holocron = CampaignHolocron( name );
+		if ( holocron < 0 && !panel && !security && !battery && !medpac && !saber && !supply &&
+			 !entities.Equal( *type, "item_goodie_key" ) ) {
 			continue;
 		}
 		mapScriptRunner_t runner = { };
@@ -126,6 +128,12 @@ static bool ReadCampaignKeys( const bspView_t &bsp, assetSet_t &assets, const ch
 				 !CollectCampaignSound( "sound/movers/sec_panel_fail.mp3", 0, ICARUS_SOUND_DEFAULT, runner.keyFailSound,
 										&sounds ) ) {
 				return false;
+			}
+		} else if ( holocron >= 0 ) {
+			const char *leaf  = holocron == 1 ? "jump" : name + sizeof( "holocron_force_" ) - 1;
+			const idStr model = va( "models/map_objects/force_holocrons/%s.md3", leaf );
+			if ( !CollectKeyMedia( assets, sounds, runner, model, "sound/player/holocron.wav" ) ) {
+				continue;
 			}
 		} else if ( supply ) {
 			const char *cue = !idStr::Icmp( name, "ammo_force" ) ? "sound/player/enlightenment.wav" : "sound/weapons/w_pkup.wav";

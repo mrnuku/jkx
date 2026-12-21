@@ -17,6 +17,7 @@ static void ShiftEnhancementMP( jkx::enhancementMP_t &state, int deltaMsec ) {
 	mpMatchShiftOptionalDeadline( state.protectDrainTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( state.absorbDrainTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( state.dodgeUntil, deltaMsec );
+	mpMatchShiftOptionalDeadline( state.pushEffectTime, deltaMsec );
 }
 
 void jkxMultiplayerPlayer::ThinkMatchPaused( int deltaMsec ) {
@@ -37,6 +38,20 @@ void jkxMultiplayerPlayer::ThinkMatchPaused( int deltaMsec ) {
 	mpMatchShiftOptionalDeadline( predicted.trickUntil, deltaMsec );
 	mpMatchShiftOptionalDeadline( predicted.trickCancelTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( predicted.forceRegenTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.throwReady, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.handUntil, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.lightningUntil, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.lightningReady, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.gripUntil, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.gripReady, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.gripDamageTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.grippedUntil, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.jumpAddTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( gripMoveTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( gripSoundTime, deltaMsec );
+	if ( predicted.gripUntil ) {
+		mpMatchShiftTimeOrigin( gripStarted, deltaMsec );
+	}
 	mpMatchShiftOptionalDeadline( predicted.drainUntil, deltaMsec );
 	mpMatchShiftOptionalDeadline( predicted.drainHandUntil, deltaMsec );
 	mpMatchShiftOptionalDeadline( predicted.drainReady, deltaMsec );

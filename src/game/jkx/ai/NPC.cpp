@@ -4878,7 +4878,11 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 	const char *key	   = jkx::SecurityKeyName( item.spawnArgs );
 	const bool	goodie		  = jkx::GoodieKey( item.spawnArgs );
 	const char *counter		  = goodie ? "goodie_key_count" : NPCHoldableCounter( item );
-	if ( counter ) {
+	if ( item.spawnArgs.FindKey( "holocron_power" ) ) {
+		if ( !jkx::PickupHolocronSP( *this, item.spawnArgs ) ) {
+			return false;
+		}
+	} else if ( counter ) {
 		const int count = spawnArgs.GetInt( counter );
 		if ( !jkx::CanTakeHoldableNPCSP( count, goodie, item.spawnArgs.FindKey( "corpse_key" ) != NULL ) ) {
 			return false;

@@ -2,6 +2,12 @@
 #include "../../force/Rage.h"
 
 namespace jkx {
+// Drain starts its grab on both channels. Ranged Drain never requests
+// START on activation, so the first held command normally selects HOLD.
+constexpr bool DrainHoldJK3( bool playingStart, bool finished ) {
+	return !playingStart || finished;
+}
+
 // Academy SP wp_saber.cpp. These IDs are internal and never sent on the wire.
 constexpr bool LightningInFOV( float yaw, float pitch ) {
 	return yaw >= -20 && yaw <= 20 && pitch >= -35 && pitch <= 35;

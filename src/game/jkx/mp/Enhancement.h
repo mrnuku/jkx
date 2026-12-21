@@ -26,6 +26,8 @@ struct enhancementMP_t {
 	int protectDrainTime = 0;
 	int absorbDrainTime	 = 0;
 	int dodgeAnim		 = 0;
+	int	 pushEffectTime	  = 0;
+	bool getupPush		  = false;
 	int dodgeUntil		 = 0;
 
 	constexpr int Active( ) const {

@@ -286,7 +286,7 @@ The native Academy HUD export appends seven missing bg_itemlist icons after exis
 
 The maintained hud step produced 98 image declarations and 102 localized entries. All eleven MP holdable images matched effective retail archive bytes, including the shared shieldwall and both JPEG dispensers. Native material and RBSP fixtures passed. Actual selection rendering remains unverified.
 
-[CycleInvenJK3MP](../../src/game/jkx/jk3mp/hud/Inventory.inl "CycleInvenJK3MP") orders the currently replicated medpac, binoculars and sentry by retail tags 3, 5 and 6. Previous and next skip absent items. [DrawSelection](../../src/game/jkx/hud/ClassicHudJK3.cpp "DrawSelection") reads the same possession and icon data, uses the 1,400 ms display interval and resolves the localized name. Invuse inserts the selected impulse before the next queued command. The old two-item fixture issued no binocular requests and attempted a medpac after the queued script ended. Automatic selection of the latest pickup, unreplicated equipment and the remaining item types still need work.
+[CycleInvenJK3MP](../../src/game/jkx/jk3mp/hud/Inventory.inl "jkxClassicHud::CycleInvenJK3MP") orders the currently replicated medpac, binoculars and sentry by retail tags 3, 5 and 6. Previous and next skip absent items. [DrawSelection](../../src/game/jkx/hud/ClassicHudJK3.cpp "DrawSelection") reads the same possession and icon data, uses the 1,400 ms display interval and resolves the localized name. Invuse inserts the selected impulse before the next queued command. The old two-item fixture issued no binocular requests and attempted a medpac after the queued script ended. Automatic selection of the latest pickup, unreplicated equipment and the remaining item types still need work.
 
 At 100 ms two staged selector runs drew bacta, zoom, bacta, zoom with exactly two carried icons. The first capture showed the center icon covering part of the name. Drawing text after the icons restored the label. Server and owner accepted zoom with the saber, cancelled on weapon change and matched both pistol toggles and both 40-degree settles. Baseline size stayed at 3,171 bits.
 
@@ -6594,3 +6594,7 @@ Remote charge now uses the world attachment and local viewer. The shooter owns c
 ### F7 concealment and team feedback
 
 Both arenas fade by viewer and reset on slot changes. Conceal held weapons after blade contact submission. Keep thrown sabers visible. Opaque skins can ignore intermediate alpha and require a material review. The team shell uses the retail ysalshell image, counter-rotation and recipient tint. Native expansion lacks the spatial wave phase and secondary UV turbulence. Verify the one-second green or blue shell and sound on each accepted teammate in the staged runtime.
+
+### F8 cast effects
+
+The common actor path uses native Q4 sprites and retains both sides of each 120 ms puff independently. Push and Grip read the arena hand deadlines. Academy body samples use eight available joints and exclude concealed actors. Respawn, spectator and stale-client transitions discard old instances. Academy's optional refractive half-shield needs a distortion material and a first-200-ms hand-follow comparison. Outcast MP's separate left-arm shell needs a surface binding and third-person model check. Neither is verified by the puff tests. See [F8](jkx-force-source-inventory.md#f8-presentation).

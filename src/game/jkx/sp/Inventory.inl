@@ -1,6 +1,37 @@
 // Included by Player.cpp. The same inv_* dictionaries drive inventory, saves and the datapad.
 namespace jkx {
 
+bool PickupHolocronSP( idActor &actor, const idDict &item ) {
+	const int power = item.GetInt( "holocron_power", "-1" );
+	if ( power < 0 || power > 8 || !IsLooseCampaignItem( item ) ) {
+		return false;
+	}
+	const bool	npc	  = !actor.IsType( idPlayer::Type );
+	const char *key	  = power == 8			? ( npc ? "force_saber_throw_level" : "saber_throw" )
+						: npc && power == 5 ? "force_telepathy_level"
+											: ForceBinding( power ).powerLevelKey;
+	const int	count = item.GetInt( "count" );
+	const int	level = actor.spawnArgs.GetInt( key );
+	const int	known = actor.spawnArgs.GetInt( "holocron_known" );
+	// Raven's Pickup_Holocron still consumes invalid or redundant grants.
+	// An explicit zero can mark a power known without granting a usable rank.
+	if ( count < 0 || count >= 4 ) {
+		gameLocal.Warning( "Pickup_Holocron: count %d not in valid range", count );
+	}
+	if ( LearnHolocronSP( count, level, level > 0 || ( known & ( 1 << power ) ) != 0 ) ) {
+		actor.spawnArgs.SetInt( key, count );
+		actor.spawnArgs.SetInt( "holocron_known", known | ( 1 << power ) );
+		idPlayer *viewer = npc ? gameLocal.GetLocalPlayer( ) : static_cast<idPlayer *>( &actor );
+		if ( viewer && jkxClassicHud::ClassicHudActive( ) ) {
+			viewer->spawnArgs.SetBool( "pending_objective_notice", true );
+			viewer->spawnArgs.Set( "datapad_power_update",
+								   power == 8 ? "saber_throw" : ForceBinding( power ).powerLevelKey );
+			UpdateObjectiveNotice( *viewer );
+		}
+	}
+	return true;
+}
+
 bool IsLooseCampaignItem( const idDict &item ) {
 	// Loose items use the retail axis-aligned hull for both floor placement
 	// and pickup. Racks, drops and keys carried by corpses have distinct owners.

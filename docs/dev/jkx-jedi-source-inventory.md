@@ -1341,3 +1341,7 @@ Academy AI_Jedi.cpp at 704, 718, 1647 and 1959 separates intent, active Rage and
 ### F7 resistance response
 
 The NPC owns the response so an armed Academy Reborn without a saber can use it too. Academy includes Alora in the named confusion group. Ordinary Outcast opponents retain OpenJK taunt and gloat selection instead of requesting the original absent confusion clips. This supersedes the earlier Alora finding. Test a busy voice channel and an immune target separately.
+
+### F8 channel release
+
+Both titles check the actual torso before ending Grip. Academy meditation clears saber movement at entry and exit. Close Drain and eligible Rage and Absorb starts interrupt the active controller. Check an interrupted Jedi cast against a displaced pain animation in F9. See [F8](jkx-force-source-inventory.md#f8-presentation).

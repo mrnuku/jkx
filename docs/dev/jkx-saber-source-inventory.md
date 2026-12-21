@@ -4822,3 +4822,7 @@ MP disruptor interception reuses missile parry selection at defense rank three a
 ### F5 Grip and saber ownership
 
 Academy MP blocks ignition during the lingering Grip cripple even when the input arrives separately from the forced holster. Once a held blade and hand are available, the server applies the 400 ms delay on successful shutdown. Academy SP deactivates the grabbed victim's blade through the campaign owner. Verify re-ignition after release and during weapon changes at F9. A thrown blade still needs the MP knockdown path.
+
+### F8 casting interruption
+
+The casting owner resets the equipped player saber or Jedi held controller when Raven requests LS_READY. Protect preserves the move. Arena get-up Push keeps the legs in recovery. Recheck switching during a swing and cinematic takeover in F9. See [F8](jkx-force-source-inventory.md#f8-presentation).

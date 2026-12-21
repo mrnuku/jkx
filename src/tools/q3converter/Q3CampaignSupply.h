@@ -1,6 +1,21 @@
 #pragma once
 
 namespace q3converter {
+// The nine IT_HOLOCRON tags are contiguous and identical in both SP
+// tables. Count is authored on the entity, independent of items.dat.
+inline int CampaignHolocron( const char *name ) {
+	static const char *const classes[] = {
+		"holocron_force_heal", "holocron_force_levitation", "holocron_force_speed",
+		"holocron_force_push", "holocron_force_pull",		"holocron_force_telepathy",
+		"holocron_force_grip", "holocron_force_lightning",	"holocron_force_saberthrow" };
+	for ( int i = 0; i < int( sizeof( classes ) / sizeof( classes[ 0 ] ) ); ++i ) {
+		if ( !idStr::Icmp( name, classes[ i ] ) ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
 // The two SP items.dat tables use these same class and model identities.
 // Keep the map usable before BindItemSP applies the actor-independent table.
 struct campaignSupply_t {

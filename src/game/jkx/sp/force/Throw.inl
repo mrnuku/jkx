@@ -1,4 +1,5 @@
 #include "../../force/Door.h"
+#include "Gesture.h"
 
 static bool StaticCasterSP( const idPlayer &player, const idEntity &entity, bool pull ) {
 	const char *filter = entity.spawnArgs.GetString( "NPC_targetname" );
@@ -92,11 +93,42 @@ static bool CanUseJK2Force( idPlayer *player ) {
 		   !player->GuiActive( );
 }
 
+namespace jkx {
+static void ClearForcePoseSP( idPlayer &player ) {
+	player.spawnArgs.Delete( "force_pose" );
+	player.spawnArgs.Delete( "force_pose_active" );
+	player.spawnArgs.Delete( "force_pose_start" );
+	player.spawnArgs.Delete( "force_pose_played" );
+	player.spawnArgs.Delete( "force_grip_pose" );
+}
+
+static void InterruptForceSaberSP( idActor &actor ) {
+	// Raven resets the current and bounce moves to LS_READY so an
+	// unfinished attack cannot continue through the casting animation.
+	if ( actor.IsType( jkxJedi::Type ) ) {
+		static_cast<jkxJedi &>( actor ).HeldMoves( ).Reset( );
+		return;
+	}
+	if ( !actor.IsType( idPlayer::Type ) ) {
+		return;
+	}
+	idPlayer &player = static_cast<idPlayer &>( actor );
+	if ( player.weapon && player.weapon->IsType( jkxWeaponSaber::Type ) ) {
+		static_cast<jkxWeaponSaber *>( player.weapon )->InterruptMoveForForceThrow( );
+	}
+}
+}
+
 static void StartJK2ForceGesture( idPlayer &player, const char *clip, int weaponHold ) {
+	if ( !idStr::Cmp( clip, "BOTH_FORCEGRIP_HOLD" ) || !idStr::Cmp( clip, "BOTH_FORCEPUSH" ) ||
+		 !idStr::Cmp( clip, "BOTH_FORCEPULL" ) || !idStr::Cmp( clip, "BOTH_MINDTRICK1" ) ||
+		 !idStr::Cmp( clip, "BOTH_MINDTRICK2" ) ) {
+		jkx::InterruptForceSaberSP( player );
+	}
 	player.spawnArgs.Set( "force_pose", clip );
 	player.spawnArgs.SetInt( "force_pose_start", gameLocal.time );
-	// Releasing Grip changes the pose but does not clear the cast's weaponTime.
-	if ( idStr::Cmp( clip, "BOTH_FORCEGRIP_RELEASE" ) ) {
+	// An animation-only request (including release) preserves weaponTime.
+	if ( weaponHold > 0 ) {
 		player.spawnArgs.SetInt( "force_weapon_until", gameLocal.time + weaponHold );
 	}
 }
@@ -126,9 +158,6 @@ static void ForceThrow( idPlayer *player, bool pull ) {
 	const idVec3	   forward	   = player->viewAngles.ToForward( );
 	trace_t			   trace;
 	// Retail starts the cast even when there is no eligible receiver.
-	if ( player->weapon && player->weapon->IsType( jkxWeaponSaber::Type ) ) {
-		static_cast<jkxWeaponSaber *>( player->weapon )->InterruptMoveForForceThrow( );
-	}
 	StartJK2ForceGesture( *player, pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH", pull ? 200 : 650 );
 	const int castAnim = player->GetAnimator( )->GetAnim( pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH" );
 	player->spawnArgs.SetInt( "forcePushUntil", gameLocal.time + player->GetAnimator( )->AnimLength( castAnim ) + 500 );

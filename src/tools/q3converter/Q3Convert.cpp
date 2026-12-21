@@ -20504,6 +20504,7 @@ static void ExportJK2ForceAudio( const char *base ) {
 	};
 
 	const forceAudio_t cues[] = {
+		{ "select", "sound/interface/button1.mp3" },
 		{ "jump", "jump.mp3" },
 		{ "push", "push.mp3" },
 		{ "pull", "pull.mp3" },
@@ -20551,7 +20552,7 @@ static void ExportJK2ForceAudio( const char *base ) {
 	uint64_t	  workBudget   = bspSettings_t( ).maximumReferences;
 	bool		  complete	   = true;
 	for ( const forceAudio_t &cue : cues ) {
-		const idStr		 source = idStr( "sound/weapons/force/" ) + cue.source;
+		const idStr source = idStr( idStr::Cmpn( cue.source, "sound/", 6 ) ? "sound/weapons/force/" : "" ) + cue.source;
 		const idStr		 shader = idStr( "jkx/jk2/force/" ) + cue.power;
 		const idStr		 output = "sound/" + shader + ".wav";
 		assetReference_t reference;

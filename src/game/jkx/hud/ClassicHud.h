@@ -62,6 +62,7 @@ public:
 	static bool WeaponIconAvailable( const idPlayer &player, int slot );
 	static void DrawAmmoWarning( );
 	static const char *WeaponIconJK3( const char *weapon, bool empty = false );
+	static void CycleInvenJK3MP( idPlayer &player, const char *command );
 	static void InventoryCommand( const idCmdArgs &args );
 
 private:
