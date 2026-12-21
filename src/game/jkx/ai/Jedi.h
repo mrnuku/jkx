@@ -67,6 +67,8 @@ public:
 	bool ResistLightning( );
 	int LightningParryDelay( ) const;
 	static void ReactToProtectedThrowTargets( idActor &caster, bool pull, float range );
+	bool PlayThrowResistance( idActor &caster, bool pull, bool noPenalty );
+	static bool PlayPlayerThrowResistance( idActor &caster, idPlayer &player, bool pull, int rank );
 	bool ReceiveForceThrow( idActor &caster, bool pull, int rank );
 	bool TakeSaberJK3( idActor &receiver, int rank );
 	void ForceKnockdown( idActor &caster, bool pull, bool strong, bool breakLock = true );
@@ -179,7 +181,6 @@ private:
 	bool CanStrongJump( bool midCut, bool advance );
 	bool TryForcePower( bool &attackPressed );
 	static bool ResistPoseUsesBothChannels( idActor &actor );
-	bool PlayThrowResistance( idActor &caster, bool pull, bool noPenalty );
 	bool HoldingStrongGrip( ) const;
 	bool PlayerResistsThrow( idPlayer &player, bool pull, int rank );
 	bool ResistJediThrow( idActor &caster, bool pull, int rank );

@@ -191,7 +191,7 @@ def verify(mode, log):
             raise RuntimeError("Cinematic still owns the player during the pull fixture")
         if len(samples) != 3 or samples[0] != samples[1] or float(samples[2]) >= float(samples[1]) - 1:
             raise RuntimeError(f"Unexpected position before, after cancel or after cast {samples}")
-        if log.count("NPC_SCRIPT_PULL actor=caster rank=1") != 1 or len(re.findall(
+        if log.count("NPC_SCRIPT_THROW actor=caster pull=1 fake=0 rank=1 hit=player1") != 1 or len(re.findall(
                 r"JEDI_THROW_VELOCITY .*actor=player1 pull=1 rank=1 ", log)) != 1:
             raise RuntimeError("Expected one rank-one cast and exactly one player impulse")
         return

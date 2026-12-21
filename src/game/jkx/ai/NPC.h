@@ -67,6 +67,7 @@ public:
 	void UpdateGait( idVec3 &delta );
 	bool PickupTargetItem( idItem &item, int flags );
 	static bool CanThrowActorSP( idActor &caster, idActor &receiver, bool pull, int rank );
+	static void ResistFakePush( idActor &caster, idActor &receiver, int rank );
 	static bool CanPullWeapon( idActor &caster, idActor &receiver, int rank );
 	void ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank );
 	int GaitBlendTime( int channel, const idAnim *next, int requested );
@@ -88,7 +89,7 @@ public:
 protected:
 	bool alliedSplash = false;
 	int	 saberDamageRegion = -1;
-	void PullActorsJK3( int rank );
+	void ScriptThrowJK3( bool pull, bool fake );
 	void RestoreCharm( );
 	void Respond( idPlayer &user );
 	const idRenderModel *sightModel = NULL;

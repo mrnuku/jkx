@@ -9184,6 +9184,7 @@ static void TestScriptedIgnition( ) {
 }
 
 #include "CampaignForceRanksTest.inl"
+#include "AcademyForceThrowTest.inl"
 
 static void TestAcademyForcePull( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
@@ -10262,6 +10263,7 @@ int main( int argc, char **argv ) {
 	TestAcademyDisplayHilt( );
 	TestCampaignForceRanks( );
 	TestAcademyForcePull( );
+	TestAcademyForceThrow( );
 	TestScriptedIgnition( );
 	TestImmediateModelTask( );
 	TestModelPlayback( );

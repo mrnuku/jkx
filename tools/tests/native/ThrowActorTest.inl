@@ -1,5 +1,11 @@
 #include "src/game/jkx/sp/force/ThrowActor.h"
 
+static_assert( jkx::ThrowAimConeSP( false, 1 ) == 1.0f && jkx::ThrowAimConeSP( true, 1 ) == 1.0f );
+static_assert( jkx::ThrowAimConeSP( false, 2 ) == 0.8f && jkx::ThrowAimConeSP( true, 2 ) == 1.0f );
+static_assert( jkx::ThrowAimConeSP( false, 3 ) == 0.6f && jkx::ThrowAimConeSP( true, 3 ) == 0.8f );
+static_assert( jkx::ThrowDebounceSP( true, 650 ) == 200 );
+static_assert( jkx::ThrowDebounceSP( false, 650 ) == 1150 && jkx::ThrowDebounceSP( false, 0 ) == 500 );
+
 // Mark I only yields to a master push. Both campaigns reject the heavier
 // machines, Academy additionally protects its large creatures.
 static_assert( !jkx::ThrowClassAllowedSP( false, true, 3, true, false, false ) );
