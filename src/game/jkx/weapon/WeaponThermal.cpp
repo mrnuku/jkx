@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "../../Projectile.h"
 #include "WeaponThermal.h"
+#include "TriggerPolicy.h"
 #include "../mp/Charge.h"
 #include "Weapon.h"
 
@@ -25,17 +26,23 @@ jkxWeapon::fireProfile_t jkxWeaponThermal::FireProfile( bool altFire ) const {
 }
 
 void jkxWeaponThermal::ProcessTrigger( bool altFire ) {
+	const bool expired				 = weaponChargeTime >= 0 && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP &&
+									   jkx::thermalRule_t::Release( gameLocal.time - weaponChargeTime );
+	const jkx::chargeButton_t button = jkx::ThermalButton( wsfl.attack, altFire, expired, chargeAlternate );
+	const bool				  alternate = button == jkx::chargeButton_t::ALT_FIRE;
 	if ( weaponChargeTime >= 0 ) {
-		const bool held = chargeAlternate ? altFire : wsfl.attack;
-		if ( !held || ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP &&
-						jkx::thermalRule_t::Release( gameLocal.time - weaponChargeTime ) ) ) {
+		if ( button == jkx::chargeButton_t::NONE ) {
 			FireThermalDetonator( );
+			return;
 		}
-		return;
+		if ( alternate == chargeAlternate ) {
+			return;
+		}
+		CancelTrigger( );
 	}
-	if ( ( altFire || wsfl.attack ) && gameLocal.time >= nextAttackTime && AmmoAvailable( ) >= 1 ) {
+	if ( button != jkx::chargeButton_t::NONE && gameLocal.time >= nextAttackTime && AmmoAvailable( ) >= 1 ) {
 		weaponChargeTime = gameLocal.time;
-		chargeAlternate = altFire;
+		chargeAlternate	 = alternate;
 		StartSound( "snd_charge", SND_CHANNEL_WEAPON, 0, false, NULL );
 	}
 }

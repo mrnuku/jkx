@@ -62,6 +62,8 @@
 #include "jkx/jk3mp/LocationDamage.h"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/WeaponFire.h"
+#include "jkx/sp/weapon/Trigger.h"
+#include "jkx/sp/script/ScriptAnimation.h"
 #include "jkx/sp/WeaponSelection.h"
 #include "jkx/sp/WeaponData.h"
 #include "jkx/sp/hud/AmmoWarning.h"
@@ -6545,6 +6547,35 @@ void idPlayer::StopFiring( void ) {
 	}
 }
 
+// Both campaign PM_Weapon paths leave a held charge intact while a fall
+// or roll owns the legs. A release must wait for the next eligible command.
+bool jkx::WeaponBlockedSP( idPlayer &player ) {
+	if ( gameLocal.isMultiplayer || player.health <= 0 || !IsJK2ForceWorld( ) ||
+		 player.GetGameTitle( ) == TITLE_UNSET ) {
+		return false;
+	}
+	const idDict &args	  = player.spawnArgs;
+	const int	  now	  = gameLocal.time;
+	const bool	  academy = player.GetGameTitle( ) == GAME_JK3;
+	if ( DrainBlocksTriggerSP( academy, now, args.GetInt( "force_drain_grabbed" ), args.GetInt( "force_drain_until" ),
+							   args.GetInt( "force_drain_target" ) != 0 ) ||
+		 now < args.GetInt( "force_weapon_until" ) || PlayerPosture( player ) != playerPosture_t::Free ) {
+		return true;
+	}
+	// A scripted legs hold can outlive the authored clip. A torso-only
+	// hold must not freeze the weapon, nor should an unrelated BOTH pose.
+	const idAnimBlend &legs		= *player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+	const char		  *clip		= legs.AnimFullName( );
+	const bool		   scripted = !idStr::Icmp( args.GetString( "anim_hold_legs_clip" ), clip ) &&
+								  AnimationHoldActive( now, ReadAnimationHold( args ).lower );
+	if ( scripted && ( !idStr::Icmpn( clip, "BOTH_FORCE_GETUP_", 17 ) || !idStr::Icmpn( clip, "BOTH_GETUP", 10 ) ) ) {
+		return true;
+	}
+	return ( scripted || legs.GetEndTime( ) > now ) &&
+		   ( !idStr::Icmp( clip, "BOTH_ROLL_F" ) || !idStr::Icmp( clip, "BOTH_ROLL_B" ) ||
+			 !idStr::Icmp( clip, "BOTH_ROLL_L" ) || !idStr::Icmp( clip, "BOTH_ROLL_R" ) );
+}
+
 /*
 ===============
 idPlayer::FireWeapon
@@ -6553,8 +6584,8 @@ idPlayer::FireWeapon
 void idPlayer::FireWeapon( void ) {
 	idMat3 axis;
 	idVec3 muzzle;
-	if ( IsJK2ForceWorld( ) && ( gameLocal.time < spawnArgs.GetInt( "roll_until" ) ||
-								 gameLocal.time < spawnArgs.GetInt( "leanDodgeUntil" ) ) ) {
+	if ( IsJK2ForceWorld( ) &&
+		 ( jkx::WeaponBlockedSP( *this ) || gameLocal.time < spawnArgs.GetInt( "leanDodgeUntil" ) ) ) {
 		return;
 	}
 
@@ -9377,6 +9408,16 @@ void idPlayer::Weapon_Combat( void ) {
 	} 
 
 	weaponCatchup = false;
+
+	// Academy checks held punches after the firing deadline. The processed
+	// buttons, including this one-command release, become the next held flags.
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && currentWeapon == idealWeapon && weapon &&
+		 weapon->IsReady( ) && gameLocal.time >= weapon->GetNextAttackTime( ) &&
+		 jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_MELEE && !jkx::WeaponBlockedSP( *this ) &&
+		 jkx::SuppressPunchJK3( usercmd.buttons & BUTTON_ATTACK, usercmd.buttons & BUTTON_ZOOM,
+								oldButtons & BUTTON_ATTACK, oldButtons & BUTTON_ZOOM ) ) {
+		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+	}
 
 	// check for attack
 	pfl.weaponFired = false;
@@ -15964,14 +16005,19 @@ void idPlayer::ApplyTestInput( void ) {
 	usercmd.angles[ PITCH ] += ANGLE2SHORT( openq4TestInput.pitchOffset );
 }
 
-bool idPlayer::GetHeldWeaponInput( bool &alternate ) {
+bool idPlayer::GetHeldWeaponInput( bool &alternate, bool *paused ) {
 	alternate = ( usercmd.buttons & BUTTON_ZOOM ) != 0;
-	return ( IsJK2ForceWorld( ) || IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) &&
-		   gameLocal.time >= spawnArgs.GetInt( "roll_until" ) && health > 0 && !gameLocal.inCinematic &&
-		   ( gameLocal.isMultiplayer || gameLocal.time >= spawnArgs.GetInt( "leanDodgeUntil" ) ) && !hiddenWeapon &&
-		   !influenceActive && !weaponGone && !GuiActive( ) && CanFire( ) &&
-		   !spawnArgs.GetBool( "script_player_locked" ) && GetPrivateCameraView( ) == NULL &&
-		   GetBindMaster( ) == NULL && currentWeapon == idealWeapon;
+	const bool valid = ( IsJK2ForceWorld( ) || IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) && health > 0 &&
+					   !gameLocal.inCinematic && !hiddenWeapon && !influenceActive && !weaponGone && !GuiActive( ) &&
+					   CanFire( ) && !spawnArgs.GetBool( "script_player_locked" ) && GetPrivateCameraView( ) == NULL &&
+					   GetBindMaster( ) == NULL && currentWeapon == idealWeapon &&
+					   gameLocal.time >= spawnArgs.GetInt( gameLocal.isMultiplayer ? "roll_until" : "leanDodgeUntil" );
+	// A genuine interruption (even during a roll) still cancels a held shot.
+	const bool wait = valid && jkx::WeaponBlockedSP( *this );
+	if ( paused ) {
+		*paused = wait;
+	}
+	return valid && !wait;
 }
 
 bool idPlayer::CanZoom( void  )

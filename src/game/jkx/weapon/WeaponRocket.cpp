@@ -48,8 +48,20 @@ void jkxWeaponRocket::ClearLock( ) {
 
 void jkxWeaponRocket::UpdateLock( ) {
 	bool altFire = false;
-	if ( owner == NULL || wfl.disabled || IsHidden( ) || !IsReady( ) || !owner->GetHeldWeaponInput( altFire ) ) {
-		ClearLock( );
+	bool paused	 = false;
+	if ( owner == NULL || wfl.disabled || IsHidden( ) || !IsReady( ) ||
+		 !owner->GetHeldWeaponInput( altFire, &paused ) ) {
+		if ( !paused ) {
+			ClearLock( );
+		}
+		return;
+	}
+	if ( !altFire ) {
+		// CG_ScanForRocketLock only runs during alternate fire. Preserve
+		// the acquired target until the release shot has been launched.
+		if ( weaponChargeTime < 0 ) {
+			ClearLock( );
+		}
 		return;
 	}
 	const idVec3 start = owner->GetEyePosition( );
@@ -120,15 +132,13 @@ void jkxWeaponRocket::UpdateRocketLockMP( ) {
 }
 
 void jkxWeaponRocket::CancelTrigger( ) {
-	if ( weaponChargeTime >= 0 ) {
-		weaponChargeTime = -1;
-		ClearLock( );
-	}
+	weaponChargeTime = -1;
+	ClearLock( );
 }
 
 void jkxWeaponRocket::ProcessTrigger( bool altFire ) {
-	if ( !gameLocal.isMultiplayer || ( !altFire && weaponChargeTime < 0 ) ) {
-		jkxWeapon::ProcessTrigger( altFire );
+	if ( !altFire && weaponChargeTime < 0 ) {
+		jkxWeapon::ProcessTrigger( false );
 		return;
 	}
 	const fireProfile_t profile = FireProfile( true );
@@ -140,7 +150,9 @@ void jkxWeaponRocket::ProcessTrigger( bool altFire ) {
 		if ( weaponChargeTime < 0 ) {
 			weaponChargeTime = gameLocal.time;
 		}
-		UpdateRocketLockMP( );
+		if ( gameLocal.isMultiplayer ) {
+			UpdateRocketLockMP( );
+		}
 		return;
 	}
 	// Keep the acquired target alive through the synchronous server launch.

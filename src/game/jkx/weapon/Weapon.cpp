@@ -17,6 +17,10 @@ void jkxWeapon::Spawn( ) {
 	SetState( "Raise", 0 );
 }
 
+void jkxWeapon::CleanupWeapon( ) {
+	CancelTrigger( );
+}
+
 void jkxWeapon::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( nextAttackTime );
 	savefile->WriteBool( shotAnimating );
@@ -145,8 +149,13 @@ stateResult_t jkxWeapon::State_Idle( const stateParms_t &parms ) {
 		pendingShot = false;
 		return SRESULT_WAIT;
 	}
-	if ( !owner->GetHeldWeaponInput( altFire ) ) {
-		CancelTrigger( );
+	// PM_Weapon returns before polling the charge buttons during a roll,
+	// knockdown or close drain. The previous charge remains armed.
+	bool paused = false;
+	if ( !owner->GetHeldWeaponInput( altFire, &paused ) ) {
+		if ( !paused ) {
+			CancelTrigger( );
+		}
 		return SRESULT_WAIT;
 	}
 	// PM_Weapon checks both costs even with the triggers released.
