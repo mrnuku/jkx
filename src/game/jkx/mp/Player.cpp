@@ -2628,9 +2628,17 @@ bool jkxMultiplayerPlayer::UseButtonReadyJK3MP( ) {
 	const bool	holding = buttonHold.Active( predicted.life, gameLocal.time ) ||
 						  repairHold.Active( predicted.life, gameLocal.time ) ||
 						  !idStr::Icmp( pose, "BOTH_BUTTON_HOLD" ) || !idStr::Icmp( pose, "BOTH_CONSOLE1" );
+	// IsReady also tests first-person model visibility. Server use follows
+	// gameplay deadlines even when the owner has no visible view model.
+	const bool changing = weapon && ( GetCurrentWeapon( ) != GetIdealWeapon( ) || weapon->IsLowering( ) );
+	const bool ready	= jkx::UseWeaponReadyJK3MP( holding, SaberBusy( ), changing, weapon && weapon->IsReloading( ) );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_USE_GATE slot=%d time=%d ready=%d holding=%d weaponReady=%d handUntil=%d\n",
+						  entityNumber, gameLocal.time, int( ready ), int( holding ),
+						  int( !weapon || weapon->IsReady( ) ), predicted.handUntil );
+	}
 	return health > 0 && !spectating && !jkx::KnockedDown( predicted.hand ) && predicted.handUntil <= gameLocal.time &&
-		   !predicted.gripUntil && !predicted.lightningUntil &&
-		   ( holding || ( !SaberBusy( ) && ( !weapon || weapon->IsReady( ) ) ) );
+		   !predicted.gripUntil && !predicted.lightningUntil && ready;
 }
 
 void jkxMultiplayerPlayer::SendButtonHoldJK3MP( bool repair ) {
