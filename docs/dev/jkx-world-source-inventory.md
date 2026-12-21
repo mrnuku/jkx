@@ -4522,3 +4522,9 @@ UseTargetGive calls PickupTargetItem after the existing actor filters. A full po
 AttackRanged charges the active campaign pool once before the accepted salvo. Outcast replenishes below ten. Academy tests the primary then alternate cost. Native firing requests are the refill boundary. Cinematic direct fire bypasses PM_Weapon. Mounted and player-controlled requests receive no autonomous refill. The MP command and inventory path is unchanged.
 
 Release and openq4-jk2-combat-policy-test passed with duplicate, cap, drop, explosive, charging, refill-order and command ownership assertions. W9 must check armed and unarmed grants, duplicate retry after spending, scripted shots, save continuity and attachment retention in both campaigns.
+
+### W8 Unavailable speaker voices
+
+Academy MP d71d53e codemp/game/g_target.c SP_target_speaker and Use_Target_Speaker force flag 8 for a custom alias and activate BSET_USE before the client resolves EV_GENERAL_SOUND. OpenJK retains that ordering. An unknown voice could previously remove the entire receiver at conversion. ExportSpeakerNoise now retains the diagnostic and a silent cue. WriteSpeaker emits the original target name and converted callback. Event_Activate runs it before Noise attempts playback. Ordinary samples and Outcast aliases retain their existing handling.
+
+Q3VolumeTest TestSilentSpeaker checks a synthetic unrecognized alias after a valid voice, flags 4 to 12, receiver identity, callback and absence of substitute audio. The Release client and dedicated builds and native RBSP fixture passed. The fixture checks serialization. Live use remains pending. The remaining Academy MP dependency belongs to replicated NPC client info and the roster converter. Provide the NPC basic, combat, extra and Jedi banks, then activate the same alias with two distinct NPC models and verify remote listeners resolve the activator and receive one use callback.
