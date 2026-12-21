@@ -1205,3 +1205,11 @@ Source review at `19ab639eb` traced the following paths through their active cal
 These findings cover call-tree and behavior impact only. The previous qualification evidence remains scoped to its recorded build.
 
 The correct static StartTimedPowerJK3 signature takes campaignPower_t. Git blame traces that type to 8ae417da5. The previous index inferred int while parsing the inline fragment. CheckAcidRain passes Protect directly after the pain and exposure gates. Ordinary activation checks power eligibility first. Both reach the same duration, energy debit, campaign recording and sound path.
+
+### F9 arena dependency audit
+
+Private challenges need a reciprocal opponent and match lifetime in both arenas. Tournament participation alone cannot answer whether a third party may attack either duelist. Verify challenge acceptance, lock Push, Outcast-only throw, death, disconnect and return to normal targeting together with disruptor and inventory checks.
+
+Academy MP still needs Jedi versus Mercenary admission and role reassignment, per-hilt restriction masks for custom sabers, Siege objective possession, allied NPC responses and mounted ejection. The forceRestrict token appeared only in format documentation in the surveyed retail saber files. Check each active hilt and the holstered case with a controlled restricted definition. Preserve the existing team-alignment path independently.
+
+For cast-glow, the installed Academy assets include models/weaphits/testboom.md3 and effects/refraction. Pull direction already reaches the client. The missing owners are native half-shield conversion and a projected, screen-clamped distortion capture. Raven d71d53e8 cg_players.c follows the hand for less than 200 ms, then fixes the origin until 500 ms. Verify opposite Push and Pull scales across the 128, 256 and 512 distance boundaries, including the screen edge. Retain the puff path for body calls, Grip and disabled distortion.
