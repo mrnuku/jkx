@@ -32,6 +32,8 @@
 #include "Deployment.h"
 #include "DeadSaber.h"
 #include "DeadSaberPolicy.h"
+#include "Throw.h"
+#include "../entity/BinaryMover.h"
 #include "MissileImpact.h"
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
@@ -5102,32 +5104,86 @@ void jkxMultiplayerPlayer::StartThrowGesture( bool pull, bool counter ) {
 	predicted.throwReady  = predicted.handUntil + ( !counter && !pull && GetGameTitle( ) == jkx::GAME_JK3 ? 100 : 200 );
 }
 
+static idVec3 ReflectDirectionMP( const idVec3 &point, const idVec3 &incoming, const idVec3 &forward,
+								  const idVec3 &caster, idEntity *shooter, bool own ) {
+	idVec3 dir;
+	if ( shooter && !own ) {
+		const idVec3 source = shooter->IsType( idActor::Type )
+								  ? jkx::OutcastActorOrigin( *static_cast<idActor *>( shooter ) )
+								  : shooter->GetPhysics( )->GetOrigin( );
+		dir					= source - point;
+	} else {
+		dir = incoming * ( forward * ( own ? point - caster : caster - point ) );
+	}
+	dir.Normalize( );
+	for ( int i = 0; i < 3; ++i ) {
+		dir[ i ] += gameLocal.random.CRandomFloat( ) * 0.2f;
+	}
+	dir.Normalize( );
+	return dir;
+}
+
+void jkx::deadSaberMotion_t::Push( const idVec3 &caster, const idVec3 &forward ) {
+	if ( !stationary ) {
+		// WP_SABER keeps its owner and angular trajectory.
+		delta		   = ReflectDirectionMP( origin, delta, forward, caster, NULL, false ) * delta.Length( );
+		base		   = origin;
+		trajectoryTime = gameLocal.time;
+	}
+}
+
+static bool ThrowVisibleMP( idPlayer &actor, idEntity &other, const idVec3 &origin, const idVec3 &eye,
+							const idVec3 &forward, bool academy, pvsHandle_t pvs, bool brush ) {
+	const idBounds &bounds = other.GetPhysics( )->GetAbsBounds( );
+	const idVec3	center = bounds.GetCenter( );
+	idVec3			dir	   = center - origin;
+	dir.Normalize( );
+	const float distance = bounds.ShortestDistance( origin );
+	const float dot		 = dir * forward;
+	if ( !jkx::ThrowReachMP( distance, dot, true, academy, false ) ||
+		 ( !brush && !gameLocal.pvs.InCurrentPVS( pvs, center ) ) ) {
+		return false;
+	}
+	trace_t trace;
+	gameLocal.TracePoint( &actor, trace, origin, center, MASK_SHOT_BOUNDINGBOX, &actor );
+	const bool waistClear = trace.fraction == 1 || trace.c.entityNum == other.entityNumber;
+	if ( !waistClear && academy ) {
+		gameLocal.TracePoint( &actor, trace, eye, center, MASK_SHOT_BOUNDINGBOX, &actor );
+	}
+	return jkx::ThrowReachMP( distance, dot, waistClear, academy,
+							  trace.fraction == 1 || trace.c.entityNum == other.entityNumber );
+}
+
 void jkxMultiplayerPlayer::ForceThrow( int rank, bool pull ) {
 	predicted.forcePower -= 20;
 	StartThrowGesture( pull, false );
 	if ( gameLocal.isClient ) {
 		return;
 	}
-	BreakSpawnProtection( );
-	const idPlayer	 *aimed	 = rank == 1 ? AimedPlayer( 512 ) : NULL;
-	const bool		  check	 = jkx::CheckThrowTargetMP( GetGameTitle( ) == jkx::GAME_JK3, rank );
+	const bool		  academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool		  check	  = jkx::CheckThrowTargetMP( academy, rank );
 	const int		  power	 = pull ? jkx::forceLoadout_t::Pull : jkx::forceLoadout_t::Push;
 	const idVec3	  origin = GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetGravityNormal( ) * 24;
+	const idVec3	  eye	  = CommandEyePosition( );
+	const idVec3	  forward = viewAngles.ToForward( );
+	idEntity		 *aimed	  = NULL;
+	if ( rank == 1 ) {
+		trace_t trace;
+		gameLocal.TracePoint( this, trace, eye, eye + forward * 512, MASK_PLAYERSOLID, this );
+		aimed = gameLocal.GetTraceEntity( trace );
+		if ( trace.fraction == 1 || !aimed ||
+			 ( check && aimed->IsType( jkxMultiplayerPlayer::Type ) &&
+			   !ForcePowerUsableOn( *static_cast<jkxMultiplayerPlayer *>( aimed ), power ) ) ) {
+			return;
+		}
+	}
 	const pvsHandle_t pvs	 = gameLocal.pvs.SetupCurrentPVS( origin );
 	for ( int i = 0; i < gameLocal.numClients; ++i ) {
 		idPlayer *other = gameLocal.GetClientByNum( i );
 		if ( !other || other == this || !other->IsType( jkxMultiplayerPlayer::Type ) || other->spectating ||
 			 other->health <= 0 || other->GetInstance( ) != GetInstance( ) || OnSameTeam( *this, *other ) ||
 			 ( rank == 1 && other != aimed ) ||
-			 ( check && !ForcePowerUsableOn( *static_cast<jkxMultiplayerPlayer *>( other ), power ) ) ) {
-			continue;
-		}
-		const idBounds &bounds = other->GetPhysics( )->GetAbsBounds( );
-		const idVec3	center = bounds.GetCenter( );
-		idVec3			dir	   = center - origin;
-		dir.Normalize( );
-		if ( bounds.ShortestDistance( origin ) >= 1024 || dir * viewAngles.ToForward( ) < 0.6f ||
-			 !gameLocal.pvs.InCurrentPVS( pvs, center ) ) {
+			 ( rank > 1 && check && !ForcePowerUsableOn( *static_cast<jkxMultiplayerPlayer *>( other ), power ) ) ) {
 			continue;
 		}
 		if ( rank > 1 ) {
@@ -5139,14 +5195,63 @@ void jkxMultiplayerPlayer::ForceThrow( int rank, bool pull ) {
 				continue;
 			}
 		}
-		trace_t trace;
-		gameLocal.TracePoint( this, trace, origin, center, MASK_SHOT_BOUNDINGBOX, this );
-		if ( trace.fraction == 1 || trace.c.entityNum == i ) {
+		if ( ThrowVisibleMP( *this, *other, origin, eye, forward, academy, pvs, false ) ) {
 			ApplyThrow( *static_cast<jkxMultiplayerPlayer *>( other ), rank, pull );
 		}
 	}
+	// Native point projectiles need not carry solid contents. Collect brush
+	// uses first so callbacks cannot invalidate the active entity walk.
+	idList<idEntityPtr<idEntity>> brushes;
+	for ( idEntity *other = gameLocal.spawnedEntities.Next( ); other; other = other->spawnNode.Next( ) ) {
+		if ( ( aimed && aimed != other ) || other->GetInstance( ) != GetInstance( ) || other->IsHidden( ) ) {
+			continue;
+		}
+		if ( other->IsType( idProjectile::Type ) ) {
+			idProjectile &missile = *static_cast<idProjectile *>( other );
+			if ( jkx::PushMissileMP( pull, missile.IsMovingMissile( ), other->IsType( jkxDeployedCharge::Type ) ) &&
+				 ThrowVisibleMP( *this, missile, origin, eye, forward, academy, pvs, false ) ) {
+				idEntity	*shooter  = missile.GetOwner( );
+				const idVec3 velocity = missile.GetPhysics( )->GetLinearVelocity( );
+				const idVec3 dir = ReflectDirectionMP( missile.GetPhysics( )->GetOrigin( ), velocity, forward, origin,
+													   shooter, shooter == this );
+				missile.RedirectForceMissile( *this, dir,
+											  jkx::ReflectedSpeedMP( velocity.Length( ), shooter == this ) );
+			}
+		} else if ( !pull && other->IsType( jkxDeadSaber::Type ) ) {
+			if ( ThrowVisibleMP( *this, *other, origin, eye, forward, academy, pvs, false ) ) {
+				static_cast<jkxDeadSaber *>( other )->Push( origin, forward );
+			}
+		} else if ( academy ) {
+			const bool button = other->IsType( jkxBinaryMover::Type ) && !other->IsUseInactive( ) &&
+								!idStr::Icmp( other->spawnArgs.GetString( "source_classname" ), "func_button" ) &&
+								jkx::PushButtonJK3MP( pull, other->spawnArgs.GetInt( "source_spawnflags" ) );
+			if ( ( button || jkx::ForceStatic( *other, pull ) ) &&
+				 ThrowVisibleMP( *this, *other, origin, eye, forward, academy, pvs, true ) ) {
+				brushes.Alloc( ) = other;
+			}
+		}
+	}
 	gameLocal.pvs.FreeCurrentPVS( pvs );
-	jkx::ForceDoor( *this, origin, CommandEyePosition( ), viewAngles.ToForward( ), 1024.0f, 0.6f, pull, rank );
+	jkx::ForceDoor( *this, origin, eye, forward, 1024.0f, 0.6f, pull, rank );
+	for ( int i = 0; i < brushes.Num( ); ++i ) {
+		idEntity *other = brushes[ i ].GetEntity( );
+		if ( !other || other->IsUseInactive( ) ) {
+			continue;
+		}
+		if ( other->IsType( jkxBinaryMover::Type ) ) {
+			jkxBinaryMover &button = *static_cast<jkxBinaryMover *>( other );
+			if ( button.GetMoverState( ) == MOVER_POS1 ) {
+				button.Use_BinaryMover( this );
+			}
+		} else {
+			other->ProcessEvent( &EV_Activate, this );
+		}
+	}
+	BreakSpawnProtection( );
+	// A surviving grip will refresh this marker on its next update.
+	if ( predicted.grippedUntil > gameLocal.time ) {
+		predicted.grippedUntil = 0;
+	}
 }
 
 static bool BoundArenaWeapon( const idDict &args, int slot, bool academy ) {
@@ -5601,7 +5706,8 @@ void jkxMultiplayerPlayer::ApplyThrow( jkxMultiplayerPlayer &target, int rank, b
 		target.predicted.hand			= jkx::handExtend_t::QuickKnockdown;
 		target.predicted.handUntil		= gameLocal.time + ( academy ? 700 : 1100 );
 	}
-	if ( target.predicted.gripUntil && target.predicted.gripTarget == gameLocal.GetSpawnId( this ) &&
+	if ( predicted.grippedUntil > gameLocal.time && target.predicted.gripUntil &&
+		 target.predicted.gripTarget == gameLocal.GetSpawnId( this ) &&
 		 rank >= target.ForceRank( "force_grip_level" ) ) {
 		target.StopGrip( 1000 );
 		predicted.grippedUntil = 0;

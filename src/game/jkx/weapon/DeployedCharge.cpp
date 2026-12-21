@@ -20,6 +20,7 @@
 #include "../ai/AlertEvents.h"
 #include "../ai/NPC.h"
 #include "../sp/weapon/StickyImpact.h"
+#include "../sp/force/ThrowObject.h"
 #include "../entity/IonCannon.h"
 #include "../entity/ObjectDeath.h"
 
@@ -93,7 +94,8 @@ void jkxDeployedCharge::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 }
 
 bool jkxDeployedCharge::ActiveDeployment( ) const {
-	return !IsHidden( ) && ( state == LAUNCHED || state == STUCK );
+	return !IsHidden( ) && ( state == LAUNCHED || state == STUCK ) &&
+		   ( gameLocal.isMultiplayer || !spawnArgs.GetBool( "force_bounce" ) );
 }
 
 void jkxDeployedCharge::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 &pushVelocity, float timeSinceFire,
@@ -240,7 +242,10 @@ void jkxDeployedCharge::RunProjectilePhysics( ) {
 			physicsObj.PutToRest( );
 			// Only the unmounted detpack has a free-entity think. A trip mine
 			// without a mount has no think yet and must not arm here.
-			if ( spawnArgs.GetInt( "deploy" ) == 2 && !spawnArgs.GetBool( "remoteTriggered" ) ) {
+			if ( spawnArgs.GetBool( "force_bounce" ) ) {
+				CancelEvents( &EV_Explode );
+				PostEventMS( &EV_Explode, 500 );
+			} else if ( spawnArgs.GetInt( "deploy" ) == 2 && !spawnArgs.GetBool( "remoteTriggered" ) ) {
 				PostEventMS( &EV_Remove, 100 );
 			}
 		}
@@ -311,6 +316,18 @@ void jkxDeployedCharge::Killed( idEntity *inflictor, idEntity *attacker, int dam
 	}
 }
 
+// Both campaign ForceThrow paths convert an airborne sticky into a
+// half-bounce missile. Further pushes never divide the blast a second time.
+void jkxDeployedCharge::ForcePushSP( ) {
+	if ( gameLocal.isMultiplayer || !IsMovingMissile( ) || spawnArgs.GetBool( "force_bounce" ) ) {
+		return;
+	}
+	spawnArgs.SetBool( "force_bounce", true );
+	CancelEvents( &EV_Remove );
+	CancelEvents( &EV_Explode );
+	PostEventMS( &EV_Explode, jkx::ThrownChargeFuseSP( gameLocal.random.RandomInt( 2501 ) ) );
+}
+
 bool jkxDeployedCharge::ApplyDeploymentSplash( ) {
 	const int				 role	 = spawnArgs.GetInt( "deploy" );
 	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
@@ -328,8 +345,9 @@ bool jkxDeployedCharge::ApplyDeploymentSplash( ) {
 		data && data->FindKey( "source_splashdamage" ) ? data->GetInt( "source_splashdamage" ) : ( mine ? 90 : 200 );
 	const int radius =
 		data && data->FindKey( "source_splashradius" ) ? data->GetInt( "source_splashradius" ) : ( mine ? 256 : 200 );
-	const jkx::deployedBlast_t blast =
-		jkx::DeployedBlast( variant, role, spawnArgs.GetBool( "shot_by_zero" ), damage, radius );
+	const bool reduced =
+		spawnArgs.GetBool( "shot_by_zero" ) || ( !gameLocal.isMultiplayer && spawnArgs.GetBool( "force_bounce" ) );
+	const jkx::deployedBlast_t blast = jkx::DeployedBlast( variant, role, reduced, damage, radius );
 	spawnArgs.SetInt( "splashDamage", blast.damage );
 	spawnArgs.SetInt( "splashRadius", blast.radius );
 	gameLocal.ExplosionDamage( *this, placer ? placer : this, blast.ignorePlacer ? placer : NULL,
@@ -614,6 +632,21 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 			}
 			return true;
 		}
+	}
+	if ( !gameLocal.isMultiplayer && state == LAUNCHED && spawnArgs.GetBool( "force_bounce" ) ) {
+		if ( hit && hit->fl.takedamage ) {
+			Explode( &collision, true );
+			return true;
+		}
+		const int elapsed = predictTime + int( ( gameLocal.time - gameLocal.GetPreviousTime( ) ) * collision.fraction );
+		const idVec3  incoming = velocity + physicsObj.GetGravity( ) * MS2SEC( elapsed );
+		const idVec3 &normal   = collision.c.normal;
+		stickyVelocity		   = incoming * 0.5f - normal * ( incoming * normal );
+		stickyContact =
+			jkx::ThrownChargeStopsSP( normal.z, stickyVelocity.z ) ? stickyContact_t::STOP : stickyContact_t::REBOUND;
+		physicsObj.SetBouncyness( 0.0f, false );
+		hitTeleporter = false;
+		return false;
 	}
 	const bool reboundSP =
 		hit && !gameLocal.isMultiplayer &&

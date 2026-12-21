@@ -1800,10 +1800,18 @@ static void ApplyReflectionSpread( idActor &wielder, jkx::saberMoveName_t curren
 idVec3 jkxSaberMoveController::ReflectedBoltDirection( idActor &wielder, idEntity *enemy, idEntity *shooter,
 													   const idVec3 &origin, const idVec3 &incoming,
 													   const idVec3 &forward, int rank, bool trace ) const {
+	return ReflectedMissileDirection( wielder, enemy, shooter, origin, incoming, forward, rank, current, true, false,
+									  trace );
+}
+
+idVec3 jkxSaberMoveController::ReflectedMissileDirection( idActor &wielder, idEntity *enemy, idEntity *shooter,
+														  const idVec3 &origin, const idVec3 &incoming,
+														  const idVec3 &forward, int rank, jkx::saberMoveName_t move,
+														  bool saber, bool inFlight, bool trace ) {
 	int ( *draw )( int ) = []( int bound ) {
 		return jk2::RandomInteger( gameLocal.random, bound );
 	};
-	const bool seek		 = jk2::AimReflectedBolt( draw, rank );
+	const bool seek		 = !inFlight && jk2::AimReflectedBolt( draw, rank );
 	const bool search	 = seek && ( !enemy || draw( 4 ) == 0 );
 	idEntity  *target	 = search ? FindEnemyInCone( wielder, forward, enemy, trace ) : ( seek ? enemy : NULL );
 	const bool aimed	 = target != NULL;
@@ -1821,7 +1829,8 @@ idVec3 jkxSaberMoveController::ReflectedBoltDirection( idActor &wielder, idEntit
 													   : shooter->GetPhysics( )->GetOrigin( ) ) -
 					origin;
 	}
-	ApplyReflectionSpread( wielder, current, direction, aimed ? 0.0f : ( rank <= 1 ? 0.4f : 0.2f ), aimed );
+	const float scatter = !saber ? 0.2f : inFlight ? 0.8f : rank <= 1 ? 0.4f : 0.2f;
+	ApplyReflectionSpread( wielder, move, direction, aimed ? 0.0f : scatter, aimed );
 	if ( direction.Normalize( ) == 0.0f ) {
 		direction = -incoming;
 	}

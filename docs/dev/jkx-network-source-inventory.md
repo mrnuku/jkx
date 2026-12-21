@@ -658,3 +658,7 @@ This supersedes the five-byte fresh-join fallback. JK2MP now requires the full 1
 ### A4 direct-fire integration
 
 Remote Bryar charge presentation reads the existing charge timestamp without advancing the observer firing thread. The numbered projectile carries the released charge. Check a cancelled hold, a weapon switch and a new life. No new snapshot fields. See [A4 weapon evidence](jkx-weapon-source-inventory.md#a4-direct-fire-and-penetration). Live verification remains scheduled for A9.
+
+### F3 reflected missile speed
+
+[Force throws](jkx-force-source-inventory.md#f3-object-and-arena-throws) keep the existing projectile snapshot layout. A new reliable world event carries the spawn ID, launch time and speed of a boosted shot. Clients retain the correction across PVS entry, reject future legs and ignore reused slots. Initial state and instance transfers replay active corrections. Verify both event orderings and reconnect in F9 with matching client and server builds.

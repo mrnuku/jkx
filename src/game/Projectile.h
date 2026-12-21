@@ -44,12 +44,15 @@ public :
 	}
 
 	void RedirectSaberBolt( idActor &wielder, const idVec3 &origin, const idVec3 &direction, float speed );
+	void RedirectForceMissile( idActor &wielder, const idVec3 &direction, float speed );
+	void RestoreForceMissileMP( );
 
 	bool SkippedGuard( const idEntity *actor ) const {
 		return skippedGuard != NULL && actor == skippedGuard;
 	}
 
 private:
+	void RedirectMissile( idActor &wielder, const idVec3 &origin, const idVec3 &direction, float speed, bool saber );
 	friend class rvPhysics_Particle;
 	// Only valid across one campaign missile retrace and its collision callback.
 	const idEntity *skippedGuard = NULL;

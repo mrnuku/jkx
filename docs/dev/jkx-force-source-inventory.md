@@ -1036,3 +1036,20 @@ F2 Release compiled. The BSP, saber sweep, combat policy and Raven text executab
 Raven 85f5846 and d71d53e, game/wp_saber.cpp (ForceThrow, WP_ForceKnockdown, G_Throw) and game/g_active.cpp (DoImpact), checked against OpenJK. Both campaigns filter the receiver before the counter and disarm attempt. Native actor physics receives the resulting impulse once. Academy limits airborne lift, protects key carriers and checks the lock opponent before interrupting a duel. Boba uses the same receiver path.
 
 Boss Kyle bypasses normal resistance when his disarm is ready. A successful rank-three pull sends the hilt toward Kyle, extends the victim pose by 500 ms, reserves Kyle for two seconds and resets the 60–180 second cooldown. Failure to launch falls through to the shove. See ThrowActorTest.inl for eligibility and impulse boundaries. Mounted ejection, the scripted pull-attack producer and non-player impact handling require separate coverage. Live disarm and recovery checks remain queued for F9.
+
+### F3 object and arena throws
+
+Campaign ForceThrow in Raven 85f5846 and d71d53e and the corresponding OpenJK paths separate loose objects, rolling thermals, incoming missiles and departing missiles. Academy limits the latter to massive weapons. Its weak rocket direct-hit floor also applies after a Pull that leaves the trajectory alone. Static targets and doors keep authored use gates. Native physics owns motion. Particle pickup rotation, thermal yaw and NPC target metadata still need content checks.
+
+Arena w_force.c (85f5846 lines 2661–3148 and d71d53e lines 3223–3815) filters by rank, line of sight and immunity before applying a response. Both gather items without a final impulse branch. Push reflects moving missiles, transfers ownership and boosts an own shot to 150% speed. Academy adds the eye retry, buttons and static activation. Absorb depends on F6 and mounted ejections require MP vehicles. No credit for complete resistance coverage.
+
+ThrowObjectTest.inl and ThrowMPTest.inl cover classification, redirection, speed identity and visibility boundaries. F9 should check live transfer, damage attribution, rejected pulls, late join and instance transfer. The controller and native projectile share execution across all four variants.
+
+The F2 and F3 Release builds and the BSP, saber sweep, combat policy and Raven text fixtures passed at both batch boundaries. The combat policy target compiles the new static assertions. These checks do not exercise live physics or remote delivery.
+
+Remaining response checks by owner
+
+- Campaign script binding must deliver a forced cast and fake throw before the Jedi resistance bypass can be verified. Test the same target under a normal cast.
+- The NPC impact path needs the puller identity through collision. Check a pulled actor against its caster and an unrelated bystander.
+- Vehicle control must provide an occupied receiver. Verify ejection and retained rider identity on supported mounts. Academy MP mounts remain outside on-foot execution.
+- F6 must supply active arena Absorb. Test an incoming push at lower, equal and higher defense ranks.

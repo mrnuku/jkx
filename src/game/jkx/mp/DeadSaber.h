@@ -10,6 +10,10 @@ public:
 	static void MakeDeadSaber( idPlayer &actor, const idVec3 &position, const idVec3 &velocity,
 							   const idAngles &angles );
 	void Spawn( );
+
+	void Push( const idVec3 &caster, const idVec3 &forward ) {
+		motion.Push( caster, forward );
+	}
 	void Think( ) override;
 	void ThinkMatchPaused( int deltaMsec ) override;
 	void ClientPredictionThink( ) override;
