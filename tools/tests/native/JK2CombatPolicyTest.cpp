@@ -4753,6 +4753,11 @@ static_assert( jkx::FireRule( jkx::weapon_t::WP_BRYAR_PISTOL, true, true ).fireT
 static_assert( jkx::FireRule( jkx::weapon_t::WP_DISRUPTOR, false, true ).energyPerShot == 5 );
 static_assert( jkx::ChargeRule( jkx::weapon_t::WP_BRYAR_PISTOL, true ).chargeSub == 0 );
 static_assert( jkx::ChargeRule( jkx::weapon_t::WP_DEMP2, true ).energyPerShot == 6 );
+static_assert( jkx::RegisterInhibitedItem( jkx::gameVariant_t::JK2MP, true ) );
+static_assert( jkx::RegisterInhibitedItem( jkx::gameVariant_t::JK2MP, false ) );
+static_assert( !jkx::RegisterInhibitedItem( jkx::gameVariant_t::JK3MP, true ) );
+static_assert( jkx::RegisterInhibitedItem( jkx::gameVariant_t::JK3MP, false ) );
+static_assert( !jkx::RegisterInhibitedItem( jkx::gameVariant_t::NONE, false ) );
 static_assert( jkx::HasSetSaberOnly( 65530, false ) && !jkx::HasSetSaberOnly( 65530, true ) );
 static_assert( jkx::HasSetSaberOnly( 524278, true ) && !jkx::HasSetSaberOnly( 524278 ^ ( 1 << 18 ), true ) );
 static_assert( jkx::ArenaWeaponDisabled( 1 << 6, 3, true ) && !jkx::ArenaWeaponDisabled( 1 << 6, 3, false ) );

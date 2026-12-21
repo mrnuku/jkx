@@ -130,29 +130,44 @@ static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t ki
 #include "Q3GhoulMedia.inl"
 #include "Q3FlybyTracks.inl"
 
-// Academy's dispenser comes from a loadout, so its dropped ammo_all
-// needs precached media even when the map has no authored ammo_all.
-static bool ExportAmmoSupply( const char *base, const char *stem, assetSet_t &assets, uint64_t held,
+// Academy G_PrecacheDispensers registers both supplies before spawning
+// the map. A Siege class can supply either without a placed pickup.
+static bool ExportDispenserMedia( const char *base, const char *stem, assetSet_t &assets, uint64_t held,
+							  const char *item, const char *parent, const char *key, const char *model, const char *sound,
 							  idList<mapVolumeCue_t> &cues, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
-	const char		 *model = "models/items/battery.md3";
-	const idStr		  name	= idStr( outputNamespace.assets ) + "_" + stem + "_ammo_all";
-	const idStr		  root	= idStr( outputNamespace.assets ) + "/" + stem + "_ammo_all";
+	const idStr name = idStr( outputNamespace.assets ) + "_" + stem + "_" + item;
+	const idStr root = idStr( outputNamespace.assets ) + "/" + stem + "_" + item;
 	mapScriptRunner_t pose	= { };
 	for ( float &factor : pose.placedScale ) {
 		factor = 1;
 	}
 	const placedMd3Export_t placed = { pose, assets, held + PathMemory( owned ), work, output };
-	idStr					sounds;
+	idStr sounds;
 	if ( !ExportStaticMd3( base, model, NULL, &owned, NULL, &placed, true ) ||
-		 !TurretSound( assets, root, "sound/player/pickupenergy.wav", false, sounds, work, output, owned ) ) {
-		common->Warning( "jkxQ3Convert: missing Academy ammo_all pickup media" );
+		 !TurretSound( assets, root, sound, false, sounds, work, output, owned ) ) {
+		common->Warning( "jkxQ3Convert: missing Academy %s pickup media", item );
 		return false;
 	}
-	const idStr def = "entityDef " + name + "\n{\n\"inherit\" \"arena_ammo_all\"\n\"model\" \"" +
-					  StaticModelPath( model, idVec3( 1, 1, 1 ) ) + "\"\n\"snd_acquire\" \"sound/" + root + "\"\n}\n";
+	idStr def = "entityDef " + name + "\n{\n\"inherit\" \"" + parent + "\"\n";
+	if ( !idStr::Cmp( parent, "arena_pickup" ) ) {
+		def += va( "\"arena_item\" \"%s\"\n", item );
+	}
+	def += "\"model\" \"" + StaticModelPath( model, idVec3( 1, 1, 1 ) ) + "\"\n\"snd_acquire\" \"sound/" + root + "\"\n}\n";
 	return PublishSceneMedia( "sound/" + root + ".sndshd", sounds.c_str( ), sounds.Length( ), output, owned ) &&
 		   PublishSceneMedia( "def/" + root + ".def", def.c_str( ), def.Length( ), output, owned ) &&
-		   RotorCue( cues, 0, "def_ammo_all", name );
+		   RotorCue( cues, 0, key, name );
+}
+
+static bool ExportAmmoSupply( const char *base, const char *stem, assetSet_t &assets, uint64_t held,
+							  idList<mapVolumeCue_t> &cues, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	return ExportDispenserMedia( base, stem, assets, held, "ammo_all", "arena_ammo_all", "def_ammo_all",
+								 "models/items/battery.md3", "sound/player/pickupenergy.wav", cues, work, output, owned );
+}
+
+static bool ExportHealthSupply( const char *base, const char *stem, assetSet_t &assets, uint64_t held,
+								idList<mapVolumeCue_t> &cues, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	return ExportDispenserMedia( base, stem, assets, held, "item_medpak_instant", "arena_pickup", "def_medpak_instant",
+								 "models/map_objects/mp/medpac.md3", "sound/player/pickuphealth.wav", cues, work, output, owned );
 }
 
 static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
@@ -191,7 +206,8 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 		}
 	}
 	if ( ( multiplayer && outputNamespace.academy &&
-		   !ExportAmmoSupply( base, stem, assets, held, volumeCues, work, output, owned ) ) ||
+		   ( !ExportAmmoSupply( base, stem, assets, held, volumeCues, work, output, owned ) ||
+			 !ExportHealthSupply( base, stem, assets, held, volumeCues, work, output, owned ) ) ) ||
 		 ( chair && !ExportEmplaced( base, stem, false, multiplayer, assets, work, output, owned ) ) ||
 		 ( web && !ExportEmplaced( base, stem, true, multiplayer, assets, work, output, owned ) ) ) {
 		return false;

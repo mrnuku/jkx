@@ -8684,6 +8684,16 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 			mapInhibitTimer.Stop();
 		}
 
+		// Q4 clients load the same map overrides as the server. Keep the
+		// registered media even when this ruleset removes the pickup.
+		if ( inhibitSpawn && isMultiplayer && !idStr::Icmp( args.GetString( "classname" ), "arena_pickup" ) ) {
+			const char *item = args.GetString( "arena_item" );
+			if ( *item && jkx::RegisterInhibitedItem( GameVariant( ), !idStr::Icmpn( item, "weapon_", 7 ) ) &&
+				 jkx::InhibitArenaPickup( item ) ) {
+				CacheDictionaryMedia( &mapEnt->epairs );
+			}
+		}
+
 		if ( !inhibitSpawn ) {
 
 			if( args.GetBool( "inv_item" ) ) {
