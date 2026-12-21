@@ -217,8 +217,7 @@ void jkxEWeb::Command( jkxMultiplayerPlayer &player, usercmd_t &cmd ) {
 		}
 		return;
 	}
-	gun->attack =
-		( cmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) != 0 && player.predicted.handUntil <= gameLocal.time;
+	gun->attack		= jkx::EWebAttack( cmd.buttons, BUTTON_ATTACK );
 	cmd.forwardmove = 0;
 	cmd.rightmove	= 0;
 	cmd.upmove		= 0;
@@ -294,6 +293,7 @@ void jkxEWeb::Fire( jkxMultiplayerPlayer &player ) {
 	point += offset * axis;
 	const idVec3 direction = muzzleAxis[ 1 ] * axis;
 	idDict		 args;
+	args.SetInt( "instance", player.GetInstance( ) );
 	idEntity	*shot = gameLocal.SpawnEntityDef( spawnArgs.GetString( "def_projectile" ), &args );
 	if ( !shot || !shot->IsType( idProjectile::Type ) ) {
 		if ( shot ) {
@@ -390,7 +390,14 @@ void jkxEWeb::Killed( idEntity *inflictor, idEntity *attacker, int damage, const
 	fl.takedamage	   = false;
 	health			   = 0;
 	const idVec3 point = GetPhysics( )->GetOrigin( );
-	gameLocal.ExplosionDamage( *this, this, this, spawnArgs.GetString( "def_splash" ), point );
+	// Raven stops propagating damage on the fourth nested EWebDie. The
+	// dying weapon must still detach and consume its owner's holdable.
+	static int depth = 0;
+	++depth;
+	if ( jkx::EWebBlastAllowed( depth ) ) {
+		gameLocal.ExplosionDamage( *this, this, this, spawnArgs.GetString( "def_splash" ), point );
+	}
+	--depth;
 	gameLocal.PlayEffect( spawnArgs, "fx_emplaced_explode", point, mat3_identity, false, vec3_origin, true );
 	jkxMultiplayerPlayer *player = ResolveOwner( );
 	Disattach( );

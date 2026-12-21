@@ -306,15 +306,15 @@ void jkxEmplaced::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 
 	if ( !fl.takedamage ) {
 		return;
 	}
-	const idActor *driver = GetPosition( 0 )->GetDriver( );
-	if ( driver != NULL && attacker != NULL && attacker->IsType( idActor::Type ) &&
-		 static_cast<const idActor *>( attacker )->team == driver->team ) {
-		return;
-	}
+	// noDamageTeam informs targeting while the gun is occupied. Both
+	// campaigns apply health loss to a non-client before comparing teams.
 	idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
 }
 
 bool jkxEmplaced::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( health <= 0 ) {
+		return false;
+	}
 	idEntityPtr<idEntity> self( this );
 	jkx::BreakableTarget( *this, "source_paintarget", GetPosition( 0 )->GetDriver( ) );
 	if ( self.GetEntity( ) && health > 0 ) {
@@ -330,6 +330,11 @@ void jkxEmplaced::Killed( idEntity *inflictor, idEntity *attacker, int damage, c
 	fl.takedamage = false;
 	fl.usable	  = false;
 	health		  = 0;
+	// Both death paths stop the firing sequence on the lethal hit,
+	// including the chair's three seconds before the delayed blast.
+	animator.CycleAnim( ANIMCHANNEL_ALL, animator.GetAnim( "idle" ), gameLocal.time, 0 );
+	animator.ForceUpdate( );
+	UpdateVisuals( );
 	spawnArgs.SetInt( "emplaced_attacker", attacker ? gameLocal.GetSpawnId( attacker ) : 0 );
 	const int delay = jkx::EmplacedBlastDelay( EWeb( ) );
 	if ( delay ) {
@@ -348,13 +353,20 @@ void jkxEmplaced::Event_Blow( ) {
 	idActor *driver = GetPosition( 0 )->GetDriver( );
 	SetShaderParm( 10, 1.0f );
 	if ( driver ) {
+		idEntityPtr<idActor> rider( driver );
 		driver->spawnArgs.SetInt( "ammo_emplaced", 0 );
 		driver->ProcessEvent( &AI_PostExitVehicle, true );
-		if ( !driver->IsType( idPlayer::Type ) && driver->health > 0 ) {
+		if ( !self.GetEntity( ) ) {
+			return;
+		}
+		if ( rider.GetEntity( ) && !driver->IsType( idPlayer::Type ) && driver->health > 0 ) {
 			idVec3 velocity = driver->GetPhysics( )->GetLinearVelocity( ) - GetPhysics( )->GetAxis( )[ 1 ] * 140.0f;
 			velocity.z		= -100.0f;
 			driver->GetPhysics( )->SetLinearVelocity( velocity );
 			driver->ApplyDamage( this, attacker.GetEntity( ), velocity, driver->health, INVALID_JOINT );
+			if ( !self.GetEntity( ) ) {
+				return;
+			}
 		}
 	}
 	jkx::BreakableTarget( *this, "source_target", attacker.GetEntity( ) );

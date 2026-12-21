@@ -24,7 +24,8 @@ enum class weapon_t {
 	WP_TUSKEN_RIFLE,
 	WP_TUSKEN_STAFF,
 	WP_SCEPTER,
-	WP_NOGHRI_STICK
+	WP_NOGHRI_STICK,
+	WP_BOT_LASER
 };
 
 // CG_OutOfAmmoChange walks descending weapon ordinals. Unlike manual
@@ -49,8 +50,21 @@ constexpr weapon_t AutoSwitchWeaponMP( bool academy, int ordinal ) {
 	return index > 0 && index <= int( weapon_t::WP_DET_PACK ) ? static_cast<weapon_t>( index ) : weapon_t::WP_NONE;
 }
 
+constexpr bool AcademySpecialistWeapon( weapon_t weapon ) {
+	return weapon >= weapon_t::WP_JAWA && weapon <= weapon_t::WP_NOGHRI_STICK;
+}
+
+// Both Raven releases fire a single Bryar bolt. OpenJK Outcast also honors
+// the weapon table override. Academy still takes the pistol constant.
+constexpr int BotLaserDamageSP( bool academy, int damage ) {
+	return academy ? 14 : damage;
+}
+
 // Decode the campaign tables only. MP commands use their existing slot protocol.
-inline weapon_t WeaponFromRetail( int number, bool academy ) {
+constexpr weapon_t WeaponFromRetail( int number, bool academy ) {
+	if ( number == ( academy ? 20 : 16 ) ) {
+		return weapon_t::WP_BOT_LASER;
+	}
 	if ( academy ) {
 		switch ( number ) {
 			case 2:

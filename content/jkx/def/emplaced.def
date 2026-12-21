@@ -88,6 +88,13 @@ entityDef emplaced_damage {
 	"filter_heavy" "1"
 }
 
+// idEntity::Damage needs explicit scaling for the NPC gunner's 0.1 shot.
+// Vehicle explosives inheriting emplaced_damage retain their own splash rules.
+entityDef emplaced_damage_npc {
+	"inherit" "emplaced_damage"
+	"scaleEntityDamage" "1"
+}
+
 entityDef panel_turret {
     "spawnclass" "jkxPanelTurret"
     "noclipmodel" "1"

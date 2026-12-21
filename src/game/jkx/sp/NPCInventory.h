@@ -15,6 +15,8 @@ struct npcAmmo_t {
 
 constexpr npcAmmo_t NPCAmmo( weapon_t weapon ) {
 	switch ( weapon ) {
+		case weapon_t::WP_BOT_LASER:
+			return { "ammo_force", 100 };
 		case weapon_t::WP_BLASTER:
 		case weapon_t::WP_BRYAR_PISTOL:
 		case weapon_t::WP_BLASTER_PISTOL:

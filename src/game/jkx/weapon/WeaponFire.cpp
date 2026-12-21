@@ -29,7 +29,7 @@ static idCVar cg_autoswitch( "cg_autoswitch", "1", CVAR_GAME | CVAR_ARCHIVE | CV
 
 // Shared player and NPC firing. Keep definition identities separate from inventory order.
 namespace {
-constexpr int WEAPON_COUNT = int( jkx::weapon_t::WP_NOGHRI_STICK ) + 1;
+constexpr int WEAPON_COUNT = int( jkx::weapon_t::WP_BOT_LASER ) + 1;
 
 struct weaponIdentity_t {
 	const char *attack;
@@ -57,7 +57,8 @@ const weaponIdentity_t weapons[ WEAPON_COUNT ] = { { "", "" },
 												   { "tusken_rifle", NULL },
 												   { "tusken_staff", NULL },
 												   { "scepter", NULL },
-												   { "noghri_stick", NULL } };
+												   { "noghri_stick", NULL },
+												   { "bot_laser", NULL } };
 }
 
 jkx::weapon_t jkxWeaponFire::FromClass( const char *name ) {
@@ -114,7 +115,7 @@ jkx::weapon_t jkxWeaponFire::FromAttack( const char *name ) {
 
 const char *jkxWeaponFire::DefinitionName( jkx::weapon_t weapon ) {
 	// Attack definitions are distinct from grantable player inventory.
-	if ( weapon >= jkx::weapon_t::WP_JAWA && weapon <= jkx::weapon_t::WP_NOGHRI_STICK ) {
+	if ( jkx::AcademySpecialistWeapon( weapon ) || weapon == jkx::weapon_t::WP_BOT_LASER ) {
 		return va( "npc_weapon_%s", AttackName( weapon ) );
 	}
 	const char *name = jkx::GiveWeaponName( int( weapon ) );
@@ -185,6 +186,13 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 		}
 	}
 	switch ( weapon ) {
+		case weapon_t::WP_BOT_LASER:
+			result.fireTime		 = 1600;
+			result.energyPerShot = 2;
+			result.power =
+				BotLaserDamageSP( variant == gameVariant_t::JK3SP, data ? data->GetInt( "source_damage", "14" ) : 14 ) /
+				14.0f;
+			break;
 		case jkx::weapon_t::WP_BLASTER:
 			result.spread		 = BlasterSpread( variant, altFire, wielder.IsType( rvVehicle::Type ),
 												  ActiveRank( wielder, campaignPower_t::Sight ) );

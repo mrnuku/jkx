@@ -3,6 +3,9 @@
 #include "../combat/LedgeDive.h"
 #include "../sp/KnockbackPolicy.h"
 #include "../sp/NPCFire.h"
+#include "../sp/NPCCharge.h"
+#include "../gamesys/Idle.h"
+#include "../sp/weapon/Trigger.h"
 #include "../sp/NPCInventory.h"
 #include "../sp/weapon/ThermalDrop.h"
 #include "../sp/weapon/Melee.h"
@@ -515,7 +518,7 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 
 	const bool			jk2	   = gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
 	const jkx::weapon_t weapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jkx::weapon_t::WP_NONE;
-	if ( weapon >= jkx::weapon_t::WP_JAWA ) {
+	if ( jkx::AcademySpecialistWeapon( weapon ) ) {
 		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3SP ) {
 			return false;
 		}
@@ -537,9 +540,9 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 		const idDict *definition = jkxWeaponFire::Definition( weapon );
 		if ( definition != NULL ) {
 			const bool alternate =
-				weapon >= jkx::weapon_t::WP_JAWA
+				jkx::AcademySpecialistWeapon( weapon )
 					? jkx::NpcAttackJK3( weapon, UsesAlternateFire( attackName ) ) == jkx::npcAttack_t::Secondary
-					: UsesAlternateFire( attackName );
+					: weapon != jkx::weapon_t::WP_BOT_LASER && UsesAlternateFire( attackName );
 			const char *key		  = definition->GetString( alternate ? "def_altprojectile" : "def_projectile" );
 			if ( key[ 0 ] == '\0' ) {
 				key = definition->GetString( alternate ? "def_althitscan" : "def_hitscan" );
@@ -680,6 +683,10 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	const bool					   jk2 = gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
 	const jkx::weapon_t sharedWeapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jkx::weapon_t::WP_NONE;
 	bool						   alternate	= UsesAlternateFire( attackName );
+	const bool					   botLaser		= sharedWeapon == jkx::weapon_t::WP_BOT_LASER;
+	if ( botLaser ) {
+		alternate = false;
+	}
 	if ( sharedWeapon == jkx::weapon_t::WP_ROCKET_LAUNCHER && AcademyBehavior( ) &&
 		 spawnArgs.GetInt( "rocketFireDelay" ) && target &&
 		 spawnArgs.GetInt( "rocketTarget" ) == gameLocal.GetSpawnId( target ) ) {
@@ -690,7 +697,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		spawnArgs.SetInt( "nextAttackDelay", gameLocal.time + DecisionDelay( 1000, 3000 ) );
 		alternate = true;
 	}
-	if ( sharedWeapon >= jkx::weapon_t::WP_JAWA ) {
+	if ( jkx::AcademySpecialistWeapon( sharedWeapon ) ) {
 		const jkx::npcAttack_t request = jkx::NpcAttackJK3( sharedWeapon, alternate );
 		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3SP ||
 			 request == jkx::npcAttack_t::Animation || request == jkx::npcAttack_t::Melee ) {
@@ -706,7 +713,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	}
 	const bool				 direct = CinematicDirectFire( ) && joint == INVALID_JOINT && !target;
 	const int				 ammo	= direct ? -1 : NPCShotAmmo( *this, sharedWeapon, IsInVehicle( ), aifl.scripted );
-	const int				 held	= spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
+	const int				 held	= spawnArgs.GetInt( "weapon_charge_duration" );
 	jkx::weaponFireProfile_t profile =
 		jkxWeaponFire::Profile( *this, sharedWeapon, alternate, held, held > 0 && ammo > 0 ? ammo : -1 );
 	if ( ammo >= 0 && held > 0 && alternate && jkx::PistolAim( sharedWeapon ) && profile.charge > 1 ) {
@@ -807,7 +814,14 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		EnsureWeaponAttachment( attackName );
 	}
 	if ( !GetAttachedMuzzle( attackName, muzzleOrigin, muzzleAxis ) ) {
-		GetMuzzle( joint, muzzleOrigin, muzzleAxis );
+		if ( botLaser && joint == INVALID_JOINT ) {
+			// CalcMuzzlePoint uses the droid origin, not its view height.
+			muzzleOrigin = GetPhysics( )->GetOrigin( );
+			muzzleOrigin.z -= 16.0f;
+			muzzleAxis = viewAxis;
+		} else {
+			GetMuzzle( joint, muzzleOrigin, muzzleAxis );
+		}
 	}
 	if ( attack_pullback ) {
 		muzzleOrigin -= muzzleAxis[ 0 ] * attack_pullback;
@@ -859,7 +873,15 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	const int pilotSide = sharedWeapon == jkx::weapon_t::WP_BLASTER && IsInVehicle( ) && AcademyBehavior( )
 							  ? spawnArgs.GetInt( "pilotSide" )
 							  : 0;
-	if ( pilotSide && target ) {
+	if ( botLaser ) {
+		// FireWeapon aims WP_BOT_LASER at SPOT_HEAD without infantry spread.
+		idEntity *opponent = enemy.ent.GetEntity( );
+		dir				   = opponent && opponent->IsType( idActor::Type )
+								 ? jk2::ActorHeadSpot( *static_cast<idActor *>( opponent ) ) - muzzleOrigin
+							 : opponent ? opponent->GetPhysics( )->GetAbsBounds( ).GetCenter( ) - muzzleOrigin
+										: viewAxis[ 0 ];
+		axis			   = dir.Normalize( ) ? dir.ToMat3( ) : viewAxis;
+	} else if ( pilotSide && target ) {
 		// Academy FireWeapon uses rider left/right, with a one-in-six
 		// correction toward an aligned target. Infantry cone limits do not apply.
 		dir			   = vehicleController.GetVehicle( )->GetAxis( )[ 1 ] * -float( pilotSide );
@@ -914,7 +936,9 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	const idVec3 shotOrigin = jkxBoltProjectile::TraceSetStart( *this, muzzleOrigin, sharedWeapon, alternate );
 	for ( i = 0; i < attack_count; i++ ) {
 		float bowSpeed = 0.0f;
-		if ( sharedWeapon == jkx::weapon_t::WP_BLASTER ) {
+		if ( botLaser ) {
+			dir = axis[ 0 ];
+		} else if ( sharedWeapon == jkx::weapon_t::WP_BLASTER ) {
 			float		spread	 = profile.spread;
 			const char *npcClass = spawnArgs.GetString( "npc_class" );
 			if ( spread != 0.0f && !alternate &&
@@ -1183,6 +1207,13 @@ void jkxNPC::UpdateWeaponPresentation( ) {
 		return;
 	}
 	const char *charging = spawnArgs.GetString( "weapon_charge_attack" );
+	if ( *charging &&
+		 ( ai_disableAttacks.GetBool( ) || jkxWeaponFire::FromAttack( charging ) != jkxWeaponFire::Equipped( *this ) ||
+		   ( !spawnArgs.GetBool( "playerControlled" ) && spawnArgs.FindKey( "weapon_charge_alt" ) &&
+			 spawnArgs.GetBool( "weapon_charge_alt" ) != UsesAlternateFire( charging ) ) ) ) {
+		CancelWeaponCharge( );
+		return;
+	}
 	const char *attack	 = charging[ 0 ] != '\0' ? charging : spawnArgs.GetString( "weapon_effect_attack" );
 	if ( attack[ 0 ] == '\0' ) {
 		return;
@@ -1285,6 +1316,121 @@ bool jkxNPC::GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &
 	return false;
 }
 
+bool jkxNPC::WeaponPausedSP( ) {
+	if ( jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET ) {
+		return false;
+	}
+	const int now = gameLocal.time;
+	if ( jkx::DrainBlocksTriggerSP( AcademyBehavior( ), now, spawnArgs.GetInt( "force_drain_grabbed" ),
+									spawnArgs.GetInt( "force_drain_until" ),
+									spawnArgs.GetInt( "force_drain_target" ) != 0 ) ) {
+		return true;
+	}
+	const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	if ( jk2::InKnockdown( legs, now ) ) {
+		return true;
+	}
+	const char *clip = legs.AnimFullName( );
+	const bool	held = !idStr::Icmp( spawnArgs.GetString( "anim_hold_legs_clip" ), clip ) &&
+					   jkx::AnimationHoldActive( now, jkx::ReadAnimationHold( spawnArgs ).lower );
+	return ( held || legs.GetEndTime( ) > now ) &&
+		   ( !idStr::Icmp( clip, "BOTH_ROLL_F" ) || !idStr::Icmp( clip, "BOTH_ROLL_B" ) ||
+			 !idStr::Icmp( clip, "BOTH_ROLL_L" ) || !idStr::Icmp( clip, "BOTH_ROLL_R" ) );
+}
+
+bool jkxNPC::BeginWeaponCharge( const char *attackName, bool alternate ) {
+	const jkx::weapon_t weapon = jkxWeaponFire::FromAttack( attackName );
+	if ( health <= 0 || IsHidden( ) || ai_disableAttacks.GetBool( ) || spawnArgs.GetBool( "weapon_none" ) ||
+		 spawnArgs.GetBool( "no_ranged_fire" ) || spawnArgs.FindKey( "weapon_charge_attack" ) ||
+		 gameLocal.time < spawnArgs.GetInt( va( "weapon_next_%s", attackName ) ) ) {
+		return false;
+	}
+	if ( NPCShotAmmo( *this, weapon, IsInVehicle( ), aifl.scripted ) == 0 ) {
+		spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + 500 );
+		return false;
+	}
+	if ( weapon == jkx::weapon_t::WP_THERMAL && !spawnArgs.GetBool( "playerControlled" ) ) {
+		// The NPC fire delay starts with an interruptible throwing pose.
+		const int clip = animator.GetAnim( "BOTH_ATTACK10" );
+		if ( !clip || jkx::TimedLockedChannelJK3( *this, ANIMCHANNEL_TORSO ) ) {
+			return false;
+		}
+		torsoAnim.PlayAnim( clip );
+	}
+	EnsureWeaponAttachment( attackName );
+	spawnArgs.Set( "weapon_charge_attack", attackName );
+	spawnArgs.SetInt( "weapon_charge_start", gameLocal.time );
+	spawnArgs.SetBool( "weapon_charge_alt", alternate );
+	spawnArgs.SetBool( "weapon_charge_forced", spawnArgs.GetBool( "force_fire" ) );
+	const idDict *definition = jkxWeaponFire::Definition( weapon );
+	if ( definition && jkx::NPCChargeSound( alternate ) ) {
+		const char *cue = definition->GetString( "snd_charge" );
+		if ( *cue ) {
+			StartSoundShader( declManager->FindSound( cue, false ), SND_CHANNEL_WEAPON, 0, false, NULL );
+			spawnArgs.SetBool( "weapon_charge_sound", true );
+		}
+	}
+	return true;
+}
+
+void jkxNPC::ControlWeapon( const idAngles &angles, const usercmd_t &cmd ) {
+	const jkx::weapon_t weapon	 = jkxWeaponFire::Equipped( *this );
+	const bool			charging = spawnArgs.FindKey( "weapon_charge_attack" ) != NULL;
+	if ( health <= 0 || IsHidden( ) || ai_disableAttacks.GetBool( ) || spawnArgs.GetBool( "no_ranged_fire" ) ||
+		 weapon == jkx::weapon_t::WP_NONE ||
+		 ( charging && jkxWeaponFire::FromAttack( spawnArgs.GetString( "weapon_charge_attack" ) ) != weapon ) ) {
+		CancelWeaponCharge( );
+		return;
+	}
+	const bool firing = ( cmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) != 0;
+	if ( !firing && !charging ) {
+		return;
+	}
+	spawnArgs.SetAngles( "controlledAim", angles );
+	const char *attackName = jkxWeaponFire::AttackName( weapon );
+	const bool	alt		   = ( cmd.buttons & BUTTON_ZOOM ) != 0;
+	const bool	hold	   = firing && jkx::ControlChargesSP( weapon, alt, jkxWeaponFire::Charges( weapon, alt ) );
+	if ( charging ) {
+		const bool previousAlt = spawnArgs.GetBool( "weapon_charge_alt" );
+		const bool throwing	   = spawnArgs.FindKey( "controlledThrowTime" ) != NULL;
+		if ( !throwing && hold ) {
+			if ( previousAlt != alt ) {
+				CancelWeaponCharge( );
+				BeginWeaponCharge( attackName, alt );
+			}
+			return;
+		}
+		const int delay = jkx::ControlledThrowDelaySP( AcademyBehavior( ), weapon );
+		if ( delay && !throwing ) {
+			const int clip = animator.GetAnim( "BOTH_THERMAL_THROW" );
+			if ( clip ) {
+				const char *stance = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+				if ( jkx::StandingAnim( stance, true ) || !idStr::Icmp( stance, "BOTH_THERMAL_READY" ) ) {
+					animator.PlayAnim( ANIMCHANNEL_LEGS, clip, gameLocal.time, 0 );
+				}
+				torsoAnim.PlayAnim( clip );
+			}
+			spawnArgs.SetInt( "controlledThrowTime", gameLocal.time + delay );
+			return;
+		}
+		if ( throwing && spawnArgs.GetInt( "controlledThrowTime" ) > gameLocal.time ) {
+			return;
+		}
+		const int duration = gameLocal.time - spawnArgs.GetInt( "weapon_charge_start" );
+		CancelWeaponCharge( );
+		spawnArgs.SetInt( "weapon_charge_duration", duration );
+		spawnArgs.SetBool( "controlledAlt", previousAlt );
+	} else if ( hold ) {
+		BeginWeaponCharge( attackName, alt );
+		return;
+	} else {
+		spawnArgs.SetBool( "controlledAlt", alt );
+	}
+	Attack( attackName, INVALID_JOINT, NULL, vec3_origin );
+	spawnArgs.Delete( "controlledAlt" );
+	spawnArgs.Delete( "weapon_charge_duration" );
+}
+
 void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 	if ( spawnArgs.GetBool( "playerControlled" ) ) {
 		return;
@@ -1309,6 +1455,9 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 	const jkx::weapon_t weapon	   = gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET
 										 ? jkxWeaponFire::FromAttack( attackName )
 										 : jkx::weapon_t::WP_NONE;
+	if ( weapon != jkx::weapon_t::WP_NONE && WeaponPausedSP( ) ) {
+		return;
+	}
 	const bool alternate  = UsesAlternateFire( attackName );
 	int					chargeTime = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
 	const bool			thermal	   = weapon == jkx::weapon_t::WP_THERMAL;
@@ -1317,32 +1466,8 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 	}
 	if ( jkxWeaponFire::Charges( weapon, alternate ) && chargeTime > 0 &&
 		 !spawnArgs.GetBool( "weapon_charge_releasing" ) ) {
-		if ( spawnArgs.GetString( "weapon_charge_attack" )[ 0 ] != '\0' ||
-			 gameLocal.time < spawnArgs.GetInt( va( "weapon_next_%s", attackName ) ) ) {
+		if ( !BeginWeaponCharge( attackName, alternate ) ) {
 			return;
-		}
-		if ( NPCShotAmmo( *this, weapon, IsInVehicle( ), aifl.scripted ) == 0 ) {
-			spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + 500 );
-			return;
-		}
-		if ( thermal ) {
-			// PM_Weapon winds up before the missile event. Keep the existing
-			// action thread so pain and death can still interrupt the throw.
-			const int clip = animator.GetAnim( "BOTH_ATTACK10" );
-			if ( !clip || jkx::TimedLockedChannelJK3( *this, ANIMCHANNEL_TORSO ) ) {
-				return;
-			}
-			torsoAnim.PlayAnim( clip );
-		}
-		EnsureWeaponAttachment( attackName );
-		spawnArgs.Set( "weapon_charge_attack", attackName );
-		spawnArgs.SetInt( "weapon_charge_start", gameLocal.time );
-		const idDict *definition = jkxWeaponFire::Definition( weapon );
-		if ( definition != NULL ) {
-			const char *cue = definition->GetString( "snd_charge" );
-			if ( cue[ 0 ] != '\0' ) {
-				StartSoundShader( declManager->FindSound( cue, false ), SND_CHANNEL_ITEM, 0, false, NULL );
-			}
 		}
 		PostEventMS( &AI_WeaponChargeFire, idMath::ClampInt( 1, 5000, chargeTime ), attackName, jointName,
 					 enemy.ent != NULL ? gameLocal.GetSpawnId( enemy.ent.GetEntity( ) ) : -1 );
@@ -1379,10 +1504,18 @@ void jkxNPC::CancelScriptedShots( ) {
 }
 
 void jkxNPC::CancelWeaponCharge( ) {
-	if ( spawnArgs.GetString( "weapon_charge_attack" )[ 0 ] != '\0' ) {
+	if ( spawnArgs.GetBool( "weapon_charge_sound" ) ) {
+		StopSound( SND_CHANNEL_WEAPON, false );
+	} else if ( spawnArgs.FindKey( "weapon_charge_attack" ) && !spawnArgs.FindKey( "weapon_charge_alt" ) ) {
+		// Charges already in flight in older saves used the item channel.
 		StopSound( SND_CHANNEL_ITEM, false );
 	}
 	spawnArgs.Delete( "weapon_charge_attack" );
+	spawnArgs.Delete( "weapon_charge_sound" );
+	spawnArgs.Delete( "weapon_charge_alt" );
+	spawnArgs.Delete( "weapon_charge_start" );
+	spawnArgs.Delete( "weapon_charge_forced" );
+	spawnArgs.Delete( "controlledThrowTime" );
 	CancelEvents( &AI_WeaponChargeFire );
 	weaponPresentation.ClearChargePresentation( );
 }
@@ -1392,29 +1525,43 @@ void jkxNPC::Event_WeaponChargeFire( const char *attackName, const char *jointNa
 	if ( !current ) {
 		return;
 	}
-	spawnArgs.Delete( "weapon_charge_attack" );
-	weaponPresentation.ClearChargePresentation( );
-	StopSound( SND_CHANNEL_ITEM, false );
 	idEntity *target = enemy.ent.GetEntity( );
+	const bool forced	 = spawnArgs.GetBool( "force_fire" );
+	const bool alternate = UsesAlternateFire( attackName );
 	if ( health <= 0 || IsHidden( ) || ai_disableAttacks.GetBool( ) || spawnArgs.GetBool( "weapon_none" ) ||
-		 spawnArgs.GetBool( "no_ranged_fire" ) ||
-		 ( !spawnArgs.GetBool( "force_fire" ) &&
-		   ( target == NULL || gameLocal.GetSpawnId( target ) != targetSpawnId ) ) ) {
+		 spawnArgs.GetBool( "no_ranged_fire" ) || spawnArgs.GetBool( "playerControlled" ) ||
+		 jkxWeaponFire::Equipped( *this ) != jkxWeaponFire::FromAttack( attackName ) ||
+		 spawnArgs.GetBool( "weapon_charge_alt", alternate ? "1" : "0" ) != alternate ||
+		 !jkx::NPCChargeValid( spawnArgs.GetBool( "weapon_charge_forced", forced ? "1" : "0" ), forced, targetSpawnId,
+							   target ? gameLocal.GetSpawnId( target ) : -1, target && target->health > 0 ) ) {
+		CancelWeaponCharge( );
 		return;
 	}
+	if ( WeaponPausedSP( ) ) {
+		PostEventMS( &AI_WeaponChargeFire, Max( 1, gameLocal.msec ), attackName, jointName, targetSpawnId );
+		return;
+	}
+	// NPC_ApplyWeaponFireDelay winds up the NPC's arm independently of
+	// the charge time used for projectile speed.
+	const int duration = jkxWeaponFire::FromAttack( attackName ) == jkx::weapon_t::WP_THERMAL
+							 ? spawnArgs.GetInt( "attack_thermal_charge_time" )
+							 : Max( 0, gameLocal.time - spawnArgs.GetInt( "weapon_charge_start" ) );
+	CancelWeaponCharge( );
 	// PM_Weapon discards the delayed thermal if another pose took over.
 	if ( jkxWeaponFire::FromAttack( attackName ) == jkx::weapon_t::WP_THERMAL &&
 		 !jkx::PrimedThermalSP( jkxWeaponFire::Equipped( *this ), animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ),
 								animator.GetAnim( "BOTH_ATTACK10" ) ) ) {
 		return;
 	}
+	spawnArgs.SetInt( "weapon_charge_duration", duration );
 	spawnArgs.SetBool( "weapon_charge_releasing", true );
 	Event_Attack( attackName, jointName );
 	spawnArgs.Delete( "weapon_charge_releasing" );
+	spawnArgs.Delete( "weapon_charge_duration" );
 }
 
 void jkxNPC::Event_ScriptedE11Shot( const char *jointName ) {
-	if ( health <= 0 ||
+	if ( health <= 0 || WeaponPausedSP( ) ||
 		 ( spawnArgs.GetString( "weapon_attack" )[ 0 ] != '\0' &&
 		   idStr::Cmp( spawnArgs.GetString( "weapon_attack" ), "e11" ) != 0 ) ||
 		 ai_disableAttacks.GetBool( ) || !spawnArgs.GetBool( "force_fire" ) || !UsesAlternateFire( "e11" ) ||
@@ -1429,7 +1576,7 @@ void jkxNPC::Event_CombatE11Shot( const char *jointName, int targetSpawnId ) {
 		return;
 	}
 	idEntity *target = enemy.ent.GetEntity( );
-	if ( health <= 0 ||
+	if ( health <= 0 || WeaponPausedSP( ) ||
 		 ( spawnArgs.GetString( "weapon_attack" )[ 0 ] != '\0' &&
 		   idStr::Cmp( spawnArgs.GetString( "weapon_attack" ), "e11" ) != 0 ) ||
 		 ai_disableAttacks.GetBool( ) || spawnArgs.GetBool( "force_fire" ) || !UsesAlternateFire( "e11" ) ||

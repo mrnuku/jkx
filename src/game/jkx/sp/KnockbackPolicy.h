@@ -38,6 +38,7 @@ inline impulseMode_t ImpulseMode( gameTitle_t title, const char *name, bool radi
 										 "demp2_damage",
 										 "demp2_pulse_damage",
 										 "emplaced_damage",
+										 "emplaced_damage_npc",
 										 "panel_turret_hit",
 										 "map_turret_turbo_hit",
 										 "bowcaster_damage",

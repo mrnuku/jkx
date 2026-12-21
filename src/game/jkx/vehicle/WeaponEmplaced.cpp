@@ -99,9 +99,13 @@ bool jkxWeaponEmplaced::Fire( ) {
 	}
 	idProjectile *projectile = static_cast<idProjectile *>( entity );
 	projectile->spawnArgs.Set( "title", jkx::GameTitleName( gun->GetGameTitle( ) ) );
+	projectile->spawnArgs.SetInt( "bolt_tail_ms", 75 );
 	const bool npc = !driver->IsType( idPlayer::Type );
 	if ( npc ) {
 		projectile->spawnArgs.SetFloat( "speed", 6000.0f * 0.4f );
+		if ( !idStr::Icmp( projectile->spawnArgs.GetString( "def_damage" ), "emplaced_damage" ) ) {
+			projectile->spawnArgs.Set( "def_damage", "emplaced_damage_npc" );
+		}
 		// FX_EmplacedProjectileThink distinguishes the chair's operator.
 		// Choose once at launch so dismounting cannot change a bolt in flight.
 		const char *shortBolt = projectileDef->GetString( "def_bolt_npc" );
@@ -110,7 +114,7 @@ bool jkxWeaponEmplaced::Fire( ) {
 		}
 	}
 	projectile->Create( driver, muzzle, forward, gun, driver );
-	projectile->Launch( muzzle, forward, vec3_origin, 0.0f, npc ? 0.1f : 1.0f );
+	projectile->Launch( muzzle, forward, vec3_origin, 0.0f, jkx::EmplacedDamageScale( npc ) );
 	idAnimator *gunAnimator	  = gun->GetAnimator( );
 	const int	fireAnimation = gunAnimator->GetAnim( "fire" );
 	if ( fireAnimation != 0 ) {

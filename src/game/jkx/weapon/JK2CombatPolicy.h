@@ -63,6 +63,8 @@ inline int RangedAttackDebounce( jkx::weapon_t weapon, bool alternate, int skill
 	switch ( weapon ) {
 		case jkx::weapon_t::WP_BLASTER:
 			return alternate ? 1500 - 500 * difficulty : 1000 - 250 * difficulty;
+		case jkx::weapon_t::WP_BOT_LASER:
+			return 2000 - 500 * difficulty;
 		case jkx::weapon_t::WP_BRYAR_PISTOL:
 			return 1000;
 		case jkx::weapon_t::WP_BOWCASTER:

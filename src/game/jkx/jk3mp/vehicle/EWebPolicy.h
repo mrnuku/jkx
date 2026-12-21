@@ -2,6 +2,16 @@
 
 namespace jkx {
 
+// EWebThink reads the owner's original primary button. PM_Weapon's
+// handling of alternate fire on an emplaced chair is a separate path.
+constexpr bool EWebAttack( int buttons, int primary ) {
+	return ( buttons & primary ) != 0;
+}
+
+constexpr bool EWebBlastAllowed( int depth ) {
+	return depth < 4;
+}
+
 constexpr bool EWebUseReady( int now, int debounce, bool weaponBusy, bool handBusy, bool mounted ) {
 	return debounce <= now && !weaponBusy && !handBusy && !mounted;
 }

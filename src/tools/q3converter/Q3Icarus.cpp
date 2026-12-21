@@ -1531,6 +1531,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				value = 1;
 			} else if ( script.AcademySource( ) && AsciiEqual( text, "wp_blaster_pistol" ) ) {
 				value = 2;
+			} else if ( AsciiEqual( text, "wp_bot_laser" ) ) {
+				value = 3;
 			} else if ( AsciiEqual( text, "wp_none" ) ) {
 				value = 0;
 			} else {

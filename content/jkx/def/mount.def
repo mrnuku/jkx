@@ -63,6 +63,33 @@ entityDef academy_droid_atst {
 
 // Both SP versions of wp_atst.cpp distinguish the player's main shot and scale side attacks by skill.
 
+// effects/atst/shot.efx has two lines and two coincident glow particles.
+entityDef atst_bolt {
+	"layers" "4"
+	"layer0_extent" "100 -100 8"
+	"layer0_color" "1 0.8 0.8 1"
+	"layer0_material" "jkx/turret/core"
+	"layer1_extent" "120 -120 15"
+	"layer1_color" "0.95 0.7 0.1 1"
+	"layer1_material" "jkx/turret/glow"
+	"layer2_sprite" "1"
+	"layer2_extent" "0 0 7.3"
+	"layer2_color" "1 0.4392 0 1"
+	"layer2_material" "jkx/turret/glow"
+	"layer3_sprite" "1"
+	"layer3_extent" "0 0 7.3"
+	"layer3_color" "1 0.4392 0 1"
+	"layer3_material" "jkx/turret/glow"
+}
+
+entityDef academy_atst_bolt {
+	"inherit" "atst_bolt"
+	"layer0_material" "jk3/ships/atst_core"
+	"layer1_material" "jk3/ships/atst_glow"
+	"layer2_material" "jk3/ships/atst_glow"
+	"layer3_material" "jk3/ships/atst_glow"
+}
+
 entityDef legacy_shot_main_hit {
 	"inherit" "emplaced_damage"
 	"damage" "25"
@@ -70,6 +97,10 @@ entityDef legacy_shot_main_hit {
 
 entityDef legacy_shot_main {
 	"inherit" "emplaced_projectile"
+	"spawnclass" "jkxBoltProjectile"
+	"model" ""
+	"bolt_tail_ms" "30"
+	"detonate_on_fuse" "0"
 	"def_damage" "legacy_shot_main_hit"
 	"velocity" "6400 0 0"
 	"mins" "-3 -3 -3"
@@ -83,7 +114,7 @@ entityDef legacy_shot_main_ai_hit {
 }
 
 entityDef legacy_shot_main_ai {
-	"inherit" "emplaced_projectile"
+	"inherit" "legacy_shot_main"
 	"def_damage" "legacy_shot_main_ai_hit"
 	"velocity" "4000 0 0"
 	"mins" "-3 -3 -3"

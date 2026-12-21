@@ -2,6 +2,16 @@
 
 namespace jkx {
 
+constexpr float EmplacedDamageScale( bool npc ) {
+	return npc ? 0.1f : 1.0f;
+}
+
+// FX_ATSTMainProjectileThink and FX_EmplacedProjectileThink shorten the
+// entire shot just after launch or reflection to keep it clear of the wall.
+constexpr float MountedTailScale( int age, int duration ) {
+	return age <= 0 ? 0.05f : age >= duration ? 1.0f : 0.05f + 0.95f * ( float( age ) / duration );
+}
+
 constexpr bool EmplacedUseReady( int now, int delay ) {
 	return delay + 500 < now;
 }

@@ -7,6 +7,8 @@ namespace jkx {
 // A cinematic shot uses burst spacing, independent of the attack clip length.
 constexpr int CinematicBurstSpacing( weapon_t weapon, bool altFire, int skill ) {
 	switch ( weapon ) {
+		case weapon_t::WP_BOT_LASER:
+			return 600 - skill * 200;
 		case weapon_t::WP_BLASTER:
 			if ( altFire ) {
 				return 1500 - skill * 500;

@@ -144,7 +144,8 @@ jkx::weapon_t jkxWeaponShooter::ShooterWeapon( const char *name ) {
 	static const struct {
 		const char *name;
 		weapon_t	weapon;
-	} choices[] = { { "WP_BRYAR_PISTOL", weapon_t::WP_BRYAR_PISTOL },
+	} choices[] = { { "WP_BOT_LASER", weapon_t::WP_BOT_LASER },
+					{ "WP_BRYAR_PISTOL", weapon_t::WP_BRYAR_PISTOL },
 					{ "WP_BLASTER_PISTOL", weapon_t::WP_BLASTER_PISTOL },
 					{ "WP_BLASTER", weapon_t::WP_BLASTER },
 					{ "WP_DISRUPTOR", weapon_t::WP_DISRUPTOR },
@@ -169,11 +170,14 @@ jkx::weapon_t jkxWeaponShooter::ShooterWeapon( const char *name ) {
 bool jkxWeaponShooter::FireWeapon( ) {
 	using jkx::weapon_t;
 	const weapon_t weapon	  = ShooterWeapon( spawnArgs.GetString( "weapon" ) );
+	if ( weapon == weapon_t::WP_BOT_LASER && gameLocal.isMultiplayer ) {
+		return false;
+	}
 	const idDict  *definition = jkxWeaponFire::Definition( weapon );
 	if ( !definition ) {
 		return false;
 	}
-	const bool alt = ( spawnArgs.GetInt( "source_spawnflags" ) & 1 ) != 0;
+	const bool alt = weapon != weapon_t::WP_BOT_LASER && ( spawnArgs.GetInt( "source_spawnflags" ) & 1 ) != 0;
 	if ( weapon == weapon_t::WP_DET_PACK && alt ) {
 		jkxDeployedCharge::DetonateDetPacks( this );
 		return true;
