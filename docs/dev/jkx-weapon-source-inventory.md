@@ -2614,3 +2614,25 @@ With staged DLL 29FE8103741D, Vulkan Pit MP, both ordinary roll checks held BOTH
 The two SP item paths now include AMMO_EMPLACED. Both map writers preserve the authored quantity. Players and NPCs share the same 999 reserve cap. Mounted fire reads the driver again because an intervening target_give can modify that reserve. Campaign persistence transfers the count without granting a weapon slot. No installed gameplay placement was found. Q3BspTest exercises both writers and ARevisitSPTest covers grants, caps and overshoot. Negative ammunition debt remains a separate representation issue because the inventory treats negative reserve as unlimited.
 
 Campaign missile callbacks no longer imply the light or flight sound. BindMissileTrail selects the imported mode's independent fields for the existing native light and loop. Academy supplies the Tusken and concussion radii and the concussion loop. The legacy walker alternate launcher reads the vehicle profile independently of the rider. The native Academy arsenal export supplies the projectile without requiring an Outcast install. The staged model was 3,518 bytes and the flight sound 141,854 bytes. These are source and conversion checks. The moving walker and the loop still require audiovisual inspection.
+
+### A5 rocket contacts
+
+Pin 85f5846 uses a swept box against MASK_SHOT in G_RunMissile. JKX acquired a target at the edge of its hull but tested the rocket against the animated mesh. Two 680 ms runs on the initial build left both server and observer at 100 HP. The second showed a wall impact 1072 ms after release. Outcast MP now uses the native body trace for both launcher projectiles, preserving additional projectile collision bits. Academy d71d53e8 and OpenJK default d_projectileGhoul2Collision to 1. Their skeletal trace and both campaigns remain unchanged.
+
+On the Release DLL 04FD5065E3C2CD7651B571DBA1A51003D7C885939CE3B94DF09ECAFA57D2A515 the two-client Vulkan retests agreed on 0 HP for both 672 ms unguided and 1616 ms guided releases. The launch position remained (320, -1116, 252). Pit and Yavin1b firing probes consumed 1 and 2 blaster rounds. Academy pistol used 1 and 3. Concussion deadlines were 800 and 1200 ms. All four native fixture executables passed.
+
+The selector probe switched from the medpac to binoculars. Both peers agreed on the activation sequence. Outcast sentry rejection preserved inventory. Academy's original medpac setup left 85 HP, too little missing health to check the full 25-point heal. The longer attack window reached 53 HP. The server granted exactly 25 once, the client predicted consumption and the empty retry left both at 78. These checks do not qualify private duels, NPC targets, or every holdable.
+
+### A9 follow-up dependencies
+
+The A1, A2 and A5 follow-up moves six weapon outcomes to implemented. Of 305 registered assignments, 278 are implemented, 14 partial, three missing, two blocked and eight inactive. The table groups the 19 applicable gaps by the next owner and check. These are dependencies to investigate, not additional completed outcomes.
+
+| Weapon responsibility | Variants | Next owner and decisive check |
+|---|---|---|
+| ammo-grant | All four | Inventory persistence and arena reserves. Distinguish signed debt from the unlimited sentinel and the nine-bit replicated reserve. Give a negative count below zero, then a smaller positive refill across restore or replay. |
+| trigger, wampa-timing | JK3SP | Wampa victim ownership. Capture, attack while hanging and interrupt by releasing the victim. Verify both switch time and saber trail. |
+| disruptor | Both MP | Private-duel rules. Trace through a nonparticipant and repeat after the duel ends. Academy also needs the NPC damage recipient below. F6 already supplies Seeing dodge. |
+| pickup-touch | Both MP | Mode item admission. Check prohibited and allowed contacts in the unavailable special modes, including the predicted item feedback. Rage and the supported equipment slots are now wired. |
+| usability | JK3MP | Private-duel pair state. Reject a selected item while dueling, then verify the next press after leaving the duel. |
+| npc-fire, rocket, baton, mp-concussion, seeker | JK3MP | Server NPC and vehicle lifecycle. Exercise an NPC shooter and hostile lock target, occupied speeder and dead droid, Galak's 10-damage exception and the optional Siege seeker NPC. |
+| immediate-fire, lob-solution, missile-speed | JK3MP | Pilot and specialist combat. Compare first occupied shot, Galak's blocked arc and Boba's lead against moving targets. |

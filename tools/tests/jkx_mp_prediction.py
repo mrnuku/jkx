@@ -2939,13 +2939,13 @@ def run(args):
                     (game / "bacta.cfg").write_text("waitMsec 100\nexec bacta.cfg\n")
                     if args.academy_contact:
                         commands[:0] = ["_impulse0"]
-                    delay = 8000 if args.academy_contact else 3000
+                    delay = 11200 if args.academy_contact else 3000
                     commands.extend(["exec bacta.cfg", "use_bacta", f"waitMsec {delay}", "use_bacta",
                                      "waitMsec 1200", "use_bacta", "waitMsec 1200"])
                 elif args.academy_contact:
-                    # Five close-range hits leave a deficit greater than the small pack without killing the target.
+                    # Allow for starting armor so the deficit exceeds a small pack before use.
                     commands.extend(["_impulse0", "waitMsec 1600", "set in_presentationViewProbeAttack 1",
-                                     "waitMsec 3800", "set in_presentationViewProbeAttack 0", "waitMsec 6000"])
+                                     "waitMsec 7100", "set in_presentationViewProbeAttack 0", "waitMsec 6000"])
                 else:
                     commands.extend(["waitMsec 1400", "set in_forceProbe 2", "waitMsec 320",
                                      "set in_forceProbe 0", "waitMsec 5500"])
