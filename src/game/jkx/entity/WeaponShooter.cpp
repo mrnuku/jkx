@@ -129,8 +129,7 @@ void jkxWeaponShooter::Event_Fire( ) {
 	}
 }
 
-namespace {
-jkx::weapon_t ShooterWeapon( const char *name ) {
+jkx::weapon_t jkxWeaponShooter::ShooterWeapon( const char *name ) {
 	using jkx::weapon_t;
 	if ( !*name ) {
 		return weapon_t::WP_BLASTER;
@@ -163,7 +162,6 @@ jkx::weapon_t ShooterWeapon( const char *name ) {
 		}
 	}
 	return weapon_t::WP_NONE;
-}
 }
 
 bool jkxWeaponShooter::FireWeapon( ) {

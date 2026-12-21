@@ -36,6 +36,13 @@ static_assert( jkx::GonkReserve( 2 ) == 1250 && jkx::GonkReserve( 3 ) == 1250 );
 
 #include "src/game/jkx/sp/NPCInventory.h"
 
+static_assert( jkx::PickupQuantitySP( false, false, 10, 4 ) == 10 );
+static_assert( jkx::PickupQuantitySP( false, false, 0, 4 ) == 50 );
+static_assert( jkx::PickupQuantitySP( false, true, 50, 0 ) == 0 );
+static_assert( jkx::PickupQuantitySP( false, true, 50, 4 ) == 4 );
+static_assert( jkx::PickupQuantitySP( true, false, 3, 0 ) == 3 );
+static_assert( jkx::PickupQuantitySP( true, false, 3, 1 ) == 1 );
+
 static_assert( jkx::NPCAmmoMax( jkx::weapon_t::WP_MELEE ) == 300 );
 static_assert( jkx::NPCAmmo( jkx::weapon_t::WP_NONE ).key == nullptr );
 static_assert( !jkx::AmmoGrantsWeapon( jkx::weapon_t::WP_MELEE ) );

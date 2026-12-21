@@ -11,6 +11,7 @@
 #include "jkx/weapon/SaberPickup.h"
 #include "jkx/mp/Player.h"
 #include "jkx/sp/Inventory.h"
+#include "jkx/sp/ItemData.h"
 #include "mp/match/MatchDeadline.h"
 #include "jkx/entity/ItemMotion.inl"
 
@@ -714,6 +715,7 @@ void idItem::Spawn( void ) {
 	idVec3		vSize;
 	idBounds	bounds(vec3_origin);
 
+	jkx::BindItemSP( *this );
 	const bool launch = DropBounds( *this, bounds );
 	// check for triggerbounds, which allows for non-square triggers (useful for, say, a CTF flag)
 	const bool looseItem = jkx::IsLooseCampaignItem( spawnArgs );

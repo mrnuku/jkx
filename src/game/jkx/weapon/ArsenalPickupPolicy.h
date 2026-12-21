@@ -47,8 +47,16 @@ inline const arsenalPickupPolicy_t *ArsenalPickupPolicy( int slot ) {
 	return slot >= 3 && slot <= 12 ? &policies[ slot - 3 ] : NULL;
 }
 
+namespace jkx {
+// Pickup_Weapon ignores the map count on a placed gun. A dropped gun can
+// give ownership with no ammo. Loose ammunition honors a later script count.
+constexpr int PickupQuantitySP( bool ammoOnly, bool dropped, int quantity, int count ) {
+	return ammoOnly ? ( count ? count : quantity ) : ( dropped ? count : ( quantity ? quantity : 50 ) );
+}
+}
+
 inline bool PlanArsenalPickup( const arsenalPickupPolicy_t &policy, bool ammoOnly, int sourceCount, bool owned,
-							   int current, int &amount ) {
+							   int current, int &amount, bool dropped = false, int quantity = -1 ) {
 	amount = 0;
 	if ( sourceCount < 0 || sourceCount > 1000000 || current < 0 || current > policy.maximum ||
 		 ( ammoOnly && ( policy.slot < 8 || policy.slot > 11 ) ) ) {
@@ -59,7 +67,10 @@ inline bool PlanArsenalPickup( const arsenalPickupPolicy_t &policy, bool ammoOnl
 	if ( ( owned || ( ammoOnly && policy.slot == 8 ) ) && current == policy.maximum ) {
 		return false;
 	}
-	const int requested = sourceCount > 0 ? sourceCount : ( ammoOnly ? ( policy.slot == 9 ? 4 : 3 ) : 50 );
+	if ( quantity < 0 ) {
+		quantity = ammoOnly ? ( policy.slot == 9 ? 4 : 3 ) : 50;
+	}
+	const int requested = jkx::PickupQuantitySP( ammoOnly, dropped, quantity, sourceCount );
 	const int remaining = policy.maximum - current;
 	amount				= requested < remaining ? requested : remaining;
 	return true;
