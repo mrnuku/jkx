@@ -52,8 +52,10 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 	const bool panel   = runner.baseSecurityPanel;
 	const bool battery = runner.pickupKind == MAP_PICKUP_BATTERY;
 	const bool medpac = !idStr::Icmp( runner.sourceModelClass, "item_medpak_instant" );
+	const bool saber = !idStr::Icmp( runner.sourceModelClass, "weapon_saber" );
 	out.Text( "{\n\"classname\" \"" );
-	out.Text( panel ? "campaign_panel" : battery ? "campaign_battery" : medpac ? "campaign_medpac" : "campaign_key" );
+	out.Text( panel ? "campaign_panel" : battery ? "campaign_battery" : medpac ? "campaign_medpac" :
+			  saber ? "campaign_saber" : "campaign_key" );
 	out.Text( "\"\n\"name\" \"q3_inventory_" );
 	out.Integer( runner.sourceEntity );
 	out.Text( "\"\n\"q3_source_entity\" \"" );
@@ -91,18 +93,35 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 		out.Text( "\"snd_acquire\" \"" );
 		out.Text( runner.keyPickupSound );
 		out.Text( "\"\n" );
-		if ( medpac ) {
-			// FinishSpawningItem only replaces count on ammunition and
-			// batteries. Pickup_Health consumes a nonzero authored override.
+		if ( medpac || saber ) {
+			// FinishSpawningItem only replaces count on ammunition and batteries.
 			if ( settings.entities &&
 				 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "count", "count" ) ||
 				   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "script_targetname",
 									   "source_script_targetname" ) ) ) {
 				return false;
 			}
-			out.Text( settings.academyScene ? "\"mins\" \"-8 -8 -3\"\n" : "\"mins\" \"-8 -8 -4\"\n" );
-			out.Text( "\"maxs\" \"8 8 16\"\n" );
-			// A targetname alone does not hide a medpac. Use_Item restores
+			if ( saber ) {
+				out.Text( "\"mins\" \"-16 -16 -8\"\n\"maxs\" \"16 16 16\"\n" );
+				if ( settings.academyScene && settings.entities ) {
+					// g_spawn aliases these to NPC_type, NPC_targetname and
+					// alt_fire. An absent type differs from an explicit hilt.
+					const entityView_t &source = *settings.entities;
+					const int index = runner.sourceEntity;
+					const char *const fields[][ 2 ] = { { "saberType", "NPC_type" }, { "saberColor", "NPC_targetname" },
+														{ "saberSolo", "linear" } };
+					for ( const char *const ( &field )[ 2 ] : fields ) {
+						const char *key = source.Find( index, field[ 0 ] ) ? field[ 0 ] : field[ 1 ];
+						if ( !WriteTargetString( out, source, index, key, field[ 0 ] ) ) {
+							return false;
+						}
+					}
+				}
+			} else {
+				out.Text( settings.academyScene ? "\"mins\" \"-8 -8 -3\"\n" : "\"mins\" \"-8 -8 -4\"\n" );
+				out.Text( "\"maxs\" \"8 8 16\"\n" );
+			}
+			// A targetname alone does not hide an item. Use_Item restores
 			// trigger contents only when clearing the invisible flag.
 			if ( runner.modelFlags & 32 ) {
 				out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n" );
@@ -121,7 +140,7 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 			out.Text( "\"\n" );
 		}
 		if ( runner.targetName[ 0 ] ) {
-			if ( !medpac ) {
+			if ( !medpac && !saber ) {
 				out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n" );
 			}
 			if ( settings.entities && GiveOnlyItem( *settings.entities, runner.targetName ) ) {
@@ -132,9 +151,9 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 			out.Text( "\"nodrop\" \"1\"\n" );
 		}
 	}
-	// Both campaigns raise the medpac off coplanar floors before
+	// Both campaigns raise the item off coplanar floors before
 	// choosing between suspension and the normal floor trace.
-	if ( medpac ) {
+	if ( medpac || saber ) {
 		const float origin[] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] + 1.0f };
 		out.VectorKey( "origin", origin );
 	} else {

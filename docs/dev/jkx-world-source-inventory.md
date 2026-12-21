@@ -4644,3 +4644,37 @@ Release compilation, the native volume fixture, and the combat policy fixture pa
 Academy SP rain and the MP huge lightning trigger share ExportLightningGraph. The earlier shader-only template check lost both usePhysics flags from effects/env/small_explode.efx. ReadRunnerGraph now validates the ordered stages while reading the two particle counts and impact parameters. RunnerImpact passes the authored restitution to native BSE. Collision and drawing stay client-side, independent of the authoritative strike trace.
 
 The Release RBSP suite passed. tools/tests/jkx_storm_media.py converted an isolated storm fixture with the installed Academy archives using staged Vulkan client 49E43EA49C77. The generated BSE graph has 16–20 and 6 sparks with bounce 0.2 each. Burst and steam have no impact block. This checks generated data. Visual collision, exact rotation decay and arbitrary custom graphs remain unverified.
+
+### W8 Campaign saber pickups
+
+Both pins use Pickup_Weapon to grant WP_SABER before ammo. The native converter now emits an independent campaign_saber for unassigned weapon_saber entities, with the original pickup sound and model, translated bounds, one-unit floor clearance, flags and target aliases. The existing Academy suspended player display stays with scenery. Direct touch and target_give reach idItem::Pickup. Both campaigns grant the weapon even at the Force cap. A placed item contributes the weapon quantity (50), while a dropped item supplies its count.
+
+Academy d71d53e g_items.cpp 232–270 and 309–330 gives the configured pair for player. Otherwise a solo pickup, two-handed replacement or owned two-handed primary selects the right hand and removes the left. The other branch selects the second slot. See [hilt ownership](jkx-saber-source-inventory.md#w8-campaign-hilt-ownership). Outcast 85f5846 initializes the first weapon independently. JKX uses the existing weapon lifecycle.
+
+Release RBSP and combat policy suites passed. Two isolated native Vulkan conversions with retail assets and a synthetic named pickup produced title-qualified hilt models and pickup cues. Both maps retained t118, the 32 by 32 by 24 hull and a raised origin. Only Academy carried single_2 and the green override. Client 8BD5C17D2416 and module 1AE4E9059D0F matched the linked build. Live collection, saving across replacement and the configured world model for custom player pickups still need verification. Generic NPC recipients still require an equipped saber owner and a live attachment path. Check unarmed and armed recipients independently in the weapons campaign.
+
+### W8 World dependency ledger
+
+At the W8 review, 394 of 446 registered outcomes are implemented. The 15 inactive outcomes stay separate. The following 37 active outcomes retain their existing scores (30 partial, 4 missing, 3 blocked). A row identifies the producer or check still required. A missing fixture alone does not establish a blocked implementation. Keys below omit the `world.` prefix.
+
+| Variants | Outcomes | Remaining owner and acceptance check |
+|---|---|---|
+| All four | effects.presentation | Native runner importer and BSE. Compare dustfall and fire at two frame rates against Raven’s per-frame rotation decay. Verify the evolving angle, not just the initial orientation. Stock MP path registration alone does not cover every envelope. |
+| Both SP | target-give.rule | A1 inventory and NPC equipment. Grant to an unarmed NPC and an armed NPC, inspect actual hilt attachment, weapon switch and reserve after save/load. Retain the release restriction on switching an armed NPC. |
+| Both MP | object-trajectory.rule | Private duel session owner. Compare an outside player with each participant on loose hilt impact. Academy also needs a shielded NPC or vehicle to check the immunity branch. |
+| JK2MP | emplacement.mount | Outcast MP asset and Jedi Master rules owners. Verify a valid mounted rig and compare ordinary entry against a Jedi Master carrying the world saber. |
+| JK2MP | damage-box.rule | Walker owner. Attach the damage boxes to a driven walker, forward a limb hit once, then tear down all boxes on exit. |
+| Both MP | holocron.rule | MP mode and replicated player possession. Test touch, acquired power, carrier death, drop and return in the actual Holocron mode. Keep dormant Academy source distinct from OpenJK registration. |
+| JK3SP | fighter-flyby.rule | Asset and mover owners. The separate test fighter lacks models/test/mikeg/tie_fighter.md3 and an authored mover. Check think before movement independently of Byss tracks. |
+| JK3SP | breakable-model.rule | Creature and crane owners. Qualify T3 Stamp against the mutant Rancor hull at the authored here marker. Verify crush, release and interruption with the actual victim. |
+| JK3SP | loose-object.rule | Cinematic camera and creature victim owners. Check Matrix camera timing and severed limb release during a Rancor hold. Distinguish hand contact from thrown saber hits. |
+| JK3SP | map-turret.rule, spotlight.rule, weather.rule, welder.rule | Asset conversion. Academy lacks the Nar Shaddaa cannon rig, spotlight and cone effect, bhaze cloud image and welder media. Exercise barrel and flash joints, cone detection, cloud scroll and local weld damage when the corresponding dependencies exist. |
+| Both JK3 | submap.rule | World collision and native submap import. Mixed child filters need runtime hull activation. Enter the same child under included and excluded skill or game modes and check both visible geometry and collision. |
+| JK3SP, JK3MP | weapon-shooter.rule | A6 and A8 non-player weapon execution. Fire each specialist profile from a map point without a player or NPC inventory. Verify projectile, damage and target expiry. |
+| JK3MP | ceiling-turret.track, map-turret.rule, skeletal-turret.rule | MP NPC and vehicle target owners. Compare eligible actors and walkers against ordinary clients. Test the later OpenJK temporary spectator exclusion separately once a session clock exists. |
+| JK3MP | door-passability.rule, hull-clearance.rule, speaker.rule | MP NPC owner. Exercise inactive door masters and secondary targets, a blocked investigation goal against BODY and BOTCLIP, and an NPC activator with a replicated voice bank. |
+| JK3MP | hurt-trigger.rule | MP NPC and ship owners. Check NPC disposal and occupied ship destruction after the ordinary player use callback. |
+| JK3MP | jump-pad.launch | MP jetpack movement. Replay the same pad with ordinary, floating and jetpack movement. Compare launch acceptance and velocity. |
+| JK3MP | escape-trigger.rule | MP single-player rules. Check survivor and activator awards (+100 and +500), timeout and no survivors without introducing campaign state into arena matches. |
+| JK3MP | hyperspace.rule, ship-boundary.rule | MP pilot and fighter movement. Check paired marker-relative transfer at 3 of 4 seconds, unpiloted destruction and steering for twice the authored travel time. |
+| JK3MP | rotating.rule, use-trace.rule, vacuum.rule | MP vehicle controller and radar. Check a closing course versus near miss, boarding and walker resupply, and open versus hidden riders in the same vacuum volume. |

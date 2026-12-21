@@ -404,6 +404,15 @@ entityDef campaign_key {
 	"respawn" "0"
 }
 
+entityDef campaign_saber {
+	"spawnclass" "idItem"
+	"inv_name" "#str_981127"
+	"campaign_pickup" "1"
+	"inv_weapon" "weapon_saber"
+	"usable" "1"
+	"respawn" "0"
+}
+
 entityDef campaign_medpac {
 	"spawnclass" "idItem"
 	"inv_name" "#str_981151"

@@ -615,10 +615,85 @@ static idVec3 PlayerThrowForward( const idPlayer &player ) {
 }
 
 #include "SaberEquipment.h"
+#include "SaberPickup.h"
 #include "../sp/Look.inl"
 #include "../jk3sp/weapon/Saber.inl"
 
 namespace jkx {
+static const char *PickupSaberColorJK3( const char *name ) {
+	static const char *const colors[] = { "red", "orange", "yellow", "green", "blue", "purple" };
+	if ( !idStr::Icmp( name, "random" ) ) {
+		return colors[ 1 + jk2::RandomInteger( gameLocal.random, 5 ) ];
+	}
+	for ( const char *color : colors ) {
+		if ( !idStr::Icmp( name, color ) ) {
+			return color;
+		}
+	}
+	return "blue";
+}
+
+static void PickupHiltJK3( idPlayer &actor, const idDict &item, bool hadSaber ) {
+	const char *type = item.GetString( "saberType" );
+	if ( !idStr::Icmp( type, "player" ) ) {
+		InitSabers( actor, true );
+		return;
+	}
+	const idDict *hilt = SaberDefinition( type );
+	if ( !ValidHilt( hilt ) ) {
+		// Pickup_Weapon already granted the weapon before parsing a named hilt.
+		return;
+	}
+	InitSabers( actor );
+	const idDict *primary = EquippedSaber( &actor );
+	const bool	  replace = ReplacePrimarySaberJK3( hadSaber, item.GetBool( "saberSolo" ), hilt->GetBool( "twoHanded" ),
+													primary && primary->GetBool( "twoHanded" ) );
+	const idStr	  first	  = replace ? type : actor.spawnArgs.GetString( "sab_primary" );
+	// Raven parses the definition once to choose a hand, then again to equip it.
+	// Each parse draws the random .sab color, even with a map override.
+	const char *base = hilt->GetString( "saberColor", "red" );
+	PickupSaberColorJK3( base );
+	if ( !SetSaber( actor, first, replace ? "" : type, !replace ) ) {
+		return;
+	}
+	const char *color = PickupSaberColorJK3( base );
+	if ( item.FindKey( "saberColor" ) ) {
+		color = PickupSaberColorJK3( item.GetString( "saberColor" ) );
+	}
+	const int count = hilt->GetInt( "numBlades", "1" );
+	for ( int blade = 1; blade <= count; ++blade ) {
+		const char *key		   = va( "saberColor%d", blade );
+		const char *bladeColor = !item.FindKey( "saberColor" ) && hilt->FindKey( key )
+									 ? PickupSaberColorJK3( hilt->GetString( key ) )
+									 : color;
+		actor.spawnArgs.Set( va( "sab_color%d_%d", replace ? 1 : 2, blade ), bladeColor );
+	}
+}
+
+bool PickupSaber( idPlayer &actor, const idDict &item, bool updateHud ) {
+	if ( gameLocal.CampaignTitle( ) == TITLE_UNSET || actor.health <= 0 ) {
+		return false;
+	}
+	const int slot = actor.SlotForWeapon( "weapon_saber" );
+	if ( slot < 0 ) {
+		return false;
+	}
+	const bool hadSaber = ( actor.inventory.weapons & ( 1u << slot ) ) != 0;
+	if ( !hadSaber && !actor.Give( "weapon", "weapon_saber", false, updateHud ) ) {
+		return false;
+	}
+	if ( AcademySaber( &actor ) && ( !hadSaber || item.FindKey( "saberType" ) ) ) {
+		PickupHiltJK3( actor, item, hadSaber );
+	}
+	// Both campaign weapons.dat files specify AMMO_FORCE. The weapon pickup
+	// succeeds even at the Force cap and ignores a placed entity's count.
+	const int quantity = item.GetBool( "dropped" ) ? item.GetInt( "count" ) : 50;
+	if ( quantity > 0 ) {
+		actor.Give( "ammo_force", va( "%d", quantity ), false, updateHud );
+	}
+	return true;
+}
+
 static void SaberCommand( const idCmdArgs &cmd ) {
 	idPlayer  *actor = gameLocal.GetLocalPlayer( );
 	const bool cycle = !idStr::Icmp( cmd.Argv( 0 ), "saberAttackCycle" );

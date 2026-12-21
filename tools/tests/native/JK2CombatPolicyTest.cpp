@@ -2,6 +2,15 @@
 #include "src/game/jkx/mp/ShaderRemap.h"
 #include "src/game/jkx/entity/WeatherPolicy.h"
 #include "CloudTest.inl"
+#include "src/game/jkx/weapon/SaberPickup.h"
+
+// Raven's Pickup_Saber checks the old hilt only if it was owned. The later
+// OpenJK first-pickup override is absent from the Academy release.
+static_assert( !jkx::ReplacePrimarySaberJK3( false, false, false, true ) );
+static_assert( !jkx::ReplacePrimarySaberJK3( true, false, false, false ) );
+static_assert( jkx::ReplacePrimarySaberJK3( true, true, false, false ) );
+static_assert( jkx::ReplacePrimarySaberJK3( false, false, true, false ) );
+static_assert( jkx::ReplacePrimarySaberJK3( true, false, false, true ) );
 
 namespace {
 constexpr bool WeatherPolicies( ) {

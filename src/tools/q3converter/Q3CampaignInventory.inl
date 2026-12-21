@@ -87,7 +87,10 @@ static bool ReadCampaignKeys( const bspView_t &bsp, assetSet_t &assets, const ch
 		const bool security = entities.Equal( *type, "item_security_key" );
 		const bool battery	= entities.Equal( *type, "item_battery" );
 		const bool medpac = entities.Equal( *type, "item_medpak_instant" );
-		if ( !panel && !security && !battery && !medpac && !entities.Equal( *type, "item_goodie_key" ) ) {
+		// Academy's suspended display hilt already belongs to the scenery
+		// pass. Only unassigned weapons are independent item recipients.
+		const bool saber = entities.Equal( *type, "weapon_saber" );
+		if ( !panel && !security && !battery && !medpac && !saber && !entities.Equal( *type, "item_goodie_key" ) ) {
 			continue;
 		}
 		mapScriptRunner_t runner = { };
@@ -119,9 +122,10 @@ static bool ReadCampaignKeys( const bspView_t &bsp, assetSet_t &assets, const ch
 										&sounds ) ) {
 				return false;
 			}
-		} else if ( medpac ) {
-			// Both items.dat entries use the default g_itemLoad pickup sound.
-			if ( !CollectKeyMedia( assets, sounds, runner, "models/items/medpac.md3", "sound/weapons/w_pkup.wav" ) ) {
+		} else if ( medpac || saber ) {
+			// Both titles use the default g_itemLoad pickup sound.
+			const char *model = saber ? "models/weapons2/saber/saber_w.md3" : "models/items/medpac.md3";
+			if ( !CollectKeyMedia( assets, sounds, runner, model, "sound/weapons/w_pkup.wav" ) ) {
 				return false;
 			}
 		} else if ( battery ) {
