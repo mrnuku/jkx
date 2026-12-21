@@ -85,12 +85,23 @@ def check_media(game):
         entries = re.findall(r'^"(#str_\d+)" (".*")$', table, re.M)
         if sorted(key for key, _ in entries) != sorted(labels.values()) or not all(json.loads(value) for _, value in entries):
             raise ValueError(f"{language} holdables")
+        table = (game / f"strings/{language}_jk3_selector.lang").read_text(encoding="utf8")
+        entries = re.findall(r'^\s*"(#str_\d+)"[ \t]+(".*")$', table, re.M)
+        if sorted(key for key, _ in entries) != [f"#str_{91200300 + i}" for i in range(15)] or not all(
+                json.loads(value) for _, value in entries):
+            raise ValueError(f"{language} Force selector")
     materials = (game / "materials/jk3/classic.mtr").read_text(encoding="utf8")
     media = re.findall(r'^"mtr_hud\d+" "([^"]+)"', source, re.M)
     declared = re.findall(r"^jk3/classic/\w+", materials, re.M)
     paths = re.findall(r"^map (textures/\S+)", materials, re.M)
     icons = {"jk3/classic/i_icon_" + name for name in ("seeker", "shieldwall", "big_bacta", "eweb", "cloak")}
-    if not icons.issubset(declared) or len(set(declared)) != 98 or sorted(media) != sorted(declared) or len(paths) != len(media):
+    powers = ("lt_heal", "speed", "push", "pull", "lt_telepathy", "dk_grip", "dk_l1", "dk_rage",
+              "lt_protect", "lt_absorb", "lt_healother", "dk_forceother", "dk_drain", "sight")
+    icons.update("jk3/classic/f_icon_" + name for name in powers)
+    outcast = game / "materials/jk2/force_stars.mtr"
+    if outcast.is_file() and sorted(re.findall(r"^jk2/classic/f_icon_(\w+)", outcast.read_text(encoding="utf8"), re.M)) != sorted(powers):
+        raise ValueError("Check Outcast arena Force selector icons")
+    if not icons.issubset(declared) or len(set(declared)) != 105 or sorted(media) != sorted(declared) or len(paths) != len(media):
         raise ValueError("Check Academy material registration and preload list")
     for path in paths:
         if not (game / path).is_file():

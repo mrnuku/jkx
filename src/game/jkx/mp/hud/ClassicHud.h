@@ -17,6 +17,7 @@ public:
 					  bool alignRight = false );
 	static void DrawMatch( idPlayer &view, idUserInterface &hud );
 	static bool DrawForceMenu( );
+	static const char *ForceLabelMP( bool academy, int index );
 	static void DrawRocketLock( idPlayer &view );
 	static void DrawPlayer( idPlayer &view );
 	static void InventoryCommand( idPlayer &view, const char *command );

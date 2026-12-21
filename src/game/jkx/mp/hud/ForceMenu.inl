@@ -1,6 +1,6 @@
 // Q3ForceMenu publishes the power labels in retail order, followed by
 // the controls shared by the two multiplayer menus.
-static const char *ForceLabelMP( bool academy, int index ) {
+const char *jkxClassicMatchHud::ForceLabelMP( bool academy, int index ) {
 	return common->GetLocalizedString( va( "#str_%d", ( academy ? 91200200 : 90066000 ) + index ) );
 }
 

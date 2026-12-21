@@ -1,6 +1,6 @@
 // The first 18 references follow the MP power indices. Outcast splits
 // these labels across strip packages, while Academy uses one menu table.
-static bool ExportForceLabels( assetSet_t &assets, bool academy, idStrList &owned ) {
+static bool ExportForceLabels( assetSet_t &assets, bool academy, idStrList &owned, bool campaign = false ) {
 	static const char *const keys[] = { "FORCE_HEAL",			"FORCE_JUMP",	   "FORCE_SPEED",
 										"FORCE_PUSH",			"FORCE_PULL",	   "FORCE_MINDTRICK",
 										"FORCE_GRIP",			"FORCE_LIGHTNING", "DARK_RAGE",
@@ -11,13 +11,18 @@ static bool ExportForceLabels( assetSet_t &assets, bool academy, idStrList &owne
 										"APPLY_POWERS",			"DISCARD",		   "FORCEDESC_LIGHT",
 										"FORCEDESC_DARK",		"FORCE_POWERS" };
 	constexpr int			 count	= sizeof( keys ) / sizeof( keys[ 0 ] );
-	const int				 first	= academy ? 91200200 : 90066000;
+	const int				 first	= campaign ? 91200300 : academy ? 91200200 : 90066000;
 	if ( academy ) {
 		const char *const languages[] = { "english", "french", "german", "spanish" };
 		for ( const char *language : languages ) {
 			idStr output = "{\n";
-			if ( !ReadAcademyMenuLabels( assets, language, keys, count, first, output ) ||
-				 !PublishArenaDecl( va( "strings/%s_jk3_force.lang", language ), output + "}\n", owned ) ) {
+			const idStr file   = va( "strings/%s_jk3_%s.lang", language, campaign ? "selector" : "force" );
+			if ( !ReadAcademyMenuLabels( assets, language, keys, campaign ? 15 : count, first, output ) ) {
+				return false;
+			}
+			output += "}\n";
+			if ( campaign ? !PublishGeneratedFile( file, output.c_str( ), output.Length( ) )
+						  : !PublishArenaDecl( file, output, owned ) ) {
 				return false;
 			}
 		}

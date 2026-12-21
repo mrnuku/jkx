@@ -5,7 +5,7 @@
 #include "../mp/Player.h"
 #include "../mp/hud/HudState.h"
 #include "../../vehicle/Vehicle.h"
-#include "../gamesys/ForceBindings.h"
+#include "ForceSelector.h"
 
 // Classic single-player Outcast instrumentation. Layout and colors follow Raven's
 // codeJK2 CG_DrawHUD and the lefthud/righthud rectangles in ui/hud.menu.
@@ -51,7 +51,21 @@ static void ClassicTicks( bool force, float fraction, bool datapad ) {
 static void ClassicSelection( idPlayer &player, int selected, bool selectingForce ) {
 	idStaticList<const char *, MAX_WEAPONS> icons;
 	int										center = -1;
-	if ( selectingForce ) {
+	int										selectedPower = -1;
+	if ( selectingForce && player.IsType( jkxMultiplayerPlayer::Type ) ) {
+		const jkxMultiplayerPlayer &arena = static_cast<const jkxMultiplayerPlayer &>( player );
+		for ( int power : jkx::forceOrder::arena ) {
+			const jk2ForceBinding_t &binding = jkx::ForceBinding( power );
+			if ( arena.ForceRank( binding.powerLevelKey ) <= 0 ) {
+				continue;
+			}
+			if ( !idStr::Icmp( jkx::SelectedForcePower( player ), binding.name ) ) {
+				center		  = icons.Num( );
+				selectedPower = power;
+			}
+			icons.Append( jkx::ForceIcon( power ) );
+		}
+	} else if ( selectingForce ) {
 		static const char *const iconsByPower[] = { "heal", "speed", "push", "pull", "telepathy", "grip", "l1" };
 		for ( int i = 0; i < JK2_SELECTABLE_FORCE_COUNT; ++i ) {
 			if ( player.spawnArgs.GetInt( JK2_FORCE_BINDINGS[ i ].powerLevelKey ) > 0 ) {
@@ -100,16 +114,9 @@ static void ClassicSelection( idPlayer &player, int selected, bool selectingForc
 	if ( gameLocal.isMultiplayer ) {
 		const idDict		  *strings = gameLocal.FindEntityDefDict( "classic_datapad_text", false );
 		const idDeclEntityDef *def	   = selectingForce ? NULL : player.GetWeaponDef( selected );
-		if ( strings && selectingForce ) {
-			static const char *const labels[] = { "HEAL2",		"SPEED2", "PUSH2",	   "PULL2",
-												  "MINDTRICK2", "GRIP2",  "LIGHTNING2" };
-			for ( int i = 0; i < JK2_SELECTABLE_FORCE_COUNT; i++ ) {
-				if ( !idStr::Icmp( cvarSystem->GetCVarString( "selectedForcePower" ), JK2_FORCE_BINDINGS[ i ].name ) ) {
-					jkxClassicMatchHud::Text( common->GetLocalizedString( strings->GetString( labels[ i ] ) ), 320,
-											  480 - 94 * cvarSystem->GetCVarFloat( "ui_hudScale" ), 260, colorWhite );
-					break;
-				}
-			}
+		if ( selectedPower >= 0 ) {
+			jkxClassicMatchHud::Text( jkxClassicMatchHud::ForceLabelMP( false, selectedPower ), 320,
+									  480 - 94 * cvarSystem->GetCVarFloat( "ui_hudScale" ), 260, colorWhite );
 		}
 		if ( strings && def ) {
 			for ( const classicWeaponEntry_t &entry : classicWeapons ) {
@@ -128,8 +135,10 @@ static void ClassicSelection( idPlayer &player, int selected, bool selectingForc
 		const int	x	 = offset == 0 ? 280 : ( offset < 0 ? 280 + offset * 52 : 320 + offset * 52 );
 		const char *icon = icons[ ( center + offset + icons.Num( ) ) % icons.Num( ) ];
 		renderSystem->SetColor4( 1, 1, 1, offset == 0 ? 1.0f : 0.6f );
-		jkxClassicHud::ClassicPic( x, offset == 0 ? 400 : 420, size, size,
-								   selectingForce ? va( "jk2/classic/force_%s", icon ) : icon, true );
+		jkxClassicHud::ClassicPic(
+			x, offset == 0 ? 400 : 420, size, size,
+			selectingForce ? va( selectedPower >= 0 ? "jk2/classic/f_icon_%s" : "jk2/classic/force_%s", icon ) : icon,
+			true );
 	}
 }
 

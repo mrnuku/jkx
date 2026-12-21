@@ -1006,3 +1006,9 @@ This review supersedes the older recovery and selector notes above. The comparis
 The shared Academy saber restriction setting defaults off. MP follows the release's primary-model check. SP tests actual hand occupancy. The Siege fast regeneration flag uses bit 10 of existing equipment flags. The snapshot width is unchanged. Check reordered equipment updates against the active life.
 
 Release compilation and the native BSP, Raven text, saber sweep and combat policy fixtures passed. CampaignForceLifecycleTest, ForceEligibilityTest, ForceInputTest and ForceReserveMPTest exercise decision boundaries. They do not establish live input delivery, animation timing or remote state. F2 owns victim eligibility. F5 and F6 own the remaining MP Drain, defenses, Rage and Outcast Sight. F7 owns recipient events and mode-specific exceptions. Private duel, Holocron, Jedi Master and objective-carrier restrictions require their corresponding mode state before those branches can be qualified.
+
+### F1 selector presentation
+
+The selector follows the same filtered order as command cycling. Outcast SP keeps seven powers and its campaign artwork. Academy SP uses twelve powers, retaining the existing translated names for the original seven. Both MP selectors read the player's effective ranks in the fourteen-power arena order. Jump and passive saber skills stay outside the ring.
+
+The native converter supplies the Academy campaign labels from the four retail menu tables and shares the Academy icons with MP. Outcast MP imports its own selector art. F9 must regenerate jk3-classic-hud, jk2-bots and jk3-bots, run tools/tests/jkx_classic_assets.py, and check wraparound, label, icon and cast agreement with sparse ranks in all four variants. Live presentation remains pending.
