@@ -626,7 +626,7 @@ static idVec3 PlayerThrowForward( const idPlayer &player ) {
 #include "../jk3sp/weapon/Saber.inl"
 
 namespace jkx {
-static const char *PickupSaberColorJK3( const char *name ) {
+const char *PickupSaberColorJK3( const char *name ) {
 	static const char *const colors[] = { "red", "orange", "yellow", "green", "blue", "purple" };
 	if ( !idStr::Icmp( name, "random" ) ) {
 		return colors[ 1 + jk2::RandomInteger( gameLocal.random, 5 ) ];
@@ -637,6 +637,22 @@ static const char *PickupSaberColorJK3( const char *name ) {
 		}
 	}
 	return "blue";
+}
+
+void PickupSaberColorsJK3( idDict &args, const idDict &item, const idDict *hilt, int slot ) {
+	const char *base  = hilt->GetString( "saberColor", "red" );
+	const char *color = PickupSaberColorJK3( base );
+	if ( item.FindKey( "saberColor" ) ) {
+		color = PickupSaberColorJK3( item.GetString( "saberColor" ) );
+	}
+	const int count = hilt->GetInt( "numBlades", "1" );
+	for ( int blade = 1; blade <= count; ++blade ) {
+		const char *key		   = va( "saberColor%d", blade );
+		const char *bladeColor = !item.FindKey( "saberColor" ) && hilt->FindKey( key )
+									 ? PickupSaberColorJK3( hilt->GetString( key ) )
+									 : color;
+		args.Set( va( "sab_color%d_%d", slot, blade ), bladeColor );
+	}
 }
 
 static void PickupHiltJK3( idPlayer &actor, const idDict &item, bool hadSaber ) {
@@ -662,18 +678,7 @@ static void PickupHiltJK3( idPlayer &actor, const idDict &item, bool hadSaber ) 
 	if ( !SetSaber( actor, first, replace ? "" : type, !replace ) ) {
 		return;
 	}
-	const char *color = PickupSaberColorJK3( base );
-	if ( item.FindKey( "saberColor" ) ) {
-		color = PickupSaberColorJK3( item.GetString( "saberColor" ) );
-	}
-	const int count = hilt->GetInt( "numBlades", "1" );
-	for ( int blade = 1; blade <= count; ++blade ) {
-		const char *key		   = va( "saberColor%d", blade );
-		const char *bladeColor = !item.FindKey( "saberColor" ) && hilt->FindKey( key )
-									 ? PickupSaberColorJK3( hilt->GetString( key ) )
-									 : color;
-		actor.spawnArgs.Set( va( "sab_color%d_%d", replace ? 1 : 2, blade ), bladeColor );
-	}
+	PickupSaberColorsJK3( actor.spawnArgs, item, hilt, replace ? 1 : 2 );
 }
 
 bool PickupSaber( idPlayer &actor, const idDict &item, bool updateHud ) {
@@ -728,8 +733,7 @@ void jkxWeaponSaber::RegisterCommands( ) {
 	cmdSystem->AddCommand( "saberAttackCycle", jkx::SaberCommand, CMD_FL_GAME, "cycle saber style or active blades" );
 }
 
-
-static idVec3 SaberTint( const idPlayer &player, int slot = 1, int blade = 1 ) {
+idVec3 jkx::SaberNameTint( const char *name ) {
 	struct saberColor_t {
 		const char *name;
 		idVec3		tint;
@@ -741,12 +745,6 @@ static idVec3 SaberTint( const idPlayer &player, int slot = 1, int blade = 1 ) {
 											{ "orange", idVec3( 1.0f, 0.40f, 0.09f ) },
 											{ "yellow", idVec3( 1.0f, 0.84f, 0.16f ) },
 											{ "purple", idVec3( 0.70f, 0.30f, 1.0f ) } };
-	const char				 *name = jkx::EquippedSaber( &player )
-										 ? player.spawnArgs.GetString( va( "sab_color%d_%d", slot, blade ), "yellow" )
-										 : saberColor.GetString( );
-	if ( idStr::Icmp( name, "default" ) == 0 ) {
-		name = player.spawnArgs.GetString( "saber_color", "blue" );
-	}
 	const saberColor_t *color = &palette[ 0 ];
 	for ( const saberColor_t &candidate : palette ) {
 		if ( idStr::Icmp( name, candidate.name ) == 0 ) {
@@ -755,6 +753,16 @@ static idVec3 SaberTint( const idPlayer &player, int slot = 1, int blade = 1 ) {
 		}
 	}
 	return color->tint;
+}
+
+static idVec3 SaberTint( const idPlayer &player, int slot = 1, int blade = 1 ) {
+	const char *name = jkx::EquippedSaber( &player )
+						   ? player.spawnArgs.GetString( va( "sab_color%d_%d", slot, blade ), "yellow" )
+						   : saberColor.GetString( );
+	if ( idStr::Icmp( name, "default" ) == 0 ) {
+		name = player.spawnArgs.GetString( "saber_color", "blue" );
+	}
+	return jkx::SaberNameTint( name );
 }
 
 CLASS_DECLARATION( rvWeapon, jkxWeaponSaber )

@@ -36,6 +36,7 @@ public:
 	bool ApplySpecialMoveDelta( idVec3 &delta, float speedScale );
 	bool RearAttackWatchPoint( idVec3 &point );
 	bool ReadBladeSocket( idVec3 &base, idMat3 &axis );
+	void RefreshPickupHilts( bool equip );
 	bool SetSaberActive( bool active );
 	int LocomotionStyle( ) const;
 	const char *SaberGait( const char *current );

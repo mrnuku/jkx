@@ -2644,3 +2644,7 @@ See [specialist shooters](jkx-world-source-inventory.md#w8-specialist-shooters) 
 ### A9 campaign disarm recheck
 
 On Vulkan build FC5C779E28BC the Kejim Post and Yavin1b probes initially read 87 energy after the 250 ms observation interval. Passive regeneration had already refunded two points. The fixture now postpones regeneration during each sample and still requires an exact 15-point debit. All seven cases ended at 85. Only front-facing rank two disarmed a live receiver, dropping one E-11 per map with 15 rounds and velocity (-492, 0, 150). Rank one, the rear approach and Academy's no-flee guard retained their rifles. This isolates the debit without changing player recovery.
+
+### W8 NPC pickup integration
+
+Both campaigns passed the seven combined E-11 disarm cases again on D1A2258CCBAC after [NPC saber grants](jkx-world-source-inventory.md#w8-npc-saber-grants) added hilt teardown to Disarm. Both front-facing rank-two drops retained 15 rounds and velocity (-492, 0, 150). This does not resolve signed ammo debt.

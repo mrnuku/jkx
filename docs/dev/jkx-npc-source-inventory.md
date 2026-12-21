@@ -5331,3 +5331,7 @@ The Academy Saboteur can now lose cloak to a DEMP2 hit or pulse for 3–10 secon
 ### F7 possession
 
 The controlled NPC consumes the jump command through native monster movement. Restore prior team membership on charm expiry. Reset guard awareness after the confusion response. Check [control release and exceptions](jkx-force-source-inventory.md#f7-telepathy-and-team-powers) after save and reload.
+
+### W8 NPC pickup integration
+
+[Campaign equipment transfer](jkx-world-source-inventory.md#w8-npc-saber-grants) preserves the currently held rifle when granting a saber, and attaches the first hilt when the recipient is unarmed. Returning to a blaster releases pickup attachments. The two-title Vulkan check covered grant and reload, not a scripted swap back to the blaster.

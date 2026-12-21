@@ -267,10 +267,24 @@ void jkxJedi::Spawn( ) {
 						  spawnArgs.GetString( "npc_rank" ), saberAnimLevel );
 	}
 	move.fl.allowDirectional = true;
-	if ( AcademyBehavior( ) && !spawnArgs.GetBool( "saber_equipped", "1" ) ) {
-		spawnArgs.SetBool( "no_ranged_fire", true );
-		return;
+	// A scripted WP_NONE recipient has no hilt until Pickup_Weapon equips it.
+	if ( !spawnArgs.GetBool( "saber_equipped", "1" ) ) {
+		if ( AcademyBehavior( ) ) {
+			spawnArgs.SetBool( "no_ranged_fire", true );
+			return;
+		}
+		if ( spawnArgs.GetBool( "weapon_none" ) ) {
+			return;
+		}
 	}
+	hilt = CreateSaberHilts( );
+	if ( AcademyBehavior( ) && spawnArgs.GetBool( "sithSword" ) ) {
+		spawnArgs.SetInt( "swordCharges", 2 * idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) );
+	}
+}
+
+idAnimatedEntity *jkxNPC::CreateSaberHilts( ) {
+	idAnimatedEntity *primary = NULL;
 	idDict args;
 	args.Set( "classname", "duelist_hilt" );
 	args.Set( "title", jkx::GameTitleName( GetGameTitle( ) ) );
@@ -284,7 +298,7 @@ void jkxJedi::Spawn( ) {
 		academyHilt = "jk3_saber_";
 		academyHilt += spawnArgs.GetString( "saber", "reborn" );
 		hiltDef = academyHilt;
-	} else if ( kyleClass ) {
+	} else if ( !idStr::Icmp( npcClass, "kyle" ) ) {
 		hiltDef = "weapon_saber";
 	} else if ( !idStr::Icmp( npcClass, "luke" ) ) {
 		hiltDef = "saber_hilt_luke";
@@ -292,9 +306,13 @@ void jkxJedi::Spawn( ) {
 		hiltDef = "saber_hilt_desann";
 	}
 	const idDict *definition = gameLocal.FindEntityDefDict( hiltDef, false );
+	if ( definition == NULL && spawnArgs.FindKey( "pickupNoRanged" ) ) {
+		gameLocal.Warning( "Missing pickup hilt %s on %s", hiltDef, GetName( ) );
+		return NULL;
+	}
 	if ( definition == NULL ) {
 		gameLocal.Error( "Missing saber hilt definition %s for %s", hiltDef, GetName( ) );
-		return;
+		return primary;
 	}
 	if ( academy ) {
 		spawnArgs.SetInt( "sab_maxChain", definition->GetInt( "maxChain" ) );
@@ -314,21 +332,18 @@ void jkxJedi::Spawn( ) {
 	args.Set( "throw_hilt_def", hiltDef );
 	idEntity *entity = NULL;
 	if ( gameLocal.SpawnEntityDef( args, &entity, false ) && entity != NULL ) {
-		hilt = static_cast<idAnimatedEntity *>( entity );
-		entity->BindToJoint( this, spawnArgs.GetString( "saber_hand" ), true );
+		primary = static_cast<idAnimatedEntity *>( entity );
+		entity->BindToJoint( this, spawnArgs.GetString( "saber_hand", "rhang_tag_bone" ), true );
 		entity->GetPhysics( )->SetOrigin( spawnArgs.GetVector( "saber_hand_origin" ) );
 		idMat3 handAxis;
-		spawnArgs.GetMatrix( "saber_hand_axis", NULL, handAxis );
+		spawnArgs.GetMatrix( "saber_hand_axis", "1 0 0 0 1 0 0 0 1", handAxis );
 		entity->GetPhysics( )->SetAxis( handAxis );
 		entity->GetPhysics( )->SetContents( 0 );
 		if ( DebugActions( ) ) {
-			const idRenderModel *model = hilt.GetEntity( )->GetAnimator( )->ModelHandle( );
+			const idRenderModel *model = primary->GetAnimator( )->ModelHandle( );
 			gameLocal.Printf( "JEDI_HILT actor=%s definition=%s mesh=%s\n", GetName( ), hiltDef,
 							  model != NULL ? model->Name( ) : "<missing>" );
 		}
-	}
-	if ( academy && spawnArgs.GetBool( "sithSword" ) ) {
-		spawnArgs.SetInt( "swordCharges", 2 * idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) );
 	}
 	if ( academy && ( spawnArgs.FindKey( "saber2" ) || spawnArgs.GetBool( "scepter" ) ) ) {
 		const bool	scepter = spawnArgs.GetBool( "scepter" );
@@ -337,7 +352,7 @@ void jkxJedi::Spawn( ) {
 		const idDict *second = gameLocal.FindEntityDefDict( secondDef, false );
 		if ( !second || animator.GetJointHandle( "lhang_tag_bone" ) == INVALID_JOINT ) {
 			gameLocal.Warning( "Missing left saber binding %s on %s", secondDef.c_str( ), GetName( ) );
-			return;
+			return primary;
 		}
 		args.Set( "model", second->GetString( scepter ? "model" : "hilt" ) );
 		args.Set( "throw_hilt_def", secondDef );
@@ -353,6 +368,7 @@ void jkxJedi::Spawn( ) {
 			}
 		}
 	}
+	return primary;
 }
 
 idAnimatedEntity *jkxJedi::OffhandHilt( ) const {
@@ -360,6 +376,8 @@ idAnimatedEntity *jkxJedi::OffhandHilt( ) const {
 	left.SetSpawnId( spawnArgs.GetInt( "offhandHilt" ) );
 	return left.GetEntity( );
 }
+
+#include "NPC_Saber.inl"
 
 jkxJedi::~jkxJedi( ) {
 	ClearThrownSaber( );
@@ -5927,9 +5945,9 @@ void jkxJedi::UpdateSecondBlade( float extension, bool damaging ) {
 	trace_t		solid;
 	jkx::TraceHeldBlade( *this, base, -axis[ 0 ], length, solid );
 	idPlayer *viewer = gameLocal.GetLocalPlayer( );
-	secondBlade.Present( *this, base, solid.endpos, spawnArgs.GetVector( "saber_tint" ), extension, 0,
-						 viewer ? viewer->GetRenderView( ) : NULL, solid.fraction >= 1.0f, damaging, true,
-						 radius / 3.0f );
+	secondBlade.Present(
+		*this, base, solid.endpos, spawnArgs.GetVector( "saber_tint2", spawnArgs.GetString( "saber_tint", "0 0 0" ) ),
+		extension, 0, viewer ? viewer->GetRenderView( ) : NULL, solid.fraction >= 1.0f, damaging, true, radius / 3.0f );
 	if ( spawnArgs.GetBool( "saber_active" ) && length > 1.0f && ( solid.endpos - base ).LengthSqr( ) > 0.0001f ) {
 		saberMoves.SubmitBlade( *this, base, solid.endpos, saberAnimLevel, damaging, index );
 		if ( DebugActions( ) && gameLocal.isNewFrame ) {
