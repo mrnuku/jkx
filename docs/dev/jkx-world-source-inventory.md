@@ -2695,7 +2695,9 @@ Additional variants reviewed against `2909bd671`
 
 [Grant linked items to an activator](#scope-world-target-give)
 
-- **JK2SP, JK2MP, JK3SP, JK3MP** · missing. Imported targets omit target_give. Native idTarget_Give exists but cannot grant a linked retail pickup without a source binding.
+- **Initial finding across all four variants** · Imported targets omitted target_give. Native idTarget_Give could not grant a linked retail pickup without a source binding.
+- **JK2MP, JK3MP** · [UseTargetGive](../../src/game/jkx/entity/TargetActions.inl "UseTargetGive") now routes eligible items to the server pickup owner and unlinks the target even on refusal. Item-specific power rules remain with their consumers.
+- **JK2SP, JK3SP** · partial. See [single-use grants](#w8-single-use-campaign-grants), [instant medpacs](#w8-instant-health-pickups) and [remaining saber handoff checks](#w8-galak-armor-grants).
 
 ### Implementation world-target-kill
 
@@ -4620,3 +4622,11 @@ JK2MP 85f5846 and JK3MP d71d53e route MakeDeadSaber through G_MissileImpact. The
 [BlockDeadSaber](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::BlockDeadSaber") uses the held guard, the existing clash event and the existing eight-bit guard move. Rising or retreating lowers defense once. Effective one absorbs, two redirects around view forward and zero or three reflect about the incoming direction with narrower spread. No damage, new owner, renewed lifetime or bounce decrement. Academy heavy-only shields and private-duel exclusion require their respective target and mode flags. Recoverable blades and mode objects remain separate.
 
 Compile-time ItemMotion checks cover spent bounces, force fields and rank penalties. W9 needs a live block on each title, verifying the reflected velocity, reaction, cooldown, unchanged spin and remote hilt expiration.
+
+### W8 Instant health pickups
+
+Raven JK2SP 85f5846 and JK3SP d71d53e in game/g_items.cpp distinguish instant medpacs from carried bacta. FinishSpawningItem overrides ammunition and battery counts, leaving health alone. Pickup_Health applies signed nonzero count or the definition quantity, capped at maximum. Academy BG_CanItemBeGrabbed additionally rejects active Rage. OpenJK 260c59c2 retains both gates. Both game/g_items.c arena implementations also test the base item quantity for overheal. The supported arena medpac is 25 even if a map sets count to 5 or 100. Arena Rage still requires the active power state, independent of rank.
+
+[ReadCampaignKeys](../../src/tools/q3converter/Q3CampaignInventory.inl "ReadCampaignKeys") resolves the loose model and sound. [WriteCampaignPickup](../../src/tools/q3converter/Q3CampaignKey.inl "WriteCampaignPickup") lowers the authored aliases, signed override, team and skill restrictions, suspension and visibility. An incoming target name alone leaves the pickup visible. [Spawn](../../src/game/Item.cpp "idItem::Spawn") uses the title-specific imported box for the trigger and native floor collision. Direct use and ordinary touch now apply the same campaign gates as Use_Target_Give. Visible medpacs no longer give health to a relay activator. Invisible ones reveal on first activation. BSET_USE script dispatch on item activation still needs a script binding.
+
+[GiveItem](../../src/game/Player.cpp "idPlayer::GiveItem@1") and the NPC recipient share the gaze eligibility check and the [signed quantity](../../src/game/jkx/entity/HealthPickup.h "HealthPickupAmount") used by [arena pickups](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::PickupArenaItem"). Generic healing, armor and portable bacta are independent. Native inventory and BSP fixtures passed for overrides, caps, flags, team isolation, aliases and bounds. W9 should retry a rejected Academy grant after Rage, check 50 + 7, full-health refusal, direct use and one outgoing activation in both campaigns. Existing maps require reconversion for new loose placements. No campaign map was rebaked.

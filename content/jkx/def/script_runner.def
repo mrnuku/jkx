@@ -404,6 +404,15 @@ entityDef campaign_key {
 	"respawn" "0"
 }
 
+entityDef campaign_medpac {
+	"spawnclass" "idItem"
+	"inv_name" "#str_981151"
+	"campaign_pickup" "1"
+	"inv_health" "20"
+	"usable" "1"
+	"respawn" "0"
+}
+
 entityDef campaign_battery {
 	"spawnclass" "idItem"
 	"inv_name" "#str_981152"

@@ -715,7 +715,11 @@ void idItem::Spawn( void ) {
 
 	const bool launch = DropBounds( *this, bounds );
 	// check for triggerbounds, which allows for non-square triggers (useful for, say, a CTF flag)
-	if ( !launch && spawnArgs.GetVector( "triggerbounds", "16 16 16", vSize ) ) {
+	const bool medpac = jkx::IsCampaignMedpac( spawnArgs );
+	if ( medpac ) {
+		spawnArgs.GetVector( "mins", "-8 -8 -4", bounds[ 0 ] );
+		spawnArgs.GetVector( "maxs", "8 8 16", bounds[ 1 ] );
+	} else if ( !launch && spawnArgs.GetVector( "triggerbounds", "16 16 16", vSize ) ) {
 		bounds.AddPoint(idVec3( vSize.x*0.5f,  vSize.y*0.5f, 0.0f));
 		bounds.AddPoint(idVec3(-vSize.x*0.5f, -vSize.y*0.5f, vSize.z));
 	} else if ( !launch ) {
@@ -736,7 +740,8 @@ void idItem::Spawn( void ) {
 // RAVEN END
 // RAVEN BEGIN
 // ddynerman: multiple clip worlds
-	trigger->Link( this, 0, GetPhysics( )->GetOrigin( ), launch ? mat3_identity : GetPhysics( )->GetAxis( ) );
+	trigger->Link( this, 0, GetPhysics( )->GetOrigin( ),
+				   ( launch || medpac ) ? mat3_identity : GetPhysics( )->GetAxis( ) );
 	// RAVEN END
 
 	physicsObj.SetSelf ( this );
@@ -750,7 +755,7 @@ void idItem::Spawn( void ) {
 	const bool		   jk2FloorPickup = idStr::Icmp( itemClass, "cargo_battery" ) == 0 ||
 										idStr::Icmp( itemClass, "rack_energy" ) == 0 ||
 										idStr::Icmp( itemClass, "rack_energy_hard" ) == 0;
-	if ( launch ) {
+	if ( launch || medpac ) {
 		idTraceModel hull( bounds );
 		hull.Rotate( GetPhysics( )->GetAxis( ).Transpose( ) );
 		physicsObj.SetClipModel( new idClipModel( hull ), 1.0f );
@@ -806,6 +811,9 @@ void idItem::Spawn( void ) {
 	orgOrigin = GetPhysics()->GetOrigin();
 
 	canPickUp = !( spawnArgs.GetBool( "triggerFirst" ) || spawnArgs.GetBool( "no_touch" ) );
+	if ( medpac ) {
+		trigger->SetContents( canPickUp ? CONTENTS_TRIGGER | CONTENTS_ITEMCLIP : 0 );
+	}
 
 	inViewTime = -1000;
 	lastCycle = -1;
@@ -1213,7 +1221,8 @@ idItem::Show
 void idItem::Show( void ) {
 	srvReady = 1;
 	idEntity::Show( );
-	trigger->SetContents( CONTENTS_TRIGGER );
+	const bool medpac = jkx::IsCampaignMedpac( spawnArgs );
+	trigger->SetContents( medpac ? CONTENTS_TRIGGER | CONTENTS_ITEMCLIP : CONTENTS_TRIGGER );
 }
 
 /*
@@ -1418,7 +1427,14 @@ void idItem::Event_Touch( idEntity *other, trace_t *trace ) {
 		return;
 	}
 
-	Pickup( static_cast<idPlayer *>(other) );
+	idPlayer &player = *static_cast<idPlayer *>( other );
+	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && spawnArgs.GetBool( "campaign_pickup" ) ) {
+		const int flags = spawnArgs.GetInt( "spawnflags", spawnArgs.GetString( "source_spawnflags", "0" ) );
+		if ( player.health <= 0 || !jkx::CanGiveItemSP( player, *this, flags ) ) {
+			return;
+		}
+	}
+	Pickup( &player );
 }
 
 /*
@@ -1446,6 +1462,12 @@ void idItem::Event_Trigger( idEntity *activator ) {
 				PostEventMS( &EV_DropToFloor, 0 );
 			}
 		}
+		return;
+	}
+
+	// SP RespawnItem is empty. A relay activating an already visible
+	// medpac must not hand it to the player who started the chain.
+	if ( jkx::IsCampaignMedpac( spawnArgs ) ) {
 		return;
 	}
 

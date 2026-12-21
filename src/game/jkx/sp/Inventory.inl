@@ -1,6 +1,10 @@
 // Included by Player.cpp. The same inv_* dictionaries drive inventory, saves and the datapad.
 namespace jkx {
 
+bool IsCampaignMedpac( const idDict &item ) {
+	return gameLocal.CampaignTitle( ) != TITLE_UNSET && item.GetBool( "campaign_pickup" ) && item.GetInt( "inv_health" ) > 0;
+}
+
 bool GoodieKey( const idDict &item ) {
 	return item.GetBool( "inv_goodie_key" ) || !idStr::Icmp( item.GetString( "inv_name" ), "#str_981114" );
 }

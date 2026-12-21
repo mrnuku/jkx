@@ -13,6 +13,8 @@
 #include "jkx/entity/TeleportPolicy.h"
 #include "jkx/sp/Score.h"
 #include "jkx/sp/Inventory.h"
+#include "jkx/sp/Look.h"
+#include "jkx/entity/HealthPickup.h"
 #include "jkx/sp/DeathDrops.h"
 #include "jkx/gamesys/Character.h"
 #include "jkx/jk3sp/script/Campaign.h"
@@ -6792,9 +6794,18 @@ bool idPlayer::GiveItem( idItem *item, bool updateHud ) {
 	}
 
 	item->GetAttributes( attr );
-	if ( !gameLocal.isMultiplayer && attr.FindKey( "ammo_force" ) && UsesJediMovementBounds( ) ) {
+	if ( UsesJediMovementBounds( ) ) {
 		const int count = item->spawnArgs.GetInt( "count" );
-		if ( count ) {
+		const int quantity = attr.GetInt( "health" );
+		if ( quantity > 0 ) {
+			const bool rage = spawnArgs.GetInt( "force_rage_until" ) > gameLocal.time;
+			if ( health <= 0 ||
+				 !jkx::LookAtHealth( GetGameTitle( ) == jkx::GAME_JK3, rage, health, inventory.maxHealth ) ) {
+				return false;
+			}
+			attr.SetInt( "health", jkx::HealthPickupAmount( health, inventory.maxHealth, quantity, count ) );
+		}
+		if ( count && attr.FindKey( "ammo_force" ) ) {
 			attr.SetInt( "ammo_force", count );
 		}
 	}
@@ -9566,6 +9577,17 @@ bool idPlayer::CampaignUse( ) {
 					ClearFocus( );
 					return true;
 				}
+			}
+			if ( target->IsType( idItem::Type ) && jkx::IsCampaignMedpac( target->spawnArgs ) ) {
+				idItem	 &item	= *static_cast<idItem *>( target );
+				const int flags = item.spawnArgs.GetInt( "source_spawnflags" );
+				if ( item.IsHidden( ) || item.pickedUp || item.spawnArgs.GetBool( "no_touch" ) ||
+					 ( GetGameTitle( ) == jkx::GAME_JK3 && ( flags & 128 ) &&
+					   !item.TouchesPickup( GetPhysics( )->GetAbsBounds( ) ) ) ||
+					 !jkx::CanGiveItemSP( *this, item, flags ) ) {
+					return false;
+				}
+				return item.Pickup( this );
 			}
 			if ( !UsesCampaignSeat( target ) ) {
 				StartUsePose( );

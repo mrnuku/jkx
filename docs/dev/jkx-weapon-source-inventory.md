@@ -1811,8 +1811,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Apply instant health pickup limits](#scope-weapon-health-grant)
 
-- **JK2SP, JK3SP** · partial · `weapon.health-grant.sp.owner1` · `src/game/Player.cpp:idPlayer::Give`. GiveItem forwards health to Give, which rejects at boundaryHealth and clamps increments. Retail per-class exceptions unconfirmed.
-- **JK2MP, JK3MP** · partial · `weapon.health-grant.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem`. PickupArenaItem handles immediate medpaks up to maxHealth, taking positive count or a default 25. Larger overhealth classes unverified.
+[W8 conversion, touch order and fixtures](jkx-world-source-inventory.md#w8-instant-health-pickups)
+
+- **JK2SP, JK3SP** · partial · `weapon.health-grant.sp.owner1` · `src/game/Player.cpp:idPlayer::Give`. GiveItem now checks maximum health and Academy Rage before applying the signed count or item quantity. Give retains the final cap. Retail per-class exceptions remain unconfirmed.
+- **JK2MP, JK3MP** · partial · `weapon.health-grant.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem`. PickupArenaItem applies signed nonzero count or 25 up to maxHealth. Arena Rage needs an active power producer. Overhealth classes remain unverified.
 
 ### Implementation weapon-immediate-fire
 

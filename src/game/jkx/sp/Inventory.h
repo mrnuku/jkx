@@ -1,6 +1,7 @@
 #pragma once
 
 class idActor;
+class idItem;
 class idDict;
 class idPlayer;
 
@@ -53,6 +54,8 @@ constexpr int FreeSecurityKeySlot( const char *const ( &messages )[ MAX_SECURITY
 	return -1;
 }
 
+bool IsCampaignMedpac( const idDict &item );
+bool CanGiveItemSP( idActor &actor, const idItem &item, int flags );
 bool GoodieKey( const idDict &item );
 const char *SecurityKeyName( const idDict &item );
 void SetKeyIdentity( idDict &item, const char *name, bool goodie );
