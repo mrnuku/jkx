@@ -8137,28 +8137,43 @@ bool idPlayer::GiveInventoryItem( idDict *item, bool updateHud ) {
 	if ( gameLocal.isMultiplayer && spectating ) {
 		return false;
 	}
-	const char *security = jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET
-							   ? jkx::SecurityKeyName( *item )
-							   : "";
+	const bool	campaign = jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET;
+	const char *security = campaign ? jkx::SecurityKeyName( *item ) : "";
+	const char *holdable = campaign ? jkx::PlayerHoldableSP( *item ) : NULL;
+	const bool	deployable =
+		holdable && ( !idStr::Cmp( holdable, "sentry_count" ) || !idStr::Cmp( holdable, "seeker_count" ) );
 	if ( *security && !jkx::AcceptSecurityKey( jkx::SecurityKeyCount( *this ) ) ) {
 		return false;
 	}
-
-// RAVEN BEGIN
-// mwhitlock: Dynamic memory consolidation
-	RV_PUSH_HEAP_MEM(this);
-// RAVEN END
-	idDict *entry = new idDict( *item );
-	if ( *security ) {
-		char message[ jkx::SECURITY_KEY_BYTES ];
-		idStr::Copynz( message, security, sizeof( message ) );
-		entry->Set( "inv_security_key", message );
+	if ( holdable ) {
+		// BG_CanItemBeGrabbed caps each normal holdable separately. Keys
+		// follow that range and continue through their own ownership rules.
+		const int count = deployable ? spawnArgs.GetInt( holdable ) : jkx::CountHoldableSP( *this, holdable );
+		if ( !jkx::HoldableRoomSP( count ) ) {
+			return false;
+		}
+		if ( deployable ) {
+			// These use the existing deploy command and map-travel counters.
+			spawnArgs.SetInt( holdable, count + 1 );
+		}
 	}
-	inventory.items.Append( entry );
-	// RAVEN BEGIN
-	// mwhitlock: Dynamic memory consolidation
-	RV_POP_HEAP();
-// RAVEN END
+	if ( !deployable ) {
+		// RAVEN BEGIN
+		// mwhitlock: Dynamic memory consolidation
+		RV_PUSH_HEAP_MEM( this );
+		// RAVEN END
+		idDict *entry = new idDict( *item );
+		if ( *security ) {
+			char message[ jkx::SECURITY_KEY_BYTES ];
+			idStr::Copynz( message, security, sizeof( message ) );
+			entry->Set( "inv_security_key", message );
+		}
+		inventory.items.Append( entry );
+		// RAVEN BEGIN
+		// mwhitlock: Dynamic memory consolidation
+		RV_POP_HEAP( );
+		// RAVEN END
+	}
 
 	if ( updateHud && hud ) {
 		const char *itemName = common->GetLocalizedString( item->GetString( "inv_name" ) );
@@ -9706,7 +9721,7 @@ bool idPlayer::CampaignUse( ) {
 				idItem	 &item	= *static_cast<idItem *>( target );
 				const int flags =
 					item.spawnArgs.GetInt( "spawnflags", item.spawnArgs.GetString( "source_spawnflags", "0" ) );
-				if ( item.IsHidden( ) || item.pickedUp || item.spawnArgs.GetBool( "no_touch" ) ||
+				if ( !item.CanPickUp( ) || item.pickedUp || item.spawnArgs.GetBool( "no_touch" ) ||
 					 ( GetGameTitle( ) == jkx::GAME_JK3 && ( flags & 128 ) &&
 					   !item.TouchesPickup( GetPhysics( )->GetAbsBounds( ) ) ) ||
 					 !jkx::CanGiveItemSP( *this, item, flags ) ) {

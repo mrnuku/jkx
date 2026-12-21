@@ -24,6 +24,9 @@ static void UseMovementTargetSP( const idDict &args, idEntity *actor, bool gravi
 }
 
 bool CanGiveItemSP( idActor &actor, const idItem &item, int flags ) {
+	if ( !PickupActorSP( actor ) ) {
+		return false;
+	}
 	const int now = gameLocal.time;
 	const gameTitle_t title = actor.GetGameTitle( );
 	const char		 *team	= item.spawnArgs.GetString( "source_team" );

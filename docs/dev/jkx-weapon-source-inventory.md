@@ -1877,8 +1877,8 @@ Additional variants reviewed against `2909bd671`
 
 [Admit pickup contact and dispatch the grant](#scope-weapon-pickup-touch)
 
-- **JK2SP, JK3SP** · partial · `weapon.pickup-touch.sp.owner1` · `src/game/jkx/weapon/ArsenalPickup.cpp:jkxArsenalPickup::Pickup`. Event_Touch tests player and pickup availability, then arsenal pickups apply eligibility and target activation. Retail touch-volume limits and all item types unverified.
-- **JK2MP, JK3MP** · partial · `weapon.pickup-touch.mp.owner2` · `src/game/jkx/jk2mp/ArenaPickup.cpp:jkxArenaPickup::GiveToPlayer`. Event_Touch leads through idItem::Pickup and GiveToPlayer to server-side arena eligibility. No matching local CG_TouchItem prediction confirmed.
+- **JK2SP, JK3SP** · implemented · `weapon.pickup-touch.sp.owner1` · See [pickup contact and admission](#a1-pickup-contact-and-admission) for placement, actor eligibility and the unreachable client prediction path.
+- **JK2MP, JK3MP** · partial · `weapon.pickup-touch.mp.owner2` · `src/game/jkx/jk2mp/ArenaPickup.cpp:jkxArenaPickup::GiveToPlayer`. See [pickup contact and admission](#a1-pickup-contact-and-admission) for server contact, eligibility and prediction dependencies.
 
 ### Implementation weapon-powerup-expiry
 
@@ -2284,3 +2284,13 @@ The [native importer](../../src/tools/q3converter/Q3CampaignInventory.inl "ReadC
 Raven SP g_items.cpp 85f5846 and d71d53e8 and both bg_misc.cpp checks agree on maximum health as the armor ceiling and the authored quantity as the shield grant. Pickup_Health honors nonzero signed count. Academy alone checks active Rage. ITM_AddArmor and ITM_AddHealth station callers have distinct transfer rules tracked under World. [GiveLooseAmmoSP](../../src/game/Player.cpp "GiveLooseAmmoSP") shares reserve limits with arsenal pickups. A missing deployable may be granted even at capacity. Rockets never grant the launcher. Signed ammo stops at empty to preserve Q4 unlimited reserves. The unused emplaced pool has no ordinary SP player recipient.
 
 Release and combat policy, Raven text and native RBSP fixtures passed, including 20 supply and title combinations, delayed use and signed bounds. Runtime placement, save/load, Academy overlap and script callbacks remain for A9. A native start-solid placement currently rests with a warning instead of Raven removal.
+
+### A1 pickup contact and admission
+
+The original SP clients at 85f5846 and d71d53e8 and both OpenJK campaigns return after interpolation in CG_PredictPlayerState. Their CG_TouchItem calls are unreachable. Both server G_TouchTriggers paths comment out the broader item test and use entity contact. [PlaceCampaignItem](../../src/game/Item.cpp "PlaceCampaignItem") sweeps the same item bounds as touch after the spawn delay. Reject an embedded start before enabling pickups, skip suspended or bound items and retain mover contacts. Segment the descent to respect Q4 trace length. This supersedes the earlier start-solid finding.
+
+[TouchCampaignItemSP](../../src/game/jkx/ai/NPC.cpp "jkx::TouchCampaignItemSP") uses the same class, control, faction and drop checks as scripted grants. Only a successful NPC grant hides and removes a physical item. Academy requires a matching recovery goal for eligible drops. Legacy walker pilots cannot pick up items. The OpenJK Academy use-only extension remains separate from original touch rules. Ordinary holdables cap at five per type, keys use independent slots. Selection and consumption remain A7.
+
+Both MP G_TouchTriggers implementations query a 40-unit horizontal box. [PlayerTouchesItemMP](../../src/game/jkx/mp/ItemTouch.h "PlayerTouchesItemMP") accounts for the placed eight-unit hull and one unit of link padding, or the larger launched hull. X spans minus 49 through 44 for placed items and minus 50 through 44 for drops. Y and Z allow 36 units in either direction from the retail player origin. Preserve actual hull contacts for other triggers. [ExcludeArenaItem](../../src/game/jkx/mp/ItemEligibility.h "ExcludeArenaItem") applies notteam or notfree before registration. Duel, Power Duel, Siege and disabled Force masks filter supplies after registration. A deployed seeker does not occupy a carried slot. Duplicate contacts reject hidden items and placeholders.
+
+MP CG_TouchItem is live and belongs to command replay. Pending checks include contested grants, rejected prediction, active Rage from Force, restricted-mode equipment, dynamic `disable_<classname>` replication and A7 holdable selection. Native combat policy fixtures passed for contact edges, floor segments, suspension, team and mode gating, walker exclusion and carried counts. A9 checks physical floors, moving supports, contested pickups, NPC recovery and activation after reload. No live evidence claimed.

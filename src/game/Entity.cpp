@@ -5,6 +5,7 @@
 #include "jkx/gamesys/Footstep.h"
 #include "jkx/entity/Teleporter.h"
 #include "jkx/sp/DeathDrops.h"
+#include "jkx/mp/ItemTouch.h"
 #include "jkx/mp/ShaderRemap.h"
 #include "jkx/ai/NPC.h"
 #include "jkx/jk3sp/Character.h"
@@ -5749,7 +5750,16 @@ bool idEntity::TouchTriggersAt( const idTypeInfo *ownerType, const idVec3 &origi
 // ddynerman: multiple clip worlds
 	const idVec3   offset = origin - GetPhysics( )->GetOrigin( );
 	const idBounds bounds = GetPhysics( )->GetAbsBounds( ).Translate( offset );
-	numClipModels = gameLocal.ClipModelsTouchingBounds( this, bounds, CONTENTS_TRIGGER, clipModels, MAX_GENTITIES );
+	const bool arenaPlayer = gameLocal.isMultiplayer && IsType( idPlayer::Type ) && GetGameTitle( ) != jkx::TITLE_UNSET;
+	idBounds   search	   = bounds;
+	idVec3	   waist	   = origin;
+	if ( arenaPlayer ) {
+		// Native players stand on their origin. Raven measures pickup reach
+		// from the player-state origin, 24 units above the feet.
+		waist.z += 24;
+		search.AddBounds( idBounds( waist - idVec3( 44, 36, 36 ), waist + idVec3( 50, 36, 36 ) ) );
+	}
+	numClipModels = gameLocal.ClipModelsTouchingBounds( this, search, CONTENTS_TRIGGER, clipModels, MAX_GENTITIES );
 	// RAVEN END
 	if ( numClipModels <= 0 ) {
 		return 0;
@@ -5788,6 +5798,16 @@ bool idEntity::TouchTriggersAt( const idTypeInfo *ownerType, const idVec3 &origi
 			continue;
 		}
 		bool triggerHit = useSimpleClip;
+		if ( arenaPlayer && ent->IsType( idItem::Type ) &&
+			 ( ent->spawnArgs.FindKey( "arena_item" ) || ent->spawnArgs.FindKey( "tossSlot" ) ) ) {
+			const idVec3 delta = waist - ent->GetPhysics( )->GetOrigin( );
+			if ( !jkx::PlayerTouchesItemMP( delta.x, delta.y, delta.z, ent->spawnArgs.GetBool( "dropped" ) ) ) {
+				continue;
+			}
+			triggerHit = true;
+		} else if ( arenaPlayer && !bounds.IntersectsBounds( cm->GetAbsBounds( ) ) ) {
+			continue;
+		}
 		if ( !triggerHit && touched && offset != vec3_origin ) {
 			const idClipModel *body = GetPhysics( )->GetClipModel( );
 			triggerHit = gameLocal.ContentsModel( this, body->GetOrigin( ) + offset, body, body->GetAxis( ), -1,

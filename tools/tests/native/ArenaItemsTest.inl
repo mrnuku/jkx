@@ -1,4 +1,5 @@
 #include "../../../src/game/jkx/mp/ArenaRespawn.h"
+#include "../../../src/game/jkx/mp/ItemEligibility.h"
 #include "../../../src/game/jkx/entity/HealthPickup.h"
 
 constexpr bool CheckArenaItems( bool academy ) {
@@ -29,6 +30,31 @@ constexpr bool CheckArenaItems( bool academy ) {
 }
 
 static_assert( CheckArenaItems( false ) && CheckArenaItems( true ) );
+static_assert( jkx::ExcludeArenaItem( false, 1, 0 ) && !jkx::ExcludeArenaItem( true, 1, 0 ) );
+static_assert( jkx::ExcludeArenaItem( true, 0, 2 ) && !jkx::ExcludeArenaItem( false, 0, 2 ) );
+static_assert( jkx::CanCarryHoldableMP( 1, false, false ) && !jkx::CanCarryHoldableMP( 1, false, true ) );
+static_assert( !jkx::CanCarryHoldableMP( 0, false, false ) && !jkx::CanCarryHoldableMP( 1, true, false ) );
+
+constexpr bool CheckArenaModeItems( bool academy ) {
+	using type = jkx::arenaItemType_t;
+	const jkx::arenaItemDef_t &shield = *jkx::FindItemByTagMP( type::ARMOR, 2, academy );
+	const jkx::arenaItemDef_t &health = *jkx::FindItemByTagMP( type::HEALTH, 0, academy );
+	const jkx::arenaItemDef_t &bacta = *jkx::FindItemByTagMP( type::HOLDABLE, 3, academy );
+	const jkx::arenaItemDef_t &four = *jkx::FindItemByTagMP( type::HOLDABLE, 4, academy );
+	const jkx::arenaItemDef_t &seeker = *jkx::FindItemByTagMP( type::HOLDABLE, 1, academy );
+	const jkx::arenaItemDef_t &boon = *jkx::FindItemForPowerupMP( 14, academy );
+	const jkx::arenaItemDef_t &ysalamiri = *jkx::FindItemForPowerupMP( 15, academy );
+	return jkx::InhibitArenaItemForMode( shield, academy, true, false, false ) &&
+		   jkx::InhibitArenaItemForMode( health, academy, true, false, false ) &&
+		   jkx::InhibitArenaItemForMode( bacta, academy, true, false, false ) &&
+		   jkx::InhibitArenaItemForMode( four, academy, true, false, false ) == academy &&
+		   !jkx::InhibitArenaItemForMode( seeker, academy, true, false, false ) &&
+		   !jkx::InhibitArenaItemForMode( boon, academy, false, false, false ) &&
+		   jkx::InhibitArenaItemForMode( boon, academy, false, false, true ) &&
+		   !jkx::InhibitArenaItemForMode( ysalamiri, academy, false, false, true ) &&
+		   jkx::InhibitArenaItemForMode( ysalamiri, academy, false, true, false ) == academy;
+}
+static_assert( CheckArenaModeItems( false ) && CheckArenaModeItems( true ) );
 static_assert( jkx::ItemIndexByTagMP( jkx::arenaItemType_t::AMMO, -1, false ) == 0 );
 static_assert( jkx::ItemIndexByTagMP( jkx::arenaItemType_t::AMMO, -1, true ) == 45 );
 static_assert( jkx::ItemIndexByTagMP( jkx::arenaItemType_t::HOLDABLE, 10, true ) == 13 );

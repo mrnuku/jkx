@@ -49,6 +49,8 @@
 #include "TeamForce.h"
 #include "Taunt.h"
 #include "Pickup.h"
+#include "ItemEligibility.h"
+#include "../jk3mp/Siege.h"
 #include "Charge.h"
 #include "Roll.h"
 #include "ZeroGravity.h"
@@ -127,6 +129,11 @@ bool jkx::InhibitArenaPickup( const char *name ) {
 		const int slot = item->slot[ academy ];
 		return slot < 0 ? ( disabled & ( 1 << item->tag[ academy ] ) ) != 0
 						: ArenaWeaponDisabled( disabled, slot, academy );
+	}
+	const bool duel = gameLocal.gameType == GAME_DUEL || gameLocal.gameType == GAME_TOURNEY;
+	if ( InhibitArenaItemForMode( *item, academy, duel, academy && SiegeJK3MP( ),
+								  gameLocal.serverInfo.GetInt( "g_forcePowerDisable" ) != 0 ) ) {
+		return true;
 	}
 	return HasSetSaberOnly( disabled, academy ) &&
 		   ( item->type == arenaItemType_t::AMMO || item == FindItemByTagMP( arenaItemType_t::HOLDABLE, 1, academy ) ||
@@ -4172,7 +4179,7 @@ bool jkxMultiplayerPlayer::SaberBusy( ) const {
 }
 
 bool jkxMultiplayerPlayer::PickupSentry( ) {
-	if ( gameLocal.isClient || predicted.sentry || spectating || health <= 0 ) {
+	if ( gameLocal.isClient || !jkx::CanCarryHoldableMP( health, spectating, predicted.sentry ) ) {
 		return false;
 	}
 	predicted.sentry = true;
@@ -4260,7 +4267,7 @@ void jkxMultiplayerPlayer::UseSentry( ) {
 }
 
 bool jkxMultiplayerPlayer::PickupBinoculars( ) {
-	if ( gameLocal.isClient || predicted.binoculars || spectating || health <= 0 ) {
+	if ( gameLocal.isClient || !jkx::CanCarryHoldableMP( health, spectating, predicted.binoculars ) ) {
 		return false;
 	}
 	predicted.binoculars = true;
@@ -4308,7 +4315,7 @@ void jkxMultiplayerPlayer::PresentBinoculars( idInterpolate<float> &viewFov ) {
 }
 
 bool jkxMultiplayerPlayer::PickupMedPack( ) {
-	if ( gameLocal.isClient || predicted.medpac || spectating || health <= 0 ) {
+	if ( gameLocal.isClient || !jkx::CanCarryHoldableMP( health, spectating, predicted.medpac ) ) {
 		return false;
 	}
 	predicted.medpac = true;
@@ -4961,8 +4968,7 @@ int jkxMultiplayerPlayer::ArenaItemSlot( const idStr &item, bool academy ) {
 
 bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 	if ( !gameLocal.isServer || health <= 0 || spectating ||
-		 ( gameLocal.gameType == GAME_DM && args.GetBool( "notfree" ) ) ||
-		 ( gameLocal.IsTeamGame( ) && args.GetBool( "notteam" ) ) ) {
+		 jkx::ExcludeArenaItem( gameLocal.IsTeamGame( ), args.GetInt( "notfree" ), args.GetInt( "notteam" ) ) ) {
 		return false;
 	}
 	const bool				   academy	  = GetGameTitle( ) == jkx::GAME_JK3;
@@ -4998,16 +5004,19 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 	if ( item == "item_medpac" ) {
 		return PickupMedPack( );
 	}
+	if ( item == "item_binoculars" ) {
+		return PickupBinoculars( );
+	}
 	if ( item == "item_sentry_gun" ) {
 		return PickupSentry( );
 	}
 	if ( item == "item_shield" ) {
-		if ( portableShield ) {
+		if ( !jkx::CanCarryHoldableMP( health, spectating, portableShield ) ) {
 			return false;
 		}
 		portableShield = true;
 	} else if ( item == "item_seeker" ) {
-		if ( seeker || droneUntil > gameLocal.time ) {
+		if ( !jkx::CanCarryHoldableMP( health, spectating, seeker ) ) {
 			return false;
 		}
 		seeker = true;

@@ -29,6 +29,7 @@
 #include "jkx/mp/ai/Bot.h"
 #include "jkx/jk3mp/Siege.h"
 #include "jkx/mp/ArenaPrecache.inl"
+#include "jkx/mp/ItemEligibility.h"
 #include "jkx/jk3mp/CTF.inl"
 #include "jkx/jk3mp/Duel.inl"
 #include "jkx/jk3sp/script/Campaign.h"
@@ -8356,8 +8357,11 @@ idGameLocal::InhibitEntitySpawn
 */
 bool idGameLocal::InhibitEntitySpawn( idDict &spawnArgs ) {
 	if ( isMultiplayer && !idStr::Icmp( spawnArgs.GetString( "classname" ), "arena_pickup" ) &&
-		 jkx::InhibitArenaPickup( spawnArgs.GetString( "arena_item" ) ) ) {
-		return true;
+		 ( GameVariant( ) == jkx::gameVariant_t::JK2MP || GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
+		if ( jkx::ExcludeArenaItem( IsTeamGame( ), spawnArgs.GetInt( "notfree" ), spawnArgs.GetInt( "notteam" ) ) ||
+			 jkx::InhibitArenaPickup( spawnArgs.GetString( "arena_item" ) ) ) {
+			return true;
+		}
 	}
 	// Server navigation reads these editor points directly from the map.
 	if ( !idStr::Icmp( spawnArgs.GetString( "classname" ), "bot_waypoint" ) ) {
@@ -8704,7 +8708,8 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 
 		// Q4 clients load the same map overrides as the server. Keep the
 		// registered media even when this ruleset removes the pickup.
-		if ( inhibitSpawn && arena && !idStr::Icmp( args.GetString( "classname" ), "arena_pickup" ) ) {
+		if ( inhibitSpawn && arena && !idStr::Icmp( args.GetString( "classname" ), "arena_pickup" ) &&
+			 !jkx::ExcludeArenaItem( IsTeamGame( ), args.GetInt( "notfree" ), args.GetInt( "notteam" ) ) ) {
 			const char *item = args.GetString( "arena_item" );
 			if ( *item && jkx::RegisterInhibitedItem( GameVariant( ), !idStr::Icmpn( item, "weapon_", 7 ) ) &&
 				 jkx::InhibitArenaPickup( item ) ) {

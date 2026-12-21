@@ -1,5 +1,6 @@
 #pragma once
 #include "../mp/Charge.h"
+#include "../mp/ItemTouch.h"
 #include "../mp/Pickup.h"
 
 class idEntity;
@@ -43,9 +44,7 @@ constexpr bool TossReadyJK3MP( int now, int debounce, bool busy, bool hand, bool
 }
 
 constexpr bool TouchSupplyJK3MP( bool owner, int age, float x, float y, float z ) {
-	// G_TouchTriggers searches 40 units plus the 8-unit pack and 1-unit
-	// link padding. This clips the -50 edge of BG_PlayerTouchesItem.
-	return ( !owner || age >= 1000 ) && x >= -49 && x <= 44 && y >= -36 && y <= 36 && z >= -36 && z <= 36;
+	return ( !owner || age >= 1000 ) && PlayerTouchesItemMP( x, y, z, false );
 }
 
 constexpr int AmmoAllGainJK3MP( int slot, bool siege, bool doubled, bool owned, int reserve ) {

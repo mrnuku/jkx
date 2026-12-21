@@ -32,6 +32,13 @@ static_assert( jkx::ForceCrystalGain( 80, 1, 0, 80 ) == 25 );
 static_assert( jkx::ForceCrystalGain( 159, 100, 0, 80 ) == 1 );
 static_assert( jkx::ForceCrystalGain( 160, 100, 0, 80 ) == 0 );
 
+static_assert( jkx::PickupActorSP( 1, false, false ) );
+static_assert( !jkx::PickupActorSP( 0, false, false ) );
+static_assert( !jkx::PickupActorSP( 100, true, false ) );
+static_assert( !jkx::PickupActorSP( 100, false, true ) );
+static_assert( jkx::HoldableRoomSP( 4 ) );
+static_assert( !jkx::HoldableRoomSP( 5 ) && !jkx::HoldableRoomSP( 6 ) );
+
 static_assert( jkx::AcceptSecurityKey( 4 ) && !jkx::AcceptSecurityKey( 5 ) );
 static_assert( jkx::SECURITY_KEY_BYTES == 24 );
 static_assert( jkx::FreeSecurityKeySlot( { } ) == 0 );

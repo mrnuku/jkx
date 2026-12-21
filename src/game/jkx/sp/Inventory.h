@@ -1,6 +1,7 @@
 #pragma once
 
 class idActor;
+class idEntity;
 class idItem;
 class idDict;
 class idPlayer;
@@ -60,6 +61,20 @@ constexpr int FreeSecurityKeySlot( const char *const ( &messages )[ MAX_SECURITY
 	return -1;
 }
 
+// Touch_Item excludes the legacy walker pilot as CLASS_ATST, unlike
+// an ordinary mounted rider whose own class remains unchanged.
+constexpr bool PickupActorSP( int health, bool walker, bool excludedClass ) {
+	return health > 0 && !walker && !excludedClass;
+}
+
+constexpr bool HoldableRoomSP( int count ) {
+	return count < 5;
+}
+
+bool CanPickUpWeapons( const char *kind, bool academy );
+bool PickupActorSP( idActor &actor );
+const char *HoldableCounterSP( const idDict &item, const char *source );
+void TouchCampaignItemSP( idEntity &actor, idItem &item );
 bool GrantArsenalSlotSP( idPlayer &player, int slot, bool updateHud );
 bool IsLooseCampaignItem( const idDict &item );
 bool CanGiveItemSP( idActor &actor, const idItem &item, int flags );

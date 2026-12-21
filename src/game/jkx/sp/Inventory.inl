@@ -9,6 +9,61 @@ bool IsLooseCampaignItem( const idDict &item ) {
 		   !item.FindKey( "corpse_key" );
 }
 
+bool CanPickUpWeapons( const char *kind, bool academy ) {
+	// Touch_Item excludes these classes even for explicitly flagged pickups.
+	static const char *const excluded[] = { "atst",		"gonk", "mark1", "mark2",  "mouse",	 "probe",
+											"protocol", "r2d2", "r5d2",	 "seeker", "remote", "sentry" };
+	for ( const char *name : excluded ) {
+		if ( !idStr::Icmp( kind, name ) ) {
+			return false;
+		}
+	}
+	return !academy || ( idStr::Icmp( kind, "rancor" ) && idStr::Icmp( kind, "wampa" ) && idStr::Icmp( kind, "jawa" ) &&
+						 idStr::Icmp( kind, "ugnaught" ) );
+}
+
+bool PickupActorSP( idActor &actor ) {
+	bool walker = false;
+	if ( actor.IsType( idPlayer::Type ) ) {
+		rvVehicle *ride = static_cast<idPlayer &>( actor ).GetVehicleController( ).GetVehicle( );
+		walker = ride && ride->IsType( jkxMount::Type ) && ride->spawnArgs.GetBool( "legacy_walker" );
+	}
+	const bool academy = actor.GetGameTitle( ) == GAME_JK3;
+	return PickupActorSP( actor.health, walker, !CanPickUpWeapons( actor.spawnArgs.GetString( "npc_class" ), academy ) );
+}
+
+const char *HoldableCounterSP( const idDict &item, const char *source ) {
+	if ( item.GetBool( "inv_bacta" ) || !idStr::Icmp( source, "item_bacta" ) ) {
+		return "bacta_count";
+	}
+	if ( !idStr::Icmp( item.GetString( "inv_name" ), "#str_981128" ) || !idStr::Icmp( source, "item_la_goggles" ) ) {
+		return "goggles_count";
+	}
+	if ( item.GetBool( "inv_binoculars" ) || !idStr::Icmp( source, "item_binoculars" ) ) {
+		return "binoculars_count";
+	}
+	if ( item.GetBool( "inv_sentry" ) || !idStr::Icmp( source, "item_sentry_gun" ) ) {
+		return "sentry_count";
+	}
+	return !idStr::Icmp( source, "item_seeker" ) ? "seeker_count" : NULL;
+}
+
+static const char *PlayerHoldableSP( const idDict &item ) {
+	return HoldableCounterSP( item, item.GetString( "source_classname",
+							item.GetString( "source_class", item.GetString( "classname" ) ) ) );
+}
+
+static int CountHoldableSP( const idPlayer &player, const char *counter ) {
+	int count = 0;
+	for ( int i = 0; i < player.inventory.items.Num( ); ++i ) {
+		const char *held = PlayerHoldableSP( *player.inventory.items[ i ] );
+		if ( held && !idStr::Cmp( counter, held ) ) {
+			++count;
+		}
+	}
+	return count;
+}
+
 bool GoodieKey( const idDict &item ) {
 	return item.GetBool( "inv_goodie_key" ) || !idStr::Icmp( item.GetString( "inv_name" ), "#str_981114" );
 }
