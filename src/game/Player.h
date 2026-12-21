@@ -1011,6 +1011,7 @@ public:
 	void					HideCrosshair				( void );
 
 	void					Reload						( void );
+	void SelectRetailWeapon( int number, bool clean );
 	void					NextWeapon					( void );
 	void					NextBestWeapon				( void );
 	void					PrevWeapon					( void );
@@ -1343,6 +1344,8 @@ private:
 	int						clientIdealWeaponPredictFrame;	// for weapon switch prediction
 	int						previousWeapon;
 	int						weaponSwitchTime;
+	void CycleWeapon( bool next );
+	void SelectCampaignWeapon( int slot );
 	bool					weaponEnabled;
  	bool					showWeaponViewModel;
 

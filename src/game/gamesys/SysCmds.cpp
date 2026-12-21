@@ -4597,6 +4597,18 @@ without having to line up a real shot.  An amount picks the tier; the named
 arguments ask for the other lanes.
 ==================
 */
+static void Cmd_Weapon_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( !player || args.Argc( ) != 2 ) {
+		return;
+	}
+	const char *number = args.Argv( 1 );
+	if ( number[ 0 ] >= '0' && number[ 0 ] <= '9' &&
+		 ( !number[ 1 ] || ( number[ 1 ] >= '0' && number[ 1 ] <= '9' && !number[ 2 ] ) ) ) {
+		player->SelectRetailWeapon( atoi( number ), !idStr::Icmp( args.Argv( 0 ), "weaponclean" ) );
+	}
+}
+
 // Sample a posed model from all six sides through the same material resolver
 // used by hitscan. This avoids replacing flesh/armour distinctions with an
 // actor-wide guess and gives stock-asset regressions a reproducible probe.
@@ -7182,6 +7194,9 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "aasStats",				Cmd_AASStats_f,				CMD_FL_GAME,				"shows AAS stats" );
 	cmdSystem->AddCommand( "aiDumpState",			Cmd_AIDumpState_f,			CMD_FL_GAME,				"dumps AAS profile and live AI move/tactical state" );
 	cmdSystem->AddCommand( "testDamage",			Cmd_TestDamage_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"tests a damage def", idCmdSystem::ArgCompletion_Decl<DECL_ENTITYDEF> );
+	cmdSystem->AddCommand( "weapon", Cmd_Weapon_f, CMD_FL_GAME, "select a weapon by retail number" );
+	cmdSystem->AddCommand( "weaponclean", Cmd_Weapon_f, CMD_FL_GAME,
+						   "select an Academy multiplayer weapon by its native number" );
 	cmdSystem->AddCommand( "weaponSplat",			Cmd_WeaponSplat_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"projects a blood splat on the player weapon" );
 	cmdSystem->AddCommand( "saveSelected",			Cmd_SaveSelected_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"saves the selected entity to the .map file" );
 	cmdSystem->AddCommand( "deleteSelected",		Cmd_DeleteSelected_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"deletes selected entity" );

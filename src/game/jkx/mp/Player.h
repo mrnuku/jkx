@@ -341,6 +341,9 @@ public:
 	void SentryRemoved( idEntity *sentry );
 	void SendSentryExplosion( idEntity *sentry );
 	bool CanSelectArenaWeapon( int slot ) const;
+	int CycleArenaWeapon( int selected, bool next ) const;
+	int ArenaExplosive( int current, int requested, bool wrapped = false ) const;
+	int RetailArenaWeapon( int current, int number, bool clean ) const;
 	int WeaponReserve( int slot ) const;
 	static int ArenaItemSlot( const idStr &item );
 

@@ -60,7 +60,7 @@
 #include "jkx/jk3mp/LocationDamage.h"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/WeaponFire.h"
-#include "jkx/jk3sp/weapon/Selection.h"
+#include "jkx/sp/WeaponSelection.h"
 #include "jkx/weapon/ArsenalPickupPolicy.h"
 #include "jkx/weapon/JK2CombatPolicy.h"
 #include "jkx/weapon/SaberSweep.h"
@@ -8601,197 +8601,139 @@ void idPlayer::NextBestWeapon( void ) {
 idPlayer::NextWeapon
 ===============
 */
-static bool SelectionReadyJK3( int switchTime, int originalSlot ) {
-	return jkx::SelectionReadyJK3( gameLocal.time, switchTime ? switchTime - WEAPON_SWITCH_DELAY : 0,
-								   originalSlot == IMPULSE_2 );
+static bool SelectionReadySP( int switchTime, int originalSlot ) {
+	return jkx::SelectionReadySP( gameLocal.time, switchTime ? switchTime - WEAPON_SWITCH_DELAY : 0,
+								  originalSlot == IMPULSE_2 );
 }
 
 static int SetWeaponSelectTime( idPlayer &player ) {
 	int selected = gameLocal.time;
-	if ( jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+	if ( jkx::CampaignTitle( player.GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET ) {
 		selected =
-			jkx::SelectionTimeJK3( selected, player.classicSelector.itemEndTime, player.classicSelector.forceEndTime );
+			jkx::SelectionTimeSP( selected, player.classicSelector.itemEndTime, player.classicSelector.forceEndTime );
 		player.classicSelector.itemEndTime	= 0;
 		player.classicSelector.forceEndTime = 0;
 	}
 	return selected + WEAPON_SWITCH_DELAY;
 }
 
-void idPlayer::NextWeapon( void ) {
-	if ( IsType( jkxMultiplayerPlayer::Type ) && static_cast<jkxMultiplayerPlayer *>( this )->OperatingGun( ) ) {
-		return;
+static bool MountedWeaponSelectionSP( idPlayer &player, bool directed ) {
+	rvVehicle *ride = player.GetVehicleController( ).GetVehicle( );
+	if ( !ride ) {
+		return false;
 	}
-	const char *weap;
-	int w;
-	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "lock_player_weapons" ) ) {
-		return;
+	if ( ride->IsType( jkxMount::Type ) && ride->spawnArgs.GetBool( "legacy_walker" ) ) {
+		// CG_ToggleATSTWeapon switches guns instead of the rider's inventory.
+		// The vehicle already consumes next/previous from its seat command.
+		if ( directed ) {
+			ride->spawnArgs.SetBool( "sideGuns", !ride->spawnArgs.GetBool( "sideGuns" ) );
+		}
+		return true;
 	}
-
-	if ( !weaponEnabled || spectating || hiddenWeapon || gameLocal.inCinematic ||
-		 gameLocal.world->spawnArgs.GetBool( "no_Weapons" ) || health < 0 ) {
-		return;
-	}
-
- 	if ( !weaponEnabled || spectating || hiddenWeapon || gameLocal.inCinematic || gameLocal.world->spawnArgs.GetBool( "no_Weapons" ) || health < 0 ) {
- 		return;
- 	}
- 
-	// check if we have any weapons
-	if ( !inventory.weapons ) {
-		return;
-	}
-
-	if ( gameLocal.isClient ) {
-		if ( !net_clientPredictWeaponSwitch.GetBool() ) {
-			return;
-		}
-		if ( entityNumber != gameLocal.localClientNum ) {
-			return;
-		}
-	} else {
-		// if we are processing a GAME_RELIABLE_MESSAGE_EVENT, then the impulse has been predicted on the client,
-		// who now expects a ACK back to know when it's ok to read snapshot data again
-		// if the weapon change below fails (weapon not present), we still send back a ACK just in case the client decided it had a weapon
-		CheckAckReply();
-	}
-	
-	w = idealWeapon;
-	// Even an owned arsenal can have no selectable slot.
-	for ( int attempts = 0;; ++attempts ) {
-		if ( attempts >= MAX_WEAPONS ) {
-			return;
-		}
-		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
-			if ( !SelectionReadyJK3( weaponSwitchTime, idealWeapon ) ) {
-				return;
-			}
-			w = jkxWeaponFire::CycleWeaponJK3( *this, idealWeapon, true );
-			break;
-		}
-		w++;
-		if ( w >= MAX_WEAPONS ) {
-			w = 0;
-		} 
- 		weap = spawnArgs.GetString( va( "def_weapon%d", w ) );
-		if ( !spawnArgs.GetBool( va( "weapon%d_cycle", w ) ) ) {
-			continue;
-		}
-		if ( !weap[ 0 ] ) {
-			continue;
-		}
-		if ( ( inventory.weapons & ( 1 << w ) ) == 0 ) {
-			continue;
-		}
-		if ( IsType( jkxMultiplayerPlayer::Type )
-				 ? static_cast<jkxMultiplayerPlayer *>( this )->CanSelectArenaWeapon( w )
-				 : inventory.HasAmmo( weap ) || jkxDeployedCharge::HasDetPacks( this, weap ) ) {
-			break;
-		}
-	}
-
-	// single player keeps Raven's SP rule: never cycle back onto the weapon in hand
-	if ( w != idealWeapon && ( gameLocal.isMultiplayer || w != currentWeapon ) ) {
-
-		if ( gameLocal.isClient && entityNumber == gameLocal.localClientNum ) {
-			// only if we are actually predicting a weapon change because if the server doesn't reply
-			// we'll be stuck with a bad weapon
-			clientIdealWeaponPredictFrame = gameLocal.framenum;
-		}
-
-		idealWeapon = w;
-		weaponSwitchTime = SetWeaponSelectTime( *this );
-		UpdateHudWeapon();
-	}
+	return ride->IsType( jkxEmplaced::Type );
 }
 
-/*
-===============
-idPlayer::PrevWeapon
-===============
-*/
+void idPlayer::NextWeapon( void ) {
+	CycleWeapon( true );
+}
+
 void idPlayer::PrevWeapon( void ) {
-	if ( IsType( jkxMultiplayerPlayer::Type ) && static_cast<jkxMultiplayerPlayer *>( this )->OperatingGun( ) ) {
-		return;
-	}
-	const char *weap;
-	int w;
-	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "lock_player_weapons" ) ) {
-		return;
-	}
+	CycleWeapon( false );
+}
 
+void idPlayer::CycleWeapon( bool next ) {
+	const bool campaign = jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET;
 	if ( !weaponEnabled || spectating || hiddenWeapon || gameLocal.inCinematic ||
-		 gameLocal.world->spawnArgs.GetBool( "no_Weapons" ) || health < 0 ) {
+		 gameLocal.world->spawnArgs.GetBool( "no_Weapons" ) || health < 0 || !inventory.weapons ||
+		 ( campaign && spawnArgs.GetBool( "lock_player_weapons" ) ) ) {
 		return;
 	}
-
- 	if ( !weaponEnabled || spectating || hiddenWeapon || gameLocal.inCinematic || gameLocal.world->spawnArgs.GetBool( "no_Weapons" ) || health < 0 ) {
- 		return;
- 	}
- 
-	// check if we have any weapons
-	if ( !inventory.weapons ) {
-		return;
-	}
-
- 	if ( gameLocal.isClient ) {
-		if ( !net_clientPredictWeaponSwitch.GetBool() ) {
-			return;
-		}
-		if ( entityNumber != gameLocal.localClientNum ) {
+	if ( gameLocal.isClient ) {
+		if ( !net_clientPredictWeaponSwitch.GetBool( ) || entityNumber != gameLocal.localClientNum ) {
 			return;
 		}
 	} else {
-		// if we are processing a GAME_RELIABLE_MESSAGE_EVENT, then the impulse has been predicted on the client,
-		// who now expects a ACK back to know when it's ok to read snapshot data again
-		CheckAckReply();
+		// Even a rejected cycle must release the client's prediction hold.
+		CheckAckReply( );
 	}
 
-	w = idealWeapon;
-	// Even an owned arsenal can have no selectable slot.
-	for ( int attempts = 0;; ++attempts ) {
-		if ( attempts >= MAX_WEAPONS ) {
+	int slot = idealWeapon;
+	if ( campaign ) {
+		if ( MountedWeaponSelectionSP( *this, false ) || !SelectionReadySP( weaponSwitchTime, idealWeapon ) ) {
 			return;
 		}
-		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
-			if ( !SelectionReadyJK3( weaponSwitchTime, idealWeapon ) ) {
+		slot = jkxWeaponFire::CycleWeaponSP( *this, idealWeapon, next );
+	} else if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+		slot = static_cast<jkxMultiplayerPlayer *>( this )->CycleArenaWeapon( idealWeapon, next );
+	} else {
+		for ( int i = 0; i < MAX_WEAPONS; ++i ) {
+			slot += next ? 1 : -1;
+			if ( slot >= MAX_WEAPONS ) {
+				slot = 0;
+			} else if ( slot < 0 ) {
+				slot = MAX_WEAPONS - 1;
+			}
+			const char *weap = spawnArgs.GetString( va( "def_weapon%d", slot ) );
+			if ( spawnArgs.GetBool( va( "weapon%d_cycle", slot ) ) && *weap && ( inventory.weapons & ( 1 << slot ) ) &&
+				 ( inventory.HasAmmo( weap ) || jkxDeployedCharge::HasDetPacks( this, weap ) ) ) {
+				break;
+			}
+			if ( i == MAX_WEAPONS - 1 ) {
 				return;
 			}
-			w = jkxWeaponFire::CycleWeaponJK3( *this, idealWeapon, false );
-			break;
-		}
-		w--;
-		if ( w < 0 ) {
-			w = MAX_WEAPONS - 1;
-		}
- 		weap = spawnArgs.GetString( va( "def_weapon%d", w ) );
-		if ( !spawnArgs.GetBool( va( "weapon%d_cycle", w ) ) ) {
-			continue;
-		}
-		if ( !weap[ 0 ] ) {
-			continue;
-		}
-		if ( ( inventory.weapons & ( 1 << w ) ) == 0 ) {
-			continue;
-		}
-		if ( IsType( jkxMultiplayerPlayer::Type )
-				 ? static_cast<jkxMultiplayerPlayer *>( this )->CanSelectArenaWeapon( w )
-				 : inventory.HasAmmo( weap ) || jkxDeployedCharge::HasDetPacks( this, weap ) ) {
-			break;
 		}
 	}
+	if ( slot < 0 ||
+		 ( !campaign && ( slot == idealWeapon || ( !gameLocal.isMultiplayer && slot == currentWeapon ) ) ) ) {
+		return;
+	}
+	if ( gameLocal.isClient ) {
+		clientIdealWeaponPredictFrame = gameLocal.framenum;
+	}
+	idealWeapon		 = slot;
+	weaponSwitchTime = SetWeaponSelectTime( *this );
+	UpdateHudWeapon( );
+}
 
-	// single player keeps Raven's SP rule: never cycle back onto the weapon in hand
-	if ( w != idealWeapon && ( gameLocal.isMultiplayer || w != currentWeapon ) ) {
-
-		if ( gameLocal.isClient && entityNumber == gameLocal.localClientNum ) {
-			// only if we are actually predicting a weapon change because if the server doesn't reply
-			// we'll be stuck with a bad weapon
-			clientIdealWeaponPredictFrame = gameLocal.framenum;
+void idPlayer::SelectCampaignWeapon( int slot ) {
+	if ( slot < 0 || !weaponEnabled || spectating || gameLocal.inCinematic || health <= 0 ||
+		 spawnArgs.GetBool( "lock_player_weapons" ) || !SelectionReadySP( weaponSwitchTime, -1 ) ) {
+		return;
+	}
+	if ( MountedWeaponSelectionSP( *this, true ) ) {
+		return;
+	}
+	// CG_Weapon_f toggles before Academy checks its longer saber selection delay.
+	const bool toggled =
+		slot == IMPULSE_2 && currentWeapon == slot && idealWeapon == slot && weapon && weapon->ToggleSaber( );
+	const int selected = jkxWeaponFire::DirectedWeaponSP( *this, currentWeapon, slot,
+														  SelectionReadySP( weaponSwitchTime, currentWeapon ) );
+	if ( selected < 0 ) {
+		if ( !toggled ) {
+			RefuseWeaponSelection( slot );
 		}
+		return;
+	}
+	// CG_Weapon_f has already made the title-specific ammunition decision.
+	idealWeapon		 = selected;
+	weaponSwitchTime = SetWeaponSelectTime( *this );
+	UpdateHudWeapon( );
+}
 
-		idealWeapon = w;
-		weaponSwitchTime = SetWeaponSelectTime( *this );
-		UpdateHudWeapon();
+void idPlayer::SelectRetailWeapon( int number, bool clean ) {
+	if ( !weaponEnabled || spectating || gameLocal.inCinematic || health <= 0 ) {
+		return;
+	}
+	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+		const int slot = static_cast<jkxMultiplayerPlayer *>( this )->RetailArenaWeapon( currentWeapon, number, clean );
+		if ( slot == -2 ) {
+			PerformImpulse( IMPULSE_2 );
+		} else if ( slot >= 0 && !( slot == IMPULSE_2 && currentWeapon == slot && idealWeapon == slot ) ) {
+			// Send only the resolved native slot through the existing reliable event.
+			PerformImpulse( slot );
+		}
+	} else if ( !clean && jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET ) {
+		SelectCampaignWeapon( jkxWeaponFire::RetailWeaponSlotSP( *this, number ) );
 	}
 }
 
@@ -8816,7 +8758,7 @@ void idPlayer::SelectWeapon( int num, bool force ) {
 	const char *weap;
 	const bool	academyInput =
 		!force && jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP;
-	if ( academyInput && !SelectionReadyJK3( weaponSwitchTime, currentWeapon ) ) {
+	if ( academyInput && !SelectionReadySP( weaponSwitchTime, currentWeapon ) ) {
 		return;
 	}
 	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "lock_player_weapons" ) ) {
@@ -12945,19 +12887,6 @@ idPlayer::PerformImpulse
 */
 void idPlayer::PerformImpulse( int impulse ) {
 	if ( IsJK2ForceWorld( ) ) {
-		// Retail weapon 1 selects native slot 2. Pressing it again toggles
-		// the currently equipped saber, using the same behavior as Reload.
-		if ( impulse == IMPULSE_2 && !( inventory.weapons & ( 1u << IMPULSE_2 ) ) ) {
-			const int batonSlot = GetWeaponIndex( "weapon_baton" );
-			if ( batonSlot > 0 && ( inventory.weapons & ( 1u << batonSlot ) ) ) {
-				impulse = batonSlot;
-			}
-		}
-		if ( impulse == IMPULSE_2 && currentWeapon == IMPULSE_2 && idealWeapon == currentWeapon && weapon != NULL &&
-			 weapon->ToggleSaber( ) ) {
-			return;
-		}
-
 		if ( impulse == JK2_FORCE_PUSH_IMPULSE || impulse == JK2_FORCE_PULL_IMPULSE ) {
 			ForceThrow( this, impulse == JK2_FORCE_PULL_IMPULSE );
 			return;
@@ -13014,23 +12943,16 @@ void idPlayer::PerformImpulse( int impulse ) {
 	}
 
 	if ( impulse >= IMPULSE_0 && impulse <= IMPULSE_12 ) {
-		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
-			if ( impulse == IMPULSE_0 ) {
+		const jkx::gameTitle_t campaign = jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer );
+		if ( campaign != jkx::TITLE_UNSET ) {
+			if ( campaign == jkx::GAME_JK3 && impulse == IMPULSE_0 ) {
 				const int pistol = CanSelectWeapon( "weapon_blaster_pistol" );
 				if ( pistol >= 0 ) {
 					impulse = pistol;
 				}
-			} else if ( impulse == IMPULSE_2 && !( inventory.weapons & ( 1u << IMPULSE_2 ) ) ) {
-				impulse = CanSelectWeapon( "weapon_melee" );
-				if ( impulse < 0 ) {
-					return;
-				}
-			} else if ( impulse >= IMPULSE_9 && impulse <= IMPULSE_11 ) {
-				impulse = jkxWeaponFire::CycleWeaponJK3( *this, currentWeapon, true, true );
-				if ( impulse < 0 || impulse == currentWeapon ) {
-					return;
-				}
 			}
+			SelectCampaignWeapon( impulse );
+			return;
 		}
 		const bool refused = WeaponKeyRefused( impulse );
 		SelectWeapon( impulse, false );

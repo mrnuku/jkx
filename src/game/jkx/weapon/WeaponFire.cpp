@@ -5,7 +5,8 @@
 #include "../entity/WeaponShooter.h"
 #include "../force/Powers.h"
 #include "../jk3sp/weapon/WeaponData.h"
-#include "../jk3sp/weapon/Selection.h"
+#include "../sp/WeaponSelection.h"
+#include "../vehicle/Mount.h"
 #include "DeployedCharge.h"
 #include "../mp/Player.h"
 #include "../mp/DamageContact.h"
@@ -521,43 +522,107 @@ void jkxWeaponFire::ShotShaderParms( idEntity &model, float diversity ) {
 	model.SetShaderParm( SHADERPARM_TIMEOFFSET, -MS2SEC( gameLocal.realClientTime ) );
 }
 
-// Academy selection uses the receiving actor's owned definitions. Slot zero is
-// the legacy Bryar and cannot stand in for a missing blaster pistol.
-static int WeaponSelectableJK3( idPlayer &player, jkx::weapon_t weapon ) {
-	const char *name = jkx::GiveWeaponName( int( weapon ) );
-	const int	slot = name ? player.CanSelectWeapon( name ) : -1;
-	if ( slot < 0 ) {
-		return -1;
+static int WeaponNumberSP( idPlayer &player, int slot, bool academy ) {
+	if ( slot < 0 || slot >= MAX_WEAPONS ) {
+		return 0;
 	}
-	if ( weapon == jkx::weapon_t::WP_DET_PACK || weapon == jkx::weapon_t::WP_SABER ||
-		 weapon == jkx::weapon_t::WP_STUN_BATON || weapon == jkx::weapon_t::WP_MELEE ) {
-		return slot;
-	}
-	const int					 cost	 = Min( jkxWeaponFire::Profile( player, weapon, false ).energyPerShot,
-												jkxWeaponFire::Profile( player, weapon, true ).energyPerShot );
-	const arsenalPickupPolicy_t *reserve = ArsenalPickupPolicy( slot );
-	if ( reserve && reserve->ammoKey[ 0 ] && !idStr::Icmp( name, reserve->weapon ) ) {
-		return player.spawnArgs.GetInt( reserve->ammoKey ) >= cost ? slot : -1;
-	}
-	return player.inventory.HasAmmo( player.inventory.AmmoIndexForWeaponClass( name ), cost ) ? slot : -1;
+	const char		   *name   = player.spawnArgs.GetString( va( "def_weapon%d", slot ) );
+	const jkx::weapon_t weapon = *name ? jkxWeaponFire::FromDefinition( name ) : jkx::CampaignWeapon( slot, academy );
+	return academy ? jkx::WeaponNumberJK3( weapon ) : int( weapon );
 }
 
-int jkxWeaponFire::CycleWeaponJK3( idPlayer &player, int originalSlot, bool next, bool explosives ) {
-	const jkx::weapon_t original = FromDefinition( player.spawnArgs.GetString( va( "def_weapon%d", originalSlot ) ) );
-	int					number	 = jkx::WeaponNumberJK3( original );
-	const int			attempts = explosives ? 3 : 18;
-	for ( int i = 0; i < attempts; ++i ) {
-		if ( explosives ) {
-			number = number >= 10 && number < 12 ? number + 1 : 10;
-		} else {
-			number = jkx::CycleWeaponJK3( number, next );
+int jkxWeaponFire::RetailWeaponSlotSP( idPlayer &player, int number ) {
+	const bool academy = player.GetGameTitle( ) == jkx::GAME_JK3;
+	if ( number < 1 || number > ( academy ? 17 : 13 ) ) {
+		return -1;
+	}
+	const jkx::weapon_t weapon = jkx::WeaponFromRetail( number, academy );
+	const char *name = jkx::GiveWeaponName( int( weapon ) );
+	if ( !name ) {
+		return -1;
+	}
+	const int slot = player.SlotForWeapon( name );
+	if ( slot >= 0 ) {
+		return slot;
+	}
+	// A missing saber or grenade can still request the fallback or group.
+	// Keep the request distinct from ownership, checked only after remapping.
+	for ( int i = 0; i < MAX_WEAPONS; ++i ) {
+		if ( jkx::CampaignWeapon( i, academy ) == weapon && !*player.spawnArgs.GetString( va( "def_weapon%d", i ) ) ) {
+			return i;
 		}
-		const int slot = WeaponSelectableJK3( player, jkx::WeaponFromRetail( number, true ) );
+	}
+	return -1;
+}
+
+static int WeaponSelectableSP( idPlayer &player, int number, bool academy ) {
+	const jkx::weapon_t weapon = jkx::WeaponFromRetail( number, academy );
+	const char		   *name   = jkx::GiveWeaponName( int( weapon ) );
+	const int			slot   = name ? player.CanSelectWeapon( name ) : -1;
+	const rvVehicle	   *ride   = academy ? player.GetVehicleController( ).GetVehicle( ) : NULL;
+	const jkxMount	   *mount  = ride && ride->IsType( jkxMount::Type ) ? static_cast<const jkxMount *>( ride ) : NULL;
+	int					ammo   = 0;
+	int					cost   = 0;
+	if ( slot >= 0 && weapon != jkx::weapon_t::WP_SABER && weapon != jkx::weapon_t::WP_STUN_BATON &&
+		 weapon != jkx::weapon_t::WP_MELEE && weapon != jkx::weapon_t::WP_DET_PACK ) {
+		cost								 = Min( jkxWeaponFire::Profile( player, weapon, false ).energyPerShot,
+													jkxWeaponFire::Profile( player, weapon, true ).energyPerShot );
+		const arsenalPickupPolicy_t *reserve = ArsenalPickupPolicy( slot );
+		if ( reserve && reserve->ammoKey[ 0 ] && !idStr::Icmp( name, reserve->weapon ) ) {
+			ammo = player.spawnArgs.GetInt( reserve->ammoKey );
+		} else {
+			const int index = player.inventory.AmmoIndexForWeaponClass( name );
+			// Native unlimited ammunition can always pay the minimum shot.
+			if ( index < 0 || index >= MAX_AMMO ) {
+				return -1;
+			}
+			ammo = index && player.inventory.ammo[ index ] >= 0 ? player.inventory.ammo[ index ] : cost;
+		}
+	}
+	const bool turbo = mount && gameLocal.time < mount->TurboTime( );
+	return jkx::WeaponSelectableSP( number, academy, slot >= 0, ammo, cost, mount != NULL, turbo ) ? slot : -1;
+}
+
+int jkxWeaponFire::CycleWeaponSP( idPlayer &player, int originalSlot, bool next ) {
+	const bool academy = player.GetGameTitle( ) == jkx::GAME_JK3;
+	int		   number  = WeaponNumberSP( player, originalSlot, academy );
+	for ( int i = 0; i <= ( academy ? 17 : 13 ); ++i ) {
+		number		   = jkx::CycleWeaponSP( number, next, academy );
+		const int slot = WeaponSelectableSP( player, number, academy );
 		if ( slot >= 0 ) {
 			return slot;
 		}
 	}
-	return originalSlot;
+	return -1;
+}
+
+int jkxWeaponFire::DirectedWeaponSP( idPlayer &player, int originalSlot, int requestedSlot, bool cycleReady ) {
+	const bool academy	 = player.GetGameTitle( ) == jkx::GAME_JK3;
+	const int  requested = WeaponNumberSP( player, requestedSlot, academy );
+	if ( requested < 1 || requested > ( academy ? 17 : 13 ) || ( academy && !cycleReady ) ) {
+		return -1;
+	}
+	const int number = jkx::DirectedWeaponNumberSP( requested, academy, player.CanSelectWeapon( "weapon_saber" ) >= 0,
+													player.CanSelectWeapon( "weapon_baton" ) >= 0 );
+	if ( cycleReady && number >= 10 && number <= 12 ) {
+		// Outcast and OpenJK Academy use any explosive key to advance from
+		// the weapon in hand. A complete pass exhausts all distinct choices.
+		int candidate = WeaponNumberSP( player, originalSlot, academy );
+		for ( int i = 0; i < 3; ++i ) {
+			candidate	   = jkx::CycleExplosiveSP( candidate );
+			const int slot = WeaponSelectableSP( player, candidate, academy );
+			if ( slot >= 0 ) {
+				return slot;
+			}
+		}
+	}
+	if ( academy ) {
+		return WeaponSelectableSP( player, number, true );
+	}
+	// Outcast CG_Weapon_f only checks ownership on the final request,
+	// including an empty weapon when the explosive scan found nothing.
+	const char *name = jkx::GiveWeaponName( int( jkx::WeaponFromRetail( number, false ) ) );
+	return name ? player.CanSelectWeapon( name ) : -1;
 }
 
 static bool SelectReplacement( idPlayer &player, int index ) {

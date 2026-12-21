@@ -28,7 +28,9 @@ public:
 	static const idDict *Definition( jkx::weapon_t weapon );
 	static jkx::weaponFireProfile_t Profile( const idEntity &wielder, jkx::weapon_t weapon, bool altFire,
 											 int heldMsec = 0, int availableAmmo = -1 );
-	static int CycleWeaponJK3( idPlayer &player, int originalSlot, bool next, bool explosives = false );
+	static int RetailWeaponSlotSP( idPlayer &player, int number );
+	static int CycleWeaponSP( idPlayer &player, int originalSlot, bool next );
+	static int DirectedWeaponSP( idPlayer &player, int originalSlot, int requestedSlot, bool cycleReady );
 	static void OutOfAmmoChange( idPlayer &player, jkx::weapon_t empty );
 	static bool HoldCharge( idPlayer &player, int start );
 	static bool Charges( jkx::weapon_t weapon, bool altFire );
