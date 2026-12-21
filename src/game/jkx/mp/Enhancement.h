@@ -28,6 +28,7 @@ struct enhancementMP_t {
 	int dodgeAnim		 = 0;
 	int	 pushEffectTime	  = 0;
 	bool getupPush		  = false;
+	bool pullEffect		  = false;
 	int dodgeUntil		 = 0;
 
 	constexpr int Active( ) const {

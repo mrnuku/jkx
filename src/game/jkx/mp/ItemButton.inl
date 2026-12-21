@@ -1,0 +1,129 @@
+// PM_Weapon reads the selected tag separately from GENCMD_USE_*.
+// The HUD can cycle independently of the server between pickups.
+bool jkxMultiplayerPlayer::HasHoldableMP( int tag ) const {
+	switch ( jkx::HoldableCommandMP( GetGameTitle( ) == jkx::GAME_JK3, tag ) ) {
+		case jkx::useSeekerImpulse:
+			return seeker;
+		case jkx::useShieldImpulse:
+			return portableShield;
+		case jkx::useBactaImpulse:
+			return predicted.medpac;
+		case jkx::useBactaBigImpulse:
+			return predicted.medpacBig;
+		case jkx::useBinocularsImpulse:
+			return predicted.binoculars;
+		case jkx::useSentryImpulse:
+			return predicted.sentry;
+		case jkx::useEWebImpulse:
+			return spawnArgs.GetBool( "has_eweb" );
+		case jkx::useSelectedCloakImpulse:
+			return predicted.cloak.carried;
+		default:
+			return false;
+	}
+}
+
+void jkxMultiplayerPlayer::UpdateItemButtonMP( const usercmd_t &cmd ) {
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	if ( gameLocal.isClient && !gameLocal.isNewFrame ) {
+		// RunHeldPowers has matched this frame, life and instance. A selected
+		// press can accompany an independent generic impulse on this frame.
+		const jkx::itemPressMP_t &press = rollGaits[ gameLocal.framenum % 256 ].itemPress;
+		if ( press.Replay( predicted.impulseSequence ) ) {
+			UseSelectedItemMP( press.tag );
+		}
+		return;
+	}
+	if ( gameLocal.GetLocalPlayer( ) != this ) {
+		// Remote requests arrive before Think. Let this command's Force
+		// hand arbitration run before spending the item.
+		if ( itemRequestFrame == gameLocal.framenum ) {
+			UseSelectedItemMP( itemRequestTag );
+		}
+		return;
+	}
+	const bool pressed =
+		jkx::ItemButtonDownMP( itemAwaitRelease, itemTap || ( cmd.flags & UCF_USE_ITEM ), PrimaryHeldMP( *this ) );
+	itemTap = false;
+	if ( !pressed ) {
+		if ( itemHeld ) {
+			PerformImpulse( jkx::releaseItemImpulse );
+		}
+		return;
+	}
+	if ( itemHeld || WeaponHandActive( ) || IsInVehicle( ) || predicted.rejected.SpawnHeld( PrimaryHeldMP( *this ) ) ) {
+		return;
+	}
+	const int tag = jkx::SelectedHoldableMP( academy, classicSelector.item );
+	if ( HasHoldableMP( tag ) ) {
+		PerformImpulse( jkx::releaseItemImpulse + tag );
+	}
+}
+
+void jkxMultiplayerPlayer::ItemButtonEventMP( int impulse ) {
+	if ( !jkx::ItemButtonEdgeMP( itemHeld, impulse ) ) {
+		return;
+	}
+	// Even a failed PM_ItemUsable attempt must wait for release. Reliable
+	// order supplies both edges. Replays only re-evaluate the selected use.
+	const int tag = impulse - jkx::releaseItemImpulse;
+	if ( gameLocal.isClient ) {
+		rollGaits[ gameLocal.framenum % 256 ].itemPress = { tag, ++localSequence };
+	} else {
+		++predicted.impulseSequence;
+		if ( gameLocal.GetLocalPlayer( ) != this ) {
+			itemRequestFrame = gameLocal.framenum;
+			itemRequestTag	 = tag;
+			return;
+		}
+	}
+	UseSelectedItemMP( tag );
+}
+
+void jkxMultiplayerPlayer::UseSelectedItemMP( int tag ) {
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	if ( health <= 0 || spectating || IsInVehicle( ) || WeaponHandActive( ) ||
+		 predicted.rejected.SpawnHeld( PrimaryHeldMP( *this ) ) || !HasHoldableMP( tag ) ) {
+		return;
+	}
+	itemPressFrame = gameLocal.framenum;
+	ApplyImpulseCommand( jkx::HoldableCommandMP( academy, tag ) );
+	if ( !gameLocal.isServer || !jkx::ConsumesHoldableMP( tag ) || HasHoldableMP( tag ) ) {
+		return;
+	}
+	// PM_Weapon clears STAT_HOLDABLE_ITEM before cycling. Search from
+	// the first selectable tag, not the one just consumed.
+	selectedHoldable = 0;
+	for ( int next = 1; next <= 11; ++next ) {
+		if ( HasHoldableMP( next ) ) {
+			selectedHoldable = jkx::PickupSlotMP( academy, next );
+			break;
+		}
+	}
+	classicSelector.item = selectedHoldable;
+	++selectionSerial;
+}
+
+void jkxMultiplayerPlayer::ItemFailureMP( jkx::itemFailureMP_t failure ) {
+	if ( gameLocal.GetLocalPlayer( ) == this ) {
+		const char *const labels[] = { "#str_981250", "#str_981251", "#str_981252", "#str_981253" };
+		const int		  index	   = static_cast<int>( failure );
+		if ( index >= 0 && index < 4 ) {
+			gameLocal.Printf( "%s\n", common->GetLocalizedString( labels[ index ] ) );
+		}
+	} else if ( gameLocal.isServer && !botManager.IsBot( entityNumber ) ) {
+		// CG_EntityEvent reports EV_ITEMUSEFAIL only to the requesting player.
+		byte	 buffer[ 32 ];
+		idBitMsg msg;
+		msg.Init( buffer, sizeof( buffer ) );
+		msg.BeginWriting( );
+		msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+		msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+		msg.WriteByte( EVENT_ITEM_FAILURE );
+		msg.WriteLong( gameLocal.time );
+		msg.WriteBits( 5, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+		msg.WriteLong( predicted.life );
+		msg.WriteByte( static_cast<int>( failure ) );
+		networkSystem->ServerSendReliableMessage( entityNumber, msg );
+	}
+}

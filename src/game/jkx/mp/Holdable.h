@@ -14,8 +14,87 @@ constexpr int useHealthDispImpulse	  = 70;
 constexpr int useAmmoDispImpulse	  = 71;
 constexpr int useSelectedCloakImpulse = 72;
 
+// WriteUserCmdDelta omits local flags. Send selected button edges through
+// EVENT_IMPULSE, leaving the independent GENCMD_USE_* commands intact.
+constexpr int releaseItemImpulse = 73;
+
+constexpr bool ItemButtonImpulseMP( int impulse ) {
+	return impulse >= releaseItemImpulse && impulse <= releaseItemImpulse + 11;
+}
+
+enum class itemFailureMP_t {
+	Seeker,
+	Sentry,
+	SentryRoom,
+	ShieldRoom
+};
+
+constexpr bool ItemButtonDownMP( bool &awaitRelease, bool pressed, bool primary ) {
+	// Both releases clear PMF_RESPAWNED only when attack and item use
+	// are up together. After that, item use gets the first weapon tick.
+	awaitRelease = awaitRelease && ( pressed || primary );
+	return pressed && !awaitRelease;
+}
+
+struct itemPressMP_t {
+	int tag		 = 0;
+	int sequence = 0;
+
+	constexpr bool Replay( int acknowledged ) const {
+		return tag != 0 && sequence > acknowledged;
+	}
+};
+
+constexpr bool ItemButtonEdgeMP( bool &held, int impulse ) {
+	const bool pressed = impulse != releaseItemImpulse;
+	const bool edge	   = pressed && !held;
+	held			   = pressed;
+	return edge;
+}
+
+constexpr int HoldableCommandMP( bool academy, int tag ) {
+	switch ( tag ) {
+		case 1:
+			return useSeekerImpulse;
+		case 2:
+			return useShieldImpulse;
+		case 3:
+			return useBactaImpulse;
+		case 4:
+			return academy ? useBactaBigImpulse : -1;
+		case 5:
+			return useBinocularsImpulse;
+		case 6:
+			return useSentryImpulse;
+		case 10:
+			return academy ? useEWebImpulse : -1;
+		case 11:
+			return academy ? useSelectedCloakImpulse : -1;
+		default:
+			return -1;
+	}
+}
+
+constexpr bool ConsumesHoldableMP( int tag ) {
+	return ( tag >= 1 && tag <= 4 ) || tag == 6;
+}
+
+constexpr int SelectedHoldableMP( bool academy, int slot ) {
+	if ( academy ) {
+		return slot;
+	}
+	// Outcast omits the unused datapad entry from the HUD.
+	return slot >= 0 && slot < 5 ? slot + ( slot >= 3 ? 2 : 1 ) : 0;
+}
+
 constexpr bool AcademyEquipmentImpulse( int impulse ) {
 	return impulse >= useJetpackImpulse && impulse <= useSelectedCloakImpulse;
+}
+
+constexpr bool GenericItemMP( int impulse ) {
+	return impulse == useEWebImpulse || impulse == useShieldImpulse || impulse == useSeekerImpulse ||
+		   impulse == useBactaImpulse || impulse == useBinocularsImpulse || impulse == useSentryImpulse ||
+		   AcademyEquipmentImpulse( impulse );
 }
 
 constexpr bool TimedPowerupActiveMP( int now, int until ) {

@@ -1153,3 +1153,7 @@ From f4e9d949a to e7ea946c1, Force increased from 42 to 123 implemented outcomes
 The same corrected build repeated the two campaign Grip saves. Kejim restored deadline 9096 and Yavin1b restored 23880. Both resumed with 80 energy and 30 target health, then 77 and 24 at the first pulse. The portal fixture restored the same protection and sight clocks, with 395 red body pixels active and restored, zero closed or off. The hint and pickup regions now follow the visible station and floating E-11 at 720p, outside the swaying saber. All thresholds are unchanged. Drain resumed with health 48, 52 and 56. Team Energy on Academy raised 74 to the 100 cap.
 
 Rank-two Grip raised the victim in both arenas and the server and victim logged crouch, stand and crouch. Outcast Drain made nine payments, ending at 91 against 64. Academy made eleven, ending at 45 against 56. Academy melee Lightning delivered 42 server hits. Both clients observed 22 pulses, with 65 and 66 presentation arcs. Team Heal raised 84 to 100. All 18 corrected-build runs passed. The first three-client attempt on the old upper walkway and superseded screen regions are excluded from this count.
+
+### A5 Pull visibility
+
+Academy MP publishes the distinction between Push and Pull to rocket acquisition, including counter throws. The existing throw deadline owns expiration. Test Push and Pull on the same target, then cloak after launch. See [weapon acquisition](jkx-weapon-source-inventory.md#a5-pull-and-cloak).

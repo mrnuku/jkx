@@ -692,6 +692,11 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	portableShield			 = false;
 	droneUntil				 = 0;
 	selectedHoldable			= 0;
+	itemRequestFrame			= -1;
+	itemTap						= false;
+	itemHeld					= false;
+	itemAwaitRelease			= true;
+	itemPressFrame				= -1;
 	selectionSerial				= 0;
 	classicSelector.item		= 0;
 	classicSelector.itemEndTime = 0;
@@ -1164,6 +1169,11 @@ void jkxMultiplayerPlayer::PresentDeathPose( ) {
 }
 
 void jkxMultiplayerPlayer::StopActivePowersMP( ) {
+	itemRequestFrame	   = -1;
+	itemTap				   = false;
+	itemHeld			   = false;
+	itemAwaitRelease	   = true;
+	itemPressFrame		   = -1;
 	forceButtonNeedRelease = false;
 	ApplyCloakJK3MP( false, false );
 	predicted.jetpack.active = false;
@@ -1372,6 +1382,13 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 #include "Pose.inl"
 
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_ITEM_FAILURE ) {
+		if ( gameLocal.isClient && IsLocalClient( ) && health > 0 && !spectating && msg.GetRemainingReadBits( ) == 40 &&
+			 msg.ReadLong( ) == predicted.life ) {
+			ItemFailureMP( static_cast<jkx::itemFailureMP_t>( msg.ReadByte( ) ) );
+		}
+		return true;
+	}
 	if ( event == EVENT_AMMO_TIMER ) {
 		if ( gameLocal.isClient && IsLocalClient( ) && GetGameTitle( ) == jkx::GAME_JK3 &&
 			 msg.GetRemainingReadBits( ) == 32 ) {
@@ -1707,6 +1724,10 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	if ( life != predicted.life || health <= 0 || spectating ) {
 		directionHistory = jkx::movementDirHistory_t( );
 		weaponHand		 = { };
+		itemHeld			   = false;
+		itemAwaitRelease	   = true;
+		itemTap				   = false;
+		itemPressFrame		   = -1;
 		forceButtonNeedRelease = false;
 	} else if ( IsLocalClient( ) ) {
 		// ClientPrediction increments framenum before the first replayed move.
@@ -3276,6 +3297,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	}
 	if ( !gameLocal.isClient || ( IsLocalClient( ) && gameLocal.isNewFrame ) ) {
 		rollGait_t &gait = rollGaits[ gameLocal.framenum % 256 ];
+		gait.itemPress		= { };
 		gait.forceSelection = -1;
 		gait.forceInstance	= GetInstance( );
 		gait.frame			= gameLocal.framenum;
@@ -3735,6 +3757,10 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 }
 
 bool jkxMultiplayerPlayer::ClientStale( ) {
+	itemHeld		 = false;
+	itemAwaitRelease = true;
+	itemTap			 = false;
+	itemPressFrame	 = -1;
 	ClearForceGlow( );
 	ClearTeamPowerMP( );
 	ReconcilePickupsMP( true );
@@ -4329,7 +4355,10 @@ idPlayer *jkxMultiplayerPlayer::AimedPlayer( float range, int mask ) {
 }
 
 bool jkxMultiplayerPlayer::AdmitGenericCommand( int command ) {
-	return GetGameTitle( ) != jkx::GAME_JK3 || genericCommand.Admit( command, gameLocal.time );
+	if ( GetGameTitle( ) == jkx::GAME_JK3 && !genericCommand.Admit( command, gameLocal.time ) ) {
+		return false;
+	}
+	return !itemHeld || !jkx::GenericItemMP( command );
 }
 
 // Count every saber selection on both peers, even if they disagree about the equipped slot.
@@ -4722,11 +4751,16 @@ void jkxMultiplayerPlayer::SendSentryExplosion( idEntity *sentry ) {
 	}
 }
 
+#include "ItemButton.inl"
+
 void jkxMultiplayerPlayer::UseSentry( ) {
 	idVec3 origin;
 	bool   accepted =
 		jkx::CanUseSentry( predicted.sentry, predicted.sentryDeployed, !spectating && health > 0, IsInVehicle( ) ) &&
 		jkxPortableSentry::CheckPlacement( *this, origin );
+	if ( !accepted && gameLocal.isServer && predicted.sentry && !spectating && health > 0 && !IsInVehicle( ) ) {
+		ItemFailureMP( predicted.sentryDeployed ? jkx::itemFailureMP_t::Sentry : jkx::itemFailureMP_t::SentryRoom );
+	}
 	if ( accepted && !gameLocal.isClient && predicted.impulseSequence == 1 && d_rejectFirstInput.GetBool( ) &&
 		 d_predictionLog.GetBool( ) && cvarSystem->GetCVarBool( "net_allowCheats" ) ) {
 		gameLocal.Printf( "JKX_SENTRY_REJECT slot=%d life=%d\n", entityNumber, predicted.life );
@@ -4844,10 +4878,7 @@ static bool ShieldUsableMP( idPlayer &player ) {
 }
 
 void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
-	if ( ( impulse == jkx::useEWebImpulse || impulse == jkx::useShieldImpulse || impulse == jkx::useSeekerImpulse ||
-		   impulse == jkx::useBactaImpulse || impulse == jkx::useBinocularsImpulse ||
-		   impulse == jkx::useSentryImpulse || jkx::AcademyEquipmentImpulse( impulse ) ) &&
-		 predicted.rejected.SpawnHeld( PrimaryHeldMP( *this ) ) ) {
+	if ( jkx::GenericItemMP( impulse ) && predicted.rejected.SpawnHeld( PrimaryHeldMP( *this ) ) ) {
 		return;
 	}
 	if ( jkx::AcademyEquipmentImpulse( impulse ) ) {
@@ -4874,8 +4905,11 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 		return;
 	}
 	if ( impulse == jkx::useShieldImpulse ) {
-		if ( gameLocal.isServer && portableShield && !spectating && health > 0 && !IsInVehicle( ) &&
-			 ShieldUsableMP( *this ) ) {
+		if ( gameLocal.isServer && portableShield && !spectating && health > 0 && !IsInVehicle( ) ) {
+			if ( !ShieldUsableMP( *this ) ) {
+				ItemFailureMP( jkx::itemFailureMP_t::ShieldRoom );
+				return;
+			}
 			// Both generic commands consume the item on admission, independently
 			// of the smaller placement trace in ItemUse_Shield.
 			jkxPortableShield::Place( *this );
@@ -4887,6 +4921,10 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 		return;
 	}
 	if ( impulse == jkx::useSeekerImpulse ) {
+		if ( gameLocal.isServer && seeker && SeekerActive( ) && !spectating && health > 0 && !IsInVehicle( ) ) {
+			ItemFailureMP( jkx::itemFailureMP_t::Seeker );
+			return;
+		}
 		if ( gameLocal.isServer && seeker && !SeekerActive( ) && !spectating && health > 0 && !IsInVehicle( ) &&
 			 jkxSeekerDrone::Deploy( *this ) ) {
 			seeker	   = false;
@@ -4924,6 +4962,7 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 				}
 				predicted.forcePower -= 20;
 				predicted.throwReady = gameLocal.time + 1500;
+				predicted.enhancement.pullEffect = false;
 				if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
 					gameLocal.Printf( "JKX_LOCK_PUSH slot=%d time=%d hits=%d energy=%d ready=%d\n", entityNumber,
 									  gameLocal.time, rank * 2, predicted.forcePower, predicted.throwReady );
@@ -5328,6 +5367,8 @@ bool jkxMultiplayerPlayer::CanThrow( bool pull, bool counter ) const {
 }
 
 void jkxMultiplayerPlayer::StartThrowGesture( bool pull, bool counter ) {
+	// PW_PULL outlives the hand animation, including a counter or a get-up.
+	predicted.enhancement.pullEffect = pull && GetGameTitle( ) == jkx::GAME_JK3;
 	if ( gameLocal.isServer ) {
 		StartSoundShader( declManager->FindSound( pull ? "jkx/jk2/force/pull" : "jkx/jk2/force/push" ),
 						  SND_CHANNEL_BODY, 0, true, NULL );
@@ -6384,7 +6425,7 @@ bool jkxMultiplayerPlayer::WeaponHandActive( ) const {
 bool jkxMultiplayerPlayer::PauseWeaponHand( jkx::weaponSwitch_t &change ) {
 	const bool active = WeaponHandActive( );
 	if ( gameLocal.isClient && !gameLocal.isNewFrame ) {
-		return active || weaponHand.pending;
+		return active || weaponHand.pending || itemPressFrame == gameLocal.framenum;
 	}
 	const int  previous = gameLocal.time - gameLocal.msec;
 	const bool academy	= GetGameTitle( ) == jkx::GAME_JK3;
@@ -6399,7 +6440,7 @@ bool jkxMultiplayerPlayer::PauseWeaponHand( jkx::weaponSwitch_t &change ) {
 		return true;
 	}
 	weaponHand.Release( change, previous );
-	return false;
+	return itemPressFrame == gameLocal.framenum;
 }
 
 #include "ChargedJump.inl"
@@ -6477,6 +6518,7 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 			weaponHand.start		 = gameLocal.time;
 		}
 	}
+	UpdateItemButtonMP( cmd );
 }
 
 void jkxMultiplayerPlayer::RunForceChannels( int buttons ) {

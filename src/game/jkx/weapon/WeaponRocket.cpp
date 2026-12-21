@@ -52,8 +52,14 @@ void jkxWeaponRocket::Restore( idRestoreGame *savefile ) {
 }
 
 bool jkxWeaponRocket::IsLockCandidate( const idEntity *target ) const {
-	if ( target == NULL || target == owner || target->health <= 0 || target->fl.notarget || target->IsHidden( ) ||
+	if ( target == NULL || target == owner || target->health <= 0 || target->IsHidden( ) ||
 		 !target->IsType( idActor::GetClassType( ) ) ) {
+		return false;
+	}
+	if ( target->fl.notarget &&
+		 jkx::rocketLock_t::IgnoreTarget( target->fl.notarget,
+										  gameLocal.isMultiplayer && owner->GetGameTitle( ) == jkx::GAME_JK3,
+										  target->spawnArgs.GetBool( "cloak_owns_notarget" ) ) ) {
 		return false;
 	}
 	if ( gameLocal.isMultiplayer ) {
@@ -137,6 +143,15 @@ void jkxWeaponRocket::UpdateRocketLockMP( ) {
 		 ( target == owner || !target->IsType( idPlayer::Type ) || target->GetInstance( ) != owner->GetInstance( ) ||
 		   static_cast<idPlayer *>( target )->spectating ) ) {
 		target = NULL;
+	}
+	if ( academy && target && target->IsType( jkxMultiplayerPlayer::Type ) ) {
+		const jkxMultiplayerPlayer	 &player = *static_cast<const jkxMultiplayerPlayer *>( target );
+		const jkx::predictionState_t &state	 = player.ForceGlowStateMP( );
+		if ( jkx::rocketLock_t::BreakLockJK3MP( state.enhancement.pullEffect, state.throwReady,
+												player.ForceGlowTimeMP( ) ) ) {
+			ClearLock( );
+			return;
+		}
 	}
 	idEntity *locked = lockTarget.GetEntity( );
 	if ( jkx::rocketLock_t::Replace( locked != NULL, locked == target, now, lockSeenTime ) ) {

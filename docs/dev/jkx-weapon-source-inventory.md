@@ -2592,3 +2592,13 @@ Profile uses the shared three-quarter active Rage delay and three-halves recover
 ### F8 equipment interactions
 
 Both arena clients now close binoculars on knockdown. The same selection command can cycle inventory when Academy has no selectable powers or Use is held. Campaign holocrons enter the loose supply path with their own tag and count. Normal ammunition quantity replacement does not apply. See [F8](jkx-force-source-inventory.md#f8-presentation) for the item and animation tests. Verify knockdown with the optics open in F9.
+
+### A5 Pull and cloak
+
+Raven Academy d71d53e8 `PM_RocketLock` tests the ordinal PW_CLOAKED (11) against a bitmask. Of the bits it intersects, Pull is produced by a normal cast or a counter. The flag lasts through the extra 200 ms beyond hand extension. Only Academy clears acquisition immediately here. Cloak's own targeting flag permits acquisition, independent no-target still vetoes it, and `GetGuideDir` stops following a cloaked target in flight. Outcast retains its existing acquisition rule. The MP NPC acquisition case requires a server NPC target. Check with an enemy NPC, then repeat against a teammate.
+
+### A2 Selected holdables
+
+Both pinned MP releases (85f5846 and d71d53e8) wait for a neutral item and primary attack after spawn. After release a selected press gets the first weapon tick. JKX keeps this separate from generic quick-use commands. The later OpenJK simultaneous-input suppression and rocket reset do not apply. Both Classic selectors route invuse through the selected tag. A held _useItem requires release even after rejection. A successful use scans back to the first selectable remaining tag. The requesting player receives localized rejection feedback for existing drones, turrets and blocked placement.
+
+The client records the press in its command history for replay. Server item eligibility, inventory and placement stay authoritative. Private-duel rejection still requires a paired private-duel owner. Check inside and outside that pair. The existing large medpac has a distinct selected tag in Academy. See ARevisitMPTest and ARevisitRocketTest for the input, ordinal-mask and pose-byte fixtures. Live simultaneous-use and remote failure delivery remain separate checks.

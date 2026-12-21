@@ -196,6 +196,11 @@ public:
 	const char *DodgePoseMP( ) const;
 	bool DodgingMP( ) const;
 	bool PauseWeaponHand( jkx::weaponSwitch_t &change );
+	void ItemButtonEventMP( int impulse );
+
+	void TapItemMP( ) {
+		itemTap = true;
+	}
 
 	bool WriteInitialIdlePoseJK3( idBitMsg &msg );
 	bool WriteInitialDeathPose( idBitMsg &msg );
@@ -583,6 +588,7 @@ private:
 
 	// Replay uses the original pre-duck gait, never a later presentation frame.
 	struct rollGait_t {
+		jkx::itemPressMP_t	itemPress;
 		int					forceSelection = -1;
 		int					forceInstance  = -1;
 		bool				needRelease	   = false;
@@ -695,7 +701,8 @@ private:
 		EVENT_EQUIPMENT,
 		EVENT_DRAIN,
 		EVENT_ENHANCEMENT,
-		EVENT_TEAM_POWER
+		EVENT_TEAM_POWER,
+		EVENT_ITEM_FAILURE
 	};
 
 	jkx::damageFeedbackMP_t damageFeedback;
@@ -761,6 +768,16 @@ private:
 	bool CanThrow( bool pull = false, bool counter = false ) const;
 	void TossClientWeapon( const idVec3 &velocity );
 	int selectedHoldable = 0;
+	bool itemTap		  = false;
+	bool itemHeld		  = false;
+	bool itemAwaitRelease = true;
+	int	 itemPressFrame	  = -1;
+	int	 itemRequestFrame = -1;
+	int	 itemRequestTag	  = 0;
+	void UpdateItemButtonMP( const usercmd_t &cmd );
+	void UseSelectedItemMP( int tag );
+	void ItemFailureMP( jkx::itemFailureMP_t failure );
+	bool HasHoldableMP( int tag ) const;
 	int selectionSerial	 = 0;
 
 	struct equipmentMP_t {

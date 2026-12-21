@@ -4,19 +4,18 @@ struct academyHoldable_t {
 	bool jkxHudState::*owned;
 	const char		  *label;
 	const char		  *icon;
-	int				   impulse;
 };
 
 // BG_IsItemSelectable excludes the jetpack and both dispensers.
 static constexpr academyHoldable_t academyHoldables[] = {
-	{ 1, &jkxHudState::seeker, "ITEM_SEEKER", "seeker", jkx::useSeekerImpulse },
-	{ 2, &jkxHudState::portableShield, "ITEM_SHIELD", "shieldwall", jkx::useShieldImpulse },
-	{ 3, &jkxHudState::medpac, "ITEM_MEDPAC", "bacta", jkx::useBactaImpulse },
-	{ 4, &jkxHudState::medpacBig, "ITEM_MEDPAC_BIG", "big_bacta", jkx::useBactaBigImpulse },
-	{ 5, &jkxHudState::binoculars, "ITEM_BINOCULARS", "zoom", jkx::useBinocularsImpulse },
-	{ 6, &jkxHudState::sentry, "ITEM_SENTRY_GUN", "sentrygun", jkx::useSentryImpulse },
-	{ 10, &jkxHudState::eweb, "ITEM_EWEB_HOLDABLE", "eweb", jkx::useEWebImpulse },
-	{ 11, &jkxHudState::cloak, "ITEM_CLOAK", "cloak", jkx::useSelectedCloakImpulse } };
+	{ 1, &jkxHudState::seeker, "ITEM_SEEKER", "seeker" },
+	{ 2, &jkxHudState::portableShield, "ITEM_SHIELD", "shieldwall" },
+	{ 3, &jkxHudState::medpac, "ITEM_MEDPAC", "bacta" },
+	{ 4, &jkxHudState::medpacBig, "ITEM_MEDPAC_BIG", "big_bacta" },
+	{ 5, &jkxHudState::binoculars, "ITEM_BINOCULARS", "zoom" },
+	{ 6, &jkxHudState::sentry, "ITEM_SENTRY_GUN", "sentrygun" },
+	{ 10, &jkxHudState::eweb, "ITEM_EWEB_HOLDABLE", "eweb" },
+	{ 11, &jkxHudState::cloak, "ITEM_CLOAK", "cloak" } };
 
 void jkxClassicHud::CycleInvenJK3MP( idPlayer &player, const char *command ) {
 	if ( !player.IsType( jkxMultiplayerPlayer::Type ) || player.health <= 0 || player.spectating ) {
@@ -43,11 +42,7 @@ void jkxClassicHud::CycleInvenJK3MP( idPlayer &player, const char *command ) {
 		if ( state.*item.owned && ( !use || !selected || item.tag == selected ) ) {
 			selected = item.tag;
 			if ( use ) {
-				if ( jkx::AcademyEquipmentImpulse( item.impulse ) ) {
-					player.PerformImpulse( item.impulse, true );
-				} else {
-					cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", item.impulse ) );
-				}
+				static_cast<jkxMultiplayerPlayer &>( player ).TapItemMP( );
 			} else {
 				player.classicSelector.itemEndTime = gameLocal.time + CLASSIC_SELECTOR_HOLD_TIME;
 			}
