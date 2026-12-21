@@ -226,6 +226,20 @@ static bool EmplacedExplosion( assetSet_t &assets, const idStr &root, bool mp, i
 	return PublishSceneMedia( "effects/" + root + "_explode.fx", fx.c_str( ), fx.Length( ), output, owned );
 }
 
+// A point shooter does not need the chair mesh, destruction or mount sounds.
+// Reuse the chair binding when a scene includes both producers.
+static bool ExportShooterBolt( const char *scene, assetSet_t &assets, uint64_t &work, uint64_t &output,
+							   idList<idStr> &owned ) {
+	const idStr stem = idStr( scene ) + "_emplaced";
+	const idStr root = idStr( outputNamespace.assets ) + "/" + stem;
+	const idStr name = idStr( outputNamespace.assets ) + "_" + stem;
+	idStr		def;
+	idStr		materials;
+	return EmplacedBolt( assets, root, name, false, false, def, materials, work, output, owned ) &&
+		   PublishSceneMedia( "def/" + name + ".def", def.c_str( ), def.Length( ), output, owned ) &&
+		   PublishSceneMedia( "materials/" + name + ".mtr", materials.c_str( ), materials.Length( ), output, owned );
+}
+
 static bool ExportEmplaced( const char *base, const char *scene, bool web, bool mp, assetSet_t &assets, uint64_t &work,
 							uint64_t &output, idList<idStr> &owned ) {
 	const idStr stem	 = idStr( scene ) + ( web ? "_eweb" : "_emplaced" );

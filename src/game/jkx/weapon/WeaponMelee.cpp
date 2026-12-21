@@ -69,7 +69,7 @@ int jkx::MeleeDurationSP( idActor &actor, int animation ) {
 }
 
 // WP_Melee traces from the muzzle independently of the visible hands.
-bool jkxWeaponMelee::Melee( idActor &attacker, const idVec3 &muzzle, const idVec3 &direction, bool alternate ) {
+bool jkxWeaponMelee::Melee( idEntity &attacker, const idVec3 &muzzle, const idVec3 &direction, bool alternate ) {
 	const bool	   academy = attacker.GetGameTitle( ) == jkx::GAME_JK3;
 	const bool	player = attacker.IsType( idPlayer::Type );
 	const float	   range   = jkx::MeleeReachSP( player );
@@ -92,7 +92,7 @@ bool jkxWeaponMelee::Melee( idActor &attacker, const idVec3 &muzzle, const idVec
 	if ( hit == gameLocal.world ) {
 		return false;
 	}
-	const bool droid  = jkx::DroidMeleeSP( attacker );
+	const bool droid  = attacker.IsType( idActor::Type ) && jkx::DroidMeleeSP( static_cast<idActor &>( attacker ) );
 	const bool heavy  = jkx::HeavyMeleeSP( academy, attacker.IsType( jkxNPC::Type ),
 										   !idStr::Icmp( attacker.spawnArgs.GetString( "npc_type" ), "chewie" ) );
 	const int  damage = jkx::MeleeDamageSP( player, alternate, droid, heavy, g_skill.GetInteger( ),

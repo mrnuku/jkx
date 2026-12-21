@@ -2636,3 +2636,7 @@ The A1, A2 and A5 follow-up moves six weapon outcomes to implemented. Of 305 reg
 | usability | JK3MP | Private-duel pair state. Reject a selected item while dueling, then verify the next press after leaving the duel. |
 | npc-fire, rocket, baton, mp-concussion, seeker | JK3MP | Server NPC and vehicle lifecycle. Exercise an NPC shooter and hostile lock target, occupied speeder and dead droid, Galak's 10-damage exception and the optional Siege seeker NPC. |
 | immediate-fire, lob-solution, missile-speed | JK3MP | Pilot and specialist combat. Compare first occupied shot, Galak's blocked arc and Boba's lead against moving targets. |
+
+### W8 point weapon execution
+
+See [specialist shooters](jkx-world-source-inventory.md#w8-specialist-shooters) for the pilot-independent origin and contact rules. Player baton and punch attacks still pass their own eye and view axis. The first and second hook retain separate damage. The caller supplies the attacker and the shared resolver owns hit testing and server damage. The walker shot helper retains skill scaling and title-specific equipment binding. Conversion and combat-policy fixtures passed with the integrated build.

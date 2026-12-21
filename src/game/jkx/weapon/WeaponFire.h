@@ -46,7 +46,8 @@ public:
 	static void PrepareHitscan( idDict &attack, jkx::weapon_t weapon, bool altFire, int charge );
 	static bool GuideRocket( idProjectile &projectile, idEntity *target, int lockMsec );
 	static void ShotShaderParms( idEntity &model, float diversity );
-	static bool FireStunBaton( idActor &owner, const idVec3 &origin, const idVec3 &direction );
-	static idEntity *TraceMeleeMP( idPlayer &owner, trace_t &trace );
+	static bool FireStunBaton( idEntity &owner, const idVec3 &origin, const idVec3 &direction );
+	static bool FireStunBatonMP( idEntity &owner, const idVec3 &eye, const idMat3 &axis, const idVec3 &direction );
+	static idEntity *TraceMeleeMP( idEntity &owner, const idVec3 &eye, const idMat3 &axis, trace_t &trace );
 	static void ConcussionImpactJK3MP( idEntity &owner, idEntity &victim, const idVec3 &direction );
 };

@@ -611,10 +611,9 @@ void jkxWeaponFire::ConcussionImpactJK3MP( idEntity &owner, idEntity &victim, co
 	target.GetPhysics( )->SetLinearVelocity( velocity );
 }
 
-idEntity *jkxWeaponFire::TraceMeleeMP( idPlayer &owner, trace_t &trace ) {
+idEntity *jkxWeaponFire::TraceMeleeMP( idEntity &owner, const idVec3 &eye, const idMat3 &axis, trace_t &trace ) {
 	const jkx::batonStrike_t strike = jkx::BatonStrike( gameLocal.GameVariant( ) );
-	const idMat3 axis	= owner.viewAngles.ToMat3( );
-	const idVec3 muzzle = owner.GetEyePosition( ) - idVec3( 0, 0, 6 ) + 20.0f * axis[ 0 ] - 4.0f * axis[ 1 ];
+	const idVec3			 muzzle = eye - idVec3( 0, 0, 6 ) + 20.0f * axis[ 0 ] - 4.0f * axis[ 1 ];
 	// The initial fist or baton hull can already overlap a touching opponent.
 	// Q4 tests contents on a stationary trace and crossings on a sweep.
 	const idBounds bounds = idBounds( vec3_origin ).Expand( strike.radius );
@@ -626,9 +625,9 @@ idEntity *jkxWeaponFire::TraceMeleeMP( idPlayer &owner, trace_t &trace ) {
 	return trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
 }
 
-static bool FireStunBatonMP( idPlayer &owner, const idVec3 &direction ) {
+bool jkxWeaponFire::FireStunBatonMP( idEntity &owner, const idVec3 &eye, const idMat3 &axis, const idVec3 &direction ) {
 	trace_t	  trace;
-	idEntity *hit = jkxWeaponFire::TraceMeleeMP( owner, trace );
+	idEntity *hit = TraceMeleeMP( owner, eye, axis, trace );
 	if ( !hit || !hit->fl.takedamage || hit == gameLocal.world ) {
 		return false;
 	}
@@ -648,11 +647,14 @@ static bool FireStunBatonMP( idPlayer &owner, const idVec3 &direction ) {
 	return true;
 }
 
-bool jkxWeaponFire::FireStunBaton( idActor &owner, const idVec3 &origin, const idVec3 &direction ) {
+bool jkxWeaponFire::FireStunBaton( idEntity &owner, const idVec3 &origin, const idVec3 &direction ) {
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
 	if ( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP ) {
-		return !gameLocal.isClient && owner.IsType( idPlayer::Type ) &&
-			   FireStunBatonMP( static_cast<idPlayer &>( owner ), direction );
+		if ( gameLocal.isClient || !owner.IsType( idPlayer::Type ) ) {
+			return false;
+		}
+		idPlayer &player = static_cast<idPlayer &>( owner );
+		return FireStunBatonMP( player, player.GetEyePosition( ), player.viewAngles.ToMat3( ), direction );
 	}
 	const jkx::batonStrike_t strike = jkx::BatonStrike( variant );
 	const idBounds			 hull	= idBounds( vec3_origin ).Expand( strike.radius );

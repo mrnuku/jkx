@@ -19,15 +19,7 @@ static bool ShooterPoint( const entityView_t &entities, const entityString_t &ty
 		   entities.Equal( type, "target_location" ) || ( multiplayer && entities.Equal( type, "info_camp" ) );
 }
 
-static bool ShooterFlags( const entityView_t &entities, int i, int &flags ) {
-	bool  found;
-	float value = 0;
-	if ( !entities.Scalar( i, "spawnflags", value, found ) || value < 0 || value >= 2147483648.0f ) {
-		return false;
-	}
-	flags = int( value );
-	return float( flags ) == value;
-}
+#include "Q3ShooterMedia.inl"
 
 // misc_weapon_shooter_aim uses the first match. Keep a moving target live,
 // but preserve the link-time position of markers discarded by the map import.
@@ -117,6 +109,27 @@ static bool WriteShooters( mapWriter_t &out, const mapSettings_t &settings, idLi
 			return false;
 		}
 		if ( weapon ) {
+			if ( !mp && EmplacedShooter( entities, i, flags ) ) {
+				if ( !settings.campaignModelStem || !*settings.campaignModelStem ) {
+					return false;
+				}
+				out.Text( "\"def_emplaced_projectile\" \"" );
+				out.Text( settings.assetNamespace );
+				out.Text( "_" );
+				out.Text( settings.campaignModelStem );
+				out.Text( "_emplaced_projectile\"\n" );
+			}
+			const entityString_t *profile = entities.Find( i, "weapon" );
+			if ( mp && profile &&
+				 ( entities.Equal( *profile, "WP_MELEE" ) || entities.Equal( *profile, "WP_STUN_BATON" ) ) ) {
+				for ( int sound = 1; sound <= 4; ++sound ) {
+					out.Text( "\"snd_kick" );
+					out.Integer( sound );
+					out.Text( "\" \"jkx/jk2/melee/punch" );
+					out.Integer( sound );
+					out.Text( "\"\n" );
+				}
+			}
 			// Raven reads wait as milliseconds here, unlike func_timer.
 			if ( !WriteTargetString( out, entities, i, "weapon", "weapon" ) ||
 				 !WriteTargetString( out, entities, i, "wait", "wait" ) ||

@@ -1,6 +1,8 @@
 #include "Q3TurretKind.inl"
+#include "Q3ShooterMedia.inl"
 
-static bool FindMapTurrets( const entityView_t &entities, bool multiplayer, bool *needed, bool &chair, bool &web ) {
+static bool FindMapTurrets( const entityView_t &entities, bool multiplayer, bool *needed, bool &chair, bool &web,
+							bool &shot ) {
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		mapTurret_t kind;
 		int			flags;
@@ -10,6 +12,12 @@ static bool FindMapTurrets( const entityView_t &entities, bool multiplayer, bool
 		needed[ kind ] = true;
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( type ) {
+			if ( !multiplayer && outputNamespace.academy && entities.Equal( *type, "misc_weapon_shooter" ) ) {
+				if ( !ShooterFlags( entities, i, flags ) ) {
+					return false;
+				}
+				shot |= EmplacedShooter( entities, i, flags );
+			}
 			chair |= entities.Equal( *type, "emplaced_gun" );
 			web |= !multiplayer && outputNamespace.academy && entities.Equal( *type, "emplaced_eweb" );
 		}
@@ -174,6 +182,7 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues, campaignRunners_t &campaign,
 								uint64_t held, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	bool needed[ TURRET_COUNT ] = { };
+	bool shot					= false;
 	bool chair					= false;
 	bool web					= multiplayer && outputNamespace.academy;
 	{
@@ -189,7 +198,7 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 			return false;
 		}
 		work -= entities.Diagnostic( ).references;
-		if ( !FindMapTurrets( entities, multiplayer, needed, chair, web ) ||
+		if ( !FindMapTurrets( entities, multiplayer, needed, chair, web, shot ) ||
 			 ( multiplayer && outputNamespace.academy &&
 			   !ExportRotors( entities, base, stem, assets, campaign, volumeCues, held, work, output, owned ) ) ||
 			 ( !multiplayer && !ExportGhoulMedia( entities, assets, stem, work, output, owned ) ) ||
@@ -208,6 +217,7 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 	if ( ( multiplayer && outputNamespace.academy &&
 		   ( !ExportAmmoSupply( base, stem, assets, held, volumeCues, work, output, owned ) ||
 			 !ExportHealthSupply( base, stem, assets, held, volumeCues, work, output, owned ) ) ) ||
+		 ( shot && !chair && !ExportShooterBolt( stem, assets, work, output, owned ) ) ||
 		 ( chair && !ExportEmplaced( base, stem, false, multiplayer, assets, work, output, owned ) ) ||
 		 ( web && !ExportEmplaced( base, stem, true, multiplayer, assets, work, output, owned ) ) ) {
 		return false;
