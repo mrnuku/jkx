@@ -662,3 +662,9 @@ Remote Bryar charge presentation reads the existing charge timestamp without adv
 ### F3 reflected missile speed
 
 [Force throws](jkx-force-source-inventory.md#f3-object-and-arena-throws) keep the existing projectile snapshot layout. A new reliable world event carries the spawn ID, launch time and speed of a boosted shot. Clients retain the correction across PVS entry, reject future legs and ignore reused slots. Initial state and instance transfers replay active corrections. Verify both event orderings and reconnect in F9 with matching client and server builds.
+
+### F5 Drain transitions
+
+Both MP variants retain the existing player snapshot layout for reserve and health. A new reliable entity event carries 19 bytes for life, arena, cast and hand deadlines, cooldown, paid visual pass and renewability. Native event time orders the transitions. The server publishes changes and sends a baseline on connection and instance transfer. Only Outcast also restores severed limbs. A missing accepted start clears a predicted cast on correction.
+
+[RestoreDrainMP](../../src/game/jkx/mp/DrainNetwork.inl "jkxMultiplayerPlayer::RestoreDrainMP") selects the last eligible sample before replay. Newer samples stay queued. An expired finite channel, different arena, new life or death cannot revive the old cast. F5NetworkTest passed the deterministic checks. F9 still needs peer and spectator observations under loss and during re-entry. Use matching game modules for the added event.

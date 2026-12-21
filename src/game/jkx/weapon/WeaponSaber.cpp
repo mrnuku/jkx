@@ -1024,6 +1024,10 @@ bool jkxWeaponSaber::ToggleSaber( ) {
 }
 
 bool jkxWeaponSaber::SetSaberActive( bool active ) {
+	if ( active && gameLocal.isMultiplayer && owner && owner->IsType( jkxMultiplayerPlayer::Type ) &&
+		 static_cast<jkxMultiplayerPlayer *>( owner )->GripCrippledJK3MP( ) ) {
+		return false;
+	}
 	if ( !owner || owner->health <= 0 || flight != FLIGHT_HELD ) {
 		return false;
 	}

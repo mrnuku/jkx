@@ -52,6 +52,8 @@ entityDef player_outcast_mp {
 	"def_force_assets" "force_assets"
 	"snd_speed" "jkx/jk2/force/speed"
 	"snd_speed_loop" "jkx/jk2/force/speed_loop"
+	"snd_drain" "jkx/jk2/force/drain"
+	"snd_drained" "jkx/jk2/force/drained"
 	"def_damage_lightning" "damage_lightning_mp"
 	"fx_force_arc" "effects/jk2/force_arc"
 	"mtr_force_arc" "lights/charge"

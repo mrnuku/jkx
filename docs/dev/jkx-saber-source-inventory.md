@@ -4818,3 +4818,7 @@ MP disruptor interception reuses missile parry selection at defense rank three a
 ### F3 forced saber loss
 
 [Campaign throws](jkx-force-source-inventory.md#f3-actor-throws) request a real loose hilt before applying recovery. Academy allows the living disarm path and retains launch restrictions. The staged Jaden definitions expose BOTH_LOSE_SABER across all six families. This establishes clip availability only. Playback and return are pending F9.
+
+### F5 Grip and saber ownership
+
+Academy MP blocks ignition during the lingering Grip cripple even when the input arrives separately from the forced holster. Once a held blade and hand are available, the server applies the 400 ms delay on successful shutdown. Academy SP deactivates the grabbed victim's blade through the campaign owner. Verify re-ignition after release and during weapon changes at F9. A thrown blade still needs the MP knockdown path.

@@ -35,7 +35,7 @@ void releaseForcePose() {
     if ($player1.jkxSetActor("SET_ANIM_HOLDTIME_UPPER", 0)) { sys.println("FORCE_LOCK_RELEASED"); }
 }
 void prepareGrab() {
-    $player1.setKey("saber_active", "0");
+    $player1.setKey("saber_active", "1");
     $player1.setKey("forcePower", "100");
     $player1.jkxSetActor("SET_FORCE_DRAIN_LEVEL", 1);
 }
@@ -47,6 +47,10 @@ void duelSetup() {
 void drainSetup() {
     $player1.setHealth(60);
     $player1.setKey("forcePower", "100");
+}
+void sampleDrain() {
+    sys.println("DRAIN_SAMPLE " + $player1.getIntKey("forcePower") + " " +
+        $player1.getIntKey("force_drain_until") + " " + $player1.getIntKey("saber_active"));
 }
 void forceSample() {
     sys.println("FORCE_SAMPLE hp=" + $player1.getHealth() + " energy=" + $player1.getKey("forcePower")
@@ -77,9 +81,12 @@ def run(q4):
                 "damage guard 10 damage_force_lightning", "wait 3", "testMission guard",
                 "damage guard 20 noghri_gas_damage", "wait 3", "testMission guard", "remove guard",
                 "setviewpos 294 -4843 978 3 0 0", "wait 45", "testMission call drainSetup", "wait 4",
-                "force_drain", "wait 90", "forceStop", "waitMsec 1600", "testMission victim", "echo BEGIN_GRAB", "waitMsec 1300",
-                "setviewpos 437 -4843 978 15 0 0", "waitMsec 800", "testMission call prepareGrab", "wait 4",
-                "force_drain", "waitMsec 1200", "forceStop", "waitMsec 5100", "echo BEGIN_HEAL",
+                "force_drain", "waitMsec 320", "testMission call sampleDrain", "waitMsec 420", "forceStop",
+                "waitMsec 1600", "testMission victim", "echo BEGIN_GRAB", "waitMsec 1300",
+                "give all", "testWeaponScope weapon_saber", "setviewpos 437 -4843 978 15 0 0",
+                "waitMsec 800", "testMission call prepareGrab", "wait 4",
+                "force_drain", "waitMsec 320", "testMission call sampleDrain", "waitMsec 880", "forceStop",
+                "waitMsec 1600", "echo BEGIN_HEAL",
                 "testMission call prepareHeal", "waitMsec 120", "force heal", "waitMsec 2400", "testMission call forceSample",
                 "wait 5", "echo BEGIN_COUNTER",
                 "setviewpos 294 -3950 978 3 0 0", "testMission call unlockPowers",
@@ -96,7 +103,7 @@ def run(q4):
         (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                         180, visible=True)
+                         180, visible=True, render_api="vulkan")
     finally:
         cfg.unlink(missing_ok=True)
         unit.unlink(missing_ok=True)
@@ -116,15 +123,23 @@ def run(q4):
 
     drain, _, hunter = drain.partition("BEGIN_HUNTER")
     drain, _, grab = drain.partition("BEGIN_GRAB")
-    ticks = re.findall(r"FORCE_DRAIN actor=player1 target=victim grab=0 energy=(\d+) damage=(\d+) hp=(\d+)", drain)
+    ticks = re.findall(r"FORCE_DRAIN actor=player1 target=victim grab=0 energy=(\d+) damage=(\d+) hp=(\d+) t=(\d+)", drain)
     print("drain", ticks)
-    assert ticks[:3] == [("4", "0", "64"), ("4", "0", "68"), ("0", "4", "72")]
-    assert "FORCE_STOP actor=player1 power=drain" in drain
+    assert [row[:3] for row in ticks[:3]] == [("4", "0", "64"), ("4", "0", "68"), ("0", "4", "72")]
+    assert all(int(b[3]) - int(a[3]) == 208 for a, b in zip(ticks, ticks[1:])), ticks
+    energy, until, _ = map(int, re.findall(r"DRAIN_SAMPLE (\d+) (\d+) (\d+)", drain)[0])
+    # One activation point plus one per command, even between damage pulses.
+    elapsed = until - 500 - int(ticks[0][3])
+    assert elapsed > 200 and elapsed % 16 == 0 and energy == 98 - elapsed // 16, (energy, until, ticks)
+    assert re.search(r"FORCE_STOP actor=player1 power=drain t=\d+ energy=[1-9]\d*", drain), drain[-900:]
     assert "FORCE_DRAIN actor=" not in drain.partition("FORCE_STOP actor=player1 power=drain")[2]
     decisions = re.findall(r"FORCE_(?:START|DRAIN) actor=hunter .*", hunter)
     print("AI", decisions[:4])
-    assert "FORCE_DRAIN actor=player1 target=victim grab=1" in grab
-    assert "FORCE_STOP actor=player1 power=drain" in grab
+    grabbed = grab.partition("BEGIN_HEAL")[0]
+    impacts = [int(t) for t in re.findall(r"FORCE_DRAIN actor=player1 target=victim grab=1 .* t=(\d+)", grabbed)]
+    assert len(impacts) >= 2 and all(200 < b - a <= 816 for a, b in zip(impacts, impacts[1:])), impacts
+    assert re.search(r"DRAIN_SAMPLE \d+ \d+ 0", grabbed), grabbed[-900:]
+    assert "FORCE_STOP actor=player1 power=drain" in grabbed
     assert "FORCE_SAMPLE hp=75 " in grab.partition("BEGIN_HEAL")[2]
     protected = re.findall(r"testMission: name=guard health=(\d+)", drain)
     print("protected", protected)

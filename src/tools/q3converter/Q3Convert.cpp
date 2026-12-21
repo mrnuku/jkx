@@ -20442,6 +20442,8 @@ static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &met
 	return true;
 }
 
+#include "Q3ForceDrain.inl"
+
 // Original presentation assets resolved from the player's local Jedi Outcast installation.
 static void ExportJK2ForceAudio( const char *base ) {
 	struct forceAudio_t {
@@ -20456,6 +20458,11 @@ static void ExportJK2ForceAudio( const char *base ) {
 		{ "heal", "heal.wav" },
 		{ "speed", "speed.mp3" },
 		{ "speed_loop", "speedloop.wav" },
+		{ "drain", "drain.mp3" },
+		{ "drained", "drained.mp3" },
+		{ "lightninghit1", "lightninghit1.mp3" },
+		{ "lightninghit2", "lightninghit2.mp3" },
+		{ "lightninghit3", "lightninghit3.mp3" },
 		{ "jump_build", "jumpbuild.mp3" },
 		{ "grip", "grip.mp3" },
 		{ "mindtrick", "distract.wav" },
@@ -20495,11 +20502,16 @@ static void ExportJK2ForceAudio( const char *base ) {
 							!idStr::Cmp( cue.power, "speed_loop" ) ? "looping\n" : "", output.c_str( ) );
 		defs += va( "\"snd_%s\" \"%s\"\n", cue.power, shader.c_str( ) );
 	}
+	const int cueCount = owned.Num( );
+	if ( complete && !ExportForceDrain( assets, defs, workBudget, outputBudget, owned ) ) {
+		common->Warning( "jkxQ3Convert: unavailable MP Force Drain effects" );
+		complete = false;
+	}
 	defs += "}\n";
 	if ( complete && PublishGeneratedFile( sounds, declarations.c_str( ), declarations.Length( ) ) ) {
 		owned.Append( sounds );
 		if ( PublishGeneratedFile( definition, defs.c_str( ), defs.Length( ) ) ) {
-			common->Printf( "jkxQ3Convert: exported %d JK2 Force cues\n", owned.Num( ) - 1 );
+			common->Printf( "jkxQ3Convert: exported %d JK2 Force cues\n", cueCount );
 			return;
 		}
 	}

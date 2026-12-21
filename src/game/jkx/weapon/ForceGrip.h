@@ -30,7 +30,8 @@ inline void StartGripHold( idActor &caster, idActor &target ) {
 }
 
 inline void GripVictimPose( idActor &target, int rank ) {
-	const bool	unarmed	 = jkxWeaponFire::Equipped( target ) == jkx::weapon_t::WP_NONE;
+	const weapon_t equipped = jkxWeaponFire::Equipped( target );
+	const bool	   unarmed	= equipped == weapon_t::WP_NONE || equipped == weapon_t::WP_MELEE;
 	const char *clip	 = unarmed ? "BOTH_CHOKE1" : "BOTH_CHOKE3";
 	idAnimator *animator = target.GetAnimator( );
 	const int	anim	 = target.GetAnim( ANIMCHANNEL_TORSO, clip );
@@ -98,6 +99,7 @@ inline bool UpdateGripHold( idActor &caster, idActor &target, int rank, const id
 	target.spawnArgs.SetVector( "force_grip_velocity", velocity );
 	target.spawnArgs.SetInt( "gripRank", rank );
 	GripVictimPose( target, rank );
+	target.SetPainDebounceTime( gameLocal.time + 2000 );
 	if ( target.spawnArgs.GetBool( "saber_active" ) ) {
 		target.spawnArgs.SetBool( "saber_active", false );
 	}
@@ -154,7 +156,12 @@ inline void ReleaseGripHold( idEntity &target, int rank ) {
 		const idAnimBlend *torso = static_cast<idActor &>( target ).GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
 		if ( idStr::Icmpn( torso->AnimFullName( ), "BOTH_CHOKE", 10 ) == 0 ) {
 			const int remaining = torso->GetEndTime( ) < 0 ? recovery : torso->GetEndTime( ) - gameLocal.time;
-			target.spawnArgs.SetInt( "gripTorsoUntil", gameLocal.time + idMath::ClampInt( 0, recovery, remaining ) );
+			const int until		= gameLocal.time + idMath::ClampInt( 0, recovery, remaining );
+			target.spawnArgs.SetInt( "gripTorsoUntil", until );
+			const idAnimBlend *legs = static_cast<idActor &>( target ).GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+			if ( recovery && target.IsType( idAI::Type ) && !idStr::Icmpn( legs->AnimFullName( ), "BOTH_CHOKE", 10 ) ) {
+				static_cast<idActor &>( target ).SetPainDebounceTime( until );
+			}
 		}
 	}
 	target.spawnArgs.Delete( "gripEscapedByPush" );

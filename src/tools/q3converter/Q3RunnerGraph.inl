@@ -5,6 +5,7 @@ struct runnerStage_t {
 	float count[ 2 ]		= { 1, 1 };
 	float life[ 2 ]			= { 50, 50 };
 	float delay[ 2 ]		= { };
+	float origin2[ 6 ]		= { };
 	float origin[ 6 ]		= { };
 	float velocity[ 6 ]		= { };
 	float acceleration[ 6 ] = { };
@@ -105,7 +106,7 @@ static bool RunnerEnvelope( idLexer &lex, float *start, float *end, int componen
 	return false;
 }
 
-static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris ) {
+static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bool drain ) {
 	if ( !lex.ExpectTokenString( "{" ) ) {
 		return false;
 	}
@@ -124,7 +125,11 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris ) {
 				}
 				stage.traceEnd = true;
 			}
-		} else if ( stage.electricity && !key.Icmp( "intensity" ) ) {
+		} else if ( drain && stage.electricity && !key.Icmp( "origin2" ) ) {
+			if ( !RunnerRange( lex, stage.origin2, 3 ) ) {
+				return false;
+			}
+		} else if ( stage.electricity && ( !key.Icmp( "intensity" ) || ( drain && !key.Icmp( "bounce" ) ) ) ) {
 			if ( !RunnerRange( lex, stage.intensity, 1 ) || stage.intensity[ 0 ] < 0 ||
 				 stage.intensity[ 1 ] < stage.intensity[ 0 ] ) {
 				return false;
@@ -266,7 +271,10 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 			return false;
 		}
 		runnerStage_t stage;
-		stage.electricity = !idStr::Icmp( member, "effects/env/electricity.efx" ) && !type.Icmp( "electricity" );
+		const bool	  drain =
+			!idStr::Icmp( member, "effects/mp/drain.efx" ) || !idStr::Icmp( member, "effects/mp/drainwide.efx" );
+		stage.electricity =
+			( drain || !idStr::Icmp( member, "effects/env/electricity.efx" ) ) && !type.Icmp( "electricity" );
 		stage.light = !type.Icmp( "light" );
 		stage.sound = !type.Icmp( "sound" );
 		stage.tail	= debris && !type.Icmp( "tail" );
@@ -274,7 +282,7 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		stage.shake = debris && !type.Icmp( "cameraShake" );
 		if ( ( !stage.light && !stage.sound && !stage.model && !stage.shake && !stage.tail && !stage.electricity &&
 			   type.Icmp( "particle" ) ) ||
-			 !ReadRunnerStage( lex, stage, debris ) ) {
+			 !ReadRunnerStage( lex, stage, debris, drain ) ) {
 			return false;
 		}
 		stages[ count++ ] = stage;

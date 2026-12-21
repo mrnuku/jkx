@@ -16,6 +16,7 @@
 #include "../jk3mp/PowerDuel.h"
 #include "ForcePowers.h"
 #include "ForceEligibility.h"
+#include "DrainNetwork.h"
 #include "Holdable.h"
 #include "WeaponHand.h"
 #include "Use.h"
@@ -70,6 +71,10 @@ struct predictionState_t {
 	int				 throwReady		 = 0;
 	int	  handUntil		  = 0;
 	int	  lightningUntil  = 0;
+	int				 drainUntil		 = 0;
+	int				 drainReady		 = 0;
+	int				 drainHandUntil	 = 0;
+	int				 drainPass		 = 0;
 	int	  lightningReady  = 0;
 	int				 electrifyTime	 = 0;
 	int	  gripUntil		  = 0;
@@ -113,6 +118,7 @@ public:
 	void BreakSpawnProtection( );
 	void SaberAttackEvent( jkx::saberMoveName_t previous, jkx::saberMoveName_t current );
 	void RecordArmDamageJK3( jkx::hitLoc_t region, int damage );
+	bool WriteInitialDrainMP( idBitMsg &msg ) const;
 	bool WriteInitialEquipmentMP( idBitMsg &msg ) const;
 	bool WriteInitialArmJK3( idBitMsg &msg ) const;
 
@@ -183,7 +189,7 @@ public:
 	bool WriteInitialDeathPose( idBitMsg &msg );
 	void SeverLimbMP( jkx::hitLoc_t region, const idVec3 &point, const idVec3 &direction );
 	bool WriteInitialLimbMP( idBitMsg &msg ) const;
-	static void SendInstanceLimbsJK2MP( idPlayer &viewer );
+	static void SendInstanceStateMP( idPlayer &viewer );
 	static void ClearInstanceLimbsJK2MP( idEventQueue &queue );
 
 	int LimbSeedMP( ) const {
@@ -241,7 +247,7 @@ public:
 
 	bool CanLockSaber( ) const {
 		return !predicted.levitating && !predicted.flight.rank && predicted.handUntil <= gameLocal.time &&
-			   !predicted.gripUntil && !predicted.lightningUntil && !IsCrouching( );
+			   !predicted.gripUntil && !predicted.lightningUntil && !predicted.drainUntil && !IsCrouching( );
 	}
 
 	jkx::saberMoveName_t SaberBlockMove( const idVec3 &point, int strength, bool thrown, bool missile = false );
@@ -387,6 +393,10 @@ public:
 
 	int ForceRank( const char *key ) const;
 
+	bool GripCrippledJK3MP( ) const {
+		return GetGameTitle( ) == jkx::GAME_JK3 && predicted.grippedUntil > gameLocal.time;
+	}
+
 	const jkx::jetpack_t &Jetpack( ) const {
 		return predicted.jetpack;
 	}
@@ -497,6 +507,8 @@ private:
 	int					   gestureSnapshotTime		= 0;
 	int					   gestureReceivedTime		= 0;
 	int								  gripMoveTime			   = 0;
+	int								  gripSoundTime			   = 0;
+	int								  gripStarted			   = 0;
 	bool							  gripSqueezed			   = false;
 	idEntityPtr<jkxMultiplayerPlayer> gripOwner;
 	int					   processedCommandTime		= 0;
@@ -646,7 +658,8 @@ private:
 		EVENT_REPAIR_HOLD,
 		EVENT_AMMO_TIMER,
 		EVENT_INITIAL_LIMB_JK2,
-		EVENT_EQUIPMENT
+		EVENT_EQUIPMENT,
+		EVENT_DRAIN
 	};
 
 	jkx::damageFeedbackMP_t damageFeedback;
@@ -772,10 +785,21 @@ private:
 	void RunHeldPowers( const usercmd_t &cmd );
 	void ChargeJumpMP( const usercmd_t &cmd, bool selected );
 	void ForceGrip( bool held, int rank );
+	jkx::drainNetworkMP_t drainNetwork;
+	void SendDrainMP( );
+	void ReceiveDrainMP( const idBitMsg &msg, int time );
+	void RestoreDrainMP( int snapshotTime );
+	void PresentDrainMP( );
+	int drainFrame	   = -1;
+	int drainSoundTime = 0;
+	void ForceDrain( bool held, bool busy, int rank );
+	bool ForceShootDrain( int rank );
+	void ForceDrainDamage( jkxMultiplayerPlayer &target, int rank );
+	void StopDrain( );
 	void StopGrip( int cooldown );
 	void DoGripAction( jkxMultiplayerPlayer &target, int rank );
 	void ForceShootLightning( int rank );
 	void ForceLightningDamage( idEntity &victim, const idVec3 &direction, const idVec3 &impactPoint );
 	idVec3 CommandEyePosition( ) const;
-	idPlayer *AimedPlayer( float range );
+	idPlayer *AimedPlayer( float range, int mask );
 };

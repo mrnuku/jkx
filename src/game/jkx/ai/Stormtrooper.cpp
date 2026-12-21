@@ -536,6 +536,11 @@ bool jkxStormtrooper::CheckSurrender( ) {
 // WaitingForOrder and staff falls can bypass ThinkNPC entirely. Relinquish
 // specialist animation and hull ownership before the new order binds its pose.
 void jkxStormtrooper::Think( ) {
+	if ( AcademyBehavior( ) && spawnArgs.GetBool( "duelJumping" ) && physicsObj.HasGroundContacts( ) &&
+		 physicsObj.GetLinearVelocity( ).z <= 0.0f ) {
+		spawnArgs.Delete( "duelJumping" );
+		spawnArgs.Delete( "jumpStartHeight" );
+	}
 	if ( spawnArgs.FindKey( "specialistClip" ) ) {
 		UpdateReaction( );
 	}

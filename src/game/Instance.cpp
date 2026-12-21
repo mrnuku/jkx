@@ -78,7 +78,7 @@ void rvInstance::Populate( int serverChecksum ) {
 				idPlayer* player = (idPlayer*)gameLocal.entities[ i ];
 				if( player && player->GetInstance() == instanceID ) {
 					networkSystem->ServerSendReliableMessage( player->entityNumber, mapEntityMsg );
-					jkxMultiplayerPlayer::SendInstanceLimbsJK2MP( *player );
+					jkxMultiplayerPlayer::SendInstanceStateMP( *player );
 				}
 			}
 		}
@@ -185,7 +185,7 @@ void rvInstance::JoinInstance( idPlayer* player ) {
 		}
 	}
 	SendShaderState( player->entityNumber );
-	jkxMultiplayerPlayer::SendInstanceLimbsJK2MP( *player );
+	jkxMultiplayerPlayer::SendInstanceStateMP( *player );
 }
 
 void rvInstance::PrintMapNumbers( void ) {

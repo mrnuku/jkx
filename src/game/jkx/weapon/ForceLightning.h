@@ -195,7 +195,17 @@ inline void ShootNarrowLightning( idActor &caster, const idVec3 &forward ) {
 	}
 }
 
-inline void ShootWideLightning( idActor &caster, const idVec3 &forward ) {
+inline bool LightningPoseTwoHandedSP( idActor &caster ) {
+	const char *clip = caster.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+	return AcademyForce( caster ) && ( !idStr::Icmp( clip, "BOTH_FORCE_2HANDEDLIGHTNING" ) ||
+									   !idStr::Icmp( clip, "BOTH_FORCE_2HANDEDLIGHTNING_START" ) ||
+									   !idStr::Icmp( clip, "BOTH_FORCE_2HANDEDLIGHTNING_HOLD" ) ||
+									   !idStr::Icmp( clip, "BOTH_FORCE_2HANDEDLIGHTNING_RELEASE" ) );
+}
+
+inline void ShootWideLightning( idActor &caster, const idVec3 &forward, bool twoHanded ) {
+	const bool		  cultist = AcademyForce( caster ) && ForceClass( caster, "reborn" ) &&
+								jkxWeaponFire::Equipped( caster ) == weapon_t::WP_NONE;
 	const idVec3 center = caster.GetPhysics( )->GetOrigin( ) - caster.GetPhysics( )->GetGravityNormal( ) * 24.0f;
 	const idVec3 hand	= LightningHand( caster );
 	idEntity	*targets[ MAX_GENTITIES ];
@@ -232,9 +242,7 @@ inline void ShootWideLightning( idActor &caster, const idVec3 &forward ) {
 		if ( hit.fraction < 1.0f && gameLocal.GetTraceEntity( hit ) != target ) {
 			continue;
 		}
-		int damage = 1;
-		damage += int( distance < 100.0f ) + int( distance < 200.0f );
-		damage += int( dot > 0.9f ) + int( dot > 0.7f );
+		const int damage = LightningConeDamageSP( distance, dot, cultist, twoHanded );
 		ForceLightningDamage( caster, target, direction, damage );
 	}
 	gameLocal.pvs.FreeCurrentPVS( pvs );

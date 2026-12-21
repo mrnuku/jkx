@@ -357,7 +357,8 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 	const idVec3 eye		   = GetEyePosition( );
 	const idVec3 forward	   = viewAngles.ToForward( );
 	const int	 targetSpawnId = spawnArgs.GetInt( "force_grip_target" );
-	if ( targetSpawnId != 0 && powerLevel == 1 && gameLocal.time >= spawnArgs.GetInt( "force_grip_end" ) ) {
+	if ( targetSpawnId != 0 && ( GetForcePower( spawnArgs ) < 1 ||
+								 ( powerLevel == 1 && gameLocal.time > spawnArgs.GetInt( "force_grip_end" ) ) ) ) {
 		StopJK2ForceGrip( );
 		return;
 	}
@@ -401,7 +402,8 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		if ( enemy && enemy != target && static_cast<idActor *>( target )->team == team ) {
 			return;
 		}
-		if ( ( target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->RepelGrip( *this, powerLevel ) ) ||
+		if ( jkx::GrabConversionJK3( *this, *target, powerLevel ) >= 0 ||
+			 ( target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->RepelGrip( *this, powerLevel ) ) ||
 			 ( powerLevel == 1 && !target->GetPhysics( )->HasGroundContacts( ) ) ) {
 			return;
 		}
@@ -415,29 +417,31 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		jkxCampaign::RecordPower( *this, "grip" );
 		jkx::PlayForceCue( *this, "snd_grip" );
 	}
-	if ( target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->BreakGrip( *this ) ) {
+	if ( jkx::JetEscapeJK3( *this, *target, false, spawnArgs.GetInt( "force_grip_tick" ) ) ||
+		 ( target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->BreakGrip( *this ) ) ) {
 		StopJK2ForceGrip( );
 		return;
 	}
-	if ( !jkx::UpdateGripHold( *this, *static_cast<idActor *>( target ), powerLevel, viewAngles ) ) {
+	const int residual = jkx::GrabConversionJK3( *this, *target, powerLevel );
+	if ( residual == 0 || !jkx::UpdateGripHold( *this, *static_cast<idActor *>( target ), powerLevel, viewAngles ) ) {
 		StopJK2ForceGrip( );
 		return;
 	}
 	if ( gameLocal.time > spawnArgs.GetInt( "force_grip_tick" ) ) {
-		const int damage = jk2::GripDamage( powerLevel );
+		const int damage = jkx::GripDamageSP( jk2::GripDamage( powerLevel ), residual );
 		if ( damage > 0 ) {
-			if ( energy < JK2_FORCE_GRIP_TICK_COST ) {
-				StopJK2ForceGrip( );
-				return;
-			}
-			spawnArgs.SetInt( "forcePower", energy - JK2_FORCE_GRIP_TICK_COST );
+			// Availability tests one point. The final squeeze may spend the
+			// remaining one or two points, then the next command stops Grip.
+			jkx::ForcePowerDrain( *this, JK2_FORCE_GRIP_TICK_COST );
 			idEntityPtr<idEntity> damaged( target );
+			static_cast<idActor *>( target )->SetPainDebounceTime( 0 );
 			target->Damage( this, this, forward, "damage_force_grip", damage, INVALID_JOINT );
 			target = damaged.GetEntity( );
 			if ( target == NULL || target->health <= 0 ) {
 				StopJK2ForceGrip( );
 				return;
 			}
+			static_cast<idActor *>( target )->SetPainDebounceTime( gameLocal.time + 2000 );
 		}
 		spawnArgs.SetInt( "force_grip_tick",
 						  gameLocal.time + jk2::GripTickDelay( gameLocal.random, powerLevel, false ) );
@@ -593,8 +597,8 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 	const int now		 = gameLocal.time;
 	const int powerLevel = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_lightning_level" ) );
 	const int energy	 = GetForcePower( spawnArgs );
-	if ( powerLevel == 0 || !CanUseJK2Force( this ) || spawnArgs.GetInt( "force_grip_target" ) != 0 ||
-		 energy < JK2_LIGHTNING_TICK_COST || ( lightningEndTime && now > lightningEndTime ) ) {
+	if ( powerLevel == 0 || !CanUseJK2Force( this ) || spawnArgs.GetInt( "force_grip_target" ) != 0 || energy < 1 ||
+		 ( lightningEndTime && now > lightningEndTime ) ) {
 		if ( lightningEndTime ) {
 			spawnArgs.SetInt( "force_lightning_until", 0 );
 			spawnArgs.SetInt( "lightningDebounce", now + jkx::LightningCooldownSP( powerLevel ) );
@@ -616,23 +620,34 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 			lightningEndTime = now + duration;
 		}
 		jkx::StopForceDefenses( *this );
-		spawnArgs.SetInt( "force_lightning_tick", now );
+		jkx::ForcePowerDrain( *this, jkx::lightningStartCostSP );
 		jkxCampaign::RecordPower( *this, "lightning" );
 		jkx::PlayForceCue( *this, "snd_lightning" );
 	}
 	spawnArgs.SetInt( "force_lightning_until", jkx::LightningDeadlineSP( powerLevel, now, held, lightningEndTime ) );
 	usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
-	if ( gameLocal.time < spawnArgs.GetInt( "force_lightning_tick" ) ) {
-		return;
+	// ForceLightningAnim selects the pose before damage in Raven. The native
+	// animator runs later, so use the same weapon decision on held commands.
+	bool twoHanded = jkx::LightningPoseTwoHandedSP( *this );
+	if ( held && powerLevel > 1 ) {
+		const bool armed =
+			currentWeapon >= 0 && weaponEnabled && !hiddenWeapon && weapon && !spawnArgs.GetBool( "script_unarmed" );
+		const char *name = armed ? spawnArgs.GetString( va( "def_weapon%d", currentWeapon ) ) : "";
+		twoHanded =
+			jkx::TwoHandedLightningSP( jkx::AcademyForce( *this ), powerLevel,
+									   jkx::ForceLightningCheck2Handed( armed, !idStr::Cmp( name, "weapon_melee" ),
+																		!idStr::Cmp( name, "weapon_saber" ),
+																		spawnArgs.GetBool( "saber_active", "1" ) ) );
 	}
-	spawnArgs.SetInt( "force_lightning_tick", gameLocal.time + JK2_LIGHTNING_TICK_MSEC );
-	SpendForcePower( spawnArgs, energy - JK2_LIGHTNING_TICK_COST );
-	const idVec3 forward = viewAngles.ToForward( );
-	if ( powerLevel < 3 ) {
-		jkx::ShootNarrowLightning( *this, forward );
-	} else {
-		jkx::ShootWideLightning( *this, forward );
+	if ( !IsZoomed( ) && !spawnArgs.GetBool( "binoculars_active" ) && !spawnArgs.GetBool( "goggles_active" ) ) {
+		const idVec3 forward = viewAngles.ToForward( );
+		if ( powerLevel < 3 ) {
+			jkx::ShootNarrowLightning( *this, forward );
+		} else {
+			jkx::ShootWideLightning( *this, forward, twoHanded );
+		}
 	}
+	jkx::ForcePowerDrain( *this, jkx::LightningPulseCostSP( twoHanded ) );
 }
 
 void idPlayer::FreeJK2ForceLightning( ) {

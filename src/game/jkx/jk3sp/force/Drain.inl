@@ -12,11 +12,19 @@ static bool Drainable( idActor &caster, idEntity *target ) {
 static void StopDrain( idActor &caster ) {
 	idDict	  &args = caster.spawnArgs;
 	const bool grab = args.GetInt( "force_drain_target" ) != 0;
+	if ( grab ) {
+		idEntityPtr<idEntity> ref;
+		ref.SetSpawnId( args.GetInt( "force_drain_target" ) );
+		if ( ref.GetEntity( ) ) {
+			ref.GetEntity( )->spawnArgs.Delete( "force_drain_grabbed" );
+		}
+	}
 	args.Delete( "force_drain_target" );
 	args.SetInt( "force_drain_ready", gameLocal.time + ( args.GetInt( "force_drain_level" ) == 1 ? 3000 : 1000 ) );
 	if ( caster.health > 0 && !gameLocal.inCinematic && caster.IsType( idPlayer::Type ) ) {
 		StartJK2ForceGesture( static_cast<idPlayer &>( caster ),
-							  grab ? "BOTH_FORCE_DRAIN_GRAB_END" : "BOTH_FORCE_DRAIN_RELEASE", 0 );
+							  grab ? "BOTH_FORCE_DRAIN_GRAB_END" : "BOTH_FORCE_DRAIN_RELEASE",
+							  Max( 0, args.GetInt( "force_weapon_until" ) - gameLocal.time ) );
 	}
 }
 
@@ -44,26 +52,42 @@ static void ForceDrainDamage( idActor &caster, idEntity &victim, int rank, bool 
 							  ? GetForcePower( args )
 							  : args.GetInt( "forcePower" );
 	const int drain		= Min( available, amount );
-	const int damage	= Min( victim.health, amount - drain );
+	// Raven disabled the no-kill clamp. Health credit precedes G_Damage
+	// and includes the whole remainder, even on a killing blow.
+	const int damage = amount - drain;
 	if ( drain ) {
 		args.SetInt( "forcePower", available - drain );
-		args.SetInt( "force_regen_at", gameLocal.time + 800 );
-	}
-	if ( damage ) {
-		victim.Damage( &caster, &caster, direction, "damage_force_drain", damage, INVALID_JOINT );
 	}
 	const int maximum = caster.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( caster ).inventory.maxHealth
 														: caster.spawnArgs.GetInt( "health", "100" );
 	const int previousHealth = caster.health;
-	caster.health = Max( caster.health, Min( rank == 3 ? maximum * 5 / 4 : maximum, caster.health + drain + damage ) );
+	caster.health			 = DrainHealthJK3( caster.health, maximum, rank, amount );
 	if ( caster.health > maximum && caster.health > previousHealth && caster.IsType( idPlayer::Type ) ) {
 		caster.spawnArgs.SetBool( "overchargedHealth", true );
 	}
+	args.SetInt( "force_regen_at", gameLocal.time + 800 );
 	args.SetInt( "force_drained_until", gameLocal.time + 250 );
-	ForceSoundJK3( victim, "drained" );
+	if ( gameLocal.random.RandomInt( 3 ) == 0 ) {
+		ForceSoundJK3( victim, "drained" );
+	}
 	if ( g_debugWeapon.GetBool( ) ) {
 		gameLocal.Printf( "FORCE_DRAIN actor=%s target=%s grab=%d energy=%d damage=%d hp=%d t=%d\n", caster.GetName( ),
 						  victim.GetName( ), int( grab ), drain, damage, caster.health, gameLocal.time );
+	}
+	if ( damage ) {
+		victim.Damage( &caster, &caster, direction, "damage_force_drain", damage, INVALID_JOINT );
+	}
+}
+
+static void DeactivateDrainSaber( idActor &actor ) {
+	if ( actor.IsType( idPlayer::Type ) ) {
+		rvWeapon *weapon = static_cast<idPlayer &>( actor ).weapon;
+		if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+			static_cast<jkxWeaponSaber *>( weapon )->SetSaberActive( false );
+		}
+	} else if ( actor.spawnArgs.GetBool( "saber_active" ) ) {
+		// Avoid taking scripted saber ownership during a temporary hold.
+		actor.spawnArgs.SetBool( "saber_active", false );
 	}
 }
 
@@ -78,7 +102,11 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 	const int  now	  = gameLocal.time;
 	const int  rank	  = args.GetInt( "force_drain_level" );
 	const bool active = ActiveRank( caster, campaignPower_t::Drain ) != 0;
-	if ( !active && ( !held || args.GetInt( "leanofs" ) || ForceStartBlockedSP( caster, forceActionSP_t::Drain ) ) ) {
+	const bool zoom =
+		caster.IsType( idPlayer::Type ) && ( static_cast<idPlayer &>( caster ).IsZoomed( ) ||
+											 args.GetBool( "binoculars_active" ) || args.GetBool( "goggles_active" ) );
+	if ( !active && ( !held || zoom || args.GetInt( "leanofs" ) || args.GetInt( "force_weapon_until" ) > now ||
+					  ForceStartBlockedSP( caster, forceActionSP_t::Drain ) ) ) {
 		return false;
 	}
 	if ( !AcademyForce( caster ) || rank < 1 || rank > 3 || caster.health <= 0 || gameLocal.inCinematic ||
@@ -91,9 +119,8 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 	const idVec3 eye = caster.GetEyePosition( );
 	if ( !active ) {
 		idEntity  *target = DrainTrace( caster, eye, eye + forward * drainGrabRangeJK3 );
-		const bool grab	  = !args.GetBool( "saber_active" ) && Drainable( caster, target ) &&
-							CanHoldJK3( *target, true ) && caster.GetPhysics( )->HasGroundContacts( ) &&
-							target->GetPhysics( )->HasGroundContacts( );
+		const bool grab	  = Drainable( caster, target ) && CanHoldJK3( *target, true ) &&
+							caster.GetPhysics( )->HasGroundContacts( ) && target->GetPhysics( )->HasGroundContacts( );
 		if ( !grab && rank == 1 ) {
 			return false;
 		}
@@ -106,11 +133,11 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 			ForcePowerStopJK3( caster, campaignPower_t::Protect );
 			ForcePowerStopJK3( caster, campaignPower_t::Absorb );
 		}
-		ForcePowerDrain( caster, grab ? 10 : 1 );
+		ForcePowerDrain( caster, DrainStartCostJK3( rank, grab ) );
 		jkxCampaign::RecordPower( caster, "drain" );
 		ForceSoundJK3( caster, "drain" );
-		args.SetInt( "force_drain_tick", now + ( grab ? 250 : 0 ) );
-		args.SetInt( "force_drain_until", now + ( rank == 1 ? 5000 : 500 ) );
+		args.SetInt( "force_drain_tick", rank == 1 ? 0 : now );
+		args.SetInt( "force_drain_until", now + 500 );
 		const char *clip = grab ? "BOTH_FORCE_DRAIN_GRAB_START" : "BOTH_FORCE_DRAIN_START";
 		if ( caster.IsType( idPlayer::Type ) ) {
 			StartJK2ForceGesture( static_cast<idPlayer &>( caster ), clip, 0 );
@@ -122,13 +149,19 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 			}
 		}
 	}
-	if ( held && rank > 1 ) {
+	if ( held ) {
 		args.SetInt( "force_drain_until", now + 500 );
 	}
-	args.SetInt( "force_regen_at", now + 500 );
-	args.SetInt( "force_weapon_until", now + 100 );
+	const bool grabbing = args.GetInt( "force_drain_target" ) != 0;
+	if ( grabbing && ( !active || ( held && rank > 1 && !zoom && !args.GetInt( "leanofs" ) ) ) ) {
+		DeactivateDrainSaber( caster );
+		const float scale = caster.IsType( idPlayer::Type ) && args.GetInt( "force_speed_until" ) > now
+								? PlayerForceTimeScale( static_cast<idPlayer &>( caster ) )
+								: 1.0f;
+		args.SetInt( "force_weapon_until", now + GripWeaponTimeSP( scale ) );
+	}
 	idEntityPtr<idEntity> ref;
-	if ( args.GetInt( "force_drain_target" ) ) {
+	if ( grabbing ) {
 		ref.SetSpawnId( args.GetInt( "force_drain_target" ) );
 		idEntity *target = ref.GetEntity( );
 		// Once grabbed, Raven checks separation rather than retracing
@@ -139,31 +172,57 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 			ForcePowerStopJK3( caster, campaignPower_t::Drain );
 			return false;
 		}
+		if ( JetEscapeJK3( caster, *target, true, args.GetInt( "force_drain_tick" ) ) ) {
+			ForcePowerStopJK3( caster, campaignPower_t::Drain );
+			return false;
+		}
 		if ( CheckForceDraineeStopMe( caster, *target, true ) ) {
 			return false;
 		}
+		if ( GrabConversionJK3( caster, *target, rank ) == 0 ) {
+			ForcePowerStopJK3( caster, campaignPower_t::Drain );
+			return false;
+		}
+		DeactivateDrainSaber( *static_cast<idActor *>( target ) );
 		args.SetInt( "force_stand_until", now + 100 );
 		target->spawnArgs.SetInt( "force_drain_grabbed", now + 100 );
 		SetForceLookTarget( caster, *target );
 	}
-	if ( args.GetInt( "force_drain_tick" ) > now ) {
-		if ( ref.GetEntity( ) && gameLocal.random.RandomInt( 5 ) == 0 ) {
+	if ( !DrainPulseDueJK3( grabbing, now, args.GetInt( "force_drain_tick" ) ) ) {
+		// A ranged beam spends at least one point per command, even
+		// between pulses. A close grab only rolls for an extra drain.
+		if ( !grabbing || gameLocal.random.RandomInt( 5 ) == 0 ) {
 			ForcePowerDrain( caster, 1 );
+		}
+		if ( !grabbing ) {
+			args.SetInt( "force_regen_at", now + 500 );
 		}
 		return true;
 	}
-	args.SetInt( "force_drain_tick", now + 200 );
 	int drained = 0;
 	if ( ref.GetEntity( ) ) {
-		ForceDrainDamage( caster, *ref.GetEntity( ), rank, true, forward );
-		const bool fast = rank > 2 || ref.GetEntity( )->IsType( idPlayer::Type );
-		args.SetInt( "force_drain_tick", now + ( fast ? 100 + gameLocal.random.RandomInt( 401 )
-													  : 200 + gameLocal.random.RandomInt( 601 ) ) );
+		const int residual = GrabConversionJK3( caster, *ref.GetEntity( ), rank );
+		if ( residual < 0 || gameLocal.random.RandomInt( 4 - residual ) + residual < 3 ) {
+			const bool fast = rank > 2 || ref.GetEntity( )->IsType( idPlayer::Type );
+			static_cast<idActor *>( ref.GetEntity( ) )->SetPainDebounceTime( 0 );
+			ForceDrainDamage( caster, *ref.GetEntity( ), rank, true, forward );
+			if ( ref.GetEntity( ) ) {
+				static_cast<idActor *>( ref.GetEntity( ) )->SetPainDebounceTime( now + 2000 );
+			}
+			args.SetInt( "force_drain_tick", now + ( fast ? 100 + gameLocal.random.RandomInt( 401 )
+														  : 200 + gameLocal.random.RandomInt( 601 ) ) );
+		}
 		drained = 3;
 	} else if ( rank == 2 ) {
 		idEntity *target = TraceForceRaySP( caster, forward, true );
+		if ( !target ) {
+			// A miss returns before the pulse and recovery deadlines.
+			ForcePowerDrain( caster, 1 );
+			return true;
+		}
 		if ( Drainable( caster, target ) ) {
 			if ( CheckForceDraineeStopMe( caster, *target, false ) ) {
+				ForcePowerDrain( caster, 1 );
 				return false;
 			}
 			ForceDrainDamage( caster, *target, rank, false, forward );
@@ -208,6 +267,10 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 			++drained;
 		}
 		gameLocal.pvs.FreeCurrentPVS( pvs );
+	}
+	if ( !grabbing ) {
+		args.SetInt( "force_drain_tick", now + 200 );
+		args.SetInt( "force_regen_at", now + 500 );
 	}
 	ForcePowerDrain( caster, Max( 1, drained ) );
 	return true;

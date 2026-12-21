@@ -186,8 +186,6 @@ static const int   JK2_FORCE_GRIP_HOLD_MSEC		= 100;
 
 static const int JK2_MIND_TRICK_IMPULSE		= 58;
 static const int JK2_MIND_TRICK_COST		= 20;
-static const int JK2_LIGHTNING_TICK_COST	= 2;
-static const int JK2_LIGHTNING_TICK_MSEC	= 100;
 
 idCVar jkx::g_saberRestrictForce( "g_saberRestrictForce", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_SERVERINFO | CVAR_BOOL,
 								  "Apply Academy saber restrictions to Force gestures" );

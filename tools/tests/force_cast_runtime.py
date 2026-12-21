@@ -130,7 +130,6 @@ LIGHTNING_SCRIPT = """void prepareLightning() {
 }
 void sampleLightning() {
     sys.println("LIGHTNING_SAMPLE " + $player1.getIntKey("forcePower") + " " +
-        $player1.getIntKey("force_lightning_tick") + " " +
         $player1.getIntKey("force_regen_at") + " " + $player1.getIntKey("force_lightning_until") + " " +
         $player1.getIntKey("lightningDebounce"));
 }
@@ -204,11 +203,13 @@ def lightning(q4, arena):
     for name, origin in (("cone_front", front), ("cone_rear", rear)):
         commands.append(f'spawn {actor} name {name} team 1 ignore_enemies 1 health 500 origin "{origin}" '
                         'passive 1 neverDormant 1')
+    # Keep the Academy two-handed burst and its 500 ms tail within 100 points.
     commands += ["waitMsec 800", f"testMission call prepareLightning configs/{script.name}", "wait 5",
+                 "d_saberBattleLog 1",
                  "testMission cone_front", "testMission cone_rear",
-                 "openq4_testInput 550 forcelightning aim cone_front", "waitMsec 200", "testMission call sampleLightning",
-                 "waitMsec 100", "testMission player1", "waitMsec 120", "testMission call sampleLightning",
-                 "waitMsec 260", "openq4_testInput 0", "testMission call sampleLightning",
+                 "openq4_testInput 224 forcelightning aim cone_front", "waitMsec 64", "testMission call sampleLightning",
+                 "waitMsec 80", "testMission call sampleLightning", "waitMsec 160", "testMission player1",
+                 "waitMsec 48", "openq4_testInput 0", "testMission call sampleLightning",
                  "waitMsec 480", "testMission player1", "testMission call sampleLightning",
                  "openq4_testInput 200 forcelightning aim cone_front", "waitMsec 300", "testMission call sampleLightning",
                  "testMission cone_front", "testMission cone_rear",
@@ -222,12 +223,12 @@ def lightning(q4, arena):
             (profile / (label + "-process.log")).unlink(missing_ok=True)
             log = native_run(stage / "jkx.exe", stage, q4.resolve(strict=True), profile,
                              ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                             180, visible=True)
+                             180, visible=True, render_api="vulkan")
         finally:
             cfg.unlink()
     finally:
         script.unlink()
-    samples = [tuple(map(int, row)) for row in re.findall(r"^LIGHTNING_SAMPLE (\d+) (\d+) (\d+) (\d+) (\d+)", log, re.M)]
+    samples = [tuple(map(int, row)) for row in re.findall(r"^LIGHTNING_SAMPLE (\d+) (\d+) (\d+) (\d+)", log, re.M)]
     front_hp, rear_hp = ([int(hp) for hp in re.findall(rf"testMission: name=cone_{side} health=(\d+)", log)]
                          for side in ("front", "rear"))
     print(arena, "Lightning samples", samples, "front", front_hp, "rear", rear_hp)
@@ -238,17 +239,23 @@ def lightning(q4, arena):
     assert all("LIGHTNING" not in legs for legs, torso in poses), poses
     assert len(samples) == 6, samples
     early, held, tail, stopped, recovering, final = samples
-    # The active channel blocks regeneration without moving its deadline.
-    # After release the next due pulse can run immediately in both campaigns.
-    assert 0 < held[0] < early[0] < 100 and held[1] > early[1] and held[3] > 0, samples
-    assert held[2] == early[2] and held[0] % 2 == 0, samples
-    assert tail[0] < held[0] and tail[2] == held[2] and tail[3] > held[3], samples
+    hits = [(int(t), int(damage)) for t, damage in re.findall(
+        r"^JEDI_LIGHTNING_HIT t=(\d+) caster=player1 target=cone_front damage=(\d+)$", log, re.M)]
+    # A cast costs one point, then one per 16 ms command per active hand.
+    # While held, the expiration clock advances by exactly the same commands.
+    hands = 1 if arena == "pit" else 2
+    assert hits and all(0 < damage <= 5 * hands and damage % hands == 0 for _, damage in hits), hits
+    assert 0 < tail[0] < held[0] < early[0] < 100 and early[1] == held[1] == tail[1], samples
+    assert 0 < early[2] < held[2] < tail[2], samples
+    for energy, _, until, _ in (early, held):
+        elapsed = until - 500 - hits[0][0]
+        assert elapsed >= 0 and elapsed % 16 == 0 and energy == 99 - hands * (elapsed // 16 + 1), samples
     # The last held command leaves a 500 ms tail. The first command after
     # expiry sets a one-second cooldown, during which another press is ignored.
-    assert 1000 < stopped[4] - tail[3] <= 1100, samples
-    assert all(row[3] == 0 and row[1] == stopped[1] and row[4] == stopped[4] for row in samples[3:]), samples
+    assert stopped[3] - tail[2] == 1012, samples
+    assert all(row[2] == 0 and row[3] == stopped[3] for row in samples[3:]), samples
     assert stopped[0] < recovering[0] <= final[0] <= 100, samples
-    assert held[2] < recovering[2] < final[2], samples
+    assert held[1] < recovering[1] < final[1], samples
     assert len(front_hp) == 2 and front_hp[1] < front_hp[0], front_hp
     assert len(rear_hp) == 2 and rear_hp[1] == rear_hp[0], rear_hp
     assert "clip model outside world bounds for entity 'cone_" not in log
