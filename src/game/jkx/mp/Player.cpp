@@ -1129,8 +1129,16 @@ void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int 
 		noCorpse = true;
 	}
 	idPlayer::Killed( inflictor, attacker, damage, dir, location );
-	if ( wasDead && gameLocal.isServer && jkx::BodyDie( health, true, gameLocal.time - minRespawnTime ) &&
+	// WP_DisruptorAltFire dissolves a live victim killed by a full charge.
+	// Only subsequent corpse hits must pass BodyDie's cooldown.
+	const bool sniperKill = !wasDead && pfl.dead && sniperDamage;
+	if ( gameLocal.isServer &&
+		 ( sniperKill || ( wasDead && jkx::BodyDie( health, true, gameLocal.time - minRespawnTime ) ) ) &&
 		 predicted.life != disintegratedLife ) {
+		if ( sniperKill ) {
+			GetPhysics( )->SetContents( 0 );
+			GetPhysics( )->SetLinearVelocity( vec3_origin );
+		}
 		static_assert( EVENT_BODY_DIE < 256 && MAX_EVENT_PARAM_SIZE >= 8 );
 		noCorpse		  = true;
 		disintegratedLife = predicted.life;
@@ -1713,6 +1721,10 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 							  saber->HeldMoves( ).Current( ), saber->HeldMoves( ).EndTime( ), saber->MoveStyle( ),
 							  GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
 		}
+	}
+	if ( !IsLocalClient( ) && weapon && weapon->IsType( jkxWeaponBryar::Type ) ) {
+		const bool current = GetCurrentWeapon( ) == slot && life == predicted.life && health > 0 && !spectating;
+		static_cast<jkxWeaponBryar *>( weapon )->ReceiveCharge( current ? chargeStart : -1 );
 	}
 	if ( weapon && GetCurrentWeapon( ) == slot && AcceptAmmoSnapshot( ) && ( slot != 11 || acceptDetPack ) ) {
 		if ( d_predictionLog.GetBool( ) && IsLocalClient( ) && slot == 1 && deadline != weapon->GetNextAttackTime( ) ) {
@@ -2515,6 +2527,29 @@ bool jkxMultiplayerPlayer::BlockDeadSaber( const idVec3 &point, idVec3 &delta ) 
 	return true;
 }
 
+void jkxMultiplayerPlayer::PlayMissileParry( jkx::saberMoveName_t parry ) {
+	const jkx::saberMoveName_t move =
+		static_cast<jkx::saberMoveName_t>( jkx::LS_REFLECT_UP + ( parry - jkx::LS_PARRY_UP ) );
+	if ( static_cast<jkxWeaponSaber *>( weapon )->PlayBladeReaction( move ) ) {
+		RecordSaberGuard( int( move ) );
+	}
+}
+
+bool jkxMultiplayerPlayer::BlockDisruptor( const idVec3 &point ) {
+	// WP_DisruptorMainFire and AltFire both test the unmodified rank.
+	// The beam stops here. It cannot reflect back like a missile.
+	if ( gameLocal.isClient || health <= 0 || spectating || ForceRank( "saber_defense" ) < 3 ) {
+		return false;
+	}
+	const jkx::saberMoveName_t parry = SaberBlockMove( point, 0, false, true );
+	if ( parry == jkx::LS_NONE ) {
+		return false;
+	}
+	PlayMissileParry( parry );
+	SaberClash( point );
+	return true;
+}
+
 idAI::saberBoltContact_t jkxMultiplayerPlayer::BlockMissileMP( idEntity *shooter, const trace_t &impact,
 															   const idVec3 &incoming, idVec3 &outgoing ) {
 	const bool blade = impact.c.contents == jkxSaberMoveController::HELD_GUARD_CONTENTS;
@@ -2543,11 +2578,7 @@ idAI::saberBoltContact_t jkxMultiplayerPlayer::MissileDefenseMP( const idVec3 &p
 		return idAI::saberBoltContact_t::MISS;
 	}
 	if ( parry != jkx::LS_NONE ) {
-		const jkx::saberMoveName_t move =
-			static_cast<jkx::saberMoveName_t>( jkx::LS_REFLECT_UP + ( parry - jkx::LS_PARRY_UP ) );
-		if ( static_cast<jkxWeaponSaber *>( weapon )->PlayBladeReaction( move ) ) {
-			RecordSaberGuard( int( move ) );
-		}
+		PlayMissileParry( parry );
 	}
 	saberBlockTime = rank == 3 ? 0 : jkx::SaberBlockUntil( gameLocal.time, rank );
 	if ( response == jkx::missileGuardMP_t::Absorb ) {
@@ -2789,6 +2820,13 @@ void jkxMultiplayerPlayer::HoldUseButtonJK3MP( bool repair, bool dispensing ) {
 
 void jkxMultiplayerPlayer::BatonShockJK3MP( ) {
 	predicted.electrifyTime = gameLocal.time + 700;
+}
+
+void jkxMultiplayerPlayer::DempShockJK3MP( ) {
+	// WP_DEMP2_AltRadiusDamage leaves an existing electrical reaction alone.
+	if ( predicted.electrifyTime < gameLocal.time ) {
+		predicted.electrifyTime = gameLocal.time + 300 + gameLocal.random.RandomInt( 501 );
+	}
 }
 
 bool jkxMultiplayerPlayer::OperatingGun( ) const {

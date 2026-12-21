@@ -4810,3 +4810,7 @@ Raven d71d53e Pickup_Saber has no separate first-hilt override. The policy fixtu
 ### A3 held missile dispatch
 
 [BlockMissileMP](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::BlockMissileMP") distinguishes a body hit from a blade clip. Both arena titles use [MissileDefenseMP](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::MissileDefenseMP") and keep separate quadrant rules for busy Academy defenders. [DeflectBolt](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::DeflectBolt") remains the SP player path. This supersedes shared four-way ownership in the earlier held guard entries. It does not resolve a remote thrown saber crossing a missile. See [A3 contact checks](jkx-weapon-source-inventory.md#a3-bolt-contact-and-feedback).
+
+### A4 direct-fire integration
+
+MP disruptor interception reuses missile parry selection at defense rank three and stops the shot. Compare it with a reflectable bolt at the same guard angle. See [A4 weapon evidence](jkx-weapon-source-inventory.md#a4-direct-fire-and-penetration). Live verification remains scheduled for A9.

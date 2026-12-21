@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "../../Projectile.h"
 #include "WeaponDEMP2.h"
+#include "Demp.h"
 #include "Weapon.h"
 #include "../sp/weapon/LastCharge.h"
 
@@ -27,14 +28,11 @@ void jkxWeaponDEMP2::ProcessTrigger( bool altFire ) {
 		if ( altFire && jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
 			return;
 		}
-		const bool	  mp	  = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP;
 		const int	  held	  = gameLocal.time - weaponChargeTime;
 		fireProfile_t profile = jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_DEMP2, true, held, AmmoAvailable( ) );
-		if ( mp ) {
-			profile.power  = float( 1 + profile.charge * ( profile.charge - 1 ) );
-		}
 		CancelTrigger( );
 		firingCharge = profile.charge;
+		tapFire		 = jkx::DempTapMP( held );
 		FireShot( true, profile, profile.power );
 		firingCharge = 0;
 		return;
@@ -48,6 +46,7 @@ void jkxWeaponDEMP2::ProcessTrigger( bool altFire ) {
 			if ( !jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
 				CancelTrigger( );
 				firingCharge = 1;
+				tapFire		 = true;
 				FireShot( true, FireProfile( true ) );
 				firingCharge = 0;
 			}
@@ -68,7 +67,11 @@ void jkxWeaponDEMP2::OnLaunchProjectile( idProjectile *projectile ) {
 	jkxWeapon::OnLaunchProjectile( projectile );
 	if ( projectile && projectile->spawnArgs.GetBool( "demp2_alt" ) ) {
 		// Quad damage changes power, never the number of charge steps.
-		projectile->spawnArgs.SetInt( "demp2_charge", idMath::ClampInt( 1, 3, firingCharge ) );
+		if ( jkx::DempArena( gameLocal.GameVariant( ) ) && !gameLocal.isClient ) {
+			jkx::DempDetonateMP( *projectile, firingCharge, tapFire );
+		} else {
+			projectile->spawnArgs.SetInt( "demp2_charge", idMath::ClampInt( 1, 3, firingCharge ) );
+		}
 	}
 	if ( projectile != NULL && cvarSystem->GetCVarBool( "developer" ) ) {
 		gameLocal.Printf( "JKX_DEMP2_SHOT %d %d %d %.2f\n", gameLocal.time, firingCharge, TotalAmmoCount( ),

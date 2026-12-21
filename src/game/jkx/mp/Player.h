@@ -96,6 +96,7 @@ public:
 	bool UsingEmplaced( ) const;
 	bool OperatingGun( ) const;
 	void BatonShockJK3MP( );
+	void DempShockJK3MP( );
 	const char *EWebLegs( ) const;
 	bool SuppressHandWeapon( );
 	static bool OnSameTeam( const idPlayer &actor, const idPlayer &target );
@@ -234,6 +235,7 @@ public:
 	}
 
 	jkx::saberMoveName_t SaberBlockMove( const idVec3 &point, int strength, bool thrown, bool missile = false );
+	bool BlockDisruptor( const idVec3 &point );
 	bool BlockDeadSaber( const idVec3 &point, idVec3 &delta );
 	idAI::saberBoltContact_t BlockMissileMP( idEntity *shooter, const trace_t &impact, const idVec3 &incoming,
 											 idVec3 &outgoing );
@@ -536,6 +538,7 @@ private:
 	int				 stepTime	= 0;
 	void RecoverFootstep( );
 	bool SaberBusy( ) const;
+	void PlayMissileParry( jkx::saberMoveName_t parry );
 	jkx::saberMoveName_t SaberBlockQuadrant( const idVec3 &point ) const;
 	idAI::saberBoltContact_t MissileDefenseMP( const idVec3 &point, bool blade, idEntity *shooter,
 											   const idVec3 &incoming, idVec3 &outgoing );

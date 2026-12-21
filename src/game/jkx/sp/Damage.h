@@ -24,7 +24,10 @@ inline int LocationDamage( idActor &target, idEntity *inflictor, const idDict &d
 	if ( damage <= 0 ) {
 		return damage;
 	}
-	if ( !NonLocationSpecificDamage( target.GetGameTitle( ), damageDef.GetString( "classname" ) ) ) {
+	// Scoped disruptor fire still reports the struck joint for reactions
+	// and weak points, but both campaigns set DAMAGE_NO_HIT_LOC.
+	const char *name = damageDef.GetString( "classname" );
+	if ( idStr::Icmp( name, "disruptor_alt_damage" ) && !NonLocationSpecificDamage( target.GetGameTitle( ), name ) ) {
 		if ( quarters >= 0 ) {
 			damage = RegionDamage( damage, quarters );
 		} else if ( jk2::UsesBlasterImpact( inflictor ) ) {

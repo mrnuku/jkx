@@ -4,8 +4,10 @@ class jkxWeaponBryar : public rvWeapon {
 public:
 	CLASS_PROTOTYPE( jkxWeaponBryar );
 
-	int ChargeStart( ) const override {
-		return weaponChargeTime;
+	int ChargeStart( ) const override;
+
+	void ReceiveCharge( int start ) {
+		remoteChargeTime = start;
 	}
 
 	void ReconcileCharge( int start, int commandTime ) {
@@ -33,6 +35,7 @@ private:
 	CLASS_STATES_PROTOTYPE( jkxWeaponBryar );
 
 	int	 weaponChargeTime  = -1;
+	int	 remoteChargeTime  = -1;
 	bool requireAltRelease = false;
 	bool shotAnimating	   = false;
 	bool resumeCharge	   = false;

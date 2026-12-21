@@ -6578,3 +6578,7 @@ The earlier proposed post-respawn mesh cache is unnecessary. A new client can du
 Placed and launched arena weapons use the same bind-pose check in idItem. Both MP titles retain the animator with the render entity so the joint buffer survives drawing. A tossed item resolves its equipped world model from inv_weapon. The native simple-item reset invokes RestoreItemPose again. Static items, unrelated moveables and both SP titles skip the new allocation. No pose buffer is serialized.
 
 Release compilation and semantic review cover the ownership change. Check thrown skeletal weapons on server and remote client after g_simpleItems toggles, pickup and removal in the MP batch.
+
+### A4 direct-fire integration
+
+Remote charge now uses the world attachment and local viewer. The shooter owns camera feedback. Compare charge levels one and five on a remote client and check segmented Outcast and single Academy campaign beams. See [A4 weapon evidence](jkx-weapon-source-inventory.md#a4-direct-fire-and-penetration). Live verification remains scheduled for A9.

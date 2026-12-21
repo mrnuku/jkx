@@ -6,6 +6,7 @@
 #include "../sp/NPCInventory.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../weapon/Blaster.h"
+#include "../force/Powers.h"
 #include "../../Projectile.h"
 #include "../../ai/AI_Manager.h"
 #include "../weapon/DeployedCharge.h"
@@ -870,10 +871,11 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	}
 	const idVec3 shotOrigin = jkxBoltProjectile::TraceSetStart( *this, muzzleOrigin, sharedWeapon, alternate );
 	for ( i = 0; i < attack_count; i++ ) {
+		float bowSpeed = 0.0f;
 		if ( sharedWeapon == jkx::weapon_t::WP_BLASTER ) {
 			float		spread	 = profile.spread;
 			const char *npcClass = spawnArgs.GetString( "npc_class" );
-			if ( !alternate &&
+			if ( spread != 0.0f && !alternate &&
 				 ( !idStr::Icmp( npcClass, "stormtrooper" ) || !idStr::Icmp( npcClass, "swamptrooper" ) ) ) {
 				spread += ( 6 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f;
 			}
@@ -885,16 +887,13 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		} else if ( sharedWeapon == jkx::weapon_t::WP_NOGHRI_STICK ) {
 			dir = jk2::BlasterDirection( axis, 0.5f + ( 6 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f );
 		} else if ( jkx::PistolAim( sharedWeapon ) ) {
-			const int aim = spawnArgs.GetInt( "currentAim" );
-			dir			  = axis[ 0 ];
-			if ( aim < 5 ) {
-				const bool	worker = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "impworker" );
-				const float spread = worker ? 0.5f + ( 6 - aim ) * 0.25f : ( 5 - aim ) * 0.25f;
-				dir				   = jk2::BlasterDirection( axis, spread );
-			}
+			const bool	worker = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "impworker" );
+			const float spread = jkx::PistolSpreadSP( spawnArgs.GetInt( "currentAim" ), worker,
+													  jkx::ActiveRank( *this, jkx::campaignPower_t::Sight ) );
+			dir				   = jk2::BlasterDirection( axis, spread );
 		} else if ( sharedWeapon == jkx::weapon_t::WP_BOWCASTER ) {
 			const float npcSpread = 0.5f + ( 6 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f;
-			dir					  = jkxWeaponFire::BowcasterDirection( axis, alternate, i, attack_count, npcSpread );
+			dir = jkxWeaponFire::BowcasterShot( *this, axis, alternate, i, attack_count, npcSpread, bowSpeed );
 		} else if ( sharedWeapon == jkx::weapon_t::WP_REPEATER ) {
 			float		spread	 = profile.spread;
 			const char *npcClass = spawnArgs.GetString( "npc_class" );
@@ -941,6 +940,9 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			lastProjectile = projectile.GetEntity( );
 			if ( weaponDefinition != NULL ) {
 				jkxWeaponFire::PrepareProjectile( *lastProjectile, sharedWeapon, profile.impactCharge, alternate );
+			}
+			if ( bowSpeed > 0.0f ) {
+				lastProjectile->spawnArgs.SetFloat( "speed", bowSpeed );
 			}
 			lastProjectile->Launch( shotOrigin, dir, pushVelocity, 0.0f,
 									weaponDefinition != NULL ? profile.power : combat.aggressiveScale );

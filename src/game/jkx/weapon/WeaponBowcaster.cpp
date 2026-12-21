@@ -44,7 +44,7 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 		const fireProfile_t profile = jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BOWCASTER, true );
 		if ( gameLocal.time >= nextAttackTime &&
 			 AmmoAvailable( ) >= ( gameLocal.isMultiplayer ? 5 : profile.energyPerShot ) ) {
-			FireShot( true, profile );
+			FireShot( true, profile, profile.power );
 		}
 		return;
 	}
@@ -62,7 +62,7 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 		// Raven's PM_DoChargedWeapons reasserts attack on button-up. This
 		// release path calls FireShot directly after the MP drain has run.
 		if ( AmmoAvailable( ) >= profile.energyPerShot ) {
-			FireShot( alternate, profile );
+			FireShot( alternate, profile, profile.power );
 		}
 		return;
 	}
@@ -73,7 +73,8 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 		StartSound( "snd_charge", SND_CHANNEL_ITEM, 0, false, NULL );
 		if ( !jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
 			CancelTrigger( );
-			FireShot( altFire, FireProfile( altFire ) );
+			const fireProfile_t profile = FireProfile( altFire );
+			FireShot( altFire, profile, profile.power );
 		}
 	}
 }

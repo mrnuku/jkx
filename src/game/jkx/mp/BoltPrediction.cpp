@@ -24,12 +24,17 @@ void jkxBoltPrediction::Start( idPlayer &player, const idDict &projectile, const
 		return;
 	}
 	Clear( );
+	// WP_DEMP2_AltFire traces to the endpoint immediately. The server
+	// sends the shell effect, so there is no travelling bolt to predict.
+	if ( projectile.GetBool( "demp2_alt" ) ) {
+		return;
+	}
 	profile			= projectile.GetString( "def_bolt" );
 	charge			= idMath::ClampInt( 1, 5, power );
 	materialProfile = charge > 1 && projectile.GetString( "def_bolt_charged" )[ 0 ]
 						  ? projectile.GetString( "def_bolt_charged" )
 						  : profile.c_str( );
-	speed			= projectile.GetBool( "demp2_alt" ) ? 4096.0f : idProjectile::GetVelocity( &projectile ).Length( );
+	speed			= idProjectile::GetVelocity( &projectile ).Length( );
 	radius			= 0.0f;
 	if ( !profile.Icmp( "bolt_bryar" ) ) {
 		if ( projectile.GetString( "def_bolt_charged" )[ 0 ] ) {

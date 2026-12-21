@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "WeaponPresentation.h"
+#include "Bryar.h"
 
 static idCVar g_weaponBloom( "g_weaponBloom", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 							 "use HDR emission for lightsabers and blaster bolts when bloom is active" );
@@ -120,7 +121,7 @@ void jkxWeaponPresentation::PresentCharge( idActor &actor, jkx::weapon_t weapon,
 		materialName   = "jkx/charge/bowcaster";
 		fullChargeTime = 800;
 		fallbackColor.Set( 0.10f, 0.80f, 0.10f );
-	} else if ( weapon != jkx::weapon_t::WP_BRYAR_PISTOL ) {
+	} else if ( !jkx::BryarPistol( weapon ) ) {
 		ClearChargePresentation( );
 		return;
 	}
@@ -140,7 +141,7 @@ void jkxWeaponPresentation::PresentCharge( idActor &actor, jkx::weapon_t weapon,
 	sprite.origin		  = origin;
 
 	sprite.axis			= view != NULL ? view->viewaxis : actor.viewAxis;
-	if ( weapon == jkx::weapon_t::WP_BRYAR_PISTOL ) {
+	if ( jkx::BryarPistol( weapon ) ) {
 		idRandom random( gameLocal.time ^ actor.entityNumber );
 		size		= 6.0f * ( progress + 0.5f * random.RandomFloat( ) );
 		sprite.axis = idAngles( 0.0f, 0.0f, 360.0f * random.RandomFloat( ) ).ToMat3( ) * sprite.axis;

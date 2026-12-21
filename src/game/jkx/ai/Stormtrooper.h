@@ -16,6 +16,7 @@ public:
 	bool BobaFaceEnemy( idActor &target, jkx::weapon_t weapon, bool alternate, idVec3 &direction );
 	void RocketeersAvoidDangerousFalls( );
 	bool FlyStartJK3( int duration );
+	void DempDecloakJK3( );
 
 
 protected:
@@ -34,7 +35,7 @@ private:
 	stateResult_t State_PatrolLegs( const stateParms_t &parms );
 	bool OfficerPatrolPose( ) const;
 	bool TuskenAttackJK3( );
-	void SaboteurCloak( bool active );
+	void SaboteurCloak( bool active, int uncloakTime = 2000 );
 	bool RangedAttackJK3( );
 	bool ResolveBlockedShotJK3( bool sniper );
 	bool BobaReceiver( ) const;

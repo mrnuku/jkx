@@ -631,7 +631,13 @@ static void SaboteurSkin( idEntity &part, const idDeclSkin *cloak ) {
 	}
 }
 
-void jkxStormtrooper::SaboteurCloak( bool active ) {
+void jkxStormtrooper::DempDecloakJK3( ) {
+	if ( AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) ) {
+		SaboteurCloak( false, 3000 + gameLocal.random.RandomInt( 7001 ) );
+	}
+}
+
+void jkxStormtrooper::SaboteurCloak( bool active, int uncloakTime ) {
 	const int  now		 = gameLocal.time;
 	const bool wasActive = spawnArgs.GetBool( "saboteurCloaked" );
 	if ( active == wasActive && !active ) {
@@ -656,7 +662,7 @@ void jkxStormtrooper::SaboteurCloak( bool active ) {
 		const char *sound = active ? "snd_cloak" : "snd_decloak";
 		StartSound( sound, SND_CHANNEL_ITEM, 0, false, NULL );
 		if ( !active ) {
-			spawnArgs.SetInt( "nocloak", now + 2000 );
+			spawnArgs.SetInt( "nocloak", now + uncloakTime );
 		}
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "JK3_CLOAK actor=%s active=%d t=%d sound=%s\n", GetName( ), active, now,

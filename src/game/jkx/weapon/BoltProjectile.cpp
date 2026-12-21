@@ -4,6 +4,7 @@
 #include "BoltFlight.h"
 #include "Muzzle.h"
 #include "Terminal.h"
+#include "Demp.h"
 #include "MissileTrail.h"
 #include "../sp/WeaponData.h"
 #include "HitLocation.h"
@@ -13,6 +14,8 @@
 #include "BoltProjectile.h"
 #include "../entity/WeaponShooter.h"
 #include "../mp/Charge.h"
+#include "../mp/Player.h"
+#include "../ai/Stormtrooper.h"
 #include "../mp/DamageContact.h"
 #include "../ai/AlertEvents.h"
 #include "../OutcastRandom.h"
@@ -64,6 +67,13 @@ void jkxBoltProjectile::Explode( const trace_t *collision, bool showExplodeFX, i
 	}
 	const bool	 pulse	= state == LAUNCHED && !gameLocal.isClient && spawnArgs.GetBool( "demp2_alt" );
 	const idVec3 origin = collision ? collision->endpos : GetPhysics( )->GetOrigin( );
+	if ( state == LAUNCHED && collision && !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 &&
+		 !idStr::Icmp( spawnArgs.GetString( "def_bolt" ), "demp2_bolt" ) ) {
+		idEntity *hit = gameLocal.GetTraceEntity( *collision );
+		if ( hit && hit->IsType( jkxStormtrooper::Type ) && hit->fl.takedamage ) {
+			static_cast<jkxStormtrooper *>( hit )->DempDecloakJK3( );
+		}
+	}
 	if ( pulse ) {
 		// The expanding shell owns all impact damage, including a direct hit.
 		spawnArgs.Set( "def_splash_damage", "" );
@@ -131,11 +141,41 @@ void jkxBoltProjectile::NoghriGasCloudThink( const idVec3 &origin, int startTime
 	}
 }
 
+void jkx::DempDetonateMP( idProjectile &projectile, int charge, bool tap ) {
+	// WP_DEMP2_AltFire uses a single unexpanded trace, not a flight
+	// through the intervening frames. Preserve the native terminal event.
+	idEntity	*shooter = projectile.GetOwner( );
+	const idVec3 start	 = projectile.GetPhysics( )->GetOrigin( );
+	const idVec3 end	 = start + 4096.0f * projectile.GetPhysics( )->GetAxis( )[ 0 ];
+	trace_t		 trace;
+	gameLocal.TracePoint( &projectile, trace, start, end, MASK_SHOT_BOUNDINGBOX, shooter );
+	if ( trace.fraction == 1.0f || trace.c.normal == vec3_origin ) {
+		trace.c.normal.Set( 0, 1, 0 );
+	}
+	projectile.spawnArgs.SetInt( "demp2_charge", charge );
+	projectile.spawnArgs.SetInt( "demp2_pulse_amount", DempDamageMP( charge, tap ) );
+	projectile.GetPhysics( )->SetOrigin( trace.endpos );
+	// PlayDetonateEffect points a gravity-free bolt against its velocity.
+	projectile.GetPhysics( )->SetLinearVelocity( -trace.c.normal );
+	projectile.Explode( &trace, true );
+}
+
 void jkxBoltProjectile::AltRadiusDamage( const idVec3 &origin, int startTime, float lastRadius ) {
-	// Raven's DEMP2_AltRadiusDamage starts slowly and bursts outward near
-	// the end of the effect. Only test the shell swept since the last pulse.
-	const float fraction = ( gameLocal.time - startTime ) / 1300.0f;
-	const float radius	 = 200.0f * fraction * fraction * fraction;
+	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+	const bool				 arena	 = jkx::DempArena( variant );
+	idEntity				*shooter = GetOwner( );
+	if ( !jkx::DempOwner( variant, shooter && shooter->IsType( idPlayer::Type ),
+						  shooter && shooter->IsType( jkxWeaponShooter::Type ) ) ) {
+		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
+	const int	elapsed = gameLocal.time - startTime;
+	const int	charge	= spawnArgs.GetInt( "demp2_charge", "1" );
+	const float radius	= jkx::DempRadius( variant, elapsed, charge );
+	// Both MP versions use MOD_DEMP2 even for the alternate shell.
+	// SP reads the weapon's base alternate damage even on a fully charged missile.
+	const char *damage = arena ? "demp2_damage" : "demp2_pulse_damage";
+	const float scale  = spawnArgs.GetInt( "demp2_pulse_amount", arena ? "1" : "15" ) / 15.0f;
 	idEntity   *targets[ MAX_GENTITIES ];
 	const int	count =
 		gameLocal.EntitiesTouchingBounds( this, idBounds( origin ).Expand( radius ), -1, targets, MAX_GENTITIES );
@@ -151,24 +191,34 @@ void jkxBoltProjectile::AltRadiusDamage( const idVec3 &origin, int startTime, fl
 		// Halving vertical distance gives Raven's ellipsoidal reach.
 		delta.z *= 0.5f;
 		const float distance = delta.Length( );
-		if ( distance < lastRadius || distance >= radius ) {
+		if ( !jkx::DempPulseHit( variant, charge, target == shooter, distance, lastRadius, radius ) ) {
 			continue;
 		}
 		idVec3 direction = target->GetPhysics( )->GetOrigin( ) - origin;
+		if ( idActor::UsesDamageImpulse( *target ) ) {
+			// Restore Raven's actor origin from the Q4 foot position before the pulse bias.
+			direction.z += target->GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
+		}
 		direction.z += 12.0f;
 		direction.Normalize( );
-		jkx::DamageAtContactMP( *target, this, GetOwner( ), direction, "demp2_pulse_damage", 1.0f, INVALID_JOINT,
+		jkx::DamageAtContactMP( *target, arena ? shooter : this, shooter, direction, damage, scale, INVALID_JOINT,
 								origin );
-		if ( target->IsType( idActor::Type ) && target->fl.takedamage ) {
-			target->spawnArgs.SetInt( "shockedUntil",
-									  Max( target->spawnArgs.GetInt( "shockedUntil" ), gameLocal.time + 2000 ) );
+		if ( target->fl.takedamage && target->IsType( idActor::Type ) ) {
+			if ( !arena ) {
+				target->spawnArgs.SetInt( "shockedUntil", gameLocal.time + 2000 );
+				if ( variant == jkx::gameVariant_t::JK3SP && target->IsType( jkxStormtrooper::Type ) ) {
+					static_cast<jkxStormtrooper *>( target )->DempDecloakJK3( );
+				}
+			} else if ( variant == jkx::gameVariant_t::JK3MP && target->IsType( jkxMultiplayerPlayer::Type ) ) {
+				static_cast<jkxMultiplayerPlayer *>( target )->DempShockJK3MP( );
+			}
 		}
 		if ( g_debugWeapon.GetBool( ) ) {
 			gameLocal.Printf( "DEMP2_PULSE_HIT target=%s elapsed=%d radius=%.2f distance=%.2f\n", target->GetName( ),
 							  gameLocal.time - startTime, radius, distance );
 		}
 	}
-	if ( fraction < 1.0f ) {
+	if ( elapsed < jkx::DempShellDuration( variant ) ) {
 		PostEventMS( &EV_DempAltRadiusDamage, 50, origin, startTime, radius );
 	} else {
 		PostEventMS( &EV_Remove, 0 );
@@ -225,33 +275,38 @@ idVec3 jkxBoltProjectile::TraceSetStart( idEntity &owner, const idVec3 &muzzle, 
 void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, const idVec3 &pushVelocity,
 								float timeSinceFire, float damagePower ) {
 	spawnArgs.SetInt( "bolt_birth", gameLocal.time - SEC2MS( timeSinceFire ) );
-	const bool arenaPistol = gameLocal.isMultiplayer && jk2::IsBryarBolt( this );
+	const bool pistol	   = jk2::IsBryarBolt( this );
+	const bool arenaPistol = gameLocal.isMultiplayer && pistol;
 	// The native projectile definition carries the authoritative charge on
 	// both peers. Damage power can also contain a player power-up multiplier.
-	const int charge = gameLocal.isClient || ( arenaPistol && owner && owner->IsType( idPlayer::Type ) )
-						   ? spawnArgs.GetInt( "bryar_charge", "1" )
-						   : int( damagePower );
+	int charge = int( damagePower );
+	if ( pistol && !spawnArgs.GetString( "def_bolt_charged" )[ 0 ] ) {
+		charge = 1;
+	} else if ( gameLocal.isClient || arenaPistol || ( pistol && spawnArgs.FindKey( "bryar_charge" ) ) ) {
+		charge = spawnArgs.GetInt( "bryar_charge", "1" );
+	}
 	spawnArgs.SetBool( "bolt_charged", charge > 1 && spawnArgs.GetString( "def_bolt_charged" )[ 0 ] != '\0' );
 	if ( spawnArgs.GetBool( "demp2_alt" ) ) {
 		spawnArgs.SetInt( "speed", 4096 );
 		spawnArgs.SetFloat( "fuse", 1.0f );
 		spawnArgs.SetBool( "detonate_on_fuse", true );
 		spawnArgs.Set( "def_damage", "" );
-	} else if ( owner && !owner->IsType( idPlayer::Type ) &&
-				!idStr::Icmp( spawnArgs.GetString( "def_bolt" ), "demp2_bolt" ) ) {
-		if ( jkxWeaponShooter::ArenaShooter( GetOwner( ) ) ) {
-			// WP_DEMP2_MainFire has a fixed damage value in Academy MP.
+	} else if ( owner && !idStr::Icmp( spawnArgs.GetString( "def_bolt" ), "demp2_bolt" ) ) {
+		if ( jkx::DempArena( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) ) ) {
+			// Both player and shooter get the same 35-point MP bolt.
 			const idDict *base = gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_damage" ), false );
 			if ( base && base->GetInt( "damage" ) > 0 ) {
 				damagePower *= 35.0f / base->GetInt( "damage" );
 			}
-		} else {
+		} else if ( !owner->IsType( idPlayer::Type ) ) {
 			const int skill = g_skill.GetInteger( );
 			damagePower *= ( skill <= 0 ? 6.0f : skill == 1 ? 12.0f : 18.0f ) / 15.0f;
+		} else {
+			damagePower *= spawnArgs.GetInt( "campaign_bolt_damage", "15" ) / 15.0f;
 		}
 	}
 	const bool rifle = jk2::IsBlasterBolt( this );
-	if ( rifle || jk2::IsBryarBolt( this ) ) {
+	if ( rifle || pistol ) {
 		spawnArgs.SetBool( "clipmask_rendermodel", true );
 		spawnArgs.SetBool( "detonate_on_fuse", false );
 		// Academy MP checks ET_NPC. Its temporary shooter client fires
@@ -266,7 +321,10 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 											   jkx::gameVariant_t::JK3SP &&
 										   !idStr::Icmp( owner->spawnArgs.GetString( "npc_class" ), "bobafett" ) );
 			spawnArgs.Set( "def_bolt", npc ? "bolt_e11_npc" : "bolt_e11" );
-			damage			   = reduced ? ( skill <= 0 ? 6 : skill == 1 ? 12 : 16 ) : 20;
+			damage = reduced ? ( skill <= 0 ? 6 : skill == 1 ? 12 : 16 ) : 20;
+			if ( !npc && !gameLocal.isMultiplayer ) {
+				damage = spawnArgs.GetInt( "campaign_bolt_damage", "20" );
+			}
 			const idDict *base = gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_damage" ), false );
 			if ( base && base->GetInt( "damage" ) > 0 ) {
 				damagePower *= float( damage ) / base->GetInt( "damage" );
@@ -297,6 +355,12 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 					GetPhysics( )->SetClipModel( clip, 1.0f );
 				}
 			} else {
+				if ( !npc && spawnArgs.GetInt( "campaign_bolt_damage", "14", damage ) ) {
+					const idDict *base = gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_damage" ), false );
+					if ( base && base->GetInt( "damage" ) > 0 ) {
+						damagePower *= float( damage ) / base->GetInt( "damage" );
+					}
+				}
 				damage *= spawnArgs.GetInt( "bolt_charge" );
 			}
 		}
@@ -310,6 +374,10 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 		return;
 	}
 	idProjectile::Launch( start, direction, pushVelocity, timeSinceFire, damagePower );
+	if ( !gameLocal.isClient && spawnArgs.GetBool( "demp2_alt" ) && jkxWeaponShooter::ArenaShooter( GetOwner( ) ) ) {
+		// The shooter has a zero-initialized weaponChargeTime.
+		jkx::DempDetonateMP( *this, jkx::DempChargeMP( gameLocal.time ), jkx::DempTapMP( gameLocal.time ) );
+	}
 }
 
 void jkxBoltProjectile::LocateBlasterImpact( idActor &actor, const trace_t &collision, const idVec3 &direction ) {
@@ -368,7 +436,20 @@ void jkxBoltProjectile::BindMissileTrail( jkx::weapon_t weapon, bool alternate )
 	if ( !shooter || gameLocal.isMultiplayer ) {
 		return;
 	}
-	const idDict *data = jkx::WeaponDataSP( jkx::GameVariant( shooter->GetGameTitle( ), false ), weapon );
+	const jkx::gameVariant_t variant = jkx::GameVariant( shooter->GetGameTitle( ), false );
+	const idDict			*data	 = jkx::WeaponDataSP( variant, weapon );
+	if ( data && weapon == jkx::weapon_t::WP_DEMP2 ) {
+		spawnArgs.SetInt( alternate ? "demp2_pulse_amount" : "campaign_bolt_damage",
+						  data->GetInt( alternate ? "source_altdamage" : "source_damage", "15" ) );
+	}
+	if ( shooter->IsType( idPlayer::Type ) && ( jkx::BryarPistol( weapon ) || weapon == jkx::weapon_t::WP_BLASTER ) ) {
+		const jkx::weapon_t source = jkx::PistolDamageSourceSP( variant, weapon );
+		const idDict	   *damage = source == weapon ? data : jkx::WeaponDataSP( variant, source );
+		int					value;
+		if ( damage && damage->GetInt( alternate ? "source_altdamage" : "source_damage", "0", value ) && value >= 0 ) {
+			spawnArgs.SetInt( "campaign_bolt_damage", value );
+		}
+	}
 	const char	 *callback =
 		data ? data->GetString( alternate ? "source_altmissilecallback" : "source_missilecallback" ) : "";
 	if ( callback[ 0 ] ) {

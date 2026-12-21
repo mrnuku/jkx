@@ -5323,3 +5323,7 @@ The native policy fixture checks link direction, simultaneous flight and jump re
 ### W8 Campaign NPC ammunition
 
 [Pickup and firing decisions](jkx-world-source-inventory.md#w8-campaign-npc-ammunition) link NPC weapon ownership to the equipped reserve. Shared shots pay once per salvo. Automatic top-up follows the actor’s campaign rules. Native assertions passed. Scripted and controlled firing, grants and restoration remain pending live checks.
+
+### A4 direct-fire integration
+
+The Academy Saboteur can now lose cloak to a DEMP2 hit or pulse for 3–10 seconds. Other decloak calls keep the two-second default. Check re-entry before and after the saved deadline. See [A4 weapon evidence](jkx-weapon-source-inventory.md#a4-direct-fire-and-penetration). Live verification remains scheduled for A9.

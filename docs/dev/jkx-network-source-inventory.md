@@ -654,3 +654,7 @@ ServerWriteInitialReliableMessages now uses an appended JK2MP event with an exac
 ### W8 Outcast fragment visibility
 
 This supersedes the five-byte fresh-join fallback. JK2MP now requires the full 123 bytes on initial delivery. InstanceClear discards pending cut events before map entity repopulation. Arena joins and repopulation target the affected viewer only. See [retail gates and qualification](jkx-world-source-inventory.md#w8-outcast-fragment-visibility).
+
+### A4 direct-fire integration
+
+Remote Bryar charge presentation reads the existing charge timestamp without advancing the observer firing thread. The numbered projectile carries the released charge. Check a cancelled hold, a weapon switch and a new life. No new snapshot fields. See [A4 weapon evidence](jkx-weapon-source-inventory.md#a4-direct-fire-and-penetration). Live verification remains scheduled for A9.
