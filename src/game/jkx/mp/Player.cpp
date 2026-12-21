@@ -27,6 +27,7 @@
 #include "../weapon/WeaponBryar.h"
 #include "../weapon/WeaponMelee.h"
 #include "../weapon/DeployedCharge.h"
+#include "Deployment.h"
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
 #include "vehicle/ArenaEmplaced.h"
@@ -978,6 +979,25 @@ void jkxMultiplayerPlayer::PresentBodyDie( ) {
 	SetShaderParm( SHADERPARM_ALPHA, Max( 0.0f, 1.0f - elapsed * 0.001f ) );
 	if ( elapsed >= 1000 && !IsHidden( ) ) {
 		Hide( );
+	}
+}
+
+void jkxMultiplayerPlayer::ReleaseDetPacks( bool switchingSides ) {
+	if ( gameLocal.isClient ) {
+		return;
+	}
+	// Q4's no-damage team switch bypasses Killed. OpenJK treats only
+	// Siege side changes as MOD_TEAM_CHANGE. Spectating is a suicide.
+	switch ( jkx::DetPackExitMP( HasDetPackPlanted( ), spectating, health, switchingSides, jkx::SiegeJK3MP( ) ) ) {
+		case jkx::packExit_t::REMOVE:
+			PredictDetPack( false );
+			jkxDeployedCharge::RemoveDetPacks( *this );
+			break;
+		case jkx::packExit_t::PRIME:
+			jkxDeployedCharge::DetonateDetPacks( this );
+			break;
+		case jkx::packExit_t::KEEP:
+			break;
 	}
 }
 

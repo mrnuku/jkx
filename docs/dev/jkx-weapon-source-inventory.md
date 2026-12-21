@@ -1970,6 +1970,8 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review weapon-detpack-cleanup
 
+[Current cleanup implementation](#w8-siege-detpack-cleanup). Earlier finding follows.
+
 - **JK3MP** · Remove owned detpacks without detonation · missing. DeployedCharge queues detonation on alternate fire and limits old deployments. The retail RemoveDetpacks owner sweep for silent cleanup is absent from the MP player lifecycle. [Prior evidence](#scope-weapon-detpack-cleanup)
 
 ### Review weapon-large-medpack
@@ -2055,3 +2057,9 @@ See [arena flight](jkx-world-source-inventory.md#w8-arena-mine-flight) and [cont
 ### W8 Arena detpack lifetime
 
 [Item flight and damage order](jkx-world-source-inventory.md#w8-arena-detpack-contacts) covers both arena releases and the retained OpenJK primed landing correction. Killed and Pain share the single-shot fuse. A pack that sticks after being shot stays invulnerable during its short delay. The original owner flag survives silent volume removal until a detonation request. Historical five-health captures predate this change. Repeat the Lightning owner exclusion check at one health alongside deployment and death tests at W9.
+
+### W8 Siege detpack cleanup
+
+Academy OpenJK SetTeam (g_cmds.c:795–825) uses MOD_TEAM_CHANGE for a living Siege participant switching sides. Its player_die selects RemoveDetpacks (g_weapon.c:2965) only on that path. The earlier Raven sources detonate on death. JKX follows the OpenJK correction. [ReleaseDetPacks](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ReleaseDetPacks") checks the planted bit before [RemoveDetPacks](../../src/game/jkx/weapon/DeployedCharge.cpp "jkxDeployedCharge::RemoveDetPacks") cancels active owned packs, including pending blasts. The common path primes packs on actual spectator entry or a regular side change. Client prediction still consumes the existing planted bit on snapshot correction.
+
+JK2CombatPolicyTest covers the exit decisions. Owner filtering, no second blast after nested spectator entry and remote disappearance await W9 live qualification.

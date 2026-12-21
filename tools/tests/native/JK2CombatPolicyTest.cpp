@@ -1529,6 +1529,12 @@ static_assert( jkx::DeploymentContact( true, false, false, false, true, false ) 
 static_assert( jkx::DeploymentContact( false, false, false, true, true, false ) == jkx::deploymentContact_t::REBOUND );
 static_assert( jkx::DeploymentContact( true, false, false, false, false, false ) == jkx::deploymentContact_t::REBOUND );
 static_assert( jkx::DeploymentContact( true, false, false, false, false, true ) == jkx::deploymentContact_t::EXPLODE );
+static_assert( jkx::DetPackExitMP( true, false, 1, true, true ) == jkx::packExit_t::REMOVE );
+static_assert( jkx::DetPackExitMP( true, false, 1, false, true ) == jkx::packExit_t::PRIME );
+static_assert( jkx::DetPackExitMP( true, false, 1, true, false ) == jkx::packExit_t::PRIME );
+static_assert( jkx::DetPackExitMP( false, false, 1, false, true ) == jkx::packExit_t::KEEP );
+static_assert( jkx::DetPackExitMP( true, true, 1, true, true ) == jkx::packExit_t::KEEP );
+static_assert( jkx::DetPackExitMP( true, false, 0, true, true ) == jkx::packExit_t::KEEP );
 static_assert( jkx::DetPackMountDelayMP( 120, 0 ) == 30000 );
 static_assert( jkx::DetPackMountDelayMP( 120, 180 ) == 60 );
 static_assert( jkx::DetPackMountDelayMP( 120, 120 ) == 0 );

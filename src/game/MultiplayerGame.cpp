@@ -29701,6 +29701,9 @@ void idMultiplayerGame::SwitchToTeam( int clientNum, int oldteam, int newteam ) 
 		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 			jkxTeleporter::SendPulse( *p, false, p->GetPhysics( )->GetOrigin( ) );
 		}
+		if ( newteam >= 0 && p->IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( p )->ReleaseDetPacks( true );
+		}
 		p->Kill( true, true );
 		if ( !mpShufflingTeams ) {
 			CheckAbortGame();
