@@ -211,10 +211,10 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 933 | 501.5 | 290 | 121.5 | 0 | 20 | 0 | 87.5 | 0 | 0 | 0 |
-| JK2MP | 643 | 277.33 | 252 | 102 | 1 | 10.67 | 0 | 77.83 | 0 | 0 | 0 |
-| JK3SP | 1166 | 503.61 | 420.06 | 217.33 | 2 | 23 | 0 | 83.43 | 0 | 0 | 0 |
-| JK3MP | 1180 | 282 | 355.67 | 512.67 | 4 | 25.67 | 0 | 64.17 | 0 | 0 | 0 |
+| JK2SP | 933 | 501.5 | 290 | 121.5 | 0 | 20 | 0 | 91.5 | 0 | 0 | 0 |
+| JK2MP | 643 | 277.33 | 252 | 102 | 1 | 10.67 | 0 | 82.83 | 0 | 0 | 0 |
+| JK3SP | 1166 | 503.61 | 420.06 | 217.33 | 2 | 23 | 0 | 87.43 | 0 | 0 | 0 |
+| JK3MP | 1180 | 282 | 355.67 | 512.67 | 4 | 25.67 | 0 | 70.17 | 0 | 0 | 0 |
 
 ## Outcast SP outcome audit
 
@@ -230,13 +230,13 @@ These are unweighted counts of individual JK2SP outcomes. Open means the compari
 | Npc | 61 | 64 | 55 | 0 | 10 | 0 | 13 | 0 |
 | Jedi | 41 | 5 | 0 | 0 | 0 | 0 | 9 | 0 |
 | Saber | 52 | 23 | 1 | 0 | 0 | 0 | 15 | 0 |
-| Weapon | 63 | 3 | 0 | 0 | 1 | 0 | 5 | 0 |
+| Weapon | 63 | 3 | 0 | 0 | 1 | 0 | 9 | 0 |
 | Force | 10 | 15 | 1 | 0 | 0 | 0 | 1 | 0 |
 | Mission | 56 | 52 | 23 | 0 | 0 | 0 | 1 | 0 |
 | Network | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Vehicle | 1 | 3 | 1 | 0 | 0 | 0 | 0 | 0 |
-| Total | 516 | 292 | 122 | 0 | 20 | 0 | 84 | 0 |
+| Total | 516 | 292 | 122 | 0 | 20 | 0 | 88 | 0 |
 
 ## Outcast MP outcome audit
 
@@ -252,14 +252,14 @@ These are unweighted counts of individual JK2MP outcomes. Open means the compari
 | Npc | 1 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Jedi | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
 | Saber | 32 | 39 | 2 | 0 | 0 | 0 | 15 | 0 |
-| Weapon | 65 | 5 | 0 | 0 | 3 | 0 | 18 | 0 |
+| Weapon | 65 | 5 | 0 | 0 | 3 | 0 | 23 | 0 |
 | Force | 9 | 13 | 14 | 0 | 0 | 0 | 9 | 0 |
 | Mission | 1 | 1 | 2 | 0 | 0 | 0 | 1 | 0 |
 | Network | 8 | 9 | 2 | 0 | 0 | 0 | 1 | 0 |
 | Modes | 3 | 20 | 19 | 0 | 0 | 0 | 1 | 0 |
 | Bots | 11 | 20 | 9 | 0 | 0 | 0 | 2 | 0 |
 | Vehicle | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
-| Total | 285 | 255 | 101 | 1 | 11 | 0 | 72 | 0 |
+| Total | 285 | 255 | 101 | 1 | 11 | 0 | 77 | 0 |
 
 ## Academy SP outcome audit
 
@@ -275,13 +275,13 @@ These are unweighted counts of individual JK3SP outcomes. Open means the compari
 | Npc | 55 | 91 | 90 | 0 | 10 | 0 | 2 | 0 |
 | Jedi | 21 | 32 | 4 | 0 | 0 | 0 | 0 | 0 |
 | Saber | 31 | 63 | 30 | 0 | 0 | 0 | 3 | 0 |
-| Weapon | 73 | 3 | 0 | 1 | 1 | 0 | 6 | 0 |
+| Weapon | 73 | 3 | 0 | 1 | 1 | 0 | 10 | 0 |
 | Force | 14 | 17 | 1 | 0 | 0 | 0 | 5 | 0 |
 | Mission | 75 | 61 | 27 | 0 | 0 | 0 | 14 | 0 |
 | Network | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Vehicle | 7 | 14 | 11 | 0 | 0 | 0 | 1 | 0 |
-| Total | 532 | 426 | 218 | 2 | 23 | 0 | 88 | 0 |
+| Total | 532 | 426 | 218 | 2 | 23 | 0 | 92 | 0 |
 
 ## Academy MP outcome audit
 
@@ -297,14 +297,14 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Npc | 0 | 5 | 183 | 0 | 13 | 0 | 0 | 0 |
 | Jedi | 0 | 0 | 46 | 0 | 0 | 0 | 0 | 0 |
 | Saber | 8 | 73 | 42 | 0 | 1 | 0 | 2 | 0 |
-| Weapon | 71 | 9 | 3 | 1 | 3 | 0 | 4 | 0 |
+| Weapon | 71 | 9 | 3 | 1 | 3 | 0 | 10 | 0 |
 | Force | 9 | 20 | 10 | 0 | 0 | 0 | 5 | 0 |
 | Mission | 0 | 2 | 72 | 0 | 0 | 0 | 0 | 0 |
 | Network | 5 | 16 | 5 | 0 | 0 | 0 | 1 | 0 |
 | Modes | 9 | 34 | 22 | 0 | 0 | 0 | 5 | 0 |
 | Bots | 8 | 25 | 10 | 0 | 0 | 0 | 4 | 0 |
 | Vehicle | 0 | 0 | 30 | 0 | 0 | 0 | 0 | 0 |
-| Total | 289 | 360 | 511 | 4 | 26 | 0 | 46 | 0 |
+| Total | 289 | 360 | 511 | 4 | 26 | 0 | 52 | 0 |
 
 ## Decision ownership
 
@@ -386,24 +386,24 @@ Each active target counts once per participating variant. The same-mode column c
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 494 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 340 share every mapped decision, 89 mix common and narrower decisions, and 65 have no confirmed four-way decision.
+Of 498 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 339 share every mapped decision, 93 mix common and narrower decisions, and 66 have no confirmed four-way decision.
 
-Of 1,103 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 953, some decisions in 90 and no confirmed decision in 60. These figures include decisions also used in multiplayer.
+Of 1,088 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 938, some decisions in 91 and no confirmed decision in 59. These figures include decisions also used in multiplayer.
 
-Of 784 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 636, some decisions in 43 and no confirmed decision in 105. These figures include decisions also used in single-player.
+Of 767 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 621, some decisions in 42 and no confirmed decision in 104. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 494 | 0 |
-| SP | 1103 | 0 |
-| MP | 784 | 0 |
+| Common | 498 | 0 |
+| SP | 1088 | 0 |
+| MP | 767 | 0 |
 | JK2 | 3 | 0 |
 | JK3 | 49 | 0 |
-| JK2SP | 104 | 0 |
+| JK2SP | 99 | 0 |
 | JK2MP | 16 | 0 |
-| JK3SP | 327 | 0 |
-| JK3MP | 266 | 0 |
-| Other | 139 | 0 |
+| JK3SP | 323 | 0 |
+| JK3MP | 261 | 0 |
+| Other | 140 | 0 |
 
 
 ## Semantic blocks
@@ -412,7 +412,7 @@ Of 784 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 10,200 indexed symbols · 115,736 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-4409 unchanged | 1186 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+3035 unchanged | 2560 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
