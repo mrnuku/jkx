@@ -26570,6 +26570,64 @@ static void ExportJK2PlayerDisruptor( const char *base ) {
 	common->Warning( "jkxQ3Convert: player disruptor export failed" );
 }
 
+static idStr PlayerDeployableDecl( bool pack ) {
+	const char *name		 = pack ? "detpack" : "tripmine";
+	const char *previous	 = pack ? "tripmine" : "disruptor";
+	const int	slot		 = pack ? 11 : 10;
+	const int	label		 = pack ? 981126 : 981125;
+	idStr		declarations = va( "model %s_world_model\n{\nmesh models/jk2/%s_world.md5mesh\n}\n", name, name );
+	declarations += va( "entityDef player_kyle_%s\n{\n\"inherit\" \"player_kyle_%s\"\n"
+						"\"def_weapon%d\" \"weapon_%s\"\n}\n",
+						name, previous, slot, name );
+	declarations += va( "entityDef %s_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n", name );
+	declarations += va( "entityDef weapon_%s\n{\n\"inherit\" \"weapon_blaster\"\n"
+						"\"weaponclass\" \"%s\"\n\"%s_ammo\" \"1\"\n"
+						"\"model_view\" \"%s_view_model\"\n\"model_view_strogg\" \"%s_view_model\"\n"
+						"\"model_world\" \"%s_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
+						"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n"
+						"\"def_viewStyle\" \"%s_view_style\"\n\"def_viewStyle1\" \"%s_view_style\"\n"
+						"\"clipSize\" \"0\"\n\"ammoType\" \"\"\n\"ammoRequired\" \"0\"\n\"zoomFov\" \"-1\"\n"
+						"\"fireRate\" \"0.8\"\n\"altFireRate\" \"0.4\"\n\"def_hitscan\" \"\"\n\"def_althitscan\" \"\"\n"
+						"\"def_projectile\" \"%s_projectile\"\n\"def_altprojectile\" \"%s_%s\"\n"
+						"\"snd_fire\" \"%s_fire\"\n\"snd_alt_fire\" \"%s_fire\"\n\"snd_raise\" \"%s_select\"\n"
+						"\"inv_icon\" \"textures/jk2/%s_icon\"\n\"inv_name\" \"#str_%d\"\n"
+						"\"flashRadius\" \"0\"\n\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
+						"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n",
+						name, pack ? "jkxWeaponDetPack" : "jkxWeaponTripMine", name, name, name, name, name, name, name,
+						name, pack ? "projectile" : "proximity_projectile", name, name, name, name, label );
+	declarations += va( "entityDef ammo_%s\n{\n\"spawnclass\" \"idItem\"\n"
+						"\"model\" \"models/jk2/%s_ammo.lwo\"\n\"inv_ammo_%s\" \"3\"\n"
+						"\"inv_weapon\" \"weapon_%s\"\n\"inv_name\" \"#str_%d\"\n"
+						"\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n\"triggerbounds\" \"32 32 24\"\n"
+						"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n",
+						name, name, name, name, label );
+	declarations += va( "entityDef weapon_%s_pickup\n{\n\"inherit\" \"ammo_%s\"\n"
+						"\"model\" \"models/jk2/%s_world.md5mesh\"\n\"inv_ammo_%s\" \"50\"\n}\n",
+						name, name, name, name );
+	declarations +=
+		va( "entityDef %s_projectile\n{\n\"corpse_impacts\" \"1\"\n\"inherit\" \"projectile_grenade\"\n"
+			"\"spawnclass\" \"jkxDeployedCharge\"\n\"deploy\" \"%d\"\n"
+			"\"model\" \"models/jk2/%s_deployed.lwo\"\n\"speed\" \"%d\"\n\"velocity\" \"%d 0 0\"\n"
+			"\"gravity\" \"1\"\n\"fuse\" \"300\"\n\"detonate_on_fuse\" \"0\"\n"
+			"\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n\"detonate_on_death\" \"1\"\n"
+			"\"health\" \"5\"\n\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
+			"\"def_damage\" \"%s_damage\"\n\"def_splash_damage\" \"%s_damage\"\n"
+			"\"snd_explode\" \"%s_explode\"\n\"snd_bounce\" \"%s_stick\"\n\"snd_fly\" \"\"\n"
+			"\"snd_warning\" \"%s_warning\"\n%s\"fx_fly\" \"\"\n\"fx_impact\" \"\"\n\"detonate_fx_only\" \"1\"\n"
+			"\"fx_detonate\" \"effects/explosions/surface/medium.fx\"\n"
+			"\"mtr_trip_beam\" \"jkx/tripmine/beam\"\n}\n",
+			name, pack ? 2 : 1, name, pack ? 500 : 250, pack ? 500 : 250, name, name, name, name, name,
+			pack ? "" : "\"snd_hum\" \"tripmine_hum\"\n" );
+	if ( !pack ) {
+		declarations += "entityDef tripmine_proximity_projectile\n{\n\"inherit\" "
+						"\"tripmine_projectile\"\n\"proximity\" \"1\"\n}\n";
+	}
+	declarations += va( "entityDef %s_damage\n{\n\"impact_push\" \"300\"\n\"blast_push\" "
+						"\"1800\"\n\"damage\" \"100\"\n\"radius\" \"200\"\n\"noDifficultyScale\" \"1\"\n%s}\n",
+						name, pack ? "" : "\"arenaSplash\" \"1\"\n" );
+	return declarations;
+}
+
 static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 	const char *name	 = pack ? "detpack" : "tripmine";
 	const char *previous = pack ? "tripmine" : "disruptor";
@@ -26680,56 +26738,7 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 			owned.Append( textPaths[ i ] );
 		}
 	}
-	const int slot	= pack ? 11 : 10;
-	const int label = pack ? 981126 : 981125;
-	idStr	  declarations = va( "model %s_world_model\n{\nmesh models/jk2/%s_world.md5mesh\n}\n", name, name );
-	declarations += va( "entityDef player_kyle_%s\n{\n\"inherit\" \"player_kyle_%s\"\n"
-						"\"def_weapon%d\" \"weapon_%s\"\n}\n",
-						name, previous, slot, name );
-	declarations += va( "entityDef %s_view_style\n{\n\"viewoffset\" \"0 0 0\"\n}\n", name );
-	declarations += va( "entityDef weapon_%s\n{\n\"inherit\" \"weapon_blaster\"\n"
-						"\"weaponclass\" \"%s\"\n\"%s_ammo\" \"1\"\n"
-						"\"model_view\" \"%s_view_model\"\n\"model_view_strogg\" \"%s_view_model\"\n"
-						"\"model_world\" \"%s_world_model\"\n\"joint_attach\" \"PST_ATTACHER\"\n"
-						"\"joint_view_barrel\" \"tag_flash\"\n\"joint_view_flash\" \"tag_flash\"\n"
-						"\"def_viewStyle\" \"%s_view_style\"\n\"def_viewStyle1\" \"%s_view_style\"\n"
-						"\"clipSize\" \"0\"\n\"ammoType\" \"\"\n\"ammoRequired\" \"0\"\n\"zoomFov\" \"-1\"\n"
-						"\"fireRate\" \"0.8\"\n\"altFireRate\" \"0.4\"\n\"def_hitscan\" \"\"\n\"def_althitscan\" \"\"\n"
-						"\"def_projectile\" \"%s_projectile\"\n\"def_altprojectile\" \"%s_%s\"\n"
-						"\"snd_fire\" \"%s_fire\"\n\"snd_alt_fire\" \"%s_fire\"\n\"snd_raise\" \"%s_select\"\n"
-						"\"inv_icon\" \"textures/jk2/%s_icon\"\n\"inv_name\" \"#str_%d\"\n"
-						"\"flashRadius\" \"0\"\n\"fx_muzzleflash\" \"\"\n\"fx_altmuzzleflash\" \"\"\n"
-						"\"fx_muzzleflash_world\" \"\"\n\"fx_altmuzzleflash_world\" \"\"\n}\n",
-						name, pack ? "jkxWeaponDetPack" : "jkxWeaponTripMine", name, name, name, name, name, name, name,
-						name, pack ? "projectile" : "proximity_projectile", name, name, name, name, label );
-	declarations += va( "entityDef ammo_%s\n{\n\"spawnclass\" \"idItem\"\n"
-						"\"model\" \"models/jk2/%s_ammo.lwo\"\n\"inv_ammo_%s\" \"3\"\n"
-						"\"inv_weapon\" \"weapon_%s\"\n\"inv_name\" \"#str_%d\"\n"
-						"\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n\"triggerbounds\" \"32 32 24\"\n"
-						"\"spin\" \"0\"\n\"respawn\" \"0\"\n\"no_respawn\" \"1\"\n}\n",
-						name, name, name, name, label );
-	declarations += va( "entityDef weapon_%s_pickup\n{\n\"inherit\" \"ammo_%s\"\n"
-						"\"model\" \"models/jk2/%s_world.md5mesh\"\n\"inv_ammo_%s\" \"50\"\n}\n",
-						name, name, name, name );
-	declarations += va( "entityDef %s_projectile\n{\n\"corpse_impacts\" \"1\"\n\"inherit\" \"projectile_grenade\"\n"
-						"\"spawnclass\" \"jkxDeployedCharge\"\n\"deploy\" \"%d\"\n"
-						"\"model\" \"models/jk2/%s_deployed.lwo\"\n\"speed\" \"%d\"\n\"velocity\" \"%d 0 0\"\n"
-						"\"gravity\" \"1\"\n\"fuse\" \"300\"\n\"detonate_on_fuse\" \"0\"\n"
-						"\"detonate_on_world\" \"0\"\n\"detonate_on_actor\" \"1\"\n\"detonate_on_death\" \"1\"\n"
-						"\"health\" \"5\"\n\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n"
-						"\"def_damage\" \"%s_damage\"\n\"def_splash_damage\" \"%s_damage\"\n"
-						"\"snd_explode\" \"%s_explode\"\n\"snd_bounce\" \"%s_stick\"\n\"snd_fly\" \"\"\n"
-						"\"fx_fly\" \"\"\n\"fx_impact\" \"\"\n\"detonate_fx_only\" \"1\"\n"
-						"\"fx_detonate\" \"effects/explosions/surface/medium.fx\"\n"
-						"\"mtr_trip_beam\" \"jkx/tripmine/beam\"\n}\n",
-						name, pack ? 2 : 1, name, pack ? 500 : 250, pack ? 500 : 250, name, name, name, name );
-	if ( !pack ) {
-		declarations += "entityDef tripmine_proximity_projectile\n{\n\"inherit\" "
-						"\"tripmine_projectile\"\n\"proximity\" \"1\"\n}\n";
-	}
-	declarations += va( "entityDef %s_damage\n{\n\"impact_push\" \"300\"\n\"blast_push\" "
-						"\"1800\"\n\"damage\" \"100\"\n\"radius\" \"200\"\n\"noDifficultyScale\" \"1\"\n}\n",
-						name );
+	const idStr declarations = PlayerDeployableDecl( pack );
 	if ( success && PublishGeneratedFile( definition, declarations.c_str( ), declarations.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported native JK2 player %s bundle\n", name );
 		return;
@@ -27705,6 +27714,19 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2PlayerFlechette( args.Argv( 2 ) );
 		return;
 	}
+	// Refresh declarations independently of already installed meshes and samples.
+	if ( args.Argc( ) == 2 && !idStr::Icmp( args.Argv( 1 ), "jk2-deployable-definitions" ) ) {
+		for ( int i = 0; i < 2; ++i ) {
+			const idStr output		 = va( "generated/def/player_%s.def", i ? "detpack" : "tripmine" );
+			const idStr declarations = PlayerDeployableDecl( i != 0 );
+			if ( !PublishGeneratedFile( output, declarations.c_str( ), declarations.Length( ) ) ) {
+				common->Warning( "jkxQ3Convert: could not export %s", output.c_str( ) );
+				return;
+			}
+		}
+		common->Printf( "jkxQ3Convert: exported deployable definitions\n" );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-player-tripmine" ) == 0 ) {
 		ExportJK2PlayerDeployable( args.Argv( 2 ), false );
 		return;
@@ -28507,6 +28529,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-player-bowcaster <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-disruptor-view <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-disruptor <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-deployable-definitions\n" );
 		common->Printf( "jkxQ3Convert jk2-player-tripmine <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-detpack <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-arsenal-data <retail base directory> [--batch]\n" );
