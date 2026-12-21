@@ -118,6 +118,14 @@ static bool SubmapPiece( const bspView_t &view, int modelNumber, int piece, bool
 }
 
 static void TestSubmaps( ) {
+	submap::instanceStack_t stack( 2 );
+	Check( stack.Next( ) == 0 && stack.Enter( 1, 2, 2 ), "submap root entry" );
+	stack.SetEnd( 4 );
+	Check( stack.Next( ) == 2 && stack.Enter( 1, 3, 4 ), "nested instance" );
+	stack.SetEnd( 5 );
+	Check( stack.Next( ) == 4 && !stack.Enter( 1, 2, 5 ) && stack.Next( ) == 3 && stack.Next( ) == 1 &&
+			   stack.Enter( 1, 2, 5 ) && stack.Next( ) == -1,
+		   "submap cycle or sibling cursor" );
 	const char parentText[] = "{\"classname\" \"worldspawn\"}\n{\"classname\" \"func_static\" \"model\" \"*1\"}\n";
 	const char childText[] =
 		"{\"classname\" \"worldspawn\" \"message\" \"child\"}\n"
@@ -149,6 +157,25 @@ static void TestSubmaps( ) {
 	Check( nested.Open( recursive.Ptr( ), recursive.Num( ) ) && nestedEntities.Open( nested ) &&
 			   !AppendSubmapEntities( nestedEntities, first, 0, true, 1, "", 2, nestedOutput, 2 ),
 		   "nested submap silently omitted" );
+	const idList<unsigned char> sequence = SubmapBytes(
+		"{ classname worldspawn } { classname misc_bsp bspmodel excluded spawnflags 1792 } "
+		"{ classname func_static model *1 } { classname misc_bsp bspmodel inner angle 15 origin \"9 0 1\" } "
+		"{ classname misc_bsp bspmodel inner angles \"0 15 0\" } { classname func_static model *1 }",
+		true );
+	submapTextFixture_t output;
+	if ( nested.Open( sequence.Ptr( ), sequence.Num( ) ) && nestedEntities.Open( nested ) &&
+		 AppendSubmapEntities( nestedEntities, first, 90, false, 1, "", 3, output, 2, 2 ) ) {
+		const idList<unsigned char> result = EntityFixture( output.data, output.Length( ) + 1 );
+		bspView_t					view;
+		entityView_t				parsed;
+		Check( view.Open( result.Ptr( ), result.Num( ) ) && parsed.Open( view ) && parsed.Count( ) == 4 &&
+				   SubmapValue( parsed, 0, "model", "*3" ) && SubmapVector( parsed, 1, "origin", 39, 40, 51 ) &&
+				   SubmapValue( parsed, 1, "angle", "15" ) && SubmapVector( parsed, 2, "angles", 0, 105, 0 ) &&
+				   SubmapValue( parsed, 3, "model", "*1" ),
+			   "campaign nested yaw and model offset reset" );
+	} else {
+		Check( false, "campaign child rejected" );
+	}
 	const idList<unsigned char> filtered =
 		SubmapBytes( "{\"classname\" \"worldspawn\"}\n{\"classname\" \"target_relay\" \"notsingle\" \"1\"}\n", true );
 	bspView_t			filterMap;

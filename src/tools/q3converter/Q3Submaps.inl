@@ -1,17 +1,34 @@
 // Included by Q3Convert.cpp after the archive and arena readers.
+static bool ParseSubmap( entityView_t &view, const bspView_t &bsp, const bspSettings_t &limits, uint64_t held,
+						 uint64_t &work ) {
+	if ( held >= limits.memoryLimit ) {
+		return false;
+	}
+	entitySettings_t options;
+	options.limits = limits;
+	options.limits.memoryLimit -= size_t( held );
+	options.limits.maximumReferences = work;
+	if ( !view.Open( bsp, options ) ) {
+		return false;
+	}
+	work -= view.Diagnostic( ).references;
+	return true;
+}
+
 static bool ExpandSubmaps( const bspView_t &original, const unsigned char *originalBytes, const char *retailBase,
 						   const char *sourceBsp, bspView_t &bsp, idList<unsigned char> &expanded ) {
 	entityView_t parent;
-	if ( !parent.Open( original ) ) {
+	bspSettings_t limits;
+	uint64_t	  work = limits.maximumReferences;
+	if ( !ParseSubmap( parent, original, limits, 0, work ) ) {
 		return false;
 	}
 	assetSet_t	  assets;
 	idStr		  text;
 	int			  instance = 0;
 	bool		  arena	   = false;
-	bspSettings_t limits;
-	uint64_t	  work = limits.maximumReferences;
-	for ( int i = 0; i < parent.Count( ); ++i ) {
+	submap::instanceStack_t stack( parent.Count( ) );
+	for ( int i = stack.Next( ); i >= 0; i = stack.Next( ) ) {
 		// Only the enclosing BSP may supply the team's flag override.
 		if ( parent.Find( i, "jkx_submap_team" ) ) {
 			common->Warning( "jkxQ3Convert: reserved submap field on entity %d", i );
@@ -21,7 +38,7 @@ static bool ExpandSubmaps( const bspView_t &original, const unsigned char *origi
 		if ( !type || !parent.Equal( *type, "misc_bsp" ) ) {
 			continue;
 		}
-		if ( !instance ) {
+		if ( !assets.Count( ) ) {
 			// Bind trails and navigation to the archive's original checksum.
 			arena_t		  metadata;
 			idFile_Memory waypoints;
@@ -31,9 +48,29 @@ static bool ExpandSubmaps( const bspView_t &original, const unsigned char *origi
 			}
 			arena = metadata.deathmatch || metadata.duel || metadata.team || metadata.ctf || metadata.siege;
 			const entityRecord_t &last = *parent.Entity( parent.Count( ) - 1 );
+			if ( uint64_t( last.offset ) + last.length >= submap::MAX_BYTES ||
+				 assets.MemoryBytes( ) + parent.MemoryBytes( ) + original.FileBytes( ) + submap::MAX_BYTES + 1 >
+					 limits.memoryLimit ) {
+				return false;
+			}
+			// Reserve once for the token-by-token append across all children.
+			text.ReAllocate( submap::MAX_BYTES + 1, true );
 			text.Append( reinterpret_cast<const char *>( original.LumpData( LUMP_ENTITIES ) ),
 						 last.offset + last.length );
 			text += "\n";
+		}
+		if ( !arena ) {
+			const submap::spawnFilter_t filter = submap::CampaignFilter( parent, i, true );
+			if ( filter == submap::spawnFilter_t::INVALID ) {
+				return false;
+			}
+			if ( filter == submap::spawnFilter_t::SKIP ) {
+				continue;
+			}
+			if ( filter == submap::spawnFilter_t::SKILL ) {
+				common->Warning( "jkxQ3Convert: misc_bsp %d requires skill-specific collision", i );
+				return false;
+			}
 		}
 		char  model[ 256 ];
 		char  team[ 64 ];
@@ -57,9 +94,23 @@ static bool ExpandSubmaps( const bspView_t &original, const unsigned char *origi
 		entityView_t		  entities;
 		const uint64_t		  held = assets.MemoryBytes( ) + parent.MemoryBytes( ) + original.FileBytes( ) +
 									 expanded.NumAllocated( ) + text.Allocated( );
-		if ( held >= limits.memoryLimit || !assets.Find( path, reference ) ||
-			 !assets.Read( reference, bytes, limits.memoryLimit - held ) ||
-			 !child.Open( bytes.Ptr( ), bytes.Num( ), limits ) || !entities.Open( child ) || !entities.Count( ) ||
+		if ( !assets.Find( path, reference ) ) {
+			common->Warning( "jkxQ3Convert: missing misc_bsp %d child %s", i, path.c_str( ) );
+			return false;
+		}
+		if ( !stack.Enter( reference.archive, reference.entry, parent.Count( ) ) ) {
+			common->Warning( "jkxQ3Convert: misc_bsp cycle or model limit at %s", path.c_str( ) );
+			return false;
+		}
+		if ( held >= limits.memoryLimit ) {
+			return false;
+		}
+		bspSettings_t childBudget = limits;
+		childBudget.memoryLimit -= size_t( held );
+		childBudget.maximumReferences = work;
+		if ( !assets.Read( reference, bytes, childBudget.memoryLimit ) ||
+			 !child.Open( bytes.Ptr( ), bytes.Num( ), childBudget ) ||
+			 !ParseSubmap( entities, child, limits, held, work ) || !entities.Count( ) ||
 			 !entities.Find( 0, "classname" ) || !entities.Equal( *entities.Find( 0, "classname" ), "worldspawn" ) ) {
 			common->Warning( "jkxQ3Convert: missing or invalid misc_bsp %d child %s", i, path.c_str( ) );
 			return false;
@@ -71,7 +122,7 @@ static bool ExpandSubmaps( const bspView_t &original, const unsigned char *origi
 		++instance;
 		if ( cost > work ||
 			 !AppendSubmapEntities( entities, origin, yaw, arena, instance, team, bsp.RecordCount( LUMP_MODELS ), text,
-									child.RecordCount( LUMP_MODELS ) ) ) {
+									child.RecordCount( LUMP_MODELS ), original.RecordCount( LUMP_MODELS ) ) ) {
 			common->Warning( "jkxQ3Convert: invalid or over-budget submap entities in %s at %d", path.c_str( ), i );
 			return false;
 		}
@@ -91,6 +142,17 @@ static bool ExpandSubmaps( const bspView_t &original, const unsigned char *origi
 			return false;
 		}
 		expanded.Swap( merged );
+		// Rebind borrowed spans before releasing the previous merge buffer.
+		// The arena server only retains a single active child parser.
+		if ( !arena ) {
+			const uint64_t parsing = assets.MemoryBytes( ) + text.Allocated( ) + original.FileBytes( ) +
+									 merged.NumAllocated( ) + bytes.NumAllocated( ) + entities.MemoryBytes( );
+			if ( !ParseSubmap( parent, bsp, limits, parsing, work ) ) {
+				common->Warning( "jkxQ3Convert: invalid or over-budget merged entities at %s", path.c_str( ) );
+				return false;
+			}
+			stack.SetEnd( parent.Count( ) );
+		}
 		common->Printf( "jkxQ3Convert: misc_bsp %d instance %d %s, %d child entities, %d brushes, %d surfaces\n", i,
 						instance, path.c_str( ), entities.Count( ) - 1, child.RecordCount( LUMP_BRUSHES ),
 						child.RecordCount( LUMP_SURFACES ) );

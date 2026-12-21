@@ -9,6 +9,108 @@ namespace q3converter {
 namespace submap {
 constexpr int MAX_BYTES = 4 * 1024 * 1024 - 1; // RBSP entity lump includes the terminator.
 
+// CM_LoadSubBSP limits distinct models, not the number of placements.
+// Each campaign invocation keeps its own entity cursor across child spawns.
+class instanceStack_t {
+public:
+	explicit instanceStack_t( int count ) {
+		frames[ 0 ] = { 0, count, -1 };
+	}
+
+	int Next( ) {
+		while ( depth >= 0 ) {
+			frame_t &frame = frames[ depth ];
+			if ( frame.next < frame.end ) {
+				return frame.next++;
+			}
+			--depth;
+		}
+		return -1;
+	}
+
+	bool Enter( int archive, int entry, int first ) {
+		if ( depth < 0 || depth >= MAX_SUBMAP_FILES ) {
+			return false;
+		}
+		int model = 0;
+		while ( model < numModels && ( models[ model ].archive != archive || models[ model ].entry != entry ) ) {
+			++model;
+		}
+		if ( model == MAX_SUBMAP_FILES ) {
+			return false;
+		}
+		if ( model == numModels ) {
+			models[ numModels++ ] = { archive, entry };
+		}
+		for ( int i = 1; i <= depth; ++i ) {
+			if ( frames[ i ].model == model ) {
+				return false;
+			}
+		}
+		frames[ ++depth ] = { first, first, model };
+		return true;
+	}
+
+	void SetEnd( int count ) {
+		frames[ depth ].end = count;
+	}
+
+private:
+	static constexpr int MAX_SUBMAP_FILES = 32;
+
+	struct model_t {
+		int archive;
+		int entry;
+	};
+
+	struct frame_t {
+		int next;
+		int end;
+		int model;
+	};
+
+	model_t models[ MAX_SUBMAP_FILES ];
+	frame_t frames[ MAX_SUBMAP_FILES + 1 ];
+	int		numModels = 0;
+	int		depth	  = 0;
+};
+
+enum class spawnFilter_t {
+	KEEP,
+	SKIP,
+	SKILL,
+	INVALID
+};
+
+inline spawnFilter_t CampaignFilter( const entityView_t &entities, int index, bool instance ) {
+	const entityString_t *notSingle = entities.Find( index, "notsingle" );
+	if ( notSingle ) {
+		char token[ 1024 ];
+		if ( !entities.CopyString( *notSingle, token, sizeof( token ) ) ) {
+			return spawnFilter_t::INVALID;
+		}
+		if ( atoi( token ) != 0 ) {
+			return spawnFilter_t::SKIP;
+		}
+	}
+	// G_SpawnSubBSPGEntityFromSpawnVars rejects excluded children before
+	// G_CallSpawn can change the active inline model offset. Ordinary entities
+	// retain their difficulty flags for runtime selection.
+	if ( instance ) {
+		float flags = 0;
+		bool  present;
+		if ( !entities.Scalar( index, "spawnflags", flags, present ) || flags < 0 || flags > 16777215 ) {
+			return spawnFilter_t::INVALID;
+		}
+		const int allSkills = 7 << 8;
+		const int excluded	= int( flags ) & allSkills;
+		if ( excluded != 0 ) {
+			return excluded == allSkills ? spawnFilter_t::SKIP : spawnFilter_t::SKILL;
+		}
+	}
+	return spawnFilter_t::KEEP;
+}
+
 template<class output_t> inline bool Text( output_t &out, const char *data, int length ) {
 	if ( length < 0 || out.Length( ) > MAX_BYTES - length ) {
 		return false;
@@ -81,6 +183,18 @@ inline bool Transform( const entityView_t &child, int index, const float offset[
 		}
 	}
 	angles[ 1 ] += yaw;
+	const entityString_t *type = child.Find( index, "classname" );
+	if ( !arena && type && child.Equal( *type, "misc_bsp" ) ) {
+		// SP_misc_bsp reads a nonzero scalar angle again after G_SpawnSubBSP
+		// has applied the parent's yaw. Vector angles keep the inherited yaw.
+		float overrideYaw = 0;
+		if ( !child.Scalar( index, "angle", overrideYaw, found ) ) {
+			return false;
+		}
+		if ( overrideYaw != 0 ) {
+			angles[ 1 ] = overrideYaw;
+		}
+	}
 	if ( !bspView_t::FloatIsFinite( angles[ 1 ] ) ) {
 		return false;
 	}
@@ -118,7 +232,7 @@ inline bool Transform( const entityView_t &child, int index, const float offset[
 template<class output_t>
 inline bool AppendSubmapEntities( const entityView_t &child, const float origin[ 3 ], float yaw, bool arena,
 								  int instance, const char *teamFilter, int firstModel, output_t &output,
-								  int childModels = 0 ) {
+								  int childModels = 0, int rootModels = 0 ) {
 	const entityString_t *world = child.Find( 0, "classname" );
 	if ( !world || !child.Equal( *world, "worldspawn" ) || !origin || !bspView_t::FloatIsFinite( yaw ) ||
 		 ( arena && instance <= 0 ) || firstModel < 1 || childModels < 0 || output.Length( ) > submap::MAX_BYTES ) {
@@ -127,17 +241,17 @@ inline bool AppendSubmapEntities( const entityView_t &child, const float origin[
 	char prefix[ 16 ];
 	idStr::snPrintf( prefix, sizeof( prefix ), "%d-", instance );
 	for ( int i = 1; i < child.Count( ); ++i ) {
-		// G_SpawnSubBSPGEntityFromSpawnVars rejects notsingle before applying
-		// offsets. Difficulty exclusions remain on the child for runtime skill selection.
-		const entityString_t *notSingle = arena ? NULL : child.Find( i, "notsingle" );
-		if ( notSingle ) {
-			char token[ 1024 ];
-			if ( !child.CopyString( *notSingle, token, sizeof( token ) ) ) {
+		const entityString_t *type	 = child.Find( i, "classname" );
+		const bool			  nested = type && child.Equal( *type, "misc_bsp" );
+		if ( !arena ) {
+			const submap::spawnFilter_t filter = submap::CampaignFilter( child, i, nested );
+			if ( filter == submap::spawnFilter_t::INVALID ) {
 				return false;
 			}
-			if ( atoi( token ) != 0 ) {
+			if ( filter == submap::spawnFilter_t::SKIP ) {
 				continue;
 			}
+			// ExpandSubmaps diagnoses skill-dependent geometry at the child's index.
 		}
 		const entityRecord_t &record = *child.Entity( i );
 		if ( !submap::Text( output, "{\n", 2 ) ) {
@@ -147,7 +261,7 @@ inline bool AppendSubmapEntities( const entityView_t &child, const float origin[
 			const entityPair_t	 &pair = *child.Pair( i, j );
 			const entityString_t &key  = pair.key;
 			if ( child.Equal( key, "classname" ) &&
-				 ( child.Equal( pair.value, "misc_bsp" ) || child.Equal( pair.value, "worldspawn" ) ) ) {
+				 ( ( arena && child.Equal( pair.value, "misc_bsp" ) ) || child.Equal( pair.value, "worldspawn" ) ) ) {
 				return false;
 			}
 			if ( child.Equal( key, "origin" ) || child.Equal( key, "angle" ) || child.Equal( key, "angles" ) ||
@@ -185,6 +299,12 @@ inline bool AppendSubmapEntities( const entityView_t &child, const float origin[
 						  !submap::Field( output, "jkx_submap_team", teamFilter ? teamFilter : "" ) ) ) ||
 			 !submap::Text( output, "}\n", 2 ) ) {
 			return false;
+		}
+		if ( nested ) {
+			// Returning from the nested spawn clears SV_SetActiveSubBSP's
+			// model offset. Later inline references use the main map's slots.
+			firstModel	= 1;
+			childModels = rootModels;
 		}
 	}
 	return true;
