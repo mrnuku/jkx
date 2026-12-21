@@ -10,6 +10,7 @@
 #include "Q3Icarus.h"
 #include "Q3Skeletal.h"
 #include "Q3Combat.h"
+#include "Q3ItemIndex.h"
 #include "../../idlib/LangDict.h"
 
 namespace q3converter {
@@ -2863,6 +2864,7 @@ bool Movies( assetSet_t &assets ) {
 // Academy's weapon, ammo and item tables use symbolic record keys and one
 // property per line. Later values replace earlier ones (Tusken rifle fireTime).
 bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academy, idDict &records, idStr &output ) {
+	campaignItemIndex_t itemIndex;
 	idDict itemDefaults;
 	if ( items ) {
 		itemDefaults.Set( "min", "-16 -16 -2" );
@@ -3004,6 +3006,19 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academ
 				return false;
 			}
 			output += va( "\t\"source_%s\" \"%s\"\n", field, value.c_str( ) );
+		}
+		output += "}\n";
+		if ( items ) {
+			itemIndex.Add( name, fields );
+		}
+	}
+	if ( items ) {
+		idDict index;
+		itemIndex.Build( academy, index );
+		output += academy ? "entityDef jk3_data_item_index {\n" : "entityDef jk2_data_item_index {\n";
+		for ( int i = 0; i < index.GetNumKeyVals( ); ++i ) {
+			const idKeyValue *entry = index.GetKeyVal( i );
+			output += va( "\t\"%s\" \"%s\"\n", entry->GetKey( ).c_str( ), entry->GetValue( ).c_str( ) );
 		}
 		output += "}\n";
 	}

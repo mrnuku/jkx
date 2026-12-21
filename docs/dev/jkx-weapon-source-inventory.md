@@ -2188,3 +2188,9 @@ The same lookup feeds weapon masks, bot ownership, authoritative pickup, top-up 
 ### A0 selection, charge and item fixture batch
 
 Release compilation and the native combat policy, Q3 BSP and Raven text executables passed. The staged game module matches the linked DLL (SHA-256 `803D694C25E144AD69F558F460C70A1D5662F3FA90B4C7FF0FB2DF98FFCD9728`). The compiled assertions cover both MP orders, SP charge payment boundaries and both retail item tables. This batch does not establish in-game animation, pickup delivery or network acknowledgement.
+
+### A0 campaign item index
+
+Raven 85f5846 and d71d53e8 and both OpenJK campaign loaders populate ordinal slots. FindItem, FindItemForWeapon and FindItemForInventory scan from ordinal 1. The native converter now builds separate classname and typed tag keys in that order. Academy puts the blaster pistol before the old Bryar. Its bacta and medpak share a health tag, so the first match is bacta and the class item_medpak_instant still returns the medpak. Arena item lookups stay separate.
+
+The isolated Vulkan arsenal steps refreshed only the two declaration files. The staged checker verified every key across 53 Outcast and 59 Academy rows (106 and 117 keys). Q3RavenTextTest passed the duplicate, case and excluded sentinel fixture. Gameplay consumers are separate from conversion.

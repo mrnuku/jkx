@@ -7,6 +7,7 @@
 #include "src/tools/q3converter/Q3Loading.h"
 #include "src/framework/SessionLoading.h"
 #include "src/tools/q3converter/Q3Score.h"
+#include "src/tools/q3converter/Q3ItemIndex.h"
 
 idCommon	 *common	 = NULL;
 idCVarSystem *cvarSystem = NULL;
@@ -30,6 +31,48 @@ static_assert( jkx::InitialVisrangeJK3( 0, 1000 ) == 0 );
 static_assert( jkx::InitialVisrangeJK3( 2000, 1001 ) == 700 );
 static_assert( jkx::InitialVisrangeJK3( 100, 1000 ) == 100 );
 static_assert( jkx::InitialVisrangeJK3( 1280, 1 ) == 1280 );
+
+void TestCampaignItemIndex( ) {
+	campaignItemIndex_t records;
+	idDict				fields;
+	fields.Set( "classname", "weapon_pistol" );
+	fields.Set( "type", "IT_WEAPON" );
+	fields.Set( "tag", "WP_BRYAR_PISTOL" );
+	records.Add( "itm_none", fields );
+	records.Add( "itm_bryar_pistol_pickup", fields );
+	fields.Set( "classname", "WEAPON_PISTOL" );
+	records.Add( "itm_blaster_pistol_pickup", fields );
+	fields.Set( "classname", "ammo_blaster" );
+	fields.Set( "type", "IT_AMMO" );
+	fields.Set( "tag", "AMMO_BLASTER" );
+	records.Add( "itm_ammo_blaster_pickup", fields );
+	fields.Set( "classname", "item_security_key" );
+	fields.Set( "type", "IT_HOLDABLE" );
+	fields.Set( "tag", "INV_SECURITY_KEY" );
+	records.Add( "itm_security_key_pickup", fields );
+	// Academy's bacta and medpak share a health tag, but have distinct classes.
+	fields.Set( "type", "IT_HEALTH" );
+	fields.Set( "tag", "ITM_MEDPAK_PICKUP" );
+	fields.Set( "classname", "item_medpak_instant" );
+	records.Add( "itm_medpak_pickup", fields );
+	fields.Set( "classname", "item_bacta" );
+	records.Add( "itm_bacta_pickup", fields );
+	idDict index;
+	for ( int i = 0; i < 2; ++i ) {
+		records.Build( i != 0, index );
+		const char *first = i ? "itm_blaster_pistol_pickup" : "itm_bryar_pistol_pickup";
+		Check( !idStr::Cmp( index.GetString( "class_weapon_pistol" ), first ) &&
+				   !idStr::Cmp( index.GetString( "it_weapon_wp_bryar_pistol" ), first ),
+			   "Campaign item lookup used file order or the reserved head" );
+		Check( !idStr::Cmp( index.GetString( "IT_AMMO_AMMO_BLASTER" ), "itm_ammo_blaster_pickup" ) &&
+				   !idStr::Cmp( index.GetString( "IT_HOLDABLE_INV_SECURITY_KEY" ), "itm_security_key_pickup" ) &&
+				   !index.FindKey( "IT_WEAPON_AMMO_BLASTER" ),
+			   "Campaign item tag categories collided" );
+		Check( !idStr::Cmp( index.GetString( "IT_HEALTH_ITM_MEDPAK_PICKUP" ), "itm_bacta_pickup" ) &&
+				   !idStr::Cmp( index.GetString( "class_item_medpak_instant" ), "itm_medpak_pickup" ),
+			   "Duplicate item tag hid a separate class" );
+	}
+}
 
 void TestClassSetDontFlee( ) {
 	idDict args;
@@ -538,6 +581,7 @@ int main( int argc, char **argv ) {
 		TestRetailScore( argv[ 3 ], true );
 	}
 	TestClassSetDontFlee( );
+	TestCampaignItemIndex( );
 	TestCampaignMessage( );
 	TestArena( );
 	TestRavenSkin( );

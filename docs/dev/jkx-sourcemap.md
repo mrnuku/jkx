@@ -362,14 +362,14 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Npc | 4 | 161 | 3 | 0 | 2 | 63 | 0 | 124 | 8 | 7 | 0 | 0 |
 | Jedi | 0 | 94 | 0 | 0 | 0 | 6 | 0 | 31 | 0 | 0 | 0 | 0 |
 | Saber | 157 | 62 | 86 | 0 | 15 | 8 | 9 | 37 | 15 | 2 | 4 | 0 |
-| Weapon | 182 | 79 | 108 | 0 | 0 | 4 | 2 | 18 | 29 | 4 | 0 | 0 |
+| Weapon | 182 | 81 | 108 | 0 | 0 | 4 | 2 | 18 | 29 | 4 | 0 | 0 |
 | Force | 12 | 41 | 43 | 0 | 0 | 0 | 3 | 29 | 15 | 0 | 1 | 0 |
 | Mission | 6 | 233 | 4 | 0 | 0 | 5 | 0 | 35 | 2 | 0 | 0 | 0 |
 | Network | 0 | 5 | 30 | 0 | 0 | 0 | 0 | 0 | 7 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 43 | 0 | 0 | 0 | 3 | 0 | 65 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 1128 | 1405 | 890 | 9 | 139 | 163 | 70 | 559 | 477 | 245 | 14 | 0 |
+| Total | 1128 | 1407 | 890 | 9 | 139 | 163 | 70 | 559 | 477 | 245 | 14 | 0 |
 
 ### Sharing by variant
 
@@ -377,9 +377,9 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 2,940 | 2,762 | 15 | 163 |
+| JK2SP | 2,942 | 2,764 | 15 | 163 |
 | JK2MP | 2,113 | 2,028 | 15 | 70 |
-| JK3SP | 3,470 | 2,762 | 149 | 559 |
+| JK3SP | 3,472 | 2,764 | 149 | 559 |
 | JK3MP | 2,873 | 2,028 | 368 | 477 |
 
 ### Candidate overlap
@@ -401,7 +401,7 @@ Of 668 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 | JK3 | 50 | 0 |
 | JK2SP | 102 | 0 |
 | JK2MP | 17 | 0 |
-| JK3SP | 312 | 0 |
+| JK3SP | 314 | 0 |
 | JK3MP | 254 | 0 |
 | Other | 139 | 0 |
 
@@ -410,9 +410,9 @@ Of 668 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 2086 explicit mappings · 1965 whole function · 121 partial function · 326 common · 857 specialized.
 
-10,186 indexed symbols · 115,319 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,186 indexed symbols · 115,323 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-3773 unchanged | 1326 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+3775 unchanged | 1326 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

@@ -9,6 +9,24 @@ def check(path, title="jk3"):
     records = {key: dict(re.findall(r'"source_(\w+)" "([^"]*)"', body)) for key, body in blocks}
     if len(blocks) != len(records):
         raise ValueError(f"Duplicate {title} record")
+    fields = re.findall(r'"([^"]+)" "([^"]+)"', dict(blocks)["item_index"])
+    index = {name.lower(): value for name, value in fields}
+    expected_index = {}
+    for key, row in records.items():
+        if not key.startswith("itm_"):
+            continue
+        expected_index["class_" + row["classname"].lower()] = key
+        tag = (row["type"] + "_" + row["tag"]).lower()
+        if tag in expected_index:
+            if title != "jk3" or tag != "it_health_itm_medpak_pickup":
+                raise ValueError(f"Unexpected duplicate tag {tag}")
+            # FindItem returns the class, FindItemFor* takes the first ordinal.
+            expected_index[tag] = "itm_bacta_pickup"
+        else:
+            expected_index[tag] = key
+    if len(index) != len(fields) or index != expected_index:
+        raise ValueError((title, "item index mismatch", expected_index.items() ^ index.items()))
+    print("item lookup keys", len(index))
     counts = (23, 10, 53) if title == "jk2" else (29, 10, 59)
     for group, expected in zip(("wp_", "ammo_", "itm_"), counts, strict=True):
         total = sum(name.startswith(group) for name in records)
