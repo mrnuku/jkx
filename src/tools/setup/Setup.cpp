@@ -1,0 +1,294 @@
+#include "../../idlib/precompiled.h"
+#include "Setup.h"
+
+#if defined( USE_SDL3 ) && !defined( ID_DEDICATED )
+#include "../../framework/Unzip.h"
+#include "../../sys/FolderPolicy.h"
+#include <SDL3/SDL.h>
+
+int Com_GetNumStartupCommandLines( );
+
+namespace jkxSetup {
+namespace {
+Settings settings;
+idStr	 root;
+bool	 managed = false;
+
+idStr Join( const idStr &parent, const char *leaf ) {
+	idStr path = parent;
+	path.AppendPath( leaf );
+	return path;
+}
+
+bool Automatic( ) {
+	if ( Com_GetNumStartupCommandLines( ) != 0 ) {
+		return false;
+	}
+	idStr executable = Sys_EXEPath( );
+	idStr name;
+	executable.ExtractFileBase( name );
+	if ( name.Icmp( "jkx" ) ) {
+		return false;
+	}
+	const idStr	 catalog = Join( executable.StripFilename( ), "jkx/catalog.cfg" );
+	SDL_PathInfo info;
+	return SDL_GetPathInfo( catalog.c_str( ), &info ) && info.type == SDL_PATHTYPE_FILE;
+}
+
+bool Archive( const idStr &path, const char *entry = nullptr ) {
+	unzFile file = unzOpen( path.c_str( ) );
+	if ( !file ) {
+		return false;
+	}
+	const bool valid = unzGoToFirstFile( file ) == UNZ_OK && ( !entry || unzLocateFile( file, entry, 2 ) == UNZ_OK );
+	unzClose( file );
+	return valid;
+}
+
+bool FindBase( idStr &folder, bool academy ) {
+	if ( !openq4::folder_policy::IsSafeAbsoluteOSPath( folder.c_str( ) ) ) {
+		return false;
+	}
+	folder.BackSlashesToSlashes( );
+	const char *map		   = academy ? "maps/yavin1.bsp" : "maps/kejim_post.bsp";
+	const char *patch	   = academy ? "assets3.pk3" : "assets5.pk3";
+	const char *suffixes[] = { "", "base", "GameData/base", "gamedata/base" };
+	for ( const char *suffix : suffixes ) {
+		const idStr base = Join( folder, suffix );
+		if ( Archive( Join( base, "assets0.pk3" ), map ) && Archive( Join( base, "assets1.pk3" ) ) &&
+			 Archive( Join( base, "assets2.pk3" ) ) && Archive( Join( base, patch ) ) ) {
+			folder = base;
+			return true;
+		}
+	}
+	return false;
+}
+
+void ProbeSteam( const char *parent, const char *subdirectory = "" ) {
+	if ( !openq4::folder_policy::IsSafeAbsoluteOSPath( parent ) ) {
+		return;
+	}
+	idStr library = parent;
+	library.BackSlashesToSlashes( );
+	library.AppendPath( subdirectory );
+	library.AppendPath( "steamapps/common" );
+	if ( !SDL_GetPathInfo( library.c_str( ), nullptr ) ) {
+		return;
+	}
+	if ( settings.quake4.IsEmpty( ) && Archive( Join( library, "Quake 4/q4base/pak001.pk4" ) ) ) {
+		settings.quake4 = Join( library, "Quake 4" );
+	}
+	if ( settings.outcast.IsEmpty( ) ) {
+		idStr folder = Join( library, "Jedi Outcast" );
+		if ( FindBase( folder, false ) ) {
+			settings.outcast = folder;
+		}
+	}
+	if ( settings.academy.IsEmpty( ) ) {
+		idStr folder = Join( library, "Jedi Academy" );
+		if ( FindBase( folder, true ) ) {
+			settings.academy = folder;
+		}
+	}
+}
+
+void DiscoverSteam( ) {
+	ProbeSteam( SDL_getenv( "OPENQ4_STEAM_LIBRARY" ) );
+	ProbeSteam( SDL_getenv( "OPENQ4_STEAM_ROOT" ) );
+	ProbeSteam( SDL_getenv( "STEAM_COMPAT_CLIENT_INSTALL_PATH" ) );
+#if defined( _WIN32 )
+	ProbeSteam( SDL_getenv( "ProgramFiles(x86)" ), "Steam" );
+	ProbeSteam( SDL_getenv( "ProgramFiles" ), "Steam" );
+	ProbeSteam( SDL_getenv( "LOCALAPPDATA" ), "Steam" );
+#elif defined( __APPLE__ )
+	ProbeSteam( SDL_GetUserFolder( SDL_FOLDER_HOME ), "Library/Application Support/Steam" );
+#else
+	const char *home = SDL_GetUserFolder( SDL_FOLDER_HOME );
+	ProbeSteam( SDL_getenv( "XDG_DATA_HOME" ), "Steam" );
+	ProbeSteam( home, ".local/share/Steam" );
+	ProbeSteam( home, ".steam/steam" );
+	ProbeSteam( home, ".steam/root" );
+	ProbeSteam( home, ".var/app/com.valvesoftware.Steam/.local/share/Steam" );
+#endif
+}
+
+const char *Validate( Settings &candidate, bool sources = true ) {
+	if ( !openq4::folder_policy::IsSafeAbsoluteOSPath( candidate.quake4.c_str( ) ) ) {
+		return SetupError( BAD_QUAKE );
+	}
+	idStr base = candidate.quake4;
+	base.BackSlashesToSlashes( );
+	base.StripTrailing( '/' );
+	idStr leaf;
+	base.ExtractFileName( leaf );
+	if ( !leaf.Icmp( "q4base" ) ) {
+		base.StripFilename( );
+	}
+	if ( !Archive( Join( base, "q4base/pak001.pk4" ) ) ) {
+		return SetupError( BAD_QUAKE );
+	}
+	candidate.quake4 = base;
+	if ( candidate.outcast.IsEmpty( ) && candidate.academy.IsEmpty( ) ) {
+		return SetupError( NO_JEDI );
+	}
+	if ( sources && !candidate.outcast.IsEmpty( ) && !FindBase( candidate.outcast, false ) ) {
+		return SetupError( BAD_OUTCAST );
+	}
+	if ( sources && !candidate.academy.IsEmpty( ) && !FindBase( candidate.academy, true ) ) {
+		return SetupError( BAD_ACADEMY );
+	}
+	return nullptr;
+}
+
+// This file is data only. Never feed player paths to the command buffer.
+bool Parse( const char *data, int length, Settings &result ) {
+	idLexer lexer( data, length, "setup.cfg",
+				   LEXFL_NOSTRINGESCAPECHARS | LEXFL_NOSTRINGCONCAT | LEXFL_NOERRORS | LEXFL_NOWARNINGS );
+	idToken token;
+	if ( !lexer.ExpectTokenString( "setup1" ) ) {
+		return false;
+	}
+	idStr *fields[] = { &result.quake4, &result.outcast,  &result.academy,
+						&result.model,	&result.schedule, &result.preset };
+	for ( idStr *field : fields ) {
+		if ( !lexer.ReadToken( &token ) || token.type != TT_STRING ) {
+			return false;
+		}
+		*field = token;
+	}
+	return !lexer.ReadToken( &token ) && !lexer.HadError( ) && ValidChoices( result );
+}
+
+bool Load( const idStr &path ) {
+	size_t	   length = 0;
+	char	  *data	  = static_cast<char *>( SDL_LoadFile( path.c_str( ), &length ) );
+	Settings   candidate;
+	const bool parsed = data && length < 65536 && Parse( data, static_cast<int>( length ), candidate );
+	SDL_free( data );
+	if ( parsed ) {
+		settings = candidate;
+	}
+	return parsed;
+}
+
+bool Save( const idStr &path, const Settings &candidate ) {
+	idStr		 data	  = "setup1\n";
+	const idStr *fields[] = { &candidate.quake4, &candidate.outcast,  &candidate.academy,
+							  &candidate.model,	 &candidate.schedule, &candidate.preset };
+	for ( const idStr *field : fields ) {
+		if ( field->Find( '"' ) >= 0 || field->Find( '\n' ) >= 0 || field->Find( '\r' ) >= 0 ) {
+			return false;
+		}
+		data += "\"";
+		data += *field;
+		data += "\"\n";
+	}
+	const idStr temp = path + ".tmp";
+	if ( !SDL_SaveFile( temp.c_str( ), data.c_str( ), data.Length( ) ) ||
+		 !SDL_RenamePath( temp.c_str( ), path.c_str( ) ) ) {
+		SDL_RemovePath( temp.c_str( ) );
+		return false;
+	}
+	return true;
+}
+} // namespace
+
+const Settings *Active( ) {
+	return managed ? &settings : nullptr;
+}
+
+const char *Root( ) {
+	return root.c_str( );
+}
+
+bool Repair( const char *title ) {
+	if ( !managed || !title || ( idStr::Icmp( title, "jk2" ) && idStr::Icmp( title, "jk3" ) ) ) {
+		return false;
+	}
+	const bool academy	 = !idStr::Icmp( title, "jk3" );
+	Settings   candidate = settings;
+	idStr	  &folder	 = academy ? candidate.academy : candidate.outcast;
+	while ( LocateSource( folder, academy ) ) {
+		if ( !FindBase( folder, academy ) ) {
+			continue;
+		}
+		if ( !Save( Join( root, "setup.cfg" ), candidate ) ) {
+			SDL_ShowSimpleMessageBox( SDL_MESSAGEBOX_ERROR, "JKX", SetupError( SAVE_FAILED ), nullptr );
+			return false;
+		}
+		settings = candidate;
+		return true;
+	}
+	return false;
+}
+
+void Startup( ) {
+	const bool requested  = cvarSystem->GetCVarBool( "jkx_setup" );
+	const bool unattended = cvarSystem->GetCVarBool( "r_hiddenWindow" ) && cvarSystem->GetCVarBool( "jkx_configured" );
+	if ( !requested && !unattended && !Automatic( ) ) {
+		return;
+	}
+	if ( unattended ) {
+		root = cvarSystem->GetCVarString( "fs_savepath" );
+		if ( !openq4::folder_policy::IsSafeAbsoluteOSPath( root ) ) {
+			Sys_Quit( );
+			return;
+		}
+		root.AppendPath( "setup/" );
+		root.StripTrailing( '/' );
+		root += "/";
+	} else {
+		char *directory = SDL_GetPrefPath( "", "JKX" );
+		if ( !directory ) {
+			SDL_ShowSimpleMessageBox( SDL_MESSAGEBOX_ERROR, "JKX", SDL_GetError( ), nullptr );
+			Sys_Quit( );
+			return;
+		}
+		root = directory;
+		SDL_free( directory );
+	}
+	root.BackSlashesToSlashes( );
+	const idStr path  = Join( root, "setup.cfg" );
+	settings.model	  = "auto";
+	settings.schedule = "background";
+	settings.preset	  = "gameplay";
+	const bool loaded = Load( path );
+	if ( !unattended && !loaded && !SDL_GetPathInfo( path.c_str( ), nullptr ) ) {
+		DiscoverSteam( );
+	}
+	const char *error = loaded ? Validate( settings, false ) : nullptr;
+	if ( unattended && ( !loaded || error ) ) {
+		common->Warning( "JKX missing or invalid setup profile %s", path.c_str( ) );
+		Sys_Quit( );
+		return;
+	}
+	if ( requested || !loaded || error ) {
+		do {
+			if ( !ShowSetup( settings, error ) ) {
+				Sys_Quit( );
+				return;
+			}
+			error = Validate( settings );
+			if ( !error && !Save( path, settings ) ) {
+				error = SetupError( SAVE_FAILED );
+			}
+		} while ( error );
+	}
+	if ( unattended ) {
+		managed = true;
+		return;
+	}
+	cvarSystem->SetCVarBool( "jkx_configured", true );
+	const idStr profile = Join( root, "player" );
+	const idStr content = Join( root, "content" );
+	cvarSystem->SetCVarString( "fs_basepath", settings.quake4.c_str( ) );
+	cvarSystem->SetCVarString( "fs_homepath", profile.c_str( ) );
+	cvarSystem->SetCVarString( "fs_savepath", profile.c_str( ) );
+	cvarSystem->SetCVarString( "fs_devpath", profile.c_str( ) );
+	cvarSystem->SetCVarString( "fs_cachepath", content.c_str( ) );
+	cvarSystem->SetCVarString( "fs_game", "jkx" );
+	managed = true;
+}
+
+} // namespace jkxSetup
+#endif
