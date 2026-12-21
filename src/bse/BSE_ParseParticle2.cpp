@@ -1448,6 +1448,18 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				mTrailInfo->mTrailType = 3;
 				mTrailInfo->mTrailTypeName = token;
 			}
+		} else if ( mType == PTYPE_SPRITE && ( !token.Icmp( "ravenAlphaCurve" ) || !token.Icmp( "ravenSizeCurve" ) ) ) {
+			openq4::bse::SpriteCurve &curve = !token.Icmp( "ravenAlphaCurve" ) ? mAlphaCurve : mSizeCurve;
+			if ( !src->ReadToken( &token ) || token.type != TT_NUMBER || !( token.subtype & TT_INTEGER ) ||
+				 token.Length( ) > 2 ) {
+				return false;
+			}
+			curve.flags	  = token.GetIntValue( );
+			curve.minimum = src->ParseFloat( );
+			curve.maximum = src->ParseFloat( );
+			if ( !curve.Valid( ) ) {
+				return false;
+			}
 		} else if ( mType == PTYPE_SPRITE && !token.Icmp( "ravenRotationDelta" ) ) {
 			mRotationDelta.x = src->ParseFloat( );
 			mRotationDelta.y = src->ParseFloat( );
@@ -1930,6 +1942,8 @@ void rvParticleTemplate::Init(void)
 	}
 	v1->mFlags = 0;
 	v1->mType = 0;
+	v1->mAlphaCurve = openq4::bse::SpriteCurve( );
+	v1->mSizeCurve	= openq4::bse::SpriteCurve( );
 	v1->mRotationDelta.Zero( );
 	v1->mRotationNearSquared = 0.0f;
 	v1->mRotationDecay		 = false;
@@ -2266,11 +2280,11 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 		 mModel != a.mModel || mEntityDefName != a.mEntityDefName || mGravity != a.mGravity ||
 		 mDuration != a.mDuration || mCentre != a.mCentre || mTiling != a.mTiling || mBounce != a.mBounce ||
 		 mPhysicsDistance != a.mPhysicsDistance || mWindDeviationAngle != a.mWindDeviationAngle ||
-		 mRotationDelta != a.mRotationDelta || mRotationNearSquared != a.mRotationNearSquared ||
-		 mRotationDecay != a.mRotationDecay || mVertexCount != a.mVertexCount || mIndexCount != a.mIndexCount ||
-		 mTrailRepeat != a.mTrailRepeat || mNumSizeParms != a.mNumSizeParms || mNumRotateParms != a.mNumRotateParms ||
-		 mNumFrames != a.mNumFrames || mNumImpactEffects != a.mNumImpactEffects ||
-		 mNumTimeoutEffects != a.mNumTimeoutEffects ) {
+		 mAlphaCurve != a.mAlphaCurve || mSizeCurve != a.mSizeCurve || mRotationDelta != a.mRotationDelta ||
+		 mRotationNearSquared != a.mRotationNearSquared || mRotationDecay != a.mRotationDecay ||
+		 mVertexCount != a.mVertexCount || mIndexCount != a.mIndexCount || mTrailRepeat != a.mTrailRepeat ||
+		 mNumSizeParms != a.mNumSizeParms || mNumRotateParms != a.mNumRotateParms || mNumFrames != a.mNumFrames ||
+		 mNumImpactEffects != a.mNumImpactEffects || mNumTimeoutEffects != a.mNumTimeoutEffects ) {
 		return false;
 	}
 

@@ -61,7 +61,8 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 												{ "env/red_shot_spray", SHOT_SPRAY, true, false, true },
 												{ "env/electricity", ELECTRICITY, true, true },
 												{ "smoke", SMOKE, true, false, true },
-												{ "volumetric/droid_smoke", SMOKE, false, true, true } };
+												{ "volumetric/droid_smoke", SMOKE, false, true, true },
+												{ "black_smoke", SMOKE, true, false, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {

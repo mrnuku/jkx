@@ -342,6 +342,9 @@ protected:
 				rvEnvParms2Particle		mSizeEnv;
 				rvEnvParms1Particle		mRotationEnv;
 				openq4::bse::SpriteRotation mSpriteRotation;
+				float						mAlphaParameter = 0.0f;
+				float						mSizeParameter	= 0.0f;
+				unsigned int				mCurveSeed		= 0;
 };
 
 class rvLineParticle : public rvParticle
@@ -889,6 +892,8 @@ private:
 			idVec2					mRotationDelta		 = idVec2( 0.0f, 0.0f );
 			float					mRotationNearSquared = 0.0f;
 			bool					mRotationDecay		 = false;
+			openq4::bse::SpriteCurve mAlphaCurve;
+			openq4::bse::SpriteCurve mSizeCurve;
 
 			int						mVertexCount;
 			int						mIndexCount;
