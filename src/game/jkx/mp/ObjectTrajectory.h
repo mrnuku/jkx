@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../movement/Impact.h"
+
 namespace jkx {
 // BG_EvaluateTrajectory uses DEFAULT_GRAVITY for TR_GRAVITY in both
 // arenas. Local gravity only controls the G_RunObject response.
@@ -13,6 +15,19 @@ constexpr int MineThinkDelayMP( bool first ) {
 
 constexpr bool MineThinkDueMP( int now, int deadline ) {
 	return deadline > 0 && now >= deadline;
+}
+
+// DoImpact uses the object's unassigned mass (one). Raven Academy
+// initializes easyBreakBrush true even for solid targets. Both releases
+// give client zero the higher threshold, unlike later OpenJK Academy.
+constexpr float MineImpactMP( gameVariant_t variant, float speed, float dot, bool water, int target, int material ) {
+	if ( variant != gameVariant_t::JK2MP && variant != gameVariant_t::JK3MP ) {
+		return 0.0f;
+	}
+	const bool	easyBreakBrush = variant == gameVariant_t::JK3MP || material >= 1;
+	const float magnitude	   = speed / 10.0f;
+	const float force		   = ImpactForce( variant, easyBreakBrush ? magnitude * 2.0f : magnitude, dot, water );
+	return force >= ( target == 0 ? 10.0f : 1.0f ) ? force : 0.0f;
 }
 
 constexpr float ObjectTravelMP( float lift, float elapsed ) {

@@ -2043,3 +2043,7 @@ Raven d71d53e Add_Ammo leaves overcharged pools intact on second weapon pickup a
 ### W8 Detpack rebound
 
 Both multiplayer versions of Raven's `VectorNPos` take the absolute value of each incoming velocity component. `charge_stick` draws a factor from 0.1 to 1.0 separately for each axis and uses the Y normal again for Z. OpenJK retains that quirk. JKX now supplies this velocity once, disabling the second reflection in native particle movement. See [contact selection and qualification](jkx-world-source-inventory.md#w8-multiplayer-explosive-contacts). Campaign charges keep their prior response.
+
+### W8 Multiplayer trip mines
+
+See [arena flight](jkx-world-source-inventory.md#w8-arena-mine-flight) and [contact](jkx-world-source-inventory.md#w8-arena-mine-contact) for the shared object clock, damage order and mounted beam. The alternate deployment uses a timed fuse in JK2MP and an armed proximity sensor in JK3MP. The previous network run predates this correction. Repeat placement, shooting and observer checks at W9.

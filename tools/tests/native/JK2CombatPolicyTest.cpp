@@ -1532,6 +1532,11 @@ static_assert( jkx::DetPackRebound( -20.0f, 1.0f, 5 ) == -10.0f );
 static_assert( jkx::DetPackRebound( 10.0f, -1.0f, 10 ) == 0.0f );
 
 
+static_assert( jkx::TimedTrapMP( false, true ) && !jkx::TimedTrapMP( true, true ) );
+static_assert( !jkx::TimedTrapMP( false, false ) && !jkx::TimedTrapMP( true, false ) );
+static_assert( jkx::TrapActivationMP( false ) == 1000 && jkx::TrapActivationMP( true ) == 2000 );
+static_assert( jkx::TripwireTriggeredMP( false, true ) && jkx::TripwireTriggeredMP( true, false ) );
+static_assert( !jkx::TripwireTriggeredMP( false, false ) );
 static_assert( jkx::TrapActivationJK3( false ) == 1000 && jkx::TrapActivationJK3( true ) == 2000 );
 static_assert( !jkx::ProximityExpiredJK3( 31000, 3000 ) && jkx::ProximityExpiredJK3( 31001, 3000 ) );
 static_assert( !jkx::TriggersProximityJK3( 128 * 128, false, false ) );
@@ -1869,6 +1874,13 @@ static_assert( jkx::MindTrickTargetJK3MP( 3, false, true, 0, 180 ) );
 
 #include "src/game/jkx/mp/ObjectTrajectory.h"
 
+static_assert( jkx::MineImpactMP( jkx::gameVariant_t::JK2MP, 512, 1, false, 1, 0 ) == 0 );
+static_assert( jkx::MineImpactMP( jkx::gameVariant_t::JK2MP, 500, 1, false, 1, 1 ) == 2 );
+static_assert( jkx::MineImpactMP( jkx::gameVariant_t::JK3MP, 500, 1, false, 1, 0 ) == 2 );
+static_assert( jkx::MineImpactMP( jkx::gameVariant_t::JK3MP, 500, 1, false, 0, 0 ) == 0 );
+static_assert( jkx::MineImpactMP( jkx::gameVariant_t::JK3MP, 2500, 1, false, 0, 0 ) == 10 );
+static_assert( jkx::MineImpactMP( jkx::gameVariant_t::JK3MP, 500, 1, true, 1, 0 ) == 0 );
+static_assert( jkx::MineImpactMP( jkx::gameVariant_t::JK3MP, 500, 0.19f, false, 1, 0 ) == 0 );
 static_assert( !jkx::MineThinkDueMP( 49, jkx::MineThinkDelayMP( true ) ) );
 static_assert( jkx::MineThinkDueMP( 50, jkx::MineThinkDelayMP( true ) ) );
 static_assert( !jkx::MineThinkDueMP( 149, 50 + jkx::MineThinkDelayMP( false ) ) );

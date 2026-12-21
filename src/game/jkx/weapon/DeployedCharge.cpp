@@ -4,6 +4,7 @@
 #include "../../spawner.h"
 #include "DeployedCharge.h"
 #include "ProjectileLaunch.h"
+#include "SaberBlade.h"
 #include "../../mp/match/MatchDeadline.h"
 #include "../entity/ObjectTrajectory.h"
 #include "../entity/Push.h"
@@ -107,6 +108,9 @@ void jkxDeployedCharge::Launch( const idVec3 &start, const idVec3 &dir, const id
 		nextTrapThink  = mpMatchAddMillisecondsClamped( gameLocal.time, jkx::MineThinkDelayMP( true ) );
 	}
 	idProjectile::Launch( start, dir, arena ? vec3_origin : pushVelocity, timeSinceFire, damagePower );
+	if ( nextTrapThink ) {
+		fl.takedamage = false;
+	}
 	if ( arena ) {
 		physicsObj.SetGravity( idVec3( 0, 0, -jkx::objectGravityMP ) );
 	}
@@ -140,8 +144,8 @@ void jkxDeployedCharge::ThinkMatchPaused( int deltaMsec ) {
 	idProjectile::ThinkMatchPaused( deltaMsec );
 	if ( nextTrapThink && state == LAUNCHED ) {
 		mpMatchShiftTimeOrigin( trajectoryTime, deltaMsec );
-		mpMatchShiftOptionalDeadline( nextTrapThink, deltaMsec );
 	}
+	mpMatchShiftOptionalDeadline( nextTrapThink, deltaMsec );
 	mpMatchShiftOptionalDeadline( armedAt, deltaMsec );
 }
 
@@ -153,6 +157,45 @@ void jkxDeployedCharge::RunProjectilePhysics( ) {
 	if ( !gameLocal.isClient && !IsHidden( ) && jkx::MineThinkDueMP( gameLocal.time, nextTrapThink ) ) {
 		RunObjectMP( );
 	}
+}
+
+static void MineContactMP( jkxDeployedCharge &mine, idEntity &other, const idVec3 &delta, float gravity ) {
+	// G_GetMass adjusts trDelta once, irrespective of elapsed flight time.
+	idVec3 direction = delta;
+	direction.z -= 0.25f * gravity;
+	const float speed  = direction.Normalize( );
+	idVec3		toward = other.IsType( idActor::Type ) ? jkx::OutcastActorOrigin( static_cast<idActor &>( other ) )
+													   : other.GetPhysics( )->GetOrigin( );
+	if ( toward == vec3_origin ) {
+		toward = direction;
+	} else {
+		toward -= mine.GetPhysics( )->GetOrigin( );
+		toward.Normalize( );
+	}
+	const idVec3 top  = other.GetPhysics( )->GetAbsBounds( )[ 1 ];
+	const bool	water = ( gameLocal.Contents( &mine, top, NULL, mat3_identity, MASK_WATER, &other ) & MASK_WATER ) != 0;
+	const float force = jkx::MineImpactMP( gameLocal.GameVariant( ), speed, direction * toward, water,
+										   other.entityNumber, other.spawnArgs.GetInt( "q3_material" ) );
+	if ( force == 0.0f ) {
+		return;
+	}
+	if ( other.fl.takedamage ) {
+		// Same unarmored MOD_CRUSH attribution as a thrown hilt.
+		other.Damage( &mine, &mine, direction, "damage_hilt_crush_mp", int( force ), INVALID_JOINT );
+		return;
+	}
+	idPhysics *body = other.GetPhysics( );
+	if ( !other.IsType( idActor::Type ) && ( !body->IsPushable( ) || body->IsAtRest( ) ) ) {
+		return;
+	}
+	const float mass	  = other.spawnArgs.GetFloat( "physicsBounce" );
+	const float impulse	  = g_knockback.GetFloat( ) * force / ( mass > 0.0f ? mass : 200.0f );
+	idVec3		knockback = toward * impulse;
+	if ( gravity > 0.0f ) {
+		knockback *= 0.8f;
+		knockback.z = toward.z * impulse * 1.5f;
+	}
+	body->SetLinearVelocity( body->GetLinearVelocity( ) + knockback );
 }
 
 void jkxDeployedCharge::RunObjectMP( ) {
@@ -191,10 +234,20 @@ void jkxDeployedCharge::RunObjectMP( ) {
 		return;
 	}
 
+	const idVec3 velocity = physicsObj.GetLinearVelocity( );
+	const int	 number	  = trace.c.entityNum;
+	idEntity	*other	  = number >= 0 && number < ENTITYNUM_MAX_NORMAL ? gameLocal.entities[ number ] : NULL;
+	if ( other && other != GetOwner( ) && ( trace.fraction > 0.0f || other->fl.takedamage ) ) {
+		idEntityPtr<idEntity> self( this );
+		MineContactMP( *this, *other, velocity, gravity );
+		if ( !self.GetEntity( ) || state != LAUNCHED || IsHidden( ) ) {
+			return;
+		}
+	}
 	// touchLaserTrap replaces the trajectory on both terminal paths.
 	// The shared charge contact owns attachment and delayed explosions.
 	bool hitTeleporter = false;
-	Collide( trace, physicsObj.GetLinearVelocity( ), hitTeleporter );
+	Collide( trace, velocity, hitTeleporter );
 }
 
 bool jkxDeployedCharge::HasDetPacks( const idEntity *source, const char *weaponName ) {
@@ -311,11 +364,18 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 		GetPhysics( )->SetAxis( mount );
 		applyRotation	= false;
 		trace_t contact = collision;
-		contact.endpos	= tripMine ? collision.c.point + normal * CM_CLIP_EPSILON : collision.endpos + normal * 2.0f;
+		if ( !tripMine ) {
+			contact.endpos = collision.endpos + normal * 2.0f;
+		} else if ( !gameLocal.isMultiplayer ) {
+			contact.endpos = collision.c.point + normal * CM_CLIP_EPSILON;
+		}
 		Stick( contact, hit, velocity.ToNormal( ) );
 		const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-		armedAt = gameLocal.time +
-				  ( academy && tripMine ? jkx::TrapActivationJK3( spawnArgs.GetBool( "proximity" ) ) : 1000 );
+		const bool arenaMine = gameLocal.isMultiplayer && tripMine;
+		const bool alternate = spawnArgs.GetBool( "proximity" );
+		const int  delay	 = arenaMine ? jkx::TrapActivationMP( alternate ) : 1000;
+		armedAt				 = mpMatchAddMillisecondsClamped( gameLocal.time, delay );
+		nextTrapThink		 = arenaMine ? armedAt : 0;
 		if ( gameLocal.isMultiplayer ) {
 			TraceMount( );
 		}
@@ -324,8 +384,8 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 			GetPhysics( )->GetClipModel( )->SetOwner( this );
 		}
 		GetPhysics( )->LinkClip( );
-		health		  = tripMine && !academy ? 15 : 5;
-		fl.takedamage = true;
+		health		  = tripMine && !arenaMine ? 15 : 5;
+		fl.takedamage = !arenaMine || !jkx::TimedTrapMP( academy, alternate );
 		BecomeActive( TH_THINK );
 		hitTeleporter = false;
 		if ( cvarSystem->GetCVarBool( "developer" ) ) {
@@ -401,6 +461,17 @@ bool jkxDeployedCharge::CheckProximity( const idVec3 &start ) {
 
 bool jkxDeployedCharge::TraceLaserTrap( const idVec3 &start ) {
 	trace_t		   trace;
+	if ( gameLocal.isMultiplayer ) {
+		const idVec3 origin = GetPhysics( )->GetOrigin( );
+		gameLocal.TracePoint( this, trace, origin, origin + GetPhysics( )->GetAxis( )[ 0 ] * 1024.0f,
+							  MASK_SHOT_BOUNDINGBOX, this );
+		beamEnd		  = trace.endpos;
+		beamValid	  = true;
+		idEntity *hit = trace.fraction < 1.0f && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_MAX_NORMAL
+							? gameLocal.entities[ trace.c.entityNum ]
+							: NULL;
+		return jkx::TripwireTriggeredMP( hit && hit->IsType( idActor::Type ), trace.fraction == 0.0f );
+	}
 	const idBounds beamBounds( idVec3( -4.0f, -4.0f, -4.0f ), idVec3( 4.0f, 4.0f, 4.0f ) );
 	gameLocal.TraceBounds( this, trace, start, start + GetPhysics( )->GetAxis( )[ 0 ] * 2048.0f, beamBounds,
 						   MASK_SHOT_BOUNDINGBOX, this );
@@ -431,6 +502,17 @@ void jkxDeployedCharge::Think( ) {
 		return;
 	}
 	if ( proximity ) {
+		if ( gameLocal.isMultiplayer ) {
+			if ( jkx::TimedTrapMP( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP, proximity ) ) {
+				Explode( NULL, true );
+			} else if ( CheckProximity( start ) ) {
+				// proxMineThink changes think at level.time, serviced next frame.
+				armedAt = -1;
+				CancelEvents( &EV_Explode );
+				PostEventMS( &EV_Explode, gameLocal.msec );
+			}
+			return;
+		}
 		const int detonateAt = spawnArgs.GetInt( "proximity_detonate_at" );
 		if ( detonateAt != 0 ) {
 			if ( gameLocal.time >= detonateAt ) {
@@ -440,6 +522,13 @@ void jkxDeployedCharge::Think( ) {
 		}
 		tripped = CheckProximity( start );
 	} else {
+		if ( gameLocal.isMultiplayer ) {
+			if ( !jkx::MineThinkDueMP( gameLocal.time, nextTrapThink ) ) {
+				beamValid = true;
+				return;
+			}
+			nextTrapThink = mpMatchAddMillisecondsClamped( gameLocal.time, jkx::MineThinkDelayMP( false ) );
+		}
 		tripped = TraceLaserTrap( start );
 	}
 	if ( tripped ) {
@@ -448,9 +537,11 @@ void jkxDeployedCharge::Think( ) {
 							  int( spawnArgs.GetBool( "proximity" ) ) );
 		}
 		if ( proximity ) {
-			spawnArgs.SetInt( "proximity_detonate_at",
-							  gameLocal.time +
-								  ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? gameLocal.msec : 200 ) );
+			spawnArgs.SetInt( "proximity_detonate_at", gameLocal.time + 200 );
+		} else if ( gameLocal.isMultiplayer ) {
+			armedAt = -1;
+			CancelEvents( &EV_Explode );
+			PostEventMS( &EV_Explode, 50 );
 		} else {
 			Explode( NULL, true );
 		}

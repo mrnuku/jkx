@@ -1,8 +1,10 @@
 #pragma once
 
+#include "../mp/Deployment.h"
+
 namespace jkx {
 constexpr int TrapActivationJK3( bool proximity ) {
-	return proximity ? 2000 : 1000;
+	return TrapActivationMP( proximity );
 }
 
 constexpr bool ProximityExpiredJK3( int now, int armedAt ) {
