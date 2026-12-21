@@ -6598,3 +6598,7 @@ Both arenas fade by viewer and reset on slot changes. Conceal held weapons after
 ### F8 cast effects
 
 The common actor path uses native Q4 sprites and retains both sides of each 120 ms puff independently. Push and Grip read the arena hand deadlines. Academy body samples use eight available joints and exclude concealed actors. Respawn, spectator and stale-client transitions discard old instances. Academy's optional refractive half-shield needs a distortion material and a first-200-ms hand-follow comparison. Outcast MP's separate left-arm shell needs a surface binding and third-person model check. Neither is verified by the puff tests. See [F8](jkx-force-source-inventory.md#f8-presentation).
+
+### F9 remote concealment
+
+The two MP titles use a monotonic presentation clock for Mind Trick fading across rewinds. The observed actor clock determines expiry. See [F9](jkx-force-source-inventory.md#f9-remote-visibility).

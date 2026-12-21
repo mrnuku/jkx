@@ -1128,3 +1128,9 @@ Remaining integrations and checks
 - Campaign script request producers must distinguish forced and fake throws and provide pull-attack timing. Check normal, fake and forced knockdown with the same target. Academy vehicle ownership must expose the current pilot for Grip and mounted targeting. Check occupied and empty mounts.
 - MP match rules own private duel pairs and Academy Jedi versus Mercenary team assignment. Validate third-party rejection and role changes on respawn. Academy loadout and vehicle owners must supply restricted classes, custom saber exclusions and mounted ejection.
 - Siege item ownership must expose carrier forcelimit and independent MP actors must receive Trick diversions. Check pickup, drop and a nearby autonomous listener. The optional refractive half-shield needs a renderer distortion material and a comparison with the existing puff path.
+
+### F9 remote visibility
+
+In the two-client Outcast rank-three run the server accepted the trick at 31152 ms for viewer mask 1. Viewer zero never hid the caster. F7 introduced a timed fade in 5f34ee75a. Remote prediction visits include rewinds shorter than the fade interval. Resetting the alpha on every rewind makes a continuous half-second fade impossible.
+
+Use the observed actor clock for the active deadline and realClientTime for the fade on clients. Keep the simulation clock on a listen server. A new viewer or actor life still invalidates the fade. No change to authority, eligibility or the replicated target mask. Regression checks use jkx_mp_prediction.py with --trick 3 and either --outcast-seeing or --seeing 3. Require the hidden event before issuing Seeing, then require reveal.

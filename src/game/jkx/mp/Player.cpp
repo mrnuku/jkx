@@ -6662,10 +6662,13 @@ void jkxMultiplayerPlayer::UpdateMindTrickVisibility( renderEntity_t *weaponRend
 		return;
 	}
 	const bool tricked = viewer && viewer != this && health > 0 && !spectating &&
-						 jkx::TrickActiveMP( predicted.trickUntil, gameLocal.time ) &&
+						 jkx::TrickActiveMP( predicted.trickUntil, GestureTime( ) ) &&
 						 ( predicted.trickTargets & jkx::MindTrickBit( viewer->entityNumber ) ) != 0;
 	const bool fading  = trickFade.alpha < 255;
-	const bool hidden  = trickFade.Update( gameLocal.time, tricked );
+	// Prediction can visit this remote player several times per displayed
+	// frame. A command rewind must not look like a new occupant of the slot.
+	const int  fadeTime = gameLocal.isClient ? gameLocal.realClientTime : gameLocal.time;
+	const bool hidden	= trickFade.Update( fadeTime, tricked );
 	if ( hidden != wasHidden ) {
 		wasHidden = hidden;
 		if ( d_predictionLog.GetBool( ) ) {
