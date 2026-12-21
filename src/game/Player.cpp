@@ -9578,7 +9578,7 @@ bool idPlayer::CampaignUse( ) {
 					return true;
 				}
 			}
-			if ( target->IsType( idItem::Type ) && jkx::IsCampaignMedpac( target->spawnArgs ) ) {
+			if ( target->IsType( idItem::Type ) && jkx::IsLooseCampaignItem( target->spawnArgs ) ) {
 				idItem	 &item	= *static_cast<idItem *>( target );
 				const int flags = item.spawnArgs.GetInt( "source_spawnflags" );
 				if ( item.IsHidden( ) || item.pickedUp || item.spawnArgs.GetBool( "no_touch" ) ||

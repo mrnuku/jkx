@@ -54,7 +54,7 @@ constexpr int FreeSecurityKeySlot( const char *const ( &messages )[ MAX_SECURITY
 	return -1;
 }
 
-bool IsCampaignMedpac( const idDict &item );
+bool IsLooseCampaignItem( const idDict &item );
 bool CanGiveItemSP( idActor &actor, const idItem &item, int flags );
 bool GoodieKey( const idDict &item );
 const char *SecurityKeyName( const idDict &item );

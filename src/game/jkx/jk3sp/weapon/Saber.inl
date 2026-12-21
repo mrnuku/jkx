@@ -22,7 +22,7 @@ static int SaberStylesKnown( const idDict &args ) {
 	return args.GetInt( "sab_stylesKnown" ) | args.GetInt( "saberStylesKnown" );
 }
 
-static bool SetSaber( idPlayer &actor, const char *first, const char *second ) {
+static bool SetSaber( idPlayer &actor, const char *first, const char *second, bool retainPrimary = false ) {
 	const idDict *primary	= SaberDefinition( first );
 	const idDict *secondary = *second ? SaberDefinition( second ) : NULL;
 	if ( !ValidHilt( primary ) ||
@@ -41,12 +41,13 @@ static bool SetSaber( idPlayer &actor, const char *first, const char *second ) {
 	if ( !idStr::Icmp( primary->GetString( "saberStyle" ), "staff" ) ) {
 		args.SetInt( "sab_stylesKnown", SaberStylesKnown( args ) | ( 1 << 7 ) );
 	}
-	BindSabersJK3( actor, primary, secondary, first, second, g_saber_color.GetString( ), g_saber2_color.GetString( ) );
+	BindSabersJK3( actor, primary, secondary, first, second, g_saber_color.GetString( ), g_saber2_color.GetString( ),
+				   retainPrimary );
 	return true;
 }
 
-static void InitSabers( idPlayer &actor ) {
-	if ( !AcademySaber( &actor ) || actor.spawnArgs.FindKey( "sab_primary" ) ) {
+static void InitSabers( idPlayer &actor, bool fromPickup = false ) {
+	if ( !AcademySaber( &actor ) || ( !fromPickup && actor.spawnArgs.FindKey( "sab_primary" ) ) ) {
 		return;
 	}
 	// G_SetSabersFromCVars accepts both sentinel names for an empty off hand.
@@ -54,7 +55,7 @@ static void InitSabers( idPlayer &actor ) {
 	if ( !idStr::Icmp( second, "none" ) || !idStr::Icmp( second, "NULL" ) ) {
 		second = "";
 	}
-	if ( !SetSaber( actor, g_saber.GetString( ), second ) ) {
+	if ( !SetSaber( actor, g_saber.GetString( ), second ) && !actor.spawnArgs.FindKey( "sab_primary" ) ) {
 		actor.spawnArgs.Set( "sab_primary", "" );
 	}
 }

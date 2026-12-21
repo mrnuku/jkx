@@ -786,7 +786,8 @@ static void TestEntities( ) {
 		"{ classname target_print message @SIEGE_KORR_PRINT_25 }\n"
 		"{ classname target_print message @@SIEGE_KORR_PRINT_25 }\n"
 		"{ classname target_remove_powerups targetname strip }\n"
-		"{ classname item_shield_sm_instant targetname kit team TEAM_ENEMY spawnflags 4 count -7 }\n"
+		"{ classname item_shield_sm_instant targetname kit team TEAM_ENEMY spawnflags 4 count -7 "
+		"sabertype single_2 saberColor green saberSolo 1 }\n"
 		"{ classname misc_model_health_power_converter count 0 chargerate 145 nodrain 1 }\n";
 	idList<unsigned char> mixedBytes = EntityFixture( mixed, sizeof( mixed ) );
 	bspView_t			  mixedBsp;
@@ -868,6 +869,33 @@ static void TestEntities( ) {
 			Check( !strstr( pickup, "\"source_team\"" ) && strstr( pickup, "\"mins\" \"-8 -8 -4\"" ) &&
 					   strstr( pickup, "\"start_off\" \"1\"" ) && strstr( pickup, "\"nodrop\" \"1\"" ),
 				   "Outcast suspended invisible medpac flags lost" );
+		}
+	}
+	idStr::Copynz( reward.sourceModelClass, "weapon_saber", sizeof( reward.sourceModelClass ) );
+	reward.origin[ 2 ] = 7;
+	for ( int i = 0; i < 2; ++i ) {
+		grant.academyScene = i == 0;
+		grant.jk2Campaign  = !grant.academyScene;
+		reward.modelFlags  = i == 0 ? 136 : 33;
+		idStr::Copynz( reward.placedModel, i == 0 ? "models/jk3/saber.lwo" : "models/jk2/saber.lwo",
+					   sizeof( reward.placedModel ) );
+		testFile_t saberMap;
+		Check( WriteCollisionMap( mixedBsp, 0, saberMap, grant, report ), "campaign saber export failed" );
+		saberMap.bytes.Append( 0 );
+		const char *pickup =
+			strstr( reinterpret_cast<const char *>( saberMap.bytes.Ptr( ) ), "\"classname\" \"campaign_saber\"" );
+		Check( pickup && strstr( pickup, "\"mins\" \"-16 -16 -8\"\n\"maxs\" \"16 16 16\"" ) &&
+				   strstr( pickup, "\"source_targetname\" \"kit\"" ) && strstr( pickup, "\"source_target\" \"after\"" ),
+			   "saber bounds or target aliases lost" );
+		if ( grant.academyScene ) {
+			Check( strstr( pickup, "\"saberType\" \"single_2\"\n\"saberColor\" \"green\"\n\"saberSolo\" \"1\"" ) &&
+					   strstr( pickup, "\"no_touch\" \"1\"" ) && !strstr( pickup, "\"start_off\"" ),
+				   "Academy saber metadata or visible non-solid pickup lost" );
+		} else {
+			Check( !strstr( pickup, "\"saberType\"" ) && !strstr( pickup, "\"saberColor\"" ) &&
+					   !strstr( pickup, "\"saberSolo\"" ) && strstr( pickup, "\"start_off\" \"1\"" ) &&
+					   strstr( pickup, "\"nodrop\" \"1\"" ),
+				   "Outcast suspended saber lost flags or imported Academy equipment" );
 		}
 	}
 	campaign.academyScene = false;

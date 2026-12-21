@@ -4800,3 +4800,9 @@ Academy d71d53e codemp/game/w_saber.c:3887, 4187 and 5595–5649 distinguish hel
 ### W8 Outcast fragment baseline
 
 Joining peers restore a severed hand without replaying the blade clash. Live hand cuts retain their effect. See [scope and outstanding checks](jkx-world-source-inventory.md#w8-outcast-fragment-baseline).
+
+### W8 Campaign hilt ownership
+
+[PickupSaber](../../src/game/jkx/weapon/WeaponSaber.cpp "PickupSaber") uses the receiving SP player’s equipment. Outcast retains its ordinary weapon grant. Academy uses PickupHiltJK3 on a first grant or explicit saberType. InitSabers can reread player configuration on request. A named secondary retains the unchanged primary blade mask and colors. A changed definition still invalidates its held pose through BindSabersJK3. Academy multiplayer continues to supply the complete pair from its own loadout.
+
+Raven d71d53e Pickup_Saber has no separate first-hilt override. The policy fixture records the second-slot case and both two-handed conditions. OpenJK 260c59c2 later adds first-hilt placement, busy checks and dropped-hilt swaps. These additions are outside the pinned behavior. Check [pickup evidence](jkx-world-source-inventory.md#w8-campaign-saber-pickups) separately from runtime contact and pose verification.

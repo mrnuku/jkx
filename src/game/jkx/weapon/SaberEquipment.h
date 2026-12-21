@@ -23,7 +23,8 @@ inline bool ValidHilt( const idDict *def ) {
 }
 
 inline void BindSabersJK3( idPlayer &actor, const idDict *primary, const idDict *secondary, const char *first,
-						   const char *second, const char *primaryColor, const char *secondaryColor ) {
+						   const char *second, const char *primaryColor, const char *secondaryColor,
+						   bool retainPrimary = false ) {
 	idDict &args = actor.spawnArgs;
 	// Two definitions can use the same hilt model with different sockets.
 	// Recoloring an unchanged pair leaves the old endpoints valid.
@@ -35,7 +36,9 @@ inline void BindSabersJK3( idPlayer &actor, const idDict *primary, const idDict 
 	args.Set( "sab_primary", first );
 	args.SetInt( "sab_maxChain", primary->GetInt( "maxChain" ) );
 	args.Set( "sab_secondary", second );
-	for ( int i = 1; i <= 2; ++i ) {
+	// A campaign off-hand pickup retains the active blades and individual
+	// colors of the unchanged primary hilt.
+	for ( int i = !primaryChanged && retainPrimary ? 2 : 1; i <= 2; ++i ) {
 		const idDict *def	= i == 1 ? primary : secondary;
 		const int	  count = def ? def->GetInt( "numBlades", "1" ) : 0;
 		for ( int blade = count + 1; blade <= 8; ++blade ) {

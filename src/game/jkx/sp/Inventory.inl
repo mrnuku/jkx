@@ -1,8 +1,11 @@
 // Included by Player.cpp. The same inv_* dictionaries drive inventory, saves and the datapad.
 namespace jkx {
 
-bool IsCampaignMedpac( const idDict &item ) {
-	return gameLocal.CampaignTitle( ) != TITLE_UNSET && item.GetBool( "campaign_pickup" ) && item.GetInt( "inv_health" ) > 0;
+bool IsLooseCampaignItem( const idDict &item ) {
+	// Loose items use the retail axis-aligned hull for both floor placement
+	// and pickup. Rack supplies and keys retain their prop activation rules.
+	return gameLocal.CampaignTitle( ) != TITLE_UNSET && item.GetBool( "campaign_pickup" ) &&
+		   ( item.GetInt( "inv_health" ) > 0 || !idStr::Icmp( item.GetString( "source_classname" ), "weapon_saber" ) );
 }
 
 bool GoodieKey( const idDict &item ) {
