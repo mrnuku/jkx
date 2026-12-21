@@ -4688,9 +4688,11 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 		const int  weapons = spawnArgs.GetInt( "npc_weapons" );
 		const bool owned   = ( weapons & bit ) != 0 || jkxWeaponFire::Equipped( *this ) == weapon;
 		const int  reserve = Max( 0, jkx::NPCAmmoCount( spawnArgs, weapon ) );
-		const int  after =
+		const jkx::npcAmmo_t pool	 = jkx::NPCAmmo( weapon );
+		const int			 maximum = jkxWeaponFire::AmmoMaximumSP( *this, pool.key, pool.maximum );
+		const int			 after =
 			jkx::NPCAmmoAfterPickup( weapon, owned, ammoOnly, item.spawnArgs.FindKey( "npcDropTime" ) != NULL, reserve,
-									 quantity, item.spawnArgs.GetInt( "count" ) );
+									 quantity, item.spawnArgs.GetInt( "count" ), maximum );
 		if ( after < 0 ) {
 			return false;
 		}

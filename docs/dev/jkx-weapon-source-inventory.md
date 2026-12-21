@@ -2134,3 +2134,17 @@ The two SP loaders in 85f5846 and d71d53e initialize weapon rows before overridi
 [WeaponDataSP](../../src/game/jkx/sp/WeaponData.h "WeaponDataSP") resolves the actor's campaign and semantic weapon. Profile reads costs and intervals, including explicit and default zeroes. AmmoMaximumSP reads all seven carried pools. Native inventory keeps its rocket key. Both MP variants bypass campaign lookup. The existing per-weapon firing code still handles charge scaling and special shots. Low ammunition feedback, NPC and station limits, item tag consumers, damage, effects and callbacks require separate checks.
 
 Vulkan conversion in the isolated charge-light profile produced 23 Outcast weapons, 10 ammunition records and 53 items. Academy produced 29, 10 and 59 respectively. Its output SHA-256 remained `22040D9219D9C50B58B9E860B8931B1F0FB513994DBDD8159B0CD5322AEFBDE4`. Both staged declaration checks and all four campaign closure tests passed. Recheck shot timing and reserve exhaustion during grouped gameplay qualification.
+
+### A0 ammunition consumers
+
+Both campaigns resolve the receiving actor’s reserve cap through AmmoMaximumSP at arsenal pickup, floor station use, NPC target grants and NPC pre-shot refill. The native rocket pool maps to AMMO_ROCKETS. A station debits one packet across all receiving pools and skips infinite blaster ammo. Both BG_CanItemBeGrabbed implementations grant a missing thermal, trip mine or det pack before the IT_AMMO capacity test. Loose rockets have no such grant.
+
+Outcast WeaponThink replenishes below ten. Academy compares primary then alternate cost. Add_Ammo2 clamps a scripted surplus only when a refill occurs. The JK2MP and JK3MP station, prediction and pickup branches remain independent. Direct dropped-weapon recovery still needs separate review. Both campaigns load ammo icons, with no SP ammoData.icon read found in the compared client trees.
+
+Q3BspTest covers missing versus owned equipment at full and zero capacity. CampaignInventoryTest and NPCFireTest cover capped NPC grants, over-cap scripted reserves and both refill predicates. Execution and live pickup checks remain queued for batch qualification.
+
+### A0 selected ammunition feedback audit
+
+WX04 remains open. In both campaigns CG_CheckAmmo reads the selected weapon’s ammoIndex and ammoLow after respawn handling. No selection leaves the prior warning alone. Above the threshold it clears silently. Entering either low or empty plays the local noammo sound, including an empty-to-low refill. CG_DrawAmmoWarning separately gates the empty message on the equipped weapon’s ammoIndex and cg_drawAmmoWarning. The two MP clients compile out this warning. Q4’s low-ammo crosshair threshold cannot establish either SP transition.
+
+Check with an E-11 reserve sequence of 16, 15, 14, 0, 1 and 16. Expect sounds at 15, 0 and 1 only, with the caption at zero. Repeat with the equipped and selected weapons differing and verify no SP warnings in arena play. Retail inventory icons require their own affordability decision separate from slot selection. No gameplay credit for this audit.
