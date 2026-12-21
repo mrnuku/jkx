@@ -27,6 +27,7 @@ static bool ExpandSubmaps( const bspView_t &original, const unsigned char *origi
 	idStr		  text;
 	int			  instance = 0;
 	bool		  arena	   = false;
+	submap::arenaModes_t	modes	 = { };
 	submap::instanceStack_t stack( parent.Count( ) );
 	for ( int i = stack.Next( ); i >= 0; i = stack.Next( ) ) {
 		// Only the enclosing BSP may supply the team's flag override.
@@ -47,6 +48,7 @@ static bool ExpandSubmaps( const bspView_t &original, const unsigned char *origi
 				return false;
 			}
 			arena = metadata.deathmatch || metadata.duel || metadata.team || metadata.ctf || metadata.siege;
+			modes = { metadata.deathmatch, metadata.duel, metadata.team, metadata.ctf, metadata.siege };
 			const entityRecord_t &last = *parent.Entity( parent.Count( ) - 1 );
 			if ( uint64_t( last.offset ) + last.length >= submap::MAX_BYTES ||
 				 assets.MemoryBytes( ) + parent.MemoryBytes( ) + original.FileBytes( ) + submap::MAX_BYTES + 1 >
@@ -59,18 +61,19 @@ static bool ExpandSubmaps( const bspView_t &original, const unsigned char *origi
 						 last.offset + last.length );
 			text += "\n";
 		}
-		if ( !arena ) {
-			const submap::spawnFilter_t filter = submap::CampaignFilter( parent, i, true );
+		const submap::spawnFilter_t filter =
+			arena ? submap::ArenaFilter( parent, i, modes ) : submap::CampaignFilter( parent, i, true );
+		if ( filter == submap::spawnFilter_t::SKIP ) {
+			continue;
+		}
+		if ( filter != submap::spawnFilter_t::KEEP ) {
 			if ( filter == submap::spawnFilter_t::INVALID ) {
-				return false;
+				common->Warning( "jkxQ3Convert: invalid misc_bsp %d spawn filter", i );
+			} else {
+				common->Warning( "jkxQ3Convert: misc_bsp %d requires %s-specific collision", i,
+								 arena ? "mode" : "skill" );
 			}
-			if ( filter == submap::spawnFilter_t::SKIP ) {
-				continue;
-			}
-			if ( filter == submap::spawnFilter_t::SKILL ) {
-				common->Warning( "jkxQ3Convert: misc_bsp %d requires skill-specific collision", i );
-				return false;
-			}
+			return false;
 		}
 		char  model[ 256 ];
 		char  team[ 64 ];

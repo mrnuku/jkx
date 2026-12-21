@@ -4472,3 +4472,11 @@ This supersedes the missing-producer interpretation in 6688fc265 for world.rando
 
 - SP Raven d71d53e code/game/g_main.cpp:854–860,900 exports G_GameSpawnRMGEntity. The server branch in code/RMG/RM_Instance_BSP.cpp:260–275 would submit the temporary entity string. The mission start in code/server/sv_game.cpp:448–457 has its sole game invocation commented out in code/game/g_misc.cpp:766–771. Client terrain decoration does not submit server entities. OpenJK 260c59c2 code/game/g_main.cpp:867–873,913 retains the export but code/game/g_misc.cpp:668–671 frees the terrain entity.
 - MP Raven codemp/game/g_main.c:547–552 dispatches the VM callback. The producer in codemp/rmg/rm_instance_bsp.cpp:240–265 requires the disabled server mission path in codemp/server/sv_game.cpp:1623–1644. The client block in codemp/client/cl_cgame.cpp:1676–1704 is also disabled. OpenJK codemp/server/sv_gameapi.cpp:156 retains GVM_SpawnRMGEntity with no callers. This finding does not apply to authored misc_bsp conversion.
+
+### W8 Arena submap eligibility
+
+Raven d71d53e codemp/game/g_spawn.c:519–521 disables misc_bsp registration. For the restored OpenJK 260c59c2 path, codemp/game/g_spawn.c:893–946 checks notteam or notfree and then a case-sensitive gametype substring before dispatch. The converter applies that decision to each published arena mode before looking up model data, importing hulls or numbering aliases. Both Duel rules use the same Q4 map declaration. A powerduel string matches both names under the original substring test.
+
+Staged Release 38E49DBC7F38 and game module 5ADC11B51DA1 matched the linked build. Native RBSP fixtures passed, including CTF case sensitivity and both Duel rules. Synthetic Vulkan FFA conversion excluded a missing notfree child and emitted three solid brushes with aliases 1-test and 2-test at (90, 9, 17) and (-90, 9, 17). With Team enabled on the same input the converter diagnosed mode-specific collision at entity 2 instead of exporting incorrect permanent hulls.
+
+The scene converter merges world hulls statically. Conditional placements need a mode-aware collision and child activation owner before one output can serve incompatible rules. Check the same placement in both modes with a blocked hull trace, alias lookup and client join. No live match credit.
