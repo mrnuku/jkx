@@ -555,6 +555,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	}
 	predicted				  = jkx::predictionState_t( );
 	predicted.life			  = nextLife;
+	weaponHand				  = { };
 	idlePose				  = jkx::idlePoseJK3MP_t( );
 	idleHealth				  = 0;
 	idleTime				  = 0;
@@ -1532,6 +1533,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	if ( life != predicted.life || health <= 0 || spectating ) {
 		directionHistory = jkx::movementDirHistory_t( );
+		weaponHand		 = { };
+	} else if ( IsLocalClient( ) ) {
+		weaponHand.Reconcile( predicted.impulseSequence, predicted.handUntil, WeaponHandActive( ) );
 	}
 	const int direction = directionHistory.Restore( gameLocal.framenum );
 	if ( direction != spawnArgs.GetInt( "movementDir" ) ) {
@@ -2334,9 +2338,8 @@ void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
 		flight = jkx::saberFlight_t( );
 		return;
 	}
-	if ( !flight.rank &&
-		 ( !held || SaberBusy( ) || !weapon->IsReady( ) || predicted.handUntil > now || predicted.gripUntil ||
-		   predicted.lightningUntil || !spawnArgs.GetBool( "saber_active", "1" ) ) ) {
+	if ( !flight.rank && ( !held || SaberBusy( ) || !weapon->IsReady( ) || WeaponHandActive( ) || weaponHand.pending ||
+						   WeaponDropping( ) || WeaponRaising( ) || !spawnArgs.GetBool( "saber_active", "1" ) ) ) {
 		return;
 	}
 	idVec3 hand;
@@ -3948,7 +3951,12 @@ void jkxMultiplayerPlayer::PredictImpulse( int impulse ) {
 			return;
 		}
 	}
+	const int prior = predicted.handUntil;
 	ApplyImpulseCommand( impulse );
+	if ( gameLocal.isClient && predicted.handUntil > prior ) {
+		weaponHand.sequence = localSequence;
+		weaponHand.start	= gameLocal.time;
+	}
 }
 
 static bool SpinningSaberMP( const char *clip, bool academy ) {
@@ -4026,6 +4034,10 @@ void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed )
 		const int				rise =
 			jkx::UpdateKnockdownJK3MP( predicted.hand, predicted.handUntil, gameLocal.time, usercmd.upmove, rolled );
 		if ( rolled ) {
+			// G_SpecialRollGetup clears the hand directly, without WEAPONREADY.
+			if ( gameLocal.isNewFrame ) {
+				weaponHand = { };
+			}
 			predicted.jumpMove	   = direction;
 			predicted.jumpMoveTime = gameLocal.time;
 			predicted.jumpLegsOnly = true;
@@ -4723,6 +4735,9 @@ void jkxMultiplayerPlayer::UpdateTaunt( usercmd_t &cmd ) {
 									 ? jkx::NominalAnimLength( animator, animator.GetAnim( "BOTH_MEDITATE_END" ) )
 									 : 0;
 			jkx::InterruptTauntMP( predicted.hand, predicted.handUntil, now, duration );
+			if ( gameLocal.isNewFrame ) {
+				weaponHand = { };
+			}
 			if ( !predicted.handUntil ) {
 				return;
 			}
@@ -5514,6 +5529,32 @@ void jkxMultiplayerPlayer::DoGripAction( jkxMultiplayerPlayer &target, int rank 
 	}
 }
 
+bool jkxMultiplayerPlayer::WeaponHandActive( ) const {
+	return jkx::WeaponHandActiveMP( predicted.hand, predicted.handUntil, gameLocal.time, predicted.gripUntil != 0,
+									predicted.lightningUntil != 0 );
+}
+
+bool jkxMultiplayerPlayer::PauseWeaponHand( jkx::weaponSwitch_t &change ) {
+	const bool active = WeaponHandActive( );
+	if ( gameLocal.isClient && !gameLocal.isNewFrame ) {
+		return active || weaponHand.pending;
+	}
+	const int  previous = gameLocal.time - gameLocal.msec;
+	const bool academy	= GetGameTitle( ) == jkx::GAME_JK3;
+	if ( active ) {
+		const int deadline =
+			change.phase == jkx::weaponSwitchPhase_t::Ready ? weapon->GetNextAttackTime( ) : change.deadline;
+		// Academy clears weaponTime on knockdown. Outcast preserves it.
+		weaponHand.Hold( previous, deadline, academy && KnockedDown( ) );
+		return true;
+	}
+	if ( weaponHand.pending && academy && IsInVehicle( ) ) {
+		return true;
+	}
+	weaponHand.Release( change, previous );
+	return false;
+}
+
 void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 	const int now = gameLocal.time;
 	UpdateMindTrickEnts( );
@@ -5537,8 +5578,9 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 	const bool usable	 = !BrokenLimbsJK3( );
 	const bool grip		 = usable && ( buttons & BUTTON_FORCE_GRIP ) != 0;
 	const bool lightning = usable && ( buttons & BUTTON_FORCE_LIGHTNING ) != 0;
-	if ( predicted.handUntil > now || jkx::KnockedDown( predicted.hand ) ) {
-		usercmd.buttons &= ~BUTTON_ATTACK;
+	if ( predicted.handUntil > now ||
+		 jkx::WeaponHandActiveMP( predicted.hand, predicted.handUntil, now, false, false ) ) {
+		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		return;
 	}
 	ForceGrip( grip, ForceRank( "force_grip_level" ) );

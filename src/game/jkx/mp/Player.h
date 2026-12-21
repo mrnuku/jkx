@@ -14,6 +14,7 @@
 #include "../jk3mp/PowerDuel.h"
 #include "ForcePowers.h"
 #include "Holdable.h"
+#include "WeaponHand.h"
 #include "Use.h"
 #include "SaberStyle.h"
 #include "../jk2mp/SaberThrow.h"
@@ -163,6 +164,9 @@ public:
 	bool KnockedDown( ) const {
 		return jkx::KnockedDown( predicted.hand );
 	}
+
+	bool WeaponHandActive( ) const;
+	bool PauseWeaponHand( jkx::weaponSwitch_t &change );
 
 	bool WriteInitialIdlePoseJK3( idBitMsg &msg );
 	bool WriteInitialDeathPose( idBitMsg &msg );
@@ -471,6 +475,7 @@ private:
 	};
 
 	jkx::genericCommandJK3MP_t genericCommand;
+	jkx::weaponHandMP_t		   weaponHand;
 	bool AdmitGenericCommand( int command );
 	bool	  lastImpulseBit = false;
 	impulse_t impulses[ 256 ];
