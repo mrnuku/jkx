@@ -15,6 +15,23 @@ constexpr bool SelectionReadySP( int now, int selected, bool saber ) {
 	return now - selected >= ( saber ? 500 : 200 );
 }
 
+// CG_OutOfAmmoChange tries rockets down through saber, then optional
+// explosives and finally the baton. A planted pack permits manual use,
+// but neither campaign automatically equips an empty remote.
+constexpr int ReplacementNumberSP( int attempt, bool academy, bool safe ) {
+	if ( attempt >= 0 && attempt < 9 ) {
+		return 9 - attempt;
+	}
+	if ( !safe && attempt >= 9 && attempt < 12 ) {
+		return attempt + 1;
+	}
+	return attempt == ( safe ? 9 : 12 ) ? ( academy ? 17 : 13 ) : 0;
+}
+
+constexpr bool ReplacementAllowedSP( int number, int original, int packs ) {
+	return number != original && ( number != 12 || packs > 0 );
+}
+
 constexpr int SelectionTimeSP( int now, int inventoryEnd, int forceEnd ) {
 	return now + ( inventoryEnd > now || forceEnd > now ? 130 : 0 );
 }
