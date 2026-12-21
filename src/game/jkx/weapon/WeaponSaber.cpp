@@ -15,6 +15,7 @@
 #include "../jk3sp/weapon/SaberCombat.h"
 #include "../sp/StrongMomentum.h"
 #include "../sp/PlayerPain.h"
+#include "../sp/weapon/Trigger.h"
 #include "../gamesys/Timer.h"
 #include "../combat/Pain.h"
 #include "WeaponIdentity.h"
@@ -1172,8 +1173,9 @@ bool jkxWeaponSaber::LaunchSaber( ) {
 	if ( owner == NULL || !( owner->usercmd.buttons & BUTTON_ZOOM ) || altHeld || flight != FLIGHT_HELD ||
 		 jkx::TryingKataAttackJK3( *owner ) || owner->health <= 0 || gameLocal.isMultiplayer ||
 		 gameLocal.world == NULL || owner->GetGameTitle( ) == jkx::TITLE_UNSET || !handMountReady || !IsReady( ) ||
-		 wfl.disabled || IsHidden( ) || !jkx::CanThrowSaber( *owner ) || PlayerBlocksSaberLaunch( *owner ) ||
-		 owner->spawnArgs.GetBool( "script_unarmed" ) || owner->spawnArgs.GetBool( "script_player_locked" ) ) {
+		 wfl.disabled || IsHidden( ) || jkx::WeaponBlockedSP( *owner ) || !jkx::CanThrowSaber( *owner ) ||
+		 PlayerBlocksSaberLaunch( *owner ) || owner->spawnArgs.GetBool( "script_unarmed" ) ||
+		 owner->spawnArgs.GetBool( "script_player_locked" ) ) {
 		return false;
 	}
 	const int rank			= idMath::ClampInt( 0, 3, owner->spawnArgs.GetInt( "saber_throw" ) );

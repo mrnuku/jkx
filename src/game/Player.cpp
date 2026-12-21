@@ -6554,33 +6554,45 @@ void idPlayer::StopFiring( void ) {
 	}
 }
 
-// Both campaign PM_Weapon paths leave a held charge intact while a fall
-// or roll owns the legs. A release must wait for the next eligible command.
-bool jkx::WeaponBlockedSP( idPlayer &player ) {
-	if ( gameLocal.isMultiplayer || player.health <= 0 || !IsJK2ForceWorld( ) ||
-		 player.GetGameTitle( ) == TITLE_UNSET ) {
-		return false;
-	}
-	const idDict &args	  = player.spawnArgs;
-	const int	  now	  = gameLocal.time;
-	const bool	  academy = player.GetGameTitle( ) == GAME_JK3;
-	if ( DrainBlocksTriggerSP( academy, now, args.GetInt( "force_drain_grabbed" ), args.GetInt( "force_drain_until" ),
-							   args.GetInt( "force_drain_target" ) != 0 ) ||
-		 now < args.GetInt( "force_weapon_until" ) || PlayerPosture( player ) != playerPosture_t::Free ) {
+static bool RecoveringWeaponSP( idPlayer &player ) {
+	if ( jkx::PlayerPosture( player ) != jkx::playerPosture_t::Free ) {
 		return true;
 	}
+	const idDict &args = player.spawnArgs;
+	const int	  now  = gameLocal.time;
 	// A scripted legs hold can outlive the authored clip. A torso-only
 	// hold must not freeze the weapon, nor should an unrelated BOTH pose.
 	const idAnimBlend &legs		= *player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
 	const char		  *clip		= legs.AnimFullName( );
 	const bool		   scripted = !idStr::Icmp( args.GetString( "anim_hold_legs_clip" ), clip ) &&
-								  AnimationHoldActive( now, ReadAnimationHold( args ).lower );
+								  jkx::AnimationHoldActive( now, jkx::ReadAnimationHold( args ).lower );
 	if ( scripted && ( !idStr::Icmpn( clip, "BOTH_FORCE_GETUP_", 17 ) || !idStr::Icmpn( clip, "BOTH_GETUP", 10 ) ) ) {
 		return true;
 	}
 	return ( scripted || legs.GetEndTime( ) > now ) &&
 		   ( !idStr::Icmp( clip, "BOTH_ROLL_F" ) || !idStr::Icmp( clip, "BOTH_ROLL_B" ) ||
 			 !idStr::Icmp( clip, "BOTH_ROLL_L" ) || !idStr::Icmp( clip, "BOTH_ROLL_R" ) );
+}
+
+static jkx::weaponPause_t CampaignWeaponPause( idPlayer &player ) {
+	if ( gameLocal.isMultiplayer || player.health <= 0 || !IsJK2ForceWorld( ) ||
+		 player.GetGameTitle( ) == jkx::TITLE_UNSET ) {
+		return jkx::weaponPause_t::None;
+	}
+	const idDict &args	  = player.spawnArgs;
+	const bool	  academy = player.GetGameTitle( ) == jkx::GAME_JK3;
+	const bool	  drained =
+		jkx::DrainBlocksTriggerSP( academy, gameLocal.time, args.GetInt( "force_drain_grabbed" ),
+								   args.GetInt( "force_drain_until" ), args.GetInt( "force_drain_target" ) != 0 );
+	const bool saber = academy && player.weapon && player.weapon->IsType( jkxWeaponSaber::Type );
+	return jkx::WeaponPauseSP( drained, args.GetBool( "spawn_attack_lock" ), RecoveringWeaponSP( player ), saber );
+}
+
+bool jkx::WeaponBlockedSP( idPlayer &player ) {
+	return CampaignWeaponPause( player ) != weaponPause_t::None ||
+		   ( !gameLocal.isMultiplayer && IsJK2ForceWorld( ) && player.health > 0 &&
+			 player.GetGameTitle( ) != TITLE_UNSET &&
+			 gameLocal.time < player.spawnArgs.GetInt( "force_weapon_until" ) );
 }
 
 /*
@@ -9392,6 +9404,25 @@ void idPlayer::Weapon_Combat( void ) {
  		} else {
  			pfl.reload = false;
  		}
+	}
+
+	// The weapon command can be deferred even after the player selects
+	// another slot. A recovered actor samples the latest request.
+	const jkx::weaponPause_t pause = CampaignWeaponPause( *this );
+	if ( weapon && pause != jkx::weaponPause_t::None ) {
+		if ( WeaponDropping( ) || WeaponRaising( ) ) {
+			const int deadline =
+				jkx::PausedWeaponDeadlineSP( pause, weaponSwitch.deadline, gameLocal.time, gameLocal.msec );
+			if ( deadline != weaponSwitch.deadline ) {
+				weaponSwitch.deadline = deadline;
+				StoreWeaponSwitch( );
+			}
+		} else if ( pause == jkx::weaponPause_t::Freeze ) {
+			weapon->nextAttackTime =
+				jkx::PausedWeaponDeadlineSP( pause, weapon->GetNextAttackTime( ), gameLocal.time, gameLocal.msec );
+		}
+		StopFiring( );
+		return;
 	}
 
 	if ( weaponCatchup ) {
