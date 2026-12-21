@@ -3162,6 +3162,20 @@ bool ExportArsenalBatch( assetSet_t &assets, bool academy ) {
 #include "MovementMedia.inl"
 #include "Q3TargetPrint.inl"
 
+bool ReadAcademyMenuLabels( assetSet_t &assets, const char *language, const char *const *keys, int count, int first,
+							idStr &output ) {
+	idDict values;
+	if ( !StringTable( assets, language, "menus", values, keys, count ) ) {
+		return false;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		if ( !AddString( output, first + i, values.GetString( keys[ i ] ) ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 bool ReadAcademyLoading( assetSet_t &assets, const char *table, const char *reference, idStr &decl ) {
 	for ( const char *language : languages ) {
 		idDict	   values;

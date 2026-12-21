@@ -27599,6 +27599,48 @@ static bool ExportPlayerAppearances( const char *base, assetSet_t &assets, idStr
 		   PublishArenaDecl( "def/jk3mp_players.def", mappings + bodies + voices, owned );
 }
 
+#include "Q3ForceMenu.inl"
+
+static bool ExportForceStars( assetSet_t &assets, idStrList &owned ) {
+	idStr materials;
+	for ( int i = 0; i <= 8; ++i ) {
+		// UI_InitForceShaders uses the same star for both free states.
+		for ( int filled = i == 0 ? 1 : 0; filled <= 1; ++filled ) {
+			const idStr		 leaf	= va( "force%s%d", filled ? "star" : "circle", i );
+			const idStr		 source = "gfx/menus/" + leaf + ".jpg";
+			assetReference_t ref;
+			idList<byte>	 bytes;
+			if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 4u * 1024u * 1024u ) ) {
+				common->Warning( "jkxQ3Convert: missing Force allocation art %s", source.c_str( ) );
+				return false;
+			}
+			idStr path;
+			if ( !SharedSource( source, bytes, "image", path ) ) {
+				path = outputNamespace.Assets( "textures" ) + "classic/" + leaf + ".jpg";
+			}
+			idFileLocal prior( fileSystem->OpenFileRead( path, false ) );
+			if ( static_cast<idFile *>( prior ) != NULL ) {
+				idList<byte> existing;
+				existing.SetNum( bytes.Num( ) );
+				if ( prior->Length( ) != bytes.Num( ) || prior->Read( existing.Ptr( ), bytes.Num( ) ) != bytes.Num( ) ||
+					 memcmp( existing.Ptr( ), bytes.Ptr( ), bytes.Num( ) ) ) {
+					common->Warning( "jkxQ3Convert: conflicting Force allocation art %s", path.c_str( ) );
+					return false;
+				}
+			} else if ( !PublishGeneratedFile( path, bytes.Ptr( ), bytes.Num( ) ) ) {
+				return false;
+			} else {
+				owned.Append( path );
+			}
+			materials += outputNamespace.assets;
+			materials += "/classic/" + leaf + "\n{\nnoShadows\n{\nblend add\nclamp\nmap " + path + "\ncolored\n}\n}\n";
+		}
+	}
+	return PublishArenaDecl( outputNamespace.Assets( "materials" ) + "force_stars.mtr", materials, owned ) &&
+		   ExportForceLabels( assets, outputNamespace.academy, owned );
+}
+
+
 static bool ExportForceTemplates( assetSet_t &assets, const idStr &prefix, idStrList &owned ) {
 	idStr decl = idStr( "entityDef " ) + prefix + "_forcecfg {\n";
 	for ( const char *side : { "light", "dark" } ) {
@@ -27704,6 +27746,7 @@ static bool ExportBotRoster( const char *base ) {
 	roster += definitions;
 	idStrList owned;
 	if ( !names.Num( ) || lexer.HadError( ) || !ExportForceTemplates( assets, prefix, owned ) ||
+		 !ExportForceStars( assets, owned ) ||
 		 ( academy && !ExportPlayerAppearances( base, assets, models, samples, owned, duelSounds, teamSounds ) ) ||
 		 ( !teamSounds.IsEmpty( ) && !PublishArenaDecl( "sound/" + prefix + "_team.sndshd", teamSounds, owned ) ) ||
 		 ( !duelSounds.IsEmpty( ) && !PublishArenaDecl( "sound/" + prefix + "_duel.sndshd", duelSounds, owned ) ) ||

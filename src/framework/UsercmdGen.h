@@ -144,7 +144,8 @@ public:
 
 typedef enum {
 	INHIBIT_SESSION = 0,
-	INHIBIT_ASYNC
+	INHIBIT_ASYNC,
+	INHIBIT_FORCE_MENU
 } inhibit_t;
 
 const int MAX_BUFFERED_USERCMD = 64;

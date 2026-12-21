@@ -23,6 +23,7 @@
 #include "jkx/sp/Spawn.inl"
 #include "jkx/sp/Vegetation.inl"
 #include "jkx/mp/Pickup.h"
+#include "jkx/mp/ForceMenu.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/DamageContact.h"
 #include "jkx/combat/Accuracy.inl"
@@ -4124,6 +4125,7 @@ idGameLocal::MapShutdown
 ============
 */
 void idGameLocal::MapShutdown( void ) {
+	jkx::CloseForceMenuMP( );
 	gameTitle = jkx::TITLE_UNSET;
 	if ( mapGravityCvar != NULL ) {
 		mapGravityCvar->SetString( gravityBeforeMap.c_str( ) );
@@ -6924,6 +6926,10 @@ escReply_t idGameLocal::HandleESC( idUserInterface **gui ) {
 #endif
 //RAVEN END
 
+	if ( jkx::CurrentForceMenuMP( ) ) {
+		jkx::CloseForceMenuMP( );
+		return ESC_IGNORE;
+	}
 	if ( isMultiplayer ) {
 		idPlayer *localPlayer = GetLocalPlayer();
 		if ( localPlayer && localPlayer->HandleESC() ) return ESC_IGNORE;

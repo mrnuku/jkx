@@ -797,7 +797,7 @@ Additional variants reviewed against `2909bd671`
 
 [Draw Force allocation stars](#scope-force-mp-allocation-ui)
 
-- **JK2MP, JK3MP** · missing. Classic match HUD displays active powers. There is no competitive allocation star editor or per-rank star shader path.
+- **JK2MP, JK3MP** · initially missing. See [F0 allocation editor](#f0-allocation-editor) for the competitive rank editor and star shaders.
 
 ### Implementation force-mp-presets
 
@@ -977,3 +977,14 @@ Outcast's ten supported duelist definitions already encode the class table. Four
 | force.initial.sp.1 JK2SP | Carry energy, clear entry deadline, accept throw rank 3 | Release | CampaignForceRanks passed | Kejim and Pit pending F9 |
 | force.initial.sp.1 JK3SP | Refill on ordinary entry, preserve KEEP_PREV, teach throw by script | Release | CampaignForceRanks and SaberSweep passed | Regenerate Jaden and scripts, compare Yavin1b transition and save restore at F9 |
 | force.reserve.sp.3 JK3SP | 200-point pool, two-point recovery every 50 ms, no early refill | Release | ForceReserve passed | Regenerate Academy duelist profiles and check Drain at F9 |
+
+### F0 allocation editor
+
+In either MP HUD, open `forceMenu` and use the arrows or D-pad to edit a local draft. Enter activates the selected row. Escape discards the draft. Siege uses class powers. The native jk2-bots and jk3-bots exports supply the star and circle artwork and 26 localized menu keys per title. DrawForceStarsMP uses the release sizes of 16 units in Outcast and 24 in Academy. OpenJK later used 16 in Academy.
+
+The server validates the request at spawn or on a spectator edit. The late-observer limitation in the earlier F0 note is addressed by publishing Outcast's active ranks in server-owned `ui_forceActive`, keyed by spawn and life. This keeps edits for the next life separate from the current allocation. Academy retains its existing snapshot. Academy's UI_JediNonJedi_HandleKey still depends on the mode rules supplying a Jedi versus Mercenary role. Once available, check switching roles and revalidating the budget on each team.
+
+| Mapping | Fixture evidence | Pending F9 live checks |
+|---|---|---|
+| force.mp-allocation-ui, both MP | ForceMenuTest checks paid and free ranks, dependencies and restrictions | Start with 7-1-010000000000000000 at mastery 7, select Heal and raise it once. Cancel must preserve the request. Apply must request 7-1-110000000000000000. Check disabled alignment and both HUD settings. |
+| force.mp-validation, both MP | Local allocation fixtures cover the draft only | Verify respawn, spectator changes, bot profiles and Siege exclusion. Join late and reverse userinfo and snapshot arrival order. Reject a spoofed active allocation. |
