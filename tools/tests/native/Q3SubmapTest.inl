@@ -176,6 +176,24 @@ static void TestSubmaps( ) {
 	} else {
 		Check( false, "campaign child rejected" );
 	}
+	const idList<unsigned char> modesMap =
+		SubmapBytes( "{ classname worldspawn } { classname misc_bsp notteam 1 } { classname misc_bsp notfree 1 } "
+					 "{ classname misc_bsp gametype powerduel } { classname misc_bsp gametype duel } "
+					 "{ classname misc_bsp gametype CTF } { classname misc_bsp gametype \"ffa team\" }",
+					 true );
+	const submap::arenaModes_t flags = { false, false, false, true, false };
+	const submap::arenaModes_t mixed = { true, false, true, false, false };
+	const submap::arenaModes_t duel	 = { false, true, false, false, false };
+	Check( nested.Open( modesMap.Ptr( ), modesMap.Num( ) ) && nestedEntities.Open( nested ) &&
+			   submap::ArenaFilter( nestedEntities, 1, flags ) == submap::spawnFilter_t::SKIP &&
+			   submap::ArenaFilter( nestedEntities, 2, flags ) == submap::spawnFilter_t::KEEP &&
+			   submap::ArenaFilter( nestedEntities, 1, mixed ) == submap::spawnFilter_t::MODE &&
+			   submap::ArenaFilter( nestedEntities, 2, duel ) == submap::spawnFilter_t::SKIP &&
+			   submap::ArenaFilter( nestedEntities, 3, duel ) == submap::spawnFilter_t::KEEP &&
+			   submap::ArenaFilter( nestedEntities, 4, duel ) == submap::spawnFilter_t::MODE &&
+			   submap::ArenaFilter( nestedEntities, 5, flags ) == submap::spawnFilter_t::SKIP &&
+			   submap::ArenaFilter( nestedEntities, 6, mixed ) == submap::spawnFilter_t::KEEP,
+		   "MP submap eligibility, substring matching and mixed collision" );
 	const idList<unsigned char> filtered =
 		SubmapBytes( "{\"classname\" \"worldspawn\"}\n{\"classname\" \"target_relay\" \"notsingle\" \"1\"}\n", true );
 	bspView_t			filterMap;

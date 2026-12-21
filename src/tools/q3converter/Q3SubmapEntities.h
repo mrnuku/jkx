@@ -79,8 +79,65 @@ enum class spawnFilter_t {
 	KEEP,
 	SKIP,
 	SKILL,
+	MODE,
 	INVALID
 };
+
+struct arenaModes_t {
+	bool deathmatch;
+	bool duel;
+	bool team;
+	bool ctf;
+	bool siege;
+};
+
+inline spawnFilter_t ArenaFilter( const entityView_t &entities, int index, const arenaModes_t &modes ) {
+	// G_SpawnGEntityFromSpawnVars checks team restrictions before G_CallSpawn.
+	// An excluded misc_bsp consumes neither an instance number nor a model.
+	const entityString_t *notTeam  = entities.Find( index, "notteam" );
+	const entityString_t *notFree  = entities.Find( index, "notfree" );
+	const entityString_t *gametype = entities.Find( index, "gametype" );
+	char				  token[ 1024 ];
+	if ( notTeam && !entities.CopyString( *notTeam, token, sizeof( token ) ) ) {
+		return spawnFilter_t::INVALID;
+	}
+	const bool denyTeam = notTeam && atoi( token ) != 0;
+	if ( notFree && !entities.CopyString( *notFree, token, sizeof( token ) ) ) {
+		return spawnFilter_t::INVALID;
+	}
+	const bool denyFree = notFree && atoi( token ) != 0;
+	if ( gametype && !entities.CopyString( *gametype, token, sizeof( token ) ) ) {
+		return spawnFilter_t::INVALID;
+	}
+
+	// Q4's Duel map entry also serves Power Duel. Preserve the retail
+	// case-sensitive substring test, including "duel" inside "powerduel".
+	struct mode_t {
+		const char *name;
+		bool		enabled;
+		bool		denied;
+	};
+
+	const mode_t supported[] = { { "ffa", modes.deathmatch, denyFree }, { "duel", modes.duel, denyFree },
+								 { "powerduel", modes.duel, denyFree }, { "team", modes.team, denyTeam },
+								 { "siege", modes.siege, denyTeam },	{ "ctf", modes.ctf, denyTeam } };
+	bool		 keep		 = false;
+	bool		 skip		 = false;
+	for ( const mode_t &mode : supported ) {
+		if ( !mode.enabled ) {
+			continue;
+		}
+		if ( mode.denied || ( gametype && !strstr( token, mode.name ) ) ) {
+			skip = true;
+		} else {
+			keep = true;
+		}
+	}
+	if ( !keep ) {
+		return skip ? spawnFilter_t::SKIP : spawnFilter_t::INVALID;
+	}
+	return skip ? spawnFilter_t::MODE : spawnFilter_t::KEEP;
+}
 
 inline spawnFilter_t CampaignFilter( const entityView_t &entities, int index, bool instance ) {
 	const entityString_t *notSingle = entities.Find( index, "notsingle" );
