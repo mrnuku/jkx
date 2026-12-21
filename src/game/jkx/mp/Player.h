@@ -164,6 +164,8 @@ public:
 	bool WriteInitialDeathPose( idBitMsg &msg );
 	void SeverLimbMP( jkx::hitLoc_t region, const idVec3 &point, const idVec3 &direction );
 	bool WriteInitialLimbMP( idBitMsg &msg ) const;
+	static void SendInstanceLimbsJK2MP( idPlayer &viewer );
+	static void ClearInstanceLimbsJK2MP( idEventQueue &queue );
 
 	int LimbSeedMP( ) const {
 		return ( entityNumber << 8 ) ^ predicted.life;
@@ -605,6 +607,7 @@ private:
 	int				   disintegratedTime = 0;
 	idVec3			   limbPoint	= vec3_origin;
 	idVec3			   limbVelocity = vec3_origin;
+	const jkx::limbFlight_t *ActiveLimbJK2MP( ) const;
 	void WriteLimbMP( idBitMsg &msg ) const;
 	void PresentLimbMP( );
 	void StopActivePowersMP( );

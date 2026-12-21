@@ -842,23 +842,79 @@ void jkxMultiplayerPlayer::WriteLimbMP( idBitMsg &msg ) const {
 	}
 }
 
+const jkx::limbFlight_t *jkxMultiplayerPlayer::ActiveLimbJK2MP( ) const {
+	if ( !jkx::LimbOwnerJK2MP( spectating, pfl.dead, health, predicted.life, limbEvent.life, limbEvent.consumed ) ) {
+		return NULL;
+	}
+	const jkxSeveredLimb *part = serverLimb.GetEntity( );
+	if ( !part || part->GetInstance( ) != GetInstance( ) ||
+		 !jkx::LimbInitialVisibleJK2MP( part->FlightJK2MP( ).expire, gameLocal.time ) ) {
+		return NULL;
+	}
+	return &part->FlightJK2MP( );
+}
+
+void jkxMultiplayerPlayer::ClearInstanceLimbsJK2MP( idEventQueue &queue ) {
+	// InstanceClear removes client models but preserves the player slots.
+	// Drop old deliveries before accepting another baseline for the same life.
+	for ( int i = 0; i < MAX_CLIENTS; ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( !entity || !entity->IsType( jkxMultiplayerPlayer::Type ) ||
+			 static_cast<jkxMultiplayerPlayer *>( entity )->GetGameTitle( ) != jkx::GAME_JK2 ) {
+			continue;
+		}
+		jkxMultiplayerPlayer *actor	  = static_cast<jkxMultiplayerPlayer *>( entity );
+		const int			  spawnId = gameLocal.GetSpawnId( actor );
+		queue.Discard( spawnId, EVENT_SEVER_LIMB );
+		queue.Discard( spawnId, EVENT_INITIAL_LIMB_JK2 );
+		actor->limbEvent   = { };
+		actor->initialLimb = false;
+	}
+}
+
+void jkxMultiplayerPlayer::SendInstanceLimbsJK2MP( idPlayer &viewer ) {
+	// Initial connections get their baseline after all peer spawn messages.
+	if ( !gameLocal.mpGame.IsInGame( viewer.entityNumber ) ) {
+		return;
+	}
+	byte	 buffer[ MAX_EVENT_PARAM_SIZE + 16 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	for ( int i = 0; i < MAX_CLIENTS; ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( !entity || entity == &viewer || entity->GetInstance( ) != viewer.GetInstance( ) ||
+			 !entity->IsType( jkxMultiplayerPlayer::Type ) ||
+			 static_cast<jkxMultiplayerPlayer *>( entity )->GetGameTitle( ) != jkx::GAME_JK2 ) {
+			continue;
+		}
+		jkxMultiplayerPlayer *actor = static_cast<jkxMultiplayerPlayer *>( entity );
+		if ( gameLocal.isListenServer && &viewer == gameLocal.GetLocalPlayer( ) ) {
+			const jkx::limbFlight_t *flight = actor->ActiveLimbJK2MP( );
+			if ( flight ) {
+				jkxSeveredLimb::Reattach( *actor );
+				jkxSeveredLimb::DetachMP( *actor, actor->limbEvent.region, flight->worldOrigin, flight->worldVelocity,
+										  true, flight );
+			}
+		} else if ( actor->WriteInitialLimbMP( msg ) ) {
+			networkSystem->ServerSendReliableMessage( viewer.entityNumber, msg );
+		}
+	}
+}
+
 bool jkxMultiplayerPlayer::WriteInitialLimbMP( idBitMsg &msg ) const {
-	if ( spectating || health > 0 || !pfl.dead || predicted.life != limbEvent.life || !limbEvent.consumed ) {
+	// A viewer who saw the cut keeps it. A new viewer needs an actual
+	// G2_MODEL_PART in the snapshot before duplicating the owner's mesh.
+	const bool				 outcast = GetGameTitle( ) == jkx::GAME_JK2;
+	const jkx::limbFlight_t *flight	 = outcast ? ActiveLimbJK2MP( ) : NULL;
+	if ( outcast
+			 ? !flight
+			 : ( spectating || health > 0 || !pfl.dead || predicted.life != limbEvent.life || !limbEvent.consumed ) ) {
 		return false;
 	}
 	msg.BeginWriting( );
 	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
 	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
-	// Outcast keeps the cut after the independent G2_MODEL_PART expires.
-	// Never replay the original impulse or impact effects on connection.
-	const bool				 outcast = GetGameTitle( ) == jkx::GAME_JK2;
-	const jkxSeveredLimb	*part	 = serverLimb.GetEntity( );
-	const jkx::limbFlight_t *flight	 = NULL;
-	if ( outcast && part && part->GetInstance( ) == GetInstance( ) &&
-		 jkx::LimbInitialVisibleJK2MP( part->FlightJK2MP( ).expire, gameLocal.time ) ) {
-		flight = &part->FlightJK2MP( );
-	}
-	const int size = limbBodySize + ( flight ? jkx::limbFlight_t::initialBytes : 0 );
+	const int size = limbBodySize + jkx::limbFlight_t::initialBytes;
 	msg.WriteByte( outcast ? EVENT_INITIAL_LIMB_JK2 : EVENT_SEVER_LIMB );
 	msg.WriteLong( gameLocal.time );
 	msg.WriteBits( outcast ? size : limbMessageSize, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
@@ -866,9 +922,7 @@ bool jkxMultiplayerPlayer::WriteInitialLimbMP( idBitMsg &msg ) const {
 	if ( outcast ) {
 		msg.WriteLong( limbEvent.life );
 		msg.WriteByte( limbEvent.region );
-		if ( flight ) {
-			flight->WriteInitialJK2( msg );
-		}
+		flight->WriteInitialJK2( msg );
 	} else {
 		WriteLimbMP( msg );
 	}
@@ -883,6 +937,9 @@ void jkxMultiplayerPlayer::PresentLimbMP( ) {
 	if ( gameLocal.isClient || gameLocal.isListenServer ) {
 		const jkx::limbFlight_t *resume =
 			initialLimb && jkx::LimbInitialVisibleJK2MP( initialFlight.expire, gameLocal.time ) ? &initialFlight : NULL;
+		if ( initialLimb ) {
+			jkxSeveredLimb::Reattach( *this );
+		}
 		jkxSeveredLimb::DetachMP( *this, limbEvent.region, limbPoint, limbVelocity, initialLimb, resume );
 	}
 	if ( d_predictionLog.GetBool( ) ) {
@@ -1263,23 +1320,17 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 		}
 		const int		  life	 = msg.ReadLong( );
 		const int		  region = msg.ReadByte( );
-		const bool		  active = bits > limbBodySize * 8;
 		jkx::limbFlight_t flight;
-		if ( active && !flight.ReadInitialJK2( msg, time ) ) {
+		if ( !flight.ReadInitialJK2( msg, time ) ) {
 			return true;
 		}
 		// Validate before consuming this life. A reliable event can arrive
 		// before the snapshot that makes the victim dead on this client.
 		if ( limbEvent.Queue( predicted.life, life, region ) ) {
-			initialLimb			 = true;
-			initialFlight.expire = 0;
-			limbPoint.Zero( );
-			limbVelocity.Zero( );
-			if ( active ) {
-				initialFlight = flight;
-				limbPoint	  = flight.worldOrigin;
-				limbVelocity  = flight.worldVelocity;
-			}
+			initialLimb	  = true;
+			initialFlight = flight;
+			limbPoint	  = flight.worldOrigin;
+			limbVelocity  = flight.worldVelocity;
 			PresentLimbMP( );
 		}
 		return true;

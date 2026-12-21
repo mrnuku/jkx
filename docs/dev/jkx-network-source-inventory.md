@@ -648,3 +648,7 @@ The later Siege weapon grant also carries EF_DOUBLE_AMMO in the high bit of the 
 ### W8 Outcast fragment baseline
 
 ServerWriteInitialReliableMessages now uses an appended JK2MP event with an exact 5 or 123 byte payload. ClientReceiveEvent validates the flight before accepting the life and defers presentation until the matching death. The live payload, snapshot layout and Academy path are unchanged. See [scope and outstanding checks](jkx-world-source-inventory.md#w8-outcast-fragment-baseline).
+
+### W8 Outcast fragment visibility
+
+This supersedes the five-byte fresh-join fallback. JK2MP now requires the full 123 bytes on initial delivery. InstanceClear discards pending cut events before map entity repopulation. Arena joins and repopulation target the affected viewer only. See [retail gates and qualification](jkx-world-source-inventory.md#w8-outcast-fragment-visibility).

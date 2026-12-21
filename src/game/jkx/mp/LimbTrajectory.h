@@ -5,10 +5,14 @@
 namespace jkx {
 constexpr int LIMB_THINK_MSEC = 100;
 
-// Late joins always receive the corpse cut. Only a complete, still-live
-// trajectory can also supply a loose part inside the event parameter limit.
+// CG_General creates a new model part only from its dead owner.
+// The queue may already contain that slot's next life.
+constexpr bool LimbOwnerJK2MP( bool spectator, bool dead, int health, int life, int cutLife, bool consumed ) {
+	return !spectator && dead && health <= 0 && life == cutLife && consumed;
+}
+
 constexpr bool LimbInitialSizeJK2MP( int bits, int flightBytes ) {
-	return bits == 5 * 8 || ( flightBytes > 0 && flightBytes <= 128 - 5 && bits == ( 5 + flightBytes ) * 8 );
+	return flightBytes > 0 && flightBytes <= 128 - 5 && bits == ( 5 + flightBytes ) * 8;
 }
 
 constexpr bool LimbInitialVisibleJK2MP( int expiry, int now ) {

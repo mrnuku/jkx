@@ -6564,3 +6564,7 @@ Both loading interfaces receive the same quoted campaign message from Session. O
 ### W8 Outcast fragment baseline
 
 The client copies the server pose transform and spin for the remaining lifetime, preserving a settled axis. It still samples the dead actor for the local mesh pose. Post-respawn pieces require independent appearance data. See [scope and outstanding checks](jkx-world-source-inventory.md#w8-outcast-fragment-baseline).
+
+### W8 Outcast fragment visibility
+
+The earlier proposed post-respawn mesh cache is unnecessary. A new client can duplicate the dead owner only while the matching part exists. The local corpse queue still owns its appearance separately. See [retail gates and qualification](jkx-world-source-inventory.md#w8-outcast-fragment-visibility).

@@ -821,3 +821,7 @@ The successful life gate in [SeverLimbMP](../../src/game/jkx/mp/Player.cpp "jkxM
 ### W8 Outcast fragment baseline
 
 DetachMP retains the original surface mask on the dead player even when no loose part survives. Reattach still restores the player on respawn. Impact damage stays with the server proxy. See [scope and outstanding checks](jkx-world-source-inventory.md#w8-outcast-fragment-baseline).
+
+### W8 Outcast fragment visibility
+
+Raven 85f5846 cg_ents.c:510–549 requires a dead owner for a new copy. Existing viewers may keep an independent piece after the owner respawns. A new viewer must never duplicate a respawned or reused slot. See [retail gates and qualification](jkx-world-source-inventory.md#w8-outcast-fragment-visibility).

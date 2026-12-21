@@ -81,7 +81,13 @@ static_assert( NoObjectImpactCue( jkx::ObjectImpactCue( jkx::gameVariant_t::JK3M
 static_assert( jkx::LimbBounceSP( true ) == 0.5f && jkx::LimbBounceSP( false ) == 0.25f );
 static_assert( !jkx::LimbStopsSP( 0.7f, 0 ) && !jkx::LimbStopsSP( 1, 40 ) && jkx::LimbStopsSP( 1, 39 ) );
 static_assert( jkx::LIMB_THINK_MSEC == 100 && jkx::EX_PHYS_STEP_MSEC == 50 );
-static_assert( jkx::LimbInitialSizeJK2MP( 40, 123 ) && jkx::LimbInitialSizeJK2MP( 1024, 123 ) );
+static_assert( jkx::LimbOwnerJK2MP( false, true, 0, 3, 3, true ) );
+static_assert( !jkx::LimbOwnerJK2MP( false, true, -1, 4, 3, true ) );
+static_assert( !jkx::LimbOwnerJK2MP( false, false, 100, 3, 3, true ) );
+static_assert( !jkx::LimbOwnerJK2MP( true, true, -1, 3, 3, true ) );
+static_assert( !jkx::LimbOwnerJK2MP( false, true, 0, 3, 3, false ) );
+static_assert( jkx::LimbInitialSizeJK2MP( 984, 118 ) && !jkx::LimbInitialSizeJK2MP( 40, 118 ) );
+static_assert( !jkx::LimbInitialSizeJK2MP( 40, 123 ) && jkx::LimbInitialSizeJK2MP( 1024, 123 ) );
 static_assert( !jkx::LimbInitialSizeJK2MP( 39, 123 ) && !jkx::LimbInitialSizeJK2MP( 41, 123 ) );
 static_assert( !jkx::LimbInitialSizeJK2MP( 1023, 123 ) && !jkx::LimbInitialSizeJK2MP( 1025, 123 ) );
 static_assert( !jkx::LimbInitialSizeJK2MP( 1032, 124 ) && !jkx::LimbInitialSizeJK2MP( 32, -1 ) );

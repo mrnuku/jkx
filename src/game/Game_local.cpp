@@ -4013,6 +4013,7 @@ void idGameLocal::InstanceClear( void ) {
 	// match both the world spawn ID and the arena number after repopulation.
 	if ( isClient && world && gameTitle != jkx::TITLE_UNSET ) {
 		eventQueue.Discard( GetSpawnId( world ), idWorldspawn::EVENT_SHADER_REMAP );
+		jkxMultiplayerPlayer::ClearInstanceLimbsJK2MP( eventQueue );
 	}
 
 	// note: clears all ents EXCEPT those in the instance
