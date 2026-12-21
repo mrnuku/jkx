@@ -4834,3 +4834,7 @@ Academy tests actual hilt availability and special move ownership before parry. 
 ### A2 roll-stab contact
 
 The Academy arena roll-stab uses the existing held move. It has a 400 ms attack power window and a five-point minimum on the special damage ramp. The existing ramp retains its two-point default for other attacks. ARevisitRollTest checks trigger costs, style damage, deadlines and snapshot admissibility. [Live roll and replay evidence](jkx-weapon-source-inventory.md#a2-roll-stab) covers the request only.
+
+### W8 NPC pickup integration
+
+The [NPC grant checks](jkx-world-source-inventory.md#w8-npc-saber-grants) exercised the shared hilt builder, Academy color selection and preserved offhand blade index on reload. Blade index 8 uses the second tint when present. The default remains the primary tint. No multiplayer loadout or snapshot fields changed.

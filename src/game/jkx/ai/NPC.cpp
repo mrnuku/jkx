@@ -4543,6 +4543,7 @@ bool jkxNPC::EquipBlaster( bool pistol ) {
 		}
 		Attach( attachment );
 	}
+	ReleasePickupSaber( );
 	spawnArgs.Set( "weapon_attack", pistol ? "bryar" : "e11" );
 	spawnArgs.SetBool( "weapon_none", false );
 	ForceTacticalUpdate( );
@@ -4819,6 +4820,22 @@ static jkx::weapon_t NPCAmmoPickup( const idItem &item, bool &ammoOnly, int &qua
 	return jkx::weapon_t::WP_NONE;
 }
 
+bool jkxNPC::GiveForceAmmoSP( int quantity, int count ) {
+	const char *kind = spawnArgs.GetString( "npc_class" );
+	const bool	jetpack =
+		AcademyBehavior( ) && ( !idStr::Icmp( kind, "bobafett" ) || !idStr::Icmp( kind, "rockettrooper" ) );
+	// NPC_Begin gives jetpack troops Levitation. Ordinary NPCs have no
+	// initial pool, but can still receive crystals through Touch_Item.
+	const int energy  = spawnArgs.GetInt( "forcePower", IsType( jkxJedi::Type ) || jetpack ? "100" : "0" );
+	const int maximum = jkxWeaponFire::AmmoMaximumSP( *this, "ammo_force", 100 );
+	const int gain	  = jkx::ForceCrystalGain( energy, quantity, count, maximum );
+	if ( !gain ) {
+		return false;
+	}
+	spawnArgs.SetInt( "forcePower", energy + gain );
+	return true;
+}
+
 bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 	const bool academy = AcademyBehavior( );
 	const bool dropped = EligibleDrop( item ) && CanRecoverWeapon( );
@@ -4867,18 +4884,11 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 		}
 		spawnArgs.SetInt( "ammo_emplaced", after );
 	} else if ( item.spawnArgs.FindKey( "inv_ammo_force" ) ) {
-		const char *kind	= spawnArgs.GetString( "npc_class" );
-		const bool	jetpack = academy && ( !idStr::Icmp( kind, "bobafett" ) || !idStr::Icmp( kind, "rockettrooper" ) );
-		// NPC_Begin gives jetpack troops Levitation. Ordinary NPCs have no
-		// initial pool, but can still receive crystals through Touch_Item.
-		const int energy = spawnArgs.GetInt( "forcePower", IsType( jkxJedi::Type ) || jetpack ? "100" : "0" );
-		const int maximum = jkxWeaponFire::AmmoMaximumSP( *this, "ammo_force", 100 );
-		const int gain	  = jkx::ForceCrystalGain( energy, item.spawnArgs.GetInt( "inv_ammo_force" ),
-												   item.spawnArgs.GetInt( "count" ), maximum );
-		if ( !gain ) {
+		if ( !GiveForceAmmoSP( item.spawnArgs.GetInt( "inv_ammo_force" ), item.spawnArgs.GetInt( "count" ) ) ) {
 			return false;
 		}
-		spawnArgs.SetInt( "forcePower", energy + gain );
+	} else if ( !idStr::Icmp( item.spawnArgs.GetString( "inv_weapon" ), "weapon_saber" ) ) {
+		PickupSaberSP( item.spawnArgs );
 	} else if ( armorQuantity > 0 ) {
 		if ( IsType( jkxGalakMech::Type ) ) {
 			if ( !static_cast<jkxGalakMech *>( this )->PickupArmor( armorQuantity ) ) {
@@ -5007,9 +5017,10 @@ void jkxNPC::TouchDroppedWeapons( ) {
 
 void jkxNPC::Disarm( ) {
 	if ( !spawnArgs.GetBool( "weapon_none" ) ) {
+		const int bit = jkx::NPCWeaponBit( jkxWeaponFire::Equipped( *this ) );
+		ReleasePickupSaber( );
 		// Forget ownership, not the ammo pool. Otherwise a full reserve
 		// rejects recovery of the lost gun as a redundant pickup.
-		const int bit = jkx::NPCWeaponBit( jkxWeaponFire::Equipped( *this ) );
 		spawnArgs.SetInt( "npc_weapons", spawnArgs.GetInt( "npc_weapons" ) & ~bit );
 		CancelWeaponCharge( );
 		CancelScriptedShots( );
@@ -5017,13 +5028,17 @@ void jkxNPC::Disarm( ) {
 		spawnArgs.Delete( "e11_drop" );
 		spawnArgs.Delete( "def_dropsItemE11" );
 		spawnArgs.SetBool( "weapon_none", true );
-		for ( int i = 0; i < attachments.Num( ); ++i ) {
-			idEntity *attachment = attachments[ i ].ent.GetEntity( );
-			if ( attachment != NULL && attachment->GetBindMaster( ) == this &&
-				 attachment->spawnArgs.GetBool( "weapon_attachment" ) ) {
-				attachment->Hide( );
-				attachment->PostEventMS( &EV_Remove, 0 );
-			}
+		RemoveGunAttachments( );
+	}
+}
+
+void jkxNPC::RemoveGunAttachments( ) {
+	for ( int i = 0; i < attachments.Num( ); ++i ) {
+		idEntity *attachment = attachments[ i ].ent.GetEntity( );
+		if ( attachment != NULL && attachment->GetBindMaster( ) == this &&
+			 attachment->spawnArgs.GetBool( "weapon_attachment" ) ) {
+			attachment->Hide( );
+			attachment->PostEventMS( &EV_Remove, 0 );
 		}
 	}
 }
