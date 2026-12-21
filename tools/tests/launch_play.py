@@ -176,7 +176,7 @@ class LauncherTest(unittest.TestCase):
             runtime = root / "runtime"
             client, module = LAUNCH["platform_filenames"]()
             for path in (runtime / client, runtime / "jkx" / module, runtime / "jkx/mod.json",
-                         runtime / "renderer-vk_x64.dll", root / "q4base/pak001.pk4"):
+                         runtime / "renderer-vk_x64.dll", root / "retail/q4base/pak001.pk4"):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b"fixture")
             (runtime / client).chmod(0o700)
@@ -189,10 +189,23 @@ class LauncherTest(unittest.TestCase):
                 args = LAUNCH["WRAPPERS"][f"Start-{name}-4K-Vulkan.cmd"].split()
                 plan = json.loads(subprocess.check_output([
                     sys.executable, str(LAUNCHER), *args, "--runtime", str(runtime),
-                    "--q4", str(root), "--validate-only"], text=True))
+                    "--q4", str(root / "retail"), "--validate-only"], text=True))
                 self.assertEqual(plan["map"], target)
                 argv = plan["command"]
                 settings = {argv[i + 1]: argv[i + 2] for i, arg in enumerate(argv) if arg == "+set"}
+                self.assertNotIn("jkx_enhanceModel", settings)
+                expected = runtime / "interactive" / ("pit" if target else "kejim")
+                for key in ("fs_savepath", "fs_homepath", "fs_devpath"):
+                    self.assertEqual(Path(settings[key]), expected)
+                self.assertEqual(Path(settings["fs_cachepath"]), runtime / "runtime-cache")
+                self.assertEqual(Path(settings["jkx_upscalePath"]), runtime)
+                pack = runtime / "jkx/jkxUpscale.pk4"
+                pack.write_bytes(b"fixture")
+                enhanced = json.loads(subprocess.check_output([
+                    sys.executable, str(LAUNCHER), *args, "--runtime", str(runtime),
+                    "--q4", str(root / "retail"), "--validate-only"], text=True))["command"]
+                self.assertEqual(enhanced[enhanced.index("jkx_enhanceModel") + 1], "auto")
+                pack.unlink()
                 for key, value in dict(r_renderApi="vulkan", r_useShadowMap="1", r_shadowMapCSM="1",
                                        r_shadowMapSunSize="2048", r_shadowMapAtlasSize="8192",
                                        r_shadows="1", r_borderless="1", r_fullscreen="0", r_screen="0",
@@ -207,7 +220,7 @@ class LauncherTest(unittest.TestCase):
                 self.assertEqual(hdr_args, args + ["--hdr-bloom"])
                 hdr = json.loads(subprocess.check_output([
                     sys.executable, str(LAUNCHER), *hdr_args, "--runtime", str(runtime),
-                    "--q4", str(root), "--validate-only"], text=True))
+                    "--q4", str(root / "retail"), "--validate-only"], text=True))
                 self.assertEqual(hdr["map"], target)
                 argv = hdr["command"]
                 actual = {argv[i + 1]: argv[i + 2] for i, arg in enumerate(argv) if arg == "+set"}

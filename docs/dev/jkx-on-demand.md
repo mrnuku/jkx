@@ -20,6 +20,8 @@ The lighting archive sits outside the normal search path. A grid must match its 
 
 ## Enhancement controls
 
+The development launchers keep player settings, logs and saves under `.install/interactive/<profile>`, renderer caches in `.install/runtime-cache` and screenshots in `.install/screenshots`. Back up those directories before replacing a development installation. All interactive JKX profiles set `jkx_upscalePath` to the runtime root and share verified textures under `.install/jkx/upscale`. Single-player shortcuts enable automatic enhancement when the model pack is installed. Multiplayer keeps its existing rendering defaults. Automated runs should omit the override so their generated textures stay in the isolated save profile.
+
 - Select original textures, automatic selection, SPAN, V3 or V4. Automatic selection probes a Vulkan tile and memory headroom on a cache miss. CPU inference requires an explicit console request.
 - Choose loading-time preparation or nearest-visible background processing. The graphics menu exposes Gameplay, Balanced and Maximum budgets through `jkx_enhancementBudget` values 0–2. One background worker runs at a time.
 - Use `jkxUpscale auto` to inspect the recommendation, `jkxUpscale imageName span cpu` to precompute an image manually or `jkxEnhanceMap v3` to process eligible loaded materials. `jkx_enhanceModel` overrides the selection for the next map. `jkx_traceEnhancement 1` logs selection, binding and blend weights.

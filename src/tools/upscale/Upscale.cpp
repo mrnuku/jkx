@@ -251,10 +251,14 @@ bool Material( Work &work, bool roughness ) {
 	return true;
 }
 
-// Read only the active writable profile. A PK4 entry with the same name
+// Interactive development launches share generated maps across profiles.
+// The filesystem uses fs_savepath when this startup-only root is empty.
+idCVar upscalePath( "jkx_upscalePath", "", CVAR_SYSTEM | CVAR_INIT, "root for generated PBR textures" );
+
+// Read only the selected writable directory. A PK4 entry with the same name
 // must never satisfy a cache lookup or supply an output checksum.
 idFile *OpenCacheFile( const char *path ) {
-	return fileSystem->OpenExplicitFileRead( fileSystem->RelativePathToOSPath( path, "fs_savepath" ) );
+	return fileSystem->OpenExplicitFileRead( fileSystem->RelativePathToOSPath( path, upscalePath.GetName( ) ) );
 }
 
 bool OutputDigest( const idStr &base, const char *name, int size, idStr &sums ) {
@@ -424,17 +428,17 @@ bool Publish( const Job &job ) {
 	const idStr	 colorPath	= base + "/color.tga";
 	const idStr	 normalPath = base + "/normal.tga";
 	const idStr	 roughPath	= base + "/roughness.tga";
-	if ( !R_WriteTGA( colorPath, work.color, width, height, false, "fs_savepath" ) ||
-		 !R_WriteTGA( normalPath, work.normal, width, height, false, "fs_savepath" ) ||
-		 !R_WriteTGA( roughPath, work.roughness, width, height, false, "fs_savepath" ) ) {
+	const char	*root		= upscalePath.GetName( );
+	if ( !R_WriteTGA( colorPath, work.color, width, height, false, root ) ||
+		 !R_WriteTGA( normalPath, work.normal, width, height, false, root ) ||
+		 !R_WriteTGA( roughPath, work.roughness, width, height, false, root ) ) {
 		common->Warning( "Failed to write %s", base.c_str( ) );
 		return false;
 	}
 	// Publish the checksums last so interrupted output never counts as complete.
 	idStr sums;
 	if ( !OutputDigests( base, bytes, sums ) ||
-		 fileSystem->WriteFile( base + "/SHA256SUMS", sums.c_str( ), sums.Length( ), "fs_savepath" ) !=
-			 sums.Length( ) ) {
+		 fileSystem->WriteFile( base + "/SHA256SUMS", sums.c_str( ), sums.Length( ), root ) != sums.Length( ) ) {
 		common->Warning( "Failed to verify output files in %s", base.c_str( ) );
 		return false;
 	}
