@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../sp/ClassDamage.h"
+
 namespace jk2 {
 
 // Outcast AI_GalakMech.cpp and g_combat.cpp (CheckArmor and G_Damage).
@@ -9,6 +11,14 @@ struct galakShield_t {
 	int					 armor			 = 0;
 	int					 rechargeCount	 = 0;
 	int					 rechargeTime	 = 0;
+
+	// Pickup_Armor replenishes STAT_ARMOR up to max health. Only the
+	// timed recharge in NPC_BSGM_Default checks room for the larger hull.
+	bool PickupArmor( int maxHealth, int quantity ) {
+		const int added = jkx::ArmorPickupAmount( armor, maxHealth, quantity );
+		armor += added;
+		return added > 0;
+	}
 
 	int SaberDamage( int damage ) {
 		if ( damage <= 0 ) {

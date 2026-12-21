@@ -4649,18 +4649,23 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 		}
 		spawnArgs.SetInt( "forcePower", energy + gain );
 	} else if ( armorQuantity > 0 ) {
-		// CheckArmor gives mechanical shields their own damage and recharge rules.
-		const char *kind = spawnArgs.GetString( "npc_class" );
-		if ( IsType( jkxGalakMech::Type ) || !idStr::Icmp( kind, "galakmech" ) || !idStr::Icmp( kind, "galak_mech" ) ||
-			 ( academy && ( !idStr::Icmp( kind, "assassin_droid" ) || !idStr::Icmp( kind, "vehicle" ) ) ) ) {
-			return false;
+		if ( IsType( jkxGalakMech::Type ) ) {
+			if ( !static_cast<jkxGalakMech *>( this )->PickupArmor( armorQuantity ) ) {
+				return false;
+			}
+		} else {
+			const char *kind = spawnArgs.GetString( "npc_class" );
+			if ( !idStr::Icmp( kind, "galakmech" ) || !idStr::Icmp( kind, "galak_mech" ) ||
+				 ( academy && ( !idStr::Icmp( kind, "assassin_droid" ) || !idStr::Icmp( kind, "vehicle" ) ) ) ) {
+				return false;
+			}
+			const int armor = spawnArgs.GetInt( "npc_shield" );
+			const int added = jkx::ArmorPickupAmount( armor, spawnArgs.GetInt( "health" ), armorQuantity );
+			if ( !added ) {
+				return false;
+			}
+			spawnArgs.SetInt( "npc_shield", armor + added );
 		}
-		const int armor = spawnArgs.GetInt( "npc_shield" );
-		const int added = jkx::ArmorPickupAmount( armor, spawnArgs.GetInt( "health" ), armorQuantity );
-		if ( !added ) {
-			return false;
-		}
-		spawnArgs.SetInt( "npc_shield", armor + added );
 	} else if ( amount > 0 ) {
 		const int  maximum = spawnArgs.GetInt( "health" );
 		const bool rage	   = gameLocal.time < spawnArgs.GetInt( "force_rage_until" );

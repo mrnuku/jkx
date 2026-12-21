@@ -3220,6 +3220,23 @@ static bool CheckProbeFlight( ) {
 }
 
 static bool CheckGalakSaberDamage( ) {
+	jk2::galakShield_t pickup;
+	pickup.Raise( );
+	if ( !pickup.PickupArmor( 1000, 25 ) || pickup.armor != 525 || !pickup.PickupArmor( 1000, 500 ) ||
+		 pickup.armor != 1000 || pickup.PickupArmor( 1000, 25 ) ) {
+		return false;
+	}
+	pickup.SaberDamage( 1000 );
+	if ( pickup.NeedsClearance( 100, 0 ) || !pickup.PickupArmor( 1000, 50 ) || pickup.armor != 50 ||
+		 pickup.NeedsClearance( 5101, 0 ) || pickup.rechargeTime != 5100 || pickup.rechargeCount != 1 ) {
+		return false;
+	}
+	pickup.SaberDamage( 50 );
+	if ( !pickup.NeedsClearance( 5101, 0 ) || !pickup.BreakGenerator( 26 ) || !pickup.PickupArmor( 1000, 25 ) ||
+		 pickup.rechargeTime != 0 || pickup.armor != 25 ) {
+		return false;
+	}
+
 	jk2::galakShield_t shield;
 	shield.Raise( );
 	for ( int i = 1; i <= 13; ++i ) {
