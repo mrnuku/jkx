@@ -12980,6 +12980,7 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 				decl += va( "\"%sholdables\" \"%d\"\n", key.c_str( ), profile.holdables );
 				decl += va( "\"%sextraAmmo\" \"%d\"\n", key.c_str( ), int( profile.extraAmmo ) );
 				decl += va( "\"%ssingleRocket\" \"%d\"\n", key.c_str( ), int( profile.singleRocket ) );
+				decl += va( "\"%sheavyMelee\" \"%d\"\n", key.c_str( ), int( profile.heavyMelee ) );
 			}
 			if ( !side.roundTarget.IsEmpty( ) ) {
 				decl += va( "\"siege%d_roundTarget\" \"%s\"\n", i + 1, side.roundTarget.c_str( ) );
@@ -28112,6 +28113,22 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			common->Warning( "jkxQ3Convert: Academy campaign export failed for %s", args.Argv( 3 ) );
 		} else {
 			common->Printf( "jkxQ3Convert: Academy campaign export complete %s\n", args.Argv( 3 ) );
+		}
+		return;
+	}
+	if ( args.Argc( ) == 3 && outputNamespace.academy && !idStr::Icmp( args.Argv( 1 ), "jk3-punch" ) ) {
+		assetSet_t	  assets;
+		uint64_t	  work	 = bspSettings_t( ).maximumReferences;
+		uint64_t	  output = 8u * 1024u * 1024u;
+		idList<idStr> owned;
+		flybyMedia_t  media = { assets, work, output, owned, idStr( outputNamespace.assets ) + "/melee", "", "", "" };
+		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportMeleeImpacts( media, true ) ) {
+			for ( int i = 0; i < owned.Num( ); ++i ) {
+				fileSystem->RemoveFileChecked( owned[ i ] );
+			}
+			common->Warning( "jkxQ3Convert: incomplete Academy punch impact" );
+		} else {
+			common->Printf( "jkxQ3Convert: exported Academy punch impact\n" );
 		}
 		return;
 	}

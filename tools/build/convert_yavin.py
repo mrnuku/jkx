@@ -1402,6 +1402,21 @@ def main():
                 if (RUNTIME / "jkx" / key).exists():
                     raise FileExistsError(key)
             promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
+        receipt = ROOT / ".tmp/jkx/jk3-punch.json"
+        keys = ["textures/jk3/melee/steam.jpg", "effects/jk3/melee.fx", "sound/jk3/melee.sndshd",
+                "materials/jk3/melee.mtr", *(f"sound/jk3/melee/punch{i}.wav" for i in range(1, 5))]
+        if receipt.exists():
+            previous = json.loads(receipt.read_text())
+            for key in keys:
+                if sha256((RUNTIME / "jkx" / key).read_bytes()).hexdigest() != previous.get(key):
+                    raise ValueError(f"Changed Academy melee asset {key}")
+        else:
+            run("academy-punch", ["+jkxQ3Convert", "--title", "jk3", "jk3-punch", str(base), "+quit"])
+            for key in keys:
+                require_file(game / key)
+                if (RUNTIME / "jkx" / key).exists():
+                    raise FileExistsError(key)
+            promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
         receipt = ROOT / ".tmp/jkx/jk3-specialist-effects.json"
         if receipt.exists():
             for key, digest in json.loads(receipt.read_text()).items():

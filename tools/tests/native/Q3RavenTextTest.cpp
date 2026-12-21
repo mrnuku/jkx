@@ -240,7 +240,7 @@ void TestSiegeProfiles( arena_t &scenario ) {
 		"ClassInfo { name \"Heavy Gunner\" weapons WP_BLASTER|WP_REPEATER maxhealth 125 maxarmor 100 startarmor 0 "
 		"holdables HI_EWEB|HI_YSALIMIRI|HI_SEEKER } description \"@GUNNER\"";
 	const char demo[] = "ClassInfo { name Demo weapons WP_BLASTER_PISTOL|WP_ROCKET_LAUNCHER starthealth 90 maxarmor 45 "
-						"classflags CFL_SINGLE_ROCKET|CFL_EXTRA_AMMO "
+						"classflags CFL_SINGLE_ROCKET|CFL_EXTRA_AMMO|CFL_HEAVYMELEE "
 						"holdables \"HI_SHIELD | HI_MEDPAC\" }";
 	const char scout[]	   = "ClassInfo { name Scout weapons WP_SABER|WP_CONCUSSION_RIFLE startarmor 30 }";
 	const char offense[]   = "name A FriendlyShader \"sprites/attack\" Classes { class2 Demo class1 \"Heavy Gunner\" }";
@@ -251,13 +251,13 @@ void TestSiegeProfiles( arena_t &scenario ) {
 	idList<siegeClass_t> classes;
 	Check( ReadSiegeClass( demo, sizeof( demo ) - 1, entry ) && entry.name == "Demo" && entry.maxHealth == 100 &&
 			   entry.weapons == ( ( 1 << 2 ) | ( 1 << 4 ) | ( 1 << 11 ) ) && entry.startHealth == 90 &&
-			   entry.startArmor == 45 && entry.extraAmmo && entry.singleRocket &&
+			   entry.startArmor == 45 && entry.extraAmmo && entry.singleRocket && entry.heavyMelee &&
 			   entry.holdables == ( ( 1 << 2 ) | ( 1 << 3 ) ),
 		   "Siege class flags and inherited starting armor" );
 	classes.Append( entry );
 	Check( ReadSiegeClass( assault, sizeof( assault ) - 1, entry ) && entry.maxHealth == 125 &&
 			   entry.startHealth == 100 && entry.maxArmor == 100 && entry.startArmor == 0 && !entry.extraAmmo &&
-			   !entry.singleRocket && entry.holdables == ( siegeEWeb | ( 1 << 1 ) ),
+			   !entry.singleRocket && !entry.heavyMelee && entry.holdables == ( siegeEWeb | ( 1 << 1 ) ),
 		   "Siege explicit zero armor or class-only holdable" );
 	classes.Append( entry );
 	siegeTeam_t			team;

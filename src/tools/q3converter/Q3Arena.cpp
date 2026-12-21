@@ -160,6 +160,8 @@ static void SiegeFlags( const char *value, siegeField_t field, siegeClass_t &ent
 			entry.extraAmmo = true;
 		} else if ( !token.Icmp( "CFL_SINGLE_ROCKET" ) ) {
 			entry.singleRocket = true;
+		} else if ( !token.Icmp( "CFL_HEAVYMELEE" ) ) {
+			entry.heavyMelee = true;
 		}
 		value += length;
 	}
