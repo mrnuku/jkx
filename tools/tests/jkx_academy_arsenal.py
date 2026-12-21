@@ -49,12 +49,45 @@ def check_callbacks(records, title):
                 raise ValueError((title, key, prefix, actual, wanted))
 
 
+def check_damage(records, title):
+    keys = ("damage", "altdamage", "splashdamage", "splashradius", "altsplashdamage", "altsplashradius")
+    expected = {
+        "none": (0, 0), "saber": (0, 0), "melee": (0, 0), "turret": (0, 0),
+        "bryar_pistol": (14, 14), "blaster_pistol": (14, 14), "bot_laser": (14, 14),
+        "blaster": (20, 20), "disruptor": (14, 12), "bowcaster": (45, 45),
+        "repeater": (8, 60, 0, 0, 60, 128),
+        "demp2": (15, 15, 0, 0, 15, 256),
+        "flechette": (15, 20, 0, 0, 20, 128),
+        "rocket_launcher": (100, 100, 100, 160, 100, 160),
+        "thermal": (100, 100, 90, 128, 90, 128),
+        "trip_mine": (150, 150, 90, 256, 90, 256),
+        "det_pack": (100, 100, 200, 200, 200, 128),
+        "stun_baton": (22, 22), "emplaced_gun": (150, 150), "tie_fighter": (150, 150),
+        "rapid_fire_conc": (150, 0), "atst_main": (25, 25), "atst_side": (75, 130, 10, 16, 130, 200),
+    }
+    if title == "jk3":
+        expected.update({
+            "concussion": (150, 225, 50, 300, 0, 0), "jawa": (14, 14),
+            "tusken_rifle": (0, 0), "tusken_staff": (0, 0), "scepter": (0, 0), "noghri_stick": (0, 0),
+        })
+    for weapon, values in expected.items():
+        fields = records.get("wp_" + weapon, {})
+        wanted = values + (0,) * (len(keys) - len(values))
+        actual = tuple(fields.get(key) for key in keys)
+        if actual != tuple(map(str, wanted)):
+            raise ValueError((title, weapon, "damage defaults", actual, wanted))
+    for name, fields in records.items():
+        if not name.startswith("wp_") and any(key in fields for key in keys):
+            raise ValueError((title, name, "non-weapon damage fields"))
+
+
 def check(path, title="jk3"):
     blocks = re.findall(rf"^entityDef {title}_data_(\w+) \{{\n([^}}]*)\}}", path.read_text(encoding="utf-8"), re.M)
     records = {key: dict(re.findall(r'"source_(\w+)" "([^"]*)"', body)) for key, body in blocks}
     if len(blocks) != len(records):
         raise ValueError(f"Duplicate {title} record")
     check_callbacks(records, title)
+    check_damage(records, title)
     fields = re.findall(r'"([^"]+)" "([^"]+)"', dict(blocks)["item_index"])
     index = {name.lower(): value for name, value in fields}
     expected_index = {}

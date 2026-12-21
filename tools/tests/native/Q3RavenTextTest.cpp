@@ -10,6 +10,7 @@
 #include "src/tools/q3converter/Q3ItemIndex.h"
 #include "src/tools/q3converter/Q3WeaponFields.h"
 #include "src/tools/q3converter/Q3MissileCallback.h"
+#include "src/tools/q3converter/Q3WeaponDamage.h"
 
 idCommon	 *common	 = NULL;
 idCVarSystem *cvarSystem = NULL;
@@ -33,6 +34,30 @@ static_assert( jkx::InitialVisrangeJK3( 0, 1000 ) == 0 );
 static_assert( jkx::InitialVisrangeJK3( 2000, 1001 ) == 700 );
 static_assert( jkx::InitialVisrangeJK3( 100, 1000 ) == 100 );
 static_assert( jkx::InitialVisrangeJK3( 1280, 1 ) == 1280 );
+
+void TestWeaponDamageDefaults( ) {
+	idDict fields;
+	Check( !ApplyWeaponDamageDefaults( "wp_concussion", false, fields ) &&
+			   !ApplyWeaponDamageDefaults( "wp_unknown", true, fields ) && !fields.GetNumKeyVals( ),
+		   "unknown or cross-title weapon acquired damage fields" );
+	fields.Set( "Damage", "0" );
+	fields.Set( "altDamage", "-2" );
+	fields.Set( "splashRadius", "6.25" );
+	Check( ApplyWeaponDamageDefaults( "WP_CONCUSSION", true, fields ) && fields.GetNumKeyVals( ) == 6 &&
+			   fields.GetInt( "damage", "-1" ) == 0 && fields.GetInt( "altdamage" ) == -2 &&
+			   fields.GetFloat( "splashradius" ) == 6.25f && fields.GetInt( "splashdamage" ) == 50 &&
+			   fields.GetInt( "altsplashdamage", "-1" ) == 0 && fields.GetFloat( "altsplashradius", "-1" ) == 0,
+		   "campaign damage fields lost independent overrides" );
+	fields.Clear( );
+	fields.Set( "splashdamage", "0" );
+	fields.Set( "altsplashdamage", "-1" );
+	fields.Set( "altsplashradius", "0.5" );
+	Check( ApplyWeaponDamageDefaults( "wp_det_pack", false, fields ) && fields.GetInt( "damage" ) == 100 &&
+			   fields.GetInt( "altdamage" ) == 100 && fields.GetInt( "splashdamage", "-1" ) == 0 &&
+			   fields.GetFloat( "splashradius" ) == 200 && fields.GetInt( "altsplashdamage" ) == -1 &&
+			   fields.GetFloat( "altsplashradius" ) == 0.5f,
+		   "Outcast splash overrides changed another mode" );
+}
 
 void TestCampaignItemIndex( ) {
 	campaignItemIndex_t records;
@@ -595,6 +620,7 @@ int main( int argc, char **argv ) {
 	}
 	TestClassSetDontFlee( );
 	TestCampaignItemIndex( );
+	TestWeaponDamageDefaults( );
 	TestCampaignMessage( );
 	TestArena( );
 	TestRavenSkin( );
