@@ -92,12 +92,48 @@ int jkxInference::DefaultGpu( ) noexcept try {
 const char *jkxInference::GpuName( int gpu ) noexcept try {
 #if NCNN_VULKAN
 	if ( gpu >= 0 && gpu < ncnn::get_gpu_count( ) ) {
-		return ncnn::get_gpu_info( gpu ).device_name( );
+		const ncnn::GpuInfo &info = ncnn::get_gpu_info( gpu );
+		if ( info.physicalDeviceProperties( ).deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU ) {
+			return info.device_name( );
+		}
 	}
 #endif
 	return nullptr;
 } catch ( ... ) {
 	return nullptr;
+}
+
+int jkxInference::AvailableGpuMiB( int gpu ) noexcept {
+#if NCNN_VULKAN
+	if ( !GpuName( gpu ) || !ncnn::vkGetPhysicalDeviceMemoryProperties2KHR ) {
+		return 0;
+	}
+	const ncnn::GpuInfo &info = ncnn::get_gpu_info( gpu );
+	if ( !info.support_VK_EXT_memory_budget( ) ) {
+		return 0;
+	}
+	VkPhysicalDeviceMemoryBudgetPropertiesEXT budget = { };
+	budget.sType									 = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
+	VkPhysicalDeviceMemoryProperties2KHR properties	 = { };
+	properties.sType								 = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2_KHR;
+	properties.pNext								 = &budget;
+	ncnn::vkGetPhysicalDeviceMemoryProperties2KHR( info.physicalDevice( ), &properties );
+	// A single allocation cannot span heaps. Use the largest local budget.
+	VkDeviceSize available = 0;
+	for ( uint32_t i = 0; i < properties.memoryProperties.memoryHeapCount; i++ ) {
+		if ( !( properties.memoryProperties.memoryHeaps[ i ].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT ) ||
+			 budget.heapBudget[ i ] <= budget.heapUsage[ i ] ) {
+			continue;
+		}
+		const VkDeviceSize freeBytes = budget.heapBudget[ i ] - budget.heapUsage[ i ];
+		if ( freeBytes > available ) {
+			available = freeBytes;
+		}
+	}
+	return int( available >> 20 );
+#else
+	return 0;
+#endif
 }
 
 bool jkxInference::Load( const void *param, size_t paramSize, const void *weights, size_t weightSize, int factor,

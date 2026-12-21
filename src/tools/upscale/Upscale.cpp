@@ -295,13 +295,95 @@ bool Process( const byte *src, int w, int h, const char *name, int gpu ) {
 }
 }
 
+bool Recommend( idStr &model, int &workers ) {
+	idStr selected = model;
+	selected.ToLower( );
+	// The current pipeline has one tile in flight. Keep originals available
+	// when either the adapter, the probe or the memory budget is unavailable.
+	workers = 1;
+	model	= "original";
+	if ( selected == "original" ) {
+		return true;
+	}
+	const bool automatic = selected == "auto";
+	if ( !automatic && selected != "span" && selected != "v3" && selected != "v4" ) {
+		return false;
+	}
+	sysMemoryStats_t memory = { };
+	Sys_GetCurrentMemoryStatus( memory );
+	const int gpu		= jkxInference::DefaultGpu( );
+	const int available = jkxInference::AvailableGpuMiB( gpu );
+	// Reserve headroom for the engine and desktop. These are conservative
+	// per-worker budgets for a full bake, including padded FP32 activations.
+	const int ram	   = memory.availPhysical - 1024;
+	const int vram	   = available - 512;
+	const int probeMiB = selected == "v4" ? 2048 : ( selected == "v3" ? 1024 : 512 );
+	if ( ram < probeMiB || vram < probeMiB ) {
+		common->Warning( "jkxUpscale lacks a sufficient memory budget (RAM %d MiB, Vulkan %d MiB available)",
+						 memory.availPhysical, available );
+		return false;
+	}
+
+	// Always time just one synchronous inference. Exclude PK4 reads, digest
+	// verification and pipeline setup. Never read or populate the image cache.
+	ModelData			   data;
+	idCrypto::SHA256Stream key;
+	jkxInference		   probe;
+	const char			  *probeName = automatic ? "span" : selected.c_str( );
+	if ( !ReadModel( probeName, data, key ) || !Load( probe, data, 4, gpu ) ) {
+		common->Warning( "jkxUpscale cannot load %s for the Vulkan benchmark", probeName );
+		return false;
+	}
+	constexpr int	  side = 128;
+	idTempArray<byte> input( side * side * 4 );
+	idTempArray<byte> output( side * side * 64 );
+	for ( int i = 0; i < side * side; i++ ) {
+		input[ i * 4 ]	   = byte( ( i % side ) * 2 );
+		input[ i * 4 + 1 ] = byte( ( i / side ) * 2 );
+		input[ i * 4 + 2 ] = byte( ( i ^ ( i / side ) ) & 255 );
+		input[ i * 4 + 3 ] = 255;
+	}
+	const unsigned start = Sys_Milliseconds( );
+	if ( !probe.Apply( input.Ptr( ), side, side, output.Ptr( ) ) ) {
+		common->Warning( "jkxUpscale Vulkan benchmark failed" );
+		return false;
+	}
+	const unsigned ms		= unsigned( Sys_Milliseconds( ) ) - start;
+	const int	   capacity = ram < vram ? ram : vram;
+	// Keep slower devices on SPAN. The larger graphs need more memory
+	// and substantially more computation per tile than the timing probe.
+	if ( automatic ) {
+		if ( ms <= 15 && capacity >= 4096 ) {
+			selected = "v4";
+		} else if ( ms <= 50 && capacity >= 2048 ) {
+			selected = "v3";
+		} else {
+			selected = "span";
+		}
+	}
+	common->Printf( "jkxUpscale %s on %s took %u ms per tile, RAM %d MiB and Vulkan %d MiB available. Recommended %s "
+					"with %d worker\n",
+					probeName, jkxInference::GpuName( gpu ), ms, memory.availPhysical, available, selected.c_str( ),
+					workers );
+	model = selected;
+	return true;
+}
+
 void Command( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 2 && !idStr::Icmp( args.Argv( 1 ), "auto" ) ) {
+		idStr model	  = "auto";
+		int	  workers = 1;
+		if ( !Recommend( model, workers ) ) {
+			common->Printf( "jkxUpscale recommends original textures\n" );
+		}
+		return;
+	}
 	const bool cpu	 = args.Argc( ) >= 3 && !idStr::Icmp( args.Argv( args.Argc( ) - 1 ), "cpu" );
 	const int  count = args.Argc( ) - ( cpu ? 1 : 0 );
 	idStr	   name	 = count == 3 ? args.Argv( 2 ) : "span";
 	name.ToLower( );
 	if ( count < 2 || count > 3 || ( name != "span" && name != "v3" && name != "v4" ) ) {
-		common->Printf( "Usage jkxUpscale imageName [span|v3|v4] [cpu]\n" );
+		common->Printf( "Usage jkxUpscale auto or jkxUpscale imageName [span|v3|v4] [cpu]\n" );
 		return;
 	}
 	const int gpu = cpu ? -1 : jkxInference::DefaultGpu( );
