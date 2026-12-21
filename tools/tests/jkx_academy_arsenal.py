@@ -1,14 +1,16 @@
 """Check native campaign declarations after convert_yavin.py arsenal."""
+import argparse
 from pathlib import Path
 import re
 
 
-def check(path):
-    blocks = re.findall(r"^entityDef jk3_data_(\w+) \{\n([^}]*)\}", path.read_text(encoding="utf-8"), re.M)
+def check(path, title="jk3"):
+    blocks = re.findall(rf"^entityDef {title}_data_(\w+) \{{\n([^}}]*)\}}", path.read_text(encoding="utf-8"), re.M)
     records = {key: dict(re.findall(r'"source_(\w+)" "([^"]*)"', body)) for key, body in blocks}
     if len(blocks) != len(records):
-        raise ValueError("Duplicate Academy record")
-    for group, expected in (("wp_", 29), ("ammo_", 10), ("itm_", 59)):
+        raise ValueError(f"Duplicate {title} record")
+    counts = (23, 10, 53) if title == "jk2" else (29, 10, 59)
+    for group, expected in zip(("wp_", "ammo_", "itm_"), counts, strict=True):
         total = sum(name.startswith(group) for name in records)
         if total != expected:
             raise ValueError((group, total, expected))
@@ -24,6 +26,20 @@ def check(path):
         for field in ("missilelightcolor", "altmissilelightcolor"):
             if field in fields and len(tuple(map(float, fields[field].split()))) != 3:
                 raise ValueError((key, field, fields[field]))
+    if title == "jk2":
+        for key, expected in (("blaster", 300), ("powercell", 300), ("metal_bolts", 400),
+                              ("rockets", 10), ("thermal", 10), ("tripmine", 5), ("detpack", 5)):
+            if int(records["ammo_" + key]["ammomax"]) != expected:
+                raise ValueError(f"Incorrect Outcast reserve for {key}")
+        for key, expected in (("bryar_pistol", (1, 1, 400, 400)), ("blaster_pistol", (2, 2, 400, 400)),
+                              ("det_pack", (1, 0, 800, 400)), ("blaster", (1, 2, 350, 150))):
+            fields = records["wp_" + key]
+            actual = tuple(int(fields[k]) for k in ("energypershot", "altenergypershot", "firetime", "altfiretime"))
+            if actual != expected:
+                raise ValueError((key, actual, expected))
+        if records["ammo_none"]["ammotype"] != "AMMO_NONE" or "wp_concussion" in records:
+            raise ValueError("Invalid Outcast table identity")
+        return
     for record, field, expected in (
         ("wp_blaster_pistol", "weaponclass", "weapon_blaster_pistol"),
         ("wp_bryar_pistol", "weaponclass", "weapon_bryar_pistol"),
@@ -70,5 +86,10 @@ def check_views(game):
 
 
 if __name__ == "__main__":
-    check_views(Path(__file__).resolve().parents[2] / ".install/jkx")
-    check(Path(__file__).resolve().parents[2] / ".install/jkx/def/jk3_arsenal_data.def")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--title", choices=("jk2", "jk3"), default="jk3")
+    title = parser.parse_args().title
+    game = Path(__file__).resolve().parents[2] / ".install/jkx"
+    if title == "jk3":
+        check_views(game)
+    check(game / "def" / f"{title}_arsenal_data.def", title)

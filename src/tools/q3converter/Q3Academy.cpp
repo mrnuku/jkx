@@ -43,7 +43,7 @@ bool WriteText( const idStr &path, const idStr &text ) {
 bool Source( assetSet_t &assets, const char *path, idList<byte> &bytes ) {
 	assetReference_t ref;
 	if ( !assets.Find( path, ref ) || !assets.Read( ref, bytes ) || !bytes.Num( ) ) {
-		common->Warning( "jkxQ3Convert: missing Academy input %s", path );
+		common->Warning( "jkxQ3Convert: missing campaign input %s", path );
 		return false;
 	}
 	bytes.Append( 0 );
@@ -2862,7 +2862,7 @@ bool Movies( assetSet_t &assets ) {
 
 // Academy's weapon, ammo and item tables use symbolic record keys and one
 // property per line. Later values replace earlier ones (Tusken rifle fireTime).
-bool ArsenalTable( assetSet_t &assets, const char *path, bool items, idDict &records, idStr &output ) {
+bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academy, idDict &records, idStr &output ) {
 	idDict itemDefaults;
 	if ( items ) {
 		itemDefaults.Set( "min", "-16 -16 -2" );
@@ -2916,8 +2916,13 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, idDict &rec
 			fields.Set( token, fieldValue );
 			lex.SkipRestOfLine( );
 		}
-		const bool	ammo = !items && fields.FindKey( "ammo" );
-		const char *key	 = items ? "itemname" : ammo ? "ammo" : "weapontype";
+		// Outcast spells the initial AMMO_NONE key AMMOTYPE, the same
+		// spelling used for a weapon's pool. Only the leading key identifies a row.
+		const bool	legacyNone = !academy && !items && fields.GetNumKeyVals( ) &&
+								 !fields.GetKeyVal( 0 )->GetKey( ).Icmp( "ammotype" ) &&
+								 !idStr::Icmp( fields.GetString( "ammotype" ), "AMMO_NONE" );
+		const bool	ammo	   = !items && fields.FindKey( "ammo" );
+		const char *key		   = items ? "itemname" : legacyNone ? "ammotype" : ammo ? "ammo" : "weapontype";
 		idStr		name = fields.GetString( key );
 		name.ToLower( );
 		if ( token != "}" || !name.Length( ) || records.FindKey( name ) || fields.GetNumKeyVals( ) == 0 ||
@@ -2936,7 +2941,7 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, idDict &rec
 			// IT_SetDefaults initializes each record before its overrides.
 			fields.SetDefaults( &itemDefaults );
 		}
-		output += "entityDef jk3_data_" + name + " {\n";
+		output += ( academy ? "entityDef jk3_data_" : "entityDef jk2_data_" ) + name + " {\n";
 		const char *const keys[] = { "weapontype",
 									 "ammo",
 									 "itemname",
@@ -3005,27 +3010,34 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, idDict &rec
 	return !lex.HadError( );
 }
 
-bool Arsenal( assetSet_t &assets ) {
+} // namespace
+
+bool BuildArsenalData( assetSet_t &assets, bool academy, idStr &output ) {
 	idDict records;
-	idStr  output;
-	if ( !ArsenalTable( assets, "ext_data/weapons.dat", false, records, output ) ||
-		 !ArsenalTable( assets, "ext_data/items.dat", true, records, output ) ) {
+	if ( !ArsenalTable( assets, "ext_data/weapons.dat", false, academy, records, output ) ||
+		 !ArsenalTable( assets, "ext_data/items.dat", true, academy, records, output ) ) {
 		return false;
 	}
-	const char *const required[] = { "wp_blaster_pistol",
-									 "wp_bryar_pistol",
-									 "wp_concussion",
+	const char *const shared[] = { "wp_blaster_pistol", "wp_bryar_pistol",	"wp_blaster",
+								   "wp_saber",			"ammo_blaster",		"ammo_rockets",
+								   "ammo_powercell",	"ammo_metal_bolts", "itm_bacta_pickup" };
+	for ( const char *name : shared ) {
+		if ( !records.FindKey( name ) ) {
+			common->Warning( "jkxQ3Convert: missing campaign arsenal record %s", name );
+			return false;
+		}
+	}
+	if ( !academy ) {
+		common->Printf( "jkxQ3Convert: Outcast arsenal records %d\n", records.GetNumKeyVals( ) );
+		return true;
+	}
+	const char *const required[] = { "wp_concussion",
 									 "wp_melee",
 									 "wp_jawa",
 									 "wp_tusken_rifle",
 									 "wp_tusken_staff",
 									 "wp_noghri_stick",
 									 "wp_scepter",
-									 "ammo_blaster",
-									 "ammo_rockets",
-									 "ammo_powercell",
-									 "ammo_metal_bolts",
-									 "itm_bacta_pickup",
 									 "itm_seeker_pickup",
 									 "itm_blaster_pistol_pickup",
 									 "itm_concussion_rifle_pickup" };
@@ -3036,10 +3048,14 @@ bool Arsenal( assetSet_t &assets ) {
 		}
 	}
 	common->Printf( "jkxQ3Convert: Academy arsenal records %d\n", records.GetNumKeyVals( ) );
-	return WriteText( "def/jk3_arsenal_data.def", output );
+	return true;
 }
 
-} // namespace
+bool ExportArsenalBatch( assetSet_t &assets, bool academy ) {
+	idStr output;
+	return BuildArsenalData( assets, academy, output ) &&
+		   WriteText( academy ? "def/jk3_arsenal_data.def" : "def/jk2_arsenal_data.def", output );
+}
 
 #include "MovementMedia.inl"
 #include "Q3TargetPrint.inl"
@@ -3288,7 +3304,7 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 			   WriteText( "def/jk3_sabers.def", definitions );
 	}
 	if ( task == "arsenal" ) {
-		return Arsenal( assets );
+		return ExportArsenalBatch( assets, true );
 	}
 	if ( task == "character" && args.Argc( ) == 5 ) {
 		return Character( assets, args.Argv( 4 ) );

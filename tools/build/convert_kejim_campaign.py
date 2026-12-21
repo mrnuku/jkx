@@ -76,6 +76,7 @@ PHASES = {
         ("jk2-force-lightning", "materials/jk2/force_lightning.mtr"),
     ),
     "arsenal": (
+        ("jk2-arsenal-data", "def/jk2_arsenal_data.def"),
         ("jk2-saber-directions", "def/saber_directions.def"),
         ("jk2-saber-styles", "def/saber_styles.def"),
         ("jk2-player-saber", "def/player_saber.def"),
