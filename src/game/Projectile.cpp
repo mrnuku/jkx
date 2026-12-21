@@ -18,6 +18,8 @@
 #include "jkx/combat/Accuracy.inl"
 #include "jkx/weapon/WeaponSaber.h"
 #include "jkx/weapon/RocketIntercept.h"
+#include "jkx/weapon/DeployedCharge.h"
+#include "jkx/weapon/Explosive.h"
 #include "jkx/weapon/MissileBounce.h"
 #include "jkx/weapon/TurretBolt.h"
 #include "jkx/mp/MissileLaunch.inl"
@@ -578,8 +580,8 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 		}
 	}
 
-	if ( spawnArgs.GetBool( "corpse_impacts" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 GetGameTitle( ) != jkx::TITLE_UNSET ) {
+	if ( spawnArgs.GetBool( "corpse_impacts" ) && !spawnArgs.GetBool( "flechette_grenade" ) &&
+		 gameLocal.world != NULL && !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
 		clipMask |= CONTENTS_CORPSE;
 	}
 
@@ -629,7 +631,9 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 				fuse = 0.0f;
 			}
 			PostEventSec( &EV_Explode, fuse );
-		} else {
+		} else if ( !IsType( jkxDeployedCharge::Type ) ) {
+			// Deployed charges replace the missile think function on contact.
+			// Their own timers cover flight, attachment and manual detonation.
 			fuse -= timeSinceFire;
 			if ( fuse < 0.0f ) {
 				fuse = 0.0f;
@@ -2193,6 +2197,9 @@ idProjectile::Event_RadiusDamage
 ================
 */
 void idProjectile::Event_RadiusDamage( idEntity *ignore ) {
+	if ( IsType( jkxDeployedCharge::Type ) && static_cast<jkxDeployedCharge *>( this )->ApplyDeploymentSplash( ) ) {
+		return;
+	}
 	if ( jkx::FlechetteSplashMP( *this, ignore, damagePower, hitCount ) ) {
 		return;
 	}
@@ -2336,12 +2343,13 @@ void idProjectile::Explode( const trace_t *collision, const bool showExplodeFX, 
 	Hide();
 	FreeLightDef();
 
-	// Arena DetPackBlow applies splash at the charge itself, including
-	// when attached to a moving surface.
-	// RocketDie detonates in flight. There is no impact plane to clear.
+	// WP_Explode and laserTrapExplode use the mounted origin. The SP
+	// thermal fuse even computes a raised point but never passes it to
+	// G_RadiusDamage. WP_flechette_alt_blow uses the trajectory point.
 	const bool intercepted = !collision && spawnArgs.GetBool( "interceptable_rocket" );
-	if ( !gameLocal.isMultiplayer ||
-		 ( spawnArgs.GetInt( "deploy" ) != 2 && !intercepted && !jkx::FlechetteGrenadeMP( *this ) ) ) {
+	const bool campaignFuse = !collision && !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET &&
+							  ( IsType( jkxThermalProjectile::Type ) || spawnArgs.GetBool( "flechette_grenade" ) );
+	if ( !campaignFuse && !IsType( jkxDeployedCharge::Type ) && !intercepted && !jkx::FlechetteGrenadeMP( *this ) ) {
 		GetPhysics( )->SetOrigin( GetPhysics( )->GetOrigin( ) + 8.0f * normal );
 	}
 
@@ -2558,12 +2566,24 @@ void idProjectile::Event_Explode( void ) {
 	gameLocal.currentThinkingEntity = think;
 }
 
+static bool GuidedLauncherMP( const idProjectile &projectile ) {
+	return gameLocal.isMultiplayer && projectile.GetGameTitle( ) != jkx::TITLE_UNSET &&
+		   !idStr::Icmp( projectile.GetEntityDefName( ), "rocket_guided" ) &&
+		   projectile.IsType( idGuidedProjectile::Type );
+}
+
 /*
 ================
 idProjectile::Event_Fizzle
 ================
 */
 void idProjectile::Event_Fizzle( void ) {
+	// Both MP releases replace CreateMissile's ten-second free with
+	// rocketThink while locked. GuideTo runs after Launch posts this event.
+	if ( GuidedLauncherMP( *this ) &&
+		 static_cast<idGuidedProjectile *>( this )->GetGuideType( ) == idGuidedProjectile::GUIDE_ENTITY ) {
+		return;
+	}
 	idEntity* think = gameLocal.currentThinkingEntity;
 	gameLocal.currentThinkingEntity = this;
 	Fizzle();
@@ -3023,7 +3043,22 @@ bool idGuidedProjectile::GetGuideDir ( idVec3 &outDir, float& outDist  ) {
 	}
 	
 	switch ( guideType ) {
-		case GUIDE_ENTITY:
+		case GUIDE_ENTITY: {
+			if ( GuidedLauncherMP( *this ) ) {
+				const idEntity *target = guideEnt.GetEntity( );
+				const bool		player = target && target->IsType( idPlayer::Type );
+				const bool		cloaked =
+					player && static_cast<const idPlayer *>( target )->PowerUpActive( POWERUP_INVISIBILITY );
+				if ( jkx::LauncherLostTarget( jkx::GameVariant( GetGameTitle( ), true ), player && target->health > 0,
+											  cloaked ) ) {
+					CancelGuide( );
+					if ( !gameLocal.isClient ) {
+						CancelEvents( &EV_Fizzle );
+						PostEventMS( &EV_Fizzle, jkx::launcherLifetimeMP );
+					}
+					return false;
+				}
+			}
 			// If the guide entity is gone or dead then cancel the guide
 			if ( !guideEnt.GetEntity ( ) || (guideEnt->fl.takedamage && guideEnt->health <= 0 ) ) {
 				CancelGuide ( );
@@ -3049,6 +3084,7 @@ bool idGuidedProjectile::GetGuideDir ( idVec3 &outDir, float& outDist  ) {
 			}
 			outDir -= physicsObj.GetOrigin();
 			break;
+		}
 
 		case GUIDE_POS:
 			outDir = guidePos - physicsObj.GetOrigin();

@@ -4093,6 +4093,9 @@ bool rvWeapon::GetNominalShotRay( idVec3 &origin, idVec3 &direction ) {
 		}
 	}
 	if ( retail ) {
+		if ( !arena && weapon == jkx::weapon_t::WP_DET_PACK ) {
+			origin -= aim[ 0 ] * 4.0f;
+		}
 		origin = jkxBoltProjectile::TraceSetStart( *owner, origin, weapon, wsfl.zoom );
 	}
 	direction = aim[ 0 ];
@@ -4327,6 +4330,10 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 	// Keep muzzle flashes on the attachment. Clear the shot once before
 	// the authoritative launch and the client's predicted presentation.
 	if ( sharedWeapon != jkx::weapon_t::WP_NONE && !owner->IsVRHandAiming( ) ) {
+		if ( !gameLocal.isMultiplayer && sharedWeapon == jkx::weapon_t::WP_DET_PACK ) {
+			// WP_DropDetPack backs off before the campaign muzzle clearance.
+			muzzleOrigin -= GetAttackAimAxis( muzzleAxis )[ 0 ] * 4.0f;
+		}
 		muzzleOrigin = jkxBoltProjectile::TraceSetStart( *owner, muzzleOrigin, sharedWeapon, altAttack );
 	}
 	// The attack is either a hitscan or a launched projectile, do that now.

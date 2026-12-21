@@ -2,6 +2,27 @@
 #include "ClassicHud.h"
 #include "HudState.h"
 #include "../Player.h"
+#include "../../../Weapon.h"
+#include "../../weapon/WeaponRocket.h"
+#include "../RocketLock.h"
+#include "../../jk3mp/Siege.h"
+
+void jkxClassicMatchHud::DrawRocketLock( idPlayer &view ) {
+	if ( view.weapon && view.weapon->IsType( jkxWeaponRocket::Type ) ) {
+		const int time = static_cast<jkxWeaponRocket *>( view.weapon )->LockTime( );
+		if ( time > 0 ) {
+			const int count = jkx::rocketLock_t::Wedges( time, jkx::SiegeJK3MP( ) );
+			renderSystem->SetColor4( 1, .15f, .08f, 1 );
+			for ( int i = 0; i < count; i++ ) {
+				const float angle = i * idMath::PI / 4;
+				renderSystem->DrawStretchPic( 318 + 15 * idMath::Cos( angle ), 238 + 20 * idMath::Sin( angle ), 3, 4, 0,
+											  0, 1, 1, declManager->FindMaterial( "_white" ) );
+			}
+			renderSystem->SetColor( colorWhite );
+		}
+	}
+}
+
 
 void jkxClassicMatchHud::Text( const char *text, float x, float y, float width, const idVec4 &color, float size,
 							   bool alignRight ) {

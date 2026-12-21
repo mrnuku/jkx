@@ -1,4 +1,4 @@
-"""Check campaign weapon drops and one primed, unboosted thermal release on each SP title."""
+"""Check campaign weapon drops, including NPC thermal windup and player charge."""
 import argparse
 import math
 from pathlib import Path
@@ -35,10 +35,11 @@ def run(q4, title, cause):
     for index, (name, actor, weapon) in enumerate((
         ("rifle", "stormtrooper", "e11"), ("cells", "stormtrooper", "demp2"),
         ("belt", "stormtrooper", "thermal"), ("imperial", "default_imperial", "bryar"),
+        ("thrower", "stormtrooper", "thermal"),
     )):
         commands.append(
             f'spawn {actor} name {name} title {title} weapon_attack {weapon} team 1 ignore_enemies 1 '
-            f'health 30 passive 1 neverDormant 1 angle {90 * (index + 1)} origin "{x + index * 64} {y} {z}"'
+            f'health 30 passive 1 neverDormant 1 angle {90 * (index + 1) % 360} origin "{x + index * 64} {y} {z}"'
         )
     commands.extend([
         "wait 10", "damage rifle 100 damage_force_lightning",
@@ -54,14 +55,19 @@ def run(q4, title, cause):
         output.write("\n".join(commands) + "\n")
     try:
         with script.open("x", encoding="ascii") as output:
-            output.write('''#ifndef JKX_NATIVE_KILL_EVENT
+            output.write('''scriptEvent void attack( string attackName, string jointName );
+#ifndef JKX_NATIVE_KILL_EVENT
 #define JKX_NATIVE_KILL_EVENT
 scriptEvent void jkxKill( string target, string source );
 #endif
 void killTwice() {
     entity victim = sys.getEntity("cells");
+    entity thrower = sys.getEntity("thrower");
     victim.jkxKill("self", "direct_drop");
     victim.jkxKill("self", "duplicate_drop");
+    thrower.attack("thermal", "rhand");
+    thrower.jkxKill("self", "windup_drop");
+    thrower.jkxKill("self", "duplicate_drop");
 }
 ''')
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4, profile, ROOT / ".tmp/jkx/runtime-cache",
@@ -70,12 +76,15 @@ void killTwice() {
         for path in (cfg, script, *saves):
             path.unlink(missing_ok=True)
     data = log.partition("DROP_START")[2].partition("DROP_END")[0]
-    items = re.findall(r"JKX_SP_DROP actor=(rifle|cells|belt|imperial|player1) item=(\S+) count=(\d+)", data)
+    items = re.findall(r"JKX_SP_DROP actor=(rifle|cells|belt|imperial|player1|thrower) item=(\S+) count=(\d+)", data)
+    # Player charge uses BOTH_THERMAL_READY. Only the NPC's BOTH_ATTACK10
+    # releases a live grenade, even if the player is charging alternate fire.
+    belt = "weapon_thermal_pickup" if academy else "ammo_thermal"
     expected = [("rifle", "item_e11", "15"), ("cells", "item_demp2", "10"),
-                ("belt", "weapon_thermal_pickup" if academy else "ammo_thermal", "4")]
-    releases = re.findall(r"JKX_SP_DROP actor=player1 item=thermal_projectile speed=(\S+)", data)
+                ("belt", belt, "4"), ("player1", belt, "0")]
+    releases = re.findall(r"JKX_SP_DROP actor=(\S+) item=thermal_projectile speed=(\S+)", data)
     print(game / f"logs/{label}.log", items, releases)
-    if items != expected or releases != ["135.0"] or "JKX_THERMAL_SHOT" in data:
+    if items != expected or releases != [("thrower", "135.0")] or "JKX_THERMAL_SHOT" in data:
         raise AssertionError((items, expected, releases))
     launches = re.findall(r"JKX_SP_DROP actor=(rifle|cells|belt) item=\S+ count=\d+ yaw=(\S+) "
                           r"velocity=(\S+ \S+ \S+) side=([01]) owner=(-?\d+)", data)

@@ -4865,6 +4865,17 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "BryarTest.inl"
 #include "DempTest.inl"
 #include "DisruptorTest.inl"
+#include "DeployTest.inl"
+#include "ExplosiveTest.inl"
+#include "ThermalDropTest.inl"
+
+static_assert( jkx::rocketLock_t::Wedges( 74, false ) == 0 && jkx::rocketLock_t::Wedges( 600, false ) == 8 );
+static_assert( jkx::rocketLock_t::Wedges( 1199, true ) == 7 && jkx::rocketLock_t::Wedges( 1200, true ) == 8 );
+static_assert( !jkx::rocketLock_t::Guided( 749, false ) && jkx::rocketLock_t::Guided( 750, false ) );
+static_assert( !jkx::rocketLock_t::Guided( 1499, true ) && jkx::rocketLock_t::Guided( 1500, true ) );
+static_assert( !jkx::rocketLock_t::Replace( true, false, 600, 100 ) );
+static_assert( jkx::rocketLock_t::Replace( true, false, 601, 100 ) );
+static_assert( !jkx::rocketLock_t::Replace( true, true, 601, 100 ) );
 #include "src/game/jkx/weapon/Bowcaster.h"
 
 static_assert( jkx::BowcasterDamageMP( 1 ) == 50 );

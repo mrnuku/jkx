@@ -383,6 +383,9 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 								  SCREEN_HEIGHT + ( frame.y + 92 - SCREEN_HEIGHT ) * scale, 125, colorWhite, 1.f,
 								  true );
 	}
+	if ( gameLocal.isMultiplayer ) {
+		jkxClassicMatchHud::DrawRocketLock( player );
+	}
 	DrawAmmo( player, *layout, style );
 	if ( boss && boss->health > 0 ) {
 		DrawClassicHealthMeter( boss->health, playerHud->GetStateInt( "boss_maxhealth" ), true );

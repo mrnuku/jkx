@@ -6,6 +6,7 @@
 #include "../mp/RocketLock.h"
 #include "../mp/Player.h"
 #include "Weapon.h"
+#include "../jk3mp/Siege.h"
 
 
 CLASS_DECLARATION( jkxWeapon, jkxWeaponRocket )
@@ -116,10 +117,13 @@ void jkxWeaponRocket::UpdateLock( ) {
 
 void jkxWeaponRocket::UpdateRocketLockMP( ) {
 	const int	 now   = gameLocal.time;
-	const idVec3 start = owner->GetEyePosition( );
-	const idVec3 end   = start + owner->viewAngles.ToForward( ) * 2048.0f;
+	const idMat3 aim	 = owner->viewAngles.ToMat3( );
+	const bool	 academy = owner->GetGameTitle( ) == jkx::GAME_JK3;
+	const idVec3 start =
+		jkxWeaponFire::CalcMuzzlePointMP( jkx::weapon_t::WP_ROCKET_LAUNCHER, academy, owner->GetEyePosition( ), aim );
+	const idVec3 end = start + aim[ 0 ] * 2048.0f;
 	trace_t		 hit;
-	gameLocal.TracePoint( owner, hit, start, end, MASK_SHOT_BOUNDINGBOX, owner );
+	gameLocal.TracePoint( owner, hit, start, end, MASK_PLAYERSOLID, owner );
 	idEntity *target = hit.fraction < 1.0f && hit.c.entityNum >= 0 && hit.c.entityNum < MAX_CLIENTS
 						   ? gameLocal.entities[ hit.c.entityNum ]
 						   : NULL;
@@ -127,29 +131,41 @@ void jkxWeaponRocket::UpdateRocketLockMP( ) {
 		gameLocal.Printf( "JKX_ROCKET_AIM slot=%d hit=%d eligible=%d start=(%s) end=(%s)\n", owner->entityNumber,
 						  hit.c.entityNum, IsLockCandidate( target ), start.ToString( ), hit.endpos.ToString( ) );
 	}
-	if ( !IsLockCandidate( target ) ) {
+	// The trace can spend the lock on a teammate. Check hostility again
+	// when drawing the indicator and when actually firing the missile.
+	if ( target &&
+		 ( target == owner || !target->IsType( idPlayer::Type ) || target->GetInstance( ) != owner->GetInstance( ) ||
+		   static_cast<idPlayer *>( target )->spectating ) ) {
 		target = NULL;
 	}
-	if ( !IsLockCandidate( lockTarget.GetEntity( ) ) || !jkx::rocketLock_t::Retain( now, lockSeenTime ) ) {
+	idEntity *locked = lockTarget.GetEntity( );
+	if ( jkx::rocketLock_t::Replace( locked != NULL, locked == target, now, lockSeenTime ) ) {
 		ClearLock( );
-	}
-	if ( !lockTarget.GetEntity( ) && target ) {
 		lockTarget	   = target;
 		rocketLockTime = now;
+		locked		   = target;
 	}
-	if ( !target || target != lockTarget.GetEntity( ) ) {
+	if ( !locked ) {
 		return;
 	}
-	lockSeenTime	   = now;
+	if ( locked == target ) {
+		lockSeenTime = now;
+	} else if ( !target && ( !academy || hit.fraction == 1.0f || hit.c.entityNum >= ENTITYNUM_WORLD ) ) {
+		// Freeze the visible wedges on a miss. Release still uses the
+		// original lock time, including time spent off target.
+		return;
+	}
+	const bool siege	= jkx::SiegeJK3MP( );
 	const int previous = lockMsec;
-	lockMsec		   = now - rocketLockTime;
-	if ( previous < jkx::rocketLock_t::feedback && lockMsec >= jkx::rocketLock_t::feedback ) {
+	lockMsec			= now - rocketLockTime;
+	if ( jkx::rocketLock_t::Wedges( previous, siege ) < 8 && jkx::rocketLock_t::Wedges( lockMsec, siege ) == 8 &&
+		 IsLockCandidate( locked ) ) {
 		if ( owner->IsLocalClient( ) ) {
 			StartSound( "snd_lock", SND_CHANNEL_ITEM, 0, false, NULL );
 		}
 		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 			gameLocal.Printf( "JKX_ROCKET_LOCK slot=%d target=%d elapsed=%d\n", owner->entityNumber,
-							  target->entityNumber, lockMsec );
+							  locked->entityNumber, lockMsec );
 		}
 	}
 }
@@ -200,7 +216,7 @@ void jkxWeaponRocket::OnLaunchProjectile( idProjectile *projectile ) {
 	bool	   guided	 = false;
 	if ( altFire && gameLocal.isMultiplayer ) {
 		const int elapsed = target ? gameLocal.time - rocketLockTime : 0;
-		guided			  = IsLockCandidate( target ) && elapsed >= jkx::rocketLock_t::guidance;
+		guided			  = IsLockCandidate( target ) && jkx::rocketLock_t::Guided( elapsed, jkx::SiegeJK3MP( ) );
 		if ( guided ) {
 			static_cast<idGuidedProjectile *>( projectile )->GuideTo( target );
 		}

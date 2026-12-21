@@ -6582,3 +6582,7 @@ Release compilation and semantic review cover the ownership change. Check thrown
 ### A4 direct-fire integration
 
 Remote charge now uses the world attachment and local viewer. The shooter owns camera feedback. Compare charge levels one and five on a remote client and check segmented Outcast and single Academy campaign beams. See [A4 weapon evidence](jkx-weapon-source-inventory.md#a4-direct-fire-and-penetration). Live verification remains scheduled for A9.
+
+### A5 multiplayer lock feedback
+
+[DrawRocketLock](../../src/game/jkx/mp/hud/ClassicHud.cpp "jkxClassicMatchHud::DrawRocketLock") now serves both Classic arena paths. The first step appears after 75 ms or 150 ms in Siege. Eight steps fill the indicator, while ten permit guidance. The previously indexed Outcast DrawPlayer branch delegates to this shared owner. Target-space marker placement and individual tick audio remain open in both titles. See [A5 timing and pending checks](jkx-weapon-source-inventory.md#a5-explosive-lifecycle).

@@ -1,14 +1,15 @@
 #include "DeathDrops.h"
 #include "DamagePolicy.h"
-#include "../weapon/WeaponThermal.h"
+#include "weapon/ThermalDrop.h"
+#include "../weapon/BoltProjectile.h"
 #include "../weapon/SaberBlade.h"
 
 namespace jkx {
 
 static void DropThermal( idActor &actor, rvWeapon *weapon ) {
-	idVec3 origin;
-	idMat3 axis;
-	actor.GetViewPos( origin, axis );
+	// Use the last aim, before GetViewPos substitutes the death camera.
+	const idVec3 forward = actor.viewAxis[ 0 ];
+	idVec3		 origin	 = actor.GetEyePosition( );
 	if ( weapon ) {
 		idMat3 muzzle;
 		weapon->GetAttackMuzzle( origin, muzzle );
@@ -19,8 +20,10 @@ static void DropThermal( idActor &actor, rvWeapon *weapon ) {
 			actor.GetJointWorldTransform( hand, gameLocal.time, origin, joint );
 		}
 	}
+	origin = jkxBoltProjectile::TraceSetStart( actor, origin, weapon_t::WP_THERMAL, false );
 	idDict args;
 	args.Set( "classname", "thermal_projectile" );
+	args.Set( "title", GameTitleName( actor.GetGameTitle( ) ) );
 	args.SetVector( "origin", origin );
 	idEntity *spawned = NULL;
 	if ( !gameLocal.SpawnEntityDef( args, &spawned ) || !spawned || !spawned->IsType( idProjectile::Type ) ) {
@@ -28,11 +31,14 @@ static void DropThermal( idActor &actor, rvWeapon *weapon ) {
 		return;
 	}
 	idProjectile &projectile = *static_cast<idProjectile *>( spawned );
-	projectile.Create( &actor, origin, axis[ 0 ] );
-	projectile.Launch( origin, axis[ 0 ], vec3_origin );
+	projectile.Create( &actor, origin, forward );
+	projectile.Launch( origin, forward, vec3_origin );
 	// WP_DropThermal always releases primary with only one Raven frame
 	// of charge. FinishProjectile skips the living thrower's upward kick.
-	jkxWeaponFire::FinishProjectile( projectile, weapon_t::WP_THERMAL, 100 );
+	jkxWeaponFire::FinishProjectile( projectile, weapon_t::WP_THERMAL, thermalDropChargeSP );
+	idVec3 velocity = projectile.GetPhysics( )->GetLinearVelocity( );
+	velocity.SnapInt( );
+	projectile.GetPhysics( )->SetLinearVelocity( velocity );
 	if ( developer.GetBool( ) ) {
 		gameLocal.Printf( "JKX_SP_DROP actor=%s item=thermal_projectile speed=%.1f\n", actor.GetName( ),
 						  projectile.GetPhysics( )->GetLinearVelocity( ).Length( ) );
@@ -166,10 +172,9 @@ void TossClientItems( idActor &actor, idEntity *inflictor, hitLoc_t hit, const c
 		return;
 	}
 	if ( weapon == weapon_t::WP_THERMAL ) {
-		const idAnimBlend *torso = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
-		if ( ( held && held->IsType( jkxWeaponThermal::Type ) &&
-			   static_cast<jkxWeaponThermal *>( held )->NetworkChargeStart( ) >= 0 ) ||
-			 ( !player && !idStr::Icmp( torso->AnimFullName( ), "BOTH_ATTACK10" ) ) ) {
+		idAnimator &rig = *actor.GetAnimator( );
+		if ( PrimedThermalSP( weapon, rig.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ),
+							  rig.GetAnim( "BOTH_ATTACK10" ) ) ) {
 			DropThermal( actor, held );
 			return;
 		}
