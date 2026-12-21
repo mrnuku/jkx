@@ -258,7 +258,7 @@ For example, if four equal outcomes are applicable, two are implemented and one 
 
 ### Common-first campaigns
 
-Start with **[W0–W2](#world-entities)** after the Player and Combat passes. Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
+Start with **[S0–S2](#saber-configuration-and-combat)** after the World, Weapons and Force passes. Continue through [common NPC behavior](#common-npc-behavior), [specialist NPCs](#specialist-npcs) and [Jedi AI](#jedi-ai). Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
 
 Within each campaign, follow this order where applicable.
 
@@ -364,7 +364,103 @@ Build on W2 object motion, A9 equipment transfer and Combat's damage and immunit
 
 Follow [batched qualification](../jkx-sourcemap-qualification.md). Compile each implementation stage, run focused fixtures at batch boundaries and group live checks at W9, A9 and F9. Use Kejim Post and Yavin1b for interactions, Pit or Pit2 for controlled combat, and FFA Raven and Academy FFA2 for prediction and remote state. Add a team or Siege fixture where the producer requires it. Record the build, inputs and observed outcomes in the owning crosswalk and refresh the dashboard.
 
-Next, run Saber configuration and combat, then recheck advanced acrobatics and combat restrictions before common NPC behavior and Jedi AI. Keep Academy MP `player.push-command` with the NPC navigator that produces the push vector. Revisit `player.network-pose` with NPC replication and `player.monster-capture` with the specialist captors. Carry unresolved hilt drops into Saber and missing Siege grants into class and loadout work.
+Carry unresolved hilt drops into S8 and missing Siege grants into class and loadout work. The [private duel trials](../jkx-modes-source-inventory.md#private-duel-qualification) established countdown and draw timing. S9 must follow the encounter through damage and termination.
+
+### Saber, NPC and Jedi AI campaigns
+
+These three subsystems cover steps 10–14. Recheck advanced acrobatics and combat restrictions in S4 and S9, then let NPCs and Jedi request the same verified actions. Keep common behavior and specialists in one NPC campaign with separate qualification at N9 and N19.
+
+At `82615e790` the [register](../../../tools/jkx/sourcemap/) contains **422 responsibilities and 850 partial or missing outcomes** in these subsystems. Each outcome counts once per applicable variant. The [GitHub README](../../../.github/README.md) weights responsibilities separately. Neither measure establishes live verification.
+
+| Campaign and crosswalk | Responsibilities | Partial | Missing | JK2SP left | JK2MP left | JK3SP left | JK3MP left | Total left |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| [S · Saber](../jkx-saber-source-inventory.md) | 126 | 198 | 75 | 24 | 41 | 93 | 115 | 273 |
+| [N · NPCs](../jkx-npc-source-inventory.md) | 242 | 162 | 328 | 119 | 2 | 181 | 188 | 490 |
+| [J · Jedi AI](../jkx-jedi-source-inventory.md) | 54 | 36 | 51 | 5 | 1 | 35 | 46 | 87 |
+| **Total** | **422** | **396** | **454** | **148** | **44** | **309** | **349** | **850** |
+
+At intake, assign every partial or missing variant outcome to a milestone by stable ID. The examples below identify starting points. Check scope and consumers before extending SP behavior into MP. Retain inactive findings and track new discoveries separately. At each handoff, compare the same IDs against intake. Each remaining dependency needs a source condition, owner, affected variants, observable consequence and reproducible check.
+
+#### Saber configuration and combat
+
+Use the existing saber controller for move execution. Preserve native collision and animation, enhanced blades and shared projectile presentation. Separate predicted requests from authoritative contacts, damage and equipment transfers.
+
+| ID | Scope | Acceptance |
+|---|---|---|
+| S0 | Definitions, hilt ownership and configuration | Trace `saber.profile-parse` and `saber.mp-loadout` through spawn, replacement, save and respawn. Reject invalid configurations without losing equipment. |
+| S1 | Activation, blade length and bindings | Resolve each active blade from its hilt. Reset `saber.blade-history` on model changes without introducing a phantom sweep. |
+| S2 | Stance, style cycling and restrictions | Choose an allowed style after equipment changes, including Academy single, dual and staff configurations. Restore the same style after reload. |
+| S3 | Directional attacks, transitions and chains | Replay directional input through `saber.chain-link`, attack windows and recovery. Check interrupted and rejected moves. |
+| S4 | Specials, kicks, kata and advanced acrobatics | Reopen dependent Player movement outcomes. Check clearance, Force costs, rolls, flips, jump attacks and channel release on interruption. |
+| S5 | Sweeps, penetration and damage | Trace `saber.contact` through ordered hits, accumulated damage and reaction timing. Verify independent blades and prevent replayed damage. |
+| S6 | Blocking, parries, deflection and broken guards | Check direction, timing and deliberate openings against blades and missiles. Distinguish defense requests from confirmed contacts. |
+| S7 | Locks, pressure and finishing reactions | Both participants agree on entry, poses, pressure, release and interruption, including death and disconnect. |
+| S8 | Throw, interception, disarm and recovery | Follow a hilt from launch to catch, drop or reacquisition. Close A9 ownership gaps and check `saber.flight-reflect` against remote projectiles. |
+| S9 | Presentation, persistence and prediction | Qualify held and thrown blades, mid-action saves, replay rejection and remote effects. Finish private duels through damage, victory, simultaneous death, abandonment, spectators and third-party interference. |
+
+#### Common NPC behavior
+
+Establish Academy MP actor creation, command ownership and replication needs at N0. Exercise them throughout the campaign. Its 188 unfinished NPC outcomes include 183 missing decisions. Keep human, NPC and bot callers distinct.
+
+| ID | Scope | Acceptance |
+|---|---|---|
+| N0 | Initialization, teams, attributes and dispatch | Trace actor title, session mode, equipment and script ownership to one behavior owner per tick. Verify mixed-title spawns and MP authority. |
+| N1 | Perception, alerts and acquisition | Compare sight, hearing, stealth, `npc.alert-pool` expiration, target retention and loss. |
+| N2 | Goals, routing and steering | Follow reachable, blocked and hazardous routes through native AAS. Check avoidance and the JK3MP navigator that supplies `player.push-command`. |
+| N3 | Movement, posture, jumping and traversal | Check grounded speed, obstruction recovery, safe landings and locomotion blending on each eligible rig. |
+| N4 | Investigation, patrol and pursuit | Follow detection through search, lost targets, disengagement and return to the authored behavior. |
+| N5 | Positioning, weapon choice and firing | Check range, ammunition, fire lanes and attack acceptance through the weapon owner. |
+| N6 | Squads, formations and reservations | Trace scout orders, flanks and contested destinations. Release reservations on arrival, interruption and death. |
+| N7 | Following, assistance and scripted routing | Recheck Jan and Rosh through obstacles, scripted jumps, combat and resumption. Verify task completion and cancellation. |
+| N8 | Pain, fleeing, surrender and weapon recovery | Exercise class exceptions and disarmed actors through recovery, death and cleanup. |
+| N9 | Script handoff, persistence and replication | Restore active orders, recheck `player.network-pose` with the actor producing it and compare remote movement after late join. |
+
+#### Specialist NPCs
+
+Reuse N0–N9 wherever the same decisions apply. Give each specialist its own verified exceptions. Test interruption, persistence and applicable remote state with each family.
+
+| ID | Scope | Acceptance |
+|---|---|---|
+| N10 | Stormtroopers, officers, snipers and grenadiers | Check squad orders, aiming delays, relocation and explosive safety. |
+| N11 | Hazard and rocket troopers, Tusken and Noghri | Exercise formation changes, flight and landing, and melee versus ranged weapon dispatch. |
+| N12 | Ground droids, flying droids and seekers | Check patrol, obstacle clearance, pursuit, target loss and autonomous recovery. |
+| N13 | Mark I, Mark II and mechanical damage | Verify shields, component loss, disabled attacks and one destruction event per actor. |
+| N14 | Howlers, Mine Monsters and small creatures | Trace investigation, ambush, leap, sonic and melee contact, pain and death through animation events. |
+| N15 | Wampas, Rancors and Sand Creatures | Revisit `player.monster-capture`. Verify attachment, collision suppression and release after interruption, death or reload. |
+| N16 | Bounty hunters, jetpacks and traversal | Check tactical transitions, flight limits, interrupted evasions, retreat and re-entry. |
+| N17 | Non-Jedi bosses and linked specialist behavior | Check partner loss, phase eligibility and forced cleanup. Assign remaining specialist dispatch here and route Jedi tactical choices to J8. |
+| N18 | Academy MP actor integration | Verify server authority, replicated attacks, pose changes, removal and late joins for supported specialist spawns. |
+| N19 | Specialist qualification | Compare the family fixtures with live encounters, including player and NPC opponents. Record absent rigs, maps and scripted dependencies separately. |
+
+#### Jedi AI
+
+Build on N1–N8 perception and movement, S0–S8 saber execution and F0–F9 Force decisions. Record both the chosen tactic and whether the receiving controller accepted it. Keep the existing Outcast duel behavior as a regression reference.
+
+| ID | Scope | Acceptance |
+|---|---|---|
+| J0 | Initialization, rank and combat ownership | Trace Jedi dispatch through scripted takeover, autonomous combat and return to ordinary behavior. |
+| J1 | Aggression, enemy rating and erosion | Compare combat events, rank, random draws, timer changes and disengagement thresholds. |
+| J2 | Prediction, facing and pursuit | Test moving targets, predicted reach, blocked approaches and reacquisition. |
+| J3 | Strafing, retreat and jump safety | Separate pursuit from evasion. Reject unsafe paths, drops and interrupted wall maneuvers. |
+| J4 | Threat recognition, parries and dodging | Check real threats, near misses, busy states and difficulty-sensitive reactions. Trace the JK2MP Sight dodge in `jedi.dodge` through its player consumer. |
+| J5 | Attacks, counters and styles | Check recovery windows, lock and parry opportunities, style restrictions and attack replacement. |
+| J6 | Force and saber arbitration | Trace `jedi.power-arbitration` through eligibility, resistance, resource use, interruption and fallback. |
+| J7 | Cultists, Reborn and style specialization | Verify fixed and unrestricted styles, Force specialists, Destroyers and independent dual or staff attacks. |
+| J8 | Named duelists and linked combat | Exercise Kyle, Tavion, Alora, Dark Rosh and the Kothos twins. Separate autonomous attacks and partner effects from mission-controlled phases. |
+| J9 | MP exceptions and integrated qualification | Verify NPC, player and bot call paths separately. Restore mid-action decisions and confirm remote attack, contact and recovery without duplicate effects. |
+
+#### Campaign checks and next dependencies
+
+Work in batches of **one to three complete milestones per turn**. Reuse shared, SP and MP agents on disjoint files. Trace Git history and warm clangd-rslvr callers, preserve relevant source rationale and keep structural changes separate from behavior corrections. Update schema 5 evidence, the owning crosswalk and the dashboard with each stage. Follow [batched qualification](../jkx-sourcemap-qualification.md) for incremental Release builds, deterministic fixtures at batch boundaries and grouped live checks.
+
+| Gate | Live checks |
+|---|---|
+| S9 | Pit and Pit2 for SP combat and acrobatics. FFA Raven and Academy FFA2 for two-client prediction, contacts and duel outcomes. |
+| N9 | Kejim Post and Yavin1b for squads and companions. Use controlled multiplayer spawns for authority and pose checks. |
+| N19 | Yavin1b and the specialist arena for traversal, captures and linked states. Repeat applicable cases with remote observers. |
+| J9 | Pit, Pit2 and Yavin1b for controlled duels, mixed titles and named actors. Repeat applicable MP reactions with two clients. |
+
+After J9, use actor handoff and recovery for Vehicles, then follow required actors into Mission scripting and Game systems. Carry MP authority and actor state into Networking, Game modes and Bots. Complete outstanding Presentation and interface work with integrated regressions. Revisit the 60% architecture review independently per variant.
 
 ### First campaign batches
 
