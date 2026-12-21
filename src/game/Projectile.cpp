@@ -577,6 +577,13 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 	contents = 0;
 	clipMask = GetClipMask( &spawnArgs );
 
+	if ( gameLocal.isMultiplayer &&
+		 jkx::RocketBodyTraceMP( gameLocal.GameVariant( ), !idStr::Icmp( GetEntityDefName( ), "rocket_projectile" ),
+								 !idStr::Icmp( GetEntityDefName( ), "rocket_guided" ) ) ) {
+		// Keep projectile and map clip bits from the native launch mask.
+		clipMask = ( clipMask & ~MASK_SHOT_RENDERMODEL ) | MASK_SHOT_BOUNDINGBOX;
+	}
+
 	if ( jkx::ConcussionMissileJK3MP( *this ) ) {
 		// Academy's primary traces CONTENTS_LIGHTSABER even though MOD_CONC
 		// excludes both saber reflection branches in G_MissileImpact.
