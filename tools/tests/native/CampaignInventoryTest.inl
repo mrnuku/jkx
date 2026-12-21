@@ -8,11 +8,19 @@ static_assert( jkx::HealthPickupAmount( 90, 100, 25, 100 ) == 10 );
 static_assert( jkx::HealthPickupAmount( 100, 100, 20, 7 ) == 0 );
 
 #include "src/game/jkx/sp/Inventory.h"
+#include "src/game/jkx/sp/ClassDamage.h"
+
+// The shield cap is the active handicap, not the Q4 armor maximum.
+static_assert( jkx::ArmorPickupAmount( 48, 50, 25 ) == 2 );
+static_assert( jkx::ArmorPickupAmount( 50, 50, 25 ) == 0 );
 
 static_assert( jkx::ForceCrystalGain( 0, 100 ) == 100 );
 static_assert( jkx::ForceCrystalGain( 50, 100 ) == 75 );
 static_assert( jkx::ForceCrystalGain( 99, 100, 1 ) == 1 );
 static_assert( jkx::ForceCrystalGain( 100, 100, 1 ) == 25 );
+static_assert( jkx::ForceCrystalGain( 60, 100, -5 ) == -5 );
+static_assert( jkx::ForceCrystalGain( 60, 100, -500 ) == -60 );
+static_assert( jkx::ForceCrystalGain( 100, 100, -5 ) == 25 );
 static_assert( jkx::ForceCrystalGain( 175, 1 ) == 25 );
 static_assert( jkx::ForceCrystalGain( 190, 100 ) == 10 );
 static_assert( jkx::ForceCrystalGain( 200, 100 ) == 0 );
@@ -41,6 +49,17 @@ static_assert( jkx::GonkReserve( 2 ) == 1250 && jkx::GonkReserve( 3 ) == 1250 );
 
 
 #include "src/game/jkx/sp/NPCInventory.h"
+
+static_assert( jkx::AmmoAfterPickupSP( 299, 300, 2147483647, false ) == 300 );
+static_assert( jkx::AmmoAfterPickupSP( 300, 300, -5, false ) == -1 );
+static_assert( jkx::AmmoAfterPickupSP( 50, 300, -5, false ) == 45 );
+static_assert( jkx::AmmoAfterPickupSP( 4, 10, -5, false ) == 0 );
+static_assert( jkx::AmmoAfterPickupSP( -1, 10, 5, false ) == -1 );
+static_assert( jkx::AmmoAfterPickupSP( 5, 5, 3, true ) == 5 );
+static_assert( jkx::AmmoAfterPickupSP( 5, 5, 3, false ) == -1 );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_REPEATER, true, true, false, 40, 50, -12 ) == 28 );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_REPEATER, true, false, false, 40, 50, -12 ) == 90 );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_REPEATER, true, false, true, 40, 50, -12 ) == 28 );
 
 static_assert( jkx::PickupQuantitySP( false, false, 10, 4 ) == 10 );
 static_assert( jkx::PickupQuantitySP( false, false, 0, 4 ) == 50 );

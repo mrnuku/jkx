@@ -413,6 +413,21 @@ entityDef campaign_saber {
 	"respawn" "0"
 }
 
+entityDef campaign_supply {
+	"spawnclass" "idItem"
+	"campaign_pickup" "1"
+	"usable" "1"
+	"respawn" "0"
+}
+
+entityDef campaign_shield {
+	"inherit" "campaign_supply"
+}
+
+entityDef campaign_ammo {
+	"inherit" "campaign_supply"
+}
+
 entityDef campaign_medpac {
 	"spawnclass" "idItem"
 	"inv_name" "#str_981151"

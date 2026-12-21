@@ -90,7 +90,12 @@ static bool ReadCampaignKeys( const bspView_t &bsp, assetSet_t &assets, const ch
 		// Academy's suspended display hilt already belongs to the scenery
 		// pass. Only unassigned weapons are independent item recipients.
 		const bool saber = entities.Equal( *type, "weapon_saber" );
-		if ( !panel && !security && !battery && !medpac && !saber && !entities.Equal( *type, "item_goodie_key" ) ) {
+		char name[ 128 ];
+		if ( !entities.CopyString( *type, name, sizeof( name ) ) ) {
+			continue;
+		}
+		const campaignSupply_t *supply = CampaignSupply( name );
+		if ( !panel && !security && !battery && !medpac && !saber && !supply && !entities.Equal( *type, "item_goodie_key" ) ) {
 			continue;
 		}
 		mapScriptRunner_t runner = { };
@@ -120,6 +125,11 @@ static bool ReadCampaignKeys( const bspView_t &bsp, assetSet_t &assets, const ch
 										&sounds ) ||
 				 !CollectCampaignSound( "sound/movers/sec_panel_fail.mp3", 0, ICARUS_SOUND_DEFAULT, runner.keyFailSound,
 										&sounds ) ) {
+				return false;
+			}
+		} else if ( supply ) {
+			const char *cue = !idStr::Icmp( name, "ammo_force" ) ? "sound/player/enlightenment.wav" : "sound/weapons/w_pkup.wav";
+			if ( !CollectKeyMedia( assets, sounds, runner, supply->model, cue ) ) {
 				return false;
 			}
 		} else if ( medpac || saber ) {

@@ -68,18 +68,11 @@ constexpr int NPCAmmoAfterPickup( weapon_t weapon, bool owned, bool ammoOnly, bo
 	if ( maximum < 0 ) {
 		maximum = NPCAmmoMax( weapon );
 	}
-	if ( weapon == weapon_t::WP_NONE || reserve < 0 ||
-		 ( reserve >= maximum && ( owned || ( ammoOnly && !AmmoGrantsWeapon( weapon ) ) ) ) ) {
+	if ( weapon == weapon_t::WP_NONE ) {
 		return -1;
 	}
 	const int amount = PickupQuantitySP( ammoOnly, dropped, quantity, count );
-	if ( amount < 0 ) {
-		return -1;
-	}
-	if ( !amount ) {
-		return reserve;
-	}
-	return amount >= maximum - reserve ? maximum : reserve + amount;
+	return AmmoAfterPickupSP( reserve, maximum, amount, !owned && ( !ammoOnly || AmmoGrantsWeapon( weapon ) ) );
 }
 
 int NPCAmmoCount( const idDict &args, weapon_t weapon );

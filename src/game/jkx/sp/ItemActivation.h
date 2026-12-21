@@ -1,0 +1,38 @@
+#pragma once
+
+namespace jkx {
+
+// Persist the one-shot use transition in the existing entity spawn dictionary.
+enum class itemStageSP_t {
+	ACTIVE,
+	WAITING,
+	FINISHING,
+	TAKEN
+};
+enum class itemUseSP_t {
+	NONE,
+	SPAWN,
+	REVEAL,
+	BEHAVIOR
+};
+
+constexpr int ItemSpawnDelaySP( bool named ) {
+	// Unnamed items wait two additional server frames for movers to spawn.
+	return named ? 50 : 250;
+}
+
+constexpr itemUseSP_t ItemUseSP( itemStageSP_t stage, int flags ) {
+	if ( stage == itemStageSP_t::WAITING ) {
+		return itemUseSP_t::SPAWN;
+	}
+	if ( stage != itemStageSP_t::ACTIVE ) {
+		return itemUseSP_t::NONE;
+	}
+	return flags & 32 ? itemUseSP_t::REVEAL : itemUseSP_t::BEHAVIOR;
+}
+
+constexpr bool ItemHasTriggerSP( int flags ) {
+	return !( flags & ( 8 | 32 ) );
+}
+
+}

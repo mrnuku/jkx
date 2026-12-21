@@ -4,6 +4,7 @@
 #include "Q3Rack.h"
 #include "Q3TargetPrint.h"
 #include "Q3ArsenalPickups.h"
+#include "Q3CampaignSupply.h"
 #include "Q3LightLayout.h"
 #include "Q3Lights.h"
 #include "Q3Surface.h"
@@ -4110,7 +4111,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 		if ( runner.arsenalPickupSlot != 0 ) {
 			const jk2ArsenalPickup_t *pickup = JK2ArsenalPickup( runner.arsenalPickupSlot, runner.arsenalAmmoOnly );
-			if ( pickup == NULL || runner.arsenalPickupCount < 0 || runner.arsenalPickupCount > 1000000 ||
+			if ( pickup == NULL || runner.arsenalPickupCount < -1000000 || runner.arsenalPickupCount > 1000000 ||
 				 runner.arsenalPickupFlags < 0 || runner.arsenalPickupFlags > 65535 ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
@@ -4134,7 +4135,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n" );
-			out.VectorKey( "origin", runner.origin );
+			WritePickupActivation( out, runner, runner.arsenalPickupFlags );
+			WritePickupOrigin( out, runner );
 			if ( !WritePickupTeam( out, settings, runner.sourceEntity ) ) {
 				return false;
 			}
@@ -4142,8 +4144,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				if ( settings.entities && GiveOnlyItem( *settings.entities, runner.targetName ) ) {
 					out.Text( "\"no_respawn\" \"1\"\n" );
 				}
-				out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n"
-						  "\"source_targetname\" \"" );
+				out.Text( "\"source_targetname\" \"" );
 				out.Text( runner.targetName );
 				out.Text( "\"\n" );
 			}
@@ -4213,14 +4214,24 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				if ( settings.entities && GiveOnlyItem( *settings.entities, runner.targetName ) ) {
 					out.Text( "\"no_respawn\" \"1\"\n" );
 				}
-				out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n"
-						  "\"source_targetname\" \"" );
+				out.Text( "\"source_targetname\" \"" );
 				out.Text( runner.targetName );
 				out.Text( "\"\n" );
 			}
-			if ( runner.pickupKind == MAP_PICKUP_GOGGLES && runner.pickupSuspended ) {
-				out.Text( "\"nodrop\" \"1\"\n" );
+			int pickupFlags = runner.pickupSuspended ? 1 : 0;
+			if ( settings.entities ) {
+				bool  found;
+				float flags = 0;
+				if ( !settings.entities->Scalar( runner.sourceEntity, "spawnflags", flags, found ) || flags < 0 ||
+					 flags > 65535 || flags != int( flags ) ||
+					 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "target", "source_target" ) ||
+					 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "classname",
+										 "source_classname" ) ) {
+					return false;
+				}
+				pickupFlags |= int( flags );
 			}
+			WritePickupActivation( out, runner, pickupFlags );
 			if ( quantityKey != NULL && runner.pickupCount > 0 ) {
 				out.Text( "\"" );
 				out.Text( quantityKey );
@@ -4231,7 +4242,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( !out.SkillExclusions( runner.excludedSkills ) ) {
 				return false;
 			}
-			out.VectorKey( "origin", runner.origin );
+			WritePickupOrigin( out, runner );
 			if ( !out.Text( "}\n" ) ) {
 				return false;
 			}

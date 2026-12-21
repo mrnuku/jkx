@@ -13,6 +13,7 @@
 #include "jkx/mp/ArenaRespawn.inl"
 #include "jkx/sp/Inventory.h"
 #include "jkx/sp/ItemData.h"
+#include "jkx/sp/ItemActivation.h"
 #include "mp/match/MatchDeadline.h"
 #include "jkx/entity/ItemMotion.inl"
 
@@ -392,6 +393,10 @@ void idItem::Restore( idRestoreGame *savefile ) {
 
 	savefile->ReadBool( pulse );
 	savefile->ReadBool( canPickUp );
+	if ( jkx::IsLooseCampaignItem( spawnArgs ) &&
+		 jkx::itemStageSP_t( spawnArgs.GetInt( "item_stage" ) ) == jkx::itemStageSP_t::TAKEN ) {
+		pickedUp = true;
+	}
 
 	savefile->ReadPhysicsObject( physicsObj, this );
 
@@ -786,7 +791,7 @@ void idItem::Spawn( void ) {
 	SetPhysics( &physicsObj );
 
 	jkx::JoinPickupTeam( *this );
-	if ( spawnArgs.GetBool( "start_off" ) ) {
+	if ( looseItem || spawnArgs.GetBool( "start_off" ) ) {
 		trigger->SetContents( 0 );
 		Hide();
 	} else {
@@ -817,7 +822,16 @@ void idItem::Spawn( void ) {
 
 	canPickUp = !( spawnArgs.GetBool( "triggerFirst" ) || spawnArgs.GetBool( "no_touch" ) );
 	if ( looseItem ) {
-		trigger->SetContents( canPickUp ? CONTENTS_TRIGGER | CONTENTS_ITEMCLIP : 0 );
+		canPickUp = false;
+		physicsObj.PutToRest( );
+		const bool named = *spawnArgs.GetString( "source_targetname" ) != '\0';
+		spawnArgs.SetInt( "item_stage", int( named ? jkx::itemStageSP_t::WAITING : jkx::itemStageSP_t::FINISHING ) );
+		if ( !named ) {
+			// Use_Target_Give cancels this event when unlinking the item.
+			PostEventMS( &EV_RespawnItem, jkx::ItemSpawnDelaySP( false ) );
+		}
+	} else {
+		PostEventMS( &EV_SetGravity, 0 );
 	}
 
 	inViewTime = -1000;
@@ -826,7 +840,6 @@ void idItem::Spawn( void ) {
 // RAVEN BEGIN
 // abahr: move texture to def file for precaching
 	shellMaterial = declManager->FindMaterial( spawnArgs.GetString("mtr_highlight", "_default") );
-	PostEventMS( &EV_SetGravity, 0 );
 // RAVEN END
 	if ( spawnArgs.GetString( "skin", NULL ) ) {
 		skin = declManager->FindSkin( spawnArgs.GetString( "skin" ), false );
@@ -896,8 +909,8 @@ void idItem::Spawn( void ) {
 
 	UpdateFlatDiffusePresentation();
 
-	GetPhysics( )->SetClipMask( launch ? MASK_SOLID | CONTENTS_PLAYERCLIP
-									   : GetPhysics( )->GetClipMask( ) | CONTENTS_ITEMCLIP );
+	GetPhysics( )->SetClipMask( launch || looseItem ? MASK_SOLID | CONTENTS_PLAYERCLIP
+													: GetPhysics( )->GetClipMask( ) | CONTENTS_ITEMCLIP );
 	pickedUp = false;
 	pickedUpByClientNum = -1;
 }
@@ -1131,6 +1144,10 @@ bool idItem::Pickup( idPlayer *player ) {
 	}
 
 	pickedUp = true;
+	if ( jkx::IsLooseCampaignItem( spawnArgs ) ) {
+		canPickUp = false;
+		spawnArgs.SetInt( "item_stage", int( jkx::itemStageSP_t::TAKEN ) );
+	}
 
 	if ( player != NULL && player->entityNumber >= 0 && player->entityNumber < MAX_CLIENTS ) {
 		pickedUpByClientNum = player->entityNumber;
@@ -1255,7 +1272,11 @@ void idItem::Show( void ) {
 	srvReady = 1;
 	idEntity::Show( );
 	const bool looseItem = jkx::IsLooseCampaignItem( spawnArgs );
-	trigger->SetContents( looseItem ? CONTENTS_TRIGGER | CONTENTS_ITEMCLIP : CONTENTS_TRIGGER );
+	if ( looseItem ) {
+		trigger->SetContents( canPickUp ? CONTENTS_TRIGGER | CONTENTS_ITEMCLIP : 0 );
+	} else {
+		trigger->SetContents( CONTENTS_TRIGGER );
+	}
 }
 
 /*
@@ -1485,6 +1506,39 @@ void idItem::Event_Trigger( idEntity *activator ) {
 		}
 		return;
 	}
+	if ( jkx::IsLooseCampaignItem( spawnArgs ) ) {
+		// Direct use goes through idPlayer::CampaignUse, which also checks
+		// Academy's use-only overlap. An activating relay may carry that
+		// same player as its activator without being a direct use.
+		const int flags = spawnArgs.GetInt( "spawnflags", spawnArgs.GetString( "source_spawnflags", "0" ) );
+		const jkx::itemStageSP_t stage = jkx::itemStageSP_t( spawnArgs.GetInt( "item_stage" ) );
+		switch ( jkx::ItemUseSP( stage, flags ) ) {
+			case jkx::itemUseSP_t::SPAWN:
+				spawnArgs.SetInt( "item_stage", int( jkx::itemStageSP_t::FINISHING ) );
+				PostEventMS( &EV_RespawnItem, jkx::ItemSpawnDelaySP( true ) );
+				break;
+			case jkx::itemUseSP_t::REVEAL:
+				// Use_Item restores trigger contents even for INVISIBLE | NOTSOLID.
+				spawnArgs.SetInt( "spawnflags", flags & ~32 );
+				spawnArgs.SetBool( "no_touch", false );
+				canPickUp = true;
+				Show( );
+				break;
+			case jkx::itemUseSP_t::BEHAVIOR: {
+				const idStr callback = spawnArgs.GetString( "function" );
+				if ( !callback.IsEmpty( ) ) {
+					const function_t *function = FindTargetScript( callback, *this );
+					if ( function ) {
+						RunTargetScript( function, this, callback, *this );
+					}
+				}
+				break;
+			}
+			case jkx::itemUseSP_t::NONE:
+				break;
+		}
+		return;
+	}
 	if ( spawnArgs.GetBool( "show_on_release" ) && spawnArgs.GetBool( "triggerFirst" ) ) {
 		if ( !canPickUp ) {
 			canPickUp = true;
@@ -1493,12 +1547,6 @@ void idItem::Event_Trigger( idEntity *activator ) {
 				PostEventMS( &EV_DropToFloor, 0 );
 			}
 		}
-		return;
-	}
-
-	// SP RespawnItem is empty. A relay activating an already visible
-	// item must not hand it to the player who started the chain.
-	if ( jkx::IsLooseCampaignItem( spawnArgs ) ) {
 		return;
 	}
 
@@ -1521,6 +1569,24 @@ idItem::Event_Respawn
 ================
 */
 void idItem::Event_Respawn( void ) {
+	if ( jkx::IsLooseCampaignItem( spawnArgs ) ) {
+		// RespawnItem itself is empty in both campaigns. Only the scheduled
+		// FinishSpawningItem transition can bring a new pickup into play.
+		if ( jkx::itemStageSP_t( spawnArgs.GetInt( "item_stage" ) ) != jkx::itemStageSP_t::FINISHING ) {
+			return;
+		}
+		spawnArgs.SetInt( "item_stage", int( jkx::itemStageSP_t::ACTIVE ) );
+		const int flags = spawnArgs.GetInt( "spawnflags", spawnArgs.GetString( "source_spawnflags", "0" ) );
+		if ( !( flags & 1 ) && !spawnArgs.GetBool( "nodrop" ) && !GetBindMaster( ) ) {
+			physicsObj.Activate( );
+			Event_DropToFloor( );
+		}
+		canPickUp = jkx::ItemHasTriggerSP( flags ) && !spawnArgs.GetBool( "no_touch" );
+		if ( !( flags & 32 ) ) {
+			Show( );
+		}
+		return;
+	}
 	if ( gameLocal.isServer && jkx::ArenaMapItem( *this ) ) {
 		idItem *chosen	  = jkx::RespawnMemberMP( *this );
 		chosen->canPickUp = true;

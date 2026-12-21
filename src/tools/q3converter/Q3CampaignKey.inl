@@ -45,16 +45,46 @@ static bool WritePickupTeam( mapWriter_t &out, const mapSettings_t &settings, in
 	return WriteTargetString( out, *settings.entities, source, "team", "source_team" );
 }
 
+static void WritePickupActivation( mapWriter_t &out, const mapScriptRunner_t &runner, int flags ) {
+	// G_SpawnItem defers a named item. Its first use finishes placement,
+	// and ITMSF_INVISIBLE can still require a second use to reveal it.
+	out.Text( "\"campaign_pickup\" \"1\"\n\"usable\" \"1\"\n" );
+	if ( runner.targetName[ 0 ] || ( flags & 32 ) ) {
+		out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n" );
+	}
+	if ( flags & 8 ) {
+		out.Text( "\"no_touch\" \"1\"\n" );
+	}
+	if ( flags & 1 ) {
+		out.Text( "\"nodrop\" \"1\"\n" );
+	} else if ( runner.targetName[ 0 ] ) {
+		out.Text( "\"drop_on_release\" \"1\"\n" );
+	}
+	if ( runner.actorUseFunction[ 0 ] ) {
+		out.Text( "\"function\" \"" );
+		out.Text( runner.actorUseFunction );
+		out.Text( "\"\n" );
+	}
+}
+
+static void WritePickupOrigin( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	// FinishSpawningItem raises the item before tracing to the floor.
+	const float origin[] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] + 1.0f };
+	out.VectorKey( "origin", origin );
+}
+
 static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
 	if ( settings.multiplayerArena || !runner.placedModel[ 0 ] ) {
 		return false;
 	}
-	const bool panel   = runner.baseSecurityPanel;
+	const bool panel = runner.baseSecurityPanel;
+	const campaignSupply_t *supply = CampaignSupply( runner.sourceModelClass );
+	const bool armor = supply && !idStr::Icmp( supply->grant, "inv_armor" );
 	const bool battery = runner.pickupKind == MAP_PICKUP_BATTERY;
 	const bool medpac = !idStr::Icmp( runner.sourceModelClass, "item_medpak_instant" );
 	const bool saber = !idStr::Icmp( runner.sourceModelClass, "weapon_saber" );
 	out.Text( "{\n\"classname\" \"" );
-	out.Text( panel ? "campaign_panel" : battery ? "campaign_battery" : medpac ? "campaign_medpac" :
+	out.Text( supply ? ( armor ? "campaign_shield" : "campaign_ammo" ) : panel ? "campaign_panel" : battery ? "campaign_battery" : medpac ? "campaign_medpac" :
 			  saber ? "campaign_saber" : "campaign_key" );
 	out.Text( "\"\n\"name\" \"q3_inventory_" );
 	out.Integer( runner.sourceEntity );
@@ -93,7 +123,7 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 		out.Text( "\"snd_acquire\" \"" );
 		out.Text( runner.keyPickupSound );
 		out.Text( "\"\n" );
-		if ( medpac || saber ) {
+		if ( supply || medpac || saber ) {
 			// FinishSpawningItem only replaces count on ammunition and batteries.
 			if ( settings.entities &&
 				 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "count", "count" ) ||
@@ -101,7 +131,27 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 									   "source_script_targetname" ) ) ) {
 				return false;
 			}
-			if ( saber ) {
+			if ( supply ) {
+				out.Text( "\"" );
+				out.Text( supply->grant );
+				out.Text( "\" \"" );
+				out.Integer( supply->quantity );
+				if ( supply->label[ 0 ] ) {
+					out.Text( "\"\n\"inv_name\" \"" );
+					out.Text( supply->label );
+				}
+				out.Text( "\"\n\"mins\" \"-" );
+				out.Integer( supply->width );
+				out.Text( " -" );
+				out.Integer( supply->width );
+				out.Text( " " );
+				out.Integer( armor && !settings.academyScene ? -4 : supply->lower );
+				out.Text( "\"\n\"maxs\" \"" );
+				out.Integer( supply->width );
+				out.Text( " " );
+				out.Integer( supply->width );
+				out.Text( " 16\"\n" );
+			} else if ( saber ) {
 				out.Text( "\"mins\" \"-16 -16 -8\"\n\"maxs\" \"16 16 16\"\n" );
 				if ( settings.academyScene && settings.entities ) {
 					// g_spawn aliases these to NPC_type, NPC_targetname and
@@ -121,13 +171,6 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 				out.Text( settings.academyScene ? "\"mins\" \"-8 -8 -3\"\n" : "\"mins\" \"-8 -8 -4\"\n" );
 				out.Text( "\"maxs\" \"8 8 16\"\n" );
 			}
-			// A targetname alone does not hide an item. Use_Item restores
-			// trigger contents only when clearing the invisible flag.
-			if ( runner.modelFlags & 32 ) {
-				out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n" );
-			} else if ( runner.modelFlags & 8 ) {
-				out.Text( "\"no_touch\" \"1\"\n" );
-			}
 		} else if ( battery ) {
 			out.Text( "\"battery_pickup\" \"" );
 			out.Integer( runner.pickupCount );
@@ -139,24 +182,13 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 			out.Text( runner.keyMessage );
 			out.Text( "\"\n" );
 		}
-		if ( runner.targetName[ 0 ] ) {
-			if ( !medpac && !saber ) {
-				out.Text( "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n" );
-			}
-			if ( settings.entities && GiveOnlyItem( *settings.entities, runner.targetName ) ) {
-				out.Text( "\"no_respawn\" \"1\"\n" );
-			}
+		if ( runner.targetName[ 0 ] && settings.entities && GiveOnlyItem( *settings.entities, runner.targetName ) ) {
+			out.Text( "\"no_respawn\" \"1\"\n" );
 		}
-		if ( runner.modelFlags & 1 ) {
-			out.Text( "\"nodrop\" \"1\"\n" );
-		}
+		WritePickupActivation( out, runner, runner.modelFlags );
+		WritePickupOrigin( out, runner );
 	}
-	// Both campaigns raise the item off coplanar floors before
-	// choosing between suspension and the normal floor trace.
-	if ( medpac || saber ) {
-		const float origin[] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] + 1.0f };
-		out.VectorKey( "origin", origin );
-	} else {
+	if ( panel ) {
 		out.VectorKey( "origin", runner.origin );
 	}
 	if ( settings.academyScene ) {

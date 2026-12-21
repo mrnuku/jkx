@@ -3,6 +3,7 @@
 #include "ArsenalPickup.h"
 #include "WeaponFire.h"
 #include "../sp/ItemData.h"
+#include "../sp/Inventory.h"
 
 CLASS_DECLARATION( idItem, jkxArsenalPickup )
 END_CLASS
@@ -11,7 +12,7 @@ void jkxArsenalPickup::Spawn( ) {
 	const int slot	= spawnArgs.GetInt( "arsenal_slot" );
 	const int count = spawnArgs.GetInt( "count" );
 	const int flags = spawnArgs.GetInt( "spawnflags" );
-	if ( ArsenalPickupPolicy( slot ) == NULL || count < 0 || count > 1000000 || flags < 0 ||
+	if ( ArsenalPickupPolicy( slot ) == NULL || count < -1000000 || count > 1000000 || flags < 0 ||
 		 ( spawnArgs.GetBool( "arsenal_ammo_only" ) && ( slot < 8 || slot > 11 ) ) ) {
 		gameLocal.Error( "Invalid JKX arsenal pickup '%s'", GetName( ) );
 		return;
@@ -22,6 +23,27 @@ void jkxArsenalPickup::Spawn( ) {
 		Hide( );
 		PostEventMS( &EV_Remove, 0 );
 	}
+}
+
+bool jkx::GrantArsenalSlotSP( idPlayer &player, int slot, bool updateHud ) {
+	const arsenalPickupPolicy_t *policy = ArsenalPickupPolicy( slot );
+	if ( !policy || !gameLocal.FindEntityDefDict( policy->weapon, false ) ) {
+		return false;
+	}
+	const idStr slotKey		   = va( "def_weapon%d", slot );
+	const idStr previousWeapon = player.spawnArgs.GetString( slotKey );
+	const bool	previousSlot   = player.spawnArgs.FindKey( slotKey ) != NULL;
+	player.spawnArgs.Set( slotKey, policy->weapon );
+	if ( !( player.inventory.weapons & ( 1 << slot ) ) && !player.Give( "weapon", policy->weapon, false, updateHud ) ) {
+		if ( previousSlot ) {
+			player.spawnArgs.Set( slotKey, previousWeapon );
+		} else {
+			player.spawnArgs.Delete( slotKey );
+		}
+		return false;
+	}
+	player.inventory.ammoIndices[ slot ] = player.inventory.AmmoIndexForWeaponClass( policy->weapon );
+	return true;
 }
 
 bool jkxArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
@@ -60,22 +82,9 @@ bool jkxArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 	int amount = 0;
 	if ( !PlanArsenalPickup( policy, ammoOnly, spawnArgs.GetInt( "count" ), owned, current, amount,
 							 jkx::DroppedItemSP( spawnArgs ), quantity ) ||
-		 gameLocal.FindEntityDefDict( policy.weapon, false ) == NULL ) {
+		 ( grantsWeapon && !jkx::GrantArsenalSlotSP( *player, policy.slot, updateHud ) ) ) {
 		return false;
 	}
-	const idStr slotKey		   = va( "def_weapon%d", policy.slot );
-	const idStr previousWeapon = player->spawnArgs.GetString( slotKey );
-	const bool	previousSlot   = player->spawnArgs.FindKey( slotKey ) != NULL;
-	player->spawnArgs.Set( slotKey, policy.weapon );
-	if ( grantsWeapon && !owned && !player->Give( "weapon", policy.weapon, false, updateHud ) ) {
-		if ( previousSlot ) {
-			player->spawnArgs.Set( slotKey, previousWeapon );
-		} else {
-			player->spawnArgs.Delete( slotKey );
-		}
-		return false;
-	}
-	player->inventory.ammoIndices[ policy.slot ] = player->inventory.AmmoIndexForWeaponClass( policy.weapon );
 	if ( policy.slot == 8 ) {
 		player->spawnArgs.SetInt( "max_ammo_rocketlauncher", policy.maximum );
 		player->inventory.ammo[ ammoIndex ] = current + amount;

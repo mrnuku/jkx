@@ -3731,6 +3731,7 @@ static bool CheckAcademyTaunts( ) {
 }
 
 #include "src/game/jkx/entity/TargetActions.h"
+#include "ItemActivationTest.inl"
 
 static_assert( jkx::MovementTargetSP( true, 1, false ) == jkx::movementTarget_t::WORLD );
 static_assert( jkx::MovementTargetSP( false, 1, true ) == jkx::movementTarget_t::NONE );

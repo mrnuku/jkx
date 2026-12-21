@@ -49,8 +49,26 @@ inline void BindItemSP( idItem &item ) {
 	if ( !*source && args.GetBool( "inv_bacta" ) ) {
 		source = "item_bacta";
 	}
+	if ( !*source && args.GetBool( "campaign_pickup" ) ) {
+		const char *classname = args.GetString( "classname" );
+		if ( !idStr::Icmp( classname, "shield_small" ) ) {
+			source = "item_shield_sm_instant";
+		} else if ( !idStr::Icmp( classname, "shield_large" ) ) {
+			source = "item_shield_lrg_instant";
+		} else if ( !idStr::Icmp( classname, "rack_energy" ) ) {
+			source = "ammo_blaster";
+		}
+	}
 	const idDict *data = FindItemSP( variant, source );
 	if ( !data ) {
+		// Standalone maps can ship without the optional item data bank.
+		// Their converter-supplied quantity still replaces the map count.
+		if ( !DroppedItemSP( args ) && args.GetBool( "campaign_pickup" ) && !idStr::Icmpn( source, "ammo_", 5 ) ) {
+			const idKeyValue *ammo = args.MatchPrefix( "inv_ammo_" );
+			if ( ammo && args.GetInt( ammo->GetKey( ) ) > 0 ) {
+				args.SetInt( "count", args.GetInt( ammo->GetKey( ) ) );
+			}
+		}
 		return;
 	}
 	const char *type	 = data->GetString( "source_type" );
@@ -60,10 +78,20 @@ inline void BindItemSP( idItem &item ) {
 		args.Delete( "inv_bacta" );
 		args.Delete( "inv_carry" );
 		args.SetInt( "inv_health", quantity );
+	} else if ( !idStr::Icmp( type, "IT_ARMOR" ) && quantity > 0 ) {
+		// Pickup_Armor always uses the item definition, even after SET_COUNT.
+		args.SetInt( "inv_armor", quantity );
 	} else if ( !DroppedItemSP( args ) && quantity > 0 &&
 				( !idStr::Icmp( type, "IT_AMMO" ) || !idStr::Icmp( type, "IT_BATTERY" ) ) ) {
 		// FinishSpawningItem sets count before any later script overrides.
 		args.SetInt( "count", quantity );
+		if ( !idStr::Icmp( type, "IT_AMMO" ) ) {
+			// A later SET_COUNT 0 restores the item's imported quantity.
+			const idKeyValue *ammo = args.MatchPrefix( "inv_ammo_" );
+			if ( ammo ) {
+				args.SetInt( ammo->GetKey( ), quantity );
+			}
+		}
 	}
 }
 }
