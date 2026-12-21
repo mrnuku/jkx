@@ -2063,3 +2063,7 @@ See [arena flight](jkx-world-source-inventory.md#w8-arena-mine-flight) and [cont
 Academy OpenJK SetTeam (g_cmds.c:795–825) uses MOD_TEAM_CHANGE for a living Siege participant switching sides. Its player_die selects RemoveDetpacks (g_weapon.c:2965) only on that path. The earlier Raven sources detonate on death. JKX follows the OpenJK correction. [ReleaseDetPacks](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ReleaseDetPacks") checks the planted bit before [RemoveDetPacks](../../src/game/jkx/weapon/DeployedCharge.cpp "jkxDeployedCharge::RemoveDetPacks") cancels active owned packs, including pending blasts. The common path primes packs on actual spectator entry or a regular side change. Client prediction still consumes the existing planted bit on snapshot correction.
 
 JK2CombatPolicyTest covers the exit decisions. Owner filtering, no second blast after nested spectator entry and remote disappearance await W9 live qualification.
+
+### W8 Thermal support after missile travel
+
+Both MP primary grenades now run the [settled-object check](jkx-world-source-inventory.md#w8-settled-arena-thermals) after native projectile movement, including during the warning. Alternate impact, ordinary flight, SP proximity timers and blast authority keep their existing owners. Release compilation and JK2CombatPolicyTest passed. W9 still needs server and observer traces for an interrupted rest and a single terminal blast.
