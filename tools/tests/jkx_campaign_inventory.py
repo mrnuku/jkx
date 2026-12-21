@@ -3,13 +3,14 @@ import argparse
 from pathlib import Path
 import re
 import sys
+import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
 
 def run(q4):
-    label = "campaign_inventory"
+    label = f"campaign_inventory_{uuid.uuid4().hex[:8]}"
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
     cfg.parent.mkdir(parents=True, exist_ok=True)
     commands = [
@@ -32,7 +33,7 @@ def run(q4):
             commands += [
                 f'spawn post_goodie_key title {title} name {title}_goodie{i} nodrop 1 origin "920 {y} 0"',
                 f'spawn func_door title {title} name {title}_door{i} source_classname func_door '
-                f'supply_inventory_name #str_981114 no_touch 1 origin "{960 + i*60} {y + 60} 12" '
+                f'supply_inventory_name "#str_981114" no_touch 1 origin "{960 + i*60} {y + 60} 12" '
                 'mins "-10 -5 -10" maxs "10 5 10"',
                 f'spawn cargo_battery title {title} name {title}_battery{i} nodrop 1 origin "900 {y} 15"',
             ]
@@ -66,7 +67,11 @@ def run(q4):
     finally:
         cfg.unlink()
     for title in ("jk2", "jk3"):
-        section = log.partition(f"BEGIN_KEYS_{title}\n")[2].partition(f"END_KEYS_{title}\n")[0]
+        # Console echo may add a space after the last argument.
+        section = re.search(rf"^BEGIN_KEYS_{title}[ \t]*$([\s\S]*?)^END_KEYS_{title}[ \t]*$", log, re.M)
+        if not section or "entity not found" in section[1]:
+            raise RuntimeError(f"{title} missing key fixture or door")
+        section = section[1]
         counters = re.findall(r'"counter_remaining"\s+(?:\^\d)?"(\d+)"', section)
         unlocked = re.findall(r'"supply_opened"\s+(?:\^\d)?"1"', section)
         if counters != ["14", "18"] or len(unlocked) != 2:
