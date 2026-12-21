@@ -68,9 +68,9 @@ Only source-identified outcomes enter this table. It includes both native-first 
 | Variant | Sourced outcomes | Implemented | Partial | Missing | Blocked | Inactive | Open |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 507 | 152 | 233 | 103 | 0 | 19 | 0 |
-| JK2MP | 336 | 83 | 171 | 74 | 1 | 7 | 0 |
+| JK2MP | 336 | 84 | 170 | 74 | 1 | 7 | 0 |
 | JK3SP | 663 | 169 | 286 | 186 | 1 | 21 | 0 |
-| JK3MP | 673 | 106 | 217 | 324 | 4 | 22 | 0 |
+| JK3MP | 673 | 107 | 216 | 324 | 4 | 22 | 0 |
 
 ### Pending source review
 
@@ -97,14 +97,14 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Npc | 99.9% · 32.1% · 0.0% | N/A · 33.3% · 0.0% | 99.7% · 22.4% · 0.0% | 99.7% · 0.0% · N/A |
 | Jedi | 100.0% · 89.1% · 0.0% | N/A · 0.0% · N/A | 100.0% · 36.8% · 0.0% | N/A · 0.0% · N/A |
 | Saber | 100.0% · 68.4% · 0.0% | 100.0% · 43.8% · 0.0% | 99.7% · 25.0% · 0.0% | 100.0% · 6.5% · 0.0% |
-| Weapon | 100.0% · 44.8% · 0.0% | 100.0% · 49.3% · 0.0% | 100.0% · 43.6% · 0.0% | 100.0% · 31.0% · 0.0% |
+| Weapon | 100.0% · 44.8% · 0.0% | 100.0% · 50.7% · 0.0% | 100.0% · 43.6% · 0.0% | 100.0% · 32.2% · 0.0% |
 | Force | N/A · 38.5% · 0.0% | 100.0% · 25.0% · 0.0% | N/A · 43.8% · 0.0% | 100.0% · 23.1% · 0.0% |
 | Mission | 100.0% · 42.7% · 0.0% | N/A · 25.0% · 0.0% | 100.0% · 46.0% · 0.0% | 99.7% · 0.0% · N/A |
 | Network | 100.0% · 0.0% · N/A | 100.0% · 42.1% · 0.0% | 100.0% · 0.0% · N/A | 99.1% · 19.2% · 0.0% |
 | Modes | 60.0% · 0.0% · N/A | 100.0% · 7.1% · 0.0% | 60.0% · 0.0% · N/A | 100.0% · 13.8% · 0.0% |
 | Bots | N/A · N/A · N/A | 99.7% · 27.5% · 0.0% | N/A · N/A · N/A | 99.7% · 18.6% · 0.0% |
 | Vehicle | 100.0% · 20.0% · 0.0% | N/A · 0.0% · N/A | 97.9% · 21.9% · 0.0% | 98.7% · 0.0% · N/A |
-| All | 99.4% · 50.8% · 0.0% | 97.1% · 39.2% · 0.0% | 99.4% · 41.0% · 0.0% | 98.8% · 20.4% · 0.0% |
+| All | 99.4% · 50.8% · 0.0% | 97.1% · 39.4% · 0.0% | 99.4% · 41.0% · 0.0% | 98.8% · 20.5% · 0.0% |
 
 ## JKX reverse discovery
 
@@ -176,7 +176,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [Npc](jkx-npc-source-inventory.md) | 242 | 603 · 123/703 · 58.17/186 | 0 · N/A · 1/3 | 543 · 156/907 · 50.67/240 | 609 · 177/726 · 0/197 |
 | [Jedi](jkx-jedi-source-inventory.md) | 54 | 56 · 55/56 · 41/46 | 0 · N/A · 0/1 | 52 · 59/84 · 21/57 | 0 · N/A · 0/46 |
 | [Saber](jkx-saber-source-inventory.md) | 126 | 65 · 61/65 · 52.5/77 | 23 · 39/46 · 32.5/74 | 86 · 73/307 · 31.5/125 | 51 · 50/326 · 8.5/125 |
-| [Weapon](jkx-weapon-source-inventory.md) | 92 | 94 · 46/174 · 30/67 | 76 · 62/120 · 36/73 | 90 · 49/194 · 34/78 | 77 · 72/164 · 27/87 |
+| [Weapon](jkx-weapon-source-inventory.md) | 92 | 94 · 46/174 · 30/67 | 76 · 62/120 · 37/73 | 90 · 49/194 · 34/78 | 77 · 72/164 · 28/87 |
 | [Force](jkx-force-source-inventory.md) | 32 | 0 · N/A · 8/23 | 22 · 44/62 · 7/33 | 0 · N/A · 12.67/29 | 21 · 44/67 · 8.33/36 |
 | [Mission](jkx-mission-source-inventory.md) | 125 | 66 · 67/803 · 50.83/124 | 0 · N/A · 1/4 | 61 · 66/584 · 54.28/137 | 56 · 28/767 · 0/73 |
 | [Network](jkx-network-source-inventory.md) | 23 | 34 · 3/67 · 0/1 | 28 · 12/71 · 8/19 | 35 · 4/80 · 0/1 | 28 · 15/112 · 5/27 |
@@ -212,9 +212,9 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 933 | 468.5 | 317 | 128.5 | 0 | 19 | 0 | 87.5 | 0 | 0 | 0 |
-| JK2MP | 643 | 248.33 | 280 | 104 | 1 | 9.67 | 0 | 77.83 | 0 | 0 | 0 |
+| JK2MP | 643 | 249.33 | 279 | 104 | 1 | 9.67 | 0 | 77.83 | 0 | 0 | 0 |
 | JK3SP | 1166 | 464.61 | 449.06 | 229.33 | 1 | 22 | 0 | 83.43 | 0 | 0 | 0 |
-| JK3MP | 1180 | 236 | 391.67 | 523.67 | 4 | 24.67 | 0 | 64.17 | 0 | 0 | 0 |
+| JK3MP | 1180 | 237 | 390.67 | 523.67 | 4 | 24.67 | 0 | 64.17 | 0 | 0 | 0 |
 
 ## Outcast SP outcome audit
 
@@ -252,14 +252,14 @@ These are unweighted counts of individual JK2MP outcomes. Open means the compari
 | Npc | 1 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Jedi | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
 | Saber | 32 | 39 | 2 | 0 | 0 | 0 | 15 | 0 |
-| Weapon | 36 | 33 | 2 | 0 | 2 | 0 | 17 | 0 |
+| Weapon | 37 | 32 | 2 | 0 | 2 | 0 | 17 | 0 |
 | Force | 9 | 13 | 14 | 0 | 0 | 0 | 9 | 0 |
 | Mission | 1 | 1 | 2 | 0 | 0 | 0 | 1 | 0 |
 | Network | 8 | 9 | 2 | 0 | 0 | 0 | 1 | 0 |
 | Modes | 3 | 20 | 19 | 0 | 0 | 0 | 1 | 0 |
 | Bots | 11 | 20 | 9 | 0 | 0 | 0 | 2 | 0 |
 | Vehicle | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
-| Total | 256 | 283 | 103 | 1 | 10 | 0 | 71 | 0 |
+| Total | 257 | 282 | 103 | 1 | 10 | 0 | 71 | 0 |
 
 ## Academy SP outcome audit
 
@@ -297,14 +297,14 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Npc | 0 | 5 | 183 | 0 | 13 | 0 | 0 | 0 |
 | Jedi | 0 | 0 | 46 | 0 | 0 | 0 | 0 | 0 |
 | Saber | 8 | 73 | 42 | 0 | 1 | 0 | 2 | 0 |
-| Weapon | 27 | 46 | 12 | 0 | 2 | 0 | 3 | 0 |
+| Weapon | 28 | 45 | 12 | 0 | 2 | 0 | 3 | 0 |
 | Force | 9 | 20 | 10 | 0 | 0 | 0 | 5 | 0 |
 | Mission | 0 | 2 | 72 | 0 | 0 | 0 | 0 | 0 |
 | Network | 5 | 16 | 5 | 0 | 0 | 0 | 1 | 0 |
 | Modes | 9 | 34 | 22 | 0 | 0 | 0 | 5 | 0 |
 | Bots | 8 | 25 | 10 | 0 | 0 | 0 | 4 | 0 |
 | Vehicle | 0 | 0 | 30 | 0 | 0 | 0 | 0 | 0 |
-| Total | 243 | 396 | 522 | 4 | 25 | 0 | 45 | 0 |
+| Total | 244 | 395 | 522 | 4 | 25 | 0 | 45 | 0 |
 
 ## Decision ownership
 
