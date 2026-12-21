@@ -4678,3 +4678,9 @@ At the W8 review, 394 of 446 registered outcomes are implemented. The 15 inactiv
 | JK3MP | escape-trigger.rule | MP single-player rules. Check survivor and activator awards (+100 and +500), timeout and no survivors without introducing campaign state into arena matches. |
 | JK3MP | hyperspace.rule, ship-boundary.rule | MP pilot and fighter movement. Check paired marker-relative transfer at 3 of 4 seconds, unpiloted destruction and steering for twice the authored travel time. |
 | JK3MP | rotating.rule, use-trace.rule, vacuum.rule | MP vehicle controller and radar. Check a closing course versus near miss, boarding and walker resupply, and open versus hidden riders in the same vacuum volume. |
+
+### W9 Runtime pack admission
+
+The first staged Pit rail run reported unknown classes for both movers, the lane and both tracks. The 101-member archive omitted 28 authored definitions and materials/laser.mtr. The Meson pack now declares all 29 inputs. tools/tests/mod_module.py reproduced the missing members before the change and passed on the 130-member archive. The Release RBSP and policy fixtures passed. The staged PK4 SHA-256 begins AA84FEC26909, the client E5233614DFF5 and the module CE35413F952C. All matched their build outputs.
+
+The installed Pit map takes precedence over a same-name writable profile overlay. The rail fixture uses a unique profile-only map name and copies the original compiled geometry and navigation unchanged for the duration of the test. The pinned g_rail.cpp stores the cell rate as float and truncates travel time before adding one update, yielding 2124 ms here. Neither gameplay timing nor authored maps changed.

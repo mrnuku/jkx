@@ -84,8 +84,12 @@ def validate(build: Path) -> dict:
         raise RuntimeError("The direct-run JKX pack does not match the built archive")
     with ZipFile(pack) as archive:
         members = set(archive.namelist())
-        if not {"controls.cfg", "def/script_runner.def", "strings/english_jkx.lang"} <= members:
-            raise RuntimeError("The JKX PK4 is missing authored runtime data")
+        content = ROOT / "content/jkx"
+        required = {"controls.cfg", "strings/english_jkx.lang"}
+        for pattern in ("def/*.def", "materials/*.mtr"):
+            required.update(path.relative_to(content).as_posix() for path in content.glob(pattern))
+        if missing := required - members:
+            raise RuntimeError(f"The JKX PK4 is missing authored runtime data: {sorted(missing)}")
         if {"mod.json", module.name, "def/presentation.def"} & members:
             raise RuntimeError("The JKX PK4 must exclude loader metadata, the game module and converted retail data")
         validate_languages(archive)
