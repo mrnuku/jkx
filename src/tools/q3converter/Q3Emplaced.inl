@@ -30,7 +30,7 @@ static bool EmplacedRig( const char *base, const idStr &stem, const idStr &name,
 	}
 	ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, "-", 0.0f, false, &owned, tags, NULL, NULL,
 					web	 ? 1
-					: mp ? 0
+					: mp ? 2
 						 : 3 );
 	if ( first == owned.Num( ) ) {
 		// JK2 MP registers this entity, but its stock maps never use the
@@ -40,9 +40,11 @@ static bool EmplacedRig( const char *base, const idStr &stem, const idStr &name,
 	}
 	def += "model " + name + "_model\n{\nmesh " + path + ".md5mesh\n";
 	const char *const poses[]  = { "idle", "fire", "assemble" };
-	const int		  frames[] = { 0, web ? 2 : 0, 4 };
+	const bool		  recoil   = mp && !web && outputNamespace.academy;
+	// Academy EV_FIRE_WEAPON freezes the chair at the end of [1,4).
+	const int		  frames[] = { 0, web ? 2 : recoil ? 1 : 0, 4 };
 	const int		  counts[] = { 1, web ? 2 : 3, 16 };
-	const int		  clips	   = mp ? ( web ? 3 : 1 ) : 2;
+	const int		  clips	   = mp && web ? 3 : mp && !recoil ? 1 : 2;
 	for ( int i = 0; i < clips; ++i ) {
 		const int	before	 = owned.Num( );
 		const int	clip[]	 = { frames[ i ], counts[ i ], !mp && i == 1 ? 12 : 20 };
@@ -72,7 +74,7 @@ static bool EmplacedRig( const char *base, const idStr &stem, const idStr &name,
 		work -= uint64_t( size );
 		output -= uint64_t( size );
 	}
-	if ( !mp || web ) {
+	{
 		def += "entityDef " + name + "_binding\n{\n\"model\" \"" + name + "_model\"\n";
 		EmplacedAttachment( def, "muzzle1", tags[ 0 ], web );
 		if ( web ) {
@@ -85,7 +87,11 @@ static bool EmplacedRig( const char *base, const idStr &stem, const idStr &name,
 			}
 		} else {
 			EmplacedAttachment( def, "muzzle2", tags[ 1 ], false );
-			EmplacedAttachment( def, "seat", tags[ 2 ], false );
+			if ( !mp ) {
+				EmplacedAttachment( def, "seat", tags[ 2 ], false );
+			} else {
+				def += "}\n";
+			}
 		}
 	}
 	return true;
@@ -229,11 +235,12 @@ static bool ExportEmplaced( const char *base, const char *scene, bool web, bool 
 	idStr		def;
 	idStr		sounds;
 	idStr		materials;
-	const char *flash = portable ? "effects/turret/muzzle_flash.efx"
-						: web	 ? "effects/eweb/muzzle_flash.efx"
-								 : "effects/emplaced/muzzle_flash.efx";
+	const char *flash = mp && ( web || !outputNamespace.academy ) ? "effects/turret/muzzle_flash.efx"
+						: web									  ? "effects/eweb/muzzle_flash.efx"
+																  : "effects/emplaced/muzzle_flash.efx";
 	if ( !EmplacedRig( base, stem, name, web, mp, def, work, output, owned ) ||
-		 !PanelMuzzle( assets, root, sounds, materials, work, output, owned, flash, portable ) ||
+		 !PanelMuzzle( assets, root, sounds, materials, work, output, owned, flash,
+					   mp && ( web || !outputNamespace.academy ) ) ||
 		 !EmplacedExplosion( assets, root, mp, sounds, materials, work, output, owned ) ) {
 		return false;
 	}

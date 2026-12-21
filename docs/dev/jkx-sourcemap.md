@@ -412,7 +412,7 @@ Of 778 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 10,197 indexed symbols · 115,670 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-4353 unchanged | 1198 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+4354 unchanged | 1197 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

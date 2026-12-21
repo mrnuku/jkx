@@ -53,6 +53,7 @@ static bool WriteEmplacedGuns( mapWriter_t &out, const mapSettings_t &settings )
 		TurretKey( out, settings, "fx_emplaced_explode", "effects/", stem, "_explode.fx" );
 		TurretKey( out, settings, "fx_emplaced_smoke", "effects/", stem, "_smoke.fx" );
 		TurretKey( out, settings, "snd_fire", "sound/", stem, "_fire" );
+		TurretKey( out, settings, "def_emplaced", "", stem, "_binding" );
 		if ( mp ) {
 			if ( !WriteSiegeHealing( out, settings, i ) ) {
 				return false;
@@ -80,7 +81,6 @@ static bool WriteEmplacedGuns( mapWriter_t &out, const mapSettings_t &settings )
 				out.Text( "\"emplaced_ammo\" \"999\"\n" );
 			}
 			out.Text( flags & 1 ? "\"inactive\" \"1\"\n" : "\"inactive\" \"0\"\n" );
-			TurretKey( out, settings, "def_emplaced", "", stem, "_binding" );
 			TurretKey( out, settings, "def_emplaced_projectile", "", stem, "_projectile" );
 			TurretKey( out, settings, "snd_mount", "sound/", stem, "_mount" );
 			TurretKey( out, settings, "snd_dismount", "sound/", stem, "_dismount" );
