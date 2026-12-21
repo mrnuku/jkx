@@ -3919,7 +3919,7 @@ if build_engine
       endif
       client_link_with += [jkx_backend]
       client_engine_cpp_args += ['-DJKX_NCNN']
-      openq4_engine_sources += files('src/tools/upscale/Upscale.cpp')
+      openq4_engine_sources += files('src/tools/upscale/Upscale.cpp', 'src/tools/upscale/Schedule.cpp')
     endif
   endif
 
