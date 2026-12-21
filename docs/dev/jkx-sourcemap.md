@@ -211,10 +211,10 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 933 | 516.5 | 276 | 120.5 | 0 | 20 | 0 | 91.5 | 0 | 0 | 0 |
-| JK2MP | 643 | 303.33 | 240 | 88 | 1 | 10.67 | 0 | 82.83 | 0 | 0 | 0 |
-| JK3SP | 1166 | 517.28 | 407.39 | 216.33 | 2 | 23 | 0 | 87.43 | 0 | 0 | 0 |
-| JK3MP | 1180 | 305.33 | 342 | 503 | 4 | 25.67 | 0 | 70.17 | 0 | 0 | 0 |
+| JK2SP | 933 | 516.5 | 276 | 120.5 | 0 | 20 | 0 | 92.5 | 0 | 0 | 0 |
+| JK2MP | 643 | 303.33 | 240 | 88 | 1 | 10.67 | 0 | 84.83 | 0 | 0 | 0 |
+| JK3SP | 1166 | 517.28 | 407.39 | 216.33 | 2 | 23 | 0 | 89.43 | 0 | 0 | 0 |
+| JK3MP | 1180 | 305.33 | 342 | 503 | 4 | 25.67 | 0 | 73.17 | 0 | 0 | 0 |
 
 ## Outcast SP outcome audit
 
@@ -231,12 +231,12 @@ These are unweighted counts of individual JK2SP outcomes. Open means the compari
 | Jedi | 41 | 5 | 0 | 0 | 0 | 0 | 9 | 0 |
 | Saber | 52 | 23 | 1 | 0 | 0 | 0 | 15 | 0 |
 | Weapon | 63 | 3 | 0 | 0 | 1 | 0 | 9 | 0 |
-| Force | 26 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| Force | 26 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
 | Mission | 56 | 52 | 23 | 0 | 0 | 0 | 1 | 0 |
 | Network | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Vehicle | 1 | 3 | 1 | 0 | 0 | 0 | 0 | 0 |
-| Total | 532 | 277 | 121 | 0 | 20 | 0 | 88 | 0 |
+| Total | 532 | 277 | 121 | 0 | 20 | 0 | 89 | 0 |
 
 ## Outcast MP outcome audit
 
@@ -253,13 +253,13 @@ These are unweighted counts of individual JK2MP outcomes. Open means the compari
 | Jedi | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
 | Saber | 32 | 39 | 2 | 0 | 0 | 0 | 15 | 0 |
 | Weapon | 65 | 5 | 0 | 0 | 3 | 0 | 23 | 0 |
-| Force | 35 | 1 | 0 | 0 | 0 | 0 | 11 | 0 |
+| Force | 35 | 1 | 0 | 0 | 0 | 0 | 13 | 0 |
 | Mission | 1 | 1 | 2 | 0 | 0 | 0 | 1 | 0 |
 | Network | 8 | 9 | 2 | 0 | 0 | 0 | 1 | 0 |
 | Modes | 3 | 20 | 19 | 0 | 0 | 0 | 1 | 0 |
 | Bots | 11 | 20 | 9 | 0 | 0 | 0 | 2 | 0 |
 | Vehicle | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
-| Total | 312 | 242 | 87 | 1 | 11 | 0 | 79 | 0 |
+| Total | 312 | 242 | 87 | 1 | 11 | 0 | 81 | 0 |
 
 ## Academy SP outcome audit
 
@@ -276,12 +276,12 @@ These are unweighted counts of individual JK3SP outcomes. Open means the compari
 | Jedi | 22 | 31 | 4 | 0 | 0 | 0 | 0 | 0 |
 | Saber | 31 | 63 | 30 | 0 | 0 | 0 | 3 | 0 |
 | Weapon | 73 | 3 | 0 | 1 | 1 | 0 | 10 | 0 |
-| Force | 28 | 4 | 0 | 0 | 0 | 0 | 5 | 0 |
+| Force | 28 | 4 | 0 | 0 | 0 | 0 | 7 | 0 |
 | Mission | 75 | 61 | 27 | 0 | 0 | 0 | 14 | 0 |
 | Network | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Vehicle | 7 | 14 | 11 | 0 | 0 | 0 | 1 | 0 |
-| Total | 547 | 412 | 217 | 2 | 23 | 0 | 92 | 0 |
+| Total | 547 | 412 | 217 | 2 | 23 | 0 | 94 | 0 |
 
 ## Academy MP outcome audit
 
@@ -298,13 +298,13 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Jedi | 0 | 0 | 46 | 0 | 0 | 0 | 0 | 0 |
 | Saber | 8 | 73 | 42 | 0 | 1 | 0 | 2 | 0 |
 | Weapon | 71 | 9 | 3 | 1 | 3 | 0 | 10 | 0 |
-| Force | 34 | 5 | 0 | 0 | 0 | 0 | 7 | 0 |
+| Force | 34 | 5 | 0 | 0 | 0 | 0 | 10 | 0 |
 | Mission | 0 | 2 | 72 | 0 | 0 | 0 | 0 | 0 |
 | Network | 5 | 16 | 5 | 0 | 0 | 0 | 1 | 0 |
 | Modes | 9 | 34 | 22 | 0 | 0 | 0 | 5 | 0 |
 | Bots | 8 | 25 | 10 | 0 | 0 | 0 | 4 | 0 |
 | Vehicle | 0 | 0 | 30 | 0 | 0 | 0 | 0 | 0 |
-| Total | 314 | 345 | 501 | 4 | 26 | 0 | 54 | 0 |
+| Total | 314 | 345 | 501 | 4 | 26 | 0 | 57 | 0 |
 
 ## Decision ownership
 

@@ -1134,3 +1134,22 @@ Remaining integrations and checks
 In the two-client Outcast rank-three run the server accepted the trick at 31152 ms for viewer mask 1. Viewer zero never hid the caster. F7 introduced a timed fade in 5f34ee75a. Remote prediction visits include rewinds shorter than the fade interval. Resetting the alpha on every rewind makes a continuous half-second fade impossible.
 
 Use the observed actor clock for the active deadline and realClientTime for the fade on clients. Keep the simulation clock on a listen server. A new viewer or actor life still invalidates the fade. No change to authority, eligibility or the replicated target mask. Regression checks use jkx_mp_prediction.py with --trick 3 and either --outcast-seeing or --seeing 3. Require the hidden event before issuing Seeing, then require reveal.
+
+### F9 live qualification
+
+Release, Vulkan, muted 1280×720 on the secondary display. All live runs used .install and isolated writable profiles. LLVM 23.1.7 diagnostics reported no errors in the five checked translation units. The combat policy, saber sweep, Q3 BSP and Raven text executables passed. This is recorded development evidence, separate from approved baseline passes.
+
+The pre-format F9 candidate had matching staged and linked SHA-256 598ED4C479AA42D80808FA86C253733652B19199F1F33265C11A2516350A9F48. Grip restored at 80 energy with the original caster, victim and first deadline on Kejim Post and Yavin1b. Each pulse consumed 3 energy and removed 6 health. Release cleared both links. Random later pulse intervals can differ after load. The first fixture used asynchronous script samples that could run after save or release. The revised test watches actual tick changes.
+
+The remote visibility correction in e7ea946c1 used matching staged and linked SHA-256 4E0A9F448A39309C14FE5B734CCD9DBB1044FFEE206B4508C73D7EFCF1F6D54F.
+
+- Both two-client rank-three Mind Trick tests observed hidden then visible after Seeing. Outcast rejected Speed at frame 587 with 100 ms latency, 10 ms jitter and 1 percent loss. Correction was visible by frame 606. The retry was accepted on server frame 694.
+- The original Pit triangle let a living target fall off the walkway before the last four Lightning ticks. The dedicated lower-landing test preserves the triangle, duration and assertions. Three clients observed 50 simultaneous hits until one victim died and 75 total on the survivor. No changes to knockback or map collision.
+- FFA Raven matched both team bodies and voices across server and clients. Academy FFA2 recorded the same jump frame 1118 and 86.96 apex on both sides, three pistol projectiles and 16 pickup types. The largest observed player baselines were 3084 and 3171 bits out of 4096.
+- Pit retained paired Protect, Absorb, Sight and Rage for 37 sampled ticks. Yavin1b exercised AI enhancement requests and Drain transfer from reserve to health. The restored player sample matched at 96 health, 50 energy and recovery deadline 23032.
+
+From f4e9d949a to e7ea946c1, Force increased from 42 to 123 implemented outcomes of 133. The remaining ten are partial. Outcast SP moved from 10 to 26 of 26, Outcast MP from 9 to 35 of 36, Academy SP from 14 to 28 of 32 and Academy MP from 9 to 34 of 39. See [F9 dependencies](#f9-persistence-and-defense) for owners and checks.
+
+The same corrected build repeated the two campaign Grip saves. Kejim restored deadline 9096 and Yavin1b restored 23880. Both resumed with 80 energy and 30 target health, then 77 and 24 at the first pulse. The portal fixture restored the same protection and sight clocks, with 395 red body pixels active and restored, zero closed or off. The hint and pickup regions now follow the visible station and floating E-11 at 720p, outside the swaying saber. All thresholds are unchanged. Drain resumed with health 48, 52 and 56. Team Energy on Academy raised 74 to the 100 cap.
+
+Rank-two Grip raised the victim in both arenas and the server and victim logged crouch, stand and crouch. Outcast Drain made nine payments, ending at 91 against 64. Academy made eleven, ending at 45 against 56. Academy melee Lightning delivered 42 server hits. Both clients observed 22 pulses, with 65 and 66 presentation arcs. Team Heal raised 84 to 100. All 18 corrected-build runs passed. The first three-client attempt on the old upper walkway and superseded screen regions are excluded from this count.

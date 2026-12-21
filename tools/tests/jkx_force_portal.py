@@ -36,9 +36,10 @@ def check_projection():
             w, h = frame.size
             body = frame.convert("RGB").crop((w * 46 // 100, h * 54 // 100, w * 54 // 100, h * 65 // 100))
             counts[case] = sum(r > 18 and r > 2 * max(b, g) for r, g, b in (body.get_flattened_data() if hasattr(body, "get_flattened_data") else body.getdata()))
-            # Distinct regions exclude the player's blue blade and the red witness.
-            hint = frame.convert("RGB").crop((w * 56 // 100, h // 2, w * 61 // 100, h * 66 // 100))
-            pickup = frame.convert("RGB").crop((w * 37 // 100, h * 60 // 100, w * 43 // 100, h * 68 // 100))
+            # Sample the station's outer half above the swaying blue blade.
+            # The floating E-11 projects just above 60% height at 16:9.
+            hint = frame.convert("RGB").crop((w * 59 // 100, h * 48 // 100, w * 62 // 100, h * 58 // 100))
+            pickup = frame.convert("RGB").crop((w * 37 // 100, h * 55 // 100, w * 43 // 100, h * 68 // 100))
             hints[case] = sum(b > 30 and b > 2 * max(r, g) for r, g, b in
                               (hint.get_flattened_data() if hasattr(hint, "get_flattened_data") else hint.getdata()))
             pickups[case] = sum(min(r, g) > 30 and min(r, g) > 2 * b for r, g, b in
