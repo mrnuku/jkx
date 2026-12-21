@@ -47,18 +47,25 @@ void inspectPilot() {
     sys.println("PILOT_STATE " + $player1.getIntKey("force_grip_target") + " " +
         scout.getIntKey("force_grip_owner") + " " + concealed.getIntKey("force_grip_owner") + " " +
         $player1.getIntKey("forcePower") + " " + scout.getHealth() + " " +
-        $player1.getIntKey("force_grip_tick"));
+        $player1.getIntKey("force_grip_tick") + " t=" + (sys.getTime() * 1000));
 }
 void watchPilot() {
     float tick = $player1.getIntKey("force_grip_tick");
+    // Both branches inherit the same first deadline. Leave time for the
+    // maximum second interval (1000 ms) and strict greater-than tick checks.
+    float stopAt = tick + 1050;
     inspectPilot();
-    while ($player1.getIntKey("force_grip_target") != 0) {
+    while ($player1.getIntKey("force_grip_target") != 0 && sys.getTime() * 1000 + 0.5 < stopAt) {
         sys.waitFrame();
         if ($player1.getIntKey("force_grip_tick") != tick) {
             tick = $player1.getIntKey("force_grip_tick");
             inspectPilot();
         }
     }
+    // Event_SetActor immediately releases the live channel on rank removal.
+    // Sample before the next frame can regenerate any of the spent energy.
+    $player1.jkxSetActor("SET_FORCE_GRIP_LEVEL", 0);
+    inspectPilot();
 }
 """
 
@@ -74,25 +81,34 @@ def check(log, restore):
     assert re.findall(r"gripEject (\w+) driver (\w+)", log) == [("ride", "scout")]
 
     def samples(text):
-        pattern = r"PILOT_STATE (-?\d+) (-?\d+) (-?\d+) (\d+) (\d+) (\d+)"
-        return [tuple(map(int, row)) for row in re.findall(pattern, text)]
+        pattern = r"PILOT_STATE (-?\d+) (-?\d+) (-?\d+) (\d+) (\d+) (\d+) t=(\d+(?:\.\d+)?)"
+        return [(*map(int, row[:-1]), round(float(row[-1]))) for row in re.findall(pattern, text)]
 
     rows = samples(before)
-    assert len(rows) >= 5 and rows[0] == rows[1] and rows[0][:4] == (0, 0, 0, 100), rows
+    assert len(rows) >= 6 and rows[0][:-1] == rows[1][:-1] and rows[0][:4] == (0, 0, 0, 100), rows
     branches = [rows[2:]]
     if restore:
         branches.append(samples(after))
     for branch in branches:
-        assert len(branch) >= 3, branch
+        assert len(branch) >= 4, branch
         start, *pulses, release = branch
-        assert start == branches[0][0] and start[0] and start[1] and start[5], branch
+        # The watcher starts at a different point in the pre-damage window
+        # after loading. Only the already scheduled deadline is serialized.
+        assert start[:-1] == branches[0][0][:-1] and start[0] and start[1] and start[6] < start[5], branch
         assert start[2:5] == (0, 80, rows[0][4]), branch
         previous = start
         for pulse in pulses:
             assert pulse[:3] == start[:3] and pulse[5] > previous[5], branch
             assert pulse[3:5] == (previous[3] - 3, previous[4] - 6), branch
+            assert 0 < pulse[6] - previous[5] <= 20 and 250 <= pulse[5] - pulse[6] <= 1000, branch
             previous = pulse
-        assert release[:3] == (0, 0, 0) and release[4:] == previous[4:], branch
+        assert release[:3] == (0, 0, 0) and release[3:6] == previous[3:6], branch
+        assert 1050 <= release[6] - start[5] < 1070, branch
+        # GripTickDelay draws from the shared simulation RNG after each hit.
+        # Check each new deadline above, including the final unconsumed one.
+        # Neither the first damage frame nor the scripted release can drift.
+        assert pulses[0][:5] == branches[0][1][:5] and pulses[0][6] == branches[0][1][6], branches
+        assert release[6] == branches[0][-1][6] and release[6] <= previous[5] + 16, branches
     print(traces, branches)
 
 
@@ -130,8 +146,9 @@ def run(q4, restore):
                      "waitMsec 300", "force grip", "waitMsec 160"]
         if driver != "scout":
             commands += ["testMission call inspectPilot", "wait 6", "forceStop", "waitMsec 1200"]
-    branch = ["testMission call watchPilot", "waitMsec 1500", "forceStop", "waitMsec 400",
-              "testMission call inspectPilot", "wait 8"]
+    # This wait only keeps loadGame/quit behind the observer. The script alone
+    # performs and records release on the saved simulation timeline.
+    branch = ["testMission call watchPilot", "waitMsec 3400"]
     if restore:
         commands += [f"saveGame {label}", *branch, f"loadGame {label}", "waitMsec 100"]
     commands += [*branch, "quit"]
