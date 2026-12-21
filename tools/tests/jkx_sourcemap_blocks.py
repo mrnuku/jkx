@@ -36,7 +36,7 @@ class StorageTests(unittest.TestCase):
                 store.load(path)
 
     def test_large_partitions(self):
-        for area in ("world", "weapon"):
+        for area in ("world", "weapon", "player", "force"):
             with self.subTest(area=area):
                 self.check_partitions(area)
 
