@@ -7,6 +7,18 @@ enum {
 	HAZARD_SPACE
 };
 
+static void ShiftEnhancementMP( jkx::enhancementMP_t &state, int deltaMsec ) {
+	mpMatchShiftOptionalDeadline( state.rageUntil, deltaMsec );
+	mpMatchShiftOptionalDeadline( state.protectUntil, deltaMsec );
+	mpMatchShiftOptionalDeadline( state.absorbUntil, deltaMsec );
+	mpMatchShiftOptionalDeadline( state.rageRecovery, deltaMsec );
+	mpMatchShiftOptionalDeadline( state.noLightningTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( state.rageDrainTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( state.protectDrainTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( state.absorbDrainTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( state.dodgeUntil, deltaMsec );
+}
+
 void jkxMultiplayerPlayer::ThinkMatchPaused( int deltaMsec ) {
 	idPlayer::ThinkMatchPaused( deltaMsec );
 	if ( fallLife ) {
@@ -15,6 +27,34 @@ void jkxMultiplayerPlayer::ThinkMatchPaused( int deltaMsec ) {
 	mpMatchShiftOptionalDeadline( otherKillerTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( otherKillerDebounceTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( spaceSuffocation, deltaMsec );
+	ShiftEnhancementMP( predicted.enhancement, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.seeingUntil, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.speedUntil, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.speedCancelTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.trickUntil, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.trickCancelTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.forceRegenTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.drainUntil, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.drainHandUntil, deltaMsec );
+	mpMatchShiftOptionalDeadline( predicted.drainReady, deltaMsec );
+	mpMatchShiftOptionalDeadline( forcePowerSoundDebounce, deltaMsec );
+
+	// Snapshot correction during a pause must not reintroduce the old
+	// deadlines. Leave the server's last sent sample untouched so the
+	// first unpaused EndMove publishes the new authoritative deadlines.
+	if ( gameLocal.isClient && deltaMsec > 0 ) {
+		for ( int i = -1; i < enhancementNetwork.count; ++i ) {
+			jkx::enhancementSampleMP_t &sample = i < 0 ? enhancementNetwork.current : enhancementNetwork.pending[ i ];
+			ShiftEnhancementMP( sample.state, deltaMsec );
+			mpMatchShiftOptionalDeadline( sample.seeingUntil, deltaMsec );
+		}
+		for ( int i = -1; i < drainNetwork.count; ++i ) {
+			jkx::drainSampleMP_t &sample = i < 0 ? drainNetwork.current : drainNetwork.pending[ i ];
+			mpMatchShiftOptionalDeadline( sample.until, deltaMsec );
+			mpMatchShiftOptionalDeadline( sample.hand, deltaMsec );
+			mpMatchShiftOptionalDeadline( sample.ready, deltaMsec );
+		}
+	}
 }
 
 void jkxMultiplayerPlayer::SendHazard( int state ) {

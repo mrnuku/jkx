@@ -7,9 +7,9 @@ const jk2ForceBinding_t &jkx::ForceBinding( int power ) {
 		return JK2_FORCE_BINDINGS[ power - 1 ];
 	}
 	// The two team commands occupy the middle of the MP index range.
-	static const jk2ForceBinding_t extra[] = { { "rage", "force_rage_level", -1, 0 },
-											   { "protect", "force_protect_level", -1, 0 },
-											   { "absorb", "force_absorb_level", -1, 0 },
+	static const jk2ForceBinding_t extra[] = { { "rage", "force_rage_level", rageImpulse, 0 },
+											   { "protect", "force_protect_level", protectImpulse, 0 },
+											   { "absorb", "force_absorb_level", absorbImpulse, 0 },
 											   { "healother", "force_team_heal_level", teamHealImpulse, 0 },
 											   { "forcepowerother", "force_team_force_level", teamForceImpulse, 0 },
 											   { "drain", "force_drain_level", -1, BUTTON_FORCE_DRAIN },
@@ -223,6 +223,16 @@ void idPlayer::UpdateJK2ForceBinding( ) {
 	}
 }
 
+static bool HealBusySP( idPlayer &player ) {
+	const bool weaponTime = player.WeaponDropping( ) || player.WeaponRaising( ) ||
+							player.spawnArgs.GetInt( "force_weapon_until" ) > gameLocal.time ||
+							( player.weapon && player.weapon->GetNextAttackTime( ) > gameLocal.time ) ||
+							( player.weapon && player.weapon->IsType( jkxWeaponSaber::Type ) &&
+							  static_cast<jkxWeaponSaber *>( player.weapon )->HeldMoves( ).Committed( ) );
+	return jkx::HealBusySP( jkx::AcademyForce( player ), player.GetCurrentWeapon( ) >= 0, weaponTime,
+							player.GetPainDebounceTime( ), gameLocal.time );
+}
+
 void idPlayer::ForceHeal( ) {
 	if ( !CanUseJK2Force( this ) || jkxSaberMoveController::IsPaired( this ) ) {
 		return;
@@ -230,8 +240,7 @@ void idPlayer::ForceHeal( ) {
 	const int energy = GetForcePower( spawnArgs );
 	if ( !jkx::ForceStartBlockedSP( *this ) && spawnArgs.GetInt( "force_heal_level" ) > 0 &&
 		 spawnArgs.GetInt( "force_heal_remaining" ) == 0 && health < inventory.maxHealth &&
-		 energy >= JK2_FORCE_HEAL_MIN_ENERGY && ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) == 0 &&
-		 ( lastDmgTime == 0 || gameLocal.time - lastDmgTime >= 500 ) ) {
+		 energy >= JK2_FORCE_HEAL_MIN_ENERGY && !HealBusySP( *this ) ) {
 		// Raven ForceHeal makes the first rank a meditation. Extinguish the
 		// saber before the pose so an unfinished saber move cannot play through it.
 		if ( spawnArgs.GetInt( "force_heal_level" ) == 1 ) {
@@ -244,7 +253,6 @@ void idPlayer::ForceHeal( ) {
 		jkx::PlayForceCue( *this, "snd_heal" );
 		const int amount = ForceHealAmount( *this );
 		spawnArgs.SetInt( "force_heal_remaining", JK2_FORCE_HEAL_MAX_POINTS * amount );
-		spawnArgs.SetInt( "force_heal_next", gameLocal.time );
 	}
 }
 
@@ -284,20 +292,21 @@ void idPlayer::UpdateJK2ForceHeal( ) {
 	}
 	const int  rank				   = spawnArgs.GetInt( "force_heal_level" );
 	const int  energy			   = GetForcePower( spawnArgs );
-	const bool interruptedByCombat = ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) != 0 ||
-									 ( lastDmgTime > 0 && gameLocal.time - lastDmgTime < 500 );
+	const bool interruptedByCombat = ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) != 0 || HealBusySP( *this );
 	const bool moving			   = usercmd.forwardmove != 0 || usercmd.rightmove != 0 || usercmd.upmove > 0;
-	if ( !CanUseJK2Force( this ) || rank == 0 || health >= inventory.maxHealth || energy < JK2_FORCE_HEAL_PER_POINT ||
-		 ( rank < 3 && interruptedByCombat ) || ( rank < 2 && moving ) ) {
+	const jkx::healStepSP_t step =
+		jkx::HealStepSP( rank, interruptedByCombat, moving, gameLocal.time, spawnArgs.GetInt( "force_heal_next" ),
+						 energy >= JK2_FORCE_HEAL_PER_POINT );
+	if ( !CanUseJK2Force( this ) || health >= inventory.maxHealth || step == jkx::healStepSP_t::Stop ) {
 		spawnArgs.SetInt( "force_heal_remaining", 0 );
 		return;
 	}
-	if ( gameLocal.time >= spawnArgs.GetInt( "force_heal_next" ) ) {
+	if ( step == jkx::healStepSP_t::Heal ) {
 		const int amount = ForceHealAmount( *this );
 		const int healed = Min( amount, Min( remaining, inventory.maxHealth - health ) );
 		health += healed;
 		spawnArgs.SetInt( "force_heal_remaining", remaining - healed );
-		spawnArgs.SetInt( "force_heal_next", gameLocal.time + ( rank == 3 ? 50 : 200 ) );
+		spawnArgs.SetInt( "force_heal_next", gameLocal.time + jkx::HealIntervalSP( rank ) );
 		SpendForcePower( spawnArgs, energy - JK2_FORCE_HEAL_PER_POINT );
 	}
 }

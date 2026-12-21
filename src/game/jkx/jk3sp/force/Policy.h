@@ -1,4 +1,5 @@
 #pragma once
+#include "../../force/Rage.h"
 
 namespace jkx {
 // Academy SP wp_saber.cpp. These IDs are internal and never sent on the wire.
@@ -56,6 +57,22 @@ constexpr int AbsorbGain( int spent, int rank ) {
 	return spent <= 0 || !rank ? 0 : spent < 3 ? 1 : ( spent / 3 ) * rank;
 }
 
+constexpr int AbsorbBalanceJK3( int energy, int maximum, int spent, int rank ) {
+	// WP_AbsorbConversion clamps even a zero-cost Drain ray.
+	const int gain = AbsorbGain( spent, rank );
+	return energy >= maximum || gain >= maximum - energy ? maximum : energy + gain;
+}
+
+constexpr bool RageReadyJK3( bool player, int health, int recovery, int now ) {
+	return recovery < now && health >= ( player ? 25 : 10 );
+}
+
+constexpr bool ForceGestureLegsJK3( campaignPower_t power, int rank ) {
+	// Raven passes SETANIM_BOTH for fast Protect despite computing parts.
+	// OpenJK later uses parts and plays that rank on the torso alone.
+	return rank == 1 || ( rank == 2 && power == campaignPower_t::Protect );
+}
+
 // Academy SP WP_SaberDamageTrace and PM_Weapon. Leave idle and returning blades alone.
 constexpr int RageAttackPower( int power, int rank, bool tired ) {
 	return power == 0 ? 0 : tired ? 1 : power + rank;
@@ -63,10 +80,6 @@ constexpr int RageAttackPower( int power, int rank, bool tired ) {
 
 constexpr float RageDamage( float damage, int rank, bool tired ) {
 	return damage <= 0.1f ? damage : rank ? damage + rank * 5.0f : tired ? damage * 0.5f : damage;
-}
-
-constexpr int RageFireTime( int delay, int rank, bool tired ) {
-	return rank ? delay * 3 / 4 : tired ? delay * 3 / 2 : delay;
 }
 
 constexpr int RageInterval( int rank ) {

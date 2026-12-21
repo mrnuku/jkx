@@ -73,6 +73,8 @@ public:
 	bool BreakGrip( idActor &caster );
 	bool RepelDrain( idActor &caster, int rank );
 	bool BreakForceJK3( idActor &caster, bool drain, bool grab );
+	void RageJK3( );
+	void RageStopJK3( );
 	void ResistMindTrick( );
 
 	jk2::jediRank_t Rank( ) const;

@@ -20456,6 +20456,16 @@ static void ExportJK2ForceAudio( const char *base ) {
 		{ "push", "push.mp3" },
 		{ "pull", "pull.mp3" },
 		{ "heal", "heal.wav" },
+		{ "rage", "rage.mp3" },
+		{ "rageloop", "rageloop.wav" },
+		{ "protect", "protect.mp3" },
+		{ "protectloop", "protectloop.wav" },
+		{ "protecthit", "protecthit.mp3" },
+		{ "absorb", "absorb.mp3" },
+		{ "absorbloop", "absorbloop.wav" },
+		{ "absorbhit", "absorbhit.mp3" },
+		{ "see", "see.mp3" },
+		{ "seeloop", "seeloop.wav" },
 		{ "speed", "speed.mp3" },
 		{ "speed_loop", "speedloop.wav" },
 		{ "drain", "drain.mp3" },
@@ -20499,7 +20509,7 @@ static void ExportJK2ForceAudio( const char *base ) {
 		}
 		owned.Append( output );
 		declarations += va( "%s\n{\n%sminDistance 2\nmaxDistance 24\nvolumeDb 0\n%s\n}\n", shader.c_str( ),
-							!idStr::Cmp( cue.power, "speed_loop" ) ? "looping\n" : "", output.c_str( ) );
+							idStr( cue.power ).Right( 4 ) == "loop" ? "looping\n" : "", output.c_str( ) );
 		defs += va( "\"snd_%s\" \"%s\"\n", cue.power, shader.c_str( ) );
 	}
 	const int cueCount = owned.Num( );

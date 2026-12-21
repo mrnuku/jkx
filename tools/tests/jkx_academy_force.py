@@ -44,6 +44,14 @@ void duelSetup() {
     hunter.setHealth(200);
     hunter.setEnemy($player1);
 }
+void prepareLightning() {
+    $player1.setKey("force_lightning_level", "3");
+    $player1.setKey("forcePower", "100");
+}
+void sampleGuard() {
+    entity target = sys.getEntity("guard");
+    sys.println("GUARD_RESERVE " + target.getIntKey("forcePower"));
+}
 void drainSetup() {
     $player1.setHealth(60);
     $player1.setKey("forcePower", "100");
@@ -79,7 +87,11 @@ def run(q4):
                 'spawn rosh_penin_noforce name guard title jk3 team 1 ignore_enemies 1 health 500 origin "485 -4143 905" angle 180 passive 1 neverDormant 1 force_protect_level 3 force_protect_until 60000 force_absorb_level 3 force_absorb_until 60000 forcePower 30',
                 "wait 5", "damage guard 20 damage_tower_crush", "wait 3", "testMission guard",
                 "damage guard 10 damage_force_lightning", "wait 3", "testMission guard",
-                "damage guard 20 noghri_gas_damage", "wait 3", "testMission guard", "remove guard",
+                "damage guard 20 noghri_gas_damage", "wait 3", "testMission guard", "testMission call sampleGuard",
+                "setviewpos 294 -4143 978 3 0 0", "wait 45", "testMission call prepareLightning", "wait 4",
+                "d_saberBattleLog 1", "openq4_testInput 80 forcelightning aim guard", "waitMsec 800",
+                "openq4_testInput 0", "d_saberBattleLog 0", "testMission guard", "testMission call sampleGuard",
+                "wait 4", "remove guard",
                 "setviewpos 294 -4843 978 3 0 0", "wait 45", "testMission call drainSetup", "wait 4",
                 "force_drain", "waitMsec 320", "testMission call sampleDrain", "waitMsec 420", "forceStop",
                 "waitMsec 1600", "testMission victim", "echo BEGIN_GRAB", "waitMsec 1300",
@@ -119,7 +131,9 @@ def run(q4):
     assert re.findall(r"FORCE_STOP actor=player1 power=(\w+)", segment) == ["protect", "absorb", "rage"]
     samples = re.findall(r"FORCE_SAMPLE hp=(\d+) energy=(\d+) recover=(\d*)", segment)
     assert len(samples) == 3 and samples[0][:2] == ("100", "20")
-    assert int(samples[1][0]) < 100 and int(samples[2][2]) > int(starts[-1][1])
+    stop = int(re.search(r"FORCE_STOP actor=player1 power=rage t=(\d+)", segment)[1])
+    # Cancelling Rage subtracts the unused portion of its duration from recovery.
+    assert int(samples[1][0]) < 100 and int(samples[2][2]) == stop + 10000 - (int(starts[-1][2]) - stop)
 
     drain, _, hunter = drain.partition("BEGIN_HUNTER")
     drain, _, grab = drain.partition("BEGIN_GRAB")
@@ -143,7 +157,12 @@ def run(q4):
     assert "FORCE_SAMPLE hp=75 " in grab.partition("BEGIN_HEAL")[2]
     protected = re.findall(r"testMission: name=guard health=(\d+)", drain)
     print("protected", protected)
-    assert protected == ["495", "495", "475"]
+    # Cmd_Damage_f sends world damage directly to G_Damage. Only the actual
+    # Lightning cast invokes WP_AbsorbConversion, once per hit including the tail.
+    assert protected == ["495", "485", "465", "465"], protected
+    hits = re.findall(r"JEDI_LIGHTNING_HIT t=\d+ caster=player1 target=guard damage=\d+", drain)
+    reserves = list(map(int, re.findall(r"GUARD_RESERVE (\d+)", drain)))
+    assert len(hits) > 1 and reserves == [30, 30 + len(hits)], (hits, reserves)
     counter = grab.partition("BEGIN_COUNTER")[2]
     assert "FORCE_ESCAPE actor=counter drain=1 grab=0" in counter, counter[-700:]
     assert "FORCE_DRAIN actor=player1 target=counter" not in counter

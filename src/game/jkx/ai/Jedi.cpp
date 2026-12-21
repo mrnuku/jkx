@@ -4000,7 +4000,7 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 	idActor	   &target	 = *static_cast<idActor *>( enemy );
 	const float reach	 = EnemyDistance( target );
 	const bool	dontFire = spawnArgs.GetBool( "no_ranged_fire" );
-	if ( jkx::AcademyForce( *this ) && JediForceJK3( *this, target, reach, viewAxis[ 0 ] ) ) {
+	if ( jkx::AcademyForce( *this ) && JediForceJK3( *this, target, reach, viewAxis[ 0 ], WeaponBusy( ) ) ) {
 		return true;
 	}
 	if ( !jk2::JediInPowerRange( reach, dontFire ) ) {
@@ -6487,6 +6487,14 @@ bool jkxJedi::CombatDistance( idEntity &opponent, bool holdingGrip ) {
 		   CombatPhase( ) == RECOVER ) ) {
 		TryFootwork( opponent, chosePower );
 	}
+	// Jedi_CombatDistance has a second Rage opportunity independent of the
+	// long-range Heal/Protect/Absorb choice.
+	if ( jkx::AcademyForce( *this ) && !aifl.scripted && spawnArgs.GetInt( "force_rage_level" ) > 0 &&
+		 !jkx::ActiveRank( *this, jkx::campaignPower_t::Rage ) &&
+		 spawnArgs.GetInt( "aggression", "3" ) > 5 + JediRandomInt( 11 ) &&
+		 health * 4 < spawnArgs.GetInt( "health", "100" ) * 3 && !JediRandomInt( 3 ) ) {
+		RageJK3( );
+	}
 	return tauntAttack || pullAttack;
 }
 
@@ -6565,6 +6573,7 @@ jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
 		 ( AcademyBehavior( ) &&
 		   ( !jkx::TimerDone( spawnArgs, "allyJediDelay", gameLocal.time ) ||
 			 !jkx::TimerDone( spawnArgs, "draining", gameLocal.time ) ||
+			 spawnArgs.GetInt( "force_weapon_until" ) > gameLocal.time ||
 			 spawnArgs.GetInt( "force_stand_until" ) > gameLocal.time ||
 			 spawnArgs.GetInt( "force_heal_remaining" ) > 0 || CombatPhase( ) == FORCE_CAST ) ) ) {
 		CheckEnemyMovement( opponent );
@@ -6661,7 +6670,7 @@ void jkxJedi::UpdateWallRun( ) {
 void jkxJedi::ThinkNPC( ) {
 	if ( jkx::AcademyForce( *this ) && !CultistDestroyer( ) ) {
 		UpdateJediForceJK3( *this, idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( ),
-							!gameLocal.inCinematic && !aifl.scripted && !jkxSaberMoveController::IsPaired( this ) );
+							!gameLocal.inCinematic && !aifl.scripted, WeaponBusy( ) );
 	}
 	// Pain and other reactions can take over the pose before the next power update.
 	if ( CombatPhase( ) != FORCE_CAST && spawnArgs.FindKey( "npc_force_target" ) ) {
@@ -6975,9 +6984,11 @@ void jkxJedi::ThinkNPC( ) {
 	const bool idleBlade =
 		( watching && spawnArgs.GetBool( "watchIgnite" ) ) || ( maintain && spawnArgs.GetBool( "saber_active" ) );
 	spawnArgs.Delete( "watchIgnite" );
+	const bool meditating = AcademyBehavior( ) && spawnArgs.GetInt( "force_heal_level" ) == 1 &&
+							spawnArgs.GetInt( "force_heal_remaining" ) > 0;
 	const bool bladeActive =
-		( !AcademyBehavior( ) || spawnArgs.GetBool( "saber_equipped", "1" ) ) && !gripped && !heldSaberInWater &&
-		!spawnArgs.GetBool( "saberReturningUnlit" ) &&
+		!meditating && ( !AcademyBehavior( ) || spawnArgs.GetBool( "saber_equipped", "1" ) ) && !gripped &&
+		!heldSaberInWater && !spawnArgs.GetBool( "saberReturningUnlit" ) &&
 		( ( cinematic || aifl.scripted || gameLocal.inCinematic ) && spawnArgs.GetBool( "scriptSaberControl" )
 			  ? spawnArgs.GetBool( "saber_active" )
 			  : ( active ? ( !taunting || spawnArgs.GetBool( "saber_active" ) ) : idleBlade ) );

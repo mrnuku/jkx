@@ -1,4 +1,5 @@
 #include "Eligibility.h"
+#include "Heal.h"
 
 // Console and held selection retain the seven Outcast slots and the non-cycling jump binding.
 static constexpr int firstAcademyBinding = JK2_SELECTABLE_FORCE_COUNT + 1;

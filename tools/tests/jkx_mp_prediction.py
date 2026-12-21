@@ -5261,6 +5261,7 @@ if __name__ == "__main__":
     scenario.add_argument("--drain", type=int, choices=(1, 2, 3), help="Check Drain payment, transfer and reconciliation")
     scenario.add_argument("--lightning", type=int, choices=(1, 2, 3))
     parser.add_argument("--seeing", type=int, choices=(1, 2, 3))
+    parser.add_argument("--outcast-seeing", action="store_true", help="Use the same test rank for Mind Trick and Seeing on Outcast")
     scenario.add_argument("--trick", type=int, choices=(1, 2, 3))
     for power in ("--push", "--pull"):
         scenario.add_argument(power, nargs="?", const=1, type=int, choices=(1, 2, 3))
@@ -5396,7 +5397,11 @@ if __name__ == "__main__":
         args.clients = 2
         args.academy_spawn = "pit_mp_contact"
         args.academy_teams = True
-    if args.seeing:
+    if args.outcast_seeing:
+        if not args.trick or args.seeing or args.academy_contact:
+            parser.error("--outcast-seeing requires --trick and an Outcast arena")
+        args.seeing = args.trick
+    elif args.seeing:
         if not args.trick:
             parser.error("--seeing requires --trick")
         args.academy_contact = True

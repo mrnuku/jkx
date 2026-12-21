@@ -496,6 +496,7 @@ void idPlayer::UpdateAnimState( ) {
 		jkx::ForceLightningCheck2Handed( armed, melee, saber, spawnArgs.GetBool( "saber_active", "1" ) );
 	const char *forcePose	 = script.upper ? NULL : UpdateForcePose( handsFree );
 	const bool	healFullBody = forcePose && ( !idStr::Cmpn( forcePose, "BOTH_FORCEHEAL_", 15 ) ||
+											  !idStr::Cmp( forcePose, "BOTH_FORCE_PROTECT_FAST" ) ||
 											  spawnArgs.GetInt( "force_stand_until" ) > gameLocal.time );
 	const bool	forceFullBody =
 		forcePose != NULL &&
@@ -618,7 +619,8 @@ void idPlayer::UpdateAnimState( ) {
 		// the legs to locomotion without restarting the upper-body choke.
 		const bool suspended = !idStr::Cmp( handPose, "BOTH_CHOKE3" ) &&
 							   jkx::ChokeLegsMP( GetGameTitle( ) == jkx::GAME_JK3, physicsObj.HasWalkableSupport( ) );
-		if ( armPain || suspended || networkPlayer->FullBodyTaunt( handPose ) || !idStr::Cmp( handPose, "BOTH_KNOCKDOWN1" ) ||
+		if ( armPain || suspended || !idStr::Cmpn( handPose, "BOTH_DODGE_", 11 ) ||
+			 networkPlayer->FullBodyTaunt( handPose ) || !idStr::Cmp( handPose, "BOTH_KNOCKDOWN1" ) ||
 			 !idStr::Cmp( handPose, "BOTH_GETUP1" ) || !idStr::Cmpn( handPose, "BOTH_FORCE_GETUP_", 17 ) ) {
 			legs = handPose;
 		}
