@@ -48,7 +48,9 @@ inline bool PlanArsenalPickup( const arsenalPickupPolicy_t &policy, bool ammoOnl
 		 ( ammoOnly && ( policy.slot < 8 || policy.slot > 11 ) ) ) {
 		return false;
 	}
-	if ( ( owned || ammoOnly ) && ( policy.maximum == 0 || current == policy.maximum ) ) {
+	// BG_CanItemBeGrabbed grants a missing deployable even with a full reserve.
+	// Loose rockets supply ammunition only.
+	if ( ( owned || ( ammoOnly && policy.slot == 8 ) ) && current == policy.maximum ) {
 		return false;
 	}
 	const int requested = sourceCount > 0 ? sourceCount : ( ammoOnly ? ( policy.slot == 9 ? 4 : 3 ) : 50 );

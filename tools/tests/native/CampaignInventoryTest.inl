@@ -44,6 +44,9 @@ static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_DISRUPTOR, false, true
 static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_BLASTER, true, false, false, 300, 10, 1 ) == -1 );
 static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_BLASTER, false, false, false, 300, 10, 1 ) == 300 );
 static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_BLASTER, true, false, false, 100, 10, 1 ) == 110 );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_BLASTER, true, false, false, 100, 10, 1, 103 ) == 103 );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_BLASTER, false, true, false, 0, 10, 0, 0 ) == -1 );
+static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_BLASTER, false, false, false, 0, 10, 0, 0 ) == 0 );
 static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_BLASTER, true, false, true, 100, 10, 1 ) == 101 );
 static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_FLECHETTE, false, true, false, 390, 50, 5 ) == 395 );
 static_assert( jkx::NPCAmmoAfterPickup( jkx::weapon_t::WP_REPEATER, false, true, false, 390, 50, 2147483647 ) == 400 );

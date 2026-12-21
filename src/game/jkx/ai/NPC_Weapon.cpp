@@ -613,7 +613,9 @@ static int NPCShotAmmo( jkxNPC &actor, jkx::weapon_t weapon, bool mounted, bool 
 	const bool academy	 = variant == jkx::gameVariant_t::JK3SP;
 	const int  primary	 = academy ? jkxWeaponFire::Profile( actor, weapon, false ).energyPerShot : 0;
 	const int  secondary = academy ? jkxWeaponFire::Profile( actor, weapon, true ).energyPerShot : 0;
-	const int  refill	 = jkx::NPCRefillAmmo( variant, ammo, jkx::NPCAmmoMax( weapon ), primary, secondary );
+	const jkx::npcAmmo_t pool	   = jkx::NPCAmmo( weapon );
+	const int			 maximum   = jkxWeaponFire::AmmoMaximumSP( actor, pool.key, pool.maximum );
+	const int			 refill	   = jkx::NPCRefillAmmo( variant, ammo, maximum, primary, secondary );
 	if ( refill != ammo ) {
 		jkx::SetNPCAmmo( args, weapon, refill );
 	}

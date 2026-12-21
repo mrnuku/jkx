@@ -63,8 +63,10 @@ constexpr bool AmmoGrantsWeapon( weapon_t weapon ) {
 // Pickup_Weapon ignores count unless the item was dropped. Pickup_Ammo
 // uses count whenever it is nonzero.
 constexpr int NPCAmmoAfterPickup( weapon_t weapon, bool owned, bool ammoOnly, bool dropped, int reserve, int quantity,
-								  int count ) {
-	const int maximum = NPCAmmoMax( weapon );
+								  int count, int maximum = -1 ) {
+	if ( maximum < 0 ) {
+		maximum = NPCAmmoMax( weapon );
+	}
 	if ( weapon == weapon_t::WP_NONE || reserve < 0 ||
 		 ( reserve >= maximum && ( owned || ( ammoOnly && !AmmoGrantsWeapon( weapon ) ) ) ) ) {
 		return -1;

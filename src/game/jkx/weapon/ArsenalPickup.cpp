@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "ArsenalPickupPolicy.h"
 #include "ArsenalPickup.h"
+#include "WeaponFire.h"
 
 CLASS_DECLARATION( idItem, jkxArsenalPickup )
 END_CLASS
@@ -27,37 +28,40 @@ bool jkxArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		 gameLocal.isMultiplayer || gameLocal.world == NULL || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return false;
 	}
-	const arsenalPickupPolicy_t *policy = ArsenalPickupPolicy( spawnArgs.GetInt( "arsenal_slot" ) );
-	if ( policy == NULL || ( policy->slot == 14 && player->GetGameTitle( ) != jkx::GAME_JK3 ) ) {
+	const arsenalPickupPolicy_t *defaults = ArsenalPickupPolicy( spawnArgs.GetInt( "arsenal_slot" ) );
+	if ( defaults == NULL || ( defaults->slot == 14 && player->GetGameTitle( ) != jkx::GAME_JK3 ) ) {
 		return false;
 	}
+	arsenalPickupPolicy_t policy  = *defaults;
+	const char			 *reserve = policy.slot == 8 ? "ammo_rocketlauncher" : policy.ammoKey;
+	policy.maximum				  = jkxWeaponFire::AmmoMaximumSP( *player, reserve, policy.maximum );
 	const bool ammoOnly = spawnArgs.GetBool( "arsenal_ammo_only" );
-	// In JK2 the deployable ammo is also the weapon. Rockets only replenish ammo.
-	const bool grantsWeapon	 = !ammoOnly || policy->slot > 8;
+	// In both campaigns the deployable ammo is also the weapon. Rockets only replenish ammo.
+	const bool grantsWeapon	 = !ammoOnly || policy.slot > 8;
 	const int  weaponsBefore = player->inventory.weapons;
-	const bool owned		 = ( weaponsBefore & ( 1 << policy->slot ) ) != 0;
+	const bool owned		 = ( weaponsBefore & ( 1 << policy.slot ) ) != 0;
 	int		   ammoIndex	 = -1;
 	int		   current		 = 0;
-	if ( policy->slot == 8 ) {
-		ammoIndex = player->inventory.AmmoIndexForAmmoClass( "ammo_rocketlauncher" );
+	if ( policy.slot == 8 ) {
+		ammoIndex = player->inventory.AmmoIndexForAmmoClass( reserve );
 		if ( ammoIndex < 0 || ammoIndex >= MAX_AMMO ) {
 			return false;
 		}
 		current = player->inventory.ammo[ ammoIndex ];
-	} else if ( policy->maximum > 0 ) {
-		current = player->spawnArgs.GetInt( policy->ammoKey );
+	} else if ( *reserve ) {
+		current = player->spawnArgs.GetInt( policy.ammoKey );
 	}
-	current	   = idMath::ClampInt( 0, policy->maximum, current );
+	current	   = idMath::ClampInt( 0, policy.maximum, current );
 	int amount = 0;
-	if ( !PlanArsenalPickup( *policy, ammoOnly, spawnArgs.GetInt( "count" ), owned, current, amount ) ||
-		 gameLocal.FindEntityDefDict( policy->weapon, false ) == NULL ) {
+	if ( !PlanArsenalPickup( policy, ammoOnly, spawnArgs.GetInt( "count" ), owned, current, amount ) ||
+		 gameLocal.FindEntityDefDict( policy.weapon, false ) == NULL ) {
 		return false;
 	}
-	const idStr slotKey		   = va( "def_weapon%d", policy->slot );
+	const idStr slotKey		   = va( "def_weapon%d", policy.slot );
 	const idStr previousWeapon = player->spawnArgs.GetString( slotKey );
 	const bool	previousSlot   = player->spawnArgs.FindKey( slotKey ) != NULL;
-	player->spawnArgs.Set( slotKey, policy->weapon );
-	if ( grantsWeapon && !owned && !player->Give( "weapon", policy->weapon, false, updateHud ) ) {
+	player->spawnArgs.Set( slotKey, policy.weapon );
+	if ( grantsWeapon && !owned && !player->Give( "weapon", policy.weapon, false, updateHud ) ) {
 		if ( previousSlot ) {
 			player->spawnArgs.Set( slotKey, previousWeapon );
 		} else {
@@ -65,12 +69,12 @@ bool jkxArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		}
 		return false;
 	}
-	player->inventory.ammoIndices[ policy->slot ] = player->inventory.AmmoIndexForWeaponClass( policy->weapon );
-	if ( policy->slot == 8 ) {
-		player->spawnArgs.SetInt( "max_ammo_rocketlauncher", policy->maximum );
+	player->inventory.ammoIndices[ policy.slot ] = player->inventory.AmmoIndexForWeaponClass( policy.weapon );
+	if ( policy.slot == 8 ) {
+		player->spawnArgs.SetInt( "max_ammo_rocketlauncher", policy.maximum );
 		player->inventory.ammo[ ammoIndex ] = current + amount;
-	} else if ( policy->maximum > 0 ) {
-		player->spawnArgs.SetInt( policy->ammoKey, current + amount );
+	} else if ( *reserve ) {
+		player->spawnArgs.SetInt( policy.ammoKey, current + amount );
 	}
 	if ( updateHud && player->GetHud( ) != NULL ) {
 		player->GetHud( )->SetStateString( "itemtext",
@@ -82,7 +86,7 @@ bool jkxArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 	if ( developer.GetBool( ) ) {
 		gameLocal.Printf( "JKX_ARSENAL_PICKUP source=%d slot=%d ammo_only=%d granted=%d before=%d after=%d "
 						  "weapons_before=%d weapons_after=%d\n",
-						  spawnArgs.GetInt( "q3_source_entity", "-1" ), policy->slot, int( ammoOnly ),
+						  spawnArgs.GetInt( "q3_source_entity", "-1" ), policy.slot, int( ammoOnly ),
 						  int( grantsWeapon && !owned ), current, current + amount, weaponsBefore,
 						  player->inventory.weapons );
 	}

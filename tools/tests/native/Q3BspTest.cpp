@@ -10120,6 +10120,14 @@ static void TestJKXArsenalPickupPolicy( ) {
 				   "ammo-only default must be4Thermal or3others without requiring ownership" );
 			Check( PlanArsenalPickup( *policy, true, 2, false, 0, amount ) && amount == 2,
 				   "explicit ammo count must survive" );
+			Check( PlanArsenalPickup( *policy, true, 0, false, policy->maximum, amount ) == ( slot != 8 ) &&
+					   amount == 0,
+				   "only a missing deployable grants ownership at full ammo" );
+			arsenalPickupPolicy_t empty = *policy;
+			empty.maximum				= 0;
+			Check( !PlanArsenalPickup( empty, true, 2, true, 0, amount ) &&
+					   PlanArsenalPickup( empty, true, 2, false, 0, amount ) == ( slot != 8 ) && amount == 0,
+				   "explicit zero permits only a new deployable" );
 		} else {
 			Check( !PlanArsenalPickup( *policy, true, 0, false, 0, amount ), "unsupported ammo-only slot accepted" );
 		}

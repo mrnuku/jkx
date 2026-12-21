@@ -2,6 +2,7 @@
 #include "../jk3mp/Siege.h"
 #include "../mp/Pickup.h"
 #include "../weapon/ArsenalPickupPolicy.h"
+#include "../weapon/WeaponFire.h"
 #include "FloorStation.h"
 #include "StationPolicy.h"
 
@@ -158,25 +159,29 @@ void jkxFloorStation::UseCampaign( idPlayer *player ) {
 			}
 			full = player->inventory.armor >= capacity;
 		} else {
+			const int blasterMax   = jkxWeaponFire::AmmoMaximumSP( *player, "ammo_blaster", 300 );
+			const int powercellMax = jkxWeaponFire::AmmoMaximumSP( *player, "ammo_powercell", 300 );
+			const int boltsMax	   = jkxWeaponFire::AmmoMaximumSP( *player, "ammo_metal_bolts", 400 );
 			const int index		= rvWeapon::GetAmmoIndexForName( "ammo_blaster" );
 			int		 &blaster	= player->inventory.ammo[ index ];
-			int		  powercell = idMath::ClampInt( 0, 300, player->spawnArgs.GetInt( "ammo_powercell" ) );
-			int		  bolts		= idMath::ClampInt( 0, 400, player->spawnArgs.GetInt( "ammo_metal_bolts" ) );
-			if ( packet > 0 && ( ( blaster >= 0 && blaster < 300 ) || powercell < 300 || bolts < 400 ) ) {
+			int		  powercell	   = idMath::ClampInt( 0, powercellMax, player->spawnArgs.GetInt( "ammo_powercell" ) );
+			int		  bolts		   = idMath::ClampInt( 0, boltsMax, player->spawnArgs.GetInt( "ammo_metal_bolts" ) );
+			if ( packet > 0 &&
+				 ( ( blaster >= 0 && blaster < blasterMax ) || powercell < powercellMax || bolts < boltsMax ) ) {
 				// Source consumes one packet regardless of the number of receiving pools.
 				charge -= packet;
-				if ( blaster >= 0 && blaster < 300 ) {
-					blaster = Min( 300, blaster + packet );
+				if ( blaster >= 0 && blaster < blasterMax ) {
+					blaster += Min( blasterMax - blaster, packet );
 				}
-				powercell = Min( 300, powercell + packet );
-				bolts	  = Min( 400, bolts + packet );
+				powercell = Min( powercellMax, powercell + packet );
+				bolts	  = Min( boltsMax, bolts + packet );
 				player->spawnArgs.SetInt( "ammo_powercell", powercell );
 				player->spawnArgs.SetInt( "ammo_metal_bolts", bolts );
 				if ( player->GetHud( ) != NULL ) {
 					player->GetHud( )->HandleNamedEvent( "ammoPulse" );
 				}
 			}
-			full = ( blaster < 0 || blaster >= 300 ) && powercell == 300 && bolts == 400;
+			full = ( blaster < 0 || blaster >= blasterMax ) && powercell == powercellMax && bolts == boltsMax;
 		}
 
 		const bool running = charge > 0 && !full;
