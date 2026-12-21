@@ -16108,6 +16108,38 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	return true;
 }
 
+// WP_ATST_SIDE fires the same missile model as the rocket launcher.
+// The Academy arsenal must not depend on Outcast's player-rocket batch.
+static bool ExportAcademyWalkerRocket( const char *base, assetSet_t &assets ) {
+	mapScriptRunner_t runner = { };
+	for ( int i = 0; i < 3; ++i ) {
+		runner.placedScale[ i ] = 1.0f;
+	}
+	uint64_t				work   = bspSettings_t( ).maximumReferences;
+	uint64_t				output = 8u * 1024u * 1024u;
+	const placedMd3Export_t placed = { runner, assets, 0, work, output };
+	idList<idStr>			owned;
+	if ( !ExportStaticMd3( base, "models/weapons2/merr_sonn/projectile.md3", NULL, &owned, NULL, &placed, true ) ) {
+		return false;
+	}
+	// Only newly written files belong to this batch. Leave any matching
+	// model or materials already published by a scene in their own receipt.
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		const idStr staged = "q3campaign/" + owned[ i ];
+		if ( fileSystem->ReadFile( staged, NULL ) >= 0 || !fileSystem->PromoteFile( owned[ i ], staged ) ) {
+			for ( int j = 0; j < owned.Num( ); ++j ) {
+				const idStr path = j < i ? "q3campaign/" + owned[ j ] : owned[ j ];
+				fileSystem->RemoveFileChecked( path );
+			}
+			return false;
+		}
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		common->Printf( "jkxQ3Convert: campaign output %s\n", owned[ i ].c_str( ) );
+	}
+	return true;
+}
+
 enum weaponView_t {
 	JK2_VIEW_BRYAR,
 	JK2_VIEW_E11,
@@ -28423,7 +28455,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	}
 	if ( outputNamespace.academy && args.Argc( ) >= 4 && !idStr::Cmp( args.Argv( 1 ), "campaign-assets" ) ) {
 		assetSet_t assets;
-		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportAcademyCampaign( assets, args ) ) {
+		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportAcademyCampaign( assets, args ) ||
+			 ( !idStr::Cmp( args.Argv( 3 ), "arsenal" ) && !ExportAcademyWalkerRocket( args.Argv( 2 ), assets ) ) ) {
 			common->Warning( "jkxQ3Convert: Academy campaign export failed for %s", args.Argv( 3 ) );
 		} else {
 			common->Printf( "jkxQ3Convert: Academy campaign export complete %s\n", args.Argv( 3 ) );

@@ -74,12 +74,12 @@ static void WritePickupOrigin( mapWriter_t &out, const mapScriptRunner_t &runner
 }
 
 static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
-	if ( settings.multiplayerArena || !runner.placedModel[ 0 ] ) {
+	const campaignSupply_t *supply = CampaignSupply( runner.sourceModelClass );
+	if ( settings.multiplayerArena || ( !runner.placedModel[ 0 ] && ( !supply || supply->model[ 0 ] ) ) ) {
 		return false;
 	}
 	const bool panel = runner.baseSecurityPanel;
 	const int				holocron = CampaignHolocron( runner.sourceModelClass );
-	const campaignSupply_t *supply = CampaignSupply( runner.sourceModelClass );
 	const bool armor = supply && !idStr::Icmp( supply->grant, "inv_armor" );
 	const bool battery = runner.pickupKind == MAP_PICKUP_BATTERY;
 	const bool medpac = !idStr::Icmp( runner.sourceModelClass, "item_medpak_instant" );
