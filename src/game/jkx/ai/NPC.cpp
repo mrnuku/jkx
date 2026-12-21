@@ -29,6 +29,7 @@
 #include "../sp/ClassDamage.h"
 #include "../sp/DeathDrops.h"
 #include "../sp/force/PullDisarm.h"
+#include "../sp/script/ForceRanks.h"
 #include "../sp/script/ActorPolicy.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../vehicle/Mount.h"
@@ -3548,7 +3549,10 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		Event_SetActorUnsupported( field, value );
 		return;
 	}
-	if ( idStr::Icmp( field, "SET_FORCE_PULL" ) == 0 && AcademyBehavior( ) ) {
+	const char *rankKey = jkx::ForceRankSP( field, value, AcademyBehavior( ), true );
+	if ( rankKey ) {
+		spawnArgs.SetInt( rankKey, int( value ) );
+	} else if ( idStr::Icmp( field, "SET_FORCE_PULL" ) == 0 && AcademyBehavior( ) ) {
 		if ( value != 0 &&
 			 ( !GetAnim( ANIMCHANNEL_TORSO, "BOTH_FORCEPULL" ) || spawnArgs.GetInt( "force_pull_level" ) <= 0 ) ) {
 			gameLocal.Warning( "ICARUS SET_FORCE_PULL unavailable on %s", GetName( ) );
@@ -3567,9 +3571,6 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		}
 		// In the Academy opening this follows WP_NONE on a cinematic actor.
 		spawnArgs.SetBool( "saber_active", false );
-	} else if ( idStr::Icmp( field, "SET_FORCE_PULL_LEVEL" ) == 0 && value >= 0 && value <= 3 &&
-				value == int( value ) ) {
-		spawnArgs.SetInt( "force_pull_level", int( value ) );
 	} else if ( idStr::Icmp( field, "SET_NO_IMPACT_DAMAGE" ) == 0 ) {
 		spawnArgs.SetBool( "no_impact_damage", value != 0 );
 		if ( value != 0 ) {

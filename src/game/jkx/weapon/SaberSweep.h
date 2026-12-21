@@ -107,8 +107,10 @@ template<class Vector> bool SweepTrianglesMeet( const Vector ( &a )[ 3 ], const 
 	return true;
 }
 
-inline bool SaberOffenseSupported( int rank ) {
-	return rank >= 0 && rank <= 3;
+// Academy scripts can write offense through SS_STAFF. This is only
+// an admission check. The active stance still selects the move.
+constexpr bool SaberOffenseSupported( int rank, bool academySP = false ) {
+	return rank >= 0 && rank <= ( academySP ? 7 : 3 );
 }
 
 // Cmd_SaberAttackCycle_f. Outcast gives medium first, then fast, then

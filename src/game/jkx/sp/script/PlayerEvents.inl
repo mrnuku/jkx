@@ -1,4 +1,4 @@
-#include "../../jk3sp/script/ForceRanks.h"
+#include "ForceRanks.h"
 #include "ScriptAnimation.h"
 
 void idPlayer::Event_PlayBodyAnim( const char *clip ) {
@@ -181,51 +181,15 @@ void idPlayer::Event_SetActor( const char *field, float value ) {
 			return;
 		}
 	}
-	if ( idStr::Icmp( field, "SET_SABER_THROW" ) == 0 && value >= 0.0f && value <= 3.0f && value == int( value ) ) {
-		spawnArgs.SetInt( "saber_throw", int( value ) );
-		idThread::ReturnInt( 1 );
-		return;
-	}
-	if ( idStr::Icmp( field, "SET_SABER_DEFENSE" ) == 0 &&
-		 ( value >= 0.0f && value <= 3.0f && value == int( value ) ) ) {
-		spawnArgs.SetInt( "saber_defense", int( value ) );
-		idThread::ReturnInt( 1 );
-		return;
-	}
-	if ( idStr::Icmp( field, "SET_SABER_OFFENSE" ) == 0 &&
-		 ( value >= 0.0f && value <= 3.0f && value == int( value ) ) ) {
-		spawnArgs.SetInt( "saber_offense", int( value ) );
-		if ( value > 0.0f && ( inventory.weapons & ( 1u << IMPULSE_2 ) ) ) {
+	const char *rankKey = jkx::ForceRankSP( field, value, jkx::AcademyForce( *this ), false );
+	if ( rankKey ) {
+		spawnArgs.SetInt( rankKey, int( value ) );
+		if ( !idStr::Cmp( rankKey, "saber_offense" ) && value > 0.0f && ( inventory.weapons & ( 1u << IMPULSE_2 ) ) ) {
 			const int baton = GetWeaponIndex( "weapon_baton" );
 			if ( baton > 0 ) {
 				inventory.weapons &= ~( 1 << baton );
 			}
 		}
-		idThread::ReturnInt( 1 );
-		return;
-	}
-	const char *rankKey = NULL;
-	if ( idStr::Icmp( field, "SET_FORCE_JUMP_LEVEL" ) == 0 ) {
-		rankKey = "force_jump_level";
-	} else if ( idStr::Icmp( field, "SET_FORCE_PUSH_LEVEL" ) == 0 ) {
-		rankKey = "force_push_level";
-	} else if ( idStr::Icmp( field, "SET_FORCE_PULL_LEVEL" ) == 0 ) {
-		rankKey = "force_pull_level";
-	} else if ( idStr::Icmp( field, "SET_FORCE_SPEED_LEVEL" ) == 0 ) {
-		rankKey = "force_speed_level";
-	} else if ( idStr::Icmp( field, "SET_FORCE_HEAL_LEVEL" ) == 0 ) {
-		rankKey = "force_heal_level";
-	} else if ( idStr::Icmp( field, "SET_FORCE_GRIP_LEVEL" ) == 0 ) {
-		rankKey = "force_grip_level";
-	} else if ( idStr::Icmp( field, "SET_FORCE_MINDTRICK_LEVEL" ) == 0 ) {
-		rankKey = "force_mindtrick_level";
-	} else if ( idStr::Icmp( field, "SET_FORCE_LIGHTNING_LEVEL" ) == 0 ) {
-		rankKey = "force_lightning_level";
-	} else if ( jkx::AcademyForce( *this ) ) {
-		rankKey = jkx::ForceRankJK3( field );
-	}
-	if ( rankKey != NULL && value >= 0.0f && value <= 3.0f && value == float( int( value ) ) ) {
-		spawnArgs.SetInt( rankKey, int( value ) );
 		if ( value == 0.0f ) {
 			for ( int i = 0; i < int( jkx::campaignPower_t::Count ); ++i ) {
 				if ( !idStr::Icmp( rankKey, jkx::campaignPowers[ i ].level ) ) {

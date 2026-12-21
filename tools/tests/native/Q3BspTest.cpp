@@ -9173,6 +9173,8 @@ static void TestScriptedIgnition( ) {
 	}
 }
 
+#include "CampaignForceRanksTest.inl"
+
 static void TestAcademyForcePull( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = 8;
@@ -10248,6 +10250,7 @@ int main( int argc, char **argv ) {
 	TestIcarusTimedBodyHold( );
 	TestIcarusRandomUseScript( );
 	TestAcademyDisplayHilt( );
+	TestCampaignForceRanks( );
 	TestAcademyForcePull( );
 	TestScriptedIgnition( );
 	TestImmediateModelTask( );

@@ -4609,12 +4609,14 @@ void idPlayer::RestorePersistantInfo( void ) {
 	// level unless the start requests KEEP_PREV. Outcast keeps carried values.
 	if ( gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		CampaignUserInfo( *this );
-		const bool refill = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && !spawnArgs.GetBool( "spawn_keep_prev" );
+		const bool refill = jkx::CampaignSpawnRefill( gameLocal.CampaignTitle( ) == jkx::GAME_JK3,
+													  spawnArgs.GetBool( "spawn_keep_prev" ) );
 		spawnArgs.SetInt( "health",
 						  jkx::CampaignSpawnHealth( inventory.maxHealth, refill, persistent.FindKey( "health" ) != NULL,
 													persistent.GetInt( "health" ) ) );
 		if ( refill ) {
 			spawnArgs.SetInt( "armor", inventory.maxHealth );
+			spawnArgs.SetInt( "forcePower", JK2_FORCE_MAX_ENERGY );
 		} else if ( persistent.FindKey( "armor" ) == NULL ) {
 			spawnArgs.SetInt( "armor", spawnArgs.GetInt( "start_armor" ) );
 		}
@@ -4662,8 +4664,9 @@ void idPlayer::RestorePersistantInfo( void ) {
 		const int energy = GetForcePower( spawnArgs );
 		spawnArgs.SetInt( "force_jump_level", rank );
 		spawnArgs.SetInt( "forcePower", energy );
-		// Persistence crosses map clocks, while savegames restore the original dictionary.
-		spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+		// WP_InitForcePowers clears the debounce before importing the balance.
+		// Full savegames instead restore the original dictionary and clock.
+		spawnArgs.SetInt( "force_regen_at", 0 );
 	}
 	health = spawnArgs.GetInt( "health", "100" );
  	if ( !gameLocal.isClient ) {

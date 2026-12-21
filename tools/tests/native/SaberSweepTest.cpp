@@ -1150,6 +1150,8 @@ int main( ) {
 	static_assert( jkx::CycleSaberStyleJK2( 1, 1 ) == 2 && jkx::CycleSaberStyleJK2( 2, 1 ) == 2 );
 	static_assert( jkx::CycleSaberStyleJK2( 1, 2 ) == 2 && jkx::CycleSaberStyleJK2( 2, 2 ) == 1 );
 	static_assert( jkx::CycleSaberStyleJK2( 2, 3 ) == 3 && jkx::CycleSaberStyleJK2( 3, 3 ) == 1 );
+	static_assert( jkx::SaberOffenseSupported( 4, true ) && jkx::SaberOffenseSupported( 7, true ) &&
+				   !jkx::SaberOffenseSupported( 8, true ) && !jkx::SaberOffenseSupported( 4, false ) );
 	if ( jkx::SaberOffenseSupported( -1 ) || !jkx::SaberOffenseSupported( 0 ) || !jkx::SaberOffenseSupported( 1 ) ||
 		 !jkx::SaberOffenseSupported( 2 ) || !jkx::SaberOffenseSupported( 3 ) || jkx::SaberOffenseSupported( 4 ) ) {
 		return 1;

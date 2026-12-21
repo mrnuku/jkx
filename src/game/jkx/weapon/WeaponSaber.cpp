@@ -3019,8 +3019,8 @@ stateResult_t jkxWeaponSaber::State_Idle( const stateParms_t &parms ) {
 		return SRESULT_WAIT;
 	}
 	if ( ( gameLocal.isClient && !owner->IsLocalClient( ) ) || !wsfl.attack ||
-		 !jkx::SaberOffenseSupported( OffenseRank( ) ) || !handMountReady || IsHidden( ) || wfl.disabled ||
-		 gameLocal.time < owner->spawnArgs.GetInt( "saber_stagger_until" ) ||
+		 !jkx::SaberOffenseSupported( OffenseRank( ), jkx::AcademySaber( owner ) ) || !handMountReady || IsHidden( ) ||
+		 wfl.disabled || gameLocal.time < owner->spawnArgs.GetInt( "saber_stagger_until" ) ||
 		 ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_GUARD && saberMoves.Committed( ) ) ) {
 		return SRESULT_WAIT;
 	}
@@ -3378,7 +3378,7 @@ bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int
 							  owner->GetName( ), int( move ), jumpMsec, forceMsec );
 		}
 	}
-	swing.Begin( rank, gameLocal.time, saberMoves.EndTime( ) - gameLocal.time );
+	swing.Begin( rank, gameLocal.time, saberMoves.EndTime( ) - gameLocal.time, jkx::AcademySaber( owner ) );
 	return true;
 }
 
@@ -3449,7 +3449,8 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 		SetState( "Idle", 0 );
 		return SRESULT_DONE;
 	}
-	if ( !jkx::SaberOffenseSupported( rank ) || !owner->spawnArgs.GetBool( "saber_active", "1" ) || !handMountReady ) {
+	if ( !jkx::SaberOffenseSupported( rank, jkx::AcademySaber( owner ) ) ||
+		 !owner->spawnArgs.GetBool( "saber_active", "1" ) || !handMountReady ) {
 		StopSwing( );
 		SetState( "Idle", 0 );
 		return SRESULT_DONE;
@@ -3560,6 +3561,6 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 		gameLocal.Printf( "JKX_SABER_MOVE %d %s %d\n", int( saberMoves.Phase( ) ),
 						  animator->CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( ), duration );
 	}
-	swing.Begin( rank, gameLocal.time, duration );
+	swing.Begin( rank, gameLocal.time, duration, jkx::AcademySaber( owner ) );
 	return SRESULT_WAIT;
 }

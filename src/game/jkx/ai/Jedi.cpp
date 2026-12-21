@@ -23,6 +23,7 @@
 #include "../sp/StrongMomentum.h"
 #include "../sp/weapon/MissileImpact.inl"
 #include "../jk3sp/ai/JediTactics.h"
+#include "../jk3sp/force/Reserve.h"
 #include "GalakMech.h"
 #include "PortableSentry.h"
 #include "../../ai/AI_Manager.h"
@@ -236,6 +237,9 @@ const jkxJedi::forceMove_t jkxJedi::forceMoves[ FORCE_POWER_COUNT ] = {
 	{ "force_saber_throw_level", NULL, "BOTH_SABERPULL", 68.0f, 512.0f, 20 } };
 
 void jkxJedi::Spawn( ) {
+	if ( AcademyBehavior( ) && !spawnArgs.FindKey( "forcePower" ) ) {
+		spawnArgs.SetInt( "forcePower", jkx::ForceMaximumJK3( spawnArgs.GetInt( "forcePowerMax" ) ) );
+	}
 	// NPC_Begin schedules NPC_Think one FRAMETIME plus 0..100 ms after initialization.
 	const int firstThink = gameLocal.time + 100 + JediRandomInt( 101 );
 	spawnArgs.SetInt( "firstThinkTime", firstThink );
@@ -4685,8 +4689,25 @@ void jkxJedi::UpdateForcePower( ) {
 	const int energy = spawnArgs.GetInt( "forcePower", "100" );
 	if ( CombatPhase( ) != FORCE_CAST ) {
 		const bool guidingSaber = SaberInFlight( ) && !spawnArgs.FindKey( "saberDroppedVelocity" );
-		if ( energy < 100 && now > spawnArgs.GetInt( "npc_force_regen" ) &&
-			 now >= spawnArgs.GetInt( "force_speed_until" ) && !guidingSaber ) {
+		if ( now <= spawnArgs.GetInt( "npc_force_regen" ) || now < spawnArgs.GetInt( "force_speed_until" ) ||
+			 guidingSaber ) {
+			return;
+		}
+		if ( AcademyBehavior( ) ) {
+			// NPCs cast freely, but Drain can deplete them and delay regeneration.
+			if ( now <= spawnArgs.GetInt( "force_regen_at" ) || jkx::UsingCampaignPower( *this ) ||
+				 spawnArgs.GetInt( "force_heal_remaining" ) ) {
+				return;
+			}
+			const int maximum = jkx::ForceMaximumJK3( spawnArgs.GetInt( "forcePowerMax" ) );
+			const int balance = jkx::ForceRegenBalanceJK3( energy, maximum, spawnArgs.GetInt( "forceRegenAmount" ) );
+			if ( energy != balance ) {
+				spawnArgs.SetInt( "forcePower", balance );
+			}
+			const bool tired	= spawnArgs.GetInt( "force_rage_recovery" ) >= now;
+			const int  interval = jkx::ForceRegenIntervalJK3( spawnArgs.GetInt( "forceRegenRate" ), tired );
+			spawnArgs.SetInt( "npc_force_regen", now + interval );
+		} else if ( energy < 100 ) {
 			spawnArgs.SetInt( "forcePower", energy + 1 );
 			spawnArgs.SetInt( "npc_force_regen", now + 100 );
 		}

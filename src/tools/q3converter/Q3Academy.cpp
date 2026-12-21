@@ -1478,6 +1478,8 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			   "\"dismemberProbWaist\" \"0\"\n"
 			   "\"dismemberProbLegs\" \"0\"\n";
 	} else if ( actor == "jaden" ) {
+		// Non-cheat WP_InitForcePowers gives offense and defense. Yavin's
+		// opening script separately teaches saber throw.
 		out += "entityDef player_jaden\n"
 			   "{\n"
 			   "\"inherit\" \"player_humanoid\"\n"
@@ -1488,7 +1490,7 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			   "\"weapon_bits\" \"4\"\n"
 			   "\"current_weapon\" \"2\"\n"
 			   "\"force_jump_level\" \"0\"\n"
-			   "\"saber_throw\" \"1\"\n"
+			   "\"saber_throw\" \"0\"\n"
 			   "\"saber_offense\" \"1\"\n"
 			   "\"saber_defense\" \"1\"\n"
 			   "\"force_energy\" \"100\"\n";
