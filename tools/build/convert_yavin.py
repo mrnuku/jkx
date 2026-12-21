@@ -1319,7 +1319,13 @@ def publish_score(base, run):
 def publish_campaign(base, run, task, filename):
     receipt = ROOT / ".tmp/jkx" / filename
     previous = json.loads(receipt.read_text()) if receipt.exists() else {}
-    keys = campaign_assets(base, run, task)
+    if task == "jk2-arsenal-data":
+        keys = native_campaign_batch(run, "outcast-arsenal", ["+jkxQ3Convert", task, str(base), "--batch"],
+                                     "jkxQ3Convert: Outcast arsenal export complete")
+        if keys != ["def/jk2_arsenal_data.def"]:
+            raise ValueError(f"Unexpected Outcast arsenal outputs: {keys}")
+    else:
+        keys = campaign_assets(base, run, task)
     for key in keys:
         dest = RUNTIME / "jkx" / key
         if dest.resolve() != dest or (dest.exists() and sha256(dest.read_bytes()).hexdigest() != previous.get(key)):
@@ -1331,7 +1337,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", "--retail-base", type=Path, required=True, help="GameData/base")
-    parser.add_argument("--title", choices=("jk2", "jk3"), default="jk3", help="Title for movement-media")
+    parser.add_argument("--title", choices=("jk2", "jk3"), default="jk3", help="Title for movement-media or arsenal")
     parser.add_argument("step", choices=("movement-media", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
@@ -1340,9 +1346,9 @@ def main():
     if args.map == "academy1" and args.step not in ("refresh", "refresh-script", "scene", "compile", "grid", "restore-grid", "ceremony-cast", "inventory", "publish"):
         parser.error("unsupported academy1 operation")
     base = args.academy.resolve(strict=True)
-    if args.title != "jk3" and args.step != "movement-media":
-        parser.error("--title jk2 applies only to movement-media")
-    members = source_members(base) if args.step != "movement-media" else {}
+    if args.title != "jk3" and args.step not in ("movement-media", "arsenal"):
+        parser.error("--title jk2 applies only to movement-media or arsenal")
+    members = source_members(base) if args.title == "jk3" and args.step != "movement-media" else {}
     maps = PROFILE / "jkx/maps/jk3"
     if not PROFILE.is_dir():
         raise FileNotFoundError(PROFILE)
@@ -1352,7 +1358,7 @@ def main():
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800, visible=True,
                          cinematics=args.step in ("grid", "restore-grid"),
-                         render_api="vulkan" if label in ("academy-vegetation", "academy-arsenal") else "gl")
+                         render_api="vulkan" if label in ("academy-vegetation", "academy-arsenal", "outcast-arsenal") else "gl")
         print(label, PROFILE / "jkx/logs" / f"{label}.log", flush=True)
         if re.search(r"\*{3,}\s+leaked|(?:FATAL )?ERROR:|WARNING: .*jkxQ3Convert:", log, re.I):
             raise RuntimeError(f"Check {label} diagnostics")
@@ -1508,7 +1514,8 @@ def main():
             promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
         return
     if args.step == "arsenal":
-        publish_campaign(base, run, "arsenal", "jk3-arsenal.json")
+        task = "jk2-arsenal-data" if args.title == "jk2" else "arsenal"
+        publish_campaign(base, run, task, f"{args.title}-arsenal.json")
         return
     if args.step == "duelist-profiles":
         # Refresh native declarations and voice jobs without exporting unchanged meshes.

@@ -278,7 +278,7 @@ Campaign identities. Slots 0 through 12 keep Outcast ordering. Academy slots 13,
 
 Native Academy table import. The arsenal step of convert_yavin.py invokes jkxQ3Convert on both retail tables. The [staged data check](../../tools/tests/jkx_academy_arsenal.py) inspects 29 weapon records including WP_NONE, 10 ammunition records and 59 item records. Duplicate Tusken fire times resolve in file order to 600 ms. Explicit zero cost on alternate detonation is significant. These declarations describe source data. They do not provide converted models or effects.
 
-The shared Profile takes the wielder explicitly. Academy SP resolves data by semantic name in [WeaponData.h](../../src/game/jkx/jk3sp/weapon/WeaponData.h). Imported firing intervals and ammunition costs feed ordinary shots and charge accounting. JK2MP still resolves FireRule. The [campaign firing fixture](../../tools/tests/jkx_campaign_fire.py) observed E-11 primary and secondary costs of 1 and 2 in Yavin1b and Pit. Matching ammo deltas do not qualify projectile damage, appearance or NPC behavior.
+The shared Profile takes the wielder explicitly. Academy SP resolves data by semantic name in [WeaponData.h](../../src/game/jkx/sp/WeaponData.h). Imported firing intervals and ammunition costs feed ordinary shots and charge accounting. JK2MP still resolves FireRule. The [campaign firing fixture](../../tools/tests/jkx_campaign_fire.py) observed E-11 primary and secondary costs of 1 and 2 in Yavin1b and Pit. Matching ammo deltas do not qualify projectile damage, appearance or NPC behavior.
 
 ## Academy weapon cycling
 
@@ -1675,8 +1675,8 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Load ammunition caps and shot costs](#scope-weapon-ammo-definitions)
 
-- **JK2SP** · partial · `weapon.ammo-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. Profile selects primary and alternate ammo costs by weapon with fixed Outcast values. This replaces only a subset of weapons.dat ammo definitions.
-- **JK3SP** · partial · `weapon.ammo-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. ArsenalTable exports ammo type, max and low count. Profile reads converted shot costs via WeaponDataJK3. Ammo icon and complete cap consumption remain unverified.
+- **JK2SP** · partial · `weapon.ammo-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. Profile now resolves both costs from the Outcast table. See [A0 campaign data](#a0-shared-campaign-data) for the remaining consumers.
+- **JK3SP** · partial · `weapon.ammo-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. ArsenalTable exports ammo type, max and low count. Profile reads converted shot costs via WeaponDataSP. Ammo icon and complete cap consumption remain unverified.
 
 ### Implementation weapon-ammo-grant
 
@@ -1798,7 +1798,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Load firing and damage profiles](#scope-weapon-fire-definitions)
 
 - **JK2SP** · partial · `weapon.fire-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. Weapon FireProfile callers resolve primary and alternate delay from the Outcast switch. This does not supply the complete data-driven range, damage and splash schema.
-- **JK3SP** · partial · `weapon.fire-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. Weapon FireProfile reads converted fire and altfire delays from WeaponDataJK3. ArsenalTable carries damage and splash fields but omits the range keys.
+- **JK3SP** · partial · `weapon.fire-definitions.sp.owner1` · `src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::Profile`. Weapon FireProfile reads converted fire and altfire delays from WeaponDataSP. ArsenalTable carries damage and splash fields but omits the range keys.
 
 ### Implementation weapon-flechette-proximity
 
@@ -2119,10 +2119,18 @@ The policy fixture covers both mask orders and unset titles. Still partial pendi
 
 ### A0 ammunition and selection delivery
 
-Both SP loaders (85f5846 and d71d53e, g_weaponLoad.cpp) initialize weapon rows to zero. WPN_EnergyPerShot and WPN_AmmoMax admit 0 through 1000. Academy's imported alternate costs therefore stay zero when omitted from a present row. Bowcaster, disruptor and DEMP2 charge limits avoid division by zero. Outcast keeps its fixed cost table, with two units for the enemy blaster pistol, one for the player's Bryar and none for melee.
+Both SP loaders (85f5846 and d71d53e, g_weaponLoad.cpp) initialize weapon rows to zero. WPN_EnergyPerShot and WPN_AmmoMax admit 0 through 1000. Academy's imported alternate costs therefore stay zero when omitted from a present row. Bowcaster, disruptor and DEMP2 charge limits avoid division by zero. At cfb078d99 Outcast still used its fixed cost table, with two units for the enemy blaster pistol, one for the player's Bryar and none for melee.
 
 The equipped actor's variant governs Academy's seven handheld reserve limits. The native rocket name maps to AMMO_ROCKETS. MaxAmmoForAmmoClass handles native inventory. ReserveKey and WeaponSelectableSP use the same converted limits for dictionary pools. MP keeps its own firing policy and Siege limits. Station grants, NPC refill limits, icons, low-ammo thresholds and an Outcast data import still need review.
 
 Both arena titles use reliable impulses for retail weapon requests. Console selection can arrive between prediction passes. ClientSendRequestEvent handles it once, while replays skip resending ordinary weapon impulses. The server acknowledges before choosing between equip, rejection and saber toggle. Both peers count a saber request even if they disagree about the current weapon. No wire fields changed.
 
 Release compilation includes the parameter boundary assertions. Run the existing arsenal fixture again with `--arsenal --retail-selection` at the batch boundary. Compare the same shot sequence, reserve changes, predicted poses and server launches and reject unexpected acknowledgements. Recheck a refused selection and Academy clean selection separately under latency.
+
+### A0 shared campaign data
+
+The two SP loaders in 85f5846 and d71d53e initialize weapon rows before overriding named fields. Both IT_SetDefaults implementations supply the same bounds and pickup sound. The shared native reader distinguishes the first Outcast AMMOTYPE AMMO_NONE row by its leading field. A later AMMOTYPE describes a weapon's pool. Names remain qualified by title. The installer uses `jk2-arsenal-data` in the arsenal phase. For isolated refresh use `convert_yavin.py --title jk2` or `--title jk3` with the corresponding retail base and the `arsenal` step.
+
+[WeaponDataSP](../../src/game/jkx/sp/WeaponData.h "WeaponDataSP") resolves the actor's campaign and semantic weapon. Profile reads costs and intervals, including explicit and default zeroes. AmmoMaximumSP reads all seven carried pools. Native inventory keeps its rocket key. Both MP variants bypass campaign lookup. The existing per-weapon firing code still handles charge scaling and special shots. Low ammunition feedback, NPC and station limits, item tag consumers, damage, effects and callbacks require separate checks.
+
+Vulkan conversion in the isolated charge-light profile produced 23 Outcast weapons, 10 ammunition records and 53 items. Academy produced 29, 10 and 59 respectively. Its output SHA-256 remained `22040D9219D9C50B58B9E860B8931B1F0FB513994DBDD8159B0CD5322AEFBDE4`. Both staged declaration checks and all four campaign closure tests passed. Recheck shot timing and reserve exhaustion during grouped gameplay qualification.

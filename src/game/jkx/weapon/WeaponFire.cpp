@@ -4,7 +4,7 @@
 #include "ProjectileLaunch.h"
 #include "../entity/WeaponShooter.h"
 #include "../force/Powers.h"
-#include "../jk3sp/weapon/WeaponData.h"
+#include "../sp/WeaponData.h"
 #include "../sp/WeaponSelection.h"
 #include "../vehicle/Mount.h"
 #include "DeployedCharge.h"
@@ -118,8 +118,8 @@ const idDict *jkxWeaponFire::Definition( jkx::weapon_t weapon ) {
 }
 
 int jkxWeaponFire::AmmoMaximumSP( const idEntity &owner, const char *reserve, int fallback ) {
-	if ( jkx::GameVariant( owner.GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3SP || !reserve ||
-		 !*reserve ) {
+	const jkx::gameVariant_t variant = jkx::GameVariant( owner.GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( ( variant != jkx::gameVariant_t::JK2SP && variant != jkx::gameVariant_t::JK3SP ) || !reserve || !*reserve ) {
 		return fallback;
 	}
 	// The native rocket inventory uses a different name from AMMO_ROCKETS.
@@ -128,7 +128,7 @@ int jkxWeaponFire::AmmoMaximumSP( const idEntity &owner, const char *reserve, in
 								  "ammo_thermal", "ammo_tripmine",	"ammo_detpack" };
 	for ( const char *pool : pools ) {
 		if ( !idStr::Icmp( pool, key ) ) {
-			const idDict *data	  = gameLocal.FindEntityDefDict( va( "jk3_data_%s", pool ), false );
+			const idDict *data	  = jkx::ArsenalDataSP( variant, pool );
 			const int	  maximum = data ? data->GetInt( "source_ammomax", "-1" ) : -1;
 			// WPN_AmmoMax permits an explicit zero capacity.
 			return jkx::AmmoParameterSP( maximum, fallback );
@@ -154,16 +154,18 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 	weaponFireProfile_t result = { 0.0f, 400, 1 };
 	const int			held   = Max( 0, heldMsec );
 	const gameVariant_t variant	  = GameVariant( wielder.GetGameTitle( ), gameLocal.isMultiplayer );
-	const idDict	   *data	  = variant == gameVariant_t::JK3SP ? WeaponDataJK3( weapon ) : NULL;
+	const idDict	   *data	  = WeaponDataSP( variant, weapon );
 	const char		   *energyKey = altFire ? "source_altenergypershot" : "source_energypershot";
 	const char		   *timeKey	  = altFire ? "source_altfiretime" : "source_firetime";
 	// WP_LoadWeaponParms zeroes each weapon before parsing. An absent
-	// alternate cost in a loaded row (e.g. the scepter) stays zero. Only
-	// missing tables use the built-in profile.
+	// alternate cost or interval in a loaded row (e.g. melee) stays zero.
+	// Only missing tables use the built-in profile.
 	int cost = -1;
+	int delay = -1;
 	if ( data ) {
-		const int value = data->GetInt( energyKey );
-		cost			= AmmoParameterSP( value, 0 );
+		cost			= AmmoParameterSP( data->GetInt( energyKey ), 0 );
+		const int value = data->GetInt( timeKey );
+		delay			= value >= 0 && value <= 10000 ? value : 0;
 	} else if ( variant == gameVariant_t::JK2SP ) {
 		if ( weapon == weapon_t::WP_BLASTER_PISTOL ) {
 			// Outcast's enemy pistol costs twice as much as the player's Bryar.
@@ -172,7 +174,6 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 			result.energyPerShot = 0;
 		}
 	}
-	const int			delay	  = data ? data->GetInt( timeKey ) : 0;
 	switch ( weapon ) {
 		case jkx::weapon_t::WP_BLASTER:
 			result = altFire ? weaponFireProfile_t{ 1.5f, 150, 2 } : weaponFireProfile_t{ 0.5f, 350, 1 };
@@ -215,7 +216,7 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 			}
 			result.numProjectiles = count - ( count + 1 ) % 2;
 			result.energyPerShot  = unit * count;
-			result.fireTime		  = delay > 0 ? delay : ( altFire ? 400 : 750 );
+			result.fireTime		  = delay >= 0 ? delay : ( altFire ? 400 : 750 );
 			if ( !altFire && count < 3 ) {
 				result.fireTime = result.fireTime * 35 / 100;
 			}
@@ -255,8 +256,8 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 		default:
 			break;
 	}
-	if ( variant == gameVariant_t::JK3SP ) {
-		if ( delay > 0 && weapon != weapon_t::WP_BOWCASTER ) {
+	if ( data ) {
+		if ( weapon != weapon_t::WP_BOWCASTER ) {
 			result.fireTime = delay;
 		}
 		if ( cost >= 0 && weapon != weapon_t::WP_BOWCASTER && weapon != weapon_t::WP_DEMP2 &&

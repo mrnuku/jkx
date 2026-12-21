@@ -27643,6 +27643,21 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2PlayerDeployable( args.Argv( 2 ), false );
 		return;
 	}
+	if ( !outputNamespace.academy && !idStr::Icmp( args.Argv( 1 ), "jk2-arsenal-data" ) &&
+		 ( args.Argc( ) == 3 || ( args.Argc( ) == 4 && !idStr::Cmp( args.Argv( 3 ), "--batch" ) ) ) ) {
+		assetSet_t	assets;
+		idStr		output;
+		const idStr path = "def/jk2_arsenal_data.def";
+		if ( !OpenSources( args.Argv( 2 ), assets ) ||
+			 !( args.Argc( ) == 4 ? ExportArsenalBatch( assets, false )
+								  : RefreshFileSlotAvailable( path ) && BuildArsenalData( assets, false, output ) &&
+										PublishGeneratedFile( path, output.c_str( ), output.Length( ) ) ) ) {
+			common->Warning( "jkxQ3Convert: Outcast arsenal export failed" );
+		} else {
+			common->Printf( "jkxQ3Convert: Outcast arsenal export complete\n" );
+		}
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-arsenal-pickups" ) == 0 ) {
 		ExportJK2ArsenalPickups( args.Argv( 2 ) );
 		return;
@@ -28428,6 +28443,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-player-disruptor <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-tripmine <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-detpack <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-arsenal-data <retail base directory> [--batch]\n" );
 		common->Printf( "jkxQ3Convert jk2-arsenal-pickups <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-repeater-view <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-player-repeater <retail base directory>\n" );
