@@ -6,6 +6,8 @@
 #ifndef __GAME_ACTOR_H__
 #define __GAME_ACTOR_H__
 
+#include "jkx/weapon/ForcePuff.h"
+
 /*
 ===============================================================================
 
@@ -181,6 +183,7 @@ public:
 	virtual idEntity*		GetGroundElevator( idEntity* testElevator=NULL ) const;
 
 	void					Present( void );
+	void ClearForceGlow( );
 
 	virtual void			GetViewPos	( idVec3 &origin, idMat3 &axis ) const;
 	void					SetFOV		( float fov, float fovClose );
@@ -397,6 +400,8 @@ protected:
 	idVec3					flashlightBackoff;		// joint to light, from the last trace
 	int						flashlightTraceTime;	// game time of the last placement and beam trace
 	idList<qhandle_t>		forceGlowHandles;
+	idList<jkx::forcePuff_t> forcePuffs;
+	int						 forceGlowFrame = -1;
 	renderEntity_t			flashlightBeam;			// fx_flashlight drawn as a _CONEBEAM sheet
 	int						flashlightBeamHandle;
 	int						flashlightBeamMode;		// FLASHLIGHT_BEAM_*: which beam this actor shows

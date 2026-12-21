@@ -55,6 +55,7 @@
 #include "ForceLoadout.h"
 #include "Seeing.h"
 #include "TeamForce.h"
+#include "SpecificPower.h"
 #include "Taunt.h"
 #include "Pickup.h"
 #include "ItemEligibility.h"
@@ -401,7 +402,7 @@ void jkxMultiplayerPlayer::Present( ) {
 	if ( !gameLocal.isNewFrame || lightningFrame == gameLocal.framenum ) {
 		return;
 	}
-	if ( !predicted.lightningUntil || predicted.lightningUntil <= GestureTime( ) || health <= 0 || spectating ||
+	if ( !jkx::ForcePoseActiveMP( predicted.lightningUntil, GestureTime( ) ) || health <= 0 || spectating ||
 		 IsHidden( ) || !gameLocal.GetLocalPlayer( ) ) {
 		ClearLightning( );
 		return;
@@ -493,6 +494,8 @@ void jkxMultiplayerPlayer::MaintainBodyQueue( ) {
 // the existing reliable userinfo dictionary, separate from the next request.
 static idCVar ui_forceActive( "ui_forceActive", "", CVAR_GAME | CVAR_USERINFO | CVAR_ROM,
 							  "Outcast multiplayer server allocation for the current life" );
+static idCVar g_useWhileThrowing( "g_useWhileThrowing", "1", CVAR_GAME | CVAR_SERVERINFO | CVAR_BOOL,
+								  "Allow Academy Force Push and Pull while a saber is in flight" );
 
 void jkxMultiplayerPlayer::PublishForceLoadoutJK2( ) {
 	if ( !gameLocal.isServer || IsFakeClient( ) ) {
@@ -609,6 +612,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		speedJump = jkx::speedJumpJK2MP_t( );
 	}
 	predictedBolts.Clear( );
+	ClearForceGlow( );
 	ClearTeamPowerMP( );
 	teamPowerReady[ 0 ]	   = 0;
 	teamPowerReady[ 1 ]	   = 0;
@@ -1160,6 +1164,7 @@ void jkxMultiplayerPlayer::PresentDeathPose( ) {
 }
 
 void jkxMultiplayerPlayer::StopActivePowersMP( ) {
+	forceButtonNeedRelease = false;
 	ApplyCloakJK3MP( false, false );
 	predicted.jetpack.active = false;
 	if ( medLoop ) {
@@ -1689,6 +1694,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	if ( life != predicted.life ) {
 		// A snapshot can skip the entire death between two living players.
 		ResetWeaponSwitch( );
+		ClearForceGlow( );
 		trickFade.time		   = 0;
 		wasHidden			   = false;
 		forceButtonNeedRelease = false;
@@ -1926,7 +1932,7 @@ bool jkxMultiplayerPlayer::ScopeZoom( usercmd_t &cmd, bool enabled, idInterpolat
 		if ( switching || GetCurrentWeapon( ) != GetIdealWeapon( ) || !weapon ||
 			 !jkx::BinocularWeaponAllowed( weapon->IsType( jkxWeaponSaber::Type ),
 										   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ||
-			 health <= 0 || spectating || IsInVehicle( ) ) {
+			 health <= 0 || spectating || IsInVehicle( ) || jkx::KnockedDown( predicted.hand ) ) {
 			predicted.usingBinoculars = false;
 		}
 	}
@@ -3265,6 +3271,8 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		gait.jumpCharge		= 0.0f;
 		gait.jumpAddTime	= 0;
 		gait.chargeSelected = false;
+		gait.forceSelection = -1;
+		gait.needRelease	= forceButtonNeedRelease;
 		gait.frame			= gameLocal.framenum;
 		gait.life		 = predicted.life;
 		gait.slopeStop	 = false;
@@ -3350,6 +3358,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	}
 	if ( FallingToDeath( ) ) {
 		// Pmove consumes a neutral command until this life ends.
+		forceButtonNeedRelease	  = false;
 		cmd.forwardmove			  = 0;
 		cmd.rightmove			  = 0;
 		cmd.upmove				  = 0;
@@ -3398,19 +3407,28 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		return;
 	}
 	if ( UsingEmplaced( ) ) {
+		// Academy forbids casts at an emplaced weapon. Outcast keeps
+		// processing the Force buttons independently of turret movement.
+		RunHeldPowers( cmd );
 		RegenerateForceMP( false, 0 );
 		EmplacedCommand( physics, cmd );
 		return;
 	}
 	if ( academy && jkxEWeb::Active( *this ) ) {
+		RunHeldPowers( cmd );
 		RegenerateForceMP( false, 0 );
 		jkxEWeb::Command( *this, cmd );
 		return;
+	}
+	if ( !jkx::GetupThrowMP( academy, predicted.hand ) ) {
+		predicted.enhancement.getupPush = false;
 	}
 	if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
 		const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
 		special								= academy && jkx::SaberInSpecialJK3MP( moves.Current( ) );
 		if ( moves.Paired( ) || moves.LockWeaponUntil( ) > gameLocal.time ) {
+			// BG_CanUseFPNow leaves Push available during a saber lock.
+			RunHeldPowers( cmd );
 			RegenerateForceMP( special, 0 );
 			cmd.forwardmove = 0;
 			cmd.rightmove	= 0;
@@ -3705,6 +3723,7 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 }
 
 bool jkxMultiplayerPlayer::ClientStale( ) {
+	ClearForceGlow( );
 	ClearTeamPowerMP( );
 	ReconcilePickupsMP( true );
 	stepMotion = NULL;
@@ -4887,6 +4906,9 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 			 CanThrow( ) ) {
 			const int rank = ForceRank( "force_push_level" );
 			if ( static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).PushSaberLock( rank ) ) {
+				if ( gameLocal.isServer ) {
+					StartSoundShader( declManager->FindSound( "jkx/jk2/force/push" ), SND_CHANNEL_BODY, 0, true, NULL );
+				}
 				predicted.forcePower -= 20;
 				predicted.throwReady = gameLocal.time + 1500;
 				if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
@@ -4924,9 +4946,9 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 #include "TeamForce.inl"
 
 // Both titles select every eligible teammate before computing the per-player share.
-void jkxMultiplayerPlayer::ForceTeamPower( bool heal ) {
+void jkxMultiplayerPlayer::ForceTeamPower( bool heal, bool selected ) {
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
-	if ( academy && !AdmitGenericCommand( heal ? jkx::teamHealImpulse : jkx::teamForceImpulse ) ) {
+	if ( !selected && academy && !AdmitGenericCommand( heal ? jkx::teamHealImpulse : jkx::teamForceImpulse ) ) {
 		return;
 	}
 	if ( gameLocal.isClient || !gameLocal.IsTeamGame( ) || health <= 0 || spectating || noclip ||
@@ -4990,9 +5012,8 @@ void jkxMultiplayerPlayer::ForceTeamPower( bool heal ) {
 
 void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 	if ( spectating || health <= 0 || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ||
-		 ( ( impulse == 54 || impulse == 55 || impulse == 58 ) &&
-		   ( DodgingMP( ) || predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil ||
-			 predicted.drainUntil ) ) ) {
+		 ( impulse == 58 && ( DodgingMP( ) || predicted.handUntil > gameLocal.time || predicted.gripUntil ||
+							  predicted.lightningUntil || predicted.drainUntil ) ) ) {
 		return;
 	}
 	const int now	 = gameLocal.time;
@@ -5217,13 +5238,14 @@ const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
 		return dodge;
 	}
 	const int now = GestureTime( );
-	if ( predicted.drainUntil > now ) {
+	if ( jkx::ForcePoseActiveMP( predicted.drainUntil, now ) ) {
 		return "BOTH_FORCEGRIP_HOLD";
 	}
-	if ( predicted.lightningUntil > now || predicted.gripUntil > now ) {
+	const bool grip = jkx::ForcePoseActiveMP( predicted.gripUntil, now );
+	if ( jkx::ForcePoseActiveMP( predicted.lightningUntil, now ) || grip ) {
 		const bool				 academy = GetGameTitle( ) == jkx::GAME_JK3;
-		const jkx::forceHoldMP_t hold = jkx::ForceHoldMP( academy, predicted.gripUntil > now, GetCurrentWeapon( ) == 12,
-														  ForceRank( "force_lightning_level" ) );
+		const jkx::forceHoldMP_t hold =
+			jkx::ForceHoldMP( academy, grip, GetCurrentWeapon( ) == 12, ForceRank( "force_lightning_level" ) );
 		if ( hold == jkx::forceHoldMP_t::Grip ) {
 			return "BOTH_FORCEGRIP_HOLD";
 		}
@@ -5233,7 +5255,7 @@ const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
 	if ( GetGameTitle( ) == jkx::GAME_JK3 && jkx::ProneMP( predicted.hand ) ) {
 		return "BOTH_KNOCKDOWN1";
 	}
-	if ( predicted.handUntil < now || ( predicted.handUntil == now && !jkx::KnockedDown( predicted.hand ) ) ) {
+	if ( !jkx::ForcePoseActiveMP( predicted.handUntil, now ) && !jkx::KnockedDown( predicted.hand ) ) {
 		if ( GetGameTitle( ) == jkx::GAME_JK3 && health > 0 && !spectating ) {
 			if ( buttonHold.Active( predicted.life, now ) ) {
 				return buttonHold.console ? "BOTH_CONSOLE1" : "BOTH_BUTTON_HOLD";
@@ -5276,13 +5298,33 @@ const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
 	}
 }
 
-bool jkxMultiplayerPlayer::CanThrow( bool pull ) const {
+bool jkxMultiplayerPlayer::GetupPushJK3MP( ) const {
+	return predicted.enhancement.getupPush && jkx::GetupThrowMP( GetGameTitle( ) == jkx::GAME_JK3, predicted.hand );
+}
+
+bool jkxMultiplayerPlayer::CanThrow( bool pull, bool counter ) const {
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool getup   = !counter && jkx::GetupThrowMP( academy, predicted.hand );
+	if ( !jkx::ThrowWithSaberMP( academy, counter, predicted.flight.rank != 0,
+								 gameLocal.serverInfo.GetBool( "g_useWhileThrowing", "1" ) ) ) {
+		return false;
+	}
 	return CanStartForcePower( pull ? jkx::forceLoadout_t::Pull : jkx::forceLoadout_t::Push ) && !WeaponDropping( ) &&
 		   !WeaponRaising( ) && predicted.forcePower >= 20 && predicted.throwReady <= gameLocal.time &&
-		   !WeaponHandActive( ) && ( !weapon || weapon->GetNextAttackTime( ) <= gameLocal.time );
+		   ( !WeaponHandActive( ) || getup ) && ( !weapon || weapon->GetNextAttackTime( ) <= gameLocal.time );
 }
 
 void jkxMultiplayerPlayer::StartThrowGesture( bool pull, bool counter ) {
+	if ( gameLocal.isServer ) {
+		StartSoundShader( declManager->FindSound( pull ? "jkx/jk2/force/pull" : "jkx/jk2/force/push" ),
+						  SND_CHANNEL_BODY, 0, true, NULL );
+	}
+	if ( !counter && jkx::GetupThrowMP( GetGameTitle( ) == jkx::GAME_JK3, predicted.hand ) ) {
+		// Academy preserves the get-up legs. Only Push takes the torso.
+		predicted.enhancement.getupPush = !pull;
+		predicted.throwReady			= jkx::GetupThrowReadyJK3MP( pull, gameLocal.time, predicted.handUntil );
+		return;
+	}
 	const bool siegeSaber = !counter && pull && GetCurrentWeapon( ) == 2 && jkx::SiegeJK3MP( );
 	predicted.hand		 = pull ? jkx::handExtend_t::Pull : jkx::handExtend_t::Push;
 	predicted.handUntil	  = gameLocal.time + jkx::ThrowDuration( pull, siegeSaber );
@@ -5875,7 +5917,7 @@ void jkxMultiplayerPlayer::ApplyThrow( jkxMultiplayerPlayer &target, int rank, b
 	const float	 yaw	 = siegePull ? idMath::AngleNormalize180( towardCaster.ToYaw( ) - target.viewAngles.yaw ) : 0;
 	const int defense = jkx::ThrowDefense( target.ForceRank( pull ? "force_pull_level" : "force_push_level" ),
 										   target.usercmd.forwardmove || target.usercmd.rightmove );
-	const bool	 ready	 = defense && target.CanThrow( pull ) &&
+	const bool	 ready	 = defense && target.CanThrow( pull, true ) &&
 						   jkx::CanCounterThrowMP( academy, target.GetPhysics( )->HasGroundContacts( ),
 												   NetworkChargeStart( target.weapon ) >= 0, siegePull, pull, yaw );
 	const int	 counter = ready ? defense : 0;
@@ -5907,6 +5949,9 @@ void jkxMultiplayerPlayer::ApplyThrow( jkxMultiplayerPlayer &target, int rank, b
 	idVec3	  velocity = dir * ( pull ? -speed : speed );
 	if ( int( target.GetPhysics( )->GetLinearVelocity( ).z ) == 0 ) {
 		velocity.z = Max( 128.0f, velocity.z );
+	}
+	if ( academy ) {
+		target.predicted.enhancement.pushEffectTime = gameLocal.time + 600;
 	}
 	target.GetPhysics( )->SetLinearVelocity( velocity );
 	target.RememberPusher( this );
@@ -6353,30 +6398,70 @@ bool jkxMultiplayerPlayer::PauseWeaponHand( jkx::weaponSwitch_t &change ) {
 #include "DrainNetwork.inl"
 
 void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
-	bool	  charge = false;
-	const int now = gameLocal.time;
-	int buttons = cmd.buttons;
-	const jk2ForceBinding_t *selected = NULL;
-	if ( buttons & BUTTON_FORCE ) {
+	using fp		   = jkx::forceLoadout_t;
+	const bool	replay = gameLocal.isClient && !gameLocal.isNewFrame;
+	rollGait_t &sample = rollGaits[ gameLocal.framenum % 256 ];
+	if ( replay && ( sample.frame != gameLocal.framenum || sample.life != predicted.life ) ) {
+		return;
+	}
+	// Userinfo can change between the original command and its replay.
+	// Keep the choice and the incoming edge, not the result of the cast.
+	if ( !replay && ( cmd.buttons & BUTTON_FORCE ) ) {
 		const idDict *info		= GetUserInfo( );
 		const char	 *selection = IsLocalClient( ) ? cvarSystem->GetCVarString( "selectedForcePower" )
 								  : info		   ? info->GetString( "selectedForcePower", "push" )
 												   : "";
-		charge					= !idStr::Icmp( selection, "jump" );
-		const int power			= jkx::SelectedForceMP( selection );
-		if ( power >= 0 && ForceUse( ).CanUseFPNow( power ) ) {
-			selected = &jkx::ForceBinding( power );
-			// WP_ForcePowersUpdate processes dedicated buttons independently.
-			buttons |= selected->heldButton;
+		sample.forceSelection = !idStr::Icmp( selection, "jump" ) ? fp::Levitation : jkx::SelectedForceMP( selection );
+	}
+	const int power =
+		sample.forceSelection >= 0 && ForceUse( ).CanUseFPNow( sample.forceSelection ) ? sample.forceSelection : -1;
+	ChargeJumpMP( cmd, power == fp::Levitation );
+	const jk2ForceBinding_t *selected = power >= 0 ? &jkx::ForceBinding( power ) : NULL;
+	// Dedicated channels run before the selected one-shot. A held key
+	// represents one command even if both bindings select the same power.
+	const int channel = selected ? selected->heldButton : 0;
+	if ( predicted.gripUntil || predicted.lightningUntil || predicted.drainUntil ) {
+		// Either binding sustains the current hold. A release only clears
+		// its deadline, leaving the hand occupied through this command.
+		RunForceChannels( cmd.buttons | channel );
+	} else {
+		const int before = predicted.forcePower;
+		RunForceChannels( cmd.buttons );
+		if ( channel && !( cmd.buttons & channel ) && before == predicted.forcePower && !WeaponHandActive( ) ) {
+			// A missed dedicated Grip still leaves the hand free. Conversely
+			// a successful dedicated Drain beats a selected Grip.
+			RunForceChannels( channel );
 		}
 	}
-	ChargeJumpMP( cmd, charge );
-	if ( IsLocalClient( ) &&
-		 jkx::ForcePressMP( gameLocal.isNewFrame, selected != NULL, selected && !selected->heldButton,
-							forceButtonNeedRelease ) &&
-		 selected && selected->impulse >= 0 ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "_impulse%d\n", selected->impulse ) );
+	const int  now		 = gameLocal.time;
+	const bool academy	 = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool active	 = ( power == fp::Speed && ForceSpeedActive( now ) ) ||
+						   ( power == fp::See && predicted.seeingUntil ) ||
+						   ( power == fp::Telepathy && jkx::TrickActiveMP( predicted.trickUntil, now ) ) ||
+						   ( power >= fp::Rage && predicted.enhancement.Active( ) == power );
+	const bool available = selected && selected->impulse >= 0 &&
+						   jkx::SpecificPowerAvailableMP( academy, power, ForceRank( selected->powerLevelKey ),
+														  predicted.forcePower, active );
+	bool	   latch	 = sample.needRelease;
+	const bool bot =
+		gameLocal.isServer && entityNumber >= 0 && entityNumber < MAX_CLIENTS && botManager.IsBot( entityNumber );
+	const bool cast = jkx::SpecificPowerPressMP( academy, bot, power, available, latch );
+	if ( !replay ) {
+		forceButtonNeedRelease = latch;
 	}
+	if ( cast && selected ) {
+		// This is BUTTON_FORCEPOWER, not a second generic command. Both
+		// peers already have the usercmd. Do not send a reliable impulse.
+		if ( power == fp::TeamHeal || power == fp::TeamForce ) {
+			ForceTeamPower( power == fp::TeamHeal, true );
+		} else {
+			ApplyImpulseCommand( selected->impulse );
+		}
+	}
+}
+
+void jkxMultiplayerPlayer::RunForceChannels( int buttons ) {
+	const int  now = gameLocal.time;
 	const bool grip =
 		( buttons & BUTTON_FORCE_GRIP ) && ( predicted.gripUntil || CanStartForcePower( jkx::forceLoadout_t::Grip ) );
 	const bool lightning = ( buttons & BUTTON_FORCE_LIGHTNING ) &&
@@ -6403,8 +6488,9 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		return;
 	}
+	const bool gripping = predicted.gripUntil != 0;
 	ForceGrip( grip, ForceRank( "force_grip_level" ) );
-	if ( predicted.gripUntil ) {
+	if ( gripping || predicted.gripUntil ) {
 		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		return;
 	}

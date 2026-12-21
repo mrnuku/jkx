@@ -125,7 +125,7 @@ G_IsMindTricked D m.UpdateMindTrickVisibility Viewer bit and active deadline gat
 RemoveTrickedEnt D m.UpdateMindTrickEnts Clear only the affected slot and verify the spawn identity.
 WP_UpdateMindtrickEnts D m.UpdateMindTrickEnts Sight, suppression, death and recent danger terminate concealment per viewer.
 WP_ForcePowerRun P m.RunHeldPowers Sustained Grip, Lightning and Drain. UpdateEnhancementMP owns passive protection ticks separately.
-WP_DoSpecificPower P m.ApplyForceImpulse Existing actions dispatch by impulse. Full selected-power menu unavailable.
+WP_DoSpecificPower D m.RunHeldPowers Recheck reserve before latching. Run dedicated channels first. Replay the saved choice and incoming edge.
 FindGenericEnemyIndex P drone.FindGenericEnemyIndex Forward visibility and target retention. Needs remote checks.
 SeekerDroneUpdate P drone.Think Dedicated server orbit and 400 to 700 ms refire. Live damage and remote presentation remain pending.
 HolocronUpdate M - No Holocron mode grants.

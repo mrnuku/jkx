@@ -3856,6 +3856,19 @@ static_assert( jkx::EWebExitRadius( 41, 32, 24 ) == 49 );
 #include "F7TeamTest.inl"
 #include "F7SPTest.inl"
 #include "F7MPTest.inl"
+#include "F8SPTest.inl"
+#include "F8MPTest.inl"
+#include "F8GlowTest.inl"
+#include "src/game/jkx/gamesys/ForceInput.h"
+
+static_assert( jkx::CycleInventoryForForce( gameVariant_t::JK3MP, true, true ) );
+static_assert( jkx::CycleInventoryForForce( gameVariant_t::JK3MP, false, false ) );
+static_assert( !jkx::CycleInventoryForForce( gameVariant_t::JK3MP, false, true ) );
+static_assert( !jkx::CycleInventoryForForce( gameVariant_t::JK2MP, true, false ) );
+static_assert( !jkx::CycleInventoryForForce( gameVariant_t::JK3SP, true, false ) );
+static_assert( jkx::LearnHolocronSP( 0, 0, false ) && !jkx::LearnHolocronSP( 0, 0, true ) );
+static_assert( jkx::LearnHolocronSP( 3, 2, true ) && !jkx::LearnHolocronSP( 2, 3, true ) );
+static_assert( !jkx::LearnHolocronSP( -1, 0, false ) && !jkx::LearnHolocronSP( 4, 0, false ) );
 #include "F5NetworkTest.inl"
 
 int main( ) {

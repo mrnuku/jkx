@@ -1,5 +1,6 @@
-// The existing Academy snapshot already owns Seeing. Its event slot is
-// reserved for Outcast so an older event cannot overwrite a newer snapshot.
+// This event slot carries Outcast Seeing or Academy's EF_BODYPUSH
+// deadline. Only Academy already sends Seeing in the ordinary snapshot.
+// Never overwrite that newer snapshot with an older presentation event.
 static jkx::enhancementSampleMP_t EnhancementStateMP( const jkxMultiplayerPlayer   &actor,
 													  const jkx::predictionState_t &state ) {
 	return { state.life, actor.GetInstance( ), gameLocal.time, state.enhancement,
@@ -20,8 +21,9 @@ static void WriteEnhancementStateMP( idBitMsg &msg, const jkx::enhancementSample
 	msg.WriteLong( sample.state.rageDrainTime );
 	msg.WriteLong( sample.state.protectDrainTime );
 	msg.WriteLong( sample.state.absorbDrainTime );
-	msg.WriteLong( sample.seeingUntil );
-	msg.WriteByte( sample.state.dodgeAnim );
+	msg.WriteLong( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? sample.state.pushEffectTime
+																		 : sample.seeingUntil );
+	msg.WriteByte( sample.PoseByte( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) );
 	msg.WriteLong( sample.state.dodgeUntil );
 }
 
@@ -75,8 +77,12 @@ void jkxMultiplayerPlayer::ReceiveEnhancementMP( const idBitMsg &msg, int time )
 	sample.state.rageDrainTime	  = msg.ReadLong( );
 	sample.state.protectDrainTime = msg.ReadLong( );
 	sample.state.absorbDrainTime  = msg.ReadLong( );
-	sample.seeingUntil			  = msg.ReadLong( );
-	sample.state.dodgeAnim		  = msg.ReadByte( );
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		sample.state.pushEffectTime = msg.ReadLong( );
+	} else {
+		sample.seeingUntil = msg.ReadLong( );
+	}
+	sample.ReadPoseByte( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP, msg.ReadByte( ) );
 	sample.state.dodgeUntil		  = msg.ReadLong( );
 	if ( sample.arena >= MAX_INSTANCES || !enhancementNetwork.Queue( sample, predicted.life ) ) {
 		return;

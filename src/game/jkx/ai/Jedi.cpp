@@ -27,6 +27,7 @@
 #include "../jk3sp/force/Reserve.h"
 #include "../jk3sp/force/ThrowDefense.h"
 #include "../sp/force/Eligibility.h"
+#include "../sp/force/Gesture.h"
 #include "../sp/ai/ForceCounter.h"
 #include "../sp/force/ActorTarget.h"
 #include "../combat/LedgeDive.h"
@@ -4827,7 +4828,8 @@ void jkxJedi::EndForceChannel( bool playRelease ) {
 		return;
 	}
 	if ( grip ) {
-		if ( !StartPhase( RECOVER, "BOTH_FORCEGRIP_RELEASE" ) ) {
+		if ( !idStr::Icmp( torsoClip, "BOTH_FORCEGRIP_HOLD" ) &&
+			 !StartPhase( RECOVER, jkx::GripReleaseSP( AcademyBehavior( ) ), false, !AcademyBehavior( ) ) ) {
 			ProcessEvent( &AI_ScriptedStop );
 		}
 	} else {

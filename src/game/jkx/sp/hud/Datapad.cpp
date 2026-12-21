@@ -134,9 +134,14 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 												{ "saber_throw", "SABER_THROW", "saber_throw" },
 												{ "saber_defense", "SABER_DEFENSE", "saber_defend" },
 												{ "saber_offense", "SABER_OFFENSE", "saber_attack" } };
+		const idStr				  updated	= player.spawnArgs.GetString( "datapad_power_update" );
+		player.spawnArgs.Delete( "datapad_power_update" );
 		for ( const powerEntry_t &source : sources ) {
 			const int rank = idMath::ClampInt( 0, 3, player.spawnArgs.GetInt( source.rank ) );
 			if ( rank > 0 ) {
+				if ( updated == source.rank ) {
+					index = entries.Num( );
+				}
 				datapadEntry_t &entry = entries.Alloc( );
 				entry.title			  = DatapadText(
 					*strings, va( "%s2", idStr::Icmp( source.name, "MIND_TRICK" ) == 0 ? "MINDTRICK" : source.name ) );

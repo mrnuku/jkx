@@ -218,6 +218,7 @@ public:
 	bool UseButtonReadyJK3MP( );
 	void HoldUseButtonJK3MP( bool repair = false, bool dispensing = false );
 	const char *ForceHandPose( ) const;
+	bool GetupPushJK3MP( ) const;
 	const char *JumpPose( int &start, bool &legsOnly );
 
 	const jkx::weaponLandingMP_t &WeaponLanding( ) const {
@@ -250,7 +251,7 @@ public:
 										lastImpulseBit );
 	}
 	void PredictImpulse( int impulse );
-	void ForceTeamPower( bool heal );
+	void ForceTeamPower( bool heal, bool selected = false );
 	bool AcknowledgeSaberSelection( );
 
 	void PredictBladeState( ) {
@@ -348,6 +349,14 @@ public:
 
 	const jkx::saberFlight_t &SaberFlight( ) const {
 		return predicted.flight;
+	}
+
+	const jkx::predictionState_t &ForceGlowStateMP( ) const {
+		return predicted;
+	}
+
+	int ForceGlowTimeMP( ) const {
+		return GestureTime( );
 	}
 
 	void InterruptSaberThrow( bool disconnected, bool spectator );
@@ -574,6 +583,8 @@ private:
 
 	// Replay uses the original pre-duck gait, never a later presentation frame.
 	struct rollGait_t {
+		int					forceSelection = -1;
+		bool				needRelease	   = false;
 		bool				chargeSelected = false;
 		float				jumpCharge	   = 0.0f;
 		int					jumpAddTime	   = 0;
@@ -747,7 +758,7 @@ private:
 	idVec3 predictedTurnPosition = vec3_origin;
 	int	   guardTime			 = 0;
 	int	   guardMove			 = 0;
-	bool CanThrow( bool pull = false ) const;
+	bool CanThrow( bool pull = false, bool counter = false ) const;
 	void TossClientWeapon( const idVec3 &velocity );
 	int selectedHoldable = 0;
 	int selectionSerial	 = 0;
@@ -810,6 +821,7 @@ private:
 	int	 invulnerableTimer			  = 0;
 	bool wasHidden					  = false;
 	void RunHeldPowers( const usercmd_t &cmd );
+	void RunForceChannels( int buttons );
 	void ChargeJumpMP( const usercmd_t &cmd, bool selected );
 	void ForceGrip( bool held, int rank );
 	jkx::enhancementNetworkMP_t enhancementNetwork;

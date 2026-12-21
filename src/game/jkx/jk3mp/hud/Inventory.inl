@@ -18,7 +18,7 @@ static constexpr academyHoldable_t academyHoldables[] = {
 	{ 10, &jkxHudState::eweb, "ITEM_EWEB_HOLDABLE", "eweb", jkx::useEWebImpulse },
 	{ 11, &jkxHudState::cloak, "ITEM_CLOAK", "cloak", jkx::useSelectedCloakImpulse } };
 
-static void CycleInvenJK3MP( idPlayer &player, const char *command ) {
+void jkxClassicHud::CycleInvenJK3MP( idPlayer &player, const char *command ) {
 	if ( !player.IsType( jkxMultiplayerPlayer::Type ) || player.health <= 0 || player.spectating ) {
 		return;
 	}

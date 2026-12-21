@@ -102,6 +102,12 @@ bool PickupActorSP( idActor &actor );
 const char *HoldableCounterSP( const idDict &item, const char *source );
 void TouchCampaignItemSP( idEntity &actor, idItem &item );
 bool GrantArsenalSlotSP( idPlayer &player, int slot, bool updateHud );
+
+constexpr bool LearnHolocronSP( int count, int level, bool known ) {
+	return count >= 0 && count < 4 && ( !known || count > level );
+}
+
+bool PickupHolocronSP( idActor &actor, const idDict &item );
 bool IsLooseCampaignItem( const idDict &item );
 bool CanGiveItemSP( idActor &actor, const idItem &item, int flags );
 bool GoodieKey( const idDict &item );

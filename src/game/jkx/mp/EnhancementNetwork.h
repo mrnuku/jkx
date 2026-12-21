@@ -11,6 +11,17 @@ struct enhancementSampleMP_t {
 	enhancementMP_t state;
 	int				seeingUntil = 0;
 
+	// Dodge uses 0..4, leaving bit 3 for Academy's independent
+	// get-up torso push. Leave all other bits for Valid() to reject.
+	constexpr int PoseByte( bool academy ) const {
+		return state.dodgeAnim | ( academy && state.getupPush ? 8 : 0 );
+	}
+
+	constexpr void ReadPoseByte( bool academy, int value ) {
+		state.getupPush = academy && ( value & 8 ) != 0;
+		state.dodgeAnim = academy ? value & ~8 : value;
+	}
+
 	constexpr bool Deadline( int value, int duration ) const {
 		return value >= 0 && value - time <= duration;
 	}
@@ -22,8 +33,9 @@ struct enhancementSampleMP_t {
 			   Deadline( state.protectUntil, 20000 ) && Deadline( state.absorbUntil, 20000 ) &&
 			   Deadline( state.rageRecovery, 10000 ) && Deadline( state.noLightningTime, 400 ) &&
 			   Deadline( state.rageDrainTime, 450 ) && Deadline( state.protectDrainTime, 300 ) &&
-			   Deadline( state.absorbDrainTime, 600 ) && Deadline( seeingUntil, 30000 ) && state.dodgeAnim >= 0 &&
-			   state.dodgeAnim <= 4 && Deadline( state.dodgeUntil, 300 ) &&
+			   Deadline( state.absorbDrainTime, 600 ) && Deadline( seeingUntil, 30000 ) &&
+			   Deadline( state.pushEffectTime, 600 ) && !( state.pushEffectTime && seeingUntil ) &&
+			   state.dodgeAnim >= 0 && state.dodgeAnim <= 4 && Deadline( state.dodgeUntil, 300 ) &&
 			   ( state.dodgeAnim == 0 ) == ( state.dodgeUntil == 0 );
 	}
 
@@ -34,7 +46,8 @@ struct enhancementSampleMP_t {
 			   state.rageRecovery != old.rageRecovery || state.noLightningTime != old.noLightningTime ||
 			   state.rageDrainTime != old.rageDrainTime || state.protectDrainTime != old.protectDrainTime ||
 			   state.absorbDrainTime != old.absorbDrainTime || seeingUntil != previous.seeingUntil ||
-			   state.dodgeAnim != old.dodgeAnim || state.dodgeUntil != old.dodgeUntil;
+			   state.dodgeAnim != old.dodgeAnim || state.dodgeUntil != old.dodgeUntil ||
+			   state.pushEffectTime != old.pushEffectTime || state.getupPush != old.getupPush;
 	}
 
 	constexpr enhancementSampleMP_t At( int currentLife, int instance, int snapshot, bool alive ) const {
@@ -55,6 +68,9 @@ struct enhancementSampleMP_t {
 		}
 		if ( sample.seeingUntil < snapshot ) {
 			sample.seeingUntil = 0;
+		}
+		if ( sample.state.pushEffectTime <= snapshot ) {
+			sample.state.pushEffectTime = 0;
 		}
 		if ( sample.state.dodgeUntil < snapshot ) {
 			sample.state.dodgeAnim	= 0;

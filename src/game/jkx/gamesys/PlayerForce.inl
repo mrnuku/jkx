@@ -68,7 +68,7 @@ void jkx::RestoreCampaignSelectors( idPlayer &player ) {
 }
 
 void idPlayer::CycleJK2ForceSelection( bool reverse ) {
-	const jkx::gameVariant_t	variant = gameLocal.GameVariant( );
+	const jkx::gameVariant_t	variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
 	const jkx::forceOrder_t		order	= jkx::ForceOrder( variant );
 	const jkxMultiplayerPlayer *arena	= NULL;
 	if ( gameLocal.isMultiplayer ) {
@@ -78,6 +78,19 @@ void idPlayer::CycleJK2ForceSelection( bool reverse ) {
 		arena = static_cast<const jkxMultiplayerPlayer *>( this );
 	} else if ( !IsJK2ForceWorld( ) || gameLocal.inCinematic ) {
 		return;
+	}
+	if ( arena && jkx::CycleInventoryForForce( variant, ( usercmd.buttons & BUTTON_USE ) != 0, true ) ) {
+		jkxClassicHud::CycleInvenJK3MP( *this, reverse ? "invprev" : "invnext" );
+		return;
+	}
+	if ( !arena ) {
+		// SetForcePowerTime gives a visible selector 130 ms to swap out.
+		// Only replace its presentation. The weapon still owns its switch timer.
+		const int weaponEnd =
+			weaponSwitchTime > 0 ? weaponSwitchTime - WEAPON_SWITCH_DELAY + CLASSIC_SELECTOR_HOLD_TIME : 0;
+		classicSelector.forceEndTime =
+			jkx::SelectionTimeSP( gameLocal.time, classicSelector.itemEndTime, weaponEnd ) + CLASSIC_SELECTOR_HOLD_TIME;
+		classicSelector.itemEndTime = 0;
 	}
 	const char *current = jkx::SelectedForcePower( *this );
 	int			index	= reverse ? 0 : order.count - 1;
@@ -100,10 +113,18 @@ void idPlayer::CycleJK2ForceSelection( bool reverse ) {
 			spawnArgs.Set( "force_selection", binding.name );
 			selectedForcePower.ClearModified( );
 		}
-		if ( GetHud( ) ) {
+		if ( arena ) {
 			classicSelector.forceEndTime = gameLocal.time + CLASSIC_SELECTOR_HOLD_TIME;
+		} else if ( variant == jkx::gameVariant_t::JK2SP ) {
+			const idDict *assets = gameLocal.FindEntityDefDict( "force_assets", false );
+			if ( assets && *assets->GetString( "snd_select" ) ) {
+				soundSystem->PlayShaderDirectly( SOUNDWORLD_GAME, assets->GetString( "snd_select" ) );
+			}
 		}
 		return;
+	}
+	if ( arena && jkx::CycleInventoryForForce( variant, false, false ) ) {
+		jkxClassicHud::CycleInvenJK3MP( *this, reverse ? "invprev" : "invnext" );
 	}
 }
 
@@ -675,6 +696,7 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 			}
 			lightningEndTime = now + duration;
 		}
+		jkx::InterruptForceSaberSP( *this );
 		jkx::StopForceDefenses( *this );
 		jkx::ForcePowerDrain( *this, jkx::lightningStartCostSP );
 		jkxCampaign::RecordPower( *this, "lightning" );

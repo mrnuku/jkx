@@ -2588,3 +2588,7 @@ The full LLVM 23.1.7 scan covered 2,102 mappings and 5,595 targets. The first re
 ### F6 weapon cadence
 
 Profile uses the shared three-quarter active Rage delay and three-halves recovery delay for Academy SP and both arenas. MP takes its clocks from predicted player state. Rifle evasion locks the weapon hand independently of meditation. See [F6](jkx-force-source-inventory.md#f6-enhancements).
+
+### F8 equipment interactions
+
+Both arena clients now close binoculars on knockdown. The same selection command can cycle inventory when Academy has no selectable powers or Use is held. Campaign holocrons enter the loose supply path with their own tag and count. Normal ammunition quantity replacement does not apply. See [F8](jkx-force-source-inventory.md#f8-presentation) for the item and animation tests. Verify knockdown with the optics open in F9.

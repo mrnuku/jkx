@@ -978,6 +978,9 @@ bool idItem::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		return false;
 	}
 
+	if ( spawnArgs.FindKey( "holocron_power" ) ) {
+		return jkx::PickupHolocronSP( *player, spawnArgs );
+	}
 	if ( spawnArgs.GetBool( "inv_sentry" ) && player->IsType( jkxMultiplayerPlayer::Type ) ) {
 		return static_cast<jkxMultiplayerPlayer *>( player )->PickupSentry( );
 	}

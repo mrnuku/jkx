@@ -36,6 +36,12 @@ constexpr forceOrder_t ForceOrder( gameVariant_t variant ) {
 	}
 }
 
+// Academy CG_NextForcePower_f and CG_PrevForcePower_f let a class
+// without selectable powers reach its inventory from the same keys.
+constexpr bool CycleInventoryForForce( gameVariant_t variant, bool use, bool selectable ) {
+	return variant == gameVariant_t::JK3MP && ( use || !selectable );
+}
+
 // IN_UseGivenForce accepts the power number, not an index into showPowers.
 // OpenJK shares the client command, but only Academy handles GENCMD_FORCE_* in game.
 constexpr int GivenForcePowerSP( int number, bool academy ) {

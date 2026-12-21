@@ -21,10 +21,33 @@ static void StopDrain( idActor &caster ) {
 	}
 	args.Delete( "force_drain_target" );
 	args.SetInt( "force_drain_ready", gameLocal.time + ( args.GetInt( "force_drain_level" ) == 1 ? 3000 : 1000 ) );
-	if ( caster.health > 0 && !gameLocal.inCinematic && caster.IsType( idPlayer::Type ) ) {
-		StartJK2ForceGesture( static_cast<idPlayer &>( caster ),
-							  grab ? "BOTH_FORCE_DRAIN_GRAB_END" : "BOTH_FORCE_DRAIN_RELEASE",
-							  Max( 0, args.GetInt( "force_weapon_until" ) - gameLocal.time ) );
+	if ( caster.health <= 0 || gameLocal.inCinematic ) {
+		return;
+	}
+	// WP_ForcePowerStop selects from the current torso, not the victim
+	// pointer. A counter, pain or a script may already own the channel.
+	idAnimator &rig	 = *caster.GetAnimator( );
+	const char *pose = rig.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+	const bool	close =
+		!idStr::Icmp( pose, "BOTH_FORCE_DRAIN_GRAB_HOLD" ) || !idStr::Icmp( pose, "BOTH_FORCE_DRAIN_GRAB_START" );
+	if ( !close && idStr::Icmp( pose, "BOTH_FORCE_DRAIN_HOLD" ) && idStr::Icmp( pose, "BOTH_FORCE_DRAIN_START" ) ) {
+		if ( caster.IsType( idPlayer::Type ) &&
+			 !idStr::Cmpn( args.GetString( "force_pose" ), "BOTH_FORCE_DRAIN_", 17 ) ) {
+			ClearForcePoseSP( static_cast<idPlayer &>( caster ) );
+		}
+		return;
+	}
+	const char *release = close ? "BOTH_FORCE_DRAIN_GRAB_END" : "BOTH_FORCE_DRAIN_RELEASE";
+	if ( caster.IsType( idPlayer::Type ) ) {
+		idPlayer &player = static_cast<idPlayer &>( caster );
+		if ( CanUseJK2Force( &player ) && !idStr::Cmpn( args.GetString( "force_pose" ), "BOTH_FORCE_DRAIN_", 17 ) ) {
+			StartJK2ForceGesture( player, release, 0 );
+		}
+	} else if ( const int anim = rig.GetAnim( release ) ) {
+		rig.PlayAnim( ANIMCHANNEL_TORSO, anim, gameLocal.time, 80 );
+		if ( close ) {
+			rig.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 80 );
+		}
 	}
 }
 
@@ -138,14 +161,22 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 		ForceSoundJK3( caster, "drain" );
 		args.SetInt( "force_drain_tick", rank == 1 ? 0 : now );
 		args.SetInt( "force_drain_until", now + 500 );
-		const char *clip = grab ? "BOTH_FORCE_DRAIN_GRAB_START" : "BOTH_FORCE_DRAIN_START";
+		const char *clip = grab ? "BOTH_FORCE_DRAIN_GRAB_START" : "BOTH_FORCE_DRAIN_HOLD";
+		if ( grab ) {
+			InterruptForceSaberSP( caster );
+		}
 		if ( caster.IsType( idPlayer::Type ) ) {
 			StartJK2ForceGesture( static_cast<idPlayer &>( caster ), clip, 0 );
 		} else {
 			idAnimator &rig	 = *caster.GetAnimator( );
-			const int	anim = rig.GetAnim( grab ? "BOTH_FORCE_DRAIN_GRAB_HOLD" : "BOTH_FORCE_DRAIN_HOLD" );
+			const int	anim = rig.GetAnim( clip );
 			if ( anim ) {
-				rig.CycleAnim( ANIMCHANNEL_TORSO, anim, now, 80 );
+				if ( grab ) {
+					rig.PlayAnim( ANIMCHANNEL_TORSO, anim, now, 80 );
+					rig.PlayAnim( ANIMCHANNEL_LEGS, anim, now, 80 );
+				} else {
+					rig.CycleAnim( ANIMCHANNEL_TORSO, anim, now, 80 );
+				}
 			}
 		}
 	}
@@ -153,6 +184,17 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 		args.SetInt( "force_drain_until", now + 500 );
 	}
 	const bool grabbing = args.GetInt( "force_drain_target" ) != 0;
+	if ( active && grabbing && !caster.IsType( idPlayer::Type ) ) {
+		idAnimator		  &rig	 = *caster.GetAnimator( );
+		const idAnimBlend *torso = rig.CurrentAnim( ANIMCHANNEL_TORSO );
+		const int		   hold	 = rig.GetAnim( "BOTH_FORCE_DRAIN_GRAB_HOLD" );
+		if ( hold && torso->AnimNum( ) != hold &&
+			 DrainHoldJK3( !idStr::Icmp( torso->AnimFullName( ), "BOTH_FORCE_DRAIN_GRAB_START" ),
+						   torso->IsDone( now ) ) ) {
+			rig.CycleAnim( ANIMCHANNEL_TORSO, hold, now, 80 );
+			rig.CycleAnim( ANIMCHANNEL_LEGS, hold, now, 80 );
+		}
+	}
 	if ( grabbing && ( !active || ( held && rank > 1 && !zoom && !args.GetInt( "leanofs" ) ) ) ) {
 		DeactivateDrainSaber( caster );
 		const float scale = caster.IsType( idPlayer::Type ) && args.GetInt( "force_speed_until" ) > now

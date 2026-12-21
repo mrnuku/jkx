@@ -675,3 +675,7 @@ Both arenas retain their existing player snapshot. Academy Sight remains in that
 ### F7 team recipients
 
 The arena server builds one 32-bit mask from accepted slots, covering the Q4 client limit. The transient unreliable event sends the type and mask in the caster PVS. The listen server handles its own visible copy. Receipt plays feedback only, without modifying resources. Check multiple simultaneous beneficiaries and loss in [F9](jkx-force-source-inventory.md#f7-telepathy-and-team-powers).
+
+### F8 arena gestures
+
+The 46-byte enhancement event still carries Seeing for Outcast. Academy uses the same slot for the push deadline because its snapshot already carries Seeing. Academy reserves bit 3 of the dodge byte for the get-up Push torso. Use matching builds. The event length and player snapshot layouts are unchanged. Recheck life and instance rejection, late joins and reordered delivery in F9. See [F8](jkx-force-source-inventory.md#f8-presentation).

@@ -88,6 +88,9 @@ bool ForcePowerStartJK3( idActor &actor, campaignPower_t power ) {
 	DebounceForceDeactivateTime( actor, now );
 	StartTimedPowerJK3( actor, power, rank );
 	if ( ForceGestureJK3( power, rank, jkxSaberMoveController::IsPaired( &actor ) ) ) {
+		if ( power == campaignPower_t::Absorb || power == campaignPower_t::Rage ) {
+			InterruptForceSaberSP( actor );
+		}
 		if ( rank == 1 && power != campaignPower_t::Rage && actor.GetPhysics( )->HasGroundContacts( ) ) {
 			actor.GetPhysics( )->SetLinearVelocity( vec3_origin );
 		}

@@ -78,14 +78,20 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 		return false;
 	}
 	const bool panel = runner.baseSecurityPanel;
+	const int				holocron = CampaignHolocron( runner.sourceModelClass );
 	const campaignSupply_t *supply = CampaignSupply( runner.sourceModelClass );
 	const bool armor = supply && !idStr::Icmp( supply->grant, "inv_armor" );
 	const bool battery = runner.pickupKind == MAP_PICKUP_BATTERY;
 	const bool medpac = !idStr::Icmp( runner.sourceModelClass, "item_medpak_instant" );
 	const bool saber = !idStr::Icmp( runner.sourceModelClass, "weapon_saber" );
 	out.Text( "{\n\"classname\" \"" );
-	out.Text( supply ? ( armor ? "campaign_shield" : "campaign_ammo" ) : panel ? "campaign_panel" : battery ? "campaign_battery" : medpac ? "campaign_medpac" :
-			  saber ? "campaign_saber" : "campaign_key" );
+	out.Text( holocron >= 0 ? "campaign_supply"
+			  : supply		? ( armor ? "campaign_shield" : "campaign_ammo" )
+			  : panel		? "campaign_panel"
+			  : battery		? "campaign_battery"
+			  : medpac		? "campaign_medpac"
+			  : saber		? "campaign_saber"
+							: "campaign_key" );
 	out.Text( "\"\n\"name\" \"q3_inventory_" );
 	out.Integer( runner.sourceEntity );
 	out.Text( "\"\n\"q3_source_entity\" \"" );
@@ -123,7 +129,7 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 		out.Text( "\"snd_acquire\" \"" );
 		out.Text( runner.keyPickupSound );
 		out.Text( "\"\n" );
-		if ( supply || medpac || saber ) {
+		if ( holocron >= 0 || supply || medpac || saber ) {
 			// FinishSpawningItem only replaces count on ammunition and batteries.
 			if ( settings.entities &&
 				 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "count", "count" ) ||
@@ -131,7 +137,11 @@ static bool WriteCampaignPickup( mapWriter_t &out, const mapSettings_t &settings
 									   "source_script_targetname" ) ) ) {
 				return false;
 			}
-			if ( supply ) {
+			if ( holocron >= 0 ) {
+				out.Text( "\"holocron_power\" \"" );
+				out.Integer( holocron );
+				out.Text( "\"\n\"mins\" \"-8 -8 0\"\n\"maxs\" \"8 8 16\"\n" );
+			} else if ( supply ) {
 				out.Text( "\"" );
 				out.Text( supply->grant );
 				out.Text( "\" \"" );
