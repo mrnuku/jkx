@@ -14,6 +14,7 @@
 #include "../weapon/LooseSaber.h"
 #include "../weapon/ForcePresentation.h"
 #include "../weapon/ForceGrip.h"
+#include "../force/Counter.h"
 #include "../weapon/ForceLightning.h"
 #include "../weapon/SaberOffense.h"
 #include "../weapon/SaberSweep.h"
@@ -1001,14 +1002,15 @@ void jkxJedi::AdjustHealthByDamage( int damage ) {
 }
 
 static bool DeflectGrab( const idActor &actor ) {
-	return jkx::ForceClass( actor, "desann" ) || jkx::ForceClass( actor, "kyle" ) || jkx::ForceClass( actor, "luke" ) ||
+	return !idStr::Icmp( actor.spawnArgs.GetString( "npc_type", actor.GetEntityDefName( ) ), "yoda" ) ||
+		   jkx::ForceClass( actor, "desann" ) || jkx::ForceClass( actor, "kyle" ) || jkx::ForceClass( actor, "luke" ) ||
 		   jkx::ForceClass( actor, "tavion" );
 }
 
 static bool BossCharacterJK3( const idActor &actor ) {
 	const char *type = actor.spawnArgs.GetString( "npc_type", actor.GetEntityDefName( ) );
 	return DeflectGrab( actor ) || !idStr::Icmp( type, "alora_dual" ) || !idStr::Icmp( type, "tavion_scepter" ) ||
-		   !idStr::Icmp( type, "yoda" ) || actor.spawnArgs.GetBool( "boss_character" );
+		   actor.spawnArgs.GetBool( "boss_character" );
 }
 
 static void PainDefenseJK3( jkxJedi &self, idActor &attacker, const char *damageDef, int damage ) {
@@ -4137,6 +4139,10 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 	return !gripped && ( !academy || started );
 }
 
+int jkxJedi::LightningParryDelay( ) const {
+	return ReCalcParryTime( jk2::jediDefense_t::PARRY, 0 );
+}
+
 bool jkxJedi::ResistLightning( ) {
 	if ( health <= 0 || ( jkx::AcademyForce( *this )
 							  ? !BossCharacterJK3( *this )
@@ -4384,7 +4390,8 @@ bool jkxJedi::PlayerResistsThrow( idPlayer &player, bool pull, int rank ) {
 	if ( !academy ) {
 		const int clip = player.GetAnimator( )->GetAnim( "BOTH_RESISTPUSH" );
 		player.spawnArgs.SetInt( "forcePushUntil", now + player.GetAnimator( )->AnimLength( clip ) + 500 );
-	} else if ( !running ) {
+	}
+	if ( jkx::CounterGlowSP( running, false ) ) {
 		player.spawnArgs.SetInt( "forcePushTime", now + 600 );
 	}
 	if ( DebugActions( ) ) {
@@ -4546,7 +4553,7 @@ bool jkxJedi::PlayThrowResistance( idActor &caster, bool pull, bool noPenalty ) 
 	if ( !noPenalty ) {
 		phaseEnd = now + penalty;
 	}
-	if ( !running && !noPenalty ) {
+	if ( jkx::CounterGlowSP( running, noPenalty ) ) {
 		physicsObj.SetLinearVelocity( vec3_zero );
 		spawnArgs.SetInt( "forcePushTime", now + 600 );
 		spawnArgs.SetInt( "dodgeMoveUntil", phaseEnd );
@@ -4644,8 +4651,11 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	idVec3 saberStart;
 	if ( power == FORCE_GRIP &&
 		 ( !jkx::GripVictimSP( *this, target ) || target.spawnArgs.GetInt( "force_grip_until" ) > now ||
-		   jkx::GrabConversionJK3( *this, target, rank ) >= 0 ||
+		   jkx::GripJumpingSP( target.IsType( idPlayer::Type ), target.spawnArgs.GetFloat( "jump_start_height" ),
+							   target.spawnArgs.GetBool( "duelJumping" ),
+							   target.spawnArgs.GetFloat( "jumpStartHeight" ) ) ||
 		   ( target.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( target ).RepelGrip( *this, rank ) ) ||
+		   jkx::GrabConversionJK3( *this, target, rank ) >= 0 ||
 		   ( rank == 1 && !target.GetPhysics( )->HasGroundContacts( ) ) ) ) {
 		return false;
 	}

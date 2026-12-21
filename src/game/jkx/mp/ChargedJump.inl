@@ -9,19 +9,11 @@ void jkxMultiplayerPlayer::ChargeJumpMP( const usercmd_t &cmd, bool selected ) {
 	// Like the retail command-side charge, this is not on the wire. Restore
 	// the preceding command before replay and let snapshots own the launch.
 	if ( gameLocal.isClient ) {
-		if ( sample.frame != frame || sample.life != predicted.life ) {
-			predicted.jumpCharge  = 0.0f;
-			predicted.jumpAddTime = 0;
-			return;
-		}
-		if ( !gameLocal.isNewFrame ) {
-			selected = sample.chargeSelected;
-		}
-		const bool valid	  = last.frame == frame - 1 && last.life == predicted.life;
+		const bool valid = jkx::ForceCommandMatchesMP( frame - 1, predicted.life, GetInstance( ), last.frame, last.life,
+													   last.forceInstance );
 		predicted.jumpCharge  = valid ? last.jumpCharge : 0.0f;
 		predicted.jumpAddTime = valid ? last.jumpAddTime : 0;
 	}
-	sample.chargeSelected = selected;
 	const int  rank		  = ForceRank( "force_jump_level" );
 	const bool allowed	  = rank > 0 && !predicted.lifted && !predicted.jetpack.active &&
 							CanStartForcePower( jkx::forceLoadout_t::Levitation );

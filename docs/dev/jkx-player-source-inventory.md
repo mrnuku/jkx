@@ -2410,3 +2410,7 @@ Possessed campaign NPC vetoes require viewEntity controls. Academy mounted and t
 ### F6 player restrictions
 
 Both campaigns preserve Heal pulse deadlines on interruption. Both arenas suppress horizontal input speed while dodging. Outcast stacks Rage with Speed while Academy prioritizes Speed and gates forward wall runs during recovery. See [F6](jkx-force-source-inventory.md#f6-enhancements).
+
+### F9 campaign power ownership
+
+Restore the two-sided channel link after object fixup, before sampling fresh input. Academy level transfer preserves its reserve configuration. See [F9](jkx-force-source-inventory.md#f9-persistence-and-defense).

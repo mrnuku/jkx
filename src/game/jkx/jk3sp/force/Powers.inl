@@ -34,7 +34,7 @@ void ForcePowerStopJK3( idActor &actor, campaignPower_t power ) {
 	}
 	if ( g_debugWeapon.GetBool( ) ) {
 		gameLocal.Printf( "FORCE_STOP actor=%s power=%s t=%d energy=%d\n", actor.GetName( ), def.name, gameLocal.time,
-						  GetForcePower( args ) );
+						  CampaignForcePower( actor ) );
 	}
 }
 
@@ -74,7 +74,7 @@ bool ForcePowerStartJK3( idActor &actor, campaignPower_t power ) {
 	}
 	if ( ForceStartBlockedSP( actor,
 							  power == campaignPower_t::Rage ? forceActionSP_t::Rage : forceActionSP_t::Other ) ||
-		 !ForceAvailableSP( GetForcePower( args ), def.cost ) ||
+		 !ForceAvailableSP( CampaignForcePower( actor ), def.cost ) ||
 		 ( power == campaignPower_t::Rage &&
 		   !RageReadyJK3( player, actor.health, args.GetInt( "force_rage_recovery" ), now ) ) ) {
 		return false;
@@ -121,7 +121,7 @@ bool ForcePowerStartJK3( idActor &actor, campaignPower_t power ) {
 	}
 	if ( g_debugWeapon.GetBool( ) ) {
 		gameLocal.Printf( "FORCE_START actor=%s power=%s rank=%d t=%d until=%d energy=%d\n", actor.GetName( ), def.name,
-						  rank, now, args.GetInt( def.until ), GetForcePower( args ) );
+						  rank, now, args.GetInt( def.until ), CampaignForcePower( actor ) );
 	}
 	return true;
 }

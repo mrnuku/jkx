@@ -141,7 +141,7 @@ static void ForceThrow( idPlayer *player, bool pull ) {
 	}
 	const char *powerLevelKey = pull ? "force_pull_level" : "force_push_level";
 	const int	powerLevel	  = idMath::ClampInt( 0, 3, player->spawnArgs.GetInt( powerLevelKey ) );
-	const int	energy		  = GetForcePower( player->spawnArgs );
+	const int	energy		  = CampaignForcePower( *player );
 	if ( !jkxSaberMoveController::AllowForceThrow( *player, pull, powerLevel ) || powerLevel == 0 ||
 		 energy < JK2_FORCE_THROW_COST ) {
 		if ( powerLevel > 0 && energy < JK2_FORCE_THROW_COST ) {

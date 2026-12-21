@@ -1345,3 +1345,7 @@ The NPC owns the response so an armed Academy Reborn without a saber can use it 
 ### F8 channel release
 
 Both titles check the actual torso before ending Grip. Academy meditation clears saber movement at entry and exit. Close Drain and eligible Rage and Absorb starts interrupt the active controller. Check an interrupted Jedi cast against a displaced pain animation in F9. See [F8](jkx-force-source-inventory.md#f8-presentation).
+
+### F9 resistance
+
+Resolve Grip jump and class rejection at acquisition. Stationary resistance and Lightning parry have independent presentation deadlines. See [F9](jkx-force-source-inventory.md#f9-persistence-and-defense).

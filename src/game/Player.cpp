@@ -2383,6 +2383,7 @@ void idPlayer::Init( void ) {
 	jkx::ResetMovementJK3( *this );
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
 		jkx::ClearForcePoseSP( *this );
+		ReleaseJK2ForceBinding( );
 		spawnArgs.Delete( "useTime" );
 		spawnArgs.SetInt( "idleTime", gameLocal.time );
 		spawnArgs.Delete( "leanofs" );
@@ -3540,10 +3541,7 @@ idPlayer::Restore
 */
 void idPlayer::Restore( idRestoreGame *savefile ) {
 	FreeStatusBar( );
-	// Only console channels are latched until forceStop. Physical buttons follow live input.
-	if ( jkx::AcademyForce( *this ) && spawnArgs.FindKey( "force_console_channel" ) ) {
-		forceConsoleBinding = CampaignBinding( *this, spawnArgs.GetString( "force_console_channel" ) );
-	}
+	// RestoreForceSP resolves the saved channel after all actors have been read.
 	int	  i;
 	int   num;
 	int   packedFlags;
@@ -4543,6 +4541,11 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "force_grip_level", spawnArgs.GetInt( "force_grip_level" ) );
 		playerInfo.SetInt( "force_mindtrick_level", spawnArgs.GetInt( "force_mindtrick_level" ) );
 		if ( jkx::AcademyForce( *this ) ) {
+			// SV_Player_EndOfLevelSave carries the profile separately from
+			// forcePower. No active deadlines or target IDs cross levels.
+			playerInfo.SetInt( "forcePowerMax", ForceMaximumSP( *this ) );
+			playerInfo.SetInt( "forceRegenRate", spawnArgs.GetInt( "forceRegenRate", "100" ) );
+			playerInfo.SetInt( "forceRegenAmount", spawnArgs.GetInt( "forceRegenAmount" ) );
 			for ( const jkx::campaignPowerDef_t &def : jkx::campaignPowers ) {
 				playerInfo.SetInt( def.level, spawnArgs.GetInt( def.level ) );
 			}
@@ -4556,7 +4559,7 @@ void idPlayer::SavePersistantInfo( void ) {
 		if ( spawnArgs.GetBool( "saber_active", "0", active ) ) {
 			playerInfo.SetBool( "saber_active", active );
 		}
-		playerInfo.SetInt( "forcePower", GetForcePower( spawnArgs ) );
+		playerInfo.SetInt( "forcePower", CampaignForcePower( *this ) );
 		playerInfo.SetInt( "ammo_powercell", spawnArgs.GetInt( "ammo_powercell" ) );
 		playerInfo.SetInt( "ammo_metal_bolts", spawnArgs.GetInt( "ammo_metal_bolts" ) );
 		playerInfo.SetInt( "ammo_thermal", spawnArgs.GetInt( "ammo_thermal" ) );
@@ -4616,7 +4619,6 @@ void idPlayer::RestorePersistantInfo( void ) {
 													persistent.GetInt( "health" ) ) );
 		if ( refill ) {
 			spawnArgs.SetInt( "armor", inventory.maxHealth );
-			spawnArgs.SetInt( "forcePower", JK2_FORCE_MAX_ENERGY );
 		} else if ( persistent.FindKey( "armor" ) == NULL ) {
 			spawnArgs.SetInt( "armor", spawnArgs.GetInt( "start_armor" ) );
 		}
@@ -4661,7 +4663,10 @@ void idPlayer::RestorePersistantInfo( void ) {
 		spawnArgs.Delete( "trigger_pushed" );
 		jkxWeaponSaber::RestorePlayerStyle( persistent );
 		const int rank	 = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
-		const int energy = GetForcePower( spawnArgs );
+		const bool refill =
+			jkx::CampaignSpawnRefill( jkx::AcademyForce( *this ), spawnArgs.GetBool( "spawn_keep_prev" ) );
+		const int energy = jkx::CampaignEntryPowerSP(
+			ForceMaximumSP( *this ), refill, spawnArgs.FindKey( "forcePower" ) != NULL, CampaignForcePower( *this ) );
 		spawnArgs.SetInt( "force_jump_level", rank );
 		spawnArgs.SetInt( "forcePower", energy );
 		// WP_InitForcePowers clears the debounce before importing the balance.
@@ -6775,7 +6780,7 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 	}
 
 	if ( UsesJediMovementBounds( ) && idStr::Icmp( statname, "ammo_force" ) == 0 ) {
-		const int energy = GetForcePower( spawnArgs );
+		const int energy = CampaignForcePower( *this );
 		const int gain =
 			jkx::ForceCrystalGain( energy, atoi( value ), 0, jkxWeaponFire::AmmoMaximumSP( *this, statname, 100 ) );
 		if ( !gain ) {

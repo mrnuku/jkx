@@ -65,6 +65,7 @@ public:
 	bool PlayBladeReaction( jkx::saberMoveName_t move, bool broken );
 	void RecordSaberEvent( jk2::saberEventFlag_t event );
 	bool ResistLightning( );
+	int LightningParryDelay( ) const;
 	static void ReactToProtectedThrowTargets( idActor &caster, bool pull, float range );
 	bool ReceiveForceThrow( idActor &caster, bool pull, int rank );
 	bool TakeSaberJK3( idActor &receiver, int rank );
