@@ -16,6 +16,7 @@
 #include "Q3TargetMusic.h"
 #include "Q3Score.h"
 #include "Q3ArsenalPickups.h"
+#include "Q3CampaignSupply.h"
 #include "Q3Proc.h"
 #include "Q3Lights.h"
 #include "Q3LightLayout.h"
@@ -3522,15 +3523,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			if ( fileSystem->ReadFile( "def/arsenal_pickups.def", NULL ) <= 0 ||
 				 !entities.Vector( index, "origin", pickup.origin, found ) || !found ||
 				 !entities.Scalar( index, "angle", pickup.actorYaw, found ) ||
-				 !entities.Scalar( index, "count", count, found ) || count < 0.0f || count > 1000000.0f ||
+				 !entities.Scalar( index, "count", count, found ) || count < -1000000.0f || count > 1000000.0f ||
 				 count != float( int( count ) ) || !entities.Scalar( index, "spawnflags", flags, found ) ||
 				 flags < 0.0f || flags > 65535.0f || flags != float( int( flags ) ) ||
 				 !RunnerText( entities, index, "targetname", pickup.targetName, sizeof( pickup.targetName ) ) ||
 				 !RunnerText( entities, index, "script_targetname", pickup.scriptTargetName,
 							  sizeof( pickup.scriptTargetName ) ) ||
 				 !RunnerText( entities, index, "target", pickup.relayTarget, sizeof( pickup.relayTarget ) ) ||
-				 entities.Find( index, "angles" ) != NULL || entities.Find( index, "usescript" ) != NULL ||
-				 entities.Find( index, "spawnscript" ) != NULL ) {
+				 entities.Find( index, "angles" ) != NULL || entities.Find( index, "spawnscript" ) != NULL ) {
 				common->Warning( "jkxQ3Convert: unsupported historical JK2 arsenal pickup %d or missing native bundle",
 								 index );
 				return false;
@@ -10817,6 +10817,39 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 	return true;
 }
 
+static bool LinkPickupScripts( const bspView_t &bsp, assetSet_t &assets, const char *scene, campaignRunners_t &campaign,
+							   uint64_t &work ) {
+	entityView_t	 entities;
+	entitySettings_t limits;
+	limits.limits.maximumReferences = work;
+	if ( !entities.Open( bsp, limits ) ) {
+		return false;
+	}
+	work -= entities.Diagnostic( ).references;
+	campaignRunContext_t context = { assets, work };
+	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
+		mapScriptRunner_t &item = campaign.entries[ i ];
+		if ( item.baseSecurityPanel ||
+			 ( !item.campaignPickup && !item.arsenalPickupSlot && item.pickupKind == MAP_PICKUP_NONE ) ) {
+			continue;
+		}
+		char callback[ 512 ];
+		if ( !RunnerText( entities, item.sourceEntity, "usescript", callback, sizeof( callback ) ) ) {
+			return false;
+		}
+		if ( callback[ 0 ] ) {
+			if ( !CanonicalIcarusPath( callback, item.sourceScript ) ||
+				 !LinkCampaignRunner( context, campaign, scene, item, "pickup" ) ) {
+				common->Warning( "jkxQ3Convert: cannot bind pickup %d usescript %s", item.sourceEntity, callback );
+				return false;
+			}
+			idStr::snPrintf( item.actorUseFunction, sizeof( item.actorUseFunction ), "%sicarus_pickup_%d",
+							 outputNamespace.academy ? "jk3::" : "", item.sourceEntity );
+		}
+	}
+	return true;
+}
+
 static bool LinkWorldSpawnScript( const entityView_t &entities, assetSet_t &assets, uint64_t &work, const char *scene,
 								  campaignRunners_t &campaign ) {
 	// G_SpawnEntitiesFromString gives worldspawn's program its own one-shot
@@ -13380,7 +13413,9 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 			 ( !ReadStations( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ||
 			   !ReadBreakableModels( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ||
 			   !ReadWorldMovers( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ||
-			   ( arena.longName.IsEmpty( ) && !ReadCampaignKeys( bsp, assets, stem, campaign, remainingWork ) ) ) ) {
+			   ( arena.longName.IsEmpty( ) &&
+				 ( !ReadCampaignKeys( bsp, assets, stem, campaign, remainingWork ) ||
+				   !LinkPickupScripts( bsp, assets, stem, campaign, remainingWork ) ) ) ) ) {
 			common->Warning( "jkxQ3Convert: invalid world mover configuration" );
 			return;
 		}

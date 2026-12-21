@@ -16,12 +16,15 @@ constexpr int MAX_BATTERIES		 = 2500;
 // cap still consumes this pickup. BG_CanItemBeGrabbed rejects the next one.
 constexpr int ForceCrystalGain( int energy, int quantity, int count = 0, int maximum = 100 ) {
 	const int amount = count ? count : quantity;
-	if ( maximum <= 0 || maximum > 1000 || energy < 0 || energy >= 2 * maximum || amount <= 0 ) {
+	if ( maximum <= 0 || maximum > 1000 || energy < 0 || energy >= 2 * maximum ) {
 		return 0;
 	}
 	const int room = 2 * maximum - energy;
 	if ( energy >= maximum ) {
 		return room < 25 ? room : 25;
+	}
+	if ( amount < 0 ) {
+		return amount < -energy ? -energy : amount;
 	}
 	const int overcharge = maximum + 25 - energy;
 	const int limit		 = room < overcharge ? room : overcharge;
@@ -57,6 +60,7 @@ constexpr int FreeSecurityKeySlot( const char *const ( &messages )[ MAX_SECURITY
 	return -1;
 }
 
+bool GrantArsenalSlotSP( idPlayer &player, int slot, bool updateHud );
 bool IsLooseCampaignItem( const idDict &item );
 bool CanGiveItemSP( idActor &actor, const idItem &item, int flags );
 bool GoodieKey( const idDict &item );

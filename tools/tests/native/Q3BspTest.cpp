@@ -869,8 +869,8 @@ static void TestEntities( ) {
 			   "medpac count or aliases lost" );
 		if ( grant.academyScene ) {
 			Check( strstr( pickup, "\"source_team\" \"TEAM_ENEMY\"" ) && strstr( pickup, "\"mins\" \"-8 -8 -3\"" ) &&
-					   !strstr( pickup, "\"start_off\"" ),
-				   "Academy named medpac should remain visible" );
+					   strstr( pickup, "\"start_off\" \"1\"" ) && strstr( pickup, "\"drop_on_release\" \"1\"" ),
+				   "Academy named medpac must wait for item_spawn_use" );
 		} else {
 			Check( !strstr( pickup, "\"source_team\"" ) && strstr( pickup, "\"mins\" \"-8 -8 -4\"" ) &&
 					   strstr( pickup, "\"start_off\" \"1\"" ) && strstr( pickup, "\"nodrop\" \"1\"" ),
@@ -895,13 +895,51 @@ static void TestEntities( ) {
 			   "saber bounds or target aliases lost" );
 		if ( grant.academyScene ) {
 			Check( strstr( pickup, "\"saberType\" \"single_2\"\n\"saberColor\" \"green\"\n\"saberSolo\" \"1\"" ) &&
-					   strstr( pickup, "\"no_touch\" \"1\"" ) && !strstr( pickup, "\"start_off\"" ),
-				   "Academy saber metadata or visible non-solid pickup lost" );
+					   strstr( pickup, "\"no_touch\" \"1\"" ) && strstr( pickup, "\"start_off\" \"1\"" ),
+				   "Academy saber metadata or delayed non-solid pickup lost" );
 		} else {
 			Check( !strstr( pickup, "\"saberType\"" ) && !strstr( pickup, "\"saberColor\"" ) &&
 					   !strstr( pickup, "\"saberSolo\"" ) && strstr( pickup, "\"start_off\" \"1\"" ) &&
 					   strstr( pickup, "\"nodrop\" \"1\"" ),
 				   "Outcast suspended saber lost flags or imported Academy equipment" );
+		}
+	}
+	const char *const supplies[] = { "item_shield_sm_instant", "item_shield_lrg_instant",
+									 "ammo_blaster",		   "ammo_powercell",
+									 "ammo_metallic_bolts",	   "ammo_rockets",
+									 "ammo_thermal",		   "ammo_tripmine",
+									 "ammo_detpack",		   "ammo_force" };
+	const char *const grants[]	 = { "\"inv_armor\" \"25\"",
+									 "\"inv_armor\" \"50\"",
+									 "\"inv_ammo_blaster\" \"25\"",
+									 "\"inv_ammo_powercell\" \"100\"",
+									 "\"inv_ammo_metal_bolts\" \"100\"",
+									 "\"inv_ammo_rocketlauncher\" \"3\"",
+									 "\"inv_ammo_thermal\" \"4\"",
+									 "\"inv_ammo_tripmine\" \"3\"",
+									 "\"inv_ammo_detpack\" \"3\"",
+									 "\"inv_ammo_force\" \"100\"" };
+	reward.modelFlags			 = 0;
+	reward.targetName[ 0 ]		 = 0;
+	idStr::Copynz( reward.actorUseFunction, "icarus_pickup_7", sizeof( reward.actorUseFunction ) );
+	for ( int i = 0; i < int( sizeof( supplies ) / sizeof( supplies[ 0 ] ) ); ++i ) {
+		for ( int title = 0; title < 2; ++title ) {
+			grant.academyScene = title != 0;
+			grant.jk2Campaign  = !grant.academyScene;
+			idStr::Copynz( reward.sourceModelClass, supplies[ i ], sizeof( reward.sourceModelClass ) );
+			testFile_t emitted;
+			Check( WriteCollisionMap( mixedBsp, 0, emitted, grant, report ), "campaign supply export failed" );
+			emitted.bytes.Append( 0 );
+			const char *record =
+				strstr( reinterpret_cast<const char *>( emitted.bytes.Ptr( ) ),
+						i < 2 ? "\"classname\" \"campaign_shield\"" : "\"classname\" \"campaign_ammo\"" );
+			Check( record && strstr( record, grants[ i ] ) && strstr( record, "\"function\" \"icarus_pickup_7\"" ) &&
+					   !strstr( record, "\"start_off\"" ) && strstr( record, "\"origin\" \"0 0 8\"" ),
+				   supplies[ i ] );
+			if ( !i ) {
+				Check( record && strstr( record, title ? "\"mins\" \"-8 -8 0\"" : "\"mins\" \"-8 -8 -4\"" ),
+					   "small shield bounds must follow the source title" );
+			}
 		}
 	}
 	campaign.academyScene = false;
@@ -10090,9 +10128,15 @@ static void TestJK2ArsenalPickupMap( ) {
 	runners[ 0 ].arsenalPickupSlot	= 3;
 	runners[ 0 ].arsenalAmmoOnly	= false;
 	runners[ 0 ].arsenalPickupCount = -1;
+	testFile_t signedCount;
+	Check( WriteCollisionMap( bsp, 0, signedCount, settings, report ), "signed source ammo count rejected" );
+	signedCount.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( signedCount.bytes.Ptr( ) ), "\"count\" \"-1\"" ) != NULL,
+		   "signed source ammo count lost" );
+	runners[ 0 ].arsenalPickupCount = -1000001;
 	testFile_t invalidCount;
 	Check( !WriteCollisionMap( bsp, 0, invalidCount, settings, report ) && report.error == MAP_BAD_INPUT,
-		   "negative source ammo count was silently emitted" );
+		   "out-of-range source ammo count was silently emitted" );
 }
 
 static void TestJKXArsenalPickupPolicy( ) {
@@ -10110,7 +10154,7 @@ static void TestJKXArsenalPickupPolicy( ) {
 			   "new source weapon must register and grant bounded default50" );
 		Check( !PlanArsenalPickup( *policy, false, 0, true, policy->maximum, amount ),
 			   "owned full weapon pickup must remain available" );
-		Check( !PlanArsenalPickup( *policy, false, -1, false, 0, amount ) &&
+		Check( !PlanArsenalPickup( *policy, false, -1000001, false, 0, amount ) &&
 				   !PlanArsenalPickup( *policy, false, 1000001, false, 0, amount ),
 			   "malformed source pickup count was accepted" );
 		if ( policy->maximum > 0 ) {

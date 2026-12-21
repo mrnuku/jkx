@@ -3,9 +3,10 @@ namespace jkx {
 
 bool IsLooseCampaignItem( const idDict &item ) {
 	// Loose items use the retail axis-aligned hull for both floor placement
-	// and pickup. Rack supplies and keys retain their prop activation rules.
+	// and pickup. Racks, drops and keys carried by corpses have distinct owners.
 	return gameLocal.CampaignTitle( ) != TITLE_UNSET && item.GetBool( "campaign_pickup" ) &&
-		   ( item.GetInt( "inv_health" ) > 0 || !idStr::Icmp( item.GetString( "source_classname" ), "weapon_saber" ) );
+		   !item.GetBool( "dropped" ) && !item.FindKey( "npcDropTime" ) && !item.FindKey( "rack_parent" ) &&
+		   !item.FindKey( "corpse_key" );
 }
 
 bool GoodieKey( const idDict &item ) {

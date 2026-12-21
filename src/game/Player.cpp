@@ -13,6 +13,7 @@
 #include "jkx/entity/TeleportPolicy.h"
 #include "jkx/sp/Score.h"
 #include "jkx/sp/Inventory.h"
+#include "jkx/sp/ClassDamage.h"
 #include "jkx/sp/Look.h"
 #include "jkx/entity/HealthPickup.h"
 #include "jkx/sp/DeathDrops.h"
@@ -6655,6 +6656,18 @@ void idPlayer::CacheWeapons( void ) {
 	}
 }
 
+// Shared reserves use the same fallback capacity as their weapon pickups.
+static const arsenalPickupPolicy_t *ReservePolicySP( const char *key ) {
+	static constexpr int slots[] = { 3, 5, 9, 10, 11 };
+	for ( int slot : slots ) {
+		const arsenalPickupPolicy_t *policy = ArsenalPickupPolicy( slot );
+		if ( !idStr::Icmp( key, policy->ammoKey ) ) {
+			return policy;
+		}
+	}
+	return NULL;
+}
+
 /*
 ===============
 idPlayer::Give
@@ -6681,20 +6694,9 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 	// idItem strips inv_ before Give. Read the same campaign limits as
 	// direct arsenal pickups and stations, including an explicit zero cap.
 	if ( UsesJediMovementBounds( ) ) {
-		int fallback = -1;
-		if ( !idStr::Icmp( statname, "ammo_powercell" ) ) {
-			fallback = 300;
-		} else if ( !idStr::Icmp( statname, "ammo_metal_bolts" ) ) {
-			fallback = 400;
-		} else if ( !idStr::Icmp( statname, "ammo_tripmine" ) ) {
-			fallback = TRIPMINE_AMMO_MAX;
-		} else if ( !idStr::Icmp( statname, "ammo_detpack" ) ) {
-			fallback = DETPACK_AMMO_MAX;
-		} else if ( !idStr::Icmp( statname, "ammo_thermal" ) ) {
-			fallback = 10;
-		}
-		if ( fallback >= 0 ) {
-			const int maximum	= jkxWeaponFire::AmmoMaximumSP( *this, statname, fallback );
+		const arsenalPickupPolicy_t *policy = ReservePolicySP( statname );
+		if ( policy ) {
+			const int maximum	= jkxWeaponFire::AmmoMaximumSP( *this, statname, policy->maximum );
 			const int current	= idMath::ClampInt( 0, maximum, spawnArgs.GetInt( statname ) );
 			const int requested = atoi( value );
 			if ( requested <= 0 || current == maximum ) {
@@ -6767,6 +6769,10 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 		}
 		nextHealthPulse = gameLocal.time + HEALTH_PULSE;
 	} else if ( !idStr::Icmp( statname, "armor" ) ) {
+		if ( UsesJediMovementBounds( ) ) {
+			// ITM_AddArmor and Pickup_Armor both follow the current handicap.
+			boundaryArmor = inventory.maxHealth;
+		}
 		if ( inventory.armor >= boundaryArmor ) {
 			return false;
 		}
@@ -6817,6 +6823,48 @@ bool idPlayer::Give( const char *statname, const char *value, bool dropped, bool
 	return true;
 }
 
+// Loose ammunition bypasses Q4 clip resizing. Both campaigns keep the
+// native blaster and rocket reserves but store the other pools on the actor.
+static bool GiveLooseAmmoSP( idPlayer &player, const char *key, int requested, bool updateHud ) {
+	if ( !idStr::Icmp( key, "ammo_force" ) ) {
+		return player.Give( key, va( "%d", requested ), false, updateHud );
+	}
+	int *native	  = NULL;
+	int	 fallback = 0;
+	int	 slot	  = 0;
+	if ( !idStr::Icmp( key, "ammo_blaster" ) || !idStr::Icmp( key, "ammo_rocketlauncher" ) ) {
+		const int index = player.inventory.AmmoIndexForAmmoClass( key );
+		if ( index <= 0 || index >= MAX_AMMO ) {
+			return false;
+		}
+		native	 = &player.inventory.ammo[ index ];
+		fallback = !idStr::Icmp( key, "ammo_blaster" ) ? 300 : ROCKET_AMMO_MAX;
+	} else {
+		const arsenalPickupPolicy_t *policy = ReservePolicySP( key );
+		if ( !policy ) {
+			return false;
+		}
+		// Thermal, trip mine and detpack ammunition grants the weapon too.
+		if ( policy->slot >= 9 ) {
+			slot = policy->slot;
+		}
+		fallback = policy->maximum;
+	}
+	const int  current	 = native ? *native : player.spawnArgs.GetInt( key );
+	const int  maximum	 = jkxWeaponFire::AmmoMaximumSP( player, key, fallback );
+	const bool newWeapon = slot && !( player.inventory.weapons & ( 1 << slot ) );
+	const int  after	 = jkx::AmmoAfterPickupSP( current, maximum, requested, newWeapon );
+	if ( after < 0 || ( newWeapon && !jkx::GrantArsenalSlotSP( player, slot, updateHud ) ) ) {
+		return false;
+	}
+	if ( native ) {
+		*native = after;
+	} else {
+		player.spawnArgs.SetInt( key, after );
+	}
+	return true;
+}
+
 /*
 ===============
 idPlayer::GiveItem
@@ -6848,6 +6896,13 @@ bool idPlayer::GiveItem( idItem *item, bool updateHud ) {
 			}
 			attr.SetInt( "health", jkx::HealthPickupAmount( health, inventory.maxHealth, quantity, count ) );
 		}
+		if ( attr.FindKey( "armor" ) ) {
+			const int added = jkx::ArmorPickupAmount( inventory.armor, inventory.maxHealth, attr.GetInt( "armor" ) );
+			if ( !added || health <= 0 ) {
+				return false;
+			}
+			attr.SetInt( "armor", added );
+		}
 		if ( count && attr.FindKey( "ammo_force" ) ) {
 			attr.SetInt( "ammo_force", count );
 		}
@@ -6855,6 +6910,18 @@ bool idPlayer::GiveItem( idItem *item, bool updateHud ) {
 
 	if( gameLocal.isServer || !gameLocal.isMultiplayer ) {
 		gave = false;
+		if ( jkx::IsLooseCampaignItem( item->spawnArgs ) && !attr.FindKey( "weapon" ) ) {
+			const idKeyValue *ammo = attr.MatchPrefix( "ammo_" );
+			if ( ammo ) {
+				const int count		= item->spawnArgs.GetInt( "count" );
+				const int requested = jkx::PickupQuantitySP( true, false, attr.GetInt( ammo->GetKey( ) ), count );
+				if ( health <= 0 || !GiveLooseAmmoSP( *this, ammo->GetKey( ), requested, updateHud ) ) {
+					return false;
+				}
+				attr.Delete( ammo->GetKey( ) );
+				gave = true;
+			}
+		}
 		bool skipWeaponKey = false;
 		bool skipRestOfKeys = false;
 		if ( gameLocal.IsMultiplayer() ) {
@@ -9637,7 +9704,8 @@ bool idPlayer::CampaignUse( ) {
 			}
 			if ( target->IsType( idItem::Type ) && jkx::IsLooseCampaignItem( target->spawnArgs ) ) {
 				idItem	 &item	= *static_cast<idItem *>( target );
-				const int flags = item.spawnArgs.GetInt( "source_spawnflags" );
+				const int flags =
+					item.spawnArgs.GetInt( "spawnflags", item.spawnArgs.GetString( "source_spawnflags", "0" ) );
 				if ( item.IsHidden( ) || item.pickedUp || item.spawnArgs.GetBool( "no_touch" ) ||
 					 ( GetGameTitle( ) == jkx::GAME_JK3 && ( flags & 128 ) &&
 					   !item.TouchesPickup( GetPhysics( )->GetAbsBounds( ) ) ) ||

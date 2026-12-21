@@ -1682,14 +1682,14 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Grant ammunition within capacity](#scope-weapon-ammo-grant)
 
-- **JK2SP, JK3SP** · partial · `weapon.ammo-grant.sp.owner1` · `src/game/jkx/weapon/ArsenalPickup.cpp:jkxArsenalPickup::GiveToPlayer`. GiveToPlayer runs PlanArsenalPickup against owned slots and reserves, granting deployable weapons with ammo but only replenishing rockets. Generic ammo coverage remains incomplete.
+- **JK2SP, JK3SP** · partial · `weapon.ammo-grant.sp.owner1` · `src/game/jkx/weapon/ArsenalPickup.cpp:jkxArsenalPickup::GiveToPlayer`. GiveToPlayer runs PlanArsenalPickup against owned slots and reserves, granting deployable weapons with ammo but only replenishing rockets. See [campaign supplies and activation](#a1-campaign-supplies-and-activation).
 - **JK2MP, JK3MP** · partial · `weapon.ammo-grant.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem`. See [arena shields and ammunition](#a1-arena-shields-and-ammunition).
 
 ### Implementation weapon-armor-grant
 
 [Apply armor pickup caps](#scope-weapon-armor-grant)
 
-- **JK2SP, JK3SP** · partial · `weapon.armor-grant.sp.owner1` · `src/game/Player.cpp:idPlayer::Give`. GiveItem forwards armor stats to Give, which rejects at boundaryArmor and clamps the increment. Retail pickup-specific caps still need comparison.
+- **JK2SP, JK3SP** · implemented · `weapon.armor-grant.sp.owner1` · `src/game/Player.cpp:idPlayer::Give`. See [campaign supplies and activation](#a1-campaign-supplies-and-activation).
 - **JK2MP, JK3MP** · implemented · `weapon.armor-grant.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem`. See [arena shields and ammunition](#a1-arena-shields-and-ammunition).
 
 ### Implementation weapon-bacta
@@ -1813,7 +1813,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [W8 conversion, touch order and fixtures](jkx-world-source-inventory.md#w8-instant-health-pickups)
 
-- **JK2SP, JK3SP** · partial · `weapon.health-grant.sp.owner1` · `src/game/Player.cpp:idPlayer::Give`. GiveItem now checks maximum health and Academy Rage before applying the signed count or item quantity. Give retains the final cap. Retail per-class exceptions remain unconfirmed.
+- **JK2SP, JK3SP** · implemented · `weapon.health-grant.sp.owner1` · `src/game/Player.cpp:idPlayer::Give`. See [campaign supplies and activation](#a1-campaign-supplies-and-activation).
 - **JK2MP, JK3MP** · implemented · `weapon.health-grant.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem`. See [multiplayer grant pools](#a1-multiplayer-grant-pools).
 
 ### Implementation weapon-immediate-fire
@@ -1870,7 +1870,7 @@ Additional variants reviewed against `2909bd671`
 
 [Respawn or activate map pickups](#scope-weapon-pickup-respawn)
 
-- **JK2SP, JK3SP** · partial · `weapon.pickup-respawn.sp.owner1` · `src/game/Item.cpp:idItem::Event_Trigger`. EV_Activate can enable or grant an item and show_on_release can reveal it. Retail SP RespawnItem is empty. Per-class Use_Item behavior remains unverified.
+- **JK2SP, JK3SP** · implemented · `weapon.pickup-respawn.sp.owner1` · `src/game/Item.cpp:idItem::Event_Trigger`. See [campaign supplies and activation](#a1-campaign-supplies-and-activation).
 - **JK2MP, JK3MP** · implemented · `weapon.pickup-respawn.mp.owner2` · `src/game/Item.cpp:idItem::Pickup`. Successful idItem::Pickup posts EV_RespawnItem from respawn unless dropped or disabled. [Multiplayer map respawn](#a1-multiplayer-map-respawn) covers timing and release.
 
 ### Implementation weapon-pickup-touch
@@ -2274,3 +2274,13 @@ Both MP Pickup_Weapon implementations compare ammo at giTag before crediting wea
 Pickup_Health chooses double capacity for quantities 5 and 100 before applying an override. The shipped instant pack uses 25. The separate touch veto for active Rage in both BG_CanItemBeGrabbed implementations requires the F campaign to produce replicated active Rage. Test before and after interruption. Signed ammo deductions stop at zero because the native nine-bit reserve cannot represent debt and minus one means unlimited. No wire change. Mounted-only weapon tags and unused AMMO_FORCE have no placed on-foot recipient.
 
 Release and combat policy fixtures passed for both tag orders, placed versus dropped counts, health boundaries, deductions, Siege excess and the unlimited sentinel. Live contested pickups and death drops remain for A9.
+
+### A1 campaign supplies and activation
+
+Both G_SpawnItem implementations wait for movers. Named items wait for a use event and finish 50 ms later. Unnamed items finish after 250 ms. [ItemUseSP](../../src/game/jkx/sp/ItemActivation.h "ItemUseSP") handles repeated activation, reveal and behavior invocation. A saved event and item_stage retain that ordering. Event_Respawn only finishes pending placement. The retail SP RespawnItem bodies are empty. OpenJK 14cea156 adds Academy use-only overlap to the original behavior. A player using an item directly goes through CampaignUse. A relay carrying the same player invokes the imported use callback.
+
+The [native importer](../../src/tools/q3converter/Q3CampaignInventory.inl "ReadCampaignKeys") resolves previously unassigned small and large shields, blaster cells, power cells, metallic bolts, rockets, thermal, tripmine, detpack and Force ammo. The title-specific small shield bounds come from items.dat. Already assigned racks and weapons retain their own models. Re-export is necessary for previously omitted entities or callbacks.
+
+Raven SP g_items.cpp 85f5846 and d71d53e8 and both bg_misc.cpp checks agree on maximum health as the armor ceiling and the authored quantity as the shield grant. Pickup_Health honors nonzero signed count. Academy alone checks active Rage. ITM_AddArmor and ITM_AddHealth station callers have distinct transfer rules tracked under World. [GiveLooseAmmoSP](../../src/game/Player.cpp "GiveLooseAmmoSP") shares reserve limits with arsenal pickups. A missing deployable may be granted even at capacity. Rockets never grant the launcher. Signed ammo stops at empty to preserve Q4 unlimited reserves. The unused emplaced pool has no ordinary SP player recipient.
+
+Release and combat policy, Raven text and native RBSP fixtures passed, including 20 supply and title combinations, delayed use and signed bounds. Runtime placement, save/load, Academy overlap and script callbacks remain for A9. A native start-solid placement currently rests with a warning instead of Raven removal.
