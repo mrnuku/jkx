@@ -27,7 +27,7 @@ struct runnerStage_t {
 	bool  branch			= false;
 	float intensity[ 2 ]	= { };
 	// The extra primitives and impact fields are only admitted by the
-	// destruction and ship spray readers.
+	// destruction, storm impact and ship spray readers.
 	bool  tail			  = false;
 	bool  model			  = false;
 	bool  shake			  = false;

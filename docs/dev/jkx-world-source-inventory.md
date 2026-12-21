@@ -4638,3 +4638,9 @@ Academy d71d53e codemp/game/g_trigger.c hurt_use and OpenJK set the credit owner
 [Event_Toggle](../../src/game/Trigger.cpp "idTrigger_Hurt::Event_Toggle") shares the receiver script path with both campaigns. The server schedules it on the volume before changing collision. Touching the brush applies damage alone. The SP targetname requirement is unchanged. Academy arena NPC disposal and rider handling still require server NPC and vehicle owners. Exercise a toggle from a player, then an ordinary entity, checking fall credit, one script invocation per activation, no client duplicate, and no callback from touch.
 
 Release compilation, the native volume fixture, and the combat policy fixture passed. The volume fixture supplies callbacks for both flag states and both arena titles. Only Academy's toggleable brush receives a callback. Live execution remains pending.
+
+### W8 Lightning spark collision
+
+Academy SP rain and the MP huge lightning trigger share ExportLightningGraph. The earlier shader-only template check lost both usePhysics flags from effects/env/small_explode.efx. ReadRunnerGraph now validates the ordered stages while reading the two particle counts and impact parameters. RunnerImpact passes the authored restitution to native BSE. Collision and drawing stay client-side, independent of the authoritative strike trace.
+
+The Release RBSP suite passed. tools/tests/jkx_storm_media.py converted an isolated storm fixture with the installed Academy archives using staged Vulkan client 49E43EA49C77. The generated BSE graph has 16–20 and 6 sparks with bounce 0.2 each. Burst and steam have no impact block. This checks generated data. Visual collision, exact rotation decay and arbitrary custom graphs remain unverified.
