@@ -2640,3 +2640,7 @@ The A1, A2 and A5 follow-up moves six weapon outcomes to implemented. Of 305 reg
 ### W8 point weapon execution
 
 See [specialist shooters](jkx-world-source-inventory.md#w8-specialist-shooters) for the pilot-independent origin and contact rules. Player baton and punch attacks still pass their own eye and view axis. The first and second hook retain separate damage. The caller supplies the attacker and the shared resolver owns hit testing and server damage. The walker shot helper retains skill scaling and title-specific equipment binding. Conversion and combat-policy fixtures passed with the integrated build.
+
+### A9 campaign disarm recheck
+
+On Vulkan build FC5C779E28BC the Kejim Post and Yavin1b probes initially read 87 energy after the 250 ms observation interval. Passive regeneration had already refunded two points. The fixture now postpones regeneration during each sample and still requires an exact 15-point debit. All seven cases ended at 85. Only front-facing rank two disarmed a live receiver, dropping one E-11 per map with 15 rounds and velocity (-492, 0, 150). Rank one, the rear approach and Academy's no-flee guard retained their rifles. This isolates the debit without changing player recovery.

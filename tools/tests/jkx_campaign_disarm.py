@@ -53,8 +53,11 @@ def run(q4, title):
         output.write("\n".join(commands) + "\n")
     try:
         with script.open("x", encoding="ascii") as output:
+            # Isolate the cast debit. Passive recovery can otherwise refund
+            # two points during the 250 ms displacement observation window.
             for i in (1, 2):
                 output.write(f'void ready{i}() {{ $player1.setKey("force_jump_level","3"); '
+                             '$player1.setKey("force_regen_at","999999"); '
                              f'$player1.setKey("force_pull_level","{i}"); $player1.setKey("forcePower","100"); }}\n')
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(), profile, ROOT / ".tmp/jkx/runtime-cache",
                          label, ["+exec", "configs/" + cfg.name], 240, visible=True, render_api="vulkan")
