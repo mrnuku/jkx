@@ -449,7 +449,16 @@ static bool Vehicles( assetSet_t &assets, const idStr &task ) {
 						   "0\nvertexColor\n}\n}\n" ) ) ) {
 			return false;
 		}
-		return WalkerTags( assets, "jk3", actors ) && WriteText( "def/jk3_vehicle_actors.def", actors );
+		// Academy's AT-ST uses the same two images as the Outcast turret,
+		// but must also work in installations with only Academy assets.
+		return CopyImage( assets, "gfx/effects/bryar_blob.tga", "textures/jk3/ships/atst_core.tga" ) &&
+			   CopyImage( assets, "gfx/effects/whiteglow.jpg", "textures/jk3/ships/atst_glow.jpg" ) &&
+			   WriteText( "materials/jk3/atst_bolt.mtr",
+						  "jk3/ships/atst_core\n{\ntranslucent\nnoShadows\ntwoSided\n"
+						  "{\nblend blend\nmap textures/jk3/ships/atst_core.tga\nclamp\ncolored\n}\n}\n"
+						  "jk3/ships/atst_glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
+						  "{\nblend add\nmap textures/jk3/ships/atst_glow.jpg\nclamp\ncolored\n}\n}\n" ) &&
+			   WalkerTags( assets, "jk3", actors ) && WriteText( "def/jk3_vehicle_actors.def", actors );
 	}
 	if ( !models.IsEmpty( ) ) {
 		return WriteText( plan ? "jobs/vehicle-models.txt" : "def/jk3_vehicle_models.def", models );

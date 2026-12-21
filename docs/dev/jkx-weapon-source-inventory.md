@@ -2519,3 +2519,9 @@ This review supersedes the earlier missing and partial assessments for the equip
 - Both arenas track personal seeker targets ahead of shot deadlines, warn on timeout and discharge on death. The optional Academy Siege NPC setting still requires an MP NPC spawn and control path. Check d_siegeSeekerNPC separately. [Placed sentries](../../src/game/jkx/ai/PortableSentry.cpp "jkxPortableSentry::ThinkMP") track opponents through visibility and turn checks, then expire on ammunition, time or trapped support. Remote seeker aim and sentry overlap are reconstructed locally. Check against server damage and placement during A9.
 
 Release compiled. The native combat-policy executable passed the campaign inventory, deployable, timed grant, fuel and Siege equipment fixtures. Staged game SHA-256 49AC6CCD77B8F257718264C30EEA5312E2101B1187BB1F0FD40015AD18F57DD4 matches the linked module. Live A9 checks remain pending.
+
+### A8 mounted weapon media
+
+The Academy multiplayer chair mesh in assets1.pk3 supplies both flash tags and Bone02. Its GLA has four frames. [EmplacedRig](../../src/tools/q3converter/Q3Emplaced.inl "EmplacedRig") exports muzzle1 and muzzle2 for the standing MP operator and an Academy fire clip covering frames 1 through 3. SP still requires the seat. Outcast custom MP chairs use the turret flash and require the map-supplied rig. Existing arena maps need fresh entity and rig export to gain these bindings. No campaign geometry was rebuilt.
+
+The native vehicle-actors export supplies Academy AT-ST core and glow textures separately from the Outcast turret bundle. Release compilation and fresh converter diagnostics passed. The isolated Vulkan run published both textures and the material via the vehicle-actors receipt. The MP chair check here is source and archive inspection only.
