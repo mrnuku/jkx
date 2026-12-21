@@ -358,12 +358,27 @@ static idEntity *GripTargetSP( idPlayer &player, const idVec3 &eye, const idVec3
 	}
 	const idVec3 hand = jkx::GripJoint( player, "lhand" );
 	gameLocal.TracePoint( &player, trace, hand, hand + forward * JK2_FORCE_GRIP_RANGE, MASK_SHOT_BOUNDINGBOX, &player );
-	return trace.fraction > 0.0f && trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
+	idEntity *hit = trace.fraction > 0.0f && trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
+	if ( hit && hit->IsType( jkxMount::Type ) && jkx::AcademyForce( player ) ) {
+		jkxMount &mount = *static_cast<jkxMount *>( hit );
+		idActor	 *pilot = jkx::GripPilotSP( player, mount );
+		if ( mount.spawnArgs.GetBool( "trace_vehicle" ) ) {
+			idActor *driver = mount.GetNumPositions( ) ? mount.GetPosition( 0 )->GetDriver( ) : NULL;
+			gameLocal.Printf( "gripPilot %s driver %s visible=%d\n", mount.GetName( ),
+							  driver ? driver->GetName( ) : "none", int( pilot != NULL ) );
+		}
+		return pilot;
+	}
+	return hit;
+}
+
+static bool GripTargetAI( const idEntity *target ) {
+	return target && target->IsType( idAI::Type ) &&
+		   ( target->IsType( jkxNPC::Type ) || target->spawnArgs.GetBool( "force_grippable" ) );
 }
 
 static bool CanGripJK2Actor( const idPlayer *player, const idEntity *target ) {
-	return target && target->IsType( idAI::Type ) && jkx::GripVictimSP( *player, *target ) &&
-		   ( target->IsType( jkxNPC::Type ) || target->spawnArgs.GetBool( "force_grippable" ) );
+	return GripTargetAI( target ) && jkx::GripVictimSP( *player, *target );
 }
 
 void idPlayer::RestoreForceSP( ) {
@@ -486,7 +501,8 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		StartJK2ForceGesture( *this, "BOTH_FORCEGRIP_HOLD", gripTime );
 		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		target = GripTargetSP( *this, eye, forward );
-		if ( !CanGripJK2Actor( this, target ) || target->spawnArgs.GetInt( "force_grip_until" ) > gameLocal.time ||
+		if ( !GripTargetAI( target ) || !jkx::CanStartGripSP( *this, *static_cast<idActor *>( target ) ) ||
+			 target->spawnArgs.GetInt( "force_grip_until" ) > gameLocal.time ||
 			 ( target->spawnArgs.GetBool( "duelJumping" ) && target->spawnArgs.GetFloat( "jumpStartHeight" ) != 0 ) ) {
 			return;
 		}
@@ -502,6 +518,9 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		}
 		if ( jkx::GrabConversionJK3( *this, *target, powerLevel ) >= 0 ||
 			 ( powerLevel == 1 && !target->GetPhysics( )->HasGroundContacts( ) ) ) {
+			return;
+		}
+		if ( jkx::AcademyForce( *this ) && !jkx::EjectGripPilotSP( *static_cast<idActor *>( target ) ) ) {
 			return;
 		}
 		jkx::StopForceDefenses( *this );

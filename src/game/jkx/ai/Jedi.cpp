@@ -4650,7 +4650,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	}
 	idVec3 saberStart;
 	if ( power == FORCE_GRIP &&
-		 ( !jkx::GripVictimSP( *this, target ) || target.spawnArgs.GetInt( "force_grip_until" ) > now ||
+		 ( !jkx::CanStartGripSP( *this, target ) || target.spawnArgs.GetInt( "force_grip_until" ) > now ||
 		   jkx::GripJumpingSP( target.IsType( idPlayer::Type ), target.spawnArgs.GetFloat( "jump_start_height" ),
 							   target.spawnArgs.GetBool( "duelJumping" ),
 							   target.spawnArgs.GetFloat( "jumpStartHeight" ) ) ||
@@ -4701,6 +4701,9 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	}
 	// Campaign NPCs do not spend Force on activation.
 	if ( channel ) {
+		if ( power == FORCE_GRIP && jkx::AcademyForce( *this ) && !jkx::EjectGripPilotSP( target ) ) {
+			return false;
+		}
 		jkx::StopForceDefenses( *this );
 		if ( power == FORCE_GRIP ) {
 			move.fl.allowAnimMove	  = false;

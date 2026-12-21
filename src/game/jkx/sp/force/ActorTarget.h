@@ -8,7 +8,9 @@
 #include "../../ai/Stormtrooper.h"
 #include "../../force/Powers.h"
 #include "../../jk3sp/force/ThrowDefense.h"
+#include "../../vehicle/Mount.h"
 #include "Channels.h"
+#include "ForceTarget.h"
 #include "../LookEnemy.h"
 
 namespace jkx {
@@ -21,13 +23,61 @@ inline bool MechanicalActorSP( const idEntity &target ) {
 		   target.IsType( jkxGalakMech::Type ) || MechanicalForceTargetSP( target );
 }
 
-// Recheck on every held tick. A new mount or script restriction must
-// release the original victim even if the caster still has energy.
+// Academy ForceGrip redirects a vehicle hit to its pilot. A rider inside
+// the hull (EF_NODRAW) is protected even when the hull is in reach.
+inline idActor *GripPilotSP( const idActor &caster, jkxMount &mount ) {
+	if ( !mount.GetNumPositions( ) ) {
+		return NULL;
+	}
+	const rvVehiclePosition *seat  = mount.GetPosition( 0 );
+	idActor					*pilot = seat->GetDriver( );
+	return GripPilotJK3( AcademyForce( caster ), pilot != NULL, seat->fl.driverVisible, pilot && pilot->IsHidden( ) )
+			   ? pilot
+			   : NULL;
+}
+
+inline bool GripActorEligibleSP( const idActor &caster, const idEntity &target ) {
+	return target.health > 0 && target.fl.takedamage && !target.IsHidden( ) && !MechanicalActorSP( target ) &&
+		   !target.spawnArgs.GetBool( "emplaced" ) && !target.spawnArgs.GetBool( "force_immune" ) &&
+		   !target.spawnArgs.GetBool( "no_force" ) && ( !AcademyForce( caster ) || CanHoldJK3( target, false ) );
+}
+
+// Only acquisition can detach an exposed pilot. A later mount must end
+// the original hold, including when restoring a saved channel.
 inline bool GripVictimSP( const idActor &caster, const idEntity &target ) {
-	return target.health > 0 && target.fl.takedamage && !target.IsHidden( ) && !target.GetBindMaster( ) &&
-		   !MechanicalActorSP( target ) && !target.spawnArgs.GetBool( "emplaced" ) &&
-		   !target.spawnArgs.GetBool( "force_immune" ) && !target.spawnArgs.GetBool( "no_force" ) &&
-		   ( !AcademyForce( caster ) || CanHoldJK3( target, false ) );
+	return !target.GetBindMaster( ) &&
+		   ( !AcademyForce( caster ) || !target.IsType( idActor::Type ) ||
+			 !static_cast<const idActor &>( target ).IsInVehicle( ) ) &&
+		   GripActorEligibleSP( caster, target );
+}
+
+inline bool CanStartGripSP( const idActor &caster, idActor &target ) {
+	if ( !AcademyForce( caster ) || !target.IsInVehicle( ) ) {
+		return GripVictimSP( caster, target );
+	}
+	rvVehicle *vehicle = target.GetVehicleController( ).GetVehicle( );
+	return vehicle && vehicle->IsType( jkxMount::Type ) &&
+		   ( !target.GetBindMaster( ) || target.GetBindMaster( ) == vehicle ) &&
+		   GripPilotSP( caster, *static_cast<jkxMount *>( vehicle ) ) == &target &&
+		   GripActorEligibleSP( caster, target );
+}
+
+inline bool EjectGripPilotSP( idActor &target ) {
+	if ( !target.IsInVehicle( ) ) {
+		return true;
+	}
+	// Eject only after resistance, Absorb and cast admission. A delayed
+	// normal exit would leave the choke anchored to the moving seat.
+	rvVehicle *vehicle = target.GetVehicleController( ).GetVehicle( );
+	target.CancelEvents( &AI_PostExitVehicle );
+	target.ProcessEvent( &AI_PostExitVehicle, true );
+	if ( target.IsInVehicle( ) || target.GetBindMaster( ) ) {
+		return false;
+	}
+	if ( vehicle->spawnArgs.GetBool( "trace_vehicle" ) ) {
+		gameLocal.Printf( "gripEject %s driver %s\n", vehicle->GetName( ), target.GetName( ) );
+	}
+	return true;
 }
 
 // Like ForceThrow, both grabs index forcePowerNeeded by attack rank.

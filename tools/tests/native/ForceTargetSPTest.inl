@@ -18,3 +18,8 @@ static_assert( !jkx::ThrowConeSP( 511, 512, 0.4f, 0.6f, false ) );
 static_assert( jkx::DodgeLightningSP( false, true, 0 ) && !jkx::DodgeLightningSP( true, true, 0 ) );
 static_assert( !jkx::DodgeLightningSP( false, false, 1 ) && jkx::DodgeLightningSP( true, false, 1 ) );
 static_assert( jkx::KeepDrainGrabJK3( 64 * 64 ) && !jkx::KeepDrainGrabJK3( 65 * 65 ) );
+static_assert( jkx::GripPilotJK3( true, true, true, false ) );
+static_assert( !jkx::GripPilotJK3( false, true, true, false ) );
+static_assert( !jkx::GripPilotJK3( true, false, true, false ) );
+static_assert( !jkx::GripPilotJK3( true, true, false, false ) );
+static_assert( !jkx::GripPilotJK3( true, true, true, true ) );
