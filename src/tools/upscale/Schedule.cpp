@@ -33,13 +33,7 @@ Uint64			lastFrame;
 Uint64			lastPermit;
 Uint64			resume;
 
-bool Fetch( bool all ) {
-	char material[ MAX_STRING_CHARS ];
-	char image[ MAX_STRING_CHARS ];
-	if ( !( all ? R_NextLoadedEnhancement : R_NextEnhancement )( material, sizeof( material ), image,
-																 sizeof( image ) ) ) {
-		return false;
-	}
+void Fetch( const char *material, const char *image ) {
 	R_SkipEnhancement( material );
 	next.material = material;
 	next.image	  = image;
@@ -52,13 +46,13 @@ bool Fetch( bool all ) {
 			if ( BeginCached( image, choice ) ) {
 				cached = true;
 				busy   = true;
-				return true;
+				return;
 			}
 		}
 	} else if ( BeginCached( image, model ) ) {
 		cached = true;
 		busy   = true;
-		return true;
+		return;
 	}
 	if ( !probed ) {
 		int workers	   = 0;
@@ -71,7 +65,6 @@ bool Fetch( bool all ) {
 	}
 	cached = false;
 	busy   = !cacheOnly && Begin( image, model );
-	return true;
 }
 
 void Pump( Uint64 now, bool allow, bool all ) {
@@ -124,23 +117,51 @@ void Pump( Uint64 now, bool allow, bool all ) {
 }
 
 void LoadAll( const char *map ) {
-	const bool progress = jkxSetup::BeginProgress( map, false );
-	while ( busy || !base.IsEmpty( ) || Fetch( true ) ) {
-		if ( progress && !jkxSetup::Progress( 0, 0 ) ) {
+	// Freeze the work list before uploads change material eligibility. Keep
+	// names only so counting the batch never loads images or probes the GPU.
+	idList<Binding> items;
+	char			material[ MAX_STRING_CHARS ];
+	char			image[ MAX_STRING_CHARS ];
+	while ( R_NextLoadedEnhancement( material, sizeof( material ), image, sizeof( image ) ) ) {
+		Binding &item = items.Alloc( );
+		item.material = material;
+		item.image	  = image;
+	}
+	const int total = items.Num( );
+	if ( !total ) {
+		common->Printf( "JKX no eligible loaded materials\n" );
+		return;
+	}
+	if ( !jkxSetup::BeginProgress( map, false, total ) ) {
+		return;
+	}
+	int completed = 0;
+	while ( completed < total ) {
+		const Binding &item = items[ completed ];
+		if ( !jkxSetup::Progress( completed, total, item.image.c_str( ) ) ) {
 			Cancel( );
 			busy = false;
 			base.Clear( );
 			break;
 		}
+		if ( !busy && base.IsEmpty( ) ) {
+			Fetch( item.material, item.image );
+		}
 		Pump( SDL_GetTicks( ), true, true );
 		if ( busy ) {
 			SDL_Delay( 1 );
+		} else {
+			++completed;
+			if ( trace.GetBool( ) ) {
+				common->Printf( "JKX materials %d/%d processed, %d applied\n", completed, total, applied.Num( ) );
+			}
 		}
 	}
-	if ( progress ) {
-		jkxSetup::EndProgress( );
+	if ( completed == total ) {
+		jkxSetup::Progress( completed, total );
 	}
-	common->Printf( "JKX enhanced %d loaded materials\n", applied.Num( ) );
+	jkxSetup::EndProgress( );
+	common->Printf( "JKX enhanced %d loaded materials (%d/%d processed)\n", applied.Num( ), completed, total );
 }
 }
 
@@ -208,7 +229,11 @@ void Frame( ) {
 	}
 	lastFrame = now;
 	if ( !busy && base.IsEmpty( ) && now >= resume ) {
-		Fetch( false );
+		char material[ MAX_STRING_CHARS ];
+		char image[ MAX_STRING_CHARS ];
+		if ( R_NextEnhancement( material, sizeof( material ), image, sizeof( image ) ) ) {
+			Fetch( material, image );
+		}
 	}
 	Pump( now, now >= resume, false );
 }
@@ -224,7 +249,7 @@ void Precompute( const idCmdArgs &args ) {
 	loaded = true;
 	model  = args.Argv( 1 );
 	model.ToLower( );
-	LoadAll( "JKX" );
+	LoadAll( cvarSystem->GetCVarString( "si_map" ) );
 }
 }
 #endif
