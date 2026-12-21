@@ -2169,9 +2169,13 @@ void rvWeapon::PresentCharge( ) {
 	const int  start = ChargeStart( );
 	idVec3	   origin;
 	idMat3	   axis;
-	const bool firstPerson = !pm_thirdPerson.GetBool( );
+	const bool observer	   = gameLocal.isMultiplayer && owner && !owner->IsLocalClient( );
+	idPlayer  *viewer	   = observer ? gameLocal.GetLocalPlayer( ) : owner;
+	const bool firstPerson = !observer && !pm_thirdPerson.GetBool( );
+	const bool hidden	   = observer ? worldModel == NULL || worldModel->IsHidden( ) : IsHidden( );
 	if ( start < 0 || owner == NULL || owner->health <= 0 || owner->spectating || gameLocal.inCinematic ||
-		 owner->GetPrivateCameraView( ) != NULL || IsHidden( ) || wsfl.lowerWeapon || wfl.hide ) {
+		 viewer == NULL || weaponDef == NULL || owner->GetPrivateCameraView( ) != NULL || hidden || wsfl.lowerWeapon ||
+		 wfl.hide ) {
 		weaponPresentation.Clear( );
 		return;
 	}
@@ -2193,9 +2197,8 @@ void rvWeapon::PresentCharge( ) {
 		const idPhysics *physics = worldModel->GetPhysics( );
 		origin					 = physics->GetOrigin( ) + tip * physics->GetAxis( );
 	}
-	weaponPresentation.PresentCharge( *owner, jkxWeaponFire::FromClass( spawnArgs.GetString( "weaponclass" ) ),
-									  spawnArgs, origin, owner->GetRenderView( ),
-									  firstPerson ? owner->entityNumber + 1 : 0, start );
+	weaponPresentation.PresentCharge( *owner, jkxWeaponFire::FromDefinition( weaponDef->GetName( ) ), spawnArgs, origin,
+									  viewer->GetRenderView( ), firstPerson ? owner->entityNumber + 1 : 0, start );
 }
 
 void rvWeapon::Think ( void ) {
@@ -4408,10 +4411,14 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 		idVec3	 dir;
 		idBounds projBounds;
 
+		float bowSpeed = 0.0f;
 		// Calculate a random launch direction based on the spread
 		const idMat3 &aim = GetAttackAimAxis( muzzleAxis );
 		if ( firedWeapon == jkx::weapon_t::WP_BOWCASTER ) {
-			dir = jkxWeaponFire::BowcasterDirection( aim, dict.GetBool( "bowcaster_alt" ), i, num_projectiles, 0.0f );
+			dir = jkxWeaponFire::BowcasterShot( *owner, aim, dict.GetBool( "bowcaster_alt" ), i, num_projectiles, 0.0f,
+												bowSpeed );
+		} else if ( jkx::BryarPistol( firedWeapon ) ) {
+			dir = aim[ 0 ];
 		} else if ( firedWeapon == jkx::weapon_t::WP_BLASTER || firedWeapon == jkx::weapon_t::WP_REPEATER ) {
 			dir = jk2::BlasterDirection( aim, spread );
 		} else {
@@ -4501,6 +4508,9 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 		}
 
 		jkxWeaponFire::PrepareProjectile( *proj, firedWeapon, impactCharge, &dict == &attackAltDict );
+		if ( bowSpeed > 0.0f ) {
+			proj->spawnArgs.SetFloat( "speed", bowSpeed );
+		}
 		// Launch the actual projectile
 		proj->Launch( muzzle_pos + startOffset, dir, pushVelocity, fuseOffset, power );
 		

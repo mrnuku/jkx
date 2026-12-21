@@ -21,4 +21,5 @@ protected:
 
 private:
 	int firingCharge = 0;
+	bool tapFire	  = false;
 };

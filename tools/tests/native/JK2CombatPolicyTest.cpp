@@ -4862,6 +4862,21 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "MissileBounceTest.inl"
 #include "LobTest.inl"
 #include "TerminalTest.inl"
+#include "BryarTest.inl"
+#include "DempTest.inl"
+#include "DisruptorTest.inl"
+#include "src/game/jkx/weapon/Bowcaster.h"
+
+static_assert( jkx::BowcasterDamageMP( 1 ) == 50 );
+static_assert( jkx::BowcasterDamageMP( 3 ) == 40 );
+static_assert( jkx::BowcasterDamageMP( 5 ) == 30 );
+static_assert( jkx::BowcasterPerfectAim( jkx::gameVariant_t::JK3SP, 2 ) );
+static_assert( !jkx::BowcasterPerfectAim( jkx::gameVariant_t::JK3SP, 1 ) );
+static_assert( !jkx::BowcasterPerfectAim( jkx::gameVariant_t::JK2SP, 3 ) );
+static_assert( !jkx::BowcasterPerfectAim( jkx::gameVariant_t::JK3MP, 3 ) );
+static_assert( !jkx::BowcasterPerfectAim( jkx::gameVariant_t::JK2MP, 3 ) );
+static_assert( jkx::BowcasterSpeed( 0.0f ) == 1300.0f );
+static_assert( jkx::BowcasterSpeed( -1.0f ) == 910.0f );
 #include "RicochetTest.inl"
 #include "MissileImpactSPTest.inl"
 #include "MissileImpactMPTest.inl"

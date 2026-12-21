@@ -829,3 +829,7 @@ Raven 85f5846 cg_ents.c:510–549 requires a dead owner for a new copy. Existing
 ### W8 Arena hilt handoff
 
 The first accepted multiplayer death now [hands off the mid-flight hilt](jkx-world-source-inventory.md#w8-discarded-arena-hilts) before clearing Force state. A subsequent death or spectator transition cannot release the same flight twice. Ordinary power cleanup on noclip remains independent. Check lethal interruption and slot reuse in W9.
+
+### A4 direct-fire integration
+
+A scoped campaign beam retains the contact joint without the location multiplier. In MP a full-charge kill enters the existing body event immediately. Ordinary postmortem hits still need the cooldown. Check one event per life and no copied corpse. See [A4 weapon evidence](jkx-weapon-source-inventory.md#a4-direct-fire-and-penetration). Live verification remains scheduled for A9.

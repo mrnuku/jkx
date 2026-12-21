@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../weapon/DeployedCharge.h"
 #include "../weapon/WeaponFire.h"
+#include "../weapon/Blaster.h"
 #include "../weapon/BoltProjectile.h"
 #include "MapShooter.h"
 #include "WeaponShooter.h"
@@ -202,6 +203,10 @@ bool jkxWeaponShooter::FireWeapon( ) {
 	// The shooter has no charge command. Raven's zero-initialized client
 	// measures held time from the beginning of the level.
 	const jkx::weaponFireProfile_t profile = jkxWeaponFire::Profile( *this, weapon, alt, gameLocal.time );
+	if ( gameLocal.isMultiplayer && alt && jkx::BryarPistol( weapon ) &&
+		 !idStr::Icmp( key, "bryar_player_projectile_alt" ) ) {
+		key = jkx::BryarProjectileMP( profile.charge );
+	}
 	if ( g_debugWeapon.GetBool( ) ) {
 		gameLocal.Printf( "WEAPON_SHOOTER time=%d source=%s weapon=%s alt=%d muzzle=%s direction=%s\n", gameLocal.time,
 						  GetName( ), spawnArgs.GetString( "weapon" ), alt, start.ToString( ), aim[ 0 ].ToString( ) );
@@ -223,9 +228,12 @@ bool jkxWeaponShooter::FireWeapon( ) {
 		args.SetFloat( "speed", spawnArgs.GetFloat( "delay" ) );
 	}
 	for ( int i = 0; i < profile.numProjectiles; ++i ) {
+		float  bowSpeed = 0.0f;
 		idVec3 dir = aim[ 0 ];
 		if ( weapon == weapon_t::WP_BOWCASTER ) {
-			dir = jkxWeaponFire::BowcasterDirection( aim, alt, i, profile.numProjectiles, 0.0f );
+			dir = jkxWeaponFire::BowcasterShot( *this, aim, alt, i, profile.numProjectiles, 0.0f, bowSpeed );
+		} else if ( weapon == weapon_t::WP_BLASTER ) {
+			dir = jk2::BlasterDirection( aim, profile.spread );
 		} else if ( weapon == weapon_t::WP_FLECHETTE ) {
 			dir = jkxWeaponFire::Direction( aim, profile.spread, true, alt, i );
 		} else if ( profile.spread ) {
@@ -246,6 +254,9 @@ bool jkxWeaponShooter::FireWeapon( ) {
 		projectile->Create( this, start, dir );
 		if ( !gameLocal.isMultiplayer ) {
 			jkxWeaponFire::PrepareProjectile( *projectile, weapon, profile.impactCharge, alt );
+		}
+		if ( bowSpeed > 0.0f ) {
+			projectile->spawnArgs.SetFloat( "speed", bowSpeed );
 		}
 		projectile->Launch( start, dir, vec3_origin, 0.0f, profile.power );
 		// OpenJK's arena shooter starts with a zeroed weaponChargeTime.

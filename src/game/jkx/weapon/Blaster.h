@@ -1,6 +1,7 @@
 #pragma once
 
 #include "BoltProjectile.h"
+#include "Bryar.h"
 #include "JK2CombatPolicy.h"
 
 // Outcast SP wp_blaster_rifle.cpp and g_combat.cpp, applied to converted E-11 bolts.
@@ -53,6 +54,10 @@ inline bool UsesBlasterImpact( const idEntity *bolt ) {
 }
 
 inline idVec3 BlasterDirection( const idMat3 &aim, float spread ) {
+	if ( spread == 0.0f ) {
+		// An accurate shot must not advance the gameplay random sequence.
+		return aim[ 0 ];
+	}
 	idAngles angles = aim[ 0 ].ToAngles( );
 	angles.pitch += gameLocal.random.CRandomFloat( ) * spread;
 	angles.yaw += gameLocal.random.CRandomFloat( ) * spread;

@@ -16681,6 +16681,14 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 		return;
 	}
 
+	// Academy G_Damage electrifies after damage redirection, even when
+	// the round, protection or friendly-fire rules reject the hit below.
+	// Both MP firing modes actually pass MOD_DEMP2.
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && IsType( jkxMultiplayerPlayer::Type ) &&
+		 !idStr::Icmp( damageDefName, "demp2_damage" ) ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->DempShockJK3MP( );
+	}
+
 	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "script_invincible" ) &&
 		 !( inflictor != NULL && inflictor->spawnArgs.GetBool( "walkway_hurt" ) &&
 			idStr::Icmp( damageDefName, "damage_walkway" ) == 0 ) ) {

@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
 #include "WeaponBryar.h"
+#include "Bryar.h"
 #include "WeaponFire.h"
 #include "../mp/Charge.h"
 #include "../sp/weapon/LastCharge.h"
@@ -22,6 +23,15 @@ void jkxWeaponBryar::Spawn( ) {
 	SetState( "Raise", 0 );
 }
 
+int jkxWeaponBryar::ChargeStart( ) const {
+	// Observers only need the charge sprite. Never seed the firing thread
+	// from a remote start time or it can release a second shot.
+	if ( gameLocal.isMultiplayer && gameLocal.isClient && owner && !owner->IsLocalClient( ) ) {
+		return remoteChargeTime;
+	}
+	return weaponChargeTime;
+}
+
 void jkxWeaponBryar::CancelCharge( ) {
 	if ( weaponChargeTime >= 0 ) {
 		StopSound( SND_CHANNEL_ITEM, false );
@@ -30,6 +40,7 @@ void jkxWeaponBryar::CancelCharge( ) {
 }
 
 void jkxWeaponBryar::CleanupWeapon( ) {
+	remoteChargeTime = -1;
 	resumeCharge = false;
 	CancelCharge( );
 }
@@ -54,10 +65,12 @@ void jkxWeaponBryar::FireBryarPistol( bool altFire, int charge, float impactChar
 	const bool mp = owner->IsType( jkxMultiplayerPlayer::Type );
 	// Raven sends the charge count in generic1 so observers see the stronger
 	// shot. Here the server selects a projectile definition carrying that count.
-	if ( mp && altFire && !gameLocal.isClient ) {
+	if ( altFire && !gameLocal.isClient ) {
 		const char *base = spawnArgs.GetString( "def_altprojectile" );
 		if ( !idStr::Icmp( base, "bryar_player_projectile_alt" ) ) {
-			attackAltDict.Set( "classname", charge > 1 ? va( "%s_%d", base, charge ) : base );
+			if ( mp ) {
+				attackAltDict.Set( "classname", jkx::BryarProjectileMP( charge ) );
+			}
 			// LaunchProjectiles spawns the prepared dictionary without merging
 			// the selected definition again. Mirror its charge on the server.
 			attackAltDict.SetInt( "bryar_charge", charge );

@@ -36,6 +36,8 @@ public:
 	static bool HoldCharge( idPlayer &player, int start );
 	static bool Charges( jkx::weapon_t weapon, bool altFire );
 	static idVec3 CalcMuzzlePointMP( jkx::weapon_t weapon, bool academy, const idVec3 &eye, const idMat3 &aim );
+	static idVec3 BowcasterShot( const idEntity &shooter, const idMat3 &aim, bool altFire, int bolt, int count,
+								 float npcSpread, float &speed );
 	static idVec3 BowcasterDirection( const idMat3 &aim, bool altFire, int bolt, int count, float npcSpread,
 									  bool predictFan = false );
 	static idVec3 Direction( const idMat3 &aim, float spread, bool flechette, bool grenade, int pellet );

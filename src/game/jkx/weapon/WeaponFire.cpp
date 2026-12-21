@@ -2,6 +2,8 @@
 #include "../../Projectile.h"
 #include "MissileBounce.h"
 #include "WeaponFire.h"
+#include "Bryar.h"
+#include "Bowcaster.h"
 #include "BoltProjectile.h"
 #include "ProjectileLaunch.h"
 #include "SaberBlade.h"
@@ -183,7 +185,10 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 	}
 	switch ( weapon ) {
 		case jkx::weapon_t::WP_BLASTER:
-			result = altFire ? weaponFireProfile_t{ 1.5f, 150, 2 } : weaponFireProfile_t{ 0.5f, 350, 1 };
+			result.spread		 = BlasterSpread( variant, altFire, wielder.IsType( rvVehicle::Type ),
+												  ActiveRank( wielder, campaignPower_t::Sight ) );
+			result.fireTime		 = altFire ? 150 : 350;
+			result.energyPerShot = altFire ? 2 : 1;
 			break;
 		case jkx::weapon_t::WP_REPEATER:
 			result = altFire ? weaponFireProfile_t{ 0.0f, 800, 8 } : weaponFireProfile_t{ 1.4f, 50, 1 };
@@ -222,6 +227,11 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 				count = Min( count, Max( 1, availableAmmo / unit ) );
 			}
 			result.numProjectiles = count - ( count + 1 ) % 2;
+			if ( gameLocal.isMultiplayer ) {
+				result.power = float( BowcasterDamageMP( result.numProjectiles ) ) / 45.0f;
+			} else if ( data && wielder.IsType( idPlayer::Type ) ) {
+				result.power = data->GetInt( altFire ? "source_altdamage" : "source_damage", "45" ) / 45.0f;
+			}
 			result.energyPerShot  = unit * count;
 			result.fireTime		  = delay >= 0 ? delay : ( altFire ? 400 : 750 );
 			if ( !altFire && count < 3 ) {
@@ -294,6 +304,8 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idEntity &wielder, jkx::w
 				result.charge = DisruptorChargeMP( held, academy && SiegeJK3MP( ) );
 			} else if ( weapon == weapon_t::WP_DEMP2 ) {
 				result.charge = DempChargeMP( held );
+				// MP traces a pulse with its own damage, not the SP projectile multiplier.
+				result.power = 1.0f;
 			}
 		}
 	}
@@ -310,6 +322,18 @@ idVec3 jkxWeaponFire::CalcMuzzlePointMP( jkx::weapon_t weapon, bool academy, con
 	point.z += offset.up;
 	point.SnapInt( );
 	return point;
+}
+
+idVec3 jkxWeaponFire::BowcasterShot( const idEntity &shooter, const idMat3 &aim, bool altFire, int bolt, int count,
+									 float npcSpread, float &speed ) {
+	// Raven varies velocity before drawing the pitch and any NPC offsets.
+	speed							 = jkx::BowcasterSpeed( altFire ? 0.0f : gameLocal.random.CRandomFloat( ) );
+	const jkx::gameVariant_t variant = jkx::GameVariant( shooter.GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( altFire || jkx::BowcasterPerfectAim( variant, jkx::ActiveRank( shooter, jkx::campaignPower_t::Sight ) ) ) {
+		// Academy Sight also suppresses the horizontal fan on charged shots.
+		return aim[ 0 ];
+	}
+	return BowcasterDirection( aim, false, bolt, count, npcSpread );
 }
 
 idVec3 jkxWeaponFire::BowcasterDirection( const idMat3 &aim, bool altFire, int bolt, int count, float npcSpread,
@@ -390,9 +414,6 @@ void jkxWeaponFire::PrepareProjectile( idProjectile &projectile, jkx::weapon_t w
 			projectile.spawnArgs.Set(
 				"def_damage", va( "%s_npc_%s", base, skills[ idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) ] ) );
 		}
-	}
-	if ( weapon == jkx::weapon_t::WP_BOWCASTER && !projectile.spawnArgs.GetBool( "bowcaster_alt" ) ) {
-		projectile.spawnArgs.SetFloat( "speed", 1300.0f * ( 1.0f + 0.3f * gameLocal.random.CRandomFloat( ) ) );
 	}
 	if ( flechette && projectile.spawnArgs.GetBool( "flechette_grenade" ) ) {
 		projectile.spawnArgs.SetFloat( "speed", ( gameLocal.isMultiplayer ? 700.0f : 950.0f ) +
@@ -550,6 +571,9 @@ void jkxWeaponFire::PrepareHitscan( idDict &attack, jkx::weapon_t weapon, bool a
 	attack.SetBool( "penetrate_damageable", traces > 1 );
 	attack.SetInt( "penetrate_max_hits", traces );
 	attack.SetBool( "hide_killed", full );
+	if ( gameLocal.isMultiplayer ) {
+		attack.SetInt( "disruptor_charge", charge );
+	}
 }
 
 void jkxWeaponFire::ConcussionImpactJK3MP( idEntity &owner, idEntity &victim, const idVec3 &direction ) {

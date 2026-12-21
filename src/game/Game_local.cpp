@@ -64,6 +64,7 @@ idCVar gamename( "gamename", game_name.string, CVAR_GAME | CVAR_SERVERINFO | CVA
 #include "../game/LightGridBakeFilter.h"
 #include "ai/AI.h"
 #include "jkx/ai/Jedi.h"
+#include "jkx/weapon/Disruptor.inl"
 #include "ai/AI_Manager.h"
 #include "ai/AAS_tactical.h"
 #include "Game_Log.h"
@@ -13100,6 +13101,42 @@ bool idGameLocal::ConsumePredictedHitscan( int hitscanDefIndex ) {
 }
 // openQ4 END
 
+static void HitScanImpact( idEntity &ent, idEntity *owner, const idDict &hitscanDict, const trace_t &tr,
+						   const idVec3 &dir, const idVec3 &collisionPoint, const idVec4 &hitscanTint,
+						   bool drawActorImpacts, bool drawShotEffects ) {
+	idMat3 axis;
+
+	// Effect axis when hitting actors is along the direction of impact because actor models are
+	// very detailed.
+	if ( ent.IsType( idActor::GetClassType( ) ) ) {
+		axis = ( ( -dir + tr.c.normal ) * 0.5f ).ToMat3( );
+	} else {
+		axis = tr.c.normal.ToMat3( );
+	}
+
+	// openQ4: an impact on an actor is the server's verdict, so a predicted shot leaves
+	// it to the server's copy, which in turn leaves the world impact to the prediction.
+	const bool actorImpact = ent.IsType( idActor::GetClassType( ) ) ||
+							 ( ent.GetTeamMaster( ) && ent.GetTeamMaster( )->IsType( idActor::GetClassType( ) ) );
+	if ( ( actorImpact ? drawActorImpacts : drawShotEffects ) && !g_perfTest_weaponNoFX.GetBool( ) ) {
+		if ( ent.CanPlayImpactEffect( owner, &ent ) ) {
+			float			particleAttenuation;
+			const idDecl   *impact = gameLocal.WeaponImpactEffect( hitscanDict, tr, particleAttenuation );
+			rvClientEffect *effect;
+			if ( ent.IsType( idMover::GetClassType( ) ) ) {
+				effect = ent.PlayEffect( impact, collisionPoint, axis, false, vec3_origin, false, false, EC_IMPACT,
+										 hitscanTint );
+			} else {
+				effect = gameLocal.PlayEffect( impact, collisionPoint, axis, false, vec3_origin, false, false,
+											   EC_IMPACT, hitscanTint );
+			}
+			if ( effect != NULL && particleAttenuation != 1.0f ) {
+				effect->Attenuate( particleAttenuation );
+			}
+		}
+	}
+}
+
 /*
 ================
 idGameLocal::HitScan
@@ -13151,9 +13188,25 @@ idEntity* idGameLocal::HitScan(
 	const int  maximumHits		   = idMath::ClampInt( 0, 64, hitscanDict.GetInt( "penetrate_max_hits" ) );
 	const bool penetrateDamageable = hitscanDict.GetBool( "penetrate_damageable" );
 	const char *shotDamage			= hitscanDict.GetString( "def_damage" );
-	const bool	disruptor			= !isMultiplayer && ( !idStr::Cmp( shotDamage, "disruptor_damage" ) ||
-														  !idStr::Cmp( shotDamage, "disruptor_alt_damage" ) );
-	int			dodgedShots			= 0;
+	const bool				 scoped				 = !idStr::Icmp( shotDamage, "disruptor_alt_damage" );
+	const jkx::gameVariant_t variant =
+		scoped || !idStr::Icmp( shotDamage, "disruptor_damage" )
+			? ( owner ? jkx::GameVariant( owner->GetGameTitle( ), isMultiplayer ) : GameVariant( ) )
+			: jkx::gameVariant_t::NONE;
+	const bool disruptor  = variant != jkx::gameVariant_t::NONE;
+	const int  traceLimit = scoped ? idMath::ClampInt( 1, 3, maximumHits ) : 10;
+	int		   traces	  = 0;
+	if ( disruptor && isMultiplayer && !isClient ) {
+		// Prediction and observers need only the trace tier. The server still
+		// has the exact charge, which determines damage within each tier.
+		const bool	  siege		 = variant == jkx::gameVariant_t::JK3MP && jkx::SiegeJK3MP( );
+		const int	  charge	 = hitscanDict.GetInt( "disruptor_charge", "1" );
+		const idDict *definition = FindEntityDefDict( shotDamage, false );
+		const int	  base		 = definition ? definition->GetInt( "damage" ) : 0;
+		if ( base > 0 ) {
+			damageScale *= float( jkx::DisruptorDamageMP( scoped, charge, siege ) ) / base;
+		}
+	}
 	const bool hideKilled		   = hitscanDict.GetBool( "hide_killed" );
 	int		   damagedEntities	   = 0;
 
@@ -13203,7 +13256,8 @@ idEntity* idGameLocal::HitScan(
 		bool		crossedLiquid;
 		const int	maxPenetrations = 16;
 		int			penetrations = 0;
-		
+		bool		skipImpact		= false;
+
 		// Calculate the end point of the trace
 		start    = origin;
 		if ( g_perfTest_hitscanShort.GetBool() ) {
@@ -13217,6 +13271,7 @@ idEntity* idGameLocal::HitScan(
 			contents = MASK_SHOT_RENDERMODEL|MASK_WATER|CONTENTS_PROJECTILE;
 		}
 
+		const idVec3 traceRange = end - start;
 		trailLiquidContents = LiquidContentsAtPoint( start, owner );
 		trailLiquidStart = start;
 		crossedLiquid = ( trailLiquidContents != 0 );
@@ -13307,12 +13362,27 @@ if ( !liquidTracer && !line ) {
 				goto hitScanDone;
 			}
 
-			if ( disruptor && !isClient && owner && dodgedShots < 10 ) {
+			if ( disruptor && !isMultiplayer && owner ) {
 				idEntity *target = GetTraceEntity( tr );
-				if ( target && target->IsType( jkxJedi::Type ) &&
-					 static_cast<jkxJedi *>( target )->DodgeEvasion( *owner, start, end ) ) {
-					++dodgedShots;
-					start			 = tr.endpos;
+				const bool self	  = scoped && target == owner;
+				if ( self || ( target && target->IsType( jkxJedi::Type ) &&
+							   static_cast<jkxJedi *>( target )->DodgeEvasion( *owner, start, end ) ) ) {
+					// Primary retries against the original endpoint. Each sniper
+					// trace, including a dodge, spends one charge-budget slot.
+					if ( scoped && !self && drawShotEffects &&
+						 ( jkx::DisruptorSegmented( variant ) || traces + 1 == traceLimit ) ) {
+						jkx::DisruptorLine( hitscanDict, fxOrigin, tr.endpos );
+					}
+					if ( ++traces >= traceLimit ) {
+						goto hitScanDone;
+					}
+					start = tr.endpos;
+					if ( scoped ) {
+						end = start + traceRange;
+						if ( jkx::DisruptorSegmented( variant ) ) {
+							fxOrigin = start;
+						}
+					}
 					additionalIgnore = target;
 					continue;
 				}
@@ -13326,6 +13396,7 @@ if ( !liquidTracer && !line ) {
 			// Penetration continues along the historical ray. Moving the impact for
 			// damage/effects must not bend a rail shot toward the target's current pose.
 			const idVec3 traceCollisionPoint = collisionPoint;
+			const idVec3 traceEnd			 = tr.endpos;
 
 			// The trace resolved against the rewound world; everything below acts in the
 			// present.  Put this target back before any of it runs, and carry the hit point
@@ -13385,7 +13456,8 @@ if ( !liquidTracer && !line ) {
 
 				continue;
 			// Reflect off a bounce target?
-			} else if ( tr.c.material != NULL && ( tr.c.material->GetSurfaceFlags ( ) & SURF_BOUNCE ) && !hitscanDict.GetBool ( "noBounce" ) ) {
+			} else if ( !disruptor && tr.c.material != NULL && ( tr.c.material->GetSurfaceFlags( ) & SURF_BOUNCE ) &&
+						!hitscanDict.GetBool( "noBounce" ) ) {
 				if ( totalBounces < maxBounces ) {
 					reflect++;
 					totalBounces++;
@@ -13398,6 +13470,27 @@ if ( !liquidTracer && !line ) {
 				ent = ent->GetTeamMaster( );
 			}
 
+			// Classify before Damage can break a brush or clear takedamage.
+			// The SDK liquid boundary above is not a Raven shot contact.
+			const jkx::disruptorTarget_t target =
+				disruptor ? jkx::DisruptorTarget( *ent ) : jkx::disruptorTarget_t::SOLID;
+			if ( disruptor && isMultiplayer ) {
+				// Academy's maglock has FL_SHIELDED. Primary stops before
+				// the beam event. The alternate non-client branch still runs.
+				if ( !scoped && variant == jkx::gameVariant_t::JK3MP && ent->IsType( jkxMaglock::Type ) ) {
+					goto hitScanDone;
+				}
+				if ( ent->IsType( jkxMultiplayerPlayer::Type ) &&
+					 static_cast<jkxMultiplayerPlayer *>( ent )->BlockDisruptor( tr.endpos ) ) {
+					if ( drawShotEffects ) {
+						jkx::DisruptorLine( hitscanDict, fxOrigin, collisionPoint );
+					}
+					goto hitScanDone;
+				}
+				skipImpact = scoped && target == jkx::disruptorTarget_t::MOVER && !ent->fl.takedamage;
+			}
+			const bool through = disruptor && scoped && ++traces < traceLimit &&
+								 jkx::DisruptorThrough( variant, target, ent->fl.takedamage );
 			if ( !gameLocal.isClient ) {
 
 				// Apply force to the entity that was hit
@@ -13453,9 +13546,12 @@ if ( !liquidTracer && !line ) {
 							disruptor && ent->IsType( idActor::Type ) ? static_cast<idActor *>( ent ) : NULL;
 						const bool priorSniper = victim && victim->sniperDamage;
 						if ( victim ) {
-							victim->sniperDamage = hideKilled;
+							victim->sniperDamage = hideKilled && ( !isMultiplayer || victim->health > 0 );
 						}
-						jkx::DamageAtContactMP( *ent, owner, owner, dir, damage, damageScale, hitJoint, tr.endpos );
+						const float scale = target == jkx::disruptorTarget_t::GALAK_MECH && !isMultiplayer
+												? ( scoped ? 10.0f / 12.0f : 3.0f / 14.0f )
+												: damageScale;
+						jkx::DamageAtContactMP( *ent, owner, owner, dir, damage, scale, hitJoint, tr.endpos );
 						if ( owner && GameVariant( ) == jkx::gameVariant_t::JK3MP &&
 							 !idStr::Icmp( damage, "concussion_arena_alt_damage" ) ) {
 							jkxWeaponFire::ConcussionImpactJK3MP( *owner, *ent, dir );
@@ -13465,7 +13561,7 @@ if ( !liquidTracer && !line ) {
 						}
 						inflictedDamage = true;
 						++damagedEntities;
-						if ( hideKilled && ent->health <= 0 ) {
+						if ( hideKilled && ent->health <= 0 && ( !disruptor || ( victim && !isMultiplayer ) ) ) {
 							ent->spawnArgs.SetBool( "disintegrated", true );
 							ent->Hide( );
 						}
@@ -13501,20 +13597,35 @@ if ( !liquidTracer && !line ) {
 			}
 
 
-			// Pass through actors
-			if ( ( ent->IsType( idActor::GetClassType( ) ) || ( penetrateDamageable && inflictedDamage ) ) &&
-				 penetrate > 0.0f && ( maximumHits == 0 || damagedEntities < maximumHits ) &&
-				 ( !isMultiplayer || penetrations < maxPenetrations ) ) {
-				penetrations++;
-				start = isMultiplayer ? traceCollisionPoint + dir * 0.5f
-									  : ( penetrateDamageable ? collisionPoint + dir * 4.0f : collisionPoint );
+			// Keep the SDK rail policy separate from the Raven actor and mover rules.
+			const bool rail = !disruptor &&
+							  ( ent->IsType( idActor::Type ) || ( penetrateDamageable && inflictedDamage ) ) &&
+							  penetrate > 0.0f && ( maximumHits == 0 || damagedEntities < maximumHits ) &&
+							  ( !isMultiplayer || penetrations < maxPenetrations );
+			if ( through || rail ) {
+				if ( through ) {
+					if ( drawShotEffects && jkx::DisruptorSegmented( variant ) &&
+						 jkx::DisruptorLine( hitscanDict, fxOrigin, collisionPoint ) ) {
+						fxOrigin = collisionPoint;
+					}
+					HitScanImpact( *ent, owner, hitscanDict, tr, dir, collisionPoint, hitscanTint, drawActorImpacts,
+								   drawShotEffects );
+					// Ignore just the previous contact. No clearance nudge: it
+					// would skip a thin surface directly behind the actor.
+					start = traceEnd;
+					end	  = start + traceRange;
+				} else {
+					penetrations++;
+					start = isMultiplayer ? traceCollisionPoint + dir * 0.5f
+										  : ( penetrateDamageable ? collisionPoint + dir * 4.0f : collisionPoint );
+					damageScale *= penetrate;
+				}
 				// An attachment's combat model is owned by its body, so ignoring the body skips
 				// both and the actor takes one hit, as in the SDK. Any other part bound to the
 				// actor is ignored itself, so the next trace cannot stop on it again.
 				const bool actorOwnsPart = actualHitEnt != NULL && actualHitEnt->IsType( idAFAttachment::GetClassType() ) &&
 					static_cast<idAFAttachment *>( actualHitEnt )->GetBody() == ent;
 				additionalIgnore = ( actualHitEnt && !actorOwnsPart ) ? actualHitEnt : ent;
-				damageScale *= penetrate;
 				continue;
 			}
 			break;
@@ -13549,38 +13660,10 @@ if ( !liquidTracer && !line ) {
 
 		// Play a different effect when reflecting
 		if ( !reflect || ent->fl.takedamage ) {
-			idMat3 axis;
-			
-			// Effect axis when hitting actors is along the direction of impact because actor models are 
-			// very detailed.
-			if ( ent->IsType ( idActor::GetClassType() ) ) {
-				axis = ((-dir + tr.c.normal) * 0.5f).ToMat3();
-			} else {
-				axis = tr.c.normal.ToMat3();
+			if ( !skipImpact ) {
+				HitScanImpact( *ent, owner, hitscanDict, tr, dir, collisionPoint, hitscanTint, drawActorImpacts,
+							   drawShotEffects );
 			}
-			
-			// openQ4: an impact on an actor is the server's verdict, so a predicted shot leaves
-			// it to the server's copy, which in turn leaves the world impact to the prediction.
-			const bool actorImpact = ent->IsType( idActor::GetClassType() ) ||
-				( ent->GetTeamMaster() && ent->GetTeamMaster()->IsType( idActor::GetClassType() ) );
-			if ( ( actorImpact ? drawActorImpacts : drawShotEffects ) && !g_perfTest_weaponNoFX.GetBool() ) {
-				if ( ent->CanPlayImpactEffect( owner, ent ) ) {
-					float			particleAttenuation;
-					const idDecl   *impact = WeaponImpactEffect( hitscanDict, tr, particleAttenuation );
-					rvClientEffect *effect;
-					if ( ent->IsType( idMover::GetClassType( ) ) ) {
-						effect = ent->PlayEffect( impact, collisionPoint, axis, false, vec3_origin, false, false,
-												  EC_IMPACT, hitscanTint );
-					} else {
-						effect = gameLocal.PlayEffect( impact, collisionPoint, axis, false, vec3_origin, false, false,
-													   EC_IMPACT, hitscanTint );
-					}
-					if ( effect != NULL && particleAttenuation != 1.0f ) {
-						effect->Attenuate( particleAttenuation );
-					}
-				}
-			}
-			
 			// End of reflection
 			hitResult = ent;
 			goto hitScanDone;
