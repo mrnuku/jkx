@@ -5704,3 +5704,11 @@ Raven and OpenJK MP request sound/boba/jeton.wav, sound/boba/jethover.wav and so
 ### N16 traversal extraction
 
 The original Jedi pursuit code (41352d5982dd) chose from 300, 200, 400, 500, 600, 700 and 800 units per second using 500 ms chords. [PreferredChaseArc](../../src/game/jkx/ai/NPC.cpp "jkxNPC::PreferredChaseArc") keeps that order and the final candidate on failure. [ClearPathToSpot](../../src/game/jkx/ai/ClearPath.h) keeps the 18-unit step, stride sampling and destination exception. Q4 owns hull traces. The Jedi caller still validates the chosen trajectory independently. No change to Outcast launch eligibility or MP player prediction.
+
+### N16 campaign flight and combat
+
+Raven d71d53e and OpenJK call Boba_Pain after generic pain. A saber hit ends the tactical wait. During a flame burst the separate flame deadline survives the misspelled falmeTime lookup. [BobaTacticsSelect](../../src/game/jkx/jk3sp/ai/BobaFett.inl "jkxStormtrooper::BobaTacticsSelect") temporarily selects WP_NONE below 128 units. The attack traces every 100 ms during its three seconds. The generic trooper shot lottery no longer gates Fett. Losing the opponent or scripted control clears the active flame. Rocket selection at 400 and release strictly beyond 400 are separate decisions.
+
+[CheckJetJump](../../src/game/jkx/jk3sp/ai/RocketTrooper.inl "jkxStormtrooper::CheckJetJump") passes the blocked steering endpoint to the waypoint jump solver after one second fleeing or three seconds sniping. A successful jump requests flight. Jet recharge can still reject it. The finite Boba timer does not force a landing in the combat branch of AI_Seeker. The native hull checks floor contact while flying because fly physics has no ground flag. Officers receive another impulse where ordinary troopers land.
+
+Release compilation passed with N16BobaTest and N16JetTest. At N19 use the Academy infantry bounty, counter, pursuit and restore scenarios to check held weapon visibility, interrupted rolls, officer landing, blocked refuge selection and re-entry. Native steering and reservation endpoints and the actual resist pose remain partial. Campaign retreat dust and footsteps still need presentation coverage. Neither JK2 title registers the Academy bounty hunter.

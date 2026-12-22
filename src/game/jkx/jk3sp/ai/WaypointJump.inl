@@ -40,6 +40,13 @@ bool jkxNPC::UpdateJumpEdgeJK3( ) {
 		ClearJumpEdgeJK3( );
 		return false;
 	}
+	if ( !backup && spawnArgs.GetInt( "jetPackTime" ) &&
+		 animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) <= gameLocal.time ) {
+		// Once the launch pose ends, hovering owns motion. Fly physics
+		// cannot report a grounded landing to release the held pose.
+		ClearJumpEdgeJK3( );
+		return false;
+	}
 	if ( backup && gameLocal.time >= backup ) {
 		// NPC_JumpBackingUp retries the pending destination without another
 		// random cooldown or a second choice of an outgoing edge.
@@ -218,7 +225,11 @@ bool jkxNPC::TryJumpEdgeJK3( const idVec3 &destinationFeet, idEntity *target, bo
 			} else {
 				JumpClip( pose, true );
 				if ( jet ) {
-					StartSound( "snd_takeoff", SND_CHANNEL_ITEM, 0, false, NULL );
+					// NPC_JumpSound actually requests flight. A recharging
+					// jet does not prevent the ballistic jump itself.
+					if ( IsType( jkxStormtrooper::Type ) ) {
+						static_cast<jkxStormtrooper *>( this )->FlyStartJK3( 0 );
+					}
 				} else {
 					jkx::PlayForceCue( *this, "snd_jump" );
 				}
@@ -234,6 +245,10 @@ bool jkxNPC::TryJumpEdgeJK3( const idVec3 &destinationFeet, idEntity *target, bo
 			spawnArgs.SetInt( "duck", 0 );
 			physicsObj.SetLinearVelocity( velocity );
 			if ( DebugActions( ) ) {
+				if ( jet ) {
+					gameLocal.Printf( "JK3_JUMP actor=%s t=%d goal=%s speed=%.1f\n", GetName( ), now, goal.ToString( ),
+									  velocity.Length( ) );
+				}
 				gameLocal.Printf( "JK3_WAYPOINT_JUMP actor=%s goal=(%s) velocity=(%s) pose=%s\n", GetName( ),
 								  goal.ToString( ), velocity.ToString( ), pose );
 			}
