@@ -132,8 +132,6 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(encoded.count('"descriptor": {"file":"a.cpp"'), 2)
 
 
-@unittest.skipUnless((store.ROOT / "index.json").is_file(),
-                     "Live review tests require git submodule update --init --recursive -- tools/jkx/sourcemap")
 class SummaryTests(unittest.TestCase):
     def test_dependency_paths_stay_local(self):
         root = dict(variant="jk3sp", id="npc.attack", axes=["behavior"], chain=["attack"])
@@ -146,9 +144,20 @@ class SummaryTests(unittest.TestCase):
         self.assertNotIn("npc.follow", "\n".join(lines))
 
 
+@unittest.skipUnless((store.ROOT / "index.json").is_file(),
+                     "Live review tests require git submodule update --init --recursive -- tools/jkx/sourcemap")
 class ReviewTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.register = store.load()
+
     def setUp(self):
-        self.data = store.load()
+        # The dependency tests need the complete live graph. Isolate the
+        # records mutated by these tests without duplicating unrelated history.
+        edited = {"mission.signal", "force.speed", "saber.bounce"}
+        self.data = dict(self.register, responsibilities=[
+            deepcopy(row) if row["id"] in edited else row for row in self.register["responsibilities"]
+        ])
         self.links = {l["id"]: l for _, l in blocks.mappings(self.data)}
         self.rows = {r["id"]: r for r in self.data["responsibilities"]}
         self.results = {k: [dict(status="unchanged") for t in l["jkx"]] for k, l in self.links.items()}
@@ -158,6 +167,12 @@ class ReviewTests(unittest.TestCase):
         self.results[key] = [dict(status="modified", changed=changes, current=dict(old, fingerprint="updated")),
                              *self.results[key][1:]]
         return dict(results=self.results, affected=blocks.impacts(self.data, self.results))
+
+    def effective(self, report):
+        # Determine impacts on the full graph first. Only the affected records
+        # need a second, editable copy to check the resulting review state.
+        ids = {impact["id"] for impact in report["affected"]}
+        return blocks.effective(dict(responsibilities=[self.rows[key] for key in sorted(ids)]), report)
 
     def test_migration(self):
         old = {"schema": 2, "responsibilities": [{"id": "force.speed", "area": "force", "functionMap": [
@@ -197,7 +212,7 @@ class ReviewTests(unittest.TestCase):
         target["sharing"] = review
         blocks.validate_names(self.data)
         report = self.change(key, "fingerprint")
-        current = blocks.effective(self.data, report)
+        current = self.effective(report)
         links = {link["id"]: link for _, link in blocks.mappings(current)}
         self.assertEqual(links[key]["jkx"][0]["sharing"], "pending")
         self.assertEqual(target["sharing"], review)
@@ -206,14 +221,19 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(self.links[key]["history"][-1]["previousSharing"][0]["review"], review)
 
     def test_schema_three_preserves_all_evidence(self):
-        legacy = deepcopy(self.data)
-        legacy["schema"] = 3
-        for parent, link in blocks.mappings(legacy):
-            self.assertEqual(link.pop("subsystem"), parent["area"])
-            self.assertEqual(link.pop("responsibility"), parent["id"].split(".", 1)[1])
-        text = blocks.migrate(json.dumps(legacy))
-        self.assertEqual(json.loads(text), self.data)
-        self.assertEqual(blocks.migrate(text), text)
+        # Schema 3 migration is local to each responsibility. Exercise
+        # every record including its history without holding several complete
+        # serialized and deserialized copies at once.
+        for row in self.data["responsibilities"]:
+            original = {"schema": 5, "responsibilities": [row]}
+            legacy = deepcopy(original)
+            legacy["schema"] = 3
+            for parent, link in blocks.mappings(legacy):
+                self.assertEqual(link.pop("subsystem"), parent["area"])
+                self.assertEqual(link.pop("responsibility"), parent["id"].split(".", 1)[1])
+            text = blocks.migrate(json.dumps(legacy))
+            self.assertEqual(json.loads(text), original)
+            self.assertEqual(blocks.migrate(text), text)
 
     def test_reject_stale_names_even_during_migration(self):
         for field in ("subsystem", "responsibility"):
@@ -221,7 +241,7 @@ class ReviewTests(unittest.TestCase):
             original = link[field]
             link[field] = "incorrect"
             with self.assertRaisesRegex(ValueError, "mission.signal.sp.2"):
-                blocks.migrate(json.dumps(self.data))
+                blocks.migrate(json.dumps(dict(schema=5, responsibilities=[self.rows["mission.signal"]])))
             del link[field]
             with self.assertRaises(ValueError):
                 blocks.validate_names(self.data)
@@ -315,7 +335,7 @@ class ReviewTests(unittest.TestCase):
                 with patch.object(self, "results", self.results.copy()):
                     report = self.change(key, "dependencies")
                 self.assertEqual({entry["variant"] for entry in report["affected"]}, {variant})
-                current = blocks.effective(self.data, report)
+                current = self.effective(report)
                 item = next(entry for entry in report["affected"] if entry["chain"] == [key])
                 row = next(p for p in current["responsibilities"] if p["id"] == item["id"])
                 review = row["variants"][variant]["reconciliation"]
@@ -364,7 +384,7 @@ class ReviewTests(unittest.TestCase):
         for item in report["affected"]:
             self.assertEqual(item["chain"], ["mission.signal.sp.2"])
             self.assertEqual(item["axes"], ["behavior"])
-        current = blocks.effective(self.data, report)
+        current = self.effective(report)
         record = next(p for p in current["responsibilities"] if p["id"] == "mission.signal")
         self.assertEqual(record["variants"]["jk2sp"]["reconciliation"]["behavior"], "pending")
         self.assertEqual(row["behavior"]["evidence"], "kept")
@@ -375,7 +395,12 @@ class ReviewTests(unittest.TestCase):
             target = self.links[x]["jkx"][0]["descriptor"]
             target["dependencies"].append({"usr": self.links[y]["jkx"][0]["descriptor"]["usr"]})
         report = self.change(a, "dependencies")
-        self.assertEqual([x["chain"] for x in report["affected"]], [[a], [a, b]])
+        # Live callers may extend beyond the injected cycle. Each reachable
+        # block must be visited once and the direct edge must win.
+        chains = [item["chain"] for item in report["affected"]]
+        self.assertEqual([chain for chain in chains if chain[-1] in (a, b)], [[a], [a, b]])
+        self.assertEqual(len({chain[-1] for chain in chains}), len(chains))
+        self.assertTrue(all(chain[0] == a and len(set(chain)) == len(chain) for chain in chains))
         self.assertTrue(all(x["variant"] == "jk3sp" for x in report["affected"]))
 
     def test_reject_shifted_descriptor_before_review(self):
