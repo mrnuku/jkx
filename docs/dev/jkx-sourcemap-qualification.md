@@ -68,3 +68,7 @@ Run a deferred check early only for a suspected crash, serialization
 incompatibility, fundamental architectural uncertainty, blocking dependency
 or explicit user request. Run the smallest check that resolves the question
 and retain the affected case for integrated qualification.
+
+## N1 fingerprint review
+
+The full scan overlapped N0 and N1. A second pass on the N1 tree resolved all 279 invalid line anchors and rechecked the 55 modified targets against the updated inventory. The N1 NPC decisions were already rebound. Session changes in 335025a95 and 21fd5add5 gate map preparation and start or end enhancement work around a successful handoff. A failed preparation stops before the next map. These hooks do not serialize campaign state into arena snapshots. The graphics budget in 10fcffe02 is independent of weapon auto-switch. Other unchanged bodies bind the current defaulted saber, Force, knockdown and radius damage helpers, plus constructor and template dependencies. Prior reviews remain in block history. This targeted repair adds no gameplay credit. Full validation remains a campaign gate.
