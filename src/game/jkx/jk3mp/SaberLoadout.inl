@@ -1,5 +1,6 @@
 #include "../mp/SaberLoadout.h"
 #include "SaberStyle.h"
+#include "SaberHilts.h"
 
 // Hilt admission belongs to the server. Both arena titles use color1.
 static idCVar saber1JK3( "saber1", "Kyle", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO, "Academy right hilt" );
@@ -10,12 +11,6 @@ static idCVar color2JK3( "color2", "4", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO
 						 "Academy left blade color", 0, 5 );
 
 namespace jkx {
-// Stable snapshot identities for the 15 player hilts. Never send local declaration indices.
-static const char *const hiltNames[] = { "",		 "kyle",	 "single_1", "single_2", "single_3", "single_4",
-										 "single_5", "single_6", "single_7", "single_8", "single_9", "dual_1",
-										 "dual_2",	 "dual_3",	 "dual_4",	 "dual_5" };
-static_assert( sizeof( hiltNames ) / sizeof( hiltNames[ 0 ] ) == 16 );
-
 static int PlayerHilt( const char *name, bool offhand ) {
 	if ( offhand && ( !*name || !idStr::Icmp( name, "none" ) || !idStr::Icmp( name, "remove" ) ) ) {
 		return 0;

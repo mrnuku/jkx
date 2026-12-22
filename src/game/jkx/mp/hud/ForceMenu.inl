@@ -37,7 +37,12 @@ static void DrawForceStarsMP( const jkx::forceMenu_t &menu, int power, float x, 
 	renderSystem->SetColor( colorWhite );
 }
 
+#include "../../jk3mp/SaberMenuHud.inl"
+
 bool jkxClassicMatchHud::DrawForceMenu( ) {
+	if ( DrawSaberMenuMP( ) ) {
+		return true;
+	}
 	const jkx::forceMenu_t *menu = jkx::CurrentForceMenuMP( );
 	if ( !menu || !gameLocal.isMultiplayer ||
 		 gameLocal.GameVariant( ) != ( menu->academy ? jkx::gameVariant_t::JK3MP : jkx::gameVariant_t::JK2MP ) ) {

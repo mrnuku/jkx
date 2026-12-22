@@ -26,7 +26,7 @@ idStr		   clip;
 int			   started;
 float		   cameraHeight;
 bool			   testing;
-bool			   drewMoves;
+bool			   drewMenu;
 int				   previewCategory = -1;
 jkx::movePreview_t demonstration;
 
@@ -47,6 +47,19 @@ const char *MenuHilt( const char *name, bool mp, int category ) {
 		return mp ? "kyle" : "single_1";
 	}
 	return name;
+}
+
+void SetupScene( ) {
+	scene = renderSystem->AllocRenderWorld( );
+	scene->InitFromMap( NULL );
+	idDict args;
+	args.Set( "classname", "light" );
+	args.Set( "origin", "-80 50 90" );
+	args.Set( "light_radius", "260 260 260" );
+	args.Set( "_color", "0.85 0.85 0.85" );
+	renderLight_t light = { };
+	gameEdit->ParseSpawnArgsToRenderLight( &args, &light );
+	scene->AddLightDef( &light );
 }
 
 bool SetupModel( previewSlot_t &slot, const char *name, const char *model ) {
@@ -82,45 +95,33 @@ void Submit( previewSlot_t &slot, const idVec3 &position, const idMat3 &basis, i
 	}
 }
 
-bool DrawHilt( const renderView_t &view, idPlayer &player, int hand, const idMat3 &orientation, int &count ) {
-	previewSlot_t &slot	   = hilts[ hand ];
-	const idDict  *profile = jkx::SaberDefinition( slot.name );
-	idVec3		   position;
-	idMat3		   basis;
-	if ( !profile || !jkx::SaberPreviewHandPose( *actor.pose, view.time, hand, position, basis ) ) {
-		return false;
-	}
-	position *= orientation;
-	basis *= orientation;
+bool DrawHiltPose( const renderView_t &view, previewSlot_t &slot, const idDict &profile, const idVec3 &position,
+				   const idMat3 &basis, const idVec3 &tint, int &count ) {
 	Submit( slot, position, basis, view.time, NULL );
-	const int blades = profile->GetInt( "numBlades", "1" );
+	const int blades = profile.GetInt( "numBlades", "1" );
 	if ( blades < 1 || blades > 8 ) {
 		return false;
 	}
-	// UI_SaberDrawBlade selects one color per hilt, including both staff ends.
-	const char	*color = player.spawnArgs.GetString( va( "sab_color%d_1", hand + 1 ), "default" );
-	const idVec3 tint  = jkx::SaberNameTint(
-		!idStr::Icmp( color, "default" ) ? player.spawnArgs.GetString( "saber_color", "blue" ) : color );
 	for ( int i = 0; i < blades; ++i ) {
 		const idStr key = va( "menuBlade%d_", i + 1 );
-		if ( !profile->FindKey( key + "visible" ) ) {
+		if ( !profile.FindKey( key + "visible" ) ) {
 			return false;
 		}
-		const float length = profile->GetFloat( key + "length" );
-		const float radius = profile->GetFloat( key + "radius" );
-		if ( !profile->GetBool( key + "visible" ) || length < 0.5f || radius <= 0 ) {
+		const float length = profile.GetFloat( key + "length" );
+		const float radius = profile.GetFloat( key + "radius" );
+		if ( !profile.GetBool( key + "visible" ) || length < 0.5f || radius <= 0 ) {
 			continue;
 		}
 		idVec3 offset;
 		idMat3 socket;
-		if ( !jkx::SaberPoseSocket( *slot.pose, *profile, offset, socket, i + 1 ) ) {
+		if ( !jkx::SaberPoseSocket( *slot.pose, profile, offset, socket, i + 1 ) ) {
 			return false;
 		}
 		idVec3 origin = position + offset * basis;
 		socket *= basis;
 		idVec3 direction;
-		if ( !jkx::SaberMenuBlade( profile->GetString( "saberType" ), i,
-								   i == 0 && profile->GetBool( "blade1_legacyFlash" ), gameLocal.isMultiplayer,
+		if ( !jkx::SaberMenuBlade( profile.GetString( "saberType" ), i,
+								   i == 0 && profile.GetBool( "blade1_legacyFlash" ), gameLocal.isMultiplayer,
 								   socket[ 0 ], socket[ 1 ], socket[ 2 ], origin, direction,
 								   renderSystem->GetScreenWidth( ) / 640.0f ) ) {
 			continue;
@@ -132,6 +133,23 @@ bool DrawHilt( const renderView_t &view, idPlayer &player, int hand, const idMat
 		++count;
 	}
 	return true;
+}
+
+bool DrawHilt( const renderView_t &view, idPlayer &player, int hand, const idMat3 &orientation, int &count ) {
+	previewSlot_t &slot	   = hilts[ hand ];
+	const idDict  *profile = jkx::SaberDefinition( slot.name );
+	idVec3		   position;
+	idMat3		   basis;
+	if ( !profile || !jkx::SaberPreviewHandPose( *actor.pose, view.time, hand, position, basis ) ) {
+		return false;
+	}
+	position *= orientation;
+	basis *= orientation;
+	// UI_SaberDrawBlade selects one color per hilt, including both staff ends.
+	const char	*color = player.spawnArgs.GetString( va( "sab_color%d_1", hand + 1 ), "default" );
+	const idVec3 tint  = jkx::SaberNameTint(
+		!idStr::Icmp( color, "default" ) ? player.spawnArgs.GetString( "saber_color", "blue" ) : color );
+	return DrawHiltPose( view, slot, *profile, position, basis, tint, count );
 }
 }
 
@@ -148,7 +166,7 @@ void jkxSaberPreview::Clear( ) {
 	actor = previewSlot_t( );
 	clip.Clear( );
 	testing = false;
-	drewMoves		= false;
+	drewMenu		= false;
 	previewCategory = -1;
 	demonstration	= jkx::movePreview_t( );
 }
@@ -195,16 +213,7 @@ bool jkxSaberPreview::Draw( idPlayer &player, const idVec4 &rect, int category, 
 				return false;
 			}
 		}
-		scene = renderSystem->AllocRenderWorld( );
-		scene->InitFromMap( NULL );
-		idDict args;
-		args.Set( "classname", "light" );
-		args.Set( "origin", "-80 50 90" );
-		args.Set( "light_radius", "260 260 260" );
-		args.Set( "_color", "0.85 0.85 0.85" );
-		renderLight_t light = { };
-		gameEdit->ParseSpawnArgsToRenderLight( &args, &light );
-		scene->AddLightDef( &light );
+		SetupScene( );
 	}
 	renderView_t view  = { };
 	const float	 ratio = ( 640.0f * Max( 1, renderSystem->GetScreenHeight( ) ) ) /
@@ -239,7 +248,7 @@ bool jkxSaberPreview::Draw( idPlayer &player, const idVec4 &rect, int category, 
 			gameLocal.DPrintf( "Academy Moves category=%d index=%d\n", category, move );
 		}
 		demonstration.Update( player, *actor.pose, view.time );
-		drewMoves = true;
+		drewMenu = true;
 	}
 	const idMat3 orientation = idAngles( 0, yaw, 0 ).ToMat3( );
 	Submit( actor, vec3_origin, orientation, view.time, &player );
@@ -259,11 +268,82 @@ bool jkxSaberPreview::Draw( idPlayer &player, const idVec4 &rect, int category, 
 	return true;
 }
 
+bool jkxSaberPreview::DrawLoadout( idPlayer &player, const idVec4 &rect, int category, const char *primary,
+								   const char *secondary, const char *rightColor, const char *leftColor, float yaw ) {
+	const bool dual = category == 4;
+	if ( !gameLocal.isMultiplayer || player.GetGameTitle( ) != jkx::GAME_JK3 ||
+		 ( category != 2 && !dual && category != 5 ) || rect.z <= 0 || rect.w <= 0 || !primary || !rightColor ||
+		 ( dual && ( !secondary || !leftColor ) ) ) {
+		return false;
+	}
+	const idStr right = MenuHilt( primary, true, category );
+	const idStr left  = dual ? MenuHilt( secondary, true, category ) : "";
+	const bool	replace =
+		!scene || actor.pose || previewCategory != category || hilts[ 0 ].name != right || hilts[ 1 ].name != left;
+	if ( replace ) {
+		Clear( );
+		SetupScene( );
+		previewCategory = category;
+		started			= Sys_Milliseconds( );
+	}
+	// ingame_saber.menu draws two independent 430-square model items, 60
+	// menu units apart. Keep their projection when cropping to the visible
+	// strip. Item_Model_Paint derives the depth from the 0..20 G2 bounds.
+	renderView_t view	= { };
+	view.x				= rect.x;
+	view.y				= rect.y;
+	view.width			= rect.z;
+	view.height			= rect.w;
+	view.fov_x			= 75;
+	const float tangent = idMath::Tan( DEG2RAD( 37.5f ) );
+	view.fov_y			= RAD2DEG( 2 * idMath::ATan( tangent * rect.w / rect.z ) );
+	view.viewaxis.Identity( );
+	view.time = Sys_Milliseconds( ) - started;
+	for ( int i = 0; i < 4; ++i ) {
+		view.shaderParms[ i ] = 1;
+	}
+	// OpenJK restores the sideways spin for standalone Ghoul2 hilts.
+	const idMat3 orientation = idAngles( yaw, 0, 90 ).ToMat3( );
+	const float	 depth		 = 10.0f / 0.268f;
+	const float	 units		 = 2.0f * depth * tangent / rect.z;
+	// idVec3 has a non-initializing default constructor. Place the camera
+	// explicitly, as in the animated character preview.
+	view.vieworg.Set( -depth, 0, 0 );
+	int count = 0;
+	for ( int hand = 0; hand < ( dual ? 2 : 1 ); ++hand ) {
+		const idStr	  &name	   = hand ? left : right;
+		const idDict  *profile = jkx::SaberDefinition( name );
+		previewSlot_t &slot	   = hilts[ hand ];
+		if ( !profile || !profile->FindKey( "hilt" ) ||
+			 ( replace && !SetupModel( slot, name, profile->GetString( "hilt" ) ) ) ) {
+			Clear( );
+			return false;
+		}
+		// First menu item starts 240 units above the crop. The camera
+		// stays fixed while pending blade colors and rotation change.
+		const float	 center = rect.z * 0.5f - ( dual ? 240.0f : 220.0f ) + 60.0f * hand;
+		const idVec3 position( 0, 10.0f, -10.0f + ( rect.w * 0.5f - center ) * units );
+		const idVec3 tint = jkx::SaberNameTint( hand ? leftColor : rightColor );
+		if ( !DrawHiltPose( view, slot, *profile, position, orientation, tint, count ) ) {
+			Clear( );
+			return false;
+		}
+	}
+	scene->PushMarkedDefs( );
+	scene->RenderScene( &view, RF_NO_GUI | RF_INDEPENDENT_VIEW );
+	if ( replace ) {
+		gameLocal.DPrintf( "Saber loadout [%s] [%s] blades=%d colors=%s/%s\n", right.c_str( ), left.c_str( ), count,
+						   rightColor, dual ? leftColor : "none" );
+	}
+	drewMenu = true;
+	return true;
+}
+
 void jkxSaberPreview::DrawTest( idPlayer &player ) {
-	// The datapad already rendered during the HUD pass. Release its private
+	// The datapad or loadout already rendered during the HUD pass. Release its private
 	// world on the first frame after a tab change or close.
-	if ( drewMoves ) {
-		drewMoves = false;
+	if ( drewMenu ) {
+		drewMenu = false;
 		return;
 	}
 	if ( previewCategory >= 0 ) {

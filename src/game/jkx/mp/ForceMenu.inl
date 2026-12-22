@@ -6,12 +6,18 @@
 static idCVar			ui_forceMenu( "ui_forceMenu", "0", CVAR_GAME | CVAR_BOOL | CVAR_ROM,
 									  "Multiplayer Force editor owns local input" );
 static jkx::forceMenu_t forceMenu;
+#include "../jk3mp/SaberMenu.inl"
 
 const jkx::forceMenu_t *jkx::CurrentForceMenuMP( ) {
 	return ui_forceMenu.GetBool( ) ? &forceMenu : NULL;
 }
 
 void jkx::CloseForceMenuMP( ) {
+	if ( editingSabers ) {
+		// Multiplayer returns through mpGame.Draw before the SP cleanup pass.
+		jkxSaberPreview::Clear( );
+		editingSabers = false;
+	}
 	ui_forceMenu.SetBool( false );
 	if ( usercmdGen ) {
 		usercmdGen->InhibitUsercmd( INHIBIT_FORCE_MENU, false );
@@ -40,6 +46,11 @@ static void OpenForceMenuMP( const idPlayer &player ) {
 }
 
 static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
+	// Session routes the active loadout editor's keys through this command.
+	if ( editingSabers ) {
+		Cmd_SaberMenu_f( args );
+		return;
+	}
 	const idPlayer			*player	 = gameLocal.GetLocalPlayer( );
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
 	if ( !player || !usercmdGen || ( variant != jkx::gameVariant_t::JK2MP && variant != jkx::gameVariant_t::JK3MP ) ||

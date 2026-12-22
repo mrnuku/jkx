@@ -7262,6 +7262,8 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "use_seeker", Cmd_UseSeeker_f, CMD_FL_GAME, "deploy a carried seeker drone" );
 	cmdSystem->AddCommand( "forcePreset", Cmd_ForcePreset_f, CMD_FL_GAME,
 						   "list, save or load a multiplayer Force template" );
+	cmdSystem->AddCommand( "saberMenu", Cmd_SaberMenu_f, CMD_FL_GAME,
+						   "edit Academy multiplayer sabers [open|up|down|left|right|enter|commit|cancel]" );
 	cmdSystem->AddCommand( "forceMenu", Cmd_ForceMenu_f, CMD_FL_GAME,
 						   "edit next spawn's Force ranks [open|up|down|left|right|enter|commit|cancel]" );
 	cmdSystem->AddCommand( "use_jetpack", Cmd_UseEquipmentJK3MP_f, CMD_FL_GAME, "use Academy multiplayer equipment" );
