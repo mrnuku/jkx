@@ -1,0 +1,15 @@
+#pragma once
+
+namespace q3converter {
+
+// SP_NPC_Stormtrooper overwrites NPC_type even for the officer alias.
+// The old rocket flag equips a stormtrooper, not the jetpack class.
+constexpr const char *StormProfile( int flags ) {
+	return flags & 8   ? "rockettrooper"
+		   : flags & 4 ? "stofficeralt"
+		   : flags & 2 ? "stcommander"
+		   : flags & 1 ? "stofficer"
+					   : "storm_pair";
+}
+
+}

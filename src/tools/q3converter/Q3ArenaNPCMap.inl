@@ -4,8 +4,8 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 	}
 	const entityView_t &entities = *settings.entities;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
-		const char *role = ArenaNPCRole( entities, i );
-		if ( !role ) {
+		const arenaNPC_t npc = ArenaNPCRole( entities, i );
+		if ( !npc.role ) {
 			continue;
 		}
 		float origin[ 3 ];
@@ -22,7 +22,7 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 		out.Text( "_" );
 		out.Text( settings.campaignModelStem );
 		out.Text( "_npc_" );
-		out.Text( role );
+		out.Text( npc.role );
 		out.Text( "_spawner\"\n\"name\" \"q3_npc_" );
 		out.Integer( i );
 		out.Text( "\"\n\"q3_source_entity\" \"" );
@@ -31,6 +31,15 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 		out.Scalar( angles[ 1 ] );
 		out.Text( "\"\n" );
 		out.VectorKey( "origin", origin );
+		if ( npc.alternate ) {
+			out.Text( "\"def_npc_alt\" \"" );
+			out.Text( settings.assetNamespace );
+			out.Text( "_" );
+			out.Text( settings.campaignModelStem );
+			out.Text( "_npc_" );
+			out.Text( npc.alternate );
+			out.Text( "\"\n" );
+		}
 		const char *const keys[][ 2 ] = { { "classname", "source_classname" },
 										  { "targetname", "source_targetname" },
 										  { "target", "source_target" },

@@ -16,6 +16,15 @@ void jkxNPCSpawner::Spawn( ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
+	// SP_NPC_Stormtrooper chooses once, before SP_NPC_spawner. Repeated
+	// triggers and blocked-spawn retries keep the same NPC_type.
+	const char *alternate = spawnArgs.GetString( "def_npc_alt" );
+	if ( *alternate && !gameLocal.random.RandomInt( 2 ) ) {
+		spawnArgs.Set( "def_npc", alternate );
+	}
+	if ( !idStr::Icmp( spawnArgs.GetString( "source_classname" ), "NPC_StormtrooperOfficer" ) ) {
+		spawnArgs.SetInt( "spawnflags", spawnArgs.GetInt( "spawnflags" ) | 1 );
+	}
 	remaining = jkx::NPCSpawnCountJK3MP( spawnArgs.GetInt( "count" ) );
 	if ( !*spawnArgs.GetString( "source_targetname" ) ) {
 		PostEventMS( &EV_NPCCreate, jkx::NPC_AUTO_SPAWN_MS );

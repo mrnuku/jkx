@@ -936,10 +936,15 @@ void jkxStormtrooper::SaboteurCloak( bool active, int uncloakTime ) {
 // point near the shooter first, then try the target's horizontal neighbourhood.
 bool jkxStormtrooper::ResolveBlockedShotJK3( bool sniper ) {
 	const int now = gameLocal.time;
-	if ( !RangedChaseEnabled( ) || IsHoldingPosition( ) || spawnArgs.GetInt( "navgoal_riding_goal" ) ||
-		 spawnArgs.GetInt( "cp_point" ) || now < spawnArgs.GetInt( "pointRetry" ) ||
-		 ( sniper &&
-		   ( !jkx::TimerDone( spawnArgs, "duck", now ) || !jkx::TimerDone( spawnArgs, "roamTime", now ) ) ) ) {
+	const bool chase	 = CanAcceptSquadGoal( );
+	const bool otherGoal = ( move.fl.moving && move.moveCommand != MOVE_TO_ENEMY ) ||
+						   ( spawnArgs.GetInt( "cp_point" ) && !spawnArgs.GetBool( "cp_arrived" ) );
+	const bool relocate	 = sniper
+							   ? jkx::SpecialistRelocateSP( chase, otherGoal, !jkx::TimerDone( spawnArgs, "duck", now ),
+															!jkx::TimerDone( spawnArgs, "roamTime", now ),
+															now - spawnArgs.GetInt( "blockedSight" ) )
+							   : chase && !otherGoal;
+	if ( !relocate || now < spawnArgs.GetInt( "pointRetry" ) ) {
 		return false;
 	}
 	spawnArgs.SetInt( "pointRetry", now + 1000 );
@@ -947,12 +952,20 @@ bool jkxStormtrooper::ResolveBlockedShotJK3( bool sniper ) {
 		gameLocal.Printf( "JK3_ROUTE actor=%s sniper=%d origin=%s enemy=%s\n", GetName( ), sniper,
 						  physicsObj.GetOrigin( ).ToString( ), enemy.lastKnownPosition.ToString( ) );
 	}
+	const bool	 nearest  = spawnArgs.GetBool( "cover_nearest" );
+	const bool	 academy  = AcademyBehavior( );
+	const int	 waypoint = !academy && nearest ? jk2::NearestWaypoint( *this, -1 ) : -1;
 	const idVec3 origin = physicsObj.GetOrigin( );
-	for ( int pass = 0; pass < ( spawnArgs.GetBool( "cover_nearest" ) ? 1 : 2 ); ++pass ) {
+	const idVec3 offset = academy
+							  ? InfantryMuzzle( jkxWeaponFire::AttackName( jkxWeaponFire::Equipped( *this ) ) ) - origin
+							  : jkx::OutcastActorOrigin( *this ) - origin;
+	const float	 range =
+		academy ? combat.visRange : spawnArgs.GetFloat( "vis_range", spawnArgs.GetString( "visRange", "1024" ) );
+	for ( int pass = 0; pass < ( nearest ? 1 : 2 ); ++pass ) {
 		idEntity *best = NULL;
 		idVec3	  goal;
 		int		  bestArea = 0;
-		float	  limit	   = 512 * 512;
+		float	  limit	   = idMath::INFINITY;
 		for ( idEntity *point = gameLocal.spawnedEntities.Next( ); point; point = point->spawnNode.Next( ) ) {
 			if ( !point->spawnArgs.GetBool( "combat_point" ) || ( point->spawnArgs.GetInt( "spawnflags" ) & 8 ) ) {
 				continue;
@@ -960,7 +973,10 @@ bool jkxStormtrooper::ResolveBlockedShotJK3( bool sniper ) {
 			const idVec3 at = point->GetPhysics( )->GetOrigin( );
 			const float	 distance =
 				pass ? ( at - enemy.lastKnownPosition ).ToVec2( ).LengthSqr( ) : ( at - origin ).LengthSqr( );
-			if ( distance >= limit || ( at - origin ).LengthSqr( ) < 32 * 32 ) {
+			const idVec3 toTarget = at - enemy.lastKnownPosition;
+			if ( !jkx::SpecialistPointSP( academy, !sniper, pass != 0, distance, toTarget.LengthSqr( ),
+										  toTarget.ToVec2( ).LengthSqr( ), range ) ||
+				 gameLocal.GetSpawnId( point ) == spawnArgs.GetInt( "cp_failed" ) ) {
 				continue;
 			}
 			int	   cost = 0;
@@ -973,9 +989,23 @@ bool jkxStormtrooper::ResolveBlockedShotJK3( bool sniper ) {
 				}
 				continue;
 			}
+			// Outcast CP_NEAREST ranks the authored route if both endpoints have
+			// waypoints. Academy returns the first clear point in distance order.
+			const int destination = point->spawnArgs.GetInt( "combat_waypoint", "-1" );
+			float	  score		  = distance;
+			if ( waypoint >= 0 && destination >= 0 ) {
+				const int rank = jk2::WaypointPathCost( waypoint, destination );
+				if ( rank >= jk2::InfiniteWaypointCost ) {
+					continue;
+				}
+				score = float( rank );
+			}
+			if ( score > limit ) {
+				continue;
+			}
 			trace_t lane;
 			const idVec3 chest = enemy.lastKnownPosition + GetEnemy( )->GetPhysics( )->GetBounds( ).GetCenter( );
-			gameLocal.TracePoint( this, lane, dest + GetEyePosition( ) - origin, chest, MASK_SHOT_BOUNDINGBOX, this );
+			gameLocal.TracePoint( this, lane, dest + offset, chest, MASK_SHOT_BOUNDINGBOX, this );
 			if ( lane.fraction < 1 && gameLocal.GetTraceEntity( lane ) != GetEnemy( ) ) {
 				if ( DebugActions( ) ) {
 					gameLocal.Printf( "JK3_ROUTE actor=%s reject=lane goal=%s at=%s\n", GetName( ), point->GetName( ),
@@ -986,7 +1016,7 @@ bool jkxStormtrooper::ResolveBlockedShotJK3( bool sniper ) {
 			best	 = point;
 			goal	 = dest;
 			bestArea = area;
-			limit	 = distance;
+			limit	 = score;
 		}
 		if ( best && StartMove( MOVE_TO_POSITION, goal, bestArea, best, NULL, 8 ) ) {
 			if ( !jkx::ReserveCombatPoint( *this, *best, GetEnemy( ) ) ) {
@@ -1009,6 +1039,96 @@ bool jkxStormtrooper::ResolveBlockedShotJK3( bool sniper ) {
 		}
 	}
 	return false;
+}
+
+// Sniper_CheckMoveState and Grenadier_CheckMoveState share the same
+// non-enemy goals. A retreat owns the facing until it ends, even when
+// the actor can see a target behind it.
+bool jkxStormtrooper::SpecialistGoalSP( bool sniper, bool visible, float distanceSquared, bool stalled ) {
+	const int		  now	= gameLocal.time;
+	jk2::squadState_t state = static_cast<jk2::squadState_t>( spawnArgs.GetInt( "squadState" ) );
+	if ( state == jk2::squadState_t::RETREAT && jkx::TimerDone( spawnArgs, "flee", now ) ) {
+		state = jk2::squadState_t::IDLE;
+		spawnArgs.SetInt( "squadState", static_cast<int>( state ) );
+	}
+	const bool retreat = state == jk2::squadState_t::RETREAT;
+	const bool scout   = state == jk2::squadState_t::SCOUT;
+	const bool point   = spawnArgs.GetInt( "cp_point" ) != 0;
+	const bool arrived = spawnArgs.GetBool( "cp_arrived" );
+	const bool current = spawnArgs.GetInt( "cp_enemy" ) == gameLocal.GetSpawnId( GetEnemy( ) );
+	if ( point && ( !current || ( arrived && jkx::TimerDone( spawnArgs, "roamTime", now ) ) ) ) {
+		ReleaseCombatPoint( );
+		spawnArgs.Delete( "rangedRelocation" );
+		return false;
+	}
+	if ( !point && spawnArgs.GetBool( "rangedRelocation" ) ) {
+		spawnArgs.Delete( "rangedRelocation" );
+	}
+	const bool scouting = scout && ( move.moveCommand == MOVE_TO_POSITION || spawnArgs.FindKey( "scoutGoal" ) );
+	if ( arrived || ( !point && !scouting ) ) {
+		if ( retreat && move.moveCommand == MOVE_TO_ENEMY ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		return retreat;
+	}
+	const bool moving = move.moveCommand == MOVE_TO_POSITION;
+	const bool failed = move.fl.blocked || ( stalled && now >= spawnArgs.GetInt( "pointRetry" ) ) ||
+						move.moveStatus == MOVE_STATUS_DEST_UNREACHABLE;
+	if ( failed ) {
+		// HoldPosition frees a failed point rather than immediately claiming it again.
+		if ( point ) {
+			jkx::FailCombatPoint( *this );
+		}
+		if ( moving ) {
+			StopMove( MOVE_STATUS_DEST_UNREACHABLE );
+		}
+		spawnArgs.Delete( "rangedRelocation" );
+		spawnArgs.Delete( "scoutGoal" );
+		spawnArgs.Delete( "scoutStopAtLOS" );
+		return true;
+	}
+	const bool reached = moving
+							 ? ReachedPos( move.moveDest, MOVE_TO_POSITION, 16 )
+							 : move.moveStatus == MOVE_STATUS_DONE &&
+								   ( point || ReachedPos( spawnArgs.GetVector( "scoutGoal" ), MOVE_TO_POSITION, 16 ) );
+	if ( !jkx::ScoutReachedSP( false, reached, scout && visible, false, distanceSquared ) ) {
+		if ( moving ) {
+			if ( retreat ) {
+				TurnToward( move.moveDest );
+			}
+			if ( now >= spawnArgs.GetInt( "specialistRoamTick" ) ) {
+				spawnArgs.SetInt( "specialistRoamTick", now + 100 );
+				spawnArgs.SetInt( "roamTime", now + DecisionDelay( 4000, 8000 ) );
+			}
+		}
+		return moving;
+	}
+	if ( moving ) {
+		StopMove( MOVE_STATUS_DONE );
+	}
+	if ( retreat ) {
+		if ( sniper && AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) ) {
+			SaboteurCloak( true );
+		}
+		spawnArgs.SetInt( "duck", now + jkx::SpecialistHideSP( retreat, spawnArgs.GetInt( "health" ), health ) );
+		spawnArgs.SetInt( "hideTime", now + DecisionDelay( 3000, 7000 ) );
+		spawnArgs.Delete( "flee" );
+	} else if ( state == jk2::squadState_t::TRANSITION ) {
+		spawnArgs.SetInt( "hideTime", now + DecisionDelay( 2000, 4000 ) );
+	}
+	if ( point ) {
+		spawnArgs.SetBool( "cp_arrived", true );
+	}
+	spawnArgs.Delete( "rangedRelocation" );
+	spawnArgs.Delete( "scoutGoal" );
+	spawnArgs.Delete( "scoutStopAtLOS" );
+	spawnArgs.SetInt( "squadState",
+					  static_cast<int>( retreat ? jk2::squadState_t::IDLE : jk2::squadState_t::STAND_AND_SHOOT ) );
+	const int bias = 6 - idMath::ClampInt( 0, 5, spawnArgs.GetInt( "aim" ) );
+	spawnArgs.SetInt( "attackDelay",
+					  now + ( sniper ? DecisionDelay( bias * 50, bias * 100 ) : DecisionDelay( 250, 500 ) ) );
+	spawnArgs.SetInt( "roamTime", now + DecisionDelay( 1000, 4000 ) );
+	return true;
 }
 
 // Re-evaluate the equipped weapon each tick, including after disarm and scripted changes.
@@ -1067,10 +1187,17 @@ bool jkxStormtrooper::RangedAttackJK3( ) {
 											  idMath::Fabs( idMath::AngleDelta( facing.pitch, towards.pitch ) ) );
 	}
 	if ( clearShot && weapon == jkx::weapon_t::WP_THERMAL && target->IsType( idActor::Type ) ) {
-		idEntity	*hit	= NULL;
-		const idVec3 muzzle = InfantryMuzzle( jkxWeaponFire::AttackName( weapon ) );
-		clearShot =
-			HasRifleShot( *static_cast<idActor *>( target ), muzzle, &hit ) && ( !hit || hit->IsType( idActor::Type ) );
+		// NPC_ShotEntity raises the hand above the head for a thermal.
+		// A ceiling shortens the reach before we test the lane to the chest.
+		const idVec3 head  = jk2::ActorHeadSpot( *this );
+		const idVec3 reach = idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( ) * 8 + idVec3( 0, 0, 24 );
+		trace_t		 hand;
+		gameLocal.TracePoint( this, hand, head, head + reach, MASK_SHOT_BOUNDINGBOX, this );
+		idEntity *hit = NULL;
+		HasRifleShot( *static_cast<idActor *>( target ), hand.endpos, &hit );
+		const bool hostile = hit && hit->IsType( idActor::Type ) &&
+							 static_cast<idActor *>( hit )->team == static_cast<idActor *>( target )->team;
+		clearShot		   = jkx::SpecialistShotSP( hit == target, hostile, false, false, 0, false );
 	}
 	const jkx::infantryOrder_t order =
 		jkx::RangedOrderJK3( weapon, alt, delta.LengthSqr( ), clear, activeSaber, spawnArgs.GetBool( "owns_thermal" ),
@@ -1096,6 +1223,11 @@ bool jkxStormtrooper::RangedAttackJK3( ) {
 		return true;
 	}
 	const bool aim = order == jkx::infantryOrder_t::Aim;
+	if ( !aim && !clearLOS ) {
+		jkx::AdjustAimSP( spawnArgs, -1 );
+	} else if ( weapon == jkx::weapon_t::WP_THERMAL && clearShot ) {
+		jkx::AdjustAimSP( spawnArgs, order == jkx::infantryOrder_t::Hold ? 2 : 1 );
+	}
 	// Q4 may keep MOVE_TO_ENEMY live while a dynamic solid stops the hull.
 	bool stalled = false;
 	if ( !physicsObj.GetSlideMoveEntity( ) || physicsObj.GetSlideMoveEntity( ) == target ) {
@@ -1107,57 +1239,13 @@ bool jkxStormtrooper::RangedAttackJK3( ) {
 		spawnArgs.SetVector( "slideOrigin", origin );
 		spawnArgs.SetInt( "slideCheck", gameLocal.time + 500 );
 	}
-	if ( spawnArgs.GetBool( "cp_arrived" ) && ( spawnArgs.GetInt( "cp_enemy" ) != gameLocal.GetSpawnId( target ) ||
-												jkx::TimerDone( spawnArgs, "roamTime", gameLocal.time ) ) ) {
-		ReleaseCombatPoint( );
-	}
-	if ( spawnArgs.GetInt( "squadState" ) == static_cast<int>( jk2::squadState_t::SCOUT ) &&
-		 move.moveCommand == MOVE_TO_POSITION && !spawnArgs.GetBool( "rangedRelocation" ) && CanAcceptSquadGoal( ) ) {
-		if ( !jkx::ScoutReachedSP( false, ReachedPos( move.moveDest, MOVE_TO_POSITION, 16 ), clearLOS, false,
-								   delta.LengthSqr( ) ) ) {
-			spawnArgs.SetInt( "roamTime", gameLocal.time + DecisionDelay( 4000, 8000 ) );
-			return true;
-		}
-		StopMove( MOVE_STATUS_DONE );
-		spawnArgs.Delete( "scoutGoal" );
-		spawnArgs.Delete( "scoutStopAtLOS" );
-		spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::STAND_AND_SHOOT ) );
-		const int bias = 6 - idMath::ClampInt( 0, 5, spawnArgs.GetInt( "aim" ) );
-		spawnArgs.SetInt( "attackDelay", gameLocal.time + ( sniper ? DecisionDelay( bias * 50, bias * 100 )
-																   : DecisionDelay( 250, 500 ) ) );
-		spawnArgs.SetInt( "roamTime", gameLocal.time + DecisionDelay( 1000, 4000 ) );
+	if ( SpecialistGoalSP( aim, clearLOS, delta.LengthSqr( ), stalled ) ) {
 		return true;
-	}
-	if ( spawnArgs.GetBool( "rangedRelocation" ) ) {
-		const bool current = spawnArgs.GetInt( "cp_enemy" ) == gameLocal.GetSpawnId( target );
-		const bool moving  = move.moveCommand == MOVE_TO_POSITION && move.fl.moving;
-		const bool failed  = move.fl.blocked || ( stalled && gameLocal.time >= spawnArgs.GetInt( "pointRetry" ) ) ||
-							 move.moveStatus == MOVE_STATUS_DEST_UNREACHABLE;
-		if ( current && !failed && moving && !ReachedPos( move.moveDest, MOVE_TO_POSITION, 16 ) ) {
-			spawnArgs.SetInt( "roamTime", gameLocal.time + DecisionDelay( 4000, 8000 ) );
-			return true;
-		}
-		if ( current && failed ) {
-			jkx::FailCombatPoint( *this );
-		} else if ( current && ( moving || move.moveStatus == MOVE_STATUS_DONE ) ) {
-			if ( moving ) {
-				StopMove( MOVE_STATUS_DONE );
-			}
-			spawnArgs.SetBool( "cp_arrived", true );
-			const int bias = 6 - idMath::ClampInt( 0, 5, spawnArgs.GetInt( "aim" ) );
-			spawnArgs.SetInt( "attackDelay", gameLocal.time + ( sniper ? DecisionDelay( bias * 50, bias * 100 )
-																	   : DecisionDelay( 250, 500 ) ) );
-			spawnArgs.SetInt( "roamTime", gameLocal.time + DecisionDelay( 1000, 4000 ) );
-		} else {
-			ReleaseCombatPoint( );
-		}
-		spawnArgs.Delete( "rangedRelocation" );
 	}
 	if ( aim && AcademyBehavior( ) && !jkx::TimerDone( spawnArgs, "taunting", gameLocal.time ) ) {
 		return true;
 	}
-	if ( aim && !clearLOS && gameLocal.time - spawnArgs.GetInt( "blockedSight" ) > 3000 &&
-		 ResolveBlockedShotJK3( true ) ) {
+	if ( aim && !clearLOS && ResolveBlockedShotJK3( true ) ) {
 		return true;
 	}
 	if ( aim && clearLOS && target->IsType( idActor::Type ) ) {
@@ -1197,11 +1285,12 @@ bool jkxStormtrooper::RangedAttackJK3( ) {
 				gameLocal.TracePoint( this, lane, muzzle, muzzle + facing.ToForward( ) * 8192, MASK_SHOT_BOUNDINGBOX,
 									  this );
 				const idEntity *hit = gameLocal.GetTraceEntity( lane );
+				const bool		hostile =
+					hit && hit->IsType( idActor::Type ) && target->IsType( idActor::Type ) &&
+					static_cast<const idActor *>( hit )->team == static_cast<idActor *>( target )->team;
 				clearShot =
-					hit &&
-					( hit == target || hit->spawnArgs.GetBool( "breakable_glass" ) ||
-					  ( hit->CanTakeDamage( ) && hit->health < 40 ) ||
-					  ( hit->IsType( idActor::Type ) && static_cast<const idActor *>( hit )->team == AITEAM_MARINE ) );
+					hit && jkx::SpecialistShotSP( hit == target, hostile, hit->spawnArgs.GetBool( "breakable_glass" ),
+												  hit->CanTakeDamage( ), hit->health, true );
 			}
 		}
 		if ( !clearShot ) {
@@ -1233,27 +1322,29 @@ bool jkxStormtrooper::RangedAttackJK3( ) {
 		melee && order == jkx::infantryOrder_t::Hold &&
 		!jkx::GrenadierStopSP( delta.LengthSqr( ), physicsObj.GetBounds( )[ 1 ].x + other->GetBounds( )[ 1 ].x );
 	if ( order == jkx::infantryOrder_t::Pursue || approach ) {
-		if ( move.moveCommand == MOVE_TO_ENEMY && ( move.fl.blocked || stalled ) ) {
-			if ( aim || weapon == jkx::weapon_t::WP_THERMAL ) {
-				ResolveBlockedShotJK3( aim );
+		if ( !CanAcceptSquadGoal( ) || spawnArgs.GetInt( "cp_point" ) ) {
+			if ( move.moveCommand == MOVE_TO_ENEMY ) {
+				StopMove( MOVE_STATUS_DONE );
 			}
-		} else if ( RangedChaseEnabled( ) && !IsHoldingPosition( ) && !spawnArgs.GetInt( "cp_point" ) &&
-					move.moveCommand != MOVE_TO_ENEMY ) {
-			if ( !MoveToEnemy( ) && ( aim || weapon == jkx::weapon_t::WP_THERMAL ) ) {
-				ResolveBlockedShotJK3( aim );
+		} else {
+			const bool pursuing = move.moveCommand == MOVE_TO_ENEMY;
+			const bool failed	= pursuing ? move.fl.blocked || stalled : !MoveToEnemy( );
+			if ( failed ) {
+				if ( pursuing ) {
+					StopMove( MOVE_STATUS_DEST_UNREACHABLE );
+				}
+				if ( weapon == jkx::weapon_t::WP_THERMAL ) {
+					ResolveBlockedShotJK3( false );
+				}
+			} else if ( AcademyBehavior( ) && move.moveCommand == MOVE_TO_ENEMY ) {
+				move.range = physicsObj.GetBounds( )[ 1 ].x * 1.5f;
 			}
 		}
 		if ( !approach ) {
 			return true;
 		}
-	}
-	if ( !approach && move.moveCommand == MOVE_TO_ENEMY ) {
+	} else if ( move.moveCommand == MOVE_TO_ENEMY ) {
 		StopMove( MOVE_STATUS_DONE );
-		if ( aim ) {
-			const int bias = 6 - idMath::ClampInt( 0, 5, spawnArgs.GetInt( "aim" ) );
-			spawnArgs.SetInt( "attackDelay", gameLocal.time + DecisionDelay( bias * 50, bias * 100 ) );
-			spawnArgs.SetInt( "roamTime", gameLocal.time + DecisionDelay( 1000, 4000 ) );
-		}
 	}
 	specialistShot = true;
 	UpdateAction( );

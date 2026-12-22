@@ -715,6 +715,51 @@ static idList<unsigned char> EntityFixture( const char *text, int length ) {
 	return fixture.Build( );
 }
 
+static void TestArenaInfantry( ) {
+	const char			  text[] = R"map(
+{ classname worldspawn }
+{ classname info_player_deathmatch origin "0 0 24" }
+{ classname NPC_Stormtrooper NPC_type snowtrooper origin "64 0 24" }
+{ classname NPC_StormtrooperOfficer origin "128 0 24" }
+{ classname NPC_StormtrooperOfficer spawnflags 14 origin "192 0 24" }
+{ classname NPC_SwampTrooper spawnflags 1 origin "256 0 24" }
+{ classname NPC_Tusken spawnflags 1 origin "320 0 24" }
+{ classname NPC_Tusken spawnflags 1 NPC_type Tusken origin "384 0 24" }
+{ classname NPC_Snowtrooper NPC_type tusken origin "448 0 24" }
+{ classname NPC_spawner NPC_type STCommander origin "512 0 24" }
+{ classname NPC_spawner NPC_type unsupported origin "576 0 24" }
+)map";
+	idList<unsigned char> bytes	 = EntityFixture( text, sizeof( text ) );
+	bspView_t			  bsp;
+	entityView_t		  entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "arena infantry fixture" );
+	mapStart_t	  start = { 1, { 0, 0, 24 }, { 1, 0, 0, 0, 1, 0, 0, 0, 1 } };
+	mapSettings_t settings;
+	settings.entities		   = &entities;
+	settings.starts			   = &start;
+	settings.startCount		   = 1;
+	settings.multiplayerArena  = true;
+	settings.academyScene	   = true;
+	settings.campaignModelStem = "fixture";
+	settings.assetNamespace	   = "jk3";
+	testFile_t	map;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, map, settings, report ), "arena infantry map export" );
+	map.bytes.Append( 0 );
+	const char *out = reinterpret_cast<const char *>( map.bytes.Ptr( ) );
+	Check( strstr( out, "jk3_fixture_npc_stormtrooper_spawner" ) &&
+			   strstr( out, "\"def_npc_alt\" \"jk3_fixture_npc_stormtrooper2\"" ) &&
+			   strstr( out, "jk3_fixture_npc_stofficer_spawner" ) &&
+			   strstr( out, "jk3_fixture_npc_rockettrooper_spawner" ),
+		   "arena stormtrooper variant or officer flag priority" );
+	Check( strstr( out, "jk3_fixture_npc_swamptrooper2_spawner" ) &&
+			   strstr( out, "jk3_fixture_npc_tuskensniper_spawner" ) &&
+			   strstr( out, "jk3_fixture_npc_tusken_spawner" ) &&
+			   strstr( out, "jk3_fixture_npc_snowtrooper_spawner" ) &&
+			   strstr( out, "jk3_fixture_npc_stcommander_spawner" ) && !strstr( out, "q3_npc_10" ),
+		   "arena infantry flag, authored override or generic profile filter" );
+}
+
 static void TestEntities( ) {
 	const char text[] = "// provenance\n{ \"classname\" \"worldspawn\" \"key\" \"first\" \"KEY\" \"second\" }\n"
 						"/* start */ { classname info_player_start \"origin\" \"1 -2.5 3e1\" \"angle\" \"90\" "
@@ -10418,6 +10463,7 @@ int main( int argc, char **argv ) {
 	TestJKXArsenalPickupPolicy( );
 	TestJK2ArsenalPickupMap( );
 	TestEntities( );
+	TestArenaInfantry( );
 	TestGridSun( );
 	TestSourceGrid( );
 	TestAuthoredLightOverlapVolumes( );

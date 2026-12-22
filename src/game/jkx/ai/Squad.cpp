@@ -517,9 +517,26 @@ void jkxNPC::StartLostEnemySearch( int enemyNode, bool traceGroup ) {
 	}
 }
 
+// ST_HoldPosition. A failed route relinquishes the point, unlike arrival
+// at cover. Never clear a scripted move here.
+static void HoldTrooperPosition( jkxNPC &actor ) {
+	idDict &args = actor.spawnArgs;
+	if ( args.GetInt( "squadState" ) == static_cast<int>( jk2::squadState_t::RETREAT ) ) {
+		args.Delete( "flee" );
+	}
+	args.SetInt( "verifyCP", gameLocal.time + 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
+	jkx::FailCombatPoint( actor );
+	args.Delete( "scoutGoal" );
+	args.Delete( "scoutStopAtLOS" );
+	args.Delete( "scoutPending" );
+	args.SetInt( "squadState", static_cast<int>( jk2::squadState_t::STAND_AND_SHOOT ) );
+}
+
 bool jkxNPC::TransferMoveGoal( jk2::squad_t &group ) {
-	idEntity *blocker = move.obstacle.GetEntity( );
-	if ( !jkx::CanTransferPointSP( GetGameTitle( ), gameLocal.isMultiplayer, move.fl.blocked,
+	const bool collision =
+		physicsObj.GetMoveResult( ) == MM_BLOCKED && move.fl.moving && move.startTime < gameLocal.time;
+	idEntity *blocker = collision ? physicsObj.GetSlideMoveEntity( ) : move.obstacle.GetEntity( );
+	if ( !jkx::CanTransferPointSP( GetGameTitle( ), gameLocal.isMultiplayer, move.fl.blocked || collision,
 								   aifl.scripted || WaitingForOrder( ) ) ||
 		 !blocker || blocker == this || !blocker->IsType( jkxNPC::Type ) ||
 		 group.members.FindIndex( gameLocal.GetSpawnId( blocker ) ) < 0 ) {
@@ -781,6 +798,7 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 	// Raven's ST_TransferMoveGoal leaves a pending script task with its original actor.
 	// Keep this after CanAcceptSquadGoal so the squad can only hand off autonomous moves.
 	if ( TransferMoveGoal( group ) ) {
+		HoldTrooperPosition( *this );
 		return;
 	}
 	const bool duck =
@@ -822,11 +840,17 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 	const bool academy	   = GetGameTitle( ) == jkx::GAME_JK3;
 	const int  now		   = gameLocal.time;
 	const int  stateBefore = spawnArgs.GetInt( "squadState" );
-	if ( !hitFlags && stateBefore == static_cast<int>( jk2::squadState_t::SCOUT ) &&
-		 ( move.moveCommand == MOVE_TO_POSITION || move.moveStatus == MOVE_STATUS_DONE ) ) {
+	if ( !academy && !hitFlags && spawnArgs.GetInt( "cp_point" ) && !move.fl.moving &&
+		 stateBefore == static_cast<int>( jk2::squadState_t::STAND_AND_SHOOT ) &&
+		 !jkx::TimerDone( spawnArgs, "verifyCP", now ) ) {
 		return;
 	}
-	if ( !hitFlags && academy && spawnArgs.GetInt( "cp_point" ) &&
+	if ( !hitFlags && !academy && stateBefore == static_cast<int>( jk2::squadState_t::SCOUT ) &&
+		 ( spawnArgs.FindKey( "scoutPending" ) || move.moveCommand == MOVE_TO_ENEMY ||
+		   move.moveCommand == MOVE_TO_POSITION || move.moveStatus == MOVE_STATUS_DONE ) ) {
+		return;
+	}
+	if ( !hitFlags && spawnArgs.GetInt( "cp_point" ) &&
 		 spawnArgs.GetInt( "cp_enemy" ) == gameLocal.GetSpawnId( enemy.ent ) &&
 		 ( stateBefore == static_cast<int>( jk2::squadState_t::TRANSITION ) ||
 		   stateBefore == static_cast<int>( jk2::squadState_t::RETREAT ) ) &&
@@ -859,11 +883,17 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 		spawnArgs.Delete( "stand" );
 		spawnArgs.SetInt( "scoutTime", stick + DecisionDelay( 5000, 10000 ) );
 		ReleaseCombatPoint( );
-		if ( MoveTo( goal, jk2::TrackingRadius( academy ) ) ) {
+		StopMove( MOVE_STATUS_DONE );
+		// Academy does not assign SQUAD_SCOUT here. Its commander can
+		// retarget the order on the next visit to this group member.
+		if ( !academy ) {
 			spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::SCOUT ) );
-			spawnArgs.SetBool( "scoutStopAtLOS", academy && !jk2::RandomInteger( gameLocal.random, 4 ) );
-			spawnArgs.SetVector( "scoutGoal", goal );
 		}
+		if ( academy && !jk2::RandomInteger( gameLocal.random, 4 ) ) {
+			spawnArgs.SetBool( "scoutStopAtLOS", true );
+		}
+		spawnArgs.SetVector( "scoutGoal", goal );
+		spawnArgs.SetInt( "scoutPending", gameLocal.GetSpawnId( enemy.ent ) );
 		return;
 	}
 	bool approach = false;
@@ -888,6 +918,11 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 			hitFlags = jk2::CP_CLEAR | jk2::CP_CLOSEST;
 		}
 	}
+	if ( hitFlags || ( academy && spawnArgs.FindKey( "scoutGoal" ) ) ) {
+		spawnArgs.Delete( "scoutPending" );
+		spawnArgs.Delete( "scoutGoal" );
+		spawnArgs.Delete( "scoutStopAtLOS" );
+	}
 	if ( hitFlags ) {
 		ReleaseCombatPoint( );
 	}
@@ -907,6 +942,9 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 	}
 	const int previous = spawnArgs.GetInt( "cp_point" );
 	if ( UpdateCombatPoint( true ) ) {
+		if ( !academy && previous != spawnArgs.GetInt( "cp_point" ) ) {
+			spawnArgs.SetInt( "verifyCP", now + DecisionDelay( 1000, 3000 ) );
+		}
 		if ( academy && previous != spawnArgs.GetInt( "cp_point" ) ) {
 			const int flags = spawnArgs.GetInt( "squadPointFlags" );
 			spawnArgs.SetBool( "cp_stopAtLOS", jkx::MayStopAtSightJK3( flags & jk2::CP_FLANK, flags & jk2::CP_COVER,
@@ -935,7 +973,9 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 		spawnArgs.Delete( "stand" );
 		spawnArgs.SetInt( "scoutTime", stick + DecisionDelay( 5000, 10000 ) );
 		ReleaseCombatPoint( );
-		if ( RangedChaseEnabled( ) && MoveToEnemy( ) ) {
+		if ( RangedChaseEnabled( ) ) {
+			StopMove( MOVE_STATUS_DONE );
+			spawnArgs.SetInt( "scoutPending", gameLocal.GetSpawnId( enemy.ent ) );
 			spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::SCOUT ) );
 		}
 	} else if ( !move.fl.moving || spawnArgs.GetInt( "squadState" ) != static_cast<int>( jk2::squadState_t::SCOUT ) ) {
@@ -952,8 +992,8 @@ void jkxNPC::CheckScoutArrival( ) {
 	const bool				academy = GetGameTitle( ) == jkx::GAME_JK3;
 	const int				now		= gameLocal.time;
 	const jk2::squadState_t state	= static_cast<jk2::squadState_t>( spawnArgs.GetInt( "squadState" ) );
-	const bool				scout	= state == jk2::squadState_t::SCOUT;
-	const bool point = academy && ( state == jk2::squadState_t::TRANSITION || state == jk2::squadState_t::RETREAT ) &&
+	const bool scout = state == jk2::squadState_t::SCOUT || ( academy && spawnArgs.FindKey( "scoutGoal" ) );
+	const bool point = ( state == jk2::squadState_t::TRANSITION || state == jk2::squadState_t::RETREAT ) &&
 					   spawnArgs.GetInt( "cp_point" ) &&
 					   spawnArgs.GetInt( "cp_enemy" ) == gameLocal.GetSpawnId( enemy.ent );
 	if ( ( !scout && !point ) || ( academy && !physicsObj.HasGroundContacts( ) &&
@@ -961,13 +1001,37 @@ void jkxNPC::CheckScoutArrival( ) {
 		return;
 	}
 	idActor			 &target  = *static_cast<idActor *>( enemy.ent.GetEntity( ) );
+	// The order is assigned immediately, but Outcast's stick timer holds
+	// the scout in place. Starting Q4 steering earlier would move it while
+	// ST_CheckMoveState still expects it to stand there and fire.
+	if ( scout && jk2::ScoutWaiting( academy, spawnArgs.GetInt( "stick" ), now ) ) {
+		return;
+	}
+	if ( scout && spawnArgs.FindKey( "scoutPending" ) ) {
+		const bool current = spawnArgs.GetInt( "scoutPending" ) == gameLocal.GetSpawnId( &target );
+		spawnArgs.Delete( "scoutPending" );
+		if ( !current || move.fl.moving ) {
+			spawnArgs.Delete( "scoutGoal" );
+			spawnArgs.Delete( "scoutStopAtLOS" );
+			spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::IDLE ) );
+			return;
+		}
+		const bool tracking = spawnArgs.FindKey( "scoutGoal" ) != NULL;
+		const bool started =
+			tracking ? MoveTo( spawnArgs.GetVector( "scoutGoal" ), jk2::TrackingRadius( academy ) ) : MoveToEnemy( );
+		if ( !started ) {
+			HoldTrooperPosition( *this );
+			return;
+		}
+	}
 	const bool		  visible = TargetVisibleSP( target, false );
 	jk2::squadState_t next	  = jk2::squadState_t::STAND_AND_SHOOT;
 	if ( move.moveCommand == MOVE_TO_ENEMY && move.goalEntity == enemy.ent ) {
 		const char *attack =
 			spawnArgs.GetString( "weapon_attack", spawnArgs.FindKey( "def_attack_bryar" ) ? "bryar" : "e11" );
-		if ( !scout || !visible || !jkx::TimerDone( spawnArgs, "stick", now ) || !InInfantryFiringCone( ) ||
-			 !HasRifleShot( target, InfantryMuzzle( attack ) ) ) {
+		const bool clear =
+			scout && !academy && visible && InInfantryFiringCone( ) && HasRifleShot( target, InfantryMuzzle( attack ) );
+		if ( !jk2::StopDirectHunt( academy, visible, clear ) ) {
 			return;
 		}
 	} else {
@@ -975,21 +1039,21 @@ void jkxNPC::CheckScoutArrival( ) {
 		if ( !moving && move.moveStatus != MOVE_STATUS_DONE ) {
 			return;
 		}
-		if ( scout && !academy && !jkx::TimerDone( spawnArgs, "stick", now ) ) {
-			return;
-		}
 		const float distance = ( target.GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
-		const int	radius	 = scout ? jk2::TrackingRadius( academy ) : 16;
+		// Academy STEER::GoTo may stop within 100 units. Its independent
+		// ST_CheckMoveState test still uses 16 or the optional LOS stop.
+		const int	radius = 16;
 		const bool	reached =
 			moving ? ReachedPos( move.moveDest, MOVE_TO_POSITION, radius )
 				   : point || ( spawnArgs.FindKey( "scoutGoal" ) &&
 								ReachedPos( spawnArgs.GetVector( "scoutGoal" ), MOVE_TO_POSITION, radius ) );
-		if ( !moving && !reached ) {
+		if ( !moving && !reached && !( academy && spawnArgs.FindKey( "scoutGoal" ) ) ) {
 			spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::IDLE ) );
 			return;
 		}
-		if ( !jkx::ScoutReachedSP( academy, reached, visible,
-								   spawnArgs.GetBool( point ? "cp_stopAtLOS" : "scoutStopAtLOS" ), distance ) ) {
+		const bool stopAtSight =
+			jk2::StopScoutAtSight( academy, scout, spawnArgs.GetBool( point ? "cp_stopAtLOS" : "scoutStopAtLOS" ) );
+		if ( !jkx::ScoutReachedSP( academy, reached, visible && stopAtSight, stopAtSight, distance ) ) {
 			spawnArgs.SetInt( "roamTime",
 							  now + ( academy ? DecisionDelay( 8000, 9000 ) : DecisionDelay( 4000, 8000 ) ) );
 			return;
@@ -1040,6 +1104,32 @@ void jkxNPC::RunAndShootSP( ) {
 
 void jkxNPC::UpdateInfantryCombat( ) {
 	jk2::squad_t *group = jk2::CombatSquad( *this );
+	const jk2::squadState_t state = static_cast<jk2::squadState_t>( spawnArgs.GetInt( "squadState" ) );
+	if ( state != jk2::squadState_t::SCOUT && GetGameTitle( ) == jkx::GAME_JK2 &&
+		 spawnArgs.FindKey( "scoutPending" ) ) {
+		spawnArgs.Delete( "scoutPending" );
+		spawnArgs.Delete( "scoutGoal" );
+	}
+	const bool ordered = spawnArgs.FindKey( "scoutGoal" ) || state == jk2::squadState_t::SCOUT ||
+						 state == jk2::squadState_t::TRANSITION || state == jk2::squadState_t::RETREAT;
+	if ( ordered && enemy.ent && IsType( jkxStormtrooper::Type ) && !gameLocal.isMultiplayer ) {
+		const bool advancing = move.fl.moving && move.startTime < gameLocal.time &&
+							   ( move.moveCommand == MOVE_TO_POSITION || move.moveCommand == MOVE_TO_ENEMY );
+		const bool failed	 = move.moveStatus == MOVE_STATUS_DEST_NOT_FOUND ||
+							   move.moveStatus == MOVE_STATUS_DEST_UNREACHABLE ||
+							   ( advancing && physicsObj.GetMoveResult( ) == MM_BLOCKED );
+		const bool hit		 = advancing && physicsObj.GetSlideMoveEntity( ) == enemy.ent.GetEntity( );
+		if ( jk2::HoldAfterMove( GetGameTitle( ) == jkx::GAME_JK3, failed, hit, !CanAcceptSquadGoal( ) ) ) {
+			if ( failed && group && !hit ) {
+				TransferMoveGoal( *group );
+			}
+			HoldTrooperPosition( *this );
+			StopMove( MOVE_STATUS_DONE );
+			TurnToward( enemy.lastKnownPosition );
+			UpdateAction( );
+			return;
+		}
+	}
 	if ( group ) {
 		Commander( *group );
 		if ( !enemy.ent ) {
@@ -1054,10 +1144,11 @@ void jkxNPC::UpdateInfantryCombat( ) {
 		if ( move.fl.moving ) {
 			StopMove( MOVE_STATUS_DONE );
 		}
-	} else if ( spawnArgs.GetBool( "cover_nearest" ) && UpdateCombatPoint( ) ) {
+	} else if ( !spawnArgs.FindKey( "scoutPending" ) && spawnArgs.GetBool( "cover_nearest" ) && UpdateCombatPoint( ) ) {
 		combat.tacticalCurrent = AITACTICAL_RANGED;
-	} else if ( !group && !enemy.fl.visible && move.moveCommand != MOVE_TO_ENEMY && CanAcceptSquadGoal( ) &&
-				!spawnArgs.GetInt( "cp_point" ) && MoveToEnemy( ) ) {
+	} else if ( !group && !spawnArgs.FindKey( "scoutPending" ) && !enemy.fl.visible &&
+				move.moveCommand != MOVE_TO_ENEMY && CanAcceptSquadGoal( ) && !spawnArgs.GetInt( "cp_point" ) &&
+				MoveToEnemy( ) ) {
 		spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::SCOUT ) );
 	}
 	CheckScoutArrival( );

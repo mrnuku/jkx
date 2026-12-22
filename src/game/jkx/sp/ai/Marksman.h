@@ -42,4 +42,27 @@ constexpr bool SniperSuppressSP( int aim, int now, int seen ) {
 constexpr bool SpecialistCrouchSP( bool sniper, bool moving, bool ducking, bool watching ) {
 	return !moving && ducking && ( !sniper || !watching );
 }
+
+// CP_HORZ_DIST_COLL flattens the second search in both games. Academy
+// also flattens that pass's visibility range test. Thermal always does.
+constexpr bool SpecialistPointSP( bool academy, bool thermal, bool second, float collectionSquared,
+								  float distanceSquared, float horizontalSquared, float visRange ) {
+	const float range = thermal || ( academy && second ) ? horizontalSquared : distanceSquared;
+	return collectionSquared < 512 * 512 && range <= visRange * visRange;
+}
+
+constexpr bool SpecialistRelocateSP( bool chase, bool otherGoal, bool ducking, bool roaming, int unseen ) {
+	return chase && !otherGoal && !ducking && !roaming && unseen > 3000;
+}
+
+constexpr int SpecialistHideSP( bool retreat, int maximum, int health ) {
+	return retreat && maximum > health ? ( maximum - health ) * 100 : 0;
+}
+
+// Sniper_EvaluateShot tests weak damageables without excluding clients.
+// Even an ally below 40 HP satisfies that retail branch. Grenadier_Attack
+// accepts only the target or another client on the enemy team.
+constexpr bool SpecialistShotSP( bool target, bool hostile, bool glass, bool damageable, int health, bool sniper ) {
+	return target || hostile || ( sniper && ( glass || ( damageable && health < 40 ) ) );
+}
 }

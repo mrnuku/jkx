@@ -8,6 +8,7 @@
 #include "../sp/weapon/Trigger.h"
 #include "../sp/NPCInventory.h"
 #include "../sp/ai/Companion.h"
+#include "../sp/ai/Marksman.h"
 #include "../sp/WeaponData.h"
 #include "../vehicle/Emplaced.h"
 #include "../sp/weapon/ThermalDrop.h"
@@ -53,6 +54,19 @@ void jkxNPC::OnEnemyChange( idEntity *oldEnemy ) {
 	if ( !oldEnemy && AcademyBehavior( ) && IsType( jkxStormtrooper::Type ) &&
 		 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) ) {
 		static_cast<jkxStormtrooper *>( this )->BeginAmbush( );
+	}
+}
+
+void jkx::AdjustAimSP( idDict &args, int change ) {
+	if ( jkx::TimerDone( args, "aimDebounce", gameLocal.time ) ) {
+		// Raven NPC_AimAdjust starts the first timer without improving aim.
+		// Subsequent updates cannot exceed the actor's authored accuracy.
+		if ( args.FindKey( "aimDebounce" ) ) {
+			args.SetInt( "currentAim",
+						 idMath::ClampInt( -30, args.GetInt( "aim", "3" ), args.GetInt( "currentAim" ) + change ) );
+		}
+		const int debounce = 500 + ( 3 - g_skill.GetInteger( ) ) * 100;
+		args.SetInt( "aimDebounce", gameLocal.time + debounce + jk2::RandomInteger( gameLocal.random, 1001 ) );
 	}
 }
 
@@ -104,17 +118,7 @@ void jkxNPC::UpdateFollowerAim( ) {
 	}
 	const idVec3   head	   = jk2::ActorHeadSpot( *static_cast<idActor *>( target ) );
 	const idAngles desired = ( head + offsets - muzzle ).ToAngles( );
-	if ( jkx::TimerDone( spawnArgs, "aimDebounce", gameLocal.time ) ) {
-		// Raven NPC_AimAdjust starts the first timer without improving aim.
-		// Subsequent updates cannot exceed the actor's authored accuracy.
-		if ( spawnArgs.FindKey( "aimDebounce" ) ) {
-			const int change = canShoot ? 2 : 1;
-			spawnArgs.SetInt( "currentAim", idMath::ClampInt( -30, spawnArgs.GetInt( "aim", "3" ),
-															  spawnArgs.GetInt( "currentAim" ) + change ) );
-		}
-		const int debounce = 500 + ( 3 - g_skill.GetInteger( ) ) * 100;
-		spawnArgs.SetInt( "aimDebounce", gameLocal.time + debounce + jk2::RandomInteger( gameLocal.random, 1001 ) );
-	}
+	jkx::AdjustAimSP( spawnArgs, canShoot ? 2 : 1 );
 	// ClientThink_real records lastAngles before applying this move's view command.
 	spawnArgs.SetAngles( "previousFollowAim", aim );
 	spawnArgs.SetInt( "followAimChanged", gameLocal.time );
@@ -754,11 +758,10 @@ static idVec3 SniperFaceEnemyJK3( jkxNPC &actor, idEntity &target, const idVec3 
 		trace_t trace;
 		gameLocal.TracePoint( &actor, trace, muzzle, spot, MASK_SHOT_BOUNDINGBOX, &actor );
 		idEntity *hit = gameLocal.GetTraceEntity( trace );
-		if ( !hit ||
-			 ( hit != &target &&
-			   !( hit->IsType( idActor::Type ) && target.IsType( idActor::Type ) &&
-				  static_cast<idActor *>( hit )->team == static_cast<idActor *>( &target )->team ) &&
-			   !( hit->CanTakeDamage( ) && hit->health < 40 ) && !hit->spawnArgs.GetBool( "breakable_glass" ) ) ) {
+		const bool hostile = hit && hit->IsType( idActor::Type ) && target.IsType( idActor::Type ) &&
+							 static_cast<idActor *>( hit )->team == static_cast<idActor &>( target ).team;
+		if ( !hit || !jkx::SpecialistShotSP( hit == &target, hostile, hit->spawnArgs.GetBool( "breakable_glass" ),
+											 hit->CanTakeDamage( ), hit->health, true ) ) {
 			break;
 		}
 	}

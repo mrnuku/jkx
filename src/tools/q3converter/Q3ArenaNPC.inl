@@ -18,8 +18,8 @@ static bool ExportR5Pain( assetSet_t &assets, const char *scene, uint64_t &work,
 	return PublishSceneMedia( root + ".sndshd", shaders.c_str( ), shaders.Length( ), output, owned );
 }
 
-// The non-vehicle Siege NPCs have their own skeletons. R5-D2 shares
-// R2-D2's animation bank, including its unusually short idle clip.
+// R5-D2 shares R2-D2's animation bank. Infantry uses the Academy MP player
+// skeleton and channels with the skin and scale from the selected NPC profile.
 static bool ExportArenaNPC( const char *base, const char *scene, const char *role, assetSet_t &assets, idStr &decl,
 							uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	idDict profile;
@@ -31,7 +31,8 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	const idStr name	 = idStr( outputNamespace.assets ) + "_" + scene + "_npc_" + role;
 	const idStr stem	 = idStr( scene ) + "_npc_" + role;
 	const idStr path	 = outputNamespace.Assets( "models" ) + stem;
-	const idStr rig		 = model == "r5d2" ? "r2d2" : model.c_str( );
+	const bool	humanoid = model != "r5d2" && model != "wampa" && model != "rancor";
+	const idStr rig		 = humanoid ? "_humanoid" : model == "r5d2" ? "r2d2" : model.c_str( );
 	const idStr mesh	 = "models/players/" + model + "/model.glm";
 	const idStr gla		 = "models/players/" + rig + "/" + rig + ".gla";
 	const idStr material = "models/players/" + model + "/model_" + skin + ".skin";
@@ -43,8 +44,8 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		return false;
 	}
 	const int before = owned.Num( );
-	ExportSkeletal( base, mesh, gla, stem, NULL, NULL, material, 0.0f, false, &owned, NULL, NULL, NULL, 1, false, NULL,
-					false, false, false, false, false, false, scale );
+	ExportSkeletal( base, mesh, gla, stem, NULL, NULL, material, 0.0f, humanoid, &owned, NULL, NULL, NULL, 1, false,
+					NULL, humanoid, false, false, false, false, false, scale );
 	if ( owned.Num( ) <= before ) {
 		return false;
 	}
@@ -88,6 +89,20 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		}
 	}
 	decl += "model " + name + "_model {\nmesh " + path + ".md5mesh\n";
+	if ( humanoid ) {
+		// NPCSpawner converts the Q3 actor origin to a feet-based Q4 hull.
+		decl += "offset ( 0 0 24 )\n";
+		decl += playerChannels;
+		// PainJK3MP samples the full Academy range by authored name.
+		for ( int pose = 3; pose <= 18; ++pose ) {
+			const idStr reaction  = va( "BOTH_PAIN%d", pose );
+			const char *animation = clips.GetString( reaction );
+			if ( !*animation ) {
+				return false;
+			}
+			decl += va( "anim %s \"%s\"\n", reaction.c_str( ), animation );
+		}
+	}
 	const char *const aliases[][ 2 ] = {
 		{ "idle", "BOTH_STAND1" }, { "walk", "BOTH_WALK1" }, { "run", "BOTH_RUN1" }, { "death", "BOTH_DEATH1" } };
 	for ( const char *const( &alias )[ 2 ] : aliases ) {
@@ -144,16 +159,19 @@ static bool ExportArenaNPCs( const entityView_t &entities, const char *base, con
 	idDict seen;
 	idStr  decl;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
-		const char *role = ArenaNPCRole( entities, i );
-		if ( !role || seen.FindKey( role ) ) {
-			continue;
+		const arenaNPC_t  npc	  = ArenaNPCRole( entities, i );
+		const char *const roles[] = { npc.role, npc.alternate };
+		for ( const char *role : roles ) {
+			if ( !role || seen.FindKey( role ) ) {
+				continue;
+			}
+			if ( !work || !ExportArenaNPC( base, scene, role, assets, decl, work, output, owned ) ) {
+				common->Warning( "jkxQ3Convert: could not export arena NPC %s", role );
+				return false;
+			}
+			--work;
+			seen.SetBool( role, true );
 		}
-		if ( !work || !ExportArenaNPC( base, scene, role, assets, decl, work, output, owned ) ) {
-			common->Warning( "jkxQ3Convert: could not export arena NPC %s", role );
-			return false;
-		}
-		--work;
-		seen.SetBool( role, true );
 	}
 	if ( ( seen.FindKey( "r5d2" ) || seen.FindKey( "r5d2_imp" ) ) &&
 		 !ExportR5Pain( assets, scene, work, output, owned ) ) {
@@ -166,17 +184,16 @@ static bool ExportArenaNPCs( const entityView_t &entities, const char *base, con
 // The same cast can be staged before its owning Siege map is converted.
 // Keep the profile definitions separate from map-local spawners and media.
 static void ExportArenaCast( const char *base ) {
-	assetSet_t		  assets;
-	idList<idStr>	  owned;
-	idStr			  decl;
-	const char *const roles[] = { "rancor", "wampa", "r5d2", "r5d2_imp" };
-	uint64_t		  work	  = 512u * 1024u * 1024u;
-	uint64_t		  output  = 512u * 1024u * 1024u;
+	assetSet_t	  assets;
+	idList<idStr> owned;
+	idStr		  decl;
+	uint64_t	  work	 = 512u * 1024u * 1024u;
+	uint64_t	  output = 512u * 1024u * 1024u;
 	if ( !OpenSources( base, assets ) ) {
 		return;
 	}
 	bool success = true;
-	for ( const char *role : roles ) {
+	for ( const char *role : arenaRoles ) {
 		if ( !ExportArenaNPC( base, "arena", role, assets, decl, work, output, owned ) ) {
 			common->Warning( "jkxQ3Convert: arena profile failed: %s", role );
 			success = false;
