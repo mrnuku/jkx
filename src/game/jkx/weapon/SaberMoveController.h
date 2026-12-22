@@ -86,7 +86,20 @@ public:
 	bool PushSaberLock( int rank );
 	bool UpdateSaberLock( idActor &actor, bool interrupted );
 	void WriteLock( idBitMsgDelta &msg ) const;
-	static bool ReadLock( const idBitMsgDelta &msg, jkxSaberMoveController *controller, idPlayer *player );
+
+	struct lockSnapshot_t {
+		int pose;
+		int other;
+		int deadline;
+		int frame;
+		int hits;
+		int release;
+	};
+
+	static lockSnapshot_t LockSnapshot( const idBitMsgDelta &msg );
+	int LockChain( ) const;
+	static bool ReadLock( const lockSnapshot_t &state, int chain, jkxSaberMoveController *controller,
+						  idPlayer *player );
 	static bool BeginKyleGrab( idActor &attacker, idActor &victim, bool throwGrab );
 	static bool BeginSaberLock( idActor &a, idActor &b, jkx::saberMoveName_t cut );
 
@@ -173,6 +186,10 @@ private:
 	int					 weaponReadyAfterLock = 0;
 	int					 saberLockHits		  = 0;
 	int					 networkRelease		  = 0;
+	int					 lockPairMP			  = 0;
+	idVec3				 lockHand			  = vec3_origin;
+	idVec3				 lockMomentum		  = vec3_origin;
+	int					 lockSampleTime		  = -1;
 	idList<int>			 pendingLockTaps;
 	int					 lockSnapshotTime	  = 0;
 	int					 lockPushTime		  = 0;
@@ -184,7 +201,7 @@ private:
 	void ReleaseDuel( idActor &actor, idActor &other, int result, bool shove );
 	void PlayLockRelease( idActor &actor, const jkx::lockRelease_t &release );
 	void BreakSaberLock( idActor &actor, jkx::saberLockResult_t result, bool winner, bool animate,
-						 jkx::lockFinisher_t finisher = jkx::LOCK_FINISH_NONE );
+						 jkx::lockFinisher_t finisher = jkx::LOCK_FINISH_NONE, bool superBreakSP = false );
 	void ShowFrame( idActor &actor );
 	int Pressure( idActor &actor, bool &push );
 

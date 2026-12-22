@@ -13,12 +13,19 @@ static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t>
 			if ( token.Icmp( role ) || !lex.CheckTokenString( "{" ) ) {
 				continue;
 			}
+			duelistScale_t scale;
 			while ( lex.ReadToken( &token ) && token != "}" ) {
 				idToken value;
 				if ( !lex.ReadTokenOnLine( &value ) || value == "}" ) {
 					return false;
 				}
 				value.ToLower( );
+				const bool uniform = !token.Icmp( "scale" );
+				if ( uniform || !token.Icmp( "scaleX" ) || !token.Icmp( "scaleY" ) ) {
+					scale.Apply( uniform || !token.Icmp( "scaleX" ), uniform || !token.Icmp( "scaleY" ),
+								 atoi( value ) );
+				}
+
 				// NPC_ParseParms permits zero sight. Ignore negative overrides without
 				// erasing an earlier range and leave the map's distanceCull to spawn.
 				if ( !token.Icmp( "visrange" ) && ( !value.IsNumeric( ) || atof( value ) < 0.0 ) ) {
@@ -37,6 +44,9 @@ static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t>
 				profile.Set( token, value );
 				lex.SkipRestOfLine( );
 			}
+			if ( scale.LockOffset( ) != 0.0f ) {
+				profile.SetFloat( "saberLockDistanceOffset", scale.LockOffset( ) );
+			}
 			return token == "}" && profile.FindKey( "class" ) &&
 				   ( vehicle ? !idStr::Icmp( profile.GetString( "class" ), "class_vehicle" )
 							 : profile.FindKey( "playerModel" ) != NULL );
@@ -47,6 +57,9 @@ static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t>
 
 static void DuelistDefinition( const char *role, const idStr &mesh, const idDict &profile, idStr &out ) {
 	out += va( "entityDef academy_%s\n{\n", role );
+	if ( profile.FindKey( "saberLockDistanceOffset" ) ) {
+		out += va( "\"saberLockDistanceOffset\" \"%s\"\n", profile.GetString( "saberLockDistanceOffset" ) );
+	}
 	out += R"def("inherit" "humanoid_death"
 "spawnclass" "jkxJedi"
 "title" "jk3"

@@ -2661,7 +2661,7 @@ static void ThrownHiltImpact( jkxMultiplayerPlayer &owner, idAnimatedEntity &hil
 
 // saberKnockOutOfHand uses the current stored base, avoiding a second
 // skeleton reconstruction. The caller supplies the blade sampled this frame.
-bool jkxMultiplayerPlayer::KnockSaberOutJK3MP( const idVec3 &base, const idVec3 &velocity ) {
+bool jkxMultiplayerPlayer::KnockSaberOutJK3MP( const idVec3 &base, const idVec3 &velocity, bool duelLoss ) {
 	if ( !gameLocal.isServer || GetGameTitle( ) != jkx::GAME_JK3 || health <= 0 || spectating || !weapon ||
 		 !weapon->IsType( jkxWeaponSaber::Type ) ) {
 		return false;
@@ -2670,7 +2670,8 @@ bool jkxMultiplayerPlayer::KnockSaberOutJK3MP( const idVec3 &base, const idVec3 
 	const idDict				 *primary = jkx::SaberDefinition( spawnArgs.GetString( "sab_primary" ) );
 	const int					  now	  = gameLocal.time;
 	if ( !jkx::SaberDisarmMP( predicted.flight.rank != 0, moves.Paired( ),
-							  primary && primary->GetBool( "disarmable", "1" ), moves.LockWeaponUntil( ), now ) ) {
+							  primary && primary->GetBool( "disarmable", "1" ), moves.LockWeaponUntil( ), now,
+							  duelLoss ) ) {
 		return false;
 	}
 	downedSaber = jkxDeadSaber::MakeDeadSaber( *this, base, velocity, idAngles( 0, viewAngles.yaw, 0 ), true );
@@ -4323,16 +4324,17 @@ int jkxMultiplayerPlayer::ScaleSaberTraceMP( int raw, int bladeIndex ) const {
 }
 
 float jkxMultiplayerPlayer::SaberTraceJK3( jkx::saberMoveName_t move, int style, int time, int start, int end,
-										   int power, float scale, bool transition ) const {
+										   int power, float scale, bool transition, bool superBreak ) const {
 	const int mode = jkx::SaberDamageModeJK3MP( );
 	if ( mode ) {
 		const bool duel = gameLocal.gameType == GAME_DUEL || gameLocal.gameType == GAME_TOURNEY;
 		return jkx::SaberRateJK3MP( move, mode, power, duel || jkx::SiegeJK3MP( ), time, saberAttackWound,
-									saberIdleWound, transition );
+									saberIdleWound, transition || superBreak,
+									gameLocal.serverInfo.GetInt( "g_saberRealisticCombat" ) );
 	}
-	return ScaleBladeDamageJK3MP(
-		jkx::SaberTraceDamageJK3MP( move, style, time, start, end, saberAttackWound, saberIdleWound, transition ),
-		scale, BrokenLimbsAtJK3( time ) );
+	return ScaleBladeDamageJK3MP( jkx::SaberTraceDamageJK3MP( move, style, time, start, end, saberAttackWound,
+															  saberIdleWound, transition || superBreak ),
+								  scale, BrokenLimbsAtJK3( time ) );
 }
 
 void jkxMultiplayerPlayer::ReplaySaberWounds( ) {
@@ -4345,7 +4347,7 @@ void jkxMultiplayerPlayer::ReplaySaberWounds( ) {
 		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 			command.replayDamage =
 				int( SaberTraceJK3( command.move, command.style, command.time, command.strikeStart, command.strikeEnd,
-									command.power, command.profileScale, command.transition ) );
+									command.power, command.profileScale, command.transition, command.superBreak ) );
 			if ( command.replayDamage ) {
 				jkx::RecordSaberWoundJK3MP( command.time, command.contact, saberIdleWound, saberAttackWound,
 											jkx::SaberDamageModeJK3MP( ) );
@@ -4734,7 +4736,8 @@ jkx::damageFlagsMP_t jkx::DamageFlagsMP( const idDict &damageDef, const idEntity
 
 bool jkx::SaberDamageMP( const char *name ) {
 	return !idStr::Icmp( name, "damage_saber_1" ) || !idStr::Icmp( name, "damage_saber_2" ) ||
-		   !idStr::Icmp( name, "damage_saber_3" ) || !idStr::Icmp( name, "damage_saber_contact" );
+		   !idStr::Icmp( name, "damage_saber_3" ) || !idStr::Icmp( name, "damage_saber_contact" ) ||
+		   !idStr::Icmp( name, "damage_saber_duel_loss" );
 }
 
 jkx::damageImpulseMP_t jkx::DamageImpulseMP( bool academy, int damage, const idDict &damageDef ) {
