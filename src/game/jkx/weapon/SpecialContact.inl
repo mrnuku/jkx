@@ -54,7 +54,7 @@ static bool ContactPoint( idActor &actor, kickPose_t pose, bool second, idVec3 &
 	return GetBoltPosition( actor, marker, joint, point );
 }
 
-static void ContactThrowSP( idActor &target, const idVec3 &direction, float strength ) {
+void ContactThrowSP( idActor &target, const idVec3 &direction, float strength ) {
 	const bool academy = target.GetGameTitle( ) == GAME_JK3;
 	if ( target.fl.noknockback || ( academy && ( ForceClass( target, "atst" ) || ForceClass( target, "rancor" ) ||
 												 ForceClass( target, "sand_creature" ) ) ) ) {

@@ -39,6 +39,12 @@ public:
 								idEntity *attacker = NULL );
 	bool UpdateAnimationHold( );
 	bool CanReceiveGrapple( );
+	~jkxNPC( ) override;
+	bool CaptureVictimJK3( idActor &victim, const char *joint );
+	idActor *HeldVictimJK3( ) const;
+	bool CanReleaseVictimJK3( ) const;
+	void ReleaseVictimJK3( );
+	void UpdateVictimJK3( );
 
 	bool ContactFall( ) {
 		return health > 0 && !IsInVehicle( ) && BeginFall( 2, false );
@@ -191,6 +197,10 @@ protected:
 	void Event_BeginJK3MP( );
 	void ThinkJK3MP( );
 	bool CreatureBehaviorJK3MP( );
+	void BeastBehaviorJK3MP( bool rancor );
+	void BeastAttackJK3MP( bool rancor, float distance, bool charge );
+	void BeastContactJK3MP( const char *joint, float radius, bool grab, bool smash, bool bite, bool backhand );
+	bool BeastRoarJK3MP( bool rancor );
 	void CreatureAttackJK3MP( bool mine, float height );
 	void CreatureContactJK3MP( bool mine, int damage );
 	bool RunBehaviorJK3MP( );

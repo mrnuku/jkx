@@ -1,0 +1,346 @@
+#include "Beast.h"
+#include "../../ai/BeastPolicy.h"
+#include "../../mp/Player.h"
+
+namespace jkx {
+
+static void BeastSoundJK3MP( jkxNPC &source, const char *key ) {
+	if ( *source.spawnArgs.GetString( key ) ) {
+		source.StartSound( key, SND_CHANNEL_ANY, 0, true, NULL );
+	}
+}
+
+static void BeastThrowJK3MP( idActor &victim, float yaw, float strength ) {
+	const float mass  = victim.spawnArgs.GetFloat( "physicsBounce" );
+	const float speed = g_knockback.GetFloat( ) * strength / ( mass > 0 ? mass : 200 );
+	const float turn  = jk2::RandomFloat( gameLocal.random, 25, 50 );
+	const float pitch = jk2::RandomFloat( gameLocal.random, -25, -15 );
+	idVec3		push  = idAngles( pitch, yaw + turn, 0 ).ToForward( ) * speed;
+	idPhysics  *body  = victim.GetPhysics( );
+	if ( body->GetGravity( ).z < 0 ) {
+		push.x *= 0.8f;
+		push.y *= 0.8f;
+		push.z *= 1.5f;
+	}
+	body->SetLinearVelocity( body->GetLinearVelocity( ) + push );
+}
+
+} // namespace jkx
+
+void jkxNPC::BeastContactJK3MP( const char *joint, float radius, bool grab, bool smash, bool bite, bool backhand ) {
+	const bool rancor = jkx::SpeciesJK3MP( this, "rancor" );
+	idVec3	   origin;
+	idMat3	   axis;
+	if ( bite ) {
+		// Rancor_Bite requests crotchBolt. UpdateClientRenderinfo clears
+		// that humanoid bolt and Rancor_SetBolts never assigns it. Ghoul2
+		// returns the world transform's origin for the invalid bolt.
+		origin = jkx::OutcastActorOrigin( *this );
+	} else if ( !jkx::MonsterJointJK3( *this, joint, origin, axis ) ) {
+		return;
+	}
+	if ( smash ) {
+		jkx::AddAlertEventJK3MP( *this, jkx::OutcastActorOrigin( *this ), 512, jkx::alertLevel_t::DANGER,
+								 jkx::alertType_t::SOUND );
+	}
+	// Wampa_Slash rolls once per swipe. Rancor damage is rolled for each victim.
+	const int slash = rancor	 ? 0
+					  : backhand ? 10 + jk2::RandomInteger( gameLocal.random, 6 )
+								 : 20 + jk2::RandomInteger( gameLocal.random, 11 );
+	idEntity *nearby[ 128 ];
+	const int count =
+		gameLocal.EntitiesTouchingBounds( this, idBounds( origin, origin ).Expand( radius ), -1, nearby, 128 );
+	for ( int i = 0; i < count; ++i ) {
+		if ( nearby[ i ] == this || !nearby[ i ]->IsType( idActor::Type ) ) {
+			continue;
+		}
+		idActor	   &actor	   = *static_cast<idActor *>( nearby[ i ] );
+		const float distanceSq = ( jkx::OutcastActorOrigin( actor ) - origin ).LengthSqr( );
+		if ( distanceSq > radius * radius || ( rancor && jkx::CapturedJK3( actor ) ) ) {
+			continue;
+		}
+		const char *kind = actor.spawnArgs.GetString( "npc_class" );
+		if ( grab && !HeldVictimJK3( ) && jkx::BeastGrabClassJK3( kind ) && CaptureVictimJK3( actor, "*r_hand" ) ) {
+			SetEnemy( &actor );
+			const int end = animator.CurrentAnim( ANIMCHANNEL_ALL )->GetEndTime( );
+			spawnArgs.SetInt( "attacking",
+							  Max( end, gameLocal.time ) + 500 + jk2::RandomInteger( gameLocal.random, 2001 ) );
+			if ( actor.health > 0 ) {
+				// Rancor_Swing invokes the pain callback without subtracting health.
+				actor.Pain( this, this, 100, vec3_origin, INVALID_JOINT );
+			}
+			continue;
+		}
+		const bool stagger = jkx::BeastStaggerClassJK3( kind );
+		const bool inner   = distanceSq < 64 * 64;
+		int		   damage  = slash;
+		if ( bite ) {
+			damage = 15 + jk2::RandomInteger( gameLocal.random, 16 );
+		} else if ( smash && inner ) {
+			damage = 10 + jk2::RandomInteger( gameLocal.random, 16 );
+		} else if ( rancor && !smash && stagger ) {
+			damage = 25 + jk2::RandomInteger( gameLocal.random, 16 );
+		}
+		if ( damage ) {
+			actor.Damage( this, this, vec3_origin, "damage_beast_melee", float( damage ), INVALID_JOINT );
+		}
+		jkx::BeastSoundJK3MP( *this, bite ? "snd_chomp" : "snd_swipehit" );
+		bool knock = false;
+		if ( smash ) {
+			knock = stagger && ( inner || actor.GetPhysics( )->HasGroundContacts( ) );
+		} else if ( rancor && !bite && stagger ) {
+			jkx::BeastThrowJK3MP( actor, viewAxis[ 0 ].ToYaw( ), 250 );
+			knock = true;
+		} else if ( backhand && stagger && idStr::Icmp( kind, "wampa" ) ) {
+			jkx::BeastThrowJK3MP( actor, viewAxis[ 0 ].ToYaw( ), 65 );
+			knock = jk2::RandomInteger( gameLocal.random, 2 ) != 0;
+		} else if ( !rancor && !backhand ) {
+			knock = !jk2::RandomInteger( gameLocal.random, 4 );
+		}
+		if ( knock && actor.health > 0 && actor.IsType( jkxMultiplayerPlayer::Type ) ) {
+			jkxMultiplayerPlayer &player = static_cast<jkxMultiplayerPlayer &>( actor );
+			if ( !player.UsingEmplaced( ) && !player.IsInVehicle( ) ) {
+				player.KnockDown( );
+			}
+		}
+	}
+}
+
+bool jkxNPC::BeastRoarJK3MP( bool rancor ) {
+	const int now = gameLocal.time;
+	if ( !jkx::BeastRoarReadyJK3MP( rancor, spawnArgs.GetInt( "roarTime" ), now ) ) {
+		return false;
+	}
+	spawnArgs.SetInt( "roarTime", rancor ? 1 : now + 5000 + jk2::RandomInteger( gameLocal.random, 15001 ) );
+	const char *gesture	 = rancor									   ? "BOTH_STAND1TO2"
+						   : jk2::RandomInteger( gameLocal.random, 2 ) ? "BOTH_GESTURE2"
+																	   : "BOTH_GESTURE1";
+	const int	duration = jkx::PlayClipJK3MP( animator, gesture );
+	spawnArgs.SetInt( "rageTime", now + duration );
+	return duration > 0;
+}
+
+void jkxNPC::BeastAttackJK3MP( bool rancor, float distance, bool charge ) {
+	using jkx::beastAttack_t;
+	const int now  = gameLocal.time;
+	idActor	 *held = rancor ? HeldVictimJK3( ) : NULL;
+	if ( !spawnArgs.FindKey( "attacking" ) ) {
+		jkx::beastStrike_t strike;
+		if ( rancor ) {
+			const bool bite	 = held && held->health > 0 && jk2::RandomInteger( gameLocal.random, 2 );
+			const bool smash = !held && !charge && !jk2::RandomInteger( gameLocal.random, 2 );
+			strike			 = jkx::RancorStrikeJK3MP( held != NULL, bite, charge, smash );
+		} else {
+			const bool slash = jk2::RandomInteger( gameLocal.random, 3 ) != 0;
+			const bool leap =
+				!slash && !charge && distance > 270 && distance < 430 && !jk2::RandomInteger( gameLocal.random, 2 );
+			strike = jkx::WampaStrikeJK3MP( slash, charge, leap );
+			spawnArgs.Delete( "wampaGaitUntil" );
+		}
+		const int duration = jkx::PlayClipJK3MP( animator, strike.clip );
+		if ( !duration ) {
+			return;
+		}
+		if ( move.moveCommand == MOVE_TO_ENEMY ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		if ( strike.attack == beastAttack_t::Charge || strike.attack == beastAttack_t::Leap ) {
+			idVec3 velocity = idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( ) * ( distance * 1.5f );
+			velocity.z		= 150;
+			physicsObj.SetLinearVelocity( velocity );
+		} else if ( strike.attack == beastAttack_t::Devour && held && held->health > 0 ) {
+			jkx::MonsterPoseJK3( *held, "BOTH_FALLDEATH1" );
+		}
+		spawnArgs.SetInt( "beastAttack", int( strike.attack ) );
+		spawnArgs.SetInt( "attack_dmg", now + strike.delay );
+		spawnArgs.SetInt( "attacking", now + duration + int( jk2::RandomFloat( gameLocal.random, 0, 200 ) ) );
+	}
+	const beastAttack_t attack = static_cast<beastAttack_t>( spawnArgs.GetInt( "beastAttack" ) );
+	const bool			first  = jkx::TimerDone2( spawnArgs, "attack_dmg", now, true );
+	const bool			second = !first && jkx::TimerDone2( spawnArgs, "attack_dmg2", now, true );
+	if ( first || second ) {
+		switch ( attack ) {
+			case beastAttack_t::Slash:
+			case beastAttack_t::Leap:
+				BeastContactJK3MP( first ? "*r_hand" : "*l_hand", 88, false, false, false, false );
+				if ( first ) {
+					spawnArgs.SetInt( "attack_dmg2", now + 100 );
+				}
+				break;
+			case beastAttack_t::Backhand:
+				if ( first ) {
+					BeastContactJK3MP( "*l_hand", 88, false, false, false, true );
+				}
+				break;
+			case beastAttack_t::Smash:
+				if ( first ) {
+					BeastContactJK3MP( "*l_hand", 128, false, true, false, false );
+				}
+				break;
+			case beastAttack_t::Swing:
+				if ( first ) {
+					BeastContactJK3MP( "*r_hand", 88, true, false, false, false );
+				}
+				break;
+			case beastAttack_t::Charge:
+				BeastContactJK3MP( NULL, 100, false, false, true, false );
+				if ( first ) {
+					spawnArgs.SetInt( "attack_dmg2", now + 450 );
+				}
+				break;
+			case beastAttack_t::Bite:
+				if ( first && held ) {
+					held->Damage( this, this, vec3_origin, "damage_beast_melee",
+								  25 + jk2::RandomInteger( gameLocal.random, 16 ), INVALID_JOINT );
+					if ( held->health <= 0 ) {
+						jkx::MonsterPoseJK3( *held, "BOTH_SWIM_IDLE1" );
+					}
+					jkx::BeastSoundJK3MP( *this, "snd_chomp" );
+				}
+				break;
+			case beastAttack_t::Devour:
+				if ( held ) {
+					if ( held->health > 0 ) {
+						held->Damage( this, this, vec3_origin, "damage_beast_melee", held->health + 10, INVALID_JOINT );
+					}
+					if ( first ) {
+						jkx::MonsterPoseJK3( *held, "BOTH_SWIM_IDLE1" );
+						spawnArgs.SetInt( "attack_dmg2", now + 1350 );
+						jkx::BeastSoundJK3MP( *this, "snd_swipehit" );
+					} else {
+						jkx::BeastSoundJK3MP( *this, "snd_chomp" );
+						if ( CaptureVictimJK3( *held, "*head_mouth" ) ) {
+							held->Hide( );
+							spawnArgs.SetInt( "clearGrabbed", now + 2600 );
+						} else {
+							ReleaseVictimJK3( );
+						}
+					}
+				}
+				break;
+		}
+	} else if ( attack == beastAttack_t::Swing ) {
+		const int remaining = animator.CurrentAnim( ANIMCHANNEL_ALL )->GetEndTime( ) - now;
+		if ( jkx::RancorSwingJK3( false, remaining ) ) {
+			const bool grab = remaining < 1200 || remaining > 1350 || !jk2::RandomInteger( gameLocal.random, 3 );
+			BeastContactJK3MP( "*r_hand", 88, grab, false, false, false );
+		}
+	}
+	jkx::TimerDone2( spawnArgs, "attacking", now, true );
+	if ( attack == beastAttack_t::Slash && distance > physicsObj.GetBounds( )[ 1 ].x + 48 ) {
+		MoveToEnemy( );
+	}
+}
+
+void jkxNPC::BeastBehaviorJK3MP( bool rancor ) {
+	const int	 now	= gameLocal.time;
+	const idVec3 origin = jkx::OutcastActorOrigin( *this );
+	if ( rancor ) {
+		jkx::AddAlertEventJK3MP( *this, origin, 1024, jkx::alertLevel_t::DANGER_GREAT, jkx::alertType_t::SIGHT, false,
+								 50 );
+		// Rancor_Crush only hits a grounded humanoid client beneath the feet.
+		idEntity *under = physicsObj.GetGroundEntity( );
+		if ( under && under->IsType( idActor::Type ) &&
+			 ( under->IsType( idPlayer::Type ) ||
+			   under->GetAnimator( )->GetJointHandle( "thoracic" ) != INVALID_JOINT ) ) {
+			under->Damage( this, this, vec3_origin, "damage_beast_crush", 200, INVALID_JOINT );
+		}
+		const idAnimBlend *pose = animator.CurrentAnim( ANIMCHANNEL_ALL );
+		if ( jkx::TimerDone2( spawnArgs, "clearGrabbed", now, true ) ||
+			 ( HeldVictimJK3( ) && pose && pose->GetEndTime( ) > now &&
+			   !idStr::Icmp( pose->AnimFullName( ), "BOTH_PAIN2" ) && !jk2::RandomInteger( gameLocal.random, 4 ) &&
+			   CanReleaseVictimJK3( ) ) ) {
+			ReleaseVictimJK3( );
+		}
+	}
+	idEntity *enemyActor = GetEnemy( );
+	if ( !jkx::TimerDone( spawnArgs, "rageTime", now ) ) {
+		if ( rancor ) {
+			jkx::AddAlertEventJK3MP( *this, origin, 1024, jkx::alertLevel_t::DANGER_GREAT, jkx::alertType_t::SOUND );
+		}
+		if ( enemyActor ) {
+			TurnToward( jkx::ArenaSenseOrigin( *enemyActor ) );
+		}
+		return;
+	}
+	if ( !rancor && enemyActor && !jkx::TimerDone( spawnArgs, "attacking", now ) ) {
+		const idVec3 spot = jkx::ArenaSenseOrigin( *enemyActor );
+		TurnToward( spot );
+		BeastAttackJK3MP( false, ( spot - origin ).Length( ), false );
+		return;
+	}
+	if ( enemyActor || HeldVictimJK3( ) ) {
+		if ( now > angryNoiseJK3MP ) {
+			jkx::BeastSoundJK3MP( *this,
+								  va( "snd_anger%d", 1 + jk2::RandomInteger( gameLocal.random, rancor ? 3 : 2 ) ) );
+			angryNoiseJK3MP = now + 5000 + gameLocal.random.RandomInt( 5001 );
+		} else if ( rancor ) {
+			jkx::AddAlertEventJK3MP( *this, origin, 512, jkx::alertLevel_t::DANGER_GREAT, jkx::alertType_t::SOUND );
+		}
+		if ( HeldVictimJK3( ) ) {
+			if ( !spawnArgs.FindKey( "clearGrabbed" ) && !jkx::TimerDone2( spawnArgs, "takingPain", now, true ) ) {
+				BeastAttackJK3MP( true, 0, false );
+			}
+			return;
+		}
+	} else {
+		if ( now > idleNoiseJK3MP ) {
+			jkx::BeastSoundJK3MP( *this, rancor ? va( "snd_snort%d", 1 + jk2::RandomInteger( gameLocal.random, 2 ) )
+												: "snd_anger3" );
+			idleNoiseJK3MP = now + 2000 + gameLocal.random.RandomInt( 2001 );
+			if ( rancor ) {
+				jkx::AddAlertEventJK3MP( *this, origin, 384, jkx::alertLevel_t::DANGER, jkx::alertType_t::SOUND );
+			}
+		}
+		UpdateGoalJK3MP( );
+		if ( spawnArgs.GetBool( "look_for_enemies", "1" ) && !move.goalEntity &&
+			 jkx::TimerDone( spawnArgs, "patrolTime", now ) ) {
+			spawnArgs.SetInt( "patrolTime", now + int( jk2::RandomFloat( gameLocal.random, 0, 10000 ) ) );
+		}
+		PerceptionJK3MP( );
+		return;
+	}
+	PerceptionJK3MP( );
+	enemyActor = GetEnemy( );
+	if ( !enemyActor || enemyActor->health <= 0 ) {
+		UpdateGoalJK3MP( );
+		return;
+	}
+	const idVec3 spot	 = jkx::ArenaSenseOrigin( *enemyActor );
+	const idVec3 eyes	 = rancor ? jk2::ActorHeadSpot( *this ) : origin;
+	const bool	 visible = jkx::ClearSightJK3MP( *this, *enemyActor, eyes, spot, 3 ) ||
+						   ( rancor && enemyActor->IsType( idActor::Type ) &&
+							 jkx::ClearSightJK3MP( *this, *enemyActor, eyes,
+												   jk2::ActorHeadSpot( static_cast<idActor &>( *enemyActor ) ), 3 ) );
+	if ( !visible ) {
+		if ( !rancor && !jk2::RandomInteger( gameLocal.random, 11 ) && BeastRoarJK3MP( false ) ) {
+			return;
+		}
+		if ( !MoveToEnemy( ) && rancor ) {
+			lookForNewEnemyJK3MP = 0;
+			++blockedMovesJK3MP;
+		}
+		return;
+	}
+	TurnToward( spot );
+	const idVec3   delta	= spot - origin;
+	const float	   distance = delta.Length( );
+	const bool	   advance	= jkx::AdvanceCreatureJK3MP( rancor, physicsObj.GetBounds( )[ 1 ].x, delta.LengthSqr( ) );
+	const idAngles aim		= delta.ToAngles( );
+	const bool charge = advance &&
+						jkx::BeastChargeJK3MP( rancor, distance, idMath::AngleDelta( aim.yaw, viewAxis[ 0 ].ToYaw( ) ),
+											   idMath::AngleNormalize180( aim.pitch ) ) &&
+						!jk2::RandomInteger( gameLocal.random, 10 );
+	if ( ( ( advance && !charge ) || ( !rancor && spawnArgs.FindKey( "takingPain" ) ) ) &&
+		 jkx::TimerDone( spawnArgs, "attacking", now ) ) {
+		if ( !jkx::TimerDone2( spawnArgs, "takingPain", now, true ) ) {
+			UpdateGoalJK3MP( );
+		}
+		return;
+	}
+	if ( !rancor && ( ( !jk2::RandomInteger( gameLocal.random, 21 ) && BeastRoarJK3MP( false ) ) ||
+					  jk2::RandomInteger( gameLocal.random, 2 ) ) ) {
+		return;
+	}
+	BeastAttackJK3MP( rancor, distance, charge );
+}

@@ -1,0 +1,24 @@
+entityDef damage_beast_melee {
+ "damage" "1"
+ "scaleEntityDamage" "1"
+ "knockback" "0"
+ "noKnockback" "1"
+ "noDifficultyScale" "1"
+ "noDynamicProtection" "1"
+ "noArmor" "1"
+}
+
+entityDef damage_beast_crush {
+ "inherit" "damage_beast_melee"
+ "noGod" "1"
+}
+
+entityDef damage_beast_breath {
+ "inherit" "damage_beast_melee"
+}
+
+entityDef damage_beast_splash {
+ "inherit" "damage_beast_breath"
+ "radius" "250"
+ "push" "0"
+}

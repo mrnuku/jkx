@@ -218,6 +218,7 @@ static const char *const JK2_FORCE_ASSETS = "force_assets";
 #include "jkx/sp/force/Powers.inl"
 #include "jkx/sp/force/Throw.inl"
 #include "jkx/ai/NPC.h"
+#include "jkx/ai/Capture.h"
 #include "jkx/weapon/WeaponMelee.h"
 #include "jkx/weapon/SpecialContact.h"
 #include "jkx/jk3sp/weapon/Kick.inl"
@@ -4272,6 +4273,10 @@ when called here with spectating set to true, just place yourself and init
 ============
 */
 void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_angles ) {
+	if ( spawnArgs.FindKey( "monsterHolder" ) ) {
+		jkx::ClearCaptureJK3( *this );
+	}
+	spawnArgs.Delete( "monsterReleaseEnd" );
 	const int previousSpawnEffect = lastTeleFX;
 	spawnArgs.Delete( "death_pose" );
 	spawnArgs.Delete( "body_dead" );
@@ -12097,6 +12102,14 @@ idPlayer::UpdateViewAngles
 ================
 */
 void idPlayer::UpdateViewAngles( void ) {
+	if ( !gameLocal.isClient && spawnArgs.FindKey( "monsterHolder" ) && jkx::CapturedJK3( *this ) &&
+		 !privateCameraView && GetBindMaster( ) &&
+		 idStr::Icmp( GetBindMaster( )->spawnArgs.GetString( "npc_class" ), "sand_creature" ) ) {
+		// The grabber supplied the view this frame. Keep the command delta
+		// in sync so release does not snap back to the pre-grab heading.
+		UpdateDeltaViewAngles( viewAngles );
+		return;
+	}
 	// openQ4 VR: a headset's view is where the head is. Holding the view still
 	// against a tracked weapon hand would turn the tracked world by however far
 	// the hand moved meanwhile, so a frozen view leaves the delta as it is. The
@@ -12862,10 +12875,13 @@ idPlayer::Spectate
 ==============
 */
 void idPlayer::Spectate( bool spectate, bool force ) {
- 	idBitMsg	msg;
- 	byte		msgBuf[MAX_EVENT_PARAM_SIZE];
- 
- 	// track invisible player bug
+	if ( spectate && spawnArgs.FindKey( "monsterHolder" ) ) {
+		jkx::ClearCaptureJK3( *this );
+	}
+	idBitMsg msg;
+	byte	 msgBuf[ MAX_EVENT_PARAM_SIZE ];
+
+	// track invisible player bug
  	// all hiding and showing should be performed through Spectate calls
  	// except for the private camera view, which is used for teleports
 	// ok for players in other instances to be hidden
@@ -13466,6 +13482,9 @@ idPlayer::PerformImpulse
 ==============
 */
 void idPlayer::PerformImpulse( int impulse, bool consoleRequest ) {
+	if ( jkx::CapturedJK3( *this ) || spawnArgs.GetInt( "monsterReleaseEnd" ) > gameLocal.time ) {
+		return;
+	}
 	if ( IsJK2ForceWorld( ) ) {
 		if ( impulse == JK2_FORCE_PUSH_IMPULSE || impulse == JK2_FORCE_PULL_IMPULSE ) {
 			ForceThrow( this, impulse == JK2_FORCE_PULL_IMPULSE );
@@ -13843,9 +13862,9 @@ idPlayer::EvaluateControls
 */
 void idPlayer::EvaluateControls( int campaignLimit ) {
 	// check for respawning
-	if ( pfl.dead || pfl.objectiveFailed ) {
-// RITUAL BEGIN
-// squirrel: added DeadZone multiplayer mode
+	if ( ( pfl.dead || pfl.objectiveFailed ) && !( gameLocal.isMultiplayer && jkx::CapturedJK3( *this ) ) ) {
+		// RITUAL BEGIN
+		// squirrel: added DeadZone multiplayer mode
 		if( allowedToRespawn ) {
 		if ( ( gameLocal.time > minRespawnTime ) && ( usercmd.buttons & BUTTON_ATTACK ) ) {
 			forceRespawn = true;
@@ -15310,6 +15329,31 @@ void idPlayer::LoadDeferredModel( void ) {
 	}
 }
 
+static void MonsterInputJK3( idPlayer &player, usercmd_t &cmd ) {
+	// The captor owns the restraint, including a mixed-title victim.
+	if ( player.spawnArgs.GetInt( "monsterReleaseEnd" ) > gameLocal.time ) {
+		cmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+	}
+	if ( !jkx::CapturedJK3( player ) ) {
+		return;
+	}
+	cmd.forwardmove	 = 0;
+	cmd.rightmove	 = 0;
+	cmd.upmove		 = 0;
+	idEntity *holder = player.GetBindMaster( );
+	if ( holder && !idStr::Icmp( holder->spawnArgs.GetString( "npc_class" ), "wampa" ) ) {
+		// PM_WeaponWampa only accepts a hanging saber attack, never
+		// ordinary weapon fire, alt-fire, use or a Force command.
+		if ( ( cmd.buttons & BUTTON_ATTACK ) && jkxWeaponFire::Equipped( player ) == jkx::weapon_t::WP_SABER &&
+			 !idStr::Icmp( player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_ALL )->AnimFullName( ),
+						   "BOTH_HANG_IDLE" ) ) {
+			player.spawnArgs.SetBool( "saber_active", true );
+			jkx::MonsterPoseJK3( player, "BOTH_HANG_ATTACK" );
+		}
+		cmd.buttons = 0;
+	}
+}
+
 /*
 ==============
 idPlayer::Think
@@ -15399,6 +15443,7 @@ void idPlayer::Think( void ) {
 	usercmd.buttons &= ~buttonMask;
 	ApplyWeaponWheelInputMask();
 	ApplyTestInput();
+	MonsterInputJK3( *this, usercmd );
 	// The panel gun owns both fire buttons before the player's saber,
 	// lean and disruptor checks can consume them or toggle the scope.
 	const bool panelControl = privateCameraView && privateCameraView->IsType( jkxPanelTurret::Type );
@@ -16545,6 +16590,11 @@ idPlayer::Killed
 ==================
 */
 void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( spawnArgs.FindKey( "monsterHolder" ) && GetBindMaster( ) && jkx::CapturedJK3( *this ) ) {
+		// Death can swap the standing hull for an articulated figure.
+		// Keep the capture pair, but position its corpse in world space.
+		Unbind( );
+	}
 	if ( IsJK2ForceWorld( ) ) {
 		jkx::ClearForcePoseSP( *this );
 		FreeJK2ForceLightning( );
@@ -22047,6 +22097,7 @@ void idPlayer::LocalClientPredictionThink( void ) {
 	usercmd.buttons &= ~buttonMask;
 	ApplyWeaponWheelInputMask();
 	ApplyQuickChatInputMask();
+	MonsterInputJK3( *this, usercmd );
 
 	// Spectators use attack to cycle cameras, including the offline demo viewer.
 	// Their inactive weapon state must not consume that camera command.
@@ -22306,6 +22357,7 @@ void idPlayer::NonLocalClientPredictionThink( void ) {
 	usercmd.buttons &= ~buttonMask;
 	ApplyWeaponWheelInputMask();
 	ApplyQuickChatInputMask();
+	MonsterInputJK3( *this, usercmd );
 
 	//jshepard: added this to make sure clients can see other clients and the host switching weapons
 	if ( !spectating && idealWeapon != currentWeapon )	{

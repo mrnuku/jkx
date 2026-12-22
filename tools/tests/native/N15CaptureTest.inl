@@ -1,0 +1,7 @@
+#include "../../../src/game/jkx/ai/Capture.h"
+
+static_assert( !jkx::MonsterJointValidJK3( -1, false ) );
+static_assert( jkx::MonsterJointValidJK3( 511, true ) && !jkx::MonsterJointValidJK3( 512, true ) );
+static_assert( jkx::MonsterJointValidJK3( 512, false ) );
+static_assert( jkx::MonsterReleaseClearJK3( 1, false ) );
+static_assert( !jkx::MonsterReleaseClearJK3( 1, true ) && !jkx::MonsterReleaseClearJK3( 0.99f, false ) );

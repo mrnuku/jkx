@@ -1778,6 +1778,10 @@ static_assert( jkx::AllyJediDelay( 4501 ) == 500 );
 #include "N14MineTest.inl"
 #include "N14HowlerTest.inl"
 #include "N14ArenaTest.inl"
+#include "N15CaptureTest.inl"
+#include "N15SandTest.inl"
+#include "N15BeastTest.inl"
+#include "N15ArenaTest.inl"
 static_assert( jkx::ProbeCombatHeight( 0, 60, 24 ) == 12 );
 static_assert( jkx::ProbeCombatHeight( 0, 4, 16, 2 ) == 2 );
 static_assert( jkx::TuskenPatrolJK3( jkx::weapon_t::WP_TUSKEN_STAFF, true ) );

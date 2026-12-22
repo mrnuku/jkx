@@ -247,19 +247,6 @@ void jkxNPC::PerceptionJK3MP( ) {
 	}
 	const int now	  = gameLocal.time;
 	idEntity *current = GetEnemy( );
-	if ( !idStr::Icmp( kind, "rancor" ) ) {
-		const idVec3 origin = jkx::OutcastActorOrigin( *this );
-		jkx::AddAlertEventJK3MP( *this, origin, 1024, jkx::alertLevel_t::DANGER_GREAT, jkx::alertType_t::SIGHT, false,
-								 50 );
-		if ( !current && now > idleNoiseJK3MP ) {
-			idleNoiseJK3MP = now + 2000 + gameLocal.random.RandomInt( 2001 );
-			jkx::AddAlertEventJK3MP( *this, origin, 384, jkx::alertLevel_t::DANGER, jkx::alertType_t::SOUND );
-		} else if ( current && now > angryNoiseJK3MP ) {
-			angryNoiseJK3MP = now + 5000 + gameLocal.random.RandomInt( 5001 );
-		} else if ( current ) {
-			jkx::AddAlertEventJK3MP( *this, origin, 512, jkx::alertLevel_t::DANGER_GREAT, jkx::alertType_t::SOUND );
-		}
-	}
 	if ( combat.fl.ignoreEnemies || spawnArgs.GetInt( "mind_trick_until" ) > now ) {
 		return;
 	}
@@ -268,6 +255,7 @@ void jkxNPC::PerceptionJK3MP( ) {
 			return;
 		}
 		if ( CheckEnemyJK3MP( ) ) {
+			BeastRoarJK3MP( !idStr::Icmp( kind, "rancor" ) );
 			lookForNewEnemyJK3MP = now + 5000 + gameLocal.random.RandomInt( 10001 );
 		}
 		return;
