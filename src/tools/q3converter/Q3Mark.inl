@@ -1,0 +1,239 @@
+// Raven's mechanical actors mount weapons and damage effects on real GLM tags.
+// Keep the tag transform relative to the converted joint, including its roll.
+static bool ReadDroidRig( assetSet_t &assets, const idStr &model, const idStr &rig, idList<byte> &bytes,
+						  idList<byte> &bones, glmView_t &mesh, glaView_t &skeleton ) {
+	assetReference_t source;
+	return assets.Find( rig, source ) && assets.Read( source, bones, 16u * 1024u * 1024u ) &&
+		   skeleton.Open( bones.Ptr( ), bones.Num( ) ) && assets.Find( model, source ) &&
+		   assets.Read( source, bytes, 16u * 1024u * 1024u ) && mesh.Open( bytes.Ptr( ), bytes.Num( ), skeleton );
+}
+
+bool DroidHand( assetSet_t &assets, const idStr &model, const idStr &rig, idStr &output ) {
+	idList<byte>		 bytes;
+	idList<byte>		 bones;
+	glmView_t			 mesh;
+	glaView_t			 skeleton;
+	skeletalAttachment_t hand = { "*r_hand", idStr( ), vec3_origin, ang_zero };
+	if ( !ReadDroidRig( assets, model, rig, bytes, bones, mesh, skeleton ) ||
+		 !ReadSkeletalAttachment( mesh, skeleton, hand ) || hand.joint.Find( '"' ) >= 0 ) {
+		return false;
+	}
+	output += va( "\"saber_hand\" \"%s\"\n", hand.joint.c_str( ) );
+	output += va( "\"saber_hand_origin\" \"%s\"\n", hand.offset.ToString( 8 ) );
+	output += va( "\"saber_hand_axis\" \"%s\"\n", hand.angles.ToMat3( ).ToString( 8 ) );
+	return true;
+}
+
+static bool MarkSurfaces( assetSet_t &assets, const idStr &model, const idStr &rig, const char *role, idStr &out ) {
+	idList<byte> bytes;
+	idList<byte> bones;
+	glmView_t	 mesh;
+	glaView_t	 skeleton;
+	if ( !ReadDroidRig( assets, model, rig, bytes, bones, mesh, skeleton ) ) {
+		return false;
+	}
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		if ( surface.flags & 3 ) {
+			continue;
+		}
+		if ( !idGameDirPolicy::IsPortableSegment( surface.name ) ) {
+			return false;
+		}
+		out += va( "\"mtr_%s\" \"textures/jk2/%s_skin_%d/material\"\n", surface.name, role, i );
+	}
+	return true;
+}
+
+static bool MarkPartEffects( assetSet_t &assets, idList<idStr> &owned ) {
+	uint64_t	  work	 = bspSettings_t( ).maximumReferences;
+	uint64_t	  output = 32u * 1024u * 1024u;
+	flybyMedia_t  media	 = { assets, work, output, owned, "jk2/mark_parts", "", "", "" };
+	runnerStage_t stages[ 6 ];
+	int			  count = 0;
+	if ( !ReadRunnerGraph( assets, "effects/blaster/smoke_bolton.efx", stages, count, work ) || count != 1 ||
+		 stages[ 0 ].refCount != 1 || stages[ 0 ].refs[ 0 ].Icmp( "gfx/misc/black_smoke" ) ||
+		 !media.Image( "_smoke", "gfx/effects/black_smoke.tga", true ) ) {
+		return false;
+	}
+	media.effects = "effect effects/jk2/mark_parts_smoke\n{\nsize 256\n";
+	RunnerParticle( media.effects, stages[ 0 ], 0, media.root + "_smoke", false );
+	media.effects += "}\neffect effects/jk2/mark_parts_explode\n{\nsize 512\n";
+	const char *refs[]	   = { "gfx/exp/explosion1",
+							   "gfx/misc/steam",
+							   "gfx/misc/spark",
+							   "gfx/misc/spark",
+							   "sound/weapons/explosions/glasslcar",
+							   "gfx/effects/whiteFlare" };
+	const char *suffixes[] = { "_burst", "_steam", "_spark", "_spark", "_impact", "_flare" };
+	if ( !ReadRunnerGraph( assets, "effects/env/med_explode2.efx", stages, count, work, true ) || count != 6 ||
+		 !ExportBurstFrames( assets, media.root + "_burst", 1, media.materials, work, output, owned ) ||
+		 !media.Image( "_steam", "gfx/misc/steam.jpg" ) || !media.Image( "_spark", "gfx/misc/spark.jpg" ) ||
+		 !media.Image( "_flare", "gfx/effects/whiteflare.jpg" ) ||
+		 !media.Audio( "_impact", "sound/weapons/explosions/glasslcar.wav" ) ) {
+		return false;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		if ( stages[ i ].refCount != 1 || stages[ i ].refs[ 0 ].Icmp( refs[ i ] ) || stages[ i ].sound != ( i == 4 ) ) {
+			return false;
+		}
+		RunnerParticle( media.effects, stages[ i ], i, media.root + suffixes[ i ], false );
+	}
+	media.effects += "}\n";
+	return media.Publish( );
+}
+
+static bool BuildMarkActor( const char *base, assetSet_t &assets, bool second, idStr &out, idStr &sounds,
+							idList<idStr> &owned ) {
+	const char *role  = second ? "mark2" : "mark1";
+	const idStr root  = idStr( "models/players/" ) + role + "/";
+	const idStr model = root + "model.glm";
+	const idStr rig	  = root + role + ".gla";
+	idDict		profile;
+	if ( !ReadMarkProfile( assets, role, profile ) || idStr::Icmp( profile.GetString( "playerModel" ), role ) ) {
+		return false;
+	}
+
+	const char			*tags[] = { "*flash1",		"*flash2",		"*flash3",		"*flash4",
+									"*flash5",		"*flash6",		"*flash7",		"*flash8",
+									"*flash9",		"*flash10",		"*torso_tube1", "*torso_tube2",
+									"*torso_tube3", "*torso_tube4", "*torso_tube5", "*torso_tube6" };
+	skeletalAttachment_t sockets[ sizeof( tags ) / sizeof( tags[ 0 ] ) ] = { };
+	const int			 count = second ? 1 : int( sizeof( tags ) / sizeof( tags[ 0 ] ) );
+	for ( int i = 0; i < count; ++i ) {
+		sockets[ i ].tagName = second ? "*flash" : tags[ i ];
+	}
+	const int start = owned.Num( );
+	ExportSkeletal( base, model, rig, role, NULL, NULL, "-", 0.0f, false, &owned, sockets, NULL, NULL, count );
+	if ( owned.Num( ) == start ) {
+		return false;
+	}
+
+	static const char *firstClips[]	 = { "BOTH_STAND1",
+										 "BOTH_RUN1",
+										 "BOTH_WALK1",
+										 "BOTH_ATTACK1",
+										 "BOTH_ATTACK2",
+										 "BOTH_PAIN1",
+										 "BOTH_DEATH1",
+										 "BOTH_DEATH2",
+										 "BOTH_DEATH3",
+										 "BOTH_DEATH4",
+										 "BOTH_DEATH5",
+										 "BOTH_DEAD1",
+										 "BOTH_DEAD2",
+										 "BOTH_DEAD3",
+										 "BOTH_DEAD4",
+										 "BOTH_DEAD5",
+										 "BOTH_DUALFIRE",
+										 "BOTH_LEFTFIRESTART",
+										 "BOTH_LEFTFIRESTOP",
+										 "BOTH_SHUTDOWN",
+										 "BOTH_STARTUP",
+										 "BOTH_ATTACK4_LAUNCHERS",
+										 NULL };
+	static const char *secondClips[] = { "BOTH_STAND2",		 "BOTH_RUN1",		"BOTH_WALK1",
+										 "BOTH_ATTACK1",	 "BOTH_RUN1START",	"BOTH_RUN1STOP",
+										 "BOTH_TURN_RIGHT1", "BOTH_TURN_LEFT1", NULL };
+	const char *const *clips		 = second ? secondClips : firstClips;
+	const char		  *aliases[]	 = { "idle", "run", "walk", "attack" };
+	out += va( "model %s_model {\nmesh models/jk2/%s.md5mesh\n", role, role );
+	out += second ? "channel torso ( *thoracic )\nchannel legs ( *model_root -*thoracic )\n"
+				  : "channel torso ( *cranium )\nchannel legs ( *model_root -*cranium )\n";
+	for ( int i = 0; clips[ i ]; ++i ) {
+		idStr stem = va( "%s_%s", role, clips[ i ] );
+		stem.ToLower( );
+		const int before = owned.Num( );
+		ExportSkeletal( base, model, rig, stem, NULL, clips[ i ], NULL, 0.0f, false, &owned );
+		if ( owned.Num( ) == before ) {
+			return false;
+		}
+		out += va( "anim %s models/jk2/%s.md5anim\n", clips[ i ], stem.c_str( ) );
+		if ( i < 4 ) {
+			out += va( "anim %s models/jk2/%s.md5anim\n", aliases[ i ], stem.c_str( ) );
+		}
+	}
+	out += va( "}\nentityDef %s {\n\"spawnclass\" \"jkxMark\"\n\"model\" \"%s_model\"\n"
+			   "\"npc_type\" \"%s\"\n\"npc_class\" \"%s\"\n",
+			   role, role, role, role );
+	const int width	 = profile.GetInt( "width", "16" );
+	const int height = profile.GetInt( "height", "64" );
+	out += va( "\"mins\" \"-%d -%d 0\"\n\"maxs\" \"%d %d %d\"\n\"eye_height\" \"%d\"\n", width, width, width, width,
+			   height, height - 6 );
+	out += va( "\"health\" \"%d\"\n\"turn_rate\" \"%d\"\n\"use_aas\" \"%s\"\n", profile.GetInt( "health", "100" ),
+			   profile.GetInt( "yawSpeed", "90" ), second ? "aas32" : "aas96" );
+	if ( !profile.FindKey( "health" ) ) {
+		out += "\"npc_default_health\" \"1\"\n";
+	}
+	out += "\"team\" \"1\"\n\"use_combat_bbox\" \"1\"\n\"offsetModel\" \"0 0 24\"\n"
+		   "\"weapon_attack\" \"bot_laser\"\n\"fx_muzzle\" \"effects/jk2/bryar_flash.fx\"\n";
+	out += "\"fx_smoke\" \"effects/jk2/mark_parts_smoke\"\n\"fx_explode\" \"effects/jk2/mark_parts_explode\"\n";
+	NPCProfileFields( profile, out, false );
+	if ( !MarkSurfaces( assets, model, rig, role, out ) ) {
+		return false;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		const skeletalAttachment_t &tag = sockets[ i ];
+		if ( tag.joint.IsEmpty( ) || tag.joint.Find( '"' ) >= 0 ) {
+			return false;
+		}
+		const char *key = tags[ i ] + 1;
+		out += va( "\"%s_joint\" \"%s\"\n", key, tag.joint.c_str( ) );
+		out += va( "\"%s_offset\" \"%s\"\n", key, tag.offset.ToString( 8 ) );
+		out += va( "\"%s_angles\" \"%s\"\n", key, tag.angles.ToString( 8 ) );
+	}
+	const char *cues[] = { "fire", "pain", "explo", "wakeup", "death1", "death2" };
+	uint64_t	output = 8u * 1024u * 1024u;
+	uint64_t	work   = bspSettings_t( ).maximumReferences;
+	for ( int i = 0; i < ( second ? 3 : 6 ); ++i ) {
+		const idStr		 key	= idStr( role ) + "_" + cues[ i ];
+		const idStr		 member = idStr( "sound/chars/" ) + role + "/misc/" + ( i >= 4 ? cues[ i ] : key.c_str( ) ) +
+								  ( i >= 4 ? ".wav" : ".mp3" );
+		const idStr		 sample = "sound/jk2/" + key + ".wav";
+		assetReference_t source;
+		if ( !ResolveIcarusSound( assets, member, source ) ||
+			 !ExportResolvedSound( assets, source, sample, 1024u * 1024u, &output, &work ) ) {
+			common->Warning( "jkxQ3Convert: missing Mark cue %s", member.c_str( ) );
+			return false;
+		}
+		owned.Append( sample );
+		sounds += key + "\n{\nminDistance 2\nmaxDistance 30.48\n" + sample + "\n}\n";
+		out += va( "\"snd_%s\" \"%s\"\n", i == 2 ? "explode" : cues[ i ], key.c_str( ) );
+	}
+	out += "}\n";
+	return true;
+}
+
+static void ExportJK2MarkMedia( const char *base ) {
+	const idStr def		= "def/mark_droids.def";
+	const idStr shaders = "sound/mark_droids.sndshd";
+	if ( fileSystem->ReadFile( def, NULL ) >= 0 || fileSystem->ReadFile( def + ".pending", NULL ) >= 0 ||
+		 fileSystem->ReadFile( shaders, NULL ) >= 0 || fileSystem->ReadFile( shaders + ".pending", NULL ) >= 0 ) {
+		common->Warning( "jkxQ3Convert: JK2 Mark bundle already exists" );
+		return;
+	}
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idStr		  out;
+	idStr		  sounds;
+	idList<idStr> owned;
+	const bool	  ok = MarkPartEffects( assets, owned ) && BuildMarkActor( base, assets, false, out, sounds, owned ) &&
+					   BuildMarkActor( base, assets, true, out, sounds, owned );
+	assets.Close( );
+	if ( ok && PublishGeneratedFile( shaders, sounds.c_str( ), sounds.Length( ) ) ) {
+		owned.Append( shaders );
+		if ( PublishGeneratedFile( def, out.c_str( ), out.Length( ) ) ) {
+			common->Printf( "jkxQ3Convert: exported Mark I and II models, profiles, tags, motions and sounds\n" );
+			return;
+		}
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "jkxQ3Convert: JK2 Mark bundle failed; incomplete owned outputs removed" );
+}

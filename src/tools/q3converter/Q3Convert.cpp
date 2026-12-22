@@ -16677,7 +16677,9 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 			return false;
 		}
 		sourceNames[ i ] = authoredName;
-		int shared		 = 0;
+		// The two Marks share a texture across independently destructible surfaces.
+		// Native surface masks use material identity to address them.
+		int shared = ( !idStr::Icmp( stem, "mark1" ) || !idStr::Icmp( stem, "mark2" ) ) ? i : 0;
 		while ( shared < i && sourceNames[ shared ].Icmp( authoredName ) != 0 ) {
 			++shared;
 		}
@@ -21118,6 +21120,8 @@ static void ExportJK2InterrogatorMedia( const char *base ) {
 	}
 	common->Warning( "jkxQ3Convert: JK2 interrogator bundle failed; incomplete owned outputs removed" );
 }
+
+#include "Q3Mark.inl"
 
 static void ExportJK2ProbeMedia( const char *base ) {
 	const char *const mesh			   = "models/players/probe/model.glm";
@@ -28442,6 +28446,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2ProbeDebris( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-mark-media" ) == 0 ) {
+		ExportJK2MarkMedia( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-probe-media" ) == 0 ) {
 		ExportJK2ProbeMedia( args.Argv( 2 ) );
 		return;
@@ -29129,6 +29137,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-base-ceiling-turret <retail base directory> [--definition-only]\n" );
 		common->Printf( "jkxQ3Convert jk2-sentry-model <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-interrogator-media <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-mark-media <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-probe-media <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-turret-impact-images <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-probe-debris <retail base directory>\n" );
