@@ -1085,6 +1085,7 @@ public:
  	void					ToggleScoreboard( void );
 	void					RouteGuiMouse( idUserInterface *gui );
  	void					UpdateHud( void );
+	void ClientEndFrame( );
 	idUserInterface*		GetHud();
 	const idUserInterface*	GetHud() const;
 	void					SetInfluenceFov( float fov );
@@ -1233,7 +1234,8 @@ public:
 	rvClientEntityPtr<rvClientModel> AddClientModel ( const char* entityDefName, const char* shaderName = NULL );
 
 	void					ClientGib			( const idVec3& dir );
-	void					ClientDamageEffects ( const idDict& damageDef, const idVec3& dir, int damage, const char *damageDefName = NULL );
+	void ClientDamageEffects( const idDict &damageDef, const idVec3 &dir, int damage, const char *damageDefName = NULL,
+							  bool deferView = false );
 
 
 	void					ApplyImpulse( idEntity *ent, int id, const idVec3 &point, const idVec3 &impulse, bool splash = false );
@@ -1664,7 +1666,11 @@ private:
 	void					UpdateWeapon				( void );
 	void					UpdateSpectating			( void );
 	void					UpdateAir					( void );
-// openQ4 BEGIN
+	// Transient feedback belongs to the current simulation tick only.
+	int					   frameDamage = 0;
+	idVec3				   frameDamageDir;
+	const idDeclEntityDef *frameDamageDef = NULL;
+	// openQ4 BEGIN
 	void					UpdateLiquid				( void );
 	void					PlayLiquidSound				( const char *key, const s_channelType channel );
 	void					PlayLiquidEffect			( const char *key, const idVec3 &origin );

@@ -12,6 +12,7 @@
 #include "jkx/entity/Teleporter.h"
 #include "jkx/entity/TeleportPolicy.h"
 #include "jkx/sp/Score.h"
+#include "jkx/gamesys/ClientFrame.h"
 #include "jkx/sp/Inventory.h"
 #include "jkx/sp/ClassDamage.h"
 #include "jkx/sp/Look.h"
@@ -2521,6 +2522,8 @@ void idPlayer::ApplyCharacterSkin( ) {
 }
 
 void idPlayer::Init( void ) {
+	frameDamage	   = 0;
+	frameDamageDef = NULL;
 	ResetWeaponSwitch( );
 	jkx::ResetMovementJK3( *this );
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
@@ -3682,6 +3685,8 @@ idPlayer::Restore
 ===========
 */
 void idPlayer::Restore( idRestoreGame *savefile ) {
+	frameDamage	   = 0;
+	frameDamageDef = NULL;
 	FreeStatusBar( );
 	// RestoreForceSP resolves the saved channel after all actors have been read.
 	int	  i;
@@ -12583,6 +12588,36 @@ void idPlayer::UpdateLiquid( void ) {
 #include "jkx/combat/Environment.inl"
 #include "jkx/jk3sp/entity/AcidRain.inl"
 
+// Raven finishes the player after every entity has had a chance to deal
+// damage. Q4 draws and snapshots health directly, so publish the HUD last.
+void idPlayer::ClientEndFrame( ) {
+	if ( GetGameTitle( ) == jkx::TITLE_UNSET ) {
+		return;
+	}
+	bool intermission = false;
+	if ( gameLocal.isMultiplayer && gameLocal.mpGame.GetGameState( ) ) {
+		const mpGameState_t state = gameLocal.mpGame.GetGameState( )->GetMPGameState( );
+		intermission			  = state == GAMEREVIEW || state == NEXTGAME;
+	}
+	if ( jkx::ClientWorldEffects( gameLocal.isMultiplayer, spectating, intermission ) ) {
+		UpdateAir( );
+		if ( gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( this )->DamageFeedbackMP( );
+		} else if ( frameDamageDef && health > 0 ) {
+			// A world hit has a zero direction. Keep it centered. Use the
+			// last hit direction for the combined blood and shield impulse.
+			idVec3 localDir;
+			frameDamageDir.Normalize( );
+			viewAxis.ProjectVector( frameDamageDir, localDir );
+			playerView.DamageImpulse( localDir, &frameDamageDef->dict, frameDamage, frameDamageDef->GetName( ) );
+		}
+	}
+	frameDamageDef = NULL;
+	frameDamage	   = 0;
+	UpdateHud( );
+}
+
+
 /*
 ==============
 idPlayer::UpdateAir
@@ -15933,9 +15968,10 @@ void idPlayer::Think( void ) {
 	UpdateLiquid();
 // openQ4 END
 
-	UpdateAir();
-
-	UpdateHud();
+	if ( GetGameTitle( ) == jkx::TITLE_UNSET || ( !gameLocal.isMultiplayer && g_stopTime.GetBool( ) ) ) {
+		UpdateAir( );
+		UpdateHud( );
+	}
 
 	UpdatePowerUps();
 
@@ -17354,7 +17390,14 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 			static_cast<jkxMultiplayerPlayer *>( this )->DefendDamageMP( damage, attacker, inflictor, damageDef->dict );
 		static_cast<jkxMultiplayerPlayer *>( this )->RecordPainMP( damage, armorSave, damageDefName );
 	}
-	ClientDamageEffects( damageDef->dict, dir, damage, damageDefName );
+	const bool deferView = !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET &&
+						   gameLocal.GetLocalPlayer( ) == this && !g_stopTime.GetBool( );
+	if ( deferView && ( damage > 0 || armorSave > 0 ) ) {
+		frameDamage	   = jkx::FrameDamage( frameDamage, damage, armorSave );
+		frameDamageDef = damageDef;
+		frameDamageDir = dir;
+	}
+	ClientDamageEffects( damageDef->dict, dir, damage, damageDefName, deferView );
 
 	// inform the attacker that they hit someone.
  	// openQ4: in MP, pass combined health + armor damage to player attackers so
@@ -24484,7 +24527,8 @@ idPlayer::ClientDamageEffects
 
 =====================
 */
-void idPlayer::ClientDamageEffects ( const idDict& damageDef, const idVec3& dir, int damage, const char *damageDefName ) {
+void idPlayer::ClientDamageEffects( const idDict &damageDef, const idVec3 &dir, int damage, const char *damageDefName,
+									bool deferView ) {
 	idVec3 from;
 	idVec3 localDir;
 	float  fadeDB;
@@ -24503,7 +24547,7 @@ void idPlayer::ClientDamageEffects ( const idDict& damageDef, const idVec3& dir,
 // jnewquist: Controller rumble
 		idPlayer *p = gameLocal.GetLocalPlayer();
 
-		if ( p && ( p == this || ( p->spectating && p->spectator == entityNumber ) ) ) {
+		if ( !deferView && p && ( p == this || ( p->spectating && p->spectator == entityNumber ) ) ) {
 			playerView.DamageImpulse( localDir, &damageDef, damage, damageDefName );
 		}
 // RAVEN END
