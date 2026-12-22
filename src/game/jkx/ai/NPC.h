@@ -135,6 +135,7 @@ public:
 
 
 protected:
+	static void PlayFallPose( idActor &victim, int fall );
 	void UpdatePatrolOrder( );
 	bool CheckEnemySP( bool checkAlerts = true );
 	bool ValidOpponentSP( idEntity *target );
@@ -210,6 +211,17 @@ protected:
 	void JediBehaviorJK3MP( );
 	void JediPatrolJK3MP( );
 	void JediPursueJK3MP( idEntity &target );
+	void JediCheckEnemyMovementJK3MP( idEntity &target, float distance );
+	bool JediMoveClearJK3MP( int forward, int right, bool reset );
+	void JediStrafeJK3MP( idEntity &target );
+	void JediTimersApplyJK3MP( );
+	void JediGaitJK3MP( idVec3 &delta );
+	bool jediLastMacroJK3MP = false;
+	int	 jediForwardJK3MP	= 0;
+	int	 jediRightJK3MP		= 0;
+	int	 jediUpJK3MP		= 0;
+	bool jediCommandJK3MP	= false;
+	bool jediMacroJK3MP		= false;
 	bool JediWatchPointJK3MP( idVec3 &point );
 	idEntityPtr<idEntity> jediFocusJK3MP;
 	idEntityPtr<idEntity> jediBlockedGoalJK3MP;
@@ -295,7 +307,7 @@ protected:
 	bool BackAwayFromLeader( float followDistance ) override;
 	bool Evade( idEntity &other );
 	bool ProbeGroundMove( const idVec3 &probe, const idEntity *goal, const idEntity *contactGoal, idVec3 &destination,
-						  float &travel, const char *&result );
+						  float &travel, const char *&result, bool reset = false, int clip = CONTENTS_MONSTERCLIP );
 	bool SharesPVS( idEntity &other );
 	bool LeaderVisibleForFollow( ) override;
 	bool CheckLeaderVisibility( idActor &guide );

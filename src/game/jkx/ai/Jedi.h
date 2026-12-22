@@ -265,7 +265,8 @@ private:
 	int RequestStrafe( idEntity &target, int forward, bool walking );
 	void ApplyStrafe( idEntity &target, int forward, int right );
 	bool PushGripCaster( idActor &caster );
-	bool StrafeDestination( int forward, int right, idVec3 &destination );
+	bool StrafeDestination( int forward, int right, idVec3 &destination, bool *drop = nullptr );
+	bool MoveDuelStep( idEntity &target, int forward, int right, idVec3 &destination );
 	bool CanCounter( jkx::saberMoveName_t move ) const;
 	void TryAttack( jk2::jediAttack_t request );
 	jk2::jediAttack_t AttackDecide( idEntity &target );

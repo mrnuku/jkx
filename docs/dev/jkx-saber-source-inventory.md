@@ -1685,7 +1685,7 @@ Declaration, data table or other file-level reference.
 | — | [`JediRetryFollowJump`](../../src/game/jkx/ai/JediTactics.h "JediRetryFollowJump") | — |
 | — | [`JediHuntResult`](../../src/game/jkx/ai/JediTactics.h "JediHuntResult") | — |
 | — | [`JediChaseStep`](../../src/game/jkx/ai/JediTactics.h "JediChaseStep") | — |
-| — | [`JediJumpFloorProbe`](../../src/game/jkx/ai/JediTactics.h "JediJumpFloorProbe") | — |
+| — | [`JediJumpFloorProbe`](../../src/game/jkx/ai/JediJumpPolicy.h "JediJumpFloorProbe") | — |
 | — | [`JediWallJumpEligible`](../../src/game/jkx/ai/JediTactics.h "JediWallJumpEligible") | — |
 | — | [`JediWallMove`](../../src/game/jkx/ai/JediTactics.h "JediWallMove") | [M100](#m100) · Retained · component of paired rule |
 | — | [`JediButterfly`](../../src/game/jkx/ai/JediTactics.h "JediButterfly") | [M100](#m100) · Retained · component of paired rule |

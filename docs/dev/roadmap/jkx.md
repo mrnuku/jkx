@@ -475,6 +475,8 @@ Reuse N0–N9 wherever the same decisions apply. Give each specialist its own ve
 
 [J2 pursuit](../jkx-jedi-source-inventory.md#j2-prediction-and-pursuit) shares lead and clearance, restores Academy campaign patrol and follower rules, and adds arena pursuit. J3 owns landing safety. J5-J7 supply attack and flight inputs for J9.
 
+[J3 movement](../jkx-jedi-source-inventory.md#j3-strafing-retreat-and-jump-safety) separates chase, retreat, support slides and evasion safety. J4 and J5 must produce server attack and evasion commands before J9 checks landing and recovery.
+
 Build on N1–N8 perception and movement, S0–S8 saber execution and F0–F9 Force decisions. Record both the chosen tactic and whether the receiving controller accepted it. Keep the existing Outcast duel behavior as a regression reference.
 
 | ID | Scope | Acceptance |

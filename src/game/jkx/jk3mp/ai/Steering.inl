@@ -98,7 +98,8 @@ bool jkxNPC::MoveDirectionJK3MP( const idVec3 &destination, idEntity *goal, idVe
 	// intermediate point must not turn a macro route into a direct move.
 	seek				= move.moveDest;
 	idEntity *blocker	= NULL;
-	bool	  routed	= !jkx::ClearPathToGoalJK3MP( *this, seek, goal, blocker );
+	bool	  routed =
+		( jediMacroJK3MP && goal && goal == GetEnemy( ) ) || !jkx::ClearPathToGoalJK3MP( *this, seek, goal, blocker );
 	bool	  localStep = false;
 	bool	  authored	= false;
 	bool	  clear		= false;
@@ -167,6 +168,7 @@ bool jkxNPC::MoveDirectionJK3MP( const idVec3 &destination, idEntity *goal, idVe
 		}
 		break;
 	}
+	jediLastMacroJK3MP = routed && goal && goal == GetEnemy( );
 	if ( !clear ) {
 		if ( goal && goal == GetEnemy( ) && jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ) {
 			jediBlockedGoalJK3MP = goal;
@@ -226,6 +228,11 @@ void jkxNPC::UpdateGaitJK3MP( idVec3 &delta ) {
 					   0, 0 );
 			return;
 		}
+	}
+	if ( jediCommandJK3MP && health > 0 && !aifl.scripted && !aifl.pain && !aifl.action && !move.fl.disabled &&
+		 move.moveType == MOVETYPE_ANIM && jediFocusJK3MP && jediFocusJK3MP == enemy.ent && !WaitingForOrder( ) ) {
+		JediGaitJK3MP( delta );
+		return;
 	}
 	if ( health <= 0 || !move.fl.allowAnimMove || !move.fl.moving || move.moveType != MOVETYPE_ANIM ||
 		 ( move.moveCommand != MOVE_TO_ENEMY && move.moveCommand != MOVE_TO_ENTITY &&

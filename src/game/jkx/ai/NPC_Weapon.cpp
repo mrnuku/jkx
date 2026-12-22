@@ -414,6 +414,11 @@ void jkxNPC::StaffKnockdown( idActor &victim, const idVec3 &direction, bool forc
 	}
 	const idVec3 forward = idAngles( 0, victim.viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( );
 	const int	 fall	 = jkx::KnockdownAnim( jk2::CrouchPose( pose ), forward * direction, strength );
+	PlayFallPose( victim, fall );
+}
+
+void jkxNPC::PlayFallPose( idActor &victim, int fall ) {
+	idAnimator	&rig	 = *victim.GetAnimator( );
 	const char	*clip	 = va( "BOTH_KNOCKDOWN%d", fall );
 	const int	 anim	 = rig.GetAnim( clip );
 	if ( !anim || !rig.GetAnim( va( "BOTH_GETUP%d", fall ) ) ) {

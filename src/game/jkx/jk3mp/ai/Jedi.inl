@@ -1,6 +1,8 @@
 #include "Jedi.h"
 #include "../../weapon/SaberEquipment.h"
 #include "../../ai/JediPrediction.h"
+#include "../../ai/JediDirection.h"
+#include "../../ai/JediJump.h"
 
 bool jkxNPC::JediTryJumpJK3MP( idEntity *target, const idVec3 &spot ) {
 	const int now = gameLocal.time;
@@ -117,6 +119,9 @@ bool jkxNPC::JediWatchPointJK3MP( idVec3 &point ) {
 					!idStr::Icmp( pose, "BOTH_ATTACK_BACK" ) ) {
 			point = eyes - ( point - eyes );
 		}
+		if ( !jkx::TimerDone( spawnArgs, "noturn", gameLocal.time ) ) {
+			point = eyes + idAngles( ( point - eyes ).ToAngles( ).pitch, move.current_yaw, 0 ).ToForward( ) * 128;
+		}
 	}
 	return true;
 }
@@ -187,6 +192,111 @@ void jkxNPC::JediPatrolJK3MP( ) {
 	}
 }
 
+bool jkxNPC::JediMoveClearJK3MP( int forward, int right, bool reset ) {
+	if ( ( !forward && !right ) || jediUpJK3MP > 0 || !physicsObj.OnGround( ) ) {
+		return true;
+	}
+	const idMat3 yaw   = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+	const idVec3 probe = physicsObj.GetOrigin( ) + ( yaw[ 0 ] * forward - yaw[ 1 ] * right ) * 0.5f;
+	idVec3		 destination;
+	float		 travel;
+	const char	*result;
+	if ( ProbeGroundMove( probe, move.goalEntity.GetEntity( ), GetEnemy( ), destination, travel, result, reset,
+						  CONTENTS_AAS_SOLID ) ) {
+		return true;
+	}
+	if ( reset ) {
+		// Stop at walls, but reverse both components at a drop.
+		const bool drop	 = !idStr::Cmp( result, "drop" );
+		jediForwardJK3MP = jkx::JediUnsafeAxisJK3MP( forward, drop );
+		jediRightJK3MP	 = jkx::JediUnsafeAxisJK3MP( right, drop );
+	}
+	return false;
+}
+
+void jkxNPC::JediStrafeJK3MP( idEntity &target ) {
+	const int now = gameLocal.time;
+	if ( !jkx::TimerDone( spawnArgs, "noStrafe", now ) || !jkx::TimerDone( spawnArgs, "strafeLeft", now ) ||
+		 !jkx::TimerDone( spawnArgs, "strafeRight", now ) ) {
+		return;
+	}
+	if ( JediRandomJK3MP( 5 ) ) {
+		spawnArgs.SetInt( "noStrafe", now + 1000 + JediRandomJK3MP( 2001 ) );
+		return;
+	}
+	// Keep pressing a won saber lock while the opponent is in pain.
+	if ( spawnArgs.GetInt( "lock_won_enemy" ) == gameLocal.GetSpawnId( &target ) && target.IsType( idActor::Type ) &&
+		 static_cast<idActor &>( target ).GetPainDebounceTime( ) > now ) {
+		return;
+	}
+	const int until = now + 1000 + JediRandomJK3MP( 2001 );
+	int		  side	= JediRandomJK3MP( 2 ) ? -127 : 127;
+	if ( !JediMoveClearJK3MP( jediForwardJK3MP, side, false ) ) {
+		side = -side;
+		if ( !JediMoveClearJK3MP( jediForwardJK3MP, side, false ) ) {
+			return;
+		}
+	}
+	spawnArgs.SetInt( side < 0 ? "strafeLeft" : "strafeRight", until );
+	spawnArgs.SetInt( "noStrafe", until + JediRandomJK3MP( 4001 ) );
+	spawnArgs.SetInt( "walking", until );
+}
+
+void jkxNPC::JediTimersApplyJK3MP( ) {
+	const int now = gameLocal.time;
+	idVec3	  point;
+	if ( !jediRightJK3MP && JediWatchPointJK3MP( point ) ) {
+		const float desired = ( point - jk2::ActorHeadSpot( *this ) ).ToYaw( );
+		jediRightJK3MP		= jkx::JediStrafeCommand( desired, idMath::AngleNormalize360( move.current_yaw ),
+													  !jkx::TimerDone( spawnArgs, "strafeLeft", now ),
+													  !jkx::TimerDone( spawnArgs, "strafeRight", now ) );
+	}
+	int		  forward		   = spawnArgs.GetInt( "moveforward" );
+	int		  back			   = spawnArgs.GetInt( "moveback" );
+	int		  none			   = spawnArgs.GetInt( "movenone" );
+	int		  left			   = spawnArgs.GetInt( "moveleft" );
+	int		  right			   = spawnArgs.GetInt( "moveright" );
+	int		  center		   = spawnArgs.GetInt( "movecenter" );
+	const int requestedForward = jediForwardJK3MP;
+	jediForwardJK3MP		   = jkx::JediForwardCommand( JediRandomJK3MP, now, requestedForward, forward, back, none );
+	if ( requestedForward && !jediForwardJK3MP ) {
+		jediRightJK3MP = jkx::JediRemainingAxisJK3MP( jediRightJK3MP );
+	}
+	const int requestedRight = jediRightJK3MP;
+	jediRightJK3MP			 = jk2::JediLateralCommand( JediRandomJK3MP, now, requestedRight, left, right, center );
+	if ( requestedRight && !jediRightJK3MP ) {
+		jediForwardJK3MP = jkx::JediRemainingAxisJK3MP( jediForwardJK3MP );
+	}
+	spawnArgs.SetInt( "moveforward", forward );
+	spawnArgs.SetInt( "moveback", back );
+	spawnArgs.SetInt( "movenone", none );
+	spawnArgs.SetInt( "moveleft", left );
+	spawnArgs.SetInt( "moveright", right );
+	spawnArgs.SetInt( "movecenter", center );
+	move.fl.idealRunning =
+		!jk2::JediWalkButton( jediForwardJK3MP, now, spawnArgs.GetInt( "walking" ), spawnArgs.GetInt( "taunting" ) );
+}
+
+void jkxNPC::JediGaitJK3MP( idVec3 &delta ) {
+	// A timer or enemy reaction cleared the exact navigation moveDir.
+	// Convert the surviving local cmd bytes through PM_CmdScale.
+	int forward = jediForwardJK3MP;
+	int right	= jediRightJK3MP;
+	if ( !move.fl.idealRunning ) {
+		const int walk = int( jkx::GaitSpeed( spawnArgs, false ) );
+		forward		   = jkx::JediWalkAxisJK3MP( forward, walk );
+		right		   = jkx::JediWalkAxisJK3MP( right, walk );
+	}
+	delta.Set( forward, -right, 0 );
+	const int strength = Max( idMath::Abs( forward ), idMath::Abs( right ) );
+	if ( strength ) {
+		delta.Normalize( );
+		const int run =
+			jkx::RunSpeedJK3MP( spawnArgs.GetString( "npc_class" ), int( jkx::GaitSpeed( spawnArgs, true ) ) );
+		delta *= run * ( strength / 127.0f ) * MS2SEC( gameLocal.GetMSec( ) );
+	}
+}
+
 void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 	const int  now			 = gameLocal.time;
 	const bool chase		 = spawnArgs.GetBool( "chaseEnemies", "1" );
@@ -207,9 +317,7 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 		spawnArgs.Delete( "forceJumpChasing" );
 		spawnArgs.Delete( "forceJumpZStart" );
 	}
-	if ( jkx::TimerDone( spawnArgs, "noturn", now ) ) {
-		jediFocusJK3MP = &target;
-	}
+	jediFocusJK3MP		 = &target;
 	const bool enemyMove = move.moveCommand == MOVE_TO_ENEMY;
 	const bool blocked	 = enemyMove && move.goalEntity.GetEntity( ) == &target && move.fl.blocked;
 	const bool contact	 = blocked && move.obstacle.GetEntity( ) == &target;
@@ -262,6 +370,7 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 			spawnArgs.SetInt( "aggression", aggression );
 		}
 	}
+	JediStrafeJK3MP( target );
 	if ( reach > 384 ) {
 		JediPursuitSpeechJK3MP( *this, target, reach, false );
 	}
@@ -271,15 +380,50 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 	if ( step == jkx::jediStepMP_t::Advance ) {
 		SaberActiveJK3MP( true, true );
 	}
-	if ( !chase || !grounded || step == jkx::jediStepMP_t::Hold ||
-		 ( step == jkx::jediStepMP_t::Retreat && !jkx::TimerDone( spawnArgs, "noRetreat", now ) ) || contact ||
-		 !MoveToEnemy( ) ) {
-		if ( move.moveCommand == MOVE_TO_ENEMY ) {
-			StopMove( MOVE_STATUS_DONE );
-		}
+	const bool retreat = step == jkx::jediStepMP_t::Retreat;
+	const bool request = chase && grounded && step != jkx::jediStepMP_t::Hold &&
+						 ( !retreat || jkx::TimerDone( spawnArgs, "noRetreat", now ) );
+	const bool advance = request && !contact && MoveToEnemy( );
+	const bool moving  = advance && move.moveCommand == MOVE_TO_ENEMY;
+	if ( !moving && move.moveCommand == MOVE_TO_ENEMY ) {
+		StopMove( MOVE_STATUS_DONE );
+	}
+	// Contact with the goal ends a native chase, but we can still back away.
+	if ( moving || ( request && retreat && ( contact || advance ) ) ) {
+		// Reverse the selected route after navigation, as Jedi_Move does.
+		idVec3 dir = ( moving && enemyMove && !blocked ? move.seekPos : spot ) - physicsObj.GetOrigin( );
+		dir.z	   = 0;
+		dir.Normalize( );
+		const idMat3 yaw  = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+		const int	 sign = retreat ? -1 : 1;
+		jediForwardJK3MP  = sign * jkx::MoveCommandByte( dir * yaw[ 0 ] );
+		jediRightJK3MP	  = sign * jkx::MoveCommandByte( -( dir * yaw[ 1 ] ) );
+	}
+	const int forward = jediForwardJK3MP;
+	const int right	  = jediRightJK3MP;
+	JediTimersApplyJK3MP( );
+	JediCheckEnemyMovementJK3MP( target, info.distance );
+	if ( !chase || !grounded ) {
 		return;
 	}
-	jediRetreatJK3MP = step == jkx::jediStepMP_t::Retreat;
+	if ( jediUpJK3MP > 0 ) {
+		idVec3 launch	   = physicsObj.GetLinearVelocity( );
+		launch.z		   = jkx::normalJumpVelocity;
+		const char *reason = NULL;
+		if ( jkx::JediJumpSafe( *this, launch, reason ) ) {
+			physicsObj.SetLinearVelocity( launch );
+		} else {
+			jediUpJK3MP = 0;
+		}
+	}
+	if ( !JediMoveClearJK3MP( jediForwardJK3MP, jediRightJK3MP, true ) ) {
+		// A failed local step can still have a safe waypoint route.
+		jediMacroJK3MP = moving && !( enemyMove && jediLastMacroJK3MP );
+		spawnArgs.SetInt( "strafeLeft", now );
+		spawnArgs.SetInt( "strafeRight", now );
+	}
+	jediCommandJK3MP = !jediMacroJK3MP && ( !moving || forward != jediForwardJK3MP || right != jediRightJK3MP );
+	jediRetreatJK3MP = jediCommandJK3MP ? jediForwardJK3MP < 0 : ( !jediMacroJK3MP && retreat );
 }
 
 void jkxNPC::JediBehaviorJK3MP( ) {

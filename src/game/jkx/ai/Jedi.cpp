@@ -10,6 +10,7 @@
 #include "../sp/ai/JediSpawn.h"
 #include "../sp/ai/JediEvents.h"
 #include "../sp/ai/JediPursuit.h"
+#include "../sp/ai/JediWall.h"
 #include "../jk3sp/Movement.h"
 #include "../jk3sp/weapon/SaberCombat.h"
 #include "../weapon/ForceSpeed.h"
@@ -40,7 +41,12 @@
 #include "../sp/weapon/SaberResponse.inl"
 #include "../weapon/SaberSuperBreak.h"
 #include "../jk3sp/ai/JediTactics.h"
+#include "JediJump.h"
 #include "JediPrediction.h"
+#include "JediMotion.h"
+#include "Capture.h"
+#include "../sp/ai/JediLanding.h"
+#include "JediDirection.h"
 #include "../sp/ai/NavigationJump.h"
 #include "../jk3sp/force/Reserve.h"
 #include "../jk3sp/force/ThrowDefense.h"
@@ -2108,19 +2114,69 @@ jk2::jediRank_t jkxJedi::Rank( ) const {
 
 // NPC_MoveDirClear with reset=false, used when Jedi_Strafe chooses a side.
 // A Q4 movement goal denotes the actor origin with its full hull on the floor.
-bool jkxJedi::StrafeDestination( int forward, int right, idVec3 &destination ) {
+bool jkxJedi::StrafeDestination( int forward, int right, idVec3 &destination, bool *drop ) {
 	const idPhysics *physics = GetPhysics( );
 	const idVec3	 origin	 = physics->GetOrigin( );
 	const idMat3	 axes	 = idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToMat3( );
 	const idVec3	 probe	 = origin + axes[ 0 ] * ( forward * 0.5f ) - axes[ 1 ] * ( right * 0.5f );
 	float			 travel;
 	const char		*result;
-	const bool clear = ProbeGroundMove( probe, move.goalEntity.GetEntity( ), GetEnemy( ), destination, travel, result );
+	const bool clear = ProbeGroundMove( probe, move.goalEntity.GetEntity( ), GetEnemy( ), destination, travel, result,
+										drop != nullptr, CONTENTS_AAS_SOLID );
+	if ( drop ) {
+		*drop = !clear && !idStr::Cmp( result, "drop" );
+	}
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "DUEL_STRAFE t=%d actor=%s forward=%d right=%d travel=%.3f result=%s\n", gameLocal.time,
 						  GetName( ), forward, right, travel, result );
 	}
 	return clear;
+}
+
+// Only committed commands reset an order. A failed side probe in Jedi_Strafe
+// must leave the opposite side available without changing the existing goal.
+bool jkxJedi::MoveDuelStep( idEntity &target, int forward, int right, idVec3 &destination ) {
+	bool	   drop;
+	const bool clear = StrafeDestination( forward, right, destination, &drop );
+	if ( clear && MoveTo( destination, 8.0f ) ) {
+		return true;
+	}
+	const bool owned = move.moveCommand == MOVE_TO_POSITION &&
+					   spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( &target ) &&
+					   ( spawnArgs.GetBool( "duel_step_retreat" ) ||
+						 ( spawnArgs.FindKey( "strafeGoalUntil" ) &&
+						   spawnArgs.GetInt( "strafeGoalUntil" ) == spawnArgs.GetInt( "duel_step_until" ) ) );
+	if ( owned ) {
+		StopMove( MOVE_STATUS_DONE );
+		spawnArgs.Delete( "strafeGoalUntil" );
+	}
+	if ( clear ) {
+		return false;
+	}
+	spawnArgs.SetInt( "strafeLeft", 0 );
+	spawnArgs.SetInt( "strafeRight", 0 );
+	spawnArgs.SetInt( "duel_rightmove", 0 );
+	spawnArgs.SetInt( "duel_forwardmove", 0 );
+	// Reverse away from an unsupported edge. Unlike a raw command, the Q4
+	// destination must itself be reachable, even between two opposing drops.
+	if ( drop && StrafeDestination( -forward, -right, destination ) && MoveTo( destination, 8.0f ) ) {
+		const int until = spawnArgs.GetInt( "nextDuelThink" );
+		spawnArgs.SetInt( "duel_forwardmove", -forward );
+		spawnArgs.SetInt( "duel_rightmove", -right );
+		spawnArgs.SetInt( "duel_step_until", until );
+		spawnArgs.SetInt( "duel_step_enemy", gameLocal.GetSpawnId( &target ) );
+		spawnArgs.SetBool( "duel_step_retreat", forward > 0 );
+		spawnArgs.Delete( "strafeGoalUntil" );
+	} else if ( owned && !AcademyBehavior( ) ) {
+		// Only Outcast retries macro navigation here.
+		MoveToEnemy( );
+	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "DUEL_STRAFE_REJECT t=%d actor=%s owned=%d left=%d right=%d command=%d\n", gameLocal.time,
+						  GetName( ), int( owned ), spawnArgs.GetInt( "strafeLeft" ), spawnArgs.GetInt( "strafeRight" ),
+						  int( move.moveCommand ) );
+	}
+	return false;
 }
 
 // Jedi_Strafe chooses a timer from the movement probe. Navigation consumes that
@@ -2130,7 +2186,8 @@ int jkxJedi::RequestStrafe( idEntity &target, int forward, bool walking ) {
 	const bool pressing = spawnArgs.GetInt( "lock_won_enemy" ) == gameLocal.GetSpawnId( &target ) &&
 						  target.IsType( idActor::Type ) &&
 						  static_cast<idActor &>( target ).GetPainDebounceTime( ) > now;
-	if ( pressing || jk2::JediTimerActive( spawnArgs.GetInt( "strafeLeft" ), now ) ||
+	if ( ( AcademyBehavior( ) && CultistDestroyer( ) ) || pressing ||
+		 jk2::JediTimerActive( spawnArgs.GetInt( "strafeLeft" ), now ) ||
 		 jk2::JediTimerActive( spawnArgs.GetInt( "strafeRight" ), now ) ) {
 		return 0;
 	}
@@ -2160,36 +2217,31 @@ void jkxJedi::ApplyStrafe( idEntity &target, int forward, int right ) {
 	int		  leftUntil	  = spawnArgs.GetInt( "moveleft" );
 	int		  rightUntil  = spawnArgs.GetInt( "moveright" );
 	int		  centerUntil = spawnArgs.GetInt( "movecenter" );
-	right				  = jk2::JediLateralCommand( JediRandomInt, now, right, leftUntil, rightUntil, centerUntil );
+	const bool academy	   = AcademyBehavior( );
+	int		   lastLeft	   = spawnArgs.GetInt( "lastmoveleft" );
+	int		   lastRight   = spawnArgs.GetInt( "lastmoveright" );
+	right				   = jk2::JediLateralCommand( JediRandomInt, now, right, leftUntil, rightUntil, centerUntil,
+													  academy ? &lastLeft : nullptr, academy ? &lastRight : nullptr );
+	if ( academy ) {
+		spawnArgs.SetInt( "lastmoveleft", lastLeft );
+		spawnArgs.SetInt( "lastmoveright", lastRight );
+	}
 	spawnArgs.SetInt( "moveleft", leftUntil );
 	spawnArgs.SetInt( "moveright", rightUntil );
 	spawnArgs.SetInt( "movecenter", centerUntil );
 	const int until = right < 0 ? Max( leftUntil, spawnArgs.GetInt( "strafeLeft" ) )
 								: Max( rightUntil, spawnArgs.GetInt( "strafeRight" ) );
 	idVec3	  destination;
-	const bool blocked = right && !StrafeDestination( forward, right, destination );
-	if ( !right || blocked || !MoveTo( destination, 8.0f ) ) {
-		const bool owned = move.moveCommand == MOVE_TO_POSITION && spawnArgs.FindKey( "strafeGoalUntil" ) &&
-						   spawnArgs.GetInt( "strafeGoalUntil" ) == spawnArgs.GetInt( "duel_step_until" ) &&
-						   spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( &target );
-		if ( owned ) {
+	if ( !right ) {
+		if ( move.moveCommand == MOVE_TO_POSITION && spawnArgs.FindKey( "strafeGoalUntil" ) &&
+			 spawnArgs.GetInt( "strafeGoalUntil" ) == spawnArgs.GetInt( "duel_step_until" ) &&
+			 spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( &target ) ) {
 			StopMove( MOVE_STATUS_DONE );
 			spawnArgs.Delete( "strafeGoalUntil" );
 		}
-		if ( blocked ) {
-			// Jedi_Combat discards both strafe orders when the final movement probe fails.
-			spawnArgs.SetInt( "strafeLeft", 0 );
-			spawnArgs.SetInt( "strafeRight", 0 );
-			spawnArgs.SetInt( "duel_rightmove", 0 );
-			if ( owned ) {
-				MoveToEnemy( );
-			}
-			if ( DebugActions( ) ) {
-				gameLocal.Printf( "DUEL_STRAFE_REJECT t=%d actor=%s owned=%d left=%d right=%d command=%d\n", now,
-								  GetName( ), int( owned ), spawnArgs.GetInt( "strafeLeft" ),
-								  spawnArgs.GetInt( "strafeRight" ), int( move.moveCommand ) );
-			}
-		}
+		return;
+	}
+	if ( !MoveDuelStep( target, forward, right, destination ) ) {
 		return;
 	}
 	spawnArgs.SetInt( "strafeGoalUntil", until );
@@ -2277,24 +2329,22 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 		direction = 0;
 		spawnArgs.SetInt( "moveback", 0 );
 	}
-	const char *timer	 = direction == 1 ? "moveforward" : "moveback";
-	const char *opposite = direction == 1 ? "moveback" : "moveforward";
-	if ( direction != 0 ) {
-		if ( jk2::JediTimerActive( spawnArgs.GetInt( opposite ), now ) ||
-			 jk2::JediTimerActive( spawnArgs.GetInt( "movenone" ), now ) ) {
-			spawnArgs.SetInt( opposite, 0 );
-			if ( !jk2::JediTimerActive( spawnArgs.GetInt( "movenone" ), now ) ) {
-				spawnArgs.SetInt( "movenone", now + 1000 + JediRandomInt( 1001 ) );
-			}
-			direction = 0;
-		} else if ( !jk2::JediTimerActive( spawnArgs.GetInt( timer ), now ) ) {
-			const int interval = direction > 0 ? 500 + JediRandomInt( 1501 ) : 250 + JediRandomInt( 751 );
-			spawnArgs.SetInt( timer, now + interval );
-		}
-	} else if ( !enemyLocked && jk2::JediTimerActive( spawnArgs.GetInt( "moveforward" ), now ) ) {
-		direction = 1;
-	} else if ( jk2::JediTimerActive( spawnArgs.GetInt( "moveback" ), now ) ) {
-		direction = -1;
+	const bool academy		= AcademyBehavior( );
+	int		   forwardUntil = spawnArgs.GetInt( "moveforward" );
+	int		   backUntil	= spawnArgs.GetInt( "moveback" );
+	int		   noneUntil	= spawnArgs.GetInt( "movenone" );
+	int		   lastForward	= spawnArgs.GetInt( "lastmoveforward" );
+	int		   lastBack		= spawnArgs.GetInt( "lastmoveback" );
+	direction =
+		jkx::JediForwardCommand( JediRandomInt, now, direction * 127, forwardUntil, backUntil, noneUntil, !enemyLocked,
+								 academy ? &lastForward : nullptr, academy ? &lastBack : nullptr ) /
+		127;
+	spawnArgs.SetInt( "moveforward", forwardUntil );
+	spawnArgs.SetInt( "moveback", backUntil );
+	spawnArgs.SetInt( "movenone", noneUntil );
+	if ( academy ) {
+		spawnArgs.SetInt( "lastmoveforward", lastForward );
+		spawnArgs.SetInt( "lastmoveback", lastBack );
 	}
 	spawnArgs.SetInt( "duel_forwardmove", direction * 127 );
 	if ( DebugActions( ) ) {
@@ -2316,33 +2366,18 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 		}
 		StopMove( MOVE_STATUS_DONE );
 	}
-	if ( now < spawnArgs.GetInt( "duel_step_retry" ) ) {
-		return false;
-	}
-	const bool retreat = direction < 0;
-	if ( !retreat || jk2::JediTimerActive( spawnArgs.GetInt( "strafeLeft" ), now ) ||
+	if ( direction >= 0 || jk2::JediTimerActive( spawnArgs.GetInt( "strafeLeft" ), now ) ||
 		 jk2::JediTimerActive( spawnArgs.GetInt( "strafeRight" ), now ) ) {
 		return false;
 	}
-	const idVec3 origin = GetPhysics( )->GetOrigin( );
-	idVec3		 back	= origin - target.GetPhysics( )->GetOrigin( );
-	back.z				= 0.0f;
-	if ( back.Normalize( ) == 0.0f ) {
+	// Probe the next command with the raised movement hull. A single floor ray
+	// at the end of a long retreat misses gaps and intervening clip brushes.
+	idVec3 destination;
+	if ( !MoveDuelStep( target, -127, 0, destination ) ) {
 		return false;
 	}
-	const int	  duration = Max( gameLocal.msec, spawnArgs.GetInt( "moveback" ) - now );
-	const idAnim *run	   = animator.GetAnim( GetAnim( ANIMCHANNEL_LEGS, "run" ) );
-	const float	  speed =
-		run != NULL && run->Length( ) > 0 ? run->TotalMovementDelta( ).Length( ) * 1000.0f / run->Length( ) : 0.0f;
-	const float stride = Max( 32.0f, speed * MS2SEC( duration ) );
-	spawnArgs.SetInt( "duel_step_retry", now + 400 );
-	const idVec3 goal = origin + back * stride;
-	trace_t		 floor;
-	gameLocal.TracePoint( this, floor, goal + idVec3( 0, 0, 16 ), goal - idVec3( 0, 0, 32 ), MASK_SOLID, this );
-	if ( floor.fraction >= 1.0f || floor.c.normal.z < 0.7f || !MoveTo( floor.endpos, 8.0f ) ) {
-		return false;
-	}
-	spawnArgs.SetInt( "duel_step_until", now + duration );
+	spawnArgs.Delete( "strafeGoalUntil" );
+	spawnArgs.SetInt( "duel_step_until", spawnArgs.GetInt( "nextDuelThink" ) );
 	spawnArgs.SetInt( "duel_rightmove", 0 );
 	spawnArgs.SetInt( "duel_step_enemy", gameLocal.GetSpawnId( &target ) );
 	spawnArgs.SetBool( "duel_step_retreat", true );
@@ -3482,59 +3517,8 @@ void jkxJedi::SetDefenseTimers( jk2::jediDefense_t defense, bool missile ) {
 	}
 }
 
-// Outcast Jedi_CheckJumps checks the floor below the first obstruction on the arc.
 bool jkxJedi::EvasionJumpClear( const idVec3 &launch, const char *&reason ) {
-	if ( spawnArgs.GetBool( "no_acrobatics" ) ) {
-		reason = "no_acrobatics";
-		return false;
-	}
-	if ( launch.x == 0.0f && launch.y == 0.0f ) {
-		reason = "vertical";
-		return true;
-	}
-	idPhysics	*physics  = GetPhysics( );
-	const idVec3 origin	  = physics->GetOrigin( );
-	idVec3		 previous = origin;
-	trace_t		 trace;
-	const int	 solidMask = physics->GetClipMask( ) & ~CONTENTS_MONSTERCLIP;
-	for ( int ms = 500; ms <= 4000; ms += 500 ) {
-		const float	 t	   = MS2SEC( ms );
-		const idVec3 point = origin + launch * t + physics->GetGravity( ) * ( 0.5f * t * t );
-		const int	 mask  = point.z < previous.z ? solidMask : solidMask | CONTENTS_MONSTERCLIP;
-		if ( gameLocal.Contents( this, previous, physics->GetClipModel( ), physics->GetAxis( ), mask, this ) ) {
-			reason = "start_solid";
-			return false;
-		}
-		gameLocal.TraceBounds( this, trace, previous, point, physics->GetBounds( ), mask, this );
-		if ( trace.fraction < 1.0f ) {
-			if ( trace.c.contents & CONTENTS_MONSTERCLIP ) {
-				reason = "monsterclip";
-				return false;
-			}
-			break;
-		}
-		previous = point;
-	}
-	idVec3 bottom = trace.endpos;
-	if ( !jk2::JediJumpFloorProbe( origin.z, trace.endpos.z, bottom.z ) ) {
-		reason = "drop";
-		return false;
-	}
-	const idVec3	start	= trace.endpos;
-	const idEntity *support = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
-	gameLocal.TraceBounds( this, trace, start, bottom, physics->GetBounds( ), solidMask, this );
-	if ( trace.fraction < 1.0f ) {
-		support = gameLocal.GetTraceEntity( trace );
-	} else if ( !gameLocal.Contents( this, start, physics->GetClipModel( ), physics->GetAxis( ), solidMask, this ) ) {
-		reason = "no_landing";
-		return false;
-	}
-	if ( support != NULL && support->spawnArgs.GetBool( "breakable_glass" ) ) {
-		reason = "breakable_glass";
-		return false;
-	}
-	reason = "landing";
-	return true;
+	return jkx::JediJumpSafe( *this, launch, reason );
 }
 
 bool jkxJedi::JumpTrajectoryClear( const idVec3 &launch, const idEntity *landingTarget, const char *&reason,
@@ -3656,8 +3640,7 @@ void jkxJedi::PlayJumpTakeoff( int forward, int right, bool charged ) {
 // Outcast ClientThink_real handles a live client underfoot after the Jedi has issued its commands.
 void jkxJedi::JumpOffGroundActor( ) {
 	if ( !physicsObj.OnGround( ) || aifl.scripted || cinematic || jkxSaberMoveController::IsPaired( this ) ||
-		 spawnArgs.GetBool( "duelJumping" ) || spawnArgs.GetInt( "force_jump_level", "3" ) <= 0 ||
-		 gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
+		 spawnArgs.GetBool( "duelJumping" ) || gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
 		return;
 	}
 	idEntity *support = physicsObj.GetGroundEntity( );
@@ -3666,37 +3649,71 @@ void jkxJedi::JumpOffGroundActor( ) {
 		return;
 	}
 	idActor			  &actor	 = *static_cast<idActor *>( support );
+	const bool		   academy	 = AcademyBehavior( );
 	const idAnimBlend *underLegs = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
-	if ( actor.IsInVehicle( ) || ( !underLegs->IsDone( gameLocal.time ) &&
-								   idStr::Icmpn( underLegs->AnimFullName( ), "BOTH_ROLL_", 10 ) == 0 ) ) {
+	if ( actor.IsInVehicle( ) || ( academy && jkx::CapturedJK3( actor ) ) ||
+		 ( !underLegs->IsDone( gameLocal.time ) &&
+		   idStr::Icmpn( underLegs->AnimFullName( ), "BOTH_ROLL_", 10 ) == 0 ) ) {
 		return;
 	}
 	const char *clip = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 	if ( idStr::Icmpn( clip, "BOTH_JUMPFLIP", 13 ) == 0 ) {
 		return;
 	}
-	const idVec3 impactVelocity = physicsObj.GetLinearVelocity( );
-	JumpFromSupport( actor, clip );
-	if ( !actor.IsType( jkxJedi::Type ) ) {
+	const bool hostile		  = actor.team != team;
+	const bool spinning		  = academy && !idStr::Icmp( clip, "BOTH_JUMPATTACK6" );
+	idVec3	   impactVelocity = physicsObj.GetLinearVelocity( );
+	bool	   forced		  = false;
+	if ( academy && spawnArgs.GetInt( "force_jump_level", "3" ) > 0 ) {
+		// Academy ClientThink_real avoids a second leap near ledges. Keep
+		// horizontal momentum and only nudge a stationary jumper forward.
+		forced = jkx::JediForceLandingJK3( JediRandomInt, hostile, Rank( ) );
+		if ( impactVelocity.x == 0 && impactVelocity.y == 0 ) {
+			const idVec3 forward = idAngles( 0, move.current_yaw, 0 ).ToForward( );
+			impactVelocity.x	 = forward.x * 10;
+			impactVelocity.y	 = forward.y * 10;
+			physicsObj.SetLinearVelocity( impactVelocity );
+		}
+		spawnArgs.SetInt( "supportSlideUntil", gameLocal.time + 100 );
+	} else {
+		JumpFromSupport( actor, clip );
+	}
+	jkxJedi *under = actor.IsType( jkxJedi::Type ) ? static_cast<jkxJedi *>( &actor ) : NULL;
+	jkxNPC	*npc   = actor.IsType( jkxNPC::Type ) ? static_cast<jkxNPC *>( &actor ) : NULL;
+	if ( under ) {
+		under->ReactToPainSource( jk2::painSource_t::CRUSH, this, this, 0, vec3_zero, INVALID_JOINT );
+	} else if ( npc ) {
+		const char *previous = npc->painDamageName;
+		npc->painDamageName	 = "damage_crush";
+		actor.Pain( this, this, 0, vec3_zero, INVALID_JOINT );
+		npc->painDamageName = previous;
+	}
+	const bool desann = jkx::ForceClass( *this, "desann" );
+	// A player's view of an NPC is not a possession order. The normal player
+	// support is eligible here only through a forced hit or Desann.
+	bool knock = forced;
+	if ( !forced && npc ) {
+		knock = jk2::JediLandingKnockdown( JediRandomInt, jkx::ForceClass( actor, "desann" ),
+										   jkx::ForceClass( *this, "luke" ), desann,
+										   under && jkx::HasEquippedSaber( *under ),
+										   under ? under->Rank( ) : jk2::RANK_CIVILIAN, hostile && !spinning );
+	} else if ( !npc && desann ) {
+		knock = true;
+	}
+	if ( !knock || actor.health <= 0 || jkxSaberMoveController::IsPaired( &actor ) ) {
 		return;
 	}
-	jkxJedi &under = static_cast<jkxJedi &>( actor );
-	under.ReactToPainSource( jk2::painSource_t::MELEE, this, this, 0, vec3_zero, INVALID_JOINT );
-	const bool knock = jk2::JediLandingKnockdown(
-		JediRandomInt, idStr::Icmp( under.GetEntityDefName( ), "desann" ) == 0,
-		idStr::Icmp( GetEntityDefName( ), "luke" ) == 0, idStr::Icmp( GetEntityDefName( ), "desann" ) == 0,
-		jkx::HasEquippedSaber( under ), under.Rank( ), under.team != team );
-	if ( !knock || under.cinematic || under.aifl.scripted || jkxSaberMoveController::IsPaired( &under ) ) {
-		return;
-	}
-	const idVec3 facing = idAngles( 0, under.viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( );
-	const int	 fall	= under.move.fl.crouching ? 4 : ( impactVelocity * facing > 50.0f ? 3 : 1 );
+	const idVec3 facing = idAngles( 0, actor.viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( );
+	const int	 fall = jk2::CrouchPose( underLegs->AnimFullName( ) ) ? 4 : ( impactVelocity * facing > 50.0f ? 3 : 1 );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "DUEL_LANDING_FALL t=%d actor=%s jumper=%s clip=BOTH_KNOCKDOWN%d\n", gameLocal.time,
-						  under.GetName( ), GetName( ), fall );
+						  actor.GetName( ), GetName( ), fall );
 	}
-	if ( under.StartPhase( KNOCKDOWN, va( "BOTH_KNOCKDOWN%d", fall ) ) ) {
-		under.spawnArgs.SetInt( "knockdownAnim", fall );
+	if ( !under ) {
+		PlayFallPose( actor, fall );
+	} else if ( !under->cinematic && !under->aifl.scripted &&
+				under->StartPhase( KNOCKDOWN, va( "BOTH_KNOCKDOWN%d", fall ) ) ) {
+		under->spawnArgs.SetInt( "knockdownAnim", fall );
 	}
 }
 
@@ -6731,29 +6748,17 @@ void jkxJedi::CheckEnemyMovement( idEntity &opponent ) {
 	if ( !targeted ) {
 		return;
 	}
-	const bool	flip = !idStr::Icmp( clip, "BOTH_JUMPFLIPSLASHDOWN1" ) ||
-					   !idStr::Icmp( clip, "BOTH_JUMPFLIPSTABDOWN" ) ||
-					   ( academy && !idStr::Icmp( clip, "BOTH_FLIP_ATTACK7" ) );
-	const bool	wall = !idStr::Icmp( clip, "BOTH_WALL_FLIP_BACK1" ) || !idStr::Icmp( clip, "BOTH_WALL_FLIP_RIGHT" ) ||
-					   !idStr::Icmp( clip, "BOTH_WALL_FLIP_LEFT" ) || !idStr::Icmp( clip, "BOTH_WALL_RUN_LEFT_FLIP" ) ||
-					   !idStr::Icmp( clip, "BOTH_WALL_RUN_RIGHT_FLIP" );
-	const bool	backstab = !idStr::Icmp( clip, "BOTH_A2_STABBACK1" );
-	if ( !flip && !wall && !backstab ) {
+	const jkx::jediOpening_t attack = jkx::JediOpening( clip, academy );
+	if ( attack == jkx::jediOpening_t::None ) {
 		return;
 	}
 	const float	 reach		 = EnemyDistance( opponent );
 	const idVec3 origin		 = jkx::OutcastActorOrigin( *this );
 	const idVec3 enemyOrigin = jkx::OutcastActorOrigin( actor );
 	const idVec3 forward	 = actor.viewAxis[ 0 ];
-	if ( wall && ( actor.GetPhysics( )->HasGroundContacts( ) || reach >= 256.0f ) ) {
-		return;
-	}
-	const float front = ( origin.x - enemyOrigin.x ) * forward.x + ( origin.y - enemyOrigin.y ) * forward.y;
-	if ( backstab && ( reach >= 256.0f || reach <= 64.0f || front > 0.0f ) ) {
-		return;
-	}
-	const int draw = JediRandomInt( Rank( ) + 1 );
-	if ( backstab ? draw != 0 : draw >= jk2::RANK_LT ) {
+	const float	 front		 = ( origin.x - enemyOrigin.x ) * forward.x + ( origin.y - enemyOrigin.y ) * forward.y;
+	if ( !jkx::JediOpeningPossible( attack, reach, actor.GetPhysics( )->HasGroundContacts( ), front ) ||
+		 !jkx::JediYieldToAttack( attack, JediRandomInt( Rank( ) + 1 ) ) ) {
 		return;
 	}
 	const int now = gameLocal.time;
@@ -6768,17 +6773,9 @@ void jkxJedi::CheckEnemyMovement( idEntity &opponent ) {
 	spawnArgs.Delete( "duel_step_enemy" );
 	spawnArgs.SetInt( "duel_forwardmove", 0 );
 	spawnArgs.SetInt( "duel_rightmove", 0 );
-	spawnArgs.SetInt( "strafeLeft", now - 1 );
-	spawnArgs.SetInt( "strafeRight", now - 1 );
-	spawnArgs.SetInt( "noStrafe", now + 500 + JediRandomInt( 501 ) );
-	idVec3 dest = origin;
-	if ( wall ) {
-		spawnArgs.SetInt( "noturn", now + ( 250 + JediRandomInt( 251 ) ) * ( 3 - g_skill.GetInteger( ) ) );
-		dest = enemyOrigin - actor.GetPhysics( )->GetLinearVelocity( ).ToNormal( ) * 64.0f;
-	} else if ( backstab ) {
-		dest = enemyOrigin - forward * 32.0f;
-	}
-	const bool step = !flip && ( dest - origin ).Length( ) > ( wall ? 32.0f : 64.0f );
+	idVec3		 dest;
+	const bool	 step = jkx::JediOpeningGoal( spawnArgs, attack, origin, enemyOrigin, actor, now, g_skill.GetInteger( ),
+											  JediRandomInt, dest );
 	const idVec3 start	  = GetPhysics( )->GetOrigin( );
 	idVec3		 goal	  = start;
 	bool		 accepted = false;
@@ -6800,9 +6797,6 @@ void jkxJedi::CheckEnemyMovement( idEntity &opponent ) {
 			spawnArgs.SetInt( "duel_step_enemy", gameLocal.GetSpawnId( &opponent ) );
 			spawnArgs.SetBool( "duel_step_retreat", false );
 		}
-	} else {
-		spawnArgs.SetInt( "movenone", now + 500 + JediRandomInt( 501 ) );
-		spawnArgs.SetInt( "movecenter", now + 500 + JediRandomInt( 501 ) );
 	}
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_ENEMY_MOVEMENT t=%d actor=%s enemy=%s clip=%s step=%d accepted=%d start=%s goal=%s "
@@ -6929,9 +6923,9 @@ bool jkxJedi::CombatDistance( idEntity &opponent, bool holdingGrip ) {
 		const char		  *clip	 = torso->AnimFullName( );
 		if ( !idStr::Icmp( clip, "BOTH_SPINATTACK6" ) || !idStr::Icmp( clip, "BOTH_SPINATTACK7" ) ) {
 			if ( jkx::JediStartBackOffJK3( JediRandomInt, Rank( ) ) ) {
-				const char *timers[] = { "roamTime",	"strafeLeft", "strafeRight",	 "walking",
-										 "moveforward", "movenone",	  "moveright",		 "moveleft",
-										 "movecenter",	"noRetreat",  "duel_step_retry", "duel_step_until" };
+				const char *timers[] = { "roamTime",	"strafeLeft", "strafeRight",	"walking",
+										 "moveforward", "movenone",	  "moveright",		"moveleft",
+										 "movecenter",	"noRetreat",  "duel_step_until" };
 				for ( const char *timer : timers ) {
 					spawnArgs.SetInt( timer, now - 1 );
 				}
@@ -7001,14 +6995,9 @@ void jkxJedi::TimersApply( idEntity &opponent ) {
 	if ( !aifl.scripted && CanMove( ) && GetPhysics( )->HasGroundContacts( ) ) {
 		const float desired = idMath::AngleNormalize360( move.ideal_yaw );
 		const float yaw		= idMath::AngleNormalize360( move.current_yaw );
-		int			right	= 0;
-		if ( jk2::JediTimerActive( spawnArgs.GetInt( "strafeLeft" ), now ) ) {
-			if ( desired <= yaw + 60.0f ) {
-				right = -127;
-			}
-		} else if ( jk2::JediTimerActive( spawnArgs.GetInt( "strafeRight" ), now ) && desired >= yaw - 60.0f ) {
-			right = 127;
-		}
+		const int	right =
+			jkx::JediStrafeCommand( desired, yaw, jk2::JediTimerActive( spawnArgs.GetInt( "strafeLeft" ), now ),
+									jk2::JediTimerActive( spawnArgs.GetInt( "strafeRight" ), now ) );
 		ApplyStrafe( opponent, spawnArgs.GetInt( "duel_forwardmove" ), right );
 	}
 }
@@ -7092,8 +7081,7 @@ jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
 		const idVec3 offset = other->GetOrigin( ) - idVec3( angles.pitch, angles.yaw, angles.roll );
 		const int	 right	= offset * viewAxis[ 1 ] < 0.0f ? -127 : 127;
 		idVec3		 destination;
-		const bool	 accepted = StrafeDestination( spawnArgs.GetInt( "duel_forwardmove" ), right, destination ) &&
-								MoveTo( destination, 8.0f );
+		const bool	 accepted = MoveDuelStep( opponent, spawnArgs.GetInt( "duel_forwardmove" ), right, destination );
 		if ( accepted ) {
 			spawnArgs.SetInt( "duel_rightmove", right );
 			spawnArgs.SetInt( "duel_step_until", spawnArgs.GetInt( "nextDuelThink" ) );
@@ -7118,7 +7106,7 @@ jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
 	return request;
 }
 
-// PM_AdjustAngleForWallRun follows a vertical wall until the last 500 ms.
+// PM_AdjustAngleForWallRun follows the wall until the last 500 ms.
 void jkxJedi::UpdateWallRun( ) {
 	const int side = spawnArgs.GetInt( "wallRunSide" );
 	if ( !side ) {
@@ -7137,11 +7125,20 @@ void jkxJedi::UpdateWallRun( ) {
 	idBounds hull		= physicsObj.GetBounds( );
 	hull[ 0 ].z			= 0;
 	hull[ 1 ].z			= 24;
-	const idVec3 origin = physicsObj.GetOrigin( );
+	const bool	 academy  = AcademyBehavior( );
+	const idVec3 origin	  = jkx::OutcastActorOrigin( *this );
+	const idMat3 approach = idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToMat3( );
 	trace_t		 wall;
-	gameLocal.TraceBounds( this, wall, origin, origin - viewAxis[ 1 ] * ( 128.0f * side ), hull,
+	gameLocal.TraceBounds( this, wall, origin, origin - approach[ 1 ] * ( 128.0f * side ), hull,
 						   physicsObj.GetClipMask( ), this );
-	if ( wall.fraction == 1.0f || wall.c.normal.z != 0.0f ) {
+	bool supported = wall.fraction < 1.0f && jkx::JediWallSurfaceSP( academy, wall.c.normal.z );
+	if ( supported && academy ) {
+		const idVec3 tangent = idAngles( 0, wall.c.normal.ToYaw( ) - 90.0f * side, 0 ).ToForward( );
+		trace_t		 ahead;
+		gameLocal.TraceBounds( this, ahead, origin, origin + tangent * 32.0f, hull, physicsObj.GetClipMask( ), this );
+		supported = !jkx::JediWallBlockedJK3( ahead.fraction, ahead.fraction < 1.0f ? ahead.c.normal * tangent : 0.0f );
+	}
+	if ( !supported ) {
 		spawnArgs.Delete( "wallRunSide" );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "DUEL_WALL_LOST t=%d actor=%s side=%d fraction=%.6f normalZ=%.6f end=%d\n",
@@ -7160,7 +7157,8 @@ void jkxJedi::UpdateWallRun( ) {
 				jk2::JediTimerActive( spawnArgs.GetInt( "moveforward" ), gameLocal.time ) ) {
 		speed = 250.0f;
 	}
-	idVec3 velocity = viewAxis[ 0 ] * speed - wall.c.normal * 128.0f;
+	// Academy carries the incoming heading for this step. Outcast first aligns to the wall.
+	idVec3 velocity = ( academy ? approach[ 0 ] : viewAxis[ 0 ] ) * speed - wall.c.normal * 128.0f;
 	velocity.z		= Min( physicsObj.GetLinearVelocity( ).z, 295.0f );
 	physicsObj.SetLinearVelocity( velocity );
 	if ( DebugActions( ) ) {
@@ -7714,7 +7712,7 @@ void jkxJedi::ThinkNPC( ) {
 			StartForcePower( FORCE_SPEED, *static_cast<idActor *>( enemy ), spawnArgs.GetInt( "force_speed_level" ) );
 		}
 	}
-	if ( active ) {
+	if ( autonomous && health > 0 && !IsHidden( ) && !IsInVehicle( ) && !gameLocal.inCinematic ) {
 		JumpOffGroundActor( );
 	}
 	if ( decide ) {

@@ -1793,6 +1793,10 @@ static_assert( jkx::AllyJediDelay( 4501 ) == 500 );
 #include "J2PredictionTest.inl"
 #include "J2PursuitTest.inl"
 #include "J2ArenaTest.inl"
+#include "J3MotionTest.inl"
+#include "J3JumpTest.inl"
+#include "J3PursuitTest.inl"
+#include "J3ArenaTest.inl"
 #include "N18ReplicaTest.inl"
 #include "N18InfantryTest.inl"
 #include "src/game/jkx/jk3mp/ai/ActorState.h"
@@ -3232,9 +3236,9 @@ static bool CheckJumpFloor( ) {
 		return false;
 	}
 	float bottom;
-	return jk2::JediJumpFloorProbe( 100, 125, bottom ) && bottom == -28 &&
-		   jk2::JediJumpFloorProbe( 100, -300, bottom ) && bottom == -428 &&
-		   !jk2::JediJumpFloorProbe( 100, -301, bottom ) && CheckChaseLanding( );
+	return jkx::JediJumpFloorProbe( 100, 125, bottom ) && bottom == -28 &&
+		   jkx::JediJumpFloorProbe( 100, -300, bottom ) && bottom == -428 &&
+		   !jkx::JediJumpFloorProbe( 100, -301, bottom ) && CheckChaseLanding( );
 }
 
 static bool CheckWallFlip( ) {

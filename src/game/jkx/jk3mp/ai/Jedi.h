@@ -4,6 +4,21 @@
 
 namespace jkx {
 
+// Removing a blocked axis leaves the other at full command strength.
+constexpr int JediRemainingAxisJK3MP( int command ) {
+	return command > 0 ? 127 : ( command < 0 ? -127 : 0 );
+}
+
+constexpr int JediUnsafeAxisJK3MP( int command, bool drop ) {
+	return drop ? -command : 0;
+}
+
+// ClientThink in codemp limits each walking byte before restoring run speed.
+constexpr int JediWalkAxisJK3MP( int command, int walk ) {
+	const int limit = walk < 64 ? walk : 64;
+	return command > 64 ? limit : ( command < -64 ? -limit : command );
+}
+
 enum class jediStepMP_t {
 	Hold,
 	Advance,

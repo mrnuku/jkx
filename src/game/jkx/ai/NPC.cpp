@@ -606,6 +606,7 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "../jk3mp/ai/Beast.inl"
 #include "../jk3mp/ai/BobaFett.inl"
 #include "../jk3mp/ai/Jedi.inl"
+#include "../jk3mp/ai/JediMotion.inl"
 #include "Capture.inl"
 #include "Facing.inl"
 
@@ -3188,15 +3189,22 @@ bool jkxNPC::RunToLeader( float followDistance ) {
 }
 
 bool jkxNPC::ProbeGroundMove( const idVec3 &probe, const idEntity *goal, const idEntity *contactGoal,
-							  idVec3 &destination, float &travel, const char *&result ) {
+							  idVec3 &destination, float &travel, const char *&result, bool reset, int clip ) {
 	const idPhysics *physics = GetPhysics( );
 	const idVec3	 origin	 = physics->GetOrigin( );
 	const float		 step	 = 18.0f;
 	idBounds		 hull	 = physics->GetBounds( );
 	hull[ 0 ].z += step;
-	const int solid = physics->GetClipMask( ) & ~CONTENTS_MONSTERCLIP;
+	// BOTCLIP becomes aassolid at import. Use that extra mask only on
+	// the horizontal probe, never as landing support.
+	const int solid = physics->GetClipMask( ) & ~clip;
 	trace_t	  across;
-	jk2::TraceMovementHull( *this, across, origin, probe, hull, solid | CONTENTS_MONSTERCLIP );
+	if ( jk2::TraceMovementHull( *this, across, origin, probe, hull, solid | clip ) && reset ) {
+		// NPC_MoveDirClear still checks the proposed footing when the
+		// final command starts inside a clip brush.
+		across.fraction = 1.0f;
+		across.endpos	= probe;
+	}
 	travel	   = across.fraction;
 	result	   = "wall";
 	bool clear = false;
@@ -3211,11 +3219,11 @@ bool jkxNPC::ProbeGroundMove( const idVec3 &probe, const idEntity *goal, const i
 		const float	 lowerGoal = goal ? Min( 0.0f, goal->GetPhysics( )->GetOrigin( ).z - origin.z ) : 0.0f;
 		const idVec3 bottom	   = across.endpos + idVec3( 0, 0, lowerGoal - 4.0f * step - 1.0f );
 		trace_t		 floor;
-		jk2::TraceMovementHull( *this, floor, across.endpos, bottom, hull, solid );
-		clear		= floor.fraction < 1.0f;
+		const bool	 overlap = jk2::TraceMovementHull( *this, floor, across.endpos, bottom, hull, solid );
+		clear				 = overlap || floor.fraction < 1.0f;
 		result		= clear ? "support" : "drop";
 		destination = across.endpos;
-		if ( clear && floor.fraction > 0.0f ) {
+		if ( !overlap && clear && floor.fraction > 0.0f ) {
 			destination.z = floor.endpos.z + step;
 		}
 	}
