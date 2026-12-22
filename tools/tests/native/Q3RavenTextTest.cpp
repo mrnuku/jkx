@@ -283,10 +283,11 @@ void TestSiegeProfiles( arena_t &scenario ) {
 	const char assault[] =
 		"ClassInfo { name \"Heavy Gunner\" weapons WP_BLASTER|WP_REPEATER maxhealth 125 maxarmor 100 startarmor 0 "
 		"holdables HI_EWEB|HI_YSALIMIRI|HI_SEEKER } description \"@GUNNER\"";
-	const char demo[] = "ClassInfo { name Demo weapons WP_BLASTER_PISTOL|WP_ROCKET_LAUNCHER starthealth 90 maxarmor 45 "
-						"classflags CFL_SINGLE_ROCKET|CFL_EXTRA_AMMO|CFL_HEAVYMELEE|CFL_FASTFORCEREGEN "
-						"forcepowers FP_JUMP,1|FP_PUSH,2||FP_PULL,2|FP_GRIP,1|FP_LIGHTNING,1|FP_DRAIN,2 "
-						"holdables \"HI_SHIELD | HI_MEDPAC\" }";
+	const char demo[] =
+		"ClassInfo { name Demo weapons WP_BLASTER_PISTOL|WP_ROCKET_LAUNCHER starthealth 90 maxarmor 45 "
+		"classflags CFL_SINGLE_ROCKET|CFL_EXTRA_AMMO|CFL_HEAVYMELEE|CFL_MORESABERDMG|CFL_FASTFORCEREGEN "
+		"forcepowers FP_JUMP,1|FP_PUSH,2||FP_PULL,2|FP_GRIP,1|FP_LIGHTNING,1|FP_DRAIN,2 "
+		"holdables \"HI_SHIELD | HI_MEDPAC\" }";
 	const char all[]  = "ClassInfo { name All weapons WP_SABER forcepowers FP_ALL }";
 	const char levels[]	   = "ClassInfo { name Levels weapons WP_SABER "
 							 "forcepowers \"FP_JUMP,1 | FP_LEVITATION,2 | FP_DRAIN,-1 | FP_SEE,8 | FP_SABERTHROW\" }";
@@ -310,13 +311,14 @@ void TestSiegeProfiles( arena_t &scenario ) {
 			   !strcmp( entry.forcePowers, "010220110000020000" ) &&
 			   entry.weapons == ( ( 1 << 2 ) | ( 1 << 4 ) | ( 1 << 11 ) ) && entry.startHealth == 90 &&
 			   entry.startArmor == 45 && entry.extraAmmo && entry.singleRocket && entry.heavyMelee &&
-			   entry.fastForceRegen && entry.holdables == ( ( 1 << 2 ) | ( 1 << 3 ) ),
+			   entry.moreSaberDamage && entry.fastForceRegen && entry.holdables == ( ( 1 << 2 ) | ( 1 << 3 ) ),
 		   "Siege class flags and inherited starting armor" );
 	classes.Append( entry );
 	Check( ReadSiegeClass( assault, sizeof( assault ) - 1, entry ) && entry.maxHealth == 125 &&
 			   !strcmp( entry.forcePowers, "000000000000000000" ) && entry.startHealth == 100 &&
 			   entry.maxArmor == 100 && entry.startArmor == 0 && !entry.extraAmmo && !entry.singleRocket &&
-			   !entry.heavyMelee && !entry.fastForceRegen && entry.holdables == ( siegeEWeb | ( 1 << 1 ) ),
+			   !entry.heavyMelee && !entry.moreSaberDamage && !entry.fastForceRegen &&
+			   entry.holdables == ( siegeEWeb | ( 1 << 1 ) ),
 		   "Siege explicit zero armor or class-only holdable" );
 	classes.Append( entry );
 	siegeTeam_t			team;

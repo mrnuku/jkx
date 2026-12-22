@@ -4,6 +4,9 @@
 #include "SaberMoveController.h"
 #include "SaberPlayback.h"
 #include "SpecialContact.h"
+#include "SaberImpact.h"
+#include "../mp/SaberTrace.h"
+#include "../jk3mp/SaberClash.h"
 #include "SpecialContactPolicy.h"
 #include "../sp/force/ThrowActor.h"
 #include "../jk3sp/weapon/SaberCombat.h"
@@ -262,6 +265,8 @@ static const idDict *ActorHiltJK3( const idActor &actor, bool secondary ) {
 													   : ( secondary ? "saber2" : "saber" );
 	return SaberDefinition( actor.spawnArgs.GetString( key ) );
 }
+
+#include "SaberImpact.inl"
 
 static const char *EquippedSaberType( const idActor &actor, bool secondary ) {
 	const idDict *def = ActorHiltJK3( actor, secondary );
@@ -740,6 +745,8 @@ void jkxSaberMoveController::TracePose( idActor &actor, const idVec3 &base, cons
 		base.ToString( 2 ), tip.ToString( 2 ) );
 }
 
+#include "../sp/weapon/SaberTrace.inl"
+
 namespace {
 // WP_SabersCheckLock selects the lock direction from the playing torso, including dual and staff cuts.
 jkx::saberMoveName_t LockCutForPose( const char *clip ) {
@@ -759,6 +766,9 @@ bool SaberTimeSlowed( ) {
 }
 
 struct heldBlade_t {
+	bool					hitWall;
+	bool					attackMP;
+	int						travelMP;
 	bool					cinematicSaber;
 	bool					sweptMP;
 	bool					hasSaberMotion;
@@ -784,6 +794,8 @@ struct heldBlade_t {
 };
 
 struct victimContact_t {
+	bool				  canSeverMP	 = true;
+	int					  impulseFlagsMP = 0;
 	jointHandle_t		  damageJoint;
 	bool				  severable;
 	hitLoc_t			  damageLocation;
@@ -815,6 +827,9 @@ struct guardCandidate_t {
 };
 
 struct contactPass_t {
+	bool							  wallHit = false;
+	idVec3							  wallPoint;
+	saberMoveName_t					  responseMP = LS_NONE;
 	bool							  bounce	 = false;
 	saberMoveName_t					  bodyParry = LS_NONE;
 	saberMoveName_t					  bladeParry = LS_NONE;
@@ -861,6 +876,7 @@ void AddSaberDamage( contactPass_t &pass, idEntity &victim, float amount, float 
 			return;
 		}
 		victimContact_t &contact = *pass.victims.Alloc( );
+		contact.damage			 = -1.0f;
 		contact.attackCounter	 = weight.attackCounter;
 		contact.total			 = 0.0f;
 		contact.location		 = weight.healthFraction;
@@ -990,7 +1006,24 @@ void CollectHeldGuards( const heldBlade_t &sweep, contactPass_t &pass ) {
 }
 
 // WP_SaberDamageForTrace gives these wielders a four-unit-wide trace.
-float SaberTraceRadius( const idActor &actor ) {
+float SaberTraceRadius( const idActor &actor, int index = 0 ) {
+	if ( gameLocal.isMultiplayer && actor.IsType( jkxMultiplayerPlayer::Type ) ) {
+		if ( actor.GetGameTitle( ) != GAME_JK3 ) {
+			return 0.0f;
+		}
+		const idPlayer &player = static_cast<const idPlayer &>( actor );
+		if ( !player.weapon || !player.weapon->IsType( jkxWeaponSaber::Type ) ||
+			 !static_cast<jkxWeaponSaber *>( player.weapon )->HeldMoves( ).Committed( ) ) {
+			return 0.0f;
+		}
+		if ( SaberDamageModeJK3MP( ) ) {
+			return 2.0f;
+		}
+		const idDict *hilt = ActorHiltJK3( actor, index >= 8 );
+		const float	  radius =
+			hilt ? hilt->GetFloat( va( "saberRadius%d", 1 + index % 8 ), hilt->GetString( "saberRadius", "3" ) ) : 3.0f;
+		return 1.5f * radius;
+	}
 	if ( actor.IsType( idPlayer::Type ) || actor.team == TEAM_MARINE ) {
 		return 2.0f;
 	}
@@ -1105,6 +1138,8 @@ static bool ArenaMaglock( const idEntity &victim ) {
 	return gameLocal.GameVariant( ) == gameVariant_t::JK3MP && victim.IsType( jkxMaglock::Type );
 }
 
+#include "../mp/SaberTrace.inl"
+
 bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTracePose_t &tracePose,
 						  const idVec3 &start, const idVec3 &end, float multiplier, bool extrapolate,
 						  const idVec3 &bladeAxis ) {
@@ -1114,13 +1149,13 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 	if ( length == 0.0f || owner == NULL ) {
 		return false;
 	}
-	if ( sweep.sweptMP && sweep.baseDamage == 1 && pass.victims.Num( ) ) {
+	if ( sweep.sweptMP && ( pass.guard.defender >= 0 || ( sweep.baseDamage == 1 && pass.victims.Num( ) ) ) ) {
 		return false;
 	}
 	const float reach = extrapolate ? ( sweep.sweptMP ? 16.0f : length + 16.0f ) : length;
 	++pass.sampleRays;
 	trace_t		wall;
-	const float radius = SaberTraceRadius( *owner );
+	const float radius = SaberTraceRadius( *owner, sweep.index );
 	if ( radius > 0.0f ) {
 		gameLocal.TraceBounds( owner, wall, start, start + direction * reach, idBounds( vec3_origin ).Expand( radius ),
 							   MASK_SOLID, owner );
@@ -1132,6 +1167,7 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 	if ( distance <= 0.001f ) {
 		return hitWorld;
 	}
+	arenaRay_t ray( sweep, pass, start, direction, length, reach );
 	for ( int i = 0; i < pass.candidates.Num( ); ++i ) {
 		const guardCandidate_t &candidate = pass.candidates[ i ];
 		float					at;
@@ -1188,6 +1224,7 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 			}
 		}
 	}
+	const int		firstVictim = pass.victims.Num( );
 	const idEntity *mount = owner->IsInVehicle( ) ? owner->GetVehicleController( ).GetVehicle( ) : NULL;
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *victim = nearby[ i ];
@@ -1229,16 +1266,13 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 						startsInside && physics->GetBounds( ).ContainsPoint( local + ( direction * inverse ) * reach );
 					float amount;
 					if ( sweep.sweptMP ) {
-						const int raw =
-							int( idMath::Ceil( SaberRayDamageJK3MP( sweep.baseDamage, length, fraction ) ) );
-						amount = InjuredSaberDamageJK3MP(
-							raw, static_cast<jkxMultiplayerPlayer *>( owner )->BrokenLimbsAtJK3( gameLocal.time ) );
+						amount = 1;
 					} else {
 						amount = SaberBoundsDamage( sweep.baseDamage * multiplier, reach, fraction, startsInside,
 													endsInside );
 					}
-					AddSaberDamage( pass, *victim, amount, fraction, HitWeight( HL_NONE ), start + direction * entry,
-									direction, startsInside ? direction : -direction );
+					ray.Add( *victim, amount, fraction, HitWeight( HL_NONE ), start + direction * entry, direction,
+							 startsInside ? direction : -direction );
 				}
 			} else if ( victim == gameLocal.GetTraceEntity( wall ) ) {
 				const char *model = victim->spawnArgs.GetString( "model" );
@@ -1246,8 +1280,7 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 									( model[ 0 ] && !idStr::Icmp( model, victim->GetName( ) ) );
 				const float amount =
 					SaberBoundsDamage( sweep.baseDamage * multiplier, reach, wall.fraction, false, false, brush );
-				AddSaberDamage( pass, *victim, amount, wall.fraction, HitWeight( HL_NONE ), wall.endpos, direction,
-								-direction );
+				ray.Add( *victim, amount, wall.fraction, HitWeight( HL_NONE ), wall.endpos, direction, -direction );
 			}
 			continue;
 		}
@@ -1286,8 +1319,12 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 			}
 		}
 		float depth = 0.0f;
-		for ( int j = 0; j < n; ++j ) {
-			depth += spans[ j ].exit - spans[ j ].enter;
+		if ( !gameLocal.isMultiplayer ) {
+			depth = jkx::TraceDepthSP( spans, n );
+		} else {
+			for ( int j = 0; j < n; ++j ) {
+				depth += spans[ j ].exit - spans[ j ].enter;
+			}
 		}
 		if ( depth > 0.0f ) {
 			hitWorld			 = false;
@@ -1326,29 +1363,20 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 			const bool	  crossedSurface  = first.surfaceDistance <= first.exit;
 			const idVec3 &damageDirection = crossedSurface ? first.normal : direction;
 			float		  amount		  = idMath::Ceil( depth * damage );
-			if ( sweep.sweptMP ) {
-				const float fraction = first.enter / reach;
-				if ( fraction >= pass.guard.fraction ) {
-					continue;
-				}
-				const int raw	= int( idMath::Ceil( SaberRayDamageJK3MP( sweep.baseDamage, length, fraction ) ) );
-				const int trace = InjuredSaberDamageJK3MP(
-					raw, static_cast<jkxMultiplayerPlayer *>( owner )->BrokenLimbsAtJK3( gameLocal.time ) );
-				amount = target.IsType( idPlayer::Type )
-							 ? SaberBodyDamageJK3MP( sweep.move, trace, jkx::HasEquippedSaber( target ), SiegeJK3MP( ),
-													 SaberDamageModeJK3MP( ) )
-							 : trace;
-				if ( d_saberBattleLog.GetBool( ) && !gameLocal.isClient ) {
-					gameLocal.Printf( "JKX_SABER_RAY t=%d attacker=%s target=%s rate=%.3f length=%.9f fraction=%.9f "
-									  "trace=%d damage=%d\n",
-									  gameLocal.time, owner->GetName( ), target.GetName( ), sweep.baseDamage, length,
-									  fraction, trace, int( amount ) );
-				}
+			if ( !gameLocal.isMultiplayer && amount <= 0.0f ) {
+				continue;
 			}
-			AddSaberDamage( pass, *victim, amount, first.enter / reach, weight,
-							start + direction * first.ContactDistance( ), damageDirection,
-							crossedSurface ? first.normal : -direction, cut );
+			ray.Add( *victim, amount, first.enter / reach, weight, start + direction * first.ContactDistance( ),
+					 damageDirection, crossedSurface ? first.normal : -direction, cut );
 		}
+	}
+	if ( !gameLocal.isMultiplayer ) {
+		jkx::SortTraceContactsSP( pass.victims, firstVictim );
+	}
+	hitWorld = ray.Finish( hitWorld );
+	if ( hitWorld && !pass.wallHit ) {
+		pass.wallHit   = true;
+		pass.wallPoint = wall.endpos;
 	}
 	return hitWorld;
 }
@@ -1375,6 +1403,7 @@ idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 	const idAngles delta = ( after.ToAngles( ) - from ).Normalize180( );
 	idVec3		   previous = sweep.previousBase;
 	float		   step		= 8.0f;
+	bool		   extrapolate = true;
 	for ( float t = dirInc;; t += dirInc ) {
 		const float	 fraction = Min( t, 1.0f );
 		const idVec3 base	  = sweep.previousBase + ( baseNew - sweep.previousBase ) * fraction;
@@ -1382,7 +1411,7 @@ idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 		for ( step = 8.0f; sweep.sweptMP ? step <= length : step < Min( length, oldLength );
 			  step += sweep.sweptMP ? 8.0f : 12.0f ) {
 			hitWorld = SaberDamageForTrace( sweep, pass, tracePose, previous + before * step, base + axis * step, 1.0f,
-											!sweep.sweptMP || step + 8.0f < length, axis ) ||
+											SaberExtrapolateMP( sweep.sweptMP, step, length, extrapolate ), axis ) ||
 					   hitWorld;
 			if ( pass.guard.fraction < 1.0f ) {
 				// Outcast saves this tip before shortening the direction for the next radial sample.
@@ -1403,7 +1432,10 @@ idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 	if ( sweep.sweptMP ) {
 		return endNew;
 	}
-	const float tipDmgMod = idMath::ClampFloat( 0.0f, 1.0f, 1.0f - ( step - ( length + oldLength ) * 0.5f ) / 8.0f );
+	const float tipDmgMod =
+		!gameLocal.isMultiplayer
+			? jkx::TraceTipDamageSP( step, length, oldLength )
+			: idMath::ClampFloat( 0.0f, 1.0f, 1.0f - ( step - ( length + oldLength ) * 0.5f ) / 8.0f );
 	if ( pass.guard.fraction < 1.0f && d_saberBattleLog.GetBool( ) ) {
 		gameLocal.Printf( "SABER_SWEEP_INTERCEPT t=%d actor=%s fraction=%.4f tipOffset=%.3f\n", gameLocal.time,
 						  sweep.actor.GetEntity( )->GetName( ), pass.guard.fraction, ( sweep.tip - endNew ).Length( ) );
@@ -1449,6 +1481,8 @@ static idActor *FindHiltShove( idActor &owner, const idVec3 &oldBase, idVec3 &ve
 }
 
 void TraceSaberDamage( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight = false ) {
+	pass.wallHit   = sweep.hitWall;
+	pass.wallPoint = sweep.tip;
 	pass.candidates.Clear( );
 	pass.bounce			= false;
 	pass.bodyParry		= LS_NONE;
@@ -1472,6 +1506,9 @@ void TraceSaberDamage( const heldBlade_t &sweep, contactPass_t &pass, bool inFli
 		return;
 	}
 	idActor *owner = sweep.actor.GetEntity( );
+	if ( jkx::LostSuperBreakSP( *owner ) ) {
+		return;
+	}
 	trace_t	 clearance;
 	// WP_SaberDamageTrace clips individual blade rays. A covered wrist does not cancel the pass.
 	if ( !inFlight && d_saberBattleLog.GetBool( ) ) {
@@ -1489,9 +1526,8 @@ void TraceSaberDamage( const heldBlade_t &sweep, contactPass_t &pass, bool inFli
 		// CheckSaberDamage traces the current blade first. Only a missed
 		// attack can interpolate. An idle sample has spent its deadline.
 		SaberDamageForTrace( sweep, pass, tracePose, sweep.base, sweep.tip, 1.0f, false, after );
-		if ( pass.victims.Num( ) || pass.guard.defender >= 0 || sweep.baseDamage <= 5 ) {
-			return;
-		}
+		TraceMissedBladeMP( sweep, pass, tracePose, after );
+		return;
 	}
 	if ( sweep.base.Compare( sweep.previousBase, 0.0001f ) && sweep.tip.Compare( oldTip, 0.0001f ) ) {
 		SaberDamageForTrace( sweep, pass, tracePose, sweep.base, sweep.tip, 4.0f, false, after );
@@ -1514,49 +1550,9 @@ static victimContact_t *FirstBodyContact( contactPass_t &pass ) {
 
 // JK2MP accepts one trace result. Keep the native posed sweep, but do not
 // multiply MP damage by the number or depth of the intersecting samples.
-void PrepareDuelDamage( jkxMultiplayerPlayer &owner, const heldBlade_t &sweep, contactPass_t &pass ) {
-	for ( int i = 0; i < pass.victims.Num( ); ++i ) {
-		pass.victims[ i ].damage = -1.0f;
-	}
-	if ( sweep.baseDamage <= 0 || sweep.controller->Paired( ) ) {
-		return;
-	}
-	victimContact_t *first = FirstBodyContact( pass );
-	if ( !first ) {
-		if ( pass.guard.defender >= 0 ) {
-			owner.RecordSaberWound( pass.bodyParry != LS_NONE ? saberContact_t::BODY_PARRY : saberContact_t::CLASH,
-									int( sweep.baseDamage ), sweep.style );
-		}
-		return;
-	}
-	idEntity *victim = first->entity.GetEntity( );
-	if ( !victim || !victim->fl.takedamage || ( victim->health <= 0 && !ArenaMaglock( *victim ) ) ) {
-		return;
-	}
-	const bool player = victim->IsType( idPlayer::Type );
-	if ( player && gameLocal.IsTeamGame( ) && static_cast<idPlayer *>( victim )->team == owner.team &&
-		 sweep.baseDamage == ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? 1 : 5 ) ) {
-		return;
-	}
-	const bool noOffense = player && !victim->spawnArgs.GetInt( "saber_offense" );
-	const int  damage	 = sweep.sweptMP ? int( first->total )
-						   : gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP
-							   ? ( player ? SaberBodyDamageJK3MP( sweep.move, int( sweep.baseDamage ),
-																  jkx::HasEquippedSaber( *victim ), SiegeJK3MP( ), 0 )
-										  : int( sweep.baseDamage ) )
-							   : SaberBodyDamage( sweep.move, static_cast<int>( sweep.baseDamage ), noOffense );
-	first->damage		 = damage;
-	owner.RecordSaberWound( saberContact_t::HIT, int( sweep.baseDamage ), sweep.style );
-	if ( player && !sweep.sweptMP && d_saberBattleLog.GetBool( ) ) {
-		gameLocal.Printf( "SABER_PLAYER_PASS t=%d attacker=%s armed=%d incoming=%d move=%d style=%d trace=%.0f\n",
-						  gameLocal.time, owner.GetName( ), int( jkx::HasEquippedSaber( *victim ) ), damage,
-						  int( sweep.move ), sweep.style, sweep.baseDamage );
-	}
-}
-
 void PrepareSaberDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
 	idActor *owner = sweep.actor.GetEntity( );
-	if ( owner == NULL ) {
+	if ( owner == NULL || SaberPassiveJK3( *owner, sweep.index ) ) {
 		return;
 	}
 	if ( owner->IsType( jkxMultiplayerPlayer::Type ) && !pass.thrown ) {
@@ -1570,7 +1566,8 @@ void PrepareSaberDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
 		const bool duelPartner = gameLocal.isMultiplayer && victim && victim->IsType( idPlayer::Type ) &&
 								 sweep.controller && sweep.controller->PairedWith( *static_cast<idPlayer *>( victim ) );
 		if ( victim == NULL ||
-			 !SaberDamageBeforeGuard( sample.fraction, pass.guard.fraction, pass.blocked, pass.broken, duelPartner ) ) {
+			 !SaberDamageBeforeGuard( sample.fraction, pass.guard.fraction, pass.blocked || !gameLocal.isMultiplayer,
+									  pass.broken, duelPartner ) ) {
 			continue;
 		}
 		if ( idStr::Icmp( victim->spawnArgs.GetString( "source_class" ), "misc_maglock" ) == 0 ) {
@@ -1607,7 +1604,7 @@ void PrepareSaberDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
 }
 
 // WP_SaberClearDamageForEntNum removes only the parrying victim from this damage pass.
-void ClearDamageForEnt( contactPass_t &pass, idActor &attacker, idActor &defender ) {
+void ClearDamageForEnt( contactPass_t &pass, idActor &attacker, idActor &defender, int index ) {
 	if ( g_saberRealisticCombat.GetInteger( ) > 1 ) {
 		return;
 	}
@@ -1619,6 +1616,7 @@ void ClearDamageForEnt( contactPass_t &pass, idActor &attacker, idActor &defende
 								  gameLocal.time, attacker.GetName( ), defender.GetName( ), hit.fraction,
 								  pass.guard.fraction, hit.total );
 			}
+			SaberParryImpulseJK3( attacker, index, defender, hit.point, hit.total );
 			pass.victims.RemoveIndex( i );
 			return;
 		}
@@ -1658,7 +1656,7 @@ void ApplySaberDamage( const heldBlade_t &sweep, const contactPass_t &pass ) {
 		hit.c.point	 = sample.point;
 		hit.c.normal	   = sample.normal;
 		// Raven WP_SaberDamageEffects suppresses extra sparks, never the damage.
-		if ( pass.thrown || SaberBladeEffects( sweep, *owner ) ) {
+		if ( !jkx::SuppressSaberEffectsSP( *owner ) && ( pass.thrown || SaberBladeEffects( sweep, *owner ) ) ) {
 			jkx::PlaySaberEntitySparks( hit, *victim, sample.direction );
 		}
 		if ( amount <= 0.0f ) {
@@ -1697,7 +1695,11 @@ void ApplySaberDamage( const heldBlade_t &sweep, const contactPass_t &pass ) {
 			jkxJedi *duelist = static_cast<jkxJedi *>( owner );
 			duelist->RecordSaberEvent( duelist->GetEnemy( ) == victim ? jk2::SEF_HITENEMY : jk2::SEF_HITOBJECT );
 		}
-		const float incoming = idMath::Ceil( amount );
+		const float incoming = SaberIncomingJK3( *owner, sweep.index, amount );
+		if ( incoming <= 0 ) {
+			continue;
+		}
+		jkx::saberImpact_t impact( *owner, sweep.index, *victim, sample.impulseFlagsMP );
 		const int	quarters =
 			owner->IsType( jkxMultiplayerPlayer::Type ) ? 4 : HitWeight( sample.damageLocation ).damageQuarters;
 		if ( player ) {
@@ -1729,7 +1731,7 @@ void ApplySaberDamage( const heldBlade_t &sweep, const contactPass_t &pass ) {
 					victim->health );
 			}
 		}
-		if ( gameLocal.isMultiplayer && player && before > 0 && victim->health <= 0 ) {
+		if ( gameLocal.isMultiplayer && player && sample.canSeverMP && before > 0 && victim->health <= 0 ) {
 			const idVec3 motion = sweep.base - sweep.previousBase;
 			jkxSeveredLimb::CheckForDismembermentMP( *static_cast<idPlayer *>( victim ), sample.damageLocation,
 													 sample.point, before - victim->health,
@@ -1739,7 +1741,8 @@ void ApplySaberDamage( const heldBlade_t &sweep, const contactPass_t &pass ) {
 			!gameLocal.isMultiplayer && victim->IsType( idActor::Type ) &&
 			jkxSeveredLimb::RecordLocationDamage( *static_cast<idActor *>( victim ), sample.damageLocation,
 												  before - victim->health, g_saberRealisticCombat.GetBool( ) );
-		if ( locationReady && cutPose.joints.Num( ) && victim->health <= 0 ) {
+		if ( locationReady && cutPose.joints.Num( ) && victim->health <= 0 &&
+			 SaberCanSeverJK3( *owner, sweep.index ) ) {
 			jkxSeveredLimb::Detach( *static_cast<idActor *>( victim ), cutPose, sample.damageLocation, sample.point );
 		}
 		if ( developer.GetBool( ) && before != victim->health ) {
@@ -1824,9 +1827,10 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 	if ( !previous || histories[ 0 ].time < 0 ||
 		 ( base - oldBase ).LengthSqr( ) > Square( jkx::SABER_MAX_POSE_STEP ) ) {
 		histories[ 0 ].time = gameLocal.time;
+		jkx::RecordTraceSP( actor );
 		return true;
 	}
-	if ( gameLocal.time - histories[ 0 ].time < 50 ) {
+	if ( !jkx::TraceDueSP( actor, histories[ 0 ].time ) ) {
 		return false;
 	}
 	if ( thrownFrame != gameLocal.framenum ) {
@@ -1834,6 +1838,11 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 		thrownFrame = gameLocal.framenum;
 	}
 	heldBlade_t &blade	= thrownBlades.Alloc( );
+	blade.index			= 0;
+	blade.hitWall		= false;
+	blade.attackMP		= false;
+	blade.travelMP		= 0;
+	jkx::RecordTraceSP( actor );
 	blade.sweptMP		= false;
 	blade.hasSaberMotion = false;
 	blade.controller	= this;
@@ -2038,43 +2047,44 @@ static bool BypassBodyParryMP( saberMoveName_t move ) {
 			   : UnblockableCut( move );
 }
 
-static void PredictAttackBounce( jkxMultiplayerPlayer &player, const heldBlade_t &blade ) {
+static bool PredictAttackBounce( jkxMultiplayerPlayer &player, const heldBlade_t &blade ) {
 	if ( !blade.due || blade.baseDamage <= 0 ) {
-		return;
+		return false;
 	}
 	contactPass_t pass;
 	TraceSaberDamage( blade, pass );
-	const victimContact_t *first = FirstBodyContact( pass );
+	const victimContact_t *first = blade.sweptMP && pass.guard.defender >= 0 ? NULL : FirstBodyContact( pass );
 	if ( first ) {
 		if ( first->entity.GetEntity( ) && ArenaMaglock( *first->entity.GetEntity( ) ) ) {
 			// A lock spends the same wound deadline as an unblocked player hit.
 			player.RecordSaberWound( saberContact_t::HIT, int( blade.baseDamage ), blade.style,
 									 pass.sampleRays == 1 ? first->fraction : 1.0f );
-			return;
+			return true;
 		}
 		if ( !first->entity.GetEntity( ) || !first->entity.GetEntity( )->IsType( jkxMultiplayerPlayer::Type ) ) {
-			return;
+			return false;
 		}
 		jkxMultiplayerPlayer *target = static_cast<jkxMultiplayerPlayer *>( first->entity.GetEntity( ) );
 		if ( BypassBodyParryMP( blade.move ) ||
 			 target->SaberBlockMove( first->point, blade.baseDamage > 5 ? blade.style : 0, false ) == LS_NONE ) {
 			player.RecordSaberWound( saberContact_t::HIT, int( blade.baseDamage ), blade.style,
 									 pass.sampleRays == 1 ? first->fraction : 1.0f );
-			return;
+			return true;
 		}
 	} else if ( pass.guard.defender < 0 ) {
-		return;
+		return false;
 	}
 	player.RecordSaberWound( first ? saberContact_t::BODY_PARRY : saberContact_t::CLASH, int( blade.baseDamage ),
 							 blade.style );
 	if ( blade.baseDamage <= ( gameLocal.GameVariant( ) == gameVariant_t::JK3MP ? 1 : 5 ) ||
 		 blade.controller->Phase( ) != jkxSaberMoveController::PHASE_STRIKE || ( !first && blade.style >= 3 ) ) {
-		return;
+		return true;
 	}
 	const saberMoveName_t bounce = AttackBounce( player, blade.move );
 	if ( bounce != LS_NONE ) {
 		static_cast<jkxWeaponSaber *>( player.weapon )->PlayBladeReaction( bounce );
 	}
+	return true;
 }
 
 // Replay uses only the submitted, world-clipped rays. The server alone
@@ -2155,7 +2165,7 @@ static void SaberRainFizz( const heldBlade_t &blade, const idActor &owner ) {
 }
 
 void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style,
-										  bool attackWindow, int bladeIndex ) {
+										  bool attackWindow, int bladeIndex, bool hitWall ) {
 	if ( bladeIndex < 0 || bladeIndex >= 16 ) {
 		return;
 	}
@@ -2184,6 +2194,9 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	history.frame		  = gameLocal.framenum;
 	heldBlade_t &blade	  = heldBlades.Alloc( );
 	blade.index			  = bladeIndex;
+	blade.hitWall		  = hitWall;
+	blade.attackMP		  = false;
+	blade.travelMP = continuous && gameLocal.time - history.time <= 50 ? int( ( base - history.base ).Length( ) ) : 0;
 	blade.controller	  = this;
 	blade.style			  = style;
 	blade.cinematicSaber  = InCinematicSaberAnim( actor );
@@ -2219,7 +2232,7 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	// Keep the previous pose even when CheckSaberDamage is on cooldown.
 	const bool multiplayer = actor.IsType( jkxMultiplayerPlayer::Type );
 	blade.sweptMP = multiplayer && gameLocal.GameVariant( ) == gameVariant_t::JK3MP && SaberDamageModeJK3MP( ) != 0;
-	blade.due			   = continuous && ( multiplayer || gameLocal.time - history.time >= 50 );
+	blade.due			   = continuous && ( multiplayer || jkx::TraceDueSP( actor, history.time ) );
 	blade.posePower		   = academy ? SaberPowerJK3( current, style, gameLocal.time - pose->GetStartTime( ),
 													  pose->GetEndTime( ) - gameLocal.time )
 									 : PowerLevelForSaberAnim( clip, blade.specialAttack, gameLocal.time,
@@ -2239,7 +2252,8 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	blade.baseDamage		  = attackWindow && matchingPose && !pose->IsDone( gameLocal.time ) ? poweredDamage : 0.0f;
 	if ( SaberInTransitionAny( current, academy ) && Committed( ) ) {
 		if ( matchingPose && !pose->IsDone( gameLocal.time ) ) {
-			const bool powered = blade.power > 2 || FullBody( current, style ) || slowed;
+			const bool powered = blade.power > 2 || FullBody( current, style ) || slowed ||
+								 SaberTransitionJK3( actor, bladeIndex, current );
 			blade.baseDamage   = powered ? poweredDamage : 0.1f;
 		}
 	}
@@ -2260,11 +2274,13 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 		// requires the live firing window until a block replaces the cut.
 		const saberMoveName_t contact =
 			gameLocal.GameVariant( ) == gameVariant_t::JK3MP ? SaberContactMoveJK3MP( current, attackWindow ) : current;
-		if ( blade.sweptMP && SaberAttackContactJK3MP( contact ) ) {
+		blade.attackMP = SaberAttackContactJK3MP( contact );
+		if ( gameLocal.GameVariant( ) == gameVariant_t::JK3MP ) {
 			const int remaining = Max( 0, EndTime( ) - gameLocal.time );
 			const int elapsed	= NominalAnimLength( *actor.GetAnimator( ), pose->AnimNum( ) ) - remaining;
 			blade.posePower		= SaberPowerJK3MP( contact, style, elapsed, remaining );
-			if ( style == 1 && contact >= LS_A_TL2BR && contact <= LS_A_T2B ) {
+			if ( style == 1 && ( ( contact >= LS_A_TL2BR && contact <= LS_A_T2B ) ||
+								 ( contact >= LS_S_TL2BR && contact <= LS_D1_B_ ) ) ) {
 				const char *type = EquippedSaberType( actor, bladeIndex >= 8 );
 				if ( !idStr::Icmp( type, "SABER_LANCE" ) ) {
 					blade.posePower = 4;
@@ -2273,17 +2289,23 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 				}
 			}
 			blade.power			= blade.posePower;
-			blade.useArc		= true;
+			blade.useArc = blade.sweptMP && ( blade.attackMP || SaberTransitionJK3( actor, bladeIndex, contact ) );
 		}
 		blade.baseDamage = blade.due ? static_cast<jkxMultiplayerPlayer &>( actor ).SaberTraceDamage(
 										   contact, style, StartTime( ), EndTime( ), blade.posePower, base, tip,
-										   blade.previousBase, blade.previousTip )
+										   blade.previousBase, blade.previousTip, bladeIndex )
 									 : 0;
 	}
 	if ( blade.due && !gameLocal.isMultiplayer ) {
+		if ( SaberPassiveJK3( actor, bladeIndex ) ) {
+			blade.baseDamage = 0;
+		}
 		SaberRainFizz( blade, actor );
 	}
 	if ( !continuous || blade.due ) {
+		if ( !multiplayer ) {
+			jkx::RecordTraceSP( actor );
+		}
 		history.base = base;
 		history.tip	 = tip;
 		history.time = gameLocal.time;
@@ -2335,7 +2357,7 @@ void CheckBodyParry( const heldBlade_t &swing, contactPass_t &pass ) {
 	if ( swing.baseDamage <= 0 ) {
 		return;
 	}
-	const victimContact_t *first = FirstBodyContact( pass );
+	const victimContact_t *first = swing.sweptMP && pass.guard.defender >= 0 ? NULL : FirstBodyContact( pass );
 	if ( !first ) {
 		// An intercepted blade can still clash when its owner is busy. Only
 		// WP_SaberCanBlock can authorize a new defensive animation.
@@ -3992,6 +4014,121 @@ static void ResolveFlightMissiles( ) {
 	flightPoseFrame = -1;
 }
 
+static void PresentBladeClashes( const idList<contactPass_t> &passes ) {
+	// WP_SaberDamageTrace emits the block effect for each actual firing-blade interception.
+	// Two sweeps can describe one impact. Two attackers can independently strike one guard.
+	for ( int i = 0; i < passes.Num( ); ++i ) {
+		const bladeGuard_t &guard = passes[ i ].guard;
+		const int			j	  = guard.defender;
+		if ( j < 0 || !heldBlades[ i ].actor.GetEntity( ) || !heldBlades[ j ].actor.GetEntity( ) ||
+			 guard.fraction >= 1.0f || heldBlades[ i ].baseDamage <= 0.0f || heldBlades[ i ].controller->Paired( ) ||
+			 heldBlades[ j ].controller->Paired( ) ) {
+			continue;
+		}
+		const bool otherStrike = passes[ j ].guard.fraction < 1.0f && heldBlades[ j ].baseDamage > 0.0f;
+		if ( !SaberClashForSweep( i, j, passes[ j ].guard.defender, otherStrike ) ) {
+			continue;
+		}
+		idActor *defender = heldBlades[ j ].actor.GetEntity( );
+		idActor *attacker = heldBlades[ i ].actor.GetEntity( );
+		if ( attacker->IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( attacker )->SaberClash( guard.crossing );
+		} else {
+			defender->StartSound( defender->IsType( idPlayer::Type ) ? "snd_block" : "snd_saber_block",
+								  SND_CHANNEL_WEAPON, 0, false, NULL );
+			BladeClashEffect( guard.crossing );
+		}
+		if ( d_saberBattleLog.GetBool( ) ) {
+			gameLocal.Printf( "SABER_CLASH t=%d attacker=%s guard=%s\n", gameLocal.time,
+							  heldBlades[ i ].actor.GetEntity( )->GetName( ), defender->GetName( ) );
+		}
+	}
+}
+
+static int SaberBonusMP( const idActor &actor, const char *key ) {
+	int bonus = 0;
+	for ( int i = 0; i < 2; ++i ) {
+		if ( i && !actor.spawnArgs.GetInt( "sab_mask2" ) ) {
+			break;
+		}
+		const idDict *def = ActorHiltJK3( actor, i != 0 );
+		if ( def ) {
+			const int limit = idMath::ClampInt( 0, 32767, def->GetInt( key ) );
+			bonus += jk2::RandomInteger( gameLocal.random, limit + 1 );
+		}
+	}
+	return bonus;
+}
+
+static saberMoveName_t BrokenAttackJK3( saberMoveName_t move ) {
+	// BG_BrokenParryForAttack assumes the blow drives the blade away from center.
+	return static_cast<saberMoveName_t>( LS_V1_BR + saberMoveData[ move ].startQuad );
+}
+
+static bool AttackClashJK3MP( const heldBlade_t &swing, const heldBlade_t &guard, contactPass_t &self,
+							  contactPass_t &other ) {
+	if ( !swing.actor.GetEntity( ) || !guard.actor.GetEntity( ) || !guard.attackMP ||
+		 SaberSpecialContactJK3MP( guard.move ) || ( swing.move >= LS_B1_BR && swing.move <= LS_D1_B_ ) ||
+		 ( swing.move >= LS_REFLECT_UP && swing.move <= LS_REFLECT_LL ) ) {
+		return false;
+	}
+	jkxMultiplayerPlayer &attacker = *static_cast<jkxMultiplayerPlayer *>( swing.actor.GetEntity( ) );
+	idActor				 &defender = *guard.actor.GetEntity( );
+	const int			  strength = SaberAttackPowerJK3MP( swing.style, swing.attackMP, swing.travelMP,
+															attacker.BrokenLimbsAtJK3( gameLocal.time ) != 0 );
+	if ( strength < 3 && !SaberSpecialContactJK3MP( swing.move ) ) {
+		return false;
+	}
+	// The defender always supplies the primary saber to the strength query.
+	int defense = SaberDefensePowerJK3MP( guard.move, guard.posePower ) + SaberKataBonusJK3MP( guard.move );
+	if ( guard.index >= 8 && guard.style == 1 ) {
+		const char *type = EquippedSaberType( defender, false );
+		defense			 = !idStr::Icmp( type, "SABER_LANCE" ) ? 4 : !idStr::Icmp( type, "SABER_TRIDENT" ) ? 3 : 1;
+	}
+	defense += SaberBonusMP( defender, "parryBonus" ) + defender.spawnArgs.GetInt( "saber_offense" );
+	int attack = swing.sweptMP ? swing.posePower + SaberKataBonusJK3MP( swing.move ) : swing.style;
+	attack += SaberBonusMP( attacker, "breakParryBonus" ) + attacker.spawnArgs.GetInt( "saber_offense" );
+	switch ( SaberAdvantageJK3MP( attack, defense ) ) {
+		case saberClashJK3MP_t::BREAK_ATTACKER:
+			self.responseMP = BrokenAttackJK3( swing.move );
+			break;
+		case saberClashJK3MP_t::BREAK_DEFENDER:
+			other.responseMP = BrokenAttackJK3( guard.move );
+			break;
+		case saberClashJK3MP_t::BOUNCE_DEFENDER:
+			other.bounce = true;
+			break;
+	}
+	return true;
+}
+
+static void ResolveWallImpactJK3( const heldBlade_t &blade, const contactPass_t &pass ) {
+	idActor *actor = blade.actor.GetEntity( );
+	if ( !pass.wallHit || !blade.due || !actor || actor->health <= 0 || pass.guard.defender >= 0 ||
+		 blade.controller->Paired( ) || blade.controller->Current( ) != blade.move || blade.cinematicSaber ) {
+		return;
+	}
+	const idDict *hilt = ImpactHiltJK3( *actor, blade.index );
+	if ( !WallBounceJK3( blade.move, hilt && hilt->GetBool( "bounceOnWalls" ) ) ) {
+		return;
+	}
+	const saberMoveName_t reaction = gameLocal.isMultiplayer
+										 ? BrokenAttackJK3( blade.move )
+										 : SaberBounceForAttack( saberMoveData[ blade.move ].startQuad );
+	if ( actor->IsType( jkxJedi::Type ) ) {
+		static_cast<jkxJedi *>( actor )->PlayBladeReaction( reaction, false );
+	} else if ( actor->IsType( idPlayer::Type ) ) {
+		rvWeapon *weapon = static_cast<idPlayer *>( actor )->weapon;
+		if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+			static_cast<jkxWeaponSaber *>( weapon )->PlayBladeReaction( reaction );
+		}
+	}
+	actor->StartSound( actor->IsType( idPlayer::Type ) ? "snd_block" : "snd_saber_block", SND_CHANNEL_WEAPON, 0, false,
+					   NULL );
+	BladeClashEffect( pass.wallPoint );
+	SaberSplashJK3( *actor, blade.index, pass.wallPoint );
+}
+
 void jkxSaberMoveController::ResolveContacts( ) {
 	if ( gameLocal.isClient ) {
 		for ( int i = 0; i < heldBlades.Num( ); ++i ) {
@@ -3999,8 +4136,9 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			if ( actor && actor->IsType( jkxMultiplayerPlayer::Type ) &&
 				 static_cast<idPlayer *>( actor )->IsLocalClient( ) &&
 				 HeldController( actor ) == heldBlades[ i ].controller ) {
-				PredictAttackBounce( *static_cast<jkxMultiplayerPlayer *>( actor ), heldBlades[ i ] );
-				break;
+				if ( PredictAttackBounce( *static_cast<jkxMultiplayerPlayer *>( actor ), heldBlades[ i ] ) ) {
+					break;
+				}
 			}
 		}
 		heldBlades.SetNum( 0 );
@@ -4027,7 +4165,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		}
 		const heldBlade_t	&blade = heldBlades[ i ];
 		const contactPass_t &pass  = passes[ i ];
-		if ( blade.due && ( blade.tip - blade.base ).LengthSqr( ) > 1.0f ) {
+		if ( !gameLocal.isMultiplayer && blade.due && ( blade.tip - blade.base ).LengthSqr( ) > 1.0f ) {
 			idVec3	 change;
 			idActor *receiver = FindHiltShove( *blade.actor.GetEntity( ), blade.previousBase, change );
 			if ( receiver ) {
@@ -4335,6 +4473,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 												   []( int count ) {
 											  return jk2::RandomInteger( gameLocal.random, count );
 												   } ) &&
+								   jkx::ParryFallSP( *defender ) &&
 								   ( jedi ? jedi->PlayParryKnockdown( )
 										  : static_cast<jkxWeaponSaber *>( static_cast<idPlayer *>( defender )->weapon )
 												->PlayParryKnockdown( ) );
@@ -4363,8 +4502,8 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			continue;
 		}
 		const bool knockaway = reaction.move >= LS_K1_T_ && reaction.move <= LS_K1_BL;
-		if ( !reaction.broken && ( ordinaryParry || knockaway || swing.power < 3 ) ) {
-			ClearDamageForEnt( passes[ i ], *attacker, *defender );
+		if ( !swing.sweptMP && !reaction.broken && ( ordinaryParry || knockaway || swing.power < 3 ) ) {
+			ClearDamageForEnt( passes[ i ], *attacker, *defender, swing.index );
 		}
 		if ( disarm ) {
 			idVec3 eye;
@@ -4419,61 +4558,19 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			}
 		}
 	}
-	// WP_SaberDamageTrace emits the block effect for each actual firing-blade interception.
-	// Two sweeps can describe one impact. Two attackers can independently strike one guard.
-	for ( int i = 0; i < passes.Num( ); ++i ) {
-		const bladeGuard_t &guard = passes[ i ].guard;
-		const int			j	  = guard.defender;
-		if ( j < 0 || guard.fraction >= 1.0f || heldBlades[ i ].baseDamage <= 0.0f ||
-			 heldBlades[ i ].controller->Paired( ) || heldBlades[ j ].controller->Paired( ) ) {
-			continue;
-		}
-		const bool otherStrike = passes[ j ].guard.fraction < 1.0f && heldBlades[ j ].baseDamage > 0.0f;
-		if ( !SaberClashForSweep( i, j, passes[ j ].guard.defender, otherStrike ) ) {
-			continue;
-		}
-		idActor *defender = heldBlades[ j ].actor.GetEntity( );
-		idActor *attacker = heldBlades[ i ].actor.GetEntity( );
-		if ( attacker->IsType( jkxMultiplayerPlayer::Type ) ) {
-			static_cast<jkxMultiplayerPlayer *>( attacker )->SaberClash( guard.crossing );
-		} else {
-			defender->StartSound( defender->IsType( idPlayer::Type ) ? "snd_block" : "snd_saber_block",
-								  SND_CHANNEL_WEAPON, 0, false, NULL );
-			BladeClashEffect( guard.crossing );
-		}
-		if ( d_saberBattleLog.GetBool( ) ) {
-			gameLocal.Printf( "SABER_CLASH t=%d attacker=%s guard=%s\n", gameLocal.time,
-							  heldBlades[ i ].actor.GetEntity( )->GetName( ), defender->GetName( ) );
-		}
+	if ( gameLocal.GameVariant( ) != gameVariant_t::JK3MP ) {
+		PresentBladeClashes( passes );
 	}
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
 		if ( heldBlades[ i ].controller->Paired( ) ) {
 			passes[ i ].blocked = true;
 			passes[ i ].broken	= false;
 		}
+		ResolveWallImpactJK3( heldBlades[ i ], passes[ i ] );
 		PrepareSaberDamage( heldBlades[ i ], passes[ i ] );
-		// Academy collects contacts from both hilts before applying armor once per victim.
-		if ( heldBlades[ i ].sweptMP ) {
-			victimContact_t *hit = FirstBodyContact( passes[ i ] );
-			if ( !hit || hit->damage <= 0 ) {
-				continue;
-			}
-			for ( int j = 0; j < i; ++j ) {
-				if ( heldBlades[ j ].controller != heldBlades[ i ].controller ) {
-					continue;
-				}
-				victimContact_t *prior = FirstBodyContact( passes[ j ] );
-				if ( prior && prior->damage > 0 && prior->entity.GetEntity( ) == hit->entity.GetEntity( ) ) {
-					if ( heldBlades[ i ].baseDamage > 1 ) {
-						prior->damage += hit->damage;
-					}
-					hit->damage = -1;
-					break;
-				}
-			}
 		}
-	}
 	if ( gameLocal.isMultiplayer ) {
+		MergeSaberDamageMP( passes );
 		// CheckSaberDamage does not require WP_SaberCanBlock to play a pose.
 		// Commit incoming wounds after both outgoing traces, then bind once.
 		for ( int i = 0; i < heldBlades.Num( ); ++i ) {
@@ -4485,6 +4582,15 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			}
 			const bool body	  = passes[ i ].bodyParry != LS_NONE;
 			const int  damage = int( swing.baseDamage );
+			if ( gameLocal.GameVariant( ) == gameVariant_t::JK3MP && !body ) {
+				if ( j < i && passes[ j ].guard.defender == i ) {
+					continue;
+				}
+				if ( AttackClashJK3MP( swing, heldBlades[ j ], passes[ i ], passes[ j ] ) ||
+					 SaberSpecialContactJK3MP( swing.move ) || SaberSpecialContactJK3MP( heldBlades[ j ].move ) ) {
+					continue;
+				}
+			}
 			if ( SaberRecoil( body ? saberContact_t::BODY_PARRY : saberContact_t::CLASH, damage, swing.style ) ) {
 				passes[ i ].bounce = true;
 			}
@@ -4497,12 +4603,13 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		for ( int i = 0; i < heldBlades.Num( ); ++i ) {
 			const heldBlade_t &blade = heldBlades[ i ];
 			idActor			  *actor = blade.actor.GetEntity( );
-			if ( !passes[ i ].bounce || Phase( blade.move ) != PHASE_STRIKE || !actor ||
-				 !actor->IsType( jkxMultiplayerPlayer::Type ) ) {
+			const saberMoveName_t response = passes[ i ].responseMP;
+			if ( ( response == LS_NONE && ( !passes[ i ].bounce || Phase( blade.move ) != PHASE_STRIKE ) ) || !actor ||
+				 blade.controller->Current( ) != blade.move || !actor->IsType( jkxMultiplayerPlayer::Type ) ) {
 				continue;
 			}
 			idPlayer			 *player = static_cast<idPlayer *>( actor );
-			const saberMoveName_t bounce = AttackBounce( *player, blade.move );
+			const saberMoveName_t bounce = response != LS_NONE ? response : AttackBounce( *player, blade.move );
 			if ( bounce != LS_NONE ) {
 				static_cast<jkxWeaponSaber *>( player->weapon )->PlayBladeReaction( bounce );
 			}
@@ -4510,6 +4617,9 @@ void jkxSaberMoveController::ResolveContacts( ) {
 	}
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
 		ApplySaberDamage( heldBlades[ i ], passes[ i ] );
+	}
+	if ( gameLocal.GameVariant( ) == gameVariant_t::JK3MP ) {
+		PresentBladeClashes( passes );
 	}
 	if ( thrownFrame == gameLocal.framenum ) {
 		thrownBlades.Sort( CompareWielders );

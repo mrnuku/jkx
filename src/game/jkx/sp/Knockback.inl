@@ -1,5 +1,6 @@
 #include "Knockback.h"
 #include "KnockbackPolicy.h"
+#include "../weapon/SaberImpact.h"
 #include "../force/Powers.h"
 #include "../gamesys/Animation.h"
 
@@ -127,7 +128,11 @@ damageImpulse_t DamageImpulse( idActor &target, idEntity *inflictor, idEntity *a
 		return {};
 	}
 	const char *name = definition.GetString( "classname" );
-	const impulseMode_t mode = ImpulseMode( title, name, target.radiusDamage );
+	const float			saberScale = title == GAME_JK3 && !idStr::Icmpn( name, "damage_saber_", 13 )
+										 ? saberImpact_t::ScaleSP( attacker, target )
+										 : 0.0f;
+	const impulseMode_t mode =
+		saberScale > 0.0f ? impulseMode_t::DIRECT : ImpulseMode( title, name, target.radiusDamage );
 	const bool sameTeam = attacker && attacker->IsType( idActor::Type ) && static_cast<idActor *>( attacker )->team == target.team;
 	const impulseMode_t timing = TeamImpulse( title, mode, sameTeam, attacker && attacker->IsType( idPlayer::Type ) );
 	if ( timing == impulseMode_t::NONE || InOnGroundAnim( target ) ) {
@@ -147,7 +152,11 @@ damageImpulse_t DamageImpulse( idActor &target, idEntity *inflictor, idEntity *a
 	if ( impulse.direction.z <= 0.0f ) {
 		impulse.direction.z += ( 0.0f - impulse.direction.z ) * 1.2f;
 	}
-	impulse.strength = KnockbackStrength( damage, mode );
+	impulse.strength =
+		KnockbackStrength( saberScale > 0.0f ? SaberImpulseStrengthSP( damage, saberScale ) : damage, mode );
+	if ( !impulse.strength ) {
+		return { };
+	}
 	if ( timing == impulseMode_t::DEATH || timing == impulseMode_t::FLECHETTE ) {
 		return impulse;
 	}

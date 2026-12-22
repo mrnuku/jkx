@@ -9,8 +9,14 @@ int SaberDamageModeJK3MP( );
 // G_PowerLevelForSaberAnim uses time left on the torso for the end
 // windows and nominal clip length minus that timer for the opening.
 constexpr int SaberPowerJK3MP( saberMoveName_t move, int style, int elapsed, int remaining ) {
-	if ( move >= LS_A_TL2BR && move <= LS_A_T2B ) {
+	// G_PowerLevelForSaberAnim's A1..D1 (etc.) ranges include the
+	// linked transitions and deflections. Only transitionDamage enables
+	// the former for attacks. Defense also queries these pose strengths.
+	if ( ( move >= LS_A_TL2BR && move <= LS_A_T2B ) || ( move >= LS_S_TL2BR && move <= LS_D1_B_ ) ) {
 		return style >= 5 ? 2 : style;
+	}
+	if ( move >= LS_V1_BR && move <= LS_REFLECT_LL ) {
+		return 1;
 	}
 	switch ( move ) {
 		case LS_A_BACKSTAB:
@@ -92,11 +98,11 @@ constexpr bool SaberAttackContactJK3MP( saberMoveName_t move ) {
 // CheckSaberDamage doubles the trace rate in faster modes. Only the
 // return can nick a target in mode one, while mode two permits idle hits.
 constexpr float SaberRateJK3MP( saberMoveName_t move, int mode, int power, bool duelOrSiege, int time, int attackWound,
-								int idleWound ) {
+								int idleWound, bool transition = false ) {
 	if ( time <= attackWound ) {
 		return 0.0f;
 	}
-	if ( SaberAttackContactJK3MP( move ) ) {
+	if ( transition || SaberAttackContactJK3MP( move ) ) {
 		// Raven caps the two easy spin attacks even outside their power windows.
 		const bool spin = move == LS_SPINATTACK_DUAL || move == LS_SPINATTACK;
 		return ( duelOrSiege ? 2.5f : 5.0f ) * ( spin ? 1 : power );
@@ -143,11 +149,11 @@ constexpr int AttackDamageJK3MP( int duration, int remaining, int maximum, float
 }
 
 constexpr int SaberTraceDamageJK3MP( saberMoveName_t move, int style, int time, int start, int end, int attackWound,
-									 int idleWound ) {
+									 int idleWound, bool transition = false ) {
 	if ( time <= attackWound ) {
 		return 0;
 	}
-	if ( !SaberAttackContactJK3MP( move ) ) {
+	if ( !transition && !SaberAttackContactJK3MP( move ) ) {
 		return time > idleWound ? 1 : 0;
 	}
 	const int duration	= end - start;

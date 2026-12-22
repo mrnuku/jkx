@@ -1679,6 +1679,20 @@ static_assert( CheckSaberSpeedReplayMP( ) );
 #include "SaberInputMPTest.inl"
 #include "SaberSpecialMPTest.inl"
 #include "SaberSpecialContactTest.inl"
+#include "SaberImpactTest.inl"
+#include "SaberTraceMPTest.inl"
+#include "SaberTraceSPTest.inl"
+#include "src/game/jkx/jk3mp/SaberClash.h"
+static_assert( jkx::SaberAdvantageJK3MP( 4, 4 ) == jkx::saberClashJK3MP_t::BREAK_ATTACKER );
+static_assert( jkx::SaberAdvantageJK3MP( 5, 4 ) == jkx::saberClashJK3MP_t::BOUNCE_DEFENDER );
+static_assert( jkx::SaberAdvantageJK3MP( 6, 4 ) == jkx::saberClashJK3MP_t::BREAK_DEFENDER );
+static_assert( jkx::SaberAttackPowerJK3MP( 1, true, 25, false ) == 5 );
+static_assert( jkx::SaberAttackPowerJK3MP( 3, true, 25, false ) == 11 );
+static_assert( jkx::SaberAttackPowerJK3MP( 7, true, 16, true ) == 1 );
+static_assert( jkx::SaberDefensePowerJK3MP( jkx::LS_ROLL_STAB, 3 ) == 1 );
+static_assert( jkx::WallBounceJK3( jkx::LS_A_JUMP_T__B_, true ) );
+static_assert( !jkx::WallBounceJK3( jkx::LS_A_LUNGE, true ) );
+static_assert( !jkx::WallBounceJK3( jkx::LS_A_T2B, false ) );
 #include "SaberInputSPTest.inl"
 #include "SaberPlaybackTest.inl"
 #include "SaberStyleMPTest.inl"

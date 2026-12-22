@@ -1,0 +1,63 @@
+#pragma once
+
+namespace jkx {
+
+// CheckSaberDamage computes the old points too, but Outcast actually traces
+// each short segment back to the current hilt. The first increment is one.
+constexpr int SaberReverseReachJK2MP( int sample ) {
+	return sample == 0 ? 8 : 1 + 8 * sample;
+}
+
+// G_SPSaberDamageTraceLerped keeps this latch across all angular subdivisions.
+constexpr bool SaberExtrapolateMP( bool swept, float step, float length, bool &extrapolate ) {
+	if ( swept && step + 8.0f >= length ) {
+		extrapolate = false;
+	}
+	return extrapolate;
+}
+
+constexpr int SiegeSaberDamageMP( int damage, bool moreDamage ) {
+	return moreDamage && damage > 1 ? damage * 2 : damage;
+}
+
+constexpr bool SaberFirstHitMP( float at, float victim, float blade ) {
+	return at < victim && at < blade;
+}
+
+constexpr bool SaberRepeatMP( bool swept, bool hit, bool clash ) {
+	return !clash && ( swept || !hit );
+}
+
+constexpr int SaberObjectDamageMP( int total, float scale ) {
+	// WP_SaberApplyDamage truncates once per victim. G_Damage floors a hit to one.
+	const int scaled = int( total * scale );
+	return scaled < 1 ? 1 : scaled;
+}
+
+constexpr bool StabDownWindowMP( bool knockedDown, bool getUp, bool lockLoss, bool flying, int elapsed,
+								 int remaining ) {
+	return knockedDown || ( getUp && elapsed < 500 ) || ( lockLoss && remaining < 1000 ) ||
+		   ( flying && remaining < 300 );
+}
+
+// WP_SaberDamageAdd leaves one of the sixteen slots unused but still
+// accepts further contributions to any previously struck victim.
+struct saberVictimsMP_t {
+	int count		  = 0;
+	int numbers[ 15 ] = { };
+
+	constexpr int Add( int number ) {
+		for ( int i = 0; i < count; ++i ) {
+			if ( numbers[ i ] == number ) {
+				return i;
+			}
+		}
+		if ( count == 15 ) {
+			return -1;
+		}
+		numbers[ count ] = number;
+		return count++;
+	}
+};
+
+} // namespace jkx

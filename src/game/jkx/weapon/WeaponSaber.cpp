@@ -2590,8 +2590,8 @@ void jkxWeaponSaber::PresentAdditionalBlades( int viewID ) {
 				const bool attacking =
 					saberMoves.Committed( ) && ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
 												 saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL );
-				saberMoves.SubmitBlade( *owner, base, solid.endpos, moveStyle, attacking,
-										( slot - 1 ) * 8 + blade - 1 );
+				saberMoves.SubmitBlade( *owner, base, solid.endpos, moveStyle, attacking, ( slot - 1 ) * 8 + blade - 1,
+										solid.fraction < 1.0f && solid.c.entityNum == ENTITYNUM_WORLD );
 			}
 			if ( concealed ) {
 				if ( effect ) {
@@ -2864,7 +2864,8 @@ void jkxWeaponSaber::PresentBlade( ) {
 	if ( flight == FLIGHT_HELD && active && length > 1.0f ) {
 		const bool attack = saberMoves.Committed( ) && ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
 														 saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL );
-		saberMoves.SubmitBlade( *owner, base, tip, moveStyle, attack );
+		saberMoves.SubmitBlade( *owner, base, tip, moveStyle, attack, 0,
+								solid.fraction < 1.0f && solid.c.entityNum == ENTITYNUM_WORLD );
 	} else {
 		saberMoves.ResetBladeSample( 0 );
 	}
