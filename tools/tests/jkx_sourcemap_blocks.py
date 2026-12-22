@@ -14,6 +14,61 @@ import sourcemap_store as store
 
 
 class StorageTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        Path(".tmp").mkdir(exist_ok=True)
+
+    def test_missing_submodule(self):
+        with tempfile.TemporaryDirectory(dir=".tmp") as work:
+            with self.assertRaisesRegex(FileNotFoundError, "git submodule update --init"):
+                store.load(Path(work))
+
+    @patch.object(store, "MAX_BYTES", 1024)
+    def test_migrate_and_preserve_ranges(self):
+        rows = [{"id": "npc." + name, "area": "npc", "note": "é" * 142} for name in "edcba"]
+        data = {"schema": 5, "responsibilities": rows}
+        with tempfile.TemporaryDirectory(dir=".tmp") as work:
+            path = Path(work)
+            index = path / "index.json"
+            index.write_text(json.dumps({"schema": 5, "order": [r["id"] for r in rows]}))
+            root = path / "npc.json"
+            root.write_text(json.dumps({"responsibilities": rows}))
+            self.assertEqual(store.load(path), data)
+            store.write(path, data)
+            self.assertEqual(store.load(path), data)
+            self.assertEqual(json.loads(index.read_bytes())["storage"]["ranges"], {"npc": ["npc.c", "npc.e"]})
+            later = path / "npc--c.json"
+            original = later.read_bytes()
+            rows[-1]["note"] *= 2
+            store.write(path, data)
+            self.assertEqual(later.read_bytes(), original)
+            self.assertEqual(store.load(path), data)
+            self.assertTrue(all(f.stat().st_size <= 1024 for f in path.glob("*.json")))
+            later.write_bytes(original + b" " * 1024)
+            with self.assertRaisesRegex(ValueError, "Oversized"):
+                store.load(path)
+
+    @patch.object(store, "MAX_BYTES", 1024)
+    def test_fragment_history_and_unicode(self):
+        history = [{"version": n, "notes": "🗡" * 24} for n in range(25)]
+        row = {"id": "npc.test", "area": "npc", "blockMap": [{"history": history}],
+               "text": "é\n\"🗡" * 500, "nested": [[], {}, None, True, 0]}
+        data = {"schema": 5, "responsibilities": [row]}
+        with tempfile.TemporaryDirectory(dir=".tmp") as work:
+            path = Path(work)
+            store.write(path, data)
+            self.assertEqual(store.load(path), data)
+            self.assertTrue(all(f.stat().st_size <= 1024 for f in path.glob("*.json")))
+            parts = sorted(path.glob("npc.test.part-*.json"))
+            self.assertGreater(len(parts), 1)
+            original = parts[0].read_bytes()
+            parts[0].write_bytes(parts[1].read_bytes())
+            with self.assertRaisesRegex(ValueError, "fragment"):
+                store.load(path)
+            parts[0].write_bytes(original)
+            store.write(path, dict(data, responsibilities=[{"id": "npc.test", "area": "npc"}]))
+            self.assertFalse(any(path.glob("*.part-*.json")))
+
     def test_partition(self):
         data = {"schema": 5, "responsibilities": [
             {"area": key.split(".")[0], "id": key, "blockMap": [{"history": [{"evidence": key}]}]}
@@ -77,6 +132,8 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(encoded.count('"descriptor": {"file":"a.cpp"'), 2)
 
 
+@unittest.skipUnless((store.ROOT / "index.json").is_file(),
+                     "Live review tests require git submodule update --init --recursive -- tools/jkx/sourcemap")
 class ReviewTests(unittest.TestCase):
     def setUp(self):
         self.data = store.load()
