@@ -5442,3 +5442,25 @@ Compared the original Outcast 85f5846 and Academy d71d53e game and server source
 - JK3MP R5, Wampa and Rancor profiles cannot exercise portable ranged combat. Check the eight recorded server dependencies with armed infantry, specialists, emplacements and script orders once their dispatch exists. A shared SP helper alone does not close an MP firing outcome. Player snapshots and SP save layouts are unchanged.
 
 Incremental Release compilation and affected translation unit diagnostics passed. At N9 check both campaigns during moving fire and weapon recovery, Academy roll interruption and howl distance, and the arena range and moving contact consumers under Vulkan. Source review does not certify playback.
+
+### N3 to N5 fixture batch
+
+Release source through `2fbc18feb`, including `c4b80e88a` and `e11f87c2b`. The client, dedicated server, game DLL and affected native targets compiled with LLVM 23.1.7. Fresh resolver diagnostics reported no errors across twelve affected translation units. All five native programs returned zero. The combat policy target also compiles the N3, N4 and N5 static assertions. Q3 BSP and Raven text cover conversion, and AAS tactical game and monster navigation core cover underlying routing. None of these runs started a map.
+
+| Block | Scope | Passing fixture evidence | Pending N9 Vulkan check |
+|---|---|---|---|
+| `npc.desired-speed.sp.n3`, `npc.desired-speed.mp.n3` | Both SP, JK3MP | N3SharedTest checks the 79/80 arrival boundary and signed command scaling | Compare progress through a turn and final stop |
+| `npc.navigation-jump.sp.n3` | Both SP | N3SPTest checks pursuit bounds and vertical limits | Inspect takeoff and landing contact |
+| `npc.facing.mp.n3` | JK3MP | N3MPTest checks per-command turning limits | Trace a server actor moving between nodes |
+| `npc.enemy-search.sp.n4` | Both SP | N4SharedTest checks strict distance and dot thresholds. Q3 BSP exercises authored hiding trigger output | Check replacement when a hidden opponent leaves PVS |
+| `npc.danger-response.sp.n4` | Both SP | N4SPTest checks threat ownership and reaction branches | Compare retreat and timed duck recovery |
+| `npc.search.mp.n4` | JK3MP | N4MPTest checks 1023/1024 squared distance and 23/24 vertical boundaries | Check search arrival, wait and reacquisition |
+| `npc.navigation-fire.sp.n5` | Both SP | NPCFireTest checks removal, arrival and LOOK with or without a target | Interrupt a firing move and inspect its pending shot |
+| `npc.track-shoot.sp.n5` | Both SP | JK2CombatPolicyTest checks temporary versus persistent search and invalid arrival | Observe first action after acquisition |
+| `npc.weapon-range.sp.n5`, `npc.weapon-range.mp.n5` | Both SP, JK3MP | N5SharedTest checks authored override, scoped ranges and blade reach. N0ProfileTest checks native export | Verify acquisition at the authored limit |
+| `npc.attack-admission.sp.n5`, `npc.attack-delay.sp.n5` | Both SP | N5SharedTest checks aggression, shot deadlines, jitter and laser exception | Inspect same-frame action acceptance and burst completion |
+| `npc.switch-weapon.sp.n5` | Both SP | Build only for queue cancellation | Switch away and back mid-burst and inspect attachment, ammo and late shots |
+| `npc.attack-roll.sp.n5` | JK3SP | N5SPTest checks rank, difficulty and target boundaries | Observe forward roll, stab and interruption |
+| `npc.bolt-range.sp.n5`, `npc.bolt-range.mp.n5` | Academy | N5MPTest checks marker counts and contact selection, plus SP grab thresholds and howl radii | Compare moving hand and foot contacts. Creature checks depend on N15 |
+
+JK2MP remains a player-command regression case for shared contacts. Full inventory and sourcemap validation remain scheduled at N9.

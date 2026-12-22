@@ -404,7 +404,7 @@ Use the existing saber controller for move execution. Preserve native collision 
 
 [N0 initialization](../jkx-npc-source-inventory.md#n0-actor-initialization), [N1 perception](../jkx-npc-source-inventory.md#n1-perception-and-alerts) and [N2 navigation](../jkx-npc-source-inventory.md#n2-goals-routing-and-steering) cover 80 of 83 intake outcomes at source level. Outcast's random crew profile lacks its original model parts. Revisit Academy MP stealth and temporary gaze with humanoid NPC dispatch and replicated look targets. Five native suites passed. Keep the N9 Vulkan checks open for server actor creation, route selection and replication.
 
-[N3 movement and traversal](../jkx-npc-source-inventory.md#n3-movement-and-traversal) closes 15 of 20 intake outcomes at source. Keep three foot-contact checks, Academy MP humanoid gait and Jedi jumps open. Run the N3-N5 fixtures together.
+[N3 movement and traversal](../jkx-npc-source-inventory.md#n3-movement-and-traversal) closes 15 of 20 intake outcomes at source. Keep three foot-contact checks, Academy MP humanoid gait and Jedi jumps open. The [N3 to N5 fixture batch](../jkx-npc-source-inventory.md#n3-to-n5-fixture-batch) passed all five native programs. Group live checks at N9.
 
 [N4 investigation, patrol and pursuit](../jkx-npc-source-inventory.md#n4-investigation-patrol-and-pursuit) implements 19 of 29 intake outcomes at source. One campaign reload outcome is inactive in Academy MP. Nine require arena script, infantry or specialist dispatch.
 
