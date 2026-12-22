@@ -1609,6 +1609,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				 !AsciiEqual( field, "set_invincible" ) && !AsciiEqual( field, "set_no_falltodeath" ) &&
 				 !AsciiEqual( field, "set_no_knockback" ) && !AsciiEqual( field, "set_undying" ) &&
 				 !AsciiEqual( field, "set_player_locked" ) && !AsciiEqual( field, "set_alt_fire" ) &&
+				 !( script.AcademySource( ) &&
+					( AsciiEqual( field, "set_cloak" ) || AsciiEqual( field, "set_shields" ) ) ) &&
 				 !AsciiEqual( field, "set_player_usable" ) && !AsciiEqual( field, "set_locked_enemy" ) &&
 				 !AsciiEqual( field, "set_no_groups" ) && !AsciiEqual( field, "set_notarget" ) &&
 				 !AsciiEqual( field, "set_use_cp_nearest" ) ) {

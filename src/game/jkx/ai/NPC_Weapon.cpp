@@ -706,7 +706,8 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 	idProjectile *result		= AttackRanged( attackName, attackDict, joint, target, pushVelocity );
 	const bool	  fired =
 		weapon != jkx::weapon_t::WP_NONE ? spawnArgs.GetInt( "weapon_shots" ) > previousShots : result != NULL;
-	if ( fired && AcademyBehavior( ) && !CinematicDirectFire( ) && !aifl.scripted &&
+	if ( fired && !gameLocal.isMultiplayer && !CinematicDirectFire( ) && !aifl.scripted &&
+		 ( AcademyBehavior( ) || ( weapon == jkx::weapon_t::WP_DISRUPTOR && IsType( jkxStormtrooper::Type ) ) ) &&
 		 !spawnArgs.GetBool( "force_fire" ) &&
 		 ( weapon == jkx::weapon_t::WP_DISRUPTOR || weapon == jkx::weapon_t::WP_TUSKEN_RIFLE ) &&
 		 spawnArgs.GetBool( "alt_fire" ) && !( spawnArgs.GetInt( "spawnflags" ) & 2 ) && DecisionDelay( 0, 1 ) == 0 ) {
@@ -718,7 +719,7 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 	return fired;
 }
 
-// Academy Sniper_FaceEnemy. Sample deliberate misses only at a ready
+// Both campaigns, Sniper_FaceEnemy. Sample deliberate misses only at a ready
 // shot. The Raven hull origin is above the floor, unlike the SDK origin.
 static idVec3 SniperFaceEnemyJK3( jkxNPC &actor, idEntity &target, const idVec3 &muzzle ) {
 	const int	 aim   = idMath::ClampInt( 0, 5, actor.spawnArgs.GetInt( "aim" ) );
@@ -1029,10 +1030,15 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			dir = spawnArgs.GetAngles( "previousFollowAim" ).ToForward( );
 		}
 		axis = dir.ToMat3( );
-	} else if ( !authoredFire && !coverFire && target && AcademyBehavior( ) && alternate &&
+	} else if ( !authoredFire && !coverFire && target && !gameLocal.isMultiplayer && alternate &&
 				( sharedWeapon == jkx::weapon_t::WP_DISRUPTOR || sharedWeapon == jkx::weapon_t::WP_TUSKEN_RIFLE ) &&
 				spawnArgs.GetInt( "sniperTarget", "-1" ) == gameLocal.GetSpawnId( target ) ) {
-		dir = SniperFaceEnemyJK3( *this, *target, muzzleOrigin ) - muzzleOrigin;
+		// A stationary sniper may fire at the last seen position, without
+		// acquiring the enemy's new position through the obstruction.
+		dir = ( enemy.fl.visible && !spawnArgs.FindKey( "blockedSight" )
+					? SniperFaceEnemyJK3( *this, *target, muzzleOrigin )
+					: spawnArgs.GetVector( "sniperLastSpot" ) ) -
+			  muzzleOrigin;
 		dir.Normalize( );
 		axis = dir.ToMat3( );
 	} else {

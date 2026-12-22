@@ -5,6 +5,13 @@
 
 namespace jkx {
 struct alertEvent_t;
+
+inline void TrooperPainPosture( idDict &args, int now ) {
+	args.SetBool( "underFire", true );
+	args.Delete( "duck" );
+	args.Delete( "hideTime" );
+	args.SetInt( "stand", now + 2000 );
+}
 }
 
 class jkxStormtrooper : public jkxNPC {
@@ -23,6 +30,7 @@ public:
 	void RocketeersAvoidDangerousFalls( );
 	bool FlyStartJK3( int duration );
 	void DempDecloakJK3( );
+	void SaboteurCloak( bool active, int uncloakTime = 2000 );
 
 
 protected:
@@ -41,8 +49,9 @@ private:
 	stateResult_t State_PatrolLegs( const stateParms_t &parms );
 	bool OfficerPatrolPose( ) const;
 	bool TuskenAttackJK3( );
-	void SaboteurCloak( bool active, int uncloakTime = 2000 );
 	bool RangedAttackJK3( );
+	// Set only across UpdateAction's synchronous CheckAction callback.
+	bool specialistShot = false;
 	bool ResolveBlockedShotJK3( bool sniper );
 	bool BobaReceiver( ) const;
 	void ReceiveBobaThrow( idActor &caster, bool pull, int rank );

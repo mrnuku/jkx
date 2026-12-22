@@ -1,7 +1,9 @@
 #include "../../Game_local.h"
+#include "../../ai/AI_Manager.h"
 #include "../gamesys/Timer.h"
 #include "NPC.h"
 #include "Stormtrooper.h"
+#include "AlertEvents.h"
 #include "ImperialProbe.h"
 #include "Interrogator.h"
 #include "Sentry.h"
@@ -82,9 +84,6 @@ void Refresh( squad_t &group ) {
 							 ( actor->GetEnemy( ) ? actor->GetEnemy( ) != target
 												  : !gameLocal.pvs.InCurrentPVS( pvs, actor->GetPVSAreas( ),
 																				 actor->GetNumPVSAreas( ) ) ) ) ) ) {
-			if ( actor && actor->health <= 0 ) {
-				group.moraleAdjust -= actor->spawnArgs.GetInt( "rank" );
-			}
 			if ( i < group.activeMemberNum ) {
 				--group.activeMemberNum;
 			}
@@ -134,6 +133,93 @@ int CurrentSquadSize( const idEntity &actor ) {
 		}
 	}
 	return 0;
+}
+
+static void OfficerKilled( squad_t &group, const jkxNPC &officer ) {
+	const int rank = officer.spawnArgs.GetInt( "rank" );
+	if ( !OfficerLoss( officer.GetGameTitle( ) == jkx::GAME_JK2, rank ) ) {
+		return;
+	}
+	group.moraleAdjust -= rank;
+	bool panic = Resolve( group.commanderSpawnId ) == &officer;
+	for ( int i = 0; i < group.members.Num( ); ++i ) {
+		const int id	 = group.members[ i ];
+		idEntity *member = Resolve( id );
+		if ( !member || member == &officer || member->health <= 0 ) {
+			continue;
+		}
+		idDict &args = member->spawnArgs;
+		// An ensign loses aim too. Only a higher officer prevents panic.
+		if ( args.GetInt( "rank" ) > RANK_ENSIGN ) {
+			panic = false;
+		} else {
+			args.SetInt( "aggression",
+						 TrooperAggression( args.GetInt( "aggression", "3" ), -1, group.team == AITEAM_MARINE ) );
+			args.SetInt( "currentAim", args.GetInt( "currentAim" ) - RandomInteger( gameLocal.random, 11 ) );
+		}
+	}
+	if ( !panic ) {
+		return;
+	}
+	// A flee script can release a member or change its enemy during this pass.
+	const idStaticList<int, 31> members = group.members;
+	const int					enemyId = group.enemySpawnId;
+	for ( int i = 0; i < members.Num( ); ++i ) {
+		const int id	 = members[ i ];
+		idEntity *member = Resolve( id );
+		if ( !member || member == &officer || member->health <= 0 || !member->IsType( jkxNPC::Type ) ) {
+			continue;
+		}
+		const int memberRank = member->spawnArgs.GetInt( "rank" );
+		if ( memberRank < RANK_ENSIGN ) {
+			idEntity	 *opponent = Resolve( enemyId );
+			const idVec3 &position = member->GetPhysics( )->GetOrigin( );
+			const float	  distance =
+				opponent ? ( position - opponent->GetPhysics( )->GetOrigin( ) ).LengthSqr( ) : idMath::INFINITY;
+			const bool flee =
+				OfficerPanic( distance, ( position - officer.GetPhysics( )->GetOrigin( ) ).LengthSqr( ) ) ||
+				RandomInteger( gameLocal.random, rank + 1 ) > memberRank;
+			static_cast<jkxNPC *>( member )->OfficerResponseJK2( opponent, flee );
+			member = Resolve( id );
+			if ( !member ) {
+				continue;
+			}
+			member->spawnArgs.SetInt( "currentAim", member->spawnArgs.GetInt( "currentAim" ) - 1 -
+														RandomInteger( gameLocal.random, 15 ) );
+		}
+		// Outcast rolls this second penalty independently, even for an ensign.
+		member->spawnArgs.SetInt( "currentAim", member->spawnArgs.GetInt( "currentAim" ) - 1 -
+													RandomInteger( gameLocal.random, 15 ) );
+	}
+}
+
+void SquadMemberKilled( jkxNPC &actor ) {
+	const int id = gameLocal.GetSpawnId( &actor );
+	for ( squad_t &group : groups ) {
+		if ( group.members.FindIndex( id ) < 0 ) {
+			continue;
+		}
+		OfficerKilled( group, actor );
+		const int index = group.members.FindIndex( id );
+		if ( index < 0 ) {
+			return;
+		}
+		if ( index < group.activeMemberNum ) {
+			--group.activeMemberNum;
+		}
+		group.members.RemoveIndex( index );
+		group.commanderSpawnId = 0;
+		int highest			   = -1;
+		for ( int i = 0; i < group.members.Num( ); ++i ) {
+			const int		candidate = group.members[ i ];
+			const idEntity *member	  = Resolve( candidate );
+			if ( member && member->health > 0 && member->spawnArgs.GetInt( "rank" ) > highest ) {
+				group.commanderSpawnId = candidate;
+				highest				   = member->spawnArgs.GetInt( "rank" );
+			}
+		}
+		return;
+	}
 }
 
 squad_t *CombatSquad( jkxNPC &self ) {
@@ -334,6 +420,24 @@ void jkxNPC::UpdateSquadContact( jk2::squad_t &group ) {
 						  spawnArgs.GetInt( "squadState" ), spawnArgs.GetInt( "cp_point" ), group.lastSeenEnemyTime,
 						  group.lastClearShotTime, group.ClosestBuddy( *this ) );
 		spawnArgs.SetInt( "squadReportTime", gameLocal.time + 1000 );
+	}
+}
+
+void jkxNPC::OfficerResponseJK2( idEntity *opponent, bool flee ) {
+	if ( flee ) {
+		jkx::alertEvent_t danger = { };
+		danger.level			 = jkx::alertLevel_t::DANGER_GREAT;
+		danger.position			 = physicsObj.GetOrigin( );
+		danger.ownerSpawnId		 = opponent ? gameLocal.GetSpawnId( opponent ) : 0;
+		StartFleeSP( danger, 3000, 5000 );
+	} else {
+		spawnArgs.SetBool( "underFire", true );
+		spawnArgs.SetInt( "attackDelay", gameLocal.time + DecisionDelay( 500, 2500 ) );
+		spawnArgs.SetInt( "aggression",
+						  jk2::TrooperAggression( spawnArgs.GetInt( "aggression", "3" ), -3, team == AITEAM_MARINE ) );
+	}
+	if ( jk2::CurrentSquadSize( *this ) > 1 ) {
+		PlayCombatVoice( "cover" );
 	}
 }
 
@@ -746,9 +850,6 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 	}
 	if ( !hitFlags && jkx::SquadEnemyContact( now, group.lastSeenEnemyTime, academy ) == jkx::enemyContact_t::SCOUT &&
 		 ( !academy || jkx::InSameRegionJK3( *this, enemy.ent->GetPhysics( )->GetOrigin( ) ) ) ) {
-		if ( !jkx::TimerDone( spawnArgs, "roamTime", now ) ) {
-			return;
-		}
 		// Academy passes the live origin to ST_TrackEnemy despite the older
 		// last-sighting comment. Outcast really does use the squad report.
 		const idVec3 goal = academy ? enemy.ent->GetPhysics( )->GetOrigin( ) : group.enemyLastSeenPos;
@@ -758,18 +859,34 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 		spawnArgs.Delete( "stand" );
 		spawnArgs.SetInt( "scoutTime", stick + DecisionDelay( 5000, 10000 ) );
 		ReleaseCombatPoint( );
-		if ( MoveTo( goal, 16 ) ) {
+		if ( MoveTo( goal, jk2::TrackingRadius( academy ) ) ) {
 			spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::SCOUT ) );
 			spawnArgs.SetBool( "scoutStopAtLOS", academy && !jk2::RandomInteger( gameLocal.random, 4 ) );
 			spawnArgs.SetVector( "scoutGoal", goal );
 		}
 		return;
 	}
-	if ( !hitFlags && GetGameTitle( ) == jkx::GAME_JK2 && group.lastClearShotTime < gameLocal.time - 5000 &&
-		 !spawnArgs.GetInt( "cp_point" ) &&
-		 ( !jkx::TimerDone( spawnArgs, "roamTime", gameLocal.time ) ||
-		   jk2::RandomInteger( gameLocal.random, group.members.Num( ) + 1 ) ) ) {
-		return;
+	bool approach = false;
+	if ( !hitFlags && !academy && ( !runner || !spawnArgs.GetInt( "cp_point" ) ) ) {
+		const bool ready = jkx::TimerDone( spawnArgs, "roamTime", now );
+		if ( group.lastClearShotTime < now - 5000 ) {
+			// A protected target warrants one volunteer, even without
+			// a fresh sighting. The draw includes numGroup itself.
+			if ( !ready || jk2::RandomInteger( gameLocal.random, group.members.Num( ) + 1 ) ) {
+				return;
+			}
+			approach = true;
+		} else if ( ready && spawnArgs.GetInt( "cp_point" ) ) {
+			approach = jk2::LastMemberApproaches( group.activeMemberNum, group.members.Num( ), group.morale );
+		}
+		if ( approach ) {
+			spawnArgs.SetInt( "attackDelay", now + DecisionDelay( 250, 500 ) );
+			const int stick = now + DecisionDelay( 1000, 2000 );
+			spawnArgs.SetInt( "stick", stick );
+			spawnArgs.Delete( "stand" );
+			spawnArgs.SetInt( "scoutTime", stick + DecisionDelay( 5000, 10000 ) );
+			hitFlags = jk2::CP_CLEAR | jk2::CP_CLOSEST;
+		}
 	}
 	if ( hitFlags ) {
 		ReleaseCombatPoint( );
@@ -810,6 +927,17 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 							  group.commanderSpawnId, spawnArgs.GetInt( "cp_point" ), static_cast<int>( state ) );
 		}
 		spawnArgs.SetInt( "squadState", static_cast<int>( state ) );
+	} else if ( approach ) {
+		// ST_HuntEnemy intentionally leaves attackDelay alone. Retrying
+		// the hunt must not continually prevent firing.
+		const int stick = now + DecisionDelay( 250, 1000 );
+		spawnArgs.SetInt( "stick", stick );
+		spawnArgs.Delete( "stand" );
+		spawnArgs.SetInt( "scoutTime", stick + DecisionDelay( 5000, 10000 ) );
+		ReleaseCombatPoint( );
+		if ( RangedChaseEnabled( ) && MoveToEnemy( ) ) {
+			spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::SCOUT ) );
+		}
 	} else if ( !move.fl.moving || spawnArgs.GetInt( "squadState" ) != static_cast<int>( jk2::squadState_t::SCOUT ) ) {
 		// A failed combat-point search leaves the existing scout route in progress.
 		spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::IDLE ) );
@@ -851,10 +979,11 @@ void jkxNPC::CheckScoutArrival( ) {
 			return;
 		}
 		const float distance = ( target.GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
-		const bool	reached = moving
-								  ? ReachedPos( move.moveDest, MOVE_TO_POSITION, 16 )
-								  : point || ( spawnArgs.FindKey( "scoutGoal" ) &&
-											   ReachedPos( spawnArgs.GetVector( "scoutGoal" ), MOVE_TO_POSITION, 16 ) );
+		const int	radius	 = scout ? jk2::TrackingRadius( academy ) : 16;
+		const bool	reached =
+			moving ? ReachedPos( move.moveDest, MOVE_TO_POSITION, radius )
+				   : point || ( spawnArgs.FindKey( "scoutGoal" ) &&
+								ReachedPos( spawnArgs.GetVector( "scoutGoal" ), MOVE_TO_POSITION, radius ) );
 		if ( !moving && !reached ) {
 			spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::IDLE ) );
 			return;

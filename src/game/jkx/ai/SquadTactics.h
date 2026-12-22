@@ -3,6 +3,30 @@
 #include "../weapon/JK2CombatPolicy.h"
 
 namespace jk2 {
+// Academy retains the callback but comments out the entire reaction.
+constexpr bool OfficerLoss( bool outcast, int rank ) {
+	return outcast && rank >= RANK_ENSIGN;
+}
+
+constexpr int TrooperAggression( int current, int change, bool friendly ) {
+	const int low  = friendly ? 1 : 3;
+	const int high = friendly ? 7 : 10;
+	return current + change < low ? low : ( current + change > high ? high : current + change );
+}
+
+constexpr bool OfficerPanic( float enemyDistanceSquared, float officerDistanceSquared ) {
+	return enemyDistanceSquared < 256 * 256 || officerDistanceSquared < 256 * 256;
+}
+
+constexpr int TrackingRadius( bool academy ) {
+	return academy ? 100 : 16;
+}
+
+constexpr bool LastMemberApproaches( int index, int count, int morale ) {
+	// A lone member takes the point man's branch first.
+	return index > 0 && index == count - 1 && morale > count;
+}
+
 // NPC_CheckSurrender, Outcast SP. The armed actor's distance comparison in
 // NPC_behavior.cpp rejects a nearby player unless the crosshair/pain test wins.
 inline bool CanYieldWeapon( jkx::weapon_t weapon, int health, int maximumHealth, bool justShot, bool facingPlayer,

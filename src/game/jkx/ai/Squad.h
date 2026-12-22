@@ -34,6 +34,7 @@ struct squad_t {
 };
 
 int CurrentSquadSize( const idEntity &actor );
+void SquadMemberKilled( jkxNPC &actor );
 squad_t *CombatSquad( jkxNPC &self );
 void SaveSquads( idSaveGame &save );
 void RestoreSquads( idRestoreGame &save );

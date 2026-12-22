@@ -483,6 +483,8 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 	if ( firstDeath ) {
 		if ( gameLocal.isMultiplayer ) {
 			jkx::DeathAlert( *this, attacker );
+		} else {
+			jk2::SquadMemberKilled( *this );
 		}
 		// player_die replaces the old opponent with the killer before
 		// CorpsePhysics tests whom the dead actor can alert.
@@ -3509,6 +3511,8 @@ bool jkxNPC::CheckEnemyStealth( idActor &target ) {
 	return false;
 }
 
+#include "../jk3sp/ai/Spotlight.inl"
+
 bool jkxNPC::CheckPlayerTeamStealth( ) {
 	// NPC_CheckPlayerTeamStealth visits every active slot in entity order.
 	// A scripted actor still waiting for WakeUp is absent from the SDK list.
@@ -4641,6 +4645,13 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			if ( enabled ) {
 				move.fl.noWalk = false;
 			}
+		} else if ( AcademyBehavior( ) && !idStr::Icmp( field, "SET_SHIELDS" ) ) {
+			// Q3_SetShields changes permission only. The next cloak request
+			// observes it, including the normal decloak timer.
+			spawnArgs.SetBool( "npc_shields", enabled );
+		} else if ( AcademyBehavior( ) && !idStr::Icmp( field, "SET_CLOAK" ) && IsType( jkxStormtrooper::Type ) &&
+					!idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) ) {
+			static_cast<jkxStormtrooper *>( this )->SaboteurCloak( enabled );
 		} else if ( idStr::Icmp( field, "SET_NO_GROUPS" ) == 0 ) {
 			spawnArgs.SetBool( "no_groups", enabled );
 		} else if ( idStr::Icmp( field, "SET_NO_RESPONSE" ) == 0 ) {

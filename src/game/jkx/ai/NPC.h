@@ -13,6 +13,10 @@ extern const idEventDef AI_PlayUpperAnim;
 extern const idEventDef AI_PlayLowerAnim;
 extern const idEventDef AI_PlayBodyAnim;
 
+namespace jkx {
+struct alertEvent_t;
+}
+
 namespace jk2 {
 struct squad_t;
 bool ActorSightPose( idActor &actor, idVec3 &eyes, idVec3 *forward, bool centerOnHull );
@@ -27,6 +31,8 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 
 class jkxNPC : public idAI {
 public:
+	void StartFleeSP( const jkx::alertEvent_t &event, int minimum, int maximum );
+	void OfficerResponseJK2( idEntity *opponent, bool flee );
 	void ClientPredictionThink( ) override;
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	static void StaffKnockdown( idActor &victim, const idVec3 &direction, bool force = false, float strength = 300.0f,
@@ -267,6 +273,7 @@ protected:
 	idEntity *HostileEnemy( idEntity *candidate, bool actorsOnly = false ) const;
 	float RangedWeaponDistance( ) const;
 	bool CheckPlayerTeamStealth( );
+	bool CheckEnemiesInSpotlightJK3( );
 	bool TargetVisibleSP( idActor &target, bool useFov );
 	bool ReconsiderPlayerSP( );
 	void CheckLookTargetSP( );

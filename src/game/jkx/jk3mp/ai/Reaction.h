@@ -2,6 +2,10 @@
 
 namespace jkx {
 
+constexpr bool TrooperPainJK3MP( bool saber, bool stormtrooper, bool swamptrooper ) {
+	return !saber && ( stormtrooper || swamptrooper );
+}
+
 constexpr bool RetaliateJK3MP( bool rancor, int blockedMoves, bool closer, int wampaDraw ) {
 	return closer && ( rancor ? blockedMoves >= 10 : wampaDraw == 0 );
 }
