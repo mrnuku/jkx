@@ -51,6 +51,8 @@ static siegeLoadout_t SiegeLoadoutJK3MP( jkxMultiplayerPlayer &player ) {
 	player.spawnArgs.SetInt( "siege_class_slot", loadout.slot );
 	player.spawnArgs.SetInt( "siege_saber_stance", loadout.map->GetInt( loadout.key + "saberStance" ) );
 	player.spawnArgs.SetInt( "siege_class_index", index );
+	player.spawnArgs.SetInt( "siege_start_health", loadout.map->GetInt( loadout.key + "startHealth" ) );
+	player.spawnArgs.SetInt( "siege_start_armor", loadout.map->GetInt( loadout.key + "startArmor" ) );
 	player.spawnArgs.SetBool( "siege_heavy_melee", loadout.map->GetBool( loadout.key + "heavyMelee" ) );
 	player.spawnArgs.SetBool( "siege_more_saber_damage", loadout.map->GetBool( loadout.key + "moreSaberDamage" ) );
 	player.spawnArgs.SetBool( "siege_fast_regen", loadout.map->GetBool( loadout.key + "fastForceRegen" ) );
@@ -146,6 +148,8 @@ void jkxMultiplayerPlayer::ClearSiegeClass( ) {
 	spawnArgs.Delete( "siege_class_slot" );
 	spawnArgs.Delete( "siege_saber_stance" );
 	spawnArgs.SetInt( "siege_class_index", -1 );
+	spawnArgs.Delete( "siege_start_health" );
+	spawnArgs.Delete( "siege_start_armor" );
 	const idDict *definition =
 		gameLocal.FindEntityDefDict( jkx::MultiplayerPlayerDefinition( gameLocal.GameVariant( ) ), false );
 	inventory.maxHealth = definition ? definition->GetInt( "maxhealth", "100" ) : 100;

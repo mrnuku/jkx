@@ -586,6 +586,51 @@ bool jkxMultiplayerPlayer::ForceUserInfoChangedMP( idDict &info ) {
 	return false;
 }
 
+static bool ArenaSpawnMP( jkx::gameVariant_t variant ) {
+	return ( variant == jkx::gameVariant_t::JK3MP || variant == jkx::gameVariant_t::JK2MP ) &&
+		   ( gameLocal.gameType == GAME_DM || gameLocal.gameType == GAME_TDM || gameLocal.gameType == GAME_DUEL ||
+			 gameLocal.gameType == GAME_CTF ) &&
+		   gameLocal.world && !gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
+}
+
+// Both ClientSpawn paths grant armor before G_KillBox and ClientThink.
+// A pickup or damage on the first frame must survive the spawn.
+bool jkxMultiplayerPlayer::ApplySpawnVitalsMP( ) {
+	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+	if ( !gameLocal.isServer || spectating || !ArenaSpawnMP( variant ) ) {
+		return false;
+	}
+	const bool academy = variant == jkx::gameVariant_t::JK3MP;
+	const bool duel	   = gameLocal.gameType == GAME_DUEL;
+	const bool siege   = academy && jkx::SiegeJK3MP( ) && spawnArgs.GetInt( "siege_class_index", "-1" ) >= 0;
+	if ( academy && duel ) {
+		inventory.maxHealth = jkx::DuelSpawnHealth( entityNumber );
+		// UserInfoChanged reads this cap again during play, including on ready changes.
+		spawnArgs.SetInt( "maxhealth", inventory.maxHealth );
+	} else if ( siege ) {
+		// Fake clients skip RestorePersistantInfo, so apply the class caps here too.
+		inventory.maxHealth = spawnArgs.GetInt( "maxhealth", "100" );
+		inventory.maxarmor	= spawnArgs.GetInt( "maxarmor" );
+	}
+	jkx::spawnVitalsMP_t vitals = jkx::SpawnVitalsMP( variant, inventory.maxHealth, duel );
+	if ( siege ) {
+		vitals = jkx::SiegeSpawnVitalsJK3MP( vitals, spawnArgs.GetInt( "siege_start_health" ),
+											 spawnArgs.GetInt( "siege_start_armor" ) );
+	}
+	health			= vitals.health;
+	inventory.armor = vitals.armor;
+	if ( health > inventory.maxHealth ) {
+		nextHealthPulse = gameLocal.time + 1000;
+	}
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "%s slot=%d life=%d health=%d max=%d armor=%d decay=%d\n",
+						  academy && duel ? "JKX_DUEL_LOADOUT" : "JKX_ARENA_VITALS", entityNumber, predicted.life,
+						  health, inventory.maxHealth, inventory.armor,
+						  health > inventory.maxHealth ? nextHealthPulse - gameLocal.time : 0 );
+	}
+	return true;
+}
+
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
 	EndPrivateDuelMP( false );
 	duelDeathFrame = -1;
@@ -739,7 +784,6 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	ClearTimedPowerupsMP( );
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
 	const bool				 academy = variant == jkx::gameVariant_t::JK3MP;
-	const bool				 duel	 = gameLocal.gameType == GAME_DUEL;
 	const bool predictionArsenal	 = gameLocal.world && gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
 	if ( predictionArsenal && definition ) {
 		// Academy's regular definition only grants starting weapons. Resolve
@@ -750,10 +794,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 			spawnArgs.Set( entry->GetKey( ).c_str( ) + idStr::Length( prefix ), entry->GetValue( ) );
 		}
 	}
-	const bool arena =
-		( academy || variant == jkx::gameVariant_t::JK2MP ) &&
-		( gameLocal.gameType == GAME_DM || gameLocal.gameType == GAME_TDM || duel || gameLocal.gameType == GAME_CTF ) &&
-		gameLocal.world && !predictionArsenal;
+	const bool arena		= ArenaSpawnMP( variant );
 	const bool arenaLoadout = arena && ( gameLocal.gameType == GAME_DM || academy );
 	// The station also fills the unmounted AMMO_EMPLACED pool. Like the
 	// other ps.ammo entries it must not carry into a new life.
@@ -783,6 +824,12 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		hasDispenser = jkx::HasDispenserJK3MP( mask );
 		hasAmmoDispenser   = grants.ammoDispenser;
 		hasHealthDispenser = grants.healthDispenser;
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf(
+				"JKX_SIEGE_CLASS slot=%d life=%d side=%d class=%d index=%d maxarmor=%d holdables=%d eweb=%d\n",
+				entityNumber, predicted.life, siege.side, siege.slot, spawnArgs.GetInt( "siege_class_index" ),
+				spawnArgs.GetInt( "maxarmor" ), mask, int( grants.eweb ) );
+		}
 	}
 	if ( arenaLoadout ) {
 		const bool saber = ForceRank( "saber_offense" ) != 0;
@@ -815,47 +862,6 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	if ( gameLocal.isServer && !spectating && g_spawnInvulnerability.GetInteger( ) > 0 ) {
 		invulnerableTimer =
 			gameLocal.time + Min( g_spawnInvulnerability.GetInteger( ), idMath::INT_MAX - Max( gameLocal.time, 0 ) );
-	}
-	if ( arena && gameLocal.isServer && !spectating ) {
-		if ( academy && duel ) {
-			inventory.maxHealth = jkx::DuelSpawnHealth( entityNumber );
-			// UserInfoChanged reads this cap again during play, including on ready changes.
-			spawnArgs.SetInt( "maxhealth", inventory.maxHealth );
-		}
-		if ( siege.slot ) {
-			inventory.maxHealth = spawnArgs.GetInt( "maxhealth", "100" );
-			inventory.maxarmor	= spawnArgs.GetInt( "maxarmor" );
-		}
-		jkx::spawnVitalsMP_t vitals = jkx::SpawnVitalsMP( variant, inventory.maxHealth, duel );
-		if ( siege.slot ) {
-			// ClientSpawn falls back to the ordinary health rule for a zero
-			// starthealth. The class always owns startarmor, even when zero.
-			const int start = siege.map->GetInt( siege.key + "startHealth" );
-			if ( start > 0 ) {
-				vitals.health = start;
-			}
-			vitals.armor = siege.map->GetInt( siege.key + "startArmor" );
-			if ( d_predictionLog.GetBool( ) ) {
-				gameLocal.Printf(
-					"JKX_SIEGE_CLASS slot=%d life=%d side=%d class=%d index=%d maxarmor=%d holdables=%d eweb=%d\n",
-					entityNumber, predicted.life, siege.side, siege.slot, spawnArgs.GetInt( "siege_class_index" ),
-					inventory.maxarmor, siege.map->GetInt( siege.key + "holdables" ),
-					int( spawnArgs.GetBool( "has_eweb" ) ) );
-			}
-		}
-		// Native SpawnToPoint schedules decay only for overhealth present during Init.
-		// Raven's first ClientTimerActions drain comes one second into the new life.
-		if ( vitals.health > inventory.maxHealth && health <= inventory.maxHealth ) {
-			nextHealthPulse = gameLocal.time + 1000;
-		}
-		health			= vitals.health;
-		inventory.armor = vitals.armor;
-		if ( d_predictionLog.GetBool( ) ) {
-			gameLocal.Printf( "%s slot=%d life=%d health=%d max=%d armor=%d decay=%d\n",
-							  academy && duel ? "JKX_DUEL_LOADOUT" : "JKX_ARENA_VITALS", entityNumber, predicted.life,
-							  health, inventory.maxHealth, inventory.armor,
-							  health > inventory.maxHealth ? nextHealthPulse - gameLocal.time : 0 );
-		}
 	}
 	if ( arenaLoadout && gameLocal.isServer && !spectating ) {
 		if ( gameLocal.gameType == GAME_CTF ) {
