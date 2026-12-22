@@ -244,13 +244,13 @@ protected:
 	int jediClashTime = -1;
 	int jediClashPeer = ENTITYNUM_NONE;
 	void PresentClashJK3MP( const idVec3 &point, int time );
-	void DroidLookJK3MP( );
+	void ActorLookJK3MP( );
 	void DroidHeadOffJK3MP( );
-	int	  droidLookSpawn   = 0;
-	int	  droidLookMessage = -1;
-	int	  droidLookUntil   = 0;
-	int	  droidLookStep	   = -1;
-	float droidHeadYaw	   = 0.0f;
+	int	  actorLookSpawn   = 0;
+	int	  actorLookMessage = -1;
+	int	  actorLookUntil   = 0;
+	int	  actorLookStep	   = -1;
+	float actorHeadYaw	   = 0.0f;
 	void Event_UseNPC( idEntity *activator );
 	void OnTouch( idEntity *other, trace_t *trace ) override;
 	idEntityPtr<idEntity> touchedGoalJK3MP;
@@ -456,7 +456,7 @@ protected:
 	bool CheckEnemiesInSpotlightJK3( );
 	bool TargetVisibleSP( idActor &target, bool useFov );
 	bool ReconsiderPlayerSP( );
-	void CheckLookTargetSP( );
+	void CheckLookTarget( );
 	bool CheckEnemyStealth( idActor &target );
 	bool NoticeEnemy( idActor &target, int delay );
 	static int DecisionDelay( int minimum, int maximum );

@@ -161,14 +161,14 @@ void jkxMultiplayerPlayer::ApplyBodyPoseMP( bool aim, const idAngles &correction
 		}
 		// BG_G2ClientNeckAngles applies tighter asymmetric anatomical
 		// limits after smoothing. The limits must not feed back into it.
-		const float pitch = idMath::ClampFloat( -25.0f, 50.0f, lastHeadAngles.pitch );
-		const float yaw = idMath::ClampFloat( -55.0f, 50.0f, lastHeadAngles.yaw );
-		const float roll = idMath::ClampFloat( -10.0f, 10.0f, lastHeadAngles.roll );
-		angles[ 2 ].pitch = jkx::ChestAngleJK3MP( angles[ 2 ].pitch, pitch * 0.4f );
-		angles[ 2 ].yaw = jkx::ChestAngleJK3MP( angles[ 2 ].yaw, yaw * 0.1f );
-		angles[ 2 ].roll = jkx::ChestAngleJK3MP( angles[ 2 ].roll, roll * 0.1f );
-		angles[ 3 ].Set( pitch * 0.2f, yaw * 0.3f, roll * 0.3f );
-		angles[ 4 ].Set( pitch * 0.4f, yaw * 0.6f, roll * 0.6f );
+		const float				  pitch = idMath::ClampFloat( -25.0f, 50.0f, lastHeadAngles.pitch );
+		const jkx::lookYawJK3MP_t yaw	= jkx::LookYawJK3MP( lastHeadAngles.yaw, angles[ 2 ].yaw );
+		const float				  roll	= idMath::ClampFloat( -10.0f, 10.0f, lastHeadAngles.roll );
+		angles[ 2 ].pitch				= jkx::ChestAngleJK3MP( angles[ 2 ].pitch, pitch * 0.4f );
+		angles[ 2 ].yaw					= yaw.chest;
+		angles[ 2 ].roll				= jkx::ChestAngleJK3MP( angles[ 2 ].roll, roll * 0.1f );
+		angles[ 3 ].Set( pitch * 0.2f, yaw.neck, roll * 0.3f );
+		angles[ 4 ].Set( pitch * 0.4f, yaw.head, roll * 0.6f );
 	} else if ( aim ) {
 		if ( advance && !dedicated ) {
 			const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );

@@ -5,6 +5,7 @@
 #include "Goal.h"
 #include "Flight.h"
 #include "EnemyContact.h"
+#include "Gaze.h"
 #include "../sp/ai/Patrol.h"
 #include "../movement/HullClearance.h"
 #include "../entity/BinaryMover.h"
@@ -242,7 +243,7 @@ void jkxNPC::ResistMindTrick( ) {
 	}
 }
 
-void jkxNPC::CheckLookTargetSP( ) {
+void jkxNPC::CheckLookTarget( ) {
 	idEntity *target	= lookTarget.GetEntity( );
 	const int temporary = spawnArgs.GetInt( "temporaryLookId" );
 	if ( temporary && ( !target || gameLocal.GetSpawnId( target ) != temporary ) ) {
@@ -251,9 +252,9 @@ void jkxNPC::CheckLookTargetSP( ) {
 	}
 	// NPC_CheckLookTarget allows non-actors to remain scripted in combat.
 	// An actor gaze yields to the enemy even when a script requested it.
-	if ( !jkx::ReleaseLookSP( gameLocal.time, spawnArgs.GetInt( "temporaryLookUntil" ), target != NULL,
-							  target && target->IsType( idActor::Type ),
-							  enemy.ent && enemy.ent.GetEntity( ) != target ) ) {
+	if ( !jkx::ReleaseLook( gameLocal.time, spawnArgs.GetInt( "temporaryLookUntil" ), target != NULL,
+							target && target->IsType( idActor::Type ),
+							enemy.ent && enemy.ent.GetEntity( ) != target ) ) {
 		return;
 	}
 	if ( target ) {
@@ -273,8 +274,13 @@ static int EnemySideSP( const idActor &actor );
 
 void jkxNPC::Respond( idPlayer &user ) {
 	// NPC_TempLookTarget leaves an existing valid gaze alone.
-	CheckLookTargetSP( );
-	if ( !ResponseRandom( 2 ) && !lookTarget && !GetEnemy( ) ) {
+	const bool held = GetGameTitle( ) == jkx::GAME_JK3 && jkx::CapturedJK3( *this );
+	if ( !held ) {
+		CheckLookTarget( );
+	}
+	// NPC_TempLookTarget still consumes the response coin toss during
+	// capture, but only the monster may change the victim's gaze.
+	if ( !ResponseRandom( 2 ) && !held && !lookTarget && !GetEnemy( ) ) {
 		Event_LookAt( &user );
 		spawnArgs.SetInt( "temporaryLookId", gameLocal.GetSpawnId( &user ) );
 		spawnArgs.SetInt( "temporaryLookUntil", gameLocal.time + 1000 + ResponseRandom( 2001 ) );
@@ -1583,9 +1589,6 @@ void jkxNPC::Think( ) {
 	}
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		const int previousSense = nextSenseJK3MP;
-		if ( gameLocal.isServer && spawnArgs.FindKey( "temporaryLookId" ) ) {
-			CheckLookTargetSP( );
-		}
 		ThinkJK3MP( );
 		if ( gameLocal.isServer ) {
 			if ( nextSenseJK3MP != previousSense ) {
@@ -1610,7 +1613,7 @@ void jkxNPC::Think( ) {
 		spawnArgs.Delete( "hiddenDist" );
 		spawnArgs.Delete( "hiddenDir" );
 	}
-	CheckLookTargetSP( );
+	CheckLookTarget( );
 	// ClientThink applies world effects after the movement owner returns,
 	// including mounted and script-controlled NPCs.
 	struct acidExposure_t {

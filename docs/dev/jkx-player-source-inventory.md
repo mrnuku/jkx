@@ -2432,3 +2432,7 @@ The Academy server now passes a failed NPC bypass to the same timed projection a
 ### N15 monster capture
 
 The earlier missing-owner finding is historical. [Capture](../../src/game/jkx/ai/Capture.inl) records reciprocal spawn IDs and drives the living player through native joint binding. The campaign uses the holder facing except for the Sand Creature. The server uses hand or mouth axes. [Player commands](../../src/game/Player.cpp "MonsterInputJK3") suppress ordinary input while attached. Native bind snapshots keep their wire format. N18 must compare remote pose and command replay. N19 must check interrupted releases, hanging saber contact, collision restoration, death and mid-hold save/load.
+
+### N1 Academy arena gaze split
+
+[Humanoid look ownership](jkx-npc-source-inventory.md#n1-humanoid-look-ownership) uses the player pose's existing asymmetric yaw clamp and 10/30/60 joint weights. ApplyBodyPoseMP retains its spine correction. NPCs use the neutral base and the existing target event. The arena replication fixture checks the split for all three infantry profiles on two clients. No player snapshot fields changed.
