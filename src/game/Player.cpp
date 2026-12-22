@@ -4431,6 +4431,9 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 		pfl.teleport = false;
 	}
 
+	const bool arenaVitals =
+		IsType( jkxMultiplayerPlayer::Type ) && static_cast<jkxMultiplayerPlayer *>( this )->ApplySpawnVitalsMP( );
+
 	// kill anything at the new position
 	if ( !spectating ) {
 		physicsObj.SetClipMask( MASK_PLAYERSOLID ); // the clip mask is usually maintained in Move(), but KillBox requires it
@@ -4548,7 +4551,8 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 			inventory.weapons |= gameLocal.mpGame.GetMapWeaponMask();
 			CacheWeapons();
 			GiveStuffToPlayer( this, "ammo", "" );
-			if ( mpState == WARMUP && !instagib && !MPGameTypeHasAny( gameLocal.gameType, GTF_FULLARSENAL ) ) {
+			if ( !arenaVitals && mpState == WARMUP && !instagib &&
+				 !MPGameTypeHasAny( gameLocal.gameType, GTF_FULLARSENAL ) ) {
 				const int warmupArmor = Min( 100, inventory.maxarmor );
 				if ( inventory.armor < warmupArmor ) {
 					inventory.armor = warmupArmor;

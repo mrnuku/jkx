@@ -5070,6 +5070,11 @@ static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 150, false, 150, 37 
 static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 100, true, 100, 0 ) );
 static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 132, true, 132, 0 ) );
 static_assert( CheckSpawnVitals( jkx::gameVariant_t::JK3MP, 90, true, 90, 0 ) );
+constexpr jkx::spawnVitalsMP_t teamStart = jkx::SpawnVitalsMP( jkx::gameVariant_t::JK3MP, 120, false );
+static_assert( jkx::SiegeSpawnVitalsJK3MP( teamStart, 0, 0 ).health == 125 );
+static_assert( jkx::SiegeSpawnVitalsJK3MP( teamStart, 0, 0 ).armor == 0 );
+static_assert( jkx::SiegeSpawnVitalsJK3MP( teamStart, 90, 45 ).health == 90 );
+static_assert( jkx::SiegeSpawnVitalsJK3MP( teamStart, 90, 45 ).armor == 45 );
 } // namespace
 
 #include "ForceReserveTest.inl"

@@ -141,6 +141,7 @@ public:
 	jkxBoltPrediction predictedBolts;
 	void Present( ) override;
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
+	bool ApplySpawnVitalsMP( );
 	bool ForceUserInfoChangedMP( idDict &info );
 	void MaintainBodyQueue( );
 	void ClearSiegeClass( );

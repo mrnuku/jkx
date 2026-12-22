@@ -1,6 +1,13 @@
 #pragma once
+#include "../mp/PlayerDefinition.h"
 
 namespace jkx {
+// ClientSpawn falls back to ordinary health for a zero starthealth.
+// The class always owns startarmor, including an explicit zero.
+constexpr spawnVitalsMP_t SiegeSpawnVitalsJK3MP( spawnVitalsMP_t ordinary, int startHealth, int startArmor ) {
+	return { startHealth > 0 ? startHealth : ordinary.health, startArmor };
+}
+
 // BG_SiegeCheckClassLegality falls back to the first class in this team's
 // theme. The slot is one-based, matching the classN entries in the team file.
 constexpr int SiegeClassSlot( int count, int requested, bool spectator ) {
