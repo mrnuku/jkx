@@ -605,7 +605,7 @@ if get_option('build_native_tests')
 
   jk2_combat_policy_test = executable(
     'openq4-jk2-combat-policy-test',
-    files('tools/tests/native/JK2CombatPolicyTest.cpp'),
+    files('tools/tests/native/JK2CombatPolicyTest.cpp', 'src/game/jkx/weapon/SaberMoveData.cpp'),
     include_directories: root_include_dir,
     install: false,
   )

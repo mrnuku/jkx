@@ -458,5 +458,22 @@ inline bool PlayerCanRoll( saberMoveName_t move, bool specialTorso, bool spinnin
 	return cameraAllows &&
 		   ( soulCal || ( !attacking && !academyAttack && !starting && !specialTorso && !spinningLegs ) );
 }
+
+// Raven's PM_SaberAttackChainAngle uses 215 for the outer momentum boundary.
+constexpr int SaberChainAngle( saberQuadrant_t from, saberQuadrant_t to ) {
+	const int angles[ 8 ][ 8 ] = {
+		{ 0, 45, 90, 135, 180, 215, 270, 45 }, { 45, 0, 45, 90, 135, 180, 215, 90 },
+		{ 90, 45, 0, 45, 90, 135, 180, 135 },  { 135, 90, 45, 0, 45, 90, 135, 180 },
+		{ 180, 135, 90, 45, 0, 45, 90, 135 },  { 215, 180, 135, 90, 45, 0, 45, 90 },
+		{ 270, 215, 180, 135, 90, 45, 0, 45 }, { 45, 90, 135, 180, 135, 90, 45, 0 },
+	};
+	return angles[ from ][ to ];
+}
+
+constexpr bool StrongChainMomentum( int count, int angle ) {
+	// Even a straight reversal costs momentum after the first cut.
+	return count == 0 || ( angle >= 135 && angle <= 215 && count <= ( angle == 180 ? 1 : 2 ) );
+}
+
 extern const saberMoveName_t transitionMove[ 8 ][ 8 ];
 }

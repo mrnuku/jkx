@@ -1,4 +1,5 @@
 #pragma once
+#include "../weapon/SaberMoveData.h"
 
 namespace jkx {
 // JK2MP PM_WalkMove adds horizontal components separately. A diagonal
@@ -15,6 +16,7 @@ struct saberSpeedMP_t {
 	bool attack		= false;
 	bool spinning	= false;
 	bool transition = false;
+	saberMoveName_t move	   = LS_NONE;
 
 	constexpr bool Active( int time ) const {
 		return start <= time && time < end;

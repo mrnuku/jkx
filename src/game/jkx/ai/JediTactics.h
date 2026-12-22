@@ -3,6 +3,7 @@
 #include "NPCPain.h"
 #include "../gamesys/Jump.h"
 #include "../weapon/SaberMoveData.h"
+#include "../sp/weapon/SaberInput.h"
 
 namespace jkx {
 
@@ -149,24 +150,25 @@ inline bool JediAllowsLocomotion( jkx::saberMoveName_t move, int remaining ) {
 // PM_SaberAttackForMovement uses the origin displacement and two Tavion outcomes.
 template<class Random>
 inline jkx::saberMoveName_t JediRearAttack( Random &random, int style, jediRank_t rank, bool tavion, float facing,
-											float distanceSquared, bool crouched, bool positional,
-											bool targetGrounded ) {
+											float distanceSquared, bool crouched, bool positional, bool targetGrounded,
+											bool academy = false ) {
 	if ( positional ? ( facing > 0.0f || !targetGrounded ) : facing >= 0.0f ) {
 		return jkx::LS_NONE;
 	}
 	if ( facing < -0.75f && distanceSquared < 128.0f * 128.0f &&
-		 ( style == 1 || ( tavion && random( positional ? 3 : 2 ) != 0 ) ) ) {
+		 ( jkx::FastRearStabSP( style, academy ) || ( tavion && random( positional ? 3 : 2 ) != 0 ) ) ) {
 		return !crouched && rank >= RANK_LT_JG ? jkx::LS_A_BACKSTAB : jkx::LS_NONE;
 	}
-	if ( style > 1 ) {
+	if ( style > 1 && !jkx::FastRearStabSP( style, academy ) ) {
 		return crouched ? jkx::LS_A_BACK_CR : jkx::LS_A_BACK;
 	}
 	return jkx::LS_NONE;
 }
 
-// PM_WeaponLightsaber prefers a quadrant choice more often at higher styles.
-template<class Random> inline bool JediUsesAttackQuadrant( Random &random, int style, jediRank_t rank ) {
-	return random( style ) != 0 || ( style == 1 && rank >= RANK_LT_JG && random( 2 ) != 0 );
+// Both games give fast fencers a second chance at a positional special.
+template<class Random>
+inline bool JediUsesAttackQuadrant( Random &random, int style, jediRank_t rank, int choices = 0, bool down = false ) {
+	return random( choices ? choices : style ) != 0 || down || ( style == 1 && rank >= RANK_LT_JG && random( 2 ) != 0 );
 }
 
 // Ordinary PM_NPCSaberAttackFromQuad selection after the positional special check.

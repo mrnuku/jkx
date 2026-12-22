@@ -169,7 +169,7 @@ inline bool AdvanceLockJK3( bool increment, bool peerIncrement, int strength, in
 }
 
 // g_active.cpp G_CheckClampUcmd uses both time since entry and time left.
-inline saberMotionJK3_t AttackMotionJK3( saberMoveName_t move, int elapsed, int remaining ) {
+constexpr saberMotionJK3_t AttackMotionJK3( saberMoveName_t move, int elapsed, int remaining ) {
 	switch ( move ) {
 		case LS_JUMPATTACK_DUAL:
 			return DualJumpMotion( elapsed, remaining );
@@ -180,6 +180,8 @@ inline saberMotionJK3_t AttackMotionJK3( saberMoveName_t move, int elapsed, int 
 		case LS_BUTTERFLY_RIGHT:
 			// The lateral butterflies use the same jump window without the forward push.
 			return { 0, remaining >= 1700 && remaining < 1800 };
+		case LS_DUAL_FB:
+		case LS_DUAL_LR:
 		case LS_DUAL_SPIN_PROTECT:
 			return { 0, false };
 		case LS_STAFF_SOULCAL:

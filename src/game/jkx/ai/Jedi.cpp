@@ -27,6 +27,7 @@
 #include "../jk3sp/weapon/HiltStyles.inl"
 #include "../sp/StrongMomentum.h"
 #include "../sp/weapon/MissileImpact.inl"
+#include "../sp/weapon/SaberTarget.inl"
 #include "../jk3sp/ai/JediTactics.h"
 #include "../jk3sp/force/Reserve.h"
 #include "../jk3sp/force/ThrowDefense.h"
@@ -2096,8 +2097,11 @@ jkx::saberMoveName_t jkxJedi::AttackForEnemyPos( bool positional ) {
 	if ( !target ) {
 		return jkx::LS_NONE;
 	}
-	const bool tavion = idStr::Icmp( GetEntityDefName( ), "tavion" ) == 0;
-	const bool desann = idStr::Icmp( GetEntityDefName( ), "desann" ) == 0;
+	const bool academy = AcademyBehavior( );
+	const bool tavion  = academy ? jkx::ForceClass( *this, "tavion" ) || jkx::ForceClass( *this, "alora" )
+								 : idStr::Icmp( GetEntityDefName( ), "tavion" ) == 0;
+	const bool desann =
+		academy ? jkx::ForceClass( *this, "desann" ) : idStr::Icmp( GetEntityDefName( ), "desann" ) == 0;
 	const idVec3 origin		 = jkx::OutcastActorOrigin( *this );
 	idVec3		 targetPoint = target->GetPhysics( )->GetOrigin( );
 	if ( target->IsType( idActor::Type ) ) {
@@ -2112,7 +2116,8 @@ jkx::saberMoveName_t jkxJedi::AttackForEnemyPos( bool positional ) {
 	const idMat3  axes	 = idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToMat3( );
 	const idVec3 &ahead	 = axes[ 0 ];
 	const float	  facing = delta * ahead;
-	if ( positional ? facing > 0.0f : facing >= 0.0f ) {
+	const bool	  allowRear = !academy || GetPhysics( )->HasGroundContacts( );
+	if ( allowRear && ( positional ? facing > 0.0f : facing >= 0.0f ) ) {
 		const int range = jk2::JediRearTraceRange( JediRandomInt, saberAnimLevel, Rank( ), tavion, desann,
 												   distanceSquared, positional, target->health <= 0 );
 		if ( range ) {
@@ -2142,8 +2147,10 @@ jkx::saberMoveName_t jkxJedi::AttackForEnemyPos( bool positional ) {
 		}
 	}
 	const jkx::saberMoveName_t rear =
-		jk2::JediRearAttack( JediRandomInt, saberAnimLevel, Rank( ), tavion, facing, distanceSquared, move.fl.crouching,
-							 positional, target->GetPhysics( )->HasGroundContacts( ) );
+		allowRear
+			? jk2::JediRearAttack( JediRandomInt, saberAnimLevel, Rank( ), tavion, facing, distanceSquared,
+								   move.fl.crouching, positional, target->GetPhysics( )->HasGroundContacts( ), academy )
+			: jkx::LS_NONE;
 	if ( rear != jkx::LS_NONE ) {
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "DUEL_REAR_CUT t=%d actor=%s request=%d positional=%d facing=%.3f\n", gameLocal.time,
@@ -2165,7 +2172,8 @@ jkx::saberMoveName_t jkxJedi::AttackForEnemyPos( bool positional ) {
 
 jkx::saberMoveName_t jkxJedi::SaberAttackFromQuad( jkx::saberQuadrant_t from ) {
 	if ( ( Rank( ) != jk2::RANK_CIVILIAN && Rank( ) != jk2::RANK_ENSIGN ) ||
-		 idStr::Icmp( GetEntityDefName( ), "tavion" ) == 0 ) {
+		 ( AcademyBehavior( ) ? jkx::ForceClass( *this, "tavion" ) || jkx::ForceClass( *this, "alora" )
+							  : idStr::Icmp( GetEntityDefName( ), "tavion" ) == 0 ) ) {
 		const jkx::saberMoveName_t opportunity = AttackForEnemyPos( true );
 		if ( saberMoves.Phase( opportunity ) == jkxSaberMoveController::PHASE_SPECIAL ) {
 			return opportunity;
@@ -2182,7 +2190,11 @@ jkx::saberMoveName_t jkxJedi::SaberAttackForMovement( ) {
 	const int				   forward = step ? spawnArgs.GetInt( "duel_forwardmove" )
 											  : ( move.moveCommand == MOVE_TO_ENEMY && !move.fl.done ? 127 : 0 );
 	const jkx::saberQuadrant_t from	   = jkx::saberMoveData[ saberMoves.Current( ) ].endQuad;
-	if ( jk2::JediUsesAttackQuadrant( JediRandomInt, saberAnimLevel, Rank( ) ) ) {
+	const bool				   academy = AcademyBehavior( );
+	const bool				   down	   = academy && GetEnemy( ) && GetEnemy( )->IsType( idActor::Type ) &&
+										 jkx::DownForCutSP( *static_cast<idActor *>( GetEnemy( ) ), true );
+	const int choices = jkx::QuadrantChoicesSP( academy, saberAnimLevel, spawnArgs.GetInt( "saber_offense" ) );
+	if ( jk2::JediUsesAttackQuadrant( JediRandomInt, saberAnimLevel, Rank( ), choices, down ) ) {
 		return SaberAttackFromQuad( from );
 	}
 	if ( forward < 0 && !right ) {

@@ -1,5 +1,5 @@
 #pragma once
-#include "../weapon/SaberMoveData.h"
+#include "../mp/SaberInput.h"
 
 namespace jkx {
 // Raven CODE-mp/game/bg_saber.c PM_irand_timesync uses Q_random's
@@ -26,29 +26,18 @@ constexpr float SaberFlipSpeed( float height ) {
 	return speed < 200.0f ? 200.0f : speed > 400.0f ? 400.0f : speed;
 }
 
-// PmoveSingle clears all input for the rear and aerial attacks. The
-// lunge drives forward until the last 500 ms of its leg animation.
-constexpr bool SpecialSaberInput( saberMoveName_t move, int start, int end, int now, int &forward ) {
-	if ( move < LS_A_BACKSTAB || move > LS_A_FLIP_SLASH || now <= start || now >= end ) {
-		return false;
-	}
-	forward = move == LS_A_LUNGE && end - now > 500 ? 127 : 0;
-	return true;
-}
-
-// PM_CanBackstab tests a client hull behind the player independently
-// of SP look targets, team preference and the local camera.
-constexpr saberMoveName_t RearSaberAttack( int style, bool crouch, bool clientHit ) {
-	if ( !clientHit ) {
-		return LS_NONE;
-	}
-	if ( style == 1 ) {
-		return LS_A_BACKSTAB;
-	}
-	return crouch ? LS_A_BACK_CR : LS_A_BACK;
-}
-
 constexpr saberMoveName_t NeutralSaberAttack( int seed ) {
 	return static_cast<saberMoveName_t>( LS_A_TL2BR + SaberCommandIndex( seed, LS_A_T2B - LS_A_TL2BR ) );
+}
+
+constexpr saberMoveName_t NeutralCommandJK2MP( int commandTime, int style ) {
+	// PM_SaberKataDone already advanced pm->cmd.serverTime at medium
+	// and strong, even for an empty chain. Only Q_random's low bits
+	// reach the draw. Keep the actual usercmd clock intact for replay.
+	unsigned seed = 69069u * static_cast<unsigned>( commandTime ) + 1u;
+	if ( style >= 2 ) {
+		seed = 69069u * seed + 1u;
+	}
+	return NeutralSaberAttack( static_cast<int>( seed & 0xffffu ) );
 }
 }

@@ -93,6 +93,7 @@
 #include "ai/AI_Manager.h"
 #include "Weapon.h"
 #include "jkx/weapon/WeaponSaber.h"
+#include "jkx/sp/weapon/SaberInput.h"
 #include "jkx/weapon/Weapon.h"
 #include "jkx/weapon/WeaponBryar.h"
 #include "Projectile.h"
@@ -11957,7 +11958,29 @@ void idPlayer::UpdateViewAngles( void ) {
 	// PM_CmdForSaberMoves and G_CheckClampUcmd both lock a roll stab's facing.
 	const bool rollStab = health > 0 && weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
 						  static_cast<jkxWeaponSaber *>( weapon )->RollStabActive( );
-	if ( ( wheelHoldsView || rollStab ) && !vrTrackedAim ) {
+	bool attackLock = false;
+	if ( !vrTrackedAim && !wheelHoldsView && health > 0 && !noclip && !IsInVehicle( ) && !privateCameraView &&
+		 !gameLocal.inCinematic && !gameLocal.GetCamera( ) && !CampaignControl( *this ).Locked( ) &&
+		 jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET && weapon &&
+		 weapon->IsType( jkxWeaponSaber::Type ) ) {
+		const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
+		const jkx::saberMoveName_t	  cut	= moves.Current( );
+		attackLock =
+			moves.Committed( ) && jkx::LocksSaberAimSP( cut, GetGameTitle( ) == jkx::GAME_JK3 ) &&
+			!idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), jkx::saberMoveData[ cut ].anim );
+		if ( attackLock && cut == jkx::LS_DUAL_SPIN_PROTECT ) {
+			viewAngles.pitch = 0.0f;
+		} else if ( attackLock && cut == jkx::LS_A_BACKSTAB ) {
+			// PM_AdjustAnglesForBackAttack tracks the victim behind us by at most one degree per command.
+			const idActor *enemy = jkx::PlayerLookEnemy( *this );
+			if ( enemy ) {
+				const float yaw = ( physicsObj.GetOrigin( ) - enemy->GetPhysics( )->GetOrigin( ) ).ToYaw( );
+				viewAngles.yaw	= idMath::AngleNormalize180(
+					viewAngles.yaw + idMath::ClampFloat( -1.0f, 1.0f, idMath::AngleDelta( yaw, viewAngles.yaw ) ) );
+			}
+		}
+	}
+	if ( ( wheelHoldsView || rollStab || attackLock ) && !vrTrackedAim ) {
 		UpdateDeltaViewAngles( viewAngles );
 		// The gun's turning sway reads this ring by frame number. A held view
 		// that skipped it left the slots of the last 64 tics in place, and the
@@ -15231,6 +15254,25 @@ void idPlayer::Think( void ) {
 	}
 	if ( IsJK2ForceWorld( ) && !control.Locked( ) ) {
 		jkxWeaponSaber::AdjustSaberAttackStates( *this );
+		if ( campaignLimit > 0 && health > 0 && !gameLocal.inCinematic && !gameLocal.GetCamera( ) && weapon &&
+			 weapon->IsType( jkxWeaponSaber::Type ) ) {
+			const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
+			const jkx::saberMoveName_t	  cut	= moves.Current( );
+			if ( moves.Committed( ) && !moves.Paired( ) &&
+				 !idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
+							   jkx::saberMoveData[ cut ].anim ) ) {
+				if ( jkx::RearCutSP( cut ) || cut == jkx::LS_A_LUNGE || cut == jkx::LS_A_JUMP_T__B_ ) {
+					usercmd.forwardmove = jkx::SaberForwardSP( cut, moves.EndTime( ) - gameLocal.time,
+															   physicsObj.HasWalkableSupport( ), usercmd.forwardmove );
+					usercmd.rightmove	= 0;
+					if ( !jkx::RearCutSP( cut ) ) {
+						usercmd.upmove = 0;
+					}
+				} else if ( GetGameTitle( ) == jkx::GAME_JK3 && jkx::KataForwardSpeedJK3( cut, usercmd.forwardmove ) ) {
+					campaignLimit = 200;
+				}
+			}
+		}
 	}
 	if ( gameLocal.isMultiplayer ) {
 		ApplyQuickChatInputMask();
