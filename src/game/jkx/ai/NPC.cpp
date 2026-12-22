@@ -597,6 +597,7 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "../jk3mp/ai/NPC.inl"
 #include "../jk3mp/ai/Creature.inl"
 #include "../jk3mp/ai/Beast.inl"
+#include "../jk3mp/ai/BobaFett.inl"
 #include "Capture.inl"
 #include "Facing.inl"
 
