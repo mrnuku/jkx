@@ -265,7 +265,14 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 				fields += va( "\"%s\" \"%s\"\n", key, value );
 			}
 		}
-		fields += va( "\"force_jump_level\" \"%d\"\n", profile.GetInt( "FP_LEVITATION" ) );
+	}
+	if ( !campaign && ( saber || boba ) ) {
+		// Academy MP NPC_ParseParms caps both the Force ranks and the last
+		// saberStyle at five, even for the dual and staff profiles (6 and 7).
+		fields += va( "\"force_jump_level\" \"%d\"\n", idMath::ClampInt( 0, 5, profile.GetInt( "FP_LEVITATION" ) ) );
+		fields += va( "\"saber_defense\" \"%d\"\n", idMath::ClampInt( 0, 5, profile.GetInt( "FP_SABER_DEFENSE" ) ) );
+		fields += va( "\"saber_offense\" \"%d\"\n", idMath::ClampInt( 0, 5, profile.GetInt( "FP_SABER_OFFENSE" ) ) );
+		fields += va( "\"saberAnimLevel\" \"%d\"\n", idMath::ClampInt( 0, 5, profile.GetInt( "saberStyle" ) ) );
 	}
 	if ( humanoid ) {
 		decl += playerChannels;

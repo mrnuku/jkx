@@ -14,6 +14,8 @@
 #include "jkx/entity/IonCannon.h"
 #include "jkx/entity/Push.h"
 #include "jkx/mp/Player.h"
+#include "jkx/ai/NPC.h"
+#include "jkx/jk3mp/SaberMissileImpact.h"
 #include "jkx/mp/DuelContact.h"
 #include "jkx/mp/DamageContact.h"
 #include "jkx/combat/Accuracy.inl"
@@ -1233,7 +1235,11 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		const bool				 blockable =
 			weapon != jkx::weapon_t::WP_NONE || spawnArgs.GetBool( "shield_reflectable", playerSaberGuard ? "0" : "1" );
 		const bool canReflect = jk2::CanReflectMissile( weapon, g_skill.GetInteger( ) );
-		if ( validFlight && blockable && ent->IsType( idAI::Type ) ) {
+		if ( validFlight && gameLocal.isMultiplayer && ent->IsType( jkxNPC::Type ) &&
+			 static_cast<jkxNPC *>( ent )->GetGameTitle( ) == jkx::GAME_JK3 && weapon != jkx::weapon_t::WP_DEMP2 ) {
+			saberContact = jkx::BlockMissileJK3MP( *static_cast<jkxNPC *>( ent ), GetOwner( ), collision.endpos, dir,
+												   outgoing, boltSpeed );
+		} else if ( validFlight && blockable && ent->IsType( idAI::Type ) ) {
 			saberContact =
 				static_cast<idAI *>( ent )->TrySaberBoltParry( GetOwner( ), collision, dir, outgoing, canReflect );
 		} else if ( validFlight && gameLocal.isMultiplayer && ent->IsType( jkxMultiplayerPlayer::Type ) ) {

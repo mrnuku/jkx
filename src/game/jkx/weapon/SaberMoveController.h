@@ -69,6 +69,16 @@ public:
 	void SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style, bool attackWindow,
 					  int bladeIndex, bool hitWall );
 	void ResetBladeSample( int bladeIndex );
+
+	bool ReadBladeSample( int index, int frame, idVec3 &base, idVec3 &tip ) const {
+		if ( index < 0 || index >= 16 || histories[ index ].frame < 0 || histories[ index ].frame < frame - 1 ||
+			 histories[ index ].frame > frame ) {
+			return false;
+		}
+		base = histories[ index ].base;
+		tip	 = histories[ index ].tip;
+		return ( tip - base ).LengthSqr( ) > 0.0f;
+	}
 	bool SubmitThrow( idActor &actor, const idVec3 &hilt, const idVec3 &base, const idVec3 &tip, const idVec3 &oldBase,
 					  const idVec3 &oldTip, bool previous, bool returning, int index = 0 );
 	void SubmitExtraThrow( idActor &actor, const idVec3 &hilt, const idVec3 &base, const idVec3 &tip, bool returning,

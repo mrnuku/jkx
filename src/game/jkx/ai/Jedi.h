@@ -272,6 +272,8 @@ private:
 	jk2::jediAttack_t AttackDecide( idEntity &target );
 	phase_t CombatPhase( ) const;
 	void ReadIncomingSwing( bool decide );
+	void StartBackOffJK3( idEntity &opponent, int duration, bool spin );
+	bool EvadeSpecialJK3( );
 	bool SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float distance, bool missile );
 	void SaberStartMissileBlockCheck( );
 	bool SaberBlockGo( idEntity &attacker, const idVec3 &base, const idVec3 &tip, const idVec3 &baseDelta,

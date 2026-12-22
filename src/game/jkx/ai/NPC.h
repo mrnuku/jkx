@@ -33,6 +33,14 @@ class jkxNPC : public idAI {
 public:
 	void BobaFlyStopJK3MP( );
 	bool SaberActiveJK3MP( bool automatic, bool active );
+	bool JediParryingJK3MP( ) const;
+	bool JediCanBlockJK3MP( const idVec3 &point, int strength ) const;
+
+	int JediForwardJK3MP( ) const {
+		return jediForwardJK3MP;
+	}
+
+	bool JediBlockAtJK3MP( const idVec3 &incoming, const idVec3 &motion, float distance, bool missile );
 	void StartFleeSP( const jkx::alertEvent_t &event, int minimum, int maximum );
 	void OfficerResponseJK2( idEntity *opponent, bool flee );
 	void ClientPredictionThink( ) override;
@@ -213,7 +221,16 @@ protected:
 	void JediPursueJK3MP( idEntity &target );
 	void JediCheckEnemyMovementJK3MP( idEntity &target, float distance );
 	bool JediMoveClearJK3MP( int forward, int right, bool reset );
-	void JediStrafeJK3MP( idEntity &target );
+	bool JediStrafeJK3MP( idEntity &target, bool defensive = false );
+	void JediEvasionJK3MP( idActor &target, const idVec3 &heading, const idVec3 &direction, float distance );
+	void JediMissileJK3MP( );
+	bool JediFlipJK3MP( float side, bool occupied, bool attacking );
+	idEntityPtr<idActor> jediBladeOwnerJK3MP;
+	idVec3				 jediBladeBaseJK3MP = vec3_origin;
+	idVec3				 jediBladeTipJK3MP	= vec3_origin;
+	int					 jediBladeTimeJK3MP = 0;
+	int					 jediChargeJK3MP	= 0;
+	bool				 jediDuckJK3MP		= false;
 	void JediTimersApplyJK3MP( );
 	void JediGaitJK3MP( idVec3 &delta );
 	bool jediLastMacroJK3MP = false;

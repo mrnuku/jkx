@@ -1,14 +1,33 @@
 """Regression checks for the Academy native command budget and actor receipts."""
 from pathlib import Path
+import re
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import CONVERT, run_duelist_jobs
-from stage_academy_specialists import local_outputs, SHARED, TASKS
+from stage_academy_specialists import DEST, local_outputs, SHARED, TASKS
 
 
 class SpecialistJobs(unittest.TestCase):
+    def test_arena_saber_profiles(self):
+        declarations = DEST / TASKS["arena-actors"][1]
+        if not declarations.is_file():
+            self.skipTest("Academy arena cast is not staged")
+        actors = dict(re.findall(r"entityDef\s+jk3_arena_npc_(\w+)\s*\{([^}]+)\}", declarations.read_text()))
+        fields = ("rank", "force_jump_level", "saber_defense", "saber_offense", "saberAnimLevel")
+        expected = {
+            "boba_fett": (7, 3, 0, 0, 0),
+            "cultist_saber": (0, 1, 3, 1, 1),
+            "reborn_new": (5, 3, 3, 3, 2),  # Last of three authored styles.
+            "reborn_dual": (5, 3, 3, 3, 5),
+            "reborn_staff": (5, 3, 3, 3, 5),
+        }
+        for role, values in expected.items():
+            with self.subTest(role=role):
+                stats = dict(re.findall(r'"(\w+)"\s+"(-?\d+)"', actors[role]))
+                self.assertEqual(tuple(stats.get(key) for key in fields), tuple(map(str, values)))
+
     def test_audio_and_gait_batches(self):
         for count in (0, 1, 12, 13, 42):
             calls = []

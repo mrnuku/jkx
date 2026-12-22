@@ -1,12 +1,14 @@
+#include "SaberMissileScan.h"
+
 namespace jkx {
-static idProjectile *IncomingMissileJK3MP( jkxMultiplayerPlayer &player ) {
+idProjectile *IncomingMissileJK3MP( idActor &player, float yaw ) {
 	const mpGameState_t state =
 		gameLocal.mpGame.GetGameState( ) ? gameLocal.mpGame.GetGameState( )->GetMPGameState( ) : INACTIVE;
 	if ( state == INACTIVE || state == GAMEREVIEW || state == NEXTGAME ) {
 		return NULL;
 	}
 	const idVec3 origin	   = OutcastActorOrigin( player );
-	const idVec3 forward   = idAngles( 0, player.viewAngles.yaw, 0 ).ToForward( );
+	const idVec3 forward   = idAngles( 0, yaw, 0 ).ToForward( );
 	idVec3		 top	   = origin;
 	top.z				   = player.GetPhysics( )->GetAbsBounds( )[ 1 ].z - 4.0f;
 	const float	  radius   = 256.0f;

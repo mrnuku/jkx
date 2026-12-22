@@ -215,7 +215,8 @@ static droidOrder_t ArenaDroidOrder( const jkxNPC &actor ) {
 
 void jkxNPC::UpdateGaitJK3MP( idVec3 &delta ) {
 	if ( health > 0 &&
-		 ( spawnArgs.GetInt( "takingPain" ) >= gameLocal.time || spawnArgs.GetInt( "rageTime" ) >= gameLocal.time ) ) {
+		 ( spawnArgs.GetInt( "takingPain" ) >= gameLocal.time || spawnArgs.GetInt( "rageTime" ) >= gameLocal.time ||
+		   spawnArgs.GetInt( "dodgeUntil" ) > gameLocal.time ) ) {
 		delta.Zero( );
 		return;
 	}
