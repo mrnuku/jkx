@@ -1,5 +1,6 @@
 #include "../../../Game_local.h"
 #include "Score.h"
+#include "../../ai/AlertEvents.h"
 
 
 /*
@@ -256,7 +257,7 @@ bool jkxScore::HostileThreat( const idPlayer &player ) const {
 			return true;
 		}
 	}
-	return false;
+	return jkx::DangerMusicJK2( player );
 }
 
 int jkxScore::PassedExit( const idDict &profile, const char *track ) const {

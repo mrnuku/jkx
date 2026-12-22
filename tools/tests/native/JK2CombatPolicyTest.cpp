@@ -1741,6 +1741,22 @@ static_assert( jkx::AllyJediDelay( 4501 ) == 500 );
 #include "N3SharedTest.inl"
 #include "N3SPTest.inl"
 #include "N3MPTest.inl"
+#include "N4MPTest.inl"
+#include "N4SPTest.inl"
+#include "N4SharedTest.inl"
+#include "../../../src/game/jkx/sp/ai/Patrol.h"
+#include "../../../src/game/jkx/entity/TriggerPolicy.h"
+static_assert( jkx::GuardScan( 0.499f ) && !jkx::GuardScan( 0.5f ) );
+static_assert( !jkx::PatrolDue( 1100, jkx::PatrolDeadline( 1000, 0.1f ) ) );
+static_assert( jkx::PatrolDue( 1101, jkx::PatrolDeadline( 1000, 0.1f ) ) );
+static_assert( jkx::SleepInterval( true, 2, true ) == 50 );
+static_assert( jkx::SleepInterval( true, 2, false ) == 100 );
+static_assert( jkx::SleepInterval( false, 2, true ) == 100 );
+static_assert( jkx::SleepInterval( true, 1, true ) == 100 );
+static_assert( jkx::ConcealedByTrigger( 64, true, false ) );
+static_assert( !jkx::ConcealedByTrigger( 64, false, false ) );
+static_assert( !jkx::ConcealedByTrigger( 64, true, true ) );
+static_assert( !jkx::ConcealedByTrigger( 0, true, false ) );
 #include "../../../src/game/jkx/ai/Ladder.h"
 static_assert( jkx::LadderCommand( 1, true, false, false ) == 127 );
 static_assert( jkx::LadderCommand( -1, true, false, false ) == 0 );

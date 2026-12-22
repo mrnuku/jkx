@@ -98,8 +98,10 @@ void jkxNPC::ThinkJK3MP( ) {
 	// native AI loop supplies movement, pose changes and death processing.
 	if ( !aifl.dead && health > 0 && !IsHidden( ) && gameLocal.time >= nextSenseJK3MP ) {
 		nextSenseJK3MP = gameLocal.time + jkx::NPC_BEGIN_MS;
-		PerceptionJK3MP( );
-		UpdateGoalJK3MP( );
+		if ( !RunBehaviorJK3MP( ) ) {
+			PerceptionJK3MP( );
+			UpdateGoalJK3MP( );
+		}
 	}
 	idAI::Think( );
 }

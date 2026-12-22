@@ -499,6 +499,32 @@ void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 		}
 	}
 
+	if ( touch && !gameLocal.isMultiplayer && activator && activator->IsType( idActor::Type ) &&
+		 spawnArgs.FindKey( "hide_radius" ) ) {
+		idActor &actor = *static_cast<idActor *>( activator );
+		// Touch_Multi tests standing eye height, independent of animated head
+		// joints and lean. A concealed actor may still peek out of cover.
+		idVec3 eye		   = actor.GetPhysics( )->GetOrigin( );
+		eye.z			   = actor.GetEyePosition( ).z;
+		const bool	firing = player ? player->pfl.weaponFired || player->pfl.attackHeld
+									: actor.IsType( idAI::Type ) &&
+										  static_cast<idAI &>( actor ).lastAttackTime >= gameLocal.previousTime;
+		const float radius = spawnArgs.GetFloat( "hide_radius" );
+		if ( jkx::ConcealedByTrigger( radius, GetPhysics( )->GetAbsBounds( ).ContainsPoint( eye ), firing ) ) {
+			const idVec3 angles	   = spawnArgs.GetVector( "hide_angles" );
+			idVec3		 direction = vec3_origin;
+			if ( angles != vec3_origin ) {
+				if ( angles.x == 0 && angles.z == 0 && ( angles.y == -1 || angles.y == -2 ) ) {
+					direction.z = angles.y == -1 ? 1 : -1;
+				} else {
+					direction = idAngles( angles.x, angles.y, angles.z ).ToForward( );
+				}
+			}
+			actor.spawnArgs.SetFloat( "hiddenDist", radius );
+			actor.spawnArgs.SetVector( "hiddenDir", direction );
+		}
+	}
+
 	// Touch_Multi refreshes a clear only after checking every touch condition. Keep
 	// the original activator on the queued event, even if a different NPC remains.
 	const int now = gameLocal.time;

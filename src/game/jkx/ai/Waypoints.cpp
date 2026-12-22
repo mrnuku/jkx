@@ -489,6 +489,37 @@ static int RouteEndpoint( const waypointGraph_t &graph, const idAI &actor, const
 	return best;
 }
 
+static const waypointGraph_t *ArenaGraph( const idAI &actor ) {
+	const int instance = actor.GetInstance( );
+	if ( !gameLocal.isServer || instance < 0 || instance >= MAX_INSTANCES || navigation[ instance ].pending ) {
+		return NULL;
+	}
+	return &navigation[ instance ].graph;
+}
+
+int SearchNodeJK3MP( const idAI &actor ) {
+	const waypointGraph_t *graph = ArenaGraph( actor );
+	return graph && graph->nodes.Num( ) ? RouteEndpoint( *graph, actor, actor.GetPhysics( )->GetOrigin( ) ) : -1;
+}
+
+bool SearchPositionJK3MP( const idAI &actor, int index, idVec3 &feet ) {
+	const waypointGraph_t *graph = ArenaGraph( actor );
+	if ( !graph || index < 0 || index >= graph->nodes.Num( ) ) {
+		return false;
+	}
+	feet = graph->nodes[ index ].feet;
+	return true;
+}
+
+int SearchNeighborJK3MP( const idAI &actor, int index ) {
+	const waypointGraph_t *graph = ArenaGraph( actor );
+	if ( !graph || index < 0 || index >= graph->nodes.Num( ) || !graph->nodes[ index ].count ) {
+		return -1;
+	}
+	const waypoint_t &node = graph->nodes[ index ];
+	return graph->edges[ node.first + jk2::RandomInteger( gameLocal.random, node.count ) ];
+}
+
 bool WaypointRoute( const idAI &actor, const idVec3 &origin, const idVec3 &goal, idVec3 &next, int *currentNode,
 					int *nextNode, int *cost ) {
 	if ( currentNode ) {
@@ -508,14 +539,12 @@ bool WaypointRoute( const idAI &actor, const idVec3 &origin, const idVec3 &goal,
 			}
 			graph = &jk2::graph;
 			break;
-		case gameVariant_t::JK3MP: {
-			const int instance = actor.GetInstance( );
-			if ( !gameLocal.isServer || instance < 0 || instance >= MAX_INSTANCES || navigation[ instance ].pending ) {
+		case gameVariant_t::JK3MP:
+			graph = ArenaGraph( actor );
+			if ( !graph ) {
 				return false;
 			}
-			graph = &navigation[ instance ].graph;
 			break;
-		}
 		case gameVariant_t::JK3SP:
 			return WaypointRouteJK3SP( actor, origin, goal, next, currentNode, nextNode, cost );
 		default:

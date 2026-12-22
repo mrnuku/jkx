@@ -17,6 +17,16 @@ bool WaypointRoute( const idAI &actor, const idVec3 &origin, const idVec3 &goal,
 					int *nextNode = NULL, int *cost = NULL );
 void ClearWaypointsJK3( );
 idEntity *TeleportNodeJK3( const char *name, int index, idVec3 &point );
+
+// NPC_BSSearch drops the vertical component for *any* lower point.
+// NPC_BSWander uses the literal squared distance 64, not a 64-unit radius.
+constexpr bool ReachedSearchGoal( bool search, float horizontalSquared, float height ) {
+	return horizontalSquared + ( search && height < 24.0f ? 0.0f : height * height ) < ( search ? 1024.0f : 64.0f );
+}
+
+int SearchNodeJK3MP( const idAI &actor );
+bool SearchPositionJK3MP( const idAI &actor, int index, idVec3 &feet );
+int SearchNeighborJK3MP( const idAI &actor, int index );
 void ClearArenaWaypoints( );
 void InitArenaWaypoints( int instance );
 void CheckArenaPaths( );

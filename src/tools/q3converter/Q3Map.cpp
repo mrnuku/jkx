@@ -457,6 +457,28 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 		report.error = MAP_BAD_INPUT;
 		return false;
 	}
+	if ( settings.entities && !settings.multiplayerArena ) {
+		float radius = 0;
+		bool  found;
+		if ( !settings.entities->Scalar( trigger.sourceEntity, "radius", radius, found ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		if ( found && radius ) {
+			float angles[ 3 ] = { };
+			if ( !settings.entities->Vector( trigger.sourceEntity, "angles", angles, found ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			if ( !found ) {
+				angles[ 1 ] = trigger.triggerYaw;
+			}
+			out.Text( "\"hide_radius\" \"" );
+			out.Scalar( radius );
+			out.Text( "\"\n" );
+			out.VectorKey( "hide_angles", angles );
+		}
+	}
 	if ( trigger.triggerFlags ) {
 		out.Text( "\"source_spawnflags\" \"" );
 		out.Integer( trigger.triggerFlags );

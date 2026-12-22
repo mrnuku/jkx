@@ -5,6 +5,7 @@
 #include "Goal.h"
 #include "Flight.h"
 #include "EnemyContact.h"
+#include "../sp/ai/Patrol.h"
 #include "../movement/HullClearance.h"
 #include "../entity/BinaryMover.h"
 #include "../entity/TargetActions.h"
@@ -498,11 +499,13 @@ void jkx::SetNPCAmmo( idDict &args, weapon_t weapon, int amount ) {
 }
 
 #include "NPCLoadout.inl"
+#include "EnemySearch.h"
 #include "../jk3mp/ai/Perception.inl"
 #include "Steering.inl"
 #include "../jk3mp/ai/Gait.h"
 #include "../jk3mp/ai/Steering.inl"
 #include "Locomotion.inl"
+#include "../jk3mp/ai/Behavior.inl"
 #include "../jk3mp/ai/NPC.inl"
 #include "Facing.inl"
 
@@ -822,6 +825,13 @@ bool jkxNPC::CanMove( ) const {
 }
 
 bool jkxNPC::UpdateRunStatus( ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 &&
+		 ( spawnArgs.FindKey( "searchHome" ) ||
+		   ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r5d2" ) &&
+			 spawnArgs.GetBool( "look_for_enemies", "1" ) && move.goalEntity ) ) ) {
+		move.fl.idealRunning = false;
+		return move.fl.running;
+	}
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && move.moveCommand == MOVE_TO_ENEMY &&
 		 enemy.ent && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "wampa" ) ) {
 		if ( spawnArgs.GetInt( "wampaGaitUntil" ) < gameLocal.time ) {
@@ -849,6 +859,11 @@ bool jkxNPC::UpdateRunStatus( ) {
 	if ( fleeing && !aifl.scripted && move.fl.moving && CanMove( ) ) {
 		move.fl.idealRunning = true;
 		return !move.fl.running;
+	}
+	if ( !gameLocal.isMultiplayer && !aifl.scripted && !enemy.ent && !move.fl.noWalk &&
+		 !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_patrol" ) ) {
+		move.fl.idealRunning = false;
+		return move.fl.running;
 	}
 	if ( ForcedMarch( ) && move.goalEntity && move.goalEntity != enemy.ent && !move.fl.noWalk ) {
 		move.fl.idealRunning = false;
@@ -1398,6 +1413,10 @@ void jkxNPC::Think( ) {
 		ThinkJK3MP( );
 		return;
 	}
+	if ( spawnArgs.FindKey( "hiddenDist" ) ) {
+		spawnArgs.Delete( "hiddenDist" );
+		spawnArgs.Delete( "hiddenDir" );
+	}
 	CheckLookTargetSP( );
 	// ClientThink applies world effects after the movement owner returns,
 	// including mounted and script-controlled NPCs.
@@ -1508,6 +1527,10 @@ void jkxNPC::Think( ) {
 	}
 	if ( spawnArgs.FindKey( "charmUntil" ) && gameLocal.time > spawnArgs.GetInt( "charmUntil" ) ) {
 		RestoreCharm( );
+	}
+	if ( enemy.ent && health > 0 && !aifl.scripted && !CinematicOwnsBehavior( ) && !gameLocal.isMultiplayer &&
+		 !spawnArgs.GetBool( "locked_enemy" ) ) {
+		TrackPursuitSP( );
 	}
 	marchHeld = false;
 	if ( CanRecoverWeapon( ) ) {
@@ -1665,11 +1688,36 @@ void jkxNPC::FollowLeaderUpdateLeaderJK3( ) {
 
 void jkxNPC::StandGuardWithoutLeader( ) {
 	spawnArgs.SetBool( "temporaryStandGuard", true );
-	if ( !enemy.ent && !combat.fl.ignoreEnemies && gameLocal.random.RandomFloat( ) < 0.5f ) {
+	if ( !enemy.ent && !combat.fl.ignoreEnemies && jkx::GuardScan( gameLocal.random.RandomFloat( ) ) ) {
 		idEntity *opponent = NearestVisibleEnemy( );
-		if ( opponent && SetEnemy( opponent ) ) {
-			spawnArgs.Delete( "temporaryStandGuard" );
+		if ( opponent ) {
+			SetEnemy( opponent );
 		}
+	}
+	// Damage can supply an opponent before the guard gets a scan.
+	if ( enemy.ent ) {
+		spawnArgs.Delete( "temporaryStandGuard" );
+		if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_stand_guard" ) ) {
+			spawnArgs.Set( "behavior", "bs_stand_and_shoot" );
+		}
+	}
+}
+
+void jkxNPC::UpdatePatrolOrder( ) {
+	// NPC_BSST_Attack returns allied infantry to the walking patrol on
+	// losing the opponent. Leave an existing movement goal in charge.
+	if ( jkx::PatrolDue( gameLocal.time, spawnArgs.GetInt( "enemyCheckDebounceTime" ) ) ) {
+		spawnArgs.SetInt( "enemyCheckDebounceTime",
+						  jkx::PatrolDeadline( gameLocal.time, spawnArgs.GetFloat( "vigilance", "0.1" ) ) );
+		idEntity *target = !enemy.ent && !combat.fl.ignoreEnemies ? NearestVisibleEnemy( ) : NULL;
+		if ( enemy.ent || ( target && SetEnemy( target ) ) ) {
+			spawnArgs.Set( "behavior", "bs_hunt_and_kill" );
+			return;
+		}
+	}
+	spawnArgs.Delete( "investigateSoundDebounceTime" );
+	if ( move.fl.moving && !move.fl.noWalk ) {
+		move.fl.idealRunning = false;
 	}
 }
 
@@ -1683,7 +1731,18 @@ void jkxNPC::ThinkNPC( ) {
 				!spawnArgs.GetBool( "temporaryStandGuard" ) && !spawnArgs.GetBool( "temporarySearch" ) ) {
 		StandGuardWithoutLeader( );
 	}
-	if ( canDecide && ( FollowingLeader( ) || DefaultLeaderIdle( ) ) ) {
+	if ( canDecide && UsesDefaultBehavior( ) && !leader && !ForcedMarch( ) && enemy.ent &&
+		 ( enemy.ent->health <= 0 || enemy.ent->fl.notarget ) &&
+		 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_NONE ) {
+		ClearEnemy( enemy.ent->health <= 0 );
+		if ( !spawnArgs.GetBool( "temporarySearch" ) && !enemy.ent && !CheckEnemySP( ) ) {
+			spawnArgs.Set( "behavior", "bs_patrol" );
+		}
+	}
+	if ( canDecide && !spawnArgs.GetBool( "temporarySearch" ) &&
+		 !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_patrol" ) ) {
+		UpdatePatrolOrder( );
+	} else if ( canDecide && ( FollowingLeader( ) || DefaultLeaderIdle( ) ) ) {
 		if ( !AcademyBehavior( ) || !FollowLeaderBlocked( ) ) {
 			FollowLeaderUpdateEnemy( );
 		}
@@ -1998,7 +2057,12 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 		UpdateCinematicFire( );
 	} else if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_sleep" ) &&
 				gameLocal.time >= spawnArgs.GetInt( "sleepCheckTime" ) ) {
-		spawnArgs.SetInt( "sleepCheckTime", gameLocal.time + 100 );
+		const bool saber  = jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER;
+		const bool senior = IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( this )->Rank( ) > jk2::RANK_LT_JG;
+		spawnArgs.SetInt( "sleepCheckTime",
+						  gameLocal.time + jkx::SleepInterval( saber, g_skill.GetInteger( ), senior ) );
+		// Generic sleepers only watch for sight events. Stormtrooper sleep
+		// owns its separate sound and shuffle decisions.
 		if ( jkx::CheckAlertEvents( *this, -1, jkx::alertLevel_t::MINOR, false, jkx::alertSense_t::SIGHT ) ) {
 			ActivateBehaviorSlot( "awakescript" );
 		}
@@ -2073,6 +2137,9 @@ int jkxNPC::SearchNodeJK3( int previous, const idVec3 &feet ) {
 }
 
 int jkxNPC::SearchNode( int previous ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		return jkx::SearchNodeJK3MP( *this );
+	}
 	if ( !AcademyBehavior( ) ) {
 		return jk2::NearestWaypoint( *this, previous );
 	}
@@ -2085,6 +2152,9 @@ bool jkxNPC::FlyingCreature( ) const {
 }
 
 bool jkxNPC::SearchPosition( int node, idVec3 &position ) const {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		return jkx::SearchPositionJK3MP( *this, node, position );
+	}
 	if ( !AcademyBehavior( ) ) {
 		return jk2::WaypointPosition( node, position );
 	}
@@ -2105,6 +2175,9 @@ bool jkxNPC::SearchPosition( int node, idVec3 &position ) const {
 }
 
 int jkxNPC::SearchNeighbor( int node, const idVec3 *danger ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		return jkx::SearchNeighborJK3MP( *this, node );
+	}
 	if ( !AcademyBehavior( ) ) {
 		return jk2::RandomWaypointEdge( node );
 	}
@@ -2209,6 +2282,8 @@ bool jkxNPC::MoveToBranchJK3( int from, int to, const idVec3 &position, float ra
 
 #include "../jk3sp/ai/Navigation.inl"
 
+static int EnemySideSP( const idActor &actor );
+
 void jkxNPC::UpdateWaypointOrder( ) {
 	if ( gameLocal.time < spawnArgs.GetInt( "nextSearchThink" ) ) {
 		return;
@@ -2217,8 +2292,10 @@ void jkxNPC::UpdateWaypointOrder( ) {
 	const bool temporary = spawnArgs.GetBool( "temporarySearch" );
 	const bool search	 = temporary || !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_search" );
 	const bool academy	 = AcademyBehavior( );
-	const bool scan		 = academy ? spawnArgs.GetBool( "look_for_enemies", "1" ) : search;
-	if ( scan && ( enemy.ent || CheckForEnemy( true, false ) ) ) {
+	const bool scan =
+		academy ? spawnArgs.GetBool( "look_for_enemies", "1" ) && EnemySideSP( *this ) != AITEAM_NEUTRAL : search;
+	const bool arena = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3;
+	if ( scan && ( arena ? CheckClassicEnemyJK3MP( ) : ( enemy.ent || CheckForEnemy( true, false ) ) ) ) {
 		EndSearch( academy ? "bs_default" : "bs_hunt_and_kill" );
 		return;
 	}
@@ -2238,11 +2315,8 @@ void jkxNPC::UpdateWaypointOrder( ) {
 	}
 	const int deadline = spawnArgs.GetInt( "searchUntil" );
 	if ( deadline == 0 ) {
-		idVec3 distance = position - physicsObj.GetOrigin( );
-		if ( search && distance.z < 24.0f ) {
-			distance.z = 0.0f;
-		}
-		if ( distance.LengthSqr( ) >= ( search ? 1024.0f : 64.0f ) ) {
+		const idVec3 distance = position - physicsObj.GetOrigin( );
+		if ( !jkx::ReachedSearchGoal( search, distance.ToVec2( ).LengthSqr( ), distance.z ) ) {
 			if ( !move.fl.moving ) {
 				EnsureOrderLocomotion( );
 				if ( academy ) {
@@ -2252,7 +2326,12 @@ void jkxNPC::UpdateWaypointOrder( ) {
 						spawnArgs.Delete( "searchFrom" );
 					}
 				} else {
-					MoveTo( position, search ? 16.0f : 1.0f );
+					const float radius = search ? 16.0f : 1.0f;
+					if ( !MoveTo( position, radius ) && arena ) {
+						// Marker-only arenas have no AAS. GetMovePos still routes
+						// MOVE_TO_POSITION through the per-instance Raven graph.
+						StartMove( MOVE_TO_POSITION, position, 0, NULL, NULL, radius );
+					}
 				}
 			}
 			return;
@@ -2265,7 +2344,7 @@ void jkxNPC::UpdateWaypointOrder( ) {
 		}
 		if ( search && current == home && spawnArgs.GetBool( "searchHomePending" ) ) {
 			spawnArgs.SetBool( "searchHomePending", false );
-			if ( ActivateBehaviorSlot( "lostenemyscript" ) ) {
+			if ( !arena && ActivateBehaviorSlot( "lostenemyscript" ) ) {
 				return;
 			}
 		}
@@ -2468,6 +2547,9 @@ bool jkxNPC::GetWatchPoint( idVec3 &point ) {
 	return true;
 }
 
+static int ActorSideSP( const idActor &actor );
+static bool StealthEnemySP( jkxNPC &observer, idActor &actor, bool academy );
+
 idEntity *jkxNPC::NearestVisibleEnemy( bool actorsOnly ) {
 	idEntity		 *nearest  = NULL;
 	float			  distance = idMath::INFINITY;
@@ -2483,11 +2565,34 @@ idEntity *jkxNPC::NearestVisibleEnemy( bool actorsOnly ) {
 		// so it omits visible actors that are still waiting for activation.
 		for ( idEntity *candidate = gameLocal.spawnedEntities.Next( ); candidate;
 			  candidate			  = candidate->spawnNode.Next( ) ) {
-			idEntity *target = HostileEnemy( candidate, actorsOnly );
-			if ( !target || target->IsHidden( ) || gameLocal.GetSpawnId( target ) == previous ) {
+			idEntity *target = candidate;
+			if ( target == this || target->health <= 0 || target->fl.notarget || target->IsHidden( ) ||
+				 gameLocal.GetSpawnId( target ) == previous || !IsAllowedTarget( target ) ) {
 				continue;
 			}
-			const float range = ( target->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
+			const int sought = EnemySideSP( *this );
+			if ( target->IsType( idActor::Type ) ) {
+				idActor	  &actor = *static_cast<idActor *>( target );
+				const bool valid =
+					AcademyBehavior( ) ? StealthEnemySP( *this, actor, true ) : ActorSideSP( actor ) == sought;
+				if ( !valid || ( ActorSideSP( *this ) == AITEAM_MARINE && sought == AITEAM_MARINE &&
+								 !target->IsType( idPlayer::Type ) ) ) {
+					continue;
+				}
+			} else if ( actorsOnly || !target->IsType( jkxCeilingTurret::Type ) ||
+						static_cast<jkxCeilingTurret *>( target )->ProtectedTeam( ) != sought ) {
+				continue;
+			}
+			idVec3		diff   = physicsObj.GetOrigin( ) - target->GetPhysics( )->GetOrigin( );
+			const float range  = diff.LengthSqr( );
+			const float radius = target->spawnArgs.GetFloat( "hiddenDist" );
+			if ( radius > 0 && target->IsType( idActor::Type ) ) {
+				const idVec3 direction = target->spawnArgs.GetVector( "hiddenDir" );
+				diff.Normalize( );
+				if ( jkx::HiddenFromSearchSP( radius, range, direction.LengthSqr( ) != 0, direction * diff ) ) {
+					continue;
+				}
+			}
 			if ( range > distance ||
 				 ( range == distance && nearest && target->entityNumber >= nearest->entityNumber ) ||
 				 range > Square( maxDistance ) ||
@@ -2634,6 +2739,8 @@ static bool StealthEnemySP( jkxNPC &observer, idActor &actor, bool academy ) {
 	const int attacked = ActorSideSP( *static_cast<idActor *>( victim ) );
 	return attacked == side || ( attacked != AITEAM_STROGG && side == AITEAM_MARINE );
 }
+
+#include "EnemySearch.inl"
 
 idEntity *jkxNPC::HostileEnemy( idEntity *candidate, bool actorsOnly ) const {
 	if ( !candidate || candidate == this || candidate->health <= 0 || candidate->fl.notarget ||
@@ -3211,7 +3318,14 @@ bool jkxNPC::CheckPlayerTeamStealth( ) {
 }
 
 bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {
-	if ( team != AITEAM_MARINE || aifl.scripted || CinematicOwnsBehavior( ) ) {
+	const char *behavior = spawnArgs.GetString( "behavior" );
+	const bool	classic =
+		!gameLocal.isMultiplayer &&
+		( spawnArgs.GetBool( "temporarySearch" ) || !idStr::Icmp( behavior, "bs_search" ) ||
+		  !idStr::Icmp( behavior, "bs_hunt_and_kill" ) || !idStr::Icmp( behavior, "bs_advance_fight" ) ||
+		  !idStr::Icmp( behavior, "bs_stand_and_shoot" ) ||
+		  ( AcademyBehavior( ) && !idStr::Icmp( behavior, "bs_wander" ) ) );
+	if ( ( team != AITEAM_MARINE && !classic ) || aifl.scripted || CinematicOwnsBehavior( ) ) {
 		return idAI::CheckForEnemy( useFov, force );
 	}
 	if ( combat.fl.ignoreEnemies || aifl.dead ) {
@@ -3223,8 +3337,8 @@ bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {
 		const float distance = ( enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( );
 		if ( !force || spawnArgs.GetBool( "locked_enemy" ) ||
 			 ( following && gameLocal.time <= spawnArgs.GetInt( "enemyCheckDebounceTime" ) ) ||
-			 jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ||
-			 distance <= Square( RangedWeaponDistance( ) ) ) {
+			 !jkx::SearchForReplacement( jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER, distance,
+										 RangedWeaponDistance( ) ) ) {
 			return true;
 		}
 		// NPC_CheckEnemy keeps a distant opponent when the visible scan finds no replacement.
@@ -3235,6 +3349,10 @@ bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {
 		return true;
 	}
 	idEntity *opponent = NULL;
+	if ( classic ) {
+		opponent = EnemySideSP( *this ) != AITEAM_NEUTRAL ? NearestVisibleEnemy( ) : NULL;
+		return opponent && SetEnemy( opponent );
+	}
 	if ( ( following || spawnArgs.GetBool( "look_for_enemies", "1" ) ) &&
 		 !( following && AcademyBehavior( ) && spawnArgs.GetInt( "mind_trick_until" ) > gameLocal.time ) ) {
 		opponent = NearestVisibleEnemy( );
@@ -3897,6 +4015,7 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 			cinematic = false;
 		}
 	}
+	spawnArgs.Delete( "sleepCheckTime" );
 	spawnArgs.Set( "behavior", behaviorOrders[ order ] );
 	CancelEvents( &AI_CheckRemoval );
 	if ( order == 4 ) {

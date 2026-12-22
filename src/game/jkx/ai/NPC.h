@@ -104,6 +104,9 @@ public:
 
 
 protected:
+	void UpdatePatrolOrder( );
+	bool CheckEnemySP( bool checkAlerts = true );
+	void TrackPursuitSP( );
 	void UpdateBlockedNavigationJK3( );
 	bool CanJumpEdgeJK3( ) const;
 	bool TryJumpEdgeJK3( const idVec3 &destinationFeet, idEntity *target = NULL, bool targetHilt = false );
@@ -127,7 +130,7 @@ protected:
 	idEntity *FindCombatPoint( const idEntity &target, int &cost ) override;
 	bool EvaluateCombatPoint( idEntity &point, const idEntity &target, int &cost ) override;
 	bool RouteToFreePoint( idEntity &point, idVec3 &destination, int &area, int &cost );
-	bool MoveToRetreatPoint( bool reselect = false );
+	bool MoveToRetreatPoint( bool reselect = false, const idVec3 *danger = NULL, bool requireHidden = true );
 	void Commander( jk2::squad_t &group );
 	void StartLostEnemySearch( int enemyNode, bool traceGroup );
 	void AssignManeuver( jk2::squad_t &group );
@@ -144,6 +147,9 @@ protected:
 	int					  blockedCheckJK3MP	 = 0;
 	void Event_BeginJK3MP( );
 	void ThinkJK3MP( );
+	bool RunBehaviorJK3MP( );
+	bool CheckEnemyJK3MP( bool checkAlerts = true );
+	bool CheckClassicEnemyJK3MP( );
 	bool SpotWouldTelefragJK3MP( );
 	int firstThinkJK3MP = 0;
 	int					  nextSenseJK3MP	   = 0;
@@ -153,7 +159,7 @@ protected:
 	idEntityPtr<idEntity> previousEnemyJK3MP;
 	bool ValidEnemyJK3MP( idEntity &candidate, bool retaining ) const;
 	bool SomeoneLookingJK3MP( );
-	idEntity *FindNearestEnemyJK3MP( );
+	idEntity *FindNearestEnemyJK3MP( bool checkAlerts = true );
 	idEntity *PickEnemyJK3MP( );
 	void PerceptionJK3MP( );
 	void InitAllyBehavior( );

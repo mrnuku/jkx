@@ -1,7 +1,9 @@
 #pragma once
 
-#include "AlertSenses.h"
+#include "Investigation.h"
 #include "../movement/Stride.h"
+
+class jkxNPC;
 
 namespace jkx {
 
@@ -21,6 +23,8 @@ void AddAlertEvent( idEntity &owner, const idVec3 &position, float radius, alert
 					bool needLOS = false, float addLight = 0.0f );
 void AddAlertEventJK3MP( idEntity &owner, const idVec3 &position, float radius, alertLevel_t level, alertType_t type,
 						 bool needLOS = false, float addLight = 0.0f );
+bool DangerMusicJK2( const idPlayer &player );
+dangerReaction_t CheckForDanger( jkxNPC &actor, const alertEvent_t *event );
 void AlertTeam( idActor &victim, idActor &attacker, float radius, float soundDist );
 void DeathAlert( idActor &victim, idEntity *attacker, const char *damage = "", bool head = false, bool cliff = false );
 void UpdateAlerts( bool paused );

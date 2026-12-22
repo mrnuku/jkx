@@ -4,6 +4,7 @@
 #include "SightGrid.h"
 #include "Waypoints.h"
 #include "NPC.h"
+#include "../weapon/WeaponFire.h"
 #include "../sp/Inventory.h"
 #include "../sp/DamagePolicy.h"
 #include "../weapon/SaberBlade.h"
@@ -253,6 +254,41 @@ const alertEvent_t *CheckAlertEvents( idActor &actor, int ignoreAlert, alertLeve
 		RegisterDangerSenseJK3( actor, pool[ best ] );
 	}
 	return best >= 0 ? &pool[ best ] : NULL;
+}
+
+static bool DangerousTo( const idActor &actor, const alertEvent_t &event ) {
+	idEntityPtr<idEntity> owner;
+	owner.SetSpawnId( event.ownerSpawnId );
+	const idEntity *source = owner.GetEntity( );
+	const bool		client = source && source->IsType( idActor::Type );
+	return HostileDanger( event.level, client, source == &actor,
+						  client && static_cast<const idActor *>( source )->team == actor.team );
+}
+
+bool DangerMusicJK2( const idPlayer &player ) {
+	// Both dynamic scores ask. Academy G_RememberAlertEvent rejects a
+	// non-NPC before either sense can return a result to the player.
+	if ( gameLocal.isMultiplayer || player.GetGameTitle( ) != GAME_JK2 || player.health <= 0 ) {
+		return false;
+	}
+	RemoveExpired( alerts );
+	const listener_t listener = { player, 1024, 1024, 80, 80 };
+	const int		 best	  = BestAlertEvent( listener, alerts, alerts.Num( ), -1, alertLevel_t::SUSPICIOUS );
+	return best >= 0 && DangerousTo( player, alerts[ best ] );
+}
+
+dangerReaction_t CheckForDanger( jkxNPC &actor, const alertEvent_t *event ) {
+	if ( !event || !DangerousTo( actor, *event ) ) {
+		return dangerReaction_t::Ignore;
+	}
+	const gameVariant_t variant	 = GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer );
+	const weapon_t		weapon	 = jkxWeaponFire::Equipped( actor );
+	const bool			ranged	 = weapon != weapon_t::WP_NONE && weapon != weapon_t::WP_MELEE;
+	const bool			dontFlee = actor.spawnArgs.GetBool( "no_flee" );
+	const bool			randomChoice =
+		variant == gameVariant_t::JK3SP && event->level == alertLevel_t::DANGER && ranged && !dontFlee;
+	return DangerResponse( variant, event->level, dontFlee, ranged,
+						   randomChoice ? jk2::RandomInteger( gameLocal.random, 11 ) : 0 );
 }
 
 void UpdateAlerts( bool paused ) {

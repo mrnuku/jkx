@@ -3,9 +3,14 @@
 #include "NPC.h"
 #include "Squad.h"
 
+namespace jkx {
+struct alertEvent_t;
+}
+
 class jkxStormtrooper : public jkxNPC {
 public:
 	void BeginAmbush( );
+	bool CheckCombatDanger( );
 	CLASS_PROTOTYPE( jkxStormtrooper );
 	CLASS_STATES_PROTOTYPE( jkxStormtrooper );
 
@@ -62,6 +67,8 @@ private:
 	void FlyStopJK3( );
 	bool CheckSurrender( ) override;
 	void Investigate( );
+	idVec3 InvestigationLook( );
+	bool RespondToDanger( const jkx::alertEvent_t *event );
 	void UpdatePatrolLook( );
 	bool CanLookAround( ) const;
 	bool InvestigationDestination( const idVec3 &position, idVec3 &goal );
