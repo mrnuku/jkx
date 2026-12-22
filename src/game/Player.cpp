@@ -16341,7 +16341,19 @@ void idPlayer::Kill( bool delayRespawn, bool nodamage ) {
 			ServerSpectate( true );
 			forceRespawn = true;
 		} else {
-			Damage( this, this, vec3_origin, "damage_suicide", 1.0f, INVALID_JOINT );
+			if ( gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type ) &&
+				 jkx::DuelOpponentMP( *this ) >= 0 ) {
+				// Cmd_Kill_f enters player_die directly. The private duel's
+				// saber-only interference filter would reject self damage.
+				if ( gameLocal.isClient ) {
+					return;
+				}
+				lastDamageDef = declManager->FindType( DECL_ENTITYDEF, "damage_suicide" )->Index( );
+				health		  = -999;
+				Killed( this, this, 100000, vec3_origin, INVALID_JOINT );
+			} else {
+				Damage( this, this, vec3_origin, "damage_suicide", 1.0f, INVALID_JOINT );
+			}
 			if ( delayRespawn ) {
 				forceRespawn = false;
 				int delay = spawnArgs.GetFloat( "respawn_delay" );

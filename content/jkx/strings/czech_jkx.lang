@@ -62,4 +62,6 @@
 	"#str_989893" "Vítězství"
 	"#str_989894" "Porážka"
 	"#str_989895" "Remíza"
+	"#str_989896" "%s porazil(a) hráče %s v soukromém souboji!"
+	"#str_989897" "Souboj skončil. Hráči se od sebe příliš vzdálili."
 }

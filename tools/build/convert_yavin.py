@@ -862,7 +862,7 @@ def publish_sabers(base, run):
         dest = installed / key
         if dest.resolve() != dest or sha256(dest.read_bytes()).hexdigest() != digest:
             raise ValueError(f"Changed saber asset {key}")
-    plan, definition = campaign_assets(base, run, "sabers")
+    *media, plan, definition = campaign_assets(base, run, "sabers")
     commands = []
     required = []
     for job in read_jobs(game / plan, {"skeletal-skin", "sound"}):
@@ -876,7 +876,7 @@ def publish_sabers(base, run):
                 commands.append(CONVERT + [job[0], str(base), *job[1:]])
     for i in range(0, len(commands), 6):
         run(f"academy-sabers-{i}", [arg for cmd in commands[i:i+6] for arg in cmd] + ["+quit"])
-    keys = [definition]
+    keys = [definition, *media]
     for folder in ("models/jk3", "sound/jk3", "materials/jk3", "textures/jk3"):
         for path in (game / folder).glob("sab_*"):
             for item in (path.rglob("*") if path.is_dir() else [path]):

@@ -70,7 +70,9 @@ public:
 					  int bladeIndex, bool hitWall );
 	void ResetBladeSample( int bladeIndex );
 	bool SubmitThrow( idActor &actor, const idVec3 &hilt, const idVec3 &base, const idVec3 &tip, const idVec3 &oldBase,
-					  const idVec3 &oldTip, bool previous, bool returning );
+					  const idVec3 &oldTip, bool previous, bool returning, int index = 0 );
+	void SubmitExtraThrow( idActor &actor, const idVec3 &hilt, const idVec3 &base, const idVec3 &tip, bool returning,
+						   int index );
 	void ClearBladeHistory( );
 
 	static bool IsPaired( idEntity *entity );

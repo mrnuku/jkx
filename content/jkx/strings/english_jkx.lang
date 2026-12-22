@@ -53,4 +53,6 @@
 	"#str_989893" "Victory"
 	"#str_989894" "Defeat"
 	"#str_989895" "Draw"
+	"#str_989896" "%s defeated %s in a private duel!"
+	"#str_989897" "Duel stopped. The players moved too far apart."
 }

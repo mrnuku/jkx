@@ -17,6 +17,21 @@ static void SaberProfileDefaults( idDict &data ) {
 	data.Set( "soundOff", "sound/weapons/saber/enemy_saber_off.wav" );
 }
 
+static bool SaberAudioField( const char *key ) {
+	if ( !idStr::Icmpn( key, "sound", 5 ) || !idStr::Icmp( key, "spinSound" ) ) {
+		return true;
+	}
+	static const char *const banks[] = { "swingSound", "fallSound",	  "hitSound",	 "hit2Sound",
+										 "blockSound", "block2Sound", "bounceSound", "bounce2Sound" };
+	for ( int i = 0; i < int( sizeof( banks ) / sizeof( banks[ 0 ] ) ); ++i ) {
+		const int n = idStr::Length( banks[ i ] );
+		if ( !idStr::Icmpn( key, banks[ i ], n ) && key[ n ] >= '1' && key[ n ] <= '3' && !key[ n + 1 ] ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static void SaberProfileField( idDict &data, const char *key, const char *value, int &restrictions ) {
 	const bool exclusive = !idStr::Icmp( key, "saberStyle" );
 	const bool grant	 = !idStr::Icmp( key, "saberStyleLearned" );

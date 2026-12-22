@@ -1693,6 +1693,12 @@ static_assert( CheckSaberSpeedReplayMP( ) );
 #include "S8SharedTest.inl"
 #include "S8SPTest.inl"
 #include "S8MPTest.inl"
+#include "src/game/jkx/weapon/SaberMedia.h"
+static_assert( jkx::SaberWallChannel( false, 9 ) == 0 && jkx::SaberWallChannel( true, 9 ) == 9 );
+static_assert( !jkx::SaberWallDue( 199, 100 ) && jkx::SaberWallDue( 200, 100 ) );
+#include "S9SharedTest.inl"
+#include "S9SPTest.inl"
+#include "S9MPTest.inl"
 #include "SaberReleaseMPTest.inl"
 #include "SaberMissileJK3MPTest.inl"
 #include "SaberGuardMPTest.inl"

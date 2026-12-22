@@ -62,4 +62,6 @@
 	"#str_989893" "Győzelem"
 	"#str_989894" "Vereség"
 	"#str_989895" "Döntetlen"
+	"#str_989896" "%s győzött %s ellen a privát párbajban!"
+	"#str_989897" "A párbaj véget ért. A játékosok túl messze kerültek egymástól."
 }

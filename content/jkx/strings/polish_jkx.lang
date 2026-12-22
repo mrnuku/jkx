@@ -62,4 +62,6 @@
 	"#str_989893" "Zwycięstwo"
 	"#str_989894" "Porażka"
 	"#str_989895" "Remis"
+	"#str_989896" "%s wygrywa z %s w prywatnym pojedynku!"
+	"#str_989897" "Pojedynek przerwany. Gracze za bardzo się od siebie oddalili."
 }

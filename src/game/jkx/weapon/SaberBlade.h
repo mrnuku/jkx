@@ -3,6 +3,8 @@
 #include "../OutcastRandom.h"
 #include "../sp/weapon/SaberFlight.h"
 #include "WeaponPresentation.h"
+#include "SaberMedia.h"
+#include "SaberAudio.h"
 
 namespace jkx {
 
@@ -237,6 +239,9 @@ inline void SetLooseHiltSpin( idDict &state, const idAngles &angles, float yawSp
 
 // CG_SaberHumSoundForEnt selects the hum from the wielder's class and team.
 inline const char *SaberHumSample( const idActor &owner ) {
+	if ( gameLocal.isMultiplayer ) {
+		return "saber_hum";
+	}
 	const char *type = owner.spawnArgs.GetString( "npc_class", owner.GetEntityDefName( ) );
 	if ( !idStr::Icmp( type, "desann" ) ) {
 		return "sound/jk2/saberhum2.wav";
@@ -250,25 +255,86 @@ inline const char *SaberHumSample( const idActor &owner ) {
 	return owner.team == TEAM_STROGG ? "sound/jk2/saberhum3.wav" : "saber_hum";
 }
 
-inline void UpdateHeldSaberHum( const idActor &owner, idEntity *model, bool active, const char *loop = NULL ) {
-	if ( model == NULL || model->spawnArgs.GetBool( "heldSaberHum" ) == active ) {
+inline void HeldHumMP( const idActor &owner, idDict &state, const char *primary, const char *secondary ) {
+	idSoundWorld *world = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );
+	if ( !world ) {
 		return;
 	}
+	const int		index	= state.GetInt( "heldHumEmitter" );
+	idSoundEmitter *emitter = index > 0 ? world->EmitterForIndex( index ) : NULL;
+	if ( !primary && !secondary ) {
+		if ( emitter ) {
+			emitter->Free( true );
+		}
+		if ( index ) {
+			state.Delete( "heldHumEmitter" );
+			state.Delete( "heldHumRight" );
+			state.Delete( "heldHumLeft" );
+		}
+		return;
+	}
+	if ( !emitter ) {
+		emitter = world->AllocSoundEmitter( );
+		state.SetInt( "heldHumEmitter", emitter->Index( ) );
+	}
+	// CG_Player places the local (or followed) hum at the listener.
+	const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	const bool		local =
+		viewer && ( viewer == &owner || ( viewer->spectating && viewer->spectator == owner.entityNumber ) );
+	const renderView_t		*view	   = local ? gameLocal.GetLocalPlayer( )->GetRenderView( ) : NULL;
+	const soundShaderParms_t overrides = { };
+	emitter->UpdateEmitter( view ? view->vieworg : owner.GetPhysics( )->GetOrigin( ), 0, &overrides );
+	for ( int i = 0; i < 2; ++i ) {
+		const char		   *key		= i ? "heldHumLeft" : "heldHumRight";
+		const char		   *cue		= i ? secondary : primary;
+		const s_channelType channel = i ? SND_CHANNEL_BODY2 : SND_CHANNEL_BODY3;
+		if ( !cue ) {
+			if ( state.FindKey( key ) ) {
+				emitter->StopSound( channel );
+				state.Delete( key );
+			}
+		} else if ( idStr::Icmp( state.GetString( key ), cue ) || !emitter->CurrentlyPlaying( channel ) ) {
+			emitter->StartSound( declManager->FindSound( cue ), channel, 0.0f, SSF_LOOPING );
+			state.Set( key, cue );
+		}
+	}
+}
+
+inline void UpdateHeldSaberHum( const idActor &owner, idEntity *model, bool active, const char *loop = NULL,
+								const char *second = NULL ) {
+	if ( model == NULL ) {
+		return;
+	}
+	if ( gameLocal.isMultiplayer ) {
+		HeldHumMP( owner, model->spawnArgs, active ? ( loop && *loop ? loop : SaberHumSample( owner ) ) : NULL,
+				   second );
+		return;
+	}
+	const bool playing = model->spawnArgs.GetBool( "heldSaberHum" );
 	if ( active ) {
-		const char *sample	 = loop && *loop ? loop : SaberHumSample( owner );
+		const char *sample = loop && *loop ? loop : SaberHumSample( owner );
+		if ( playing && !idStr::Icmp( sample, model->spawnArgs.GetString( "heldSaberSample" ) ) ) {
+			const int			  index	  = model->GetSoundEmitter( );
+			const idSoundEmitter *emitter = index > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, index ) : NULL;
+			if ( emitter && emitter->CurrentlyPlaying( SND_CHANNEL_BODY3 ) ) {
+				return;
+			}
+		}
 		int			duration = 0;
 		if ( !model->StartSoundShader( declManager->FindSound( sample ), SND_CHANNEL_BODY3, SSF_LOOPING, false,
 									   &duration ) ) {
 			return;
 		}
 		model->spawnArgs.SetBool( "heldSaberHum", true );
+		model->spawnArgs.Set( "heldSaberSample", sample );
 		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 			gameLocal.Printf( "SABER_HELD_HUM t=%d actor=%s sample=%s duration=%d\n", gameLocal.time, owner.GetName( ),
 							  sample, duration );
 		}
-	} else {
+	} else if ( playing ) {
 		model->StopSound( SND_CHANNEL_BODY3, false );
 		model->spawnArgs.Delete( "heldSaberHum" );
+		model->spawnArgs.Delete( "heldSaberSample" );
 		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 			gameLocal.Printf( "SABER_HELD_HUM t=%d actor=%s stopped=1\n", gameLocal.time, owner.GetName( ) );
 		}
@@ -289,12 +355,29 @@ inline void StopFlightSound( idDict &state ) {
 	state.Delete( "hiltLoopSample" );
 }
 
-inline void UpdateFlightSound( idActor &owner, const idVec3 &position, int rank, bool returning ) {
+inline const char *FlightSound( const idActor &owner, const idDict *profile, int rank, bool returning ) {
+	const bool academy = owner.GetGameTitle( ) == GAME_JK3;
+	// CG_General tests the star type for sound, not the returnDamage flag.
+	if ( returning &&
+		 ( gameLocal.isMultiplayer || !profile || idStr::Icmp( profile->GetString( "saberType" ), "SABER_STAR" ) ) ) {
+		return profile ? profile->GetString( "soundLoop", SaberHumSample( owner ) ) : SaberHumSample( owner );
+	}
+	if ( profile && *profile->GetString( "spinSound" ) ) {
+		return profile->GetString( "spinSound" );
+	}
+	if ( gameLocal.isMultiplayer ) {
+		return academy ? "sound/jk3/anim_weapons_saber_saberspin.wav" : "sound/jk2/saberspin.wav";
+	}
+	if ( profile && !idStr::Icmp( profile->GetString( "saberType" ), "SABER_SITH_SWORD" ) ) {
+		return "sound/jk3/anim_weapons_saber_saberspinoff.wav";
+	}
+	return va( "sound/jk2/saberspin%d.wav", SaberSpinCueSP( rank ) );
+}
+
+inline void UpdateFlightSound( idActor &owner, const idVec3 &position, int rank, bool returning,
+							   const idDict *profile ) {
 	idDict		 &state	 = owner.spawnArgs;
-	const char	 *sample = returning ? SaberHumSample( owner )
-									 : va( "sound/jk2/saberspin%d.wav", rank == 1	? 3
-																		: rank == 2 ? 2
-																					: 1 );
+	const char	 *sample = FlightSound( owner, profile, rank, returning );
 	idSoundWorld *world	 = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );
 	if ( world == NULL ) {
 		return;
@@ -308,7 +391,8 @@ inline void UpdateFlightSound( idActor &owner, const idVec3 &position, int rank,
 	}
 	const soundShaderParms_t overrides = { };
 	emitter->UpdateEmitter( position, 0, &overrides );
-	if ( idStr::Cmp( state.GetString( "hiltLoopSample" ), sample ) != 0 ) {
+	if ( idStr::Cmp( state.GetString( "hiltLoopSample" ), sample ) != 0 ||
+		 !emitter->CurrentlyPlaying( SND_CHANNEL_BODY3 ) ) {
 		const int duration =
 			emitter->StartSound( declManager->FindSound( sample ), SND_CHANNEL_BODY3, 0.0f, SSF_LOOPING );
 		state.Set( "hiltLoopSample", sample );
@@ -358,7 +442,7 @@ inline bool StepDroppedHilt( idActor &owner, idDict &state, idVec3 &position, id
 		return false;
 	}
 	const idVec3 normal = impact.c.normal;
-	PlayHiltSound( owner, position, va( "sound/jk2/bounce%d.wav", 1 + jk2::RandomInteger( gameLocal.random, 3 ) ) );
+	SaberFallSound( owner, state, position );
 	velocity		= ( velocity - 2.0f * ( velocity * normal ) * normal ) * 0.5f;
 	idAngles angles = LooseHiltAngles( state );
 	if ( normal.z > 0.7f && velocity.z < 40.0f ) {
@@ -402,19 +486,21 @@ inline const idDict *SaberHiltDefinition( const idAnimatedEntity &hilt ) {
 	return gameLocal.FindEntityDefDict( hilt.spawnArgs.GetString( "throw_hilt_def", "weapon_saber" ), false );
 }
 
-inline bool SaberHiltSocket( idAnimatedEntity &hilt, const idDict &definition, idVec3 &offset, idMat3 &socket ) {
+inline bool SaberHiltSocket( idAnimatedEntity &hilt, const idDict &definition, idVec3 &offset, idMat3 &socket,
+							 int blade = 1 ) {
 	const bool			configured = definition.FindKey( "blade1_joint" ) != NULL;
 	const jointHandle_t joint	   = hilt.GetAnimator( )->GetJointHandle(
-		definition.GetString( configured ? "blade1_joint" : "saber_flash_joint" ) );
+		definition.GetString( configured ? va( "blade%d_joint", blade ) : "saber_flash_joint" ) );
 	idVec3				local;
 	idMat3				localAxis;
 	idMat3				flash;
 	if ( joint == INVALID_JOINT || !hilt.GetAnimator( )->GetJointTransform( joint, gameLocal.time, local, localAxis ) ||
-		 !definition.GetMatrix( configured ? "blade1_axis" : "saber_flash_axis", NULL, flash ) ) {
+		 !definition.GetMatrix( configured ? va( "blade%d_axis", blade ) : "saber_flash_axis", NULL, flash ) ) {
 		return false;
 	}
 	socket = flash * localAxis;
-	offset = local + definition.GetVector( configured ? "blade1_origin" : "saber_flash_origin" ) * localAxis;
+	offset =
+		local + definition.GetVector( configured ? va( "blade%d_origin", blade ) : "saber_flash_origin" ) * localAxis;
 	return true;
 }
 
@@ -475,7 +561,8 @@ struct saberPulse_t {
 extern idCVar saberLightRadius;
 
 inline void PresentSaberLight( qhandle_t &handle, const idVec3 &base, const idVec3 &tip, float extension,
-							   const idVec3 &tint, const saberPulse_t &pulse, int viewID = 0 ) {
+							   const idVec3 &tint, const saberPulse_t &pulse, int viewID = 0,
+							   float diameterScale = 1.0f ) {
 	const float		  fullRadius = saberLightRadius.GetFloat( );
 	const float		  amount	 = idMath::ClampFloat( 0.0f, 1.0f, extension );
 	const idMaterial *shader	 = declManager->FindMaterial( "lights/saber", false );
@@ -484,7 +571,7 @@ inline void PresentSaberLight( qhandle_t &handle, const idVec3 &base, const idVe
 		ClearSaberLight( handle );
 		return;
 	}
-	const float	  radius = fullRadius * ( 0.08f + 0.92f * amount );
+	const float	  radius = fullRadius * diameterScale * ( 0.08f + 0.92f * amount );
 	const idVec3  rgb	 = tint * ( 0.65f * amount * ( 1.0f + 0.04f * pulse.energy ) );
 	renderLight_t light	 = { };
 	light.origin		 = ( base + tip ) * 0.5f;

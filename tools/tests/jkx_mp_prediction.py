@@ -1294,7 +1294,7 @@ def check_lightning_pose(args, data, caster):
     print("Lightning pose", expected, "distinct frames", len(frames))
 
 
-def check_private_duel(clients, server):
+def check_private_duel(clients, server, exit_mode):
     # The Pit starts face each other 96 units apart. Wait for both weapons
     # before opening the five-second invitation, independent of load time.
     logs = [OUT / f"client{i}/jkx/logs/prediction.log" for i in (1, 2)]
@@ -1302,7 +1302,11 @@ def check_private_duel(clients, server):
     def engage(slot):
         game = logs[slot].parents[1]
         pending = game / "pending.cfg"
-        pending.write_text("engage_duel\n")
+        command = "engage_duel\n"
+        if slot == 0 and exit_mode in ("spectator", "disconnect"):
+            (game / "duel_exit.cfg").write_text("waitMsec 100\nexec duel_exit.cfg\n")
+            command += "exec duel_exit.cfg\n"
+        pending.write_text(command)
         pending.replace(game / "challenge.cfg")
 
     def both(pattern):
@@ -1338,6 +1342,40 @@ def check_private_duel(clients, server):
     if deadlines[0] != deadlines[1]:
         raise RuntimeError(f"Private duel clocks diverged: {deadlines}")
     print("Both peers received the challenge, acceptance and draw", deadlines[0])
+    if not exit_mode:
+        return
+
+    # Both kills must run in a single server command buffer to exercise
+    # simultaneous death independently of client network scheduling.
+    authority = OUT / "server/jkx/logs/prediction.log"
+    combat = exit_mode in ("victory", "draw")
+    game = authority.parents[1] if combat else logs[0].parents[1]
+    command = {"victory": "kill 0", "draw": "kill 0\nkill 1", "disconnect": "disconnect",
+               "spectator": "set ui_spectate Spectate\nwaitMsec 2500\nopenq4_reportMPState"}[exit_mode]
+    pending = game / "pending.cfg"
+    pending.write_text(command + "\n")
+    pending.replace(game / "duel_exit.cfg")
+    if exit_mode == "spectator":
+        wait(clients[0], logs[0], re.compile(r"MP_LOCAL client=0 entity=0 .*?spectating=1 "), server=server)
+    if exit_mode == "disconnect":
+        wait(server, authority, "client 0 disconnected")
+    finish = re.compile(r"JKX_DUEL_FINISH actor=(\d+) peer=(\d+) finished=(\d+) draw=(\d+) peerHealth=(-?\d+)")
+    wait(server, authority, finish, timeout=20)
+    outcomes = finish.findall(authority.read_text(errors="replace"))
+    if len(outcomes) != 1:
+        raise RuntimeError(f"Expected exactly one private duel result, got {outcomes}")
+    actor, peer, finished, draw, hp = map(int, outcomes[0])
+    if ({actor, peer} != {0, 1} or finished != combat or draw != (exit_mode == "draw")
+            or (draw and hp > 0) or (exit_mode == "victory" and (actor != 0 or hp < 100))):
+        raise RuntimeError(f"Invalid {exit_mode} result {outcomes}")
+    results = (2, 1) if exit_mode == "victory" else (3, 3) if draw else (0, 0)
+    for slot in ((0, 1) if combat else (1,)):
+        # After disconnect only the remaining player's entity is guaranteed.
+        for actor in ((0, 1) if combat else (1,)):
+            pattern = re.compile(draws[actor].pattern + r"[\s\S]*?"
+                                 + rf"JKXDUEL actor={actor} opponent=0 challenge=0 until=0 result={results[actor]}\b")
+            wait(clients[slot], logs[slot], pattern, timeout=20, server=server)
+    print("Authoritative private duel exit and client cleanup passed", exit_mode)
 
 
 def check_drain(args, authority):
@@ -2860,12 +2898,18 @@ def run(args):
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
         rank = (2 if args.guard == "mutual" or args.bacta else 0) or args.throw_guard or (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.drain or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
+        server_commands = ["+spawnServer", arena_name]
+        if args.private_duel_exit in ("victory", "draw"):
+            game = OUT / "server/jkx"
+            game.mkdir(parents=True, exist_ok=True)
+            (game / "duel_exit.cfg").write_text("waitMsec 100\nexec duel_exit.cfg\n")
+            server_commands += ["+exec", "duel_exit.cfg"]
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank, com_showAsyncStats=1,
                              d_saberSPStyleDamage=args.saber_damage_mode,
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input or args.reject_saber or args.sentry == "reject"),
                              d_saberBattleLog=int(args.contact or args.idle_blade or bool(args.guard) or bool(args.lock)), net_serverDedicated=1, si_pure=0,
                              si_maxPlayers=4, si_countDown=4, si_mapCycle=arena_name, g_mapRotation=0, g_mapQueue=0, g_mapPick=0,
-                             g_gameReviewPause=8 if args.lock == "disconnect" else 30, si_warmup=int(bool(args.lock) or args.hud == "duel"), bot_minPlayers=0), ["+spawnServer", arena_name])
+                             g_gameReviewPause=8 if args.lock == "disconnect" else 30, si_warmup=int(bool(args.lock) or args.hud == "duel"), bot_minPlayers=0), server_commands)
         jobs.append(server)
         position_server_console(server, args.x)
         wait(server, log, "Server spawned on port 28990", timeout=420 if args.hud or args.outcast_teams else 60)
@@ -3536,7 +3580,7 @@ def run(args):
                 wait(server, log, re.compile(
                     r"JKX_MEDPAC_PICKUP slot=0 life=(\d+)\b[\s\S]*?JKX_MOVE client=0 life=\1 .*?hp=100\b"))
         if args.private_duel:
-            check_private_duel(jobs[-2:], server)
+            check_private_duel(jobs[-2:], server, args.private_duel_exit)
             return
         if args.grip_absorb:
             victim = OUT / "client1/jkx"
@@ -5408,6 +5452,8 @@ if __name__ == "__main__":
     scenario.add_argument("--binoculars", choices=["pickup", "empty", "selector"])
     scenario.add_argument("--bacta", action="store_true", help="Pick up and use a medpac after Lightning")
     scenario.add_argument("--fanout", action="store_true", help="Rank-three Lightning against two live players")
+    parser.add_argument("--private-duel-exit", choices=("victory", "draw", "disconnect", "spectator"),
+                        help="After --private-duel, verify the server decision and replicated cleanup")
     scenario.add_argument("--private-duel", action="store_true",
                           help="Challenge, accept and draw both sabers in FFA on two peers")
     scenario.add_argument("--drain", type=int, choices=(1, 2, 3), help="Check Drain payment, transfer and reconciliation")
@@ -5628,6 +5674,8 @@ if __name__ == "__main__":
         parser.error("Academy Lightning needs the dedicated contact arena without --academy-spawn")
     if args.death_packs and args.clients != 1:
         parser.error("--death-packs requires a single client")
+    if args.private_duel_exit and not args.private_duel:
+        parser.error("--private-duel-exit requires --private-duel")
     if args.private_duel:
         if args.hud or args.hud_arena or args.latency or args.jitter or args.drop or args.clients > 2:
             parser.error("--private-duel requires two unimpaired FFA clients")

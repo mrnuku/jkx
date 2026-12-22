@@ -26589,8 +26589,9 @@ static idStr MPFormatLocalizedTemplate( const char *tmpl, const char *p1, const 
 }
 
 static void MPShowCenterPrint( idPlayer *local, const idStr &notice, bool persist, int type1, int type2 ) {
-	if ( jkxClassicHud::MultiplayerActive( ) && !persist && type1 == idMultiplayerGame::CPARM_NONE &&
-		 type2 == idMultiplayerGame::CPARM_NONE && !notice.IsEmpty( ) ) {
+	const bool plain  = type1 == idMultiplayerGame::CPARM_NONE && type2 == idMultiplayerGame::CPARM_NONE;
+	const bool paired = type1 == idMultiplayerGame::CPARM_CLIENT && type2 == idMultiplayerGame::CPARM_CLIENT;
+	if ( jkxClassicHud::MultiplayerActive( ) && !persist && ( plain || paired ) && !notice.IsEmpty( ) ) {
 		local->playerView.ShowTargetNotice( notice.c_str( ) );
 	} else {
 		local->GUIMainNotice( notice.c_str( ), persist );

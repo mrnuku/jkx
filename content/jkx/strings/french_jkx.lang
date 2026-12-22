@@ -55,4 +55,6 @@
 	"#str_989893" "Victoire"
 	"#str_989894" "Défaite"
 	"#str_989895" "Égalité"
+	"#str_989896" "%s a vaincu %s en duel privé !"
+	"#str_989897" "Duel interrompu. Les joueurs se sont trop éloignés."
 }

@@ -64,6 +64,10 @@ void TestSaberProfile( ) {
 			   data.GetBool( "activeBlocking" ),
 		   "Academy hilt defaults" );
 	int restrictions = 0;
+	Check( SaberAudioField( "swingSound1" ) && SaberAudioField( "spinSound" ) && SaberAudioField( "bounce2Sound3" ) &&
+			   SaberAudioField( "block2sound1" ) && SaberAudioField( "fallSound3" ) &&
+			   !SaberAudioField( "hitSound4" ) && !SaberAudioField( "bladeEffect" ),
+		   "Academy numbered and secondary sound banks" );
 	SaberProfileField( data, "saberColor2", "blue", restrictions );
 	SaberProfileField( data, "SaberColor", "green", restrictions );
 	SaberProfileField( data, "saberColor1", "orange", restrictions );
