@@ -108,23 +108,41 @@ inline bool NPCStatValid( const char *key, const idStr &value ) {
 	return true;
 }
 
-// Academy Q3_Interface.cpp WPTable. Each valid weapon grants ownership.
+// Academy Q3_Interface.cpp and codemp bg_saga.c WPTable. Each valid weapon grants ownership.
 // Only the last one determines whether NPC_Begin should fall back to the team.
-inline void NPCWeaponField( idDict &profile, const char *value ) {
-	const char *const names[] = {
-		"wp_none",		   "wp_saber",		  "wp_blaster_pistol", "wp_blaster",		 "wp_disruptor",
-		"wp_bowcaster",	   "wp_repeater",	  "wp_demp2",		   "wp_flechette",		 "wp_rocket_launcher",
-		"wp_thermal",	   "wp_trip_mine",	  "wp_det_pack",	   "wp_concussion",		 "wp_melee",
-		"wp_stun_baton",   "wp_bryar_pistol", "wp_emplaced_gun",   "wp_bot_laser",		 "wp_turret",
-		"wp_atst_main",	   "wp_atst_side",	  "wp_tie_fighter",	   "wp_rapid_fire_conc", "wp_jawa",
-		"wp_tusken_rifle", "wp_tusken_staff", "wp_scepter",		   "wp_noghri_stick" };
+inline const char *NPCWeaponName( const char *value, bool arena ) {
 	if ( !idStr::Icmp( value, "null" ) ) {
-		value = "wp_none";
+		return "wp_none";
 	}
-	for ( const char *weapon : names ) {
-		if ( idStr::Icmp( weapon, value ) ) {
-			continue;
+	const char *const shared[] = { "wp_none",		  "wp_saber",			"wp_blaster_pistol", "wp_blaster",
+								   "wp_disruptor",	  "wp_bowcaster",		"wp_repeater",		 "wp_demp2",
+								   "wp_flechette",	  "wp_rocket_launcher", "wp_thermal",		 "wp_trip_mine",
+								   "wp_det_pack",	  "wp_concussion",		"wp_melee",			 "wp_stun_baton",
+								   "wp_bryar_pistol", "wp_emplaced_gun",	"wp_turret" };
+	for ( const char *weapon : shared ) {
+		if ( !idStr::Icmp( weapon, value ) ) {
+			return weapon;
 		}
+	}
+	// A Tusken's campaign weapon is unknown to MP. NPC_ParseParms ignores
+	// it without displacing an earlier valid weapon or suppressing NPC_SetWeapons.
+	if ( arena ) {
+		return !idStr::Icmp( value, "wp_bryar_old" ) ? "wp_bryar_old" : NULL;
+	}
+	const char *const campaign[] = { "wp_bot_laser",	   "wp_atst_main",	 "wp_atst_side",	"wp_tie_fighter",
+									 "wp_rapid_fire_conc", "wp_jawa",		 "wp_tusken_rifle", "wp_tusken_staff",
+									 "wp_scepter",		   "wp_noghri_stick" };
+	for ( const char *weapon : campaign ) {
+		if ( !idStr::Icmp( weapon, value ) ) {
+			return weapon;
+		}
+	}
+	return NULL;
+}
+
+inline void NPCWeaponField( idDict &profile, const char *value, bool arena = false ) {
+	const char *weapon = NPCWeaponName( value, arena );
+	if ( weapon ) {
 		profile.Set( "weapon", weapon );
 		const idStr owns = va( "owns_%s", weapon + 3 );
 		if ( !profile.GetBool( owns ) ) {
@@ -136,7 +154,6 @@ inline void NPCWeaponField( idDict &profile, const char *value ) {
 			profile.Set( "npc_weapons_list", list );
 			profile.SetBool( owns, true );
 		}
-		return;
 	}
 }
 

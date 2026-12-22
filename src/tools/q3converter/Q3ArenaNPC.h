@@ -5,10 +5,10 @@
 
 namespace q3converter {
 
-inline constexpr const char *arenaRoles[] = { "rancor",		   "wampa",			"r5d2",		   "r5d2_imp",
-											  "stormtrooper",  "stormtrooper2", "stofficer",   "stofficeralt",
-											  "stcommander",   "rockettrooper", "snowtrooper", "swamptrooper",
-											  "swamptrooper2", "tusken",		"tuskensniper" };
+inline constexpr const char *arenaRoles[] = { "rancor",		   "wampa",			"r5d2",			"r5d2_imp",
+											  "stormtrooper",  "stormtrooper2", "stofficer",	"stofficeralt",
+											  "stcommander",   "rockettrooper", "snowtrooper",	"swamptrooper",
+											  "swamptrooper2", "tusken",		"tuskensniper", "noghri" };
 
 struct arenaNPC_t {
 	const char *role	  = NULL;
@@ -21,7 +21,7 @@ constexpr arenaNPC_t ArenaStormTrooper( int flags, bool officer ) {
 }
 
 // codemp NPC_spawn.c selects NPC_type before entering the generic spawner.
-// Only swamp troopers and Tuskens preserve an explicit type among these five infantry spawners.
+// Swamp troopers, Tuskens and Noghri preserve an explicit NPC_type.
 inline arenaNPC_t ArenaNPCRole( const entityView_t &entities, int i ) {
 	const entityString_t *type = entities.Find( i, "classname" );
 	if ( !type ) {
@@ -38,8 +38,9 @@ inline arenaNPC_t ArenaNPCRole( const entityView_t &entities, int i ) {
 	}
 	const bool swamp   = entities.Equal( *type, "NPC_SwampTrooper" );
 	const bool tusken  = entities.Equal( *type, "NPC_Tusken" );
+	const bool noghri  = entities.Equal( *type, "NPC_Noghri" );
 	const bool generic = entities.Equal( *type, "NPC_spawner" );
-	if ( generic || swamp || tusken ) {
+	if ( generic || swamp || tusken || noghri ) {
 		const entityString_t *npc = entities.Find( i, "NPC_type" );
 		if ( generic || ( npc && npc->length ) ) {
 			for ( const char *role : arenaRoles ) {
@@ -48,6 +49,9 @@ inline arenaNPC_t ArenaNPCRole( const entityView_t &entities, int i ) {
 				}
 			}
 			return { };
+		}
+		if ( noghri ) {
+			return { "noghri" };
 		}
 	}
 	const bool officer = entities.Equal( *type, "NPC_StormtrooperOfficer" );

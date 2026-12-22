@@ -728,6 +728,8 @@ static void TestArenaInfantry( ) {
 { classname NPC_Snowtrooper NPC_type tusken origin "448 0 24" }
 { classname NPC_spawner NPC_type STCommander origin "512 0 24" }
 { classname NPC_spawner NPC_type unsupported origin "576 0 24" }
+{ classname NPC_Noghri origin "640 0 24" }
+{ classname NPC_Noghri NPC_type STOfficerAlt origin "704 0 24" }
 )map";
 	idList<unsigned char> bytes	 = EntityFixture( text, sizeof( text ) );
 	bspView_t			  bsp;
@@ -758,6 +760,8 @@ static void TestArenaInfantry( ) {
 			   strstr( out, "jk3_fixture_npc_snowtrooper_spawner" ) &&
 			   strstr( out, "jk3_fixture_npc_stcommander_spawner" ) && !strstr( out, "q3_npc_10" ),
 		   "arena infantry flag, authored override or generic profile filter" );
+	Check( strstr( out, "jk3_fixture_npc_noghri_spawner" ) && strstr( out, "jk3_fixture_npc_stofficeralt_spawner" ),
+		   "Noghri default or explicit NPC_type" );
 }
 
 static void TestEntities( ) {

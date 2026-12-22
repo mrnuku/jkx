@@ -3214,7 +3214,7 @@ bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root,
 bool ReadArenaNPCProfile( assetSet_t &assets, const char *role, idDict &profile ) {
 	idList<assetReference_t> sources;
 	return assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) &&
-		   ReadActorProfile( assets, sources, role, profile );
+		   ReadActorProfile( assets, sources, role, profile, false, true );
 }
 
 bool BuildArsenalData( assetSet_t &assets, bool academy, idStr &output ) {

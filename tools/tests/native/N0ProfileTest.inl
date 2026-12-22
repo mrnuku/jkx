@@ -67,4 +67,22 @@ void TestNPCProfile( ) {
 	out.Clear( );
 	NPCProfileFields( profile, out );
 	Check( out.Find( "shootDistance" ) < 0 && !NPCStatValid( "shootDistance", "-1" ), "Weapon range defaults" );
+	idDict arena;
+	arena.Set( "playerTeam", "team_enemy" );
+	arena.Set( "enemyTeam", "team_player" );
+	NPCWeaponField( arena, "WP_TUSKEN_RIFLE", true );
+	out.Clear( );
+	NPCProfileFields( arena, out );
+	Check( out.Find( "\"npc_team\" \"team_enemy\"" ) >= 0 && out.Find( "\"npc_enemy_team\" \"team_player\"" ) >= 0 &&
+			   out.Find( "npc_weapon" ) < 0,
+		   "Arena Tusken sniper must use team equipment" );
+	NPCWeaponField( arena, "WP_BRYAR_OLD", true );
+	NPCWeaponField( arena, "WP_TUSKEN_STAFF", true );
+	NPCWeaponField( arena, "WP_NOGHRI_STICK", true );
+	Check( !idStr::Cmp( arena.GetString( "weapon" ), "wp_bryar_old" ) &&
+			   !idStr::Cmp( arena.GetString( "npc_weapons_list" ), "wp_bryar_old" ),
+		   "Arena must ignore unknown campaign weapons without losing an earlier grant" );
+	NPCWeaponField( profile, "WP_TUSKEN_RIFLE" );
+	NPCWeaponField( profile, "WP_BRYAR_OLD" );
+	Check( !idStr::Cmp( profile.GetString( "weapon" ), "wp_tusken_rifle" ), "Campaign weapon table changed" );
 }

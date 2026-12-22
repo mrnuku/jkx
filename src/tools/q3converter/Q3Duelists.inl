@@ -1,6 +1,6 @@
 // Raven Academy NPC_stats.cpp. Keep repeated saberStyle and weapon entries.
 static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t> &sources, const char *role,
-							  idDict &profile, bool vehicle = false ) {
+							  idDict &profile, bool vehicle = false, bool arena = false ) {
 	for ( int i = 0; i < sources.Num( ); ++i ) {
 		idList<byte> bytes;
 		if ( !Source( assets, sources[ i ].name, bytes ) ) {
@@ -33,11 +33,11 @@ static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t>
 				if ( !token.Icmp( "saberStyle" ) ) {
 					const int style = idMath::ClampInt( 1, 7, atoi( value ) );
 					profile.SetInt( "saberStylesKnown", profile.GetInt( "saberStylesKnown" ) | ( 1 << style ) );
-				} else if ( !token.Icmp( "weapon" ) && value == "wp_scepter" ) {
+				} else if ( !arena && !token.Icmp( "weapon" ) && value == "wp_scepter" ) {
 					profile.SetBool( "scepter", true );
 				}
 				if ( !vehicle && !token.Icmp( "weapon" ) ) {
-					NPCWeaponField( profile, value );
+					NPCWeaponField( profile, value, arena );
 				} else {
 					profile.Set( token, value );
 				}
