@@ -5526,3 +5526,9 @@ Batch checks cover command priority, speech and touch eligibility, body timing, 
 ### N9 clip paths
 
 The dedicated server parsed an unquoted negative loop count as a separate token. Both R5 and Wampa lost the entire animation binding after the first invalid path. Quote locomotion and reaction paths in the native exporter. Check the actual server and late-join animation channels on both actors after regenerating the arena definitions.
+
+### N9 cinematic travel
+
+Both SP versions of NPC_BSCinematic move toward the active goal before the watch target overrides facing. The actor can therefore walk backwards while firing. In the Kejim fixture the leg clip continued after its blended horizontal root delta reached zero. UpdateMoveIntent now continues the steering command for scripted backward walking and running with a watch target. Keep the march, full-body, death and nonmovement guards. Neither MP movement path uses this SP exception.
+
+The full scan also revisited callers of ReadAnimationSounds, KyleCanDoGrab and TryJumpEdgeJK3. Existing campaign calls retain their default arguments. The resolver reported library and template dependency differences in unchanged damage, spawn, save, inventory and saber bodies. These are binding reviews only. No additional behavior credit.

@@ -546,19 +546,20 @@ def main() -> None:
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
             "developer 1", "g_skill 1", "devmap jk2/kejim_post", "god", "waitMsec 8000",
-            "setviewpos 2710 -836 -770 90", "waitMsec 300", "getviewpos",
+            # setviewpos offsets the eye. Start above the floor slab at z=-832.
+            "setviewpos 2710 -836 -760 90", "waitMsec 300", "getviewpos",
             "echo BEFORE_GENERATOR_TRIGGER", "listEntities *spawner*actor", "listEntities *mouse*", "echo WALK_TO_GENERATOR",
             "openq4_testInput 1500 forward 127 run", "waitMsec 1700", "openq4_testInput 0", "getviewpos",
             "waitMsec 600", "listEntities *spawner*actor", "listEntities *mouse*",
             "testMission q3_combat_actor_spawner_193_actor", "ai_debugActions *",
-            # Follow the dogleg to door 362. Its 64-unit lintel needs crouch clearance.
-            "openq4_testInput 190 back 127 run", "waitMsec 350", "getviewpos",
-            "openq4_testInput 870 right 127 run", "waitMsec 1050", "getviewpos",
-            "openq4_testInput 1280 forward 127 run", "waitMsec 1450", "getviewpos",
-            "openq4_testInput 1600 right 127 run", "waitMsec 1750", "getviewpos",
-            "openq4_testInput 3100 crouch right 127", "waitMsec 3250", "getviewpos",
+            # Cross the 64-unit dogleg near x=2848, then y=-416. Duck under door 362.
+            "openq4_testInput 140 back 127 run", "waitMsec 350", "getviewpos",
+            "openq4_testInput 490 right 127 run", "waitMsec 1050", "getviewpos",
+            "openq4_testInput 800 forward 127 run", "waitMsec 1450", "getviewpos",
+            "openq4_testInput 1010 right 127 run", "waitMsec 1750", "getviewpos",
+            "openq4_testInput 1920 crouch right 127", "waitMsec 3250", "getviewpos",
             "openq4_testInput 1500 aimEye q3_combat_actor_spawner_827_actor attack",
-            "waitMsec 1600", "openq4_testInput 0", "waitMsec 5000", "getviewpos",
+            "waitMsec 1600", "openq4_testInput 0", "waitMsec 15000", "getviewpos",
         ]
         if args.disarm:
             actor = "q3_combat_actor_spawner_193_actor"
@@ -892,7 +893,7 @@ def main() -> None:
         label = "kejim-alarm-generator"
         config = profile / "jkx/configs" / (label + ".cfg")
         # Start Jan at the boarding marker. All subsequent actor positions, scripts and spawns are campaign-driven.
-        start = commands.index("setviewpos 2710 -836 -770 90")
+        start = commands.index("setviewpos 2710 -836 -760 90")
         commands[start:start] = [
             """script '$q3_jan_347.setOrigin($q3_navgoal_331.getOrigin())'""",
             "ai_debugActions *", "waitMsec 700", "setviewpos 560 -498 83 0", "waitMsec 350",
@@ -1278,7 +1279,9 @@ def main() -> None:
             """script '$performer.jkxWatchTarget("kyle")'""", "waitMsec 2200", "testMission performer",
             """script '$performer.jkxStartNavGoal("mark")'""", "waitMsec 600", "testMission performer",
             "echo MOVING_FIRE_BEGIN", """script '$performer.jkxSetActor("SET_FIRE_WEAPON", 1)'""",
-            "waitMsec 1600", "testMission performer", """script '$performer.jkxSetActor("SET_FIRE_WEAPON", 0)'""",
+            # At Jan's command speed the actor reaches the mark before the fire order ends.
+            "waitMsec 600", "testMission performer", "waitMsec 1000",
+            """script '$performer.jkxSetActor("SET_FIRE_WEAPON", 0)'""",
             "echo MOVING_FIRE_END", "waitMsec 5000", "testMission performer",
             """script 'sys.println("ON_MARK " + $performer.jkxNavGoalStatus("mark"))'""",
             "echo FIRE_BEGIN", """script '$performer.jkxSetActor("SET_FIRE_WEAPON", 1)'""", "waitMsec 3500",
@@ -1332,7 +1335,7 @@ def main() -> None:
             "waitMsec 600", """script '$departing.jkxSetActor("SET_BEHAVIOR_STATE", 4)'""",
             "waitMsec 500", "testMission departing", "testMission removal_indicator",
             """script '$departing.jkxSetActor("SET_BEHAVIOR_STATE", 3)'""",
-            "setviewpos 2710 -836 -770 90", "waitMsec 700", "testMission departing",
+            "setviewpos 2710 -836 -760 90", "waitMsec 700", "testMission departing",
             """script '$departing.jkxSetActor("SET_BEHAVIOR_STATE", 4)'""",
             "waitMsec 750", "testMission departing", "testMission removal_indicator",
         ]
@@ -1492,7 +1495,7 @@ def main() -> None:
         label = "kejim-mouse"
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = ["developer 1", "g_skill 1", "devmap jk2/kejim_post", "god", "waitMsec 8000",
-                    "setviewpos 2710 -836 -770 90", "waitMsec 300", "ai_debugActions *",
+                    "setviewpos 2710 -836 -760 90", "waitMsec 300", "ai_debugActions *",
                     "openq4_testInput 1500 forward 127 run", "waitMsec 1700", "openq4_testInput 0",
                     "listEntities *mouse*", "saveGame MousePatrolFixture", "waitMsec 300", "loadGame MousePatrolFixture",
                     "waitMsec 100", "ai_debugActions *", "waitMsec 9000", "setviewpos 2700 -1190 -556 21 27 0",
@@ -1695,7 +1698,7 @@ void startRaisedJump() {
                           "+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180,
-                         visible=True, render_api="vulkan" if args.escort else "gl")
+                         visible=True, render_api=os.environ.get("JKX_TEST_RENDER_API", "vulkan" if args.escort else "gl"))
     if args.escort_protection:
         protected, marker, released = log.partition("\nRELEASED")
         if args.academy_escort and "name=escort mission=jk2 effective=jk3" not in protected:

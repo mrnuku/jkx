@@ -69,11 +69,22 @@ void jkxNPC::UpdateMoveIntent( idVec3 &delta ) {
 		 GetGameTitle( ) == jkx::TITLE_UNSET || ( arena && GetGameTitle( ) != jkx::GAME_JK3 ) ) {
 		return;
 	}
-	if ( !arena && ( marchHeld || animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) ||
-					 delta.ToVec2( ).LengthSqr( ) <= VECTOR_EPSILON ) ) {
-		// Avoid inventing steps for pain, special attacks and stationary
-		// poses. MP's imported clips have no baked displacement at all.
-		return;
+	if ( !arena ) {
+		if ( marchHeld || animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) ) {
+			return;
+		}
+		if ( delta.ToVec2( ).LengthSqr( ) <= VECTOR_EPSILON ) {
+			// NPC_BSCinematic can watch someone other than the goal. The
+			// backwards gait plays in place while the command drives travel.
+			if ( !aifl.scripted || !CinematicOrder( ) || !spawnArgs.GetInt( "watch_target_id" ) ||
+				 move.idealDirection != MOVEDIR_BACKWARD ) {
+				return;
+			}
+			const char *clip = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+			if ( idStr::Icmp( clip, "BOTH_WALKBACK1" ) && idStr::Icmp( clip, "BOTH_RUNBACK1" ) ) {
+				return;
+			}
+		}
 	}
 	const idVec3 origin	   = physicsObj.GetOrigin( );
 	idVec3		 direction = move.seekPos - origin;
