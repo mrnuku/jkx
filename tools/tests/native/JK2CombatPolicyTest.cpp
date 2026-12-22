@@ -1670,6 +1670,18 @@ static_assert( CheckSaberSpeedReplayMP( ) );
 #include "src/game/jkx/jk2mp/Scope.h"
 #include "src/game/jkx/mp/SaberStyle.h"
 #include "SaberLoadoutMPTest.inl"
+#include "SaberLengthTest.inl"
+#include "SaberActivationMPTest.inl"
+static_assert( jkx::HiltTimedMoveJK3( jkx::LS_A_T2B ) );
+static_assert( jkx::HiltTimedMoveJK3( jkx::LS_ROLL_STAB ) );
+static_assert( !jkx::HiltTimedMoveJK3( jkx::LS_JUMPATTACK_CART_LEFT ) );
+static_assert( !jkx::HiltTimedMoveJK3( jkx::LS_TAUNTAUN_ATTACK_LEFT ) );
+static_assert( !jkx::HiltTimedMoveJK3( jkx::LS_DUAL_FB ) );
+#include "src/game/jkx/weapon/SaberProfile.h"
+static_assert( !jkx::ManualBladeOffJK3( 1, 0, true, false ) );
+static_assert( jkx::ManualBladeOffJK3( 0, 1, false, true ) );
+static_assert( !jkx::ManualBladeOffJK3( 1, 1, false, true ) );
+static_assert( jkx::ManualBladeOffJK3( 7, 7, true, false ) );
 #include "src/game/jkx/mp/SaberVisibility.h"
 #include "src/game/jkx/jk2mp/SaberContact.h"
 #include "src/game/jkx/jk2mp/SaberAttack.h"
@@ -1677,6 +1689,7 @@ static_assert( CheckSaberSpeedReplayMP( ) );
 #include "src/game/jkx/jk2mp/ForcePowers.h"
 #include "src/game/jkx/sp/DeathDrops.h"
 #include "SaberHiltSPTest.inl"
+#include "SaberActivationSPTest.inl"
 #include "ArenaDropTest.inl"
 
 static_assert( jkx::DropOnSide( weapon_t::WP_BLASTER, false ) && jkx::DropOnSide( weapon_t::WP_BLASTER, true ) );

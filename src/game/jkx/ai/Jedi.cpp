@@ -22,6 +22,7 @@
 #include "../weapon/JK2CombatPolicy.h"
 #include "../weapon/WeaponFire.h"
 #include "Jedi.h"
+#include "../jk3sp/weapon/SaberControl.inl"
 #include "../sp/StrongMomentum.h"
 #include "../sp/weapon/MissileImpact.inl"
 #include "../jk3sp/ai/JediTactics.h"
@@ -4688,7 +4689,8 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	if ( power == FORCE_SABER_THROW ) {
 		trace_t blade;
 		if ( hilt.GetEntity( ) == NULL || !ReadBlade( saberStart, blade ) ||
-			 gameLocal.LiquidContentsAtPoint( saberStart, this ) != 0 ) {
+			 ( gameLocal.LiquidContentsAtPoint( saberStart, this ) != 0 &&
+			   jkx::SaberLiquidBlocksSP( *this, jkx::SaberHiltDefinition( *hilt.GetEntity( ) ) ) ) ) {
 			return false;
 		}
 	}
@@ -5945,9 +5947,10 @@ void jkxJedi::UpdateSecondBlade( float extension, bool damaging ) {
 	trace_t		solid;
 	jkx::TraceHeldBlade( *this, base, -axis[ 0 ], length, solid );
 	idPlayer *viewer = gameLocal.GetLocalPlayer( );
-	secondBlade.Present(
-		*this, base, solid.endpos, spawnArgs.GetVector( "saber_tint2", spawnArgs.GetString( "saber_tint", "0 0 0" ) ),
-		extension, 0, viewer ? viewer->GetRenderView( ) : NULL, solid.fraction >= 1.0f, damaging, true, radius / 3.0f );
+	secondBlade.Present( *this, base, solid.endpos,
+						 spawnArgs.GetVector( "saber_tint2", spawnArgs.GetString( "saber_tint", "0 0 0" ) ), extension,
+						 0, viewer ? viewer->GetRenderView( ) : NULL, solid.fraction >= 1.0f,
+						 damaging || jkx::InCinematicSaberAnim( *this ), true, radius / 3.0f );
 	if ( spawnArgs.GetBool( "saber_active" ) && length > 1.0f && ( solid.endpos - base ).LengthSqr( ) > 0.0001f ) {
 		saberMoves.SubmitBlade( *this, base, solid.endpos, saberAnimLevel, damaging, index );
 		if ( DebugActions( ) && gameLocal.isNewFrame ) {
@@ -5984,7 +5987,7 @@ void jkxJedi::PresentBlade( const idVec3 &base, const trace_t &solid, float exte
 	const idVec3		tint   = spawnArgs.GetVector( "saber_tint", "1 0.25 0.20" );
 	presentation.Present( *this, base, tip, tint, extension, 0, view, solid.fraction >= 1.0f,
 						  CombatPhase( ) == STRIKE || CombatPhase( ) == BUTTERFLY || CombatPhase( ) == FLIP_ATTACK ||
-							  SaberInFlight( ) ||
+							  SaberInFlight( ) || jkx::InCinematicSaberAnim( *this ) ||
 							  ( GetGameTitle( ) == jkx::GAME_JK2 && spawnArgs.FindKey( "controlledTaunt" ) ),
 						  true );
 }
@@ -6079,6 +6082,16 @@ void jkxJedi::UpdateBlade( ) {
 		saberMoves.ClearBladeHistory( );
 		return;
 	}
+	bool showSecond = true;
+	if ( ActiveOffhandJK3( ) && gameLocal.LiquidContentsAtPoint( base, this ) != 0 ) {
+		showSecond = !jkx::SaberLiquidBlocksSP( *this, jkx::SaberHiltDefinition( *OffhandHilt( ) ) );
+		if ( showSecond && heldSaberInWater ) {
+			presentation.Clear( );
+			saberMoves.ResetBladeSample( 0 );
+			UpdateSecondBlade( length / MaxBladeLength( ), false );
+			return;
+		}
+	}
 	const idVec3 &tip = trace.endpos;
 	saberMoves.TracePose( *this, base, tip );
 	if ( !spawnArgs.GetBool( "sithSword" ) ) {
@@ -6086,7 +6099,7 @@ void jkxJedi::UpdateBlade( ) {
 	}
 	const phase_t phase	   = CombatPhase( );
 	const bool	  damaging = phase == STRIKE || phase == BUTTERFLY || phase == FLIP_ATTACK;
-	UpdateSecondBlade( length / MaxBladeLength( ), damaging );
+	UpdateSecondBlade( showSecond ? length / MaxBladeLength( ) : 0.0f, damaging );
 	if ( !active ) {
 		saberMoves.ClearBladeHistory( );
 		return;
@@ -6815,8 +6828,10 @@ void jkxJedi::ThinkNPC( ) {
 	}
 	idVec3 bladeBase;
 	idMat3 bladeAxis;
-	heldSaberInWater = !SaberInFlight( ) && ReadBladeSocket( bladeBase, bladeAxis ) &&
-					   gameLocal.LiquidContentsAtPoint( bladeBase, this ) != 0;
+	heldSaberInWater =
+		!SaberInFlight( ) && ReadBladeSocket( bladeBase, bladeAxis ) &&
+		gameLocal.LiquidContentsAtPoint( bladeBase, this ) != 0 &&
+		jkx::SaberLiquidBlocksSP( *this, hilt.GetEntity( ) ? jkx::SaberHiltDefinition( *hilt.GetEntity( ) ) : NULL );
 	if ( spawnArgs.FindKey( "ambushMoveType" ) ) {
 		if ( !behaviorDue ) {
 			return;
@@ -7007,9 +7022,11 @@ void jkxJedi::ThinkNPC( ) {
 	spawnArgs.Delete( "watchIgnite" );
 	const bool meditating = AcademyBehavior( ) && spawnArgs.GetInt( "force_heal_level" ) == 1 &&
 							spawnArgs.GetInt( "force_heal_remaining" ) > 0;
+	const bool wetOffhand = heldSaberInWater && ActiveOffhandJK3( ) &&
+							!jkx::SaberLiquidBlocksSP( *this, jkx::SaberHiltDefinition( *OffhandHilt( ) ) );
 	const bool bladeActive =
 		!meditating && ( !AcademyBehavior( ) || spawnArgs.GetBool( "saber_equipped", "1" ) ) && !gripped &&
-		!heldSaberInWater && !spawnArgs.GetBool( "saberReturningUnlit" ) &&
+		( !heldSaberInWater || wetOffhand ) && !spawnArgs.GetBool( "saberReturningUnlit" ) &&
 		( ( cinematic || aifl.scripted || gameLocal.inCinematic ) && spawnArgs.GetBool( "scriptSaberControl" )
 			  ? spawnArgs.GetBool( "saber_active" )
 			  : ( active ? ( !taunting || spawnArgs.GetBool( "saber_active" ) ) : idleBlade ) );

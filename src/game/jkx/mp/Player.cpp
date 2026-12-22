@@ -35,6 +35,7 @@
 #include "../weapon/DeployedCharge.h"
 #include "Deployment.h"
 #include "DeadSaber.h"
+#include "SaberActivation.h"
 #include "DeadSaberPolicy.h"
 #include "Throw.h"
 #include "../entity/BinaryMover.h"
@@ -656,6 +657,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		armDamage = { };
 		armInjury = { };
 	}
+	ReleaseDownedSaber( );
 	predicted				  = jkx::predictionState_t( );
 	forcePowerSoundDebounce	  = 0;
 	drainFrame				  = -1;
@@ -1188,6 +1190,7 @@ void jkxMultiplayerPlayer::StopActivePowersMP( ) {
 		isMedSupplied = 0;
 		UpdateDispenserSoundJK3MP( );
 	}
+	ReleaseDownedSaber( );
 	predicted.flight	 = jkx::saberFlight_t( );
 	predicted.jumpStart	 = -24.0f;
 	predicted.jumping	 = false;
@@ -2491,6 +2494,12 @@ void jkxMultiplayerPlayer::CheckGroundJump( idPhysics_Player &physics, const idV
 	const idVec3 toward	 = back ? yaw[ 0 ] : cmd.rightmove > 0 ? -yaw[ 1 ] : yaw[ 1 ];
 	int			 contact = ENTITYNUM_NONE;
 	const bool	 run	 = move == jumpMove_t::WallRunLeft || move == jumpMove_t::WallRunRight;
+	if ( academy && weapon->IsType( jkxWeaponSaber::Type ) &&
+		 jkx::HiltRestrictsMovementJK3( spawnArgs, run							  ? "noWallRuns"
+												   : move == jumpMove_t::Backflip ? "noFlips"
+																				  : "noWallFlips" ) ) {
+		return;
+	}
 	if ( move != jumpMove_t::Backflip ) {
 		// Academy's initial probe ignores playerclip and bodies. Sustaining
 		// a run still uses MASK_PLAYERSOLID in both games.
@@ -2611,14 +2620,37 @@ static void ThrownHiltImpact( jkxMultiplayerPlayer &owner, idAnimatedEntity &hil
 	}
 }
 
+void jkxMultiplayerPlayer::ReleaseDownedSaber( ) {
+	if ( idEntity *part = downedSaber.GetEntity( ) ) {
+		part->BecomeInactive( TH_THINK );
+		part->GetPhysics( )->SetContents( 0 );
+		part->Hide( );
+		part->PostEventMS( &EV_Remove, 0 );
+		downedSaber = NULL;
+	}
+	retrieveAfter = 0;
+}
+
 void jkxMultiplayerPlayer::InterruptSaberThrow( bool disconnected, bool spectator ) {
 	jkx::saberFlight_t &flight = predicted.flight;
 	if ( !flight.rank ) {
 		return;
 	}
-	const jkx::deadSaberAction_t action = jkx::DeadSaberActionMP(
+	jkx::deadSaberAction_t action = jkx::DeadSaberActionMP(
 		GetGameTitle( ) == jkx::GAME_JK3, flight.rank != 0, disconnected, pfl.dead || health <= 0, spectator,
 		ForceRank( "saber_offense" ) > 0, ForceRank( "saber_throw" ) > 0 );
+	if ( retrieveAfter ) {
+		// DownedSaberThink tests offense, not the throw rank. Disconnect
+		// leaves a discarded hilt, but a living owner losing offense does not.
+		if ( disconnected || spectator || pfl.dead || health <= 0 ) {
+			action = jkx::deadSaberAction_t::Drop;
+		} else if ( ForceRank( "saber_offense" ) <= 0 ) {
+			action = jkx::deadSaberAction_t::Clear;
+		} else {
+			return;
+		}
+		ReleaseDownedSaber( );
+	}
 	if ( action == jkx::deadSaberAction_t::Keep ) {
 		return;
 	}
@@ -2658,7 +2690,28 @@ void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
 		}
 	}
 	if ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) ) {
+		ReleaseDownedSaber( );
 		flight = jkx::saberFlight_t( );
+		return;
+	}
+	if ( flight.rank && GetGameTitle( ) == jkx::GAME_JK3 && !spawnArgs.GetBool( "saber_active", "1" ) ) {
+		// The separate missile owns collision and presentation until the
+		// server starts the ordinary returning leg. Never deal throw damage here.
+		if ( gameLocal.isClient ) {
+			return;
+		}
+		if ( jkxDeadSaber *part = static_cast<jkxDeadSaber *>( downedSaber.GetEntity( ) ) ) {
+			flight.position = part->GetPhysics( )->GetOrigin( );
+			flight.velocity = part->Velocity( );
+			if ( !jkx::RetrieveSaberJK3MP( now, retrieveAfter, ( cmd.buttons & BUTTON_ATTACK ) != 0 ) ) {
+				return;
+			}
+		}
+		ReleaseDownedSaber( );
+		spawnArgs.SetBool( "saber_active", true );
+		flight.launchTime = now;
+		flight.BeginReturn( now );
+		StartSoundShader( declManager->FindSound( "jkx/jk2/force/pull" ), SND_CHANNEL_BODY, 0, true, NULL );
 		return;
 	}
 	if ( !flight.rank && ( !held || !CanStartForcePower( jkx::forceLoadout_t::SaberThrow ) || SaberBusy( ) ||
@@ -3575,6 +3628,13 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
 		const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
 		special								= academy && jkx::SaberInSpecialJK3MP( moves.Current( ) );
+		// PM_WeaponLightsaber cannot ignite from attack during holster recovery.
+		// Leave attack intact while disowned: it requests retrieval.
+		if ( !predicted.flight.rank && !spawnArgs.GetBool( "saber_active", "1" ) &&
+			 weapon->GetNextAttackTime( ) > gameLocal.time ) {
+			cmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+			usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+		}
 		if ( moves.Paired( ) || moves.LockWeaponUntil( ) > gameLocal.time ) {
 			// BG_CanUseFPNow leaves Push available during a saber lock.
 			RunHeldPowers( cmd );
@@ -3798,9 +3858,11 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		const float forwardSpeed = velocity * forward;
 		const float rightSpeed	 = velocity * right;
 		const bool	lateral		 = idMath::Fabs( rightSpeed ) > idMath::Fabs( forwardSpeed ) * 1.5f;
+		const bool	noFlips = GetGameTitle( ) == jkx::GAME_JK3 && weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
+							  jkx::HiltRestrictsMovementJK3( spawnArgs, "noFlips" );
 		const jkx::jumpMove_t nextMove =
 			jkx::JumpForDirection( rank, cmd.forwardmove, cmd.rightmove, lateral, lateral ? rightSpeed : forwardSpeed,
-								   sampled && gait.directFlip );
+								   noFlips || ( sampled && gait.directFlip ) );
 		if ( nextMove != jkx::jumpMove_t::None ) {
 			StartJumpMove( nextMove );
 		}
@@ -4489,6 +4551,62 @@ bool jkxMultiplayerPlayer::AdmitGenericCommand( int command ) {
 
 // Count every saber selection on both peers, even if they disagree about the equipped slot.
 // Reliable selection can arrive after newer movement commands. Only the weapon plays the toggle.
+void jkxMultiplayerPlayer::ToggleSaberMP( ) {
+	if ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) || spectating || health <= 0 ) {
+		return;
+	}
+	const bool				 academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool				 active	 = spawnArgs.GetBool( "saber_active", "1" );
+	const int				 paired	 = academy ? jkx::PairedStyleJK3MP( spawnArgs ) : 0;
+	const bool				 partial = paired && !jkx::SecondBladeActive( spawnArgs );
+	jkx::saberFlight_t		&flight	 = predicted.flight;
+	const int				 now	 = gameLocal.time;
+	const jkx::saberSwitch_t action =
+		jkx::SaberSwitchMP( academy, active, partial, GripCrippledJK3MP( ), flight.rank != 0, WeaponHandActive( ),
+							SaberBusy( ) || WeaponDropping( ) || WeaponRaising( ),
+							jkxSaberMoveController::IsPaired( this ) ||
+								static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).LockWeaponUntil( ) >= now,
+							spawnArgs.GetInt( "privateDuelUntil" ), now );
+	if ( action == jkx::saberSwitch_t::Reject ) {
+		return;
+	}
+	if ( action == jkx::saberSwitch_t::KnockDown ) {
+		if ( gameLocal.isServer ) {
+			const idAngles angles = jkx::FlyingHiltAngles( flight.returning, viewAngles.ToForward( ), flight.yaw,
+														   800.0f, now - flight.launchTime );
+			downedSaber = jkxDeadSaber::MakeDeadSaber( *this, flight.position, flight.velocity, angles, true );
+			if ( downedSaber.GetEntity( ) ) {
+				retrieveAfter	 = now + jkx::SABER_RETRIEVE_DELAY;
+				flight.returning = false;
+				flight.turnTime	 = 0;
+				spawnArgs.SetBool( "saber_active", false );
+			}
+		}
+		return;
+	}
+	if ( gameLocal.isClient && IsLocalClient( ) ) {
+		PredictBladeState( );
+	}
+	if ( !static_cast<jkxWeaponSaber *>( weapon )->SetSaberActive( !active ) ) {
+		return;
+	}
+	if ( active ) {
+		weapon->nextAttackTime = now + 400;
+	}
+	if ( paired == 6 && gameLocal.isServer ) {
+		const idDict *second = jkx::SaberDefinition( spawnArgs.GetString( "sab_secondary" ) );
+		const char	 *sound	 = second ? second->GetString( active ? "soundOff" : "soundOn" ) : NULL;
+		if ( sound && sound[ 0 ] ) {
+			StartSoundShader( declManager->FindSound( sound ), SND_CHANNEL_ANY, 0, true, NULL );
+		}
+	}
+	if ( partial ) {
+		jkx::SetSecondBlade( *this, true );
+		predicted.style.saberCycleQueue = paired;
+		predicted.style.Update( false );
+	}
+}
+
 bool jkxMultiplayerPlayer::AcknowledgeSaberSelection( ) {
 	if ( gameLocal.isClient ) {
 		// PerformImpulse already excluded replay while admitting one-shot console input.
@@ -4498,7 +4616,7 @@ bool jkxMultiplayerPlayer::AcknowledgeSaberSelection( ) {
 	} else {
 		predicted.impulseSequence++;
 	}
-	if ( jkx::DuelCountdownMP( spawnArgs.GetInt( "privateDuelUntil" ), gameLocal.time ) ) {
+	if ( !predicted.flight.rank && jkx::DuelCountdownMP( spawnArgs.GetInt( "privateDuelUntil" ), gameLocal.time ) ) {
 		return false;
 	}
 	// An ordinary equipment change is not GENCMD_SABERSWITCH.
@@ -4694,7 +4812,19 @@ void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed )
 	} else {
 		snapshotSaberSpeed = { };
 	}
-	if ( !predicted.jetpack.active && UpdateRoll( movement ) ) {
+	const bool rolling = !predicted.jetpack.active && UpdateRoll( movement );
+	// BG_AdjustClientSpeed applies both equipped hilt multipliers last,
+	// even to the roll override. Replay starts from the original base.
+	if ( academy ) {
+		static const char *const keys[] = { "sab_primary", "sab_secondary" };
+		for ( const char *key : keys ) {
+			const idDict *def = jkx::SaberDefinition( spawnArgs.GetString( key ) );
+			if ( def ) {
+				movement.Scale( def->GetFloat( "moveSpeedScale", "1" ) );
+			}
+		}
+	}
+	if ( rolling ) {
 		// PM_WalkMove excludes active rolls from the lowered hull speed cap.
 		speed		= movement.speed;
 		crouchSpeed = movement.speed;
@@ -4781,7 +4911,7 @@ bool jkxMultiplayerPlayer::TryRoll( const idPhysics_Player &physics, const userc
 		weapon && weapon->IsType( jkxWeaponSaber::Type ) ? static_cast<jkxWeaponSaber *>( weapon ) : NULL;
 	const rollGait_t &gait = rollGaits[ gameLocal.framenum % 256 ];
 	if ( gait.frame != gameLocal.framenum || gait.life != predicted.life || gait.rolling || gait.paired ||
-		 FallingToDeath( ) ||
+		 FallingToDeath( ) || ( academy && saber && jkx::HiltRestrictsMovementJK3( spawnArgs, "noRolls" ) ) ||
 		 !jkx::RollAllowedMP( academy, entityNumber, saber != NULL, GetCurrentWeapon( ) == 12, gait.busy, gait.starting,
 							  gait.soulCal ) ) {
 		return false;
@@ -6287,7 +6417,8 @@ void jkxMultiplayerPlayer::StopIneligibleForceMP( ) {
 	if ( predicted.speedUntil && ( !use.CanUseFPNow( power::Speed ) || !ForceRank( "force_speed_level" ) ) ) {
 		predicted.speedUntil = 0;
 	}
-	if ( predicted.flight.rank && !predicted.flight.returning && !use.CanUseFPNow( power::SaberThrow ) ) {
+	if ( predicted.flight.rank && !predicted.flight.returning && spawnArgs.GetBool( "saber_active", "1" ) &&
+		 !use.CanUseFPNow( power::SaberThrow ) ) {
 		predicted.flight.BeginReturn( gameLocal.time );
 	}
 }

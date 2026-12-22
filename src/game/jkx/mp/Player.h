@@ -261,6 +261,7 @@ public:
 	void PredictImpulse( int impulse );
 	void ForceTeamPower( bool heal, bool selected = false );
 	bool AcknowledgeSaberSelection( );
+	void ToggleSaberMP( );
 
 	void PredictBladeState( ) {
 		bladeCommandTime = gameLocal.time;
@@ -653,6 +654,9 @@ private:
 	void PresentTeamPowerMP( );
 	void ClearTeamPowerMP( );
 	void RunSaberThrow( const usercmd_t &cmd );
+	void ReleaseDownedSaber( );
+	idEntityPtr<idEntity> downedSaber;
+	int					  retrieveAfter = 0;
 	void CheckThrownSaberDamage( int touched, float distance );
 	bool BlockThrownSaber( const idVec3 &point );
 

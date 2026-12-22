@@ -1,6 +1,12 @@
 #pragma once
+#include "SaberProfile.h"
 
 namespace jkx {
+inline bool ManualBladeOffJK3( const idDict &def, int zeroBasedBlade ) {
+	return ManualBladeOffJK3( zeroBasedBlade, def.GetInt( "bladeStyle2Start" ), def.GetBool( "noManualDeactivate" ),
+							  def.GetBool( "noManualDeactivate2" ) );
+}
+
 inline int SaberStyleBits( ) {
 	return gameLocal.GameVariant( ) == gameVariant_t::JK3MP ? 3 : 2;
 }
@@ -11,6 +17,14 @@ inline const idDict *SaberDefinition( const char *name ) {
 		return NULL;
 	}
 	return gameLocal.FindEntityDefDict( va( "jk3_saber_%s", name ), false );
+}
+
+// PM_CheckJump and PM_TryRoll check the equipment even when a paired
+// blade is dark. Keep the script keys separate from the .sab keywords.
+inline bool HiltRestrictsMovementJK3( const idDict &args, const char *flag ) {
+	const idDict *primary	= SaberDefinition( args.GetString( "sab_primary" ) );
+	const idDict *secondary = SaberDefinition( args.GetString( "sab_secondary" ) );
+	return ( primary && primary->GetBool( flag ) ) || ( secondary && secondary->GetBool( flag ) );
 }
 
 inline bool ValidHilt( const idDict *def ) {

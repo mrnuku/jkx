@@ -7,11 +7,16 @@
 #include "../../mp/match/MatchDeadline.h"
 
 namespace jkx {
-// MakeDeadSaber spawns an ordinary ET_MISSILE. This is separate from
-// Academy's recoverable, neverFree saber and has no attack damage.
+// Both unlit hilts use ET_MISSILE followed by G_RunObject. Academy's
+// recoverable hilt is neverFree and keeps bouncing until recalled.
 struct deadSaberMotion_t {
 	idVec3	 origin = vec3_origin;
 	idAngles angles = ang_zero;
+	bool	 recoverable = false;
+
+	const idVec3 &Velocity( ) const {
+		return delta;
+	}
 
 	void Launch( bool academy, const idVec3 &position, const idVec3 &velocity, const idAngles &orientation );
 	bool Run( idEntity &self );
@@ -119,8 +124,10 @@ inline bool deadSaberMotion_t::RunMissile( idEntity &self ) {
 	const int	 now = gameLocal.time;
 	const idVec3 end = Position( now );
 	trace_t		 hit;
-	if ( !gameLocal.TraceBounds( &self, hit, origin, origin, bounds, MASK_PLAYERSOLID, &self ) &&
-		 !gameLocal.TraceBounds( &self, hit, origin, end, bounds, MASK_PLAYERSOLID, &self ) ) {
+	if ( !gameLocal.TraceBounds( &self, hit, origin, origin, bounds, recoverable ? MASK_SOLID : MASK_PLAYERSOLID,
+								 &self ) &&
+		 !gameLocal.TraceBounds( &self, hit, origin, end, bounds, recoverable ? MASK_SOLID : MASK_PLAYERSOLID,
+								 &self ) ) {
 		origin = end;
 		return false;
 	}
@@ -128,10 +135,10 @@ inline bool deadSaberMotion_t::RunMissile( idEntity &self ) {
 	const int flags = hit.c.material ? hit.c.material->GetSurfaceFlags( ) : 0;
 	idEntity *other = gameLocal.GetTraceEntity( hit );
 	if ( flags & SURF_NOIMPACT ) {
-		return true;
+		return !recoverable;
 	}
 	const bool damageable = other && other->fl.takedamage;
-	if ( !DeadSaberReboundsMP( bounces, damageable, ( flags & SURF_BOUNCE ) != 0 ) ) {
+	if ( !recoverable && !DeadSaberReboundsMP( bounces, damageable, ( flags & SURF_BOUNCE ) != 0 ) ) {
 		if ( !damageable || !Redirect( *other ) ) {
 			return true;
 		}
@@ -170,8 +177,10 @@ inline bool deadSaberMotion_t::RunObject( idEntity &self ) {
 		return false;
 	}
 	trace_t hit;
-	if ( !gameLocal.TraceBounds( &self, hit, origin, origin, bounds, MASK_PLAYERSOLID, &self ) &&
-		 !gameLocal.TraceBounds( &self, hit, origin, end, bounds, MASK_PLAYERSOLID, &self ) ) {
+	if ( !gameLocal.TraceBounds( &self, hit, origin, origin, bounds, recoverable ? MASK_SOLID : MASK_PLAYERSOLID,
+								 &self ) &&
+		 !gameLocal.TraceBounds( &self, hit, origin, end, bounds, recoverable ? MASK_SOLID : MASK_PLAYERSOLID,
+								 &self ) ) {
 		origin = end;
 		if ( ObjectDrift( gravity, rotation == rotation_t::Stationary ) ) {
 			angularBase = angles;
@@ -229,10 +238,10 @@ inline bool deadSaberMotion_t::Run( idEntity &self ) {
 	}
 	// DeadSaberThink follows the missile pass. Only the residual object
 	// sweep runs on FRAMETIME, and a live missile has usually reached end.
-	if ( DeadSaberExpiredMP( gameLocal.time, expire ) ) {
+	if ( !recoverable && DeadSaberExpiredMP( gameLocal.time, expire ) ) {
 		return true;
 	}
-	nextThink = mpMatchAddMillisecondsClamped( gameLocal.time, 100 );
+	nextThink = mpMatchAddMillisecondsClamped( gameLocal.time, recoverable ? 0 : 100 );
 	return RunObject( self );
 }
 }

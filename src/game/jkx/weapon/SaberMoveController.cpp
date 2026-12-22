@@ -16,6 +16,7 @@
 #include "HitLocation.h"
 #include "WeaponSaber.h"
 #include "../ai/Jedi.h"
+#include "../jk3sp/weapon/SaberControl.inl"
 #include "../ai/GroundDroid.h"
 #include "../ai/ImperialProbe.h"
 #include "../ai/Interrogator.h"
@@ -208,11 +209,33 @@ bool jkx::SaberFleshContact( const idEntity &target, const idMaterial *material 
 		   target.spawnArgs.GetBool( "bleed", defaultBleed );
 }
 
-static const char *EquippedSaberType( const idActor &actor, bool secondary ) {
+static idCVar g_saberAnimSpeed( "g_saberAnimSpeed", "1", CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT,
+								"Override Academy campaign hilt animation speed", 0.01f, 10.0f );
+
+static const idDict *ActorHiltJK3( const idActor &actor, bool secondary ) {
 	const char	 *key = actor.IsType( idPlayer::Type ) ? ( secondary ? "sab_secondary" : "sab_primary" )
 													   : ( secondary ? "saber2" : "saber" );
-	const idDict *def = SaberDefinition( actor.spawnArgs.GetString( key ) );
+	return SaberDefinition( actor.spawnArgs.GetString( key ) );
+}
+
+static const char *EquippedSaberType( const idActor &actor, bool secondary ) {
+	const idDict *def = ActorHiltJK3( actor, secondary );
 	return def ? def->GetString( "saberType" ) : "";
+}
+
+static float HiltAnimationSpeedJK3( const idActor &actor, bool campaign ) {
+	// SP replaces both authored multipliers when the cheat is active.
+	// Both modes otherwise use equipped hilts, including an unlit offhand.
+	if ( campaign && g_saberAnimSpeed.GetFloat( ) != 1.0f ) {
+		return g_saberAnimSpeed.GetFloat( );
+	}
+	const idDict *primary	= ActorHiltJK3( actor, false );
+	const idDict *secondary = ActorHiltJK3( actor, true );
+	float		  scale		= primary ? primary->GetFloat( "animSpeedScale", "1" ) : 1.0f;
+	if ( secondary ) {
+		scale *= secondary->GetFloat( "animSpeedScale", "1" );
+	}
+	return scale;
 }
 
 void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int style, bool civilian, bool both,
@@ -256,6 +279,9 @@ void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int
 	if ( variant == gameVariant_t::JK3MP && actor.IsType( jkxMultiplayerPlayer::Type ) ) {
 		const int limbs = static_cast<jkxMultiplayerPlayer &>( actor ).BrokenLimbsAtJK3( torso->GetStartTime( ) );
 		animSpeed *= InjuredSaberRateJK3MP( move, style, limbs );
+	}
+	if ( ( variant == gameVariant_t::JK3SP || variant == gameVariant_t::JK3MP ) && HiltTimedMoveJK3( move ) ) {
+		animSpeed *= HiltAnimationSpeedJK3( actor, variant == gameVariant_t::JK3SP );
 	}
 	const float rate = torso->GetPlaybackRate( ) * animSpeed * Rate( move, style, civilian ) * GetTimeScaleMod( actor );
 	torso->SetPlaybackRate( gameLocal.time, rate );
@@ -651,6 +677,7 @@ bool SaberTimeSlowed( ) {
 }
 
 struct heldBlade_t {
+	bool					cinematicSaber;
 	bool					sweptMP;
 	bool					hasSaberMotion;
 	int						index;
@@ -851,7 +878,7 @@ void CollectHeldGuards( const heldBlade_t &sweep, contactPass_t &pass ) {
 		const heldBlade_t &other = heldBlades[ i ];
 		idActor			  *guard = other.actor.GetEntity( );
 		if ( !guard || guard == sweep.actor.GetEntity( ) || SaberAllies( *guard, *sweep.actor.GetEntity( ) ) ||
-			 other.controller->Blocking( ) == BLK_NO ||
+			 ( !other.cinematicSaber && other.controller->Blocking( ) == BLK_NO ) ||
 			 jk2::InKnockdown( *guard->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
 			continue;
 		}
@@ -859,7 +886,10 @@ void CollectHeldGuards( const heldBlade_t &sweep, contactPass_t &pass ) {
 		idVec3 q;
 		SaberClosestPoints( sweep.base, sweep.tip, other.base, other.tip, p, q );
 		const float separation = ( p - q ).Length( );
-		if ( !HeldGuardsMeet( sweep, other, separation, skill, g_saberRealisticCombat.GetBool( ) ) ) {
+		// The choreographed pair still needs a ray through the tight blade
+		// guard. Raven bypasses only the extra blade intersection test.
+		if ( !( sweep.cinematicSaber && other.cinematicSaber ) &&
+			 !HeldGuardsMeet( sweep, other, separation, skill, g_saberRealisticCombat.GetBool( ) ) ) {
 			continue;
 		}
 		guardCandidate_t &candidate = pass.candidates.Alloc( );
@@ -1304,7 +1334,8 @@ idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 static idActor *FindHiltShove( idActor &owner, const idVec3 &oldBase, idVec3 &velocityChange ) {
 	const idVec3 origin = OutcastActorOrigin( owner );
 	const float	 reach	= ( oldBase - origin ).Length( );
-	if ( reach <= 0.0f || owner.health <= 0 || jkxSaberMoveController::IsPaired( &owner ) ) {
+	if ( reach <= 0.0f || owner.health <= 0 || InCinematicSaberAnim( owner ) ||
+		 jkxSaberMoveController::IsPaired( &owner ) ) {
 		return NULL;
 	}
 	trace_t trace;
@@ -1314,8 +1345,9 @@ static idActor *FindHiltShove( idActor &owner, const idVec3 &oldBase, idVec3 &ve
 		return NULL;
 	}
 	idActor &target = *static_cast<idActor *>( entity );
-	if ( target.health <= 0 || target.team == owner.team || jkxSaberMoveController::IsPaired( &target ) ||
-		 target.spawnArgs.GetString( "message" )[ 0 ] || target.spawnArgs.GetString( "def_security_key" )[ 0 ] ||
+	if ( target.health <= 0 || target.team == owner.team || InCinematicSaberAnim( target ) ||
+		 jkxSaberMoveController::IsPaired( &target ) || target.spawnArgs.GetString( "message" )[ 0 ] ||
+		 target.spawnArgs.GetString( "def_security_key" )[ 0 ] ||
 		 jk2::InKnockdown( *target.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
 		return NULL;
 	}
@@ -1559,8 +1591,9 @@ void ApplySaberDamage( const heldBlade_t &sweep, const contactPass_t &pass ) {
 							   ( player || jkx::HasEquippedSaber( *victim ) ||
 								 !idStr::Icmp( victim->spawnArgs.GetString( "npc_class", victim->GetEntityDefName( ) ),
 											   "galak_mech" ) ) );
-		const char *damage = mild && !g_saberRealisticCombat.GetBool( ) ? "damage_saber_contact"
-																		: jkx::SaberStyleDamageDef( sweep.power );
+		const char *damage = sweep.cinematicSaber || ( mild && !g_saberRealisticCombat.GetBool( ) )
+								 ? "damage_saber_contact"
+								 : jkx::SaberStyleDamageDef( sweep.power );
 		// Native scenery consumes the computed amount only with a scaled damage definition.
 		if ( !victim->IsType( idActor::Type ) ) {
 			damage = "damage_saber_brush";
@@ -1734,6 +1767,7 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 	blade.canGuard		= false;
 	blade.activeDefense = false;
 	blade.specialAttack = false;
+	blade.cinematicSaber = false;
 	blade.readyNoKill	= false;
 	blade.style			= actor.spawnArgs.GetInt( "saber_style", "2" );
 	blade.baseDamage	= returning ? 0.1f : ( actor.IsType( idPlayer::Type ) ? 10.0f : 2.5f );
@@ -1862,7 +1896,7 @@ bool jkxSaberMoveController::IgnoreRearBolt( const idEntity *wielder, const idEn
 void jkxSaberMoveController::UpdateGuardClip( idActor &actor, const idVec3 &base, const idVec3 &tip, bool defending,
 											  int bladeIndex ) {
 	idClipModel &guardClip = histories[ bladeIndex ].guard;
-	if ( Blocking( ) == BLK_NO ||
+	if ( ( Blocking( ) == BLK_NO && !InCinematicSaberAnim( actor ) ) ||
 		 jk2::InKnockdown( *actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
 		guardClip.Unlink( );
 		return;
@@ -2070,8 +2104,9 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	blade.index			  = bladeIndex;
 	blade.controller	  = this;
 	blade.style			  = style;
+	blade.cinematicSaber  = InCinematicSaberAnim( actor );
 	blade.canGuard		  = false;
-	blade.activeDefense	  = actor.IsType( jkxJedi::Type );
+	blade.activeDefense	  = !blade.cinematicSaber && actor.IsType( jkxJedi::Type );
 	if ( actor.IsType( jkxJedi::Type ) ) {
 		blade.canGuard = static_cast<jkxJedi &>( actor ).CanGuardHeldBlade( );
 	} else if ( actor.IsType( idPlayer::Type ) ) {
@@ -2097,7 +2132,7 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	const bool		   academy = GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) == gameVariant_t::JK3SP;
 	blade.specialAttack		   = academy ? Phase( ) == PHASE_SPECIAL && !idStr::Icmp( clip, Clip( current, style ) )
 										 : SaberInSpecialAttack( clip );
-	blade.readyNoKill		= current == LS_READY;
+	blade.readyNoKill		   = blade.cinematicSaber || current == LS_READY;
 	// JK2MP G_RunFrame calls WP_SaberPositionUpdate for every active client.
 	// Keep the previous pose even when CheckSaberDamage is on cooldown.
 	const bool multiplayer = actor.IsType( jkxMultiplayerPlayer::Type );
@@ -2132,7 +2167,7 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 		   current == LS_A_LUNGE ) ) {
 		blade.baseDamage = 2.5f;
 	}
-	blade.baseDamage = AdjustSaberDamage( actor, blade.baseDamage );
+	blade.baseDamage = blade.cinematicSaber ? 0.1f : AdjustSaberDamage( actor, blade.baseDamage );
 	if ( academy && d_saberBattleLog.GetBool( ) && blade.due && attackWindow ) {
 		gameLocal.Printf( "SABER_BLADE_PASS t=%d actor=%s index=%d style=%d move=%d power=%d damage=%.2f\n",
 						  gameLocal.time, actor.GetName( ), bladeIndex, style, int( current ), blade.power,
@@ -2254,7 +2289,8 @@ void DecideGuards( const idList<contactPass_t> &passes, bool reverse, idList<rea
 		const int			 i	  = reverse ? heldBlades.Num( ) - k - 1 : k;
 		const contactPass_t &pass = passes[ i ];
 		const int			 j	  = pass.guard.defender;
-		if ( j < 0 || heldBlades[ i ].baseDamage <= 0 || !heldBlades[ j ].canGuard ) {
+		if ( j < 0 || heldBlades[ i ].baseDamage <= 0 || !heldBlades[ j ].canGuard || heldBlades[ i ].cinematicSaber ||
+			 heldBlades[ j ].cinematicSaber ) {
 			continue;
 		}
 		idActor *attacker = heldBlades[ i ].actor.GetEntity( );
@@ -3976,7 +4012,8 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		const heldBlade_t &b	   = heldBlades[ j ];
 		idActor *attacker = a.actor.GetEntity( );
 		idActor *defender = b.actor.GetEntity( );
-		if ( !attacker || !defender || a.controller->Paired( ) || b.controller->Paired( ) ) {
+		if ( !attacker || !defender || a.cinematicSaber || b.cinematicSaber || a.controller->Paired( ) ||
+			 b.controller->Paired( ) ) {
 			continue;
 		}
 		if ( gameLocal.isMultiplayer ) {

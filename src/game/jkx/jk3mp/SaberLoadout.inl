@@ -86,15 +86,21 @@ static void CyclePairedSaber( idPlayer &player, saberStyle_t &style, int paired,
 	if ( !player.spawnArgs.GetBool( "saber_active", "1" ) || ( paired == 7 && activate && inFlight ) ) {
 		return;
 	}
+	const idDict *def = SaberDefinition( player.spawnArgs.GetString( paired == 7 ? "sab_primary" : "sab_secondary" ) );
+	if ( !def ) {
+		return;
+	}
+	// OpenJK checks both profile groups before manually shutting down an
+	// entire second hilt or the back blade of a staff.
+	const int start = def->GetInt( "bladeStyle2Start" );
+	if ( !activate && ( !ManualBladeOffJK3( *def, 0 ) || ( start > 0 && !ManualBladeOffJK3( *def, start ) ) ) ) {
+		return;
+	}
 	SetSecondBlade( player, activate );
 	style.saberCycleQueue = activate ? paired : paired == 7 ? 2 : 1;
 	style.Update( paired == 7 && busy );
 	if ( gameLocal.isNewFrame && player.IsLocalClient( ) ) {
-		const idDict *def =
-			SaberDefinition( player.spawnArgs.GetString( paired == 7 ? "sab_primary" : "sab_secondary" ) );
-		if ( def ) {
-			PlayHiltSound( player, player.GetEyePosition( ), def->GetString( activate ? "soundOn" : "soundOff" ) );
-		}
+		PlayHiltSound( player, player.GetEyePosition( ), def->GetString( activate ? "soundOn" : "soundOff" ) );
 	}
 }
 

@@ -1,4 +1,5 @@
 #include "SaberHilt.h"
+#include "SaberActivation.h"
 
 // Academy SP equipment. The player owns the saved selection independently of weapon switches.
 namespace jkx {
@@ -259,6 +260,34 @@ static bool CanThrowSaber( const idPlayer &actor ) {
 		   ( actor.spawnArgs.GetInt( "sab_mask1" ) == 1 && def->GetBool( "singleBladeThrowable" ) );
 }
 
+static void ImmerseSabersJK3SP( idPlayer &actor ) {
+	idDict		 &args		= actor.spawnArgs;
+	const idDict *primary	= EquippedSaber( &actor );
+	const idDict *secondary = EquippedSaber( &actor, 2 );
+	// WP_SaberDamageTrace tests both hilts at the common muzzle point,
+	// but the water exemption belongs to each individual saber definition.
+	const saberCycleSP_t lit = ImmersedSabersJK3SP( args.GetInt( "sab_mask1" ), args.GetInt( "sab_mask2" ),
+													primary && primary->GetBool( "onInWater" ),
+													secondary && secondary->GetBool( "onInWater" ) );
+	if ( !lit.primary && !lit.offhand ) {
+		// Global retraction preserves the selected blades for re-ignition.
+		args.SetBool( "saber_active", false );
+	} else {
+		args.SetInt( "sab_mask1", lit.primary );
+		args.SetInt( "sab_mask2", lit.offhand );
+	}
+}
+
+static int ManualBladesJK3( const idDict &def ) {
+	int mask = 0;
+	for ( int i = 0; i < def.GetInt( "numBlades", "1" ); ++i ) {
+		if ( ManualBladeOffJK3( def, i ) ) {
+			mask |= 1 << i;
+		}
+	}
+	return mask;
+}
+
 static void SaberCommandJK3( const idCmdArgs &cmd, idPlayer *actor, bool cycle, bool color ) {
 	InitSabers( *actor );
 	idDict		 &args	  = actor->spawnArgs;
@@ -299,11 +328,37 @@ static void SaberCommandJK3( const idCmdArgs &cmd, idPlayer *actor, bool cycle, 
 			g_saber2.SetString( args.GetString( "sab_secondary" ) );
 		}
 	} else if ( cycle && primary ) {
-		if ( EquippedSaber( actor, 2 ) ) {
-			args.SetInt( "sab_mask2", args.GetInt( "sab_mask2" ) ? 0 : 1 );
-		} else if ( primary->GetInt( "numBlades", "1" ) > 1 ) {
-			args.SetInt( "sab_mask1",
-						 args.GetInt( "sab_mask1" ) > 1 ? 1 : ( 1 << primary->GetInt( "numBlades" ) ) - 1 );
+		if ( !actor->weapon || !actor->weapon->IsType( jkxWeaponSaber::Type ) ) {
+			actor->SelectRetailWeapon( 1, false );
+			return;
+		}
+		jkxWeaponSaber &weapon = *static_cast<jkxWeaponSaber *>( actor->weapon );
+		const idDict   *second = EquippedSaber( actor, 2 );
+		const int		manual = ManualBladesJK3( second ? *second : *primary );
+		const int		all	   = ( 1 << primary->GetInt( "numBlades", "1" ) ) - 1;
+		if ( manual && ( second || all > 1 ) ) {
+			const bool	   flight	  = !weapon.HeldForLightning( );
+			const bool	   lit		  = args.GetBool( "saber_active", "1" );
+			const int	   firstMask  = lit ? args.GetInt( "sab_mask1" ) : 0;
+			const int	   secondMask = lit ? args.GetInt( "sab_mask2" ) : 0;
+			saberCycleSP_t next		  = { firstMask, secondMask };
+			if ( second ) {
+				next = DualCycleJK3SP( firstMask, secondMask, all, ( 1 << second->GetInt( "numBlades", "1" ) ) - 1,
+									   ManualBladesJK3( *primary ), manual, flight );
+			} else {
+				next.primary = StaffCycleJK3SP( firstMask, all, manual, flight );
+			}
+			if ( next.primary != firstMask || next.offhand != secondMask ) {
+				args.SetInt( "sab_mask1", next.primary );
+				args.SetInt( "sab_mask2", next.offhand );
+				if ( !lit ) {
+					weapon.SetSaberActive( true );
+				}
+				if ( ( firstMask & ~next.primary ) || ( secondMask & ~next.offhand ) ) {
+					actor->StartSoundShader( declManager->FindSound( primary->GetString( "soundOff" ) ),
+											 SND_CHANNEL_WEAPON, 0, false, NULL );
+				}
+			}
 		} else {
 			const int known = SaberStylesKnown( args );
 			int		  style = SaberStyleJK3( *actor );

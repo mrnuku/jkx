@@ -144,7 +144,9 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 	if ( gait.frame != gameLocal.framenum || gait.life != predicted.life ) {
 		return false;
 	}
-	if ( rank >= 2 && cmd.forwardmove > 0 && gait.forwardAir && predicted.enhancement.rageRecovery < gameLocal.time ) {
+	const bool saber = weapon && weapon->IsType( jkxWeaponSaber::Type );
+	if ( rank >= 2 && cmd.forwardmove > 0 && gait.forwardAir && predicted.enhancement.rageRecovery < gameLocal.time &&
+		 !( saber && jkx::HiltRestrictsMovementJK3( spawnArgs, "noWallRuns" ) ) ) {
 		// MP has no ground-time field. Use the same walkable floor probe
 		// as PM_WalkableGroundDistance, not the campaign's grace timer.
 		trace_t floor;
@@ -176,7 +178,8 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 	}
 	const jumpMove_t grab =
 		jkx::ReboundJK3MP( rank, cmd.forwardmove, cmd.rightmove, origin.z - predicted.jumpStart, velocity.z );
-	if ( !gait.allowRebound || grab == jumpMove_t::None || !JumpMoveLengthMP( animator, grab ) ||
+	if ( !gait.allowRebound || grab == jumpMove_t::None ||
+		 ( saber && jkx::HiltRestrictsMovementJK3( spawnArgs, "noWallGrab" ) ) || !JumpMoveLengthMP( animator, grab ) ||
 		 !JumpMoveLengthMP( animator, jumpMove_t::ForceForward ) ) {
 		return false;
 	}

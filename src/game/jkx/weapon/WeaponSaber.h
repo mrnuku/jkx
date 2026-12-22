@@ -1,6 +1,7 @@
 #include "SaberOffense.h"
 #include "SaberPresentation.h"
 #include "SaberMoveController.h"
+#include "SaberLength.h"
 #pragma once
 
 class jkxWeaponSaber : public rvWeapon {
@@ -89,7 +90,12 @@ private:
 	bool UpdateHandMount( );
 	void PresentBlade( );
 	void ClearAdditionalBlades( );
-	void PresentAdditionalBlades( float extension, int viewID );
+	void PresentAdditionalBlades( int viewID );
+	void UpdateBladeLengths( bool restoring = false );
+	const idDict		   *bladeProfile[ 2 ]	  = { };
+	jkx::bladeTravelJK3MP_t arenaTravel[ 2 ][ 8 ] = { };
+	int						bladeFinish[ 2 ][ 8 ] = { };
+	float ProfileLength( int slot, int blade, float maximum ) const;
 	idAnimator			 *offhandPose				 = NULL;
 	qhandle_t			  offhandHandle				 = -1;
 	jkxSaberPresentation *additionalBlades[ 2 ][ 8 ] = { };

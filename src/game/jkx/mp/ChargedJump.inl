@@ -48,9 +48,7 @@ void jkxMultiplayerPlayer::ChargeJumpMP( const usercmd_t &cmd, bool selected ) {
 		jkx::SpendLevitationMP( rank, speed, predicted.forcePower );
 		bool flip = cmd.forwardmove || cmd.rightmove;
 		if ( flip && GetGameTitle( ) == jkx::GAME_JK3 && weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
-			const idDict *primary	= jkx::SaberDefinition( spawnArgs.GetString( "sab_primary" ) );
-			const idDict *secondary = jkx::SaberDefinition( spawnArgs.GetString( "sab_secondary" ) );
-			flip = !( primary && primary->GetBool( "no_flips" ) ) && !( secondary && secondary->GetBool( "no_flips" ) );
+			flip = !jkx::HiltRestrictsMovementJK3( spawnArgs, "noFlips" );
 		}
 		const int			  direction = cmd.forwardmove < 0	? 1
 										  : cmd.forwardmove > 0 ? 0

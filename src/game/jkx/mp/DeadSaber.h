@@ -7,8 +7,12 @@
 class jkxDeadSaber : public idAnimatedEntity {
 public:
 	CLASS_PROTOTYPE( jkxDeadSaber );
-	static void MakeDeadSaber( idPlayer &actor, const idVec3 &position, const idVec3 &velocity,
-							   const idAngles &angles );
+	static jkxDeadSaber *MakeDeadSaber( idPlayer &actor, const idVec3 &position, const idVec3 &velocity,
+										const idAngles &angles, bool recoverable = false );
+
+	const idVec3 &Velocity( ) const {
+		return motion.Velocity( );
+	}
 	void Spawn( );
 
 	void Push( const idVec3 &caster, const idVec3 &forward ) {
