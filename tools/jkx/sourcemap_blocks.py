@@ -352,7 +352,7 @@ def effective(register, report):
             inactive_reviews.setdefault((impact["id"], impact["variant"]), dict(row["reconciliation"]))
         for axis in impact["axes"]:
             row["reconciliation"][axis] = "pending"
-    invalidate_sharing(copy, report["affected"])
+    invalidate_sharing(copy, report["results"])
     for _, link in mappings(copy):
         for target, result in zip(link["jkx"], report["results"][link["id"]], strict=True):
             if "current" in result:
@@ -362,16 +362,59 @@ def effective(register, report):
     return copy
 
 
-def invalidate_sharing(register, impacts):
-    # A caller or gate can change reachability even if the target body stays identical.
-    affected = {impact["chain"][-1] for impact in impacts}
-    affected.update(impact["chain"][0] for impact in impacts)
+DISPATCH_NAMES = {
+    "GameVariant", "GetGameTitle", "CampaignTitle", "gameTitle", "isMultiplayer", "IsMultiplayerMode",
+    "GAME_JK2", "GAME_JK3", "TITLE_UNSET", "JK2SP", "JK2MP", "JK3SP", "JK3MP",
+}
+
+
+def sharing_impacts(register, results):
+    """Review reachability at the changed endpoint and its direct dispatch edges.
+
+    The reverse graph in impacts() answers a different question. A caller can
+    observe a changed result without changing which variants execute it.
+    """
+    affected = set()
+    callees = set()
+    endpoints = []
+    for _, link in mappings(register):
+        key = link["id"]
+        for i, target in enumerate(link["jkx"], 1):
+            old = target["descriptor"]
+            endpoints.append((key, i, old["usr"]))
+            if key not in results:
+                continue
+            result = results[key][i - 1]
+            if result["status"] in OK:
+                continue
+            current = result.get("current", {})
+            changes = set(result.get("changed", ()))
+            before, after = [
+                {dep["usr"] for dep in desc.get("dependencies", ()) if dep.get("usr")}
+                for desc in (old, current)
+            ]
+            # A new or removed call affects the destination even if its own
+            # body is unchanged. Never join unrelated locals on an empty USR.
+            edges = before ^ after
+            # Negating a mode check can leave both the statement shape and
+            # the set of references intact, including in whole functions.
+            dispatch = any(dep.get("name") in DISPATCH_NAMES for dep in old.get("dependencies", ()))
+            gate = (result["status"] != "modified" or not changes or not current
+                    or bool(changes - {"fingerprint", "dependencies"})
+                    or ("fingerprint" in changes and dispatch))
+            if gate or edges:
+                affected.add((key, i))
+                callees.update(before | after if gate else edges)
+    affected.update((key, i) for key, i, usr in endpoints if usr in callees)
+    return affected
+
+
+def invalidate_sharing(register, results):
+    affected = sharing_impacts(register, results)
     previous = []
     for _, link in mappings(register):
-        if link["id"] not in affected:
-            continue
         for i, target in enumerate(link["jkx"], 1):
-            if target.get("sharing", "pending") != "pending":
+            if (link["id"], i) in affected and target.get("sharing", "pending") != "pending":
                 previous.append(dict(block=link["id"], target=i, symbol=target["symbol"], review=target["sharing"]))
                 target["sharing"] = "pending"
     return previous
@@ -392,7 +435,7 @@ def accept(register, report, identity, notes, evidence):
     changed = [i for i in report["affected"] if i["chain"][0] == identity]
     link.setdefault("history", []).append(dict(notes=notes, evidence=evidence, impacts=changed,
                                                previous=[t["descriptor"] for t in link["jkx"]]))
-    previous = invalidate_sharing(register, changed)
+    previous = invalidate_sharing(register, {identity: entries})
     if previous:
         link["history"][-1]["previousSharing"] = previous
     for target, entry in zip(link["jkx"], entries, strict=True):

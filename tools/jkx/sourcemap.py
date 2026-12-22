@@ -663,8 +663,11 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "runtime gates, then run `--review-sharing BLOCK_ID --target 1 --variants jk2sp jk3sp "
                   '--notes "dispatch and consumer" --evidence report.md#heading` with the exact participating variants. '
                   "Target numbers start at one. Split divergent decisions before review. "
-                  "Changed targets and affected callers return to pending on reconciliation. "
-                  "Prior sharing reviews remain in block history.",
+                  "A behavior change still propagates through callers. Sharing is reviewed separately per target. "
+                  "Recheck unresolved identities, structural edits, guards, title or mode dispatch and changed "
+                  "dependency edges, including directly affected destinations. A behavior-only fingerprint or "
+                  "transitive caller impact alone preserves sharing. Trace indirect gates manually and update "
+                  "their participating variants when reachability changes. Prior reviews remain in block history.",
                   "- Checks reject stale or unavailable targets. Generation displays affected axes as pending "
                   "and preserves the prior evidence. After reviewing every listed impact and updating evidence, "
                   "run `--reconcile BLOCK_ID --notes \"review findings\" --evidence report.md#heading`. "
