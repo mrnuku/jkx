@@ -1672,6 +1672,20 @@ static_assert( CheckSaberSpeedReplayMP( ) );
 #include "SaberLoadoutMPTest.inl"
 #include "SaberLengthTest.inl"
 #include "SaberActivationMPTest.inl"
+#include "SaberStyleSPTest.inl"
+#include "SaberStyleMPTest.inl"
+#include "SaberPoseTest.inl"
+static_assert( jkx::HiltAttackRestrictionJK3( jkx::LS_A_BACKSTAB, false ) != nullptr );
+static_assert( jkx::HiltAttackRestrictionJK3( jkx::LS_A_BACKSTAB, true ) == nullptr );
+static_assert( jkx::HiltAttackRestrictionJK3( jkx::LS_PULL_ATTACK_SWING, false ) != nullptr );
+static_assert( jkx::HiltAttackRestrictionJK3( jkx::LS_PULL_ATTACK_SWING, true ) == nullptr );
+static_assert( jkx::HiltAttackRestrictionJK3( jkx::LS_JUMPATTACK_ARIAL_RIGHT, true ) != nullptr );
+static_assert( jkx::HiltAttackRestrictionJK3( jkx::LS_BUTTERFLY_RIGHT, true ) == nullptr );
+static_assert( jkx::HiltAttackRestrictionJK3( jkx::LS_KICK_L_AIR, false ) != nullptr );
+static_assert( jkx::HiltAttackRestrictionJK3( jkx::LS_DUAL_FB, true ) != nullptr );
+static_assert( jkx::HiltAttackRestrictionJK3( jkx::LS_ROLL_STAB, true ) != nullptr );
+static_assert( jkx::HiltAttackRestrictionJK3( jkx::LS_STABDOWN_DUAL, false ) != nullptr );
+static_assert( jkx::HiltAttackRestrictionJK3( jkx::LS_A_T2B, true ) == nullptr );
 static_assert( jkx::HiltTimedMoveJK3( jkx::LS_A_T2B ) );
 static_assert( jkx::HiltTimedMoveJK3( jkx::LS_ROLL_STAB ) );
 static_assert( !jkx::HiltTimedMoveJK3( jkx::LS_JUMPATTACK_CART_LEFT ) );

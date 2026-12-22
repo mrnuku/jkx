@@ -18,6 +18,29 @@ static void SaberProfileDefaults( idDict &data ) {
 }
 
 static void SaberProfileField( idDict &data, const char *key, const char *value, int &restrictions ) {
+	const bool exclusive = !idStr::Icmp( key, "saberStyle" );
+	const bool grant	 = !idStr::Icmp( key, "saberStyleLearned" );
+	if ( exclusive || grant || !idStr::Icmp( key, "saberStyleForbidden" ) ) {
+		static const char *const names[] = { "", "fast", "medium", "strong", "desann", "tavion", "dual", "staff" };
+		int						 style	 = 0;
+		for ( int i = 1; i < 8; ++i ) {
+			if ( !idStr::Icmp( names[ i ], value ) ) {
+				style = i;
+				break;
+			}
+		}
+		// Saber_ParseSaberStyle resets both masks at this point in the
+		// definition. Subsequent repeated keys accumulate independently.
+		if ( exclusive ) {
+			data.Set( key, value );
+			data.SetInt( "stylesLearned", 1 << style );
+			data.SetInt( "stylesForbidden", 0xfe & ~( 1 << style ) );
+		} else {
+			const char *mask = grant ? "stylesLearned" : "stylesForbidden";
+			data.SetInt( mask, data.GetInt( mask ) | ( 1 << style ) );
+		}
+		return;
+	}
 	if ( !idStr::Icmpn( key, "forceRestrict", 13 ) ) {
 		// Both parsers OR every named restriction into a mask. Preserve
 		// each occurrence for the title-specific power table lookup.

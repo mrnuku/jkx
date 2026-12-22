@@ -17,7 +17,8 @@ void idPlayer::SetTauntAnimJK3( jkx::taunt_t taunt ) {
 	if ( saber && saber->HeldMoves( ).Committed( ) ) {
 		return;
 	}
-	const jkx::tauntAnim_t pose = jkx::TauntAnimJK3( taunt, saber != NULL, jkx::SaberStyleJK3( *this ) );
+	const jkx::tauntAnim_t pose = jkx::PlayerHiltGesture(
+		*this, taunt, saber != NULL, jkx::TauntAnimJK3( taunt, saber != NULL, jkx::SaberStyleJK3( *this ) ) );
 	if ( !pose.clip || !animator.GetAnim( pose.clip ) ) {
 		return;
 	}
@@ -30,7 +31,7 @@ void idPlayer::SetTauntAnimJK3( jkx::taunt_t taunt ) {
 		const bool both = idStr::Cmp( pose.clip, "BOTH_ENGAGETAUNT" ) != 0;
 		if ( PlayScriptAnimation( pose.clip, true, both ) && both ) {
 			physicsObj.SetLinearVelocity( vec3_origin );
-			if ( taunt == jkx::TAUNT_MEDITATE ) {
+			if ( !idStr::Icmp( pose.clip, "BOTH_MEDITATE" ) ) {
 				// Raven renews this pose until an explicit interruption.
 				SetScriptAnimHold( true, true, -1 );
 			}

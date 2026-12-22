@@ -1,4 +1,5 @@
 #include "SaberHilt.h"
+#include "HiltStyles.inl"
 #include "SaberActivation.h"
 
 // Academy SP equipment. The player owns the saved selection independently of weapon switches.
@@ -32,19 +33,17 @@ static bool DarkSaberColor( const idPlayer &actor ) {
 	return DarkSaberColorSP( actor.spawnArgs.GetInt( "obj_alignment" ), g_saberDarkSideSaberColor.GetBool( ) );
 }
 
-static int HiltStyleJK3( const char *name ) {
-	static const char *const styles[] = { "", "fast", "medium", "strong", "desann", "tavion", "dual", "staff" };
-	for ( int i = 1; i < 8; ++i ) {
-		if ( !idStr::Icmp( name, styles[ i ] ) ) {
-			return i;
-		}
-	}
-	return 0;
+static void LearnHiltStyle( idDict &args, const idDict &def ) {
+	// Retain the release's style bits. singleBladeStyle is an override,
+	// not a bitmask (OpenJK ORs the unshifted ordinal into knowledge).
+	args.SetInt( "sab_stylesKnown", SaberStylesKnown( args ) | HiltStylesLearnedJK3( &def ) );
 }
 
-static void LearnHiltStyle( idDict &args, const idDict &def ) {
-	const int style = HiltStyleJK3( def.GetString( "saberStyle" ) );
-	args.SetInt( "sab_stylesKnown", LearnHiltStyleSP( SaberStylesKnown( args ), style ) );
+static void RemoveHiltStyle( idDict &args ) {
+	const int current = args.GetInt( "sab_style", args.GetString( "sab_singleStyle", "2" ) );
+	if ( current == 6 || current == 7 ) {
+		args.SetInt( "sab_singleStyle", RemoveHiltStyleSP( current, SaberStylesKnown( args ) ) );
+	}
 }
 
 // G_ReloadSaberData reparses each name independently with setColors=false.
@@ -94,7 +93,7 @@ static bool SetSaber( idPlayer &actor, const char *first, const char *second, bo
 	idDict &args = actor.spawnArgs;
 	if ( !args.FindKey( "sab_singleStyle" ) ) {
 		args.SetInt( "sab_singleStyle", g_fighting_style.GetInteger( ) );
-		args.SetInt( "sab_stylesKnown", SaberStylesKnown( args ) | ( 1 << g_fighting_style.GetInteger( ) ) );
+		args.SetInt( "sab_stylesKnown", LearnHiltStyleSP( SaberStylesKnown( args ), g_fighting_style.GetInteger( ) ) );
 	}
 	LearnHiltStyle( args, *primary );
 	if ( secondary ) {
@@ -107,6 +106,9 @@ static bool SetSaber( idPlayer &actor, const char *first, const char *second, bo
 	const char *color = fromCVars && !dark ? PickupSaberColorJK3( g_saber_color.GetString( ) ) : "red";
 	const char *otherColor =
 		secondary && fromCVars && !dark ? PickupSaberColorJK3( g_saber2_color.GetString( ) ) : "red";
+	if ( !secondary ) {
+		RemoveHiltStyle( args );
+	}
 	BindSabersJK3( actor, primary, secondary, first, secondary ? second : "", color, otherColor, retainPrimary );
 	args.Delete( "sab_removed" );
 	return true;
@@ -134,17 +136,18 @@ static void InitSabers( idPlayer &actor, bool fromPickup = false ) {
 	}
 }
 
+static saberStylesSP_t PlayerHiltStyles( const idPlayer &actor ) {
+	const idDict &args	 = actor.spawnArgs;
+	const bool	  active = args.GetBool( "saber_active", "1" );
+	return HiltStylesSP( EquippedSaber( &actor ), EquippedSaber( &actor, 2 ), active ? args.GetInt( "sab_mask1" ) : 0,
+						 active && args.GetInt( "sab_mask2" ) );
+}
+
 int SaberStyleJK3( const idPlayer &actor ) {
 	const idDict &args = actor.spawnArgs;
-	if ( args.GetInt( "sab_mask2" ) ) {
-		return 6;
-	}
-	const idDict *primary = EquippedSaber( &actor );
-	if ( primary && primary->GetInt( "numBlades", "1" ) > 1 ) {
-		const int single = HiltStyleJK3( primary->GetString( "singleBladeStyle" ) );
-		return args.GetInt( "sab_mask1" ) > 1 ? 7 : ( single ? single : 2 );
-	}
-	return InitialSingleStyleJK3( args.GetInt( "sab_singleStyle" ), SaberStylesKnown( args ) );
+	const int	  pending	= args.GetInt( "sab_singleStyle" );
+	const int	  requested = StyleBitSP( pending ) ? pending : InitialSingleStyleJK3( 0, SaberStylesKnown( args ) );
+	return SelectStyleSP( PlayerHiltStyles( actor ), requested, args.GetInt( "sab_style" ) );
 }
 
 static bool TryingKataAttackJK3( const idPlayer &actor ) {
@@ -301,6 +304,7 @@ static void SaberCommandJK3( const idCmdArgs &cmd, idPlayer *actor, bool cycle, 
 			const char *first  = cmd.Argv( 1 );
 			const bool	remove = !idStr::Icmp( first, "none" ) || !idStr::Icmp( first, "remove" );
 			if ( remove ) {
+				RemoveHiltStyle( args );
 				jkxSaberMoveController::InvalidateHeldPose( *actor, true, true );
 				args.Set( "sab_primary", "" );
 				args.Set( "sab_secondary", "" );
@@ -360,15 +364,9 @@ static void SaberCommandJK3( const idCmdArgs &cmd, idPlayer *actor, bool cycle, 
 				}
 			}
 		} else {
-			const int known = SaberStylesKnown( args );
-			int		  style = SaberStyleJK3( *actor );
-			for ( int i = 0; i < 3; ++i ) {
-				style = style % 3 + 1;
-				if ( known & ( 1 << style ) ) {
-					args.SetInt( "sab_singleStyle", style );
-					break;
-				}
-			}
+			const int next =
+				CycleStyleSP( PlayerHiltStyles( *actor ), SaberStyleJK3( *actor ), SaberStylesKnown( args ) );
+			args.SetInt( "sab_singleStyle", next );
 		}
 	} else {
 		const int	  slot = atoi( cmd.Argv( 1 ) );

@@ -2,6 +2,7 @@
 #include "../jk3sp/WindPose.h"
 #include "../entity/Weather.h"
 #include "../weapon/SaberBlade.h"
+#include "../weapon/HiltAnimation.h"
 #include "../movement/Gait.h"
 #include "../movement/Slope.h"
 #include "../sp/script/ScriptAnimation.h"
@@ -562,7 +563,8 @@ void idPlayer::UpdateAnimState( ) {
 										: "TORSO_WEAPONREADY3";
 	} else if ( jumpPose && !legsOnly && ( !armed || weapon->IsReady( ) ) ) {
 		torso = legs;
-	} else if ( saber && spawnArgs.GetBool( "saber_active", "1" ) && physicsObj.HasGroundContacts( ) ) {
+	} else if ( saber && spawnArgs.GetBool( "saber_active", "1" ) && !spawnArgs.GetBool( "sab_removed" ) &&
+				!IsInVehicle( ) && physicsObj.HasGroundContacts( ) ) {
 		if ( jkx::SaberTorsoGait( legs, variant ) ) {
 			torso = legs;
 		} else {
@@ -571,13 +573,17 @@ void idPlayer::UpdateAnimState( ) {
 				: jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP
 					? spawnArgs.GetInt( "sab_style", "2" )
 					: cvarSystem->GetCVarInteger( "saberStyle" );
-			torso = style == 6	 ? "BOTH_SABERDUAL_STANCE"
-					: style == 7 ? "BOTH_SABERSTAFF_STANCE"
-					: style == 1 ? "BOTH_SABERFAST_STANCE"
-					: style == 3 ? "BOTH_SABERSLOW_STANCE"
-								 : "BOTH_STAND2";
+			const int  ready  = jkx::ReadyStyle( variant, style );
+			const bool flying = spawnArgs.GetBool( "saber_inflight" );
+			const bool guiding =
+				flying && !networkPlayer && !spawnArgs.GetInt( "sab_mask2" ) &&
+				!idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_SABERPULL" );
+			torso = GetGameTitle( ) == jkx::GAME_JK3 ? jkx::HiltReadyJK3( *this, ready, !networkPlayer )
+													 : jkx::ReadyStance( ready );
 			if ( idStr::Cmp( legs, "BOTH_STAND1" ) == 0 ) {
-				legs = torso;
+				if ( !flying || guiding || networkPlayer ) {
+					legs = jkx::StandingSaberLegs( variant, ready, torso, guiding );
+				}
 			}
 		}
 	} else if ( armed && !saber && !melee ) {

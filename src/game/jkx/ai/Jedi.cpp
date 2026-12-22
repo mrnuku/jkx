@@ -19,10 +19,12 @@
 #include "../weapon/SaberOffense.h"
 #include "../weapon/SaberSweep.h"
 #include "../weapon/WeaponSaber.h"
+#include "../weapon/HiltAnimation.h"
 #include "../weapon/JK2CombatPolicy.h"
 #include "../weapon/WeaponFire.h"
 #include "Jedi.h"
 #include "../jk3sp/weapon/SaberControl.inl"
+#include "../jk3sp/weapon/HiltStyles.inl"
 #include "../sp/StrongMomentum.h"
 #include "../sp/weapon/MissileImpact.inl"
 #include "../jk3sp/ai/JediTactics.h"
@@ -246,6 +248,22 @@ const jkxJedi::forceMove_t jkxJedi::forceMoves[ FORCE_POWER_COUNT ] = {
 	{ "force_lightning_level", "snd_lightning", "BOTH_FORCELIGHTNING_START", 56.0f, 512.0f, 1 },
 	{ "force_saber_throw_level", NULL, "BOTH_SABERPULL", 68.0f, 512.0f, 20 } };
 
+static jkx::saberStylesSP_t NPCHiltStylesJK3( const idDict &args, const idDict *primary, const idDict *secondary ) {
+	if ( args.GetBool( "scepter" ) ) {
+		return { jkx::StyleBitSP( 6 ), 6 };
+	}
+	const int blades = primary && primary->GetInt( "numBlades", "1" ) > 1 ? 3 : 1;
+	return jkx::HiltStylesSP( primary, secondary, blades, secondary != NULL );
+}
+
+static int NPCProfileStyleJK3( idDict &args, int current ) {
+	const idDict *primary	= jkx::SaberDefinition( args.GetString( "saber", "reborn" ) );
+	const idDict *secondary = jkx::SaberDefinition( args.GetString( "saber2" ) );
+	args.SetInt( "saberStylesKnown", args.GetInt( "saberStylesKnown" ) | jkx::HiltStylesLearnedJK3( primary ) |
+										 jkx::HiltStylesLearnedJK3( secondary ) );
+	return jkx::SelectStyleSP( NPCHiltStylesJK3( args, primary, secondary ), current, current );
+}
+
 void jkxJedi::Spawn( ) {
 	if ( AcademyBehavior( ) && !spawnArgs.FindKey( "forcePower" ) ) {
 		spawnArgs.SetInt( "forcePower", jkx::ForceMaximumJK3( spawnArgs.GetInt( "forcePowerMax" ) ) );
@@ -262,6 +280,9 @@ void jkxJedi::Spawn( ) {
 	const int  fixedStyle = FixedSaberStyle( );
 	saberAnimLevel = jk2::JediOpeningStyle( JediRandomInt, fixedStyle, team == TEAM_STROGG, Rank( ), IsShadowtrooper( ),
 											kyleClass, cvarSystem->GetCVarInteger( "saberStyle" ) );
+	if ( AcademyBehavior( ) && spawnArgs.GetBool( "saber_equipped", "1" ) ) {
+		saberAnimLevel = NPCProfileStyleJK3( spawnArgs, saberAnimLevel );
+	}
 	spawnArgs.SetInt( "saberAnimLevel", saberAnimLevel );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_OPENING_STYLE actor=%s rank=%s style=%d\n", GetName( ),
@@ -500,6 +521,13 @@ void jkxJedi::Restore( idRestoreGame *in ) {
 		 saberAnimLevel > ( AcademyBehavior( ) ? 7 : 5 ) ) {
 		in->Error( "Invalid JKX duelist saber sequence" );
 		return;
+	}
+	if ( AcademyBehavior( ) && spawnArgs.GetBool( "saber_equipped", "1" ) ) {
+		const int style = NPCProfileStyleJK3( spawnArgs, saberAnimLevel );
+		if ( style != saberAnimLevel ) {
+			saberAnimLevel = style;
+			spawnArgs.SetInt( "saberAnimLevel", style );
+		}
 	}
 	tactic = static_cast<phase_t>( savedPhase );
 }
@@ -2335,7 +2363,11 @@ void jkxJedi::RequestControlledTaunt( jkx::taunt_t taunt ) {
 		 !jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time ).Done( ) ) {
 		return;
 	}
-	const jkx::tauntAnim_t pose = jkx::TauntAnimJK3( taunt, true, saberAnimLevel );
+	const idAnimatedEntity *left = OffhandHilt( );
+	const char *custom = jkx::HiltAnimation( animator, jkx::HiltGestureKey( taunt, true, false ),
+											 hilt.GetEntity( ) ? jkx::SaberHiltDefinition( *hilt.GetEntity( ) ) : NULL,
+											 left ? jkx::SaberHiltDefinition( *left ) : NULL );
+	const jkx::tauntAnim_t pose = jkx::HiltGesture( taunt, custom, jkx::TauntAnimJK3( taunt, true, saberAnimLevel ) );
 	if ( !pose.clip || !animator.GetAnim( pose.clip ) || ( pose.blades && !SetSaberActive( pose.blades > 0 ) ) ) {
 		return;
 	}
@@ -2494,7 +2526,13 @@ int jkxJedi::SaberStyleJK3( int requested ) const {
 	const bool	cultist = !idStr::Icmpn( type, "cultist_saber", 13 );
 	const int	fixed	= cultist ? ( !idStr::Icmpn( type, "cultist_saber_all", 17 ) ? 0 : FixedSaberStyle( ) )
 								  : jkx::JediRankStyle( team == TEAM_STROGG, Rank( ) );
-	return jkx::JediSaberStyleJK3( current, requested, known, fixed );
+	const int	selected = jkx::JediSaberStyleJK3( current, requested, known, fixed );
+	if ( !spawnArgs.GetBool( "saber_equipped", "1" ) || !spawnArgs.GetBool( "saber_active", "1" ) ) {
+		return selected;
+	}
+	const idDict *primary	= jkx::SaberDefinition( spawnArgs.GetString( "saber", "reborn" ) );
+	const idDict *secondary = jkx::SaberDefinition( spawnArgs.GetString( "saber2" ) );
+	return jkx::SelectStyleSP( NPCHiltStylesJK3( spawnArgs, primary, secondary ), selected, current );
 }
 
 int jkxJedi::FixedSaberStyle( ) const {

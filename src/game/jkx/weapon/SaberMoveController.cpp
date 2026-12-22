@@ -142,9 +142,25 @@ static bool ProtectedSaberPose( idActor &actor, bool enteringLock ) {
 	return SaberPoseBlockedJK3( locked, timed, enteringLock );
 }
 
+static bool HiltBlocksAttackJK3( idActor &actor, saberMoveName_t move ) {
+	const char *flag = HiltAttackRestrictionJK3( move, gameLocal.isMultiplayer );
+	if ( !flag || actor.GetGameTitle( ) != GAME_JK3 ) {
+		return false;
+	}
+	if ( actor.IsType( idPlayer::Type ) ) {
+		return HiltRestrictsMovementJK3( actor.spawnArgs, flag );
+	}
+	if ( !actor.IsType( jkxNPC::Type ) || !actor.spawnArgs.GetBool( "saber_equipped", "1" ) ) {
+		return false;
+	}
+	const idDict *primary	= SaberDefinition( actor.spawnArgs.GetString( "saber", "reborn" ) );
+	const idDict *secondary = SaberDefinition( actor.spawnArgs.GetString( "saber2" ) );
+	return ( primary && primary->GetBool( flag ) ) || ( secondary && secondary->GetBool( flag ) );
+}
+
 bool jkxSaberMoveController::MayStart( idActor &actor, saberMoveName_t move, event_t event ) const {
 	if ( Paired( ) || gameLocal.time < LockWeaponUntil( ) || move <= LS_READY || move >= LS_MOVE_MAX ||
-		 ProtectedSaberPose( actor, false ) ) {
+		 ProtectedSaberPose( actor, false ) || HiltBlocksAttackJK3( actor, move ) ) {
 		return false;
 	}
 	if ( !Committed( ) ) {

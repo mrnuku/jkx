@@ -1349,3 +1349,7 @@ Both titles check the actual torso before ending Grip. Academy meditation clears
 ### F9 resistance
 
 Resolve Grip jump and class rejection at acquisition. Stationary resistance and Lightning parry have independent presentation deadlines. See [F9](jkx-force-source-inventory.md#f9-persistence-and-defense).
+
+### S2 equipped Jedi styles
+
+Academy Jedi resolve hilt restrictions on spawn, restore, pickup and style change. Knowledge survives replacement while the active definitions supply the current vetoes. A scepter retains the paired style. Controlled gestures use equipped hilt clips. Autonomous tactical selection remains the Jedi controller's responsibility. [S2](jkx-saber-source-inventory.md#s2-stance-and-style-restrictions) records the pending controlled actor checks.
