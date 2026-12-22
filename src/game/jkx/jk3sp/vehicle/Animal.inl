@@ -47,7 +47,17 @@ static idVec3 AnimalFollowPoint( jkxMount &leader, const idVec3 &origin, float r
 		idVec3		 direction = start - origin;
 		direction.Normalize( );
 		trace_t trace;
-		gameLocal.TracePoint( &leader, trace, start, start - direction * ( 100.0f + radius ), MASK_SOLID, &leader );
+		// FollowLeader probes the leader's step-height hull, ignoring
+		// the herd itself. A point trace can place the follower in a wall.
+		idBounds hull = leader.GetPhysics( )->GetBounds( );
+		if ( hull[ 0 ].z + 18.0f < hull[ 1 ].z ) {
+			hull[ 0 ].z += 18.0f;
+		}
+		const int	 mask = MASK_MONSTERSOLID & ~CONTENTS_BODY;
+		const idVec3 end  = start - direction * ( 100.0f + radius );
+		const bool	 inside =
+			gameLocal.TraceBounds( &leader, trace, start, start, hull, mask | CONTENTS_AAS_SOLID, &leader );
+		gameLocal.TraceBounds( &leader, trace, start, end, hull, inside ? mask : mask | CONTENTS_AAS_SOLID, &leader );
 		if ( trace.fraction > 0.1f ) {
 			leader.spawnArgs.SetVector( "followPos", trace.endpos + direction * radius );
 		}
@@ -66,10 +76,17 @@ static idVec3 AnimalSeparation( jkxMount &actor, const idVec3 &origin, float rad
 	const int	 count = gameLocal.EntitiesTouchingBounds( &actor, idBounds( origin - range, origin + range ),
 														   MASK_MONSTERSOLID, nearby, MAX_GENTITIES );
 	idVec3		 steer = vec3_origin;
-	for ( int i = 0; i < count; ++i ) {
+	int			 neighbors = 0;
+	for ( int i = 0; i < count && neighbors < 20; ++i ) {
 		const idEntity *other = nearby[ i ];
-		if ( other->entityNumber <= actor.entityNumber || other->health <= 0 ||
+		if ( other == &actor || other->health <= 0 ||
 			 ( !other->IsType( idActor::Type ) && !other->IsType( jkxMount::Type ) ) ) {
+			continue;
+		}
+		// Activate fills the neighbor list before Separation assigns
+		// each pair to the lower entity number.
+		++neighbors;
+		if ( other->entityNumber < actor.entityNumber ) {
 			continue;
 		}
 		const idVec3 delta = origin - other->GetPhysics( )->GetOrigin( );
@@ -109,14 +126,17 @@ void jkxMount::AnimalDefault( ) {
 	} else if ( leader ) {
 		const float	 radius		 = physicsObj.GetBounds( ).GetRadius( );
 		const float	 leaderSpeed = leader->physicsObj.GetLinearVelocity( ).Length( );
+		// The range check samples the previous shared follow position.
+		// A distant follower still paths back to a stationary leader.
+		const bool	 local = ( leader->spawnArgs.GetVector( "followPos" ) - origin ).LengthSqr( ) < Square( 1000.0f );
 		const idVec3 follow		 = AnimalFollowPoint( *leader, origin, radius, leaderSpeed );
 		idVec3		 seek		 = vec3_origin;
-		if ( now - leader->spawnArgs.GetInt( "animalLastMove" ) <= 500 ) {
+		if ( !local || now - leader->spawnArgs.GetInt( "animalLastMove" ) <= 500 ) {
 			seek				 = follow - origin;
 			seek.z				 = 0;
 			const float distance = seek.Normalize( );
 			seek *= Min( 1.0f, distance / 50.0f ) * ( leaderSpeed > 0 ? Min( 1.0f, leaderSpeed / maximum ) : 1.0f );
-			if ( distance >= 1000 && area ) {
+			if ( !local && area ) {
 				const int destination =
 					aas->PointReachableAreaNum( follow, physicsObj.GetBounds( ), AREA_REACHABLE_WALK );
 				aasPath_t path;

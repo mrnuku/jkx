@@ -23,6 +23,51 @@ further changes to the system possible.
 #include "../jkx/weapon/SaberBlade.h"
 #include "../jkx/ai/Jedi.h"
 #include "../jkx/ai/PushCommand.inl"
+#include "../jkx/ai/Waypoints.h"
+
+static bool UsesNPCNavigation( const idAI &actor ) {
+	if ( gameLocal.isClient || actor.move.moveType != MOVETYPE_ANIM || !actor.IsType( jkxNPC::Type ) ) {
+		return false;
+	}
+	const jkx::gameVariant_t variant = jkx::GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer );
+	return variant == jkx::gameVariant_t::JK2SP || variant == jkx::gameVariant_t::JK3SP ||
+		   variant == jkx::gameVariant_t::JK3MP;
+}
+
+static bool NPCGoalMove( const idAI &actor ) {
+	return ( actor.move.moveCommand == MOVE_TO_POSITION || actor.move.moveCommand == MOVE_TO_ENTITY ||
+			 actor.move.moveCommand == MOVE_TO_ENEMY ) &&
+		   UsesNPCNavigation( actor );
+}
+
+static bool AuthoredWalkPath( const idAI &actor, aasPath_t &path, const idVec3 &origin, const idVec3 &goal ) {
+	idVec3 next;
+	if ( !jkx::WaypointRoute( actor, origin, goal, next ) ) {
+		return false;
+	}
+	// A waypoint is a steering target, never a fabricated AAS reachability.
+	path.type		 = PATHTYPE_WALK;
+	path.moveGoal	 = next;
+	path.moveAreaNum = actor.PointReachableAreaNum( next );
+	path.secondaryGoal.Zero( );
+	path.reachability = NULL;
+	return true;
+}
+
+static bool SteerNPCGoal( idAI &actor, const idVec3 &destination, idVec3 &seek ) {
+	if ( !NPCGoalMove( actor ) ) {
+		return false;
+	}
+	jkxNPC	 &npc  = static_cast<jkxNPC &>( actor );
+	idEntity *goal = actor.move.moveCommand == MOVE_TO_ENEMY ? actor.GetEnemy( ) : actor.move.goalEntity.GetEntity( );
+	if ( !gameLocal.isMultiplayer ) {
+		return npc.MoveDirectionSP( destination, goal, seek );
+	}
+	if ( !npc.MoveDirectionJK3MP( destination, goal, seek ) ) {
+		seek = actor.GetPhysics( )->GetOrigin( );
+	}
+	return true;
+}
 
 static void ApplyDuelistMovement( idAI &actor, idVec3 &delta ) {
 	const float scale = jkx::ForceMovementRate( actor, true );
@@ -830,12 +875,13 @@ bool idAI::PathToGoal( aasPath_t &path, int areaNum, const idVec3 &origin, int g
 	idVec3 org;
 	idVec3 goal;
 
-	if ( !aas ) {
-		return false;
+	const bool npc = UsesNPCNavigation( *this );
+	if ( !aas || !areaNum || !goalAreaNum ) {
+		return npc && AuthoredWalkPath( *this, path, origin, goalOrigin );
 	}
-
-	if ( !areaNum || !goalAreaNum ) {
-		return false;
+	const bool danger = npc && jkx::HasRouteDangerJK3( *this );
+	if ( danger && AuthoredWalkPath( *this, path, origin, goalOrigin ) ) {
+		return true;
 	}
 
 	org = origin;
@@ -862,7 +908,10 @@ bool idAI::PathToGoal( aasPath_t &path, int areaNum, const idVec3 &origin, int g
 		if ( aifl.scripted && spawnArgs.GetBool( "navgoal_combat" ) && spawnArgs.GetBool( "no_impact_damage" ) ) {
 			travelFlags |= TFL_WALKOFFLEDGE;
 		}
-		return aas->WalkPathToGoal( path, areaNum, org, goalAreaNum, goal, travelFlags );
+		if ( aas->WalkPathToGoal( path, areaNum, org, goalAreaNum, goal, travelFlags ) ) {
+			return true;
+		}
+		return npc && !danger && AuthoredWalkPath( *this, path, origin, goalOrigin );
 	}
 }
 
@@ -2326,7 +2375,15 @@ bool idAI::GetMovePos( idVec3 &seekPos, idReachability** seekReach ) {
 		}
 	}
 
-	if ( aas && move.toAreaNum ) {
+	const bool npcGoal = NPCGoalMove( *this );
+	if ( npcGoal && !gameLocal.isMultiplayer && !jkx::HasRouteDangerJK3( *this ) &&
+		 static_cast<jkxNPC *>( this )->DirectRouteSP( move.moveDest ) ) {
+		seekPos					= move.moveDest;
+		move.fl.goalUnreachable = false;
+		move.nextWanderTime		= 0;
+		return true;
+	}
+	if ( ( aas && move.toAreaNum ) || npcGoal ) {
 		bool hasPath = false;
 		if ( cachedMovePathTime == gameLocal.time &&
 			 cachedMovePathAasGen == aiManager.GetAASStateGeneration() &&
@@ -2341,8 +2398,8 @@ bool idAI::GetMovePos( idVec3 &seekPos, idReachability** seekReach ) {
 		} else {
 			areaNum	= PointReachableAreaNum( org );
 			hasPath = PathToGoal( path, areaNum, org, move.toAreaNum, move.moveDest );
-			if ( !hasPath && move.moveCommand == MOVE_TO_ENTITY && leader && move.goalEntity == leader &&
-				 !aifl.scripted && FollowDistance( ) > 0.0f ) {
+			if ( !hasPath && aas && move.toAreaNum && move.moveCommand == MOVE_TO_ENTITY && leader &&
+				 move.goalEntity == leader && !aifl.scripted && FollowDistance( ) > 0.0f ) {
 				hasPath = FollowStepPath( aas, path, areaNum, org, move.toAreaNum, move.moveDest, move.travelFlags,
 										  physicsObj.GetMaxStepHeight( ) );
 			}
@@ -2363,14 +2420,14 @@ bool idAI::GetMovePos( idVec3 &seekPos, idReachability** seekReach ) {
 			if ( hordeTargeting && path.type == PATHTYPE_WALKOFFLEDGE && ( path.moveGoal - org ).ToVec2().LengthSqr() < Square( 32.0f ) ) {
 				seekPos = path.secondaryGoal;
 			}
-			if ( move.moveType == MOVETYPE_FLY && aas->GetFile() && move.fly_offset > 0 ) {
+			if ( move.moveType == MOVETYPE_FLY && aas && aas->GetFile( ) && move.fly_offset > 0 ) {
 				if ( (seekPos-move.moveDest).LengthSqr() > 10.0f ) {
 					//not heading to final dest, that already has offset in it
 					seekPos.z = ClampFlyZToAreaTop( aas, path.moveAreaNum, seekPos.z, seekPos.z + move.fly_offset, GetPhysics()->GetBounds()[1][2] );
 				}
 			}
 
- 			// RAVEN BEGIN
+			// RAVEN BEGIN
  			// cdr: Alternate Routes Bug
  			if (seekReach) {
  				(*seekReach) = (idReachability*)(path.reachability);
@@ -2385,6 +2442,12 @@ bool idAI::GetMovePos( idVec3 &seekPos, idReachability** seekReach ) {
 	}
 
 
+	if ( !result && npcGoal && gameLocal.isMultiplayer ) {
+		// The arena navigator checks the hull and tries to bypass a blocker
+		// before giving up. A random wander here would discard its destination.
+		seekPos = move.moveDest;
+		return true;
+	}
 	if ( !result ) {
 		// wander around
 		if ( ( gameLocal.time > move.nextWanderTime ) || !StepDirection( move.wanderYaw ) ) {
@@ -2976,6 +3039,10 @@ void idAI::CheckObstacleAvoidance( const idVec3 &goalPos, idVec3 &seekPos, idRea
 		return;
 	}
 	if ( g_perfTest_aiNoObstacleAvoid.GetBool() ) {
+		return;
+	}
+
+	if ( SteerNPCGoal( *this, goalPos, seekPos ) ) {
 		return;
 	}
 
@@ -3843,7 +3910,9 @@ idAI::AnimMove
 */
 void idAI::AnimMove( void ) {
 
-	if ( ai_useRVMasterMove.GetBool( ) && move.moveCommand != MOVE_TO_POSITION_DIRECT ) {
+	// RVMasterMove requires a loaded AAS and owns a separate obstacle
+	// search. NPC goals use GetMovePos even on marker-only arena routes.
+	if ( ai_useRVMasterMove.GetBool( ) && move.moveCommand != MOVE_TO_POSITION_DIRECT && !NPCGoalMove( *this ) ) {
 		RVMasterMove();
 		return;
 	}

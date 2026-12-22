@@ -64,6 +64,8 @@ extern void Awakening_TestM01Feedback_f( const idCmdArgs &args );
 #include "../jkx/weapon/SaberModelTrace.h"
 #include "../jkx/weapon/SaberMoveController.h"
 #include "../jkx/ai/Jedi.h"
+#include "../jkx/ai/Waypoints.h"
+#include "../jkx/entity/TeleportPolicy.h"
 #include "../jkx/jk2sp/camera/MouseCamera.h"
 #include "../jkx/weapon/WeaponSaber.h"
 #include "../jkx/ai/PortableSentry.h"
@@ -2583,6 +2585,28 @@ void Cmd_SetViewpos_f( const idCmdArgs &args ) {
 			}
 		}
 	}
+}
+
+static void Cmd_Nav_f( const idCmdArgs &args ) {
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3SP || !gameLocal.CheatsOk( ) ) {
+		return;
+	}
+	idPlayer  *player = gameLocal.GetLocalPlayer( );
+	const bool byName = !idStr::Icmp( args.Argv( 1 ), "goto" );
+	if ( !player || args.Argc( ) != 3 || !*args.Argv( 2 ) || ( !byName && idStr::Icmp( args.Argv( 1 ), "gotonum" ) ) ) {
+		gameLocal.Printf( "nav goto <name> | nav gotonum <number>\n" );
+		return;
+	}
+	idVec3	  point;
+	idEntity *marker =
+		jkx::TeleportNodeJK3( byName ? args.Argv( 2 ) : NULL, byName ? 0 : atoi( args.Argv( 2 ) ), point );
+	if ( !marker ) {
+		gameLocal.Printf( "Unable to locate point (%s)\n", args.Argv( 2 ) );
+		return;
+	}
+	point.z				  = jkx::TeleportFeet( point.z );
+	const idAngles angles = player->viewAngles;
+	player->Teleport( point, angles, marker );
 }
 
 /*
@@ -7183,6 +7207,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "process1IntroLiftDeathTest", Cmd_Process1IntroLiftDeathTest_f, CMD_FL_GAME|CMD_FL_CHEAT, "sets up the process1 intro lift death repro" );
 	cmdSystem->AddCommand( "process1IntroLiftState", Cmd_Process1IntroLiftState_f, CMD_FL_GAME|CMD_FL_CHEAT, "prints process1 intro lift player contact state" );
 	cmdSystem->AddCommand( "gotolevelshot",			Cmd_GotoLevelshot_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"moves the view to the levelshot position" );
+	cmdSystem->AddCommand( "nav", Cmd_Nav_f, CMD_FL_GAME | CMD_FL_CHEAT, "teleports to a campaign navigation point" );
 	cmdSystem->AddCommand( "teleport",				Cmd_Teleport_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"teleports the player to an entity location", idGameLocal::ArgCompletion_EntityName );
 	cmdSystem->AddCommand( "trigger",				Cmd_Trigger_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"triggers an entity", idGameLocal::ArgCompletion_EntityName );
 	cmdSystem->AddCommand( "spawn",					Cmd_Spawn_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"spawns a game entity", idCmdSystem::ArgCompletion_Decl<DECL_ENTITYDEF> );

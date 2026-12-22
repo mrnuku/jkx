@@ -2,6 +2,7 @@
 #include "../OutcastRandom.h"
 #include "Waypoints.h"
 #include "WaypointRanks.h"
+#include "RoutePolicy.h"
 #include "../movement/HullClearance.inl"
 
 namespace jkx {
@@ -86,7 +87,7 @@ bool waypointGraph_t::ReadGraph( bool allowEmpty ) {
 			int	 cost	   = 0;
 			byte edgeFlags = 0;
 			if ( file->ReadInt( target ) != 4 || target < 0 || target >= count || file->ReadInt( cost ) != 4 ||
-				 file->Read( &edgeFlags, 1 ) != 1 ) {
+				 cost < 0 || file->Read( &edgeFlags, 1 ) != 1 ) {
 				return false;
 			}
 			edges.Append( target );
@@ -178,6 +179,37 @@ static void CalculatePaths( waypointGraph_t &graph, const idList<storedWaypoint_
 }
 
 }
+
+bool ClearRouteStep( const idAI &actor, const idVec3 &start, const idVec3 &end, bool testBest ) {
+	idBounds bounds = actor.GetPhysics( )->GetBounds( );
+	bounds[ 0 ].z	= Min( bounds[ 0 ].z + 18.0f, bounds[ 1 ].z );
+	int		mask	= ( MASK_MONSTERSOLID & ~CONTENTS_BODY ) | CONTENTS_AAS_SOLID;
+	trace_t hit;
+	// NAV_TestBestNode: a hull already in BOTCLIP may walk back out of it.
+	// A moving Q4 trace does not test the starting contents.
+	if ( gameLocal.TraceBounds( &actor, hit, start, start, bounds, mask, &actor ) ) {
+		mask &= ~CONTENTS_AAS_SOLID;
+		if ( !( hit.c.contents & CONTENTS_AAS_SOLID ) ||
+			 gameLocal.TraceBounds( &actor, hit, start, start, bounds, mask, &actor ) ) {
+			return false;
+		}
+	}
+	gameLocal.TraceBounds( &actor, hit, start, end, bounds, mask, &actor );
+	if ( hit.fraction >= 1.0f || !testBest ) {
+		return hit.fraction >= 1.0f;
+	}
+	// Academy MP exempts saber users from the height gate. The original
+	// Outcast SP release checks it for everyone (later OpenJK exempts them).
+	const bool	saber  = gameLocal.isMultiplayer && actor.spawnArgs.GetBool( "saber_equipped" );
+	const float height = end.z - start.z;
+	if ( RouteNearEnd( hit.fraction, ( end - start ).Length( ), Max( bounds[ 1 ].x, bounds[ 1 ].y ), height, saber ) ) {
+		return true;
+	}
+	// Keep approaching an unlocked door, but avoid pushing against the lip.
+	idEntity *blocker = gameLocal.GetTraceEntity( hit );
+	return blocker && blocker->IsType( idDoor::Type ) && !static_cast<idDoor *>( blocker )->IsLocked( ) &&
+		   ( saber || idMath::Fabs( height ) <= 48.0f ) && ( hit.endpos - start ).LengthSqr( ) >= Square( 16.0f );
+}
 }
 
 namespace jk2 {
@@ -185,6 +217,7 @@ namespace {
 jkx::waypointGraph_t graph;
 bool				 checked;
 bool				 rawPending;
+bool				 combatPointsReady;
 
 bool HasWaypointGraph( ) {
 	if ( !checked ) {
@@ -219,12 +252,16 @@ static void CalculatePathsJK2( ) {
 	jkx::CalculatePaths( graph, markers );
 }
 
-bool Valid( int node ) {
+void EnsureWaypoints( ) {
 	if ( !HasWaypointGraph( ) && rawPending && !gameLocal.isMultiplayer &&
 		 gameLocal.GameState( ) == GAMESTATE_ACTIVE ) {
 		rawPending = false;
 		CalculatePathsJK2( );
 	}
+}
+
+bool Valid( int node ) {
+	EnsureWaypoints( );
 	return node >= 0 && node < graph.nodes.Num( );
 }
 
@@ -249,6 +286,7 @@ void ClearWaypoints( ) {
 	graph.Clear( );
 	checked = false;
 	rawPending = false;
+	combatPointsReady = false;
 }
 
 bool WaypointPosition( int index, idVec3 &feet ) {
@@ -282,8 +320,8 @@ int FleeWaypointEdge( int index, const idVec3 &feet, const idVec3 &danger ) {
 
 // Outcast CNavigator::GetPathCost examines edges in authored order, including
 // returning immediately when an edge has no rank in the destination's row.
-int WaypointPathCost( int start, int end ) {
-	if ( !Valid( start ) || !Valid( end ) || !graph.nodes[ start ].count ) {
+static int RankedPathCost( const jkx::waypointGraph_t &graph, int start, int end ) {
+	if ( !graph.nodes[ start ].count ) {
 		return InfiniteWaypointCost;
 	}
 	int cost = 0;
@@ -319,6 +357,10 @@ int WaypointPathCost( int start, int end ) {
 	return InfiniteWaypointCost;
 }
 
+int WaypointPathCost( int start, int end ) {
+	return Valid( start ) && Valid( end ) ? RankedPathCost( graph, start, end ) : InfiniteWaypointCost;
+}
+
 int RandomWaypointEdge( int index ) {
 	if ( !Valid( index ) || !graph.nodes[ index ].count ) {
 		return -1;
@@ -351,7 +393,7 @@ int NearestWaypoint( idActor &actor, int previous, int target ) {
 	int bestCost = InfiniteWaypointCost;
 	for ( int i = 0; i < count; ++i ) {
 		const jkx::waypoint_t &node = graph.nodes[ indices[ i ] ];
-		if ( distances[ i ] < float( node.radius ) * node.radius && idMath::Fabs( node.feet.z - origin.z ) < 18.0f ) {
+		if ( jkx::WithinNodeRadius( distances[ i ], node.feet.z - origin.z, node.radius ) ) {
 			return indices[ i ];
 		}
 		if ( ClearPath( actor, node.feet, false ) ) {
@@ -396,13 +438,13 @@ static int FindClosestWaypointForPoint( idEntity &point, const waypointGraph_t &
 	float		 distances[ 16 ];
 	const idVec3 offset( 0, 0, 24 );
 	const int	 count = CollectNearestNodes( graph, origin - offset, indices, distances );
-	// NAV_FindClosestWaypointForPoint2 uses a temporary non-client marker.
+	// NAV_FindClosestWaypointForPoint (Point2 in MP) uses a non-client marker.
 	// Its lower bound already includes step height. Never raise it again.
 	const idBounds hull( idVec3( -16, -16, -6 ), idVec3( 16, 16, 32 ) );
 	for ( int i = 0; i < count; ++i ) {
 		const waypoint_t &node = graph.nodes[ indices[ i ] ];
 		const idVec3	  end  = node.feet + offset;
-		if ( distances[ i ] < float( node.radius ) * node.radius && idMath::Fabs( end.z - origin.z ) < 18.0f ) {
+		if ( WithinNodeRadius( distances[ i ], end.z - origin.z, node.radius ) ) {
 			return indices[ i ];
 		}
 		const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( origin );
@@ -425,6 +467,117 @@ static int FindClosestWaypointForPoint( idEntity &point, const waypointGraph_t &
 	}
 	return -1;
 }
+}
+
+static int RouteEndpoint( const waypointGraph_t &graph, const idAI &actor, const idVec3 &feet ) {
+	int				  indices[ 16 ];
+	float			  distances[ 16 ];
+	const int		  count = CollectNearestNodes( graph, feet, indices, distances );
+	const idVec3	  offset( 0, 0, 24 );
+	const pvsHandle_t pvs  = gameLocal.pvs.SetupCurrentPVS( feet + offset );
+	int				  best = -1;
+	for ( int i = 0; i < count; ++i ) {
+		const waypoint_t &node = graph.nodes[ indices[ i ] ];
+		if ( WithinNodeRadius( distances[ i ], node.feet.z - feet.z, node.radius ) ||
+			 ( gameLocal.pvs.InCurrentPVS( pvs, node.feet + offset ) &&
+			   ClearRouteStep( actor, feet, node.feet, false ) ) ) {
+			best = indices[ i ];
+			break;
+		}
+	}
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	return best;
+}
+
+bool WaypointRoute( const idAI &actor, const idVec3 &origin, const idVec3 &goal, idVec3 &next, int *currentNode,
+					int *nextNode, int *cost ) {
+	if ( currentNode ) {
+		*currentNode = -1;
+	}
+	if ( nextNode ) {
+		*nextNode = -1;
+	}
+	if ( cost ) {
+		*cost = -1;
+	}
+	const waypointGraph_t *graph = NULL;
+	switch ( GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) ) {
+		case gameVariant_t::JK2SP:
+			if ( !jk2::Valid( 0 ) ) {
+				return false;
+			}
+			graph = &jk2::graph;
+			break;
+		case gameVariant_t::JK3MP: {
+			const int instance = actor.GetInstance( );
+			if ( !gameLocal.isServer || instance < 0 || instance >= MAX_INSTANCES || navigation[ instance ].pending ) {
+				return false;
+			}
+			graph = &navigation[ instance ].graph;
+			break;
+		}
+		case gameVariant_t::JK3SP:
+			return WaypointRouteJK3SP( actor, origin, goal, next, currentNode, nextNode, cost );
+		default:
+			return false;
+	}
+	if ( !graph->nodes.Num( ) ) {
+		return false;
+	}
+	const int from = RouteEndpoint( *graph, actor, origin );
+	const int to   = RouteEndpoint( *graph, actor, goal );
+	if ( from < 0 || to < 0 ) {
+		return false;
+	}
+	int best  = -1;
+	int total = 0;
+	if ( from != to ) {
+		// GetBestNodeAltRoute compares the cost *beyond* each neighbor.
+		// The first edge is only added back to report the complete cost.
+		const waypoint_t &start		   = graph->nodes[ from ];
+		const bool		  alternatives = cvarSystem->GetCVarBool( "d_altRoutes" );
+		int				  shortest	   = jk2::InfiniteWaypointCost;
+		for ( int i = start.first; i < start.first + start.count; ++i ) {
+			const int target	= graph->edges[ i ];
+			const int remaining = target == to ? 0 : jk2::RankedPathCost( *graph, target, to );
+			if ( target == from || ( target != to && remaining >= shortest ) ||
+				 graph->costs[ i ] >= jk2::InfiniteWaypointCost - remaining ||
+				 ( alternatives && !ClearRouteStep( actor, start.feet, graph->nodes[ target ].feet, true ) ) ) {
+				continue;
+			}
+			best	 = target;
+			shortest = remaining;
+			total	 = remaining + graph->costs[ i ];
+			if ( target == to ) {
+				break;
+			}
+		}
+		if ( best < 0 ) {
+			return false;
+		}
+	} else {
+		best = from;
+	}
+	// NAV_TestBestNode falls back to our own waypoint at a blind corner.
+	idVec3 step = from == to ? goal : graph->nodes[ best ].feet;
+	if ( !ClearRouteStep( actor, origin, step, true ) ) {
+		best = from;
+		step = graph->nodes[ from ].feet;
+		if ( ( step - origin ).LengthSqr( ) < 1.0f || !ClearRouteStep( actor, origin, step, false ) ) {
+			return false;
+		}
+	}
+	next = step;
+	if ( currentNode ) {
+		*currentNode = from;
+	}
+	if ( nextNode ) {
+		*nextNode = best;
+	}
+	if ( cost ) {
+		*cost = total;
+	}
+	return true;
 }
 
 void ClearArenaWaypoints( ) {
@@ -565,3 +718,18 @@ void SpawnWaypoint( idEntity &marker, gameVariant_t variant, bool smallPoint ) {
 	}
 }
 } // namespace jkx
+
+void jk2::InitWaypoints( ) {
+	if ( combatPointsReady || gameLocal.GameState( ) != GAMESTATE_ACTIVE ) {
+		return;
+	}
+	EnsureWaypoints( );
+	combatPointsReady = true;
+	// CP_FindCombatPointWaypoints runs only after every marker has been
+	// linked. The same binding applies to imported and rebuilt graphs.
+	for ( idEntity *point = gameLocal.spawnedEntities.Next( ); point; point = point->spawnNode.Next( ) ) {
+		if ( point->spawnArgs.GetBool( "combat_point" ) ) {
+			point->spawnArgs.SetInt( "combat_waypoint", jkx::FindClosestWaypointForPoint( *point, graph ) );
+		}
+	}
+}

@@ -1106,3 +1106,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 - **JK3SP** · Replenish mounted ammunition on the weapon recharge deadline · partial · `src/game/jkx/vehicle/Mount.cpp:jkxMount::UpdateWeapons` · `vehicle.weapon-recharge.sp.review1`. RunPrePhysics calls UpdateWeapons for the seat. Both unlinked banks add one round at the recharge interval and stamp lastAmmoInc below capacity. Turret banks and unoccupied updates are not established. [Prior evidence](#reverse-vehicle-weapon-recharge)
 - **JK3MP** · missing. WriteCampaignVehicles skips multiplayerArena (ccf566867) and jkxMount::Spawn removes MP instances before seat setup. The on-foot prediction path has no vehicle state for weapon recharge. [Prior evidence](#reverse-vehicle-weapon-recharge)
+
+### N2 animal steering
+
+Academy SP follows the moving leader's previous point with a raised hull probe. The neighborhood limit applies before filtering the actor list. The distant route remains eligible while the leader stands still. Shared campaign steering owns approach and obstruction response, and native AAS supplies walkable terrain. Retest group spacing, leader changes and release after dismount in the vehicle arena with the N9 gameplay batch. No mount, combat or save credit changes.

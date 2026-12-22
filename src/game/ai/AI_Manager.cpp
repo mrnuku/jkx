@@ -5,6 +5,7 @@
 #include "../Game_local.h"
 #include "AI.h"
 #include "AI_Manager.h"
+#include "../jkx/ai/Waypoints.h"
 
 // openQ4 MP-26: the campaign lets one monster a frame think in full (see, choose
 // a tactic, decide on an attack) and the rest coast; tuned for a handful of
@@ -78,6 +79,9 @@ rvAIManager::RunFrame
 void rvAIManager::RunFrame ( void ){
 	if ( !IsActive() ) {
 		return;
+	}
+	if ( !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		jkx::UpdateCampaignRoutes( );
 	}
 
 	// Rotate the next K active AIs to the back and stamp them for a complex think this frame

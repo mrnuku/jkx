@@ -140,6 +140,12 @@ void jkxTeleporter::Spawn( ) {
 }
 
 bool jkxTeleporter::MapTransfer( const idEntity *source ) {
+	// NAV::TeleportTo calls TeleportPlayer at the authored point. Snapping
+	// down to the floor here would lose the height of an airborne waypoint.
+	if ( source && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP &&
+		 !idStr::Icmp( source->GetEntityDefName( ), "info_map_marker" ) ) {
+		return true;
+	}
 	return source && ( source->IsType( jkxTeleporter::Type ) || source->IsType( jkxWorldTarget::Type ) );
 }
 

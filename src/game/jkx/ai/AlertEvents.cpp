@@ -250,6 +250,7 @@ const alertEvent_t *CheckAlertEvents( idActor &actor, int ignoreAlert, alertLeve
 		// G_RememberAlertEvent consumes the alert even if the caller later
 		// decides its owner is friendly or the stimulus is too weak to pursue.
 		actor.spawnArgs.SetInt( "lastAlertID", pool[ best ].id );
+		RegisterDangerSenseJK3( actor, pool[ best ] );
 	}
 	return best >= 0 ? &pool[ best ] : NULL;
 }

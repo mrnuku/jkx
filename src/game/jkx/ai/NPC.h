@@ -36,6 +36,10 @@ public:
 	}
 	bool HeadsIntoFatalFall( );
 	bool FlyingCreature( ) const;
+	bool DirectRouteSP( const idVec3 &destination );
+	void ClearMoveGoalSP( );
+	bool MoveDirectionSP( const idVec3 &destination, idEntity *goal, idVec3 &seek );
+	bool MoveDirectionJK3MP( const idVec3 &destination, idEntity *goal, idVec3 &seek );
 	bool TargetVisibleJK3MP( idEntity &target, bool replacement = false );
 	bool CanAssignEnemy( const idEntity &candidate ) const;
 	void EnemyAcquired( idEntity &target, bool first, bool scripted );
@@ -74,6 +78,7 @@ public:
 	}
 	bool ApplySaberShoveDelta( idVec3 &delta, float speedScale );
 	void UpdateGait( idVec3 &delta );
+	void UpdateGaitJK3MP( idVec3 &delta );
 	bool PickupTargetItem( idItem &item, int flags );
 	static bool CanThrowActorSP( idActor &caster, idActor &receiver, bool pull, int rank );
 	static void ResistFakePush( idActor &caster, idActor &receiver, int rank );
@@ -121,6 +126,14 @@ protected:
 	bool TransferMoveGoal( jk2::squad_t &group );
 	void Event_PostSpawn( ) override;
 	void SpawnJK3MP( );
+	void UpdateGoalJK3MP( );
+	int					  blockedMovesJK3MP = 0;
+	int					  waypointJK3MP		= -1;
+	int					  goalWaypointJK3MP = -1;
+	idEntityPtr<idEntity> activeGoalJK3MP;
+	int					  sidestepHoldJK3MP	 = 0;
+	int					  sidestepRightJK3MP = 0;
+	int					  blockedCheckJK3MP	 = 0;
 	void Event_BeginJK3MP( );
 	void ThinkJK3MP( );
 	bool SpotWouldTelefragJK3MP( );
