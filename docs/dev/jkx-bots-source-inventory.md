@@ -880,3 +880,13 @@ The native roster exporter now publishes a separate team sound declaration. Stag
 ### F4 waypoint jumps
 
 The earlier charged-bot finding missed the second timer assignment in StandardBotAI (Outcast ai_main.c around 6712 and Academy around 7295). Both games convert remaining charge time to a half-duration jump hold and clear it before the later Force selection block. The waypoint controller now requests that hold, including preparation, shortcut and forward-movement gates. It does not grant levitation. Check the first rising waypoint and an explicitly marked neighbor with and without sufficient rank in F9.
+
+### J9 observer population
+
+The Academy server counted the observer in CheckMinPlayers and removed
+slot zero at 40064 ms. This was the apparent command stall at frame
+2504. Observed anonymous Academy trials now issue one bare addbot per
+requested slot, preserving random selection without automatic removal.
+Unobserved population retains the minimum-player rule. Fail on a lost
+bot slot. A staged Vulkan FFA2 rerun with Alora and Rosh recorded 74
+command samples, 12 cuts, five casts and one bot death over 30 seconds.

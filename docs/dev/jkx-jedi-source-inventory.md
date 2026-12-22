@@ -1710,3 +1710,15 @@ active pulses continue and the paired pose defers the pending kick.
 Outcast and MP do not enter this campaign branch. J9DrainTest covers
 busy entry, sustained input, expiry and both ends of a grab. Repeat the
 Yavin matrix and check for early attack replacement independently.
+
+### J9 Drain follow-up
+
+With the staged game DLL `2CA40788973B59B371DB2D0EA58EB82A13D5AB6DD8AEDD6A86251171B1288B82`,
+Yavin1b produced powered cuts for all six NPC pairs and all three
+player opponents. The matrix originally rejected a transition at
+35808 ms. PM_SaberMoveOkayForKata in OpenJK code/game/bg_pmove.cpp
+11202–11225 allows a start to become a kata on legacy controls.
+Rechecking the recorded trace with this condition passed. The same
+transition failed the new-control check and a replay of the original
+staff-to-kick sequence still failed. The command fixture now pins legacy
+controls. A sampled exchange does not guarantee a Drain draw.
