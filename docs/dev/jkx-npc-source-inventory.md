@@ -5522,3 +5522,7 @@ Academy MP selects authored behavior slots on the server. Cinematic orders retur
 For player.network-pose the server supplies R5 gaze by spawn ID on change and refreshes an active target after 500 ms. Replicas resolve the head locally. Native snapshots continue to transport movement and animation. Check humanoid spine and neck on a converted MP humanoid. JK2MP has no corresponding autonomous NPC spawn path. Its bots retain player command execution.
 
 Batch checks cover command priority, speech and touch eligibility, body timing, Kejim order reload, Jan, Rosh and late-joining arena clients. Source review alone gives no runtime credit.
+
+### N9 clip paths
+
+The dedicated server parsed an unquoted negative loop count as a separate token. Both R5 and Wampa lost the entire animation binding after the first invalid path. Quote locomotion and reaction paths in the native exporter. Check the actual server and late-join animation channels on both actors after regenerating the arena definitions.
