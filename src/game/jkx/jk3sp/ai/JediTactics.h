@@ -24,17 +24,14 @@ inline twinOrder_t KothosOrder( int skill, bool needsHeal, bool ready, float dis
 	return !clear || distanceSquared > 512 * 512 ? twinOrder_t::FOLLOW : twinOrder_t::HOLD;
 }
 
-inline int JediPowerScaleJK3( jk2::jediRank_t rank, int skill, bool kyleBoss, bool bossVsPlayer, bool master ) {
+constexpr int JediPowerScaleJK3( jk2::jediRank_t rank, int skill, bool kyleBoss, bool bossVsPlayer, bool master ) {
 	if ( kyleBoss ) {
 		return 4;
 	}
 	if ( bossVsPlayer ) {
 		return 8 - skill * 2;
 	}
-	if ( master ) {
-		return 1;
-	}
-	return rank == jk2::RANK_ENSIGN ? 2 : rank >= jk2::RANK_LT_JG ? 5 : 0;
+	return JediPowerScale( rank, master );
 }
 
 inline bool JediGripFacingJK3( float yaw, float pitch ) {

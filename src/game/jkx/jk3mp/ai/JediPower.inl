@@ -1,0 +1,334 @@
+#include "JediPower.h"
+#include "../ForceRegen.h"
+#include "../../jk2mp/ForcePowers.h"
+#include "../../mp/Throw.h"
+#include "../../mp/Drain.h"
+#include "../../mp/ForceDefense.h"
+#include "../../force/Lightning.h"
+
+namespace jkx {
+static int JediPowerIndexJK3MP( const char *name ) {
+	static const char *const names[] = { "heal",		  "jump",		   "speed",		"push",	 "pull",
+										 "mindtrick",	  "grip",		   "lightning", "rage",	 "protect",
+										 "absorb",		  "teamheal",	   "teamforce", "drain", "sight",
+										 "saber_offense", "saber_defense", "saberthrow" };
+	static_assert( sizeof( names ) / sizeof( names[ 0 ] ) == forceLoadout_t::Count );
+	for ( int i = 0; i < forceLoadout_t::Count; ++i ) {
+		if ( !idStr::Cmp( name, names[ i ] ) ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+static int JediPowerRankJK3MP( const idDict &args, const char *name ) {
+	return idMath::ClampInt( 0, 3, args.GetInt( va( "force_%s_level", name ) ) );
+}
+
+static void JediEnhancementJK3MP( idDict &args, const enhancementMP_t &state ) {
+	args.SetBool( "force_rage", state.rageUntil != 0 );
+	args.SetBool( "force_absorb", state.absorbUntil != 0 );
+	args.SetBool( "force_protect", state.protectUntil != 0 );
+	args.SetInt( "forceRageRecoveryTime", state.rageRecovery );
+}
+
+static bool JediPowerTraceJK3MP( jkxNPC &self, idEntity &victim, const idVec3 &start, const idVec3 &end ) {
+	trace_t trace;
+	gameLocal.TracePoint( &self, trace, start, end, MASK_SHOT_BOUNDINGBOX, &self );
+	return trace.fraction == 1 || trace.c.entityNum == victim.entityNumber;
+}
+}
+
+bool jkxNPC::JediPowerAvailableJK3MP( const char *power, int overrideCost ) const {
+	return gameLocal.isServer && health > 0 &&
+		   jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3MP &&
+		   jkx::JediPowerReserveJK3MP( jkx::JediPowerIndexJK3MP( power ), jkx::JediPowerRankJK3MP( spawnArgs, power ),
+									   spawnArgs.GetInt( "forcePower", "100" ), overrideCost,
+									   gameLocal.serverInfo.GetInt( "g_forcePowerDisable" ) );
+}
+
+void jkxNPC::JediPowerStopJK3MP( const char *power ) {
+	const int  index = jkx::JediPowerIndexJK3MP( power );
+	const bool grip	 = index == jkx::forceLoadout_t::Grip;
+	if ( !grip && index != jkx::forceLoadout_t::Lightning && index != jkx::forceLoadout_t::Drain ) {
+		return;
+	}
+	if ( !spawnArgs.GetBool( va( "force_%s", power ) ) ) {
+		return;
+	}
+	spawnArgs.SetBool( va( "force_%s", power ), false );
+	const int cooldown = grip ? 3000 : jkx::DrainCooldownMP( jkx::JediPowerRankJK3MP( spawnArgs, power ) );
+	spawnArgs.SetInt( va( "force_%s_ready", power ), gameLocal.time + cooldown );
+	spawnArgs.SetInt( "gripTarget", 0 );
+	if ( spawnArgs.GetInt( "forceHandExtend" ) == 3 ) {
+		spawnArgs.Delete( "forceHandExtend" );
+		spawnArgs.Delete( "forceHandExtendTime" );
+	}
+}
+
+bool jkxNPC::JediPowerStartJK3MP( const char *power ) {
+	using fp = jkx::forceLoadout_t;
+	if ( !JediPowerAvailableJK3MP( power ) || spawnArgs.GetBool( va( "force_%s", power ) ) ) {
+		return false;
+	}
+	const int now	  = gameLocal.time;
+	const int index	  = jkx::JediPowerIndexJK3MP( power );
+	const int rank	  = jkx::JediPowerRankJK3MP( spawnArgs, power );
+	int		  energy  = spawnArgs.GetInt( "forcePower", "100" );
+	const int maximum = spawnArgs.GetInt( "max_health", "100" );
+	if ( index == fp::Heal ) {
+		const int gain = jkx::ForceHeal( true, rank, health, maximum, energy );
+		if ( !gain ) {
+			return false;
+		}
+		health += gain;
+	} else if ( index == fp::Speed ) {
+		int	  until	 = 0;
+		int	  cancel = 0;
+		float scale	 = 1;
+		if ( !jkx::ForceSpeed( rank, now, energy, until, cancel, scale, jkx::gameVariant_t::JK3MP ) ) {
+			return false;
+		}
+		spawnArgs.SetBool( "force_speed", true );
+		spawnArgs.SetInt( "force_speed_until", until );
+	} else if ( index == fp::Rage || index == fp::Absorb || index == fp::Protect ) {
+		if ( !jediEnhancementJK3MP.Toggle( index, rank, now, health, energy, 0, true ) ) {
+			return false;
+		}
+		jkx::JediEnhancementJK3MP( spawnArgs, jediEnhancementJK3MP );
+	} else {
+		idEntity *target = GetEnemy( );
+		if ( !target || !ValidEnemyJK3MP( *target, true ) || !target->IsType( idActor::Type ) ||
+			 spawnArgs.GetInt( "forceHandExtend" ) || spawnArgs.GetInt( va( "force_%s_ready", power ) ) > now ) {
+			return false;
+		}
+		const idVec3 eye	  = jk2::ActorHeadSpot( *this );
+		const idVec3 end	  = target->GetPhysics( )->GetAbsBounds( ).GetCenter( );
+		idVec3		 dir	  = end - eye;
+		const float	 distance = dir.Normalize( );
+		const float	 dot	  = dir * idAngles( dir.ToAngles( ).pitch, move.current_yaw, 0 ).ToForward( );
+		const bool	 clear	  = jkx::JediPowerTraceJK3MP( *this, *target, eye, end );
+		const char	*pose	  = "BOTH_FORCEGRIP_HOLD";
+		int			 hand	  = 3;
+		int			 until	  = now + 20000;
+		if ( index == fp::Push || index == fp::Pull ) {
+			const bool pull = index == fp::Pull;
+			if ( !jkx::ThrowReachMP(
+					 distance, dot,
+					 jkx::JediPowerTraceJK3MP( *this, *target, GetPhysics( )->GetAbsBounds( ).GetCenter( ), end ), true,
+					 clear ) ) {
+				return false;
+			}
+			hand  = pull ? 2 : 1;
+			until = now + jkx::ThrowDuration( pull );
+			pose  = pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH";
+			energy -= 20;
+			if ( target->IsType( jkxMultiplayerPlayer::Type ) ) {
+				static_cast<jkxMultiplayerPlayer *>( target )->ReceiveThrowJK3MP( *this, rank, pull );
+			} else {
+				const int defense  = jkx::JediPowerRankJK3MP( target->spawnArgs, power );
+				const int speed	   = jkx::ThrowSpeed( rank, defense, distance );
+				idVec3	  velocity = dir * ( pull ? -speed : speed );
+				if ( !int( target->GetPhysics( )->GetLinearVelocity( ).z ) ) {
+					velocity.z = Max( 128.0f, velocity.z );
+				}
+				target->GetPhysics( )->SetLinearVelocity( velocity );
+			}
+		} else {
+			if ( index == fp::Grip ) {
+				if ( !clear || distance > 256 || dot <= 0.9f || target->spawnArgs.GetBool( "force_absorb" ) ||
+					 ( target->IsType( jkxMultiplayerPlayer::Type ) &&
+					   static_cast<jkxMultiplayerPlayer *>( target )->HasYsalamiri( ) ) ) {
+					return false;
+				}
+				energy -= 30;
+				spawnArgs.SetInt( "gripTarget", gameLocal.GetSpawnId( target ) );
+				spawnArgs.SetInt( "gripStarted", now );
+				spawnArgs.SetInt( "gripDamageTime", 0 );
+				spawnArgs.SetInt( "gripMoveTime", 0 );
+				spawnArgs.SetInt( "gripDrainTime", 0 );
+				spawnArgs.SetBool( "gripSqueezed", false );
+				until = now + jkx::GripDuration( rank );
+			} else if ( index == fp::Lightning && energy >= 25 ) {
+				pose = "BOTH_FORCELIGHTNING_HOLD";
+				--energy;
+				until = now + 500;
+			} else if ( index == fp::Drain && energy >= 25 ) {
+				until = now + 500;
+			} else {
+				return false;
+			}
+			spawnArgs.SetBool( va( "force_%s", power ), true );
+			spawnArgs.SetInt( "jediPowerEnd", until );
+		}
+		spawnArgs.SetInt( "forceHandExtend", hand );
+		spawnArgs.SetInt( "forceHandExtendTime", hand == 3 ? now + 20000 : until );
+		const int anim = animator.GetAnim( pose );
+		if ( anim ) {
+			animator.PlayAnim( ANIMCHANNEL_TORSO, anim, now, 0 );
+		}
+	}
+	spawnArgs.SetInt( "forcePower", energy );
+	spawnArgs.SetInt( "forceRegenTime", now );
+	return true;
+}
+
+bool jkxNPC::JediArcJK3MP( const idVec3 &eye, const idVec3 &forward, bool drain, int rank ) {
+	jkxNPC	   &self = *this;
+	idEntity   *targets[ MAX_GENTITIES ];
+	const float radius = drain ? jkx::drainRadiusMP : jkx::lightningRadiusMP;
+	int			count  = 0;
+	if ( rank < 3 ) {
+		trace_t trace;
+		gameLocal.TracePoint( &self, trace, eye, eye + forward * 2048, MASK_SHOT_BOUNDINGBOX, &self );
+		if ( trace.fraction <= 0 || trace.fraction >= 1 ) {
+			return false;
+		}
+		targets[ count++ ] = gameLocal.GetTraceEntity( trace );
+	} else {
+		count = gameLocal.EntitiesTouchingBounds( &self, idBounds( eye ).Expand( radius ), MASK_ALL, targets,
+												  MAX_GENTITIES );
+	}
+	const pvsHandle_t pvs = gameLocal.pvs.SetupCurrentPVS( eye );
+	bool			  hit = false;
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *victim = targets[ i ];
+		if ( !victim || !victim->IsType( idActor::Type ) || !victim->fl.takedamage ||
+			 !self.ValidEnemyJK3MP( *victim, true ) ) {
+			continue;
+		}
+		const idBounds &bounds = victim->GetPhysics( )->GetAbsBounds( );
+		idVec3			dir	   = bounds.GetCenter( ) - eye;
+		dir.Normalize( );
+		if ( rank >= 3 && ( !jkx::LightningTarget( bounds.ShortestDistance( eye ), dir * forward, radius ) ||
+							!gameLocal.pvs.InCurrentPVS( pvs, bounds.GetCenter( ) ) ||
+							!jkx::JediPowerTraceJK3MP( self, *victim, eye, bounds.GetCenter( ) ) ) ) {
+			continue;
+		}
+		hit		   = true;
+		int amount = 0;
+		if ( victim->IsType( jkxMultiplayerPlayer::Type ) ) {
+			jkxMultiplayerPlayer &player = static_cast<jkxMultiplayerPlayer &>( *victim );
+			if ( drain ) {
+				amount = player.ReceiveDrainJK3MP( rank );
+			} else {
+				player.ReceiveLightningJK3MP( self, rank );
+			}
+		} else {
+			int		  reserve  = victim->spawnArgs.GetInt( "forcePower", "100" );
+			const int absorb   = victim->spawnArgs.GetBool( "force_absorb" )
+									 ? jkx::JediPowerRankJK3MP( victim->spawnArgs, "absorb" )
+									 : 0;
+			const int residual = jkx::AbsorbConversionMP( rank, absorb, 1, reserve );
+			if ( drain && reserve ) {
+				amount	= jkx::DrainAmountMP( rank, residual );
+				reserve = Max( 0, reserve - amount );
+				victim->spawnArgs.SetInt( "forceRegenTime", gameLocal.time + 800 );
+			}
+			victim->spawnArgs.SetInt( "forcePower", reserve );
+			if ( !drain && residual != 0 ) {
+				victim->Damage( &self, &self, dir, "damage_lightning_mp", residual < 0 ? 1 + JediRandomJK3MP( 2 ) : 1,
+								INVALID_JOINT );
+			}
+		}
+		if ( amount ) {
+			self.health = jkx::DrainHealMP( self.health, self.spawnArgs.GetInt( "max_health", "100" ), amount );
+		}
+	}
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	return hit;
+}
+
+void jkxNPC::JediPowerUpdateJK3MP( ) {
+	const int now	 = gameLocal.time;
+	int		  energy = spawnArgs.GetInt( "forcePower", "100" );
+	const int active = jediEnhancementJK3MP.Active( );
+	if ( active ) {
+		const char *name = jediEnhancementJK3MP.rageUntil	  ? "rage"
+						   : jediEnhancementJK3MP.absorbUntil ? "absorb"
+															  : "protect";
+		jediEnhancementJK3MP.Update( true, jkx::JediPowerRankJK3MP( spawnArgs, name ), now, true, energy, health );
+		jkx::JediEnhancementJK3MP( spawnArgs, jediEnhancementJK3MP );
+	}
+	if ( spawnArgs.GetBool( "force_speed" ) && !jkx::SpeedActive( now, spawnArgs.GetInt( "force_speed_until" ) ) ) {
+		spawnArgs.SetBool( "force_speed", false );
+	}
+	const int hand = spawnArgs.GetInt( "forceHandExtend" );
+	if ( ( hand == 1 || hand == 2 ) && now > spawnArgs.GetInt( "forceHandExtendTime" ) ) {
+		spawnArgs.Delete( "forceHandExtend" );
+		spawnArgs.Delete( "forceHandExtendTime" );
+	}
+	const bool grip		 = spawnArgs.GetBool( "force_grip" );
+	const bool drain	 = spawnArgs.GetBool( "force_drain" );
+	const bool lightning = spawnArgs.GetBool( "force_lightning" );
+	const bool held		 = grip || drain || lightning;
+	if ( held ) {
+		const char *power  = grip ? "grip" : drain ? "drain" : "lightning";
+		const int	rank   = jkx::JediPowerRankJK3MP( spawnArgs, power );
+		const char *button = grip ? "gripping" : drain ? "draining" : "holdLightning";
+		const int	end	   = spawnArgs.GetInt( "jediPowerEnd" );
+		idEntity   *target = GetEnemy( );
+		const bool	down   = spawnArgs.GetInt( button ) > now || ( lightning && rank == 1 && end >= now );
+		if ( !down || !rank || hand != 3 || IsHidden( ) || aifl.scripted || CinematicOrder( ) || health <= 0 ||
+			 !target || !ValidEnemyJK3MP( *target, true ) || now > end ||
+			 now > spawnArgs.GetInt( "forceHandExtendTime" ) || ( !grip && energy < 25 ) ) {
+			JediPowerStopJK3MP( power );
+		} else {
+			const idVec3 eye	  = jk2::ActorHeadSpot( *this );
+			const idVec3 center	  = target->GetPhysics( )->GetAbsBounds( ).GetCenter( );
+			idVec3		 dir	  = center - eye;
+			const float	 distance = dir.Normalize( );
+			const idVec3 forward  = idAngles( dir.ToAngles( ).pitch, move.current_yaw, 0 ).ToForward( );
+			if ( grip ) {
+				int		   next	 = spawnArgs.GetInt( "gripDrainTime" );
+				const bool same	 = spawnArgs.GetInt( "gripTarget" ) == gameLocal.GetSpawnId( target );
+				const bool clear = jkx::JediPowerTraceJK3MP( *this, *target, eye, center );
+				if ( !jkx::JediContinueGripJK3MP( rank, same, now, end, distance, dir * forward, clear ) ||
+					 !jkx::DrainGripJK3MP( now, next, energy ) || target->spawnArgs.GetBool( "force_absorb" ) ||
+					 ( target->IsType( jkxMultiplayerPlayer::Type ) &&
+					   !static_cast<jkxMultiplayerPlayer *>( target )->ReceiveGripJK3MP( *this, rank ) ) ) {
+					JediPowerStopJK3MP( power );
+				} else {
+					spawnArgs.SetInt( "gripDrainTime", next );
+					if ( !target->IsType( idPlayer::Type ) ) {
+						target->spawnArgs.SetInt( "force_grip_until", now + 1000 );
+					}
+					if ( now > spawnArgs.GetInt( "gripDamageTime" ) ) {
+						spawnArgs.SetInt( "gripDamageTime", now + 1000 );
+						target->Damage( this, this, vec3_origin, "damage_force_grip", 2, INVALID_JOINT );
+					}
+					if ( rank > 1 && target->health > 0 && now > spawnArgs.GetInt( "gripMoveTime" ) ) {
+						idVec3 v = target->GetPhysics( )->GetLinearVelocity( );
+						if ( rank == 2 ) {
+							v.z = 30;
+						} else {
+							v				   = eye + forward * 128 + idVec3( 0, 0, 16 ) - center;
+							const float length = v.Normalize( );
+							v *= jkx::GripTransportSpeed( length );
+						}
+						target->GetPhysics( )->SetLinearVelocity( v );
+						spawnArgs.SetInt( "gripMoveTime", now + 300 );
+					}
+					const int squeeze = jkx::GripSqueeze( rank, now - spawnArgs.GetInt( "gripStarted" ),
+														  spawnArgs.GetBool( "gripSqueezed" ) );
+					if ( squeeze && target->health > 0 ) {
+						spawnArgs.SetBool( "gripSqueezed", true );
+						target->Damage( this, this, vec3_origin, "damage_force_grip", squeeze, INVALID_JOINT );
+					}
+				}
+			} else {
+				if ( rank > 1 ) {
+					spawnArgs.SetInt( "jediPowerEnd", now + 500 );
+				}
+				const bool hit = JediArcJK3MP( eye, forward, drain, rank );
+				energy -= drain ? jkx::DrainCostMP( true, rank, hit ) : 1;
+			}
+		}
+	}
+	int		  regen	   = spawnArgs.GetInt( "forceRegenTime" );
+	const int interval = Max( 1, gameLocal.serverInfo.GetInt( "g_forceRegenTime", "200" ) );
+	jkx::RegenerateForceJK3MP( now, interval, held || active || spawnArgs.GetBool( "force_speed" ), false, regen,
+							   energy );
+	spawnArgs.SetInt( "forceRegenTime", regen );
+	spawnArgs.SetInt( "forcePower", energy );
+}

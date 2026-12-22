@@ -63,22 +63,9 @@ bool jkxJedi::TrySpecialJK3( idEntity &opponent ) {
 	}
 	if ( spawnArgs.GetBool( "scepter" ) && OffhandHilt( ) ) {
 		const bool slam = reach <= -16 || ( reach <= 0 && spawnArgs.GetInt( "aggression" ) < 4 );
-		if ( ( slam || ( reach > 50 && reach <= 256 ) ) && JediRandomInt( 21 ) == 0 ) {
-			return slam ? StartSpecialJK3( "BOTH_TAVION_SCEPTERGROUND", "sound/jk3/duelist_slam_warmup.wav", 0 )
-						: StartSpecialJK3( "BOTH_SCEPTER_START", "sound/jk3/duelist_beam.wav", 200 );
+		if ( slam && JediRandomInt( 21 ) == 0 ) {
+			return StartSpecialJK3( "BOTH_TAVION_SCEPTERGROUND", "sound/jk3/duelist_slam_warmup.wav", 0 );
 		}
-	}
-	const int charges = spawnArgs.GetInt( "swordCharges" );
-	if ( charges > 0 && hilt.GetEntity( ) && reach > 256 && gameLocal.time >= spawnArgs.GetInt( "rechargeDebounce" ) &&
-		 spawnArgs.GetInt( "aggression" ) < JediRandomInt( 21 ) && health < spawnArgs.GetInt( "max_health" ) * 0.75f &&
-		 !JediRandomInt( 3 ) &&
-		 ( !opponent.IsType( idPlayer::Type ) ||
-		   !JediRandomInt( 4 - idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) ) ) &&
-		 StartSpecialJK3( "BOTH_TAVION_SWORDPOWER", "sound/jk3/duelist_recharge.wav", 0 ) ) {
-		spawnArgs.SetInt( "swordCharges", charges - 1 );
-		spawnArgs.SetInt( "swordInvincibleUntil", phaseEnd + 10000 );
-		spawnArgs.SetInt( "rechargeDebounce", phaseEnd + 20000 + JediRandomInt( 10001 ) );
-		return true;
 	}
 	return false;
 }

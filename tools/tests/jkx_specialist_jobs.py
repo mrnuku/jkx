@@ -23,14 +23,40 @@ class SpecialistJobs(unittest.TestCase):
             "reborn_dual": (5, 3, 3, 3, 5),
             "reborn_staff": (5, 3, 3, 3, 5),
         }
+        powers = ("push", "pull", "grip", "drain", "lightning", "heal", "speed", "rage",
+                  "absorb", "protect", "sight", "mindtrick", "saberthrow")
+        # assets1.pk3 ext_data/npcs. Absent levels remain unlearned.
+        ranks = {
+            "boba_fett": (0,) * len(powers),
+            "cultist_saber": (0,) * len(powers),
+            "reborn_new": (3, 2, 3, 2, 1, 0, 3, 2, 0, 0, 2, 0, 2),
+            "reborn_dual": (3, 2, 2, 2, 1, 0, 3, 2, 0, 0, 2, 0, 2),
+            "reborn_staff": (3, 2, 2, 2, 1, 0, 3, 2, 0, 0, 2, 0, 2),
+        }
         for role, values in expected.items():
             with self.subTest(role=role):
                 stats = dict(re.findall(r'"(\w+)"\s+"(-?\d+)"', actors[role]))
                 self.assertEqual(tuple(stats.get(key) for key in fields), tuple(map(str, values)))
+                self.assertEqual(tuple(stats.get(f"force_{power}_level") for power in powers),
+                                 tuple(map(str, ranks[role])))
                 if role != "boba_fett":
                     for cue in ("combat", "taunt", "gloat"):
                         for variant in range(1, 4):
                             self.assertIn(f'"snd_{cue}{variant}"', actors[role])
+
+    def test_arena_force_gestures(self):
+        declarations = DEST / TASKS["arena-actors"][1]
+        if not declarations.is_file():
+            self.skipTest("Academy arena cast is not staged")
+        cast = declarations.read_text()
+        for role in ("reborn_new", "reborn_dual", "reborn_staff", "cultist_saber"):
+            with self.subTest(role=role):
+                model = re.search(rf"model\s+jk3_arena_npc_{role}_model\s*\{{(.*?)^\}}", cast, re.M | re.S)
+                self.assertIsNotNone(model)
+                clips = dict(re.findall(r'anim\s+(\w+)\s+"([^"]+)"', model[1]))
+                for pose in ("BOTH_FORCEPUSH", "BOTH_FORCEPULL", "BOTH_FORCEGRIP_HOLD", "BOTH_FORCELIGHTNING_HOLD"):
+                    self.assertIn(pose, clips)
+                    self.assertTrue((DEST / clips[pose]).is_file(), clips[pose])
 
     def test_arena_hilt_sockets(self):
         declarations = DEST / TASKS["arena-actors"][1]

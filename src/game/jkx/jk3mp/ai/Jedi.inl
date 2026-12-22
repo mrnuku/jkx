@@ -1,4 +1,5 @@
 #include "Jedi.h"
+#include "JediForce.h"
 #include "../../weapon/SaberEquipment.h"
 #include "../../ai/JediPrediction.h"
 #include "../../ai/JediDirection.h"
@@ -328,7 +329,8 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 	if ( !chase && enemyMove ) {
 		StopMove( MOVE_STATUS_DONE );
 	}
-	if ( !jkx::ClearPathToSpot( *this, &target, info.destination ) ) {
+	if ( !jkx::JediPowerHeldJK3MP( spawnArgs.GetBool( "force_grip" ), spawnArgs.GetInt( "force_grip_level" ) ) &&
+		 !jkx::ClearPathToSpot( *this, &target, info.destination ) ) {
 		const bool recent =
 			jk2::JediRecentOpponent( now, spawnArgs.GetInt( "enemyLastSeenTime" ),
 									 spawnArgs.GetInt( "seenDuelEnemy" ) == gameLocal.GetSpawnId( &target ) );
@@ -362,11 +364,22 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 	spawnArgs.SetInt( "enemyLastSeenTime", now );
 	spawnArgs.SetInt( "seenDuelEnemy", gameLocal.GetSpawnId( &target ) );
 	int aggression = spawnArgs.GetInt( "aggression", "3" );
-	if ( jkx::JediRefreshRoam( spawnArgs, now, JediRandomJK3MP ) && actor ) {
-		const int delta = jkx::JediRoamAggression(
-			jkxWeaponFire::Equipped( target ),
-			target.spawnArgs.GetBool( "saber_active", target.IsType( idPlayer::Type ) ? "1" : "0" ), reach,
-			target.spawnArgs.GetInt( "attackDebounceTime" ), now, false );
+	if ( jkx::JediRefreshRoam( spawnArgs, now, JediRandomJK3MP ) ) {
+		if ( spawnArgs.GetBool( "force_rage" ) || spawnArgs.GetInt( "forceRageRecoveryTime" ) > now ) {
+			const int change = spawnArgs.GetBool( "force_rage" )
+								   ? JediRandomJK3MP( 4 )
+								   : jkx::JediRecoveringRageJK3MP( JediRandomJK3MP( 32768 ) );
+			aggression =
+				jkx::JediClampAggression( aggression + change, jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Player,
+										  jkx::ForceClass( *this, "desann" ) );
+			spawnArgs.SetInt( "aggression", aggression );
+		}
+		const int delta =
+			actor ? jkx::JediRoamAggression(
+						jkxWeaponFire::Equipped( target ),
+						target.spawnArgs.GetBool( "saber_active", target.IsType( idPlayer::Type ) ? "1" : "0" ), reach,
+						target.spawnArgs.GetInt( "attackDebounceTime" ), now, false )
+				  : 0;
 		if ( delta ) {
 			aggression =
 				jkx::JediClampAggression( aggression + delta, jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Player,
@@ -376,36 +389,7 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 	}
 	JediStrafeJK3MP( target );
 	JediCombatEventsJK3MP( );
-	aggression = spawnArgs.GetInt( "aggression", "3" );
-	if ( reach > 384 ) {
-		JediPursuitSpeechJK3MP( *this, target, reach, false );
-	}
-	jkx::jediStepMP_t step = jkx::JediDistanceJK3MP(
-		reach, aggression, enemyGrounded, jkx::TimerDone( spawnArgs, "parryTime", now ), spawnArgs.GetInt( "rank" ),
-		spawnArgs.GetBool( "dontFire" ), target.spawnArgs.GetInt( "force_grip_until" ) > now );
-	if ( !jkx::TimerDone( spawnArgs, "taunting", now ) ) {
-		step				= jkx::jediStepMP_t::Hold;
-		const int remaining = spawnArgs.GetInt( "forceHandExtend" ) == jkx::handExtendJediTauntJK3MP
-								  ? spawnArgs.GetInt( "forceHandExtendTime" ) - now
-								  : 0;
-		if ( jkx::JediTauntIgniteJK3MP( reach, remaining ) ) {
-			SaberActiveJK3MP( true, true );
-			if ( reach <= 64 ) {
-				jediAttackJK3MP = true;
-				spawnArgs.Delete( "taunting" );
-			}
-		}
-	} else if ( spawnArgs.GetInt( "lock_won_enemy" ) == gameLocal.GetSpawnId( &target ) ) {
-		step = reach > 0 ? jkx::jediStepMP_t::Advance : jkx::jediStepMP_t::Hold;
-		if ( !actor || jkx::JediLockLostJK3MP( reach, static_cast<idActor &>( target ).GetPainDebounceTime( ), now ) ) {
-			spawnArgs.Delete( "lock_won_enemy" );
-		}
-		spawnArgs.Delete( "strafeLeft" );
-		spawnArgs.Delete( "strafeRight" );
-	} else if ( jkxWeaponFire::Equipped( target ) == jkx::weapon_t::WP_SABER &&
-				target.spawnArgs.GetInt( "saberLockTime" ) > now && spawnArgs.GetInt( "saberLockTime" ) < now ) {
-		step = reach < 64 ? jkx::jediStepMP_t::Retreat : jkx::jediStepMP_t::Hold;
-	}
+	const jkx::jediStepMP_t step = JediCombatDistanceJK3MP( target, reach, enemyGrounded );
 	if ( step == jkx::jediStepMP_t::Advance ) {
 		SaberActiveJK3MP( true, true );
 	}
@@ -434,8 +418,9 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 		JediEvasionJK3MP( static_cast<idActor &>( target ), info.moveDirection, info.direction, info.distance );
 	}
 	JediTimersApplyJK3MP( );
+	JediApplyPowersJK3MP( );
 	if ( !spawnArgs.GetBool( "saberInFlight" ) && !spawnArgs.GetBool( "saber_inflight" ) &&
-		 ( jkx::TimerDone( spawnArgs, "gripping", now ) || spawnArgs.GetInt( "force_grip_level" ) < 2 ) ) {
+		 !jkx::JediPowerHeldJK3MP( spawnArgs.GetBool( "force_grip" ), spawnArgs.GetInt( "force_grip_level" ) ) ) {
 		if ( JediAttackDecideJK3MP( target, reach ) ) {
 			spawnArgs.Delete( "taunting" );
 		} else {
@@ -518,6 +503,7 @@ void jkxNPC::JediBehaviorJK3MP( ) {
 	}
 	JediPursueJK3MP( *target );
 	JediFinishAttackJK3MP( );
+	JediMatchSpeedJK3MP( *target );
 	const int now = gameLocal.time;
 	if ( spawnArgs.GetInt( "enemyCheckDebounceTime" ) < now && spawnArgs.GetInt( "weaponUntil" ) <= now &&
 		 jkx::TimerDone( spawnArgs, "forceJumpChasing", now ) ) {

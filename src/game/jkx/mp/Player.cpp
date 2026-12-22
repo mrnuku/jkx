@@ -4097,8 +4097,14 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		cmd.upmove = 0;
 	}
 	if ( predicted.lifted ) {
-		if ( !gameLocal.isClient && ( !gripOwner.GetEntity( ) ||
-									  gripOwner.GetEntity( )->predicted.gripTarget != gameLocal.GetSpawnId( this ) ) ) {
+		// A client replays the replicated lift bit. On the server the caster
+		// owns the live pair, separately from the victim's one-second sound tail.
+		idActor	 *caster = gripOwner.GetEntity( );
+		const int held	 = !caster ? 0
+						   : caster->IsType( jkxMultiplayerPlayer::Type )
+							   ? static_cast<jkxMultiplayerPlayer *>( caster )->predicted.gripTarget
+							   : caster->spawnArgs.GetInt( "gripTarget" );
+		if ( !gameLocal.isClient && ( !caster || held != gameLocal.GetSpawnId( this ) ) ) {
 			predicted.lifted = false;
 		} else {
 			// PM_FLOAT uses collision-aware flight without player acceleration.
@@ -6728,14 +6734,22 @@ bool jkxMultiplayerPlayer::PickupDroppedWeapon( const idDict &args ) {
 }
 
 void jkxMultiplayerPlayer::ApplyThrow( jkxMultiplayerPlayer &target, int rank, bool pull ) {
-	const int residual = AbsorbConversionMP( target, rank, 20 );
+	target.ApplyThrowFromMP( *this, rank, pull );
+}
+
+void jkxMultiplayerPlayer::ApplyThrowFromMP( idActor &caster, int rank, bool pull ) {
+	jkxMultiplayerPlayer &target = *this;
+	jkxMultiplayerPlayer *player =
+		caster.IsType( jkxMultiplayerPlayer::Type ) ? static_cast<jkxMultiplayerPlayer *>( &caster ) : NULL;
+	// Outcast plays the absorption cue on the player caster.
+	const int residual = ( player ? player : this )->AbsorbConversionMP( target, rank, 20 );
 	if ( residual >= 0 ) {
 		// Even a fully absorbed shove reaches the minimum speed clamp.
 		rank = residual;
 	}
-	const bool	 academy	  = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool	 academy	  = caster.GetGameTitle( ) == jkx::GAME_JK3;
 	const bool	 siegePull	  = academy && pull && jkx::SiegeJK3MP( );
-	const idVec3 towardCaster = GetPhysics( )->GetOrigin( ) - target.GetPhysics( )->GetOrigin( );
+	const idVec3 towardCaster = caster.GetPhysics( )->GetOrigin( ) - target.GetPhysics( )->GetOrigin( );
 	const float	 yaw	 = siegePull ? idMath::AngleNormalize180( towardCaster.ToYaw( ) - target.viewAngles.yaw ) : 0;
 	const int defense = jkx::ThrowDefense( target.ForceRank( pull ? "force_pull_level" : "force_push_level" ),
 										   target.usercmd.forwardmove || target.usercmd.rightmove );
@@ -6761,11 +6775,11 @@ void jkxMultiplayerPlayer::ApplyThrow( jkxMultiplayerPlayer &target, int rank, b
 		target.predicted.hand			= jkx::handExtend_t::QuickKnockdown;
 		target.predicted.handUntil		= gameLocal.time + ( academy ? 700 : 1100 );
 	}
-	if ( predicted.grippedUntil > gameLocal.time && target.predicted.gripUntil &&
-		 target.predicted.gripTarget == gameLocal.GetSpawnId( this ) &&
+	if ( player && player->predicted.grippedUntil > gameLocal.time && target.predicted.gripUntil &&
+		 target.predicted.gripTarget == gameLocal.GetSpawnId( player ) &&
 		 rank >= target.ForceRank( "force_grip_level" ) ) {
 		target.StopGrip( 1000 );
-		predicted.grippedUntil = 0;
+		player->predicted.grippedUntil = 0;
 	}
 	const int speed	   = jkx::ThrowSpeed( rank, counter, distance );
 	idVec3	  velocity = dir * ( pull ? -speed : speed );
@@ -6776,11 +6790,11 @@ void jkxMultiplayerPlayer::ApplyThrow( jkxMultiplayerPlayer &target, int rank, b
 		target.predicted.enhancement.pushEffectTime = gameLocal.time + 600;
 	}
 	target.GetPhysics( )->SetLinearVelocity( velocity );
-	target.RememberPusher( this );
+	target.RememberPusher( &caster );
 	if ( d_predictionLog.GetBool( ) ) {
 		gameLocal.Printf(
 			"JKX_SHOVE slot=%d target=%d pull=%d rank=%d counter=%d speed=%d vz=%.2f hand=%d ready=%d frame=%d\n",
-			entityNumber, target.entityNumber, pull, rank, counter, speed, velocity.z,
+			caster.entityNumber, target.entityNumber, pull, rank, counter, speed, velocity.z,
 			target.predicted.handUntil - gameLocal.time, target.predicted.throwReady - gameLocal.time,
 			gameLocal.framenum );
 	}
@@ -6822,7 +6836,11 @@ bool jkxMultiplayerPlayer::ForcePowerUsableOn( jkxMultiplayerPlayer &target, int
 	if ( jkx::DuelOpponentMP( *this ) >= 0 || jkx::DuelOpponentMP( target ) >= 0 ) {
 		return false;
 	}
-	const jkx::forceUseMP_t use		  = ForceUse( );
+	return target.AffectedByPowerMP( ForceUse( ), power );
+}
+
+bool jkxMultiplayerPlayer::AffectedByPowerMP( const jkx::forceUseMP_t &use, int power ) {
+	jkxMultiplayerPlayer   &target	  = *this;
 	const bool				ysalamiri = target.HasYsalamiri( );
 	if ( use.GripAbsorbed( power, ysalamiri, target.predicted.enhancement.absorbUntil, gameLocal.time ) ) {
 		target.AbsorbHitJK3MP( );
@@ -7398,26 +7416,35 @@ void jkxMultiplayerPlayer::ForceLightningDamage( idEntity &victim, const idVec3 
 		return;
 	}
 	jkxMultiplayerPlayer &target = static_cast<jkxMultiplayerPlayer &>( victim );
-	const bool			  academy = GetGameTitle( ) == jkx::GAME_JK3;
+	target.ApplyLightningFromMP( *this, ForceRank( "force_lightning_level" ), GetCurrentWeapon( ) == 12, direction,
+								 impactPoint );
+}
+
+void jkxMultiplayerPlayer::ApplyLightningFromMP( idActor &caster, int rank, bool melee, const idVec3 &direction,
+												 const idVec3 &impactPoint ) {
+	jkxMultiplayerPlayer &target = *this;
+	idEntity			 &victim = target;
+	jkxMultiplayerPlayer *player =
+		caster.IsType( jkxMultiplayerPlayer::Type ) ? static_cast<jkxMultiplayerPlayer *>( &caster ) : NULL;
+	const bool academy = caster.GetGameTitle( ) == jkx::GAME_JK3;
 	if ( academy && !target.spectating && target.predicted.enhancement.noLightningTime >= gameLocal.time ) {
 		target.predicted.forcePower = Min( 100, target.predicted.forcePower + 1 );
 		return;
 	}
-	if ( target.spectating || !ForcePowerUsableOn( target, jkx::forceLoadout_t::Lightning ) ) {
+	if ( target.spectating || !( player ? player->ForcePowerUsableOn( target, jkx::forceLoadout_t::Lightning )
+										: AffectedByPowerMP( { true }, jkx::forceLoadout_t::Lightning ) ) ) {
 		return;
 	}
 	const int before = victim.health;
-	const int rank	   = ForceRank( "force_lightning_level" );
 	const int roll	   = 1 + gameLocal.random.RandomInt( 2 );
-	const int residual = AbsorbConversionMP( target, rank, 1 );
+	const int residual = ( player ? player : this )->AbsorbConversionMP( target, rank, 1 );
 	if ( academy && residual >= 0 ) {
 		target.predicted.enhancement.noLightningTime = gameLocal.time + jkx::LightningImmunityMP( residual );
 		target.SendEnhancementMP( );
 	}
-	const int damage =
-		jkx::LightningDamageMP( academy, GetCurrentWeapon( ) == 12, rank, residual < 0 ? roll : int( residual > 0 ) );
+	const int damage = jkx::LightningDamageMP( academy, melee, rank, residual < 0 ? roll : int( residual > 0 ) );
 	if ( damage ) {
-		jkx::DamageAtContactMP( victim, this, this, direction, "damage_lightning_mp", damage, INVALID_JOINT,
+		jkx::DamageAtContactMP( victim, &caster, &caster, direction, "damage_lightning_mp", damage, INVALID_JOINT,
 								impactPoint );
 	}
 	if ( academy && !gameLocal.random.RandomInt( 3 ) ) {
@@ -7435,8 +7462,8 @@ void jkxMultiplayerPlayer::ForceLightningDamage( idEntity &victim, const idVec3 
 	}
 	target.DempDecloakJK3MP( );
 	if ( d_predictionLog.GetBool( ) ) {
-		gameLocal.Printf( "JKX_SHOCK slot=%d target=%d time=%d before=%d hp=%d\n", entityNumber, victim.entityNumber,
-						  gameLocal.time, before, victim.health );
+		gameLocal.Printf( "JKX_SHOCK slot=%d target=%d time=%d before=%d hp=%d\n", caster.entityNumber,
+						  victim.entityNumber, gameLocal.time, before, victim.health );
 	}
 }
 

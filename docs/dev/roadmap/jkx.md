@@ -481,6 +481,8 @@ Reuse N0–N9 wherever the same decisions apply. Give each specialist its own ve
 
 [J5 attack selection](../jkx-jedi-source-inventory.md#j5-attack-requests-and-contact) adds campaign kick and kata choices, arena saber execution and contact feedback. J6 owns close Drain ordering. J7 owns NPC locks, flight and equipment-specific chains. J9 owns live qualification.
 
+[J6 Force arbitration](../jkx-jedi-source-inventory.md#j6-force-and-saber-arbitration) covers campaign power choices, interrupted holds, Academy Rage and server NPC casting. Release, policy, RBSP and staged profile checks passed. J7 owns arena flight and locks, J8 named exceptions and J9 live qualification.
+
 Build on N1–N8 perception and movement, S0–S8 saber execution and F0–F9 Force decisions. Record both the chosen tactic and whether the receiving controller accepted it. Keep the existing Outcast duel behavior as a regression reference.
 
 | ID | Scope | Acceptance |

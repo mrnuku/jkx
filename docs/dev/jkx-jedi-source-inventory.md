@@ -1532,3 +1532,54 @@ against a human and another NPC, animated hilt alignment, taunt interruption,
 remote impacts, visibility re-entry, save continuity and JK2 regressions.
 Current NPC guards use body contacts. A lock-won condition alone does not
 prove that an NPC pair can enter or win a lock. No live result is claimed.
+
+## J6 Force and saber arbitration
+
+**Decision trace.** Compared Raven 85f5846 and d71d53e with OpenJK
+260c59c2 and JKX 4fd6ec9d7, 81526c658 and 8441dbd94. Both campaigns
+run Jedi_CombatDistance before selecting an attack. A strong Grip keeps the
+turn. An interrupted timer draws a recovery delay. Academy checks Drain
+separately after Grip, including the case where both timers survived.
+Its close Drain opportunity precedes a kick or a defensive push. Active
+back-off still owns movement when a Grip rush would otherwise win.
+
+**Choice and fallback.** The rank scale and ranged opportunity are shared
+by both campaigns and Academy arena NPCs. Outcast checks reserve at selection
+and checks the actual power on use. Academy SP checks knowledge and
+restrictions earlier, has boss and Yoda draws, and spends only one
+long-range opportunity on Tavion's sword recharge. A failed request can
+still consume the opportunity. Academy MP leaves mid-range Drain disabled
+and can request close Drain at 20 even though activation requires 25.
+The server applies queued actions after evasion. JK2MP player and bot
+commands have no autonomous Jedi_CombatDistance caller.
+
+**Activation and resistance.** NPC_ParseParms supplies arena ranks. The
+server owns timed channels, energy, movement and damage. Incoming casts
+use the player receiver for counters, absorption, lift and energy. Grip
+tracks a spawn identity and drops through cover even at rank three.
+Only the server needs the caster reference. No new snapshot or save
+fields. Both Academy paths change aggression and clear timers before the
+Rage start gate. Only SP calls Jedi_RageStop on power removal. In both
+pinned and current codemp the sole call to WP_ResistForcePush sits inside
+the uncalled Boba_StopKnockdown. The MP push-failure cue is inactive.
+SP BindVoiceProfile resolves pushfail where present. Keep the Academy
+cue partial until the profile and three-second debounce are heard on
+a resisted enemy push. Jedi_StopKnockdown selects the escape direction,
+resets pain and dispatches the actor jump cue.
+
+**Batch checks.** LLVM 23.1.7 Release and fresh resolver diagnostics passed
+for the affected translation units. Combat policy and RBSP fixtures passed.
+The native arena job staged 931 files and all five specialist job checks
+passed, including thirteen power ranks per profile on five actors and
+sixteen gesture bindings across four equipped rigs. Linked
+and staged DLL SHA-256 matched at
+C3A5439B9C7E88C21FCB93177D8FDF95E1571059E6ECF3BC39C3E57C2F82244E.
+
+**Pending.** J7 owns arena NPC saber flight and lock entry. Check that the
+alternate request starts a throw and that a locked defender can push.
+J8 owns named overrides and gloat recovery. Check Heal after target death.
+J9 owns live Vulkan checks for SP draw order and interrupted casts, MP
+Grip release on removal, hit feedback, remote gestures, resource recovery
+and Outcast regressions. Arena NPC pushes use the chosen enemy. Multi-target
+throws and environmental credit need the MP Force and hazard owners to
+check a second target and a lethal ledge. No live result is claimed here.

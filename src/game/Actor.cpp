@@ -3489,6 +3489,17 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 		scale *= static_cast<idActor *>( attacker )->GetDamageDealtScale();
 	}
 	int	damage = damageDef->GetInt( "damage" ) * scale;
+	jkxNPC *arenaJedi = gameLocal.isMultiplayer && gameLocal.isServer && health > 0 &&
+								GetGameTitle( ) == jkx::GAME_JK3 && IsType( jkxNPC::Type ) &&
+								( spawnArgs.GetBool( "force_protect" ) || spawnArgs.GetBool( "force_rage" ) ) &&
+								!damageDef->GetBool( "noProtection" )
+							? static_cast<jkxNPC *>( this )
+							: NULL;
+	if ( arenaJedi && spawnArgs.GetBool( "force_rage" ) ) {
+		// G_Damage halves the original hit independently of the later
+		// client-only reduction, before armor and location handling.
+		damage /= 2;
+	}
 
 	// openQ4 MP-26: apply Horde modifiers (Instagib, Wildcard Gauntlet Storm) before
 	// GetDamageForLocation so modified player damage scales armor/weakpoint pools too.
@@ -3567,6 +3578,9 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 		}
 	}
 
+	if ( arenaJedi && damage > 0 ) {
+		damage = arenaJedi->JediDefendDamageJK3MP( damage, *attacker, *inflictor );
+	}
 	if ( !noDmgFeedback ) {
 		// inform the attacker that they hit someone
 		attacker->DamageFeedback( this, inflictor, damage );

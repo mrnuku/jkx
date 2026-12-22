@@ -51,7 +51,7 @@ bool jkxNPC::JediAttackDecideJK3MP( idEntity &target, int reach ) {
 		spawnArgs.Delete( "attackDebounceTime" );
 		spawnArgs.Delete( "saberBlocked" );
 	}
-	if ( !jediAttackJK3MP ) {
+	if ( !jediAttackJK3MP && !jediAltAttackJK3MP ) {
 		// ShootThink sets both clocks to now for WP_SABER. Weapon time
 		// limits actual swings independently of these input requests.
 		if ( now < spawnArgs.GetInt( "shotTime" ) ) {
@@ -60,6 +60,9 @@ bool jkxNPC::JediAttackDecideJK3MP( idEntity &target, int reach ) {
 		jediAttackJK3MP = true;
 		spawnArgs.SetInt( "shotTime", now );
 		spawnArgs.SetInt( "attackDebounceTime", now );
+	}
+	if ( !jediAttackJK3MP ) {
+		return false;
 	}
 	if ( jk2::JediAttackStrafe( JediRandomJK3MP, request, jediRightJK3MP != 0 ) ) {
 		// The shipped strafe test subtracts currentAngles, not the origin.
@@ -125,7 +128,7 @@ void jkxNPC::JediFinishAttackJK3MP( ) {
 	// Jedi_Attack clears steering in the air before the movement
 	// command selects the saber cut. Duck takes priority over jump.
 	if ( !physicsObj.OnGround( ) || !spawnArgs.GetBool( "chaseEnemies", "1" ) ||
-		 ( spawnArgs.GetBool( "force_healing" ) && spawnArgs.GetInt( "force_heal_level" ) < 2 ) ) {
+		 ( spawnArgs.GetBool( "force_heal" ) && spawnArgs.GetInt( "force_heal_level" ) < 2 ) ) {
 		jediForwardJK3MP = 0;
 		jediRightJK3MP	 = 0;
 	}
@@ -133,16 +136,20 @@ void jkxNPC::JediFinishAttackJK3MP( ) {
 		jediUpJK3MP = -127;
 	}
 	const jkx::saberMoveName_t pose = static_cast<jkx::saberMoveName_t>( spawnArgs.GetInt( "saberMove" ) );
-	if ( spawnArgs.GetBool( "dontFire" ) || jkx::SaberInBrokenParry( pose ) || jkx::JediFlyingBladeJK3MP( spawnArgs ) ||
-		 spawnArgs.GetBool( "saberInWater" ) ||
-		 ( spawnArgs.GetBool( "force_healing" ) && spawnArgs.GetInt( "force_heal_level" ) < 3 ) ) {
+	if ( jkx::SaberInBrokenParry( pose ) || jkx::JediFlyingBladeJK3MP( spawnArgs ) ) {
 		jediAttackJK3MP = false;
+	}
+	if ( spawnArgs.GetBool( "dontFire" ) ||
+		 ( spawnArgs.GetBool( "saberInWater" ) && !jkx::JediFlyingBladeJK3MP( spawnArgs ) ) ||
+		 ( spawnArgs.GetBool( "force_heal" ) && spawnArgs.GetInt( "force_heal_level" ) < 3 ) ) {
+		jediAttackJK3MP	   = false;
+		jediAltAttackJK3MP = false;
 	}
 	// The controller advances after idAI::Think. On the exact frame a
 	// windup ends, let it commit the strike before accepting another cut.
 	const bool busy = spawnArgs.GetInt( "weaponUntil" ) > now ||
 					  ( arenaSaberMoves.get( ) && arenaSaberMoves->Phase( ) == jkxSaberMoveController::PHASE_START );
-	if ( busy || jediAttackJK3MP ) {
+	if ( busy || jediAttackJK3MP || jediAltAttackJK3MP ) {
 		spawnArgs.SetInt( "saberLevelDebounce", now + 1000 + JediRandomJK3MP( 4001 ) );
 	} else if ( jkx::TimerDone( spawnArgs, "saberLevelDebounce", now ) && !JediRandomJK3MP( 11 ) ) {
 		JediAdjustStyleJK3MP( 1 + JediRandomJK3MP( 3 ) );
