@@ -10,6 +10,7 @@
 #include "../movement/HullClearance.inl"
 #include "../OutcastRandom.h"
 #include "../weapon/WeaponFire.h"
+#include "../weapon/SaberBlade.h"
 #include "../jk3sp/ai/Infantry.h"
 
 static const idEventDef AI_BobaRespawn( "<bobaRespawn>" );
@@ -301,9 +302,90 @@ bool jkxStormtrooper::InvestigationDestination( const idVec3 &position, idVec3 &
 	return found;
 }
 
+static bool SpecialistDanger( const jkxStormtrooper &actor ) {
+	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( actor );
+	return weapon == jkx::weapon_t::WP_THERMAL ||
+		   ( ( weapon == jkx::weapon_t::WP_DISRUPTOR || weapon == jkx::weapon_t::WP_TUSKEN_RIFLE ) &&
+			 actor.spawnArgs.GetBool( "alt_fire" ) );
+}
+
+bool jkxStormtrooper::CheckCombatDanger( ) {
+	if ( gameLocal.isMultiplayer || !jkx::TimerDone( spawnArgs, "flee", gameLocal.time ) ||
+		 gameLocal.time < spawnArgs.GetInt( "dangerCheckTime" ) ) {
+		return false;
+	}
+	spawnArgs.SetInt( "dangerCheckTime", gameLocal.time + 100 );
+	return RespondToDanger( jkx::CheckAlertEvents( *this, -1, jkx::alertLevel_t::DANGER ) );
+}
+
+// NPC_CheckForDanger consumes the decision even when NPC_StartFlee finds
+// no escape. In particular an armed Outcast soldier may just stand fast.
+bool jkxStormtrooper::RespondToDanger( const jkx::alertEvent_t *event ) {
+	const jkx::dangerReaction_t action = jkx::CheckForDanger( *this, event );
+	if ( action == jkx::dangerReaction_t::Ignore ) {
+		return false;
+	}
+	const int now = gameLocal.time;
+	if ( action == jkx::dangerReaction_t::Duck ) {
+		spawnArgs.SetInt( "duck", now + 2000 );
+		// The solitary attack path never visits the squad posture owner.
+		if ( enemy.ent && !move.fl.moving && !move.fl.crouching && !aifl.scripted &&
+			 idStr::Icmp( spawnArgs.GetString( "npc_class" ), "assassin_droid" ) ) {
+			SetCombatPointCrouch( true );
+			spawnArgs.SetBool( "dangerDuck", true );
+		}
+		return false;
+	}
+	// A running ICARUS move keeps the actor's destination. A scripted
+	// escape takes precedence over both the attacker and the cover search.
+	if ( aifl.scripted || spawnArgs.GetInt( "navgoal_riding_goal" ) || ActivateBehaviorSlot( "fleescript" ) ) {
+		return true;
+	}
+	idEntityPtr<idEntity> owner;
+	owner.SetSpawnId( event->ownerSpawnId );
+	idEntity *source = owner.GetEntity( );
+	if ( source && source->IsType( idActor::Type ) && source->health > 0 && IsAllowedTarget( source ) ) {
+		SetEnemy( source );
+	}
+	const jkx::weapon_t weapon	= jkxWeaponFire::Equipped( *this );
+	const bool			unarmed = weapon == jkx::weapon_t::WP_NONE;
+	const bool			hidden	= jkx::SeekHiddenCover( event->level, unarmed, jk2::CurrentSquadSize( *this ), health );
+	ReleaseCombatPoint( );
+	const bool covered = MoveToRetreatPoint( false, &event->position, hidden );
+	if ( !covered && !AcademyBehavior( ) && !unarmed ) {
+		return true;
+	}
+	spawnArgs.Delete( "investigateUntil" );
+	spawnArgs.Delete( "investigateWalk" );
+	spawnArgs.Delete( "fleeGoalEntity" );
+	// Academy can navigate away from danger even while armed. Normal
+	// ranged danger instead leaves its ordinary combat behavior active.
+	const bool escape = AcademyBehavior( )
+							? event->level > jkx::alertLevel_t::DANGER || unarmed ||
+								  weapon == jkx::weapon_t::WP_MELEE || weapon == jkx::weapon_t::WP_TUSKEN_STAFF
+							: !covered;
+	spawnArgs.SetBool( "dangerEscape", escape );
+	spawnArgs.SetBool( "fleeOnWaypoints", escape );
+	if ( covered ) {
+		spawnArgs.SetInt( "fleeGoalEntity", spawnArgs.GetInt( "cp_point" ) );
+	} else {
+		StopMove( MOVE_STATUS_DONE );
+		spawnArgs.SetVector( "investigateGoal", event->position );
+		spawnArgs.SetVector( "fleeGoal", AcademyBehavior( ) ? physicsObj.GetOrigin( ) : event->position );
+	}
+	const bool brief = action == jkx::dangerReaction_t::SHORT_FLEE;
+	spawnArgs.SetInt( "attackDelay", now + DecisionDelay( 500, 2500 ) );
+	spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::RETREAT ) );
+	spawnArgs.SetInt( "flee", now + ( brief ? DecisionDelay( 1000, 3000 ) : DecisionDelay( 3000, 6000 ) ) );
+	spawnArgs.SetInt( "panic", now + DecisionDelay( 1000, 4000 ) );
+	spawnArgs.SetInt( "duck", now );
+	return true;
+}
+
 void jkxStormtrooper::InvestigateEvent( const idVec3 &position, int level ) {
-	const bool searching = spawnArgs.GetInt( "investigateUntil" ) > gameLocal.time;
-	const int  count	 = Min( 4, spawnArgs.GetInt( "investigateCount" ) + ( searching ? 2 : 1 ) );
+	const bool searching =
+		spawnArgs.GetInt( "investigateUntil" ) >= gameLocal.time && spawnArgs.FindKey( "investigateUntil" );
+	const int  count	 = jkx::InvestigationCount( spawnArgs.GetInt( "investigateCount" ), searching );
 	idVec3	   goal		 = position;
 	const bool walk		 = level > int( jkx::alertLevel_t::MINOR ) && count > 1 && RangedChaseEnabled( ) &&
 						   InvestigationDestination( position, goal );
@@ -344,17 +426,22 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 	}
 	enemy.checkTime		= gameLocal.time;
 	const bool sleeping = !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_sleep" );
-	const bool look =
-		spawnArgs.GetBool( "look_for_enemies", "1" ) && gameLocal.time >= spawnArgs.GetInt( "mind_trick_until" );
-	if ( !sleeping && look && CheckPlayerTeamStealth( ) ) {
+	const bool investigating = spawnArgs.FindKey( "investigateUntil" ) != NULL;
+	const bool confused		 = spawnArgs.GetInt( "mind_trick_until", "-1" ) >= gameLocal.time;
+	// Outcast's released investigation (unlike its patrol and later
+	// OpenJK) always scans for players and polls new alerts.
+	const bool outcastSearch = investigating && !AcademyBehavior( );
+	const bool look = spawnArgs.GetBool( "look_for_enemies", "1" ) && ( sleeping || outcastSearch || !confused );
+	if ( !sleeping && ( look || outcastSearch ) && CheckPlayerTeamStealth( ) ) {
 		return true;
 	}
-	if ( !sleeping && spawnArgs.GetBool( "ignore_alerts" ) ) {
+	if ( !sleeping && !outcastSearch &&
+		 ( spawnArgs.GetBool( "ignore_alerts" ) || ( !AcademyBehavior( ) && confused ) ) ) {
 		return false;
 	}
-	const jkx::alertEvent_t *event =
-		jkx::CheckAlertEvents( *this, sleeping ? -1 : spawnArgs.GetInt( "lastAlertID", "-1" ), jkx::alertLevel_t::MINOR,
-							   false, sleeping ? jkx::alertSense_t::SOUND : jkx::alertSense_t::BOTH );
+	const jkx::alertEvent_t *event = jkx::CheckAlertEvents(
+		*this, !sleeping && investigating ? spawnArgs.GetInt( "lastAlertID", "-1" ) : -1, jkx::alertLevel_t::MINOR,
+		false, sleeping ? jkx::alertSense_t::SOUND : jkx::alertSense_t::BOTH );
 	if ( event == NULL ) {
 		return false;
 	}
@@ -366,7 +453,7 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 		if ( ActivateBehaviorSlot( "awakescript" ) ) {
 			return false;
 		}
-		// Outcast stirs on the first alert and checks sight only during the shuffle window.
+		// The soldier stirs on the first alert and checks sight only during the shuffle window.
 		switch ( jk2::SleepShuffle( gameLocal.time, spawnArgs.GetInt( "shuffleTime", "-1" ),
 									spawnArgs.GetInt( "sleepTime", "-1" ) ) ) {
 			case jk2::sleepAction_t::STIR:
@@ -375,14 +462,27 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 				break;
 			case jk2::sleepAction_t::CHECK_SIGHT:
 				spawnArgs.SetInt( "sleepTime", gameLocal.time + 2000 );
-				return look && CheckPlayerTeamStealth( );
+				return CheckPlayerTeamStealth( );
 			case jk2::sleepAction_t::WAIT:
 				break;
 		}
 		return false;
 	}
+	if ( ( !investigating || !confused || outcastSearch ) &&
+		 ( jkx::PatrolDangerCheck( jkx::GameVariant( GetGameTitle( ), false ), investigating ) ||
+		   SpecialistDanger( *this ) ) &&
+		 RespondToDanger( event ) ) {
+		return enemy.ent != NULL;
+	}
+	// Outcast filters the remembered ID here as well as the pool index
+	// passed to the senses. Academy already remembered it during selection.
+	const bool discovered = look && event->level == jkx::alertLevel_t::DISCOVERED;
+	if ( !AcademyBehavior( ) && ( investigating || !discovered ) &&
+		 event->id == spawnArgs.GetInt( "lastAlertID", "-1" ) ) {
+		return false;
+	}
 	spawnArgs.SetInt( "lastAlertID", event->id );
-	if ( look && event->level == jkx::alertLevel_t::DISCOVERED ) {
+	if ( discovered || ( !investigating && AcademyBehavior( ) && BobaReceiver( ) ) ) {
 		idEntityPtr<idEntity> owner;
 		owner.SetSpawnId( event->ownerSpawnId );
 		idEntity *entity = owner.GetEntity( );
@@ -415,6 +515,11 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 
 bool jkxStormtrooper::GetWatchPoint( idVec3 &point ) {
 	if ( jkxNPC::GetWatchPoint( point ) ) {
+		return true;
+	}
+	if ( !enemy.ent && !aifl.scripted && !aifl.dead && !spawnArgs.GetBool( "investigateWalk" ) &&
+		 spawnArgs.GetInt( "investigateUntil", "-1" ) >= gameLocal.time ) {
+		point = InvestigationLook( );
 		return true;
 	}
 	const int targetId = spawnArgs.GetInt( "suspicionLookTarget" );
@@ -514,14 +619,25 @@ void jkxStormtrooper::Investigate( ) {
 		}
 		spawnArgs.Delete( "investigateWalk" );
 	}
-	const int	start	 = spawnArgs.GetInt( "pauseTime" );
-	const float progress = float( now - start ) / Max( 1, deadline - start );
-	if ( progress < 0.25f ) {
-		TurnToward( goal );
-	} else {
-		const float offset = progress < 0.5f ? 0.0f : ( progress < 0.75f ? 45.0f : -45.0f );
-		TurnToward( ( goal - physicsObj.GetOrigin( ) ).ToYaw( ) + offset );
+	TurnToward( InvestigationLook( ) );
+}
+
+// ST_LookAround first faces the actual disturbance, then scans at
+// head height. Turning only the body loses the initial vertical gaze.
+idVec3 jkxStormtrooper::InvestigationLook( ) {
+	const int	 start	  = spawnArgs.GetInt( "pauseTime" );
+	const int	 duration = Max( 1, spawnArgs.GetInt( "investigateUntil" ) - start );
+	const int	 quarter  = jkx::InvestigationQuarter( gameLocal.time - start, duration );
+	const idVec3 goal	  = spawnArgs.GetVector( "investigateGoal" );
+	if ( !quarter ) {
+		return goal;
 	}
+	const idVec3 origin = jkx::OutcastActorOrigin( *this );
+	idAngles	 facing = ( goal - origin ).ToAngles( );
+	facing.yaw += jkx::InvestigationYaw( quarter );
+	idVec3 point = origin + facing.ToForward( ) * 64.0f;
+	point.z		 = jk2::ActorHeadSpot( *this ).z;
+	return point;
 }
 
 // ST_Commander defaults to asynchronous group AI. One member receives a
@@ -554,6 +670,13 @@ void jkxStormtrooper::Think( ) {
 }
 
 void jkxStormtrooper::ThinkNPC( ) {
+	if ( spawnArgs.GetBool( "dangerDuck" ) &&
+		 ( !enemy.ent || aifl.scripted || move.fl.moving || jkx::TimerDone( spawnArgs, "duck", gameLocal.time ) ) ) {
+		spawnArgs.Delete( "dangerDuck" );
+		if ( !spawnArgs.GetBool( "cp_crouched" ) && !spawnArgs.GetBool( "squadDuck" ) ) {
+			SetCombatPointCrouch( false );
+		}
+	}
 	if ( spawnArgs.FindKey( "troopFlank" ) &&
 		 ( !enemy.ent || enemy.ent->health <= 0 || health <= 0 || aifl.scripted || leader || ForcedMarch( ) ||
 		   CinematicOwnsBehavior( ) || IsHidden( ) || spawnArgs.GetBool( "weapon_none" ) ||
@@ -947,16 +1070,31 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
 		return SRESULT_STAGE( 1 );
 	}
+	if ( spawnArgs.GetBool( "dangerEscape" ) ) {
+		if ( !jkx::TimerDone( spawnArgs, "flee", gameLocal.time ) ) {
+			UpdateFleeOrder( );
+			return SRESULT_WAIT;
+		}
+		spawnArgs.Delete( "dangerEscape" );
+	}
 	if ( !enemy.ent || enemy.ent->health <= 0 ) {
 		if ( enemy.ent ) {
 			ClearEnemy( );
 		}
 		CheckForEnemy( true );
+		if ( spawnArgs.GetBool( "dangerEscape" ) ) {
+			return SRESULT_WAIT;
+		}
 		if ( !enemy.ent ) {
 			Investigate( );
 			UpdateAction( );
 			return SRESULT_WAIT;
 		}
+	}
+	spawnArgs.Delete( "investigateUntil" );
+	spawnArgs.Delete( "investigateWalk" );
+	if ( SpecialistDanger( *this ) && CheckCombatDanger( ) ) {
+		return SRESULT_WAIT;
 	}
 	// The attack state also visits NPC_CheckEnemyExt while the target lives.
 	ReconsiderPlayerSP( );

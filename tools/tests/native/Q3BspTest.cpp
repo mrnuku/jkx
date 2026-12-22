@@ -2239,7 +2239,8 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( actorMap, "\"noClient\"" ) == NULL,
 		   "Flagless Base trigger must accept players and NPCs and retain one-shot dispatch" );
 
-	const char			  ambientText[] = "{ classname worldspawn } { classname trigger_once soundSet forest }";
+	const char ambientText[] =
+		"{ classname worldspawn } { classname trigger_once soundSet forest radius 96 angles \"0 45 0\" }";
 	idList<unsigned char> ambientBytes	= EntityFixture( ambientText, sizeof( ambientText ) );
 	bspView_t			  ambientBsp;
 	entityView_t		  ambientEntities;
@@ -2255,6 +2256,9 @@ static void TestBaseCoolantHurt( ) {
 	Check( strstr( reinterpret_cast<const char *>( ambientOutput.bytes.Ptr( ) ), "\"source_soundset\" \"forest\"" ) !=
 			   NULL,
 		   "trigger lost global ambient switch" );
+	const char *hiding = reinterpret_cast<const char *>( ambientOutput.bytes.Ptr( ) );
+	Check( strstr( hiding, "\"hide_radius\" \"96\"" ) && strstr( hiding, "\"hide_angles\" \"0 45 0\"" ),
+		   "campaign trigger lost directional concealment" );
 	settings.entities		  = priorEntities;
 	actorTrigger.sourceEntity = 41;
 	memcpy( actorTrigger.relayTarget, "cinematic2_spawner", sizeof( "cinematic2_spawner" ) );

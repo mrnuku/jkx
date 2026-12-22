@@ -105,8 +105,11 @@ bool jkxNPC::TargetVisibleJK3MP( idEntity &target, bool replacement ) {
 	const idVec3 spot  = jkx::ArenaSenseOrigin( target );
 	const idVec3 eyes  = jk2::ActorHeadSpot( *this );
 	const float	 range = spawnArgs.GetFloat( "vis_range", "1024" );
+	const float	 weaponRange = replacement && jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER
+								   ? RangedWeaponDistance( )
+								   : idMath::INFINITY;
 	if ( !jkx::EnemyInRangeJK3MP( ( spot - jkx::OutcastActorOrigin( *this ) ).LengthSqr( ),
-								  ( spot - eyes ).LengthSqr( ), range, replacement, 1024.0f ) ) {
+								  ( spot - eyes ).LengthSqr( ), range, replacement, weaponRange ) ) {
 		return false;
 	}
 	const float horizontal = spawnArgs.GetFloat( "hfov", "90" );
@@ -119,7 +122,10 @@ bool jkxNPC::TargetVisibleJK3MP( idEntity &target, bool replacement ) {
 			   jkx::ClearSightJK3MP( *this, target, eyes, spot, 3 );
 	}
 	idActor &actor = static_cast<idActor &>( target );
-	if ( !jk2::ActorInFOV( *this, actor, viewAxis[ 0 ], horizontal, vertical ) ) {
+	const char *behavior = spawnArgs.GetString( "behavior" );
+	const bool	useFov	 = !replacement || ( idStr::Icmp( behavior, "bs_stand_and_shoot" ) &&
+											 idStr::Icmp( behavior, "bs_hunt_and_kill" ) );
+	if ( useFov && !jk2::ActorInFOV( *this, actor, viewAxis[ 0 ], horizontal, vertical ) ) {
 		return false;
 	}
 	// NPC_ClearLOS4 traces origin and head through up to three panes.
@@ -130,7 +136,7 @@ bool jkxNPC::TargetVisibleJK3MP( idEntity &target, bool replacement ) {
 		   ( replacement && jkx::ClearSightJK3MP( *this, target, eyes, spot - idVec3( 0, 0, 12 ), panes ) );
 }
 
-idEntity *jkxNPC::FindNearestEnemyJK3MP( ) {
+idEntity *jkxNPC::FindNearestEnemyJK3MP( bool checkAlerts ) {
 	const idVec3 origin = jkx::OutcastActorOrigin( *this );
 	const float	 range	= spawnArgs.GetFloat( "vis_range", "1024" );
 	idEntity	*nearby[ 256 ];
@@ -149,7 +155,7 @@ idEntity *jkxNPC::FindNearestEnemyJK3MP( ) {
 			closest = distance;
 		}
 	}
-	if ( best || spawnArgs.GetBool( "ignore_alerts" ) ) {
+	if ( best || !checkAlerts || spawnArgs.GetBool( "ignore_alerts" ) ) {
 		return best;
 	}
 	const jkx::alertEvent_t *event = jkx::CheckAlertEvents( *this, -1, jkx::alertLevel_t::DISCOVERED, true );
@@ -193,6 +199,42 @@ idEntity *jkxNPC::PickEnemyJK3MP( ) {
 	return best;
 }
 
+bool jkxNPC::CheckEnemyJK3MP( bool checkAlerts ) {
+	// NPC_FindEnemy retains a valid opponent even through occlusion. Unlike
+	// Academy campaign, arena confusion does not discard the current enemy.
+	if ( spawnArgs.GetInt( "mind_trick_until" ) > gameLocal.time ) {
+		return false;
+	}
+	idEntity *current = GetEnemy( );
+	if ( current && ValidEnemyJK3MP( *current, false ) ) {
+		return true;
+	}
+	idEntity *found = FindNearestEnemyJK3MP( checkAlerts );
+	return found && SetEnemy( found );
+}
+
+bool jkxNPC::CheckClassicEnemyJK3MP( ) {
+	idEntity *current = GetEnemy( );
+	if ( current && ( current->health <= 0 || current->fl.notarget ) ) {
+		ClearEnemy( current->health <= 0 );
+		current = NULL;
+	}
+	if ( current ) {
+		const float distance = ( jkx::ArenaSenseOrigin( *current ) - jkx::OutcastActorOrigin( *this ) ).LengthSqr( );
+		if ( !jkx::SearchForReplacement( jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER, distance,
+										 RangedWeaponDistance( ) ) ) {
+			return true;
+		}
+	}
+	// A distant opponent stays assigned when the visible search fails.
+	idEntity *found = PickEnemyJK3MP( );
+	if ( found && found != current && SetEnemy( found ) ) {
+		previousEnemyJK3MP = current;
+		return true;
+	}
+	return current != NULL;
+}
+
 void jkxNPC::PerceptionJK3MP( ) {
 	marchHeld = ForcedMarch( ) && move.goalEntity && !SomeoneLookingJK3MP( );
 	if ( marchHeld ) {
@@ -225,8 +267,7 @@ void jkxNPC::PerceptionJK3MP( ) {
 		if ( !spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
 			return;
 		}
-		idEntity *found = FindNearestEnemyJK3MP( );
-		if ( found && SetEnemy( found ) ) {
+		if ( CheckEnemyJK3MP( ) ) {
 			lookForNewEnemyJK3MP = now + 5000 + gameLocal.random.RandomInt( 10001 );
 		}
 		return;

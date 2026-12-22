@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../gamesys/Timer.h"
 #include "NPC.h"
+#include "Stormtrooper.h"
 #include "ImperialProbe.h"
 #include "Interrogator.h"
 #include "Sentry.h"
@@ -455,10 +456,13 @@ bool jkxNPC::RouteToFreePoint( idEntity &point, idVec3 &destination, int &area, 
 
 // NPC_StartFlee searches for routed cover outside the threat's PVS first.
 // The remaining three searches drop PVS, minimum displacement, then cover.
-bool jkxNPC::MoveToRetreatPoint( bool reselect ) {
+bool jkxNPC::MoveToRetreatPoint( bool reselect, const idVec3 *danger, bool requireHidden ) {
+	if ( !danger && !enemy.ent ) {
+		return false;
+	}
 	const bool		  academy	  = AcademyBehavior( );
 	const idVec3	  actorOrigin = physicsObj.GetOrigin( );
-	const idVec3	  threat = enemy.ent->GetPhysics( )->GetOrigin( );
+	const idVec3	  threat	  = danger ? *danger : enemy.ent->GetPhysics( )->GetOrigin( );
 	const pvsHandle_t pvs		  = gameLocal.pvs.SetupCurrentPVS( academy ? actorOrigin : threat );
 	idEntity		 *best	 = NULL;
 	idVec3			  bestDestination;
@@ -484,9 +488,10 @@ bool jkxNPC::MoveToRetreatPoint( bool reselect ) {
 		if ( reselect && !jkx::EscapePointJK3( actorDistance, threatDistance, cover ) ) {
 			continue;
 		}
-		const int pass =
-			reselect ? 0
-					 : jk2::RetreatPointPass( distance, cover, displaced, gameLocal.pvs.InCurrentPVS( pvs, origin ) );
+		const int pass = reselect
+							 ? 0
+							 : jk2::RetreatPointPass( distance, cover, displaced,
+													  !requireHidden || gameLocal.pvs.InCurrentPVS( pvs, origin ) );
 		if ( pass == 4 || pass > bestPass || ( pass == bestPass && distance >= bestDistance ) ) {
 			continue;
 		}
@@ -519,7 +524,7 @@ bool jkxNPC::MoveToRetreatPoint( bool reselect ) {
 	}
 	best->spawnArgs.SetInt( "cp_occupant", gameLocal.GetSpawnId( this ) );
 	spawnArgs.SetInt( "cp_point", gameLocal.GetSpawnId( best ) );
-	spawnArgs.SetInt( "cp_enemy", gameLocal.GetSpawnId( enemy.ent ) );
+	spawnArgs.SetInt( "cp_enemy", enemy.ent ? gameLocal.GetSpawnId( enemy.ent ) : 0 );
 	return true;
 }
 
@@ -769,6 +774,8 @@ void jkxNPC::UpdateInfantryCombat( ) {
 		if ( !enemy.ent ) {
 			return;
 		}
+	} else if ( IsType( jkxStormtrooper::Type ) && static_cast<jkxStormtrooper *>( this )->CheckCombatDanger( ) ) {
+		return;
 	}
 	TurnToward( enemy.lastKnownPosition );
 	if ( !RangedChaseEnabled( ) || IsHoldingPosition( ) ) {

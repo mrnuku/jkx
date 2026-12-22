@@ -2,6 +2,10 @@
 
 namespace jkx {
 
+constexpr bool ConcealedByTrigger( float radius, bool eyesInside, bool firing ) {
+	return radius != 0 && eyesInside && !firing;
+}
+
 // MULTIPLE lets another actor use the same frame. The player's aim stamp
 // still excludes a second use by a player in that frame.
 constexpr bool MultiTriggerReady( bool outcastMP, int flags, int now, int nextThink, int painDebounceTime, bool player,

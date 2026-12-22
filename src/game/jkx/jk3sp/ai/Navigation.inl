@@ -197,9 +197,9 @@ void jkxNPC::UpdateWanderJK3( ) {
 }
 
 bool jkxNPC::FleeingJK3( ) const {
-	return AcademyBehavior( ) &&
-		   ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" ) ||
-			 ( spawnArgs.GetBool( "weapon_none" ) && !jkx::TimerDone( spawnArgs, "flee", gameLocal.time ) ) );
+	return AcademyBehavior( ) && ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" ) ||
+								   ( ( spawnArgs.GetBool( "weapon_none" ) || spawnArgs.GetBool( "dangerEscape" ) ) &&
+									 !jkx::TimerDone( spawnArgs, "flee", gameLocal.time ) ) );
 }
 
 void jkxNPC::UpdateFleeJK3( ) {

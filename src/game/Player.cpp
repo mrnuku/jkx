@@ -15172,6 +15172,10 @@ Called every tic for each player
 ==============
 */
 void idPlayer::Think( void ) {
+	if ( !gameLocal.isMultiplayer && spawnArgs.FindKey( "hiddenDist" ) ) {
+		spawnArgs.Delete( "hiddenDist" );
+		spawnArgs.Delete( "hiddenDir" );
+	}
 	if ( IsJK2ForceWorld( ) && campaignHandicap.IsModified( ) ) {
 		// A live change updates the cap only. ClientSpawn owns refills.
 		CampaignUserInfo( *this );

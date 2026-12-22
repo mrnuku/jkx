@@ -7043,7 +7043,9 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			const bool anyActorTouch = !playerTouch && !npcTouch;
 			char modelName[ 32 ];
 			char	   noise[ 512 ];
-			if ( !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
+			float	   hideRadius = 0;
+			if ( !entities.Scalar( index, "radius", hideRadius, found ) ||
+				 !RunnerText( entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
 				 ( triggerFlags & ~( playerOnly | facing | useButton | npcOnly | inactive | 2048 ) ) != 0 ||
 				 ( !playerTouch && ( triggerFlags & ( facing | useButton ) ) != 0 ) ||
 				 !RunnerText( entities, index, "NPC_targetname", runner.triggerNPCName,
@@ -7058,7 +7060,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 				 entities.Find( index, "team" ) != NULL || runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 ||
 				 runner.origin[ 2 ] != 0 ||
 				 !RunnerText( entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-				 ( runner.relayTarget[ 0 ] == '\0' && callback[ 0 ] == '\0' && noise[ 0 ] == '\0' &&
+				 ( !hideRadius && runner.relayTarget[ 0 ] == '\0' && callback[ 0 ] == '\0' && noise[ 0 ] == '\0' &&
 				   !HasAmbientSet( entities, index ) ) ||
 				 !entities.Scalar( index, "random", runner.triggerRandom, found ) || runner.triggerRandom < 0 ||
 				 ( runner.triggerRandom > 0 && runner.triggerRandom >= runner.wait ) ||
@@ -11249,9 +11251,13 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 					continue;
 				}
 			} else if ( trigger ) {
+				float hideRadius = 0;
+				if ( !multiplayer && !entities.Scalar( i, "radius", hideRadius, found ) ) {
+					return false;
+				}
 				if ( flags < 0 || flags > 65535 || flags != int( flags ) ||
 					 ( int( flags ) & ~( 1 | 2 | 4 | 16 | 128 | 2048 ) ) ||
-					 ( !runner.relayTarget[ 0 ] && !HasAmbientSet( entities, i ) &&
+					 ( !hideRadius && !runner.relayTarget[ 0 ] && !HasAmbientSet( entities, i ) &&
 					   !( multiplayer && HasShaderRemap( entities, i ) ) ) ) {
 					continue;
 				}
