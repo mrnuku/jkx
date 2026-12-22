@@ -147,6 +147,8 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 			decl += va( "\"snd_pain%d\" \"%s_pain%d\"\n", i, root.c_str( ), i );
 		}
 	}
+	// NPC_Spawn_Do resets script flags after NPC_ParseParms. The Tusken
+	// sniper's authored altFire does not survive NPC_DefaultScriptFlags.
 	NPCProfileFields( profile, decl );
 	decl += va( "\"turn_rate\" \"%g\"\n", profile.GetFloat( "yawSpeed", "90" ) );
 	decl += "}\nentityDef " + name + "_spawner {\n\"spawnclass\" \"jkxNPCSpawner\"\n\"networkSync\" \"0\"\n";

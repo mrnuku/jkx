@@ -5605,3 +5605,11 @@ The 37 intake outcomes count only decisions open on entry to N10. This stage fol
 |---|---|
 | N18 Academy MP actor integration | On a server and two clients, equip the new profiles and verify initial and late-join rig, voice, posture and weapon events. The arena owner still lacks the armed infantry attack and shared squad command path. Check officer loss, cover, withdrawal, aggression, pursuit, pain, both specialist patrol and combat paths and blocked shots before crediting those outcomes. |
 | N19 campaign qualification | Export fresh guard and arena bundles from retail inputs. Check both voices, swamp gait and scaled rigs. Exercise the N10 queue above with blocked movement, teammate handoff, failed pursuit, competing reservations, friendly obstruction, thermal clearance and DEMP while cloaked under Vulkan. |
+
+### N11 arena profiles
+
+Academy MP registers Tusken and Noghri aliases in g_spawn.c. Neither those registrations nor the old stormtrooper launcher flag imply the campaign behavior sets. Outcast MP has no corresponding NPC controller. The eleven N11 tactical outcomes apply only to Academy SP.
+
+- At d71d53e, codemp/game/bg_saga.c WPTable omits the campaign stick, rifle and staff. NPC_stats.c ignores an unsupported token before updating weapon grants. OpenJK retains those exclusions and accepts WP_NONE explicitly. The native [arena reader](../../src/tools/q3converter/Q3Academy.cpp "ReadArenaNPCProfile") now selects the MP table during parsing. An unsupported final token cannot displace an earlier valid weapon. Campaign parsing still accepts the specialist weapons.
+- NPC_spawn.c applies default script flags after reading the profile. Do not copy a campaign alt-fire flag into the arena. With no valid grant the enemy Tusken sniper reaches the blaster fallback, while the free-team Tusken and Noghri have no starting weapon. The new Noghri map alias selects the matching humanoid profile. N18 owns the server equipment and remote pose check after spawning.
+- Release converter build passed. Check the arena aliases and repeated weapon fixtures with the campaign N11 batch. This change adds no MP credit for SP tactics.

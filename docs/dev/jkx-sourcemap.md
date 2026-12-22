@@ -359,7 +359,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | World | 451 | 476 | 224 | 0 | 73 | 50 | 27 | 160 | 265 | 200 | 4 | 0 |
 | Presentation | 201 | 55 | 122 | 8 | 26 | 20 | 7 | 40 | 9 | 17 | 3 | 0 |
 | Systems | 29 | 43 | 7 | 0 | 0 | 3 | 0 | 5 | 1 | 0 | 2 | 0 |
-| Npc | 4 | 273 | 4 | 0 | 7 | 88 | 0 | 173 | 77 | 161 | 1 | 0 |
+| Npc | 4 | 273 | 4 | 0 | 9 | 88 | 0 | 173 | 78 | 163 | 1 | 0 |
 | Jedi | 0 | 94 | 0 | 0 | 0 | 6 | 0 | 31 | 0 | 0 | 0 | 0 |
 | Saber | 192 | 97 | 146 | 0 | 115 | 10 | 15 | 105 | 90 | 6 | 1 | 0 |
 | Weapon | 305 | 249 | 255 | 0 | 8 | 4 | 4 | 44 | 70 | 4 | 0 | 0 |
@@ -369,7 +369,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 2 | 46 | 0 | 0 | 0 | 3 | 0 | 65 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 8 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 1347 | 1827 | 1226 | 10 | 255 | 190 | 78 | 767 | 682 | 408 | 11 | 0 |
+| Total | 1347 | 1827 | 1226 | 10 | 257 | 190 | 78 | 767 | 683 | 410 | 11 | 0 |
 
 ### Sharing by variant
 
@@ -377,10 +377,10 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 3,767 | 3,540 | 37 | 190 |
+| JK2SP | 3,769 | 3,542 | 37 | 190 |
 | JK2MP | 2,682 | 2,588 | 16 | 78 |
-| JK3SP | 4,577 | 3,540 | 270 | 767 |
-| JK3MP | 3,912 | 2,588 | 642 | 682 |
+| JK3SP | 4,581 | 3,542 | 272 | 767 |
+| JK3MP | 3,917 | 2,588 | 646 | 683 |
 
 ### Candidate overlap
 
@@ -402,17 +402,17 @@ Of 937 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 | JK2SP | 116 | 0 |
 | JK2MP | 18 | 0 |
 | JK3SP | 384 | 0 |
-| JK3MP | 332 | 0 |
+| JK3MP | 334 | 0 |
 | Other | 210 | 0 |
 
 
 ## Semantic blocks
 
-2324 explicit mappings · 2209 whole function · 115 partial function · 355 common · 978 specialized.
+2325 explicit mappings · 2210 whole function · 115 partial function · 355 common · 978 specialized.
 
-10,302 indexed symbols · 117,585 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,303 indexed symbols · 116,993 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-4272 unchanged | 2529 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+4267 unchanged | 2539 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
