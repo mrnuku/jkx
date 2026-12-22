@@ -65,6 +65,12 @@ void jkxNPC::Event_BeginJK3MP( ) {
 	}
 	spawnArgs.SetInt( "respawnTime", gameLocal.time );
 	jkx::InitNPCLoadout( *this, jkx::gameVariant_t::JK3MP );
+	// NPC_Begin binds NPC_PainFunc once after weapon selection. A later
+	// disarm must not change the original saber exception.
+	spawnArgs.SetBool( "trooperPain",
+					   jkx::TrooperPainJK3MP( jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER,
+											  !idStr::Icmp( kind, "stormtrooper" ),
+											  !idStr::Icmp( kind, "swamptrooper" ) ) );
 	jkx::PrecacheNPCWeapons( spawnArgs, jkx::gameVariant_t::JK3MP );
 	if ( !spawnArgs.FindKey( "target_gravity" ) && !spawnArgs.GetBool( "custom_gravity" ) ) {
 		GetPhysics( )->SetGravity( gameLocal.GetGravity( ) );
@@ -117,7 +123,14 @@ static bool SpeciesJK3MP( const idEntity *entity, const char *kind ) {
 	return entity && entity->IsType( jkxNPC::Type ) && !idStr::Icmp( entity->spawnArgs.GetString( "npc_class" ), kind );
 }
 
+static void TrooperPushVoiceJK3MP( jkxNPC &actor, int damage ) {
+	// NPC_ST_Pain treats zero damage as a push, even if NPC_Pain ignored the attacker.
+	if ( !damage && actor.health > 0 && actor.spawnArgs.GetBool( "trooperPain" ) ) {
+		actor.AddVoiceEventJK3MP( "snd_pushed", 1 + jk2::RandomInteger( gameLocal.random, 3 ), 2000 );
+	}
 }
+
+} // namespace jkx
 
 bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &, int ) {
 	if ( gameLocal.isClient || aifl.dead || health <= 0 ) {
@@ -178,6 +191,9 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 		return duration > 0;
 	}
 
+	if ( spawnArgs.GetBool( "trooperPain" ) ) {
+		jkx::TrooperPainPosture( spawnArgs, now );
+	}
 	const int	skill	= g_npcspskill.GetInteger( );
 	const int	maximum = spawnArgs.GetInt( "max_health" );
 	const float chance	= jk2::NPCPainChance( jk2::painSource_t::ORDINARY, false, false, false, !opponent, 0, skill,
@@ -210,6 +226,7 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 
 	// NPC_Droid_Pain runs the generic response even after a head loss.
 	if ( !attacker || attacker == this ) {
+		jkx::TrooperPushVoiceJK3MP( *this, damage );
 		return flinch;
 	}
 	const bool friendly =
@@ -262,6 +279,7 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 	if ( !accident ) {
 		ActivatePainBehavior( attacker );
 	}
+	jkx::TrooperPushVoiceJK3MP( *this, damage );
 	return flinch;
 }
 

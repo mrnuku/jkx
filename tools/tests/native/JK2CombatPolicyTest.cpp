@@ -1760,6 +1760,16 @@ static_assert( jkx::AllyJediDelay( 4501 ) == 500 );
 #include "N9CorpseTest.inl"
 #include "N9UseTest.inl"
 #include "N9MPTest.inl"
+#include "N10SquadTest.inl"
+#include "N10SPTest.inl"
+#include "N10MPTest.inl"
+#include "../../../src/game/jkx/jk3sp/ai/Spotlight.h"
+static_assert( jkx::InSpotlight( 10256, 100, 25, 30, 25, 30 ) );
+static_assert( !jkx::InSpotlight( 10257, 100, 25, 30, 25, 30 ) );
+static_assert( !jkx::InSpotlight( 1, 100, 26, 30, 25, 30 ) );
+static_assert( jkx::SpotlightSuspect( 90, 60, 20, 10, 11 ) );
+static_assert( !jkx::SpotlightSuspect( 90, 61, 20, 10, 11 ) );
+static_assert( !jkx::SpotlightSuspect( 90, 60, 20, 11, 11 ) );
 #include "../../../src/game/jkx/sp/ai/Patrol.h"
 #include "../../../src/game/jkx/entity/TriggerPolicy.h"
 static_assert( jkx::GuardScan( 0.499f ) && !jkx::GuardScan( 0.5f ) );

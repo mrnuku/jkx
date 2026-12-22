@@ -94,7 +94,10 @@ def run(q4, skill, group):
                      'spawn rosh_penin_noforce name victim team 0 ignore_enemies 1 health 500 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
                      "waitMsec 500", "testMission victim",
                      f'spawn academy_{role} name hunter {flags} team 1 origin "{600-gap} -4643 905" angle 0 neverDormant 1',
-                     f"waitMsec {duration}", "testMission hunter", "testMission victim", "remove hunter", "remove victim", "waitMsec 2000"]
+                     f"waitMsec {duration}", "testMission hunter", "testMission victim"]
+        if group == "cloak":
+            commands += [f'testMission call releaseCloak "configs/{label}.script"', "waitMsec 300"]
+        commands += ["remove hunter", "remove victim", "waitMsec 2000"]
     if group == "backoff":
         commands += [
             'spawn rosh_penin_noforce name victim team 0 ignore_enemies 1 health 500 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
@@ -168,6 +171,9 @@ def run(q4, skill, group):
     commands += ["quit"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
+    if group == "cloak":
+        with cfg.with_suffix(".script").open("x", encoding="ascii") as script:
+            script.write('void releaseCloak() { entity bot = sys.getEntity("hunter"); sys.println("RELEASE_CLOAK"); bot.jkxSetActor("SET_SHIELDS",0); bot.jkxSetActor("SET_CLOAK",0); }\n')
     if group == "perch":
         with cfg.with_suffix(".script").open("x", encoding="ascii") as script:
             script.write('void obscure() { entity wall = sys.getEntity("screen"); wall.setContents(3); }\n')
@@ -186,10 +192,10 @@ def run(q4, skill, group):
         (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                         180, visible=True)
+                         180, render_api="vulkan", visible=False)
     finally:
         cfg.unlink(missing_ok=True)
-        if group in ("counter", "resist", "interrupt", "air", "perch"):
+        if group in ("counter", "resist", "interrupt", "air", "perch", "cloak"):
             cfg.with_suffix(".script").unlink(missing_ok=True)
     assert not re.search(r"WARNING: .*file effects/jk3/(?:boba|rockettrooper)/.*\.fx, line", log)
     if group == "backoff":
@@ -370,7 +376,9 @@ def run(q4, skill, group):
         elif group == "cloak":
             for state, cue in ((1, "cloak"), (0, "decloak")):
                 assert re.search(rf"JK3_CLOAK actor=hunter active={state} t=\d+ sound=duelist_{cue}", section)
-            assert "JK3_CLOAK actor=hunter active=0" in section.split("JK3_CLOAK actor=hunter active=1", 1)[1]
+            before, after = section.split("RELEASE_CLOAK", 1)
+            assert "JK3_CLOAK actor=hunter active=0" not in before.split("JK3_CLOAK actor=hunter active=1", 1)[1]
+            assert "JK3_CLOAK actor=hunter active=0" in after
         elif group == "ranged":
             attack = {"saboteursniper": "disruptor", "gran": "thermal", "gran2": "melee"}[role]
             assert f"hunter: attack {attack} " in section, role
