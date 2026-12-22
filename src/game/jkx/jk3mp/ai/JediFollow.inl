@@ -24,10 +24,10 @@ void jkxNPC::JediFollowJK3MP( ) {
 		SetLeader( NULL );
 		guide = NULL;
 	}
-	if ( !jkx::TimerDone( spawnArgs, "forceJumpChasing", now ) && !physicsObj.HasGroundContacts( ) ) {
+	if ( JediJumpingJK3MP( move.goalEntity.GetEntity( ) ) ) {
 		return;
 	}
-	if ( guide && move.goalEntity.GetEntity( ) == guide && physicsObj.HasGroundContacts( ) ) {
+	if ( guide && move.goalEntity.GetEntity( ) == guide ) {
 		const idVec3 spot	 = jkx::ArenaSenseOrigin( *guide );
 		idEntity	*blocker = NULL;
 		if ( !jkx::ClearPathToGoalJK3MP( *this, guide->GetPhysics( )->GetOrigin( ), guide, blocker ) &&
@@ -41,8 +41,8 @@ void jkxNPC::JediFollowJK3MP( ) {
 				return;
 			}
 		}
-		if ( move.fl.blocked && jediBlockedGoalJK3MP.GetEntity( ) == guide &&
-			 idMath::Fabs( jediBlockedDestJK3MP.z - jkx::OutcastActorOrigin( *this ).z ) > 64 ) {
+		if ( jk2::JediRetryFollowJump( move.fl.blocked, jediBlockedGoalJK3MP.GetEntity( ) == guide,
+									   jediBlockedDestJK3MP.z - jkx::OutcastActorOrigin( *this ).z ) ) {
 			spawnArgs.SetInt( "jumpChaseDebounce", now - 1 );
 			if ( JediTryJumpJK3MP( NULL, jediBlockedDestJK3MP ) ) {
 				return;

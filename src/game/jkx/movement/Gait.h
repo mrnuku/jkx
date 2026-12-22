@@ -53,7 +53,7 @@ inline bool RunningAnim( const char *clip, gameVariant_t variant ) {
 }
 
 // Academy PM_Footsteps selects RUNBACK2 even with the staff.
-inline const char *SaberGaitJK3( int style, bool running, bool backward ) {
+constexpr const char *SaberGaitJK3( int style, bool running, bool backward ) {
 	if ( running ) {
 		if ( backward ) {
 			return "BOTH_RUNBACK2";
@@ -76,8 +76,8 @@ constexpr bool UseSaberGaitJK3MP( bool fixed, bool saber, bool melee, bool runni
 	return saber || !fixed;
 }
 
-inline const char *WeaponGait( gameVariant_t variant, bool lit, int style, bool running, bool backward,
-							   bool npc = false, bool speed = false, bool second = true ) {
+constexpr const char *WeaponGait( gameVariant_t variant, bool lit, int style, bool running, bool backward,
+								  bool npc = false, bool speed = false, bool second = true ) {
 	if ( lit && ( variant == gameVariant_t::JK3SP || variant == gameVariant_t::JK3MP ) ) {
 		if ( variant == gameVariant_t::JK3MP ) {
 			if ( !second ) {

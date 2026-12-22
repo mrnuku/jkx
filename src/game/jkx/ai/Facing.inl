@@ -83,7 +83,26 @@ bool jkxNPC::UpdateAngles( ) {
 }
 
 const char *jkxNPC::ForwardGaitJK3MP( const char *clip ) {
-	if ( GetGameTitle( ) != jkx::GAME_JK3 || move.idealDirection != MOVEDIR_FORWARD || move.fl.crouching ) {
+	if ( GetGameTitle( ) != jkx::GAME_JK3 ) {
+		return clip;
+	}
+	// Arena humanoids share the player animation bank and its Motion
+	// joint. Wampas and droids have their own locomotion choices below.
+	if ( animator.GetJointHandle( "Motion" ) != INVALID_JOINT && !IsInVehicle( ) ) {
+		const jkx::weapon_t weapon	 = jkxWeaponFire::Equipped( *this );
+		const bool			saber	 = weapon == jkx::weapon_t::WP_SABER;
+		const bool			backward = jkx::BackwardGaitJK3MP( jediCommandJK3MP, jediForwardJK3MP, jediRetreatJK3MP,
+															   move.idealDirection == MOVEDIR_BACKWARD );
+		// NPC_Begin initializes holstered to 2 only for saber wielders.
+		// OpenJK's fix gates non-saber weapons independently.
+		const int holstered = saber && !spawnArgs.GetBool( "saber_active" ) ? 2 : spawnArgs.GetInt( "saberHolstered" );
+		const char *requested = jkx::HumanoidGaitJK3MP(
+			jediCommandJK3MP ? move.fl.idealRunning : move.fl.running, backward, move.fl.crouching,
+			cvarSystem->GetCVarBool( "g_fixRunWalkAnims" ), saber, weapon == jkx::weapon_t::WP_MELEE,
+			spawnArgs.GetInt( "saberAnimLevel" ), holstered, spawnArgs.GetBool( "force_speed" ) );
+		return HasAnim( ANIMCHANNEL_LEGS, requested ) ? requested : clip;
+	}
+	if ( move.idealDirection != MOVEDIR_FORWARD || move.fl.crouching ) {
 		return clip;
 	}
 	const char *kind	  = spawnArgs.GetString( "npc_class" );

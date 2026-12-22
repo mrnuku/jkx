@@ -4,6 +4,12 @@
 
 namespace jkx {
 
+// Jedi_TryJump tests the goal's ground contact, not the jumper's.
+// The temporary blocked destination has no player state.
+constexpr bool JediJumpGoalJK3MP( bool actor, bool grounded, bool knocked, bool rolling, int legsRemaining ) {
+	return ( !actor || grounded ) && !knocked && !( rolling && legsRemaining > 0 );
+}
+
 enum class jediFollowStep_t {
 	Hold,
 	Back,

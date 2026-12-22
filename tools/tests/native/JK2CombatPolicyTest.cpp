@@ -6,6 +6,8 @@
 #include "src/game/jkx/mp/ShaderRemap.h"
 #include "src/game/jkx/entity/WeatherPolicy.h"
 #include "CloudTest.inl"
+#include "N3GaitTest.inl"
+#include "N3JediTest.inl"
 #include "src/game/jkx/weapon/SaberPickup.h"
 static_assert( jkx::ExchangeHandJK3( false, false, false, false ) == 1 );
 static_assert( jkx::ExchangeHandJK3( true, false, false, true ) == 2 );
