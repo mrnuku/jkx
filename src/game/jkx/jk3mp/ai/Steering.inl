@@ -6,7 +6,7 @@ static idCVar d_patched( "d_patched", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT, "
 
 namespace jkx {
 
-static bool UnlockedDoorJK3MP( idEntity *obstacle ) {
+bool UnlockedDoorJK3MP( idEntity *obstacle ) {
 	if ( !obstacle || !obstacle->IsType( idDoor::Type ) ) {
 		return false;
 	}
@@ -54,20 +54,63 @@ static bool ClearPathToGoalJK3MP( jkxNPC &actor, const idVec3 &end, idEntity *go
 }
 
 bool jkxNPC::MoveDirectionJK3MP( const idVec3 &destination, idEntity *goal, idVec3 &seek ) {
-	move.obstacle		   = NULL;
-	move.fl.blocked		   = false;
+	move.obstacle					= NULL;
+	move.fl.blocked					= false;
 	move.fl.obstacleInPath = false;
-	const idVec3 origin	   = physicsObj.GetOrigin( );
-	seek				   = destination;
-	idEntity *blocker	   = NULL;
-	bool	  routed	   = !jkx::ClearPathToGoalJK3MP( *this, destination, goal, blocker );
-	for ( int attempt = 0; attempt < 2; ++attempt ) {
-		if ( routed ) {
-			// AAS may already have supplied an intermediate seek point. If it
-			// fails the full hull test, ask the instance graph for one hop.
-			if ( !jkx::WaypointRoute( *this, origin, move.moveDest, seek, &waypointJK3MP, &goalWaypointJK3MP ) ||
-				 !jkx::ClearPathToGoalJK3MP( *this, seek, NULL, blocker ) ) {
-				break;
+	const idVec3	   origin		= physicsObj.GetOrigin( );
+	const idVec3	   intermediate = destination;
+	const bool		   alternate	= d_altRoutes.GetBool( );
+	jkx::arenaRoute_t &route		= routeJK3MP;
+	if ( route.instance != GetInstance( ) ) {
+		route		   = jkx::arenaRoute_t( );
+		route.instance = GetInstance( );
+	}
+	const int target = goal ? gameLocal.GetSpawnId( goal ) : -1;
+	if ( route.target != target || ( !goal && move.moveDest != routeGoalJK3MP ) ) {
+		route.target   = target;
+		routeGoalJK3MP = move.moveDest;
+		route.to	   = -1;
+		route.toUntil  = 0;
+	}
+	if ( alternate && route.checkFailed && route.checkFailed < gameLocal.time ) {
+		route.checkFailed = 0;
+		for ( int &failed : route.failed ) {
+			if ( !failed ) {
+				continue;
+			}
+			// A failed node only remembers a body blockage. Release it if a
+			// wall now intervenes or if the body moved away.
+			idVec3	feet;
+			trace_t trace;
+			if ( !jkx::SearchPositionJK3MP( *this, failed - 1, feet ) ||
+				 !jkx::ClearRouteStep( *this, origin, feet, false ) ||
+				 jkx::TraceAhead( *this, trace, feet, CONTENTS_BODY, false ) >= 1 ) {
+				failed = 0;
+			} else if ( !route.checkFailed ) {
+				route.checkFailed = gameLocal.time + 1000 + jk2::RandomInteger( gameLocal.random, 1001 );
+			}
+		}
+	}
+
+	// NPC_GetMoveDirectionAltRoute tests the actual goal first. An AAS
+	// intermediate point must not turn a macro route into a direct move.
+	seek				= move.moveDest;
+	idEntity *blocker	= NULL;
+	bool	  routed	= !jkx::ClearPathToGoalJK3MP( *this, seek, goal, blocker );
+	bool	  localStep = false;
+	bool	  authored	= false;
+	bool	  clear		= false;
+	for ( ;; ) {
+		if ( routed && !localStep ) {
+			route.next						= -1;
+			const jkx::routeResult_t result = jkx::FollowRouteJK3MP( *this, move.moveDest, goal, route, seek );
+			authored						= result == jkx::routeResult_t::Step;
+			if ( !authored ) {
+				if ( result == jkx::routeResult_t::Blocked || intermediate == move.moveDest || intermediate == origin ||
+					 !jkx::ClearPathToGoalJK3MP( *this, intermediate, NULL, blocker ) ) {
+					break;
+				}
+				seek = intermediate;
 			}
 		}
 		idVec3		  direction = seek - origin;
@@ -77,16 +120,17 @@ bool jkxNPC::MoveDirectionJK3MP( const idVec3 &destination, idEntity *goal, idVe
 		const idVec3 &maxs	   = physicsObj.GetBounds( )[ 1 ];
 		if ( jkx::CheckAhead( fraction, direction.z * distance, distance, Max( maxs.x, maxs.y ), false, false ) ) {
 			blockedMovesJK3MP = 0;
-			return true;
+			clear			  = true;
+			break;
 		}
 		blocker = gameLocal.GetTraceEntity( trace );
 		if ( !blocker ) {
 			break;
 		}
 		if ( blocker == goal ) {
-			return true;
+			clear = true;
+			break;
 		}
-		const bool alternate = d_altRoutes.GetBool( );
 		const bool exhausted = blockedMovesJK3MP > jkx::BlockedLimit( routed, alternate );
 		// CheckObstacleAvoidance can run more often than an NPC command.
 		if ( gameLocal.time >= blockedCheckJK3MP && ( !exhausted || d_patched.GetBool( ) ) ) {
@@ -99,18 +143,40 @@ bool jkxNPC::MoveDirectionJK3MP( const idVec3 &destination, idEntity *goal, idVe
 		if ( !exhausted && !occupied &&
 			 jkx::Bypass( *this, *blocker, jkx::ArenaSenseOrigin( *blocker ), direction, sidestepHoldJK3MP,
 						  sidestepRightJK3MP, seek ) ) {
-			return true;
-		}
-		if ( routed || !alternate ) {
+			clear = true;
 			break;
 		}
-		routed = true;
+		if ( !routed && alternate ) {
+			routed = true;
+			continue;
+		}
+		// NAVNEW tries our own clear node once before declaring failure.
+		if ( authored && jkx::RetryRouteJK3MP( alternate, route.from, route.next ) &&
+			 jkx::SearchPositionJK3MP( *this, route.from, seek ) ) {
+			if ( d_patched.GetBool( ) ) {
+				jkx::FailRouteEdgeJK3MP( *this, goal, route.from, route.next );
+			}
+			route.next = route.from;
+			localStep  = true;
+			continue;
+		}
+		if ( authored && alternate && route.next == route.from ) {
+			route.Fail( gameLocal.time );
+		}
+		break;
 	}
-	move.obstacle		   = blocker;
-	move.fl.obstacleInPath = blocker != NULL;
-	move.fl.blocked		   = true;
-	seek				   = origin;
-	return false;
+	if ( !clear ) {
+		move.obstacle		   = blocker;
+		move.fl.obstacleInPath = blocker != NULL;
+		move.fl.blocked		   = true;
+		seek				   = origin;
+		return false;
+	}
+	if ( authored && route.fromUntil < gameLocal.time ) {
+		route.fromUntil = gameLocal.time + 500 + jk2::RandomInteger( gameLocal.random, 1001 );
+		jkx::RememberRouteJK3MP( *this, route );
+	}
+	return true;
 }
 
 void jkxNPC::UpdateGaitJK3MP( idVec3 &delta ) {

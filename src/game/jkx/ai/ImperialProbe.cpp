@@ -206,13 +206,9 @@ void jkxImperialProbe::Hunt( idActor &target, bool visible, idVec3 &velocity, in
 		return;
 	}
 	if ( !visible ) {
-		aasPath_t path;
-		const int from = PointReachableAreaNum( origin );
-		const int to   = PointReachableAreaNum( destination );
-		if ( !from || !to || !PathToGoal( path, from, origin, to, destination ) ) {
+		if ( !FlightRouteJK2( target, direction ) ) {
 			return;
 		}
-		direction = path.moveGoal - origin;
 		spawnArgs.SetFloat( "lastPathYaw", direction.ToYaw( ) );
 	}
 	direction.Normalize( );

@@ -37,6 +37,7 @@ public:
 	bool RearAttackWatchPoint( idVec3 &point );
 	bool ReadBladeSocket( idVec3 &base, idMat3 &axis );
 	void RefreshPickupHilts( bool equip );
+	void SetMatchedSaberStyleSP( int style );
 	bool SetSaberActive( bool active );
 	void SaberEnemyChanged( idEntity &opponent, bool first );
 	int LocomotionStyle( ) const;

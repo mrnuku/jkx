@@ -17,12 +17,13 @@ struct rankEdge_t {
 // CNavigator::CalculatePath marks a waypoint on insertion, not removal.
 // A later, cheaper route therefore cannot reorder an already queued node.
 template<class Node>
-constexpr void CalculatePathRanks( int root, int size, const Node *nodes, const int *edges, const int *costs,
-								   int *row ) {
+constexpr void CalculatePathRanks( int root, int size, const Node *nodes, const int *edges, const int *costs, int *row,
+								   rankEdge_t *scratch = nullptr ) {
 	for ( int i = 0; i < size; ++i ) {
 		row[ i ] = -1;
 	}
-	rankEdge_t queue[ MAX_STORED_WAYPOINTS ] = { };
+	rankEdge_t	local[ MAX_STORED_WAYPOINTS ] = { };
+	rankEdge_t *queue						  = scratch ? scratch : local;
 	int		   count						 = 0;
 	int		   rank							 = 0;
 	rankEdge_t current						 = { root, 0 };
@@ -36,7 +37,9 @@ constexpr void CalculatePathRanks( int root, int size, const Node *nodes, const 
 				continue;
 			}
 			row[ target ]		  = -2;
-			const rankEdge_t next = { target, current.cost + costs[ i ] };
+			// Imported graphs can temporarily carry the failed-edge cost.
+			const int		 cost = costs[ i ] > 0x7fffffff - current.cost ? 0x7fffffff : current.cost + costs[ i ];
+			const rankEdge_t next = { target, cost };
 			int				 slot = count++;
 			while ( slot > 0 && queue[ ( slot - 1 ) / 2 ].cost > next.cost ) {
 				queue[ slot ] = queue[ ( slot - 1 ) / 2 ];

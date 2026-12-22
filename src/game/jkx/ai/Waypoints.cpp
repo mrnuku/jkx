@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../OutcastRandom.h"
 #include "Waypoints.h"
+#include "../jk3mp/ai/FollowRoute.h"
 #include "WaypointRanks.h"
 #include "RoutePolicy.h"
 #include "../movement/HullClearance.inl"
@@ -180,7 +181,7 @@ static void CalculatePaths( waypointGraph_t &graph, const idList<storedWaypoint_
 
 }
 
-bool ClearRouteStep( const idAI &actor, const idVec3 &start, const idVec3 &end, bool testBest ) {
+static bool ClearRouteHull( const idEntity &actor, const idVec3 &start, const idVec3 &end, bool testBest ) {
 	idBounds bounds = actor.GetPhysics( )->GetBounds( );
 	bounds[ 0 ].z	= Min( bounds[ 0 ].z + 18.0f, bounds[ 1 ].z );
 	int		mask	= ( MASK_MONSTERSOLID & ~CONTENTS_BODY ) | CONTENTS_AAS_SOLID;
@@ -209,6 +210,10 @@ bool ClearRouteStep( const idAI &actor, const idVec3 &start, const idVec3 &end, 
 	idEntity *blocker = gameLocal.GetTraceEntity( hit );
 	return blocker && blocker->IsType( idDoor::Type ) && !static_cast<idDoor *>( blocker )->IsLocked( ) &&
 		   ( saber || idMath::Fabs( height ) <= 48.0f ) && ( hit.endpos - start ).LengthSqr( ) >= Square( 16.0f );
+}
+
+bool ClearRouteStep( const idAI &actor, const idVec3 &start, const idVec3 &end, bool testBest ) {
+	return ClearRouteHull( actor, start, end, testBest );
 }
 }
 
@@ -420,7 +425,20 @@ struct arenaNavigation_t {
 	bool					 pending   = false;
 	int						 startTime = 0;
 
+	failedEdge_t			failed[ 32 ];
+	idEntityPtr<idEntity>	observer[ 32 ];
+	idList<byte>			dirty;
+	idList<rankEdge_t>		queue;
+	idList<routeEndpoint_t> endpoints;
+
 	void Clear( ) {
+		for ( int i = 0; i < 32; ++i ) {
+			failed[ i ]	  = failedEdge_t( );
+			observer[ i ] = NULL;
+		}
+		dirty.Clear( );
+		queue.Clear( );
+		endpoints.Clear( );
 		graph.Clear( );
 		markers.Clear( );
 		loaded	  = false;
@@ -520,6 +538,344 @@ int SearchNeighborJK3MP( const idAI &actor, int index ) {
 	return graph->edges[ node.first + jk2::RandomInteger( gameLocal.random, node.count ) ];
 }
 
+static void EdgeCostJK3MP( arenaNavigation_t &arena, int from, int to, int cost ) {
+	waypointGraph_t	 &graph = arena.graph;
+	const waypoint_t &start = graph.nodes[ from ];
+	for ( int i = start.first; i < start.first + start.count; ++i ) {
+		if ( graph.edges[ i ] == to ) {
+			graph.costs[ i ] = cost;
+			break;
+		}
+	}
+	arena.dirty.SetNum( graph.nodes.Num( ) );
+	memset( arena.dirty.Ptr( ), 1, arena.dirty.Num( ) );
+}
+
+static void RefreshRanksJK3MP( arenaNavigation_t &arena, int end ) {
+	if ( !arena.dirty.Num( ) || !arena.dirty[ end ] ) {
+		return;
+	}
+	// Recalculate only the requested destination row. Authored graphs can
+	// exceed the marker limit and may even contain repeated root edges.
+	waypointGraph_t &graph = arena.graph;
+	const int		 count = graph.nodes.Num( );
+	arena.queue.SetNum( count + graph.nodes[ end ].count );
+	CalculatePathRanks( end, count, graph.nodes.Ptr( ), graph.edges.Ptr( ), graph.costs.Ptr( ),
+						graph.ranks.Ptr( ) + end * count, arena.queue.Ptr( ) );
+	arena.dirty[ end ] = 0;
+}
+
+void FailRouteEdgeJK3MP( idAI &actor, const idEntity *goal, int from, int to ) {
+	const waypointGraph_t *graph = ArenaGraph( actor );
+	if ( !graph || from < 0 || from == to || to < 0 || from >= graph->nodes.Num( ) || to >= graph->nodes.Num( ) ) {
+		return;
+	}
+	// Off the centerline a failed dodge need not mean the edge is blocked.
+	const idVec3 &start = graph->nodes[ from ].feet;
+	const idVec3 &end	= graph->nodes[ to ].feet;
+	idBounds	  hull	= actor.GetPhysics( )->GetBounds( );
+	hull[ 0 ].z			= Min( hull[ 0 ].z + 18.0f, hull[ 1 ].z );
+	trace_t trace;
+	if ( !gameLocal.TraceBounds( &actor, trace, start, start, hull, CONTENTS_BODY, &actor ) &&
+		 !gameLocal.TraceBounds( &actor, trace, start, end, hull, CONTENTS_BODY, &actor ) ) {
+		return;
+	}
+	if ( goal && gameLocal.GetTraceEntity( trace ) == goal ) {
+		return;
+	}
+	arenaNavigation_t &arena = navigation[ actor.GetInstance( ) ];
+	int				   empty = -1;
+	for ( int i = 0; i < 32; ++i ) {
+		if ( arena.failed[ i ].Matches( from, to ) ) {
+			// A second chaser takes over the hull, not the retry timer.
+			arena.observer[ i ] = &actor;
+			return;
+		}
+		if ( empty < 0 && arena.failed[ i ].from < 0 ) {
+			empty = i;
+		}
+	}
+	if ( empty >= 0 ) {
+		failedEdge_t &edge = arena.failed[ empty ];
+		edge.from		   = from;
+		edge.to			   = to;
+		edge.Delay( gameLocal.time, jk2::RandomInteger( gameLocal.random, 1001 ) );
+		arena.observer[ empty ] = &actor;
+		EdgeCostJK3MP( arena, from, to, jk2::InfiniteWaypointCost );
+		EdgeCostJK3MP( arena, to, from, jk2::InfiniteWaypointCost );
+	}
+}
+
+static void CheckFailedEdgesJK3MP( arenaNavigation_t &arena, int instance ) {
+	if ( instance >= gameLocal.clip.Num( ) || !gameLocal.clip[ instance ] ) {
+		return;
+	}
+	for ( int i = 0; i < 32; ++i ) {
+		failedEdge_t &edge = arena.failed[ i ];
+		if ( !edge.Due( gameLocal.time ) ) {
+			continue;
+		}
+		idEntity		 *actor = arena.observer[ i ].GetEntity( );
+		const idVec3	 &start = arena.graph.nodes[ edge.from ].feet;
+		const idVec3	 &end	= arena.graph.nodes[ edge.to ].feet;
+		const idVec3	  offset( 0, 0, 24 );
+		const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( start + offset );
+		const bool		  visible = gameLocal.pvs.InCurrentPVS( pvs, end + offset );
+		gameLocal.pvs.FreeCurrentPVS( pvs );
+		if ( !visible ) {
+			continue;
+		}
+		// CheckFailedEdge uses MASK_SOLID for a living observer, and a
+		// standard NPC hull including bodies after that observer dies.
+		int		 mask = MASK_MONSTERSOLID | CONTENTS_AAS_SOLID;
+		idBounds hull( idVec3( -15, -15, 18 ), idVec3( 15, 15, 64 ) );
+		if ( actor && actor->health > 0 && actor->GetInstance( ) == instance ) {
+			mask &= ~CONTENTS_BODY;
+			hull		= actor->GetPhysics( )->GetBounds( );
+			hull[ 0 ].z = Min( hull[ 0 ].z + 18.0f, hull[ 1 ].z );
+		} else {
+			actor = NULL;
+		}
+		trace_t trace;
+		if ( gameLocal.clip[ instance ]->TraceBounds( trace, start, start, hull, mask, actor ) ) {
+			continue;
+		}
+		if ( gameLocal.clip[ instance ]->TraceBounds( trace, start, end, hull, mask, actor ) ) {
+			idEntity *hit = gameLocal.GetTraceEntity( trace );
+			if ( !UnlockedDoorJK3MP( hit ) ) {
+				edge.Delay( gameLocal.time, jk2::RandomInteger( gameLocal.random, 1001 ) );
+				continue;
+			}
+		}
+		const int cost = int( Min( ( end - start ).Length( ), float( jk2::InfiniteWaypointCost ) ) );
+		EdgeCostJK3MP( arena, edge.from, edge.to, cost );
+		EdgeCostJK3MP( arena, edge.to, edge.from, cost );
+		edge				= failedEdge_t( );
+		arena.observer[ i ] = NULL;
+	}
+}
+
+void RememberRouteJK3MP( const idAI &actor, const arenaRoute_t &route ) {
+	navigation[ actor.GetInstance( ) ].endpoints[ actor.entityNumber ] = { gameLocal.GetSpawnId( &actor ), route.from,
+																		   route.fromUntil };
+}
+
+// CNavigator::RouteBlocked refuses a detour that can only return to
+// our first node. The rank must decrease strictly on every later hop.
+static bool RouteBlockedJK3MP( const waypointGraph_t &graph, int start, int next, int end, int limit ) {
+	int previous = start;
+	while ( next != end ) {
+		const waypoint_t &node = graph.nodes[ next ];
+		int				  best = -1;
+		for ( int i = node.first; i < node.first + node.count; ++i ) {
+			const int edge = graph.edges[ i ];
+			if ( edge == start || edge == previous || graph.costs[ i ] >= jk2::InfiniteWaypointCost ) {
+				continue;
+			}
+			if ( edge == end ) {
+				return false;
+			}
+			const int rank = graph.ranks[ end * graph.nodes.Num( ) + edge ];
+			if ( rank >= 0 && rank < limit ) {
+				limit = rank;
+				best  = edge;
+			}
+		}
+		if ( best < 0 ) {
+			return true;
+		}
+		previous = next;
+		next	 = best;
+	}
+	return false;
+}
+
+// The destination rank describes travel beyond the first hop. Add the
+// outgoing edge back only after picking that hop, in authored order.
+static int RouteHop( const waypointGraph_t &graph, const idAI &actor, int from, int to, bool alternatives, int &total,
+					 int reject = -1 ) {
+	if ( alternatives && gameLocal.isMultiplayer ) {
+		RefreshRanksJK3MP( navigation[ actor.GetInstance( ) ], to );
+	}
+	total = 0;
+	if ( from == to ) {
+		return from;
+	}
+	const waypoint_t &start = graph.nodes[ from ];
+	int				  limit = jk2::InfiniteWaypointCost;
+	if ( reject >= 0 ) {
+		for ( int i = start.first; i < start.first + start.count; ++i ) {
+			if ( graph.edges[ i ] == reject ) {
+				limit = jk2::RankedPathCost( graph, from, to );
+				break;
+			}
+		}
+	}
+	int best	 = -1;
+	int shortest = jk2::InfiniteWaypointCost;
+	for ( int i = start.first; i < start.first + start.count; ++i ) {
+		const int target	= graph.edges[ i ];
+		const int remaining = target == to ? 0 : jk2::RankedPathCost( graph, target, to );
+		if ( target == from || remaining >= limit || ( target != to && remaining >= shortest ) ||
+			 graph.costs[ i ] >= jk2::InfiniteWaypointCost - remaining ||
+			 ( alternatives && ( gameLocal.isMultiplayer
+									 ? RouteBlockedJK3MP( graph, from, target, to, limit )
+									 : !ClearRouteStep( actor, start.feet, graph.nodes[ target ].feet, true ) ) ) ) {
+			continue;
+		}
+		best	 = target;
+		shortest = remaining;
+		total	 = remaining + graph.costs[ i ];
+		if ( target == to ) {
+			break;
+		}
+	}
+	return best;
+}
+
+struct routeEnds_t {
+	int	  nodes[ 16 ];
+	float lengths[ 16 ];
+	int	  count = 0;
+
+	void Collect( const waypointGraph_t &graph, const idEntity &actor, const idVec3 &feet, const arenaRoute_t *route ) {
+		int				  indices[ 16 ];
+		float			  distances[ 16 ];
+		const int		  candidates = CollectNearestNodes( graph, feet, indices, distances );
+		const pvsHandle_t pvs		 = gameLocal.pvs.SetupCurrentPVS( feet + idVec3( 0, 0, 24 ) );
+		for ( int i = 0; i < candidates; ++i ) {
+			if ( route && route->Failed( indices[ i ] ) ) {
+				continue;
+			}
+			const waypoint_t &node = graph.nodes[ indices[ i ] ];
+			if ( WithinNodeRadius( distances[ i ], node.feet.z - feet.z, node.radius ) ||
+				 ( gameLocal.pvs.InCurrentPVS( pvs, node.feet + idVec3( 0, 0, 24 ) ) &&
+				   ClearRouteHull( actor, feet, node.feet, false ) ) ) {
+				nodes[ count ]	 = indices[ i ];
+				lengths[ count ] = idMath::Sqrt( distances[ i ] );
+				++count;
+			}
+		}
+		gameLocal.pvs.FreeCurrentPVS( pvs );
+	}
+};
+
+// GetBestPathBetweenEnts compares endpoint pairs. The closest two nodes
+// may be on disconnected sides of a door, even when a longer leg works.
+static int BestPathJK3MP( const waypointGraph_t &graph, const idAI &actor, const idVec3 &origin, const idVec3 &goal,
+						  arenaRoute_t &route, int &total, bool alternatives, const idEntity *target ) {
+	routeEnds_t starts;
+	routeEnds_t ends;
+	starts.Collect( graph, actor, origin, &route );
+	// Temporary navigation markers use their parent's hull. A pursued
+	// player or NPC tests the other endpoint with its own dimensions.
+	if ( target && target->IsType( idActor::Type ) ) {
+		ends.Collect( graph, *target, goal, NULL );
+	} else {
+		ends.Collect( graph, actor, goal, NULL );
+	}
+	int shortest = jk2::InfiniteWaypointCost;
+	route.from	 = -1;
+	route.to	 = -1;
+	route.next	 = -1;
+	for ( int i = 0; i < starts.count; ++i ) {
+		for ( int j = 0; j < ends.count; ++j ) {
+			const int from = starts.nodes[ i ];
+			const int to   = ends.nodes[ j ];
+			const int legs = RouteCostJK3MP( starts.lengths[ i ], ends.lengths[ j ], 0 );
+			if ( legs >= shortest ) {
+				break;
+			}
+			int path = 0;
+			int hop	 = -1;
+			if ( alternatives ) {
+				hop = RouteHop( graph, actor, from, to, true, path, route.next );
+				if ( hop < 0 ) {
+					continue;
+				}
+			} else {
+				path = jk2::RankedPathCost( graph, from, to );
+			}
+			if ( path < shortest - legs ) {
+				shortest   = legs + path;
+				route.from = from;
+				route.to   = to;
+				route.next = hop;
+				total	   = path;
+			}
+		}
+	}
+	if ( !alternatives && route.from >= 0 ) {
+		route.next = RouteHop( graph, actor, route.from, route.to, false, total );
+	}
+	return route.next;
+}
+
+static int HoldEndpointJK3MP( ) {
+	return gameLocal.time + 500 + jk2::RandomInteger( gameLocal.random, 1001 );
+}
+
+routeResult_t FollowRouteJK3MP( const idAI &actor, const idVec3 &goal, const idEntity *target, arenaRoute_t &route,
+								idVec3 &next ) {
+	const waypointGraph_t *graph = ArenaGraph( actor );
+	if ( !graph || !graph->nodes.Num( ) ) {
+		return routeResult_t::NoGraph;
+	}
+	arenaNavigation_t &arena = navigation[ actor.GetInstance( ) ];
+	if ( !arena.endpoints.Num( ) ) {
+		arena.endpoints.SetNum( MAX_GENTITIES );
+	}
+	arena.endpoints[ actor.entityNumber ].Read( gameLocal.GetSpawnId( &actor ), route.from, route.fromUntil );
+	routeEndpoint_t *shared = target ? &arena.endpoints[ target->entityNumber ] : NULL;
+	if ( shared ) {
+		shared->Read( route.target, route.to, route.toUntil );
+	}
+	const idVec3 origin	   = actor.GetPhysics( )->GetOrigin( );
+	const bool	 alternate = cvarSystem->GetCVarBool( "d_altRoutes" );
+	int			 total	   = 0;
+	switch ( RouteLookupJK3MP( gameLocal.time, route.from, route.fromUntil, route.to, route.toUntil ) ) {
+		case routeLookup_t::Wait:
+			return routeResult_t::Blocked;
+		case routeLookup_t::Cached:
+			if ( route.from >= graph->nodes.Num( ) || route.to >= graph->nodes.Num( ) ) {
+				return routeResult_t::Blocked;
+			}
+			route.next = RouteHop( *graph, actor, route.from, route.to, alternate, total );
+			break;
+		case routeLookup_t::Search:
+			if ( BestPathJK3MP( *graph, actor, origin, goal, route, total, alternate, target ) < 0 ) {
+				if ( route.from < 0 ) {
+					route.fromUntil = HoldEndpointJK3MP( );
+				}
+				if ( route.to < 0 ) {
+					route.toUntil = HoldEndpointJK3MP( );
+				}
+				RememberRouteJK3MP( actor, route );
+				if ( shared ) {
+					*shared = { route.target, route.to, route.toUntil };
+				}
+				return routeResult_t::Blocked;
+			}
+			if ( route.toUntil < gameLocal.time ) {
+				route.toUntil = HoldEndpointJK3MP( );
+			}
+			if ( shared ) {
+				*shared = { route.target, route.to, route.toUntil };
+			}
+			RememberRouteJK3MP( actor, route );
+			break;
+	}
+	if ( route.next < 0 ) {
+		return routeResult_t::Blocked;
+	}
+	next = graph->nodes[ route.next ].feet;
+	if ( route.next != route.from && !ClearRouteStep( actor, origin, next, true ) ) {
+		route.next = route.from;
+		next	   = graph->nodes[ route.from ].feet;
+	}
+	return routeResult_t::Step;
+}
+
 bool WaypointRoute( const idAI &actor, const idVec3 &origin, const idVec3 &goal, idVec3 &next, int *currentNode,
 					int *nextNode, int *cost ) {
 	if ( currentNode ) {
@@ -553,42 +909,30 @@ bool WaypointRoute( const idAI &actor, const idVec3 &origin, const idVec3 &goal,
 	if ( !graph->nodes.Num( ) ) {
 		return false;
 	}
-	const int from = RouteEndpoint( *graph, actor, origin );
-	const int to   = RouteEndpoint( *graph, actor, goal );
-	if ( from < 0 || to < 0 ) {
-		return false;
-	}
-	int best  = -1;
+	int		   from;
+	int		   to;
+	int		   best;
 	int total = 0;
-	if ( from != to ) {
-		// GetBestNodeAltRoute compares the cost *beyond* each neighbor.
-		// The first edge is only added back to report the complete cost.
-		const waypoint_t &start		   = graph->nodes[ from ];
-		const bool		  alternatives = cvarSystem->GetCVarBool( "d_altRoutes" );
-		int				  shortest	   = jk2::InfiniteWaypointCost;
-		for ( int i = start.first; i < start.first + start.count; ++i ) {
-			const int target	= graph->edges[ i ];
-			const int remaining = target == to ? 0 : jk2::RankedPathCost( *graph, target, to );
-			if ( target == from || ( target != to && remaining >= shortest ) ||
-				 graph->costs[ i ] >= jk2::InfiniteWaypointCost - remaining ||
-				 ( alternatives && !ClearRouteStep( actor, start.feet, graph->nodes[ target ].feet, true ) ) ) {
-				continue;
-			}
-			best	 = target;
-			shortest = remaining;
-			total	 = remaining + graph->costs[ i ];
-			if ( target == to ) {
-				break;
-			}
-		}
-		if ( best < 0 ) {
+	const bool alternatives = cvarSystem->GetCVarBool( "d_altRoutes" );
+	if ( gameLocal.isMultiplayer ) {
+		// Native AAS probes must never renew or poison a live chase.
+		arenaRoute_t probe;
+		best = BestPathJK3MP( *graph, actor, origin, goal, probe, total, alternatives, NULL );
+		from = probe.from;
+		to	 = probe.to;
+	} else {
+		from = RouteEndpoint( *graph, actor, origin );
+		to	 = RouteEndpoint( *graph, actor, goal );
+		if ( from < 0 || to < 0 ) {
 			return false;
 		}
-	} else {
-		best = from;
+		best = RouteHop( *graph, actor, from, to, alternatives, total );
+	}
+	if ( best < 0 ) {
+		return false;
 	}
 	// NAV_TestBestNode falls back to our own waypoint at a blind corner.
-	idVec3 step = from == to ? goal : graph->nodes[ best ].feet;
+	idVec3 step = from == to && !gameLocal.isMultiplayer ? goal : graph->nodes[ best ].feet;
 	if ( !ClearRouteStep( actor, origin, step, true ) ) {
 		best = from;
 		step = graph->nodes[ from ].feet;
@@ -648,6 +992,9 @@ void CheckArenaPaths( ) {
 		return;
 	}
 	for ( arenaNavigation_t &arena : navigation ) {
+		if ( !arena.pending && cvarSystem->GetCVarBool( "d_altRoutes" ) ) {
+			CheckFailedEdgesJK3MP( arena, int( &arena - navigation ) );
+		}
 		if ( !ArenaPathsDue( arena.pending, arena.startTime, gameLocal.time ) ) {
 			continue;
 		}

@@ -62,6 +62,42 @@ static bool ClearPathToGoalJK2( jkxNPC &actor, const idVec3 &end, idEntity *goal
 }
 } // namespace jkx
 
+// NAV::GoTo(entity) forces a fresh nearest-node lookup, then uses the
+// last valid node if the target has left the graph. Keep it separate from
+// the follower's own recovery node and from ICARUS goal completion.
+bool jkxNPC::LastRouteGoalJK3( idEntity &target, idVec3 &destination ) {
+	const int goal	  = gameLocal.GetSpawnId( &target );
+	const int tracked = spawnArgs.GetInt( "routeTarget" );
+	if ( tracked != goal ) {
+		spawnArgs.SetInt( "routeTarget", goal );
+		spawnArgs.Delete( "routeMarker" );
+		spawnArgs.Delete( "routeHandle" );
+	}
+	const int previous = spawnArgs.GetInt( "routeHandle", "-1" );
+	const int current  = jkx::NodeIndexJK3(
+		jkx::NearestWaypointJK3( *this, previous, target.GetPhysics( )->GetOrigin( ), FlyingCreature( ) ) );
+	if ( current >= 0 ) {
+		const jkx::wayNodeJK3_t &marker = jkx::wayNodes[ current ];
+		if ( marker.handle != previous || marker.spawnId != spawnArgs.GetInt( "routeMarker" ) ) {
+			spawnArgs.SetInt( "routeHandle", marker.handle );
+			spawnArgs.SetInt( "routeMarker", marker.spawnId );
+		}
+		return false;
+	}
+	const int last = jkx::NodeIndexJK3( previous );
+	if ( last < 0 ) {
+		return false;
+	}
+	const jkx::wayNodeJK3_t &marker = jkx::wayNodes[ last ];
+	if ( !jkx::LiveNodeJK3( marker ) ||
+		 !jkx::MayUseLastWaypointJK3( goal, tracked, marker.spawnId, spawnArgs.GetInt( "routeMarker" ),
+									  current >= 0 ) ) {
+		return false;
+	}
+	destination = marker.feet;
+	return !ReachedPos( destination, MOVE_TO_POSITION, 16 );
+}
+
 bool jkxNPC::DirectRouteSP( const idVec3 &destination ) {
 	if ( !AcademyBehavior( ) ) {
 		return jkx::ClearPathToGoalJK2( *this, destination, move.goalEntity.GetEntity( ) );
@@ -86,20 +122,39 @@ bool jkxNPC::DirectRouteSP( const idVec3 &destination ) {
 	return route == jkx::directRoute_t::DIRECT || route == jkx::directRoute_t::NODE;
 }
 
-static bool SteerOutcast( jkxNPC &actor, const idVec3 &destination, idEntity *goal, idVec3 &seek ) {
+static bool FlightHopJK2( jkxNPC &actor, const idVec3 &goal, idVec3 &step ) {
+	const idVec3 origin = actor.GetPhysics( )->GetOrigin( );
+	if ( jkx::WaypointRoute( actor, origin, goal, step ) ) {
+		return true;
+	}
+	aasPath_t path;
+	if ( !actor.PathToGoal( path, actor.PointReachableAreaNum( origin ), origin, actor.PointReachableAreaNum( goal ),
+							goal ) ) {
+		return false;
+	}
+	step = path.moveGoal;
+	return true;
+}
+
+static bool SteerOutcast( jkxNPC &actor, const idVec3 &destination, idEntity *goal, idVec3 &seek,
+						  bool flight = false ) {
 	const idPhysics &body	   = *actor.GetPhysics( );
 	const idVec3	 origin	   = body.GetOrigin( );
 	const idVec3	&maxs	   = body.GetBounds( )[ 1 ];
 	idDict			&args	   = actor.spawnArgs;
 	const bool		 alternate = d_altRoutes.GetBool( );
-	bool			 routed	   = !destination.Compare( actor.move.moveDest, 0.1f );
+	bool			 routed	   = flight ? !jkx::ClearPathToGoalJK2( actor, destination, goal )
+										: !destination.Compare( actor.move.moveDest, 0.1f );
 	idVec3			 point	   = destination;
+	if ( flight && routed && !FlightHopJK2( actor, destination, point ) ) {
+		return false;
+	}
 	for ( int attempt = 0; attempt < 2; ++attempt ) {
 		idVec3		direction = point - origin;
 		const float distance  = Min( direction.Normalize( ), 128.0f );
 		trace_t		trace;
 		const float fraction = jkx::TraceAhead( actor, trace, origin + direction * distance, CONTENTS_BODY, true );
-		if ( jkx::CheckAhead( fraction, direction.z * distance, distance, Max( maxs.x, maxs.y ), false, false ) ) {
+		if ( jkx::CheckAhead( fraction, direction.z * distance, distance, Max( maxs.x, maxs.y ), false, flight ) ) {
 			args.Delete( "consecutiveBlockedMoves" );
 			seek = point;
 			return true;
@@ -113,8 +168,8 @@ static bool SteerOutcast( jkxNPC &actor, const idVec3 &destination, idEntity *go
 			return true;
 		}
 		const int  blocked	 = args.GetInt( "consecutiveBlockedMoves" );
-		const bool exhausted = blocked > jkx::BlockedLimit( routed, alternate );
-		if ( gameLocal.time >= args.GetInt( "blockedCheck" ) && !exhausted ) {
+		const bool exhausted = !flight && blocked > jkx::BlockedLimit( routed, alternate );
+		if ( !flight && gameLocal.time >= args.GetInt( "blockedCheck" ) && !exhausted ) {
 			args.SetInt( "blockedCheck", gameLocal.time + 100 );
 			args.SetInt( "consecutiveBlockedMoves", blocked + 1 );
 		}
@@ -127,6 +182,15 @@ static bool SteerOutcast( jkxNPC &actor, const idVec3 &destination, idEntity *go
 			args.SetInt( "sideStepHoldTime", hold );
 			args.SetInt( "lastSideStepSide", side );
 			return true;
+		}
+		if ( flight ) {
+			// NPC_GetMoveDirection tries macro navigation just once after a
+			// body blocks a clear approach. An existing routed leg survives.
+			if ( routed ) {
+				seek = point;
+				return true;
+			}
+			return FlightHopJK2( actor, destination, seek );
 		}
 		if ( routed || !alternate || !jkx::WaypointRoute( actor, origin, actor.move.moveDest, point ) ||
 			 !jkx::ClearPathToGoalJK2( actor, point, NULL ) ) {
@@ -141,6 +205,17 @@ static bool SteerOutcast( jkxNPC &actor, const idVec3 &destination, idEntity *go
 		routed = true;
 	}
 	return false;
+}
+
+bool jkxNPC::FlightRouteJK2( idEntity &target, idVec3 &direction ) {
+	const idVec3 goal = target.GetPhysics( )->GetOrigin( );
+	idVec3		 step;
+	if ( !SteerOutcast( *this, goal, &target, step, true ) ) {
+		TurnToward( goal );
+		return false;
+	}
+	direction = step - physicsObj.GetOrigin( );
+	return true;
 }
 
 bool jkxNPC::MoveDirectionSP( const idVec3 &destination, idEntity *goal, idVec3 &seek ) {

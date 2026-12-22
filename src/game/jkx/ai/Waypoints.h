@@ -26,6 +26,17 @@ constexpr bool ReachedSearchGoal( bool search, float horizontalSquared, float he
 }
 
 int SearchNodeJK3MP( const idAI &actor );
+struct arenaRoute_t;
+bool UnlockedDoorJK3MP( idEntity *obstacle );
+void FailRouteEdgeJK3MP( idAI &actor, const idEntity *goal, int from, int to );
+void RememberRouteJK3MP( const idAI &actor, const arenaRoute_t &route );
+enum class routeResult_t {
+	NoGraph,
+	Blocked,
+	Step
+};
+routeResult_t FollowRouteJK3MP( const idAI &actor, const idVec3 &goal, const idEntity *target, arenaRoute_t &route,
+								idVec3 &next );
 bool SearchPositionJK3MP( const idAI &actor, int index, idVec3 &feet );
 int SearchNeighborJK3MP( const idAI &actor, int index );
 void ClearArenaWaypoints( );

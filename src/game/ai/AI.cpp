@@ -6097,7 +6097,9 @@ void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, boo
 	//     StepDirection forever, so the script deadlocks
 	//   - AAS present but no route: MoveToEntity() returns false and the AI
 	//     simply never sets off
-	if ( !aas ) {
+	// Campaign NAVGOALs can also use authored links or a verified direct
+	// crossing. If none works, keep the same wait/retry path as a cut AAS.
+	if ( !aas && !receiver ) {
 		gameLocal.Warning( "scriptedMove: '%s' has no AAS (use_aas '%s'), so it cannot path to '%s' and will wander instead",
 			name.c_str(),
 			spawnArgs.GetString( "use_aas", "<none>" ),
