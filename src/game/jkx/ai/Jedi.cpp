@@ -26,6 +26,7 @@
 #include "../weapon/JK2CombatPolicy.h"
 #include "../weapon/WeaponFire.h"
 #include "Jedi.h"
+#include "ClearPath.h"
 #include "../jk3sp/weapon/SaberControl.inl"
 #include "../jk3sp/weapon/HiltStyles.inl"
 #include "../sp/StrongMomentum.h"
@@ -5794,40 +5795,8 @@ void jkxJedi::PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &positio
 	}
 }
 
-// Jedi_ClearPathToSpot checks both clearance and floor support along the segment.
 bool jkxJedi::ClearPathToSpot( const idEntity &target, const idVec3 &dest ) {
-	const idVec3 start = GetPhysics( )->GetOrigin( );
-	idBounds	 hull  = GetPhysics( )->GetBounds( );
-	const float	 step  = 18.0f;
-	// Raven Jedi_ClearPathToSpot lifts the hull over steps, then checks
-	// support at body-width intervals. The destination itself is assumed safe.
-	hull[ 0 ].z += step;
-	const int mask = GetPhysics( )->GetClipMask( );
-	trace_t trace;
-	if ( jk2::TraceMovementHull( *this, trace, start, dest, hull, mask ) ) {
-		if ( DebugActions( ) ) {
-			const idEntity *hit = gameLocal.GetTraceEntity( trace );
-			gameLocal.Printf( "JEDI_DIRECT_PATH t=%d actor=%s result=startsolid hit=%s\n", gameLocal.time, GetName( ),
-							  hit ? hit->GetName( ) : "world" );
-		}
-		return false;
-	}
-	if ( trace.fraction < 1.0f ) {
-		return gameLocal.GetTraceEntity( trace ) == &target;
-	}
-	idVec3		direction = dest - start;
-	const float distance  = direction.Normalize( );
-	const float stride	  = Max( 1.0f, hull[ 1 ].x - hull[ 0 ].x );
-	const float drop	  = dest.z > start.z ? step : 64.0f;
-	for ( float offset = stride; offset < distance; offset += stride ) {
-		const idVec3 sample = start + direction * offset;
-		const idVec3 bottom = sample - idVec3( 0, 0, drop );
-		if ( !gameLocal.TraceBounds( this, trace, sample, bottom, hull, mask, this ) &&
-			 !gameLocal.TraceBounds( this, trace, sample, sample, hull, mask, this ) ) {
-			return false;
-		}
-	}
-	return true;
+	return jkx::ClearPathToSpot( *this, &target, dest, DebugActions( ) );
 }
 
 bool jkxJedi::FaceChaseGoal( const idEntity &opponent ) {
@@ -6005,53 +5974,6 @@ static bool ChaseWallLanding( jkxJedi &actor, const trace_t &wall, idVec3 veloci
 	return false;
 }
 
-// Jedi_Jump ranks shot velocities using 500 ms straight chords through TR_GRAVITY.
-// If every chord is blocked Outcast selects the final shotVel.
-static int PreferredChaseArc( jkxJedi &actor, const idVec3 &origin, const idVec3 &landing, idEntity *goal,
-							  const float *speeds, int count, float actorGravity, float worldGravity ) {
-	const idVec3 delta	  = landing - origin;
-	const float	 distance = delta.Length( );
-	idPhysics	*physics  = actor.GetPhysics( );
-	const int	 solid	  = physics->GetClipMask( ) & ~CONTENTS_MONSTERCLIP;
-	for ( int i = 0; i < count - 1; ++i ) {
-		const float duration = distance / speeds[ i ];
-		const int	arrival	 = SEC2MS( duration );
-		if ( arrival <= 0 ) {
-			continue;
-		}
-		idVec3 velocity = delta / duration;
-		velocity.z += duration * 0.5f * actorGravity;
-		idVec3 previous = origin;
-		for ( int elapsed = 500;; elapsed += 500 ) {
-			const int	 sample = Min( elapsed, arrival );
-			const float	 time	= MS2SEC( sample );
-			const idVec3 point	= origin + velocity * time - idVec3( 0, 0, 0.5f * worldGravity * time * time );
-			const int	 mask	= point.z < previous.z ? solid : solid | CONTENTS_MONSTERCLIP;
-			trace_t		 hit;
-			if ( jk2::TraceMovementHull( actor, hit, previous, point, physics->GetBounds( ), mask ) ) {
-				break;
-			}
-			if ( hit.fraction < 1.0f ) {
-				if ( ( goal && gameLocal.GetTraceEntity( hit ) == goal ) ||
-					 ( !( hit.c.contents & CONTENTS_MONSTERCLIP ) && hit.c.normal.z > 0.7f &&
-					   ( hit.endpos - landing ).LengthSqr( ) < 4096.0f ) ) {
-					return i;
-				}
-				break;
-			}
-			if ( sample == arrival ) {
-				if ( gameLocal.TraceBounds( &actor, hit, point, point - idVec3( 0, 0, 128 ), physics->GetBounds( ),
-											solid, &actor ) ) {
-					return i;
-				}
-				break;
-			}
-			previous = point;
-		}
-	}
-	return count - 1;
-}
-
 bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasingHilt, bool allowShortJump ) {
 	const phase_t phase		= CombatPhase( );
 	const bool		   mobileCut   = ( phase == WINDUP || phase == STRIKE || phase == TRANSITION ||
@@ -6150,10 +6072,9 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasi
 	// Outcast computes shotVel with ps.gravity, but evaluates TR_GRAVITY with g_gravity.
 	const float		   actorGravity = -physics->GetGravity( ).z;
 	const float		   worldGravity = g_gravity.GetFloat( );
-	static const float speeds[] = { 300, 200, 400, 500, 600, 700, 800 };
+	const float ( &speeds )[ 7 ]	= chaseSpeeds;
 	const int		   count		= sizeof( speeds ) / sizeof( speeds[ 0 ] );
-	const int		   preferred =
-		PreferredChaseArc( *this, origin, landing, goalEntity, speeds, count, actorGravity, worldGravity );
+	const int		   preferred	= PreferredChaseArc( origin, landing, goalEntity, actorGravity, worldGravity );
 	// Validate the preferred flight with the native hull. If obstructed, try the other speeds in order.
 	for ( int candidate = -1; candidate < count; ++candidate ) {
 		if ( candidate == preferred ) {

@@ -538,6 +538,55 @@ void jkx::SetNPCAmmo( idDict &args, weapon_t weapon, int amount ) {
 }
 
 #include "NPCLoadout.inl"
+
+// Jedi_Jump ranks shot velocities using 500 ms straight chords through TR_GRAVITY.
+// If every chord is blocked both games select the final shotVel.
+int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEntity *goal, float actorGravity,
+							   float worldGravity ) {
+	const idVec3 delta	  = landing - origin;
+	const float	 distance = delta.Length( );
+	idPhysics	*physics  = GetPhysics( );
+	const int	 solid	  = physics->GetClipMask( ) & ~CONTENTS_MONSTERCLIP;
+	const int	 count	  = sizeof( chaseSpeeds ) / sizeof( chaseSpeeds[ 0 ] );
+	for ( int i = 0; i < count - 1; ++i ) {
+		const float duration = distance / chaseSpeeds[ i ];
+		const int	arrival	 = SEC2MS( duration );
+		if ( arrival <= 0 ) {
+			continue;
+		}
+		idVec3 velocity = delta / duration;
+		velocity.z += duration * 0.5f * actorGravity;
+		idVec3 previous = origin;
+		for ( int elapsed = 500;; elapsed += 500 ) {
+			const int	 sample = Min( elapsed, arrival );
+			const float	 time	= MS2SEC( sample );
+			const idVec3 point	= origin + velocity * time - idVec3( 0, 0, 0.5f * worldGravity * time * time );
+			const int	 mask	= point.z < previous.z ? solid : solid | CONTENTS_MONSTERCLIP;
+			trace_t		 hit;
+			if ( jk2::TraceMovementHull( *this, hit, previous, point, physics->GetBounds( ), mask ) ) {
+				break;
+			}
+			if ( hit.fraction < 1.0f ) {
+				if ( ( goal && gameLocal.GetTraceEntity( hit ) == goal ) ||
+					 ( !( hit.c.contents & CONTENTS_MONSTERCLIP ) && hit.c.normal.z > 0.7f &&
+					   ( hit.endpos - landing ).LengthSqr( ) < 4096.0f ) ) {
+					return i;
+				}
+				break;
+			}
+			if ( sample == arrival ) {
+				if ( gameLocal.TraceBounds( this, hit, point, point - idVec3( 0, 0, 128 ), physics->GetBounds( ), solid,
+											this ) ) {
+					return i;
+				}
+				break;
+			}
+			previous = point;
+		}
+	}
+	return count - 1;
+}
+
 #include "EnemySearch.h"
 #include "../jk3mp/ai/Perception.inl"
 #include "Steering.inl"
