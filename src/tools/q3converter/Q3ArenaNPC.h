@@ -5,10 +5,10 @@
 
 namespace q3converter {
 
-inline constexpr const char *arenaRoles[] = { "rancor",		   "wampa",			"r5d2",			"r5d2_imp",
-											  "stormtrooper",  "stormtrooper2", "stofficer",	"stofficeralt",
-											  "stcommander",   "rockettrooper", "snowtrooper",	"swamptrooper",
-											  "swamptrooper2", "tusken",		"tuskensniper", "noghri" };
+inline constexpr const char *arenaRoles[] = {
+	"rancor",		 "wampa",		 "r5d2",		 "r5d2_imp",	  "stormtrooper", "stormtrooper2",
+	"stofficer",	 "stofficeralt", "stcommander",	 "rockettrooper", "snowtrooper",  "swamptrooper",
+	"swamptrooper2", "tusken",		 "tuskensniper", "noghri",		  "howler" };
 
 struct arenaNPC_t {
 	const char *role	  = NULL;
@@ -32,6 +32,9 @@ inline arenaNPC_t ArenaNPCRole( const entityView_t &entities, int i ) {
 	}
 	if ( entities.Equal( *type, "NPC_Monster_Wampa" ) ) {
 		return { "wampa" };
+	}
+	if ( entities.Equal( *type, "NPC_Monster_Howler" ) ) {
+		return { "howler" };
 	}
 	if ( entities.Equal( *type, "NPC_Snowtrooper" ) ) {
 		return { "snowtrooper" };

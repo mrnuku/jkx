@@ -2392,6 +2392,12 @@ static bool HowlerSounds( assetSet_t &assets, bool plan, idStr &output ) {
 	return plan || WriteText( "sound/jk3_howler.sndshd", shaders );
 }
 
+static int HowlerSoundOffset( const idStr &pose, int frame ) {
+	// The walk's closing sample aliases the first frame and cannot
+	// carry a native frame command itself.
+	return ( pose == "BOTH_WALK1" || pose == "BOTH_WALKBACK1" ) && frame == 15 ? 0 : frame;
+}
+
 static bool HowlerAnimations( assetSet_t &assets, idStr &out ) {
 	idList<byte> bytes;
 	const char	*path = "models/players/howler/animevents.cfg";
@@ -2418,9 +2424,7 @@ static bool HowlerAnimations( assetSet_t &assets, idStr &out ) {
 		if ( frame < 0 || key.IsEmpty( ) || lex.HadError( ) ) {
 			return false;
 		}
-		// Q4 frame commands are one-based. The walk's closing sample aliases
-		// the first frame and cannot carry a frame command itself.
-		const int	eventFrame = ( pose == "BOTH_WALK1" || pose == "BOTH_WALKBACK1" ) && frame == 15 ? 1 : frame + 1;
+		const int	eventFrame = HowlerSoundOffset( pose, frame ) + 1;
 		const idStr command	   = va( "frame %d sound_body jk3/howler/%s\n", eventFrame, key.c_str( ) );
 		frames.Set( pose, idStr( frames.GetString( pose ) ) + command );
 	}
@@ -3200,7 +3204,8 @@ bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root,
 		// Academy replaces the same event at the same absolute pose.
 		// Retain the winning cue on every alias that samples that frame.
 		idDict &frames = cue.upper ? upper : lower;
-		frames.Set( va( "%d", first.GetInt( cue.clip ) + cue.offset ), shader );
+		const int offset = model == "howler" ? HowlerSoundOffset( cue.clip, cue.offset ) : cue.offset;
+		frames.Set( va( "%d", first.GetInt( cue.clip ) + offset ), shader );
 	}
 	for ( int i = 0; i < counts.GetNumKeyVals( ); ++i ) {
 		const idStr &clip = counts.GetKeyVal( i )->GetKey( );
@@ -3214,7 +3219,7 @@ bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root,
 	return true;
 }
 
-bool ReadMarkProfile( assetSet_t &assets, const char *role, idDict &profile ) {
+bool ReadOutcastNPCProfile( assetSet_t &assets, const char *role, idDict &profile ) {
 	assetReference_t source;
 	if ( !assets.Find( "ext_data/npcs.cfg", source ) ) {
 		return false;

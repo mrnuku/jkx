@@ -542,6 +542,7 @@ void jkx::SetNPCAmmo( idDict &args, weapon_t weapon, int amount ) {
 #include "Locomotion.inl"
 #include "../jk3mp/ai/Behavior.inl"
 #include "../jk3mp/ai/NPC.inl"
+#include "../jk3mp/ai/Creature.inl"
 #include "Facing.inl"
 
 void jkxNPC::Spawn( ) {

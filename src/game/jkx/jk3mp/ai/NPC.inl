@@ -1,5 +1,6 @@
 #include "NPCSpawn.h"
 #include "Reaction.h"
+#include "Creature.h"
 #include "../../movement/HullClearance.inl"
 
 static idCVar			g_npcspskill( "g_npcspskill", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
@@ -67,6 +68,9 @@ void jkxNPC::Event_BeginJK3MP( ) {
 	jkx::InitNPCLoadout( *this, jkx::gameVariant_t::JK3MP );
 	// NPC_Begin binds NPC_PainFunc once after weapon selection. A later
 	// disarm must not change the original saber exception.
+	if ( !idStr::Icmp( kind, "minemonster" ) || !idStr::Icmp( kind, "howler" ) ) {
+		spawnArgs.SetBool( "creaturePain", jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER );
+	}
 	spawnArgs.SetBool( "trooperPain",
 					   jkx::TrooperPainJK3MP( jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER,
 											  !idStr::Icmp( kind, "stormtrooper" ),
@@ -110,7 +114,7 @@ static void DroidEffectJK3MP( jkxNPC &actor, const char *key ) {
 	}
 }
 
-static int PainClipJK3MP( idAnimator &animator, const char *name ) {
+static int PlayClipJK3MP( idAnimator &animator, const char *name ) {
 	const int clip = animator.GetAnim( name );
 	if ( !clip ) {
 		return 0;
@@ -141,6 +145,22 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 	const idAnimBlend *current	= animator.CurrentAnim( ANIMCHANNEL_ALL );
 	const char		  *pose		= current && current->GetEndTime( ) > now ? current->AnimFullName( ) : "";
 	idEntity		  *opponent = GetEnemy( );
+	if ( spawnArgs.GetBool( "creaturePain" ) ) {
+		const bool mine = !idStr::Icmp( kind, "minemonster" );
+		if ( mine ) {
+			PlayPainSound( damage );
+		}
+		const int hold = jkx::CreaturePainJK3MP( mine, damage );
+		if ( !hold ) {
+			return false;
+		}
+		// MineMonster_Pain removes "attacking1_dmg" and "attacking2_dmg".
+		// Those names do not cancel the actual attack1_dmg/attack2_dmg timers.
+		spawnArgs.Delete( "attacking" );
+		spawnArgs.SetInt( "takingPain", now + hold );
+		spawnArgs.SetBool( "creatureWaiting", true );
+		return jkx::PlayClipJK3MP( animator, "BOTH_PAIN1" ) > 0;
+	}
 	if ( jkx::ArenaBeast( kind ) ) {
 		const bool rancor	  = !idStr::Icmp( kind, "rancor" );
 		const bool infighting = jkx::SpeciesJK3MP( attacker, kind );
@@ -171,7 +191,7 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 			const char *gesture	 = rancor									   ? "BOTH_STAND1TO2"
 								   : jk2::RandomInteger( gameLocal.random, 2 ) ? "BOTH_GESTURE2"
 																			   : "BOTH_GESTURE1";
-			const int	duration = jkx::PainClipJK3MP( animator, gesture );
+			const int	duration = jkx::PlayClipJK3MP( animator, gesture );
 			spawnArgs.SetInt( "rageTime", now + duration );
 			return duration > 0;
 		}
@@ -183,7 +203,7 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 			return false;
 		}
 		const char *name	 = rancor || jk2::RandomInteger( gameLocal.random, 2 ) ? "BOTH_PAIN1" : "BOTH_PAIN2";
-		const int	duration = jkx::PainClipJK3MP( animator, name );
+		const int	duration = jkx::PlayClipJK3MP( animator, name );
 		spawnArgs.SetInt( "takingPain", now + duration + jk2::RandomInteger( gameLocal.random, 501 ) );
 		if ( !rancor ) {
 			spawnArgs.Delete( "wampaGaitUntil" );
@@ -216,7 +236,7 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 				jkx::DroidEffectJK3MP( *this, "fx_r5_head" );
 				break;
 			case jkx::droidPain_t::Spin:
-				flinch = jkx::PainClipJK3MP( animator,
+				flinch = jkx::PlayClipJK3MP( animator,
 											 !idStr::Icmp( pose, "BOTH_STAND2" ) ? "BOTH_PAIN1" : "BOTH_PAIN2" ) > 0;
 				spawnArgs.SetInt( "roam", now + 1000 + jk2::RandomInteger( gameLocal.random, 1001 ) );
 				break;
@@ -487,7 +507,7 @@ void jkxNPC::ThinkJK3MP( ) {
 			}
 		} else if ( droid == jkx::droidOrder_t::Spin ) {
 			move.ideal_yaw = idMath::AngleNormalize360( move.ideal_yaw + 40.0f );
-		} else if ( !RunBehaviorJK3MP( ) ) {
+		} else if ( !RunBehaviorJK3MP( ) && !CreatureBehaviorJK3MP( ) ) {
 			PerceptionJK3MP( );
 			UpdateGoalJK3MP( );
 			if ( move.goalEntity && droid == jkx::droidOrder_t::Patrol ) {

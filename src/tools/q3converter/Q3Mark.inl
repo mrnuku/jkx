@@ -93,7 +93,7 @@ static bool BuildMarkActor( const char *base, assetSet_t &assets, bool second, i
 	const idStr model = root + "model.glm";
 	const idStr rig	  = root + role + ".gla";
 	idDict		profile;
-	if ( !ReadMarkProfile( assets, role, profile ) || idStr::Icmp( profile.GetString( "playerModel" ), role ) ) {
+	if ( !ReadOutcastNPCProfile( assets, role, profile ) || idStr::Icmp( profile.GetString( "playerModel" ), role ) ) {
 		return false;
 	}
 

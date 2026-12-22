@@ -13,6 +13,13 @@ public:
 private:
 	stateResult_t State_Howler( const stateParms_t &parms );
 	void ApplyScriptMoveSpeed( idVec3 &delta ) const override;
+	void AttackJK2( );
+	void CombatJK2( );
+	stateResult_t CombatJK3( int now );
+	void Patrol( bool academy );
+	void PursueJK3( const idVec3 &offset, float distance, bool visible );
+	void SelectGaitJK3( float distanceSquared );
+	void RetreatJK3( const idVec3 &offset );
 	void Attack( float distance, bool howl = false );
 	void TryDamage( bool tongue, int damage );
 	bool TryJump( const idVec3 &offset, bool retry = false );

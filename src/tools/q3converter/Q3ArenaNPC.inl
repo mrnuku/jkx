@@ -31,7 +31,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	const idStr name	 = idStr( outputNamespace.assets ) + "_" + scene + "_npc_" + role;
 	const idStr stem	 = idStr( scene ) + "_npc_" + role;
 	const idStr path	 = outputNamespace.Assets( "models" ) + stem;
-	const bool	humanoid = model != "r5d2" && model != "wampa" && model != "rancor";
+	const bool	humanoid = model != "r5d2" && model != "wampa" && model != "rancor" && model != "howler";
 	const idStr rig		 = humanoid ? "_humanoid" : model == "r5d2" ? "r2d2" : model.c_str( );
 	const idStr mesh	 = "models/players/" + model + "/model.glm";
 	const idStr gla		 = "models/players/" + rig + "/" + rig + ".gla";
@@ -67,7 +67,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	if ( !ReadGameplayClipLibrary( path + ".q3anims", clips, &counts, &first ) ) {
 		return false;
 	}
-	if ( model == "wampa" || model == "rancor" ) {
+	if ( model == "wampa" || model == "rancor" || model == "howler" ) {
 		const idStr root = outputNamespace.Assets( "sound" ) + stem;
 		idStr		shaders;
 		idDict		samples;
@@ -99,9 +99,21 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 			decl += va( "anim %s \"%s\"\n", turn, animation );
 		}
 	}
-	if ( humanoid ) {
+	if ( humanoid || model == "howler" ) {
 		// NPCSpawner converts the Q3 actor origin to a feet-based Q4 hull.
 		decl += "offset ( 0 0 24 )\n";
+	}
+	if ( kind == "howler" ) {
+		// Academy MP uses one forward bite. The other attacks belong to
+		// the campaign controller and never run in NPC_BSHowler_Default.
+		const char *attack = clips.GetString( "BOTH_ATTACK1" );
+		if ( !*attack || !*clips.GetString( "BOTH_PAIN1" ) ) {
+			return false;
+		}
+		decl += va( "anim BOTH_ATTACK1 \"%s\"\n", attack );
+		decl += commands.GetString( "BOTH_ATTACK1" );
+	}
+	if ( humanoid ) {
 		decl += playerChannels;
 		// PainJK3MP samples the full Academy range by authored name.
 		for ( int pose = 3; pose <= 18; ++pose ) {
