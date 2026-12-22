@@ -404,6 +404,8 @@ Use the existing saber controller for move execution. Preserve native collision 
 
 [S9 creature splash](../jkx-saber-source-inventory.md#s9-creature-capture-and-splash) resolves both capture exclusions at source level. [N9 recovery](../jkx-npc-source-inventory.md#n9-arena-throw-recovery) tracks the outstanding replicated throw and get-up checks.
 
+[S9 arena previews](../jkx-saber-source-inventory.md#s9-academy-arena-saber-editor) and [Academy Moves](../jkx-presentation-source-inventory.md#academy-moves-demonstrations) cover pending multiplayer hilts and the single-player datapad. The SP equipment chooser still needs an editable character preview and cancellation check.
+
 #### Common NPC behavior
 
 [N0 initialization](../jkx-npc-source-inventory.md#n0-actor-initialization), [N1 perception](../jkx-npc-source-inventory.md#n1-perception-and-alerts) and [N2 navigation](../jkx-npc-source-inventory.md#n2-goals-routing-and-steering) cover 80 of 83 intake outcomes at source level. Outcast's random crew profile lacks its original model parts. Revisit Academy MP stealth and temporary gaze with humanoid NPC dispatch and replicated look targets. Five native suites passed. Keep the N9 Vulkan checks open for server actor creation, route selection and replication.

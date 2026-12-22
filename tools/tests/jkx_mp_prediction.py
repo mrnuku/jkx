@@ -2235,6 +2235,81 @@ def check_academy_dual_jump(authority, local):
     print("Academy dual jump move, start, end, launches and energy", results[0])
 
 
+def saber_menu_actions(game):
+    """Edit a pending pair, discard it, then confirm a pair and a staff."""
+    for kind in ("dual", "staff"):
+        (game / f"screenshots/mp-saber-{kind}.png").unlink(missing_ok=True)
+    actions = []
+
+    def menu(*commands):
+        actions.extend(f"saberMenu {command}" for command in commands)
+        actions.append("waitMsec 600")
+
+    def capture(kind):
+        actions.extend([f'screenshot "screenshots/mp-saber-{kind}.png"', "waitMsec 500"])
+
+    menu("open")
+    menu("right", "down", "down", "down", "right")
+    menu("cancel")
+    menu("open")
+    # Change both hilts and colors. Select the final hilt last so the new
+    # scene records both pending colors before the screenshot.
+    menu("right", "down", "right", "down", "right", "down", "right", "down", "left",
+         "up", "up", "right")
+    capture("dual")
+    menu("down", "down", "down", "enter")
+    menu("open")
+    # Staff skips the second hilt and its color, but preserves that preference.
+    menu("right", "down", "down", "right", "up", "right")
+    capture("staff")
+    menu("commit")
+    menu("open")
+    menu("cancel")
+    return "\n".join(actions) + "\n"
+
+
+def check_saber_menu(authority, local, game):
+    closes = re.findall(r"Saber menu (cancel|apply) (\S+) (\S+) (\d+) (\d+)", local)
+    expected = [("cancel", "single_5", "none", "4", "4"),
+                ("apply", "single_2", "single_3", "3", "0"),
+                ("apply", "dual_2", "none", "1", "0"),
+                ("cancel", "dual_2", "none", "1", "0")]
+    if closes != expected:
+        raise RuntimeError(f"Saber menu userinfo mismatch: {closes}")
+    events = (
+        "Saber loadout [single_5] [] blades=1 colors=blue/none",
+        "Saber loadout [single_1] [single_1] blades=2 colors=green/blue",
+        "Saber menu cancel single_5 none 4 4",
+        "Saber loadout [single_5] [] blades=1 colors=blue/none",
+        "Saber loadout [single_2] [single_3] blades=2 colors=green/red",
+        "Wrote screenshots/mp-saber-dual.png",
+        "Saber menu apply single_2 single_3 3 0",
+        "Saber loadout [single_2] [single_3] blades=2 colors=green/red",
+        "Saber loadout [dual_2] [] blades=2 colors=orange/none",
+        "Wrote screenshots/mp-saber-staff.png",
+        "Saber menu apply dual_2 none 1 0",
+        "Saber loadout [dual_2] [] blades=2 colors=orange/none",
+        "Saber menu cancel dual_2 none 1 0",
+    )
+    remaining = local
+    for event in events:
+        _, found, remaining = remaining.partition(event)
+        if not found:
+            raise RuntimeError(f"Missing ordered saber preview event: {event}")
+    # FFA accepts colors on userinfo change, deferring hilt replacement to spawn.
+    changes = re.findall(r"JKX_HILTS slot=0 primary=(\S+) secondary=(\S+) masks=\d+/\d+ colors=(\S+)", authority)
+    # The server may first bind Kyle before receiving the joining userinfo.
+    if changes[:1] == [("kyle", "none", "blue/blue")]:
+        changes = changes[1:]
+    if changes != [("single_5", "none", color) for color in ("blue/blue", "green/red", "orange/red")]:
+        raise RuntimeError(f"Unexpected live FFA saber changes: {changes}")
+    captures = [game / f"screenshots/mp-saber-{kind}.png" for kind in ("dual", "staff")]
+    images = [path.read_bytes() for path in captures]
+    if any(not data.startswith(b"\x89PNG\r\n\x1a\n") for data in images) or images[0] == images[1]:
+        raise RuntimeError(f"Invalid or identical saber previews: {captures}")
+    print("Saber menu cancel, dual and staff confirmed", *captures)
+
+
 def academy_spawn(args):
     """Check authoritative FFA loadouts and receipt of local player commands for every slot."""
     if args.academy_models:
@@ -2379,11 +2454,16 @@ def academy_spawn(args):
             if args.appearance_swap:
                 # Academy clients already use all 64 startup command slots.
                 actions = "set developer 1\n" + actions
+            if args.saber_menu:
+                actions = actions.replace('echo ACADEMY_SPAWN_END', saber_menu_actions(game) + 'echo ACADEMY_SPAWN_END')
+                settings.update(r_renderApi="vulkan", com_showFPS=0, com_showLightCount=0)
             (game / "academy_spawn.cfg").write_text(actions)
             equipment = (("single_2", "single_3", 3, 5), ("dual_1", "single_1", 2, 1),
                          ("tavion", "dual_2", 4, 5), ("SINGLE_9", "remove", 0, 3))
             first, second, color, other = (equipment[i-1] if args.academy_hilts or args.academy_dual_jump
                                            else ("Kyle", "none", 4, 4))
+            if args.saber_menu:
+                first = "single_5"
             if paired_swap and i == 2:
                 first, second, color, other = equipment[0]
             appearance = models[i - 1][0] if args.academy_models and not (args.appearance_swap and i == 2) else "kyle"
@@ -2400,7 +2480,8 @@ def academy_spawn(args):
             # Keep the connection below Q4's startup command limit even with Vulkan overrides.
             (game / "academy_network.cfg").write_text(
                 f"set net_forceLatency {args.latency}\nset net_forceJitter {args.jitter}\n"
-                f"set net_forceDrop {args.drop}\nset net_forceSeed 40708\n")
+                f"set net_forceDrop {args.drop}\nset net_forceSeed 40708\n" +
+                ("set developer 1\nset con_notifyTime 0\n" if args.saber_menu else ""))
             connect[:0] = ["+exec", "academy_network.cfg"]
             client, path = launch(args, role, dict(settings, net_port=28990+i, saber1=first, saber2=second,
                                   color1=color, color2=other, ui_name=role, ui_spectate="Play",
@@ -2569,6 +2650,8 @@ def academy_spawn(args):
                 raise RuntimeError(f"Missing or oversized snapshot for slot {slot}")
             print(f"Slot {slot} largest baseline {max(sizes)}")
             local = path.read_text(errors="replace")
+            if args.saber_menu:
+                check_saber_menu(authority, local, path.parent.parent)
             if args.academy_melee:
                 check_academy_punches(slot, authority, local)
             if args.academy_dual_jump:
@@ -5465,6 +5548,7 @@ if __name__ == "__main__":
     parser.add_argument("--academy-teams", action="store_true", help="Check Team FFA spawns and forced alignment")
     parser.add_argument("--academy-combat", action="store_true", help="Exercise saber and pistol after Academy spawn")
     scenario.add_argument("--academy-spawn", choices=("ffa3", "ffa1", "ffa2", "ffa4", "ffa5", "duel8", "ctf1"))
+    scenario.add_argument("--saber-menu", action="store_true", help="Check Academy FFA2 saber previews and pending userinfo")
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "cw", "ccw", "timeout", "push", "disconnect"))
     scenario.add_argument("--guard", choices=("held", "release", "approach", "mutual"))
     parser.add_argument("--paired-contact", choices=("dual", "staff"))
@@ -5585,6 +5669,12 @@ if __name__ == "__main__":
     duel_test.add_argument("--duel-drop", type=int, choices=(0, 1, 2))
     duel_test.add_argument("--duel-draw", action="store_true", help="Resolve a scoreless one-minute Academy Duel")
     args = parser.parse_args()
+    if args.saber_menu:
+        if (args.clients != 1 or args.latency or args.jitter or args.drop or args.academy_teams
+                or args.academy_combat or args.academy_hilts or args.academy_restrictions or args.academy_models
+                or args.academy_dual_jump or args.academy_melee or args.academy_rank_reset or args.academy_contact):
+            parser.error("--saber-menu uses one unimpaired Academy FFA2 client with the default loadout")
+        args.academy_spawn = "ffa2"
     if args.grip_absorb:
         if args.hud or args.latency or args.jitter or args.drop or args.academy_spawn:
             parser.error("--grip-absorb uses the unimpaired Academy contact arena")
