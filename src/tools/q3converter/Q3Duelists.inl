@@ -54,7 +54,8 @@ static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t>
 	return false;
 }
 
-static void DuelistDefinition( const char *role, const idStr &mesh, const idDict &profile, idStr &out ) {
+static void DuelistDefinition( const char *role, const idStr &mesh, const idDict &profile, idStr &out,
+							   const idStr *droidHand = NULL ) {
 	out += va( "entityDef academy_%s\n{\n", role );
 	if ( profile.FindKey( "saberLockDistanceOffset" ) ) {
 		out += va( "\"saberLockDistanceOffset\" \"%s\"\n", profile.GetString( "saberLockDistanceOffset" ) );
@@ -69,18 +70,26 @@ static void DuelistDefinition( const char *role, const idStr &mesh, const idDict
 "attackRange" "0 76"
 "tactical_rush" "1"
 "eye_height" "54"
-"terrain_foot_placement" "1"
-"ik_numLegs" "0"
-"ragdoll" ""
-"death_af" "jk3_humanoid"
-"bleed" "1"
-"snd_swing" "saber_swing"
+)def";
+	if ( !droidHand ) {
+		out += "\"terrain_foot_placement\" \"1\"\n";
+	}
+	out += "\"ik_numLegs\" \"0\"\n\"ragdoll\" \"\"\n";
+	if ( !droidHand ) {
+		out += "\"death_af\" \"jk3_humanoid\"\n\"bleed\" \"1\"\n";
+	}
+	out += R"def("snd_swing" "saber_swing"
 "snd_saber_block" "saber_block"
 "snd_saber_on" "saber_on"
-"saber_hand" "rhang_tag_bone"
-"saber_hand_axis" "1 0 0 0 1 0 0 0 1"
-"def_saber_damage" "damage_academy_saber"
 )def";
+	if ( droidHand ) {
+		out += *droidHand;
+	} else {
+		out += R"def("saber_hand" "rhang_tag_bone"
+"saber_hand_axis" "1 0 0 0 1 0 0 0 1"
+)def";
+	}
+	out += "\"def_saber_damage\" \"damage_academy_saber\"\n";
 	idStr npcClass = profile.GetString( "class" );
 	npcClass.StripLeading( "class_" );
 	if ( !idStr::Icmp( role, "dkothos" ) || !idStr::Icmp( role, "vkothos" ) ) {

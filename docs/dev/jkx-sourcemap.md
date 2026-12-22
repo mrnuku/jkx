@@ -359,7 +359,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | World | 451 | 476 | 224 | 0 | 73 | 50 | 27 | 160 | 265 | 200 | 4 | 0 |
 | Presentation | 201 | 55 | 122 | 8 | 26 | 20 | 7 | 40 | 9 | 17 | 3 | 0 |
 | Systems | 29 | 43 | 7 | 0 | 0 | 3 | 0 | 5 | 1 | 0 | 2 | 0 |
-| Npc | 10 | 372 | 6 | 0 | 9 | 88 | 0 | 228 | 85 | 166 | 1 | 0 |
+| Npc | 10 | 372 | 6 | 0 | 9 | 90 | 0 | 230 | 85 | 166 | 1 | 0 |
 | Jedi | 0 | 94 | 0 | 0 | 0 | 6 | 0 | 31 | 0 | 0 | 0 | 0 |
 | Saber | 192 | 97 | 146 | 0 | 115 | 10 | 15 | 105 | 90 | 6 | 1 | 0 |
 | Weapon | 305 | 249 | 255 | 0 | 8 | 4 | 4 | 44 | 70 | 4 | 0 | 0 |
@@ -369,7 +369,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 2 | 46 | 0 | 0 | 0 | 3 | 0 | 65 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 8 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 1353 | 1926 | 1228 | 10 | 257 | 190 | 78 | 822 | 690 | 413 | 11 | 0 |
+| Total | 1353 | 1926 | 1228 | 10 | 257 | 192 | 78 | 824 | 690 | 413 | 11 | 0 |
 
 ### Sharing by variant
 
@@ -377,9 +377,9 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 3,877 | 3,650 | 37 | 190 |
+| JK2SP | 3,879 | 3,650 | 37 | 192 |
 | JK2MP | 2,690 | 2,596 | 16 | 78 |
-| JK3SP | 4,744 | 3,650 | 272 | 822 |
+| JK3SP | 4,746 | 3,650 | 272 | 824 |
 | JK3MP | 3,935 | 2,596 | 649 | 690 |
 
 ### Candidate overlap
@@ -399,20 +399,20 @@ Of 936 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 | MP | 936 | 0 |
 | JK2 | 3 | 0 |
 | JK3 | 77 | 0 |
-| JK2SP | 99 | 0 |
+| JK2SP | 101 | 0 |
 | JK2MP | 18 | 0 |
-| JK3SP | 405 | 0 |
+| JK3SP | 407 | 0 |
 | JK3MP | 338 | 0 |
 | Other | 211 | 0 |
 
 
 ## Semantic blocks
 
-2390 explicit mappings · 2275 whole function · 115 partial function · 390 common · 983 specialized.
+2392 explicit mappings · 2277 whole function · 115 partial function · 390 common · 983 specialized.
 
 10,324 indexed symbols · 117,844 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-4448 unchanged | 2530 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+4453 unchanged | 2529 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

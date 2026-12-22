@@ -3214,6 +3214,16 @@ bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root,
 	return true;
 }
 
+bool ReadMarkProfile( assetSet_t &assets, const char *role, idDict &profile ) {
+	assetReference_t source;
+	if ( !assets.Find( "ext_data/npcs.cfg", source ) ) {
+		return false;
+	}
+	idList<assetReference_t> sources;
+	sources.Append( source );
+	return ReadActorProfile( assets, sources, role, profile );
+}
+
 bool ReadSmallDroidProfile( assetSet_t &assets, const char *role, idDict &profile ) {
 	idList<assetReference_t> sources;
 	return assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) &&

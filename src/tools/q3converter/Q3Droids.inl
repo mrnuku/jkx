@@ -1,3 +1,68 @@
+// Both mechanical fighters use their own animation libraries. The saber
+// droid has a wrist socket and no humanoid hand or lower lumbar joint.
+static bool MechanicalActors( assetSet_t &assets, const idList<assetReference_t> &sources, bool plan, idStr &out ) {
+	const char *roles[] = { "assassin_droid", "saber_droid", "saber_droid_training" };
+	idDict		seen;
+	for ( const char *role : roles ) {
+		idDict profile;
+		if ( !ReadActorProfile( assets, sources, role, profile ) ) {
+			return false;
+		}
+		const idStr model = profile.GetString( "playerModel" );
+		const idStr skin  = profile.GetString( "customSkin", "default" );
+		const bool	saber = model == "saber_droid";
+		if ( ( !saber && model != "assassin_droid" ) || !idGameDirPolicy::IsPortableSegment( skin ) ||
+			 idStr::Icmp( profile.GetString( "class" ), saber ? "class_saber_droid" : "class_assassin_droid" ) ) {
+			return false;
+		}
+		const idStr mesh  = "duelist_droid_" + model + "_" + skin;
+		const idStr root  = "models/players/" + model + "/";
+		const bool	first = !seen.FindKey( mesh );
+		seen.Set( mesh, role );
+		if ( plan ) {
+			if ( first ) {
+				out += "skeletal-skin " + root + "model.glm " + root + "model.gla " + root + "model_" + skin +
+					   ".skin " + mesh + "\n";
+			}
+			continue;
+		}
+		if ( first ) {
+			idDict clips;
+			out += "model " + mesh + "_model {\nmesh models/jk3/" + mesh + ".md5mesh\noffset ( 0 0 24 )\n";
+			out += saber ? "channel torso ( *thoracic )\nchannel legs ( *Model_root -*thoracic )\n"
+						 : "channel torso ( *lower_lumbar )\nchannel legs ( *Model_root -*lower_lumbar )\n";
+			if ( !ReadLibrary( mesh, clips ) || !BindClip( out, "idle", clips.GetString( "BOTH_STAND1" ) ) ||
+				 !BindClip( out, "walk", clips.GetString( "BOTH_WALK1" ) ) ||
+				 !BindClip( out, "run", clips.GetString( "BOTH_RUN1" ) ) ) {
+				return false;
+			}
+			if ( !saber ) {
+				if ( !BindClip( out, "ranged_attack", clips.GetString( "BOTH_ATTACK1" ) ) ) {
+					return false;
+				}
+				out += "{\nframe 2 ai_attack weapon rhand\n}\n";
+			}
+			for ( int i = 0; i < clips.GetNumKeyVals( ); ++i ) {
+				const idKeyValue *clip = clips.GetKeyVal( i );
+				if ( !BindClip( out, clip->GetKey( ), clip->GetValue( ) ) ) {
+					return false;
+				}
+			}
+			out += "}\n";
+		}
+		if ( saber ) {
+			idStr hand;
+			if ( !DroidHand( assets, root + "model.glm", root + "model.gla", hand ) ) {
+				return false;
+			}
+			DuelistDefinition( role, mesh, profile, out, &hand );
+		} else {
+			InfantryDefinition( role, mesh, profile, false, out );
+		}
+	}
+	return true;
+}
+
 // Raven NPC_stats.cpp resolves skin independently of the animation set.
 // The Imperial R5 entry deliberately omits its unshipped skin.
 static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &sources, bool plan, idStr &out,
@@ -56,7 +121,7 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 				 { "r5d2", "pain100", "pain100.mp3", false },
 				 { "r5d2", "death", "r5explode.mp3", false } };
 
-	if ( !plan && !SmallDroids( assets, out ) ) {
+	if ( !MechanicalActors( assets, sources, plan, out ) || ( !plan && !SmallDroids( assets, out ) ) ) {
 		return false;
 	}
 	idDict seen;

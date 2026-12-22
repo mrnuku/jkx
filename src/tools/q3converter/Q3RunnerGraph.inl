@@ -222,6 +222,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 									   { "velocity", stage.velocity, 3 },
 									   { "vel", stage.velocity, 3 },
 									   { "acceleration", stage.acceleration, 3 },
+									   { "accel", stage.acceleration, 3 },
 									   { "gravity", stage.gravity, 1 },
 									   { "rotation", stage.rotation, 1 },
 									   { "rotationDelta", stage.rotationDelta, 1 },

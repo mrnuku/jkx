@@ -4,6 +4,8 @@
 namespace q3converter {
 struct arena_t;
 bool WriteAsset( const idStr &name, const void *bytes, int size );
+bool ReadMarkProfile( assetSet_t &assets, const char *role, idDict &profile );
+bool DroidHand( assetSet_t &assets, const idStr &model, const idStr &rig, idStr &output );
 bool ReadSmallDroidProfile( assetSet_t &assets, const char *role, idDict &profile );
 bool SmallDroids( assetSet_t &assets, idStr &out );
 bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root, const idDict &counts,
