@@ -146,6 +146,15 @@ public:
 
 	bool Committed( ) const;
 
+	bool AttackingBlade( ) const {
+		const phase_t phase = Phase( );
+		return phase == PHASE_START || phase == PHASE_STRIKE || phase == PHASE_SPECIAL || phase == PHASE_TRANSITION;
+	}
+
+	bool AttackNPCJK3MP( idActor &actor, jkx::saberMoveName_t move, int style );
+	void UpdateNPCJK3MP( idActor &actor, int style );
+	static void ResolveNPCJK3MP( );
+
 	jkx::saberBlocking_t Blocking( ) const {
 		return jkx::saberMoveData[ current ].blocking;
 	}

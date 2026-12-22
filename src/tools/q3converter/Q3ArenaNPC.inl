@@ -154,7 +154,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 				return false;
 			}
 			const idStr		  folder = idStr( "sound/chars/" ) + jediVoice + "/misc/";
-			const char *const cues[] = { "jdetected", "jchase", "jlost" };
+			const char *const cues[] = { "jdetected", "jchase", "jlost", "combat", "taunt", "gloat" };
 			for ( const char *cue : cues ) {
 				for ( int i = 1; i <= 3; ++i ) {
 					const idStr key	   = va( "%s%d", cue, i );

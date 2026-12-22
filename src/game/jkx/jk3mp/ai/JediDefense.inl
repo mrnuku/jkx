@@ -1,7 +1,9 @@
 #include "JediDefense.h"
+#include "../../weapon/SaberMissile.h"
 #include "../../jk2mp/SaberThrow.h"
 #include "../../mp/SaberGuard.h"
 #include "../../ai/JediThreat.h"
+#include "../../ai/JediEvents.h"
 #include "../SaberMissileScan.h"
 
 namespace jkx {
@@ -316,8 +318,13 @@ void jkxNPC::JediEvasionJK3MP( idActor &target, const idVec3 &heading, const idV
 	idVec3	   base;
 	idVec3	   tip;
 	rvWeapon  *weapon = player ? player->weapon : NULL;
-	const bool swing  = weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
+	bool	   swing  = weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
 						static_cast<jkxWeaponSaber *>( weapon )->ReadAttackingBlade( base, tip );
+	if ( target.IsType( jkxNPC::Type ) && target.GetGameTitle( ) == jkx::GAME_JK3 &&
+		 target.spawnArgs.GetBool( "saber_active" ) ) {
+		const jkxSaberMoveController &moves = static_cast<jkxNPC &>( target ).ArenaSaberMoves( );
+		swing = moves.AttackingBlade( ) && moves.ReadBladeSample( 0, gameLocal.framenum, base, tip );
+	}
 	const bool sampled =
 		swing && jediBladeOwnerJK3MP.GetEntity( ) == &target && now - jediBladeTimeJK3MP <= jkx::NPC_BEGIN_MS * 2;
 	const idVec3 oldBase = jediBladeBaseJK3MP;
@@ -413,4 +420,85 @@ void jkxNPC::JediEvasionJK3MP( idActor &target, const idVec3 &heading, const idV
 	}
 	spawnArgs.Delete( "walking" );
 	spawnArgs.Delete( "taunting" );
+}
+
+void jkxNPC::RecordParryJK3MP( const idVec3 &point ) {
+	// parryTime may expire before the next NPC command. A later missile
+	// prediction must not replace the quadrant that won the counter.
+	const idVec3 eye  = GetEyePosition( );
+	idVec3		 flat = point - eye;
+	flat.z			  = 0;
+	flat.Normalize( );
+	const jkx::saberMoveName_t guard = jkx::SaberParryQuadrant( true, point.z - eye.z, flat * -viewAxis[ 1 ] );
+	spawnArgs.SetInt( "confirmedParry", guard );
+	spawnArgs.SetInt( "saberBlocked", guard );
+	const int anim = animator.GetAnim( jkx::saberMoveData[ guard ].anim );
+	if ( anim && animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != anim ) {
+		animator.PlayAnim( ANIMCHANNEL_TORSO, anim, gameLocal.time, 0 );
+	}
+}
+
+void jkxNPC::JediCombatEventsJK3MP( ) {
+	const int flags = spawnArgs.GetInt( "saberEventFlags" );
+	if ( !flags ) {
+		return;
+	}
+	const int  now		  = gameLocal.time;
+	const bool friendly	  = jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Player;
+	const bool desann	  = jkx::ForceClass( *this, "desann" );
+	int		   aggression = spawnArgs.GetInt( "aggression", "3" );
+	int		   pending	  = flags;
+	if ( flags & jk2::SEF_PARRIED ) {
+		jediParriedJK3MP = static_cast<jkx::saberMoveName_t>( spawnArgs.GetInt( "confirmedParry" ) );
+		spawnArgs.Delete( "confirmedParry" );
+		spawnArgs.SetInt( "parryTime", now - 1 );
+		const bool					   advance	= GetEnemy( ) && jkxSaberMoveController::InKnockaway( GetEnemy( ) );
+		const jkx::jediClashResponse_t response = jkx::JediParryResponse( JediRandomJK3MP, advance );
+		if ( response.aggression ) {
+			aggression = jkx::JediClampAggression( aggression + response.aggression, friendly, desann );
+		}
+		if ( response.style ) {
+			JediAdjustStyleJK3MP( spawnArgs.GetInt( "saberAnimLevel" ) + response.style );
+		}
+		pending &= ~jk2::SEF_PARRIED;
+	}
+	// Leave the hit pending through weapon recovery. Other events from this
+	// swing must still be consumed during the current decision.
+	if ( ( flags & jk2::SEF_HITENEMY ) && spawnArgs.GetInt( "weaponUntil" ) <= now ) {
+		if ( !JediRandomJK3MP( 2 ) ) {
+			aggression		= jkx::JediClampAggression( aggression - 1, friendly, desann );
+			const idStr key = va( "jediSpeechDebounceTime%d_%d", GetInstance( ), int( jkx::ArenaNPCSide( *this ) ) );
+			const int event = jk2::JediHitGloat( JediRandomJK3MP, now, spawnArgs.GetInt( "blockedSpeechDebounceTime" ),
+												 gameLocal.world->spawnArgs.GetInt( key ), GetPainDebounceTime( ) );
+			if ( event ) {
+				AddVoiceEventJK3MP( "snd_gloat", event, 3000 );
+				spawnArgs.SetInt( "blockedSpeechDebounceTime", now + 3000 );
+				gameLocal.world->spawnArgs.SetInt( key, now + 3000 );
+			}
+		}
+		if ( !JediRandomJK3MP( 3 ) ) {
+			JediAdjustStyleJK3MP( spawnArgs.GetInt( "saberAnimLevel" ) + 1 );
+		}
+		pending &= ~jk2::SEF_HITENEMY;
+	}
+	if ( flags & jk2::SEF_BLOCKED ) {
+		const bool					   broken = jkx::SaberInBrokenParry( ArenaSaberMoves( ).Current( ) );
+		const jkx::jediClashResponse_t response =
+			jkx::JediBlockedResponse( JediRandomJK3MP, broken, jkx::JediFlyingBladeJK3MP( spawnArgs ) );
+		if ( response.aggression ) {
+			aggression = jkx::JediClampAggression( aggression + response.aggression, friendly, desann );
+		}
+		if ( response.style ) {
+			JediAdjustStyleJK3MP( spawnArgs.GetInt( "saberAnimLevel" ) + response.style );
+		}
+		pending &= ~jk2::SEF_BLOCKED;
+	}
+	if ( ( flags & jk2::SEF_DEFLECTED ) && !JediRandomJK3MP( 4 ) ) {
+		JediAdjustStyleJK3MP( spawnArgs.GetInt( "saberAnimLevel" ) - 1 );
+	}
+	if ( ( flags & jk2::SEF_HITOBJECT ) && !JediRandomJK3MP( 4 ) ) {
+		JediAdjustStyleJK3MP( spawnArgs.GetInt( "saberAnimLevel" ) - 1 );
+	}
+	spawnArgs.SetInt( "aggression", aggression );
+	spawnArgs.SetInt( "saberEventFlags", pending & ~( jk2::SEF_DEFLECTED | jk2::SEF_HITOBJECT ) );
 }

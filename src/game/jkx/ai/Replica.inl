@@ -6,6 +6,8 @@ bool jkxNPC::ClientStale( ) {
 		// idEntity unlinks the movement hull only. Don't leave posed hit
 		// surfaces behind when this actor leaves the viewer's arena.
 		UnlinkCombat( );
+		arenaHilts[ 0 ].reset( );
+		arenaHilts[ 1 ].reset( );
 	}
 	return idAI::ClientStale( );
 }
@@ -33,13 +35,23 @@ void jkxNPC::ReplayDroidHeadJK3MP( int clientNum ) const {
 		 !jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) ) ) {
 		return;
 	}
+	ReplayActorEventJK3MP( clientNum, EVENT_DROID_HEAD_OFF );
+}
+
+void jkxNPC::ReplayEquipmentJK3MP( int clientNum ) const {
+	if ( GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.FindKey( "saber" ) ) {
+		ReplayActorEventJK3MP( clientNum, spawnArgs.GetBool( "saber_active" ) ? EVENT_SABER_ON : EVENT_SABER_OFF );
+	}
+}
+
+void jkxNPC::ReplayActorEventJK3MP( int clientNum, int event ) const {
 	byte	 buffer[ 16 ];
 	idBitMsg msg;
 	msg.Init( buffer, sizeof( buffer ) );
 	msg.BeginWriting( );
 	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
 	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
-	msg.WriteByte( EVENT_DROID_HEAD_OFF );
+	msg.WriteByte( event );
 	msg.WriteLong( gameLocal.time );
 	msg.WriteBits( 0, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
 	networkSystem->ServerSendReliableMessage( clientNum, msg );

@@ -4,6 +4,7 @@
 #include "../../Weapon.h"
 #include "../../ai/AI.h"
 #include "../ai/NPC.h"
+#include "../ai/JediTactics.h"
 #include "../gamesys/Animation.h"
 #include "../entity/ItemMotion.h"
 #include "../entity/HealthPickup.h"
@@ -3212,6 +3213,7 @@ idAI::saberBoltContact_t BlockMissileJK3MP( jkxNPC &actor, idEntity *shooter, co
 	if ( response == missileGuardMP_t::Miss ) {
 		return idAI::saberBoltContact_t::MISS;
 	}
+	actor.spawnArgs.SetInt( "saberEventFlags", actor.spawnArgs.GetInt( "saberEventFlags" ) | jk2::SEF_DEFLECTED );
 	actor.spawnArgs.SetInt( "saberBlockTime", rank == 3 ? 0 : SaberBlockUntil( gameLocal.time, rank ) );
 	idVec3 eye;
 	idMat3 view;

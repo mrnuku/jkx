@@ -45,8 +45,11 @@ public:
 				float distance, float range )
 		: sweep( blade ), pass( contacts ), start( from ), direction( axis ), length( distance ), reach( range ) {
 		idActor *actor = sweep.actor.GetEntity( );
-		if ( !pass.thrown && actor && actor->IsType( jkxMultiplayerPlayer::Type ) ) {
-			owner = static_cast<jkxMultiplayerPlayer *>( actor );
+		if ( !pass.thrown && actor && gameLocal.isMultiplayer ) {
+			wielder = actor;
+			if ( actor->IsType( jkxMultiplayerPlayer::Type ) ) {
+				owner = static_cast<jkxMultiplayerPlayer *>( actor );
+			}
 			if ( pass.guard.defender >= 0 ) {
 				previous			= pass.guard;
 				pass.guard.defender = -1;
@@ -57,7 +60,7 @@ public:
 
 	void Add( idEntity &target, float amount, float at, const hitWeight_t &hit, const idVec3 &point, const idVec3 &axis,
 			  const idVec3 &surface, bool cut = false ) {
-		if ( !owner ) {
+		if ( !wielder ) {
 			AddSaberDamage( pass, target, amount, at, hit, point, axis, surface, cut );
 		} else if ( SaberFirstHitMP( at, fraction, pass.guard.fraction ) ) {
 			fraction = at;
@@ -68,10 +71,10 @@ public:
 	}
 
 	bool Finish( bool hitWorld ) {
-		if ( !owner ) {
+		if ( !wielder ) {
 			return hitWorld;
 		}
-		if ( !gameLocal.isClient && owner->GetGameTitle( ) == jkx::GAME_JK3 && sweep.baseDamage > 0 &&
+		if ( owner && !gameLocal.isClient && owner->GetGameTitle( ) == jkx::GAME_JK3 && sweep.baseDamage > 0 &&
 			 !sweep.controller->Paired( ) ) {
 			// CheckSaberDamage resolves a struck flying hilt before either
 			// fighter can enter the ordinary parry or saber lock branches.
@@ -124,7 +127,7 @@ public:
 		}
 		const bool academy = gameLocal.GameVariant( ) == gameVariant_t::JK3MP;
 		const bool player  = victim->IsType( idPlayer::Type );
-		if ( player && gameLocal.IsTeamGame( ) && static_cast<idPlayer *>( victim )->team == owner->team &&
+		if ( owner && player && gameLocal.IsTeamGame( ) && static_cast<idPlayer *>( victim )->team == owner->team &&
 			 sweep.baseDamage == ( academy ? 1 : 5 ) && !g_friendlySaber.GetBool( ) ) {
 			return false;
 		}
@@ -135,17 +138,18 @@ public:
 		if ( academy ) {
 			if ( sweep.sweptMP ) {
 				const int raw = int( idMath::Ceil( SaberRayDamageJK3MP( sweep.baseDamage, length, fraction ) ) );
-				damage		  = owner->ScaleSaberTraceMP( raw, sweep.index );
+				damage		  = owner ? owner->ScaleSaberTraceMP( raw, sweep.index )
+									  : ScaleNPCBladeJK3MP( *wielder, raw, sweep.index );
 			}
 			const int trace =
-				SiegeSaberDamageMP( damage, SiegeJK3MP( ) && owner->spawnArgs.GetBool( "siege_more_saber_damage" ) );
+				SiegeSaberDamageMP( damage, SiegeJK3MP( ) && wielder->spawnArgs.GetBool( "siege_more_saber_damage" ) );
 			damage = player ? SaberBodyDamageJK3MP( sweep.move, trace, jkx::HasEquippedSaber( *victim ), SiegeJK3MP( ),
 													SaberDamageModeJK3MP( ) )
 							: trace;
 			if ( player && sweep.sweptMP && d_saberBattleLog.GetBool( ) && !gameLocal.isClient ) {
 				gameLocal.Printf( "JKX_SABER_RAY t=%d attacker=%s target=%s rate=%.3f length=%.9f fraction=%.9f "
 								  "trace=%d damage=%d\n",
-								  gameLocal.time, owner->GetName( ), victim->GetName( ), sweep.baseDamage, length,
+								  gameLocal.time, wielder->GetName( ), victim->GetName( ), sweep.baseDamage, length,
 								  fraction, trace, damage );
 			}
 		} else {
@@ -173,6 +177,7 @@ private:
 	const idVec3		 &direction;
 	float				  length;
 	float				  reach;
+	idActor				 *wielder  = NULL;
 	jkxMultiplayerPlayer *owner	   = NULL;
 	idEntity			 *victim   = NULL;
 	float				  fraction = 1.0f;
@@ -181,7 +186,7 @@ private:
 	bladeGuard_t		  previous = { vec3_origin, -1, 1.0f, vec3_origin, vec3_origin };
 };
 
-static void PrepareDuelDamage( jkxMultiplayerPlayer &owner, const heldBlade_t &sweep, contactPass_t &pass ) {
+static void PrepareDuelDamage( idActor &owner, const heldBlade_t &sweep, contactPass_t &pass ) {
 	const bool			   active = sweep.baseDamage > 0 && !sweep.controller->Paired( );
 	const victimContact_t *first  = sweep.sweptMP ? NULL : FirstBodyContact( pass );
 	bool				   hit	  = false;
@@ -189,7 +194,8 @@ static void PrepareDuelDamage( jkxMultiplayerPlayer &owner, const heldBlade_t &s
 		victimContact_t &sample = pass.victims[ i ];
 		sample.damage			= -1.0f;
 		idEntity *victim		= sample.entity.GetEntity( );
-		if ( !active || ( !sweep.sweptMP && ( first != &sample || pass.guard.defender >= 0 ) ) || !victim ||
+		if ( !active || ( pass.blocked && pass.guard.defender < 0 ) ||
+			 ( !sweep.sweptMP && ( first != &sample || pass.guard.defender >= 0 ) ) || !victim ||
 			 !victim->fl.takedamage || ( victim->health <= 0 && !ArenaMaglock( *victim ) ) ) {
 			continue;
 		}
@@ -201,15 +207,25 @@ static void PrepareDuelDamage( jkxMultiplayerPlayer &owner, const heldBlade_t &s
 							  int( sample.damage ), int( sweep.move ), sweep.style, sweep.baseDamage );
 		}
 	}
-	if ( active && ( pass.guard.defender >= 0 || pass.flightClashMP ) ) {
-		owner.RecordSaberWound( pass.bodyParry != LS_NONE ? saberContact_t::BODY_PARRY : saberContact_t::CLASH,
-								int( sweep.baseDamage ), sweep.style );
-	} else if ( hit ) {
-		owner.RecordSaberWound( saberContact_t::HIT, int( sweep.baseDamage ), sweep.style );
+	const bool guarded = active && ( pass.guard.defender >= 0 || pass.flightClashMP || pass.blocked );
+	if ( !guarded && !hit ) {
+		return;
+	}
+	const saberContact_t contact = !guarded					   ? saberContact_t::HIT
+								   : pass.bodyParry != LS_NONE ? saberContact_t::BODY_PARRY
+															   : saberContact_t::CLASH;
+	if ( owner.IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer &>( owner ).RecordSaberWound( contact, int( sweep.baseDamage ), sweep.style );
+	} else {
+		int idle   = owner.spawnArgs.GetInt( "saberIdleWound" );
+		int attack = owner.spawnArgs.GetInt( "saberAttackWound" );
+		RecordSaberWoundJK3MP( gameLocal.time, contact, idle, attack, SaberDamageModeJK3MP( ) );
+		owner.spawnArgs.SetInt( "saberIdleWound", idle );
+		owner.spawnArgs.SetInt( "saberAttackWound", attack );
 	}
 }
 
-static void MergeSaberDamageMP( idList<contactPass_t> &passes ) {
+static void MergeSaberDamageMP( idList<contactPass_t> &passes, const idList<heldBlade_t> &blades = heldBlades ) {
 	if ( gameLocal.GameVariant( ) != gameVariant_t::JK3MP ) {
 		return;
 	}
@@ -217,10 +233,10 @@ static void MergeSaberDamageMP( idList<contactPass_t> &passes ) {
 	for ( int i = 0; i < passes.Num( ); ) {
 		jkx::saberVictimsMP_t victims;
 		victimContact_t		 *hits[ 15 ] = { };
-		idActor				 *owner		 = heldBlades[ i ].actor.GetEntity( );
+		idActor				 *owner		 = blades[ i ].actor.GetEntity( );
 		bool				  spent		 = false;
-		while ( i < passes.Num( ) && heldBlades[ i ].actor.GetEntity( ) == owner ) {
-			const heldBlade_t &blade = heldBlades[ i ];
+		while ( i < passes.Num( ) && blades[ i ].actor.GetEntity( ) == owner ) {
+			const heldBlade_t &blade = blades[ i ];
 			contactPass_t	  &pass	 = passes[ i++ ];
 			for ( int j = 0; j < pass.victims.Num( ); ++j ) {
 				victimContact_t &sample = pass.victims[ j ];

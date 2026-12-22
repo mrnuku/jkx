@@ -21,8 +21,10 @@ inline const idDict *SaberDefinition( const char *name ) {
 }
 
 inline int HiltAttackJK3( const idDict &args, const char *key, int hilt = 0 ) {
-	const idDict *primary	= hilt == 2 ? NULL : SaberDefinition( args.GetString( "sab_primary" ) );
-	const idDict *secondary = hilt == 1 ? NULL : SaberDefinition( args.GetString( "sab_secondary" ) );
+	const idDict *primary =
+		hilt == 2 ? NULL : SaberDefinition( args.GetString( "sab_primary", args.GetString( "saber" ) ) );
+	const idDict *secondary =
+		hilt == 1 ? NULL : SaberDefinition( args.GetString( "sab_secondary", args.GetString( "saber2" ) ) );
 	const int	  first		= primary ? HiltMoveNameJK3( primary->GetString( key ), idStr::Icmp ) : -1;
 	const int	  second	= secondary ? HiltMoveNameJK3( secondary->GetString( key ), idStr::Icmp ) : -1;
 	return HiltAttackChoiceJK3( first, second );

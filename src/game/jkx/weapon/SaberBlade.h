@@ -486,15 +486,15 @@ inline const idDict *SaberHiltDefinition( const idAnimatedEntity &hilt ) {
 	return gameLocal.FindEntityDefDict( hilt.spawnArgs.GetString( "throw_hilt_def", "weapon_saber" ), false );
 }
 
-inline bool SaberHiltSocket( idAnimatedEntity &hilt, const idDict &definition, idVec3 &offset, idMat3 &socket,
+inline bool SaberPoseSocket( idAnimator &pose, const idDict &definition, idVec3 &offset, idMat3 &socket,
 							 int blade = 1 ) {
 	const bool			configured = definition.FindKey( "blade1_joint" ) != NULL;
-	const jointHandle_t joint	   = hilt.GetAnimator( )->GetJointHandle(
-		definition.GetString( configured ? va( "blade%d_joint", blade ) : "saber_flash_joint" ) );
+	const jointHandle_t joint =
+		pose.GetJointHandle( definition.GetString( configured ? va( "blade%d_joint", blade ) : "saber_flash_joint" ) );
 	idVec3				local;
 	idMat3				localAxis;
 	idMat3				flash;
-	if ( joint == INVALID_JOINT || !hilt.GetAnimator( )->GetJointTransform( joint, gameLocal.time, local, localAxis ) ||
+	if ( joint == INVALID_JOINT || !pose.GetJointTransform( joint, gameLocal.time, local, localAxis ) ||
 		 !definition.GetMatrix( configured ? va( "blade%d_axis", blade ) : "saber_flash_axis", NULL, flash ) ) {
 		return false;
 	}
@@ -502,6 +502,11 @@ inline bool SaberHiltSocket( idAnimatedEntity &hilt, const idDict &definition, i
 	offset =
 		local + definition.GetVector( configured ? va( "blade%d_origin", blade ) : "saber_flash_origin" ) * localAxis;
 	return true;
+}
+
+inline bool SaberHiltSocket( idAnimatedEntity &hilt, const idDict &definition, idVec3 &offset, idMat3 &socket,
+							 int blade = 1 ) {
+	return SaberPoseSocket( *hilt.GetAnimator( ), definition, offset, socket, blade );
 }
 
 // WP_SaberDrop reads currentAngles. A newly spawned hilt has zero model rotation.

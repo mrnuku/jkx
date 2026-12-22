@@ -1566,7 +1566,9 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 				const bool			 visible  = ( clientPVS[ clientNum ][ slot >> 5 ] & mask ) != 0;
 				if ( jkx::EnteredReplicaJK3MP( spawnIds[ slot ], ReplicaSpawnNumber( state ),
 											   ReplicaSpawnNumber( previous ), visible ) ) {
-					static_cast<jkxNPC *>( entities[ slot ] )->ReplayDroidHeadJK3MP( clientNum );
+					jkxNPC *actor = static_cast<jkxNPC *>( entities[ slot ] );
+					actor->ReplayDroidHeadJK3MP( clientNum );
+					actor->ReplayEquipmentJK3MP( clientNum );
 				}
 			}
 			break;

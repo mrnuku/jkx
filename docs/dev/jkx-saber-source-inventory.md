@@ -5027,3 +5027,13 @@ The following Vulkan checks used muted 720p clients on the secondary display wit
 | FFA Raven and FFA2 | Two clients per arena passed HUD, board, scale and Stock checks with 60 and 71 HUD samples respectively. The [private duel cases](jkx-modes-source-inventory.md#s9-private-duel-resolution) ran separately in the contact arena. |
 
 The Academy dual throw initially never launched. The facing contact spawns are 96 units apart. The target half-width of 15 and the trace radius of 3 bring the first obstruction to 78, inside the required 80. The fixture backs away for 240 ms and settles for 500 ms before the same request. Both clients retained the offhand and observed phases 1, 2 and 0. No gameplay clearance rule changed.
+
+## J5 arena NPC contact
+
+See [J5 Jedi decisions](jkx-jedi-source-inventory.md#j5-attack-requests-and-contact).
+Submitted Academy NPC samples reuse the server ray and wound rules. A separate
+NPC contact pass keeps native player-pair lock handling restricted to player
+controllers. Arm, hilt and blade transforms come from converted joints, with
+no client damage authority. Check body parry and recoil in both directions
+at J9. NPC blade locks, thrown-hilt smashes and networked impact effects
+still need separate evidence.
