@@ -55,6 +55,7 @@ static bool ClearPathToGoalJK3MP( jkxNPC &actor, const idVec3 &end, idEntity *go
 }
 
 bool jkxNPC::MoveDirectionJK3MP( const idVec3 &destination, idEntity *goal, idVec3 &seek ) {
+	jediBlockedGoalJK3MP			= NULL;
 	move.obstacle					= NULL;
 	move.fl.blocked					= false;
 	move.fl.obstacleInPath = false;
@@ -167,6 +168,10 @@ bool jkxNPC::MoveDirectionJK3MP( const idVec3 &destination, idEntity *goal, idVe
 		break;
 	}
 	if ( !clear ) {
+		if ( goal && goal == GetEnemy( ) && jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ) {
+			jediBlockedGoalJK3MP = goal;
+			jediBlockedDestJK3MP = seek + ( jkx::OutcastActorOrigin( *this ) - origin );
+		}
 		move.obstacle		   = blocker;
 		move.fl.obstacleInPath = blocker != NULL;
 		move.fl.blocked		   = true;
@@ -236,6 +241,11 @@ void jkxNPC::UpdateGaitJK3MP( idVec3 &delta ) {
 		return;
 	}
 	UpdateMoveIntent( delta );
+	if ( jediRetreatJK3MP && move.moveCommand == MOVE_TO_ENEMY && move.goalEntity == enemy.ent ) {
+		// Jedi_Move reverses the chosen route's horizontal movement after navigation.
+		delta.x = -delta.x;
+		delta.y = -delta.y;
+	}
 }
 
 void jkxNPC::UpdateGoalJK3MP( ) {

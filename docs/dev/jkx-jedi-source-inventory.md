@@ -1429,3 +1429,15 @@ and verifies the first permitted roam draw one tick after initialization.
 J5 and J6 own the remaining MP combat pressure and event checks once
 server hilt reach, accepted attacks and Rage are available. J9 should
 compare a fresh actor, a delayed spawn and a mid-combat reload.
+
+## J2 Prediction and pursuit
+
+Raven 85f5846 and d71d53e, checked against OpenJK. Trace JKX 737bdccd1, f92fd58fd, 7df69b1fc, a95264686, 10b284b1d, 2a73309c6 and the J1 lifecycle in d7cb342b2. JK2MP players and bots have no autonomous Jedi path here.
+
+- Both campaigns and Academy server lead actors by three 100 ms decisions. Brush targets use the lower face in native coordinates. SP Outcast retains its blade length. Academy SP takes the longest equipped blade and gates striking on relative movement and yaw. A rejected second hilt with stale dimensions is outside the equipped model. MP uses primary blade zero. Native collision owns clearance.
+- Academy AI_Jedi.cpp 4580, 5361, 5756 and 5815 separate head aim, opponent motion and pursuit. Preserve heading for lateral kicks where both released code and OpenJK leave angles unassigned. Check rear kicks and thrown pitch separately. A position goal needs the strict 40 unit test. The disabled SP chase jump stays disabled. Outcast retains its fallback. Sight through breakables and approach speech use the campaign sight owner. Both SP releases and codemp check the 384 threshold before chance. Lost speech requires occlusion, chase silence still spends the cooldown.
+- NPC_spawn passes nodelay by presence. After immediate threats, clear LOS and horizontal distance below 1024 select aggression 20. Check a key with value zero and a vertically displaced enemy. Academy follower Heal spends its long retry even if activation fails. Broken parry precedes pickup pain exceptions. Ordinary attacks return early during pain.
+- codemp NPC_AI_Jedi.c 1200-1320, 1413-1855, 3711-3819, 4667-4819, 5110-5229, 5523-5660 and 6151-6164 feed server pursuit, jump retries, patrol and replacement. Retain the slot-zero watch. Four arena definitions cover single, dual, staff and cultist. The server AI owns decisions and Q4 supplies route execution. No new network fields.
+- J3 owns jump landing safety and final enemy-motion cancellation. J5-J7 own pose, grip, attack timing, spinning and thrown hilt inputs. J9 must check follower routing, ambush danger, incoming hilt, early look-only watch, team speech and remote delivery against matched server and client. Compare pursuit before and after losing sight, blocked stairs and target swaps. These checks remain open.
+
+J2 batch evidence. LLVM 23.1.7 Release, fresh diagnostics for Jedi, NPC, CinematicSpawner, Q3Convert and Q3Map without errors. Combat policy and RBSP executables passed, including 56 new compile-time assertions. The native Vulkan arena export published 895 files. All four new definitions resolve their hilt declarations and all 36 detected, chase and lost samples exist. Staged game module SHA-256 ACB87D246AFDBB2DE8883EBAA6CB86AD5138B88D58956A6667A649D16165D068 matched the linked build. No live match claim.

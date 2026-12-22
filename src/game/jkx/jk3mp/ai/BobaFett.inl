@@ -1,65 +1,8 @@
 #include "BobaFett.h"
+#include "../../ai/JediPrediction.h"
 #include "../../ai/ClearPath.h"
 #include "../../ai/JediTactics.h"
 #include "../../mp/Animation.h"
-
-bool jkxNPC::BobaTryJumpJK3MP( idEntity &target, const idVec3 &spot ) {
-	const int now = gameLocal.time;
-	if ( spawnArgs.GetBool( "no_acrobatics" ) || !jkx::TimerDone( spawnArgs, "jumpChaseDebounce", now ) ||
-		 ( target.IsType( idActor::Type ) && !target.GetPhysics( )->HasGroundContacts( ) ) ) {
-		return false;
-	}
-	const char *pose = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
-	if ( !idStr::Icmpn( pose, "BOTH_ROLL_", 10 ) || !idStr::Icmpn( pose, "BOTH_KNOCKDOWN", 14 ) ) {
-		return false;
-	}
-	const idVec3			   start = physicsObj.GetOrigin( );
-	const idVec3			   delta = spot - jkx::OutcastActorOrigin( *this );
-	const jk2::jediChaseStep_t step	 = jk2::JediChaseStep( health, delta.ToVec2( ).Length( ), delta.z );
-	if ( step == jk2::jediChaseStep_t::NONE ) {
-		return false;
-	}
-	if ( step == jk2::jediChaseStep_t::FORCE_JUMP ) {
-		idVec3		   landing = start + delta;
-		const idBounds bounds  = target.GetPhysics( )->GetBounds( );
-		// Raven accumulates offsets each try, then aims directly at the
-		// enemy if none of the ten candidates have support within 128.
-		for ( int i = 0; i < 10; ++i ) {
-			landing.x += bounds[ jk2::RandomInteger( gameLocal.random, 2 ) ].x * 1.25f;
-			landing.y += bounds[ jk2::RandomInteger( gameLocal.random, 2 ) ].y * 1.25f;
-			trace_t hit;
-			gameLocal.TraceBounds( this, hit, landing, landing - idVec3( 0, 0, 128 ), physicsObj.GetBounds( ),
-								   physicsObj.GetClipMask( ), &target );
-			if ( hit.fraction < 1 ) {
-				break;
-			}
-			if ( i == 9 ) {
-				landing = start + delta;
-			}
-		}
-		const float gravity	 = -physicsObj.GetGravity( ).z;
-		const int	arc		 = PreferredChaseArc( start, landing, &target, gravity, g_gravity.GetFloat( ) );
-		idVec3		velocity = landing - start;
-		const float duration = velocity.Normalize( ) / chaseSpeeds[ arc ];
-		velocity *= chaseSpeeds[ arc ];
-		velocity.z = jkx::BobaJumpVelocityJK3MP( velocity.z, duration, gravity );
-		spawnArgs.SetInt( "bobaWeaponUntil", now + jkx::PlayClipJK3MP( animator, "BOTH_FORCEJUMP1" ) );
-		physicsObj.SetLinearVelocity( velocity );
-		spawnArgs.SetFloat( "forceJumpZStart", jkx::OutcastActorOrigin( *this ).z );
-		spawnArgs.SetInt( "jetPackTime", now + 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
-		spawnArgs.SetInt( "forceJumpChasing", now + 2000 + jk2::RandomInteger( gameLocal.random, 1001 ) );
-	} else {
-		MoveToEnemy( );
-		if ( step == jk2::jediChaseStep_t::JUMP && physicsObj.OnGround( ) ) {
-			idVec3 velocity = physicsObj.GetLinearVelocity( );
-			velocity.z		= jkx::normalJumpVelocity;
-			physicsObj.SetLinearVelocity( velocity );
-		}
-	}
-	spawnArgs.SetInt( "jumpChaseDebounce", now + 2000 + jk2::RandomInteger( gameLocal.random, 3001 ) );
-	spawnArgs.Delete( "duck" );
-	return true;
-}
 
 void jkxNPC::BobaFlyStopJK3MP( ) {
 	// g_combat shuts the pack down even on a grounded kill. The pain
@@ -161,11 +104,10 @@ void jkxNPC::BobaBehaviorJK3MP( ) {
 		} else if ( !jkx::TimerDone( spawnArgs, "forceJumpChasing", now ) ) {
 			return;
 		}
-		const idVec3 predicted =
-			target->GetPhysics( )->GetOrigin( ) + target->GetPhysics( )->GetLinearVelocity( ) * 0.3f;
+		const idVec3 predicted = jkx::JediEnemyInfo( *this, *target, 0.0f ).destination;
 		if ( !jkx::ClearPathToSpot( *this, target, predicted ) ) {
 			if ( ( visible || ( now - spawnArgs.GetInt( "enemyLastSeenTime" ) < 500 && delta * viewAxis[ 0 ] > 0 ) ) &&
-				 BobaTryJumpJK3MP( *target, spot ) ) {
+				 JediTryJumpJK3MP( target, spot ) ) {
 				return;
 			}
 			if ( MoveToEnemy( ) && !move.fl.blocked ) {

@@ -1,0 +1,334 @@
+#include "Jedi.h"
+#include "../../weapon/SaberEquipment.h"
+#include "../../ai/JediPrediction.h"
+
+bool jkxNPC::JediTryJumpJK3MP( idEntity *target, const idVec3 &spot ) {
+	const int now = gameLocal.time;
+	if ( spawnArgs.GetBool( "no_acrobatics" ) || !jkx::TimerDone( spawnArgs, "jumpChaseDebounce", now ) ||
+		 ( target && target->IsType( idActor::Type ) && !target->GetPhysics( )->HasGroundContacts( ) ) ) {
+		return false;
+	}
+	const char *pose = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+	if ( !idStr::Icmpn( pose, "BOTH_ROLL_", 10 ) || !idStr::Icmpn( pose, "BOTH_KNOCKDOWN", 14 ) ) {
+		return false;
+	}
+	const idVec3			   start = physicsObj.GetOrigin( );
+	const idVec3			   delta = spot - jkx::OutcastActorOrigin( *this );
+	const jk2::jediChaseStep_t step	 = jk2::JediChaseStep( health, delta.ToVec2( ).Length( ), delta.z );
+	if ( step == jk2::jediChaseStep_t::NONE ) {
+		return false;
+	}
+	if ( step == jk2::jediChaseStep_t::FORCE_JUMP ) {
+		idVec3	   landing	 = start + delta;
+		const bool enemyGoal = target && target == GetEnemy( );
+		// Raven accumulates offsets each try, then aims directly at the
+		// enemy if none of the ten candidates have support within 128.
+		for ( int i = 0; enemyGoal && i < 10; ++i ) {
+			const idBounds &bounds = target->GetPhysics( )->GetBounds( );
+			landing.x += bounds[ jk2::RandomInteger( gameLocal.random, 2 ) ].x * 1.25f;
+			landing.y += bounds[ jk2::RandomInteger( gameLocal.random, 2 ) ].y * 1.25f;
+			trace_t hit;
+			gameLocal.TraceBounds( this, hit, landing, landing - idVec3( 0, 0, 128 ), physicsObj.GetBounds( ),
+								   physicsObj.GetClipMask( ), target );
+			if ( hit.fraction < 1 ) {
+				break;
+			}
+			if ( i == 9 ) {
+				landing = start + delta;
+			}
+		}
+		const float gravity	 = -physicsObj.GetGravity( ).z;
+		const int	arc		 = PreferredChaseArc( start, landing, target, gravity, g_gravity.GetFloat( ) );
+		idVec3		velocity = landing - start;
+		const float duration = velocity.Normalize( ) / chaseSpeeds[ arc ];
+		velocity *= chaseSpeeds[ arc ];
+		velocity.z		 = jkx::BobaJumpVelocityJK3MP( velocity.z, duration, gravity );
+		const bool	fett = jkx::ForceClass( *this, "bobafett" );
+		const char *clip =
+			jkx::JediFlipJumpJK3MP( spawnArgs.GetInt( "rank" ), fett ) ? "BOTH_FLIP_F" : "BOTH_FORCEJUMP1";
+		spawnArgs.SetInt( fett ? "bobaWeaponUntil" : "weaponUntil", now + jkx::PlayClipJK3MP( animator, clip ) );
+		physicsObj.SetLinearVelocity( velocity );
+		spawnArgs.SetFloat( "forceJumpZStart", jkx::OutcastActorOrigin( *this ).z );
+		if ( fett ) {
+			spawnArgs.SetInt( "jetPackTime", now + 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
+		} else {
+			StartSoundShader( declManager->FindSound( "jk3/anim/weapons/force/jump" ), SND_CHANNEL_BODY, 0, true,
+							  NULL );
+		}
+		spawnArgs.SetInt( "forceJumpChasing", now + 2000 + jk2::RandomInteger( gameLocal.random, 1001 ) );
+	} else {
+		MoveToEnemy( );
+		if ( step == jk2::jediChaseStep_t::JUMP && physicsObj.OnGround( ) ) {
+			idVec3 velocity = physicsObj.GetLinearVelocity( );
+			velocity.z		= jkx::normalJumpVelocity;
+			physicsObj.SetLinearVelocity( velocity );
+		}
+	}
+	spawnArgs.SetInt( "jumpChaseDebounce", now + 2000 + jk2::RandomInteger( gameLocal.random, 3001 ) );
+	spawnArgs.Delete( "duck" );
+	return true;
+}
+
+static bool JediSightJK3MP( jkxNPC &self, idEntity &target ) {
+	const idVec3 eyes = jk2::ActorHeadSpot( self );
+	return jkx::ClearSightJK3MP( self, target, eyes, jkx::ArenaSenseOrigin( target ), 3 ) ||
+		   ( target.IsType( idActor::Type ) &&
+			 jkx::ClearSightJK3MP( self, target, eyes, jk2::ActorHeadSpot( static_cast<idActor &>( target ) ), 3 ) );
+}
+
+static void JediPursuitSpeechJK3MP( jkxNPC &self, idEntity &target, int reach, bool hunting ) {
+	const int	now	  = gameLocal.time;
+	const idStr key	  = va( "jediSpeechDebounceTime%d_%d", self.GetInstance( ), int( jkx::ArenaNPCSide( self ) ) );
+	const int	event = jk2::JediPursuitSpeech(
+		JediRandomJK3MP,
+		[ &self, &target ]( ) {
+			return JediSightJK3MP( self, target );
+		},
+		reach, hunting, now, self.spawnArgs.GetInt( "blockedSpeechDebounceTime" ),
+		gameLocal.world->spawnArgs.GetInt( key ) );
+	if ( !event ) {
+		return;
+	}
+	if ( event > 0 ) {
+		self.AddVoiceEventJK3MP( hunting ? "snd_jlost" : "snd_jchase", event, 3000 );
+	}
+	// A far approach reserves both clocks even when LOS suppresses
+	// the sample. Hunting reserves them only on an actual loss.
+	self.spawnArgs.SetInt( "blockedSpeechDebounceTime", now + 3000 );
+	gameLocal.world->spawnArgs.SetInt( key, now + 3000 );
+}
+
+bool jkxNPC::JediWatchPointJK3MP( idVec3 &point ) {
+	idEntity *focus = jediFocusJK3MP.GetEntity( );
+	if ( !focus || health <= 0 || aifl.scripted || CinematicOrder( ) || focus->health <= 0 ||
+		 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER ) {
+		return false;
+	}
+	point = focus->IsType( idActor::Type ) ? jk2::ActorHeadSpot( *static_cast<idActor *>( focus ) )
+										   : focus->GetPhysics( )->GetOrigin( );
+	if ( focus == GetEnemy( ) ) {
+		const idVec3 eyes = jk2::ActorHeadSpot( *this );
+		const char	*pose = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+		if ( spawnArgs.GetBool( "saberInFlight" ) || spawnArgs.GetBool( "saber_inflight" ) ) {
+			idAngles angles = ( point - eyes ).ToAngles( );
+			angles.pitch += 10;
+			point = eyes + angles.ToForward( ) * 128;
+		} else if ( !idStr::Icmp( pose, "BOTH_A2_STABBACK1" ) || !idStr::Icmp( pose, "BOTH_CROUCHATTACKBACK1" ) ||
+					!idStr::Icmp( pose, "BOTH_ATTACK_BACK" ) ) {
+			point = eyes - ( point - eyes );
+		}
+	}
+	return true;
+}
+
+void jkxNPC::JediPatrolJK3MP( ) {
+	if ( !spawnArgs.GetBool( "look_for_enemies" ) ||
+		 ( ( spawnArgs.GetInt( "spawnflags" ) & 16 ) && spawnArgs.FindKey( "noClipPreviousMoveType" ) ) ) {
+		return;
+	}
+	const int			   now	   = gameLocal.time;
+	const jkx::npcTeamMP_t sought  = jkx::ArenaNPCSide( *this, true );
+	const idVec3		   origin  = jkx::OutcastActorOrigin( *this );
+	int					   count   = spawnArgs.GetInt( "investigateCount" );
+	idEntity			  *best	   = NULL;
+	float				   closest = idMath::INFINITY;
+	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+		idEntity *candidate = gameLocal.entities[ i ];
+		if ( !candidate || !( candidate->IsType( idPlayer::Type ) || candidate->IsType( jkxNPC::Type ) ) ||
+			 jkx::ArenaNPCSide( *candidate ) != sought || !ValidEnemyJK3MP( *candidate, false ) ||
+			 !SharesPVS( *candidate ) ) {
+			continue;
+		}
+		const float distance = ( jkx::ArenaSenseOrigin( *candidate ) - origin ).LengthSqr( );
+		if ( !candidate->IsType( idPlayer::Type ) && distance >= closest ) {
+			continue;
+		}
+		best	= candidate;
+		closest = distance;
+		if ( jkx::JediPatrolAttackJK3MP( distance, count, spawnArgs.GetBool( "saber_active" ) ) ) {
+			break;
+		}
+	}
+	if ( !best ) {
+		// A candidate behind cover still blocks erosion.
+		JediErosionJK3MP( );
+		return;
+	}
+	if ( !jkx::JediPatrolAttackJK3MP( closest, count, spawnArgs.GetBool( "saber_active" ) ) ) {
+		if ( !JediSightJK3MP( *this, *best ) ) {
+			return;
+		}
+		// Raven's staged watch is keyed on slot zero, even on a server.
+		if ( !best->entityNumber ) {
+			if ( jkx::TimerDone( spawnArgs, "watchTime", now ) ) {
+				if ( !spawnArgs.FindKey( "watchTime" ) ) {
+					spawnArgs.SetInt( "watchTime", now + 3000 + JediRandomJK3MP( 2001 ) );
+					return;
+				}
+				if ( !count ) {
+					AddVoiceEventJK3MP( "snd_jdetected", 1 + JediRandomJK3MP( 3 ), 3000 );
+				}
+				spawnArgs.SetInt( "investigateCount", ++count );
+				spawnArgs.SetInt( "watchTime", now + 4000 + JediRandomJK3MP( 6001 ) );
+			}
+			if ( closest < 440 * 440 || count >= 2 ) {
+				jediFocusJK3MP = best;
+				if ( closest < 330 * 330 ) {
+					SaberActiveJK3MP( true, true );
+				}
+			}
+			return;
+		}
+	}
+	if ( SetEnemy( best ) ) {
+		// Patrol explicitly overrides G_SetEnemy's initial rating.
+		spawnArgs.SetInt( "aggression", 3 );
+		spawnArgs.SetInt( "enemyCheckDebounceTime", now + 3000 + JediRandomJK3MP( 7001 ) );
+	}
+}
+
+void jkxNPC::JediPursueJK3MP( idEntity &target ) {
+	const int  now			 = gameLocal.time;
+	const bool chase		 = spawnArgs.GetBool( "chaseEnemies", "1" );
+	const bool grounded		 = physicsObj.OnGround( );
+	const bool actor		 = target.IsType( idActor::Type );
+	const bool enemyGrounded = !actor || target.GetPhysics( )->HasGroundContacts( );
+	// Only the primary hilt's first blade contributes to codemp reach.
+	const idDict			  *primary = jkx::SaberDefinition( spawnArgs.GetString( "saber" ) );
+	const float				   blade   = primary ? primary->GetFloat( "saberLength", "32" ) : 0.0f;
+	const jkx::jediEnemyInfo_t info	   = jkx::JediEnemyInfo( *this, target, blade );
+	const int				   reach   = int( info.distance );
+	const idVec3			   spot	   = jkx::ArenaSenseOrigin( target );
+	if ( !jkx::TimerDone( spawnArgs, "forceJumpChasing", now ) ) {
+		if ( !grounded ) {
+			jediFocusJK3MP = &target;
+			return;
+		}
+		spawnArgs.Delete( "forceJumpChasing" );
+		spawnArgs.Delete( "forceJumpZStart" );
+	}
+	if ( jkx::TimerDone( spawnArgs, "noturn", now ) ) {
+		jediFocusJK3MP = &target;
+	}
+	const bool enemyMove = move.moveCommand == MOVE_TO_ENEMY;
+	const bool blocked	 = enemyMove && move.goalEntity.GetEntity( ) == &target && move.fl.blocked;
+	const bool contact	 = blocked && move.obstacle.GetEntity( ) == &target;
+	if ( !chase && enemyMove ) {
+		StopMove( MOVE_STATUS_DONE );
+	}
+	if ( !jkx::ClearPathToSpot( *this, &target, info.destination ) ) {
+		const bool recent =
+			jk2::JediRecentOpponent( now, spawnArgs.GetInt( "enemyLastSeenTime" ),
+									 spawnArgs.GetInt( "seenDuelEnemy" ) == gameLocal.GetSpawnId( &target ) );
+		idVec3 point;
+		if ( chase && grounded && ( recent || JediSightJK3MP( *this, target ) ) && JediWatchPointJK3MP( point ) ) {
+			idAngles desired = ( point - jk2::ActorHeadSpot( *this ) ).ToAngles( );
+			desired.Normalize360( );
+			if ( jk2::JediFacingEnemy( desired.yaw, idMath::AngleNormalize360( move.current_yaw ), desired.pitch,
+									   idMath::AngleNormalize360( lookAng.pitch ) ) &&
+				 JediTryJumpJK3MP( &target, spot ) ) {
+				return;
+			}
+		}
+		const bool			  interested = spawnArgs.GetInt( "aggression", "3" ) > 1;
+		const bool			  routed	 = interested && chase && grounded && MoveToEnemy( );
+		const jk2::jediHunt_t hunt		 = jk2::JediHuntResult( routed, move.fl.done, blocked, interested && !chase );
+		if ( hunt == jk2::jediHunt_t::FOLLOW_ROUTE || hunt == jk2::jediHunt_t::HOLD_POSITION ) {
+			JediPursuitSpeechJK3MP( *this, target, reach, true );
+			return;
+		}
+		if ( chase && grounded && hunt == jk2::jediHunt_t::TRY_BLOCKED_DEST &&
+			 jediBlockedGoalJK3MP.GetEntity( ) == &target && JediTryJumpJK3MP( NULL, jediBlockedDestJK3MP ) ) {
+			return;
+		}
+	}
+	// A failed hunt still runs the distance decision and refreshes the
+	// sight timestamp. Only grounded clients update the remembered origin.
+	if ( jk2::JediUpdateLastSeenLocation( false, actor, grounded, enemyGrounded ) ) {
+		spawnArgs.SetVector( "enemyLastSeenLocation", spot );
+	}
+	spawnArgs.SetInt( "enemyLastSeenTime", now );
+	spawnArgs.SetInt( "seenDuelEnemy", gameLocal.GetSpawnId( &target ) );
+	int aggression = spawnArgs.GetInt( "aggression", "3" );
+	if ( jkx::JediRefreshRoam( spawnArgs, now, JediRandomJK3MP ) && actor ) {
+		const int delta = jkx::JediRoamAggression(
+			jkxWeaponFire::Equipped( target ),
+			target.spawnArgs.GetBool( "saber_active", target.IsType( idPlayer::Type ) ? "1" : "0" ), reach,
+			target.spawnArgs.GetInt( "attackDebounceTime" ), now, false );
+		if ( delta ) {
+			aggression =
+				jkx::JediClampAggression( aggression + delta, jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Player,
+										  jkx::ForceClass( *this, "desann" ) );
+			spawnArgs.SetInt( "aggression", aggression );
+		}
+	}
+	if ( reach > 384 ) {
+		JediPursuitSpeechJK3MP( *this, target, reach, false );
+	}
+	const jkx::jediStepMP_t step = jkx::JediDistanceJK3MP(
+		reach, aggression, enemyGrounded, jkx::TimerDone( spawnArgs, "parryTime", now ), spawnArgs.GetInt( "rank" ),
+		spawnArgs.GetBool( "dontFire" ), target.spawnArgs.GetInt( "force_grip_until" ) > now );
+	if ( step == jkx::jediStepMP_t::Advance ) {
+		SaberActiveJK3MP( true, true );
+	}
+	if ( !chase || !grounded || step == jkx::jediStepMP_t::Hold ||
+		 ( step == jkx::jediStepMP_t::Retreat && !jkx::TimerDone( spawnArgs, "noRetreat", now ) ) || contact ||
+		 !MoveToEnemy( ) ) {
+		if ( move.moveCommand == MOVE_TO_ENEMY ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		return;
+	}
+	jediRetreatJK3MP = step == jkx::jediStepMP_t::Retreat;
+}
+
+void jkxNPC::JediBehaviorJK3MP( ) {
+	UpdateGoalJK3MP( );
+	// idAI::CanMove also rejects a blocked route. Keep that case eligible
+	// so Jedi_Hunt can retry the failed waypoint on the next decision.
+	if ( aifl.scripted || aifl.action || aifl.pain || move.fl.disabled ||
+		 gameLocal.time < spawnArgs.GetInt( "damageMoveUntil" ) ) {
+		return;
+	}
+	const char *behavior = spawnArgs.GetString( "behavior", "bs_default" );
+	if ( !idStr::Icmp( behavior, "bs_follow_leader" ) ) {
+		JediErosionJK3MP( );
+		return;
+	}
+	if ( *behavior && idStr::Icmp( behavior, "bs_default" ) && idStr::Icmp( behavior, "bs_stand_guard" ) &&
+		 idStr::Icmp( behavior, "bs_patrol" ) && idStr::Icmp( behavior, "bs_stand_and_shoot" ) &&
+		 idStr::Icmp( behavior, "bs_hunt_and_kill" ) ) {
+		return;
+	}
+	idEntity *target = GetEnemy( );
+	if ( target && ( target->IsHidden( ) || target->GetInstance( ) != GetInstance( ) ) ) {
+		ClearEnemy( false );
+		target = NULL;
+	}
+	if ( !target || !CheckClassicEnemyJK3MP( ) ) {
+		if ( move.moveCommand == MOVE_TO_ENEMY ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		JediPatrolJK3MP( );
+		return;
+	}
+	target = GetEnemy( );
+	if ( !target || ( move.goalEntity && move.moveCommand != MOVE_TO_ENEMY ) ) {
+		return;
+	}
+	JediPursueJK3MP( *target );
+	const int now = gameLocal.time;
+	if ( spawnArgs.GetInt( "enemyCheckDebounceTime" ) < now && spawnArgs.GetInt( "weaponUntil" ) <= now &&
+		 jkx::TimerDone( spawnArgs, "forceJumpChasing", now ) ) {
+		// NPC_BSJedi_Default temporarily hides the old target from
+		// NPC_CheckEnemy without issuing a second first-contact event.
+		if ( spawnArgs.GetInt( "mind_trick_until" ) < now ) {
+			idEntity *other = PickEnemyJK3MP( );
+			if ( other && other != target && SetEnemy( other ) ) {
+				previousEnemyJK3MP = target;
+				jediFocusJK3MP	   = other;
+			}
+		}
+		spawnArgs.SetInt( "enemyCheckDebounceTime", now + 1000 + JediRandomJK3MP( 2001 ) );
+	}
+}

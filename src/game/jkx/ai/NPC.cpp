@@ -605,6 +605,7 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "../jk3mp/ai/Creature.inl"
 #include "../jk3mp/ai/Beast.inl"
 #include "../jk3mp/ai/BobaFett.inl"
+#include "../jk3mp/ai/Jedi.inl"
 #include "Capture.inl"
 #include "Facing.inl"
 
@@ -784,7 +785,11 @@ bool jkxNPC::DirectionalTurnToward( const idVec3 &position ) {
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && move.moveCommand == MOVE_TO_ENEMY &&
 		 enemy.ent ) {
 		// Combat movement keeps the opponent in front while steering independently around obstructions.
-		move.idealDirection = MOVEDIR_FORWARD;
+		move.idealDirection = jediRetreatJK3MP ? MOVEDIR_BACKWARD : MOVEDIR_FORWARD;
+		idVec3 point;
+		if ( JediWatchPointJK3MP( point ) ) {
+			return TurnToward( point );
+		}
 		return TurnToward( enemy.lastKnownPosition );
 	}
 	if ( combat.tacticalCurrent == AITACTICAL_MOVE_FOLLOW && move.moveCommand == MOVE_OUT_OF_RANGE && leader &&
@@ -2777,6 +2782,9 @@ static idVec3 WatchHeadPoint( jkxNPC &observer, idEntity &target ) {
 }
 
 bool jkxNPC::GetWatchPoint( idVec3 &point ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && JediWatchPointJK3MP( point ) ) {
+		return true;
+	}
 	idVec3 direction;
 	if ( GetFollowerAim( direction ) ) {
 		point = GetEyePosition( ) + direction * 128.0f;

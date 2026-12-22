@@ -473,6 +473,8 @@ Reuse N0–N9 wherever the same decisions apply. Give each specialist its own ve
 
 [J1 aggression](../jkx-jedi-source-inventory.md#j1-aggression-and-disengagement) shares enemy rating, class limits and [spawn deadlines](../jkx-jedi-source-inventory.md#j1-saber-timers). J5 and J6 must supply Academy server combat events, attack refusal and Rage before J9 checks idle speech, victory and remote saber shutdown.
 
+[J2 pursuit](../jkx-jedi-source-inventory.md#j2-prediction-and-pursuit) shares lead and clearance, restores Academy campaign patrol and follower rules, and adds arena pursuit. J3 owns landing safety. J5-J7 supply attack and flight inputs for J9.
+
 Build on N1–N8 perception and movement, S0–S8 saber execution and F0–F9 Force decisions. Record both the chosen tactic and whether the receiving controller accepted it. Keep the existing Outcast duel behavior as a regression reference.
 
 | ID | Scope | Acceptance |

@@ -23,6 +23,26 @@ static bool JediHealBusyJK3( jkxJedi &self, bool weaponBusy ) {
 							self.GetPainDebounceTime( ), gameLocal.time );
 }
 
+static void JediHealJK3( jkxJedi &self, bool weaponBusy ) {
+	idDict	 &args = self.spawnArgs;
+	const int now  = gameLocal.time;
+	if ( args.GetInt( "forcePower", "100" ) < 20 || jkx::ForceStartBlockedSP( self ) ||
+		 JediHealBusyJK3( self, weaponBusy ) ) {
+		return;
+	}
+	args.SetInt( "force_heal_remaining", 25 );
+	if ( args.GetInt( "force_heal_level" ) == 1 ) {
+		self.HeldMoves( ).Reset( );
+		self.SetSaberActive( false );
+		idAnimator &rig	 = *self.GetAnimator( );
+		const int	anim = rig.GetAnim( "BOTH_FORCEHEAL_START" );
+		if ( anim ) {
+			rig.PlayAnim( ANIMCHANNEL_TORSO, anim, now, 0 );
+			rig.PlayAnim( ANIMCHANNEL_LEGS, anim, now, 0 );
+		}
+	}
+}
+
 // Academy AI_Jedi.cpp Jedi_CombatDistance. Caller handles scripts, locks and enemy validity.
 static bool JediForceJK3( jkxJedi &self, idActor &target, float reach, const idVec3 &forward, bool weaponBusy ) {
 	idDict	 &args = self.spawnArgs;
@@ -31,7 +51,7 @@ static bool JediForceJK3( jkxJedi &self, idActor &target, float reach, const idV
 		 jkx::ActiveRank( self, jkx::campaignPower_t::Drain ) || args.GetInt( "force_stand_until" ) > now ) {
 		return true;
 	}
-	const int maximum = args.GetInt( "health", "100" );
+	const int maximum = args.GetInt( "max_health", "100" );
 	if ( self.health * 4 >= maximum * 3 ) {
 		return false;
 	}
@@ -52,21 +72,7 @@ static bool JediForceJK3( jkxJedi &self, idActor &target, float reach, const idV
 	}
 	if ( args.GetInt( "force_heal_level" ) && JediRandomInt( 2 ) ) {
 		// The AI marks this choice used even if ForceHeal cannot start.
-		if ( args.GetInt( "forcePower", "100" ) < 20 || jkx::ForceStartBlockedSP( self ) ||
-			 JediHealBusyJK3( self, weaponBusy ) ) {
-			return true;
-		}
-		args.SetInt( "force_heal_remaining", 25 );
-		if ( args.GetInt( "force_heal_level" ) == 1 ) {
-			self.HeldMoves( ).Reset( );
-			self.SetSaberActive( false );
-			idAnimator &rig	 = *self.GetAnimator( );
-			const int	anim = rig.GetAnim( "BOTH_FORCEHEAL_START" );
-			if ( anim ) {
-				rig.PlayAnim( ANIMCHANNEL_TORSO, anim, now, 0 );
-				rig.PlayAnim( ANIMCHANNEL_LEGS, anim, now, 0 );
-			}
-		}
+		JediHealJK3( self, weaponBusy );
 		return true;
 	}
 	const jkx::campaignPower_t choices[] = { jkx::campaignPower_t::Protect, jkx::campaignPower_t::Absorb,
@@ -108,7 +114,7 @@ static void UpdateJediForceJK3( jkxJedi &self, const idVec3 &forward, bool allow
 		const jkx::healStepSP_t step =
 			jkx::HealStepSP( rank, JediHealBusyJK3( self, weaponBusy ), moving, now, args.GetInt( "force_heal_next" ),
 							 args.GetInt( "forcePower", "100" ) >= 4 );
-		const int maximum = args.GetInt( "health", "100" );
+		const int maximum = args.GetInt( "max_health", "100" );
 		if ( self.health >= maximum || step == jkx::healStepSP_t::Stop ) {
 			args.Delete( "force_heal_remaining" );
 		} else if ( step == jkx::healStepSP_t::Heal ) {

@@ -9,6 +9,8 @@
 #include "../sp/ai/AttackRoll.h"
 #include "../sp/ai/JediSpawn.h"
 #include "../sp/ai/JediEvents.h"
+#include "../sp/ai/JediPursuit.h"
+#include "../jk3sp/Movement.h"
 #include "../jk3sp/weapon/SaberCombat.h"
 #include "../weapon/ForceSpeed.h"
 #include "../force/ChargedJump.h"
@@ -38,6 +40,7 @@
 #include "../sp/weapon/SaberResponse.inl"
 #include "../weapon/SaberSuperBreak.h"
 #include "../jk3sp/ai/JediTactics.h"
+#include "JediPrediction.h"
 #include "../sp/ai/NavigationJump.h"
 #include "../jk3sp/force/Reserve.h"
 #include "../jk3sp/force/ThrowDefense.h"
@@ -977,31 +980,45 @@ bool jkxJedi::StartMove( jkx::saberMoveName_t move, jkxSaberMoveController::even
 	return false;
 }
 
-// Jedi_SetEnemyInfo predicts client movement, but aims at a non-client's
-// lower bound plus 24 in Outcast's player-origin coordinate convention.
 static idVec3 PredictedEnemyPosition( const idActor &observer, const idEntity &target ) {
-	const idPhysics *other = target.GetPhysics( );
-	if ( target.IsType( idActor::Type ) ) {
-		return other->GetOrigin( ) + other->GetLinearVelocity( ) * 0.3f;
+	return jkx::JediEnemyInfo( observer, target, 0.0f ).destination;
+}
+
+// Academy campaign SaberLengthMax measures the longest blade on either equipped hilt,
+// regardless of extension. The arena uses just the first blade of the primary hilt.
+static float JediHiltReach( const idAnimatedEntity *hilt, float fallback ) {
+	const idDict *profile = hilt ? jkx::SaberHiltDefinition( *hilt ) : NULL;
+	if ( !profile ) {
+		return fallback;
 	}
-	idVec3 position = other->GetOrigin( );
-	position.z += other->GetBounds( )[ 0 ].z - observer.GetPhysics( )->GetBounds( )[ 0 ].z;
-	return position;
+	const int count	  = idMath::ClampInt( 1, 8, profile->GetInt( "numBlades", "1" ) );
+	float	  longest = 0.0f;
+	for ( int i = 1; i <= count; i++ ) {
+		longest =
+			Max( longest, profile->GetFloat( va( "saberLength%d", i ), profile->GetString( "saberLength", "32" ) ) );
+	}
+	return longest;
+}
+
+static float JediPredictionReach( const jkxJedi &observer, bool academy, bool destroyer, float primary ) {
+	if ( destroyer ) {
+		return 0.0f;
+	}
+	if ( !academy ) {
+		return primary;
+	}
+	const float right = JediHiltReach( observer.SaberMarkHilt( 0 ), primary );
+	const float left  = JediHiltReach( observer.SaberMarkHilt( 8 ), 0.0f );
+	return Max( right, left );
 }
 
 float jkxJedi::EnemyDistance( const idEntity &target, idVec3 *direction ) const {
-	const idPhysics *physics   = GetPhysics( );
-	const idVec3	 predicted = PredictedEnemyPosition( *this, target );
-	idVec3			 delta	   = predicted - physics->GetOrigin( );
-	const float		 distance  = delta.Length( );
+	const float reach = JediPredictionReach( *this, AcademyBehavior( ), CultistDestroyer( ), MaxBladeLength( ) );
+	const jkx::jediEnemyInfo_t info = jkx::JediEnemyInfo( *this, target, reach );
 	if ( direction ) {
-		*direction = distance > 0.0f ? delta / distance : vec3_zero;
+		*direction = info.direction;
 	}
-	if ( target.IsType( idActor::Type ) ) {
-		return distance - ( CultistDestroyer( ) ? 0.0f : MaxBladeLength( ) ) - physics->GetBounds( )[ 1 ].x * 1.5f -
-			   16.0f;
-	}
-	return distance;
+	return info.distance;
 }
 
 void jkxJedi::Aggression( int change ) {
@@ -1627,17 +1644,25 @@ bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
 	if ( !best ) {
 		return false;
 	}
-	if ( !acquire && !CanSee( best, false ) ) {
+	if ( !acquire && !TargetVisibleSP( *best, false ) ) {
 		if ( !jk2::JediTimerActive( until, gameLocal.time ) ) {
 			lookTarget = NULL;
 		}
 		return false;
 	}
-	if ( acquire || !best->IsType( idPlayer::Type ) ) {
+	// NPC_spawn tests for key presence, including an explicit nodelay 0.
+	const bool noDelay = AcademyBehavior( ) && spawnArgs.FindKey( "nodelay" );
+	const int  patrol =
+		jkx::JediPatrolAggressionSP( acquire, noDelay, best->IsType( idPlayer::Type ),
+									 ( origin - best->GetPhysics( )->GetOrigin( ) ).ToVec2( ).LengthSqr( ) );
+	if ( patrol == 0 ) {
+		return false;
+	}
+	if ( patrol > 0 ) {
 		if ( SetEnemy( best ) ) {
 			// G_SetEnemy rates the new opponent before Jedi_Patrol sets aggression.
 			RateNewEnemy( best );
-			spawnArgs.SetInt( "aggression", 3 );
+			spawnArgs.SetInt( "aggression", patrol );
 			spawnArgs.SetInt( "enemyCheckDebounceTime", gameLocal.time + 3000 + JediRandomInt( 7001 ) );
 			return true;
 		}
@@ -1731,16 +1756,18 @@ bool jkxJedi::SaberThrowButton( ) const {
 
 void jkxJedi::ReconsiderEnemy( idEntity &opponent, jk2::jediAttack_t request ) {
 	const int  now	 = gameLocal.time;
-	const bool speed = now < spawnArgs.GetInt( "force_speed_until" );
-	const bool busy	 = request != jk2::jediAttack_t::HOLD || CombatPhase( ) == FORCE_CAST || SaberThrowButton( ) ||
-					   RequestsHiltPickup( ) || speed ||
-					   jk2::JediWalkButton( spawnArgs.GetInt( "duel_forwardmove" ), now, spawnArgs.GetInt( "walking" ),
-											spawnArgs.GetInt( "taunting" ) );
-	if ( now <= spawnArgs.GetInt( "enemyCheckDebounceTime" ) || combat.fl.ignoreEnemies || aifl.scripted ||
-		 ( opponent.health > 0 && busy ) ) {
+	const bool usingPower = CombatPhase( ) == FORCE_CAST || now < spawnArgs.GetInt( "force_speed_until" ) ||
+							( AcademyBehavior( ) &&
+							  ( jkx::UsingCampaignPower( *this ) || spawnArgs.GetInt( "force_heal_remaining" ) > 0 ) );
+	const bool busy = request != jk2::jediAttack_t::HOLD || SaberThrowButton( ) || RequestsHiltPickup( ) ||
+					  jk2::JediWalkButton( spawnArgs.GetInt( "duel_forwardmove" ), now, spawnArgs.GetInt( "walking" ),
+										   spawnArgs.GetInt( "taunting" ) );
+	if ( combat.fl.ignoreEnemies || aifl.scripted ||
+		 !jkx::JediRecheckSP( now, spawnArgs.GetInt( "enemyCheckDebounceTime" ), opponent.health <= 0, busy,
+							  usingPower ) ) {
 		return;
 	}
-	idActor *nearest = static_cast<idActor *>( NearestVisibleEnemy( true ) );
+	idEntity *nearest = NearestVisibleEnemy( false );
 	if ( nearest && nearest != &opponent && SetEnemy( nearest ) ) {
 		spawnArgs.SetInt( "lastEnemy", gameLocal.GetSpawnId( &opponent ) );
 	}
@@ -1934,25 +1961,39 @@ bool jkxJedi::ApplySpecialMoveDelta( idVec3 &delta, float speedScale ) {
 }
 
 bool jkxJedi::RearAttackWatchPoint( idVec3 &point ) {
-	const idEntity *opponent = GetEnemy( );
+	idEntity *opponent = GetEnemy( );
 	if ( !opponent || opponent->health <= 0 || aifl.dead || aifl.scripted || cinematic || SaberInFlight( ) ) {
 		return false;
 	}
 	// Jedi_FaceEnemy tests the actual leg animation even between decision ticks.
 	const char *clip = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 	if ( idStr::Icmp( clip, "BOTH_A2_STABBACK1" ) && idStr::Icmp( clip, "BOTH_CROUCHATTACKBACK1" ) &&
-		 idStr::Icmp( clip, "BOTH_ATTACK_BACK" ) ) {
+		 idStr::Icmp( clip, "BOTH_ATTACK_BACK" ) && ( !AcademyBehavior( ) || idStr::Icmp( clip, "BOTH_A7_KICK_B" ) ) ) {
 		return false;
 	}
-	const idVec3 eyes	= GetEyePosition( );
-	const idVec3 target = opponent->IsType( idActor::Type )
-							  ? static_cast<const idActor *>( opponent )->GetEyePosition( )
-							  : opponent->GetPhysics( )->GetAbsBounds( ).GetCenter( );
-	point				= eyes + ( eyes - target );
+	const idVec3 target = opponent->IsType( idActor::Type ) ? jk2::ActorHeadSpot( *static_cast<idActor *>( opponent ) )
+															: opponent->GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	point				= GetEyePosition( ) + ( jk2::ActorHeadSpot( *this ) - target );
 	return true;
 }
 
+static bool MultiKickJK3( const char *clip ) {
+	return !idStr::Icmp( clip, "BOTH_A7_KICK_RL" ) || !idStr::Icmp( clip, "BOTH_A7_KICK_BF" ) ||
+		   !idStr::Icmp( clip, "BOTH_A7_KICK_S" );
+}
+
+// Jedi_FaceEnemy leaves angles unassigned on the lateral and sweeping
+// kicks. Keep the alignment selected at launch instead of turning forward.
+static bool HoldKickHeadingJK3( const char *clip ) {
+	return !idStr::Icmp( clip, "BOTH_A7_KICK_R" ) || !idStr::Icmp( clip, "BOTH_A7_KICK_L" ) || MultiKickJK3( clip );
+}
+
 void jkxJedi::FaceDuelOpponent( const idEntity &target ) {
+	if ( HoldingStrongGrip( ) ||
+		 ( AcademyBehavior( ) && HoldKickHeadingJK3( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ) ) {
+		TurnToward( move.current_yaw );
+		return;
+	}
 	idVec3 point;
 	if ( RearAttackWatchPoint( point ) ) {
 		TurnToward( GetPhysics( )->GetOrigin( ) + ( point - GetEyePosition( ) ) );
@@ -2487,7 +2528,20 @@ jk2::jediAttack_t jkxJedi::AttackDecide( idEntity &target ) {
 			press	   = true;
 		}
 	}
-	return jk2::JediAttackRequest( locked, press, CanCounter( saberMoves.Current( ) ), EnemyDistance( target ) < 64.0f,
+	const float distance = EnemyDistance( target );
+	bool		inRange	 = distance < 64.0f;
+	if ( AcademyBehavior( ) ) {
+		// Raven checks the bearing back from the enemy using OUR yaw. Only when
+		// standing still do we consider the enemy's approach instead of our own.
+		idVec3 toward = target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
+		toward.Normalize( );
+		const float	 yawDelta = idMath::AngleNormalize180( move.current_yaw - ( -toward ).ToYaw( ) );
+		const idVec3 velocity = GetPhysics( )->GetLinearVelocity( );
+		const float	 approach =
+			target.IsType( idActor::Type ) ? -( toward * target.GetPhysics( )->GetLinearVelocity( ) ) : 0.0f;
+		inRange = jkx::JediStrikeRangeJK3SP( distance, yawDelta, velocity != vec3_zero, toward * velocity, approach );
+	}
+	return jk2::JediAttackRequest( locked, press, CanCounter( saberMoves.Current( ) ), inRange,
 								   jk2::JediTimerActive( spawnArgs.GetInt( "parryTime" ), gameLocal.time ),
 								   spawnArgs.GetBool( "no_ranged_fire" ) );
 }
@@ -3897,8 +3951,10 @@ bool jkxJedi::EvasionSaber( idActor &opponent, bool attacking ) {
 	}
 	idVec3 dirEnemyToMe = GetPhysics( )->GetOrigin( ) - opponent.GetPhysics( )->GetOrigin( );
 	dirEnemyToMe.Normalize( );
-	idVec3	   heading = opponent.GetPhysics( )->GetLinearVelocity( );
-	const bool moving  = heading.Normalize( ) > 0.0f;
+	const float reach = JediPredictionReach( *this, AcademyBehavior( ), CultistDestroyer( ), MaxBladeLength( ) );
+	const jkx::jediEnemyInfo_t info	   = jkx::JediEnemyInfo( *this, opponent, reach );
+	idVec3					   heading = info.moveDirection;
+	const bool				   moving  = info.speed > 0.0f;
 	if ( !moving || ranged ) {
 		idVec3 eye;
 		idMat3 axes;
@@ -3909,8 +3965,8 @@ bool jkxJedi::EvasionSaber( idActor &opponent, bool attacking ) {
 		return false;
 	}
 	const int	aggression = spawnArgs.GetInt( "aggression", "3" );
-	idVec3		enemyDirection;
-	const float distance   = EnemyDistance( opponent, &enemyDirection );
+	const idVec3 &enemyDirection = info.direction;
+	const float	  distance		 = info.distance;
 	int			whichDefense = 100;
 	if ( saberMoves.Committed( ) || SaberInFlight( ) ) {
 		if ( JediRandomInt( 11 ) < aggression ) {
@@ -5548,6 +5604,13 @@ bool jkxJedi::RequestsHiltPickup( ) const {
 		return false;
 	}
 	// The contact resolver consumes the blocked event when it binds the broken-parry move.
+	if ( AcademyBehavior( ) ) {
+		const bool broken = jkx::SaberInBrokenParry( saberMoves.Current( ) ) &&
+							!jkx::TimerDone( spawnArgs, "parryTime", gameLocal.time );
+		return jkx::JediCanPullBackSaberJK3(
+			leader.GetEntity( ) != NULL, GetEnemy( ) != NULL, broken, gameLocal.time < GetPainDebounceTime( ),
+			IsShadowtrooper( ) || jkx::ForceClass( *this, "alora" ) || BossCharacterJK3( *this ) );
+	}
 	return jk2::JediRequestsGroundedSaber( leader.GetEntity( ) != NULL, GetEnemy( ) != NULL,
 										   gameLocal.time < GetPainDebounceTime( ),
 										   SlapsThrownSaber( *this, this ) || IsShadowtrooper( ) );
@@ -6471,7 +6534,8 @@ void jkxJedi::PursuitSpeech( idEntity &opponent, int reach, bool hunting ) {
 	const int	event	  = jk2::JediPursuitSpeech(
 		JediRandomInt,
 		[ this, &opponent ]( ) {
-			return CanSee( &opponent, false );
+			return opponent.IsType( idActor::Type ) ? TargetVisibleSP( static_cast<idActor &>( opponent ), false )
+													: CanSee( &opponent, false );
 		},
 		reach, hunting, now, speaker, teamUntil );
 	if ( !event ) {
@@ -6623,23 +6687,53 @@ void jkxJedi::CombatIdle( idEntity &opponent ) {
 	}
 }
 
-// Outcast Jedi_CheckEnemyMovement yields space for a targeted opponent's special attack.
+// Jedi_CheckEnemyMovement yields space for a targeted opponent's special attack.
 void jkxJedi::CheckEnemyMovement( idEntity &opponent ) {
-	const char *type = GetEntityDefName( );
-	if ( aifl.scripted || !idStr::Icmp( type, "tavion" ) || !idStr::Icmp( type, "luke" ) ||
-		 !idStr::Icmp( type, "desann" ) || !opponent.IsType( idActor::Type ) ) {
+	const bool academy = AcademyBehavior( );
+	const bool boss	   = academy ? BossCharacterJK3( *this )
+								 : jkx::ForceClass( *this, "tavion" ) || jkx::ForceClass( *this, "luke" ) ||
+									   jkx::ForceClass( *this, "desann" );
+	if ( aifl.scripted || boss || !opponent.IsType( idActor::Type ) ) {
 		return;
 	}
-	if ( opponent.IsType( idPlayer::Type ) ) {
-		if ( PlayerOpponent( static_cast<const idPlayer &>( opponent ) ) != this ) {
+	const bool targeted = opponent.IsType( idPlayer::Type )
+							  ? PlayerOpponent( static_cast<const idPlayer &>( opponent ) ) == this
+							  : opponent.IsType( idAI::Type ) && static_cast<idAI &>( opponent ).GetEnemy( ) == this;
+	idActor	  &actor	= static_cast<idActor &>( opponent );
+	const idAnimBlend *legs = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+	const char		  *clip = legs->AnimFullName( );
+	if ( academy ) {
+		idStr anim = clip;
+		anim.ToUpper( );
+		const bool kick =
+			jkx::GroundKickJK3( anim ) || jkx::HoldAirKickJK3( anim, legs->GetEndTime( ) - gameLocal.time );
+		const char *torso  = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+		const bool	strike = !idStr::Icmp( torso, "BOTH_A7_HILT" ) || !idStr::Icmp( torso, "BOTH_A6_FB" ) ||
+							 !idStr::Icmp( torso, "BOTH_A6_LR" );
+		if ( jkx::JediAdvanceIntoStrikeJK3( physicsObj.OnGround( ), targeted, kick, MultiKickJK3( clip ), strike ) ) {
+			// Raven intentionally runs ordinary Jedi into the kick or hilt bash.
+			// Replace this tick's strafe, without cancelling its later timer.
+			spawnArgs.SetInt( "duel_forwardmove", 0 );
+			spawnArgs.SetInt( "duel_rightmove", 0 );
+			spawnArgs.Delete( "duel_step_enemy" );
+			spawnArgs.Delete( "duel_hold_enemy" );
+			if ( !spawnArgs.GetBool( "healRosh" ) ) {
+				if ( !SaberInFlight( ) && spawnArgs.GetBool( "saber_equipped", "1" ) ) {
+					IgniteBlade( &opponent, false );
+				}
+				if ( !MoveToEnemy( ) ) {
+					StopMove( MOVE_STATUS_DONE );
+				}
+			}
 			return;
 		}
-	} else if ( !opponent.IsType( idAI::Type ) || static_cast<idAI &>( opponent ).GetEnemy( ) != this ) {
+	}
+	if ( !targeted ) {
 		return;
 	}
-	idActor	   &actor = static_cast<idActor &>( opponent );
-	const char *clip  = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
-	const bool	flip = !idStr::Icmp( clip, "BOTH_JUMPFLIPSLASHDOWN1" ) || !idStr::Icmp( clip, "BOTH_JUMPFLIPSTABDOWN" );
+	const bool	flip = !idStr::Icmp( clip, "BOTH_JUMPFLIPSLASHDOWN1" ) ||
+					   !idStr::Icmp( clip, "BOTH_JUMPFLIPSTABDOWN" ) ||
+					   ( academy && !idStr::Icmp( clip, "BOTH_FLIP_ATTACK7" ) );
 	const bool	wall = !idStr::Icmp( clip, "BOTH_WALL_FLIP_BACK1" ) || !idStr::Icmp( clip, "BOTH_WALL_FLIP_RIGHT" ) ||
 					   !idStr::Icmp( clip, "BOTH_WALL_FLIP_LEFT" ) || !idStr::Icmp( clip, "BOTH_WALL_RUN_LEFT_FLIP" ) ||
 					   !idStr::Icmp( clip, "BOTH_WALL_RUN_RIGHT_FLIP" );
@@ -6723,9 +6817,12 @@ bool jkxJedi::Hunt( idEntity &opponent, bool chaseAllowed ) {
 	const bool		 recent =
 		jk2::JediRecentOpponent( gameLocal.time, spawnArgs.GetInt( "enemyLastSeenTime" ),
 								 spawnArgs.GetInt( "seenDuelEnemy" ) == gameLocal.GetSpawnId( &opponent ) );
-	const bool seen = CanSeeFrom( GetEyePosition( ), other->GetAbsBounds( ).GetCenter( ), false ) ||
-					  CanSee( &opponent, false ) || recent;
-	if ( !AcademyBehavior( ) && seen && FaceChaseGoal( opponent ) &&
+	const bool actor = opponent.IsType( idActor::Type );
+	const bool seen =
+		( actor ? TargetVisibleSP( static_cast<idActor &>( opponent ), false ) : CanSee( &opponent, false ) ) || recent;
+	// Both games still face the target. Academy leaves the direct jump
+	// and the fallback jump to a blocked destination disabled in Jedi_Combat.
+	if ( seen && FaceChaseGoal( opponent ) && !AcademyBehavior( ) &&
 		 TryJumpChase( other->GetOrigin( ), &opponent, false, chaseAllowed ) ) {
 		return true;
 	}
@@ -6737,7 +6834,23 @@ bool jkxJedi::Hunt( idEntity &opponent, bool chaseAllowed ) {
 	const bool blocked		 = move.fl.blocked && ( chasing || step );
 	const idVec3 blockedDest = move.fl.goalUnreachable ? ( step ? move.moveDest : other->GetOrigin( ) ) : move.goalPos;
 	const bool	 interested	 = spawnArgs.GetInt( "aggression", "3" ) > 1;
-	const bool	 navigating	 = interested && chaseAllowed && MoveToEnemy( );
+	bool		 navigating	   = false;
+	bool		 reached	   = false;
+	if ( interested && chaseAllowed ) {
+		if ( AcademyBehavior( ) ) {
+			// A native MOVE_TO_ENEMY range expands both hulls, so do not
+			// pass the retail 40-unit origin radius as a Q4 hull margin.
+			const idVec3 goal =
+				actor ? jkx::OutcastActorOrigin( static_cast<idActor &>( opponent ) ) : other->GetOrigin( );
+			reached =
+				jkx::JediHuntReachedJK3( goal != vec3_zero, ( goal - jkx::OutcastActorOrigin( *this ) ).LengthSqr( ),
+										 physicsObj.GetAbsBounds( ).ContainsPoint( goal ) );
+			if ( reached ) {
+				StopMove( MOVE_STATUS_DONE );
+			}
+		}
+		navigating = reached || MoveToEnemy( );
+	}
 	if ( AcademyBehavior( ) ) {
 		if ( interested && chaseAllowed && !navigating ) {
 			// A refused native route has no running move to mark blocked.
@@ -6748,7 +6861,8 @@ bool jkxJedi::Hunt( idEntity &opponent, bool chaseAllowed ) {
 			spawnArgs.Delete( "navFailedUntil" );
 		}
 	}
-	const jk2::jediHunt_t hunt = jk2::JediHuntResult( navigating, move.fl.done, blocked, interested && !chaseAllowed );
+	const jk2::jediHunt_t hunt =
+		jk2::JediHuntResult( navigating, move.fl.done && !reached, blocked, interested && !chaseAllowed );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "DUEL_HUNT t=%d actor=%s result=%d command=%d status=%d seen=%d recent=%d "
 						  "fromArea=%d goalArea=%d\n",
@@ -6914,7 +7028,8 @@ jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
 	const idVec3	 enemyDest	  = PredictedEnemyPosition( *this, opponent );
 	const bool		 holdingGrip  = HoldingStrongGrip( );
 	const bool		 chaseAllowed = !spawnArgs.GetBool( "no_enemy_chase" );
-	if ( !holdingGrip && !ClearPathToSpot( opponent, enemyDest ) ) {
+	const bool		 delayed	  = AcademyBehavior( ) && !jkx::TimerDone( spawnArgs, "allyJediDelay", gameLocal.time );
+	if ( !delayed && !holdingGrip && !ClearPathToSpot( opponent, enemyDest ) ) {
 		if ( DebugActions( ) && !GetPhysics( )->HasGroundContacts( ) ) {
 			gameLocal.Printf( "DUEL_AIR_HUNT t=%d actor=%s wall=%d\n", gameLocal.time, GetName( ),
 							  spawnArgs.GetInt( "wallRunSide" ) );
@@ -6923,9 +7038,13 @@ jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
 			return jk2::jediAttack_t::HOLD;
 		}
 	}
-	CombatTimersUpdate( opponent );
+	// Academy delays the ally's approach and aggression decisions, but
+	// still updates facing, evasion and the last-seen position below.
+	if ( !delayed ) {
+		CombatTimersUpdate( opponent );
+	}
 	const int  now			  = gameLocal.time;
-	const bool distanceAttack = CombatDistance( opponent, holdingGrip );
+	const bool distanceAttack = !delayed && CombatDistance( opponent, holdingGrip );
 	if ( spawnArgs.FindKey( "jediSpecial" ) ) {
 		return jk2::jediAttack_t::HOLD;
 	}
@@ -6955,8 +7074,7 @@ jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
 	TimersApply( opponent );
 	if ( SaberUnavailable( ) || ( gripping && CombatPhase( ) == FORCE_CAST ) ||
 		 ( AcademyBehavior( ) &&
-		   ( !jkx::TimerDone( spawnArgs, "allyJediDelay", gameLocal.time ) ||
-			 !jkx::TimerDone( spawnArgs, "draining", gameLocal.time ) ||
+		   ( delayed || !jkx::TimerDone( spawnArgs, "draining", gameLocal.time ) ||
 			 spawnArgs.GetInt( "force_weapon_until" ) > gameLocal.time ||
 			 spawnArgs.GetInt( "force_stand_until" ) > gameLocal.time ||
 			 spawnArgs.GetInt( "force_heal_remaining" ) > 0 || CombatPhase( ) == FORCE_CAST ) ) ) {
@@ -7457,6 +7575,18 @@ void jkxJedi::ThinkNPC( ) {
 	}
 	if ( behaviorDue && !enemy && leader && !gloating ) {
 		FollowLeaderJump( *leader.GetEntity( ) );
+		if ( autonomous && AcademyBehavior( ) && health > 0 && !gameLocal.inCinematic && !cinematic &&
+			 health < spawnArgs.GetInt( "max_health" ) && spawnArgs.GetInt( "force_heal_level" ) > 0 &&
+			 spawnArgs.GetInt( "force_heal_remaining" ) <= 0 &&
+			 jkx::TimerDone( spawnArgs, "FollowHealDebouncer", gameLocal.time ) ) {
+			// NPC_BSJedi_FollowLeader spends the long cooldown even if ForceHeal fails.
+			const bool attempt = JediRandomInt( 4 ) == 0;
+			const int  delay   = jkx::JediFollowHealDelayJK3( attempt, JediRandomInt( attempt ? 6001 : 1001 ) );
+			spawnArgs.SetInt( "FollowHealDebouncer", gameLocal.time + delay );
+			if ( attempt ) {
+				JediHealJK3( *this, WeaponBusy( ) );
+			}
+		}
 	}
 	jk2::jediAttack_t request  = jk2::jediAttack_t::HOLD;
 	const bool		  thinking = active && !aifl.scripted;
@@ -7603,5 +7733,26 @@ void jkxJedi::ThinkNPC( ) {
 }
 
 bool jkxJedi::GetWatchPoint( idVec3 &point ) {
-	return RearAttackWatchPoint( point ) || jkxNPC::GetWatchPoint( point );
+	if ( jkxNPC::GetWatchPoint( point ) ) {
+		return true;
+	}
+	idEntity *opponent = GetEnemy( );
+	if ( !opponent || opponent->health <= 0 || aifl.dead || aifl.scripted || cinematic ) {
+		return false;
+	}
+	if ( HoldingStrongGrip( ) ||
+		 ( AcademyBehavior( ) && HoldKickHeadingJK3( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ) ) {
+		point = GetEyePosition( ) + idAngles( lookAng.pitch, move.current_yaw, 0 ).ToForward( ) * 128.0f;
+		return true;
+	}
+	if ( !SaberInFlight( ) ) {
+		return RearAttackWatchPoint( point );
+	}
+	// Both Jedi_FaceEnemy implementations lower the pitch while guiding a saber.
+	const idVec3 head	= opponent->IsType( idActor::Type ) ? jk2::ActorHeadSpot( *static_cast<idActor *>( opponent ) )
+															: opponent->GetPhysics( )->GetOrigin( );
+	idAngles	 facing = ( head - jk2::ActorHeadSpot( *this ) ).ToAngles( );
+	facing.pitch += 10.0f;
+	point = GetEyePosition( ) + facing.ToForward( ) * 128.0f;
+	return true;
 }

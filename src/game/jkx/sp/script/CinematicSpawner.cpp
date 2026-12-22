@@ -198,7 +198,7 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 	}
 	const char *const behaviorKeys[] = { "message",		   "def_security_key", "key_model",	 "snd_key_pickup",
 										 "awakescript",	   "lostenemyscript",  "fleescript", "paintarget",
-										 "source_target3", "opentarget" };
+										 "source_target3", "opentarget",	   "nodelay" };
 	for ( int i = 0; i < sizeof( behaviorKeys ) / sizeof( behaviorKeys[ 0 ] ); ++i ) {
 		const idKeyValue *key = spawnArgs.FindKey( behaviorKeys[ i ] );
 		if ( key ) {

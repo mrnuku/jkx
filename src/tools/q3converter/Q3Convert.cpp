@@ -11384,6 +11384,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				continue;
 			}
 			runner.actorSpawnFlags = bits;
+			runner.noJediDelay	   = entities.Find( i, "nodelay" ) != NULL;
 			if ( trooper && entities.Equal( *type, "NPC_StormtrooperOfficer" ) ) {
 				runner.actorSpawnFlags |= 1;
 			}
@@ -11423,6 +11424,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			} else if ( specialist.role ) {
 				idStr::snPrintf( runner.actorSpawnDef, sizeof( runner.actorSpawnDef ), "academy_%s", specialist.role );
 				runner.randomCultist = specialist.randomSaber;
+				// G_SpawnInt reports key presence, even for an authored zero.
 			} else if ( trooper ) {
 				char authored[ 128 ] = { };
 				if ( trooper->authored && !RunnerText( entities, i, "NPC_type", authored, sizeof( authored ) ) ) {

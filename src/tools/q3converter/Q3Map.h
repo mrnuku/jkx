@@ -206,6 +206,7 @@ struct mapScriptRunner_t {
 	bool			 actorSpawnCallback;
 	char				 actorSpawnDef[ 48 ];
 	bool				  randomCultist;
+	bool				  noJediDelay;
 	char				 actorSpawnFunction[ 64 ];
 	char				 actorAngerFunction[ 64 ];
 	char				  actorMindTrickFunction[ 64 ];
