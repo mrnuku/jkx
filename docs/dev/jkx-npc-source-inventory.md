@@ -5753,3 +5753,15 @@ Seven intake outcomes across JK2SP, JK3SP and JK3MP, with no JK2MP NPC equivalen
 - The [replica lifecycle](jkx-network-source-inventory.md#n18-academy-actor-snapshots) and [launcher](jkx-weapon-source-inventory.md#n18-arena-npc-shots) have separate checks. No new JK2MP payload or AI controller was introduced.
 
 LLVM 23.1.7 Release, fresh resolver diagnostics, staged format and whitespace checks and the combat policy, Q3 BSP and Raven text fixtures passed. N19 must run the staged Vulkan replication harness with an initial observer and late joiner. Record actual damage, pose clocks, PVS re-entry and removal separately. No live evidence is inferred from these checks.
+
+### N19 specialist conversion
+
+The N15 importer (96ffba5cd) required three rigid Wampa tags. The retail hands have one influence per vertex but the eye triangle blends two joints. ExportArenaNPC now requires the two combat attachments for both SP and MP. Sight keeps its independent optional binding. Neither collision nor victim ownership changes. The Rancor still requires both hands, eyes and mouth. The sand rig still requires its mouth.
+
+Native arena-actors produced all 23 Academy MP actor and spawner pairs from the installed archives. Of the 3,517 staged files, 111 had previous four-role equivalents. The changed outputs were the cast declaration, two sound declarations and the Wampa animation binding. Check the latter against its 1.5 scale. Loading a profile alone cannot establish grab or damage behavior.
+
+Run tools/build/stage_academy_specialists.py with arena-actors or campaign-beasts, --academy pointing to GameData/base and --q4 pointing to the Quake 4 installation. Use --adopt-legacy once only for a pre-receipt four-role arena. Native conversion owns the profiles, models, frame events and sound banks. The Python helper checks dependencies and protects existing shared outputs. It leaves maps and lighting alone.
+
+The first campaign run then reached the mutant Rancor's BOTH_CIN_4 global death cue. See [the sound boundary](jkx-presentation-source-inventory.md#n19-creature-sound-events). Keep missing animation slots and inactive cues visible in the conversion log. Neither the campaign nor arena import enables these roles in Outcast.
+
+The corrected campaign-beasts job published 267 files for Wampa, Rancor, mutant Rancor and both sand profiles. The mutant shader bank 51 contains the global directive. Release compilation, fresh LLVM 23.1.7 diagnostics (no errors), combat policy, saber sweep, Q3 BSP, Raven text, archive and material fixtures passed. Scene placement, capture and sound playback need separate checks.

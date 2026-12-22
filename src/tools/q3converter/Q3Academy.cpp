@@ -1681,6 +1681,7 @@ struct animationSound_t {
 	bool  voice;
 	bool  weaponChannel;
 	bool  distant;
+	bool  globalVoice;
 };
 
 static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<animationSound_t> &sounds,
@@ -1746,8 +1747,11 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 		const bool swing	   = numbered && name == "sound/weapons/saber/saberhup";
 		cue.weaponChannel = channel && bus == "CHAN_WEAPON" && upper && !cue.voice;
 		cue.distant			   = arena && channel && bus == "CHAN_LESS_ATTEN";
+		cue.globalVoice		   = arena && channel && bus == "CHAN_VOICE_GLOBAL";
 		const bool announcer   = arena && channel && bus == "CHAN_ANNOUNCER";
-		if ( lex.HadError( ) || ( channel && bus != "CHAN_AUTO" && !cue.weaponChannel && !cue.distant && !announcer ) ||
+		if ( lex.HadError( ) ||
+			 ( channel && bus != "CHAN_AUTO" && !cue.weaponChannel && !cue.distant && !cue.globalVoice &&
+			   !announcer ) ||
 			 ( probability != 0 && ( !cue.voice || probability != 30 ) ) ||
 			 ( cue.voice ? cue.sample.Find( "/" ) >= 0 : cue.sample.Find( "sound/" ) != 0 ) ||
 			 cue.sample.Find( ".." ) >= 0 || cue.sample.Find( "\\" ) >= 0 ||
@@ -3193,7 +3197,8 @@ bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root,
 							 cue.offset );
 			continue;
 		}
-		const idStr key	   = va( "%s_%d_%d_%d", cue.sample.c_str( ), cue.first, cue.last, int( cue.distant ) );
+		const idStr key	   = va( "%s_%d_%d_%d_%d", cue.sample.c_str( ), cue.first, cue.last, int( cue.distant ),
+								 int( cue.globalVoice ) );
 		idStr		shader = banks.GetString( key );
 		if ( shader.IsEmpty( ) ) {
 			idStr paths;
@@ -3214,7 +3219,11 @@ bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root,
 			shader = va( "%s_bank%d", root.c_str( ), banks.GetNumKeyVals( ) );
 			banks.Set( key, shader );
 			shaders += shader + "\n{\n";
-			if ( cue.distant ) {
+			// Academy keeps CHAN_VOICE_GLOBAL at the listener. Give it a separate
+			// bank even when another frame uses the same sample positionally.
+			if ( cue.globalVoice ) {
+				shaders += "global\n";
+			} else if ( cue.distant ) {
 				shaders += "minDistance 160\nmaxDistance 2400\n";
 			}
 			shaders += paths + "}\n";
