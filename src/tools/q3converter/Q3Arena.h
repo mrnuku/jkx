@@ -21,6 +21,7 @@ struct siegeClass_t {
 	bool  extraAmmo	   = false;
 	bool  singleRocket = false;
 	bool  heavyMelee   = false;
+	bool  moreSaberDamage	= false;
 	bool  fastForceRegen	= false;
 };
 

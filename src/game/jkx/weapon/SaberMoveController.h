@@ -65,7 +65,7 @@ public:
 							 const idVec3 &previousTip, const replayBlade_t &other, bool continuous, float &distance,
 							 float &fraction );
 	void SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style, bool attackWindow,
-					  int bladeIndex = 0 );
+					  int bladeIndex, bool hitWall );
 	void ResetBladeSample( int bladeIndex );
 	bool SubmitThrow( idActor &actor, const idVec3 &hilt, const idVec3 &base, const idVec3 &tip, const idVec3 &oldBase,
 					  const idVec3 &oldTip, bool previous, bool returning );

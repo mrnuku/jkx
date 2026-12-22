@@ -21,6 +21,7 @@
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/SpecialContact.h"
 #include "../weapon/SaberEquipment.h"
+#include "../weapon/SaberImpact.h"
 #include "../weapon/HiltAnimation.h"
 #include "../weapon/SaberForce.h"
 #include "../weapon/SaberBlade.h"
@@ -3108,6 +3109,7 @@ void jkxMultiplayerPlayer::CheckThrownSaberDamage( int touched, float distance )
 			if ( !def || def->GetFloat( "damage" ) <= 0 ) {
 				continue;
 			}
+			const jkx::saberImpact_t impact( *this, 0, *target, jkx::SaberImpulseFlagsMP( *this, 0 ) );
 			jkx::DamageAtContactMP( *target, this, this, direction, "damage_saber_1", 30.0f / def->GetFloat( "damage" ),
 									INVALID_JOINT, sight.endpos );
 		}
@@ -4239,17 +4241,43 @@ int jkx::SaberDamageModeJK3MP( ) {
 	return gameLocal.serverInfo.GetInt( "d_saberSPStyleDamage", "1" );
 }
 
+float jkxMultiplayerPlayer::TraceProfileJK3( jkx::saberMoveName_t move, int index, bool &transition ) const {
+	const idDict *hilt = jkx::SaberDefinition( spawnArgs.GetString( index >= 8 ? "sab_secondary" : "sab_primary" ) );
+	if ( !hilt ) {
+		return 1.0f;
+	}
+	const bool group2 = jkx::SecondBladeStyleJK3( index % 8, hilt->GetInt( "bladeStyle2Start" ) );
+	transition =
+		jkx::SaberInTransitionAny( move, true ) && hilt->GetBool( group2 ? "transitionDamage2" : "transitionDamage" );
+	return hilt->GetFloat( group2 ? "damageScale2" : "damageScale", "1" );
+}
+
+static int ScaleBladeDamageJK3MP( int damage, float scale, int limbs ) {
+	if ( damage <= 1 ) {
+		return damage;
+	}
+	const int scaled = int( idMath::Ceil( damage * scale ) );
+	// CheckSaberDamage checks the idle threshold before either multiplier.
+	return limbs ? jkx::InjuredSaberDamageJK3MP( Max( scaled, 2 ), limbs ) : Max( 0, scaled );
+}
+
+int jkxMultiplayerPlayer::ScaleSaberTraceMP( int raw, int bladeIndex ) const {
+	bool transition = false;
+	return ScaleBladeDamageJK3MP( raw, TraceProfileJK3( jkx::LS_NONE, bladeIndex, transition ),
+								  BrokenLimbsAtJK3( gameLocal.time ) );
+}
+
 float jkxMultiplayerPlayer::SaberTraceJK3( jkx::saberMoveName_t move, int style, int time, int start, int end,
-										   int power ) const {
+										   int power, float scale, bool transition ) const {
 	const int mode = jkx::SaberDamageModeJK3MP( );
 	if ( mode ) {
 		const bool duel = gameLocal.gameType == GAME_DUEL || gameLocal.gameType == GAME_TOURNEY;
 		return jkx::SaberRateJK3MP( move, mode, power, duel || jkx::SiegeJK3MP( ), time, saberAttackWound,
-									saberIdleWound );
+									saberIdleWound, transition );
 	}
-	return jkx::InjuredSaberDamageJK3MP(
-		jkx::SaberTraceDamageJK3MP( move, style, time, start, end, saberAttackWound, saberIdleWound ),
-		BrokenLimbsAtJK3( time ) );
+	return ScaleBladeDamageJK3MP(
+		jkx::SaberTraceDamageJK3MP( move, style, time, start, end, saberAttackWound, saberIdleWound, transition ),
+		scale, BrokenLimbsAtJK3( time ) );
 }
 
 void jkxMultiplayerPlayer::ReplaySaberWounds( ) {
@@ -4260,8 +4288,9 @@ void jkxMultiplayerPlayer::ReplaySaberWounds( ) {
 		// A newly acknowledged wound can suppress an originally damaging ray.
 		bladeCommand_t &command = pendingTraces[ i ];
 		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-			command.replayDamage = int( SaberTraceJK3( command.move, command.style, command.time, command.strikeStart,
-													   command.strikeEnd, command.power ) );
+			command.replayDamage =
+				int( SaberTraceJK3( command.move, command.style, command.time, command.strikeStart, command.strikeEnd,
+									command.power, command.profileScale, command.transition ) );
 			if ( command.replayDamage ) {
 				jkx::RecordSaberWoundJK3MP( command.time, command.contact, saberIdleWound, saberAttackWound,
 											jkx::SaberDamageModeJK3MP( ) );

@@ -297,12 +297,16 @@ public:
 		replayTime = -1;
 	}
 
+	int ScaleSaberTraceMP( int raw, int bladeIndex ) const;
+
 	float SaberTraceDamage( jkx::saberMoveName_t move, int style, int start, int end, int power, const idVec3 &base,
-							const idVec3 &tip, const idVec3 &previousBase, const idVec3 &previousTip ) {
+							const idVec3 &tip, const idVec3 &previousBase, const idVec3 &previousTip, int bladeIndex ) {
+		const bool	academy	   = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+		bool		transition = false;
+		const float scale	   = academy ? TraceProfileJK3( move, bladeIndex, transition ) : 1.0f;
 		const float damage =
-			gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP
-				? SaberTraceJK3( move, style, gameLocal.time, start, end, power )
-				: jkx::SaberTraceDamage( move, style, gameLocal.time, saberAttackWound, saberIdleWound );
+			academy ? SaberTraceJK3( move, style, gameLocal.time, start, end, power, scale, transition )
+					: jkx::SaberTraceDamage( move, style, gameLocal.time, saberAttackWound, saberIdleWound );
 		if ( gameLocal.isClient && IsLocalClient( ) ) {
 			if ( pendingTraces.Num( ) == pendingTraces.Max( ) ) {
 				pendingTraces.RemoveIndex( 0 );
@@ -317,7 +321,9 @@ public:
 											 power,
 											 damage > ( GetGameTitle( ) == jkx::GAME_JK3 ? 1 : 5 ) &&
 												 !( usercmd.buttons & BUTTON_ATTACK ),
-											 int( damage ) };
+											 int( damage ),
+											 scale,
+											 transition };
 			pendingTraces.Append( command );
 		}
 		return damage;
@@ -698,10 +704,14 @@ private:
 		int	   power;
 		bool   releasedCut;
 		int	   replayDamage = 0;
+		float  profileScale = 1.0f;
+		bool   transition	= false;
 		float  bodyFraction = 1.0f;
 	};
 
-	float SaberTraceJK3( jkx::saberMoveName_t move, int style, int time, int start, int end, int power ) const;
+	float TraceProfileJK3( jkx::saberMoveName_t move, int index, bool &transition ) const;
+	float SaberTraceJK3( jkx::saberMoveName_t move, int style, int time, int start, int end, int power, float scale,
+						 bool transition ) const;
 	void ReplaySaberWounds( );
 	int snapshotIdleWound	= 0;
 	int snapshotAttackWound = 0;

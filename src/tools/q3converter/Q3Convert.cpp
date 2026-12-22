@@ -13066,6 +13066,7 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 				decl += va( "\"%sextraAmmo\" \"%d\"\n", key.c_str( ), int( profile.extraAmmo ) );
 				decl += va( "\"%ssingleRocket\" \"%d\"\n", key.c_str( ), int( profile.singleRocket ) );
 				decl += va( "\"%sheavyMelee\" \"%d\"\n", key.c_str( ), int( profile.heavyMelee ) );
+				decl += va( "\"%smoreSaberDamage\" \"%d\"\n", key.c_str( ), int( profile.moreSaberDamage ) );
 				decl += va( "\"%sfastForceRegen\" \"%d\"\n", key.c_str( ), int( profile.fastForceRegen ) );
 			}
 			if ( !side.roundTarget.IsEmpty( ) ) {

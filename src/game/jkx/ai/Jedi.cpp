@@ -6002,7 +6002,8 @@ void jkxJedi::UpdateSecondBlade( float extension, bool damaging ) {
 						 0, viewer ? viewer->GetRenderView( ) : NULL, solid.fraction >= 1.0f,
 						 damaging || jkx::InCinematicSaberAnim( *this ), true, radius / 3.0f );
 	if ( spawnArgs.GetBool( "saber_active" ) && length > 1.0f && ( solid.endpos - base ).LengthSqr( ) > 0.0001f ) {
-		saberMoves.SubmitBlade( *this, base, solid.endpos, saberAnimLevel, damaging, index );
+		saberMoves.SubmitBlade( *this, base, solid.endpos, saberAnimLevel, damaging, index,
+								solid.fraction < 1.0f && solid.c.entityNum == ENTITYNUM_WORLD );
 		if ( DebugActions( ) && gameLocal.isNewFrame ) {
 			gameLocal.Printf( "JEDI_BLADE t=%d actor=%s style=%d index=%d base=%s tip=%s\n", gameLocal.time, GetName( ),
 							  saberAnimLevel, index, base.ToString( 2 ), solid.endpos.ToString( 2 ) );
@@ -6154,7 +6155,8 @@ void jkxJedi::UpdateBlade( ) {
 		saberMoves.ClearBladeHistory( );
 		return;
 	}
-	saberMoves.SubmitBlade( *this, base, tip, saberAnimLevel, damaging );
+	saberMoves.SubmitBlade( *this, base, tip, saberAnimLevel, damaging, 0,
+							trace.fraction < 1.0f && trace.c.entityNum == ENTITYNUM_WORLD );
 }
 
 // Jedi_PlayDeflectSound reserves the actor's speech timer even when the voice channel is occupied.

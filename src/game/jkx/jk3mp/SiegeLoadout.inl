@@ -52,6 +52,7 @@ static siegeLoadout_t SiegeLoadoutJK3MP( jkxMultiplayerPlayer &player ) {
 	player.spawnArgs.SetInt( "siege_saber_stance", loadout.map->GetInt( loadout.key + "saberStance" ) );
 	player.spawnArgs.SetInt( "siege_class_index", index );
 	player.spawnArgs.SetBool( "siege_heavy_melee", loadout.map->GetBool( loadout.key + "heavyMelee" ) );
+	player.spawnArgs.SetBool( "siege_more_saber_damage", loadout.map->GetBool( loadout.key + "moreSaberDamage" ) );
 	player.spawnArgs.SetBool( "siege_fast_regen", loadout.map->GetBool( loadout.key + "fastForceRegen" ) );
 	const int maxHealth = loadout.map->GetInt( loadout.key + "maxHealth" );
 	player.spawnArgs.SetInt( "maxhealth", maxHealth > 0 ? maxHealth : 100 );
@@ -140,6 +141,7 @@ void jkxMultiplayerPlayer::ClearSiegeClass( ) {
 	spawnArgs.Delete( "siege_class" );
 	spawnArgs.Delete( "siege_double_ammo" );
 	spawnArgs.Delete( "siege_heavy_melee" );
+	spawnArgs.Delete( "siege_more_saber_damage" );
 	spawnArgs.Delete( "siege_fast_regen" );
 	spawnArgs.Delete( "siege_class_slot" );
 	spawnArgs.Delete( "siege_saber_stance" );

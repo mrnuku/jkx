@@ -39,6 +39,7 @@
 #include "jkx/mp/PlayerDefinition.h"
 #include "jkx/mp/Armor.h"
 #include "jkx/mp/Damage.h"
+#include "jkx/weapon/SaberImpact.h"
 #include "jkx/sp/TeamDamage.h"
 #include "jkx/jk3mp/Siege.h"
 #include "jkx/jk3mp/SiegeAmmo.h"
@@ -17007,6 +17008,9 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 		knockback = 0;
 	} else if ( mpImpulse ) {
 		netImpulse = jkx::DamageImpulseMP( GetGameTitle( ) == jkx::GAME_JK3, impulseDamage, damageDef->dict );
+		if ( GetGameTitle( ) == jkx::GAME_JK3 && jkx::SaberDamageMP( damageDefName ) ) {
+			jkx::saberImpact_t::AdjustMP( attacker, *this, netImpulse.scale, netImpulse.lock );
+		}
 		knockback  = dir.LengthSqr( ) > 0.0f ? netImpulse.amount : 0;
 	} else {
 		damageDef->dict.GetInt( "knockback", "0", knockback );

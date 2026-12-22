@@ -171,6 +171,8 @@ static void SiegeFlags( const char *value, siegeField_t field, siegeClass_t &ent
 			entry.singleRocket = true;
 		} else if ( !token.Icmp( "CFL_HEAVYMELEE" ) ) {
 			entry.heavyMelee = true;
+		} else if ( !token.Icmp( "CFL_MORESABERDMG" ) ) {
+			entry.moreSaberDamage = true;
 		} else if ( !token.Icmp( "CFL_FASTFORCEREGEN" ) ) {
 			entry.fastForceRegen = true;
 		}
