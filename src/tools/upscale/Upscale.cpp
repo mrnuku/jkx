@@ -353,13 +353,30 @@ idStr CachePath( const Work &work, const idStr &name, bool cpu ) {
 	return idStr( "upscale/" ) + DigestText( digest );
 }
 
-bool Prepare( Job &job, const char *image, const char *model, bool cpu, bool cacheOnly ) {
+bool FindCached( Job &job, const idStr &name, bool cpu ) {
+	const int bytes = job.work.w * job.work.h * 16;
+	job.base		= CachePath( job.work, name, cpu );
+	if ( Cached( job.base, bytes ) ) {
+		return true;
+	}
+	if ( !cpu ) {
+		const idStr alternate = CachePath( job.work, name, true );
+		if ( Cached( alternate, bytes ) ) {
+			job.base = alternate;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool Prepare( Job &job, const char *image, const char *model, bool cpu, bool cacheOnly, bool verbose ) {
 	if ( !image || !*image || !model ) {
 		return false;
 	}
 	idStr name = model;
 	name.ToLower( );
-	if ( name != "span" && name != "v3" && name != "v4" ) {
+	const bool automatic = cacheOnly && name == "auto";
+	if ( !automatic && name != "span" && name != "v3" && name != "v4" ) {
 		return false;
 	}
 	Work &work = job.work;
@@ -370,17 +387,16 @@ bool Prepare( Job &job, const char *image, const char *model, bool cpu, bool cac
 	}
 	work.src		= job.source;
 	const int bytes = work.w * work.h * 16;
-	job.base		= CachePath( work, name, cpu );
-	job.cached		= Cached( job.base, bytes );
-	if ( !cpu && !job.cached ) {
-		const idStr alternate = CachePath( work, name, true );
-		if ( Cached( alternate, bytes ) ) {
-			job.cached = true;
-			job.base   = alternate;
-		}
+	// Decode once for all automatic choices, preserving model and CPU cache precedence.
+	if ( automatic ) {
+		job.cached = FindCached( job, "v4", cpu ) || FindCached( job, "v3", cpu ) || FindCached( job, "span", cpu );
+	} else {
+		job.cached = FindCached( job, name, cpu );
 	}
 	if ( job.cached ) {
-		common->Printf( "jkxUpscale cache hit %s\n", job.base.c_str( ) );
+		if ( verbose ) {
+			common->Printf( "jkxUpscale cache hit %s\n", job.base.c_str( ) );
+		}
 		return true;
 	}
 	if ( cacheOnly ) {
@@ -404,7 +420,9 @@ bool Prepare( Job &job, const char *image, const char *model, bool cpu, bool cac
 	work.normal	   = work.color + bytes;
 	work.roughness = work.normal + bytes;
 	work.scratch   = work.roughness + bytes;
-	common->Printf( "jkxUpscale %s on %s\n", name.c_str( ), cpu ? "CPU" : jkxInference::GpuName( work.gpu ) );
+	if ( verbose ) {
+		common->Printf( "jkxUpscale %s on %s\n", name.c_str( ), cpu ? "CPU" : jkxInference::GpuName( work.gpu ) );
+	}
 	return true;
 }
 
@@ -419,7 +437,7 @@ int SDLCALL Run( void *context ) {
 	return success ? 1 : -1;
 }
 
-bool Publish( const Job &job ) {
+bool Publish( const Job &job, bool verbose ) {
 	const idStr &base		= job.base;
 	const Work	&work		= job.work;
 	const int	 width		= work.w * 2;
@@ -442,18 +460,20 @@ bool Publish( const Job &job ) {
 		common->Warning( "Failed to verify output files in %s", base.c_str( ) );
 		return false;
 	}
-	common->Printf( "jkxUpscale wrote %dx%d color, normal and roughness maps to %s\n", width, height, base.c_str( ) );
+	if ( verbose ) {
+		common->Printf( "jkxUpscale wrote %dx%d color, normal and roughness maps to %s\n", width, height,
+						base.c_str( ) );
+	}
 	return true;
 }
-
 }
 
-static bool Start( const char *image, const char *model, bool cacheOnly ) {
+bool Begin( const char *image, const char *model, bool &cached ) {
 	if ( active ) {
 		return false;
 	}
 	Job *job = new Job;
-	if ( !Prepare( *job, image, model, false, cacheOnly ) ) {
+	if ( !Prepare( *job, image, model, false, false, cvarSystem->GetCVarBool( "jkx_traceEnhancement" ) ) ) {
 		delete job;
 		return false;
 	}
@@ -467,16 +487,18 @@ static bool Start( const char *image, const char *model, bool cacheOnly ) {
 			return false;
 		}
 	}
+	cached = job->cached;
 	active = job;
 	return true;
 }
 
-bool Begin( const char *image, const char *model ) {
-	return Start( image, model, false );
-}
-
-bool BeginCached( const char *image, const char *model ) {
-	return Start( image, model, true );
+bool Lookup( const char *image, const char *model, idStr &base ) {
+	Job job;
+	if ( !Prepare( job, image, model, false, true, cvarSystem->GetCVarBool( "jkx_traceEnhancement" ) ) ) {
+		return false;
+	}
+	base = job.base;
+	return true;
 }
 
 void AllowTile( ) {
@@ -497,7 +519,7 @@ int Poll( idStr &base ) {
 		int status = -1;
 		SDL_WaitThread( active->thread, &status );
 		active->thread = nullptr;
-		success		   = status == 1 && Publish( *active );
+		success		   = status == 1 && Publish( *active, cvarSystem->GetCVarBool( "jkx_traceEnhancement" ) );
 	}
 	if ( success ) {
 		base = active->base;
@@ -517,7 +539,7 @@ void Cancel( ) {
 	active = nullptr;
 }
 
-bool Recommend( idStr &model, int &workers ) {
+bool Recommend( idStr &model, int &workers, bool verbose ) {
 	idStr selected = model;
 	selected.ToLower( );
 	// The current pipeline has one tile in flight. Keep originals available
@@ -585,10 +607,12 @@ bool Recommend( idStr &model, int &workers ) {
 			selected = "span";
 		}
 	}
-	common->Printf( "jkxUpscale %s on %s took %u ms per tile, RAM %d MiB and Vulkan %d MiB available. Recommended %s "
-					"with %d worker\n",
-					probeName, jkxInference::GpuName( gpu ), ms, memory.availPhysical, available, selected.c_str( ),
-					workers );
+	if ( verbose ) {
+		common->Printf(
+			"jkxUpscale %s on %s took %u ms per tile, RAM %d MiB and Vulkan %d MiB available. Recommended %s "
+			"with %d worker\n",
+			probeName, jkxInference::GpuName( gpu ), ms, memory.availPhysical, available, selected.c_str( ), workers );
+	}
 	model = selected;
 	return true;
 }
@@ -615,8 +639,8 @@ void Command( const idCmdArgs &args ) {
 		return;
 	}
 	Job job;
-	if ( !Prepare( job, args.Argv( 1 ), name.c_str( ), cpu, false ) ||
-		 ( !job.cached && ( !Infer( job.work ) || !Publish( job ) ) ) ) {
+	if ( !Prepare( job, args.Argv( 1 ), name.c_str( ), cpu, false, true ) ||
+		 ( !job.cached && ( !Infer( job.work ) || !Publish( job, true ) ) ) ) {
 		common->Warning( "jkxUpscale failed for %s", args.Argv( 1 ) );
 	}
 }
