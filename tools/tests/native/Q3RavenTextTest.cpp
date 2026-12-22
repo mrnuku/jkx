@@ -3,6 +3,7 @@
 #include "src/game/jkx/jk3sp/ai/Spawn.h"
 #include "src/game/jkx/jk3mp/SiegeWeapons.h"
 #include "src/tools/q3converter/Q3Skeletal.h"
+#include "src/tools/q3converter/Q3NPCProfile.h"
 #include "src/tools/q3converter/Q3Arena.h"
 #include "src/tools/q3converter/Q3Loading.h"
 #include "src/framework/SessionLoading.h"
@@ -53,6 +54,8 @@ static_assert( jkx::InitialVisrangeJK3( 0, 1000 ) == 0 );
 static_assert( jkx::InitialVisrangeJK3( 2000, 1001 ) == 700 );
 static_assert( jkx::InitialVisrangeJK3( 100, 1000 ) == 100 );
 static_assert( jkx::InitialVisrangeJK3( 1280, 1 ) == 1280 );
+
+#include "N0ProfileTest.inl"
 
 void TestSaberProfile( ) {
 	idDict data;
@@ -703,6 +706,7 @@ int main( int argc, char **argv ) {
 	TestClassSetDontFlee( );
 	TestCampaignItemIndex( );
 	TestSaberProfile( );
+	TestNPCProfile( );
 	TestWeaponDamageDefaults( );
 	TestCampaignMessage( );
 	TestArena( );

@@ -1,0 +1,107 @@
+#pragma once
+
+namespace q3converter {
+
+// Both NPC_stats parsers translate unknown ranks to civilian.
+inline int NPCRank( const char *rank ) {
+	const char *const names[] = { "civilian", "crewman", "ensign", "ltjg", "lt", "ltcomm", "commander", "captain" };
+	for ( int i = 0; i < 8; ++i ) {
+		if ( !idStr::Icmp( rank, names[ i ] ) ) {
+			return i;
+		}
+	}
+	return 0;
+}
+
+// NPC_ParseParms rejects an out-of-range override without losing an earlier
+// valid entry. A zero sight range or gait speed is intentional.
+inline bool NPCStatValid( const char *key, const idStr &value ) {
+	const char *const ratings[] = { "aggression", "aim", "evasion", "intelligence", "move", "reactions" };
+	for ( const char *rating : ratings ) {
+		if ( !idStr::Icmp( key, rating ) ) {
+			return value.IsNumeric( ) && atoi( value ) >= 1 && atoi( value ) <= 5;
+		}
+	}
+	if ( !idStr::Icmp( key, "hfov" ) || !idStr::Icmp( key, "vfov" ) ) {
+		const int scale = !idStr::Icmp( key, "vfov" ) ? 2 : 1;
+		return value.IsNumeric( ) && atoi( value ) >= scale && atoi( value ) <= 180 * scale;
+	}
+	if ( !idStr::Icmp( key, "yawSpeed" ) ) {
+		return value.IsNumeric( ) && atoi( value ) > 0;
+	}
+	const char *const ranges[] = { "earshot",	"visrange", "vigilance",   "shootDistance",
+								   "walkSpeed", "runSpeed", "acceleration" };
+	for ( const char *range : ranges ) {
+		if ( !idStr::Icmp( key, range ) ) {
+			return value.IsNumeric( ) && atof( value ) >= 0.0;
+		}
+	}
+	return true;
+}
+
+// Academy Q3_Interface.cpp WPTable. Each valid weapon grants ownership.
+// Only the last one determines whether NPC_Begin should fall back to the team.
+inline void NPCWeaponField( idDict &profile, const char *value ) {
+	const char *const names[] = {
+		"wp_none",		   "wp_saber",		  "wp_blaster_pistol", "wp_blaster",		 "wp_disruptor",
+		"wp_bowcaster",	   "wp_repeater",	  "wp_demp2",		   "wp_flechette",		 "wp_rocket_launcher",
+		"wp_thermal",	   "wp_trip_mine",	  "wp_det_pack",	   "wp_concussion",		 "wp_melee",
+		"wp_stun_baton",   "wp_bryar_pistol", "wp_emplaced_gun",   "wp_bot_laser",		 "wp_turret",
+		"wp_atst_main",	   "wp_atst_side",	  "wp_tie_fighter",	   "wp_rapid_fire_conc", "wp_jawa",
+		"wp_tusken_rifle", "wp_tusken_staff", "wp_scepter",		   "wp_noghri_stick" };
+	if ( !idStr::Icmp( value, "null" ) ) {
+		value = "wp_none";
+	}
+	for ( const char *weapon : names ) {
+		if ( idStr::Icmp( weapon, value ) ) {
+			continue;
+		}
+		profile.Set( "weapon", weapon );
+		const idStr owns = va( "owns_%s", weapon + 3 );
+		if ( !profile.GetBool( owns ) ) {
+			idStr list = profile.GetString( "npc_weapons_list" );
+			if ( list.Length( ) ) {
+				list += " ";
+			}
+			list += weapon;
+			profile.Set( "npc_weapons_list", list );
+			profile.SetBool( owns, true );
+		}
+		return;
+	}
+}
+
+inline void NPCProfileFields( const idDict &profile, idStr &out, bool academy = true ) {
+	const char *rank  = profile.GetString( "rank", "civilian" );
+	const int	index = NPCRank( rank );
+	out += va( "\"npc_rank\" \"%s\"\n\"rank\" \"%d\"\n", index ? rank : "civilian", index );
+	const char *const fields[][ 2 ] = { { "playerTeam", "npc_team" },
+										{ "enemyTeam", "npc_enemy_team" },
+										{ "weapon", "npc_weapon" },
+										{ "npc_weapons_list", "npc_weapons_list" },
+										{ "moveType", "npc_move_type" } };
+	for ( const char *const( &field )[ 2 ] : fields ) {
+		// Only Academy parses repeated weapon entries from the NPC definition.
+		if ( !academy && ( !idStr::Icmp( field[ 0 ], "weapon" ) || !idStr::Icmp( field[ 0 ], "npc_weapons_list" ) ) ) {
+			continue;
+		}
+		const char *value = profile.GetString( field[ 0 ] );
+		if ( *value && !strpbrk( value, "\"\\\n\r" ) ) {
+			out += va( "\"%s\" \"%s\"\n", field[ 1 ], value );
+		}
+	}
+	const char *const ratings[] = { "aggression", "aim", "evasion", "intelligence", "move", "reactions" };
+	for ( const char *rating : ratings ) {
+		out += va( "\"%s\" \"%d\"\n", rating, profile.GetInt( rating, "3" ) );
+	}
+	out +=
+		va( "\"hfov\" \"%d\"\n\"vfov\" \"%d\"\n", profile.GetInt( "hfov", "90" ), profile.GetInt( "vfov", "120" ) / 2 );
+	out +=
+		va( "\"vis_range\" \"%g\"\n\"earshot\" \"%g\"\n\"vigilance\" \"%g\"\n", profile.GetFloat( "visrange", "1024" ),
+			profile.GetFloat( "earshot", "1024" ), profile.GetFloat( "vigilance", "0.1" ) );
+	out += va( "\"walk_speed\" \"%d\"\n\"run_speed\" \"%d\"\n\"npc_acceleration\" \"%d\"\n",
+			   profile.GetInt( "walkSpeed", "90" ), profile.GetInt( "runSpeed", "300" ),
+			   profile.GetInt( "acceleration", "15" ) );
+}
+
+} // namespace q3converter

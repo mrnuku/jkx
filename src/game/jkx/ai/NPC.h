@@ -35,6 +35,7 @@ public:
 		return health > 0 && !IsInVehicle( ) && BeginFall( 2, false );
 	}
 	bool HeadsIntoFatalFall( );
+	bool FlyingCreature( ) const;
 	void FallToDeath( );
 	void ClearPathAfterRelocation( );
 	bool BeginNavGoal( bool endWithIdle );
@@ -116,6 +117,11 @@ protected:
 	void AssignManeuver( jk2::squad_t &group );
 	bool TransferMoveGoal( jk2::squad_t &group );
 	void Event_PostSpawn( ) override;
+	void SpawnJK3MP( );
+	void Event_BeginJK3MP( );
+	void ThinkJK3MP( );
+	bool SpotWouldTelefragJK3MP( );
+	int firstThinkJK3MP = 0;
 	void InitAllyBehavior( );
 	virtual void ThinkNPC( );
 	void FollowLeaderUpdateEnemy( );

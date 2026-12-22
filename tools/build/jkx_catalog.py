@@ -6,7 +6,9 @@ from pathlib import Path
 
 import package_jkx_windows
 
-VERSION = 1
+# Pit and both Yavin recipes now emit team, rank and ordered NPC equipment
+# from the retail profiles even when their command lines are unchanged.
+VERSION = 2
 RETAIL = "@retail@"
 BSP = "@bsp@"
 HUMANOID = "models/players/_humanoid/_humanoid.gla"

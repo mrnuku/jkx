@@ -2,6 +2,7 @@
 #include "../../Target.h"
 #include "../../ai/AI_Manager.h"
 #include "NPC.h"
+#include "Flight.h"
 #include "../movement/HullClearance.h"
 #include "../entity/BinaryMover.h"
 #include "../entity/TargetActions.h"
@@ -427,6 +428,13 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 		spawnArgs.SetInt( "deathTime", gameLocal.time );
 	}
 	idAI::Killed( inflictor, attacker, damage, dir, location );
+	if ( firstDeath && gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 && gameLocal.isMultiplayer ) {
+		const char *target = spawnArgs.GetString( "source_target" );
+		if ( *target ) {
+			ActivateNamedTargets( target, GetName( ), attacker );
+		}
+		return;
+	}
 	if ( firstDeath && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		// player_die releases timers after death behavior. Let OnDeath finish
 		// its own interruptions before removing the old combat deadlines.
@@ -446,24 +454,18 @@ void jkx::SetNPCAmmo( idDict &args, weapon_t weapon, int amount ) {
 	}
 }
 
+#include "NPCLoadout.inl"
+#include "../jk3mp/ai/NPC.inl"
+
 void jkxNPC::Spawn( ) {
-	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
-		// NPC_WeaponsForTeam assigns the common laser even when the droid
-		// has a separate autonomous burst. Keep explicit loadouts intact.
-		const char *kind = spawnArgs.GetString( "npc_type", spawnArgs.GetString( "npc_class" ) );
-		if ( !spawnArgs.FindKey( "weapon_attack" ) && !spawnArgs.GetBool( "weapon_none" ) &&
-			 ( !idStr::Icmp( kind, "probe" ) || !idStr::Icmp( kind, "seeker" ) || !idStr::Icmpn( kind, "remote", 6 ) ||
-			   !idStr::Icmp( kind, "mark1" ) || !idStr::Icmp( kind, "mark2" ) ) ) {
-			spawnArgs.Set( "weapon_attack", "bot_laser" );
-		}
-		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
-		spawnArgs.SetInt( "npc_weapons", spawnArgs.GetInt( "npc_weapons" ) | jkx::NPCWeaponBit( weapon ) );
-		const char *key = jkx::NPCAmmo( weapon ).key;
-		if ( key && !spawnArgs.FindKey( key ) ) {
-			// NPC_SetWeapons deliberately starts team-assigned weapons at
-			// 100, even when the ordinary pickup ceiling is lower.
-			jkx::SetNPCAmmo( spawnArgs, weapon, 100 );
-		}
+	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( variant == jkx::gameVariant_t::JK3MP ) {
+		SpawnJK3MP( );
+		return;
+	}
+	if ( variant == jkx::gameVariant_t::JK2SP || variant == jkx::gameVariant_t::JK3SP ) {
+		jkx::InitNPCLoadout( *this, variant );
+		jkx::PrecacheNPCWeapons( spawnArgs, variant );
 	}
 	spawnArgs.SetInt( "respawnTime", gameLocal.time );
 	if ( AcademyBehavior( ) ) {
@@ -505,6 +507,10 @@ void jkxNPC::Spawn( ) {
 }
 
 void jkxNPC::Event_PostSpawn( ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		// Neither campaign skill nor the local listen player owns this actor.
+		return;
+	}
 	idAI::Event_PostSpawn( );
 	InitAllyBehavior( );
 }
@@ -1303,6 +1309,10 @@ void jkxNPC::BSEmplaced( ) {
 }
 
 void jkxNPC::Think( ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		ThinkJK3MP( );
+		return;
+	}
 	// ClientThink applies world effects after the movement owner returns,
 	// including mounted and script-controlled NPCs.
 	struct acidExposure_t {
@@ -1630,6 +1640,7 @@ extern const idEventDef AI_WeaponChargeFire;
 extern const idEventDef AI_MeleeContact;
 
 CLASS_DECLARATION( idAI, jkxNPC )
+EVENT( EV_NPCBeginJK3MP, jkxNPC::Event_BeginJK3MP )
 EVENT( AI_CheckRemoval, jkxNPC::Event_CheckRemoval )
 EVENT( AI_Attack, jkxNPC::Event_Attack )
 EVENT( AI_ScriptedE11Shot, jkxNPC::Event_ScriptedE11Shot )
@@ -1974,6 +1985,11 @@ int jkxNPC::SearchNode( int previous ) {
 	return SearchNodeJK3( previous, physicsObj.GetOrigin( ) );
 }
 
+bool jkxNPC::FlyingCreature( ) const {
+	return jkx::FlyingCreature( gameLocal.isMultiplayer, move.moveType == MOVETYPE_FLY, move.fl.noGravity,
+								physicsObj.GetGravity( ).z, g_gravity.GetFloat( ) );
+}
+
 bool jkxNPC::SearchPosition( int node, idVec3 &position ) const {
 	if ( !AcademyBehavior( ) ) {
 		return jk2::WaypointPosition( node, position );
@@ -1984,7 +2000,7 @@ bool jkxNPC::SearchPosition( int node, idVec3 &position ) const {
 			return false;
 		}
 		const jkx::wayNodeJK3_t &marker = jkx::wayNodes[ index ];
-		position						= marker.floating || move.moveType == MOVETYPE_FLY ? marker.point : marker.feet;
+		position						= marker.floating || FlyingCreature( ) ? marker.point : marker.feet;
 		return true;
 	}
 	if ( !aas || !aas->GetFile( ) || node <= 0 || node >= aas->GetFile( )->GetNumAreas( ) ) {
@@ -4089,6 +4105,15 @@ bool jkxNPC::NavGoalOverlapsAt( const idPhysics &physics, const idEntity &goal, 
 	const jkx::gameVariant_t variant = jkx::GameVariant( physics.GetSelf( )->GetGameTitle( ), gameLocal.isMultiplayer );
 	const bool				 academy = variant == jkx::gameVariant_t::JK3SP;
 	const int				 radius	 = jkx::NavigationGoalRadius( width, authored );
+	if ( variant == jkx::gameVariant_t::JK3MP && authored > 0.0f && ( !width || width == 16 ) &&
+		 physics.GetSelf( )->IsType( jkxNPC::Type ) ) {
+		// MCG's NAV_HitNavGoal uses distance near walls where a hull trace
+		// cannot reach the center. Only grounded movers get step tolerance.
+		const jkxNPC *actor = static_cast<const jkxNPC *>( physics.GetSelf( ) );
+		idVec3		  delta = point - ( origin - physics.GetGravityNormal( ) * 24.0f );
+		delta.z				= jkx::NavigationHeightJK3MP( actor->FlyingCreature( ), delta.z );
+		return jkx::NavigationGoalDistance( variant, delta.LengthSqr( ), int( authored ) );
+	}
 	if ( width == 16 && ( academy || authored != 0.0f ) ) {
 		// NAV_HitNavGoal uses distance for manually sized goals against
 		// walls. The pinned Outcast source uses the full origin difference.

@@ -1,4 +1,5 @@
 #include "Q3Map.h"
+#include "Q3ArenaNPC.h"
 #include "Q3Flyby.h"
 #include "Q3Ghoul.h"
 #include "Q3Rack.h"
@@ -1979,6 +1980,8 @@ static bool WriteAcademyNodeTargets( mapWriter_t &out, const mapSettings_t &sett
 
 // These are NPC graph inputs. Multiplayer bot routes come from a separate
 // file and do not replace the authored edges or their jump restrictions.
+#include "Q3ArenaNPCMap.inl"
+
 static bool WriteNavigationPoints( mapWriter_t &out, const mapSettings_t &settings ) {
 	if ( settings.multiplayerArena && !settings.academyScene ) {
 		return true;
@@ -5556,6 +5559,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	}
 	report.sourceEntities = settings.entities != NULL ? settings.entities->Count( ) : 0;
 	if ( modelIndex == 0 && !WriteWorldTargets( bsp, out, settings, report ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
+	if ( modelIndex == 0 && !WriteArenaNPCs( out, settings, report ) ) {
 		report.error = MAP_BAD_INPUT;
 		return false;
 	}

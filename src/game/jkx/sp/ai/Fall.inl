@@ -3,8 +3,8 @@
 // PM_GroundTraceMissed predicts the next 400 units of travel with a
 // gravity-adjusted midpoint velocity. The real motion remains native.
 bool jkxNPC::HeadsIntoFatalFall( ) {
-	if ( health <= 0 || physicsObj.OnGround( ) || physicsObj.HasGroundContacts( ) || move.fl.noGravity ||
-		 physicsObj.GetGravity( ).z >= 0.0f || GetBindMaster( ) || IsInVehicle( ) ||
+	if ( health <= 0 || physicsObj.OnGround( ) || physicsObj.HasGroundContacts( ) || FlyingCreature( ) ||
+		 g_gravity.GetFloat( ) <= 0.0f || GetBindMaster( ) || IsInVehicle( ) ||
 		 spawnArgs.GetBool( "no_fall_to_death" ) || spawnArgs.GetBool( "script_undying" ) ||
 		 spawnArgs.GetBool( "actor_invincible" ) || gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
 		return false;
