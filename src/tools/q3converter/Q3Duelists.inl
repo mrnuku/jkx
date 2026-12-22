@@ -1,6 +1,6 @@
 // Raven Academy NPC_stats.cpp. Keep repeated saberStyle and weapon entries.
 static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t> &sources, const char *role,
-							  idDict &profile, bool vehicle = false, bool arena = false ) {
+							  idDict &profile, bool vehicle = false, bool arena = false, bool lower = false ) {
 	for ( int i = 0; i < sources.Num( ); ++i ) {
 		idList<byte> bytes;
 		if ( !Source( assets, sources[ i ].name, bytes ) ) {
@@ -48,7 +48,7 @@ static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t>
 			}
 			return token == "}" && profile.FindKey( "class" ) &&
 				   ( vehicle ? !idStr::Icmp( profile.GetString( "class" ), "class_vehicle" )
-							 : profile.FindKey( "playerModel" ) != NULL );
+							 : profile.FindKey( lower ? "legsmodel" : "playerModel" ) != NULL );
 		}
 	}
 	return false;
@@ -282,6 +282,8 @@ static void InfantryDefinition( const char *role, const idStr &binding, const id
 	out += "}\n";
 }
 
+#include "Q3Droids.inl"
+
 static bool Duelists( assetSet_t &assets, const idStr &task ) {
 	const bool				 plan	 = task == "duelists-plan";
 	const bool				 base	 = task == "academy_reborn";
@@ -365,6 +367,10 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 	idDict clips;
 	idDict bindingsBySpeed;
 	idStr  out;
+	idStr	  droidSounds;
+	if ( !base && !DroidProfiles( assets, sources, plan, out, droidSounds ) ) {
+		return false;
+	}
 	for ( const char *role : roles ) {
 		if ( !plan && base != ( idStr::Icmp( role, "reborn" ) == 0 ) ) {
 			continue;
@@ -531,14 +537,14 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			   "entityDef damage_cultist_destroyer\n{\n\"damage\" \"1000\"\n\"radius\" "
 			   "\"384\"\n\"noDifficultyScale\" \"1\"\n}\n";
 		return WriteText( "sound/jk3_duelists.sndshd",
-						  "duelist_cloak\n{\nsound/jk3/duelist_cloak.wav\n}\n"
-						  "duelist_decloak\n{\nsound/jk3/duelist_decloak.wav\n}\n"
-						  "duelist_takeoff\n{\nsound/jk3/duelist_takeoff.wav\n}\n"
-						  "duelist_jet\n{\nlooping\nsound/jk3/duelist_jet.wav\n}\n"
-						  "duelist_land\n{\nsound/jk3/duelist_land.wav\n}\n"
-						  "duelist_flame\n{\nsound/jk3/duelist_flame.wav\n}\n"
-						  "duelist_rage\n{\nlooping\nsound/jk3/duelist_rage.wav\n}\n"
-						  "duelist_beam_loop\n{\nlooping\nsound/jk3/duelist_loop.wav\n}\n" ) &&
+						  droidSounds + "duelist_cloak\n{\nsound/jk3/duelist_cloak.wav\n}\n"
+										"duelist_decloak\n{\nsound/jk3/duelist_decloak.wav\n}\n"
+										"duelist_takeoff\n{\nsound/jk3/duelist_takeoff.wav\n}\n"
+										"duelist_jet\n{\nlooping\nsound/jk3/duelist_jet.wav\n}\n"
+										"duelist_land\n{\nsound/jk3/duelist_land.wav\n}\n"
+										"duelist_flame\n{\nsound/jk3/duelist_flame.wav\n}\n"
+										"duelist_rage\n{\nlooping\nsound/jk3/duelist_rage.wav\n}\n"
+										"duelist_beam_loop\n{\nlooping\nsound/jk3/duelist_loop.wav\n}\n" ) &&
 			   WriteText( "def/jk3_duelists.def", out );
 	}
 	out += "entityDef damage_academy_saber\n{\n\"damage\" \"30\"\n\"saber_melee\" \"1\"\n}\n";

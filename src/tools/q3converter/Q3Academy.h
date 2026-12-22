@@ -3,6 +3,9 @@
 
 namespace q3converter {
 struct arena_t;
+bool WriteAsset( const idStr &name, const void *bytes, int size );
+bool ReadSmallDroidProfile( assetSet_t &assets, const char *role, idDict &profile );
+bool SmallDroids( assetSet_t &assets, idStr &out );
 bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root, const idDict &counts,
 					  const idDict &first, idDict &commands, idDict &samples, idStr &shaders );
 bool ReadArenaNPCProfile( assetSet_t &assets, const char *role, idDict &profile );
@@ -21,6 +24,7 @@ bool PublishWalkIKDefinition( const idStr &output, idStr definition );
 bool BuildCampaignSound( assetSet_t &assets, const char *member, idFile_Memory &audio );
 bool BuildCrawlAudio( assetSet_t &assets, const char *local, idFile_Memory &audio, idStr &binding );
 bool AcademyMovieDuration( assetSet_t &assets, const char *name, bool crawl, int &duration );
+bool DroidMuzzles( assetSet_t &assets, const idStr &model, const idStr &rig, int count, idStr &output );
 bool AcademyScepterTags( assetSet_t &assets, idStr &output );
 bool AcademyBladeTag( assetSet_t &assets, const char *path, int blade, idStr &output );
 bool ExportGalakMech( assetSet_t &assets );

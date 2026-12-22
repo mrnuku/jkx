@@ -1,0 +1,175 @@
+// Raven NPC_stats.cpp resolves skin independently of the animation set.
+// The Imperial R5 entry deliberately omits its unshipped skin.
+static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &sources, bool plan, idStr &out,
+						   idStr &sounds ) {
+	static const struct {
+		const char *role;
+		const char *actor;
+		int			flashes;
+	} roles[] = { { "r2d2", "jkxGroundDroid", 0 }, { "r2d2_imp", "jkxGroundDroid", 0 },
+				  { "r5d2", "jkxGroundDroid", 0 }, { "r5d2_imp", "jkxGroundDroid", 0 },
+				  { "gonk", "jkxGonk", 0 },		   { "probe", "jkxImperialProbe", 1 },
+				  { "sentry", "jkxSentry", 3 },	   { "interrogator", "jkxInterrogator", 0 } };
+
+	static const struct {
+		const char *model;
+		const char *key;
+		const char *file;
+		bool		loop;
+	} cues[] = { { "gonk", "gonk_death", "death1.mp3", false },
+				 { "gonk", "chatter1", "gonktalk1.mp3", false },
+				 { "gonk", "chatter2", "gonktalk2.mp3", false },
+				 { "probe", "probe_hover", "probedroidloop.wav", true },
+				 { "probe", "probe_anger", "anger1.wav", false },
+				 { "probe", "probe_fire", "fire.mp3", false },
+				 { "probe", "probe_death", "death1.mp3", false },
+				 { "probe", "probe_talk1", "probetalk1.mp3", false },
+				 { "probe", "probe_talk2", "probetalk2.mp3", false },
+				 { "probe", "probe_talk3", "probetalk3.mp3", false },
+				 { "interrogator", "interrogator_hover", "torture_droid_lp.wav", true },
+				 { "interrogator", "interrogator_inject", "torture_droid_inject.mp3", false },
+				 { "interrogator", "interrogator_death", "int_droid_explo.mp3", false },
+				 { "sentry", "talk1", "talk1.wav", false },
+				 { "sentry", "talk2", "talk2.wav", false },
+				 { "sentry", "talk3", "talk3.wav", false },
+				 { "sentry", "hover_idle", "sentry_hover_1_lp.wav", true },
+				 { "sentry", "hover_combat", "sentry_hover_2_lp.wav", true },
+				 { "sentry", "death", "sentry_explo.mp3", false },
+				 { "sentry", "pain", "sentry_pain.mp3", false },
+				 { "sentry", "shield_open", "sentry_shield_open.mp3", false },
+				 { "sentry", "shield_close", "sentry_shield_close.mp3", false },
+				 { "r2d2", "motor", "r2_move_lp.wav", true },
+				 { "r2d2", "chatter1", "r2d2talk01.mp3", false },
+				 { "r2d2", "chatter2", "r2d2talk02.mp3", false },
+				 { "r2d2", "chatter3", "r2d2talk03.mp3", false },
+				 { "r2d2", "pain25", "pain25.wav", false },
+				 { "r2d2", "pain50", "pain50.wav", false },
+				 { "r2d2", "pain75", "pain75.wav", false },
+				 { "r2d2", "pain100", "pain100.wav", false },
+				 { "r5d2", "chatter1", "r5talk1.mp3", false },
+				 { "r5d2", "chatter2", "r5talk2.mp3", false },
+				 { "r5d2", "chatter3", "r5talk3.mp3", false },
+				 { "r5d2", "chatter4", "r5talk4.mp3", false },
+				 { "r5d2", "pain25", "pain25.mp3", false },
+				 { "r5d2", "pain50", "pain50.mp3", false },
+				 { "r5d2", "pain75", "pain75.mp3", false },
+				 { "r5d2", "pain100", "pain100.mp3", false },
+				 { "r5d2", "death", "r5explode.mp3", false } };
+
+	if ( !plan && !SmallDroids( assets, out ) ) {
+		return false;
+	}
+	idDict seen;
+	for ( int i = 0; i < int( sizeof( roles ) / sizeof( roles[ 0 ] ) ); ++i ) {
+		const char *role = roles[ i ].role;
+		idDict		fields;
+		if ( !ReadActorProfile( assets, sources, role, fields ) ) {
+			return false;
+		}
+		const idStr model = fields.GetString( "playerModel" );
+		const idStr skin  = fields.GetString( "customSkin", "default" );
+		if ( !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( skin ) ) {
+			return false;
+		}
+		const idStr root	 = "models/players/" + model + "/";
+		const idStr rig		 = model == "r5d2" ? "r2d2" : model.c_str( );
+		const idStr skeleton = "models/players/" + rig + "/" + rig + ".gla";
+		const idStr mesh	 = "duelist_droid_" + model + "_" + skin;
+		const bool	first	 = !seen.FindKey( mesh );
+		seen.Set( mesh, role );
+		if ( first && plan ) {
+			const idStr binding = model == "sentry" ? idStr( "-" ) : root + "model_" + skin + ".skin";
+			out += "skeletal-skin " + root + "model.glm " + skeleton + " " + binding + " " + mesh + "\n";
+		}
+		if ( first && !plan ) {
+			idDict clips;
+			out += "model " + mesh + " {\nmesh models/jk3/" + mesh + ".md5mesh\n";
+			if ( !ReadLibrary( mesh, clips ) || !BindClip( out, "idle", clips.GetString( "BOTH_STAND1" ) ) ) {
+				return false;
+			}
+
+			static const struct {
+				const char *alias;
+				const char *name;
+			} aliases[] = { { "walk", "BOTH_WALK1" },		   { "run", "BOTH_RUN1" },
+							{ "flight", "BOTH_RUN1" },		   { "pain", "BOTH_PAIN1" },
+							{ "powerup", "BOTH_POWERUP1" },	   { "sleep", "BOTH_SLEEP1" },
+							{ "shield", "BOTH_FLY_SHIELDED" }, { "attack", "BOTH_ATTACK1" } };
+
+			for ( int j = 0; j < int( sizeof( aliases ) / sizeof( aliases[ 0 ] ) ); ++j ) {
+				const char *clip = aliases[ j ].name;
+				if ( model == "probe" && !idStr::Cmp( aliases[ j ].alias, "walk" ) ) {
+					clip = "BOTH_RUN1";
+				}
+				if ( clips.FindKey( clip ) && !BindClip( out, aliases[ j ].alias, clips.GetString( clip ) ) ) {
+					return false;
+				}
+			}
+			for ( int j = 0; j < clips.GetNumKeyVals( ); ++j ) {
+				const idKeyValue *clip = clips.GetKeyVal( j );
+				if ( !BindClip( out, clip->GetKey( ), clip->GetValue( ) ) ) {
+					return false;
+				}
+			}
+			out += "}\n";
+		}
+		const bool fly = roles[ i ].flashes || model == "interrogator";
+		if ( !plan ) {
+			const int width	 = fields.GetInt( "width" );
+			const int height = fields.GetInt( "height" );
+			if ( width <= 0 || height <= 0 ) {
+				return false;
+			}
+			const int bottom = fly && model != "sentry" ? -24 : 0;
+			out += va( "entityDef academy_%s {\n\"spawnclass\" \"%s\"\n\"title\" \"jk3\"\n\"npc_type\" "
+					   "\"%s\"\n\"npc_class\" \"%s\"\n\"model\" \"%s\"\n",
+					   role, roles[ i ].actor, role, model.c_str( ), mesh.c_str( ) );
+			out += va( "\"mins\" \"-%d -%d %d\"\n\"maxs\" \"%d %d %d\"\n\"offsetModel\" \"0 0 %d\"\n\"eye_height\" "
+					   "\"%d\"\n\"use_combat_bbox\" \"1\"\n",
+					   width, width, bottom, width, width, bottom + height, bottom + 24, bottom + height - 6 );
+			out += va( "\"health\" \"%d\"\n\"team\" \"%d\"\n\"script_walk_speed\" \"%d\"\n\"script_run_speed\" "
+					   "\"%d\"\n\"turn_rate\" \"%d\"\n",
+					   fields.GetInt( "health", "100" ), fly ? 1 : 2, fields.GetInt( "walkSpeed" ),
+					   fields.GetInt( "runSpeed" ), fields.GetInt( "yawSpeed", "90" ) );
+			if ( fly ) {
+				out += va( "\"flying\" \"1\"\n\"fly_pitch_max\" \"0\"\n\"fly_roll_max\" \"0\"\n\"fly_speed\" "
+						   "\"%d\"\n\"fly_offset\" \"0\"\n\"fly_bob_strength\" \"0\"\n\"use_aas\" \"%s\"\n",
+						   fields.GetInt( "runSpeed" ), model == "probe" ? "aas_probe" : "aas48" );
+				if ( roles[ i ].flashes &&
+					 !DroidMuzzles( assets, root + "model.glm", skeleton, roles[ i ].flashes, out ) ) {
+					return false;
+				}
+				if ( model == "probe" ) {
+					out += "\"weapon_attack\" \"bot_laser\"\n";
+				}
+			} else {
+				out += "\"use_aas\" \"aas32\"\n\"can_pickup_weapons\" \"0\"\n";
+				if ( model == "gonk" ) {
+					out += "\"actor_player_usable\" \"1\"\n\"actor_native_use\" \"1\"\n";
+				}
+			}
+		}
+		for ( int j = 0; j < int( sizeof( cues ) / sizeof( cues[ 0 ] ) ); ++j ) {
+			if ( model != cues[ j ].model ) {
+				continue;
+			}
+			const idStr stem = "duelist_droid_" + model + "_" + cues[ j ].key;
+			if ( !plan ) {
+				out += va( "\"snd_%s\" \"%s\"\n", cues[ j ].key, stem.c_str( ) );
+			}
+			if ( seen.FindKey( stem ) ) {
+				continue;
+			}
+			seen.Set( stem, role );
+			if ( plan ) {
+				out += "sound sound/chars/" + model + "/misc/" + cues[ j ].file + " " + stem + "\n";
+			} else {
+				sounds += stem + "\n{\n" + ( cues[ j ].loop ? "looping\n" : "" ) + "sound/jk3/" + stem + ".wav\n}\n";
+			}
+		}
+		if ( !plan ) {
+			out += "}\n";
+		}
+	}
+	return true;
+}
