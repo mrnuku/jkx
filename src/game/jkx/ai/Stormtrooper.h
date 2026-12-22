@@ -58,6 +58,9 @@ private:
 	bool BobaReceiver( ) const;
 	void ReceiveBobaThrow( idActor &caster, bool pull, int rank );
 	bool TrooperThinkJK3( );
+	bool ScanTroopTargetJK3( );
+	bool TuskenTauntJK3( );
+	bool CanMove( ) const override;
 	void TroopFlank( idVec3 &order, bool eligible );
 	bool StartReaction( const char *clip );
 	void UpdateReaction( );
@@ -65,6 +68,8 @@ private:
 	void ThinkNPC( ) override;
 	void AdjustFlySpeed( idVec3 &velocity ) override;
 	bool RocketTrooperJK3( );
+	bool RocketFireJK3( idActor &target );
+	void OfficerFlightJK3( );
 	bool CheckJetJump( bool rocket, const idVec3 *blockedGoal = NULL );
 	bool BobaUpdate( );
 	void AdjustHealthByDamage( int damage ) override;

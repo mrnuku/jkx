@@ -1763,6 +1763,16 @@ static_assert( jkx::AllyJediDelay( 4501 ) == 500 );
 #include "N10SquadTest.inl"
 #include "N10SPTest.inl"
 #include "N10MPTest.inl"
+#include "N11TroopTest.inl"
+#include "N11RocketTest.inl"
+static_assert( jkx::TuskenPatrolJK3( jkx::weapon_t::WP_TUSKEN_STAFF, true ) );
+static_assert( jkx::TuskenPatrolJK3( jkx::weapon_t::WP_TUSKEN_RIFLE, false ) );
+static_assert( !jkx::TuskenPatrolJK3( jkx::weapon_t::WP_TUSKEN_RIFLE, true ) );
+static_assert( !jkx::TuskenPatrolJK3( jkx::weapon_t::WP_NOGHRI_STICK, false ) );
+static_assert( jkx::TuskenTauntDueJK3( 2999, 97, 32, 500, 500 ) );
+static_assert( !jkx::TuskenTauntDueJK3( 3000, 97, 32, 500, 500 ) );
+static_assert( !jkx::TuskenTauntDueJK3( 0, 96, 32, 500, 500 ) );
+static_assert( !jkx::TuskenTauntDueJK3( 0, 97, 32, 499, 500 ) );
 #include "../../../src/game/jkx/jk3sp/ai/Spotlight.h"
 static_assert( jkx::InSpotlight( 10256, 100, 25, 30, 25, 30 ) );
 static_assert( !jkx::InSpotlight( 10257, 100, 25, 30, 25, 30 ) );

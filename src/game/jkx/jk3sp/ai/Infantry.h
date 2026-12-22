@@ -48,6 +48,14 @@ enum class infantryAttack_t {
 	Sniper
 };
 
+constexpr bool TuskenPatrolJK3( weapon_t weapon, bool altFire ) {
+	return weapon == weapon_t::WP_TUSKEN_STAFF || ( weapon == weapon_t::WP_TUSKEN_RIFLE && !altFire );
+}
+
+constexpr bool TuskenTauntDueJK3( int unseen, float distance, float boundsMin, int now, int next ) {
+	return unseen < 3000 && distance >= boundsMin + 65.0f && now >= next;
+}
+
 constexpr infantryAttack_t TuskenAttack( bool rifle, bool altFire, float enemyDist, float boundsMin, int unseenTime ) {
 	if ( rifle && altFire ) {
 		return infantryAttack_t::Sniper;

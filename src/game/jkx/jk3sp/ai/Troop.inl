@@ -1,3 +1,5 @@
+#include "Troop.h"
+
 bool jkxStormtrooper::ForceThrowReceiver( ) const {
 	return BobaReceiver( ) ||
 		   ( AcademyBehavior( ) && health > 0 && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "hazard_trooper" ) &&
@@ -70,15 +72,17 @@ void jkxStormtrooper::UpdateReaction( ) {
 			return;
 		}
 		idEntity *target = GetEnemy( );
-		if ( target && target->health > 0 && gameLocal.GetSpawnId( target ) == spawnArgs.GetInt( "smackTarget" ) ) {
+		if ( target && target->health > 0 && target->IsType( idActor::Type ) &&
+			 gameLocal.GetSpawnId( target ) == spawnArgs.GetInt( "smackTarget" ) ) {
 			if ( jkx::TimerDone( spawnArgs, "Trooper_SmackAway", gameLocal.time ) ) {
 				// NPC_Think evaluates non-saber behavior once per Raven FRAMETIME.
 				spawnArgs.SetInt( "Trooper_SmackAway", gameLocal.time + 100 );
 				idPhysics  *body	 = target->GetPhysics( );
-				idVec3		dir		 = body->GetOrigin( ) - physicsObj.GetOrigin( );
+				idVec3		dir =
+					jkx::OutcastActorOrigin( *static_cast<idActor *>( target ) ) - jkx::OutcastActorOrigin( *this );
 				const float distance = dir.Normalize( );
 				const char *kind	 = target->spawnArgs.GetString( "npc_class" );
-				if ( distance < 100 && distance > 0 && idStr::Icmp( kind, "atst" ) && idStr::Icmp( kind, "rancor" ) &&
+				if ( jkx::TroopSmackReach( distance ) && idStr::Icmp( kind, "atst" ) && idStr::Icmp( kind, "rancor" ) &&
 					 idStr::Icmp( kind, "sand_creature" ) ) {
 					const float mass	= target->spawnArgs.GetFloat( "physicsBounce" );
 					const float speed	= g_knockback.GetFloat( ) * 200 / ( mass > 0 ? mass : 200 );
@@ -182,7 +186,7 @@ void jkxStormtrooper::TroopFlank( idVec3 &order, bool eligible ) {
 		}
 		idVec3		offset	   = position - threat;
 		const float separation = offset.Normalize( );
-		if ( separation < 128 || separation > spawnArgs.GetFloat( "visrange", "2048" ) ) {
+		if ( separation < 128 || separation > spawnArgs.GetFloat( "vis_range", "1024" ) ) {
 			continue;
 		}
 		idVec3 dest;
@@ -247,99 +251,383 @@ void jkxStormtrooper::TroopFlank( idVec3 &order, bool eligible ) {
 	}
 }
 
-// Academy AI_HazardTrooper.cpp. SCF_NO_GROUPS bypasses the stormtrooper
-// commander and selects the smaller troop. Rebuild slots from living actors
-// so scripted takeovers, disarms and removal cannot strand an old order.
-bool jkxStormtrooper::TrooperThinkJK3( ) {
-	if ( !jkx::TroopEligible( jkxWeaponFire::Equipped( *this ), spawnArgs.GetBool( "no_groups" ) ) ) {
+// Joining needs a clear hull trace. When two formed troops merge, Raven
+// compares their leaders at half the radius and does not repeat that trace.
+static jkxStormtrooper *NearbyTroopJK3( jkxStormtrooper &actor, bool merge ) {
+	const idPhysics *physics = actor.GetPhysics( );
+	const idVec3	 origin	 = physics->GetOrigin( );
+	const int		 own	 = merge ? actor.spawnArgs.GetInt( "troopCount", "1" ) : 1;
+	float			 nearest = 1000 * 1000;
+	jkxStormtrooper *result	 = NULL;
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
+		if ( ent == &actor || !ent->IsType( jkxStormtrooper::Type ) || ent->health <= 0 || ent->IsHidden( ) ||
+			 ent->spawnArgs.GetInt( "troopHead" ) != gameLocal.GetSpawnId( ent ) ||
+			 ent->spawnArgs.GetInt( "troopScan", "-1" ) == gameLocal.time ) {
+			continue;
+		}
+		jkxStormtrooper *other = static_cast<jkxStormtrooper *>( ent );
+		if ( other->team != actor.team || other->GetGameTitle( ) != jkx::GAME_JK3 ||
+			 !jkx::TroopEligible( jkxWeaponFire::Equipped( *other ), ent->spawnArgs.GetBool( "no_groups" ) ) ) {
+			continue;
+		}
+		const idVec3 goal	  = ent->GetPhysics( )->GetOrigin( );
+		const float	 distance = ( goal - origin ).LengthSqr( );
+		if ( !jkx::TroopJoinJK3( merge, own, ent->spawnArgs.GetInt( "troopCount" ), distance, nearest ) ) {
+			continue;
+		}
+		if ( !merge ) {
+			trace_t trace;
+			gameLocal.TraceBounds( &actor, trace, origin, goal, physics->GetBounds( ),
+								   MASK_SOLID | CONTENTS_MONSTERCLIP, &actor );
+			if ( trace.fraction < 1 && trace.c.entityNum != ent->entityNumber ) {
+				continue;
+			}
+		}
+		nearest = distance;
+		result	= other;
+	}
+	return result;
+}
+
+// Trooper_UpdateTroop and CTroop::Update. Keep the roster on its actors:
+// spawn IDs survive saves, and a dead or reassigned leader owns no global slot.
+bool jkxStormtrooper::ScanTroopTargetJK3( ) {
+	if ( spawnArgs.FindKey( "troopBlaster" ) && !aifl.action ) {
+		spawnArgs.Delete( "troopBlaster" );
+	}
+	if ( !jkx::TroopEligible( jkxWeaponFire::Equipped( *this ), spawnArgs.GetBool( "no_groups" ) ) || BobaReceiver( ) ||
+		 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" ) || CinematicOwnsBehavior( ) ||
+		 combat.fl.ignoreEnemies || spawnArgs.GetBool( "weapon_none" ) ||
+		 spawnArgs.GetInt( "mind_trick_until" ) > gameLocal.time || spawnArgs.GetInt( "navgoal_riding_goal" ) ) {
 		return false;
 	}
-	const idVec3	 origin = physicsObj.GetOrigin( );
-	jkxStormtrooper *head	= this;
-	int				 index	= 0;
-	float			 farthest = 0;
-	int				 count	  = 0;
-	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
-		if ( !ent->IsType( jkxStormtrooper::Type ) || ent->health <= 0 || ent->IsHidden( ) ||
-			 !ent->spawnArgs.GetBool( "no_groups" ) ) {
+	const int now = gameLocal.time;
+	if ( spawnArgs.GetInt( "troopScan", "-1" ) == now ) {
+		return TrooperThinkJK3( );
+	}
+	jkxStormtrooper		 *members[ jkx::troopLimit ] = { this };
+	int					  count						 = 1;
+	const int			  prior						 = spawnArgs.GetInt( "troopHead" );
+	idEntityPtr<idEntity> commander;
+	commander.SetSpawnId( prior );
+	jkxStormtrooper *old = commander.GetEntity( ) && commander->health > 0 && commander->IsType( jkxStormtrooper::Type )
+							   ? static_cast<jkxStormtrooper *>( commander.GetEntity( ) )
+							   : NULL;
+	jkxStormtrooper *nearby	   = NearbyTroopJK3( old ? *old : *this, old != NULL );
+	const int		 joining   = nearby ? gameLocal.GetSpawnId( nearby ) : 0;
+	const int		 preferred = joining ? joining : prior;
+	bool			 merged	   = false;
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent && count < jkx::troopLimit;
+		  ent			= ent->spawnNode.Next( ) ) {
+		if ( ent == this || !ent->IsType( jkxStormtrooper::Type ) || ent->health <= 0 || ent->IsHidden( ) ||
+			 !ent->spawnArgs.GetBool( "no_groups" ) || ent->spawnArgs.GetInt( "troopScan", "-1" ) == now ) {
 			continue;
 		}
 		jkxStormtrooper *member = static_cast<jkxStormtrooper *>( ent );
-		if ( !member->AcademyBehavior( ) || member->team != team || member->GetEnemy( ) != GetEnemy( ) ||
-			 member->aifl.scripted || member->leader || member->ForcedMarch( ) ||
+		if ( !member->AcademyBehavior( ) || member->team != team || member->aifl.scripted || member->leader ||
+			 member->ForcedMarch( ) || member->CinematicOwnsBehavior( ) || member->combat.fl.ignoreEnemies ||
+			 member->BobaReceiver( ) || !idStr::Icmp( ent->spawnArgs.GetString( "npc_class" ), "rockettrooper" ) ||
+			 ent->spawnArgs.GetInt( "mind_trick_until" ) > now || ent->spawnArgs.GetInt( "navgoal_riding_goal" ) ||
+			 ent->spawnArgs.GetBool( "force_fire" ) || ent->spawnArgs.GetBool( "weapon_none" ) ||
 			 !jkx::TroopEligible( jkxWeaponFire::Equipped( *member ), true ) ) {
 			continue;
 		}
-		const idVec3 position = member->GetPhysics( )->GetOrigin( );
-		if ( ( position - origin ).LengthSqr( ) >= 1000 * 1000 ) {
+		const idVec3 position = member->physicsObj.GetOrigin( );
+		const idVec3 anchor	  = members[ 0 ]->physicsObj.GetOrigin( );
+		const int	 group	  = member->spawnArgs.GetInt( "troopHead" );
+		if ( group && group != prior && group != joining ) {
 			continue;
 		}
-		if ( count == 0 ) {
+		if ( !group ) {
+			if ( joining ) {
+				continue;
+			}
+			if ( ( position - anchor ).LengthSqr( ) >= 1000 * 1000 ) {
+				continue;
+			}
 			trace_t trace;
-			if ( member != this && gameLocal.GetSpawnId( member ) != spawnArgs.GetInt( "troopHead" ) ) {
-				gameLocal.TraceBounds( this, trace, origin, position, physicsObj.GetBounds( ), MASK_SOLID, this );
-				if ( trace.fraction < 1.0f && trace.c.entityNum != member->entityNumber ) {
-					continue;
+			gameLocal.TraceBounds( member, trace, position, anchor, member->physicsObj.GetBounds( ),
+								   MASK_SOLID | CONTENTS_MONSTERCLIP, member );
+			if ( trace.fraction < 1 && trace.c.entityNum != members[ 0 ]->entityNumber ) {
+				continue;
+			}
+		}
+		members[ count ] = member;
+		merged			 = merged || member == nearby;
+		if ( member->spawnArgs.GetInt( "rank" ) > members[ 0 ]->spawnArgs.GetInt( "rank" ) ||
+			 ( member->spawnArgs.GetInt( "rank" ) == members[ 0 ]->spawnArgs.GetInt( "rank" ) &&
+			   preferred == gameLocal.GetSpawnId( member ) ) ) {
+			members[ count ] = members[ 0 ];
+			members[ 0 ]	 = member;
+		}
+		++count;
+	}
+	jkxStormtrooper *head	= members[ 0 ];
+	const int		 headId = gameLocal.GetSpawnId( head );
+	idDict			&args	= head->spawnArgs;
+	// MergeInto keeps the receiving troop's target, inheriting the
+	// other troop's sight history only when the receiver has no target.
+	if ( merged ) {
+		const jkxStormtrooper *source = nearby->spawnArgs.GetInt( "troopTarget" ) ? nearby : old;
+		if ( source && source != head ) {
+			const char *keys[] = { "troopTarget", "troopKnown", "troopVisited", "troopLast", "troopSeen", "troopAim" };
+			for ( const char *key : keys ) {
+				if ( source->spawnArgs.FindKey( key ) ) {
+					args.Set( key, source->spawnArgs.GetString( key ) );
+				} else {
+					args.Delete( key );
 				}
 			}
-			head = member;
-			farthest = 0;
 		}
-		farthest = Max( farthest, ( position - head->GetPhysics( )->GetOrigin( ) ).LengthSqr( ) );
-		if ( member == this ) {
-			index = count;
+	}
+	bool		 reform	  = count != args.GetInt( "troopCount" );
+	float		 farthest = 0;
+	const idVec3 anchor	  = head->physicsObj.GetOrigin( );
+	for ( int i = 0; i < count; ++i ) {
+		idDict &member = members[ i ]->spawnArgs;
+		reform		   = reform || member.GetInt( "troopHead" ) != headId;
+		member.SetInt( "troopScan", now );
+		member.SetInt( "troopHead", headId );
+		farthest = Max( farthest, ( anchor - members[ i ]->physicsObj.GetOrigin( ) ).LengthSqr( ) );
+	}
+	args.SetInt( "troopCount", count );
+	idEntityPtr<idEntity> tracked;
+	tracked.SetSpawnId( args.GetInt( "troopTarget" ) );
+	idEntity *target = head->HostileEnemy( tracked.GetEntity( ), true );
+	if ( !target || target->IsHidden( ) || !head->CanAssignEnemy( *target ) ) {
+		target = NULL;
+		args.Delete( "troopSeen" );
+		args.Delete( "troopAim" );
+	}
+	if ( head->spawnArgs.GetBool( "locked_enemy" ) && head->GetEnemy( ) ) {
+		target = head->HostileEnemy( head->GetEnemy( ), true );
+	}
+	const idVec3 eye  = head->GetEyePosition( );
+	const float	 view = args.GetFloat( "vis_range", "1024" );
+	const float	 hear = args.GetFloat( "earshot", args.GetString( "earRange", "1024" ) );
+	// Only the leader scans. A tracked opponent is not replaced by a
+	// nearer one, and hearing updates pursuit without extending fire time.
+	const int first = target ? target->entityNumber : 0;
+	const int stop	= target ? first + 1 : gameLocal.num_entities;
+	for ( int i = first; i < stop; ++i ) {
+		idEntity *ent = gameLocal.entities[ i ];
+		if ( !head->HostileEnemy( ent, true ) || ent->IsHidden( ) || !head->CanAssignEnemy( *ent ) ) {
+			continue;
 		}
-		if ( ++count == 7 ) {
-			if ( index || head == this ) {
+		idActor		&actor	  = *static_cast<idActor *>( ent );
+		const idVec3 position = jkx::OutcastActorOrigin( actor );
+		idVec3		 toward	  = position - jkx::OutcastActorOrigin( *head );
+		const float	 distance = toward.Normalize( );
+		const bool	 saber	  = jkx::HasActiveSaber( actor );
+		bool		 seen	  = false;
+		if ( jkx::TroopSight( distance, view, toward * head->viewAxis[ 0 ], saber ) ) {
+			trace_t trace;
+			gameLocal.TracePoint( head, trace, eye, position, MASK_OPAQUE, head );
+			seen = trace.fraction == 1 || gameLocal.GetTraceEntity( trace ) == ent;
+		}
+		if ( !seen && !jkx::TroopHearing( distance, hear,
+										  ent->GetPhysics( )->GetLinearVelocity( ).Length( ) /
+											  Max( 1, cvarSystem->GetCVarInteger( "g_speed" ) ),
+										  saber ) ) {
+			continue;
+		}
+		if ( !target || now - args.GetInt( "troopKnown" ) > 8000 ) {
+			head->PlayCombatVoice( target ? "sight" : "detected" );
+		}
+		target = ent;
+		args.SetVector( "troopLast", ent->GetPhysics( )->GetOrigin( ) );
+		args.SetInt( "troopKnown", now );
+		args.SetBool( "troopVisited", false );
+		if ( seen ) {
+			args.SetInt( "troopSeen", now );
+			args.SetVector( "troopAim", jk2::ActorHeadSpot( actor ) - idVec3( 0, 0, 10 ) );
+		}
+		break;
+	}
+	if ( !target || target->IsHidden( ) || !head->CanAssignEnemy( *target ) ) {
+		args.Delete( "troopTarget" );
+		args.Delete( "troopSeen" );
+		args.Delete( "troopOrder" );
+		return false;
+	}
+	args.SetInt( "troopTarget", gameLocal.GetSpawnId( target ) );
+	const idVec3 last	 = args.GetVector( "troopLast" );
+	const bool	 visited = args.GetBool( "troopVisited" ) || ( anchor - last ).LengthSqr( ) < 10000;
+	args.SetBool( "troopVisited", visited );
+	const float				range	 = ( count / 2 + 2 ) * 75.0f;
+	const jkx::troopOrder_t previous = static_cast<jkx::troopOrder_t>( args.GetInt( "troopOrder" ) );
+	const jkx::troopOrder_t state	 = jkx::TroopOrder( previous, now - args.GetInt( "troopSeen", "-10000" ),
+														farthest <= range * range, visited, count );
+	const bool				attack	 = state >= jkx::troopOrder_t::LINE;
+	const bool				issue	 = reform || previous != state || !attack;
+	const bool				hazard	 = !idStr::Icmp( args.GetString( "npc_class" ), "hazard_trooper" );
+	if ( state != previous ) {
+		const char *const speech[] = { "", "", "look", "cover", "escaping", "chase", "outflank", "giveup" };
+		const char		 *cue	   = speech[ static_cast<int>( state ) ];
+		if ( *cue ) {
+			head->PlayCombatVoice( cue );
+		}
+		args.SetInt( "troopOrder", static_cast<int>( state ) );
+	}
+	idVec3 back = anchor - ( head->move.fl.moving ? head->move.seekPos : last );
+	back.z		= 0;
+	if ( back.Normalize( ) == 0 ) {
+		back = -idAngles( 0, head->viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( );
+	}
+	idVec3 base = anchor;
+	if ( issue && attack ) {
+		// Forming or replacing a member should not walk the whole line
+		// forward again. Only advance on the transition into an attack.
+		if ( !reform ) {
+			base -= back * ( 75.0f * ( count / 2 + 1 ) );
+		}
+		trace_t trace;
+		gameLocal.TraceBounds( head, trace, anchor, base, head->physicsObj.GetBounds( ),
+							   head->physicsObj.GetClipMask( ), head );
+		head->spawnArgs.SetVector( "troopPosition", trace.endpos );
+	} else if ( issue ) {
+		head->spawnArgs.SetVector( "troopPosition", last );
+	}
+	// Match each non-point order to the nearest remaining soldier. Keep
+	// existing point owners in place, rather than swapping their claims.
+	for ( int i = 1; i < count; ++i ) {
+		const idVec3 position = base + back * ( 75.0f * jkx::TroopRow( i ) ) +
+								back.Cross( idVec3( 0, 0, 1 ) ) * jkx::TroopSide( i, hazard );
+		int			 best	  = i;
+		for ( int j = i + 1; j < count; ++j ) {
+			if ( ( ( !issue || reform ) && members[ j ]->spawnArgs.GetInt( "troopSlot" ) == i ) ||
+				 ( issue && !reform && !members[ best ]->spawnArgs.FindKey( "troopFlank" ) &&
+				   !members[ j ]->spawnArgs.FindKey( "troopFlank" ) &&
+				   ( position - members[ j ]->physicsObj.GetOrigin( ) ).LengthSqr( ) <
+					   ( position - members[ best ]->physicsObj.GetOrigin( ) ).LengthSqr( ) ) ) {
+				best = j;
+			}
+		}
+		jkxStormtrooper *other = members[ best ];
+		members[ best ]		   = members[ i ];
+		members[ i ]		   = other;
+		if ( issue ) {
+			other->spawnArgs.SetVector( "troopPosition", position );
+		}
+	}
+	for ( int i = 0; i < count; ++i ) {
+		idDict &member = members[ i ]->spawnArgs;
+		if ( members[ i ]->DebugActions( ) && member.GetInt( "troopSlot", "-1" ) != i ) {
+			gameLocal.Printf( "JK3_TROOP actor=%s head=%s slot=%d goal=%s\n", members[ i ]->GetName( ),
+							  head->GetName( ), i, member.GetString( "troopPosition" ) );
+		}
+		member.SetInt( "troopSlot", i );
+		member.Delete( "troopAvoid" );
+		for ( int j = 0; j < i; ++j ) {
+			const idVec3 delta = members[ i ]->physicsObj.GetOrigin( ) - members[ j ]->physicsObj.GetOrigin( );
+			if ( jkx::TroopTooClose( i, j, delta.LengthSqr( ) ) ) {
+				member.SetInt( "troopAvoid", gameLocal.GetSpawnId( members[ j ] ) );
 				break;
 			}
-			count = 0;
 		}
 	}
-	const bool	 hazard = !idStr::Icmp( head->spawnArgs.GetString( "npc_class" ), "hazard_trooper" );
-	const idVec3 anchor = head->GetPhysics( )->GetOrigin( );
-	idVec3		 back	= anchor - head->enemy.lastKnownPosition;
-	back.z				= 0;
-	back.Normalize( );
-	idVec3		order		   = anchor + back * ( 75.0f * jkx::TroopRow( index ) ) +
-								 back.Cross( idVec3( 0, 0, 1 ) ) * jkx::TroopSide( index, hazard );
-	const float formationRange = ( count / 2 + 2 ) * 75.0f;
-	const bool	attack		   = gameLocal.time - head->enemy.lastVisibleTime < 2000;
-	const bool	flank =
-		attack && index >= 4 && ( spawnArgs.FindKey( "troopFlank" ) || farthest <= formationRange * formationRange );
-	if ( flank || spawnArgs.FindKey( "troopFlank" ) ) {
-		TroopFlank( order, flank && RangedChaseEnabled( ) && !IsHoldingPosition( ) &&
-							   !spawnArgs.GetInt( "navgoal_riding_goal" ) );
+	return TrooperThinkJK3( );
+}
+
+bool jkxStormtrooper::TrooperThinkJK3( ) {
+	idEntityPtr<idEntity> leaderRef;
+	leaderRef.SetSpawnId( spawnArgs.GetInt( "troopHead" ) );
+	idEntity *head = leaderRef.GetEntity( );
+	if ( !head || head->health <= 0 ) {
+		return false;
 	}
-	TurnToward( enemy.lastKnownPosition );
-	if ( DebugActions( ) && spawnArgs.GetInt( "troopSlot", "-1" ) != index ) {
-		gameLocal.Printf( "JK3_TROOP actor=%s head=%s slot=%d goal=%s\n", GetName( ), head->GetName( ), index,
-						  order.ToString( ) );
+	idEntityPtr<idEntity> tracked;
+	tracked.SetSpawnId( head->spawnArgs.GetInt( "troopTarget" ) );
+	idEntity *target = HostileEnemy( tracked.GetEntity( ), true );
+	if ( !target || target->IsHidden( ) || !CanAssignEnemy( *target ) ||
+		 ( spawnArgs.GetBool( "locked_enemy" ) && GetEnemy( ) && GetEnemy( ) != target ) ) {
+		return false;
 	}
-	spawnArgs.SetInt( "troopSlot", index );
-	spawnArgs.SetInt( "troopHead", gameLocal.GetSpawnId( head ) );
-	if ( RangedChaseEnabled( ) && !IsHoldingPosition( ) && !spawnArgs.GetInt( "navgoal_riding_goal" ) ) {
-		if ( !index && !enemy.fl.visible && move.moveCommand != MOVE_TO_ENEMY ) {
-			MoveToEnemy( );
-		} else if ( index && ( order - origin ).LengthSqr( ) > 100 &&
-					( !move.fl.moving || ( order - move.moveDest ).LengthSqr( ) > 100 ) &&
-					gameLocal.time >= spawnArgs.GetInt( "troopRetry" ) ) {
-			if ( !MoveTo( order, 10 ) ) {
-				spawnArgs.SetInt( "troopRetry", gameLocal.time + 4000 );
-			}
+	if ( GetEnemy( ) != target ) {
+		SetEnemy( target );
+		if ( GetEnemy( ) != target ) {
+			return false;
 		}
 	}
-	const int  now		  = gameLocal.time;
-	const bool atPosition = ( order - origin ).LengthSqr( ) <= 100 || IsHoldingPosition( );
-	const bool kneeling	  = spawnArgs.GetBool( "troopKneel" );
-	if ( !atPosition && kneeling ) {
-		spawnArgs.Delete( "troopKneel" );
-		spawnArgs.Delete( "troopPostureTime" );
-		spawnArgs.SetInt( "kneelTime", now + DecisionDelay( 3000, 6000 ) );
-		SetCombatPointCrouch( false );
+	const int				now		= gameLocal.time;
+	const int				index	= spawnArgs.GetInt( "troopSlot" );
+	const idVec3			origin	= physicsObj.GetOrigin( );
+	const jkx::troopOrder_t state	= static_cast<jkx::troopOrder_t>( head->spawnArgs.GetInt( "troopOrder" ) );
+	const bool				canMove = RangedChaseEnabled( ) && !IsHoldingPosition( );
+	idVec3					order	= spawnArgs.GetVector( "troopPosition" );
+	if ( index && state >= jkx::troopOrder_t::LINE && canMove ) {
+		trace_t trace;
+		gameLocal.TraceBounds( this, trace, order, order + idVec3( 0, 0, 10 ), physicsObj.GetBounds( ),
+							   MASK_SOLID | CONTENTS_MONSTERCLIP, this );
+		const bool solid = trace.fraction <= 0;
+		TroopFlank( order, solid || ( state == jkx::troopOrder_t::FLANK && index >= 4 ) );
+		if ( solid && !spawnArgs.FindKey( "troopFlank" ) ) {
+			order = head->spawnArgs.GetVector( "troopPosition" );
+		}
+	} else if ( spawnArgs.FindKey( "troopFlank" ) ) {
+		TroopFlank( order, false );
 	}
-	if ( !jkx::TroopCanFire( atPosition, now - head->enemy.lastVisibleTime ) ||
-		 !GetEnemy( )->IsType( idActor::Type ) ) {
+
+	const idVec3 muzzle	   = InfantryMuzzle( spawnArgs.GetString( "weapon_attack" ) );
+	const idVec3 aim	   = head->spawnArgs.GetVector( "troopAim" );
+	idVec3		 toward	   = aim - muzzle;
+	const float	 distance  = toward.Normalize( );
+	const float	 alignment = toward * viewAxis[ 0 ];
+	idEntity	*hit	   = NULL;
+	bool		 clear	   = false;
+	if ( alignment > 0.95f && head->spawnArgs.FindKey( "troopSeen" ) ) {
+		trace_t trace;
+		gameLocal.TracePoint( this, trace, muzzle, aim, MASK_SHOT_BOUNDINGBOX, this );
+		if ( trace.fraction > 0 ) {
+			hit	  = gameLocal.GetTraceEntity( trace );
+			clear = jkx::TroopClearShot( alignment, hit == target, trace.fraction );
+		}
+	}
+
+	idEntityPtr<idEntity> avoid;
+	avoid.SetSpawnId( spawnArgs.GetInt( "troopAvoid" ) );
+	const bool flee = canMove && avoid.GetEntity( );
+	if ( flee ) {
+		// Yield only to members ahead of us. This overrides reaching
+		// the assigned position, even when a firing lane is already open.
+		idVec3 away = origin - avoid.GetEntity( )->GetPhysics( )->GetOrigin( );
+		away.z		= 0;
+		if ( away.Normalize( ) == 0 ) {
+			away = -viewAxis[ 0 ];
+		}
+		order = avoid.GetEntity( )->GetPhysics( )->GetOrigin( ) + away * 75.0f;
+	}
+	const int seen		 = now - head->spawnArgs.GetInt( "troopSeen", "-10000" );
+	bool	  atPosition = !flee && ( ( order - origin ).LengthSqr( ) < 100 || !canMove ||
+									  jkx::TroopFireFromRoute( spawnArgs.GetInt( "cp_point" ) != 0, clear, false, 0 ) );
+	const bool kneeling	 = spawnArgs.GetBool( "troopKneel" );
+	if ( atPosition ) {
+		if ( move.fl.moving && ( move.moveCommand == MOVE_TO_POSITION || move.moveCommand == MOVE_TO_ENEMY ) ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		spawnArgs.Delete( "troopProgress" );
+	} else {
+		if ( kneeling ) {
+			spawnArgs.Delete( "troopKneel" );
+			spawnArgs.SetInt( "troopPostureTime", now );
+			spawnArgs.SetInt( "kneelTime", now + DecisionDelay( 3000, 6000 ) );
+			SetCombatPointCrouch( false );
+		}
+		if ( !spawnArgs.FindKey( "troopProgress" ) ||
+			 ( origin - spawnArgs.GetVector( "troopOrigin" ) ).LengthSqr( ) > 1 ) {
+			spawnArgs.SetVector( "troopOrigin", origin );
+			spawnArgs.SetInt( "troopProgress", now );
+		}
+		bool failed = false;
+		if ( !move.fl.moving || ( order - move.moveDest ).LengthSqr( ) > 100 ) {
+			failed = !MoveTo( order, 10 );
+		}
+		atPosition =
+			!flee && jkx::TroopFireFromRoute( false, false, failed, now - spawnArgs.GetInt( "troopProgress" ) );
+	}
+	TurnToward( seen < 1500 ? aim - idVec3( 0, 0, distance <= 100 ? 20 : 0 )
+							: head->spawnArgs.GetVector( "troopLast" ) );
+	if ( !jkx::TroopCanFire( atPosition, seen ) ) {
 		return true;
 	}
 	const int posture = spawnArgs.GetInt( "troopPostureTime" );
@@ -352,21 +640,22 @@ bool jkxStormtrooper::TrooperThinkJK3( ) {
 			spawnArgs.Delete( "troopPostureTime" );
 		}
 	}
-	const idVec3 muzzle = InfantryMuzzle( spawnArgs.GetString( "weapon_attack" ) );
-	idEntity	*hit	= NULL;
-	const bool	 clear	  = HasRifleShot( *static_cast<idActor *>( GetEnemy( ) ), muzzle, &hit );
-	idVec3		 toward	  = jk2::ActorHeadSpot( *static_cast<idActor *>( GetEnemy( ) ) ) - idVec3( 0, 0, 10 ) - muzzle;
-	const float	 distance = toward.Normalize( );
-	if ( jkx::TrooperSmackAway( kneeling, distance, toward * viewAxis[ 0 ], clear ) && !aifl.action &&
+	if ( jkx::TrooperSmackAway( kneeling, distance, alignment, clear ) && !aifl.action &&
 		 StartReaction( "BOTH_MELEE1" ) ) {
-		const int deadline = now + ( animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) - now ) / 4;
+		const int deadline = jkx::TroopSmackDeadline( now, animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) );
 		spawnArgs.SetInt( "Trooper_SmackAway", deadline );
 		spawnArgs.SetInt( "smackTarget", gameLocal.GetSpawnId( GetEnemy( ) ) );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "JK3_SMACK_START actor=%s t=%d deadline=%d\n", GetName( ), now, deadline );
 		}
 	} else if ( clear ) {
+		if ( jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_BLASTER ) {
+			// A temporary weapon command, not the script's alt_fire setting.
+			spawnArgs.SetBool( "troopBlaster", true );
+		}
+		specialistShot = true;
 		UpdateAction( );
+		specialistShot = false;
 	} else if ( kneeling ) {
 		if ( now > spawnArgs.GetInt( "kneelTime" ) ) {
 			spawnArgs.Delete( "troopKneel" );
