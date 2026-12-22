@@ -3,6 +3,36 @@ from pathlib import Path
 import re
 
 
+def check_droid(game, profiles, name, fields, spawnclass, sabers):
+    assert fields["spawnclass"] == spawnclass, name
+    model = fields["model"]
+    if name in ("mouse", "remote_sp"):
+        assert model.endswith(".lwo") and (game / model).is_file()
+        if name == "remote_sp":
+            assert fields["def_remote_bolt"] == "academy_remote_bolt"
+        return
+    # Droid models and their frame commands are inline in jk3_duelists.def.
+    decl = re.search(rf"^model {re.escape(model)} \{{\n(.*?)(?=^(?:model |entityDef |\Z))", profiles, re.M | re.S)[1]
+    assert (game / re.search(r"^mesh (\S+)", decl, re.M)[1]).is_file()
+    clips = ["idle"]
+    if name == "assassin_droid":
+        assert fields["weapon_attack"] == "e11" and "frame 2 ai_attack weapon rhand" in decl
+        clips += ["walk", "run", "ranged_attack"]
+    elif name.startswith("saber_droid"):
+        assert fields["saber"] == "droid" and fields["saber"] in sabers
+        assert fields["saber_hand"] and len(fields["saber_hand_origin"].split()) == 3
+        assert len(fields["saber_hand_axis"].split()) == 9
+        assert fields["health"] == ("300" if name == "saber_droid" else "50")
+        clips += ["walk", "run"]
+    elif name in ("sentry", "probe", "interrogator"):
+        assert fields["flying"] == "1" and fields["use_aas"] == ("aas_probe" if name == "probe" else "aas48")
+    else:
+        assert fields["use_aas"] == "aas32" and fields["can_pickup_weapons"] == "0"
+    for clip in clips:
+        path = re.search(rf'^anim {clip} "([^"]+)"', decl, re.M)[1]
+        assert (game / path).is_file(), (name, clip)
+
+
 def roster():
     game = Path(__file__).resolve().parents[2] / ".install/jkx"
     defs = game / "def"
@@ -13,28 +43,79 @@ def roster():
                 "hazardtrooper": "repeater", "hazardtrooperofficer": "flechette",
                 "hazardtrooperconcussion": "concussion", "rockettrooper2": "rocket",
                 "rockettrooper2officer": "repeater", "boba_fett": "e11"}
+    original_infantry = set(infantry)
+    infantry.update(stormtrooper2="e11", stofficer="flechette", stofficeralt="flechette",
+                    stcommander="repeater", stormpilot="blaster_pistol", snowtrooper="e11",
+                    swamptrooper="flechette", swamptrooper2="repeater", imperial="blaster_pistol",
+                    impofficer="e11", impcommander="e11", impworker="blaster_pistol", rockettrooper="rocket",
+                    saboteur="e11", saboteurpistol="blaster_pistol", saboteurcommando="e11",
+                    cultist="e11", cultistcommando="blaster_pistol")
+    alt_fire = {"tuskensniper", "saboteursniper", "boba_fett", "stofficeralt", "impcommander", "cultist",
+                "saboteur", "saboteurcommando"}
+    civilians = {"jawa": 150, "jawa_armed": 100, "ugnaught": 200, "ugnaught2": 200}
+    droids = dict.fromkeys(("r2d2", "r2d2_imp", "r5d2", "r5d2_imp"), "jkxGroundDroid")
+    droids.update(gonk="jkxGonk", probe="jkxImperialProbe", sentry="jkxSentry", interrogator="jkxInterrogator",
+                  mouse="jkxMouseDroid", remote_sp="jkxRemote", assassin_droid="jkxStormtrooper",
+                  saber_droid="jkxJedi", saber_droid_training="jkxJedi")
+    pairs = {}
+    for key, role in (("storm_pair", "stormtrooper"), ("ugnaught_pair", "ugnaught")):
+        pairs[key] = {"title": "jk3", "spawn_variants": "2"}
+        pairs[key + "_1"] = {"inherit": "academy_" + role + "2"}
+        pairs[key + "_2"] = {"inherit": "academy_" + role}
+    pairs["storm_pair_2"]["voice_profile"] = "st1"
     infantry_models = {}
+    seen = set()
     sight_ranges = {}
     actors = {}
     models = set()
     for name, body in re.findall(r"entityDef academy_(\w+)\s*\{([^}]*)\}", profiles):
         fields = dict(re.findall(r'"([^"]+)" "([^"]*)"', body))
-        if name == "scepter_held":
+        assert name not in seen, name
+        seen.add(name)
+        if name in ("scepter_held", "remote_bolt"):
             continue
-        assert name not in actors and fields["npc_type"] == name
-        assert fields["inherit"] == "humanoid_death" and fields["title"] == "jk3"
-        if "vis_range" in fields:
+        if name in pairs:
+            assert fields == pairs[name], name
+            continue
+        assert fields["npc_type"] == name and fields["title"] == "jk3"
+        if name in droids:
+            check_droid(game, profiles, name, fields, droids[name], sabers)
+            continue
+        assert fields["inherit"] == "humanoid_death"
+        if float(fields["vis_range"]) != 1024:
             sight_ranges[name] = float(fields["vis_range"])
-        if name in infantry:
-            assert fields["spawnclass"] == "jkxStormtrooper"
-            assert fields["weapon_attack"] == infantry[name]
-            assert fields.get("alt_fire", "0") == str(int(name in ("tuskensniper", "saboteursniper", "boba_fett")))
+        if name in infantry or name in civilians:
+            if name in civilians:
+                jawa = name.startswith("jawa")
+                armed = name == "jawa_armed"
+                assert fields["spawnclass"] == "jkxNPC" and fields["team"] == "2"
+                assert fields["npc_class"] == ("jawa" if jawa else "ugnaught")
+                assert fields["npc_team"] == "team_neutral"
+                assert fields["npc_enemy_team"] == ("team_free" if jawa else "team_player")
+                assert fields["weapon_attack"] == ("jawa" if armed else "none")
+                assert fields.get("weapon_none", "0") == str(int(not armed))
+                assert fields["action_rangedAttack"] == str(int(armed))
+                assert fields["health"] == "10" and fields["walk_speed"] == "55"
+                assert int(fields["run_speed"]) == civilians[name]
+            else:
+                assert fields["spawnclass"] == "jkxStormtrooper" and fields["team"] == "1"
+                assert fields["weapon_attack"] == infantry[name], name
+                assert fields.get("alt_fire", "0") == str(int(name in alt_fire)), name
+                if name in ("saboteur", "saboteurcommando"):
+                    # The invalid WP_BLASTER_RIFLE leaves the team fallback active.
+                    assert "npc_weapon" not in fields
+                if name in ("cultist", "cultistcommando"):
+                    assert fields["npc_class"] == "reborn"
+                    assert fields["force_jump_level"] == ("3" if name == "cultist" else "2")
             if name in ("gran", "gran2"):
                 assert fields["owns_thermal"] == fields["owns_melee"] == "1"
             model = fields["model"].removesuffix("_model")
             decl = (defs / f"jk3_{model}.def").read_text()
             assert "frame 2 ai_attack weapon rhand" in decl
             clips = ["ranged_attack", "walk", "run", "idle", "pain", "death"]
+            if name in civilians:
+                clips += ["BOTH_COWER1", "BOTH_COWER1_START", "BOTH_COWER1_STOP",
+                          "TORSO_SURRENDER_START", "TORSO_SURRENDER_STOP"]
             if name in ("tusken", "noghri"):
                 clips += ["BOTH_TUSKENATTACK1", "BOTH_TUSKENATTACK2", "BOTH_TUSKENATTACK3", "BOTH_TUSKENLUNGE1"]
             if name in ("boba_fett", "rockettrooper2", "rockettrooper2officer"):
@@ -49,7 +130,8 @@ def roster():
                 assert (game / path).is_file()
             mesh = re.search(r'^mesh (\S+)', decl, re.M)[1]
             assert (game / mesh).is_file()
-            infantry_models[name] = mesh
+            if name in infantry:
+                infantry_models[name] = mesh
             continue
         assert fields["spawnclass"] == "jkxJedi"
         for key in ("saber", "saber2"):
@@ -88,7 +170,9 @@ def roster():
             if name == "cultist_destroyer":
                 assert speed == (72 if gait == "walk" else 230)
         actors[name] = fields
-    assert infantry_models.keys() == infantry.keys()
+    required = set(droids) | set(civilians) | set(pairs) | {"remote_bolt", "scepter_held"}
+    assert required <= seen, required - seen
+    assert infantry_models.keys() == infantry.keys(), infantry.keys() - infantry_models.keys()
     assert sight_ranges == {"boba_fett": 4096, "tuskensniper": 3000,
                             "rockettrooper2": 2048, "rockettrooper2officer": 2048}, sight_ranges
     assert infantry_models["tusken"] == infantry_models["tuskensniper"] != infantry_models["noghri"]
@@ -110,9 +194,15 @@ def roster():
         assert len(paths) - len(frames) == len(set(paths)) == count, (speaker, len(paths))
         assert all((game / path).stat().st_size > 44 for path in paths)
     assert infantry_models["gran"] == infantry_models["gran2"]
-    assert len(set(infantry_models.values())) == 7
-    print("12 Academy infantry profiles, 7 meshes")
-    assert len(actors) == 42 and len(models) == 19
+    assert len({infantry_models[name] for name in original_infantry}) == 7
+    print(len(infantry_models), "Academy infantry profiles,", len(civilians), "civilians,", len(droids), "droids")
+    assert len(actors) == 45 and len(models) == 20, (len(actors), len(models))
+    for name in ("rebornmaster", "rebornmasterdual", "rebornmasterstaff"):
+        assert actors[name]["npc_class"] == "shadowtrooper" and actors[name]["health"] == "200"
+    assert actors["rebornmaster"]["saber"] == "rebornmaster" and actors["rebornmaster"]["saberStylesKnown"] == "14"
+    dual = actors["rebornmasterdual"]
+    assert dual["saber"] == dual["saber2"] == "shadowtrooper" and dual["saber_style"] == "6"
+    assert actors["rebornmasterstaff"]["saber"] == "dual_1" and actors["rebornmasterstaff"]["saber_style"] == "7"
     assert actors["rosh_dark"]["darkRosh"] == "1"
     for twin in ("dkothos", "vkothos"):
         assert actors[twin]["healRoshCount"] == "100" and actors[twin]["healRosh"] == "1"
@@ -238,9 +328,10 @@ def exchange(q4, role, skill, reload, matrix, mixed, twins):
         output.write("\n".join(commands) + "\n")
     try:
         (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
+        launch = ["+set", "in_mouse", "0", "+set", "in_joystick", "0"] if twins else []
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", name, ["+exec", "configs/" + cfg.name],
-                         300 if matrix else 180, visible=True)
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", name, launch + ["+exec", "configs/" + cfg.name],
+                         300 if matrix else 180, visible=True, render_api="vulkan" if twins else None)
     finally:
         cfg.unlink(missing_ok=True)
     if twins:

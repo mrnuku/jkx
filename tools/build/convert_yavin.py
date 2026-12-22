@@ -892,6 +892,14 @@ def publish_sabers(base, run):
     promote_scene(game, installed, keys, previous, receipt)
 
 
+def run_duelist_jobs(run, label, commands):
+    # Q4 counts the profile and filesystem arguments against its 64-command
+    # startup limit. Keep each native operation intact and leave room for quit.
+    for offset in range(0, len(commands), 12):
+        batch = commands[offset:offset + 12]
+        run(f"{label}-{offset}", [arg for job in batch for arg in job] + ["+quit"])
+
+
 def publish_duelists(base, run, *, gaits_only=False):
     """Run native Academy NPC jobs without touching maps or cinematic models."""
     game = PROFILE / "jkx"
@@ -922,14 +930,13 @@ def publish_duelists(base, run, *, gaits_only=False):
         key = f"models/jk3/{stem}.md5anim"
         if key not in previous:
             if not (game / key).exists():
-                commands.extend(CONVERT + [operation, str(base), model, skeleton, stem, clip, speed])
+                commands.append(CONVERT + [operation, str(base), model, skeleton, stem, clip, speed])
                 if skeleton == "models/players/_humanoid/_humanoid.gla":
-                    commands.append("anatomical")
+                    commands[-1].append("anatomical")
             keys.append(key)
     if gaits_only:
         # The base Reborn declaration also references the shared locomotion clips.
-        if commands:
-            run("duelist-gaits", commands + ["+quit"])
+        run_duelist_jobs(run, "duelist-gaits", commands)
         for key in keys:
             dest = installed / key
             if dest.resolve() != dest or dest.exists():
@@ -942,10 +949,9 @@ def publish_duelists(base, run, *, gaits_only=False):
         key = f"sound/jk3/{stem}.wav"
         if key not in previous:
             if not (game / key).exists():
-                commands.extend(CONVERT + ["sound", str(base), source, stem])
+                commands.append(CONVERT + ["sound", str(base), source, stem])
             keys.append(key)
-    if commands:
-        run("duelist-audio", commands + ["+quit"])
+    run_duelist_jobs(run, "duelist-audio", commands)
     for key in keys:
         require_file(game / key)
     for command in jobs:
@@ -1405,11 +1411,11 @@ def main():
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800, visible=True,
                          cinematics=args.step in ("grid", "restore-grid"),
-                         render_api="vulkan" if label in ("academy-vegetation", "academy-arsenal", "outcast-arsenal",
+                         render_api="vulkan" if args.step in ("duelists", "duelist-profiles") or label in ("academy-vegetation", "academy-arsenal", "outcast-arsenal",
                                                           "jk2-movement", "jk3-movement", "jk2-equipment", "jk3-equipment",
                                                           "academy-hud-holdables", "outcast-hud-holdables") else "gl")
         print(label, PROFILE / "jkx/logs" / f"{label}.log", flush=True)
-        if re.search(r"\*{3,}\s+leaked|(?:FATAL )?ERROR:|WARNING: .*jkxQ3Convert:", log, re.I):
+        if re.search(r"extra commands were ignored|\*{3,}\s+leaked|(?:FATAL )?ERROR:|WARNING: .*jkxQ3Convert:", log, re.I):
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 

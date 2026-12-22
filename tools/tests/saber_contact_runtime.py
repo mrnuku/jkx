@@ -1464,6 +1464,7 @@ void interceptReturn() {
         "r_mode": "-1", "r_windowWidth": "1920", "r_windowHeight": "1080",
         "r_borderless": "0", "r_borderlessDefaultMigrated": "1", "r_screen": "0",
         "r_screenFraction": "100", "developer": "1",
+        "in_mouse": "0", "in_joystick": "0",
         "com_skipLoadingContinue": "1", "com_loadingContinueAutoAdvance": "1",
     }
     arguments = [part for key, value in settings.items() for part in ("+set", key, value)]
@@ -1489,7 +1490,8 @@ void prepareTravel() {
         override.write_text(SCRIPT + ranks + boss_script, encoding="ascii")
         text = native_run(root / ".install/jkx.exe", root / ".install", args.q4.resolve(),
                           profile, root / ".tmp/jkx/runtime-cache", label,
-                          arguments + ["+exec", f"configs/{label}.cfg"], 180, visible=True)
+                          arguments + ["+exec", f"configs/{label}.cfg"], 180, visible=True,
+                          render_api="vulkan" if args.galak_shield else None)
     finally:
         override.unlink(missing_ok=True)
     if ("ERROR:" in text or "FATAL:" in text or "SABER_SMOKE_DONE" not in text

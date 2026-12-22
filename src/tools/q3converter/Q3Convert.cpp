@@ -24910,9 +24910,11 @@ bool DroidMuzzles( assetSet_t &assets, const idStr &model, const idStr &rig, int
 	for ( int i = 1; i <= count; ++i ) {
 		const idStr			 suffix = count == 1 ? "" : va( "%d", i );
 		const idStr			 key	= count == 1 ? "" : "_" + suffix;
-		const idStr			 tag	= "*flash" + suffix;
+		// Both Sentry rigs zero-pad only gun three (G_SetG2PlayerModelInfo).
+		const idStr			 tag	= i == 3 ? "*flash03" : "*flash" + suffix;
 		skeletalAttachment_t muzzle = { tag.c_str( ), idStr( ), vec3_origin, ang_zero };
 		if ( !ReadSkeletalAttachment( mesh, skeleton, muzzle ) || muzzle.joint.Find( '"' ) >= 0 ) {
+			common->Warning( "jkxQ3Convert: invalid droid muzzle %s in %s", tag.c_str( ), model.c_str( ) );
 			return false;
 		}
 		const char *prefix = count == 1 ? "probe" : "sentry";

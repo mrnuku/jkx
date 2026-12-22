@@ -5765,3 +5765,15 @@ Run tools/build/stage_academy_specialists.py with arena-actors or campaign-beast
 The first campaign run then reached the mutant Rancor's BOTH_CIN_4 global death cue. See [the sound boundary](jkx-presentation-source-inventory.md#n19-creature-sound-events). Keep missing animation slots and inactive cues visible in the conversion log. Neither the campaign nor arena import enables these roles in Outcast.
 
 The corrected campaign-beasts job published 267 files for Wampa, Rancor, mutant Rancor and both sand profiles. The mutant shader bank 51 contains the global directive. Release compilation, fresh LLVM 23.1.7 diagnostics (no errors), combat policy, saber sweep, Q3 BSP, Raven text, archive and material fixtures passed. Scene placement, capture and sound playback need separate checks.
+
+### N19 specialist publication
+
+G_SetG2PlayerModelInfo in Academy g_client.cpp registers *flash1, *flash2 and *flash03. The N12 importer b70a160bb requested *flash3, aborting the cast before writing its declarations. Keep the unpadded consumer key sentry_muzzle_joint_3. The native export now resolves Bone_muzzel3 and reports the exact tag and source on failure.
+
+The 42 pending sound jobs also exceeded Q4's 64 startup commands after filesystem and profile arguments. The converter reported 29 sound exports and never received quit. Group complete clip and sound operations in batches of twelve and reject truncation. The native refresh published 686 files for 46 skins. The roster fixture verified 45 Jedi, 30 infantry, four civilians and 13 droids. This is profile evidence only. The new Tusken declaration supplies wp_tusken_staff instead of falling back to an unarmed team_free actor.
+
+### N19 specialist qualification
+
+Staged Vulkan tests on the N19 conversion build (7e071bed5 parent, matching linked JKX SHA-256 838A7AD7DA29BE69B5B3692BC1C8C568F349D7A011600504B3CD601E232FD12F) used isolated profiles. JK2SP Pit Galak hull probes measured 4.71 units at both tarsal joints. The shield deflected an intact throw, exposed armor took damage, original and restored recharge both preserved 999 health, and antenna destruction prevented recharge. JK3SP Yavin1b linked healing across reload yielded 50 pulses and 240 final health. These checks do not qualify campaign phase scripting.
+
+JK3MP's first two-client droid trial matched the server for both R2, R5 and protocol variants plus Gonk, including late entry at time 40656 after first-client observations at 22496. No client ran the server NPC loop. No dome-loss or player damage credit follows from these poses. JK2MP has no Academy NPC spawner counterpart. Keep its player and bot rules unchanged.
