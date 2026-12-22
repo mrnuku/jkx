@@ -2,8 +2,9 @@
 // contents, so adding them to the player collision hull would change movement.
 static bool WriteWeatherMarkers( mapWriter_t &out, const bspView_t &bsp, const bspModel_t &model,
 								 const mapSettings_t &settings ) {
-	if ( !settings.academyScene &&
-		 ( settings.multiplayerArena || !( settings.jk2Campaign || settings.jk2TavionDuel ) ) ) {
+	const bool weather =
+		settings.academyScene || ( !settings.multiplayerArena && ( settings.jk2Campaign || settings.jk2TavionDuel ) );
+	if ( !weather && !settings.multiplayerArena ) {
 		return true;
 	}
 	uint64_t work = settings.geometry.limits.maximumReferences;
@@ -14,35 +15,44 @@ static bool WriteWeatherMarkers( mapWriter_t &out, const bspView_t &bsp, const b
 			return false;
 		}
 		const unsigned int flags = shader.contents & ( raven::CONTENTS_OUTSIDE | raven::CONTENTS_INSIDE );
-		if ( !flags ) {
+		const bool		   ladder = ( shader.contents & raven::CONTENTS_LADDER ) != 0;
+		if ( !ladder && !( weather && flags ) ) {
 			continue;
 		}
 		if ( brush.sideCount < 4 || uint64_t( brush.sideCount ) > work ) {
 			return false;
 		}
 		work -= brush.sideCount;
-		// Split long hulls at plane boundaries, well below a map token's limit.
-		for ( int j = 0; j < brush.sideCount; ++j ) {
-			bspBrushSide_t side;
-			bspPlane_t	   plane;
-			if ( !bsp.ReadBrushSide( brush.firstSide + j, side ) || !bsp.ReadPlane( side.plane, plane ) ) {
-				return false;
+		// Keep point contents separate from collision. An overlapping weather
+		// marker still needs its own record.
+		for ( int pass = 0; pass < 2; ++pass ) {
+			const bool climb = pass == 1;
+			if ( climb ? !ladder : !( weather && flags ) ) {
+				continue;
 			}
-			if ( j % 12 == 0 ) {
-				out.Text( "\"weatherBrush_" );
-				out.Integer( model.firstBrush + i );
-				out.Text( "_" );
-				out.Integer( j / 12 );
-				out.Text( flags & raven::CONTENTS_OUTSIDE ? "\" \"outside" : "\" \"inside" );
-			}
-			for ( int axis = 0; axis < 3; ++axis ) {
+			// Split long hulls at plane boundaries, well below a map token's limit.
+			for ( int j = 0; j < brush.sideCount; ++j ) {
+				bspBrushSide_t side;
+				bspPlane_t	   plane;
+				if ( !bsp.ReadBrushSide( brush.firstSide + j, side ) || !bsp.ReadPlane( side.plane, plane ) ) {
+					return false;
+				}
+				if ( j % 12 == 0 ) {
+					out.Text( climb ? "\"ladderBrush_" : "\"weatherBrush_" );
+					out.Integer( model.firstBrush + i );
+					out.Text( "_" );
+					out.Integer( j / 12 );
+					out.Text( climb ? "\" \"" : flags & raven::CONTENTS_OUTSIDE ? "\" \"outside" : "\" \"inside" );
+				}
+				for ( int axis = 0; axis < 3; ++axis ) {
+					out.Text( " " );
+					out.Scalar( plane.normal[ axis ] );
+				}
 				out.Text( " " );
-				out.Scalar( plane.normal[ axis ] );
-			}
-			out.Text( " " );
-			out.Scalar( plane.distance );
-			if ( ( j % 12 == 11 || j + 1 == brush.sideCount ) && !out.Text( "\"\n" ) ) {
-				return false;
+				out.Scalar( plane.distance );
+				if ( ( j % 12 == 11 || j + 1 == brush.sideCount ) && !out.Text( "\"\n" ) ) {
+					return false;
+				}
 			}
 		}
 	}

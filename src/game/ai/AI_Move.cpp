@@ -22,6 +22,7 @@ further changes to the system possible.
 #include "AAS_Find.h"
 #include "../jkx/weapon/SaberBlade.h"
 #include "../jkx/ai/Jedi.h"
+#include "../jkx/ai/Ladder.h"
 #include "../jkx/ai/PushCommand.inl"
 #include "../jkx/ai/Waypoints.h"
 
@@ -38,6 +39,21 @@ static bool NPCGoalMove( const idAI &actor ) {
 	return ( actor.move.moveCommand == MOVE_TO_POSITION || actor.move.moveCommand == MOVE_TO_ENTITY ||
 			 actor.move.moveCommand == MOVE_TO_ENEMY ) &&
 		   UsesNPCNavigation( actor );
+}
+
+static int LadderMove( idAI &actor, const idVec3 &origin ) {
+	if ( !gameLocal.world || !NPCGoalMove( actor ) || !actor.move.fl.allowAnimMove || actor.health <= 0 ) {
+		return 0;
+	}
+	idPhysics *physics = actor.GetPhysics( );
+	idVec3	   feet	   = origin;
+	feet.z += physics->GetBounds( )[ 0 ].z + 1;
+	if ( !gameLocal.world->OnLadder( feet ) ) {
+		return 0;
+	}
+	const bool wet = gameLocal.isMultiplayer && ( gameLocal.clip[ 0 ]->PointContents( feet ) & MASK_WATER );
+	return jkx::LadderCommand( actor.move.moveDest.z - origin.z, physics->HasGroundContacts( ), gameLocal.isMultiplayer,
+							   wet );
 }
 
 static bool AuthoredWalkPath( const idAI &actor, aasPath_t &path, const idVec3 &origin, const idVec3 &goal ) {
@@ -2765,6 +2781,10 @@ void idAI::Turn( void ) {
 					!aifl.scripted && !spawnArgs.GetBool( "force_fire" ) && !spawnArgs.GetBool( "noFaceEnemy" ) ) {
 			TurnToward( enemy.lastKnownPosition );
 		}
+		if ( IsType( jkxNPC::Type ) && static_cast<jkxNPC *>( this )->UpdateAngles( ) ) {
+			viewAxis = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+			return;
+		}
 		diff = idMath::AngleNormalize180( move.ideal_yaw - move.current_yaw );
 
 		// Damp opposite residual angular velocity so direction reversals respond crisply
@@ -3930,6 +3950,7 @@ void idAI::AnimMove( void ) {
 	idVec3 oldorigin = physicsObj.GetOrigin();
 	idMat3 oldaxis = viewAxis;
 
+	int climb = LadderMove( *this, oldorigin );
 	if ( move.moveCommand < NUM_NONMOVING_COMMANDS &&
 		 !( aifl.scripted && move.moveCommand == MOVE_NONE && move.moveStatus == MOVE_STATUS_WAITING ) ) {
 		move.lastMoveOrigin.Zero();
@@ -3949,8 +3970,12 @@ void idAI::AnimMove( void ) {
 		move.seekPos = oldorigin;
 	} else if ( move.moveCommand >= NUM_NONMOVING_COMMANDS ) {
 		if ( ReachedPos( move.moveDest, move.moveCommand, move.range ) ) {
+			climb = 0;
 			StopMove( MOVE_STATUS_DONE );
-		} else { 
+		} else if ( climb ) {
+			move.moveStatus = MOVE_STATUS_MOVING;
+			move.seekPos	= move.moveDest;
+		} else {
 			move.moveStatus = MOVE_STATUS_MOVING;
 
 			// Otherwise, Update The Seek Pos
@@ -4023,7 +4048,12 @@ void idAI::AnimMove( void ) {
 		}
 	}
 
-	if ( !aifl.action && move.moveCommand > NUM_NONMOVING_COMMANDS && move.moveCommand != MOVE_SLIDE_TO_POSITION && move.moveCommand != MOVE_WANDER ) { 
+	if ( !gameLocal.isMultiplayer && IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC *>( this )->UpdateMoveIntent( delta );
+	}
+
+	if ( !aifl.action && move.moveCommand > NUM_NONMOVING_COMMANDS && move.moveCommand != MOVE_SLIDE_TO_POSITION &&
+		 move.moveCommand != MOVE_WANDER ) {
 		//actually *trying* to move to a goal
 		if ( goalDist < delta.ToVec2().LengthFast() ) {
 			delta.x = goalDelta.x;
@@ -4034,8 +4064,18 @@ void idAI::AnimMove( void ) {
 	physicsObj.UseFlyMove( false );
 	physicsObj.UseVelocityMove( false );
 	ApplyDuelistMovement( *this, delta );
+	if ( climb ) {
+		const float speed =
+			move.fl.running ? spawnArgs.GetFloat( "run_speed", "300" ) : spawnArgs.GetFloat( "walk_speed", "90" );
+		const float dt		 = MS2SEC( gameLocal.msec );
+		const float limit	 = Max( 0.0f, speed ) * 0.7f;
+		const float sign	 = climb > 0 ? 1.0f : -1.0f;
+		const float along	 = physicsObj.GetLinearVelocity( ).z * sign;
+		const float distance = idMath::Fabs( move.moveDest.z - oldorigin.z );
+		delta.Set( 0, 0, sign * Min( distance, Min( limit, along + 8.0f * dt * limit ) * dt ) );
+	}
 	physicsObj.SetDelta( IsHoldingPosition( ) ? vec3_origin : delta );
-	physicsObj.ForceDeltaMove( move.fl.noGravity );
+	physicsObj.ForceDeltaMove( climb || move.fl.noGravity );
 
 	RunPhysics();
 

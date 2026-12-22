@@ -1,0 +1,44 @@
+#pragma once
+
+namespace jkx {
+// NPC_CheckCombatMove separates the direction of travel from the view.
+// A watch order on the goal itself doesn't require a strafe.
+constexpr bool CombatMove( bool slide, bool enemyGoal, int goal, int watch ) {
+	return slide || enemyGoal || ( goal != 0 && watch != 0 && goal != watch );
+}
+
+constexpr int MoveCommandByte( float dot ) {
+	// G_UcmdMoveForDir floors, including negative values. Clamp before the
+	// signed-byte conversion because a normalized dot can exceed one.
+	const float scaled = dot < -1 ? -127.0f : dot > 1 ? 127.0f : dot * 127.0f;
+	const int	value  = int( scaled );
+	return value - ( scaled < value ? 1 : 0 );
+}
+
+constexpr int DesiredNPCSpeed( int desired, int current, float distance, bool slow ) {
+	if ( !slow || current < 80 || distance >= 128 || desired <= 16 ) {
+		return desired;
+	}
+	const float scaled	= desired * distance / 128.0f;
+	const int	rounded = int( scaled ) + ( scaled > int( scaled ) ? 1 : 0 );
+	return rounded < 16 ? 16 : rounded;
+}
+
+// Both ClientThink callers pass false for fullWalkAcc and fullRunAcc.
+// Only the acceleration into a walk is gradual. Braking and running snap.
+constexpr int AccelerateNPC( int current, int desired, int walk, int acceleration ) {
+	return ( acceleration > 0 && desired <= walk && desired - current > acceleration ) ? current + acceleration
+																					   : desired;
+}
+
+constexpr int TurnSpeedNPC( int current, float angle, float distance ) {
+	if ( angle > 45.0f ) {
+		return 0;
+	}
+	return distance < 100.0f && angle > 0 ? int( current * ( ( 180.0f - angle ) / 180.0f ) ) : current;
+}
+
+constexpr float SeekSpeedJK3( float speed, float distance, float slowingDistance ) {
+	return slowingDistance > 0 && distance < slowingDistance ? speed * distance / slowingDistance : speed;
+}
+}

@@ -500,8 +500,11 @@ void jkx::SetNPCAmmo( idDict &args, weapon_t weapon, int amount ) {
 #include "NPCLoadout.inl"
 #include "../jk3mp/ai/Perception.inl"
 #include "Steering.inl"
+#include "../jk3mp/ai/Gait.h"
 #include "../jk3mp/ai/Steering.inl"
+#include "Locomotion.inl"
 #include "../jk3mp/ai/NPC.inl"
+#include "Facing.inl"
 
 void jkxNPC::Spawn( ) {
 	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
@@ -640,8 +643,7 @@ void jkxNPC::CustomMove( ) {
 	idVec3		 wish	 = axes[ 0 ] * forward - axes[ 1 ] * right + idVec3( 0, 0, up );
 	wish.Normalize( );
 	const bool	walk  = move.fl.noRun;
-	const float speed = walk ? spawnArgs.GetFloat( "script_walk_speed", spawnArgs.GetString( "walkSpeed", "90" ) )
-							 : spawnArgs.GetFloat( "script_run_speed", spawnArgs.GetString( "runSpeed", "300" ) );
+	const float speed = jkx::GaitSpeed( spawnArgs, !walk );
 	const float desired =
 		speed * Max( idMath::Fabs( up ), Max( idMath::Fabs( forward ), idMath::Fabs( right ) ) ) / 127.0f;
 	// PM_NoclipMove applies stop friction before projecting acceleration onto the wish direction.
@@ -663,6 +665,12 @@ bool jkxNPC::CinematicOrder( ) const {
 
 // NPC_BSCinematic sets movement before its watch target overrides the facing.
 bool jkxNPC::DirectionalTurnToward( const idVec3 &position ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && move.moveCommand == MOVE_TO_ENEMY &&
+		 enemy.ent ) {
+		// Combat movement keeps the opponent in front while steering independently around obstructions.
+		move.idealDirection = MOVEDIR_FORWARD;
+		return TurnToward( enemy.lastKnownPosition );
+	}
 	if ( combat.tacticalCurrent == AITACTICAL_MOVE_FOLLOW && move.moveCommand == MOVE_OUT_OF_RANGE && leader &&
 		 move.goalEntity == leader && !aifl.scripted ) {
 		move.idealDirection = MOVEDIR_BACKWARD;
@@ -814,6 +822,27 @@ bool jkxNPC::CanMove( ) const {
 }
 
 bool jkxNPC::UpdateRunStatus( ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && move.moveCommand == MOVE_TO_ENEMY &&
+		 enemy.ent && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "wampa" ) ) {
+		if ( spawnArgs.GetInt( "wampaGaitUntil" ) < gameLocal.time ) {
+			const float distance =
+				( jkx::ArenaSenseOrigin( *enemy.ent.GetEntity( ) ) - jkx::OutcastActorOrigin( *this ) ).Length( );
+			const jkx::wampaGait_t gait =
+				jkx::WampaGaitJK3MP( IsEnemyVisible( ), distance, spawnArgs.GetInt( "run_speed", "300" ) );
+			if ( gait != jkx::wampaGait_t::Keep ) {
+				const bool allFours = gait == jkx::wampaGait_t::Far;
+				const bool walk		= gait == jkx::wampaGait_t::Walk;
+				const int  delay	= allFours ? 2000 : walk ? 4000 : 3000;
+				spawnArgs.SetInt( "run_speed", allFours ? 300 : 180 );
+				spawnArgs.SetInt( "wampaGaitUntil", gameLocal.time + delay + gameLocal.random.RandomInt( 2001 ) );
+				spawnArgs.SetBool( "wampaWalk", walk );
+			} else {
+				spawnArgs.SetBool( "wampaWalk", false );
+			}
+		}
+		move.fl.idealRunning = !spawnArgs.GetBool( "wampaWalk" );
+		return move.fl.idealRunning != move.fl.running;
+	}
 	const bool fleeing = !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" ) ||
 						 ( spawnArgs.GetBool( "weapon_none" ) && spawnArgs.GetBool( "fleeOnWaypoints" ) && enemy.ent &&
 						   !jkx::TimerDone( spawnArgs, "flee", gameLocal.time ) );
@@ -988,9 +1017,7 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 	move.current_yaw	   = angles.yaw;
 	viewAxis			   = idAngles( 0, angles.yaw, 0 ).ToMat3( );
 	const idVec3 direction = viewAxis[ 0 ] * cmd.forwardmove - viewAxis[ 1 ] * cmd.rightmove;
-	const float	 speed = spawnArgs.GetFloat( cmd.buttons & BUTTON_RUN ? "script_run_speed" : "script_walk_speed",
-											 spawnArgs.GetString( cmd.buttons & BUTTON_RUN ? "runSpeed" : "walkSpeed",
-																  cmd.buttons & BUTTON_RUN ? "300" : "90" ) );
+	const float	 speed	   = jkx::GaitSpeed( spawnArgs, ( cmd.buttons & BUTTON_RUN ) != 0 );
 	idVec3		 delta = direction / 127.0f;
 	delta.Truncate( 1.0f );
 	physicsObj.SetDelta( delta * speed * MS2SEC( gameLocal.msec ) );
@@ -1551,8 +1578,8 @@ const char *jkxNPC::ForwardGaitAlias( const char *clip ) {
 }
 
 int jkxNPC::GaitBlendTime( int channel, const idAnim *next, int requested ) {
-	if ( requested <= 0 || !next || gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET ||
-		 ( channel != ANIMCHANNEL_LEGS && channel != ANIMCHANNEL_TORSO ) ) {
+	if ( requested <= 0 || !next || ( gameLocal.isMultiplayer && GetGameTitle( ) != jkx::GAME_JK3 ) ||
+		 GetGameTitle( ) == jkx::TITLE_UNSET || ( channel != ANIMCHANNEL_LEGS && channel != ANIMCHANNEL_TORSO ) ) {
 		return requested;
 	}
 	const char *from	 = animator.CurrentAnim( channel )->AnimFullName( );
@@ -1564,6 +1591,9 @@ int jkxNPC::GaitBlendTime( int channel, const idAnim *next, int requested ) {
 	// Both SP PM_SetAnim defaults are in milliseconds. Preserve explicit
 	// cuts and combat, cinematic and pain transitions.
 	if ( ( entering && ( fromIdle || leaving ) ) || ( leaving && toIdle ) ) {
+		if ( gameLocal.isMultiplayer ) {
+			return jkx::BodyBlendMP( from, to, true, gameLocal.isServer, cvarSystem->GetCVarBool( "cg_animBlend" ) );
+		}
 		return 100;
 	}
 	return requested;
@@ -2664,9 +2694,8 @@ bool jkxNPC::RunToLeader( float followDistance ) {
 	if ( direction.Normalize( ) > 0.0f ) {
 		offset += direction * ( offset.Length( ) + 5.0f );
 	}
-	const float desired =
-		spawnArgs.GetFloat( "runSpeed", "300" ) * Min( 1.0f, offset.Length( ) / ( followDistance * 4.0f ) );
-	return desired >= spawnArgs.GetFloat( "walkSpeed", "90" ) + 5.0f;
+	const float desired = jkx::GaitSpeed( spawnArgs, true ) * Min( 1.0f, offset.Length( ) / ( followDistance * 4.0f ) );
+	return desired >= jkx::GaitSpeed( spawnArgs, false ) + 5.0f;
 }
 
 bool jkxNPC::ProbeGroundMove( const idVec3 &probe, const idEntity *goal, const idEntity *contactGoal,

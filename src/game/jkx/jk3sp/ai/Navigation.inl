@@ -10,6 +10,8 @@ void jkxNPC::ClearPathAfterRelocation( ) {
 	spawnArgs.Delete( "navWaypoint" );
 	spawnArgs.Delete( "navLastWaypoint" );
 	spawnArgs.Delete( "navWaypointTime" );
+	spawnArgs.Delete( "navFailedTarget" );
+	spawnArgs.Delete( "navFailedUntil" );
 	spawnArgs.Delete( "navBlockedSince" );
 	cachedAreaTime		= -1;
 	cachedMovePathTime	= -1;
@@ -50,8 +52,11 @@ void jkxNPC::UpdateBlockedNavigationJK3( ) {
 						 move.goalEntity && spawnArgs.GetBool( "navgoal_combat" );
 	const bool walking = move.fl.moving && move.moveCommand >= NUM_NONMOVING_COMMANDS &&
 						 move.moveCommand != MOVE_RV_PLAYBACK && move.moveCommand != MOVE_SLIDE_TO_POSITION;
-	if ( ( !walking && !pending ) || aifl.dead || health <= 0 || move.fl.disabled || IsHidden( ) || IsFrozenSolid( ) ||
-		 ( !canFly && !CanJumpEdgeJK3( ) ) || spawnArgs.FindKey( "waypointJumpTime" ) ||
+	idEntity  *opponent = GetEnemy( );
+	const bool failed	= !aifl.scripted && opponent && spawnArgs.GetInt( "navFailedUntil" ) >= gameLocal.time &&
+						  spawnArgs.GetInt( "navFailedTarget" ) == gameLocal.GetSpawnId( opponent );
+	if ( ( !walking && !pending && !failed ) || aifl.dead || health <= 0 || move.fl.disabled || IsHidden( ) ||
+		 IsFrozenSolid( ) || ( !canFly && !CanJumpEdgeJK3( ) ) || spawnArgs.FindKey( "waypointJumpTime" ) ||
 		 spawnArgs.FindKey( "waypointJumpBackup" ) ) {
 		spawnArgs.Delete( "navBlockedSince" );
 		return;
@@ -71,7 +76,7 @@ void jkxNPC::UpdateBlockedNavigationJK3( ) {
 		spawnArgs.SetInt( "navWaypoint", current );
 		spawnArgs.SetInt( "navWaypointTime", now + 1000 );
 	}
-	if ( !pending && !move.fl.blocked && !move.fl.obstacleInPath && !move.fl.goalUnreachable &&
+	if ( !pending && !failed && !move.fl.blocked && !move.fl.obstacleInPath && !move.fl.goalUnreachable &&
 		 move.blockTime <= now ) {
 		spawnArgs.Delete( "navBlockedSince" );
 		return;
@@ -108,12 +113,18 @@ void jkxNPC::UpdateBlockedNavigationJK3( ) {
 		jkx::PlayForceCue( *this, "snd_jump" );
 		return;
 	}
-	// Only waypoint orders and flee own the native jump/back-up lifecycle.
-	// Completing an unrelated scripted move here would release its waiting task.
-	if ( !aifl.scripted && ( spawnArgs.FindKey( "searchHome" ) || FleeingJK3( ) ) ) {
-		const idVec3 target =
-			recovery == jkx::waypointRecovery_t::GOAL ? move.moveDest : jkx::wayNodes[ previous ].feet;
-		TryJumpEdgeJK3( target );
+	// The native script order retains its own completion task. A Jedi
+	// chasing an actor uses NPC_TryJump(entity), which checks the target's
+	// footing and selects a landing spot outside its hull.
+	if ( !aifl.scripted && ( IsType( jkxJedi::Type ) || spawnArgs.FindKey( "searchHome" ) || FleeingJK3( ) ) ) {
+		if ( recovery == jkx::waypointRecovery_t::PREVIOUS ) {
+			TryJumpEdgeJK3( jkx::wayNodes[ previous ].feet );
+		} else {
+			idEntity *target = failed || move.moveCommand == MOVE_TO_ENEMY ? opponent
+							   : move.moveCommand == MOVE_TO_ENTITY		   ? move.goalEntity.GetEntity( )
+																		   : NULL;
+			TryJumpEdgeJK3( target ? target->GetPhysics( )->GetOrigin( ) : move.moveDest, target );
+		}
 	}
 }
 

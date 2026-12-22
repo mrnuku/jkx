@@ -1,5 +1,6 @@
 #include "../../../Game_local.h"
 #include "Howler.h"
+#include "../../sp/ai/NavigationJump.h"
 #include "../../OutcastRandom.h"
 #include "../../gamesys/Timer.h"
 
@@ -227,14 +228,16 @@ bool jkxHowler::EnemyDown( ) const {
 
 bool jkxHowler::TryJump( const idVec3 &offset, bool retry ) {
 	const int now = gameLocal.time;
-	if ( !retry && now < spawnArgs.GetInt( "jumpNextCheckTime" ) ) {
+	if ( !CanJumpEdgeJK3( ) || spawnArgs.GetBool( "no_acrobatics" ) || !physicsObj.OnGround( ) || InJumpPadFlight( ) ||
+		 ( !retry && now < spawnArgs.GetInt( "jumpNextCheckTime" ) ) ) {
 		return false;
 	}
 	if ( !retry ) {
-		spawnArgs.SetInt( "jumpNextCheckTime", now + Draw( 1000, 3000 ) );
+		spawnArgs.SetInt( "jumpNextCheckTime", now + Draw( 1000, jkx::JumpCheckMaxJK3( true ) ) );
 	}
 	const idPhysics *target = enemy.ent->GetPhysics( );
-	if ( !target->HasGroundContacts( ) || offset.ToVec2( ).LengthSqr( ) > 400 * 400 || offset.z < -256 ) {
+	if ( !target->HasGroundContacts( ) ||
+		 !jkx::JumpInRangeJK3( offset.ToVec2( ).Length( ), offset.z, true, false, true ) ) {
 		return false;
 	}
 	// NPC_TryJump tests the wall before rejecting a short, level jump.
@@ -258,7 +261,7 @@ bool jkxHowler::TryJump( const idVec3 &offset, bool retry ) {
 			return true;
 		}
 	}
-	if ( offset.z == 0 && offset.ToVec2( ).LengthSqr( ) <= 128 * 128 ) {
+	if ( !jkx::ForceJumpRangeJK3( offset.ToVec2( ).Length( ), offset.z ) ) {
 		return false;
 	}
 	const int anim = animator.GetAnim( "jump" );
@@ -267,16 +270,14 @@ bool jkxHowler::TryJump( const idVec3 &offset, bool retry ) {
 	}
 
 	// Academy NPC_TryJump rotates through eight landing spots to avoid landing on the enemy.
-	static const int sides[ 8 ][ 2 ] = { { 1, 0 },	{ 1, 1 },	{ 0, 1 },  { -1, 1 },
-										 { -1, 0 }, { -1, -1 }, { 0, -1 }, { 1, -1 } };
 	const float		 radius			 = 1.5f * ( physicsObj.GetBounds( )[ 1 ].x + target->GetBounds( )[ 1 ].x );
 	const idVec3	 start			 = physicsObj.GetOrigin( );
 	const float		 gravity		 = physicsObj.GetGravity( ).z;
 	int				 side			 = spawnArgs.GetInt( "jumpSide" );
 	for ( int i = 0; i < 8; ++i ) {
-		side = ( side + 1 ) & 7;
-		const idVec3 probe =
-			target->GetOrigin( ) + idVec3( sides[ side ][ 0 ] * radius, sides[ side ][ 1 ] * radius, 0 );
+		side			   = jkx::JumpSideJK3( side );
+		const idVec3 probe = target->GetOrigin( ) +
+							 idVec3( jkx::JumpOffsetXJK3( side ) * radius, jkx::JumpOffsetYJK3( side ) * radius, 0 );
 		trace_t floor;
 		gameLocal.TraceBounds( this, floor, probe + idVec3( 0, 0, physicsObj.GetMaxStepHeight( ) ),
 							   probe - idVec3( 0, 0, 32 ), physicsObj.GetBounds( ), physicsObj.GetClipMask( ), this );
@@ -292,14 +293,9 @@ bool jkxHowler::TryJump( const idVec3 &offset, bool retry ) {
 		}
 		// NPC_Jump limits travel speed before compensating for gravity. Limiting the
 		// resulting launch speed instead can reject even a clear, level chase jump.
-		const float originalShotSpeed = idMath::ClampFloat( 30, 500, distance );
-		float		speed			  = originalShotSpeed;
-		bool		belowBlocked	  = false;
-		bool		aboveBlocked	  = false;
-		int			belowTries		  = 0;
-		int			aboveTries		  = 0;
+		jkx::jumpArcJK3_t arc( distance );
 		for ( int attempt = 1; attempt <= 10; ++attempt ) {
-			const float travelTime = distance / speed;
+			const float travelTime = distance / arc.speed;
 			idVec3		velocity   = delta / travelTime;
 			velocity.z -= 0.5f * gravity * travelTime;
 			if ( velocity.z > 0 &&
@@ -316,20 +312,8 @@ bool jkxHowler::TryJump( const idVec3 &offset, bool retry ) {
 				}
 				return true;
 			}
-			// NPC_Jump alternates higher and lower arcs around the original speed.
-			if ( ( attempt & 1 ) && !belowBlocked ) {
-				speed = originalShotSpeed - 50 * ++belowTries;
-			} else if ( !aboveBlocked ) {
-				speed = originalShotSpeed + 50 * ++aboveTries;
-			} else {
+			if ( !arc.Next( attempt ) ) {
 				break;
-			}
-			if ( speed > 500 ) {
-				speed		 = 500;
-				aboveBlocked = true;
-			} else if ( speed < 30 ) {
-				speed		 = 30;
-				belowBlocked = true;
 			}
 		}
 	}

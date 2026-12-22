@@ -28,6 +28,7 @@ public:
 	~idWorldspawn( );
 
 	void Spawn( void );
+	bool OnLadder( const idVec3 &feet ) const;
 
 	enum {
 		EVENT_SHADER_REMAP = idEntity::EVENT_MAXEVENTS,
@@ -52,6 +53,9 @@ public:
 	void Restore( idRestoreGame *savefile );
 
 private:
+	void ReadLadders( );
+	idList<int>					  ladderEnds;
+	idList<idPlane>				  ladderPlanes;
 	idList<jkx::missileSpeedMP_t> missileSpeeds;
 	void StartStorms( );
 	void Event_RainThink( int source, int count );

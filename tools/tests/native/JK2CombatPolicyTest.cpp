@@ -1738,6 +1738,16 @@ static_assert( jkx::AllyJediDelay( 4501 ) == 500 );
 #include "N2SharedTest.inl"
 #include "N2SPTest.inl"
 #include "N2MPTest.inl"
+#include "N3SharedTest.inl"
+#include "N3SPTest.inl"
+#include "N3MPTest.inl"
+#include "../../../src/game/jkx/ai/Ladder.h"
+static_assert( jkx::LadderCommand( 1, true, false, false ) == 127 );
+static_assert( jkx::LadderCommand( -1, true, false, false ) == 0 );
+static_assert( jkx::LadderCommand( -1, false, false, false ) == -127 );
+static_assert( jkx::LadderCommand( 0, false, false, false ) == 0 );
+static_assert( jkx::LadderCommand( 1, false, true, false ) == 0 );
+static_assert( jkx::LadderCommand( 1, false, true, true ) == 127 );
 #include "SaberReleaseMPTest.inl"
 #include "SaberMissileJK3MPTest.inl"
 #include "SaberGuardMPTest.inl"

@@ -1,3 +1,5 @@
+#include "../../sp/ai/NavigationJump.h"
+
 // NPC_spawn supplies SCF_NAV_CAN_JUMP independently of the current
 // animation, retry window and floor contact checked by NPC_CanTryJump.
 bool jkxNPC::CanJumpEdgeJK3( ) const {
@@ -9,7 +11,9 @@ bool jkxNPC::CanJumpEdgeJK3( ) const {
 
 void jkxNPC::ClearJumpEdgeJK3( ) {
 	if ( spawnArgs.FindKey( "waypointJumpBackup" ) ) {
-		StopMove( MOVE_STATUS_DONE );
+		if ( !aifl.scripted ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
 		spawnArgs.Delete( "waypointJumpBackup" );
 	}
 	if ( spawnArgs.FindKey( "waypointJumpTime" ) ) {
@@ -22,6 +26,8 @@ void jkxNPC::ClearJumpEdgeJK3( ) {
 		spawnArgs.Delete( "waypointJumpTime" );
 	}
 	spawnArgs.Delete( "waypointJumpDest" );
+	spawnArgs.Delete( "waypointJumpTarget" );
+	spawnArgs.Delete( "waypointJumpHilt" );
 }
 
 bool jkxNPC::UpdateJumpEdgeJK3( ) {
@@ -38,14 +44,18 @@ bool jkxNPC::UpdateJumpEdgeJK3( ) {
 		// NPC_JumpBackingUp retries the pending destination without another
 		// random cooldown or a second choice of an outgoing edge.
 		StopMove( MOVE_STATUS_DONE );
-		const bool launched = TryJumpEdgeJK3( destination );
+		idEntityPtr<idEntity> target;
+		const int			  targetId = spawnArgs.GetInt( "waypointJumpTarget" );
+		const bool			  launched =
+			( !targetId || ( target.SetSpawnId( targetId ) && target.GetEntity( ) ) ) &&
+			TryJumpEdgeJK3( destination, target.GetEntity( ), spawnArgs.GetBool( "waypointJumpHilt" ) );
 		if ( !launched ) {
 			ClearJumpEdgeJK3( );
 		}
 		return launched;
 	}
-	if ( !backup && gameLocal.time > spawnArgs.GetInt( "waypointJumpTime" ) && physicsObj.OnGround( ) &&
-		 !InJumpPadFlight( ) ) {
+	if ( !backup && gameLocal.time > spawnArgs.GetInt( "waypointJumpTime" ) &&
+		 jkx::JumpLandedSP( physicsObj.OnGround( ), InJumpPadFlight( ) ) ) {
 		ClearJumpEdgeJK3( );
 		return false;
 	}
@@ -53,7 +63,34 @@ bool jkxNPC::UpdateJumpEdgeJK3( ) {
 	return true;
 }
 
-bool jkxNPC::TryJumpEdgeJK3( const idVec3 &destinationFeet ) {
+// NPC_Jump traces the whole hull in quarter-second chords. A near
+// landing on walkable ground is a success, but the jump target itself
+// and do-not-enter volumes are never landing surfaces.
+static bool ClearJumpArcJK3( jkxNPC &actor, const idVec3 &goal, const idVec3 &velocity, float travel,
+							 idEntity *target ) {
+	const idPhysics &body	  = *actor.GetPhysics( );
+	const idVec3	 start	  = body.GetOrigin( );
+	const int		 mask	  = body.GetClipMask( ) | CONTENTS_AAS_SOLID;
+	idVec3			 previous = start;
+	const int		 duration = Max( 1, int( travel * 1000 ) );
+	trace_t			 trace;
+	for ( int elapsed = 0; elapsed < duration; ) {
+		elapsed			  = Min( duration, elapsed + 250 );
+		const float	 t	  = MS2SEC( elapsed );
+		const idVec3 next = start + velocity * t + body.GetGravity( ) * ( 0.5f * t * t );
+		if ( gameLocal.TraceBounds( &actor, trace, previous, next, body.GetBounds( ), mask, &actor ) ) {
+			return trace.fraction > 0 && !( trace.c.contents & CONTENTS_AAS_SOLID ) &&
+				   ( !target || gameLocal.GetTraceEntity( trace ) != target ) && trace.c.normal.z > 0.7f &&
+				   ( trace.endpos - goal ).LengthSqr( ) < Square( 64.0f );
+		}
+		previous = next;
+	}
+	return gameLocal.TraceBounds( &actor, trace, previous, previous - idVec3( 0, 0, 128 ), body.GetBounds( ),
+								  body.GetClipMask( ), &actor ) &&
+		   ( !target || gameLocal.GetTraceEntity( trace ) != target );
+}
+
+bool jkxNPC::TryJumpEdgeJK3( const idVec3 &destinationFeet, idEntity *target, bool targetHilt ) {
 	const int		   now	  = gameLocal.time;
 	const int		   backup = spawnArgs.GetInt( "waypointJumpBackup" );
 	const idAnimBlend &legs	  = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
@@ -67,8 +104,12 @@ bool jkxNPC::TryJumpEdgeJK3( const idVec3 &destinationFeet ) {
 		 now < spawnArgs.GetInt( "jumpBackupTime" ) || ( !backup && now < spawnArgs.GetInt( "jumpNextCheckTime" ) ) ) {
 		return false;
 	}
+	const bool entity = target || targetHilt;
 	if ( !backup ) {
-		spawnArgs.SetInt( "jumpNextCheckTime", now + DecisionDelay( 1000, 2000 ) );
+		spawnArgs.SetInt( "jumpNextCheckTime", now + DecisionDelay( 1000, jkx::JumpCheckMaxJK3( entity ) ) );
+		if ( target && target->IsType( idActor::Type ) && !target->GetPhysics( )->HasGroundContacts( ) ) {
+			return false;
+		}
 	}
 
 	// NPC_TryJump(position) tests support three origin-to-floor lengths
@@ -77,9 +118,11 @@ bool jkxNPC::TryJumpEdgeJK3( const idVec3 &destinationFeet ) {
 	const idVec3 raised( 0, 0, 24 );
 	const int	 mask = physicsObj.GetClipMask( );
 	trace_t		 trace;
-	gameLocal.TracePoint( this, trace, destinationFeet + raised, destinationFeet - raised * 2, mask, this );
-	if ( trace.fraction >= 1.0f ) {
-		return false;
+	if ( !backup && !entity ) {
+		gameLocal.TracePoint( this, trace, destinationFeet + raised, destinationFeet - raised * 2, mask, this );
+		if ( trace.fraction >= 1.0f ) {
+			return false;
+		}
 	}
 	const char *kind	   = spawnArgs.GetString( "npc_class" );
 	const bool	rocket	   = !idStr::Icmp( kind, "rockettrooper" );
@@ -87,7 +130,7 @@ bool jkxNPC::TryJumpEdgeJK3( const idVec3 &destinationFeet ) {
 	const float rise	   = direction.z;
 	direction.z			   = 0;
 	const float horizontal = direction.Normalize( );
-	if ( horizontal > ( rocket ? 1200 : 750 ) || rise < ( rocket ? -1000 : -450 ) ) {
+	if ( !jkx::JumpInRangeJK3( horizontal, rise, entity, rocket ) ) {
 		return false;
 	}
 	// The wall check precedes the short jump rejection. STEER::Flee
@@ -101,6 +144,8 @@ bool jkxNPC::TryJumpEdgeJK3( const idVec3 &destinationFeet ) {
 			}
 			spawnArgs.SetVector( "waypointJumpDest", destinationFeet );
 			spawnArgs.SetInt( "waypointJumpBackup", now + 1000 );
+			spawnArgs.SetInt( "waypointJumpTarget", target ? gameLocal.GetSpawnId( target ) : 0 );
+			spawnArgs.SetBool( "waypointJumpHilt", targetHilt );
 			spawnArgs.SetInt( "jumpBackupDebounce", now + 5000 );
 			TurnToward( destinationFeet );
 			if ( DebugActions( ) ) {
@@ -109,40 +154,46 @@ bool jkxNPC::TryJumpEdgeJK3( const idVec3 &destinationFeet ) {
 			return true;
 		}
 	}
-	if ( rise == 0 && horizontal <= 128 ) {
+	if ( !jkx::ForceJumpRangeJK3( horizontal, rise ) ) {
 		return false;
 	}
-	// A point trace is not enough for the final landing. Keep the native
-	// hull clear of other actors and reject slopes without walkable support.
-	gameLocal.TraceBounds( this, trace, destinationFeet + raised, destinationFeet - idVec3( 0, 0, 128 ),
-						   physicsObj.GetBounds( ), mask, this );
-	const idEntity *support = gameLocal.GetTraceEntity( trace );
-	if ( trace.fraction <= 0 || trace.fraction >= 1 || trace.c.normal.z < 0.7f ||
-		 ( support && support->IsType( idActor::Type ) ) ) {
-		return false;
+	idVec3 goal = destinationFeet;
+	if ( entity ) {
+		// Target jumps try eight positions in order, not a random side.
+		// A detached hilt has a three-unit radius in WP_SaberLaunch.
+		const float radius =
+			1.5f * ( physicsObj.GetBounds( )[ 1 ].x + ( target ? target->GetPhysics( )->GetBounds( )[ 1 ].x : 3.0f ) );
+		if ( !target || ( target->GetPhysics( )->GetOrigin( ) - goal ).LengthSqr( ) < Square( radius ) ) {
+			int side = spawnArgs.GetInt( "jumpSide" );
+			for ( int attempt = 0; attempt < 8; ++attempt ) {
+				side			   = jkx::JumpSideJK3( side );
+				const idVec3 probe = destinationFeet + idVec3( jkx::JumpOffsetXJK3( side ) * radius,
+															   jkx::JumpOffsetYJK3( side ) * radius, 0 );
+				gameLocal.TraceBounds( this, trace, probe + idVec3( 0, 0, CM_CLIP_EPSILON ), probe - idVec3( 0, 0, 56 ),
+									   physicsObj.GetBounds( ), mask | CONTENTS_AAS_SOLID, this );
+				if ( trace.fraction > 0 && trace.fraction < 1 &&
+					 ( !target || gameLocal.GetTraceEntity( trace ) != target ) ) {
+					goal = probe;
+					break;
+				}
+			}
+			spawnArgs.SetInt( "jumpSide", side );
+		}
 	}
-	const idVec3 goal	  = trace.endpos + idVec3( 0, 0, CM_CLIP_EPSILON );
 	const idVec3 delta	  = goal - start;
 	const float	 distance = delta.Length( );
 	if ( distance < 1 ) {
 		return false;
 	}
 	// NPC_Jump limits the speed before compensating for gravity and tries
-	// alternating arcs. TestTrajectory sweeps the same Q4 actor clip model.
+	// alternating arcs. Do not clamp the gravity-compensated velocity.
 	const float gravity = physicsObj.GetGravity( ).z;
-	const float initial = idMath::ClampFloat( 30, 500, distance );
-	float		speed	= initial;
-	int			below	= 0;
-	int			above	= 0;
-	bool		low		= false;
-	bool		high	= false;
+	jkx::jumpArcJK3_t arc( distance );
 	for ( int attempt = 1; attempt <= 10; ++attempt ) {
-		const float travel	 = distance / speed;
+		const float travel	 = distance / arc.speed;
 		idVec3		velocity = delta / travel;
 		velocity.z -= 0.5f * gravity * travel;
-		if ( velocity.z > 0 && velocity.z + gravity * travel <= 0 &&
-			 TestTrajectory( start, goal, velocity.z, gravity, travel, FLT_MAX, physicsObj.GetClipModel( ), mask, this,
-							 NULL, 0 ) ) {
+		if ( ClearJumpArcJK3( *this, goal, velocity, travel, target ) ) {
 			const bool			  jet	 = rocket || !idStr::Icmp( kind, "bobafett" );
 			const bool			  howler = IsType( jkxHowler::Type );
 			const jk2::jediRank_t rank =
@@ -161,7 +212,7 @@ bool jkxNPC::TryJumpEdgeJK3( const idVec3 &destinationFeet ) {
 				return false;
 			}
 			StopMove( MOVE_STATUS_DONE );
-			TurnToward( destinationFeet );
+			TurnToward( goal );
 			if ( howler ) {
 				animator.PlayAnim( ANIMCHANNEL_ALL, anim, now, 0 );
 			} else {
@@ -173,8 +224,13 @@ bool jkxNPC::TryJumpEdgeJK3( const idVec3 &destinationFeet ) {
 				}
 			}
 			spawnArgs.Delete( "waypointJumpBackup" );
-			spawnArgs.SetVector( "waypointJumpDest", destinationFeet );
+			spawnArgs.SetVector( "waypointJumpDest", goal );
 			spawnArgs.SetInt( "waypointJumpTime", now );
+			if ( IsType( jkxJedi::Type ) ) {
+				spawnArgs.SetFloat( "jumpStartHeight", start.z );
+				spawnArgs.SetBool( "duelJumping", true );
+				spawnArgs.SetInt( "navWeaponUntil", animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) );
+			}
 			spawnArgs.SetInt( "duck", 0 );
 			physicsObj.SetLinearVelocity( velocity );
 			if ( DebugActions( ) ) {
@@ -183,19 +239,8 @@ bool jkxNPC::TryJumpEdgeJK3( const idVec3 &destinationFeet ) {
 			}
 			return true;
 		}
-		if ( ( attempt & 1 ) && !low ) {
-			speed = initial - 50 * ++below;
-		} else if ( !high ) {
-			speed = initial + 50 * ++above;
-		} else {
+		if ( !arc.Next( attempt ) ) {
 			break;
-		}
-		if ( speed > 500 ) {
-			speed = 500;
-			high  = true;
-		} else if ( speed < 30 ) {
-			speed = 30;
-			low	  = true;
 		}
 	}
 	return false;
