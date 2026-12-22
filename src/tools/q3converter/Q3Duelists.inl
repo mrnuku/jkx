@@ -1,3 +1,15 @@
+static void ResolveRebornSkin( assetSet_t &assets, const idStr &model, idStr &skin ) {
+	// G_SetG2PlayerModel leaves the GLM materials active when skin registration fails.
+	// Academy's legacy Reborn GLM embeds the same forc_* materials as model_default.
+	if ( model.Icmp( "reborn" ) == 0 && ( skin.Icmp( "model_forceuser" ) == 0 || skin.Icmp( "model_fencer" ) == 0 ||
+										  skin.Icmp( "model_acrobat" ) == 0 ) ) {
+		assetReference_t overrideSkin;
+		if ( !assets.Find( va( "models/players/reborn/%s.skin", skin.c_str( ) ), overrideSkin ) ) {
+			skin = "model_default";
+		}
+	}
+}
+
 // Raven Academy NPC_stats.cpp. Keep repeated saberStyle and weapon entries.
 static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t> &sources, const char *role,
 							  idDict &profile, bool vehicle = false, bool arena = false, bool lower = false ) {
@@ -471,15 +483,7 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		if ( !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( skin ) ) {
 			return false;
 		}
-		// G_SetG2PlayerModel leaves the GLM materials active when skin registration fails.
-		// Academy's legacy Reborn GLM embeds the same forc_* materials as model_default.
-		if ( model.Icmp( "reborn" ) == 0 && ( skin.Icmp( "model_forceuser" ) == 0 || skin.Icmp( "model_fencer" ) == 0 ||
-											  skin.Icmp( "model_acrobat" ) == 0 ) ) {
-			assetReference_t overrideSkin;
-			if ( !assets.Find( va( "models/players/reborn/%s.skin", skin.c_str( ) ), overrideSkin ) ) {
-				skin = "model_default";
-			}
-		}
+		ResolveRebornSkin( assets, model, skin );
 		// NPC_stats.cpp sets defaults before applying the profile overrides.
 		const int walk = profile.GetInt( "walkSpeed", "90" );
 		const int run  = profile.GetInt( "runSpeed", "300" );

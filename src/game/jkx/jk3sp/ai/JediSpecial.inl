@@ -144,24 +144,33 @@ void jkxJedi::ScepterDamageJK3( bool slam ) {
 
 bool jkxJedi::CultistDestroyer( ) const {
 	return AcademyBehavior( ) && jkx::ForceClass( *this, "reborn" ) &&
-		   !idStr::Icmp( spawnArgs.GetString( "npc_weapon" ), "wp_melee" ) &&
+		   jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_MELEE &&
 		   !idStr::Icmp( spawnArgs.GetString( "npc_type" ), "cultist_destroyer" );
 }
 
 void jkxJedi::DestroyerAttackJK3( idEntity &opponent ) {
-	if ( !spawnArgs.GetBool( "destroyerEnraged" ) ) {
+	if ( jkx::DestroyerEnrageJK3( spawnArgs.GetBool( "destroyerEnraged" ),
+								  spawnArgs.FindKey( "charmUntil" ) != NULL ) ) {
 		spawnArgs.SetBool( "destroyerEnraged", true );
 		spawnArgs.SetInt( "force_rage_until", 0x7fffffff );
 		StartSoundShader( declManager->FindSound( "duelist_rage" ), SND_CHANNEL_POWERUP, SSF_LOOPING, false, NULL );
 	}
 	FaceDuelOpponent( opponent );
+	// Jedi_Combat delays the pursuit as well as the final attack.
+	const int delay = spawnArgs.GetInt( "allyJediDelay" );
+	if ( gameLocal.time < delay ) {
+		StopMove( MOVE_STATUS_DONE );
+		return;
+	}
 	const float distance = EnemyDistance( opponent );
-	if ( !jkx::DestroyerCommitJK3( distance, gameLocal.time, spawnArgs.GetInt( "allyJediDelay" ) ) ) {
+	if ( !jkx::DestroyerCommitJK3( distance, gameLocal.time, delay ) ) {
 		MoveToEnemy( );
 		return;
 	}
 	if ( StartSpecialJK3( "BOTH_FORCE_RAGE", NULL, 0 ) ) {
 		fl.takedamage = false;
+		SetPainDebounceTime( phaseEnd );
+		spawnArgs.SetInt( "force_rage_until", 0x7fffffff );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "JEDI_DESTROYER t=%d actor=%s commit distance=%.2f end=%d\n", gameLocal.time, GetName( ),
 							  distance, phaseEnd );
@@ -184,8 +193,10 @@ void jkxJedi::DestroyerFinishJK3( ) {
 	idEntityPtr<idEntity> opponent;
 	opponent		 = GetEnemy( );
 	const int before = opponent.GetEntity( ) ? opponent.GetEntity( )->health : 0;
-	gameLocal.RadiusDamage( GetPhysics( )->GetAbsBounds( ).GetCenter( ), this, this, this, this,
-							"damage_cultist_destroyer" );
+	// WP_Explode uses currentOrigin, and Jedi_InSpecialMove switches
+	// to TEAM_FREE so former allies can take the blast too.
+	spawnArgs.Set( "npc_team", "free" );
+	gameLocal.RadiusDamage( jkx::OutcastActorOrigin( *this ), this, this, this, this, "damage_cultist_destroyer" );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_DESTROYER t=%d actor=%s explode health=%d->%d\n", gameLocal.time, GetName( ), before,
 						  opponent.GetEntity( ) ? opponent.GetEntity( )->health : 0 );

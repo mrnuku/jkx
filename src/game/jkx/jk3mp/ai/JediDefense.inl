@@ -188,7 +188,8 @@ bool jkxNPC::JediBlockAtJK3MP( const idVec3 &incoming, const idVec3 &motion, flo
 	if ( parry ) {
 		const jkx::saberMoveName_t moveNameGuard = jkx::JediGuardJK3MP( guard );
 		spawnArgs.SetInt( "saberBlocked", moveNameGuard );
-		const int clip = animator.GetAnim( jkx::saberMoveData[ moveNameGuard ].anim );
+		const int clip =
+			animator.GetAnim( jkxSaberMoveController::Clip( moveNameGuard, spawnArgs.GetInt( "saberAnimLevel" ) ) );
 		if ( clip ) {
 			animator.PlayAnim( ANIMCHANNEL_TORSO, clip, now, 0 );
 		}
@@ -307,7 +308,10 @@ void jkxNPC::JediEvasionJK3MP( idActor &target, const idVec3 &heading, const idV
 	}
 	const jkxMultiplayerPlayer *player =
 		target.IsType( jkxMultiplayerPlayer::Type ) ? static_cast<jkxMultiplayerPlayer *>( &target ) : NULL;
-	const jkx::saberFlight_t *flight = player ? &player->SaberFlight( ) : NULL;
+	jkxNPC					 *npc	 = target.IsType( jkxNPC::Type ) && target.GetGameTitle( ) == jkx::GAME_JK3
+										   ? static_cast<jkxNPC *>( &target )
+										   : NULL;
+	const jkx::saberFlight_t *flight = player ? &player->SaberFlight( ) : npc ? &npc->JediFlightJK3MP( ) : NULL;
 	const bool				  flying = jkx::JediFlyingBladeJK3MP( spawnArgs );
 	if ( flight && flight->rank && !jkx::TimerDone( spawnArgs, "taunting", now ) ) {
 		spawnArgs.Delete( "taunting" );
@@ -322,9 +326,8 @@ void jkxNPC::JediEvasionJK3MP( idActor &target, const idVec3 &heading, const idV
 	rvWeapon *weapon = player ? player->weapon : NULL;
 	bool	  swing	 = weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
 					   static_cast<jkxWeaponSaber *>( weapon )->ReadAttackingBlade( base, tip );
-	if ( target.IsType( jkxNPC::Type ) && target.GetGameTitle( ) == jkx::GAME_JK3 &&
-		 target.spawnArgs.GetBool( "saber_active" ) ) {
-		const jkxSaberMoveController &moves = static_cast<jkxNPC &>( target ).ArenaSaberMoves( );
+	if ( npc && target.spawnArgs.GetBool( "saber_active" ) ) {
+		const jkxSaberMoveController &moves = npc->ArenaSaberMoves( );
 		swing = moves.AttackingBlade( ) && moves.ReadBladeSample( 0, gameLocal.framenum, base, tip );
 	}
 	const bool sampled =
@@ -350,7 +353,8 @@ void jkxNPC::JediEvasionJK3MP( idActor &target, const idVec3 &heading, const idV
 			spawnArgs.SetInt( "parryTime", now - 1 );
 		}
 	}
-	const bool lightning = player && player->ForceGlowStateMP( ).lightningUntil > player->ForceGlowTimeMP( );
+	const bool lightning = player ? player->ForceGlowStateMP( ).lightningUntil > player->ForceGlowTimeMP( )
+								  : npc && npc->spawnArgs.GetBool( "force_lightning" );
 	const bool throwing	 = flight && flight->rank && !flight->returning;
 	const bool attacking = swing || lightning || throwing;
 	if ( JediRandomJK3MP( 101 ) >= jkx::JediEvasionChanceJK3MP( swing, lightning ) ) {
@@ -440,7 +444,7 @@ void jkxNPC::RecordParryJK3MP( const idVec3 &point ) {
 	const jkx::saberMoveName_t guard = jkx::SaberParryQuadrant( true, point.z - eye.z, flat * -viewAxis[ 1 ] );
 	spawnArgs.SetInt( "confirmedParry", guard );
 	spawnArgs.SetInt( "saberBlocked", guard );
-	const int anim = animator.GetAnim( jkx::saberMoveData[ guard ].anim );
+	const int anim = animator.GetAnim( jkxSaberMoveController::Clip( guard, spawnArgs.GetInt( "saberAnimLevel" ) ) );
 	if ( anim && animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != anim ) {
 		animator.PlayAnim( ANIMCHANNEL_TORSO, anim, gameLocal.time, 0 );
 	}

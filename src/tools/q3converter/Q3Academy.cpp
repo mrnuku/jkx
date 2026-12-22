@@ -3264,8 +3264,19 @@ bool ReadSmallDroidProfile( assetSet_t &assets, const char *role, idDict &profil
 
 bool ReadArenaNPCProfile( assetSet_t &assets, const char *role, idDict &profile, bool campaign ) {
 	idList<assetReference_t> sources;
-	return assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) &&
-		   ReadActorProfile( assets, sources, role, profile, false, !campaign );
+	if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ||
+		 !ReadActorProfile( assets, sources, role, profile, false, !campaign ) ) {
+		return false;
+	}
+	const idStr requested = idStr( "model_" ) + profile.GetString( "customSkin", "default" );
+	idStr		skin	  = requested;
+	ResolveRebornSkin( assets, profile.GetString( "playerModel" ), skin );
+	if ( skin != requested ) {
+		common->Warning( "jkxQ3Convert: arena skin absent: %s uses Reborn default materials (%s)", role,
+						 requested.c_str( ) );
+		profile.Set( "customSkin", "default" );
+	}
+	return true;
 }
 
 bool BuildArsenalData( assetSet_t &assets, bool academy, idStr &output ) {

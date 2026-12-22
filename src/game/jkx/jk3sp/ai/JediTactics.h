@@ -55,11 +55,15 @@ inline bool JediWallReleaseJK3( int side, float rightDot, int elapsed, int remai
 	return side * rightDot > 0.0f && elapsed > 400 && remaining > 400;
 }
 
-inline bool JediHasOffhandJK3( int style, int bladeIndex, bool equipped, bool active ) {
+constexpr bool JediHasOffhandJK3( int style, int bladeIndex, bool equipped, bool active ) {
 	return style == 6 && bladeIndex == 8 && equipped && active;
 }
 
-inline bool DestroyerCommitJK3( float distance, int now, int allyDelay ) {
+constexpr bool DestroyerEnrageJK3( bool alreadyActive, bool charmed ) {
+	return !alreadyActive && !charmed;
+}
+
+constexpr bool DestroyerCommitJK3( float distance, int now, int allyDelay ) {
 	return now >= allyDelay && static_cast<int>( distance ) <= 32;
 }
 

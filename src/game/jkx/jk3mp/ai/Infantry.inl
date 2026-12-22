@@ -1,5 +1,6 @@
 #include "Infantry.h"
 #include "BobaFett.h"
+#include "../../weapon/WeaponMelee.h"
 
 namespace jkx {
 
@@ -298,6 +299,19 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 		   jkxWeaponFire::Equipped( *opponent ) == jkx::weapon_t::WP_SABER ) ||
 		 now < spawnArgs.GetInt( "weaponUntil" ) || now < spawnArgs.GetInt( "shotTime" ) ||
 		 !jkx::TimerDone( spawnArgs, "attackDelay", now ) ) {
+		return true;
+	}
+	if ( weapon == jkx::weapon_t::WP_MELEE ) {
+		// The shipped arena sends unarmed Reborn to ST_Default. Even the
+		// named Force cultists use ordinary PM_Weapon punches on attack.
+		const int punch =
+			!idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_MELEE1" ) ? 2 : 1;
+		const int clip = animator.GetAnim( punch == 2 ? "BOTH_MELEE2" : "BOTH_MELEE1" );
+		if ( clip ) {
+			animator.PlayAnim( ANIMCHANNEL_TORSO, clip, now, 0 );
+			spawnArgs.SetInt( "weaponUntil", now + 400 );
+			jkxWeaponMelee::PunchJK3MP( *this, eyes, viewAxis, punch );
+		}
 		return true;
 	}
 	const idDict *definition = jkxWeaponFire::Definition( weapon );

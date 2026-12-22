@@ -176,7 +176,9 @@ def stage(args):
                          label, command, args.timeout, render_api="vulkan")
         # Rancor has animation cues for unused clip slots. The converter
         # reports these explicitly and still validates the active bank.
-        failure = r"(?:FATAL )?ERROR:|WARNING: .*jkxQ3Convert:(?! inactive arena cue )"
+        # Missing legacy Reborn skins use the campaign material mapping. Some legacy
+        # Jedi profiles name an absent voice bank and emit no voice bindings.
+        failure = r"(?:FATAL )?ERROR:|WARNING: .*jkxQ3Convert:(?! inactive arena cue | arena skin absent: | arena voice absent: )"
         if f"jkxQ3Convert: {success}" not in log or re.search(failure, log):
             raise RuntimeError(f"Inspect {PROFILE}/jkx/logs/{label}.log")
         keys = {path.relative_to(SOURCE).as_posix() for path in scratch_files(scene, pattern)

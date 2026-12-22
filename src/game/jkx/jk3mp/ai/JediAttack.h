@@ -1,8 +1,20 @@
 #pragma once
 
 #include "../../ai/JediTactics.h"
+#include "../SaberStyle.h"
 
 namespace jkx {
+
+// ClientThink_real forces the equipment stance after the Jedi AI's
+// rank and offense adjustments. The released MP game always forces
+// dual on two equipped hilts, including when both are switched off.
+constexpr int JediEquipmentStyleJK3MP( int requested, bool dual, bool staff, int single, int holstered ) {
+	if ( !dual && !staff ) {
+		return requested;
+	}
+	const saberStylesJK3MP_t rules = { dual ? 6 : 7, staff ? 1 << 7 : 0, 0, 0, 0, single, 0 };
+	return rules.Correct( requested, true, holstered == 1 );
+}
 
 // codemp/bg_public.h forceHandAnims_t, distinct from a player taunt.
 constexpr int handExtendJediTauntJK3MP = 16;

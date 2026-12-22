@@ -1020,7 +1020,7 @@ static idCVar g_friendlySaber( "g_friendlySaber", "0", CVAR_GAME | CVAR_BOOL | C
 							   "Allow idle saber contacts against teammates" );
 
 static bool SaberAllies( const idActor &first, const idActor &second, bool bladeContact = false ) {
-	if ( gameLocal.isMultiplayer && first.IsType( idPlayer::Type ) &&
+	if ( gameLocal.isMultiplayer && ( first.IsType( idPlayer::Type ) || first.IsType( jkxNPC::Type ) ) &&
 		 ( second.IsType( idPlayer::Type ) || second.IsType( jkxNPC::Type ) ) ) {
 		return first.GetInstance( ) != second.GetInstance( ) || jkx::DuelIsolatedMP( first, second ) ||
 			   ( gameLocal.IsTeamGame( ) && first.team == second.team &&
@@ -1079,11 +1079,19 @@ bool GuardHit( const guardCandidate_t &candidate, const idVec3 &start, const idV
 	return at >= 0 && at < distance;
 }
 
-void CollectHeldGuards( const heldBlade_t &sweep, contactPass_t &pass ) {
+void CollectHeldGuards( const heldBlade_t &sweep, contactPass_t &pass, bool arenaContacts ) {
 	const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
-		const heldBlade_t &other = heldBlades[ i ];
+	// Server contact passes append the NPC blade indices only during the
+	// nearest-hit search. CheckBodyParry consumes them before player pairing.
+	const int count = heldBlades.Num( ) + ( arenaContacts ? arenaNPCBlades.Num( ) : 0 );
+	for ( int i = 0; i < count; ++i ) {
+		const bool		   npc	 = i >= heldBlades.Num( );
+		const heldBlade_t &other = npc ? arenaNPCBlades[ i - heldBlades.Num( ) ] : heldBlades[ i ];
 		idActor			  *guard = other.actor.GetEntity( );
+		if ( npc &&
+			 ( !guard || guard->health <= 0 || !guard->spawnArgs.GetBool( "saber_active" ) || guard->IsHidden( ) ) ) {
+			continue;
+		}
 		if ( !guard || guard == sweep.actor.GetEntity( ) || SaberAllies( *guard, *sweep.actor.GetEntity( ), true ) ||
 			 !other.guardLinked ) {
 			continue;
@@ -1621,7 +1629,8 @@ static idActor *FindHiltShove( idActor &owner, const idVec3 &oldBase, idVec3 &ve
 	return &target;
 }
 
-void TraceSaberDamage( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight = false ) {
+void TraceSaberDamage( const heldBlade_t &sweep, contactPass_t &pass, bool inFlight = false,
+					   bool arenaContacts = false ) {
 	pass.flightClashMP = false;
 	pass.breakableHilt = NULL;
 	pass.hiltFraction  = 1.0f;
@@ -1659,7 +1668,7 @@ void TraceSaberDamage( const heldBlade_t &sweep, contactPass_t &pass, bool inFli
 		pass.hiltObstructed = jkx::SaberWristObstructed( *owner, sweep.base, clearance );
 	}
 	if ( !inFlight && ( !sweep.sweptMP || sweep.baseDamage > 1 ) ) {
-		CollectHeldGuards( sweep, pass );
+		CollectHeldGuards( sweep, pass, arenaContacts );
 	}
 	// Outcast WP_SaberDamageTrace traces the base, then samples moving
 	// points along the blade at 8, 20, 32... units, and finally the tip.
@@ -2661,6 +2670,27 @@ float DeflectionDot( const heldBlade_t &swing, const heldBlade_t &guard, const b
 // WP_SaberDamageTrace also asks WP_SaberCanBlock on a body trace.
 // Decide once before either fighter reacts, including the random draws.
 void CheckBodyParry( const heldBlade_t &swing, contactPass_t &pass ) {
+	if ( pass.guard.defender >= heldBlades.Num( ) ) {
+		const heldBlade_t &guard = arenaNPCBlades[ pass.guard.defender - heldBlades.Num( ) ];
+		pass.guard.defender		 = -1;
+		jkxNPC	*npc			 = static_cast<jkxNPC *>( guard.actor.GetEntity( ) );
+		idActor *attacker		 = swing.actor.GetEntity( );
+		if ( npc && attacker ) {
+			// A blade can physically intercept a strike while its owner is
+			// busy. Only a free guard may turn that contact into a parry.
+			pass.blocked = !swing.sweptMP || !pass.victims.Num( );
+			pass.bounce	 = SaberRecoil( saberContact_t::CLASH, int( swing.baseDamage ), swing.style );
+			if ( !guard.attackMP &&
+				 npc->JediCanBlockJK3MP( pass.guard.crossing, swing.baseDamage > 5 ? swing.style : 0 ) ) {
+				ArenaSaberEvent( *npc, jk2::SEF_PARRIED );
+				npc->RecordParryJK3MP( pass.guard.crossing );
+			}
+			if ( attacker->IsType( jkxMultiplayerPlayer::Type ) ) {
+				static_cast<jkxMultiplayerPlayer *>( attacker )->SaberClash( pass.guard.crossing );
+			}
+		}
+		return;
+	}
 	if ( swing.baseDamage <= 0 ) {
 		return;
 	}
@@ -4851,7 +4881,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 	idList<contactPass_t> passes;
 	passes.SetNum( heldBlades.Num( ) );
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
-		TraceSaberDamage( heldBlades[ i ], passes[ i ] );
+		TraceSaberDamage( heldBlades[ i ], passes[ i ], false, gameLocal.GameVariant( ) == gameVariant_t::JK3MP );
 		if ( gameLocal.isMultiplayer ) {
 			CheckBodyParry( heldBlades[ i ], passes[ i ] );
 		} else if ( passes[ i ].guard.defender >= 0 ) {

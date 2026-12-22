@@ -27,7 +27,7 @@ bool jkxNPC::SaberActiveJK3MP( bool automatic, bool active ) {
 		 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER ) {
 		return false;
 	}
-	const int  now	= gameLocal.time;
+	const int now = gameLocal.time;
 	if ( automatic && active && spawnArgs.GetInt( "forceHandExtend" ) == jkx::handExtendJediTauntJK3MP &&
 		 spawnArgs.GetInt( "forceHandExtendTime" ) - now > 200 ) {
 		spawnArgs.Delete( "forceHandExtend" );
@@ -130,9 +130,13 @@ void jkxNPC::Event_BeginJK3MP( ) {
 		PostEventMS( &EV_NPCBeginJK3MP, Max( wait, 1 ) );
 		return;
 	}
-	const char *kind = spawnArgs.GetString( "npc_class" );
-	const bool	jedi =
-		!idStr::Icmp( kind, "reborn" ) || !idStr::Icmp( kind, "shadowtrooper" ) || !idStr::Icmp( kind, "jedi" );
+	const char *kind   = spawnArgs.GetString( "npc_class" );
+	const bool	reborn = !idStr::Icmp( kind, "reborn" ) || !idStr::Icmp( kind, "shadowtrooper" );
+	const bool	jedi   = reborn || !idStr::Icmp( kind, "jedi" );
+	if ( reborn ) {
+		move.turnRate = jkx::RebornYawSpeedJK3MP( spawnArgs.GetFloat( "turn_rate", "90" ), g_npcspskill.GetInteger( ) );
+		spawnArgs.SetFloat( "turn_rate", move.turnRate );
+	}
 	const bool rancor = !idStr::Icmp( kind, "rancor" );
 	fl.noknockback	  = rancor || !idStr::Icmp( kind, "wampa" );
 	health = jkx::NPCInitialHealthJK3MP( spawnArgs.GetInt( "npc_map_health" ), spawnArgs.GetInt( "npc_profile_health" ),
@@ -145,6 +149,7 @@ void jkxNPC::Event_BeginJK3MP( ) {
 	jkx::InitNPCLoadout( *this, jkx::gameVariant_t::JK3MP );
 	if ( jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ) {
 		ArenaSaberMoves( );
+		JediEquipmentStyleJK3MP( );
 		jkx::JediClearTimers( spawnArgs, jkx::gameVariant_t::JK3MP, gameLocal.time );
 	}
 	// NPC_Begin binds NPC_PainFunc once after weapon selection. A later
@@ -452,6 +457,9 @@ void jkxNPC::DroidHeadOffJK3MP( ) {
 }
 
 bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_HILT_FLIGHT && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		return ReceiveJediFlightJK3MP( time, msg );
+	}
 	if ( ( event == EVENT_SABER_ON || event == EVENT_SABER_OFF ) && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		spawnArgs.SetBool( "saber_active", event == EVENT_SABER_ON );
 		return true;
@@ -618,22 +626,22 @@ void jkxNPC::ThinkJK3MP( ) {
 			spawnArgs.Delete( "forceHandExtend" );
 			spawnArgs.Delete( "forceHandExtendTime" );
 		}
-		jediRetreatJK3MP			   = false;
-		jediCommandJK3MP			   = false;
-		jediMacroJK3MP				   = false;
-		jediForwardJK3MP			   = 0;
-		jediRightJK3MP				   = 0;
-		jediUpJK3MP					   = 0;
-		jediChargeJK3MP				   = 0;
+		jediRetreatJK3MP = false;
+		jediCommandJK3MP = false;
+		jediMacroJK3MP	 = false;
+		jediForwardJK3MP = 0;
+		jediRightJK3MP	 = 0;
+		jediUpJK3MP		 = 0;
+		jediChargeJK3MP	 = 0;
 		if ( jediDuckJK3MP && jkx::TimerDone( spawnArgs, "duck", gameLocal.time ) ) {
 			SetCombatPointCrouch( false );
 			jediDuckJK3MP = false;
 		}
 		nextSenseJK3MP =
 			gameLocal.time + jkx::BehaviorIntervalJK3MP( role, g_npcspskill.GetInteger( ), spawnArgs.GetInt( "rank" ) );
-		const bool classFirst		   = role == jkx::specialistMP_t::Rancor || role == jkx::specialistMP_t::Wampa ||
-										 role == jkx::specialistMP_t::Fett;
-		const bool waiting			   = WaitingForOrder( ) && !( classFirst && ForcedMarch( ) && !CinematicOrder( ) );
+		const bool classFirst = role == jkx::specialistMP_t::Rancor || role == jkx::specialistMP_t::Wampa ||
+								role == jkx::specialistMP_t::Fett;
+		const bool waiting	  = WaitingForOrder( ) && !( classFirst && ForcedMarch( ) && !CinematicOrder( ) );
 		const jkx::droidOrder_t droid =
 			waiting || role != jkx::specialistMP_t::Droid ? jkx::droidOrder_t::Other : jkx::ArenaDroidOrder( *this );
 		if ( droid == jkx::droidOrder_t::Headless || droid == jkx::droidOrder_t::Spin ||
@@ -686,9 +694,19 @@ void jkxNPC::ThinkJK3MP( ) {
 		gameLocal.Printf( "JKX_NPC_AI role=%s entity=%d time=%d\n", gameLocal.isClient ? "client" : "server",
 						  entityNumber, gameLocal.time );
 	}
+	if ( arenaSaberMoves.get( ) && !aifl.dead && health > 0 && !IsHidden( ) ) {
+		JediWeaponCommandJK3MP( );
+	}
 	idAI::Think( );
 	if ( arenaSaberMoves.get( ) ) {
 		arenaSaberMoves->UpdateNPCJK3MP( *this, spawnArgs.GetInt( "saberAnimLevel" ) );
+		JediFlightUpdateJK3MP( );
+		// NPC_ExecuteBState strips both buttons from last_ucmd unless
+		// the script requested a held attack. Never repeat a tap.
+		if ( spawnArgs.GetInt( "attackHoldTime" ) <= gameLocal.time ) {
+			jediAttackJK3MP	   = false;
+			jediAltAttackJK3MP = false;
+		}
 	}
 	DroidLookJK3MP( );
 	PresentHiltsJK3MP( );

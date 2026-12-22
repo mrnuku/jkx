@@ -108,14 +108,14 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 6,303 indexed functions under `src/game/jkx/`, 3,259 have an owner or block link. Reverse triage covers 1,631 functions, including 1,254 without those links. 1,790 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 6,326 indexed functions under `src/game/jkx/`, 3,272 have an owner or block link. Reverse triage covers 1,631 functions, including 1,254 without those links. 1,800 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 1691 | 568 | 341 | 93 | 0 | 194 | 0 |
+| JK2SP | 1693 | 568 | 341 | 93 | 0 | 194 | 0 |
 | JK2MP | 1128 | 251 | 118 | 13 | 0 | 78 | 0 |
-| JK3SP | 2069 | 754 | 357 | 91 | 0 | 229 | 0 |
-| JK3MP | 1668 | 291 | 126 | 17 | 0 | 93 | 0 |
+| JK3SP | 2072 | 754 | 357 | 91 | 0 | 229 | 0 |
+| JK3MP | 1678 | 291 | 126 | 17 | 0 | 93 | 0 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
@@ -360,7 +360,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Presentation | 166 | 36 | 56 | 4 | 11 | 10 | 5 | 25 | 6 | 15 | 1 | 173 |
 | Systems | 17 | 26 | 6 | 0 | 0 | 2 | 0 | 5 | 1 | 0 | 1 | 32 |
 | Npc | 2 | 74 | 3 | 0 | 12 | 21 | 0 | 32 | 33 | 38 | 1 | 971 |
-| Jedi | 0 | 28 | 0 | 0 | 2 | 1 | 0 | 12 | 13 | 12 | 0 | 251 |
+| Jedi | 0 | 28 | 0 | 0 | 4 | 1 | 0 | 12 | 13 | 13 | 0 | 267 |
 | Saber | 72 | 42 | 16 | 0 | 83 | 5 | 11 | 57 | 25 | 6 | 1 | 459 |
 | Weapon | 34 | 17 | 25 | 0 | 2 | 3 | 0 | 13 | 2 | 2 | 0 | 845 |
 | Force | 9 | 24 | 17 | 0 | 1 | 0 | 2 | 4 | 3 | 1 | 0 | 370 |
@@ -369,7 +369,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 0 | 28 | 0 | 0 | 0 | 2 | 0 | 33 | 0 | 0 | 53 |
 | Bots | 0 | 0 | 39 | 0 | 0 | 0 | 1 | 0 | 7 | 0 | 0 | 44 |
 | Vehicle | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 15 | 0 | 0 | 0 | 12 |
-| Total | 442 | 514 | 270 | 5 | 152 | 60 | 45 | 241 | 187 | 126 | 6 | 5348 |
+| Total | 442 | 514 | 270 | 5 | 154 | 60 | 45 | 241 | 187 | 127 | 6 | 5364 |
 
 ### Sharing by variant
 
@@ -377,10 +377,10 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 1,141 | 1,069 | 12 | 60 |
+| JK2SP | 1,142 | 1,070 | 12 | 60 |
 | JK2MP | 772 | 718 | 9 | 45 |
-| JK3SP | 1,468 | 1,069 | 158 | 241 |
-| JK3MP | 1,173 | 718 | 268 | 187 |
+| JK3SP | 1,471 | 1,070 | 160 | 241 |
+| JK3MP | 1,176 | 718 | 271 | 187 |
 
 ### Candidate overlap
 
@@ -395,24 +395,24 @@ Of 220 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
 | Common | 521 | 401 |
-| SP | 1396 | 1024 |
+| SP | 1398 | 1026 |
 | MP | 927 | 707 |
 | JK2 | 3 | 2 |
-| JK3 | 90 | 52 |
+| JK3 | 91 | 53 |
 | JK2SP | 112 | 78 |
 | JK2MP | 18 | 3 |
-| JK3SP | 446 | 312 |
-| JK3MP | 409 | 302 |
-| Other | 239 | 189 |
+| JK3SP | 447 | 313 |
+| JK3MP | 420 | 312 |
+| Other | 240 | 190 |
 
 
 ## Semantic blocks
 
 2516 explicit mappings · 2401 whole function · 115 partial function · 395 common · 1007 specialized.
 
-10,396 indexed symbols · 118,844 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,396 indexed symbols · 118,795 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-4916 unchanged | 2405 relocated | 75 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+4935 unchanged | 2405 relocated | 75 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 3519 invalidated review axes across 799 responsibilities. Prior evidence stays in the register.
 
@@ -436,7 +436,7 @@ The four columns partition the unmapped total above. Pending means at least one 
 | jk3mp | 310 | 3 | 24 | 0 |
 | jk3sp | 90 | 1 | 25 | 0 |
 
-27,244 dependent paths are listed in `.tmp/sourcemap/blocks.json`. The direct findings follow.
+27,228 dependent paths are listed in `.tmp/sourcemap/blocks.json`. The direct findings follow.
 
 - jk2mp bots.library-lifetime · pending behavior, callTree via bots.library-lifetime.mp.owner1 · runtime requalification required
 - jk3mp bots.library-lifetime · pending behavior, callTree via bots.library-lifetime.mp.owner1 · runtime requalification required

@@ -739,21 +739,32 @@ static void TestDuelistSpawners( ) {
 { classname NPC_spawner NPC_type rebornacrobat }
 { classname NPC_Reborn NPC_type unsupported }
 { classname NPC_Alora spawnflags 1 }
+{ classname NPC_Cultist_Destroyer NPC_type reborn }
 )map";
 	idList<unsigned char> bytes	 = EntityFixture( text, sizeof( text ) );
 	bspView_t			  bsp;
 	entityView_t		  entities;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "Jedi spawner fixture" );
 	const char *outcast[]  = { NULL,   "rebornforceuser", "rebornfencer", "shadow_pair", NULL, NULL, NULL, NULL, NULL,
-							   "luke", "rebornacrobat",	  NULL,			  NULL };
+							   "luke", "rebornacrobat",	  NULL,			  NULL,			 NULL };
 	const char *campaign[] = {
-		NULL,		 "rebornforceuser", "rebornfencer", "shadow_pair", "jedi_pair",		"jedimaster",
-		NULL,		 "tavion_scepter",	"kyle_boss",	"luke",		   "rebornacrobat", NULL,
-		"alora_dual" };
-	const char *arena[] = {
-		NULL,		 "rebornforceuser",	  "rebornfencer", "shadowtrooper2", "jedi",			 "jedimaster",
-		NULL,		 "tavion_sith_sword", "kyle",		  "luke",			"rebornacrobat", NULL,
-		"alora_dual" };
+		NULL,		  "rebornforceuser",  "rebornfencer", "shadow_pair", "jedi_pair",	  "jedimaster",
+		NULL,		  "tavion_scepter",	  "kyle_boss",	  "luke",		 "rebornacrobat", NULL,
+		"alora_dual", "cultist_destroyer" };
+	const char *arena[] = { NULL,
+							"rebornforceuser",
+							"rebornfencer",
+							"shadowtrooper2",
+							"jedi",
+							"jedimaster",
+							NULL,
+							"tavion_sith_sword",
+							"kyle",
+							"luke",
+							"rebornacrobat",
+							NULL,
+							"alora_dual",
+							"cultist" };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t &type = *entities.Find( i, "classname" );
 		const char			 *jk2  = DuelistSpawner( entities, i, type, false, false ).role;
