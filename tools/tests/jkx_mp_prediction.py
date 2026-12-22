@@ -3259,6 +3259,10 @@ def run(args):
                 if i == args.clients:
                     if args.crossing:
                         commands.append("waitMsec 1500")
+                    if args.dual_throw:
+                        # The contact spawns put the target hull 78 units into the 80-unit launch trace.
+                        commands += ["set in_movementProbe _back", "waitMsec 240",
+                                     'set in_movementProbe ""', "waitMsec 500"]
                     commands += ["set in_presentationViewProbeZoom 1", "waitMsec 430",
                                  "set in_presentationViewProbeZoom 0", "waitMsec 2200"]
                 elif not args.throw_guard and not args.crossing:

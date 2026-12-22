@@ -5008,3 +5008,23 @@ The staged Jaden, alternate human and dual Reborn declarations resolved the 24 p
 | Sound and asset binding | [SaberCatalog](../../src/tools/q3converter/Q3Sabers.inl "SaberCatalog") handles numbered cue banks and explicit loops. Academy SP uses the primary hum for either held hand. Academy MP suppresses duplicate samples across hands. OpenJK adds campaign spin and swing overrides beyond the release. The fall draw at wp_saber.cpp 5317 selects 1 through 7. The installed archives supply 1 through 6. Check a detached sword against the converter diagnostic for the missing seventh sample. |
 | Arena feedback | CODE-mp cg_event.c 1432–1487 and Academy cg_event.c 2197–2402 separate hits from blocks. [SaberHitMP](../../src/game/jkx/mp/SaberFeedback.inl "jkxMultiplayerPlayer::SaberHitMP") sends 38 payload bytes through a new reliable entity event. Match module builds on both peers. Snapshot and save layouts are unchanged. Compare two victims on one tick, a stale life and an event before the spawn snapshot. Native smoke and sparks supply the burst count and contact class. Exact retail tier particle assets still belong to effect conversion. |
 | Menu dependency | Both Academy UI implementations require a character preview scene and a pending hilt selection. The campaign summary and MP Force editor do not provide that scene. The presentation owner must supply the equipment editor and a preview actor before UI_SaberAttachToChar can be checked for a single hilt, a staff, two hands and cancel. Both menu outcomes remain missing. |
+
+### S9 campaign qualification
+
+At `b6eb8aa23`, 267 of the 273 unfinished outcomes from intake now have source implementations. S9 accounted for 38 of them (3 JK2SP, 7 JK2MP, 13 JK3SP, 15 JK3MP). The six remaining Academy entries cover three dependencies in both modes.
+
+* **Equipment** needs a verified wrist socket from native model conversion. Check both forearm transforms with a wrist profile before enabling the binding.
+* **Splash** needs the specialist NPC owner to classify creature victims at N10 and combat to distinguish explosive deaths in SP. Compare excluded and ordinary victims at the same radius and inspect the kill attribution.
+* **Menu preview** needs the character editor scene described above. Check attach, replace and cancel with single, staff and dual configurations.
+
+The LLVM 23.1.7 Release module in the build tree and staged runtime shared SHA-256 `A1ED7398356E9FF3BF3FCCA49D703D942AD6A437B84E3178596BEC4A50492326`. Fresh clangd diagnostics reported no errors in 12 translation units. Native combat policy, saber sweep, Q3 BSP and Raven text tests passed.
+
+The following Vulkan checks used muted 720p clients on the secondary display with isolated profiles. These samples cover specific observations. They leave visual and audible fidelity, third-party live interference, acrobatics coverage and general gameplay verification open.
+
+| Fixture | Observed result |
+|---|---|
+| Academy saber configuration and mixed Jedi | Yavin1b switched between dual and staff, changed colors and restored configuration and lock saves. The Pit guard passed. Pit2 ran Academy Luke against Outcast Tavion after native roster refresh. The roster check now distinguishes reused animation samples from duplicate voice bank entries. |
+| MP contact, throw, lock and replay | The Outcast hit replicated health 40 from 100. Academy consumed shields before reaching 55 health. Outcast guard turned the throw after 144 ms. A rejected attack retried through start, attack and recovery. Both clients observed lock release and the Academy dual throw through outbound, returning and held states. |
+| FFA Raven and FFA2 | Two clients per arena passed HUD, board, scale and Stock checks with 60 and 71 HUD samples respectively. The [private duel cases](jkx-modes-source-inventory.md#s9-private-duel-resolution) ran separately in the contact arena. |
+
+The Academy dual throw initially never launched. The facing contact spawns are 96 units apart. The target half-width of 15 and the trace radius of 3 bring the first obstruction to 78, inside the required 80. The fixture backs away for 240 ms and settles for 500 ms before the same request. Both clients retained the offhand and observed phases 1, 2 and 0. No gameplay clearance rule changed.

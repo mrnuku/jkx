@@ -97,7 +97,17 @@ def roster():
         assert f"entityDef voice_{speaker}" in profile
         shaders = (game / f"sound/jk3_{speaker}.sndshd").read_text()
         paths = re.findall(r"^sound/jk3/[^\s]+\.wav$", shaders, re.M)
-        assert len(paths) == len(set(paths)) == count, (speaker, len(paths))
+        # Animation frame shaders reuse the corresponding voice samples.
+        # Require the exact aliases and keep the original bank unique.
+        aliases = {"land1", "jump1"}
+        if speaker != "tusken":
+            aliases.add("choke1")
+        frames = re.findall(rf"^jk3/npc/{speaker}/snd_jk3frame_0_(\w+)\n\{{([^}}]*)\}}", shaders, re.M)
+        assert len(frames) == len(aliases) and {key for key, _ in frames} == aliases, speaker
+        for key, body in frames:
+            sample = f"sound/jk3/{speaker}_{key}.wav"
+            assert re.findall(r"^sound/\S+", body, re.M) == [sample] and paths.count(sample) == 2, sample
+        assert len(paths) - len(frames) == len(set(paths)) == count, (speaker, len(paths))
         assert all((game / path).stat().st_size > 44 for path in paths)
     assert infantry_models["gran"] == infantry_models["gran2"]
     assert len(set(infantry_models.values())) == 7

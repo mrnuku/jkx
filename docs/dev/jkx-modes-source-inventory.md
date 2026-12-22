@@ -1308,3 +1308,5 @@ All five native suites passed (combat policy, saber sweep, BSE particle math, BS
 ### S9 private duel resolution
 
 Raven JK2MP g_active.c 1156–1220 and Academy g_active.c 2463–2531 check both participants before declaring a winner. [Private duel execution](../../src/game/jkx/mp/PrivateDuel.inl) lets the authority observe the complete death frame, resolves simultaneous deaths as a draw and restores a living winner up to maximum health without stripping overhealth. Distance, disconnect and spectator exits clear ownership. Third parties remain excluded. Localized messages use the existing match event path. This mode consumes the shared [saber feedback](jkx-saber-source-inventory.md#s9-blades-and-duel-feedback) and leaves player snapshot layout unchanged.
+
+Two-client Vulkan runs passed Outcast victory and spectator exit, plus Academy simultaneous death and disconnect. Both clients cleared the duel. Native policy checks cover third-party exclusion and the 1024-unit separation threshold. A live third participant and distance abort remain unverified. See [S9 qualification](jkx-saber-source-inventory.md#s9-campaign-qualification).
