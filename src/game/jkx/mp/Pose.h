@@ -63,6 +63,19 @@ constexpr float ChestAngleJK3MP( float spine, float turn ) {
 	return spine ? ( spine + turn ) * 0.5f : turn;
 }
 
+struct lookYawJK3MP_t {
+	float chest;
+	float neck;
+	float head;
+};
+
+// BG_G2ClientNeckAngles limits only the pose. Feeding these tighter
+// asymmetric bounds back into BG_UpdateLookAngles changes the return.
+constexpr lookYawJK3MP_t LookYawJK3MP( float smoothed, float spine ) {
+	const float yaw = smoothed < -55.0f ? -55.0f : smoothed > 50.0f ? 50.0f : smoothed;
+	return { ChestAngleJK3MP( spine, yaw * 0.1f ), yaw * 0.3f, yaw * 0.6f };
+}
+
 struct lookTargetJK3MP_t {
 	int life	   = 0;
 	int spawnId	   = 0;

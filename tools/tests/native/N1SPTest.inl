@@ -1,3 +1,4 @@
+#include "src/game/jkx/ai/Gaze.h"
 #include "src/game/jkx/sp/ai/Perception.h"
 #include "src/game/jkx/ai/StormtrooperTactics.h"
 
@@ -12,10 +13,9 @@ static_assert( jkx::CloseNoticeSP( false, true, false, true, 39 ) &&
 			   !jkx::CloseNoticeSP( true, true, false, true, 39 ) );
 static_assert( jkx::CloseNoticeSP( true, false, true, true, 99 ) &&
 			   !jkx::CloseNoticeSP( false, false, true, true, 100 ) );
-static_assert( !jkx::ReleaseLookSP( 100, 100, true, true, false ) &&
-			   jkx::ReleaseLookSP( 101, 100, true, true, false ) );
-static_assert( !jkx::ReleaseLookSP( 100, 0, true, false, true ) && jkx::ReleaseLookSP( 100, 0, true, true, true ) );
-static_assert( jkx::ReleaseLookSP( 100, 0, false, false, false ) );
+static_assert( !jkx::ReleaseLook( 100, 100, true, true, false ) && jkx::ReleaseLook( 101, 100, true, true, false ) );
+static_assert( !jkx::ReleaseLook( 100, 0, true, false, true ) && jkx::ReleaseLook( 100, 0, true, true, true ) );
+static_assert( jkx::ReleaseLook( 100, 0, false, false, false ) );
 static_assert( jk2::TrooperVisibilityLoss( true, true, false, true ) == 0.1f );
 static_assert( jk2::TrooperVisibilityLoss( true, true, true, true ) == 0.0f );
 static_assert( jk2::TrooperVisibilityLoss( false, true, false, true ) == 0.35f );

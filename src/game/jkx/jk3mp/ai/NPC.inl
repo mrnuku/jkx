@@ -5,6 +5,8 @@
 #include "Specialist.h"
 #include "JediSpecial.h"
 #include "../../mp/Damage.h"
+#include "../../mp/Pose.h"
+#include "../../weapon/SaberEquipment.h"
 #include "../../weapon/SaberOffense.h"
 #include "../../ai/JediAggression.h"
 #include "../../ai/JediRoam.h"
@@ -544,16 +546,16 @@ bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 	if ( event != EVENT_DROID_LOOK || GetGameTitle( ) != jkx::GAME_JK3 ) {
 		return idAI::ClientReceiveEvent( event, time, msg );
 	}
-	if ( time >= droidLookMessage && msg.GetRemainingData( ) == 4 ) {
-		droidLookMessage = time;
-		droidLookSpawn	 = msg.ReadLong( );
+	if ( time >= actorLookMessage && msg.GetRemainingReadBits( ) == 32 ) {
+		actorLookMessage = time;
+		actorLookSpawn	 = msg.ReadLong( );
 	}
 	return true;
 }
 
 void jkxNPC::ClientPredictionThink( ) {
 	if ( gameLocal.isClient && gameLocal.isNewFrame && GetGameTitle( ) == jkx::GAME_JK3 ) {
-		DroidLookJK3MP( );
+		ActorLookJK3MP( );
 	}
 	idAI::ClientPredictionThink( );
 	if ( gameLocal.isClient && gameLocal.isNewFrame && GetGameTitle( ) == jkx::GAME_JK3 ) {
@@ -562,23 +564,57 @@ void jkxNPC::ClientPredictionThink( ) {
 	}
 }
 
-void jkxNPC::DroidLookJK3MP( ) {
-	if ( idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r5d2" ) ) {
-		return;
-	}
+void jkxNPC::ActorLookJK3MP( ) {
 	const int  now	   = gameLocal.time;
-	const bool visible = health > 0 && !IsHidden( );
+	const bool visible = health > 0 && !IsHidden( ) && !af.IsActive( );
+	const bool droid   = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r5d2" );
 	idEntity  *target  = NULL;
 	if ( gameLocal.isServer ) {
+		// Check after this command's enemy acquisition, before publishing
+		// the target. An expired or competing greeting yields immediately.
+		if ( lookTarget || spawnArgs.FindKey( "temporaryLookId" ) ) {
+			CheckLookTarget( );
+		}
 		if ( visible ) {
 			target = lookTarget ? lookTarget.GetEntity( ) : GetEnemy( );
 		}
+		if ( target && !droid ) {
+			// WP_SaberStartMissileBlockCheck copies the explicit NPC gaze
+			// even without a saber. Its early weapon and posture gates still apply.
+			const idDict *saber = jkx::SaberDefinition( spawnArgs.GetString( "saber" ) );
+			if ( spawnArgs.GetInt( "weaponUntil" ) > now || ( saber && !saber->GetBool( "activeBlocking", "1" ) ) ||
+				 jk2::InKnockdown( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), now ) ) {
+				target = NULL;
+			}
+		}
+	} else if ( visible && actorLookSpawn && now - actorLookMessage < 1000 ) {
+		idEntityPtr<idEntity> look;
+		look.SetSpawnId( actorLookSpawn );
+		target = look.GetEntity( );
+	}
+	if ( target && ( target->GetInstance( ) != GetInstance( ) || target->fl.networkStale ) ) {
+		target = NULL;
+	}
+	if ( !droid && !target && !actorLookUntil && !actorLookSpawn ) {
+		return;
+	}
+	const jointHandle_t joint = animator.GetJointHandle( "cranium" );
+	const jointHandle_t chest = droid ? INVALID_JOINT : animator.GetJointHandle( "thoracic" );
+	const jointHandle_t neck  = droid ? INVALID_JOINT : animator.GetJointHandle( "cervical" );
+	// Match the humanoid rig, not a model path. The wampa also has all
+	// three neck-chain joints but lacks the humanoid Motion bolt.
+	const bool humanoid = !droid && joint != INVALID_JOINT && chest != INVALID_JOINT && neck != INVALID_JOINT &&
+						  animator.GetJointHandle( "Motion" ) != INVALID_JOINT && !IsInVehicle( );
+	if ( !droid && !humanoid ) {
+		target = NULL;
+	}
+	if ( gameLocal.isServer ) {
 		// Send the chosen target, not a stream of bone matrices. Refresh
 		// while looking so late entrants can resume a persistent gaze.
 		const int next = target ? gameLocal.GetSpawnId( target ) : 0;
-		if ( jkx::SendDroidLookJK3MP( droidLookSpawn, next, now - droidLookMessage ) ) {
-			droidLookSpawn	 = next;
-			droidLookMessage = now;
+		if ( jkx::SendDroidLookJK3MP( actorLookSpawn, next, now - actorLookMessage ) ) {
+			actorLookSpawn	 = next;
+			actorLookMessage = now;
 			byte	 buffer[ 4 ];
 			idBitMsg msg;
 			msg.Init( buffer, sizeof( buffer ) );
@@ -586,36 +622,69 @@ void jkxNPC::DroidLookJK3MP( ) {
 			msg.WriteLong( next );
 			ServerSendInstanceEvent( EVENT_DROID_LOOK, &msg, false, -1 );
 		}
-	} else if ( visible && droidLookSpawn && now - droidLookMessage < 1000 ) {
-		idEntityPtr<idEntity> look;
-		look.SetSpawnId( droidLookSpawn );
-		target = look.GetEntity( );
 	}
-	if ( now < droidLookStep ) {
+	if ( !droid ) {
+		if ( !target && !actorLookUntil ) {
+			return;
+		}
+		// CG_G2PlayerAngles levels the gaze before subtracting view angles.
+		// Arena AI replicates yaw alone, so there is no pitch to counter.
+		float desired = 0.0f;
+		if ( target ) {
+			const idVec3 delta = target->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
+			desired			   = idMath::AngleNormalize180( delta.ToYaw( ) - move.current_yaw );
+			actorLookUntil	   = now + 1000;
+		}
+		const bool smoothing		  = visible && humanoid && actorLookUntil > now;
+		actorHeadYaw				  = jkx::LookAngleJK3MP( actorHeadYaw, desired, 70.0f, smoothing );
+		const jkx::lookYawJK3MP_t yaw = jkx::LookYawJK3MP( actorHeadYaw, 0.0f );
+		if ( smoothing ) {
+			animator.SetJointAxis( chest, JOINTMOD_LOCAL, idAngles( 0, 0, yaw.chest ).ToMat3( ) );
+			animator.SetJointAxis( neck, JOINTMOD_LOCAL, idAngles( 0, 0, yaw.neck ).ToMat3( ) );
+			animator.SetJointAxis( joint, JOINTMOD_LOCAL, idAngles( 0, 0, yaw.head ).ToMat3( ) );
+		} else {
+			actorLookUntil				 = 0;
+			const jointHandle_t joints[] = { chest, neck, joint };
+			for ( jointHandle_t handle : joints ) {
+				if ( handle != INVALID_JOINT ) {
+					animator.ClearJoint( handle );
+				}
+			}
+		}
+		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) && ( !smoothing || now >= actorLookStep ) ) {
+			actorLookStep = now + 250;
+			gameLocal.Printf( "JKX_NPC_LOOK role=%s entity=%d time=%d target=%d desired=%.2f chest=%.2f neck=%.2f "
+							  "head=%.2f active=%d\n",
+							  gameLocal.isClient ? "replica" : "server", entityNumber, now,
+							  target ? target->entityNumber : -1, desired, yaw.chest, yaw.neck, yaw.head,
+							  int( smoothing ) );
+		}
 		return;
 	}
-	droidLookStep			  = now + 50;
-	const jointHandle_t joint = animator.GetJointHandle( "cranium" );
+	if ( now < actorLookStep ) {
+		return;
+	}
+	actorLookStep = now + 50;
 	if ( joint == INVALID_JOINT ) {
 		return;
 	}
 	float desired = move.current_yaw;
-	if ( target && target->GetInstance( ) == GetInstance( ) ) {
+	if ( target ) {
 		const idVec3 eye = target->IsType( idActor::Type ) ? static_cast<idActor *>( target )->GetEyePosition( )
 														   : target->GetPhysics( )->GetOrigin( );
 		// G_CheckLookTarget first subtracts the eye angles. The separate
 		// cranium correction below subtracts the body yaw after smoothing.
 		desired		   = idMath::AngleNormalize180( ( eye - GetEyePosition( ) ).ToYaw( ) - move.current_yaw );
-		droidLookUntil = now + 1000;
+		actorLookUntil = now + 1000;
 	}
-	const bool smoothing = visible && droidLookUntil > now;
-	droidHeadYaw		 = jkx::DroidHeadYawJK3MP( droidHeadYaw, idMath::AngleNormalize180( desired ), smoothing );
+	const bool smoothing = visible && actorLookUntil > now;
+	actorHeadYaw		 = jkx::DroidHeadYawJK3MP( actorHeadYaw, idMath::AngleNormalize180( desired ), smoothing );
 	if ( smoothing ) {
 		// R5 has yaw only. As in the player pose, G2's POSITIVE_X,
 		// NEGATIVE_Y, NEGATIVE_Z puts yaw on the local roll axis.
-		animator.SetJointAxis( joint, JOINTMOD_LOCAL, idAngles( 0, 0, droidHeadYaw - move.current_yaw ).ToMat3( ) );
-	} else if ( droidLookUntil ) {
-		droidLookUntil = 0;
+		animator.SetJointAxis( joint, JOINTMOD_LOCAL, idAngles( 0, 0, actorHeadYaw - move.current_yaw ).ToMat3( ) );
+	} else if ( actorLookUntil ) {
+		actorLookUntil = 0;
 		animator.ClearJoint( joint );
 	}
 }
@@ -809,7 +878,7 @@ void jkxNPC::ThinkJK3MP( ) {
 			jediAltAttackJK3MP = false;
 		}
 	}
-	DroidLookJK3MP( );
+	ActorLookJK3MP( );
 	PresentCloakJK3MP( );
 	PresentHiltsJK3MP( );
 }

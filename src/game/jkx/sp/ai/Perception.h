@@ -19,8 +19,4 @@ constexpr bool CloseNoticeSP( bool academy, bool ducked, bool blade, bool look, 
 	return look && !( academy && ducked ) && distance < ( blade ? 100.0f : 40.0f );
 }
 
-constexpr bool ReleaseLookSP( int now, int deadline, bool valid, bool actor, bool otherEnemy ) {
-	return !valid || ( deadline && deadline < now ) || ( actor && otherEnemy );
-}
-
 } // namespace jkx

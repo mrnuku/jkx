@@ -77,12 +77,26 @@ def overlay(cleanup, scenario="default"):
             stream.write(data)
 
 
+def actor_model(kind):
+    # ExportArenaNPC reuses media for identical model/skin/rig/scale/voice keys.
+    # The class still owns a separate profile, weapon and attack clock.
+    declarations = (net.RUNTIME / "jkx/def/jk3_arena_npcs.def").read_text(errors="replace")
+    profile = re.findall(rf"(?m)^entityDef\s+jk3_arena_npc_{re.escape(kind)}\s*\{{([^}}]*)\}}", declarations)
+    if len(profile) != 1 or f'"npc_type" "{kind}"' not in profile[0]:
+        raise RuntimeError(f"Expected a unique arena NPC profile for {kind}")
+    model = re.findall(r'(?m)^"model"\s+"(jk3_arena_npc_\w+_model)"', profile[0])
+    if len(model) != 1 or not re.search(rf"(?m)^model\s+{model[0]}\s*\{{", declarations):
+        raise RuntimeError(f"Missing arena model declaration for {kind}")
+    return model[0]
+
+
 def samples(log, role, kind):
+    expected_model = actor_model(kind)
     result = {}
     for side, entity, spawn, name, actor, model, tick, origin, channel, anim, start, frame in POSE.findall(log):
         if side != role or actor != kind:
             continue
-        if model != f"jk3_arena_npc_{kind}_model" or int(frame) < 1:
+        if model != expected_model or int(frame) < 1:
             raise RuntimeError(f"{kind} invalid {role} model or frame: {model} {frame}")
         key = (entity, spawn, channel, anim, start)
         result.setdefault(key, []).append((int(tick), tuple(map(float, origin.split(","))), int(frame), name))
@@ -112,6 +126,35 @@ def verify_fire(authority):
     bolts = re.findall(r"E11_LAUNCH time=\d+ shooter=probe_stormtrooper speed=(\d+) damage=(\d+)", authority)
     if not bolts or any(damage != "10" or abs(int(speed) - 2300) > 2 for speed, damage in bolts):
         raise RuntimeError(f"Unexpected Academy NPC E-11 launches: {bolts[:8]}")
+
+
+def verify_look(authority, peers):
+    """Check that the server's target reaches both the original and the late observer."""
+    gaze = re.compile(
+        r"JKX_NPC_LOOK role=(\w+) entity=(\d+) time=\d+ target=(-?\d+) desired=[-\d.]+ "
+        r"chest=([-\d.]+) neck=([-\d.]+) head=([-\d.]+) active=1"
+    )
+
+    def targets(log, role):
+        pairs = set()
+        for source, actor, target, chest, neck, head in gaze.findall(log):
+            if source != role or int(target) < 0:
+                continue
+            # Sampling can differ by one command. Compare ownership and
+            # local joint weights, never exact angles across peer clocks.
+            x, y, z = map(float, (chest, neck, head))
+            if abs(3 * x - y) > .025 or abs(2 * y - z) > .025 or not -33 <= z <= 30:
+                raise RuntimeError(f"Bad {role} gaze split {actor=} {target=} {x=} {y=} {z=}")
+            pairs.add((actor, target))
+        return pairs
+
+    sent = targets(authority, "server")
+    for slot, log in enumerate(peers, 1):
+        shared = sent & targets(log, "replica")
+        expected = {key[0] for kind in WEAPONS for key in samples(authority, "server", kind)}
+        if not expected or expected - {actor for actor, _ in shared}:
+            raise RuntimeError(f"Missing infantry gaze on client{slot}, {expected=} {shared=}")
+        print(f"client{slot} infantry look pairs {sorted(shared)}")
 
 
 def knockdown_cycle(authority, peers):
@@ -235,6 +278,7 @@ def verify(server_log, clients, scenario="default"):
         print(f"Jedi clashes on both peers {len(shared)} of {len(sent)} including pre-join contacts")
     if scenario == "infantry":
         verify_fire(authority)
+        verify_look(authority, peers)
     for kind in SCENARIOS[scenario]:
         server = samples(authority, "server", kind)
         if kind == "wampa" and scenario == "default":
@@ -327,6 +371,13 @@ def run(args):
                     net.wait(client, path, re.compile(
                         r"JKX_NPC_POSE role=replica [^\n]* type=(?:luke|alora_dual) [^\n]* anim=BOTH_R[1-7]_"),
                         timeout=30, server=server)
+            if args.scenario == "infantry":
+                authority = log.read_text(errors="replace")
+                for kind in WEAPONS:
+                    entity = next(iter(samples(authority, "server", kind)))[0]
+                    target = re.compile(rf"JKX_NPC_LOOK role=replica entity={entity} time=\d+ target=\d+ .*?active=1")
+                    for client, path in zip(jobs[1:], logs, strict=True):
+                        net.wait(client, path, target, timeout=20, server=server)
             if args.scenario == "knockdown":
                 wait_knockdown(jobs, log, logs)
             if args.scenario == "jedi":
