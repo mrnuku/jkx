@@ -336,6 +336,7 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 		return false;
 	}
 	if ( enemy.ent && enemy.ent->health > 0 ) {
+		ReconsiderPlayerSP( );
 		return true;
 	}
 	if ( enemy.checkTime && gameLocal.time - enemy.checkTime < 100 ) {
@@ -619,6 +620,11 @@ void jkxStormtrooper::ThinkNPC( ) {
 		JetEffect( *this, "jet1", DebugActions( ) );
 		JetEffect( *this, "jet2", DebugActions( ) );
 	}
+}
+
+void jkxStormtrooper::BeginAmbush( ) {
+	SaboteurCloak( true );
+	spawnArgs.SetInt( "decloakwait", gameLocal.time + 3000 );
 }
 
 // Keep collision, perception and script ownership independent of the cloak skin.
@@ -952,6 +958,8 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 			return SRESULT_WAIT;
 		}
 	}
+	// The attack state also visits NPC_CheckEnemyExt while the target lives.
+	ReconsiderPlayerSP( );
 	// Raven's NPC_RunBehavior sends eligible SCF_NO_GROUPS actors to the troop
 	// controller before ordinary sniper and grenadier selection. Tusken and Noghri
 	// weapons bypass that formation check even when the flag is set.

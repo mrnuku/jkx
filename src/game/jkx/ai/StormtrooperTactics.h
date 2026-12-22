@@ -24,8 +24,19 @@ enum class notice_t {
 	REALIZED
 };
 
-inline notice_t RateTrooperSight( float distanceRatio, float horizontal, float vertical, float light, float speedRatio,
-								  float turningRatio, float visibilityLoss, bool crouching ) {
+constexpr float TrooperVisibilityLoss( bool swamp, bool targetUnderwater, bool observerUnderwater, bool fog ) {
+	if ( targetUnderwater ) {
+		if ( swamp ) {
+			return observerUnderwater ? 0.0f : 0.1f;
+		}
+		return observerUnderwater ? 0.15f : 0.35f;
+	}
+	return fog ? 0.15f : 0.0f;
+}
+
+constexpr notice_t RateTrooperSight( float distanceRatio, float horizontal, float vertical, float light,
+									 float speedRatio, float turningRatio, float visibilityLoss, bool crouching,
+									 bool swamp = false, bool look = true ) {
 	if ( light < 0.1f || distanceRatio > 1.0f ) {
 		return notice_t::NONE;
 	}
@@ -39,7 +50,7 @@ inline notice_t RateTrooperSight( float distanceRatio, float horizontal, float v
 	if ( crouching ) {
 		rating *= 0.9f;
 	}
-	if ( rating > 0.6f ) {
+	if ( look && rating > ( swamp ? 0.6f * 0.75f : 0.6f ) ) {
 		return notice_t::REALIZED;
 	}
 	return rating > 0.6f * 0.75f * 0.75f ? notice_t::CAUTIOUS : notice_t::NONE;

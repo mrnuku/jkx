@@ -63,6 +63,61 @@ static bool CanLookAtItem( idPlayer &player, const idDict &item ) {
 	return false;
 }
 
+static int FindLocalInterestPointSP( idPlayer &player ) {
+	if ( gameLocal.isMultiplayer || !gameLocal.world ) {
+		return -1;
+	}
+	const idDict &world = gameLocal.world->spawnArgs;
+	const int	  count = world.GetInt( "interest_count" );
+	if ( count <= 0 ) {
+		return -1;
+	}
+	idVec3 eyes;
+	jk2::ActorSightPose( player, eyes, NULL, false );
+	const pvsHandle_t pvs	   = gameLocal.pvs.SetupCurrentPVS( eyes );
+	float			  closest  = idMath::INFINITY;
+	int				  best	   = -1;
+	int				  admitted = 0;
+	const int		  excluded = 1 << idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+	for ( int i = 0; i < count && admitted < 64; ++i ) {
+		if ( world.GetInt( va( "interest_%d_exclude", i ) ) & excluded ) {
+			continue;
+		}
+		++admitted;
+		const idVec3 point = world.GetVector( va( "interest_%d", i ) );
+		const idVec3 delta = point - eyes;
+		if ( !jkx::LocalInterestSP( idMath::Fabs( delta.x ), idMath::Fabs( delta.y ), idMath::Fabs( delta.z ),
+									closest ) ||
+			 !gameLocal.pvs.InCurrentPVS( pvs, point ) ) {
+			continue;
+		}
+		// G_ClearLineOfSight retries a single breakable window here.
+		trace_t trace;
+		gameLocal.TracePoint( &player, trace, eyes, point, MASK_OPAQUE, &player );
+		if ( trace.fraction < 1 ) {
+			idEntity *hit = gameLocal.GetTraceEntity( trace );
+			if ( !hit || hit->health > 100 || hit->spawnArgs.GetInt( "count" ) != 1 ||
+				 idStr::Icmp( hit->spawnArgs.GetString( "source_class" ), "func_breakable" ) ) {
+				continue;
+			}
+			const idVec3 entry = trace.endpos;
+			gameLocal.TracePoint( &player, trace, entry, point, MASK_OPAQUE, hit );
+		}
+		if ( trace.fraction == 1 ) {
+			best	= i;
+			closest = delta.LengthSqr( );
+		}
+	}
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	if ( best >= 0 ) {
+		const char *target = world.GetString( va( "interest_%d_target", best ) );
+		if ( *target ) {
+			player.ActivateNamedTargets( target, "target_interest", &player );
+		}
+	}
+	return best;
+}
+
 static idItem *FindLookItem( idPlayer &player, const idVec3 &origin, const idVec3 &forward ) {
 	idEntity *nearby[ MAX_GENTITIES ];
 	const int count = gameLocal.EntitiesTouchingBounds( &player, idBounds( origin ).Expand( 256.0f ), MASK_ALL,
@@ -107,7 +162,14 @@ idAngles PlayerLookAngles( idPlayer &player, bool aim ) {
 	if ( !enemy && spawnId && item.SetSpawnId( spawnId ) ) {
 		target = item.GetEntity( );
 	}
-	const bool looking = aim && target && !target->IsHidden( );
+	idEntityPtr<idEntity> opponent;
+	if ( state.GetInt( "opponentLookUntil" ) > gameLocal.time &&
+		 opponent.SetSpawnId( state.GetInt( "opponentLookSpawnId" ) ) && opponent.GetEntity( ) ) {
+		target = opponent.GetEntity( );
+	}
+	const int  interest	 = state.GetInt( "lookInterest", "-1" );
+	const bool pointLook = !target && interest >= 0 && gameLocal.world;
+	const bool looking	 = aim && ( pointLook || ( target && !target->IsHidden( ) ) );
 	const bool active = aim && ( looking || state.GetInt( "lookingDebounceTime" ) > gameLocal.time );
 	if ( !active && !state.FindKey( "lastHeadAngles" ) ) {
 		return ang_zero;
@@ -115,7 +177,9 @@ idAngles PlayerLookAngles( idPlayer &player, bool aim ) {
 	idAngles angles = ang_zero;
 	if ( active ) {
 		if ( looking ) {
-			const idVec3 point = enemy ? enemy->GetEyePosition( ) : target->GetPhysics( )->GetOrigin( );
+			const idVec3 point = pointLook ? gameLocal.world->spawnArgs.GetVector( va( "interest_%d", interest ) )
+								 : target->IsType( idActor::Type ) ? static_cast<idActor *>( target )->GetEyePosition( )
+																   : target->GetPhysics( )->GetOrigin( );
 			angles = ( point - player.GetEyePosition( ) ).ToAngles( ) - player.viewAngles;
 			angles.Normalize180( );
 			angles.pitch = idMath::ClampFloat( -50, 50, angles.pitch );

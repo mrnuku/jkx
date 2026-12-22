@@ -108,6 +108,7 @@ private:
 	jkx::bladeTravelJK3MP_t arenaTravel[ 2 ][ 8 ] = { };
 	int						bladeFinish[ 2 ][ 8 ] = { };
 	float ProfileLength( int slot, int blade, float maximum ) const;
+	float AlertBladeLength( ) const;
 	idAnimator			 *offhandPose				 = NULL;
 	qhandle_t			  offhandHandle				 = -1;
 	jkxSaberPresentation *additionalBlades[ 2 ][ 8 ] = { };

@@ -19,6 +19,12 @@ struct alertEvent_t {
 
 void AddAlertEvent( idEntity &owner, const idVec3 &position, float radius, alertLevel_t level, alertType_t type,
 					bool needLOS = false, float addLight = 0.0f );
+void AddAlertEventJK3MP( idEntity &owner, const idVec3 &position, float radius, alertLevel_t level, alertType_t type,
+						 bool needLOS = false, float addLight = 0.0f );
+void AlertTeam( idActor &victim, idActor &attacker, float radius, float soundDist );
+void DeathAlert( idActor &victim, idEntity *attacker, const char *damage = "", bool head = false, bool cliff = false );
+void UpdateAlerts( bool paused );
+void LitSaberAlert( idActor &owner, const idVec3 &position, float bladeLength );
 const alertEvent_t *CheckAlertEvents( idActor &actor, int ignoreAlert = -1, alertLevel_t minimum = alertLevel_t::MINOR,
 									  bool requireOwner = false, alertSense_t sense = alertSense_t::BOTH );
 void ThrownSaberAlert( idActor &owner, const idVec3 &position, float bladeLength );

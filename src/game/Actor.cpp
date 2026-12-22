@@ -18,6 +18,7 @@
 #include "jkx/sp/Ragdoll.h"
 #include "jkx/combat/DeathReaction.h"
 #include "jkx/sp/DeathDrops.h"
+#include "jkx/ai/AlertEvents.h"
 #include "jkx/combat/Pain.h"
 #include "Target.h"
 #include "jkx/force/Powers.h"
@@ -3702,6 +3703,7 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 				const jkx::hitLoc_t hit = jkx::PainLocation( *this, inflictor, location );
 				jkx::TossClientItems( *this, inflictor, hit, damageDefName );
 				reaction = jkx::DeathReaction( *this, hit, damage, damageDefName );
+				jkx::DeathAlert( *this, attacker, damageDefName, hit == jkx::HL_HEAD, reaction.launch.level == 2 );
 			}
 			Killed( inflictor, attacker, damage, dir, location );
 			jkx::ApplyDeathReaction( *this, reaction );

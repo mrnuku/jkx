@@ -1604,6 +1604,12 @@ void idAI::UpdateLiquid( void ) {
 }
 // openQ4 END
 
+static jkxNPC *ArenaObserver( idAI &actor ) {
+	return gameLocal.isMultiplayer && actor.IsType( jkxNPC::Type ) && actor.GetGameTitle( ) == jkx::GAME_JK3
+			   ? static_cast<jkxNPC *>( &actor )
+			   : NULL;
+}
+
 void idAI::Think( void ) {
 	if ( !aifl.dead && GetPhysics( ) == &physicsObj && eyeOffsetJoint == INVALID_JOINT && EyeHeight( ) <= 0.0f &&
 		 gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
@@ -1717,7 +1723,7 @@ void idAI::Think( void ) {
 			} else {
 				bool enemyDead = ( ( enemyEnt->fl.takedamage && enemyEnt->health <= 0 ) || ( enemyAct && enemyAct->health <= 0 ) );
 				if ( enemyDead || enemyEnt->fl.notarget || enemyEnt->IsHidden( ) ||
-					 ( enemyAct && jkxJedi::AreAllies( *this, *enemyAct ) ) ) {
+					 ( enemyAct && !ArenaObserver( *this ) && jkxJedi::AreAllies( *this, *enemyAct ) ) ) {
 					ClearEnemy ( enemyDead );
 				}
 			}
@@ -2406,11 +2412,11 @@ bool idAI::IsAllowedTarget( const idEntity *ent ) const {
 	return false;
 }
 
-static void StartActorCallback( idAI &actor, const char *key ) {
+static bool StartActorCallback( idAI &actor, const char *key ) {
 	const idStr name = actor.spawnArgs.GetString( key );
 	if ( name.IsEmpty( ) || gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
-		return;
+		return false;
 	}
 	const function_t *function = FindTargetScript( name, actor );
 	if ( function != NULL ) {
@@ -2422,7 +2428,9 @@ static void StartActorCallback( idAI &actor, const char *key ) {
 			actor.spawnArgs.Delete( "actor_pain_function" );
 		}
 		RunTargetScript( function, &actor, name, actor );
+		return true;
 	}
+	return false;
 }
 
 /*
@@ -2616,7 +2624,12 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	StopSound( SND_CHANNEL_AMBIENT, false );
 
 	if ( attacker && attacker->IsType( idActor::GetClassType() ) ) {
-		gameLocal.AlertAI( ( idActor * )attacker );
+		// JKX NPC deaths already notify allies around the victim. The global
+		// Q4 sound would also wake unrelated listeners around the attacker.
+		if ( !IsType( jkxNPC::Type ) || GetGameTitle( ) == jkx::TITLE_UNSET ||
+			 ( gameLocal.isMultiplayer && GetGameTitle( ) != jkx::GAME_JK3 ) ) {
+			gameLocal.AlertAI( ( idActor * )attacker );
+		}
 
 		aiManager.AnnounceKill ( this, attacker, inflictor );
 		aiManager.AnnounceDeath ( this, attacker );
@@ -3051,6 +3064,7 @@ void idAI::UpdateEnemy ( bool forceVisUpdate ) {
 		return;
 	}
 
+	const bool arenaNPC = ArenaObserver( *this ) != NULL;
 	// Rest to not being in fov
 	enemy.fl.inFov = false;
 
@@ -3059,7 +3073,7 @@ void idAI::UpdateEnemy ( bool forceVisUpdate ) {
 		// Refresh inFov against the last confirmed enemy position without leaking
 		// true position updates through walls between complex-think LOS traces.
 		if ( IsEnemyVisible ( ) ) {
-			enemy.fl.inFov = CheckFOV( enemy.lastKnownPosition );
+			enemy.fl.inFov = arenaNPC || CheckFOV( enemy.lastKnownPosition );
 		}
 	} else { 		
 		bool oldVisible;
@@ -3071,7 +3085,7 @@ void idAI::UpdateEnemy ( bool forceVisUpdate ) {
 		UpdateEnemyVisibility  ( );
 
 		// If our enemy isnt visible but is within aware range then we know where he is
-		if ( !IsEnemyVisible( ) && DistanceTo( enemy.ent ) < EnemyProximityRange( ) ) {
+		if ( !arenaNPC && !IsEnemyVisible( ) && DistanceTo( enemy.ent ) < EnemyProximityRange( ) ) {
 			UpdateEnemyPosition( true );
 		} else {
 			/*
@@ -3086,7 +3100,7 @@ void idAI::UpdateEnemy ( bool forceVisUpdate ) {
 		}
 
 		// Update fov
-		enemy.fl.inFov = CheckFOV( enemy.lastKnownPosition );
+		enemy.fl.inFov = arenaNPC ? enemy.fl.visible : CheckFOV( enemy.lastKnownPosition );
 
 		// Set enemy.visibleTime to the time when the visibility flag changed
 		if ( oldVisible != IsEnemyVisible ( ) ) {
@@ -3182,7 +3196,9 @@ void idAI::UpdateEnemyVisibility ( void ) {
 	}
 
 	// Update enemy visibility flag
-	enemy.fl.visible = CanSeeFrom ( GetEyePosition ( ), enemy.ent, false );
+	jkxNPC *observer = ArenaObserver( *this );
+	enemy.fl.visible = observer ? observer->TargetVisibleJK3MP( *enemy.ent.GetEntity( ) )
+								: CanSeeFrom( GetEyePosition( ), enemy.ent, false );
 
 	// IF the enemy isnt visible and not forcing an update we can just early out
 	if ( !enemy.fl.visible ) {
@@ -3226,6 +3242,10 @@ idAI::SetEnemy
 */
 bool idAI::SetEnemy( idEntity *newEnemy, bool authored ) {
 	idEntity*	oldEnemy;
+	jkxNPC	   *npc = IsType( jkxNPC::Type ) && GetGameTitle( ) != jkx::TITLE_UNSET &&
+							  ( !gameLocal.isMultiplayer || GetGameTitle( ) == jkx::GAME_JK3 )
+						  ? static_cast<jkxNPC *>( this )
+						  : NULL;
 
 	// Look for obvious early out
 	if ( enemy.ent == newEnemy ) {
@@ -3247,6 +3267,9 @@ bool idAI::SetEnemy( idEntity *newEnemy, bool authored ) {
 
 	// Cant set enemy if the enemy is dead or has no target set
 	if ( newEnemy ) {
+		if ( npc && !npc->CanAssignEnemy( *newEnemy ) ) {
+			return false;
+		}
 		if ( newEnemy->health <= 0 || newEnemy->fl.notarget ) {
 			return false;
 		}
@@ -3286,6 +3309,11 @@ bool idAI::SetEnemy( idEntity *newEnemy, bool authored ) {
 	// Allow custom handling of enemy change
 	if ( enemy.ent != oldEnemy ) {
 		OnEnemyChange ( oldEnemy );
+		if ( npc && enemy.ent ) {
+			const bool scripted = !oldEnemy && StartActorCallback( *this, "anger_function" );
+			npc->EnemyAcquired( *enemy.ent.GetEntity( ), !oldEnemy, scripted );
+			return true;
+		}
 		if ( !IsType( jkxJedi::Type ) ) {
 			if ( enemy.ent != NULL ) {
 				PlayCombatVoice( "battle" );
@@ -5407,6 +5435,11 @@ idAI::FindEnemy
 ============
 */
 idEntity *idAI::FindEnemy ( bool inFov, bool forceNearest, float maxDistSqr ){
+	// PerceptionJK3MP owns both the patrol scan and timed retargeting. The
+	// native threat list would classify free-roaming creatures by Q4 team.
+	if ( ArenaObserver( *this ) ) {
+		return NULL;
+	}
 	idActor*	actor;
 	idActor*	bestEnemy;
 	idActor*	bestEnemyBackup;
@@ -5522,6 +5555,9 @@ Look for a suitable enemy
 ============
 */
 bool idAI::CheckForEnemy ( bool useFov, bool force ) {
+	if ( ArenaObserver( *this ) ) {
+		return !combat.fl.ignoreEnemies && enemy.ent.GetEntity( ) != NULL;
+	}
 	idEntity *newEnemy;
 
 	if ( combat.fl.ignoreEnemies ) {
@@ -5564,6 +5600,9 @@ idAI::CheckForTeammateEnemy
 ============
 */
 bool idAI::CheckForTeammateEnemy( void ) {
+	if ( ArenaObserver( *this ) ) {
+		return false;
+	}
 	idActor*	teammate;
 	idEntity*	teammateEnemy;
 
@@ -5606,6 +5645,9 @@ idAI::CheckForCloserEnemy
 ============
 */
 bool idAI::CheckForCloserEnemy ( void ) {
+	if ( ArenaObserver( *this ) ) {
+		return false;
+	}
 	idEntity*	newEnemy = NULL;
 	float		maxDistSqr;
 

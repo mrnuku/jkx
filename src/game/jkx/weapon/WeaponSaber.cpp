@@ -37,6 +37,7 @@
 #include "../sp/script/ScriptAnimation.h"
 #include "../sp/LookEnemy.h"
 #include "../sp/Look.h"
+#include "../sp/ai/Perception.h"
 #include "LooseSaber.h"
 #include "../mp/Animation.h"
 #include "../mp/Player.h"
@@ -142,6 +143,7 @@ static bool KeepLookEnemy( idPlayer &player, idActor &enemy, const idVec3 &origi
 	return player.CanSeeFrom( eye, point, false ) || player.CanSeeFrom( eye, &enemy, false );
 }
 
+static int FindLocalInterestPointSP( idPlayer &player );
 static idItem *FindLookItem( idPlayer &player, const idVec3 &origin, const idVec3 &forward );
 
 static void UpdatePlayerLookEnemy( idPlayer &player, bool paired, bool backstab ) {
@@ -166,15 +168,29 @@ static void UpdatePlayerLookEnemy( idPlayer &player, bool paired, bool backstab 
 		}
 	}
 	if ( next ) {
+		player.spawnArgs.Delete( "lookInterest" );
 		player.spawnArgs.Delete( "lookItem" );
 		player.spawnArgs.SetInt( "lookEnemy", gameLocal.GetSpawnId( next ) );
 		player.spawnArgs.SetInt( "lookTargetClearTime", gameLocal.time + 1000 );
 	} else {
 		player.spawnArgs.Delete( "lookEnemy" );
+		// ClientThink_real checks points of interest before pickups. The timer
+		// debounces a change of target, not a repeat visit to the same point.
+		const int point = FindLocalInterestPointSP( player );
+		const int prior = player.spawnArgs.GetInt( "lookInterest", "-1" );
+		if ( point >= 0 ) {
+			player.spawnArgs.Delete( "lookItem" );
+			if ( point != prior ) {
+				player.spawnArgs.SetInt( "lookInterest", point );
+				player.spawnArgs.SetInt( "lookTargetClearTime", gameLocal.time + 1000 );
+			}
+			return;
+		}
+		player.spawnArgs.Delete( "lookInterest" );
 		// A pickup can attract the head but must never become a combat target.
 		idItem	 *item	 = FindLookItem( player, origin, forward );
 		const int target = item ? gameLocal.GetSpawnId( item ) : 0;
-		if ( previous || target != player.spawnArgs.GetInt( "lookItem" ) ) {
+		if ( previous || prior >= 0 || target != player.spawnArgs.GetInt( "lookItem" ) ) {
 			player.spawnArgs.SetInt( "lookItem", target );
 			player.spawnArgs.SetInt( "lookTargetClearTime", gameLocal.time + 1000 );
 			if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
@@ -1861,7 +1877,7 @@ void jkxWeaponSaber::RunThrownSaber( ) {
 						   saberMoves.FlyingHiltMask( CurrentBladeLength( ) > 0.0f ), owner );
 	position = trace.endpos;
 	if ( !spawnArgs.GetBool( "throw_unlit" ) ) {
-		jkx::ThrownSaberAlert( *owner, position, CurrentBladeLength( ) );
+		jkx::ThrownSaberAlert( *owner, position, AlertBladeLength( ) );
 	}
 	if ( trace.fraction < 1.0f ) {
 		idEntity *hit = gameLocal.GetTraceEntity( trace );
@@ -2677,6 +2693,27 @@ float jkxWeaponSaber::ProfileLength( int slot, int blade, float maximum ) const 
 	return maximum * jkx::BladeProgressSP( bladeFinish[ slot - 1 ][ blade - 1 ], gameLocal.time ) / 1000.0f;
 }
 
+float jkxWeaponSaber::AlertBladeLength( ) const {
+	float length = CurrentBladeLength( );
+	if ( owner->GetGameTitle( ) == jkx::GAME_JK3 ) {
+		// Academy playerState::SaberLength uses the longest live blade,
+		// including the hilt left in the other hand during flight.
+		for ( int i = 0; i < 2; ++i ) {
+			const idDict *def = bladeProfile[ i ];
+			if ( !def || def != jkx::EquippedSaber( owner, i + 1 ) ) {
+				continue;
+			}
+			const int count = idMath::ClampInt( 1, 8, def->GetInt( "numBlades", "1" ) );
+			for ( int blade = i ? 1 : 2; blade <= count; ++blade ) {
+				const float maximum =
+					def->GetFloat( va( "saberLength%d", blade ), def->GetString( "saberLength", "32" ) );
+				length = Max( length, ProfileLength( i + 1, blade, maximum ) );
+			}
+		}
+	}
+	return length;
+}
+
 float jkxWeaponSaber::CurrentBladeLength( ) const {
 	const idDict *def = jkx::EquippedSaber( owner );
 	if ( def ) {
@@ -3196,6 +3233,9 @@ void jkxWeaponSaber::PresentBlade( ) {
 	}
 	SetBladeTravel( owner->spawnArgs.GetBool( "saber_active", "1" ) );
 	const float length		= CurrentBladeLength( );
+	if ( !gameLocal.isMultiplayer && flight == FLIGHT_HELD ) {
+		jkx::LitSaberAlert( *owner, base, AlertBladeLength( ) );
+	}
 	idVec3		displayBase = base;
 	const bool	  firstPerson = PresentFirstPersonHilt( );
 	const idDict *config = jkx::EquippedSaber( owner );

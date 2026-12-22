@@ -1672,6 +1672,13 @@ bool jkxJedi::UpdateGloat( bool decide ) {
 	return GetEnemy( ) == NULL;
 }
 
+void jkxJedi::SaberEnemyChanged( idEntity &opponent, bool first ) {
+	RateNewEnemy( &opponent );
+	if ( first && health > 0 && !SaberUnavailable( ) && !spawnArgs.GetBool( "scriptSaberControl" ) ) {
+		IgniteBlade( &opponent, false );
+	}
+}
+
 void jkxJedi::RateNewEnemy( const idEntity *target ) {
 	const int identity = target != NULL ? gameLocal.GetSpawnId( target ) : 0;
 	if ( spawnArgs.GetInt( "rated_enemy" ) == identity ) {
@@ -5545,7 +5552,21 @@ void jkxJedi::UpdateThrownSaber( ) {
 	}
 	spawnArgs.SetVector( "npc_saber_position", position );
 	if ( !spawnArgs.GetBool( "saberReturningUnlit" ) ) {
-		jkx::ThrownSaberAlert( *this, position, MaxBladeLength( ) );
+		// PresentThrownHilt deploys the entire primary. For Academy compare
+		// the second live blade as well, including a held left-hand saber.
+		float	  length = MaxBladeLength( );
+		const int index	 = spawnArgs.GetInt( "secondBladeIndex" );
+		if ( AcademyBehavior( ) && ( index == 1 || ( index == 8 && ActiveOffhandJK3( ) ) ) ) {
+			idAnimatedEntity *second = index == 8 ? OffhandHilt( ) : weapon;
+			const idDict	 *def	 = second ? jkx::SaberHiltDefinition( *second ) : NULL;
+			if ( def && ( index == 8 || !def->GetBool( "singleBladeThrowable" ) ) ) {
+				const float extension = index == 8 && length > 0.0f ? CurrentBladeLength( ) / length : 1.0f;
+				const float maximum	  = def->GetFloat( index == 8 ? "saberLength1" : "saberLength2",
+													   def->GetString( "saberLength", "32" ) );
+				length				  = Max( length, extension * maximum );
+			}
+		}
+		jkx::ThrownSaberAlert( *this, position, length );
 	}
 	if ( !brush && DeflectThrownHilt( hit, position, this ) ) {
 		DropThrownHilt( position, travel * speed );
@@ -6263,6 +6284,7 @@ void jkxJedi::UpdateBlade( ) {
 	}
 	const idVec3 &tip = trace.endpos;
 	saberMoves.TracePose( *this, base, tip );
+	jkx::LitSaberAlert( *this, base, length );
 	if ( !spawnArgs.GetBool( "sithSword" ) ) {
 		PresentBlade( base, trace, length / MaxBladeLength( ) );
 	}
