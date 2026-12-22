@@ -258,7 +258,7 @@ For example, if four equal outcomes are applicable, two are implemented and one 
 
 ### Common-first campaigns
 
-Start with **[S0–S2](#saber-configuration-and-combat)** after the World, Weapons and Force passes. Continue through [common NPC behavior](#common-npc-behavior), [specialist NPCs](#specialist-npcs) and [Jedi AI](#jedi-ai). Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
+Start the [four campaigns after Jedi AI](#four-campaigns-after-jedi-ai) with **[G0–G2](#foundations)**. Carry forward dependencies from [Saber](#saber-configuration-and-combat), [common NPC behavior](#common-npc-behavior), [specialist NPCs](#specialist-npcs) and [Jedi AI](#jedi-ai). Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
 
 Within each campaign, follow this order where applicable.
 
@@ -284,16 +284,18 @@ Prioritize dependencies and observable defects within each pass. Bring a blockin
 | 10 | Mechanics | Saber configuration and combat | Bindings, transitions, contacts, defense and locks |
 | 11 | Mechanics | Advanced acrobatics and combat restrictions | Combine movement with Force costs, saber state and interruptions |
 | 12 | Autonomous actors | Common NPC behavior | Perception, navigation, dispatch and combat requests |
-| 13 | Autonomous actors | Jedi AI | Trace tactical requests through Force and saber acceptance |
-| 14 | Autonomous actors | Specialists and creatures | Actor overrides, linked states and victim release |
-| 15 | Autonomous actors | Vehicles and mounted combat | Rider handoff, pilot decisions and damage recovery |
-| 16 | Campaign and multiplayer | Mission scripting and progression | Tasks, cinematics, objectives and transitions through required actors |
-| 17 | Campaign and multiplayer | Replication, rules and loadouts | Close remaining replay, respawn, scoring and mode-specific gaps |
-| 18 | Campaign and multiplayer | Bots | Use authoritative player commands under the applicable match rules |
-| 19 | Completion | Remaining presentation and interface | Close outstanding HUD, feedback, audio and menu gaps |
-| 20 | Completion | Integrated reconciliation and qualification | Recheck dependent variants, transitions and regressions against staged builds |
+| 13 | Autonomous actors | Specialists and creatures | Actor overrides, linked states and victim release |
+| 14 | Autonomous actors | Jedi AI | Trace tactical requests through Force and saber acceptance |
+| 15 | [Foundations](#foundations) | Game systems G0–G4 | Lifetime, timing and command authority |
+| 16 | Foundations | Networking R0–R5 | Admission, snapshots, replay and remote ownership |
+| 17 | [Gameplay](#gameplay) | Vehicles V0–V10 | Rider handoff, pilot decisions and damage recovery |
+| 18 | Gameplay | Mission scripting M0–M13 | Tasks, cinematics, objectives and transitions through required actors |
+| 19 | [Multiplayer](#multiplayer) | Game modes D0–D10 | Match rules, teams, objectives and round transitions |
+| 20 | Multiplayer | Bots B0–B6 | Authoritative player commands under the applicable match rules |
+| 21 | [Presentation](#presentation) | Client feedback and interface H0–H25 | World, cameras, audio, effects, HUD and menus |
+| 22 | Completion | Integrated qualification H26 | Recheck dependent variants, transitions and regressions against staged builds |
 
-The order follows dependencies. MP rules can advance once the relevant simulation paths are ready, independently of campaign AI and scripting. Bring forward scripts needed to reach a test scenario.
+Bring forward only the prerequisite needed to exercise a blocked path. Record it against its original milestone and recheck the consuming path when it becomes available.
 
 ### World, weapons and Force campaigns
 
@@ -521,7 +523,152 @@ Work in batches of **one to three complete milestones per turn**. Reuse shared, 
 | N19 | Yavin1b and the specialist arena for traversal, captures and linked states. Repeat applicable cases with remote observers. |
 | J9 | Pit, Pit2 and Yavin1b for controlled duels, mixed titles and named actors. Repeat applicable MP reactions with two clients. |
 
-After J9, use actor handoff and recovery for Vehicles, then follow required actors into Mission scripting and Game systems. Carry MP authority and actor state into Networking, Game modes and Bots. Complete outstanding Presentation and interface work with integrated regressions. Revisit the 60% architecture review independently per variant.
+### Four campaigns after Jedi AI
+
+The [register](../../../tools/jkx/sourcemap/) at `10572a9` has **1,258 partial or missing outcomes across 528 responsibilities** in these seven subsystems. Each outcome is counted once per applicable variant. These unweighted counts size the work. Use the [dashboard](../jkx-sourcemap.md) for weighted completion and verification.
+
+| Subsystem | Partial | Missing | JK2SP | JK2MP | JK3SP | JK3MP | Open |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Game systems](../jkx-systems-source-inventory.md) | 29 | 11 | 9 | 8 | 10 | 13 | 40 |
+| [Networking](../jkx-network-source-inventory.md) | 27 | 7 | 1 | 11 | 1 | 21 | 34 |
+| [Vehicles](../jkx-vehicle-source-inventory.md) | 17 | 43 | 4 | 1 | 25 | 30 | 60 |
+| [Mission scripting](../jkx-mission-source-inventory.md) | 116 | 124 | 75 | 3 | 88 | 74 | 240 |
+| [Game modes](../jkx-modes-source-inventory.md) | 58 | 39 | 2 | 38 | 2 | 55 | 97 |
+| [Bots](../jkx-bots-source-inventory.md) | 45 | 19 | 0 | 29 | 0 | 35 | 64 |
+| [Presentation](../jkx-presentation-source-inventory.md) | 506 | 217 | 150 | 181 | 170 | 222 | 723 |
+| **Total** | **798** | **460** | **241** | **271** | **296** | **450** | **1,258** |
+
+Follow the [common-first order](#common-first-campaigns) **inside each milestone** and the [batch rules](#campaign-checks-and-next-dependencies) throughout. Take one to three complete milestones per turn, in table order. Each row owns the listed responsibility suffixes under its subsystem prefix. Re-read the current outcomes for all four variants before work. Preserve completed paths as regressions, including shared consumers outside the row.
+
+Close a milestone only when each applicable outcome is implemented or has a concrete blocker with an owner, prerequisite and repeatable check. Keep blocked work scored and revisit it at the indicated handoff. Track pending live checks separately. A fixture can establish a decision while a missing map or asset still blocks live qualification.
+
+#### Foundations
+
+**74 outcomes.** Start G0–G2 with existing lifecycle, player and combat state. G3–G4 establish the authoritative frame that R0–R5 must transmit and replay.
+
+| Milestone | `systems.` responsibilities | Observable check |
+|---|---|---|
+| **G0** Configuration | `cvar-registration`, `legacy-fix-switches`, `server-cvar-change` | Trace native defaults through title and mode overrides, including changes while a map is running. |
+| **G1** Entity lifetime | `entity-parser`, `npc-client-storage`, `spawn-shield` | Spawn, recycle and restore clients without stale actor state or duplicate protection. |
+| **G2** Time and motion | `timer-cleanup`, `timer-expiry`, `station-stop`, `trajectory-sampling` | Compare expiry, rescheduling and sampled positions at frame boundaries and after restore. |
+| **G3** Command ownership | `client-commands`, `server-commands`, `client-end-frame` | Separate client intent from server authority and finalize state once per frame. |
+| **G4** Accounting | `weapon-damage-stats`, `weapon-use-time`, `force-use-stats` | Attribute damage, elapsed use and power use once across death, replay and restart. |
+
+| Milestone | `network.` responsibilities | Observable check |
+|---|---|---|
+| **R0** Admission | `address-filter`, `client-admission`, `password-advertisement`, `userinfo` | Reject invalid joins and revalidate changed identities before allocating gameplay state. |
+| **R1** Snapshot ownership | `campaign-snapshots`, `academy-owner`, `snapshot`, `scaled-health` | Trace native payloads and SP exceptions. Round-trip ownership and health at limits without changing JK2MP wire layout. |
+| **R2** Command replay | `stale-commands`, `command-replay`, `command-rng`, `command-events` | Replay accepted commands with identical random draws and no duplicate events after correction. |
+| **R3** Remote actors | `remote-pose`, `skeletal-trace`, `special-broadcast` | Compare pose, visibility and hit traces for owner, observer and late joiner. |
+| **R4** Match data | `scoreboard-rows`, `siege-teammate-stats`, `team-command` | Check recipient filtering and reset on team changes. Leave scoring and class policy to D. |
+| **R5** Vehicle replay contract | `vehicle-replay` | Trace rider command routing and correction on seat loss. Repeat with actual mounted movement at V10. |
+
+**Foundation gate.** Exercise SP restore and map changes on Kejim Post and Yavin1b. On FFA Raven and FFA2 compare two clients at zero latency and under impairment, including rejected commands, reconnect and spectator handoff. Reopen R5 at V10 for unavailable vehicle consumers.
+
+#### Gameplay
+
+**300 outcomes.** Use G1–G3 and R1–R3 for actor lifetime and control transfer. V10 returns mounted replay evidence to R5. M0–M3 establish the interpreter and task contracts before commands take ownership of actors or vehicles.
+
+| Milestone | `vehicle.` responsibilities | Observable check |
+|---|---|---|
+| **V0** Profiles and activation | `profile`, `spawn-activation` | Resolve legacy and configurable spawns, bounds and available seats from authored data. |
+| **V1** Control transfer | `boarding`, `transfer`, `ejection`, `rider-pose` | Prove exclusive control, rejected boarding and safe exit for mixed-title riders. |
+| **V2** Movement and contact | `oriented-hull`, `damage-volume`, `mp-impact` | Compare native hull traces, collision attribution and authority across ground and air. |
+| **V3** Legacy walkers | `legacy`, `autonomous` | Check both SP titles for mounted takeover, AI handback and restored equipment. |
+| **V4** Walker variants | `walker`, `mp-walker-boxes`, `walker-pose`, `walker-weapon-switch`, `walker-fire` | Check hull changes, pose and weapon switching against actual accepted shots. |
+| **V5** Ground mounts | `speeder`, `animal` | Compare acceleration, terrain response, gait and recovery after dismount. |
+| **V6** Flight | `flight-control`, `fighter-boarding`, `fighter-control`, `fighter-turn`, `fighter-landing` | Check seat eligibility, takeoff, turn limits and landing against supported rigs. |
+| **V7** Mounted weapons | `mounted-aim`, `mounted-fire`, `rider-weapon`, `weapon-recharge`, `turret-aim`, `turret-passenger` | Separate pilot and passenger input. Check aim limits, ammo and recharge on handoff. |
+| **V8** Damage and destruction | `shield-state`, `surface-damage`, `death-delay` | Restore damaged components and pending death with one ejection and destruction event. |
+| **V9** Exceptional flight states | `fighter-animation`, `fighter-failure`, `hyperspace` | Check pose ownership, forced control loss and release at scripted transition boundaries. |
+| **V10** Mounted qualification | Integrated check | Replay R5 against actual mounts. Verify pilot recovery, destruction, save/load and remote seat loss before scripting riders. |
+
+| Milestone | `mission.` responsibilities | Observable check |
+|---|---|---|
+| **M0** Script loading | `ibi-decoding`, `script-registry`, `script-association`, `interpreter-lifetime` | Resolve source title, registrations and teardown independently of receiving actors. |
+| **M1** Expressions | `parameters`, `variables`, `server-variables`, `random`, `condition`, `loop` | Compare scope, branching and random draw order across nested scripts. |
+| **M2** Tasks | `sequence-dispatch`, `task-dispatch`, `named-task`, `wait`, `signal`, `interrupt`, `sequence-flush` | Trace overlapping tasks, cancellation, restore and exactly one waiter release. |
+| **M3** Activation | `spawn`, `runner`, `runner-switch`, `relay`, `trigger`, `affect`, `retarget`, `named-use`, `entity-delay`, `entity-count` | Exercise delayed chains and changing targets without re-entry or cross-title alias loss. |
+| **M4** Actor properties | `property-dispatch`, `actor-name`, `actor-stats`, `actor-vitals`, `actor-width`, `actor-senses`, `actor-gravity`, `actor-heading`, `actor-gait`, `actor-relocation`, `allegiance` | Check setter and getter effects on identity, collision, movement and team changes. |
+| **M5** Movement orders | `navigation`, `insert-navigation`, `location-wait`, `movement-orders`, `scripted-movement`, `motion-input`, `look`, `aim-parameters` | Check route insertion, blocked arrival, takeover and return to autonomous AI. |
+| **M6** Combat orders | `enemy-orders`, `server-aggression`, `squad-permission`, `fire-policy`, `attack-callback`, `damage-guards`, `cleanup-damage`, `named-kill`, `named-removal` | Confirm authority, suppression and callbacks on death or removal. |
+| **M7** Equipment and powers | `equip-item`, `equip-weapon`, `hand-props`, `display-hilt`, `crystal-property`, `forced-pull`, `power-limits`, `alignment` | Compare actual inventory, attachments and legal power use after scripted overrides. |
+| **M8** World and animation | `solidity`, `area-portal`, `mover-tags`, `mover-interpolation`, `roff`, `roff-event`, `model-frames`, `animation`, `animation-query`, `lower-animation`, `render-flags` | Check collision, motion events and channel completion across interruption and save/load. |
+| **M9** Camera and input | `camera`, `camera-follow`, `camera-ownership`, `camera-roll`, `camera-smoothing`, `camera-zoom`, `camera-destruction`, `remote-view`, `shake`, `freeze`, `player-lock`, `time-scale` | Check camera handoff, input restoration and time ownership on exit or target loss. |
+| **M10** Dialogue and interface | `voice`, `speech-policy`, `captions`, `subtitle-policy`, `loop-sound`, `text-display`, `interface`, `letterbox` | Match actor voice, captions, visibility requests and completion to playback. |
+| **M11** Score and skip | `score-start`, `score-threat`, `score-crossfade`, `score-exit`, `skip-flush` | Compare normal and skipped exits for outstanding tasks, sound, overlays and control. |
+| **M12** Objectives | `guilt-deadline`, `key-drop`, `pilot-quota`, `victory-callback`, `prisoner-count`, `failure` | Check success and failure precedence, counters and one-shot callbacks across restore. |
+| **M13** Progression | `academy-force-ranks`, `selection`, `change-level` | Verify mission choice, Back, loadout confirmation and travel. Isolate MP script consumers from SP progression. |
+
+**Gameplay gate.** Use the dedicated vehicle arena for both titles, including competing pilots and a mid-action reload. Compare Kejim Post and Yavin1 → Yavin1b for actor orders, dialogue, skip and travel. Exercise later transitions in fixtures where maps are unavailable.
+
+#### Multiplayer
+
+**161 outcomes.** Build on G3–G4, R0–R4 and the relevant M3 and M12 target chains. Keep match objectives separate from campaign progression. At D10 revisit Academy MP NPC and Jedi AI blockers with their original owners. Check spawn eligibility, team targeting, remote pose and damage attribution before adding bot decisions.
+
+| Milestone | `modes.` responsibilities | Observable check |
+|---|---|---|
+| **D0** Session identity | `match-identity`, `session`, `spectator-start`, `spectator-follow` | Bind roles to the correct client across reconnect and spectator switches. |
+| **D1** Spawns and teams | `initial-start`, `outcast-ffa-starts`, `academy-ffa-starts`, `team-change`, `auto-team`, `team-spawn`, `force-team-eligibility` | Compare legal starts, team assignment and loadouts through respawn. |
+| **D2** Results | `scoring`, `rank-refresh`, `suicide`, `exit`, `intermission-ready`, `intermission-camera`, `intermission-pose`, `map-rotation` | Check ties, attribution, readiness and a single map transition, including SP consumers. |
+| **D3** Communication | `chat`, `voice-command`, `team-leader`, `team-status`, `team-task` | Verify recipient scope, leader changes and team orders. |
+| **D4** Voting | `match-vote`, `team-vote`, `vote-kick`, `vote-map`, `vote-withdrawal` | Check eligibility, withdrawal, disconnect and exactly one result. |
+| **D5** Duel rules | `duel-limit`, `duel-result`, `duel-rotation`, `power-duel`, `power-duel-switch` | Exercise challenger queues, both role outcomes and replacement after disconnect. |
+| **D6** Special rules | `holocron`, `jedi-master`, `master-saber`, `jedi-mercenary` | Verify restrictions, ownership transfer and reset using the applicable title rules. |
+| **D7** Team objectives | `ctf`, `objective-award`, `objective-notice`, `dispenser-transfer` | Trace flag and resource transfers, drops, returns, assists and scoring. |
+| **D8** Saga and Siege setup | `saga-round`, `saga-notice`, `siege-definitions`, `siege-class`, `siege-round-spawn` | Resolve teams, classes and objective recipients before spawning participants. |
+| **D9** Siege interactions | `siege-brush-damage`, `siege-pain-trigger`, `siege-carry`, `siege-item-damage`, `siege-item-return`, `siege-repair` | Run damage, carry, repair and return chains through M3 and M12 with authoritative eligibility. |
+| **D10** Round transitions | `siege-round`, `siege-switch`, `siege-undo` | Check time limits, side swaps, rollback and late joins against R4. |
+
+| Milestone | `bots.` responsibilities | Observable check |
+|---|---|---|
+| **B0** Bot lifetime | `roster`, `join`, `delayed-entry`, `frame`, `dispatch`, `mass-removal` | Verify one tactical owner and native command submission through join and removal. |
+| **B1** Route choice | `idle`, `goal-items`, `progress`, `shortcuts`, `jump`, `rmg-trail` | Trace goal eligibility, traversal and recovery after an unreachable waypoint. |
+| **B2** Awareness | `perception`, `senses`, `attachment`, `chat` | Check concealment, relationships, reaction time and attributed chat. |
+| **B3** Combat | `weapon`, `equipment`, `aim`, `fire`, `melee-approach`, `retreat`, `detonation`, `trap-placement` | Compare accepted player commands, ammo and damage under equivalent restrictions. |
+| **B4** Position and roles | `guard-camp`, `camp-hold`, `duel`, `master-pursuit` | Check camping deadlines, challenger changes and pursuit on role loss. |
+| **B5** Team decisions | `team-aid`, `team-squad`, `outcast-ctf`, `academy-ctf` | Verify escort, defense and reassignment on flag or carrier loss. |
+| **B6** Objective orders | `saga-orders`, `siege-orders` | Exercise objective changes in fixtures. Record unavailable routes separately from tactical decisions. |
+
+**Multiplayer gate.** Run FFA Raven and FFA2 with human and bot command traces. Check Duel rotation, Power Duel roles, CTF transfers and Saga or Siege round changes in supported arenas or controlled fixtures. Use human Siege clients for live checks until authored navigation is available.
+
+#### Presentation
+
+**723 outcomes.** Consume the established gameplay events and ownership rules. Keep minimal feedback required for earlier checks with the producing milestone. H0–H6 establish client and camera state, H7–H13 cover sound and effects, H14–H21 cover the HUD and H22–H25 cover interaction. Verify native Q4 equivalents before adding UI code.
+
+| Milestone | `presentation.` responsibilities | Observable check |
+|---|---|---|
+| **H0** Client state | `client-config`, `cvar-reactions`, `client-command-dispatch`, `server-command-dispatch`, `state-transition`, `map-change`, `disconnect` | Identify native owners and clear state on map, title or connection changes. |
+| **H1** Media and loading | `loading`, `connection-progress`, `map-graphics`, `map-audio`, `campaign-model-media`, `weapon-media`, `deferred-models`, `npc-client-lifetime`, `network-model-reset` | Check cold loads and reattachment after model replacement or reconnect. |
+| **H2** Scene and visibility | `scene-dispatch`, `client-world`, `static-visibility`, `range-fog`, `sky-portal`, `portal-surface`, `cloud-layer`, `weather-command`, `light-styles`, `shader-cvar`, `entity-light` | Compare visible surfaces, portals and lighting across view changes. |
+| **H3** Entity poses | `entity-interpolation`, `actor-lerp`, `actor-radius`, `model-axis`, `general-model`, `mover-model`, `animated-prop`, `tag-placement`, `server-bone-pose`, `pose-aim` | Match transforms, interpolation and attachment positions after correction. |
+| **H4** Actor events | `entity-events`, `player-events`, `client-notetrack`, `animation-cues`, `actor-face`, `speech-head-bob`, `speech-event`, `client-ragdoll`, `corpse-pose`, `actor-shadow`, `actor-splash` | Verify channel ownership and one event per contact, line or death. |
+| **H5** View control | `view-selection`, `mover-view`, `gun-camera`, `action-camera`, `attack-camera`, `mounted-camera`, `fighter-camera`, `third-person-camera`, `third-person-alpha`, `first-person-offset`, `script-input-lock` | Switch local, cinematic, mounted and followed views without stale input or clipping. |
+| **H6** View feedback | `camera-shake`, `explosion-view`, `pain-twitch`, `slow-death`, `speed-smoothing`, `screen-tint`, `screen-effects`, `view-border`, `transient-fade`, `overlay-fade` | Compare timing and reset after pain, death and camera cuts. |
+| **H7** World audio | `world-sound`, `world-speaker`, `ambient-sets`, `custom-sound`, `sound-tracking`, `brush-sound-stage`, `moving-loops`, `flight-sound`, `fall-audio`, `stick-sound` | Check listener changes, loop positioning, attenuation and teardown. |
+| **H8** Effect lifetime | `effect-player`, `effect-delay`, `effect-lifetime`, `effect-curves`, `effect-emission`, `effect-loop`, `effect-death`, `effect-collision`, `effect-sound`, `continuous-effects`, `looped-fx-restore` | Verify event order, looping and restore without duplicate emitters. |
+| **H9** Effect drawing | `effect-bezier`, `effect-cylinder`, `effect-electricity`, `effect-flash`, `effect-light`, `effect-line`, `effect-oriented-particle`, `effect-polygon`, `effect-tail`, `effect-trail`, `particle-area` | Compare geometry, duration and visibility using native rendering. |
+| **H10** Weapon presentation | `remote-weapon-binding`, `weapon-pose`, `view-weapon-motion`, `muzzle-charge`, `weapon-discharge`, `bolt-flight`, `beam-render`, `concussion-beam`, `disruptor-beam`, `kothos-beam`, `target-beam`, `repeater-distortion` | Compare first-person, remote and predicted trajectories and beam endpoints. |
+| **H11** Impacts | `impact`, `fragments`, `explosion-sprite`, `surface-debris`, `glass-shards`, `break-effects`, `smoke-puff`, `shield-impact`, `shield-surface`, `blood-effects`, `npc-death-effects`, `disintegration` | Check surface selection, hit direction, lifetimes and duplicate suppression. |
+| **H12** Special effects | `actor-shock`, `boba-dust`, `haste-trail`, `matrix-trail`, `powerup-body`, `jetpack-model`, `sight-reveal`, `transport-shell` | Verify visibility through activation, interruption and expiry. |
+| **H13** Vehicle feedback | `vehicle-droid`, `vehicle-fire`, `vehicle-fx`, `vehicle-impact`, `vehicle-shield`, `walker-yaw`, `turret-aim` | Follow V10 events through both rider and observer views. |
+| **H14** Text and layers | `localized-token`, `proportional-text`, `picture`, `scroll-text`, `center-print`, `server-print`, `hud-menu-data`, `hud-model`, `overlay-order` | Check translation, scaling and Classic/Stock precedence at multiple aspect ratios. |
+| **H15** Meters | `dials`, `health-color`, `actor-health-bars`, `emplaced-health`, `vehicle-gauges`, `cloak-fuel`, `jetpack-fuel`, `action-timer`, `hack-progress`, `hit-feedback` | Trace displayed resources and deadlines to the viewed actor. |
+| **H16** Inventory | `inventory`, `inventory-command`, `inventory-strip`, `mp-holdables`, `selector-timing`, `auto-switch`, `low-ammo`, `pickup-notice`, `unavailable-pickup`, `item-use-cue`, `locked-weapon-voice` | Check selector timing, pickup rejection and switching across respawn. |
+| **H17** Powers and targeting | `active-powers`, `campaign-active-powers`, `powerup-icons`, `holocron-icons`, `force-rank-event`, `reticle`, `crosshair-choice`, `rocket-lock`, `campaign-rocket-lock`, `zoom-mask`, `use-hint`, `actor-icons` | Verify power expiry, target concealment, lock timing and zoom exits. |
+| **H18** Campaign screens | `campaign-item-pose`, `objective-notice`, `campaign-summary`, `campaign-result`, `credits` | Check objective updates and summary transitions against M13. |
+| **H19** Match overlays | `match-board`, `match-clock`, `match-summary`, `warmup`, `spectate`, `duel-opponent`, `lagometer`, `obituary`, `score-plum`, `postgame-record` | Compare local and followed ownership, scoreboard precedence and intermission. |
+| **H20** Communications | `buffered-announcements`, `local-announcements`, `chat-stack`, `direct-chat`, `quick-chat`, `voice-chat-buffer`, `voice-menu-timeout`, `voice-taunt`, `team-orders`, `target-command`, `vote` | Check delivery order, timeouts and recipient filtering against D3 and D4. |
+| **H21** Team and objective displays | `team-overlay`, `flags`, `flag-messages`, `radar`, `automap`, `vehicle-brackets`, `saga-config`, `saga-objective`, `saga-round`, `siege`, `siege-class`, `siege-portrait`, `siege-radar` | Check team visibility and objective updates across side swaps. |
+| **H22** Menu runtime | `menu-lifecycle`, `menu-layout`, `menu-paint`, `menu-focus`, `menu-groups`, `menu-conditions`, `menu-override`, `menu-actions`, `menu-script-state`, `menu-script-delay`, `menu-transitions`, `menu-sound`, `menu-cinematic`, `display-input` | Check focus, delayed actions, cancellation and input return. |
+| **H23** Menu controls | `menu-bind`, `menu-edit`, `menu-list`, `menu-option`, `menu-slider`, `menu-text`, `menu-text-scroll`, `menu-preview`, `menu-model-choice` | Verify navigation, editing, preview cleanup and persisted choices. |
+| **H24** Configuration | `character-choice`, `hilt-choice`, `force-presets`, `team-selection`, `match-setup`, `arena-list`, `bot-list` | Compare pending choices with server acceptance and actual respawn state. |
+| **H25** Browser and local tools | `server-filter`, `server-join`, `server-refresh`, `server-status`, `save-list`, `demo-list`, `mod-selection`, `ui-settings`, `screenshot-format` | Audit native equivalents, refresh and cancel flows, then recheck saved settings after restart. |
+| **H26** Integrated qualification | Integrated check | Repeat representative SP transitions and MP matches with Classic and Stock, including audio, effects, reconnect and spectator changes. |
+
+**Presentation gate.** Revisit Pit, Pit2, Kejim Post, Yavin and both FFA arenas. Compare matched camera positions, audio events, HUD scaling and interaction. Reconcile all affected blocks, run full sourcemap validation and revisit the 60% architecture review independently per variant.
+
+For each gate use the matching staged build in `.install`, existing isolated profiles, Vulkan and muted 720p secondary-monitor sessions. Preserve campaign geometry and lighting. Exclude stock maps. Record build identity, scenarios, results and unresolved checks in the owning crosswalk.
 
 ### First campaign batches
 
