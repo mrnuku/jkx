@@ -26,9 +26,7 @@ static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t>
 								 atoi( value ) );
 				}
 
-				// NPC_ParseParms permits zero sight. Ignore negative overrides without
-				// erasing an earlier range and leave the map's distanceCull to spawn.
-				if ( !token.Icmp( "visrange" ) && ( !value.IsNumeric( ) || atof( value ) < 0.0 ) ) {
+				if ( !vehicle && !NPCStatValid( token, value ) ) {
 					lex.SkipRestOfLine( );
 					continue;
 				}
@@ -38,10 +36,11 @@ static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t>
 				} else if ( !token.Icmp( "weapon" ) && value == "wp_scepter" ) {
 					profile.SetBool( "scepter", true );
 				}
-				if ( !token.Icmp( "weapon" ) && !value.Icmpn( "wp_", 3 ) ) {
-					profile.SetBool( va( "owns_%s", value.c_str( ) + 3 ), true );
+				if ( !vehicle && !token.Icmp( "weapon" ) ) {
+					NPCWeaponField( profile, value );
+				} else {
+					profile.Set( token, value );
 				}
-				profile.Set( token, value );
 				lex.SkipRestOfLine( );
 			}
 			if ( scale.LockOffset( ) != 0.0f ) {
@@ -102,16 +101,11 @@ static void DuelistDefinition( const char *role, const idStr &mesh, const idDict
 	const bool hostile = !idStr::Icmp( profile.GetString( "playerTeam" ), "team_enemy" );
 	out += va( "\"team\" \"%d\"\n\"saber_tint\" \"%s\"\n", hostile, hostile ? "1 0.25 0.2" : "0.2 0.4 1" );
 	out += va( "\"saber_equipped\" \"%d\"\n", profile.FindKey( "saber" ) != NULL );
-	const char *fields[][ 2 ] = { { "rank", "npc_rank" },
-								  { "health", "health" },
-								  { "aim", "aim" },
-								  { "aggression", "aggression" },
-								  { "evasion", "evasion" },
+	NPCProfileFields( profile, out );
+	const char *fields[][ 2 ] = { { "health", "health" },
 								  { "hfov", "fov" },
-								  { "visrange", "vis_range" },
 								  { "yawSpeed", "turn_rate" },
 								  { "snd", "voice_profile" },
-								  { "weapon", "npc_weapon" },
 								  { "scepter", "scepter" },
 								  { "saber", "saber" },
 								  { "saber2", "saber2" },
@@ -274,12 +268,9 @@ static void InfantryDefinition( const char *role, const idStr &binding, const id
 		out += "\"owns_thermal\" \"1\"\n\"owns_melee\" \"1\"\n";
 	}
 	out += va( "\"weapon_attack\" \"%s\"\n", attack );
-	const char *fields[][ 2 ] = { { "playerTeam", "npc_team" }, { "enemyTeam", "npc_enemy_team" },
-								  { "snd", "voice_profile" },	{ "rank", "npc_rank" },
-								  { "health", "health" },		{ "aim", "aim" },
-								  { "reactions", "reactions" }, { "aggression", "aggression" },
-								  { "evasion", "evasion" },		{ "yawspeed", "turn_rate" },
-								  { "altFire", "alt_fire" },	{ "visrange", "vis_range" } };
+	NPCProfileFields( profile, out );
+	const char *fields[][ 2 ] = {
+		{ "snd", "voice_profile" }, { "health", "health" }, { "yawspeed", "turn_rate" }, { "altFire", "alt_fire" } };
 	for ( const char *( &field )[ 2 ] : fields ) {
 		if ( profile.FindKey( field[ 0 ] ) ) {
 			out += va( "\"%s\" \"%s\"\n", field[ 1 ], profile.GetString( field[ 0 ] ) );

@@ -402,7 +402,7 @@ Use the existing saber controller for move execution. Preserve native collision 
 
 #### Common NPC behavior
 
-Establish Academy MP actor creation, command ownership and replication needs at N0. Exercise them throughout the campaign. Its 188 unfinished NPC outcomes include 183 missing decisions. Keep human, NPC and bot callers distinct.
+[N0 initialization](../jkx-npc-source-inventory.md#n0-actor-initialization) covers 16 of 17 intake outcomes at source level. Outcast's random crew profile lacks its original model parts. Academy MP now has 180 unfinished NPC outcomes from the original 188. Exercise server actor creation, command ownership and replication throughout the campaign. Keep human, NPC and bot callers distinct.
 
 | ID | Scope | Acceptance |
 |---|---|---|

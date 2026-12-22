@@ -1699,6 +1699,18 @@ static_assert( !jkx::SaberWallDue( 199, 100 ) && jkx::SaberWallDue( 200, 100 ) )
 #include "S9SharedTest.inl"
 #include "S9SPTest.inl"
 #include "S9MPTest.inl"
+#include "src/game/jkx/ai/Flight.h"
+static_assert( !jkx::FlyingCreature( false, false, false, -800, 800 ) );
+static_assert( jkx::FlyingCreature( false, true, false, -800, 800 ) );
+static_assert( jkx::FlyingCreature( false, false, true, -800, 800 ) );
+static_assert( jkx::FlyingCreature( false, false, false, 0, 800 ) );
+static_assert( !jkx::FlyingCreature( false, false, false, 0, 0 ) );
+static_assert( jkx::FlyingCreature( true, false, false, 0, 0 ) );
+static_assert( jkx::NavigationHeightJK3MP( true, 24 ) == 24 );
+static_assert( jkx::NavigationHeightJK3MP( false, -24 ) == 0 );
+static_assert( jkx::NavigationHeightJK3MP( false, 25 ) == 25 );
+#include "N0SharedTest.inl"
+#include "N0MPTest.inl"
 #include "SaberReleaseMPTest.inl"
 #include "SaberMissileJK3MPTest.inl"
 #include "SaberGuardMPTest.inl"

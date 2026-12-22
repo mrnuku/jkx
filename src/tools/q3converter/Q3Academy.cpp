@@ -2,6 +2,7 @@
 // until staging has checked ownership of the complete batch.
 #include "Q3Academy.h"
 #include "Q3DuelistScale.h"
+#include "Q3NPCProfile.h"
 #include "Q3Loading.h"
 #include "Q3Arena.h"
 #include "Q3TargetPrint.h"
@@ -2595,7 +2596,9 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 		return false;
 	}
 	out += "entityDef academy_stormtrooper\n{\n\"inherit\" \"stormtrooper\"\n\"title\" \"jk3\"\n"
-		   "\"model\" \"y1b_trooper_model\"\n\"ragdoll\" \"\"\n}\n";
+		   "\"model\" \"y1b_trooper_model\"\n\"ragdoll\" \"\"\n\"npc_type\" \"stormtrooper\"\n";
+	NPCProfileFields( profile, out );
+	out += "}\n";
 	// Academy's NPC origin is 24 units above the hull floor (DEFAULT_MINS_2).
 	out += "model y1b_howler_model\n{\nmesh models/jk3/y1b_howler.md5mesh\noffset ( 0 0 24 )\n"
 		   "anim idle models/jk3/y1b_howler_both_stand1.md5anim\n"
@@ -3143,6 +3146,12 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academ
 }
 
 } // namespace
+
+bool ReadArenaNPCProfile( assetSet_t &assets, const char *role, idDict &profile ) {
+	idList<assetReference_t> sources;
+	return assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) &&
+		   ReadActorProfile( assets, sources, role, profile );
+}
 
 bool BuildArsenalData( assetSet_t &assets, bool academy, idStr &output ) {
 	idDict records;

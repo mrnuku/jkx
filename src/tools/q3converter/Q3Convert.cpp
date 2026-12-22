@@ -43,6 +43,8 @@
 #include "Q3Assets.h"
 #include "Q3Arena.h"
 #include "Q3Academy.h"
+#include "Q3ArenaNPC.h"
+#include "Q3NPCProfile.h"
 #include "Q3Loading.h"
 #include "../../idlib/LangDict.h"
 #include "Q3ShaderLibrary.h"
@@ -17492,8 +17494,7 @@ static bool EnsureKyleGameplayRig( const char *base ) {
 }
 
 // Explicit aliases carry frame events. Point them at the same authored frames on the gameplay hierarchy.
-static bool ReadJK2GameplayClips( const char *stem, idDict &clips, idDict *counts = NULL ) {
-	const idStr source = va( "models/jk2/%s.q3anims", stem );
+static bool ReadGameplayClipLibrary( const idStr &source, idDict &clips, idDict *counts = NULL ) {
 	idLexer binding( LEXFL_NOFATALERRORS );
 	idLexer library( LEXFL_NOSTRINGCONCAT | LEXFL_NOFATALERRORS );
 	idToken token;
@@ -17516,6 +17517,10 @@ static bool ReadJK2GameplayClips( const char *stem, idDict &clips, idDict *count
 		library.SkipRestOfLine( );
 	}
 	return !library.HadError( ) && clips.GetNumKeyVals( ) > 0;
+}
+
+static bool ReadJK2GameplayClips( const char *stem, idDict &clips, idDict *counts = NULL ) {
+	return ReadGameplayClipLibrary( va( "models/jk2/%s.q3anims", stem ), clips, counts );
 }
 
 static bool ReadKyleGameplayClips( const char *base, idDict &clips, idDict *counts = NULL ) {
@@ -18847,7 +18852,9 @@ static bool ReadNpcDefinition( assetSet_t &assets, const char *actor, idDict &de
 			if ( !lexer.ReadTokenOnLine( &value ) ) {
 				return false;
 			}
-			definition.Set( key, value );
+			if ( NPCStatValid( key, value ) ) {
+				definition.Set( key, value );
+			}
 		}
 		return key == "}" && !lexer.HadError( ) && definition.GetInt( "health" ) > 0;
 	}
@@ -18872,29 +18879,20 @@ static bool ReadTrooperRank( const char *base, const char *profile, idStr &field
 		common->Warning( "jkxQ3Convert: could not read trooper profile %s", profile );
 		return false;
 	}
-	const char *const names[] = { "civilian", "crewman", "ensign", "ltjg", "lt", "ltcomm", "commander", "captain" };
-	const char		 *rank	  = npc.GetString( "rank", "civilian" );
-	int				  index	  = 0;
-	for ( const char *name : names ) {
-		if ( !idStr::Icmp( rank, name ) ) {
-			const char *npcClass = npc.GetString( "class" );
-			if ( idStr::Icmp( npcClass, "stormtrooper" ) && idStr::Icmp( npcClass, "imperial" ) ) {
-				return false;
-			}
-			field = va( "\"rank\" \"%d\"\n\"npc_class\" \"%s\"\n", index, npcClass );
-			AppendDismemberProbabilities( field, npc );
-			const char *const pitchFields[] = { "headPitchRangeUp", "headPitchRangeDown" };
-			for ( const char *key : pitchFields ) {
-				if ( npc.FindKey( key ) ) {
-					field += va( "\"%s\" \"%d\"\n", key, npc.GetInt( key ) );
-				}
-			}
-			return true;
-		}
-		++index;
+	const char *npcClass = npc.GetString( "class" );
+	if ( idStr::Icmp( npcClass, "stormtrooper" ) && idStr::Icmp( npcClass, "imperial" ) ) {
+		return false;
 	}
-	common->Warning( "jkxQ3Convert: unknown rank %s in %s", rank, profile );
-	return false;
+	field = va( "\"npc_type\" \"%s\"\n\"npc_class\" \"%s\"\n", profile, npcClass );
+	NPCProfileFields( npc, field, false );
+	AppendDismemberProbabilities( field, npc );
+	const char *const pitchFields[] = { "headPitchRangeUp", "headPitchRangeDown" };
+	for ( const char *key : pitchFields ) {
+		if ( npc.FindKey( key ) ) {
+			field += va( "\"%s\" \"%d\"\n", key, npc.GetInt( key ) );
+		}
+	}
+	return true;
 }
 
 static void ExportJK2ShuttleGuards( const char *base, bool definitionOnly ) {
@@ -19140,6 +19138,7 @@ static void ExportJK2BaseCeilingTurret( const char *base, bool definitionOnly ) 
 	common->Warning( "jkxQ3Convert: JK2 Base ceiling turret export failed; incomplete owned outputs removed" );
 }
 
+#include "Q3ArenaNPC.inl"
 #include "Q3Turret.inl"
 #include "Q3Deployables.inl"
 #include "Q3WeatherMedia.inl"
@@ -24998,13 +24997,10 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 					  "\"saber_tint\" \"%s\"\n\"def_saber_damage\" \"damage_%s_saber\"\n",
 					  stem.c_str( ), stem.c_str( ), npc.GetInt( "health" ), luke ? 0 : 1, npc.GetInt( "yawSpeed" ),
 					  tavion ? 5 : ( desann ? 4 : 0 ), tavion ? 1 : 0, luke ? "0.25 1 0.25" : "1 0.25 0.20", actor );
-	definition += va( "\"npc_rank\" \"%s\"\n", rank );
+	definition += va( "\"npc_type\" \"%s\"\n\"npc_class\" \"%s\"\n", actor, npc.GetString( "class" ) );
+	NPCProfileFields( npc, definition, false );
 	definition += shadowtrooper ? "\"snd_footstep\" \"footstep_clank\"\n" : "\"snd_footstep\" \"footstep_boot\"\n";
-	// NPC_ParseParms initializes evasion to three and ignores out-of-range entries.
-	const int evasion = npc.GetInt( "evasion", "3" );
-	definition += va( "\"evasion\" \"%d\"\n", evasion >= 1 && evasion <= 5 ? evasion : 3 );
 	definition += va( "\"voice_profile\" \"%s\"\n", npc.GetString( "snd", actor ) );
-	definition += va( "\"aggression\" \"%d\"\n", npc.GetInt( "aggression", "3" ) );
 	AppendDismemberProbabilities( definition, npc );
 	const bool seniorRank = boss || idStr::Icmp( rank, "ltcomm" ) == 0 || idStr::Icmp( rank, "commander" ) == 0 ||
 							idStr::Icmp( rank, "captain" ) == 0;
@@ -25055,7 +25051,7 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 		definition += va( "\"saberLengthMax\" \"%d\"\n", reborn ? 32 : 48 );
 	}
 	if ( shadowtrooper ) {
-		definition += "\"npc_class\" \"shadowtrooper\"\n\"health_per_skill\" \"0\"\n";
+		definition += "\"health_per_skill\" \"0\"\n";
 		definition += "\"force_jump_level\" \"3\"\n\"force_speed_level\" \"3\"\n";
 		definition += "\"force_push_level\" \"3\"\n\"force_pull_level\" \"2\"\n";
 		definition += "\"force_grip_level\" \"2\"\n\"force_lightning_level\" \"1\"\n";

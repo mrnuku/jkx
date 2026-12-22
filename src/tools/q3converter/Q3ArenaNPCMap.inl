@@ -1,0 +1,62 @@
+static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
+	if ( !settings.academyScene || !settings.multiplayerArena || !settings.entities ) {
+		return true;
+	}
+	const entityView_t &entities = *settings.entities;
+	for ( int i = 1; i < entities.Count( ); ++i ) {
+		const char *role = ArenaNPCRole( entities, i );
+		if ( !role ) {
+			continue;
+		}
+		float origin[ 3 ];
+		float angles[ 3 ] = { };
+		bool  found;
+		if ( !settings.campaignModelStem || !settings.assetNamespace ||
+			 !entities.Vector( i, "origin", origin, found ) || !found ||
+			 !entities.Vector( i, "angles", angles, found ) ||
+			 ( !found && !entities.Scalar( i, "angle", angles[ 1 ], found ) ) ) {
+			return false;
+		}
+		out.Text( "{\n\"classname\" \"" );
+		out.Text( settings.assetNamespace );
+		out.Text( "_" );
+		out.Text( settings.campaignModelStem );
+		out.Text( "_npc_" );
+		out.Text( role );
+		out.Text( "_spawner\"\n\"name\" \"q3_npc_" );
+		out.Integer( i );
+		out.Text( "\"\n\"q3_source_entity\" \"" );
+		out.Integer( i );
+		out.Text( "\"\n\"angle\" \"" );
+		out.Scalar( angles[ 1 ] );
+		out.Text( "\"\n" );
+		out.VectorKey( "origin", origin );
+		const char *const keys[][ 2 ] = { { "classname", "source_classname" },
+										  { "targetname", "source_targetname" },
+										  { "target", "source_target" },
+										  { "npc_targetname", "npc_targetname" },
+										  { "npc_target", "npc_target" },
+										  { "npc_target2", "source_target2" },
+										  { "target3", "source_target3" },
+										  { "npc_target4", "source_target4" },
+										  { "closetarget", "closetarget" },
+										  { "team", "npc_map_team" },
+										  { "teamowner", "teamowner" },
+										  { "teamnodmg", "teamnodmg" },
+										  { "alliedteam", "alliedteam" },
+										  { "showhealth", "showhealth" },
+										  { "health", "npc_map_health" },
+										  { "spawnflags", "spawnflags" },
+										  { "count", "count" },
+										  { "wait", "wait" },
+										  { "delay", "delay" },
+										  { "spawnscript", "spawnscript" } };
+		for ( const char *const( &key )[ 2 ] : keys ) {
+			if ( !WriteTargetString( out, entities, i, key[ 0 ], key[ 1 ] ) ) {
+				return false;
+			}
+		}
+		out.Text( "}\n" );
+	}
+	return report.error == MAP_OK;
+}
