@@ -2,6 +2,61 @@
 
 namespace q3converter {
 
+// SP_NPC_Stormtrooper always replaces NPC_type. Other specialist
+// spawners keep an explicit profile before considering their own flags.
+struct academyInfantry_t {
+	const char *classname;
+	const char *ordinary;
+	const char *first;
+	const char *second;
+	const char *fourth;
+	bool		authored;
+};
+
+static const academyInfantry_t academyInfantry[] = {
+	{ "NPC_Stormtrooper", "storm_pair", "stofficer", "stcommander", "stofficeralt", false },
+	{ "NPC_StormtrooperOfficer", "storm_pair", "stofficer", "stcommander", "stofficeralt", false },
+	{ "NPC_Snowtrooper", "snowtrooper", NULL, NULL, NULL, false },
+	{ "NPC_Tie_Pilot", "stormpilot", NULL, NULL, NULL, false },
+	{ "NPC_ImpWorker", "impworker", NULL, NULL, NULL, false },
+	{ "NPC_RocketTrooper", "rockettrooper2", "rockettrooper2officer", NULL, NULL, true },
+	{ "NPC_HazardTrooper", "hazardtrooper", "hazardtrooperofficer", "hazardtrooperconcussion", NULL, true },
+	{ "NPC_SwampTrooper", "swamptrooper", "swamptrooper2", NULL, NULL, true },
+	{ "NPC_Imperial", "imperial", "impofficer", "impcommander", NULL, true },
+	{ "NPC_Saboteur", "saboteur", "saboteursniper", "saboteurpistol", "saboteurcommando", true } };
+
+inline const char *AcademyInfantryProfile( const academyInfantry_t &spawner, int flags, const char *authored ) {
+	if ( !idStr::Cmp( spawner.ordinary, "storm_pair" ) ) {
+		// The old rocket flag equips a stormtrooper, not the jetpack class.
+		return flags & 8   ? "rockettrooper"
+			   : flags & 4 ? spawner.fourth
+			   : flags & 2 ? spawner.second
+			   : flags & 1 ? spawner.first
+						   : spawner.ordinary;
+	}
+	if ( spawner.authored && *authored ) {
+		for ( const academyInfantry_t &entry : academyInfantry ) {
+			const char *names[] = { entry.ordinary, entry.first, entry.second, entry.fourth };
+			for ( const char *name : names ) {
+				if ( name && idStr::Cmp( name, "storm_pair" ) && !idStr::Icmp( name, authored ) ) {
+					return name;
+				}
+			}
+		}
+		const char *extras[] = { "stormtrooper", "stormtrooper2", "rockettrooper" };
+		for ( const char *name : extras ) {
+			if ( !idStr::Icmp( name, authored ) ) {
+				return name;
+			}
+		}
+		return NULL;
+	}
+	return ( flags & 1 ) && spawner.first	 ? spawner.first
+		   : ( flags & 2 ) && spawner.second ? spawner.second
+		   : ( flags & 4 ) && spawner.fourth ? spawner.fourth
+											 : spawner.ordinary;
+}
+
 // Both NPC_stats parsers translate unknown ranks to civilian.
 inline int NPCRank( const char *rank ) {
 	const char *const names[] = { "civilian", "crewman", "ensign", "ltjg", "lt", "ltcomm", "commander", "captain" };

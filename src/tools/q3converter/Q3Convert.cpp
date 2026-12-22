@@ -10938,6 +10938,15 @@ static bool ArenaWorldUseTarget( const entityView_t &entities, const entityStrin
 	return false;
 }
 
+static const academyInfantry_t *AcademyInfantrySpawner( const entityView_t &entities, const entityString_t &type ) {
+	for ( const academyInfantry_t &spawner : academyInfantry ) {
+		if ( entities.Equal( type, spawner.classname ) ) {
+			return &spawner;
+		}
+	}
+	return NULL;
+}
+
 static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const char *scene, const arena_t &arena,
 								campaignRunners_t &campaign, uint64_t &work ) {
 	const bool		 multiplayer = !arena.longName.IsEmpty( );
@@ -11015,7 +11024,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool	followup = !idStr::Icmp( scene, "yavin1b" );
 		const char *cast = AcademyCinematicCast( entities, *type );
 		const bool	howler	 = entities.Equal( *type, "NPC_Monster_Howler" );
-		const bool	trooper	 = entities.Equal( *type, "NPC_Stormtrooper" );
+		const academyInfantry_t *trooper  = multiplayer ? NULL : AcademyInfantrySpawner( entities, *type );
 		const bool	cultist	 = entities.Equal( *type, "NPC_Cultist_Saber" );
 		const bool	ceremony = !idStr::Icmp( scene, "academy1" );
 		if ( followup || ceremony ) {
@@ -11324,6 +11333,9 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				continue;
 			}
 			runner.actorSpawnFlags = bits;
+			if ( trooper && entities.Equal( *type, "NPC_StormtrooperOfficer" ) ) {
+				runner.actorSpawnFlags |= 1;
+			}
 			if ( !entities.Scalar( i, "delay", runner.actorDelay, found ) ||
 				 !entities.Scalar( i, "wait", runner.actorWait, found ) || runner.actorDelay < 0 ||
 				 runner.actorDelay > 600 || runner.actorWait < -600 || runner.actorWait > 600 ||
@@ -11357,9 +11369,20 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				} else {
 					idStr::Copynz( runner.actorSpawnDef, cast, sizeof( runner.actorSpawnDef ) );
 				}
+			} else if ( trooper ) {
+				char authored[ 128 ] = { };
+				if ( trooper->authored && !RunnerText( entities, i, "NPC_type", authored, sizeof( authored ) ) ) {
+					return false;
+				}
+				const char *profile = AcademyInfantryProfile( *trooper, runner.actorSpawnFlags, authored );
+				if ( !profile ) {
+					common->Warning( "jkxQ3Convert: unsupported Academy infantry NPC_type %s on entity %d", authored,
+									 i );
+					continue;
+				}
+				idStr::snPrintf( runner.actorSpawnDef, sizeof( runner.actorSpawnDef ), "academy_%s", profile );
 			} else {
 				const char *definition = howler	   ? ( bits & 32 ? "academy_howler_cinematic" : "academy_howler" )
-										 : trooper ? "academy_stormtrooper"
 										 : cultist ? "academy_cultist_saber"
 												   : "rosh_penin_noforce";
 				idStr::Copynz( runner.actorSpawnDef, definition, sizeof( runner.actorSpawnDef ) );

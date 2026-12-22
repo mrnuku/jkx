@@ -435,6 +435,8 @@ Use the existing saber controller for move execution. Preserve native collision 
 
 Reuse N0–N9 wherever the same decisions apply. Give each specialist its own verified exceptions. Test interruption, persistence and applicable remote state with each family.
 
+[N10 infantry](../jkx-npc-source-inventory.md#n10-infantry-and-officers) and [profile conversion](../jkx-npc-source-inventory.md#n10-infantry-profiles) cover 11 of 37 intake outcomes at source. Three Academy SP reactions have no live retail caller. Keep the 11 partial and 12 missing outcomes open. Finish the campaign movement, firing and Outcast profile paths, then check the [qualification queue](../jkx-npc-source-inventory.md#n10-qualification-queue) with N11, N18 and N19.
+
 | ID | Scope | Acceptance |
 |---|---|---|
 | N10 | Stormtroopers, officers, snipers and grenadiers | Check squad orders, aiming delays, relocation and explosive safety. |

@@ -5565,3 +5565,28 @@ Qualification remains pending at N19. Run the N10 native policy cases and the Ra
 The N5 second-pistol case belongs to Academy Reborn of at least RANK_LT_COMM, per NPC_spawn.cpp, rather than a saboteur with a commando name. N17 owns checking the left-hand weapon and NPC_combat.cpp's 4–12 shot branch on a matching profile. N15 owns the S9 creature exclusions. See 827f1101d, 0f0a705f7, 46912a3b2 and dabaff27b for the earlier firing, squad, pain and server-order boundaries.
 
 The N10 gameplay stage links the Release game DLL, combat policy and Raven text fixtures with LLVM 23.1.7. Fresh resolver checks on NPC, NPC_Weapon, Stormtrooper, Squad, Q3Icarus and the policy translation unit reported no errors. Of 37 intake outcomes, ten now have source implementations, three are inactive, twelve remain partial and twelve await arena actor support.
+
+### N10 infantry profiles
+
+The Academy scene reader accepts ten infantry spawner classes. [AcademyInfantryProfile](../../src/tools/q3converter/Q3NPCProfile.h "AcademyInfantryProfile") applies the Raven flag order and preserves authored types for the spawners that consult them. The old launcher flag selects a ground trooper. Dedicated rocket troopers retain their shoulder light bit. Generic StormTrooper selection uses two native spawn variants and the existing retry event. No map identity or spawn position enters the decision.
+
+[Duelists](../../src/tools/q3converter/Q3Duelists.inl "Duelists") adds sixteen profiles to the existing export jobs, preserving the original Yavin trooper definition and shared model bindings. Academy contains no swamp1 or swamp2 voice samples. The exporter reports those banks and omits the missing voice jobs. Check the conversion plan, then regenerate the duelist assets before staging an updated scene. Unknown explicit types are reported and skipped. No campaign map or lighting was regenerated for this source review.
+
+The N0 profile fixture checks competing flags, authored overrides and unknown types. Check a delayed retry for stable identity, the two distinct launcher classes, commando equipment and the skin variants in the N19 batch. Outcast still needs the campaign runner to admit generic officer and swamp spawners outside the original Kejim selections. N18 owns the separate MP alias and armed rig path.
+
+
+#### N10 qualification queue
+
+Release client, JKX DLL and test builds passed. The combat policy, Raven text and native BSP executables each exited zero. The first two include policy and profile cases for this batch. The BSP check covers the existing reader. No live evidence is inferred from them.
+
+| Blocks | Variants | Checked decision | Remaining check and owner |
+|---|---|---|---|
+| `npc.officer-loss.sp.n10`, `npc.trooper-cover.sp.n10`, `npc.trooper-aggression.sp.n10`, `npc.trooper-withdrawal.sp.n10` | JK2SP | Rank threshold, distance and aggression bounds | Squad owner to trace an ensign loss with and without a superior and verify both aim draws and first escape goal in Kejim. |
+| `npc.trooper-pursuit.sp.n10` | JK2SP, JK3SP | Tracking radius and positive morale branch | Squad movement to check enemy collision, hold and failed point searches in each title. |
+| `npc.sniper-patrol.sp.n10`, `npc.grenadier-patrol.sp.n10` | JK2SP, JK3SP | Different reaction windows | Check confirmed targets and suspect watch expiry in specialist patrol. |
+| `npc.specialist-sniper.sp.n10`, `npc.sniper-obstruction.sp.n10` | JK2SP, JK3SP | Aim-scaled suppression deadline and crouch | Infantry combat to verify last-point fire, intervening ally, wall and competing reservations. |
+| `npc.specialist-grenadier.sp.n10`, `npc.grenadier-pursuit.sp.n10` | JK2SP, JK3SP | Melee stopping distance and facing | Infantry combat to trace explosive safety and retreat before another throw. |
+| `npc.spotlight.sp.n10` | JK3SP | Squared allowance, cone and suspect ordering | N11 rocket patrol to verify direct and obstructed beams before flight. |
+| `npc.saboteur-cloak.sp.n10` | JK3SP | Permission and timing transitions | Specialist fixture to test movement, attachment, explicit release and an interrupted cloak. |
+| `npc.trooper-profile.sp.n10b` | JK3SP | Alias priority and explicit type validation | Native export to verify assets, retry identity and the two voices on the regular pair. |
+| `npc.trooper-pain.mp.n10` | JK3MP | Saber exclusion and callback selection | N18 to supply the armed rig and check pushed speech and replicated posture on two clients. |
