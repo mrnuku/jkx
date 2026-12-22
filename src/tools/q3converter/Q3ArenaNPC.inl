@@ -101,7 +101,9 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	}
 	skeletalAttachment_t tags[ 4 ] = { };
 	const char *const	 names[]   = { "*r_hand", "*l_hand", "*head_eyes", "*head_mouth" };
-	const int			 tagCount  = boba ? 2 : !beast ? 0 : sand ? 1 : model == "wampa" ? 3 : 4;
+	// Wampa attacks use both hands. Its *head_eyes triangle blends two
+	// bones and belongs to the optional sight export, not a rigid combat bolt.
+	const int tagCount = boba || model == "wampa" ? 2 : !beast ? 0 : sand ? 1 : 4;
 	for ( int i = 0; i < tagCount; ++i ) {
 		tags[ i ].tagName = sand ? "*mouth" : names[ i ];
 	}

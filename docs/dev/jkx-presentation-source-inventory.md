@@ -6606,3 +6606,7 @@ The two MP titles use a monotonic presentation clock for Mind Trick fading acros
 ### S2 hilt animation overrides
 
 The Academy gesture caller checks the equipped animator for a primary override then a secondary override. Custom taunts and gloats skip style-based activation. Bow and meditation still extinguish, flourish still ignites. Draw and putaway honor the existing playback gate. [S2](jkx-saber-source-inventory.md#s2-stance-and-style-restrictions) records the missing custom-profile live check.
+
+### N19 creature sound events
+
+Academy NPC_stats.cpp parses CHAN_VOICE_GLOBAL. The listener-relative treatment in snd_dma.cpp also applies when another event uses that sample at the actor. ReadAnimationSounds accepts the channel for creature event imports. ReadArenaSounds gives global cues a separate shader bank and keeps the existing upper or lower frame and alias replacement order. The mutant Rancor's BOTH_CIN_4 offset 3 uses death2.mp3 globally and offset 29 uses death3.mp3 positionally. Verify the generated global directive independently from audible playback. Muted sessions cannot qualify attenuation or lip movement.
