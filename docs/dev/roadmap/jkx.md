@@ -441,6 +441,8 @@ Reuse N0–N9 wherever the same decisions apply. Give each specialist its own ve
 
 [N12 droids](../jkx-npc-source-inventory.md#n12-ground-droids) covers 38 of 92 intake outcomes at source (12 JK2SP, one JK2MP, 24 JK3SP and one JK3MP). 25 remain partial. N18 owns the 29 missing Academy arena outcomes and their spawner, flight and dispatch checks. N19 owns live flight, ground and deployable qualification.
 
+[N13 mechanical combat](../jkx-npc-source-inventory.md#n13-mechanical-combat) covers five of 34 intake outcomes at source. 21 remain partial, including component surfaces, rig playback and replica restoration. N18 owns the eight missing OpenJK arena Mark outcomes. N19 owns live mechanical qualification.
+
 | ID | Scope | Acceptance |
 |---|---|---|
 | N10 | Stormtroopers, officers, snipers and grenadiers | Check squad orders, aiming delays, relocation and explosive safety. |

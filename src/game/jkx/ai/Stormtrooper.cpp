@@ -784,7 +784,15 @@ void jkxStormtrooper::Think( ) {
 	jkxNPC::Think( );
 }
 
+#include "../jk3sp/ai/Mechanical.h"
+#include "../jk3sp/ai/Assassin.inl"
+
 void jkxStormtrooper::ThinkNPC( ) {
+	if ( AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "assassin_droid" ) && !aifl.scripted &&
+		 !CinematicOwnsBehavior( ) && !IsHidden( ) && gameLocal.time >= spawnArgs.GetInt( "bubbleThink" ) ) {
+		spawnArgs.SetInt( "bubbleThink", gameLocal.time + 100 );
+		BubbleShieldUpdate( *this, enemy.ent, enemy.lastVisibleTime );
+	}
 	const bool specialist = enemy.ent && health > 0 && !leader && !aifl.scripted && !CinematicOwnsBehavior( ) &&
 							!BobaReceiver( ) && SpecialistDanger( *this );
 	if ( specialist && move.fl.moving ) {

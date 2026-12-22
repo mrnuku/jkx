@@ -171,6 +171,7 @@ private:
 	bool StartPhase( phase_t phase, const char *clip, bool loop = false, bool mobile = false,
 					 jkx::saberMoveName_t			 move  = jkx::LS_NONE,
 					 jkxSaberMoveController::event_t event = jkxSaberMoveController::ADVANCE );
+	void SaberDroidJK3( );
 	void UpdateWallRun( );
 	bool UpdateSpinFlip( float &yaw );
 	bool applyingFlipYaw = false;

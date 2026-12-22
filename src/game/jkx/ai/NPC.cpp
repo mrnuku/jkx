@@ -25,6 +25,8 @@
 #include "../jk3sp/ai/Spawn.h"
 #include "Stormtrooper.h"
 #include "GroundDroid.h"
+#include "Mark.h"
+#include "MarkPolicy.h"
 #include "GalakMech.h"
 #include "Gonk.h"
 #include "MouseDroid.h"
@@ -438,6 +440,11 @@ int jkxNPC::SaberDamageQuarters( ) const {
 }
 
 int jkxNPC::ClassDamage( int damage, const idDict &definition, const char *damageDefName ) const {
+	if ( IsType( jkxMark::Type ) ) {
+		// Neither Mark is in Academy's earlier sevenfold DEMP list.
+		return jkx::MarkDamage( damage, !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "mark2" ),
+								definition.GetBool( "demp" ), !idStr::Icmpn( damageDefName, "damage_saber_", 13 ) );
+	}
 	if ( definition.GetBool( "demp" ) ) {
 		return jkx::DroidDamage( GetGameTitle( ), damage, IsType( jkxGroundDroid::Type ),
 								 IsType( jkxImperialProbe::Type ) || IsType( jkxInterrogator::Type ),

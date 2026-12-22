@@ -208,7 +208,8 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 		switch ( jkx::DroidPain( demp, !demp && jk2::RandomFloat( gameLocal.random, 0.0f, 1.0f ) < chance, health,
 								 spawnArgs.GetInt( "spawnflags" ), spinning ) ) {
 			case jkx::droidPain_t::Head:
-				spawnArgs.SetBool( "headOff", true );
+				DroidHeadOffJK3MP( );
+				ServerSendInstanceEvent( EVENT_DROID_HEAD_OFF, NULL, false, -1 );
 				spawnArgs.SetInt( "droidsmoketotal", now + 5000 );
 				spawnArgs.SetInt( "droidspark", now + 100 );
 				jkx::DroidEffectJK3MP( *this, "fx_r5_chunks" );
@@ -329,7 +330,28 @@ int jkxNPC::MindTrickJK3MP( idPlayer &caster, int rank ) {
 	return cost;
 }
 
+void jkxNPC::DroidHeadOffJK3MP( ) {
+	spawnArgs.SetBool( "headOff", true );
+	// NPC_SetSurfaceOnOff names the Ghoul2 mesh. HideSurface matches a
+	// material instead, which can also be used by the remaining chassis.
+	if ( !renderEntity.hModel ) {
+		return;
+	}
+	for ( int i = 0; i < 32; ++i ) {
+		const char *surface = renderEntity.hModel->GetHitSurfaceName( i );
+		if ( surface && !idStr::Icmp( surface, "head" ) ) {
+			renderEntity.suppressSurfaceMask |= 1u << i;
+			UpdateVisuals( );
+			break;
+		}
+	}
+}
+
 bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_DROID_HEAD_OFF && GetGameTitle( ) == jkx::GAME_JK3 && jkx::SpeciesJK3MP( this, "r5d2" ) ) {
+		DroidHeadOffJK3MP( );
+		return true;
+	}
 	if ( event != EVENT_DROID_LOOK || GetGameTitle( ) != jkx::GAME_JK3 ) {
 		return idAI::ClientReceiveEvent( event, time, msg );
 	}

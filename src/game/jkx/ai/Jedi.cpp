@@ -7083,8 +7083,11 @@ void jkxJedi::UpdateWallRun( ) {
 	}
 }
 
+#include "../jk3sp/ai/SaberDroid.inl"
+
 void jkxJedi::ThinkNPC( ) {
-	if ( jkx::AcademyForce( *this ) && !CultistDestroyer( ) ) {
+	const bool saberDroid = AcademyBehavior( ) && jkx::ForceClass( *this, "saber_droid" );
+	if ( !saberDroid && jkx::AcademyForce( *this ) && !CultistDestroyer( ) ) {
 		UpdateJediForceJK3( *this, idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( ),
 							!gameLocal.inCinematic && !aifl.scripted, WeaponBusy( ) );
 	}
@@ -7207,6 +7210,13 @@ void jkxJedi::ThinkNPC( ) {
 		if ( !leader ) {
 			CheckCloak( );
 		}
+	}
+	if ( saberDroid ) {
+		if ( behaviorDue && !aifl.scripted && !CinematicOwnsBehavior( ) && !gameLocal.inCinematic && !IsHidden( ) ) {
+			SaberDroidJK3( );
+		}
+		UpdateBlade( );
+		return;
 	}
 	if ( AcademyBehavior( ) && ( spawnArgs.GetBool( "darkRosh" ) || spawnArgs.GetBool( "healRosh" ) ) &&
 		 UpdateTwinsJK3( behaviorDue ) ) {
