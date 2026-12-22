@@ -2223,6 +2223,9 @@ static_assert( !jkx::ThermalSupportMP( jkx::gameVariant_t::JK2MP, false, true, 0
 static_assert( jkx::ObjectTravelMP( 0, 0.125f ) == -6.25f );
 static_assert( jkx::ObjectTravelMP( 100, 0.125f ) == 6.25f );
 static_assert( jkx::ObjectTravelMP( 100, 0 ) == 0 );
+static_assert( jkx::GravityDelta( 100.0f, -jkx::objectGravityMP, 0.125f ) == 0.0f );
+static_assert( jkx::GravityDelta( 100.0f, -400.0f, -0.125f ) == 150.0f );
+static_assert( jkx::GravityDelta( 100.0f, -400.0f, 0.0f ) == 100.0f );
 static_assert( jkx::ObjectStopsMP( 800, 0, 0.7f ) );
 static_assert( !jkx::ObjectStopsMP( 800, 0.5f, 0.699f ) );
 static_assert( !jkx::ObjectStopsMP( 800, 1, 1 ) );

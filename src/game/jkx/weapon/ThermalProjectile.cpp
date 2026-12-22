@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "ThermalProjectile.h"
+#include "../movement/Trajectory.h"
 #include "../entity/WeaponShooter.h"
 #include "../mp/Charge.h"
 #include "../entity/ItemMotion.h"
@@ -120,9 +121,9 @@ void jkxThermalProjectile::RunProjectilePhysics( ) {
 	gameLocal.TraceBounds( this, trace, start, end, physicsObj.GetBounds( ), mask, this );
 	if ( trace.fraction == 1.0f ) {
 		physicsObj.SetOrigin( end );
-		physicsObj.SetLinearVelocity( velocity + gravity * elapsed );
+		physicsObj.SetLinearVelocity( jkx::GravityDelta( velocity, gravity, elapsed ) );
 	} else {
-		const idVec3 impact = velocity + gravity * MS2SEC( lead + int( frame * trace.fraction ) );
+		const idVec3 impact = jkx::GravityDelta( velocity, gravity, MS2SEC( lead + int( frame * trace.fraction ) ) );
 		physicsObj.SetOrigin( trace.endpos );
 		if ( ThermalImpactSP( trace, impact ) ) {
 			return;
@@ -349,7 +350,7 @@ void jkxThermalProjectile::CheckSupportMP( int frame ) {
 	if ( trace.fraction > 0.0f ) {
 		const int hit = int( frame * trace.fraction );
 		velocity	  = delta;
-		velocity.z -= jkx::objectGravityMP * MS2SEC( hit );
+		velocity.z	  = jkx::GravityDelta( velocity.z, -jkx::objectGravityMP, MS2SEC( hit ) );
 		velocity = jkx::BounceItem( velocity, trace.c.normal, 0.5f );
 	}
 	physicsObj.SetLinearVelocity( velocity );
