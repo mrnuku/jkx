@@ -20,7 +20,7 @@ def _read(path):
 
 def _partition(area, name):
     # Stable boundaries keep unrelated reviews in their original files.
-    if area in ("world", "weapon", "player", "force"):
+    if area in ("world", "weapon", "player", "force", "saber"):
         initial = name.split(".", 1)[1][:1]
         for last, suffix in (("f", "a-f"), ("m", "g-m"), ("s", "n-s")):
             if initial <= last:
