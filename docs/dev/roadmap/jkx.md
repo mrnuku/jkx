@@ -406,7 +406,9 @@ Use the existing saber controller for move execution. Preserve native collision 
 
 [N3 movement and traversal](../jkx-npc-source-inventory.md#n3-movement-and-traversal) closes 15 of 20 intake outcomes at source. Keep three foot-contact checks, Academy MP humanoid gait and Jedi jumps open. Run the N3-N5 fixtures together.
 
-[N4 investigation, patrol and pursuit](../jkx-npc-source-inventory.md#n4-investigation-patrol-and-pursuit) implements 19 of 29 intake outcomes at source. One campaign reload outcome is inactive in Academy MP. Nine require arena script, infantry or specialist dispatch. Next is N5 positioning, weapon choice and firing, followed by the grouped N3-N5 fixtures.
+[N4 investigation, patrol and pursuit](../jkx-npc-source-inventory.md#n4-investigation-patrol-and-pursuit) implements 19 of 29 intake outcomes at source. One campaign reload outcome is inactive in Academy MP. Nine require arena script, infantry or specialist dispatch.
+
+[N5 positioning, weapon choice and firing](../jkx-npc-source-inventory.md#n5-positioning-weapon-choice-and-firing) implements 14 of 28 intake outcomes. Three held-input branches are inactive. Three partial cases depend on N10 and N15, and eight missing arena cases need weapon-bearing NPC or script dispatch. Next is N6 squad coordination.
 
 | ID | Scope | Acceptance |
 |---|---|---|

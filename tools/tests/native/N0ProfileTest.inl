@@ -18,6 +18,7 @@ void TestNPCProfile( ) {
 	profile.Set( "playerTeam", "team_free" );
 	profile.Set( "enemyTeam", "team_enemy" );
 	profile.SetInt( "visrange", 0 );
+	profile.SetFloat( "shootDistance", 556.5f );
 	profile.SetInt( "vfov", 151 );
 	NPCWeaponField( profile, "WP_MELEE" );
 	NPCWeaponField( profile, "wp_thermal" );
@@ -25,6 +26,7 @@ void TestNPCProfile( ) {
 	NPCWeaponField( profile, "wp_unlisted" );
 	out.Clear( );
 	NPCProfileFields( profile, out );
+	Check( out.Find( "\"shootDistance\" \"556.5\"" ) >= 0, "Academy weapon range override" );
 	Check( out.Find( "\"npc_team\" \"team_free\"" ) >= 0 && out.Find( "\"npc_enemy_team\" \"team_enemy\"" ) >= 0 &&
 			   out.Find( "\"rank\" \"1\"" ) >= 0 && out.Find( "\"vis_range\" \"0\"" ) >= 0 &&
 			   out.Find( "\"vfov\" \"75\"" ) >= 0 && out.Find( "\"npc_weapon\" \"wp_melee\"" ) >= 0 &&
@@ -35,4 +37,9 @@ void TestNPCProfile( ) {
 	out.Clear( );
 	NPCProfileFields( profile, out, false );
 	Check( out.Find( "npc_weapon" ) < 0, "Outcast equipment is assigned by team" );
+	Check( out.Find( "\"shootDistance\" \"556.5\"" ) >= 0, "Outcast weapon range override" );
+	profile.SetInt( "shootDistance", 0 );
+	out.Clear( );
+	NPCProfileFields( profile, out );
+	Check( out.Find( "shootDistance" ) < 0 && !NPCStatValid( "shootDistance", "-1" ), "Weapon range defaults" );
 }

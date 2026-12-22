@@ -3,6 +3,12 @@
 #include "../GameVariant.h"
 
 namespace jkx {
+// A scripted move can keep its existing opponent with LOOK disabled.
+// Preserve the script's destination and never seek a new opponent then.
+constexpr bool NavGoalFireSP( bool hasGoal, bool done, bool reached, bool hasEnemy, bool look ) {
+	return hasGoal && !done && !reached && ( hasEnemy || look );
+}
+
 // NPC_BSCinematic sends ordinary scripted fire through WeaponThink, too.
 // The Academy no-animation path calls FireWeapon directly, bypassing PM_Weapon.
 constexpr bool NPCWeaponThink( bool controlled, bool mounted, bool scripted, bool forceFire ) {

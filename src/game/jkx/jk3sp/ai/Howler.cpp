@@ -1,5 +1,9 @@
 #include "../../../Game_local.h"
 #include "Howler.h"
+#include "BoltPolicy.h"
+#include "../../ai/AlertEvents.h"
+#include "../../combat/BoltRange.h"
+#include "../../weapon/SaberBlade.h"
 #include "../../sp/ai/NavigationJump.h"
 #include "../../OutcastRandom.h"
 #include "../../gamesys/Timer.h"
@@ -17,18 +21,13 @@ int Draw( int low, int high ) {
 }
 }
 
-bool jkxHowler::Bolt( const char *name, idVec3 &origin ) {
-	const jointHandle_t joint = animator.GetJointHandle( name );
-	idMat3				axis;
-	return joint != INVALID_JOINT && GetJointWorldTransform( joint, gameLocal.time, origin, axis );
-}
-
 void jkxHowler::TryDamage( bool tongue, int damage ) {
 	idVec3 start	 = physicsObj.GetAbsBounds( ).GetCenter( );
 	idVec3 direction = viewAxis[ 0 ];
 	idVec3 end		 = start + direction * 108.0f;
 	if ( tongue ) {
-		if ( !Bolt( "Tongue01", start ) || !Bolt( "Tongue08", end ) ) {
+		if ( !jkx::GetBoltPosition( *this, NULL, "Tongue01", start ) ||
+			 !jkx::GetBoltPosition( *this, NULL, "Tongue08", end ) ) {
 			return;
 		}
 		direction = end - start;
@@ -104,10 +103,11 @@ void jkxHowler::PlayPainSound( int damage ) {
 }
 
 void jkxHowler::Howl( ) {
-	idVec3 origin;
-	if ( !Bolt( "Jaw_Bone", origin ) ) {
-		return;
-	}
+	// Howler_Howl asks for handLBolt, left at -1 on this non-humanoid
+	// rig. G2API_GetBoltMatrix returns the actor's origin for an invalid
+	// bolt. Only the sonic effect and player shake use the tongue base.
+	const idVec3 origin = jkx::OutcastActorOrigin( *this );
+	jkx::AddAlertEvent( *this, origin, 512, jkx::alertLevel_t::DANGER, jkx::alertType_t::SOUND );
 	if ( !spawnArgs.GetBool( "howling" ) ) {
 		const jointHandle_t tongue = animator.GetJointHandle( "Tongue01" );
 		const bool			fx	   = tongue != INVALID_JOINT && PlayEffect( "fx_sonic", tongue, true ) != NULL;
@@ -122,18 +122,18 @@ void jkxHowler::Howl( ) {
 	}
 	const float radius = ( spawnArgs.GetInt( "spawnflags" ) & 1 ) ? 256.0f : 128.0f;
 	idEntity   *targets[ 128 ];
-	const int	count =
-		gameLocal.EntitiesTouchingBounds( this, idBounds( origin ).Expand( radius ), MASK_ALL, targets, 128 );
+	const int	count = jkx::GetEntsNearBolt( *this, origin, radius, targets );
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *target = targets[ i ];
 		if ( !target->IsType( idActor::Type ) || target->IsType( Type ) || target->health <= 0 ) {
 			continue;
 		}
-		const float distance = ( target->GetPhysics( )->GetAbsBounds( ).GetCenter( ) - origin ).LengthSqr( );
+		const float distance = ( jkx::OutcastActorOrigin( *static_cast<idActor *>( target ) ) - origin ).LengthSqr( );
 		if ( distance > radius * radius ) {
 			continue;
 		}
-		if ( distance < radius * radius * 0.25f && Draw( 0, idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) ) ) {
+		if ( jkx::HowlerDamageRange( distance, radius ) &&
+			 Draw( 0, idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) ) ) {
 			target->Damage( this, this, vec3_origin, "damage_howler", 1, INVALID_JOINT );
 		}
 		idActor	   &victim = *static_cast<idActor *>( target );
@@ -167,6 +167,14 @@ void jkxHowler::Howl( ) {
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "HOWLER_SONIC victim=%s clip=%s until=%d\n", victim.GetName( ),
 							  body->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), until );
+		}
+	}
+	idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	idVec3	  tongue;
+	if ( viewer && jkx::GetBoltPosition( *this, NULL, "Tongue01", tongue ) ) {
+		const float distance = ( jkx::OutcastActorOrigin( *viewer ) - tongue ).Length( );
+		if ( distance < 256.0f ) {
+			viewer->playerView.StartCameraShake( jkx::HowlerShake( distance ), 200 );
 		}
 	}
 }

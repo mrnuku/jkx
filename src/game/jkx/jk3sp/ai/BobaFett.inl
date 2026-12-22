@@ -231,8 +231,8 @@ void jkxStormtrooper::BobaTacticsSelect( float distance, int count ) {
 	}
 	if ( idStr::Icmp( attack, spawnArgs.GetString( "weapon_attack" ) ) ) {
 		spawnArgs.Delete( "bobaFireDelay" );
-		spawnArgs.Set( "weapon_attack", attack );
-		SetAlternateFire( false );
+		ChangeWeaponSP( attack );
+		spawnArgs.SetBool( "alt_fire", false );
 	}
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JK3_BOBA actor=%s count=%d weapon=%s flame=%d t=%d\n", GetName( ), count, attack,

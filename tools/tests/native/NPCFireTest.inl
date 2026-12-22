@@ -1,5 +1,12 @@
 #include "src/game/jkx/sp/NPCFire.h"
 
+static_assert( jkx::NavGoalFireSP( true, false, false, false, true ) );
+static_assert( jkx::NavGoalFireSP( true, false, false, true, false ) );
+static_assert( !jkx::NavGoalFireSP( true, false, false, false, false ) );
+static_assert( !jkx::NavGoalFireSP( false, false, false, true, true ) );
+static_assert( !jkx::NavGoalFireSP( true, true, false, true, true ) );
+static_assert( !jkx::NavGoalFireSP( true, false, true, true, true ) );
+
 static_assert( jkx::NPCWeaponThink( false, false, false, false ) );
 static_assert( jkx::NPCWeaponThink( false, false, true, true ) );
 static_assert( !jkx::NPCWeaponThink( false, false, true, false ) );

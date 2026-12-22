@@ -6,6 +6,8 @@
 #include "../sp/script/ScriptAnimation.h"
 #include "../sp/Door.h"
 #include "../sp/Roll.h"
+#include "../sp/ai/AttackRoll.h"
+#include "../jk3sp/weapon/SaberCombat.h"
 #include "../weapon/ForceSpeed.h"
 #include "../force/ChargedJump.h"
 #include "AlertEvents.h"
@@ -139,7 +141,76 @@ static int SpeederRollSide( const idAnimBlend &legs, const idDict &args ) {
 	return !idStr::Icmp( clip, "BOTH_ROLL_L" ) ? 1 : !idStr::Icmp( clip, "BOTH_ROLL_R" ) ? -1 : 0;
 }
 
+static bool InChaseRoll( const idAnimBlend &legs, int now );
+
+static bool ForwardRollJK3( const idAnimBlend &legs, const idDict &args ) {
+	return gameLocal.time < args.GetInt( "roll_until" ) && !legs.IsDone( gameLocal.time ) &&
+		   !idStr::Icmp( legs.AnimFullName( ), "BOTH_ROLL_F" );
+}
+
 bool jkxJedi::StartSpeederRollJK3( const char *clip, int hold ) {
+	return StartRollJK3( clip, hold );
+}
+
+// PM_Footsteps and PM_CrashLand use an actual moving crouch command.
+// G_StartRoll from a speeder cut bypasses all of these voluntary checks.
+bool jkxJedi::TryForwardRollJK3( bool landing, bool running ) {
+	if ( !AcademyBehavior( ) || health <= 0 || !physicsObj.OnGround( ) || !move.fl.crouching || !move.fl.moving ||
+		 aifl.scripted || cinematic || gameLocal.inCinematic || SaberUnavailable( ) || saberMoves.Paired( ) ||
+		 !spawnArgs.GetBool( "saber_equipped", "1" ) || spawnArgs.GetBool( "no_acrobatics" ) ||
+		 !jk2::JediCanDodge( Rank( ) ) || jkx::ForceClass( *this, "saber_droid" ) ) {
+		return false;
+	}
+	const idAnimBlend		  &legs	 = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	const char				  *clip	 = legs.AnimFullName( );
+	const char				  *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+	const jkx::saberMoveName_t held	 = saberMoves.Current( );
+	if ( InChaseRoll( legs, gameLocal.time ) || jk2::InKnockdown( legs, gameLocal.time ) ||
+		 ( !landing && !running && !jkx::RunningAnim( clip, jkx::gameVariant_t::JK3SP ) &&
+		   idStr::Icmp( clip, "BOTH_FORCEHEAL_START" ) ) ||
+		 ( held >= jkx::LS_A_TL2BR && held <= jkx::LS_A_FLIP_SLASH ) || jkx::AcademyAttack( held ) ||
+		 jkx::SpecialAttackForVariant( torso, jkx::gameVariant_t::JK3SP ) ||
+		 jkx::SpinningSaberMovement( clip, true ) ) {
+		return false;
+	}
+	const idVec3 origin	 = physicsObj.GetOrigin( );
+	const idVec3 forward = idAngles( 0, move.current_yaw, 0 ).ToForward( );
+	if ( ( move.seekPos - origin ) * forward <= 0.0f ) {
+		return false;
+	}
+	const idDict *primary	= jkx::SaberDefinition( spawnArgs.GetString( "saber", "reborn" ) );
+	const idDict *secondary = jkx::SaberDefinition( spawnArgs.GetString( "saber2" ) );
+	if ( ( primary && primary->GetBool( "noRolls" ) ) || ( secondary && secondary->GetBool( "noRolls" ) ) ) {
+		return false;
+	}
+	const idVec3 end  = origin + forward * 192.0f;
+	idBounds	 hull = physicsObj.GetBounds( );
+	hull[ 0 ].z += 18.0f;
+	trace_t trace;
+	gameLocal.TraceBounds( this, trace, origin, end, hull, CONTENTS_SOLID | CONTENTS_MONSTERCLIP | CONTENTS_AAS_SOLID,
+						   this );
+	const bool blocked = trace.fraction < 1.0f;
+	if ( !blocked ) {
+		gameLocal.TraceBounds( this, trace, end, end + physicsObj.GetGravityNormal( ) * 256.0f, hull, CONTENTS_SOLID,
+							   this );
+	}
+	if ( !jkx::RollClearanceJK3( blocked, ( trace.c.contents & CONTENTS_AAS_SOLID ) != 0, trace.fraction < 1.0f ) ) {
+		return false;
+	}
+	const int anim	 = GetAnim( ANIMCHANNEL_LEGS, "BOTH_ROLL_F" );
+	const int length = jkx::RollHold( animator.AnimLength( anim ), jkx::GetTimeScaleMod( *this ) );
+	if ( length <= 0 || !StartRollJK3( "BOTH_ROLL_F", length ) ) {
+		return false;
+	}
+	// PM_CmdForRoll replaces steering with full forward movement until
+	// the roll finishes or the stab takes its place.
+	StopMove( MOVE_STATUS_DONE );
+	jkx::PlayAnimationVoice( *this, "snd_jk3frame_0_jump1", 0 );
+	StartSoundShader( declManager->FindSound( "jk3/anim/player/roll1" ), SND_CHANNEL_BODY, 0, false, NULL );
+	return true;
+}
+
+bool jkxJedi::StartRollJK3( const char *clip, int hold ) {
 	if ( !AcademyBehavior( ) || health <= 0 || aifl.scripted || !StartPhase( RECOVER, clip, false, true ) ) {
 		return false;
 	}
@@ -162,7 +233,9 @@ stateResult_t jkxJedi::State_Legs_SaberEvasion( const stateParms_t &parms ) {
 		idStr::Icmpn( legs->AnimFullName( ), "BOTH_WALL_FLIP_", 15 ) == 0 && !legs->IsDone( gameLocal.time );
 	const bool wallRun =
 		idStr::Icmpn( legs->AnimFullName( ), "BOTH_WALL_RUN_", 14 ) == 0 && !legs->IsDone( gameLocal.time );
-	return ( wallFlip || wallRun || LateralEvasionActive( ) || SpeederRollSide( *legs, spawnArgs ) ) && !aifl.scripted
+	return ( wallFlip || wallRun || LateralEvasionActive( ) || ForwardRollJK3( *legs, spawnArgs ) ||
+			 SpeederRollSide( *legs, spawnArgs ) ) &&
+				   !aifl.scripted
 			   ? SRESULT_WAIT
 			   : SRESULT_DONE;
 }
@@ -1719,8 +1792,9 @@ bool jkxJedi::ApplySpecialMoveDelta( idVec3 &delta, float speedScale ) {
 	const bool chase = advanceUntil > 0 && gameLocal.time <= advanceUntil && GetEnemy( ) && GetEnemy( )->health > 0;
 	const bool painHold = gameLocal.time <= spawnArgs.GetInt( "painMoveUntil", "-1" ) && !leader && GetEnemy( );
 	const int				   rollSide = SpeederRollSide( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), spawnArgs );
-	if ( ( !attack && !chase && !painHold && !rollSide ) || aifl.scripted || health <= 0 || !physicsObj.OnGround( ) ||
-		 GetPhysics( ) != &physicsObj ) {
+	const bool				   forwardRoll = ForwardRollJK3( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), spawnArgs );
+	if ( ( !attack && !chase && !painHold && !rollSide && !forwardRoll ) || aifl.scripted || health <= 0 ||
+		 !physicsObj.OnGround( ) || GetPhysics( ) != &physicsObj ) {
 		return false;
 	}
 	const int	  remaining = saberMoves.EndTime( ) - gameLocal.time;
@@ -1732,11 +1806,12 @@ bool jkxJedi::ApplySpecialMoveDelta( idVec3 &delta, float speedScale ) {
 	const float dt	  = MS2SEC( gameLocal.msec );
 	float		desired = 0.0f;
 	idVec3		forward = vec3_zero;
-	if ( rollSide ) {
+	if ( rollSide || forwardRoll ) {
 		// G_CheckRollSafety checks get-up rolls only. PM_CmdForRoll supplies
 		// full sidemove, then PM_WalkMove caps the crouched speed at half.
 		desired = 400.0f * 0.5f;
-		forward = idAngles( 0.0f, viewAxis[ 0 ].ToYaw( ), 0.0f ).ToMat3( )[ 1 ] * rollSide;
+		const idMat3 yaw = idAngles( 0.0f, viewAxis[ 0 ].ToYaw( ), 0.0f ).ToMat3( );
+		forward			 = forwardRoll ? yaw[ 0 ] : yaw[ 1 ] * rollSide;
 	} else if ( advancing ) {
 		// The converted run cycle's root speed comes from the retail NPC definition.
 		const idAnim *run = animator.GetAnim( GetAnim( ANIMCHANNEL_LEGS, "run" ) );
@@ -1758,7 +1833,7 @@ bool jkxJedi::ApplySpecialMoveDelta( idVec3 &delta, float speedScale ) {
 	} else {
 		velocity *= Max( 0.0f, speed - Max( speed, 100.0f ) * 6.0f * dt ) / speed;
 	}
-	if ( advancing || rollSide ) {
+	if ( advancing || rollSide || forwardRoll ) {
 		velocity += forward * idMath::ClampFloat( 0.0f, 12.0f * dt * desired, desired - velocity * forward );
 	}
 	if ( DebugActions( ) && painHold && !attack ) {
@@ -2523,12 +2598,59 @@ bool jkxJedi::UpdateControlledTaunt( const usercmd_t &cmd ) {
 	return true;
 }
 
+// PM_WeaponLightsaber gives an attack command priority over the NPC's
+// opportunistic stab. The other cardinal rolls only suspend saber input.
+bool jkxJedi::AttackRollJK3( bool attack ) {
+	if ( !AcademyBehavior( ) || health <= 0 || aifl.scripted || cinematic || gameLocal.inCinematic ||
+		 !spawnArgs.GetBool( "saber_equipped", "1" ) || jkx::ForceClass( *this, "saber_droid" ) ||
+		 SaberUnavailable( ) ) {
+		return false;
+	}
+	const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	if ( !InChaseRoll( legs, gameLocal.time ) ) {
+		return false;
+	}
+	const int remaining = legs.GetEndTime( ) - gameLocal.time;
+	if ( remaining > 250 || idStr::Icmp( legs.AnimFullName( ), "BOTH_ROLL_F" ) ) {
+		return true;
+	}
+	if ( !attack ) {
+		const int choices = jkx::AttackRollChoicesJK3( spawnArgs.GetBool( "playerControlled" ),
+													   Rank( ) > jk2::RANK_CREWMAN, g_skill.GetInteger( ) );
+		if ( !choices || JediRandomInt( choices ) || !enemy.ent ) {
+			return true;
+		}
+		const idVec3   target	 = enemy.ent->IsType( idActor::Type )
+									   ? jkx::OutcastActorOrigin( *static_cast<idActor *>( enemy.ent.GetEntity( ) ) )
+									   : enemy.ent->GetPhysics( )->GetOrigin( );
+		const idVec3   delta	 = target - jkx::OutcastActorOrigin( *this );
+		const idAngles direction = delta.ToAngles( );
+		attack					 = jkx::AttackRollTargetJK3( delta.z, delta.ToVec2( ).LengthSqr( ),
+															 idMath::AngleDelta( move.current_yaw, direction.yaw ),
+															 idMath::AngleDelta( lookAng.pitch, direction.pitch ) );
+	}
+	// G_EnoughPowerForSpecialMove still checks the reserve on new controls,
+	// but G_DrainPowerForSpecialMove exempts NPCs. MayStart checks both
+	// equipped hilts for OpenJK's noRollStab veto before committing the pose.
+	if ( jkx::RollStabCost( jkx::gameVariant_t::JK3SP, cvarSystem->GetCVarBool( "g_saberNewControlScheme" ), true,
+							remaining, attack, false, false, spawnArgs.GetInt( "forcePower", "100" ) ) >= 0 &&
+		 StartPhase( FLIP_ATTACK, saberMoves.Clip( jkx::LS_ROLL_STAB, saberAnimLevel ), false, false, jkx::LS_ROLL_STAB,
+					 jkxSaberMoveController::JUMP_ATTACK ) ) {
+		IgniteBlade( NULL, false );
+	}
+	return true;
+}
+
 void jkxJedi::ControlledSaber( const usercmd_t &cmd ) {
 	if ( spawnArgs.FindKey( "controlledTaunt" ) ) {
 		UpdateBlade( );
 		return;
 	}
 	const bool attack = ( cmd.buttons & BUTTON_ATTACK ) != 0;
+	if ( AttackRollJK3( attack ) ) {
+		UpdateBlade( );
+		return;
+	}
 	if ( attack ) {
 		IgniteBlade( NULL, false );
 	}
@@ -6974,6 +7096,11 @@ void jkxJedi::ThinkNPC( ) {
 			move.turnVel, viewAxis[ 0 ].ToYaw( ), move.seekPos.ToString( 4 ), move.goalPos.ToString( 4 ),
 			int( move.moveCommand ) );
 	}
+	// A guard reaction can replace the run cycle with crouch during
+	// this same SDK tick. PM_Footsteps tests the incoming legs pose.
+	const bool running =
+		AcademyBehavior( ) &&
+		jkx::RunningAnim( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), jkx::gameVariant_t::JK3SP );
 	idAI::Think( );
 	if ( applyingFlipYaw && DebugActions( ) ) {
 		const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
@@ -7054,6 +7181,12 @@ void jkxJedi::ThinkNPC( ) {
 		!SaberInFlight( ) && ReadBladeSocket( bladeBase, bladeAxis ) &&
 		gameLocal.LiquidContentsAtPoint( bladeBase, this ) != 0 &&
 		jkx::SaberLiquidBlocksSP( *this, hilt.GetEntity( ) ? jkx::SaberHiltDefinition( *hilt.GetEntity( ) ) : NULL );
+	const bool rollLanding = !wasGrounded && spawnArgs.FindKey( "lastOnGround" ) &&
+							 jkx::RollLanding( move.fl.crouching, gameLocal.time - spawnArgs.GetInt( "lastOnGround" ) );
+	if ( TryForwardRollJK3( rollLanding, running ) || AttackRollJK3( spawnArgs.GetBool( "force_fire" ) ) ) {
+		UpdateBlade( );
+		return;
+	}
 	if ( spawnArgs.FindKey( "ambushMoveType" ) ) {
 		if ( !behaviorDue ) {
 			return;

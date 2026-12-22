@@ -102,6 +102,10 @@ inline void NPCProfileFields( const idDict &profile, idStr &out, bool academy = 
 	out += va( "\"walk_speed\" \"%d\"\n\"run_speed\" \"%d\"\n\"npc_acceleration\" \"%d\"\n",
 			   profile.GetInt( "walkSpeed", "90" ), profile.GetInt( "runSpeed", "300" ),
 			   profile.GetInt( "acceleration", "15" ) );
+	const float range = profile.GetFloat( "shootDistance" );
+	if ( range > 0 ) {
+		out += va( "\"shootDistance\" \"%g\"\n", range );
+	}
 }
 
 } // namespace q3converter

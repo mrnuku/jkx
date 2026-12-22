@@ -16,6 +16,7 @@
 #include "../../ai/AI_Manager.h"
 #include "../weapon/DeployedCharge.h"
 #include "NPC.h"
+#include "Attack.h"
 #include "Jedi.h"
 #include "Stormtrooper.h"
 #include "../weapon/WeaponSaber.h"
@@ -180,10 +181,7 @@ bool jkxNPC::UsesAlternateFire( const char *attackName ) const {
 
 void jkxNPC::SetAlternateFire( bool enabled ) {
 	spawnArgs.SetBool( "alt_fire", enabled );
-	CancelWeaponCharge( );
-	CancelScriptedShots( );
-	CancelEvents( &AI_CombatE11Shot );
-	spawnArgs.Delete( "authored_e11_next" );
+	ChangeWeaponSP( NULL );
 }
 
 static const char *const staffMoves[] = { "", "BOTH_TUSKENATTACK1", "BOTH_TUSKENATTACK2", "BOTH_TUSKENATTACK3",
@@ -1064,10 +1062,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 								  gameLocal.time, GetName( ), coverPoint.ToString( ), muzzleOrigin.ToString( ),
 								  dir.ToString( 5 ), int( enemy.fl.visible ) );
 			}
-			const int debounce = jk2::RangedAttackDebounce( sharedWeapon, alternate, g_skill.GetInteger( ) );
-			if ( debounce ) {
-				spawnArgs.SetInt( "attackDebounceTime", gameLocal.time + debounce );
-			}
+			RecordShotSP( sharedWeapon, alternate );
 			const float diversity = gameLocal.random.CRandomFloat( );
 			for ( int attachment = 0; attachment < attachments.Num( ); ++attachment ) {
 				idEntity *model = attachments[ attachment ].ent.GetEntity( );
@@ -1453,11 +1448,12 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 				attackName = spawnArgs.GetString( "def_attack_bryar" )[ 0 ] != '\0' ? "bryar" : "e11";
 			}
 		} else if ( jkxWeaponFire::FromAttack( attackName ) != jkx::weapon_t::WP_NONE ) {
-			if ( spawnArgs.GetString( "weapon_charge_attack" )[ 0 ] != '\0' &&
-				 idStr::Cmp( spawnArgs.GetString( "weapon_charge_attack" ), attackName ) != 0 ) {
+			if ( idStr::Cmp( spawnArgs.GetString( "weapon_attack" ), attackName ) != 0 ) {
+				ChangeWeaponSP( attackName );
+			} else if ( spawnArgs.GetString( "weapon_charge_attack" )[ 0 ] != '\0' &&
+						idStr::Cmp( spawnArgs.GetString( "weapon_charge_attack" ), attackName ) != 0 ) {
 				CancelWeaponCharge( );
 			}
-			spawnArgs.Set( "weapon_attack", attackName );
 		}
 	}
 	if ( spawnArgs.GetBool( "force_fire_action" ) && !spawnArgs.GetBool( "force_fire" ) ) {
@@ -1466,7 +1462,9 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 	const jkx::weapon_t weapon	   = gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET
 										 ? jkxWeaponFire::FromAttack( attackName )
 										 : jkx::weapon_t::WP_NONE;
-	if ( weapon != jkx::weapon_t::WP_NONE && WeaponPausedSP( ) ) {
+	const bool			releasing  = spawnArgs.GetBool( "weapon_charge_releasing" );
+	if ( weapon != jkx::weapon_t::WP_NONE &&
+		 ( WeaponPausedSP( ) || ( !releasing && gameLocal.time < spawnArgs.GetInt( "shotTime" ) ) ) ) {
 		return;
 	}
 	const bool alternate  = UsesAlternateFire( attackName );
@@ -1475,8 +1473,13 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 	if ( thermal ) {
 		chargeTime = jkx::ThermalDelaySP( gameLocal.time, spawnArgs.GetInt( "attackDebounceTime" ), chargeTime );
 	}
-	if ( jkxWeaponFire::Charges( weapon, alternate ) && chargeTime > 0 &&
-		 !spawnArgs.GetBool( "weapon_charge_releasing" ) ) {
+	const bool botLaser = weapon == jkx::weapon_t::WP_BOT_LASER;
+	if ( botLaser ) {
+		// Apply the windup to an ordinary weapon command only. The probe's
+		// own FireBlaster and direct cinematic FireWeapon bypass ShootThink.
+		chargeTime = gameLocal.time >= spawnArgs.GetInt( "attackDebounceTime" ) ? 500 : 0;
+	}
+	if ( ( botLaser || jkxWeaponFire::Charges( weapon, alternate ) ) && chargeTime > 0 && !releasing ) {
 		if ( !BeginWeaponCharge( attackName, alternate ) ) {
 			return;
 		}
@@ -1497,6 +1500,10 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 
 	// JK2 ShootThink starts a three-count burst on the opening attack.
 	static const int followUpShots = 3;
+	// A canceled burst can leave fewer than three pending shots. This new
+	// animation owns an entire burst and its own recovery deadline.
+	spawnArgs.SetInt( "burstCount", followUpShots );
+	spawnArgs.SetInt( "shotTime", gameLocal.time );
 	const int		 shotSpacing   = npcDecisionMsec;
 	static const int recovery[]	   = { 1500, 1000, 500 };
 	const int		 skill		   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
@@ -1727,6 +1734,10 @@ bool jkxNPC::RequestCoverFire( const jk2::squad_t &group, const idVec3 &muzzle, 
 }
 
 bool jkxNPC::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
+	if ( action == &actionRangedAttack && gameLocal.time < spawnArgs.GetInt( "shotTime" ) &&
+		 !spawnArgs.GetBool( "force_fire" ) && !gameLocal.isMultiplayer ) {
+		return false;
+	}
 	if ( action == &actionRangedAttack && team == AITEAM_MARINE && !aifl.scripted &&
 		 !spawnArgs.GetBool( "force_fire" ) && UsesDefaultBehavior( ) && enemy.ent &&
 		 enemy.ent->IsType( idActor::Type ) ) {
@@ -1776,16 +1787,23 @@ void jkxNPC::ClearWeaponPresentation( ) {
 	CancelWeaponCharge( );
 }
 
+#include "Attack.inl"
+
 // NPC_MaxDistSquaredForWeapon gives the authored shooting distance priority.
 float jkxNPC::RangedWeaponDistance( ) const {
-	const float range = spawnArgs.GetFloat( "shootDistance" );
-	if ( range > 0.0f ) {
-		return range;
+	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+	float				blade  = 0;
+	if ( weapon == jkx::weapon_t::WP_SABER ) {
+		if ( gameLocal.isMultiplayer ) {
+			blade = spawnArgs.GetFloat( "saberLengthMax" );
+		} else if ( IsType( jkxJedi::Type ) ) {
+			blade = static_cast<const jkxJedi *>( this )->CurrentBladeLength( );
+		}
 	}
-	if ( jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_DISRUPTOR && UsesAlternateFire( "disruptor" ) ) {
-		return 4096.0f;
-	}
-	return 1024.0f;
+	const bool alternate =
+		weapon == jkx::weapon_t::WP_DISRUPTOR ? UsesAlternateFire( "disruptor" ) : spawnArgs.GetBool( "alt_fire" );
+	return jkx::NPCWeaponRange( weapon, AcademyBehavior( ), alternate, spawnArgs.GetFloat( "shootDistance" ), blade,
+								physicsObj.GetBounds( )[ 1 ].x );
 }
 
 // NPC_BSAdvanceFight refreshes the capture destination without issuing a travel command.
@@ -1862,7 +1880,8 @@ void jkxNPC::UpdateAdvanceFight( ) {
 			scale *= ( 65.0f - miss ) / 64.0f;
 		}
 	}
-	if ( spawnArgs.GetFloat( "aggression", "3" ) * scale >= gameLocal.random.RandomFloat( ) * 4.0f ) {
+	if ( jkx::NPCCheckAttack( spawnArgs.GetFloat( "aggression", "3" ), scale, gameLocal.random.RandomFloat( ),
+							  gameLocal.time, spawnArgs.GetInt( "shotTime" ) ) ) {
 		PerformAction( &actionRangedAttack, NULL, &actionTimerRangedAttack );
 	}
 }
@@ -1883,10 +1902,13 @@ void jkxNPC::UpdateCinematicFire( ) {
 	}
 	const char		   *attackName	 = spawnArgs.GetString( "weapon_attack" );
 	const jkx::weapon_t weapon		 = jkxWeaponFire::FromAttack( attackName );
-	const int			burstSpacing = jkx::CinematicBurstSpacing( weapon, UsesAlternateFire( attackName ),
-																   idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) );
+	const int			skill		 = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+	const int burstSpacing = jkx::ShotSpacingSP( weapon, true, UsesAlternateFire( attackName ), skill,
+												 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) );
 	if ( burstSpacing > 0 ) {
-		spawnArgs.SetInt( "NoAnimFireDelay", gameLocal.time + burstSpacing + DecisionDelay( -100, 100 ) );
+		const int jitter = weapon == jkx::weapon_t::WP_BOT_LASER ? 0 : DecisionDelay( -100, 100 );
+		spawnArgs.SetInt( "NoAnimFireDelay",
+						  gameLocal.time + jkx::NPCDebounceSP( weapon, true, burstSpacing, skill, jitter ) );
 		Attack( attackName, INVALID_JOINT, NULL );
 	}
 }
@@ -1894,6 +1916,13 @@ void jkxNPC::UpdateCinematicFire( ) {
 void jkxNPC::UpdateNavGoalCombat( ) {
 	if ( CinematicOrder( ) || ForcedMarch( ) ) {
 		UpdateCinematicFire( );
+		return;
+	}
+	// UpdateGoal releases a completed or removed goal before it can
+	// request a new attack. The native task owns movement completion.
+	idEntity *goal = move.goalEntity.GetEntity( );
+	if ( !jkx::NavGoalFireSP( goal != NULL, move.fl.done, goal && ReachedGoal( *goal ), enemy.ent != NULL,
+							  spawnArgs.GetBool( "look_for_enemies", "1" ) ) ) {
 		return;
 	}
 	idAI::UpdateNavGoalCombat( );

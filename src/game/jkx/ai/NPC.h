@@ -106,6 +106,10 @@ public:
 protected:
 	void UpdatePatrolOrder( );
 	bool CheckEnemySP( bool checkAlerts = true );
+	bool CanAttackEnemy( idEntity &target, bool stationary );
+	void RecordShotSP( jkx::weapon_t weapon, bool alternate );
+	void RunAndShootSP( );
+	void ChangeWeaponSP( const char *attackName );
 	void TrackPursuitSP( );
 	void UpdateBlockedNavigationJK3( );
 	bool CanJumpEdgeJK3( ) const;

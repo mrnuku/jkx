@@ -944,8 +944,8 @@ bool jkxStormtrooper::RangedAttackJK3( ) {
 		return true;
 	}
 	if ( order == jkx::infantryOrder_t::Punch || order == jkx::infantryOrder_t::Throw ) {
-		SetAlternateFire( false );
-		spawnArgs.Set( "weapon_attack", order == jkx::infantryOrder_t::Punch ? "melee" : "thermal" );
+		spawnArgs.SetBool( "alt_fire", false );
+		ChangeWeaponSP( order == jkx::infantryOrder_t::Punch ? "melee" : "thermal" );
 		ClearWeaponPresentation( );
 		return true;
 	}

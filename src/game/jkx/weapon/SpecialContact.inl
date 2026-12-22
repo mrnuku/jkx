@@ -50,18 +50,8 @@ static bool ContactPoint( idActor &actor, kickPose_t pose, bool second, idVec3 &
 	const bool			hand   = pose == kickPose_t::HILT;
 	const bool			knee   = pose == kickPose_t::BACKFLIP && !second;
 	const char		   *joint  = hand ? "rhand" : knee ? "rtibia" : left ? "ltalus" : "rtalus";
-	const char		   *marker = hand ? "*r_hand" : knee ? "*r_leg_knee" : left ? "*l_leg_foot" : "*r_leg_foot";
-	const jointHandle_t handle = actor.GetAnimator( )->GetJointHandle( joint );
-	idMat3				axis;
-	if ( handle == INVALID_JOINT || !actor.GetJointWorldTransform( handle, gameLocal.time, point, axis ) ) {
-		return false;
-	}
-	const idRenderModel *model = actor.GetAnimator( )->ModelHandle( );
-	const idDict *tags = model ? gameLocal.FindEntityDefDict( va( "hitMarkers/%s", model->Name( ) ), false ) : NULL;
-	if ( tags && tags->GetInt( marker ) == 1 && !idStr::Icmp( tags->GetString( va( "%s_joint0", marker ) ), joint ) ) {
-		point += tags->GetVector( va( "%s_offset0", marker ) ) * axis;
-	}
-	return true;
+	const char		   *marker = ContactMarkerJK3( hand, knee, left );
+	return GetBoltPosition( actor, marker, joint, point );
 }
 
 static void ContactThrowSP( idActor &target, const idVec3 &direction, float strength ) {
@@ -497,8 +487,7 @@ static bool GrabContactSP( idPlayer &actor, int forward ) {
 		return false;
 	}
 	idEntity *nearby[ 128 ];
-	const int count =
-		gameLocal.EntitiesTouchingBounds( &actor, idBounds( hand ).Expand( 100 ), CONTENTS_BODY, nearby, 128 );
+	const int count	 = GetEntsNearBolt( actor, hand, 100, nearby );
 	float	best   = 100 * 100 + 1;
 	jkxNPC *target = NULL;
 	for ( int i = 0; i < count; ++i ) {
