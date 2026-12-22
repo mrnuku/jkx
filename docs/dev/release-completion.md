@@ -1,5 +1,7 @@
 # openQ4 release completion and evidence record
 
+JKX candidate. Academy custom saber profiles can mount hilts on either animated wrist. Reconvert character markers to provide the required sockets.
+
 JKX candidate. Academy multiplayer humanoid NPCs now show their knockdown and recovery animations. Refresh the arena cast with the arena-actors conversion job.
 
 JKX candidate. Single-player jumps now launch at a consistent speed on ramps. Academy players no longer gain extra lift from pushing into a steep hillside. Slopes above the original walking limit still require a jump from nearby footing.

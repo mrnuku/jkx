@@ -19,6 +19,7 @@
 #include "../force/ChargedJump.h"
 #include "AlertEvents.h"
 #include "../weapon/SaberBlade.h"
+#include "../weapon/SaberWrist.h"
 #include "../weapon/SaberFlightContact.h"
 #include "../weapon/BoltProjectile.h"
 #include "../weapon/LooseSaber.h"
@@ -479,6 +480,33 @@ void jkxJedi::Spawn( ) {
 	}
 }
 
+// OpenJK equips wrist-mounted claws and shields on the forearm cap.
+// Author the native binding in joint space, including any blended cap rotation.
+void jkxNPC::UpdateWristHiltsJK3( ) {
+	const int mask = spawnArgs.GetInt( "wristHilts" );
+	for ( int slot = 0; slot < 2; ++slot ) {
+		if ( !( mask & ( 1 << slot ) ) ) {
+			continue;
+		}
+		idEntityPtr<idAnimatedEntity> attachment;
+		attachment.SetSpawnId( spawnArgs.GetInt( slot ? "offhandHilt" : "pickupHilt" ) );
+		idAnimatedEntity *weapon = IsType( jkxJedi::Type ) ? static_cast<jkxJedi *>( this )->SaberMarkHilt( slot * 8 )
+														   : attachment.GetEntity( );
+		if ( !weapon || weapon->GetBindMaster( ) != this ) {
+			continue;
+		}
+		jointHandle_t joint;
+		idVec3		  offset;
+		idMat3		  axis;
+		if ( !jkx::SaberWristLocalPose( *this, slot, joint, offset, axis ) || weapon->GetBindJoint( ) != joint ) {
+			continue;
+		}
+		weapon->GetPhysics( )->SetOrigin( offset );
+		weapon->GetPhysics( )->SetAxis( axis );
+		weapon->UpdateVisuals( );
+	}
+}
+
 idAnimatedEntity *jkxNPC::CreateSaberHilts( ) {
 	idAnimatedEntity *primary = NULL;
 	idDict args;
@@ -521,15 +549,28 @@ idAnimatedEntity *jkxNPC::CreateSaberHilts( ) {
 			spawnArgs.Set( "snd_saber_on", definition->GetString( "soundOn" ) );
 		}
 	}
+	const bool	  wrist	 = academy && definition->GetBool( "boltToWrist" );
+	jointHandle_t joint	 = animator.GetJointHandle( spawnArgs.GetString( "saber_hand", "rhang_tag_bone" ) );
+	idVec3		  offset = spawnArgs.GetVector( "saber_hand_origin" );
+	idMat3		  handAxis;
+	spawnArgs.GetMatrix( "saber_hand_axis", "1 0 0 0 1 0 0 0 1", handAxis );
+	if ( wrist && !jkx::SaberWristLocalPose( *this, 0, joint, offset, handAxis ) ) {
+		gameLocal.Warning( "Missing right wrist binding %s on %s", hiltDef, GetName( ) );
+		return NULL;
+	}
+	if ( joint == INVALID_JOINT ) {
+		return NULL;
+	}
 	args.Set( "model", definition->GetString( academy ? "hilt" : "model_world" ) );
 	args.Set( "throw_hilt_def", hiltDef );
 	idEntity *entity = NULL;
 	if ( gameLocal.SpawnEntityDef( args, &entity, false ) && entity != NULL ) {
 		primary = static_cast<idAnimatedEntity *>( entity );
-		entity->BindToJoint( this, spawnArgs.GetString( "saber_hand", "rhang_tag_bone" ), true );
-		entity->GetPhysics( )->SetOrigin( spawnArgs.GetVector( "saber_hand_origin" ) );
-		idMat3 handAxis;
-		spawnArgs.GetMatrix( "saber_hand_axis", "1 0 0 0 1 0 0 0 1", handAxis );
+		if ( wrist ) {
+			spawnArgs.SetInt( "wristHilts", 1 );
+		}
+		entity->BindToJoint( this, joint, true );
+		entity->GetPhysics( )->SetOrigin( offset );
 		entity->GetPhysics( )->SetAxis( handAxis );
 		entity->GetPhysics( )->SetContents( 0 );
 		if ( DebugActions( ) ) {
@@ -543,7 +584,12 @@ idAnimatedEntity *jkxNPC::CreateSaberHilts( ) {
 		const idStr secondDef =
 			scepter ? idStr( "academy_scepter_held" ) : idStr( "jk3_saber_" ) + spawnArgs.GetString( "saber2" );
 		const idDict *second = gameLocal.FindEntityDefDict( secondDef, false );
-		if ( !second || animator.GetJointHandle( "lhang_tag_bone" ) == INVALID_JOINT ) {
+		const bool	  leftWrist = second && !scepter && second->GetBool( "boltToWrist" );
+		joint					= animator.GetJointHandle( "lhang_tag_bone" );
+		offset.Zero( );
+		handAxis = mat3_identity;
+		if ( !second || ( leftWrist && !jkx::SaberWristLocalPose( *this, 1, joint, offset, handAxis ) ) ||
+			 joint == INVALID_JOINT ) {
 			gameLocal.Warning( "Missing left saber binding %s on %s", secondDef.c_str( ), GetName( ) );
 			return primary;
 		}
@@ -551,9 +597,12 @@ idAnimatedEntity *jkxNPC::CreateSaberHilts( ) {
 		args.Set( "throw_hilt_def", secondDef );
 		idEntity *left = NULL;
 		if ( gameLocal.SpawnEntityDef( args, &left, false ) && left ) {
-			left->BindToJoint( this, "lhang_tag_bone", true );
-			left->GetPhysics( )->SetOrigin( vec3_origin );
-			left->GetPhysics( )->SetAxis( mat3_identity );
+			if ( leftWrist ) {
+				spawnArgs.SetInt( "wristHilts", spawnArgs.GetInt( "wristHilts" ) | 2 );
+			}
+			left->BindToJoint( this, joint, true );
+			left->GetPhysics( )->SetOrigin( offset );
+			left->GetPhysics( )->SetAxis( handAxis );
 			left->GetPhysics( )->SetContents( 0 );
 			spawnArgs.SetInt( "offhandHilt", gameLocal.GetSpawnId( left ) );
 			if ( !scepter ) {
@@ -5745,14 +5794,23 @@ bool jkxJedi::TransferHeldHilt( idAnimatedEntity &hand ) {
 		return false;
 	}
 	const char *joint = spawnArgs.GetString( "saber_hand" );
+	idVec3		offset = spawnArgs.GetVector( "saber_hand_origin" );
+	idMat3		axis;
+	spawnArgs.GetMatrix( "saber_hand_axis", NULL, axis );
+	if ( AcademyBehavior( ) && ( spawnArgs.GetInt( "wristHilts" ) & 1 ) ) {
+		// The limb inherits the mounted weapon, including its cap bolt.
+		jointHandle_t anchor;
+		if ( !jkx::SaberWristLocalPose( *this, 0, anchor, offset, axis ) ) {
+			return false;
+		}
+		joint = animator.GetJointName( anchor );
+	}
 	if ( hand.GetAnimator( )->GetJointHandle( joint ) == INVALID_JOINT ) {
 		return false;
 	}
 	jkx::UpdateHeldSaberHum( *this, weapon, false );
 	weapon->BindToJoint( &hand, joint, true );
-	weapon->GetPhysics( )->SetOrigin( spawnArgs.GetVector( "saber_hand_origin" ) );
-	idMat3 axis;
-	spawnArgs.GetMatrix( "saber_hand_axis", NULL, axis );
+	weapon->GetPhysics( )->SetOrigin( offset );
 	weapon->GetPhysics( )->SetAxis( axis );
 	hilt = NULL;
 	return true;
@@ -6024,6 +6082,8 @@ void jkxJedi::UpdateThrownSaber( ) {
 		presentation.Clear( );
 		return;
 	}
+	// Even a wrist hilt flies home to handRPoint. The mounted copy
+	// stays bound to its cap while hidden and reappears there on catch.
 	idVec3				handPoint = hand;
 	idMat3				handAxis;
 	const jointHandle_t joint = animator.GetJointHandle( "rhand" );
@@ -6616,10 +6676,22 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasi
 	return false;
 }
 
-static bool ReadHiltSocket( idAnimatedEntity *weapon, int blade, idVec3 &base, idMat3 &axis ) {
+static bool ReadHiltSocket( jkxJedi &actor, idAnimatedEntity *weapon, int slot, int blade, idVec3 &base,
+							idMat3 &axis ) {
 	const idDict	 *def	 = weapon ? jkx::SaberHiltDefinition( *weapon ) : NULL;
 	if ( def == NULL ) {
 		return false;
+	}
+	if ( actor.GetGameTitle( ) == jkx::GAME_JK3 && def->GetBool( "boltToWrist" ) ) {
+		idVec3 offset;
+		idMat3 socket;
+		if ( !jkx::SaberWristPose( actor, slot, base, axis ) ||
+			 !jkx::SaberHiltSocket( *weapon, *def, offset, socket, blade ) ) {
+			return false;
+		}
+		base += offset * axis;
+		axis = socket * axis;
+		return true;
 	}
 	const bool			configured = def->FindKey( "blade1_joint" ) != NULL;
 	const jointHandle_t socket	   = weapon->GetAnimator( )->GetJointHandle(
@@ -6635,7 +6707,7 @@ static bool ReadHiltSocket( idAnimatedEntity *weapon, int blade, idVec3 &base, i
 }
 
 bool jkxJedi::ReadBladeSocket( idVec3 &base, idMat3 &axis ) {
-	return ReadHiltSocket( hilt.GetEntity( ), 1, base, axis );
+	return ReadHiltSocket( *this, hilt.GetEntity( ), 0, 1, base, axis );
 }
 
 void jkxJedi::UpdateSecondBlade( float extension, bool damaging ) {
@@ -6647,7 +6719,7 @@ void jkxJedi::UpdateSecondBlade( float extension, bool damaging ) {
 	const int		  blade	 = index == 8 ? 1 : 2;
 	idVec3			  base;
 	idMat3			  axis;
-	if ( extension <= 0 || !ReadHiltSocket( weapon, blade, base, axis ) ) {
+	if ( extension <= 0 || !ReadHiltSocket( *this, weapon, index == 8 ? 1 : 0, blade, base, axis ) ) {
 		secondBlade.Clear( );
 		saberMoves.ResetBladeSample( index );
 		return;

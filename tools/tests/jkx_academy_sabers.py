@@ -80,6 +80,48 @@ def check_recovery(q4):
         assert rates == [(phase, expected) for phase in "SAR"], rates
 
 
+def check_wrists(q4):
+    """Use a custom loadout because retail Academy ships no wrist .sab."""
+    for stem in ("jedi_hf", "academy_reborn"):
+        markers = (RUNTIME / f"jkx/def/jk3_sight_{stem}.def").read_text()
+        if not all(f"bolt_{side}_wrist_2_0" in markers for side in "rl"):
+            raise RuntimeError("Run saber_cut_markers.py --academy --publish-wrists first")
+    definition = PROFILE / "jkx/def/wrist_fixture.def"
+    cfg = PROFILE / "jkx/configs/wrist_fixture.cfg"
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "g_char_model jedi_hf", "g_char_skin_head head_a1", "g_char_skin_torso torso_a1",
+                "g_char_skin_legs lower_a1", "devmap jk3/yavin1b", "waitMsec 9500", "notarget", "give all",
+                "pm_thirdPerson 1", "testWeaponScope weapon_saber", "waitMsec 1500", "g_showPresentationPose 1",
+                "echo WRIST_BEGIN", "saber wrist_right wrist_left", "saber", "waitMsec 900",
+                "openq4_testInput 1200 attack right 127", "waitMsec 1800", "openq4_testInput 0",
+                "echo WRIST_END", "saber single_2", "saber", "waitMsec 1000", "quit"]
+    definition.parent.mkdir(parents=True, exist_ok=True)
+    with definition.open("x") as stream:
+        for side, base in (("right", "single_2"), ("left", "single_3")):
+            stream.write(f'entityDef jk3_saber_wrist_{side} {{\n"inherit" "jk3_saber_{base}"\n"boltToWrist" "1"\n}}\n')
+    try:
+        with cfg.open("x") as stream:
+            stream.write("\n".join(commands) + "\n")
+        try:
+            log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True), PROFILE,
+                             ROOT / ".tmp/jkx/runtime-cache", "academy-wrist",
+                             ["+set", "in_mouse", "0", "+set", "in_joystick", "0",
+                              "+exec", "configs/" + cfg.name], 240, visible=True, render_api="vulkan")
+        finally:
+            cfg.unlink()
+    finally:
+        definition.unlink()
+    active, after = log.split("WRIST_BEGIN")[-1].split("WRIST_END")
+    assert "Academy saber [wrist_right] [wrist_left]" in active and "SABER_EXTRA slot=2 blade=1" in active
+    assert "Academy saber [single_2] []" in after
+    for group in (active, after):
+        samples = re.findall(r"bladeFrame \d+ \d+ -?\d+ ([\d.]+) ([\d.]+)", group)
+        assert len(samples) >= 10, len(samples)
+        worst = max(float(value) for pair in samples for value in pair)
+        print(f"{len(samples)} hilt and beam samples, maximum error {worst}")
+        assert worst < 0.1
+
+
 def run(q4):
     text = (RUNTIME / "jkx/def/jk3_sabers.def").read_text()
     entries = dict(re.findall(r"entityDef jk3_saber_(\w+) \{([^}]*)\}", text))
@@ -216,10 +258,13 @@ void provokeCounter() {
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--wrists", action="store_true", help="Check weighted wrist playback and hand restoration")
     parser.add_argument("--recovery", action="store_true", help="Compare dual playback before, during and after Rage fatigue")
     parser.add_argument("--style-travel", action="store_true", help="Carry learned and selected styles across a Yavin exit")
     options = parser.parse_args()
-    if options.style_travel:
+    if options.wrists:
+        check_wrists(options.q4)
+    elif options.style_travel:
         check_style_travel(options.q4)
     elif options.recovery:
         check_recovery(options.q4)

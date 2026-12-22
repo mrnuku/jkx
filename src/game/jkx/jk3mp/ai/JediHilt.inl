@@ -1,4 +1,5 @@
 #include "../../weapon/SaberPickup.h"
+#include "../../weapon/SaberWrist.h"
 #include "../../mp/DeadSaber.h"
 #include "../../mp/SaberGuard.h"
 #include "../../mp/SaberActivation.h"
@@ -10,9 +11,8 @@ jkxNPC::arenaHilt_t::~arenaHilt_t( ) {
 }
 
 bool jkxNPC::PoseHiltJK3MP( int slot, const idDict &def ) {
-	const char		   *model = def.GetString( "hilt" );
-	const jointHandle_t hand  = animator.GetJointHandle( slot ? "lhang_tag_bone" : "rhang_tag_bone" );
-	if ( !*model || hand == INVALID_JOINT ) {
+	const char *model = def.GetString( "hilt" );
+	if ( !*model ) {
 		return false;
 	}
 	if ( !arenaHilts[ slot ].get( ) ) {
@@ -24,7 +24,13 @@ bool jkxNPC::PoseHiltJK3MP( int slot, const idDict &def ) {
 			return false;
 		}
 	}
-	return GetJointWorldTransform( hand, gameLocal.time, hilt.origin, hilt.axis );
+	// G_SaberModelSetup and CG_InitG2SaberData use the matching wrist
+	// instead of the hand. The same attachment guides the return.
+	if ( def.GetBool( "boltToWrist" ) ) {
+		return jkx::SaberWristPose( *this, slot, hilt.origin, hilt.axis );
+	}
+	const jointHandle_t hand = animator.GetJointHandle( slot ? "lhang_tag_bone" : "rhang_tag_bone" );
+	return hand != INVALID_JOINT && GetJointWorldTransform( hand, gameLocal.time, hilt.origin, hilt.axis );
 }
 
 static const idDict *ArenaHiltDefinition( const idDict &args, int slot ) {
@@ -45,7 +51,7 @@ static bool ArenaBladePoseJK3MP( idAnimator &pose, const idVec3 &origin, const i
 	return length > 0;
 }
 
-// Sample the same hand and hilt joints on the server and the replica. The
+// Sample the same attachment and hilt joints on the server and the replica. The
 // server sweep must never depend on an interpolated view or a render handle.
 bool jkxNPC::ArenaBladeJK3MP( int index, idVec3 &base, idVec3 &tip ) {
 	if ( index < 0 || index >= 16 || !spawnArgs.GetBool( "saber_active" ) ) {

@@ -4,6 +4,7 @@ import argparse
 import math
 from pathlib import Path
 import re
+import shutil
 import sys
 
 
@@ -12,7 +13,11 @@ def main():
     parser.add_argument("--q4", required=True, type=Path)
     parser.add_argument("--retail", required=True, type=Path, help="Selected game's GameData/base")
     parser.add_argument("--academy", action="store_true", help="Check both Academy wrist tags")
+    parser.add_argument("--publish-wrists", action="store_true",
+                        help="Stage checked Academy marker declarations for the wrist playback fixture")
     args = parser.parse_args()
+    if args.publish_wrists and not args.academy:
+        parser.error("--publish-wrists requires --academy")
     root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(root / "tools/build"))
     from convert_kejim_campaign import native_run
@@ -81,6 +86,24 @@ def main():
                 edges = sorted((math.dist(a, b), math.dist(b, c), math.dist(c, a)))
                 assert edges[0] + edges[1] > edges[2], (stem, side, points)
                 print(f"{stem}: {side} wrist triangle bound to {fields[key]}")
+    if args.publish_wrists:
+        # Only the native exporter writes declarations. Protect edited rigs
+        # and permit the additive head-front marker from newer converters.
+        updates = []
+        for stem in actors:
+            relative = Path(f"jkx/def/{title}_sight_{stem}.def")
+            source = profile / relative
+            target = runtime / relative
+            previous = target.read_bytes().splitlines()
+            generated = source.read_bytes().splitlines()
+            if previous == generated:
+                continue
+            if previous != [line for line in generated if not line.startswith(b'"bolt_')] and previous != [
+                    line for line in generated if not line.startswith((b'"bolt_', b'"breath_'))]:
+                raise RuntimeError(f"Unexpected marker change in {target}")
+            updates.append((source, target))
+        for source, target in updates:
+            shutil.copyfile(source, target)
 
 
 if __name__ == "__main__":

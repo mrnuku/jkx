@@ -8,6 +8,11 @@ bool NoDrop( idEntity &entity, const idVec3 &origin );
 
 constexpr float DROP_ITEM_RADIUS = 15.0f;
 
+// G_BounceItem uses the raw hilt model, unlike a recallable flying blade.
+constexpr float SaberItemPitchJK3( bool boltToWrist ) {
+	return boltToWrist ? 0.0f : 90.0f;
+}
+
 enum class itemContact_t {
 	Remove,
 	Embedded,

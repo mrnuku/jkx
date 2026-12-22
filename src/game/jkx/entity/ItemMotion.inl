@@ -1,4 +1,5 @@
 #include "ItemMotion.h"
+#include "ObjectMotion.h"
 
 static bool MovingDrop( const idItem &item ) {
 	return item.spawnArgs.GetBool( "dropped" ) && item.GetGameTitle( ) != jkx::TITLE_UNSET;
@@ -110,6 +111,12 @@ void idItem::RunItem( ) {
 		return;
 	case jkx::itemContact_t::Settle:
 		SetOrigin( jkx::RestItem( contact.endpos, gameLocal.isMultiplayer ) );
+		if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.GetBool( "saberDrop" ) ) {
+			// OpenJK keeps the hilt pitch when aligning the pickup to the floor.
+			const float	   pitch = jkx::SaberItemPitchJK3( spawnArgs.GetBool( "boltToWrist" ) );
+			const idAngles facing( pitch, body->GetAxis( ).ToAngles( ).yaw, 0 );
+			SetAxis( jkx::PitchRollForSlope( contact.c.normal, facing, true ).ToMat3( ) );
+		}
 		body->PutToRest( );
 		// A mover can leave a resting pickup unsupported without touching it again.
 		if ( contact.c.entityNum != ENTITYNUM_WORLD ) {

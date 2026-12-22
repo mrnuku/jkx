@@ -299,11 +299,9 @@ void jkxNPC::MatchPlayerWeaponSP( bool initial ) {
 		} else {
 			spawnArgs.SetInt( "saberAnimLevel", style );
 			ClearPickupHilts( );
-			if ( animator.GetJointHandle( spawnArgs.GetString( "saber_hand", "rhang_tag_bone" ) ) != INVALID_JOINT ) {
-				idAnimatedEntity *hilt = CreateSaberHilts( );
-				if ( hilt ) {
-					spawnArgs.SetInt( "pickupHilt", gameLocal.GetSpawnId( hilt ) );
-				}
+			idAnimatedEntity *hilt = CreateSaberHilts( );
+			if ( hilt ) {
+				spawnArgs.SetInt( "pickupHilt", gameLocal.GetSpawnId( hilt ) );
 			}
 		}
 	}

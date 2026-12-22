@@ -8,6 +8,9 @@
 #include "../../../src/game/jkx/jk3sp/vehicle/Front.h"
 #include "../../../src/game/jkx/weapon/ProjectileLaunch.h"
 
+static_assert( jkx::SaberItemPitchJK3( false ) == 90.0f );
+static_assert( jkx::SaberItemPitchJK3( true ) == 0.0f );
+
 static_assert( jkx::DeploymentSpeed( jkx::gameVariant_t::JK2SP, 2, false ) == 300 );
 static_assert( jkx::DeploymentSpeed( jkx::gameVariant_t::JK3SP, 2, false ) == 300 );
 static_assert( jkx::DeploymentSpeed( jkx::gameVariant_t::JK2MP, 2, false ) == 300 );
