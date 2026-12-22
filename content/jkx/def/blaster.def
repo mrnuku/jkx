@@ -327,3 +327,37 @@ entityDef disruptor_alt_full_hitscan {
 	"inherit" "disruptor_alt_three_hitscan"
 	"hide_killed" "1"
 }
+
+entityDef mark_blaster_projectile {
+	"inherit" "bryar_player_projectile"
+	"def_damage" "mark_blaster_damage"
+	"velocity" "1600 0 0"
+	"bounce_count" "0"
+	"fuse" "10"
+}
+entityDef mark_blaster_damage {
+	"inherit" "damage_bryar_player"
+	"damage" "1"
+}
+entityDef mark_rocket_projectile {
+	"inherit" "bowcaster_projectile"
+	"def_damage" "mark_rocket_damage"
+}
+entityDef mark_rocket_damage {
+	"inherit" "bowcaster_damage"
+	"damage" "50"
+}
+entityDef damage_assassin_shock {
+	"damage" "1"
+	"knockback" "0"
+}
+entityDef damage_mark_failure {
+	"damage" "1"
+	"knockback" "0"
+}
+entityDef damage_mark_canister {
+	"inherit" "damage_mark_failure"
+	"noGod" "1"
+	"noArmor" "1"
+	"noProtection" "1"
+}

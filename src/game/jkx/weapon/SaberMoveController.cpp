@@ -3,6 +3,7 @@
 #include "../../ai/AI_Manager.h"
 #include "SaberMoveController.h"
 #include "SaberEntry.h"
+#include "../jk3sp/ai/Mechanical.h"
 #include "SaberFlightContact.h"
 #include "../../mp/Duel.h"
 #include "SaberPlayback.h"
@@ -2482,6 +2483,12 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 															   pose->GetStartTime( ), pose->GetEndTime( ) );
 	if ( superBreak ) {
 		blade.posePower = breakPower;
+	}
+	if ( academy && ForceClass( actor, "saber_droid" ) ) {
+		blade.posePower =
+			SaberDroidPower( actor.spawnArgs.GetInt( "droidSwing", "-1" ), gameLocal.time - pose->GetStartTime( ),
+							 pose->GetEndTime( ) - gameLocal.time );
+		attackWindow = attackWindow && blade.posePower > 0;
 	}
 	blade.power = blade.posePower;
 	if ( actor.IsType( idPlayer::Type ) && actor.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time ) {

@@ -165,10 +165,12 @@ protected:
 	bool ActivateOrderJK3MP( const char *name );
 
 	enum {
-		EVENT_DROID_LOOK = idAI::EVENT_MAXEVENTS
+		EVENT_DROID_LOOK = idAI::EVENT_MAXEVENTS,
+		EVENT_DROID_HEAD_OFF
 	};
 
 	void DroidLookJK3MP( );
+	void DroidHeadOffJK3MP( );
 	int	  droidLookSpawn   = 0;
 	int	  droidLookMessage = -1;
 	int	  droidLookUntil   = 0;
