@@ -211,7 +211,7 @@ class ReviewTests(unittest.TestCase):
                 blocks.validate_names(self.data)
         target["sharing"] = review
         blocks.validate_names(self.data)
-        report = self.change(key, "fingerprint")
+        report = self.change(key, "guards")
         current = self.effective(report)
         links = {link["id"]: link for _, link in blocks.mappings(current)}
         self.assertEqual(links[key]["jkx"][0]["sharing"], "pending")

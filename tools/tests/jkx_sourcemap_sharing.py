@@ -11,7 +11,7 @@ import sourcemap_sharing as sharing
 
 class SharingTests(unittest.TestCase):
     def setUp(self):
-        descriptor = dict(file="src/example.cpp", usr="f", line=4, column=1, endLine=8,
+        descriptor = dict(file="src/example.cpp", function="f", usr="f", dependencies=[], line=4, column=1, endLine=8,
                           endColumn=2, kind="Function", fingerprint="abc", provisional=False)
         self.links = [dict(id="player.test." + mode, mode=mode, label="test", subsystem="player",
                            responsibility="test", jk2=[{}], jk3=[{}],
@@ -152,9 +152,57 @@ class SharingTests(unittest.TestCase):
             self.review(["jk2sp"])
         self.assertEqual(self.links[0]["jkx"][0]["sharing"], "pending")
 
-    def test_caller_review_invalidated(self):
+    def test_behavior_drift_preserves_sharing_and_still_invalidates_behavior(self):
         self.review(["jk2sp"])
-        prior = blocks.invalidate_sharing(self.data, [dict(chain=["player.other.sp", "player.test.sp"])])
+        key = self.links[0]["id"]
+        result = {key: [dict(status="modified", changed=["fingerprint"],
+                             current=self.links[0]["jkx"][0]["descriptor"])]}
+        self.assertEqual(blocks.invalidate_sharing(self.data, result), [])
+        self.assertEqual(blocks.impacts(self.data, result)[0]["axes"], ["behavior"])
+        self.assertEqual(self.links[0]["jkx"][0]["sharing"]["variants"], ["jk2sp"])
+
+    def test_gate_rechecks_direct_callee_without_invalidating_sibling_or_callers(self):
+        self.review(["jk2sp"])
+        link = self.links[0]
+        item = link["jkx"][0]
+        for usr in ("other", "caller", "callee", "upstream"):
+            extra = deepcopy(item)
+            extra["descriptor"].update(usr=usr, dependencies=[])
+            link["jkx"].append(extra)
+        link["jkx"][2]["descriptor"]["dependencies"] = [{"usr": "f"}]
+        link["jkx"][4]["descriptor"]["dependencies"] = [{"usr": "caller"}]
+        item["descriptor"]["dependencies"] = [{"usr": "callee"}, {"usr": ""}]
+        result = {link["id"]: [dict(status="modified", changed=["guards"], current=item["descriptor"]),
+                               *[dict(status="unchanged") for _ in range(4)]]}
+        prior = blocks.invalidate_sharing(self.data, result)
+        self.assertEqual([x["target"] for x in prior], [1, 4])
+        self.assertEqual(link["jkx"][1]["sharing"]["variants"], ["jk2sp"])
+
+    def test_removed_call_rechecks_both_ends(self):
+        self.review(["jk2sp"])
+        link = self.links[0]
+        caller = link["jkx"][0]
+        other = deepcopy(caller)
+        other["descriptor"]["usr"] = "callee"
+        link["jkx"].append(other)
+        caller["descriptor"]["dependencies"] = [{"usr": "callee"}]
+        result = {link["id"]: [dict(status="modified", changed=["dependencies"],
+                                    current=dict(caller["descriptor"], dependencies=[])),
+                               dict(status="unchanged")]}
+        self.assertEqual(len(blocks.invalidate_sharing(self.data, result)), 2)
+
+    def test_negated_mode_check_reopens_scope(self):
+        self.review(["jk2sp"])
+        link = self.links[0]
+        old = link["jkx"][0]["descriptor"]
+        old["dependencies"] = [{"name": "isMultiplayer", "usr": "mode"}]
+        result = {link["id"]: [dict(status="modified", changed=["fingerprint"],
+                                    current=dict(old, fingerprint="new"))]}
+        self.assertEqual(blocks.sharing_impacts(self.data, result), {(link["id"], 1)})
+
+    def test_unresolved_target_still_requires_review(self):
+        self.review(["jk2sp"])
+        prior = blocks.invalidate_sharing(self.data, {"player.test.sp": [dict(status="missing")]})
         self.assertEqual(prior[0]["target"], 1)
         self.assertEqual(prior[0]["review"]["variants"], ["jk2sp"])
         self.assertEqual(self.links[0]["jkx"][0]["sharing"], "pending")
