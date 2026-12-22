@@ -211,7 +211,7 @@ protected:
 	bool BeastRoarJK3MP( bool rancor );
 	void CreatureAttackJK3MP( bool mine, float height );
 	void CreatureContactJK3MP( bool mine, int damage );
-	bool RunBehaviorJK3MP( );
+	bool RunBehaviorJK3MP( bool waiting );
 	bool CheckEnemyJK3MP( bool checkAlerts = true );
 	bool CheckClassicEnemyJK3MP( );
 	bool SpotWouldTelefragJK3MP( );
@@ -386,7 +386,8 @@ private:
 	int SearchNeighbor( int node, const idVec3 *danger = NULL );
 	void UpdateWanderJK3( );
 	bool FleeingJK3( ) const;
-	void UpdateFleeJK3( );
+	bool UpdateFleeJK3( );
+	bool CivilianDefaultJK3( );
 	void PlayGuardPose( const char *clip );
 	void UpdateJumpOrder( );
 	void ClearJumpOrder( );

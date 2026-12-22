@@ -1,4 +1,5 @@
 #include "../../../Game_local.h"
+#include "../../ai/Cultist.h"
 #include "NPCSpawner.h"
 #include "NPCSpawn.h"
 
@@ -15,6 +16,14 @@ void jkxNPCSpawner::Spawn( ) {
 		 !cvarSystem->GetCVarBool( "g_allowNPC" ) ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
+	}
+	// Draw once at spawner initialization, before blocked attempts or repeat uses.
+	const char *prefix = spawnArgs.GetString( "cultist_prefix" );
+	if ( *prefix ) {
+		const int style = gameLocal.random.RandomInt( 3 );
+		const int flags = jkx::CultistFlags( style, gameLocal.random.RandomInt( 2 ) );
+		spawnArgs.Set( "def_npc", va( "%s%s", prefix, jkx::CultistSaberProfile( flags, false ) ) );
+		spawnArgs.SetInt( "spawnflags", flags );
 	}
 	// SP_NPC_Stormtrooper chooses once, before SP_NPC_spawner. Repeated
 	// triggers and blocked-spawn retries keep the same NPC_type.

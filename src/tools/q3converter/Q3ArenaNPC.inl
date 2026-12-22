@@ -302,8 +302,10 @@ static bool ExportArenaNPCs( const entityView_t &entities, const char *base, con
 	idStr  decl;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const arenaNPC_t  npc	  = ArenaNPCRole( entities, i );
-		const char *const roles[] = { npc.role, npc.alternate };
-		for ( const char *role : roles ) {
+		for ( int slot = 0; slot < ( npc.randomSaber ? 6 : 2 ); ++slot ) {
+			const char *role = npc.randomSaber
+								   ? jkx::CultistSaberProfile( jkx::CultistFlags( slot / 2, slot % 2 ), false )
+								   : ( slot ? npc.alternate : npc.role );
 			if ( !role || seen.FindKey( role ) ) {
 				continue;
 			}

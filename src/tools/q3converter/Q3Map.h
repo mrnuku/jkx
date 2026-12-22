@@ -205,6 +205,7 @@ struct mapScriptRunner_t {
 	bool			 actorInitialCrouch;
 	bool			 actorSpawnCallback;
 	char				 actorSpawnDef[ 48 ];
+	bool				  randomCultist;
 	char				 actorSpawnFunction[ 64 ];
 	char				 actorAngerFunction[ 64 ];
 	char				  actorMindTrickFunction[ 64 ];

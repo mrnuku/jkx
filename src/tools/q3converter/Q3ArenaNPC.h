@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../game/jkx/ai/Cultist.h"
 #include "Q3Entities.h"
 #include "Q3Infantry.h"
 
@@ -13,7 +14,107 @@ inline constexpr const char *arenaRoles[] = {
 struct arenaNPC_t {
 	const char *role	  = NULL;
 	const char *alternate = NULL;
+	bool		randomSaber = false;
 };
+
+constexpr const char *RebornProfile( int flags, bool multiplayer ) {
+	if ( !multiplayer && ( flags & 8 ) ) {
+		return flags & 1 ? "rebornmasterdual" : flags & 2 ? "rebornmasterstaff" : "rebornmaster";
+	}
+	if ( flags & 4 ) {
+		return flags & 1 ? "reborn_dual2" : flags & 2 ? "reborn_staff2" : "reborn_new2";
+	}
+	return flags & 1 ? "reborn_dual" : flags & 2 ? "reborn_staff" : "reborn_new";
+}
+
+inline arenaNPC_t AcademySpecialist( const entityView_t &entities, int i, const entityString_t &type,
+									 bool multiplayer ) {
+	const bool saber	= entities.Equal( type, "NPC_Cultist_Saber" );
+	const bool powers	= entities.Equal( type, "NPC_Cultist_Saber_Powers" );
+	const bool reborn	= entities.Equal( type, "NPC_Reborn_New" );
+	const bool commando = entities.Equal( type, "NPC_Cultist_Commando" );
+	const bool generic	= entities.Equal( type, "NPC_spawner" );
+	const bool jawa		= !multiplayer && entities.Equal( type, "NPC_Jawa" );
+	const bool ugnaught = !multiplayer && entities.Equal( type, "NPC_Ugnaught" );
+	if ( !saber && !powers && !reborn && !commando && !jawa && !ugnaught && !generic &&
+		 !entities.Equal( type, "NPC_Cultist" ) ) {
+		return { };
+	}
+	const entityString_t *npc = entities.Find( i, "NPC_type" );
+	if ( npc && npc->length ) {
+		const char *roles[] = { "cultist",
+								"cultistcommando",
+								"cultist_grip",
+								"cultist_lightning",
+								"cultist_drain",
+								"cultist_destroyer",
+								"cultist_saber",
+								"cultist_saber_med",
+								"cultist_saber_strong",
+								"cultist_saber_all",
+								"cultist_saber_throw",
+								"cultist_saber_med_throw",
+								"cultist_saber_strong_throw",
+								"cultist_saber_all_throw",
+								"cultist_saber2",
+								"cultist_saber_med2",
+								"cultist_saber_strong2",
+								"cultist_saber_all2",
+								"cultist_saber_throw2",
+								"cultist_saber_med_throw2",
+								"cultist_saber_strong_throw2",
+								"cultist_saber_all_throw2",
+								"reborn_new",
+								"reborn_dual",
+								"reborn_staff",
+								"reborn_new2",
+								"reborn_dual2",
+								"reborn_staff2",
+								"rebornmaster",
+								"rebornmasterdual",
+								"rebornmasterstaff" };
+		for ( const char *role : roles ) {
+			if ( entities.Equal( *npc, role ) ) {
+				return { role };
+			}
+		}
+		if ( !multiplayer ) {
+			const char *civilians[] = { "jawa", "jawa_armed", "ugnaught", "ugnaught2" };
+			for ( const char *role : civilians ) {
+				if ( entities.Equal( *npc, role ) ) {
+					return { role };
+				}
+			}
+		}
+		return { };
+	}
+	float value = 0;
+	bool  found;
+	if ( generic || !entities.Scalar( i, "spawnflags", value, found ) || !( value >= 0 && value <= 65535 ) ||
+		 value != int( value ) ) {
+		return { };
+	}
+	const int flags = found ? int( value ) : 0;
+	if ( jawa ) {
+		return { flags & 1 ? "jawa_armed" : "jawa" };
+	}
+	if ( ugnaught ) {
+		return { "ugnaught_pair" };
+	}
+	if ( commando ) {
+		return { "cultistcommando" };
+	}
+	if ( reborn ) {
+		return { RebornProfile( flags, multiplayer ) };
+	}
+	if ( saber || powers ) {
+		return { jkx::CultistSaberProfile( flags, powers ) };
+	}
+	if ( flags & 1 ) {
+		return { "cultist_saber", NULL, true };
+	}
+	return { flags & 2 ? "cultist_grip" : flags & 4 ? "cultist_lightning" : flags & 8 ? "cultist_drain" : "cultist" };
+}
 
 constexpr arenaNPC_t ArenaStormTrooper( int flags, bool officer ) {
 	const int effective = officer ? flags | 1 : flags;
@@ -38,6 +139,10 @@ inline arenaNPC_t ArenaNPCRole( const entityView_t &entities, int i ) {
 	}
 	if ( entities.Equal( *type, "NPC_Snowtrooper" ) ) {
 		return { "snowtrooper" };
+	}
+	const arenaNPC_t specialist = AcademySpecialist( entities, i, *type, true );
+	if ( specialist.role ) {
+		return specialist;
 	}
 	const bool swamp   = entities.Equal( *type, "NPC_SwampTrooper" );
 	const bool tusken  = entities.Equal( *type, "NPC_Tusken" );

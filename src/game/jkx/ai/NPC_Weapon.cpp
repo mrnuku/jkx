@@ -20,6 +20,7 @@
 #include "../../ai/AI_Manager.h"
 #include "../weapon/DeployedCharge.h"
 #include "NPC.h"
+#include "GalakMech.h"
 #include "Attack.h"
 #include "Jedi.h"
 #include "Stormtrooper.h"
@@ -952,10 +953,14 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	}
 
 	// Get the muzzle origin and axis from the given launch joint
-	if ( weaponDefinition != NULL ) {
+	const bool mech =
+		sharedWeapon == jkx::weapon_t::WP_REPEATER && IsType( jkxGalakMech::Type ) && !gameLocal.isMultiplayer;
+	if ( weaponDefinition != NULL && !mech ) {
 		EnsureWeaponAttachment( attackName );
 	}
-	if ( !GetAttachedMuzzle( attackName, muzzleOrigin, muzzleAxis ) ) {
+	if ( mech ) {
+		static_cast<jkxGalakMech *>( this )->Muzzle( alternate ? "flashb" : "flasha", muzzleOrigin, muzzleAxis );
+	} else if ( !GetAttachedMuzzle( attackName, muzzleOrigin, muzzleAxis ) ) {
 		if ( botLaser && joint == INVALID_JOINT ) {
 			// CalcMuzzlePoint uses the droid origin, not its view height.
 			muzzleOrigin = GetPhysics( )->GetOrigin( );
@@ -1085,6 +1090,19 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			jkx::SetNPCAmmo( spawnArgs, sharedWeapon, ammo - amount );
 		}
 	}
+	// Galak's lower barrel consumes the tested WP_LobFire velocity.
+	// FinishProjectile still adds the ordinary repeater's upward boost.
+	float lobSpeed = 0;
+	if ( mech && !authoredFire ) {
+		idVec3 aim;
+		if ( spawnArgs.GetVector( "galakAim", NULL, aim ) ) {
+			const float speed = aim.Normalize( );
+			if ( speed > 0 ) {
+				axis	 = aim.ToMat3( );
+				lobSpeed = alternate ? speed : 0;
+			}
+		}
+	}
 	const idVec3 shotOrigin = jkxBoltProjectile::TraceSetStart( *this, muzzleOrigin, sharedWeapon, alternate );
 	for ( i = 0; i < attack_count; i++ ) {
 		float bowSpeed = 0.0f;
@@ -1161,6 +1179,8 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			}
 			if ( bowSpeed > 0.0f ) {
 				lastProjectile->spawnArgs.SetFloat( "speed", bowSpeed );
+			} else if ( lobSpeed > 0 ) {
+				lastProjectile->spawnArgs.SetFloat( "speed", lobSpeed );
 			}
 			lastProjectile->Launch( shotOrigin, dir, pushVelocity, 0.0f,
 									weaponDefinition != NULL ? profile.power : combat.aggressiveScale );

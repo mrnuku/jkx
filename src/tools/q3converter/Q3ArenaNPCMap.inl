@@ -31,6 +31,13 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 		out.Scalar( angles[ 1 ] );
 		out.Text( "\"\n" );
 		out.VectorKey( "origin", origin );
+		if ( npc.randomSaber ) {
+			out.Text( "\"cultist_prefix\" \"" );
+			out.Text( settings.assetNamespace );
+			out.Text( "_" );
+			out.Text( settings.campaignModelStem );
+			out.Text( "_npc_\"\n" );
+		}
 		if ( npc.alternate ) {
 			out.Text( "\"def_npc_alt\" \"" );
 			out.Text( settings.assetNamespace );

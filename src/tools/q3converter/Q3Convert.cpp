@@ -11061,7 +11061,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const char *cast = AcademyCinematicCast( entities, *type );
 		const bool	howler	 = entities.Equal( *type, "NPC_Monster_Howler" );
 		const academyInfantry_t *trooper  = multiplayer ? NULL : AcademyInfantrySpawner( entities, *type );
-		const bool	cultist	 = entities.Equal( *type, "NPC_Cultist_Saber" );
+		const arenaNPC_t specialist = multiplayer ? arenaNPC_t{ } : AcademySpecialist( entities, i, *type, false );
+		const bool		 cultist	= specialist.role && entities.Equal( *type, "NPC_Cultist_Saber" );
 		const bool	ceremony = !idStr::Icmp( scene, "academy1" );
 		if ( followup || ceremony ) {
 			if ( cultist ) {
@@ -11145,9 +11146,9 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool brush		= wall || usable || staticUse || trigger || breakable || door || platform || glass;
 		const bool relay		= arena.siege && entities.Equal( *type, "target_relay" );
 		const bool objective	= arena.siege && entities.Equal( *type, "info_siege_objective" );
-		if ( !worldTarget && !relay && !objective && !cast && !counter && !howler && !trooper && !brush &&
-			 !changeActive && !checkpoint && !rosh && !placed && !throwable && !faller && !tag && !exit && !goal &&
-			 !entities.Equal( *type, "target_scriptrunner" ) ) {
+		if ( !worldTarget && !relay && !objective && !cast && !counter && !howler && !trooper && !specialist.role &&
+			 !brush && !changeActive && !checkpoint && !rosh && !placed && !throwable && !faller && !tag && !exit &&
+			 !goal && !entities.Equal( *type, "target_scriptrunner" ) ) {
 			continue;
 		}
 		mapScriptRunner_t runner = { };
@@ -11357,7 +11358,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			}
 			runner.usableCallback = true;
 		}
-		if ( cast || howler || trooper || rosh ) {
+		if ( cast || howler || trooper || rosh || specialist.role ) {
 			float flags = 0;
 			if ( !entities.Scalar( i, "spawnflags", flags, found ) || flags < 0 || flags > 65535 ||
 				 flags != float( int( flags ) ) ) {
@@ -11365,7 +11366,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			}
 			const int  bits		 = found ? int( flags ) : 0;
 			const bool cinematic = cast && ( bits & 32 );
-			if ( !cinematic && !howler && !trooper && !cultist && !( rosh && ( bits & ~( 2048 | 4096 ) ) == 2 ) ) {
+			if ( !cinematic && !howler && !trooper && !specialist.role &&
+				 !( rosh && ( bits & ~( 2048 | 4096 ) ) == 2 ) ) {
 				continue;
 			}
 			runner.actorSpawnFlags = bits;
@@ -11405,6 +11407,9 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				} else {
 					idStr::Copynz( runner.actorSpawnDef, cast, sizeof( runner.actorSpawnDef ) );
 				}
+			} else if ( specialist.role ) {
+				idStr::snPrintf( runner.actorSpawnDef, sizeof( runner.actorSpawnDef ), "academy_%s", specialist.role );
+				runner.randomCultist = specialist.randomSaber;
 			} else if ( trooper ) {
 				char authored[ 128 ] = { };
 				if ( trooper->authored && !RunnerText( entities, i, "NPC_type", authored, sizeof( authored ) ) ) {

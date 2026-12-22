@@ -1,4 +1,5 @@
 #include "../../../Game_local.h"
+#include "../../ai/Cultist.h"
 #include "../../../../framework/GameDirPolicy.h"
 #include "../../../Projectile.h"
 #include "../../../vehicle/VehicleStatic.h"
@@ -16,6 +17,14 @@ EVENT( EV_NPCSpawnAttempt, jkxCinematicSpawner::Event_SpawnAttempt )
 END_CLASS
 
 void jkxCinematicSpawner::Spawn( ) {
+	// Draw once at spawner initialization, before blocked attempts or repeat uses.
+	const char *prefix = spawnArgs.GetString( "cultist_prefix" );
+	if ( *prefix && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP ) {
+		const int style = gameLocal.random.RandomInt( 3 );
+		const int flags = jkx::CultistFlags( style, gameLocal.random.RandomInt( 2 ) );
+		spawnArgs.Set( "def_spawn_actor", va( "%s%s", prefix, jkx::CultistSaberProfile( flags, false ) ) );
+		spawnArgs.SetInt( "source_spawnflags", flags );
+	}
 	spawned = false;
 	if ( spawnArgs.GetBool( "combat_spawn" ) && TargetExcludedOnSkill( spawnArgs ) ) {
 		spawnArgs.Delete( "source_targetname" );

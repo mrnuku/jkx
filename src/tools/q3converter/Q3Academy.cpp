@@ -1171,6 +1171,15 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		 !BindClip( out, "BOTH_MELEE1", library.GetString( "BOTH_MELEE1" ) ) ) {
 		return false;
 	}
+	if ( actor == "duelist_jawa" || actor == "duelist_ugnaught" ) {
+		const char *poses[] = { "BOTH_COWER1", "BOTH_COWER1_START", "BOTH_COWER1_STOP", "TORSO_SURRENDER_START",
+								"TORSO_SURRENDER_STOP" };
+		for ( const char *pose : poses ) {
+			if ( !BindClip( out, pose, library.GetString( pose ) ) ) {
+				return false;
+			}
+		}
+	}
 	if ( ( role == "duelist_boba_fett" || role.Find( "duelist_rockettrooper" ) == 0 ) &&
 		 !BindClip( out, "BOTH_FORCEJUMP1", library.GetString( "BOTH_FORCEJUMP1" ) ) ) {
 		return false;
@@ -3460,7 +3469,24 @@ bool ExportGalakMech( assetSet_t &assets ) {
 		return false;
 	}
 	out += "}\n";
-	return WriteText( "def/jk2_galak_mech.def", out );
+	idStr		shaders;
+	const char *sounds[] = { "skewerhit", "lasercharge", "lasercutting", "laserdamage" };
+	for ( const char *sound : sounds ) {
+		idFile_Memory audio;
+		const idStr	  source = va( "sound/weapons/galak/%s.wav", sound );
+		const idStr	  sample = va( "sound/jk2/weapons/galak/%s.wav", sound );
+		if ( !BuildCampaignSound( assets, source, audio ) ||
+			 !WriteAsset( sample, audio.GetDataPtr( ), audio.Length( ) ) ) {
+			return false;
+		}
+		shaders += va( "jk2_galak_%s\n{\n", sound );
+		if ( !idStr::Icmp( sound, "lasercutting" ) ) {
+			shaders += "looping\n";
+		}
+		shaders += sample + "\n}\n";
+	}
+	return GalakAttachments( assets, out ) && WriteText( "sound/jk2_galak_mech_combat.sndshd", shaders ) &&
+		   WriteText( "def/jk2_galak_mech.def", out );
 }
 
 bool ExportLegacyWalker( assetSet_t &assets ) {

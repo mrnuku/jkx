@@ -48,6 +48,37 @@ static bool MarkSurfaces( assetSet_t &assets, const idStr &model, const idStr &r
 	return true;
 }
 
+bool GalakAttachments( assetSet_t &assets, idStr &out ) {
+	const idStr	 model = "models/players/galak_mech/model.glm";
+	const idStr	 rig   = "models/players/galak_mech/galak_mech.gla";
+	idList<byte> bytes;
+	idList<byte> bones;
+	glmView_t	 mesh;
+	glaView_t	 skeleton;
+	if ( !ReadDroidRig( assets, model, rig, bytes, bones, mesh, skeleton ) ) {
+		return false;
+	}
+	out += "entityDef galak_mech_bindings {\n";
+	const char *tags[] = { "flasha",   "flashb",	 "flashc",	   "antenna_base", "hip_fr",	"shldr_l",
+						   "uchest_r", "l_leg_knee", "r_leg_knee", "l_leg_foot",   "r_leg_foot" };
+	for ( const char *tag : tags ) {
+		const idStr			 name		= idStr( "*" ) + tag;
+		skeletalAttachment_t attachment = { name.c_str( ), idStr( ), vec3_origin, ang_zero };
+		if ( !ReadSkeletalAttachment( mesh, skeleton, attachment ) || attachment.joint.Find( '"' ) >= 0 ) {
+			common->Warning( "jkxQ3Convert: unsupported Galak attachment %s", tag );
+			continue;
+		}
+		out += va( "\"%s_joint\" \"%s\"\n", tag, attachment.joint.c_str( ) );
+		out += va( "\"%s_offset\" \"%s\"\n", tag, attachment.offset.ToString( 8 ) );
+		out += va( "\"%s_angles\" \"%s\"\n", tag, attachment.angles.ToString( 8 ) );
+	}
+	if ( !MarkSurfaces( assets, model, rig, "galak_mech", out ) ) {
+		return false;
+	}
+	out += "}\n";
+	return true;
+}
+
 static bool MarkPartEffects( assetSet_t &assets, idList<idStr> &owned ) {
 	uint64_t	  work	 = bspSettings_t( ).maximumReferences;
 	uint64_t	  output = 32u * 1024u * 1024u;

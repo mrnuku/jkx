@@ -23,6 +23,7 @@
 #include "../jk3sp/WindPose.h"
 #include "../jk3sp/ai/Howler.h"
 #include "../jk3sp/ai/Spawn.h"
+#include "../jk3sp/ai/Specialist.h"
 #include "Stormtrooper.h"
 #include "GroundDroid.h"
 #include "Capture.h"
@@ -267,6 +268,7 @@ void jkxNPC::CheckLookTargetSP( ) {
 	}
 }
 
+static int ActorSideSP( const idActor &actor );
 static int EnemySideSP( const idActor &actor );
 
 void jkxNPC::Respond( idPlayer &user ) {
@@ -2186,7 +2188,74 @@ STATE( "State_PilotApproach", jkxNPC::State_PilotApproach )
 STATE( "Torso_Surrender", jkxNPC::State_Torso_Surrender )
 END_CLASS_STATES
 
+// NPC_BSCivilian_Default precedes the default behavior switch. The
+// escape is temporary but remains active while the civilian has no weapon.
+bool jkxNPC::CivilianDefaultJK3( ) {
+	if ( !AcademyBehavior( ) || ActorSideSP( *this ) != AITEAM_NEUTRAL ||
+		 ( !jkx::ForceClass( *this, "jawa" ) && !jkx::ForceClass( *this, "ugnaught" ) ) || aifl.scripted ||
+		 ForcedMarch( ) || CinematicOwnsBehavior( ) ) {
+		return false;
+	}
+	if ( move.fl.moving && !idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), "BOTH_COWER1" ) ) {
+		SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 0 );
+		animator.Clear( ANIMCHANNEL_LEGS, gameLocal.time, 0 );
+	}
+	if ( !enemy.ent || enemy.ent->health <= 0 || jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_NONE ) {
+		if ( spawnArgs.FindKey( "civilianFlee" ) ) {
+			spawnArgs.Delete( "civilianFlee" );
+			ReleaseCombatPoint( );
+		}
+		return false;
+	}
+	const int	now		 = gameLocal.time;
+	const char *behavior = spawnArgs.GetString( "behavior" );
+	const bool	hunt	 = !idStr::Icmp( behavior, "bs_hunt_and_kill" );
+	const bool	pending	 = spawnArgs.GetInt( "navgoal_riding_goal" ) != 0;
+	if ( now < spawnArgs.GetInt( "nextCivilianThink" ) ) {
+		return ( !hunt && !pending ) || spawnArgs.GetInt( "surrenderTime" ) > now;
+	}
+	spawnArgs.SetInt( "nextCivilianThink", now + 100 );
+	if ( TrySurrender( ) || spawnArgs.GetInt( "surrenderTime" ) > now ) {
+		return true;
+	}
+	if ( hunt || pending ) {
+		return false;
+	}
+	EnsureOrderLocomotion( );
+	const bool			  fleeing = spawnArgs.GetBool( "civilianFlee" ) || !idStr::Icmp( behavior, "bs_flee" );
+	idEntityPtr<idEntity> goal;
+	goal.SetSpawnId( spawnArgs.GetInt( "fleeGoalEntity" ) );
+	// With no cover, NPC_StartFlee supplies a zero-radius move goal so
+	// the next tick can still evade and search for another escape point.
+	const bool hasGoal = goal.GetEntity( ) || spawnArgs.GetBool( "fleeOnWaypoints" );
+	const bool reached = fleeing && hasGoal && !UpdateWeaponGoal( ) && UpdateFleeJK3( );
+	if ( !enemy.ent ||
+		 !jkx::CivilianRestartJK3(
+			 fleeing, hasGoal, reached,
+			 ( enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( ) ) ||
+		 spawnArgs.GetBool( "no_flee" ) || ActivateBehaviorSlot( "fleescript" ) ) {
+		return true;
+	}
+	JawaFleeSoundJK3( );
+	ReleaseCombatPoint( );
+	const idVec3 danger = enemy.ent->GetPhysics( )->GetOrigin( );
+	const bool	 cover	= MoveToRetreatPoint( false, &danger, true );
+	spawnArgs.SetBool( "civilianFlee", true );
+	spawnArgs.SetBool( "fleeOnWaypoints", !cover );
+	spawnArgs.SetInt( "fleeGoalEntity", cover ? spawnArgs.GetInt( "cp_point" ) : 0 );
+	spawnArgs.SetVector( "investigateGoal", danger );
+	spawnArgs.SetInt( "attackDelay", now + DecisionDelay( 500, 2500 ) );
+	spawnArgs.SetInt( "flee", now + DecisionDelay( 5000, 10000 ) );
+	spawnArgs.SetInt( "panic", now + DecisionDelay( 1000, 4000 ) );
+	spawnArgs.SetInt( "duck", now );
+	spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::RETREAT ) );
+	return true;
+}
+
 stateResult_t jkxNPC::State_DefaultCombat( const stateParms_t &parms ) {
+	if ( parms.stage && CivilianDefaultJK3( ) ) {
+		return SRESULT_WAIT;
+	}
 	if ( parms.stage && AcademyBehavior( ) && UsesDefaultBehavior( ) && !aifl.scripted && !ForcedMarch( ) &&
 		 !CinematicOwnsBehavior( ) && spawnArgs.GetBool( "weapon_none" ) && CheckSurrender( ) ) {
 		return SRESULT_WAIT;
@@ -2213,6 +2282,9 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 	if ( !WaitingForOrder( ) ) {
 		SetState( "State_Combat" );
 		return SRESULT_DONE_WAIT;
+	}
+	if ( CivilianDefaultJK3( ) ) {
+		return SRESULT_WAIT;
 	}
 	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" ) ) {
 		if ( AcademyBehavior( ) ) {
@@ -2733,7 +2805,21 @@ bool jkxNPC::GetWatchPoint( idVec3 &point ) {
 	return true;
 }
 
-static int ActorSideSP( const idActor &actor );
+// Both emplaced_gun_use and eweb_use transfer non-NPC enemy status
+// to the mount while occupied. Always resolve the live seat after a load.
+static idEntity *ControlledEnemySP( const idActor &observer, idEntity *candidate, bool validate ) {
+	if ( gameLocal.isMultiplayer || observer.GetGameTitle( ) != jkx::GAME_JK3 || !candidate ||
+		 !candidate->IsType( jkxEmplaced::Type ) ) {
+		return candidate;
+	}
+	jkxEmplaced &gun	= *static_cast<jkxEmplaced *>( candidate );
+	idActor		*driver = gun.GetNumPositions( ) ? gun.GetPosition( 0 )->GetDriver( ) : NULL;
+	return driver && jkx::ControlledTurretJK3( validate, gun.health, gun.fl.notarget,
+											   ActorSideSP( observer ) == ActorSideSP( *driver ) )
+			   ? driver
+			   : NULL;
+}
+
 static bool StealthEnemySP( jkxNPC &observer, idActor &actor, bool academy );
 
 idEntity *jkxNPC::NearestVisibleEnemy( bool actorsOnly ) {
@@ -2751,8 +2837,8 @@ idEntity *jkxNPC::NearestVisibleEnemy( bool actorsOnly ) {
 		// so it omits visible actors that are still waiting for activation.
 		for ( idEntity *candidate = gameLocal.spawnedEntities.Next( ); candidate;
 			  candidate			  = candidate->spawnNode.Next( ) ) {
-			idEntity *target = candidate;
-			if ( target == this || target->health <= 0 || target->fl.notarget || target->IsHidden( ) ||
+			idEntity *target = ControlledEnemySP( *this, candidate, true );
+			if ( !target || target == this || target->health <= 0 || target->fl.notarget || target->IsHidden( ) ||
 				 gameLocal.GetSpawnId( target ) == previous || !IsAllowedTarget( target ) ) {
 				continue;
 			}
@@ -4159,7 +4245,7 @@ void jkxNPC::Event_SetNamedEnemy( const char *target ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
-	idEntity *destination = FindActorTarget( target );
+	idEntity *destination = ControlledEnemySP( *this, FindActorTarget( target ), true );
 	if ( destination == NULL || destination == this || !destination->IsType( idActor::Type ) ||
 		 destination->health <= 0 || destination->fl.notarget || !SetEnemy( destination, true ) ) {
 		gameLocal.Warning( "JKX_ENEMY_INVALID on '%s' (target '%s')", GetName( ), target );
@@ -4344,15 +4430,8 @@ jk2::painSource_t jkxNPC::ClassifyPainSource( const char *damageDef ) {
 	return jk2::painSource_t::ORDINARY;
 }
 
-// Academy attributes fire from a mounted gun to the operator. An
-// unattended E-Web has no client to receive retaliation or pain targets.
 static idEntity *PainAttackerSP( const jkxNPC &victim, idEntity *attacker ) {
-	if ( !gameLocal.isMultiplayer && victim.GetGameTitle( ) == jkx::GAME_JK3 && attacker &&
-		 attacker->IsType( jkxEmplaced::Type ) ) {
-		jkxEmplaced *gun = static_cast<jkxEmplaced *>( attacker );
-		return gun->GetNumPositions( ) ? gun->GetPosition( 0 )->GetDriver( ) : NULL;
-	}
-	return attacker;
+	return ControlledEnemySP( victim, attacker, false );
 }
 
 bool jkxNPC::AllowPainSP( idEntity *attacker, int damage ) {

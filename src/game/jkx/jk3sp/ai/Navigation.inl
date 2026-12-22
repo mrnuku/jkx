@@ -197,14 +197,15 @@ void jkxNPC::UpdateWanderJK3( ) {
 }
 
 bool jkxNPC::FleeingJK3( ) const {
-	return AcademyBehavior( ) && ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" ) ||
-								   ( ( spawnArgs.GetBool( "weapon_none" ) || spawnArgs.GetBool( "dangerEscape" ) ) &&
-									 !jkx::TimerDone( spawnArgs, "flee", gameLocal.time ) ) );
+	return AcademyBehavior( ) &&
+		   ( spawnArgs.GetBool( "civilianFlee" ) || !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" ) ||
+			 ( ( spawnArgs.GetBool( "weapon_none" ) || spawnArgs.GetBool( "dangerEscape" ) ) &&
+			   !jkx::TimerDone( spawnArgs, "flee", gameLocal.time ) ) );
 }
 
-void jkxNPC::UpdateFleeJK3( ) {
+bool jkxNPC::UpdateFleeJK3( ) {
 	if ( UpdateJumpEdgeJK3( ) ) {
-		return;
+		return false;
 	}
 	CheckForEnemy( true, false );
 	idEntity *threat = enemy.ent;
@@ -273,7 +274,7 @@ void jkxNPC::UpdateFleeJK3( ) {
 		StopMove( MOVE_STATUS_DONE );
 	}
 	if ( !recent ) {
-		return;
+		return reached;
 	}
 	if ( jkx::TimerDone( spawnArgs, "panic", now ) && now - move.lastMoveTime > 3000 && now - surrender > 3000 ) {
 		TurnToward( threat->GetPhysics( )->GetOrigin( ) );
@@ -288,4 +289,5 @@ void jkxNPC::UpdateFleeJK3( ) {
 			spawnArgs.SetInt( "fleeGoalEntity", spawnArgs.GetInt( "cp_point" ) );
 		}
 	}
+	return reached;
 }

@@ -54,6 +54,48 @@ static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t>
 	return false;
 }
 
+static void DuelistFields( const idDict &profile, idStr &out ) {
+	const char *fields[][ 2 ] = { { "health", "health" },
+								  { "hfov", "fov" },
+								  { "yawSpeed", "turn_rate" },
+								  { "snd", "voice_profile" },
+								  { "scepter", "scepter" },
+								  { "saber", "saber" },
+								  { "saber2", "saber2" },
+								  { "saberStyle", "saber_style" },
+								  { "saberStylesKnown", "saberStylesKnown" },
+								  { "forcePowerMax", "forcePowerMax" },
+								  { "forceRegenRate", "forceRegenRate" },
+								  { "forceRegenAmount", "forceRegenAmount" },
+								  { "FP_LEVITATION", "force_jump_level" },
+								  { "FP_SPEED", "force_speed_level" },
+								  { "FP_HEAL", "force_heal_level" },
+								  { "FP_PUSH", "force_push_level" },
+								  { "FP_PULL", "force_pull_level" },
+								  { "FP_GRIP", "force_grip_level" },
+								  { "FP_LIGHTNING", "force_lightning_level" },
+								  { "FP_RAGE", "force_rage_level" },
+								  { "FP_DRAIN", "force_drain_level" },
+								  { "FP_PROTECT", "force_protect_level" },
+								  { "FP_ABSORB", "force_absorb_level" },
+								  { "FP_SEE", "force_see_level" },
+								  { "FP_TELEPATHY", "force_telepathy_level" },
+								  { "FP_SABERTHROW", "force_saber_throw_level" },
+								  { "FP_SABER_DEFENSE", "saber_defense" },
+								  { "FP_SABER_OFFENSE", "saber_offense" },
+								  { "dismemberProbHead", "dismemberProbHead" },
+								  { "dismemberProbArms", "dismemberProbArms" },
+								  { "dismemberProbHands", "dismemberProbHands" },
+								  { "dismemberProbWaist", "dismemberProbWaist" },
+								  { "dismemberProbLegs", "dismemberProbLegs" } };
+	for ( const char *const( &field )[ 2 ] : fields ) {
+		if ( profile.FindKey( field[ 0 ] ) ) {
+			const char *value = profile.GetString( field[ 0 ] );
+			out += va( "\"%s\" \"%s\"\n", field[ 1 ], value );
+		}
+	}
+}
+
 static void DuelistDefinition( const char *role, const idStr &mesh, const idDict &profile, idStr &out,
 							   const idStr *droidHand = NULL ) {
 	out += va( "entityDef academy_%s\n{\n", role );
@@ -111,45 +153,7 @@ static void DuelistDefinition( const char *role, const idStr &mesh, const idDict
 	out += va( "\"team\" \"%d\"\n\"saber_tint\" \"%s\"\n", hostile, hostile ? "1 0.25 0.2" : "0.2 0.4 1" );
 	out += va( "\"saber_equipped\" \"%d\"\n", profile.FindKey( "saber" ) != NULL );
 	NPCProfileFields( profile, out );
-	const char *fields[][ 2 ] = { { "health", "health" },
-								  { "hfov", "fov" },
-								  { "yawSpeed", "turn_rate" },
-								  { "snd", "voice_profile" },
-								  { "scepter", "scepter" },
-								  { "saber", "saber" },
-								  { "saber2", "saber2" },
-								  { "saberStyle", "saber_style" },
-								  { "saberStylesKnown", "saberStylesKnown" },
-								  { "forcePowerMax", "forcePowerMax" },
-								  { "forceRegenRate", "forceRegenRate" },
-								  { "forceRegenAmount", "forceRegenAmount" },
-								  { "FP_LEVITATION", "force_jump_level" },
-								  { "FP_SPEED", "force_speed_level" },
-								  { "FP_HEAL", "force_heal_level" },
-								  { "FP_PUSH", "force_push_level" },
-								  { "FP_PULL", "force_pull_level" },
-								  { "FP_GRIP", "force_grip_level" },
-								  { "FP_LIGHTNING", "force_lightning_level" },
-								  { "FP_RAGE", "force_rage_level" },
-								  { "FP_DRAIN", "force_drain_level" },
-								  { "FP_PROTECT", "force_protect_level" },
-								  { "FP_ABSORB", "force_absorb_level" },
-								  { "FP_SEE", "force_see_level" },
-								  { "FP_TELEPATHY", "force_telepathy_level" },
-								  { "FP_SABERTHROW", "force_saber_throw_level" },
-								  { "FP_SABER_DEFENSE", "saber_defense" },
-								  { "FP_SABER_OFFENSE", "saber_offense" },
-								  { "dismemberProbHead", "dismemberProbHead" },
-								  { "dismemberProbArms", "dismemberProbArms" },
-								  { "dismemberProbHands", "dismemberProbHands" },
-								  { "dismemberProbWaist", "dismemberProbWaist" },
-								  { "dismemberProbLegs", "dismemberProbLegs" } };
-	for ( const char *const( &field )[ 2 ] : fields ) {
-		if ( profile.FindKey( field[ 0 ] ) ) {
-			const char *value = profile.GetString( field[ 0 ] );
-			out += va( "\"%s\" \"%s\"\n", field[ 1 ], value );
-		}
-	}
+	DuelistFields( profile, out );
 	out += "}\n";
 }
 
@@ -222,15 +226,15 @@ static bool JetAttachments( assetSet_t &assets, const idStr &model, const idStr 
 
 static void InfantryDefinition( const char *role, const idStr &binding, const idDict &profile, bool humanoid,
 								idStr &out ) {
+	const bool civilian = !idStr::Icmp( profile.GetString( "class" ), "class_jawa" ) ||
+						  !idStr::Icmp( profile.GetString( "class" ), "class_ugnaught" );
 	out += va( "entityDef academy_%s\n{\n", role );
+	out += va( "\"spawnclass\" \"%s\"\n\"team\" \"%d\"\n", civilian ? "jkxNPC" : "jkxStormtrooper", civilian ? 2 : 1 );
 	out += R"def("inherit" "humanoid_death"
-"spawnclass" "jkxStormtrooper"
 "title" "jk3"
 "use_aas" "aas32"
 "mins" "-16 -16 0"
 "eye_height" "54"
-"team" "1"
-"action_rangedAttack" "1"
 "action_rangedAttack_anim" "ranged_attack"
 "action_rangedAttack_overrideLegs" "0"
 "ik_numLegs" "0"
@@ -281,12 +285,27 @@ static void InfantryDefinition( const char *role, const idStr &binding, const id
 		out += "\"owns_thermal\" \"1\"\n\"owns_melee\" \"1\"\n";
 	}
 	out += va( "\"weapon_attack\" \"%s\"\n", attack );
+	if ( !idStr::Icmp( attack, "none" ) ) {
+		out += "\"weapon_none\" \"1\"\n\"action_rangedAttack\" \"0\"\n";
+	} else {
+		out += "\"action_rangedAttack\" \"1\"\n";
+	}
 	NPCProfileFields( profile, out );
-	const char *fields[][ 2 ] = {
-		{ "snd", "voice_profile" }, { "health", "health" }, { "yawspeed", "turn_rate" }, { "altFire", "alt_fire" } };
-	for ( const char *( &field )[ 2 ] : fields ) {
-		if ( profile.FindKey( field[ 0 ] ) ) {
-			out += va( "\"%s\" \"%s\"\n", field[ 1 ], profile.GetString( field[ 0 ] ) );
+	if ( civilian || !idStr::Icmp( profile.GetString( "class" ), "class_reborn" ) ) {
+		// The two ranged cultists retain Force levels without taking the saber AI path.
+		DuelistFields( profile, out );
+		if ( profile.FindKey( "altFire" ) ) {
+			out += va( "\"alt_fire\" \"%d\"\n", profile.GetInt( "altFire" ) );
+		}
+	} else {
+		const char *fields[][ 2 ] = { { "snd", "voice_profile" },
+									  { "health", "health" },
+									  { "yawspeed", "turn_rate" },
+									  { "altFire", "alt_fire" } };
+		for ( const char *( &field )[ 2 ] : fields ) {
+			if ( profile.FindKey( field[ 0 ] ) ) {
+				out += va( "\"%s\" \"%s\"\n", field[ 1 ], profile.GetString( field[ 0 ] ) );
+			}
 		}
 	}
 	out += "}\n";
@@ -306,6 +325,9 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 										 "reborn_staff2",
 
 										 "rebornboss",
+										 "rebornmaster",
+										 "rebornmasterdual",
+										 "rebornmasterstaff",
 										 "cultist_saber",
 										 "cultist_saber_med",
 										 "cultist_saber_strong",
@@ -326,6 +348,12 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 										 "cultist_drain",
 										 "cultist_grip",
 										 "cultist_lightning",
+										 "cultist",
+										 "cultistcommando",
+										 "jawa",
+										 "jawa_armed",
+										 "ugnaught",
+										 "ugnaught2",
 										 "jedi",
 										 "alora",
 										 "alora_dual",
@@ -372,11 +400,11 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 	if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ) {
 		return false;
 	}
-	idDict models;
+	idDict	  models;
 	idStrList voices;
-	idDict clips;
-	idDict bindingsBySpeed;
-	idStr  out;
+	idDict	  clips;
+	idDict	  bindingsBySpeed;
+	idStr	  out;
 	idStr	  droidSounds;
 	if ( !base && !DroidProfiles( assets, sources, plan, out, droidSounds ) ) {
 		return false;
@@ -392,11 +420,12 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		}
 		const idStr npcClass = profile.GetString( "class" );
 		const bool	armored	 = npcClass == "class_hazard_trooper" || npcClass == "class_rockettrooper";
-		const bool	infantry = npcClass == "class_tusken" || npcClass == "class_noghri" ||
-							   npcClass == "class_saboteur" || npcClass == "class_gran" || armored ||
-							   npcClass == "class_stormtrooper" || npcClass == "class_swamptrooper" ||
-							   npcClass == "class_imperial" || npcClass == "class_impworker" ||
-							   npcClass == "class_bobafett";
+		const bool	infantry =
+			npcClass == "class_tusken" || npcClass == "class_noghri" || npcClass == "class_saboteur" ||
+			npcClass == "class_gran" || armored || npcClass == "class_stormtrooper" ||
+			npcClass == "class_swamptrooper" || npcClass == "class_imperial" || npcClass == "class_impworker" ||
+			npcClass == "class_bobafett" || npcClass == "class_jawa" || npcClass == "class_ugnaught" ||
+			!idStr::Icmp( role, "cultist" ) || !idStr::Icmp( role, "cultistcommando" );
 		if ( infantry && npcClass != "class_saboteur" && idStr::Icmpn( profile.GetString( "weapon" ), "wp_", 3 ) ) {
 			return false;
 		}
@@ -410,7 +439,7 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			// The shipped Academy profiles retain Outcast's swamp voice
 			// directories, but Academy includes neither set of samples.
 			bool available = true;
-			if ( npcClass == "class_swamptrooper" ) {
+			if ( npcClass == "class_swamptrooper" || npcClass == "class_ugnaught" ) {
 				idList<assetReference_t> mp3;
 				idList<assetReference_t> wav;
 				const idStr				 directory = "sound/chars/" + speaker + "/misc";
@@ -427,10 +456,10 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 				out += "voice " + speaker + "\n";
 			}
 		}
-		const idStr model = profile.GetString( "playerModel" );
+		const idStr model	 = profile.GetString( "playerModel" );
 		const idStr skeleton = armored ? va( "models/players/%s/%s.gla", model.c_str( ), model.c_str( ) )
 									   : "models/players/_humanoid/_humanoid.gla";
-		const idStr skin  = idStr( "model_" ) + profile.GetString( "customSkin", "default" );
+		const idStr skin	 = idStr( "model_" ) + profile.GetString( "customSkin", "default" );
 		if ( !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( skin ) ) {
 			return false;
 		}
@@ -456,8 +485,8 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		if ( plan && !idStr::Icmp( role, "reborn" ) ) {
 			continue;
 		}
-		const idStr key	 = model + "/" + skin;
-		idStr		mesh = models.GetString( key );
+		const idStr key		= model + "/" + skin;
+		idStr		mesh	= models.GetString( key );
 		const bool	newMesh = mesh.IsEmpty( );
 		if ( newMesh ) {
 			mesh = base ? "academy_reborn" : va( "duelist_%s", role );
@@ -469,7 +498,7 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			}
 		}
 		const char *eventModel = AnimationEventModel( role, model );
-		const idStr bindingKey = va( "%s/%d/%d/%s", mesh.c_str( ), walk, run, eventModel );
+		const idStr bindingKey = va( "%s/%d/%d/%s/%d", mesh.c_str( ), walk, run, eventModel, int( infantry ) );
 		idStr		binding	   = bindingsBySpeed.GetString( bindingKey );
 		if ( binding.IsEmpty( ) ) {
 			binding = base ? mesh : va( "duelist_%s", role );
@@ -523,6 +552,10 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		return WriteText( "jobs/duelists.txt", out );
 	}
 	if ( !base ) {
+		// SP_NPC_Ugnaught selects the tool-carrying second profile on draw zero.
+		out += "entityDef academy_ugnaught_pair\n{\n\"title\" \"jk3\"\n\"spawn_variants\" \"2\"\n}\n"
+			   "entityDef academy_ugnaught_pair_1\n{\n\"inherit\" \"academy_ugnaught2\"\n}\n"
+			   "entityDef academy_ugnaught_pair_2\n{\n\"inherit\" \"academy_ugnaught\"\n}\n";
 		// SP_NPC_Stormtrooper selects StormTrooper2 on draw zero. The
 		// spawner keeps the selected classname across retries and saves.
 		out +=
