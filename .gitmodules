@@ -1,0 +1,3 @@
+[submodule "tools/jkx/sourcemap"]
+	path = tools/jkx/sourcemap
+	url = https://github.com/mrnuku/jkx-sourcemap.git

@@ -5,6 +5,65 @@ several batches that use the same maps or multiplayer sessions. Agree on the
 boundaries and affected variants before assigning work. Keep scheduling in
 the [roadmap](roadmap/jkx.md).
 
+## Register checkout and publication
+
+The public [sourcemap repository](https://github.com/mrnuku/jkx-sourcemap.git)
+holds the schema 5 register. JKX pins one data commit at
+`tools/jkx/sourcemap/`. Ordinary builds work without this submodule.
+Initialize it before running register, inventory or dashboard checks.
+From a clean JKX checkout, run
+
+```sh
+git submodule update --init -- tools/jkx/sourcemap
+git submodule status -- tools/jkx/sourcemap
+```
+
+Repeat after switching JKX revisions. A leading space in the status output
+means the checkout matches the recorded commit. A leading `-` means the
+submodule is uninitialized and `+` means it points elsewhere. Preserve any
+local edits and give detached commits a branch before updating. Avoid
+`--remote` for qualification because it can select a different data revision.
+
+### Existing clones after the history rewrite
+
+The register starts with a fresh snapshot. The JKX `main` history was
+rewritten to remove the old inline register. The maintainer's local
+`main-legacy` branch preserves the original history for review. Keep that
+archive local. Historical hashes in older evidence can refer to that tree.
+
+For a clone that predates the rewrite, keep the old checkout intact and
+clone the rewritten JKX `main` into a new directory. Initialize the
+submodule there with the commands above. Check `git status` in the old
+checkout, including untracked files. Preserve any work on a local branch
+or in a backup before transferring it. Apply only the intended changes to
+the new checkout, using selected patches or cherry-picks for source edits.
+Reapply register edits by responsibility ID through the store. Merging
+the old branch or pulling across the rewrite can bring back the removed
+history. Verify both checkouts before retiring the old one.
+
+### Updating the register
+
+Use the [JKX store](../../tools/jkx/sourcemap_store.py) to load the
+register with `sourcemap_store.load()` and save it with
+`sourcemap_store.write(sourcemap_store.ROOT, register)`. The writer
+maintains the order in `index.json` and chooses partitions automatically,
+targeting 10–20 MiB. Review additions, removals and changed files together
+when a partition splits. Use stable responsibility and block IDs in
+evidence so it survives a change in file boundaries.
+
+1. Create a work branch inside the submodule from the pinned commit.
+   Review the data diff and run the [reproduction checks](jkx-sourcemap.md#reproduction)
+   appropriate to the qualification stage. Keep retail sources, converted
+   assets and local reports out of the public register.
+2. Commit the reviewed data in the submodule and publish it to the public
+   repository first. If contributors use a fork, wait for the data change
+   to land upstream and check out the resulting public commit.
+3. In JKX, stage the pointer with `git add -- tools/jkx/sourcemap`.
+   Review `git diff --cached --submodule=log -- tools/jkx/sourcemap`.
+   Include the pointer in the JKX commit with its corresponding code,
+   crosswalk and refreshed dashboard. Publish JKX only when a clean clone
+   can fetch the exact data commit. Record both revisions for qualification.
+
 ## Reusable implementation agents
 
 Reuse the same agents across batches while their context is available.
