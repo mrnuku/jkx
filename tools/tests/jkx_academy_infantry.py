@@ -107,8 +107,10 @@ def run(q4, skill, group):
     if group == "heavy":
         commands += [
             'spawn rosh_penin_noforce name partner team 0 ignore_enemies 1 health 5000 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
-            'spawn academy_hazardtrooper name captain no_groups 1 origin "180 -4643 905" angle 0 neverDormant 1',
-            'spawn academy_hazardtrooperofficer name wing no_groups 1 origin "60 -4543 905" angle 0 neverDormant 1',
+            # Spawn the lower rank first. The officer must take command,
+            # then the surviving crewman must recover when the officer goes.
+            'spawn academy_hazardtrooper name wing no_groups 1 origin "180 -4643 905" angle 0 neverDormant 1',
+            'spawn academy_hazardtrooperofficer name captain no_groups 1 origin "60 -4543 905" angle 0 neverDormant 1',
             "waitMsec 3500", "remove captain", "waitMsec 1500", "testMission wing"]
     if group in ("pursuit", "restore"):
         commands += [

@@ -437,6 +437,8 @@ Reuse N0–N9 wherever the same decisions apply. Give each specialist its own ve
 
 [N10 infantry](../jkx-npc-source-inventory.md#n10-infantry-and-officers), [profiles](../jkx-npc-source-inventory.md#n10-infantry-profiles) and [pursuit and firing](../jkx-npc-source-inventory.md#n10-infantry-recovery) cover 21 of 37 intake outcomes at source. Three Academy SP reactions have no live retail caller. The two partial and eleven missing Academy MP outcomes need the N18 armed actor and squad paths. Run the [qualification queue](../jkx-npc-source-inventory.md#n10-qualification-queue) with N11, N18 and N19.
 
+[N11 specialist infantry](../jkx-npc-source-inventory.md#n11-specialist-infantry) covers eight of eleven Academy SP intake outcomes at source. Troop target eligibility, flight damping and unrouted jet retreat remain partial. Run the formation and flight scenarios at N19. [Arena profiles](../jkx-npc-source-inventory.md#n11-arena-profiles) feed the separate N18 actor path.
+
 | ID | Scope | Acceptance |
 |---|---|---|
 | N10 | Stormtroopers, officers, snipers and grenadiers | Check squad orders, aiming delays, relocation and explosive safety. |

@@ -151,7 +151,10 @@ void jkxStormtrooper::UpdateWeaponPresentation( ) {
 // Both campaign NPC_ST_Pain paths change posture before the common pain sequence.
 bool jkxStormtrooper::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction,
 							int location ) {
-	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+	// NPC_PainFunc assigns generic pain to Tuskens. The separate
+	// NPC_Tusken_Pain callback in AI_Tusken.cpp was never registered.
+	if ( ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) ||
+		 ( AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "tusken" ) ) ) {
 		return jkxNPC::Pain( inflictor, attacker, damage, direction, location );
 	}
 	if ( spawnArgs.GetBool( "saboteurCloaked" ) ) {
@@ -220,6 +223,10 @@ bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum 
 	if ( !GetEnemy( ) || !GetEnemy( )->IsType( idActor::Type ) ) {
 		return CanAimInfantryWeapon( ) && jkxNPC::CheckAction_RangedAttack( action, animNum );
 	}
+	if ( AcademyBehavior( ) && spawnArgs.GetInt( "jetPackTime" ) &&
+		 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" ) ) {
+		return RocketFireJK3( *static_cast<idActor *>( GetEnemy( ) ) );
+	}
 	if ( AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" ) &&
 		 !jkx::RocketShotSafe( jkxWeaponFire::Equipped( *this ), spawnArgs.GetBool( "alt_fire" ),
 							   ( enemy.lastKnownPosition - physicsObj.GetOrigin( ) ).LengthSqr( ) ) ) {
@@ -233,6 +240,19 @@ bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum 
 			   gameLocal.time >= spawnArgs.GetInt( "shotTime" );
 	}
 	const bool available = InfantryShotAvailable( *static_cast<idActor *>( GetEnemy( ) ) );
+	if ( AcademyBehavior( ) && jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_NOGHRI_STICK ) {
+		const int deadline = spawnArgs.GetInt( "noghriFireDelay" );
+		if ( deadline ) {
+			return gameLocal.time >= deadline && available;
+		}
+		// ST_Attack selects the close strike before PM_Weapon delays its release.
+		if ( available &&
+			 jkx::NoghriMelee( ( GetEnemy( )->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).LengthSqr( ) ) ) {
+			spawnArgs.SetInt( "noghriFireDelay", gameLocal.time + DecisionDelay( 1500, 2000 ) );
+			spawnArgs.SetInt( "noghriTarget", gameLocal.GetSpawnId( GetEnemy( ) ) );
+			return false;
+		}
+	}
 	if ( BobaReceiver( ) ) {
 		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
 		if ( weapon == jkx::weapon_t::WP_DISRUPTOR || weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER ) {
@@ -329,7 +349,9 @@ static bool SpecialistDanger( const jkxStormtrooper &actor ) {
 		   jkx::TroopEligible( weapon, actor.spawnArgs.GetBool( "no_groups" ) ) ) ) {
 		return false;
 	}
-	return weapon == jkx::weapon_t::WP_THERMAL || weapon == jkx::weapon_t::WP_MELEE ||
+	return ( actor.GetGameTitle( ) == jkx::GAME_JK3 &&
+			 jkx::TuskenPatrolJK3( weapon, actor.spawnArgs.GetBool( "alt_fire" ) ) ) ||
+		   weapon == jkx::weapon_t::WP_THERMAL || weapon == jkx::weapon_t::WP_MELEE ||
 		   ( ( weapon == jkx::weapon_t::WP_DISRUPTOR || weapon == jkx::weapon_t::WP_TUSKEN_RIFLE ) &&
 			 actor.spawnArgs.GetBool( "alt_fire" ) );
 }
@@ -466,7 +488,8 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 	const bool			specialist = !sleeping && !investigating && SpecialistDanger( *this ) && !BobaReceiver( );
 	const jkx::weapon_t weapon	   = jkxWeaponFire::Equipped( *this );
 	const bool			sniper =
-		specialist && ( weapon == jkx::weapon_t::WP_DISRUPTOR || weapon == jkx::weapon_t::WP_TUSKEN_RIFLE );
+		specialist && ( weapon == jkx::weapon_t::WP_DISRUPTOR ||
+						( weapon == jkx::weapon_t::WP_TUSKEN_RIFLE && spawnArgs.GetBool( "alt_fire" ) ) );
 	if ( sniper && spawnArgs.GetInt( "sniperCount" ) ) {
 		spawnArgs.SetInt( "sniperCount", 0 );
 	}
@@ -486,7 +509,7 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 		if ( spawnArgs.GetBool( "ignore_alerts" ) ) {
 			return false;
 		}
-		// The two specialist patrols look at a disturbance without entering
+		// Specialist patrols look at a disturbance without entering
 		// the stormtrooper investigation state or walking up to the sound.
 		const jkx::alertEvent_t *alert = jkx::CheckAlertEvents( *this, -1, jkx::alertLevel_t::SUSPICIOUS );
 		if ( !alert || RespondToDanger( alert ) ) {
@@ -801,6 +824,14 @@ void jkxStormtrooper::ThinkNPC( ) {
 		spawnArgs.Delete( "troopPostureTime" );
 		SetCombatPointCrouch( false );
 	}
+	if ( spawnArgs.GetInt( "noghriFireDelay" ) &&
+		 ( !enemy.ent || health <= 0 || aifl.scripted || CinematicOwnsBehavior( ) ||
+		   spawnArgs.GetBool( "force_fire" ) ||
+		   spawnArgs.GetInt( "noghriTarget" ) != gameLocal.GetSpawnId( GetEnemy( ) ) ||
+		   jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_NOGHRI_STICK ) ) {
+		spawnArgs.Delete( "noghriFireDelay" );
+		spawnArgs.Delete( "noghriTarget" );
+	}
 	if ( spawnArgs.GetInt( "bobaFireDelay" ) &&
 		 ( !enemy.ent || !enemy.fl.visible || !BobaReceiver( ) || spawnArgs.FindKey( "specialistClip" ) ||
 		   spawnArgs.GetInt( "bobaFireTarget" ) != gameLocal.GetSpawnId( GetEnemy( ) ) ) ) {
@@ -812,6 +843,9 @@ void jkxStormtrooper::ThinkNPC( ) {
 		   jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_ROCKET_LAUNCHER ||
 		   ( enemy.lastKnownPosition - physicsObj.GetOrigin( ) ).LengthSqr( ) < 128 * 128 ) ) {
 		spawnArgs.Delete( "rocketFireDelay" );
+	}
+	if ( AcademyBehavior( ) ) {
+		OfficerFlightJK3( );
 	}
 	const int end = spawnArgs.GetInt( "jetPackTime" );
 	bool	  waypointJet = end && spawnArgs.GetBool( "waypointJet" ) && !enemy.ent;
@@ -826,9 +860,10 @@ void jkxStormtrooper::ThinkNPC( ) {
 	if ( !waypointJet && spawnArgs.FindKey( "waypointJet" ) ) {
 		spawnArgs.Delete( "waypointJet" );
 	}
-	if ( end &&
-		 ( health <= 0 || ( !waypointJet && ( !enemy.ent || enemy.ent->health <= 0 ) ) || leader || aifl.scripted ||
-		   CinematicOwnsBehavior( ) || ForcedMarch( ) || IsHidden( ) || ( end > 0 && gameLocal.time >= end ) ) ) {
+	if ( end && ( health <= 0 ||
+				  ( !waypointJet && !spawnArgs.GetBool( "officerJet" ) && ( !enemy.ent || enemy.ent->health <= 0 ) ) ||
+				  leader || aifl.scripted || CinematicOwnsBehavior( ) || ForcedMarch( ) || IsHidden( ) ||
+				  ( end > 0 && gameLocal.time >= end ) ) ) {
 		FlyStopJK3( );
 	}
 	if ( AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) ) {
@@ -858,9 +893,10 @@ void jkxStormtrooper::ThinkNPC( ) {
 		}
 	}
 	jkxNPC::ThinkNPC( );
-	if ( health > 0 && !IsHidden( ) && spawnArgs.GetInt( "jetPackTime" ) ) {
+	if ( health > 0 && !IsHidden( ) &&
+		 ( spawnArgs.GetInt( "jetPackTime" ) || spawnArgs.GetInt( "jumpJetUntil" ) > gameLocal.time ) ) {
 		rvStateThread &legs = legsAnim.GetStateThread( );
-		if ( !legsAnim.Disabled( ) && !torsoAnim.Disabled( ) &&
+		if ( spawnArgs.GetInt( "jetPackTime" ) && !legsAnim.Disabled( ) && !torsoAnim.Disabled( ) &&
 			 ( legs.CurrentStateIs( "Legs_Idle" ) || legs.CurrentStateIs( "Legs_Move" ) ||
 			   legs.CurrentStateIs( "Legs_MoveThink" ) ) &&
 			 JetPackPoseJK3( ) ) {
@@ -1135,7 +1171,8 @@ bool jkxStormtrooper::SpecialistGoalSP( bool sniper, bool visible, float distanc
 bool jkxStormtrooper::RangedAttackJK3( ) {
 	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
 	const bool			sniper = weapon == jkx::weapon_t::WP_DISRUPTOR || weapon == jkx::weapon_t::WP_TUSKEN_RIFLE;
-	if ( spawnArgs.GetBool( "weapon_none" ) || ( weapon == jkx::weapon_t::WP_TUSKEN_RIFLE && !AcademyBehavior( ) ) ||
+	if ( spawnArgs.GetBool( "weapon_none" ) ||
+		 ( weapon == jkx::weapon_t::WP_TUSKEN_RIFLE && ( !AcademyBehavior( ) || !spawnArgs.GetBool( "alt_fire" ) ) ) ||
 		 ( !sniper && weapon != jkx::weapon_t::WP_THERMAL && weapon != jkx::weapon_t::WP_MELEE ) ) {
 		return false;
 	}
@@ -1302,9 +1339,7 @@ bool jkxStormtrooper::RangedAttackJK3( ) {
 			spawnArgs.SetInt( "sniperRetry", gameLocal.time + 100 );
 			if ( weapon == jkx::weapon_t::WP_TUSKEN_RIFLE &&
 				 ( clearLOS || gameLocal.time - spawnArgs.GetInt( "blockedSight" ) <= 3000 ) &&
-				 DecisionDelay( 0, 100 ) == 0 && StartReaction( "BOTH_TUSKENTAUNT1" ) ) {
-				spawnArgs.SetInt( "taunting", animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) );
-				spawnArgs.Delete( "duck" );
+				 DecisionDelay( 0, 100 ) == 0 && TuskenTauntJK3( ) ) {
 				return true;
 			}
 			const jk2::squadState_t state = static_cast<jk2::squadState_t>( spawnArgs.GetInt( "squadState" ) );
@@ -1352,12 +1387,32 @@ bool jkxStormtrooper::RangedAttackJK3( ) {
 	return true;
 }
 
+bool jkxStormtrooper::CanMove( ) const {
+	// NPC_BSTusken_Patrol stops at a suspicious sound without losing its goal.
+	if ( !enemy.ent && !aifl.scripted && !leader && AcademyBehavior( ) &&
+		 gameLocal.time < spawnArgs.GetInt( "specialistLookUntil" ) && !spawnArgs.GetBool( "ignore_alerts" ) &&
+		 gameLocal.time > spawnArgs.GetInt( "mind_trick_until", "-1" ) &&
+		 jkx::TuskenPatrolJK3( jkxWeaponFire::Equipped( *this ), spawnArgs.GetBool( "alt_fire" ) ) ) {
+		return false;
+	}
+	return jkxNPC::CanMove( );
+}
+
+bool jkxStormtrooper::TuskenTauntJK3( ) {
+	if ( !StartReaction( "BOTH_TUSKENTAUNT1" ) ) {
+		return false;
+	}
+	spawnArgs.SetInt( "taunting", animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) );
+	spawnArgs.Delete( "duck" );
+	return true;
+}
+
 // AI_Tusken.cpp selects a staff strike or rifle butt at close range. The
 // command's alternate button is transient, unlike the script's sniper flag.
 bool jkxStormtrooper::TuskenAttackJK3( ) {
 	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
 	const bool			rifle  = weapon == jkx::weapon_t::WP_TUSKEN_RIFLE;
-	if ( !rifle && weapon != jkx::weapon_t::WP_TUSKEN_STAFF ) {
+	if ( !jkx::TuskenPatrolJK3( weapon, spawnArgs.GetBool( "alt_fire" ) ) || spawnArgs.GetBool( "weapon_none" ) ) {
 		return false;
 	}
 	const idPhysics			   *other	  = enemy.ent->GetPhysics( );
@@ -1372,17 +1427,32 @@ bool jkxStormtrooper::TuskenAttackJK3( ) {
 	if ( spawnArgs.FindKey( "staff_move" ) || !jkx::TimerDone( spawnArgs, "taunting", gameLocal.time ) ) {
 		return true;
 	}
-	if ( request == jkx::infantryAttack_t::Chase ||
-		 ( request == jkx::infantryAttack_t::Sniper && !enemy.fl.visible ) ) {
-		if ( RangedChaseEnabled( ) && !IsHoldingPosition( ) && move.moveCommand != MOVE_TO_ENEMY ) {
-			MoveToEnemy( );
+	// Advance the check even on a failed draw. A per-frame roll here
+	// would let taunting crowd out nearly every ranged shot.
+	if ( jkx::TuskenTauntDueJK3( unseen, enemyDist, boundsMin, gameLocal.time,
+								 spawnArgs.GetInt( "tuskenTauntCheck" ) ) ) {
+		spawnArgs.SetInt( "tuskenTauntCheck", gameLocal.time + DecisionDelay( 2000, 6000 ) );
+		if ( !DecisionDelay( 0, 3 ) && TuskenTauntJK3( ) ) {
+			return true;
+		}
+	}
+	if ( request == jkx::infantryAttack_t::Chase ) {
+		if ( RangedChaseEnabled( ) && !IsHoldingPosition( ) ) {
+			if ( move.moveCommand == MOVE_TO_ENEMY ? move.fl.blocked : !MoveToEnemy( ) ) {
+				jkx::FailCombatPoint( *this );
+				StopMove( MOVE_STATUS_DEST_UNREACHABLE );
+			} else {
+				move.range = boundsMin + 65.0f;
+			}
 		}
 		return true;
 	}
 	if ( move.moveCommand == MOVE_TO_ENEMY ) {
 		StopMove( MOVE_STATUS_DONE );
 	}
+	specialistShot = true;
 	UpdateAction( );
+	specialistShot = false;
 	return true;
 }
 
@@ -1408,6 +1478,10 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 		}
 		spawnArgs.Delete( "dangerEscape" );
 	}
+	if ( !gameLocal.isMultiplayer && AcademyBehavior( ) && !ForcedMarch( ) && !spawnArgs.GetBool( "force_fire" ) &&
+		 ScanTroopTargetJK3( ) ) {
+		return SRESULT_WAIT;
+	}
 	if ( !enemy.ent || enemy.ent->health <= 0 ) {
 		if ( enemy.ent ) {
 			ClearEnemy( );
@@ -1423,6 +1497,14 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 				TurnToward( spawnArgs.GetVector( "specialistLook" ) );
 				return SRESULT_WAIT;
 			}
+			if ( AcademyBehavior( ) &&
+				 jkx::TuskenPatrolJK3( jkxWeaponFire::Equipped( *this ), spawnArgs.GetBool( "alt_fire" ) ) ) {
+				// Patrol resumes the current goal at a walk after the look expires.
+				if ( move.fl.moving && !move.fl.noWalk ) {
+					move.fl.idealRunning = false;
+				}
+				return SRESULT_WAIT;
+			}
 			Investigate( );
 			UpdateAction( );
 			return SRESULT_WAIT;
@@ -1430,6 +1512,10 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 	}
 	spawnArgs.Delete( "investigateUntil" );
 	spawnArgs.Delete( "investigateWalk" );
+	if ( AcademyBehavior( ) && painTime > gameLocal.time &&
+		 jkx::TuskenPatrolJK3( jkxWeaponFire::Equipped( *this ), spawnArgs.GetBool( "alt_fire" ) ) ) {
+		return SRESULT_WAIT;
+	}
 	if ( SpecialistDanger( *this ) && CheckCombatDanger( ) ) {
 		return SRESULT_WAIT;
 	}
@@ -1439,8 +1525,8 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 	// controller before ordinary sniper and grenadier selection. Tusken and Noghri
 	// weapons bypass that formation check even when the flag is set.
 	if ( !gameLocal.isMultiplayer && !ForcedMarch( ) && !spawnArgs.GetBool( "force_fire" ) &&
-		 ( ( AcademyBehavior( ) && ( BobaUpdate( ) || RocketTrooperJK3( ) || TrooperThinkJK3( ) ) ) ||
-		   RangedAttackJK3( ) || ( AcademyBehavior( ) && TuskenAttackJK3( ) ) ) ) {
+		 ( ( AcademyBehavior( ) && ( BobaUpdate( ) || RocketTrooperJK3( ) ) ) || RangedAttackJK3( ) ||
+		   ( AcademyBehavior( ) && TuskenAttackJK3( ) ) ) ) {
 		return SRESULT_WAIT;
 	}
 	if ( CheckSurrender( ) || UpdateWeaponGoal( ) ) {

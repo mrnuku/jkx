@@ -27,6 +27,7 @@
 #include "../weapon/SaberEquipment.h"
 #include "../jk3sp/weapon/Combat.h"
 #include "../jk3sp/ai/Infantry.h"
+#include "../jk3sp/ai/RocketTrooper.h"
 #include "../weapon/WeaponMelee.h"
 #include "../OutcastRandom.h"
 #include "Squad.h"
@@ -170,7 +171,15 @@ bool jkxNPC::UsesAlternateFire( const char *attackName ) const {
 		const jkx::weapon_t weapon = jkxWeaponFire::FromAttack( attackName );
 		const idPhysics	   *other  = enemy.ent->GetPhysics( );
 		const idVec3		delta  = other->GetOrigin( ) - physicsObj.GetOrigin( );
-		if ( weapon == jkx::weapon_t::WP_NOGHRI_STICK && jkx::NoghriMelee( delta.LengthSqr( ) ) ) {
+		if ( weapon == jkx::weapon_t::WP_BLASTER && spawnArgs.GetBool( "troopBlaster" ) &&
+			 spawnArgs.GetBool( "no_groups" ) ) {
+			return true;
+		}
+		if ( weapon == jkx::weapon_t::WP_CONCUSSION && spawnArgs.GetBool( "rocketConcussionAlt" ) ) {
+			return true;
+		}
+		if ( weapon == jkx::weapon_t::WP_NOGHRI_STICK &&
+			 ( spawnArgs.GetInt( "noghriFireDelay" ) || jkx::NoghriMelee( delta.LengthSqr( ) ) ) ) {
 			return true;
 		}
 		if ( weapon == jkx::weapon_t::WP_TUSKEN_STAFF || weapon == jkx::weapon_t::WP_TUSKEN_RIFLE ) {
@@ -653,6 +662,10 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 		}
 		const jkx::npcAttack_t request = jkx::NpcAttackJK3( weapon, UsesAlternateFire( attackName ) );
 		if ( request == jkx::npcAttack_t::Animation ) {
+			if ( weapon == jkx::weapon_t::WP_NOGHRI_STICK ) {
+				spawnArgs.Delete( "noghriFireDelay" );
+				spawnArgs.Delete( "noghriTarget" );
+			}
 			return StartStaffAttack( attackName,
 									 weapon == jkx::weapon_t::WP_TUSKEN_STAFF && UsesAlternateFire( attackName ) );
 		}
@@ -973,9 +986,14 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		trace_t trace;
 		gameLocal.TracePoint( this, trace, muzzleOrigin, muzzleOrigin + dir * 8192.0f, MASK_SHOT_BOUNDINGBOX, this );
 		idEntity *hit = gameLocal.GetTraceEntity( trace );
-		if ( ( hit && hit->IsType( idActor::Type ) && static_cast<idActor *>( hit )->team == team ) ||
-			 !jk2::CoverFireImpact( sharedWeapon, alternate, sightAge, ( trace.endpos - muzzleOrigin ).LengthSqr( ),
-									( trace.endpos - coverPoint ).LengthSqr( ) ) ) {
+		const float muzzleSquared = ( trace.endpos - muzzleOrigin ).LengthSqr( );
+		const float lastSquared	  = ( trace.endpos - coverPoint ).LengthSqr( );
+		const bool	safe =
+			AcademyBehavior( ) && spawnArgs.GetInt( "jetPackTime" ) &&
+					!idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" )
+				? jkx::RocketCoverImpactJK3( sharedWeapon, alternate, sightAge, muzzleSquared, lastSquared )
+				: jk2::CoverFireImpact( sharedWeapon, alternate, sightAge, muzzleSquared, lastSquared );
+		if ( !safe || ( hit && hit->IsType( idActor::Type ) && static_cast<idActor *>( hit )->team == team ) ) {
 			return NULL;
 		}
 	} else if ( !authoredFire && target != NULL && target->IsType( idActor::Type ) &&
@@ -2094,6 +2112,7 @@ bool jkxNPC::PerformAction( rvAIAction *action, checkAction_t condition, rvAIAct
 }
 
 void jkxNPC::OnStopAction( ) {
+	spawnArgs.Delete( "rocketConcussionAlt" );
 	if ( spawnArgs.FindKey( "coverFirePoint" ) ) {
 		CancelEvents( &AI_CombatE11Shot );
 		spawnArgs.Delete( "coverFirePoint" );
