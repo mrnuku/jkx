@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../movement/Impact.h"
+#include "../movement/Trajectory.h"
 
 namespace jkx {
 // BG_EvaluateTrajectory uses DEFAULT_GRAVITY for TR_GRAVITY in both

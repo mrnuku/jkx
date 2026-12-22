@@ -115,7 +115,7 @@ inline idVec3 deadSaberMotion_t::Position( int now ) const {
 inline idVec3 deadSaberMotion_t::Rebound( const trace_t &hit, int hitTime, float factor ) const {
 	idVec3 velocity = delta;
 	if ( !stationary ) {
-		velocity.z -= objectGravityMP * MS2SEC( hitTime - trajectoryTime );
+		velocity.z = GravityDelta( velocity.z, -objectGravityMP, MS2SEC( hitTime - trajectoryTime ) );
 	}
 	return BounceItem( velocity, hit.c.normal, factor );
 }

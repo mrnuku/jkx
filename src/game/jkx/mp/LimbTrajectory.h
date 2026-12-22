@@ -46,7 +46,7 @@ constexpr int LimbRestDeadlineJK2MP( int nextThink, int expire ) {
 // BG_EvaluateTrajectory and BG_EvaluateTrajectoryDelta use DEFAULT_GRAVITY
 // even on maps that change g_gravity. G_RunObject checks the level separately.
 constexpr float LimbSpeedJK2MP( float speedZ, float seconds ) {
-	return speedZ - objectGravityMP * seconds;
+	return GravityDelta( speedZ, -objectGravityMP, seconds );
 }
 
 // SnapVectorTowards truncates even negative coordinates before adding one.

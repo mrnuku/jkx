@@ -7,6 +7,7 @@
 #include "BreakableModel.h"
 #include "ObjectImpact.h"
 #include "ThrownModel.h"
+#include "../../movement/Trajectory.h"
 
 CLASS_DECLARATION( idMoveable, jkxThrownModel )
 EVENT( EV_Activate, jkxThrownModel::Event_Activate )
@@ -336,8 +337,8 @@ void jkxThrownModel::Think( ) {
 		// trajectory at the end of this frame, so evaluate it backwards.
 		const int	 step = gameLocal.time - gameLocal.previousTime;
 		const int	 hit  = int( step * impactFraction );
-		const idVec3 speed =
-			( pushed ? delta : incoming ) + physicsObj.GetGravity( ) * MS2SEC( hit - ( pushed ? step : 0 ) );
+		const idVec3 speed	= jkx::GravityDelta( pushed ? delta : incoming, physicsObj.GetGravity( ),
+												 MS2SEC( hit - ( pushed ? step : 0 ) ) );
 		const float	 dot	= speed * impactNormal;
 		const float	 factor = jkx::ObjectBounceFactor( spawnArgs.GetFloat( "mass" ) );
 		const idVec3 bounce = ( speed - impactNormal * ( 2.0f * dot * factor ) ) * 0.5f;
