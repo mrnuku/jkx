@@ -108,7 +108,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 6,130 indexed functions under `src/game/jkx/`, 3,137 have an owner or block link. Reverse triage covers 1,632 functions, including 1,272 without those links. 1,721 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 6,134 indexed functions under `src/game/jkx/`, 3,137 have an owner or block link. Reverse triage covers 1,632 functions, including 1,272 without those links. 1,725 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -412,7 +412,7 @@ Of 220 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 
 10,365 indexed symbols · 118,422 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-3896 unchanged | 3237 relocated | 75 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+4675 unchanged | 2458 relocated | 75 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 3451 invalidated review axes across 786 responsibilities. Prior evidence stays in the register.
 
@@ -438,128 +438,128 @@ The four columns partition the unmapped total above. Pending means at least one 
 
 26,751 dependent paths are listed in `.tmp/sourcemap/blocks.json`. The direct findings follow.
 
-- jk2mp world.shield-station Â· pending behavior, callTree via world.shield-station.mp.w5 Â· runtime requalification required
-- jk3mp world.shield-station Â· pending behavior, callTree via world.shield-station.mp.w5 Â· runtime requalification required
-- jk2sp player.stride Â· pending behavior, callTree, structure via player.stride.sp.audio Â· runtime requalification required
-- jk2mp player.stride Â· pending behavior, callTree, structure via player.stride.mp.audio Â· runtime requalification required
-- jk3mp player.stride Â· pending behavior, callTree, structure via player.stride.mp.audio Â· runtime requalification required
-- jk2sp systems.save Â· pending behavior, callTree via systems.save.sp.1 Â· runtime requalification required
-- jk3sp systems.save Â· pending behavior, callTree via systems.save.sp.1 Â· runtime requalification required
-- jk3sp weapon.noghri Â· pending behavior, callTree via weapon.noghri.sp.1 Â· runtime requalification required
-- jk3mp world.ceiling-turret Â· pending behavior, callTree via world.ceiling-turret.mp.w6 Â· runtime requalification required
-- jk2sp mission.trigger Â· pending behavior, callTree, structure via mission.trigger.sp.1 Â· runtime requalification required
-- jk3sp mission.trigger Â· pending behavior, callTree, structure via mission.trigger.sp.1 Â· runtime requalification required
-- jk2mp mission.trigger Â· pending behavior, callTree, structure via mission.trigger.mp.1 Â· runtime requalification required
-- jk3mp mission.trigger Â· pending behavior, callTree, structure via mission.trigger.mp.1 Â· runtime requalification required
-- jk2sp systems.lifetime Â· pending behavior, callTree via systems.lifetime.sp.1 Â· runtime requalification required
-- jk3sp systems.lifetime Â· pending behavior, callTree via systems.lifetime.sp.1 Â· runtime requalification required
-- jk2mp systems.lifetime Â· pending behavior, callTree via systems.lifetime.mp.1 Â· runtime requalification required
-- jk3mp systems.lifetime Â· pending behavior, callTree via systems.lifetime.mp.1 Â· runtime requalification required
-- jk2sp systems.client-frame Â· pending behavior, callTree via systems.client-frame.sp.2 Â· runtime requalification required
-- jk3sp systems.client-frame Â· pending behavior, callTree via systems.client-frame.sp.2 Â· runtime requalification required
-- jk2mp systems.client-frame Â· pending behavior, callTree via systems.client-frame.mp.2 Â· runtime requalification required
-- jk3mp systems.client-frame Â· pending behavior, callTree via systems.client-frame.mp.2 Â· runtime requalification required
-- jk2mp world.ammo-station Â· pending behavior, callTree via world.ammo-station.mp.w5 Â· runtime requalification required
-- jk3mp world.ammo-station Â· pending behavior, callTree via world.ammo-station.mp.w5 Â· runtime requalification required
-- jk2mp bots.roster Â· pending behavior, callTree, structure via bots.roster.mp.1 Â· runtime requalification required
-- jk3mp bots.roster Â· pending behavior, callTree, structure via bots.roster.mp.5 Â· runtime requalification required
-- jk2mp bots.reset Â· pending behavior, callTree via bots.reset.mp.2 Â· runtime requalification required
-- jk3mp bots.reset Â· pending behavior, callTree via bots.reset.mp.2 Â· runtime requalification required
-- jk2sp combat.radius Â· pending behavior, callTree via combat.radius.sp.1 Â· runtime requalification required
-- jk3sp combat.radius Â· pending behavior, callTree via combat.radius.sp.1 Â· runtime requalification required
-- jk2mp combat.radius Â· pending behavior, callTree via combat.radius.mp.1 Â· runtime requalification required
-- jk3mp combat.radius Â· pending behavior, callTree via combat.radius.mp.1 Â· runtime requalification required
-- jk2sp world.teleporter Â· pending behavior, callTree, structure via world.teleporter.sp.w7 Â· runtime requalification required
-- jk3sp world.teleporter Â· pending behavior, callTree, structure via world.teleporter.sp.w7 Â· runtime requalification required
-- jk2mp world.teleporter Â· pending behavior, callTree, structure via world.teleporter.mp.w7 Â· runtime requalification required
-- jk3mp world.teleporter Â· pending behavior, callTree, structure via world.teleporter.mp.w7 Â· runtime requalification required
-- jk2sp presentation.state-transition Â· pending behavior, callTree, structure via presentation.state-transition.sp.review1 Â· runtime requalification required
-- jk3sp presentation.state-transition Â· pending behavior, callTree, structure via presentation.state-transition.sp.review1 Â· runtime requalification required
-- jk2mp combat.accuracy Â· pending behavior, callTree via combat.accuracy.mp.review2 Â· runtime requalification required
-- jk3mp combat.accuracy Â· pending behavior, callTree via combat.accuracy.mp.review2 Â· runtime requalification required
-- jk2sp world.turret-splash Â· pending behavior, callTree via world.turret-splash.sp.w6 Â· runtime requalification required
-- jk3sp world.turret-splash Â· pending behavior, callTree via world.turret-splash.sp.w6 Â· runtime requalification required
-- jk3mp world.turret-splash Â· pending behavior, callTree via world.turret-splash.mp.w6 Â· runtime requalification required
-- jk2sp systems.cvar-registration Â· pending behavior, callTree via systems.cvar-registration.sp.owner1 Â· runtime requalification required
-- jk3sp systems.cvar-registration Â· pending behavior, callTree via systems.cvar-registration.sp.owner1 Â· runtime requalification required
-- jk2mp systems.cvar-registration Â· pending behavior, callTree via systems.cvar-registration.mp.owner2 Â· runtime requalification required
-- jk3mp systems.cvar-registration Â· pending behavior, callTree via systems.cvar-registration.mp.owner2 Â· runtime requalification required
-- jk2mp systems.entity-occupancy Â· pending behavior, callTree via systems.entity-occupancy.mp.owner2 Â· runtime requalification required
-- jk3mp systems.entity-occupancy Â· pending behavior, callTree via systems.entity-occupancy.mp.owner2 Â· runtime requalification required
-- jk2sp systems.level-startup Â· pending behavior, callTree via systems.level-startup.sp.owner1 Â· runtime requalification required
-- jk3sp systems.level-startup Â· pending behavior, callTree via systems.level-startup.sp.owner1 Â· runtime requalification required
-- jk2mp systems.level-startup Â· pending behavior, callTree via systems.level-startup.mp.owner2 Â· runtime requalification required
-- jk3mp systems.level-startup Â· pending behavior, callTree via systems.level-startup.mp.owner2 Â· runtime requalification required
-- jk2sp world.crystal-crate Â· pending behavior, callTree via world.crystal-crate.sp.w5 Â· runtime requalification required
-- jk3sp world.crystal-crate Â· pending behavior, callTree via world.crystal-crate.sp.w5 Â· runtime requalification required
-- jk2sp world.gravity-target Â· pending behavior, callTree, structure via world.gravity-target.sp.w7 Â· runtime requalification required
-- jk3sp world.gravity-target Â· pending behavior, callTree, structure via world.gravity-target.sp.w7 Â· runtime requalification required
-- jk2mp world.health-station Â· pending behavior, callTree via world.health-station.mp.w5 Â· runtime requalification required
-- jk3mp world.health-station Â· pending behavior, callTree via world.health-station.mp.w5 Â· runtime requalification required
-- jk2sp world.level-defaults Â· pending behavior, callTree via world.level-defaults.sp.owner1 Â· runtime requalification required
-- jk3sp world.level-defaults Â· pending behavior, callTree via world.level-defaults.sp.owner1 Â· runtime requalification required
-- jk2mp world.level-defaults Â· pending behavior, callTree via world.level-defaults.mp.owner2 Â· runtime requalification required
-- jk3mp world.level-defaults Â· pending behavior, callTree via world.level-defaults.mp.owner2 Â· runtime requalification required
-- jk3mp world.level-defaults Â· pending behavior, callTree via world.level-defaults.mp.distance Â· runtime requalification required
-- jk2mp world.level-defaults Â· pending behavior, callTree, structure via world.level-defaults.mp.gravity Â· runtime requalification required
-- jk3mp world.level-defaults Â· pending behavior, callTree, structure via world.level-defaults.mp.gravity Â· runtime requalification required
-- jk3mp world.light-switch Â· pending behavior, callTree via world.light-switch.mp.w8 Â· runtime requalification required
-- jk3mp world.map-turret Â· pending behavior, callTree via world.map-turret.mp.w6 Â· runtime requalification required
-- jk2mp world.speaker Â· pending behavior, callTree via world.speaker.mp.broadcast Â· runtime requalification required
-- jk3mp world.speaker Â· pending behavior, callTree via world.speaker.mp.broadcast Â· runtime requalification required
-- jk2sp world.target-teleport Â· pending behavior, callTree, structure via world.target-teleport.sp.w7 Â· runtime requalification required
-- jk3sp world.target-teleport Â· pending behavior, callTree, structure via world.target-teleport.sp.w7 Â· runtime requalification required
-- jk2mp world.target-teleport Â· pending behavior, callTree, structure via world.target-teleport.mp.w7 Â· runtime requalification required
-- jk3mp world.target-teleport Â· pending behavior, callTree, structure via world.target-teleport.mp.w7 Â· runtime requalification required
-- jk2sp world.trigger-rearm Â· pending behavior, callTree, structure via world.trigger-rearm.sp.owner1 Â· runtime requalification required
-- jk3sp world.trigger-rearm Â· pending behavior, callTree, structure via world.trigger-rearm.sp.owner1 Â· runtime requalification required
-- jk3mp world.trigger-rearm Â· pending behavior, callTree, structure via world.trigger-rearm.mp.owner2 Â· runtime requalification required
-- jk3mp world.turret-respawn Â· pending behavior, callTree via world.turret-respawn.mp.w6 Â· runtime requalification required
-- jk2mp bots.library-lifetime Â· pending behavior, callTree via bots.library-lifetime.mp.owner1 Â· runtime requalification required
-- jk3mp bots.library-lifetime Â· pending behavior, callTree via bots.library-lifetime.mp.owner1 Â· runtime requalification required
-- jk2sp saber.kick-contact Â· pending behavior, callTree via saber.kick-contact.sp.s42 Â· runtime requalification required
-- jk3sp saber.kick-contact Â· pending behavior, callTree via saber.kick-contact.sp.s43 Â· runtime requalification required
-- jk2mp weapon.item-precache Â· pending behavior, callTree via weapon.item-precache.mp.owner1 Â· runtime requalification required
-- jk3mp weapon.item-precache Â· pending behavior, callTree via weapon.item-precache.mp.owner1 Â· runtime requalification required
-- jk3sp npc.animation-events Â· pending behavior, callTree via npc.animation-events.sp.owner1 Â· runtime requalification required
-- jk2sp npc.animation-events Â· pending behavior, callTree, structure via npc.animation-events.sp.owner2 Â· runtime requalification required
-- jk2sp npc.follow-route Â· pending behavior, callTree, structure via npc.follow-route.sp.n7 Â· runtime requalification required
-- jk3sp npc.follow-route Â· pending behavior, callTree, structure via npc.follow-route.sp.n7 Â· runtime requalification required
-- jk3mp npc.follow-route Â· pending behavior, callTree, structure via npc.follow-route.mp.n7 Â· runtime requalification required
-- jk2sp npc.spawn-effects Â· pending behavior, callTree via npc.spawn-effects.sp.owner1 Â· runtime requalification required
-- jk3sp npc.spawn-effects Â· pending behavior, callTree via npc.spawn-effects.sp.owner1 Â· runtime requalification required
-- jk2sp presentation.animation-cues Â· pending behavior, callTree, structure via presentation.animation-cues.sp.owner1 Â· runtime requalification required
-- jk3sp presentation.animation-cues Â· pending behavior, callTree, structure via presentation.animation-cues.sp.owner1 Â· runtime requalification required
-- jk2mp presentation.auto-switch Â· pending behavior via presentation.auto-switch.mp.native Â· runtime requalification required
-- jk3mp presentation.auto-switch Â· pending behavior via presentation.auto-switch.mp.native Â· runtime requalification required
-- jk2sp presentation.client-reset Â· pending behavior, callTree via presentation.client-reset.sp.owner1 Â· runtime requalification required
-- jk3sp presentation.client-reset Â· pending behavior, callTree via presentation.client-reset.sp.owner1 Â· runtime requalification required
-- jk2mp presentation.crosshair-choice Â· pending behavior, callTree, structure via presentation.crosshair-choice.mp.owner1 Â· runtime requalification required
-- jk3mp presentation.crosshair-choice Â· pending behavior, callTree, structure via presentation.crosshair-choice.mp.owner1 Â· runtime requalification required
-- jk2mp presentation.demo-list Â· pending behavior, callTree, structure via presentation.demo-list.mp.native Â· runtime requalification required
-- jk3mp presentation.demo-list Â· pending behavior, callTree, structure via presentation.demo-list.mp.native Â· runtime requalification required
-- jk2mp presentation.menu-actions Â· pending behavior, callTree, structure via presentation.menu-actions.mp.owner1 Â· runtime requalification required
-- jk3mp presentation.menu-actions Â· pending behavior, callTree, structure via presentation.menu-actions.mp.owner1 Â· runtime requalification required
-- jk2mp presentation.menu-model-choice Â· pending behavior, callTree, structure via presentation.menu-model-choice.mp.owner1 Â· runtime requalification required
-- jk3mp presentation.menu-model-choice Â· pending behavior, callTree, structure via presentation.menu-model-choice.mp.owner1 Â· runtime requalification required
-- jk2mp presentation.menu-override Â· pending behavior, callTree, structure via presentation.menu-override.mp.owner1 Â· runtime requalification required
-- jk3mp presentation.menu-override Â· pending behavior, callTree, structure via presentation.menu-override.mp.owner1 Â· runtime requalification required
-- jk2mp presentation.menu-script-state Â· pending behavior, callTree, structure via presentation.menu-script-state.mp.owner1 Â· runtime requalification required
-- jk3mp presentation.menu-script-state Â· pending behavior, callTree, structure via presentation.menu-script-state.mp.owner1 Â· runtime requalification required
-- jk3mp presentation.quick-chat Â· pending behavior, callTree via presentation.quick-chat.mp.native Â· runtime requalification required
-- jk2mp presentation.server-command-dispatch Â· pending behavior, callTree via presentation.server-command-dispatch.mp.owner2 Â· runtime requalification required
-- jk3mp presentation.server-command-dispatch Â· pending behavior, callTree via presentation.server-command-dispatch.mp.owner2 Â· runtime requalification required
-- jk2mp presentation.server-join Â· pending behavior, callTree, structure via presentation.server-join.mp.native Â· runtime requalification required
-- jk3mp presentation.server-join Â· pending behavior, callTree, structure via presentation.server-join.mp.native Â· runtime requalification required
-- jk2mp presentation.server-refresh Â· pending behavior, callTree, structure via presentation.server-refresh.mp.native Â· runtime requalification required
-- jk3mp presentation.server-refresh Â· pending behavior, callTree, structure via presentation.server-refresh.mp.native Â· runtime requalification required
-- jk2mp presentation.server-status Â· pending behavior, callTree, structure via presentation.server-status.mp.native Â· runtime requalification required
-- jk3mp presentation.server-status Â· pending behavior, callTree, structure via presentation.server-status.mp.native Â· runtime requalification required
-- jk3sp presentation.use-hint Â· pending behavior, callTree via presentation.use-hint.sp.owner1 Â· runtime requalification required
-- jk2sp presentation.world-speaker Â· pending behavior, callTree, structure via presentation.world-speaker.sp.owner1 Â· runtime requalification required
-- jk3sp presentation.world-speaker Â· pending behavior, callTree, structure via presentation.world-speaker.sp.owner1 Â· runtime requalification required
-- jk2mp presentation.world-speaker Â· pending behavior, callTree, structure via presentation.world-speaker.mp.owner2 Â· runtime requalification required
-- jk3mp presentation.world-speaker Â· pending behavior, callTree, structure via presentation.world-speaker.mp.owner2 Â· runtime requalification required
+- jk2mp bots.library-lifetime · pending behavior, callTree via bots.library-lifetime.mp.owner1 · runtime requalification required
+- jk3mp bots.library-lifetime · pending behavior, callTree via bots.library-lifetime.mp.owner1 · runtime requalification required
+- jk2mp bots.reset · pending behavior, callTree via bots.reset.mp.2 · runtime requalification required
+- jk3mp bots.reset · pending behavior, callTree via bots.reset.mp.2 · runtime requalification required
+- jk2mp bots.roster · pending behavior, callTree, structure via bots.roster.mp.1 · runtime requalification required
+- jk3mp bots.roster · pending behavior, callTree, structure via bots.roster.mp.5 · runtime requalification required
+- jk2mp combat.accuracy · pending behavior, callTree via combat.accuracy.mp.review2 · runtime requalification required
+- jk3mp combat.accuracy · pending behavior, callTree via combat.accuracy.mp.review2 · runtime requalification required
+- jk2mp combat.radius · pending behavior, callTree via combat.radius.mp.1 · runtime requalification required
+- jk3mp combat.radius · pending behavior, callTree via combat.radius.mp.1 · runtime requalification required
+- jk2sp combat.radius · pending behavior, callTree via combat.radius.sp.1 · runtime requalification required
+- jk3sp combat.radius · pending behavior, callTree via combat.radius.sp.1 · runtime requalification required
+- jk2mp mission.trigger · pending behavior, callTree, structure via mission.trigger.mp.1 · runtime requalification required
+- jk3mp mission.trigger · pending behavior, callTree, structure via mission.trigger.mp.1 · runtime requalification required
+- jk2sp mission.trigger · pending behavior, callTree, structure via mission.trigger.sp.1 · runtime requalification required
+- jk3sp mission.trigger · pending behavior, callTree, structure via mission.trigger.sp.1 · runtime requalification required
+- jk3sp npc.animation-events · pending behavior, callTree via npc.animation-events.sp.owner1 · runtime requalification required
+- jk2sp npc.animation-events · pending behavior, callTree, structure via npc.animation-events.sp.owner2 · runtime requalification required
+- jk3mp npc.follow-route · pending behavior, callTree, structure via npc.follow-route.mp.n7 · runtime requalification required
+- jk2sp npc.follow-route · pending behavior, callTree, structure via npc.follow-route.sp.n7 · runtime requalification required
+- jk3sp npc.follow-route · pending behavior, callTree, structure via npc.follow-route.sp.n7 · runtime requalification required
+- jk2sp npc.spawn-effects · pending behavior, callTree via npc.spawn-effects.sp.owner1 · runtime requalification required
+- jk3sp npc.spawn-effects · pending behavior, callTree via npc.spawn-effects.sp.owner1 · runtime requalification required
+- jk2mp player.stride · pending behavior, callTree, structure via player.stride.mp.audio · runtime requalification required
+- jk3mp player.stride · pending behavior, callTree, structure via player.stride.mp.audio · runtime requalification required
+- jk2sp player.stride · pending behavior, callTree, structure via player.stride.sp.audio · runtime requalification required
+- jk2sp presentation.animation-cues · pending behavior, callTree, structure via presentation.animation-cues.sp.owner1 · runtime requalification required
+- jk3sp presentation.animation-cues · pending behavior, callTree, structure via presentation.animation-cues.sp.owner1 · runtime requalification required
+- jk2mp presentation.auto-switch · pending behavior via presentation.auto-switch.mp.native · runtime requalification required
+- jk3mp presentation.auto-switch · pending behavior via presentation.auto-switch.mp.native · runtime requalification required
+- jk2sp presentation.client-reset · pending behavior, callTree via presentation.client-reset.sp.owner1 · runtime requalification required
+- jk3sp presentation.client-reset · pending behavior, callTree via presentation.client-reset.sp.owner1 · runtime requalification required
+- jk2mp presentation.crosshair-choice · pending behavior, callTree, structure via presentation.crosshair-choice.mp.owner1 · runtime requalification required
+- jk3mp presentation.crosshair-choice · pending behavior, callTree, structure via presentation.crosshair-choice.mp.owner1 · runtime requalification required
+- jk2mp presentation.demo-list · pending behavior, callTree, structure via presentation.demo-list.mp.native · runtime requalification required
+- jk3mp presentation.demo-list · pending behavior, callTree, structure via presentation.demo-list.mp.native · runtime requalification required
+- jk2mp presentation.menu-actions · pending behavior, callTree, structure via presentation.menu-actions.mp.owner1 · runtime requalification required
+- jk3mp presentation.menu-actions · pending behavior, callTree, structure via presentation.menu-actions.mp.owner1 · runtime requalification required
+- jk2mp presentation.menu-model-choice · pending behavior, callTree, structure via presentation.menu-model-choice.mp.owner1 · runtime requalification required
+- jk3mp presentation.menu-model-choice · pending behavior, callTree, structure via presentation.menu-model-choice.mp.owner1 · runtime requalification required
+- jk2mp presentation.menu-override · pending behavior, callTree, structure via presentation.menu-override.mp.owner1 · runtime requalification required
+- jk3mp presentation.menu-override · pending behavior, callTree, structure via presentation.menu-override.mp.owner1 · runtime requalification required
+- jk2mp presentation.menu-script-state · pending behavior, callTree, structure via presentation.menu-script-state.mp.owner1 · runtime requalification required
+- jk3mp presentation.menu-script-state · pending behavior, callTree, structure via presentation.menu-script-state.mp.owner1 · runtime requalification required
+- jk3mp presentation.quick-chat · pending behavior, callTree via presentation.quick-chat.mp.native · runtime requalification required
+- jk2mp presentation.server-command-dispatch · pending behavior, callTree via presentation.server-command-dispatch.mp.owner2 · runtime requalification required
+- jk3mp presentation.server-command-dispatch · pending behavior, callTree via presentation.server-command-dispatch.mp.owner2 · runtime requalification required
+- jk2mp presentation.server-join · pending behavior, callTree, structure via presentation.server-join.mp.native · runtime requalification required
+- jk3mp presentation.server-join · pending behavior, callTree, structure via presentation.server-join.mp.native · runtime requalification required
+- jk2mp presentation.server-refresh · pending behavior, callTree, structure via presentation.server-refresh.mp.native · runtime requalification required
+- jk3mp presentation.server-refresh · pending behavior, callTree, structure via presentation.server-refresh.mp.native · runtime requalification required
+- jk2mp presentation.server-status · pending behavior, callTree, structure via presentation.server-status.mp.native · runtime requalification required
+- jk3mp presentation.server-status · pending behavior, callTree, structure via presentation.server-status.mp.native · runtime requalification required
+- jk2sp presentation.state-transition · pending behavior, callTree, structure via presentation.state-transition.sp.review1 · runtime requalification required
+- jk3sp presentation.state-transition · pending behavior, callTree, structure via presentation.state-transition.sp.review1 · runtime requalification required
+- jk3sp presentation.use-hint · pending behavior, callTree via presentation.use-hint.sp.owner1 · runtime requalification required
+- jk2mp presentation.world-speaker · pending behavior, callTree, structure via presentation.world-speaker.mp.owner2 · runtime requalification required
+- jk3mp presentation.world-speaker · pending behavior, callTree, structure via presentation.world-speaker.mp.owner2 · runtime requalification required
+- jk2sp presentation.world-speaker · pending behavior, callTree, structure via presentation.world-speaker.sp.owner1 · runtime requalification required
+- jk3sp presentation.world-speaker · pending behavior, callTree, structure via presentation.world-speaker.sp.owner1 · runtime requalification required
+- jk2sp saber.kick-contact · pending behavior, callTree via saber.kick-contact.sp.s42 · runtime requalification required
+- jk3sp saber.kick-contact · pending behavior, callTree via saber.kick-contact.sp.s43 · runtime requalification required
+- jk2mp systems.client-frame · pending behavior, callTree via systems.client-frame.mp.2 · runtime requalification required
+- jk3mp systems.client-frame · pending behavior, callTree via systems.client-frame.mp.2 · runtime requalification required
+- jk2sp systems.client-frame · pending behavior, callTree via systems.client-frame.sp.2 · runtime requalification required
+- jk3sp systems.client-frame · pending behavior, callTree via systems.client-frame.sp.2 · runtime requalification required
+- jk2mp systems.cvar-registration · pending behavior, callTree via systems.cvar-registration.mp.owner2 · runtime requalification required
+- jk3mp systems.cvar-registration · pending behavior, callTree via systems.cvar-registration.mp.owner2 · runtime requalification required
+- jk2sp systems.cvar-registration · pending behavior, callTree via systems.cvar-registration.sp.owner1 · runtime requalification required
+- jk3sp systems.cvar-registration · pending behavior, callTree via systems.cvar-registration.sp.owner1 · runtime requalification required
+- jk2mp systems.entity-occupancy · pending behavior, callTree via systems.entity-occupancy.mp.owner2 · runtime requalification required
+- jk3mp systems.entity-occupancy · pending behavior, callTree via systems.entity-occupancy.mp.owner2 · runtime requalification required
+- jk2mp systems.level-startup · pending behavior, callTree via systems.level-startup.mp.owner2 · runtime requalification required
+- jk3mp systems.level-startup · pending behavior, callTree via systems.level-startup.mp.owner2 · runtime requalification required
+- jk2sp systems.level-startup · pending behavior, callTree via systems.level-startup.sp.owner1 · runtime requalification required
+- jk3sp systems.level-startup · pending behavior, callTree via systems.level-startup.sp.owner1 · runtime requalification required
+- jk2mp systems.lifetime · pending behavior, callTree via systems.lifetime.mp.1 · runtime requalification required
+- jk3mp systems.lifetime · pending behavior, callTree via systems.lifetime.mp.1 · runtime requalification required
+- jk2sp systems.lifetime · pending behavior, callTree via systems.lifetime.sp.1 · runtime requalification required
+- jk3sp systems.lifetime · pending behavior, callTree via systems.lifetime.sp.1 · runtime requalification required
+- jk2sp systems.save · pending behavior, callTree via systems.save.sp.1 · runtime requalification required
+- jk3sp systems.save · pending behavior, callTree via systems.save.sp.1 · runtime requalification required
+- jk2mp weapon.item-precache · pending behavior, callTree via weapon.item-precache.mp.owner1 · runtime requalification required
+- jk3mp weapon.item-precache · pending behavior, callTree via weapon.item-precache.mp.owner1 · runtime requalification required
+- jk3sp weapon.noghri · pending behavior, callTree via weapon.noghri.sp.1 · runtime requalification required
+- jk2mp world.ammo-station · pending behavior, callTree via world.ammo-station.mp.w5 · runtime requalification required
+- jk3mp world.ammo-station · pending behavior, callTree via world.ammo-station.mp.w5 · runtime requalification required
+- jk3mp world.ceiling-turret · pending behavior, callTree via world.ceiling-turret.mp.w6 · runtime requalification required
+- jk2sp world.crystal-crate · pending behavior, callTree via world.crystal-crate.sp.w5 · runtime requalification required
+- jk3sp world.crystal-crate · pending behavior, callTree via world.crystal-crate.sp.w5 · runtime requalification required
+- jk2sp world.gravity-target · pending behavior, callTree, structure via world.gravity-target.sp.w7 · runtime requalification required
+- jk3sp world.gravity-target · pending behavior, callTree, structure via world.gravity-target.sp.w7 · runtime requalification required
+- jk2mp world.health-station · pending behavior, callTree via world.health-station.mp.w5 · runtime requalification required
+- jk3mp world.health-station · pending behavior, callTree via world.health-station.mp.w5 · runtime requalification required
+- jk3mp world.level-defaults · pending behavior, callTree via world.level-defaults.mp.distance · runtime requalification required
+- jk2mp world.level-defaults · pending behavior, callTree, structure via world.level-defaults.mp.gravity · runtime requalification required
+- jk3mp world.level-defaults · pending behavior, callTree, structure via world.level-defaults.mp.gravity · runtime requalification required
+- jk2mp world.level-defaults · pending behavior, callTree via world.level-defaults.mp.owner2 · runtime requalification required
+- jk3mp world.level-defaults · pending behavior, callTree via world.level-defaults.mp.owner2 · runtime requalification required
+- jk2sp world.level-defaults · pending behavior, callTree via world.level-defaults.sp.owner1 · runtime requalification required
+- jk3sp world.level-defaults · pending behavior, callTree via world.level-defaults.sp.owner1 · runtime requalification required
+- jk3mp world.light-switch · pending behavior, callTree via world.light-switch.mp.w8 · runtime requalification required
+- jk3mp world.map-turret · pending behavior, callTree via world.map-turret.mp.w6 · runtime requalification required
+- jk2mp world.shield-station · pending behavior, callTree via world.shield-station.mp.w5 · runtime requalification required
+- jk3mp world.shield-station · pending behavior, callTree via world.shield-station.mp.w5 · runtime requalification required
+- jk2mp world.speaker · pending behavior, callTree via world.speaker.mp.broadcast · runtime requalification required
+- jk3mp world.speaker · pending behavior, callTree via world.speaker.mp.broadcast · runtime requalification required
+- jk2mp world.target-teleport · pending behavior, callTree, structure via world.target-teleport.mp.w7 · runtime requalification required
+- jk3mp world.target-teleport · pending behavior, callTree, structure via world.target-teleport.mp.w7 · runtime requalification required
+- jk2sp world.target-teleport · pending behavior, callTree, structure via world.target-teleport.sp.w7 · runtime requalification required
+- jk3sp world.target-teleport · pending behavior, callTree, structure via world.target-teleport.sp.w7 · runtime requalification required
+- jk2mp world.teleporter · pending behavior, callTree, structure via world.teleporter.mp.w7 · runtime requalification required
+- jk3mp world.teleporter · pending behavior, callTree, structure via world.teleporter.mp.w7 · runtime requalification required
+- jk2sp world.teleporter · pending behavior, callTree, structure via world.teleporter.sp.w7 · runtime requalification required
+- jk3sp world.teleporter · pending behavior, callTree, structure via world.teleporter.sp.w7 · runtime requalification required
+- jk3mp world.trigger-rearm · pending behavior, callTree, structure via world.trigger-rearm.mp.owner2 · runtime requalification required
+- jk2sp world.trigger-rearm · pending behavior, callTree, structure via world.trigger-rearm.sp.owner1 · runtime requalification required
+- jk3sp world.trigger-rearm · pending behavior, callTree, structure via world.trigger-rearm.sp.owner1 · runtime requalification required
+- jk3mp world.turret-respawn · pending behavior, callTree via world.turret-respawn.mp.w6 · runtime requalification required
+- jk3mp world.turret-splash · pending behavior, callTree via world.turret-splash.mp.w6 · runtime requalification required
+- jk2sp world.turret-splash · pending behavior, callTree via world.turret-splash.sp.w6 · runtime requalification required
+- jk3sp world.turret-splash · pending behavior, callTree via world.turret-splash.sp.w6 · runtime requalification required
 
 ## Source reconciliation
 
