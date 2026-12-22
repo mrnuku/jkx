@@ -597,8 +597,23 @@ void jkxBeast::Combat( ) {
 		jkx::AddAlertEvent( *this, jkx::OutcastActorOrigin( *this ), 512, jkx::alertLevel_t::DANGER_GREAT,
 							jkx::alertType_t::SOUND );
 	}
-	if ( jkx::TimerDone( spawnArgs, "lookForNewEnemy", now ) &&
-		 jkx::TimerDone( spawnArgs, wampa ? "wampaInfight" : "rancorInfight", now ) ) {
+	const bool infighting =
+		wampa && enemy.ent && !idStr::Icmp( enemy.ent->spawnArgs.GetString( "npc_class" ), "wampa" );
+	if ( wampa && !infighting && !ValidOpponentSP( GetEnemy( ) ) ) {
+		spawnArgs.Delete( "lookForNewEnemy" );
+		if ( !enemy.ent ||
+			 jkx::WampaLostEnemyJK3( now, enemy.ent->spawnArgs.GetInt( "deathTime" ), Roll( 10000, 15000 ) ) ) {
+			ClearEnemy( true );
+			Patrol( );
+			return;
+		}
+	}
+	if ( infighting ) {
+		if ( jkx::TimerDone( spawnArgs, "wampaInfight", now ) ) {
+			CheckEnemySP( );
+		}
+	} else if ( jkx::TimerDone( spawnArgs, "lookForNewEnemy", now ) &&
+				( wampa || jkx::TimerDone( spawnArgs, "rancorInfight", now ) ) ) {
 		idEntity  *other   = NearestVisibleEnemy( );
 		const bool changed = other && other != enemy.ent.GetEntity( ) && SetEnemy( other );
 		if ( changed ) {
@@ -691,7 +706,7 @@ stateResult_t jkxBeast::State_Beast( const stateParms_t &parms ) {
 		}
 		return SRESULT_WAIT;
 	}
-	if ( enemy.ent && enemy.ent->health <= 0 ) {
+	if ( !Wampa( ) && enemy.ent && enemy.ent->health <= 0 ) {
 		ClearEnemy( true );
 	}
 	if ( enemy.ent ) {

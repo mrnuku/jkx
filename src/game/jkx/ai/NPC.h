@@ -31,9 +31,14 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 
 class jkxNPC : public idAI {
 public:
+	void BobaFlyStopJK3MP( );
+	bool SaberActiveJK3MP( bool automatic, bool active );
 	void StartFleeSP( const jkx::alertEvent_t &event, int minimum, int maximum );
 	void OfficerResponseJK2( idEntity *opponent, bool flee );
 	void ClientPredictionThink( ) override;
+	bool ClientStale( ) override;
+	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
+	void ReplayDroidHeadJK3MP( int clientNum ) const;
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	static void StaffKnockdown( idActor &victim, const idVec3 &direction, bool force = false, float strength = 300.0f,
 								idEntity *attacker = NULL );
@@ -132,6 +137,7 @@ public:
 protected:
 	void UpdatePatrolOrder( );
 	bool CheckEnemySP( bool checkAlerts = true );
+	bool ValidOpponentSP( idEntity *target );
 	bool CanAttackEnemy( idEntity &target, bool stationary );
 	void RecordShotSP( jkx::weapon_t weapon, bool alternate );
 	void RunAndShootSP( );
@@ -200,6 +206,8 @@ protected:
 	void Event_BeginJK3MP( );
 	void ThinkJK3MP( );
 	void BobaBehaviorJK3MP( );
+	bool InfantryBehaviorJK3MP( );
+	bool InfantryPatrolJK3MP( );
 	bool BobaTryJumpJK3MP( idEntity &target, const idVec3 &spot );
 	void BobaFlyJK3MP( idEntity &target, const idVec3 &spot, bool visible );
 	void BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool visible, bool sniper );

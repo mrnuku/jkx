@@ -158,6 +158,9 @@ bool jkxStormtrooper::FlyStartJK3( int duration ) {
 	}
 	const idVec3 origin = physicsObj.GetOrigin( );
 	const bool	 boba	= !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" );
+	if ( boba ) {
+		spawnArgs.SetInt( "count", 16777216 ); // Q3_INFINITE, Seeker shot count
+	}
 	if ( boba && !duration ) {
 		duration = DecisionDelay( 3000, 10000 );
 	}
@@ -195,6 +198,10 @@ void jkxStormtrooper::RocketeersAvoidDangerousFalls( ) {
 }
 
 void jkxStormtrooper::FlyStopJK3( ) {
+	if ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
+		// Boba shares Seeker's shot counter only while the pack is active.
+		spawnArgs.SetInt( "count", 0 );
+	}
 	spawnArgs.Delete( "jetPackTime" );
 	spawnArgs.Delete( "jetAirborne" );
 	spawnArgs.Delete( "officerJet" );

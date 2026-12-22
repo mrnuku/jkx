@@ -1,4 +1,5 @@
 #include "NPCSpawn.h"
+#include "ActorState.h"
 #include "Reaction.h"
 #include "Creature.h"
 #include "Specialist.h"
@@ -7,6 +8,30 @@
 static idCVar			g_npcspskill( "g_npcspskill", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 									  "Academy multiplayer NPC difficulty", 0, 2 );
 static const idEventDef EV_NPCBeginJK3MP( "<npcBeginJK3MP>" );
+
+bool jkxNPC::SaberActiveJK3MP( bool automatic, bool active ) {
+	if ( !gameLocal.isServer ||
+		 jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3MP || health <= 0 ||
+		 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER ) {
+		return false;
+	}
+	const int  now	= gameLocal.time;
+	const bool busy = spawnArgs.GetInt( "saberLockTime" ) >= now || spawnArgs.GetInt( "duelTime" ) >= now ||
+					  spawnArgs.GetInt( "forceHandExtend" ) || spawnArgs.GetInt( "weaponUntil" ) > now;
+	const bool lit	= spawnArgs.GetBool( "saber_active" );
+	if ( !jkx::RequestSaberJK3MP( automatic, active, lit,
+								  spawnArgs.GetBool( "saberInFlight" ) || spawnArgs.GetBool( "saber_inflight" ), busy,
+								  spawnArgs.GetInt( "force_grip_until" ) > now ) ) {
+		return false;
+	}
+	spawnArgs.SetBool( "saber_active", !lit );
+	if ( lit ) {
+		spawnArgs.SetInt( "weaponUntil", now + 400 );
+	}
+	const char *cue = spawnArgs.GetString( lit ? "snd_saber_off" : "snd_saber_on", lit ? "saber_off" : "saber_on" );
+	StartSoundShader( declManager->FindSound( cue ), SND_CHANNEL_WEAPON, 0, true, NULL );
+	return true;
+}
 
 void jkxNPC::SpawnJK3MP( ) {
 	// idAI::SpawnNetworkReplica already owns the client's model and clip.
@@ -222,7 +247,8 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 						  : inflictor						? inflictor->spawnArgs.GetString( "def_damage" )
 															: "";
 	bool		flinch	= false;
-	if ( !idStr::Icmp( kind, "r5d2" ) ) {
+	// Both astromechs can lose the dome in codemp. Only SP protects R2.
+	if ( jkx::ArenaAstromech( kind ) ) {
 		const bool demp		= !idStr::Icmp( def, "demp2_damage" ) || !idStr::Icmp( def, "demp2_pulse_damage" );
 		const bool spinning = spawnArgs.GetBool( "headOff" ) || spawnArgs.GetInt( "roam" ) >= now;
 		switch ( jkx::DroidPain( demp, !demp && jk2::RandomFloat( gameLocal.random, 0.0f, 1.0f ) < chance, health,
@@ -368,7 +394,8 @@ void jkxNPC::DroidHeadOffJK3MP( ) {
 }
 
 bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
-	if ( event == EVENT_DROID_HEAD_OFF && GetGameTitle( ) == jkx::GAME_JK3 && jkx::SpeciesJK3MP( this, "r5d2" ) ) {
+	if ( event == EVENT_DROID_HEAD_OFF && GetGameTitle( ) == jkx::GAME_JK3 &&
+		 jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) ) ) {
 		DroidHeadOffJK3MP( );
 		return true;
 	}
@@ -463,7 +490,9 @@ static void DroidPatrolNoiseJK3MP( jkxNPC &actor ) {
 	}
 	// Droid_Patrol always talks on a live route when the timer expires.
 	// The separate 1-in-21 G_DroidSounds draw belongs to vehicle passengers.
-	const int sample = 1 + jk2::RandomInteger( gameLocal.random, DroidChatterCount( true, false ) );
+	const char *kind   = actor.spawnArgs.GetString( "npc_class" );
+	const int	count  = DroidChatterCount( !idStr::Icmp( kind, "r5d2" ), !idStr::Icmp( kind, "gonk" ) );
+	const int	sample = 1 + jk2::RandomInteger( gameLocal.random, count );
 	actor.StartSound( va( "snd_chatter%d", sample ), SND_CHANNEL_ANY, 0, true, NULL );
 	actor.spawnArgs.SetInt( "patrolNoise", now + 2000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
 }
@@ -483,7 +512,7 @@ static specialistMP_t ArenaSpecialist( const jkxNPC &actor, bool forcedMarch ) {
 		role = specialistMP_t::Fett;
 	} else if ( !idStr::Icmp( kind, "howler" ) || !idStr::Icmp( kind, "minemonster" ) ) {
 		role = specialistMP_t::Creature;
-	} else if ( !idStr::Icmp( kind, "r5d2" ) ) {
+	} else if ( ArenaGroundDroid( kind ) ) {
 		role = specialistMP_t::Droid;
 	} else if ( !idStr::Icmp( kind, "atst" ) || !idStr::Icmp( kind, "interrogator" ) || !idStr::Icmp( kind, "mark1" ) ||
 				!idStr::Icmp( kind, "mark2" ) || !idStr::Icmp( kind, "galakmech" ) ) {
@@ -547,7 +576,8 @@ void jkxNPC::ThinkJK3MP( ) {
 				BobaBehaviorJK3MP( );
 			} else if ( role == jkx::specialistMP_t::Jedi ) {
 				UpdateGoalJK3MP( );
-			} else if ( role != jkx::specialistMP_t::Creature || !CreatureBehaviorJK3MP( ) ) {
+			} else if ( !( role == jkx::specialistMP_t::Creature && CreatureBehaviorJK3MP( ) ) &&
+						!( role == jkx::specialistMP_t::Default && InfantryBehaviorJK3MP( ) ) ) {
 				PerceptionJK3MP( );
 				UpdateGoalJK3MP( );
 			}

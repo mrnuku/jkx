@@ -361,17 +361,22 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 		spawnArgs.SetBool( "detonate_on_fuse", false );
 		// Academy MP checks ET_NPC. Its temporary shooter client fires
 		// player-strength bolts without acquiring an actual player slot.
-		const bool npc	  = owner && !owner->IsType( idPlayer::Type ) && !jkxWeaponShooter::ArenaShooter( GetOwner( ) );
-		const int  skill  = g_skill.GetInteger( );
-		int		   damage = 14;
-		float	   speed  = 1800.0f;
+		// WP_FireBlasterMissile fixes ET_NPC damage at ten without
+		// reducing velocity. WP_FireBryarPistol has no NPC exception.
+		const bool arenaNPC = gameLocal.isMultiplayer && owner && owner->IsType( jkxNPC::Type ) &&
+							  owner->GetGameTitle( ) == jkx::GAME_JK3;
+		const bool npc =
+			!arenaNPC && owner && !owner->IsType( idPlayer::Type ) && !jkxWeaponShooter::ArenaShooter( GetOwner( ) );
+		const int skill	 = g_skill.GetInteger( );
+		int		  damage = 14;
+		float	  speed	 = 1800.0f;
 		if ( rifle ) {
 			// Academy's Boba Fett explicitly bypasses both NPC reductions.
 			const bool reduced = npc && !( jkx::GameVariant( owner->GetGameTitle( ), gameLocal.isMultiplayer ) ==
 											   jkx::gameVariant_t::JK3SP &&
 										   !idStr::Icmp( owner->spawnArgs.GetString( "npc_class" ), "bobafett" ) );
 			spawnArgs.Set( "def_bolt", npc ? "bolt_e11_npc" : "bolt_e11" );
-			damage = reduced ? ( skill <= 0 ? 6 : skill == 1 ? 12 : 16 ) : 20;
+			damage = arenaNPC ? 10 : reduced ? ( skill <= 0 ? 6 : skill == 1 ? 12 : 16 ) : 20;
 			if ( !npc && !gameLocal.isMultiplayer ) {
 				damage = spawnArgs.GetInt( "campaign_bolt_damage", "20" );
 			}

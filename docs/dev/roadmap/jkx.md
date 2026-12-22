@@ -450,6 +450,8 @@ Reuse N0–N9 wherever the same decisions apply. Give each specialist its own ve
 
 [N17 specialist dispatch and bosses](../jkx-npc-source-inventory.md#n17-specialist-dispatch-and-bosses) covers six of 24 intake outcomes at source. Nine remain partial. Nine Academy MP outcomes depend on actor imports, vehicle pain or a compatible turret producer. N18 owns arena integration, N19 owns campaign checks and J8 owns Jedi decisions.
 
+[N18 actor integration](../jkx-npc-source-inventory.md#n18-actor-integration) covers three of seven intake outcomes at source. Four remain partial. N19 owns the integrated Vulkan checks for actor imports, flight, Wampa retention, infantry fire and late join. J8 owns thrown hilt and arena saber execution.
+
 | ID | Scope | Acceptance |
 |---|---|---|
 | N10 | Stormtroopers, officers, snipers and grenadiers | Check squad orders, aiming delays, relocation and explosive safety. |

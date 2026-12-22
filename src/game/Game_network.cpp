@@ -2,6 +2,8 @@
 #pragma hdrstop
 
 #include "Game_local.h"
+#include "jkx/ai/NPC.h"
+#include "jkx/ai/Replica.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/Corpse.h"
 #include "jkx/entity/LightSwitch.h"
@@ -1524,12 +1526,52 @@ idGameLocal::RepeaterEndSnapshots
 void idGameLocal::RepeaterEndSnapshots( void ) {
 }
 
+static int ReplicaSpawnNumber( const entityState_t *state ) {
+	if ( !state ) {
+		return -1;
+	}
+	// Only inspect the leading spawn number. Keep both delta cursors intact.
+	idBitMsg reader = state->state;
+	reader.BeginReading( );
+	return reader.ReadBits( 32 - GENTITYNUM_BITS );
+}
+
 /*
 ================
 idGameLocal::ServerApplySnapshot
 ================
 */
 bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
+	// Instance events aren't saved, and an event delivered before the NPC
+	// exists is discarded. Wait until this peer acknowledges its first
+	// visible snapshot, before ApplySnapshot retires the previous baseline.
+	if ( GameVariant( ) == jkx::gameVariant_t::JK3MP && clientNum >= 0 && clientNum < MAX_CLIENTS &&
+		 entities[ clientNum ] ) {
+		for ( const snapshot_t *frame = clientSnapshots[ clientNum ]; frame; frame = frame->next ) {
+			if ( frame->sequence != sequence ) {
+				continue;
+			}
+			for ( const entityState_t *state = frame->firstEntityState; state; state = state->next ) {
+				const int slot = state->entityNumber;
+				if ( slot < MAX_CLIENTS || slot >= ENTITYNUM_WORLD || !entities[ slot ] ||
+					 !entities[ slot ]->IsType( jkxNPC::Type ) ||
+					 entities[ slot ]->GetInstance( ) != entities[ clientNum ]->GetInstance( ) ) {
+					continue;
+				}
+				const unsigned mask = 1u << ( slot & 31 );
+				if ( !( frame->pvs[ slot >> 5 ] & mask ) ) {
+					continue;
+				}
+				const entityState_t *previous = clientEntityStates[ clientNum ][ slot ];
+				const bool			 visible  = ( clientPVS[ clientNum ][ slot >> 5 ] & mask ) != 0;
+				if ( jkx::EnteredReplicaJK3MP( spawnIds[ slot ], ReplicaSpawnNumber( state ),
+											   ReplicaSpawnNumber( previous ), visible ) ) {
+					static_cast<jkxNPC *>( entities[ slot ] )->ReplayDroidHeadJK3MP( clientNum );
+				}
+			}
+			break;
+		}
+	}
 	return ApplySnapshot( clientNum, sequence );
 }
 
