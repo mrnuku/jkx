@@ -398,6 +398,8 @@ Use the existing saber controller for move execution. Preserve native collision 
 | S8 | Throw, interception, disarm and recovery | Follow a hilt from launch to catch, drop or reacquisition. Close A9 ownership gaps and check `saber.flight-reflect` against remote projectiles. |
 | S9 | Presentation, persistence and prediction | Qualify held and thrown blades, mid-action saves, replay rejection and remote effects. Finish private duels through damage, victory, simultaneous death, abandonment, spectators and third-party interference. |
 
+[S9 qualification](../jkx-saber-source-inventory.md#s9-campaign-qualification) records 267 of 273 intake outcomes implemented, with both Academy variants awaiting wrist sockets, creature splash exclusions and menu previews. Carry creature eligibility into N10. Live samples and unverified cases are listed separately.
+
 #### Common NPC behavior
 
 Establish Academy MP actor creation, command ownership and replication needs at N0. Exercise them throughout the campaign. Its 188 unfinished NPC outcomes include 183 missing decisions. Keep human, NPC and bot callers distinct.
