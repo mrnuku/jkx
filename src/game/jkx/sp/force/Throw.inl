@@ -265,7 +265,7 @@ static void ForceThrow( idPlayer *player, bool pull, bool fake = false ) {
 		player->spawnArgs.SetInt( "force_throw_ready",
 								  gameLocal.time +
 									  jkx::ThrowDebounceSP( false, player->GetAnimator( )->AnimLength( castAnim ) ) );
-		jkxCampaign::RecordPower( *player, pull ? "pull" : "push" );
+		jkx::RecordPower( *player, pull ? "pull" : "push" );
 		jkx::PlayForceCue( *player, pull ? "snd_pull" : "snd_push" );
 	}
 }

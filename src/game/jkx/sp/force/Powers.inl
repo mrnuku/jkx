@@ -1,7 +1,17 @@
 #include "Eligibility.h"
 #include "Heal.h"
 #include "Persistence.h"
+#include "Stats.h"
 #include "../../jk3sp/force/Reserve.h"
+
+// WP_ForcePowerStart credits the local player's activation, never each
+// reserve debit, maintenance tick or restore of the running effect.
+void jkx::RecordPower( idActor &actor, const char *name, bool movementJump ) {
+	if ( CountsForceUseSP( gameLocal.CampaignTitle( ), &actor == gameLocal.GetLocalPlayer( ), movementJump ) ) {
+		const idStr key = idStr( "forceUsed_" ) + name;
+		actor.spawnArgs.SetInt( key, actor.spawnArgs.GetInt( key ) + 1 );
+	}
+}
 
 static int ForceMaximumSP( const idEntity &actor ) {
 	return jkx::CampaignReserveSP( jkx::AcademyForce( actor ), actor.spawnArgs.GetInt( "forcePowerMax" ) );

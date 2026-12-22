@@ -157,7 +157,7 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 			ForcePowerStopJK3( caster, campaignPower_t::Absorb );
 		}
 		ForcePowerDrain( caster, DrainStartCostJK3( rank, grab ) );
-		jkxCampaign::RecordPower( caster, "drain" );
+		jkx::RecordPower( caster, "drain" );
 		ForceSoundJK3( caster, "drain" );
 		args.SetInt( "force_drain_tick", rank == 1 ? 0 : now );
 		args.SetInt( "force_drain_until", now + 500 );

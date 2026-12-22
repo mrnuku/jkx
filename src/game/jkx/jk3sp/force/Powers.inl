@@ -52,7 +52,7 @@ static void StartTimedPowerJK3( idActor &actor, campaignPower_t power, int rank 
 	const campaignPowerDef_t &def = campaignPowers[ int( power ) ];
 	actor.spawnArgs.SetInt( def.until, gameLocal.time + def.duration[ rank - 1 ] );
 	ForcePowerDrain( actor, def.cost );
-	jkxCampaign::RecordPower( actor, def.name );
+	jkx::RecordPower( actor, def.name );
 	ForceSoundJK3( actor, power == campaignPower_t::Sight ? "see" : def.name );
 }
 

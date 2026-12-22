@@ -18,6 +18,7 @@
 #include "SaberBlade.h"
 #include "../force/Powers.h"
 #include "../sp/force/Eligibility.h"
+#include "../sp/force/Stats.h"
 #include "ForceSpeed.h"
 #include "ForcePresentation.h"
 #include "WeaponSaber.h"
@@ -1401,7 +1402,7 @@ bool jkxWeaponSaber::UsingForceInFlight( const idPlayer &player ) {
 // WP_ForcePowerStart counts a successful launch even when WP_SaberLose initiated it.
 static void SpendSaberThrowForce( idPlayer &player, int energy, int rank ) {
 	player.spawnArgs.SetInt( "forcePower", energy - ( rank == 3 ? 10 : 20 ) );
-	player.spawnArgs.SetInt( "forceUsed_saber_throw", player.spawnArgs.GetInt( "forceUsed_saber_throw" ) + 1 );
+	jkx::RecordPower( player, "saber_throw" );
 }
 
 static void ActivateFlyingSaberSP( idPlayer &actor, bool catching ) {
