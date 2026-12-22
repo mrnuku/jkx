@@ -178,5 +178,8 @@ private:
 	bool				   bladeExtending		 = false;
 	void AdjustAttackJK3( idPlayer &actor );
 	int					   jumpAttackFrame		 = -1;
+	// Selection and admission run synchronously. Never carry a quote into a later command.
+	mutable int specialPowerSP = 0;
+	bool AttackRequested( ) const;
 	int					   moveStyle			 = 2;
 };

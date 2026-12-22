@@ -167,6 +167,19 @@ static void ForceThrow( idPlayer *player, bool pull, bool fake = false ) {
 	idEntity  *hit		= trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
 	idEntity  *aimed	= FindAimedLooseTarget( eye, forward, range * trace.fraction, hit );
 	const bool academy	= jkx::AcademyForce( *player );
+	// ForceThrow reserves the crosshair target before evaluating the cone.
+	// PM_CheckPullAttack validates the pair on the next weapon command.
+	if ( academy && !fake && pull && powerLevel >= 3 && aimed && player->weapon &&
+		 player->weapon->IsType( jkxWeaponSaber::Type ) &&
+		 ( cvarSystem->GetCVarBool( "g_saberNewControlScheme" ) ? player->usercmd.flags & UCF_FORCE_FOCUS
+																: player->usercmd.buttons & BUTTON_ATTACK ) &&
+		 ForceThrowable( *player, aimed, pull, powerLevel, aimed ) ) {
+		player->spawnArgs.SetInt( "pullAttackReady", gameLocal.time + 100 );
+		player->spawnArgs.SetInt( "pullAttackTarget", gameLocal.GetSpawnId( aimed ) );
+		player->spawnArgs.SetInt( "force_throw_ready", gameLocal.time + 100 );
+		jkx::PlayForceCue( *player, "snd_pull" );
+		return;
+	}
 	const bool solitary = academy && aimed && ( aimed->spawnArgs.GetInt( "source_spawnflags" ) & 32 ) &&
 						  ( jkx::ForceStatic( *aimed, false ) || jkx::ForceStatic( *aimed, true ) ) &&
 						  StaticCasterSP( *player, *aimed, false );

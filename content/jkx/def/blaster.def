@@ -189,6 +189,14 @@ entityDef academy_melee_damage {
 	"knockback" "0"
 	"noDifficultyScale" "1"
 }
+entityDef damage_kick {
+	"inherit" "academy_melee_damage"
+	"noKnockback" "1"
+}
+entityDef damage_grab_sp {
+	"inherit" "damage_kick"
+	"noArmor" "1"
+}
 entityDef bolt_tusken {
 	"inherit" "bolt_bryar"
 	"layer0_extent" "8 -80 1.5"

@@ -862,7 +862,7 @@ bool jkxJedi::HasProtectedPainPose( ) {
 	}
 	const idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const char		  *clip	 = torso->AnimFullName( );
-	if ( jkx::SaberInSpecialAttack( clip ) ||
+	if ( jkx::SpecialAttackForVariant( clip, jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) ) ||
 		 ProtectedPainLegs( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
 		return true;
 	}
@@ -6942,7 +6942,8 @@ void jkxJedi::ThinkNPC( ) {
 		spawnArgs.SetBool( "duelJumping", true );
 	}
 	if ( tactic == KNOCKDOWN || tactic == GETTING_UP ) {
-		if ( gameLocal.time < phaseEnd ) {
+		if ( gameLocal.time < phaseEnd ||
+			 ( tactic == KNOCKDOWN && AcademyBehavior( ) && gameLocal.time < spawnArgs.GetInt( "noGetUpStraight" ) ) ) {
 			UpdateBlade( );
 			return;
 		}

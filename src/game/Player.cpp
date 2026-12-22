@@ -215,6 +215,10 @@ static const char *const JK2_FORCE_ASSETS = "force_assets";
 
 #include "jkx/sp/force/Powers.inl"
 #include "jkx/sp/force/Throw.inl"
+#include "jkx/ai/NPC.h"
+#include "jkx/weapon/WeaponMelee.h"
+#include "jkx/weapon/SpecialContact.h"
+#include "jkx/jk3sp/weapon/Kick.inl"
 #include "jkx/jk3sp/force/Powers.inl"
 
 static void ResetOpenQ4TestInput( void );
@@ -6640,7 +6644,10 @@ static jkx::weaponPause_t CampaignWeaponPause( idPlayer &player ) {
 }
 
 bool jkx::WeaponBlockedSP( idPlayer &player ) {
-	return CampaignWeaponPause( player ) != weaponPause_t::None ||
+	return ( !gameLocal.isMultiplayer && player.GetGameTitle( ) == GAME_JK3 &&
+			 ( player.spawnArgs.GetInt( "jkPairUntil" ) > gameLocal.time ||
+			   player.spawnArgs.GetInt( "meleeSpecialUntil" ) > gameLocal.time ) ) ||
+		   CampaignWeaponPause( player ) != weaponPause_t::None ||
 		   ( !gameLocal.isMultiplayer && IsJK2ForceWorld( ) && player.health > 0 &&
 			 player.GetGameTitle( ) != TITLE_UNSET &&
 			 gameLocal.time < player.spawnArgs.GetInt( "force_weapon_until" ) );
@@ -11965,22 +11972,42 @@ void idPlayer::UpdateViewAngles( void ) {
 		 weapon->IsType( jkxWeaponSaber::Type ) ) {
 		const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
 		const jkx::saberMoveName_t	  cut	= moves.Current( );
+		const bool					  academy = GetGameTitle( ) == jkx::GAME_JK3;
+		const int					  elapsed = gameLocal.time - moves.StartTime( );
 		attackLock =
-			moves.Committed( ) && jkx::LocksSaberAimSP( cut, GetGameTitle( ) == jkx::GAME_JK3 ) &&
+			moves.Committed( ) &&
+			( jkx::LocksSaberAimSP( cut, academy ) ||
+			  ( academy && ( jkx::StabDownJK3SP( cut ) || jkx::PullMoveJK3SP( cut ) ||
+							 ( cut == jkx::LS_KICK_BF && elapsed < 1500 ) ) ) ) &&
 			!idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), jkx::saberMoveData[ cut ].anim );
 		if ( attackLock && cut == jkx::LS_DUAL_SPIN_PROTECT ) {
 			viewAngles.pitch = 0.0f;
-		} else if ( attackLock && cut == jkx::LS_A_BACKSTAB ) {
+		} else if ( attackLock && cut == jkx::LS_KICK_BF ) {
+			jkx::AimKickJK3SP( *this, elapsed );
+		} else if ( attackLock && ( cut == jkx::LS_A_BACKSTAB || jkx::StabDownJK3SP( cut ) ) ) {
 			// PM_AdjustAnglesForBackAttack tracks the victim behind us by at most one degree per command.
 			const idActor *enemy = jkx::PlayerLookEnemy( *this );
 			if ( enemy ) {
-				const float yaw = ( physicsObj.GetOrigin( ) - enemy->GetPhysics( )->GetOrigin( ) ).ToYaw( );
+				const idVec3 delta = physicsObj.GetOrigin( ) - enemy->GetPhysics( )->GetOrigin( );
+				const float	 yaw   = ( cut == jkx::LS_A_BACKSTAB ? delta : -delta ).ToYaw( );
 				viewAngles.yaw	= idMath::AngleNormalize180(
 					viewAngles.yaw + idMath::ClampFloat( -1.0f, 1.0f, idMath::AngleDelta( yaw, viewAngles.yaw ) ) );
 			}
 		}
 	}
-	if ( ( wheelHoldsView || rollStab || attackLock ) && !vrTrackedAim ) {
+	if ( !vrTrackedAim && !wheelHoldsView && !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 &&
+		 health > 0 && !gameLocal.inCinematic && !gameLocal.GetCamera( ) && !privateCameraView &&
+		 spawnArgs.GetInt( "meleeSpecialUntil" ) > gameLocal.time &&
+		 !idStr::Icmp( spawnArgs.GetString( "meleeSpecial" ), "BOTH_A7_KICK_BF" ) ) {
+		const int elapsed = gameLocal.time - animator.CurrentAnim( ANIMCHANNEL_LEGS )->GetStartTime( );
+		if ( elapsed < 1500 ) {
+			jkx::AimKickJK3SP( *this, elapsed );
+			attackLock = true;
+		}
+	}
+	const bool grabbed = !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && health > 0 &&
+						 spawnArgs.GetInt( "jkPairUntil" ) > gameLocal.time;
+	if ( ( wheelHoldsView || rollStab || attackLock || grabbed ) && !vrTrackedAim ) {
 		UpdateDeltaViewAngles( viewAngles );
 		// The gun's turning sway reads this ring by frame number. A held view
 		// that skipped it left the slots of the last 64 tics in place, and the
@@ -12104,6 +12131,10 @@ void idPlayer::UpdateViewAngles( void ) {
 		viewAngles.roll = 0.0f;
 	}
 
+	if ( gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type ) && !vrTrackedAim && !noclip &&
+		 !IsInVehicle( ) ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->SaberAnglesMP( previous );
+	}
 	UpdateBenchmarkViewSweep();
 
 	if ( UsesJediMovementBounds( ) ) {
@@ -15246,6 +15277,7 @@ void idPlayer::Think( void ) {
 	}
 	// Both ClientThink_real paths compute the speed limit before G_CheckClampUcmd.
 	// An attack can then force forward motion even when the player was backing up.
+	const usercmd_t specialCommand = usercmd;
 	int campaignLimit = 0;
 	if ( jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET && !spectating && !noclip &&
 		 !physicsObj.OnLadder( ) && !IsInVehicle( ) ) {
@@ -15254,6 +15286,13 @@ void idPlayer::Think( void ) {
 	}
 	if ( IsJK2ForceWorld( ) && !control.Locked( ) ) {
 		jkxWeaponSaber::AdjustSaberAttackStates( *this );
+		if ( GetGameTitle( ) == jkx::GAME_JK3 && ( spawnArgs.GetInt( "jkPairUntil" ) > gameLocal.time ||
+												   spawnArgs.GetInt( "jkGrabUntil" ) > gameLocal.time ) ) {
+			usercmd.forwardmove = 0;
+			usercmd.rightmove	= 0;
+			usercmd.upmove		= 0;
+			usercmd.buttons		= 0;
+		}
 		if ( campaignLimit > 0 && health > 0 && !gameLocal.inCinematic && !gameLocal.GetCamera( ) && weapon &&
 			 weapon->IsType( jkxWeaponSaber::Type ) ) {
 			const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
@@ -15268,6 +15307,19 @@ void idPlayer::Think( void ) {
 					if ( !jkx::RearCutSP( cut ) ) {
 						usercmd.upmove = 0;
 					}
+				} else if ( GetGameTitle( ) == jkx::GAME_JK3 && jkx::StabDownJK3SP( cut ) ) {
+					const idActor *victim = jkx::PlayerLookEnemy( *this );
+					campaignLimit		  = 150;
+					if ( victim ) {
+						const float distance =
+							( victim->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).ToVec2( ).Length( );
+						const float reach =
+							( victim->GetPhysics( )->GetBounds( )[ 1 ].x + physicsObj.GetBounds( )[ 1 ].x ) * 1.5f;
+						campaignLimit = distance > reach ? int( distance * 2.0f ) : 0;
+					}
+					usercmd.forwardmove = jkx::StabAdvanceJK3SP( cut, gameLocal.time - moves.StartTime( ) ) ? 127 : 0;
+					usercmd.rightmove	= 0;
+					usercmd.upmove		= 0;
 				} else if ( GetGameTitle( ) == jkx::GAME_JK3 && jkx::KataForwardSpeedJK3( cut, usercmd.forwardmove ) ) {
 					campaignLimit = 200;
 				}
@@ -15321,7 +15373,7 @@ void idPlayer::Think( void ) {
 		usercmd.upmove		= 0;
 		// MLOOK is a native preference. Synthesizing a release recenters the view.
 		usercmd.buttons &= BUTTON_MLOOK;
-		usercmd.flags &= ~( UCF_SABER_BLOCK | UCF_GESTURE | UCF_USE_ITEM );
+		usercmd.flags &= ~( UCF_SABER_BLOCK | UCF_GESTURE | UCF_USE_ITEM | UCF_FORCE_FOCUS );
 		if ( control.scripted ) {
 			oldFlags = usercmd.flags;
 		}
@@ -15745,6 +15797,9 @@ void idPlayer::Think( void ) {
 			UpdateUnarmedBody();
 		}
 		UpdateAnimation();
+		if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+			jkx::UpdateMeleePoseJK3SP( *this, specialCommand );
+		}
 		UpdateMultiplayerVisibilityEffects( headRenderEnt );
 		PresentJK2ForceLightning( );
 

@@ -1359,8 +1359,10 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		}
 	}
 	if ( !cinematic ) {
-		const char *victimMoves[] = { "BOTH_PLAYER_PA_1", "BOTH_PLAYER_PA_3", "BOTH_PLAYER_PA_3_FLY", "BOTH_KNOCKDOWN1",
-									  "BOTH_GETUP1",	  "BOTH_KNOCKDOWN5",  "BOTH_GETUP5",		  "BOTH_RELEASED" };
+		const char *victimMoves[] = { "BOTH_PULLED_INAIR_F", "BOTH_PULLED_INAIR_B",	 "BOTH_PLAYER_PA_1",
+									  "BOTH_PLAYER_PA_3",	 "BOTH_PLAYER_PA_3_FLY", "BOTH_KNOCKDOWN1",
+									  "BOTH_GETUP1",		 "BOTH_KNOCKDOWN5",		 "BOTH_GETUP5",
+									  "BOTH_RELEASED" };
 		for ( const char *clip : victimMoves ) {
 			if ( !BindClip( out, clip, library.GetString( clip ) ) ) {
 				return false;
@@ -1494,6 +1496,11 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		out += "entityDef player_jaden\n"
 			   "{\n"
 			   "\"inherit\" \"player_humanoid\"\n"
+			   "\"snd_saber_slam\" \"sound/jk3/melee/saber_slam.wav\"\n"
+			   "\"snd_kick1\" \"sound/jk3/melee/punch1.wav\"\n"
+			   "\"snd_kick2\" \"sound/jk3/melee/punch2.wav\"\n"
+			   "\"snd_kick3\" \"sound/jk3/melee/punch3.wav\"\n"
+			   "\"snd_kick4\" \"sound/jk3/melee/punch4.wav\"\n"
 			   "\"custom_character\" \"1\"\n"
 			   "\"weapon_joint\" \"rhang_tag_bone\"\n"
 			   "\"weapon_angles\" \"0 -90 0\"\n"
@@ -3179,6 +3186,13 @@ bool ExportArsenalBatch( assetSet_t &assets, bool academy ) {
 	idStr output;
 	if ( !BuildArsenalData( assets, academy, output ) ) {
 		return false;
+	}
+	if ( academy ) {
+		idFile_Memory slam;
+		if ( !BuildCampaignSound( assets, "sound/movers/objects/saber_slam.mp3", slam ) ||
+			 !WriteAsset( "sound/jk3/melee/saber_slam.wav", slam.GetDataPtr( ), slam.Length( ) ) ) {
+			return false;
+		}
 	}
 	if ( academy && output.Find( "\"jk3/concussion_flight\"" ) >= 0 ) {
 		idFile_Memory audio;

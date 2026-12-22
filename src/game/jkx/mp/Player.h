@@ -191,7 +191,13 @@ public:
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	bool DoSlowFall( );
-	int KnockDown( );
+	int KnockDown( int duration = 1100 );
+	bool SetGrapplePoseMP( const char *clip, int extraTime );
+	void ShortenGrappleMP( int remaining );
+	const char *GrapplePoseMP( ) const;
+	int GrappleUntilMP( ) const;
+	bool WriteInitialGrappleMP( idBitMsg &msg ) const;
+	bool TryMeleeSpecialMP( );
 
 	bool KnockedDown( ) const {
 		return jkx::KnockedDown( predicted.hand );
@@ -242,7 +248,9 @@ public:
 								   GetGameTitle( ) == jkx::GAME_JK3 );
 	}
 	bool CanSaberJump( ) const;
-	void DrainDualJumpJK3MP( );
+	bool ForceSaberSpecialMP( ) const;
+	void SaberAnglesMP( const idAngles &previous );
+	const char *SelectSaberSpecialMP( int style, bool pairedJump, bool attack, idVec3 &velocity );
 	jkx::saberMoveName_t CartwheelAttackJK3MP( int style );
 	void LaunchSaberAttack( jkx::saberMoveName_t move, const idVec3 &velocity );
 	void CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd );
@@ -535,9 +543,18 @@ private:
 	bool				   forceButtonNeedRelease = false;
 	void PublishForceLoadoutJK2( );
 	bool RestoreForceLoadoutJK2( const idDict &info );
-	int					   saberLaunchTime	   = -1;
-	idVec3				   saberLaunchVelocity = vec3_origin;
-	jkx::saberMoveName_t   saberLaunchMove	   = jkx::LS_NONE;
+	int saberSpecialCost = 0;
+	jkx::saberMoveName_t SaberKickMP( bool melee, bool returning ) const;
+	jkx::saberMoveName_t SaberKataMP( int style ) const;
+	float GroundDistanceMP( ) const;
+	bool StabDownTargetMP( );
+	int	 grappleForward	 = 0;
+	bool predictedKickMP = false;
+	int	 grapplePose	 = 0;
+	int	 grappleUntil	 = 0;
+	int	 grappleLife	 = 0;
+	int	 grappleStart	 = 0;
+	void SendGrappleMP( );
 	bool				   rejectedJump = false;
 	bool				   rejectedShot = false;
 	void RejectFirstInput( const usercmd_t &cmd );
@@ -599,6 +616,10 @@ private:
 
 	// Replay uses the original pre-duck gait, never a later presentation frame.
 	struct rollGait_t {
+		int					 launchTime		= -1;
+		int					 launchCost		= 0;
+		idVec3				 launchVelocity = vec3_origin;
+		jkx::saberMoveName_t launchMove		= jkx::LS_NONE;
 		jkx::itemPressMP_t	itemPress;
 		int					forceSelection = -1;
 		int					forceInstance  = -1;
@@ -717,7 +738,8 @@ private:
 		EVENT_ENHANCEMENT,
 		EVENT_TEAM_POWER,
 		EVENT_ITEM_FAILURE,
-		EVENT_PRIVATE_DUEL
+		EVENT_PRIVATE_DUEL,
+		EVENT_GRAPPLE
 	};
 
 	jkx::damageFeedbackMP_t damageFeedback;

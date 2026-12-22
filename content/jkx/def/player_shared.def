@@ -21,10 +21,6 @@ entityDef player_humanoid
 }
 
 entityDef player_academy_mp {
-	"snd_kick1" "jkx/jk2/melee/punch1"
-	"snd_kick2" "jkx/jk2/melee/punch2"
-	"snd_kick3" "jkx/jk2/melee/punch3"
-	"snd_kick4" "jkx/jk2/melee/punch4"
 	"inherit" "player_jaden"
 	"spawnclass" "jkxMultiplayerPlayer"
 	"custom_character" "0"

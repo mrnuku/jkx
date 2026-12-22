@@ -29,6 +29,11 @@ public:
 	static void StaffKnockdown( idActor &victim, const idVec3 &direction, bool force = false, float strength = 300.0f,
 								idEntity *attacker = NULL );
 	bool UpdateAnimationHold( );
+	bool CanReceiveGrapple( );
+
+	bool ContactFall( ) {
+		return health > 0 && !IsInVehicle( ) && BeginFall( 2, false );
+	}
 	bool HeadsIntoFatalFall( );
 	void FallToDeath( );
 	void ClearPathAfterRelocation( );

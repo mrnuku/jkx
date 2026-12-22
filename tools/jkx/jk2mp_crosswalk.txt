@@ -74,9 +74,9 @@ PM_SaberLockBreak P c.BreakSaberLock Circular and direct exits exercised. Exhaus
 PM_SaberLocked P c.UpdateSaberLock Paired pressure, input and timeout implemented. Exact frame progression needs comparison.
 PM_SaberInBrokenParry P d.SaberInBrokenParry Shared predicate includes V1 moves in addition to the MP H1 range. Check MP consumers.
 PM_BrokenParryForParry P d.BrokenParryForParry Shared upper guard has a random top or bottom outcome. Retail returns top. Verify MP path before changing.
-PM_CanBackstab D b.TraceSaberOpponent Rear client sweep 128 units with 15 × 15 × 8 half-extents, ignoring self.
+PM_CanBackstab D m.SaberTargetMP Rear client sweep 128 units with 15 × 15 × 8 half-extents, ignoring self.
 PM_SaberFlipOverAttackMove P b.SelectSpecial Target height, forward launch and flip choice implemented. Event and recovery order open.
-PM_SomeoneInFront D b.TraceSaberOpponent Same yaw-only client hull test at 200 units forward.
+PM_SomeoneInFront D special.TraceSaberOpponent Same yaw-only client hull test at 200 units forward.
 PM_SaberLungeAttackMove D b.SelectSpecial Fast lunge launches horizontally at 150. MP leaves the vertical impulse commented out.
 PM_SaberJumpAttackMove D b.SelectSpecial Strong leap selects overhead jump cut with 300 forward and 280 vertical. LaunchSaberAttack resets jump origin.
 PM_GroundDistance D b.SelectSpecial The caller needs distance below 32 only. A 32-unit native sweep implements that threshold.

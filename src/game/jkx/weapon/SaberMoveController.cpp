@@ -3,6 +3,9 @@
 #include "../../ai/AI_Manager.h"
 #include "SaberMoveController.h"
 #include "SaberPlayback.h"
+#include "SpecialContact.h"
+#include "SpecialContactPolicy.h"
+#include "../sp/force/ThrowActor.h"
 #include "../jk3sp/weapon/SaberCombat.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "SaberBlade.h"
@@ -186,6 +189,22 @@ bool jkxSaberMoveController::MayStart( idActor &actor, saberMoveName_t move, eve
 			}
 			return Phase( move ) == PHASE_RECOIL || Phase( move ) == PHASE_GUARD;
 		case JUMP_ATTACK:
+			if ( actor.GetGameTitle( ) == GAME_JK3 ) {
+				// A focus kata can take a start or, in campaign play, a reflection.
+				// The selection path has already checked input and power.
+				if ( ( Phase( ) == PHASE_START ||
+					   ( !gameLocal.isMultiplayer && current >= LS_REFLECT_UP && current <= LS_REFLECT_LL ) ) &&
+					 ( ( move >= LS_DUAL_SPIN_PROTECT && move <= LS_A3_SPECIAL ) ||
+					   move == HiltAttackJK3( actor.spawnArgs, "kataMove" ) ) ) {
+					return true;
+				}
+				if ( Phase( ) == PHASE_RETURN &&
+					 ( ( move >= LS_KICK_F && move <= LS_KICK_L_AIR ) ||
+					   ( !gameLocal.isMultiplayer &&
+						 ( move == LS_PULL_ATTACK_STAB || move == LS_PULL_ATTACK_SWING ) ) ) ) {
+					return true;
+				}
+			}
 			return CanStartJumpAttack( current, gameLocal.time - startTime, UsesAcademyReturns( actor ) ) &&
 				   ( move == LS_A_FLIP_SLASH || move == LS_A_FLIP_STAB || move == LS_A_JUMP_T__B_ );
 		case PARRY_COUNTER:
@@ -561,7 +580,7 @@ jkxSaberMoveController::phase_t jkxSaberMoveController::Phase( saberMoveName_t m
 }
 
 saberMoveName_t jkxSaberMoveController::Special( const char *clip ) {
-	for ( int i = LS_A_BACKSTAB; i < LS_MOVE_MAX; ++i ) {
+	for ( int i = LS_A_TL2BR; i < LS_MOVE_MAX; ++i ) {
 		if ( i > LS_A_FLIP_SLASH && i < LS_JUMPATTACK_CART_LEFT ) {
 			continue;
 		}
@@ -4557,3 +4576,5 @@ void jkxSaberMoveController::ResolveContacts( ) {
 	}
 	heldBlades.SetNum( 0 );
 }
+
+#include "SpecialContact.inl"

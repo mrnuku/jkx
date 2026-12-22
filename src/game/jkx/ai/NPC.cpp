@@ -53,6 +53,7 @@
 #include "StormtrooperTactics.h"
 #include "SightGrid.h"
 #include "../weapon/SaberBlade.h"
+#include "../weapon/SpecialContact.h"
 #include "../weapon/SaberOffense.h"
 #include "Waypoints.h"
 #include "Squad.h"
@@ -995,6 +996,12 @@ void jkxNPC::Present( ) {
 
 #include "../jk3sp/vehicle/Pilot.inl"
 #include "../sp/Knockback.inl"
+
+bool jkxNPC::CanReceiveGrapple( ) {
+	return !jkx::InOnGroundAnim( *this ) &&
+		   !jkx::LockedAnimationJK3( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) ) &&
+		   !jkx::LockedAnimationJK3( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
+}
 #include "../combat/Death.inl"
 
 bool jkxNPC::CanThrowActorSP( idActor &caster, idActor &receiver, bool pull, int rank ) {
@@ -1308,6 +1315,16 @@ void jkxNPC::Think( ) {
 			}
 		}
 	} exposure = { *this };
+
+	if ( AcademyBehavior( ) && !gameLocal.isMultiplayer ) {
+		if ( spawnArgs.FindKey( "jkPairOwner" ) && jkx::HoldGrappleVictimJK3( *this ) ) {
+			idAnimatedEntity::Think( );
+			return;
+		}
+		if ( health > 0 ) {
+			jkx::UpdateKickJK3( *this );
+		}
+	}
 	if ( health > 0 && IsInVehicle( ) && vehicleController.GetVehicle( )->IsType( jkxEmplaced::Type ) ) {
 		BSEmplaced( );
 		idAnimatedEntity::Think( );
@@ -1328,6 +1345,41 @@ void jkxNPC::Think( ) {
 				spawnArgs.Delete( jkx::ThrowRequestKey( pull ) );
 			}
 		}
+	}
+	if ( spawnArgs.FindKey( "pullAttackOwner" ) ) {
+		idEntityPtr<idEntity> ref;
+		ref.SetSpawnId( spawnArgs.GetInt( "pullAttackOwner" ) );
+		idEntity   *source = ref.GetEntity( );
+		const char *pose   = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+		const bool	away   = !idStr::Icmp( pose, "BOTH_PULLED_INAIR_B" );
+		if ( source && source->IsType( idPlayer::Type ) && source->health > 0 && health > 0 &&
+			 ( away || !idStr::Icmp( pose, "BOTH_PULLED_INAIR_F" ) ) && !gameLocal.inCinematic &&
+			 gameLocal.time < spawnArgs.GetInt( "pullAttackUntil" ) &&
+			 source->spawnArgs.GetInt( "pullAttackTarget" ) == gameLocal.GetSpawnId( this ) ) {
+			const idAnimBlend &attack = *source->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+			const bool		   stab	  = !idStr::Icmp( attack.AnimFullName( ), "BOTH_PULL_IMPALE_STAB" );
+			if ( stab || !idStr::Icmp( attack.AnimFullName( ), "BOTH_PULL_IMPALE_SWING" ) ) {
+				// G_PullAttack recomputes distance every command against the
+				// full time to the sweet spot, not the remaining approach time.
+				const idVec3 here	  = GetPhysics( )->GetOrigin( );
+				const idVec3 toPlayer = source->GetPhysics( )->GetOrigin( ) - here;
+				const float	 offset	  = source->GetPhysics( )->GetBounds( )[ 1 ].x * 1.5f + 16.0f;
+				const idVec3 delta	  = toPlayer + static_cast<idPlayer *>( source )->viewAngles.ToForward( ) * offset;
+				const float	 duration =
+					Max( 0.25f, float( attack.GetEndTime( ) - attack.GetStartTime( ) - ( stab ? 1250 : 1350 ) ) );
+				StopMove( MOVE_STATUS_DONE );
+				move.current_yaw = idMath::AngleNormalize180( toPlayer.ToYaw( ) + ( away ? 180.0f : 0.0f ) );
+				move.ideal_yaw	 = move.current_yaw;
+				viewAxis		 = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+				GetPhysics( )->SetLinearVelocity( delta * ( 1000.0f / duration ) );
+				spawnArgs.SetInt( "forcePushTime", gameLocal.time + 100 );
+				idAnimatedEntity::Think( );
+				TouchTriggersLerped( here );
+				return;
+			}
+		}
+		spawnArgs.Delete( "pullAttackOwner" );
+		spawnArgs.Delete( "pullAttackUntil" );
 	}
 	if ( spawnArgs.FindKey( "throwPilotUntil" ) && PilotThrown( ) ) {
 		return;

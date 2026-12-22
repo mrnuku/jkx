@@ -229,7 +229,8 @@ typedef enum {
 	UB_SABER_BLOCK,
 	UB_GESTURE,
 	UB_USE_ITEM,
-	UB_MAX_BUTTONS = UB_USE_ITEM + 1
+	UB_FORCE_FOCUS,
+	UB_MAX_BUTTONS = UB_FORCE_FOCUS + 1
 } usercmdButton_t;
 
 typedef struct {
@@ -254,6 +255,7 @@ userCmdString_t userCmdStrings[] = {
 	{ "_useItem", UB_USE_ITEM },
 	{ "_force", UB_FORCE },
 	{ "_block", UB_SABER_BLOCK },
+	{ "_forceFocus", UB_FORCE_FOCUS },
 	{ "_gesture", UB_GESTURE },
 	{ "_forceGrip", UB_FORCE_GRIP },
 	{ "_forceLightning", UB_FORCE_LIGHTNING },
@@ -1522,6 +1524,9 @@ void idUsercmdGenLocal::CmdButtons( void ) {
 	}
 	const bool input = idStr::Icmp( fileSystem->GetActiveGameDir( ), "jkx" ) == 0;
 	if ( input ) {
+		if ( ButtonState( UB_FORCE_FOCUS ) ) {
+			cmd.flags |= UCF_FORCE_FOCUS;
+		}
 		if ( ButtonState( UB_USE_ITEM ) ) {
 			cmd.flags |= UCF_USE_ITEM;
 		}
@@ -1675,7 +1680,7 @@ void idUsercmdGenLocal::MakeCurrent( void ) {
 	cmd.mx = continuousMouseX;
 	cmd.my = continuousMouseY;
 
-	flags	= cmd.flags & ~( UCF_SABER_BLOCK | UCF_GESTURE | UCF_USE_ITEM );
+	flags	= cmd.flags & ~( UCF_SABER_BLOCK | UCF_GESTURE | UCF_USE_ITEM | UCF_FORCE_FOCUS );
 	impulse = cmd.impulse;
 
 	// late look measures held rates from here to the next usercmd
@@ -2592,7 +2597,7 @@ void idUsercmdGenLocal::TriggerImpulse( int impulseNum ) {
 	impulse = impulseNum;
 	flags ^= UCF_IMPULSE_SEQUENCE;
 	cmd.impulse = impulse;
-	cmd.flags	= ( cmd.flags & ( UCF_SABER_BLOCK | UCF_GESTURE | UCF_USE_ITEM ) ) | flags;
+	cmd.flags	= ( cmd.flags & ( UCF_SABER_BLOCK | UCF_GESTURE | UCF_USE_ITEM | UCF_FORCE_FOCUS ) ) | flags;
 }
 
 /*
