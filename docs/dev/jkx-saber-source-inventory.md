@@ -5106,3 +5106,9 @@ Run saber_cut_markers.py with --academy --publish-wrists before jkx_academy_sabe
 The dual-wrist fixture checks the rendered left hilt against the interpolated wrist, measures its distance from the hand, and checks the rendered beam against the animator's blade socket. Both traces must include rightward attack input. This diagnostic is gated by g_showPresentationPose.
 
 Release A119D832FE6F on Vulkan Yavin1b recorded 246 paired frames. Maximum left error was 0.0005 units, minimum hand separation 5.4774 and maximum primary error 0.0000. The return to single_2 failed. At simulation time 19472 a second draw after the console switch used the old physics mount with the new profile (10.2847 beam error). Subsequent ordinary hand samples also reached 0.1039. Check both ownership and interpolated placement on a repeat run.
+
+## S1 Bound profile presentation
+
+UpdateHeldPresentation follows the profile that UpdateHandMount applied to the held model. This keeps the old render state coherent until the next simulation tick applies a command or snapshot change. Academy hand and wrist draws now both reconstruct the mount from the interpolated skeleton, leaving physics and replay contacts alone. Outcast retains the native bound model path from c0fb2cb46.
+
+Release 465A14FF5D87 matched the staged DLL. The sweep fixture and five muted Vulkan Yavin1b runs passed. Across 1,364 offhand samples maximum error was 0.0005 units with at least 5.4759 units of hand separation. All 1,365 primary and 494 subsequent hand samples reported 0.0000 error. The final switch intervals were 48 ms in simulation time, so same-tick return remains source-reviewed only. Custom MP profiles still require a live replay check.
