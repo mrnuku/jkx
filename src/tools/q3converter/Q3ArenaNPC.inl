@@ -18,12 +18,50 @@ static bool ExportR5Pain( assetSet_t &assets, const char *scene, uint64_t &work,
 	return PublishSceneMedia( root + ".sndshd", shaders.c_str( ), shaders.Length( ), output, owned );
 }
 
+// Bind deliberate AI sounds to the same samples as the animation events.
+static void BeastCues( const idStr &model, const idStr &root, idDict &samples, idStr &shaders, idStr &fields ) {
+	const bool		  sand		 = model == "sand_creature";
+	const bool		  rancor	 = model == "rancor" || model == "mutant_rancor";
+	const char *const common[]	 = { "death1",	"death2", "death3", "pain25", "pain50", "pain75",
+									 "pain100", "anger1", "anger2", "anger3", "chase1" };
+	const char *const direct[]	 = { "swipehit.mp3", "chomp.mp3",	"snort_1.wav",		"snort_2.wav",
+									 "snort_3.wav",	 "snort_4.wav", "breath_start.mp3", "breath_loop.wav" };
+	const char *const sandCues[] = { "voice1.mp3", "voice2.mp3", "voice3.mp3", "slither.wav" };
+	const int		  misc		 = sand ? 7 : 11;
+	const int		  extra		 = sand ? 4 : rancor ? 8 : 0;
+	for ( int i = 0; i < misc + extra; ++i ) {
+		const idStr file   = i < misc ? idStr( "misc/" ) + common[ i ] + ".mp3"
+									  : idStr( sand ? sandCues[ i - misc ] : direct[ i - misc ] );
+		const idStr member = idStr( "sound/chars/" ) + ( rancor ? "rancor" : model.c_str( ) ) + "/" + file;
+		if ( !samples.FindKey( member ) ) {
+			samples.Set( member, va( "%s_%d.wav", root.c_str( ), samples.GetNumKeyVals( ) ) );
+		}
+		idStr key = file;
+		key.StripPath( );
+		key.StripFileExtension( );
+		key.Replace( "snort_", "snort" );
+		const idStr shader = root + "_" + key;
+		shaders += shader + "\n{\n";
+		if ( key == "slither" || key == "breath_loop" ) {
+			shaders += "looping\n";
+		}
+		shaders += idStr( samples.GetString( member ) ) + "\n}\n";
+		fields += va( "\"snd_%s\" \"%s\"\n", key.c_str( ), shader.c_str( ) );
+		if ( key == "swipehit" ) {
+			fields += va( "\"snd_swipe\" \"%s\"\n", shader.c_str( ) );
+		}
+		if ( key == "death1" ) {
+			fields += va( "\"snd_death\" \"%s\"\n", shader.c_str( ) );
+		}
+	}
+}
+
 // R5-D2 shares R2-D2's animation bank. Infantry uses the Academy MP player
 // skeleton and channels with the skin and scale from the selected NPC profile.
 static bool ExportArenaNPC( const char *base, const char *scene, const char *role, assetSet_t &assets, idStr &decl,
-							uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+							uint64_t &work, uint64_t &output, idList<idStr> &owned, bool campaign = false ) {
 	idDict profile;
-	if ( !ReadArenaNPCProfile( assets, role, profile ) ) {
+	if ( !ReadArenaNPCProfile( assets, role, profile, campaign ) ) {
 		return false;
 	}
 	const idStr model	 = profile.GetString( "playerModel" );
@@ -31,8 +69,11 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	const idStr name	 = idStr( outputNamespace.assets ) + "_" + scene + "_npc_" + role;
 	const idStr stem	 = idStr( scene ) + "_npc_" + role;
 	const idStr path	 = outputNamespace.Assets( "models" ) + stem;
-	const bool	humanoid = model != "r5d2" && model != "wampa" && model != "rancor" && model != "howler";
-	const idStr rig		 = humanoid ? "_humanoid" : model == "r5d2" ? "r2d2" : model.c_str( );
+	const bool	sand	 = model == "sand_creature";
+	const bool	mutant	 = model == "mutant_rancor";
+	const bool	beast	 = sand || mutant || model == "rancor" || model == "wampa";
+	const bool	humanoid = !beast && model != "r5d2" && model != "howler";
+	const idStr rig		 = humanoid ? "_humanoid" : mutant ? "rancor" : model == "r5d2" ? "r2d2" : model.c_str( );
 	const idStr mesh	 = "models/players/" + model + "/model.glm";
 	const idStr gla		 = "models/players/" + rig + "/" + rig + ".gla";
 	const idStr material = "models/players/" + model + "/model_" + skin + ".skin";
@@ -43,9 +84,15 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		 !idGameDirPolicy::IsPortableSegment( kind ) || !( scale > 0 && scale <= 10 ) ) {
 		return false;
 	}
+	skeletalAttachment_t tags[ 4 ] = { };
+	const char *const	 names[]   = { "*r_hand", "*l_hand", "*head_eyes", "*head_mouth" };
+	const int			 tagCount  = !beast ? 0 : sand ? 1 : model == "wampa" ? 3 : 4;
+	for ( int i = 0; i < tagCount; ++i ) {
+		tags[ i ].tagName = sand ? "*mouth" : names[ i ];
+	}
 	const int before = owned.Num( );
-	ExportSkeletal( base, mesh, gla, stem, NULL, NULL, material, 0.0f, humanoid, &owned, NULL, NULL, NULL, 1, false,
-					NULL, humanoid, false, false, false, false, false, scale );
+	ExportSkeletal( base, mesh, gla, stem, NULL, NULL, material, 0.0f, humanoid, &owned, beast ? tags : NULL, NULL,
+					NULL, tagCount, false, NULL, humanoid, false, false, false, false, false, scale );
 	if ( owned.Num( ) <= before ) {
 		return false;
 	}
@@ -67,12 +114,16 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	if ( !ReadGameplayClipLibrary( path + ".q3anims", clips, &counts, &first ) ) {
 		return false;
 	}
-	if ( model == "wampa" || model == "rancor" || model == "howler" ) {
+	idStr fields;
+	if ( beast || model == "howler" ) {
 		const idStr root = outputNamespace.Assets( "sound" ) + stem;
 		idStr		shaders;
 		idDict		samples;
 		if ( !ReadArenaSounds( assets, model, root, counts, first, commands, samples, shaders ) ) {
 			return false;
+		}
+		if ( beast ) {
+			BeastCues( model, root, samples, shaders, fields );
 		}
 		for ( int i = 0; i < samples.GetNumKeyVals( ); ++i ) {
 			const idKeyValue *entry = samples.GetKeyVal( i );
@@ -99,9 +150,19 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 			decl += va( "anim %s \"%s\"\n", turn, animation );
 		}
 	}
-	if ( humanoid || model == "howler" ) {
+	if ( humanoid || model == "howler" || campaign ) {
 		// NPCSpawner converts the Q3 actor origin to a feet-based Q4 hull.
 		decl += "offset ( 0 0 24 )\n";
+	}
+	if ( beast ) {
+		for ( int i = 0; i < clips.GetNumKeyVals( ); ++i ) {
+			const idKeyValue *clip = clips.GetKeyVal( i );
+			if ( clip->GetKey( ).Icmpn( "BOTH_", 5 ) ) {
+				continue;
+			}
+			decl += va( "anim %s \"%s\"\n", clip->GetKey( ).c_str( ), clip->GetValue( ).c_str( ) );
+			decl += commands.GetString( clip->GetKey( ) );
+		}
 	}
 	if ( kind == "howler" ) {
 		// Academy MP uses one forward bite. The other attacks belong to
@@ -130,7 +191,8 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	for ( const char *const( &alias )[ 2 ] : aliases ) {
 		const char *animation = clips.GetString( alias[ 1 ] );
 		if ( !*animation ) {
-			if ( model == "r5d2" && !idStr::Cmp( alias[ 0 ], "death" ) ) {
+			if ( ( sand && !idStr::Cmp( alias[ 0 ], "run" ) ) ||
+				 ( model == "r5d2" && !idStr::Cmp( alias[ 0 ], "death" ) ) ) {
 				continue;
 			}
 			return false;
@@ -141,6 +203,9 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	}
 	const char *const reactions[] = { "BOTH_PAIN1", "BOTH_PAIN2", "BOTH_GESTURE1", "BOTH_GESTURE2", "BOTH_STAND1TO2" };
 	for ( const char *reaction : reactions ) {
+		if ( beast ) {
+			break;
+		}
 		const char *animation = clips.GetString( reaction );
 		if ( *animation ) {
 			decl += va( "anim %s \"%s\"\n", reaction, animation );
@@ -152,7 +217,29 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	if ( width < 1 || height < 1 || width > 1024 || height > 2048 ) {
 		return false;
 	}
-	decl += "}\nentityDef " + name + " {\n\"spawnclass\" \"jkxNPC\"\n\"title\" \"jk3\"\n\"networkSync\" \"1\"\n";
+	decl += "}\nentityDef " + name + " {\n";
+	if ( campaign ) {
+		decl += va( "\"spawnclass\" \"%s\"\n\"title\" \"jk3\"\n\"team\" \"1\"\n\"use_combat_bbox\" \"1\"\n",
+					sand ? "jkxSandCreature" : "jkxBeast" );
+		if ( mutant ) {
+			decl += "\"spawnflags\" \"1\"\n";
+		}
+	} else {
+		decl += "\"spawnclass\" \"jkxNPC\"\n\"title\" \"jk3\"\n\"networkSync\" \"1\"\n";
+	}
+	if ( beast ) {
+		decl += fields;
+		decl += va( "\"beast_scale\" \"%g\"\n", scale );
+		for ( int i = 0; i < tagCount; ++i ) {
+			const skeletalAttachment_t &tag = tags[ i ];
+			const char				   *key = tag.tagName + 1;
+			if ( tag.joint.IsEmpty( ) || tag.joint.Find( '"' ) >= 0 ) {
+				return false;
+			}
+			decl += va( "\"%s_joint\" \"%s\"\n\"%s_offset\" \"%s\"\n\"%s_angles\" \"%s\"\n", key, tag.joint.c_str( ),
+						key, tag.offset.ToString( 8 ), key, tag.angles.ToString( 8 ) );
+		}
+	}
 	decl += "\"model\" \"" + name + "_model\"\n\"npc_type\" \"" + role + "\"\n\"npc_class\" \"" + kind + "\"\n";
 	decl += va( "\"mins\" \"-%d -%d 0\"\n\"maxs\" \"%d %d %d\"\n", width, width, width, width, height );
 	decl += va( "\"eye_height\" \"%d\"\n\"npc_profile_health\" \"%d\"\n\"health\" \"%d\"\n", height - 4,
@@ -173,6 +260,10 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	// sniper's authored altFire does not survive NPC_DefaultScriptFlags.
 	NPCProfileFields( profile, decl );
 	decl += va( "\"turn_rate\" \"%g\"\n", profile.GetFloat( "yawSpeed", "90" ) );
+	if ( campaign ) {
+		decl += "}\n";
+		return true;
+	}
 	decl += "}\nentityDef " + name + "_spawner {\n\"spawnclass\" \"jkxNPCSpawner\"\n\"networkSync\" \"0\"\n";
 	decl += "\"noclipmodel\" \"1\"\n\"def_npc\" \"" + name + "\"\n}\n";
 	return true;
@@ -234,4 +325,32 @@ static void ExportArenaCast( const char *base ) {
 		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
 	common->Warning( "jkxQ3Convert: arena cast failed" );
+}
+
+static void ExportCampaignBeasts( const char *base ) {
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	idList<idStr> owned;
+	idStr		  decl;
+	uint64_t	  work	  = 512u * 1024u * 1024u;
+	uint64_t	  output  = 512u * 1024u * 1024u;
+	const char	 *roles[] = { "wampa", "rancor", "mutant_rancor", "sand_creature", "sand_creature_fast" };
+	bool		  ok	  = true;
+	for ( const char *role : roles ) {
+		if ( !ExportArenaNPC( base, "campaign", role, assets, decl, work, output, owned, true ) ) {
+			common->Warning( "jkxQ3Convert: campaign beast profile failed: %s", role );
+			ok = false;
+			break;
+		}
+	}
+	if ( ok && PublishSceneMedia( idStr( "def/" ) + outputNamespace.assets + "_campaign_beasts.def", decl.c_str( ),
+								  decl.Length( ), output, owned ) ) {
+		common->Printf( "jkxQ3Convert: exported campaign beasts\n" );
+		return;
+	}
+	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
 }

@@ -3162,6 +3162,11 @@ bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root,
 					  const idDict &first, idDict &commands, idDict &samples, idStr &shaders ) {
 	const idStr				 file = "models/players/" + model + "/animevents.cfg";
 	idList<animationSound_t> events;
+	// The mutant's event file includes the Rancor bank before overriding individual poses.
+	if ( model == "mutant_rancor" &&
+		 !ReadAnimationSounds( assets, "models/players/rancor/animevents.cfg", events, false, true ) ) {
+		return false;
+	}
 	if ( !ReadAnimationSounds( assets, file, events, false, true ) ) {
 		return false;
 	}
@@ -3235,10 +3240,10 @@ bool ReadSmallDroidProfile( assetSet_t &assets, const char *role, idDict &profil
 		   ReadActorProfile( assets, sources, role, profile, false, false, true );
 }
 
-bool ReadArenaNPCProfile( assetSet_t &assets, const char *role, idDict &profile ) {
+bool ReadArenaNPCProfile( assetSet_t &assets, const char *role, idDict &profile, bool campaign ) {
 	idList<assetReference_t> sources;
 	return assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) &&
-		   ReadActorProfile( assets, sources, role, profile, false, true );
+		   ReadActorProfile( assets, sources, role, profile, false, !campaign );
 }
 
 bool BuildArsenalData( assetSet_t &assets, bool academy, idStr &output ) {
