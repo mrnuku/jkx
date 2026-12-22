@@ -5,6 +5,8 @@ from hashlib import sha256
 import re
 import subprocess
 
+import sourcemap_commits as commits
+
 PREFIX = "src/game/jkx/"
 KINDS = ("decision", "support", "mixed", "unresolved")
 
@@ -198,6 +200,10 @@ def inventory(sm, register, index):
             seen.add(identity)
         current = digest(sm, rows[target])
         sm.require(review["digest"] == current, f"Recheck changed JKX decision {target}")
+        # Keep the original anchor alongside its parent-repository counterpart in the local queue.
+        revision = commits.resolve(review["commit"])
+        if revision != review["commit"]:
+            review["resolvedCommit"] = revision
         rows[target]["decisions"].append(review)
     return rows
 
