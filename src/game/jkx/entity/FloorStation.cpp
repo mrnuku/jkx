@@ -1,4 +1,5 @@
 #include "../../Game_local.h"
+#include "../../mp/match/MatchDeadline.h"
 #include "../jk3mp/Siege.h"
 #include "../mp/Pickup.h"
 #include "../weapon/ArsenalPickupPolicy.h"
@@ -202,7 +203,7 @@ void jkxFloorStation::UseCampaign( idPlayer *player ) {
 	// still postpones the stop, and releasing use may give us no further callbacks.
 	CancelEvents( &EV_FloorStationStop );
 	if ( spawnArgs.GetBool( "station_running" ) ) {
-		PostEventMS( &EV_FloorStationStop, 500 );
+		PostEventMS( &EV_FloorStationStop, jkx::StationLoopDelay( false, GetGameTitle( ) == jkx::GAME_JK3 ) );
 	}
 }
 
@@ -214,19 +215,42 @@ void jkxFloorStation::Think( ) {
 	}
 }
 
+void jkxFloorStation::ThinkMatchPaused( int deltaMsec ) {
+	idEntity::ThinkMatchPaused( deltaMsec );
+	if ( !gameLocal.isServer || deltaMsec <= 0 ) {
+		return;
+	}
+	// Match time freezes while the engine clock advances. Keep independent
+	// packet, loop, first poll and recharge deadlines on the same gameplay tick.
+	const char *const keys[] = { "station_next_ms", "station_loop_until", "station_charge_start",
+								 "station_charge_next" };
+	for ( const char *key : keys ) {
+		int deadline = spawnArgs.GetInt( key );
+		if ( deadline > 0 ) {
+			mpMatchShiftOptionalDeadline( deadline, deltaMsec );
+			spawnArgs.SetInt( key, deadline );
+		}
+	}
+}
+
 void jkxFloorStation::CheckRecharge( ) {
 	const int			  now	  = gameLocal.time;
 	const bool			  academy = GetGameTitle( ) == jkx::GAME_JK3;
 	idEntityPtr<idPlayer> user;
 	user.SetSpawnId( spawnArgs.GetInt( "station_user" ) );
 	idPlayer *player = user.GetEntity( );
-	if ( spawnArgs.GetInt( "station_loop_until" ) < now ||
-		 ( academy && ( !player || !( player->usercmd.buttons & BUTTON_USE ) ) ) ) {
+	const bool held	  = player && ( player->usercmd.buttons & BUTTON_USE );
+	if ( jkx::StationStopsMP( academy, now, spawnArgs.GetInt( "station_loop_until" ), player != NULL, held ) ) {
 		if ( academy && player ) {
 			PlayCue( "snd_station_done" );
 		}
 		Event_Stop( );
-		spawnArgs.SetInt( "station_user", 0 );
+		// Academy releases ownership before checking for a recharge on this tick.
+		// Outcast leaves its sound deadline alone and never stores a user.
+		if ( academy ) {
+			spawnArgs.SetInt( "station_user", 0 );
+			spawnArgs.SetInt( "station_loop_until", 0 );
+		}
 		player = NULL;
 	}
 	if ( jkx::StationRecharges( academy, player != NULL, now, spawnArgs.GetInt( "station_charge_next" ) ) ) {
@@ -345,7 +369,7 @@ void jkxFloorStation::UseArena( idPlayer &player ) {
 			}
 		}
 		if ( usingStation ) {
-			spawnArgs.SetInt( "station_loop_until", now + ( academy ? 500 : 50 ) );
+			spawnArgs.SetInt( "station_loop_until", now + jkx::StationLoopDelay( true, academy ) );
 			if ( academy ) {
 				spawnArgs.SetInt( "station_user", gameLocal.GetSpawnId( &player ) );
 			}

@@ -1,5 +1,23 @@
 #include "src/game/jkx/entity/StationPolicy.h"
 
+// A held use at the exact SP packet deadline replaces the pending stop
+// without moving the next packet. Both campaigns use the same event tail.
+static_assert( !jkx::StationReady( 600, jkx::StationDeadline( 500, true ) ) );
+static_assert( jkx::StationReady( 601, jkx::StationDeadline( 500, true ) ) );
+static_assert( 600 + jkx::StationLoopDelay( false, false ) == 1100 );
+static_assert( 600 + jkx::StationLoopDelay( false, true ) == 1100 );
+
+// Outcast checks only on a recharge tick. Academy polls every frame,
+// including a release at the exact deadline or an invalidated activator.
+static_assert( jkx::StationLoopDelay( true, false ) == 50 );
+static_assert( !jkx::StationStopsMP( false, 550, 550, false, false ) );
+static_assert( jkx::StationStopsMP( false, 551, 550, true, true ) );
+static_assert( jkx::StationLoopDelay( true, true ) == 500 );
+static_assert( !jkx::StationStopsMP( true, 1000, 1000, true, true ) );
+static_assert( jkx::StationStopsMP( true, 1001, 1000, true, true ) );
+static_assert( jkx::StationStopsMP( true, 1000, 1000, true, false ) );
+static_assert( jkx::StationStopsMP( true, 600, 1000, false, false ) );
+
 static_assert( jkx::StationCapacity( jkx::station_t::SHIELD, false, false, 1, 0, true ) == 75 );
 static_assert( jkx::StationCapacity( jkx::station_t::AMMO, false, true, 2, 0, false ) == 50 );
 static_assert( jkx::StationCapacity( jkx::station_t::SHIELD, true, false, 2, 0, true ) == 50 );

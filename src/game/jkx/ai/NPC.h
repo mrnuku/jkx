@@ -166,6 +166,7 @@ public:
 	CLASS_STATES_PROTOTYPE( jkxNPC );
 	void Spawn( );
 	void Think( ) override;
+	void ThinkMatchPaused( int deltaMsec ) override;
 	using idAI::Collide;
 	bool Collide( const trace_t &collision, const idVec3 &velocity ) override;
 	bool GetMasterPosition( idVec3 &origin, idMat3 &axis ) const override;
