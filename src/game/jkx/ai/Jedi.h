@@ -89,6 +89,7 @@ public:
 	void RageJK3( );
 	void RageStopJK3( );
 
+	void AmbushSP( );
 	jk2::jediRank_t Rank( ) const;
 
 	float CurrentBladeLength( ) const;

@@ -622,6 +622,29 @@ bool jkxJedi::CheckAmbushPlayer( idPlayer &player ) {
 	return CanSee( &player, false );
 }
 
+// Patrol detection and NPC_Use release the same suspended pose.
+// Only patrol has to acquire an enemy before dropping.
+void jkxJedi::AmbushSP( ) {
+	ReleaseCeilingHold( );
+	StartPhase( RECOVER, "BOTH_CEILING_DROP" );
+	IgniteBlade( GetEnemy( ), false );
+	if ( IsShadowtrooper( ) ) {
+		SetCloaked( false );
+	}
+	const int anger = 1 + JediRandomInt( 3 );
+	if ( !spawnArgs.GetBool( "no_combat_talk" ) && !IsSpeaking( ) &&
+		 gameLocal.time >= spawnArgs.GetInt( "voice_next" ) ) {
+		const int duration = PlayNumberedVoice( "snd_anger", anger );
+		spawnArgs.SetInt( "voice_next", gameLocal.time + 1000 );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_AMBUSH_ANGER t=%d actor=%s event=%d sound=%d until=%d\n", gameLocal.time,
+							  GetName( ), anger, duration, gameLocal.time + 1000 );
+		}
+	}
+	spawnArgs.SetBool( "slowMoFall", true );
+	spawnArgs.SetBool( "duelJumping", true );
+}
+
 void jkxJedi::ReleaseCeilingHold( ) {
 	SetMoveType( static_cast<moveType_t>( spawnArgs.GetInt( "ambushMoveType" ) ) );
 	spawnArgs.Delete( "ambushMoveType" );
@@ -7242,24 +7265,7 @@ void jkxJedi::ThinkNPC( ) {
 			spawnArgs.SetInt( "enemyLastSeenTime", gameLocal.time );
 			spawnArgs.SetInt( "attackDelay", gameLocal.time + 500 + JediRandomInt( 2001 ) );
 		}
-		ReleaseCeilingHold( );
-		StartPhase( RECOVER, "BOTH_CEILING_DROP" );
-		IgniteBlade( GetEnemy( ), false );
-		if ( IsShadowtrooper( ) ) {
-			SetCloaked( false );
-		}
-		const int anger = 1 + JediRandomInt( 3 );
-		if ( !spawnArgs.GetBool( "no_combat_talk" ) && !IsSpeaking( ) &&
-			 gameLocal.time >= spawnArgs.GetInt( "voice_next" ) ) {
-			const int duration = PlayNumberedVoice( "snd_anger", anger );
-			spawnArgs.SetInt( "voice_next", gameLocal.time + 1000 );
-			if ( DebugActions( ) ) {
-				gameLocal.Printf( "JEDI_AMBUSH_ANGER t=%d actor=%s event=%d sound=%d until=%d\n", gameLocal.time,
-								  GetName( ), anger, duration, gameLocal.time + 1000 );
-			}
-		}
-		spawnArgs.SetBool( "slowMoFall", true );
-		spawnArgs.SetBool( "duelJumping", true );
+		AmbushSP( );
 	}
 	if ( tactic == KNOCKDOWN || tactic == GETTING_UP ) {
 		if ( gameLocal.time < phaseEnd ||

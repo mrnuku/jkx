@@ -52,6 +52,41 @@ static const int aiNetAnimChannels[ 4 ] = {
 	ANIMCHANNEL_HEAD,
 };
 
+// Inspect the pose actually submitted at either end of the existing AI
+// snapshot. A late join's first snap must be visible even between samples.
+static void TraceArenaPose( const idAI &actor, idAnimator &animator, const char *role, float yaw, bool snap ) {
+	if ( !actor.IsType( jkxNPC::Type ) || actor.GetGameTitle( ) != jkx::GAME_JK3 ||
+		 !cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		return;
+	}
+
+	struct poseTrace_t {
+		int spawn;
+		int time;
+	};
+
+	static poseTrace_t samples[ MAX_GENTITIES ] = { };
+	poseTrace_t		  &sample					= samples[ actor.entityNumber ];
+	const int		   spawn					= gameLocal.GetSpawnId( &actor );
+	if ( !snap && spawn == sample.spawn && sample.time <= gameLocal.time && gameLocal.time - sample.time < 250 ) {
+		return;
+	}
+	sample.spawn		= spawn;
+	sample.time			= gameLocal.time;
+	const idVec3 origin = actor.GetPhysics( )->GetOrigin( );
+	for ( int i = 0; i < 4; ++i ) {
+		const idAnimBlend *blend = animator.CurrentAnim( aiNetAnimChannels[ i ] );
+		if ( !blend || !blend->AnimNum( ) ) {
+			continue;
+		}
+		gameLocal.Printf( "JKX_NPC_POSE role=%s entity=%d spawn=%d name=%s type=%s model=%s time=%d "
+						  "origin=%.2f,%.2f,%.2f yaw=%.2f channel=%d anim=%s start=%d frame=%d\n",
+						  role, actor.entityNumber, spawn, actor.GetName( ), actor.spawnArgs.GetString( "npc_type" ),
+						  actor.spawnArgs.GetString( "model" ), gameLocal.time, origin.x, origin.y, origin.z, yaw, i,
+						  blend->AnimFullName( ), blend->GetStartTime( ), blend->GetFrameNumber( gameLocal.time ) );
+	}
+}
+
 // the replica's easing toward the server pose: a gap this large is a teleport
 static const float	AI_NET_SNAP_DISTANCE		= 192.0f;
 // milliseconds over which a replica closes its gap to the server's pose
@@ -745,6 +780,7 @@ void idAI::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	msg.WriteBits( hordeMarker, AI_NET_MARKER_BITS );
 
 	idAnimator *anims = const_cast< idAnimator * >( &animator );
+	TraceArenaPose( *this, *anims, "server", move.current_yaw, false );
 	for ( int i = 0; i < NET_ANIM_CHANNELS; i++ ) {
 		const idAnimBlend *blend = anims->CurrentAnim( aiNetAnimChannels[ i ] );
 		int anim = blend != NULL ? blend->AnimNum() : 0;
@@ -867,6 +903,7 @@ void idAI::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		move.current_yaw = netYaw;
 		viewAxis = idAngles( 0.0f, netYaw, 0.0f ).ToMat3();
 		ApplyNetworkAnimations( true );
+		TraceArenaPose( *this, animator, "snap", move.current_yaw, true );
 		UpdateVisuals();
 		netSnapPose = false;
 	}
@@ -972,6 +1009,7 @@ void idAI::ClientPredictionThink( void ) {
 	viewAxis = idAngles( 0.0f, move.current_yaw, 0.0f ).ToMat3();
 
 	ApplyNetworkAnimations( false );
+	TraceArenaPose( *this, animator, "replica", move.current_yaw, false );
 	UpdateAnimation();
 	if ( !aifl.dead && !IsHidden() ) {
 		LinkCombat();

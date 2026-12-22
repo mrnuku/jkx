@@ -79,6 +79,12 @@ void jkxNPC::Event_BeginJK3MP( ) {
 		jkx::CheckInSolid( *this, feet, 24.0f, GetPhysics( )->GetBounds( ), GetPhysics( )->GetClipMask( ), true );
 		SetOrigin( feet );
 	}
+	// NPC_SetMiscDefaultData applies the spawn flag once. BSET_SPAWN
+	// runs after floor correction and can replace this initial state.
+	if ( jkx::ArenaOrderJK3MP( false, flags, false ) == jkx::arenaOrder_t::Cinematic ) {
+		ActivateOrderJK3MP( "bs_cinematic" );
+	}
+	ActivateBehaviorSlot( "spawnscript" );
 	firstThinkJK3MP = gameLocal.time + jkx::NPC_BEGIN_MS + gameLocal.random.RandomInt( 101 );
 	BecomeActive( TH_THINK );
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
@@ -287,8 +293,7 @@ int jkxNPC::MindTrickJK3MP( idPlayer &caster, int rank ) {
 				jkx::ConfusionCue( health > 0, alert, spawnArgs.GetInt( "investigateUntil" ) > gameLocal.time, draw );
 			if ( cue ) {
 				spawnArgs.SetInt( "blockedSpeechDebounceTime", 0 );
-				PlayNumberedVoice( "snd_confuse", cue, true );
-				spawnArgs.SetInt( "blockedSpeechDebounceTime", gameLocal.time + 2000 );
+				AddVoiceEventJK3MP( "snd_confuse", cue, 2000 );
 			}
 			spawnArgs.SetInt( "mind_trick_until", gameLocal.time + rank * 5000 );
 			spawnArgs.SetInt( "mind_trick_owner", gameLocal.GetSpawnId( &caster ) );
@@ -296,12 +301,90 @@ int jkxNPC::MindTrickJK3MP( idPlayer &caster, int rank ) {
 			spawnArgs.Delete( "investigateCount" );
 			ClearEnemy( );
 		}
+	} else if ( !hostile && side == playerSide && health > 0 && !spawnArgs.GetBool( "no_response" ) ) {
+		UseResponse( &caster, false );
 	}
 	const idDecl *effect = declManager->FindType( DECL_EFFECT, "effects/jk2/force_touch", false );
 	if ( effect ) {
 		gameLocal.PlayEffect( effect, GetEyePosition( ), viewAxis, false, vec3_origin, true, false, EC_IMPACT );
 	}
 	return cost;
+}
+
+bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event != EVENT_DROID_LOOK || GetGameTitle( ) != jkx::GAME_JK3 ) {
+		return idAI::ClientReceiveEvent( event, time, msg );
+	}
+	if ( time >= droidLookMessage && msg.GetRemainingData( ) == 4 ) {
+		droidLookMessage = time;
+		droidLookSpawn	 = msg.ReadLong( );
+	}
+	return true;
+}
+
+void jkxNPC::ClientPredictionThink( ) {
+	if ( gameLocal.isClient && gameLocal.isNewFrame && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		DroidLookJK3MP( );
+	}
+	idAI::ClientPredictionThink( );
+}
+
+void jkxNPC::DroidLookJK3MP( ) {
+	if ( idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r5d2" ) ) {
+		return;
+	}
+	const int  now	   = gameLocal.time;
+	const bool visible = health > 0 && !IsHidden( );
+	idEntity  *target  = NULL;
+	if ( gameLocal.isServer ) {
+		if ( visible ) {
+			target = lookTarget ? lookTarget.GetEntity( ) : GetEnemy( );
+		}
+		// Send the chosen target, not a stream of bone matrices. Refresh
+		// while looking so late entrants can resume a persistent gaze.
+		const int next = target ? gameLocal.GetSpawnId( target ) : 0;
+		if ( jkx::SendDroidLookJK3MP( droidLookSpawn, next, now - droidLookMessage ) ) {
+			droidLookSpawn	 = next;
+			droidLookMessage = now;
+			byte	 buffer[ 4 ];
+			idBitMsg msg;
+			msg.Init( buffer, sizeof( buffer ) );
+			msg.BeginWriting( );
+			msg.WriteLong( next );
+			ServerSendInstanceEvent( EVENT_DROID_LOOK, &msg, false, -1 );
+		}
+	} else if ( visible && droidLookSpawn && now - droidLookMessage < 1000 ) {
+		idEntityPtr<idEntity> look;
+		look.SetSpawnId( droidLookSpawn );
+		target = look.GetEntity( );
+	}
+	if ( now < droidLookStep ) {
+		return;
+	}
+	droidLookStep			  = now + 50;
+	const jointHandle_t joint = animator.GetJointHandle( "cranium" );
+	if ( joint == INVALID_JOINT ) {
+		return;
+	}
+	float desired = move.current_yaw;
+	if ( target && target->GetInstance( ) == GetInstance( ) ) {
+		const idVec3 eye = target->IsType( idActor::Type ) ? static_cast<idActor *>( target )->GetEyePosition( )
+														   : target->GetPhysics( )->GetOrigin( );
+		// G_CheckLookTarget first subtracts the eye angles. The separate
+		// cranium correction below subtracts the body yaw after smoothing.
+		desired		   = idMath::AngleNormalize180( ( eye - GetEyePosition( ) ).ToYaw( ) - move.current_yaw );
+		droidLookUntil = now + 1000;
+	}
+	const bool smoothing = visible && droidLookUntil > now;
+	droidHeadYaw		 = jkx::DroidHeadYawJK3MP( droidHeadYaw, idMath::AngleNormalize180( desired ), smoothing );
+	if ( smoothing ) {
+		// R5 has yaw only. As in the player pose, G2's POSITIVE_X,
+		// NEGATIVE_Y, NEGATIVE_Z puts yaw on the local roll axis.
+		animator.SetJointAxis( joint, JOINTMOD_LOCAL, idAngles( 0, 0, droidHeadYaw - move.current_yaw ).ToMat3( ) );
+	} else if ( droidLookUntil ) {
+		droidLookUntil = 0;
+		animator.ClearJoint( joint );
+	}
 }
 
 void jkxNPC::ThinkJK3MP( ) {
@@ -317,7 +400,9 @@ void jkxNPC::ThinkJK3MP( ) {
 	// native AI loop supplies movement, pose changes and death processing.
 	if ( !aifl.dead && health > 0 && !IsHidden( ) && gameLocal.time >= nextSenseJK3MP ) {
 		nextSenseJK3MP = gameLocal.time + jkx::NPC_BEGIN_MS;
-		if ( spawnArgs.GetBool( "headOff" ) ) {
+		if ( WaitingForOrder( ) && !spawnArgs.FindKey( "searchHome" ) ) {
+			RunBehaviorJK3MP( );
+		} else if ( spawnArgs.GetBool( "headOff" ) ) {
 			const int now = gameLocal.time;
 			if ( now < spawnArgs.GetInt( "droidsmoketotal" ) ) {
 				jkx::DroidEffectJK3MP( *this, "fx_r5_smoke" );
@@ -338,5 +423,11 @@ void jkxNPC::ThinkJK3MP( ) {
 			UpdateGoalJK3MP( );
 		}
 	}
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) && gameLocal.time >= spawnArgs.GetInt( "npcTraceThink" ) ) {
+		spawnArgs.SetInt( "npcTraceThink", gameLocal.time + 250 );
+		gameLocal.Printf( "JKX_NPC_AI role=%s entity=%d time=%d\n", gameLocal.isClient ? "client" : "server",
+						  entityNumber, gameLocal.time );
+	}
 	idAI::Think( );
+	DroidLookJK3MP( );
 }

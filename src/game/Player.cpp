@@ -9883,10 +9883,7 @@ bool idPlayer::CampaignUse( ) {
 				}
 				if ( !actor->spawnArgs.GetBool( "actor_native_use" ) ) {
 					StartUsePose( );
-					const bool scripted = *actor->spawnArgs.GetString( "actor_use_function" ) != '\0';
-					if ( scripted || !actor->GetEnemy( ) ) {
-						actor->UseResponse( this, scripted );
-					}
+					actor->UseNPC( this );
 					ClearFocus( );
 					return true;
 				}

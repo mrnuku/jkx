@@ -1757,6 +1757,9 @@ static_assert( jkx::AllyJediDelay( 4501 ) == 500 );
 #include "N8SharedTest.inl"
 #include "N8SPTest.inl"
 #include "N8MPTest.inl"
+#include "N9CorpseTest.inl"
+#include "N9UseTest.inl"
+#include "N9MPTest.inl"
 #include "../../../src/game/jkx/sp/ai/Patrol.h"
 #include "../../../src/game/jkx/entity/TriggerPolicy.h"
 static_assert( jkx::GuardScan( 0.499f ) && !jkx::GuardScan( 0.5f ) );
