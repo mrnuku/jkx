@@ -4393,7 +4393,7 @@ Additional variants reviewed against `2909bd671`
 
 [Preview legal hilts and blades in menus](#scope-saber-menu-preview)
 
-- **JK3SP, JK3MP** · missing. Campaign commands and MP userinfo select equipment without an interactive saber model and blade preview renderer.
+- **JK3SP, JK3MP** · implemented for standalone hilt and blade previews. See the [campaign chooser](#s9-academy-campaign-saber-chooser) and [arena editor](#s9-academy-arena-saber-editor) for input and navigation limits.
 
 ### Implementation saber-move-data-fix
 
@@ -5164,3 +5164,11 @@ The same build passed the Vulkan FFA Raven regression with 24 matched HUD sample
 ### S9 campaign saber media
 
 Academy SP ui/saber.menu uses the original full-screen background, segmented hilt and color panels, style frame and menu borders. The native saber-menu export adds nine pictures, two scrolling panel materials shared with the arena, and 24 campaign labels in four retail locales. Eleven JKX tables and the Classic CJK font subsets cover the other languages. Release conversion succeeded in the staged runtime. Media alone earns no gameplay credit.
+
+### S9 Academy campaign saber chooser
+
+The Classic campaign `saberMenu` command uses ui/saber.menu's segmented boxes, localized hilt choices, five visible color swatches, fighting-style row and two model slots. UI_UpdateFightingStyleChoices gives Fast precedence over Strong. Story rewards reset the draft, while reopening existing equipment reads the saved hilts. Only a second upgrade permits type changes. The testUpgrade fixture requires cheats. Escape discards the draft to protect in-game equipment. Retail's main-menu escape calls updatesabercvars instead.
+
+The campaign and arena share proper-name resolution, drawing primitives and the native preview world. The arena filters through multiplayer hilt admission. Campaign models use the selected definition directly and use OpenJK's corrected rotation. Final widget coordinates are applied without interpolating the box transition. Directional input and confirmation are available. Direct pointer operation and front-end new-game navigation remain separate. The preview responsibility covers rendering the selection, independent of campaign unlock routing.
+
+Release DLL `115757445AEE6C3319349D2E0E9B7EAB45DD6F39C739BFB13F3412C1A2A30345` matched the linked module. Muted Vulkan 720p on the secondary display captured single, dual and staff on Yavin1b with `jkx_classic_runtime.py --saber-menu`. Cancelling a green single_2 preview retained the blue dual_2 staff. Confirming two single_2 hilts, then dual_2, then reopening and confirming again retained the staff. FFA2 loopback confirmed arena cancel, dual and staff on the same build. These command checks bypass live story reward delivery and physical key input. Shared editor routing now checks the SP draft before the MP command. The registered console name and MP admission policy are unchanged.

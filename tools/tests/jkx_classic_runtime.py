@@ -12,6 +12,7 @@ from convert_yavin import RUNTIME, PROFILE, native_run
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--saber-menu", action="store_true", help="Exercise the campaign saber chooser in Yavin1b")
     parser.add_argument("--gauges", action="store_true")
     parser.add_argument("--stock", action="store_true")
     parser.add_argument("--notices", action="store_true", help="Capture opening objective and natural timeout")
@@ -33,6 +34,18 @@ def main():
         maps.append(f"{title}/{stem}")
         commands.extend([f"devmap {title}/{stem}", "waitMsec 9500" if title == "jk3" else "waitMsec 3200",
                          "notarget", "god", "waitMsec 600", "testMission player1"])
+        if args.saber_menu:
+            if stem != "yavin1b":
+                parser.error("--saber-menu requires yavin1b")
+            commands += ["saberMenu testUpgrade"]
+            for name, actions in (("single", ["down", "right", "down", "right"]),
+                                  ("dual", ["cancel", "testUpgrade", "right", "down", "right", "down", "right"]),
+                                  ("staff", ["commit", "testUpgrade", "left", "down", "right"])):
+                commands += ["saberMenu " + action for action in actions]
+                commands += ["waitMsec 600", f'screenshot "screenshots/{prefix}-{stem}-{name}.png"', "wait 4"]
+            commands += ["saberMenu commit", "waitMsec 400", "saberMenu open", "waitMsec 300",
+                         "forceMenu commit", "waitMsec 200"]
+            continue
         if args.notices:
             for name, delay in (("notice", 250), ("expired", 10500)):
                 commands += [f"waitMsec {delay}", f'screenshot "screenshots/{prefix}-{stem}-{name}.png"', "wait 4"]
@@ -87,6 +100,15 @@ def main():
         if re.search(r"ERROR:|usage: (?:screenshot|openq4_testInput)|openq4_testInput: unknown input|"
                      r"couldn.t load image .*classic|Saber preview unavailable", log, re.I):
             raise RuntimeError("Review Classic runtime log")
+        if args.saber_menu:
+            if "Saber loadout [single_2] [] blades=1" not in log:
+                raise RuntimeError("Single saber preview missing")
+            if log.count("Campaign saber apply [dual_2] []") != 2:
+                raise RuntimeError("Staff selection lost on reopen")
+            for marker in ("Campaign saber cancel", "Campaign saber apply [single_2] [single_2]",
+                           "Campaign saber apply [dual_2] []"):
+                if marker not in log:
+                    raise RuntimeError(f"Missing {marker}")
         observed = iter(re.findall(r"Academy Moves category=(\d+) index=(-?\d+)", log))
         for category, index in selections:
             if (str(category), str(index)) not in observed:

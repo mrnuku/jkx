@@ -1,0 +1,93 @@
+#include "SaberMenu.h"
+
+// ui/saber.menu uses the full 640x480 canvas, unlike the arena popup.
+void jkx::DrawCampaignSabers( idPlayer &player ) {
+	const campaignSaberMenu_t &menu = *CampaignSaberMenu( );
+	if ( player.health <= 0 || gameLocal.GameVariant( ) != gameVariant_t::JK3SP ) {
+		CloseForceMenuMP( );
+		return;
+	}
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	const idVec4 blue( .549f, .854f, 1, 1 );
+	const idVec4 gold( 1, .682f, 0, 1 );
+	const idVec4 option( .65f, .65f, 1, 1 );
+	const int	 row  = menu.row;
+	const bool	 dual = menu.type == 1;
+	SaberArt( "sabermenu_back", 0, 0, 640, 480 );
+	SaberArt( "sabermenu_box", 4, 66, 219, 165 );
+	for ( int i = 0; i < 2; ++i ) {
+		const int x = i ? 418 : 212;
+		SaberArt( "sabermenu_box_top", x, 66, 219, 60 );
+		if ( menu.type ) {
+			SaberArt( "sabermenu_box_middle", x, 126, 219, 44 );
+		}
+		SaberArt( "sabermenu_box_bottom", x, menu.type ? 170 : 126, 219, 60 );
+	}
+	SaberArt( "menu_boxes_left", 0, -60, 320, 160 );
+	SaberArt( "menu_boxes_right", 320, -60, 320, 160 );
+	SaberArt( "menu_blendbox", 100, 48, 440, 20 );
+	jkxClassicMatchHud::Text( SaberLabel( menu.upgrade ? 30 : 0 ), 320, 58, 430, blue, 1.4f );
+	jkxClassicMatchHud::Text( SaberLabel( 1 ), 112, 108, 170, blue, 1.35f );
+	jkxClassicMatchHud::Text( SaberLabel( 31 ), 320, 108, 170, blue, 1.35f );
+	jkxClassicMatchHud::Text( SaberLabel( 7 ), 526, 108, 170, blue, 1.35f );
+	for ( int i = 0; i < 3; ++i ) {
+		if ( menu.upgrade != 2 && i != menu.type ) {
+			continue;
+		}
+		SaberChoice( SaberLabel( 2 + i ), 32, 132 + i * 20, 160, menu.type == i, !row && menu.type == i );
+	}
+	static const char *const icons[] = { "blue", "green", "orange", "purple", "yellow" };
+	for ( int hand = 0; hand < ( dual ? 2 : 1 ); ++hand ) {
+		const int y = 130 + hand * 20;
+		if ( row == 1 + hand ) {
+			SaberArt( "menu_buttonback", 210, y, 210, 20 );
+		}
+		jkxClassicMatchHud::Text( SaberLabel( 5 + hand ), 266, y + 10, 65, option, 1.1f );
+		jkxClassicMatchHud::Text( HiltLabel( menu.Hilt( hand ) ), 352, y + 10, 103,
+								  row == 1 + hand ? colorWhite : option, 1.2f );
+		const int top = hand ? 170 : 124;
+		for ( int i = 0; i < 5; ++i ) {
+			const int x = 446 + 34 * i;
+			if ( i == menu.color[ hand ] ) {
+				if ( row == 3 + hand ) {
+					SaberArt( "menu_buttonback", x - 5, top, 34, 24 );
+				}
+				ForcePanelMP( x, top + 24, 24, 2, row == 3 + hand ? colorWhite : gold );
+			}
+			SaberArt( va( "saber_icon_%s", icons[ i ] ), x, top, 24, 24 );
+		}
+	}
+	if ( !menu.type ) {
+		SaberArt( "sabermenu_stylebox_left", 227, 183, 198, 40 );
+		SaberArt( "sabermenu_stylebox_right", 425, 183, 198, 40 );
+		if ( row == 5 ) {
+			SaberArt( "menu_buttonback", 240, 190, 380, 24 );
+		}
+		if ( menu.upgrade && !menu.alternate ) {
+			jkxClassicMatchHud::Text( SaberLabel( 36 + menu.style ), 425, 202, 350, blue, 1.3f );
+		} else {
+			jkxClassicMatchHud::Text( SaberLabel( 33 ), 366, 202, 196, blue, 1.25f );
+			jkxClassicMatchHud::Text( SaberLabel( 33 + menu.style ), 521, 202, 106, row == 5 ? colorWhite : option,
+									  1.25f );
+		}
+	}
+	const idStr first  = menu.Hilt( 0 );
+	const idStr second = menu.Hilt( 1 );
+	const bool	ready  = jkxSaberPreview::DrawLoadout( player, idVec4( 12, 240, 615, 170 ),
+													   dual		   ? 4
+													   : menu.type ? 5
+																   : 2,
+													   first, second, menu.Color( 0 ), menu.Color( 1 ),
+													   180.0f + ( Sys_Milliseconds( ) / 20 ) % 360 );
+	if ( row == 6 ) {
+		SaberArt( "menu_buttonback", 455, 444, 130, 24 );
+	}
+	jkxClassicMatchHud::Text( SaberLabel( 41 ), 520, 456, 126, row == 6 ? colorWhite : gold, 1.3f );
+	if ( menu.rejected || !ready || row != 6 ) {
+		const int desc = row == 0 ? 43 + menu.type : row == 5 ? 52 : row <= 2 ? 46 + row : 47 + row;
+		jkxClassicMatchHud::Text( SaberLabel( menu.rejected || !ready ? 24 : desc ), 320, 425, 580, gold, 1.15f );
+	}
+	renderSystem->SetColor( colorWhite );
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}

@@ -404,7 +404,7 @@ Use the existing saber controller for move execution. Preserve native collision 
 
 [S9 creature splash](../jkx-saber-source-inventory.md#s9-creature-capture-and-splash) resolves both capture exclusions at source level. [N9 recovery](../jkx-npc-source-inventory.md#n9-arena-throw-recovery) tracks the outstanding replicated throw and get-up checks.
 
-[S9 arena previews](../jkx-saber-source-inventory.md#s9-academy-arena-saber-editor) and [Academy Moves](../jkx-presentation-source-inventory.md#academy-moves-demonstrations) cover pending multiplayer hilts and the single-player datapad. The SP equipment chooser still needs an editable character preview and cancellation check.
+[S9 arena previews](../jkx-saber-source-inventory.md#s9-academy-arena-saber-editor) and [Academy Moves](../jkx-presentation-source-inventory.md#academy-moves-demonstrations) cover pending multiplayer hilts and the single-player datapad. The [SP chooser](../jkx-saber-source-inventory.md#s9-academy-campaign-saber-chooser) previews standalone hilts as in the original menu. Yavin1b covers cancellation and reopening. The Moves page owns the character demonstration.
 
 #### Common NPC behavior
 

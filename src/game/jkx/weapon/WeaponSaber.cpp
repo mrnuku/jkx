@@ -658,6 +658,8 @@ static idVec3 PlayerThrowForward( const idPlayer &player ) {
 #include "SaberPickup.h"
 #include "../sp/Look.inl"
 #include "../jk3sp/weapon/Saber.inl"
+#include "../jk3sp/weapon/SaberMenu.h"
+#include "../jk3sp/weapon/SaberSelection.inl"
 
 void idEntity::Event_SetSaberOrigin( const idVec3 &origin ) {
 	if ( gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK3 ) {

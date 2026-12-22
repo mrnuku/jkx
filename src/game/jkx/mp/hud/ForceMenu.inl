@@ -38,6 +38,7 @@ static void DrawForceStarsMP( const jkx::forceMenu_t &menu, int power, float x, 
 }
 
 #include "../../jk3mp/SaberMenuHud.inl"
+#include "../../jk3sp/weapon/SaberMenuHud.inl"
 
 bool jkxClassicMatchHud::DrawForceMenu( ) {
 	if ( DrawSaberMenuMP( ) ) {
