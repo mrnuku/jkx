@@ -539,8 +539,9 @@ void jkxNPC::ThinkJK3MP( ) {
 	// NPC_Think owns AI commands independently of the local player. The
 	// native AI loop supplies movement, pose changes and death processing.
 	if ( !aifl.dead && health > 0 && !IsHidden( ) && gameLocal.time >= nextSenseJK3MP ) {
-		nextSenseJK3MP				   = gameLocal.time + jkx::NPC_BEGIN_MS;
 		const jkx::specialistMP_t role = jkx::ArenaSpecialist( *this, ForcedMarch( ) );
+		nextSenseJK3MP =
+			gameLocal.time + jkx::BehaviorIntervalJK3MP( role, g_npcspskill.GetInteger( ), spawnArgs.GetInt( "rank" ) );
 		const bool classFirst		   = role == jkx::specialistMP_t::Rancor || role == jkx::specialistMP_t::Wampa ||
 										 role == jkx::specialistMP_t::Fett;
 		const bool waiting			   = WaitingForOrder( ) && !( classFirst && ForcedMarch( ) && !CinematicOrder( ) );

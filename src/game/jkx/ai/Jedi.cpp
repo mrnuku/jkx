@@ -7,6 +7,7 @@
 #include "../sp/Door.h"
 #include "../sp/Roll.h"
 #include "../sp/ai/AttackRoll.h"
+#include "../sp/ai/JediSpawn.h"
 #include "../jk3sp/weapon/SaberCombat.h"
 #include "../weapon/ForceSpeed.h"
 #include "../force/ChargedJump.h"
@@ -361,10 +362,48 @@ void jkxJedi::Spawn( ) {
 	}
 	// Outcast starts NPCs with SCF_LOOK_FOR_ENEMIES; scripts may clear it later.
 	combat.fl.aware = true;
-	const bool kyleClass  = !idStr::Icmp( spawnArgs.GetString( "npc_class", GetEntityDefName( ) ), "kyle" );
-	const int  fixedStyle = FixedSaberStyle( );
+	const bool	academy		= AcademyBehavior( );
+	const char *kind		= spawnArgs.GetString( "npc_class", GetEntityDefName( ) );
+	const char *type		= spawnArgs.GetString( "npc_type", GetEntityDefName( ) );
+	const bool	copyPlayer	= !idStr::Icmp( kind, academy ? "player" : "kyle" );
+	int			playerStyle = cvarSystem->GetCVarInteger( "saberStyle" );
+	if ( copyPlayer ) {
+		idPlayer *player = gameLocal.GetLocalPlayer( );
+		if ( player && player->weapon && player->weapon->IsType( jkxWeaponSaber::Type ) ) {
+			playerStyle = static_cast<jkxWeaponSaber *>( player->weapon )->MoveStyle( );
+		} else if ( player && academy ) {
+			playerStyle = player->spawnArgs.GetInt( "sab_style", "2" );
+		}
+		playerStyle = idMath::ClampInt( 1, academy ? 7 : 5, playerStyle );
+	}
+	// WP_SaberInitBladeData keeps an authored Academy stance. Unspecified
+	// styles use the class overrides before the shared enemy rank rules.
+	int fixedStyle = academy ? idMath::ClampInt( 0, 7, spawnArgs.GetInt( "saber_style" ) ) : FixedSaberStyle( );
+	if ( academy ) {
+		if ( !idStr::Icmp( kind, "desann" ) || !idStr::Icmp( kind, "tavion" ) || !idStr::Icmp( kind, "luke" ) ||
+			 !idStr::Icmp( kind, "kyle" ) || !idStr::Icmp( type, "tavion_scepter" ) ||
+			 !idStr::Icmp( type, "alora_dual" ) ) {
+			spawnArgs.SetBool( "boss_character", true );
+		} else if ( !idStr::Icmp( type, "alora" ) || !idStr::Icmp( type, "rosh_dark" ) ) {
+			spawnArgs.SetBool( "subboss_character", true );
+		}
+		if ( !fixedStyle ) {
+			if ( !spawnArgs.GetBool( "saber_equipped", "1" ) || spawnArgs.FindKey( "matchedOpeningStyle" ) ) {
+				// No blade initialization or random style draw for an empty hand.
+				fixedStyle = 1;
+			} else if ( !idStr::Icmp( kind, "desann" ) ) {
+				fixedStyle = 4;
+			} else if ( !idStr::Icmp( kind, "tavion" ) ) {
+				fixedStyle = 5;
+			} else if ( !idStr::Icmp( kind, "alora" ) ) {
+				fixedStyle = 6;
+			} else if ( !idStr::Icmpn( type, "cultist", 7 ) ) {
+				fixedStyle = 1 + JediRandomInt( 3 );
+			}
+		}
+	}
 	saberAnimLevel = jk2::JediOpeningStyle( JediRandomInt, fixedStyle, team == TEAM_STROGG, Rank( ), IsShadowtrooper( ),
-											kyleClass, cvarSystem->GetCVarInteger( "saberStyle" ) );
+											copyPlayer, playerStyle );
 	if ( AcademyBehavior( ) && spawnArgs.GetBool( "saber_equipped", "1" ) ) {
 		saberAnimLevel = NPCProfileStyleJK3( spawnArgs, saberAnimLevel );
 	}
@@ -555,28 +594,42 @@ jkxJedi::~jkxJedi( ) {
 
 void jkxJedi::Event_PostSpawn( ) {
 	InitAllyBehavior( );
-	// Outcast NPC_Begin uses explicit map health verbatim. Tavion and Luke
-	// receive the NPC-table quarter-health increment for each skill level.
+	const char *kind = spawnArgs.GetString( "npc_class", GetEntityDefName( ) );
+	const char *type = spawnArgs.GetString( "npc_type", GetEntityDefName( ) );
+	// Older Outcast definitions identify Reborn variants by name and carry
+	// the NPC-table increment separately, without a class key.
+	const bool reborn = !idStr::Icmp( kind, "reborn" ) || ( !AcademyBehavior( ) && !spawnArgs.FindKey( "npc_class" ) &&
+															!idStr::Icmpn( kind, "reborn", 6 ) );
+	const bool exempt = IsShadowtrooper( ) || reborn || !idStr::Icmp( kind, "jedi" );
+	const bool boss =
+		AcademyBehavior( ) && ( !idStr::Icmp( type, "tavion_sith_sword" ) || !idStr::Icmp( type, "tavion_scepter" ) ||
+								!idStr::Icmp( type, "kyle_boss" ) || !idStr::Icmp( type, "alora_dual" ) ||
+								!idStr::Icmp( type, "alora_boss" ) );
+	const int profile	= spawnArgs.GetInt( "health" );
 	const int mapHealth = spawnArgs.GetInt( "map_health" );
-	if ( mapHealth > 0 ) {
-		health = mapHealth;
-	} else {
-		const int baseHealth = spawnArgs.GetInt( "health" );
-		const int skill		 = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-		int		  increment;
-		if ( !spawnArgs.GetInt( "health_per_skill", "0", increment ) ) {
-			increment = baseHealth / 4;
-		}
-		health = baseHealth + increment * skill;
-	}
+	const int skill		= idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+	int		  increment;
+	health = spawnArgs.GetInt( "health_per_skill", "0", increment )
+				 ? jkx::JediHealthSP( mapHealth, profile, skill, exempt, boss, increment )
+				 : jkx::JediHealthSP( mapHealth, profile, skill, exempt, boss );
 	spawnArgs.SetInt( "max_health", health );
-	if ( IsShadowtrooper( ) ) {
+	if ( team == TEAM_STROGG &&
+		 jkx::JediCloakSP( AcademyBehavior( ), IsShadowtrooper( ), !idStr::Icmpn( type, "shadowtrooper", 13 ) ) ) {
 		gameLocal.FindEntityDef( "ammo_force", false );
 		SetCloaked( true );
 	}
 	// NPC_Begin hangs Jedi with JSF_AMBUSH at their authored origin.
 	const int JSF_AMBUSH = 16;
-	if ( ( spawnArgs.GetInt( "spawnflags" ) & JSF_AMBUSH ) && StartPhase( READY, "BOTH_CEILING_CLING", true ) ) {
+	const bool ally		  = team == TEAM_MARINE && ( !idStr::Icmp( kind, "jedi" ) || !idStr::Icmp( kind, "luke" ) ||
+													 ( AcademyBehavior( ) && !idStr::Icmp( kind, "kyle" ) ) );
+	const bool enemyJedi =
+		team == TEAM_STROGG &&
+		( IsShadowtrooper( ) || !idStr::Icmp( kind, "tavion" ) || !idStr::Icmp( kind, "desann" ) ||
+		  ( AcademyBehavior( ) && !idStr::Icmp( kind, "alora" ) ) ||
+		  ( reborn && ( !AcademyBehavior( ) || jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ) ) );
+	if ( ( ally || enemyJedi ) && ( spawnArgs.GetInt( "spawnflags" ) & JSF_AMBUSH ) &&
+		 StartPhase( READY, "BOTH_CEILING_CLING", true ) ) {
+		spawnArgs.SetBool( "ignore_alerts", true );
 		spawnArgs.SetInt( "ambushMoveType", move.moveType );
 		SetMoveType( MOVETYPE_STATIC );
 		physicsObj.SetLinearVelocity( vec3_zero );
@@ -722,7 +775,8 @@ void jkxJedi::SetCloaked( bool active ) {
 }
 
 void jkxJedi::CheckCloak( ) {
-	if ( !IsShadowtrooper( ) ) {
+	if ( !jkx::JediCloakSP( AcademyBehavior( ), IsShadowtrooper( ),
+							!idStr::Icmpn( spawnArgs.GetString( "npc_type" ), "shadowtrooper", 13 ) ) ) {
 		return;
 	}
 	const int painUntil = GetPainDebounceTime( );
@@ -7008,9 +7062,10 @@ void jkxJedi::UpdateWallRun( ) {
 
 void jkxJedi::ThinkNPC( ) {
 	const bool saberDroid = AcademyBehavior( ) && jkx::ForceClass( *this, "saber_droid" );
+	const bool autonomous = !aifl.scripted && !CinematicOwnsBehavior( );
 	if ( !saberDroid && jkx::AcademyForce( *this ) && !CultistDestroyer( ) ) {
-		UpdateJediForceJK3( *this, idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( ),
-							!gameLocal.inCinematic && !aifl.scripted, WeaponBusy( ) );
+		UpdateJediForceJK3( *this, idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( ), autonomous,
+							WeaponBusy( ) );
 	}
 	// Pain and other reactions can take over the pose before the next power update.
 	if ( CombatPhase( ) != FORCE_CAST && spawnArgs.FindKey( "npc_force_target" ) ) {
@@ -7023,7 +7078,7 @@ void jkxJedi::ThinkNPC( ) {
 	}
 	// READY returns movement ownership to native tactics. A completed combat
 	// reaction must not leave this controller parked like a cinematic actor.
-	if ( health > 0 && CombatPhase( ) == READY && !aifl.scripted && stateThread.IsIdle( ) && GetEnemy( ) != NULL &&
+	if ( health > 0 && CombatPhase( ) == READY && autonomous && stateThread.IsIdle( ) && GetEnemy( ) != NULL &&
 		 !aifl.scriptedEndWithIdle ) {
 		aifl.scriptedEndWithIdle = true;
 		if ( developer.GetBool( ) ) {
@@ -7064,6 +7119,19 @@ void jkxJedi::ThinkNPC( ) {
 		AcademyBehavior( ) &&
 		jkx::RunningAnim( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), jkx::gameVariant_t::JK3SP );
 	idAI::Think( );
+	// The half-gravity override belongs only to this movement step. A
+	// scripted special can take the rest of the tick after the SDK update.
+	if ( slowFall ) {
+		physicsObj.SetGravity( gravity );
+		if ( DebugActions( ) && gameLocal.isNewFrame ) {
+			gameLocal.Printf( "DUEL_SLOW_FALL t=%d actor=%s z=%.2f vz=%.2f ground=%d gravity=%.2f\n", gameLocal.time,
+							  GetName( ), physicsObj.GetOrigin( ).z, physicsObj.GetLinearVelocity( ).z,
+							  int( physicsObj.OnGround( ) ), gravity.z * 0.5f );
+		}
+		if ( physicsObj.OnGround( ) || health <= 0 || GetPhysics( ) != &physicsObj ) {
+			spawnArgs.Delete( "slowMoFall" );
+		}
+	}
 	if ( applyingFlipYaw && DebugActions( ) ) {
 		const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
 		gameLocal.Printf( "DUEL_FLIP_YAW t=%d actor=%s clip=%s launch=%.2f elapsed=%d actual=%.2f\n", gameLocal.time,
@@ -7089,18 +7157,20 @@ void jkxJedi::ThinkNPC( ) {
 						  GetName( ), gripRecovery, animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
 						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), int( recoveringChoke ) );
 	}
-	if ( slowFall ) {
-		physicsObj.SetGravity( gravity );
-		if ( DebugActions( ) && gameLocal.isNewFrame ) {
-			gameLocal.Printf( "DUEL_SLOW_FALL t=%d actor=%s z=%.2f vz=%.2f ground=%d gravity=%.2f\n", gameLocal.time,
-							  GetName( ), physicsObj.GetOrigin( ).z, physicsObj.GetLinearVelocity( ).z,
-							  int( physicsObj.OnGround( ) ), gravity.z * 0.5f );
-		}
-		if ( physicsObj.OnGround( ) || health <= 0 || GetPhysics( ) != &physicsObj ) {
-			spawnArgs.Delete( "slowMoFall" );
-		}
-	}
 	if ( !gameLocal.isNewFrame || health <= 0 ) {
+		return;
+	}
+	// Both Raven dispatchers give BS_CINEMATIC precedence over Jedi
+	// behavior. Recheck after the SDK tick, which can finish or install
+	// a script. Jedi combat itself uses ScriptedAnim for full-body moves.
+	if ( CinematicOwnsBehavior( ) ) {
+		spawnArgs.Delete( "duelAttackUntil" );
+		saberMoves.UpdateSaberLock( *this, true );
+		if ( aifl.scripted ) {
+			UpdatePhase( jk2::jediAttack_t::HOLD );
+		}
+		UpdateForcePower( );
+		UpdateBlade( );
 		return;
 	}
 	const int firstThink = spawnArgs.GetInt( "firstThinkTime" );
@@ -7333,13 +7403,13 @@ void jkxJedi::ThinkNPC( ) {
 							spawnArgs.GetInt( "force_heal_remaining" ) > 0;
 	const bool wetOffhand = heldSaberInWater && ActiveOffhandJK3( ) &&
 							!jkx::SaberLiquidBlocksSP( *this, jkx::SaberHiltDefinition( *OffhandHilt( ) ) );
-	const bool bladeActive =
-		!meditating && ( !AcademyBehavior( ) || spawnArgs.GetBool( "saber_equipped", "1" ) ) && !gripped &&
-		( !heldSaberInWater || wetOffhand ) && !spawnArgs.GetBool( "saberReturningUnlit" ) &&
-		( ( cinematic || aifl.scripted || gameLocal.inCinematic ) && spawnArgs.GetBool( "scriptSaberControl" )
-			  ? spawnArgs.GetBool( "saber_active" )
-			  : ( active ? ( !taunting || spawnArgs.GetBool( "saber_active" ) ) : idleBlade ) );
-	if ( !cinematic && !aifl.scripted && !gameLocal.inCinematic ) {
+	const bool bladeActive = !meditating && ( !AcademyBehavior( ) || spawnArgs.GetBool( "saber_equipped", "1" ) ) &&
+							 !gripped && ( !heldSaberInWater || wetOffhand ) &&
+							 !spawnArgs.GetBool( "saberReturningUnlit" ) &&
+							 ( aifl.scripted && spawnArgs.GetBool( "scriptSaberControl" )
+								   ? spawnArgs.GetBool( "saber_active" )
+								   : ( active ? ( !taunting || spawnArgs.GetBool( "saber_active" ) ) : idleBlade ) );
+	if ( !aifl.scripted ) {
 		spawnArgs.Delete( "scriptSaberControl" );
 	}
 	if ( bladeActive && !spawnArgs.GetBool( "saber_active" ) ) {

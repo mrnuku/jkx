@@ -1788,6 +1788,7 @@ static_assert( jkx::AllyJediDelay( 4501 ) == 500 );
 #include "N17GalakTest.inl"
 #include "N17SPTest.inl"
 #include "N17WalkerTest.inl"
+#include "J0JediTest.inl"
 #include "N18ReplicaTest.inl"
 #include "N18InfantryTest.inl"
 #include "src/game/jkx/jk3mp/ai/ActorState.h"

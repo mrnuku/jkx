@@ -469,6 +469,8 @@ Reuse N0–N9 wherever the same decisions apply. Give each specialist its own ve
 
 #### Jedi AI
 
+[J0 initialization](../jkx-jedi-source-inventory.md#j0-control-and-initialization) separates SP spawn and script ownership from Academy MP server cadence. J9 owns integrated takeover, skill and remote checks.
+
 Build on N1–N8 perception and movement, S0–S8 saber execution and F0–F9 Force decisions. Record both the chosen tactic and whether the receiving controller accepted it. Keep the existing Outcast duel behavior as a regression reference.
 
 | ID | Scope | Acceptance |

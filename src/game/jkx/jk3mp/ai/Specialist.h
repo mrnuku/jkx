@@ -1,6 +1,8 @@
 #pragma once
 
+#include "../../weapon/JK2CombatPolicy.h"
 #include "../../weapon/WeaponIdentity.h"
+#include "NPCSpawn.h"
 
 namespace jkx {
 
@@ -14,6 +16,12 @@ enum class specialistMP_t {
 	Droid,
 	Disabled
 };
+
+// NPC_Think halves the behavior interval on hard for higher-ranking
+// saber users. Grounded Fett shares tactics but keeps normal timing.
+constexpr int BehaviorIntervalJK3MP( specialistMP_t role, int skill, int rank ) {
+	return role == specialistMP_t::Jedi && skill >= 2 && rank > jk2::RANK_LT_JG ? NPC_BEGIN_MS / 2 : NPC_BEGIN_MS;
+}
 
 // NPC_RunBehavior tests the current weapon before class. Forced march
 // precedes the team switch, but comes after the large monsters and Fett.

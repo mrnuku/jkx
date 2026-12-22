@@ -9,6 +9,10 @@ static_assert( jkx::WalkerOrderSP( true, true, false ) == jkx::walkerOrder_t::Ho
 static_assert( jkx::WalkerOrderSP( true, false, true ) == jkx::walkerOrder_t::Hunt );
 
 using jkx::specialistMP_t;
+static_assert( jkx::BehaviorIntervalJK3MP( specialistMP_t::Jedi, 2, jk2::RANK_LT_JG ) == 100 );
+static_assert( jkx::BehaviorIntervalJK3MP( specialistMP_t::Jedi, 2, jk2::RANK_LT ) == 50 );
+static_assert( jkx::BehaviorIntervalJK3MP( specialistMP_t::Jedi, 1, jk2::RANK_CAPTAIN ) == 100 );
+static_assert( jkx::BehaviorIntervalJK3MP( specialistMP_t::Fett, 2, jk2::RANK_CAPTAIN ) == 100 );
 static_assert( jkx::SpecialistJK3MP( specialistMP_t::Rancor, jkx::weapon_t::WP_SABER, false, true, false ) ==
 			   specialistMP_t::Jedi );
 static_assert( jkx::SpecialistJK3MP( specialistMP_t::Fett, jkx::weapon_t::WP_BLASTER, true, true, false ) ==
