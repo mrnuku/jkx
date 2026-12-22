@@ -1361,3 +1361,28 @@ JK2SP 85f5846 and JK3SP d71d53e `NPC_Begin` honor entity health before profile d
 The two SP `NPC_RunBehavior` paths return on BS_CINEMATIC before autonomous Jedi behavior. At the native Think boundary, recheck ownership after SDK movement, release the half-gravity override before an early special return and keep saber locks, blade state and Force maintenance separate from attack replay. The pending J9 regression takes an opponent into scripted control, switches off the blade and returns to follow/default. Check no new attack during the shot, then renewed decisions and unchanged gravity after overlapping slow fall. Check Reborn 175 at every skill, Sith sword 188/250/313 and scepter 400 at every skill.
 
 JK2MP has no corresponding autonomous Jedi NPC loop. Academy MP `NPC.c` halves the server behavior interval on hard for a saber user above lieutenant junior grade. This is a weapon test, independent of the selected specialist set. The goal-only arena Jedi dispatch from 597ea628f still needs pursuit and combat requests. J9 must compare armed, disarmed and scripted server decisions against remote observers. The J0 Release build and fresh clangd checks cover compilation only.
+
+## J0 duelist spawners
+
+The Raven spawners in NPC_spawn (Outcast 85f5846 and Academy d71d53e)
+resolve class overrides before actor creation. Luke, Tavion and Desann
+replace NPC_type. Reborn and ShadowTrooper retain explicit types. Reborn
+tests Force user, fencer, acrobat and boss flags in that order. Draw zero
+selects the second generic Jedi but the first shadow trooper. Campaign
+runners retain cast overrides. Academy arena actors use server selection.
+JK2MP has no corresponding autonomous actor path.
+
+Academy shipped the three legacy Reborn profiles without their named skins.
+G_SetG2PlayerModel retains the model materials when skin registration fails.
+The imported profiles share the matching default forc_* materials when
+no override exists. Native BSP cases cover conflicting flags, explicit
+types, title-specific Tavion profiles and JK2MP exclusion. The Vulkan
+export produced 53 Jedi profiles with 25 distinct bindings. This checks
+asset availability. J9 still needs live actor, equipment and contact checks.
+
+Open dependencies include the Academy random trainee flag (Q3Academy
+character bindings, check all twelve modular combinations and SP player
+family exclusion) and the original Outcast Jedi and trainer assets
+(ExportJK2Duelist, verify meshes, skins and gaits). Outcast scripted and
+repeated spawns need campaign runner callback and count coverage before
+they can use the simple single-spawn path.

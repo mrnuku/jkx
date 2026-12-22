@@ -48,8 +48,115 @@ constexpr const char *RebornProfile( int flags, bool multiplayer ) {
 	return flags & 1 ? "reborn_dual" : flags & 2 ? "reborn_staff" : "reborn_new";
 }
 
+// SP_NPC_Reborn preserves NPC_type, otherwise the first matching flag wins.
+// This is the original Reborn family, separate from NPC_Reborn_New.
+constexpr const char *LegacyRebornProfile( int flags ) {
+	return flags & 1   ? "rebornforceuser"
+		   : flags & 2 ? "rebornfencer"
+		   : flags & 4 ? "rebornacrobat"
+		   : flags & 8 ? "rebornboss"
+					   : "reborn";
+}
+
+inline arenaNPC_t DuelistSpawner( const entityView_t &entities, int i, const entityString_t &type, bool academy,
+								  bool multiplayer ) {
+	if ( !academy && multiplayer ) {
+		return { };
+	}
+	const bool generic = entities.Equal( type, "NPC_spawner" );
+	const bool reborn  = entities.Equal( type, "NPC_Reborn" );
+	const bool shadow  = entities.Equal( type, "NPC_ShadowTrooper" );
+	const bool jedi	   = entities.Equal( type, "NPC_Jedi" );
+	if ( generic || reborn || shadow || jedi ) {
+		const entityString_t *npc = entities.Find( i, "NPC_type" );
+		if ( npc && npc->length ) {
+			const char *common[] = { "luke",		  "tavion",		   "desann",		  "reborn",
+									 "rebornboss",	  "rebornacrobat", "rebornforceuser", "rebornfencer",
+									 "shadowtrooper", "shadowtrooper2" };
+			for ( const char *role : common ) {
+				if ( entities.Equal( *npc, role ) ) {
+					return { role };
+				}
+			}
+			if ( academy ) {
+				const char *roles[] = { "jedi",	 "jedi2",	   "jedimaster", "jeditrainer",		 "kyle",
+										"alora", "alora_dual", "tavion_new", "tavion_sith_sword" };
+				for ( const char *role : roles ) {
+					if ( entities.Equal( *npc, role ) ) {
+						return { role };
+					}
+				}
+				if ( !multiplayer && entities.Equal( *npc, "kyle_boss" ) ) {
+					return { "kyle_boss" };
+				}
+				if ( !multiplayer && entities.Equal( *npc, "tavion_scepter" ) ) {
+					return { "tavion_scepter" };
+				}
+			}
+			return { };
+		}
+		if ( generic ) {
+			return { };
+		}
+	}
+	float value = 0;
+	bool  found;
+	if ( !entities.Scalar( i, "spawnflags", value, found ) || !( value >= 0 && value <= 65535 ) ||
+		 value != int( value ) ) {
+		return { };
+	}
+	const int flags = found ? int( value ) : 0;
+	if ( reborn ) {
+		return { LegacyRebornProfile( flags ) };
+	}
+	if ( shadow ) {
+		// The arena spawner picks the alternate on draw zero.
+		return multiplayer ? arenaNPC_t{ "shadowtrooper2", "shadowtrooper" } : arenaNPC_t{ "shadow_pair" };
+	}
+	// Named spawners replace NPC_type, even if a mapper supplied one.
+	if ( entities.Equal( type, "NPC_Luke" ) ) {
+		return { "luke" };
+	}
+	if ( entities.Equal( type, "NPC_Desann" ) ) {
+		return { "desann" };
+	}
+	if ( entities.Equal( type, "NPC_Tavion" ) ) {
+		return { "tavion" };
+	}
+	if ( !academy ) {
+		return { };
+	}
+	if ( jedi ) {
+		// RANDOM uses a modular player skin, never the default Jedi pair.
+		if ( flags & 4 ) {
+			return { };
+		}
+		if ( flags & 3 ) {
+			return { flags & 2 ? "jedimaster" : "jeditrainer" };
+		}
+		return multiplayer ? arenaNPC_t{ "jedi", "jedi2" } : arenaNPC_t{ "jedi_pair" };
+	}
+	if ( entities.Equal( type, "NPC_Kyle" ) ) {
+		return { !multiplayer && ( flags & 1 ) ? "kyle_boss" : "kyle" };
+	}
+	if ( entities.Equal( type, "NPC_Alora" ) ) {
+		return { flags & 1 ? "alora_dual" : "alora" };
+	}
+	if ( entities.Equal( type, "NPC_Tavion_New" ) ) {
+		if ( multiplayer ) {
+			return { flags & 1 ? "tavion_sith_sword" : "tavion_new" };
+		}
+		return { flags & 1 ? "tavion_scepter" : flags & 2 ? "tavion_sith_sword" : "tavion_new" };
+	}
+	return { };
+}
+
 inline arenaNPC_t AcademySpecialist( const entityView_t &entities, int i, const entityString_t &type,
 									 bool multiplayer ) {
+	const arenaNPC_t duelist = DuelistSpawner( entities, i, type, true, multiplayer );
+	if ( duelist.role ) {
+		return duelist;
+	}
 	const bool saber	= entities.Equal( type, "NPC_Cultist_Saber" );
 	const bool powers	= entities.Equal( type, "NPC_Cultist_Saber_Powers" );
 	const bool reborn	= entities.Equal( type, "NPC_Reborn_New" );

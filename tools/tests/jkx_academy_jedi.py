@@ -58,10 +58,13 @@ def roster():
                   mouse="jkxMouseDroid", remote_sp="jkxRemote", assassin_droid="jkxStormtrooper",
                   saber_droid="jkxJedi", saber_droid_training="jkxJedi")
     pairs = {}
-    for key, role in (("storm_pair", "stormtrooper"), ("ugnaught_pair", "ugnaught")):
+    for key, role in (("storm_pair", "stormtrooper"), ("ugnaught_pair", "ugnaught"), ("jedi_pair", "jedi")):
         pairs[key] = {"title": "jk3", "spawn_variants": "2"}
         pairs[key + "_1"] = {"inherit": "academy_" + role + "2"}
         pairs[key + "_2"] = {"inherit": "academy_" + role}
+    pairs["shadow_pair"] = {"title": "jk3", "spawn_variants": "2"}
+    pairs["shadow_pair_1"] = {"inherit": "academy_shadowtrooper"}
+    pairs["shadow_pair_2"] = {"inherit": "academy_shadowtrooper2"}
     pairs["storm_pair_2"]["voice_profile"] = "st1"
     infantry_models = {}
     seen = set()
@@ -196,7 +199,11 @@ def roster():
     assert infantry_models["gran"] == infantry_models["gran2"]
     assert len({infantry_models[name] for name in original_infantry}) == 7
     print(len(infantry_models), "Academy infantry profiles,", len(civilians), "civilians,", len(droids), "droids")
-    assert len(actors) == 45 and len(models) == 20, (len(actors), len(models))
+    assert {"rebornforceuser", "rebornfencer", "rebornacrobat", "shadowtrooper", "shadowtrooper2",
+            "jedi2", "jedimaster", "jeditrainer"} <= actors.keys()
+    legacy = ("rebornforceuser", "rebornfencer", "rebornacrobat")
+    assert len({actors[name]["model"] for name in legacy}) == 1
+    assert len(actors) == 53 and len(models) == 25, (len(actors), len(models))
     for name in ("rebornmaster", "rebornmasterdual", "rebornmasterstaff"):
         assert actors[name]["npc_class"] == "shadowtrooper" and actors[name]["health"] == "200"
     assert actors["rebornmaster"]["saber"] == "rebornmaster" and actors["rebornmaster"]["saberStylesKnown"] == "14"
