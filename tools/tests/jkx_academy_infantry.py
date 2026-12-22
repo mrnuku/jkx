@@ -329,7 +329,8 @@ def run(q4, skill, group):
         print(role, "victim health", before, "to", after)
         assert after < before
         if group == "bounty":
-            assert "JK3_BOBA actor=hunter count=0 weapon=e11" in section
+            weapon = "none" if gap < 128 else "e11"
+            assert f"JK3_BOBA actor=hunter count=0 weapon={weapon} " in section
             if gap < 128:
                 hits = list(map(int, re.findall(r"JK3_FLAME actor=hunter hit=victim damage=[1-5] t=(\d+)", section)))
                 assert "pose=BOTH_FORCELIGHTNING_HOLD" in section

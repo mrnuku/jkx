@@ -1,5 +1,7 @@
 #include "../../ai/JediTactics.h"
 #include "../weapon/MissileSpeed.h"
+#include "../../weapon/SpecialContact.h"
+#include "../../force/ChargedJump.h"
 
 // Academy AI_BobaFett.cpp. Tactical state lives with the actor, including
 // deadlines and encounter count. Movement and projectile creation stay native.
@@ -104,6 +106,7 @@ bool jkxStormtrooper::BobaPoint( bool sniper, bool respawn ) {
 		health = spawnArgs.GetInt( "health" );
 		spawnArgs.SetInt( "bobaCount", 1 + spawnArgs.GetInt( "bobaCount" ) );
 		spawnArgs.Delete( "bobaFlee" );
+		spawnArgs.Delete( "bobaRefuge" );
 		spawnArgs.Delete( "Boba_TacticsSelect" );
 		spawnArgs.Delete( "averageEnemyDirection" );
 		spawnArgs.Delete( "averageEnemyDirectionSamples" );
@@ -152,13 +155,63 @@ void jkxStormtrooper::Event_BobaRespawn( ) {
 	Show( );
 }
 
+void jkxStormtrooper::BobaPain( ) {
+	if ( !spawnArgs.GetInt( "flameTime" ) ) {
+		const char *damage = painDamageName ? painDamageName : "";
+		const int	length = idStr::Length( damage );
+		if ( !idStr::Icmpn( damage, "damage_saber_", 13 ) ||
+			 ( length > 6 && !idStr::Icmp( damage + length - 6, "_saber" ) ) ) {
+			spawnArgs.SetInt( "Boba_TacticsSelect", gameLocal.time );
+		}
+		return;
+	}
+	if ( BobaReceiver( ) && !jkx::TimerDone( spawnArgs, "flameTime", gameLocal.time ) ) {
+		// Raven's "falmeTime" lookup is misspelled. The independent flameTime
+		// timer still owns shutdown, so reassert the pose without extending it.
+		aifl.pain = false;
+		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Flame", 0 );
+		PlayCycle( ANIMCHANNEL_TORSO, "BOTH_FORCELIGHTNING_HOLD", 0 );
+	}
+}
+
+void jkxStormtrooper::BobaChangeWeapon( const char *attack ) {
+	if ( !idStr::Icmp( attack, spawnArgs.GetString( "weapon_attack" ) ) ) {
+		return;
+	}
+	spawnArgs.Delete( "bobaFireDelay" );
+	spawnArgs.Delete( "bobaFireTarget" );
+	ChangeWeaponSP( attack );
+	if ( !idStr::Icmp( attack, "none" ) ) {
+		// WP_NONE during a flame burst is temporary, not a disarm.
+		for ( int i = 0; i < attachments.Num( ); ++i ) {
+			idEntity *item = attachments[ i ].ent.GetEntity( );
+			if ( item && item->spawnArgs.GetBool( "weapon_attachment" ) ) {
+				item->Hide( );
+			}
+		}
+	} else {
+		EnsureWeaponAttachment( attack );
+	}
+	StartSound( "snd_weapon_change", SND_CHANNEL_ANY, 0, false, NULL );
+}
+
+void jkxStormtrooper::BobaStopFlameThrower( ) {
+	if ( !spawnArgs.GetInt( "flameTime" ) ) {
+		return;
+	}
+	spawnArgs.Delete( "flameTime" );
+	spawnArgs.Delete( "nextFlameTrace" );
+	spawnArgs.SetInt( "nextAttackDelay", gameLocal.time );
+	spawnArgs.SetInt( "Boba_TacticsSelect", gameLocal.time );
+	StopSound( SND_CHANNEL_WEAPON, false );
+}
+
 stateResult_t jkxStormtrooper::State_BobaFlame( const stateParms_t &parms ) {
 	if ( !jkx::TimerDone( spawnArgs, "flameTime", gameLocal.time ) && GetEnemy( ) && GetEnemy( )->health > 0 &&
 		 health > 0 && !aifl.scripted && !CinematicOwnsBehavior( ) && !spawnArgs.GetBool( "weapon_none" ) ) {
 		return SRESULT_WAIT;
 	}
-	spawnArgs.Delete( "flameTime" );
-	StopSound( SND_CHANNEL_WEAPON, false );
+	BobaStopFlameThrower( );
 	SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 3 );
 	return SRESULT_DONE;
 }
@@ -169,18 +222,19 @@ void jkxStormtrooper::BobaFireFlameThrower( ) {
 	}
 	spawnArgs.SetInt( "nextFlameTrace", gameLocal.time + 100 );
 	const int	 damage	 = DecisionDelay( 1, 5 );
-	const idVec3 start	 = physicsObj.GetOrigin( ) + idVec3( 0, 0, 40 );
+	const idVec3 start	 = jkx::OutcastActorOrigin( *this ) + idVec3( 0, 0, 40 );
 	idVec3		 forward = viewAxis[ 0 ];
 	forward.z			 = 0;
-	forward.Normalize( );
 	trace_t trace;
-	gameLocal.TraceBounds( this, trace, start, start + forward * 150, physicsObj.GetBounds( ), MASK_SHOT_BOUNDINGBOX,
-						   this );
+	// Raven computes half-extents but actually traces the full hull. Q4
+	// uses feet for the local bounds, Raven puts zero 24 units above them.
+	const idBounds hull = physicsObj.GetBounds( ).Translate( idVec3( 0, 0, -24 ) );
+	gameLocal.TraceBounds( this, trace, start, start + forward * 150, hull, MASK_SHOT_BOUNDINGBOX, this );
 	idEntity *hit = gameLocal.GetTraceEntity( trace );
 	if ( hit && hit->fl.takedamage ) {
 		hit->Damage( this, this, forward, "damage_boba_flame", float( damage ), INVALID_JOINT );
 		if ( hit->health > 0 && hit->IsType( idActor::Type ) ) {
-			hit->GetPhysics( )->SetLinearVelocity( hit->GetPhysics( )->GetLinearVelocity( ) + forward * 30 );
+			jkx::ContactThrowSP( *static_cast<idActor *>( hit ), forward, 30 );
 		}
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "JK3_FLAME actor=%s hit=%s damage=%d t=%d pose=%s\n", GetName( ), hit->GetName( ), damage,
@@ -193,10 +247,20 @@ void jkxStormtrooper::BobaTacticsSelect( float distance, int count ) {
 	const int now = gameLocal.time;
 	spawnArgs.SetInt( "Boba_TacticsSelect", now + DecisionDelay( 8000, 15000 ) );
 	const char *attack = "e11";
-	if ( distance < 128 ) {
+	if ( GetEnemy( )->health <= 0 ) {
+		attack = "e11";
+	} else if ( distance < 128 ) {
 		if ( jkx::TimerDone( spawnArgs, "nextFlameDelay", now ) ) {
-			spawnArgs.SetInt( "flameTime", now + 3000 );
-			spawnArgs.SetInt( "nextFlameDelay", now + 6000 );
+			attack = "none";
+			BobaChangeWeapon( attack );
+			if ( !jkx::TimerDone( spawnArgs, "nextAttackDelay", now ) ) {
+				spawnArgs.SetInt( "Boba_TacticsSelect", spawnArgs.GetInt( "nextAttackDelay" ) );
+				return;
+			}
+			spawnArgs.SetInt( "flameTime", now + jkx::BOBA_FLAME_MS );
+			spawnArgs.SetInt( "nextAttackDelay", now + jkx::BOBA_FLAME_MS );
+			spawnArgs.SetInt( "Boba_TacticsSelect", now + jkx::BOBA_FLAME_MS );
+			spawnArgs.SetInt( "nextFlameDelay", now + 2 * jkx::BOBA_FLAME_MS );
 			StopMove( MOVE_STATUS_DONE );
 			SetAnimState( ANIMCHANNEL_TORSO, "Torso_Flame", 0 );
 			PlayCycle( ANIMCHANNEL_TORSO, "BOTH_FORCELIGHTNING_HOLD", 0 );
@@ -221,11 +285,7 @@ void jkxStormtrooper::BobaTacticsSelect( float distance, int count ) {
 			StopMove( MOVE_STATUS_DONE );
 		}
 	}
-	if ( idStr::Icmp( attack, spawnArgs.GetString( "weapon_attack" ) ) ) {
-		spawnArgs.Delete( "bobaFireDelay" );
-		ChangeWeaponSP( attack );
-		spawnArgs.SetBool( "alt_fire", false );
-	}
+	BobaChangeWeapon( attack );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JK3_BOBA actor=%s count=%d weapon=%s flame=%d t=%d\n", GetName( ), count, attack,
 						  spawnArgs.GetInt( "flameTime" ), now );
@@ -293,6 +353,9 @@ bool jkxStormtrooper::BobaStopKnockdown( const idVec3 &direction, bool force ) {
 	if ( response == jkx::bobaResponse_t::Fall ) {
 		return false;
 	}
+	if ( response == jkx::bobaResponse_t::Roll || response == jkx::bobaResponse_t::Flip ) {
+		SetPainDebounceTime( 0 );
+	}
 	if ( spawnArgs.FindKey( "specialistClip" ) ) {
 		// A repeated evasion request cannot rebind the active reaction.
 		// In particular, do not release an existing roll's crouch hull.
@@ -305,7 +368,8 @@ bool jkxStormtrooper::BobaStopKnockdown( const idVec3 &direction, bool force ) {
 	const bool	 roll	  = response == jkx::bobaResponse_t::Roll;
 	const char	*suffix[] = { "F", "B", "L", "R" };
 	const idVec3 axes[]	  = { yaw[ 0 ], -yaw[ 0 ], yaw[ 1 ], -yaw[ 1 ] };
-	if ( !physicsObj.OnGround( ) ) {
+	if ( !physicsObj.OnGround( ) || ( !roll && !jkx::ChargedJumpReadySP( spawnArgs.GetInt( "force_jump_level", "3" ),
+																		 physicsObj.OnGround( ), false, health ) ) ) {
 		return true;
 	}
 	if ( roll ) {
@@ -330,7 +394,9 @@ bool jkxStormtrooper::BobaStopKnockdown( const idVec3 &direction, bool force ) {
 	if ( roll ) {
 		physicsObj.ApplyImpulse( 0, physicsObj.GetOrigin( ), axes[ side ] * ( 200 * physicsObj.GetMass( ) ) );
 	} else {
-		velocity += axes[ side ] * 100;
+		// WP_GetVelocityForForceJump's second VectorMA keeps only the
+		// rightward push. Forward/backward still choose the animation.
+		velocity -= yaw[ 1 ] * jkx::ChargedJumpRight( side < 2, side == 3 ? 1 : side == 2 ? -1 : 0 );
 		velocity.z += 280;
 		physicsObj.SetLinearVelocity( velocity );
 	}
@@ -347,7 +413,7 @@ bool jkxStormtrooper::BobaUpdate( ) {
 	if ( now < spawnArgs.GetInt( "bobaEvadeUntil" ) && !IsHoldingPosition( ) && RangedChaseEnabled( ) ) {
 		if ( physicsObj.OnGround( ) && !move.fl.moving ) {
 			const float distance =
-				spawnArgs.GetFloat( "runSpeed", "300" ) * MS2SEC( spawnArgs.GetInt( "bobaEvadeUntil" ) - now );
+				spawnArgs.GetFloat( "run_speed", "300" ) * MS2SEC( spawnArgs.GetInt( "bobaEvadeUntil" ) - now );
 			MoveTo( physicsObj.GetOrigin( ) + spawnArgs.GetVector( "bobaEvadeDirection" ) * distance, 8 );
 		}
 		TurnToward( enemy.lastKnownPosition );
@@ -357,14 +423,16 @@ bool jkxStormtrooper::BobaUpdate( ) {
 	if ( health < spawnArgs.GetInt( "health" ) / 10 && !spawnArgs.GetInt( "bobaFlee" ) &&
 		 now >= spawnArgs.GetInt( "bobaRetry" ) ) {
 		if ( BobaPoint( false, false ) ) {
+			spawnArgs.SetVector( "bobaRefuge", move.moveDest );
 			spawnArgs.SetInt( "bobaFlee", now + DecisionDelay( 5000, 10000 ) + jkx::BobaFleeBonus( count ) );
 		} else {
 			spawnArgs.SetInt( "bobaRetry", now + 1000 );
 		}
 	}
 	const int flee = spawnArgs.GetInt( "bobaFlee" );
-	if ( flee &&
-		 ( now - enemy.lastVisibleTime >= 10000 || ( move.moveDest - physicsObj.GetOrigin( ) ).LengthSqr( ) < 2500 ) ) {
+	if ( flee && !spawnArgs.GetInt( "flameTime" ) &&
+		 ( now - enemy.lastVisibleTime >= 10000 ||
+		   ( spawnArgs.GetVector( "bobaRefuge" ) - physicsObj.GetOrigin( ) ).LengthSqr( ) < 2500 ) ) {
 		if ( !IsHidden( ) ) {
 			if ( spawnArgs.GetInt( "jetPackTime" ) ) {
 				FlyStopJK3( );
@@ -374,7 +442,7 @@ bool jkxStormtrooper::BobaUpdate( ) {
 		}
 		return true;
 	}
-	const float distance = ( enemy.lastKnownPosition - physicsObj.GetOrigin( ) ).Length( );
+	const float distance = ( GetEnemy( )->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).Length( );
 	if ( !flee && jkx::TimerDone( spawnArgs, "Boba_TacticsSelect", now ) ) {
 		BobaTacticsSelect( distance, count );
 	}
@@ -386,8 +454,28 @@ bool jkxStormtrooper::BobaUpdate( ) {
 			}
 			return true;
 		}
-		spawnArgs.Delete( "flameTime" );
-		StopSound( SND_CHANNEL_WEAPON, false );
+		BobaStopFlameThrower( );
+	}
+	if ( flee ) {
+		// The retreat clock counts time away from the fight. Do not lose the
+		// original combat point when jump backing-up replaces the move goal.
+		if ( now >= spawnArgs.GetInt( "bobaFleeThink" ) ) {
+			spawnArgs.SetInt( "bobaFleeThink", now + 100 );
+			spawnArgs.SetInt( "bobaFlee", flee + 100 );
+		}
+		const idVec3 refuge = spawnArgs.GetVector( "bobaRefuge" );
+		const bool	 route	= move.fl.moving || MoveTo( refuge, 8 );
+		if ( move.fl.blocked &&
+			 jkx::BobaBlockedJump( false, move.moveType == MOVETYPE_FLY, now - move.lastMoveTime ) ) {
+			if ( now - enemy.lastVisibleTime >= 1000 &&
+				 ( refuge - physicsObj.GetOrigin( ) ).LengthSqr( ) < 200 * 200 ) {
+				SetOrigin( refuge );
+				ClearPathAfterRelocation( );
+			} else {
+				CheckJetJump( false, route ? &refuge : &enemy.lastKnownPosition );
+			}
+		}
+		return true;
 	}
 	if ( !flee && spawnArgs.FindKey( "bobaPerch" ) ) {
 		idEntityPtr<idEntity> point;
@@ -416,35 +504,26 @@ bool jkxStormtrooper::BobaUpdate( ) {
 			spawnArgs.Delete( "perchBlocked" );
 		} else if ( !spawnArgs.FindKey( "perchBlocked" ) ) {
 			spawnArgs.SetInt( "perchBlocked", now );
-		} else if ( now - spawnArgs.GetInt( "perchBlocked" ) > 3000 && CheckJetJump( false, &perch ) ) {
+		} else if ( jkx::BobaBlockedJump( true, move.moveType == MOVETYPE_FLY,
+										  now - spawnArgs.GetInt( "perchBlocked" ) ) &&
+					CheckJetJump( false, &perch ) ) {
 			spawnArgs.Delete( "perchBlocked" );
 			return true;
 		}
 		if ( !jkx::BobaSniperReady( range, now - enemy.lastVisibleTime ) ) {
 			return true;
 		}
-	} else if ( !flee && CheckJetJump( false ) ) {
-		return true;
-	}
-	if ( !flee && !spawnArgs.FindKey( "bobaPerch" ) && !physicsObj.OnGround( ) && !spawnArgs.GetInt( "jetPackTime" ) &&
-		 physicsObj.GetLinearVelocity( ).z > 0 && jkx::TimerDone( spawnArgs, "jetRecharge", now ) &&
-		 !DecisionDelay( 0, 10 ) ) {
-		FlyStartJK3( DecisionDelay( 3000, 10000 ) );
 	}
 	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
 	if ( !flee && weapon != jkx::weapon_t::WP_DISRUPTOR && !IsHoldingPosition( ) && RangedChaseEnabled( ) &&
 		 ( !enemy.fl.visible || distance > 256 ) && move.moveCommand != MOVE_TO_ENEMY ) {
 		MoveToEnemy( );
 	}
-	if ( weapon == jkx::weapon_t::WP_BLASTER && jkx::TimerDone( spawnArgs, "nextBlasterAltFireDecide", now ) ) {
-		const bool alt = DecisionDelay( 0, count * 2 + 3 ) > 2;
-		SetAlternateFire( alt );
-		spawnArgs.SetInt( "nextBlasterAltFireDecide",
-						  now + ( alt ? DecisionDelay( 3000, 8000 ) : DecisionDelay( 2000, 5000 ) ) );
+	if ( !spawnArgs.GetInt( "bobaFireDelay" ) &&
+		 ( !jkx::BobaFireReady( weapon, distance, now - enemy.lastVisibleTime ) ||
+		   !jkx::TimerDone( spawnArgs, "nextAttackDelay", now ) ) ) {
+		return true;
 	}
-	if ( now - enemy.lastVisibleTime < 1000 && jkx::TimerDone( spawnArgs, "nextAttackDelay", now ) &&
-		 ( weapon != jkx::weapon_t::WP_ROCKET_LAUNCHER || distance > 400 ) ) {
-		UpdateAction( );
-	}
+	UpdateAction( );
 	return true;
 }

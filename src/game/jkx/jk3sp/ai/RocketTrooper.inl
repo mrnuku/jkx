@@ -1,5 +1,6 @@
 #include "../../weapon/SaberOffense.h"
 #include "RocketTrooper.h"
+#include "../../ai/ClearPath.h"
 
 // NPC_Spawn starts this profile in flight before acquiring a target.
 void jkxStormtrooper::OfficerFlightJK3( ) {
@@ -156,21 +157,23 @@ bool jkxStormtrooper::FlyStartJK3( int duration ) {
 		return false;
 	}
 	const idVec3 origin = physicsObj.GetOrigin( );
-	trace_t		 trace;
-	gameLocal.TraceBounds( this, trace, origin, origin + idVec3( 0, 0, 32 ), physicsObj.GetBounds( ), MASK_MONSTERSOLID,
-						   this );
-	if ( trace.fraction < 1 ) {
-		return false;
+	const bool	 boba	= !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" );
+	if ( boba && !duration ) {
+		duration = DecisionDelay( 3000, 10000 );
 	}
-	spawnArgs.SetInt( "jetPackTime", duration ? gameLocal.time + duration : -1 );
+	spawnArgs.SetInt( "jetPackTime", jkx::JetDeadlineJK3( boba, gameLocal.time, duration ) );
+	spawnArgs.SetBool( "jetAirborne", !physicsObj.OnGround( ) );
 	spawnArgs.SetInt( "heightChange", 0 );
 	SetMoveType( MOVETYPE_FLY );
 	physicsObj.UseFlyMove( true );
 	StartSound( "snd_takeoff", SND_CHANNEL_ITEM, 0, false, NULL );
 	StartSound( "snd_jet", SND_CHANNEL_BODY, 0, false, NULL );
-	idVec3 velocity = physicsObj.GetLinearVelocity( );
-	velocity.z		= DecisionDelay( 50, 125 );
-	physicsObj.SetLinearVelocity( velocity );
+	// Preserve the impulse of a jump or shove already in progress.
+	if ( physicsObj.OnGround( ) && !boba && !legsAnim.GetStateThread( ).CurrentStateIs( "JumpAnim" ) ) {
+		idVec3 velocity = physicsObj.GetLinearVelocity( );
+		velocity.z		= DecisionDelay( 50, 125 );
+		physicsObj.SetLinearVelocity( velocity );
+	}
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JK3_JET actor=%s start=%d until=%d z=%g\n", GetName( ), gameLocal.time,
 						  spawnArgs.GetInt( "jetPackTime" ), origin.z );
@@ -193,6 +196,7 @@ void jkxStormtrooper::RocketeersAvoidDangerousFalls( ) {
 
 void jkxStormtrooper::FlyStopJK3( ) {
 	spawnArgs.Delete( "jetPackTime" );
+	spawnArgs.Delete( "jetAirborne" );
 	spawnArgs.Delete( "officerJet" );
 	spawnArgs.Delete( "jetTargetVisible" );
 	spawnArgs.Delete( "jetStrafeTime" );
@@ -200,7 +204,7 @@ void jkxStormtrooper::FlyStopJK3( ) {
 	spawnArgs.Delete( "jetBackoffDelay" );
 	spawnArgs.Delete( "backoffTime" );
 	StopSound( SND_CHANNEL_BODY, false );
-	if ( health > 0 && !IsHidden( ) && !CinematicOwnsBehavior( ) ) {
+	if ( !IsHidden( ) && !CinematicOwnsBehavior( ) ) {
 		StartSound( "snd_land", SND_CHANNEL_ITEM, 0, false, NULL );
 	}
 	spawnArgs.SetInt( "jetRecharge", gameLocal.time + DecisionDelay( 1000, 5000 ) );
@@ -263,6 +267,8 @@ void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 	}
 	if ( idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" ) ) {
 		idAI::AdjustFlySpeed( velocity );
+		// NPC_BSSeeker_Default sends Fett to attack or patrol before
+		// Seeker_FollowPlayer's expired-timer descent can run.
 		if ( !enemy.ent ) {
 			return;
 		}
@@ -396,15 +402,18 @@ void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 // ballistic request. The physics hull has to clear the entire arc.
 bool jkxStormtrooper::CheckJetJump( bool rocket, const idVec3 *blockedGoal ) {
 	const int now = gameLocal.time;
-	if ( !physicsObj.OnGround( ) || spawnArgs.GetInt( "jetPackTime" ) || !spawnArgs.GetBool( "nav_can_jump" ) ||
-		 spawnArgs.GetBool( "no_acrobatics" ) || IsHoldingPosition( ) || !RangedChaseEnabled( ) ||
-		 now < spawnArgs.GetInt( "jumpNextCheckTime" ) || now < spawnArgs.GetInt( "jumpChaseDebounce" ) ) {
+	if ( spawnArgs.GetInt( "jetPackTime" ) || IsHoldingPosition( ) || !RangedChaseEnabled( ) ) {
 		return false;
+	}
+	// Boba_DoSniper and Boba_Flee supply an actual blocked or remembered
+	// destination. They do not use RT_CheckJump's combat-point or FOV gates.
+	if ( !rocket ) {
+		return blockedGoal && TryJumpEdgeJK3( *blockedGoal );
 	}
 	const idVec3 origin = physicsObj.GetOrigin( );
 	// RT_CheckJump normally tries a clear combat point before jumping
 	// at the enemy. Preserve existing orders and let Q4 own reservations.
-	if ( rocket && !blockedGoal && !move.fl.moving && !spawnArgs.GetInt( "cp_point" ) &&
+	if ( !blockedGoal && !move.fl.moving && !spawnArgs.GetInt( "cp_point" ) &&
 		 !spawnArgs.FindKey( "squadPointFlags" ) && CanAcceptSquadGoal( ) &&
 		 jkx::TimerDone( spawnArgs, "roamTime", now ) && DecisionDelay( 0, 9 ) ) {
 		const float horizontal = ( enemy.lastKnownPosition - origin ).ToVec2( ).LengthSqr( );
@@ -416,58 +425,27 @@ bool jkxStormtrooper::CheckJetJump( bool rocket, const idVec3 *blockedGoal ) {
 			return false;
 		}
 	}
-	const bool	 goal	= rocket && move.fl.moving && move.moveCommand == MOVE_TO_POSITION;
+	const bool	 goal	= move.fl.moving && move.moveCommand == MOVE_TO_POSITION;
 	const idVec3 target = blockedGoal ? *blockedGoal : goal ? move.moveDest : enemy.lastKnownPosition;
 	const idVec3 delta	= target - origin;
-	const float	 span	= delta.ToVec2( ).Length( );
-	if ( !blockedGoal && !jkx::JetJumpRange( rocket, span, delta.z ) ) {
-		return false;
-	}
-	const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
-	if ( jk2::InKnockdown( legs, now ) || jkx::SpinFlipOrRollPose( legs.AnimFullName( ) ) ) {
+	if ( !blockedGoal && ( !jkx::JetJumpRange( true, delta.ToVec2( ).Length( ), delta.z ) ||
+						   jkx::ClearPathToSpot( *this, goal ? NULL : GetEnemy( ), target ) ) ) {
 		return false;
 	}
 	const idAngles direction = ( delta * viewAxis.Transpose( ) ).ToAngles( );
-	const bool	   blocked	 = move.fl.blocked && now - move.lastMoveTime >= 2000;
-	if ( !blockedGoal && !blocked &&
-		 ( ( !enemy.fl.visible && now - enemy.lastVisibleTime > 500 ) ||
-		   idMath::Fabs( idMath::AngleNormalize180( direction.yaw ) ) > 20 ||
-		   idMath::Fabs( idMath::AngleNormalize180( direction.pitch ) ) > 60 ) ) {
+	const bool	   direct	 = jkx::JetJumpSightJK3( enemy.fl.visible, now - enemy.lastVisibleTime,
+													 idMath::Fabs( idMath::AngleNormalize180( direction.yaw ) ),
+													 idMath::Fabs( idMath::AngleNormalize180( direction.pitch ) ) );
+	if ( !blockedGoal && !direct && ( !move.fl.blocked || now - move.lastMoveTime < 2000 ) ) {
 		return false;
 	}
-	if ( !blockedGoal ) {
-		trace_t path;
-		gameLocal.TraceBounds( this, path, origin, target, physicsObj.GetBounds( ), MASK_MONSTERSOLID, this );
-		if ( path.fraction == 1 || gameLocal.GetTraceEntity( path ) == GetEnemy( ) ) {
-			return false;
-		}
-	}
-	spawnArgs.SetInt( "jumpNextCheckTime", now + DecisionDelay( 1000, 2000 ) );
-
-	trace_t		 floor;
-	gameLocal.TracePoint( this, floor, target + idVec3( 0, 0, 1 ), target + idVec3( 0, 0, -72 ), MASK_SOLID, this );
-	if ( floor.fraction >= 1 || floor.c.normal.z < 0.7f ) {
+	// Both calls in RT_CheckJump are position jumps, even when the point
+	// was obtained from an enemy. Do not select an adjacent landing slot.
+	const idVec3 destination = !blockedGoal && !direct && move.fl.moving ? move.moveDest : target;
+	if ( !TryJumpEdgeJK3( destination ) ) {
 		return false;
 	}
-	if ( delta.LengthSqr( ) < 1 ) {
-		return false;
-	}
-	const float travel = delta.Length( ) / idMath::ClampFloat( 30, 500, delta.Length( ) );
-	const float speed  = ( delta / travel - physicsObj.GetGravity( ) * ( 0.5f * travel ) ).Length( );
-	idVec3		aim;
-	if ( !PredictTrajectory( origin, target, speed, physicsObj.GetGravity( ), physicsObj.GetClipModel( ),
-							 MASK_MONSTERSOLID, 1024, this, ( blockedGoal || goal ) ? NULL : GetEnemy( ), 0, aim ) ) {
-		return false;
-	}
-	StopMove( MOVE_STATUS_DONE );
-	physicsObj.SetLinearVelocity( aim * speed );
-	if ( rocket ) {
-		spawnArgs.SetInt( "jumpJetUntil", now + DecisionDelay( 800, 1500 ) );
-		StartSound( "snd_takeoff", SND_CHANNEL_ITEM, 0, false, NULL );
-	}
-	if ( DebugActions( ) ) {
-		gameLocal.Printf( "JK3_JUMP actor=%s t=%d goal=%s speed=%.1f\n", GetName( ), now, target.ToString( ), speed );
-	}
+	spawnArgs.SetInt( "jumpJetUntil", now + DecisionDelay( 800, 1500 ) );
 	return true;
 }
 
@@ -482,10 +460,6 @@ bool jkxStormtrooper::RocketTrooperJK3( ) {
 		   !idStr::Icmp( rank, "lt_comm" ) || !idStr::Icmp( rank, "commander" ) || !idStr::Icmp( rank, "captain" ) ) ) {
 		if ( !spawnArgs.GetInt( "jetPackTime" ) ) {
 			FlyStartJK3( 0 );
-		} else if ( gameLocal.time >= spawnArgs.GetInt( "jetDecision" ) ) {
-			idVec3 velocity = physicsObj.GetLinearVelocity( );
-			velocity.z		= DecisionDelay( 50, 125 );
-			physicsObj.SetLinearVelocity( velocity );
 		}
 	}
 	if ( !spawnArgs.GetInt( "jetPackTime" ) ) {

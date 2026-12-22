@@ -151,6 +151,14 @@ void jkxStormtrooper::UpdateWeaponPresentation( ) {
 // Both campaign NPC_ST_Pain paths change posture before the common pain sequence.
 bool jkxStormtrooper::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction,
 							int location ) {
+	if ( AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
+		// NPC_Pain runs Fett's extra reaction after generic pain and its targets.
+		const bool reacted = jkxNPC::Pain( inflictor, attacker, damage, direction, location );
+		if ( health > 0 && !spawnArgs.GetBool( "ignore_pain" ) ) {
+			BobaPain( );
+		}
+		return reacted;
+	}
 	// NPC_PainFunc assigns generic pain to Tuskens. The separate
 	// NPC_Tusken_Pain callback in AI_Tusken.cpp was never registered.
 	if ( ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) ||
@@ -207,8 +215,16 @@ bool jkxStormtrooper::CheckActions( ) {
 		if ( weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER || weapon == jkx::weapon_t::WP_DISRUPTOR ) {
 			SetAlternateFire( spawnArgs.GetInt( "bobaFireDelay" ) != 0 );
 			spawnArgs.Delete( "bobaFireDelay" );
-			const int wait = DecisionDelay( 1000, weapon == jkx::weapon_t::WP_DISRUPTOR ? 4000 : 2000 );
-			spawnArgs.SetInt( "nextAttackDelay", gameLocal.time + wait );
+			spawnArgs.Delete( "bobaFireTarget" );
+		} else if ( weapon == jkx::weapon_t::WP_BLASTER &&
+					jkx::TimerDone( spawnArgs, "nextBlasterAltFireDecide", gameLocal.time ) ) {
+			const int  now = gameLocal.time;
+			const bool alt = DecisionDelay( 0, spawnArgs.GetInt( "bobaCount" ) * 2 + 3 ) > 2;
+			if ( alt != spawnArgs.GetBool( "alt_fire" ) ) {
+				SetAlternateFire( alt );
+			}
+			spawnArgs.SetInt( "nextBlasterAltFireDecide",
+							  now + ( alt ? DecisionDelay( 3000, 8000 ) : DecisionDelay( 2000, 5000 ) ) );
 		}
 	}
 	return accepted;
@@ -239,6 +255,38 @@ bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum 
 			   jkx::TimerDone( spawnArgs, "attackDelay", gameLocal.time ) &&
 			   gameLocal.time >= spawnArgs.GetInt( "shotTime" );
 	}
+	if ( BobaReceiver( ) ) {
+		// Academy calls Boba_FireDecide even on the obstructed branch
+		// of Jedi_Combat. Do not apply a second ST squad shot lottery.
+		if ( spawnArgs.GetBool( "no_ranged_fire" ) || ProtectedOpponent( GetEnemy( ) ) ) {
+			return false;
+		}
+		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+		if ( weapon == jkx::weapon_t::WP_DISRUPTOR || weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER ) {
+			const int now	 = gameLocal.time;
+			const int target = gameLocal.GetSpawnId( GetEnemy( ) );
+			const int delay	 = spawnArgs.GetInt( "bobaFireDelay" );
+			if ( delay && target != spawnArgs.GetInt( "bobaFireTarget" ) ) {
+				spawnArgs.Delete( "bobaFireDelay" );
+				return false;
+			}
+			if ( delay ) {
+				return now >= delay;
+			}
+			const int wait = DecisionDelay( 1000, weapon == jkx::weapon_t::WP_DISRUPTOR ? 4000 : 2000 );
+			spawnArgs.SetInt( "nextAttackDelay", now + wait );
+			if ( DecisionDelay( 0, 3 ) == 0 ) {
+				spawnArgs.SetInt( "bobaFireDelay", now + DecisionDelay( 1000, 3000 ) );
+				spawnArgs.SetInt( "bobaFireTarget", target );
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "JK3_BOBA_CHARGE actor=%s t=%d fire=%d\n", GetName( ), now,
+									  spawnArgs.GetInt( "bobaFireDelay" ) );
+				}
+				return false;
+			}
+		}
+		return weapon != jkx::weapon_t::WP_NONE;
+	}
 	const bool available = InfantryShotAvailable( *static_cast<idActor *>( GetEnemy( ) ) );
 	if ( AcademyBehavior( ) && jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_NOGHRI_STICK ) {
 		const int deadline = spawnArgs.GetInt( "noghriFireDelay" );
@@ -251,28 +299,6 @@ bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum 
 			spawnArgs.SetInt( "noghriFireDelay", gameLocal.time + DecisionDelay( 1500, 2000 ) );
 			spawnArgs.SetInt( "noghriTarget", gameLocal.GetSpawnId( GetEnemy( ) ) );
 			return false;
-		}
-	}
-	if ( BobaReceiver( ) ) {
-		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
-		if ( weapon == jkx::weapon_t::WP_DISRUPTOR || weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER ) {
-			const int now	 = gameLocal.time;
-			const int target = gameLocal.GetSpawnId( GetEnemy( ) );
-			const int delay	 = spawnArgs.GetInt( "bobaFireDelay" );
-			if ( !available || ( delay && target != spawnArgs.GetInt( "bobaFireTarget" ) ) ) {
-				spawnArgs.Delete( "bobaFireDelay" );
-				return false;
-			}
-			if ( !delay && DecisionDelay( 0, 3 ) == 0 ) {
-				spawnArgs.SetInt( "bobaFireDelay", now + DecisionDelay( 1000, 3000 ) );
-				spawnArgs.SetInt( "bobaFireTarget", target );
-				if ( DebugActions( ) ) {
-					gameLocal.Printf( "JK3_BOBA_CHARGE actor=%s t=%d fire=%d\n", GetName( ), now,
-									  spawnArgs.GetInt( "bobaFireDelay" ) );
-				}
-				return false;
-			}
-			return !delay || now >= delay;
 		}
 	}
 	if ( !AcademyBehavior( ) || idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" ) ||
@@ -768,6 +794,11 @@ bool jkxStormtrooper::CheckSurrender( ) {
 // WaitingForOrder and staff falls can bypass ThinkNPC entirely. Relinquish
 // specialist animation and hull ownership before the new order binds its pose.
 void jkxStormtrooper::Think( ) {
+	if ( AcademyBehavior( ) && spawnArgs.GetInt( "flameTime" ) &&
+		 ( !BobaReceiver( ) || !enemy.ent || enemy.ent->health <= 0 || spawnArgs.GetBool( "weapon_none" ) ||
+		   jkx::TimerDone( spawnArgs, "flameTime", gameLocal.time ) ) ) {
+		BobaStopFlameThrower( );
+	}
 	if ( AcademyBehavior( ) && spawnArgs.GetBool( "duelJumping" ) && physicsObj.HasGroundContacts( ) &&
 		 physicsObj.GetLinearVelocity( ).z <= 0.0f ) {
 		spawnArgs.Delete( "duelJumping" );
@@ -841,7 +872,7 @@ void jkxStormtrooper::ThinkNPC( ) {
 		spawnArgs.Delete( "noghriTarget" );
 	}
 	if ( spawnArgs.GetInt( "bobaFireDelay" ) &&
-		 ( !enemy.ent || !enemy.fl.visible || !BobaReceiver( ) || spawnArgs.FindKey( "specialistClip" ) ||
+		 ( !enemy.ent || enemy.ent->health <= 0 || !BobaReceiver( ) || spawnArgs.FindKey( "specialistClip" ) ||
 		   spawnArgs.GetInt( "bobaFireTarget" ) != gameLocal.GetSpawnId( GetEnemy( ) ) ) ) {
 		spawnArgs.Delete( "bobaFireDelay" );
 	}
@@ -856,11 +887,35 @@ void jkxStormtrooper::ThinkNPC( ) {
 		OfficerFlightJK3( );
 	}
 	const int end = spawnArgs.GetInt( "jetPackTime" );
+	bool	  landed = false;
+	if ( end && health > 0 ) {
+		// PM_CrashLand only reacts to a new floor contact. Q4's
+		// idPhysics_Monster::CheckGround clears onGround while flying.
+		const idVec3 feet = physicsObj.GetOrigin( );
+		trace_t		 floor;
+		gameLocal.TraceBounds( this, floor, feet, feet - idVec3( 0, 0, 0.25f ), physicsObj.GetBounds( ),
+							   physicsObj.GetClipMask( ), this );
+		const bool airborne = floor.fraction >= 1 || floor.c.normal.z < 0.7f;
+		if ( airborne != spawnArgs.GetBool( "jetAirborne" ) ) {
+			spawnArgs.SetBool( "jetAirborne", airborne );
+			if ( !airborne ) {
+				const bool boba	   = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" );
+				const bool officer = spawnArgs.GetBool( "officerJet" ) || spawnArgs.GetInt( "rank" ) >= jk2::RANK_LT;
+				if ( jkx::JetBounceJK3( boba, officer ) ) {
+					idVec3 velocity = physicsObj.GetLinearVelocity( );
+					velocity.z += 100.0f + 100.0f * gameLocal.random.RandomFloat( );
+					physicsObj.SetLinearVelocity( velocity );
+				} else {
+					landed = true;
+				}
+			}
+		}
+	}
 	bool	  waypointJet = end && spawnArgs.GetBool( "waypointJet" ) && !enemy.ent;
 	if ( waypointJet && ( !move.fl.moving || move.moveCommand != MOVE_TO_POSITION_DIRECT ) ) {
 		// NPC_HandleAIFlags keeps a jet pack running between waypoints
 		// while the ground is still more than 90% of a 60-unit probe away.
-		const idVec3 origin = physicsObj.GetOrigin( );
+		const idVec3 origin = jkx::OutcastActorOrigin( *this );
 		trace_t		 ground;
 		gameLocal.TracePoint( this, ground, origin, origin - idVec3( 0, 0, 60 ), physicsObj.GetClipMask( ), this );
 		waypointJet = jkx::KeepWaypointJetJK3( physicsObj.OnGround( ), ground.fraction );
@@ -868,10 +923,9 @@ void jkxStormtrooper::ThinkNPC( ) {
 	if ( !waypointJet && spawnArgs.FindKey( "waypointJet" ) ) {
 		spawnArgs.Delete( "waypointJet" );
 	}
-	if ( end && ( health <= 0 ||
+	if ( end && ( health <= 0 || landed ||
 				  ( !waypointJet && !spawnArgs.GetBool( "officerJet" ) && ( !enemy.ent || enemy.ent->health <= 0 ) ) ||
-				  leader || aifl.scripted || CinematicOwnsBehavior( ) || ForcedMarch( ) || IsHidden( ) ||
-				  ( end > 0 && gameLocal.time >= end ) ) ) {
+				  leader || aifl.scripted || CinematicOwnsBehavior( ) || ForcedMarch( ) || IsHidden( ) ) ) {
 		FlyStopJK3( );
 	}
 	if ( AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) ) {
@@ -1485,6 +1539,21 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 			return SRESULT_WAIT;
 		}
 		spawnArgs.Delete( "dangerEscape" );
+	}
+	if ( AcademyBehavior( ) && !ForcedMarch( ) &&
+		 ( spawnArgs.FindKey( "waypointJumpBackup" ) || spawnArgs.FindKey( "waypointJumpTime" ) ) &&
+		 ( BobaReceiver( ) || !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" ) ) ) {
+		// Only a Force jump can turn into an opportunistic flight.
+		if ( move.moveType != MOVETYPE_FLY && spawnArgs.FindKey( "waypointJumpTime" ) && !physicsObj.OnGround( ) &&
+			 gameLocal.time >= spawnArgs.GetInt( "jumpJetCheck" ) ) {
+			spawnArgs.SetInt( "jumpJetCheck", gameLocal.time + 100 );
+			if ( !DecisionDelay( 0, 10 ) ) {
+				FlyStartJK3( 0 );
+			}
+		}
+		if ( UpdateJumpEdgeJK3( ) ) {
+			return SRESULT_WAIT;
+		}
 	}
 	if ( !gameLocal.isMultiplayer && AcademyBehavior( ) && !ForcedMarch( ) && !spawnArgs.GetBool( "force_fire" ) &&
 		 ScanTroopTargetJK3( ) ) {

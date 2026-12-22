@@ -190,8 +190,8 @@ constexpr int RocketBackoffDelay( int health, bool backing, int delay, int roll 
 }
 
 constexpr bool JetJumpRange( bool rocket, float span, float height ) {
-	return span > 0 && span <= ( rocket ? 1200 : 750 ) && height >= ( rocket ? -1000 : -450 ) &&
-		   ( span >= 256 || height <= -32 || height >= 32 );
+	return span >= 0 && span <= ( rocket ? 1200 : 750 ) && height >= ( rocket ? -1000 : -450 ) &&
+		   ( !rocket || span >= 256 || height <= -32 || height >= 32 );
 }
 enum class bobaResponse_t {
 	Fall,
@@ -209,6 +209,17 @@ constexpr bobaResponse_t BobaResponse( bool force, int evade, int choice ) {
 
 constexpr int BobaDirection( float forward, float right ) {
 	return forward >= 0.4f ? 0 : forward <= -0.4f ? 1 : right > 0 ? 3 : 2;
+}
+
+constexpr int BOBA_FLAME_MS = 3000;
+
+constexpr bool BobaFireReady( weapon_t weapon, float distance, int unseen ) {
+	return unseen < 1000 && ( weapon == weapon_t::WP_BLASTER || weapon == weapon_t::WP_DISRUPTOR ||
+							  ( weapon == weapon_t::WP_ROCKET_LAUNCHER && distance > 400 ) );
+}
+
+constexpr bool BobaBlockedJump( bool sniper, bool flying, int blockedMs ) {
+	return !flying && blockedMs > ( sniper ? 3000 : 1000 );
 }
 
 constexpr bool BobaSniperReady( float range, int unseen ) {

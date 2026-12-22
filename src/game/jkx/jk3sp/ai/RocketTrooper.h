@@ -4,6 +4,20 @@
 #include "../../ai/SquadTactics.h"
 
 namespace jkx {
+// JET_FlyStart has no duration argument in Raven. Even a waypoint or a
+// trigger that starts Fett's jets must use his finite seeker timer.
+constexpr int JetDeadlineJK3( bool boba, int now, int duration ) {
+	return boba ? now + duration : -1;
+}
+
+constexpr bool JetJumpSightJK3( bool visible, int elapsed, float yaw, float pitch ) {
+	return ( visible || elapsed < 500 ) && yaw <= 20 && pitch <= 60;
+}
+
+constexpr bool JetBounceJK3( bool boba, bool officer ) {
+	return !boba && officer;
+}
+
 constexpr int RocketPointFlagsJK3( float horizontalSquared ) {
 	return jk2::CP_CLEAR | ( horizontalSquared > 2048 * 2048 ? jk2::CP_APPROACH_ENEMY
 							 : horizontalSquared < 256 * 256 ? jk2::CP_RETREAT
