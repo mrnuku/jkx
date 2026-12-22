@@ -65,9 +65,9 @@ Only fully implemented outcomes earn credit. **Common** measures completion acro
 | World entities | 🟢 85.5% | 🟢 89.3% | 🟢 87.1% | 🟢 95.0% | 🟢 92.9% | 🟢 87.1% | 🟢 82.2% |
 | Presentation | 🔴 3.7% | 🔴 9.8% | 🔴 3.6% | 🔴 11.6% | 🔴 6.4% | 🔴 10.7% | 🔴 3.8% |
 | Game systems | 🟠 39.3% | 🟢 63.0% | 🟠 36.7% | 🟢 66.7% | 🟡 40.0% | 🟢 63.0% | 🟠 28.9% |
-| NPCs | 🔴 0.0% | 🟠 21.4% | 🔴 0.0% | 🟠 31.3% | 🟠 33.3% | 🟠 21.1% | 🔴 0.0% |
+| NPCs | 🟠 33.3% | 🟡 51.5% | 🟠 33.3% | 🟡 59.2% | 🟢 66.7% | 🟡 44.9% | 🟠 21.2% |
 | Jedi AI | 🔴 0.0% | 🟡 43.5% | 🔴 0.0% | 🟢 89.1% | 🔴 0.0% | 🟠 38.6% | 🔴 0.0% |
-| Saber | 🔴 10.8% | 🟠 39.6% | 🔴 8.8% | 🟢 68.2% | 🟡 43.9% | 🟠 25.2% | 🔴 6.8% |
+| Saber | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 97.6% | 🟢 96.8% |
 | Weapons | 🟢 80.8% | 🟢 95.5% | 🟢 83.6% | 🟢 97.0% | 🟢 91.8% | 🟢 94.9% | 🟢 82.8% |
 | Force | 🟢 83.3% | 🟢 100.0% | 🟢 86.9% | 🟢 100.0% | 🟢 97.0% | 🟢 100.0% | 🟢 88.0% |
 | Mission scripting | 🔴 0.0% | 🟠 37.3% | 🔴 0.0% | 🟡 41.0% | 🟠 25.0% | 🟠 39.6% | 🔴 0.0% |
@@ -75,9 +75,9 @@ Only fully implemented outcomes earn credit. **Common** measures completion acro
 | Game modes | 🔴 0.0% | 🔴 0.0% | 🔴 10.3% | 🔴 0.0% | 🔴 9.3% | 🔴 0.0% | 🔴 14.1% |
 | Bots | — | — | 🟠 21.1% | — | 🟠 27.5% | — | 🔴 18.6% |
 | Vehicles | — | 🟠 28.6% | — | 🟠 28.6% | 🔴 0.0% | 🟠 32.5% | 🔴 0.0% |
-| **Overall** | **44.3%** | **47.7%** | **39.1%** | **55.7%** | **47.6%** | **44.8%** | **26.2%** |
+| **Overall** | **58.0%** | **58.6%** | **50.1%** | **63.9%** | **54.3%** | **57.5%** | **39.3%** |
 
-The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) separately tracks 1306 decisions shared across all four variants, 1686 shared only by the two campaigns and 1169 shared only by the two multiplayer games. See the [map tracker](#playable-map-tracker) for playability.
+The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) separately tracks 1347 decisions shared across all four variants, 1795 shared only by the two campaigns and 1226 shared only by the two multiplayer games. See the [map tracker](#playable-map-tracker) for playability.
 
 ## Help test JKX
 
