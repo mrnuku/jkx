@@ -55,6 +55,7 @@ bool jkxNPC::InfantryPatrolJK3MP( ) {
 	const idVec3		   origin = jkx::OutcastActorOrigin( *this );
 	const idVec3		   eyes	  = jk2::ActorHeadSpot( *this );
 	const jkx::npcTeamMP_t sought = jkx::ArenaNPCSide( *this, true );
+	const float			   range  = spawnArgs.GetFloat( "vis_range", "1024" );
 	// NPC_CheckPlayerTeamStealth checks clients in entity order. The
 	// immediate proximity test precedes both field of view and LOS.
 	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
@@ -66,18 +67,26 @@ bool jkxNPC::InfantryPatrolJK3MP( ) {
 		idActor		&actor		= static_cast<idActor &>( *candidate );
 		const idVec3 spot		= jkx::ArenaSenseOrigin( actor );
 		const float	 distanceSq = ( spot - origin ).LengthSqr( );
-		const bool	 blade		= jkx::HasActiveSaber( actor ) && !actor.spawnArgs.GetBool( "saber_inflight" ) &&
-								  !actor.spawnArgs.GetBool( "saberInFlight" );
-		if ( !jkx::InfantryCloseJK3MP( actor.IsCrouching( ), blade, distanceSq ) &&
-			 ( !jkx::InfantryVisibleJK3MP( distanceSq, spawnArgs.GetFloat( "vis_range", "1024" ) ) ||
-			   !jk2::ActorInFOV( *this, actor, viewAxis[ 0 ], spawnArgs.GetFloat( "hfov", "90" ),
-								 spawnArgs.GetFloat( "vfov", "60" ) ) ||
-			   !( jkx::ClearSightJK3MP( *this, actor, eyes, spot, 3 ) ||
-				  jkx::ClearSightJK3MP( *this, actor, eyes, jk2::ActorHeadSpot( actor ), 3 ) ) ) ) {
+		const idDict &args		 = actor.spawnArgs;
+		const bool	  flying	 = actor.IsType( jkxMultiplayerPlayer::Type )
+									   ? static_cast<jkxMultiplayerPlayer &>( actor ).SaberFlight( ).rank != 0
+									   : args.GetBool( "saber_inflight" ) || args.GetBool( "saberInFlight" );
+		const bool	  blade		 = jkx::InfantryBladeJK3MP( jkx::HasActiveSaber( actor ), flying,
+															args.GetInt( "saberHolstered" ), args.GetInt( "mp_sabers" ),
+															args.GetInt( "sab_mask1" ), args.GetInt( "sab_mask2" ) );
+		const bool	  close		 = jkx::InfantryCloseJK3MP( actor.IsCrouching( ), blade, distanceSq );
+		if ( !close && ( !jkx::InfantryVisibleJK3MP( distanceSq, range ) ||
+						 !jk2::ActorInFOV( *this, actor, viewAxis[ 0 ], spawnArgs.GetFloat( "hfov", "90" ),
+										   spawnArgs.GetFloat( "vfov", "60" ) ) ||
+						 !( jkx::ClearSightJK3MP( *this, actor, eyes, spot, 3 ) ||
+							jkx::ClearSightJK3MP( *this, actor, eyes, jk2::ActorHeadSpot( actor ), 3 ) ) ) ) {
 			continue;
 		}
 		if ( SetEnemy( candidate ) ) {
-			spawnArgs.SetInt( "enemyLastSeenTime", now );
+			const bool walker = !idStr::Icmp( args.GetString( "npc_class" ), "atst" );
+			if ( jkx::InfantryRecordSightJK3MP( close, walker, distanceSq, range ) ) {
+				spawnArgs.SetInt( "enemyLastSeenTime", now );
+			}
 			spawnArgs.SetInt( "attackDelay", now + 500 + jk2::RandomInteger( gameLocal.random, 2001 ) );
 			return true;
 		}
