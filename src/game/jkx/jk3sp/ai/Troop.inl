@@ -235,11 +235,8 @@ void jkxStormtrooper::TroopFlank( idVec3 &order, bool eligible ) {
 			nearest	 = distance;
 		}
 	}
-	if ( selected ) {
+	if ( selected && jkx::ReserveCombatPoint( *this, *selected, GetEnemy( ) ) ) {
 		const int id = gameLocal.GetSpawnId( selected );
-		selected->spawnArgs.SetInt( "cp_occupant", gameLocal.GetSpawnId( this ) );
-		spawnArgs.SetInt( "cp_point", id );
-		spawnArgs.SetInt( "cp_enemy", gameLocal.GetSpawnId( GetEnemy( ) ) );
 		spawnArgs.SetInt( "troopFlank", id );
 		spawnArgs.SetVector( "troopDestination", order );
 		spawnArgs.SetFloat( "flankRange", ( order - origin ).Length( ) );

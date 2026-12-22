@@ -408,7 +408,9 @@ Use the existing saber controller for move execution. Preserve native collision 
 
 [N4 investigation, patrol and pursuit](../jkx-npc-source-inventory.md#n4-investigation-patrol-and-pursuit) implements 19 of 29 intake outcomes at source. One campaign reload outcome is inactive in Academy MP. Nine require arena script, infantry or specialist dispatch.
 
-[N5 positioning, weapon choice and firing](../jkx-npc-source-inventory.md#n5-positioning-weapon-choice-and-firing) implements 14 of 28 intake outcomes. Three held-input branches are inactive. Three partial cases depend on N10 and N15, and eight missing arena cases need weapon-bearing NPC or script dispatch. Next is N6 squad coordination.
+[N5 positioning, weapon choice and firing](../jkx-npc-source-inventory.md#n5-positioning-weapon-choice-and-firing) implements 14 of 28 intake outcomes. Three held-input branches are inactive. Three partial cases depend on N10 and N15, and eight missing arena cases need weapon-bearing NPC or script dispatch.
+
+[N6 squads, formations and reservations](../jkx-npc-source-inventory.md#n6-squads-formations-and-reservations) implements the five open SP outcomes at source. The seven Academy MP outcomes require armed enemy infantry profiles and server dispatch. N8 fixtures and N9 live checks remain pending. Next is N7 following, assistance and scripted routing.
 
 | ID | Scope | Acceptance |
 |---|---|---|

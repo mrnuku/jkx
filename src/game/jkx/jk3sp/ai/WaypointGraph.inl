@@ -350,6 +350,18 @@ static int NearestWaypointJK3( const idAI &actor, int previous, const idVec3 &fe
 	return nearest >= 0 ? nearest : NearestEdgeJK3( actor, source, flying, otherEnd );
 }
 
+bool InSameRegionJK3( const idAI &actor, const idVec3 &target ) {
+	BuildWaypointsJK3( );
+	// NAV::InSameRegion only requires valid endpoints when regions exist.
+	if ( !wayEdgesReady ) {
+		return true;
+	}
+	const int start = NodeIndexJK3( NearestWaypointJK3( actor, -1, actor.GetPhysics( )->GetOrigin( ), false ) );
+	const int goal	= NodeIndexJK3( NearestWaypointJK3( actor, -1, target, false ) );
+	return start >= 0 && goal >= 0 &&
+		   ( start == goal || ( wayNodes[ start ].region && wayNodes[ start ].region == wayNodes[ goal ].region ) );
+}
+
 void UpdateCampaignRoutes( ) {
 	if ( gameLocal.GameState( ) != GAMESTATE_ACTIVE ) {
 		return;

@@ -66,6 +66,21 @@ enum combatPointFlags_t {
 } // namespace jk2
 
 namespace jkx {
+// AI_SetClosestBuddy includes the observer, with integer squared distances
+// and a strict comparison. The first member less than one unit away wins.
+constexpr bool ClosestSquadBuddy( float distanceSquared ) {
+	return distanceSquared < 1.0f;
+}
+
+constexpr bool SquadShotSafe( weapon_t weapon, bool alternate, bool academy, float distanceSquared,
+							  int stationaryTime ) {
+	if ( distanceSquared >= 128 * 128 || ( academy && stationaryTime >= 5000 ) ) {
+		return true;
+	}
+	return weapon != weapon_t::WP_ROCKET_LAUNCHER && !( alternate && weapon == weapon_t::WP_FLECHETTE ) &&
+		   !( academy && weapon == weapon_t::WP_CONCUSSION && !alternate );
+}
+
 enum class enemyContact_t {
 	ENGAGED,
 	SCOUT,
@@ -84,9 +99,10 @@ inline enemyContact_t SquadEnemyContact( int now, int lastSeen, bool academy ) {
 
 namespace jk2 {
 // AI_ValidateGroupMember excludes these weapons among those carried by JKX infantry.
-inline bool AllowsSquadWeapon( jkx::weapon_t weapon ) {
+constexpr bool AllowsSquadWeapon( jkx::weapon_t weapon ) {
 	return weapon != jkx::weapon_t::WP_SABER && weapon != jkx::weapon_t::WP_THERMAL &&
-		   weapon != jkx::weapon_t::WP_DISRUPTOR;
+		   weapon != jkx::weapon_t::WP_DISRUPTOR && weapon != jkx::weapon_t::WP_BOT_LASER &&
+		   weapon != jkx::weapon_t::WP_MELEE;
 }
 
 inline int UnderFirePointFlags( jkx::weapon_t weapon, float distanceSquared, int health, int commanderRank,
