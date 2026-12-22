@@ -4845,7 +4845,7 @@ The held-blade pass checks mutual private opponents before admitting a lock in F
 
 ### Saber campaign intake
 
-At `9526dbfbc`, each row assigns **all** partial and missing outcomes of the listed `saber.` IDs to one [milestone](roadmap/jkx.md#saber-configuration-and-combat). Counts are outcomes per variant. Already implemented decisions stay in their row for regression checks. Look up individual outcome keys in the [register](../../tools/jkx/sourcemap/saber.json) at that revision. This baseline stays fixed through S9.
+At `9526dbfbc`, each row assigns **all** partial and missing outcomes of the listed `saber.` IDs to one [milestone](roadmap/jkx.md#saber-configuration-and-combat). Counts are outcomes per variant. Already implemented decisions stay in their row for regression checks. The maintainer’s local archive retains the original keys at `9526dbfbc:tools/jkx/sourcemap/saber.json`. Use the [register workflow](jkx-sourcemap-qualification.md#register-checkout-and-publication) for current keys. This baseline stays fixed through S9.
 
 | Stage | JK2SP | JK2MP | JK3SP | JK3MP | Responsibility suffixes |
 |---|---:|---:|---:|---:|---|

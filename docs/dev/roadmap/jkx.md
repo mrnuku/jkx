@@ -596,7 +596,7 @@ JK2SP moved from 15 to 41 of 47, JK2MP from 7 to 20 of 25, JK3SP from 17 to 51 o
 <details>
 <summary>Reproduce the scope by stable responsibility ID</summary>
 
-Count each status key under each variant of the following IDs once. Use the partitioned register at `tools/jkx/sourcemap/` and the original `tools/jkx/sourcemap.json` at the baseline.
+Count each status key under each variant of the following IDs once. Use the partitioned register at `tools/jkx/sourcemap/` and the original `tools/jkx/sourcemap.json` at the baseline in the local `main-legacy` archive.
 
 - P0 · `systems.frame`, `systems.lifetime`, `systems.save`, `systems.timer-cleanup`, `systems.timer-expiry`, `systems.level-startup`, `systems.level-shutdown`, `systems.npc-client-storage`, `systems.save-eligibility`, `systems.travel`, `systems.campaign-start`, `systems.spawn-shield`, `npc.spawn-effects`, `npc.spawn-flags`, `npc.spawn-safety`, `mission.interpreter-lifetime`, `mission.task-save`, `mission.interrupt`, `presentation.client-reset`, `bots.reset`, `bots.library-lifetime`, `systems.entity-occupancy`, `mission.autosave`, `mission.spawn-loops`, `presentation.selector-restore`, `saber.style-persistence`, `modes.respawn`.
 - P1 · `player.humanoid-binding`, `player.pose-bounds`, `player.network-appearance`, `player.academy-appearance`, `presentation.remote-weapon-binding`, `presentation.network-model-reset`, `presentation.npc-client-lifetime`, `presentation.deferred-models`, `npc.model-overrides`, `npc.random-appearance`, `presentation.corpse-pose`, `player.jump-attack-hull`, `saber.blade-history`.

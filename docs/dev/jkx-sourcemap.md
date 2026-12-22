@@ -486,11 +486,13 @@ Shared edit means identical SP bodies changed to another identical pair. Diverge
 
 ## Reproduction
 
+Follow [register checkout and publication](jkx-sourcemap-qualification.md#register-checkout-and-publication) to initialize the register submodule and publish its changes. Historical evidence retains its original JKX commit IDs. Run `python tools/jkx/sourcemap_commits.py REVISION` to translate one, or `python tools/jkx/sourcemap_commits.py --check` to verify the evidence against full JKX history.
+
 The detailed function indexes, source links, ownership tables and per-outcome evidence are local reports in `.tmp/sourcemap/`. The two campaign and multiplayer logs preserve historical observations. Record new evidence by responsibility in the register and the affected subsystem.
 
 Run `--discover` to refresh `.tmp/sourcemap/discovery.json` and the linked review queue in `.tmp/sourcemap/discovery.md` independently of the live block check. Start with `.tmp/sourcemap/native.md` for direct Q4 and mixed ownership leads, then caller leads. The local file lists every eligible definition by variant, path, symbol and overload. Its queue groups pending definitions by file stem and function name. Candidate callers use unambiguous lexical names within one variant. Review the actual dispatch before assigning credit.
 
-Edit the [subsystem register](../../tools/jkx/sourcemap/). From the repository root with the local reference trees and inventory parser dependencies installed, run
+Edit the subsystem register in `tools/jkx/sourcemap/`. From the repository root with the local reference trees and inventory parser dependencies installed, run
 
 ```text
 python tools/jkx/gameplay_inventory.py --write
