@@ -69,11 +69,13 @@ def run(q4):
             cfg.unlink()
     finally:
         unit.unlink()
+    # Console echo may add a trailing space before the line ending.
+    log = "\n".join(line.rstrip() for line in log.splitlines()) + "\n"
     for title in ("jk2", "jk3"):
         section = log.partition("BEGIN_" + title + "\n")[2].partition("END_" + title + "\n")[0]
         before, _, after = section.partition("RETRY_" + title + "\n")
         marker = "NPC_USE_CALLBACK speaker"
-        if marker in before or after.count(marker) != 1:
+        if not section or not after or marker in before or after.count(marker) != 1:
             raise RuntimeError(f"{title} fired the NPC use script outside its permitted window")
         samples = [(int(float(n)), float(t)) for n, t in re.findall(r"NPC_USE_SAMPLE ([.\d]+) ([.\d]+)", section)]
         if (len(samples) != 5 or samples[0] != (0, 0) or samples[1][0] != 1 or samples[1][1] <= 0

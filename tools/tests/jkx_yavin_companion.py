@@ -1,5 +1,6 @@
 """Exercise the actual Academy companion spawner, script state and restoration in the staged map."""
 import argparse
+import os
 from pathlib import Path
 import re
 import sys
@@ -150,7 +151,8 @@ def main():
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                         180, cinematics=not args.direct_fire, visible=True, render_api="vulkan" if args.howlers or args.direct_fire else "gl")
+                         180, cinematics=not args.direct_fire, visible=True,
+                         render_api=os.environ.get("JKX_TEST_RENDER_API", "vulkan" if args.howlers or args.direct_fire else "gl"))
         print(PROFILE / f"jkx/logs/{label}.log")
         if args.direct_fire:
             active, _, stopped = log.partition("CEASE")
