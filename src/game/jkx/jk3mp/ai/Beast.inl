@@ -82,21 +82,27 @@ void jkxNPC::BeastContactJK3MP( const char *joint, float radius, bool grab, bool
 		}
 		jkx::BeastSoundJK3MP( *this, bite ? "snd_chomp" : "snd_swipehit" );
 		bool knock = false;
+		bool thrownDown = false;
 		if ( smash ) {
 			knock = stagger && ( inner || actor.GetPhysics( )->HasGroundContacts( ) );
 		} else if ( rancor && !bite && stagger ) {
+			thrownDown = true;
 			jkx::ArenaThrowJK3MP( actor, push, 250, true );
 		} else if ( backhand ) {
 			push = jkx::BeastThrowDirectionJK3MP( viewAxis[ 0 ].ToYaw( ) );
 			if ( stagger && idStr::Icmp( kind, "wampa" ) ) {
-				const bool fall = jkx::ArenaKnockDownableJK3MP( actor ) && actor.health > 0 &&
-								  jk2::RandomInteger( gameLocal.random, 2 ) != 0;
-				jkx::ArenaThrowJK3MP( actor, push, 65, fall );
+				thrownDown = jkx::ArenaKnockDownableJK3MP( actor ) && actor.health > 0 &&
+							 jk2::RandomInteger( gameLocal.random, 2 ) != 0;
+				jkx::ArenaThrowJK3MP( actor, push, 65, thrownDown );
 			}
 		} else if ( !rancor && actor.health > 0 && !jk2::RandomInteger( gameLocal.random, 4 ) ) {
 			// Wampa_Slash draws the two angles even for a stationary knockdown.
 			jkx::BeastThrowDirectionJK3MP( viewAxis[ 0 ].ToYaw( ) );
 			knock = true;
+		}
+		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_NPC_BEAST_HIT attacker=%d victim=%d time=%d knock=%d\n", entityNumber,
+							  actor.entityNumber, gameLocal.time, int( knock || thrownDown ) );
 		}
 		if ( knock && actor.health > 0 ) {
 			if ( actor.IsType( jkxNPC::Type ) ) {

@@ -36,6 +36,10 @@ void jkxNPC::ApplyThrowJK3MP( int hold, bool fall ) {
 	spawnArgs.SetInt( "forceDodgeAnim", 0 );
 	spawnArgs.SetInt( "forceHandExtendTime", gameLocal.time + 1100 );
 	spawnArgs.SetBool( "quickerGetup", false );
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_NPC_KNOCKDOWN entity=%d time=%d hold=%d until=%d\n", entityNumber, gameLocal.time, hold,
+						  spawnArgs.GetInt( "forceHandExtendTime" ) );
+	}
 	if ( jkx::PlayClipJK3MP( animator, "BOTH_KNOCKDOWN1" ) ) {
 		animator.Clear( ANIMCHANNEL_TORSO, gameLocal.time, 0 );
 		animator.Clear( ANIMCHANNEL_LEGS, gameLocal.time, 0 );
@@ -92,6 +96,9 @@ bool jkxNPC::UpdateKnockdownJK3MP( ) {
 		spawnArgs.Delete( "forceHandExtend" );
 		spawnArgs.Delete( "forceHandExtendTime" );
 		spawnArgs.Delete( "forceDodgeAnim" );
+		if ( health > 0 && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_NPC_RECOVERED entity=%d time=%d\n", entityNumber, now );
+		}
 		nextSenseJK3MP = now;
 		return getupUntilJK3MP > now;
 	}

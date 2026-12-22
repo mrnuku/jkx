@@ -5,6 +5,7 @@ from contextlib import ExitStack
 import math
 from pathlib import Path
 import re
+import time
 
 import jkx_mp_prediction as net
 
@@ -21,6 +22,7 @@ SCENARIOS = {
         "protocol": (1056, -1016), "protocol_imp": (1130, -1016),
     },
     "jedi": {"luke": (792, -1092), "alora_dual": (858, -1092)},
+    "knockdown": {"wampa": (792, -1092), "stormtrooper": (866, -1092)},
     "infantry": {"stormtrooper": (1100, -1144), "stcommander": (1100, -1080), "stofficer": (1100, -1016)},
 }
 WEAPONS = {"stormtrooper": "weapon_e11", "stcommander": "weapon_repeater", "stofficer": "weapon_flechette"}
@@ -52,6 +54,13 @@ def overlay(cleanup, scenario="default"):
             # their targeting, rank, attack timing or motion.
             angle = 0 if kind == "luke" else 180
             facing = f'"angle" "{angle}"\n"npc_map_health" "20000"\n'
+        if scenario == "knockdown":
+            # The Wampa's normal acquisition sees the nearest humanoid on the
+            # pit floor. A wait order gives the victim no directional get-up
+            # input. Leave the attack choice, hit test and fall roll untouched.
+            z = -31
+            facing = ('"angle" "0"\n' if kind == "wampa" else
+                      '"angle" "180"\n"behavior" "bs_wait"\n"npc_map_health" "20000"\n')
         data += (f'\n{{\n"classname" "jk3_arena_npc_{kind}"\n"name" "probe_{kind}"\n'
                  f'"origin" "{x} {y} {z}"\n{facing}}}\n').encode()
     # Keep the staged geometry, collision and declarations identical on all peers.
@@ -105,12 +114,75 @@ def verify_fire(authority):
         raise RuntimeError(f"Unexpected Academy NPC E-11 launches: {bolts[:8]}")
 
 
+def knockdown_cycle(authority, peers):
+    """Find a single complete hit, fall and ordinary recovery visible to both clients."""
+    wampas = set(re.findall(r"JKX_NPC_BEGIN entity=(\d+) type=wampa ", authority))
+    hits = {(victim, int(tick)) for attacker, victim, tick in re.findall(
+        r"JKX_NPC_BEAST_HIT attacker=(\d+) victim=(\d+) time=(\d+) knock=1\b", authority) if attacker in wampas}
+    falls = [(victim, int(tick), int(hold), int(until)) for victim, tick, hold, until in re.findall(
+        r"JKX_NPC_KNOCKDOWN entity=(\d+) time=(\d+) hold=(\d+) until=(\d+)", authority)]
+    recovered = [(victim, int(tick)) for victim, tick in re.findall(
+        r"JKX_NPC_RECOVERED entity=(\d+) time=(\d+)", authority)]
+    if not recovered:
+        return None
+    traces = [samples(authority, "server", "stormtrooper")]
+    traces.extend(samples(data, "replica", "stormtrooper") for data in peers)
+    common = set(traces[0]).intersection(*traces[1:])
+    for victim, tick, hold, until in falls:
+        if (victim, tick) not in hits:
+            continue
+        if until != tick + 1100 or hold not in (0, 130):
+            raise RuntimeError(f"Incorrect Wampa fall time={tick} hold={hold} until={until}")
+        # Another strike can knock down the same actor during either pose.
+        # It starts a fresh deadline and cannot finish the earlier cycle.
+        interrupted = min((t for actor, t, _, _ in falls if actor == victim and t > tick), default=math.inf)
+        done = next((t for actor, t in recovered if actor == victim and tick < t < interrupted), None)
+        if done is None:
+            continue
+        for key in common:
+            entity, spawn, channel, clip, start = key
+            if (entity, channel, clip, int(start)) != (victim, "0", "BOTH_KNOCKDOWN1", tick):
+                continue
+            for rise in common:
+                if rise[:4] != (entity, spawn, channel, "BOTH_GETUP1"):
+                    continue
+                up = int(rise[4])
+                # With no move input WP_ForcePowersUpdate waits another four
+                # seconds after the initial hold, then owns a one-second rise.
+                if not until + 4000 < up < done or not up + 1000 < done:
+                    continue
+                if all(any(a <= t < b and name == "probe_stormtrooper" for t, _, _, name in trace[pose])
+                       for trace in traces for pose, a, b in ((key, tick, up), (rise, up, done))):
+                    return f"victim={victim} spawn={spawn} fall={tick} hold={hold} rise={up} recovered={done}"
+    return None
+
+
+def wait_knockdown(jobs, server_log, clients):
+    deadline = time.monotonic() + 120
+    while time.monotonic() < deadline:
+        if any(job.poll() is not None for job in jobs):
+            raise RuntimeError("A peer exited during the Wampa fight")
+        authority = server_log.read_text(errors="replace")
+        peers = [path.read_text(errors="replace") for path in clients]
+        if knockdown_cycle(authority, peers):
+            return
+        time.sleep(0.5)
+    raise RuntimeError("No complete Wampa knockdown on both clients. "
+                       f"Server falls={authority.count('JKX_NPC_KNOCKDOWN ')} "
+                       f"recoveries={authority.count('JKX_NPC_RECOVERED ')} in {server_log}")
+
+
 def verify(server_log, clients, scenario="default"):
     authority = server_log.read_text(errors="replace")
     peers = [path.read_text(errors="replace") for path in clients]
     for path, data in zip(clients, peers):
-        if re.search(r"JKX_NPC_(?:AI |BEGIN |POSE role=server )", data):
+        if re.search(r"JKX_NPC_(?:AI |BEGIN |POSE role=server |BEAST_HIT |KNOCKDOWN |RECOVERED )", data):
             raise RuntimeError(f"Replica executed authoritative NPC logic in {path}")
+    if scenario == "knockdown":
+        cycle = knockdown_cycle(authority, peers)
+        if not cycle:
+            raise RuntimeError("Missing server and two-client Wampa knockdown cycle")
+        print("Wampa knockdown on both peers", cycle)
     if scenario == "jedi":
         lock = r"JKX_NPC_LOCK role={} entity=(\d+) clip=(\d+) from=(\d+) frame=(\d+) start=(\d+)"
         poses = set(re.findall(lock.format("server"), authority))
@@ -165,7 +237,7 @@ def verify(server_log, clients, scenario="default"):
         verify_fire(authority)
     for kind in SCENARIOS[scenario]:
         server = samples(authority, "server", kind)
-        if kind == "wampa":
+        if kind == "wampa" and scenario == "default":
             # A short pursuit can finish between run samples. Measure travel
             # independently from the clip and clock comparison below.
             for side, poses in (("server", server), ("client1", samples(peers[0], "replica", kind))):
@@ -191,7 +263,7 @@ def verify(server_log, clients, scenario="default"):
                     # may pursue a target onto the lower floor before late join.
                     if name != "probe_" + kind or ((scenario in ("infantry", "droids") or kind == "r5d2") and pos[2] < 192):
                         continue
-                    if kind == "wampa" and pos[0] < 176:
+                    if scenario == "default" and kind == "wampa" and pos[0] < 176:
                         continue
                     match = min((s for s in server[key] if s[3] == name and abs(s[0] - tick) <= 160 and
                                  math.dist(s[1], pos) <= 24), key=lambda s: abs(s[0] - tick), default=None)
@@ -255,6 +327,8 @@ def run(args):
                     net.wait(client, path, re.compile(
                         r"JKX_NPC_POSE role=replica [^\n]* type=(?:luke|alora_dual) [^\n]* anim=BOTH_R[1-7]_"),
                         timeout=30, server=server)
+            if args.scenario == "knockdown":
+                wait_knockdown(jobs, log, logs)
             if args.scenario == "jedi":
                 # The earlier peer must consume the same authoritative event.
                 last = re.findall(r"JKX_NPC_CLASH entity=(\d+) contact=(\d+)", logs[1].read_text(errors="replace"))[-1]
@@ -274,7 +348,7 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--x", type=int, default=3840)
     parser.add_argument("--scenario", choices=SCENARIOS, default="default",
-                        help="Default R5/Wampa pair, arena droid cast, Jedi duel, or infantry firing across Pit")
+                        help="Default R5/Wampa, droids, Jedi duel, Wampa knockdown, or infantry across Pit")
     parser.set_defaults(lock=None, hud=None, hud_arena=False, deploy=False, packs=False, empty=False,
                         charge_guard=False, kick=False)
     options = parser.parse_args()

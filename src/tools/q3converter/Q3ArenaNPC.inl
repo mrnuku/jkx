@@ -284,13 +284,17 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 	if ( humanoid ) {
 		decl += playerChannels;
 		// bg_misc.c WeaponAttackAnim distinguishes pistols and long guns.
-		const char *const attacks[] = { "BOTH_ATTACK2", "BOTH_ATTACK3" };
-		for ( const char *attack : attacks ) {
-			const char *clip = clips.GetString( attack );
+		// G_SpecialRollGetup also needs all four recoveries on unarmed humanoids.
+		const char *const poses[] = { "BOTH_ATTACK2",		"BOTH_ATTACK3",		   "BOTH_KNOCKDOWN1",
+									  "BOTH_GETUP1",		"BOTH_FORCE_GETUP_B1", "BOTH_GETUP_BROLL_F",
+									  "BOTH_GETUP_BROLL_B", "BOTH_GETUP_BROLL_L",  "BOTH_GETUP_BROLL_R" };
+		for ( const char *pose : poses ) {
+			const char *clip = clips.GetString( pose );
 			if ( !*clip ) {
+				common->Warning( "jkxQ3Convert: missing %s on %s", pose, role );
 				return false;
 			}
-			decl += va( "anim %s \"%s\"\n", attack, clip );
+			decl += va( "anim %s \"%s\"\n", pose, clip );
 		}
 		// PainJK3MP samples the full Academy range by authored name.
 		for ( int pose = 3; pose <= 18; ++pose ) {

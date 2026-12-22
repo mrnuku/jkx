@@ -5795,3 +5795,11 @@ The N19 source review refreshed 16 changed bindings. Across the register, 75 oth
 Academy MP G_Throw, BG_KnockDownable and G_Knockdown supply impulse scaling, mounted exclusions and the 1100 ms knockdown. Beast contact and [saber splash](jkx-saber-source-inventory.md#s9-creature-capture-and-splash) share the actor handoff. ThinkJK3MP services recovery before autonomous attacks. Jedi retain command axes and ordinary NPCs project the native seek goal for get-up selection. This projection does not establish exact pers.cmd equivalence. Native movement owns collision. No campaign save or MP wire fields changed.
 
 Release 5C2314EF4646 passed the policy and sweep fixtures. NPC replication still needs a two-peer comparison of launch, collision, command recovery and fall and get-up clips, particularly on non-humanoid rigs.
+
+## N9 Arena recovery clips
+
+The shared humanoid bank already contained BOTH_KNOCKDOWN1, BOTH_GETUP1, BOTH_FORCE_GETUP_B1 and the four back roll get-ups. ExportArenaMedia omitted their bindings. The native arena cast now requires all seven on humanoid models. Refresh arena-actors before testing. The campaign beast job, non-humanoid rigs and both Outcast paths do not select this branch.
+
+With d_predictionLog, pair JKX_NPC_BEAST_HIT with JKX_NPC_KNOCKDOWN by victim and tick. Compare the authority's 1100 ms deadline, the additional 4000 ms no-input wait and the first rise against JKX_NPC_POSE on each client. JKX_NPC_RECOVERED marks the end of hand ownership on a living actor. It does not imply a roll has finished.
+
+Release 1C02B9275ACA matched the staged DLL. The native cast published 2,493 files. All 40 humanoid model definitions resolved seven distinct named bindings apiece and all nine specialist job tests passed. In a muted two-client Vulkan Pit run with --scenario knockdown, the server Wampa hit entity 41 at 11008 ms. Both replicas matched spawn 49193, BOTH_KNOCKDOWN1 at 11008 and BOTH_GETUP1 at 16112. The second peer joined during the fall at 14000. Server hand ownership ended at 17120. This was a stationary fall. Launch velocity, rolling, Force recovery, live profile splash and non-humanoid recovery remain separate checks.

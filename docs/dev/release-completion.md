@@ -1,5 +1,7 @@
 # openQ4 release completion and evidence record
 
+JKX candidate. Academy multiplayer humanoid NPCs now show their knockdown and recovery animations. Refresh the arena cast with the arena-actors conversion job.
+
 JKX candidate. Single-player jumps now launch at a consistent speed on ramps. Academy players no longer gain extra lift from pushing into a steep hillside. Slopes above the original walking limit still require a jump from nearby footing.
 
 JKX candidate. Lightsabers shimmer even at rest, with a bright white core and a softer, wider halo. Lightsabers and E-11 and Bryar bolts can now glow through HDR bloom. The new 4K Vulkan HDR launchers for the menu, Yavin1 and Yavin1b enable scene bloom in a borderless window without requiring an HDR display. Set `g_weaponBloom 0` to keep the original weapon effects while using scene bloom. Existing conversions need a refresh of the Bryar and E-11 materials. No map rebake is required.
