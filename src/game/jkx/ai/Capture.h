@@ -6,6 +6,7 @@ class idMat3;
 
 namespace jkx {
 bool MonsterJointJK3( idActor &holder, const char *joint, idVec3 &origin, idMat3 &axis );
+const idActor *CapturingMonsterJK3( const idActor &victim );
 bool CapturedJK3( const idActor &victim );
 void MonsterPoseJK3( idActor &victim, const char *clip );
 void ClearCaptureJK3( idActor &victim );

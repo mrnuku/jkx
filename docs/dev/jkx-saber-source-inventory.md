@@ -5068,3 +5068,9 @@ The [Drain trace](jkx-jedi-source-inventory.md#j9-drain-and-committed-attacks)
 shows the grab reset the staff move before kick selection. Enforce
 weapon time at the incoming cast and leave the controller's interruption
 and blade-contact rules unchanged.
+
+## S9 Creature capture and splash
+
+The early Academy archive d71d53e8 lacks WP_SaberRadiusDamage. Raven's later drop in OpenJK 14cea156 and 260c59c2 distinguish code/game/wp_saber.cpp:4474 from codemp/game/w_saber.c:3751. SP skips Rancor and Wampa victims. MP skips every held victim. JKX checks the reciprocal live capture before damage and impulse, keeping SP Sand Creature victims eligible. Outcast does not enter the Academy profile path. This closes the missing dependency of a9bc9adc4 at source level.
+
+Arena players and NPCs share the impulse calculation. Native physics receives velocity and each actor owns its own recovery. See [arena throw recovery](jkx-npc-source-inventory.md#n9-arena-throw-recovery). Release 5C2314EF4646 matched the staged DLL. Combat policy and saber sweep fixtures passed. Live mid-capture splash and remote get-up playback remain unverified.

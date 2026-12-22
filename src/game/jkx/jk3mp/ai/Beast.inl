@@ -1,6 +1,6 @@
 #include "Beast.h"
 #include "../../ai/BeastPolicy.h"
-#include "../../mp/Player.h"
+#include "Throw.h"
 
 namespace jkx {
 
@@ -10,19 +10,10 @@ static void BeastSoundJK3MP( jkxNPC &source, const char *key ) {
 	}
 }
 
-static void BeastThrowJK3MP( idActor &victim, float yaw, float strength ) {
-	const float mass  = victim.spawnArgs.GetFloat( "physicsBounce" );
-	const float speed = g_knockback.GetFloat( ) * strength / ( mass > 0 ? mass : 200 );
+static idVec3 BeastThrowDirectionJK3MP( float yaw ) {
 	const float turn  = jk2::RandomFloat( gameLocal.random, 25, 50 );
 	const float pitch = jk2::RandomFloat( gameLocal.random, -25, -15 );
-	idVec3		push  = idAngles( pitch, yaw + turn, 0 ).ToForward( ) * speed;
-	idPhysics  *body  = victim.GetPhysics( );
-	if ( body->GetGravity( ).z < 0 ) {
-		push.x *= 0.8f;
-		push.y *= 0.8f;
-		push.z *= 1.5f;
-	}
-	body->SetLinearVelocity( body->GetLinearVelocity( ) + push );
+	return idAngles( pitch, yaw + turn, 0 ).ToForward( );
 }
 
 } // namespace jkx
@@ -73,7 +64,12 @@ void jkxNPC::BeastContactJK3MP( const char *joint, float radius, bool grab, bool
 		}
 		const bool stagger = jkx::BeastStaggerClassJK3( kind );
 		const bool inner   = distanceSq < 64 * 64;
-		int		   damage  = slash;
+		// Rancor_Swing selects the throw angles before rolling damage.
+		idVec3 push = vec3_origin;
+		if ( rancor && !smash && !bite ) {
+			push = jkx::BeastThrowDirectionJK3MP( viewAxis[ 0 ].ToYaw( ) );
+		}
+		int damage = slash;
 		if ( bite ) {
 			damage = 15 + jk2::RandomInteger( gameLocal.random, 16 );
 		} else if ( smash && inner ) {
@@ -89,18 +85,24 @@ void jkxNPC::BeastContactJK3MP( const char *joint, float radius, bool grab, bool
 		if ( smash ) {
 			knock = stagger && ( inner || actor.GetPhysics( )->HasGroundContacts( ) );
 		} else if ( rancor && !bite && stagger ) {
-			jkx::BeastThrowJK3MP( actor, viewAxis[ 0 ].ToYaw( ), 250 );
+			jkx::ArenaThrowJK3MP( actor, push, 250, true );
+		} else if ( backhand ) {
+			push = jkx::BeastThrowDirectionJK3MP( viewAxis[ 0 ].ToYaw( ) );
+			if ( stagger && idStr::Icmp( kind, "wampa" ) ) {
+				const bool fall = jkx::ArenaKnockDownableJK3MP( actor ) && actor.health > 0 &&
+								  jk2::RandomInteger( gameLocal.random, 2 ) != 0;
+				jkx::ArenaThrowJK3MP( actor, push, 65, fall );
+			}
+		} else if ( !rancor && actor.health > 0 && !jk2::RandomInteger( gameLocal.random, 4 ) ) {
+			// Wampa_Slash draws the two angles even for a stationary knockdown.
+			jkx::BeastThrowDirectionJK3MP( viewAxis[ 0 ].ToYaw( ) );
 			knock = true;
-		} else if ( backhand && stagger && idStr::Icmp( kind, "wampa" ) ) {
-			jkx::BeastThrowJK3MP( actor, viewAxis[ 0 ].ToYaw( ), 65 );
-			knock = jk2::RandomInteger( gameLocal.random, 2 ) != 0;
-		} else if ( !rancor && !backhand ) {
-			knock = !jk2::RandomInteger( gameLocal.random, 4 );
 		}
-		if ( knock && actor.health > 0 && actor.IsType( jkxMultiplayerPlayer::Type ) ) {
-			jkxMultiplayerPlayer &player = static_cast<jkxMultiplayerPlayer &>( actor );
-			if ( !player.UsingEmplaced( ) && !player.IsInVehicle( ) ) {
-				player.KnockDown( );
+		if ( knock && actor.health > 0 ) {
+			if ( actor.IsType( jkxNPC::Type ) ) {
+				static_cast<jkxNPC &>( actor ).ApplyThrowJK3MP( 0, true );
+			} else if ( actor.IsType( jkxMultiplayerPlayer::Type ) && jkx::ArenaKnockDownableJK3MP( actor ) ) {
+				static_cast<jkxMultiplayerPlayer &>( actor ).KnockDown( );
 			}
 		}
 	}

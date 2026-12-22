@@ -673,6 +673,7 @@ static specialistMP_t ArenaSpecialist( const jkxNPC &actor, bool forcedMarch ) {
 
 } // namespace jkx
 
+
 void jkxNPC::ThinkJK3MP( ) {
 	if ( gameLocal.isClient || firstThinkJK3MP < 0 ) {
 		return;
@@ -687,6 +688,7 @@ void jkxNPC::ThinkJK3MP( ) {
 	}
 	// NPC_Think owns AI commands independently of the local player. The
 	// native AI loop supplies movement, pose changes and death processing.
+	const bool down	  = UpdateKnockdownJK3MP( );
 	const bool locked = JediLockedJK3MP( );
 	if ( locked && health > 0 ) {
 		if ( move.fl.moving ) {
@@ -700,7 +702,7 @@ void jkxNPC::ThinkJK3MP( ) {
 		jediRightJK3MP	   = 0;
 		jediUpJK3MP		   = 0;
 	}
-	if ( !locked && !aifl.dead && health > 0 && !IsHidden( ) && gameLocal.time >= nextSenseJK3MP ) {
+	if ( !down && !locked && !aifl.dead && health > 0 && !IsHidden( ) && gameLocal.time >= nextSenseJK3MP ) {
 		const jkx::specialistMP_t role = jkx::ArenaSpecialist( *this, ForcedMarch( ) );
 		jediFocusJK3MP				   = NULL;
 		jediAttackJK3MP				   = false;
@@ -780,12 +782,19 @@ void jkxNPC::ThinkJK3MP( ) {
 		gameLocal.Printf( "JKX_NPC_AI role=%s entity=%d time=%d\n", gameLocal.isClient ? "client" : "server",
 						  entityNumber, gameLocal.time );
 	}
-	if ( arenaSaberMoves.get( ) && !locked && !jediRetrieveAfter && !aifl.dead && health > 0 && !IsHidden( ) ) {
+	if ( arenaSaberMoves.get( ) && !down && !locked && !jediRetrieveAfter && !aifl.dead && health > 0 &&
+		 !IsHidden( ) ) {
 		JediWeaponCommandJK3MP( );
 	}
-	idAI::Think( );
+	if ( ( down || throwUntilJK3MP > gameLocal.time ) && health > 0 && !IsHidden( ) ) {
+		ThrowMoveJK3MP( );
+	} else {
+		idAI::Think( );
+	}
 	if ( arenaSaberMoves.get( ) ) {
-		arenaSaberMoves->UpdateNPCJK3MP( *this, spawnArgs.GetInt( "saberAnimLevel" ) );
+		if ( !down ) {
+			arenaSaberMoves->UpdateNPCJK3MP( *this, spawnArgs.GetInt( "saberAnimLevel" ) );
+		}
 		const bool flying = jediFlightJK3MP.rank != 0;
 		JediFlightUpdateJK3MP( );
 		if ( flying || jediFlightJK3MP.rank ) {
