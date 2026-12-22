@@ -2722,7 +2722,7 @@ static void FlightHiltSoundJK3MP( idPlayer &actor, idEntity &part, bool activate
 	}
 }
 
-bool jkxMultiplayerPlayer::SmashThrownSaberJK3MP( idPlayer &attacker, int damage, bool extraDefense ) {
+bool jkxMultiplayerPlayer::SmashThrownSaberJK3MP( idActor &attacker, int damage, bool extraDefense ) {
 	return jkx::SmashHiltJK3MP( damage, extraDefense ) && DeflectHiltJK3MP( attacker );
 }
 

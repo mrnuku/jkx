@@ -1,5 +1,48 @@
 #include "Replica.h"
+#include "../jk3mp/ai/HiltState.h"
+#include "../mp/SaberFeedback.h"
 #include "../../mp/HordeSnapshot.h"
+
+void jkxNPC::SaberClash( const idVec3 &point, jkxNPC &other ) {
+	const int now = gameLocal.time;
+	// Both sweeps can resolve the same crossing. The first attacker owns
+	// its reliable event, including follow-up rays and the opposite sweep.
+	if ( !gameLocal.isServer || !gameLocal.isNewFrame ||
+		 !jkx::SaberClashDueMP( now, jediClashTime, other.jediClashTime, other.jediClashPeer == entityNumber ) ) {
+		return;
+	}
+	jediClashPeer = other.entityNumber;
+	byte	 buffer[ 12 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	for ( int i = 0; i < 3; ++i ) {
+		msg.WriteFloat( point[ i ] );
+	}
+	ServerSendInstanceEvent( EVENT_SABER_CLASH, &msg, false, -1 );
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_NPC_CLASH_SENT entity=%d peer=%d contact=%d point=%s\n", entityNumber,
+						  other.entityNumber, now, point.ToString( 2 ) );
+	}
+	PresentClashJK3MP( point, now );
+}
+
+void jkxNPC::PresentClashJK3MP( const idVec3 &point, int time ) {
+	if ( time <= jediClashTime || !jkx::SaberFeedbackFreshMP( gameLocal.time - time ) ) {
+		return;
+	}
+	jediClashTime		   = time;
+	const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	if ( !viewer || viewer->GetInstance( ) != GetInstance( ) ) {
+		return;
+	}
+	const int now = gameLocal.isClient ? gameLocal.realClientTime : gameLocal.time;
+	jkx::PresentSaberClashMP( *this, point, idVec3( 0, 1, 0 ), now );
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_NPC_CLASH entity=%d contact=%d point=%s present=%d\n", entityNumber, time,
+						  point.ToString( 2 ), now );
+	}
+}
 
 bool jkxNPC::ClientStale( ) {
 	if ( IsNetworkReplica( ) && GetGameTitle( ) == jkx::GAME_JK3 ) {
@@ -46,6 +89,9 @@ void jkxNPC::ReplayEquipmentJK3MP( int clientNum ) const {
 		ReplayActorEventJK3MP( clientNum, spawnArgs.GetBool( "saber_active" ) ? EVENT_SABER_ON : EVENT_SABER_OFF );
 		// A catch may have happened outside this client's instance or PVS.
 		SendJediFlightJK3MP( clientNum );
+		if ( arenaSaberMoves.get( ) && arenaSaberMoves->Paired( ) && lockAnimJK3MP ) {
+			SendLockPoseJK3MP( clientNum );
+		}
 	}
 }
 
@@ -69,26 +115,69 @@ void jkxNPC::ReplayActorEventJK3MP( int clientNum, int event ) const {
 	ReplayNPCEventJK3MP( *this, clientNum, event, NULL );
 }
 
-// Rank and return flag, launch timestamp, yaw and two world vectors. The
-// replica extrapolates only the visual pose. All impacts remain server-side.
-static constexpr int flightBytesJK3MP  = 1 + 4 + 7 * 4;
-static constexpr int flightReturnJK3MP = 4;
-
-static constexpr bool ValidFlightEventJK3MP( int state, int bytes ) {
-	return state == 0 ? bytes == 1 : state > 0 && state < 8 && state != flightReturnJK3MP && bytes == flightBytesJK3MP;
+// idAI mirrors a playing clip. The paired pose instead holds a frame
+// and blends to the next one only when a combatant wins pressure.
+void jkxNPC::SetLockPoseJK3MP( int clip, int from, int frame, int start ) {
+	if ( lockAnimJK3MP == clip && lockStartJK3MP == start && lockFromJK3MP == from && lockToJK3MP == frame ) {
+		return;
+	}
+	lockAnimJK3MP  = clip;
+	lockStartJK3MP = start;
+	lockFromJK3MP  = from;
+	lockToJK3MP	   = frame;
+	if ( gameLocal.isServer ) {
+		SendLockPoseJK3MP( -1 );
+	}
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_NPC_LOCK role=%s entity=%d clip=%d from=%d frame=%d start=%d\n",
+						  gameLocal.isServer ? "server" : "replica", entityNumber, clip, from, frame, start );
+	}
 }
 
-static_assert( flightBytesJK3MP <= MAX_EVENT_PARAM_SIZE );
-static_assert( ValidFlightEventJK3MP( 0, 1 ) && ValidFlightEventJK3MP( 7, 33 ) );
-static_assert( !ValidFlightEventJK3MP( 4, 33 ) && !ValidFlightEventJK3MP( 1, 1 ) && !ValidFlightEventJK3MP( 0, 33 ) );
+void jkxNPC::SendLockPoseJK3MP( int client ) const {
+	byte	 buffer[ 10 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteShort( lockAnimJK3MP );
+	msg.WriteShort( lockFromJK3MP );
+	msg.WriteShort( lockToJK3MP );
+	msg.WriteLong( lockStartJK3MP );
+	if ( client < 0 ) {
+		ServerSendInstanceEvent( EVENT_SABER_LOCK_POSE, &msg, false, -1 );
+	} else {
+		ReplayNPCEventJK3MP( *this, client, EVENT_SABER_LOCK_POSE, &msg );
+	}
+}
+
+void jkxNPC::ApplyLockPoseJK3MP( ) {
+	if ( !lockAnimJK3MP || health <= 0 || af.IsActive( ) || IsHidden( ) ) {
+		return;
+	}
+	// A reliable update and the pose snapshot can arrive in either order.
+	// Never replace a release, pain or death clip with an old lock.
+	const float		   fraction	  = idMath::ClampFloat( 0, 1, ( gameLocal.time - lockStartJK3MP ) / 150.0f );
+	const int		   from		  = fraction < 1 ? lockFromJK3MP : lockToJK3MP;
+	const frameBlend_t pose		  = { 0, from, lockToJK3MP, 1.0f - fraction, fraction };
+	const int		   channels[] = { ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
+	for ( int channel : channels ) {
+		if ( animator.CurrentAnim( channel )->AnimNum( ) == lockAnimJK3MP ) {
+			animator.SetFrame( channel, lockAnimJK3MP, pose );
+		}
+	}
+}
+
+// Rank and return flag, launch timestamp, yaw and two world vectors. The
+// replica extrapolates only the visual pose. All impacts remain server-side.
+static_assert( jkx::flightBytesJK3MP <= MAX_EVENT_PARAM_SIZE );
 
 void jkxNPC::SendJediFlightJK3MP( int client ) const {
 	const jkx::saberFlight_t &flight = jediFlightJK3MP;
-	byte					  buffer[ flightBytesJK3MP ];
+	byte					  buffer[ jkx::flightBytesJK3MP ];
 	idBitMsg				  msg;
 	msg.Init( buffer, sizeof( buffer ) );
 	msg.BeginWriting( );
-	msg.WriteByte( flight.rank | ( flight.rank && flight.returning ? flightReturnJK3MP : 0 ) );
+	msg.WriteByte( jkx::HiltStateJK3MP( flight.rank, flight.returning, jediRetrieveAfter != 0 ) );
 	if ( flight.rank ) {
 		msg.WriteLong( flight.launchTime );
 		msg.WriteFloat( flight.yaw );
@@ -111,13 +200,13 @@ bool jkxNPC::ReceiveJediFlightJK3MP( int time, const idBitMsg &msg ) {
 		return true;
 	}
 	const int state = msg.ReadByte( );
-	if ( !ValidFlightEventJK3MP( state, bytes ) ) {
+	if ( !jkx::ValidFlightEventJK3MP( state, bytes ) ) {
 		return true;
 	}
 	jkx::saberFlight_t flight;
 	flight.rank = state & 3;
 	if ( flight.rank ) {
-		flight.returning  = ( state & flightReturnJK3MP ) != 0;
+		flight.returning  = ( state & jkx::flightReturnJK3MP ) != 0;
 		flight.launchTime = msg.ReadLong( );
 		flight.yaw		  = msg.ReadFloat( );
 		if ( FLOAT_IS_NAN( flight.yaw ) ) {
@@ -132,8 +221,9 @@ bool jkxNPC::ReceiveJediFlightJK3MP( int time, const idBitMsg &msg ) {
 		}
 	}
 	jediFlightJK3MP	   = flight;
+	jediRetrieveAfter  = ( state & jkx::flightDownJK3MP ) ? -1 : 0;
 	jediFlightSyncTime = time;
 	spawnArgs.SetBool( "saberInFlight", flight.rank != 0 );
-	spawnArgs.SetBool( "saberLeaving", flight.rank && !flight.returning );
+	spawnArgs.SetBool( "saberLeaving", flight.rank && !flight.returning && !jediRetrieveAfter );
 	return true;
 }

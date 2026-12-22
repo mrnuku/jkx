@@ -1,4 +1,7 @@
 #include "../../weapon/SaberPickup.h"
+#include "../../mp/DeadSaber.h"
+#include "../../mp/SaberGuard.h"
+#include "../../mp/SaberActivation.h"
 
 jkxNPC::arenaHilt_t::~arenaHilt_t( ) {
 	if ( handle != -1 && gameRenderWorld ) {
@@ -67,12 +70,12 @@ void jkxNPC::PresentHiltsJK3MP( ) {
 	}
 	const bool visible = !aifl.dead && !IsHidden( ) && viewer->GetInstance( ) == GetInstance( );
 	for ( int slot = 0; slot < 2; ++slot ) {
-		const idDict *def = visible ? ArenaHiltDefinition( spawnArgs, slot ) : NULL;
+		const idDict *def = visible && ( slot || !jediRetrieveAfter ) ? ArenaHiltDefinition( spawnArgs, slot ) : NULL;
 		if ( !def || !PoseHiltJK3MP( slot, *def ) ) {
 			arenaHilts[ slot ].reset( );
 			continue;
 		}
-		arenaHilt_t	  &hilt					  = *arenaHilts[ slot ];
+		arenaHilt_t &hilt = *arenaHilts[ slot ];
 		if ( !slot && jediFlightJK3MP.rank ) {
 			PoseFlightJK3MP( hilt, *def );
 		}
@@ -164,6 +167,70 @@ bool jkxNPC::JediThrowJK3MP( idEntity &target ) {
 	return true;
 }
 
+bool jkxNPC::JediDetachHiltJK3MP( const idVec3 &base, const idVec3 &velocity, const idAngles &angles ) {
+	jkxDeadSaber *part = jkxDeadSaber::MakeDeadSaber( *this, base, velocity, angles, true );
+	if ( !part ) {
+		return false;
+	}
+	jediDownedHilt			   = part;
+	jediFlightSyncTime		   = gameLocal.time;
+	jediRetrieveAfter		   = gameLocal.time + jkx::SABER_RETRIEVE_DELAY;
+	jkx::saberFlight_t &flight = jediFlightJK3MP;
+	// Disarm, unlike a throw, spends no Force and needs no throw rank.
+	flight			  = jkx::saberFlight_t( );
+	flight.rank		  = idMath::ClampInt( 1, 3, spawnArgs.GetInt( "force_saberthrow_level" ) );
+	flight.launchTime = gameLocal.time;
+	flight.position	  = base;
+	flight.velocity	  = velocity;
+	flight.yaw		  = angles.yaw;
+	spawnArgs.SetBool( "saberInFlight", true );
+	spawnArgs.SetBool( "saberLeaving", false );
+	spawnArgs.SetBool( "saber_active", false );
+	jkxSaberMoveController::UpdateFlightGuardMP( *this, base, false );
+	ServerSendInstanceEvent( EVENT_SABER_OFF, NULL, false, -1 );
+	SendJediFlightJK3MP( -1 );
+	const char *cue = spawnArgs.GetString( "snd_saber_off", "saber_off" );
+	part->StartSoundShader( declManager->FindSound( cue ), SND_CHANNEL_BODY, 0, true, NULL );
+	return true;
+}
+
+bool jkxNPC::KnockSaberOutJK3MP( const idVec3 &base, const idVec3 &velocity, bool duelLoss ) {
+	if ( !gameLocal.isServer || !gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK3 || health <= 0 ||
+		 !arenaSaberMoves.get( ) || jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER ) {
+		return false;
+	}
+	const idDict *primary = ArenaHiltDefinition( spawnArgs, 0 );
+	if ( !primary || !jkx::SaberDisarmMP( jediFlightJK3MP.rank != 0, arenaSaberMoves->Paired( ),
+										  primary->GetBool( "disarmable", "1" ), arenaSaberMoves->LockWeaponUntil( ),
+										  gameLocal.time, duelLoss ) ) {
+		return false;
+	}
+	if ( !PoseHiltJK3MP( 0, *primary ) ) {
+		return false;
+	}
+	return JediDetachHiltJK3MP( base.Compare( vec3_origin ) ? arenaHilts[ 0 ]->origin : base, velocity,
+								idAngles( 0, move.current_yaw, 0 ) );
+}
+
+bool jkxNPC::DeflectHiltJK3MP( idActor &defender ) {
+	const jkx::saberFlight_t &flight = jediFlightJK3MP;
+	if ( !gameLocal.isServer || !flight.rank || jediRetrieveAfter || health <= 0 ||
+		 !spawnArgs.GetBool( "saber_active" ) || JediLockedJK3MP( ) ||
+		 spawnArgs.GetInt( "saberLockTime" ) > gameLocal.time - 100 ) {
+		return false;
+	}
+	idVec3 origin;
+	idMat3 axis;
+	defender.GetViewPos( origin, axis );
+	const idVec3   velocity = defender.IsType( idPlayer::Type )
+								  ? static_cast<idPlayer &>( defender ).viewAngles.ToForward( ) * 200.0f
+								  : axis[ 0 ] * 200.0f;
+	const idVec3   base		= flight.position;
+	const idAngles angles	= jkx::FlyingHiltAngles( flight.returning, viewAxis[ 0 ], flight.yaw, 800.0f,
+													 gameLocal.time - flight.launchTime );
+	return JediDetachHiltJK3MP( base, velocity, angles );
+}
+
 void jkxNPC::JediFlightUpdateJK3MP( ) {
 	jkx::saberFlight_t &flight = jediFlightJK3MP;
 	if ( !flight.rank || !gameLocal.isServer ) {
@@ -172,9 +239,40 @@ void jkxNPC::JediFlightUpdateJK3MP( ) {
 	const int	  now	  = gameLocal.time;
 	const int	  elapsed = now - flight.launchTime;
 	const idDict *def	  = ArenaHiltDefinition( spawnArgs, 0 );
-	const bool	  cancel  = health <= 0 || IsHidden( ) || !def ||
+	const bool	  cancel  = health <= 0 || IsHidden( ) || !def || !spawnArgs.GetInt( "saber_offense" ) ||
 							jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER || !PoseHiltJK3MP( 0, *def );
-	if ( !cancel && elapsed < 100 ) {
+	if ( jediRetrieveAfter ) {
+		jkxDeadSaber *part = static_cast<jkxDeadSaber *>( jediDownedHilt.GetEntity( ) );
+		if ( part ) {
+			flight.position = part->GetPhysics( )->GetOrigin( );
+			flight.velocity = part->Velocity( );
+			if ( !cancel && !jkx::RetrieveSaberJK3MP( now, jediRetrieveAfter, jediAttackJK3MP ) ) {
+				return;
+			}
+			part->BecomeInactive( TH_THINK );
+			part->GetPhysics( )->SetContents( 0 );
+			part->Hide( );
+			part->PostEventMS( &EV_Remove, 0 );
+		}
+		jediDownedHilt	  = NULL;
+		jediRetrieveAfter = 0;
+		if ( !cancel ) {
+			if ( move.moveCommand == MOVE_TO_POSITION ) {
+				StopMove( MOVE_STATUS_DONE );
+			}
+			flight.launchTime = now;
+			flight.BeginReturn( now );
+			spawnArgs.SetBool( "saber_active", true );
+			ServerSendInstanceEvent( EVENT_SABER_ON, NULL, false, -1 );
+			StartSoundShader( declManager->FindSound( "jkx/jk2/force/pull" ), SND_CHANNEL_BODY, 0, true, NULL );
+			StartSoundShader( declManager->FindSound( spawnArgs.GetString( "snd_saber_on", "saber_on" ) ),
+							  SND_CHANNEL_WEAPON, 0, true, NULL );
+			jediFlightSyncTime = now;
+			SendJediFlightJK3MP( -1 );
+			return;
+		}
+	}
+	if ( !cancel && !flight.returning && elapsed < 100 ) {
 		return;
 	}
 	const idVec3 hand	   = cancel ? vec3_origin : arenaHilts[ 0 ]->origin;
@@ -183,7 +281,11 @@ void jkxNPC::JediFlightUpdateJK3MP( ) {
 	const idVec3 previous  = flight.velocity;
 	if ( cancel || flight.Catch( now, distance ) ) {
 		if ( cancel ) {
-			flight = jkx::saberFlight_t( );
+			if ( health <= 0 && gameLocal.GameState( ) == GAMESTATE_ACTIVE ) {
+				jkxDeadSaber::MakeDeadSaber( *this, flight.position, flight.velocity, idAngles( 0, flight.yaw, 0 ) );
+			}
+			flight			  = jkx::saberFlight_t( );
+			flight.throwDelay = now + 500;
 		} else {
 			StartSoundShader( declManager->FindSound( "jk3/anim/weapons/saber/saber_catch" ), SND_CHANNEL_ANY, 0, true,
 							  NULL );
@@ -226,6 +328,9 @@ void jkxNPC::JediFlightUpdateJK3MP( ) {
 		if ( now >= jediFlightWound ) {
 			JediFlightDamageJK3MP( direct, distance );
 		}
+		if ( jediRetrieveAfter ) {
+			return;
+		}
 		if ( !flight.returning && direct != ENTITYNUM_NONE ) {
 			flight.BeginReturn( now );
 		}
@@ -237,6 +342,9 @@ void jkxNPC::JediFlightUpdateJK3MP( ) {
 			aim.Normalize( );
 			flight.velocity = aim * speed;
 		}
+	}
+	if ( jediRetrieveAfter ) {
+		return;
 	}
 	spawnArgs.SetBool( "saberInFlight", flight.rank != 0 );
 	spawnArgs.SetBool( "saberLeaving", flight.rank && !flight.returning );

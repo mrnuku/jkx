@@ -102,7 +102,7 @@ static void JediPursuitSpeechJK3MP( jkxNPC &self, idEntity &target, int reach, b
 }
 
 bool jkxNPC::JediWatchPointJK3MP( idVec3 &point ) {
-	idEntity *focus = jediFocusJK3MP.GetEntity( );
+	idEntity  *focus   = jediFocusJK3MP.GetEntity( );
 	const bool victory = focus && focus == jediVictimJK3MP.GetEntity( );
 	if ( !focus || health <= 0 || aifl.scripted || CinematicOrder( ) ||
 		 ( !victory && ( focus->health <= 0 || jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER ) ) ) {
@@ -468,7 +468,43 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 	jediRetreatJK3MP = jediCommandJK3MP ? jediForwardJK3MP < 0 : ( !jediMacroJK3MP && retreat );
 }
 
+bool jkxNPC::SameSideJK3MP( const idEntity &other ) const {
+	return jkx::ArenaNPCSide( *this ) == jkx::ArenaNPCSide( other );
+}
+
+bool jkxNPC::JediLockedJK3MP( ) const {
+	return arenaSaberMoves.get( ) &&
+		   ( arenaSaberMoves->Paired( ) || spawnArgs.GetInt( "saberLockRelease" ) > gameLocal.time );
+}
+
+bool jkxNPC::JediRecoverHiltJK3MP( ) {
+	idEntity *hilt	 = jediDownedHilt.GetEntity( );
+	idEntity *target = GetEnemy( );
+	if ( !hilt || !target ) {
+		return false;
+	}
+	// Jedi_Attack checks the stored index, even while the hilt bounces.
+	// The stationary and CanPullBack tests belong to FollowLeader only.
+	spawnArgs.Delete( "saberBlocked" );
+	jediAttackJK3MP = true;
+	if ( target->health <= 0 ) {
+		return false;
+	}
+	MoveTo( hilt->GetPhysics( )->GetOrigin( ), 16 );
+	jediFocusJK3MP = target;
+	if ( target->IsType( idActor::Type ) && jkxWeaponFire::Equipped( *target ) == jkx::weapon_t::WP_SABER ) {
+		const idDict			  *primary = ArenaHiltDefinition( spawnArgs, 0 );
+		const jkx::jediEnemyInfo_t info =
+			jkx::JediEnemyInfo( *this, *target, primary ? primary->GetFloat( "saberLength", "32" ) : 0 );
+		JediEvasionJK3MP( static_cast<idActor &>( *target ), info.moveDirection, info.direction, info.distance );
+	}
+	return true;
+}
+
 void jkxNPC::JediBehaviorJK3MP( ) {
+	if ( JediLockedJK3MP( ) ) {
+		return;
+	}
 	UpdateGoalJK3MP( );
 	if ( jkx::ForceClass( *this, "shadowtrooper" ) ) {
 		JediCloakJK3MP(
@@ -490,7 +526,7 @@ void jkxNPC::JediBehaviorJK3MP( ) {
 	}
 	const char *behavior = spawnArgs.GetString( "behavior", "bs_default" );
 	if ( !idStr::Icmp( behavior, "bs_follow_leader" ) ) {
-		JediErosionJK3MP( );
+		JediFollowJK3MP( );
 		return;
 	}
 	if ( *behavior && idStr::Icmp( behavior, "bs_default" ) && idStr::Icmp( behavior, "bs_stand_guard" ) &&
@@ -498,7 +534,7 @@ void jkxNPC::JediBehaviorJK3MP( ) {
 		 idStr::Icmp( behavior, "bs_hunt_and_kill" ) ) {
 		return;
 	}
-	if ( JediAmbushJK3MP( ) || JediVictoryJK3MP( false ) ) {
+	if ( JediAmbushJK3MP( ) || JediRecoverHiltJK3MP( ) || JediVictoryJK3MP( false ) ) {
 		return;
 	}
 	idEntity *target = GetEnemy( );

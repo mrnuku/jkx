@@ -243,6 +243,7 @@ private:
 	void ScepterSlamJK3( const idVec3 &impact, int skill );
 	void EndSpecialJK3( );
 	bool UpdateTwinsJK3( bool due );
+	void HoldTwinPoseJK3( int anim, bool restore );
 	bool FinishTwinHealJK3( bool rise );
 	bool RechargeSwordJK3( );
 	int ReCalcParryTime( jk2::jediDefense_t defense, int torsoRemaining ) const;

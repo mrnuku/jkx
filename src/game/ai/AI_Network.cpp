@@ -995,6 +995,9 @@ void idAI::ApplyNetworkAnimations( bool snap ) {
 		}
 		have = want;
 	}
+	if ( IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC *>( this )->ApplyLockPoseJK3MP( );
+	}
 }
 
 /*

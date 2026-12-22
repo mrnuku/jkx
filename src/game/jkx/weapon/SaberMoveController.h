@@ -18,7 +18,7 @@ public:
 	// Game-only contents bit for Outcast saber guards.
 	static constexpr int HELD_GUARD_CONTENTS = BIT( 28 );
 	static constexpr int FLIGHT_GUARD_ID	 = 16;
-	static void UpdateFlightGuardMP( idPlayer &actor, const idVec3 &position, bool active );
+	static void UpdateFlightGuardMP( idActor &actor, const idVec3 &position, bool active );
 	static bool IgnoreRearBolt( const idEntity *wielder, const idEntity &moving );
 
 	static int FlyingHiltMask( bool lit ) {

@@ -15,6 +15,7 @@ constexpr bool SaberWallDue( int time, int last ) {
 }
 
 const idDict *SaberMediaProfile( const idActor &owner, int index );
+void PresentSaberClashMP( idActor &owner, const idVec3 &point, const idVec3 &normal, int now );
 bool SaberProfileEffect( idActor &actor, int index, const char *key, const idVec3 &origin, const idVec3 &direction );
 const idSoundShader *SaberProfileSound( const idActor &actor, int index, const char *key );
 void SaberWallSound( idActor &actor, int index, const idVec3 &position );

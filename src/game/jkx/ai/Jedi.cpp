@@ -792,6 +792,11 @@ void jkxJedi::Restore( idRestoreGame *in ) {
 		}
 	}
 	tactic = static_cast<phase_t>( savedPhase );
+	if ( AcademyBehavior( ) && spawnArgs.GetBool( "waitingForTwins" ) && gameLocal.time >= phaseEnd &&
+		 animator.ModelDef( ) ) {
+		// Restore the exact pose without drawing another random animation.
+		HoldTwinPoseJK3( animator.ModelDef( )->GetSpecificAnim( "BOTH_FORCEHEAL_START" ), true );
+	}
 }
 
 bool jkxJedi::IsShadowtrooper( ) const {
@@ -5410,7 +5415,11 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	}
 	// Campaign NPCs do not spend Force on activation.
 	if ( channel ) {
+		// The hold pose already owns FORCE_CAST. If an exposed pilot
+		// cannot leave the seat, unwind Grip before returning to combat.
+		spawnArgs.SetInt( "npc_force_channel", power );
 		if ( power == FORCE_GRIP && jkx::AcademyForce( *this ) && !jkx::EjectGripPilotSP( target ) ) {
+			EndForceChannel( true );
 			return false;
 		}
 		jkx::StopForceDefenses( *this );
@@ -5427,7 +5436,6 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 				animator.CurrentAnim( ANIMCHANNEL_TORSO )->SetCycleCount( -1 );
 			}
 		}
-		spawnArgs.SetInt( "npc_force_channel", power );
 		spawnArgs.SetInt( "npc_force_target", gameLocal.GetSpawnId( &target ) );
 		spawnArgs.SetInt( "npc_force_tick", power == FORCE_GRIP ? now + jk2::GripFirstDelay( rank ) : now );
 		spawnArgs.SetInt( "npc_force_health", health );
@@ -7633,6 +7641,9 @@ void jkxJedi::ThinkNPC( ) {
 	// behavior. Recheck after the SDK tick, which can finish or install
 	// a script. Jedi combat itself uses ScriptedAnim for full-body moves.
 	if ( CinematicOwnsBehavior( ) ) {
+		if ( spawnArgs.GetBool( "waitingForTwins" ) ) {
+			FinishTwinHealJK3( false );
+		}
 		spawnArgs.Delete( "duelAttackUntil" );
 		saberMoves.UpdateSaberLock( *this, true );
 		if ( aifl.scripted ) {

@@ -31,15 +31,16 @@ void jkxDeadSaber::Spawn( ) {
 	Hide( );
 }
 
-jkxDeadSaber *jkxDeadSaber::MakeDeadSaber( idPlayer &actor, const idVec3 &position, const idVec3 &velocity,
+jkxDeadSaber *jkxDeadSaber::MakeDeadSaber( idActor &actor, const idVec3 &position, const idVec3 &velocity,
 										   const idAngles &angles, bool recoverable ) {
 	if ( !gameLocal.isServer || !gameLocal.isMultiplayer ) {
 		return NULL;
 	}
 	const bool	academy = actor.GetGameTitle( ) == jkx::GAME_JK3;
+	idPlayer   *player	= actor.IsType( idPlayer::Type ) ? static_cast<idPlayer *>( &actor ) : NULL;
 	const char *name	= "saber_hilt_model";
 	if ( academy ) {
-		const idDict *primary = jkx::SaberDefinition( actor.spawnArgs.GetString( "sab_primary" ) );
+		const idDict *primary = jkx::SaberDefinition( actor.spawnArgs.GetString( player ? "sab_primary" : "saber" ) );
 		if ( !primary ) {
 			return NULL;
 		}
@@ -60,7 +61,7 @@ jkxDeadSaber *jkxDeadSaber::MakeDeadSaber( idPlayer &actor, const idVec3 &positi
 	part->SetInstance( actor.GetInstance( ) );
 	part->model = definition->Index( );
 	part->SetModel( name );
-	idAnimatedEntity *hilt = actor.GetWeaponWorldModel( );
+	idAnimatedEntity *hilt = player ? player->GetWeaponWorldModel( ) : NULL;
 	if ( academy && hilt && hilt->GetAnimator( )->ModelDef( ) == definition && hilt->GetSkin( ) ) {
 		part->skin = hilt->GetSkin( )->Index( );
 		part->SetSkin( hilt->GetSkin( ) );
@@ -72,6 +73,9 @@ jkxDeadSaber *jkxDeadSaber::MakeDeadSaber( idPlayer &actor, const idVec3 &positi
 	physics->SetClipModel( new idClipModel( idTraceModel( bounds ) ), 1.0f );
 	physics->SetClipMask( recoverable ? MASK_SOLID : MASK_PLAYERSOLID );
 	part->motion.recoverable = recoverable;
+	if ( recoverable ) {
+		part->recoverer = &actor;
+	}
 	part->motion.Launch( academy, position, velocity, angles );
 	physics->SetOrigin( part->motion.origin );
 	part->Show( );
@@ -83,7 +87,9 @@ jkxDeadSaber *jkxDeadSaber::MakeDeadSaber( idPlayer &actor, const idVec3 &positi
 
 void jkxDeadSaber::Think( ) {
 	if ( gameLocal.isServer ) {
-		if ( motion.Run( *this ) ) {
+		// Recoverable parts normally outlive the missile timeout. A
+		// script can remove the holder without going through Killed.
+		if ( ( motion.recoverable && !recoverer.GetEntity( ) ) || motion.Run( *this ) ) {
 			BecomeInactive( TH_THINK );
 			GetPhysics( )->SetContents( 0 );
 			Hide( );

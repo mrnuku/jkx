@@ -1,6 +1,26 @@
 #include "Specialist.h"
 #include "Twins.h"
 
+void jkxJedi::HoldTwinPoseJK3( int anim, bool restore ) {
+	if ( !anim || !animator.NumFrames( anim ) ) {
+		return;
+	}
+	const int		   last		  = animator.NumFrames( anim ) - 1;
+	const frameBlend_t frame	  = { 0, last, last, 1.0f, 0.0f };
+	const int		   channels[] = { ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
+	int				   applied	  = 0;
+	for ( int channel : channels ) {
+		const idAnimBlend *current = animator.CurrentAnim( channel );
+		if ( jkx::RoshSetKneelFrameJK3( restore, current->AnimNum( ) == anim, current->GetEndTime( ) ) ) {
+			animator.SetFrame( channel, anim, frame );
+			++applied;
+		}
+	}
+	if ( restore && applied && DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_TWIN_RESTORE actor=%s frame=%d channels=%d\n", GetName( ), last, applied );
+	}
+}
+
 // Complete on the last pulse, even if Rosh already thought this frame.
 // A cinematic that replaced our pose still owns its animation channels.
 bool jkxJedi::FinishTwinHealJK3( bool rise ) {
@@ -12,6 +32,15 @@ bool jkxJedi::FinishTwinHealJK3( bool rise ) {
 	if ( rise && !aifl.scripted && StartSpecialJK3( "BOTH_FORCEHEAL_STOP", NULL, 0 ) ) {
 		spawnArgs.SetInt( "twinInvincibleUntil", phaseEnd );
 		return true;
+	}
+	// On interruption the rise may not own either channel. Only remove
+	// our frozen kneel, never a cinematic pose which replaced it.
+	const int channels[] = { ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
+	for ( int channel : channels ) {
+		const idAnimBlend *current = animator.CurrentAnim( channel );
+		if ( current->GetEndTime( ) < 0 && !idStr::Icmp( current->AnimFullName( ), "BOTH_FORCEHEAL_START" ) ) {
+			animator.Clear( channel, gameLocal.time, 0 );
+		}
 	}
 	return false;
 }
@@ -35,16 +64,8 @@ bool jkxJedi::UpdateTwinsJK3( bool due ) {
 		if ( aifl.scripted && animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != anim ) {
 			return FinishTwinHealJK3( false );
 		}
-		if ( now >= phaseEnd && anim && animator.NumFrames( anim ) ) {
-			const int		   last		  = animator.NumFrames( anim ) - 1;
-			const frameBlend_t frame	  = { 0, last, last, 1.0f, 0.0f };
-			const int		   channels[] = { ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
-			for ( int channel : channels ) {
-				const idAnimBlend *current = animator.CurrentAnim( channel );
-				if ( current->AnimNum( ) != anim || current->GetEndTime( ) >= 0 ) {
-					animator.SetFrame( channel, anim, frame );
-				}
-			}
+		if ( now >= phaseEnd ) {
+			HoldTwinPoseJK3( anim, false );
 		}
 		physicsObj.SetLinearVelocity( vec3_zero );
 		SetPainDebounceTime( now + 500 );
@@ -84,7 +105,8 @@ bool jkxJedi::UpdateTwinsJK3( bool due ) {
 	idEntity	*threat	   = GetEnemy( );
 	const int	 skill	   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 	const int	 maximum   = partner->spawnArgs.GetInt( "max_health" );
-	const bool	 needsHeal = partner->spawnArgs.GetBool( "waitingForTwins" ) && partner->health < maximum;
+	const bool	 needsHeal = partner->spawnArgs.GetBool( "waitingForTwins" ) && !partner->CinematicOwnsBehavior( ) &&
+							 partner->health < maximum;
 	trace_t		 trace;
 	const bool	 ready		 = jkx::TimerDone( spawnArgs, "healRoshDebounce", now );
 	const bool	 attackReady = jkx::TimerDone( spawnArgs, "attackDelay", now );

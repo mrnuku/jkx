@@ -170,7 +170,8 @@ bool jkxNPC::MoveDirectionJK3MP( const idVec3 &destination, idEntity *goal, idVe
 	}
 	jediLastMacroJK3MP = routed && goal && goal == GetEnemy( );
 	if ( !clear ) {
-		if ( goal && goal == GetEnemy( ) && jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ) {
+		if ( goal && ( goal == GetEnemy( ) || goal == GetLeader( ) ) &&
+			 jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ) {
 			jediBlockedGoalJK3MP = goal;
 			jediBlockedDestJK3MP = seek + ( jkx::OutcastActorOrigin( *this ) - origin );
 		}
@@ -249,7 +250,8 @@ void jkxNPC::UpdateGaitJK3MP( idVec3 &delta ) {
 		return;
 	}
 	UpdateMoveIntent( delta );
-	if ( jediRetreatJK3MP && move.moveCommand == MOVE_TO_ENEMY && move.goalEntity == enemy.ent ) {
+	if ( jediRetreatJK3MP && ( ( move.moveCommand == MOVE_TO_ENEMY && move.goalEntity == enemy.ent ) ||
+							   ( move.moveCommand == MOVE_TO_ENTITY && leader && move.goalEntity == leader ) ) ) {
 		// Jedi_Move reverses the chosen route's horizontal movement after navigation.
 		delta.x = -delta.x;
 		delta.y = -delta.y;

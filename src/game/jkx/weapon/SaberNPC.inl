@@ -97,7 +97,7 @@ struct npcSaberPose_t {
 
 bool jkxSaberMoveController::AttackNPCJK3MP( idActor &actor, saberMoveName_t move, int style ) {
 	if ( gameLocal.isClient || gameLocal.GameVariant( ) != gameVariant_t::JK3MP || !actor.IsType( jkxNPC::Type ) ||
-		 actor.health <= 0 || !actor.spawnArgs.GetBool( "saber_active" ) ) {
+		 actor.health <= 0 || Paired( ) || gameLocal.time < releaseEnd || !actor.spawnArgs.GetBool( "saber_active" ) ) {
 		return false;
 	}
 	const saberMoveName_t next =
@@ -138,6 +138,12 @@ void jkxSaberMoveController::UpdateNPCJK3MP( idActor &actor, int style ) {
 	const int  holstered = actor.spawnArgs.GetInt( "saberHolstered" );
 	const bool flight	 = actor.spawnArgs.GetBool( "saberInFlight" );
 	const bool active = actor.health > 0 && !actor.IsHidden( ) && actor.spawnArgs.GetBool( "saber_active" );
+	if ( Paired( ) || actor.spawnArgs.FindKey( "saberLockRelease" ) ) {
+		if ( UpdateSaberLock( actor, !active || flight || holstered > 1 ) ) {
+			return;
+		}
+		actor.spawnArgs.Delete( "saberLockRelease" );
+	}
 	if ( current != LS_READY ) {
 		// PM_WeaponLightsaber commits the start to its matching strike. A new
 		// pain or defensive animation owns the torso and cancels that chain.
@@ -192,8 +198,16 @@ void jkxSaberMoveController::ResolveNPCJK3MP( ) {
 	for ( int i = 0; i < arenaNPCBlades.Num( ); ++i ) {
 		const heldBlade_t &blade = arenaNPCBlades[ i ];
 		contactPass_t	  &pass	 = passes[ i ];
+		if ( blade.controller->Paired( ) ) {
+			pass.blocked = true;
+			continue;
+		}
 		TraceSaberDamage( blade, pass, false, true );
 		CheckBodyParry( blade, pass );
+		if ( blade.controller->Paired( ) ) {
+			pass.blocked = true;
+			continue;
+		}
 		if ( pass.guard.defender >= 0 ) {
 			idActor *guard = heldBlades[ pass.guard.defender ].actor.GetEntity( );
 			if ( guard && guard->IsType( jkxMultiplayerPlayer::Type ) ) {
@@ -218,7 +232,9 @@ void jkxSaberMoveController::ResolveNPCJK3MP( ) {
 	}
 	MergeSaberDamageMP( passes, arenaNPCBlades );
 	for ( int i = 0; i < arenaNPCBlades.Num( ); ++i ) {
-		ApplySaberDamage( arenaNPCBlades[ i ], passes[ i ] );
+		if ( !arenaNPCBlades[ i ].controller->Paired( ) ) {
+			ApplySaberDamage( arenaNPCBlades[ i ], passes[ i ] );
+		}
 	}
 	arenaNPCBlades.SetNum( 0 );
 }

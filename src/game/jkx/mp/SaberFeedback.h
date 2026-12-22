@@ -26,8 +26,15 @@ constexpr bool SaberCompensateMP( int age, int victimSpawn, int contactSpawn ) {
 	return age > 0 && age <= 400 && victimSpawn != 0 && victimSpawn == contactSpawn;
 }
 
-constexpr bool SaberFeedbackCurrentMP( int eventLife, int life, int age ) {
-	return eventLife == life && life > 0 && age >= 0 && age <= 400;
+constexpr bool SaberFeedbackFreshMP( int age ) {
+	return age >= 0 && age <= 400;
 }
 
+constexpr bool SaberFeedbackCurrentMP( int eventLife, int life, int age ) {
+	return eventLife == life && life > 0 && SaberFeedbackFreshMP( age );
+}
+
+constexpr bool SaberClashDueMP( int time, int last, int opposing, bool reciprocal ) {
+	return time > last && !( opposing == time && reciprocal );
+}
 }

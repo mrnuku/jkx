@@ -3,6 +3,12 @@
 #include "SaberLock.h"
 
 namespace jkx {
+// An NPC can continue a dual attack with the off-hand blade in flight,
+// but WP_SabersCheckLock needs both participants' primary hilts in hand.
+constexpr bool NPCLockReadyJK3MP( bool active, bool flight, int hand, bool crouch, bool specialJump, bool roll ) {
+	return active && !flight && !hand && !crouch && !specialJump && !roll;
+}
+
 // WP_SabersCheckLock: Academy SP only consults the primary hilt. MP
 // also rejects a non-locking second saber while both are lit.
 constexpr bool LockHiltsJK3( bool arena, bool droid, bool primary, bool both, bool secondary ) {

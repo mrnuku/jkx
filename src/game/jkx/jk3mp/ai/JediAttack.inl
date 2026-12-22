@@ -1,6 +1,30 @@
 #include "../../mp/SaberInput.h"
 #include "../../weapon/SaberEquipment.h"
 
+static float JediLockRollJK3MP( ) {
+	return gameLocal.random.RandomFloat( );
+}
+
+bool jkxNPC::JediLockAttackJK3MP( int remaining ) {
+	const int now = gameLocal.time;
+	if ( now < nextSenseJK3MP ) {
+		return false;
+	}
+	const int			  skill = g_npcspskill.GetInteger( );
+	const jk2::jediRank_t rank	= static_cast<jk2::jediRank_t>( spawnArgs.GetInt( "rank" ) );
+	nextSenseJK3MP				= now + jkx::BehaviorIntervalJK3MP( jkx::specialistMP_t::Jedi, skill, rank );
+	const bool boss = jkx::ForceClass( *this, "desann" ) || !idStr::Icmp( spawnArgs.GetString( "npc_type" ), "Yoda" );
+	// NPC_AI_Jedi.c rolls attack even on consecutive decisions. ClientThink
+	// counts only a rising edge. Interim NPC frames release the command.
+	const jk2::lockInput_t input =
+		jk2::JediLockInput( remaining, spawnArgs.GetInt( "force_push_level" ), false, rank, skill, boss,
+							jkx::ForceClass( *this, "tavion" ), JediRandomJK3MP, JediLockRollJK3MP );
+	if ( input == jk2::lockInput_t::PUSH ) {
+		JediPowerStartJK3MP( "push" );
+	}
+	return input == jk2::lockInput_t::ATTACK;
+}
+
 void jkxNPC::JediEquipmentStyleJK3MP( ) {
 	const idDict *primary = ArenaHiltDefinition( spawnArgs, 0 );
 	if ( !primary || !*primary->GetString( "hilt" ) ) {

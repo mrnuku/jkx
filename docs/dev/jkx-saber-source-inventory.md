@@ -5037,3 +5037,13 @@ controllers. Arm, hilt and blade transforms come from converted joints, with
 no client damage authority. Check body parry and recoil in both directions
 at J9. NPC blade locks, thrown-hilt smashes and networked impact effects
 still need separate evidence.
+
+## J9 Arena NPC contact and lock ownership
+
+See [J9](jkx-jedi-source-inventory.md#j9-locks-recovery-and-replication).
+The common controller handles paired entry, pressure, release and contact.
+NPC guard and attacker paths use the same lock direction and chance draws
+as the player, with arena eligibility from codemp w_saber.c 1335-1460,
+2185 and 4244-4457. NPCs do not supply client idle input. Keep bot and
+human prediction separate from authoritative AI pressure. Verify paired
+animation frames and clash identity on both live clients after late join.
