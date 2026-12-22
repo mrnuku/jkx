@@ -429,7 +429,7 @@ Definitions in the retail decision unit, JKX actor implementation and inline tac
 - [`JediRetryFollowJump`](../../src/game/jkx/ai/JediTactics.h "JediRetryFollowJump")
 - [`JediHuntResult`](../../src/game/jkx/ai/JediTactics.h "JediHuntResult")
 - [`JediChaseStep`](../../src/game/jkx/ai/JediTactics.h "JediChaseStep")
-- [`JediJumpFloorProbe`](../../src/game/jkx/ai/JediTactics.h "JediJumpFloorProbe")
+- [`JediJumpFloorProbe`](../../src/game/jkx/ai/JediJumpPolicy.h "JediJumpFloorProbe")
 - [`JediWallJumpEligible`](../../src/game/jkx/ai/JediTactics.h "JediWallJumpEligible")
 - [`JediWallMove`](../../src/game/jkx/ai/JediTactics.h "JediWallMove")
 - [`JediButterfly`](../../src/game/jkx/ai/JediTactics.h "JediButterfly")
@@ -1441,3 +1441,13 @@ Raven 85f5846 and d71d53e, checked against OpenJK. Trace JKX 737bdccd1, f92fd58f
 - J3 owns jump landing safety and final enemy-motion cancellation. J5-J7 own pose, grip, attack timing, spinning and thrown hilt inputs. J9 must check follower routing, ambush danger, incoming hilt, early look-only watch, team speech and remote delivery against matched server and client. Compare pursuit before and after losing sight, blocked stairs and target swaps. These checks remain open.
 
 J2 batch evidence. LLVM 23.1.7 Release, fresh diagnostics for Jedi, NPC, CinematicSpawner, Q3Convert and Q3Map without errors. Combat policy and RBSP executables passed, including 56 new compile-time assertions. The native Vulkan arena export published 895 files. All four new definitions resolve their hilt declarations and all 36 detected, chase and lost samples exist. Staged game module SHA-256 ACB87D246AFDBB2DE8883EBAA6CB86AD5138B88D58956A6667A649D16165D068 matched the linked build. No live match claim.
+
+## J3 Strafing retreat and jump safety
+
+Raven JK2SP 85f5846 AI_Jedi.cpp 400, 1061, 3009, 3140, 3568 and 4429. Academy d71d53e AI_Jedi.cpp 848, 1095, 1964, 4670, 4849, 5339 and 5938. Compare codemp NPC_AI_Jedi.c 1079-1195, 1876-1926, 3824-4010, 4074-4092 and 4889-5292. OpenJK retains the reciprocal target and rank gates. JK2MP has no autonomous consumer. JKX history aeffa5110, 597ea628f and 4fd6ec9d7 separates command construction from native steering.
+
+- Share the two axis holds, neutral pause on a reversal and raw yaw test. Academy SP alone tracks four last-direction deadlines. Combat steering applies the command before the reciprocal flip, wall or backstab response. An opponent must actually target this duelist. Ordinary MP human aiming does not supply an AI enemy link. Server walking limits each byte before gait scaling.
+- A half-command hull sweep tests walls before a floor probe. The converted bot clip is aassolid, distinct from monsterclip. Retain the actor mask for support, handle a starting overlap, reject walls and reverse a drop before considering a route. The initial side probe does not consume the opposite choice. Verify a blocked retreat with an open alternate direction and a lower goal.
+- Compare bg_pangles.cpp 88 and 446. Academy accepts shallow wall slopes and interrupts at the tangent obstruction. Outcast requires a vertical wall. Jedi_CheckJumps samples ordinary launch segments and tests support below the first obstruction. Explicit chase arcs have a different owner. J4 supplies the MP evasion command and J5 the jump attack, pose and lock-winner producers. Do not count the server jump guard as exercised by chase.
+- ClientThink_real in g_active.cpp 2215 and 5042 diverges on live actor support. Outcast launches. Academy avoids a second leap near a ledge, nudges only a stationary levitator and keeps tangential velocity for 100 ms through idPhysics_Monster::Evaluate. Resolve forced knockdown before normal Desann and rank rules. Crush pain precedes the supporting actor's pose. J9 must observe player and NPC support, possessed victims, creature-specific reactions, mid-slide restore, wall release and remote movement.
+- LLVM 23.1.7 Release and the combat-policy executable passed with 49 new compile-time assertions. Fresh diagnostics covered Jedi, NPC, NPC_Weapon, Physics_Monster and the fixture translation unit. Staged and linked DLL SHA-256 393CE57A176E842D8BE97FF33B8D6A6944007BC128B2A5FA01F9F2D88F61294D. Live Vulkan checks are batched at J9.

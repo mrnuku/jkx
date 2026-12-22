@@ -202,7 +202,7 @@ inline const char *JediLateralFlip( Random &draw, bool desann, jediRank_t rank, 
 }
 
 // Outcast TIMER_Done treats an absent timer as done and holds through its deadline.
-inline bool JediTimerActive( int deadline, int now ) {
+constexpr bool JediTimerActive( int deadline, int now ) {
 	return deadline != 0 && deadline >= now;
 }
 
@@ -228,6 +228,39 @@ enum class jediDefense_t {
 }
 
 namespace jkx {
+// Academy campaign navigation can coast after releasing an order. Do not
+// interpret that small residual movement as another full hold in the same direction.
+template<class Random>
+constexpr int JediAxisCommand( Random &random, int now, int request, int &positive, int &negative, int &neutral,
+							   bool allowPositive, int *lastPositive, int *lastNegative, bool lateral ) {
+	if ( !request ) {
+		return allowPositive && jk2::JediTimerActive( positive, now )
+				   ? 127
+				   : ( jk2::JediTimerActive( negative, now ) ? -127 : 0 );
+	}
+	int &same	  = request > 0 ? positive : negative;
+	int &opposite = request > 0 ? negative : positive;
+	if ( jk2::JediTimerActive( opposite, now ) || jk2::JediTimerActive( neutral, now ) ) {
+		opposite = 0;
+		if ( !jk2::JediTimerActive( neutral, now ) ) {
+			neutral = now + 1000 + random( 1001 );
+		}
+		return 0;
+	}
+	int *last = request > 0 ? lastPositive : lastNegative;
+	if ( jk2::JediTimerActive( same, now ) ) {
+		return last ? ( request > 0 ? 127 : -127 ) : request;
+	}
+	if ( !last || !jk2::JediTimerActive( *last, now ) ) {
+		same = now + ( lateral ? 250 + random( 1251 )
+							   : ( request > 0 || last ? 500 + random( 1501 ) : 250 + random( 751 ) ) );
+		if ( last ) {
+			*last = same + 1000 + random( 1001 );
+		}
+	}
+	return request;
+}
+
 template<class Random>
 inline int JediRankParryTime( Random &random, int delay, jk2::jediRank_t rank, bool fastClass,
 							  jk2::jediDefense_t defense ) {
@@ -719,14 +752,6 @@ inline jediChaseStep_t JediChaseStep( int health, float horizontal, float rise )
 	return rise > 0.0f || horizontal > 128.0f ? jediChaseStep_t::FORCE_JUMP : jediChaseStep_t::NONE;
 }
 
-inline bool JediJumpFloorProbe( float startHeight, float endHeight, float &bottom ) {
-	if ( startHeight - endHeight > 400.0f ) {
-		return false;
-	}
-	bottom = ( endHeight < startHeight ? endHeight : startHeight ) - 128.0f;
-	return true;
-}
-
 inline bool JediWallJumpEligible( jediRank_t rank, int levitation, int elapsed, int remaining ) {
 	return ( rank == RANK_CREWMAN || rank > RANK_LT_JG ) && levitation > 0 && elapsed > 400 && remaining > 400;
 }
@@ -817,23 +842,9 @@ enum class jediAttack_t {
 
 // Jedi_DebounceDirectionChanges keeps lateral input or pauses it on a reversal.
 template<class Random>
-inline int JediLateralCommand( Random &random, int now, int request, int &left, int &right, int &center ) {
-	if ( !request ) {
-		return JediTimerActive( right, now ) ? 127 : ( JediTimerActive( left, now ) ? -127 : 0 );
-	}
-	int &same	  = request > 0 ? right : left;
-	int &opposite = request > 0 ? left : right;
-	if ( JediTimerActive( opposite, now ) || JediTimerActive( center, now ) ) {
-		opposite = 0;
-		if ( !JediTimerActive( center, now ) ) {
-			center = now + 1000 + random( 1001 );
-		}
-		return 0;
-	}
-	if ( !JediTimerActive( same, now ) ) {
-		same = now + 250 + random( 1251 );
-	}
-	return request;
+constexpr int JediLateralCommand( Random &random, int now, int request, int &left, int &right, int &center,
+								  int *lastLeft = nullptr, int *lastRight = nullptr ) {
+	return jkx::JediAxisCommand( random, now, request, right, left, center, true, lastRight, lastLeft, true );
 }
 
 template<class Random> inline bool JediAttackStrafe( Random &random, jediAttack_t request, bool strafing ) {

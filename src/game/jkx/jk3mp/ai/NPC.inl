@@ -580,6 +580,11 @@ void jkxNPC::ThinkJK3MP( ) {
 		const jkx::specialistMP_t role = jkx::ArenaSpecialist( *this, ForcedMarch( ) );
 		jediFocusJK3MP				   = NULL;
 		jediRetreatJK3MP			   = false;
+		jediCommandJK3MP			   = false;
+		jediMacroJK3MP				   = false;
+		jediForwardJK3MP			   = 0;
+		jediRightJK3MP				   = 0;
+		jediUpJK3MP					   = 0;
 		nextSenseJK3MP =
 			gameLocal.time + jkx::BehaviorIntervalJK3MP( role, g_npcspskill.GetInteger( ), spawnArgs.GetInt( "rank" ) );
 		const bool classFirst		   = role == jkx::specialistMP_t::Rancor || role == jkx::specialistMP_t::Wampa ||

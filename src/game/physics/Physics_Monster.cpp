@@ -783,8 +783,21 @@ bool idPhysics_Monster::Evaluate( int timeStepMSec, int endTimeMSec ) {
 			}
 		}
 
-		if ( !fly && !forceDeltaMove && !gameLocal.isMultiplayer && self->GetGameTitle( ) != jkx::TITLE_UNSET &&
-			 self->spawnArgs.FindKey( "target_friction" ) ) {
+		const bool campaignGround =
+			!fly && !forceDeltaMove && !gameLocal.isMultiplayer && self->GetGameTitle( ) != jkx::TITLE_UNSET;
+		if ( campaignGround && self->GetGameTitle( ) == jkx::GAME_JK3 && self->health > 0 &&
+			 self->spawnArgs.GetInt( "supportSlideUntil" ) > gameLocal.time ) {
+			// Academy PMF_TIME_NOFRICTION lets a Force jumper slide off a live
+			// actor. Preserve the landing velocity and steer at pm_airaccelerate.
+			current.velocity -= gravityNormal * ( current.velocity * gravityNormal );
+			if ( !useVelocityMove ) {
+				idVec3		wish	= ( delta - gravityNormal * ( delta * gravityNormal ) ) / timeStep;
+				const float desired = wish.Normalize( );
+				current.velocity +=
+					wish * idMath::ClampFloat( 0.0f, desired * 4.0f * timeStep, desired - current.velocity * wish );
+			}
+			delta = current.velocity * timeStep;
+		} else if ( campaignGround && self->spawnArgs.FindKey( "target_friction" ) ) {
 			// Treat navigation's ground delta as PM_WalkMove's wish velocity.
 			// Keep sideways momentum on ice instead of replacing it each step.
 			idVec3		wish	= useVelocityMove ? current.velocity : delta / timeStep;
