@@ -38,6 +38,7 @@ public:
 	bool ReadBladeSocket( idVec3 &base, idMat3 &axis );
 	void RefreshPickupHilts( bool equip );
 	bool SetSaberActive( bool active );
+	void SaberEnemyChanged( idEntity &opponent, bool first );
 	int LocomotionStyle( ) const;
 	const char *SaberGait( const char *current );
 	void ControlledSaber( const usercmd_t &cmd );

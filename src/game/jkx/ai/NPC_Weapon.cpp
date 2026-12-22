@@ -35,21 +35,20 @@ extern const idEventDef AI_ScriptedE11Shot( "<jkxScriptedE11Shot>", "s" );
 static const int npcDecisionMsec = 100;
 
 // G_SetEnemy sets initial aim on first acquisition, including for an allied infantry actor.
+#include "EnemyContact.inl"
+
 void jkxNPC::OnEnemyChange( idEntity *oldEnemy ) {
 	idAI::OnEnemyChange( oldEnemy );
-	if ( oldEnemy || !enemy.ent || team != AITEAM_MARINE ) {
+	if ( !enemy.ent || gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET ) {
 		return;
 	}
-	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
-	if ( weapon != jkx::weapon_t::WP_BLASTER && weapon != jkx::weapon_t::WP_REPEATER &&
-		 weapon != jkx::weapon_t::WP_BOWCASTER && weapon != jkx::weapon_t::WP_THERMAL ) {
-		return;
+	if ( IsType( jkxJedi::Type ) && jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ) {
+		static_cast<jkxJedi *>( this )->SaberEnemyChanged( *enemy.ent.GetEntity( ), !oldEnemy );
 	}
-	const int skill = g_skill.GetInteger( );
-	const int aim = spawnArgs.GetInt( "aim", "3" ) - 5 * skill + jk2::RandomInteger( gameLocal.random, 4 * skill + 1 );
-	spawnArgs.SetInt( "currentAim", aim );
-	spawnArgs.SetInt( "aimDebounce",
-					  gameLocal.time + 500 + ( 3 - skill ) * 100 + jk2::RandomInteger( gameLocal.random, 1001 ) );
+	if ( !oldEnemy && AcademyBehavior( ) && IsType( jkxStormtrooper::Type ) &&
+		 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) ) {
+		static_cast<jkxStormtrooper *>( this )->BeginAmbush( );
+	}
 }
 
 // NPC_BSFollowLeader calls NPC_AimWiggle and NPC_UpdateFiringAngles once per behavior decision.

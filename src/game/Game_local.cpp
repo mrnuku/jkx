@@ -6005,6 +6005,7 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 		timer_misc.Stop();
 
 		// let entities think
+		jkx::UpdateAlerts( competitiveGameplayFrozen );
 		if ( competitiveGameplayFrozen ) {
 			num = 0;
 			// Resting/dormant entities may still own absolute gameplay deadlines

@@ -35,6 +35,39 @@ constexpr int AlertID( gameTitle_t title, alertType_t type, int counter ) {
 	return title == GAME_JK3 && type == alertType_t::SOUND ? counter + 1 : counter;
 }
 
+constexpr int DeathSoundRange( gameVariant_t variant, bool quiet, bool sniper, bool head, bool held, bool cliff ) {
+	if ( variant == gameVariant_t::JK3MP ) {
+		return 512;
+	}
+	if ( quiet ) {
+		return 32;
+	}
+	if ( sniper ) {
+		return 88;
+	}
+	if ( head ) {
+		return 0;
+	}
+	if ( variant == gameVariant_t::JK3SP && held ) {
+		return 32;
+	}
+	return cliff ? 1024 : 512;
+}
+
+constexpr bool TeamAlertNeedsSight( float distanceSquared, float soundDist ) {
+	return soundDist <= 0.0f || distanceSquared > soundDist * soundDist;
+}
+
+constexpr bool TeamAlertNeedsPVS( float distanceSquared ) {
+	return distanceSquared > 128.0f * 128.0f;
+}
+
+constexpr int alertClearTime = 200;
+
+constexpr bool AlertRenewalDue( int now, int deadline ) {
+	return deadline < now;
+}
+
 // The caller visits the level's events in insertion order. Hearing and vision
 // have independent spatial tests. An ordinary sound can pass through a wall.
 template<class Listener, class Events>
@@ -46,8 +79,8 @@ int BestAlertEvent( const Listener &listener, const Events &events, int count, i
 	int bestSight = -1;
 	for ( int index = 0; index < count; ++index ) {
 		const bool	sound			= events[ index ].type == alertType_t::SOUND;
-		// Raven's Outcast scans both senses and compares the pool slot even
-		// when patrol supplies an ID. Academy distinguishes IDs from slots.
+		// Outcast and Academy MP scan both senses and compare the pool slot
+		// even when patrol supplies an ID. Academy SP distinguishes the two.
 		if ( academy && query.sense == ( sound ? alertSense_t::SIGHT : alertSense_t::SOUND ) ) {
 			continue;
 		}

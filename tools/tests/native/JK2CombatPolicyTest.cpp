@@ -1711,6 +1711,30 @@ static_assert( jkx::NavigationHeightJK3MP( false, -24 ) == 0 );
 static_assert( jkx::NavigationHeightJK3MP( false, 25 ) == 25 );
 #include "N0SharedTest.inl"
 #include "N0MPTest.inl"
+#include "src/game/jkx/ai/EnemyContact.h"
+static_assert( !jkx::AcceptEnemy( 100, 101, 0, false ) );
+static_assert( !jkx::AcceptEnemy( 100, 100, 101, true ) );
+static_assert( jkx::AcceptEnemy( 100, 100, 101, false ) );
+static_assert( !jkx::AngerVoice( true, false, false, false, false ) );
+static_assert( !jkx::AngerVoice( false, true, false, false, false ) );
+static_assert( !jkx::AngerVoice( false, false, true, false, false ) );
+static_assert( jkx::AngerVoice( false, false, true, true, false ) );
+static_assert( !jkx::AngerVoice( false, false, false, false, true ) );
+static_assert( jkx::AngerAlert( false, false, false, false ) );
+static_assert( !jkx::AngerAlert( false, true, false, false ) );
+static_assert( !jkx::AngerAlert( false, false, true, false ) );
+static_assert( !jkx::RememberContact( true, true, false, false ) );
+static_assert( jkx::RememberContact( true, true, true, false ) );
+static_assert( !jkx::RememberContact( false, true, true, false ) );
+static_assert( jkx::RememberContact( false, true, true, true ) );
+static_assert( jkx::AllyJediDelay( 255 ) == 0 );
+static_assert( jkx::AllyJediDelay( 256 ) == 1024 );
+static_assert( jkx::AllyJediDelay( 2048 ) == 5000 );
+static_assert( jkx::AllyJediDelay( 2049 ) == 2951 );
+static_assert( jkx::AllyJediDelay( 4501 ) == 500 );
+#include "N1SPTest.inl"
+#include "N1SharedTest.inl"
+#include "N1MPTest.inl"
 #include "SaberReleaseMPTest.inl"
 #include "SaberMissileJK3MPTest.inl"
 #include "SaberGuardMPTest.inl"

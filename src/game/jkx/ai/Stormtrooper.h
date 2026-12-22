@@ -5,6 +5,7 @@
 
 class jkxStormtrooper : public jkxNPC {
 public:
+	void BeginAmbush( );
 	CLASS_PROTOTYPE( jkxStormtrooper );
 	CLASS_STATES_PROTOTYPE( jkxStormtrooper );
 

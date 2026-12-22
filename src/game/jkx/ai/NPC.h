@@ -36,6 +36,9 @@ public:
 	}
 	bool HeadsIntoFatalFall( );
 	bool FlyingCreature( ) const;
+	bool TargetVisibleJK3MP( idEntity &target, bool replacement = false );
+	bool CanAssignEnemy( const idEntity &candidate ) const;
+	void EnemyAcquired( idEntity &target, bool first, bool scripted );
 	void FallToDeath( );
 	void ClearPathAfterRelocation( );
 	bool BeginNavGoal( bool endWithIdle );
@@ -122,6 +125,16 @@ protected:
 	void ThinkJK3MP( );
 	bool SpotWouldTelefragJK3MP( );
 	int firstThinkJK3MP = 0;
+	int					  nextSenseJK3MP	   = 0;
+	int					  lookForNewEnemyJK3MP = 0;
+	int					  idleNoiseJK3MP	   = 0;
+	int					  angryNoiseJK3MP	   = 0;
+	idEntityPtr<idEntity> previousEnemyJK3MP;
+	bool ValidEnemyJK3MP( idEntity &candidate, bool retaining ) const;
+	bool SomeoneLookingJK3MP( );
+	idEntity *FindNearestEnemyJK3MP( );
+	idEntity *PickEnemyJK3MP( );
+	void PerceptionJK3MP( );
 	void InitAllyBehavior( );
 	virtual void ThinkNPC( );
 	void FollowLeaderUpdateEnemy( );
@@ -160,7 +173,9 @@ protected:
 	bool CinematicOwnsBehavior( ) const override;
 	bool GetWatchPoint( idVec3 &point ) override;
 	void UpdateFollowerAim( );
+	bool TeamEnemy( ) const;
 	void OnEnemyChange( idEntity *oldEnemy ) override;
+	void FirstContactDelay( const idEntity &target );
 	bool GetFollowerAim( idVec3 &direction ) const override;
 	float FollowDistance( ) const override;
 	float FollowBackupDistance( float followDistance ) override;
@@ -190,6 +205,9 @@ protected:
 	idEntity *HostileEnemy( idEntity *candidate, bool actorsOnly = false ) const;
 	float RangedWeaponDistance( ) const;
 	bool CheckPlayerTeamStealth( );
+	bool TargetVisibleSP( idActor &target, bool useFov );
+	bool ReconsiderPlayerSP( );
+	void CheckLookTargetSP( );
 	bool CheckEnemyStealth( idActor &target );
 	bool NoticeEnemy( idActor &target, int delay );
 	static int DecisionDelay( int minimum, int maximum );

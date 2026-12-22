@@ -3,12 +3,14 @@
 #include "../../ai/AI_Manager.h"
 #include "NPC.h"
 #include "Flight.h"
+#include "EnemyContact.h"
 #include "../movement/HullClearance.h"
 #include "../entity/BinaryMover.h"
 #include "../entity/TargetActions.h"
 #include "../sp/Inventory.h"
 #include "../sp/NPCInventory.h"
 #include "../sp/Look.h"
+#include "../sp/ai/Perception.h"
 #include "../entity/HealthPickup.h"
 #include "../weapon/ArsenalPickupPolicy.h"
 #include "../sp/ItemData.h"
@@ -225,10 +227,42 @@ void jkxNPC::ResistMindTrick( ) {
 	}
 }
 
+void jkxNPC::CheckLookTargetSP( ) {
+	if ( gameLocal.isMultiplayer ) {
+		return;
+	}
+	idEntity *target	= lookTarget.GetEntity( );
+	const int temporary = spawnArgs.GetInt( "temporaryLookId" );
+	if ( temporary && ( !target || gameLocal.GetSpawnId( target ) != temporary ) ) {
+		spawnArgs.Delete( "temporaryLookId" );
+		spawnArgs.Delete( "temporaryLookUntil" );
+	}
+	// NPC_CheckLookTarget allows non-actors to remain scripted in combat.
+	// An actor gaze yields to the enemy even when a script requested it.
+	if ( !jkx::ReleaseLookSP( gameLocal.time, spawnArgs.GetInt( "temporaryLookUntil" ), target != NULL,
+							  target && target->IsType( idActor::Type ),
+							  enemy.ent && enemy.ent.GetEntity( ) != target ) ) {
+		return;
+	}
+	if ( target ) {
+		Event_LookAt( NULL );
+	}
+	if ( focusType == AIFOCUS_TARGET ) {
+		SetFocus( AIFOCUS_NONE, 0 );
+	}
+	if ( temporary ) {
+		spawnArgs.Delete( "temporaryLookId" );
+		spawnArgs.Delete( "temporaryLookUntil" );
+	}
+}
+
 void jkxNPC::Respond( idPlayer &user ) {
-	// NPC_TempLookTarget leaves a script-owned gaze alone.
-	if ( !ResponseRandom( 2 ) && !lookTarget && ( !focusEntity.GetEntity( ) || focusTime <= gameLocal.time ) ) {
-		LookAtEntity( &user, MS2SEC( 1000 + ResponseRandom( 2001 ) ) );
+	// NPC_TempLookTarget leaves an existing valid gaze alone.
+	CheckLookTargetSP( );
+	if ( !ResponseRandom( 2 ) && !lookTarget && !GetEnemy( ) ) {
+		Event_LookAt( &user );
+		spawnArgs.SetInt( "temporaryLookId", gameLocal.GetSpawnId( &user ) );
+		spawnArgs.SetInt( "temporaryLookUntil", gameLocal.time + 1000 + ResponseRandom( 2001 ) );
 	}
 	const bool				   academy	= GetGameTitle( ) == jkx::GAME_JK3;
 	const bool				   firstCop = !idStr::Icmp( spawnArgs.GetString( "npc_type" ), "bespincop" );
@@ -421,6 +455,14 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 	RestoreCharm( );
 	const bool firstDeath = !aifl.dead;
 	if ( firstDeath ) {
+		if ( gameLocal.isMultiplayer ) {
+			jkx::DeathAlert( *this, attacker );
+		}
+		if ( GetEnemy( ) ) {
+			// CorpsePhysics remembers the opponent, even if the native
+			// death transition subsequently unlinks the AI enemy.
+			spawnArgs.SetInt( "corpseAlertEnemy", gameLocal.GetSpawnId( GetEnemy( ) ) );
+		}
 		if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && attacker && attacker == gameLocal.GetLocalPlayer( ) &&
 			 team != static_cast<idPlayer *>( attacker )->team ) {
 			attacker->spawnArgs.SetInt( "enemiesKilled", attacker->spawnArgs.GetInt( "enemiesKilled" ) + 1 );
@@ -455,6 +497,7 @@ void jkx::SetNPCAmmo( idDict &args, weapon_t weapon, int amount ) {
 }
 
 #include "NPCLoadout.inl"
+#include "../jk3mp/ai/Perception.inl"
 #include "../jk3mp/ai/NPC.inl"
 
 void jkxNPC::Spawn( ) {
@@ -736,14 +779,26 @@ void jkxNPC::Event_CheckRemoval( ) {
 }
 
 bool jkxNPC::UnderPlayerCrosshair( idPlayer &player ) const {
+	// CG_ScanForCrosshairEntity uses the controlled muzzle. Recompute the
+	// same first hit on the server, independent of HUD redraw frequency.
+	rvVehicle	*vehicle = player.GetVehicleController( ).GetVehicle( );
+	jkxEmplaced *gun  = vehicle && vehicle->IsType( jkxEmplaced::Type ) ? static_cast<jkxEmplaced *>( vehicle ) : NULL;
+	jkxMount	*ride = vehicle && vehicle->IsType( jkxMount::Type ) ? static_cast<jkxMount *>( vehicle ) : NULL;
 	idVec3 origin;
 	idVec3 direction;
-	if ( !player.weapon || !player.weapon->GetNominalShotRay( origin, direction ) ) {
+	const bool	 shot = gun	   ? gun->GetNominalShotRay( origin, direction )
+						: ride ? ride->GetNominalShotRay( origin, direction )
+							   : player.weapon && player.weapon->GetNominalShotRay( origin, direction );
+	if ( !shot ) {
 		return false;
 	}
 	trace_t hit;
-	gameLocal.TracePoint( &player, hit, origin, origin + direction * 4096.0f, MASK_SHOT_RENDERMODEL, &player );
-	return hit.fraction < 1.0f && gameLocal.GetTraceEntity( hit ) == this;
+	const bool seated = gun || ride;
+	gameLocal.GetEntityClipWorld( &player )->Translation(
+		hit, origin, origin + direction * 4096.0f, NULL, mat3_identity,
+		seated ? MASK_SHOT_BOUNDINGBOX : MASK_SHOT_RENDERMODEL, seated ? static_cast<idEntity *>( vehicle ) : &player,
+		seated ? &player : NULL );
+	return hit.fraction > 0 && hit.fraction < 1.0f && gameLocal.GetTraceEntity( hit ) == this;
 }
 
 bool jkxNPC::ForcedMarch( ) const {
@@ -1313,6 +1368,7 @@ void jkxNPC::Think( ) {
 		ThinkJK3MP( );
 		return;
 	}
+	CheckLookTargetSP( );
 	// ClientThink applies world effects after the movement owner returns,
 	// including mounted and script-controlled NPCs.
 	struct acidExposure_t {
@@ -2398,7 +2454,9 @@ idEntity *jkxNPC::NearestVisibleEnemy( bool actorsOnly ) {
 				 ( range == distance && nearest && target->entityNumber >= nearest->entityNumber ) ||
 				 range > Square( maxDistance ) ||
 				 !gameLocal.pvs.InCurrentPVS( pvs, target->GetPVSAreas( ), target->GetNumPVSAreas( ) ) ||
-				 !CanSee( target, useFov ) ) {
+				 !( !gameLocal.isMultiplayer && target->IsType( idActor::Type )
+						? TargetVisibleSP( *static_cast<idActor *>( target ), useFov )
+						: CanSee( target, useFov ) ) ) {
 				continue;
 			}
 			nearest	 = target;
@@ -2425,30 +2483,32 @@ void jkxNPC::RecordPlayerOpponent( idEntity *attacker, idEntity &victim, const c
 	} else {
 		return;
 	}
-	if ( other == player ||
-		 ( otherTeam == player->team &&
-		   !( incoming && other->IsType( idAI::Type ) && static_cast<idAI *>( other )->GetEnemy( ) == player ) ) ) {
+	if ( other == player || ( !incoming && other->IsType( jkxNPC::Type ) && other->spawnArgs.GetInt( "deathTime" ) ) ) {
 		return;
 	}
 	idEntity *previous = PlayerOpponent( *player );
-	if ( previous && previous->IsType( jkxJedi::Type ) ) {
-		if ( incoming && !other->IsType( jkxJedi::Type ) ) {
-			return;
-		}
-		if ( !incoming && player->weapon && player->weapon->IsType( jkxWeaponSaber::Type ) ) {
-			bool saberHit = false;
-			for ( int style = 1; style <= 3; ++style ) {
-				if ( !idStr::Icmp( damageDef, jkx::SaberStyleDamageDef( style ) ) ) {
-					saberHit = true;
-					break;
-				}
-			}
-			if ( !saberHit ) {
-				return;
-			}
-		}
+	const bool previousSaber = previous && previous->IsType( jkxNPC::Type ) &&
+							   jkxWeaponFire::Equipped( *static_cast<jkxNPC *>( previous ) ) == jkx::weapon_t::WP_SABER;
+	const bool attackerSaber =
+		incoming ? other->IsType( jkxNPC::Type ) &&
+					   jkxWeaponFire::Equipped( *static_cast<jkxNPC *>( other ) ) == jkx::weapon_t::WP_SABER
+				 : player->weapon && player->weapon->IsType( jkxWeaponSaber::Type );
+	bool saberHit = false;
+	for ( int style = 1; damageDef && style <= 3 && !saberHit; ++style ) {
+		saberHit = !idStr::Icmp( damageDef, jkx::SaberStyleDamageDef( style ) );
 	}
-	player->spawnArgs.SetInt( "opponentSpawnId", gameLocal.GetSpawnId( other ) );
+	if ( !jkx::RememberContact( incoming, previousSaber, attackerSaber, saberHit ) ) {
+		return;
+	}
+	// G_Damage still turns the player's head for a friendly hit. Only a
+	// deliberate attack by that ally should replace the remembered enemy.
+	const int identity = gameLocal.GetSpawnId( other );
+	if ( otherTeam != player->team ||
+		 ( incoming && other->IsType( idAI::Type ) && static_cast<idAI *>( other )->GetEnemy( ) == player ) ) {
+		player->spawnArgs.SetInt( "opponentSpawnId", identity );
+	}
+	player->spawnArgs.SetInt( "opponentLookSpawnId", identity );
+	player->spawnArgs.SetInt( "opponentLookUntil", gameLocal.time + 1000 );
 }
 
 idEntity *jkxNPC::PlayerOpponent( const idPlayer &player ) {
@@ -2468,6 +2528,73 @@ idEntity *jkxNPC::LeaderOpponent( bool actorsOnly ) const {
 		assigned = PlayerOpponent( *static_cast<idPlayer *>( leader.GetEntity( ) ) );
 	}
 	return HostileEnemy( assigned, actorsOnly );
+}
+
+// TEAM_FREE is a distinct Raven allegiance, even on a creature that
+// needs a hostile SDK team for native navigation and combat.
+static int ProfileSideSP( const char *name, int fallback ) {
+	if ( !idStr::Icmpn( name, "team_", 5 ) ) {
+		name += 5;
+	}
+	if ( !idStr::Icmp( name, "free" ) ) {
+		return -1;
+	}
+	if ( !idStr::Icmp( name, "neutral" ) ) {
+		return AITEAM_NEUTRAL;
+	}
+	if ( !idStr::Icmp( name, "player" ) ) {
+		return AITEAM_MARINE;
+	}
+	return !idStr::Icmp( name, "enemy" ) ? AITEAM_STROGG : fallback;
+}
+
+static int ActorSideSP( const idActor &actor ) {
+	return actor.spawnArgs.FindKey( "charmUntil" )
+			   ? actor.team
+			   : ProfileSideSP( actor.spawnArgs.GetString( "npc_team" ), actor.team );
+}
+
+static int EnemySideSP( const idActor &actor ) {
+	const int fallback = actor.team == AITEAM_MARINE ? AITEAM_STROGG : AITEAM_MARINE;
+	if ( actor.spawnArgs.FindKey( "script_enemy_team" ) ) {
+		return actor.spawnArgs.GetInt( "script_enemy_team" );
+	}
+	return actor.spawnArgs.FindKey( "charmUntil" )
+			   ? fallback
+			   : ProfileSideSP( actor.spawnArgs.GetString( "npc_enemy_team" ), fallback );
+}
+
+static bool StealthEnemySP( jkxNPC &observer, idActor &actor, bool academy ) {
+	const int side	= ActorSideSP( observer );
+	const int other = ActorSideSP( actor );
+	if ( academy && other == -1 && actor.IsType( idPlayer::Type ) ) {
+		return true;
+	}
+	if ( side == other ) {
+		return false;
+	}
+	const int sought = EnemySideSP( observer );
+	if ( other == sought || !academy ) {
+		return other == sought;
+	}
+	const char *kind = actor.spawnArgs.GetString( "npc_class" );
+	if ( sought == -1 && idStr::Icmp( kind, observer.spawnArgs.GetString( "npc_class" ) ) ) {
+		return true;
+	}
+	idEntity *victim = actor.IsType( idAI::Type ) ? static_cast<idAI &>( actor ).GetEnemy( ) : NULL;
+	if ( !victim ) {
+		return false;
+	}
+	if ( !idStr::Icmp( kind, "rancor" ) || !idStr::Icmp( kind, "wampa" ) ) {
+		return true;
+	}
+	if ( other != -1 || EnemySideSP( actor ) != -1 || !victim->IsType( idActor::Type ) ) {
+		return false;
+	}
+	// Academy allies intervene against rampaging creatures to protect
+	// neutral victims as well as their own team.
+	const int attacked = ActorSideSP( *static_cast<idActor *>( victim ) );
+	return attacked == side || ( attacked != AITEAM_STROGG && side == AITEAM_MARINE );
 }
 
 idEntity *jkxNPC::HostileEnemy( idEntity *candidate, bool actorsOnly ) const {
@@ -2712,6 +2839,63 @@ bool jk2::ActorInFOV( idActor &observer, idActor &target, const idVec3 &forward,
 	return false;
 }
 
+static float HorizontalSightSP( const idDict &args ) {
+	return args.FindKey( "hfov" ) ? args.GetFloat( "hfov" ) : args.GetFloat( "fov", "180" ) * 0.5f;
+}
+
+// NPC_TargetVisible and NPC_CheckEnemyStealth test a three-spot field of
+// view separately from the opaque trace. Seeing the legs alone is not LOS.
+bool jkxNPC::TargetVisibleSP( idActor &target, bool useFov ) {
+	if ( useFov && !jk2::ActorInFOV( *this, target, viewAxis[ 0 ], HorizontalSightSP( spawnArgs ),
+									 spawnArgs.GetFloat( "vfov", "60" ) ) ) {
+		return false;
+	}
+	idVec3 spots[ 3 ];
+	ActorSightPoints( target, spots );
+	const idVec3 eyes = jk2::ActorHeadSpot( *this );
+	for ( int i = 0; i < 2; ++i ) {
+		idEntity *ignore = this;
+		idVec3	  start	 = eyes;
+		for ( int pane = 0; pane <= 3; ++pane ) {
+			trace_t trace;
+			gameLocal.TracePoint( this, trace, start, spots[ i ], MASK_OPAQUE, ignore );
+			if ( trace.fraction == 1.0f || gameLocal.GetTraceEntity( trace ) == &target ) {
+				return true;
+			}
+			ignore = gameLocal.GetTraceEntity( trace );
+			if ( !ignore || !ignore->spawnArgs.GetBool( "breakable_glass" ) ) {
+				break;
+			}
+			start = trace.endpos;
+		}
+	}
+	return false;
+}
+
+bool jkxNPC::ReconsiderPlayerSP( ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( gameLocal.isMultiplayer || !player || !enemy.ent || enemy.ent == player || enemy.ent->health <= 0 ||
+		 aifl.dead || aifl.scripted || combat.fl.ignoreEnemies || CinematicOwnsBehavior( ) ||
+		 spawnArgs.GetInt( "mind_trick_until" ) > gameLocal.time || player->health <= 0 || player->fl.notarget ) {
+		return false;
+	}
+	const char *kind = spawnArgs.GetString( "npc_class" );
+	const bool	monster =
+		!idStr::Icmp( kind, "rancor" ) || !idStr::Icmp( kind, "wampa" ) || !idStr::Icmp( kind, "sand_creature" );
+	const bool	 seeksPlayer = EnemySideSP( *this ) == AITEAM_MARINE;
+	const idVec3 origin		 = physicsObj.GetOrigin( );
+	// NPC_CheckPlayerDistance deliberately only tests FOV, not occlusion
+	// or visual range, when trading an existing opponent for the player.
+	if ( !jkx::ReconsiderPlayerSP( AcademyBehavior( ), monster, spawnArgs.GetBool( "locked_enemy" ), seeksPlayer,
+								   ( enemy.ent->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( ),
+								   ( player->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( ) ) ||
+		 !jk2::ActorInFOV( *this, *player, viewAxis[ 0 ], HorizontalSightSP( spawnArgs ),
+						   spawnArgs.GetFloat( "vfov", "60" ) ) ) {
+		return false;
+	}
+	return SetEnemy( player );
+}
+
 bool jkxNPC::CheckLeaderVisibility( idActor &guide ) {
 	if ( guide.IsHidden( ) || !SharesPVS( guide ) ) {
 		return false;
@@ -2868,6 +3052,7 @@ bool jkxNPC::NoticeEnemy( idActor &target, int delay ) {
 	if ( !SetEnemy( &target ) ) {
 		return false;
 	}
+	spawnArgs.SetInt( "enemyLastSeenTime", gameLocal.time );
 	spawnArgs.SetInt( "attackDelay", gameLocal.time + delay );
 	spawnArgs.Delete( "investigateUntil" );
 	if ( DebugActions( ) ) {
@@ -2882,8 +3067,17 @@ bool jkxNPC::NoticeEnemy( idActor &target, int delay ) {
 bool jkxNPC::CheckEnemyStealth( idActor &target ) {
 	const idVec3 targetOrigin = target.GetPhysics( )->GetOrigin( );
 	const float	 distance	  = ( targetOrigin - physicsObj.GetOrigin( ) ).Length( );
-	const bool	 blade		  = jkx::HasActiveSaber( target );
-	if ( distance < ( blade ? 100.0f : 40.0f ) ) {
+	if ( enemy.ent ) {
+		return true;
+	}
+	if ( target.fl.notarget || target.health <= 0 ) {
+		return false;
+	}
+	const bool flying = target.IsType( jkxJedi::Type ) ? static_cast<jkxJedi &>( target ).SaberInFlight( )
+													   : target.spawnArgs.GetBool( "saber_inflight" );
+	const bool blade  = jkx::HasActiveSaber( target ) && !flying;
+	const bool look	  = spawnArgs.GetBool( "look_for_enemies", "1" );
+	if ( jkx::CloseNoticeSP( AcademyBehavior( ), target.IsCrouching( ), blade, look, distance ) ) {
 		return NoticeEnemy( target, DecisionDelay( 500, 2500 ) );
 	}
 	// Academy uses the NPC's actual visual range, even below MAX_VIEW_DIST.
@@ -2896,13 +3090,22 @@ bool jkxNPC::CheckEnemyStealth( idActor &target ) {
 	}
 	idVec3 top			   = targetOrigin;
 	top.z				   = target.GetPhysics( )->GetAbsBounds( )[ 1 ].z - 4;
-	const idAngles bearing = ( top - GetEyePosition( ) ).ToAngles( );
-	const idAngles facing  = viewAxis.ToAngles( );
-	const float	   hfov	   = spawnArgs.GetFloat( "fov", "180" ) * 0.5f;
-	const float	   vfov	   = spawnArgs.GetFloat( "vfov", "120" ) * 0.5f;
+	if ( !TargetVisibleSP( target, true ) ) {
+		return false;
+	}
+	if ( !idStr::Icmp( target.spawnArgs.GetString( "npc_class" ), "atst" ) ) {
+		return NoticeEnemy( target, DecisionDelay( 500, 2500 ) );
+	}
+	idVec3 eyes;
+	idVec3 direction = viewAxis[ 0 ];
+	jk2::ActorSightPose( *this, eyes, &direction, true );
+	const idAngles bearing = ( top - eyes ).ToAngles( );
+	const idAngles facing  = direction.ToAngles( );
+	const float	   hfov	   = HorizontalSightSP( spawnArgs );
+	const float	   vfov	   = spawnArgs.GetFloat( "vfov", "60" );
 	const float	   yaw	   = idMath::Fabs( idMath::AngleNormalize180( bearing.yaw - facing.yaw ) );
 	const float	   pitch   = idMath::Fabs( idMath::AngleNormalize180( bearing.pitch - facing.pitch ) );
-	if ( hfov <= 0 || vfov <= 0 || yaw > hfov || pitch > vfov || !CanSee( &target, false ) ) {
+	if ( hfov <= 0 || vfov <= 0 ) {
 		return false;
 	}
 	// CG_GetPlayerLightLevel samples lerpOrigin. The SDK origin is at the feet;
@@ -2910,16 +3113,17 @@ bool jkxNPC::CheckEnemyStealth( idActor &target ) {
 	const idVec3 gridOrigin		= targetOrigin - target.GetPhysics( )->GetGravityNormal( ) * 24.0f;
 	const float	 light			= jk2::DirectedLightLevel( gridOrigin ) + ( blade ? 200.0f / 255.0f : 0.0f );
 	const int	 contents		= gameLocal.clip[ 0 ]->PointContents( top );
-	float		 visibilityLoss = 0;
-	if ( contents & CONTENTS_WATER ) {
-		visibilityLoss = ( gameLocal.clip[ 0 ]->PointContents( GetEyePosition( ) ) & CONTENTS_WATER ) ? 0.15f : 0.35f;
-	} else if ( contents & CONTENTS_FOG ) {
-		visibilityLoss = 0.15f;
-	}
+	const bool	 swamp			= !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "swamptrooper" );
+	const float	 visibilityLoss = jk2::TrooperVisibilityLoss(
+		swamp, ( contents & CONTENTS_WATER ) != 0,
+		( contents & CONTENTS_WATER ) && ( gameLocal.clip[ 0 ]->PointContents( eyes ) & CONTENTS_WATER ),
+		( contents & CONTENTS_FOG ) != 0 );
+	const bool crouching =
+		target.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( target ).usercmd.upmove < 0 : target.IsCrouching( );
 	const jk2::notice_t notice =
-		jk2::RateTrooperSight( distance / visRange, 1 - yaw / hfov, 1 - pitch / vfov, light,
+		jk2::RateTrooperSight( distance / visRange, Max( 0.0f, 1 - yaw / hfov ), Max( 0.0f, 1 - pitch / vfov ), light,
 							   target.GetPhysics( )->GetLinearVelocity( ).Length( ) / 250.0f, jkx::SightTurn( target ),
-							   visibilityLoss, target.IsCrouching( ) );
+							   visibilityLoss, crouching, swamp, look );
 	if ( notice == jk2::notice_t::REALIZED ) {
 		return NoticeEnemy( target, DecisionDelay( 500, 2500 ) );
 	}
@@ -2936,7 +3140,7 @@ bool jkxNPC::CheckEnemyStealth( idActor &target ) {
 				}
 			}
 			PlayCombatVoice( "suspicious" );
-		} else if ( deadline <= gameLocal.time + 500 ) {
+		} else if ( look && deadline <= gameLocal.time + 500 ) {
 			if ( spawnArgs.GetInt( "rank" ) < jk2::RANK_LT && !jk2::RandomInteger( gameLocal.random, 3 ) ) {
 				const int duration = DecisionDelay( 2000, 4000 );
 				spawnArgs.SetInt( "interrogating", gameLocal.time + duration );
@@ -2952,26 +3156,17 @@ bool jkxNPC::CheckEnemyStealth( idActor &target ) {
 }
 
 bool jkxNPC::CheckPlayerTeamStealth( ) {
-	idList<int> candidates;
-	int			enemyTeam;
-	idActor	   *first;
-	if ( spawnArgs.GetInt( "script_enemy_team", "-1", enemyTeam ) ) {
-		if ( enemyTeam < 0 ) {
-			return false;
+	// NPC_CheckPlayerTeamStealth visits every active slot in entity order.
+	// A scripted actor still waiting for WakeUp is absent from the SDK list.
+	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+		idEntity *entity = gameLocal.entities[ i ];
+		if ( !entity || entity == this || entity->health <= 0 || entity->fl.notarget || entity->IsHidden( ) ||
+			 !entity->IsType( idActor::Type ) || entity->GetInstance( ) != GetInstance( ) ||
+			 !IsAllowedTarget( entity ) ) {
+			continue;
 		}
-		first = aiManager.GetAllyTeam( static_cast<aiTeam_t>( enemyTeam ) );
-	} else {
-		first = aiManager.GetEnemyTeam( static_cast<aiTeam_t>( team ) );
-	}
-	for ( idActor *actor = first; actor; actor = actor->teamNode.Next( ) ) {
-		if ( actor != this && actor->health > 0 && !actor->fl.notarget && !actor->IsHidden( ) &&
-			 IsAllowedTarget( actor ) ) {
-			candidates.Append( actor->entityNumber );
-		}
-	}
-	candidates.Sort( );
-	for ( int i = 0; i < candidates.Num( ); ++i ) {
-		if ( CheckEnemyStealth( *static_cast<idActor *>( gameLocal.entities[ candidates[ i ] ] ) ) ) {
+		idActor &actor = *static_cast<idActor *>( entity );
+		if ( StealthEnemySP( *this, actor, AcademyBehavior( ) ) && CheckEnemyStealth( actor ) ) {
 			return true;
 		}
 	}
@@ -3378,6 +3573,9 @@ void jkxNPC::Event_LookTarget( const char *target ) {
 	}
 
 	if ( idStr::Icmp( target, "null" ) == 0 || idStr::Icmp( target, "none" ) == 0 ) {
+		spawnArgs.Delete( "temporaryLookId" );
+		spawnArgs.Delete( "temporaryLookUntil" );
+		spawnArgs.Delete( "suspicionLookTarget" );
 		Event_LookAt( NULL );
 		if ( focusType == AIFOCUS_TARGET ) {
 			SetFocus( AIFOCUS_NONE, 0 );
@@ -3392,6 +3590,9 @@ void jkxNPC::Event_LookTarget( const char *target ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
+	spawnArgs.Delete( "temporaryLookId" );
+	spawnArgs.Delete( "temporaryLookUntil" );
+	spawnArgs.Delete( "suspicionLookTarget" );
 	Event_LookAt( destination );
 	idThread::ReturnInt( 1 );
 }

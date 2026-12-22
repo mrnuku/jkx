@@ -2287,6 +2287,50 @@ static bool WriteScreenShake( mapWriter_t &out, const entityView_t &entities, in
 	return true;
 }
 
+// SP_target_interest consumes the point during spawn. Keep its map order
+// without spawning a solid or a persistent gameplay entity for it.
+static bool WriteInterestPoints( mapWriter_t &out, const entityView_t &entities ) {
+	int count = 0;
+	for ( int i = 1; i < entities.Count( ); ++i ) {
+		const entityString_t *name = entities.Find( i, "classname" );
+		if ( !name || !entities.Equal( *name, "target_interest" ) ) {
+			continue;
+		}
+		float origin[ 3 ] = { };
+		float excluded	  = 0;
+		bool  found;
+		int	  flags;
+		if ( !entities.Vector( i, "origin", origin, found ) || !ShooterFlags( entities, i, flags ) ||
+			 !entities.Scalar( i, "notsingle", excluded, found ) ) {
+			return false;
+		}
+		if ( excluded != 0 ) {
+			continue;
+		}
+		char key[ 48 ];
+		idStr::snPrintf( key, sizeof( key ), "interest_%d", count );
+		out.VectorKey( key, origin );
+		idStr::snPrintf( key, sizeof( key ), "interest_%d_target", count );
+		if ( !WriteTargetString( out, entities, i, "target", key ) ) {
+			return false;
+		}
+		if ( flags & 0x700 ) {
+			out.Text( "\"interest_" );
+			out.Integer( count );
+			out.Text( "_exclude\" \"" );
+			out.Integer( ( flags >> 8 ) & 7 );
+			out.Text( "\"\n" );
+		}
+		++count;
+	}
+	if ( count ) {
+		out.Text( "\"interest_count\" \"" );
+		out.Integer( count );
+		out.Text( "\"\n" );
+	}
+	return true;
+}
+
 static bool WriteWorldLightStyles( mapWriter_t &out, const entityView_t &entities ) {
 	// Slot zero is fixed and slots 32..63 are populated by named switches.
 	for ( int style = 1; style < 32; ++style ) {
@@ -2988,7 +3032,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				}
 			}
 		}
-		if ( !WriteWorldLightStyles( out, *settings.entities ) || !WriteWeather( out, bsp, settings ) ||
+		if ( ( !settings.multiplayerArena && !WriteInterestPoints( out, *settings.entities ) ) ||
+			 !WriteWorldLightStyles( out, *settings.entities ) || !WriteWeather( out, bsp, settings ) ||
 			 !WriteWeatherMarkers( out, bsp, model, settings ) ) {
 			if ( report.error == MAP_OK ) {
 				report.error = MAP_BAD_INPUT;

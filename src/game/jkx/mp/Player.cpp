@@ -50,6 +50,7 @@
 #include "../jk3mp/SaberMissile.h"
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
+#include "../ai/AlertEvents.h"
 #include "DuelContact.h"
 #include "vehicle/ArenaEmplaced.h"
 #include "SiegeBrush.h"
@@ -1343,6 +1344,7 @@ void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int 
 	if ( wasDead || !pfl.dead ) {
 		return;
 	}
+	jkx::DeathAlert( *this, attacker );
 	noCorpse = noCorpse || ( inflictor && inflictor->spawnArgs.GetBool( "nodrop" ) );
 	health	 = Max( health, jkx::gibHealthMP + 1 );
 	// player_die cancels zoom and removes temporary powers. A death
@@ -6888,6 +6890,10 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 					gameLocal.Contents( this, CommandEyePosition( ), NULL, mat3_identity, MASK_PLAYERSOLID, this ) != 0;
 				aim = jkx::TrickAimMP( academy, rank, true, solid, trace.fraction );
 				if ( aim == jkx::trickAim_t::Diversion && gameLocal.isServer ) {
+					jkx::AddAlertEventJK3MP( *this, trace.endpos, 512, jkx::alertLevel_t::SUSPICIOUS,
+											 jkx::alertType_t::SOUND, true );
+					jkx::AddAlertEventJK3MP( *this, trace.endpos, 512, jkx::alertLevel_t::SUSPICIOUS,
+											 jkx::alertType_t::SIGHT, false, 50 );
 					const idDecl *effect = declManager->FindType( DECL_EFFECT, "effects/jk2/force_touch", false );
 					if ( effect ) {
 						gameLocal.PlayEffect( effect, trace.endpos, trace.c.normal.ToMat3( ), false, vec3_origin, true,
