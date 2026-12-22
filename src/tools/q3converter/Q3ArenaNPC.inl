@@ -91,7 +91,8 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	const idStr name	 = idStr( outputNamespace.assets ) + "_" + scene + "_npc_" + role;
 	const idStr stem	 = idStr( scene ) + "_npc_" + role;
 	const idStr path	 = outputNamespace.Assets( "models" ) + stem;
-	const bool	boba	 = model == "boba_fett";
+	const bool	boba	  = model == "boba_fett";
+	const bool	saber	  = !campaign && profile.FindKey( "saber" );
 	const bool	sand	 = model == "sand_creature";
 	const bool	mutant	 = model == "mutant_rancor";
 	const bool	beast	 = sand || mutant || model == "rancor" || model == "wampa";
@@ -112,7 +113,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	const char *const	 names[]   = { "*r_hand", "*l_hand", "*head_eyes", "*head_mouth" };
 	// Wampa attacks use both hands. Its *head_eyes triangle blends two
 	// bones and belongs to the optional sight export, not a rigid combat bolt.
-	const int tagCount = boba || model == "wampa" ? 2 : !beast ? 0 : sand ? 1 : 4;
+	const int tagCount = boba || saber || model == "wampa" ? 2 : !beast ? 0 : sand ? 1 : 4;
 	for ( int i = 0; i < tagCount; ++i ) {
 		tags[ i ].tagName = sand ? "*mouth" : names[ i ];
 	}
@@ -141,11 +142,30 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		return false;
 	}
 	idStr fields;
-	if ( beast || model == "howler" ) {
+	const char *jediVoice = profile.GetString( "sndjedi" );
+	if ( beast || model == "howler" || ( saber && *jediVoice ) ) {
 		const idStr root = outputNamespace.Assets( "sound" ) + stem;
 		idStr		shaders;
 		idDict		samples;
-		if ( !ReadArenaSounds( assets, model, root, counts, first, commands, samples, shaders ) ) {
+		if ( saber ) {
+			// cg_event uses the Jedi bank for EV_JDETECTED, EV_JCHASE and
+			// EV_JLOST. A secondary hilt does not change the NPC's speaker.
+			if ( !idGameDirPolicy::IsPortableSegment( jediVoice ) ) {
+				return false;
+			}
+			const idStr		  folder = idStr( "sound/chars/" ) + jediVoice + "/misc/";
+			const char *const cues[] = { "jdetected", "jchase", "jlost" };
+			for ( const char *cue : cues ) {
+				for ( int i = 1; i <= 3; ++i ) {
+					const idStr key	   = va( "%s%d", cue, i );
+					const idStr shader = root + "_" + key;
+					const idStr path   = shader + ".wav";
+					samples.Set( folder + key + ".mp3", path );
+					shaders += shader + "\n{\n" + path + "\n}\n";
+					fields += va( "\"snd_%s\" \"%s\"\n", key.c_str( ), shader.c_str( ) );
+				}
+			}
+		} else if ( !ReadArenaSounds( assets, model, root, counts, first, commands, samples, shaders ) ) {
 			return false;
 		}
 		if ( beast ) {
@@ -223,6 +243,29 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		}
 		fields += "\"fx_fthrw\" \"effects/jk3/boba/fthrw\"\n";
 		fields += va( "\"snd_change\" \"%s\"\n", root.c_str( ) );
+	}
+	if ( saber ) {
+		// Jedi_TryJump chooses the pose by rank. Preserve the equipped
+		// hilt names so the server can query blade zero in the saber decl.
+		const char *const jumpPoses[] = { "BOTH_FORCEJUMP1", "BOTH_FLIP_F" };
+		for ( const char *pose : jumpPoses ) {
+			const char *clip = clips.GetString( pose );
+			if ( !*clip ) {
+				return false;
+			}
+			decl += va( "anim %s \"%s\"\n", pose, clip );
+		}
+		const char *const hilts[] = { "saber", "saber2" };
+		for ( const char *key : hilts ) {
+			const char *value = profile.GetString( key );
+			if ( *value ) {
+				if ( !idGameDirPolicy::IsPortableSegment( value ) ) {
+					return false;
+				}
+				fields += va( "\"%s\" \"%s\"\n", key, value );
+			}
+		}
+		fields += va( "\"force_jump_level\" \"%d\"\n", profile.GetInt( "FP_LEVITATION" ) );
 	}
 	if ( humanoid ) {
 		decl += playerChannels;

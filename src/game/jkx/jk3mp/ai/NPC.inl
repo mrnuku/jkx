@@ -55,27 +55,6 @@ void jkxNPC::JediErosionJK3MP( ) {
 	if ( GetEnemy( ) ) {
 		return;
 	}
-	const char *behavior = spawnArgs.GetString( "behavior", "bs_default" );
-	if ( idStr::Icmp( behavior, "bs_follow_leader" ) ) {
-		// Jedi_Patrol considers every eligible client in the PVS, even
-		// behind cover. FollowLeader erodes whenever there is no enemy.
-		if ( ( *behavior && idStr::Icmp( behavior, "bs_default" ) && idStr::Icmp( behavior, "bs_stand_guard" ) &&
-			   idStr::Icmp( behavior, "bs_patrol" ) && idStr::Icmp( behavior, "bs_stand_and_shoot" ) &&
-			   idStr::Icmp( behavior, "bs_hunt_and_kill" ) ) ||
-			 !spawnArgs.GetBool( "look_for_enemies" ) ||
-			 ( ( spawnArgs.GetInt( "spawnflags" ) & 16 ) && spawnArgs.FindKey( "noClipPreviousMoveType" ) ) ) {
-			return;
-		}
-		const jkx::npcTeamMP_t sought = jkx::ArenaNPCSide( *this, true );
-		for ( int i = 0; i < gameLocal.num_entities; ++i ) {
-			idEntity *candidate = gameLocal.entities[ i ];
-			if ( candidate && ( candidate->IsType( idPlayer::Type ) || candidate->IsType( jkxNPC::Type ) ) &&
-				 jkx::ArenaNPCSide( *candidate ) == sought && ValidEnemyJK3MP( *candidate, false ) &&
-				 SharesPVS( *candidate ) ) {
-				return;
-			}
-		}
-	}
 	const bool desann	  = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "desann" );
 	int		   aggression = spawnArgs.GetInt( "aggression", "3" );
 	if ( jkx::JediRefreshRoam( spawnArgs, gameLocal.time, JediRandomJK3MP ) ) {
@@ -599,6 +578,8 @@ void jkxNPC::ThinkJK3MP( ) {
 	// native AI loop supplies movement, pose changes and death processing.
 	if ( !aifl.dead && health > 0 && !IsHidden( ) && gameLocal.time >= nextSenseJK3MP ) {
 		const jkx::specialistMP_t role = jkx::ArenaSpecialist( *this, ForcedMarch( ) );
+		jediFocusJK3MP				   = NULL;
+		jediRetreatJK3MP			   = false;
 		nextSenseJK3MP =
 			gameLocal.time + jkx::BehaviorIntervalJK3MP( role, g_npcspskill.GetInteger( ), spawnArgs.GetInt( "rank" ) );
 		const bool classFirst		   = role == jkx::specialistMP_t::Rancor || role == jkx::specialistMP_t::Wampa ||
@@ -635,8 +616,7 @@ void jkxNPC::ThinkJK3MP( ) {
 			} else if ( role == jkx::specialistMP_t::Fett ) {
 				BobaBehaviorJK3MP( );
 			} else if ( role == jkx::specialistMP_t::Jedi ) {
-				JediErosionJK3MP( );
-				UpdateGoalJK3MP( );
+				JediBehaviorJK3MP( );
 			} else if ( !( role == jkx::specialistMP_t::Creature && CreatureBehaviorJK3MP( ) ) &&
 						!( role == jkx::specialistMP_t::Default && InfantryBehaviorJK3MP( ) ) ) {
 				PerceptionJK3MP( );

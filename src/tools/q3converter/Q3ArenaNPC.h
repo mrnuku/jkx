@@ -7,10 +7,10 @@
 namespace q3converter {
 
 inline constexpr const char *arenaRoles[] = {
-	"rancor",		 "wampa",		 "r5d2",		 "r5d2_imp",	  "stormtrooper", "stormtrooper2",
-	"stofficer",	 "stofficeralt", "stcommander",	 "rockettrooper", "snowtrooper",  "swamptrooper",
-	"swamptrooper2", "tusken",		 "tuskensniper", "boba_fett",	  "noghri",		  "howler",
-	"r2d2",			 "r2d2_imp",	 "gonk",		 "protocol",	  "protocol_imp" };
+	"rancor",		"wampa",		"r5d2",			 "r5d2_imp",	"stormtrooper", "stormtrooper2", "stofficer",
+	"stofficeralt", "stcommander",	"rockettrooper", "snowtrooper", "swamptrooper", "swamptrooper2", "tusken",
+	"tuskensniper", "boba_fett",	"noghri",		 "howler",		"r2d2",			"r2d2_imp",		 "gonk",
+	"protocol",		"protocol_imp", "reborn_new",	 "reborn_dual", "reborn_staff", "cultist_saber" };
 
 // NPC_spawn.c overwrites NPC_type on these named spawners. Only the
 // generic spawner honors an explicit NPC_type. ALWAYSDIE does not pick a skin.

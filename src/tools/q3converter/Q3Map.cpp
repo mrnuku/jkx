@@ -3651,6 +3651,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n" );
 			out.Text( "\"source_spawnflags\" \"" );
 			out.Integer( runner.actorSpawnFlags );
+			if ( runner.noJediDelay ) {
+				out.Text( "\"\n\"nodelay\" \"1" );
+			}
 			if ( runner.randomCultist ) {
 				out.Text( "\"\n\"cultist_prefix\" \"academy_" );
 			}
