@@ -79,6 +79,7 @@ void jkxNPC::PresentHiltsJK3MP( ) {
 		renderEntity_t model				  = { };
 		model.entityNum						  = entityNumber;
 		model.hModel						  = hilt.pose.ModelDef( )->ModelHandle( );
+		model.customSkin					  = jediCloakSkin;
 		model.origin						  = hilt.origin;
 		model.axis							  = hilt.axis;
 		model.shaderParms[ SHADERPARM_RED ]	  = 1;

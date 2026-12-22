@@ -1321,6 +1321,10 @@ void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int 
 	if ( !wasDead && gameLocal.isServer && jkx::NoDrop( *this, jkx::OutcastActorOrigin( *this ) ) ) {
 		noCorpse = true;
 	}
+	if ( !wasDead && gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 && attacker &&
+		 attacker->IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC *>( attacker )->JediKillJK3MP( *this );
+	}
 	idPlayer::Killed( inflictor, attacker, damage, dir, location );
 	// WP_DisruptorAltFire dissolves a live victim killed by a full charge.
 	// Only subsequent corpse hits must pass BodyDie's cooldown.

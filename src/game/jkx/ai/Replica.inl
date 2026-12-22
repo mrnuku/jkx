@@ -39,6 +39,9 @@ void jkxNPC::ReplayDroidHeadJK3MP( int clientNum ) const {
 }
 
 void jkxNPC::ReplayEquipmentJK3MP( int clientNum ) const {
+	if ( GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "shadowtrooper" ) ) {
+		ReplayActorEventJK3MP( clientNum, spawnArgs.GetBool( "cloaked" ) ? EVENT_CLOAK_ON : EVENT_CLOAK_OFF );
+	}
 	if ( GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.FindKey( "saber" ) ) {
 		ReplayActorEventJK3MP( clientNum, spawnArgs.GetBool( "saber_active" ) ? EVENT_SABER_ON : EVENT_SABER_OFF );
 		// A catch may have happened outside this client's instance or PVS.

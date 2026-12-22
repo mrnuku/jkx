@@ -1,0 +1,5 @@
+duelist_recharge_loop
+{
+    looping
+    sound/jk3/duelist_recharge.wav
+}

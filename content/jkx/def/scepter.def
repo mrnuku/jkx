@@ -1,0 +1,10 @@
+// Tavion supplies the damage roll and applies the throw separately.
+entityDef damage_scepter_beam {
+    "inherit" "damage_target_beam_no_knockback"
+    "saber_melee" "1"
+}
+
+entityDef damage_scepter_slam {
+    "inherit" "damage_target_beam_no_knockback"
+    "radius" "300"
+}

@@ -58,13 +58,7 @@ bool jkxJedi::JediForceJK3( idActor &target, float reach ) {
 		return false;
 	}
 	if ( spawnArgs.GetBool( "sithSword" ) && hilt.GetEntity( ) ) {
-		const int charges = spawnArgs.GetInt( "swordCharges" );
-		if ( charges > 0 && now >= spawnArgs.GetInt( "rechargeDebounce" ) &&
-			 StartSpecialJK3( "BOTH_TAVION_SWORDPOWER", "sound/jk3/duelist_recharge.wav", 0 ) ) {
-			spawnArgs.SetInt( "swordCharges", charges - 1 );
-			spawnArgs.SetInt( "swordInvincibleUntil", phaseEnd + 10000 );
-			spawnArgs.SetInt( "rechargeDebounce", phaseEnd + 20000 + JediRandomInt( 10001 ) );
-		}
+		RechargeSwordJK3( );
 		return true;
 	}
 	if ( spawnArgs.GetInt( "force_heal_level" ) && !spawnArgs.GetInt( "force_heal_remaining" ) && JediRandomInt( 2 ) ) {

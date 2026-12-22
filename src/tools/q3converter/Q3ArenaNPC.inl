@@ -33,7 +33,8 @@ static bool ExportArenaDroidSounds( assetSet_t &assets, const char *scene, const
 			owned.Append( path );
 			shaders += root + "_" + cue + "\n{\n" + path + "\n}\n";
 		}
-		if ( !PublishSceneMedia( ActorSoundBank( root ), shaders.c_str( ), shaders.Length( ), output, owned ) ) {
+		if ( !shaders.IsEmpty( ) &&
+			 !PublishSceneMedia( ActorSoundBank( root ), shaders.c_str( ), shaders.Length( ), output, owned ) ) {
 			return false;
 		}
 	}
@@ -145,35 +146,44 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 		return false;
 	}
 	idStr	   &fields	  = media.fields;
-	const char *jediVoice = profile.GetString( "sndjedi" );
 	const bool	jedi	  = saber || model == "cultist";
-	if ( jedi && *jediVoice && idGameDirPolicy::IsPortableSegment( jediVoice ) ) {
-		assetReference_t sample;
-		if ( !assets.Find( idStr( "sound/chars/" ) + jediVoice + "/misc/jdetected1.mp3", sample ) ) {
-			common->Warning( "jkxQ3Convert: arena voice absent: %s has no Jedi bank %s", role, jediVoice );
-			jediVoice = "";
-		}
-	}
-	if ( beast || model == "howler" || ( jedi && *jediVoice ) ) {
+	if ( beast || model == "howler" || jedi || boba ) {
 		const idStr root = outputNamespace.Assets( "sound" ) + stem;
 		idStr		shaders;
 		idDict		samples;
-		if ( jedi ) {
-			// cg_event uses the Jedi bank for EV_JDETECTED, EV_JCHASE and
-			// EV_JLOST. A secondary hilt does not change the NPC's speaker.
-			if ( !idGameDirPolicy::IsPortableSegment( jediVoice ) ) {
-				return false;
-			}
-			const idStr		  folder = idStr( "sound/chars/" ) + jediVoice + "/misc/";
-			const char *const cues[] = { "jdetected", "jchase", "jlost", "combat", "taunt", "gloat" };
-			for ( const char *cue : cues ) {
-				for ( int i = 1; i <= 3; ++i ) {
-					const idStr key	   = va( "%s%d", cue, i );
-					const idStr shader = root + "_" + key;
-					const idStr path   = shader + ".wav";
-					samples.Set( folder + key + ".mp3", path );
-					shaders += shader + "\n{\n" + path + "\n}\n";
-					fields += va( "\"snd_%s\" \"%s\"\n", key.c_str( ), shader.c_str( ) );
+		if ( jedi || boba ) {
+			// cg_players separates the combat and Jedi sets. Luke has
+			// pushed responses even when the Jedi detection set is absent.
+			const char *const cues[] = { "jdetected", "jchase", "jlost",   "combat", "taunt",
+										 "gloat",	  "anger",	"victory", "pushed", "confuse" };
+			for ( int set = 0; set < 2; ++set ) {
+				const char *voice = profile.GetString( set ? "sndcombat" : "sndjedi" );
+				if ( !*voice ) {
+					continue;
+				}
+				if ( !idGameDirPolicy::IsPortableSegment( voice ) ) {
+					return false;
+				}
+				const idStr folder = idStr( "sound/chars/" ) + voice + "/misc/";
+				const int	before = samples.GetNumKeyVals( );
+				for ( int cue = set ? 6 : 0; cue < ( set ? 10 : 6 ); ++cue ) {
+					for ( int i = 1; i <= 3; ++i ) {
+						const idStr		 key	= va( "%s%d", cues[ cue ], i );
+						const idStr		 member = folder + key + ".mp3";
+						assetReference_t sample;
+						if ( !assets.Find( member, sample ) ) {
+							continue;
+						}
+						const idStr shader = root + "_" + key;
+						const idStr path   = shader + ".wav";
+						samples.Set( member, path );
+						shaders += shader + "\n{\n" + path + "\n}\n";
+						fields += va( "\"snd_%s\" \"%s\"\n", key.c_str( ), shader.c_str( ) );
+					}
+				}
+				if ( samples.GetNumKeyVals( ) == before ) {
+					common->Warning( "jkxQ3Convert: arena voice absent: %s has no %s cues in %s", role,
+									 set ? "combat" : "Jedi", voice );
 				}
 			}
 		} else if ( !ReadArenaSounds( assets, model, root, counts, first, commands, samples, shaders ) ) {
@@ -192,7 +202,8 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 			}
 			owned.Append( entry->GetValue( ) );
 		}
-		if ( !PublishSceneMedia( ActorSoundBank( root ), shaders.c_str( ), shaders.Length( ), output, owned ) ) {
+		if ( !shaders.IsEmpty( ) &&
+			 !PublishSceneMedia( ActorSoundBank( root ), shaders.c_str( ), shaders.Length( ), output, owned ) ) {
 			return false;
 		}
 	}
@@ -258,9 +269,10 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 	if ( jedi ) {
 		// Jedi_TryJump chooses the pose by rank. Preserve the equipped
 		// hilt names so the server can query blade zero in the saber decl.
-		const char *const jumpPoses[] = { "BOTH_FORCEJUMP1", "BOTH_FLIP_F",			"BOTH_FORCEPUSH",
-										  "BOTH_FORCEPULL",	 "BOTH_FORCEGRIP_HOLD", "BOTH_FORCELIGHTNING_HOLD",
-										  "BOTH_SABERPULL",	 "BOTH_MELEE1",			"BOTH_MELEE2" };
+		const char *const jumpPoses[] = { "BOTH_FORCEJUMP1",	"BOTH_FLIP_F",		   "BOTH_FORCEPUSH",
+										  "BOTH_FORCEPULL",		"BOTH_FORCEGRIP_HOLD", "BOTH_FORCELIGHTNING_HOLD",
+										  "BOTH_CEILING_CLING", "BOTH_CEILING_DROP",   "BOTH_SABERPULL",
+										  "BOTH_MELEE1",		"BOTH_MELEE2" };
 		for ( const char *pose : jumpPoses ) {
 			const char *clip = clips.GetString( pose );
 			if ( !*clip ) {
@@ -357,8 +369,9 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	}
 	// One mesh, clip set and voice bank can serve many combat profiles.
 	// Keep every hilt, style, rank and equipment decision on the actor.
-	const idStr			key = va( "%s/%s/%s/%s/%s/%d", model.c_str( ), skin.c_str( ), kind.c_str( ),
-								  profile.GetString( "scale", "100" ), profile.GetString( "sndjedi" ), int( saber ) );
+	const idStr key =
+		va( "%s/%s/%s/%s/%s/%s/%d", model.c_str( ), skin.c_str( ), kind.c_str( ), profile.GetString( "scale", "100" ),
+			profile.GetString( "sndjedi" ), profile.GetString( "sndcombat" ), int( saber ) );
 	arenaMedia_t		local;
 	const arenaMedia_t *media = NULL;
 	if ( cache ) {

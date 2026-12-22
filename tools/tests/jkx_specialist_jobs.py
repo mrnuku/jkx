@@ -178,6 +178,41 @@ class SpecialistJobs(unittest.TestCase):
                 if "dual" in suffix or "staff" in suffix:
                     self.assertEqual(fields["saberAnimLevel"], "5")
 
+    def test_arena_named_duelists(self):
+        path = DEST / TASKS["arena-actors"][1]
+        if not path.is_file():
+            self.skipTest("Academy arena cast is not staged")
+        cast = path.read_text()
+        actors = dict(re.findall(r"entityDef\s+jk3_arena_npc_(\w+)\s*\{([^}]+)\}", cast))
+        hilts = set(re.findall(r"entityDef\s+jk3_saber_(\w+)", (DEST / "def/jk3_sabers.def").read_text()))
+        profiles = {}
+        for role in ("luke", "desann", "tavion", "tavion_new", "tavion_sith_sword", "kyle", "alora",
+                     "alora_dual", "shadowtrooper", "shadowtrooper2", "jedi", "jedi2", "jedimaster", "jeditrainer"):
+            with self.subTest(role=role):
+                fields = dict(re.findall(r'"(\w+)"\s+"([^"]*)"', actors[role]))
+                profiles[role] = fields
+                self.assertEqual(fields["npc_type"], role)
+                self.assertEqual(fields["npc_weapon"], "wp_saber")
+                self.assertIn(fields["saber"], hilts)
+                if "saber2" in fields:
+                    self.assertIn(fields["saber2"], hilts)
+                model = re.search(rf"model\s+{re.escape(fields['model'])}\s*\{{(.*?)^\}}", cast, re.M | re.S)
+                self.assertIsNotNone(model)
+                if role.startswith("shadowtrooper"):
+                    for action in ("CLING", "DROP"):
+                        clip = re.search(rf'anim BOTH_CEILING_{action} "([^"]+)"', model[1])
+                        self.assertIsNotNone(clip)
+                        self.assertTrue((DEST / clip[1]).is_file())
+        self.assertEqual(profiles["alora"]["npc_class"], "reborn")
+        self.assertEqual(profiles["alora_dual"]["npc_class"], "alora")
+        self.assertEqual(profiles["alora_dual"]["saber2"], "single_4")
+        self.assertEqual(profiles["tavion_sith_sword"]["npc_class"], "desann")
+        self.assertEqual(profiles["jedimaster"]["saber"], "dual_3")
+        self.assertIn("snd_pushed1", profiles["luke"])
+        self.assertIn("snd_victory1", profiles["kyle"])
+        self.assertIn("snd_anger1", profiles["tavion"])
+        self.assertIn('"snd_victory1"', actors["boba_fett"])
+
     def test_arena_force_gestures(self):
         declarations = DEST / TASKS["arena-actors"][1]
         if not declarations.is_file():

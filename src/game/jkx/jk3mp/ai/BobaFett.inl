@@ -73,6 +73,9 @@ void jkxNPC::BobaFlyJK3MP( idEntity &target, const idVec3 &spot, bool visible ) 
 void jkxNPC::BobaBehaviorJK3MP( ) {
 	idEntity  *target = GetEnemy( );
 	const bool flying = move.moveType == MOVETYPE_FLY;
+	if ( !flying && JediVictoryJK3MP( true ) ) {
+		return;
+	}
 	if ( target && ( target->health <= 0 || target->IsHidden( ) || target->GetInstance( ) != GetInstance( ) ) ) {
 		ClearEnemy( target->health <= 0 );
 		target = NULL;

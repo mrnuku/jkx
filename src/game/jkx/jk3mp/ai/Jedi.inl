@@ -103,8 +103,9 @@ static void JediPursuitSpeechJK3MP( jkxNPC &self, idEntity &target, int reach, b
 
 bool jkxNPC::JediWatchPointJK3MP( idVec3 &point ) {
 	idEntity *focus = jediFocusJK3MP.GetEntity( );
-	if ( !focus || health <= 0 || aifl.scripted || CinematicOrder( ) || focus->health <= 0 ||
-		 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER ) {
+	const bool victory = focus && focus == jediVictimJK3MP.GetEntity( );
+	if ( !focus || health <= 0 || aifl.scripted || CinematicOrder( ) ||
+		 ( !victory && ( focus->health <= 0 || jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER ) ) ) {
 		return false;
 	}
 	point = focus->IsType( idActor::Type ) ? jk2::ActorHeadSpot( *static_cast<idActor *>( focus ) )
@@ -469,6 +470,18 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 
 void jkxNPC::JediBehaviorJK3MP( ) {
 	UpdateGoalJK3MP( );
+	if ( jkx::ForceClass( *this, "shadowtrooper" ) ) {
+		JediCloakJK3MP(
+			jkx::JediCloakStateJK3MP( spawnArgs.GetBool( "cloaked" ),
+									  spawnArgs.GetBool( "saber_active" ) && !spawnArgs.GetInt( "saberHolstered" ),
+									  jediFlightJK3MP.rank != 0, GetPainDebounceTime( ) - gameLocal.time ) );
+	}
+	if ( GetPainDebounceTime( ) > gameLocal.time ) {
+		if ( GetEnemy( ) && JediRandomJK3MP( 2 ) ) {
+			jediFocusJK3MP = GetEnemy( );
+		}
+		return;
+	}
 	// idAI::CanMove also rejects a blocked route. Keep that case eligible
 	// so Jedi_Hunt can retry the failed waypoint on the next decision.
 	if ( aifl.scripted || aifl.action || aifl.pain || move.fl.disabled ||
@@ -483,6 +496,9 @@ void jkxNPC::JediBehaviorJK3MP( ) {
 	if ( *behavior && idStr::Icmp( behavior, "bs_default" ) && idStr::Icmp( behavior, "bs_stand_guard" ) &&
 		 idStr::Icmp( behavior, "bs_patrol" ) && idStr::Icmp( behavior, "bs_stand_and_shoot" ) &&
 		 idStr::Icmp( behavior, "bs_hunt_and_kill" ) ) {
+		return;
+	}
+	if ( JediAmbushJK3MP( ) || JediVictoryJK3MP( false ) ) {
 		return;
 	}
 	idEntity *target = GetEnemy( );
