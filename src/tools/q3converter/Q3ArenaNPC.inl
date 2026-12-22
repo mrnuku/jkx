@@ -98,14 +98,15 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 			}
 			return false;
 		}
-		decl += va( "anim %s %s\n", alias[ 0 ], animation );
+		// Non-looping clips encode -1 in the filename. Keep the minus inside the path token.
+		decl += va( "anim %s \"%s\"\n", alias[ 0 ], animation );
 		decl += commands.GetString( alias[ 1 ] );
 	}
 	const char *const reactions[] = { "BOTH_PAIN1", "BOTH_PAIN2", "BOTH_GESTURE1", "BOTH_GESTURE2", "BOTH_STAND1TO2" };
 	for ( const char *reaction : reactions ) {
 		const char *animation = clips.GetString( reaction );
 		if ( *animation ) {
-			decl += va( "anim %s %s\n", reaction, animation );
+			decl += va( "anim %s \"%s\"\n", reaction, animation );
 			decl += commands.GetString( reaction );
 		}
 	}
