@@ -188,3 +188,12 @@ entityDef damage_arena_thermal {
 	"inherit" "thermal_direct"
 	"damage" "70"
 }
+
+// ClientThink_real resolves a low-health lock defeat as unprotected saber damage.
+entityDef damage_saber_duel_loss {
+	"damage" "9999"
+	"noProtection" "1"
+	"noDynamicProtection" "1"
+	"noDifficultyScale" "1"
+	"push" "0"
+}

@@ -45,8 +45,9 @@ constexpr bool SaberGuardPoseMP( bool academy, saberMoveName_t move, bool blocki
 		   ( move == LS_NONE || pairedKnockaway || ( move >= LS_PARRY_UP && move <= LS_REFLECT_LL ) );
 }
 
-constexpr bool SaberDisarmMP( bool flying, bool paired, bool disarmable, int lockUntil, int now ) {
-	return !flying && !paired && disarmable && lockUntil <= now - 100;
+constexpr bool SaberDisarmMP( bool flying, bool paired, bool disarmable, int lockUntil, int now,
+							  bool duelLoss = false ) {
+	return !flying && !paired && disarmable && ( duelLoss || lockUntil <= now - 100 );
 }
 
 constexpr saberMoveName_t ParryCounterMP( bool academy, saberQuadrant_t end ) {

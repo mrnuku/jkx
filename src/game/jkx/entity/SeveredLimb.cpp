@@ -138,14 +138,17 @@ static jointHandle_t LimbPivotMP( idActor &actor, jkx::hitLoc_t region, const cu
 }
 
 void jkxSeveredLimb::CheckForDismembermentMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &impact, int damage,
-											  const idVec3 *saberMotion ) {
+											  const idVec3 *saberMotion, bool lockFinisher ) {
 	if ( !gameLocal.isMultiplayer || gameLocal.isClient || !actor.IsType( jkxMultiplayerPlayer::Type ) ||
 		 actor.health > 0 || !g_dismember.GetInteger( ) ) {
 		return;
 	}
 	const bool academy = actor.GetGameTitle( ) == jkx::GAME_JK3;
-	if ( !jkx::DismemberMP( academy, g_dismember.GetInteger( ), jk2::RandomInteger( gameLocal.random, 101 ),
-							damage ) ) {
+	// Raven's duel-loss override still honors the server switch, but skips
+	// the chance and damage tests and cuts the weapon hand.
+	const bool weaponHand = academy && lockFinisher;
+	if ( !weaponHand && !jkx::DismemberMP( academy, g_dismember.GetInteger( ),
+										   jk2::RandomInteger( gameLocal.random, 101 ), damage ) ) {
 		return;
 	}
 	if ( !academy || location == jkx::HL_NONE ) {
@@ -156,7 +159,8 @@ void jkxSeveredLimb::CheckForDismembermentMP( idActor &actor, jkx::hitLoc_t loca
 	delta.z			   = 0;
 	delta.Normalize( );
 	const idMat3		yaw	   = idAngles( 0, actor.viewAxis[ 0 ].ToYaw( ), 0 ).ToMat3( );
-	const jkx::hitLoc_t region = jkx::LimbLocationMP( academy, location, height, -( delta * yaw[ 1 ] ) );
+	const jkx::hitLoc_t region =
+		weaponHand ? jkx::HL_HAND_RT : jkx::LimbLocationMP( academy, location, height, -( delta * yaw[ 1 ] ) );
 	const cutPart_t	   *part   = CutPart( region );
 	if ( !part ) {
 		return;

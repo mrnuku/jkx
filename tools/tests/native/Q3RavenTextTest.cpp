@@ -7,6 +7,7 @@
 #include "src/tools/q3converter/Q3Loading.h"
 #include "src/framework/SessionLoading.h"
 #include "src/tools/q3converter/Q3Score.h"
+#include "src/tools/q3converter/Q3DuelistScale.h"
 #include "src/tools/q3converter/Q3ItemIndex.h"
 #include "src/tools/q3converter/Q3WeaponFields.h"
 #include "src/tools/q3converter/Q3MissileCallback.h"
@@ -19,6 +20,22 @@ idSys		 *sys		 = NULL;
 void TestRavenDoorSoundSets( );
 
 namespace {
+constexpr bool CheckDuelistScale( ) {
+	q3converter::duelistScale_t scale;
+	if ( scale.LockOffset( ) != 0.0f ) {
+		return false;
+	}
+	scale.Apply( true, true, 150 );
+	scale.Apply( true, false, 75 );
+	scale.Apply( false, true, 100 );
+	if ( scale.LockOffset( ) != 1.0f ) {
+		return false;
+	}
+	scale.Apply( true, true, 0 );
+	return scale.LockOffset( ) == 0.0f;
+}
+
+static_assert( CheckDuelistScale( ) );
 
 using namespace q3converter;
 

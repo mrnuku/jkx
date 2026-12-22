@@ -194,6 +194,7 @@ static bool PlayerSaberOpticsActive( idPlayer &player ) {
 #include "../movement/Crouch.h"
 #include "../sp/weapon/SaberInput.h"
 #include "../sp/weapon/SaberResponse.inl"
+#include "SaberSuperBreak.h"
 #include "../sp/weapon/SaberTarget.inl"
 
 static bool DownForSaberAttack( idActor &actor ) {
@@ -308,7 +309,7 @@ static bool UpdateParryFall( idPlayer &player ) {
 	}
 	const int levitation = player.spawnArgs.GetInt( "force_jump_level" );
 	if ( special && !interrupted ) {
-		deadline = legs.GetStartTime( ) + jkx::NominalAnimLength( animator, held );
+		deadline = legs.GetStartTime( ) + jkx::NominalAnimLength( animator, held ) + ( special == 5 ? 250 : 0 );
 	}
 	if ( !interrupted && variant == jkx::gameVariant_t::JK3SP && !gameLocal.GetCamera( ) &&
 		 !player.GetPrivateCameraView( ) && !player.spawnArgs.GetBool( "script_player_locked" ) ) {
@@ -2000,22 +2001,23 @@ void jkxWeaponSaber::WriteHeldMove( idBitMsgDelta &msg ) const {
 	msg.WriteBits( moveStyle, jkx::SaberStyleBits( ) );
 	msg.WriteLong( saberMoves.StartTime( ) );
 	msg.WriteLong( saberMoves.EndTime( ) );
-	msg.WriteBits( Min( 255, saberMoves.ChainCount( ) ), 8 );
+	msg.WriteBits( saberMoves.LockChain( ), 8 );
 	const idAnimBlend *legs = owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
 	msg.WriteBits( actorAttack && legs->AnimNum( ) == actorAttack, 1 );
 	msg.WriteFloat( owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->GetPlaybackRate( ) );
 }
 
 void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &msg, int snapshotTime, bool rejected ) {
-	const bool locked =
-		jkxSaberMoveController::ReadLock( msg, saber ? &saber->saberMoves : NULL, saber ? saber->owner : NULL );
-	const int	index = msg.ReadBits( 8 );
+	const jkxSaberMoveController::lockSnapshot_t lock  = jkxSaberMoveController::LockSnapshot( msg );
+	const int									 index = msg.ReadBits( 8 );
 	const int	style = msg.ReadBits( jkx::SaberStyleBits( ) );
 	const int	start = msg.ReadLong( );
 	const int	end	  = msg.ReadLong( );
 	const int	chain = msg.ReadBits( 8 );
 	const bool	both  = msg.ReadBits( 1 ) != 0;
 	const float rate  = msg.ReadFloat( );
+	const bool									 locked =
+		jkxSaberMoveController::ReadLock( lock, chain, saber ? &saber->saberMoves : NULL, saber ? saber->owner : NULL );
 	if ( saber && saber->owner && saber->owner->IsLocalClient( ) && index > jkx::LS_READY &&
 		 cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_HELD_ACK slot=%d command=%d present=%d move=%d start=%d end=%d local=%d since=%d\n",
@@ -2543,6 +2545,11 @@ void jkxWeaponSaber::ClearAdditionalBlades( bool offhandOnly ) {
 	}
 }
 
+static bool SuperBreakTrailSP( idPlayer &actor ) {
+	return !gameLocal.isMultiplayer && actor.GetGameTitle( ) == jkx::GAME_JK3 &&
+		   jkx::SaberSuperBreakTrailJK3SP( actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+}
+
 void jkxWeaponSaber::PresentAdditionalBlades( int viewID ) {
 	const bool concealed =
 		owner->IsType( jkxMultiplayerPlayer::Type ) && static_cast<jkxMultiplayerPlayer *>( owner )->MindTrickHidden( );
@@ -2659,7 +2666,8 @@ void jkxWeaponSaber::PresentAdditionalBlades( int viewID ) {
 			}
 			effect->Present( *owner, base, solid.endpos, SaberTint( *owner, slot, blade ), current / length, viewID,
 							 owner->GetRenderView( ), solid.fraction >= 1,
-							 actorAttack != 0 && ( mask & ( 1 << ( blade - 1 ) ) ), true, radius / 3.0f );
+							 ( actorAttack != 0 || SuperBreakTrailSP( *owner ) ) && ( mask & ( 1 << ( blade - 1 ) ) ),
+							 true, radius / 3.0f );
 			if ( !viewID ) {
 				const idPhysics *physics = GetWorldModel( )->GetPhysics( );
 				effect->BindBlade( slot == 1 ? physics->GetOrigin( ) : hand,
@@ -2963,8 +2971,9 @@ void jkxWeaponSaber::PresentBlade( ) {
 						  displayLength /
 							  ( config ? config->GetFloat( "saberLength", "32" ) : jkx::SABER_BLADE_LENGTH ),
 						  viewID, owner->GetRenderView( ), solid.fraction >= 1.0f,
-						  active && ( gesture || ( saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE &&
-												   saberMoves.Phase( ) != jkxSaberMoveController::PHASE_START ) ),
+						  active && ( gesture || SuperBreakTrailSP( *owner ) ||
+									  ( saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE &&
+										saberMoves.Phase( ) != jkxSaberMoveController::PHASE_START ) ),
 						  extras, config ? config->GetFloat( "saberRadius", "3" ) / 3.0f : 1.0f );
 	if ( !firstPerson ) {
 		const idPhysics *physics = GetWorldModel( )->GetPhysics( );

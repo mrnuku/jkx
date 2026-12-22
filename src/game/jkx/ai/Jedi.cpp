@@ -30,6 +30,7 @@
 #include "../weapon/SaberMissile.inl"
 #include "../sp/weapon/SaberTarget.inl"
 #include "../sp/weapon/SaberResponse.inl"
+#include "../weapon/SaberSuperBreak.h"
 #include "../jk3sp/ai/JediTactics.h"
 #include "../jk3sp/force/Reserve.h"
 #include "../jk3sp/force/ThrowDefense.h"
@@ -892,7 +893,7 @@ bool jkxJedi::PlayReleaseFallJK3( const char *clip, int fall, int duration ) {
 		return false;
 	}
 	spawnArgs.SetInt( "knockdownAnim", fall );
-	phaseEnd = phaseStart + jkx::CampaignAnimHold( duration, timeScaleMod );
+	phaseEnd = phaseStart + jkx::CampaignAnimHold( duration + ( fall == 5 ? 250 : 0 ), timeScaleMod );
 	return true;
 }
 
@@ -3585,9 +3586,14 @@ void jkxJedi::ApplyJumpCommand( const jumpCommand_t &command, bool chase, bool s
 
 jk2::lockInput_t jkxJedi::LockInput( int remaining, bool held ) const {
 	const char *npcClass = spawnArgs.GetString( "npc_class", GetEntityDefName( ) );
+	const bool	heavy	 = !idStr::Icmp( npcClass, "desann" ) ||
+						   ( AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_type" ), "yoda" ) );
+	const bool	skilled =
+		!idStr::Icmp( npcClass, "tavion" ) ||
+		( AcademyBehavior( ) && ( !idStr::Icmp( npcClass, "shadowtrooper" ) || !idStr::Icmp( npcClass, "alora" ) ||
+								  ( !idStr::Icmp( npcClass, "kyle" ) && ( spawnArgs.GetInt( "spawnflags" ) & 1 ) ) ) );
 	return jk2::JediLockInput( remaining, spawnArgs.GetInt( "force_push_level" ), held, Rank( ),
-							   idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ), !idStr::Icmp( npcClass, "desann" ),
-							   !idStr::Icmp( npcClass, "tavion" ), JediRandomInt, []( ) {
+							   idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ), heavy, skilled, JediRandomInt, []( ) {
 								   return gameLocal.random.RandomFloat( );
 							   } );
 }
@@ -5967,10 +5973,13 @@ void jkxJedi::UpdateSecondBlade( float extension, bool damaging ) {
 	trace_t		solid;
 	jkx::TraceHeldBlade( *this, base, -axis[ 0 ], length, solid );
 	idPlayer *viewer = gameLocal.GetLocalPlayer( );
-	secondBlade.Present( *this, base, solid.endpos,
-						 spawnArgs.GetVector( "saber_tint2", spawnArgs.GetString( "saber_tint", "0 0 0" ) ), extension,
-						 0, viewer ? viewer->GetRenderView( ) : NULL, solid.fraction >= 1.0f,
-						 damaging || jkx::InCinematicSaberAnim( *this ), true, radius / 3.0f );
+	secondBlade.Present(
+		*this, base, solid.endpos, spawnArgs.GetVector( "saber_tint2", spawnArgs.GetString( "saber_tint", "0 0 0" ) ),
+		extension, 0, viewer ? viewer->GetRenderView( ) : NULL, solid.fraction >= 1.0f,
+		damaging || jkx::InCinematicSaberAnim( *this ) ||
+			( AcademyBehavior( ) &&
+			  jkx::SaberSuperBreakTrailJK3SP( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) ) ),
+		true, radius / 3.0f );
 	if ( spawnArgs.GetBool( "saber_active" ) && length > 1.0f && ( solid.endpos - base ).LengthSqr( ) > 0.0001f ) {
 		saberMoves.SubmitBlade( *this, base, solid.endpos, saberAnimLevel, damaging, index,
 								solid.fraction < 1.0f && solid.c.entityNum == ENTITYNUM_WORLD );
@@ -6006,11 +6015,14 @@ void jkxJedi::PresentBlade( const idVec3 &base, const trace_t &solid, float exte
 	idPlayer		   *viewer = gameLocal.GetLocalPlayer( );
 	const renderView_t *view   = viewer != NULL ? viewer->GetRenderView( ) : NULL;
 	const idVec3		tint   = spawnArgs.GetVector( "saber_tint", "1 0.25 0.20" );
-	presentation.Present( *this, base, tip, tint, extension, 0, view, solid.fraction >= 1.0f,
-						  CombatPhase( ) == STRIKE || CombatPhase( ) == BUTTERFLY || CombatPhase( ) == FLIP_ATTACK ||
-							  SaberInFlight( ) || jkx::InCinematicSaberAnim( *this ) ||
-							  ( GetGameTitle( ) == jkx::GAME_JK2 && spawnArgs.FindKey( "controlledTaunt" ) ),
-						  true );
+	presentation.Present(
+		*this, base, tip, tint, extension, 0, view, solid.fraction >= 1.0f,
+		CombatPhase( ) == STRIKE || CombatPhase( ) == BUTTERFLY || CombatPhase( ) == FLIP_ATTACK || SaberInFlight( ) ||
+			jkx::InCinematicSaberAnim( *this ) ||
+			( AcademyBehavior( ) &&
+			  jkx::SaberSuperBreakTrailJK3SP( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) ) ) ||
+			( GetGameTitle( ) == jkx::GAME_JK2 && spawnArgs.FindKey( "controlledTaunt" ) ),
+		true );
 }
 
 float jkxJedi::CurrentBladeLength( ) const {

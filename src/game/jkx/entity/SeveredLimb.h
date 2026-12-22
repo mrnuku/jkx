@@ -30,7 +30,7 @@ public:
 	static void DetachSpeederFront( idActor &actor, const idVec3 &velocity );
 	static void Detach( idActor &actor, const pose_t &pose, jkx::hitLoc_t location, const idVec3 &impact );
 	static void CheckForDismembermentMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &impact, int damage,
-										 const idVec3 *saberMotion );
+										 const idVec3 *saberMotion, bool lockFinisher = false );
 	static jkxSeveredLimb *LaunchJK2MP( idActor &actor, jkx::hitLoc_t region, const idVec3 &point,
 										const idVec3 &velocity, int seed );
 

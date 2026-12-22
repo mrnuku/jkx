@@ -283,8 +283,13 @@ public:
 	}
 
 	bool CanLockSaber( ) const {
-		return !predicted.levitating && !predicted.flight.rank && predicted.handUntil <= gameLocal.time &&
-			   !predicted.gripUntil && !predicted.lightningUntil && !predicted.drainUntil && !IsCrouching( );
+		if ( jumpPose.Active( gameLocal.time ) &&
+			 ( jkx::InRollMP( jumpPose.move ) ||
+			   jkx::SpecialJumpMP( jumpPose.move, GetGameTitle( ) == jkx::GAME_JK3 ) ) ) {
+			return false;
+		}
+		return !predicted.flight.rank && predicted.hand == jkx::handExtend_t::None && !predicted.gripUntil &&
+			   !predicted.lightningUntil && !predicted.drainUntil && !IsCrouching( );
 	}
 
 	jkx::saberMoveName_t SaberBlockMove( const idVec3 &point, int strength, bool thrown, bool missile = false );
@@ -300,12 +305,13 @@ public:
 	int ScaleSaberTraceMP( int raw, int bladeIndex ) const;
 
 	float SaberTraceDamage( jkx::saberMoveName_t move, int style, int start, int end, int power, const idVec3 &base,
-							const idVec3 &tip, const idVec3 &previousBase, const idVec3 &previousTip, int bladeIndex ) {
+							const idVec3 &tip, const idVec3 &previousBase, const idVec3 &previousTip, int bladeIndex,
+							bool superBreak = false ) {
 		const bool	academy	   = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 		bool		transition = false;
 		const float scale	   = academy ? TraceProfileJK3( move, bladeIndex, transition ) : 1.0f;
 		const float damage =
-			academy ? SaberTraceJK3( move, style, gameLocal.time, start, end, power, scale, transition )
+			academy ? SaberTraceJK3( move, style, gameLocal.time, start, end, power, scale, transition, superBreak )
 					: jkx::SaberTraceDamage( move, style, gameLocal.time, saberAttackWound, saberIdleWound );
 		if ( gameLocal.isClient && IsLocalClient( ) ) {
 			if ( pendingTraces.Num( ) == pendingTraces.Max( ) ) {
@@ -323,7 +329,8 @@ public:
 												 !( usercmd.buttons & BUTTON_ATTACK ),
 											 int( damage ),
 											 scale,
-											 transition };
+											 transition,
+											 superBreak };
 			pendingTraces.Append( command );
 		}
 		return damage;
@@ -360,7 +367,7 @@ public:
 	}
 
 	jkx::saberMoveName_t SaberBlockQuadrant( const idVec3 &point ) const;
-	bool KnockSaberOutJK3MP( const idVec3 &base, const idVec3 &velocity );
+	bool KnockSaberOutJK3MP( const idVec3 &base, const idVec3 &velocity, bool duelLoss = false );
 	void RecordSaberGuard( int move ) {
 		guardTime = gameLocal.time;
 		guardMove = move;
@@ -707,12 +714,13 @@ private:
 		int	   replayDamage = 0;
 		float  profileScale = 1.0f;
 		bool   transition	= false;
+		bool   superBreak	= false;
 		float  bodyFraction = 1.0f;
 	};
 
 	float TraceProfileJK3( jkx::saberMoveName_t move, int index, bool &transition ) const;
 	float SaberTraceJK3( jkx::saberMoveName_t move, int style, int time, int start, int end, int power, float scale,
-						 bool transition ) const;
+						 bool transition, bool superBreak ) const;
 	void ReplaySaberWounds( );
 	int snapshotIdleWound	= 0;
 	int snapshotAttackWound = 0;

@@ -98,11 +98,16 @@ constexpr bool SaberAttackContactJK3MP( saberMoveName_t move ) {
 // CheckSaberDamage doubles the trace rate in faster modes. Only the
 // return can nick a target in mode one, while mode two permits idle hits.
 constexpr float SaberRateJK3MP( saberMoveName_t move, int mode, int power, bool duelOrSiege, int time, int attackWound,
-								int idleWound, bool transition = false ) {
+								int idleWound, bool transition = false, int realistic = 0 ) {
 	if ( time <= attackWound ) {
 		return 0.0f;
 	}
 	if ( transition || SaberAttackContactJK3MP( move ) ) {
+		// WP_SaberDamageTrace selects the override before the faster-mode multiplier.
+		if ( realistic ) {
+			const float rate = realistic > 1 ? 25.0f : power == 2 ? 5.0f : power == 0 || power == 1 ? 2.5f : 10.0f;
+			return duelOrSiege ? rate : rate * 2.0f;
+		}
 		// Raven caps the two easy spin attacks even outside their power windows.
 		const bool spin = move == LS_SPINATTACK_DUAL || move == LS_SPINATTACK;
 		return ( duelOrSiege ? 2.5f : 5.0f ) * ( spin ? 1 : power );

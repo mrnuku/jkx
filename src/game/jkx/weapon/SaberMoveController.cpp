@@ -2,13 +2,19 @@
 #include "../../Projectile.h"
 #include "../../ai/AI_Manager.h"
 #include "SaberMoveController.h"
+#include "SaberEntry.h"
+#include "../../mp/Duel.h"
 #include "SaberPlayback.h"
 #include "SpecialContact.h"
 #include "SaberImpact.h"
 #include "../mp/SaberTrace.h"
 #include "../mp/SaberGuard.h"
+#include "../mp/SaberPressure.h"
 #include "../sp/weapon/SaberResponse.inl"
+#include "../sp/weapon/SaberPressure.h"
+#include "SaberSuperBreak.h"
 #include "../jk3mp/SaberClash.h"
+#include "../jk3mp/SaberLock.h"
 #include "SpecialContactPolicy.h"
 #include "../sp/force/ThrowActor.h"
 #include "../jk3sp/weapon/SaberCombat.h"
@@ -53,9 +59,12 @@ static idCVar d_saberTracePose( "d_saberTracePose", "0", CVAR_GAME | CVAR_BOOL,
 								"include posed joint matrices for offline saber contact comparison" );
 
 static idCVar g_saberLocking( "g_saberLocking", "1", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO,
-							  "Allow JK2 multiplayer saber locks during duels" );
-static idCVar g_saberRealisticCombat( "g_saberRealisticCombat", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
-									  "Outcast saber combat damage mode" );
+							  "Allow multiplayer saber locks during duels" );
+static idCVar g_saberLockFactor( "g_saberLockFactor", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
+								 "Academy multiplayer saber lock chance" );
+static idCVar g_saberRealisticCombat( "g_saberRealisticCombat", "0",
+									  CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_SERVERINFO,
+									  "Campaign and Academy swept saber damage mode" );
 
 // WP_SaberDamageTrace adjusts held and thrown passes after selecting their ordinary damage.
 static float AdjustSaberDamage( idActor &actor, float damage ) {
@@ -2260,7 +2269,18 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 		return;
 	}
 	bladeHistory_t &history = histories[ bladeIndex ];
-	if ( Paired( ) || gameLocal.time < releaseEnd || actor.health <= 0 ) {
+	const idAnimBlend *pose	   = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+	const char		  *clip	   = pose->AnimFullName( );
+	// Both Academy modes continue sweeping the winner's weapon during
+	// superbreaks. Neither a losing release nor an interrupted pose qualifies.
+	const bool releasing = gameLocal.time < releaseEnd;
+	const int  breakPower =
+		releasing && actor.GetGameTitle( ) == GAME_JK3 && releaseAnim && pose->AnimNum( ) == releaseAnim
+			? SaberSuperBreakPowerJK3( clip, gameLocal.time - pose->GetStartTime( ), releaseEnd - gameLocal.time,
+									   bladeIndex )
+			: -1;
+	const bool superBreak = breakPower >= 0;
+	if ( Paired( ) || ( releasing && !superBreak ) || actor.health <= 0 ) {
 		history.guard.Unlink( );
 		return;
 	}
@@ -2273,6 +2293,7 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	// Detect discontinuous translation at the hilt; rotating the blade is the sweep itself.
 	const bool continuous = history.frame == gameLocal.framenum - 1 && history.time >= 0 &&
 							( base - history.base ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP );
+	attackWindow = attackWindow || superBreak;
 	if ( continuous && attackWindow && !gameLocal.isMultiplayer && gameRenderWorld ) {
 		idVec3		sweep  = tip - history.tip;
 		const float travel = sweep.Normalize( );
@@ -2318,12 +2339,11 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	blade.hasSaberMotion	   = continuous && gameLocal.time - history.time < 200;
 	blade.previousTip		   = continuous ? history.tip : tip;
 	blade.move			  = current;
-	const idAnimBlend *pose = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
-	const char		  *clip = pose->AnimFullName( );
 	const bool		   academy = GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) == gameVariant_t::JK3SP;
-	blade.specialAttack		   = academy ? Phase( ) == PHASE_SPECIAL && !idStr::Icmp( clip, Clip( current, style ) )
-										 : SaberInSpecialAttack( clip );
-	blade.readyNoKill		   = blade.cinematicSaber || current == LS_READY;
+	blade.specialAttack =
+		academy ? superBreak || ( Phase( ) == PHASE_SPECIAL && !idStr::Icmp( clip, Clip( current, style ) ) )
+				: SaberInSpecialAttack( clip );
+	blade.readyNoKill = blade.cinematicSaber || ( current == LS_READY && !superBreak );
 	// JK2MP G_RunFrame calls WP_SaberPositionUpdate for every active client.
 	// Keep the previous pose even when CheckSaberDamage is on cooldown.
 
@@ -2333,6 +2353,9 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 													  pose->GetEndTime( ) - gameLocal.time )
 									 : PowerLevelForSaberAnim( clip, blade.specialAttack, gameLocal.time,
 															   pose->GetStartTime( ), pose->GetEndTime( ) );
+	if ( superBreak ) {
+		blade.posePower = breakPower;
+	}
 	blade.power = blade.posePower;
 	if ( actor.IsType( idPlayer::Type ) && actor.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time ) {
 		blade.power = 3;
@@ -2370,11 +2393,11 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 		// requires the live firing window until a block replaces the cut.
 		const saberMoveName_t contact =
 			gameLocal.GameVariant( ) == gameVariant_t::JK3MP ? SaberContactMoveJK3MP( current, attackWindow ) : current;
-		blade.attackMP = SaberAttackContactJK3MP( contact );
+		blade.attackMP = superBreak || SaberAttackContactJK3MP( contact );
 		if ( gameLocal.GameVariant( ) == gameVariant_t::JK3MP ) {
 			const int remaining = Max( 0, EndTime( ) - gameLocal.time );
 			const int elapsed	= NominalAnimLength( *actor.GetAnimator( ), pose->AnimNum( ) ) - remaining;
-			blade.posePower		= SaberPowerJK3MP( contact, style, elapsed, remaining );
+			blade.posePower		= superBreak ? breakPower : SaberPowerJK3MP( contact, style, elapsed, remaining );
 			if ( style == 1 && ( ( contact >= LS_A_TL2BR && contact <= LS_A_T2B ) ||
 								 ( contact >= LS_S_TL2BR && contact <= LS_D1_B_ ) ) ) {
 				const char *type = EquippedSaberType( actor, bladeIndex >= 8 );
@@ -2388,8 +2411,9 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 			blade.useArc = blade.sweptMP && ( blade.attackMP || SaberTransitionJK3( actor, bladeIndex, contact ) );
 		}
 		blade.baseDamage = blade.due ? static_cast<jkxMultiplayerPlayer &>( actor ).SaberTraceDamage(
-										   contact, style, StartTime( ), EndTime( ), blade.posePower, base, tip,
-										   blade.previousBase, blade.previousTip, bladeIndex )
+										   contact, style, superBreak ? pose->GetStartTime( ) : StartTime( ),
+										   superBreak ? releaseEnd : EndTime( ), blade.posePower, base, tip,
+										   blade.previousBase, blade.previousTip, bladeIndex, superBreak )
 									 : 0;
 	}
 	if ( blade.due && !gameLocal.isMultiplayer ) {
@@ -2579,14 +2603,68 @@ jkxSaberMoveController *HeldController( idActor *actor ) {
 	return NULL;
 }
 
+static bool LockBossJK3SP( const idActor &actor ) {
+	return actor.IsType( jkxJedi::Type ) &&
+		   ( actor.spawnArgs.GetBool( "boss_character" ) ||
+			 !idStr::Icmp( actor.spawnArgs.GetString( "npc_class" ), "shadowtrooper" ) );
+}
+
+static bool LockOffhandJK3SP( const idActor &actor ) {
+	return ActorHiltJK3( actor, true ) && ActiveGuardHiltSP( actor, true );
+}
+
+static lockFinisher_t LockFinisherJK3SP( idActor &victor, idActor &loser, int strength, bool pairedStyle,
+										 bool superBreak ) {
+	if ( 1 + jk2::RandomInteger( gameLocal.random, 2 ) >= victor.spawnArgs.GetInt( "saber_offense" ) ) {
+		return LOCK_FINISH_NONE;
+	}
+	const bool	player = loser.IsType( idPlayer::Type );
+	const char *type   = loser.spawnArgs.GetString( "npc_class", loser.GetEntityDefName( ) );
+	const bool	master = MasterSaberDefender( loser ) || !idStr::Icmp( type, "kyle" ) || !idStr::Icmp( type, "alora" );
+	if ( LockHandChanceJK3SP( pairedStyle, superBreak, player, master, loser.health ) &&
+		 jk2::RandomInteger( gameLocal.random, 26 ) < strength && ( !player || loser.health <= 10 ) ) {
+		return LOCK_FINISH_HAND;
+	}
+	// Unlike Outcast, even a healthy opponent or a superbreak loser
+	// can lose the hilt. Only this roll gets a second Rage adjustment.
+	const idDict *hilt = ActorHiltJK3( loser, false );
+	if ( hilt && !hilt->GetBool( "disarmable", "1" ) ) {
+		return LOCK_FINISH_NONE;
+	}
+	const bool twoHanded = hilt && hilt->GetBool( "twoHanded" );
+	const int  chance = LockDisarmStrengthJK3SP( strength, GuardDisarmBonusSP( victor, 0 ), twoHanded,
+												 LockOffhandJK3SP( loser ), ActiveRank( victor, campaignPower_t::Rage ),
+												 RageRecoveryActive( victor ), RageRecoveryActive( loser ) );
+	return jk2::RandomInteger( gameLocal.random, 11 ) < chance &&
+				   ( !twoHanded || !jk2::RandomInteger( gameLocal.random, 2 ) )
+			   ? LOCK_FINISH_DISARM
+			   : LOCK_FINISH_NONE;
+}
+
 int SaberLockStrength( idActor &actor ) {
 	const int	skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 	const char *type  = actor.spawnArgs.GetString( "npc_class", actor.GetEntityDefName( ) );
-	const int base = actor.IsType( jkxJedi::Type ) && ( !idStr::Icmp( type, "luke" ) || !idStr::Icmp( type, "desann" ) )
-						 ? 5
-						 : actor.spawnArgs.GetInt( "saber_offense" );
-	const int	bonus	 = ActiveRank( actor, campaignPower_t::Rage ) - int( RageRecoveryActive( actor ) );
-	const int	strength = Max( 0, base + bonus + jk2::RandomInteger( gameLocal.random, skill + 1 ) );
+	const bool	master =
+		actor.IsType( jkxJedi::Type ) && ( !idStr::Icmp( type, "luke" ) || !idStr::Icmp( type, "desann" ) );
+	const int  base	   = master ? 5 : actor.spawnArgs.GetInt( "saber_offense" );
+	const int  roll	   = jk2::RandomInteger( gameLocal.random, skill + 1 );
+	const bool academy = actor.GetGameTitle( ) == GAME_JK3;
+	int		   extra   = 0;
+	if ( academy && !master ) {
+		if ( actor.IsType( idPlayer::Type ) ) {
+			extra = jk2::RandomInteger( gameLocal.random, 2 );
+		} else if ( LockBossJK3SP( actor ) || actor.spawnArgs.GetBool( "darkRosh" ) ) {
+			extra = jk2::RandomInteger( gameLocal.random, 3 );
+		} else if ( actor.spawnArgs.GetBool( "subboss_character" ) ) {
+			extra = jk2::RandomInteger( gameLocal.random, 3 ) - 1;
+		}
+	}
+	const idDict *primary	= academy ? ActorHiltJK3( actor, false ) : NULL;
+	const idDict *secondary = academy && LockOffhandJK3SP( actor ) ? ActorHiltJK3( actor, true ) : NULL;
+	const int	  strength	= LockPressureSP( academy, base, roll, extra, primary ? primary->GetInt( "lockBonus" ) : 0,
+											  primary && primary->GetBool( "twoHanded" ), secondary != NULL,
+											  secondary ? secondary->GetInt( "lockBonus" ) : 0,
+											  ActiveRank( actor, campaignPower_t::Rage ), RageRecoveryActive( actor ) );
 	if ( d_saberBattleLog.GetBool( ) ) {
 		gameLocal.Printf( "SABER_LOCK_STRENGTH t=%d actor=%s class=%s base=%d strength=%d\n", gameLocal.time,
 						  actor.GetName( ), type, base, strength );
@@ -2661,7 +2739,9 @@ void PlayLockLossVoice( idActor &actor, bool pain, int value ) {
 }
 
 void PlayLockReaction( idActor &actor, saberLockPose_t pose ) {
-	if ( ( pose != LOCK_CW && pose != LOCK_BF1 ) || jk2::RandomInteger( gameLocal.random, 3 ) != 0 ) {
+	// Academy rolls the peer's reaction for both directions of travel.
+	if ( ( actor.GetGameTitle( ) != GAME_JK3 && pose != LOCK_CW && pose != LOCK_BF1 ) ||
+		 jk2::RandomInteger( gameLocal.random, 3 ) != 0 ) {
 		return;
 	}
 	const int				 choice = jk2::RandomInteger( gameLocal.random, 4 );
@@ -3048,6 +3128,13 @@ bool jkxSaberMoveController::AllowForceThrow( idActor &actor, bool pull, int ran
 	if ( !CanPushOutOfLock( KyleGrabPair( side->lockClipJK3 ), pull, rank ) ) {
 		return false;
 	}
+	// A broken link is observed immediately here, rather than waiting
+	// for a second actor update to clear its fixed frame.
+	idActor				   *other = side->partner.GetEntity( );
+	jkxSaberMoveController *peer  = HeldController( other );
+	if ( peer && peer->PairedWith( actor ) ) {
+		peer->BreakSaberLock( *other, LOCK_STALEMATE, false, false );
+	}
 	side->BreakSaberLock( actor, LOCK_STALEMATE, false, false );
 	return true;
 }
@@ -3080,6 +3167,14 @@ void jkxSaberMoveController::ShowFrame( idActor &actor ) {
 	const frameBlend_t pose		= { 0, from, frame, 1.0f - fraction, fraction };
 	anim.SetFrame( ANIMCHANNEL_LEGS, clip, pose );
 	anim.SetFrame( ANIMCHANNEL_TORSO, clip, pose );
+	if ( gameLocal.isServer && gameLocal.GameVariant( ) == gameVariant_t::JK3MP && gameLocal.time != lockSampleTime ) {
+		idVec3 hand;
+		if ( SaberThrowHand( actor, hand ) ) {
+			lockMomentum = lockSampleTime >= 0 && gameLocal.time - lockSampleTime < 200 ? hand - lockHand : vec3_origin;
+			lockHand	 = hand;
+			lockSampleTime = gameLocal.time;
+		}
+	}
 }
 
 static bool DisarmHeldSaber( idActor &loser, const idVec3 &velocity, const char *cause ) {
@@ -3162,7 +3257,8 @@ bool jkxSaberMoveController::BeginKyleGrab( idActor &attacker, idActor &victim, 
 bool jkxSaberMoveController::BeginSaberLock( idActor &a, idActor &b, saberMoveName_t cut ) {
 	jkxSaberMoveController *controllers[] = { HeldController( &a ), HeldController( &b ) };
 	float					fraction;
-	const saberLockPose_t	first = LockForCut( cut, fraction );
+	const saberLockPose_t	pose  = LockForCut( cut, fraction );
+	const saberLockPose_t	first = gameLocal.isMultiplayer ? LockOrientationMP( cut, pose ) : pose;
 	if ( first == LOCK_NONE || ( gameLocal.isMultiplayer ? SaberAllies( a, b ) : a.team == b.team ) ) {
 		return RejectLock( a, b, first == LOCK_NONE ? "cut" : "team" );
 	}
@@ -3178,19 +3274,19 @@ bool jkxSaberMoveController::BeginSaberLock( idActor &a, idActor &b, saberMoveNa
 	if ( !SaberLockDistance( distanceSquared ) ) {
 		return RejectLock( a, b, "distance", distance );
 	}
-	const bool			  academy = GameVariant( a.GetGameTitle( ), gameLocal.isMultiplayer ) == gameVariant_t::JK3SP &&
-									b.GetGameTitle( ) == a.GetGameTitle( );
+	const bool			  academy	  = a.GetGameTitle( ) == GAME_JK3 && b.GetGameTitle( ) == GAME_JK3;
 	const int			  styles[]	  = { academy ? LockStyleJK3( a ) : 0, academy ? LockStyleJK3( b ) : 0 };
 	const bool			  pairedStyle = styles[ 0 ] >= 6 || styles[ 1 ] >= 6;
 	const bool			  top		  = first == LOCK_BF2;
 	const bool			  secondPose  = cut == LS_A_TL2BR || cut == LS_A_BL2TR || cut == LS_A_R2L;
 	idStr				  clips[ 2 ];
 	bool				  increment[ 2 ] = { };
-	const float			  ideal			 = ( pairedStyle ? 46.0f
-											 : top		 ? 32.0f
-														 : 48.0f ) +
-										   a.spawnArgs.GetFloat( "saberLockDistanceOffset" ) +
-										   b.spawnArgs.GetFloat( "saberLockDistanceOffset" );
+	const float			  ideal = ( pairedStyle ? 46.0f
+									: top		? 32.0f
+												: 48.0f ) +
+								  ( gameLocal.isMultiplayer ? 0.0f
+															: a.spawnArgs.GetFloat( "saberLockDistanceOffset" ) +
+																  b.spawnArgs.GetFloat( "saberLockDistanceOffset" ) );
 	idActor				 *actors[] = { &a, &b };
 	const saberLockPose_t poses[]  = { first, LockPair( first ) };
 	for ( int i = 0; i < 2; ++i ) {
@@ -3210,6 +3306,16 @@ bool jkxSaberMoveController::BeginSaberLock( idActor &a, idActor &b, saberMoveNa
 		idActor &opponent = *actors[ 1 - i ];
 		if ( !controllers[ i ] || controllers[ i ]->Paired( ) || actor.health <= 0 || actor.IsHidden( ) ) {
 			return RejectLock( actor, opponent, "unavailable" );
+		}
+		if ( actor.GetGameTitle( ) == GAME_JK3 ) {
+			const idDict *primary	= ActorHiltJK3( actor, false );
+			const idDict *secondary = ActorHiltJK3( actor, true );
+			if ( !LockHiltsJK3(
+					 gameLocal.isMultiplayer, !idStr::Icmp( actor.spawnArgs.GetString( "npc_class" ), "saber_droid" ),
+					 !primary || primary->GetBool( "lockable", "1" ), actor.spawnArgs.GetInt( "sab_mask2" ) != 0,
+					 !secondary || secondary->GetBool( "lockable", "1" ) ) ) {
+				return RejectLock( actor, opponent, "hilt" );
+			}
 		}
 		if ( ProtectedSaberPose( actor, true ) ) {
 			return RejectLock( actor, opponent, "locked_pose" );
@@ -3232,9 +3338,13 @@ bool jkxSaberMoveController::BeginSaberLock( idActor &a, idActor &b, saberMoveNa
 			return RejectLock( actor, opponent, "missing_clip" );
 		}
 		if ( gameLocal.isMultiplayer ) {
+			// Both arena InFront checks ignore elevation and view pitch.
+			idVec3 planar = i ? -direction : direction;
+			planar.z	  = 0.0f;
+			planar.Normalize( );
 			if ( !actor.IsType( jkxMultiplayerPlayer::Type ) ||
 				 !static_cast<jkxMultiplayerPlayer &>( actor ).CanLockSaber( ) ||
-				 forward * ( i ? -direction : direction ) <= 0.4f ) {
+				 idAngles( 0, static_cast<idPlayer &>( actor ).viewAngles.yaw, 0 ).ToForward( ) * planar <= 0.4f ) {
 				return RejectLock( actor, opponent, "duel" );
 			}
 		} else if ( !jk2::ActorInFOV( actor, opponent, forward, 40.0f, 180.0f, d_saberBattleLog.GetBool( ) ) ) {
@@ -3242,13 +3352,17 @@ bool jkxSaberMoveController::BeginSaberLock( idActor &a, idActor &b, saberMoveNa
 		}
 	}
 	float pitch = idMath::ClampFloat( -30.0f, 30.0f, ( StandingTop( a ) - StandingTop( b ) ) * 1.25f );
-	if ( a.IsType( idPlayer::Type ) ) {
+	if ( gameLocal.isMultiplayer ) {
+		// In the arena only yaw is corrected on the initiator.
+		pitch = static_cast<idPlayer &>( a ).viewAngles.pitch;
+	} else if ( a.IsType( idPlayer::Type ) ) {
 		pitch = idMath::ClampFloat( pitch - 10.0f, pitch + 10.0f, static_cast<idPlayer &>( a ).viewAngles.pitch );
 	} else if ( b.IsType( idPlayer::Type ) ) {
 		pitch = -idMath::ClampFloat( -pitch - 10.0f, -pitch + 10.0f, static_cast<idPlayer &>( b ).viewAngles.pitch );
 	}
-	const int frame =
-		idMath::Ftoi( a.GetAnimator( )->NumFrames( a.GetAnimator( )->GetAnim( clips[ 0 ].c_str( ) ) ) * fraction );
+	const int waitUntil =
+		gameLocal.isMultiplayer ? gameLocal.time + 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) : 0;
+	const int firstFrames = a.GetAnimator( )->NumFrames( a.GetAnimator( )->GetAnim( clips[ 0 ] ) );
 	for ( int i = 0; i < 2; ++i ) {
 		jkxSaberMoveController &controller = *controllers[ i ];
 		idActor				   &actor	   = *actors[ i ];
@@ -3262,18 +3376,24 @@ bool jkxSaberMoveController::BeginSaberLock( idActor &a, idActor &b, saberMoveNa
 		controller.ClearBladeHistory( );
 		controller.partner	 = actors[ 1 - i ];
 		controller.lockPose	 = poses[ i ];
-		controller.lockFrame =
-			gameLocal.isMultiplayer
-				? actor.GetAnimator( )->NumFrames( actor.GetAnimator( )->GetAnim( clips[ i ].c_str( ) ) ) / 2
-				: frame;
 		controller.lockClipJK3	= pairedStyle ? clips[ i ].c_str( ) : "";
 		controller.incrementJK3 = increment[ i ];
-		if ( pairedStyle ) {
-			const float start = increment[ i ] != ( i == 1 ) ? fraction : 1.0f - fraction;
-			controller.lockFrame =
-				idMath::Ftoi( actor.GetAnimator( )->NumFrames( actor.GetAnimator( )->GetAnim( clips[ i ] ) ) * start );
+		// JK2 SP copies the attacker's frame advance onto the paired clip.
+		const int	frames = !academy && !gameLocal.isMultiplayer
+								 ? firstFrames
+								 : actor.GetAnimator( )->NumFrames( actor.GetAnimator( )->GetAnim( clips[ i ] ) );
+		const float start =
+			pairedStyle && increment[ i ] == ( i == 1 ) ? ( fraction == 0.85f ? 0.15f : 1.0f - fraction ) : fraction;
+		controller.lockFrame = LockEntryFrame( academy, gameLocal.isMultiplayer, i == 1, frames, start );
+		if ( gameLocal.isMultiplayer ) {
+			controller.weaponReadyAfterLock = waitUntil;
 		}
 		controller.saberLockHits  = 0;
+		controller.lockPairMP = gameLocal.isMultiplayer && pairedStyle
+									? PairedPoseJK3MP( Max( 0, styles[ i ] - 5 ), Max( 0, styles[ 1 - i ] - 5 ), top,
+													   styles[ 0 ] == styles[ 1 ] && ( secondPose != ( i == 1 ) ) )
+									: 0;
+		controller.lockSampleTime = -1;
 		controller.networkRelease = 0;
 		controller.lockBlendFrom  = controller.lockFrame;
 		controller.lockBlendStart = gameLocal.time;
@@ -3300,18 +3420,37 @@ bool jkxSaberMoveController::BeginSaberLock( idActor &a, idActor &b, saberMoveNa
 	return true;
 }
 
+static idCVar g_saberLockRandomNess( "g_saberLockRandomNess", "2",
+									 CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_SERVERINFO,
+									 "Maximum extra pressure per Academy multiplayer lock tap", 0, 32767 );
+
+static int PlayerLockTapJK3MP( const jkxMultiplayerPlayer &player ) {
+	const idDict *primary	 = ActorHiltJK3( player, false );
+	const idDict *secondary	 = player.spawnArgs.GetInt( "sab_mask2" ) ? ActorHiltJK3( player, true ) : NULL;
+	const bool	  recovering = player.ForceGlowStateMP( ).enhancement.rageRecovery > gameLocal.time;
+	// Prediction assumes the weaker draw. Only the server consumes RNG.
+	const bool weak = recovering && ( gameLocal.isClient || jk2::RandomInteger( gameLocal.random, 2 ) );
+	return LockTapJK3MP( player.SaberStyle( ), player.RageActiveMP( ) ? player.ForceRank( "force_rage_level" ) : 0,
+						 weak, primary ? primary->GetInt( "lockBonus" ) : 0,
+						 secondary ? secondary->GetInt( "lockBonus" ) : 0 );
+}
+
 bool jkxSaberMoveController::PushSaberLock( int rank ) {
-	if ( !gameLocal.isMultiplayer || !Paired( ) || !lockFrame || saberLockTime <= gameLocal.time || rank < 1 ||
-		 rank > 3 ) {
+	const int hits = LockPushHitsMP( rank );
+	if ( !gameLocal.isMultiplayer || !Paired( ) || !lockFrame || saberLockTime <= gameLocal.time || !hits ) {
 		return false;
 	}
 	// The impulse replay supplies unacknowledged pressure after every snapshot.
 	// The 1500 ms cooldown exceeds the command replay window.
 	if ( gameLocal.isClient ) {
-		lockPushTime = gameLocal.time;
-		lockPushHits = rank * 2;
+		const idPlayer *local = gameLocal.GetLocalPlayer( );
+		const idActor  *other = partner.GetEntity( );
+		lockPushTime = local && other
+						   ? LockTapTime( gameLocal.time, gameLocal.msec, local->entityNumber, other->entityNumber )
+						   : gameLocal.time;
+		lockPushHits = hits;
 	} else {
-		saberLockHits += rank * 2;
+		saberLockHits += hits;
 	}
 	return true;
 }
@@ -3321,7 +3460,19 @@ int jkxSaberMoveController::Pressure( idActor &actor, bool &push ) {
 	if ( actor.IsType( idPlayer::Type ) ) {
 		attack = ( static_cast<idPlayer &>( actor ).usercmd.buttons & BUTTON_ATTACK ) != 0;
 		if ( gameLocal.isMultiplayer ) {
-			return SaberLockPressure( attack, pressed, saberLockHits, actor.spawnArgs.GetInt( "saber_offense" ) );
+			const jkxMultiplayerPlayer &player	= static_cast<const jkxMultiplayerPlayer &>( actor );
+			const int					offense = player.ForceRank( "saber_offense" );
+			if ( gameLocal.GameVariant( ) == gameVariant_t::JK3MP ) {
+				if ( attack && !pressed ) {
+					const int tap	= PlayerLockTapJK3MP( player );
+					const int range = g_saberLockRandomNess.GetInteger( );
+					const int bonus = range ? jk2::RandomInteger( gameLocal.random, range + 1 ) : 0;
+					saberLockHits	= BankLockTapJK3MP( saberLockHits, tap, range != 0, bonus );
+				}
+				pressed = attack;
+				return LockPressureJK3MP( saberLockHits, offense );
+			}
+			return SaberLockPressure( attack, pressed, saberLockHits, offense );
 		}
 	} else {
 		if ( gameLocal.time < nextPress ) {
@@ -3396,10 +3547,17 @@ void jkxSaberMoveController::PlayLockRelease( idActor &actor, const lockRelease_
 }
 
 void jkxSaberMoveController::BreakSaberLock( idActor &actor, saberLockResult_t result, bool winner, bool animate,
-											 lockFinisher_t finisher ) {
+											 lockFinisher_t finisher, bool superBreakSP ) {
 	const saberLockPose_t playing  = PlayingLock( actor );
 	const idStr			  heldClip = HeldLockClip( );
 	const bool			  academy  = !lockClipJK3.IsEmpty( );
+	if ( gameLocal.isMultiplayer ) {
+		weaponReadyAfterLock = 0;
+		lockPairMP			 = 0;
+		networkRelease		 = 0;
+		predictedBreak		 = 0;
+		pendingLockTaps.Clear( );
+	}
 	lockClipJK3.Clear( );
 	incrementJK3 = false;
 	if ( animate && actor.IsType( jkxJedi::Type ) && result != LOCK_STALEMATE && winner &&
@@ -3440,10 +3598,21 @@ void jkxSaberMoveController::BreakSaberLock( idActor &actor, saberLockResult_t r
 	idAnimator &anim = *actor.GetAnimator( );
 
 	if ( playing != LOCK_NONE ) {
-		if ( academy ) {
-			idStr release = heldClip.Left( heldClip.Length( ) - 3 );
-			release += winner ? "B_1_W" : "B_1_L";
+		if ( academy || superBreakSP ) {
+			// Both L_1 and L_2 map to the first result set. Legacy single
+			// locks use the same superbreak clips for either winding.
+			idStr release =
+				academy ? heldClip.Left( heldClip.Length( ) - 3 )
+						: idStr( playing == LOCK_BF1 || playing == LOCK_BF2 ? "BOTH_LK_S_S_T_" : "BOTH_LK_S_S_S_" );
+			release += superBreakSP ? "SB_1_" : "B_1_";
+			release += winner ? "W" : "L";
 			PlayLockRelease( actor, { release.c_str( ), LS_NONE } );
+			if ( academy && superBreakSP && !winner && releaseAnim ) {
+				releaseEnd += 250;
+			}
+		} else if ( actor.GetGameTitle( ) == GAME_JK3 && playing == LOCK_CCW && winner &&
+					finisher != LOCK_FINISH_NONE ) {
+			PlayLockRelease( actor, { "BOTH_A1_BR_TL", LS_NONE } );
 		} else {
 			PlayLockRelease( actor, LockRelease( playing, result, winner, finisher ) );
 		}
@@ -3493,10 +3662,23 @@ bool jkxSaberMoveController::PredictLockPose( idPlayer &player ) {
 	pressed			   = attack;
 	idAnimator &anim   = *player.GetAnimator( );
 	const int	frames = anim.NumFrames( anim.GetAnim( HeldLockClip( ) ) );
-	int			start =
-		PredictLockBreak( lockPose, frames, lockFrame, saberLockHits, player.spawnArgs.GetInt( "saber_offense" ),
-						  pendingLockTaps.Ptr( ), pendingLockTaps.Num( ), gameLocal.time, saberLockTime,
-						  lockSnapshotTime, gameLocal.msec, lockPushTime, lockPushHits );
+	const jkxMultiplayerPlayer &fighter = static_cast<const jkxMultiplayerPlayer &>( player );
+	const int					offense = fighter.ForceRank( "saber_offense" );
+	if ( gameLocal.GameVariant( ) == gameVariant_t::JK3MP ) {
+		const bool increment	 = lockClipJK3.IsEmpty( ) ? LockStep( lockPose, 1 ) > 0 : incrementJK3;
+		const int  authoritative = lockFrame;
+		const int  tap			 = pendingLockTaps.Num( ) ? PlayerLockTapJK3MP( fighter ) : 0;
+		lockFrame = PredictLockFrameJK3MP( increment, frames, authoritative, saberLockHits, offense, tap,
+										   pendingLockTaps.Ptr( ), pendingLockTaps.Num( ), gameLocal.time,
+										   saberLockTime, lockSnapshotTime, gameLocal.msec, lockPushTime, lockPushHits,
+										   gameLocal.serverInfo.GetInt( "g_saberLockRandomNess", "2" ) != 0 );
+		ShowFrame( player );
+		lockFrame = authoritative;
+		return true;
+	}
+	int start = PredictLockBreak( lockPose, frames, lockFrame, saberLockHits, offense, pendingLockTaps.Ptr( ),
+								  pendingLockTaps.Num( ), gameLocal.time, saberLockTime, lockSnapshotTime,
+								  gameLocal.msec, lockPushTime, lockPushHits );
 	// Expiry uses the resolving actor's orientation on both participants.
 	saberLockPose_t release = lockPose;
 	if ( !start && gameLocal.time >= saberLockTime ) {
@@ -3533,6 +3715,41 @@ bool jkxSaberMoveController::PredictLockPose( idPlayer &player ) {
 	return true;
 }
 
+static const char *DuelClipJK3MP( int group, const char *suffix ) {
+	static const char *const families[] = { "S", "DL", "ST" };
+	return va( "BOTH_LK_%s_%s_%c_%s", families[ group / 6 ], families[ ( group / 2 ) % 3 ], ( group & 1 ) ? 'T' : 'S',
+			   suffix );
+}
+
+static lockRelease_t DuelReleaseMP( int result ) {
+	if ( result <= 7 ) {
+		return duelReleases[ result ];
+	}
+	if ( result < 12 ) {
+		static const lockRelease_t losses[] = { { "BOTH_BF1BREAK", LS_NONE },
+												{ "BOTH_KNOCKDOWN4", LS_NONE },
+												{ "BOTH_V1_BL_S1", LS_V1_BL },
+												{ "BOTH_V1_BR_S1", LS_V1_BR } };
+		return losses[ result - 8 ];
+	}
+	static const char *const endings[] = { "B_1_L", "B_1_W", "SB_1_L", "SB_1_W" };
+	return { DuelClipJK3MP( ( result - 12 ) / 4, endings[ result & 3 ] ), LS_NONE };
+}
+
+int jkxSaberMoveController::LockChain( ) const {
+	// ReadHeldMove ignores the attack chain while a lock owns both channels.
+	// Use just that byte for Academy poses, keeping the Outcast payload intact.
+	if ( gameLocal.GameVariant( ) == gameVariant_t::JK3MP ) {
+		if ( Paired( ) ) {
+			return lockPairMP | ( incrementJK3 ? 64 : 0 );
+		}
+		if ( networkRelease > 7 && releaseEnd > gameLocal.time ) {
+			return networkRelease;
+		}
+	}
+	return Min( 255, ChainCount( ) );
+}
+
 void jkxSaberMoveController::WriteLock( idBitMsgDelta &msg ) const {
 	const int release = releaseEnd > gameLocal.time ? networkRelease : 0;
 	msg.WriteBits( lockPose, 3 );
@@ -3540,28 +3757,55 @@ void jkxSaberMoveController::WriteLock( idBitMsgDelta &msg ) const {
 		msg.WriteLong( partner.GetSpawnId( ) );
 		msg.WriteLong( saberLockTime );
 		msg.WriteShort( lockFrame );
-		msg.WriteBits( saberLockHits, 4 );
+		msg.WriteBits( idMath::ClampInt( 0, 15, saberLockHits ), 4 );
 	} else {
-		msg.WriteBits( release, 3 );
+		msg.WriteBits( Min( release, 7 ), 3 );
 		if ( release ) {
 			msg.WriteLong( releaseEnd );
 		}
 	}
 }
 
-bool jkxSaberMoveController::ReadLock( const idBitMsgDelta &msg, jkxSaberMoveController *controller,
+jkxSaberMoveController::lockSnapshot_t jkxSaberMoveController::LockSnapshot( const idBitMsgDelta &msg ) {
+	lockSnapshot_t state = { };
+	state.pose			 = msg.ReadBits( 3 );
+	if ( state.pose ) {
+		state.other	   = msg.ReadLong( );
+		state.deadline = msg.ReadLong( );
+		state.frame	   = msg.ReadShort( );
+		state.hits	   = msg.ReadBits( 4 );
+	} else {
+		state.release = msg.ReadBits( 3 );
+		if ( state.release ) {
+			state.deadline = msg.ReadLong( );
+		}
+	}
+	return state;
+}
+
+bool jkxSaberMoveController::ReadLock( const lockSnapshot_t &state, int chain, jkxSaberMoveController *controller,
 									   idPlayer *player ) {
-	const int pose = msg.ReadBits( 3 );
+	const bool academy = gameLocal.GameVariant( ) == gameVariant_t::JK3MP;
+	const int  pose	   = state.pose;
 	if ( pose ) {
-		const int other	   = msg.ReadLong( );
-		const int deadline = msg.ReadLong( );
-		const int frame	   = msg.ReadShort( );
-		const int hits	   = msg.ReadBits( 4 );
-		if ( !controller || !player || pose > LOCK_CCW || frame < 0 ||
-			 !player->GetAnimator( )->GetAnim( LockClip( static_cast<saberLockPose_t>( pose ) ) ) ) {
+		const int other	   = state.other;
+		const int deadline = state.deadline;
+		const int frame	   = state.frame;
+		const int hits	   = state.hits;
+		const int code	   = academy ? chain & 63 : 0;
+		if ( code > 36 || pose > LOCK_CCW || !controller || !player ) {
 			return false;
 		}
-		const bool entering = controller->lockPose != pose || controller->saberLockTime != deadline;
+		const idStr paired = code ? DuelClipJK3MP( ( code - 1 ) / 2, code % 2 ? "L_1" : "L_2" ) : "";
+		const char *clip   = code ? paired.c_str( ) : LockClip( static_cast<saberLockPose_t>( pose ) );
+		if ( frame < 0 || !player->GetAnimator( )->GetAnim( clip ) ) {
+			return false;
+		}
+		const bool entering		 = controller->lockPose != pose || controller->saberLockTime != deadline ||
+								   controller->partner.GetSpawnId( ) != other || controller->lockClipJK3 != paired;
+		controller->lockClipJK3	 = paired;
+		controller->lockPairMP	 = code;
+		controller->incrementJK3 = code && ( chain & 64 );
 		if ( entering || controller->lockFrame != frame ) {
 			controller->lockBlendFrom  = entering ? frame : controller->lockFrame;
 			controller->lockBlendStart = gameLocal.time;
@@ -3571,6 +3815,7 @@ bool jkxSaberMoveController::ReadLock( const idBitMsgDelta &msg, jkxSaberMoveCon
 			}
 		}
 		if ( entering ) {
+			controller->lockPushTime = 0;
 			controller->pendingLockTaps.Clear( );
 			controller->predictedBreak = 0;
 			controller->pressed		   = ( player->usercmd.buttons & BUTTON_ATTACK ) != 0;
@@ -3596,8 +3841,8 @@ bool jkxSaberMoveController::ReadLock( const idBitMsgDelta &msg, jkxSaberMoveCon
 		}
 		return true;
 	}
-	const int release = msg.ReadBits( 3 );
-	const int until	  = release ? msg.ReadLong( ) : 0;
+	const int release = academy && state.release == 7 && chain >= 8 && chain <= 83 ? chain : state.release;
+	const int until	  = state.deadline;
 	if ( !controller || !player ) {
 		return false;
 	}
@@ -3612,7 +3857,7 @@ bool jkxSaberMoveController::ReadLock( const idBitMsgDelta &msg, jkxSaberMoveCon
 	// finished on the presentation clock, or fall through to its held move.
 	// Remote breaks follow the snapshot timeline. Only the owner has
 	// already simulated commands up to realClientTime.
-	const bool remoteBreak = release && release < duelKnockdown && !player->IsLocalClient( );
+	const bool remoteBreak = release && !DuelFallMP( release ) && !player->IsLocalClient( );
 	if ( release && !remoteBreak && until <= gameLocal.realClientTime ) {
 		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 			gameLocal.Printf( "JKX_BREAK_LATE slot=%d release=%d until=%d snapshot=%d present=%d preview=%d\n",
@@ -3627,14 +3872,15 @@ bool jkxSaberMoveController::ReadLock( const idBitMsgDelta &msg, jkxSaberMoveCon
 		if ( controller->releaseEnd != until || controller->networkRelease != release ) {
 			controller->releaseDisplayOffset = remoteBreak ? Max( 0, gameLocal.realClientTime - gameLocal.time ) : 0;
 			if ( confirmed ) {
-				controller->releaseAnim = player->GetAnimator( )->GetAnim( duelReleases[ release ].clip );
-				controller->SetSaberMove( duelReleases[ release ].move );
+				controller->releaseAnim = player->GetAnimator( )->GetAnim( DuelReleaseMP( release ).clip );
+				controller->SetSaberMove( DuelReleaseMP( release ).move );
 			} else {
-				controller->PlayLockRelease( *player, duelReleases[ release ] );
+				controller->PlayLockRelease( *player, DuelReleaseMP( release ) );
 			}
-			if ( controller->releaseAnim && release < duelKnockdown ) {
+			if ( controller->releaseAnim && !DuelFallMP( release ) ) {
 				idAnimator &anim	   = *player->GetAnimator( );
-				const int	begin	   = until - LockReleaseDuration( anim, controller->releaseAnim );
+				const int	begin =
+					until - ReleaseHoldJK3MP( release ) - LockReleaseDuration( anim, controller->releaseAnim );
 				controller->startTime  = begin;
 				const int displayStart = begin + controller->releaseDisplayOffset;
 				anim.CurrentAnim( ANIMCHANNEL_TORSO )->SetStartTime( displayStart );
@@ -3667,9 +3913,14 @@ bool jkxSaberMoveController::ReadLock( const idBitMsgDelta &msg, jkxSaberMoveCon
 void jkxSaberMoveController::ReleaseDuel( idActor &actor, idActor &other, int result, bool shove ) {
 	BreakSaberLock( actor, LOCK_STALEMATE, false, false );
 	networkRelease = result;
-	PlayLockRelease( actor, duelReleases[ result ] );
-	const bool lost = result >= duelKnockdown;
+	PlayLockRelease( actor, DuelReleaseMP( result ) );
+	if ( releaseAnim ) {
+		releaseEnd += ReleaseHoldJK3MP( result );
+		endTime = releaseEnd;
+	}
+	const bool lost = DuelFallMP( result );
 	if ( lost ) {
+		static_cast<jkxMultiplayerPlayer &>( actor ).RememberPusher( &other );
 		releaseEnd = static_cast<jkxMultiplayerPlayer &>( actor ).KnockDown( );
 		endTime	   = releaseEnd;
 	}
@@ -3693,7 +3944,7 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 		const int displayEnd = releaseEnd ? releaseEnd + releaseDisplayOffset : 0;
 		if ( gameLocal.time >= displayEnd || releaseAnim == 0 ) {
 			// PM_WeaponLightsaber starts a new attack from ready when the lock cleared saberMove.
-			if ( current == LS_NONE || networkRelease >= duelKnockdown ) {
+			if ( current == LS_NONE || DuelFallMP( networkRelease ) || networkRelease > 7 ) {
 				networkRelease = 0;
 				Reset( );
 			}
@@ -3706,7 +3957,7 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 			Reset( );
 			return false;
 		}
-		const int	begin = displayEnd - LockReleaseDuration( anim, releaseAnim );
+		const int begin = displayEnd - ReleaseHoldJK3MP( networkRelease ) - LockReleaseDuration( anim, releaseAnim );
 		for ( int i = 0; i < 2; ++i ) {
 			const int channel = i ? ANIMCHANNEL_TORSO : ANIMCHANNEL_LEGS;
 			if ( anim.CurrentAnim( channel )->AnimNum( ) != releaseAnim ) {
@@ -3809,7 +4060,12 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 		}
 		return true;
 	}
-	if ( interrupted || actor.health <= 0 || !linked || other->health <= 0 || other->IsHidden( ) ||
+	const bool invalidDuel =
+		gameLocal.isMultiplayer && linked &&
+		( actor.GetInstance( ) != other->GetInstance( ) || static_cast<idPlayer &>( actor ).spectating ||
+		  static_cast<idPlayer *>( other )->spectating || DuelIsolatedMP( actor, *other ) );
+	if ( interrupted || actor.health <= 0 || actor.IsHidden( ) || !actor.spawnArgs.GetBool( "saber_active", "1" ) ||
+		 invalidDuel || !linked || other->health <= 0 || other->IsHidden( ) ||
 		 !other->spawnArgs.GetBool( "saber_active", "1" ) ) {
 		if ( d_saberBattleLog.GetBool( ) ) {
 			gameLocal.Printf( "SABER_LOCK_INTERRUPTED t=%d actor=%s requested=%d health=%d linked=%d peerHealth=%d "
@@ -3821,8 +4077,10 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 		if ( linked ) {
 			peer->BreakSaberLock( *other, LOCK_STALEMATE, false, false );
 		}
-		const saberLockPose_t orphanPose =
-			!other && !interrupted && actor.health > 0 && !actor.IsHidden( ) ? PlayingLock( actor ) : LOCK_NONE;
+		const saberLockPose_t orphanPose = !gameLocal.isMultiplayer && !other && !interrupted && actor.health > 0 &&
+												   !actor.IsHidden( ) && lockClipJK3.IsEmpty( )
+											   ? PlayingLock( actor )
+											   : LOCK_NONE;
 		BreakSaberLock( actor, LOCK_STALEMATE, false, false );
 		if ( orphanPose != LOCK_NONE ) {
 			// PM_SaberLocked calls the win animation directly when saberLockEnemy vanished.
@@ -3878,6 +4136,7 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 				bool					push	 = false;
 				strength						 = side.Pressure( fighter, push );
 				if ( push ) {
+					opposing.BreakSaberLock( opponent, LOCK_STALEMATE, false, false );
 					side.BreakSaberLock( fighter, LOCK_STALEMATE, false, false );
 					const bool cast = static_cast<jkxJedi &>( fighter ).PushLockOpponent( opponent );
 					if ( d_saberBattleLog.GetBool( ) ) {
@@ -3910,6 +4169,60 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 		}
 		if ( won || expired || poseBroken ) {
 			if ( gameLocal.isMultiplayer ) {
+				if ( gameLocal.GameVariant( ) == gameVariant_t::JK3MP ) {
+					jkxSaberMoveController &victor	   = winner ? *this : *peer;
+					jkxSaberMoveController &loser	   = winner ? *peer : *this;
+					const bool				superBreak = SuperBreakJK3MP( won ? strength : 0, victor.saberLockHits );
+					// Resolve both clip families before either release clears its paired pose.
+					const int selfResult = ReleasePoseJK3MP( lockPairMP, lockPose, winner, superBreak, won );
+					const int peerResult =
+						ReleasePoseJK3MP( peer->lockPairMP, peer->lockPose, !winner, superBreak, won );
+					peer->ReleaseDuel( *other, actor, peerResult, !won );
+					ReleaseDuel( actor, *other, selfResult, !won );
+					if ( won ) {
+						jkxMultiplayerPlayer &winningPlayer =
+							static_cast<jkxMultiplayerPlayer &>( winner ? actor : *other );
+						jkxMultiplayerPlayer &defeated = static_cast<jkxMultiplayerPlayer &>( winner ? *other : actor );
+						// ClientThink_real resolves the low-health finisher once, after both
+						// sides have left the contest. Replaying a snapshot must never roll it.
+						if ( jk2::RandomInteger( gameLocal.random, 41 ) > defeated.health ) {
+							idVec3 direction =
+								winningPlayer.GetPhysics( )->GetOrigin( ) - defeated.GetPhysics( )->GetOrigin( );
+							direction.Normalize( );
+							defeated.GetPhysics( )->SetLinearVelocity( vec3_zero );
+							defeated.Damage( &winningPlayer, &winningPlayer, direction, "damage_saber_duel_loss", 1.0f,
+											 INVALID_JOINT );
+							if ( defeated.health <= 0 ) {
+								jkxSeveredLimb::CheckForDismembermentMP(
+									defeated, jkx::HL_HAND_RT, defeated.GetPhysics( )->GetOrigin( ), 999, NULL, true );
+							}
+						} else if ( !defeated.KnockedDown( ) && loser.lockSampleTime >= 0 &&
+									gameLocal.time - loser.lockSampleTime < 200 ) {
+							const idDict *primary = ActorHiltJK3( winningPlayer, false );
+							const idDict *second  = winningPlayer.spawnArgs.GetInt( "sab_mask2" )
+														? ActorHiltJK3( winningPlayer, true )
+														: NULL;
+							const int	  bonus	  = ( primary ? primary->GetInt( "disarmBonus" ) : 0 ) +
+													( second ? second->GetInt( "disarmBonus" ) : 0 );
+							if ( jk2::RandomInteger( gameLocal.random, idMath::ClampInt( 1, 32768, 2 + bonus ) ) ) {
+								idVec3 momentum = vec3_origin;
+								if ( victor.lockSampleTime >= 0 && gameLocal.time - victor.lockSampleTime < 200 ) {
+									momentum = victor.lockMomentum;
+									if ( momentum == vec3_zero ) {
+										momentum = loser.lockMomentum;
+										if ( momentum == vec3_zero ) {
+											momentum = loser.lockHand - victor.lockHand;
+										}
+									}
+									const float distance = momentum.Normalize( );
+									momentum *= Max( distance, 20.0f ) * 6.5f;
+								}
+								defeated.KnockSaberOutJK3MP( loser.lockHand, momentum, true );
+							}
+						}
+					}
+					return true;
+				}
 				const saberLockPose_t release = winner ? lockPose : peer->lockPose;
 				peer->ReleaseDuel( *other, actor, won && winner ? DuelLoss( release ) : release, !won || winner );
 				ReleaseDuel( actor, *other, won && !winner ? DuelLoss( release ) : release, !won || !winner );
@@ -3938,6 +4251,12 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 			}
 			idActor		  &victor	= winner ? actor : *other;
 			idActor		  &loser	= winner ? *other : actor;
+			const bool	   academy	= victor.GetGameTitle( ) == GAME_JK3 && loser.GetGameTitle( ) == GAME_JK3;
+			const bool	   boss = LockBossJK3SP( loser ) ||
+								  ( loser.IsType( jkxJedi::Type ) && loser.spawnArgs.GetBool( "subboss_character" ) );
+			const bool	   superBreak =
+				academy &&
+				LockSuperBreakJK3SP( won, boss, won && boss ? jk2::RandomInteger( gameLocal.random, 5 ) : 0 );
 			lockFinisher_t finisher = LOCK_FINISH_NONE;
 			// PM_SaberLockBreak rolls the reaction before the finisher. Native sound
 			// playback can consume game RNG, so emit it after the decision.
@@ -3946,18 +4265,17 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 			const int  voice = react ? ( pain ? jk2::RandomInteger( gameLocal.random, 76 )
 											  : 1 + jk2::RandomInteger( gameLocal.random, 3 ) )
 									 : 0;
-			if ( won && lockClipJK3.IsEmpty( ) ) {
-				const bool master = MasterSaberDefender( loser );
-				strength += ActiveRank( victor, campaignPower_t::Rage ) - int( RageRecoveryActive( victor ) ) +
-							int( RageRecoveryActive( loser ) );
-				finisher =
-					LockFinisher( winner ? lockPose : peer->lockPose, victor.spawnArgs.GetInt( "saber_offense" ),
-								  strength, loser.IsType( idPlayer::Type ), master, loser.health, []( int bound ) {
-									  return jk2::RandomInteger( gameLocal.random, bound );
-								  } );
+			if ( won && academy ) {
+				finisher = LockFinisherJK3SP( victor, loser, strength, !lockClipJK3.IsEmpty( ), superBreak );
+			} else if ( won ) {
+				finisher = LockFinisher( winner ? lockPose : peer->lockPose, victor.spawnArgs.GetInt( "saber_offense" ),
+										 strength, loser.IsType( idPlayer::Type ), MasterSaberDefender( loser ),
+										 loser.health, []( int bound ) {
+											 return jk2::RandomInteger( gameLocal.random, bound );
+										 } );
 			}
-			peer->BreakSaberLock( *other, result, !winner, true, finisher );
-			BreakSaberLock( actor, result, winner, true, finisher );
+			peer->BreakSaberLock( *other, result, !winner, true, finisher, superBreak );
+			BreakSaberLock( actor, result, winner, true, finisher, superBreak );
 			if ( react ) {
 				PlayLockLossVoice( loser, pain, voice );
 			}
@@ -4331,14 +4649,23 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		}
 	}
 	const bool duel		  = gameLocal.gameType == GAME_TOURNEY || gameLocal.gameType == GAME_DUEL;
-	const bool allowLocks = !gameLocal.isMultiplayer || g_saberLocking.GetBool( );
+	const bool academyArena = gameLocal.GameVariant( ) == gameVariant_t::JK3MP;
+	// Power Duel never locks. It would leave the lone fighter exposed.
+	const bool allowLocks =
+		!gameLocal.isMultiplayer || ( g_saberLocking.GetBool( ) && !( academyArena && rvDuelGameState::PowerDuel( ) ) );
 	for ( int i = 0; allowLocks && i < heldBlades.Num( ); ++i ) {
 		const int j = passes[ i ].guard.defender;
 		if ( j < 0 ) {
 			continue;
 		}
 		const bool reciprocal = j < i && passes[ j ].guard.defender == i;
-		if ( gameLocal.isMultiplayer ) {
+		if ( academyArena ) {
+			if ( !LockTraceJK3MP( heldBlades[ i ].baseDamage, reciprocal, heldBlades[ j ].baseDamage,
+								  passes[ i ].bodyParry != LS_NONE, SaberSpecialContactJK3MP( heldBlades[ i ].move ),
+								  SaberSpecialContactJK3MP( heldBlades[ j ].move ) ) ) {
+				continue;
+			}
+		} else if ( gameLocal.isMultiplayer ) {
 			if ( !SaberLockTrace( heldBlades[ i ].baseDamage, reciprocal, heldBlades[ j ].baseDamage ) ) {
 				continue;
 			}
@@ -4369,8 +4696,12 @@ void jkxSaberMoveController::ResolveContacts( ) {
 								 ? ClashPower( a.power, a.specialAttack, MasterSaberDefender( *defender ) )
 								 : passes[ i ].attackPowerSP;
 		const int powerB   = gameLocal.isMultiplayer ? b.posePower : passes[ i ].guardPowerSP;
-		const int offenseA = attacker->spawnArgs.GetInt( "saber_offense" );
-		const int offenseB = defender->spawnArgs.GetInt( "saber_offense" );
+		const int offenseA = attacker->IsType( jkxMultiplayerPlayer::Type )
+								 ? static_cast<jkxMultiplayerPlayer *>( attacker )->ForceRank( "saber_offense" )
+								 : attacker->spawnArgs.GetInt( "saber_offense" );
+		const int offenseB = defender->IsType( jkxMultiplayerPlayer::Type )
+								 ? static_cast<jkxMultiplayerPlayer *>( defender )->ForceRank( "saber_offense" )
+								 : defender->spawnArgs.GetInt( "saber_offense" );
 		bool	  eligible = false;
 		if ( gameLocal.isMultiplayer ) {
 			const bool bodyParry = passes[ i ].bodyParry != LS_NONE;
@@ -4378,9 +4709,20 @@ void jkxSaberMoveController::ResolveContacts( ) {
 				gameLocal.Printf( "SABER_LOCK_TRACE t=%d body=%d offense=%d,%d reciprocal=%d\n", gameLocal.time,
 								  int( bodyParry ), offenseA, offenseB, int( reciprocal ) );
 			}
-			eligible = SaberLockChance( bodyParry, offenseA, offenseB, []( int bound ) {
+			int ( *draw )( int ) = []( int bound ) {
 				return 1 + jk2::RandomInteger( gameLocal.random, bound );
-			} );
+			};
+			eligible = academyArena
+						   ? LockChanceJK3MP( bodyParry, offenseA, offenseB,
+											  idMath::ClampInt( 0, 21, g_saberLockFactor.GetInteger( ) ), draw )
+						   : SaberLockChance( bodyParry, offenseA, offenseB, draw );
+			if ( eligible && academyArena && defender->IsType( idPlayer::Type ) ) {
+				// G_ClientIdleInWorld checks the defender's command, not velocity.
+				const usercmd_t &cmd = static_cast<idPlayer *>( defender )->usercmd;
+				eligible = cmd.forwardmove || cmd.rightmove || cmd.upmove || ( cmd.flags & UCF_GESTURE ) ||
+						   ( cmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM | BUTTON_FORCE | BUTTON_FORCE_GRIP |
+											 BUTTON_FORCE_LIGHTNING | BUTTON_FORCE_DRAIN ) );
+			}
 		} else if ( attackA && attackB ) {
 			eligible = powerA == b.posePower || ( powerA > 2 && b.posePower > 2 ) ||
 					   ( powerA < 3 && powerB < 3 && offenseB > 2 && jk2::RandomInteger( gameLocal.random, 3 ) ) ||
@@ -4420,7 +4762,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			if ( lead == LS_NONE ) {
 				if ( jk2::RandomInteger( gameLocal.random, 11 ) == 0 ) {
 					// LOCK_RANDOM chooses uniformly from the seven attack orientations.
-					lead	   = static_cast<saberMoveName_t>( LS_A_TL2BR + jk2::RandomInteger( gameLocal.random, 7 ) );
+					lead	   = RandomLockCutMP( jk2::RandomInteger( gameLocal.random, 7 ) );
 					firstLeads = true;
 				}
 			} else {
@@ -4429,12 +4771,19 @@ void jkxSaberMoveController::ResolveContacts( ) {
 				const bool					  wide =
 					opponent.entityNumber == 0 && side.Blocking( ) == BLK_WIDE && side.EndTime( ) <= gameLocal.time;
 				saberMoveName_t response = firstLeads ? secondCut : firstCut;
-				if ( response == LS_NONE && side.Current( ) >= LS_PARRY_UP && side.Current( ) <= LS_REFLECT_LL ) {
-					response = static_cast<saberMoveName_t>( LS_PARRY_UP + ( side.Current( ) - LS_PARRY_UP ) % 5 );
+				if ( response == LS_NONE ) {
+					const char *pose = opponent.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+					for ( int parry = LS_PARRY_UP; parry <= LS_PARRY_LL; ++parry ) {
+						if ( !idStr::Icmp( pose, saberMoveData[ parry ].anim ) ) {
+							response = static_cast<saberMoveName_t>( parry );
+							break;
+						}
+					}
 				}
 				if ( !DuelLockOpponent( lead, response, wide ) ) {
 					continue;
 				}
+				lead = LockDirectionMP( lead, response, wide );
 			}
 		}
 		if ( lead == LS_NONE ) {
