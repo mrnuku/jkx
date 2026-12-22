@@ -33,6 +33,7 @@
 #include "../mp/HordeSnapshot.h"
 #include "AI.h"
 #include "AI_Manager.h"
+#include "../jkx/ai/NPC.h"
 
 // snapshot layout (protocol 2.42 entity block for idAI, shared with HordeSnapshot.h)
 static const int AI_NET_FLAG_DEAD		= horde::AI_NET_FLAG_DEAD_BIT;
@@ -918,7 +919,10 @@ void idAI::ApplyNetworkAnimations( bool snap ) {
 			const bool startedAnim = ( want.anim != have.anim || want.cycle != have.cycle || want.startTime != have.startTime );
 			if ( startedAnim ) {
 				if ( want.cycle ) {
-					animator.CycleAnim( channel, want.anim, start, blend );
+					const int fade = IsType( jkxNPC::Type ) ? static_cast<jkxNPC *>( this )->GaitBlendTime(
+																  channel, animator.GetAnim( want.anim ), blend )
+															: blend;
+					animator.CycleAnim( channel, want.anim, start, fade );
 				} else {
 					animator.PlayAnim( channel, want.anim, start, blend );
 				}

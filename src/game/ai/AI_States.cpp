@@ -1888,6 +1888,8 @@ stateResult_t idAI::State_Legs_Move ( const stateParms_t& parms ) {
 
 	if ( IsType( jkxJedi::Type ) ) {
 		animName = static_cast<jkxJedi *>( this )->SaberGait( animName );
+	} else if ( gameLocal.isMultiplayer && IsType( jkxNPC::Type ) ) {
+		animName = static_cast<jkxNPC *>( this )->ForwardGaitJK3MP( animName );
 	}
 	PlayCycle ( ANIMCHANNEL_LEGS, animName, parms.blendFrames );
 
@@ -1911,9 +1913,10 @@ stateResult_t idAI::State_Legs_MoveThink ( const stateParms_t& parms ) {
 		return SRESULT_DONE;
 	}
 
-	if ( IsType( jkxJedi::Type ) ) {
+	if ( IsType( jkxJedi::Type ) || ( gameLocal.isMultiplayer && IsType( jkxNPC::Type ) ) ) {
 		const char *current	  = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
-		const char *requested = static_cast<jkxJedi *>( this )->SaberGait( current );
+		const char *requested = IsType( jkxJedi::Type ) ? static_cast<jkxJedi *>( this )->SaberGait( current )
+														: static_cast<jkxNPC *>( this )->ForwardGaitJK3MP( current );
 		if ( idStr::Cmp( current, requested ) ) {
 			PlayCycle( ANIMCHANNEL_LEGS, requested, parms.blendFrames );
 		}

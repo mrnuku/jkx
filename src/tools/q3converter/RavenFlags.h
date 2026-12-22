@@ -12,6 +12,7 @@ static const unsigned int CONTENTS_MONSTERCLIP = 0x20;
 static const unsigned int CONTENTS_BOTCLIP	   = 0x40;
 static const unsigned int CONTENTS_SHOTCLIP	   = 0x80;
 static const unsigned int CONTENTS_NODROP	   = 0x800;
+static const unsigned int CONTENTS_LADDER	   = 0x2000;
 static const unsigned int CONTENTS_OPAQUE	   = 0x8000;
 static const unsigned int CONTENTS_INSIDE	   = 0x10000000;
 static const unsigned int CONTENTS_OUTSIDE	   = 0x10000;

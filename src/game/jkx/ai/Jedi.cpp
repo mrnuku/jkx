@@ -33,6 +33,7 @@
 #include "../sp/weapon/SaberResponse.inl"
 #include "../weapon/SaberSuperBreak.h"
 #include "../jk3sp/ai/JediTactics.h"
+#include "../sp/ai/NavigationJump.h"
 #include "../jk3sp/force/Reserve.h"
 #include "../jk3sp/force/ThrowDefense.h"
 #include "../sp/force/Eligibility.h"
@@ -2714,7 +2715,8 @@ bool jkxJedi::WeaponBusy( ) const {
 	// A wall run and a guiding pose own animation channels without reserving weaponTime.
 	const bool phaseBusy =
 		tactic != READY && tactic != WALL_EVASION && tactic != SABER_FLIGHT && gameLocal.time < phaseEnd;
-	return phaseBusy || saberMoves.Committed( ) || saberMoves.LockWeaponUntil( ) > gameLocal.time ||
+	return phaseBusy || gameLocal.time < spawnArgs.GetInt( "navWeaponUntil" ) || saberMoves.Committed( ) ||
+		   saberMoves.LockWeaponUntil( ) > gameLocal.time ||
 		   spawnArgs.GetInt( "cartwheelWeaponUntil" ) > gameLocal.time;
 }
 
@@ -5697,6 +5699,13 @@ bool jkxJedi::FaceChaseGoal( const idVec3 &spot ) {
 
 // Outcast Jedi_Jumping faces the chase goal until the active jump ends.
 bool jkxJedi::Jumping( const idVec3 &goal, int now ) {
+	if ( AcademyBehavior( ) ) {
+		if ( !spawnArgs.FindKey( "waypointJumpTime" ) ) {
+			return false;
+		}
+		TurnToward( spawnArgs.GetVector( "waypointJumpDest" ) );
+		return true;
+	}
 	if ( !jk2::JediTimerActive( spawnArgs.GetInt( "forceJumpChasing" ), now ) ) {
 		return false;
 	}
@@ -5717,6 +5726,12 @@ void jkxJedi::FollowLeaderJump( idActor &guide ) {
 			gameLocal.Printf( "JEDI_FOLLOW_FACING t=%d actor=%s ideal=%.2f goalYaw=%.2f yaw=%.2f\n", now, GetName( ),
 							  move.ideal_yaw, ( goal - start ).ToYaw( ), move.current_yaw );
 		}
+		return;
+	}
+	// Academy uses STEER's blocked-target recovery instead of the
+	// immediate Outcast follower leap. Hilt recovery with a live enemy
+	// is handled separately by the combat decision below.
+	if ( AcademyBehavior( ) ) {
 		return;
 	}
 	const bool	 priorHiltRoute	  = chasingHilt && move.moveCommand == MOVE_TO_POSITION &&
@@ -6581,7 +6596,8 @@ bool jkxJedi::Hunt( idEntity &opponent, bool chaseAllowed ) {
 								 spawnArgs.GetInt( "seenDuelEnemy" ) == gameLocal.GetSpawnId( &opponent ) );
 	const bool seen = CanSeeFrom( GetEyePosition( ), other->GetAbsBounds( ).GetCenter( ), false ) ||
 					  CanSee( &opponent, false ) || recent;
-	if ( seen && FaceChaseGoal( opponent ) && TryJumpChase( other->GetOrigin( ), &opponent, false, chaseAllowed ) ) {
+	if ( !AcademyBehavior( ) && seen && FaceChaseGoal( opponent ) &&
+		 TryJumpChase( other->GetOrigin( ), &opponent, false, chaseAllowed ) ) {
 		return true;
 	}
 	// MoveToEnemy can start a new route before avoidance has examined it.
@@ -6593,6 +6609,16 @@ bool jkxJedi::Hunt( idEntity &opponent, bool chaseAllowed ) {
 	const idVec3 blockedDest = move.fl.goalUnreachable ? ( step ? move.moveDest : other->GetOrigin( ) ) : move.goalPos;
 	const bool	 interested	 = spawnArgs.GetInt( "aggression", "3" ) > 1;
 	const bool	 navigating	 = interested && chaseAllowed && MoveToEnemy( );
+	if ( AcademyBehavior( ) ) {
+		if ( interested && chaseAllowed && !navigating ) {
+			// A refused native route has no running move to mark blocked.
+			spawnArgs.SetInt( "navFailedTarget", gameLocal.GetSpawnId( &opponent ) );
+			spawnArgs.SetInt( "navFailedUntil", spawnArgs.GetInt( "nextDuelThink" ) + gameLocal.GetMSec( ) );
+		} else {
+			spawnArgs.Delete( "navFailedTarget" );
+			spawnArgs.Delete( "navFailedUntil" );
+		}
+	}
 	const jk2::jediHunt_t hunt = jk2::JediHuntResult( navigating, move.fl.done, blocked, interested && !chaseAllowed );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "DUEL_HUNT t=%d actor=%s result=%d command=%d status=%d seen=%d recent=%d "
@@ -6605,7 +6631,7 @@ bool jkxJedi::Hunt( idEntity &opponent, bool chaseAllowed ) {
 		PursuitSpeech( opponent, static_cast<int>( EnemyDistance( opponent ) ), true );
 		return true;
 	}
-	if ( hunt == jk2::jediHunt_t::TRY_BLOCKED_DEST ) {
+	if ( !AcademyBehavior( ) && hunt == jk2::jediHunt_t::TRY_BLOCKED_DEST ) {
 		const bool jumped = TryJumpChase( blockedDest, NULL, false, chaseAllowed );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "DUEL_BLOCKED_DEST t=%d actor=%s seen=%d goal=%s jumped=%d opponent=%s\n", gameLocal.time,
@@ -6746,7 +6772,7 @@ void jkxJedi::TimersApply( idEntity &opponent ) {
 }
 
 jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
-	// Face the opponent independently of the chosen landing point.
+	// Outcast keeps facing the opponent. Academy faces the chosen landing point.
 	if ( Jumping( opponent.GetPhysics( )->GetOrigin( ), gameLocal.time ) ) {
 		if ( DebugActions( ) ) {
 			const idVec3 delta = opponent.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
@@ -7106,7 +7132,7 @@ void jkxJedi::ThinkNPC( ) {
 		tactic = READY;
 		spawnArgs.Delete( "knockdownAnim" );
 	}
-	if ( physicsObj.OnGround( ) ) {
+	if ( jkx::JumpLandedSP( physicsObj.OnGround( ), InJumpPadFlight( ) ) ) {
 		spawnArgs.SetInt( "lastOnGround", gameLocal.time );
 		const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
 		if ( !wasGrounded && !aifl.scripted && !move.fl.crouching && spawnArgs.GetBool( "duelJumping" ) &&
@@ -7263,6 +7289,22 @@ void jkxJedi::ThinkNPC( ) {
 		UpdateBlade( );
 		return;
 	}
+	if ( AcademyBehavior( ) ) {
+		if ( aifl.scripted || cinematic || IsHidden( ) || IsFrozenSolid( ) ) {
+			if ( spawnArgs.FindKey( "waypointJumpTime" ) || spawnArgs.FindKey( "waypointJumpBackup" ) ) {
+				ClearJumpEdgeJK3( );
+			}
+		} else {
+			const bool jumping = UpdateJumpEdgeJK3( );
+			if ( !jumping && CombatPhase( ) == READY && !WeaponBusy( ) ) {
+				UpdateBlockedNavigationJK3( );
+			}
+			if ( spawnArgs.FindKey( "waypointJumpBackup" ) || gameLocal.time < spawnArgs.GetInt( "navWeaponUntil" ) ) {
+				UpdateBlade( );
+				return;
+			}
+		}
+	}
 	if ( behaviorDue && !enemy && leader && !gloating ) {
 		FollowLeaderJump( *leader.GetEntity( ) );
 	}
@@ -7296,7 +7338,11 @@ void jkxJedi::ThinkNPC( ) {
 			if ( leader ) {
 				if ( !routed ) {
 					TurnToward( position );
-					TryJumpChase( position, NULL, true );
+					if ( AcademyBehavior( ) ) {
+						TryJumpEdgeJK3( position - idVec3( 0, 0, 24 ), NULL, true );
+					} else {
+						TryJumpChase( position, NULL, true );
+					}
 				}
 			} else {
 				if ( !routed ) {

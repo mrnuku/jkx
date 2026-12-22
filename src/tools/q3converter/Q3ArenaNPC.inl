@@ -70,6 +70,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		decl += va( "\"mass\" \"%d\"\n", kind == "rancor" ? 1000 : 300 );
 	}
 	NPCProfileFields( profile, decl );
+	decl += va( "\"turn_rate\" \"%g\"\n", profile.GetFloat( "yawSpeed", "90" ) );
 	decl += "}\nentityDef " + name + "_spawner {\n\"spawnclass\" \"jkxNPCSpawner\"\n\"networkSync\" \"0\"\n";
 	decl += "\"noclipmodel\" \"1\"\n\"def_npc\" \"" + name + "\"\n}\n";
 	return true;

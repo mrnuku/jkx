@@ -78,7 +78,10 @@ public:
 	}
 	bool ApplySaberShoveDelta( idVec3 &delta, float speedScale );
 	void UpdateGait( idVec3 &delta );
+	void UpdateMoveIntent( idVec3 &delta );
 	void UpdateGaitJK3MP( idVec3 &delta );
+	bool UpdateAngles( );
+	const char *ForwardGaitJK3MP( const char *clip );
 	bool PickupTargetItem( idItem &item, int flags );
 	static bool CanThrowActorSP( idActor &caster, idActor &receiver, bool pull, int rank );
 	static void ResistFakePush( idActor &caster, idActor &receiver, int rank );
@@ -101,6 +104,11 @@ public:
 
 
 protected:
+	void UpdateBlockedNavigationJK3( );
+	bool CanJumpEdgeJK3( ) const;
+	bool TryJumpEdgeJK3( const idVec3 &destinationFeet, idEntity *target = NULL, bool targetHilt = false );
+	bool UpdateJumpEdgeJK3( );
+	void ClearJumpEdgeJK3( );
 	bool alliedSplash = false;
 	int	 saberDamageRegion = -1;
 	void ScriptThrowJK3( bool pull, bool fake );
@@ -299,12 +307,7 @@ private:
 	void EndSearch( const char *next );
 	void ClearWaypointOrder( );
 	void UpdateWaypointOrder( );
-	void UpdateBlockedNavigationJK3( );
 	bool CanFlyEdgeJK3( ) const;
-	bool CanJumpEdgeJK3( ) const;
-	bool TryJumpEdgeJK3( const idVec3 &destinationFeet );
-	bool UpdateJumpEdgeJK3( );
-	void ClearJumpEdgeJK3( );
 	int SearchNode( int previous );
 	int SearchNodeJK3( int previous, const idVec3 &feet );
 	bool MoveToBranchJK3( int from, int to, const idVec3 &position, float radius );

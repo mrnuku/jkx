@@ -1,0 +1,93 @@
+#include "Facing.h"
+#include "JediTactics.h"
+#include "../weapon/ForceSpeed.h"
+#include "../mp/Animation.h"
+
+// idAI owns the turn request and movement axes. Raven's NPC_UpdateAngles
+// consumes that request once per command, independently of render cadence.
+bool jkxNPC::UpdateAngles( ) {
+	if ( GetGameTitle( ) == jkx::TITLE_UNSET || ( gameLocal.isMultiplayer && GetGameTitle( ) != jkx::GAME_JK3 ) ||
+		 health <= 0 || spawnArgs.GetBool( "playerControlled" ) ) {
+		return false;
+	}
+	const int next = spawnArgs.GetInt( "nextFacingCommand", "-1" );
+	if ( gameLocal.time < next ) {
+		return true;
+	}
+	// Keep the remainder on native frames shorter than one Raven command.
+	spawnArgs.SetInt( "nextFacingCommand", ( next < 0 || gameLocal.time - next >= 50 ? gameLocal.time : next ) + 50 );
+	const bool			campaign = AcademyBehavior( );
+	const char		   *kind	 = spawnArgs.GetString( "npc_class" );
+	const bool			rocket	 = campaign && !idStr::Icmp( kind, "rockettrooper" );
+	const char		   *attack	 = spawnArgs.GetString( "weapon_attack" );
+	const jkx::weapon_t weapon	 = jkxWeaponFire::Equipped( *this );
+	const bool	fast  = campaign && enemy.ent && !spawnArgs.GetBool( "no_groups" ) && !vehicleController.IsDriving( ) &&
+						idStr::Icmp( kind, "vehicle" ) && jkx::FastAimJK3SP( weapon );
+	const float scale = weapon == jkx::weapon_t::WP_SABER ? jkx::ForceMovementRate( *this ) : 1.0f;
+	const float step  = jkx::FacingStep( spawnArgs.GetFloat( "turn_rate", "90" ), spawnArgs.GetBool( "emplaced" ),
+										 rocket && !enemy.ent, scale, fast );
+	idVec3		point;
+	bool		face = GetWatchPoint( point );
+	if ( !face ) {
+		const bool combatFacing = gameLocal.isMultiplayer && jkx::ArenaBeast( kind ) &&
+								  ( move.moveCommand == MOVE_TO_ENEMY || move.moveCommand == MOVE_NONE );
+		const bool tracking		= spawnArgs.GetBool( "track_ranged_target" ) && !spawnArgs.GetBool( "force_fire" );
+		idEntity  *target		= NULL;
+		if ( move.moveCommand == MOVE_FACE_ENTITY ) {
+			target = move.goalEntity.GetEntity( );
+		} else if ( enemy.ent && !combat.fl.ignoreEnemies && !spawnArgs.GetBool( "noFaceEnemy" ) &&
+					( move.moveCommand == MOVE_FACE_ENEMY ||
+					  ( !aifl.scripted && IsEnemyVisible( ) && ( combatFacing || tracking ) ) ) ) {
+			target = enemy.ent.GetEntity( );
+		}
+		if ( target ) {
+			point = target->IsType( idActor::Type ) ? jk2::ActorHeadSpot( *static_cast<idActor *>( target ) )
+													: target->GetPhysics( )->GetOrigin( );
+			face  = true;
+		}
+	}
+	if ( face ) {
+		idVec3 origin;
+		if ( ( GetGameTitle( ) == jkx::GAME_JK3 && jkx::ArenaBeast( kind ) ) ||
+			 ( campaign && !idStr::Icmp( kind, "sand_creature" ) ) ) {
+			origin = jkx::OutcastActorOrigin( *this );
+			origin.z += ( physicsObj.GetAbsBounds( )[ 1 ].z - origin.z ) * 0.75f;
+		} else if ( !idStr::Icmp( kind, "galakmech" ) ) {
+			origin = InfantryMuzzle( attack );
+		} else {
+			origin = jk2::ActorHeadSpot( *this );
+			if ( rocket ) {
+				point.z -= 32;
+			}
+		}
+		idAngles target = ( point - origin ).ToAngles( );
+		target.Normalize360( );
+		if ( enemy.ent && !idStr::Icmp( enemy.ent->spawnArgs.GetString( "npc_class" ), "atst" ) ) {
+			// Raven gives the walker a deliberately imprecise tracking point.
+			target.yaw += gameLocal.random.CRandomFloat( ) * 5 + idMath::Sin( gameLocal.time * 0.004f ) * 7;
+			target.pitch += gameLocal.random.CRandomFloat( ) * 2;
+		}
+		move.ideal_yaw = idMath::AngleNormalize180( target.yaw );
+		lookAng.pitch  = idMath::AngleNormalize180(
+			jk2::JediFacingCommand( target.pitch, idMath::AngleDelta( lookAng.pitch, target.pitch ), step ) );
+	}
+	// NPC_KeepCurrentFacing leaves an unrequested axis alone. In particular
+	// don't quantize the current heading again while waiting at the goal.
+	if ( move.ideal_yaw != move.current_yaw ) {
+		const float yaw	 = idMath::AngleNormalize360( move.ideal_yaw );
+		move.current_yaw = idMath::AngleNormalize180(
+			jk2::JediFacingCommand( yaw, idMath::AngleDelta( move.current_yaw, yaw ), step ) );
+	}
+	move.turnVel = 0;
+	return true;
+}
+
+const char *jkxNPC::ForwardGaitJK3MP( const char *clip ) {
+	if ( GetGameTitle( ) != jkx::GAME_JK3 || move.idealDirection != MOVEDIR_FORWARD || move.fl.crouching ) {
+		return clip;
+	}
+	const char *kind	  = spawnArgs.GetString( "npc_class" );
+	const char *requested = jkx::ForwardClipJK3MP( !idStr::Icmp( kind, "rancor" ), !idStr::Icmp( kind, "wampa" ),
+												   move.fl.running, spawnArgs.GetInt( "run_speed", "300" ) );
+	return HasAnim( ANIMCHANNEL_LEGS, requested ) ? requested : clip;
+}

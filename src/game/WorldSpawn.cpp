@@ -38,12 +38,69 @@ EVENT( EV_Remove, idWorldspawn::Event_Remove )
 EVENT( EV_SafeRemove, idWorldspawn::Event_Remove )
 END_CLASS
 
+// Spawn arguments survive restore. Rebuild the derived volume index once.
+void idWorldspawn::ReadLadders( ) {
+	ladderEnds.Clear( );
+	ladderPlanes.Clear( );
+	const idKeyValue *entry = NULL;
+	while ( ( entry = spawnArgs.MatchPrefix( "ladderBrush_", entry ) ) != NULL ) {
+		const idStr &key = entry->GetKey( );
+		if ( key.Right( 2 ) != "_0" ) {
+			continue;
+		}
+		const idStr stem  = key.Left( key.Length( ) - 1 );
+		const int	first = ladderPlanes.Num( );
+		for ( int part = 0;; ++part ) {
+			const char *text = spawnArgs.GetString( va( "%s%d", stem.c_str( ), part ) );
+			if ( !*text ) {
+				break;
+			}
+			idLexer lexer( text, idStr::Length( text ), key, LEXFL_NOFATALERRORS );
+			idToken token;
+			while ( lexer.ReadToken( &token ) ) {
+				lexer.UnreadToken( &token );
+				float values[ 4 ];
+				for ( float &value : values ) {
+					bool error;
+					value = lexer.ParseFloat( &error );
+					if ( error || FLOAT_IS_NAN( value ) ) {
+						gameLocal.Error( "Invalid ladder plane %s", key.c_str( ) );
+						return;
+					}
+				}
+				ladderPlanes.Append( idPlane( values[ 0 ], values[ 1 ], values[ 2 ], -values[ 3 ] ) );
+			}
+		}
+		if ( ladderPlanes.Num( ) - first < 4 ) {
+			gameLocal.Error( "Incomplete ladder %s", key.c_str( ) );
+			return;
+		}
+		ladderEnds.Append( ladderPlanes.Num( ) );
+	}
+}
+
+bool idWorldspawn::OnLadder( const idVec3 &feet ) const {
+	int plane = 0;
+	for ( int i = 0; i < ladderEnds.Num( ); ++i ) {
+		const int end = ladderEnds[ i ];
+		while ( plane < end && ladderPlanes[ plane ].Distance( feet ) <= 0 ) {
+			++plane;
+		}
+		if ( plane == end ) {
+			return true;
+		}
+		plane = end;
+	}
+	return false;
+}
+
 /*
 ================
 idWorldspawn::Spawn
 ================
 */
 void idWorldspawn::Spawn( void ) {
+	ReadLadders( );
 	idStr				scriptname;
 	idThread			*thread;
 	const function_t	*func;
@@ -171,6 +228,7 @@ idWorldspawn::Restore
 */
 void idWorldspawn::Restore( idRestoreGame *savefile ) {
 	assert( gameLocal.world == this );
+	ReadLadders( );
 	jkx::InitBreath( spawnArgs );
 
 	// RAVEN BEGIN

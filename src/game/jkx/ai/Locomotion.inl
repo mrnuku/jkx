@@ -1,0 +1,135 @@
+#include "Locomotion.h"
+#include "../jk3mp/ai/Steering.h"
+
+namespace jkx {
+static int RunSpeedJK3MP( const char *type, int run ) {
+	const char *const unscaled[] = { "probe",	 "gonk", "r2d2",  "r5d2",	"mark1", "mark2",
+									 "protocol", "atst", "mouse", "seeker", "remote" };
+	for ( const char *name : unscaled ) {
+		if ( !idStr::Icmp( type, name ) ) {
+			return run;
+		}
+	}
+	return int( NPCSpeedJK3MP( true, false, run, 0 ) );
+}
+
+static float GaitSpeed( const idDict &args, bool running ) {
+	const char *fallback = args.GetString( running ? "runSpeed" : "walkSpeed", running ? "300" : "90" );
+	const char *profile	 = args.GetString( running ? "run_speed" : "walk_speed", fallback );
+	return Max( 0.0f, args.GetFloat( running ? "script_run_speed" : "script_walk_speed", profile ) );
+}
+
+static int ApproachSpeed( idDict &args, int now, int requested, int walk, float distance ) {
+	// Preserve the 20 Hz acceleration step on Q4's independent physics
+	// clock. Dictionary state travels through the existing entity save.
+	int tick	= args.GetInt( "npc_speed_tick", "-1" );
+	int current = args.GetInt( "npc_current_speed" );
+	if ( tick < 0 || tick > now || now - tick > 100 ) {
+		current = 0;
+		tick	= now - 50;
+	}
+	const int  acceleration = args.GetInt( "npc_acceleration", "15" );
+	const bool slow			= !args.GetBool( "no_slowdown" );
+	while ( now - tick >= 50 ) {
+		const int desired = DesiredNPCSpeed( requested, current, distance, slow );
+		current			  = AccelerateNPC( current, desired, walk, acceleration );
+		tick += 50;
+	}
+	if ( tick != args.GetInt( "npc_speed_tick", "-1" ) ) {
+		args.SetInt( "npc_speed_tick", tick );
+		if ( current != args.GetInt( "npc_current_speed" ) ) {
+			args.SetInt( "npc_current_speed", current );
+		}
+	}
+	return current;
+}
+
+static idVec3 SeekVelocityJK3( const idVec3 &current, const idVec3 &direction, float maximum, float distance,
+							   float radius ) {
+	// USENEWNAVSYSTEM skips ClientAlterSpeed for Academy SP NPCs.
+	// STEER::Seek and DeActivate apply up to 150 units of steering force
+	// per NPC frame at unit mass, then cap velocity at the chosen gait.
+	idVec3 velocity( current.x, current.y, 0 );
+	idVec3 steering = direction * SeekSpeedJK3( maximum, distance, 2 * radius ) - velocity;
+	steering.Truncate( 150.0f * gameLocal.msec / 50.0f );
+	velocity += steering;
+	velocity.Truncate( maximum );
+	if ( velocity.LengthSqr( ) < 100.0f ) {
+		velocity.Zero( );
+	}
+	return velocity;
+}
+}
+
+void jkxNPC::UpdateMoveIntent( idVec3 &delta ) {
+	const bool arena = gameLocal.isMultiplayer;
+	if ( health <= 0 || !move.fl.allowAnimMove || !move.fl.moving || move.moveType != MOVETYPE_ANIM ||
+		 ( move.moveCommand != MOVE_TO_ENEMY && move.moveCommand != MOVE_TO_ENTITY &&
+		   move.moveCommand != MOVE_TO_POSITION && move.moveCommand != MOVE_TO_POSITION_DIRECT ) ||
+		 GetGameTitle( ) == jkx::TITLE_UNSET || ( arena && GetGameTitle( ) != jkx::GAME_JK3 ) ) {
+		return;
+	}
+	if ( !arena && ( marchHeld || animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) ||
+					 delta.ToVec2( ).LengthSqr( ) <= VECTOR_EPSILON ) ) {
+		// Avoid inventing steps for pain, special attacks and stationary
+		// poses. MP's imported clips have no baked displacement at all.
+		return;
+	}
+	const idVec3 origin	   = physicsObj.GetOrigin( );
+	idVec3		 direction = move.seekPos - origin;
+	direction.z			   = 0;
+	if ( direction.Normalize( ) <= VECTOR_EPSILON || ( arena && move.fl.blocked ) ) {
+		delta.Zero( );
+		return;
+	}
+	const bool	 running   = !move.fl.noRun && ( move.fl.noWalk || move.fl.running );
+	const int	 walk	   = int( jkx::GaitSpeed( spawnArgs, false ) );
+	const int	 base	   = int( jkx::GaitSpeed( spawnArgs, true ) );
+	const int	 run	   = arena ? jkx::RunSpeedJK3MP( spawnArgs.GetString( "npc_class" ), base ) : base;
+	const int	 requested = running ? run : walk;
+	const float	 distance  = ( move.moveDest - origin ).Length( );
+	const idMat3 yaw	   = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+	idVec3		 velocity;
+	if ( !arena && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		velocity = jkx::SeekVelocityJK3( physicsObj.GetLinearVelocity( ), direction, requested, distance, move.range );
+		idVec3 heading = velocity;
+		if ( heading.Normalize( ) > 0 && jkx::MoveCommandByte( heading * yaw[ 0 ] ) < 0 ) {
+			velocity *= 0.75f;
+		}
+	} else {
+		const bool slide = move.idealDirection != MOVEDIR_FORWARD || ( move.goalEntity && move.goalEntity == leader ) ||
+						   ( enemy.ent && move.goalEntity && move.goalEntity->spawnArgs.GetBool( "combat_point" ) );
+		const bool enemyGoal = move.moveCommand == MOVE_TO_ENEMY || ( enemy.ent && move.goalEntity == enemy.ent );
+		const bool combatMove =
+			jkx::CombatMove( slide, enemyGoal, move.goalEntity.GetSpawnId( ), spawnArgs.GetInt( "watch_target_id" ) );
+		int speed = requested;
+		if ( !combatMove ) {
+			const int	current = jkx::ApproachSpeed( spawnArgs, gameLocal.time, requested, walk, distance );
+			const float angle	= idMath::Fabs( idMath::AngleNormalize180( move.current_yaw - move.ideal_yaw ) );
+			speed				= jkx::TurnSpeedNPC( current, angle, distance );
+			direction			= yaw[ 0 ];
+			if ( arena && current <= walk ) {
+				// MP limits the forward byte, then restores run speed. The
+				// combat moveDir path bypasses this byte in PM_WalkMove.
+				velocity = direction * ( run * ( Min( 64, speed ) / 127.0f ) );
+			} else {
+				velocity = direction * speed;
+			}
+		} else {
+			// Combat and slide moves retain their exact horizontal direction
+			// instead of reconstructing it from quantized command bytes.
+			if ( arena && !running ) {
+				speed = run;
+			} else if ( !arena && running && physicsObj.OnGround( ) &&
+						jkx::MoveCommandByte( direction * yaw[ 0 ] ) < 0 ) {
+				speed = int( speed * 0.75f );
+			}
+			velocity = direction * speed;
+		}
+	}
+	const float vertical = delta.z;
+	delta				 = ( arena ? velocity * viewAxis.Transpose( ) : velocity ) * MS2SEC( gameLocal.msec );
+	if ( !arena ) {
+		delta.z = vertical;
+	}
+}

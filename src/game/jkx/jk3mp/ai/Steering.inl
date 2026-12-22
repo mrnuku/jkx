@@ -127,10 +127,7 @@ void jkxNPC::UpdateGaitJK3MP( idVec3 &delta ) {
 		delta.Zero( );
 		return;
 	}
-	const bool	beast = jkx::ArenaBeast( spawnArgs.GetString( "npc_class" ) );
-	const float speed = jkx::NPCSpeedJK3MP( beast, !move.fl.running, spawnArgs.GetInt( "run_speed", "300" ),
-											spawnArgs.GetInt( "walk_speed", "90" ) );
-	delta			  = ( direction * viewAxis.Transpose( ) ) * ( speed * MS2SEC( gameLocal.msec ) );
+	UpdateMoveIntent( delta );
 }
 
 void jkxNPC::UpdateGoalJK3MP( ) {
