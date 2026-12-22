@@ -27,6 +27,36 @@ inline bool HiltRestrictsMovementJK3( const idDict &args, const char *flag ) {
 	return ( primary && primary->GetBool( flag ) ) || ( secondary && secondary->GetBool( flag ) );
 }
 
+inline int HiltStyleJK3( const char *name ) {
+	static const char *const styles[] = { "", "fast", "medium", "strong", "desann", "tavion", "dual", "staff" };
+	for ( int i = 1; i < 8; ++i ) {
+		if ( !idStr::Icmp( name, styles[ i ] ) ) {
+			return i;
+		}
+	}
+	return 0;
+}
+
+// Original saberStyle grants exactly one style. Later Academy definitions
+// can teach and prohibit styles independently, including on the same hilt.
+inline int HiltStylesLearnedJK3( const idDict *def ) {
+	if ( !def ) {
+		return 0;
+	}
+	const int style = HiltStyleJK3( def->GetString( "saberStyle" ) );
+	return def->FindKey( "stylesLearned" ) ? def->GetInt( "stylesLearned" ) & 0xfe : style ? 1 << style : 0;
+}
+
+inline int HiltStylesForbiddenJK3( const idDict *def ) {
+	if ( !def ) {
+		return 0;
+	}
+	const int style = HiltStyleJK3( def->GetString( "saberStyle" ) );
+	return def->FindKey( "stylesForbidden" ) ? def->GetInt( "stylesForbidden" ) & 0xfe
+		   : style							 ? 0xfe & ~( 1 << style )
+											 : 0;
+}
+
 inline bool ValidHilt( const idDict *def ) {
 	if ( !def || def->GetFloat( "saberLength", "32" ) <= 0 ) {
 		return false;

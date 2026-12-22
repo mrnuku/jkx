@@ -1,4 +1,5 @@
 #include "../mp/SaberLoadout.h"
+#include "SaberStyle.h"
 
 // Hilt admission belongs to the server. Both arena titles use color1.
 static idCVar saber1JK3( "saber1", "Kyle", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO, "Academy right hilt" );
@@ -54,7 +55,8 @@ static void BindPlayerSabers( idPlayer &player, int first, int second, int color
 	}
 }
 
-// All admitted two-handed player hilts are two-bladed staffs with a medium single-blade stance.
+// The admitted two-handed player hilts are two-bladed staffs. The profile
+// controls their single-blade stance independently of this equipment index.
 static int PairedStyleJK3MP( const idDict &args ) {
 	const int bits = args.GetInt( "mp_sabers" );
 	return SaberPairStyleJK3MP( bits & 15, ( bits >> 4 ) & 15 );
@@ -62,6 +64,19 @@ static int PairedStyleJK3MP( const idDict &args ) {
 
 static bool SecondBladeActive( const idDict &args ) {
 	return ( args.GetInt( "sab_mask1" ) & 2 ) || args.GetInt( "sab_mask2" );
+}
+
+static saberStylesJK3MP_t EquippedStylesJK3MP( const idDict &args ) {
+	const int	  paired	= PairedStyleJK3MP( args );
+	const idDict *primary	= SaberDefinition( args.GetString( "sab_primary" ) );
+	const idDict *secondary = paired == 6 ? SaberDefinition( args.GetString( "sab_secondary" ) ) : NULL;
+	return { paired,
+			 HiltStylesLearnedJK3( primary ),
+			 HiltStylesForbiddenJK3( primary ),
+			 HiltStylesLearnedJK3( secondary ),
+			 HiltStylesForbiddenJK3( secondary ),
+			 primary ? HiltStyleJK3( primary->GetString( "singleBladeStyle" ) ) : 0,
+			 args.GetInt( "siege_saber_stance" ) };
 }
 
 static void SetSecondBlade( idPlayer &player, bool active ) {
@@ -81,7 +96,17 @@ static void SetSecondBlade( idPlayer &player, bool active ) {
 	}
 }
 
-static void CyclePairedSaber( idPlayer &player, saberStyle_t &style, int paired, bool busy, bool inFlight ) {
+static void RestorePairedStyleJK3MP( idPlayer &player, saberStyle_t &style ) {
+	SetSecondBlade( player, true );
+	const saberStylesJK3MP_t rules = EquippedStylesJK3MP( player.spawnArgs );
+	if ( rules.paired ) {
+		style.Select( rules.Correct( rules.paired, true, false ), false );
+	}
+}
+
+static void CyclePairedSaber( idPlayer &player, saberStyle_t &style, const saberStylesJK3MP_t &rules, bool busy,
+							  bool inFlight ) {
+	const int  paired	= rules.paired;
 	const bool activate = !SecondBladeActive( player.spawnArgs );
 	if ( !player.spawnArgs.GetBool( "saber_active", "1" ) || ( paired == 7 && activate && inFlight ) ) {
 		return;
@@ -97,11 +122,41 @@ static void CyclePairedSaber( idPlayer &player, saberStyle_t &style, int paired,
 		return;
 	}
 	SetSecondBlade( player, activate );
-	style.saberCycleQueue = activate ? paired : paired == 7 ? 2 : 1;
-	style.Update( paired == 7 && busy );
+	if ( paired == 6 ) {
+		style.Select( activate ? 6 : 1, false );
+	} else if ( activate ) {
+		// The original staff's saberStyle restores its full stance. OpenJK
+		// generalizes this to profiles with independent forbidden masks.
+		style.Select( rules.FirstValid( rules.learned == ( 1 << 7 ) ? 7 : style.DrawLevel( ), true, false ), busy );
+	} else if ( rules.single ) {
+		style.Select( rules.single, busy );
+	}
 	if ( gameLocal.isNewFrame && player.IsLocalClient( ) ) {
 		PlayHiltSound( player, player.GetEyePosition( ), def->GetString( activate ? "soundOn" : "soundOff" ) );
 	}
+}
+
+static void CycleSaberJK3MP( idPlayer &player, saberStyle_t &style, int offense, bool busy, bool inFlight ) {
+	const idDict			&args  = player.spawnArgs;
+	const saberStylesJK3MP_t rules = EquippedStylesJK3MP( args );
+	if ( rules.paired ) {
+		CyclePairedSaber( player, style, rules, busy, inFlight );
+		return;
+	}
+	const int next = rules.siegeMask
+						 ? ClassSaberStyleJK3MP( rules.siegeMask, style.DrawLevel( ), true )
+						 : rules.FirstValid( style.Next( offense ), args.GetBool( "saber_active", "1" ), false );
+	style.Select( next, busy );
+}
+
+static void CheckSaberStyleJK3MP( const idDict &args, saberStyle_t &style ) {
+	if ( !PairedStyleJK3MP( args ) && !args.GetInt( "siege_saber_stance" ) ) {
+		return;
+	}
+	const saberStylesJK3MP_t rules	 = EquippedStylesJK3MP( args );
+	const bool				 active	 = args.GetBool( "saber_active", "1" );
+	const bool				 partial = active && rules.paired && !SecondBladeActive( args );
+	style.saberAnimLevel			 = rules.Correct( style.saberAnimLevel, active, partial );
 }
 
 static void ConfigureSabersJK3MP( idPlayer &player, const idDict &info, saberStyle_t &style, bool spawning ) {
@@ -143,10 +198,8 @@ static void ConfigureSabersJK3MP( idPlayer &player, const idDict &info, saberSty
 		return;
 	}
 	SetSecondBlade( player, true );
-	const int pair		  = SaberPairStyleJK3MP( first, second );
-	const int preferred	  = pair ? pair : SpawnSaberStyle( style.saberAnimLevel, args.GetInt( "saber_offense" ) );
-	style.saberAnimLevel  = ClassSaberStyleJK3MP( mask, preferred, false );
-	style.saberCycleQueue = 0;
+	const saberStylesJK3MP_t rules = EquippedStylesJK3MP( args );
+	style.Select( rules.Initial( style.saberAnimLevel, args.GetInt( "saber_offense" ), siege ), false );
 }
 
 static int SpawnSabersJK3MP( idPlayer &player, int previous ) {

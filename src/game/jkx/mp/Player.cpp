@@ -20,6 +20,7 @@
 #include "../force/Door.h"
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/SaberEquipment.h"
+#include "../weapon/HiltAnimation.h"
 #include "../weapon/SaberForce.h"
 #include "../weapon/SaberBlade.h"
 #include "../weapon/SaberClash.h"
@@ -3705,6 +3706,18 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 			}
 		}
 	}
+	if ( academy ) {
+		if ( !gameLocal.isClient || !jkx::SiegeJK3MP( ) ) {
+			jkx::CheckSaberStyleJK3MP( spawnArgs, predicted.style );
+		}
+	} else {
+		// WP_ForcePowersUpdate limits Outcast's committed style again
+		// when temporary offense from Enlightenment wears off.
+		const int offense = ForceRank( "saber_offense" );
+		if ( offense > 0 && predicted.style.saberAnimLevel > offense ) {
+			predicted.style.saberAnimLevel = offense;
+		}
+	}
 	if ( predicted.style.saberCycleQueue && !SaberBusy( ) ) {
 		predicted.style.Update( false );
 	}
@@ -3904,10 +3917,18 @@ jkx::saberMoveName_t jkxMultiplayerPlayer::CartwheelAttackJK3MP( int style ) {
 
 void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const idVec3 &velocity ) {
 	idPhysics *physics = GetPhysics( );
-	physics->SetLinearVelocity( velocity );
+	// PM_SaberAttackForMovement spends the lateral attack cost and pushes
+	// sideways before testing noCartwheels. Staff butterflies bypass it.
+	const bool restricted =
+		jkx::AerialAttackJK3MP( move ) && jkx::HiltRestrictsMovementJK3( spawnArgs, "noCartwheels" );
+	idVec3 launch = velocity;
+	if ( restricted ) {
+		launch.z = physics->GetLinearVelocity( ).z;
+	}
+	physics->SetLinearVelocity( launch );
 	// Raven's MP PM_SaberJumpAttackMove records takeoff height so returning to
 	// the same height costs no fall damage. A ground lunge keeps the old reference.
-	if ( move != jkx::LS_A_LUNGE ) {
+	if ( move != jkx::LS_A_LUNGE && !restricted ) {
 		predicted.jumpStart	 = physics->GetOrigin( ) * -physics->GetGravityNormal( );
 		predicted.jumping	 = false;
 		predicted.levitating = false;
@@ -3915,7 +3936,7 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 	}
 	if ( jkx::CartwheelJK3MP( move ) ) {
 		predicted.forcePower = Max( 0, predicted.forcePower - jkx::saberAltAttackPowerLR );
-		if ( jkx::AerialAttackJK3MP( move ) ) {
+		if ( jkx::AerialAttackJK3MP( move ) && !restricted ) {
 			StartJumpMove( move == jkx::LS_JUMPATTACK_ARIAL_RIGHT ? jkx::jumpMove_t::AerialRight
 																  : jkx::jumpMove_t::AerialLeft );
 			predicted.jumpLegsOnly = true;
@@ -4601,9 +4622,7 @@ void jkxMultiplayerPlayer::ToggleSaberMP( ) {
 		}
 	}
 	if ( partial ) {
-		jkx::SetSecondBlade( *this, true );
-		predicted.style.saberCycleQueue = paired;
-		predicted.style.Update( false );
+		jkx::RestorePairedStyleJK3MP( *this, predicted.style );
 	}
 }
 
@@ -5266,18 +5285,19 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 	if ( spectating || health <= 0 ) {
 		return;
 	}
-	const int offense = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "saber_offense" ) );
+	const int  offense = idMath::ClampInt( 0, 3, ForceRank( "saber_offense" ) );
 	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-	if ( academy && ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) ) ) {
-		return;
-	}
-	const int paired = academy ? jkx::PairedStyleJK3MP( spawnArgs ) : 0;
-	if ( paired ) {
-		jkx::CyclePairedSaber( *this, predicted.style, paired, SaberBusy( ), predicted.flight.rank != 0 );
-	} else if ( academy && jkx::SiegeJK3MP( ) && spawnArgs.GetInt( "siege_saber_stance" ) ) {
-		predicted.style.saberCycleQueue =
-			jkx::ClassSaberStyleJK3MP( spawnArgs.GetInt( "siege_saber_stance" ), predicted.style.DrawLevel( ), true );
-		predicted.style.Update( SaberBusy( ) );
+	if ( academy ) {
+		// OpenJK rejects off-weapon and intermission commands. Only the
+		// server knows the admitted Siege class, so use its snapshot for
+		// both the pending stance and the blade mask in this mode.
+		const mpGameState_t state =
+			gameLocal.mpGame.GetGameState( ) ? gameLocal.mpGame.GetGameState( )->GetMPGameState( ) : INACTIVE;
+		if ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) || state == GAMEREVIEW || state == NEXTGAME ||
+			 ( gameLocal.isClient && jkx::SiegeJK3MP( ) ) ) {
+			return;
+		}
+		jkx::CycleSaberJK3MP( *this, predicted.style, offense, SaberBusy( ), predicted.flight.rank != 0 );
 	} else {
 		predicted.style.Cycle( offense, SaberBusy( ) );
 	}
@@ -5485,7 +5505,8 @@ void jkxMultiplayerPlayer::RequestTaunt( jkx::taunt_t taunt ) {
 		return;
 	}
 	const bool			   saber  = weapon->IsType( jkxWeaponSaber::Type );
-	const jkx::tauntAnim_t pose	  = jkx::TauntAnimMP( academy, taunt, saber, SaberStyle( ) );
+	const jkx::tauntAnim_t pose =
+		jkx::PlayerHiltGesture( *this, taunt, saber, jkx::TauntAnimMP( academy, taunt, saber, SaberStyle( ) ) );
 	const int			   anim	  = pose.clip ? animator.GetAnim( pose.clip ) : 0;
 	const int			   length = jkx::NominalAnimLength( animator, anim );
 	if ( length <= 0 ) {
@@ -5493,7 +5514,7 @@ void jkxMultiplayerPlayer::RequestTaunt( jkx::taunt_t taunt ) {
 	}
 	if ( saber && pose.blades ) {
 		if ( pose.blades > 0 && jkx::PairedStyleJK3MP( spawnArgs ) ) {
-			jkx::SetSecondBlade( *this, true );
+			jkx::RestorePairedStyleJK3MP( *this, predicted.style );
 		}
 		static_cast<jkxWeaponSaber *>( weapon )->SetSaberActive( pose.blades > 0 );
 	}
@@ -5544,13 +5565,14 @@ void jkxMultiplayerPlayer::UpdateTaunt( usercmd_t &cmd ) {
 	const int interrupt =
 		BUTTON_ATTACK | BUTTON_ZOOM | BUTTON_FORCE | BUTTON_FORCE_GRIP | BUTTON_FORCE_LIGHTNING | BUTTON_FORCE_DRAIN;
 	if ( !jkx::MeditationExitMP( academy, predicted.hand, predicted.handUntil, now ) ) {
-		if ( jkx::TauntNumberMP( predicted.hand ) < 0 || !FullBodyTaunt( ForceHandPose( ) ) ) {
+		const char *clip = ForceHandPose( );
+		if ( jkx::TauntNumberMP( predicted.hand ) < 0 || !FullBodyTaunt( clip ) ) {
 			return;
 		}
 		// Raven PmoveSingle allows attacks, powers and jump/duck to interrupt.
 		// Forward or sideways movement alone must not slide the pose.
 		if ( cmd.upmove || ( cmd.buttons & interrupt ) ) {
-			const int duration = predicted.hand == jkx::handExtend_t::Meditate
+			const int duration = !idStr::Icmp( clip, "BOTH_MEDITATE" )
 									 ? jkx::NominalAnimLength( animator, animator.GetAnim( "BOTH_MEDITATE_END" ) )
 									 : 0;
 			jkx::InterruptTauntMP( predicted.hand, predicted.handUntil, now, duration );
@@ -5560,7 +5582,7 @@ void jkxMultiplayerPlayer::UpdateTaunt( usercmd_t &cmd ) {
 			if ( !predicted.handUntil ) {
 				return;
 			}
-		} else if ( predicted.hand == jkx::handExtend_t::Meditate ) {
+		} else if ( !idStr::Icmp( clip, "BOTH_MEDITATE" ) ) {
 			predicted.handUntil = now + 100;
 		}
 	}
@@ -5623,8 +5645,11 @@ const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
 			 predicted.handUntil == spawnArgs.GetInt( "privateDuelGestureUntil" ) ) {
 			return "BOTH_ENGAGETAUNT";
 		}
-		return jkx::TauntAnimMP( GetGameTitle( ) == jkx::GAME_JK3, static_cast<jkx::taunt_t>( taunt ),
-								 weapon && weapon->IsType( jkxWeaponSaber::Type ), SaberStyle( ) )
+		const jkx::taunt_t action = static_cast<jkx::taunt_t>( taunt );
+		const bool		   saber  = weapon && weapon->IsType( jkxWeaponSaber::Type );
+		return jkx::PlayerHiltGesture(
+				   *this, action, saber,
+				   jkx::TauntAnimMP( GetGameTitle( ) == jkx::GAME_JK3, action, saber, SaberStyle( ) ) )
 			.clip;
 	}
 	switch ( predicted.hand ) {

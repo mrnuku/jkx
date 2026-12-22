@@ -221,6 +221,31 @@ struct saberMoveData_t {
 
 extern const saberMoveData_t saberMoveData[ LS_MOVE_MAX ];
 
+// The arena loader reads noBackAttack and noPullAttack, but only
+// campaign attack selection consumes those two flags.
+constexpr const char *HiltAttackRestrictionJK3( saberMoveName_t move, bool multiplayer ) {
+	if ( !multiplayer && ( move == LS_A_BACKSTAB || move == LS_A_BACK || move == LS_A_BACK_CR ) ) {
+		return "noBackAttack";
+	}
+	if ( !multiplayer && ( move == LS_PULL_ATTACK_STAB || move == LS_PULL_ATTACK_SWING ) ) {
+		return "noPullAttack";
+	}
+	if ( move >= LS_KICK_F && move <= LS_KICK_L_AIR ) {
+		return "noKicks";
+	}
+	if ( move >= LS_STABDOWN && move <= LS_STABDOWN_DUAL ) {
+		return "noStabDown";
+	}
+	if ( move == LS_DUAL_LR || move == LS_DUAL_FB ) {
+		return "noMirrorAttacks";
+	}
+	if ( move == LS_JUMPATTACK_CART_LEFT || move == LS_JUMPATTACK_CART_RIGHT || move == LS_JUMPATTACK_ARIAL_RIGHT ||
+		 move == LS_JUMPATTACK_ARIAL_LEFT ) {
+		return "noCartwheels";
+	}
+	return move == LS_ROLL_STAB ? "noRollStab" : nullptr;
+}
+
 // BG_SaberStartTransAnim scales BOTH_A1_T__B_ through BOTH_ROLL_STAB.
 // The shared move table places the aerials and mounted cuts between
 // qualifying moves, but their Academy animations are outside that range.

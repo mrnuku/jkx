@@ -2418,3 +2418,7 @@ Restore the two-sided channel link after object fixup, before sampling fresh inp
 ### S1 equipped saber movement
 
 Academy SP and MP check both equipped hilts for jump, wall, cartwheel and roll restrictions while wielding the saber. The converted keys use retail spelling such as `noFlips`. Keep campaign script overrides such as `no_flips` independent. A dark second blade still supplies equipment flags and movement scale. Test paired hilt restrictions, ordinary weapon switching and the replayed post-roll speed against the original base. Outcast keeps its existing inputs. See [S1 activation](jkx-saber-source-inventory.md#s1-blade-activation-and-travel) for source and qualification status.
+
+### S2 saber animation ownership
+
+The grounded player resolves ready style after scripted, Force, attack and gait decisions. Outcast MP keeps standing legs on stand2 while the torso follows the committed style. Academy observes authored ready clips on the actual model and preserves its attack channel during a paired throw. See [S2 stance checks](jkx-saber-source-inventory.md#s2-stance-and-style-restrictions) for the four-variant regression queue.

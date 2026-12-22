@@ -6602,3 +6602,7 @@ The common actor path uses native Q4 sprites and retains both sides of each 120 
 ### F9 remote concealment
 
 The two MP titles use a monotonic presentation clock for Mind Trick fading across rewinds. The observed actor clock determines expiry. See [F9](jkx-force-source-inventory.md#f9-remote-visibility).
+
+### S2 hilt animation overrides
+
+The Academy gesture caller checks the equipped animator for a primary override then a secondary override. Custom taunts and gloats skip style-based activation. Bow and meditation still extinguish, flourish still ignites. Draw and putaway honor the existing playback gate. [S2](jkx-saber-source-inventory.md#s2-stance-and-style-restrictions) records the missing custom-profile live check.

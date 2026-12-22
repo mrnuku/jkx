@@ -128,10 +128,9 @@ static bool SelectNPCHiltJK3( idDict &args, const idDict &item, bool had ) {
 	if ( !args.FindKey( "pickupSingleStyle" ) ) {
 		args.SetInt( "pickupSingleStyle", idMath::ClampInt( 1, 5, args.GetInt( "saber_style", "1" ) ) );
 	}
-	const bool staff = !idStr::Icmp( primary->GetString( "saberStyle" ), "staff" );
-	const int  style = offhand ? 6 : staff ? 7 : args.GetInt( "pickupSingleStyle" );
+	const int style = NPCProfileStyleJK3( args, args.GetInt( "pickupSingleStyle" ) );
 	args.SetInt( "saber_style", style );
-	args.SetInt( "saberStylesKnown", args.GetInt( "saberStylesKnown" ) | ( 1 << style ) );
+	args.SetInt( "saberStylesKnown", args.GetInt( "saberStylesKnown" ) | jkx::StyleBitSP( style ) );
 	return true;
 }
 

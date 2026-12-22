@@ -33,7 +33,8 @@ def check_style_travel(q4):
                 """script '$player1.setKey("saberStylesKnown", "10")'""", "wait 6", "saberAttackCycle", "waitMsec 800",
                 "echo BEFORE_STYLE_EXIT", "saber", 'spawn post_exit name style_exit nextMap "jk3/yavin1b"',
                 "wait 6", "trigger style_exit", "waitMsec 9500", "echo AFTER_STYLE_EXIT", "listSpawnArgs player1",
-                "saber", "saberAttackCycle", "waitMsec 450", "echo STYLE_EXIT_DONE", "quit"]
+                "saber", "saberAttackCycle", "waitMsec 450", "saberAttackCycle", "waitMsec 450",
+                "echo STYLE_EXIT_DONE", "quit"]
     cfg.parent.mkdir(exist_ok=True, parents=True)
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
@@ -47,9 +48,9 @@ def check_style_travel(q4):
     assert "STYLE_EXIT_DONE" in after and "Map: jk3/yavin1b" in before
     states = re.compile(r"Academy saber \[single_2\] \[\] blades=1/0 style=(\d+)")
     assert states.findall(before) == ["3"], states.findall(before)
-    assert states.findall(after) == ["3", "1"], states.findall(after)
+    assert states.findall(after) == ["3", "7", "1"], states.findall(after)
     assert re.search(r'^"sab_stylesKnown"\s+(?:\^7)?"142"$', after, re.M), "Lost staff or learned single styles"
-    print("Academy campaign travel retained strong and cycled to newly learned fast")
+    print("Academy campaign travel retained strong and cycled through learned staff to fast")
 
 
 def check_recovery(q4):
@@ -202,7 +203,7 @@ void provokeCounter() {
     assert "SABER_EXTRA slot=2 blade=1 length=40.0 radius=3.0" in log
     assert log.count("SABER_EXTRA slot=1 blade=2 length=32.0 radius=3.0") >= 3
     assert "blades=1/1 style=6 colors=green/" in rows[2] and rows[2].endswith("/purple")
-    assert "blades=1/0 style=2" in rows[3]
+    assert "blades=1/0 style=1" in rows[3]
     assert "blades=1/0 style=2" in rows[6]
     assert "Saber selection rejected [yoda]" in log and "Saber selection rejected [dual_1]" not in log
     removed = next(i for i, row in enumerate(rows) if "Academy saber [] [] blades=0/0" in row)

@@ -7,6 +7,8 @@
 #include "../ai/AlertEvents.h"
 #include "../ai/Jedi.h"
 #include "SaberEquipment.h"
+#include "HiltAnimation.h"
+#include "../movement/Gait.h"
 #include "../jk3sp/weapon/SaberControl.inl"
 #include "../OutcastRandom.h"
 #include "../../Weapon.h"
@@ -244,7 +246,9 @@ static jkx::saberMoveName_t AimedPlayerCut( idPlayer &player, int style, bool ad
 				centered = jk2::RandomInteger( gameLocal.random, 2 ) ? jkx::LS_A_TR2BL : jkx::LS_A_TL2BR;
 			}
 			cut = jkx::FrontalSaberCut( -( direction * axes[ 1 ] ), direction.z, centered );
-		} else if ( !advancing && enemy->GetPhysics( )->HasGroundContacts( ) ) {
+		} else if ( !advancing && enemy->GetPhysics( )->HasGroundContacts( ) &&
+					( player.GetGameTitle( ) != jkx::GAME_JK3 ||
+					  !jkx::HiltRestrictsMovementJK3( player.spawnArgs, "noBackAttack" ) ) ) {
 			if ( style == 1 && facing < -0.75f && distance < 128.0f && !crouched ) {
 				cut = jkx::LS_A_BACKSTAB;
 			} else if ( style > 1 && pm_thirdPerson.GetBool( ) && !PlayerSaberOpticsActive( player ) ) {
@@ -892,16 +896,21 @@ void jkxWeaponSaber::Think( ) {
 	}
 	// PM_WeaponLightsaber defers a requested style through the attack set.
 	const jkxSaberMoveController::phase_t phase = saberMoves.Phase( );
-	if ( phase != jkxSaberMoveController::PHASE_START && phase != jkxSaberMoveController::PHASE_TRANSITION &&
-		 phase != jkxSaberMoveController::PHASE_STRIKE && phase != jkxSaberMoveController::PHASE_SPECIAL ) {
+	const bool							  deferred =
+		phase == jkxSaberMoveController::PHASE_START || phase == jkxSaberMoveController::PHASE_TRANSITION ||
+		phase == jkxSaberMoveController::PHASE_STRIKE || phase == jkxSaberMoveController::PHASE_SPECIAL;
+	if ( jkx::AcademySaber( owner ) ) {
+		// Deferred input cannot override the stance imposed by an equipped
+		// staff, an active pair or a newly forbidden current style.
+		const jkx::saberStylesSP_t styles = jkx::PlayerHiltStyles( *owner );
+		if ( !deferred || styles.forced || !( styles.allowed & jkx::StyleBitSP( moveStyle ) ) ) {
+			moveStyle = jkx::SaberStyleJK3( *owner );
+			owner->spawnArgs.SetInt( "sab_style", moveStyle );
+		}
+	} else if ( !deferred ) {
 		moveStyle = owner && owner->IsType( jkxMultiplayerPlayer::Type )
 						? static_cast<jkxMultiplayerPlayer *>( owner )->SaberStyle( )
 						: saberStyle.GetInteger( );
-		if ( jkx::AcademySaber( owner ) ) {
-			const int style = jkx::SaberStyleJK3( *owner );
-			owner->spawnArgs.SetInt( "sab_style", style );
-			moveStyle = style;
-		}
 	}
 	handMountReady = UpdateHandMount( );
 	if ( flight != FLIGHT_HELD ) {
@@ -1328,7 +1337,10 @@ void jkxWeaponSaber::UpdateGuidingPose( ) {
 	}
 	const idAnimBlend *torso   = owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
 	const bool		   settled = flight == FLIGHT_DROPPED && spawnArgs.GetInt( "throw_settled", "-1" ) >= 0;
-	if ( settled ) {
+	const bool		   fightingLeft =
+		owner->GetGameTitle( ) == jkx::GAME_JK3 && owner->spawnArgs.GetInt( "sab_mask2" ) &&
+		( !gameLocal.isMultiplayer || ( owner->usercmd.buttons & BUTTON_ATTACK ) || saberMoves.Committed( ) );
+	if ( settled || fightingLeft ) {
 		ReleaseGuidingPose( );
 	} else if ( torso->AnimNum( ) != guide && !ForceGestureOwnsTorso( *torso, gameLocal.time ) &&
 				owner->StartSaberAttackPose( guide, 80 ) ) {
@@ -2105,10 +2117,7 @@ void jkxWeaponSaber::StorePlayerStyle( idDict &state ) {
 			if ( equipped ) {
 				const int level = equipped->MoveStyle( );
 				state.SetInt( "sab_style", level );
-				const idDict *primary = jkx::EquippedSaber( actor );
-				if ( primary && primary->GetInt( "numBlades", "1" ) == 1 && level >= 1 && level <= 3 ) {
-					state.SetInt( "sab_singleStyle", level );
-				}
+				state.SetInt( "sab_singleStyle", level );
 			}
 		}
 		return;
@@ -2125,7 +2134,9 @@ void jkxWeaponSaber::RestorePlayerStyle( const idDict &state ) {
 			idDict	 &args	= actor->spawnArgs;
 			const int known = jkx::SaberStylesKnown( args );
 			args.SetInt( "sab_stylesKnown", known ? known : ( 1 << 2 ) );
-			args.SetInt( "sab_singleStyle", jkx::InitialSingleStyleJK3( args.GetInt( "sab_singleStyle" ), known ) );
+			const int selected = args.GetInt( "sab_style", args.GetString( "sab_singleStyle" ) );
+			args.SetInt( "sab_singleStyle",
+						 jkx::StyleBitSP( selected ) ? selected : jkx::InitialSingleStyleJK3( 0, known ) );
 			args.SetInt( "sab_style", jkx::SaberStyleJK3( *actor ) );
 		}
 		return;
@@ -2364,9 +2375,14 @@ void jkxWeaponSaber::SetBladeTravel( bool extend, bool playPose, const idVec3 *s
 			owner->StopSaberAttackPose( ignitionPose );
 			ignitionPose = 0;
 		}
-		if ( playPose ) {
-			const int pose = owner->GetAnimator( )->GetAnim(
-				jkxSaberMoveController::Clip( extend ? jkx::LS_DRAW : jkx::LS_PUTAWAY, moveStyle ) );
+		const bool running = extend && jkx::AcademySaber( owner ) &&
+							 jkx::RunningAnim( owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
+											   jkx::gameVariant_t::JK3SP );
+		if ( playPose && !running ) {
+			const char *custom = jkx::PlayerHiltAnimation( *owner, extend ? "drawAnim" : "putawayAnim" );
+			const int	pose   = custom ? owner->GetAnimator( )->GetAnim( custom )
+										: owner->GetAnimator( )->GetAnim( jkxSaberMoveController::Clip(
+											  extend ? jkx::LS_DRAW : jkx::LS_PUTAWAY, moveStyle ) );
 			if ( owner->StartSaberAttackPose( pose, 80 ) ) {
 				ignitionPose = pose;
 			}
@@ -3473,6 +3489,9 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 	const int  move	  = owner->usercmd.forwardmove;
 	const bool crouch = owner->IsCrouching( ) || owner->usercmd.upmove < 0;
 	if ( move < 0 ) {
+		if ( jkx::AcademySaber( owner ) && jkx::SaberFlagJK3( *owner, "noBackAttack" ) ) {
+			return NULL;
+		}
 		return PlayerRearAttack( *owner, style, crouch );
 	}
 	if ( move == 0 && ( style != 2 || !saberMoves.Committed( ) ) ) {
@@ -3529,6 +3548,9 @@ bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int
 		// PM_SetSaberMove sets only the legs for aerials. The torso does
 		// not enter a strike, so do not start a damage swing or saber FX.
 		static_cast<jkxMultiplayerPlayer *>( owner )->LaunchSaberAttack( move, velocity );
+		if ( jkx::SaberFlagJK3( *owner, "noCartwheels" ) ) {
+			return true;
+		}
 		owner->StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, false, NULL );
 		return true;
 	}

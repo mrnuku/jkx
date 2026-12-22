@@ -15,11 +15,11 @@ struct saberStyle_t {
 	int saberAnimLevel	= 2;
 	int saberCycleQueue = 0;
 
-	int DrawLevel( ) const {
+	constexpr int DrawLevel( ) const {
 		return saberCycleQueue ? saberCycleQueue : saberAnimLevel;
 	}
 
-	void Update( bool busy ) {
+	constexpr void Update( bool busy ) {
 		if ( saberCycleQueue && !busy ) {
 			saberAnimLevel	= saberCycleQueue;
 			saberCycleQueue = 0;
@@ -28,19 +28,24 @@ struct saberStyle_t {
 
 	// WP_SaberPositionUpdate honors a busy player's choice even if the
 	// attack ends in death. Follow views and intermissions skip that update.
-	void UpdateAfterDeath( bool spectating, bool intermission ) {
+	constexpr void UpdateAfterDeath( bool spectating, bool intermission ) {
 		if ( !spectating && !intermission ) {
 			Update( false );
 		}
 	}
 
-	void Cycle( int offense, bool busy ) {
-		if ( offense < 1 ) {
-			return;
-		}
-		const int next	= DrawLevel( ) + 1;
-		saberCycleQueue = next > offense ? 1 : next;
+	constexpr void Select( int level, bool busy ) {
+		saberCycleQueue = level;
 		Update( busy );
+	}
+
+	constexpr int Next( int offense ) const {
+		const int next = DrawLevel( ) + 1;
+		return next > offense ? 1 : next;
+	}
+
+	constexpr void Cycle( int offense, bool busy ) {
+		Select( Next( offense ), busy );
 	}
 };
 

@@ -56,6 +56,16 @@ void TestSaberProfile( ) {
 	SaberProfileField( data, "forceRestrict", "FP_PUSH", restrictions );
 	SaberProfileField( data, "forceRestrict", "FP_PULL", restrictions );
 	SaberProfileField( data, "boltToWrist", "1", restrictions );
+	SaberProfileField( data, "saberStyleLearned", "FAST", restrictions );
+	SaberProfileField( data, "saberStyleLearned", "strong", restrictions );
+	SaberProfileField( data, "saberStyleForbidden", "staff", restrictions );
+	Check( data.GetInt( "stylesLearned" ) == 10 && data.GetInt( "stylesForbidden" ) == 128, "repeated hilt styles" );
+	SaberProfileField( data, "saberStyle", "staff", restrictions );
+	SaberProfileField( data, "saberStyleLearned", "medium", restrictions );
+	SaberProfileField( data, "singleBladeStyle", "medium", restrictions );
+	Check( data.GetInt( "stylesLearned" ) == 132 && data.GetInt( "stylesForbidden" ) == 126 &&
+			   !strcmp( data.GetString( "singleBladeStyle" ), "medium" ),
+		   "exclusive hilt resets both masks in order" );
 	SaberBladeLimits( data, true );
 	Check( data.GetFloat( "saberLength" ) == 0, "empty hilt became visible" );
 	SaberBladeLimits( data, false );
