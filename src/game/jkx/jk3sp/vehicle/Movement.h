@@ -1,6 +1,19 @@
 #pragma once
 
 namespace jkx {
+// AI_Animal keeps ten leaders, with distinct joining and leaving radii.
+constexpr bool JoinAnimalPack( float distanceSquared ) {
+	return distanceSquared < 800.0f * 800.0f;
+}
+
+constexpr bool LeaveAnimalPack( float distanceSquared ) {
+	return distanceSquared > 1000.0f * 1000.0f;
+}
+
+constexpr bool CanLeadPack( int leaders ) {
+	return leaders < 10;
+}
+
 enum class animalReaction_t {
 	APPROACH,
 	STOP,
