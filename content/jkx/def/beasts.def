@@ -22,3 +22,8 @@ entityDef damage_beast_splash {
  "radius" "250"
  "push" "0"
 }
+
+entityDef damage_boba_flame_mp {
+ "inherit" "damage_beast_melee"
+ "noTeam" "1"
+}

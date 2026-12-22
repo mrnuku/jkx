@@ -69,6 +69,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	const idStr name	 = idStr( outputNamespace.assets ) + "_" + scene + "_npc_" + role;
 	const idStr stem	 = idStr( scene ) + "_npc_" + role;
 	const idStr path	 = outputNamespace.Assets( "models" ) + stem;
+	const bool	boba	 = model == "boba_fett";
 	const bool	sand	 = model == "sand_creature";
 	const bool	mutant	 = model == "mutant_rancor";
 	const bool	beast	 = sand || mutant || model == "rancor" || model == "wampa";
@@ -86,12 +87,12 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	}
 	skeletalAttachment_t tags[ 4 ] = { };
 	const char *const	 names[]   = { "*r_hand", "*l_hand", "*head_eyes", "*head_mouth" };
-	const int			 tagCount  = !beast ? 0 : sand ? 1 : model == "wampa" ? 3 : 4;
+	const int			 tagCount  = boba ? 2 : !beast ? 0 : sand ? 1 : model == "wampa" ? 3 : 4;
 	for ( int i = 0; i < tagCount; ++i ) {
 		tags[ i ].tagName = sand ? "*mouth" : names[ i ];
 	}
 	const int before = owned.Num( );
-	ExportSkeletal( base, mesh, gla, stem, NULL, NULL, material, 0.0f, humanoid, &owned, beast ? tags : NULL, NULL,
+	ExportSkeletal( base, mesh, gla, stem, NULL, NULL, material, 0.0f, humanoid, &owned, tagCount ? tags : NULL, NULL,
 					NULL, tagCount, false, NULL, humanoid, false, false, false, false, false, scale );
 	if ( owned.Num( ) <= before ) {
 		return false;
@@ -174,6 +175,29 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		decl += va( "anim BOTH_ATTACK1 \"%s\"\n", attack );
 		decl += commands.GetString( "BOTH_ATTACK1" );
 	}
+	if ( boba ) {
+		const char *const poses[] = { "BOTH_FORCEJUMP1", "BOTH_FORCELIGHTNING_HOLD" };
+		for ( const char *pose : poses ) {
+			const char *animation = clips.GetString( pose );
+			if ( !*animation ) {
+				return false;
+			}
+			decl += va( "anim %s \"%s\"\n", pose, animation );
+		}
+		const idStr		 root = outputNamespace.Assets( "sound" ) + stem + "_change";
+		const idStr		 file = root + ".wav";
+		assetReference_t sample;
+		if ( !assets.Find( "sound/weapons/change.wav", sample ) ||
+			 !ExportResolvedSound( assets, sample, file, 16u * 1024u * 1024u, &output, &work, false ) ) {
+			return false;
+		}
+		owned.Append( file );
+		const idStr shader = root + "\n{\n" + file + "\n}\n";
+		if ( !PublishSceneMedia( root + ".sndshd", shader.c_str( ), shader.Length( ), output, owned ) ) {
+			return false;
+		}
+		fields += va( "\"snd_change\" \"%s\"\n", root.c_str( ) );
+	}
 	if ( humanoid ) {
 		decl += playerChannels;
 		// PainJK3MP samples the full Academy range by authored name.
@@ -227,9 +251,11 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	} else {
 		decl += "\"spawnclass\" \"jkxNPC\"\n\"title\" \"jk3\"\n\"networkSync\" \"1\"\n";
 	}
-	if ( beast ) {
+	if ( tagCount ) {
 		decl += fields;
-		decl += va( "\"beast_scale\" \"%g\"\n", scale );
+		if ( beast ) {
+			decl += va( "\"beast_scale\" \"%g\"\n", scale );
+		}
 		for ( int i = 0; i < tagCount; ++i ) {
 			const skeletalAttachment_t &tag = tags[ i ];
 			const char				   *key = tag.tagName + 1;

@@ -1171,6 +1171,10 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		 !BindClip( out, "BOTH_MELEE1", library.GetString( "BOTH_MELEE1" ) ) ) {
 		return false;
 	}
+	if ( ( role == "duelist_boba_fett" || role.Find( "duelist_rockettrooper" ) == 0 ) &&
+		 !BindClip( out, "BOTH_FORCEJUMP1", library.GetString( "BOTH_FORCEJUMP1" ) ) ) {
+		return false;
+	}
 	if ( role == "duelist_boba_fett" ) {
 		const char *reactions[] = { "BOTH_FLIP_F", "BOTH_FLIP_B", "BOTH_FLIP_L", "BOTH_FLIP_R",
 									"BOTH_ROLL_F", "BOTH_ROLL_B", "BOTH_ROLL_L", "BOTH_ROLL_R" };

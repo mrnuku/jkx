@@ -5694,3 +5694,9 @@ The [Sand Creature](../../src/game/jkx/jk3sp/ai/SandCreature.cpp) follows the ca
 N18 owns replicated attacks, knockdowns and held poses. N19 owns large-hull routes, blocked breakable approaches, gait and pose timing, interruption and death during grabs, save restoration and visible attack contact. Check the mutant breath effect and Sand Creature debris against source effect graphs before claiming presentation. The sand chase still needs the thermal projectile path and the authored turf-radius restriction. Severing and detached victim effects depend on the combat surface owner. No staged live result is claimed here.
 
 Release compilation and the combat policy, BSP and Raven text fixtures passed for N15. The fixtures cover attack bands and deadlines, joint clearance, vibration scoring and server attack timing. The built JKX pack contains all four beast damage definitions. Live grabs and retail media import still require N19 qualification.
+
+### N16 bounty hunter media
+
+The Academy retail profile lists melee, disruptor, rocket launcher and blaster in order. The [arena exporter](../../src/tools/q3converter/Q3ArenaNPC.inl) admits the explicit boba_fett spawner, retains that list, binds both hand tags and exposes the jump and lightning hold poses. The campaign exporter binds the missing Force jump alias on Fett and rocket troopers. The stored humanoid library has the 17-frame clip at frame 5692 and 20 fps. Both variants use the authored weapon change sample.
+
+Raven and OpenJK MP request sound/boba/jeton.wav, sound/boba/jethover.wav and sound/effects/combustfire.mp3. Those paths were absent in the installed archives. Keep the distinct campaign cues separate. N19 must verify converted tag placement, pose selection and weapon sound with a clean import. Media alone earns no tactical credit.

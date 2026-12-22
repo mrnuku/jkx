@@ -8,7 +8,7 @@ namespace q3converter {
 inline constexpr const char *arenaRoles[] = {
 	"rancor",		 "wampa",		 "r5d2",		 "r5d2_imp",	  "stormtrooper", "stormtrooper2",
 	"stofficer",	 "stofficeralt", "stcommander",	 "rockettrooper", "snowtrooper",  "swamptrooper",
-	"swamptrooper2", "tusken",		 "tuskensniper", "noghri",		  "howler" };
+	"swamptrooper2", "tusken",		 "tuskensniper", "boba_fett",	  "noghri",		  "howler" };
 
 struct arenaNPC_t {
 	const char *role	  = NULL;
