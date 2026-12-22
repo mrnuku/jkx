@@ -1,6 +1,11 @@
 #include "SaberHilt.h"
 #include "HiltStyles.inl"
 #include "SaberActivation.h"
+#include "Kick.h"
+
+static const char *PlayerRearAttack( idPlayer &player, int style, bool crouch );
+#include "../../sp/script/ScriptAnimation.h"
+#include "../../ai/NPC.h"
 
 // Academy SP equipment. The player owns the saved selection independently of weapon switches.
 namespace jkx {
@@ -151,9 +156,11 @@ int SaberStyleJK3( const idPlayer &actor ) {
 }
 
 static bool TryingKataAttackJK3( const idPlayer &actor ) {
-	const int both = BUTTON_ATTACK | BUTTON_ZOOM;
-	return GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) == gameVariant_t::JK3SP &&
-		   ( actor.usercmd.buttons & both ) == both;
+	if ( !AcademySaber( &actor ) || !( actor.usercmd.buttons & BUTTON_ATTACK ) ) {
+		return false;
+	}
+	return cvarSystem->GetCVarBool( "g_saberNewControlScheme" ) ? ( actor.usercmd.flags & UCF_FORCE_FOCUS ) != 0
+																: ( actor.usercmd.buttons & BUTTON_ZOOM ) != 0;
 }
 
 static bool SaberFlagJK3( idPlayer &actor, const char *key ) {
@@ -205,41 +212,76 @@ static saberMoveName_t DualAttackJK3( idPlayer &actor, saberMoveName_t move ) {
 	return move;
 }
 
-static saberMoveName_t SpecialAttackJK3( idPlayer &actor, int style ) {
-	const usercmd_t &cmd	   = actor.usercmd;
-	const idDict	&args	   = actor.spawnArgs;
-	const bool		 grounded  = actor.GetPhysics( )->HasGroundContacts( );
-	const idDict	*primary   = EquippedSaber( &actor );
-	const bool		 secondary = ( *args.GetString( "sab_secondary" ) && !args.GetInt( "sab_mask2" ) ) ||
-								 ( primary && primary->GetInt( "numBlades" ) > 1 && args.GetInt( "sab_mask1" ) == 1 );
-	if ( TryingKataAttackJK3( actor ) && CanDoKataJK3( grounded, secondary, cmd.forwardmove, cmd.rightmove, cmd.upmove,
-													   args.GetInt( "forcePower", "100" ) ) ) {
-		return KataJK3( style );
+static bool SecondaryStyleJK3SP( idPlayer &actor, int style ) {
+	const idDict *primary = EquippedSaber( &actor );
+	return SecondarySaberJK3SP( EquippedSaber( &actor, 2 ) != NULL, actor.spawnArgs.GetInt( "sab_mask2" ) != 0,
+								primary ? primary->GetInt( "numBlades" ) : 1,
+								primary ? HiltStyleJK3( primary->GetString( "singleBladeStyle" ) ) : 0,
+								HiltStylesForbiddenJK3( primary ), style );
+}
+
+static bool SpecialReserveJK3SP( idPlayer &actor, int cost ) {
+	if ( cost > actor.spawnArgs.GetInt( "forcePower", "100" ) ) {
+		actor.classicSelector.forceFlashTime = gameLocal.time + 1000;
+		return false;
 	}
-	if ( grounded && cmd.forwardmove > 0 && !cmd.rightmove && !TryingKataAttackJK3( actor ) ) {
-		idActor *enemy = PlayerLookEnemy( actor );
-		if ( enemy && enemy->health > 0 && enemy->GetPhysics( )->HasGroundContacts( ) &&
-			 !idStr::Icmpn( enemy->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), "BOTH_KNOCKDOWN",
-							14 ) &&
-			 !SaberFlagJK3( actor, "noStabDown" ) ) {
-			idVec3		direction = OutcastActorOrigin( *enemy ) - OutcastActorOrigin( actor );
-			const float height	  = direction.z;
-			direction.z			  = 0.0f;
-			const float distance  = direction.Normalize( ) - actor.GetPhysics( )->GetBounds( )[ 1 ].x -
-									enemy->GetPhysics( )->GetBounds( )[ 1 ].x;
-			if ( distance <= 164.0f && height <= 20.0f &&
-				 direction * idAngles( 0, actor.viewAngles.yaw, 0 ).ToForward( ) > 0.65f ) {
-				return style == 6 ? LS_STABDOWN_DUAL : style == 7 ? LS_STABDOWN_STAFF : LS_STABDOWN;
-			}
-		}
+	return true;
+}
+
+static saberMoveName_t EquipmentKataJK3SP( idPlayer &actor, int style ) {
+	const usercmd_t &cmd = actor.usercmd;
+	if ( !TryingKataAttackJK3( actor ) ||
+		 !CanDoKataJK3( actor.GetPhysics( )->HasGroundContacts( ), SecondaryStyleJK3SP( actor, style ), cmd.forwardmove,
+						cmd.rightmove, cmd.upmove, SABER_KATA_COST ) ||
+		 !SpecialReserveJK3SP( actor, SABER_KATA_COST ) ) {
+		return LS_NONE;
 	}
-	if ( grounded && cmd.forwardmove > 0 && !cmd.rightmove && ( actor.IsCrouching( ) || cmd.upmove < 0 ) ) {
-		if ( style == 6 ) {
-			return LS_SPINATTACK_DUAL;
-		}
-		if ( style == 7 ) {
-			return LS_SPINATTACK;
-		}
+	const int move = HiltAttackJK3( actor.spawnArgs, "kataMove" );
+	return move < 0 ? KataJK3( style ) : static_cast<saberMoveName_t>( move );
+}
+
+static saberMoveName_t SpecialAttackJK3( idPlayer &actor, int style, int &cost ) {
+	const usercmd_t		 &cmd  = actor.usercmd;
+	const saberMoveName_t kata = EquipmentKataJK3SP( actor, style );
+	if ( kata != LS_NONE ) {
+		cost = SABER_KATA_COST;
+		return kata;
+	}
+	const idAnimBlend &legs = *actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+	if ( ( cmd.buttons & BUTTON_ATTACK ) && style >= 1 && style <= 3 && cvarSystem->GetCVarBool( "g_debugMelee" ) &&
+		 ( !idStr::Icmp( legs.AnimFullName( ), "BOTH_FLIP_HOLD7" ) ||
+		   ( InvertedPoseJK3SP( legs.AnimFullName( ) ) &&
+			 InvertedWindowJK3SP( gameLocal.time - legs.GetStartTime( ),
+								  legs.GetEndTime( ) - legs.GetStartTime( ) ) ) ) ) {
+		return LS_UPSIDE_DOWN_ATTACK;
+	}
+	if ( cmd.forwardmove <= 0 || cmd.rightmove || TryingKataAttackJK3( actor ) || SecondaryStyleJK3SP( actor, style ) ||
+		 SaberFlagJK3( actor, "noStabDown" ) ) {
+		return LS_NONE;
+	}
+	// The player can turn the first 50 ms of a real takeoff into a finisher.
+	if ( !actor.GetPhysics( )->HasGroundContacts( ) &&
+		 ( actor.spawnArgs.GetInt( "takeoff_until" ) <= gameLocal.time ||
+		   gameLocal.time - actor.spawnArgs.GetInt( "last_ground", "-1000" ) > 50 ) ) {
+		return LS_NONE;
+	}
+	idActor *enemy = PlayerLookEnemy( actor );
+	if ( !enemy || enemy->health <= 0 || !DownForCutSP( *enemy, true ) ) {
+		return LS_NONE;
+	}
+	const char *pose = enemy->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+	if ( !idStr::Icmpn( pose, "BOTH_FORCE_GETUP", 16 ) ||
+		 ( !idStr::Icmpn( pose, "BOTH_GETUP", 10 ) && idStr::FindText( pose, "ROLL", false ) < 0 ) ) {
+		return LS_NONE;
+	}
+	idVec3		direction = OutcastActorOrigin( *enemy ) - OutcastActorOrigin( actor );
+	const float height	  = direction.z;
+	direction.z			  = 0.0f;
+	const float distance =
+		direction.Normalize( ) - actor.GetPhysics( )->GetBounds( )[ 1 ].x - enemy->GetPhysics( )->GetBounds( )[ 1 ].x;
+	if ( distance <= 164.0f && height <= 20.0f &&
+		 direction * idAngles( 0, actor.viewAngles.yaw, 0 ).ToForward( ) > 0.65f ) {
+		return style == 6 ? LS_STABDOWN_DUAL : style == 7 ? LS_STABDOWN_STAFF : LS_STABDOWN;
 	}
 	return LS_NONE;
 }
@@ -256,12 +298,17 @@ static void CopySaberState( const idDict &from, idDict &to ) {
 
 static bool CanThrowSaber( const idPlayer &actor ) {
 	const idDict *def = EquippedSaber( &actor );
+	if ( AcademySaber( &actor ) && SaberStyleJK3( actor ) == 7 ) {
+		return false;
+	}
 	if ( def && !( actor.spawnArgs.GetInt( "sab_mask1" ) & 1 ) ) {
 		return false;
 	}
 	return !def || def->GetBool( "throwable", "1" ) ||
 		   ( actor.spawnArgs.GetInt( "sab_mask1" ) == 1 && def->GetBool( "singleBladeThrowable" ) );
 }
+
+#include "Special.inl"
 
 static void ImmerseSabersJK3SP( idPlayer &actor ) {
 	idDict		 &args		= actor.spawnArgs;
@@ -443,27 +490,86 @@ void jkxWeaponSaber::AdjustAttackJK3( idPlayer &actor ) {
 	const idPhysics_Player &body	 = *static_cast<idPhysics_Player *>( actor.GetPlayerPhysics( ) );
 	const bool				grounded = body.HasWalkableSupport( );
 	const int				rank	 = actor.spawnArgs.GetInt( "force_jump_level" );
-	// PM_CheckJump reserves a grounded rank-three staff butterfly before the ordinary jump.
-	if ( saberMoves.Current( ) == jkx::LS_READY && moveStyle == 7 && grounded && rank >= 3 &&
-		 jkx::TryingCartwheelJK3( rank, cmd.rightmove, cmd.buttons & BUTTON_ATTACK, true, cmd.upmove, false, 0 ) &&
-		 !actor.spawnArgs.GetBool( "jump_button_held" ) && !actor.spawnArgs.GetBool( "lock_player_weapons" ) &&
-		 gameLocal.time >= actor.spawnArgs.GetInt( "force_rage_recovery" ) && pm_thirdPerson.GetBool( ) &&
-		 !PlayerSaberOpticsActive( actor ) && body.GetWaterLevel( ) < WATERLEVEL_WAIST ) {
-		jumpAttackFrame = gameLocal.framenum;
-		cmd.upmove		= 0;
-		return;
+	const bool				focus	  = jkx::FocusSchemeJK3SP( );
+	const bool				held	  = jkx::FocusHeldJK3SP( cmd );
+	const bool				attacking = ( cmd.buttons & BUTTON_ATTACK ) != 0;
+	const bool				ready	  = saberMoves.Current( ) == jkx::LS_READY;
+	const bool				returning = saberMoves.Phase( ) == jkxSaberMoveController::PHASE_RETURN;
+	const bool reflect = saberMoves.Current( ) >= jkx::LS_REFLECT_UP && saberMoves.Current( ) <= jkx::LS_REFLECT_LL;
+	const bool usable =
+		!wsfl.lowerWeapon && !actor.WeaponDropping( ) && !actor.WeaponRaising( ) &&
+		actor.GetCurrentWeapon( ) == actor.GetIdealWeapon( ) && !actor.spawnArgs.GetBool( "lock_player_weapons" ) &&
+		( !jkx::WeaponBlockedSP( actor ) || actor.spawnArgs.GetInt( "pullAttackReady" ) > gameLocal.time ) &&
+		!actor.spawnArgs.GetBool( "script_unarmed" ) && gameLocal.time >= saberMoves.LockWeaponUntil( );
+	if ( usable && ( reflect || ( !focus && saberMoves.Phase( ) == jkxSaberMoveController::PHASE_START ) ) ) {
+		const jkx::saberMoveName_t kata = jkx::EquipmentKataJK3SP( actor, moveStyle );
+		if ( kata != jkx::LS_NONE ) {
+			specialPowerSP = jkx::SABER_KATA_COST;
+			if ( StartSpecial( jkx::saberMoveData[ kata ].anim, vec3_origin, OffenseRank( ) ) ) {
+				SetState( "Fire", 0 );
+				return;
+			}
+			specialPowerSP = 0;
+		}
 	}
-	if ( saberMoves.Current( ) == jkx::LS_READY && ( moveStyle == 6 || moveStyle == 7 ) &&
-		 ( cmd.buttons & BUTTON_ATTACK ) && !( cmd.buttons & BUTTON_ZOOM ) && cmd.forwardmove > 0 && !cmd.rightmove &&
-		 actor.spawnArgs.GetInt( "force_jump_level" ) >= 2 && !actor.spawnArgs.GetBool( "lock_player_weapons" ) &&
-		 gameLocal.time >= actor.spawnArgs.GetInt( "force_rage_recovery" ) && pm_thirdPerson.GetBool( ) &&
-		 !PlayerSaberOpticsActive( actor ) &&
-		 ( grounded ? cmd.upmove > 0
-					: gameLocal.time - actor.spawnArgs.GetInt( "last_ground", "-1000" ) <= 50 &&
-						  actor.spawnArgs.GetInt( "takeoff_until" ) > gameLocal.time ) ) {
-		jumpAttackFrame = gameLocal.framenum;
-		cmd.upmove		= 0;
-		return;
+	if ( usable && ( ready || returning || reflect ) && attacking ) {
+		const jkx::saberMoveName_t pull = jkx::PullAttackJK3SP( actor, moveStyle );
+		const int				   cost = jkx::SpecialCostJK3SP( focus, false );
+		if ( pull != jkx::LS_NONE && jkx::SpecialReserveJK3SP( actor, cost ) ) {
+			specialPowerSP = cost;
+			if ( StartSpecial( jkx::saberMoveData[ pull ].anim, vec3_origin, OffenseRank( ) ) ) {
+				SetState( "Fire", 0 );
+				return;
+			}
+			specialPowerSP = 0;
+		}
+	}
+	// A non-throwable hilt spends the alternate edge on a kick. A return
+	// permits a held edge, but only with explicit directional input.
+	if ( usable && ( ready || ( returning && !attacking && ( cmd.forwardmove || cmd.rightmove ) ) ) &&
+		 ( cmd.buttons & BUTTON_ZOOM ) && ( !altHeld || returning ) && actor.spawnArgs.GetBool( "saber_active", "1" ) &&
+		 !jkx::CanThrowSaber( actor ) && !jkx::SaberFlagJK3( actor, "noKicks" ) &&
+		 jkx::EquipmentKataJK3SP( actor, moveStyle ) == jkx::LS_NONE ) {
+		const idAnimBlend &legs = *actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS );
+		if ( !jkx::FlippingJK3SP( legs.AnimFullName( ) ) || legs.GetEndTime( ) - gameLocal.time <= 250 ) {
+			const jkx::saberMoveName_t kick = jkx::SelectKickJK3SP( actor, jkx::PlayerLookEnemy( actor ) );
+			specialPowerSP					= 0;
+			if ( kick != jkx::LS_NONE &&
+				 StartSpecial( jkx::saberMoveData[ kick ].anim, vec3_origin, OffenseRank( ) ) ) {
+				SetState( "Fire", 0 );
+				if ( cmd.rightmove ) {
+					cmd.rightmove = 0;
+				} else {
+					cmd.forwardmove = 0;
+				}
+			}
+			cmd.buttons &= ~BUTTON_ATTACK;
+			return;
+		}
+	}
+	if ( usable && ready && grounded && attacking && !actor.spawnArgs.GetBool( "jump_button_held" ) &&
+		 !jkx::SecondaryStyleJK3SP( actor, moveStyle ) &&
+		 gameLocal.time > actor.spawnArgs.GetInt( "force_rage_recovery" ) && pm_thirdPerson.GetBool( ) &&
+		 !PlayerSaberOpticsActive( actor ) && body.GetWaterLevel( ) < WATERLEVEL_WAIST ) {
+		// Reserve only a supported launch. An explicitly cancelled override
+		// must leave the ordinary jump command for the movement owner.
+		const bool lateral =
+			cmd.rightmove && moveStyle == 7 && rank >= 3 && ( focus ? held : cmd.upmove > 0 ) &&
+			jkx::HiltAttackJK3( actor.spawnArgs, cmd.rightmove > 0 ? "jumpAtkRightMove" : "jumpAtkLeftMove" ) !=
+				jkx::LS_NONE;
+		const bool backward = !cmd.rightmove && cmd.forwardmove < 0 && cmd.upmove > 0 && moveStyle == 7 && rank > 1 &&
+							  !( focus && held ) &&
+							  jkx::HiltAttackJK3( actor.spawnArgs, "jumpAtkBackMove" ) != jkx::LS_NONE;
+		const bool forward	= !cmd.rightmove && cmd.forwardmove > 0 &&
+							  ( moveStyle >= 6 || moveStyle == 3 || moveStyle == 4 ) && rank > 1 &&
+							  ( focus ? held : cmd.upmove > 0 ) &&
+							  jkx::HiltAttackJK3( actor.spawnArgs, "jumpAtkFwdMove" ) != jkx::LS_NONE;
+		if ( ( lateral || forward || backward ) && jkx::EquipmentKataJK3SP( actor, moveStyle ) == jkx::LS_NONE &&
+			 jkx::SpecialReserveJK3SP( actor, backward ? 0 : jkx::SpecialCostJK3SP( focus, false, lateral ) ) ) {
+			jumpAttackFrame = gameLocal.framenum;
+			cmd.upmove		= 0;
+			return;
+		}
 	}
 	if ( !saberMoves.Committed( ) || saberMoves.Phase( ) != jkxSaberMoveController::PHASE_SPECIAL ||
 		 actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != actorAttack ) {
@@ -478,6 +584,22 @@ void jkxWeaponSaber::AdjustAttackJK3( idPlayer &actor ) {
 	const int					elapsed	  = gameLocal.time - saberMoves.StartTime( );
 	const int					remaining = saberMoves.EndTime( ) - gameLocal.time;
 	const jkx::saberMotionJK3_t motion	  = jkx::AttackMotionJK3( saberMoves.Current( ), elapsed, remaining );
+	if ( saberMoves.Current( ) == jkx::LS_A_BACKFLIP_ATK ) {
+		cmd.forwardmove = cmd.rightmove = cmd.upmove = 0;
+		if ( grounded && jkx::BackflipLaunchJK3SP( elapsed, remaining ) ) {
+			idVec3 velocity = idAngles( 0, actor.viewAngles.yaw, 0 ).ToForward( ) * -100.0f;
+			velocity.z		= 180.0f;
+			physics->SetLinearVelocity( velocity );
+			actor.spawnArgs.SetFloat( "jump_start_height", physics->GetOrigin( ) * -physics->GetGravityNormal( ) );
+			actor.spawnArgs.SetBool( "slowMoFall", true );
+			jkx::PlayForceCue( actor, "snd_jump" );
+		}
+		return;
+	}
+	if ( jkx::PullMoveJK3SP( saberMoves.Current( ) ) ) {
+		cmd.forwardmove = cmd.rightmove = cmd.upmove = 0;
+		return;
+	}
 	if ( motion.forward < 0 ) {
 		return;
 	}

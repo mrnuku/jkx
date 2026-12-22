@@ -19,6 +19,7 @@
 #include "../force/Lightning.h"
 #include "../force/Door.h"
 #include "../weapon/WeaponSaber.h"
+#include "../weapon/SpecialContact.h"
 #include "../weapon/SaberEquipment.h"
 #include "../weapon/HiltAnimation.h"
 #include "../weapon/SaberForce.h"
@@ -82,6 +83,8 @@
 
 // Replicate the match setting with Q4's existing server info. Clients
 // must use the server's value for replay, never their local g_speed.
+static idCVar g_debugMelee( "g_debugMelee", "0", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO,
+							"Enable Academy melee kicks and grapples" );
 static idCVar g_speed( "g_speed", "250", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO,
 					   "Base on-foot multiplayer speed in units per second", 0, 32767 );
 
@@ -677,7 +680,11 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	invulnerableTimer		  = 0;
 	wasHidden				  = false;
 	trickFade.time			  = 0;
-	saberLaunchTime			  = -1;
+	grappleUntil			  = 0;
+	predictedKickMP			  = false;
+	if ( gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		jkx::ResetSpecialContactJK3( *this );
+	}
 	pendingTraces.Clear( );
 	replayTime				  = -1;
 	saberIdleWound			  = 0;
@@ -1029,6 +1036,8 @@ void jkxMultiplayerPlayer::ClearInstanceLimbsJK2MP( idEventQueue &queue ) {
 	}
 }
 
+#include "Grapple.inl"
+
 void jkxMultiplayerPlayer::SendInstanceStateMP( idPlayer &viewer ) {
 	// Initial connections get their baseline after all peer spawn messages.
 	if ( !gameLocal.mpGame.IsInGame( viewer.entityNumber ) ) {
@@ -1050,6 +1059,10 @@ void jkxMultiplayerPlayer::SendInstanceStateMP( idPlayer &viewer ) {
 		}
 		if ( !( gameLocal.isListenServer && &viewer == gameLocal.GetLocalPlayer( ) ) &&
 			 actor->WriteInitialDrainMP( msg ) ) {
+			networkSystem->ServerSendReliableMessage( viewer.entityNumber, msg );
+		}
+		if ( !( gameLocal.isListenServer && &viewer == gameLocal.GetLocalPlayer( ) ) &&
+			 actor->WriteInitialGrappleMP( msg ) ) {
 			networkSystem->ServerSendReliableMessage( viewer.entityNumber, msg );
 		}
 		if ( actor->GetGameTitle( ) != jkx::GAME_JK2 ) {
@@ -1269,6 +1282,10 @@ void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int 
 								   int location ) {
 	LeaveEmplaced( );
 	const bool wasDead = pfl.dead;
+	grappleUntil	   = 0;
+	if ( !wasDead && gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		jkx::ResetSpecialContactJK3( *this );
+	}
 	// player_die credits a recent pusher on a lethal fall. The impact
 	// itself remains world damage, without team or attacker modifiers.
 	if ( landingDamage && !wasDead && otherKillerTime > gameLocal.time ) {
@@ -1473,6 +1490,24 @@ void jkxMultiplayerPlayer::SendPrivateDuelMP( ) const {
 #include "Pose.inl"
 
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_GRAPPLE ) {
+		if ( gameLocal.isClient && GetGameTitle( ) == jkx::GAME_JK3 && msg.GetRemainingReadBits( ) == 104 ) {
+			const int life	= msg.ReadLong( );
+			const int start = msg.ReadLong( );
+			const int end	= msg.ReadLong( );
+			const int pose	= msg.ReadByte( );
+			if ( !msg.IsReadOverflowed( ) && life >= predicted.life && life >= grappleLife && start >= 0 &&
+				 end >= start && end - start <= 30000 && pose < grappleClipCountMP &&
+				 ( life > grappleLife || predictedKickMP || start >= grappleStart ) ) {
+				predictedKickMP = false;
+				grappleLife		= life;
+				grappleStart	= start;
+				grappleUntil	= end;
+				grapplePose		= pose;
+			}
+		}
+		return true;
+	}
 	if ( event == EVENT_PRIVATE_DUEL ) {
 		if ( !msg.IsReadOverflowed( ) && msg.GetRemainingReadBits( ) == duelBytes * 8 ) {
 			spawnArgs.SetInt( "privateDuelOpponent", msg.ReadByte( ) );
@@ -1906,7 +1941,6 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	if ( life != predicted.life || health <= 0 || spectating || !IsLocalClient( ) ) {
 		spawnArgs.SetBool( "binoculars_active", false );
-		saberLaunchTime = -1;
 		pendingTraces.Clear( );
 		replayTime = -1;
 	}
@@ -2423,9 +2457,9 @@ static trace_t WallTrace( idPlayer &actor, const idVec3 &feet, const idVec3 &del
 
 #include "../jk3mp/Wall.inl"
 
-int jkxMultiplayerPlayer::KnockDown( ) {
+int jkxMultiplayerPlayer::KnockDown( int duration ) {
 	predicted.hand		= jkx::handExtend_t::Knockdown;
-	predicted.handUntil = gameLocal.time + 1100;
+	predicted.handUntil = gameLocal.time + duration;
 	return predicted.handUntil;
 }
 
@@ -2727,8 +2761,20 @@ void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
 	const bool	 log	 = d_predictionLog.GetBool( ) && gameLocal.isNewFrame;
 	const idVec3 forward = viewAngles.ToForward( );
 	if ( !flight.rank ) {
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && ( spawnArgs.GetInt( "sab_mask1" ) & 2 ) ) {
-			return;
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			if ( SaberStyle( ) == 7 || ( spawnArgs.GetInt( "sab_mask1" ) & 2 ) ) {
+				return;
+			}
+			// A blocked first throw leaves the alternate button available
+			// for a kata later in PM_WeaponLightsaber.
+			const idVec3 origin = jkx::OutcastActorOrigin( *this );
+			const idVec3 extent( 3, 3, 3 );
+			trace_t		 hit;
+			gameLocal.TraceBounds( this, hit, origin, origin + forward * 80.0f, idBounds( -extent, extent ),
+								   MASK_PLAYERSOLID, this );
+			if ( hit.fraction < 1.0f ) {
+				return;
+			}
 		}
 		if ( !flight.Launch( now, ForceRank( "saber_throw" ), predicted.forcePower ) ) {
 			return;
@@ -3466,6 +3512,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	}
 	if ( !gameLocal.isClient || ( IsLocalClient( ) && gameLocal.isNewFrame ) ) {
 		rollGait_t &gait = rollGaits[ gameLocal.framenum % 256 ];
+		gait.launchTime		= -1;
 		gait.itemPress		= { };
 		gait.forceSelection = -1;
 		gait.forceInstance	= GetInstance( );
@@ -3534,6 +3581,14 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		}
 		StopActivePowersMP( );
 		return;
+	}
+	grappleForward = cmd.forwardmove;
+	if ( GrappleUntilMP( ) ) {
+		cmd.forwardmove = 0;
+		cmd.rightmove	= 0;
+		cmd.upmove		= 0;
+		cmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 	}
 	if ( academy ) {
 		UpdateSpace( physics );
@@ -3682,7 +3737,13 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 					 CanSaberJump( ) ) {
 					idVec3 velocity = physics.GetLinearVelocity( );
 					velocity.z		= 250.0f;
-					LaunchSaberAttack( move, velocity );
+					// This is an animation-timed hop. Its cost was paid once
+					// on entry, before either takeoff window opened.
+					physics.SetLinearVelocity( velocity );
+					predicted.jumpStart	 = physics.GetOrigin( ).z;
+					predicted.jumping	 = false;
+					predicted.levitating = false;
+					predicted.jumpMove	 = jkx::jumpMove_t::None;
 					if ( gameLocal.isNewFrame ) {
 						StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, false,
 										  NULL );
@@ -3690,8 +3751,9 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 				}
 			}
 		}
-		if ( academy && ( jkx::ButterflyJK3MP( move ) || jkx::KataAttackJK3MP( move ) ) && moveStart < gameLocal.time &&
-			 moveEnd > gameLocal.time && !jkx::KnockedDown( predicted.hand ) && !predicted.lifted ) {
+		if ( academy && ( jkx::ButterflyJK3MP( move ) || jkx::KataAttackJK3MP( move ) || jkx::StaffJumpMP( move ) ) &&
+			 moveStart < gameLocal.time && moveEnd > gameLocal.time && !jkx::KnockedDown( predicted.hand ) &&
+			 !predicted.lifted ) {
 			const int remaining = moveEnd - gameLocal.time;
 			int		  lift		= 0;
 			if ( jkx::ButterflyJK3MP( move ) ) {
@@ -3700,6 +3762,11 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 				cmd.rightmove						= motion.right;
 				cmd.upmove							= 0;
 				lift								= motion.lift;
+			} else if ( jkx::StaffJumpMP( move ) ) {
+				cmd.forwardmove = remaining >= 100 && gameLocal.time - moveStart >= 250 ? 127 : 0;
+				cmd.rightmove	= 0;
+				cmd.upmove		= 0;
+				lift			= remaining >= 1700 && remaining < 1800 ? 250 : 0;
 			} else {
 				const jkx::kataMotionMP_t motion = jkx::KataMotionJK3MP( move, remaining, cmd.forwardmove );
 				cmd.forwardmove					 = motion.forward;
@@ -3718,6 +3785,25 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 			}
 		}
 		int forward = 0;
+		if ( academy && moveStart < gameLocal.time && moveEnd > gameLocal.time ) {
+			const int remaining = moveEnd - gameLocal.time;
+			if ( jkx::KickMP( move ) || jkx::StabDownMP( move ) || move == jkx::LS_SPINATTACK ||
+				 move == jkx::LS_SPINATTACK_DUAL || move == jkx::LS_A_BACKFLIP_ATK ) {
+				cmd.forwardmove = jkx::StabDownMP( move ) && remaining >= 800 ? 64 : 0;
+				cmd.rightmove	= 0;
+				cmd.upmove		= 0;
+				if ( move == jkx::LS_A_BACKFLIP_ATK && remaining > 800 && gameLocal.time - moveStart >= 400 &&
+					 physics.HasWalkableSupport( ) ) {
+					idVec3 velocity = idAngles( 0, viewAngles.yaw, 0 ).ToForward( ) * -100.0f;
+					velocity.z		= 300.0f;
+					physics.SetLinearVelocity( velocity );
+					predicted.jumpStart = physics.GetOrigin( ).z;
+					if ( gameLocal.isNewFrame ) {
+						StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, false, NULL );
+					}
+				}
+			}
+		}
 		if ( jkx::SpecialSaberInput( move, moveStart, moveEnd, gameLocal.time, forward, academy ) ) {
 			cmd.forwardmove = forward;
 			cmd.rightmove	= 0;
@@ -3814,8 +3900,11 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	if ( academy && weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
 		jkxWeaponSaber				 &saber	 = *static_cast<jkxWeaponSaber *>( weapon );
 		const jkxSaberMoveController &moves	 = saber.HeldMoves( );
-		const bool					  replay = !gameLocal.isNewFrame && moves.Current( ) == jkx::LS_JUMPATTACK_DUAL &&
-											   moves.StartTime( ) == gameLocal.time;
+		const rollGait_t			 &sample = rollGaits[ gameLocal.framenum % 256 ];
+		const bool replay = !gameLocal.isNewFrame && sample.life == predicted.life &&
+							sample.frame == gameLocal.framenum && sample.launchTime == gameLocal.time &&
+							sample.launchTime > processedCommandTime && !predicted.rejected.attack &&
+							!predicted.rejected.jump && sample.launchMove == jkx::LS_JUMPATTACK_DUAL;
 		// PM_SaberDualJumpAttackMove defers takeoff to the animation. Suppress
 		// native jump input only when the forward attack can take the command.
 		const bool busy = weapon->GetNextAttackTime( ) > gameLocal.time || GetCurrentWeapon( ) != GetIdealWeapon( ) ||
@@ -3826,7 +3915,11 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 			jkx::DualJumpAttackJK3MP( SaberStyle( ), moves.Current( ), cmd.forwardmove, cmd.rightmove,
 									  ( cmd.buttons & BUTTON_ATTACK ) != 0, cmd.upmove > 0 || predicted.jumpHeld,
 									  physics.GetLinearVelocity( ).z, busy, predicted.forcePower );
-		if ( replay || ( request && CanSaberJump( ) && saber.PrepareDualJumpJK3MP( physics ) ) ) {
+		const int  replacement = request ? jkx::HiltAttackJK3( spawnArgs, "jumpAtkFwdMove" ) : -1;
+		const bool prepared	   = request && CanSaberJump( ) && predicted.enhancement.rageRecovery < gameLocal.time &&
+								 replacement != jkx::LS_NONE && replacement != jkx::LS_A_T2B &&
+								 saber.PrepareDualJumpJK3MP( physics );
+		if ( replay || ( prepared && SaberStyle( ) == 6 && replacement < 0 ) ) {
 			cmd.upmove = 0;
 		}
 	}
@@ -3911,9 +4004,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	}
 }
 
-void jkxMultiplayerPlayer::DrainDualJumpJK3MP( ) {
-	predicted.forcePower = Max( 0, predicted.forcePower - jkx::saberAltAttackPowerFB );
-}
+#include "SaberSpecial.inl"
 
 bool jkxMultiplayerPlayer::CanSaberJump( ) const {
 	return !predicted.jetpack.active && predicted.jumpMove == jkx::jumpMove_t::None &&
@@ -3990,14 +4081,10 @@ jkx::saberMoveName_t jkxMultiplayerPlayer::CartwheelAttackJK3MP( int style ) {
 		return jkx::LS_NONE;
 	}
 	const idPhysics_Player &physics = *static_cast<idPhysics_Player *>( GetPlayerPhysics( ) );
-	const idVec3			origin	= physics.GetOrigin( );
-	trace_t					ground;
-	gameLocal.TraceBounds( this, ground, origin, origin + physics.GetGravityNormal( ) * 4096.0f, physics.GetBounds( ),
-						   MASK_SOLID, this );
 	return jkx::CartwheelAttackJK3MP( style, jkx::PairedStyleJK3MP( spawnArgs ), usercmd.rightmove,
 									  ( usercmd.buttons & BUTTON_ATTACK ) != 0,
 									  usercmd.upmove > 0 || predicted.jumpHeld, physics.GetLinearVelocity( ).z,
-									  ground.fraction * 4096.0f, predicted.forcePower );
+									  GroundDistanceMP( ), predicted.forcePower );
 }
 
 void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const idVec3 &velocity ) {
@@ -4010,17 +4097,19 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 	if ( restricted ) {
 		launch.z = physics->GetLinearVelocity( ).z;
 	}
-	physics->SetLinearVelocity( launch );
+	predicted.forcePower = Max( 0, predicted.forcePower - saberSpecialCost );
+	if ( launch != vec3_origin ) {
+		physics->SetLinearVelocity( launch );
+	}
 	// Raven's MP PM_SaberJumpAttackMove records takeoff height so returning to
 	// the same height costs no fall damage. A ground lunge keeps the old reference.
-	if ( move != jkx::LS_A_LUNGE && !restricted ) {
+	if ( launch != vec3_origin && move != jkx::LS_A_LUNGE && move != jkx::LS_A_BACKFLIP_ATK && !restricted ) {
 		predicted.jumpStart	 = physics->GetOrigin( ) * -physics->GetGravityNormal( );
 		predicted.jumping	 = false;
 		predicted.levitating = false;
 		predicted.jumpMove	 = jkx::jumpMove_t::None;
 	}
 	if ( jkx::CartwheelJK3MP( move ) ) {
-		predicted.forcePower = Max( 0, predicted.forcePower - jkx::saberAltAttackPowerLR );
 		if ( jkx::AerialAttackJK3MP( move ) && !restricted ) {
 			StartJumpMove( move == jkx::LS_JUMPATTACK_ARIAL_RIGHT ? jkx::jumpMove_t::AerialRight
 																  : jkx::jumpMove_t::AerialLeft );
@@ -4037,9 +4126,11 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 		}
 	}
 	if ( gameLocal.isNewFrame ) {
-		saberLaunchMove		= move;
-		saberLaunchTime		= gameLocal.time;
-		saberLaunchVelocity = velocity;
+		rollGait_t &sample	  = rollGaits[ gameLocal.framenum % 256 ];
+		sample.launchTime	  = gameLocal.time;
+		sample.launchCost	  = saberSpecialCost;
+		sample.launchMove	  = move;
+		sample.launchVelocity = velocity;
 		if ( d_predictionLog.GetBool( ) ) {
 			gameLocal.Printf( "JKX_SABER_LAUNCH slot=%d time=%d move=%d velocity=%.1f,%.1f,%.1f\n", entityNumber,
 							  gameLocal.time, int( move ), velocity.x, velocity.y, velocity.z );
@@ -4351,6 +4442,13 @@ void jkxMultiplayerPlayer::CrashLandDamageMP( const idPhysics_Player &physics, f
 
 void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd ) {
 	if ( gameLocal.isServer ) {
+		if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+			usercmd_t contact = cmd;
+			if ( GrappleUntilMP( ) && grapplePose == 0 ) {
+				contact.forwardmove = grappleForward;
+			}
+			jkx::UpdateSpecialContactJK3( *this, contact );
+		}
 		int *const timers[] = { &lightUntil, &darkUntil, &boonUntil, &ysalamiriUntil };
 		for ( int *timer : timers ) {
 			if ( *timer < gameLocal.time ) {
@@ -4418,15 +4516,6 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		}
 	}
 
-	// Weapon playback runs on new frames only. Restore its one-time Force
-	// cost on the accepted command after movement, just as on the server.
-	if ( gameLocal.isClient && IsLocalClient( ) && !gameLocal.isNewFrame && health > 0 && !spectating &&
-		 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
-		const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
-		if ( moves.Current( ) == jkx::LS_JUMPATTACK_DUAL && moves.StartTime( ) == gameLocal.time ) {
-			DrainDualJumpJK3MP( );
-		}
-	}
 	if ( gameLocal.isClient && IsLocalClient( ) && d_predictionLog.GetBool( ) && gameLocal.usercmds &&
 		 cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 		for ( int i = 0; i < gameLocal.numClients; ++i ) {
@@ -4479,20 +4568,16 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		predicted.jumping	 = false;
 		predicted.levitating = false;
 	}
-	// Use the original command's launch instead of tracing a moving opponent again.
-	if ( gameLocal.isClient && !gameLocal.isNewFrame && saberLaunchTime == gameLocal.time && weapon &&
-		 weapon->IsType( jkxWeaponSaber::Type ) && health > 0 && !spectating ) {
-		const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
-		if ( jkx::CartwheelJK3MP( saberLaunchMove ) && !predicted.rejected.attack && !predicted.rejected.jump &&
-			 processedCommandTime < saberLaunchTime && CanSaberJump( ) &&
-			 predicted.forcePower >= jkx::saberAltAttackPowerLR &&
-			 ( jkx::AerialAttackJK3MP( saberLaunchMove ) ||
-			   ( moves.StartTime( ) == saberLaunchTime && moves.Current( ) == saberLaunchMove ) ) ) {
-			LaunchSaberAttack( saberLaunchMove, saberLaunchVelocity );
-		} else if ( moves.StartTime( ) == saberLaunchTime && moves.Current( ) >= jkx::LS_A_LUNGE &&
-					moves.Current( ) <= jkx::LS_A_FLIP_SLASH ) {
-			LaunchSaberAttack( moves.Current( ), saberLaunchVelocity );
-		}
+	// Weapon playback is new-frame only. Replay the accepted command's
+	// expense and impulse once after physics, without tracing a moved target.
+	const rollGait_t &sample = rollGaits[ gameLocal.framenum % 256 ];
+	if ( gameLocal.isClient && IsLocalClient( ) && !gameLocal.isNewFrame && sample.frame == gameLocal.framenum &&
+		 sample.life == predicted.life && sample.launchTime == gameLocal.time &&
+		 processedCommandTime < sample.launchTime && !predicted.rejected.attack && !predicted.rejected.jump &&
+		 health > 0 && !spectating && predicted.forcePower >= sample.launchCost && weapon &&
+		 weapon->IsType( jkxWeaponSaber::Type ) ) {
+		saberSpecialCost = sample.launchCost;
+		LaunchSaberAttack( sample.launchMove, sample.launchVelocity );
 	}
 	if ( d_predictionLog.GetBool( ) ) {
 		// Record the first visible frame regardless of whether replay, a snapshot or a
@@ -5632,6 +5717,9 @@ void jkxMultiplayerPlayer::RequestTaunt( jkx::taunt_t taunt ) {
 }
 
 bool jkxMultiplayerPlayer::FullBodyTaunt( const char *clip ) {
+	if ( clip && clip == GrapplePoseMP( ) ) {
+		return true;
+	}
 	if ( clip && !idStr::Cmp( clip, "BOTH_MEDITATE_END" ) ) {
 		return true;
 	}
@@ -5693,6 +5781,9 @@ int jkxMultiplayerPlayer::GestureTime( ) const {
 }
 
 const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
+	if ( const char *grapple = GrapplePoseMP( ) ) {
+		return grapple;
+	}
 	if ( const char *dodge = DodgePoseMP( ) ) {
 		return dodge;
 	}

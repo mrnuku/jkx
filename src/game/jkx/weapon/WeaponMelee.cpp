@@ -7,6 +7,8 @@
 #include "../ai/Sentry.h"
 #include "../../anim/Anim_Library.h"
 #include "../sp/weapon/Melee.h"
+#include "../jk3sp/weapon/Kick.h"
+#include "../sp/LookEnemy.h"
 
 CLASS_DECLARATION( rvWeapon, jkxWeaponMelee )
 END_CLASS
@@ -148,6 +150,34 @@ stateResult_t jkxWeaponMelee::State_Idle( const stateParms_t &parms ) {
 		return SRESULT_WAIT;
 	}
 	idAnimator *animator  = owner->GetAnimator( );
+	if ( owner->GetGameTitle( ) == jkx::GAME_JK3 && alternate && cvarSystem->GetCVarBool( "g_debugMelee" ) ) {
+		const bool	grab = ( owner->usercmd.buttons & BUTTON_ATTACK ) != 0;
+		const char *pose = "BOTH_KYLE_GRAB";
+		if ( grab ) {
+			if ( !owner->GetPhysics( )->HasGroundContacts( ) ) {
+				return SRESULT_WAIT;
+			}
+		} else {
+			if ( owner->oldButtons & BUTTON_ZOOM ) {
+				return SRESULT_WAIT;
+			}
+			const jkx::saberMoveName_t kick = jkx::SelectKickJK3SP( *owner, jkx::PlayerLookEnemy( *owner ) );
+			if ( kick == jkx::LS_NONE ) {
+				return SRESULT_WAIT;
+			}
+			pose = jkx::saberMoveData[ kick ].anim;
+		}
+		const int clip = animator->GetAnim( pose );
+		if ( clip && owner->StartSaberAttackPose( clip, 0, true ) ) {
+			nextAttackTime = animator->CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) + ( grab ? 200 : 0 );
+			owner->spawnArgs.Set( "meleeSpecial", pose );
+			owner->spawnArgs.SetInt( "meleeSpecialUntil", nextAttackTime );
+			if ( grab ) {
+				owner->spawnArgs.SetInt( "jkGrabUntil", nextAttackTime );
+			}
+		}
+		return SRESULT_WAIT;
+	}
 	const int	animation = jkx::PickMeleeAnimSP( *owner, alternate, false );
 	if ( !animation ) {
 		return SRESULT_WAIT;

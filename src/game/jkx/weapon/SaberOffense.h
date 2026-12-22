@@ -204,7 +204,8 @@ inline bool InSpecialJump( const char *torso ) {
 
 inline bool SaberSweepUsesArc( saberMoveName_t move, const char *torso, bool slowed, bool academy = false ) {
 	if ( ( move >= LS_A_TL2BR && move <= LS_A_FLIP_SLASH ) || ( slowed && SaberInTransitionAny( move, academy ) ) ||
-		 SaberInSpecialAttack( torso ) || SpinningSaberAnim( torso ) ) {
+		 SpecialAttackForVariant( torso, academy ? gameVariant_t::JK3SP : gameVariant_t::JK2SP ) ||
+		 SpinningSaberAnim( torso ) ) {
 		return true;
 	}
 	return InSpecialJump( torso );

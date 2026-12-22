@@ -1674,7 +1674,11 @@ static_assert( CheckSaberSpeedReplayMP( ) );
 #include "SaberActivationMPTest.inl"
 #include "SaberStyleSPTest.inl"
 #include "SaberChainTest.inl"
+#include "HiltAttackTest.inl"
+#include "SaberSpecialSPTest.inl"
 #include "SaberInputMPTest.inl"
+#include "SaberSpecialMPTest.inl"
+#include "SaberSpecialContactTest.inl"
 #include "SaberInputSPTest.inl"
 #include "SaberPlaybackTest.inl"
 #include "SaberStyleMPTest.inl"
@@ -3916,7 +3920,7 @@ static_assert( !jkx::LearnHolocronSP( -1, 0, false ) && !jkx::LearnHolocronSP( 4
 #include "F5NetworkTest.inl"
 
 int main( ) {
-	if ( !CheckSaberChains( ) ) {
+	if ( !CheckSaberChains( ) || !CheckHiltAttackNames( ) ) {
 		return 1;
 	}
 #include "ForceTargetSPTest.inl"

@@ -779,6 +779,9 @@ void idGameLocal::ServerWriteInitialReliableMessages( int clientNum ) {
 			if ( actor->WriteInitialDrainMP( outMsg ) ) {
 				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
 			}
+			if ( actor->WriteInitialGrappleMP( outMsg ) ) {
+				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
+			}
 			if ( actor->WriteInitialEquipmentMP( outMsg ) ) {
 				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
 			}

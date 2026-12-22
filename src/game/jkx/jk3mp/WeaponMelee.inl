@@ -28,6 +28,10 @@ void jkxWeaponMelee::ReceivePunch( int punch, int deadline ) {
 }
 
 void jkxWeaponMelee::FireMeleeJK3MP( bool alternate ) {
+	if ( alternate && owner->IsType( jkxMultiplayerPlayer::Type ) &&
+		 static_cast<jkxMultiplayerPlayer *>( owner )->TryMeleeSpecialMP( ) ) {
+		return;
+	}
 	const int punch = punchNumber == 1 && gameLocal.time - punchDeadline < gameLocal.GetMSec( ) ? 2 : 1;
 	if ( !owner->GetAnimator( )->GetAnim( punch == 2 ? "BOTH_MELEE2" : "BOTH_MELEE1" ) ) {
 		return;

@@ -2,6 +2,7 @@
 // (PM_AdjustAngleForWallRun), Raven Software. Q4 integrates the resulting velocity.
 #include "../gamesys/Animation.h"
 #include "../gamesys/Jump.h"
+#include "../weapon/SpecialContact.h"
 #include "../movement/Movement.h"
 #include "../jk3sp/Movement.h"
 #include "force/Jump.h"
@@ -222,6 +223,7 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 	hull[ 1 ].z			   = hull[ 0 ].z + 24;
 	idVec3		velocity   = physics.GetLinearVelocity( );
 	const char *next	   = NULL;
+	int			kickTarget = ENTITYNUM_NONE;
 	bool		charge	   = true;
 	if ( wallRun && !takeoff ) {
 		const int remaining = args.GetInt( "jump_pose_end" ) - gameLocal.time;
@@ -262,7 +264,11 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 			return;
 		}
 		const trace_t wall = JumpTrace( player, hull, from, side * 16, CONTENTS_SOLID );
-		if ( wall.fraction >= 1 || wall.c.normal * -side <= 0.7f ) {
+		// Outcast deliberately omits CONTENTS_BODY here. Only a solid
+		// non-brush entity can supply a takeoff kick without a wall normal.
+		idEntity  *hit	 = wall.fraction < 1 ? gameLocal.GetTraceEntity( wall ) : NULL;
+		const bool actor = state.variant == gameVariant_t::JK2SP && hit && hit->IsType( idActor::Type );
+		if ( wall.fraction >= 1 || ( !actor && wall.c.normal * -side <= 0.7f ) ) {
 			return;
 		}
 		if ( input.forwardmove > 0 && ( state.Academy( ) || wall.c.normal.z == 0 ) ) {
@@ -274,6 +280,9 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 				return;
 			}
 			next	   = rightSide ? "BOTH_WALL_FLIP_RIGHT" : "BOTH_WALL_FLIP_LEFT";
+			if ( actor ) {
+				kickTarget = hit->entityNumber;
+			}
 			velocity   = -side * 150;
 			velocity.z = JK2_JUMP_STRENGTHS[ 2 ] / 2.25f;
 		}
@@ -297,6 +306,10 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 	// Preserve the animation variant draw during selection. The chosen clip
 	// must also load before committing the impulse and Force cost.
 	if ( next && player.GetAnimator( )->GetAnim( next ) && SetJumpPose( player, next ) ) {
+		if ( kickTarget != ENTITYNUM_NONE ) {
+			// Raven measures the rebound before applying vertPush.
+			WallKickJK2( player, kickTarget, -side * 150 + idVec3( 0, 0, incoming.z ) );
+		}
 		physics.SetLinearVelocity( velocity );
 		args.SetBool( "slowMoFall", true );
 		args.Delete( "jump_extend" );
