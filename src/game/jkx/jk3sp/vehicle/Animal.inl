@@ -12,31 +12,54 @@ static int AnimalNeighbor( idAAS &aas, int area ) {
 }
 
 jkxMount *jkxMount::AnimalUpdateLeader( ) {
-	const idVec3		  origin = physicsObj.GetOrigin( );
-	idEntityPtr<jkxMount> previous;
-	previous.SetSpawnId( spawnArgs.GetInt( "animalLeader" ) );
-	jkxMount *leader   = NULL;
-	float	  distance = Square( 800.0f );
+	const idVec3 origin	  = physicsObj.GetOrigin( );
+	const int	 self	  = gameLocal.GetSpawnId( this );
+	const int	 old	  = spawnArgs.GetInt( "animalLeader" );
+	int			 leaders  = 0;
+	jkxMount	*closest  = NULL;
+	jkxMount	*previous = NULL;
+	float		 nearest  = 0.0f;
+	// Self references form the pack list. Use spawn IDs so newly spawned
+	// animals cannot inherit a removed leader's followers on slot reuse.
 	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
 		if ( ent == this || !ent->IsType( jkxMount::Type ) || ent->health <= 0 ||
 			 idStr::Icmp( ent->spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
 			continue;
 		}
 		jkxMount *other = static_cast<jkxMount *>( ent );
-		if ( other->HasDrivers( ) || other->spawnArgs.GetInt( "animalLeader" ) || other->vfl.scripted ) {
+		if ( other->HasDrivers( ) || other->vfl.scripted ) {
 			continue;
 		}
-		const float range = ( other->physicsObj.GetOrigin( ) - origin ).LengthSqr( );
-		if ( previous == other && range <= Square( 1000.0f ) ) {
-			return other;
+		const int id = gameLocal.GetSpawnId( other );
+		if ( id == old ) {
+			previous = other;
 		}
-		if ( range < distance ) {
-			distance = range;
-			leader	 = other;
+		if ( other->spawnArgs.GetInt( "animalLeader" ) != id ) {
+			continue;
+		}
+		++leaders;
+		const float range = ( other->physicsObj.GetOrigin( ) - origin ).LengthSqr( );
+		if ( !closest || range < nearest ) {
+			nearest = range;
+			closest = other;
 		}
 	}
-	spawnArgs.SetInt( "animalLeader", leader ? gameLocal.GetSpawnId( leader ) : 0 );
-	return leader;
+	// Check for a closer pack before retaining the old leader. If that
+	// leader joined another pack, follow its new leader one link at a time.
+	int selected = 0;
+	if ( closest && jkx::JoinAnimalPack( nearest ) ) {
+		selected = gameLocal.GetSpawnId( closest );
+	} else if ( previous ) {
+		selected = previous->spawnArgs.GetInt( "animalLeader" );
+		if ( selected == old && jkx::LeaveAnimalPack( ( previous->physicsObj.GetOrigin( ) - origin ).LengthSqr( ) ) ) {
+			selected = 0;
+		}
+	} else if ( jkx::CanLeadPack( leaders ) ) {
+		selected = self;
+	}
+	spawnArgs.SetInt( "animalLeader", selected );
+	idEntityPtr<jkxMount> leader;
+	return selected != self && leader.SetSpawnId( selected ) ? leader.GetEntity( ) : NULL;
 }
 
 // STEER::FollowLeader stores one shared trailing point on the leader.
@@ -128,8 +151,18 @@ void jkxMount::AnimalDefault( ) {
 		const float	 leaderSpeed = leader->physicsObj.GetLinearVelocity( ).Length( );
 		// The range check samples the previous shared follow position.
 		// A distant follower still paths back to a stationary leader.
-		const bool	 local = ( leader->spawnArgs.GetVector( "followPos" ) - origin ).LengthSqr( ) < Square( 1000.0f );
+		bool		 local = ( leader->spawnArgs.GetVector( "followPos" ) - origin ).LengthSqr( ) < Square( 1000.0f );
 		const idVec3 follow		 = AnimalFollowPoint( *leader, origin, radius, leaderSpeed );
+		int			 destination = 0;
+		if ( !local && area ) {
+			destination = aas->PointReachableAreaNum( follow, physicsObj.GetBounds( ), AREA_REACHABLE_WALK );
+			for ( const idReachability *reach = aas->GetFile( )->GetArea( area ).reach; reach; reach = reach->next ) {
+				if ( reach->travelType == TFL_WALK && reach->toAreaNum == destination ) {
+					local = true;
+					break;
+				}
+			}
+		}
 		idVec3		 seek		 = vec3_origin;
 		if ( !local || now - leader->spawnArgs.GetInt( "animalLastMove" ) <= 500 ) {
 			seek				 = follow - origin;
@@ -137,8 +170,6 @@ void jkxMount::AnimalDefault( ) {
 			const float distance = seek.Normalize( );
 			seek *= Min( 1.0f, distance / 50.0f ) * ( leaderSpeed > 0 ? Min( 1.0f, leaderSpeed / maximum ) : 1.0f );
 			if ( !local && area ) {
-				const int destination =
-					aas->PointReachableAreaNum( follow, physicsObj.GetBounds( ), AREA_REACHABLE_WALK );
 				aasPath_t path;
 				if ( destination &&
 					 aas->WalkPathToGoal( path, area, origin, destination, follow, TFL_WALK | TFL_AIR ) ) {
