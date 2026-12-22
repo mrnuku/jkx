@@ -25,6 +25,12 @@ void specialistFire() {
     actor.attack("tusken_rifle", "rhand");
     sys.println("SPECIALIST_COMPLETE");
 }
+void endSpecialistFire() {
+    entity actor = sys.getEntity("q3_combat_actor_spawner_616_actor");
+    actor.setKey("force_fire", "0");
+    actor.setKey("weapon_none", "1");
+    actor.setKey("no_ranged_fire", "1");
+}
 void strikeStaff() {
     $staff_user.setKey("weapon_none", "0");
     $staff_user.setKey("no_ranged_fire", "0");
@@ -53,6 +59,9 @@ def run(q4):
     commands = ["developer 1", "g_skill 1", "g_debugWeapon 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "devmap jk3/yavin1b", "waitMsec 10000", "god", "notarget", "echo BEGIN_SPECIALIST",
                 "testMission call specialistFire configs/" + unit.name, "waitMsec 4500",
+                # The final rifle attack equips Rosh. Forced primary fire would
+                # keep generating staff swings in the global frame-command log.
+                "testMission call endSpecialistFire",
                 'spawn func_static name floor_probe angle 0 origin "294 -4843 900" mins "-1200 -1200 -10" maxs "1200 1700 0" solid 1',
                 "setviewpos 294 -4843 978 3 0 0", "waitMsec 500",
                 'spawn rosh_penin_noforce name staff_user team 0 npc_class tusken origin "400 -4643 905" angle 0 weapon_none 0 force_fire 0 ignore_enemies 1 passive 1 neverDormant 1',
@@ -61,8 +70,10 @@ def run(q4):
                 "waitMsec 700", "g_showFrameCmds 1", "echo BEGIN_LUNGE", "testMission call strikeStaff", "waitMsec 1650",
                 "echo BEGIN_STICK", "testMission call strikeStick", "waitMsec 1600",
                 "echo REPEAT_STICK", "testMission call strikeStick", "waitMsec 1600", "echo END_STICK", "g_showFrameCmds 0"]
-    for i in range(1, 5):
-        commands += [f'spawn rosh_penin_noforce name victim{i} team 1 health 1000 ignore_enemies 1 origin "{294 + i * 120} -4843 905" angle 180 passive 1 neverDormant 1']
+    # Keep the first three targets in the torso band of the same descending
+    # ray. At 360 units the shot strikes a leg and scales the damage to 3/4.
+    for i, distance in enumerate((120, 180, 240, 300), 1):
+        commands += [f'spawn rosh_penin_noforce name victim{i} team 1 health 1000 ignore_enemies 1 origin "{294 + distance} -4843 905" angle 180 passive 1 neverDormant 1']
     commands += ["give weaponnum 13", "give ammo", "testWeaponScope weapon_concussion_rifle", "waitMsec 1600",
                  "testMission call healthSample", "wait 10", "openq4_testInput 75 zoom", "waitMsec 500",
                  "testMission call healthSample", "waitMsec 4000",
@@ -79,8 +90,9 @@ def run(q4):
         cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
         (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                         180, visible=True)
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
+                         ["+set", "in_mouse", "0", "+set", "in_joystick", "0", "+exec", "configs/" + cfg.name],
+                         180, visible=True, render_api="vulkan")
     finally:
         cfg.unlink(missing_ok=True)
         unit.unlink(missing_ok=True)

@@ -452,6 +452,8 @@ Reuse N0–N9 wherever the same decisions apply. Give each specialist its own ve
 
 [N18 actor integration](../jkx-npc-source-inventory.md#n18-actor-integration) covers three of seven intake outcomes at source. Four remain partial. N19 owns the integrated Vulkan checks for actor imports, flight, Wampa retention, infantry fire and late join. J8 owns thrown hilt and arena saber execution.
 
+[N19 specialist qualification](../jkx-npc-source-inventory.md#n19-specialist-qualification) records Vulkan Galak, Kothos, infantry, bounty hunter, droid and Wampa trials. J8 owns outstanding saber execution.
+
 | ID | Scope | Acceptance |
 |---|---|---|
 | N10 | Stormtroopers, officers, snipers and grenadiers | Check squad orders, aiming delays, relocation and explosive safety. |

@@ -11,20 +11,41 @@ import jkx_mp_prediction as net
 
 ARENA = "jk3/pit_mp_replication"
 ACTORS = {"r5d2": 1100, "wampa": 128}
+# The east platform spans x=1008..1248 and y=-1184..-992. Leave separate
+# sight lines to both existing deathmatch starts on the opposite platform.
+SCENARIOS = {
+    "default": {kind: (x, -1080) for kind, x in ACTORS.items()},
+    "droids": {
+        "r2d2": (1056, -1144), "r2d2_imp": (1130, -1144), "gonk": (1204, -1144),
+        "r5d2": (1056, -1080), "r5d2_imp": (1130, -1080),
+        "protocol": (1056, -1016), "protocol_imp": (1130, -1016),
+    },
+    "infantry": {"stormtrooper": (1100, -1144), "stcommander": (1100, -1080), "stofficer": (1100, -1016)},
+}
+WEAPONS = {"stormtrooper": "weapon_e11", "stcommander": "weapon_repeater", "stofficer": "weapon_flechette"}
 POSE = re.compile(
     r"JKX_NPC_POSE role=(\w+) entity=(\d+) spawn=(-?\d+) name=(\S+) type=(\w+) model=(\S+) "
     r"time=(\d+) origin=([-\d.,]+) yaw=[-\d.]+ channel=(\d+) anim=(\S+) start=(-?\d+) frame=(\d+)"
 )
 
 
-def overlay(cleanup):
+def overlay(cleanup, scenario="default"):
     relative = Path("jkx/maps") / (ARENA + ".map")
     # Packaged maps take precedence over a same-name profile map.
     source = net.RUNTIME / "jkx/maps/jk3/pit_mp_contact.map"
     data = source.read_bytes()
-    for kind, x in ACTORS.items():
+    if scenario != "default":
+        declarations = net.RUNTIME / "jkx/def/jk3_arena_npcs.def"
+        if declarations.is_file():
+            available = set(re.findall(r"(?m)^entityDef\s+jk3_arena_npc_(\w+)\s*\{",
+                                       declarations.read_text(errors="replace")))
+            missing = SCENARIOS[scenario].keys() - available
+            if missing:
+                raise RuntimeError(f"Staged arena-actors missing {sorted(missing)} in {declarations}")
+    facing = '"angle" "180"\n' if scenario == "infantry" else ""
+    for kind, (x, y) in SCENARIOS[scenario].items():
         data += (f'\n{{\n"classname" "jk3_arena_npc_{kind}"\n"name" "probe_{kind}"\n'
-                 f'"origin" "{x} -1080 220"\n}}\n').encode()
+                 f'"origin" "{x} {y} 220"\n{facing}}}\n').encode()
     # Keep the staged geometry, collision and declarations identical on all peers.
     for role in ("server", "client1", "client2"):
         path = net.OUT / role / relative
@@ -51,13 +72,40 @@ def samples(log, role, kind):
     return result
 
 
-def verify(server_log, clients):
+def verify_join(kind, identity, authority, peers):
+    entity, spawn = identity
+    if not re.search(rf"JKX_NPC_BEGIN entity={entity} type={kind} team=\d+ hp=[1-9]\d* ", authority):
+        raise RuntimeError(f"No live server begin for {kind} entity={entity}")
+    first_ticks = sorted({tick for key, group in samples(peers[0], "replica", kind).items()
+                          if key[:2] == identity for tick, _, _, name in group if name == "probe_" + kind})
+    snaps = [tick for key, group in samples(peers[1], "snap", kind).items()
+             if key[:2] == identity for tick, _, _, name in group if name == "probe_" + kind]
+    if len(first_ticks) < 2 or not snaps or min(snaps) <= first_ticks[1]:
+        raise RuntimeError(f"Missing late snap for {kind} spawn={spawn}: first={first_ticks[:2]} snaps={snaps}")
+    print(f"late join {kind} spawn={spawn} first={first_ticks[1]} snap={min(snaps)}")
+
+
+def verify_fire(authority):
+    for kind, weapon in WEAPONS.items():
+        cue = f"WEAPON_CUE actor=probe_{kind} weapon={weapon} alt=0 "
+        if cue not in authority:
+            raise RuntimeError(f"No authoritative {weapon} fire by probe_{kind}")
+        print(f"server {kind} {weapon} shots={authority.count(cue)}")
+    # The shared bolt launcher logs actual post-launch velocity and damage.
+    bolts = re.findall(r"E11_LAUNCH time=\d+ shooter=probe_stormtrooper speed=(\d+) damage=(\d+)", authority)
+    if not bolts or any(damage != "10" or abs(int(speed) - 2300) > 2 for speed, damage in bolts):
+        raise RuntimeError(f"Unexpected Academy NPC E-11 launches: {bolts[:8]}")
+
+
+def verify(server_log, clients, scenario="default"):
     authority = server_log.read_text(errors="replace")
     peers = [path.read_text(errors="replace") for path in clients]
     for path, data in zip(clients, peers):
         if re.search(r"JKX_NPC_(?:AI |BEGIN |POSE role=server )", data):
             raise RuntimeError(f"Replica executed authoritative NPC logic in {path}")
-    for kind in ACTORS:
+    if scenario == "infantry":
+        verify_fire(authority)
+    for kind in SCENARIOS[scenario]:
         server = samples(authority, "server", kind)
         if kind == "wampa":
             # A short pursuit can finish between run samples. Measure travel
@@ -72,6 +120,8 @@ def verify(server_log, clients):
             replica = samples(data, "replica", kind)
             for key in sorted(server.keys() & replica.keys(), key=lambda k: (int(k[4]), k[2])):
                 entity, spawn, channel, anim, start = key
+                if scenario == "infantry" and (channel != "1" or anim != "BOTH_ATTACK3"):
+                    continue
                 if first and first != (entity, spawn):
                     continue
                 if f"JKX_NPC_AI role=server entity={entity} " not in authority:
@@ -81,7 +131,7 @@ def verify(server_log, clients):
                 for tick, pos, frame, name in replica[key]:
                     # The R5 must stay on the platform. A pursuing Wampa can
                     # reach the lower floor before the late joiner arrives.
-                    if name != "probe_" + kind or (kind == "r5d2" and pos[2] < 192):
+                    if name != "probe_" + kind or ((scenario != "default" or kind == "r5d2") and pos[2] < 192):
                         continue
                     if kind == "wampa" and pos[0] < 176:
                         continue
@@ -98,13 +148,19 @@ def verify(server_log, clients):
             else:
                 raise RuntimeError(f"Missing matching {kind} authority/replica pose in {clients[index-1]}: "
                                    f"server={list(server)[-6:]} replica={list(replica)[-6:]}")
+        if scenario != "default":
+            verify_join(kind, first, authority, peers)
 
 
 def run(args):
     settings = dict(r_renderApi="vulkan", developer=1, com_showFPS=1, com_showLightCount=1,
                     net_clientServerTimeout=240, net_serverClientTimeout=240)
     with ExitStack() as cleanup:
-        overlay(cleanup)
+        overlay(cleanup, args.scenario)
+        if args.scenario == "infantry":
+            # Keep both targets alive during the late join. This is a firing
+            # and replication check, not an assertion about player damage.
+            settings.update(g_spawnInvulnerability=60000, g_debugWeapon=1)
         jobs = []
         logs = []
         try:
@@ -124,13 +180,16 @@ def run(args):
                 net.wait(client, path, f"JKX_STYLE_SPAWN slot={slot} ", timeout=420, server=server)
                 # Only launch the late joiner after both actors are already
                 # animating on the first client, beyond the initial snap.
-                for kind in ACTORS:
+                for kind in SCENARIOS[args.scenario]:
                     row = rf"JKX_NPC_POSE role=replica [^\n]* type={kind} model=\S+ time="
                     net.wait(client, path, re.compile(row + r"(\d+) .*?" + row + r"(?!\1 )\d+ ", re.S),
                              timeout=60, server=server)
+                    if args.scenario == "infantry":
+                        attack = row + r"\d+ [^\n]* channel=1 anim=BOTH_ATTACK3 "
+                        net.wait(client, path, re.compile(attack), timeout=30, server=server)
             if any(job.poll() is not None for job in jobs):
                 raise RuntimeError("A peer exited before late-join verification")
-            verify(log, logs)
+            verify(log, logs, args.scenario)
         finally:
             for proc in reversed(jobs):
                 if proc.poll() is None:
@@ -142,6 +201,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--x", type=int, default=3840)
+    parser.add_argument("--scenario", choices=SCENARIOS, default="default",
+                        help="Default R5/Wampa pair, arena droid cast, or infantry firing across Pit")
     parser.set_defaults(lock=None, hud=None, hud_arena=False, deploy=False, packs=False, empty=False,
                         charge_guard=False, kick=False)
     options = parser.parse_args()

@@ -26,6 +26,8 @@ class SpecialistJobs(unittest.TestCase):
         for task, (scene, declaration, _) in TASKS.items():
             owned = local_outputs(scene, declaration)
             self.assertTrue(owned.fullmatch(declaration))
+            self.assertTrue(owned.fullmatch(f"sound/jk3_{scene}_npc_wampa.sndshd"))
+            self.assertEqual(bool(owned.fullmatch("sound/jk3_arena_r2d2.sndshd")), task == "arena-actors")
             self.assertTrue(owned.fullmatch(f"models/jk3/{scene}_npc_wampa.md5mesh"))
             self.assertFalse(owned.fullmatch("def/jk3_duelists.def"))
             self.assertEqual(bool(owned.fullmatch("sound/jk3/arena_r5d2_pain25.wav")), task == "arena-actors")

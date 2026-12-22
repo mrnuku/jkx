@@ -45,6 +45,9 @@ def local_outputs(scene, declaration):
     stem = rf"{scene}_npc_[a-z0-9_]+"
     return re.compile("|".join((
         re.escape(declaration),
+        rf"sound/jk3_{stem}\.sndshd",
+        r"sound/jk3_arena_(?:r2d2|r5d2|gonk|protocol)\.sndshd" if scene == "arena" else r"(?!)",
+        # Old nested declarations are receipt-owned for cleanup only.
         rf"def/jk3_sight_{stem}\.def",
         rf"models/jk3/{stem}\.(?:md5mesh|q3anims)",
         rf"materials/jk3/{stem}_skin_\d+\.mtr",
@@ -55,7 +58,11 @@ def local_outputs(scene, declaration):
 
 
 def scratch_files(scene, pattern):
-    for folder in ("def", "models/jk3", "materials/jk3", "textures/jk3", "sound/jk3"):
+    # Native material provenance is scratch-only, but also blocks re-export.
+    for path in (SOURCE / "source/jk3").glob(f"{scene}_npc_*_skin_*.*"):
+        if re.fullmatch(rf"{scene}_npc_[a-z0-9_]+_skin_\d+\.(?:image|shader)(?:\.pending)?", path.name):
+            yield checked(SOURCE, path.relative_to(SOURCE).as_posix())
+    for folder in ("def", "models/jk3", "materials/jk3", "textures/jk3", "sound/jk3", "sound"):
         for entry in (SOURCE / folder).glob(f"*{scene}_*"):
             for path in entry.rglob("*") if entry.is_dir() else (entry,):
                 key = path.relative_to(SOURCE).as_posix()
@@ -172,9 +179,13 @@ def stage(args):
         failure = r"(?:FATAL )?ERROR:|WARNING: .*jkxQ3Convert:(?! inactive arena cue )"
         if f"jkxQ3Convert: {success}" not in log or re.search(failure, log):
             raise RuntimeError(f"Inspect {PROFILE}/jkx/logs/{label}.log")
-        keys = {path.relative_to(SOURCE).as_posix() for path in scratch_files(scene, pattern)}
+        keys = {path.relative_to(SOURCE).as_posix() for path in scratch_files(scene, pattern)
+                if path.parent != SOURCE / "source/jk3"}
         if declaration not in keys or any(key.endswith(".pending") for key in keys):
             raise ValueError(f"Incomplete native export {label}")
+        banks = [key for key in keys if key.endswith(".sndshd")]
+        if not banks or any(Path(key).parent != Path("sound") for key in banks):
+            raise ValueError(f"Undiscoverable actor sound bank in {label}")
         keys.update(shared_images(SOURCE, DEST, keys))
         keys.update(bank_files(keys))
         assets = {key: value for key, value in previous.items() if SHARED.fullmatch(key)}

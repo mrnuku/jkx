@@ -85,7 +85,8 @@ def run(q4, skill, group):
         if role == "tuskensniper":
             flags = "spawnflags 2"  # SPF_NO_HIDE isolates the opening warning sequence
         duration = 13000 if role == "tuskensniper" else 5000
-        if group == "rocket":
+        if group in ("rocket", "ranged", "cloak"):
+            # Saboteurs and Grans also use the cautious scan.
             # Both troopers can spend 8.5 s identifying a stationary target
             # before attackDelay. Leave time to observe two officer hover
             # decisions or the ground trooper's guided rocket sequence.

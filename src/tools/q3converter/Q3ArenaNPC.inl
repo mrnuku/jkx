@@ -1,3 +1,12 @@
+// Sound declarations are not scanned recursively. Keep sample paths and
+// shader names in the scene namespace, but publish the bank beside the other
+// sound declarations so the server can transmit an explicit declaration index.
+static idStr ActorSoundBank( const idStr &root ) {
+	idStr name = root;
+	name.StripPath( );
+	return idStr( "sound/" ) + outputNamespace.assets + "_" + name + ".sndshd";
+}
+
 // Imperial and neutral droids share cues. Publish one bank per model
 // per scene so removing a map cannot invalidate another arena.
 static bool ExportArenaDroidSounds( assetSet_t &assets, const char *scene, const idDict *seen, uint64_t &work,
@@ -24,7 +33,7 @@ static bool ExportArenaDroidSounds( assetSet_t &assets, const char *scene, const
 			owned.Append( path );
 			shaders += root + "_" + cue + "\n{\n" + path + "\n}\n";
 		}
-		if ( !PublishSceneMedia( root + ".sndshd", shaders.c_str( ), shaders.Length( ), output, owned ) ) {
+		if ( !PublishSceneMedia( ActorSoundBank( root ), shaders.c_str( ), shaders.Length( ), output, owned ) ) {
 			return false;
 		}
 	}
@@ -152,7 +161,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 			}
 			owned.Append( entry->GetValue( ) );
 		}
-		if ( !PublishSceneMedia( root + ".sndshd", shaders.c_str( ), shaders.Length( ), output, owned ) ) {
+		if ( !PublishSceneMedia( ActorSoundBank( root ), shaders.c_str( ), shaders.Length( ), output, owned ) ) {
 			return false;
 		}
 	}
@@ -209,7 +218,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		}
 		owned.Append( file );
 		const idStr shader = root + "\n{\n" + file + "\n}\n";
-		if ( !PublishSceneMedia( root + ".sndshd", shader.c_str( ), shader.Length( ), output, owned ) ) {
+		if ( !PublishSceneMedia( ActorSoundBank( root ), shader.c_str( ), shader.Length( ), output, owned ) ) {
 			return false;
 		}
 		fields += "\"fx_fthrw\" \"effects/jk3/boba/fthrw\"\n";
