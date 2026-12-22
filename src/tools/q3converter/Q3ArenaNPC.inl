@@ -4,8 +4,8 @@ static bool ExportR5Pain( assetSet_t &assets, const char *scene, uint64_t &work,
 						  idList<idStr> &owned ) {
 	const idStr root = outputNamespace.Assets( "sound" ) + scene + "_r5d2";
 	idStr		shaders;
-	for ( int i = 25; i <= 100; i += 25 ) {
-		const idStr		 cue  = va( "pain%d", i );
+	for ( int i = 1; i <= 8; ++i ) {
+		const idStr		 cue  = i <= 4 ? va( "pain%d", i * 25 ) : va( "r5talk%d", i - 4 );
 		const idStr		 path = root + "_" + cue + ".wav";
 		assetReference_t sample;
 		if ( !assets.Find( "sound/chars/r5d2/misc/" + cue + ".mp3", sample ) ||
@@ -21,7 +21,7 @@ static bool ExportR5Pain( assetSet_t &assets, const char *scene, uint64_t &work,
 // The non-vehicle Siege NPCs have their own skeletons. R5-D2 shares
 // R2-D2's animation bank, including its unusually short idle clip.
 static bool ExportArenaNPC( const char *base, const char *scene, const char *role, assetSet_t &assets, idStr &decl,
-							uint64_t &output, idList<idStr> &owned ) {
+							uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	idDict profile;
 	if ( !ReadArenaNPCProfile( assets, role, profile ) ) {
 		return false;
@@ -60,8 +60,32 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		output -= uint64_t( length );
 	}
 	idDict clips;
-	if ( !ReadGameplayClipLibrary( path + ".q3anims", clips ) ) {
+	idDict counts;
+	idDict first;
+	idDict commands;
+	if ( !ReadGameplayClipLibrary( path + ".q3anims", clips, &counts, &first ) ) {
 		return false;
+	}
+	if ( model == "wampa" || model == "rancor" ) {
+		const idStr root = outputNamespace.Assets( "sound" ) + stem;
+		idStr		shaders;
+		idDict		samples;
+		if ( !ReadArenaSounds( assets, model, root, counts, first, commands, samples, shaders ) ) {
+			return false;
+		}
+		for ( int i = 0; i < samples.GetNumKeyVals( ); ++i ) {
+			const idKeyValue *entry = samples.GetKeyVal( i );
+			assetReference_t  sample;
+			if ( !assets.Find( entry->GetKey( ), sample ) ||
+				 !ExportResolvedSound( assets, sample, entry->GetValue( ), 16u * 1024u * 1024u, &output, &work,
+									   false ) ) {
+				return false;
+			}
+			owned.Append( entry->GetValue( ) );
+		}
+		if ( !PublishSceneMedia( root + ".sndshd", shaders.c_str( ), shaders.Length( ), output, owned ) ) {
+			return false;
+		}
 	}
 	decl += "model " + name + "_model {\nmesh " + path + ".md5mesh\n";
 	const char *const aliases[][ 2 ] = {
@@ -75,12 +99,14 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 			return false;
 		}
 		decl += va( "anim %s %s\n", alias[ 0 ], animation );
+		decl += commands.GetString( alias[ 1 ] );
 	}
 	const char *const reactions[] = { "BOTH_PAIN1", "BOTH_PAIN2", "BOTH_GESTURE1", "BOTH_GESTURE2", "BOTH_STAND1TO2" };
 	for ( const char *reaction : reactions ) {
 		const char *animation = clips.GetString( reaction );
 		if ( *animation ) {
 			decl += va( "anim %s %s\n", reaction, animation );
+			decl += commands.GetString( reaction );
 		}
 	}
 	const int width	 = profile.GetInt( "width", "15" );
@@ -98,6 +124,9 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	}
 	if ( model == "r5d2" ) {
 		const idStr root = outputNamespace.Assets( "sound" ) + scene + "_r5d2";
+		for ( int i = 1; i <= 4; ++i ) {
+			decl += va( "\"snd_chatter%d\" \"%s_r5talk%d\"\n", i, root.c_str( ), i );
+		}
 		for ( int i = 25; i <= 100; i += 25 ) {
 			decl += va( "\"snd_pain%d\" \"%s_pain%d\"\n", i, root.c_str( ), i );
 		}
@@ -118,7 +147,7 @@ static bool ExportArenaNPCs( const entityView_t &entities, const char *base, con
 		if ( !role || seen.FindKey( role ) ) {
 			continue;
 		}
-		if ( !work || !ExportArenaNPC( base, scene, role, assets, decl, output, owned ) ) {
+		if ( !work || !ExportArenaNPC( base, scene, role, assets, decl, work, output, owned ) ) {
 			common->Warning( "jkxQ3Convert: could not export arena NPC %s", role );
 			return false;
 		}
@@ -131,4 +160,36 @@ static bool ExportArenaNPCs( const entityView_t &entities, const char *base, con
 	}
 	return decl.IsEmpty( ) || PublishSceneMedia( idStr( "def/" ) + outputNamespace.assets + "_" + scene + "_npcs.def",
 												 decl.c_str( ), decl.Length( ), output, owned );
+}
+
+// The same cast can be staged before its owning Siege map is converted.
+// Keep the profile definitions separate from map-local spawners and media.
+static void ExportArenaCast( const char *base ) {
+	assetSet_t		  assets;
+	idList<idStr>	  owned;
+	idStr			  decl;
+	const char *const roles[] = { "rancor", "wampa", "r5d2", "r5d2_imp" };
+	uint64_t		  work	  = 512u * 1024u * 1024u;
+	uint64_t		  output  = 512u * 1024u * 1024u;
+	if ( !OpenSources( base, assets ) ) {
+		return;
+	}
+	bool success = true;
+	for ( const char *role : roles ) {
+		if ( !ExportArenaNPC( base, "arena", role, assets, decl, work, output, owned ) ) {
+			common->Warning( "jkxQ3Convert: arena profile failed: %s", role );
+			success = false;
+			break;
+		}
+	}
+	if ( success && ExportR5Pain( assets, "arena", work, output, owned ) &&
+		 PublishSceneMedia( idStr( "def/" ) + outputNamespace.assets + "_arena_npcs.def", decl.c_str( ), decl.Length( ),
+							output, owned ) ) {
+		common->Printf( "jkxQ3Convert: exported arena cast\n" );
+		return;
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	common->Warning( "jkxQ3Convert: arena cast failed" );
 }

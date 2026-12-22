@@ -27,6 +27,8 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 
 class jkxNPC : public idAI {
 public:
+	void ClientPredictionThink( ) override;
+	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	static void StaffKnockdown( idActor &victim, const idVec3 &direction, bool force = false, float strength = 300.0f,
 								idEntity *attacker = NULL );
 	bool UpdateAnimationHold( );
@@ -58,6 +60,7 @@ public:
 	bool BeginNavGoal( bool endWithIdle );
 	bool MovingWithUpperAnim( ) const;
 	void FinishPilotSidearm( );
+	bool AddVoiceEventJK3MP( const char *key, int variant, int debounce, bool response = false );
 	int PlayNumberedVoice( const char *key, int variant, bool interrupt = false );
 	void Charm( idPlayer &caster, int duration );
 	void BeginControl( );
@@ -67,6 +70,7 @@ public:
 	void Confuse( idPlayer &caster );
 	void ResistMindTrick( );
 	void RespondToMindTrick( idPlayer &caster );
+	void UseNPC( idEntity *activator );
 	void UseResponse( idEntity *user, bool useWhenDone );
 	int ClassDamage( int damage, const idDict &definition, const char *damageDefName ) const;
 	void SaberDamage( idActor &owner, const idVec3 &direction, const char *damageDef, float scale, int location,
@@ -152,6 +156,22 @@ protected:
 	bool TransferMoveGoal( jk2::squad_t &group );
 	void Event_PostSpawn( ) override;
 	void SpawnJK3MP( );
+	bool ActivateOrderJK3MP( const char *name );
+
+	enum {
+		EVENT_DROID_LOOK = idAI::EVENT_MAXEVENTS
+	};
+
+	void DroidLookJK3MP( );
+	int	  droidLookSpawn   = 0;
+	int	  droidLookMessage = -1;
+	int	  droidLookUntil   = 0;
+	int	  droidLookStep	   = -1;
+	float droidHeadYaw	   = 0.0f;
+	void Event_UseNPC( idEntity *activator );
+	void OnTouch( idEntity *other, trace_t *trace ) override;
+	idEntityPtr<idEntity> touchedGoalJK3MP;
+	idEntityPtr<idEntity> touchedByJK3MP;
 	void UpdateGoalJK3MP( );
 	int					  blockedMovesJK3MP = 0;
 	jkx::arenaRoute_t	  routeJK3MP;

@@ -1,21 +1,61 @@
 #include "Behavior.h"
 
+bool jkxNPC::ActivateOrderJK3MP( const char *name ) {
+	int requested = 1;
+	for ( ; requested < NumBehaviorOrders; ++requested ) {
+		if ( jkx::BehaviorSlotJK3MP( requested ) && !idStr::Icmp( name, behaviorOrders[ requested ] ) ) {
+			break;
+		}
+	}
+	if ( requested == NumBehaviorOrders ) {
+		return false;
+	}
+	const bool wampa = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "wampa" );
+	const int  order = jkx::DispatchOrderJK3MP( requested, wampa );
+	if ( order == 5 ) {
+		// G_ActivateBehavior only selects BS_NOCLIP. Q3_SetBState is the
+		// separate operation that actually disables collision on a client.
+		ClearWaypointOrder( );
+		ClearJumpOrder( );
+		CancelEvents( &AI_CheckRemoval );
+		spawnArgs.Set( "behavior", behaviorOrders[ order ] );
+		WakeUp( );
+	} else {
+		SetBehaviorOrder( order );
+	}
+	if ( WaitingForOrder( ) ) {
+		SetState( "State_WaitOrder" );
+	}
+	return true;
+}
+
 bool jkxNPC::RunBehaviorJK3MP( ) {
 	const bool				wampa = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "wampa" );
+	if ( CinematicOrder( ) ) {
+		UpdateGoalJK3MP( );
+		return true;
+	}
+	const char *behavior = spawnArgs.GetString( "behavior" );
+	if ( !idStr::Icmp( behavior, "bs_noclip" ) ) {
+		UpdateGoalJK3MP( );
+		if ( !move.goalEntity ) {
+			physicsObj.SetLinearVelocity( vec3_origin );
+		}
+		return true;
+	}
+	if ( !wampa && WaitingForOrder( ) && !spawnArgs.FindKey( "searchHome" ) ) {
+		return true;
+	}
 	const jkx::arenaOrder_t order =
-		jkx::ArenaOrderJK3MP( wampa, spawnArgs.GetInt( "spawnflags" ), GetEnemy( ) != NULL );
+		wampa ? jkx::ArenaOrderJK3MP( true, spawnArgs.GetInt( "spawnflags" ) & ~32, GetEnemy( ) != NULL )
+		: !idStr::Icmp( behavior, "bs_search" ) ? jkx::arenaOrder_t::Search
+		: !idStr::Icmp( behavior, "bs_wander" ) ? jkx::arenaOrder_t::Wander
+												: jkx::arenaOrder_t::Default;
 	if ( order == jkx::arenaOrder_t::Default ) {
 		if ( spawnArgs.FindKey( "searchHome" ) ) {
 			EndSearch( "bs_default" );
 		}
 		return false;
-	}
-	if ( order == jkx::arenaOrder_t::Cinematic ) {
-		if ( !CinematicOrder( ) ) {
-			spawnArgs.Set( "behavior", "bs_cinematic" );
-			SetState( "State_WaitOrder" );
-		}
-		return true;
 	}
 	const bool search = order == jkx::arenaOrder_t::Search;
 	if ( !spawnArgs.FindKey( "searchHome" ) ) {

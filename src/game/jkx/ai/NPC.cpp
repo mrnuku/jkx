@@ -111,7 +111,7 @@ int jkxNPC::PlayNumberedVoice( const char *key, int variant, bool interrupt ) {
 	const float previous = refSound.diversity;
 	refSound.diversity	 = ( sample + 0.5f ) / count;
 	int length			 = 0;
-	StartSound( key, SND_CHANNEL_VOICE, SSF_IS_VO, false, &length );
+	StartSound( key, SND_CHANNEL_VOICE, SSF_IS_VO, gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3, &length );
 	refSound.diversity = previous;
 	if ( length > 0 ) {
 		spawnArgs.SetInt( "voice_count", spawnArgs.GetInt( "voice_count" ) + 1 );
@@ -155,32 +155,32 @@ void jkxNPC::RespondToMindTrick( idPlayer &caster ) {
 	UseResponse( &caster, false );
 }
 
-void jkxNPC::UseResponse( idEntity *user, bool useWhenDone ) {
-	if ( gameLocal.isMultiplayer || health <= 0 || aifl.dead ) {
-		return;
+bool jkxNPC::AddVoiceEventJK3MP( const char *key, int variant, int debounce, bool response ) {
+	if ( !gameLocal.isServer || GetGameTitle( ) != jkx::GAME_JK3 || !key || idStr::Icmpn( key, "snd_", 4 ) ) {
+		return false;
 	}
-	idPlayer			 *player	   = gameLocal.GetLocalPlayer( );
-	const bool			  playerUse	   = player && user == player;
-	const bool			  friendly	   = playerUse && ( team == player->team || team == AITEAM_NEUTRAL );
-	const int			  emitterIndex = GetSoundEmitter( );
-	const idSoundEmitter *emitter =
-		emitterIndex > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, emitterIndex ) : NULL;
-	const bool talking = IsSpeaking( ) || ( emitter && emitter->CurrentlyPlaying( SND_CHANNEL_VOICE ) );
-	const bool blocked = gameLocal.time < spawnArgs.GetInt( "blockedSpeechDebounceTime" );
-	switch ( jkx::NPCUseResponse( playerUse, friendly, useWhenDone, blocked, talking ) ) {
-		case jkx::useResponse_t::Script:
-			if ( *spawnArgs.GetString( "actor_use_function" ) ) {
-				Activate( user );
-			}
-			break;
-		case jkx::useResponse_t::Respond:
-			if ( !spawnArgs.GetBool( "no_response" ) ) {
-				Respond( *player );
-			}
-			break;
-		default:
-			break;
+	const char *cue	   = key + 4;
+	const bool	alert  = AlertVoice( cue );
+	const bool	combat = alert || !idStr::Icmp( cue, "anger" ) || !idStr::Icmp( cue, "victory" ) ||
+						 !idStr::Icmp( cue, "chase" ) || !idStr::Icmp( cue, "cover" ) ||
+						 !idStr::Icmp( cue, "detected" ) || !idStr::Icmp( cue, "lost" ) ||
+						 !idStr::Icmp( cue, "outflank" ) || !idStr::Icmp( cue, "escaping" );
+	const int	now	   = gameLocal.time;
+	if ( !jkx::AllowSpeech( health > 0 && !aifl.dead, spawnArgs.GetInt( "blockedSpeechDebounceTime" ) > now,
+							spawnArgs.GetInt( "voiceTaskUntil" ) > now, combat, alert,
+							spawnArgs.GetBool( "no_combat_talk" ), spawnArgs.GetBool( "no_alert_talk" ), response ) ) {
+		return false;
 	}
+	// G_SpeechEvent posts an event. Missing character samples do not
+	// cancel the server's debounce or let another line through early.
+	const idStr numbered = va( "%s%d", key, variant );
+	if ( *spawnArgs.GetString( numbered ) ) {
+		StartSound( numbered, SND_CHANNEL_VOICE, SSF_IS_VO, true, NULL );
+	} else {
+		PlayNumberedVoice( key, variant, true );
+	}
+	spawnArgs.SetInt( "blockedSpeechDebounceTime", now + jkx::SpeechDelay( debounce ) );
+	return true;
 }
 
 static jkx::responseClass_t ResponseClass( const jkxNPC &actor ) {
@@ -239,9 +239,6 @@ void jkxNPC::ResistMindTrick( ) {
 }
 
 void jkxNPC::CheckLookTargetSP( ) {
-	if ( gameLocal.isMultiplayer ) {
-		return;
-	}
 	idEntity *target	= lookTarget.GetEntity( );
 	const int temporary = spawnArgs.GetInt( "temporaryLookId" );
 	if ( temporary && ( !target || gameLocal.GetSpawnId( target ) != temporary ) ) {
@@ -267,6 +264,8 @@ void jkxNPC::CheckLookTargetSP( ) {
 	}
 }
 
+static int EnemySideSP( const idActor &actor );
+
 void jkxNPC::Respond( idPlayer &user ) {
 	// NPC_TempLookTarget leaves an existing valid gaze alone.
 	CheckLookTargetSP( );
@@ -278,8 +277,23 @@ void jkxNPC::Respond( idPlayer &user ) {
 	const bool				   academy	= GetGameTitle( ) == jkx::GAME_JK3;
 	const bool				   firstCop = !idStr::Icmp( spawnArgs.GetString( "npc_type" ), "bespincop" );
 	const jkx::responseClass_t speaker	= ResponseClass( *this );
-	const jkx::responseCue_t cue = jkx::ResponseCue( speaker, academy, GetEnemy( ) != NULL, firstCop, ResponseRandom );
+	const bool alertJedi = !academy && speaker == jkx::responseClass_t::Jedi && !combat.fl.ignoreEnemies &&
+						   spawnArgs.GetBool( "look_for_enemies", "1" ) && EnemySideSP( *this ) == AITEAM_STROGG;
+	const jkx::responseCue_t cue = jkx::ResponseCue( speaker, academy, GetEnemy( ) != NULL, firstCop, ResponseRandom,
+													 alertJedi, gameLocal.isMultiplayer );
 	if ( !cue.key ) {
+		return;
+	}
+	if ( gameLocal.isMultiplayer ) {
+		if ( !idStr::Icmp( cue.key, "snd_chatter" ) ) {
+			// Droid chatter is a direct sound, not a debounced speech event.
+			const idStr key = va( "snd_chatter%d", cue.variant );
+			if ( *spawnArgs.GetString( key ) ) {
+				StartSound( key, SND_CHANNEL_ANY, 0, true, NULL );
+			}
+		} else {
+			AddVoiceEventJK3MP( cue.key, cue.variant, 3000, true );
+		}
 		return;
 	}
 	if ( !idStr::Icmp( cue.key, "snd_chatter" ) ) {
@@ -307,7 +321,8 @@ void jkxNPC::Respond( idPlayer &user ) {
 	}
 	// NPC_Respond deliberately borrows combat lines even with NO_COMBAT_TALK.
 	// NO_ALERT_TALK still blocks the give-up through suspicious event range.
-	if ( spawnArgs.GetBool( "no_alert_talk" ) && AlertVoice( cue.key + 4 ) ) {
+	if ( spawnArgs.GetInt( "voiceTaskUntil" ) > gameLocal.time ||
+		 ( spawnArgs.GetBool( "no_alert_talk" ) && AlertVoice( cue.key + 4 ) ) ) {
 		return;
 	}
 	spawnArgs.SetInt( "blockedSpeechDebounceTime", gameLocal.time + 3000 );
@@ -469,10 +484,12 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 		if ( gameLocal.isMultiplayer ) {
 			jkx::DeathAlert( *this, attacker );
 		}
-		if ( GetEnemy( ) ) {
-			// CorpsePhysics remembers the opponent, even if the native
-			// death transition subsequently unlinks the AI enemy.
-			spawnArgs.SetInt( "corpseAlertEnemy", gameLocal.GetSpawnId( GetEnemy( ) ) );
+		// player_die replaces the old opponent with the killer before
+		// CorpsePhysics tests whom the dead actor can alert.
+		if ( attacker ) {
+			spawnArgs.SetInt( "corpseAlertEnemy", gameLocal.GetSpawnId( attacker ) );
+		} else {
+			spawnArgs.Delete( "corpseAlertEnemy" );
 		}
 		if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && attacker && attacker == gameLocal.GetLocalPlayer( ) &&
 			 team != static_cast<idPlayer *>( attacker )->team ) {
@@ -521,6 +538,9 @@ void jkx::SetNPCAmmo( idDict &args, weapon_t weapon, int amount ) {
 void jkxNPC::Spawn( ) {
 	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
 	if ( variant == jkx::gameVariant_t::JK3MP ) {
+		if ( spawnArgs.FindKey( "actor_player_usable" ) ) {
+			fl.usable = spawnArgs.GetBool( "actor_player_usable" );
+		}
 		SpawnJK3MP( );
 		return;
 	}
@@ -786,9 +806,13 @@ void jkxNPC::Event_CheckRemoval( ) {
 	if ( health <= 0 || idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_remove" ) ) {
 		return;
 	}
-	const idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( player ) {
-		const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( player->GetPhysics( )->GetOrigin( ) );
+	// Academy MP NPC_BSRemove deliberately probes g_entities[0], even on
+	// dedicated servers. An empty client slot has a cleared origin.
+	const bool		arena  = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3;
+	const idEntity *player = arena ? gameLocal.entities[ 0 ] : gameLocal.GetLocalPlayer( );
+	if ( arena || player ) {
+		const pvsHandle_t pvs =
+			gameLocal.pvs.SetupCurrentPVS( player ? player->GetPhysics( )->GetOrigin( ) : vec3_origin );
 		const bool		  visible = gameLocal.pvs.InCurrentPVS( pvs, physicsObj.GetOrigin( ) );
 		gameLocal.pvs.FreeCurrentPVS( pvs );
 		if ( !visible ) {
@@ -1438,7 +1462,25 @@ void jkxNPC::BSEmplaced( ) {
 
 void jkxNPC::Think( ) {
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		const int previousSense = nextSenseJK3MP;
+		if ( gameLocal.isServer && spawnArgs.FindKey( "temporaryLookId" ) ) {
+			CheckLookTargetSP( );
+		}
 		ThinkJK3MP( );
+		if ( gameLocal.isServer ) {
+			if ( nextSenseJK3MP != previousSense ) {
+				touchedByJK3MP = NULL;
+			}
+			if ( touchedGoalJK3MP.GetEntity( ) != move.goalEntity.GetEntity( ) ) {
+				touchedGoalJK3MP = NULL;
+			}
+			// EV_Touch reaches the stationary actor. A moving NPC can also
+			// hit a player, another actor or a solid goal under its own power.
+			idEntity *hit = physicsObj.GetSlideMoveEntity( );
+			if ( hit && !aifl.dead && !IsHidden( ) ) {
+				OnTouch( hit, NULL );
+			}
+		}
 		return;
 	}
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && health > 0 && !aifl.dead ) {
@@ -1831,6 +1873,7 @@ extern const idEventDef AI_MeleeContact;
 
 CLASS_DECLARATION( idAI, jkxNPC )
 EVENT( EV_NPCBeginJK3MP, jkxNPC::Event_BeginJK3MP )
+EVENT( EV_Activate, jkxNPC::Event_UseNPC )
 EVENT( AI_CheckRemoval, jkxNPC::Event_CheckRemoval )
 EVENT( AI_Attack, jkxNPC::Event_Attack )
 EVENT( AI_ScriptedE11Shot, jkxNPC::Event_ScriptedE11Shot )
@@ -2338,7 +2381,6 @@ bool jkxNPC::MoveToBranchJK3( int from, int to, const idVec3 &position, float ra
 
 #include "../jk3sp/ai/Navigation.inl"
 
-static int EnemySideSP( const idActor &actor );
 
 void jkxNPC::UpdateWaypointOrder( ) {
 	if ( gameLocal.time < spawnArgs.GetInt( "nextSearchThink" ) ) {
@@ -2772,6 +2814,103 @@ static int EnemySideSP( const idActor &actor ) {
 	return actor.spawnArgs.FindKey( "charmUntil" )
 			   ? fallback
 			   : ProfileSideSP( actor.spawnArgs.GetString( "npc_enemy_team" ), fallback );
+}
+
+void jkxNPC::Event_UseNPC( idEntity *activator ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		if ( gameLocal.isServer ) {
+			UseNPC( activator );
+		}
+		return;
+	}
+	// Map and ICARUS activations still own the native wake, tether and
+	// callback path. Direct player use passes through UseNPC instead.
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && !aifl.dead && health > 0 &&
+		 IsType( jkxJedi::Type ) && spawnArgs.FindKey( "ambushMoveType" ) ) {
+		static_cast<jkxJedi *>( this )->AmbushSP( );
+	}
+	Activate( activator );
+}
+
+void jkxNPC::UseNPC( idEntity *activator ) {
+	if ( health <= 0 || aifl.dead ) {
+		return;
+	}
+	// Neither friendly mind trick nor the unflagged TryUse reply activates
+	// an ambush. An actual NPC_Use drops the actor before running BSET_USE.
+	if ( !gameLocal.isMultiplayer && IsType( jkxJedi::Type ) && spawnArgs.FindKey( "ambushMoveType" ) ) {
+		static_cast<jkxJedi *>( this )->AmbushSP( );
+	}
+	const bool scripted = *spawnArgs.GetString( "actor_use_function" ) != '\0';
+	if ( scripted || ( !GetEnemy( ) && activator && activator->IsType( idPlayer::Type ) ) ) {
+		UseResponse( activator, scripted );
+	}
+}
+
+void jkxNPC::UseResponse( idEntity *user, bool useWhenDone ) {
+	const bool arena = gameLocal.isMultiplayer;
+	if ( health <= 0 || aifl.dead || ( arena && ( !gameLocal.isServer || GetGameTitle( ) != jkx::GAME_JK3 ) ) ) {
+		return;
+	}
+	// OpenJK corrects the MP release's slot-zero check to all clients.
+	idPlayer  *player	 = user && user->IsType( idPlayer::Type ) ? static_cast<idPlayer *>( user ) : NULL;
+	const bool playerUse = player && ( arena || player == gameLocal.GetLocalPlayer( ) );
+	bool	   friendly	 = false;
+	bool	   talking	 = false;
+	if ( arena ) {
+		const jkx::npcTeamMP_t side = jkx::ArenaNPCSide( *this );
+		friendly = playerUse && ( side == jkx::npcTeamMP_t::Neutral || side == jkx::ArenaNPCSide( *player ) );
+	} else {
+		const int side				  = ActorSideSP( *this );
+		friendly					  = playerUse && ( side == AITEAM_NEUTRAL || side == ActorSideSP( *player ) );
+		const int			  index	  = GetSoundEmitter( );
+		const idSoundEmitter *emitter = index > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, index ) : NULL;
+		talking						  = IsSpeaking( ) || ( emitter && emitter->CurrentlyPlaying( SND_CHANNEL_VOICE ) );
+	}
+	const bool blocked = gameLocal.time < spawnArgs.GetInt( "blockedSpeechDebounceTime" );
+	switch ( jkx::NPCUseResponse( playerUse, friendly, useWhenDone, blocked, talking ) ) {
+		case jkx::useResponse_t::Script:
+			if ( arena ) {
+				ActivateBehaviorSlot( "actor_use_function" );
+			} else if ( *spawnArgs.GetString( "actor_use_function" ) ) {
+				Activate( user );
+			}
+			break;
+		case jkx::useResponse_t::Respond:
+			if ( !spawnArgs.GetBool( "no_response" ) ) {
+				Respond( *player );
+			}
+			break;
+		default:
+			break;
+	}
+}
+
+void jkxNPC::OnTouch( idEntity *other, trace_t *trace ) {
+	if ( !gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK3 ) {
+		idAI::OnTouch( other, trace );
+		return;
+	}
+	if ( !gameLocal.isServer || !other || health <= 0 || aifl.dead ) {
+		return;
+	}
+	if ( move.goalEntity.GetEntity( ) == other ) {
+		touchedGoalJK3MP = other;
+	}
+	if ( !other->IsType( idActor::Type ) ) {
+		return;
+	}
+	if ( other->health > 0 ) {
+		touchedByJK3MP = other;
+	}
+	// Contact uses the explicit enemy team, independent of sight checks.
+	// Current arena species do not install temporary behavior overrides.
+	const jkx::npcTeamMP_t sought = jkx::ArenaNPCSide( *this, true );
+	if ( jkx::TouchEnemyJK3MP(
+			 other->fl.notarget, sought != jkx::npcTeamMP_t::Free, jkx::ArenaNPCSide( *other ) == sought,
+			 !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_hunt_and_kill" ), false, GetEnemy( ) == other ) ) {
+		SetEnemy( other );
+	}
 }
 
 static bool StealthEnemySP( jkxNPC &observer, idActor &actor, bool academy ) {
@@ -4256,10 +4395,16 @@ bool jkxNPC::ActivateBehaviorSlot( const char *key ) {
 	if ( !*name ) {
 		return false;
 	}
-	for ( int i = 1; i < NumBehaviorOrders; ++i ) {
-		if ( !idStr::Icmp( name, behaviorOrders[ i ] ) ) {
-			SetBehaviorOrder( i );
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		if ( ActivateOrderJK3MP( name ) ) {
 			return true;
+		}
+	} else {
+		for ( int i = 1; i < NumBehaviorOrders; ++i ) {
+			if ( !idStr::Icmp( name, behaviorOrders[ i ] ) ) {
+				SetBehaviorOrder( i );
+				return true;
+			}
 		}
 	}
 	const function_t *function = FindTargetScript( name, *this );
@@ -4631,6 +4776,11 @@ idEntity *jkxNPC::FindNavGoal( idEntity &owner, const char *goalName ) {
 }
 
 bool jkxNPC::ReachedGoal( const idEntity &goal ) const {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && move.goalEntity.GetEntity( ) == &goal &&
+		 ( touchedGoalJK3MP.GetEntity( ) == &goal || physicsObj.GetGroundEntity( ) == &goal ||
+		   physicsObj.GetSlideMoveEntity( ) == &goal ) ) {
+		return true;
+	}
 	// Moving goals are actors rather than fixed TAG_Add points. Keep
 	// their live radius and allow an arrival inside the actor bounds.
 	if ( !goal.spawnArgs.GetInt( "navgoal_half_width" ) && AcademyBehavior( ) ) {

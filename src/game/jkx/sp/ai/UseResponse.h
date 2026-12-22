@@ -1,27 +1,8 @@
 #pragma once
 
+#include "../../ai/Use.h"
+
 namespace jkx {
-
-enum class useResponse_t {
-	Ignore,
-	Script,
-	Respond
-};
-
-// Raven's NPC_UseResponse keeps a non-player or hostile activation script,
-// even though only the player's allies and neutral NPCs will talk to them.
-constexpr useResponse_t NPCUseResponse( bool player, bool friendly, bool scripted, bool blocked, bool talking ) {
-	if ( !player || !friendly ) {
-		return scripted ? useResponse_t::Script : useResponse_t::Ignore;
-	}
-	if ( blocked ) {
-		return useResponse_t::Ignore;
-	}
-	if ( scripted ) {
-		return useResponse_t::Script;
-	}
-	return talking ? useResponse_t::Ignore : useResponse_t::Respond;
-}
 
 enum class responseClass_t {
 	Other,
@@ -48,8 +29,8 @@ struct responseCue_t {
 // NPC_Respond chooses individual combat or alert lines, not generic busy
 // chatter. Keep the sequence of conditional draws for each speaker.
 template<class Random>
-constexpr responseCue_t ResponseCue( responseClass_t speaker, bool academy, bool enemy, bool firstCop,
-									 Random &random ) {
+constexpr responseCue_t ResponseCue( responseClass_t speaker, bool academy, bool enemy, bool firstCop, Random &random,
+									 bool alertJedi = false, bool arena = false ) {
 	switch ( speaker ) {
 		case responseClass_t::Jan:
 		case responseClass_t::Lando:
@@ -85,8 +66,16 @@ constexpr responseCue_t ResponseCue( responseClass_t speaker, bool academy, bool
 			return { "snd_sound", 1 + random( 3 ) };
 		case responseClass_t::Kyle:
 		case responseClass_t::Jedi:
-			if ( !enemy && ( academy || speaker == responseClass_t::Jedi ) ) {
+			if ( !enemy && academy && !arena ) {
 				return { "snd_confuse", 1 + random( 3 ) };
+			}
+			if ( !enemy && speaker == responseClass_t::Jedi ) {
+				// Outcast distinguishes alert Jedi from idle ones. Arena
+				// leaves the flag check disabled and always chooses a taunt.
+				if ( !arena && alertJedi ) {
+					return { "snd_anger", 1 + random( 3 ) };
+				}
+				return { "snd_taunt", 1 + random( 2 ) };
 			}
 			break;
 		case responseClass_t::Prisoner:
@@ -136,7 +125,7 @@ constexpr responseCue_t ResponseCue( responseClass_t speaker, bool academy, bool
 		case responseClass_t::Gonk:
 			return { "snd_chatter", 1 + random( 2 ) };
 		case responseClass_t::Jawa:
-			if ( academy ) {
+			if ( academy && !arena ) {
 				return { "snd_chatter", 1 + random( 6 ) };
 			}
 			break;

@@ -109,7 +109,11 @@ void jkxNPC::EnemyAcquired( idEntity &target, bool first, bool scripted ) {
 		if ( kyle ) {
 			spawnArgs.SetInt( "kyleAngerSoundDebounce", now + DecisionDelay( 4000, 8000 ) );
 		}
-		PlayCombatVoice( *spawnArgs.GetString( va( "snd_%s", cue ) ) ? cue : "battle" );
+		if ( arena ) {
+			AddVoiceEventJK3MP( "snd_anger", 1 + jk2::RandomInteger( gameLocal.random, 3 ), 2000 );
+		} else {
+			PlayCombatVoice( *spawnArgs.GetString( va( "snd_%s", cue ) ) ? cue : "battle" );
+		}
 	}
 	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
 	using W					   = jkx::weapon_t;

@@ -9,6 +9,7 @@
 #include "AI_Manager.h"
 #include "AI_Util.h"
 #include "AAS_Find.h"
+#include "../jkx/ai/Corpse.inl"
 
 static const int 	TACTICALUPDATE_MELEEDELAY   	= 500;		// Rate to update tactical state when rushing
 static const int 	TACTICALUPDATE_RANGEDDELAY 		= 2000;		// Rate to update tactical state when in ranged combat
@@ -788,6 +789,9 @@ stateResult_t idAI::State_Killed ( const stateParms_t& parms ) {
 	};
 
 	const int deathAnim = spawnArgs.GetInt( "death_anim_index" );
+	if ( spawnArgs.GetBool( "corpsePending" ) ) {
+		jkx::CorpsePhysics( *this, physicsObj );
+	}
 	if ( parms.stage == STAGE_WAIT_AUTHORED_DEATH ) {
 		if ( !FinishAuthoredDeath( deathAnim ) ) {
 			return SRESULT_WAIT;
@@ -834,6 +838,15 @@ idAI::State_Dead
 ================
 */
 stateResult_t idAI::State_Dead ( const stateParms_t& parms ) {
+	if ( spawnArgs.GetBool( "corpsePending" ) ) {
+		jkx::CorpsePhysics( *this, physicsObj );
+		const stateResult_t result =
+			jkx::RemoveBody( *this, jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) );
+		if ( result == SRESULT_DONE ) {
+			spawnArgs.Delete( "corpsePending" );
+		}
+		return result;
+	}
 	if ( !fl.hidden ) {
 		const float defaultBurnDelay = spawnArgs.GetFloat( "burnaway" );
 		const float defaultRemoveDelay = spawnArgs.GetFloat( "removeDelay" );

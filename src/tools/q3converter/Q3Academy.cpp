@@ -1664,10 +1664,11 @@ struct animationSound_t {
 	bool  upper;
 	bool  voice;
 	bool  weaponChannel;
+	bool  distant;
 };
 
 static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<animationSound_t> &sounds,
-								 bool outcast = false ) {
+								 bool outcast = false, bool arena = false ) {
 	idList<byte> events;
 	if ( !Source( assets, path, events ) ) {
 		return false;
@@ -1728,7 +1729,9 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 		const int probability = lex.ParseInt( );
 		const bool swing	   = numbered && name == "sound/weapons/saber/saberhup";
 		cue.weaponChannel = channel && bus == "CHAN_WEAPON" && upper && !cue.voice;
-		if ( lex.HadError( ) || ( channel && bus != "CHAN_AUTO" && !cue.weaponChannel ) ||
+		cue.distant			   = arena && channel && bus == "CHAN_LESS_ATTEN";
+		const bool announcer   = arena && channel && bus == "CHAN_ANNOUNCER";
+		if ( lex.HadError( ) || ( channel && bus != "CHAN_AUTO" && !cue.weaponChannel && !cue.distant && !announcer ) ||
 			 ( probability != 0 && ( !cue.voice || probability != 30 ) ) ||
 			 ( cue.voice ? cue.sample.Find( "/" ) >= 0 : cue.sample.Find( "sound/" ) != 0 ) ||
 			 cue.sample.Find( ".." ) >= 0 || cue.sample.Find( "\\" ) >= 0 ||
@@ -3147,6 +3150,66 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academ
 }
 
 } // namespace
+
+bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root, const idDict &counts,
+					  const idDict &first, idDict &commands, idDict &samples, idStr &shaders ) {
+	const idStr				 file = "models/players/" + model + "/animevents.cfg";
+	idList<animationSound_t> events;
+	if ( !ReadAnimationSounds( assets, file, events, false, true ) ) {
+		return false;
+	}
+	idDict upper;
+	idDict lower;
+	idDict banks;
+	for ( int i = 0; i < events.Num( ); ++i ) {
+		const animationSound_t &cue = events[ i ];
+		if ( cue.voice || cue.offset < 0 || cue.offset >= idMath::Abs( counts.GetInt( cue.clip ) ) ) {
+			common->Warning( "jkxQ3Convert: inactive arena cue %s %s %d", file.c_str( ), cue.clip.c_str( ),
+							 cue.offset );
+			continue;
+		}
+		const idStr key	   = va( "%s_%d_%d_%d", cue.sample.c_str( ), cue.first, cue.last, int( cue.distant ) );
+		idStr		shader = banks.GetString( key );
+		if ( shader.IsEmpty( ) ) {
+			idStr paths;
+			for ( int n = cue.first; n <= cue.last; ++n ) {
+				idStr source;
+				if ( !AnimationSample( assets, cue, n, source ) ) {
+					common->Warning( "jkxQ3Convert: missing arena sample %s %d", cue.sample.c_str( ), n );
+					continue;
+				}
+				if ( !samples.FindKey( source ) ) {
+					samples.Set( source, va( "%s_%d.wav", root.c_str( ), samples.GetNumKeyVals( ) ) );
+				}
+				paths += idStr( samples.GetString( source ) ) + "\n";
+			}
+			if ( paths.IsEmpty( ) ) {
+				continue;
+			}
+			shader = va( "%s_bank%d", root.c_str( ), banks.GetNumKeyVals( ) );
+			banks.Set( key, shader );
+			shaders += shader + "\n{\n";
+			if ( cue.distant ) {
+				shaders += "minDistance 160\nmaxDistance 2400\n";
+			}
+			shaders += paths + "}\n";
+		}
+		// Academy replaces the same event at the same absolute pose.
+		// Retain the winning cue on every alias that samples that frame.
+		idDict &frames = cue.upper ? upper : lower;
+		frames.Set( va( "%d", first.GetInt( cue.clip ) + cue.offset ), shader );
+	}
+	for ( int i = 0; i < counts.GetNumKeyVals( ); ++i ) {
+		const idStr &clip = counts.GetKeyVal( i )->GetKey( );
+		idStr		 block;
+		AppendRigFrames( upper, "upper", first.GetInt( clip ), counts.GetInt( clip ), block );
+		AppendRigFrames( lower, "lower", first.GetInt( clip ), counts.GetInt( clip ), block );
+		if ( !block.IsEmpty( ) ) {
+			commands.Set( clip, "{\n" + block + "}\n" );
+		}
+	}
+	return true;
+}
 
 bool ReadArenaNPCProfile( assetSet_t &assets, const char *role, idDict &profile ) {
 	idList<assetReference_t> sources;

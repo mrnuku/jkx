@@ -185,7 +185,7 @@ void jkxNPC::UpdateGaitJK3MP( idVec3 &delta ) {
 		delta.Zero( );
 		return;
 	}
-	if ( health > 0 && spawnArgs.GetBool( "headOff" ) ) {
+	if ( health > 0 && !WaitingForOrder( ) && spawnArgs.GetBool( "headOff" ) ) {
 		delta.Set( spawnArgs.GetFloat( "run_speed", "250" ) * ( spawnArgs.GetInt( "droidForward" ) / 127.0f ) *
 					   MS2SEC( gameLocal.GetMSec( ) ),
 				   0, 0 );
@@ -236,7 +236,7 @@ void jkxNPC::UpdateGoalJK3MP( ) {
 	// Wampa_Move and Rancor_Move assign the enemy directly. NPC_SetGoal
 	// deliberately rejects clients and isn't the combat movement path.
 	const char *kind = spawnArgs.GetString( "npc_class" );
-	if ( !jkx::ArenaBeast( kind ) || aifl.scripted || aifl.action || aifl.pain || !CanMove( ) ||
+	if ( WaitingForOrder( ) || !jkx::ArenaBeast( kind ) || aifl.scripted || aifl.action || aifl.pain || !CanMove( ) ||
 		 !spawnArgs.GetBool( "chaseEnemies", "1" ) || ( goal && move.moveCommand != MOVE_TO_ENEMY ) ) {
 		return;
 	}

@@ -17500,7 +17500,7 @@ static bool EnsureKyleGameplayRig( const char *base ) {
 }
 
 // Explicit aliases carry frame events. Point them at the same authored frames on the gameplay hierarchy.
-static bool ReadGameplayClipLibrary( const idStr &source, idDict &clips, idDict *counts = NULL ) {
+static bool ReadGameplayClipLibrary( const idStr &source, idDict &clips, idDict *counts = NULL, idDict *first = NULL ) {
 	idLexer binding( LEXFL_NOFATALERRORS );
 	idLexer library( LEXFL_NOSTRINGCONCAT | LEXFL_NOFATALERRORS );
 	idToken token;
@@ -17516,7 +17516,10 @@ static bool ReadGameplayClipLibrary( const idStr &source, idDict &clips, idDict 
 			}
 			clips.Set( clip, path );
 			if ( counts ) {
-				library.ParseInt( ); // First source frame.
+				const int start = library.ParseInt( );
+				if ( first ) {
+					first->SetInt( clip, start );
+				}
 				counts->SetInt( clip, library.ParseInt( ) );
 			}
 		}
@@ -27932,6 +27935,10 @@ static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   
 										   "shadowtrooper", "shadowtrooper2" };
 
 static void ConvertWithNamespace( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && outputNamespace.academy && !idStr::Icmp( args.Argv( 1 ), "arena-actors" ) ) {
+		ExportArenaCast( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 &&
 		 !idStr::Icmp( args.Argv( 1 ), outputNamespace.academy ? "jk3-deployables" : "jk2-deployables" ) ) {
 		ExportArenaDeployables( args.Argv( 2 ) );
@@ -27972,6 +27979,18 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			idStr definition( static_cast<const char *>( raw ) );
 			fileSystem->FreeFile( raw );
 			if ( stem == "cinematic_actors" || stem == "cinematic2_actors" || stem == "cinematic3_actors" ) {
+				// Older cast exports lack the role used by NPC_Begin for equipment.
+				idStr role = stem;
+				role.StripTrailing( "_actors" );
+				const idStr model	= "\"model\" \"" + role + "_kyle_model\"";
+				const idStr binding = model + "\n\"npc_type\" \"kyle\"";
+				if ( definition.Find( model ) < 0 ) {
+					common->Warning( "jkxQ3Convert: missing Kyle model in %s", stem.c_str( ) );
+					return;
+				}
+				if ( definition.Find( binding ) < 0 ) {
+					definition.Replace( model, binding );
+				}
 				if ( ( stem == "cinematic2_actors" && !BindJK2CinematicWalks( args.Argv( 3 ), definition ) ) ||
 					 !BindJK2ActorFaces( definition, stem == "cinematic_actors" ? 2 : 3 ) ||
 					 !PublishGeneratedFile( output, definition, definition.Length( ) ) ) {
@@ -28893,6 +28912,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-cinematic-hand-props <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-cinematic3-actors <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-cinematic2-actors <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert --title jk3 arena-actors <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-bridge-actors <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-facial-poses <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-shuttle-guards <retail base directory> [--definition-only]\n" );

@@ -5505,8 +5505,20 @@ The current generic flinch check covers the Galak shield and health threshold. T
 
 **Qualification**. N8SharedTest, N8SPTest and N8MPTest cover decision boundaries. N9 retains staged Vulkan checks of the actor callbacks, voice interruption, recovery, death and arena replication.
 
-### N6–N8 grouped qualification
+### N6-N8 grouped qualification
 
 Release source 887449ae4 linked the game DLL, client and dedicated server. Fresh clangd 23.1.7 diagnostics found no errors in ten affected translation units including Q3Convert and the policy fixture driver. Staged formatting and whitespace checks passed. The affected sourcemap targets were rechecked against their callers.
 
 The five native suites exited successfully. The JK2 combat policy driver includes compile-time N6 squad and reservation checks, N7 follow and routing checks and N8 pain, speech and retaliation checks. Q3 BSP, Raven text, tactical AAS and monster navigation core passed as supporting regressions. These results do not exercise emitted actor banks, audio playback, client correction, movement over a live obstacle or save restoration. N9 owns staged Vulkan validation and the full register check.
+
+### N9 orders and replication
+
+Campaign orders remain in the actor and native save state. Direct use shares the speech gate and checks scripted ownership before the idle response. Jedi patrol and activation now enter the same ceiling drop, with enemy acquisition confined to patrol. Outcast cinematic definitions preserve Kyle's identity. Academy preserves the player identity and pistol attachment. Neither pinned campaign nor OpenJK calls BeamOut, the sole producer of Disappear. This inactive effect is separate from death.
+
+State_Dead hands native body simulation to the NPC retirement checks. Class and title determine the pad, early droid hiding and final delay. Recheck script, item, holder and vehicle ownership before retirement and defer visible campaign bodies where required. The retail effect switch produces no particle. Check Academy MP failed death animation collision timing and monster-held victims against the specialist capture owner before closing that branch.
+
+Academy MP selects authored behavior slots on the server. Cinematic orders return before autonomous selection. Removal retains the slot-zero visibility test. Use accepts other human slots following OpenJK, unlike the release slot-zero gate. Direct contacts and movement contacts feed the server goal and hostility checks. Speech has its own debounce. R5 uses its four chatter samples. Native conversion translates the supported animation sound events to Q4 frame commands. The specialist animation owner still needs the Rancor attack clips and their effect events. ArenaUseScript needs navigation goal and state operations for raised jumps and collision-free travel. Behavior names alone cannot reproduce those setters. Check surrender and forced march when armed arena infantry can produce both states.
+
+For player.network-pose the server supplies R5 gaze by spawn ID on change and refreshes an active target after 500 ms. Replicas resolve the head locally. Native snapshots continue to transport movement and animation. Check humanoid spine and neck on a converted MP humanoid. JK2MP has no corresponding autonomous NPC spawn path. Its bots retain player command execution.
+
+Batch checks cover command priority, speech and touch eligibility, body timing, Kejim order reload, Jan, Rosh and late-joining arena clients. Source review alone gives no runtime credit.

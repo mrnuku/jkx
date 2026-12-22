@@ -3,6 +3,8 @@
 
 namespace q3converter {
 struct arena_t;
+bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root, const idDict &counts,
+					  const idDict &first, idDict &commands, idDict &samples, idStr &shaders );
 bool ReadArenaNPCProfile( assetSet_t &assets, const char *role, idDict &profile );
 bool BuildArsenalData( assetSet_t &assets, bool academy, idStr &output );
 bool ExportArsenalBatch( assetSet_t &assets, bool academy );

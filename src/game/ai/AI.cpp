@@ -13,6 +13,7 @@ AI.cpp
 #include "../jkx/weapon/SaberSweep.h"
 #include "../jkx/weapon/ForceGrip.h"
 #include "../jkx/ai/Jedi.h"
+#include "../jkx/ai/Corpse.h"
 #include "../jkx/combat/Death.h"
 #include "../jkx/sp/Score.h"
 #include "../jkx/sp/Inventory.h"
@@ -1494,6 +1495,11 @@ idAI::DoDormantTests
 =====================
 */
 bool idAI::DoDormantTests ( void ) {
+	// NPC_RemoveBody deliberately waits for a body to leave the view.
+	// Suspending think outside the PVS would prevent that final check.
+	if ( aifl.dead && spawnArgs.GetBool( "corpsePending" ) ) {
+		return false;
+	}
 	// If in a scripted move that we should never go dormant in
 	if ( aifl.scripted && aifl.scriptedNeverDormant ) {
 		return false;
@@ -2608,6 +2614,8 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 		idEntity *key = NULL;
 		if ( !gameLocal.SpawnEntityDef( keyArgs, &key ) || key == NULL ) {
 			gameLocal.Warning( "JKX_SECURITY_KEY_DROP_FAILED on '%s'", GetName( ) );
+		} else if ( !sniperDamage ) {
+			spawnArgs.SetInt( "corpseKeyItem", gameLocal.GetSpawnId( key ) );
 		}
 	}
 
@@ -2672,9 +2680,16 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 
 	ClearEnemy();
 
-	// make monster nonsolid
-	physicsObj.SetContents( 0 );
-	physicsObj.GetClipModel()->Unlink();
+	// Keep the NPC hull for the first half second. A native ragdoll
+	// takes ownership of collision when the death animation hands off.
+	if ( !gameLocal.isClient && !IsHidden( ) && !fl.quickBurn && !spawnArgs.GetBool( "remove_on_death" ) &&
+		 IsType( jkxNPC::Type ) &&
+		 jkx::CorpseVariant( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) ) ) {
+		spawnArgs.SetBool( "corpsePending", true );
+	} else {
+		physicsObj.SetContents( 0 );
+		physicsObj.GetClipModel( )->Unlink( );
+	}
 
 	Unbind();
 	const char *authoredDeath = spawnArgs.GetString( "death_anim" );
