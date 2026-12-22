@@ -935,3 +935,7 @@ The current multiplayer maps, item seekers and sentries have no such server NPC 
 ### W8 secret travel
 
 The [secret target](jkx-world-source-inventory.md#w8-campaign-secrets) stores its total in the world. The native inventory owns the found count. Academy transfers both through the player travel dictionary only when the destination disables clearstats. Savegame restoration uses the existing inventory and entity records. No MP fields changed.
+
+## S9 Preview teardown
+
+[MapShutdown](../../src/game/Game_local.cpp "idGameLocal::MapShutdown") releases the [Academy saber preview](jkx-saber-source-inventory.md#s9-independent-academy-saber-preview) beside the campaign portrait. The world and animators are private render resources, absent from saves and snapshots. Clearing an unallocated scene is safe in either title and mode. Release 36DADB936489 exercised the SP preview and Outcast shutdown. Arena teardown remains source-reviewed.

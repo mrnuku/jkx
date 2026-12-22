@@ -53,6 +53,7 @@ struct vector_t {
 };
 
 using idVec3 = vector_t;
+#include "SaberMenuBladeTest.inl"
 #include "../../../src/game/jkx/weapon/BoltFlight.h"
 #include "../../../src/game/jkx/weapon/SaberBodyTrace.h"
 
@@ -417,6 +418,9 @@ static bool CheckWorldMovers( ) {
 }
 
 int main( ) {
+	if ( !CheckSaberMenuBlade( ) ) {
+		return 1;
+	}
 	if ( !CheckWorldMovers( ) ) {
 		return 204;
 	}
