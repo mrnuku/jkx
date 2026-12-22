@@ -48,6 +48,8 @@
 #include "../sp/ai/Companion.h"
 #include "../sp/ai/Follow.h"
 #include "../sp/ai/UseResponse.h"
+#include "Reaction.h"
+#include "../sp/ai/Reaction.h"
 #include "CeilingTurret.h"
 #include "Jedi.h"
 #include "../weapon/WeaponSaber.h"
@@ -127,10 +129,16 @@ void jkxNPC::Confuse( idPlayer &caster ) {
 	const bool alert		 = GetEnemy( ) || !jkx::TimerDone( spawnArgs, "enemyLastVisible", gameLocal.time ) ||
 							   lookTarget.GetEntity( ) == &caster;
 	const bool investigating = spawnArgs.GetInt( "investigateUntil" ) > gameLocal.time;
-	if ( health > 0 && ( alert || investigating ) ) {
+	const int  draw			 = health > 0 && alert ? jk2::RandomInteger( gameLocal.random, 2 ) : 0;
+	const int  cue			 = jkx::ConfusionCue( health > 0, alert, investigating, draw );
+	if ( cue ) {
+		// Clear ordinary chatter first. A pending ICARUS voice still owns
+		// its channel, and rejecting the line must not start a new debounce.
 		spawnArgs.SetInt( "blockedSpeechDebounceTime", 0 );
-		PlayNumberedVoice( "snd_confuse", alert ? 2 + jk2::RandomInteger( gameLocal.random, 2 ) : 1 );
-		spawnArgs.SetInt( "blockedSpeechDebounceTime", gameLocal.time + 2000 );
+		if ( !aifl.dead && spawnArgs.GetInt( "voiceTaskUntil" ) <= gameLocal.time ) {
+			PlayNumberedVoice( "snd_confuse", cue, true );
+			spawnArgs.SetInt( "blockedSpeechDebounceTime", gameLocal.time + 2000 );
+		}
 	}
 	if ( investigating && spawnArgs.GetBool( "investigateWalk" ) && move.moveCommand == MOVE_TO_POSITION &&
 		 !aifl.scripted ) {
@@ -1930,6 +1938,24 @@ bool jkxNPC::CheckSurrender( ) {
 	return AcademyBehavior( ) && spawnArgs.GetBool( "weapon_none" ) && TrySurrender( );
 }
 
+void jkxNPC::JawaFleeSoundJK3( ) {
+	if ( gameLocal.isMultiplayer || !AcademyBehavior( ) || !jkx::ForceClass( *this, "jawa" ) ) {
+		return;
+	}
+	// NPC_StartFlee and a successful replacement escape point each
+	// draw once, even during the two-second voice cooldown.
+	const int now = gameLocal.time;
+	if ( !jkx::JawaFleeCueJK3( jk2::RandomInteger( gameLocal.random, 4 ), now,
+							   spawnArgs.GetInt( "blockedSpeechDebounceTime" ),
+							   spawnArgs.GetInt( "voiceTaskUntil" ) ) ) {
+		return;
+	}
+	if ( *spawnArgs.GetString( "snd_jawa_flee" ) ) {
+		StartSound( "snd_jawa_flee", SND_CHANNEL_VOICE, 0, false, NULL );
+	}
+	spawnArgs.SetInt( "blockedSpeechDebounceTime", now + 2000 );
+}
+
 void jkxNPC::UpdateFleeOrder( ) {
 	if ( gameLocal.time < spawnArgs.GetInt( "nextFleeThink" ) ) {
 		return;
@@ -2443,17 +2469,18 @@ void jkxNPC::BindVoiceProfile( ) {
 	};
 
 	static const binding_t bindings[] = {
-		{ "pain100", "snd_pain_small" }, { "pain75", "snd_pain_medium" },  { "pain50", "snd_pain_large" },
-		{ "pain25", "snd_pain_huge" },	 { "death", "snd_profile_death" }, { "battle", "snd_battle" },
-		{ "anger", "snd_anger" },		 { "falling", "snd_falling" },	   { "chase", "snd_chase" },
-		{ "cover", "snd_cover" },		 { "lost", "snd_lost" },		   { "suspicious", "snd_suspicious" },
-		{ "taunt", "snd_taunt" },		 { "combat", "snd_combat" },	   { "deflect", "snd_deflect" },
-		{ "victory", "snd_victory" },	 { "gloat", "snd_gloat" },		   { "pushed", "snd_pushed" },
-		{ "confuse", "snd_confuse" },	 { "jump", "snd_jump" },		   { "land", "snd_land" },
-		{ "ffturn", "snd_ffturn" },		 { "ffwarn", "snd_ffwarn" },	   { "choke", "snd_choke" },
-		{ "outflank", "snd_outflank" },	 { "sound", "snd_sound" },		   { "gasp", "snd_gasp" },
-		{ "pushfail", "snd_pushfail" },	 { "detected", "snd_detected" },   { "jdetected", "snd_jdetected" },
-		{ "sight", "snd_sight" },		 { "giveup", "snd_giveup" },	   { "escaping", "snd_escaping" } };
+		{ "pain100", "snd_pain_small" },   { "pain75", "snd_pain_medium" },	 { "pain50", "snd_pain_large" },
+		{ "pain25", "snd_pain_huge" },	   { "death", "snd_profile_death" }, { "battle", "snd_battle" },
+		{ "anger", "snd_anger" },		   { "falling", "snd_falling" },	 { "chase", "snd_chase" },
+		{ "cover", "snd_cover" },		   { "lost", "snd_lost" },			 { "suspicious", "snd_suspicious" },
+		{ "taunt", "snd_taunt" },		   { "combat", "snd_combat" },		 { "deflect", "snd_deflect" },
+		{ "victory", "snd_victory" },	   { "gloat", "snd_gloat" },		 { "pushed", "snd_pushed" },
+		{ "confuse", "snd_confuse" },	   { "jump", "snd_jump" },			 { "land", "snd_land" },
+		{ "ffturn", "snd_ffturn" },		   { "ffwarn", "snd_ffwarn" },		 { "choke", "snd_choke" },
+		{ "outflank", "snd_outflank" },	   { "sound", "snd_sound" },		 { "gasp", "snd_gasp" },
+		{ "pushfail", "snd_pushfail" },	   { "detected", "snd_detected" },	 { "jdetected", "snd_jdetected" },
+		{ "sight", "snd_sight" },		   { "giveup", "snd_giveup" },		 { "escaping", "snd_escaping" },
+		{ "ooh-tee-nee", "snd_jawa_flee" } };
 	for ( const binding_t &binding : bindings ) {
 		const char *sound = voice->GetString( binding.cue );
 		if ( sound[ 0 ] != '\0' ) {
@@ -4099,7 +4126,117 @@ jk2::painSource_t jkxNPC::ClassifyPainSource( const char *damageDef ) {
 	return jk2::painSource_t::ORDINARY;
 }
 
+// Academy attributes fire from a mounted gun to the operator. An
+// unattended E-Web has no client to receive retaliation or pain targets.
+static idEntity *PainAttackerSP( const jkxNPC &victim, idEntity *attacker ) {
+	if ( !gameLocal.isMultiplayer && victim.GetGameTitle( ) == jkx::GAME_JK3 && attacker &&
+		 attacker->IsType( jkxEmplaced::Type ) ) {
+		jkxEmplaced *gun = static_cast<jkxEmplaced *>( attacker );
+		return gun->GetNumPositions( ) ? gun->GetPosition( 0 )->GetDriver( ) : NULL;
+	}
+	return attacker;
+}
+
+bool jkxNPC::AllowPainSP( idEntity *attacker, int damage ) {
+	// The probe rolls its own pain chance before delegating to idAI.
+	if ( IsType( jkxImperialProbe::Type ) ) {
+		return true;
+	}
+	attacker = PainAttackerSP( *this, attacker );
+	if ( !attacker || attacker == this || aifl.dead || health <= 0 || damage == -1 ||
+		 spawnArgs.GetBool( "ignore_pain" ) ) {
+		return false;
+	}
+	const char		 *name	  = painDamageName ? painDamageName : "";
+	jk2::painSource_t source  = ClassifyPainSource( name );
+	const bool		  academy = GetGameTitle( ) == jkx::GAME_JK3;
+	if ( academy && ( !idStr::Icmp( name, "academy_melee_damage" ) ||
+					  !idStr::Icmp( name, "academy_heavy_melee_damage" ) || !idStr::Icmp( name, "damage_kick" ) ) ) {
+		source = jk2::painSource_t::MELEE;
+	}
+	const bool bypass = source == jk2::painSource_t::MELEE || source == jk2::painSource_t::ELECTROCUTION;
+	if ( ( !bypass && gameLocal.time < GetPainDebounceTime( ) ) ||
+		 !idStr::Icmp( spawnArgs.GetString( "weapon_charge_attack" ), "thermal" ) ) {
+		return false;
+	}
+
+	float chance;
+	if ( IsType( jkxGalakMech::Type ) ) {
+		if ( static_cast<jkxGalakMech *>( this )->ShieldActive( ) ) {
+			return false;
+		}
+		chance = jkx::GalakFlinchChanceSP( health, damage );
+	} else {
+		static const char *const ranks[] = { "civilian", "crewman", "ensign",	 "ltjg",
+											 "lt",		 "ltcomm",	"commander", "captain" };
+		int						 rank	 = jk2::RANK_CIVILIAN;
+		for ( int i = jk2::RANK_CREWMAN; i <= jk2::RANK_CAPTAIN; ++i ) {
+			if ( !idStr::Icmp( ranks[ i ], spawnArgs.GetString( "npc_rank" ) ) ) {
+				rank = i;
+				break;
+			}
+		}
+		const bool	player	= attacker == gameLocal.GetLocalPlayer( );
+		const bool	saber	= jkx::HasEquippedSaber( *attacker );
+		const bool	strong	= saber || source == jk2::painSource_t::ELECTROCUTION || source == jk2::painSource_t::CRUSH;
+		const bool	duel	= player && strong && jkx::HasEquippedSaber( *this );
+		const int	maximum = spawnArgs.GetInt( "max_health", spawnArgs.GetString( "health" ) );
+		const float ordinary = jk2::NPCPainChance( source, saber, false, false, !GetEnemy( ), rank,
+												   g_skill.GetInteger( ), health, maximum, damage );
+		chance = jkx::FlinchChanceSP( ordinary, academy, player && team == TEAM_MARINE, duel,
+									  jkx::ForceClass( *this, "desann" ),
+									  source == jk2::painSource_t::ORDINARY && jkx::ForceClass( *this, "protocol" ),
+									  !idStr::Icmp( name, "noghri_gas_damage" ), rank, jk2::RANK_CAPTAIN );
+	}
+	// The same roll gates the voice and the animation before enemy selection.
+	if ( jk2::RandomFloat( gameLocal.random, 0.0f, 1.0f ) >= chance ) {
+		return false;
+	}
+	if ( bypass ) {
+		SetPainDebounceTime( 0 );
+	}
+	return true;
+}
+
+void jkxNPC::CheckPainAttackerSP( idEntity *attacker ) {
+	attacker = PainAttackerSP( *this, attacker );
+	if ( !attacker || attacker == this || aifl.dead || health <= 0 ) {
+		return;
+	}
+	idPlayer *player  = gameLocal.GetLocalPlayer( );
+	idEntity *current = GetEnemy( );
+	if ( attacker->IsType( idActor::Type ) && ActorSideSP( *this ) != -1 &&
+		 ActorSideSP( *this ) == ActorSideSP( *static_cast<idActor *>( attacker ) ) &&
+		 !attacker->spawnArgs.GetBool( "playerControlled" ) && current != attacker ) {
+		idEntity *theirEnemy = attacker == player				? PlayerOpponent( *player )
+							   : attacker->IsType( idAI::Type ) ? static_cast<idAI *>( attacker )->GetEnemy( )
+																: NULL;
+		if ( theirEnemy != this ) {
+			return;
+		}
+	}
+	// A hit cancels confusion even if it cannot change the enemy.
+	// Timed allegiance changes have their own distinct charm clock.
+	spawnArgs.Delete( "mind_trick_until" );
+	spawnArgs.Delete( "mind_trick_owner" );
+	const bool duel = saberDamageRegion >= 0 && jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER;
+	const jkx::painTarget_t choice =
+		jkx::PainTarget( spawnArgs.GetBool( "locked_enemy" ), attacker->fl.notarget, attacker == current,
+						 current && current->health > 0, duel, attacker == player );
+	if ( choice == jkx::painTarget_t::Acquire ) {
+		if ( current ) {
+			ClearEnemy( );
+		}
+		SetEnemy( attacker );
+	} else if ( choice == jkx::painTarget_t::RememberOnPlayer &&
+				jkx::RememberPain( g_skill.GetInteger( ), jk2::RandomFloat( gameLocal.random, 0.0f, 1.0f ) ) ) {
+		// Both releases assign other->enemy = NPC, not NPC->enemy = other.
+		player->spawnArgs.SetInt( "opponentSpawnId", gameLocal.GetSpawnId( this ) );
+	}
+}
+
 void jkxNPC::ActivatePainBehavior( idEntity *attacker ) {
+	attacker = PainAttackerSP( *this, attacker );
 	if ( !attacker || attacker == this ) {
 		return;
 	}

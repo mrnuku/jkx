@@ -412,7 +412,9 @@ Use the existing saber controller for move execution. Preserve native collision 
 
 [N6 squads, formations and reservations](../jkx-npc-source-inventory.md#n6-squads-formations-and-reservations) implements the five open SP outcomes at source. The seven Academy MP outcomes require armed enemy infantry profiles and server dispatch. N8 fixtures and N9 live checks remain pending.
 
-[N7 following and scripted routing](../jkx-npc-source-inventory.md#n7-following-and-scripted-routing) implements four campaign outcomes and the active Academy MP navigation branch. Legacy aerial routing depends on N12. Three leader outcomes need arena follower dispatch. Next is N8 pain, fleeing, surrender and recovery.
+[N7 following and scripted routing](../jkx-npc-source-inventory.md#n7-following-and-scripted-routing) implements four campaign outcomes and the active Academy MP navigation branch. Legacy aerial routing depends on N12. Three leader outcomes need arena follower dispatch.
+
+[N8 pain and recovery](../jkx-npc-source-inventory.md#n8-pain-and-recovery) closes six of 14 intake outcomes at source. Four partial outcomes depend on missing voice media, actor profiles or arena script support. Four require armed Academy MP infantry dispatch. N9 owns common NPC qualification.
 
 | ID | Scope | Acceptance |
 |---|---|---|

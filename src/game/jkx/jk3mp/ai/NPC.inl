@@ -1,4 +1,5 @@
 #include "NPCSpawn.h"
+#include "Reaction.h"
 #include "../../movement/HullClearance.inl"
 
 static idCVar			g_npcspskill( "g_npcspskill", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
@@ -58,6 +59,7 @@ void jkxNPC::Event_BeginJK3MP( ) {
 	fl.noknockback	  = rancor || !idStr::Icmp( kind, "wampa" );
 	health = jkx::NPCInitialHealthJK3MP( spawnArgs.GetInt( "npc_map_health" ), spawnArgs.GetInt( "npc_profile_health" ),
 										 g_npcspskill.GetInteger( ), jedi, rancor );
+	spawnArgs.SetInt( "max_health", health );
 	if ( spawnArgs.GetInt( "showhealth" ) ) {
 		spawnArgs.SetInt( "maxhealth", health );
 	}
@@ -85,6 +87,223 @@ void jkxNPC::Event_BeginJK3MP( ) {
 	}
 }
 
+namespace jkx {
+
+static void DroidEffectJK3MP( jkxNPC &actor, const char *key ) {
+	const char	 *name = actor.spawnArgs.GetString( key );
+	const idDecl *fx   = *name ? declManager->FindType( DECL_EFFECT, name, false ) : NULL;
+	if ( fx ) {
+		gameLocal.PlayEffect( fx, OutcastActorOrigin( actor ), idVec3( 0, 0, 1 ).ToMat3( ), false, vec3_origin, true,
+							  false, EC_IMPACT );
+	}
+}
+
+static int PainClipJK3MP( idAnimator &animator, const char *name ) {
+	const int clip = animator.GetAnim( name );
+	if ( !clip ) {
+		return 0;
+	}
+	animator.PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 0 );
+	return animator.AnimLength( clip );
+}
+
+static bool SpeciesJK3MP( const idEntity *entity, const char *kind ) {
+	return entity && entity->IsType( jkxNPC::Type ) && !idStr::Icmp( entity->spawnArgs.GetString( "npc_class" ), kind );
+}
+
+}
+
+bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &, int ) {
+	if ( gameLocal.isClient || aifl.dead || health <= 0 ) {
+		return false;
+	}
+	const int		   now		= gameLocal.time;
+	const char		  *kind		= spawnArgs.GetString( "npc_class" );
+	const idAnimBlend *current	= animator.CurrentAnim( ANIMCHANNEL_ALL );
+	const char		  *pose		= current && current->GetEndTime( ) > now ? current->AnimFullName( ) : "";
+	idEntity		  *opponent = GetEnemy( );
+	if ( jkx::ArenaBeast( kind ) ) {
+		const bool rancor	  = !idStr::Icmp( kind, "rancor" );
+		const bool infighting = jkx::SpeciesJK3MP( attacker, kind );
+		// The grab/eat state is the beast's victim, not the spawner's count.
+		if ( attacker && attacker != opponent && !attacker->fl.notarget && attacker->IsType( idActor::Type ) ) {
+			const bool	 replace = ( !attacker->entityNumber && !jk2::RandomInteger( gameLocal.random, 4 ) ) ||
+								   !opponent || !opponent->health || jkx::SpeciesJK3MP( opponent, kind );
+			const idVec3 here	 = jkx::OutcastActorOrigin( *this );
+			if ( ( replace || jkx::RetaliateJK3MP( rancor, blockedMovesJK3MP,
+												   ( jkx::ArenaSenseOrigin( *attacker ) - here ).LengthSqr( ) <
+													   ( jkx::ArenaSenseOrigin( *opponent ) - here ).LengthSqr( ),
+												   rancor ? 0 : jk2::RandomInteger( gameLocal.random, 5 ) ) ) &&
+				 SetEnemy( attacker ) ) {
+				lookForNewEnemyJK3MP = now + 5000 + jk2::RandomInteger( gameLocal.random, 10001 );
+				if ( infighting ) {
+					spawnArgs.SetInt( "infightUntil", now + 2000 + jk2::RandomInteger( gameLocal.random, 3001 ) );
+				}
+			}
+		}
+		// Neither monster falls through to NPC_Pain, even on a missed flinch.
+		if ( ( !infighting && jk2::RandomInteger( gameLocal.random, rancor ? 201 : 101 ) >= damage ) ||
+			 now <= spawnArgs.GetInt( "takingPain" ) || now <= spawnArgs.GetInt( "rageTime" ) ) {
+			return false;
+		}
+		const int roar = spawnArgs.GetInt( "roarTime" );
+		if ( rancor ? !roar : roar < now ) {
+			spawnArgs.SetInt( "roarTime", rancor ? 1 : now + 5000 + jk2::RandomInteger( gameLocal.random, 15001 ) );
+			const char *gesture	 = rancor									   ? "BOTH_STAND1TO2"
+								   : jk2::RandomInteger( gameLocal.random, 2 ) ? "BOTH_GESTURE2"
+																			   : "BOTH_GESTURE1";
+			const int	duration = jkx::PainClipJK3MP( animator, gesture );
+			spawnArgs.SetInt( "rageTime", now + duration );
+			return duration > 0;
+		}
+		const bool attacking =
+			!idStr::Icmp( pose, "BOTH_ATTACK2" ) ||
+			( rancor ? !idStr::Icmp( pose, "BOTH_MELEE1" ) || !idStr::Icmp( pose, "BOTH_MELEE2" )
+					 : !idStr::Icmp( pose, "BOTH_ATTACK1" ) || !idStr::Icmp( pose, "BOTH_ATTACK3" ) );
+		if ( !jkx::BeastFlinchJK3MP( infighting, health, attacking ) ) {
+			return false;
+		}
+		const char *name	 = rancor || jk2::RandomInteger( gameLocal.random, 2 ) ? "BOTH_PAIN1" : "BOTH_PAIN2";
+		const int	duration = jkx::PainClipJK3MP( animator, name );
+		spawnArgs.SetInt( "takingPain", now + duration + jk2::RandomInteger( gameLocal.random, 501 ) );
+		if ( !rancor ) {
+			spawnArgs.Delete( "wampaGaitUntil" );
+		}
+		return duration > 0;
+	}
+
+	const int	skill	= g_npcspskill.GetInteger( );
+	const int	maximum = spawnArgs.GetInt( "max_health" );
+	const float chance	= jk2::NPCPainChance( jk2::painSource_t::ORDINARY, false, false, false, !opponent, 0, skill,
+											  health, maximum, damage );
+	const char *def		= painDamageName && *painDamageName ? painDamageName
+						  : inflictor						? inflictor->spawnArgs.GetString( "def_damage" )
+															: "";
+	bool		flinch	= false;
+	if ( !idStr::Icmp( kind, "r5d2" ) ) {
+		const bool demp		= !idStr::Icmp( def, "demp2_damage" ) || !idStr::Icmp( def, "demp2_pulse_damage" );
+		const bool spinning = spawnArgs.GetBool( "headOff" ) || spawnArgs.GetInt( "roam" ) >= now;
+		switch ( jkx::DroidPainJK3MP( demp, !demp && jk2::RandomFloat( gameLocal.random, 0.0f, 1.0f ) < chance, health,
+									  spawnArgs.GetInt( "spawnflags" ), spinning ) ) {
+			case jkx::droidPain_t::Head:
+				spawnArgs.SetBool( "headOff", true );
+				spawnArgs.SetInt( "droidsmoketotal", now + 5000 );
+				spawnArgs.SetInt( "droidspark", now + 100 );
+				jkx::DroidEffectJK3MP( *this, "fx_r5_chunks" );
+				jkx::DroidEffectJK3MP( *this, "fx_r5_head" );
+				break;
+			case jkx::droidPain_t::Spin:
+				flinch = jkx::PainClipJK3MP( animator,
+											 !idStr::Icmp( pose, "BOTH_STAND2" ) ? "BOTH_PAIN1" : "BOTH_PAIN2" ) > 0;
+				spawnArgs.SetInt( "roam", now + 1000 + jk2::RandomInteger( gameLocal.random, 1001 ) );
+				break;
+			case jkx::droidPain_t::None:
+				break;
+		}
+	}
+
+	// NPC_Droid_Pain runs the generic response even after a head loss.
+	if ( !attacker || attacker == this ) {
+		return flinch;
+	}
+	const bool friendly =
+		attacker->IsType( idActor::Type ) && jkx::ArenaNPCSide( *this ) == jkx::ArenaNPCSide( *attacker );
+	const bool accident = friendly && opponent && opponent != attacker;
+	if ( !spawnArgs.GetBool( "ignore_pain" ) || accident ) {
+		if ( !accident ) {
+			spawnArgs.Delete( "mind_trick_until" );
+			spawnArgs.Delete( "mind_trick_owner" );
+		}
+		const bool saber =
+			attacker->IsType( idPlayer::Type ) && static_cast<idPlayer *>( attacker )->GetCurrentWeapon( ) == 1;
+		// The baton has its own MOD. Only punches and kicks take the
+		// melee branch, which ignores the ordinary pain debounce.
+		const bool	melee	= !idStr::Icmp( def, "academy_melee_damage" ) ||
+							  !idStr::Icmp( def, "academy_heavy_melee_damage" ) || !idStr::Icmp( def, "damage_kick" ) ||
+							  !idStr::Icmp( def, "damage_kick_flip_mp" );
+		const bool	crush	= !idStr::Icmp( def, "damage_crush" ) || !idStr::Icmp( def, "damage_moverCrush" );
+		const float generic = saber || crush ? 1.0f
+							  : melee ? jk2::NPCPainChance( jk2::painSource_t::MELEE, false, false, false, false,
+															spawnArgs.GetInt( "rank" ), skill, health, maximum, damage )
+									  : chance;
+		if ( damage != -1 && ( melee || now >= painTime ) &&
+			 jk2::RandomFloat( gameLocal.random, 0.0f, 1.0f ) < generic ) {
+			const int anim = melee ? jkx::RandomPainAnim( animator, 2, 3 ) : jkx::RandomPainAnim( animator, 1, 18 );
+			if ( anim ) {
+				animator.PlayAnim( ANIMCHANNEL_ALL, anim, now, 0 );
+				painTime = now + animator.AnimLength( anim );
+				flinch	 = true;
+			}
+			PlayPainSound( damage );
+		}
+		if ( !accident && attacker->IsType( idActor::Type ) ) {
+			// NPC_CheckAttacker deliberately ignores locked enemies in MP.
+			// Its final skill roll still applies only to client slot zero.
+			const jkx::painTarget_t result =
+				jkx::PainTarget( false, attacker->fl.notarget, attacker == opponent, opponent && opponent->health > 0,
+								 false, attacker->entityNumber == 0 );
+			if ( result == jkx::painTarget_t::Acquire ) {
+				if ( opponent ) {
+					ClearEnemy( );
+				}
+				SetEnemy( attacker );
+			} else if ( result == jkx::painTarget_t::RememberOnPlayer &&
+						jkx::RememberPain( skill, jk2::RandomFloat( gameLocal.random, 0.0f, 1.0f ) ) ) {
+				attacker->spawnArgs.SetInt( "opponentSpawnId", gameLocal.GetSpawnId( this ) );
+			}
+		}
+	}
+	if ( !accident ) {
+		ActivatePainBehavior( attacker );
+	}
+	return flinch;
+}
+
+int jkxNPC::MindTrickJK3MP( idPlayer &caster, int rank ) {
+	if ( !gameLocal.isServer || rank < 1 || rank > 3 || !jkx::SpeciesJK3MP( this, "wampa" ) ||
+		 spawnArgs.GetBool( "no_force" ) ) {
+		return -1;
+	}
+	const jkx::npcTeamMP_t side		  = jkx::ArenaNPCSide( *this );
+	const jkx::npcTeamMP_t playerSide = jkx::ArenaNPCSide( caster );
+	const bool			   hostile	  = side != ( gameLocal.IsTeamGame( ) ? playerSide : jkx::npcTeamMP_t::Free );
+	const int			   cost =
+		jkx::TrickCostJK3MP( hostile, side == playerSide, health > 0 && !spawnArgs.GetBool( "no_response" ) );
+	if ( hostile && !spawnArgs.GetBool( "no_mind_trick" ) ) {
+		if ( rank == 3 ) {
+			// Wampa dispatch precedes NPC_BehaviorSet_Charmed. Raven assigns
+			// a leader here but leaves the temporary follow order disabled.
+			Charm( caster, 15000 );
+			const bool red = caster.team == TEAM_MARINE;
+			spawnArgs.Set( "npc_team", red ? "enemy" : "player" );
+			spawnArgs.Set( "npc_enemy_team", red ? "player" : "enemy" );
+			spawnArgs.SetInt( "teamowner", red ? 1 : 2 );
+		} else {
+			const bool gaze	 = lookTarget.GetEntity( ) && !lookTarget.GetEntity( )->entityNumber;
+			const bool alert = jkx::ConfusionVoiceJK3MP(
+				GetEnemy( ) != NULL, spawnArgs.GetInt( "enemyLastVisible", "-1" ), gaze, gameLocal.time );
+			const int draw = health > 0 && alert ? jk2::RandomInteger( gameLocal.random, 2 ) : 0;
+			const int cue =
+				jkx::ConfusionCue( health > 0, alert, spawnArgs.GetInt( "investigateUntil" ) > gameLocal.time, draw );
+			if ( cue ) {
+				spawnArgs.SetInt( "blockedSpeechDebounceTime", 0 );
+				PlayNumberedVoice( "snd_confuse", cue, true );
+				spawnArgs.SetInt( "blockedSpeechDebounceTime", gameLocal.time + 2000 );
+			}
+			spawnArgs.SetInt( "mind_trick_until", gameLocal.time + rank * 5000 );
+			spawnArgs.SetInt( "mind_trick_owner", gameLocal.GetSpawnId( &caster ) );
+			spawnArgs.SetInt( "enemyLastVisible", gameLocal.time );
+			spawnArgs.Delete( "investigateCount" );
+			ClearEnemy( );
+		}
+	}
+	const idDecl *effect = declManager->FindType( DECL_EFFECT, "effects/jk2/force_touch", false );
+	if ( effect ) {
+		gameLocal.PlayEffect( effect, GetEyePosition( ), viewAxis, false, vec3_origin, true, false, EC_IMPACT );
+	}
+	return cost;
+}
+
 void jkxNPC::ThinkJK3MP( ) {
 	if ( gameLocal.isClient || firstThinkJK3MP < 0 ) {
 		return;
@@ -98,7 +317,23 @@ void jkxNPC::ThinkJK3MP( ) {
 	// native AI loop supplies movement, pose changes and death processing.
 	if ( !aifl.dead && health > 0 && !IsHidden( ) && gameLocal.time >= nextSenseJK3MP ) {
 		nextSenseJK3MP = gameLocal.time + jkx::NPC_BEGIN_MS;
-		if ( !RunBehaviorJK3MP( ) ) {
+		if ( spawnArgs.GetBool( "headOff" ) ) {
+			const int now = gameLocal.time;
+			if ( now < spawnArgs.GetInt( "droidsmoketotal" ) ) {
+				jkx::DroidEffectJK3MP( *this, "fx_r5_smoke" );
+			}
+			if ( spawnArgs.GetInt( "droidspark" ) < now ) {
+				spawnArgs.SetInt( "droidspark", now + 100 + jk2::RandomInteger( gameLocal.random, 401 ) );
+				jkx::DroidEffectJK3MP( *this, "fx_r5_spark" );
+			}
+			spawnArgs.SetInt( "droidForward", jk2::RandomInteger( gameLocal.random, 129 ) - 64 );
+			if ( spawnArgs.GetInt( "roam" ) < now ) {
+				spawnArgs.SetInt( "roam", now + 250 + jk2::RandomInteger( gameLocal.random, 751 ) );
+				move.ideal_yaw = float( jk2::RandomInteger( gameLocal.random, 361 ) );
+			}
+		} else if ( spawnArgs.GetInt( "roam" ) >= gameLocal.time ) {
+			move.ideal_yaw = idMath::AngleNormalize360( move.ideal_yaw + 40.0f );
+		} else if ( !RunBehaviorJK3MP( ) ) {
 			PerceptionJK3MP( );
 			UpdateGoalJK3MP( );
 		}

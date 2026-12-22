@@ -2448,7 +2448,12 @@ idAI::Pain
 =====================
 */
 bool idAI::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
-	return ReactToHit( inflictor, attacker, damage, dir, location, true );
+	bool allowFlinch = true;
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && IsType( jkxNPC::Type ) &&
+		 !spawnArgs.GetBool( "ignore_pain" ) ) {
+		allowFlinch = static_cast<jkxNPC *>( this )->AllowPainSP( attacker, damage );
+	}
+	return ReactToHit( inflictor, attacker, damage, dir, location, allowFlinch );
 }
 
 void idAI::ActivatePainBehavior( idEntity *attacker ) {
@@ -2458,9 +2463,11 @@ void idAI::ActivatePainBehavior( idEntity *attacker ) {
 bool idAI::ReactToHit( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location,
 					   bool allowFlinch ) {
 	const bool ignorePain = spawnArgs.GetBool( "ignore_pain" );
-	aifl.pain			  = !ignorePain && allowFlinch && idActor::Pain( inflictor, attacker, damage, dir, location );
+	jkxNPC	  *arena	  = ArenaObserver( *this );
+	aifl.pain	= allowFlinch && ( arena ? arena->PainJK3MP( inflictor, attacker, damage, dir, location )
+										 : !ignorePain && idActor::Pain( inflictor, attacker, damage, dir, location ) );
 	aifl.damage = true;
-	if ( damage > 0 && health > 0 && !aifl.dead ) {
+	if ( !arena && damage > 0 && health > 0 && !aifl.dead ) {
 		ActivatePainBehavior( attacker );
 	}
 
@@ -6367,6 +6374,14 @@ void idAI::ReactToPain ( idEntity* attacker, int damage ) {
 		if ( enemy.ent ) {
 			return;
 		}
+	}
+	if ( ArenaObserver( *this ) ) {
+		// Academy arena specialists already classified this hit in their pain callback.
+		return;
+	}
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC *>( this )->CheckPainAttackerSP( attacker );
+		return;
 	}
 	CheckForReplaceEnemy ( attacker );
 }

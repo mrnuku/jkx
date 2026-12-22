@@ -8,6 +8,7 @@ constexpr bool TrickActiveMP( int until, int now ) {
 enum class trickAim_t {
 	Players,
 	Gesture,
+	NPC,
 	Diversion
 };
 

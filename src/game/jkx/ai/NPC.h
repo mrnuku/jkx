@@ -39,6 +39,12 @@ public:
 	bool FlyingCreature( ) const;
 	bool FlightRouteJK2( idEntity &target, idVec3 &direction );
 	void MatchPlayerWeaponSP( bool initial = false );
+	bool PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
+	void JawaFleeSoundJK3( );
+	void CheckPainAttackerSP( idEntity *attacker );
+	bool AllowPainSP( idEntity *attacker, int damage );
+	const char *painDamageName = NULL;
+	int MindTrickJK3MP( idPlayer &caster, int rank );
 	bool LastRouteGoalJK3( idEntity &target, idVec3 &destination );
 	bool DirectRouteSP( const idVec3 &destination );
 	void ClearMoveGoalSP( );

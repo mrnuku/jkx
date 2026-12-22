@@ -1,3 +1,23 @@
+// Imperial and neutral R5s use the same four health bands. Keep one
+// scene-owned set so removing a map cannot invalidate another arena.
+static bool ExportR5Pain( assetSet_t &assets, const char *scene, uint64_t &work, uint64_t &output,
+						  idList<idStr> &owned ) {
+	const idStr root = outputNamespace.Assets( "sound" ) + scene + "_r5d2";
+	idStr		shaders;
+	for ( int i = 25; i <= 100; i += 25 ) {
+		const idStr		 cue  = va( "pain%d", i );
+		const idStr		 path = root + "_" + cue + ".wav";
+		assetReference_t sample;
+		if ( !assets.Find( "sound/chars/r5d2/misc/" + cue + ".mp3", sample ) ||
+			 !ExportResolvedSound( assets, sample, path, 16u * 1024u * 1024u, &output, &work, false ) ) {
+			return false;
+		}
+		owned.Append( path );
+		shaders += root + "_" + cue + "\n{\n" + path + "\n}\n";
+	}
+	return PublishSceneMedia( root + ".sndshd", shaders.c_str( ), shaders.Length( ), output, owned );
+}
+
 // The non-vehicle Siege NPCs have their own skeletons. R5-D2 shares
 // R2-D2's animation bank, including its unusually short idle clip.
 static bool ExportArenaNPC( const char *base, const char *scene, const char *role, assetSet_t &assets, idStr &decl,
@@ -56,6 +76,13 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		}
 		decl += va( "anim %s %s\n", alias[ 0 ], animation );
 	}
+	const char *const reactions[] = { "BOTH_PAIN1", "BOTH_PAIN2", "BOTH_GESTURE1", "BOTH_GESTURE2", "BOTH_STAND1TO2" };
+	for ( const char *reaction : reactions ) {
+		const char *animation = clips.GetString( reaction );
+		if ( *animation ) {
+			decl += va( "anim %s %s\n", reaction, animation );
+		}
+	}
 	const int width	 = profile.GetInt( "width", "15" );
 	const int height = profile.GetInt( "height", "64" );
 	if ( width < 1 || height < 1 || width > 1024 || height > 2048 ) {
@@ -68,6 +95,12 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 				profile.GetInt( "health" ), profile.GetInt( "health", "100" ) );
 	if ( kind == "rancor" || kind == "wampa" ) {
 		decl += va( "\"mass\" \"%d\"\n", kind == "rancor" ? 1000 : 300 );
+	}
+	if ( model == "r5d2" ) {
+		const idStr root = outputNamespace.Assets( "sound" ) + scene + "_r5d2";
+		for ( int i = 25; i <= 100; i += 25 ) {
+			decl += va( "\"snd_pain%d\" \"%s_pain%d\"\n", i, root.c_str( ), i );
+		}
 	}
 	NPCProfileFields( profile, decl );
 	decl += va( "\"turn_rate\" \"%g\"\n", profile.GetFloat( "yawSpeed", "90" ) );
@@ -91,6 +124,10 @@ static bool ExportArenaNPCs( const entityView_t &entities, const char *base, con
 		}
 		--work;
 		seen.SetBool( role, true );
+	}
+	if ( ( seen.FindKey( "r5d2" ) || seen.FindKey( "r5d2_imp" ) ) &&
+		 !ExportR5Pain( assets, scene, work, output, owned ) ) {
+		return false;
 	}
 	return decl.IsEmpty( ) || PublishSceneMedia( idStr( "def/" ) + outputNamespace.assets + "_" + scene + "_npcs.def",
 												 decl.c_str( ), decl.Length( ), output, owned );

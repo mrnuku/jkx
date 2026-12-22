@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/ai/ActorShock.h"
+#include "jkx/ai/PainVoice.h"
 #include "jkx/gamesys/Character.h"
 #include "jkx/gamesys/Idle.h"
 #include "jkx/sp/script/ActorPolicy.h"
@@ -3726,7 +3727,18 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 			}
 		} else {
 			painType = damageDef->GetString ( "pain" );
-			if ( Pain( inflictor, attacker, damage, dir, location ) && campaignNPC ) {
+			// Pain is virtual and may itself cause damage through a target.
+			// Limit the means of death to this callback, including on nested hits.
+			jkxNPC	   *victim	 = IsType( jkxNPC::Type ) ? static_cast<jkxNPC *>( this ) : NULL;
+			const char *previous = victim ? victim->painDamageName : NULL;
+			if ( victim ) {
+				victim->painDamageName = damageDef->GetString( "classname", damageDefName );
+			}
+			const bool flinched = Pain( inflictor, attacker, damage, dir, location );
+			if ( victim ) {
+				victim->painDamageName = previous;
+			}
+			if ( flinched && campaignNPC ) {
 				jkx::ChoosePainAnimation( *this, painAnim, damageDefName,
 										  acid ? jkx::HL_CHEST : jkx::PainLocation( *this, inflictor, location ) );
 			}
@@ -3876,6 +3888,37 @@ void idActor::ClearPain( void ) {
 }
 
 void idActor::PlayPainSound( int damage ) {
+	if ( IsType( jkxNPC::Type ) && GetGameTitle( ) != jkx::TITLE_UNSET &&
+		 ( !gameLocal.isMultiplayer || GetGameTitle( ) == jkx::GAME_JK3 ) ) {
+		const int  maximum	  = spawnArgs.GetInt( "max_health", spawnArgs.GetString( "health", "1" ) );
+		const bool impact	  = spawnArgs.GetBool( "die_on_impact" ) || spawnArgs.GetBool( "falling_to_death" );
+		int		   voiceUntil = spawnArgs.GetInt( "voiceTaskUntil" );
+		if ( voiceUntil > gameLocal.time ) {
+			// G_CheckTasksCompleted also releases a pending voice when
+			// playback ends early. Ordinary AI chatter never owns a task.
+			const int			  emitterIndex = GetSoundEmitter( );
+			const idSoundEmitter *emitter =
+				emitterIndex > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, emitterIndex ) : NULL;
+			if ( !emitter || !emitter->CurrentlyPlaying( SND_CHANNEL_VOICE ) ) {
+				spawnArgs.Delete( "voiceTaskUntil" );
+				voiceUntil = 0;
+			}
+		}
+		const int sample =
+			jkx::NPCPainVoice( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ), health, maximum, impact,
+							   voiceUntil, spawnArgs.GetInt( "painVoiceUntil", "500" ), gameLocal.time );
+		if ( sample ) {
+			static const char *const aliases[] = { "snd_pain_small", "snd_pain_medium", "snd_pain_large",
+												   "snd_pain_huge" };
+			const char				*key	   = va( "snd_pain%d", sample );
+			if ( !*spawnArgs.GetString( key ) ) {
+				key = aliases[ jkx::NPCPainAlias( sample, spawnArgs.GetBool( "voice_ready" ) ) ];
+			}
+			StartSound( key, SND_CHANNEL_VOICE, 0, gameLocal.isMultiplayer, NULL );
+			spawnArgs.SetInt( "painVoiceUntil", gameLocal.time + 500 );
+		}
+		return;
+	}
 	float f;
 	// RAVEN BEGIN
 	// mekberg: fixed divide by zero
