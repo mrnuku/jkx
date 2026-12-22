@@ -20,6 +20,7 @@ struct Binding {
 idList<Binding> applied;
 Binding			next;
 idStr			model;
+idStr			generationModel;
 idStr			base;
 bool			probed;
 bool			cacheOnly;
@@ -40,31 +41,17 @@ void Fetch( const char *material, const char *image ) {
 	if ( trace.GetBool( ) ) {
 		common->Printf( "Enhance candidate %s %s\n", material, image );
 	}
-	if ( model == "auto" ) {
-		const char *choices[] = { "v4", "v3", "span" };
-		for ( const char *choice : choices ) {
-			if ( BeginCached( image, choice ) ) {
-				cached = true;
-				busy   = true;
-				return;
-			}
-		}
-	} else if ( BeginCached( image, model ) ) {
-		cached = true;
-		busy   = true;
+	cached = Lookup( image, model, base );
+	if ( cached ) {
 		return;
 	}
 	if ( !probed ) {
-		int workers	   = 0;
-		probed		   = true;
-		idStr selected = model;
-		cacheOnly	   = !Recommend( selected, workers ) || selected == "original";
-		if ( !cacheOnly ) {
-			model = selected;
-		}
+		int workers		= 0;
+		probed			= true;
+		generationModel = model;
+		cacheOnly		= !Recommend( generationModel, workers, trace.GetBool( ) ) || generationModel == "original";
 	}
-	cached = false;
-	busy   = !cacheOnly && Begin( image, model );
+	busy = !cacheOnly && Begin( image, generationModel, cached );
 }
 
 void Pump( Uint64 now, bool allow, bool all ) {
@@ -100,7 +87,7 @@ void Pump( Uint64 now, bool allow, bool all ) {
 		elapsedBlend += delta > 100 ? 100 : delta;
 	}
 	previousBlend	   = now;
-	const float t	   = all ? 1.0f : idMath::ClampFloat( 0.0f, 1.0f, elapsedBlend / 1500.0f );
+	const float t	   = ( all || cached ) ? 1.0f : idMath::ClampFloat( 0.0f, 1.0f, elapsedBlend / 1500.0f );
 	const float weight = t * t * ( 3.0f - 2.0f * t );
 	const bool	bound  = R_ApplyEnhancement( next.material, next.image, base, weight );
 	if ( trace.GetBool( ) ) {
@@ -116,7 +103,7 @@ void Pump( Uint64 now, bool allow, bool all ) {
 	}
 }
 
-void LoadAll( const char *map ) {
+void LoadAll( const char *map, bool preloadOnly = false ) {
 	// Freeze the work list before uploads change material eligibility. Keep
 	// names only so counting the batch never loads images or probes the GPU.
 	idList<Binding> items;
@@ -130,6 +117,36 @@ void LoadAll( const char *map ) {
 	const int total = items.Num( );
 	if ( !total ) {
 		common->Printf( "JKX no eligible loaded materials\n" );
+		return;
+	}
+	int hits	 = 0;
+	int failures = 0;
+	if ( preloadOnly ) {
+		// Leave misses unmarked so the visible-material walk can prioritize
+		// them after loading. Never benchmark or run inference in this pass.
+		const Uint64 start = SDL_GetTicks( );
+		for ( int i = 0; i < total; ++i ) {
+			// Verification and first-use uploads can outlast a loading frame.
+			session->PacifierUpdate( );
+			const Binding &item = items[ i ];
+			idStr		   path;
+			if ( !Lookup( item.image, model, path ) ) {
+				continue;
+			}
+			const bool bound = R_ApplyEnhancement( item.material, item.image, path, 1.0f );
+			if ( trace.GetBool( ) ) {
+				common->Printf( "Enhance %s cached=1 applied=%d weight=1.00000\n", item.material.c_str( ), bound );
+			}
+			if ( bound ) {
+				applied.Append( item );
+				R_SkipEnhancement( item.material );
+				++hits;
+			} else {
+				++failures;
+			}
+		}
+		common->Printf( "JKX PBR: %d materials, %d cached, %d missing, 0 generated, %d binding failures (%u ms)\n",
+						total, hits, total - hits - failures, failures, unsigned( SDL_GetTicks( ) - start ) );
 		return;
 	}
 	if ( !jkxSetup::BeginProgress( map, false, total ) ) {
@@ -147,10 +164,16 @@ void LoadAll( const char *map ) {
 		if ( !busy && base.IsEmpty( ) ) {
 			Fetch( item.material, item.image );
 		}
+		const int before = applied.Num( );
 		Pump( SDL_GetTicks( ), true, true );
 		if ( busy ) {
 			SDL_Delay( 1 );
 		} else {
+			if ( applied.Num( ) == before ) {
+				++failures;
+			} else if ( cached ) {
+				++hits;
+			}
 			++completed;
 			if ( trace.GetBool( ) ) {
 				common->Printf( "JKX materials %d/%d processed, %d applied\n", completed, total, applied.Num( ) );
@@ -161,7 +184,8 @@ void LoadAll( const char *map ) {
 		jkxSetup::Progress( completed, total );
 	}
 	jkxSetup::EndProgress( );
-	common->Printf( "JKX enhanced %d loaded materials (%d/%d processed)\n", applied.Num( ), completed, total );
+	common->Printf( "JKX PBR: %d/%d materials processed, %d cached, %d generated, %d failed or skipped\n", completed,
+					total, hits, applied.Num( ) - hits, failures );
 }
 }
 
@@ -184,6 +208,7 @@ void EndMap( ) {
 	loaded	  = false;
 	base.Clear( );
 	model.Clear( );
+	generationModel.Clear( );
 	next.material.Clear( );
 	next.image.Clear( );
 }
@@ -210,6 +235,7 @@ void StartMap( const char *map ) {
 		LoadAll( map );
 		return;
 	}
+	LoadAll( map, true );
 	lastFrame  = SDL_GetTicks( );
 	resume	   = lastFrame + 500;
 	lastPermit = 0;
