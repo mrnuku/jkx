@@ -148,6 +148,9 @@ void jkxNPC::Event_BeginJK3MP( ) {
 	}
 	spawnArgs.SetInt( "respawnTime", gameLocal.time );
 	jkx::InitNPCLoadout( *this, jkx::gameVariant_t::JK3MP );
+	if ( jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ) {
+		jkx::JediClearTimers( spawnArgs, jkx::gameVariant_t::JK3MP, gameLocal.time );
+	}
 	// NPC_Begin binds NPC_PainFunc once after weapon selection. A later
 	// disarm must not change the original saber exception.
 	if ( !idStr::Icmp( kind, "minemonster" ) || !idStr::Icmp( kind, "howler" ) ) {

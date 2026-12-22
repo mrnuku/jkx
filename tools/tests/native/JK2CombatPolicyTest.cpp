@@ -4189,6 +4189,60 @@ int main( ) {
 	if ( !CheckRemoteSaber( ) ) {
 		return 1;
 	}
+
+	struct jediSpawnTimers_t {
+		int count	= 0;
+		int roam	= 9000;
+		int grip	= 9000;
+		int drain	= 9000;
+		int special = 9000;
+
+		void SetInt( const char *key, int value ) {
+			++count;
+			if ( !std::strcmp( key, "roamTime" ) ) {
+				roam = value;
+			} else if ( !std::strcmp( key, "gripping" ) ) {
+				grip = value;
+			} else if ( !std::strcmp( key, "draining" ) ) {
+				drain = value;
+			} else if ( !std::strcmp( key, "specialEvasion" ) ) {
+				special = value;
+			}
+		}
+	};
+
+	const jkx::gameVariant_t variants[] = { jkx::gameVariant_t::JK2SP, jkx::gameVariant_t::JK2MP,
+											jkx::gameVariant_t::JK3SP, jkx::gameVariant_t::JK3MP };
+	for ( jkx::gameVariant_t variant : variants ) {
+		jediSpawnTimers_t initial;
+		jkx::JediClearTimers( initial, variant, 500 );
+		const bool arena	= variant == jkx::gameVariant_t::JK2MP;
+		const bool academy	= variant == jkx::gameVariant_t::JK3SP || variant == jkx::gameVariant_t::JK3MP;
+		const bool campaign = variant == jkx::gameVariant_t::JK3SP;
+		if ( initial.count != ( arena	   ? 0
+								: campaign ? 24
+								: academy  ? 23
+										   : 21 ) ||
+			 initial.roam != ( arena ? 9000 : 500 ) || initial.grip != ( academy ? 500 : 9000 ) ||
+			 initial.drain != initial.grip || initial.special != ( campaign ? 500 : 9000 ) ) {
+			return 1;
+		}
+	}
+	timerFixture_t roam = { true, 500 };
+
+	struct roamDraw_t {
+		int calls = 0;
+
+		int operator( )( int bound ) {
+			++calls;
+			return bound - 1;
+		}
+	} draw;
+
+	if ( jkx::JediRefreshRoam( roam, 500, draw ) || draw.calls || !jkx::JediRefreshRoam( roam, 501, draw ) ||
+		 draw.calls != 1 || roam.deadline != 5501 ) {
+		return 1;
+	}
 	timerFixture_t timer = { false, 0 };
 	if ( !jkx::TimerDone( timer, "attacking", 0 ) || jkx::TimerDone2( timer, "attacking", 1, true ) ) {
 		return 1;

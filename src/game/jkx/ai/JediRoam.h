@@ -1,9 +1,34 @@
 #pragma once
 
+#include "../GameVariant.h"
 #include "../gamesys/Timer.h"
 #include "../weapon/WeaponIdentity.h"
 
 namespace jkx {
+
+// NPC_SetMiscDefaultData initializes saber users after equipping them.
+// TIMER_Set with zero duration holds through this tick. Deleting the keys
+// would let an immediate decision spend a roam draw too early.
+template<class Dict> inline void JediClearTimers( Dict &timers, gameVariant_t variant, int now ) {
+	if ( variant != gameVariant_t::JK2SP && variant != gameVariant_t::JK3SP && variant != gameVariant_t::JK3MP ) {
+		return;
+	}
+	static const char *const common[] = {
+		"roamTime",	 "chatter",		  "strafeLeft",		 "strafeRight",		 "noStrafe",		  "walking",
+		"taunting",	 "parryTime",	  "parryReCalcTime", "forceJumpChasing", "jumpChaseDebounce", "moveforward",
+		"moveback",	 "movenone",	  "moveright",		 "moveleft",		 "movecenter",		  "saberLevelDebounce",
+		"noRetreat", "holdLightning", "noturn" };
+	for ( const char *key : common ) {
+		timers.SetInt( key, now );
+	}
+	if ( variant != gameVariant_t::JK2SP ) {
+		timers.SetInt( "gripping", now );
+		timers.SetInt( "draining", now );
+	}
+	if ( variant == gameVariant_t::JK3SP ) {
+		timers.SetInt( "specialEvasion", now );
+	}
+}
 
 constexpr int JediRoamDeadline( int now, int random0to3000 ) {
 	return now + 2000 + random0to3000;
