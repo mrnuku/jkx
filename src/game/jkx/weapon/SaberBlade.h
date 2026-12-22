@@ -607,10 +607,12 @@ constexpr float SABER_CORE_TINT	  = 0.20f;
 constexpr int	SABER_BLADE_PARTS = 3;
 const idVec3	SABER_RED_TINT( 1.0f, 0.25f, 0.20f );
 
-inline void ClearSaberBlade( qhandle_t ( &handles )[ SABER_BLADE_PARTS ] ) {
+// Handles belong to the world that created them. A menu preview keeps its
+// own set and releases it before destroying the independent render world.
+inline void ClearSaberBlade( qhandle_t ( &handles )[ SABER_BLADE_PARTS ], idRenderWorld *world = gameRenderWorld ) {
 	for ( qhandle_t &handle : handles ) {
 		if ( handle != -1 ) {
-			gameRenderWorld->FreeEntityDef( handle );
+			world->FreeEntityDef( handle );
 			handle = -1;
 		}
 	}
@@ -618,7 +620,8 @@ inline void ClearSaberBlade( qhandle_t ( &handles )[ SABER_BLADE_PARTS ] ) {
 
 inline void PresentSaberBlade( qhandle_t ( &bladeHandles )[ SABER_BLADE_PARTS ], int entityNumber, int viewID,
 							   const idVec3 &base, const idVec3 &tip, const idVec3 &tint, const idMaterial *gradient,
-							   const renderView_t *view, const saberPulse_t &pulse, float radiusScale ) {
+							   const renderView_t *view, const saberPulse_t &pulse, float radiusScale,
+							   idRenderWorld *world = gameRenderWorld ) {
 	const bool	 bloom = jkxWeaponPresentation::UseHDRBloom( );
 	const idVec3 edge( tint.x * tint.x, tint.y * tint.y, tint.z * tint.z );
 	const float	 widths[] = { ( bloom ? 10.0f : 12.0f ) * pulse.glow, 3.2f * pulse.glow,
@@ -649,9 +652,9 @@ inline void PresentSaberBlade( qhandle_t ( &bladeHandles )[ SABER_BLADE_PARTS ],
 			beam.shaderParms[ SHADERPARM_BRIGHTNESS ] = i == 2 ? 2.6f : i == 1 ? 2.1f : 1.0f;
 		}
 		if ( bladeHandles[ i ] == -1 ) {
-			bladeHandles[ i ] = gameRenderWorld->AddEntityDef( &beam );
+			bladeHandles[ i ] = world->AddEntityDef( &beam );
 		} else {
-			gameRenderWorld->UpdateEntityDef( bladeHandles[ i ], &beam );
+			world->UpdateEntityDef( bladeHandles[ i ], &beam );
 		}
 	}
 }
