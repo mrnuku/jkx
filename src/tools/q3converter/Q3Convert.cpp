@@ -21122,6 +21122,7 @@ static void ExportJK2InterrogatorMedia( const char *base ) {
 }
 
 #include "Q3Mark.inl"
+#include "Q3MineMonster.inl"
 
 static void ExportJK2ProbeMedia( const char *base ) {
 	const char *const mesh			   = "models/players/probe/model.glm";
@@ -28446,6 +28447,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2ProbeDebris( args.Argv( 2 ) );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-mine-media" ) == 0 ) {
+		ExportJK2MineMedia( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-mark-media" ) == 0 ) {
 		ExportJK2MarkMedia( args.Argv( 2 ) );
 		return;
@@ -29138,6 +29143,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-sentry-model <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-interrogator-media <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-mark-media <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert jk2-mine-media <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-probe-media <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-turret-impact-images <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-probe-debris <retail base directory>\n" );

@@ -443,6 +443,8 @@ Reuse N0–N9 wherever the same decisions apply. Give each specialist its own ve
 
 [N13 mechanical combat](../jkx-npc-source-inventory.md#n13-mechanical-combat) covers five of 34 intake outcomes at source. 21 remain partial, including component surfaces, rig playback and replica restoration. N18 owns the eight missing OpenJK arena Mark outcomes. N19 owns live mechanical qualification.
 
+[N14 small creatures](../jkx-npc-source-inventory.md#n14-small-creatures) adds 14 source implementations across 34 intake outcomes. One herd check has no live consumer. The remaining 19 are partial. N18 owns arena replicas and pain facing. N19 owns campaign rig, path and contact checks.
+
 | ID | Scope | Acceptance |
 |---|---|---|
 | N10 | Stormtroopers, officers, snipers and grenadiers | Check squad orders, aiming delays, relocation and explosive safety. |

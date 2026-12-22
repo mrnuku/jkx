@@ -730,6 +730,9 @@ static void TestArenaInfantry( ) {
 { classname NPC_spawner NPC_type unsupported origin "576 0 24" }
 { classname NPC_Noghri origin "640 0 24" }
 { classname NPC_Noghri NPC_type STOfficerAlt origin "704 0 24" }
+{ classname NPC_Monster_Howler NPC_type rancor origin "768 0 24" }
+{ classname NPC_spawner NPC_type Howler origin "832 0 24" }
+{ classname NPC_MineMonster origin "896 0 24" }
 )map";
 	idList<unsigned char> bytes	 = EntityFixture( text, sizeof( text ) );
 	bspView_t			  bsp;
@@ -762,6 +765,11 @@ static void TestArenaInfantry( ) {
 		   "arena infantry flag, authored override or generic profile filter" );
 	Check( strstr( out, "jk3_fixture_npc_noghri_spawner" ) && strstr( out, "jk3_fixture_npc_stofficeralt_spawner" ),
 		   "Noghri default or explicit NPC_type" );
+	const char *howler = strstr( out, "jk3_fixture_npc_howler_spawner" );
+	Check( howler && strstr( howler + 1, "jk3_fixture_npc_howler_spawner" ) &&
+			   !strstr( out, "jk3_fixture_npc_rancor_spawner" ) &&
+			   !strstr( out, "jk3_fixture_npc_minemonster_spawner" ),
+		   "arena Howler aliases or unavailable Mine Monster assets" );
 }
 
 static void TestEntities( ) {

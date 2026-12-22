@@ -190,6 +190,9 @@ protected:
 	int					  blockedCheckJK3MP	 = 0;
 	void Event_BeginJK3MP( );
 	void ThinkJK3MP( );
+	bool CreatureBehaviorJK3MP( );
+	void CreatureAttackJK3MP( bool mine, float height );
+	void CreatureContactJK3MP( bool mine, int damage );
 	bool RunBehaviorJK3MP( );
 	bool CheckEnemyJK3MP( bool checkAlerts = true );
 	bool CheckClassicEnemyJK3MP( );
