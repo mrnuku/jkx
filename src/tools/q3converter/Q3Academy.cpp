@@ -3607,6 +3607,8 @@ static bool ExportVegetation( assetSet_t &assets, const idStr &scene ) {
 	return !out.IsEmpty( ) && WriteText( "models/vegetation.wind", out );
 }
 
+#include "Q3Moves.inl"
+
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	const idStr task = args.Argv( 3 );
 	if ( task == "vegetation" || task == "movies" || task == "voice" ) {
@@ -3639,6 +3641,9 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	}
 	if ( task == "hud-holdables" ) {
 		return HoldableLabels( assets );
+	}
+	if ( task == "moves" && args.Argc( ) == 4 ) {
+		return ExportAcademyMoves( assets );
 	}
 	if ( task == "character" && args.Argc( ) == 5 ) {
 		return Character( assets, args.Argv( 4 ) );
