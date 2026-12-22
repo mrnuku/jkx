@@ -65,8 +65,9 @@ bool jkxNPC::RunBehaviorJK3MP( ) {
 			// Enemy checks do not require a valid home node.
 			if ( search ) {
 				CheckClassicEnemyJK3MP( );
-			} else if ( spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
-				CheckEnemyJK3MP( );
+			} else if ( spawnArgs.GetBool( "look_for_enemies", "1" ) && CheckEnemyJK3MP( ) && wampa ) {
+				BeastRoarJK3MP( false );
+				lookForNewEnemyJK3MP = gameLocal.time + 5000 + gameLocal.random.RandomInt( 10001 );
 			}
 			return !GetEnemy( );
 		}
@@ -79,6 +80,9 @@ bool jkxNPC::RunBehaviorJK3MP( ) {
 	// prevents a second decision when both paths run in the same frame.
 	UpdateWaypointOrder( );
 	if ( !search && spawnArgs.GetBool( "look_for_enemies", "1" ) && CheckEnemyJK3MP( ) ) {
+		if ( wampa ) {
+			BeastRoarJK3MP( false );
+		}
 		lookForNewEnemyJK3MP = gameLocal.time + 5000 + gameLocal.random.RandomInt( 10001 );
 		EndSearch( "bs_default" );
 	}

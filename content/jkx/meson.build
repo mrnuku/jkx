@@ -97,6 +97,7 @@ runtime_data = [
   ['def', 'flyby_attack.def'],
   ['def', 'glass.def'],
   ['def', 'hazards.def'],
+  ['def', 'beasts.def'],
   ['def', 'ion_cannon.def'],
   ['def', 'laser.def'],
   ['def', 'laser_arm.def'],

@@ -25,6 +25,7 @@
 #include "../jk3sp/ai/Spawn.h"
 #include "Stormtrooper.h"
 #include "GroundDroid.h"
+#include "Capture.h"
 #include "Mark.h"
 #include "MarkPolicy.h"
 #include "GalakMech.h"
@@ -481,6 +482,9 @@ void jkxNPC::AlliedSplashDamage( idEntity *inflictor, idEntity *attacker, const 
 }
 
 void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( spawnArgs.FindKey( "monsterVictim" ) ) {
+		ReleaseVictimJK3( );
+	}
 	if ( IsInVehicle( ) && ( vehicleController.GetVehicle( )->IsType( jkxMount::Type ) ||
 							 vehicleController.GetVehicle( )->IsType( jkxEmplaced::Type ) ) ) {
 		ExitVehicle( true );
@@ -543,6 +547,8 @@ void jkx::SetNPCAmmo( idDict &args, weapon_t weapon, int amount ) {
 #include "../jk3mp/ai/Behavior.inl"
 #include "../jk3mp/ai/NPC.inl"
 #include "../jk3mp/ai/Creature.inl"
+#include "../jk3mp/ai/Beast.inl"
+#include "Capture.inl"
 #include "Facing.inl"
 
 void jkxNPC::Spawn( ) {
@@ -1471,6 +1477,17 @@ void jkxNPC::BSEmplaced( ) {
 }
 
 void jkxNPC::Think( ) {
+	if ( spawnArgs.FindKey( "monsterHolder" ) ) {
+		if ( jkx::CapturedJK3( *this ) ) {
+			UpdateAnimation( );
+			Present( );
+			return;
+		}
+		jkx::ClearCaptureJK3( *this );
+	}
+	if ( spawnArgs.FindKey( "monsterVictim" ) ) {
+		UpdateVictimJK3( );
+	}
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		const int previousSense = nextSenseJK3MP;
 		if ( gameLocal.isServer && spawnArgs.FindKey( "temporaryLookId" ) ) {

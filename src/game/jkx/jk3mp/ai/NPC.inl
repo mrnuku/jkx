@@ -165,7 +165,9 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 		const bool rancor	  = !idStr::Icmp( kind, "rancor" );
 		const bool infighting = jkx::SpeciesJK3MP( attacker, kind );
 		// The grab/eat state is the beast's victim, not the spawner's count.
-		if ( attacker && attacker != opponent && !attacker->fl.notarget && attacker->IsType( idActor::Type ) ) {
+		idActor *held = rancor ? HeldVictimJK3( ) : NULL;
+		if ( !held && attacker && attacker != opponent && !attacker->fl.notarget &&
+			 attacker->IsType( idActor::Type ) ) {
 			const bool	 replace = ( !attacker->entityNumber && !jk2::RandomInteger( gameLocal.random, 4 ) ) ||
 								   !opponent || !opponent->health || jkx::SpeciesJK3MP( opponent, kind );
 			const idVec3 here	 = jkx::OutcastActorOrigin( *this );
@@ -181,19 +183,14 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 			}
 		}
 		// Neither monster falls through to NPC_Pain, even on a missed flinch.
-		if ( ( !infighting && jk2::RandomInteger( gameLocal.random, rancor ? 201 : 101 ) >= damage ) ||
+		const bool hand = held && !spawnArgs.FindKey( "clearGrabbed" );
+		if ( ( !infighting && !( hand && !jk2::RandomInteger( gameLocal.random, 5 ) ) &&
+			   jk2::RandomInteger( gameLocal.random, rancor ? 201 : 101 ) >= damage ) ||
 			 now <= spawnArgs.GetInt( "takingPain" ) || now <= spawnArgs.GetInt( "rageTime" ) ) {
 			return false;
 		}
-		const int roar = spawnArgs.GetInt( "roarTime" );
-		if ( rancor ? !roar : roar < now ) {
-			spawnArgs.SetInt( "roarTime", rancor ? 1 : now + 5000 + jk2::RandomInteger( gameLocal.random, 15001 ) );
-			const char *gesture	 = rancor									   ? "BOTH_STAND1TO2"
-								   : jk2::RandomInteger( gameLocal.random, 2 ) ? "BOTH_GESTURE2"
-																			   : "BOTH_GESTURE1";
-			const int	duration = jkx::PlayClipJK3MP( animator, gesture );
-			spawnArgs.SetInt( "rageTime", now + duration );
-			return duration > 0;
+		if ( BeastRoarJK3MP( rancor ) ) {
+			return true;
 		}
 		const bool attacking =
 			!idStr::Icmp( pose, "BOTH_ATTACK2" ) ||
@@ -202,8 +199,10 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 		if ( !jkx::BeastFlinchJK3MP( infighting, health, attacking ) ) {
 			return false;
 		}
-		const char *name	 = rancor || jk2::RandomInteger( gameLocal.random, 2 ) ? "BOTH_PAIN1" : "BOTH_PAIN2";
-		const int	duration = jkx::PlayClipJK3MP( animator, name );
+		spawnArgs.Delete( "attacking" );
+		const char *name =
+			( rancor ? !hand : jk2::RandomInteger( gameLocal.random, 2 ) != 0 ) ? "BOTH_PAIN1" : "BOTH_PAIN2";
+		const int duration = jkx::PlayClipJK3MP( animator, name );
 		spawnArgs.SetInt( "takingPain", now + duration + jk2::RandomInteger( gameLocal.random, 501 ) );
 		if ( !rancor ) {
 			spawnArgs.Delete( "wampaGaitUntil" );
@@ -508,8 +507,13 @@ void jkxNPC::ThinkJK3MP( ) {
 		} else if ( droid == jkx::droidOrder_t::Spin ) {
 			move.ideal_yaw = idMath::AngleNormalize360( move.ideal_yaw + 40.0f );
 		} else if ( !RunBehaviorJK3MP( ) && !CreatureBehaviorJK3MP( ) ) {
-			PerceptionJK3MP( );
-			UpdateGoalJK3MP( );
+			const char *kind = spawnArgs.GetString( "npc_class" );
+			if ( jkx::ArenaBeast( kind ) ) {
+				BeastBehaviorJK3MP( !idStr::Icmp( kind, "rancor" ) );
+			} else {
+				PerceptionJK3MP( );
+				UpdateGoalJK3MP( );
+			}
 			if ( move.goalEntity && droid == jkx::droidOrder_t::Patrol ) {
 				jkx::DroidPatrolNoiseJK3MP( *this );
 			} else if ( move.goalEntity && droid == jkx::droidOrder_t::Run && move.fl.moving && !move.fl.blocked ) {

@@ -1,0 +1,242 @@
+#include "Capture.h"
+
+namespace jkx {
+
+static idActor *MonsterPeerJK3( const idActor &self, const char *key ) {
+	idEntityPtr<idEntity> peer;
+	int					  id;
+	if ( !self.spawnArgs.GetInt( key, "0", id ) || !peer.SetSpawnId( id ) || !peer || !peer->IsType( idActor::Type ) ) {
+		return NULL;
+	}
+	return static_cast<idActor *>( peer.GetEntity( ) );
+}
+
+bool CapturedJK3( const idActor &victim ) {
+	if ( gameLocal.isClient ) {
+		// Native player snapshots already carry the binding, including the
+		// joint. Only arena Rancors have a monster attachment in MP.
+		const idEntity *holder = victim.GetBindMaster( );
+		return holder && victim.GetBindJoint( ) != INVALID_JOINT && holder->IsType( jkxNPC::Type ) &&
+			   !idStr::Icmp( holder->spawnArgs.GetString( "npc_class" ), "rancor" );
+	}
+	idActor *holder = MonsterPeerJK3( victim, "monsterHolder" );
+	return holder && holder->IsType( jkxNPC::Type ) && holder->health > 0 &&
+		   MonsterPeerJK3( *holder, "monsterVictim" ) == &victim;
+}
+
+void ClearCaptureJK3( idActor &victim ) {
+	idActor *holder = MonsterPeerJK3( victim, "monsterHolder" );
+	if ( holder && holder->IsType( jkxNPC::Type ) && MonsterPeerJK3( *holder, "monsterVictim" ) == &victim ) {
+		static_cast<jkxNPC *>( holder )->ReleaseVictimJK3( );
+	} else {
+		victim.spawnArgs.Delete( "monsterHolder" );
+	}
+}
+
+static jointHandle_t MonsterBoneJK3( idActor &holder, const char *key ) {
+	const char *joint = holder.spawnArgs.GetString( va( "%s_joint", key ), key );
+	return holder.GetAnimator( )->GetJointHandle( joint );
+}
+
+bool MonsterJointJK3( idActor &holder, const char *joint, idVec3 &origin, idMat3 &axis ) {
+	if ( !joint || !*joint ) {
+		return false;
+	}
+	const idStr			key	 = joint[ 0 ] == '*' ? joint + 1 : joint;
+	const jointHandle_t bone = MonsterBoneJK3( holder, key );
+	if ( bone == INVALID_JOINT || !holder.GetJointWorldTransform( bone, gameLocal.time, origin, axis ) ) {
+		return false;
+	}
+	origin += holder.spawnArgs.GetVector( va( "%s_offset", key.c_str( ) ) ) * axis;
+	axis = holder.spawnArgs.GetAngles( va( "%s_angles", key.c_str( ) ) ).ToMat3( ) * axis;
+	return true;
+}
+
+void MonsterPoseJK3( idActor &victim, const char *clip ) {
+	idAnimator *animator = victim.GetAnimator( );
+	const int	anim	 = animator->GetAnim( clip );
+	if ( anim ) {
+		animator->PlayAnim( ANIMCHANNEL_ALL, anim, gameLocal.time, 0 );
+		victim.spawnArgs.SetInt( "monsterPoseEnd", gameLocal.time + animator->AnimLength( anim ) );
+	}
+}
+
+static bool WampaJK3( const idActor &holder ) {
+	return !idStr::Icmp( holder.spawnArgs.GetString( "npc_class" ), "wampa" );
+}
+
+static void MonsterClipJK3( idActor &victim, idActor &holder, bool capture ) {
+	idPhysics *body = victim.GetPhysics( );
+	for ( int i = 0; i < body->GetNumClipModels( ); ++i ) {
+		idClipModel *clip = body->GetClipModel( i );
+		if ( clip && clip->GetOwner( ) == ( capture ? NULL : &holder ) ) {
+			clip->SetOwner( capture ? &holder : NULL );
+		}
+	}
+}
+
+}
+
+jkxNPC::~jkxNPC( ) {
+	if ( spawnArgs.FindKey( "monsterVictim" ) ) {
+		ReleaseVictimJK3( );
+	}
+	if ( spawnArgs.FindKey( "monsterHolder" ) ) {
+		idActor *holder = jkx::MonsterPeerJK3( *this, "monsterHolder" );
+		if ( holder && jkx::MonsterPeerJK3( *holder, "monsterVictim" ) == this ) {
+			holder->spawnArgs.Delete( "monsterVictim" );
+			holder->spawnArgs.Delete( "monsterJoint" );
+		}
+	}
+}
+
+idActor *jkxNPC::HeldVictimJK3( ) const {
+	idActor *victim = jkx::MonsterPeerJK3( *this, "monsterVictim" );
+	return victim && jkx::MonsterPeerJK3( *victim, "monsterHolder" ) == this ? victim : NULL;
+}
+
+bool jkxNPC::CaptureVictimJK3( idActor &victim, const char *joint ) {
+	idActor *held = HeldVictimJK3( );
+	if ( gameLocal.isClient || GetGameTitle( ) != jkx::GAME_JK3 || health <= 0 || !joint || !*joint ||
+		 &victim == this || GetInstance( ) != victim.GetInstance( ) || victim.IsInVehicle( ) ||
+		 ( held && held != &victim ) || jkx::CapturedJK3( *this ) || victim.spawnArgs.FindKey( "monsterVictim" ) ||
+		 ( !held &&
+		   ( jkx::CapturedJK3( victim ) || victim.GetBindMaster( ) || victim.spawnArgs.FindKey( "heldByClient" ) ) ) ) {
+		return false;
+	}
+	const idStr			key	 = *joint == '*' ? joint + 1 : joint;
+	const jointHandle_t bone = jkx::MonsterBoneJK3( *this, key );
+	idVec3				point;
+	idMat3				axis;
+	if ( !jkx::MonsterJointValidJK3( bone, gameLocal.isMultiplayer ) ||
+		 !jkx::MonsterJointJK3( *this, key, point, axis ) ) {
+		return false;
+	}
+	if ( victim.IsType( idPlayer::Type ) && victim.health > 0 &&
+		 ( victim.GetBindMaster( ) != this || victim.GetBindJoint( ) != bone ) ) {
+		victim.BindToJoint( this, bone, false );
+		if ( victim.GetBindMaster( ) != this ) {
+			return false;
+		}
+	}
+	spawnArgs.SetInt( "monsterVictim", gameLocal.GetSpawnId( &victim ) );
+	spawnArgs.Set( "monsterJoint", key );
+	victim.spawnArgs.SetInt( "monsterHolder", gameLocal.GetSpawnId( this ) );
+	if ( !held ) {
+		if ( jkx::WampaJK3( *this ) ) {
+			jkx::MonsterPoseJK3( victim, "BOTH_GRABBED" );
+		} else if ( !idStr::Icmp( key, "mouth" ) ) {
+			idAnimator *pose  = victim.GetAnimator( );
+			const int	legs  = pose->GetAnim( "BOTH_SWIM_IDLE1" );
+			const int	torso = pose->GetAnim( "BOTH_FALLDEATH1" );
+			if ( legs ) {
+				pose->PlayAnim( ANIMCHANNEL_LEGS, legs, gameLocal.time, 0 );
+			}
+			if ( torso ) {
+				pose->PlayAnim( ANIMCHANNEL_TORSO, torso, gameLocal.time, 0 );
+			}
+		} else {
+			jkx::MonsterPoseJK3( victim, "BOTH_SWIM_IDLE1" );
+		}
+	}
+	UpdateVictimJK3( );
+	return HeldVictimJK3( ) == &victim;
+}
+
+bool jkxNPC::CanReleaseVictimJK3( ) const {
+	idActor *victim = HeldVictimJK3( );
+	if ( !victim ) {
+		return true;
+	}
+	// Wampa_CheckDropVictim sweeps a one-unit slab up the full body,
+	// leaving an extra unit of clearance on both horizontal axes.
+	const idBounds box	  = victim->GetPhysics( )->GetBounds( );
+	const idVec3   origin = victim->GetPhysics( )->GetOrigin( );
+	const idBounds slab( idVec3( box[ 0 ].x - 1, box[ 0 ].y - 1, 0 ), idVec3( box[ 1 ].x + 1, box[ 1 ].y + 1, 1 ) );
+	trace_t		   trace;
+	gameLocal.TraceBounds( victim, trace, origin + idVec3( 0, 0, box[ 0 ].z ), origin + idVec3( 0, 0, box[ 1 ].z - 1 ),
+						   slab, victim->GetPhysics( )->GetClipMask( ), victim );
+	return jkx::MonsterReleaseClearJK3( trace.fraction, trace.fraction == 0 );
+}
+
+void jkxNPC::ReleaseVictimJK3( ) {
+	idActor	  *victim = HeldVictimJK3( );
+	const bool mouth  = !idStr::Icmp( spawnArgs.GetString( "monsterJoint" ), "head_mouth" );
+	spawnArgs.Delete( "monsterJoint" );
+	spawnArgs.Delete( "monsterVictim" );
+	if ( !victim ) {
+		return;
+	}
+	victim->spawnArgs.Delete( "monsterHolder" );
+	victim->spawnArgs.Delete( "monsterPoseEnd" );
+	if ( victim->GetBindMaster( ) == this ) {
+		victim->Unbind( );
+	}
+	jkx::MonsterClipJK3( *victim, *this, false );
+	victim->GetPhysics( )->SetLinearVelocity( vec3_origin );
+	if ( victim->health <= 0 ) {
+		if ( mouth && !victim->IsType( idPlayer::Type ) ) {
+			victim->PostEventMS( &EV_Remove, 0 );
+		}
+		return;
+	}
+	if ( victim->IsHidden( ) ) {
+		victim->Show( );
+	}
+	if ( jkx::WampaJK3( *this ) ) {
+		jkx::MonsterPoseJK3( *victim, "BOTH_RELEASED" );
+		victim->spawnArgs.SetInt( "monsterReleaseEnd",
+								  victim->spawnArgs.GetInt( "monsterPoseEnd", va( "%d", gameLocal.time ) ) + 500 );
+		if ( victim->IsType( idPlayer::Type ) ) {
+			static_cast<idPlayer *>( victim )->SetViewAngles(
+				idAngles( 30, idMath::AngleNormalize180( move.current_yaw + 180 ), 0 ) );
+		}
+	}
+}
+
+void jkxNPC::UpdateVictimJK3( ) {
+	idActor	   *victim = HeldVictimJK3( );
+	const idStr key	   = spawnArgs.GetString( "monsterJoint" );
+	idVec3		point;
+	idMat3		axis;
+	if ( !victim || health <= 0 || IsHidden( ) || aifl.scripted || CinematicOwnsBehavior( ) || ForcedMarch( ) ||
+		 victim->GetInstance( ) != GetInstance( ) || ( victim->GetBindMaster( ) && victim->GetBindMaster( ) != this ) ||
+		 ( victim->health > 0 && victim->IsType( idPlayer::Type ) && victim->GetBindMaster( ) != this ) ||
+		 !jkx::MonsterJointJK3( *this, key, point, axis ) ) {
+		ReleaseVictimJK3( );
+		return;
+	}
+	jkx::MonsterClipJK3( *victim, *this, true );
+	idPhysics *body = victim->GetPhysics( );
+	point.z -= body->GetBounds( )[ 0 ].z + 24;
+	if ( victim->GetBindMaster( ) == this ) {
+		// A bound player's origin is local to the animated joint. Convert
+		// the standing hull offset in world space so the feet stay below it.
+		idVec3 origin;
+		idMat3 rotation;
+		if ( !GetJointWorldTransform( victim->GetBindJoint( ), gameLocal.time, origin, rotation ) ) {
+			ReleaseVictimJK3( );
+			return;
+		}
+		point = ( point - origin ) * rotation.Transpose( );
+	}
+	body->SetOrigin( point );
+	body->SetLinearVelocity( vec3_origin );
+	if ( victim->IsType( idPlayer::Type ) && victim->health > 0 && key != "mouth" ) {
+		idPlayer &player = *static_cast<idPlayer *>( victim );
+		if ( !player.GetPrivateCameraView( ) ) {
+			idAngles view( -lookAng.pitch, -move.current_yaw, 0 );
+			if ( gameLocal.isMultiplayer ) {
+				const bool mouth = key == "head_mouth";
+				view			 = axis[ mouth ? 2 : 0 ].ToAngles( );
+				view.roll		 = -( mouth ? -axis[ 1 ] : axis[ 2 ] ).ToPitch( );
+			}
+			player.SetViewAngles( view );
+		}
+	}
+	if ( jkx::WampaJK3( *this ) && victim->health > 0 &&
+		 gameLocal.time >= victim->spawnArgs.GetInt( "monsterPoseEnd" ) ) {
+		jkx::MonsterPoseJK3( *victim, "BOTH_HANG_IDLE" );
+	}
+	victim->UpdateVisuals( );
+}

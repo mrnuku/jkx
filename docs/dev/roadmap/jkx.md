@@ -445,6 +445,8 @@ Reuse N0–N9 wherever the same decisions apply. Give each specialist its own ve
 
 [N14 small creatures](../jkx-npc-source-inventory.md#n14-small-creatures) adds 14 source implementations across 34 intake outcomes. One herd check has no live consumer. The remaining 19 are partial. N18 owns arena replicas and pain facing. N19 owns campaign rig, path and contact checks.
 
+[N15 creature combat](../jkx-npc-source-inventory.md#n15-creature-combat) adds ten source implementations across 28 open specialist outcomes. N18 owns replica checks. N19 owns large-hull routes, interrupted holds, clean profile import and remaining combat effects.
+
 | ID | Scope | Acceptance |
 |---|---|---|
 | N10 | Stormtroopers, officers, snipers and grenadiers | Check squad orders, aiming delays, relocation and explosive safety. |
@@ -556,7 +558,7 @@ At `35cb38c35`, the same 25 keys have 18 implemented, two partial, two blocked a
 |---|---|
 | player.network-animation in JK3MP | Academy needs cumulative arm damage, broken-limb replication and the death pose before sever evaluation. Check disabled and enabled arm breakage independently. |
 | player.network-pose in JK3MP | Academy NPC replication must provide the NPC pose inputs. Verify a non-player actor's turn, neck and equipment independently of player slots. |
-| player.monster-capture in JK3SP and JK3MP | Rancor and SP Wampa need rigs, captor AI and hold events. Verify capture, victim input, death, release and MP ownership before scoring the victim path. |
+| player.monster-capture in JK3SP and JK3MP | [N15 capture](../jkx-player-source-inventory.md#n15-monster-capture) supplies rig tags, captors and hold events. Check victim input, death, release, save restoration and MP ownership at N18 and N19 before claiming full coverage. |
 
 #### P3–P5 scope at `df899b0de`
 

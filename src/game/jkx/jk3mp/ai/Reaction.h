@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../ai/DroidPain.h"
+#include "../../ai/BeastTiming.h"
 
 namespace jkx {
 
@@ -13,7 +14,7 @@ constexpr bool RetaliateJK3MP( bool rancor, int blockedMoves, bool closer, int w
 }
 
 constexpr bool BeastFlinchJK3MP( bool infighting, int health, bool attacking ) {
-	return !attacking && ( infighting || health > 100 );
+	return !attacking && BeastCanFlinchJK3( health, infighting );
 }
 
 constexpr int TrickCostJK3MP( bool hostile, bool ally, bool respond ) {

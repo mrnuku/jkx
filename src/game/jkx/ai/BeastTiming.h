@@ -1,0 +1,24 @@
+#pragma once
+
+namespace jkx {
+
+constexpr bool BeastChargeRangeJK3( bool wampa, float distance, float scale ) {
+	return wampa ? distance >= 270 && distance <= 430 : distance >= 170 * scale && distance <= 330 * scale;
+}
+
+constexpr int BeastHeightBandJK3( float height, float scale ) {
+	return height >= 128 * scale ? 2 : height >= 64 * scale ? 1 : 0;
+}
+
+constexpr int RancorSwingJK3( bool doubleSwing, int remaining ) {
+	if ( doubleSwing ) {
+		return remaining >= 750 && remaining <= 1300 ? -1 : remaining >= 1700 && remaining <= 2300 ? 1 : 0;
+	}
+	return remaining >= 1100 && remaining <= 1550 ? 1 : 0;
+}
+
+constexpr bool BeastCanFlinchJK3( int health, bool sameKind ) {
+	return health > 100 || sameKind;
+}
+
+} // namespace jkx

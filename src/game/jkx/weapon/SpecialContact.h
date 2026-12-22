@@ -1,6 +1,7 @@
 #pragma once
 
 namespace jkx {
+void ContactThrowSP( idActor &target, const idVec3 &direction, float strength );
 bool UpdateSpecialContactJK3( idPlayer &actor, const usercmd_t &cmd );
 void ResetSpecialContactJK3( idPlayer &actor );
 bool HoldGrappleVictimJK3( idActor &actor );

@@ -1461,6 +1461,8 @@ Additional variants reviewed against `2909bd671`
 
 [Constrain a captured player to the monster](#scope-player-monster-capture)
 
+The findings below predate [N15 capture](#n15-monster-capture).
+
 - **JK3MP** · missing. Rancor and Wampa strings in JKX identify immunity or threat exceptions. The NPC and arena converters do not create a combat captor that drives player view angles or binds a victim to a Rancor bolt. No held-monster update runs.
 - **JK3SP** · missing. Rancor and Wampa strings in JKX identify immunity or threat exceptions. The NPC and arena converters do not create a combat captor that drives player view angles or binds a victim to a Rancor bolt. No held-monster update runs.
 
@@ -2333,7 +2335,7 @@ Academy SP d71d53e g_svcmds.cpp G_GrabEntity, G_ReleaseEntity and Svcmd_Grab_f m
 
 The SP BG_IK_MoveLimb call through PM_IKUpdate is disabled in Raven bg_pangles.cpp and OpenJK for ragdoll support. MP g_cmds.c places the sole paired hand and throw writers behind the non-final build guard. OpenJK removed those debug commands. Neither living arm path earns implementation credit. Academy's optional MP broken-arm combat state is a separate dependency.
 
-Creature capture remains blocked. SP AI_Rancor.cpp and AI_Wampa.cpp create the hold before g_active.cpp can attach the player to a hand or gut, restrict input and release on death. MP NPC_AI_Rancor.c supplies the monster flag and look target consumed in g_active.c and cg_players.c. JKX lacks these captor profiles, rigs and combat producers. A gaze event cannot substitute for a captor.
+At P7 creature capture remained blocked. See [N15](#n15-monster-capture) for the new owners. SP AI_Rancor.cpp and AI_Wampa.cpp create the hold before g_active.cpp can attach the player to a hand or gut, restrict input and release on death. MP NPC_AI_Rancor.c supplies the monster flag and look target consumed in g_active.c and cg_players.c. JKX lacks these captor profiles, rigs and combat producers. A gaze event cannot substitute for a captor.
 
 For playable knockdowns, PM_AdjustAnglesForKnockdown in both Academy SP sources suppresses actions while permitting turn during roll and Force recovery. [UpdateParryFall](../../src/game/jkx/weapon/WeaponSaber.cpp "UpdateParryFall") preserves paired and cinematic owners before applying those gates. Ordinary recoveries lock facing. Special release thresholds are 300 and 550 ms. Native boundary and carry-speed checks passed. Live mid-grab restoration remains unverified.
 
@@ -2426,3 +2428,7 @@ The grounded player resolves ready style after scripted, Force, attack and gait 
 ### N2 arena blockers
 
 The Academy server now passes a failed NPC bypass to the same timed projection as the Outcast campaign. The command owner checks that the original body is still on the approach, tests both sides and consumes the first command beyond expiry before clearing the vector. Arena movement uses base speed after projection. Raven d71d53e excluded only client zero in NAVNEW_PushBlocker. Maintained OpenJK excludes all player slots, including bots. JKX follows that correction. The commented-out velocity addition in NPC_reactions is not an active producer. Verify the NPC recipient and both player slots independently at N9.
+
+### N15 monster capture
+
+The earlier missing-owner finding is historical. [Capture](../../src/game/jkx/ai/Capture.inl) records reciprocal spawn IDs and drives the living player through native joint binding. The campaign uses the holder facing except for the Sand Creature. The server uses hand or mouth axes. [Player commands](../../src/game/Player.cpp "MonsterInputJK3") suppress ordinary input while attached. Native bind snapshots keep their wire format. N18 must compare remote pose and command replay. N19 must check interrupted releases, hanging saber contact, collision restoration, death and mid-hold save/load.
