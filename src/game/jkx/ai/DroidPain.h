@@ -1,0 +1,37 @@
+#pragma once
+
+namespace jkx {
+
+enum class droidPain_t {
+	None,
+	Spin,
+	Head
+};
+
+// NPC_Droid_Pain. R2 always keeps its dome. For R5, ALWAYSDIE
+// suppresses a head loss without falling through to ordinary spin.
+// The generic pain callback still follows the mechanical reaction.
+constexpr droidPain_t DroidPain( bool demp, bool passed, int health, int flags, bool spinning, bool r2 = false ) {
+	if ( !demp && !passed ) {
+		return droidPain_t::None;
+	}
+	if ( r2 || ( !demp && health >= 30 ) ) {
+		return droidPain_t::Spin;
+	}
+	return ( flags & 2 ) || spinning ? droidPain_t::None : droidPain_t::Head;
+}
+
+constexpr const char *DroidTurn( float currentMinusDesired ) {
+	return currentMinusDesired < -20 ? "BOTH_TURN_LEFT1" : currentMinusDesired > 20 ? "BOTH_TURN_RIGHT1" : "BOTH_RUN1";
+}
+
+constexpr int DroidChatterCount( bool r5, bool gonk ) {
+	return r5 ? 4 : gonk ? 2 : 3;
+}
+
+constexpr bool IgnoreDroidPainSP( bool academy, bool ignorePain ) {
+	// Only Academy exits before even the class-specific reaction.
+	return academy && ignorePain;
+}
+
+} // namespace jkx

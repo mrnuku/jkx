@@ -1,11 +1,14 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "Sentry.h"
+#include "ProbeFlight.h"
+#include "ImperialProbe.h"
 
 // Copyright (C) 2026 DarkMatter Productions
 
 
 CLASS_DECLARATION( jkxNPC, jkxSentry )
+EVENT( EV_Activate, jkxSentry::Event_UseSentry )
 END_CLASS
 
 void jkxSentry::ResolveMuzzles( ) {
@@ -17,14 +20,16 @@ void jkxSentry::ResolveMuzzles( ) {
 }
 
 void jkxSentry::Spawn( ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK2 ) {
+	if ( gameLocal.world == NULL ||
+		 jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
 	// Raven NPC_Begin applies the integer quarter-health increment to NPC.cfg health.
 	skill				 = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 	const int baseHealth = spawnArgs.GetInt( "health", "150" );
-	health				 = baseHealth + ( baseHealth / 4 ) * skill;
+	health				 = jkx::ProbeHealth( baseHealth, spawnArgs.GetInt( "map_health" ), skill );
+	SetMoveType( MOVETYPE_FLY );
 	ResolveMuzzles( );
 	SetPhase( SHIELDED, 0 );
 	PlayClip( "sleep", true );
@@ -102,13 +107,77 @@ bool jkxSentry::Fire( idActor &target ) {
 	return true;
 }
 
+void jkxSentry::Event_UseSentry( idEntity *activator ) {
+	Event_UseNPC( activator );
+	if ( health <= 0 || gameLocal.isMultiplayer ) {
+		return;
+	}
+	ActivateBehaviorSlot( "actor_use_function" );
+	// sentry_use enters ACTIVE directly. The dormant WAKEUP branch is not a second delay.
+	PlayClip( "powerup", false );
+	burstCount = 0;
+	SetPhase( POWERUP, 0 );
+}
+
+void jkxSentry::Hunt( idActor &target, bool visible ) {
+	idVec3 velocity		= physicsObj.GetLinearVelocity( );
+	velocity.x			= jkx::ProbeDecay( velocity.x );
+	velocity.y			= jkx::ProbeDecay( velocity.y );
+	const idVec3 origin = physicsObj.GetOrigin( );
+	velocity.z = jkx::ProbeCombatHeight( velocity.z, target.GetPhysics( )->GetAbsBounds( )[ 1 ].z - origin.z, 24 );
+	if ( !spawnArgs.GetBool( "no_enemy_chase" ) ) {
+		idVec3 forward = target.GetPhysics( )->GetOrigin( ) - origin;
+		if ( visible && gameLocal.time > spawnArgs.GetInt( "sentry_strafe_at" ) ) {
+			jkx::StrafeDroidSP( *this, viewAxis[ 1 ], velocity, "sentry_strafe_at" );
+		} else if ( !visible && AcademyBehavior( ) ) {
+			MoveToEntity( &target, 12 );
+			return;
+		} else if ( !visible || int( forward.ToVec2( ).LengthSqr( ) ) > 256 * 256 ) {
+			if ( visible || FlightRouteJK2( target, forward ) ) {
+				forward.Normalize( );
+				velocity += forward * ( 10.0f + 5.0f * skill );
+			}
+		}
+	}
+	physicsObj.SetLinearVelocity( velocity );
+}
+
 void jkxSentry::ThinkNPC( ) {
 	idAI::Think( );
-	if ( health <= 0 || gameLocal.time < nextAction ) {
+	if ( health <= 0 || IsHidden( ) || gameLocal.inCinematic || aifl.scripted || CinematicOwnsBehavior( ) ||
+		 ForcedMarch( ) || !jkx::DroidFlightOrderSP( spawnArgs ) ) {
 		return;
 	}
 	idEntity  *target  = GetEnemy( );
-	const bool visible = target != NULL && target->IsType( idActor::Type ) && IsEnemyVisible( );
+	if ( target && ( target->health <= 0 || target->fl.notarget ) ) {
+		ClearEnemy( target->health <= 0 );
+		target = NULL;
+	}
+	const bool visible = target && target->IsType( idActor::Type ) && IsEnemyVisible( );
+	if ( gameLocal.time >= spawnArgs.GetInt( "sentry_think_at" ) ) {
+		spawnArgs.SetInt( "sentry_think_at", gameLocal.time + 100 );
+		if ( target && target->IsType( idActor::Type ) ) {
+			TurnToward( target->GetPhysics( )->GetOrigin( ) );
+			Hunt( *static_cast<idActor *>( target ), visible );
+		} else if ( !spawnArgs.GetBool( "look_for_enemies", "1" ) || combat.fl.ignoreEnemies ) {
+			if ( phase != SHIELDED ) {
+				PlayClip( "sleep", true );
+				SetPhase( SHIELDED, 0 );
+			}
+			return;
+		} else if ( CheckPlayerTeamStealth( ) ) {
+			return;
+		}
+		if ( !combat.fl.noChatter && gameLocal.time >= spawnArgs.GetInt( "sentry_chatter_at" ) ) {
+			StartSound( va( "snd_talk%d", 1 + gameLocal.random.RandomInt( 3 ) ), SND_CHANNEL_ANY, 0, false, NULL );
+			spawnArgs.SetInt( "sentry_chatter_at",
+							  gameLocal.time + ( target ? 4000 + gameLocal.random.RandomInt( 6001 )
+														: 2000 + gameLocal.random.RandomInt( 2001 ) ) );
+		}
+	}
+	if ( gameLocal.time < nextAction ) {
+		return;
+	}
 	switch ( phase ) {
 		case SHIELDED:
 			if ( visible ) {

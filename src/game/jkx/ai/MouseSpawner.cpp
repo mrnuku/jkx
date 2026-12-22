@@ -21,19 +21,21 @@ void jkxMouseSpawner::Restore( idRestoreGame *savefile ) {
 }
 
 void jkxMouseSpawner::Event_Activate( idEntity *activator ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK2 ||
+	if ( gameLocal.world == NULL ||
+		 jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET ||
 		 ( liveMouse.GetEntity( ) != NULL && liveMouse.GetEntity( )->health > 0 ) ) {
 		return;
 	}
 	const char		 *alias	   = spawnArgs.GetString( "mouse_alias" );
+	const char *definition = spawnArgs.GetString( "def_mouse", GetGameTitle( ) == jkx::GAME_JK2 ? "mouse_droid" : "" );
 	const char		 *callback = spawnArgs.GetString( "spawn_function" );
 	const function_t *function = callback[ 0 ] != '\0' ? FindTargetScript( callback, *this ) : NULL;
-	if ( alias[ 0 ] == '\0' || function == NULL ) {
+	if ( !*definition || alias[ 0 ] == '\0' || function == NULL ) {
 		gameLocal.Warning( "JKX_MOUSE_SPAWN_UNBOUND on '%s'", GetName( ) );
 		return;
 	}
 	idDict args;
-	args.Set( "classname", "mouse_droid" );
+	args.Set( "classname", definition );
 	args.Set( "title", jkx::GameTitleName( GetGameTitle( ) ) );
 	args.Set( "source_script_targetname", alias );
 	args.Set( "source_targetname", alias );

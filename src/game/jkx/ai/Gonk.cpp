@@ -5,10 +5,6 @@
 // Copyright (C) 2026 DarkMatter Productions
 
 
-// Raven JK2 NPC_Begin and Add_Batteries use a separate equipment charge pool.
-static const int GONK_BATTERY_CAPACITY = 2500;
-
-
 CLASS_DECLARATION( jkxGroundDroid, jkxGonk )
 EVENT( EV_Activate, jkxGonk::Event_Use )
 END_CLASS
@@ -19,7 +15,9 @@ void jkxGonk::Spawn( ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
+	// Both campaigns keep this donor pool separate from the player's batteries.
 	spawnArgs.SetInt( "battery_charge", jkx::GonkReserve( g_skill.GetInteger( ) ) );
+	spawnArgs.Set( "npc_class", "gonk" );
 	fl.usable				= true;
 	fl.notarget				= true;
 	combat.fl.ignoreEnemies = true;

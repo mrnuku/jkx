@@ -2,6 +2,32 @@
 
 namespace jkx {
 
+enum class droidOrder_t {
+	Other,
+	Headless,
+	Spin,
+	Patrol,
+	Run
+};
+
+constexpr droidOrder_t DroidOrderJK3MP( bool neutral, bool ordinary, bool headOff, int roam, int now, bool look ) {
+	if ( !neutral || !ordinary ) {
+		return droidOrder_t::Other;
+	}
+	if ( headOff ) {
+		return droidOrder_t::Headless;
+	}
+	if ( roam >= now ) {
+		return droidOrder_t::Spin;
+	}
+	return look ? droidOrder_t::Patrol : droidOrder_t::Run;
+}
+
+constexpr int DroidForwardJK3MP( droidOrder_t order, bool goal, int headlessCommand ) {
+	// Droid_Run starts at half input even if UpdateGoal finds nothing.
+	return order == droidOrder_t::Headless ? headlessCommand : order == droidOrder_t::Run && !goal ? 64 : 0;
+}
+
 constexpr float DroidHeadYawJK3MP( float oldYaw, float desired, bool smoothing ) {
 	// G_G2NPCAngles normalizes the destination, not the difference.
 	return smoothing ? oldYaw + ( desired - oldYaw ) * 0.4f : desired;

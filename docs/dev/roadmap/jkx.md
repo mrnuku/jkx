@@ -439,6 +439,8 @@ Reuse N0–N9 wherever the same decisions apply. Give each specialist its own ve
 
 [N11 specialist infantry](../jkx-npc-source-inventory.md#n11-specialist-infantry) covers eight of eleven Academy SP intake outcomes at source. Troop target eligibility, flight damping and unrouted jet retreat remain partial. Run the formation and flight scenarios at N19. [Arena profiles](../jkx-npc-source-inventory.md#n11-arena-profiles) feed the separate N18 actor path.
 
+[N12 droids](../jkx-npc-source-inventory.md#n12-ground-droids) covers 38 of 92 intake outcomes at source (12 JK2SP, one JK2MP, 24 JK3SP and one JK3MP). 25 remain partial. N18 owns the 29 missing Academy arena outcomes and their spawner, flight and dispatch checks. N19 owns live flight, ground and deployable qualification.
+
 | ID | Scope | Acceptance |
 |---|---|---|
 | N10 | Stormtroopers, officers, snipers and grenadiers | Check squad orders, aiming delays, relocation and explosive safety. |

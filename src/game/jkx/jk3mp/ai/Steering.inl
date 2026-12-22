@@ -1,4 +1,5 @@
 #include "Steering.h"
+#include "Behavior.h"
 
 #include "NPCSpawn.h"
 
@@ -179,17 +180,37 @@ bool jkxNPC::MoveDirectionJK3MP( const idVec3 &destination, idEntity *goal, idVe
 	return true;
 }
 
+namespace jkx {
+
+static droidOrder_t ArenaDroidOrder( const jkxNPC &actor ) {
+	const idDict &args = actor.spawnArgs;
+	if ( idStr::Icmp( args.GetString( "npc_class" ), "r5d2" ) ) {
+		return droidOrder_t::Other;
+	}
+	const char *behavior = args.GetString( "behavior" );
+	const bool	ordinary = !*behavior || !idStr::Icmp( behavior, "bs_default" ) ||
+						   !idStr::Icmp( behavior, "bs_stand_guard" ) || !idStr::Icmp( behavior, "bs_patrol" );
+	return DroidOrderJK3MP( ArenaNPCSide( actor ) == npcTeamMP_t::Neutral, ordinary, args.GetBool( "headOff" ),
+							args.GetInt( "roam", "-1" ), gameLocal.time, args.GetBool( "look_for_enemies", "1" ) );
+}
+
+} // namespace jkx
+
 void jkxNPC::UpdateGaitJK3MP( idVec3 &delta ) {
 	if ( health > 0 &&
 		 ( spawnArgs.GetInt( "takingPain" ) >= gameLocal.time || spawnArgs.GetInt( "rageTime" ) >= gameLocal.time ) ) {
 		delta.Zero( );
 		return;
 	}
-	if ( health > 0 && !WaitingForOrder( ) && spawnArgs.GetBool( "headOff" ) ) {
-		delta.Set( spawnArgs.GetFloat( "run_speed", "250" ) * ( spawnArgs.GetInt( "droidForward" ) / 127.0f ) *
-					   MS2SEC( gameLocal.GetMSec( ) ),
-				   0, 0 );
-		return;
+	if ( health > 0 && !WaitingForOrder( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r5d2" ) ) {
+		const jkx::droidOrder_t order = jkx::ArenaDroidOrder( *this );
+		const int				forward =
+			jkx::DroidForwardJK3MP( order, move.goalEntity.GetEntity( ) != NULL, spawnArgs.GetInt( "droidForward" ) );
+		if ( forward || order == jkx::droidOrder_t::Headless || order == jkx::droidOrder_t::Spin ) {
+			delta.Set( spawnArgs.GetFloat( "run_speed", "250" ) * ( forward / 127.0f ) * MS2SEC( gameLocal.GetMSec( ) ),
+					   0, 0 );
+			return;
+		}
 	}
 	if ( health <= 0 || !move.fl.allowAnimMove || !move.fl.moving || move.moveType != MOVETYPE_ANIM ||
 		 ( move.moveCommand != MOVE_TO_ENEMY && move.moveCommand != MOVE_TO_ENTITY &&
