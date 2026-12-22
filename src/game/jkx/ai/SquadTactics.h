@@ -22,6 +22,24 @@ constexpr int TrackingRadius( bool academy ) {
 	return academy ? 100 : 16;
 }
 
+// Outcast checks the last collision even when NPC_MoveToGoal succeeded.
+// Academy's steering can avoid a collision and still be making progress.
+constexpr bool HoldAfterMove( bool academy, bool failed, bool hitEnemy, bool scripted ) {
+	return !scripted && ( failed || ( !academy && hitEnemy ) );
+}
+
+constexpr bool ScoutWaiting( bool academy, int stick, int now ) {
+	return !academy && stick > now;
+}
+
+constexpr bool StopDirectHunt( bool academy, bool visible, bool clearShot ) {
+	return !academy && visible && clearShot;
+}
+
+constexpr bool StopScoutAtSight( bool academy, bool scout, bool stopAtLOS ) {
+	return academy ? stopAtLOS : scout;
+}
+
 constexpr bool LastMemberApproaches( int index, int count, int morale ) {
 	// A lone member takes the point man's branch first.
 	return index > 0 && index == count - 1 && morale > count;

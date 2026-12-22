@@ -1,4 +1,5 @@
 #pragma once
+#include "Q3Infantry.h"
 
 namespace q3converter {
 
@@ -27,12 +28,7 @@ static const academyInfantry_t academyInfantry[] = {
 
 inline const char *AcademyInfantryProfile( const academyInfantry_t &spawner, int flags, const char *authored ) {
 	if ( !idStr::Cmp( spawner.ordinary, "storm_pair" ) ) {
-		// The old rocket flag equips a stormtrooper, not the jetpack class.
-		return flags & 8   ? "rockettrooper"
-			   : flags & 4 ? spawner.fourth
-			   : flags & 2 ? spawner.second
-			   : flags & 1 ? spawner.first
-						   : spawner.ordinary;
+		return StormProfile( flags );
 	}
 	if ( spawner.authored && *authored ) {
 		for ( const academyInfantry_t &entry : academyInfantry ) {
@@ -55,6 +51,24 @@ inline const char *AcademyInfantryProfile( const academyInfantry_t &spawner, int
 		   : ( flags & 2 ) && spawner.second ? spawner.second
 		   : ( flags & 4 ) && spawner.fourth ? spawner.fourth
 											 : spawner.ordinary;
+}
+
+static const char *const outcastInfantry[] = { "stormtrooper", "stormtrooper2", "stofficer",	"stofficeralt",
+											   "stcommander",  "rockettrooper", "swamptrooper", "swamptrooper2" };
+
+inline const char *OutcastInfantryProfile( bool swamp, int flags, const char *authored ) {
+	if ( !swamp ) {
+		return StormProfile( flags );
+	}
+	if ( !*authored ) {
+		return flags & 1 ? "swamptrooper2" : "swamptrooper";
+	}
+	for ( const char *profile : outcastInfantry ) {
+		if ( !idStr::Icmp( profile, authored ) ) {
+			return profile;
+		}
+	}
+	return NULL;
 }
 
 // Both NPC_stats parsers translate unknown ranks to civilian.

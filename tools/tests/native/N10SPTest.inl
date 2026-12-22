@@ -22,3 +22,25 @@ static_assert( jkx::SaboteurOrderJK3( true, false, false, true, true ) == jkx::c
 static_assert( jkx::SaboteurOrderJK3( true, false, true, true, false ) == jkx::cloakOrder_t::Keep );
 static_assert( jkx::SaboteurOrderJK3( true, false, true, true, true ) == jkx::cloakOrder_t::Reveal );
 static_assert( jkx::SaboteurOrderJK3( false, true, true, false, true ) == jkx::cloakOrder_t::Reveal );
+
+static_assert( !jkx::SpecialistPointSP( false, false, true, 64, 101, 80, 10 ) );
+static_assert( jkx::SpecialistPointSP( true, false, true, 64, 101, 80, 10 ) );
+static_assert( !jkx::SpecialistPointSP( true, false, false, 64, 101, 80, 10 ) );
+static_assert( jkx::SpecialistPointSP( false, true, false, 64, 101, 100, 10 ) );
+static_assert( !jkx::SpecialistPointSP( true, true, true, 512 * 512, 16, 16, 10 ) );
+static_assert( jkx::SpecialistRelocateSP( true, false, false, false, 3001 ) );
+static_assert( !jkx::SpecialistRelocateSP( true, false, false, false, 3000 ) );
+static_assert( !jkx::SpecialistRelocateSP( true, true, false, false, 3001 ) );
+static_assert( !jkx::SpecialistRelocateSP( true, false, true, false, 3001 ) );
+static_assert( !jkx::SpecialistRelocateSP( true, false, false, true, 3001 ) );
+static_assert( !jkx::SpecialistRelocateSP( false, false, false, false, 3001 ) );
+static_assert( jkx::SpecialistHideSP( true, 100, 70 ) == 3000 );
+static_assert( jkx::SpecialistHideSP( false, 100, 70 ) == 0 );
+static_assert( jkx::SpecialistHideSP( true, 100, 120 ) == 0 );
+static_assert( jkx::SpecialistShotSP( false, false, false, true, 10, true ) );
+static_assert( !jkx::SpecialistShotSP( false, false, false, true, 10, false ) );
+static_assert( jkx::SpecialistShotSP( false, true, false, true, 100, false ) );
+static_assert( !jkx::SpecialistShotSP( false, false, true, true, 10, false ) );
+static_assert( jkx::SpecialistShotSP( false, false, true, false, 100, true ) );
+static_assert( !jkx::SpecialistShotSP( false, false, false, true, 40, true ) );
+static_assert( jkx::SpecialistShotSP( false, false, false, true, 39, true ) );

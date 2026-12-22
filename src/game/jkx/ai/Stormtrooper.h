@@ -5,6 +5,7 @@
 
 namespace jkx {
 struct alertEvent_t;
+void AdjustAimSP( idDict &args, int change );
 
 inline void TrooperPainPosture( idDict &args, int now ) {
 	args.SetBool( "underFire", true );
@@ -53,6 +54,7 @@ private:
 	// Set only across UpdateAction's synchronous CheckAction callback.
 	bool specialistShot = false;
 	bool ResolveBlockedShotJK3( bool sniper );
+	bool SpecialistGoalSP( bool sniper, bool visible, float distanceSquared, bool stalled );
 	bool BobaReceiver( ) const;
 	void ReceiveBobaThrow( idActor &caster, bool pull, int rank );
 	bool TrooperThinkJK3( );

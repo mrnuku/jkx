@@ -1,5 +1,11 @@
 void TestNPCProfile( ) {
 	using namespace q3converter;
+	Check( !idStr::Cmp( OutcastInfantryProfile( false, 0, "STOfficer" ), "storm_pair" ) &&
+			   !idStr::Cmp( OutcastInfantryProfile( false, 9, "" ), "rockettrooper" ) &&
+			   !idStr::Cmp( OutcastInfantryProfile( true, 1, "" ), "swamptrooper2" ) &&
+			   !idStr::Cmp( OutcastInfantryProfile( true, 1, "SwampTrooper" ), "swamptrooper" ) &&
+			   !OutcastInfantryProfile( true, 0, "saboteur" ),
+		   "Outcast infantry alias precedence" );
 	for ( const academyInfantry_t &spawner : academyInfantry ) {
 		Check( !idStr::Cmp( AcademyInfantryProfile( spawner, 0, "" ), spawner.ordinary ), "default infantry" );
 		if ( spawner.authored ) {
