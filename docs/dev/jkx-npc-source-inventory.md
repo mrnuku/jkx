@@ -5720,3 +5720,7 @@ Raven d71d53e NPC_AI_Jedi.c and NPC_AI_Seeker.c separate the grounded Jedi chase
 The server plays ignition on the right hand but traces a four-unit half-width hull from the left over 128 units. Its damage draw of 20 to 30 and four-second hold differ from campaign flame. N18 must verify remote effect broadcast, visible equipment, attribution and the distinct jet media. N19 must exercise interrupted flight, sight loss, rocket guidance and collision on actual rigs. J2 owns chase facing and prediction. N18 must compare the server sniper and suppression paths with NPC_AI_Jedi and NPC_AI_Sniper against a moving target behind cover. No playable MP campaign or JK2 Boba path is implied.
 
 The proposed 320-unit minimum upward speed is commented out in Jedi_TryJump at d71d53e and in OpenJK. Both play the jump pose even for a shallow arc. The N16 fixtures check the unclamped result, sniper threshold, alternate selection, sight window and flame activation. Release compilation, combat policy, BSP and Raven text fixtures passed. The JKX package contains damage_boba_flame_mp. No new live result or clean arena import is claimed.
+
+### N17 attachment basis
+
+The native converter already maps Ghoul2 negative Y to the first axis for rigid skeletal tags. Both Boba flame emission and the authoritative attack must use that converted forward direction. Applying negative Y again turned the flame sideways. Verify the ignition and traced victim at N18 with a target directly in front and another to the side.
