@@ -134,6 +134,18 @@ class StorageTests(unittest.TestCase):
 
 @unittest.skipUnless((store.ROOT / "index.json").is_file(),
                      "Live review tests require git submodule update --init --recursive -- tools/jkx/sourcemap")
+class SummaryTests(unittest.TestCase):
+    def test_dependency_paths_stay_local(self):
+        root = dict(variant="jk3sp", id="npc.attack", axes=["behavior"], chain=["attack"])
+        child = dict(root, id="npc.follow", chain=["attack", "follow"])
+        self.assertEqual(blocks.pending_lines([]), [])
+        self.assertEqual(len(blocks.pending_lines([root])), 1)
+        lines = blocks.pending_lines([root, child])
+        self.assertIn("blocks.json", lines[0])
+        self.assertIn("npc.attack", lines[-1])
+        self.assertNotIn("npc.follow", "\n".join(lines))
+
+
 class ReviewTests(unittest.TestCase):
     def setUp(self):
         self.data = store.load()

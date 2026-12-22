@@ -891,7 +891,8 @@ void jkxStormtrooper::ThinkNPC( ) {
 		   ( enemy.lastKnownPosition - physicsObj.GetOrigin( ) ).LengthSqr( ) < 128 * 128 ) ) {
 		spawnArgs.Delete( "rocketFireDelay" );
 	}
-	if ( AcademyBehavior( ) ) {
+	// WakeUp selects ground movement once. Start the persistent jet after that handoff.
+	if ( AcademyBehavior( ) && aifl.awake ) {
 		OfficerFlightJK3( );
 	}
 	const int end = spawnArgs.GetInt( "jetPackTime" );

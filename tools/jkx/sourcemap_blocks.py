@@ -477,7 +477,20 @@ def summary(register):
                          if row["variant"] == variant and row["state"] == "unmapped")
         lines.append(f'| {variant} | {counts["missing"]} | {counts["blocked"]} | {counts["inactive"]} | {counts["pending"]} |')
     lines.append("")
-    for item in report["affected"]:
+    lines.extend(pending_lines(report['affected']))
+    return lines + [""]
+
+
+def pending_lines(affected):
+    """Keep transitive paths in the local report while identifying each root here."""
+    lines = []
+    indirect = sum(len(item["chain"]) > 1 for item in affected)
+    if indirect:
+        lines.extend([f"{indirect:,} dependent paths are listed in `.tmp/sourcemap/blocks.json`. "
+                      "The direct findings follow.", ""])
+    for item in affected:
+        if len(item["chain"]) > 1:
+            continue
         lines.append(f'- {item["variant"]} {item["id"]} · pending {", ".join(item["axes"])} '
                      f'via {" → ".join(item["chain"])} · runtime requalification required')
-    return lines + [""]
+    return lines
