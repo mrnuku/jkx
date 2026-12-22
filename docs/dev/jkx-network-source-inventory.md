@@ -695,3 +695,7 @@ An appended reliable event sends a one-byte intent and publishes eleven bytes of
 ### N18 Academy actor snapshots
 
 The server keeps the Q4 snapshot layout. Acknowledging a new visible actor checks the slot generation and arena instance before replaying an already detached astromech head to that peer. The receiving actor invalidates cached channels on pose reset, unlinks stale combat geometry and reveals a dead replica without restoring its live collision. See [N18](jkx-npc-source-inventory.md#n18-actor-integration). Check late join, slot reuse, hidden death, removal and PVS return under Vulkan. Repeater and demo behavior and the per-spawn nonsolid bit remain unverified. These checks do not qualify player interpolation.
+
+## S9 Preview teardown
+
+[MapShutdown](../../src/game/Game_local.cpp "idGameLocal::MapShutdown") releases the [Academy saber preview](jkx-saber-source-inventory.md#s9-independent-academy-saber-preview) beside the campaign portrait. The world and animators are private render resources, absent from saves and snapshots. Clearing an unallocated scene is safe in either title and mode. Release 36DADB936489 exercised the SP preview and Outcast shutdown. Arena teardown remains source-reviewed.

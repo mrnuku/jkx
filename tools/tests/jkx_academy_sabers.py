@@ -82,6 +82,42 @@ def check_recovery(q4):
         assert rates == [(phase, expected) for phase in "SAR"], rates
 
 
+def check_preview(q4):
+    """Cycle the independent Academy preview while retaining the equipped pair."""
+    label = f"academy-preview-{time_ns()}"
+    cfg = PROFILE / "jkx/configs" / (label + ".cfg")
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "g_char_model jedi_hf", "g_char_skin_head head_a1", "g_char_skin_torso torso_a1",
+                "g_char_skin_legs lower_a1", "devmap jk3/yavin1b", "waitMsec 9500", "notarget", "give all",
+                "pm_thirdPerson 1", "testWeaponScope weapon_saber", "waitMsec 1500",
+                "saber single_2 single_3", "waitMsec 500", "echo PREVIEW_BEGIN", "saber"]
+    for category in range(1, 6):
+        commands.extend([f"g_showSaberPreview {category}", "waitMsec 650",
+                         f'screenshot "screenshots/{label}-{category}.png"', "waitMsec 150"])
+    commands += ["g_showSaberPreview 0", "waitMsec 500", "saber", "echo PREVIEW_END", "quit"]
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    with cfg.open("x") as stream:
+        stream.write("\n".join(commands) + "\n")
+    try:
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True), PROFILE,
+                         ROOT / ".tmp/jkx/runtime-cache", label,
+                         ["+set", "in_mouse", "0", "+set", "in_joystick", "0",
+                          "+exec", "configs/" + cfg.name], 240, visible=True, render_api="vulkan")
+    finally:
+        cfg.unlink()
+    active = log.split("PREVIEW_BEGIN")[-1].split("PREVIEW_END")[0]
+    print(label)
+    for category in range(1, 6):
+        shot = PROFILE / "jkx/screenshots" / f"{label}-{category}.png"
+        assert shot.stat().st_size > 0, shot
+    assert active.count("Academy saber [single_2] [single_3]") == 2, label
+    previews = re.findall(r"Saber preview (\w+) \[(\w+)\] \[(\w*)\] blades=(\d+) anim=(\w+)", active)
+    print(previews)
+    assert [(a, b, int(n)) for _, a, b, n, _ in previews] == [
+        ("single_2", "", 1)] * 3 + [("single_2", "single_3", 2), ("dual_1", "", 2)]
+    assert len({anim for *_, anim in previews}) == 5
+
+
 def check_wrists(q4):
     """Use a custom loadout because retail Academy ships no wrist .sab."""
     for stem in ("jedi_hf", "academy_reborn"):
@@ -267,11 +303,14 @@ void provokeCounter() {
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--preview", action="store_true", help="Check isolated Academy saber preview rendering")
     parser.add_argument("--wrists", action="store_true", help="Check weighted wrist playback and hand restoration")
     parser.add_argument("--recovery", action="store_true", help="Compare dual playback before, during and after Rage fatigue")
     parser.add_argument("--style-travel", action="store_true", help="Carry learned and selected styles across a Yavin exit")
     options = parser.parse_args()
-    if options.wrists:
+    if options.preview:
+        check_preview(options.q4)
+    elif options.wrists:
         check_wrists(options.q4)
     elif options.style_travel:
         check_style_travel(options.q4)

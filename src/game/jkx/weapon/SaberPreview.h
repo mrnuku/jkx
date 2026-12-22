@@ -1,0 +1,9 @@
+#pragma once
+
+class jkxSaberPreview {
+public:
+	static void Clear( );
+	static void DrawTest( idPlayer &player );
+	static bool Draw( idPlayer &player, const idVec4 &rect, int category, const char *primary, const char *secondary,
+					  const char *animation, float yaw );
+};

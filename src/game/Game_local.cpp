@@ -18,6 +18,7 @@
 #include "jkx/combat/Radius.h"
 #include "jkx/vehicle/Mount.h"
 #include "jkx/weapon/SaberSweep.h"
+#include "jkx/weapon/SaberPreview.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/sp/entity/ThrownModel.h"
 #include "jkx/sp/Spawn.inl"
@@ -4145,6 +4146,7 @@ void idGameLocal::MapShutdown( void ) {
 	}
 
 	// openQ4: a camera rig ends with its level, and puts its lens back
+	jkxSaberPreview::Clear( );
 	jkxCampaign::FreePortrait( );
 	gameCameraRig.MapShutdown();
 
@@ -6647,9 +6649,10 @@ bool idGameLocal::Draw( int clientNum, bool menuPaused ) {
 	// render the scene
 	player->playerView.RenderPlayerView( player->hud, menuPaused );
 	EndPresentationSceneForRender();
+	jkxSaberPreview::DrawTest( *player );
 
-// RAVEN BEGIN
-// bdube: debugging HUD
+	// RAVEN BEGIN
+	// bdube: debugging HUD
 	gameDebug.DrawHud( );
 // RAVEN END
 	CheckAutoScreenshot();
