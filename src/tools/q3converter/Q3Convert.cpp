@@ -28100,6 +28100,10 @@ static const char *const jk2Duelists[] = { "luke",			"tavion",		   "desann",	   
 										   "shadowtrooper", "shadowtrooper2" };
 
 static void ConvertWithNamespace( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && outputNamespace.academy && !idStr::Icmp( args.Argv( 1 ), "campaign-beasts" ) ) {
+		ExportCampaignBeasts( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 3 && outputNamespace.academy && !idStr::Icmp( args.Argv( 1 ), "arena-actors" ) ) {
 		ExportArenaCast( args.Argv( 2 ) );
 		return;
@@ -29085,6 +29089,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-cinematic-hand-props <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-cinematic3-actors <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-cinematic2-actors <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert --title jk3 campaign-beasts <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert --title jk3 arena-actors <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-bridge-actors <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-facial-poses <retail base directory>\n" );
