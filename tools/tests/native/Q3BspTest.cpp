@@ -13,6 +13,7 @@
 #include "src/tools/q3converter/Q3Md3.h"
 #include "src/tools/q3converter/Q3Map.h"
 #include "src/tools/q3converter/Q3ArenaNPC.h"
+#include "N18DroidTest.inl"
 
 static_assert( jkx::CultistFlags( 2, 1 ) == 12 );
 static_assert( jkx::CultistSaberProfile( 4, false )[ 13 ] == 0 );

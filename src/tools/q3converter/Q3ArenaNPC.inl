@@ -1,21 +1,34 @@
-// Imperial and neutral R5s use the same four health bands. Keep one
-// scene-owned set so removing a map cannot invalidate another arena.
-static bool ExportR5Pain( assetSet_t &assets, const char *scene, uint64_t &work, uint64_t &output,
-						  idList<idStr> &owned ) {
-	const idStr root = outputNamespace.Assets( "sound" ) + scene + "_r5d2";
-	idStr		shaders;
-	for ( int i = 1; i <= 8; ++i ) {
-		const idStr		 cue  = i <= 4 ? va( "pain%d", i * 25 ) : va( "r5talk%d", i - 4 );
-		const idStr		 path = root + "_" + cue + ".wav";
-		assetReference_t sample;
-		if ( !assets.Find( "sound/chars/r5d2/misc/" + cue + ".mp3", sample ) ||
-			 !ExportResolvedSound( assets, sample, path, 16u * 1024u * 1024u, &output, &work, false ) ) {
+// Imperial and neutral droids share cues. Publish one bank per model
+// per scene so removing a map cannot invalidate another arena.
+static bool ExportArenaDroidSounds( assetSet_t &assets, const char *scene, const idDict *seen, uint64_t &work,
+									uint64_t &output, idList<idStr> &owned ) {
+	for ( const arenaDroid_t &droid : arenaDroids ) {
+		if ( seen && !seen->FindKey( droid.model ) && !( droid.imperial && seen->FindKey( droid.imperial ) ) ) {
+			continue;
+		}
+		const idStr root   = outputNamespace.Assets( "sound" ) + scene + "_" + droid.model;
+		const idStr folder = idStr( "sound/chars/" ) + droid.model + "/misc/";
+		idStr		shaders;
+		// Academy ships no Gonk pain clips. R2's four bands are actual WAVs.
+		const int bands = droid.painExtension ? 4 : 0;
+		for ( int i = 1; i <= bands + droid.count; ++i ) {
+			const idStr		 cue	= i <= bands ? va( "pain%d", i * 25 ) : va( "%s%d", droid.chatter, i - bands );
+			const idStr		 path	= root + "_" + cue + ".wav";
+			const idStr		 member = folder + cue + ( i <= bands ? droid.painExtension : ".mp3" );
+			assetReference_t sample;
+			if ( !assets.Find( member, sample ) ||
+				 !ExportResolvedSound( assets, sample, path, 16u * 1024u * 1024u, &output, &work, false ) ) {
+				common->Warning( "jkxQ3Convert: arena droid cue failed: %s", member.c_str( ) );
+				return false;
+			}
+			owned.Append( path );
+			shaders += root + "_" + cue + "\n{\n" + path + "\n}\n";
+		}
+		if ( !PublishSceneMedia( root + ".sndshd", shaders.c_str( ), shaders.Length( ), output, owned ) ) {
 			return false;
 		}
-		owned.Append( path );
-		shaders += root + "_" + cue + "\n{\n" + path + "\n}\n";
 	}
-	return PublishSceneMedia( root + ".sndshd", shaders.c_str( ), shaders.Length( ), output, owned );
+	return true;
 }
 
 // Bind deliberate AI sounds to the same samples as the animation events.
@@ -73,7 +86,8 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	const bool	sand	 = model == "sand_creature";
 	const bool	mutant	 = model == "mutant_rancor";
 	const bool	beast	 = sand || mutant || model == "rancor" || model == "wampa";
-	const bool	humanoid = !beast && model != "r5d2" && model != "howler";
+	const bool	astromech = model == "r5d2" || model == "r2d2";
+	const bool	humanoid  = !beast && !astromech && model != "gonk" && model != "protocol" && model != "howler";
 	const idStr rig		 = humanoid ? "_humanoid" : mutant ? "rancor" : model == "r5d2" ? "r2d2" : model.c_str( );
 	const idStr mesh	 = "models/players/" + model + "/model.glm";
 	const idStr gla		 = "models/players/" + rig + "/" + rig + ".gla";
@@ -141,8 +155,8 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		}
 	}
 	decl += "model " + name + "_model {\nmesh " + path + ".md5mesh\n";
-	if ( kind == "r5d2" ) {
-		const char *const turns[] = { "BOTH_TURN_LEFT1", "BOTH_TURN_RIGHT1", "BOTH_RUN1" };
+	if ( astromech ) {
+		const char *const turns[] = { "BOTH_TURN_LEFT1", "BOTH_TURN_RIGHT1", "BOTH_RUN1", "BOTH_STAND2" };
 		for ( const char *turn : turns ) {
 			const char *animation = clips.GetString( turn );
 			if ( !*animation ) {
@@ -201,6 +215,15 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	}
 	if ( humanoid ) {
 		decl += playerChannels;
+		// bg_misc.c WeaponAttackAnim distinguishes pistols and long guns.
+		const char *const attacks[] = { "BOTH_ATTACK2", "BOTH_ATTACK3" };
+		for ( const char *attack : attacks ) {
+			const char *clip = clips.GetString( attack );
+			if ( !*clip ) {
+				return false;
+			}
+			decl += va( "anim %s \"%s\"\n", attack, clip );
+		}
 		// PainJK3MP samples the full Academy range by authored name.
 		for ( int pose = 3; pose <= 18; ++pose ) {
 			const idStr reaction  = va( "BOTH_PAIN%d", pose );
@@ -217,7 +240,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		const char *animation = clips.GetString( alias[ 1 ] );
 		if ( !*animation ) {
 			if ( ( sand && !idStr::Cmp( alias[ 0 ], "run" ) ) ||
-				 ( model == "r5d2" && !idStr::Cmp( alias[ 0 ], "death" ) ) ) {
+				 ( ( astromech || model == "gonk" ) && !idStr::Cmp( alias[ 0 ], "death" ) ) ) {
 				continue;
 			}
 			return false;
@@ -274,14 +297,20 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	if ( kind == "rancor" || kind == "wampa" ) {
 		decl += va( "\"mass\" \"%d\"\n", kind == "rancor" ? 1000 : 300 );
 	}
-	if ( model == "r5d2" ) {
-		const idStr root = outputNamespace.Assets( "sound" ) + scene + "_r5d2";
-		for ( int i = 1; i <= 4; ++i ) {
-			decl += va( "\"snd_chatter%d\" \"%s_r5talk%d\"\n", i, root.c_str( ), i );
+	for ( const arenaDroid_t &droid : arenaDroids ) {
+		if ( model != droid.model ) {
+			continue;
 		}
-		for ( int i = 25; i <= 100; i += 25 ) {
-			decl += va( "\"snd_pain%d\" \"%s_pain%d\"\n", i, root.c_str( ), i );
+		const idStr root = outputNamespace.Assets( "sound" ) + scene + "_" + droid.model;
+		for ( int i = 1; i <= droid.count; ++i ) {
+			decl += va( "\"snd_chatter%d\" \"%s_%s%d\"\n", i, root.c_str( ), droid.chatter, i );
 		}
+		if ( droid.painExtension ) {
+			for ( int i = 25; i <= 100; i += 25 ) {
+				decl += va( "\"snd_pain%d\" \"%s_pain%d\"\n", i, root.c_str( ), i );
+			}
+		}
+		break;
 	}
 	// NPC_Spawn_Do resets script flags after NPC_ParseParms. The Tusken
 	// sniper's authored altFire does not survive NPC_DefaultScriptFlags.
@@ -317,8 +346,7 @@ static bool ExportArenaNPCs( const entityView_t &entities, const char *base, con
 			seen.SetBool( role, true );
 		}
 	}
-	if ( ( seen.FindKey( "r5d2" ) || seen.FindKey( "r5d2_imp" ) ) &&
-		 !ExportR5Pain( assets, scene, work, output, owned ) ) {
+	if ( !ExportArenaDroidSounds( assets, scene, &seen, work, output, owned ) ) {
 		return false;
 	}
 	return decl.IsEmpty( ) || PublishSceneMedia( idStr( "def/" ) + outputNamespace.assets + "_" + scene + "_npcs.def",
@@ -344,7 +372,7 @@ static void ExportArenaCast( const char *base ) {
 			break;
 		}
 	}
-	if ( success && ExportR5Pain( assets, "arena", work, output, owned ) &&
+	if ( success && ExportArenaDroidSounds( assets, "arena", NULL, work, output, owned ) &&
 		 PublishSceneMedia( idStr( "def/" ) + outputNamespace.assets + "_arena_npcs.def", decl.c_str( ), decl.Length( ),
 							output, owned ) ) {
 		common->Printf( "jkxQ3Convert: exported arena cast\n" );
