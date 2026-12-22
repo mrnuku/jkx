@@ -85,6 +85,30 @@ static void SaberProfileField( idDict &data, const char *key, const char *value,
 	data.Set( key, value );
 }
 
+// UI_SaberParseParm and WP_SaberParseParm return the first matching
+// token. A numbered preview value wins even when the general setting
+// occurs later. The gameplay parser instead applies each token in order.
+static void SaberMenuField( idDict &menu, const char *key, const char *value ) {
+	if ( !menu.FindKey( key ) ) {
+		menu.Set( key, value );
+	}
+}
+
+static float SaberMenuDimension( const idDict &menu, const char *key, int blade, const char *fallback ) {
+	const float value = menu.GetFloat( va( "%s%d", key, blade ), menu.GetString( key, fallback ) );
+	return value < 0.0f ? 0.0f : value;
+}
+
+static void SaberMenuBlades( const idDict &menu, int blades, idDict &data ) {
+	const int second = menu.GetInt( "bladeStyle2Start" );
+	for ( int i = 0; i < blades; ++i ) {
+		const idStr prefix = va( "menuBlade%d_", i + 1 );
+		data.SetFloat( prefix + "length", SaberMenuDimension( menu, "saberLength", i + 1, "40" ) );
+		data.SetFloat( prefix + "radius", SaberMenuDimension( menu, "saberRadius", i + 1, "3" ) );
+		data.SetBool( prefix + "visible", !menu.GetInt( second && i >= second ? "noBlade2" : "noBlade" ) );
+	}
+}
+
 static void SaberBladeLimits( idDict &data, bool invisible ) {
 	// Keep the converted noweap sentinel unusable. Both maintained
 	// Academy parsers accept all eight sockets.

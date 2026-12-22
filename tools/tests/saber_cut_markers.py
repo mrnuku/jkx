@@ -123,6 +123,14 @@ def main():
         catalog = (archive / "def/jk3_sabers.def").read_text(encoding="ascii")
         entries = dict(re.findall(r"entityDef jk3_saber_(\w+) \{([^}]*)\}", catalog))
         assert len(entries) == 29
+        for name, body in entries.items():
+            settings = dict(re.findall(r'^"([^"]+)" "([^"]*)"$', body, re.M))
+            for blade in range(1, int(settings["numBlades"]) + 1):
+                prefix = f"menuBlade{blade}_"
+                for field in ("length", "radius"):
+                    value = float(settings[prefix + field])
+                    assert math.isfinite(value) and value >= 0, (name, blade, field)
+                assert settings[prefix + "visible"] in ("0", "1")
         legacy = sorted(name for name, body in entries.items() if '"blade1_legacyFlash" "1"' in body)
         assert legacy == ["empty", "sith_sword"], legacy
         print(f"Legacy flash hilts {legacy}")
