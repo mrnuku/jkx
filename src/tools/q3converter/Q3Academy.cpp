@@ -23,6 +23,8 @@ namespace {
 const int lexerFlags =
 	LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS | LEXFL_ALLOWPATHNAMES;
 
+} // namespace
+
 bool WriteAsset( const idStr &name, const void *bytes, int size ) {
 	const idStr path	= "q3campaign/" + name;
 	const idStr pending = path + ".pending";
@@ -42,6 +44,7 @@ bool WriteAsset( const idStr &name, const void *bytes, int size ) {
 	return true;
 }
 
+namespace {
 bool WriteText( const idStr &path, const idStr &text ) {
 	return WriteAsset( path, text.c_str( ), text.Length( ) );
 }
@@ -3209,6 +3212,12 @@ bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root,
 		}
 	}
 	return true;
+}
+
+bool ReadSmallDroidProfile( assetSet_t &assets, const char *role, idDict &profile ) {
+	idList<assetReference_t> sources;
+	return assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) &&
+		   ReadActorProfile( assets, sources, role, profile, false, false, true );
 }
 
 bool ReadArenaNPCProfile( assetSet_t &assets, const char *role, idDict &profile ) {

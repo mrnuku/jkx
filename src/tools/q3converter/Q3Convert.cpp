@@ -24884,6 +24884,35 @@ static void AppendJK2SaberTag( idStr &declaration, const char *prefix, const idS
 			tag.axis[ 1 ][ 2 ], tag.axis[ 2 ][ 0 ], tag.axis[ 2 ][ 1 ], tag.axis[ 2 ][ 2 ] );
 }
 
+#include "Q3SmallDroids.inl"
+
+bool DroidMuzzles( assetSet_t &assets, const idStr &model, const idStr &rig, int count, idStr &output ) {
+	assetReference_t source;
+	idList<byte>	 bytes;
+	idList<byte>	 bones;
+	glmView_t		 mesh;
+	glaView_t		 skeleton;
+	if ( !assets.Find( rig, source ) || !assets.Read( source, bones, 16u * 1024u * 1024u ) ||
+		 !skeleton.Open( bones.Ptr( ), bones.Num( ) ) || !assets.Find( model, source ) ||
+		 !assets.Read( source, bytes, 16u * 1024u * 1024u ) || !mesh.Open( bytes.Ptr( ), bytes.Num( ), skeleton ) ) {
+		return false;
+	}
+	for ( int i = 1; i <= count; ++i ) {
+		const idStr			 suffix = count == 1 ? "" : va( "%d", i );
+		const idStr			 key	= count == 1 ? "" : "_" + suffix;
+		const idStr			 tag	= "*flash" + suffix;
+		skeletalAttachment_t muzzle = { tag.c_str( ), idStr( ), vec3_origin, ang_zero };
+		if ( !ReadSkeletalAttachment( mesh, skeleton, muzzle ) || muzzle.joint.Find( '"' ) >= 0 ) {
+			return false;
+		}
+		const char *prefix = count == 1 ? "probe" : "sentry";
+		output += va( "\"%s_muzzle_joint%s\" \"%s\"\n\"%s_muzzle_offset%s\" \"%.9g %.9g %.9g\"\n", prefix, key.c_str( ),
+					  muzzle.joint.c_str( ), prefix, key.c_str( ), double( muzzle.offset.x ), double( muzzle.offset.y ),
+					  double( muzzle.offset.z ) );
+	}
+	return true;
+}
+
 bool AcademyScepterTags( assetSet_t &assets, idStr &output ) {
 	const char *names[] = { "*flash", "*weapon" };
 	for ( const char *name : names ) {
