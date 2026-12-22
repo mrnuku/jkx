@@ -1,4 +1,4 @@
-"""Check native saber cut markers and optional Academy wrist sockets."""
+"""Check native saber cut markers and Academy hand and wrist sockets."""
 
 import argparse
 import math
@@ -30,6 +30,7 @@ def main():
     title = "jk3" if args.academy else "jk2"
     if args.academy:
         actors = {"academy_reborn": "reborn", "duelist_kyle": "kyle", "jedi_hf": "jedi_hf"}
+        actors.update({name: name for name in ("jedi_hm", "jedi_kdm", "jedi_rm", "jedi_tf", "jedi_zf")})
         label = "saber-wrist-markers"
     tags = ("*hips_cap_r_leg", "*hips_cap_l_leg", "*hips_cap_torso", "*torso_cap_head",
             "*torso_cap_r_arm", "*torso_cap_l_arm", "*r_arm_cap_r_hand", "*l_arm_cap_l_hand")
@@ -37,6 +38,11 @@ def main():
     for stem, actor in actors.items():
         commands.extend(("+jkxQ3Convert", "--title", title, "skeletal-markers", str(args.retail.resolve(strict=True)),
                          f"models/players/{actor}/model.glm", "models/players/_humanoid/_humanoid.gla", stem))
+    if args.academy:
+        batch = profile / "jkx/q3campaign"
+        if batch.exists() and any(batch.iterdir()):
+            raise FileExistsError(batch)
+        commands.extend(("+jkxQ3Convert", "--title", title, "campaign-assets", str(args.retail.resolve()), "sabers"))
     for path in (profile / f"{label}-process.log", profile / f"jkx/logs/{label}.log"):
         path.unlink(missing_ok=True)
     log = native_run(runtime / "jkx.exe", runtime, args.q4.resolve(strict=True), profile,
@@ -49,7 +55,7 @@ def main():
         joints = set(re.findall(r'^\s*"([^"]+)"\s+-?\d+\s+\(', mesh, re.M))
         # Jaden's modular rig has only two rigid arm cut markers. Its weighted
         # wrist attachments are separate from these dismemberment surfaces.
-        cuts = ("*torso_cap_r_arm", "*torso_cap_l_arm") if actor == "jedi_hf" else tags
+        cuts = ("*torso_cap_r_arm", "*torso_cap_l_arm") if actor.startswith("jedi_") else tags
         for tag in cuts:
             normal = tuple(map(float, fields[tag + "_normal"].split()))
             origin = tuple(map(float, fields[tag + "_origin"].split()))
@@ -59,10 +65,31 @@ def main():
         print(f"{stem}: {len(cuts)} cut origins and unit normals bound to native joints")
         if args.academy:
             for side in ("r", "l"):
+                # UI_SaberAttachToChar uses the ordinary hand triangle. Its
+                # third point must still agree with the gameplay hit marker.
+                hand = f"*{side}_hand"
+                for vertex in range(3):
+                    prefix = f"bolt_{side}_hand_{vertex}_"
+                    keys = [prefix + str(i) for i in range(4) if prefix + str(i) in fields]
+                    assert keys and keys == [prefix + str(i) for i in range(len(keys))]
+                    weights = [float(fields[key + "_weight"]) for key in keys]
+                    assert min(weights) > 0 and math.isclose(sum(weights), 1, abs_tol=1e-6)
+                    for index, key in enumerate(keys):
+                        assert fields[key] in joints, (stem, key)
+                        offset = tuple(map(float, fields[key + "_offset"].split()))
+                        assert len(offset) == 3 and all(map(math.isfinite, offset))
+                        if vertex == 2:
+                            assert len(keys) == int(fields[hand])
+                            assert fields[key] == fields[f"{hand}_joint{index}"]
+                            assert fields[key + "_offset"] == fields[f"{hand}_offset{index}"]
+                            assert fields[key + "_weight"] == fields[f"{hand}_weight{index}"]
                 points = []
                 for vertex in range(3):
-                    count = 2 if actor == "jedi_hf" and vertex == 0 else 1
                     prefix = f"bolt_{side}_wrist_{vertex}_"
+                    count = sum(prefix + str(i) in fields for i in range(4))
+                    assert count, (stem, prefix)
+                    if actor == "jedi_hf":
+                        assert count == (2 if vertex == 0 else 1)
                     weights = []
                     for index in range(count):
                         key = prefix + str(index)
@@ -72,20 +99,33 @@ def main():
                         assert len(point) == 3 and all(map(math.isfinite, point))
                     assert prefix + str(count) not in fields
                     assert min(weights) > 0 and math.isclose(sum(weights), 1, abs_tol=1e-6)
-                    if count == 2:
+                    if actor == "jedi_hf" and count == 2:
                         assert fields[prefix + "0"] == side + "radiusX"
                         assert fields[prefix + "1"] == side + "radius"
                         assert math.isclose(weights[1], (48 if side == "l" else 79) / 1023, abs_tol=1e-6)
-                    if actor != "jedi_hf":
+                    if not actor.startswith("jedi_"):
+                        assert count == 1
                         assert fields[key].lower() == side + "radiusx", (stem, key)
                         points.append(point)
-                if actor == "jedi_hf":
+                if actor.startswith("jedi_"):
                     print(f"{stem}: {side} wrist weights and joints verified")
                     continue
                 a, b, c = points
                 edges = sorted((math.dist(a, b), math.dist(b, c), math.dist(c, a)))
                 assert edges[0] + edges[1] > edges[2], (stem, side, points)
                 print(f"{stem}: {side} wrist triangle bound to {fields[key]}")
+    if args.academy:
+        # Archive this run's native output before inspecting it. The exporter
+        # deliberately refuses to overwrite a previous batch.
+        archive = root / ".tmp" / (label + "-" + str(batch.stat().st_mtime_ns))
+        batch.rename(archive)
+        assert "Academy campaign export complete sabers" in log
+        catalog = (archive / "def/jk3_sabers.def").read_text(encoding="ascii")
+        entries = dict(re.findall(r"entityDef jk3_saber_(\w+) \{([^}]*)\}", catalog))
+        assert len(entries) == 29
+        legacy = sorted(name for name, body in entries.items() if '"blade1_legacyFlash" "1"' in body)
+        assert legacy == ["empty", "sith_sword"], legacy
+        print(f"Legacy flash hilts {legacy}")
     if args.publish_wrists:
         # Only the native exporter writes declarations. Protect edited rigs
         # and permit the additive head-front marker from newer converters.
@@ -98,8 +138,8 @@ def main():
             generated = source.read_bytes().splitlines()
             if previous == generated:
                 continue
-            if previous != [line for line in generated if not line.startswith(b'"bolt_')] and previous != [
-                    line for line in generated if not line.startswith((b'"bolt_', b'"breath_'))]:
+            additions = ((b'"bolt_l_hand_', b'"bolt_r_hand_'), (b'"bolt_',), (b'"bolt_', b'"breath_'))
+            if not any(previous == [line for line in generated if not line.startswith(keys)] for keys in additions):
                 raise RuntimeError(f"Unexpected marker change in {target}")
             updates.append((source, target))
         for source, target in updates:
