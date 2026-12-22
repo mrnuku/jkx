@@ -3,12 +3,19 @@
 #include "../weapon/SaberEquipment.h"
 #include "DeadSaber.h"
 #include "Player.h"
+#include "../jk3mp/MissileShield.inl"
 
 CLASS_DECLARATION( idAnimatedEntity, jkxDeadSaber )
 EVENT( EV_Touch, jkxDeadSaber::Event_Touch )
 END_CLASS
 
-bool jkx::deadSaberMotion_t::Redirect( idEntity &other ) {
+bool jkx::deadSaberMotion_t::Redirect( idEntity &other, const idVec3 &normal ) {
+	// MakeDeadSaber assigns WP_SABER but leaves methodOfDeath unset.
+	// It cannot bypass the heavy-only mover check as a MOD_SABER hit.
+	if ( !outcast && MissileBarrierJK3MP( other ) ) {
+		delta = DeflectMissileJK3MP( other, normal ) * delta.Length( );
+		return true;
+	}
 	return other.IsType( jkxMultiplayerPlayer::Type ) &&
 		   static_cast<jkxMultiplayerPlayer &>( other ).BlockDeadSaber( origin, delta );
 }

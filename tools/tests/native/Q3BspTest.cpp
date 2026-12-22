@@ -7685,6 +7685,16 @@ static void TestIcarusLiteralOrigin( ) {
 	Check( strstr( reinterpret_cast<const char *>( output.bytes.Ptr( ) ),
 				   "owner.jkxSetScriptOrigin( '-4900.000000 21.000000 24.000000' )" ),
 		   "literal coordinates must reach receiver unchanged" );
+	offset = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset = AddCameraFixtureText( bytes, offset, "SET_SABER_ORIGIN" );
+	offset = AddCameraFixtureText( bytes, offset, "1 2 3" );
+	testFile_t drop;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "hilt", &drop, result ),
+		   "literal Academy saber origin" );
+	drop.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( drop.bytes.Ptr( ) ),
+				   "owner.jkxSetSaberOrigin( '1.000000 2.000000 3.000000' )" ),
+		   "saber pivot must not move its owner" );
 }
 
 static void TestIcarusTeleport( ) {

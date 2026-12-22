@@ -4889,6 +4889,10 @@ bool jkxNPC::GiveForceAmmoSP( int quantity, int count ) {
 }
 
 bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
+	if ( item.spawnArgs.GetBool( "saberDrop" ) &&
+		 ( !AcademyBehavior( ) || gameLocal.time < item.spawnArgs.GetInt( "saberAvailable" ) ) ) {
+		return false;
+	}
 	const bool academy = AcademyBehavior( );
 	const bool dropped = EligibleDrop( item ) && CanRecoverWeapon( );
 	const bool goal	   = move.goalEntity == &item;

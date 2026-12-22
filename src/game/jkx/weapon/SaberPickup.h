@@ -2,6 +2,7 @@
 
 class idDict;
 class idPlayer;
+class idActor;
 class idVec3;
 
 namespace jkx {
@@ -14,5 +15,12 @@ constexpr bool ReplacePrimarySaberJK3( bool hadSaber, bool solo, bool newTwoHand
 const char *PickupSaberColorJK3( const char *name );
 void PickupSaberColorsJK3( idDict &args, const idDict &item, const idDict *hilt, int slot );
 idVec3 SaberNameTint( const char *name );
-bool PickupSaber( idPlayer &actor, const idDict &item, bool updateHud );
+
+// OpenJK's optional swap considers the world side only when both hands are occupied.
+constexpr int ExchangeHandJK3( bool had, bool replace, bool dual, bool right ) {
+	return !had || replace || ( dual && right ) ? 1 : 2;
+}
+
+bool DropSaberItemJK3( idActor &actor, int slot, const idVec3 &position, const idVec3 &velocity, const idDict *source );
+bool PickupSaber( idPlayer &actor, const idDict &item, bool updateHud, const idVec3 &position );
 }

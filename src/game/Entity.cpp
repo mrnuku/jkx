@@ -82,6 +82,7 @@ const idEventDef		AI_SetActor( "jkxSetActor", "sf", 'd' );
 static const idEventDef EV_LoopSound( "jkxLoopSound", "s", 'd' );
 const idEventDef		EV_Objective( "jkxObjective", "sd", 'd' );
 const idEventDef		EV_SetBrushFrame( "jkxSetBrushFrame", "df", 'd' );
+static const idEventDef EV_SetSaberOrigin( "jkxSetSaberOrigin", "v" );
 static const idEventDef EV_SetScriptOrigin( "jkxSetScriptOrigin", "v" );
 static const idEventDef EV_TryTeleport( "jkxTryTeleport", "v", 'd' );
 static const idEventDef EV_AdvanceModelFrame( "<advanceModelFrame>" );
@@ -230,6 +231,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( AI_SetActor, idEntity::Event_SetActorUnsupported )
 	EVENT( EV_Objective, idEntity::Event_Objective )
 	EVENT( EV_LoopSound, idEntity::Event_LoopSound )
+	EVENT( EV_SetSaberOrigin, idEntity::Event_SetSaberOrigin )
 	EVENT( EV_SetScriptOrigin, idEntity::Event_SetScriptOrigin )
 	EVENT( EV_TryTeleport, idEntity::Event_TryTeleport )
 	EVENT( EV_SetBrushFrame, idEntity::Event_SetBrushFrame )

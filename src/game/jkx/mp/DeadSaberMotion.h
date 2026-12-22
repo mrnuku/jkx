@@ -31,7 +31,7 @@ private:
 		Linear
 	};
 	bool RunMissile( idEntity &self );
-	bool Redirect( idEntity &other );
+	bool Redirect( idEntity &other, const idVec3 &normal );
 	bool RunObject( idEntity &self );
 	idVec3 Position( int now ) const;
 	idVec3 Rebound( const trace_t &hit, int hitTime, float factor ) const;
@@ -139,7 +139,7 @@ inline bool deadSaberMotion_t::RunMissile( idEntity &self ) {
 	}
 	const bool damageable = other && other->fl.takedamage;
 	if ( !recoverable && !DeadSaberReboundsMP( bounces, damageable, ( flags & SURF_BOUNCE ) != 0 ) ) {
-		if ( !damageable || !Redirect( *other ) ) {
+		if ( !damageable || !Redirect( *other, hit.c.normal ) ) {
 			return true;
 		}
 		base		   = origin;

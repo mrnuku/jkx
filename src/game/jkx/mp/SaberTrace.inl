@@ -71,6 +71,46 @@ public:
 		if ( !owner ) {
 			return hitWorld;
 		}
+		if ( !gameLocal.isClient && owner->GetGameTitle( ) == jkx::GAME_JK3 && sweep.baseDamage > 0 &&
+			 !sweep.controller->Paired( ) ) {
+			// CheckSaberDamage resolves a struck flying hilt before either
+			// fighter can enter the ordinary parry or saber lock branches.
+			trace_t		hilt;
+			const float radius = SaberTraceRadius( *owner, sweep.index );
+			const int	mask   = MASK_SOLID | jkxSaberMoveController::HELD_GUARD_CONTENTS;
+			if ( radius > 0 ) {
+				gameLocal.TraceBounds( owner, hilt, start, start + direction * reach,
+									   idBounds( vec3_origin ).Expand( radius ), mask, owner );
+			} else {
+				gameLocal.TracePoint( owner, hilt, start, start + direction * reach, mask, owner );
+			}
+			if ( hilt.fraction < Min( fraction, pass.guard.fraction ) &&
+				 hilt.c.id == jkxSaberMoveController::FLIGHT_GUARD_ID &&
+				 ( hilt.c.contents & jkxSaberMoveController::HELD_GUARD_CONTENTS ) ) {
+				idEntity *hit = gameLocal.GetTraceEntity( hilt );
+				if ( hit && hit->IsType( jkxMultiplayerPlayer::Type ) && !DuelIsolatedMP( *owner, *hit ) &&
+					 !( gameLocal.IsTeamGame( ) && static_cast<idPlayer *>( hit )->team == owner->team &&
+						!g_friendlySaber.GetBool( ) ) ) {
+					int damage = int( sweep.baseDamage );
+					if ( sweep.sweptMP ) {
+						const int raw =
+							int( idMath::Ceil( SaberRayDamageJK3MP( sweep.baseDamage, length, hilt.fraction ) ) );
+						damage = owner->ScaleSaberTraceMP( raw, sweep.index );
+					}
+					damage = SiegeSaberDamageMP( damage, SiegeJK3MP( ) &&
+															 owner->spawnArgs.GetBool( "siege_more_saber_damage" ) );
+					static_cast<jkxMultiplayerPlayer *>( hit )->SmashThrownSaberJK3MP(
+						*owner, damage, ExtraDefenseJK3MP( sweep.move ) );
+					if ( !pass.flightClashMP ) {
+						owner->SaberClash( hilt.endpos );
+						pass.flightClashMP = true;
+					}
+					pass.guard	 = previous;
+					pass.wallHit = false;
+					return false;
+				}
+			}
+		}
 		if ( !victim ) {
 			if ( pass.guard.defender < 0 && previous.defender >= 0 ) {
 				pass.guard = previous;
@@ -161,7 +201,7 @@ static void PrepareDuelDamage( jkxMultiplayerPlayer &owner, const heldBlade_t &s
 							  int( sample.damage ), int( sweep.move ), sweep.style, sweep.baseDamage );
 		}
 	}
-	if ( active && pass.guard.defender >= 0 ) {
+	if ( active && ( pass.guard.defender >= 0 || pass.flightClashMP ) ) {
 		owner.RecordSaberWound( pass.bodyParry != LS_NONE ? saberContact_t::BODY_PARRY : saberContact_t::CLASH,
 								int( sweep.baseDamage ), sweep.style );
 	} else if ( hit ) {

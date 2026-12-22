@@ -2174,11 +2174,12 @@ static bool FormatSpatialSet( const icarusView_t &script, const icarusInstructio
 	icarusMember_t operand;
 	const bool	   teleport = field && AsciiEqual( field, "set_teleport_dest" );
 	const bool	   origin	= teleport || ( field && AsciiEqual( field, "set_origin" ) );
-	if ( !field || ( !origin && !AsciiEqual( field, "set_angles" ) ) ||
+	const bool	   saber	= field && script.AcademySource( ) && AsciiEqual( field, "set_saber_origin" );
+	if ( !field || ( !origin && !saber && !AsciiEqual( field, "set_angles" ) ) ||
 		 !script.ReadMember( instruction, 1, operand ) ) {
 		return false;
 	}
-	if ( !origin && instruction.memberCount == 4 && operand.type == ID_TAG && operand.length == 4 &&
+	if ( !origin && !saber && instruction.memberCount == 4 && operand.type == ID_TAG && operand.length == 4 &&
 		 ReadU32( operand.data ) == EncodedIdentifier( ID_TAG ) ) {
 		icarusMember_t tag;
 		icarusMember_t selector;
@@ -2212,7 +2213,7 @@ static bool FormatSpatialSet( const icarusView_t &script, const icarusInstructio
 	} else {
 		return false;
 	}
-	const float limit = origin ? 131072.0f : 3600.0f;
+	const float limit = origin || saber ? 131072.0f : 3600.0f;
 	for ( float value : components ) {
 		if ( !( value >= -limit && value <= limit ) ) {
 			return false;
@@ -2221,6 +2222,9 @@ static bool FormatSpatialSet( const icarusView_t &script, const icarusInstructio
 	if ( teleport ) {
 		idStr::snPrintf( line, sizeof( line ), "\tif ( !jkxIcarusTeleport( owner, '%.6f %.6f %.6f' ) ) { return%s; }\n",
 						 components[ 0 ], components[ 1 ], components[ 2 ], taskBody ? " 0" : "" );
+	} else if ( saber ) {
+		idStr::snPrintf( line, sizeof( line ), "\towner.jkxSetSaberOrigin( '%.6f %.6f %.6f' );\n", components[ 0 ],
+						 components[ 1 ], components[ 2 ] );
 	} else if ( origin ) {
 		idStr::snPrintf( line, sizeof( line ), "\towner.jkxSetScriptOrigin( '%.6f %.6f %.6f' );\n", components[ 0 ],
 						 components[ 1 ], components[ 2 ] );
@@ -3951,6 +3955,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent entity jkxFindTag( string tag );\n#endif\n"
 					   "#ifndef JKX_NATIVE_TAGGED_ORIGIN\n#define JKX_NATIVE_TAGGED_ORIGIN\n"
 					   "scriptEvent void jkxSetScriptOrigin( vector origin );\n"
+					   "scriptEvent void jkxSetSaberOrigin( vector origin );\n"
 					   "void jkxIcarusSetAngles( entity owner, vector angles ) {\n"
 					   "\tif ( owner == sys.getEntity( \"player1\" ) ) { owner.setViewAngles( angles ); }\n"
 					   "\telse { owner.setAngles( angles ); }\n}\n"

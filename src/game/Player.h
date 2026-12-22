@@ -685,6 +685,7 @@ public:
  	void					PrepareForRestart( void );
  	virtual void			Restart( void );
 	void					SetWeapon ( int weapon );
+	void DropSaberJK3( int slot );
 	void					SetupWeaponEntity( void );
 	bool					SelectSpawnPoint( idVec3 &origin, idAngles &angles );
 	void					SpawnFromSpawnSpot( void );

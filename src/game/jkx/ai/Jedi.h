@@ -50,11 +50,14 @@ public:
 
 	bool CanGuardHeldBlade( ) const;
 	bool SaberInFlight( ) const;
-	static bool KnocksAwayFlyingBlade( const idEntity *actor );
+	static bool KnocksAwayFlyingBlade( const idEntity *actor, bool academy );
 	void KnockAwayThrow( const idEntity &defender );
-	static bool DeflectThrownHilt( idEntity *hit, const idVec3 &position );
+	static bool DeflectThrownHilt( idEntity *hit, const idVec3 &position, const idActor *owner = NULL );
 	bool LoseHeldSaber( const idVec3 &velocity, const char *reason, bool dying = false );
+	bool DropSaberScriptSP( const idVec3 &position );
 	bool TransferHeldHilt( idAnimatedEntity &hand );
+	bool TraceBreakableHilt( const idVec3 &start, const idVec3 &end, float radius, float &fraction );
+	void ReplaceBrokenSaber( bool sword );
 	jk2::lockInput_t LockInput( int remaining, bool held ) const;
 	bool PushLockOpponent( idActor &opponent );
 	static void RecordOpponentDeath( idEntity *killer, idActor &victim );

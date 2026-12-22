@@ -97,13 +97,7 @@ inline int BodyBlendMP( const char *from, const char *to, bool academy, bool ser
 	return academy ? 100 : 150;
 }
 
-// PM_SetSaberMove leaves an ordinary stationary cut on the torso
-// until the current jump, landing or acrobatic legs clip is clear.
-inline bool StationarySaberLegsJK3MP( const char *legs ) {
-	const flipPoseMP_t pose = FlipPoseMP( legs, true );
-	if ( pose.flipping || pose.special ) {
-		return false;
-	}
+inline bool JumpingAnimJK3MP( const char *legs ) {
 	static const char *const jumping[] = {
 		"BOTH_JUMP1",			"BOTH_INAIR1",			"BOTH_LAND1",			"BOTH_LAND2",
 		"BOTH_JUMPBACK1",		"BOTH_INAIRBACK1",		"BOTH_LANDBACK1",		"BOTH_JUMPLEFT1",
@@ -114,10 +108,20 @@ inline bool StationarySaberLegsJK3MP( const char *legs ) {
 		"BOTH_FORCELANDRIGHT1" };
 	for ( const char *clip : jumping ) {
 		if ( !strcmp( legs, clip ) ) {
-			return false;
+			return true;
 		}
 	}
-	return true;
+	return false;
+}
+
+// PM_SetSaberMove leaves an ordinary stationary cut on the torso
+// until the current jump, landing or acrobatic legs clip is clear.
+inline bool StationarySaberLegsJK3MP( const char *legs ) {
+	const flipPoseMP_t pose = FlipPoseMP( legs, true );
+	if ( pose.flipping || pose.special ) {
+		return false;
+	}
+	return !JumpingAnimJK3MP( legs );
 }
 
 // CG_G2PlayerAngles and BG_G2PlayerAngles fold the velocity angle

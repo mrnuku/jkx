@@ -5,17 +5,21 @@
 #include "../mp/SiegeBrush.h"
 
 namespace jkx {
+inline bool MissileBarrierJK3MP( const idEntity &target ) {
+	return target.IsType( jkxMaglock::Type ) ||
+		   ( target.IsType( jkxSiegeBrush::Type ) &&
+			 !idStr::Icmp( target.spawnArgs.GetString( "damage_filter" ), "heavy" ) );
+}
+
 inline bool DeflectsBoltJK3MP( const idEntity &target, const char *damage ) {
 	if ( !damage || !damage[ 0 ] || BrushDamageAllowed( damage, true ) ) {
 		return false;
 	}
-	if ( target.IsType( jkxSiegeBrush::Type ) ) {
-		return !idStr::Icmp( target.spawnArgs.GetString( "damage_filter" ), "heavy" );
-	}
 	// The maglock has a shield, not the heavy-only mover flag. Ion
 	// fire crosses a shield even when it cannot break the lock.
-	return target.IsType( jkxMaglock::Type ) && idStr::Icmp( damage, "demp2_damage" ) &&
-		   idStr::Icmp( damage, "demp2_pulse_damage" );
+	return MissileBarrierJK3MP( target ) &&
+		   ( !target.IsType( jkxMaglock::Type ) ||
+			 ( idStr::Icmp( damage, "demp2_damage" ) && idStr::Icmp( damage, "demp2_pulse_damage" ) ) );
 }
 
 inline idVec3 DeflectMissileJK3MP( const idEntity &target, const idVec3 &normal ) {

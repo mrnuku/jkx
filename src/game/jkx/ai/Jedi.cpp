@@ -10,6 +10,7 @@
 #include "../force/ChargedJump.h"
 #include "AlertEvents.h"
 #include "../weapon/SaberBlade.h"
+#include "../weapon/SaberFlightContact.h"
 #include "../weapon/BoltProjectile.h"
 #include "../weapon/LooseSaber.h"
 #include "../weapon/ForcePresentation.h"
@@ -343,9 +344,6 @@ idAnimatedEntity *jkxNPC::CreateSaberHilts( ) {
 	if ( academy ) {
 		spawnArgs.SetInt( "sab_maxChain", definition->GetInt( "maxChain" ) );
 		spawnArgs.SetBool( "sithSword", !idStr::Icmp( definition->GetString( "saberType" ), "SABER_SITH_SWORD" ) );
-		if ( !definition->GetBool( "throwable", "1" ) ) {
-			spawnArgs.SetInt( "force_saber_throw_level", 0 );
-		}
 		if ( definition->GetInt( "numBlades", "1" ) == 2 ) {
 			spawnArgs.SetInt( "secondBladeIndex", 1 );
 		}
@@ -404,6 +402,60 @@ idAnimatedEntity *jkxJedi::OffhandHilt( ) const {
 }
 
 #include "NPC_Saber.inl"
+
+// WP_BreakSaber checks a weapon mesh surface, not contact with the energy blade.
+// Q4 binds the hilt separately from the animated character.
+bool jkxJedi::TraceBreakableHilt( const idVec3 &start, const idVec3 &end, float radius, float &fraction ) {
+	idAnimatedEntity *weapon = hilt.GetEntity( );
+	if ( !AcademyBehavior( ) || health <= 0 || !weapon || weapon->GetBindMaster( ) != this || weapon->IsHidden( ) ||
+		 weapon->GetModelDefHandle( ) < 0 || SaberInFlight( ) || OffhandHilt( ) ||
+		 !jkx::BreakableMoveJK3SP( saberMoves.Current( ) ) ) {
+		return false;
+	}
+	const idDict *profile = jkx::SaberDefinition( spawnArgs.GetString( "saber" ) );
+	if ( !profile || !*profile->GetString( "brokenSaber1" ) ) {
+		return false;
+	}
+	modelTrace_t hit;
+	if ( !gameRenderWorld->ModelTrace( hit, weapon->GetModelDefHandle( ), start, end, radius ) || !hit.surfaceName ||
+		 ( idStr::Icmpn( hit.surfaceName, "w_", 2 ) && idStr::Icmpn( hit.surfaceName, "saber_", 6 ) &&
+		   idStr::Icmp( hit.surfaceName, "cylinder01" ) ) ) {
+		return false;
+	}
+	fraction = hit.fraction;
+	return true;
+}
+
+void jkxJedi::ReplaceBrokenSaber( bool sword ) {
+	const idDict *profile = jkx::SaberDefinition( spawnArgs.GetString( "saber" ) );
+	if ( !profile || health <= 0 || OffhandHilt( ) || SaberInFlight( ) ) {
+		return;
+	}
+	const char	 *first		= profile->GetString( "brokenSaber1" );
+	const char	 *second	= profile->GetInt( "numBlades", "1" ) > 1 ? profile->GetString( "brokenSaber2" ) : "";
+	const idDict *primary	= jkx::SaberDefinition( first );
+	const idDict *secondary = jkx::SaberDefinition( second );
+	if ( !jkx::ValidHilt( primary ) || ( *second && !jkx::ValidHilt( secondary ) ) ||
+		 !jkx::HiltBreakRollJK3SP( sword, sword ? 0 : JediRandomInt( 51 ) ) ) {
+		return;
+	}
+	spawnArgs.Set( "saber", first );
+	if ( secondary ) {
+		spawnArgs.Set( "saber2", second );
+		const int offset = primary->GetInt( "numBlades", "1" );
+		for ( int i = 1; i <= secondary->GetInt( "numBlades", "1" ) && offset + i <= 8; ++i ) {
+			const char *color = spawnArgs.GetString( va( "sab_color1_%d", offset + i ) );
+			if ( *color ) {
+				spawnArgs.Set( va( "sab_color2_%d", i ), color );
+			}
+		}
+	}
+	const int style = NPCProfileStyleJK3( spawnArgs, spawnArgs.GetInt( "pickupSingleStyle", "2" ) );
+	spawnArgs.SetInt( "saber_style", style );
+	spawnArgs.SetInt( "saberStylesKnown", spawnArgs.GetInt( "saberStylesKnown" ) | jkx::StyleBitSP( style ) );
+	spawnArgs.SetBool( "saber_equipped", true );
+	RefreshPickupHilts( false );
+}
 
 jkxJedi::~jkxJedi( ) {
 	ClearThrownSaber( );
@@ -4714,9 +4766,17 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	}
 	if ( power == FORCE_SABER_THROW ) {
 		trace_t blade;
-		if ( hilt.GetEntity( ) == NULL || !ReadBlade( saberStart, blade ) ||
+		const idDict *profile = AcademyBehavior( ) ? jkx::SaberDefinition( spawnArgs.GetString( "saber" ) ) : NULL;
+		if ( SaberInFlight( ) || jkx::SaberYankedSP( *this ) || energy < powerDef.energyRequired ||
+			 hilt.GetEntity( ) == NULL ||
+			 ( AcademyBehavior( ) && ( jkx::ForceClass( *this, "saber_droid" ) || saberAnimLevel == 7 ) ) ||
+			 ( profile && !jkx::ThrowableProfileJK3SP(
+							  profile->GetBool( "throwable", "1" ), profile->GetBool( "singleBladeThrowable" ),
+							  profile->GetInt( "numBlades", "1" ), 1, *spawnArgs.GetString( "saber2" ) != '\0' ) ) ||
+			 !ReadBlade( saberStart, blade ) ||
 			 ( gameLocal.LiquidContentsAtPoint( saberStart, this ) != 0 &&
-			   jkx::SaberLiquidBlocksSP( *this, jkx::SaberHiltDefinition( *hilt.GetEntity( ) ) ) ) ) {
+			   jkx::SaberLiquidBlocksSP( *this, jkx::SaberHiltDefinition( *hilt.GetEntity( ) ) ) ) ||
+			 !jkx::SaberThrowHand( *this, saberStart ) || !jkx::ClearSaberLaunch( *this, saberStart ) ) {
 			return false;
 		}
 	}
@@ -4825,6 +4885,9 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		spawnArgs.SetVector( "saberFlightDirection", direction );
 		spawnArgs.SetBool( "npc_saber_return", false );
 		saberThrowStart = now;
+		spawnArgs.SetInt( "saberThrowDrain", now + 100 );
+		spawnArgs.SetInt( "saberBounceCount", 300 );
+		spawnArgs.Delete( "saberFlightEnemy" );
 		spawnArgs.SetFloat( "saberEntityDist", command );
 		if ( ActiveOffhandJK3( ) ) {
 			saberMoves.ResetBladeSample( 0 );
@@ -5109,6 +5172,8 @@ void jkxJedi::ClearThrownSaber( ) {
 	jkx::StopFlightSound( spawnArgs );
 	jkx::UpdateHeldSaberHum( *this, hilt.GetEntity( ), false );
 	saberThrowStart = -1;
+	spawnArgs.Delete( "saberThrowDrain" );
+	spawnArgs.Delete( "saberFlightEnemy" );
 	spawnArgs.Delete( "saberBounceCount" );
 	spawnArgs.Delete( "saberFlightBase" );
 	spawnArgs.Delete( "saberFlightTip" );
@@ -5131,24 +5196,32 @@ void jkxJedi::ClearThrownSaber( ) {
 // WP_SaberLaunch assigns the same three-unit hull to flight and ground recovery.
 static const idBounds thrownHiltBounds( idVec3( -3, -3, -3 ), idVec3( 3, 3, 3 ) );
 
-static bool SlapsThrownSaber( const idEntity &actor ) {
+static bool SlapsThrownSaber( const idEntity &actor, const idActor *owner ) {
 	if ( actor.health <= 0 ) {
 		return false;
 	}
 	if ( actor.IsType( jkxGalakMech::Type ) ) {
 		return static_cast<const jkxGalakMech &>( actor ).ShieldActive( );
 	}
+	if ( owner && owner->GetGameTitle( ) == jkx::GAME_JK3 ) {
+		return actor.IsType( jkxNPC::Type ) &&
+			   ( actor.spawnArgs.GetBool( "boss_character" ) || jkx::ForceClass( actor, "bobafett" ) );
+	}
 	const char *kind = actor.spawnArgs.GetString( "npc_class", actor.GetEntityDefName( ) );
 	return actor.IsType( jkxJedi::Type ) &&
 		   ( !idStr::Icmp( kind, "luke" ) || !idStr::Icmp( kind, "tavion" ) || !idStr::Icmp( kind, "desann" ) );
 }
 
-bool jkxJedi::KnocksAwayFlyingBlade( const idEntity *actor ) {
+bool jkxJedi::KnocksAwayFlyingBlade( const idEntity *actor, bool academy ) {
 	if ( actor != NULL && actor->IsType( jkxGalakMech::Type ) ) {
 		return static_cast<const jkxGalakMech *>( actor )->ShieldActive( );
 	}
-	if ( actor == NULL || !actor->IsType( jkxJedi::Type ) || actor->health <= 0 ) {
+	if ( actor == NULL || !actor->IsType( jkxNPC::Type ) || actor->health <= 0 ) {
 		return false;
+	}
+	if ( academy && ( jkx::ForceClass( *actor, "bobafett" ) ||
+					  !idStr::Icmp( actor->spawnArgs.GetString( "npc_type" ), "yoda" ) ) ) {
+		return true;
 	}
 	const char *kind = actor->spawnArgs.GetString( "npc_class", actor->GetEntityDefName( ) );
 	return !idStr::Icmp( kind, "desann" ) || !idStr::Icmp( kind, "luke" );
@@ -5161,8 +5234,8 @@ void jkxJedi::KnockAwayThrow( const idEntity &defender ) {
 	}
 }
 
-bool jkxJedi::DeflectThrownHilt( idEntity *hit, const idVec3 &position ) {
-	if ( hit == NULL || !SlapsThrownSaber( *hit ) ) {
+bool jkxJedi::DeflectThrownHilt( idEntity *hit, const idVec3 &position, const idActor *owner ) {
+	if ( hit == NULL || !SlapsThrownSaber( *hit, owner ) ) {
 		return false;
 	}
 	jkx::BladeClashEffect( position );
@@ -5179,6 +5252,9 @@ bool jkxJedi::LoseHeldSaber( const idVec3 &velocity, const char *reason, bool dy
 		return false;
 	}
 	const bool academyDrop = AcademyBehavior( );
+	if ( academyDrop && jkx::ForceClass( *this, "saber_droid" ) ) {
+		return false;
+	}
 	if ( !academyDrop ) {
 		spawnArgs.SetInt( "force_saber_throw_level", 1 );
 	}
@@ -5197,17 +5273,37 @@ bool jkxJedi::LoseHeldSaber( const idVec3 &velocity, const char *reason, bool dy
 	return true;
 }
 
+bool jkxJedi::DropSaberScriptSP( const idVec3 &position ) {
+	if ( !AcademyBehavior( ) || !hilt.GetEntity( ) || jkx::ForceClass( *this, "saber_droid" ) ) {
+		return false;
+	}
+	const bool held = !SaberInFlight( );
+	if ( held ) {
+		jkx::InitDisarmAngles( *this, *hilt.GetEntity( ) );
+		saberThrowStart = gameLocal.time;
+		saberMoves.ClearBladeHistory( );
+	}
+	const idVec3 velocity =
+		held ? vec3_origin
+			 : spawnArgs.GetVector( spawnArgs.FindKey( "saberDroppedVelocity" ) ? "saberDroppedVelocity"
+																				: "saberFlightVelocity" );
+	DropThrownHilt( position, velocity, held );
+	return true;
+}
+
 void jkxJedi::DropThrownHilt( const idVec3 &position, const idVec3 &velocity, bool fromHand ) {
 	jkx::PlayHiltSound( *this, position, team == TEAM_MARINE ? "saber_off" : "sound/jk2/enemy_saber_off.wav" );
 	const float	   spin = jkx::HiltSpinSpeed( spawnArgs.GetInt( "force_saber_throw_level" ) );
 	const bool	   returning = !fromHand && spawnArgs.GetBool( "npc_saber_return" );
 	const idAngles angles =
-		!fromHand ? jkx::FlyingHiltAngles( returning, ThrowViewAngles( ).ToForward( ),
-										   spawnArgs.GetFloat( "throw_yaw" ), spin, gameLocal.time - saberThrowStart )
-				  : spawnArgs.GetAngles( "saberLastFlightAngles" );
-	jkx::SetLooseHiltSpin( spawnArgs, angles, returning ? 0.0f : spin );
+		!fromHand
+			? jkx::FlyingHiltAngles( returning && !jkx::SpinningReturnSP( *this ), ThrowViewAngles( ).ToForward( ),
+									 spawnArgs.GetFloat( "throw_yaw" ), spin, gameLocal.time - saberThrowStart )
+			: spawnArgs.GetAngles( "saberLastFlightAngles" );
+	jkx::SetLooseHiltSpin( spawnArgs, angles, returning && !jkx::SpinningReturnSP( *this ) ? 0.0f : spin );
 	spawnArgs.Delete( "saberSettledTime" );
-	spawnArgs.Delete( "saberBounceCount" );
+	spawnArgs.SetInt( "saberBounceCount", 0 );
+	spawnArgs.Delete( "saberFlightEnemy" );
 	spawnArgs.Delete( "saberFlightBase" );
 	spawnArgs.Delete( "saberFlightTip" );
 	spawnArgs.SetVector( "npc_saber_position", position );
@@ -5225,7 +5321,7 @@ bool jkxJedi::RequestsHiltPickup( ) const {
 	// The contact resolver consumes the blocked event when it binds the broken-parry move.
 	return jk2::JediRequestsGroundedSaber( leader.GetEntity( ) != NULL, GetEnemy( ) != NULL,
 										   gameLocal.time < GetPainDebounceTime( ),
-										   SlapsThrownSaber( *this ) || IsShadowtrooper( ) );
+										   SlapsThrownSaber( *this, this ) || IsShadowtrooper( ) );
 }
 
 void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
@@ -5248,10 +5344,10 @@ void jkxJedi::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 	const bool request = settled >= 0 && RequestsHiltPickup( );
 	// WP_SaberPull and WP_SaberReturn still reject the actual broken-parry
 	// move even after the AI has selected the hilt as its movement goal.
-	if ( jkx::SaberInBrokenParry( saberMoves.Current( ) ) ) {
+	if ( jkx::SaberInBrokenParry( saberMoves.Current( ) ) || jkx::SaberYankedSP( *this ) ) {
 		return;
 	}
-	if ( settled >= 0 && now - settled > 5000 ) {
+	if ( jkx::RecoverDroppedSaberSP( now, settled, false ) ) {
 		jkx::PlayHiltSound( *this, position, "sound/jk2/saber_catch.wav" );
 		ClearThrownSaber( );
 		hilt.GetEntity( )->Show( );
@@ -5309,7 +5405,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 		GetJointWorldTransform( joint, gameLocal.time, handPoint, handAxis );
 	}
 	idVec3		 position	 = spawnArgs.GetVector( "npc_saber_position" );
-	if ( health > 0 && spawnArgs.GetBool( "npc_saber_return" ) &&
+	if ( health > 0 && spawnArgs.GetBool( "npc_saber_return" ) && !jkx::SaberYankedSP( *this ) &&
 		 ( position - handPoint ).LengthSqr( ) <= Square( 16.0f ) ) {
 		trace_t clearance;
 		bool	startSolid;
@@ -5342,12 +5438,21 @@ void jkxJedi::UpdateThrownSaber( ) {
 	const int rank		= spawnArgs.GetInt( "force_saber_throw_level" );
 	bool	  returning = spawnArgs.GetBool( "npc_saber_return" );
 	const int  elapsed	 = gameLocal.time - saberThrowStart;
-	const bool atLimit = ( rank < 3 && elapsed > 3000 ) ||
-						 ( rank == 1 && ( position - handPoint ).Length( ) >= spawnArgs.GetFloat( "saberEntityDist" ) );
-	if ( !returning && spawnArgs.GetBool( "saber_active" ) &&
-		 ( atLimit || jk2::JediReleaseThrow( elapsed, rank, spawnArgs.GetBool( "no_ranged_fire" ),
-											 gameLocal.time < spawnArgs.GetInt( "force_speed_until" ),
-											 jkx::SaberInBrokenParry( saberMoves.Current( ) ) ) ) ) {
+	const bool broken	 = jkx::SaberInBrokenParry( saberMoves.Current( ) );
+	const bool atRange	 = rank == 1 && ( position - handPoint ).Length( ) >= spawnArgs.GetFloat( "saberEntityDist" );
+	// WP_ForcePowerDrain exempts NPCs, but the availability check is
+	// still made every 100 ms while guiding a third-level throw.
+	bool exhausted = false;
+	if ( !returning && rank == 3 && gameLocal.time >= spawnArgs.GetInt( "saberThrowDrain" ) ) {
+		exhausted = spawnArgs.GetInt( "forcePower", "100" ) < 1;
+		if ( !exhausted ) {
+			spawnArgs.SetInt( "saberThrowDrain", gameLocal.time + 100 );
+		}
+	}
+	if ( !returning && !broken && spawnArgs.GetBool( "saber_active" ) &&
+		 ( jkx::RecallFlyingSaberSP( rank, elapsed, true, atRange, exhausted ) ||
+		   jk2::JediReleaseThrow( elapsed, rank, spawnArgs.GetBool( "no_ranged_fire" ),
+								  gameLocal.time < spawnArgs.GetInt( "force_speed_until" ), broken ) ) ) {
 		returning = true;
 		spawnArgs.SetBool( "npc_saber_return", true );
 		if ( DebugActions( ) ) {
@@ -5427,7 +5532,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 	if ( !spawnArgs.GetBool( "saberReturningUnlit" ) ) {
 		jkx::ThrownSaberAlert( *this, position, MaxBladeLength( ) );
 	}
-	if ( !brush && DeflectThrownHilt( hit, position ) ) {
+	if ( !brush && DeflectThrownHilt( hit, position, this ) ) {
 		DropThrownHilt( position, travel * speed );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "DUEL_HILT_DROP t=%d actor=%s target=%s\n", gameLocal.time, GetName( ), hit->GetName( ) );
@@ -5435,7 +5540,7 @@ void jkxJedi::UpdateThrownSaber( ) {
 		PresentThrownHilt( *weapon, position, returning );
 		return;
 	}
-	if ( !brush && !returning && trace.fraction < 1.0f ) {
+	if ( !brush && !returning && !broken && trace.fraction < 1.0f ) {
 		returning = true;
 		spawnArgs.SetBool( "npc_saber_return", true );
 	}
@@ -5451,8 +5556,8 @@ void jkxJedi::PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &positio
 	const idAngles angles =
 		spawnArgs.FindKey( "saberDroppedVelocity" )
 			? jkx::LooseHiltAngles( spawnArgs )
-			: jkx::FlyingHiltAngles( returning, ThrowViewAngles( ).ToForward( ), spawnArgs.GetFloat( "throw_yaw" ),
-									 spin, gameLocal.time - saberThrowStart );
+			: jkx::FlyingHiltAngles( returning && !jkx::SpinningReturnSP( *this ), ThrowViewAngles( ).ToForward( ),
+									 spawnArgs.GetFloat( "throw_yaw" ), spin, gameLocal.time - saberThrowStart );
 	if ( definition == NULL ||
 		 !jkx::SaberFlightModel( weapon, *definition, position, angles, model, bladeBase, bladeAxis ) ) {
 		ClearThrownSaber( );
@@ -6017,7 +6122,8 @@ void jkxJedi::PresentBlade( const idVec3 &base, const trace_t &solid, float exte
 	const idVec3		tint   = spawnArgs.GetVector( "saber_tint", "1 0.25 0.20" );
 	presentation.Present(
 		*this, base, tip, tint, extension, 0, view, solid.fraction >= 1.0f,
-		CombatPhase( ) == STRIKE || CombatPhase( ) == BUTTERFLY || CombatPhase( ) == FLIP_ATTACK || SaberInFlight( ) ||
+		CombatPhase( ) == STRIKE || CombatPhase( ) == BUTTERFLY || CombatPhase( ) == FLIP_ATTACK ||
+			( SaberInFlight( ) && ( !spawnArgs.GetBool( "npc_saber_return" ) || jkx::SpinningReturnSP( *this ) ) ) ||
 			jkx::InCinematicSaberAnim( *this ) ||
 			( AcademyBehavior( ) &&
 			  jkx::SaberSuperBreakTrailJK3SP( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) ) ) ||

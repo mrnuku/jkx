@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "SaberBlade.h"
+#include "SaberPickup.h"
 #include "ForcePresentation.h"
 #include "LooseSaber.h"
 
@@ -35,6 +36,25 @@ void jkxLooseSaber::Release( idActor &owner, const idDict &flight, const char *m
 		gameLocal.Printf( "LOOSE_SABER_RELEASE t=%d owner=%s hp=%d position=%s\n", gameLocal.time, owner.GetName( ),
 						  owner.health, args.GetString( "origin" ) );
 	}
+}
+
+bool jkxLooseSaber::Relocate( idPlayer &owner, const idVec3 &position ) {
+	idEntityPtr<idEntity> handle;
+	handle.SetSpawnId( owner.spawnArgs.GetInt( "looseSaberId" ) );
+	idEntity *entity = handle.GetEntity( );
+	if ( !entity || !entity->IsType( GetClassType( ) ) ) {
+		return false;
+	}
+	jkxLooseSaber *hilt = static_cast<jkxLooseSaber *>( entity );
+	if ( hilt->wielder.GetEntity( ) != &owner ) {
+		return false;
+	}
+	hilt->spawnArgs.Delete( "throw_pulling" );
+	hilt->spawnArgs.Delete( "throw_settled" );
+	hilt->spawnArgs.SetVector( "throw_position", position );
+	// Relocating a flying hilt keeps the trajectory delta.
+	hilt->PositionModel( position );
+	return true;
 }
 
 bool jkxLooseSaber::Take( idPlayer &owner, idDict &flight ) {
@@ -119,7 +139,12 @@ void jkxLooseSaber::Think( ) {
 		return;
 	}
 	idVec3	   position = spawnArgs.GetVector( "throw_position" );
-	int		   settled	= spawnArgs.GetInt( "throw_settled", "-1" );
+	if ( owner->health <= 0 &&
+		 jkx::DropSaberItemJK3( *owner, 1, position, spawnArgs.GetVector( "throw_velocity" ), NULL ) ) {
+		Finish( false );
+		return;
+	}
+	int		   settled = spawnArgs.GetInt( "throw_settled", "-1" );
 	idVec3	   hand;
 	const bool liveHand = owner->health > 0 && jkx::SaberThrowHand( *owner, hand );
 	const bool pulling	= spawnArgs.GetBool( "throw_pulling" );

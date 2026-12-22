@@ -65,6 +65,7 @@ public:
 	void ReturnSaber( );
 	void KnockAwayThrow( const idEntity &defender );
 	bool LoseHeldSaber( const idVec3 &velocity, bool dying = false );
+	bool DropSaberScriptSP( const idVec3 &position );
 	void ReleaseLooseHilt( );
 	bool InterceptsMelee( const idVec3 &start, const idVec3 &contact, idVec3 &crossing );
 	void StopSwing( );

@@ -304,8 +304,9 @@ static bool CanThrowSaber( const idPlayer &actor ) {
 	if ( def && !( actor.spawnArgs.GetInt( "sab_mask1" ) & 1 ) ) {
 		return false;
 	}
-	return !def || def->GetBool( "throwable", "1" ) ||
-		   ( actor.spawnArgs.GetInt( "sab_mask1" ) == 1 && def->GetBool( "singleBladeThrowable" ) );
+	return !def || ThrowableProfileJK3SP( def->GetBool( "throwable", "1" ), def->GetBool( "singleBladeThrowable" ),
+										  def->GetInt( "numBlades", "1" ), actor.spawnArgs.GetInt( "sab_mask1" ),
+										  EquippedSaber( &actor, 2 ) != NULL );
 }
 
 #include "Special.inl"

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../OutcastRandom.h"
+#include "../sp/weapon/SaberFlight.h"
 #include "WeaponPresentation.h"
 
 namespace jkx {
@@ -49,41 +50,84 @@ inline bool ClearSaberLaunch( idActor &actor, const idVec3 &hand ) {
 		   !gameLocal.Contents( &actor, hand, &hull, mat3_identity, MASK_SOLID, &actor );
 }
 
+bool SpinningReturnSP( const idActor &owner );
+
+// WP_SaberThrow leaves the saber alone while it is being yanked
+// away. Gravity still advances the dropped hilt during the gesture.
+inline bool SaberYankedSP( idActor &owner ) {
+	const idAnimBlend *torso = owner.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+	return owner.GetGameTitle( ) == GAME_JK3 && !idStr::Icmp( torso->AnimFullName( ), "BOTH_LOSE_SABER" ) &&
+		   ( torso->GetEndTime( ) < 0 || torso->GetEndTime( ) > gameLocal.time );
+}
+
+inline bool FlightForceUserJK3SP( const idActor &target ) {
+	// The release checks known powers even on the player. OpenJK later
+	// limited this exclusion to NPCs.
+	static const char *const keys[] = {
+		"saber_offense",		 "saber_defense",		"saber_throw",			 "force_saber_throw_level",
+		"force_jump_level",		 "force_push_level",	"force_pull_level",		 "force_speed_level",
+		"force_heal_level",		 "force_grip_level",	"force_lightning_level", "force_absorb_level",
+		"force_drain_level",	 "force_protect_level", "force_rage_level",		 "force_telepathy_level",
+		"force_mindtrick_level", "force_see_level",		"force_sight_level" };
+	for ( const char *key : keys ) {
+		if ( target.spawnArgs.GetInt( key ) > 0 ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+inline bool FlightEnemySP( idActor &owner, idEntity *entity, const idVec3 &hand, const idVec3 &forward,
+						   const idVec3 &eye ) {
+	if ( !entity || entity->health <= 0 || entity->IsHidden( ) || !entity->IsType( idActor::Type ) ) {
+		return false;
+	}
+	idActor		*candidate = static_cast<idActor *>( entity );
+	const idVec3 target	   = OutcastActorOrigin( *candidate );
+	if ( candidate->team == owner.team || ( target - hand ).LengthSqr( ) > Square( 400.0f ) ||
+		 ( owner.GetGameTitle( ) == GAME_JK3 && FlightForceUserJK3SP( *candidate ) ) ) {
+		return false;
+	}
+	const idVec3 offset = target - OutcastActorOrigin( owner );
+	const bool	 distant =
+		offset.x * offset.x + offset.y * offset.y > Square( 256.0f ) || idMath::Fabs( offset.z ) > 384.0f;
+	return !distant || ( offset * forward > 0.0f &&
+						 ( owner.CanSeeFrom( eye, target, false ) || owner.CanSeeFrom( eye, candidate, false ) ) );
+}
+
 inline idActor *ThrownSaberEnemy( idActor &owner, idEntity *enemy, const idVec3 &hand, const idVec3 &position,
 								  bool traceTargets ) {
-	const idVec3 origin = OutcastActorOrigin( owner );
+	const bool	 academy = owner.GetGameTitle( ) == GAME_JK3;
 	idVec3		 eye;
 	idMat3		 view;
 	owner.GetViewPos( eye, view );
 	const idVec3 forward = idAngles( 0.0f, view[ 0 ].ToYaw( ), 0.0f ).ToForward( );
+	// WP_RunSaber suppresses Academy auto-aim entirely if the owner's
+	// current opponent is unsuitable. No opponent still permits a search.
+	idEntityPtr<idEntity> previous;
+	if ( academy ) {
+		if ( enemy && !FlightEnemySP( owner, enemy, hand, forward, eye ) ) {
+			return NULL;
+		}
+		previous.SetSpawnId( owner.spawnArgs.GetInt( "saberFlightEnemy" ) );
+	}
 	idEntity	*entities[ MAX_GENTITIES ];
 	const int	 count = gameLocal.EntitiesTouchingBounds( &owner, idBounds( position ).Expand( 400.0f ), CONTENTS_BODY,
 														   entities, MAX_GENTITIES );
 	const pvsHandle_t pvs		 = gameLocal.pvs.SetupCurrentPVS( owner.GetPVSAreas( ), owner.GetNumPVSAreas( ) );
 	idActor			 *best		 = NULL;
 	float			  bestRating = 0.0f;
-	for ( int i = -1; i < count; ++i ) {
-		idEntity *entity = i < 0 ? enemy : entities[ i ];
-		if ( entity == NULL || entity == best || !entity->IsType( idActor::Type ) || entity->health <= 0 ||
-			 entity->IsHidden( ) || entity->fl.notarget ) {
+	for ( int i = academy ? -2 : -1; i < count; ++i ) {
+		idEntity *entity = i == -2 ? previous.GetEntity( ) : i < 0 ? enemy : entities[ i ];
+		if ( entity == best || !FlightEnemySP( owner, entity, hand, forward, eye ) ) {
 			continue;
 		}
 		idActor		*candidate = static_cast<idActor *>( entity );
 		const idVec3 target	   = OutcastActorOrigin( *candidate );
-		if ( candidate->team == owner.team || ( target - hand ).LengthSqr( ) > Square( 400.0f ) ) {
-			continue;
-		}
-		const idVec3 offset = target - origin;
-		if ( i >= 0 && !gameLocal.pvs.InCurrentPVS( pvs, candidate->GetPVSAreas( ), candidate->GetNumPVSAreas( ) ) ) {
-			continue;
-		}
-		const bool distant =
-			offset.x * offset.x + offset.y * offset.y > Square( 256.0f ) || idMath::Fabs( offset.z ) > 384.0f;
-		if ( distant && offset * view[ 0 ] <= 0.0f ) {
-			continue;
-		}
-		// G_ClearLOS tests SPOT_ORIGIN first and falls back to the target's head.
-		if ( i >= 0 || distant ) {
+		if ( academy || i >= 0 ) {
+			if ( !gameLocal.pvs.InCurrentPVS( pvs, candidate->GetPVSAreas( ), candidate->GetNumPVSAreas( ) ) ) {
+				continue;
+			}
 			const bool originVisible = owner.CanSeeFrom( eye, target, false );
 			const bool headVisible	 = ( !originVisible || traceTargets ) && owner.CanSeeFrom( eye, candidate, false );
 			if ( traceTargets && i >= 0 ) {
@@ -98,12 +142,15 @@ inline idActor *ThrownSaberEnemy( idActor &owner, idEntity *enemy, const idVec3 
 		idVec3		direction = target - position;
 		const float distance  = direction.Normalize( );
 		const float rating	  = ( 1.0f - distance / 400.0f ) * ( forward * direction );
-		if ( i < 0 || rating > bestRating ) {
+		if ( RateFlightTargetSP( academy, i, rating, bestRating ) ) {
 			best	   = candidate;
 			bestRating = rating;
 		}
 	}
 	gameLocal.pvs.FreeCurrentPVS( pvs );
+	if ( academy && best ) {
+		owner.spawnArgs.SetInt( "saberFlightEnemy", gameLocal.GetSpawnId( best ) );
+	}
 	return best;
 }
 
