@@ -127,6 +127,10 @@ public:
 	int RageDamageMP( int damage, const idDict &def ) const;
 	int DefendDamageMP( int damage, idEntity *attacker, idEntity *inflictor, const idDict &def );
 	int RageFireTimeMP( int delay ) const;
+
+	bool RageActiveMP( ) const {
+		return predicted.enhancement.rageUntil > 0 && predicted.enhancement.rageUntil >= gameLocal.time;
+	}
 	bool WriteInitialDrainMP( idBitMsg &msg ) const;
 	bool WriteInitialEquipmentMP( idBitMsg &msg ) const;
 	bool WriteInitialArmJK3( idBitMsg &msg ) const;
@@ -262,6 +266,9 @@ public:
 	void ForceTeamPower( bool heal, bool selected = false );
 	bool AcknowledgeSaberSelection( );
 	void ToggleSaberMP( );
+	jkx::saberMoveName_t NeutralCutMP( ) const;
+	jkx::saberMoveName_t SaberAttackForMovementMP( int style, jkx::saberMoveName_t current,
+												   jkx::saberMoveName_t requested = jkx::LS_NONE );
 
 	void PredictBladeState( ) {
 		bladeCommandTime = gameLocal.time;

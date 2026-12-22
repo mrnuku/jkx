@@ -32,7 +32,8 @@ public:
 	static phase_t Phase( jkx::saberMoveName_t move );
 	static jkx::saberMoveName_t Special( const char *clip );
 	jkx::saberMoveName_t Successor( const idActor &actor, bool chain, jkx::saberQuadrant_t next, int style,
-									jkx::saberMoveName_t intent = jkx::LS_NONE, bool npc = false );
+									jkx::saberMoveName_t intent = jkx::LS_NONE, bool npc = false,
+									bool neutral = false );
 
 	jkx::saberMoveName_t Current( ) const {
 		return current;

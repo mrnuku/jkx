@@ -1,4 +1,5 @@
 #include "Death.h"
+#include "../movement/Crouch.h"
 #include "../gamesys/Animation.h"
 #include "../weapon/SaberOffense.h"
 
@@ -28,20 +29,6 @@ static float DeathForwardSpeed( idActor &actor, const idVec3 &velocity ) {
 		return static_cast<idPlayer &>( actor ).viewAngles.ToForward( ) * velocity;
 	}
 	return actor.viewAxis[ 0 ] * velocity;
-}
-
-static bool CrouchDeathJK3( const char *clip ) {
-	static const char *const crouch[] = {
-		"BOTH_SIT1", "BOTH_SIT2", "BOTH_SIT3", "BOTH_CROUCH1", "BOTH_CROUCH1IDLE", "BOTH_CROUCH1WALK", "BOTH_CROUCH1WALKBACK",
-		"BOTH_CROUCH2TOSTAND1", "BOTH_CROUCH3", "BOTH_KNEES1", "BOTH_CROUCHATTACKBACK1", "BOTH_ROLL_STAB",
-		"BOTH_STAND_TO_KNEEL", "BOTH_KNEEL_TO_STAND", "BOTH_TURNCROUCH1", "BOTH_CROUCH4", "BOTH_KNEES2", "BOTH_KNEES2TO1"
-	};
-	for ( const char *name : crouch ) {
-		if ( !idStr::Icmp( clip, name ) ) {
-			return true;
-		}
-	}
-	return false;
 }
 
 static bool FlippingDeathJK3( const char *clip, bool campaign ) {
@@ -135,7 +122,7 @@ const char *CheckSpecialDeathAnim( idActor &actor, deathMotion_t *motion ) {
 		if ( InOnGroundAnim( actor ) ) {
 			return AvailableDeathPose( actor, DeathTorsoAngles( actor ).pitch < 0 ? DEATH_LYING_UP : DEATH_LYING_DN );
 		}
-		if ( academy ? CrouchDeathJK3( clip ) : jk2::CrouchPose( clip ) ) {
+		if ( academy ? CrouchPoseJK3( clip ) : jk2::CrouchPose( clip ) ) {
 			const char *pose = AvailableDeathPose( actor, thrown < -200 ? DEATH_BACKWARD1 : DEATH_CROUCHED );
 			if ( pose && motion && thrown < -200 && velocity.z > 0 && velocity.z < 100 ) {
 				motion->lift = true;

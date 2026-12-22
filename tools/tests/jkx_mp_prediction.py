@@ -4751,7 +4751,10 @@ def run(args):
                     cuts = re.findall(rf"JKX_CUT slot={slot} .*?move=(\d+) start=(\d+) end=(\d+) phase=2 style=(\d+) clip=(\w+)", data)
                     strikes = list(dict.fromkeys(cuts))
                     for (decision_time, command, cut), (windup, start, style) in zip(choices, starts, strict=True):
-                        index = (((69069 * int(command) + 1) & 0xffff) * 6) >> 16
+                        seed = 69069 * int(command) + 1
+                        if int(style) >= 2:
+                            seed = 69069 * seed + 1
+                        index = ((seed & 0xffff) * 6) >> 16
                         direction = ("TL_BR", "_L__R", "BL_TR", "BR_TL", "_R__L", "TR_BL")[index]
                         first = next((row for row in strikes if row[3] == style), None)
                         if (decision_time != start or not int(command) or int(cut) != 4 + index or int(windup) != 18 + index

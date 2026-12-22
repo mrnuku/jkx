@@ -3628,7 +3628,21 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	}
 	if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
 		const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
-		special								= academy && jkx::SaberInSpecialJK3MP( moves.Current( ) );
+		// Held animation can advance beyond a replayed command. Reuse the
+		// speed sample's acknowledged move or the same unacknowledged input.
+		jkx::saberMoveName_t move	   = moves.Current( );
+		int					 moveStart = moves.StartTime( );
+		int					 moveEnd   = moves.EndTime( );
+		if ( gameLocal.isClient && !gameLocal.isNewFrame ) {
+			const rollGait_t		 &gait	   = rollGaits[ gameLocal.framenum % 256 ];
+			const bool				  same	   = gait.frame == gameLocal.framenum && gait.life == predicted.life;
+			const jkx::saberSpeedMP_t heldMove = jkx::ReplaySaberSpeedMP(
+				gameLocal.time, processedCommandTime, predicted.rejected.attack, same, snapshotSaberSpeed, gait.saber );
+			move	  = heldMove.move;
+			moveStart = heldMove.start;
+			moveEnd	  = heldMove.end;
+		}
+		special = academy && jkx::SaberInSpecialJK3MP( move );
 		// PM_WeaponLightsaber cannot ignite from attack during holster recovery.
 		// Leave attack intact while disowned: it requests retrieval.
 		if ( !predicted.flight.rank && !spawnArgs.GetBool( "saber_active", "1" ) &&
@@ -3645,17 +3659,17 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 			cmd.upmove		= 0;
 			return;
 		}
-		if ( academy && moves.Current( ) == jkx::LS_ROLL_STAB ) {
-			special = moves.StartTime( ) <= gameLocal.time && gameLocal.time < moves.EndTime( );
+		if ( academy && move == jkx::LS_ROLL_STAB ) {
+			special = moveStart <= gameLocal.time && gameLocal.time < moveEnd;
 			if ( special ) {
 				cmd.forwardmove = 0;
 				cmd.rightmove	= 0;
 				cmd.upmove		= 0;
 			}
 		}
-		if ( academy && moves.Current( ) == jkx::LS_JUMPATTACK_DUAL ) {
-			const int elapsed	= gameLocal.time - moves.StartTime( );
-			const int remaining = moves.EndTime( ) - gameLocal.time;
+		if ( academy && move == jkx::LS_JUMPATTACK_DUAL ) {
+			const int elapsed	= gameLocal.time - moveStart;
+			const int remaining = moveEnd - gameLocal.time;
 			// A predicted pose can be ahead of the command being replayed.
 			special = elapsed > 0 && remaining > 0;
 			if ( special ) {
@@ -3668,7 +3682,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 					 CanSaberJump( ) ) {
 					idVec3 velocity = physics.GetLinearVelocity( );
 					velocity.z		= 250.0f;
-					LaunchSaberAttack( moves.Current( ), velocity );
+					LaunchSaberAttack( move, velocity );
 					if ( gameLocal.isNewFrame ) {
 						StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, false,
 										  NULL );
@@ -3676,16 +3690,26 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 				}
 			}
 		}
-		if ( academy && jkx::ButterflyJK3MP( moves.Current( ) ) && moves.StartTime( ) < gameLocal.time &&
-			 moves.EndTime( ) > gameLocal.time && !jkx::KnockedDown( predicted.hand ) && !predicted.lifted ) {
-			const jkx::butterflyMotion_t motion =
-				jkx::ButterflyMotionJK3MP( moves.Current( ), moves.EndTime( ) - gameLocal.time );
-			cmd.forwardmove = 0;
-			cmd.rightmove	= motion.right;
-			cmd.upmove		= 0;
-			if ( motion.lift && physics.HasWalkableSupport( ) ) {
+		if ( academy && ( jkx::ButterflyJK3MP( move ) || jkx::KataAttackJK3MP( move ) ) && moveStart < gameLocal.time &&
+			 moveEnd > gameLocal.time && !jkx::KnockedDown( predicted.hand ) && !predicted.lifted ) {
+			const int remaining = moveEnd - gameLocal.time;
+			int		  lift		= 0;
+			if ( jkx::ButterflyJK3MP( move ) ) {
+				const jkx::butterflyMotion_t motion = jkx::ButterflyMotionJK3MP( move, remaining );
+				cmd.forwardmove						= 0;
+				cmd.rightmove						= motion.right;
+				cmd.upmove							= 0;
+				lift								= motion.lift;
+			} else {
+				const jkx::kataMotionMP_t motion = jkx::KataMotionJK3MP( move, remaining, cmd.forwardmove );
+				cmd.forwardmove					 = motion.forward;
+				cmd.rightmove					 = 0;
+				cmd.upmove						 = motion.up;
+				lift							 = motion.lift;
+			}
+			if ( lift && physics.HasWalkableSupport( ) ) {
 				idVec3 velocity = physics.GetLinearVelocity( );
-				velocity.z		= motion.lift;
+				velocity.z		= lift;
 				physics.SetLinearVelocity( velocity );
 				predicted.jumpStart = physics.GetOrigin( ).z;
 				if ( gameLocal.isNewFrame ) {
@@ -3694,14 +3718,13 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 			}
 		}
 		int forward = 0;
-		if ( jkx::SpecialSaberInput( moves.Current( ), moves.StartTime( ), moves.EndTime( ), gameLocal.time,
-									 forward ) ) {
+		if ( jkx::SpecialSaberInput( move, moveStart, moveEnd, gameLocal.time, forward, academy ) ) {
 			cmd.forwardmove = forward;
 			cmd.rightmove	= 0;
 			cmd.upmove		= 0;
 			if ( gameLocal.isNewFrame && d_predictionLog.GetBool( ) ) {
 				gameLocal.Printf( "JKX_SPECIAL_INPUT slot=%d time=%d move=%d forward=%d right=%d up=%d\n", entityNumber,
-								  gameLocal.time, int( moves.Current( ) ), int( cmd.forwardmove ), int( cmd.rightmove ),
+								  gameLocal.time, int( move ), int( cmd.forwardmove ), int( cmd.rightmove ),
 								  int( cmd.upmove ) );
 			}
 		}
@@ -3896,6 +3919,68 @@ bool jkxMultiplayerPlayer::CanSaberJump( ) const {
 	return !predicted.jetpack.active && predicted.jumpMove == jkx::jumpMove_t::None &&
 		   !jkx::KnockedDown( predicted.hand ) && !predicted.flight.rank && !predicted.lifted && health > 0 &&
 		   !spectating;
+}
+
+jkx::saberMoveName_t jkxMultiplayerPlayer::NeutralCutMP( ) const {
+	// Academy replaced Outcast's synchronized random opener with an overhead.
+	const jkx::saberMoveName_t move =
+		GetGameTitle( ) == jkx::GAME_JK3 ? jkx::LS_A_T2B : jkx::NeutralCommandJK2MP( usercmd.gameTime, SaberStyle( ) );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_NEUTRAL slot=%d time=%d command=%d move=%d\n", entityNumber, gameLocal.time,
+						  usercmd.gameTime, int( move ) );
+	}
+	return move;
+}
+
+// PM_CanBackstab and PM_CheckEnemyPresence deliberately use the first
+// player-solid obstruction. A teammate also counts in predicted movement.
+static bool SaberTargetMP( idPlayer &actor, const idVec3 &direction, bool mirror, bool academy ) {
+	const idVec3 origin = jkx::OutcastActorOrigin( actor );
+	const idVec3 extent = mirror ? idVec3( 12, 12, 12 ) : idVec3( 15, 15, 8 );
+	trace_t		 hit;
+	gameLocal.TraceBounds( &actor, hit, origin, origin + direction * ( mirror ? 100.0f : 128.0f ),
+						   idBounds( -extent, extent ), MASK_PLAYERSOLID, &actor );
+	if ( hit.fraction >= 1.0f || hit.c.entityNum < 0 || hit.c.entityNum >= ENTITYNUM_WORLD ) {
+		return false;
+	}
+	idEntity *target = gameLocal.entities[ hit.c.entityNum ];
+	return target && ( target->IsType( idPlayer::Type ) || ( academy && target->IsType( idAI::Type ) ) );
+}
+
+jkx::saberMoveName_t jkxMultiplayerPlayer::SaberAttackForMovementMP( int style, jkx::saberMoveName_t current,
+																	 jkx::saberMoveName_t requested ) {
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool rear	   = usercmd.forwardmove < 0 && !usercmd.rightmove;
+	const bool special = academy && ( rear || style == 6 ) &&
+						 jkx::SpecialAttackForVariant( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
+													   jkx::gameVariant_t::JK3MP );
+	if ( requested == jkx::LS_NONE ) {
+		if ( usercmd.rightmove || usercmd.forwardmove ) {
+			// A missed rear sweep falls back to the same overhead as forward.
+			requested = jkxSaberMoveController::AttackMoveForQuad(
+				jkx::SaberStrikeDirection( usercmd.forwardmove, usercmd.rightmove, jkx::SABER_R ) );
+			if ( rear && !special &&
+				 SaberTargetMP( *this, -idAngles( 0, viewAngles.yaw, 0 ).ToForward( ), false, academy ) ) {
+				requested = jkx::RearSaberAttack( style, IsCrouching( ) || usercmd.upmove < 0, true );
+			}
+		} else if ( current == jkx::LS_READY ) {
+			requested = NeutralCutMP( );
+		}
+	}
+	if ( !academy || style != 6 ) {
+		return requested;
+	}
+	const jkx::saberMoveName_t mirror = jkx::MirrorCutJK3MP(
+		requested, style, jkx::HiltRestrictsMovementJK3( spawnArgs, "noMirrorAttacks" ),
+		special || jkx::SpecialAttackForVariant( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ),
+												 jkx::gameVariant_t::JK3MP ) );
+	if ( mirror == jkx::LS_NONE ) {
+		return requested;
+	}
+	const idMat3 axes	   = idAngles( 0, viewAngles.yaw, viewAngles.roll ).ToMat3( );
+	const idVec3 direction = mirror == jkx::LS_DUAL_LR ? -axes[ 1 ] : axes[ 0 ];
+	return SaberTargetMP( *this, direction, true, true ) && SaberTargetMP( *this, -direction, true, true ) ? mirror
+																										   : requested;
 }
 
 jkx::saberMoveName_t jkxMultiplayerPlayer::CartwheelAttackJK3MP( int style ) {
@@ -4708,8 +4793,12 @@ void jkxMultiplayerPlayer::SaberAttackEvent( jkx::saberMoveName_t previous, jkx:
 
 static jkx::saberSpeedMP_t SaberSpeedMP( jkx::saberMoveName_t move, int start, int end, const char *legs,
 										 bool academy ) {
-	return { start, end, SaberAttackMP( move, academy ), legs && SpinningSaberMP( legs, academy ),
-			 move >= jkx::LS_T1_BR__R && move <= jkx::LS_T1_BL__L };
+	return { start,
+			 end,
+			 SaberAttackMP( move, academy ),
+			 legs && SpinningSaberMP( legs, academy ),
+			 move >= jkx::LS_T1_BR__R && move <= jkx::LS_T1_BL__L,
+			 move };
 }
 
 void jkxMultiplayerPlayer::RecordHeldSpeed( jkx::saberMoveName_t move, int style, int start, int end, bool both ) {

@@ -2,6 +2,7 @@
 #include "../../Projectile.h"
 #include "../../ai/AI_Manager.h"
 #include "SaberMoveController.h"
+#include "SaberPlayback.h"
 #include "../jk3sp/weapon/SaberCombat.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "SaberBlade.h"
@@ -29,10 +30,14 @@
 #include "../jk2mp/SaberAttack.h"
 #include "../mp/Player.h"
 #include "../mp/DuelContact.h"
+#include "../mp/SaberChain.h"
 
 // Decision and playback rules adapted from Outcast SP PM_SetSaberMove,
 // PM_SaberKataDone and PM_SpinningSaberAnim (Raven Software / OpenJK).
 using namespace jkx;
+
+static idCVar g_fixSaberMoveData( "g_fixSaberMoveData", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL | CVAR_NETWORKSYNC,
+								  "Correct lower parry and knockaway animations in Academy multiplayer" );
 
 static idCVar d_saberBattleLog( "d_saberBattleLog", "0", CVAR_GAME | CVAR_BOOL,
 								"log actual held saber animation frames and world blade endpoints" );
@@ -116,6 +121,11 @@ void jkxSaberMoveController::Reset( ) {
 
 void jkxSaberMoveController::SetSaberMove( saberMoveName_t newMove ) {
 	current = newMove;
+	if ( gameLocal.isMultiplayer ) {
+		saberAttackChainCount =
+			AttackChainCountMP( saberAttackChainCount, newMove, gameLocal.GameVariant( ) == gameVariant_t::JK3MP );
+		return;
+	}
 	if ( newMove == LS_READY || newMove == LS_A_FLIP_STAB || newMove == LS_A_FLIP_SLASH ) {
 		saberAttackChainCount = 0;
 	} else if ( newMove >= LS_A_TL2BR && newMove <= LS_A_JUMP_T__B_ ) {
@@ -226,7 +236,7 @@ bool jkx::SaberFleshContact( const idEntity &target, const idMaterial *material 
 }
 
 static idCVar g_saberAnimSpeed( "g_saberAnimSpeed", "1", CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT,
-								"Override Academy campaign hilt animation speed", 0.01f, 10.0f );
+								"Override campaign saber animation speed", 0.01f, 10.0f );
 
 static const idDict *ActorHiltJK3( const idActor &actor, bool secondary ) {
 	const char	 *key = actor.IsType( idPlayer::Type ) ? ( secondary ? "sab_secondary" : "sab_primary" )
@@ -266,6 +276,11 @@ void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int
 	SetSaberMove( move );
 	const gameVariant_t variant	  = GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer );
 	float				animSpeed = 1.0f;
+	// Outcast PM_SaberStartTransAnim ends its speed override at
+	// BOTH_CROUCHATTACKBACK1, after the last of the original specials.
+	if ( variant == gameVariant_t::JK2SP && move >= LS_A_TL2BR && move <= LS_REFLECT_LL ) {
+		animSpeed = g_saberAnimSpeed.GetFloat( );
+	}
 	if ( variant == gameVariant_t::JK3SP ) {
 		if ( AcademyAttack( move ) ) {
 			++saberAttackChainCount;
@@ -299,15 +314,30 @@ void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int
 	if ( ( variant == gameVariant_t::JK3SP || variant == gameVariant_t::JK3MP ) && HiltTimedMoveJK3( move ) ) {
 		animSpeed *= HiltAnimationSpeedJK3( actor, variant == gameVariant_t::JK3SP );
 	}
-	const float rate = torso->GetPlaybackRate( ) * animSpeed * Rate( move, style, civilian ) * GetTimeScaleMod( actor );
+	const jkxMultiplayerPlayer *arena	  = gameLocal.isMultiplayer && actor.IsType( jkxMultiplayerPlayer::Type )
+												? static_cast<jkxMultiplayerPlayer *>( &actor )
+												: NULL;
+	const bool					rage	  = arena && arena->RageActiveMP( );
+	const float					editSpeed = animSpeed * Rate( move, style, civilian );
+	const float rate = torso->GetPlaybackRate( ) * editSpeed * GetTimeScaleMod( actor ) * ( rage ? 1.7f : 1.0f );
 	torso->SetPlaybackRate( gameLocal.time, rate );
 	if ( legs->AnimNum( ) == torso->AnimNum( ) && legs->GetStartTime( ) == torso->GetStartTime( ) ) {
-		legs->SetPlaybackRate( gameLocal.time, rate );
+		legs->SetPlaybackRate( gameLocal.time,
+							   arena ? SaberLegRateMP( rate, rage, arena->ForceSpeedActive( gameLocal.time ) ) : rate );
 	}
 	startTime = torso->GetStartTime( );
 	endTime	  = torso->GetEndTime( );
-	// PM_SetAnimFinal holds even a single source frame for one frameLerp at normal speed.
-	if ( saberMoveData[ move ].flags == AFLAG_ACTIVE && torso->NumFrames( ) == 1 && rate == 1.0f ) {
+	if ( arena ) {
+		const int nominal = NominalAnimLength( animator, torso->AnimNum( ) );
+		if ( nominal > 0 ) {
+			const int  frame = nominal / torso->Anim( )->MD5Anim( 0 )->NumFrames( );
+			const bool holdLess =
+				saberMoveData[ move ].flags == AFLAG_ACTIVE || saberMoveData[ move ].flags == AFLAG_WAIT;
+			endTime =
+				startTime + SaberHoldMP( variant == gameVariant_t::JK3MP, nominal, frame, holdLess, editSpeed, rage );
+		}
+	} else if ( saberMoveData[ move ].flags == AFLAG_ACTIVE && torso->NumFrames( ) == 1 && rate == 1.0f ) {
+		// SP holds even a single source frame for one frameLerp at normal speed.
 		const idMD5Anim *clip = torso->Anim( )->MD5Anim( 0 );
 		if ( clip && clip->FrameRate( ) > 0 ) {
 			endTime = startTime + ( 1000 + clip->FrameRate( ) - 1 ) / clip->FrameRate( );
@@ -436,21 +466,14 @@ bool jkxSaberMoveController::CanChain( const idActor &actor, int style, saberQua
 		if ( saberAttackChainCount > 2 + jk2::RandomInteger( gameLocal.random, 2 ) ) {
 			return false;
 		}
-		static const int angles[ 8 ][ 8 ] = {
-			{ 0, 45, 90, 135, 180, 215, 270, 45 }, { 45, 0, 45, 90, 135, 180, 215, 90 },
-			{ 90, 45, 0, 45, 90, 135, 180, 135 },  { 135, 90, 45, 0, 45, 90, 135, 180 },
-			{ 180, 135, 90, 45, 0, 45, 90, 135 },  { 215, 180, 135, 90, 45, 0, 45, 90 },
-			{ 270, 215, 180, 135, 90, 45, 0, 45 }, { 45, 90, 135, 180, 135, 90, 45, 0 },
-		};
-		const int angle = angles[ from ][ to ];
-		return saberAttackChainCount == 0 ||
-			   ( angle >= 135 && angle <= 215 && saberAttackChainCount <= ( angle == 180 ? 1 : 2 ) );
+		return StrongChainMomentum( saberAttackChainCount, SaberChainAngle( from, to ) );
 	}
 	return true;
 }
 
 idStr jkxSaberMoveController::Clip( saberMoveName_t move, int style ) {
-	idStr clip = saberMoveData[ move ].anim;
+	const saberMoveName_t source = SaberClipSource( gameLocal.GameVariant( ), move, g_fixSaberMoveData.GetBool( ) );
+	idStr				  clip	 = saberMoveData[ source ].anim;
 	if ( style == 6 || style == 7 ) {
 		if ( move == LS_READY ) {
 			return style == 6 ? "BOTH_SABERDUAL_STANCE" : "BOTH_SABERSTAFF_STANCE";
@@ -483,15 +506,7 @@ float jkxSaberMoveController::Rate( saberMoveName_t move, int style, bool civili
 		   Phase( move ) == PHASE_TRANSITION || ( move >= LS_B1_BR && move <= LS_D1_B_ ) ) ) {
 		return FullBody( move, style ) ? 1.0f : 0.75f;
 	}
-	if ( move >= LS_T1_BR__R && move <= LS_T1_BL__L ) {
-		if ( style == 1 || style == 5 ) {
-			return 1.5f;
-		}
-		if ( style == 3 ) {
-			return 0.75f;
-		}
-	}
-	return 1.0f;
+	return SaberTransitionRate( move, style, gameLocal.GameVariant( ) );
 }
 
 bool jkxSaberMoveController::FullBody( saberMoveName_t move, int style ) {
@@ -558,7 +573,13 @@ saberMoveName_t jkxSaberMoveController::Special( const char *clip ) {
 }
 
 saberMoveName_t jkxSaberMoveController::Successor( const idActor &actor, bool chain, saberQuadrant_t next, int style,
-												   saberMoveName_t intent, bool npc ) {
+												   saberMoveName_t intent, bool npc, bool neutral ) {
+	if ( gameLocal.isMultiplayer ) {
+		const unsigned command =
+			actor.IsType( idPlayer::Type ) ? static_cast<const idPlayer &>( actor ).usercmd.gameTime : gameLocal.time;
+		return SaberSuccessorMP( actor.GetGameTitle( ) == GAME_JK3, style, saberAttackChainCount, actor.IsInVehicle( ),
+								 current, chain, intent, command );
+	}
 	const saberMoveData_t &data = saberMoveData[ current ];
 	if ( current == LS_READY ) {
 		if ( npc && chain && intent == LS_NONE ) {
@@ -568,6 +589,22 @@ saberMoveName_t jkxSaberMoveController::Successor( const idActor &actor, bool ch
 			return Phase( intent ) == PHASE_STRIKE ? Start( saberMoveData[ intent ].startQuad ) : intent;
 		}
 		return chain ? Start( next ) : LS_READY;
+	}
+	const bool knockaway = current >= LS_K1_T_ && current <= LS_K1_BL;
+	const bool bounce	 = current >= LS_B1_BR && current <= LS_D1_BL;
+	if ( neutral && chain && ( bounce || knockaway ) ) {
+		if ( knockaway && !npc && ( style == 1 || style == 5 ) ) {
+			intent = AttackMoveForQuad( data.endQuad );
+		}
+		// PM_SaberAttackForMovement checks neutral recovery before the
+		// independent PM_WeaponLightsaber gate, even for the idle route.
+		if ( !CanChain( actor, style, data.endQuad, saberMoveData[ intent ].startQuad ) ) {
+			intent = data.chainIdle;
+		}
+	}
+	if ( bounce && chain && intent != LS_NONE && saberMoveData[ intent ].startQuad == data.endQuad ) {
+		// Do not immediately repeat the attack the opponent just stopped.
+		intent = data.chainAttack;
 	}
 	if ( intent != LS_NONE ) {
 		next = saberMoveData[ intent ].startQuad;
@@ -580,13 +617,13 @@ saberMoveName_t jkxSaberMoveController::Successor( const idActor &actor, bool ch
 			if ( npc && chain && intent == LS_NONE ) {
 				return data.chainAttack;
 			}
-			if ( chain && Phase( intent ) == PHASE_SPECIAL ) {
+			if ( chain && ( Phase( intent ) == PHASE_SPECIAL || Phase( intent ) == PHASE_RETURN ) ) {
 				return CanChain( actor, style, data.endQuad, next ) ? intent : data.chainIdle;
 			}
 			if ( chain && next != SABER_B && CanChain( actor, style, data.endQuad, next ) ) {
 				// The retail transition selector tests a repeated cut again
 				// after the command gate. Keep its independent style draw.
-				if ( !gameLocal.isMultiplayer && next == data.startQuad && ( intent == LS_NONE || intent == current ) &&
+				if ( next == data.startQuad && ( intent == LS_NONE || intent == current ) &&
 					 !CanChain( actor, style, data.endQuad, next ) ) {
 					return data.chainIdle;
 				}
@@ -607,21 +644,31 @@ saberMoveName_t jkxSaberMoveController::Successor( const idActor &actor, bool ch
 			if ( !chain && npc && CanChain( actor, style, data.endQuad, next, false ) ) {
 				// Both SP PM_WeaponLightsaber paths count the assumed NPC
 				// follow-up here, even when it first plays a transition.
-				if ( !gameLocal.isMultiplayer ) {
-					++saberAttackChainCount;
-				}
+				++saberAttackChainCount;
 				return data.chainAttack;
 			}
 			if ( !chain || !CanChain( actor, style, data.endQuad, next ) ) {
 				return data.chainIdle;
 			}
-			if ( Phase( intent ) == PHASE_SPECIAL ) {
+			if ( intent != LS_NONE && Phase( intent ) != PHASE_STRIKE ) {
 				return intent;
+			}
+			if ( current >= LS_D1_BR ) {
+				return Chain( data.endQuad, next );
 			}
 			return next == data.endQuad ? data.chainAttack : AttackMoveForQuad( next );
 		case PHASE_GUARD:
 			if ( chain && current >= LS_PARRY_UP ) {
+				if ( !npc && actor.GetGameTitle( ) == GAME_JK2 ) {
+					return AttackMoveForQuad( data.endQuad );
+				}
 				return intent == LS_NONE ? AttackMoveForQuad( data.endQuad ) : intent;
+			}
+			if ( chain && knockaway ) {
+				if ( !CanChain( actor, style, data.endQuad, next ) ) {
+					return data.chainIdle;
+				}
+				return Phase( intent ) == PHASE_STRIKE ? Chain( data.endQuad, next ) : intent;
 			}
 			return LS_READY;
 		case PHASE_SPECIAL:
@@ -2190,15 +2237,27 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 						  blade.baseDamage );
 	}
 	if ( multiplayer && ( !gameLocal.isClient || static_cast<idPlayer &>( actor ).IsLocalClient( ) ) ) {
-		if ( blade.sweptMP && SaberAttackContactJK3MP( current ) ) {
-			const int remaining = Max( 0, pose->GetEndTime( ) - gameLocal.time );
+		// In JK2MP the move alone determines attack damage. Academy also
+		// requires the live firing window until a block replaces the cut.
+		const saberMoveName_t contact =
+			gameLocal.GameVariant( ) == gameVariant_t::JK3MP ? SaberContactMoveJK3MP( current, attackWindow ) : current;
+		if ( blade.sweptMP && SaberAttackContactJK3MP( contact ) ) {
+			const int remaining = Max( 0, EndTime( ) - gameLocal.time );
 			const int elapsed	= NominalAnimLength( *actor.GetAnimator( ), pose->AnimNum( ) ) - remaining;
-			blade.posePower		= SaberPowerJK3MP( current, style, elapsed, remaining );
+			blade.posePower		= SaberPowerJK3MP( contact, style, elapsed, remaining );
+			if ( style == 1 && contact >= LS_A_TL2BR && contact <= LS_A_T2B ) {
+				const char *type = EquippedSaberType( actor, bladeIndex >= 8 );
+				if ( !idStr::Icmp( type, "SABER_LANCE" ) ) {
+					blade.posePower = 4;
+				} else if ( !idStr::Icmp( type, "SABER_TRIDENT" ) ) {
+					blade.posePower = 3;
+				}
+			}
 			blade.power			= blade.posePower;
 			blade.useArc		= true;
 		}
 		blade.baseDamage = blade.due ? static_cast<jkxMultiplayerPlayer &>( actor ).SaberTraceDamage(
-										   current, style, StartTime( ), EndTime( ), blade.posePower, base, tip,
+										   contact, style, StartTime( ), EndTime( ), blade.posePower, base, tip,
 										   blade.previousBase, blade.previousTip )
 									 : 0;
 	}

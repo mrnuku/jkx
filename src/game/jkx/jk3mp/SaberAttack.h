@@ -1,5 +1,6 @@
 #pragma once
 #include "../movement/JumpAttack.h"
+#include "../movement/Movement.h"
 #include "../weapon/SaberMoveData.h"
 #include "../weapon/RollStab.h"
 
@@ -58,9 +59,49 @@ constexpr butterflyMotion_t ButterflyMotionJK3MP( saberMoveName_t move, int rema
 	return { remaining > 450 ? ( left ? -127 : 127 ) : 0, jump ? ( left ? 350 : 250 ) : 0 };
 }
 
+constexpr bool MirrorAttackJK3MP( int move ) {
+	return move == LS_DUAL_LR || move == LS_DUAL_FB;
+}
+
+constexpr bool KataAttackJK3MP( int move ) {
+	return move >= LS_DUAL_SPIN_PROTECT && move <= LS_A3_SPECIAL;
+}
+
+struct kataMotionMP_t {
+	int forward;
+	int up;
+	int lift;
+};
+
+// PM_MoveForKata keys the bursts to the remaining legs timer. During
+// the staff roll exit the player may still move forward, never backward.
+constexpr kataMotionMP_t KataMotionJK3MP( saberMoveName_t move, int remaining, int forward ) {
+	if ( move == LS_STAFF_SOULCAL ) {
+		if ( CanRollFromSoulCal( remaining ) ) {
+			return { forward > 0 ? forward : 0, -127, 0 };
+		}
+		return { remaining >= 2750 ? 64 : 0, 0, remaining >= 2650 && remaining < 2850 ? 250 : 0 };
+	}
+	const bool medium =
+		move == LS_A2_SPECIAL && ( ( remaining > 2300 && remaining < 2700 ) || ( remaining > 500 && remaining < 900 ) );
+	const bool strong = move == LS_A3_SPECIAL && remaining > 1000 && remaining < 1700;
+	return { medium || strong ? 127 : 0, 0, 0 };
+}
+
+constexpr saberMoveName_t MirrorCutJK3MP( saberMoveName_t cut, int style, bool restricted, bool special ) {
+	if ( style != 6 || restricted || special ) {
+		return LS_NONE;
+	}
+	if ( cut == LS_A_R2L || cut == LS_S_R2L || cut == LS_A_L2R || cut == LS_S_L2R ) {
+		return LS_DUAL_LR;
+	}
+	return cut == LS_A_T2B || cut == LS_S_T2B || cut == LS_A_BACK || cut == LS_A_BACK_CR ? LS_DUAL_FB : LS_NONE;
+}
+
 constexpr bool HeldMoveAllowedMP( int index, int style, bool academy ) {
 	return index <= LS_REFLECT_LL ||
-		   ( academy && ( index == LS_ROLL_STAB || ( style == 6 && index == LS_JUMPATTACK_DUAL ) ||
+		   ( academy && ( index == LS_ROLL_STAB || KataAttackJK3MP( index ) ||
+						  ( style == 6 && ( index == LS_JUMPATTACK_DUAL || MirrorAttackJK3MP( index ) ) ) ||
 						  ( style == 7 && ButterflyJK3MP( index ) ) ) );
 }
 } // namespace jkx
