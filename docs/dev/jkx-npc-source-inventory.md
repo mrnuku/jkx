@@ -5504,3 +5504,9 @@ Raven Outcast 85f5846 and Academy d71d53e place NPC_GetPainChance, NPC_CheckAtta
 The current generic flinch check covers the Galak shield and health threshold. The specialist owner must expose the private antenna-hit state before the low-health component exception can be checked independently. Jedi retain their own pain override.
 
 **Qualification**. N8SharedTest, N8SPTest and N8MPTest cover decision boundaries. N9 retains staged Vulkan checks of the actor callbacks, voice interruption, recovery, death and arena replication.
+
+### N6–N8 grouped qualification
+
+Release source 887449ae4 linked the game DLL, client and dedicated server. Fresh clangd 23.1.7 diagnostics found no errors in ten affected translation units including Q3Convert and the policy fixture driver. Staged formatting and whitespace checks passed. The affected sourcemap targets were rechecked against their callers.
+
+The five native suites exited successfully. The JK2 combat policy driver includes compile-time N6 squad and reservation checks, N7 follow and routing checks and N8 pain, speech and retaliation checks. Q3 BSP, Raven text, tactical AAS and monster navigation core passed as supporting regressions. These results do not exercise emitted actor banks, audio playback, client correction, movement over a live obstacle or save restoration. N9 owns staged Vulkan validation and the full register check.
