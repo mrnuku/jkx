@@ -77,7 +77,7 @@ Only fully implemented outcomes earn credit. **Common** measures completion acro
 | Vehicles | — | 🟠 28.6% | — | 🟠 28.6% | 🔴 0.0% | 🟠 32.5% | 🔴 0.0% |
 | **Overall** | **58.3%** | **64.3%** | **50.4%** | **67.8%** | **54.6%** | **64.3%** | **41.9%** |
 
-The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) currently identifies 445 mapped targets shared across all four variants, 511 shared only by the two campaigns and 263 shared only by the two multiplayer games. Another 5,537 targets await review. See the [map tracker](#playable-map-tracker) for playability.
+The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) covers 7,536 mapped targets. Of these, 1,353 are shared across all four variants, 1,962 only by the two campaigns and 1,233 only by the two multiplayer games. See the [map tracker](#playable-map-tracker) for playability.
 
 ## Help test JKX
 
