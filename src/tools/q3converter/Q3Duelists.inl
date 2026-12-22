@@ -267,6 +267,7 @@ static void InfantryDefinition( const char *role, const idStr &binding, const id
 	}
 	if ( !idStr::Icmp( role, "boba_fett" ) ) {
 		out += "\"boba_undying\" \"1\"\n";
+		out += "\"snd_weapon_change\" \"duelist_change\"\n";
 		out += "\"snd_flame\" \"duelist_flame\"\n";
 		const char *loadout[] = { "owns_blaster", "owns_rocket_launcher", "owns_disruptor", "owns_melee" };
 		for ( const char *key : loadout ) {
@@ -511,6 +512,7 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			   "sound sound/chars/boba/bf_blast-off.mp3 duelist_takeoff\n"
 			   "sound sound/chars/boba/bf_jetpack_lp.wav duelist_jet\n"
 			   "sound sound/chars/boba/bf_land.mp3 duelist_land\n"
+			   "sound sound/weapons/change.wav duelist_change\n"
 			   "sound sound/weapons/boba/bf_flame.mp3 duelist_flame\n"
 			   "sound sound/movers/objects/green_beam_lp2.wav duelist_rage\n"
 			   "sound sound/weapons/scepter/beam_warmup.mp3 duelist_beam\n"
@@ -551,6 +553,7 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 										"duelist_takeoff\n{\nsound/jk3/duelist_takeoff.wav\n}\n"
 										"duelist_jet\n{\nlooping\nsound/jk3/duelist_jet.wav\n}\n"
 										"duelist_land\n{\nsound/jk3/duelist_land.wav\n}\n"
+										"duelist_change\n{\nsound/jk3/duelist_change.wav\n}\n"
 										"duelist_flame\n{\nsound/jk3/duelist_flame.wav\n}\n"
 										"duelist_rage\n{\nlooping\nsound/jk3/duelist_rage.wav\n}\n"
 										"duelist_beam_loop\n{\nlooping\nsound/jk3/duelist_loop.wav\n}\n" ) &&
