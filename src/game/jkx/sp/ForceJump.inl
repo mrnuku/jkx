@@ -157,7 +157,7 @@ static void ExtendForceJump( idPlayer &player, idPhysics_Player &physics, int ra
 					// Raven PM_CheckJump chooses the flip after clearing ordinary jump height.
 					// Read direction here so a player can steer after takeoff.
 					SelectRisingPose( player, rank, velocity, angles );
-					jkxCampaign::RecordPower( player, "jump" );
+					RecordPower( player, "jump", true );
 					jkx::PlayForceCue( player, "snd_jump" );
 					args.SetBool( "jump_played_cue", true );
 				}
@@ -315,7 +315,6 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 		args.Delete( "jump_extend" );
 		if ( charge ) {
 			SpendForcePower( args, LevitationBalance( args.GetInt( "forcePower", "100" ) ) );
-			jkxCampaign::RecordPower( player, "jump" );
 			jkx::PlayForceCue( player, "snd_jump" );
 		}
 	}

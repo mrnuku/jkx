@@ -361,13 +361,6 @@ void jkxCampaign::Store( const idDict &state, idDict &persistent ) {
 	}
 }
 
-void jkxCampaign::RecordPower( idActor &actor, const char *name ) {
-	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && &actor == gameLocal.GetLocalPlayer( ) ) {
-		const idStr key = idStr( "forceUsed_" ) + name;
-		actor.spawnArgs.SetInt( key, actor.spawnArgs.GetInt( key ) + 1 );
-	}
-}
-
 void jkxCampaign::RecordExit( idDict &state, const idDict &exit ) {
 	idStr map = gameLocal.GetMapName( );
 	map.StripPath( );

@@ -283,7 +283,7 @@ void idPlayer::ForceHeal( ) {
 			}
 			StartJK2ForceGesture( *this, "BOTH_FORCEHEAL_START", 0 );
 		}
-		jkxCampaign::RecordPower( *this, "heal" );
+		jkx::RecordPower( *this, "heal" );
 		jkx::PlayForceCue( *this, "snd_heal" );
 		const int amount = ForceHealAmount( *this );
 		spawnArgs.SetInt( "force_heal_remaining", JK2_FORCE_HEAL_MAX_POINTS * amount );
@@ -317,7 +317,7 @@ void idPlayer::ForceSpeed( int duration ) {
 		}
 		const int time = duration > 0 ? duration : idMath::FtoiFast( JK2_FORCE_SPEED_DURATION * scale );
 		spawnArgs.SetInt( "force_speed_until", gameLocal.time + time );
-		jkxCampaign::RecordPower( *this, "speed" );
+		jkx::RecordPower( *this, "speed" );
 		jkx::PlayForceCue( *this, "snd_speed" );
 	}
 }
@@ -542,7 +542,7 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 		jkx::StartGripHold( *this, *static_cast<idActor *>( target ) );
 		energy -= JK2_FORCE_GRIP_START_COST;
 		spawnArgs.SetInt( "forcePower", energy );
-		jkxCampaign::RecordPower( *this, "grip" );
+		jkx::RecordPower( *this, "grip" );
 		jkx::PlayForceCue( *this, "snd_grip" );
 	}
 	if ( jkx::JetEscapeJK3( *this, *target, false, spawnArgs.GetInt( "force_grip_tick" ) ) ||
@@ -742,7 +742,7 @@ void idPlayer::ForceTelepathy( ) {
 		}
 	}
 	if ( cost > 0 ) {
-		jkxCampaign::RecordPower( *this, "mindtrick" );
+		jkx::RecordPower( *this, "mindtrick" );
 		SpendForcePower( spawnArgs, energy - cost );
 	}
 	const float scale = jkx::SpeedActive( gameLocal.time, spawnArgs.GetInt( "force_speed_until" ) )
@@ -794,7 +794,7 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 		jkx::InterruptForceSaberSP( *this );
 		jkx::StopForceDefenses( *this );
 		jkx::ForcePowerDrain( *this, jkx::lightningStartCostSP );
-		jkxCampaign::RecordPower( *this, "lightning" );
+		jkx::RecordPower( *this, "lightning" );
 		jkx::PlayForceCue( *this, "snd_lightning" );
 	}
 	spawnArgs.SetInt( "force_lightning_until", jkx::LightningDeadlineSP( powerLevel, now, held, lightningEndTime ) );

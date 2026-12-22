@@ -10,7 +10,6 @@ static bool LaunchJK3( idPlayer &player, idPhysics_Player &physics, const char *
 	args.Delete( "jump_extend" );
 	if ( cost ) {
 		SpendForcePower( args, LevitationBalance( args.GetInt( "forcePower", "100" ), cost ) );
-		jkxCampaign::RecordPower( player, "jump" );
 		jkx::PlayForceCue( player, "snd_jump" );
 	}
 	return true;
@@ -83,7 +82,6 @@ static bool AdjustAngleForWallJump( idPlayer &player, idPhysics_Player &physics,
 		physics.SetLinearVelocity( check * -200 + idVec3( 0, 0, 336 ) );
 		physics.SetKnockBack( 500, true );
 		SpendForcePower( args, LevitationBalance( args.GetInt( "forcePower", "100" ) ) );
-		jkxCampaign::RecordPower( player, "jump" );
 		jkx::PlayForceCue( player, "snd_jump" );
 		return true;
 	}
@@ -127,6 +125,7 @@ static bool CheckJumpJK3( idPlayer &player, idPhysics_Player &physics, const use
 		 CanLongLeapJK3( rank, energy, gameLocal.time - args.GetInt( "force_speed_started", "-1000" ),
 						 input.forwardmove, input.rightmove ) ) {
 		if ( LaunchJK3( player, physics, "BOTH_FORCELONGLEAP_START", forward * 475 + idVec3( 0, 0, 320 ), 20 ) ) {
+			RecordPower( player, "jump", true );
 			args.Delete( "force_speed_until" );
 			args.Delete( "force_speed_started" );
 		}
