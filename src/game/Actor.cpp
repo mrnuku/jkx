@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/ai/ActorShock.h"
+#include "jkx/sp/WeaponStats.h"
 #include "jkx/ai/PainVoice.h"
 #include "jkx/gamesys/Character.h"
 #include "jkx/gamesys/Idle.h"
@@ -3516,6 +3517,7 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 	}
 
 	jkx::damageImpulse_t impulse	 = { };
+	int					 armorSaved	 = 0;
 	const bool campaignNPC = !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && IsType( jkxNPC::Type );
 	const bool			 acid =
 		campaignNPC && GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( damageDefName, "damage_openq4_slime" );
@@ -3524,7 +3526,9 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 		damage			  = npc.ClassDamage( damage, *damageDef, damageDefName );
 		damage			  = jkx::ForceDamage( *this, attacker, *damageDef, damage );
 		impulse			  = jkx::DamageImpulse( *this, inflictor, attacker, *damageDef, dir, damage );
-		damage			  = jkx::CheckArmorNPC( *this, *damageDef, damage );
+		const int beforeArmor = damage;
+		damage				  = jkx::CheckArmorNPC( *this, *damageDef, damage );
+		armorSaved			  = beforeArmor - damage;
 		if ( acid ) {
 			jkx::AcidDamage( *this );
 		}
@@ -3644,6 +3648,10 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 	}
 // RAVEN END
 
+	if ( campaignNPC ) {
+		jkx::TrackWeaponUsageSP( attacker, inflictor, *this, damageDefName,
+								 jkx::WeaponDamageScoreSP( health, damage, armorSaved ) );
+	}
 	if ( damage > 0 ) {
 		int oldHealth = health;
 		// Keep the full pain reaction even if the shooter's team protected health.
@@ -3711,6 +3719,7 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 				}
 			}
 			if ( campaignNPC && oldHealth > 0 ) {
+				jkx::TrackWeaponUsageSP( attacker, inflictor, *this, damageDefName, 30 );
 				jkx::DeathKnockback( *this, impulse );
 			}
 			jkx::deathReaction_t reaction;

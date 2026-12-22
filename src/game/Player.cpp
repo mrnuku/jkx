@@ -4645,6 +4645,8 @@ void idPlayer::GiveFixedLoadout( const char *weaponDef ) {
 	idealWeapon = fixed;
 }
 
+#include "jkx/sp/WeaponStats.inl"
+
 /*
 ===============
 idPlayer::SavePersistantInfo
@@ -4731,6 +4733,7 @@ void idPlayer::SavePersistantInfo( void ) {
 				playerInfo.SetInt( "secretsFound", inventory.secretAreasDiscovered );
 				playerInfo.SetInt( "totalSecrets", gameLocal.world->spawnArgs.GetInt( "newTotalSecrets" ) );
 			}
+			jkx::TransferMissionStatsSP( spawnArgs, playerInfo, true );
 			jkxCampaign::Store( spawnArgs, playerInfo );
 		}
 	}
@@ -4758,6 +4761,11 @@ void idPlayer::RestorePersistantInfo( void ) {
 	const idDict &persistent = gameLocal.persistentPlayerInfo[entityNumber];
 	const idStr arrived = spawnArgs.GetString( "openq4_playSeconds" );
 	spawnArgs.Copy( persistent );
+	if ( !gameLocal.isMultiplayer && gameLocal.world && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
+		 !jkx::KeepMissionStatsSP( gameLocal.CampaignTitle( ) == jkx::GAME_JK3,
+								   gameLocal.world->spawnArgs.GetBool( "clearstats", "1" ) ) ) {
+		jkx::TransferMissionStatsSP( persistent, spawnArgs, false );
+	}
 	if ( arrived.Length() > 0 ) {
 		spawnArgs.Set( "openq4_playSeconds", arrived );
 	} else if ( !gameLocal.isMultiplayer && persistent.GetNumKeyVals() == 0 ) {
@@ -8031,6 +8039,10 @@ void idPlayer::UpdatePowerUps( void ) {
 	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
 	const bool				 mpDecay = jkx::MultiplayerDecay( variant );
 	const bool				 academy = variant == jkx::gameVariant_t::JK3SP;
+	if ( ( academy || variant == jkx::gameVariant_t::JK2SP ) && health > 0 && gameLocal.isNewFrame &&
+		 gameLocal.msec > 0 ) {
+		jkx::UpdateWeaponTimeSP( *this );
+	}
 	if ( !gameLocal.isClient && !hordePaused && health > 0 && ( mpDecay || academy ) ) {
 		const int pulses = jkx::ElapsedPulses( gameLocal.previousTime, gameLocal.time, minRespawnTime );
 		if ( pulses > 0 && mpDecay ) {
