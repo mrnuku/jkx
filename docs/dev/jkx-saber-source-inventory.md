@@ -1588,7 +1588,7 @@ Declaration, data table or other file-level reference.
 | — | [`jkxJedi::FollowLeaderJump`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::FollowLeaderJump") | [M117](#m117), [M138](#m138) · Retained · component of paired rule |
 | — | [`jkxJedi::ApplyChaseCommand`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ApplyChaseCommand") | — |
 | — | [`ChaseWallLanding`](../../src/game/jkx/ai/Jedi.cpp "ChaseWallLanding") | — |
-| — | [`PreferredChaseArc`](../../src/game/jkx/ai/Jedi.cpp "PreferredChaseArc") | — |
+| — | [`PreferredChaseArc`](../../src/game/jkx/ai/NPC.cpp "jkxNPC::PreferredChaseArc") | — |
 | — | [`jkxJedi::TryJumpChase`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::TryJumpChase") | [M090](#m090), [M110](#m110) · Retained · component of paired rule |
 | — | [`jkxJedi::ReadBladeSocket`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReadBladeSocket") | [M043](#m043) · Retained · presentation |
 | — | [`jkxJedi::MaxBladeLength`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::MaxBladeLength") | — |

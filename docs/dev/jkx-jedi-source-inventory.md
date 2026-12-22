@@ -337,7 +337,7 @@ Definitions in the retail decision unit, JKX actor implementation and inline tac
 - [`FollowLeaderJump`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::FollowLeaderJump")
 - [`ApplyChaseCommand`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ApplyChaseCommand")
 - [`ChaseWallLanding`](../../src/game/jkx/ai/Jedi.cpp "ChaseWallLanding")
-- [`PreferredChaseArc`](../../src/game/jkx/ai/Jedi.cpp "PreferredChaseArc")
+- [`PreferredChaseArc`](../../src/game/jkx/ai/NPC.cpp "jkxNPC::PreferredChaseArc")
 - [`TryJumpChase`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::TryJumpChase")
 - [`ReadBladeSocket`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReadBladeSocket")
 - [`MaxBladeLength`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::MaxBladeLength")

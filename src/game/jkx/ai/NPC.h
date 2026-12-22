@@ -138,6 +138,9 @@ protected:
 	void ChangeWeaponSP( const char *attackName );
 	void TrackPursuitSP( );
 	void UpdateBlockedNavigationJK3( );
+	static constexpr float chaseSpeeds[] = { 300, 200, 400, 500, 600, 700, 800 };
+	int PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEntity *goal, float actorGravity,
+						   float worldGravity );
 	bool CanJumpEdgeJK3( ) const;
 	bool TryJumpEdgeJK3( const idVec3 &destinationFeet, idEntity *target = NULL, bool targetHilt = false );
 	bool UpdateJumpEdgeJK3( );

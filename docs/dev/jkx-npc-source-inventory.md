@@ -5700,3 +5700,7 @@ Release compilation and the combat policy, BSP and Raven text fixtures passed fo
 The Academy retail profile lists melee, disruptor, rocket launcher and blaster in order. The [arena exporter](../../src/tools/q3converter/Q3ArenaNPC.inl) admits the explicit boba_fett spawner, retains that list, binds both hand tags and exposes the jump and lightning hold poses. The campaign exporter binds the missing Force jump alias on Fett and rocket troopers. The stored humanoid library has the 17-frame clip at frame 5692 and 20 fps. Both variants use the authored weapon change sample.
 
 Raven and OpenJK MP request sound/boba/jeton.wav, sound/boba/jethover.wav and sound/effects/combustfire.mp3. Those paths were absent in the installed archives. Keep the distinct campaign cues separate. N19 must verify converted tag placement, pose selection and weapon sound with a clean import. Media alone earns no tactical credit.
+
+### N16 traversal extraction
+
+The original Jedi pursuit code (41352d5982dd) chose from 300, 200, 400, 500, 600, 700 and 800 units per second using 500 ms chords. [PreferredChaseArc](../../src/game/jkx/ai/NPC.cpp "jkxNPC::PreferredChaseArc") keeps that order and the final candidate on failure. [ClearPathToSpot](../../src/game/jkx/ai/ClearPath.h) keeps the 18-unit step, stride sampling and destination exception. Q4 owns hull traces. The Jedi caller still validates the chosen trajectory independently. No change to Outcast launch eligibility or MP player prediction.
