@@ -24,30 +24,30 @@ void jkxDeadSaber::Spawn( ) {
 	Hide( );
 }
 
-void jkxDeadSaber::MakeDeadSaber( idPlayer &actor, const idVec3 &position, const idVec3 &velocity,
-								  const idAngles &angles ) {
+jkxDeadSaber *jkxDeadSaber::MakeDeadSaber( idPlayer &actor, const idVec3 &position, const idVec3 &velocity,
+										   const idAngles &angles, bool recoverable ) {
 	if ( !gameLocal.isServer || !gameLocal.isMultiplayer ) {
-		return;
+		return NULL;
 	}
 	const bool	academy = actor.GetGameTitle( ) == jkx::GAME_JK3;
 	const char *name	= "saber_hilt_model";
 	if ( academy ) {
 		const idDict *primary = jkx::SaberDefinition( actor.spawnArgs.GetString( "sab_primary" ) );
 		if ( !primary ) {
-			return;
+			return NULL;
 		}
 		name = primary->GetString( "hilt" );
 	}
 	const idDeclModelDef *definition =
 		static_cast<const idDeclModelDef *>( declManager->FindType( DECL_MODELDEF, name, false ) );
 	if ( !definition || !definition->ModelHandle( ) || definition->ModelHandle( )->IsDefaultModel( ) ) {
-		return;
+		return NULL;
 	}
 	idDict args;
 	args.SetVector( "origin", position );
 	idEntity *entity = gameLocal.SpawnEntityDef( "deadsaber", &args );
 	if ( !entity || !entity->IsType( Type ) ) {
-		return;
+		return NULL;
 	}
 	jkxDeadSaber *part = static_cast<jkxDeadSaber *>( entity );
 	part->SetInstance( actor.GetInstance( ) );
@@ -63,13 +63,15 @@ void jkxDeadSaber::MakeDeadSaber( idPlayer &actor, const idVec3 &position, const
 	const idBounds bounds( idVec3( -3, -3, -height ), idVec3( 3, 3, height ) );
 	idPhysics	  *physics = part->GetPhysics( );
 	physics->SetClipModel( new idClipModel( idTraceModel( bounds ) ), 1.0f );
-	physics->SetClipMask( MASK_PLAYERSOLID );
+	physics->SetClipMask( recoverable ? MASK_SOLID : MASK_PLAYERSOLID );
+	part->motion.recoverable = recoverable;
 	part->motion.Launch( academy, position, velocity, angles );
 	physics->SetOrigin( part->motion.origin );
 	part->Show( );
 	physics->SetContents( CONTENTS_TRIGGER );
 	part->BecomeActive( TH_THINK );
 	part->UpdateVisuals( );
+	return part;
 }
 
 void jkxDeadSaber::Think( ) {

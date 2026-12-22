@@ -221,6 +221,15 @@ struct saberMoveData_t {
 
 extern const saberMoveData_t saberMoveData[ LS_MOVE_MAX ];
 
+// BG_SaberStartTransAnim scales BOTH_A1_T__B_ through BOTH_ROLL_STAB.
+// The shared move table places the aerials and mounted cuts between
+// qualifying moves, but their Academy animations are outside that range.
+constexpr bool HiltTimedMoveJK3( saberMoveName_t move ) {
+	return ( move >= LS_A_TL2BR && move <= LS_REFLECT_LL ) || move == LS_LEAP_ATTACK || move == LS_ROLL_STAB ||
+		   move == LS_JUMPATTACK_DUAL || ( move >= LS_A_BACKFLIP_ATK && move <= LS_SPINATTACK ) ||
+		   ( move >= LS_KICK_F && move <= LS_PULL_ATTACK_SWING );
+}
+
 // PM_AttackForEnemyPos selects a lateral cut before correcting for elevation.
 inline saberMoveName_t FrontalSaberCut( float side, float height, saberMoveName_t centered ) {
 	if ( side > 0.35f || side < -0.35f ) {

@@ -1,10 +1,13 @@
 #include "../../Game_local.h"
 #include "../jk3sp/weapon/Combat.h"
+#include "../jk3sp/force/SaberPose.h"
 #include "../mp/SaberLoadout.h"
 #include "../gamesys/Animation.h"
 #include "../gamesys/Jump.h"
 #include "../ai/AlertEvents.h"
 #include "../ai/Jedi.h"
+#include "SaberEquipment.h"
+#include "../jk3sp/weapon/SaberControl.inl"
 #include "../OutcastRandom.h"
 #include "../../Weapon.h"
 #include "SaberOffense.h"
@@ -592,7 +595,8 @@ void jkxWeaponSaber::AdjustSaberAttackStates( idPlayer &player ) {
 		idVec3			base;
 		idMat3			axis;
 		if ( saber->flight == FLIGHT_HELD && saber->ReadBladeSocket( base, axis ) &&
-			 gameLocal.LiquidContentsAtPoint( base, &player ) != 0 ) {
+			 gameLocal.LiquidContentsAtPoint( base, &player ) != 0 &&
+			 jkx::SaberLiquidBlocksSP( player, jkx::SaberDefinition( player.spawnArgs.GetString( "sab_primary" ) ) ) ) {
 			player.usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		}
 	}
@@ -621,7 +625,6 @@ static idVec3 PlayerThrowForward( const idPlayer &player ) {
 	return aim.ToForward( );
 }
 
-#include "SaberEquipment.h"
 #include "SaberPickup.h"
 #include "../sp/Look.inl"
 #include "../jk3sp/weapon/Saber.inl"
@@ -901,6 +904,9 @@ void jkxWeaponSaber::Think( ) {
 		}
 	}
 	handMountReady = UpdateHandMount( );
+	if ( flight != FLIGHT_HELD ) {
+		UpdateBladeLengths( );
+	}
 	// A disarm extinguishes the loose blade while the loser's release animation still owns both channels.
 	const bool inactiveHeldBlade =
 		owner && !owner->spawnArgs.GetBool( "saber_active", "1" ) && ( flight == FLIGHT_HELD || saberMoves.Paired( ) );
@@ -971,10 +977,7 @@ void jkxWeaponSaber::Think( ) {
 		} else if ( gameLocal.isNewFrame ) {
 			const bool	firstPerson = owner == gameLocal.GetLocalPlayer( ) && !pm_thirdPerson.GetBool( ) &&
 									  !gameLocal.inCinematic && !owner->GetPrivateCameraView( );
-			const float extension =
-				jkx::SaberBladeLengthAt( travelLength, bladeExtending, gameLocal.time - travelStart, travelDuration ) /
-				jkx::SABER_BLADE_LENGTH;
-			PresentAdditionalBlades( extension, firstPerson ? owner->entityNumber + 1 : 0 );
+			PresentAdditionalBlades( firstPerson ? owner->entityNumber + 1 : 0 );
 		}
 		if ( network && gameLocal.isNewFrame ) {
 			TraceOffhand( "tick", gameLocal.time );
@@ -1023,7 +1026,11 @@ bool jkxWeaponSaber::ToggleSaber( ) {
 		 gameLocal.inCinematic || owner->GetGameTitle( ) == jkx::TITLE_UNSET ) {
 		return false;
 	}
-	if ( flight == FLIGHT_DROPPED || ( gameLocal.isMultiplayer && flight != FLIGHT_HELD ) ) {
+	if ( gameLocal.isMultiplayer ) {
+		static_cast<jkxMultiplayerPlayer *>( owner )->ToggleSaberMP( );
+		return true;
+	}
+	if ( flight == FLIGHT_DROPPED ) {
 		return true;
 	}
 	const bool active = !owner->spawnArgs.GetBool( "saber_active", "1" );
@@ -1041,9 +1048,6 @@ bool jkxWeaponSaber::ToggleSaber( ) {
 			}
 		}
 		return true;
-	}
-	if ( gameLocal.isClient && owner->IsLocalClient( ) && owner->IsType( jkxMultiplayerPlayer::Type ) ) {
-		static_cast<jkxMultiplayerPlayer *>( owner )->PredictBladeState( );
 	}
 	return SetSaberActive( active );
 }
@@ -1173,14 +1177,16 @@ static bool PlayerBlocksSaberLaunch( idPlayer &player ) {
 		   player.GetPrivateCameraView( ) != NULL;
 }
 
-// Single equipped saber. The Academy saber importer can supply the corresponding SFL flags here.
+// Script overrides use spawn keys. Each equipped hilt uses Raven's .sab spelling.
 bool jkxWeaponSaber::RestrictsMovement( const idPlayer &player, const char *flag ) {
 	if ( jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3SP ) {
 		return false;
 	}
-	for ( int slot = 1; slot <= 2; ++slot ) {
-		const idDict *def = jkx::EquippedSaber( &player, slot );
-		if ( def && def->GetBool( flag ) ) {
+	static const char *const keys[][ 2 ] = { { "no_flips", "noFlips" },			  { "no_wall_runs", "noWallRuns" },
+											 { "no_wall_flips", "noWallFlips" },  { "no_wall_grab", "noWallGrab" },
+											 { "no_cartwheels", "noCartwheels" }, { "no_rolls", "noRolls" } };
+	for ( const char *const( &key )[ 2 ] : keys ) {
+		if ( !idStr::Icmp( key[ 0 ], flag ) && jkx::HiltRestrictsMovementJK3( player.spawnArgs, key[ 1 ] ) ) {
 			return true;
 		}
 	}
@@ -1769,11 +1775,40 @@ void jkxWeaponSaber::PresentNetworkFlight( ) {
 	spawnArgs.SetVector( "throw_position", state.position );
 	spawnArgs.SetVector( "throw_velocity", state.velocity );
 	idAnimatedEntity *hilt = GetWorldModel( );
+	if ( owner->GetGameTitle( ) == jkx::GAME_JK3 ) {
+		const bool lit = owner->spawnArgs.GetBool( "saber_active", "1" );
+		spawnArgs.SetBool( "throw_unlit", !lit );
+		SetBladeTravel( lit, false, &state.position );
+		if ( !lit ) {
+			// The replicated missile presents the downed hilt, including its
+			// own tumble. Retain the flight for the eventual return.
+			if ( thrownHiltHandle != -1 ) {
+				gameRenderWorld->FreeEntityDef( thrownHiltHandle );
+				thrownHiltHandle = -1;
+			}
+			if ( hilt ) {
+				hilt->Hide( );
+			}
+			ClearFirstPersonHilt( );
+			presentation.Clear( );
+			return;
+		}
+	}
 	if ( hilt ) {
 		const idAngles angles = jkx::FlyingHiltAngles( state.returning, PlayerThrowForward( *owner ), state.yaw, 800.0f,
 													   gameLocal.time - state.launchTime );
 		PresentThrownBlade( *hilt, state.position, angles );
 	}
+}
+
+static float DisplayBladeLength( const idPlayer &actor, float length ) {
+	if ( gameLocal.isMultiplayer && actor.GetGameTitle( ) == jkx::GAME_JK2 ) {
+		const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+		if ( viewer ) {
+			return jkx::DisplayBladeJK2MP( length, viewer->spectating, viewer->entityNumber, viewer->spectator );
+		}
+	}
+	return length;
 }
 
 void jkxWeaponSaber::PresentThrownBlade( idAnimatedEntity &hilt, const idVec3 &position, const idAngles &angles ) {
@@ -1782,13 +1817,17 @@ void jkxWeaponSaber::PresentThrownBlade( idAnimatedEntity &hilt, const idVec3 &p
 	if ( !PresentFlyingHilt( hilt, position, angles, base, axis ) || spawnArgs.GetBool( "throw_unlit" ) ) {
 		return;
 	}
-	const idVec3 end = base - axis[ 0 ] * CurrentBladeLength( );
+	const float	 length = DisplayBladeLength( *owner, CurrentBladeLength( ) );
+	const idVec3 end	= base - axis[ 0 ] * length;
 	trace_t		 blade;
 	gameLocal.TracePoint( owner, blade, base, end, MASK_SOLID, owner );
 	const idVec3	  tint	   = SaberTint( *owner );
 	presentation.PresentScorch( *owner, blade, ( blade.endpos - base ).LengthSqr( ) > 0.0001f );
-	presentation.Present( *owner, base, blade.endpos, tint, 1.0f, 0, owner->GetRenderView( ), blade.fraction >= 1.0f,
-						  true, true );
+	const idDict *profile = jkx::EquippedSaber( owner );
+	const float	  maximum = profile ? profile->GetFloat( "saberLength", "32" ) : jkx::SABER_BLADE_LENGTH;
+	const float	  radius  = profile ? profile->GetFloat( "saberRadius", "3" ) : 3.0f;
+	presentation.Present( *owner, base, blade.endpos, tint, length / maximum, 0, owner->GetRenderView( ),
+						  blade.fraction >= 1.0f, true, true, radius / 3.0f );
 	if ( !gameLocal.isMultiplayer &&
 		 saberMoves.SubmitThrow( *owner, position, base, blade.endpos, flightOldBase, flightOldTip, flightPrevious,
 								 flight == FLIGHT_RETURNING ) ) {
@@ -2144,6 +2183,7 @@ void jkxWeaponSaber::BindRestoredModels( idPlayer &player ) {
 	InitWeaponPresentation( true );
 	status = savedStatus;
 	wsfl   = savedInput;
+	UpdateBladeLengths( true );
 }
 
 void jkxWeaponSaber::Save( idSaveGame *savefile ) const {
@@ -2232,27 +2272,90 @@ void jkxWeaponSaber::Restore( idRestoreGame *savefile ) {
 	}
 }
 
-float jkxWeaponSaber::CurrentBladeLength( ) const {
-	const float length =
-		jkx::SaberBladeLengthAt( travelLength, bladeExtending, gameLocal.time - travelStart, travelDuration );
-	const idDict *def = jkx::EquippedSaber( owner );
-	if ( !def ) {
-		return length;
+void jkxWeaponSaber::UpdateBladeLengths( bool restoring ) {
+	if ( !owner || owner->GetGameTitle( ) != jkx::GAME_JK3 ) {
+		return;
 	}
-	return ( owner->spawnArgs.GetInt( "sab_mask1" ) & 1 )
-			   ? length * def->GetFloat( "saberLength", "32" ) / jkx::SABER_BLADE_LENGTH
-			   : 0.0f;
+	idDict	   &args = owner->spawnArgs;
+	const char *pose = owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+	const bool	win	 = !gameLocal.isMultiplayer && gameLocal.msec > 0 && pose && jkx::ForceSuperBreakJK3( pose ) &&
+					   !idStr::Icmp( pose + idStr::Length( pose ) - 2, "_W" );
+	for ( int i = 0; i < 2; ++i ) {
+		const idDict *def	  = jkx::EquippedSaber( owner, i + 1 );
+		const bool	  changed = bladeProfile[ i ] != def;
+		if ( changed ) {
+			if ( i && bladeProfile[ i ] ) {
+				// Two definitions may share the same mesh but use different sockets.
+				ClearAdditionalBlades( );
+			}
+			bladeProfile[ i ] = def;
+			for ( int j = 0; j < 8; ++j ) {
+				arenaTravel[ i ][ j ] = { };
+				bladeFinish[ i ][ j ] = 0;
+			}
+		}
+		if ( !def ) {
+			continue;
+		}
+		const bool broken = i == 1 && owner->IsType( jkxMultiplayerPlayer::Type ) &&
+							static_cast<jkxMultiplayerPlayer *>( owner )->BrokenLimbsJK3( ) == jkx::ARM_LEFT;
+		const int  mask	  = bladeExtending && !broken ? args.GetInt( i ? "sab_mask2" : "sab_mask1" ) : 0;
+		const int  count  = idMath::ClampInt( 1, 8, def->GetInt( "numBlades", "1" ) );
+		for ( int j = 0; j < count; ++j ) {
+			const bool active = ( mask & ( 1 << j ) ) != 0;
+			if ( gameLocal.isMultiplayer ) {
+				if ( gameLocal.isNewFrame ) {
+					const float maximum =
+						def->GetFloat( va( "saberLength%d", j + 1 ), def->GetString( "saberLength", "32" ) );
+					arenaTravel[ i ][ j ].Advance( active, maximum, gameLocal.time );
+				}
+				continue;
+			}
+			// The player dictionary already participates in campaign saves.
+			// Only write an anchor on a change of hilt or blade direction.
+			int &finish = bladeFinish[ i ][ j ];
+			if ( restoring ) {
+				finish = args.GetInt( va( "sab_finish%d_%d", i + 1, j + 1 ) );
+			}
+			const int next = jkx::BladeFinishSP( finish, active, gameLocal.time, win );
+			if ( ( changed && !restoring ) || next != finish ) {
+				finish = next;
+				args.SetInt( va( "sab_finish%d_%d", i + 1, j + 1 ), finish );
+			}
+		}
+	}
+}
+
+float jkxWeaponSaber::ProfileLength( int slot, int blade, float maximum ) const {
+	if ( gameLocal.isMultiplayer ) {
+		return arenaTravel[ slot - 1 ][ blade - 1 ].length;
+	}
+	return maximum * jkx::BladeProgressSP( bladeFinish[ slot - 1 ][ blade - 1 ], gameLocal.time ) / 1000.0f;
+}
+
+float jkxWeaponSaber::CurrentBladeLength( ) const {
+	const idDict *def = jkx::EquippedSaber( owner );
+	if ( def ) {
+		return def == bladeProfile[ 0 ] ? ProfileLength( 1, 1, def->GetFloat( "saberLength", "32" ) ) : 0.0f;
+	}
+	if ( gameLocal.isMultiplayer && owner && owner->GetGameTitle( ) == jkx::GAME_JK2 ) {
+		return jkx::BladeLengthJK2MP( bladeExtending, gameLocal.time - travelStart );
+	}
+	return jkx::SaberBladeLengthAt( travelLength, bladeExtending, gameLocal.time - travelStart, travelDuration );
 }
 
 void jkxWeaponSaber::SetBladeTravel( bool extend, bool playPose, const idVec3 *soundOrigin ) {
 	if ( extend == bladeExtending ) {
+		UpdateBladeLengths( );
 		return;
 	}
 	travelLength =
 		jkx::SaberBladeLengthAt( travelLength, bladeExtending, gameLocal.time - travelStart, travelDuration );
 	travelStart	   = gameLocal.time;
-	travelDuration = pm_thirdPerson.GetBool( ) ? 1000 : ( extend ? 600 : 300 );
+	// CG_DrawActiveFrame excludes WP_SABER from the ordinary view-weapon path.
+	travelDuration = 1000;
 	bladeExtending = extend;
+	UpdateBladeLengths( );
 	if ( gameLocal.isMultiplayer && owner && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_BLADE slot=%d time=%d active=%d\n", owner->entityNumber, gameLocal.time, extend );
 	}
@@ -2288,6 +2391,14 @@ void jkxWeaponSaber::SetBladeTravel( bool extend, bool playPose, const idVec3 *s
 
 void jkxWeaponSaber::ClearBlade( bool playOff ) {
 	ClearAdditionalBlades( );
+	for ( int i = 0; i < 2; ++i ) {
+		if ( bladeProfile[ i ] && !gameLocal.isMultiplayer && owner ) {
+			for ( int j = 0; j < 8; ++j ) {
+				owner->spawnArgs.Delete( va( "sab_finish%d_%d", i + 1, j + 1 ) );
+			}
+		}
+		bladeProfile[ i ] = NULL;
+	}
 	if ( owner != NULL ) {
 		jkx::UpdateHeldSaberHum( *owner, viewModel, false );
 	}
@@ -2365,7 +2476,7 @@ void jkxWeaponSaber::ClearAdditionalBlades( ) {
 	}
 }
 
-void jkxWeaponSaber::PresentAdditionalBlades( float extension, int viewID ) {
+void jkxWeaponSaber::PresentAdditionalBlades( int viewID ) {
 	const bool concealed =
 		owner->IsType( jkxMultiplayerPlayer::Type ) && static_cast<jkxMultiplayerPlayer *>( owner )->MindTrickHidden( );
 	const idDict *primary = jkx::EquippedSaber( owner );
@@ -2414,14 +2525,18 @@ void jkxWeaponSaber::PresentAdditionalBlades( float extension, int viewID ) {
 		// Suppress the left blade without changing the paired loadout.
 		const bool	broken = slot == 2 && owner->IsType( jkxMultiplayerPlayer::Type ) &&
 							 static_cast<jkxMultiplayerPlayer *>( owner )->BrokenLimbsJK3( ) == jkx::ARM_LEFT;
-		const int	mask   = broken ? 0 : owner->spawnArgs.GetInt( slot == 1 ? "sab_mask1" : "sab_mask2" );
+		const int	mask  = broken || !bladeExtending || wsfl.lowerWeapon
+								? 0
+								: owner->spawnArgs.GetInt( slot == 1 ? "sab_mask1" : "sab_mask2" );
 		const int	count = idMath::ClampInt( 1, 8, def->GetInt( "numBlades", "1" ) );
 		for ( int blade = slot == 1 ? 2 : 1; blade <= count; ++blade ) {
 			jkxSaberPresentation *&effect = additionalBlades[ slot - 1 ][ blade - 1 ];
 			const jointHandle_t	   joint  = pose->GetJointHandle( def->GetString( va( "blade%d_joint", blade ) ) );
 			idVec3				   origin;
 			idMat3				   axis;
-			if ( !( mask & ( 1 << ( blade - 1 ) ) ) || extension <= 0 || joint == INVALID_JOINT ||
+			const float length	= def->GetFloat( va( "saberLength%d", blade ), def->GetString( "saberLength", "32" ) );
+			const float current = ProfileLength( slot, blade, length );
+			if ( current <= 0 || joint == INVALID_JOINT ||
 				 !idStr::Icmp( def->GetString( "saberType" ), "SABER_SITH_SWORD" ) ||
 				 !( slot == 1 ? GetGlobalJointTransform( false, joint, origin, axis )
 							  : pose->GetJointTransform( joint, gameLocal.time, origin, axis ) ) ) {
@@ -2436,19 +2551,18 @@ void jkxWeaponSaber::PresentAdditionalBlades( float extension, int viewID ) {
 			}
 			const idVec3 base	= origin + def->GetVector( va( "blade%d_origin", blade ) ) * axis;
 			const idMat3 socket = def->GetMatrix( va( "blade%d_axis", blade ) ) * axis;
-			const float	 length = def->GetFloat( va( "saberLength%d", blade ), def->GetString( "saberLength", "32" ) );
 			const float	 radius = def->GetFloat( va( "saberRadius%d", blade ), def->GetString( "saberRadius", "3" ) );
 			trace_t		 solid;
-			gameLocal.TracePoint( owner, solid, base, base - socket[ 0 ] * ( length * extension ), MASK_SOLID, owner );
+			gameLocal.TracePoint( owner, solid, base, base - socket[ 0 ] * current, MASK_SOLID, owner );
 			if ( ( solid.endpos - base ).LengthSqr( ) < 0.0001f ) {
 				saberMoves.ResetBladeSample( ( slot - 1 ) * 8 + blade - 1 );
 				delete effect;
 				effect = NULL;
 				continue;
 			}
-			if ( flight != FLIGHT_HELD ) {
+			if ( flight != FLIGHT_HELD || !( mask & ( 1 << ( blade - 1 ) ) ) || current <= 1.0f ) {
 				saberMoves.ResetBladeSample( ( slot - 1 ) * 8 + blade - 1 );
-			} else if ( bladeExtending && length * extension > 1.0f ) {
+			} else {
 				const bool attacking =
 					saberMoves.Committed( ) && ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
 												 saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL );
@@ -2468,8 +2582,9 @@ void jkxWeaponSaber::PresentAdditionalBlades( float extension, int viewID ) {
 									  radius );
 				}
 			}
-			effect->Present( *owner, base, solid.endpos, SaberTint( *owner, slot, blade ), extension, viewID,
-							 owner->GetRenderView( ), solid.fraction >= 1, actorAttack != 0, true, radius / 3.0f );
+			effect->Present( *owner, base, solid.endpos, SaberTint( *owner, slot, blade ), current / length, viewID,
+							 owner->GetRenderView( ), solid.fraction >= 1,
+							 actorAttack != 0 && ( mask & ( 1 << ( blade - 1 ) ) ), true, radius / 3.0f );
 			if ( !viewID ) {
 				const idPhysics *physics = GetWorldModel( )->GetPhysics( );
 				effect->BindBlade( slot == 1 ? physics->GetOrigin( ) : hand,
@@ -2660,7 +2775,9 @@ void jkxWeaponSaber::PresentBlade( ) {
 	idMat3 socket;
 	if ( !spawnArgs.GetBool( "saber_native_presentation" ) || owner == NULL || owner->health <= 0 ||
 		 ( gameLocal.isMultiplayer && !owner->IsType( jkxMultiplayerPlayer::Type ) ) || gameLocal.world == NULL ||
-		 owner->GetGameTitle( ) == jkx::TITLE_UNSET || status == WP_HOLSTERED || wsfl.lowerWeapon || IsHidden( ) ||
+		 owner->GetGameTitle( ) == jkx::TITLE_UNSET || status == WP_HOLSTERED || IsHidden( ) ||
+		 ( wsfl.lowerWeapon &&
+		   !jkx::ShowLoweringBlade( gameLocal.isMultiplayer, owner->WeaponDropping( ), bladeExtending ) ) ||
 		 !ReadBladeSocket( base, socket ) ) {
 		ClearFirstPersonHilt( );
 		ClearBlade( true );
@@ -2677,22 +2794,26 @@ void jkxWeaponSaber::PresentBlade( ) {
 	const bool firstSubmission = !presentation.IsVisible( );
 	if ( gameLocal.isNewFrame && flight == FLIGHT_HELD && owner->spawnArgs.GetBool( "saber_active", "1" ) &&
 		 gameLocal.LiquidContentsAtPoint( base, owner ) != 0 ) {
-		owner->spawnArgs.SetBool( "saber_active", false );
+		if ( jkx::AcademySaber( owner ) ) {
+			jkx::ImmerseSabersJK3SP( *owner );
+		} else {
+			owner->spawnArgs.SetBool( "saber_active", false );
+		}
 	}
 	SetBladeTravel( owner->spawnArgs.GetBool( "saber_active", "1" ) );
 	const float length		= CurrentBladeLength( );
 	idVec3		displayBase = base;
 	const bool	firstPerson = PresentFirstPersonHilt( displayBase, socket );
-	const float extension =
-		jkx::SaberBladeLengthAt( travelLength, bladeExtending, gameLocal.time - travelStart, travelDuration ) /
-		jkx::SABER_BLADE_LENGTH;
 	const idDict *config = jkx::EquippedSaber( owner );
+	const bool	  active =
+		bladeExtending && !wsfl.lowerWeapon && ( !config || ( owner->spawnArgs.GetInt( "sab_mask1" ) & 1 ) );
 	if ( config ) {
-		PresentAdditionalBlades( extension, firstPerson ? owner->entityNumber + 1 : 0 );
-		if ( !idStr::Icmp( config->GetString( "saberType" ), "SABER_SITH_SWORD" ) ||
-			 !( owner->spawnArgs.GetInt( "sab_mask1" ) & 1 ) ) {
+		PresentAdditionalBlades( firstPerson ? owner->entityNumber + 1 : 0 );
+		if ( !idStr::Icmp( config->GetString( "saberType" ), "SABER_SITH_SWORD" ) || ( !active && length <= 0.0f ) ) {
 			saberMoves.ResetBladeSample( 0 );
 			presentation.Clear( );
+			owner->spawnArgs.SetBool( "saber_rendered", false );
+			owner->spawnArgs.SetFloat( "saber_length", 0.0f );
 			return;
 		}
 	}
@@ -2709,24 +2830,29 @@ void jkxWeaponSaber::PresentBlade( ) {
 		return;
 	}
 	if ( gameLocal.isNewFrame ) {
-		presentation.PresentScorch( *owner, solid, bladeExtending && ( tip - base ).LengthSqr( ) > 0.0001f );
+		presentation.PresentScorch( *owner, solid, active && ( tip - base ).LengthSqr( ) > 0.0001f );
 	}
-	if ( bladeExtending && length > 0.0f && gameLocal.isNewFrame ) {
+	if ( active && length > 0.0f && gameLocal.isNewFrame ) {
 		PresentContact( base, tip, solid,
 						saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
 							saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL );
 	}
-	if ( flight == FLIGHT_HELD && bladeExtending && length > 1.0f ) {
+	if ( flight == FLIGHT_HELD && active && length > 1.0f ) {
 		const bool attack = saberMoves.Committed( ) && ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
 														 saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL );
 		saberMoves.SubmitBlade( *owner, base, tip, moveStyle, attack );
 	} else {
-		saberMoves.ClearBladeHistory( );
+		saberMoves.ResetBladeSample( 0 );
 	}
 	saberMoves.TracePose( *owner, base, tip );
 	owner->spawnArgs.SetVector( "saber_base", base );
 	owner->spawnArgs.SetVector( "saber_tip", tip );
 	owner->spawnArgs.SetFloat( "saber_length", ( tip - base ).Length( ) );
+	const float displayLength = DisplayBladeLength( *owner, length );
+	if ( displayLength != length ) {
+		jkx::TraceHeldBlade( *owner, base, -socket[ 0 ], displayLength, solid );
+		tip = solid.endpos;
+	}
 	if ( firstPerson ) {
 		const float exposed = ( tip - base ).Length( );
 		base				= displayBase;
@@ -2757,14 +2883,13 @@ void jkxWeaponSaber::PresentBlade( ) {
 	const bool gesture = !gameLocal.isMultiplayer && owner->GetGameTitle( ) == jkx::GAME_JK2 &&
 						 !idStr::Icmp( owner->spawnArgs.GetString( "anim_hold_torso_clip" ), "BOTH_GESTURE1" ) &&
 						 !idStr::Icmp( owner->spawnArgs.GetString( "anim_hold_legs_clip" ), "BOTH_GESTURE1" );
-	presentation.Present(
-		*owner, base, tip, tint,
-		jkx::SaberBladeLengthAt( travelLength, bladeExtending, gameLocal.time - travelStart, travelDuration ) /
-			jkx::SABER_BLADE_LENGTH,
-		viewID, owner->GetRenderView( ), solid.fraction >= 1.0f,
-		bladeExtending && ( gesture || ( saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE &&
-										 saberMoves.Phase( ) != jkxSaberMoveController::PHASE_START ) ),
-		extras, config ? config->GetFloat( "saberRadius", "3" ) / 3.0f : 1.0f );
+	presentation.Present( *owner, base, tip, tint,
+						  displayLength /
+							  ( config ? config->GetFloat( "saberLength", "32" ) : jkx::SABER_BLADE_LENGTH ),
+						  viewID, owner->GetRenderView( ), solid.fraction >= 1.0f,
+						  active && ( gesture || ( saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE &&
+												   saberMoves.Phase( ) != jkxSaberMoveController::PHASE_START ) ),
+						  extras, config ? config->GetFloat( "saberRadius", "3" ) / 3.0f : 1.0f );
 	if ( !firstPerson ) {
 		const idPhysics *physics = GetWorldModel( )->GetPhysics( );
 		presentation.BindBlade( physics->GetOrigin( ), physics->GetAxis( ) );

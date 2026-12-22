@@ -2414,3 +2414,7 @@ Both campaigns preserve Heal pulse deadlines on interruption. Both arenas suppre
 ### F9 campaign power ownership
 
 Restore the two-sided channel link after object fixup, before sampling fresh input. Academy level transfer preserves its reserve configuration. See [F9](jkx-force-source-inventory.md#f9-persistence-and-defense).
+
+### S1 equipped saber movement
+
+Academy SP and MP check both equipped hilts for jump, wall, cartwheel and roll restrictions while wielding the saber. The converted keys use retail spelling such as `noFlips`. Keep campaign script overrides such as `no_flips` independent. A dark second blade still supplies equipment flags and movement scale. Test paired hilt restrictions, ordinary weapon switching and the replayed post-roll speed against the original base. Outcast keeps its existing inputs. See [S1 activation](jkx-saber-source-inventory.md#s1-blade-activation-and-travel) for source and qualification status.
