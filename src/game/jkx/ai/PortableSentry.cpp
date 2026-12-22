@@ -1,5 +1,9 @@
 #include "../../Game_local.h"
 #include "PortableSentry.h"
+#include "../../ai/AI_Manager.h"
+#include "NPC.h"
+#include "AlertEvents.h"
+#include "../jk3mp/ai/NPCSpawn.h"
 #include "SentryClock.h"
 #include "../entity/ObjectDeath.h"
 #include "../entity/ObjectMotion.h"
@@ -93,11 +97,14 @@ bool jkxPortableSentry::Place( idPlayer &player ) {
 }
 
 void jkxPortableSentry::Spawn( ) {
-	count = spawnArgs.GetInt( "count", "150" );
+	count = spawnArgs.GetInt( "count" );
 	if ( count == 0 ) {
-		count = 150;
+		count = gameLocal.isMultiplayer ? 40 : 150;
 	}
-	health		  = spawnArgs.GetInt( "health", "50" );
+	health = spawnArgs.GetInt( "health" );
+	if ( !health ) {
+		health = 50;
+	}
 	fl.takedamage = true;
 	if ( gameLocal.isMultiplayer ) {
 		const idBounds bounds( idVec3( -8, -8, 0 ), idVec3( 8, 8, 24 ) );
@@ -129,7 +136,8 @@ void jkxPortableSentry::Spawn( ) {
 }
 
 void jkxPortableSentry::Event_Activate( idEntity *activator ) {
-	if ( gameLocal.isMultiplayer || health <= 0 || toppleAt >= 0 || IsUseInactive( ) ) {
+	// place_portable_assault_sentry clears the use callback on a player deployment.
+	if ( gameLocal.isMultiplayer || owner.GetSpawnId( ) || health <= 0 || toppleAt >= 0 || IsUseInactive( ) ) {
 		return;
 	}
 	const int flags = spawnArgs.GetInt( "spawnflags" ) ^ 1;
@@ -175,38 +183,79 @@ bool jkxPortableSentry::Visible( const idActor &actor, const idVec3 &muzzle, boo
 		   ( trace.c.entityNum == actor.entityNumber || ( acquiring && trace.fraction == 1.0f ) );
 }
 
+static bool SentryEnemyMP( const idActor &actor, int ownerTeam, bool academy ) {
+	if ( actor.IsType( idPlayer::Type ) ) {
+		return !static_cast<const idPlayer &>( actor ).spectating &&
+			   ( !gameLocal.IsTeamGame( ) || actor.team != ownerTeam );
+	}
+	// Academy NPCs have playerState clients too. pas_find_enemies excludes
+	// vehicles and compares sessionTeam, independent of NPC faction.
+	if ( !academy || !actor.IsType( jkxNPC::Type ) ||
+		 !idStr::Icmp( actor.spawnArgs.GetString( "npc_class" ), "vehicle" ) ) {
+		return false;
+	}
+	const idDict &args = actor.spawnArgs;
+	const int	  side =
+		jkx::NPCTeamJK3MP( *args.GetString( "npc_map_team" ) != 0, args.GetInt( "npc_map_team" ),
+						   args.GetInt( "teamowner" ), args.GetInt( "alliedTeam" ), args.GetInt( "teamnodmg" ) );
+	return !gameLocal.IsTeamGame( ) || side != ( ownerTeam == TEAM_MARINE ? 1 : 2 );
+}
+
 idActor *jkxPortableSentry::FindEnemy( const idVec3 &muzzle ) {
-	const idActor	 *deployer	   = owner.GetEntity( );
-	idActor			 *best		   = NULL;
-	float			  bestDistance = Square( spawnArgs.GetFloat( "radius", "512" ) );
-	const pvsHandle_t pvs		   = gameLocal.pvs.SetupCurrentPVS( GetPVSAreas( ), GetNumPVSAreas( ) );
+	const idActor	 *deployer		= owner.GetEntity( );
+	const int		  protectedTeam = deployer ? deployer->team : spawnArgs.GetInt( "turret_protected_team", "-1" );
+	idActor			 *best			= NULL;
+	const float		  configured	= spawnArgs.GetFloat( "radius" );
+	const float		  radius		= gameLocal.isMultiplayer ? 800.0f : configured ? configured : 512.0f;
+	float			  bestDistance	= Square( radius );
+	const idVec3	  from			= gameLocal.isMultiplayer ? uprightOrigin : muzzle;
+	const pvsHandle_t pvs			= gameLocal.pvs.SetupCurrentPVS( from );
+	idList<idEntityPtr<jkxNPC>> threatened;
 	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
 		if ( !ent->IsType( idActor::Type ) || ent->health <= 0 || ent->fl.notarget || ent->IsHidden( ) ||
 			 !ent->fl.takedamage ) {
 			continue;
 		}
 		idActor *actor = static_cast<idActor *>( ent );
-		if ( gameLocal.isMultiplayer &&
-			 ( !actor->IsType( idPlayer::Type ) || static_cast<idPlayer *>( actor )->spectating ) ) {
+		if ( actor == deployer || actor->GetInstance( ) != GetInstance( ) ) {
 			continue;
 		}
-		if ( actor == deployer || actor->GetInstance( ) != GetInstance( ) ||
-			 ( deployer && ( !gameLocal.isMultiplayer || gameLocal.IsTeamGame( ) ) &&
-			   actor->team == deployer->team ) ) {
+		if ( gameLocal.isMultiplayer ? !SentryEnemyMP( *actor, ownerTeam, GetGameTitle( ) == jkx::GAME_JK3 )
+									 : actor->team == ( protectedTeam < 0 ? AITEAM_NEUTRAL : protectedTeam ) ) {
 			continue;
 		}
 		idVec3 actorOrigin = actor->GetPhysics( )->GetOrigin( );
 		actorOrigin.z += actor->GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
 		const float distance = ( actorOrigin - uprightOrigin ).LengthSqr( );
-		if ( distance < bestDistance &&
-			 gameLocal.pvs.InCurrentPVS( pvs, actor->GetPVSAreas( ), actor->GetNumPVSAreas( ) ) &&
-			 Visible( *actor, muzzle, true ) ) {
+		if ( actor->GetPhysics( )->GetAbsBounds( ).ShortestDistance( from ) >= Max( 1.0f, radius ) ||
+			 !gameLocal.pvs.InCurrentPVS( pvs, actorOrigin ) || !Visible( *actor, muzzle, true ) ) {
+			continue;
+		}
+		if ( !gameLocal.isMultiplayer && actor->IsType( jkxNPC::Type ) ) {
+			// Both campaigns scare every visible NPC before comparing ranges.
+			// Dispatch scripts after the scan so callbacks cannot invalidate its iterator.
+			threatened.Append( idEntityPtr<jkxNPC>( static_cast<jkxNPC *>( actor ) ) );
+		}
+		if ( distance < bestDistance ) {
 			best		 = actor;
 			bestDistance = distance;
 		}
 	}
 	gameLocal.pvs.FreeCurrentPVS( pvs );
-	return best;
+	idEntityPtr<idActor> selected( best );
+	if ( threatened.Num( ) ) {
+		jkx::alertEvent_t danger = { };
+		danger.level			 = jkx::alertLevel_t::DANGER;
+		danger.position			 = uprightOrigin;
+		danger.ownerSpawnId		 = gameLocal.GetSpawnId( this );
+		for ( int i = 0; i < threatened.Num( ); ++i ) {
+			jkxNPC *npc = threatened[ i ].GetEntity( );
+			if ( npc && npc->health > 0 ) {
+				npc->StartFleeSP( danger, 3000, 5000 );
+			}
+		}
+	}
+	return selected.GetEntity( );
 }
 
 void jkxPortableSentry::Fire( const idVec3 &position, const idVec3 &direction ) {
@@ -283,6 +332,15 @@ void jkxPortableSentry::Track( ) {
 		if ( target && attackDebounce + 2000 < now ) {
 			StartSound( "snd_startup", SND_CHANNEL_BODY, 0, false, NULL );
 			attackDebounce = now + 900 + gameLocal.random.RandomFloat( ) * 200;
+		}
+		const char *group = spawnArgs.GetString( "source_target2", spawnArgs.GetString( "target2" ) );
+		if ( target && *group ) {
+			idEntityPtr<idEntity> source( this );
+			ActivateNamedTargets( group, GetName( ), this );
+			if ( !source.GetEntity( ) || health <= 0 ) {
+				return;
+			}
+			target = enemy.GetEntity( );
 		}
 	}
 	float turn = -idMath::Sin( now * 0.0001f + count ) * 2.0f;
@@ -481,7 +539,7 @@ void jkxPortableSentry::ThinkMP( ) {
 		target = NULL;
 	} else if ( target ) {
 		const bool invalid = target->health <= 0 || target->IsHidden( ) || target->GetInstance( ) != GetInstance( ) ||
-							 ( gameLocal.IsTeamGame( ) && target->team == ownerTeam );
+							 !SentryEnemyMP( *target, ownerTeam, GetGameTitle( ) == jkx::GAME_JK3 );
 		if ( ( invalid || !Visible( *target, muzzle, false ) ) && lostTargetUntil < now ) {
 			// Unlike SP, only an actual loss starts the anti-oscillation timer.
 			lostTargetUntil = now + 500 + int( gameLocal.random.RandomFloat( ) * 150 );

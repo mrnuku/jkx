@@ -89,6 +89,16 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		}
 	}
 	decl += "model " + name + "_model {\nmesh " + path + ".md5mesh\n";
+	if ( kind == "r5d2" ) {
+		const char *const turns[] = { "BOTH_TURN_LEFT1", "BOTH_TURN_RIGHT1", "BOTH_RUN1" };
+		for ( const char *turn : turns ) {
+			const char *animation = clips.GetString( turn );
+			if ( !*animation ) {
+				return false;
+			}
+			decl += va( "anim %s \"%s\"\n", turn, animation );
+		}
+	}
 	if ( humanoid ) {
 		// NPCSpawner converts the Q3 actor origin to a feet-based Q4 hull.
 		decl += "offset ( 0 0 24 )\n";

@@ -1765,6 +1765,13 @@ static_assert( jkx::AllyJediDelay( 4501 ) == 500 );
 #include "N10MPTest.inl"
 #include "N11TroopTest.inl"
 #include "N11RocketTest.inl"
+#include "N12GroundTest.inl"
+#include "N12ProbeTest.inl"
+#include "N12ArenaTest.inl"
+#include "N12RemoteTest.inl"
+#include "N12SeekerTest.inl"
+static_assert( jkx::ProbeCombatHeight( 0, 60, 24 ) == 12 );
+static_assert( jkx::ProbeCombatHeight( 0, 4, 16, 2 ) == 2 );
 static_assert( jkx::TuskenPatrolJK3( jkx::weapon_t::WP_TUSKEN_STAFF, true ) );
 static_assert( jkx::TuskenPatrolJK3( jkx::weapon_t::WP_TUSKEN_RIFLE, false ) );
 static_assert( !jkx::TuskenPatrolJK3( jkx::weapon_t::WP_TUSKEN_RIFLE, true ) );
@@ -3547,18 +3554,18 @@ static bool CheckLockInput( ) {
 }
 
 static bool CheckProbeFlight( ) {
-	return jk2::ProbeRouteHeight( -100 ) == -64 && jk2::ProbeRouteHeight( 25 ) == 25 &&
-		   jk2::ProbeRouteHeight( 100 ) == 64 && !jk2::ProbeMayShoot( false, true ) &&
-		   jk2::ProbeMayShoot( false, false ) && jk2::ProbeMayShoot( true, true ) &&
-		   jk2::ProbeDelayMinimum( 0 ) == 500 && jk2::ProbeDelayMaximum( 0 ) == 3000 &&
-		   jk2::ProbeDelayMinimum( 1 ) == 300 && jk2::ProbeDelayMaximum( 1 ) == 1500 &&
-		   jk2::ProbeDelayMinimum( 2 ) == 500 && jk2::ProbeDelayMaximum( 2 ) == 2000 &&
-		   jk2::ProbeDrops( 30, true, false, 0.5f ) && !jk2::ProbeDrops( 30, false, true, 0.5f ) &&
-		   jk2::ProbeDrops( 30, false, true, 1.0f ) && !jk2::ProbeDrops( 30, false, false, 1.0f ) &&
-		   jk2::ProbeDrops( 29, false, false, 1.0f ) && !jk2::ProbeDrops( 29, false, false, 0.999f ) &&
-		   jk2::ProbeCombatHeight( 4, 8 ) == 4 && jk2::ProbeCombatHeight( 4, 9 ) == 6.5f &&
-		   jk2::ProbeCombatHeight( 4, -24 ) == -6 && jk2::ProbeDecay( 1 ) == 0 && !jk2::ProbeCanStrafe( 0.9f ) &&
-		   jk2::ProbeCanStrafe( 0.91f ) && !jk2::ProbeAdvances( 16384.75f ) && jk2::ProbeAdvances( 16385 );
+	return jkx::ProbeRouteHeight( -100 ) == -64 && jkx::ProbeRouteHeight( 25 ) == 25 &&
+		   jkx::ProbeRouteHeight( 100 ) == 64 && !jkx::ProbeMayShoot( false, true ) &&
+		   jkx::ProbeMayShoot( false, false ) && jkx::ProbeMayShoot( true, true ) &&
+		   jkx::ProbeDelayMinimum( 0 ) == 500 && jkx::ProbeDelayMaximum( 0 ) == 3000 &&
+		   jkx::ProbeDelayMinimum( 1 ) == 300 && jkx::ProbeDelayMaximum( 1 ) == 1500 &&
+		   jkx::ProbeDelayMinimum( 2 ) == 500 && jkx::ProbeDelayMaximum( 2 ) == 2000 &&
+		   jkx::ProbeDrops( 30, true, false, 0.5f ) && !jkx::ProbeDrops( 30, false, true, 0.5f ) &&
+		   jkx::ProbeDrops( 30, false, true, 1.0f ) && !jkx::ProbeDrops( 30, false, false, 1.0f ) &&
+		   jkx::ProbeDrops( 29, false, false, 1.0f ) && !jkx::ProbeDrops( 29, false, false, 0.999f ) &&
+		   jkx::ProbeCombatHeight( 4, 8 ) == 4 && jkx::ProbeCombatHeight( 4, 9 ) == 6.5f &&
+		   jkx::ProbeCombatHeight( 4, -24 ) == -6 && jkx::ProbeDecay( 1 ) == 0 && !jkx::ProbeCanStrafe( 0.9f ) &&
+		   jkx::ProbeCanStrafe( 0.91f ) && !jkx::ProbeAdvances( 16384.75f ) && jkx::ProbeAdvances( 16385 );
 }
 
 static bool CheckGalakSaberDamage( ) {

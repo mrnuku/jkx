@@ -32,6 +32,8 @@ private:
 	void PlayClip( const char *name, bool loop );
 	bool Fire( idActor &target );
 	void ResolveMuzzles( );
+	void Event_UseSentry( idEntity *activator );
+	void Hunt( idActor &target, bool visible );
 
 	phase_t		  phase		 = SHIELDED;
 	int			  nextAction = 0;

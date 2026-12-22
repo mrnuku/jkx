@@ -15,5 +15,6 @@ protected:
 	void OnDeath( ) override;
 
 private:
+	void PartsMove( );
 	void Hunt( const idVec3 &origin, idEntity &target, const idVec3 &targetOrigin, bool inRange );
 };

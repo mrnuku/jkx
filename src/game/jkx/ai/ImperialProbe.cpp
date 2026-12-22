@@ -3,6 +3,7 @@
 #include "../../Projectile.h"
 #include "ImperialProbe.h"
 #include "ProbeFlight.h"
+#include "../weapon/SaberBlade.h"
 #include "../OutcastRandom.h"
 
 // Copyright (C) 2026 DarkMatter Productions
@@ -15,13 +16,15 @@ CLASS_DECLARATION( jkxNPC, jkxImperialProbe )
 END_CLASS
 
 void jkxImperialProbe::Spawn( ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK2 ) {
+	if ( gameLocal.world == NULL ||
+		 jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
 	const int skill		 = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 	const int baseHealth = spawnArgs.GetInt( "health", "200" );
-	health				 = baseHealth + baseHealth / 4 * skill;
+	health				 = jkx::ProbeHealth( baseHealth, spawnArgs.GetInt( "map_health" ), skill );
+	spawnArgs.SetInt( "max_health", health );
 	spawnArgs.SetInt( "probe_max_health", health );
 	SetMoveType( MOVETYPE_FLY );
 	SetFlightClip( "idle" );
@@ -38,10 +41,6 @@ void jkxImperialProbe::Damage( idEntity *inflictor, idEntity *attacker, const id
 	const bool	  pulse	  = dempPulse;
 	dempPulse			  = damage && damage->GetBool( "demp" ) && damage->GetFloat( "radius" ) > 0;
 	dempPrimary			  = damage && damage->GetBool( "demp" ) && !dempPulse;
-	if ( ( dempPrimary || dempPulse ) &&
-		 jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET ) {
-		scale *= 5.0f;
-	}
 	jkxNPC::Damage( inflictor, attacker, direction, definition, scale, location );
 	dempPrimary = primary;
 	dempPulse	= pulse;
@@ -57,10 +56,12 @@ bool jkxImperialProbe::Pain( idEntity *inflictor, idEntity *attacker, int damage
 	if ( health < 30 || dempPrimary || dempPulse ) {
 		trace_t ground;
 		gameLocal.TracePoint( this, ground, origin, origin - idVec3( 0, 0, 128 ), MASK_SOLID, this );
-		if ( jk2::ProbeDrops( health, dempPrimary, dempPulse, ground.fraction ) ) {
-			// Outcast uses one GLM for this NPC. Its legacy separate head-model handle is zero.
+		if ( jkx::ProbeDrops( health, dempPrimary, dempPulse, ground.fraction ) ) {
+			// Both campaigns use one GLM for this NPC. Its legacy separate head-model handle is zero.
 			if ( ( dempPrimary || dempPulse ) && attacker ) {
-				idVec3 away = origin - attacker->GetPhysics( )->GetOrigin( );
+				idVec3 away = origin - ( attacker->IsType( idActor::Type )
+											 ? jkx::OutcastActorOrigin( *static_cast<idActor *>( attacker ) )
+											 : attacker->GetPhysics( )->GetOrigin( ) );
 				away.Normalize( );
 				physicsObj.SetLinearVelocity( physicsObj.GetLinearVelocity( ) + away * 550.0f - idVec3( 0, 0, 127 ) );
 				playPain = true;
@@ -102,7 +103,43 @@ void jkxImperialProbe::UpdateMotor( bool moving ) {
 	spawnArgs.SetBool( "probe_motor", moving );
 }
 
+void jkxImperialProbe::ClearPursuit( ) {
+	const int id = spawnArgs.GetInt( "probe_route_enemy" );
+	if ( !id ) {
+		return;
+	}
+	if ( move.moveCommand == MOVE_TO_ENTITY && move.goalEntity &&
+		 gameLocal.GetSpawnId( move.goalEntity.GetEntity( ) ) == id ) {
+		StopMove( MOVE_STATUS_DONE );
+	}
+	spawnArgs.Delete( "probe_route_enemy" );
+}
+
+void jkxImperialProbe::MaintainIdleHeight( ) {
+	idVec3 velocity = physicsObj.GetLinearVelocity( );
+	velocity.x		= jkx::ProbeDecay( velocity.x );
+	velocity.y		= jkx::ProbeDecay( velocity.y );
+	idEntityPtr<idEntity> previous;
+	idEntity			 *goal = move.goalEntity.GetEntity( );
+	if ( !goal && previous.SetSpawnId( spawnArgs.GetInt( "lastGoalEntity" ) ) ) {
+		goal = previous.GetEntity( );
+	}
+	velocity.z =
+		goal ? jkx::ProbeGoalDecay( velocity.z, goal->GetPhysics( )->GetOrigin( ).z - physicsObj.GetOrigin( ).z )
+			 : jkx::ProbeDecay( velocity.z );
+	physicsObj.SetLinearVelocity( velocity );
+}
+
 void jkxImperialProbe::Drift( ) {
+	if ( spawnArgs.GetInt( "probe_route_enemy" ) && move.fl.moving && move.moveCommand == MOVE_TO_ENTITY &&
+		 move.goalEntity == enemy.ent ) {
+		// FlyMove already steps physics and touches triggers. Finish the
+		// animated entity once without applying a second movement frame.
+		FlyMove( );
+		UpdateAnimation( );
+		Present( );
+		return;
+	}
 	const idVec3 origin = physicsObj.GetOrigin( );
 	Turn( );
 	physicsObj.UseFlyMove( true );
@@ -126,6 +163,22 @@ void jkxImperialProbe::SetFlightClip( const char *clip ) {
 	}
 }
 
+static bool LaunchDroidBoltSP( idActor &owner, const char *projectile, const idVec3 &muzzle, const idVec3 &direction ) {
+	const idDict *definition = gameLocal.FindEntityDefDict( projectile, false );
+	idEntity	 *entity	 = NULL;
+	if ( definition == NULL || !gameLocal.SpawnEntityDef( *definition, &entity ) || entity == NULL ||
+		 !entity->IsType( idProjectile::Type ) ) {
+		if ( entity != NULL ) {
+			entity->PostEventMS( &EV_Remove, 0 );
+		}
+		return false;
+	}
+	idProjectile *bolt = static_cast<idProjectile *>( entity );
+	bolt->Create( &owner, muzzle, direction );
+	bolt->Launch( muzzle, direction, vec3_origin );
+	return true;
+}
+
 bool jkxImperialProbe::FireBlaster( idActor &target, int skill ) {
 	idVec3				muzzle;
 	idMat3				axis;
@@ -141,19 +194,12 @@ bool jkxImperialProbe::FireBlaster( idActor &target, int skill ) {
 	if ( direction.Normalize( ) == 0.0f ) {
 		return false;
 	}
-	const idDict *definition = gameLocal.FindEntityDefDict( skill == 2 ? "probe_bolt_hard" : "probe_bolt", false );
-	idEntity	 *entity	 = NULL;
-	if ( definition == NULL || !gameLocal.SpawnEntityDef( *definition, &entity ) || entity == NULL ||
-		 !entity->IsType( idProjectile::Type ) ) {
-		if ( entity != NULL ) {
-			entity->PostEventMS( &EV_Remove, 0 );
-		}
+	const char *projectile = skill == 2 ? spawnArgs.GetString( "def_probe_bolt_hard", "probe_bolt_hard" )
+										: spawnArgs.GetString( "def_probe_bolt", "probe_bolt" );
+	if ( !LaunchDroidBoltSP( *this, projectile, muzzle, direction ) ) {
 		return false;
 	}
-	idProjectile *bolt = static_cast<idProjectile *>( entity );
-	bolt->Create( this, muzzle, direction );
-	bolt->Launch( muzzle, direction, vec3_origin );
-	gameLocal.PlayEffect( spawnArgs, "fx_probe_muzzle", muzzle, direction.ToMat3( ) );
+	gameLocal.PlayEffect( spawnArgs, "fx_probe_muzzle", muzzle, idVec3( 0, 0, 1 ).ToMat3( ) );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "PROBE_SHOT actor=%s skill=%d target=%s time=%d\n", GetName( ), skill, target.GetName( ),
 						  gameLocal.time );
@@ -162,19 +208,26 @@ bool jkxImperialProbe::FireBlaster( idActor &target, int skill ) {
 	return true;
 }
 
+using jkx::DroidFlightOrderSP;
+using jkx::StrafeDroidSP;
+
+bool jkx::DroidFlightOrderSP( const idDict &args ) {
+	const char *order = args.GetString( "behavior", "bs_default" );
+	return !idStr::Icmp( order, "bs_default" ) || !idStr::Icmp( order, "bs_patrol" ) ||
+		   !idStr::Icmp( order, "bs_stand_guard" ) || !idStr::Icmp( order, "bs_stand_and_shoot" ) ||
+		   !idStr::Icmp( order, "bs_hunt_and_kill" );
+}
+
 bool jkxImperialProbe::UsesProbeBehavior( ) const {
-	const char *order = spawnArgs.GetString( "behavior", "bs_default" );
-	return !aifl.scripted && !CinematicOwnsBehavior( ) && !ForcedMarch( ) &&
-		   ( !idStr::Icmp( order, "bs_default" ) || !idStr::Icmp( order, "bs_patrol" ) ||
-			 !idStr::Icmp( order, "bs_stand_guard" ) || !idStr::Icmp( order, "bs_stand_and_shoot" ) ||
-			 !idStr::Icmp( order, "bs_hunt_and_kill" ) );
+	return !aifl.scripted && !CinematicOwnsBehavior( ) && !ForcedMarch( ) && DroidFlightOrderSP( spawnArgs );
 }
 
 void jkxImperialProbe::Chatter( bool engaged ) {
 	// Raven's patrolNoise runs in both states. In combat, wait for the
 	// acquisition cry to finish before drawing the next chatter sample.
-	if ( combat.fl.noChatter || !jkx::TimerDone( spawnArgs, "probe_chatter_at", gameLocal.time ) ||
-		 ( engaged && !jkx::TimerDone( spawnArgs, "angerNoise", gameLocal.time ) ) ) {
+	if ( combat.fl.noChatter ||
+		 !jkx::ProbeChatterDue( engaged, jkx::TimerDone( spawnArgs, "probe_chatter_at", gameLocal.time ),
+								jkx::TimerDone( spawnArgs, "angerNoise", gameLocal.time ) ) ) {
 		return;
 	}
 	StartSound( va( "snd_probe_talk%d", 1 + gameLocal.random.RandomInt( 3 ) ), SND_CHANNEL_VOICE, 0, false, NULL );
@@ -182,30 +235,47 @@ void jkxImperialProbe::Chatter( bool engaged ) {
 	spawnArgs.SetInt( "probe_chatter_at", gameLocal.time + delay );
 }
 
+// Remote, Sentry, Interrogator and Probe strafe decisions test a point, not the flight
+// hull. The ensuing native physics step handles actual collisions.
+float jkx::StrafeDroidSP( idActor &actor, const idVec3 &left, idVec3 &velocity, const char *deadline, float lateral,
+						  float lift ) {
+	const idVec3 side	= left * ( gameLocal.random.RandomInt( 2 ) ? 1.0f : -1.0f );
+	const idVec3 origin = actor.GetPhysics( )->GetOrigin( );
+	trace_t		 clearance;
+	gameLocal.TracePoint( &actor, clearance, origin, origin + side * 200.0f, MASK_SOLID, &actor );
+	if ( jkx::ProbeCanStrafe( clearance.fraction ) ) {
+		velocity += side * lateral;
+		velocity.z += lift;
+		actor.spawnArgs.SetInt( deadline, gameLocal.time + 3000 + int( gameLocal.random.RandomFloat( ) * 500 ) );
+	}
+	return clearance.fraction;
+}
+
 void jkxImperialProbe::Hunt( idActor &target, bool visible, idVec3 &velocity, int skill ) {
 	const idVec3 origin = physicsObj.GetOrigin( );
 	// Raven's ImperialProbe_Hunt spends this turn on the strafe attempt, even if
 	// the side trace fails. With no sight, follow the navigator instead.
 	if ( visible && gameLocal.time > spawnArgs.GetInt( "probe_strafe_at" ) ) {
-		const idVec3 side = viewAxis[ 1 ] * ( gameLocal.random.RandomInt( 2 ) ? 1.0f : -1.0f );
-		trace_t		 clearance;
-		gameLocal.TracePoint( this, clearance, origin, origin + side * 200.0f, MASK_SOLID, this );
-		if ( jk2::ProbeCanStrafe( clearance.fraction ) ) {
-			velocity += side * 256.0f;
-			velocity.z += 32.0f;
-			spawnArgs.SetInt( "probe_strafe_at", gameLocal.time + 3000 + gameLocal.random.RandomInt( 501 ) );
-		}
+		const float fraction = StrafeDroidSP( *this, viewAxis[ 1 ], velocity, "probe_strafe_at" );
 		if ( DebugActions( ) ) {
-			gameLocal.Printf( "PROBE_STRAFE actor=%s clearance=%.3f\n", GetName( ), clearance.fraction );
+			gameLocal.Printf( "PROBE_STRAFE actor=%s clearance=%.3f\n", GetName( ), fraction );
 		}
 		return;
 	}
-	const idVec3 destination = target.GetPhysics( )->GetOrigin( );
+	const idVec3 destination = jkx::OutcastActorOrigin( target );
 	idVec3		 direction	 = destination - origin;
-	if ( !jk2::ProbeAdvances( direction.ToVec2( ).LengthSqr( ) ) ) {
+	if ( !jkx::ProbeAdvances( direction.ToVec2( ).LengthSqr( ) ) ) {
 		return;
 	}
 	if ( !visible ) {
+		// Academy calls NPC_MoveToGoal and returns, leaving the full
+		// routed move to navigation. Only Outcast adds a pursuit impulse.
+		if ( AcademyBehavior( ) ) {
+			if ( MoveToEntity( &target, 12 ) ) {
+				spawnArgs.SetInt( "probe_route_enemy", gameLocal.GetSpawnId( &target ) );
+			}
+			return;
+		}
 		if ( !FlightRouteJK2( target, direction ) ) {
 			return;
 		}
@@ -216,12 +286,12 @@ void jkxImperialProbe::Hunt( idActor &target, bool visible, idVec3 &velocity, in
 }
 
 void jkxImperialProbe::AdjustFlySpeed( idVec3 &velocity ) {
-	if ( health <= 0 || !move.fl.moving || !move.goalEntity || !move.goalEntity->spawnArgs.FindKey( "navgoal_name" ) ) {
+	if ( health <= 0 || !move.fl.moving || !move.goalEntity ) {
 		idAI::AdjustFlySpeed( velocity );
 		return;
 	}
 	// NPC_ApplyScriptFlags can override the walking request made in ImperialProbe_Patrol.
-	const bool run = move.fl.noWalk;
+	const bool run = move.fl.noWalk || spawnArgs.GetInt( "probe_route_enemy" );
 	move.speed	   = spawnArgs.GetFloat( run ? "script_run_speed" : "script_walk_speed",
 										 spawnArgs.GetString( run ? "runSpeed" : "walkSpeed" ) );
 	idAI::AdjustFlySpeed( velocity );
@@ -230,7 +300,10 @@ void jkxImperialProbe::AdjustFlySpeed( idVec3 &velocity ) {
 		spawnArgs.SetFloat( "lastPathYaw", travel.ToYaw( ) );
 	}
 	if ( travel.z != 0.0f ) {
-		velocity.z = jk2::ProbeRouteHeight( travel.z );
+		velocity.z = jkx::ProbeRouteHeight( travel.z );
+	} else if ( !enemy.ent ) {
+		velocity.z = jkx::ProbeGoalDecay( velocity.z,
+										  move.goalEntity->GetPhysics( )->GetOrigin( ).z - physicsObj.GetOrigin( ).z );
 	}
 }
 
@@ -250,6 +323,7 @@ void jkxImperialProbe::ThinkNPC( ) {
 	}
 	const bool look = spawnArgs.GetBool( "look_for_enemies", "1" ) && !combat.fl.ignoreEnemies;
 	if ( !target ) {
+		ClearPursuit( );
 		if ( look && gameLocal.time >= spawnArgs.GetInt( "probe_scan_at" ) ) {
 			spawnArgs.SetInt( "probe_scan_at", gameLocal.time + 100 );
 			if ( CheckPlayerTeamStealth( ) ) {
@@ -265,7 +339,7 @@ void jkxImperialProbe::ThinkNPC( ) {
 			}
 		}
 		if ( !target ) {
-			if ( !look && spawnArgs.GetBool( "probe_drop" ) ) {
+			if ( jkx::ProbeWaitForDrop( target != NULL, look, spawnArgs.GetBool( "probe_drop" ) ) ) {
 				if ( gameLocal.time >= spawnArgs.GetInt( "probe_decide_at" ) ) {
 					spawnArgs.SetInt( "probe_decide_at", gameLocal.time + 100 );
 					TurnToward( move.ideal_yaw + 25.0f );
@@ -284,14 +358,10 @@ void jkxImperialProbe::ThinkNPC( ) {
 			if ( look ) {
 				Chatter( false );
 			}
-			if ( !move.goalEntity && !move.fl.moving ) {
+			if ( !move.fl.moving ) {
 				if ( gameLocal.time >= spawnArgs.GetInt( "probe_decide_at" ) ) {
 					spawnArgs.SetInt( "probe_decide_at", gameLocal.time + 100 );
-					idVec3 velocity = physicsObj.GetLinearVelocity( );
-					for ( int axis = 0; axis < 3; ++axis ) {
-						velocity[ axis ] = jk2::ProbeDecay( velocity[ axis ] );
-					}
-					physicsObj.SetLinearVelocity( velocity );
+					MaintainIdleHeight( );
 				}
 				Drift( );
 			} else {
@@ -310,20 +380,34 @@ void jkxImperialProbe::ThinkNPC( ) {
 	if ( gameLocal.time >= spawnArgs.GetInt( "probe_decide_at" ) ) {
 		spawnArgs.SetInt( "probe_decide_at", gameLocal.time + 100 );
 		idVec3 velocity = physicsObj.GetLinearVelocity( );
-		velocity.x		= jk2::ProbeDecay( velocity.x );
-		velocity.y		= jk2::ProbeDecay( velocity.y );
-		velocity.z =
-			jk2::ProbeCombatHeight( velocity.z, target->GetPhysics( )->GetOrigin( ).z - physicsObj.GetOrigin( ).z );
+		velocity.x		= jkx::ProbeDecay( velocity.x );
+		velocity.y		= jkx::ProbeDecay( velocity.y );
+		velocity.z		= jkx::ProbeCombatHeight(
+			velocity.z, jkx::OutcastActorOrigin( *static_cast<idActor *>( target ) ).z - physicsObj.GetOrigin( ).z );
 		Chatter( true );
-		const bool visible = CanSee( target, false );
+		if ( !CheckEnemySP( ) || !GetEnemy( ) || !GetEnemy( )->IsType( idActor::Type ) ) {
+			ClearPursuit( );
+			physicsObj.SetLinearVelocity( velocity );
+			MaintainIdleHeight( );
+			Drift( );
+			return;
+		}
+		target			   = GetEnemy( );
+		const bool visible = TargetVisibleSP( *static_cast<idActor *>( target ), false );
 		const bool chase   = !spawnArgs.GetBool( "no_enemy_chase" );
 		const int  skill   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-		if ( jk2::ProbeMayShoot( visible, chase ) ) {
+		if ( jkx::ProbeMayShoot( visible, chase ) ||
+			 spawnArgs.GetInt( "probe_route_enemy" ) != gameLocal.GetSpawnId( target ) ||
+			 !jkx::ProbeAdvances(
+				 ( target->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).ToVec2( ).LengthSqr( ) ) ) {
+			ClearPursuit( );
+		}
+		if ( jkx::ProbeMayShoot( visible, chase ) ) {
 			TurnToward( target->GetPhysics( )->GetOrigin( ) );
 			if ( !spawnArgs.GetBool( "no_ranged_fire" ) &&
 				 jkx::TimerDone( spawnArgs, "attackDelay", gameLocal.time ) ) {
-				const int minimum = jk2::ProbeDelayMinimum( skill );
-				const int maximum = jk2::ProbeDelayMaximum( skill );
+				const int minimum = jkx::ProbeDelayMinimum( skill );
+				const int maximum = jkx::ProbeDelayMaximum( skill );
 				spawnArgs.SetInt( "attackDelay",
 								  gameLocal.time + minimum + gameLocal.random.RandomInt( maximum - minimum + 1 ) );
 				FireBlaster( *static_cast<idActor *>( target ), skill );
@@ -355,3 +439,5 @@ void jkxImperialProbe::OnDeath( ) {
 	Hide( );
 	PostEventMS( &EV_Remove, Max( 1000, soundLength ) );
 }
+
+#include "../sp/ai/Remote.inl"

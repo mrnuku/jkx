@@ -205,8 +205,8 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 	if ( !idStr::Icmp( kind, "r5d2" ) ) {
 		const bool demp		= !idStr::Icmp( def, "demp2_damage" ) || !idStr::Icmp( def, "demp2_pulse_damage" );
 		const bool spinning = spawnArgs.GetBool( "headOff" ) || spawnArgs.GetInt( "roam" ) >= now;
-		switch ( jkx::DroidPainJK3MP( demp, !demp && jk2::RandomFloat( gameLocal.random, 0.0f, 1.0f ) < chance, health,
-									  spawnArgs.GetInt( "spawnflags" ), spinning ) ) {
+		switch ( jkx::DroidPain( demp, !demp && jk2::RandomFloat( gameLocal.random, 0.0f, 1.0f ) < chance, health,
+								 spawnArgs.GetInt( "spawnflags" ), spinning ) ) {
 			case jkx::droidPain_t::Head:
 				spawnArgs.SetBool( "headOff", true );
 				spawnArgs.SetInt( "droidsmoketotal", now + 5000 );
@@ -405,6 +405,29 @@ void jkxNPC::DroidLookJK3MP( ) {
 	}
 }
 
+namespace jkx {
+
+static void DroidTurnJK3MP( idAnimator &rig, float yaw ) {
+	const int anim = rig.GetAnim( DroidTurn( yaw ) );
+	if ( anim && rig.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != anim ) {
+		rig.PlayAnim( ANIMCHANNEL_ALL, anim, gameLocal.time, 0 );
+	}
+}
+
+static void DroidPatrolNoiseJK3MP( jkxNPC &actor ) {
+	const int now = gameLocal.time;
+	if ( actor.spawnArgs.GetInt( "patrolNoise", "-1" ) >= now ) {
+		return;
+	}
+	// Droid_Patrol always talks on a live route when the timer expires.
+	// The separate 1-in-21 G_DroidSounds draw belongs to vehicle passengers.
+	const int sample = 1 + jk2::RandomInteger( gameLocal.random, DroidChatterCount( true, false ) );
+	actor.StartSound( va( "snd_chatter%d", sample ), SND_CHANNEL_ANY, 0, true, NULL );
+	actor.spawnArgs.SetInt( "patrolNoise", now + 2000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
+}
+
+} // namespace jkx
+
 void jkxNPC::ThinkJK3MP( ) {
 	if ( gameLocal.isClient || firstThinkJK3MP < 0 ) {
 		return;
@@ -417,12 +440,18 @@ void jkxNPC::ThinkJK3MP( ) {
 	// NPC_Think owns AI commands independently of the local player. The
 	// native AI loop supplies movement, pose changes and death processing.
 	if ( !aifl.dead && health > 0 && !IsHidden( ) && gameLocal.time >= nextSenseJK3MP ) {
-		nextSenseJK3MP = gameLocal.time + jkx::NPC_BEGIN_MS;
+		nextSenseJK3MP				  = gameLocal.time + jkx::NPC_BEGIN_MS;
+		const jkx::droidOrder_t droid = WaitingForOrder( ) ? jkx::droidOrder_t::Other : jkx::ArenaDroidOrder( *this );
+		if ( droid == jkx::droidOrder_t::Headless || droid == jkx::droidOrder_t::Spin ||
+			 droid == jkx::droidOrder_t::Patrol ) {
+			jkx::DroidTurnJK3MP( animator, idMath::AngleDelta( move.current_yaw, move.ideal_yaw ) );
+		}
 		if ( WaitingForOrder( ) && !spawnArgs.FindKey( "searchHome" ) ) {
 			RunBehaviorJK3MP( );
-		} else if ( spawnArgs.GetBool( "headOff" ) ) {
+		} else if ( droid == jkx::droidOrder_t::Headless ) {
 			const int now = gameLocal.time;
-			if ( now < spawnArgs.GetInt( "droidsmoketotal" ) ) {
+			if ( now <= spawnArgs.GetInt( "droidsmoketotal" ) && spawnArgs.GetInt( "smoke" ) < now ) {
+				spawnArgs.SetInt( "smoke", now + 100 );
 				jkx::DroidEffectJK3MP( *this, "fx_r5_smoke" );
 			}
 			if ( spawnArgs.GetInt( "droidspark" ) < now ) {
@@ -434,11 +463,18 @@ void jkxNPC::ThinkJK3MP( ) {
 				spawnArgs.SetInt( "roam", now + 250 + jk2::RandomInteger( gameLocal.random, 751 ) );
 				move.ideal_yaw = float( jk2::RandomInteger( gameLocal.random, 361 ) );
 			}
-		} else if ( spawnArgs.GetInt( "roam" ) >= gameLocal.time ) {
+		} else if ( droid == jkx::droidOrder_t::Spin ) {
 			move.ideal_yaw = idMath::AngleNormalize360( move.ideal_yaw + 40.0f );
 		} else if ( !RunBehaviorJK3MP( ) ) {
 			PerceptionJK3MP( );
 			UpdateGoalJK3MP( );
+			if ( move.goalEntity && droid == jkx::droidOrder_t::Patrol ) {
+				jkx::DroidPatrolNoiseJK3MP( *this );
+			} else if ( move.goalEntity && droid == jkx::droidOrder_t::Run && move.fl.moving && !move.fl.blocked ) {
+				const idVec3 delta = move.seekPos - physicsObj.GetOrigin( );
+				move.ideal_yaw =
+					idMath::AngleNormalize360( delta.ToYaw( ) + idMath::Sin( gameLocal.time * 0.5f ) * 5.0f );
+			}
 		}
 	}
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) && gameLocal.time >= spawnArgs.GetInt( "npcTraceThink" ) ) {

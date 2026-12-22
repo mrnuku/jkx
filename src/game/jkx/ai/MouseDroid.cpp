@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "MouseDroid.h"
+#include "DroidPain.h"
 #include "../weapon/SaberBlade.h"
 #include "../OutcastRandom.h"
 
@@ -20,6 +21,7 @@ stateResult_t jkxMouseDroid::State_StaticPose( const stateParms_t &parms ) {
 }
 
 void jkxMouseDroid::Spawn( ) {
+	spawnArgs.Set( "npc_class", "mouse" );
 	physicsObj.SetMaxStepHeight( 8.0f );
 	combat.fl.ignoreEnemies = true;
 	fl.notarget				= true;
@@ -37,20 +39,14 @@ void jkxMouseDroid::Think( ) {
 	// G_CheckMovingLoopingSounds follows commanded movement even against an obstruction.
 	const bool moving = spawnArgs.FindKey( "remoteForward" ) ? spawnArgs.GetFloat( "remoteForward" ) != 0.0f
 															 : !spinning && ( backing || move.fl.moving );
-	if ( moving != spawnArgs.GetBool( "motorPlaying" ) ) {
-		if ( moving ) {
-			if ( StartSound( "snd_motor", SND_CHANNEL_BODY, 0, false, NULL ) && DebugActions( ) ) {
-				gameLocal.Printf( "MOUSE_MOTOR actor=%s playing=1\n", GetName( ) );
-			}
-		} else {
-			StopSound( SND_CHANNEL_BODY, false );
-		}
-		spawnArgs.SetBool( "motorPlaying", moving );
-	}
+	UpdateMotor( moving );
 }
 
 // AI_Droid.cpp: pain clears SCF_LOOK_FOR_ENEMIES and the next Droid_Run consumes BACKINGUP.
 bool jkxMouseDroid::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( jkx::IgnoreDroidPainSP( AcademyBehavior( ), spawnArgs.GetBool( "ignore_pain" ) ) ) {
+		return false;
+	}
 	spawnArgs.SetBool( "look_for_enemies", false );
 	spawnArgs.SetBool( "backingUp", true );
 	// NPC_Droid_Pain copies the navigation angles to s.angles. It leaves the command's desired yaw intact.
@@ -86,7 +82,8 @@ void jkxMouseDroid::Damage( idEntity *inflictor, idEntity *attacker, const idVec
 	painSource						 = ClassifyPainSource( damageDefName );
 	jkxGroundDroid::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
 	painSource = previous;
-	if ( health > 0 && health < before && damage && damage->GetBool( "demp" ) ) {
+	if ( health > 0 && health < before && damage && damage->GetBool( "demp" ) &&
+		 !jkx::IgnoreDroidPainSP( AcademyBehavior( ), spawnArgs.GetBool( "ignore_pain" ) ) ) {
 		spawnArgs.Delete( "backingUp" );
 		spawnArgs.SetBool( "spinning", true );
 		spawnArgs.SetInt( "shockedUntil", gameLocal.time + 3000 );

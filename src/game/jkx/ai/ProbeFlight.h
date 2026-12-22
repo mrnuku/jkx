@@ -1,45 +1,89 @@
 #pragma once
 
-// Outcast single-player AI_ImperialProbe.cpp, Raven Software and OpenJK contributors.
-namespace jk2 {
-inline float ProbeDecay( float velocity ) {
+// Outcast and Academy single-player AI_ImperialProbe.cpp, Raven Software and OpenJK contributors.
+namespace jkx {
+// NPC_Begin only scales health supplied by the NPC profile. A nonzero
+// authored health override wins even when below the normal difficulty floor.
+constexpr int ProbeHealth( int profile, int authored, int skill ) {
+	return authored ? authored : profile + ( profile / 4 ) * skill;
+}
+
+constexpr bool ProbeChatterDue( bool engaged, bool patrolReady, bool angerReady ) {
+	return patrolReady && ( !engaged || angerReady );
+}
+
+constexpr bool ProbeWaitForDrop( bool enemy, bool look, bool dropping ) {
+	return !enemy && !look && dropping;
+}
+
+constexpr float ProbeGoalDecay( float velocity, float difference ) {
+	if ( difference < -24 || difference > 24 ) {
+		return velocity;
+	}
+	const float reduced = velocity * 0.85f;
+	return reduced > -2 && reduced < 2 ? 0 : reduced;
+}
+
+constexpr float RemoteHeightSP( float velocity, float difference, bool combat ) {
+	const float limit = combat ? 2 : 24;
+	if ( difference >= -limit && difference <= limit ) {
+		return velocity;
+	}
+	const float delta = difference < -24 ? -24 : difference > 24 ? 24 : difference;
+	return ( velocity + delta * ( combat ? 10 : 1 ) ) * 0.5f;
+}
+
+// Remote_Hunt returns early for a visible target inside the advance
+// threshold. The reverse impulse only survives on Outcast's unseen route.
+constexpr int RemoteThrustSP( float horizontalSquared, float idealSquared, bool visible, int skill ) {
+	const int distance = int( horizontalSquared );
+	if ( visible && distance <= idealSquared * 1.25f ) {
+		return 0;
+	}
+	const int speed = 10 + 5 * skill;
+	return distance < idealSquared * 0.75f ? -speed : speed;
+}
+
+constexpr float ProbeDecay( float velocity ) {
 	velocity *= 0.85f;
 	return velocity > -1.0f && velocity < 1.0f ? 0.0f : velocity;
 }
 
-inline float ProbeCombatHeight( float velocity, float difference ) {
-	if ( difference >= -8.0f && difference <= 8.0f ) {
+constexpr float ProbeCombatHeight( float velocity, float difference, float limit = 16.0f, float deadZone = 8.0f ) {
+	if ( difference >= -deadZone && difference <= deadZone ) {
 		return velocity;
 	}
-	return ( velocity + ( difference < -16.0f ? -16.0f : difference > 16.0f ? 16.0f : difference ) ) * 0.5f;
+	return ( velocity + ( difference < -limit ? -limit : difference > limit ? limit : difference ) ) * 0.5f;
 }
 
 // NPC_MoveToGoal sets MT_FLYSWIM vertical velocity from the next navigation step.
-inline float ProbeRouteHeight( float difference ) {
+constexpr float ProbeRouteHeight( float difference ) {
 	return difference < -64.0f ? -64.0f : difference > 64.0f ? 64.0f : difference;
 }
 
-inline bool ProbeCanStrafe( float fraction ) {
+constexpr bool ProbeCanStrafe( float fraction ) {
 	return fraction > 0.9f;
 }
 
-inline bool ProbeAdvances( float horizontalDistanceSquared ) {
+constexpr bool ProbeAdvances( float horizontalDistanceSquared ) {
 	return static_cast<int>( horizontalDistanceSquared ) > 128 * 128;
 }
 
-inline bool ProbeDrops( int health, bool primary, bool pulse, float groundFraction ) {
+constexpr bool ProbeDrops( int health, bool primary, bool pulse, float groundFraction ) {
 	return primary || ( ( pulse || health < 30 ) && groundFraction == 1.0f );
 }
 
-inline bool ProbeMayShoot( bool visible, bool chase ) {
+constexpr bool ProbeMayShoot( bool visible, bool chase ) {
 	return visible || !chase;
 }
 
-inline int ProbeDelayMinimum( int skill ) {
+// Both releases calculated these bounds but always rolled 500..3000.
+// Keep OpenJK's correction so the calculated skill intervals take effect.
+constexpr int ProbeDelayMinimum( int skill ) {
 	return skill == 1 ? 300 : 500;
 }
 
-inline int ProbeDelayMaximum( int skill ) {
+constexpr int ProbeDelayMaximum( int skill ) {
 	return skill == 0 ? 3000 : skill == 1 ? 1500 : 2000;
 }
 }

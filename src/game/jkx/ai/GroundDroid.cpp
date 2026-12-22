@@ -4,9 +4,94 @@
 #include "../gamesys/Timer.h"
 #include "../../Projectile.h"
 #include "GroundDroid.h"
+#include "DroidPain.h"
+#include "../weapon/SaberBlade.h"
+#include "../OutcastRandom.h"
 
 CLASS_DECLARATION( jkxNPC, jkxGroundDroid )
 END_CLASS
+
+bool jkxGroundDroid::Astromech( ) const {
+	const char *kind = spawnArgs.GetString( "npc_class" );
+	return !gameLocal.isMultiplayer && ( !idStr::Icmp( kind, "r2d2" ) || !idStr::Icmp( kind, "r5d2" ) );
+}
+
+void jkxGroundDroid::Spawn( ) {
+	if ( Astromech( ) ) {
+		combat.fl.ignoreEnemies = true;
+		allowEyeFocus			= false;
+	}
+}
+
+void jkxGroundDroid::OnDeath( ) {
+	jkxNPC::OnDeath( );
+	if ( !Astromech( ) ) {
+		return;
+	}
+	ClearRemoteCommand( );
+	UpdateMotor( false );
+	fl.usable = false;
+	physicsObj.SetContents( 0 );
+	physicsObj.DisableClip( );
+	const idVec3 origin = jkx::OutcastActorOrigin( *this ) - idVec3( 0, 0, 10 );
+	gameLocal.PlayEffect( spawnArgs, "fx_death", origin, viewAxis );
+	int duration = 0;
+	StartSound( "snd_death", SND_CHANNEL_ANY, 0, false, &duration );
+	Hide( );
+	PostEventMS( &EV_Remove, Max( 1000, duration ) );
+}
+
+bool jkxGroundDroid::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( jkx::IgnoreDroidPainSP( AcademyBehavior( ), spawnArgs.GetBool( "ignore_pain" ) ) ) {
+		return false;
+	}
+	viewAxis = idAngles( 0, spawnArgs.GetFloat( "lastPathYaw" ), 0 ).ToMat3( );
+	UpdateVisuals( );
+	if ( Astromech( ) && health > 0 ) {
+		const char	 *name		 = painDamageName ? painDamageName : "";
+		const idDict *definition = *name ? gameLocal.FindEntityDefDict( name, false ) : NULL;
+		const bool	  demp		 = definition && definition->GetBool( "demp" );
+		const float	  chance =
+			jk2::NPCPainChance( ClassifyPainSource( name ), attacker && jkx::HasEquippedSaber( *attacker ), false,
+								false, !GetEnemy( ), spawnArgs.GetInt( "rank" ), g_skill.GetInteger( ), health,
+								spawnArgs.GetInt( "max_health", spawnArgs.GetString( "health" ) ), damage );
+		const bool passed = !demp && jk2::RandomFloat( gameLocal.random, 0.0f, 1.0f ) < chance;
+		const bool r2	  = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r2d2" );
+		const int  flags  = spawnArgs.GetInt( "source_spawnflags", spawnArgs.GetString( "spawnflags" ) );
+		switch ( jkx::DroidPain( demp, passed, health, flags, spawnArgs.GetBool( "spinning" ), r2 ) ) {
+			case jkx::droidPain_t::Head: {
+				const char *skin = spawnArgs.GetString( "skin_headless" );
+				if ( *skin ) {
+					SetSkin( declManager->FindSkin( skin, false ) );
+				}
+				gameLocal.PlayEffect( spawnArgs, "fx_head", jkx::OutcastActorOrigin( *this ),
+									  idVec3( 0, 0, 1 ).ToMat3( ) );
+				spawnArgs.SetBool( "headOff", true );
+				spawnArgs.SetInt( "shockedUntil", gameLocal.time + 3000 );
+				spawnArgs.SetInt( "droidsmoketotal", gameLocal.time + 5000 );
+				spawnArgs.SetInt( "droidspark", gameLocal.time + 100 );
+				spawnArgs.SetBool( "spinning", true );
+				break;
+			}
+			case jkx::droidPain_t::Spin: {
+				const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+				const int clip = animator.GetAnim( !idStr::Icmp( legs, "BOTH_STAND2" ) ? "BOTH_PAIN1" : "BOTH_PAIN2" );
+				if ( clip ) {
+					animator.PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 0 );
+					spawnArgs.SetInt( "droidPainEnd", gameLocal.time + animator.AnimLength( clip ) );
+				}
+				spawnArgs.SetInt( "roam", gameLocal.time + DecisionDelay( 1000, 2000 ) );
+				spawnArgs.SetBool( "spinning", true );
+				break;
+			}
+			case jkx::droidPain_t::None:
+				break;
+		}
+	}
+	// The separate NPC_Pain call still handles the attacker and the
+	// pain script, even after losing the head.
+	return jkxNPC::Pain( inflictor, attacker, damage, dir, location );
+}
 
 void jkxGroundDroid::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction,
 							 const char *damageDefName, float damageScale, int location ) {
@@ -74,7 +159,110 @@ bool jkxGroundDroid::UpdateRunStatus( ) {
 
 float jkxGroundDroid::GroundSpeed( bool running ) const {
 	return spawnArgs.GetFloat( running ? "script_run_speed" : "script_walk_speed",
-							   spawnArgs.GetString( running ? "runSpeed" : "walkSpeed" ) );
+							   spawnArgs.GetString( running ? "run_speed" : "walk_speed",
+													spawnArgs.GetString( running ? "runSpeed" : "walkSpeed" ) ) );
+}
+
+void jkxGroundDroid::UpdateMotor( bool moving ) {
+	if ( moving == spawnArgs.GetBool( "motorPlaying" ) ) {
+		return;
+	}
+	if ( moving ) {
+		if ( !StartSound( "snd_motor", SND_CHANNEL_BODY, 0, false, NULL ) ) {
+			return;
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "%s_MOTOR actor=%s playing=1\n", Astromech( ) ? "DROID" : "MOUSE", GetName( ) );
+		}
+	} else {
+		StopSound( SND_CHANNEL_BODY, false );
+	}
+	spawnArgs.SetBool( "motorPlaying", moving );
+}
+
+void jkxGroundDroid::DroidChatter( ) {
+	// Both OpenJK campaigns use AUTO. A bundled shader can choose its own
+	// variation, while numbered declarations also serve NPC use responses.
+	const char *key = "snd_chatter";
+	if ( spawnArgs.FindKey( "snd_chatter1" ) ) {
+		const char *kind  = spawnArgs.GetString( "npc_class" );
+		const int	count = jkx::DroidChatterCount( !idStr::Icmp( kind, "r5d2" ), !idStr::Icmp( kind, "gonk" ) );
+		key				  = va( "snd_chatter%d", DecisionDelay( 1, count ) );
+	}
+	if ( StartSound( key, SND_CHANNEL_ANY, 0, false, NULL ) && DebugActions( ) ) {
+		gameLocal.Printf( "DROID_PATROL_SOUND actor=%s\n", GetName( ) );
+	}
+	spawnArgs.SetInt( "patrolNoise", gameLocal.time + DecisionDelay( 2000, 4000 ) );
+}
+
+void jkxGroundDroid::UpdateDroidPose( bool spinning ) {
+	const int now = gameLocal.time;
+	if ( !spinning && jkx::TimerDone( spawnArgs, "eyeDelay", now ) &&
+		 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r2d2" ) ) {
+		// R2D2_PartsMove accumulates the first component only. R5 has
+		// a cranium but does not bind the independent front lens.
+		const jointHandle_t eye = animator.GetJointHandle( "f_eye" );
+		if ( eye != INVALID_JOINT ) {
+			const float pitch = spawnArgs.GetFloat( "eyePitch" ) + DecisionDelay( -20, 20 );
+			const float yaw	  = DecisionDelay( -20, 20 );
+			const float roll  = DecisionDelay( -20, 20 );
+			animator.SetJointAxis( eye, JOINTMOD_LOCAL, idAngles( pitch, roll, yaw ).ToMat3( ) );
+			spawnArgs.SetFloat( "eyePitch", pitch );
+		}
+		spawnArgs.SetInt( "eyeDelay", now + DecisionDelay( 100, 1000 ) );
+	}
+	if ( ( !spinning && !spawnArgs.GetBool( "look_for_enemies", "1" ) ) || now < spawnArgs.GetInt( "droidPainEnd" ) ) {
+		return;
+	}
+	const char *turn = jkx::DroidTurn( idMath::AngleNormalize180( move.current_yaw - move.ideal_yaw ) );
+	const int	clip = animator.GetAnim( turn );
+	if ( clip && animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ) {
+		animator.CycleAnim( ANIMCHANNEL_ALL, clip, now, 0 );
+	}
+}
+
+bool jkxGroundDroid::SpinDroid( ) {
+	const int  now		= gameLocal.time;
+	const bool headless = spawnArgs.GetBool( "headOff" );
+	if ( !headless && jkx::TimerDone( spawnArgs, "roam", now ) ) {
+		spawnArgs.Delete( "spinning" );
+		spawnArgs.Delete( "droidSpinCheck" );
+		return false;
+	}
+	// A temporary spin expires with roam. Once the head is lost roam
+	// instead picks a new heading, and smoke alone expires after five seconds.
+	if ( now >= spawnArgs.GetInt( "droidSpinCheck" ) ) {
+		spawnArgs.SetInt( "droidSpinCheck", now + 100 );
+		if ( headless ) {
+			const idVec3 origin = jkx::OutcastActorOrigin( *this );
+			const idMat3 axis	= idVec3( 0, 0, 1 ).ToMat3( );
+			if ( jkx::TimerDone( spawnArgs, "smoke", now ) && !jkx::TimerDone( spawnArgs, "droidsmoketotal", now ) ) {
+				spawnArgs.SetInt( "smoke", now + 100 );
+				gameLocal.PlayEffect( spawnArgs, "fx_smoke", origin, axis );
+			}
+			if ( jkx::TimerDone( spawnArgs, "droidspark", now ) ) {
+				spawnArgs.SetInt( "droidspark", now + DecisionDelay( 100, 500 ) );
+				gameLocal.PlayEffect( spawnArgs, "fx_sparks", origin, axis );
+			}
+			spawnArgs.SetInt( "droidForward", DecisionDelay( -64, 64 ) );
+			if ( jkx::TimerDone( spawnArgs, "roam", now ) ) {
+				spawnArgs.SetInt( "roam", now + DecisionDelay( 250, 1000 ) );
+				move.ideal_yaw = DecisionDelay( 0, 360 );
+			}
+		} else {
+			move.ideal_yaw = idMath::AngleNormalize360( move.ideal_yaw + 40 );
+		}
+	}
+	const float step = ( 60 + 3 * spawnArgs.GetFloat( "turn_rate", "60" ) ) * MS2SEC( gameLocal.msec );
+	move.current_yaw +=
+		idMath::ClampFloat( -step, step, idMath::AngleNormalize180( move.ideal_yaw - move.current_yaw ) );
+	viewAxis			= idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+	const float forward = headless ? spawnArgs.GetInt( "droidForward" ) / 127.0f : 0;
+	physicsObj.SetDelta( viewAxis[ 0 ] * ( forward * GroundSpeed( true ) * MS2SEC( gameLocal.msec ) ) );
+	UpdateMotor( forward != 0 );
+	idAnimatedEntity::Think( );
+	TouchTriggers( );
+	return true;
 }
 
 void jkxGroundDroid::Think( ) {
@@ -82,6 +270,9 @@ void jkxGroundDroid::Think( ) {
 		const float forward = spawnArgs.GetFloat( "remoteForward" );
 		const bool	running = spawnArgs.GetBool( "remoteRunning" );
 		const float speed	= GroundSpeed( running );
+		if ( Astromech( ) ) {
+			UpdateMotor( forward != 0 );
+		}
 		const char *clip =
 			forward < 0.0f ? "LEGS_WALKBACK1" : ( forward == 0.0f ? "idle" : ( running ? "run" : "walk" ) );
 		const int animation = animator.GetAnim( clip );
@@ -95,8 +286,7 @@ void jkxGroundDroid::Think( ) {
 		if ( gameLocal.time >= spawnArgs.GetInt( "remoteNoiseCheck" ) ) {
 			spawnArgs.SetInt( "remoteNoiseCheck", gameLocal.time + 50 );
 			if ( jkx::TimerDone( spawnArgs, "patrolNoise", gameLocal.time ) && !gameLocal.random.RandomInt( 21 ) ) {
-				StartSound( "snd_chatter", SND_CHANNEL_ANY, 0, false, NULL );
-				spawnArgs.SetInt( "patrolNoise", gameLocal.time + 2000 + gameLocal.random.RandomInt( 2001 ) );
+				DroidChatter( );
 			}
 		}
 		return;
@@ -127,6 +317,14 @@ void jkxGroundDroid::ClearRemoteCommand( ) {
 }
 
 void jkxGroundDroid::ThinkNPC( ) {
+	const bool astromech = Astromech( );
+	if ( astromech && UsesDroidBehavior( ) && !aifl.scripted && !IsFrozenSolid( ) ) {
+		const bool spinning = spawnArgs.GetBool( "spinning" );
+		UpdateDroidPose( spinning );
+		if ( spinning && SpinDroid( ) ) {
+			return;
+		}
+	}
 	// Droid_Run supplies forwardmove=64 even when UpdateGoal finds no destination.
 	// Use a direct SDK move so idle legs enter locomotion and collision still owns the step.
 	const bool forward = UsesDroidBehavior( ) && !spawnArgs.GetBool( "look_for_enemies", "1" ) && !aifl.scripted &&
@@ -147,12 +345,12 @@ void jkxGroundDroid::ThinkNPC( ) {
 	}
 	if ( UsesDroidBehavior( ) && move.fl.moving && move.goalEntity && spawnArgs.GetBool( "look_for_enemies", "1" ) &&
 		 jkx::TimerDone( spawnArgs, "patrolNoise", gameLocal.time ) ) {
-		if ( StartSound( "snd_chatter", SND_CHANNEL_ANY, 0, false, NULL ) && DebugActions( ) ) {
-			gameLocal.Printf( "DROID_PATROL_SOUND actor=%s\n", GetName( ) );
-		}
-		spawnArgs.SetInt( "patrolNoise", gameLocal.time + 2000 + gameLocal.random.RandomInt( 2001 ) );
+		DroidChatter( );
 	}
 	jkxNPC::ThinkNPC( );
+	if ( astromech && health > 0 ) {
+		UpdateMotor( move.fl.moving && !IsFrozenSolid( ) );
+	}
 }
 
 void jkxGroundDroid::ApplyScriptMoveSpeed( idVec3 &delta ) const {

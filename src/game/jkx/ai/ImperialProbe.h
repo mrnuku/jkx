@@ -2,6 +2,11 @@
 
 #include "NPC.h"
 
+namespace jkx {
+bool DroidFlightOrderSP( const idDict &args );
+float StrafeDroidSP( idActor &actor, const idVec3 &left, idVec3 &velocity, const char *deadline, float lateral = 256.0f,
+					 float lift = 32.0f );
+}
 class jkxImperialProbe : public jkxNPC {
 public:
 	CLASS_PROTOTYPE( jkxImperialProbe );
@@ -21,6 +26,8 @@ private:
 	bool dempPrimary = false;
 	bool dempPulse	 = false;
 	void Drift( );
+	void ClearPursuit( );
+	void MaintainIdleHeight( );
 	void UpdateMotor( bool moving );
 	bool UsesProbeBehavior( ) const;
 	void Chatter( bool engaged );

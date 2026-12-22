@@ -8,6 +8,7 @@ public:
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 	void Think( ) override;
+	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 
 private:
 	idEntityPtr<idPlayer> owner;
@@ -16,7 +17,11 @@ private:
 	int					  enemyCheckDebounceTime = 0;
 	int					  count					 = 30;
 	float				  phase					 = 0.0f;
-	bool Visible( const idActor &actor ) const;
+	bool Visible( idActor &actor ) const;
 	idActor *FindEnemy( );
-	void Fire( const idActor &target );
+	void Fire( idActor &target );
+	void Strafe( idVec3 &velocity );
+	void MaintainHeight( idActor *target, idVec3 &velocity );
+	void Navigate( idActor &target, idVec3 &velocity );
+	void Fly( idVec3 velocity );
 };
