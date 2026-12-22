@@ -904,7 +904,9 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	DrawGoggles( );
 
 	// Dialogue subtitles sit above the HUD and below debug post-process tests.
-	DrawSubtitles();
+	if ( !player->objectiveSystemOpen || !jkxClassicHud::ClassicHudActive( ) ) {
+		DrawSubtitles( );
+	}
 	DrawCampaignNotice( );
 
 	// test a single material drawn over everything

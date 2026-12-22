@@ -6610,3 +6610,13 @@ The Academy gesture caller checks the equipped animator for a primary override t
 ### N19 creature sound events
 
 Academy NPC_stats.cpp parses CHAN_VOICE_GLOBAL. The listener-relative treatment in snd_dma.cpp also applies when another event uses that sample at the actor. ReadAnimationSounds accepts the channel for creature event imports. ReadArenaSounds gives global cues a separate shader bank and keeps the existing upper or lower frame and alias replacement order. The mutant Rancor's BOTH_CIN_4 offset 3 uses death2.mp3 globally and offset 29 uses death3.mp3 positionally. Verify the generated global directive independently from audible playback. Muted sessions cannot qualify attenuation or lip movement.
+
+### Academy Moves demonstrations
+
+The fourth Classic Academy page supersedes the earlier deferral. Raven d71d53e8 and OpenJK use the six move tables in ui_main.cpp, Item_Model_Paint and ui/datapadmoves.menu. The native converter supplies datapad2, cue declarations and the four original language tables, complemented by eleven JKX translations. The retained UI uses Classic fonts on the 640×480 menu canvas. The preview has its own animator and render world. Neither category selection nor demonstration playback changes learned styles, the player's outfit or inventory.
+
+The page opens in medium stance. Click the category or use Jump and Crouch to cycle, then click a move or use forward and back. The input latch survives command clearing. Classic datapad drawing temporarily hides overlapping dialogue subtitles without changing speech or caption timers. The shared input path leaves Outcast's Inventory and both titles' Force selection intact. No MP loadout or network changes.
+
+Vulkan on Yavin1b and Pit, staged DLL 9FBF958A53CE76620F02B7FE3E81DEBDB549629E2678FEA70427EA5134DE4FE7. The Classic harness observed 20 ordered category and row selections, wrapped to Mission, resumed and captured Outcast Inventory. All 54 source entries and their clips were checked separately. Live coverage samples each category, not every transition or translation.
+
+The targeted Moves asset check passes for all 15 languages, the background and ten cue files. Full Classic asset validation remains open on this stage. The Brazilian table lacks earlier HUD labels, and the standalone media check cannot find english_jk3_selector.lang. Neither file is supplied by the Moves-only refresh.

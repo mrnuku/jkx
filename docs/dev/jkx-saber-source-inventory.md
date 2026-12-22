@@ -5142,3 +5142,7 @@ Release 36DADB936489FC92177A4B00C6BE729AD5CD77F6462F61659E8B8C09678A2432 matched
 ## S9 Moves media
 
 Academy SP `ui/datapadmoves.menu` uses its own datapad2 background. Native campaign-assets moves imports that page, 99 MENUS keys and ten interface and demonstration cues. This step supplies media only. MP loadout screens are independent. Check the generated declarations and play a demonstration before claiming runtime support.
+
+### S9 Moves playback
+
+[Academy Moves demonstrations](jkx-presentation-source-inventory.md#academy-moves-demonstrations) connects the SP menu to the shared preview. The selected style determines the demonstration hilts. Only the campaign page advances multipart moves and returns to stance on the UI clock. MP still uses the independent preview path without campaign input. The pending MP editor remains separate.

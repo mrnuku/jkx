@@ -1,6 +1,7 @@
 #include "../../../Game_local.h"
 #include "../../hud/ClassicHud.h"
 #include "Datapad.h"
+#include "Moves.h"
 idStr Game_RetainedObjectiveShot( const char *shot );
 
 // Feed the visible part of the Outcast datapad from the same inventory used by saves.
@@ -42,22 +43,51 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 	const bool		 academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
 	gui.SetStateBool( "datapad_academy", academy );
 	const idDict *strings = gameLocal.FindEntityDefDict( academy ? "academy_classic" : "classic_datapad_text", false );
-	if ( academy && page == 2 ) {
-		page = 0;
-	}
+	const idDict *moves	   = academy ? gameLocal.FindEntityDefDict( "classic_moves_text", false ) : NULL;
+	const bool	  entering = gui.GetStateInt( "datapad_page" ) != page;
 	if ( strings == NULL ) {
 		return;
 	}
 	static const char *const tabs[] = { "DP_MISSION", "WEAPONS", "INVENTORY", "DP_FORCE", "RESUME" };
 	for ( int tab = 0; tab < 5; ++tab ) {
-		gui.SetStateString( va( "datapad_tab%d", tab ),
-							academy && tab == 2 ? "" : DatapadText( *strings, tabs[ tab ] ) );
+		gui.SetStateString( va( "datapad_tab%d", tab ), academy && tab == 2
+															? ( moves ? DatapadText( *moves, "MOVES" ) : "" )
+															: DatapadText( *strings, tabs[ tab ] ) );
 	}
 	gui.SetStateString( "datapad_title", academy ? DatapadText( *strings, "DATAPADTITLE" ) : "" );
 	gui.SetStateBool( "datapad_classic", jkxClassicHud::ClassicHudActive( ) );
 	gui.SetStateInt( "datapad_page", page );
 	gui.SetStateString( "datapad_heading", DatapadText( *strings, page == 0 ? "OBJECTIVES" : tabs[ page ] ) );
 	gui.SetStateString( "datapad_empty", DatapadText( *strings, "OBJNONE" ) );
+	if ( academy && page == 2 ) {
+		if ( !moves ) {
+			return;
+		}
+		// Academy setMovesListDefault opens medium, without playing the first row.
+		const int category = entering ? 2 : gui.GetStateInt( "moves_category" );
+		const int count	   = jkx::MoveCount( category );
+		if ( !count || !jkx::MoveCategoryAvailable( player, category ) ) {
+			return;
+		}
+		index = entering || gui.GetStateBool( "moves_reset" ) ? -1 : ( index < 0 ? count - 1 : index % count );
+		gui.SetStateBool( "moves_reset", false );
+		gui.SetStateInt( "moves_category", category );
+		gui.SetStateInt( "datapad_index", index );
+		gui.SetStateString( "moves_type", DatapadText( *moves, "MOVE_TYPES" ) );
+		gui.SetStateString( "moves_name", DatapadText( *moves, jkx::MoveCategoryTitle( category ) ) );
+		for ( int i = 0; i < 12; ++i ) {
+			gui.SetStateString( va( "moves_row%d", i ),
+								i < count ? DatapadText( *moves, jkx::MoveTitle( category, i ) ) : "" );
+		}
+		idStr description = index < 0 ? "" : DatapadText( *moves, jkx::MoveDescription( category, index ) );
+		// Academy MENUS strings use escaped paragraph breaks. Q4 may
+		// normalize their backslashes when it loads the language table.
+		description.Replace( "\\n", "\n" );
+		description.Replace( "/n", "\n" );
+		gui.SetStateString( "datapad_desc", description );
+		gui.SetStateBool( "moves_play", true );
+		return;
+	}
 	idList<datapadEntry_t> entries;
 	if ( page == 1 ) {
 		const classicWeaponEntry_t *entriesByTitle = academy ? academyWeapons : classicWeapons;
@@ -186,20 +216,38 @@ void jkxDatapad::HandleDatapadInput( idPlayer &player, const usercmd_t &cmd, con
 	int		  delta	   = 0;
 	if ( cmd.rightmove && !gui.GetStateBool( "datapad_strafing" ) ) {
 		const int step = cmd.rightmove > 0 ? 1 : 3;
-		selected	   = ( page + step ) % 4;
-		if ( academy && selected == 2 ) {
-			selected = ( selected + step ) % 4;
-		}
+		// The Academy Force and Moves tabs reverse the last two Outcast slots.
+		static const int order[] = { 0, 1, 3, 2 };
+		selected				 = academy ? order[ ( order[ page ] + step ) % 4 ] : ( page + step ) % 4;
 	}
 	if ( cmd.forwardmove && !gui.GetStateBool( "datapad_moving" ) ) {
 		delta = cmd.forwardmove > 0 ? -1 : 1;
 	}
-	if ( ( cmd.buttons & BUTTON_ATTACK ) && !gui.GetStateBool( "datapad_press" ) ) {
+	const bool click = ( cmd.buttons & BUTTON_ATTACK ) && !gui.GetStateBool( "datapad_press" );
+	if ( academy && page == 2 ) {
+		const int category = gui.GetStateInt( "moves_category" );
+		const int row	   = ( y - 130 ) / 16;
+		if ( ( cmd.upmove && !gui.GetStateBool( "moves_switch" ) ) ||
+			 ( click && x >= 25 && x < 280 && y >= 69 && y < 98 ) ) {
+			const int step = cmd.upmove < 0 ? jkx::MOVE_CATEGORY_COUNT - 1 : 1;
+			gui.SetStateInt( "moves_category", ( category + step ) % jkx::MOVE_CATEGORY_COUNT );
+			gui.SetStateBool( "moves_reset", true );
+			UpdateDatapadSelection( player, page, 0 );
+			player.StartSoundShader( declManager->FindSound( "jk3/moves_button" ), SND_CHANNEL_ITEM, 0, false, NULL );
+		} else if ( click && x >= 25 && x < 278 && y >= 130 && row < jkx::MoveCount( category ) ) {
+			UpdateDatapadSelection( player, page, row );
+		}
+	}
+	if ( click ) {
 		if ( academy ? ClickJK3( x, y, selected, delta ) : ClickJK2( x, y, selected, delta ) ) {
+			if ( academy && page == 2 ) {
+				player.StartSoundShader( declManager->FindSound( "jk3/moves_esc" ), SND_CHANNEL_ITEM, 0, false, NULL );
+			}
 			player.ToggleObjectives( );
 			return;
 		}
 	}
+	gui.SetStateBool( "moves_switch", cmd.upmove != 0 );
 	gui.SetStateBool( "datapad_strafing", cmd.rightmove != 0 );
 	gui.SetStateBool( "datapad_moving", cmd.forwardmove != 0 );
 	gui.SetStateBool( "datapad_press", ( cmd.buttons & BUTTON_ATTACK ) != 0 );
