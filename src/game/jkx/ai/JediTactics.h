@@ -1,6 +1,8 @@
 #pragma once
 
 #include "NPCPain.h"
+#include "JediRoam.h"
+#include "JediAggression.h"
 #include "../gamesys/Jump.h"
 #include "../weapon/SaberMoveData.h"
 #include "../sp/weapon/SaberInput.h"
@@ -84,16 +86,6 @@ inline lockInput_t JediLockInput( int remaining, int pushRank, bool held, jediRa
 		chance = 2.0f + skill;
 	}
 	return fraction( ) * ( 4.0f + chance ) >= 4.0f && !held ? lockInput_t::ATTACK : lockInput_t::WAIT;
-}
-
-inline int JediRoamAggression( jkx::weapon_t weapon, bool saberActive, int reach, int attackUntil, int now ) {
-	if ( weapon == jkx::weapon_t::WP_SABER ) {
-		return saberActive ? 1 : 2;
-	}
-	if ( weapon >= jkx::weapon_t::WP_BRYAR_PISTOL && weapon <= jkx::weapon_t::WP_ROCKET_LAUNCHER ) {
-		return int( attackUntil < now ) + int( reach < 256 );
-	}
-	return 0;
 }
 
 template<class Random> inline bool JediPositionalLunge( Random &random, int style, jediRank_t rank, bool desann ) {
@@ -468,19 +460,6 @@ inline int JediHitGloat( Random &random, int now, int speakerUntil, int teamUnti
 // Jedi_Attack rolls the style, wound severity and chance in order before choosing EV_COMBAT1..3.
 template<class Random> inline bool JediAttackVoice( Random &random, int style, int health, int maxHealth ) {
 	return random( style + 1 ) > 0 && random( maxHealth + 11 ) > health && random( 4 ) == 0;
-}
-
-// Jedi_BattleTaunt uses strict speech deadlines and a separate five-to-ten-second chatter timer.
-template<class Random>
-inline int JediTauntEvent( Random &random, int now, int chatter, int speakerUntil, int teamUntil, bool training,
-						   bool trainer ) {
-	if ( JediTimerActive( chatter, now ) || random( 4 ) != 0 || speakerUntil >= now || teamUntil >= now ) {
-		return 0;
-	}
-	if ( training ) {
-		return trainer ? 1 : 0;
-	}
-	return 1 + random( 3 );
 }
 
 // A distant chase consumes the speech cooldown even when the enemy is out of sight.

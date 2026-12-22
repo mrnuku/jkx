@@ -66,12 +66,6 @@ inline bool DestroyerCommitJK3( float distance, int now, int allyDelay ) {
 	return now >= allyDelay && static_cast<int>( distance ) <= 32;
 }
 
-inline int JediAggressionJK3( int aggression, bool friendly, bool desann ) {
-	const int lower = friendly ? 1 : desann ? 5 : 3;
-	const int upper = friendly ? 7 : desann ? 20 : 10;
-	return aggression < lower ? lower : aggression > upper ? upper : aggression;
-}
-
 template<class Random>
 inline int JediReCalcParryTimeJK3( Random &random, int skill, jk2::jediRank_t rank, bool fastClass,
 								   jk2::jediDefense_t defense, int torsoRemaining, bool inFlight ) {

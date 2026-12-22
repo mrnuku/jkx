@@ -205,6 +205,8 @@ protected:
 	int					  blockedCheckJK3MP	 = 0;
 	void Event_BeginJK3MP( );
 	void ThinkJK3MP( );
+	void RateNewEnemyJK3MP( const idEntity &target );
+	void JediErosionJK3MP( );
 	void BobaBehaviorJK3MP( );
 	bool InfantryBehaviorJK3MP( );
 	bool InfantryPatrolJK3MP( );

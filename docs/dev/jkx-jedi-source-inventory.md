@@ -29,7 +29,7 @@ The M identifiers correspond to the [saber decision rows](jkx-saber-source-inven
 | <a id="m082"></a>M082 | [`Jedi_Cloak`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L182), [`Jedi_Decloak`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L197) | [`jkxJedi::SetCloaked`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::SetCloaked") | Cloak and decloak share one state-changing method. |
 | <a id="m083"></a>M083 | [`Jedi_CheckCloak`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L211) | [`jkxJedi::CheckCloak`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::CheckCloak") | Eligibility and changing visibility have separate owners. |
 | <a id="m084"></a>M084 | [`Jedi_Aggression`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L234) | [`jkxJedi::Aggression`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::Aggression") | Adjust mutable aggression within the actor’s allowed range. |
-| <a id="m085"></a>M085 | [`Jedi_AggressionErosion`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L271) | [`JediRoamAggression`](../../src/game/jkx/ai/JediTactics.h "JediRoamAggression"), [`jkxJedi::UpdateGloat`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::UpdateGloat") | Roaming and post-kill behavior can each lower aggression. |
+| <a id="m085"></a>M085 | [`Jedi_AggressionErosion`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L271) | [`JediRoamAggression`](../../src/game/jkx/ai/JediRoam.h "JediRoamAggression"), [`jkxJedi::UpdateGloat`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::UpdateGloat") | Roaming and post-kill behavior can each lower aggression. |
 | <a id="m086"></a>M086 | [`NPC_Jedi_RateNewEnemy`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L296) | [`jkxJedi::RateNewEnemy`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::RateNewEnemy") | Rate a newly acquired opponent before ordinary combat. |
 | <a id="m087"></a>M087 | [`Jedi_BattleTaunt`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L339) | [`jkxJedi::BattleTaunt`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::BattleTaunt") | Chatter and team speech deadlines can suppress a taunt. |
 | <a id="m088"></a>M088 | [`Jedi_ClearPathToSpot`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L379) | [`jkxJedi::ClearPathToSpot`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ClearPathToSpot") | Test whether the direct approach has clearance and support. |
@@ -371,7 +371,7 @@ Definitions in the retail decision unit, JKX actor implementation and inline tac
 - [`JediOpeningStyle`](../../src/game/jkx/ai/JediTactics.h "JediOpeningStyle")
 - [`JediSaberStyle`](../../src/game/jkx/ai/JediTactics.h "JediSaberStyle")
 - [`JediLockInput`](../../src/game/jkx/ai/JediTactics.h "JediLockInput")
-- [`JediRoamAggression`](../../src/game/jkx/ai/JediTactics.h "JediRoamAggression")
+- [`JediRoamAggression`](../../src/game/jkx/ai/JediRoam.h "JediRoamAggression")
 - [`JediPositionalLunge`](../../src/game/jkx/ai/JediTactics.h "JediPositionalLunge")
 - [`JediRearTraceRange`](../../src/game/jkx/ai/JediTactics.h "JediRearTraceRange")
 - [`JediPickBackStab`](../../src/game/jkx/ai/JediTactics.h "JediPickBackStab")
@@ -404,7 +404,7 @@ Definitions in the retail decision unit, JKX actor implementation and inline tac
 - [`JediGripTaunt`](../../src/game/jkx/ai/JediTactics.h "JediGripTaunt")
 - [`JediHitGloat`](../../src/game/jkx/ai/JediTactics.h "JediHitGloat")
 - [`JediAttackVoice`](../../src/game/jkx/ai/JediTactics.h "JediAttackVoice")
-- [`JediTauntEvent`](../../src/game/jkx/ai/JediTactics.h "JediTauntEvent")
+- [`JediTauntEvent`](../../src/game/jkx/ai/JediAggression.h "JediTauntEvent")
 - [`JediPursuitSpeech`](../../src/game/jkx/ai/JediTactics.h "JediPursuitSpeech")
 - [`JediCombatIdle`](../../src/game/jkx/ai/JediTactics.h "JediCombatIdle")
 - [`JediSwingApproaches`](../../src/game/jkx/ai/JediTactics.h "JediSwingApproaches")
@@ -1386,3 +1386,31 @@ family exclusion) and the original Outcast Jedi and trainer assets
 (ExportJK2Duelist, verify meshes, skins and gaits). Outcast scripted and
 repeated spawns need campaign runner callback and count coverage before
 they can use the simple single-spawn path.
+
+## J1 aggression and disengagement
+
+The JK2SP 85f5846 and JK3SP d71d53e AI_Jedi decisions agree with the
+Academy server in NPC_AI_Jedi.c on allegiance, Desann limits and initial
+enemy rating. Friendly limits win before the class exception. At exactly
+256 units the blaster contribution falls from eight to two and the
+health contribution reverses. Replacement enemies restart chatter without
+repeating first-contact ignition. JK2MP has no autonomous Jedi path.
+
+The SP controllers and Academy server share roam renewal and saber shutdown
+thresholds. A deadline still holds at equality. Shutdown can occur between
+renewals. Academy SP alone adds pistol and concussion pressure and gives
+the Destroyer five aggression points without a roam draw. Academy rejects
+Rancor, Wampa and Sand Creature taunts after the chance draw and gives
+Dark Rosh an 8–20 second cooldown. Ordinary speakers retain 5–10 seconds.
+The original JK2SP parry path assumes a client enemy. Academy and maintained
+OpenJK guard that access. JKX follows the guarded decision and preserves
+the independent aggression and style draws.
+
+The Release combat fixture passed the rating, class, weapon, speech and
+clash cases. Fresh clangd checks covered the SP and server callers. J9
+owns live patrol, follow, takeover, target replacement and remote ignition.
+Server combat timer and taunt qualification needs J5 failed attack and
+hilt return, J6 Rage and J9 numbered voice aliases in Q3ArenaNPC. Check
+that idle taunts only run after legal attack refusal, and that victory
+erosion spends three points after return. Recheck authored timer resets
+against a fresh actor. No client prediction or multiplayer wire changes.
