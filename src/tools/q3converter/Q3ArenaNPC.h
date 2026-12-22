@@ -6,11 +6,64 @@
 
 namespace q3converter {
 
-inline constexpr const char *arenaRoles[] = {
-	"rancor",		"wampa",		"r5d2",			 "r5d2_imp",	"stormtrooper", "stormtrooper2", "stofficer",
-	"stofficeralt", "stcommander",	"rockettrooper", "snowtrooper", "swamptrooper", "swamptrooper2", "tusken",
-	"tuskensniper", "boba_fett",	"noghri",		 "howler",		"r2d2",			"r2d2_imp",		 "gonk",
-	"protocol",		"protocol_imp", "reborn_new",	 "reborn_dual", "reborn_staff", "cultist_saber" };
+inline constexpr const char *arenaRoles[] = { "rancor",
+											  "wampa",
+											  "r5d2",
+											  "r5d2_imp",
+											  "stormtrooper",
+											  "stormtrooper2",
+											  "stofficer",
+											  "stofficeralt",
+											  "stcommander",
+											  "rockettrooper",
+											  "snowtrooper",
+											  "swamptrooper",
+											  "swamptrooper2",
+											  "tusken",
+											  "tuskensniper",
+											  "boba_fett",
+											  "noghri",
+											  "howler",
+											  "r2d2",
+											  "r2d2_imp",
+											  "gonk",
+											  "protocol",
+											  "protocol_imp",
+											  "cultist",
+											  "cultist_grip",
+											  "cultist_lightning",
+											  "cultist_drain",
+											  "cultist_destroyer",
+											  "cultist_saber",
+											  "cultist_saber_med",
+											  "cultist_saber_strong",
+											  "cultist_saber_all",
+											  "cultist_saber_throw",
+											  "cultist_saber_med_throw",
+											  "cultist_saber_strong_throw",
+											  "cultist_saber_all_throw",
+											  "cultist_saber2",
+											  "cultist_saber_med2",
+											  "cultist_saber_strong2",
+											  "cultist_saber_all2",
+											  "cultist_saber_throw2",
+											  "cultist_saber_med_throw2",
+											  "cultist_saber_strong_throw2",
+											  "cultist_saber_all_throw2",
+											  "reborn_new",
+											  "reborn_dual",
+											  "reborn_staff",
+											  "reborn_new2",
+											  "reborn_dual2",
+											  "reborn_staff2",
+											  "rebornmaster",
+											  "rebornmasterdual",
+											  "rebornmasterstaff",
+											  "reborn",
+											  "rebornacrobat",
+											  "rebornboss",
+											  "rebornfencer",
+											  "rebornforceuser" };
 
 // NPC_spawn.c overwrites NPC_type on these named spawners. Only the
 // generic spawner honors an explicit NPC_type. ALWAYSDIE does not pick a skin.
@@ -156,6 +209,10 @@ inline arenaNPC_t AcademySpecialist( const entityView_t &entities, int i, const 
 	const arenaNPC_t duelist = DuelistSpawner( entities, i, type, true, multiplayer );
 	if ( duelist.role ) {
 		return duelist;
+	}
+	// Both named spawners overwrite NPC_type. Raven MP spawns an ordinary cultist here.
+	if ( entities.Equal( type, "NPC_Cultist_Destroyer" ) ) {
+		return { multiplayer ? "cultist" : "cultist_destroyer" };
 	}
 	const bool saber	= entities.Equal( type, "NPC_Cultist_Saber" );
 	const bool powers	= entities.Equal( type, "NPC_Cultist_Saber_Powers" );

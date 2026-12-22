@@ -8,7 +8,8 @@ namespace jkx {
 // The arena treats the Academy Bryar slot as WP_BLASTER_PISTOL.
 constexpr bool InfantryWeaponJK3MP( weapon_t weapon ) {
 	return weapon == weapon_t::WP_BLASTER || weapon == weapon_t::WP_BLASTER_PISTOL ||
-		   weapon == weapon_t::WP_BRYAR_PISTOL || weapon == weapon_t::WP_REPEATER || weapon == weapon_t::WP_FLECHETTE;
+		   weapon == weapon_t::WP_BRYAR_PISTOL || weapon == weapon_t::WP_REPEATER || weapon == weapon_t::WP_FLECHETTE ||
+		   weapon == weapon_t::WP_MELEE;
 }
 
 constexpr bool InfantryCloseJK3MP( bool crouched, bool saber, float distanceSq ) {
@@ -37,6 +38,9 @@ struct infantryBurstMP_t {
 
 constexpr infantryBurstMP_t InfantryBurstJK3MP( weapon_t weapon, bool alternate, int skill ) {
 	switch ( weapon ) {
+		case weapon_t::WP_MELEE:
+			// NPC_ChangeWeapon leaves the initial burstSpacing at zero.
+			return { 0, 0, 0 };
 		case weapon_t::WP_REPEATER:
 			return alternate ? infantryBurstMP_t{ 0, 0, 2000 } : infantryBurstMP_t{ 3, 10, 1500 - skill * 500 };
 		case weapon_t::WP_BLASTER:

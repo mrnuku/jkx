@@ -10,6 +10,98 @@ from stage_academy_specialists import DEST, local_outputs, SHARED, TASKS
 
 
 class SpecialistJobs(unittest.TestCase):
+    def test_campaign_cultists_and_reborn(self):
+        declarations = DEST / "def/jk3_duelists.def"
+        if not declarations.is_file():
+            self.skipTest("Academy campaign duelists are not staged")
+        # Q3Duelists.inl emits the original Reborn in its own job. Model
+        # declarations can share a mesh while retaining different gait clips.
+        cast = declarations.read_text() + (DEST / "def/jk3_academy_reborn.def").read_text()
+        actors = dict(re.findall(r"entityDef\s+academy_(\w+)\s*\{([^}]+)\}", cast))
+
+        def actor(role, binding, weapon, rank, poses, mesh=None):
+            fields = dict(re.findall(r'"(\w+)"\s+"([^"]*)"', actors[role]))
+            self.assertEqual(fields["title"], "jk3")
+            self.assertEqual(fields["npc_type"], role)
+            self.assertEqual(fields["npc_class"], "shadowtrooper" if role.startswith("rebornmaster") else "reborn")
+            self.assertEqual(fields["npc_rank"], rank)
+            self.assertEqual(fields["npc_weapon"], weapon)
+            self.assertEqual(fields["npc_team"], "team_enemy")
+            self.assertEqual(fields.get("saber_equipped", "0"), str(int(weapon == "wp_saber")))
+            ranged = weapon in ("wp_blaster", "wp_blaster_pistol")
+            self.assertEqual(fields["spawnclass"], "jkxStormtrooper" if ranged else "jkxJedi")
+            name = "academy_reborn" if binding == "reborn" else f"duelist_{binding}"
+            self.assertEqual(fields["model"], f"{name}_model")
+            definition = (DEST / f"def/jk3_{name}.def").read_text()
+            model = re.search(rf"model\s+{name}_model\s*\{{(.*?)^\}}", definition, re.M | re.S)
+            self.assertIsNotNone(model)
+            path = f"models/jk3/{'duelist_' + mesh if mesh else name}.md5mesh"
+            self.assertIn(f"mesh {path}", model[1])
+            self.assertTrue((DEST / path).is_file(), path)
+            clips = dict(re.findall(r'anim\s+(\w+)\s+"([^"]+)"', model[1]))
+            for pose in poses:
+                self.assertIn(pose, clips)
+                self.assertTrue((DEST / clips[pose]).is_file(), clips[pose])
+            return fields
+
+        def duelist(role, binding, rank, style, known, throw, hilt, offhand=None):
+            poses = [f"BOTH_A{style}_T__B_"]
+            if style == 6:
+                poses.extend(("BOTH_A6_FB", "BOTH_A6_LR"))
+            fields = actor(role, binding, "wp_saber", rank, poses)
+            self.assertEqual(fields["saber"], hilt)
+            self.assertEqual(fields.get("saber2"), offhand)
+            self.assertEqual(int(fields["saber_style"]), style)
+            self.assertEqual(int(fields["saberStylesKnown"]), known)
+            self.assertEqual(int(fields.get("force_saber_throw_level", 0)), throw)
+
+        # assets1.pk3 ext_data/npcs. Numeric suffixes are distinct profiles,
+        # including the different ranks on the two all-style Cultists.
+        for suffix, style, known, throw, ranks in (
+            ("", 1, 2, 1, ("civilian", "ltjg", "ltjg")),
+            ("_med", 2, 4, 2, ("crewman", "ensign", "ensign")),
+            ("_strong", 3, 8, 2, ("ensign", "ltjg", "ltjg")),
+            ("_all", 2, 14, 2, ("crewman", "crewman", "ltjg")),
+        ):
+            for variant, rank in zip(("", "_throw", "2", "_throw2"), (ranks[0], *ranks)):
+                role = f"cultist_saber{suffix}{variant}"
+                with self.subTest(role=role):
+                    duelist(role, "cultist_saber", rank, style, known, throw if "_throw" in variant else 0, "reborn")
+
+        for row in (
+            ("reborn", "reborn", "civilian", 1, 2, 0, "reborn"),
+            ("rebornboss", "rebornboss", "lt", 3, 14, 2, "shadowtrooper"),
+            ("rebornforceuser", "rebornforceuser", "ensign", 2, 4, 0, "reborn"),
+            ("rebornfencer", "rebornforceuser", "ltjg", 1, 2, 2, "reborn"),
+            ("rebornacrobat", "rebornforceuser", "crewman", 2, 4, 0, "reborn"),
+            ("reborn_new", "reborn_new", "ltcomm", 2, 14, 2, "reborn_new"),
+            ("reborn_new2", "reborn_new2", "lt", 2, 14, 2, "shadowtrooper"),
+            ("reborn_dual", "reborn_dual", "ltcomm", 6, 64, 2, "reborn", "reborn"),
+            ("reborn_dual2", "reborn_new2", "lt", 6, 64, 2, "reborn", "reborn"),
+            ("reborn_staff", "reborn_dual", "ltcomm", 7, 128, 2, "dual_1"),
+            ("reborn_staff2", "reborn_new2", "lt", 7, 128, 2, "dual_1"),
+            ("rebornmaster", "rebornmaster", "captain", 3, 14, 3, "rebornmaster"),
+            ("rebornmasterdual", "rebornmaster", "captain", 6, 64, 3, "shadowtrooper", "shadowtrooper"),
+            ("rebornmasterstaff", "rebornmaster", "captain", 7, 128, 3, "dual_1"),
+        ):
+            with self.subTest(role=row[0]):
+                duelist(*row)
+
+        for role, weapon, rank, mesh, pose, powers in (
+            ("cultist_destroyer", "wp_melee", "ltcomm", None, "BOTH_FORCE_RAGE", (0, 0, 0)),
+            ("cultist_grip", "wp_melee", "captain", None, "BOTH_FORCEGRIP_HOLD", (2, 0, 0)),
+            ("cultist_drain", "wp_melee", "captain", "cultist_destroyer", "BOTH_FORCE_DRAIN_HOLD", (0, 3, 0)),
+            ("cultist_lightning", "wp_melee", "captain", None, "BOTH_FORCELIGHTNING_HOLD", (0, 0, 3)),
+            ("cultist", "wp_blaster", "ltcomm", "cultist_grip", "idle", (1, 1, 1)),
+            ("cultistcommando", "wp_blaster_pistol", "ltcomm", "cultist_grip", "idle", (0, 0, 0)),
+        ):
+            with self.subTest(role=role):
+                fields = actor(role, role, weapon, rank, (pose,), mesh)
+                self.assertNotIn("saber", fields)
+                self.assertNotIn("saber2", fields)
+                self.assertEqual(tuple(int(fields.get(f"force_{power}_level", 0))
+                                       for power in ("grip", "drain", "lightning")), powers)
+
     def test_arena_saber_profiles(self):
         declarations = DEST / TASKS["arena-actors"][1]
         if not declarations.is_file():
@@ -43,6 +135,48 @@ class SpecialistJobs(unittest.TestCase):
                     for cue in ("combat", "taunt", "gloat"):
                         for variant in range(1, 4):
                             self.assertIn(f'"snd_{cue}{variant}"', actors[role])
+
+    def test_arena_cultists_and_reborn(self):
+        path = DEST / TASKS["arena-actors"][1]
+        if not path.is_file():
+            self.skipTest("Academy arena cast is not staged")
+        cast = path.read_text()
+        actors = dict(re.findall(r"entityDef\s+jk3_arena_npc_(\w+)\s*\{([^}]+)\}", cast))
+
+        def profile(role, weapon):
+            fields = dict(re.findall(r'"(\w+)"\s+"([^"]*)"', actors[role]))
+            self.assertEqual(fields["npc_type"], role)
+            self.assertEqual(fields["npc_weapon"].lower(), weapon)
+            model = re.search(rf"model\s+{re.escape(fields['model'])}\s*\{{(.*?)^\}}", cast, re.M | re.S)
+            self.assertIsNotNone(model, role)
+            if weapon == "wp_melee":
+                for clip in ("BOTH_MELEE1", "BOTH_MELEE2"):
+                    self.assertIn(clip.lower(), model[1].lower())
+            return fields
+
+        for suffix, style, throw in (("", 1, 1), ("_med", 2, 2), ("_strong", 3, 2), ("_all", 2, 2)):
+            for variant in ("", "2", "_throw", "_throw2"):
+                role = f"cultist_saber{suffix}{variant}"
+                with self.subTest(role=role):
+                    fields = profile(role, "wp_saber")
+                    self.assertEqual(int(fields["saberAnimLevel"]), style)
+                    self.assertEqual(int(fields["force_saberthrow_level"]), throw if "_throw" in variant else 0)
+                    self.assertEqual(fields["saber"], "reborn")
+
+        profile("cultist", "wp_blaster")
+        for power in ("drain", "grip", "lightning", "destroyer"):
+            fields = profile(f"cultist_{power}", "wp_melee")
+            if power != "destroyer":
+                self.assertGreater(int(fields[f"force_{power}_level"]), 0)
+
+        for suffix in ("", "boss", "acrobat", "fencer", "forceuser", "_new", "_new2", "_dual", "_dual2",
+                       "_staff", "_staff2", "master", "masterdual", "masterstaff"):
+            with self.subTest(suffix=suffix):
+                fields = profile("reborn" + suffix, "wp_saber")
+                self.assertTrue(fields["saber"])
+                self.assertEqual("saber2" in fields, "dual" in suffix)
+                if "dual" in suffix or "staff" in suffix:
+                    self.assertEqual(fields["saberAnimLevel"], "5")
 
     def test_arena_force_gestures(self):
         declarations = DEST / TASKS["arena-actors"][1]

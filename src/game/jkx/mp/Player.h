@@ -25,7 +25,7 @@
 #include "WeaponHand.h"
 #include "Use.h"
 #include "SaberStyle.h"
-#include "../jk2mp/SaberThrow.h"
+#include "FlightState.h"
 #include "../jk2mp/SaberContact.h"
 #include "../jk3mp/SaberContact.h"
 #include "../jk2mp/Scope.h"
@@ -34,23 +34,6 @@
 // Owner command state. No handles, entity pointers or presentation clocks.
 namespace jkx {
 struct arenaItemDef_t;
-struct saberFlight_t : saberThrow_t {
-	idVec3 position		= vec3_origin;
-	idVec3 velocity		= vec3_origin;
-	float  yaw			= 0.0f;
-	int	   turnTime		= 0;
-	idVec3 turnPosition = vec3_origin;
-	idVec3 launchPosition = vec3_origin;
-	int	   launchRank	  = 0;
-
-	void BeginReturn( int now ) {
-		Return( );
-		velocity.Zero( );
-		turnTime	 = now;
-		turnPosition = position;
-	}
-};
-
 struct predictionState_t {
 	rejectedInput_t	 rejected;
 	saberFlight_t	 flight;
@@ -112,6 +95,7 @@ class jkxArenaEmplaced;
 
 class jkxMultiplayerPlayer : public idPlayer {
 public:
+	bool BlockThrownSaber( const idVec3 &point );
 	bool UsingEmplaced( ) const;
 	bool OperatingGun( ) const;
 	void BatonShockMP( int duration );
@@ -709,8 +693,7 @@ private:
 	idEntityPtr<idEntity> downedSaber;
 	int					  retrieveAfter = 0;
 	void CheckThrownSaberDamage( int touched, float distance );
-	bool BlockThrownSaber( const idVec3 &point );
-	bool DeflectHiltJK3MP( idPlayer &defender );
+	bool DeflectHiltJK3MP( idActor &defender );
 
 	struct bladeCommand_t : jkx::saberTraceCommand_t {
 		idVec3 base;

@@ -15,6 +15,12 @@ constexpr int NPCSpawnWaitJK3MP( float seconds ) {
 	return seconds == 0 ? 500 : int( seconds * 1000 );
 }
 
+// NPC_Begin increases the turn rate of Reborn and Shadowtroopers by
+// class, including the cultists carrying a blaster or fighting unarmed.
+constexpr float RebornYawSpeedJK3MP( float rate, int skill ) {
+	return skill == 1 ? rate * 1.25f : skill == 2 ? rate * 1.5f : rate;
+}
+
 constexpr int NPCSpawnHealthJK3MP( int authored, int profile, int skill, bool excluded ) {
 	// NPC_Begin adds a quarter per skill level after truncating that
 	// quarter. A mapper override skips the skill adjustment entirely.

@@ -2,6 +2,7 @@
 
 #include "NPCPain.h"
 #include "../mp/Enhancement.h"
+#include "../mp/FlightState.h"
 #include "../jk3mp/ai/FollowRoute.h"
 #include "../combat/HitRegion.h"
 
@@ -44,6 +45,13 @@ public:
 	void JediPowerUpdateJK3MP( );
 	int JediDefendDamageJK3MP( int damage, const idEntity &attacker, const idEntity &inflictor );
 	jkxSaberMoveController &ArenaSaberMoves( );
+	bool ValidOpponentSP( idEntity *target );
+	bool JediThrowJK3MP( idEntity &target );
+	void JediFlightUpdateJK3MP( );
+
+	const jkx::saberFlight_t &JediFlightJK3MP( ) const {
+		return jediFlightJK3MP;
+	}
 	bool ArenaBladeJK3MP( int index, idVec3 &base, idVec3 &tip );
 	void ReplayEquipmentJK3MP( int clientNum ) const;
 	bool JediParryingJK3MP( ) const;
@@ -160,7 +168,6 @@ protected:
 	static void PlayFallPose( idActor &victim, int fall );
 	void UpdatePatrolOrder( );
 	bool CheckEnemySP( bool checkAlerts = true );
-	bool ValidOpponentSP( idEntity *target );
 	bool CanAttackEnemy( idEntity &target, bool stationary );
 	void RecordShotSP( jkx::weapon_t weapon, bool alternate );
 	void RunAndShootSP( );
@@ -206,7 +213,8 @@ protected:
 		EVENT_DROID_LOOK = idAI::EVENT_MAXEVENTS,
 		EVENT_DROID_HEAD_OFF,
 		EVENT_SABER_ON,
-		EVENT_SABER_OFF
+		EVENT_SABER_OFF,
+		EVENT_HILT_FLIGHT
 	};
 
 	void DroidLookJK3MP( );
@@ -234,6 +242,8 @@ protected:
 	void JediErosionJK3MP( );
 	void JediBehaviorJK3MP( );
 	void JediAdjustStyleJK3MP( int requested );
+	void JediEquipmentStyleJK3MP( );
+	void JediWeaponCommandJK3MP( );
 	void JediCombatEventsJK3MP( );
 	jkx::jediStepMP_t JediCombatDistanceJK3MP( idEntity &target, int reach, bool enemyGrounded );
 	bool JediPowerHoldJK3MP( );
@@ -262,6 +272,13 @@ protected:
 	};
 
 	idAutoPtr<arenaHilt_t> arenaHilts[ 2 ];
+	jkx::saberFlight_t	   jediFlightJK3MP;
+	int					   jediFlightSyncTime = -1;
+	int					   jediFlightWound	  = 0;
+	void SendJediFlightJK3MP( int client ) const;
+	bool ReceiveJediFlightJK3MP( int time, const idBitMsg &msg );
+	void JediFlightDamageJK3MP( int direct, float distance );
+	void PoseFlightJK3MP( arenaHilt_t &hilt, const idDict &def );
 	void PresentHiltsJK3MP( );
 	bool PoseHiltJK3MP( int slot, const idDict &def );
 	void ReplayActorEventJK3MP( int clientNum, int event ) const;

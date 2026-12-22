@@ -63,6 +63,7 @@
 #include "BodyQueue.h"
 #include "Corpse.h"
 #include "DamageContact.h"
+#include "ThrownContact.h"
 #include "Damage.h"
 #include "PlayerDefinition.h"
 #include "../../../framework/ForceTemplate.h"
@@ -2721,7 +2722,7 @@ bool jkxMultiplayerPlayer::SmashThrownSaberJK3MP( idPlayer &attacker, int damage
 	return jkx::SmashHiltJK3MP( damage, extraDefense ) && DeflectHiltJK3MP( attacker );
 }
 
-bool jkxMultiplayerPlayer::DeflectHiltJK3MP( idPlayer &defender ) {
+bool jkxMultiplayerPlayer::DeflectHiltJK3MP( idActor &defender ) {
 	jkx::saberFlight_t &flight = predicted.flight;
 	if ( !gameLocal.isServer || GetGameTitle( ) != jkx::GAME_JK3 || !flight.rank ||
 		 !spawnArgs.GetBool( "saber_active", "1" ) || !weapon || !weapon->IsType( jkxWeaponSaber::Type ) ||
@@ -2731,8 +2732,16 @@ bool jkxMultiplayerPlayer::DeflectHiltJK3MP( idPlayer &defender ) {
 	const int	   now		= gameLocal.time;
 	const idAngles angles	= jkx::FlyingHiltAngles( !SpinningHiltMP( ), viewAngles.ToForward( ), flight.yaw, 800.0f,
 													 now - flight.launchTime );
-	const idVec3   velocity = &defender == this ? flight.velocity : defender.viewAngles.ToForward( ) * 200.0f;
-	jkxDeadSaber  *part		= jkxDeadSaber::MakeDeadSaber( *this, flight.position, velocity, angles, true );
+	idVec3		   velocity = flight.velocity;
+	if ( defender.IsType( jkxNPC::Type ) ) {
+		idVec3 eye;
+		idMat3 axis;
+		defender.GetViewPos( eye, axis );
+		velocity = axis[ 0 ] * 200.0f;
+	} else if ( &defender != this && defender.IsType( idPlayer::Type ) ) {
+		velocity = static_cast<idPlayer &>( defender ).viewAngles.ToForward( ) * 200.0f;
+	}
+	jkxDeadSaber *part = jkxDeadSaber::MakeDeadSaber( *this, flight.position, velocity, angles, true );
 	if ( !part ) {
 		return false;
 	}
@@ -3265,110 +3274,32 @@ bool jkxMultiplayerPlayer::BlockThrownSaber( const idVec3 &point ) {
 	return true;
 }
 
-static bool ThrownSaberVisibleMP( const idVec3 &position, const idVec3 &origin ) {
-	const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( position );
-	const bool		  visible = gameLocal.pvs.InCurrentPVS( pvs, origin );
-	gameLocal.pvs.FreeCurrentPVS( pvs );
-	return visible;
-}
-
 void jkxMultiplayerPlayer::CheckThrownSaberDamage( int touched, float distance ) {
-	jkx::saberFlight_t &flight = predicted.flight;
+	jkx::saberFlight_t &flight	= predicted.flight;
 	const bool			academy = GetGameTitle( ) == jkx::GAME_JK3;
-	const bool			direct	= touched != ENTITYNUM_NONE;
 	const bool			spinning =
 		academy ? SpinningHiltMP( ) : jkx::SaberSpinMP( false, flight.returning, distance, false, false );
-	const float radius = spinning || flight.turnTime == gameLocal.time ? 50.0f : 30.0f;
-	// thrownSaberTouch addresses only its collision partner. The separate
-	// radius pass scans entity numbers until a hit consumes the wound clock.
-	const int end = direct ? touched + 1 : gameLocal.num_entities;
-	for ( int i = direct ? touched : 0; i >= 0 && i < end && i < ENTITYNUM_WORLD; ++i ) {
-		idEntity *target = gameLocal.entities[ i ];
-		if ( !target || target == this || !target->fl.takedamage || target->health <= 0 ||
-			 target->GetInstance( ) != GetInstance( ) ) {
-			continue;
-		}
-		idPlayer *player = target->IsType( idPlayer::Type ) ? static_cast<idPlayer *>( target ) : NULL;
-		if ( player && ( player->spectating || jkx::DuelIsolatedMP( *this, *player ) ) ) {
-			continue;
-		}
-		idVec3		origin = player ? jkx::OutcastActorOrigin( *player ) : target->GetPhysics( )->GetOrigin( );
-		const float gap	   = ( origin - flight.position ).Length( );
-		if ( player && d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
-			gameLocal.Printf( "JKX_REACH time=%d target=%d x=%.1f vx=%.1f gap=%.1f radius=%.1f replay=%d\n",
-							  gameLocal.time, i, origin.x, target->GetPhysics( )->GetLinearVelocity( ).x, gap, radius,
-							  gameLocal.RemotePredictionTics( ) );
-		}
-		const bool visible = gap < ( direct ? 256.0f : radius ) && ThrownSaberVisibleMP( flight.position, origin );
-		if ( !jkx::ThrowReachMP( academy, direct, player != NULL, gap, radius, visible ) ) {
-			continue;
-		}
-		const bool mover = target->IsType( idMover::Type ) || target->IsType( idMover_Binary::Type ) ||
-						   target->IsType( idMover_Periodic::Type ) || target->IsType( jkxSiegeBrush::Type );
-		if ( academy && mover ) {
-			origin = target->GetPhysics( )->GetAbsBounds( ).GetCenter( );
-		}
-		trace_t sight;
-		gameLocal.TracePoint( this, sight, flight.position, origin, MASK_SHOT_BOUNDINGBOX | CONTENTS_CORPSE, this );
-		if ( sight.fraction < 1 && sight.c.entityNum != i ) {
-			continue;
-		}
-		if ( gameLocal.isClient ) {
-			predictedTurnTime	  = gameLocal.time;
-			predictedTurnPosition = flight.position;
-			flight.BeginReturn( gameLocal.time );
+	const idDict		  *primary = academy ? jkx::SaberDefinition( spawnArgs.GetString( "sab_primary" ) ) : NULL;
+	jkx::thrownContactMP_t contact;
+	if ( !jkx::ThrownContactMP( *this, flight, touched, spinning, primary, contact ) ) {
+		return;
+	}
+	if ( gameLocal.isClient ) {
+		predictedTurnTime	  = gameLocal.time;
+		predictedTurnPosition = flight.position;
+		flight.BeginReturn( gameLocal.time );
+		return;
+	}
+	if ( contact.guard && academy ) {
+		const int rank = ForceRank( "saber_throw" );
+		const int roll = contact.defense == rank ? jk2::RandomInteger( gameLocal.random, 10 ) + 1 : 0;
+		if ( jkx::ThrownKnockdownJK3MP( contact.defense, rank, roll ) && DeflectHiltJK3MP( *contact.guard ) ) {
 			return;
 		}
-		const idDict *primary = academy ? jkx::SaberDefinition( spawnArgs.GetString( "sab_primary" ) ) : NULL;
-		const jkx::saberImpact_t impact( *this, 0, *target, jkx::SaberImpulseFlagsMP( *this, 0 ) );
-		idVec3					 direction = sight.endpos - ( academy && !player ? origin : flight.position );
-		if ( !direction.Normalize( ) && player ) {
-			direction.Set( 0, 1, 0 );
-		}
-		if ( player ) {
-			jkxMultiplayerPlayer *guard =
-				player->IsType( jkxMultiplayerPlayer::Type ) ? static_cast<jkxMultiplayerPlayer *>( player ) : NULL;
-			const bool block = guard && guard->BlockThrownSaber( sight.endpos );
-			if ( d_predictionLog.GetBool( ) && block ) {
-				gameLocal.Printf( "JKX_THROW_CONTACT slot=%d time=%d target=%d block=1 hp=%d\n", entityNumber,
-								  gameLocal.time, i, player->health );
-			}
-			if ( block && academy ) {
-				const int defense = guard->ForceRank( "saber_defense" );
-				const int rank	  = ForceRank( "saber_throw" );
-				const int roll	  = defense == rank ? jk2::RandomInteger( gameLocal.random, 10 ) + 1 : 0;
-				if ( jkx::ThrownKnockdownJK3MP( defense, rank, roll ) && DeflectHiltJK3MP( *guard ) ) {
-					return;
-				}
-			}
-			if ( !block ) {
-				const idDict *def = gameLocal.FindEntityDefDict( "damage_saber_1", false );
-				if ( !def || def->GetFloat( "damage" ) <= 0 ) {
-					continue;
-				}
-				const int			before = player->health;
-				const jkx::hitLoc_t region = jkx::GetHitLocation( *player, INVALID_JOINT, &sight.endpos );
-				jkx::DamageAtContactMP( *player, this, this, direction, "damage_saber_1",
-										30.0f / def->GetFloat( "damage" ), INVALID_JOINT, sight.endpos );
-				SaberHitMP( *target, sight.endpos, sight.c.normal, 30, true );
-				if ( player->health <= 0 && ( !primary || !primary->GetBool( "noDismemberment" ) ) ) {
-					jkxSeveredLimb::CheckForDismembermentMP( *player, region, sight.endpos, before - player->health,
-															 NULL );
-				}
-				if ( d_predictionLog.GetBool( ) ) {
-					gameLocal.Printf( "JKX_THROW_CONTACT slot=%d time=%d target=%d block=0 hp=%d\n", entityNumber,
-									  gameLocal.time, i, player->health );
-				}
-			}
-		} else {
-			target->Damage( this, this, direction, "damage_saber_brush", 5.0f, INVALID_JOINT );
-			SaberHitMP( *target, sight.endpos, sight.c.normal, 5, true );
-		}
-		saberAttackWound = gameLocal.time + 500;
-		if ( !flight.returning ) {
-			flight.BeginReturn( gameLocal.time );
-		}
-		return;
+	}
+	saberAttackWound = gameLocal.time + 500;
+	if ( !flight.returning ) {
+		flight.BeginReturn( gameLocal.time );
 	}
 }
 
@@ -4268,19 +4199,8 @@ jkx::saberMoveName_t jkxMultiplayerPlayer::NeutralCutMP( ) const {
 	return move;
 }
 
-// PM_CanBackstab and PM_CheckEnemyPresence deliberately use the first
-// player-solid obstruction. A teammate also counts in predicted movement.
 static bool SaberTargetMP( idPlayer &actor, const idVec3 &direction, bool mirror, bool academy ) {
-	const idVec3 origin = jkx::OutcastActorOrigin( actor );
-	const idVec3 extent = mirror ? idVec3( 12, 12, 12 ) : idVec3( 15, 15, 8 );
-	trace_t		 hit;
-	gameLocal.TraceBounds( &actor, hit, origin, origin + direction * ( mirror ? 100.0f : 128.0f ),
-						   idBounds( -extent, extent ), MASK_PLAYERSOLID, &actor );
-	if ( hit.fraction >= 1.0f || hit.c.entityNum < 0 || hit.c.entityNum >= ENTITYNUM_WORLD ) {
-		return false;
-	}
-	idEntity *target = gameLocal.entities[ hit.c.entityNum ];
-	return target && ( target->IsType( idPlayer::Type ) || ( academy && target->IsType( idAI::Type ) ) );
+	return jkxSaberMoveController::SaberTargetMP( actor, direction, mirror, academy );
 }
 
 jkx::saberMoveName_t jkxMultiplayerPlayer::SaberAttackForMovementMP( int style, jkx::saberMoveName_t current,

@@ -151,6 +151,9 @@ public:
 		return phase == PHASE_START || phase == PHASE_STRIKE || phase == PHASE_SPECIAL || phase == PHASE_TRANSITION;
 	}
 
+	static jkx::saberMoveName_t DualAttackNPCJK3SP( idActor &actor, jkx::saberMoveName_t move, int rank,
+													bool controlled );
+	static bool SaberTargetMP( idActor &actor, const idVec3 &direction, bool mirror, bool academy );
 	bool AttackNPCJK3MP( idActor &actor, jkx::saberMoveName_t move, int style );
 	void UpdateNPCJK3MP( idActor &actor, int style );
 	static void ResolveNPCJK3MP( );

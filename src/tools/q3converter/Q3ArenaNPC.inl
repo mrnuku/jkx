@@ -78,14 +78,17 @@ static void BeastCues( const idStr &model, const idStr &root, idDict &samples, i
 	}
 }
 
+struct arenaMedia_t {
+	idStr key;
+	idStr model;
+	idStr fields;
+};
+
 // R5-D2 shares R2-D2's animation bank. Infantry uses the Academy MP player
 // skeleton and channels with the skin and scale from the selected NPC profile.
-static bool ExportArenaNPC( const char *base, const char *scene, const char *role, assetSet_t &assets, idStr &decl,
-							uint64_t &work, uint64_t &output, idList<idStr> &owned, bool campaign = false ) {
-	idDict profile;
-	if ( !ReadArenaNPCProfile( assets, role, profile, campaign ) ) {
-		return false;
-	}
+static bool ExportArenaMedia( const char *base, const char *scene, const char *role, assetSet_t &assets, idStr &decl,
+							  uint64_t &work, uint64_t &output, idList<idStr> &owned, bool campaign,
+							  const idDict &profile, arenaMedia_t &media ) {
 	const idStr model	 = profile.GetString( "playerModel" );
 	const idStr skin	 = profile.GetString( "customSkin", "default" );
 	const idStr name	 = idStr( outputNamespace.assets ) + "_" + scene + "_npc_" + role;
@@ -113,7 +116,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	const char *const	 names[]   = { "*r_hand", "*l_hand", "*head_eyes", "*head_mouth" };
 	// Wampa attacks use both hands. Its *head_eyes triangle blends two
 	// bones and belongs to the optional sight export, not a rigid combat bolt.
-	const int tagCount = boba || saber || model == "wampa" ? 2 : !beast ? 0 : sand ? 1 : 4;
+	const int tagCount = boba || saber || model == "cultist" || model == "wampa" ? 2 : !beast ? 0 : sand ? 1 : 4;
 	for ( int i = 0; i < tagCount; ++i ) {
 		tags[ i ].tagName = sand ? "*mouth" : names[ i ];
 	}
@@ -141,13 +144,21 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	if ( !ReadGameplayClipLibrary( path + ".q3anims", clips, &counts, &first ) ) {
 		return false;
 	}
-	idStr fields;
+	idStr	   &fields	  = media.fields;
 	const char *jediVoice = profile.GetString( "sndjedi" );
-	if ( beast || model == "howler" || ( saber && *jediVoice ) ) {
+	const bool	jedi	  = saber || model == "cultist";
+	if ( jedi && *jediVoice && idGameDirPolicy::IsPortableSegment( jediVoice ) ) {
+		assetReference_t sample;
+		if ( !assets.Find( idStr( "sound/chars/" ) + jediVoice + "/misc/jdetected1.mp3", sample ) ) {
+			common->Warning( "jkxQ3Convert: arena voice absent: %s has no Jedi bank %s", role, jediVoice );
+			jediVoice = "";
+		}
+	}
+	if ( beast || model == "howler" || ( jedi && *jediVoice ) ) {
 		const idStr root = outputNamespace.Assets( "sound" ) + stem;
 		idStr		shaders;
 		idDict		samples;
-		if ( saber ) {
+		if ( jedi ) {
 			// cg_event uses the Jedi bank for EV_JDETECTED, EV_JCHASE and
 			// EV_JLOST. A secondary hilt does not change the NPC's speaker.
 			if ( !idGameDirPolicy::IsPortableSegment( jediVoice ) ) {
@@ -244,11 +255,12 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		fields += "\"fx_fthrw\" \"effects/jk3/boba/fthrw\"\n";
 		fields += va( "\"snd_change\" \"%s\"\n", root.c_str( ) );
 	}
-	if ( saber ) {
+	if ( jedi ) {
 		// Jedi_TryJump chooses the pose by rank. Preserve the equipped
 		// hilt names so the server can query blade zero in the saber decl.
 		const char *const jumpPoses[] = { "BOTH_FORCEJUMP1", "BOTH_FLIP_F",			"BOTH_FORCEPUSH",
-										  "BOTH_FORCEPULL",	 "BOTH_FORCEGRIP_HOLD", "BOTH_FORCELIGHTNING_HOLD" };
+										  "BOTH_FORCEPULL",	 "BOTH_FORCEGRIP_HOLD", "BOTH_FORCELIGHTNING_HOLD",
+										  "BOTH_SABERPULL",	 "BOTH_MELEE1",			"BOTH_MELEE2" };
 		for ( const char *pose : jumpPoses ) {
 			const char *clip = clips.GetString( pose );
 			if ( !*clip ) {
@@ -256,39 +268,6 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 			}
 			decl += va( "anim %s \"%s\"\n", pose, clip );
 		}
-		const char *const hilts[] = { "saber", "saber2" };
-		for ( const char *key : hilts ) {
-			const char *value = profile.GetString( key );
-			if ( *value ) {
-				if ( !idGameDirPolicy::IsPortableSegment( value ) ) {
-					return false;
-				}
-				fields += va( "\"%s\" \"%s\"\n", key, value );
-			}
-		}
-	}
-	if ( !campaign && ( saber || boba ) ) {
-		// Academy MP NPC_ParseParms caps both the Force ranks and the last
-		// saberStyle at five, even for the dual and staff profiles (6 and 7).
-		static const struct powerField_t {
-			const char *source;
-			const char *key;
-		} powers[] = {
-			{ "FP_LEVITATION", "force_jump_level" },	 { "FP_PUSH", "force_push_level" },
-			{ "FP_PULL", "force_pull_level" },			 { "FP_GRIP", "force_grip_level" },
-			{ "FP_DRAIN", "force_drain_level" },		 { "FP_LIGHTNING", "force_lightning_level" },
-			{ "FP_HEAL", "force_heal_level" },			 { "FP_SPEED", "force_speed_level" },
-			{ "FP_RAGE", "force_rage_level" },			 { "FP_ABSORB", "force_absorb_level" },
-			{ "FP_PROTECT", "force_protect_level" },	 { "FP_SEE", "force_sight_level" },
-			{ "FP_TELEPATHY", "force_mindtrick_level" }, { "FP_SABERTHROW", "force_saberthrow_level" },
-		};
-
-		for ( const powerField_t &power : powers ) {
-			fields += va( "\"%s\" \"%d\"\n", power.key, idMath::ClampInt( 0, 5, profile.GetInt( power.source ) ) );
-		}
-		fields += va( "\"saber_defense\" \"%d\"\n", idMath::ClampInt( 0, 5, profile.GetInt( "FP_SABER_DEFENSE" ) ) );
-		fields += va( "\"saber_offense\" \"%d\"\n", idMath::ClampInt( 0, 5, profile.GetInt( "FP_SABER_OFFENSE" ) ) );
-		fields += va( "\"saberAnimLevel\" \"%d\"\n", idMath::ClampInt( 0, 5, profile.GetInt( "saberStyle" ) ) );
 	}
 	if ( humanoid ) {
 		decl += playerChannels;
@@ -337,25 +316,10 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 			decl += commands.GetString( reaction );
 		}
 	}
-	const int width	 = profile.GetInt( "width", "15" );
-	const int height = profile.GetInt( "height", "64" );
-	if ( width < 1 || height < 1 || width > 1024 || height > 2048 ) {
-		return false;
-	}
-	decl += "}\nentityDef " + name + " {\n";
-	if ( campaign ) {
-		decl += va( "\"spawnclass\" \"%s\"\n\"title\" \"jk3\"\n\"team\" \"1\"\n\"use_combat_bbox\" \"1\"\n",
-					sand ? "jkxSandCreature" : "jkxBeast" );
-		if ( mutant ) {
-			decl += "\"spawnflags\" \"1\"\n";
-		}
-	} else {
-		decl += "\"spawnclass\" \"jkxNPC\"\n\"title\" \"jk3\"\n\"networkSync\" \"1\"\n";
-	}
 	if ( tagCount ) {
-		decl += fields;
+
 		if ( beast ) {
-			decl += va( "\"beast_scale\" \"%g\"\n", scale );
+			fields += va( "\"beast_scale\" \"%g\"\n", scale );
 		}
 		for ( int i = 0; i < tagCount; ++i ) {
 			const skeletalAttachment_t &tag = tags[ i ];
@@ -363,11 +327,116 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 			if ( tag.joint.IsEmpty( ) || tag.joint.Find( '"' ) >= 0 ) {
 				return false;
 			}
-			decl += va( "\"%s_joint\" \"%s\"\n\"%s_offset\" \"%s\"\n\"%s_angles\" \"%s\"\n", key, tag.joint.c_str( ),
-						key, tag.offset.ToString( 8 ), key, tag.angles.ToString( 8 ) );
+			fields += va( "\"%s_joint\" \"%s\"\n\"%s_offset\" \"%s\"\n\"%s_angles\" \"%s\"\n", key, tag.joint.c_str( ),
+						  key, tag.offset.ToString( 8 ), key, tag.angles.ToString( 8 ) );
 		}
 	}
-	decl += "\"model\" \"" + name + "_model\"\n\"npc_type\" \"" + role + "\"\n\"npc_class\" \"" + kind + "\"\n";
+	decl += "}\n";
+	media.model = name + "_model";
+	return true;
+}
+
+static bool ExportArenaNPC( const char *base, const char *scene, const char *role, assetSet_t &assets, idStr &decl,
+							uint64_t &work, uint64_t &output, idList<idStr> &owned, bool campaign = false,
+							idList<arenaMedia_t> *cache = NULL ) {
+	idDict profile;
+	if ( !ReadArenaNPCProfile( assets, role, profile, campaign ) ) {
+		return false;
+	}
+	const idStr model = profile.GetString( "playerModel" );
+	const idStr skin  = profile.GetString( "customSkin", "default" );
+	const idStr name  = idStr( outputNamespace.assets ) + "_" + scene + "_npc_" + role;
+	const bool	boba  = model == "boba_fett";
+	const bool	saber = !campaign && profile.FindKey( "saber" );
+	const float scale = profile.GetFloat( "scale", "100" ) / 100.0f;
+	idStr		kind  = profile.GetString( "class" );
+	kind.StripLeading( "class_" );
+	if ( !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( skin ) ||
+		 !idGameDirPolicy::IsPortableSegment( kind ) || !( scale > 0 && scale <= 10 ) ) {
+		return false;
+	}
+	// One mesh, clip set and voice bank can serve many combat profiles.
+	// Keep every hilt, style, rank and equipment decision on the actor.
+	const idStr			key = va( "%s/%s/%s/%s/%s/%d", model.c_str( ), skin.c_str( ), kind.c_str( ),
+								  profile.GetString( "scale", "100" ), profile.GetString( "sndjedi" ), int( saber ) );
+	arenaMedia_t		local;
+	const arenaMedia_t *media = NULL;
+	if ( cache ) {
+		for ( int i = 0; i < cache->Num( ); ++i ) {
+			if ( ( *cache )[ i ].key == key ) {
+				media = &( *cache )[ i ];
+				break;
+			}
+		}
+	}
+	if ( !media ) {
+		local.key = key;
+		if ( !ExportArenaMedia( base, scene, role, assets, decl, work, output, owned, campaign, profile, local ) ) {
+			return false;
+		}
+		if ( cache ) {
+			cache->Append( local );
+		}
+		media = &local;
+	}
+	idStr fields = media->fields;
+	if ( !campaign && !idStr::Icmp( profile.GetString( "weapon" ), "WP_MELEE" ) ) {
+		for ( int i = 1; i <= 4; ++i ) {
+			fields += va( "\"snd_kick%d\" \"jkx/jk2/melee/punch%d\"\n", i, i );
+		}
+	}
+	if ( saber ) {
+		const char *const hilts[] = { "saber", "saber2" };
+		for ( const char *key : hilts ) {
+			const char *value = profile.GetString( key );
+			if ( *value ) {
+				if ( !idGameDirPolicy::IsPortableSegment( value ) ) {
+					return false;
+				}
+				fields += va( "\"%s\" \"%s\"\n", key, value );
+			}
+		}
+	}
+	if ( !campaign && ( saber || boba || model == "cultist" ) ) {
+		// Academy MP NPC_ParseParms caps both the Force ranks and the last
+		// saberStyle at five, even for the dual and staff profiles (6 and 7).
+		static const struct powerField_t {
+			const char *source;
+			const char *key;
+		} powers[] = {
+			{ "FP_LEVITATION", "force_jump_level" },	 { "FP_PUSH", "force_push_level" },
+			{ "FP_PULL", "force_pull_level" },			 { "FP_GRIP", "force_grip_level" },
+			{ "FP_DRAIN", "force_drain_level" },		 { "FP_LIGHTNING", "force_lightning_level" },
+			{ "FP_HEAL", "force_heal_level" },			 { "FP_SPEED", "force_speed_level" },
+			{ "FP_RAGE", "force_rage_level" },			 { "FP_ABSORB", "force_absorb_level" },
+			{ "FP_PROTECT", "force_protect_level" },	 { "FP_SEE", "force_sight_level" },
+			{ "FP_TELEPATHY", "force_mindtrick_level" }, { "FP_SABERTHROW", "force_saberthrow_level" },
+		};
+
+		for ( const powerField_t &power : powers ) {
+			fields += va( "\"%s\" \"%d\"\n", power.key, idMath::ClampInt( 0, 5, profile.GetInt( power.source ) ) );
+		}
+		fields += va( "\"saber_defense\" \"%d\"\n", idMath::ClampInt( 0, 5, profile.GetInt( "FP_SABER_DEFENSE" ) ) );
+		fields += va( "\"saber_offense\" \"%d\"\n", idMath::ClampInt( 0, 5, profile.GetInt( "FP_SABER_OFFENSE" ) ) );
+		fields += va( "\"saberAnimLevel\" \"%d\"\n", idMath::ClampInt( 0, 5, profile.GetInt( "saberStyle" ) ) );
+	}
+	const int width	 = profile.GetInt( "width", "15" );
+	const int height = profile.GetInt( "height", "64" );
+	if ( width < 1 || height < 1 || width > 1024 || height > 2048 ) {
+		return false;
+	}
+	decl += "entityDef " + name + " {\n";
+	if ( campaign ) {
+		decl += va( "\"spawnclass\" \"%s\"\n\"title\" \"jk3\"\n\"team\" \"1\"\n\"use_combat_bbox\" \"1\"\n",
+					model == "sand_creature" ? "jkxSandCreature" : "jkxBeast" );
+		if ( model == "mutant_rancor" ) {
+			decl += "\"spawnflags\" \"1\"\n";
+		}
+	} else {
+		decl += "\"spawnclass\" \"jkxNPC\"\n\"title\" \"jk3\"\n\"networkSync\" \"1\"\n";
+	}
+	decl += fields;
+	decl += "\"model\" \"" + media->model + "\"\n\"npc_type\" \"" + role + "\"\n\"npc_class\" \"" + kind + "\"\n";
 	decl += va( "\"mins\" \"-%d -%d 0\"\n\"maxs\" \"%d %d %d\"\n", width, width, width, width, height );
 	decl += va( "\"eye_height\" \"%d\"\n\"npc_profile_health\" \"%d\"\n\"health\" \"%d\"\n", height - 4,
 				profile.GetInt( "health" ), profile.GetInt( "health", "100" ) );
@@ -441,9 +510,10 @@ static void ExportArenaCast( const char *base ) {
 	if ( !OpenSources( base, assets ) ) {
 		return;
 	}
+	idList<arenaMedia_t> cache;
 	bool success = true;
 	for ( const char *role : arenaRoles ) {
-		if ( !ExportArenaNPC( base, "arena", role, assets, decl, work, output, owned ) ) {
+		if ( !ExportArenaNPC( base, "arena", role, assets, decl, work, output, owned, false, &cache ) ) {
 			common->Warning( "jkxQ3Convert: arena profile failed: %s", role );
 			success = false;
 			break;

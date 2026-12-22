@@ -1,4 +1,22 @@
 #include "../../mp/SaberInput.h"
+#include "../../weapon/SaberEquipment.h"
+
+void jkxNPC::JediEquipmentStyleJK3MP( ) {
+	const idDict *primary = ArenaHiltDefinition( spawnArgs, 0 );
+	if ( !primary || !*primary->GetString( "hilt" ) ) {
+		return;
+	}
+	const idDict *secondary = ArenaHiltDefinition( spawnArgs, 1 );
+	const bool	  dual		= secondary && *secondary->GetString( "hilt" );
+	const bool	  staff		= jkx::HiltStyleJK3( primary->GetString( "saberStyle" ) ) == 7;
+	const int	  single	= jkx::HiltStyleJK3( primary->GetString( "singleBladeStyle" ) );
+	const int	  current	= spawnArgs.GetInt( "saberAnimLevel" );
+	const int	  style =
+		jkx::JediEquipmentStyleJK3MP( current, dual, staff, single, spawnArgs.GetInt( "saberHolstered" ) );
+	if ( current != style ) {
+		spawnArgs.SetInt( "saberAnimLevel", style );
+	}
+}
 
 void jkxNPC::JediAdjustStyleJK3MP( int requested ) {
 	const bool			  hostile = jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Enemy;
@@ -136,7 +154,7 @@ void jkxNPC::JediFinishAttackJK3MP( ) {
 		jediUpJK3MP = -127;
 	}
 	const jkx::saberMoveName_t pose = static_cast<jkx::saberMoveName_t>( spawnArgs.GetInt( "saberMove" ) );
-	if ( jkx::SaberInBrokenParry( pose ) || jkx::JediFlyingBladeJK3MP( spawnArgs ) ) {
+	if ( jkx::SaberInBrokenParry( pose ) ) {
 		jediAttackJK3MP = false;
 	}
 	if ( spawnArgs.GetBool( "dontFire" ) ||
@@ -147,14 +165,17 @@ void jkxNPC::JediFinishAttackJK3MP( ) {
 	}
 	// The controller advances after idAI::Think. On the exact frame a
 	// windup ends, let it commit the strike before accepting another cut.
-	const bool busy = spawnArgs.GetInt( "weaponUntil" ) > now ||
-					  ( arenaSaberMoves.get( ) && arenaSaberMoves->Phase( ) == jkxSaberMoveController::PHASE_START );
+	const bool busy =
+		spawnArgs.GetInt( "weaponUntil" ) > now ||
+		( arenaSaberMoves.get( ) && ( arenaSaberMoves->Phase( ) == jkxSaberMoveController::PHASE_START ||
+									  arenaSaberMoves->Phase( ) == jkxSaberMoveController::PHASE_TRANSITION ) );
 	if ( busy || jediAttackJK3MP || jediAltAttackJK3MP ) {
 		spawnArgs.SetInt( "saberLevelDebounce", now + 1000 + JediRandomJK3MP( 4001 ) );
 	} else if ( jkx::TimerDone( spawnArgs, "saberLevelDebounce", now ) && !JediRandomJK3MP( 11 ) ) {
 		JediAdjustStyleJK3MP( 1 + JediRandomJK3MP( 3 ) );
 		spawnArgs.SetInt( "saberLevelDebounce", now + 3000 + JediRandomJK3MP( 7001 ) );
 	}
+	JediEquipmentStyleJK3MP( );
 	if ( !jediAttackJK3MP ) {
 		return;
 	}
@@ -164,10 +185,27 @@ void jkxNPC::JediFinishAttackJK3MP( ) {
 		AddVoiceEventJK3MP( "snd_combat", 1 + JediRandomJK3MP( 3 ), 1000 );
 	}
 	SaberActiveJK3MP( true, true );
-	if ( busy || !spawnArgs.GetBool( "saber_active" ) || spawnArgs.GetInt( "forceHandExtend" ) ||
-		 spawnArgs.GetInt( "saberLockTime" ) >= now ) {
+}
+
+// ClientThink receives both saber buttons after the AI has finished
+// choosing its force action, facing and movement for this command.
+void jkxNPC::JediWeaponCommandJK3MP( ) {
+	const int now = gameLocal.time;
+	if ( ( !jediAttackJK3MP && !jediAltAttackJK3MP ) || spawnArgs.GetInt( "weaponUntil" ) > now ||
+		 arenaSaberMoves->Phase( ) == jkxSaberMoveController::PHASE_START ||
+		 arenaSaberMoves->Phase( ) == jkxSaberMoveController::PHASE_TRANSITION ||
+		 spawnArgs.GetInt( "forceHandExtend" ) || spawnArgs.GetInt( "saberLockTime" ) >= now ||
+		 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER || !GetEnemy( ) || GetEnemy( )->health <= 0 ) {
 		return;
 	}
+	if ( jediAltAttackJK3MP && JediThrowJK3MP( *GetEnemy( ) ) ) {
+		return;
+	}
+	const jkx::saberMoveName_t pose = static_cast<jkx::saberMoveName_t>( spawnArgs.GetInt( "saberMove" ) );
+	if ( !jediAttackJK3MP || !spawnArgs.GetBool( "saber_active" ) || jkx::SaberInBrokenParry( pose ) ) {
+		return;
+	}
+	const int				   style   = spawnArgs.GetInt( "saberAnimLevel" );
 	jkx::saberMoveName_t	   attack  = jkx::LS_NONE;
 	const jkx::saberMoveName_t current = jediCounterJK3MP != jkx::LS_NONE ? jediCounterJK3MP : pose;
 	if ( current >= jkx::LS_PARRY_UP && current <= jkx::LS_REFLECT_LL ) {
@@ -176,14 +214,8 @@ void jkxNPC::JediFinishAttackJK3MP( ) {
 	if ( attack == jkx::LS_NONE && jediForwardJK3MP < 0 && !jediRightJK3MP &&
 		 !jkx::SpecialAttackForVariant( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
 										jkx::gameVariant_t::JK3MP ) ) {
-		const idVec3 origin = jkx::OutcastActorOrigin( *this );
-		const idVec3 extent( 15, 15, 8 );
-		trace_t		 trace;
-		gameLocal.TraceBounds( this, trace, origin, origin - viewAxis[ 0 ] * 128, idBounds( -extent, extent ),
-							   MASK_PLAYERSOLID, this );
-		const idEntity *hit = gameLocal.GetTraceEntity( trace );
-		attack =
-			jkx::RearSaberAttack( style, move.fl.crouching || jediUpJK3MP < 0, hit && hit->IsType( idActor::Type ) );
+		const bool behind = jkxSaberMoveController::SaberTargetMP( *this, -viewAxis[ 0 ], false, true );
+		attack			  = jkx::RearSaberAttack( style, move.fl.crouching || jediUpJK3MP < 0, behind );
 	}
 	if ( attack == jkx::LS_NONE ) {
 		// Academy uses an overhead for a neutral opener.

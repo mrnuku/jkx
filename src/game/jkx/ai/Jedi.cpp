@@ -438,16 +438,24 @@ void jkxJedi::Spawn( ) {
 						  spawnArgs.GetString( "npc_rank" ), saberAnimLevel );
 	}
 	move.fl.allowDirectional = true;
+	if ( academy ) {
+		// NPC_SetMiscDefaultData assigns SCF_DONT_FIRE by archetype. Losing
+		// a saber does not turn an ordinary Reborn into a Force specialist.
+		if ( !idStr::Icmp( type, "emperor" ) || !idStr::Icmp( type, "cultist_grip" ) ||
+			 !idStr::Icmp( type, "cultist_drain" ) || !idStr::Icmp( type, "cultist_lightning" ) ) {
+			spawnArgs.SetBool( "no_ranged_fire", true );
+		}
+		if ( !idStr::Icmp( type, "cultist_destroyer" ) ) {
+			spawnArgs.SetBool( "ignore_alerts", true );
+			spawnArgs.SetBool( "ignore_pain", true );
+		}
+	}
 	// A scripted WP_NONE recipient has no hilt until Pickup_Weapon equips it.
 	if ( !spawnArgs.GetBool( "saber_equipped", "1" ) ) {
 		if ( spawnArgs.GetBool( "matchPlayerWeapon" ) ) {
 			return;
 		}
-		if ( AcademyBehavior( ) ) {
-			spawnArgs.SetBool( "no_ranged_fire", true );
-			return;
-		}
-		if ( spawnArgs.GetBool( "weapon_none" ) ) {
+		if ( academy || spawnArgs.GetBool( "weapon_none" ) ) {
 			return;
 		}
 	}
@@ -819,7 +827,9 @@ void jkxJedi::OnDeath( ) {
 		StopSound( SND_CHANNEL_POWERUP, false );
 	}
 	EndSpecialJK3( );
-	if ( IsShadowtrooper( ) ) {
+	// Academy's Reborn masters share the class, but carry no cloak crystal.
+	if ( jkx::JediCloakSP( AcademyBehavior( ), IsShadowtrooper( ),
+						   !idStr::Icmpn( spawnArgs.GetString( "npc_type" ), "shadowtrooper", 13 ) ) ) {
 		SetCloaked( false );
 		idDict args;
 		args.Set( "classname", "ammo_force" );
@@ -973,6 +983,10 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 bool jkxJedi::StartMove( jkx::saberMoveName_t move, jkxSaberMoveController::event_t event ) {
 	const int previous = saberAnimLevel;
 	saberAnimLevel	   = spawnArgs.GetInt( "saberAnimLevel", va( "%d", previous ) );
+	if ( AcademyBehavior( ) && saberAnimLevel == 6 ) {
+		move =
+			jkxSaberMoveController::DualAttackNPCJK3SP( *this, move, Rank( ), spawnArgs.GetBool( "playerControlled" ) );
+	}
 	const bool flip	   = move == jkx::LS_A_FLIP_STAB || move == jkx::LS_A_FLIP_SLASH;
 	const bool special = ( move >= jkx::LS_KICK_F && move <= jkx::LS_KICK_L_AIR ) ||
 						 ( move >= jkx::LS_DUAL_SPIN_PROTECT && move <= jkx::LS_A3_SPECIAL );
@@ -1614,6 +1628,19 @@ bool jkxJedi::CheckForEnemy( bool useFov, bool force ) {
 	enemy.checkTime = gameLocal.time;
 	if ( leader ) {
 		return FindFollowerEnemy( );
+	}
+	if ( AcademyBehavior( ) && jkx::ForceClass( *this, "reborn" ) &&
+		 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER ) {
+		// NPC_BSJedi_Default sends a bladeless Reborn through infantry
+		// stealth detection rather than waiting while a Jedi watches.
+		if ( spawnArgs.GetInt( "mind_trick_until" ) > gameLocal.time ) {
+			return false;
+		}
+		if ( spawnArgs.GetBool( "look_for_enemies", "1" ) && CheckPlayerTeamStealth( ) ) {
+			return true;
+		}
+		idEntity *alert = AlertOpponent( false );
+		return alert && SetEnemy( alert );
 	}
 
 	idActor		*best	  = NULL;
