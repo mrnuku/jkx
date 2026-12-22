@@ -5146,3 +5146,7 @@ Academy SP `ui/datapadmoves.menu` uses its own datapad2 background. Native campa
 ### S9 Moves playback
 
 [Academy Moves demonstrations](jkx-presentation-source-inventory.md#academy-moves-demonstrations) connects the SP menu to the shared preview. The selected style determines the demonstration hilts. Only the campaign page advances multipart moves and returns to stance on the UI clock. MP still uses the independent preview path without campaign input. The pending MP editor remains separate.
+
+### S9 Academy multiplayer menu media
+
+The native saber-menu pass imports ui/jamp/ingame_saber.menu dependencies. The background follows the menu_box_ingame shader to menu_box_dark. The title, selection highlight, six swatches and three selection sounds are independent of SP datapad assets. The four retail MENUS tables supply ten controls and fourteen hilt names. The remaining eleven locales carry the same keys in Classic tables. Run convert_yavin.py saber-menu to refresh only this bundle, or sabers to include it with hilt conversion. This stage supplies media only.
