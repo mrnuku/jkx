@@ -71,6 +71,20 @@ static bool AuthoredWalkPath( const idAI &actor, aasPath_t &path, const idVec3 &
 	return true;
 }
 
+// Only live pursuit refreshes the tracked marker. Cost probes and cover
+// searches must not replace the target remembered by a moving follower.
+static bool PathToEntityGoal( idAI &actor, idEntity *target, aasPath_t &path, int from, const idVec3 &origin, int to,
+							  const idVec3 &destination ) {
+	idVec3	   last;
+	const bool recover = target && !gameLocal.isMultiplayer && UsesNPCNavigation( actor ) &&
+						 actor.GetGameTitle( ) == jkx::GAME_JK3 &&
+						 static_cast<jkxNPC &>( actor ).LastRouteGoalJK3( *target, last );
+	if ( actor.PathToGoal( path, from, origin, to, destination ) ) {
+		return true;
+	}
+	return recover && actor.PathToGoal( path, from, origin, actor.PointReachableAreaNum( last ), last );
+}
+
 static bool SteerNPCGoal( idAI &actor, const idVec3 &destination, idVec3 &seek ) {
 	if ( !NPCGoalMove( actor ) ) {
 		return false;
@@ -1413,7 +1427,8 @@ bool idAI::MoveToEnemy( void ) {
 			}
 			moveTarget = pos;
 
-			if ( !PathToGoal( path, myArea, myOrigin, areaNum, pos ) ) {
+			if ( !PathToEntityGoal( *this, enemyHidden ? NULL : enemy.ent.GetEntity( ), path, myArea, myOrigin, areaNum,
+									pos ) ) {
 				// openQ4 MP-26: no walk reaches the enemy, but a jump pad or a
 				// teleporter may: Horde names the one to head for, and walking
 				// into it carries the monster the rest of the way
@@ -1449,9 +1464,14 @@ bool idAI::MoveToEnemy( void ) {
 					}
 					return false;
 				}
-				return false;
+				// Academy arena actors try the actual target and then the
+				// waypoint pair in MoveDirectionJK3MP, even without an AAS path.
+				if ( !gameLocal.isMultiplayer || !UsesNPCNavigation( *this ) ) {
+					return false;
+				}
+			} else {
+				computedPath = true;
 			}
-			computedPath = true;
 		}
 	}
 
@@ -1565,17 +1585,24 @@ bool idAI::MoveToEntity( idEntity *ent, float range ) {
 
 	// See if its posible to get where we want to go
 	areaNum = 0;
-	if ( aas ) {
+	const bool npc = UsesNPCNavigation( *this );
+	if ( npc && gameLocal.isMultiplayer ) {
+		// Defer route choice to the server command, retaining an AAS
+		// fallback if the arena has no authored nodes.
+		areaNum = PointReachableAreaNum( pos );
+	} else if ( aas || npc ) {
 		const idVec3 myOrigin = physicsObj.GetOrigin();
 		areaNum = PointReachableAreaNum( pos );
-		if ( areaNum <= 0 ) {
+		if ( areaNum > 0 ) {
+			aas->PushPointIntoAreaNum( areaNum, pos );
+		} else if ( !npc ) {
 			return false;
 		}
-		aas->PushPointIntoAreaNum( areaNum, pos );
 
 		const int fromArea = PointReachableAreaNum( myOrigin );
-		if ( !PathToGoal( path, fromArea, myOrigin, areaNum, pos ) ) {
-			if ( ent != leader.GetEntity( ) || aifl.scripted || FollowDistance( ) <= 0.0f ||
+		if ( !PathToEntityGoal( *this, ent, path, fromArea, myOrigin, areaNum, pos ) ) {
+			if ( !aas || !fromArea || !areaNum || ent != leader.GetEntity( ) || aifl.scripted ||
+				 FollowDistance( ) <= 0.0f ||
 				 !FollowStepPath( aas, path, fromArea, myOrigin, areaNum, pos, move.travelFlags,
 								  physicsObj.GetMaxStepHeight( ) ) ) {
 				return false;
@@ -2431,7 +2458,10 @@ bool idAI::GetMovePos( idVec3 &seekPos, idReachability** seekReach ) {
 			hasPath = true;
 		} else {
 			areaNum	= PointReachableAreaNum( org );
-			hasPath = PathToGoal( path, areaNum, org, move.toAreaNum, move.moveDest );
+			idEntity *target = move.moveCommand == MOVE_TO_ENTITY					  ? move.goalEntity.GetEntity( )
+							   : move.moveCommand == MOVE_TO_ENEMY && !hordeTargeting ? GetEnemy( )
+																					  : NULL;
+			hasPath			 = PathToEntityGoal( *this, target, path, areaNum, org, move.toAreaNum, move.moveDest );
 			if ( !hasPath && aas && move.toAreaNum && move.moveCommand == MOVE_TO_ENTITY && leader &&
 				 move.goalEntity == leader && !aifl.scripted && FollowDistance( ) > 0.0f ) {
 				hasPath = FollowStepPath( aas, path, areaNum, org, move.toAreaNum, move.moveDest, move.travelFlags,
@@ -2476,6 +2506,18 @@ bool idAI::GetMovePos( idVec3 &seekPos, idReachability** seekReach ) {
 	}
 
 
+	if ( !result && npcGoal && !gameLocal.isMultiplayer ) {
+		// NPC_GetMoveDirectionAltRoute faces the goal on failure. Academy
+		// calls STEER::Stop. Neither substitutes a random wander direction.
+		if ( GetGameTitle( ) == jkx::GAME_JK2 ) {
+			TurnToward( move.moveDest );
+		}
+		move.seekPos			= org;
+		seekPos					= org;
+		move.fl.blocked			= true;
+		move.fl.goalUnreachable = true;
+		return false;
+	}
 	if ( !result && npcGoal && gameLocal.isMultiplayer ) {
 		// The arena navigator checks the hull and tries to bypass a blocker
 		// before giving up. A random wander here would discard its destination.

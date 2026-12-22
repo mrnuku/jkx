@@ -2,6 +2,12 @@
 
 namespace jkx {
 
+// An old marker handle alone cannot distinguish a removed and respawned
+// waypoint. Both the tracked goal and its last known marker must survive.
+constexpr bool MayUseLastWaypointJK3( int goal, int tracked, int node, int savedNode, bool hasCurrent ) {
+	return !hasCurrent && goal && goal == tracked && node && node == savedNode;
+}
+
 enum class directRoute_t {
 	PATH,
 	DIRECT,

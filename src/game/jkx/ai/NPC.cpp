@@ -46,6 +46,7 @@
 #include "../vehicle/Emplaced.h"
 #include "../jk3sp/vehicle/Movement.h"
 #include "../sp/ai/Companion.h"
+#include "../sp/ai/Follow.h"
 #include "../sp/ai/UseResponse.h"
 #include "CeilingTurret.h"
 #include "Jedi.h"
@@ -556,6 +557,9 @@ void jkxNPC::Spawn( ) {
 	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_remove" ) ) {
 		PostEventMS( &AI_CheckRemoval, 0 );
 	}
+	if ( variant == jkx::gameVariant_t::JK2SP || variant == jkx::gameVariant_t::JK3SP ) {
+		MatchPlayerWeaponSP( true );
+	}
 }
 
 void jkxNPC::Event_PostSpawn( ) {
@@ -599,6 +603,7 @@ void jkxNPC::SetNoClipOrder( bool enabled ) {
 	if ( enabled == ( spawnArgs.FindKey( "noClipPreviousMoveType" ) != NULL ) ) {
 		return;
 	}
+	spawnArgs.Delete( "noClipCompletedGoal" );
 	if ( enabled ) {
 		WakeUp( );
 		spawnArgs.SetInt( "noClipPreviousMoveType", static_cast<int>( move.moveType ) );
@@ -625,6 +630,13 @@ void jkxNPC::CustomMove( ) {
 	idEntityPtr<idEntity> goal;
 	goal.SetSpawnId( spawnArgs.GetInt( "noClipGoal" ) );
 	if ( !goal.GetEntity( ) || ReachedGoal( *goal.GetEntity( ) ) ) {
+		if ( goal.GetEntity( ) ) {
+			// NPC_BSNoClip calls UpdateGoal. A moving target must not
+			// restart a completed order when it later leaves the volume.
+			spawnArgs.SetInt( "noClipCompletedGoal", goal.GetSpawnId( ) );
+			spawnArgs.Delete( "noClipGoal" );
+			spawnArgs.SetInt( "goalTime", gameLocal.time );
+		}
 		physicsObj.SetLinearVelocity( vec3_origin );
 		return;
 	}
@@ -897,7 +909,7 @@ stateResult_t jkxNPC::State_Torso_ForcedMarch( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
-// Outcast NPC_BSJump aims at an apex above the higher endpoint, including
+// NPC_BSJump aims at an apex above the higher endpoint, including
 // its horizontal correction for unequal elevations.
 static idVec3 ScriptJumpVelocity( const idVec3 &start, const idVec3 &goal, float gravity ) {
 	const idVec3 &high		= start.z >= goal.z ? start : goal;
@@ -976,8 +988,10 @@ void jkxNPC::UpdateJumpOrder( ) {
 			break;
 		case CROUCHING:
 			if ( AnimDone( ANIMCHANNEL_LEGS, 0 ) && physicsObj.GetGravity( ).LengthSqr( ) > 0.0f ) {
-				spawnArgs.SetBool( "jumpPreviousNoKnockback", fl.noknockback );
-				fl.noknockback = true;
+				if ( !AcademyBehavior( ) ) {
+					spawnArgs.SetBool( "jumpPreviousNoKnockback", fl.noknockback );
+					fl.noknockback = true;
+				}
 				physicsObj.SetLinearVelocity(
 					ScriptJumpVelocity( physicsObj.GetOrigin( ), destination, physicsObj.GetGravity( ).Length( ) ) );
 				spawnArgs.SetInt( "jumpPhase", AIRBORNE );
@@ -994,7 +1008,13 @@ void jkxNPC::UpdateJumpOrder( ) {
 			break;
 		case LANDING:
 			if ( AnimDone( ANIMCHANNEL_LEGS, 0 ) ) {
+				if ( jkx::RetryJumpSP( AcademyBehavior( ), goal->spawnArgs.FindKey( "navgoal_name" ) != NULL,
+									   ReachedGoal( *goal ) ) ) {
+					spawnArgs.SetInt( "jumpPhase", FACING );
+					break;
+				}
 				ClearJumpOrder( );
+				spawnArgs.SetInt( "goalTime", gameLocal.time );
 				spawnArgs.SetInt( "jumpCompletedGoal", gameLocal.GetSpawnId( goal ) );
 			}
 			break;
@@ -1413,6 +1433,9 @@ void jkxNPC::Think( ) {
 		ThinkJK3MP( );
 		return;
 	}
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && health > 0 && !aifl.dead ) {
+		MatchPlayerWeaponSP( );
+	}
 	if ( spawnArgs.FindKey( "hiddenDist" ) ) {
 		spawnArgs.Delete( "hiddenDist" );
 		spawnArgs.Delete( "hiddenDir" );
@@ -1535,6 +1558,13 @@ void jkxNPC::Think( ) {
 	marchHeld = false;
 	if ( CanRecoverWeapon( ) ) {
 		TouchDroppedWeapons( );
+	}
+	// Academy entity goals do not install a script waiter. UpdateGoal
+	// must still release movement when we touch the named entity.
+	if ( AcademyBehavior( ) && !gameLocal.isMultiplayer && aifl.scripted && move.goalEntity &&
+		 spawnArgs.GetBool( "navgoal_combat" ) && !move.goalEntity->spawnArgs.FindKey( "navgoal_name" ) &&
+		 ReachedGoal( *move.goalEntity.GetEntity( ) ) ) {
+		ClearMoveGoalSP( );
 	}
 	if ( ForcedMarch( ) ) {
 		if ( move.goalEntity && ( move.goalEntity != leader || aifl.scripted || enemy.ent ) ) {
@@ -4108,6 +4138,10 @@ bool jkxNPC::UsesDefaultSleep( ) const {
 }
 
 void jkxNPC::Event_SetActor( const char *field, float value ) {
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && !idStr::Icmp( field, "SET_WEAPON" ) ) {
+		// Q3_SetWeapon overrides matching even when the requested weapon cannot be equipped.
+		spawnArgs.SetBool( "matchPlayerWeapon", false );
+	}
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		idThread::ReturnInt( 0 );
 		return;
@@ -4442,16 +4476,21 @@ idEntity *jkxNPC::FindNavGoal( idEntity &owner, const char *goalName ) {
 		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return NULL;
 	}
-	// Difficulty filtering can leave holes before an authored marker's entity slot.
+	// TAG_GetOrigin2 has priority over G_Find(targetname), even if the
+	// named entity was spawned first. Difficulty filtering leaves holes.
+	idEntity *named = NULL;
 	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL; entity = entity->spawnNode.Next( ) ) {
 		if ( idStr::Icmp( entity->spawnArgs.GetString( "navgoal_name" ), goalName ) == 0 ) {
 			return entity;
 		}
+		if ( !named && !idStr::Icmp( entity->spawnArgs.GetString( "source_targetname" ), goalName ) ) {
+			named = entity;
+		}
 	}
-	if ( idStr::Icmp( owner.spawnArgs.GetString( "source_targetname" ), goalName ) == 0 ) {
-		return &owner;
+	if ( owner.IsType( jkxNPC::Type ) ) {
+		return named;
 	}
-	return NULL;
+	return !idStr::Icmp( owner.spawnArgs.GetString( "source_targetname" ), goalName ) ? &owner : NULL;
 }
 
 bool jkxNPC::ReachedGoal( const idEntity &goal ) const {
@@ -4465,6 +4504,28 @@ bool jkxNPC::ReachedGoal( const idEntity &goal ) const {
 			return physicsObj.GetAbsBounds( ).ContainsPoint( target ) ||
 				   ( target - center ).LengthSqr( ) < Square( radius );
 		}
+	}
+	if ( !gameLocal.isMultiplayer && !goal.spawnArgs.GetInt( "navgoal_half_width" ) &&
+		 !goal.spawnArgs.FindKey( "navgoal_name" ) && goal.spawnArgs.FindKey( "source_targetname" ) ) {
+		// NPC_Touch records both clients and solid objects, whose centers
+		// can remain out of reach even while their hulls are in contact.
+		if ( physicsObj.GetSlideMoveEntity( ) == &goal || physicsObj.GetGroundEntity( ) == &goal ) {
+			return true;
+		}
+		const idPhysics &body = *goal.GetPhysics( );
+		// Q3_SetNavGoal uses the sum of the square roots of both diameters.
+		const float radius = idMath::Sqrt( 2.0f * Max( 0.0f, physicsObj.GetBounds( )[ 1 ].x ) ) +
+							 idMath::Sqrt( 2.0f * Max( 0.0f, body.GetBounds( )[ 1 ].x ) );
+		idVec3		target = body.GetOrigin( );
+		if ( goal.IsType( idActor::Type ) ) {
+			target -= body.GetGravityNormal( ) * 24.0f;
+		}
+		if ( AcademyBehavior( ) ) {
+			const idVec3 center = physicsObj.GetOrigin( ) - physicsObj.GetGravityNormal( ) * 24.0f;
+			return physicsObj.GetAbsBounds( ).ContainsPoint( target ) ||
+				   ( target - center ).LengthSqr( ) < Square( radius );
+		}
+		return physicsObj.GetAbsBounds( ).IntersectsBounds( idBounds( target ).Expand( float( int( radius ) ) ) );
 	}
 	return NavGoalOverlapsAt( physicsObj, goal, physicsObj.GetOrigin( ) );
 }
@@ -4612,7 +4673,8 @@ bool jkxNPC::DirectNavGoalDestination( const idEntity &goal, idVec3 &destination
 	trace_t		 toFloor;
 	const idVec3 rise( 0.0f, 0.0f, step );
 	gameLocal.TracePoint( this, fromFloor, start + rise, start - rise, MASK_MONSTERSOLID, this );
-	gameLocal.TracePoint( this, toFloor, marker + rise, marker - idVec3( 0.0f, 0.0f, 64.0f ), MASK_MONSTERSOLID, this );
+	gameLocal.TracePoint( this, toFloor, marker + rise, marker - idVec3( 0.0f, 0.0f, 64.0f ), MASK_MONSTERSOLID,
+						  goal.spawnArgs.FindKey( "navgoal_name" ) ? this : &goal );
 	if ( fromFloor.fraction == 1.0f || toFloor.fraction == 1.0f ||
 		 idMath::Fabs( toFloor.endpos.z - fromFloor.endpos.z ) > step ) {
 		return false;
@@ -4629,7 +4691,9 @@ bool jkxNPC::DirectNavGoalDestination( const idEntity &goal, idVec3 &destination
 	gameLocal.Translation( this, sweep, start + rise, destination + rise, physicsObj.GetClipModel( ),
 						   physicsObj.GetAxis( ), MASK_MONSTERSOLID, this );
 	idVec3 supportEnd = destination;
-	if ( sweep.fraction < 1.0f ) {
+	if ( sweep.fraction < 1.0f && gameLocal.GetTraceEntity( sweep ) == &goal ) {
+		supportEnd = sweep.endpos - rise;
+	} else if ( sweep.fraction < 1.0f ) {
 		idEntity *blocker = gameLocal.GetTraceEntity( sweep );
 		if ( blocker == NULL || !blocker->IsType( idDoor::Type ) ) {
 			return false;
@@ -4688,38 +4752,54 @@ bool jkxNPC::BeginNavGoal( bool endWithIdle ) {
 }
 
 void jkxNPC::Event_StartNavGoal( const char *goalName ) {
-
-	spawnArgs.Delete( "navgoal_riding_goal" );
-	spawnArgs.Delete( "navgoal_platform" );
-	spawnArgs.Delete( "navgoal_landing_retry" );
-	spawnArgs.Delete( "navgoal_riding_until" );
-	idEntity *goal = FindNavGoal( *this, goalName );
-	if ( goal == NULL || aifl.dead ) {
+	const bool cancel = !idStr::Icmp( goalName, "null" );
+	idEntity  *goal	  = cancel ? NULL : FindNavGoal( *this, goalName );
+	if ( aifl.dead || gameLocal.isMultiplayer || !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ||
+		 ( !goal && !cancel ) ) {
 		gameLocal.Warning( "JKX_NAVGOAL_INVALID %s: '%s'", GetName( ), goalName );
 		idThread::ReturnInt( -1 );
 		return;
 	}
+	// Q3_TaskIDSet completes the previous navigation task. Keep the
+	// current name for translated joins, including a join after a save.
+	spawnArgs.Set( "navgoal_task", goalName );
+	spawnArgs.Delete( "navgoal_riding_goal" );
+	spawnArgs.Delete( "navgoal_platform" );
+	spawnArgs.Delete( "navgoal_landing_retry" );
+	spawnArgs.Delete( "navgoal_riding_until" );
+	spawnArgs.Delete( "noClipCompletedGoal" );
+	if ( cancel ) {
+		if ( spawnArgs.FindKey( "jumpGoal" ) ) {
+			ClearJumpOrder( );
+		}
+		spawnArgs.Delete( "jumpCompletedGoal" );
+		spawnArgs.Delete( "noClipGoal" );
+		if ( !aifl.scripted || spawnArgs.GetBool( "navgoal_combat" ) ) {
+			// Let State_ScriptedStop resume tactics after any independent
+			// upper-body task. Clearing the goal never cancels that task.
+			StopMove( MOVE_STATUS_DONE );
+			ForceTacticalUpdate( );
+		}
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	const bool wait = jkx::WaitForNavGoalSP( AcademyBehavior( ), goal->spawnArgs.FindKey( "navgoal_name" ) != NULL );
 	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_jump" ) ) {
 		ClearJumpOrder( );
 		spawnArgs.Delete( "jumpCompletedGoal" );
 		spawnArgs.SetInt( "jumpGoal", gameLocal.GetSpawnId( goal ) );
-		idThread::ReturnInt( 0 );
+		idThread::ReturnInt( wait ? 0 : 1 );
 		return;
 	}
 	if ( spawnArgs.FindKey( "noClipPreviousMoveType" ) ) {
 		spawnArgs.SetInt( "noClipGoal", gameLocal.GetSpawnId( goal ) );
-		idThread::ReturnInt( goal == this || ReachedGoal( *goal ) ? 1 : 0 );
+		idThread::ReturnInt( !wait || goal == this || ReachedGoal( *goal ) ? 1 : 0 );
 		return;
 	}
 	// A new goal supersedes the old order even when no travel is required.
 	if ( goal == this || ReachedGoal( *goal ) ) {
 		StopMove( MOVE_STATUS_DONE );
 		idThread::ReturnInt( 1 );
-		return;
-	}
-	if ( aas == NULL ) {
-		gameLocal.Warning( "JKX_NAVGOAL_NO_AAS %s: '%s'", GetName( ), goalName );
-		idThread::ReturnInt( -1 );
 		return;
 	}
 	// The platform itself is dynamic and has no baked AAS. Keep the
@@ -4731,7 +4811,7 @@ void jkxNPC::Event_StartNavGoal( const char *goalName ) {
 						  GetName( ), goalName, physicsObj.GetOrigin( ).ToString( ),
 						  ground ? ground->GetName( ) : "none", int( DirectNavGoalDestination( *goal, destination ) ) );
 	}
-	if ( IsNavPlatform( ground ) ) {
+	if ( wait && IsNavPlatform( ground ) ) {
 		idVec3 landing;
 		if ( DirectNavGoalDestination( *goal, landing ) && BeginNavGoal( true ) ) {
 			if ( StartMove( MOVE_TO_POSITION_DIRECT, landing, 0, goal, NULL, 1.0f ) ) {
@@ -4752,12 +4832,30 @@ void jkxNPC::Event_StartNavGoal( const char *goalName ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
+	if ( !aas ) {
+		idVec3 next;
+		if ( !DirectNavGoalDestination( *goal, next ) &&
+			 !jkx::WaypointRoute( *this, physicsObj.GetOrigin( ), goal->GetPhysics( )->GetOrigin( ), next ) ) {
+			gameLocal.Warning( "JKX_NAVGOAL_NO_ROUTE %s: '%s'", GetName( ), goalName );
+			idThread::ReturnInt( -1 );
+			return;
+		}
+	}
 	// Use native movement and let the authored volume determine arrival.
 	ScriptedMove( goal, 1.0f, true, true );
-	Event_NavGoalStatus( goalName );
+	if ( wait ) {
+		Event_NavGoalStatus( goalName );
+	} else {
+		idThread::ReturnInt( 1 );
+	}
 }
 
 void jkxNPC::Event_NavGoalStatus( const char *goalName ) {
+	if ( !aifl.dead && idStr::Icmp( spawnArgs.GetString( "navgoal_task", goalName ), goalName ) ) {
+		// A replaced waiter must not stop or retry the new move.
+		idThread::ReturnInt( 1 );
+		return;
+	}
 	idEntity *goal = FindNavGoal( *this, goalName );
 	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_jump" ) ) {
 		if ( !goal || aifl.dead ) {
@@ -4770,7 +4868,9 @@ void jkxNPC::Event_NavGoalStatus( const char *goalName ) {
 		return;
 	}
 	if ( spawnArgs.FindKey( "noClipPreviousMoveType" ) ) {
-		if ( !goal || aifl.dead || gameLocal.GetSpawnId( goal ) != spawnArgs.GetInt( "noClipGoal" ) ) {
+		if ( goal && !aifl.dead && gameLocal.GetSpawnId( goal ) == spawnArgs.GetInt( "noClipCompletedGoal" ) ) {
+			idThread::ReturnInt( 1 );
+		} else if ( !goal || aifl.dead || gameLocal.GetSpawnId( goal ) != spawnArgs.GetInt( "noClipGoal" ) ) {
 			idThread::ReturnInt( -1 );
 		} else {
 			idThread::ReturnInt( ReachedGoal( *goal ) ? 1 : 0 );
@@ -4808,7 +4908,7 @@ void jkxNPC::Event_NavGoalStatus( const char *goalName ) {
 							continue;
 						}
 						const idVec3 landing = floor.endpos + idVec3( 0.0f, 0.0f, 0.25f );
-						const int	 area	 = aas->PointAreaNum( landing );
+						const int	 area	 = aas ? aas->PointAreaNum( landing ) : 0;
 						aasPath_t	 path;
 						if ( !PathToGoal( path, area, landing, goalArea, goalPoint ) ) {
 							continue;
@@ -4879,7 +4979,19 @@ void jkxNPC::Event_NavGoalStatus( const char *goalName ) {
 				idThread::ReturnInt( 0 );
 				return;
 			}
-			StopMove( MOVE_STATUS_DEST_UNREACHABLE );
+			// A temporary obstacle can interrupt the direct leg. Preserve
+			// the SDK watchdog while State_ScriptedMove retries the route.
+			const idVec3 lastOrigin = move.lastMoveOrigin;
+			const int	 lastTime	= move.lastMoveTime;
+			const float	 range		= move.range;
+			StopMove( MOVE_STATUS_WAITING );
+			move.lastMoveOrigin = lastOrigin;
+			move.lastMoveTime	= lastTime;
+			move.goalEntity		= goal;
+			move.range			= range;
+			move.fl.done		= false;
+			idThread::ReturnInt( 0 );
+			return;
 		}
 	}
 	gameLocal.Warning( "JKX_NAVGOAL_UNREACHED %s: '%s'", GetName( ), goalName );

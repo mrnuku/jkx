@@ -42,6 +42,7 @@ public:
 		return saberMoves;
 	}
 
+	float CurrentBladeLength( ) const;
 	int MoveStyle( ) const {
 		return moveStyle;
 	}
@@ -137,7 +138,6 @@ private:
 	void ClearExtraPrimary( );
 
 	void ClearBlade( bool playOff );
-	float CurrentBladeLength( ) const;
 	void SetBladeTravel( bool extend, bool playPose = true, const idVec3 *soundOrigin = NULL );
 	bool TraceBlade( idVec3 &base, idVec3 &tip, trace_t &trace );
 	void PresentContact( const idVec3 &base, const idVec3 &tip, const trace_t &trace, bool striking );

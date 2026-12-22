@@ -7,6 +7,9 @@
 #include "../gamesys/Idle.h"
 #include "../sp/weapon/Trigger.h"
 #include "../sp/NPCInventory.h"
+#include "../sp/ai/Companion.h"
+#include "../sp/WeaponData.h"
+#include "../vehicle/Emplaced.h"
 #include "../sp/weapon/ThermalDrop.h"
 #include "../sp/weapon/Melee.h"
 #include "../sp/script/ScriptAnimation.h"
@@ -20,6 +23,7 @@
 #include "Jedi.h"
 #include "Stormtrooper.h"
 #include "../weapon/WeaponSaber.h"
+#include "../weapon/SaberEquipment.h"
 #include "../jk3sp/weapon/Combat.h"
 #include "../jk3sp/ai/Infantry.h"
 #include "../weapon/WeaponMelee.h"
@@ -177,6 +181,118 @@ bool jkxNPC::UsesAlternateFire( const char *attackName ) const {
 		return spawnArgs.GetBool( "alt_fire" );
 	}
 	return spawnArgs.GetBool( va( "attack_%s_altfire", attackName ) );
+}
+
+// These are cinematic doubles, not all followers of the player. A script
+// setting an explicit weapon clears matchPlayerWeapon for the rest of the map.
+void jkxNPC::MatchPlayerWeaponSP( bool initial ) {
+	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( initial ) {
+		const char *role = spawnArgs.GetString( "npc_type" );
+		if ( jkx::MatchPlayerWeaponSP( variant, !idStr::Icmp( role, "kyle" ), !idStr::Icmp( role, "player" ) ) ) {
+			spawnArgs.SetBool( "matchPlayerWeapon", true );
+		}
+	}
+	// NPC_ParseParms also handles a "player" model under another name
+	// once, without enabling subsequent weapon changes.
+	const bool academy = variant == jkx::gameVariant_t::JK3SP;
+	if ( !spawnArgs.GetBool( "matchPlayerWeapon" ) &&
+		 !( initial && academy && !idStr::Icmp( spawnArgs.GetString( "playerModel" ), "player" ) ) ) {
+		return;
+	}
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( !player ) {
+		return;
+	}
+	const rvVehicle	   *mount = player->GetVehicleController( ).GetVehicle( );
+	const jkx::weapon_t weapon =
+		jkx::MatchedWeaponSP( variant, jkxWeaponFire::Equipped( *player ), initial, gameLocal.inCinematic,
+							  mount && mount->IsType( jkxEmplaced::Type ) );
+	if ( weapon == jkx::weapon_t::WP_NONE || weapon == jkxWeaponFire::Equipped( *this ) ) {
+		return;
+	}
+
+	const bool	saber  = weapon == jkx::weapon_t::WP_SABER;
+	jkxJedi	   *jedi   = IsType( jkxJedi::Type ) ? static_cast<jkxJedi *>( this ) : NULL;
+	const char *attack = jkxWeaponFire::AttackName( weapon );
+	ChangeWeaponSP( attack );
+	spawnArgs.SetInt( "npc_weapons", jkx::NPCWeaponBit( weapon ) );
+	spawnArgs.SetBool( "weapon_none", false );
+	spawnArgs.SetBool( "owns_thermal", weapon == jkx::weapon_t::WP_THERMAL );
+	spawnArgs.SetBool( "owns_melee", false );
+	spawnArgs.SetBool( "owns_rocket_launcher", weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER );
+	jkx::SetNPCAmmo( spawnArgs, weapon, 999 );
+	if ( !saber ) {
+		if ( !initial && spawnArgs.GetBool( "saber_equipped" ) && !spawnArgs.FindKey( "pickupNoRanged" ) ) {
+			spawnArgs.SetBool( "pickupNoRanged", false );
+		}
+		ReleasePickupSaber( );
+		spawnArgs.SetBool( "saber_equipped", false );
+		spawnArgs.SetBool( "saber_active", false );
+		if ( !EnsureWeaponAttachment( attack ) ) {
+			RemoveGunAttachments( );
+			gameLocal.Warning( "Missing matched weapon %s on %s", attack, GetName( ) );
+		}
+	} else {
+		RemoveGunAttachments( );
+		spawnArgs.SetBool( "pickupNoRanged", spawnArgs.GetBool( "no_ranged_fire" ) );
+		spawnArgs.SetBool( "no_ranged_fire", true );
+		spawnArgs.SetBool( "saber_equipped", true );
+		// WP_SABER indexes AMMO_FORCE in both tables. This is the ammo
+		// array, not the independent Force power meter.
+		spawnArgs.SetInt( "ammo_force", 999 );
+		const jkxWeaponSaber *held	 = player->weapon && player->weapon->IsType( jkxWeaponSaber::Type )
+										   ? static_cast<const jkxWeaponSaber *>( player->weapon )
+										   : NULL;
+		const int			  style	 = held ? held->MoveStyle( ) : player->spawnArgs.GetInt( "sab_style", "2" );
+		bool				  active = player->spawnArgs.GetBool( "saber_active", "1" );
+		float				  length = held ? held->CurrentBladeLength( ) : 0.0f;
+		if ( academy ) {
+			spawnArgs.SetInt( "saberStylesKnown", player->spawnArgs.GetInt( "sab_stylesKnown" ) |
+													  player->spawnArgs.GetInt( "saberStylesKnown" ) );
+			// Raven writes every iteration into blade zero. A staff double
+			// therefore takes the player's last corresponding blade sample.
+			const idDict *profile = jkx::SaberDefinition( spawnArgs.GetString( "saber", "reborn" ) );
+			const int	  blade	  = profile ? idMath::ClampInt( 1, 8, profile->GetInt( "numBlades", "1" ) ) : 1;
+			active				  = active && ( player->spawnArgs.GetInt( "sab_mask1", "1" ) & ( 1 << ( blade - 1 ) ) );
+			if ( blade > 1 ) {
+				const idDict *primary = jkx::SaberDefinition( player->spawnArgs.GetString( "sab_primary" ) );
+				const int	  finish  = player->spawnArgs.GetInt( va( "sab_finish1_%d", blade ) );
+				const float	  maximum = primary ? primary->GetFloat( va( "saberLength%d", blade ),
+																	 primary->GetString( "saberLength", "32" ) )
+												: 0.0f;
+				length				  = maximum * jkx::BladeProgressSP( finish, gameLocal.time ) / 1000.0f;
+			}
+		}
+		spawnArgs.SetBool( "saber_active", active );
+		spawnArgs.SetBool( "bladeExtending", active );
+		spawnArgs.SetInt( "bladeTravelStart", gameLocal.time );
+		spawnArgs.SetFloat( "bladeTravelLength", length );
+		if ( jedi && initial ) {
+			spawnArgs.SetInt( "matchedOpeningStyle", style );
+		} else if ( jedi ) {
+			jedi->RefreshPickupHilts( false );
+			jedi->SetMatchedSaberStyleSP( style );
+		} else {
+			spawnArgs.SetInt( "saberAnimLevel", style );
+			ClearPickupHilts( );
+			if ( animator.GetJointHandle( spawnArgs.GetString( "saber_hand", "rhang_tag_bone" ) ) != INVALID_JOINT ) {
+				idAnimatedEntity *hilt = CreateSaberHilts( );
+				if ( hilt ) {
+					spawnArgs.SetInt( "pickupHilt", gameLocal.GetSpawnId( hilt ) );
+				}
+			}
+		}
+	}
+	const idDict *data = jkx::WeaponDataSP( variant, weapon );
+	if ( data && data->FindKey( "source_weapontype" ) ) {
+		spawnArgs.Set( "npc_weapon", data->GetString( "source_weapontype" ) );
+	} else if ( saber ) {
+		spawnArgs.Set( "npc_weapon", "wp_saber" );
+	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "NPC_MATCH_WEAPON actor=%s attack=%s initial=%d\n", GetName( ), attack, int( initial ) );
+	}
 }
 
 void jkxNPC::SetAlternateFire( bool enabled ) {

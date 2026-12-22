@@ -343,6 +343,11 @@ static int NPCProfileStyleJK3( idDict &args, int current ) {
 	return jkx::SelectStyleSP( NPCHiltStylesJK3( args, primary, secondary ), current, current );
 }
 
+void jkxJedi::SetMatchedSaberStyleSP( int style ) {
+	saberAnimLevel = idMath::ClampInt( 1, AcademyBehavior( ) ? 7 : 5, style );
+	spawnArgs.SetInt( "saberAnimLevel", saberAnimLevel );
+}
+
 void jkxJedi::Spawn( ) {
 	if ( AcademyBehavior( ) && !spawnArgs.FindKey( "forcePower" ) ) {
 		spawnArgs.SetInt( "forcePower", jkx::ForceMaximumJK3( spawnArgs.GetInt( "forcePowerMax" ) ) );
@@ -362,7 +367,14 @@ void jkxJedi::Spawn( ) {
 	if ( AcademyBehavior( ) && spawnArgs.GetBool( "saber_equipped", "1" ) ) {
 		saberAnimLevel = NPCProfileStyleJK3( spawnArgs, saberAnimLevel );
 	}
-	spawnArgs.SetInt( "saberAnimLevel", saberAnimLevel );
+	// NPC_Begin may have already copied the player's stance before
+	// this derived spawn initializes the hilt.
+	if ( spawnArgs.FindKey( "matchedOpeningStyle" ) ) {
+		SetMatchedSaberStyleSP( spawnArgs.GetInt( "matchedOpeningStyle" ) );
+		spawnArgs.Delete( "matchedOpeningStyle" );
+	} else {
+		spawnArgs.SetInt( "saberAnimLevel", saberAnimLevel );
+	}
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_OPENING_STYLE actor=%s rank=%s style=%d\n", GetName( ),
 						  spawnArgs.GetString( "npc_rank" ), saberAnimLevel );
@@ -370,6 +382,9 @@ void jkxJedi::Spawn( ) {
 	move.fl.allowDirectional = true;
 	// A scripted WP_NONE recipient has no hilt until Pickup_Weapon equips it.
 	if ( !spawnArgs.GetBool( "saber_equipped", "1" ) ) {
+		if ( spawnArgs.GetBool( "matchPlayerWeapon" ) ) {
+			return;
+		}
 		if ( AcademyBehavior( ) ) {
 			spawnArgs.SetBool( "no_ranged_fire", true );
 			return;

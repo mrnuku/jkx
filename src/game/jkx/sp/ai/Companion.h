@@ -1,8 +1,36 @@
 #pragma once
 
 #include "../../GameVariant.h"
+#include "../../weapon/WeaponIdentity.h"
 
 namespace jkx {
+// NPC_Begin matches even in a cinematic. ClientThink only follows later
+// changes outside the camera, until a script takes over this actor's weapon.
+constexpr bool MatchPlayerWeaponSP( gameVariant_t variant, bool kyle, bool player ) {
+	return variant == gameVariant_t::JK2SP ? kyle : variant == gameVariant_t::JK3SP && player;
+}
+
+constexpr weapon_t MatchedWeaponSP( gameVariant_t variant, weapon_t weapon, bool initial, bool camera,
+									bool emplaced = false ) {
+	if ( ( !initial && camera ) || ( !emplaced && weapon == weapon_t::WP_NONE ) ) {
+		return weapon_t::WP_NONE;
+	}
+	// The internal enum puts the old Bryar before the det pack. In
+	// Academy it is an NPC weapon *after* the concussion rifle.
+	if ( variant == gameVariant_t::JK3SP ) {
+		if ( !emplaced && ( weapon == weapon_t::WP_CONCUSSION || weapon == weapon_t::WP_BLASTER_PISTOL ) ) {
+			return weapon;
+		}
+		return emplaced || weapon > weapon_t::WP_DET_PACK || weapon == weapon_t::WP_BRYAR_PISTOL
+				   ? weapon_t::WP_BLASTER_PISTOL
+				   : weapon;
+	}
+	if ( variant == gameVariant_t::JK2SP ) {
+		return emplaced || weapon > weapon_t::WP_DET_PACK ? weapon_t::WP_BRYAR_PISTOL : weapon;
+	}
+	return weapon_t::WP_NONE;
+}
+
 enum class followerCombat_t {
 	WATCH,
 	SHOOT,

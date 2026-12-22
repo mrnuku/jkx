@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NPCPain.h"
+#include "../jk3mp/ai/FollowRoute.h"
 #include "../combat/HitRegion.h"
 
 #include "../weapon/WeaponPresentation.h"
@@ -36,6 +37,9 @@ public:
 	}
 	bool HeadsIntoFatalFall( );
 	bool FlyingCreature( ) const;
+	bool FlightRouteJK2( idEntity &target, idVec3 &direction );
+	void MatchPlayerWeaponSP( bool initial = false );
+	bool LastRouteGoalJK3( idEntity &target, idVec3 &destination );
 	bool DirectRouteSP( const idVec3 &destination );
 	void ClearMoveGoalSP( );
 	bool MoveDirectionSP( const idVec3 &destination, idEntity *goal, idVec3 &seek );
@@ -144,8 +148,8 @@ protected:
 	void SpawnJK3MP( );
 	void UpdateGoalJK3MP( );
 	int					  blockedMovesJK3MP = 0;
-	int					  waypointJK3MP		= -1;
-	int					  goalWaypointJK3MP = -1;
+	jkx::arenaRoute_t	  routeJK3MP;
+	idVec3				  routeGoalJK3MP = vec3_origin;
 	idEntityPtr<idEntity> activeGoalJK3MP;
 	int					  sidestepHoldJK3MP	 = 0;
 	int					  sidestepRightJK3MP = 0;

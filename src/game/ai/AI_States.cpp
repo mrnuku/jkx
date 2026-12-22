@@ -1101,7 +1101,7 @@ stateResult_t idAI::State_ScriptedMove ( const stateParms_t& parms ) {
 	if ( move.moveCommand == MOVE_NONE && move.moveStatus == MOVE_STATUS_WAITING &&
 		 spawnArgs.GetBool( "navgoal_combat" ) ) {
 		idEntity *goal = move.goalEntity.GetEntity( );
-		if ( !goal || !aas ) {
+		if ( !goal || ( !aas && ( !IsType( jkxNPC::Type ) || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) ) ) {
 			StopMove( MOVE_STATUS_DEST_UNREACHABLE );
 			return SRESULT_DONE;
 		}

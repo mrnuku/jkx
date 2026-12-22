@@ -17706,10 +17706,11 @@ static void ExportJK2BridgeActors( const char *base ) {
 			definitions += declaration;
 		}
 		idStr::snPrintf( declaration, sizeof( declaration ),
-						 "}\nentityDef %s\n{\n\"inherit\" \"jan\"\n\"model\" \"%s_model\"\n"
+						 "}\nentityDef %s\n{\n\"inherit\" \"jan\"\n\"model\" \"%s_model\"\n%s"
 						 "\"cinematic\" \"1\"\n\"static\" \"1\"\n\"passive\" \"1\"\n\"big_monster\" \"1\"\n"
 						 "\"actor_fill_material\" \"1\"\n}\n",
-						 stem.c_str( ), stem.c_str( ) );
+						 stem.c_str( ), stem.c_str( ),
+						 !idStr::Icmp( actorNames[ actor ], "kyle" ) ? "\"npc_type\" \"kyle\"\n" : "" );
 		definitions += declaration;
 	}
 	if ( success && BindJK2ActorFaces( definitions, 2 ) &&
@@ -17846,10 +17847,11 @@ static void ExportJK2Cinematic2Actors( const char *base ) {
 			definitions += va( "anim walk models/jk2/%s.md5anim\n", walkStem.c_str( ) );
 		}
 		idStr::snPrintf( declaration, sizeof( declaration ),
-						 "}\nentityDef %s\n{\n\"inherit\" \"jan\"\n\"model\" \"%s_model\"\n"
+						 "}\nentityDef %s\n{\n\"inherit\" \"jan\"\n\"model\" \"%s_model\"\n%s"
 						 "\"cinematic\" \"1\"\n\"passive\" \"1\"\n\"big_monster\" \"1\"\n"
 						 "\"actor_fill_material\" \"1\"\n}\n",
-						 stem.c_str( ), stem.c_str( ) );
+						 stem.c_str( ), stem.c_str( ),
+						 !idStr::Icmp( names[ actor ], "kyle" ) ? "\"npc_type\" \"kyle\"\n" : "" );
 		definitions += declaration;
 	}
 	if ( success && BindJK2CinematicWalks( base, definitions ) && BindJK2ActorFaces( definitions, 3 ) &&
@@ -17928,10 +17930,10 @@ static void ExportJK2Cinematic3Actors( const char *base ) {
 			definitions += declaration;
 		}
 		idStr::snPrintf( declaration, sizeof( declaration ),
-						 "}\nentityDef %s\n{\n\"inherit\" \"jan\"\n\"model\" \"%s_model\"\n"
+						 "}\nentityDef %s\n{\n\"inherit\" \"jan\"\n\"model\" \"%s_model\"\n%s"
 						 "\"cinematic\" \"1\"\n\"static\" \"1\"\n\"passive\" \"1\"\n\"big_monster\" \"1\"\n"
 						 "\"actor_fill_material\" \"1\"\n}\n",
-						 stem, stem );
+						 stem, stem, !idStr::Icmp( names[ actor ], "kyle" ) ? "\"npc_type\" \"kyle\"\n" : "" );
 		definitions += declaration;
 	}
 	if ( success && BindJK2ActorFaces( definitions, 3 ) &&

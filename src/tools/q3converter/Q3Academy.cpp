@@ -1257,7 +1257,8 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			out += "\"cinematic_model_prefix\" \"cin_yavin1b_\"\n";
 		}
 		if ( role == "cin_jaden" || role == "cin_yavin1b_jaden" || role == "cin_academy1_jaden" ) {
-			out += "\"custom_character\" \"1\"\n";
+			out +=
+				"\"custom_character\" \"1\"\n\"npc_type\" \"player\"\n\"blaster_attachment\" \"academy_pistol_held\"\n";
 		}
 		if ( role == "cin_tavion" ) {
 			out += "\"def_attach_scepter\" \"cin_tavion_scepter\"\n";
