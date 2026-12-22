@@ -229,7 +229,9 @@ def roster():
     print(len(actors), "Academy Jedi profiles,", len(models), "model and skin bindings")
 
 
-def check_cuts(log):
+def check_cuts(log, *, legacy_controls):
+    katas = {"BOTH_A1_SPECIAL", "BOTH_A2_SPECIAL", "BOTH_A3_SPECIAL",
+             "BOTH_A6_SABERPROTECT", "BOTH_A7_SOULCAL"}
     previous = {}
     counts = {"A": 0, "S": 0}
     for actor, clip, start, end, event in re.findall(
@@ -239,7 +241,11 @@ def check_cuts(log):
             counts[old[5]] += 1
             if int(start) < deadline:
                 print(actor, old, "due", deadline, "replaced", start, "by", clip, event)
-                assert event == "blade_contact", (actor, old, clip, event)
+                # Academy PM_SaberMoveOkayForKata allows a legacy start
+                # to become a kata. An active cut or kata cannot do this.
+                start_kata = (legacy_controls and old.startswith("BOTH_S") and
+                              event == "jump_attack" and clip in katas)
+                assert event == "blade_contact" or start_kata, (actor, old, clip, event)
         previous[actor] = clip, int(end)
     assert counts["A"] and counts["S"]
     print("Binds with observed successors", counts)
@@ -253,7 +259,7 @@ def matchups():
 
 def check_matrix(log):
     opponents, pairs = matchups()
-    check_cuts(log)
+    check_cuts(log, legacy_controls=True)
     actors = [(f"npc_{tag}", style) for tag, style in pairs] + [(f"target_{s}", s) for s in opponents]
     for actor, style in actors:
         rows = [line for line in log.splitlines() if f"actor={actor} " in line]
@@ -303,6 +309,7 @@ def exchange(q4, role, skill, reload, matrix, mixed, twins, pit=False):
             commands[-2:-1] = ["waitMsec 1350", "saveGame jedi_rage", "wait 15", "loadGame jedi_rage", "waitMsec 5400"]
     if matrix:
         commands = commands[:-4] + ["god", "noclip", "setviewpos 363 -4660 678 0 0 0"]
+        commands.append("g_saberNewControlScheme 0")
         opponents, pairs = matchups()
         # setviewpos takes eye height. The old uphill start put the hull
         # inside a brush, leaving the player sliding away before combat.

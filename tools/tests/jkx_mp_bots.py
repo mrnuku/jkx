@@ -396,6 +396,17 @@ def check_academy_profiles(names, expected, authority, peer, team_game):
         print("Academy roster", slot, name, fields["saber1"], fields["saber2"])
 
 
+def roster_commands(args):
+    if args.names:
+        return "".join(f'addbot "{name}" 3\n' for name in args.names)
+    if args.academy and args.observe:
+        # Academy counts even a Duel spectator toward bot_minPlayers.
+        # Bare addbot uses the same roster selection without making bot
+        # slots depend on when the observer connects.
+        return "addbot\n" * args.bots
+    return ""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -435,8 +446,9 @@ def main():
     args.hud_arena = arena.split("/")[1]
     args.hud = "ffa"
     args.lock = args.deploy = args.packs = args.empty = args.charge_guard = args.kick = False
+    roster = roster_commands(args)
     options = dict(net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=args.bots + 2, si_timeLimit=0, si_fragLimit=999, si_warmup=0,
-                   bot_enable=1, bot_minPlayers=0 if args.names else args.bots, bot_chat=1, bot_debug=1, g_mapRotation=0, g_mapQueue=0, g_mapPick=0)
+                   bot_enable=1, bot_minPlayers=0 if roster else args.bots, bot_chat=1, bot_debug=1, g_mapRotation=0, g_mapQueue=0, g_mapPick=0)
     if args.team or args.ctf:
         if not args.academy or args.bots != 4:
             parser.error("Team modes require --academy --bots 4")
@@ -452,11 +464,11 @@ def main():
         cfg.parent.mkdir(exist_ok=True, parents=True)
         cfg.write_text("waitMsec 5000\nbot_pause 1\nwaitMsec 1600\nbot_pause 0\n" * 2)
         commands += ["+exec", cfg.name]
-    if args.names:
+    if roster:
         cfg = OUT / "server/jkx/ffa_roster.cfg"
         cfg.parent.mkdir(exist_ok=True, parents=True)
         delay = 4500 if args.route_fixture == "hazard" else 1000
-        cfg.write_text(f"waitMsec {delay}\n" + "".join(f'addbot "{name}" 3\n' for name in args.names))
+        cfg.write_text(f"waitMsec {delay}\n" + roster)
         commands += ["+exec", cfg.name]
     client = server = None
     companion = OUT / "server/jkx/maps/jk2/ffa_raven.ent"
@@ -496,7 +508,11 @@ def main():
             while time.monotonic() < end:
                 if server.poll() is not None or (client and client.poll() is not None):
                     raise RuntimeError(log)
-                frames = re.findall(r"JKX_MOVE client=0 life=\d+ frame=(\d+)", stream.read())
+                sample = stream.read()
+                for slot in re.findall(r"JKX_BOT_FORGET slot=(\d+)", sample):
+                    if int(slot) < args.bots:
+                        raise RuntimeError(f"Bot slot {slot} disconnected during the run, see {log}")
+                frames = re.findall(r"JKX_MOVE client=0 life=\d+ frame=(\d+)", sample)
                 if frames:
                     if start is None:
                         start = int(frames[-1])
