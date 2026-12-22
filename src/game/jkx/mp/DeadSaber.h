@@ -7,7 +7,7 @@
 class jkxDeadSaber : public idAnimatedEntity {
 public:
 	CLASS_PROTOTYPE( jkxDeadSaber );
-	static jkxDeadSaber *MakeDeadSaber( idPlayer &actor, const idVec3 &position, const idVec3 &velocity,
+	static jkxDeadSaber *MakeDeadSaber( idActor &actor, const idVec3 &position, const idVec3 &velocity,
 										const idAngles &angles, bool recoverable = false );
 
 	const idVec3 &Velocity( ) const {
@@ -28,6 +28,7 @@ public:
 private:
 	void Event_Touch( idEntity *other, trace_t *trace );
 	jkx::deadSaberMotion_t motion;
+	idEntityPtr<idActor>   recoverer;
 	int					   model = -1;
 	int					   skin	 = -1;
 };

@@ -20,6 +20,7 @@ SCENARIOS = {
         "r5d2": (1056, -1080), "r5d2_imp": (1130, -1080),
         "protocol": (1056, -1016), "protocol_imp": (1130, -1016),
     },
+    "jedi": {"luke": (792, -1092), "alora_dual": (858, -1092)},
     "infantry": {"stormtrooper": (1100, -1144), "stcommander": (1100, -1080), "stofficer": (1100, -1016)},
 }
 WEAPONS = {"stormtrooper": "weapon_e11", "stcommander": "weapon_repeater", "stofficer": "weapon_flechette"}
@@ -44,8 +45,15 @@ def overlay(cleanup, scenario="default"):
                 raise RuntimeError(f"Staged arena-actors missing {sorted(missing)} in {declarations}")
     facing = '"angle" "180"\n' if scenario == "infantry" else ""
     for kind, (x, y) in SCENARIOS[scenario].items():
+        z = 220
+        if scenario == "jedi":
+            z = -31
+            # Keep both combatants alive for the late peer without changing
+            # their targeting, rank, attack timing or motion.
+            angle = 0 if kind == "luke" else 180
+            facing = f'"angle" "{angle}"\n"npc_map_health" "20000"\n'
         data += (f'\n{{\n"classname" "jk3_arena_npc_{kind}"\n"name" "probe_{kind}"\n'
-                 f'"origin" "{x} {y} 220"\n{facing}}}\n').encode()
+                 f'"origin" "{x} {y} {z}"\n{facing}}}\n').encode()
     # Keep the staged geometry, collision and declarations identical on all peers.
     for role in ("server", "client1", "client2"):
         path = net.OUT / role / relative
@@ -103,6 +111,56 @@ def verify(server_log, clients, scenario="default"):
     for path, data in zip(clients, peers):
         if re.search(r"JKX_NPC_(?:AI |BEGIN |POSE role=server )", data):
             raise RuntimeError(f"Replica executed authoritative NPC logic in {path}")
+    if scenario == "jedi":
+        lock = r"JKX_NPC_LOCK role={} entity=(\d+) clip=(\d+) from=(\d+) frame=(\d+) start=(\d+)"
+        poses = set(re.findall(lock.format("server"), authority))
+        observed = set()
+        for data in peers:
+            held = re.findall(lock.format("replica"), data)
+            if set(held) - poses or len(set(held)) != len(held):
+                raise RuntimeError(f"Unmatched or repeated lock pressure {held}")
+            latest = {}
+            held_samples = 0
+            for line in data.splitlines():
+                event = re.match(lock.format("replica"), line)
+                if event:
+                    actor, _, before, after, start = map(int, event.groups())
+                    latest[actor] = before, after, start
+                sample = re.match(r"JKX_NPC_POSE role=replica entity=(\d+) .* time=(\d+) .* "
+                                  r"anim=BOTH_LK_\w+ start=0 frame=(\d+)", line)
+                if sample:
+                    actor, tick, frame = map(int, sample.groups())
+                    if actor in latest:
+                        before, after, start = latest[actor]
+                        expected = before if tick < start + 150 else after
+                        if frame != expected:
+                            raise RuntimeError(f"Replica {actor} at {tick} held {frame}, expected {expected}")
+                        held_samples += 1
+            print(f"Replica lock events {len(held)}, held channel samples {held_samples}")
+            observed.update(held)
+        print(f"Remote lock transitions {len(observed)} of {len(poses)} including pre-join pressure")
+        sent = {}
+        pairs = set()
+        for actor, peer, tick, point in re.findall(
+                r"JKX_NPC_CLASH_SENT entity=(\d+) peer=(\d+) contact=(\d+) point=([^\r\n]+)", authority):
+            pair = (frozenset((actor, peer)), tick)
+            if pair in pairs:
+                raise RuntimeError(f"Duplicate authoritative clash {pair}")
+            pairs.add(pair)
+            sent[actor, tick] = point
+        shared = set(sent)
+        for data in peers:
+            received = set()
+            for actor, tick, point in re.findall(
+                    r"JKX_NPC_CLASH entity=(\d+) contact=(\d+) point=(.+?) present=\d+", data):
+                key = (actor, tick)
+                if key in received or sent.get(key) != point:
+                    raise RuntimeError(f"Duplicate or mismatched clash {key} {point}")
+                received.add(key)
+            shared.intersection_update(received)
+        if not shared:
+            raise RuntimeError("No matching live clash on both clients")
+        print(f"Jedi clashes on both peers {len(shared)} of {len(sent)} including pre-join contacts")
     if scenario == "infantry":
         verify_fire(authority)
     for kind in SCENARIOS[scenario]:
@@ -129,9 +187,9 @@ def verify(server_log, clients, scenario="default"):
                 # The replica eases toward the latest snapshot. Match the same
                 # animation start and channel, allowing one pose sample of motion.
                 for tick, pos, frame, name in replica[key]:
-                    # The R5 must stay on the platform. A pursuing Wampa can
-                    # reach the lower floor before the late joiner arrives.
-                    if name != "probe_" + kind or ((scenario != "default" or kind == "r5d2") and pos[2] < 192):
+                    # Droids and infantry stay on the platform. Wampa and Jedi
+                    # may pursue a target onto the lower floor before late join.
+                    if name != "probe_" + kind or ((scenario in ("infantry", "droids") or kind == "r5d2") and pos[2] < 192):
                         continue
                     if kind == "wampa" and pos[0] < 176:
                         continue
@@ -157,6 +215,8 @@ def run(args):
                     net_clientServerTimeout=240, net_serverClientTimeout=240)
     with ExitStack() as cleanup:
         overlay(cleanup, args.scenario)
+        if args.scenario == "jedi":
+            settings.update(d_saberBattleLog=1, g_spawnInvulnerability=60000, g_saberLocking=1, g_saberLockFactor=21)
         if args.scenario == "infantry":
             # Keep both targets alive during the late join. This is a firing
             # and replication check, not an assertion about player damage.
@@ -187,6 +247,18 @@ def run(args):
                     if args.scenario == "infantry":
                         attack = row + r"\d+ [^\n]* channel=1 anim=BOTH_ATTACK3 "
                         net.wait(client, path, re.compile(attack), timeout=30, server=server)
+                if args.scenario == "jedi" and slot == 1:
+                    net.wait(client, path, re.compile(
+                        r"JKX_NPC_POSE role=replica [^\n]* type=(?:luke|alora_dual) [^\n]* anim=BOTH_A[1-7]_"),
+                        timeout=45, server=server)
+                    net.wait(client, path, "JKX_NPC_CLASH entity=", timeout=45, server=server)
+                    net.wait(client, path, re.compile(
+                        r"JKX_NPC_POSE role=replica [^\n]* type=(?:luke|alora_dual) [^\n]* anim=BOTH_R[1-7]_"),
+                        timeout=30, server=server)
+            if args.scenario == "jedi":
+                # The earlier peer must consume the same authoritative event.
+                last = re.findall(r"JKX_NPC_CLASH entity=(\d+) contact=(\d+)", logs[1].read_text(errors="replace"))[-1]
+                net.wait(jobs[1], logs[0], f"JKX_NPC_CLASH entity={last[0]} contact={last[1]} ", timeout=8, server=server)
             if any(job.poll() is not None for job in jobs):
                 raise RuntimeError("A peer exited before late-join verification")
             verify(log, logs, args.scenario)
@@ -202,7 +274,7 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--x", type=int, default=3840)
     parser.add_argument("--scenario", choices=SCENARIOS, default="default",
-                        help="Default R5/Wampa pair, arena droid cast, or infantry firing across Pit")
+                        help="Default R5/Wampa pair, arena droid cast, Jedi duel, or infantry firing across Pit")
     parser.set_defaults(lock=None, hud=None, hud_arena=False, deploy=False, packs=False, empty=False,
                         charge_guard=False, kick=False)
     options = parser.parse_args()

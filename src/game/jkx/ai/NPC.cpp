@@ -500,6 +500,13 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 				static_cast<jkxNPC *>( attacker )->JediKillJK3MP( *this );
 			}
 			if ( gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 && arenaSaberMoves.get( ) ) {
+				if ( arenaSaberMoves->Paired( ) ) {
+					arenaSaberMoves->UpdateSaberLock( *this, true );
+				}
+				if ( jediFlightJK3MP.rank ) {
+					jkxSaberMoveController::UpdateFlightGuardMP( *this, jediFlightJK3MP.position, false );
+					JediFlightUpdateJK3MP( );
+				}
 				JediCloakJK3MP( false );
 				JediDropJK3MP( true );
 				JediPowerStopJK3MP( "grip" );
@@ -619,6 +626,7 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "../jk3mp/ai/Beast.inl"
 #include "../jk3mp/ai/BobaFett.inl"
 #include "../jk3mp/ai/Jedi.inl"
+#include "../jk3mp/ai/JediFollow.inl"
 #include "../jk3mp/ai/JediSpecial.inl"
 #include "../jk3mp/ai/JediMotion.inl"
 #include "../jk3mp/ai/JediDefense.inl"

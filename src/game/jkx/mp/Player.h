@@ -355,7 +355,7 @@ public:
 
 	jkx::saberMoveName_t SaberBlockQuadrant( const idVec3 &point ) const;
 	bool KnockSaberOutJK3MP( const idVec3 &base, const idVec3 &velocity, bool duelLoss = false );
-	bool SmashThrownSaberJK3MP( idPlayer &attacker, int damage, bool extraDefense );
+	bool SmashThrownSaberJK3MP( idActor &attacker, int damage, bool extraDefense );
 	bool SpinningHiltMP( );
 	void RecordSaberGuard( int move ) {
 		guardTime = gameLocal.time;

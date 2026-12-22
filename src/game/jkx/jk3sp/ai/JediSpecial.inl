@@ -4,6 +4,7 @@
 #include "../../sp/entity/BreakableBrush.h"
 #include "../../sp/entity/BreakableModel.h"
 #include "../../weapon/SpecialContact.h"
+#include "JediRecovery.h"
 #include "Tavion.h"
 
 static void ScepterBeamJK3( idAnimatedEntity *staff, bool start ) {
@@ -303,10 +304,21 @@ bool jkxJedi::InSpecialMoveJK3( ) {
 		return true;
 	}
 	const idStr clip	  = spawnArgs.GetString( "jediSpecial" );
-	const int	remaining = spawnArgs.GetInt( "jediSpecialEnd" ) - gameLocal.time;
-	if ( health <= 0 || gameLocal.inCinematic || cinematic || !AcademyBehavior( ) ||
-		 ( remaining > 0 && gameLocal.time < phaseEnd &&
-		   clip.Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) ) ) ) {
+	const int	deadline  = spawnArgs.GetInt( "jediSpecialEnd" );
+	const int	remaining = deadline - gameLocal.time;
+	const bool	sameClip  = !clip.Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+	if ( health <= 0 || CinematicOwnsBehavior( ) || cinematic || IsHidden( ) || !AcademyBehavior( ) ||
+		 jkx::JediPoseReplacedJK3( sameClip, aifl.scripted, gameLocal.time, phaseEnd ) ) {
+		// Release only clocks still belonging to this move. A new pain
+		// reaction or a mission animation may already have taken over.
+		if ( tactic == RECOVER && nextAttack == deadline && ( phaseEnd == deadline || phaseEnd + 200 == deadline ) ) {
+			if ( GetPainDebounceTime( ) == deadline ) {
+				SetPainDebounceTime( gameLocal.time );
+			}
+			nextAttack = gameLocal.time;
+			phaseEnd   = gameLocal.time;
+			tactic	   = READY;
+		}
 		EndSpecialJK3( );
 		return false;
 	}
@@ -318,8 +330,8 @@ bool jkxJedi::InSpecialMoveJK3( ) {
 		return true;
 	}
 	const int interval = BehaviorInterval( );
-	const int deadline = previous > 0 && gameLocal.time - previous < interval ? previous : gameLocal.time;
-	spawnArgs.SetInt( "nextDuelThink", deadline + interval );
+	const int decision = previous > 0 && gameLocal.time - previous < interval ? previous : gameLocal.time;
+	spawnArgs.SetInt( "nextDuelThink", decision + interval );
 	if ( clip == "BOTH_KYLE_GRAB" && remaining <= 200 ) {
 		idEntity		   *enemy = GetEnemy( );
 		idVec3				hand;

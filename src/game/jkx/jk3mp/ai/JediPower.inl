@@ -82,6 +82,16 @@ bool jkxNPC::JediPowerStartJK3MP( const char *power ) {
 			return false;
 		}
 		health += gain;
+	} else if ( index == fp::Push && JediLockedJK3MP( ) ) {
+		// ForceThrow banks hits against the paired blade. It must not move
+		// the opponent or interrupt the paired pose with a casting anim.
+		if ( spawnArgs.GetInt( "forceHandExtend" ) || spawnArgs.GetInt( "force_push_ready" ) > now ||
+			 !ArenaSaberMoves( ).PushSaberLock( rank ) ) {
+			return false;
+		}
+		energy -= jkx::JediPowerCostJK3MP( index, rank );
+		spawnArgs.SetInt( "force_push_ready", now + 1500 );
+		StartSoundShader( declManager->FindSound( "jkx/jk2/force/push" ), SND_CHANNEL_BODY, 0, true, NULL );
 	} else if ( index == fp::Speed ) {
 		int	  until	 = 0;
 		int	  cancel = 0;

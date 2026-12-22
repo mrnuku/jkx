@@ -21,30 +21,39 @@ static void ImpactParticlesMP( idActor &owner, const idVec3 &point, const idVec3
 	}
 }
 
+void jkx::PresentSaberClashMP( idActor &owner, const idVec3 &point, const idVec3 &normal, int now ) {
+	const idDict *primary = SaberMediaProfile( owner, 0 );
+	if ( !primary || !primary->GetBool( "noClashFlare" ) ) {
+		jkx::BladeClashEffect( point );
+	}
+	if ( !jkx::SaberProfileEffect( owner, 0, "blockEffect", point, normal ) ) {
+		const idDecl *fx = declManager->FindType( DECL_EFFECT, "effects/saber_entity_sparks", false );
+		if ( fx ) {
+			gameLocal.PlayEffect( fx, point, normal.ToMat3( ), false, vec3_origin, false, false, EC_IMPACT );
+		}
+	}
+	const idSoundShader *custom = SaberProfileSound( owner, 0, "blockSound" );
+	if ( !custom && owner.GetGameTitle( ) == GAME_JK3 ) {
+		idRandom random( now ^ owner.entityNumber );
+		custom = declManager->FindSound( va( "sound/jk3/sab_block%d.wav", 1 + random.RandomInt( 9 ) ), false );
+	}
+	PlayHiltSound( owner, point, custom ? custom->GetName( ) : "saber_block" );
+}
+
 void jkxMultiplayerPlayer::PlaySaberFeedbackMP( const saberFeedback_t &hit ) {
 	const idPlayer *viewer = gameLocal.GetLocalPlayer( );
 	if ( !viewer || viewer->GetInstance( ) != GetInstance( ) ) {
 		return;
 	}
-	const bool	  academy = GetGameTitle( ) == jkx::GAME_JK3;
-	const int	  now	  = gameLocal.isClient ? gameLocal.realClientTime : gameLocal.time;
-	const idDict *primary = jkx::SaberMediaProfile( *this, 0 );
-	const bool	  clash	  = hit.tier == -1;
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const int  now	   = gameLocal.isClient ? gameLocal.realClientTime : gameLocal.time;
+	const bool clash   = hit.tier == -1;
 	if ( clash ) {
 		if ( hit.time <= lastClashTime ) {
 			return;
 		}
 		lastClashTime = hit.time;
-		if ( !primary || !primary->GetBool( "noClashFlare" ) ) {
-			jkx::BladeClashEffect( hit.point );
-		}
-		if ( !jkx::SaberProfileEffect( *this, 0, "blockEffect", hit.point, hit.normal ) ) {
-			const idDecl *fx = declManager->FindType( DECL_EFFECT, "effects/saber_entity_sparks", false );
-			if ( fx ) {
-				gameLocal.PlayEffect( fx, hit.point, hit.normal.ToMat3( ), false, vec3_origin, false, false,
-									  EC_IMPACT );
-			}
-		}
+		jkx::PresentSaberClashMP( *this, hit.point, hit.normal, now );
 		if ( d_predictionLog.GetBool( ) && gameLocal.isClient ) {
 			gameLocal.Printf( "JKX_CLASH_RECEIPT contact=%d present=%d\n", hit.time, now );
 			gameLocal.Printf( "JKX_CLASH slot=%d life=%d contact=%d point=%s\n", entityNumber, predicted.life, hit.time,
@@ -70,13 +79,9 @@ void jkxMultiplayerPlayer::PlaySaberFeedbackMP( const saberFeedback_t &hit ) {
 			saberFleshHit	 = hit.tier != 0;
 		}
 	}
-	if ( clash || hit.tier || !academy ) {
-		const idSoundShader *custom = jkx::SaberProfileSound( *this, 0, clash ? "blockSound" : "hitSound" );
-		if ( !custom && academy && clash ) {
-			idRandom random( now ^ entityNumber );
-			custom = declManager->FindSound( va( "sound/jk3/sab_block%d.wav", 1 + random.RandomInt( 9 ) ), false );
-		}
-		const char *sound = clash ? "saber_block" : academy ? "saberhit" : "sound/jk2/saberhit.wav";
+	if ( !clash && ( hit.tier || !academy ) ) {
+		const idSoundShader *custom = jkx::SaberProfileSound( *this, 0, "hitSound" );
+		const char			*sound	= academy ? "saberhit" : "sound/jk2/saberhit.wav";
 		jkx::PlayHiltSound( *this, hit.point, custom ? custom->GetName( ) : sound );
 	}
 }

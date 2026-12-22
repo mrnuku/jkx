@@ -90,6 +90,8 @@ inline bool ThrownContactMP( idActor &owner, const saberFlight_t &flight, int to
 				contact.defense = npc->spawnArgs.GetInt( "saber_defense" );
 				if ( thrower ) {
 					thrower->SaberClash( sight.endpos );
+				} else if ( owner.IsType( jkxNPC::Type ) ) {
+					static_cast<jkxNPC &>( owner ).SaberClash( sight.endpos, *npc );
 				}
 			} else {
 				const idDict *def = gameLocal.FindEntityDefDict( "damage_saber_1", false );

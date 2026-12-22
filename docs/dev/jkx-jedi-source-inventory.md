@@ -1632,3 +1632,36 @@ duelists. All 335 distinct referenced MD5 mesh and animation paths exist.
 The campaign staff resolves fx_scepterBeam and the package contains both
 damage and sound declarations. These are asset and policy checks only.
 J9 owns live linked damage, interruption, remote appearance and playback.
+
+## J9 Locks, recovery and replication
+
+Campaign restoration uses the saved actor and animator. The fixed pose
+flag survives idAnimBlend::Restore but its frame blend does not. Rebuild
+the last frame of BOTH_FORCEHEAL_START on matching Rosh channels only.
+Do not pick a random alias or reclaim scripted poses. A failed Grip pilot
+ejection now unwinds the selected channel. No save layout changes.
+
+Raven d71d53e8 codemp NPC_AI_Jedi.c 5699-5806, NPC_behavior.c 542-746,
+w_force.c 2983-2990 and w_saber.c 5913-6225, 6455-6508 separate the
+following decisions.
+
+* A follower checks the active goal and blocked destination before normal
+  following. Visible target search precedes alerts and the leader's enemy.
+  The horizontal clearance gate differs from full-distance retreat.
+  Temporary order restoration and jumps on blocked routes need live checks.
+* Ordinary attacks pursue the stored saber while the missile can still
+  bounce. The separate follower condition requires a stationary active
+  index. A dropped saber clears that index at w_saber.c 6508. Do not extend
+  the ordinary pursuit exception to all pain states. The server owns the
+  detached entity, retrieval and return. Replicas suppress the held hilt
+  using a flag in the existing flight event. Check death and late join.
+* Player and bot pressure arrives through player commands. Arena NPCs
+  use their own behavior clock, release between decisions and bank Push
+  hits instead of throwing a locked opponent. Hostility and the idle
+  player exception apply before admission. Only one sweep sends each
+  clash. A late peer receives equipment state, never historical sparks.
+  Independent SP campaign specials and Outcast MP player control retain
+  their own dispatch. JK2MP has no equivalent autonomous Jedi loop.
+
+Qualification uses the staged Vulkan runtime, isolated profiles, muted
+720p windows and FPS and light counters. See also the saber J9 checks.

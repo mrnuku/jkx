@@ -2,6 +2,12 @@
 
 namespace jkx {
 
+// idAnimBlend saves useFrameBlend, but the explicit frame indices belong
+// to the pose owner. A still-playing descent has a finite end time.
+constexpr bool RoshSetKneelFrameJK3( bool restore, bool matching, int endTime ) {
+	return restore ? matching && endTime < 0 : !matching || endTime >= 0;
+}
+
 // AI_Jedi.cpp Jedi_InSpecialMove. Hold Rosh in place while his weapon
 // finishes, but don't interrupt the attack to enter the kneeling pose.
 constexpr bool RoshWaitJK3( int health, int maximum, bool twin, bool charging ) {

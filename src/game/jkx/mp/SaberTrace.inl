@@ -74,38 +74,55 @@ public:
 		if ( !wielder ) {
 			return hitWorld;
 		}
-		if ( owner && !gameLocal.isClient && owner->GetGameTitle( ) == jkx::GAME_JK3 && sweep.baseDamage > 0 &&
+		if ( !gameLocal.isClient && wielder->GetGameTitle( ) == jkx::GAME_JK3 && sweep.baseDamage > 0 &&
 			 !sweep.controller->Paired( ) ) {
 			// CheckSaberDamage resolves a struck flying hilt before either
 			// fighter can enter the ordinary parry or saber lock branches.
 			trace_t		hilt;
-			const float radius = SaberTraceRadius( *owner, sweep.index );
+			const float radius = SaberTraceRadius( *wielder, sweep.index );
 			const int	mask   = MASK_SOLID | jkxSaberMoveController::HELD_GUARD_CONTENTS;
 			if ( radius > 0 ) {
-				gameLocal.TraceBounds( owner, hilt, start, start + direction * reach,
-									   idBounds( vec3_origin ).Expand( radius ), mask, owner );
+				gameLocal.TraceBounds( wielder, hilt, start, start + direction * reach,
+									   idBounds( vec3_origin ).Expand( radius ), mask, wielder );
 			} else {
-				gameLocal.TracePoint( owner, hilt, start, start + direction * reach, mask, owner );
+				gameLocal.TracePoint( wielder, hilt, start, start + direction * reach, mask, wielder );
 			}
 			if ( hilt.fraction < Min( fraction, pass.guard.fraction ) &&
 				 hilt.c.id == jkxSaberMoveController::FLIGHT_GUARD_ID &&
 				 ( hilt.c.contents & jkxSaberMoveController::HELD_GUARD_CONTENTS ) ) {
-				idEntity *hit = gameLocal.GetTraceEntity( hilt );
-				if ( hit && hit->IsType( jkxMultiplayerPlayer::Type ) && !DuelIsolatedMP( *owner, *hit ) &&
-					 !( gameLocal.IsTeamGame( ) && static_cast<idPlayer *>( hit )->team == owner->team &&
-						!g_friendlySaber.GetBool( ) ) ) {
+				idEntity			 *hit	 = gameLocal.GetTraceEntity( hilt );
+				jkxNPC				 *npc	 = hit && hit->IsType( jkxNPC::Type ) ? static_cast<jkxNPC *>( hit ) : NULL;
+				jkxMultiplayerPlayer *player = hit && hit->IsType( jkxMultiplayerPlayer::Type )
+												   ? static_cast<jkxMultiplayerPlayer *>( hit )
+												   : NULL;
+				const bool			  friendly =
+					npc ? npc->SameSideJK3MP( *wielder )
+						: player && ( owner ? player->team == owner->team
+											: wielder->IsType( jkxNPC::Type ) &&
+												  static_cast<jkxNPC *>( wielder )->SameSideJK3MP( *player ) );
+				if ( ( npc || player ) && !DuelIsolatedMP( *wielder, *hit ) &&
+					 !( gameLocal.IsTeamGame( ) && friendly && !g_friendlySaber.GetBool( ) ) ) {
 					int damage = int( sweep.baseDamage );
 					if ( sweep.sweptMP ) {
 						const int raw =
 							int( idMath::Ceil( SaberRayDamageJK3MP( sweep.baseDamage, length, hilt.fraction ) ) );
-						damage = owner->ScaleSaberTraceMP( raw, sweep.index );
+						damage = owner ? owner->ScaleSaberTraceMP( raw, sweep.index )
+									   : ScaleNPCBladeJK3MP( *wielder, raw, sweep.index );
 					}
 					damage = SiegeSaberDamageMP( damage, SiegeJK3MP( ) &&
-															 owner->spawnArgs.GetBool( "siege_more_saber_damage" ) );
-					static_cast<jkxMultiplayerPlayer *>( hit )->SmashThrownSaberJK3MP(
-						*owner, damage, ExtraDefenseJK3MP( sweep.move ) );
+															 wielder->spawnArgs.GetBool( "siege_more_saber_damage" ) );
+					const bool extra = ExtraDefenseJK3MP( sweep.move );
+					if ( player ) {
+						player->SmashThrownSaberJK3MP( *wielder, damage, extra );
+					} else if ( jkx::SmashHiltJK3MP( damage, extra ) ) {
+						npc->DeflectHiltJK3MP( *wielder );
+					}
 					if ( !pass.flightClashMP ) {
-						owner->SaberClash( hilt.endpos );
+						if ( owner || player ) {
+							( owner ? owner : player )->SaberClash( hilt.endpos );
+						} else if ( npc && wielder->IsType( jkxNPC::Type ) ) {
+							static_cast<jkxNPC *>( wielder )->SaberClash( hilt.endpos, *npc );
+						}
 						pass.flightClashMP = true;
 					}
 					pass.guard	 = previous;

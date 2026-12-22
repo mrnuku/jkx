@@ -270,7 +270,7 @@ def check_matrix(log):
     assert re.search(r"SABER_POSE .*actor=player1 .*torso=BOTH_A\d_", log)
 
 
-def exchange(q4, role, skill, reload, matrix, mixed, twins):
+def exchange(q4, role, skill, reload, matrix, mixed, twins, pit=False):
     from jkx_academy_force import PROFILE, ROOT, RUNTIME, native_run
 
     name = f"academy-combat-{role}-{skill}"
@@ -280,6 +280,8 @@ def exchange(q4, role, skill, reload, matrix, mixed, twins):
         name = f"academy-pit2-mixed-{skill}"
     if twins:
         name = f"academy-twins-{skill}"
+    if pit:
+        name += "-pit2"
     cfg = PROFILE / "jkx/configs" / (name + ".cfg")
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1",
                 "com_skipLoadingContinue 1", "d_saberBattleLog 1", "ai_debugActions *",
@@ -331,14 +333,26 @@ def exchange(q4, role, skill, reload, matrix, mixed, twins):
             commands += ["waitMsec 1600", "saveGame jedi_twins", "wait 15", "loadGame jedi_twins"]
         commands += ["waitMsec 8000", "remove dk", "remove vk", "wait 10",
                      "damage dark 1000 damage_tower_crush", "wait 3", "testMission dark", "waitMsec 1500", "quit"]
+    if pit:
+        # Keep the Yavin slope case available independently. Pit2's lower
+        # platform gives adjacent starts for measuring attacks and saves.
+        commands[7:10] = ["devmap jk2/pit2", "waitMsec 500", "remove tavion", "waitMsec 600", "notarget"]
+        positions = {"363 -4660 678": "806 -1370 80", "304 -4770 475": "820 -1056 -10",
+                     "304 -4910 475": "820 -1128 -10", "304 -4843 470": "780 -1092 40",
+                     "375 -4843 470": "852 -1092 -10", "304 -4800 475": "820 -1062 -10",
+                     "304 -4860 475": "820 -1122 -10"}
+        for start, destination in positions.items():
+            commands = [cmd.replace(start, destination) for cmd in commands]
+        if reload:
+            commands[commands.index("waitMsec 1350")] = "waitMsec 650"
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
     try:
         (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
-        launch = ["+set", "in_mouse", "0", "+set", "in_joystick", "0"] if twins else []
+        launch = ["+set", "in_mouse", "0", "+set", "in_joystick", "0"]
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", name, launch + ["+exec", "configs/" + cfg.name],
-                         300 if matrix else 180, visible=True, render_api="vulkan" if twins else None)
+                         300 if matrix else 180, visible=True, render_api="vulkan")
     finally:
         cfg.unlink(missing_ok=True)
     if twins:
@@ -347,6 +361,7 @@ def exchange(q4, role, skill, reload, matrix, mixed, twins):
         if reload:
             prefix, suffix = re.split(r"loading a v\d+ savegame", log)
             prefix = prefix.split("Saved 'jedi_twins'")[0]
+            assert re.findall(r"JEDI_TWIN_RESTORE actor=dark frame=(\d+) channels=(\d+)", suffix) == [("19", "2")]
             assert "JEDI_TWIN " in prefix and "JEDI_TWIN " in suffix
             log = prefix + suffix
         assert log.count("actor=dark clip=BOTH_FORCEHEAL_STOP") == 1
@@ -402,9 +417,12 @@ if __name__ == "__main__":
     parser.add_argument("--skill", type=int, choices=range(3), default=1)
     parser.add_argument("--reload", action="store_true", help="restore during twin healing or Destroyer commitment")
     parser.add_argument("--matrix", action="store_true", help="two Jedi opponents and one player trial per style")
+    parser.add_argument("--pit", action="store_true", help="Run the same attack trials on the Pit2 lower platform")
     parser.add_argument("--twins", action="store_true")
     parser.add_argument("--mixed", action="store_true", help="Academy Luke against Outcast Tavion on Pit2")
     args = parser.parse_args()
+    if args.pit and (args.mixed or args.twins):
+        parser.error("--pit selects a combat fixture only")
     if args.twins and (args.mixed or args.matrix or args.role != "reborn_new"):
         parser.error("--twins selects its own actors")
     if args.mixed and (args.matrix or args.reload or args.role != "reborn_new"):
@@ -415,4 +433,4 @@ if __name__ == "__main__":
         parser.error("--reload requires --twins or --role cultist_destroyer")
     roster()
     if args.q4:
-        exchange(args.q4, args.role, args.skill, args.reload, args.matrix, args.mixed, args.twins)
+        exchange(args.q4, args.role, args.skill, args.reload, args.matrix, args.mixed, args.twins, args.pit)

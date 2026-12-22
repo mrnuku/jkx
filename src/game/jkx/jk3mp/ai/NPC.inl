@@ -499,6 +499,32 @@ void jkxNPC::DroidHeadOffJK3MP( ) {
 }
 
 bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_SABER_LOCK_POSE && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		if ( msg.GetRemainingReadBits( ) == 80 ) {
+			const int clip	= msg.ReadShort( );
+			const int from	= msg.ReadShort( );
+			const int frame = msg.ReadShort( );
+			const int start = msg.ReadLong( );
+			if ( clip > 0 && clip < animator.NumAnims( ) && from >= 0 && frame >= 0 &&
+				 Max( from, frame ) < animator.NumFrames( clip ) && start >= lockStartJK3MP && start <= time ) {
+				SetLockPoseJK3MP( clip, from, frame, start );
+			}
+		}
+		return true;
+	}
+	if ( event == EVENT_SABER_CLASH && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		if ( msg.GetRemainingReadBits( ) == 96 ) {
+			idVec3 point;
+			for ( int i = 0; i < 3; ++i ) {
+				point[ i ] = msg.ReadFloat( );
+				if ( FLOAT_IS_NAN( point[ i ] ) || FLOAT_IS_INF( point[ i ] ) ) {
+					return true;
+				}
+			}
+			PresentClashJK3MP( point, time );
+		}
+		return true;
+	}
 	if ( ( event == EVENT_CLOAK_ON || event == EVENT_CLOAK_OFF ) && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		spawnArgs.SetBool( "cloaked", event == EVENT_CLOAK_ON );
 		return true;
@@ -661,7 +687,20 @@ void jkxNPC::ThinkJK3MP( ) {
 	}
 	// NPC_Think owns AI commands independently of the local player. The
 	// native AI loop supplies movement, pose changes and death processing.
-	if ( !aifl.dead && health > 0 && !IsHidden( ) && gameLocal.time >= nextSenseJK3MP ) {
+	const bool locked = JediLockedJK3MP( );
+	if ( locked && health > 0 ) {
+		if ( move.fl.moving ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		jediCommandJK3MP   = false;
+		jediRetreatJK3MP   = false;
+		jediAttackJK3MP	   = false;
+		jediAltAttackJK3MP = false;
+		jediForwardJK3MP   = 0;
+		jediRightJK3MP	   = 0;
+		jediUpJK3MP		   = 0;
+	}
+	if ( !locked && !aifl.dead && health > 0 && !IsHidden( ) && gameLocal.time >= nextSenseJK3MP ) {
 		const jkx::specialistMP_t role = jkx::ArenaSpecialist( *this, ForcedMarch( ) );
 		jediFocusJK3MP				   = NULL;
 		jediAttackJK3MP				   = false;
@@ -741,13 +780,19 @@ void jkxNPC::ThinkJK3MP( ) {
 		gameLocal.Printf( "JKX_NPC_AI role=%s entity=%d time=%d\n", gameLocal.isClient ? "client" : "server",
 						  entityNumber, gameLocal.time );
 	}
-	if ( arenaSaberMoves.get( ) && !aifl.dead && health > 0 && !IsHidden( ) ) {
+	if ( arenaSaberMoves.get( ) && !locked && !jediRetrieveAfter && !aifl.dead && health > 0 && !IsHidden( ) ) {
 		JediWeaponCommandJK3MP( );
 	}
 	idAI::Think( );
 	if ( arenaSaberMoves.get( ) ) {
 		arenaSaberMoves->UpdateNPCJK3MP( *this, spawnArgs.GetInt( "saberAnimLevel" ) );
+		const bool flying = jediFlightJK3MP.rank != 0;
 		JediFlightUpdateJK3MP( );
+		if ( flying || jediFlightJK3MP.rank ) {
+			jkxSaberMoveController::UpdateFlightGuardMP( *this, jediFlightJK3MP.position,
+														 jediFlightJK3MP.rank && !jediRetrieveAfter &&
+															 spawnArgs.GetBool( "saber_active" ) );
+		}
 		// NPC_ExecuteBState strips both buttons from last_ucmd unless
 		// the script requested a held attack. Never repeat a tap.
 		if ( spawnArgs.GetInt( "attackHoldTime" ) <= gameLocal.time ) {

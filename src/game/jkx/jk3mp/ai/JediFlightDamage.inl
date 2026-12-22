@@ -14,6 +14,13 @@ void jkxNPC::JediFlightDamageJK3MP( int direct, float distance ) {
 	if ( !jkx::ThrownContactMP( *this, flight, direct, spinning, primary, contact ) ) {
 		return;
 	}
+	if ( contact.guard ) {
+		const int rank = spawnArgs.GetInt( "force_saberthrow_level" );
+		const int roll = contact.defense == rank ? 1 + JediRandomJK3MP( 10 ) : 0;
+		if ( jkx::ThrownKnockdownJK3MP( contact.defense, rank, roll ) && DeflectHiltJK3MP( *contact.guard ) ) {
+			return;
+		}
+	}
 	jediFlightWound = now + 500;
 	if ( !flight.returning ) {
 		flight.BeginReturn( now );

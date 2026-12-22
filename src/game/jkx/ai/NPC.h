@@ -47,6 +47,13 @@ public:
 	jkxSaberMoveController &ArenaSaberMoves( );
 	bool ValidOpponentSP( idEntity *target );
 	bool JediThrowJK3MP( idEntity &target );
+	bool KnockSaberOutJK3MP( const idVec3 &base, const idVec3 &velocity, bool duelLoss = false );
+	bool DeflectHiltJK3MP( idActor &defender );
+	bool SameSideJK3MP( const idEntity &other ) const;
+	void SaberClash( const idVec3 &point, jkxNPC &other );
+	void SetLockPoseJK3MP( int clip, int from, int frame, int start );
+	void ApplyLockPoseJK3MP( );
+	bool JediLockAttackJK3MP( int remaining );
 	void JediFlightUpdateJK3MP( );
 
 	const jkx::saberFlight_t &JediFlightJK3MP( ) const {
@@ -217,9 +224,19 @@ protected:
 		EVENT_SABER_OFF,
 		EVENT_HILT_FLIGHT,
 		EVENT_CLOAK_ON,
-		EVENT_CLOAK_OFF
+		EVENT_CLOAK_OFF,
+		EVENT_SABER_CLASH,
+		EVENT_SABER_LOCK_POSE
 	};
 
+	int lockAnimJK3MP  = 0;
+	int lockFromJK3MP  = 0;
+	int lockToJK3MP	   = 0;
+	int lockStartJK3MP = -1;
+	void SendLockPoseJK3MP( int client ) const;
+	int jediClashTime = -1;
+	int jediClashPeer = ENTITYNUM_NONE;
+	void PresentClashJK3MP( const idVec3 &point, int time );
 	void DroidLookJK3MP( );
 	void DroidHeadOffJK3MP( );
 	int	  droidLookSpawn   = 0;
@@ -287,6 +304,11 @@ protected:
 	jkx::saberFlight_t	   jediFlightJK3MP;
 	int					   jediFlightSyncTime = -1;
 	int					   jediFlightWound	  = 0;
+	idEntityPtr<idEntity>  jediDownedHilt;
+	int					   jediRetrieveAfter = 0;
+	bool JediDetachHiltJK3MP( const idVec3 &base, const idVec3 &velocity, const idAngles &angles );
+	bool JediRecoverHiltJK3MP( );
+	bool JediLockedJK3MP( ) const;
 	void SendJediFlightJK3MP( int client ) const;
 	bool ReceiveJediFlightJK3MP( int time, const idBitMsg &msg );
 	void JediFlightDamageJK3MP( int direct, float distance );
@@ -298,6 +320,7 @@ protected:
 	jkx::saberMoveName_t jediCounterJK3MP = jkx::LS_NONE;
 	jkx::saberMoveName_t jediParriedJK3MP = jkx::LS_NONE;
 	void JediPatrolJK3MP( );
+	void JediFollowJK3MP( );
 	void JediPursueJK3MP( idEntity &target );
 	void JediCheckEnemyMovementJK3MP( idEntity &target, float distance );
 	bool JediMoveClearJK3MP( int forward, int right, bool reset );

@@ -4,6 +4,22 @@
 
 namespace jkx {
 
+enum class jediFollowStep_t {
+	Hold,
+	Back,
+	Walk,
+	Run
+};
+
+// NPC_BSFollowLeader never closes the gap just because the guide is
+// overhead. Backing up, unlike the exclusion radius, uses full distance.
+constexpr jediFollowStep_t JediFollowStepJK3MP( float follow, float horizontal, float distance, bool visible ) {
+	if ( horizontal > follow * 0.5f && ( !visible || distance > follow * 0.83f ) ) {
+		return visible && distance < follow * 1.33f ? jediFollowStep_t::Walk : jediFollowStep_t::Run;
+	}
+	return distance < follow * 0.5f ? jediFollowStep_t::Back : jediFollowStep_t::Hold;
+}
+
 // Removing a blocked axis leaves the other at full command strength.
 constexpr int JediRemainingAxisJK3MP( int command ) {
 	return command > 0 ? 127 : ( command < 0 ? -127 : 0 );
