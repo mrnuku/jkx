@@ -410,7 +410,7 @@ Use the existing saber controller for move execution. Preserve native collision 
 
 [N5 positioning, weapon choice and firing](../jkx-npc-source-inventory.md#n5-positioning-weapon-choice-and-firing) implements 14 of 28 intake outcomes. Three held-input branches are inactive. Three partial cases depend on N10 and N15, and eight missing arena cases need weapon-bearing NPC or script dispatch.
 
-[N6 squads, formations and reservations](../jkx-npc-source-inventory.md#n6-squads-formations-and-reservations) implements the five open SP outcomes at source. The seven Academy MP outcomes require armed enemy infantry profiles and server dispatch. N8 fixtures and N9 live checks remain pending.
+[N6 squads, formations and reservations](../jkx-npc-source-inventory.md#n6-squads-formations-and-reservations) implements the five open SP outcomes at source. The seven Academy MP outcomes require armed enemy infantry profiles and server dispatch. The [N6–N8 fixture batch](../jkx-npc-source-inventory.md#n6n8-grouped-qualification) passed. N9 live checks remain pending.
 
 [N7 following and scripted routing](../jkx-npc-source-inventory.md#n7-following-and-scripted-routing) implements four campaign outcomes and the active Academy MP navigation branch. Legacy aerial routing depends on N12. Three leader outcomes need arena follower dispatch.
 
