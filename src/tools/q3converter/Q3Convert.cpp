@@ -17122,6 +17122,32 @@ static bool WriteRigidGlm( idFile &file, const glmView_t &mesh, const char *cons
 	return WriteLwoStaticMeshes( meshes, file, settings, report );
 }
 
+// OpenJK's wrist sockets are the hand-side bolts, independent of the visible
+// severed cap and the arm-side cut marker. Some rigs blend a vertex across
+// bones, so retain all three posed points to reconstruct the hilt frame.
+static bool AppendSaberWrist( const glmView_t &mesh, const glaView_t &skeleton, int surface, const char *side,
+							  idStr &markers ) {
+	idStr binding;
+	for ( int vertex = 0; vertex < 3; ++vertex ) {
+		ravenTagInfluence_t parts[ 4 ];
+		const int			count = ReadRavenTagOrigin( mesh, skeleton, surface, parts, vertex );
+		if ( !count ) {
+			return false;
+		}
+		for ( int i = 0; i < count; ++i ) {
+			if ( strpbrk( parts[ i ].joint, "\"\\\r\n" ) ) {
+				return false;
+			}
+			const idStr key = va( "bolt_%s_wrist_%d_%d", side, vertex, i );
+			binding +=
+				va( "\"%s\" \"%s\"\n\"%s_offset\" \"%s\"\n\"%s_weight\" \"%.9g\"\n", key.c_str( ), parts[ i ].joint,
+					key.c_str( ), parts[ i ].offset.ToString( 8 ), key.c_str( ), parts[ i ].weight );
+		}
+	}
+	markers += binding;
+	return true;
+}
+
 static bool ExportSightAttachment( const glmView_t &mesh, const glaView_t &skeleton, const char *stem,
 								   bool optional = false ) {
 	const idStr meshPath = outputNamespace.Assets( "models" ) + stem + ".md5mesh";
@@ -17166,6 +17192,15 @@ static bool ExportSightAttachment( const glmView_t &mesh, const glaView_t &skele
 		glmSurface_t surface;
 		if ( !mesh.ReadSurface( i, surface ) ) {
 			return false;
+		}
+		if ( outputNamespace.academy ) {
+			const bool right = !idStr::Icmp( surface.name, "*r_hand_cap_r_arm" );
+			if ( right || !idStr::Icmp( surface.name, "*l_hand_cap_l_arm" ) ) {
+				if ( !AppendSaberWrist( mesh, skeleton, i, right ? "r" : "l", sight ) ) {
+					common->Warning( "jkxQ3Convert: unsupported optional wrist tag %s on %s", surface.name, stem );
+				}
+				continue;
+			}
 		}
 		for ( const char *tag : cutTags ) {
 			if ( idStr::Icmp( tag, surface.name ) ) {

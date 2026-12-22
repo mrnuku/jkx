@@ -5082,3 +5082,13 @@ For saber.lock-pressure the Raven two-hits-per-rank rule stays separate from Q4 
 JK2MP Vulkan two-client Pit lower landing, build AA8C8913DC40. Three casts each spent 20 with 1500 ms cooldowns. The final debit gave 62 on the server and 63 on the owner across a regeneration pulse. Both had 63 at frame 2081. The updated checker passed the recorded logs for every debit, matched balances after delivery, release 1 at 33264 server and 33312 owner (16 ms after their respective casts), remote playback, release 5 and recovery. The prior fixture expected no regeneration despite WP_ForcePowersUpdate. No Academy live lock claim or new complete sequence credit.
 
 The final D9E727F67933 linked and staged modules matched. A fresh two-client Vulkan run passed the complete Push fixture. Both peers spent to 80 and 71. BOTH_CCWCIRCLEBREAK started 16 ms after the winning cast on each peer, with releases 4 and 7 replicated. The largest player baseline used 3175 of 4096 bits.
+
+## S0 Academy wrist tags
+
+The S0 assumption that only the severed cap survives is superseded. The Academy GLM contains separate *r_hand_cap_r_arm and *l_hand_cap_l_arm attachment triangles. The off surface and arm-side dismemberment tags are unrelated. The early d71d53e8 SP hilt path uses the hand. OpenJK 260c59c2 SP wp_saber.cpp selects the cap bolt for boltToWrist, and MP uses the corresponding pre-added bolts on both peers. Neither installed .sab set requests this option.
+
+The native ExportSightAttachment now records each triangle's three vertices and per-joint weights in the model's hitMarkers definition. Runs of tools/tests/saber_cut_markers.py with --academy checked both non-degenerate triangles against the right and left radius joints on Reborn and Kyle. The seven Outcast models retained all eight cut markers each. These were isolated marker exports. Existing installed models still require their marker refresh. No equipped weapon or live attachment credit is implied.
+
+The remaining owner is saber.profile-equipment in both Academy modes. Resolve weighted points from the current actor pose, reconstruct the authored frame at vertex 2 and compare the hilt, rendered blade and contact origin during hand rotation and return. Exercise a custom profile on each arm, including a weighted rig and a missing tag. The native conversion alone cannot establish those results.
+
+Release 565F83795F13 matched the staged DLL. The additional jedi_hf export retained its two rigid arm cut markers and the weighted wrist triangles. Vertex zero on the left retained 48/1023 on lradius and the rest on lradiusX. The right retained 79/1023 on rradius and the rest on rradiusX. All six wrists on the three tested Academy models referenced staged joints.
