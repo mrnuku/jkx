@@ -13,6 +13,7 @@
 #include "../awakening/ContentRepairs.h"
 #include "Anim_Library.h"
 #include "../jkx/jk3sp/Character.h"
+#include "../jkx/weapon/SaberAudio.h"
 
 static const char *channelNames[ ANIM_NumAnimChannels ] = {
 	"all", "torso", "legs", "head", "eyelids"
@@ -929,7 +930,12 @@ void idAnim::CallFrameCommandSound( const frameCommand_t& command, idEntity* ent
 
 		ent->StartSound( command.string->c_str(), channel, flags, false, NULL );
 	} else {
-		ent->StartSoundShader( command.soundShader, channel, flags, false, NULL );
+		const char *cue =
+			command.soundShader && ( command.type == FC_SOUND_UPPER || command.type == FC_SOUND_UPPER_WEAPON ||
+									 command.type == FC_SOUND_LOWER )
+				? jkx::FrameSaberSoundJK3( *ent, command.soundShader->GetName( ) )
+				: NULL;
+		ent->StartSoundShader( cue ? declManager->FindSound( cue ) : command.soundShader, channel, flags, false, NULL );
 	}
 
 	// openQ4 VR: each sound a reload animation plays on the local player's

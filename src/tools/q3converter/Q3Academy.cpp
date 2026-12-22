@@ -3479,8 +3479,8 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 		idStr definitions;
 		idStr jobs;
 		idStr model;
-		return SaberCatalog( assets, definitions, jobs, model ) && WriteText( "jobs/sabers.txt", jobs ) &&
-			   WriteText( "def/jk3_sabers.def", definitions );
+		return SaberCatalog( assets, definitions, jobs, model ) && SaberPresentationMedia( assets, jobs ) &&
+			   WriteText( "jobs/sabers.txt", jobs ) && WriteText( "def/jk3_sabers.def", definitions );
 	}
 	if ( task == "arsenal" ) {
 		return ExportArsenalBatch( assets, true );

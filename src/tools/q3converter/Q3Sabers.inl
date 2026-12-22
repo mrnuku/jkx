@@ -1,5 +1,26 @@
 #include "Q3SaberProfile.inl"
 
+static bool SaberPresentationMedia( assetSet_t &assets, idStr &jobs ) {
+	for ( int i = 1; i <= 9; ++i ) {
+		jobs += va( "sound sound/weapons/saber/saberblock%d.mp3 sab_block%d\n", i, i );
+	}
+	for ( int i = 1; i <= 4; ++i ) {
+		jobs += va( "sound sound/weapons/sword/swing%d.mp3 sab_sword_swing%d\n", i, i );
+	}
+	for ( int i = 1; i <= 7; ++i ) {
+		assetReference_t ref;
+		const idStr		 source = va( "sound/weapons/sword/fall%d.mp3", i );
+		if ( assets.Find( source, ref ) ) {
+			jobs += va( "sound %s sab_sword_fall%d\n", source.c_str( ), i );
+		} else {
+			common->Printf( "Academy sword fall sample unavailable %s\n", source.c_str( ) );
+		}
+	}
+	return CopyImage( assets, "gfx/effects/sabers/swordtrail.jpg", "textures/jk3/swordtrail.jpg" ) &&
+		   CopyImage( assets, "gfx/damage/saberburnmark2.tga", "textures/jk3/saberburnmark2.tga" ) &&
+		   CopyImage( assets, "gfx/damage/saberglowmark.jpg", "textures/jk3/saberglowmark.jpg" );
+}
+
 // Resolve source identity here, never from mounted game data.
 static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, idStr &defaultModel ) {
 	idList<assetReference_t> files;
@@ -39,7 +60,7 @@ static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, i
 					return false;
 				}
 				if ( !idStr::Icmpn( key, "inherit", 7 ) || !key.Icmp( "hilt" ) ||
-					 ( !idStr::Icmpn( key, "sound", 5 ) && ( value.Find( ".." ) >= 0 || strpbrk( value, " ;+" ) ) ) ) {
+					 ( SaberAudioField( key ) && ( value.Find( ".." ) >= 0 || strpbrk( value, " ;+" ) ) ) ) {
 					return false;
 				}
 				SaberProfileField( data, key, value, restrictions );
@@ -78,7 +99,7 @@ static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, i
 			for ( int k = 0; k < data.GetNumKeyVals( ); ++k ) {
 				const idKeyValue *entry = data.GetKeyVal( k );
 				idStr			  value = entry->GetValue( );
-				if ( !idStr::Icmpn( entry->GetKey( ), "sound", 5 ) ) {
+				if ( SaberAudioField( entry->GetKey( ) ) ) {
 					value.ToLower( );
 					if ( !assets.Find( value, ref ) ) {
 						value.SetFileExtension( "mp3" );

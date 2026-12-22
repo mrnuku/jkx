@@ -1,8 +1,98 @@
 #include "../../Game_local.h"
 #include "SaberPresentation.h"
 #include "SaberSweep.h"
+#include "SaberMedia.h"
+#include "SaberOffense.h"
+#include "SaberProfile.h"
+#include "SaberVisual.h"
+#include "SaberSuperBreak.h"
+#include "WeaponSaber.h"
+#include "../ai/Jedi.h"
+#include "../mp/Player.h"
+
+static idCVar cg_saberTrail( "cg_saberTrail", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
+							 "Multiplayer saber trails" );
+static idCVar cg_speedTrail( "cg_speedTrail", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+							 "Multiplayer Force Speed trails" );
 
 namespace jkx {
+
+bool SaberWallEffects( idActor &actor, int index ) {
+	const idDict *profile = SaberMediaProfile( actor, index );
+	if ( !profile ) {
+		return true;
+	}
+	const bool second =
+		!gameLocal.isMultiplayer && SecondBladeStyleJK3( index % 8, profile->GetInt( "bladeStyle2Start" ) );
+	if ( profile->GetBool( second ? "noWallMarks2" : "noWallMarks" ) ) {
+		return false;
+	}
+	if ( gameLocal.isMultiplayer || !profile->GetBool( second ? "noIdleEffect2" : "noIdleEffect" ) ) {
+		return true;
+	}
+	saberMoveName_t move = LS_NONE;
+	if ( actor.IsType( jkxJedi::Type ) ) {
+		jkxJedi &jedi = static_cast<jkxJedi &>( actor );
+		if ( jedi.SaberInFlight( ) ) {
+			return true;
+		}
+		move = jedi.HeldMoves( ).Current( );
+	} else if ( actor.IsType( idPlayer::Type ) ) {
+		rvWeapon *weapon = static_cast<idPlayer &>( actor ).weapon;
+		if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+			jkxWeaponSaber &saber = *static_cast<jkxWeaponSaber *>( weapon );
+			if ( !saber.HeldForLightning( ) ) {
+				return true;
+			}
+			move = saber.HeldMoves( ).Current( );
+		}
+	}
+	return ( move >= LS_A_TL2BR && move <= LS_A_FLIP_SLASH ) ||
+		   ( move >= LS_JUMPATTACK_CART_LEFT && move <= LS_HILT_BASH ) || SaberInTransitionAny( move, true ) ||
+		   SaberInSpecialAttack( actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+}
+
+static int TrailDuration( idActor &actor, int index, int style, bool active, bool flying ) {
+	const bool arena   = gameLocal.isMultiplayer;
+	const bool academy = actor.GetGameTitle( ) == GAME_JK3;
+	if ( arena && !cg_saberTrail.GetInteger( ) ) {
+		return 0;
+	}
+	saberMoveName_t move  = LS_NONE;
+	bool			speed = false;
+	if ( actor.IsType( jkxJedi::Type ) ) {
+		jkxJedi &jedi = static_cast<jkxJedi &>( actor );
+		move		  = jedi.HeldMoves( ).Current( );
+		flying		  = flying || ( index < 8 && jedi.SaberInFlight( ) );
+	} else if ( actor.IsType( idPlayer::Type ) ) {
+		rvWeapon *weapon = static_cast<idPlayer &>( actor ).weapon;
+		if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+			move = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).Current( );
+		}
+		if ( arena && actor.IsType( jkxMultiplayerPlayer::Type ) ) {
+			const jkxMultiplayerPlayer &player = static_cast<jkxMultiplayerPlayer &>( actor );
+			speed							   = cg_speedTrail.GetBool( ) && player.ForceSpeedActive( gameLocal.time );
+			flying							   = index < 8 && player.SaberFlight( ).rank;
+		}
+	}
+	if ( flying && !arena && !active ) {
+		return 0;
+	}
+	const char *pose = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+	const bool	superBreak =
+		academy && ( arena ? SaberSuperBreakWindowJK3( pose ) != NULL : SaberSuperBreakTrailJK3SP( pose ) );
+	int duration = move > LS_NONE && move < LS_MOVE_MAX ? saberMoveData[ move ].trailLength : 0;
+	if ( !arena && pose ) {
+		if ( !idStr::Icmp( pose, "BOTH_FJSS_TR_BL" ) || !idStr::Icmp( pose, "BOTH_FJSS_TL_BR" ) ) {
+			duration = 300;
+		} else if ( academy && !idStr::Icmp( pose, "BOTH_HANG_ATTACK" ) ) {
+			duration = 150;
+		} else if ( active && !academy && !idStr::Icmp( pose, "BOTH_GESTURE1" ) ) {
+			duration = 200;
+		}
+	}
+	return SaberTrailLife( academy, arena, duration, style, speed, superBreak, flying );
+}
 
 static saberPulse_t SaberPulse( int entityNumber, float extension ) {
 	const float time  = MS2SEC( gameLocal.time );
@@ -39,6 +129,7 @@ jkxSaberPresentation::~jkxSaberPresentation( ) {
 
 void jkxSaberPresentation::Clear( ) {
 	bound		= false;
+	combined	= false;
 	scorchFrame = -1;
 	ClearTrail( );
 	ClearBladeHalo( );
@@ -49,7 +140,7 @@ void jkxSaberPresentation::Clear( ) {
 
 void jkxSaberPresentation::Present( idActor &actor, const idVec3 &base, const idVec3 &worldTip, const idVec3 &tint,
 									float extension, int viewID, const renderView_t *view, bool showTip,
-									bool trailActive, bool extras, float radiusScale ) {
+									bool trailActive, bool extras, float radiusScale, int index, bool flying ) {
 	const idMaterial *gradient = declManager->FindMaterial( "jkx/saber/blade_gradient", false );
 	idVec3			  tip	   = worldTip;
 	if ( actor.IsHidden( ) || actor.health <= 0 || gradient == NULL || gradient->TestMaterialFlag( MF_DEFAULTED ) ||
@@ -80,13 +171,24 @@ void jkxSaberPresentation::Present( idActor &actor, const idVec3 &base, const id
 			}
 		}
 	}
-	if ( ( tip - base ).LengthSqr( ) < 0.0001f ) {
+	if ( ( tip - base ).LengthSqr( ) < Square( 0.5f ) ) {
 		Clear( );
 		return;
 	}
+	const idDict *profile = jkx::SaberMediaProfile( actor, index );
+	const bool	  second  = profile && jkx::SecondBladeStyleJK3( index % 8, profile->GetInt( "bladeStyle2Start" ) );
+	// Academy MP consults the primary visibility flags even for group two.
+	// Trail and effect selection, however, use both groups in OpenJK.
+	const bool alternate		  = second && !gameLocal.isMultiplayer;
+	drawBlade					  = !profile || !profile->GetBool( alternate ? "noBlade2" : "noBlade" );
+	drawLight					  = !profile || !profile->GetBool( alternate ? "noDlight2" : "noDlight" );
 	const jkx::saberPulse_t pulse = jkx::SaberPulse( actor.entityNumber, extension );
-	jkx::PresentSaberBlade( bladeHandles, actor.entityNumber, viewID, base, tip, tint, gradient, showTip ? view : NULL,
-							pulse, radiusScale );
+	if ( drawBlade ) {
+		jkx::PresentSaberBlade( bladeHandles, actor.entityNumber, viewID, base, tip, tint, gradient,
+								showTip ? view : NULL, pulse, radiusScale );
+	} else {
+		jkx::ClearSaberBlade( bladeHandles );
+	}
 	bound			 = false;
 	localBase		 = base;
 	localTip		 = tip;
@@ -103,23 +205,40 @@ void jkxSaberPresentation::Present( idActor &actor, const idVec3 &base, const id
 		return;
 	}
 	if ( gameLocal.isNewFrame ) {
-		PresentTrail( base, tip, declManager->FindMaterial( "jkx/saber/hot_trail", false ), tint, actor, viewID,
-					  trailActive );
+		if ( profile ) {
+			jkx::SaberProfileEffect( actor, index, "bladeEffect", base, ( tip - base ).ToNormal( ) );
+		}
+		int style = profile ? profile->GetInt( second ? "trailStyle2" : "trailStyle" ) : 0;
+		if ( profile && !gameLocal.isMultiplayer && style < 2 &&
+			 !idStr::Icmp( profile->GetString( "saberType" ), "SABER_SITH_SWORD" ) ) {
+			style = 1;
+		}
+		const int	life = jkx::TrailDuration( actor, index, style, trailActive, flying );
+		const char *name = style == 1 ? "jk3/saber/sword_trail" : "jkx/saber/hot_trail";
+		PresentTrail( base, tip, declManager->FindMaterial( name, false ), tint, actor, viewID, life, style == 1 );
 	}
-	if ( view != NULL ) {
+	if ( drawBlade && view != NULL ) {
 		PresentBladeHalo( base, tip, tint, *view, viewID != 0, actor, viewID );
 		PresentBladeStreak( base, tip, tint, *view, viewID != 0, actor, viewID );
 	} else {
 		ClearBladeHalo( );
 		ClearBladeStreak( );
 	}
-	jkx::PresentSaberLight( bladeLightHandle, base, tip, extension, tint, pulse, viewID );
+	combined = profile && profile->GetInt( "numBlades" ) >= 3;
+	if ( combined ) {
+		lightBase = base;
+		lightTip  = tip;
+	} else if ( drawLight ) {
+		jkx::PresentSaberLight( bladeLightHandle, base, tip, extension, tint, pulse, viewID );
+	} else {
+		ClearBladeLight( );
+	}
 }
 
 // Keep the clipped segment relative to its simulation socket. A render
 // frame can repeat a tick, so never transform the previous draw's endpoints.
 void jkxSaberPresentation::BindBlade( const idVec3 &origin, const idMat3 &axis ) {
-	if ( !IsVisible( ) || bound ) {
+	if ( ( !IsVisible( ) && bladeLightHandle == -1 ) || bound ) {
 		return;
 	}
 	localBase = ( localBase - origin ) * axis.Transpose( );
@@ -135,12 +254,62 @@ void jkxSaberPresentation::UpdateBoundBlade( idActor &actor, const renderEntity_
 	const idVec3	  tip	   = hilt.origin + localTip * hilt.axis;
 	const idMaterial *gradient = declManager->FindMaterial( "jkx/saber/blade_gradient", false );
 	const jkx::saberPulse_t pulse	 = jkx::SaberPulse( actor.entityNumber, bladeExtension );
-	jkx::PresentSaberBlade( bladeHandles, actor.entityNumber, 0, base, tip, bladeTint, gradient, freeTip ? &view : NULL,
-							pulse, bladeRadiusScale );
-	if ( drawExtras ) {
+	if ( drawBlade ) {
+		jkx::PresentSaberBlade( bladeHandles, actor.entityNumber, 0, base, tip, bladeTint, gradient,
+								freeTip ? &view : NULL, pulse, bladeRadiusScale );
+	}
+	if ( drawExtras && drawBlade ) {
 		PresentBladeHalo( base, tip, bladeTint, view, false, actor, 0 );
 		PresentBladeStreak( base, tip, bladeTint, view, false, actor, 0 );
+	}
+	if ( drawExtras && drawLight && !combined ) {
 		jkx::PresentSaberLight( bladeLightHandle, base, tip, bladeExtension, bladeTint, pulse );
+	}
+}
+
+// CG_DoSaberLight: multi-pronged hilts share one emitter. The longest
+// blade and widest tip separation set its size. Longer blades contribute
+// proportionately more color, but each tip contributes equally to position.
+void jkxSaberPresentation::CombineLights( idActor &actor, int viewID, jkxSaberPresentation *const blades[ 8 ] ) {
+	jkxSaberPresentation *first = NULL;
+	idVec3				  tips[ 8 ];
+	idVec3				  center	= vec3_origin;
+	idVec3				  color		= vec3_origin;
+	float				  total		= 0.0f;
+	float				  diameter	= 0.0f;
+	float				  extension = 0.0f;
+	int					  count		= 0;
+	for ( int i = 0; i < 8; ++i ) {
+		jkxSaberPresentation *blade = blades[ i ];
+		if ( !blade ) {
+			continue;
+		}
+		if ( !blade->combined || !blade->drawExtras || !blade->drawLight ) {
+			blade->ClearBladeLight( );
+			continue;
+		}
+		if ( !first ) {
+			first = blade;
+		} else {
+			blade->ClearBladeLight( );
+		}
+		const float length = ( blade->lightTip - blade->lightBase ).Length( );
+		diameter		   = Max( diameter, length * 2.0f );
+		for ( int j = 0; j < count; ++j ) {
+			diameter = Max( diameter, ( blade->lightTip - tips[ j ] ).Length( ) );
+		}
+		tips[ count++ ] = blade->lightTip;
+		center += blade->lightTip;
+		color += blade->bladeTint * length;
+		total += length;
+		extension = Max( extension, blade->bladeExtension );
+	}
+	if ( first ) {
+		center			  = count > 1 ? center / float( count ) : ( first->lightBase + first->lightTip ) * 0.5f;
+		const idVec3 half = ( first->lightTip - first->lightBase ) * 0.5f;
+		jkx::PresentSaberLight( first->bladeLightHandle, center - half, center + half, extension, color / total,
+								jkx::SaberPulse( actor.entityNumber, extension ), viewID,
+								diameter / ( 2.0f * jkx::SABER_BLADE_LENGTH ) );
 	}
 }
 
@@ -319,24 +488,39 @@ void jkxSaberPresentation::PresentBladeStreak( const idVec3 &base, const idVec3 
 }
 
 void jkxSaberPresentation::PresentTrail( const idVec3 &base, const idVec3 &tip, const idMaterial *material,
-										 const idVec3 &tint, idActor &actor, int viewID, bool active ) {
-	if ( material == NULL || !active ) {
+										 const idVec3 &tint, idActor &actor, int viewID, int life, bool sword ) {
+	if ( material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) ) {
 		ClearTrail( );
 		return;
 	}
+	const bool active = life > 0;
+	if ( !active ) {
+		// Deactivation stops new segments. Already emitted quads finish fading.
+		if ( trailCount < 2 || gameLocal.time - trail[ 0 ].time >= trailLife ) {
+			ClearTrail( );
+			return;
+		}
+		life = trailLife;
+	}
 	if ( trailCount > 0 &&
-		 ( ( base - trail[ 0 ].base ).LengthSqr( ) > ( jkx::SABER_MAX_POSE_STEP * jkx::SABER_MAX_POSE_STEP ) ||
+		 ( sword != swordTrail ||
+		   ( active && jkx::SaberTrailStale( gameLocal.isMultiplayer, gameLocal.time - trail[ 0 ].time ) ) ||
+		   ( base - trail[ 0 ].base ).LengthSqr( ) > ( jkx::SABER_MAX_POSE_STEP * jkx::SABER_MAX_POSE_STEP ) ||
 		   ( tip - trail[ 0 ].tip ).LengthSqr( ) > ( jkx::SABER_MAX_POSE_STEP * jkx::SABER_MAX_POSE_STEP ) ) ) {
 		ClearTrail( );
+		if ( !active ) {
+			return;
+		}
 	}
-	if ( trailCount == 0 || gameLocal.time - trail[ 0 ].time >= 16 ) {
+	swordTrail = sword;
+	trailLife  = life;
+	if ( active && ( trailCount == 0 || gameLocal.time - trail[ 0 ].time > 2 ) ) {
 		trailCount = Min( trailCount + 1, TRAIL_SAMPLES );
 		for ( int i = trailCount - 1; i > 0; --i ) {
 			trail[ i ] = trail[ i - 1 ];
 		}
-		trail[ 0 ] = { base, tip, gameLocal.time };
+		trail[ 0 ] = { base, tip + ( tip - base ).ToNormal( ) * 3.0f, gameLocal.time };
 	}
-	constexpr int life	 = 20;
 	const int	  cutoff = gameLocal.time - life;
 	// Keep the first older sample so the tail can end between simulation ticks.
 	int numPoses = 1;
@@ -383,9 +567,11 @@ void jkxSaberPresentation::PresentTrail( const idVec3 &base, const idVec3 &tip, 
 		for ( int j = 0; j < columns; ++j ) {
 			const float	 along	= inner + ( outer - inner ) * across[ j ];
 			const idVec3 color	= ( j == 0 || j == columns - 1 ) ? tint : center;
-			const idVec3 energy = color * ( brightness * feather[ j ] );
+			const idVec3 energy =
+				sword ? idVec3( 32.0f, 32.0f, 32.0f ) * ( brightness / 255.0f ) : color * ( brightness * feather[ j ] );
 			idDrawVert	&vertex = geometry->verts[ i * columns + j ];
 			vertex.Clear( );
+			vertex.st.Set( age, 0.99f * ( 1.0f - across[ j ] ) );
 			vertex.xyz = pose.base + ( pose.tip - pose.base ) * along - base;
 			vertex.SetColor( PackColor( idVec4( energy.x, energy.y, energy.z, 1.0f ) ) );
 			geometry->bounds.AddPoint( vertex.xyz );
@@ -427,11 +613,11 @@ void jkxSaberPresentation::PresentTrail( const idVec3 &base, const idVec3 &tip, 
 	}
 }
 
-void jkxSaberPresentation::PresentScorch( idActor &actor, const trace_t &solid, bool bladeExposed ) {
-	if ( !gameLocal.isNewFrame ) {
+void jkxSaberPresentation::PresentScorch( idActor &actor, const trace_t &solid, bool bladeExposed, int index ) {
+	if ( !gameLocal.isNewFrame || scorchFrame == gameLocal.framenum ) {
 		return;
 	}
-	if ( !g_decals.GetBool( ) || !bladeExposed || solid.fraction >= 1.0f ) {
+	if ( !bladeExposed || solid.fraction >= 1.0f || !jkx::SaberWallEffects( actor, index ) ) {
 		scorchFrame = -1;
 		return;
 	}
@@ -465,6 +651,14 @@ void jkxSaberPresentation::PresentScorch( idActor &actor, const trace_t &solid, 
 	}
 
 	const idMat3 local		 = axis.Transpose( );
+	const idDict *profile	  = gameLocal.isMultiplayer ? NULL : jkx::SaberMediaProfile( actor, index );
+	const int	  blades	  = profile ? idMath::ClampInt( 1, 8, profile->GetInt( "numBlades", "1" ) ) : 1;
+	if ( blades == 1 || !jk2::RandomInteger( gameLocal.random, blades ) ) {
+		const idDecl *effect = declManager->FindType( DECL_EFFECT, "effects/saber_contact", false );
+		if ( effect ) {
+			gameLocal.PlayEffect( effect, solid.endpos, solid.c.normal.ToMat3( ) );
+		}
+	}
 	const idVec3 point		 = ( solid.endpos - origin ) * local;
 	const idVec3 normal		 = solid.c.normal * local;
 	idVec3		 along		 = point - scorchPoint;
@@ -475,12 +669,15 @@ void jkxSaberPresentation::PresentScorch( idActor &actor, const trace_t &solid, 
 							 normal * scorchNormal >= 0.97f && idMath::Fabs( planeOffset ) <= 0.9f && distance <= 48.0f;
 	scorchFrame			   = gameLocal.framenum;
 	scorchEntity		   = entityNumber;
+	if ( continuous && ( blades == 1 || !jk2::RandomInteger( gameLocal.random, blades ) ) ) {
+		jkx::SaberWallSound( actor, index, solid.endpos );
+	}
 	if ( continuous && distance < 0.45f ) {
 		return;
 	}
 	scorchPoint	 = point;
 	scorchNormal = normal;
-	if ( !continuous ) {
+	if ( !continuous || !g_decals.GetBool( ) ) {
 		return;
 	}
 
@@ -584,8 +781,10 @@ void DrawBladeClash( const renderView_t &view ) {
 	if ( gameLocal.isClient && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_CLASH_DRAW age=%d point=%s\n", age, clashPoint.ToString( 2 ) );
 	}
-	const float range	 = Min( delta.Length( ), 800.0f );
-	const float size	 = 600.0f * ( ( 100 - age ) / 150.0f ) * ( 2.35f - range / 400.0f );
+	const float size = SaberClashSize( gameLocal.GameVariant( ) == gameVariant_t::JK3MP, age, delta.Length( ) );
+	if ( size <= 0 ) {
+		return;
+	}
 	const bool	viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	renderSystem->SetColor4( 0.8f, 0.8f, 0.8f, 1.0f );

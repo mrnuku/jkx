@@ -4,6 +4,12 @@
 #include "SaberLength.h"
 #pragma once
 
+namespace jkx {
+void PresentExtraFlightBlade( idActor &owner, idAnimatedEntity &hilt, const idDict &profile,
+							  const renderEntity_t &model, jkxSaberMoveController &moves, jkxSaberPresentation &effect,
+							  int index, float length, const idVec3 &tint, const idVec3 &position, bool returning );
+}
+
 class jkxWeaponSaber : public rvWeapon {
 public:
 	static void RegisterCommands( );
@@ -66,6 +72,11 @@ public:
 	void KnockAwayThrow( const idEntity &defender );
 	bool LoseHeldSaber( const idVec3 &velocity, bool dying = false );
 	bool DropSaberScriptSP( const idVec3 &position );
+
+	idAnimatedEntity *SaberMarkHilt( int index ) const {
+		// The player's offhand is a render entity, not an idEntity.
+		return index >= 8 ? NULL : GetWorldModel( );
+	}
 	void ReleaseLooseHilt( );
 	bool InterceptsMelee( const idVec3 &start, const idVec3 &contact, idVec3 &crossing );
 	void StopSwing( );
@@ -119,8 +130,10 @@ private:
 							idMat3 &axis );
 	void ClearThrow( );
 	idVec3 ThrowTarget( int rank, const idVec3 &hand, idActor *&target ) const;
-	bool PresentFirstPersonHilt( idVec3 &base, idMat3 &socket );
+	bool FirstPersonView( ) const;
+	bool PresentFirstPersonHilt( );
 	void ClearFirstPersonHilt( );
+	void ClearExtraPrimary( );
 
 	void ClearBlade( bool playOff );
 	float CurrentBladeLength( ) const;

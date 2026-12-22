@@ -127,17 +127,27 @@ void jkxMultiplayerPlayer::UpdatePrivateDuelMP( ) {
 	}
 	spawnArgs.SetInt( "privateDuelCooldown", now + jkx::DUEL_COOLDOWN_MS );
 	jkxMultiplayerPlayer *other = PrivateDuelOpponentMP( *this );
-	if ( !other || spectating || other->spectating ) {
+	if ( !other || spectating || other->spectating || spawnArgs.GetInt( "privateDuelLife" ) != other->predicted.life ||
+		 other->spawnArgs.GetInt( "privateDuelLife" ) != predicted.life ) {
 		EndPrivateDuelMP( false );
 		return;
 	}
 	if ( health <= 0 || other->health <= 0 ) {
 		// Resolve in the player update rather than inside Killed so two
 		// deaths in one frame can produce a draw.
-		( health <= 0 ? this : other )->EndPrivateDuelMP( true );
+		jkxMultiplayerPlayer *loser = health <= 0 ? this : other;
+		if ( jkx::DuelDeathReadyMP( loser->health <= 0, loser->duelDeathFrame, gameLocal.framenum ) ) {
+			loser->EndPrivateDuelMP( true );
+		}
 		return;
 	}
 	if ( jkx::DuelSeparatedMP( ( GetPhysics( )->GetOrigin( ) - other->GetPhysics( )->GetOrigin( ) ).Length( ) ) ) {
+		for ( int i = 0; i < gameLocal.numClients; ++i ) {
+			const idPlayer *viewer = gameLocal.GetClientByNum( i );
+			if ( viewer && viewer->GetInstance( ) == GetInstance( ) ) {
+				gameLocal.mpGame.CenterPrint( i, "#str_989897" );
+			}
+		}
 		EndPrivateDuelMP( false );
 		return;
 	}
@@ -166,10 +176,30 @@ void jkxMultiplayerPlayer::EndPrivateDuelMP( bool lost ) {
 	const bool			  draw	   = finished && other->health <= 0;
 	if ( finished && !draw ) {
 		// The survivor earns full health without losing existing overheal.
-		other->health	   = Max( other->health, other->inventory.maxHealth );
+		other->health	   = jkx::DuelSurvivorHealthMP( other->health, other->inventory.maxHealth );
 		const int duration = g_spawnInvulnerability.GetInteger( );
 		if ( duration > 0 ) {
 			other->invulnerableTimer = gameLocal.time + Min( duration, idMath::INT_MAX - Max( gameLocal.time, 0 ) );
+		}
+	}
+	if ( other && d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_DUEL_FINISH actor=%d peer=%d finished=%d draw=%d peerHealth=%d\n", entityNumber,
+						  other->entityNumber, int( finished ), int( draw ), other->health );
+	}
+	if ( finished ) {
+		// Native client parameters preserve localized names and include
+		// spectators in this arena, without leaking a result to other arenas.
+		for ( int i = 0; i < gameLocal.numClients; ++i ) {
+			const idPlayer *viewer = gameLocal.GetClientByNum( i );
+			if ( !viewer || viewer->GetInstance( ) != GetInstance( ) ) {
+				continue;
+			}
+			if ( draw ) {
+				gameLocal.mpGame.CenterPrint( i, "#str_989895" );
+			} else {
+				gameLocal.mpGame.CenterPrint( i, "#str_989896", idMultiplayerGame::CPARM_CLIENT, other->entityNumber,
+											  idMultiplayerGame::CPARM_CLIENT, entityNumber );
+			}
 		}
 	}
 	jkxMultiplayerPlayer *players[] = { this, other };

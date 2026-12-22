@@ -32,6 +32,16 @@ constexpr bool DuelSeparatedMP( float distance ) {
 	return distance >= 1024.0f;
 }
 
+// Do not award the first survivor while the other player's command
+// for the same simulation frame could still produce a draw.
+constexpr bool DuelDeathReadyMP( bool dead, int deathFrame, int frame ) {
+	return dead && deathFrame != frame;
+}
+
+constexpr int DuelSurvivorHealthMP( int health, int maximum ) {
+	return health > 0 && health < maximum ? maximum : health;
+}
+
 // Combat passes ordinary client numbers and -1 for no active opponent.
 // Check each participant independently, including during asymmetric cleanup.
 constexpr bool DuelIgnoresShotMP( int opponent, int shooter ) {

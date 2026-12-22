@@ -54,4 +54,6 @@
 	"#str_989893" "Sieg"
 	"#str_989894" "Niederlage"
 	"#str_989895" "Unentschieden"
+	"#str_989896" "%s hat %s im privaten Duell besiegt!"
+	"#str_989897" "Duell abgebrochen. Die Spieler haben sich zu weit voneinander entfernt."
 }

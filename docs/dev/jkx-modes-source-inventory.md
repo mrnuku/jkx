@@ -1304,3 +1304,7 @@ Release build of 87e0524ef. The staged game DLL and linked module shared SHA-256
 Both peers observed identical deadlines, reciprocal opponent slots and both countdowns clearing on saber activation. These are server simulation timestamps. The trials ended at the draw and did not verify damage, victory, simultaneous death, abandonment, spectators or third-party interference.
 
 All five native suites passed (combat policy, saber sweep, BSE particle math, BSP and Raven text). Fresh clangd diagnostics reported no errors across nine translation units. The inventory checked 1,941 files without issues. Sourcemap validation used fresh affected targets and cached unchanged targets. The full pre-change resolver scan was stopped before completion.
+
+### S9 private duel resolution
+
+Raven JK2MP g_active.c 1156–1220 and Academy g_active.c 2463–2531 check both participants before declaring a winner. [Private duel execution](../../src/game/jkx/mp/PrivateDuel.inl) lets the authority observe the complete death frame, resolves simultaneous deaths as a draw and restores a living winner up to maximum health without stripping overhealth. Distance, disconnect and spectator exits clear ownership. Third parties remain excluded. Localized messages use the existing match event path. This mode consumes the shared [saber feedback](jkx-saber-source-inventory.md#s9-blades-and-duel-feedback) and leaves player snapshot layout unchanged.

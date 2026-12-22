@@ -26,6 +26,8 @@
 #include "../weapon/SaberForce.h"
 #include "../weapon/SaberBlade.h"
 #include "../weapon/SaberClash.h"
+#include "../weapon/SaberMedia.h"
+#include "SaberFeedback.h"
 #include "../weapon/SaberSweep.h"
 #include "../weapon/ForcePresentation.h"
 #include "../weapon/ForceSpeed.h"
@@ -405,6 +407,7 @@ void jkxMultiplayerPlayer::PresentShock( ) {
 #include "DrainFX.inl"
 
 void jkxMultiplayerPlayer::Present( ) {
+	FlushSaberFeedbackMP( );
 	jkx::PresentSpeedLoop( *this, health > 0 && !spectating && !IsHidden( ) && ForceSpeedActive( gameLocal.time ) );
 	PresentEnhancementMP( );
 	PresentDrainMP( );
@@ -579,6 +582,12 @@ bool jkxMultiplayerPlayer::ForceUserInfoChangedMP( idDict &info ) {
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
 	EndPrivateDuelMP( false );
+	duelDeathFrame = -1;
+	if ( !gameLocal.isClient ) {
+		pendingSaberFeedback.Clear( );
+		saberHitSequence = 0;
+	}
+	saberVictimSpawn = 0;
 	LeaveEmplaced( );
 	if ( gameLocal.isServer && spawnArgs.GetString( "siege_class" )[ 0 ] ) {
 		ClearSiegeClass( );
@@ -1287,6 +1296,9 @@ void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int 
 								   int location ) {
 	LeaveEmplaced( );
 	const bool wasDead = pfl.dead;
+	if ( !wasDead && gameLocal.isServer ) {
+		duelDeathFrame = gameLocal.framenum;
+	}
 	grappleUntil	   = 0;
 	if ( !wasDead && gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		jkx::ResetSpecialContactJK3( *this );
@@ -1383,6 +1395,8 @@ static int NetworkChargeStart( const rvWeapon *weapon ) {
 
 // One resolved held sweep per attacker and tick. Instance events carry the
 // server spawn id and timestamp, independently of rollback and pose snapshots.
+#include "SaberFeedback.inl"
+
 void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 	if ( gameLocal.isClient || !gameLocal.isNewFrame ) {
 		return;
@@ -1400,11 +1414,7 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 		gameLocal.Printf( "JKX_CLASH_SENT slot=%d life=%d contact=%d point=%s\n", entityNumber, predicted.life,
 						  gameLocal.time, point.ToString( 2 ) );
 	}
-	const idPlayer *local = gameLocal.GetLocalPlayer( );
-	if ( local && local->GetInstance( ) == GetInstance( ) ) {
-		jkx::BladeClashEffect( point );
-		jkx::PlayHiltSound( *this, point, "saber_block" );
-	}
+	PlaySaberFeedbackMP( { point, idVec3( 0, 1, 0 ), predicted.life, gameLocal.time, 0, -1, 0, false } );
 }
 
 #include "../jk3mp/Idle.inl"
@@ -1730,23 +1740,29 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 		}
 		return true;
 	}
-	if ( event != EVENT_SABER_CLASH ) {
+	if ( event != EVENT_SABER_CLASH && event != EVENT_SABER_HIT ) {
 		return idPlayer::ClientReceiveEvent( event, time, msg );
 	}
-	if ( msg.GetRemainingReadBits( ) != 128 || msg.ReadLong( ) != predicted.life || time <= lastClashTime ) {
+	const bool clash = event == EVENT_SABER_CLASH;
+	if ( msg.GetRemainingReadBits( ) != ( clash ? 128 : 304 ) ) {
 		return true;
 	}
-	idVec3 point;
+	saberFeedback_t hit = { };
+	hit.time			= time;
+	hit.life			= msg.ReadLong( );
+	hit.victimSpawn		= clash ? 0 : msg.ReadLong( );
+	hit.sequence		= clash ? 0 : msg.ReadLong( );
+	hit.normal.Set( 0, 1, 0 );
 	for ( int i = 0; i < 3; ++i ) {
-		point[ i ] = msg.ReadFloat( );
+		hit.point[ i ] = msg.ReadFloat( );
+		if ( !clash ) {
+			hit.normal[ i ] = msg.ReadFloat( );
+		}
 	}
-	lastClashTime = time;
-	jkx::BladeClashEffect( point );
-	jkx::PlayHiltSound( *this, point, "saber_block" );
-	if ( d_predictionLog.GetBool( ) ) {
-		gameLocal.Printf( "JKX_CLASH_RECEIPT contact=%d present=%d\n", time, gameLocal.realClientTime );
-		gameLocal.Printf( "JKX_CLASH slot=%d life=%d contact=%d point=%s\n", entityNumber, predicted.life, time,
-						  point.ToString( 2 ) );
+	hit.tier  = clash ? -1 : msg.ReadByte( );
+	hit.flare = !clash && msg.ReadByte( ) != 0;
+	if ( !msg.IsReadOverflowed( ) && ( hit.tier <= 3 || hit.tier == 16 ) ) {
+		QueueSaberFeedbackMP( hit );
 	}
 	return true;
 }
@@ -1851,6 +1867,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	RestoreEquipmentMP( );
 	if ( life != predicted.life ) {
+		lastClashTime	 = -1;
+		saberHitSequence = 0;
+		saberVictimSpawn = 0;
 		// A snapshot can skip the entire death between two living players.
 		ResetWeaponSwitch( );
 		ClearForceGlow( );
@@ -2773,6 +2792,9 @@ void jkxMultiplayerPlayer::ReleaseDownedSaber( ) {
 }
 
 void jkxMultiplayerPlayer::InterruptSaberThrow( bool disconnected, bool spectator ) {
+	if ( disconnected || spectator ) {
+		EndPrivateDuelMP( false );
+	}
 	jkx::saberFlight_t &flight = predicted.flight;
 	if ( !flight.rank ) {
 		return;
@@ -3294,6 +3316,7 @@ void jkxMultiplayerPlayer::CheckThrownSaberDamage( int touched, float distance )
 				const jkx::hitLoc_t region = jkx::GetHitLocation( *player, INVALID_JOINT, &sight.endpos );
 				jkx::DamageAtContactMP( *player, this, this, direction, "damage_saber_1",
 										30.0f / def->GetFloat( "damage" ), INVALID_JOINT, sight.endpos );
+				SaberHitMP( *target, sight.endpos, sight.c.normal, 30, true );
 				if ( player->health <= 0 && ( !primary || !primary->GetBool( "noDismemberment" ) ) ) {
 					jkxSeveredLimb::CheckForDismembermentMP( *player, region, sight.endpos, before - player->health,
 															 NULL );
@@ -3305,14 +3328,7 @@ void jkxMultiplayerPlayer::CheckThrownSaberDamage( int touched, float distance )
 			}
 		} else {
 			target->Damage( this, this, direction, "damage_saber_brush", 5.0f, INVALID_JOINT );
-			if ( !mover || !primary || !primary->GetBool( "noClashFlare" ) ) {
-				const idDecl *sparks = declManager->FindType( DECL_EFFECT, "effects/saber_entity_sparks", false );
-				if ( sparks ) {
-					const idVec3 normal = sight.fraction == 1 ? idVec3( 0, 1, 0 ) : sight.c.normal;
-					gameLocal.PlayEffect( sparks, sight.endpos, normal.ToMat3( ), false, vec3_origin, true, false,
-										  EC_IMPACT );
-				}
-			}
+			SaberHitMP( *target, sight.endpos, sight.c.normal, 5, true );
 		}
 		saberAttackWound = gameLocal.time + 500;
 		if ( !flight.returning ) {
@@ -4328,6 +4344,8 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 }
 
 bool jkxMultiplayerPlayer::ClientStale( ) {
+	pendingSaberFeedback.Clear( );
+	saberVictimSpawn = 0;
 	itemHeld		 = false;
 	itemAwaitRelease = true;
 	itemTap			 = false;

@@ -4885,6 +4885,10 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		spawnArgs.SetVector( "saberFlightDirection", direction );
 		spawnArgs.SetBool( "npc_saber_return", false );
 		saberThrowStart = now;
+		if ( spawnArgs.GetInt( "secondBladeIndex" ) == 1 ) {
+			secondBlade.Clear( );
+			saberMoves.ResetBladeSample( 1 );
+		}
 		spawnArgs.SetInt( "saberThrowDrain", now + 100 );
 		spawnArgs.SetInt( "saberBounceCount", 300 );
 		spawnArgs.Delete( "saberFlightEnemy" );
@@ -5181,6 +5185,10 @@ void jkxJedi::ClearThrownSaber( ) {
 	spawnArgs.Delete( "saberSettledTime" );
 	spawnArgs.Delete( "hiltRouteDest" );
 	spawnArgs.Delete( "saberReturningUnlit" );
+	if ( spawnArgs.GetInt( "secondBladeIndex" ) == 1 ) {
+		secondBlade.Clear( );
+		saberMoves.ResetBladeSample( 1 );
+	}
 	if ( tactic == SABER_FLIGHT ) {
 		tactic = READY;
 	}
@@ -5292,7 +5300,10 @@ bool jkxJedi::DropSaberScriptSP( const idVec3 &position ) {
 }
 
 void jkxJedi::DropThrownHilt( const idVec3 &position, const idVec3 &velocity, bool fromHand ) {
-	jkx::PlayHiltSound( *this, position, team == TEAM_MARINE ? "saber_off" : "sound/jk2/enemy_saber_off.wav" );
+	const idDict *profile =
+		AcademyBehavior( ) && hilt.GetEntity( ) ? jkx::SaberHiltDefinition( *hilt.GetEntity( ) ) : NULL;
+	const char *off = team == TEAM_MARINE ? "saber_off" : "sound/jk2/enemy_saber_off.wav";
+	jkx::PlayHiltSound( *this, position, profile ? profile->GetString( "soundOff", off ) : off );
 	const float	   spin = jkx::HiltSpinSpeed( spawnArgs.GetInt( "force_saber_throw_level" ) );
 	const bool	   returning = !fromHand && spawnArgs.GetBool( "npc_saber_return" );
 	const idAngles angles =
@@ -5309,6 +5320,10 @@ void jkxJedi::DropThrownHilt( const idVec3 &position, const idVec3 &velocity, bo
 	spawnArgs.SetVector( "npc_saber_position", position );
 	spawnArgs.SetVector( "saberDroppedVelocity", velocity );
 	spawnArgs.SetBool( "npc_saber_return", true );
+	if ( spawnArgs.GetInt( "secondBladeIndex" ) == 1 ) {
+		secondBlade.Clear( );
+		saberMoves.ResetBladeSample( 1 );
+	}
 	spawnArgs.SetBool( "saberReturningUnlit", true );
 	spawnArgs.SetFloat( "saberEntityDist", 0.0f );
 	spawnArgs.SetBool( "saber_active", false );
@@ -5585,6 +5600,14 @@ void jkxJedi::PresentThrownHilt( idAnimatedEntity &weapon, const idVec3 &positio
 								 spawnArgs.GetVector( "saberFlightTip" ), previous, returning ) ) {
 		spawnArgs.SetVector( "saberFlightBase", bladeBase );
 		spawnArgs.SetVector( "saberFlightTip", blade.endpos );
+	}
+	if ( AcademyBehavior( ) && spawnArgs.GetInt( "secondBladeIndex" ) == 1 ) {
+		const float length = definition->GetBool( "singleBladeThrowable" )
+								 ? 0.0f
+								 : definition->GetFloat( "saberLength2", definition->GetString( "saberLength", "32" ) );
+		const idVec3 tint  = spawnArgs.GetVector( "saber_tint2", spawnArgs.GetString( "saber_tint", "1 0.25 0.20" ) );
+		jkx::PresentExtraFlightBlade( *this, weapon, *definition, model, saberMoves, secondBlade, 1, length, tint,
+									  position, returning );
 	}
 }
 
@@ -6078,13 +6101,14 @@ void jkxJedi::UpdateSecondBlade( float extension, bool damaging ) {
 	trace_t		solid;
 	jkx::TraceHeldBlade( *this, base, -axis[ 0 ], length, solid );
 	idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	secondBlade.PresentScorch( *this, solid, ( solid.endpos - base ).LengthSqr( ) > 0.0001f, index );
 	secondBlade.Present(
 		*this, base, solid.endpos, spawnArgs.GetVector( "saber_tint2", spawnArgs.GetString( "saber_tint", "0 0 0" ) ),
 		extension, 0, viewer ? viewer->GetRenderView( ) : NULL, solid.fraction >= 1.0f,
 		damaging || jkx::InCinematicSaberAnim( *this ) ||
 			( AcademyBehavior( ) &&
 			  jkx::SaberSuperBreakTrailJK3SP( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) ) ),
-		true, radius / 3.0f );
+		true, radius / 3.0f, index );
 	if ( spawnArgs.GetBool( "saber_active" ) && length > 1.0f && ( solid.endpos - base ).LengthSqr( ) > 0.0001f ) {
 		saberMoves.SubmitBlade( *this, base, solid.endpos, saberAnimLevel, damaging, index,
 								solid.fraction < 1.0f && solid.c.entityNum == ENTITYNUM_WORLD );
@@ -6128,7 +6152,7 @@ void jkxJedi::PresentBlade( const idVec3 &base, const trace_t &solid, float exte
 			( AcademyBehavior( ) &&
 			  jkx::SaberSuperBreakTrailJK3SP( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) ) ) ||
 			( GetGameTitle( ) == jkx::GAME_JK2 && spawnArgs.FindKey( "controlledTaunt" ) ),
-		true );
+		true, 1.0f, 0, SaberInFlight( ) );
 }
 
 float jkxJedi::CurrentBladeLength( ) const {
@@ -6160,13 +6184,19 @@ float jkxJedi::UpdateBladeTravel( ) {
 }
 
 void jkxJedi::UpdateBlade( ) {
+	const idDict *primary =
+		AcademyBehavior( ) && hilt.GetEntity( ) ? jkx::SaberHiltDefinition( *hilt.GetEntity( ) ) : NULL;
 	jkx::UpdateHeldSaberHum( *this, hilt.GetEntity( ),
-							 health > 0 && !SaberInFlight( ) && spawnArgs.GetBool( "saber_active" ) );
+							 health > 0 && ( !SaberInFlight( ) || ActiveOffhandJK3( ) ) &&
+								 spawnArgs.GetBool( "saber_active" ),
+							 primary ? primary->GetString( "soundLoop" ) : NULL );
 	if ( SaberInFlight( ) ) {
 		const bool	  offhand	= ActiveOffhandJK3( );
 		const phase_t heldPhase = CombatPhase( );
 		const bool	  cutting	= heldPhase == STRIKE || heldPhase == BUTTERFLY || heldPhase == FLIP_ATTACK;
-		UpdateSecondBlade( offhand ? CurrentBladeLength( ) / MaxBladeLength( ) : 0.0f, offhand && cutting );
+		if ( spawnArgs.GetInt( "secondBladeIndex" ) == 8 ) {
+			UpdateSecondBlade( offhand ? CurrentBladeLength( ) / MaxBladeLength( ) : 0.0f, offhand && cutting );
+		}
 		if ( offhand && DebugActions( ) && gameLocal.isNewFrame ) {
 			gameLocal.Printf( "JEDI_OFFHAND t=%d actor=%s move=%d strike=%d returning=%d\n", gameLocal.time, GetName( ),
 							  int( saberMoves.Current( ) ), int( cutting ),
@@ -6205,7 +6235,7 @@ void jkxJedi::UpdateBlade( ) {
 			 !spawnArgs.GetBool( "saberReturningUnlit" ) ) {
 			jkx::UpdateFlightSound( *this, spawnArgs.GetVector( "npc_saber_position" ),
 									spawnArgs.GetInt( "force_saber_throw_level" ),
-									spawnArgs.GetBool( "npc_saber_return" ) );
+									spawnArgs.GetBool( "npc_saber_return" ), primary );
 		} else {
 			jkx::StopFlightSound( spawnArgs );
 		}
@@ -6323,7 +6353,11 @@ void jkxJedi::BattleTaunt( const idEntity &opponent ) {
 
 void jkxJedi::PlayBladeSwitchSound( bool active, s_channelType channel ) {
 	const char *cue;
-	if ( team == TEAM_MARINE ) {
+	const idDict *profile =
+		AcademyBehavior( ) && hilt.GetEntity( ) ? jkx::SaberHiltDefinition( *hilt.GetEntity( ) ) : NULL;
+	if ( profile && profile->FindKey( active ? "soundOn" : "soundOff" ) ) {
+		cue = profile->GetString( active ? "soundOn" : "soundOff" );
+	} else if ( team == TEAM_MARINE ) {
 		cue = active ? spawnArgs.GetString( "snd_saber_on" ) : "saber_off";
 	} else {
 		cue = active ? "sound/jk2/enemy_saber_on.wav" : "sound/jk2/enemy_saber_off.wav";

@@ -17,6 +17,10 @@ static void CopyHiltState( idDict &to, const idDict &from ) {
 void jkxLooseSaber::Release( idActor &owner, const idDict &flight, const char *model ) {
 	idDict args;
 	CopyHiltState( args, flight );
+	if ( owner.GetGameTitle( ) == jkx::GAME_JK3 ) {
+		args.Set( "throw_profile",
+				  owner.spawnArgs.GetString( owner.IsType( idPlayer::Type ) ? "sab_primary" : "saber" ) );
+	}
 	args.Set( "model", model );
 	args.Set( "title", jkx::GameTitleName( owner.GetGameTitle( ) ) );
 	args.SetVector( "origin", flight.GetVector( "throw_position" ) );

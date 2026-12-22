@@ -99,6 +99,9 @@ def pit():
                 if cmd[1] in shared:
                     recipe.command(*cmd)
                     recipe.require(output)
+    for cue, ext in (("saberspin", "wav"), ("saberhit", "mp3")):
+        recipe.convert("--namespace", "jk2", "sound", RETAIL, f"sound/weapons/saber/{cue}.{ext}", cue)
+        recipe.require(f"sound/jk2/{cue}.wav")
     for cmd in plan["maps"]["pit"]["commands"]:
         recipe.command(*cmd)
     return recipe.compile("waypoints")
@@ -215,7 +218,9 @@ def academy(stem):
     recipe.require("def/yavin_score.def", "sound/yavin_score.sndshd")
     recipe.campaign("sabers")
     recipe.emit("jobs", "jobs/sabers.txt")
-    recipe.require("def/jk3_sabers.def")
+    recipe.require("def/jk3_sabers.def", "textures/jk3/swordtrail.jpg",
+                   "textures/jk3/saberburnmark2.tga", "textures/jk3/saberglowmark.jpg")
+    recipe.convert("--title", "jk3", "saber-bounce", RETAIL)
     recipe.campaign("footsteps")
     recipe.emit("jobs", "jobs/voice.txt")
     for speaker in ("rosh", "jaden_male"):

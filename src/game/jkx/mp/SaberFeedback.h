@@ -1,0 +1,33 @@
+#pragma once
+
+namespace jkx {
+
+// WP_SaberApplyDamage chooses the effect tier from the accumulated
+// damage before armor. Thrown hits set eventParm directly.
+constexpr int SaberHitTierMP( bool academy, bool person, bool thrown, bool mover, int amount ) {
+	if ( thrown ) {
+		return academy ? !mover : 1;
+	}
+	if ( !person ) {
+		return 0;
+	}
+	return !academy ? 1 : amount < 5 ? 3 : amount < 20 ? 2 : 1;
+}
+
+constexpr int SaberHitBurstsMP( bool academy, int tier ) {
+	return academy && tier == 16 ? 6 : academy && tier == 1 ? 3 : 1;
+}
+
+constexpr bool SaberHitFlareMP( bool academy, int tier, int amount, bool disabled ) {
+	return academy && !tier && amount > 1 && !disabled;
+}
+
+constexpr bool SaberCompensateMP( int age, int victimSpawn, int contactSpawn ) {
+	return age > 0 && age <= 400 && victimSpawn != 0 && victimSpawn == contactSpawn;
+}
+
+constexpr bool SaberFeedbackCurrentMP( int eventLife, int life, int age ) {
+	return eventLife == life && life > 0 && age >= 0 && age <= 400;
+}
+
+}

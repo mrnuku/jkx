@@ -176,6 +176,8 @@ public:
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void SaberClash( const idVec3 &point );
+	void SaberHitMP( idEntity &victim, const idVec3 &point, const idVec3 &normal, int amount, bool thrown = false );
+	void CompensateSaberHitMP( int bladeIndex, const idVec3 &start, const idVec3 &end );
 	void StartFallingToDeath( );
 	void Event_FallingToDeath( );
 	void RememberPusher( idEntity *attacker );
@@ -762,7 +764,8 @@ private:
 		EVENT_TEAM_POWER,
 		EVENT_ITEM_FAILURE,
 		EVENT_PRIVATE_DUEL,
-		EVENT_GRAPPLE
+		EVENT_GRAPPLE,
+		EVENT_SABER_HIT
 	};
 
 	jkx::damageFeedbackMP_t damageFeedback;
@@ -808,7 +811,29 @@ private:
 	void PresentDeathPose( );
 	void SentryExplosion( int spawnId, const idVec3 &origin );
 	int										   lastSentryExplosion = -1;
-	int										   lastClashTime	= -1;
+	int										   lastClashTime	   = -1;
+
+	struct saberFeedback_t {
+		idVec3 point;
+		idVec3 normal;
+		int	   life;
+		int	   time;
+		int	   victimSpawn;
+		int	   tier;
+		int	   sequence;
+		bool   flare;
+	};
+
+	idStaticList<saberFeedback_t, 16> pendingSaberFeedback;
+	int								  saberHitSequence	  = 0;
+	int								  saberVictimSpawn	  = 0;
+	int								  saberHitTime		  = 0;
+	int								  saberCompTime[ 16 ] = { };
+	bool							  saberFleshHit		  = false;
+	int								  duelDeathFrame	  = -1;
+	void QueueSaberFeedbackMP( const saberFeedback_t &feedback );
+	void PlaySaberFeedbackMP( const saberFeedback_t &feedback );
+	void FlushSaberFeedbackMP( );
 	qhandle_t								   lightningLight	  = -1;
 	int										   lightningFrame	  = -1;
 	bool									   lightningPresented = false;

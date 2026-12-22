@@ -78,6 +78,19 @@ jkx/saber/hot_trail
         vertexColor
     }
 }
+jk3/saber/sword_trail
+{
+    sort close
+    translucent
+    noShadows
+    twoSided
+    {
+        blend add
+        clamp
+        map textures/jk3/swordtrail
+        vertexColor
+    }
+}
 jkx/saber/contact_glow
 {
     translucent
@@ -204,5 +217,28 @@ jkx/saber/clash_flash
         map gfx/lights/round.tga
         centerScale 1, 8
         colored
+    }
+}
+
+// Academy gfx/damage/saberglowmark combines a burn and a noisy additive glow.
+table jkxSaberMarkNoise {
+    { 1, 0.61, 1.23, 0.86, 1.48, 0.93, 1.08, 0.52, 1.33, 1.14, 0.78, 1.05 }
+}
+
+gfx/damage/saberglowmark
+{
+    translucent
+    polygonOffset
+    noShadows
+    {
+        blend blend
+        clamp
+        map textures/jk3/saberburnmark2.tga
+    }
+    {
+        blend add
+        clamp
+        map textures/jk3/saberglowmark.jpg
+        rgb jkxSaberMarkNoise[ time * 2 ]
     }
 }
