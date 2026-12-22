@@ -20,6 +20,7 @@
 #include "../entity/PeriodicMover.h"
 #include "../sp/Door.h"
 #include "../gamesys/Timer.h"
+#include "../jk3mp/ai/Timers.h"
 #include "../jk3sp/entity/AcidRain.h"
 #include "../jk3sp/WindPose.h"
 #include "../jk3sp/ai/Howler.h"
@@ -541,8 +542,14 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 	if ( firstDeath && gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 && gameLocal.isMultiplayer ) {
 		const char *target = spawnArgs.GetString( "source_target" );
 		if ( *target ) {
+			idEntityPtr<jkxNPC> self( this );
 			ActivateNamedTargets( target, GetName( ), attacker );
+			if ( !self.GetEntity( ) ) {
+				return;
+			}
 		}
+		// player_die runs the death targets before releasing the timer list.
+		jkx::TimerClear( spawnArgs, jkx::arenaTimersJK3MP );
 		return;
 	}
 	if ( firstDeath && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
@@ -1570,6 +1577,15 @@ void jkxNPC::BSEmplaced( ) {
 		cmd.buttons = BUTTON_ATTACK;
 	}
 	vehicleController.SetInput( cmd, facing );
+}
+
+void jkxNPC::ThinkMatchPaused( int deltaMsec ) {
+	idAI::ThinkMatchPaused( deltaMsec );
+	if ( gameLocal.isServer && gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		mpMatchShiftTimeOrigin( firstThinkJK3MP, deltaMsec );
+		mpMatchShiftOptionalDeadline( nextSenseJK3MP, deltaMsec );
+		jkx::ShiftNPCTimersJK3MP( spawnArgs, deltaMsec );
+	}
 }
 
 void jkxNPC::Think( ) {

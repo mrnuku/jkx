@@ -10,6 +10,16 @@ constexpr int StationDeadline( int now, bool running ) {
 	return now + ( running ? 100 : 1000 );
 }
 
+// Campaign converters refresh the pending poll on every use. In the
+// arenas only a qualifying packet arms the loop deadline.
+constexpr int StationLoopDelay( bool multiplayer, bool academy ) {
+	return multiplayer && !academy ? 50 : 500;
+}
+
+constexpr bool StationStopsMP( bool academy, int now, int loopUntil, bool user, bool held ) {
+	return loopUntil < now || ( academy && ( !user || !held ) );
+}
+
 // Shield charge pays only the deficit. Ammo pays once for all receiving pools.
 constexpr int StationPacket( int count, int deficit = 4, int maximum = 4 ) {
 	const int packet = count < maximum ? count : maximum;

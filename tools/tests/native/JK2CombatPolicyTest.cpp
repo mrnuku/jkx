@@ -1492,6 +1492,7 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "../../../src/game/jkx/ai/ProbeFlight.h"
 #include "../../../src/game/jkx/ai/JediTactics.h"
 #include "../../../src/game/jkx/gamesys/Timer.h"
+#include "../../../src/game/jkx/jk3mp/ai/Timers.h"
 #include "../../../src/game/jkx/jk3sp/ai/JediTactics.h"
 #include "../../../src/game/jkx/ai/AlertSenses.h"
 #include "../../../src/game/jkx/ai/StormtrooperTactics.h"
@@ -3922,6 +3923,49 @@ struct deathTimerFixture_t {
 		}
 	}
 };
+
+static bool CheckNPCClocksJK3MP( ) {
+	struct clocks_t {
+		timerFixture_t duck		 = { true, 0 };
+		timerFixture_t attack	 = { true, 500 };
+		timerFixture_t unrelated = { true, 123 };
+
+		timerFixture_t *Find( const char *name ) {
+			if ( !std::strcmp( name, "duck" ) ) {
+				return &duck;
+			}
+			if ( !std::strcmp( name, "attack_dmg2" ) ) {
+				return &attack;
+			}
+			return !std::strcmp( name, "respawnTime" ) ? &unrelated : nullptr;
+		}
+
+		bool GetInt( const char *name, const char *fallback, int &value ) {
+			timerFixture_t *entry = Find( name );
+			return entry && entry->GetInt( name, fallback, value );
+		}
+
+		void SetInt( const char *name, int value ) {
+			Find( name )->SetInt( name, value );
+		}
+
+		void Delete( const char *name ) {
+			timerFixture_t *entry = Find( name );
+			if ( entry ) {
+				entry->Delete( name );
+			}
+		}
+	} timers;
+
+	jkx::ShiftNPCTimersJK3MP( timers, 150 );
+	if ( timers.duck.deadline != 150 || timers.attack.deadline != 650 || timers.unrelated.deadline != 123 ||
+		 jkx::TimerStart( timers.duck, "duck", 150, 500 ) || !jkx::TimerStart( timers.duck, "duck", 151, 500 ) ) {
+		return false;
+	}
+	jkx::TimerClear( timers, jkx::arenaTimersJK3MP );
+	return !timers.duck.present && !timers.attack.present && timers.unrelated.present &&
+		   !jkx::TimerDone2( timers.attack, "attack_dmg2", 900, true );
+}
 }
 
 static bool CheckRemoteSaber( ) {
@@ -4228,7 +4272,7 @@ int main( ) {
 	if ( !CheckSiegeAmmo( ) ) {
 		return 1;
 	}
-	if ( !CheckClientIdle( ) || !CheckWeaponAttackClipsJK3MP( ) ) {
+	if ( !CheckClientIdle( ) || !CheckWeaponAttackClipsJK3MP( ) || !CheckNPCClocksJK3MP( ) ) {
 		return 1;
 	}
 	if ( !CheckAcademyTaunts( ) ) {

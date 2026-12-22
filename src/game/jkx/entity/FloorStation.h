@@ -5,6 +5,7 @@ public:
 	CLASS_PROTOTYPE( jkxFloorStation );
 	void Spawn( );
 	void Think( ) override;
+	void ThinkMatchPaused( int deltaMsec ) override;
 
 private:
 	void Event_Use( idEntity *activator );
