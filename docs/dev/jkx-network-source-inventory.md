@@ -691,3 +691,7 @@ Matching builds use the existing reliable impulse channel for release (73) and s
 ### Private duel boundaries
 
 An appended reliable event sends a one-byte intent and publishes eleven bytes of server state per actor, including on initial join. Only the server traces the target and checks player lifetime. No snapshot fields changed. Initial join during a duel still needs live verification. See [pair authority](jkx-modes-source-inventory.md#private-duel-authority).
+
+### N18 Academy actor snapshots
+
+The server keeps the Q4 snapshot layout. Acknowledging a new visible actor checks the slot generation and arena instance before replaying an already detached astromech head to that peer. The receiving actor invalidates cached channels on pose reset, unlinks stale combat geometry and reveals a dead replica without restoring its live collision. See [N18](jkx-npc-source-inventory.md#n18-actor-integration). Check late join, slot reuse, hidden death, removal and PVS return under Vulkan. Repeater and demo behavior and the per-spawn nonsolid bit remain unverified. These checks do not qualify player interpolation.

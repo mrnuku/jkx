@@ -12,6 +12,10 @@ static bool ValidSearchEnemySP( jkxNPC &observer, idEntity *target, bool academy
 	return academy ? StealthEnemySP( observer, actor, true ) : ActorSideSP( actor ) != ActorSideSP( observer );
 }
 
+bool jkxNPC::ValidOpponentSP( idEntity *target ) {
+	return ValidSearchEnemySP( *this, target, AcademyBehavior( ) );
+}
+
 bool jkxNPC::CheckEnemySP( bool checkAlerts ) {
 	const bool academy = AcademyBehavior( );
 	if ( combat.fl.ignoreEnemies || spawnArgs.GetInt( "mind_trick_until" ) > gameLocal.time ) {

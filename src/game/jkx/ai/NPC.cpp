@@ -495,6 +495,9 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 	const bool firstDeath = !aifl.dead;
 	if ( firstDeath ) {
 		if ( gameLocal.isMultiplayer ) {
+			if ( GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
+				BobaFlyStopJK3MP( );
+			}
 			jkx::DeathAlert( *this, attacker );
 		} else {
 			jk2::SquadMemberKilled( *this );
@@ -597,6 +600,8 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "Locomotion.inl"
 #include "../jk3mp/ai/Behavior.inl"
 #include "../jk3mp/ai/NPC.inl"
+#include "../jk3mp/ai/Infantry.inl"
+#include "Replica.inl"
 #include "../jk3mp/ai/Creature.inl"
 #include "../jk3mp/ai/Beast.inl"
 #include "../jk3mp/ai/BobaFett.inl"
@@ -4578,6 +4583,11 @@ bool jkxNPC::UsesDefaultSleep( ) const {
 }
 
 void jkxNPC::Event_SetActor( const char *field, float value ) {
+	if ( gameLocal.isServer && gameLocal.isMultiplayer && gameLocal.world && GetGameTitle( ) == jkx::GAME_JK3 &&
+		 !aifl.dead && !idStr::Icmp( field, "SET_SABERACTIVE" ) && ( value == 0.0f || value == 1.0f ) ) {
+		idThread::ReturnInt( SaberActiveJK3MP( false, value != 0.0f ) );
+		return;
+	}
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && !idStr::Icmp( field, "SET_WEAPON" ) ) {
 		// Q3_SetWeapon overrides matching even when the requested weapon cannot be equipped.
 		spawnArgs.SetBool( "matchPlayerWeapon", false );

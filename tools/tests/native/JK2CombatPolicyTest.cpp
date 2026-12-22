@@ -1788,6 +1788,20 @@ static_assert( jkx::AllyJediDelay( 4501 ) == 500 );
 #include "N17GalakTest.inl"
 #include "N17SPTest.inl"
 #include "N17WalkerTest.inl"
+#include "N18ReplicaTest.inl"
+#include "N18InfantryTest.inl"
+#include "src/game/jkx/jk3mp/ai/ActorState.h"
+#include "src/game/jkx/ai/BeastTiming.h"
+
+static_assert( jkx::RequestSaberJK3MP( true, true, false, false, true, true ) );
+static_assert( !jkx::RequestSaberJK3MP( true, true, false, true, false, false ) );
+static_assert( !jkx::RequestSaberJK3MP( false, true, false, false, false, false ) );
+static_assert( jkx::RequestSaberJK3MP( false, true, true, false, false, true ) );
+static_assert( !jkx::RequestSaberJK3MP( false, false, false, false, false, true ) );
+static_assert( !jkx::RequestSaberJK3MP( false, false, false, false, true, false ) );
+static_assert( jkx::RequestSaberJK3MP( false, false, false, false, false, false ) );
+static_assert( !jkx::WampaLostEnemyJK3( 17000, 2000, 15000 ) );
+static_assert( jkx::WampaLostEnemyJK3( 17001, 2000, 15000 ) );
 static_assert( jkx::ProbeCombatHeight( 0, 60, 24 ) == 12 );
 static_assert( jkx::ProbeCombatHeight( 0, 4, 16, 2 ) == 2 );
 static_assert( jkx::TuskenPatrolJK3( jkx::weapon_t::WP_TUSKEN_STAFF, true ) );

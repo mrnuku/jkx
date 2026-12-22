@@ -1,0 +1,36 @@
+#include "src/game/jkx/jk3mp/ai/Infantry.h"
+
+namespace {
+
+static_assert( jkx::InfantryWeaponJK3MP( jkx::weapon_t::WP_BLASTER_PISTOL ) );
+static_assert( jkx::InfantryWeaponJK3MP( jkx::weapon_t::WP_BLASTER ) );
+static_assert( !jkx::InfantryWeaponJK3MP( jkx::weapon_t::WP_SABER ) );
+static_assert( !jkx::InfantryWeaponJK3MP( jkx::weapon_t::WP_NONE ) );
+static_assert( jkx::InfantryCloseJK3MP( false, false, 39 * 39 ) );
+static_assert( !jkx::InfantryCloseJK3MP( false, false, 40 * 40 ) );
+static_assert( jkx::InfantryCloseJK3MP( false, true, 99 * 99 ) );
+static_assert( !jkx::InfantryCloseJK3MP( false, true, 100 * 100 ) );
+static_assert( !jkx::InfantryCloseJK3MP( true, true, 10 * 10 ) );
+static_assert( jkx::InfantryVisibleJK3MP( 1024 * 1024, 512 ) );
+static_assert( !jkx::InfantryVisibleJK3MP( 1025 * 1025, 512 ) );
+static_assert( jkx::InfantryVisibleJK3MP( 1300 * 1300, 1300 ) );
+static_assert( !jkx::InfantryAlternateJK3MP( jkx::weapon_t::WP_FLECHETTE, true, 127 * 127 ) );
+static_assert( jkx::InfantryAlternateJK3MP( jkx::weapon_t::WP_REPEATER, true, 128 * 128 ) );
+static_assert( jkx::InfantryBurstJK3MP( jkx::weapon_t::WP_REPEATER, false, 1 ).minimum == 3 );
+static_assert( jkx::InfantryBurstJK3MP( jkx::weapon_t::WP_REPEATER, false, 1 ).maximum == 10 );
+static_assert( jkx::InfantryBurstJK3MP( jkx::weapon_t::WP_BLASTER, false, 1 ).spacing == 750 );
+static_assert( jkx::InfantryBurstJK3MP( jkx::weapon_t::WP_BLASTER, true, 0 ).spacing == 1500 );
+static_assert( jkx::InfantryBurstJK3MP( jkx::weapon_t::WP_FLECHETTE, false, 2 ).spacing == 1000 );
+static_assert( jkx::InfantryClearJK3MP( false, false, true, false, 39 ) );
+static_assert( !jkx::InfantryClearJK3MP( false, false, true, false, 40 ) );
+static_assert( jkx::InfantryClearJK3MP( false, false, true, true, 40 ) );
+static_assert( !jkx::InfantryScoutJK3MP( true, false, false, 5000 ) );
+static_assert( jkx::InfantryScoutJK3MP( true, false, false, 5001 ) );
+static_assert( !jkx::InfantryScoutJK3MP( true, true, false, 5001 ) );
+static_assert( !jkx::InfantryScoutJK3MP( false, false, false, 5001 ) );
+static_assert( !jkx::InfantryScoutJK3MP( true, false, true, 5001 ) );
+static_assert( jkx::InfantrySpreadJK3MP( jkx::weapon_t::WP_FLECHETTE, 0, 0 ) == 0 );
+static_assert( jkx::InfantrySpreadJK3MP( jkx::weapon_t::WP_FLECHETTE, 1, 0 ) == 4 );
+static_assert( jkx::InfantrySpreadJK3MP( jkx::weapon_t::WP_REPEATER, 0, 1.4f ) == 1.4f );
+
+} // namespace

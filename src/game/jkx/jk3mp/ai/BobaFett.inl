@@ -61,6 +61,20 @@ bool jkxNPC::BobaTryJumpJK3MP( idEntity &target, const idVec3 &spot ) {
 	return true;
 }
 
+void jkxNPC::BobaFlyStopJK3MP( ) {
+	// g_combat shuts the pack down even on a grounded kill. The pain
+	// callback and the expired jetPackTime do not perform this transition.
+	if ( move.moveType == MOVETYPE_FLY ) {
+		physicsObj.UseFlyMove( false );
+		SetMoveType( MOVETYPE_ANIM );
+	}
+	spawnArgs.Delete( "jetPackTime" );
+	spawnArgs.SetInt( "count", 0 );
+	StopSound( SND_CHANNEL_BODY, true );
+	spawnArgs.SetInt( "jetRecharge", gameLocal.time + 1000 + jk2::RandomInteger( gameLocal.random, 4001 ) );
+	spawnArgs.SetInt( "jumpChaseDebounce", gameLocal.time + 500 + jk2::RandomInteger( gameLocal.random, 1501 ) );
+}
+
 void jkxNPC::BobaFlyJK3MP( idEntity &target, const idVec3 &spot, bool visible ) {
 	const int	 now	  = gameLocal.time;
 	const idVec3 origin	  = jkx::OutcastActorOrigin( *this );
@@ -235,38 +249,6 @@ static void BobaChangeWeaponJK3MP( jkxNPC &actor, weapon_t weapon, bool alternat
 	}
 }
 
-static bool BobaShootJK3MP( jkxNPC &actor, const idDict &definition, weapon_t weapon, bool alternate,
-							const weaponFireProfile_t &profile, const idVec3 &muzzle, const idVec3 &direction ) {
-	const bool	  hitscan = weapon == weapon_t::WP_DISRUPTOR;
-	const char	 *key	  = hitscan ? ( alternate ? "def_althitscan" : "def_hitscan" )
-									: ( alternate ? "def_altprojectile" : "def_projectile" );
-	const idDict *attack  = gameLocal.FindEntityDefDict( definition.GetString( key ), false );
-	if ( !attack ) {
-		return false;
-	}
-	if ( hitscan ) {
-		idDict data = *attack;
-		jkxWeaponFire::PrepareHitscan( data, weapon, alternate, profile.charge );
-		gameLocal.HitScan( data, muzzle, direction, muzzle, &actor, false, profile.power );
-		return true;
-	}
-	idEntity *entity = NULL;
-	if ( !gameLocal.SpawnEntityDef( *attack, &entity ) || !entity ) {
-		return false;
-	}
-	if ( !entity->IsType( idProjectile::Type ) ) {
-		entity->PostEventMS( &EV_Remove, 0 );
-		return false;
-	}
-	idProjectile *shot = static_cast<idProjectile *>( entity );
-	// WP_FireBlasterMissile halves the normal 20 damage for ET_NPC.
-	const float power = weapon == weapon_t::WP_BLASTER ? 0.5f * profile.power : profile.power;
-	shot->Create( &actor, muzzle, direction );
-	shot->Launch( muzzle, direction, vec3_origin, 0, power );
-	jkxWeaponFire::FinishProjectile( *shot, weapon );
-	return true;
-}
-
 } // namespace jkx
 
 void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool visible, bool sniper ) {
@@ -280,6 +262,10 @@ void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool vis
 		// jetPackTime itself never switches a live seeker back to Jedi AI.
 		SetMoveType( MOVETYPE_FLY );
 		physicsObj.UseFlyMove( true );
+		spawnArgs.SetInt( "count", 16777216 ); // Q3_INFINITE, Seeker shot count
+		if ( *spawnArgs.GetString( "snd_jet" ) ) {
+			StartSound( "snd_jet", SND_CHANNEL_BODY, 0, true, NULL );
+		}
 		spawnArgs.SetInt( "jetPackTime", now + 3000 + jk2::RandomInteger( gameLocal.random, 7001 ) );
 	}
 	const jkx::weapon_t weapon =
@@ -360,7 +346,7 @@ void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool vis
 		angles.yaw += jk2::RandomFloat( gameLocal.random, -profile.spread, profile.spread );
 		direction = angles.ToForward( );
 	}
-	if ( !jkx::BobaShootJK3MP( *this, *definition, weapon, alternate || guided, profile, muzzle, direction ) ) {
+	if ( !jkx::ShootJK3MP( *this, *definition, weapon, alternate || guided, profile, muzzle, direction ) ) {
 		return;
 	}
 	weaponPresentation.Fired( *this, *definition, alternate || guided, muzzle, direction.ToMat3( ) );

@@ -97,6 +97,10 @@ void jkxNPC::EnemyAcquired( idEntity &target, bool first, bool scripted ) {
 	}
 	const int	now		 = gameLocal.time;
 	const bool	arena	 = gameLocal.isMultiplayer;
+	if ( arena && gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 && health > 0 &&
+		 jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ) {
+		SaberActiveJK3MP( true, true );
+	}
 	const bool	academy	 = AcademyBehavior( );
 	const char *kind	 = spawnArgs.GetString( "npc_class" );
 	const bool	kyle	 = academy && !idStr::Icmp( kind, "kyle" ) && leader && leader->IsType( idPlayer::Type );

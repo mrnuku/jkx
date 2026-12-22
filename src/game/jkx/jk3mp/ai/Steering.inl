@@ -182,9 +182,18 @@ bool jkxNPC::MoveDirectionJK3MP( const idVec3 &destination, idEntity *goal, idVe
 
 namespace jkx {
 
+static bool ArenaAstromech( const char *kind ) {
+	return !idStr::Icmp( kind, "r5d2" ) || !idStr::Icmp( kind, "r2d2" );
+}
+
+static bool ArenaGroundDroid( const char *kind ) {
+	// NPC_RunBehavior sends protocol units through the ordinary default set.
+	return ArenaAstromech( kind ) || !idStr::Icmp( kind, "gonk" );
+}
+
 static droidOrder_t ArenaDroidOrder( const jkxNPC &actor ) {
 	const idDict &args = actor.spawnArgs;
-	if ( idStr::Icmp( args.GetString( "npc_class" ), "r5d2" ) ||
+	if ( !ArenaGroundDroid( args.GetString( "npc_class" ) ) ||
 		 jkxWeaponFire::Equipped( actor ) == weapon_t::WP_SABER ) {
 		return droidOrder_t::Other;
 	}
@@ -203,7 +212,7 @@ void jkxNPC::UpdateGaitJK3MP( idVec3 &delta ) {
 		delta.Zero( );
 		return;
 	}
-	if ( health > 0 && !WaitingForOrder( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r5d2" ) ) {
+	if ( health > 0 && !WaitingForOrder( ) && jkx::ArenaGroundDroid( spawnArgs.GetString( "npc_class" ) ) ) {
 		const jkx::droidOrder_t order = jkx::ArenaDroidOrder( *this );
 		const int				forward =
 			jkx::DroidForwardJK3MP( order, move.goalEntity.GetEntity( ) != NULL, spawnArgs.GetInt( "droidForward" ) );

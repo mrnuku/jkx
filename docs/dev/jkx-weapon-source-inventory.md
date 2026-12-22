@@ -2670,3 +2670,7 @@ Academy d71d53e8 AI_Wampa.cpp and bg_pmove.cpp make the captive the owner of PM_
 ### Private duel equipment
 
 Both arena titles reject ordinary and tossed pickups, restrict weapon changes and spend a disruptor trace on an unrelated duelist before dodge or defense. Only Academy PM_ItemUsable denies selected holdables. The direct generic command path retains its separate eligibility. Third-party shots and mode-specific grant exclusions still need qualification. See [pair authority](jkx-modes-source-inventory.md#private-duel-authority).
+
+### N18 arena NPC shots
+
+At d71d53e, codemp/game/g_weapon.c assigns an ET_NPC blaster hit 10 damage at 2300 units/s. The pistol uses ordinary 1600 units/s and 10 base damage. In [N18](jkx-npc-source-inventory.md#n18-actor-integration), Fett and infantry submit the launch once through ShootJK3MP. The bolt owner now separates Academy MP NPCs from campaign difficulty reductions and temporary shooters. Check server hits against an unarmored target and compare the remote bolt, burst timing and alternate launches at N19.

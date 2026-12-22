@@ -302,7 +302,7 @@ void jkxNPC::BeastBehaviorJK3MP( bool rancor ) {
 	}
 	PerceptionJK3MP( );
 	enemyActor = GetEnemy( );
-	if ( !enemyActor || enemyActor->health <= 0 ) {
+	if ( !enemyActor || ( rancor && enemyActor->health <= 0 ) ) {
 		UpdateGoalJK3MP( );
 		return;
 	}

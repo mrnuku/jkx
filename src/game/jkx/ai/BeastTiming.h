@@ -2,6 +2,12 @@
 
 namespace jkx {
 
+// Both Wampa defaults try a replacement immediately on invalidation, but
+// may continue attacking the body. Roll the timeout again on each check.
+constexpr bool WampaLostEnemyJK3( int now, int deathTime, int delay ) {
+	return now - deathTime > delay;
+}
+
 constexpr bool BeastChargeRangeJK3( bool wampa, float distance, float scale ) {
 	return wampa ? distance >= 270 && distance <= 430 : distance >= 170 * scale && distance <= 330 * scale;
 }
