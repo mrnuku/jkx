@@ -2422,3 +2422,7 @@ Academy SP and MP check both equipped hilts for jump, wall, cartwheel and roll r
 ### S2 saber animation ownership
 
 The grounded player resolves ready style after scripted, Force, attack and gait decisions. Outcast MP keeps standing legs on stand2 while the torso follows the committed style. Academy observes authored ready clips on the actual model and preserves its attack channel during a paired throw. See [S2 stance checks](jkx-saber-source-inventory.md#s2-stance-and-style-restrictions) for the four-variant regression queue.
+
+### N2 arena blockers
+
+The Academy server now passes a failed NPC bypass to the same timed projection as the Outcast campaign. The command owner checks that the original body is still on the approach, tests both sides and consumes the first command beyond expiry before clearing the vector. Arena movement uses base speed after projection. Raven d71d53e excluded only client zero in NAVNEW_PushBlocker. Maintained OpenJK excludes all player slots, including bots. JKX follows that correction. The commented-out velocity addition in NPC_reactions is not an active producer. Verify the NPC recipient and both player slots independently at N9.

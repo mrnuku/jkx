@@ -2,6 +2,7 @@
 #include "../../Target.h"
 #include "../../ai/AI_Manager.h"
 #include "NPC.h"
+#include "Goal.h"
 #include "Flight.h"
 #include "EnemyContact.h"
 #include "../movement/HullClearance.h"
@@ -498,6 +499,8 @@ void jkx::SetNPCAmmo( idDict &args, weapon_t weapon, int amount ) {
 
 #include "NPCLoadout.inl"
 #include "../jk3mp/ai/Perception.inl"
+#include "Steering.inl"
+#include "../jk3mp/ai/Steering.inl"
 #include "../jk3mp/ai/NPC.inl"
 
 void jkxNPC::Spawn( ) {
@@ -1567,6 +1570,10 @@ int jkxNPC::GaitBlendTime( int channel, const idAnim *next, int requested ) {
 }
 
 void jkxNPC::UpdateGait( idVec3 &delta ) {
+	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		UpdateGaitJK3MP( delta );
+		return;
+	}
 	const bool academy = AcademyBehavior( );
 	const bool jedi	   = IsType( jkxJedi::Type );
 	if ( ( !academy && ( !jedi || gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET ) ) ||
@@ -2004,6 +2011,7 @@ void jkxNPC::EndSearch( const char *next ) {
 // Academy NPC_behavior.cpp uses NAV nodes and STEER. Keep the actor's
 // deadlines and choices, using native walk areas and reachabilities.
 #include "../jk3sp/ai/WaypointGraph.inl"
+#include "../sp/ai/Route.inl"
 
 bool jkxNPC::CanFlyEdgeJK3( ) const {
 	if ( !AcademyBehavior( ) ) {
@@ -4698,7 +4706,7 @@ void jkxNPC::Event_NavGoalStatus( const char *goalName ) {
 				gameLocal.Printf( "NPC_NAV_REACHED actor=%s goal=%s\n", GetName( ), goalName );
 			}
 			if ( aifl.scripted && move.goalEntity.GetEntity( ) == goal ) {
-				StopMove( MOVE_STATUS_DONE );
+				ClearMoveGoalSP( );
 			}
 			idThread::ReturnInt( 1 );
 			return;
@@ -4896,8 +4904,8 @@ bool jkxNPC::UpdateWeaponGoal( ) {
 			 CanRecoverWeapon( ) ) {
 			return true;
 		}
-		if ( move.goalEntity.GetSpawnId( ) == pending ) {
-			StopMove( MOVE_STATUS_DONE );
+		if ( !aifl.scripted && move.goalEntity.GetSpawnId( ) == pending ) {
+			ClearMoveGoalSP( );
 		}
 		spawnArgs.Delete( "weaponPickupGoal" );
 	}
@@ -4991,6 +4999,7 @@ bool jkxNPC::UpdateWeaponGoal( ) {
 	if ( academy ) {
 		EnsureOrderLocomotion( );
 	}
+	spawnArgs.SetInt( "goalTime", gameLocal.time );
 	spawnArgs.SetInt( "weaponPickupGoal", gameLocal.GetSpawnId( nearest ) );
 	spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::TRANSITION ) );
 	if ( DebugActions( ) ) {
@@ -5239,8 +5248,8 @@ bool jkxNPC::PickupTargetItem( idItem &item, int flags ) {
 		gameLocal.Printf( "NPC_RECOVER_WEAPON actor=%s item=%s age=%d\n", GetName( ), item.GetName( ),
 						  gameLocal.time - item.spawnArgs.GetInt( "npcDropTime" ) );
 	}
-	if ( dropped && goal ) {
-		StopMove( MOVE_STATUS_DONE );
+	if ( dropped && goal && !aifl.scripted ) {
+		ClearMoveGoalSP( );
 		spawnArgs.Delete( "weaponPickupGoal" );
 		spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::STAND_AND_SHOOT ) );
 		if ( academy ) {

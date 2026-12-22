@@ -71,7 +71,8 @@ void jkxNPC::UpdateBlockedNavigationJK3( ) {
 		spawnArgs.SetInt( "navWaypoint", current );
 		spawnArgs.SetInt( "navWaypointTime", now + 1000 );
 	}
-	if ( !pending && !move.fl.blocked && !move.fl.goalUnreachable && move.blockTime <= now ) {
+	if ( !pending && !move.fl.blocked && !move.fl.obstacleInPath && !move.fl.goalUnreachable &&
+		 move.blockTime <= now ) {
 		spawnArgs.Delete( "navBlockedSince" );
 		return;
 	}

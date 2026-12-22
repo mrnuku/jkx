@@ -535,6 +535,9 @@ idEntity *jkxNPC::FindCombatPoint( const idEntity &target, int &cost ) {
 	int			 bestPass	   = idMath::INT_MAX;
 	float		 bestScore	   = 0;
 	idEntity	*best		   = NULL;
+	const bool	 ranked		   = !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2 &&
+								 ( spawnArgs.GetInt( "squadPointFlags" ) & CP_NEAREST );
+	const int	 waypoint	   = ranked ? NearestWaypoint( *this, -1 ) : -1;
 	for ( idEntity *point = gameLocal.spawnedEntities.Next( ); point; point = point->spawnNode.Next( ) ) {
 		if ( !point->spawnArgs.GetBool( "combat_point" ) ) {
 			continue;
@@ -593,6 +596,16 @@ idEntity *jkxNPC::FindCombatPoint( const idEntity &target, int &cost ) {
 		while ( flags & rejected ) {
 			flags = RelaxPointFlags( flags );
 			++pass;
+		}
+		// CP_NEAREST ranks the path from the actor, not the distance from
+		// the enemy. Keep the native reachability check above for occupied
+		// or inaccessible points even when the authored graph has a rank.
+		const int destination = point->spawnArgs.GetInt( "combat_waypoint", "-1" );
+		if ( ( flags & CP_NEAREST ) && waypoint >= 0 && destination >= 0 ) {
+			routeCost = WaypointPathCost( waypoint, destination );
+			if ( routeCost >= InfiniteWaypointCost ) {
+				continue;
+			}
 		}
 		const float score = flags & CP_NEAREST ? float( routeCost ) : distance;
 		if ( pass < bestPass || ( pass == bestPass && score < bestScore ) ) {

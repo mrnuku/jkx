@@ -1,0 +1,184 @@
+#include "Steering.h"
+
+#include "NPCSpawn.h"
+
+static idCVar d_patched( "d_patched", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT, "use Academy patched navigation" );
+
+namespace jkx {
+
+static bool UnlockedDoorJK3MP( idEntity *obstacle ) {
+	if ( !obstacle || !obstacle->IsType( idDoor::Type ) ) {
+		return false;
+	}
+	idDoor	   &door = DoorMaster( *static_cast<idDoor *>( obstacle ) );
+	const char *name = door.spawnArgs.GetString( "source_targetname" );
+	if ( !*name ) {
+		return !door.IsLocked( ) && !door.health && !door.spawnArgs.GetBool( "inactive" ) &&
+			   !door.spawnArgs.GetBool( "player_use_brush" ) && !door.spawnArgs.GetBool( "force_activate" );
+	}
+	// G_EntIsUnlockedDoor only recognizes an active trigger_multiple in
+	// the arena, including its second target. Campaigns also allow once.
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
+		const idDict &args = ent->spawnArgs;
+		if ( ent->GetInstance( ) == door.GetInstance( ) && !args.GetBool( "inactive" ) &&
+			 !idStr::Icmp( args.GetString( "source_classname", args.GetString( "source_class" ) ),
+						   "trigger_multiple" ) &&
+			 ( !idStr::Icmp( args.GetString( "source_target" ), name ) ||
+			   !idStr::Icmp( DoorTriggerTarget2( args ), name ) ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool ClearPathToGoalJK3MP( jkxNPC &actor, const idVec3 &end, idEntity *goal, idEntity *&blocker ) {
+	const idPhysics &body	= *actor.GetPhysics( );
+	const idVec3	 offset = end - body.GetOrigin( );
+	const int		 mask	= ( body.GetClipMask( ) & ~CONTENTS_BODY ) | CONTENTS_AAS_SOLID;
+	trace_t			 trace;
+	const float		 fraction = TraceAhead( actor, trace, end, mask, true );
+	if ( fraction >= 1 ) {
+		return true;
+	}
+	blocker			   = gameLocal.GetTraceEntity( trace );
+	const idVec3 &maxs = body.GetBounds( )[ 1 ];
+	if ( CheckAhead( fraction, offset.z, offset.Length( ), Max( maxs.x, maxs.y ), UnlockedDoorJK3MP( blocker ),
+					 actor.FlyingCreature( ) ) ) {
+		return true;
+	}
+	return goal && ( actor.FlyingCreature( ) || idMath::Fabs( offset.z ) <= 48 ) &&
+		   ( goal->spawnArgs.FindKey( "navgoal_half_width" ) || goal->spawnArgs.FindKey( "navgoal_radius" ) ) &&
+		   jkxNPC::NavGoalOverlapsAt( body, *goal, trace.endpos );
+}
+
+}
+
+bool jkxNPC::MoveDirectionJK3MP( const idVec3 &destination, idEntity *goal, idVec3 &seek ) {
+	move.obstacle		   = NULL;
+	move.fl.blocked		   = false;
+	move.fl.obstacleInPath = false;
+	const idVec3 origin	   = physicsObj.GetOrigin( );
+	seek				   = destination;
+	idEntity *blocker	   = NULL;
+	bool	  routed	   = !jkx::ClearPathToGoalJK3MP( *this, destination, goal, blocker );
+	for ( int attempt = 0; attempt < 2; ++attempt ) {
+		if ( routed ) {
+			// AAS may already have supplied an intermediate seek point. If it
+			// fails the full hull test, ask the instance graph for one hop.
+			if ( !jkx::WaypointRoute( *this, origin, move.moveDest, seek, &waypointJK3MP, &goalWaypointJK3MP ) ||
+				 !jkx::ClearPathToGoalJK3MP( *this, seek, NULL, blocker ) ) {
+				break;
+			}
+		}
+		idVec3		  direction = seek - origin;
+		const float	  distance	= Min( direction.Normalize( ), 128.0f );
+		trace_t		  trace;
+		const float	  fraction = jkx::TraceAhead( *this, trace, origin + direction * distance, CONTENTS_BODY, true );
+		const idVec3 &maxs	   = physicsObj.GetBounds( )[ 1 ];
+		if ( jkx::CheckAhead( fraction, direction.z * distance, distance, Max( maxs.x, maxs.y ), false, false ) ) {
+			blockedMovesJK3MP = 0;
+			return true;
+		}
+		blocker = gameLocal.GetTraceEntity( trace );
+		if ( !blocker ) {
+			break;
+		}
+		if ( blocker == goal ) {
+			return true;
+		}
+		const bool alternate = d_altRoutes.GetBool( );
+		const bool exhausted = blockedMovesJK3MP > jkx::BlockedLimit( routed, alternate );
+		// CheckObstacleAvoidance can run more often than an NPC command.
+		if ( gameLocal.time >= blockedCheckJK3MP && ( !exhausted || d_patched.GetBool( ) ) ) {
+			blockedCheckJK3MP = gameLocal.time + jkx::NPC_BEGIN_MS;
+			++blockedMovesJK3MP;
+		}
+		const bool occupied =
+			goal && distance <= 64 && !blocker->IsType( idItem::Type ) &&
+			blocker->GetPhysics( )->GetAbsBounds( ).Expand( 12 ).ContainsPoint( jkx::ArenaSenseOrigin( *goal ) );
+		if ( !exhausted && !occupied &&
+			 jkx::Bypass( *this, *blocker, jkx::ArenaSenseOrigin( *blocker ), direction, sidestepHoldJK3MP,
+						  sidestepRightJK3MP, seek ) ) {
+			return true;
+		}
+		if ( routed || !alternate ) {
+			break;
+		}
+		routed = true;
+	}
+	move.obstacle		   = blocker;
+	move.fl.obstacleInPath = blocker != NULL;
+	move.fl.blocked		   = true;
+	seek				   = origin;
+	return false;
+}
+
+void jkxNPC::UpdateGaitJK3MP( idVec3 &delta ) {
+	if ( health <= 0 || !move.fl.allowAnimMove || !move.fl.moving || move.moveType != MOVETYPE_ANIM ||
+		 ( move.moveCommand != MOVE_TO_ENEMY && move.moveCommand != MOVE_TO_ENTITY &&
+		   move.moveCommand != MOVE_TO_POSITION && move.moveCommand != MOVE_TO_POSITION_DIRECT ) ) {
+		return;
+	}
+	// Arena NPC clips have no baked stride. The server translates Raven's
+	// movement command into the local delta consumed by GetAnimMoveDelta.
+	idVec3 direction = move.seekPos - physicsObj.GetOrigin( );
+	direction.z		 = 0;
+	if ( move.fl.blocked || !CanMove( ) || direction.Normalize( ) == 0.0f ) {
+		delta.Zero( );
+		return;
+	}
+	const bool	beast = jkx::ArenaBeast( spawnArgs.GetString( "npc_class" ) );
+	const float speed = jkx::NPCSpeedJK3MP( beast, !move.fl.running, spawnArgs.GetInt( "run_speed", "300" ),
+											spawnArgs.GetInt( "walk_speed", "90" ) );
+	delta			  = ( direction * viewAxis.Transpose( ) ) * ( speed * MS2SEC( gameLocal.msec ) );
+}
+
+void jkxNPC::UpdateGoalJK3MP( ) {
+	idEntity *goal = move.goalEntity.GetEntity( );
+	if ( activeGoalJK3MP.GetSpawnId( ) && !activeGoalJK3MP.GetEntity( ) ) {
+		// Freed goals pop exactly once. Never follow a recycled entity slot.
+		activeGoalJK3MP = jkx::ClearGoal( *this );
+		if ( activeGoalJK3MP ) {
+			MoveToEntity( activeGoalJK3MP.GetEntity( ) );
+		} else if ( !goal && move.moveCommand == MOVE_TO_ENTITY ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		return;
+	}
+	if ( goal && goal != activeGoalJK3MP.GetEntity( ) ) {
+		activeGoalJK3MP = goal;
+		spawnArgs.SetInt( "goalTime", gameLocal.time );
+		blockedMovesJK3MP = 0;
+	}
+	if ( goal && move.moveCommand == MOVE_TO_ENTITY && ReachedGoal( *goal ) ) {
+		StopMove( MOVE_STATUS_DONE );
+		activeGoalJK3MP = jkx::ClearGoal( *this );
+		if ( activeGoalJK3MP ) {
+			MoveToEntity( activeGoalJK3MP.GetEntity( ) );
+		}
+		return;
+	}
+
+	// Wampa_Move and Rancor_Move assign the enemy directly. NPC_SetGoal
+	// deliberately rejects clients and isn't the combat movement path.
+	const char *kind = spawnArgs.GetString( "npc_class" );
+	if ( !jkx::ArenaBeast( kind ) || aifl.scripted || aifl.action || aifl.pain || !CanMove( ) ||
+		 !spawnArgs.GetBool( "chaseEnemies", "1" ) || ( goal && move.moveCommand != MOVE_TO_ENEMY ) ) {
+		return;
+	}
+	idEntity  *target = GetEnemy( );
+	const bool rancor = !idStr::Icmp( kind, "rancor" );
+	if ( target && target->health > 0 ) {
+		const idVec3 delta = jkx::ArenaSenseOrigin( *target ) - jkx::OutcastActorOrigin( *this );
+		if ( jkx::AdvanceCreatureJK3MP( rancor, physicsObj.GetBounds( )[ 1 ].x, delta.LengthSqr( ) ) ) {
+			if ( !MoveToEnemy( ) && rancor ) {
+				lookForNewEnemyJK3MP = 0;
+			}
+			return;
+		}
+	}
+	if ( move.moveCommand == MOVE_TO_ENEMY ) {
+		StopMove( MOVE_STATUS_DONE );
+		activeGoalJK3MP = jkx::ClearGoal( *this );
+	}
+}
