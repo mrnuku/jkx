@@ -3164,6 +3164,62 @@ idAI::saberBoltContact_t jkxMultiplayerPlayer::BlockMissileMP( idEntity *shooter
 	return MissileDefenseMP( impact.endpos, blade, shooter, incoming, outgoing, boltSpeed );
 }
 
+#include "../jk3mp/SaberMissileImpact.h"
+
+namespace jkx {
+static idAI::saberBoltContact_t ReturnMissileMP( idActor &defender, const idVec3 &forward, missileGuardMP_t response,
+												 const idVec3 &point, idEntity *shooter, const idVec3 &incoming,
+												 idVec3 &outgoing, float &boltSpeed ) {
+	if ( response == jkx::missileGuardMP_t::Absorb ) {
+		return idAI::saberBoltContact_t::IMPACT;
+	}
+	idVec3 bounceDir = forward;
+	float  spread	 = 1.0f;
+	boltSpeed = jkx::SaberReturnSpeedMP( boltSpeed, response == jkx::missileGuardMP_t::Reflect, shooter == &defender );
+	if ( response == jkx::missileGuardMP_t::Reflect ) {
+		if ( shooter == &defender ) {
+			// A shot returning to its owner gets pushed away, not aimed at its shooter.
+			bounceDir = incoming * ( forward * ( point - jkx::OutcastActorOrigin( defender ) ) );
+		} else if ( shooter ) {
+			const idVec3 source = shooter->IsType( idActor::Type )
+									  ? jkx::OutcastActorOrigin( *static_cast<idActor *>( shooter ) )
+									  : shooter->GetPhysics( )->GetOrigin( );
+			bounceDir			= source - point;
+		} else {
+			// A loose WP_SABER never aims back at its former owner.
+			bounceDir = incoming * ( forward * ( jkx::OutcastActorOrigin( defender ) - point ) );
+		}
+		bounceDir.Normalize( );
+		spread = 0.2f;
+	}
+	for ( int i = 0; i < 3; ++i ) {
+		bounceDir[ i ] += gameLocal.random.CRandomFloat( ) * spread;
+	}
+	bounceDir.Normalize( );
+	outgoing = bounceDir;
+	return idAI::saberBoltContact_t::REFLECT;
+}
+
+idAI::saberBoltContact_t BlockMissileJK3MP( jkxNPC &actor, idEntity *shooter, const idVec3 &point,
+											const idVec3 &incoming, idVec3 &outgoing, float &boltSpeed ) {
+	// The scan anticipates a missile. Only the server's actual contact can turn it back.
+	if ( !actor.JediCanBlockJK3MP( point, 0 ) ) {
+		return idAI::saberBoltContact_t::MISS;
+	}
+	const int rank = DeadSaberDefenseMP( actor.spawnArgs.GetInt( "saber_defense" ),
+										 actor.GetPhysics( )->GetLinearVelocity( ).z, actor.JediForwardJK3MP( ) );
+	const missileGuardMP_t response = MissileGuardMP( false, true, rank );
+	if ( response == missileGuardMP_t::Miss ) {
+		return idAI::saberBoltContact_t::MISS;
+	}
+	actor.spawnArgs.SetInt( "saberBlockTime", rank == 3 ? 0 : SaberBlockUntil( gameLocal.time, rank ) );
+	idVec3 eye;
+	idMat3 view;
+	actor.GetViewPos( eye, view );
+	return ReturnMissileMP( actor, view[ 0 ], response, point, shooter, incoming, outgoing, boltSpeed );
+}
+} // namespace jkx
+
 idAI::saberBoltContact_t jkxMultiplayerPlayer::MissileDefenseMP( const idVec3 &point, bool blade, idEntity *shooter,
 																 const idVec3 &incoming, idVec3 &outgoing,
 																 float &boltSpeed ) {
@@ -3190,35 +3246,8 @@ idAI::saberBoltContact_t jkxMultiplayerPlayer::MissileDefenseMP( const idVec3 &p
 		PlayMissileParry( parry );
 	}
 	saberBlockTime = rank == 3 ? 0 : jkx::SaberBlockUntil( gameLocal.time, rank );
-	if ( response == jkx::missileGuardMP_t::Absorb ) {
-		return idAI::saberBoltContact_t::IMPACT;
-	}
-	const idVec3 forward   = viewAngles.ToForward( );
-	idVec3		 bounceDir = forward;
-	float		 spread	   = 1.0f;
-	boltSpeed = jkx::SaberReturnSpeedMP( boltSpeed, response == jkx::missileGuardMP_t::Reflect, shooter == this );
-	if ( response == jkx::missileGuardMP_t::Reflect ) {
-		if ( shooter == this ) {
-			// A shot returning to its owner gets pushed away, not aimed at its shooter.
-			bounceDir = incoming * ( forward * ( point - jkx::OutcastActorOrigin( *this ) ) );
-		} else if ( shooter ) {
-			const idVec3 source = shooter->IsType( idActor::Type )
-									  ? jkx::OutcastActorOrigin( *static_cast<idActor *>( shooter ) )
-									  : shooter->GetPhysics( )->GetOrigin( );
-			bounceDir			= source - point;
-		} else {
-			// A loose WP_SABER never aims back at its former owner.
-			bounceDir = incoming * ( forward * ( jkx::OutcastActorOrigin( *this ) - point ) );
-		}
-		bounceDir.Normalize( );
-		spread = 0.2f;
-	}
-	for ( int i = 0; i < 3; ++i ) {
-		bounceDir[ i ] += gameLocal.random.CRandomFloat( ) * spread;
-	}
-	bounceDir.Normalize( );
-	outgoing = bounceDir;
-	return idAI::saberBoltContact_t::REFLECT;
+	return jkx::ReturnMissileMP( *this, viewAngles.ToForward( ), response, point, shooter, incoming, outgoing,
+								 boltSpeed );
 }
 
 bool jkxMultiplayerPlayer::BlockThrownSaber( const idVec3 &point ) {
@@ -4103,7 +4132,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 					 jkx::SpecialAttackForVariant( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
 												   jkx::gameVariant_t::JK3MP ),
 					 jkx::SaberInTransitionAny( moves.Current( ), true ) ) ) {
-				if ( idProjectile *incoming = jkx::IncomingMissileJK3MP( *this ) ) {
+				if ( idProjectile *incoming = jkx::IncomingMissileJK3MP( *this, viewAngles.yaw ) ) {
 					PlayMissileParry( SaberBlockQuadrant( incoming->GetPhysics( )->GetOrigin( ) ) );
 				}
 			}

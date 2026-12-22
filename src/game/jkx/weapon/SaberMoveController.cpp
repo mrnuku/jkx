@@ -2638,8 +2638,26 @@ void CheckBodyParry( const heldBlade_t &swing, contactPass_t &pass ) {
 	// The body won the trace. A blade behind it cannot also cause a clash.
 	pass.guard.defender = -1;
 	pass.guard.fraction = 1.0f;
-	if ( BypassBodyParryMP( swing.move ) || !first->entity.GetEntity( ) ||
-		 !first->entity.GetEntity( )->IsType( jkxMultiplayerPlayer::Type ) ) {
+	idEntity *victim	= first->entity.GetEntity( );
+	if ( BypassBodyParryMP( swing.move ) || !victim ) {
+		return;
+	}
+	if ( victim->IsType( jkxNPC::Type ) ) {
+		jkxNPC &npc = *static_cast<jkxNPC *>( victim );
+		if ( npc.JediCanBlockJK3MP( first->point, swing.baseDamage > 5 ? swing.style : 0 ) ) {
+			// A body guard stops this trace without claiming a blade intersection or a lock.
+			pass.guard.fraction = first->fraction;
+			pass.guard.crossing = first->point;
+			pass.blocked		= true;
+			pass.bounce			= SaberRecoil( saberContact_t::BODY_PARRY, int( swing.baseDamage ), swing.style );
+			idActor *attacker	= swing.actor.GetEntity( );
+			if ( attacker && attacker->IsType( jkxMultiplayerPlayer::Type ) ) {
+				static_cast<jkxMultiplayerPlayer *>( attacker )->SaberClash( first->point );
+			}
+		}
+		return;
+	}
+	if ( !victim->IsType( jkxMultiplayerPlayer::Type ) ) {
 		return;
 	}
 	jkxMultiplayerPlayer *target = static_cast<jkxMultiplayerPlayer *>( first->entity.GetEntity( ) );
@@ -5046,7 +5064,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		ResolveGuardSP( swing, guard, passes[ i ], reaction, reactions[ i ] );
 	}
 	for ( int j = 0; j < reactions.Num( ); ++j ) {
-		passes[ j ].blocked = reactions[ j ].blocksOutgoing;
+		passes[ j ].blocked = passes[ j ].blocked || reactions[ j ].blocksOutgoing;
 		passes[ j ].broken	= reactions[ j ].carriesThrough;
 	}
 	for ( int j = 0; j < reactions.Num( ); ++j ) {

@@ -24,6 +24,7 @@ void jkxNPC::JediCheckEnemyMovementJK3MP( idEntity &target, float distance ) {
 	jediForwardJK3MP = 0;
 	jediRightJK3MP	 = 0;
 	jediUpJK3MP		 = 0;
+	jediChargeJK3MP	 = 0;
 	idVec3 dest;
 	if ( jkx::JediOpeningGoal( spawnArgs, attack, origin, enemyOrigin, actor, gameLocal.time,
 							   g_npcspskill.GetInteger( ), JediRandomJK3MP, dest ) ) {

@@ -273,8 +273,7 @@ Definitions in the retail decision unit, JKX actor implementation and inline tac
 - [`CheckDecreaseSaberAnimLevel`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::CheckDecreaseSaberAnimLevel")
 - [`QuickReactions`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::QuickReactions")
 - [`ReadIncomingSwing`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReadIncomingSwing")
-- [`SpecialOnlySaberPose`](../../src/game/jkx/ai/Jedi.cpp "SpecialOnlySaberPose")
-- [`SpecialAttackPose`](../../src/game/jkx/ai/Jedi.cpp "SpecialAttackPose")
+- [`SpecialAttackForVariant`](../../src/game/jkx/weapon/SaberOffense.h "SpecialAttackForVariant")
 - [`SaberBlockGo`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::SaberBlockGo")
 - [`SaberBlockAt`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::SaberBlockAt")
 - [`SetDefenseTimers`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::SetDefenseTimers")
@@ -1451,3 +1450,43 @@ Raven JK2SP 85f5846 AI_Jedi.cpp 400, 1061, 3009, 3140, 3568 and 4429. Academy d7
 - Compare bg_pangles.cpp 88 and 446. Academy accepts shallow wall slopes and interrupts at the tangent obstruction. Outcast requires a vertical wall. Jedi_CheckJumps samples ordinary launch segments and tests support below the first obstruction. Explicit chase arcs have a different owner. J4 supplies the MP evasion command and J5 the jump attack, pose and lock-winner producers. Do not count the server jump guard as exercised by chase.
 - ClientThink_real in g_active.cpp 2215 and 5042 diverges on live actor support. Outcast launches. Academy avoids a second leap near a ledge, nudges only a stationary levitator and keeps tangential velocity for 100 ms through idPhysics_Monster::Evaluate. Resolve forced knockdown before normal Desann and rank rules. Crush pain precedes the supporting actor's pose. J9 must observe player and NPC support, possessed victims, creature-specific reactions, mid-slide restore, wall release and remote movement.
 - LLVM 23.1.7 Release and the combat-policy executable passed with 49 new compile-time assertions. Fresh diagnostics covered Jedi, NPC, NPC_Weapon, Physics_Monster and the fixture translation unit. Staged and linked DLL SHA-256 393CE57A176E842D8BE97FF33B8D6A6944007BC128B2A5FA01F9F2D88F61294D. Live Vulkan checks are batched at J9.
+
+## J4 threats parries and dodges
+
+Raven 85f5846 and d71d53e, checked against OpenJK. Compare AI_Jedi.cpp at
+1151, 1574, 1712, 2328 and 2552 (Outcast) and 1067, 2058, 2565, 2724,
+3593, 3780 and 4043 (Academy) with codemp NPC_AI_Jedi.c 1969-3614,
+w_saber.c 5436 and 9282 and the active w_force.c rifle response in each MP game.
+The commented NPC dodge body is not the multiplayer player consumer.
+
+- Both campaigns and Academy arena NPCs project blade motion against the defender
+  axis with native body traces. Campaign Academy selects the nearest observed
+  blade and resets motion across blade changes. Arena code retains the primary
+  blade check. Missing or discontinuous samples cannot establish a swing.
+- Campaign guards distinguish quick reactions from permission to cancel busy
+  moves. The active special predicate replaces SpecialOnlySaberPose (207c12aa4687)
+  and SpecialAttackPose (5fcbc9b2817c). Check Rage, Drain interruption, special
+  spins and roll-stab responses separately from ordinary parry recalculation.
+- Academy server decisions separate dodge time, defense debounce, recalc and hold.
+  Missile anticipation shares the player scan. Actual body and bolt contacts
+  recheck facing, guard and cooldown. A body parry alone cannot start a blade lock.
+  MP style input here is the NPC_stats field capped at five. J7 owns actual
+  multi-hilt style selection.
+- In both arenas the disruptor checks grounded Sight or Speed before parry.
+  The J4 change to F6/F7 adds active saber and lock deadlines to weapon time.
+  Outcast MP has no corresponding autonomous Jedi loop.
+
+Release and deterministic evidence. The combat policy and native RBSP fixtures
+passed. The arena converter published 895 files. All three specialist job tests
+passed, including ranks for Boba, the cultist and three Reborn profiles. The
+staged DLL matched the linked module at
+77F7F7A42B826AE3CD884C960184314EE2324B28D67A0B78FA0514040138C2FB.
+No map qualification is claimed here.
+
+Pending checks. J5 must supply arena NPC attack samples for reciprocal defenses
+and broken guards. J6 must verify Force push, cancellation and costs. J7 must
+check thrown interception and J8 Boba reactions. Arena movement still needs a
+sustained wall tangent, release and reversal test. Presentation owns the MP
+speed-burst skin. Outcast's AT-ST cheat is outside ordinary match qualification.
+J9 must observe near misses, failed parries, difficulty, save continuity, actual
+damage suppression, remote recovery and absence of duplicate feedback on Vulkan.

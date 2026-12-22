@@ -25,8 +25,13 @@ bool jkxMultiplayerPlayer::JediDodgeEvasionMP( const idVec3 &point ) {
 	const int  mode		= g_forceDodge.GetInteger( );
 	const int  speed	= ForceRank( "force_speed_level" );
 	const int  sight	= predicted.seeingUntil && predicted.seeingUntil >= now ? ForceRank( "force_sight_level" ) : 0;
+	const jkxSaberMoveController *moves = weapon && weapon->IsType( jkxWeaponSaber::Type )
+											  ? &static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( )
+											  : NULL;
 	const bool busy		= WeaponDropping( ) || WeaponRaising( ) || WeaponHandActive( ) || predicted.handUntil > now ||
-						  ( weapon && weapon->GetNextAttackTime( ) > now );
+						  jkx::DodgeWeaponBusyMP( now, weapon ? weapon->GetNextAttackTime( ) : 0,
+												  moves && moves->Current( ) != jkx::LS_READY ? moves->EndTime( ) : 0,
+												  moves ? moves->LockWeaponUntil( ) : 0 );
 	const bool active	= predicted.levitating || jkx::TrickActiveMP( predicted.trickUntil, now ) ||
 						  predicted.seeingUntil || ForceSpeedActive( now ) || predicted.enhancement.Active( ) ||
 						  predicted.gripUntil || predicted.lightningUntil || predicted.drainUntil;

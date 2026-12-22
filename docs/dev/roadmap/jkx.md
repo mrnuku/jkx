@@ -477,6 +477,8 @@ Reuse N0–N9 wherever the same decisions apply. Give each specialist its own ve
 
 [J3 movement](../jkx-jedi-source-inventory.md#j3-strafing-retreat-and-jump-safety) separates chase, retreat, support slides and evasion safety. J4 and J5 must produce server attack and evasion commands before J9 checks landing and recovery.
 
+[J4 defense](../jkx-jedi-source-inventory.md#j4-threats-parries-and-dodges) connects campaign and arena threat checks, impact guards and MP Sight. Policy and staged profile checks passed. J5 supplies reciprocal arena attacks. Force, flight and named exceptions follow in J6-J8 before J9 gameplay checks.
+
 Build on N1–N8 perception and movement, S0–S8 saber execution and F0–F9 Force decisions. Record both the chosen tactic and whether the receiving controller accepted it. Keep the existing Outcast duel behavior as a regression reference.
 
 | ID | Scope | Acceptance |

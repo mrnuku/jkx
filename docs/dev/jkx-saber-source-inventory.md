@@ -1526,8 +1526,7 @@ Declaration, data table or other file-level reference.
 | — | [`jkxJedi::CheckDecreaseSaberAnimLevel`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::CheckDecreaseSaberAnimLevel") | [M093](#m093) · Renamed from `UpdateSaberStyle` |
 | — | [`jkxJedi::QuickReactions`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::QuickReactions") | [M102](#m102) · Renamed from `HasQuickReactions` |
 | — | [`jkxJedi::ReadIncomingSwing`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReadIncomingSwing") | [M104](#m104) · Retained · component of paired rule |
-| — | [`SpecialOnlySaberPose`](../../src/game/jkx/ai/Jedi.cpp "SpecialOnlySaberPose") | — |
-| — | [`SpecialAttackPose`](../../src/game/jkx/ai/Jedi.cpp "SpecialAttackPose") | — |
+| — | [`SpecialAttackForVariant`](../../src/game/jkx/weapon/SaberOffense.h "SpecialAttackForVariant") | — |
 | — | [`jkxJedi::SaberBlockGo`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::SaberBlockGo") | [M104](#m104), [M105](#m105) · Renamed from `BlockIncomingSwing` |
 | — | [`jkxJedi::SetDefenseTimers`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::SetDefenseTimers") | [M101](#m101) · Retained · component of paired rule |
 | — | [`jkxJedi::EvasionJumpClear`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::EvasionJumpClear") | [M100](#m100) · Retained · geometry or physics |

@@ -9,8 +9,8 @@
 
 namespace jkx {
 
-inline bool JediSaberBusy( bool quickReactions, int remaining, bool strongCut, bool spinningOrSpecial,
-						   bool brokenParry ) {
+constexpr bool JediSaberBusy( bool quickReactions, int remaining, bool strongCut, bool spinningOrSpecial,
+							  bool brokenParry ) {
 	return !quickReactions && remaining > 300 && ( strongCut || spinningOrSpecial || brokenParry );
 }
 
@@ -262,8 +262,8 @@ constexpr int JediAxisCommand( Random &random, int now, int request, int &positi
 }
 
 template<class Random>
-inline int JediRankParryTime( Random &random, int delay, jk2::jediRank_t rank, bool fastClass,
-							  jk2::jediDefense_t defense ) {
+constexpr int JediRankParryTime( Random &random, int delay, jk2::jediRank_t rank, bool fastClass,
+								 jk2::jediDefense_t defense ) {
 	const bool parry = defense == jk2::jediDefense_t::PARRY || defense == jk2::jediDefense_t::DUCK_PARRY ||
 					   defense == jk2::jediDefense_t::JUMP_PARRY;
 	if ( fastClass || ( rank >= jk2::RANK_LT_JG && random( 3 ) == 0 ) ) {
@@ -277,10 +277,10 @@ inline int JediRankParryTime( Random &random, int delay, jk2::jediRank_t rank, b
 
 namespace jk2 {
 template<class Random>
-inline int JediReCalcParryTime( Random &random, int skill, jediRank_t rank, bool tavion,
-								jediDefense_t defense = jediDefense_t::PARRY, int torsoRemaining = 0,
-								bool saberInFlight = false ) {
-	if ( skill == 2 || ( skill == 1 && tavion ) ) {
+constexpr int JediReCalcParryTime( Random &random, int skill, jediRank_t rank, bool tavion,
+								   jediDefense_t defense = jediDefense_t::PARRY, int torsoRemaining = 0,
+								   bool saberInFlight = false, bool realistic = false ) {
+	if ( !realistic && ( skill == 2 || ( skill == 1 && tavion ) ) ) {
 		return tavion ? 0 : random( 151 );
 	}
 	if ( defense == jediDefense_t::CARTWHEEL || defense == jediDefense_t::DODGE ) {
@@ -289,7 +289,7 @@ inline int JediReCalcParryTime( Random &random, int skill, jediRank_t rank, bool
 	if ( saberInFlight ) {
 		return ( 1 + random( 3 ) ) * 50;
 	}
-	int delay = skill == 0 ? 200 : 100;
+	int delay = realistic ? ( skill == 0 ? 500 : skill == 1 ? 300 : 100 ) : ( skill == 0 ? 200 : 100 );
 	delay	  = jkx::JediRankParryTime( random, delay, rank, tavion, defense );
 	switch ( defense ) {
 		case jediDefense_t::DUCK:

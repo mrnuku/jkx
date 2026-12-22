@@ -214,32 +214,35 @@ bool jkxNPC::JediMoveClearJK3MP( int forward, int right, bool reset ) {
 	return false;
 }
 
-void jkxNPC::JediStrafeJK3MP( idEntity &target ) {
+bool jkxNPC::JediStrafeJK3MP( idEntity &target, bool defensive ) {
 	const int now = gameLocal.time;
-	if ( !jkx::TimerDone( spawnArgs, "noStrafe", now ) || !jkx::TimerDone( spawnArgs, "strafeLeft", now ) ||
-		 !jkx::TimerDone( spawnArgs, "strafeRight", now ) ) {
-		return;
+	if ( ( !defensive && !jkx::TimerDone( spawnArgs, "noStrafe", now ) ) ||
+		 !jkx::TimerDone( spawnArgs, "strafeLeft", now ) || !jkx::TimerDone( spawnArgs, "strafeRight", now ) ) {
+		return false;
 	}
-	if ( JediRandomJK3MP( 5 ) ) {
+	if ( !defensive && JediRandomJK3MP( 5 ) ) {
 		spawnArgs.SetInt( "noStrafe", now + 1000 + JediRandomJK3MP( 2001 ) );
-		return;
+		return false;
 	}
 	// Keep pressing a won saber lock while the opponent is in pain.
 	if ( spawnArgs.GetInt( "lock_won_enemy" ) == gameLocal.GetSpawnId( &target ) && target.IsType( idActor::Type ) &&
 		 static_cast<idActor &>( target ).GetPainDebounceTime( ) > now ) {
-		return;
+		return false;
 	}
-	const int until = now + 1000 + JediRandomJK3MP( 2001 );
+	const int until = now + ( defensive ? 300 + JediRandomJK3MP( 701 ) : 1000 + JediRandomJK3MP( 2001 ) );
 	int		  side	= JediRandomJK3MP( 2 ) ? -127 : 127;
 	if ( !JediMoveClearJK3MP( jediForwardJK3MP, side, false ) ) {
 		side = -side;
 		if ( !JediMoveClearJK3MP( jediForwardJK3MP, side, false ) ) {
-			return;
+			return false;
 		}
 	}
 	spawnArgs.SetInt( side < 0 ? "strafeLeft" : "strafeRight", until );
-	spawnArgs.SetInt( "noStrafe", until + JediRandomJK3MP( 4001 ) );
-	spawnArgs.SetInt( "walking", until );
+	spawnArgs.SetInt( "noStrafe", until + JediRandomJK3MP( defensive ? 1001 : 4001 ) );
+	if ( !defensive ) {
+		spawnArgs.SetInt( "walking", until );
+	}
+	return true;
 }
 
 void jkxNPC::JediTimersApplyJK3MP( ) {
@@ -401,19 +404,38 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 	}
 	const int forward = jediForwardJK3MP;
 	const int right	  = jediRightJK3MP;
+	if ( actor && jkxWeaponFire::Equipped( target ) == jkx::weapon_t::WP_SABER ) {
+		JediEvasionJK3MP( static_cast<idActor &>( target ), info.moveDirection, info.direction, info.distance );
+	}
 	JediTimersApplyJK3MP( );
 	JediCheckEnemyMovementJK3MP( target, info.distance );
 	if ( !chase || !grounded ) {
 		return;
 	}
-	if ( jediUpJK3MP > 0 ) {
-		idVec3 launch	   = physicsObj.GetLinearVelocity( );
-		launch.z		   = jkx::normalJumpVelocity;
+	if ( jediUpJK3MP > 0 || jediChargeJK3MP ) {
+		idVec3 launch = physicsObj.GetLinearVelocity( );
+		if ( jediChargeJK3MP ) {
+			// WP_GetVelocityForForceJump's second VectorMA uses the original
+			// velocity, replacing the forward impulse with the lateral one.
+			if ( jediRightJK3MP ) {
+				const float push = jediForwardJK3MP ? 50.0f : 100.0f;
+				launch += viewAxis[ 1 ] * ( jediRightJK3MP > 0 ? -push : push );
+			}
+			launch.z = Max( -30.0f, launch.z ) + jediChargeJK3MP;
+		} else {
+			launch.z = jkx::normalJumpVelocity;
+		}
 		const char *reason = NULL;
 		if ( jkx::JediJumpSafe( *this, launch, reason ) ) {
 			physicsObj.SetLinearVelocity( launch );
+			jediUpJK3MP = 127;
+			spawnArgs.SetFloat( "forceJumpZStart", physicsObj.GetOrigin( ).z );
+			if ( jediChargeJK3MP ) {
+				jkx::PlayClipJK3MP( animator, "BOTH_FORCEJUMP1" );
+			}
 		} else {
-			jediUpJK3MP = 0;
+			jediUpJK3MP		= 0;
+			jediChargeJK3MP = 0;
 		}
 	}
 	if ( !JediMoveClearJK3MP( jediForwardJK3MP, jediRightJK3MP, true ) ) {

@@ -27,6 +27,12 @@ constexpr int DodgeAnimMP( hitLoc_t hit ) {
 	}
 }
 
+// PM_WeaponLightsaber owns weaponTime through the current move and lock
+// recovery. A thrown hilt or an expired move tag alone does not occupy it.
+constexpr bool DodgeWeaponBusyMP( int now, int attackUntil, int moveUntil, int lockUntil ) {
+	return attackUntil > now || moveUntil > now || lockUntil > now;
+}
+
 constexpr bool CanDodgeMP( int mode, bool grounded, bool busy, int sight, bool active, int speed, int energy ) {
 	if ( !mode || !grounded || busy ) {
 		return false;

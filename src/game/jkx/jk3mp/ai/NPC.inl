@@ -585,6 +585,11 @@ void jkxNPC::ThinkJK3MP( ) {
 		jediForwardJK3MP			   = 0;
 		jediRightJK3MP				   = 0;
 		jediUpJK3MP					   = 0;
+		jediChargeJK3MP				   = 0;
+		if ( jediDuckJK3MP && jkx::TimerDone( spawnArgs, "duck", gameLocal.time ) ) {
+			SetCombatPointCrouch( false );
+			jediDuckJK3MP = false;
+		}
 		nextSenseJK3MP =
 			gameLocal.time + jkx::BehaviorIntervalJK3MP( role, g_npcspskill.GetInteger( ), spawnArgs.GetInt( "rank" ) );
 		const bool classFirst		   = role == jkx::specialistMP_t::Rancor || role == jkx::specialistMP_t::Wampa ||
@@ -621,6 +626,7 @@ void jkxNPC::ThinkJK3MP( ) {
 			} else if ( role == jkx::specialistMP_t::Fett ) {
 				BobaBehaviorJK3MP( );
 			} else if ( role == jkx::specialistMP_t::Jedi ) {
+				JediMissileJK3MP( );
 				JediBehaviorJK3MP( );
 			} else if ( !( role == jkx::specialistMP_t::Creature && CreatureBehaviorJK3MP( ) ) &&
 						!( role == jkx::specialistMP_t::Default && InfantryBehaviorJK3MP( ) ) ) {
