@@ -724,6 +724,51 @@ static idList<unsigned char> EntityFixture( const char *text, int length ) {
 	return fixture.Build( );
 }
 
+static void TestDuelistSpawners( ) {
+	const char			  text[] = R"map(
+{ classname worldspawn }
+{ classname NPC_Reborn spawnflags 15 }
+{ classname NPC_Reborn spawnflags 8 NPC_type RebornFencer }
+{ classname NPC_ShadowTrooper }
+{ classname NPC_Jedi }
+{ classname NPC_Jedi spawnflags 3 }
+{ classname NPC_Jedi spawnflags 4 }
+{ classname NPC_Tavion_New spawnflags 3 }
+{ classname NPC_Kyle spawnflags 1 }
+{ classname NPC_Luke NPC_type Desann }
+{ classname NPC_spawner NPC_type rebornacrobat }
+{ classname NPC_Reborn NPC_type unsupported }
+{ classname NPC_Alora spawnflags 1 }
+)map";
+	idList<unsigned char> bytes	 = EntityFixture( text, sizeof( text ) );
+	bspView_t			  bsp;
+	entityView_t		  entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "Jedi spawner fixture" );
+	const char *outcast[]  = { NULL,   "rebornforceuser", "rebornfencer", "shadow_pair", NULL, NULL, NULL, NULL, NULL,
+							   "luke", "rebornacrobat",	  NULL,			  NULL };
+	const char *campaign[] = {
+		NULL,		 "rebornforceuser", "rebornfencer", "shadow_pair", "jedi_pair",		"jedimaster",
+		NULL,		 "tavion_scepter",	"kyle_boss",	"luke",		   "rebornacrobat", NULL,
+		"alora_dual" };
+	const char *arena[] = {
+		NULL,		 "rebornforceuser",	  "rebornfencer", "shadowtrooper2", "jedi",			 "jedimaster",
+		NULL,		 "tavion_sith_sword", "kyle",		  "luke",			"rebornacrobat", NULL,
+		"alora_dual" };
+	for ( int i = 1; i < entities.Count( ); ++i ) {
+		const entityString_t &type = *entities.Find( i, "classname" );
+		const char			 *jk2  = DuelistSpawner( entities, i, type, false, false ).role;
+		const char			 *jk3  = AcademySpecialist( entities, i, type, false ).role;
+		const arenaNPC_t	  mp   = ArenaNPCRole( entities, i );
+		Check( !DuelistSpawner( entities, i, type, false, true ).role, "no Outcast MP NPC" );
+		Check( jk2 && outcast[ i ] ? ArenaDroidMatches( jk2, outcast[ i ] ) : jk2 == outcast[ i ], "JK2 Jedi" );
+		Check( jk3 && campaign[ i ] ? ArenaDroidMatches( jk3, campaign[ i ] ) : jk3 == campaign[ i ], "JK3 Jedi" );
+		Check( mp.role && arena[ i ] ? ArenaDroidMatches( mp.role, arena[ i ] ) : mp.role == arena[ i ], "arena Jedi" );
+		if ( i == 3 || i == 4 ) {
+			Check( mp.alternate && ArenaDroidMatches( mp.alternate, i == 3 ? "shadowtrooper" : "jedi2" ), "draw zero" );
+		}
+	}
+}
+
 static void TestArenaInfantry( ) {
 	const char			  text[] = R"map(
 { classname worldspawn }
@@ -10484,6 +10529,7 @@ int main( int argc, char **argv ) {
 	TestJKXArsenalPickupPolicy( );
 	TestJK2ArsenalPickupMap( );
 	TestEntities( );
+	TestDuelistSpawners( );
 	TestArenaInfantry( );
 	TestGridSun( );
 	TestSourceGrid( );

@@ -3921,6 +3921,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 													: NULL;
 		const bool stormOfficerAlias		  = classname && entities.Equal( *classname, "NPC_StormtrooperOfficer" );
 		const bool swampAlias				  = classname && entities.Equal( *classname, "NPC_SwampTrooper" );
+		const char			   *duelist					   = NULL;
 		bool	   plainInfantry			  = false;
 		if ( !staticUse && !relay && !trigger && !usable && !door && !breakable && !sourceExplodingCrate &&
 			 !generatorModel && !breakableGenerator && !jan && !cockpitKyle && !walkwayKyle && !cinematic2Actor &&
@@ -3937,10 +3938,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			 walkwayExplosion == NULL && tubeStage == 0 && beamTrain == NULL && !mouseSpawner && !gonk && !probeDroid &&
 			 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 			 ( classname == NULL || !entities.Equal( *classname, "target_scriptrunner" ) ) ) {
-			if ( !stormtrooper && !stormOfficerAlias && !swampAlias ) {
+			plainInfantry = stormtrooper || stormOfficerAlias || swampAlias;
+			if ( !plainInfantry && classname ) {
+				duelist = DuelistSpawner( entities, index, *classname, false, false ).role;
+			}
+			if ( !plainInfantry && !duelist ) {
 				continue;
 			}
-			plainInfantry = true;
 		}
 		if ( ++candidates > RUNNER_LIMIT ) {
 			common->Warning( "jkxQ3Convert: JK2 runner candidate limit %d exceeded at source entity %d", RUNNER_LIMIT,
@@ -4003,7 +4007,7 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 			flags				   = float( runner.actorSpawnFlags & ~2048 );
 		}
 		// Scripted encounters above keep their own admission and callback contracts.
-		if ( plainInfantry ) {
+		if ( plainInfantry || duelist ) {
 			char authored[ 64 ];
 			if ( stormOfficerAlias ) {
 				runner.actorSpawnFlags |= 1;
@@ -4015,17 +4019,26 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 							  sizeof( runner.scriptTargetName ) ) ||
 				 !RunnerText( entities, index, "NPC_target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 				 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
-				common->Warning( "jkxQ3Convert: deferred Outcast infantry %d with unsupported spawner fields", index );
+				common->Warning( "jkxQ3Convert: deferred Outcast actor %d with unsupported spawner fields", index );
 				continue;
 			}
-			const char *profile = OutcastInfantryProfile( swampAlias, runner.actorSpawnFlags, authored );
-			if ( !profile || fileSystem->ReadFile( "def/shuttle_guards.def", NULL ) <= 0 ||
-				 fileSystem->ReadFile( "models/jk2/outcast_swamptrooper.md5mesh", NULL ) <= 0 ) {
-				common->Warning( "jkxQ3Convert: missing Outcast infantry bundle or unknown profile '%s' at %d",
-								 authored, index );
-				continue;
+			if ( duelist ) {
+				const char *source = !idStr::Cmp( duelist, "shadow_pair" ) ? "shadowtrooper" : duelist;
+				if ( fileSystem->ReadFile( va( "def/%s.def", source ), NULL ) <= 0 ) {
+					common->Warning( "jkxQ3Convert: missing Outcast duelist %s at %d", source, index );
+					continue;
+				}
+				idStr::Copynz( runner.actorSpawnDef, duelist, sizeof( runner.actorSpawnDef ) );
+			} else {
+				const char *profile = OutcastInfantryProfile( swampAlias, runner.actorSpawnFlags, authored );
+				if ( !profile || fileSystem->ReadFile( "def/shuttle_guards.def", NULL ) <= 0 ||
+					 fileSystem->ReadFile( "models/jk2/outcast_swamptrooper.md5mesh", NULL ) <= 0 ) {
+					common->Warning( "jkxQ3Convert: missing Outcast infantry bundle or unknown profile '%s' at %d",
+									 authored, index );
+					continue;
+				}
+				idStr::snPrintf( runner.actorSpawnDef, sizeof( runner.actorSpawnDef ), "outcast_%s", profile );
 			}
-			idStr::snPrintf( runner.actorSpawnDef, sizeof( runner.actorSpawnDef ), "outcast_%s", profile );
 			runner.actorSpawnCombat	 = true;
 			runner.actorSpawnOnStart = !runner.targetName[ 0 ];
 			runner.excludedSkills	 = ( runner.actorSpawnFlags >> 8 ) & 7;
@@ -25278,6 +25291,22 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 						  double( hand.axis[ row ][ 1 ] ), double( hand.axis[ row ][ 2 ] ) );
 	}
 	definition += va( "\"\n}\nentityDef damage_%s_saber\n{\n\"damage\" \"30\"\n\"saber_melee\" \"1\"\n}\n", actor );
+	if ( !idStr::Icmp( actor, "shadowtrooper" ) ) {
+		definition += R"def(entityDef shadow_pair
+{
+"title" "jk2"
+"spawn_variants" "2"
+}
+entityDef shadow_pair_1
+{
+"inherit" "shadowtrooper"
+}
+entityDef shadow_pair_2
+{
+"inherit" "shadowtrooper2"
+}
+)def";
+	}
 	if ( tavion ) {
 		definition += "entityDef player_pit\n{\n\"inherit\" \"player_kyle_saber\"\n"
 					  "\"weapon_bits\" \"4\"\n\"current_weapon\" \"2\"\n"

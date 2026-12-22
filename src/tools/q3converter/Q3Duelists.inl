@@ -325,6 +325,14 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 										 "reborn_staff2",
 
 										 "rebornboss",
+										 "rebornforceuser",
+										 "rebornfencer",
+										 "rebornacrobat",
+										 "shadowtrooper",
+										 "shadowtrooper2",
+										 "jedi2",
+										 "jedimaster",
+										 "jeditrainer",
 										 "rebornmaster",
 										 "rebornmasterdual",
 										 "rebornmasterstaff",
@@ -459,9 +467,18 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		const idStr model	 = profile.GetString( "playerModel" );
 		const idStr skeleton = armored ? va( "models/players/%s/%s.gla", model.c_str( ), model.c_str( ) )
 									   : "models/players/_humanoid/_humanoid.gla";
-		const idStr skin	 = idStr( "model_" ) + profile.GetString( "customSkin", "default" );
+		idStr		skin	 = idStr( "model_" ) + profile.GetString( "customSkin", "default" );
 		if ( !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( skin ) ) {
 			return false;
+		}
+		// G_SetG2PlayerModel leaves the GLM materials active when skin registration fails.
+		// Academy's legacy Reborn GLM embeds the same forc_* materials as model_default.
+		if ( model.Icmp( "reborn" ) == 0 && ( skin.Icmp( "model_forceuser" ) == 0 || skin.Icmp( "model_fencer" ) == 0 ||
+											  skin.Icmp( "model_acrobat" ) == 0 ) ) {
+			assetReference_t overrideSkin;
+			if ( !assets.Find( va( "models/players/reborn/%s.skin", skin.c_str( ) ), overrideSkin ) ) {
+				skin = "model_default";
+			}
 		}
 		// NPC_stats.cpp sets defaults before applying the profile overrides.
 		const int walk = profile.GetInt( "walkSpeed", "90" );
@@ -552,6 +569,34 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		return WriteText( "jobs/duelists.txt", out );
 	}
 	if ( !base ) {
+		// In SP_NPC_Jedi draw zero means Jedi2. ShadowTrooper uses the opposite order.
+		out += R"def(entityDef academy_jedi_pair
+{
+"title" "jk3"
+"spawn_variants" "2"
+}
+entityDef academy_jedi_pair_1
+{
+"inherit" "academy_jedi2"
+}
+entityDef academy_jedi_pair_2
+{
+"inherit" "academy_jedi"
+}
+entityDef academy_shadow_pair
+{
+"title" "jk3"
+"spawn_variants" "2"
+}
+entityDef academy_shadow_pair_1
+{
+"inherit" "academy_shadowtrooper"
+}
+entityDef academy_shadow_pair_2
+{
+"inherit" "academy_shadowtrooper2"
+}
+)def";
 		// SP_NPC_Ugnaught selects the tool-carrying second profile on draw zero.
 		out += "entityDef academy_ugnaught_pair\n{\n\"title\" \"jk3\"\n\"spawn_variants\" \"2\"\n}\n"
 			   "entityDef academy_ugnaught_pair_1\n{\n\"inherit\" \"academy_ugnaught2\"\n}\n"
