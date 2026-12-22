@@ -224,7 +224,7 @@ Discovery evidence in [native active client discovery](jkx-player-source-invento
 Registration does not process modification counters or dispatch their side effects.
 
 - **JK2SP** · excluded · Campaign cvars do not publish multiplayer server changes.
-- **JK2MP** · applies · Modification counts trigger change announcements and team shader remapping independently of cvar storage. `game/g_main.c:G_UpdateCvars`
+- **JK2MP** · applies · Modification counts trigger announcements. The team shader hook is called but its body is compiled out in the pinned release. `game/g_main.c:G_UpdateCvars`
 - **JK3SP** · excluded · Campaign cvars do not publish multiplayer server changes.
 - **JK3MP** · applies · G_UpdateCvars invokes the modification callback before optional broadcast from the server frame. `game/g_cvar.c:G_UpdateCvars`
 
@@ -719,7 +719,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Publish OpenJK legacy animation and saber fixes](#scope-systems-legacy-fix-switches)
 
-- **JK3MP** · missing. OpenJK-only compatibility callbacks (1e8a7998 and earlier saber switches) publish corrections via UpdateLegacyFixesConfigstring. JKX has no replicated compatibility toggles. This measures a later option, not a Raven release omission.
+- **JK3MP** · originally recorded as missing. [G0](#g0-configuration) traces the existing gait and saber switches and adds the third OpenJK option.
 
 ### Implementation systems-level-shutdown
 
@@ -796,7 +796,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review systems-server-cvar-change
 
-- **JK2MP, JK3MP** · Dispatch server setting changes and announce tracked values · partial · `src/game/Game_local.cpp:idGameLocal::SetServerInfo` · `systems.server-cvar-change.mp.review1`. SetServerInfo distributes changed settings. The native server dictionary does not perform the tracked-cvar announcements and shader remapping of G_UpdateCvars. [Prior evidence](#scope-systems-server-cvar-change)
+- **JK2MP, JK3MP** · Dispatch server setting changes and announce tracked values · partial · `src/game/Game_local.cpp:idGameLocal::SetServerInfo` · `systems.server-cvar-change.mp.review1`. SetServerInfo distributes changed settings. [G0](#g0-configuration) adds independent change announcements. [Prior evidence](#scope-systems-server-cvar-change)
 
 ### Review systems-trajectory-sampling
 
@@ -939,3 +939,19 @@ The [secret target](jkx-world-source-inventory.md#w8-campaign-secrets) stores it
 ## S9 Preview teardown
 
 [MapShutdown](../../src/game/Game_local.cpp "idGameLocal::MapShutdown") releases the [Academy saber preview](jkx-saber-source-inventory.md#s9-independent-academy-saber-preview) beside the campaign portrait. The world and animators are private render resources, absent from saves and snapshots. Clearing an unallocated scene is safe in either title and mode. Release 36DADB936489 exercised the SP preview and Outcast shutdown. Arena teardown remains source-reviewed.
+
+## G0 configuration
+
+This review supersedes the initial registration and callback findings. The implementation and checks below apply independently of the earlier map qualification.
+
+| Scope | Retail decision and JKX owner | Boundary check |
+|---|---|---|
+| All four | Q4 registers static variables and applies mode defaults. [Restart_f](../../src/framework/CVarSystem.cpp "idCVarSystemLocal::Restart_f") now honors the existing NORESET flag like Raven NORESTART. Explicit reset of a single setting remains available. | Change a protected movement setting and an ordinary setting, restart cvars and verify only the latter resets. |
+| JK2SP and JK3SP | Academy G_InitCvars protects character parts, colors, voice, gender and hilt selections. The player alone updates the archived voice profile. A cinematic double receives per-actor values. Outcast keeps its own actor path. Academy PM_SetAnimFinal gates visible stride adjustment with g_noFootSlide. [UpdateGait](../../src/game/jkx/ai/NPC.cpp "jkxNPC::UpdateGait") keeps the movement delta independent of that choice. | Restore a configured Jaden, spawn a double and restart settings. Compare both Luke rigs with scaling enabled and disabled using tools/tests/jkx_npc_stride.py. |
+| Both arenas | Jedi-Outcast 85f5846 and Jedi-Academy d71d53e register mastery 6, unlike OpenJK 260c59c2 at 7. The client still requests 7. Server initialization and menu fallback use 6 with 75 points. Explicit zero retains the earlier rank repair. Archive Force restrictions, weapon masks, private duel and saber lock settings. Protect duel limit and objective policy on restart. | Compare fresh and archived hosts, explicit ranks 0 and 7, menu budget and bot respawn. Check unrestricted item respawn, camping and Academy damage settings with cheats disabled. |
+| Both arenas | [UpdateServerSettings](../../src/game/jkx/mp/ServerSettings.inl "UpdateServerSettings") seeds only static public gameplay keys at map load. The authority observes final values each frame, then uses Q4 reliable print. Native limit, warmup and team damage names map to retail names. JK2 team shader remapping is inside #if 0. No material mutation belongs here. | A join and an unchanged frame stay silent. Change speed twice before one tick, verify one final notice per recipient. Check JK3 Power Duel health, JK2 saber interpolation and an untracked server key. |
+| JK3MP | OpenJK 1e8a7998 and earlier fixes use a configstring. JKX uses Q4 NETWORKSYNC for initial state, deltas and disconnect restoration. Gait (05516086d) and saber clips (322128cf5) already had switches. [WeaponAttackClipJK3MP](../../src/game/jkx/jk3mp/LegacyFixes.h "WeaponAttackClipJK3MP") restores the third switch for concussion and old Bryar. Preserve the shifted legacy choices when disabled. | Toggle all three during play, compare owner and observer, reconnect and verify local settings after disconnect. Other titles and modes retain their existing clips. |
+
+**Open dependencies.** Registration remains partial. The SP player and saber owners must reconcile inherited skill, script gravity and different Outcast archive versus Academy cheat flags against save restore and title changes. The MP configuration owner must distinguish requested and effective values for latched Force and weapon masks before advertising them. Check mid-match edits against a subsequent map start. R0–R2 own the userinfo and cheat-authority check for replicated settings, especially d_saberSPStyleDamage. Do not copy campaign profile fields into MP userinfo. Announcements cover active mapped keys. Recheck missing settings with their consumers, including separate team weapon respawn and match timing under D1–D2. No credit for absent controls.
+
+**Evidence.** Release client, dedicated server, JKX module and native combat policy fixture built. The fixture passed the default mastery and attack clip cases. The above live checks are queued for grouped qualification. No fresh gameplay credit.

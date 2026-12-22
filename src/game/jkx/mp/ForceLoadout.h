@@ -31,6 +31,9 @@ struct forceLoadout_t {
 };
 
 constexpr char defaultForcePowers[] = "7-1-032330000000001333";
+// Both servers default to rank six even though the client requests
+// rank seven. An explicit server value of zero is a separate case.
+constexpr char defaultMaxForceRankMP[] = "6";
 
 // WP_InitForcePowers repairs the server setting before BG_LegalizedForcePowers.
 // The point table itself still has a valid entry for zero.

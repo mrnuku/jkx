@@ -11,10 +11,12 @@ static const char *PlayerRearAttack( idPlayer &player, int style, bool crouch );
 namespace jkx {
 static idCVar g_fighting_style( "g_fighting_style", "2", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
 								"Academy starting single style", 1, 3 );
-static idCVar g_saber( "g_saber", "single_1", CVAR_GAME | CVAR_ARCHIVE, "Academy primary hilt" );
-static idCVar g_saber2( "g_saber2", "", CVAR_GAME | CVAR_ARCHIVE, "Academy secondary hilt" );
-static idCVar g_saber_color( "g_saber_color", "yellow", CVAR_GAME | CVAR_ARCHIVE, "Academy primary color" );
-static idCVar g_saber2_color( "g_saber2_color", "yellow", CVAR_GAME | CVAR_ARCHIVE, "Academy secondary color" );
+// G_InitCvars protects the two hilt and color selections from cvar_restart.
+static constexpr int hiltFlags = CVAR_GAME | CVAR_ARCHIVE | CVAR_NORESET;
+static idCVar g_saber( "g_saber", "single_1", hiltFlags, "Academy primary hilt" );
+static idCVar g_saber2( "g_saber2", "", hiltFlags, "Academy secondary hilt" );
+static idCVar g_saber_color( "g_saber_color", "yellow", hiltFlags, "Academy primary color" );
+static idCVar g_saber2_color( "g_saber2_color", "yellow", hiltFlags, "Academy secondary color" );
 
 static idCVar g_saberDarkSideSaberColor( "g_saberDarkSideSaberColor", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 										 "Use red blades after falling to the dark side" );

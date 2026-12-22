@@ -4,9 +4,9 @@
 
 namespace jkx {
 static const int MAX_PICKUP_SECONDS = idMath::INT_MAX / 1000;
-static idCVar g_weaponRespawn( "g_weaponRespawn", "5", CVAR_GAME | CVAR_INTEGER,
+static idCVar g_weaponRespawn( "g_weaponRespawn", "5", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
 								"Arena weapon pickup respawn time in seconds", -MAX_PICKUP_SECONDS, MAX_PICKUP_SECONDS );
-static idCVar g_adaptRespawn( "g_adaptRespawn", "1", CVAR_GAME | CVAR_BOOL,
+static idCVar g_adaptRespawn( "g_adaptRespawn", "1", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT,
 							  "Scale arena pickup respawn times by the number of active players" );
 
 static const arenaItemDef_t *ArenaMapItem( const idItem &item ) {

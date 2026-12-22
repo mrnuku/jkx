@@ -1,4 +1,6 @@
 // Both MP releases charge the same cumulative mastery costs.
+static_assert( sizeof( jkx::defaultMaxForceRankMP ) == 2 && jkx::defaultMaxForceRankMP[ 0 ] == '6' &&
+			   jkx::forceMasteryPoints[ 6 ] == 75 );
 static_assert( jkx::MasteryRankMP( -1 ) == 7 && jkx::MasteryRankMP( 0 ) == 7 && jkx::MasteryRankMP( 8 ) == 7 );
 static_assert( jkx::MasteryRankMP( 1 ) == 1 && jkx::MasteryRankMP( 6 ) == 6 && jkx::MasteryRankMP( 7 ) == 7 );
 using forcePower			 = jkx::forceLoadout_t;

@@ -1825,6 +1825,10 @@ int jkxNPC::GaitBlendTime( int channel, const idAnim *next, int requested ) {
 	return requested;
 }
 
+// Academy PM_SetAnimFinal scales the visible stride, never the navigation command.
+static idCVar g_noFootSlide( "g_noFootSlide", "1", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
+							 "Scale Academy campaign NPC gait playback to movement speed" );
+
 void jkxNPC::UpdateGait( idVec3 &delta ) {
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		UpdateGaitJK3MP( delta );
@@ -1875,7 +1879,9 @@ void jkxNPC::UpdateGait( idVec3 &delta ) {
 	const float resultSpeed		= physicsObj.GetLinearVelocity( ).Length( );
 	const float baseSpeed		= gait->MD5Anim( 0 )->FrameRate( ) / 20.0f;
 	const float animSpeed		= idMath::ClampFloat( 0.01f, 1.5f, baseSpeed * resultSpeed / moveSpeedOfAnim );
-	const float rate			= animSpeed / baseSpeed;
+	// Restore the clip's normal rate even if the option changed mid-cycle.
+	const float rate =
+		g_noFootSlide.GetInteger( ) ? animSpeed / baseSpeed : gait->GetPlaybackRate( ) * animator.PlaybackRateScale( );
 	legs->SetPlaybackRate( gameLocal.time, rate );
 	idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	if ( torso->AnimNum( ) == legs->AnimNum( ) && torso->GetStartTime( ) == legs->GetStartTime( ) ) {

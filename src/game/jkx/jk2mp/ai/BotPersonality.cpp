@@ -6,7 +6,8 @@
 #include "../../mp/ai/Bot.h"
 
 // Attachments and pending dialogue outlive a respawn, but never a client slot reuse.
-static idCVar bot_attachments( "bot_attachments", "1", CVAR_GAME | CVAR_BOOL, "Use Outcast bot attachments in FFA" );
+static idCVar bot_attachments( "bot_attachments", "1", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT,
+							   "Use Outcast bot attachments in FFA" );
 
 jkxBotPersonality &jkxBotPersonality::ForClient( int slot ) {
 	static jkxBotPersonality profiles[ MAX_CLIENTS ];

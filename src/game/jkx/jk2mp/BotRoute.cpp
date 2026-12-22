@@ -17,7 +17,8 @@
 #include "../mp/ai/Jump.h"
 
 namespace {
-idCVar bot_camp( "bot_camp", "1", CVAR_GAME | CVAR_BOOL, "Allow Outcast bots to use authored camping points" );
+idCVar bot_camp( "bot_camp", "1", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT,
+				 "Allow Outcast bots to use authored camping points" );
 using jkx::WPFLAG_ONEWAY_FWD;
 using jkx::WPFLAG_ONEWAY_BACK;
 constexpr int WPFLAG_GOALPOINT	 = 0x10000;

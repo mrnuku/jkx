@@ -105,7 +105,8 @@ static idCVar g_forceRegenTime( "g_forceRegenTime", "200", CVAR_GAME | CVAR_INTE
 static idCVar g_spawnInvulnerability( "g_spawnInvulnerability", "3000", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 									  "Player damage immunity after spawning in multiplayer, in milliseconds" );
 
-static idCVar g_armBreakage( "g_armBreakage", "0", CVAR_GAME | CVAR_BOOL, "Allow arm injuries in Academy multiplayer" );
+static idCVar g_armBreakage( "g_armBreakage", "0", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT,
+							 "Allow arm injuries in Academy multiplayer" );
 static idCVar d_saberSPStyleDamage( "d_saberSPStyleDamage", "1",
 									CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_CHEAT,
 									"Academy saber damage (0 timed, 1 swept, 2 swept with idle contact)", 0, 2 );
@@ -114,13 +115,14 @@ static idCVar cg_oldPainSounds( "cg_oldPainSounds", "0", CVAR_GAME | CVAR_BOOL,
 static idCVar g_saberDmgVelocityScale( "g_saberDmgVelocityScale", "0", CVAR_GAME | CVAR_FLOAT | CVAR_ARCHIVE,
 									   "Scale saber hit velocity in Academy multiplayer" );
 
-static idCVar g_ff_objectives( "g_ff_objectives", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
+static idCVar g_ff_objectives( "g_ff_objectives", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT | CVAR_NORESET,
 							   "Allow interaction with friendly Siege objectives" );
 
-static idCVar g_weaponDisable( "g_weaponDisable", "0", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO,
+static idCVar g_weaponDisable( "g_weaponDisable", "0", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE,
 							   "Multiplayer disabled weapon mask" );
 
-static idCVar g_duelWeaponDisable( "g_duelWeaponDisable", "1", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO,
+static idCVar g_duelWeaponDisable( "g_duelWeaponDisable", "1",
+								   CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE,
 								   "Multiplayer duel disabled weapon mask" );
 
 static idCVar g_noSpecMove( "g_noSpecMove", "0", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO,
@@ -1428,7 +1430,7 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 
 #include "../jk3mp/Idle.inl"
 #include "../jk3mp/DuelTeam.inl"
-static idCVar g_privateDuel( "g_privateDuel", "1", CVAR_GAME | CVAR_BOOL,
+static idCVar g_privateDuel( "g_privateDuel", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE | CVAR_SERVERINFO,
 							 "Allow private saber challenges outside team and duel modes" );
 #include "PrivateDuel.inl"
 

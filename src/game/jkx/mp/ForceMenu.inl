@@ -38,7 +38,7 @@ static void OpenForceMenuMP( const idPlayer &player ) {
 	}
 	forceMenu.disabled	= server.GetInt( "g_forcePowerDisable" );
 	forceMenu.freeSaber = jkx::HasSetSaberOnly( mask, forceMenu.academy );
-	forceMenu.maxRank	= jkx::MasteryRankMP( server.GetInt( "g_maxForceRank", "7" ) );
+	forceMenu.maxRank	= jkx::MasteryRankMP( server.GetInt( "g_maxForceRank", jkx::defaultMaxForceRankMP ) );
 	forceMenu.rank		= forceMenu.maxRank;
 	forceMenu.powers =
 		jkx::LegalizedForcePowers( cvarSystem->GetCVarString( "forcepowers" ), forceMenu.rank, forceMenu.freeSaber,
