@@ -136,6 +136,7 @@ protected:
 	bool RouteToFreePoint( idEntity &point, idVec3 &destination, int &area, int &cost );
 	bool MoveToRetreatPoint( bool reselect = false, const idVec3 *danger = NULL, bool requireHidden = true );
 	void Commander( jk2::squad_t &group );
+	void UpdateSquadContact( jk2::squad_t &group );
 	void StartLostEnemySearch( int enemyNode, bool traceGroup );
 	void AssignManeuver( jk2::squad_t &group );
 	bool TransferMoveGoal( jk2::squad_t &group );

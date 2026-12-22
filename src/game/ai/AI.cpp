@@ -16,6 +16,7 @@ AI.cpp
 #include "../jkx/combat/Death.h"
 #include "../jkx/sp/Score.h"
 #include "../jkx/sp/Inventory.h"
+#include "../jkx/sp/ai/CombatPoint.inl"
 
 #include "AI.h"
 #include "AI_Manager.h"
@@ -1634,10 +1635,18 @@ void idAI::Think( void ) {
 		}
 	}
 
-	if ( spawnArgs.FindKey( "cp_point" ) != NULL &&
-		 ( aifl.dead || aifl.scripted || CinematicOwnsBehavior( ) || IsHidden( ) || LeaderOwnsMovement( ) ||
-		   combat.fl.ignoreEnemies || spawnArgs.GetBool( "no_enemy_chase" ) ) ) {
-		ReleaseCombatPoint( );
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && spawnArgs.GetInt( "cp_point" ) ) {
+		// Check both persisted ends on the first think after all entities
+		// are restored. An escape from an alert need not have an enemy.
+		idEntityPtr<idEntity> point;
+		point.SetSpawnId( spawnArgs.GetInt( "cp_point" ) );
+		const int target = spawnArgs.GetInt( "cp_enemy" );
+		if ( aifl.dead || aifl.scripted || CinematicOwnsBehavior( ) || IsHidden( ) || LeaderOwnsMovement( ) ||
+			 combat.fl.ignoreEnemies || spawnArgs.GetBool( "no_enemy_chase" ) || !point.GetEntity( ) ||
+			 !jkx::OwnsCombatPoint( *this, *point.GetEntity( ) ) ||
+			 ( target && ( !GetEnemy( ) || target != gameLocal.GetSpawnId( GetEnemy( ) ) ) ) ) {
+			ReleaseCombatPoint( );
+		}
 	}
 
 	// Status lifetimes continue outside the player's PVS.
@@ -2553,6 +2562,9 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	}
 
 	aifl.dead = true;
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && spawnArgs.GetInt( "cp_point" ) ) {
+		ReleaseCombatPoint( );
+	}
 	simpleThinkNode.Remove();
 	InvalidateTransientCaches();
 
@@ -2978,6 +2990,9 @@ idAI::ClearEnemy
 =====================
 */
 void idAI::ClearEnemy( bool dead ) {
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && spawnArgs.GetInt( "cp_enemy" ) ) {
+		ReleaseCombatPoint( );
+	}
 	spawnArgs.Delete( "script_enemy" );
 	spawnArgs.Delete( "locked_enemy" );
 	// Dont bother if we dont have an enemy
@@ -3293,6 +3308,10 @@ bool idAI::SetEnemy( idEntity *newEnemy, bool authored ) {
 	if ( !newEnemy ) {
 		ClearEnemy ( false );
 	} else {
+		if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && spawnArgs.GetInt( "cp_enemy" ) &&
+			 spawnArgs.GetInt( "cp_enemy" ) != gameLocal.GetSpawnId( newEnemy ) ) {
+			ReleaseCombatPoint( );
+		}
 		// Unlink from any previous enemy's list before switching
 		enemyNode.Remove();
 
@@ -4152,6 +4171,9 @@ idAI::Hide
 ================
 */
 void idAI::Hide( void ) {
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && spawnArgs.GetInt( "cp_point" ) ) {
+		ReleaseCombatPoint( );
+	}
 	ClearWeaponPresentation( );
 	simpleThinkNode.Remove();
 	idActor::Hide();
@@ -5959,6 +5981,9 @@ idAI::ScriptedBegin
 bool idAI::ScriptedBegin ( bool endWithIdle, bool allowDormant ) {
 	if ( aifl.dead ) {
 		return false;
+	}
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && spawnArgs.GetInt( "cp_point" ) ) {
+		ReleaseCombatPoint( );
 	}
 
 	if ( IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( this )->HeldMoves( ).Paired( ) ) {

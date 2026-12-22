@@ -25,6 +25,7 @@ further changes to the system possible.
 #include "../jkx/ai/Ladder.h"
 #include "../jkx/ai/PushCommand.inl"
 #include "../jkx/ai/Waypoints.h"
+#include "../jkx/sp/ai/CombatPoint.inl"
 
 static bool UsesNPCNavigation( const idAI &actor ) {
 	if ( gameLocal.isClient || actor.move.moveType != MOVETYPE_ANIM || !actor.IsType( jkxNPC::Type ) ) {
@@ -1766,17 +1767,27 @@ void idAI::ReleaseCombatPoint( ) {
 		idEntity *point = reference.GetEntity( );
 		if ( point != NULL && point->spawnArgs.GetInt( "cp_occupant" ) == gameLocal.GetSpawnId( this ) ) {
 			point->spawnArgs.Delete( "cp_occupant" );
-			if ( move.goalEntity.GetEntity( ) == point && move.fl.moving ) {
-				StopMove( MOVE_STATUS_DONE );
-			}
 		}
 	}
+	// A stale reservation can still own our route, but not the new
+	// occupant's claim. Compare saved spawn IDs even after point removal.
+	const int pointId = spawnArgs.GetInt( "cp_point" );
+	if ( pointId && move.goalEntity.GetSpawnId( ) == pointId && move.fl.moving ) {
+		StopMove( MOVE_STATUS_DONE );
+	}
+	if ( pointId && spawnArgs.GetInt( "fleeGoalEntity" ) == pointId ) {
+		spawnArgs.Delete( "fleeGoalEntity" );
+	}
+	spawnArgs.Delete( "cp_stopAtLOS" );
+	spawnArgs.Delete( "cp_arrived" );
 	spawnArgs.Delete( "cp_point" );
 	spawnArgs.Delete( "cp_enemy" );
 	spawnArgs.Delete( "cp_retry" );
 	if ( spawnArgs.GetBool( "cp_crouched" ) ) {
 		spawnArgs.Delete( "cp_crouched" );
-		SetCombatPointCrouch( false );
+		if ( !aifl.dead && health > 0 && !spawnArgs.GetBool( "squadDuck" ) ) {
+			SetCombatPointCrouch( false );
+		}
 	}
 }
 
@@ -1801,12 +1812,8 @@ static bool AvoidsEnemySaber( const idVec3 &actor, const idVec3 &goal, const idV
 }
 
 bool idAI::EvaluateCombatPoint( idEntity &point, const idEntity &target, int &cost ) {
-	idEntityPtr<idEntity> reference;
-	if ( reference.SetSpawnId( point.spawnArgs.GetInt( "cp_occupant" ) ) ) {
-		const idEntity *occupant = reference.GetEntity( );
-		if ( occupant != NULL && occupant != this && occupant->health > 0 && !occupant->IsHidden( ) ) {
-			return false;
-		}
+	if ( !jkx::CombatPointFree( *this, point ) ) {
+		return false;
 	}
 	// Raven's authored marker lift and enemy-centered collection radius.
 	const idVec3 origin = point.GetPhysics( )->GetOrigin( ) + idVec3( 0.0f, 0.0f, 0.125f );
@@ -1897,10 +1904,20 @@ bool idAI::UpdateCombatPoint( bool assigned ) {
 	}
 	idEntityPtr<idEntity> reference;
 	idEntity *point = reference.SetSpawnId( spawnArgs.GetInt( "cp_point" ) ) ? reference.GetEntity( ) : NULL;
+	if ( spawnArgs.GetInt( "cp_point" ) && ( !point || !jkx::OwnsCombatPoint( *this, *point ) ) ) {
+		ReleaseCombatPoint( );
+		spawnArgs.SetInt( "cp_enemy", targetId );
+		point = NULL;
+	}
+	// ST_CheckMoveState can finish an order at first sight of the enemy.
+	// Keep the reservation without starting another move to its marker.
+	if ( assigned && point && spawnArgs.GetBool( "cp_arrived" ) ) {
+		return true;
+	}
 	if ( gameLocal.time >= spawnArgs.GetInt( "cp_retry" ) ) {
 		int cost = 0;
 		if ( point != NULL && !EvaluateCombatPoint( *point, *target, cost ) ) {
-			ReleaseCombatPoint( );
+			jkx::FailCombatPoint( *this );
 			spawnArgs.SetInt( "cp_enemy", targetId );
 			point = NULL;
 		}
@@ -1908,8 +1925,9 @@ bool idAI::UpdateCombatPoint( bool assigned ) {
 		if ( point == NULL ) {
 			point = FindCombatPoint( *target, cost );
 			if ( point != NULL ) {
-				point->spawnArgs.SetInt( "cp_occupant", gameLocal.GetSpawnId( this ) );
-				spawnArgs.SetInt( "cp_point", gameLocal.GetSpawnId( point ) );
+				if ( !jkx::ReserveCombatPoint( *this, *point, target ) ) {
+					return false;
+				}
 				if ( cvarSystem->GetCVarBool( "developer" ) ) {
 					gameLocal.Printf( "JKX_COMBAT_POINT actor=%s point=%s source=%d route=%d\n", GetName( ),
 									  point->GetName( ), point->spawnArgs.GetInt( "q3_source_entity" ), cost );
@@ -1922,7 +1940,7 @@ bool idAI::UpdateCombatPoint( bool assigned ) {
 	}
 	idVec3 destination;
 	if ( !CombatPointDestination( *point, destination ) ) {
-		ReleaseCombatPoint( );
+		jkx::FailCombatPoint( *this );
 		return false;
 	}
 	if ( ReachedPos( destination, MOVE_TO_POSITION, 12.0f ) ) {
@@ -1937,7 +1955,7 @@ bool idAI::UpdateCombatPoint( bool assigned ) {
 		const int destinationArea = PointReachableAreaNum( destination );
 		if ( destinationArea == 0 ||
 			 !StartMove( MOVE_TO_POSITION, destination, destinationArea, point, NULL, 12.0f ) ) {
-			ReleaseCombatPoint( );
+			jkx::FailCombatPoint( *this );
 			spawnArgs.SetInt( "cp_enemy", targetId );
 			spawnArgs.SetInt( "cp_retry", gameLocal.time + 500 );
 			return false;

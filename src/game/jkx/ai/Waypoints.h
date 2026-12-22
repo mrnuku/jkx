@@ -7,6 +7,7 @@ class idVec3;
 
 namespace jkx {
 struct alertEvent_t;
+bool InSameRegionJK3( const idAI &actor, const idVec3 &target );
 void RegisterDangerSenseJK3( const idActor &actor, const alertEvent_t &event );
 bool HasRouteDangerJK3( const idAI &actor );
 void UpdateCampaignRoutes( );

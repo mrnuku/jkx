@@ -40,9 +40,7 @@ bool jkxStormtrooper::BobaPoint( bool sniper, bool respawn ) {
 		int	   area = 0;
 		int	   cost = 0;
 		if ( respawn ) {
-			idEntityPtr<idEntity> owner;
-			owner.SetSpawnId( point->spawnArgs.GetInt( "cp_occupant" ) );
-			if ( ( owner.GetEntity( ) && owner.GetEntity( ) != this ) || !CombatPointDestination( *point, dest ) ) {
+			if ( !jkx::CombatPointFree( *this, *point ) || !CombatPointDestination( *point, dest ) ) {
 				continue;
 			}
 			// CombatPointDestination samples the floor at the centre. Settle
@@ -95,9 +93,6 @@ bool jkxStormtrooper::BobaPoint( bool sniper, bool respawn ) {
 	if ( !respawn && !StartMove( MOVE_TO_POSITION, goal, bestArea, best, NULL, sniper ? 20 : 8 ) ) {
 		return false;
 	}
-	if ( spawnArgs.GetInt( "cp_point" ) != gameLocal.GetSpawnId( best ) ) {
-		ReleaseCombatPoint( );
-	}
 	if ( !sniper ) {
 		spawnArgs.Delete( "bobaPerch" );
 		spawnArgs.Delete( "PickNewSniperPoint" );
@@ -122,10 +117,7 @@ bool jkxStormtrooper::BobaPoint( bool sniper, bool respawn ) {
 		gameLocal.Printf( "JK3_BOBA_POINT actor=%s goal=%s respawn=%d sniper=%d health=%d\n", GetName( ),
 						  best->GetName( ), respawn, sniper, health );
 	}
-	best->spawnArgs.SetInt( "cp_occupant", gameLocal.GetSpawnId( this ) );
-	spawnArgs.SetInt( "cp_point", gameLocal.GetSpawnId( best ) );
-	spawnArgs.SetInt( "cp_enemy", gameLocal.GetSpawnId( GetEnemy( ) ) );
-	return true;
+	return jkx::ReserveCombatPoint( *this, *best, GetEnemy( ) );
 }
 
 void jkxStormtrooper::Event_BobaRespawn( ) {

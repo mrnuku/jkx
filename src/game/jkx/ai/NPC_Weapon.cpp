@@ -1663,9 +1663,6 @@ bool jkxNPC::InfantryShotAvailable( idActor &target ) {
 	if ( clear ) {
 		spawnArgs.SetInt( "clearShotEnemy", gameLocal.GetSpawnId( &target ) );
 		spawnArgs.SetVector( "clearShotPosition", target.GetPhysics( )->GetOrigin( ) );
-		if ( group ) {
-			group->lastClearShotTime = gameLocal.time;
-		}
 	} else if ( group && enemy.fl.visible ) {
 		const int				 now	 = gameLocal.time;
 		const int				 until	 = Max( spawnArgs.GetInt( "roamTime" ), spawnArgs.GetInt( "stick" ) );

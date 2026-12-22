@@ -646,6 +646,9 @@ bool jkxStormtrooper::CheckSurrender( ) {
 	return TrySurrender( );
 }
 
+#include "../sp/ai/CombatPoint.inl"
+#include "../sp/ai/Scout.h"
+#include "Squad.h"
 #include "../jk3sp/ai/Troop.inl"
 #include "../jk3sp/ai/RocketTrooper.inl"
 #include "../jk3sp/ai/BobaFett.inl"
@@ -862,9 +865,10 @@ bool jkxStormtrooper::ResolveBlockedShotJK3( bool sniper ) {
 			limit	 = distance;
 		}
 		if ( best && StartMove( MOVE_TO_POSITION, goal, bestArea, best, NULL, 8 ) ) {
-			best->spawnArgs.SetInt( "cp_occupant", gameLocal.GetSpawnId( this ) );
-			spawnArgs.SetInt( "cp_point", gameLocal.GetSpawnId( best ) );
-			spawnArgs.SetInt( "cp_enemy", gameLocal.GetSpawnId( GetEnemy( ) ) );
+			if ( !jkx::ReserveCombatPoint( *this, *best, GetEnemy( ) ) ) {
+				StopMove( MOVE_STATUS_DEST_UNREACHABLE );
+				return false;
+			}
 			spawnArgs.SetBool( "rangedRelocation", true );
 			if ( DebugActions( ) ) {
 				gameLocal.Printf( "JK3_RELOCATE actor=%s goal=%s sniper=%d area=%d\n", GetName( ), best->GetName( ),
@@ -961,15 +965,51 @@ bool jkxStormtrooper::RangedAttackJK3( ) {
 		spawnArgs.SetVector( "slideOrigin", origin );
 		spawnArgs.SetInt( "slideCheck", gameLocal.time + 500 );
 	}
-	if ( spawnArgs.GetBool( "rangedRelocation" ) ) {
-		if ( move.fl.moving && move.moveCommand == MOVE_TO_POSITION && !move.fl.blocked &&
-			 ( !stalled || gameLocal.time < spawnArgs.GetInt( "pointRetry" ) ) &&
-			 spawnArgs.GetInt( "cp_enemy" ) == gameLocal.GetSpawnId( target ) ) {
+	if ( spawnArgs.GetBool( "cp_arrived" ) && ( spawnArgs.GetInt( "cp_enemy" ) != gameLocal.GetSpawnId( target ) ||
+												jkx::TimerDone( spawnArgs, "roamTime", gameLocal.time ) ) ) {
+		ReleaseCombatPoint( );
+	}
+	if ( spawnArgs.GetInt( "squadState" ) == static_cast<int>( jk2::squadState_t::SCOUT ) &&
+		 move.moveCommand == MOVE_TO_POSITION && !spawnArgs.GetBool( "rangedRelocation" ) && CanAcceptSquadGoal( ) ) {
+		if ( !jkx::ScoutReachedSP( false, ReachedPos( move.moveDest, MOVE_TO_POSITION, 16 ), clearLOS, false,
+								   delta.LengthSqr( ) ) ) {
+			spawnArgs.SetInt( "roamTime", gameLocal.time + DecisionDelay( 4000, 8000 ) );
 			return true;
 		}
-		ReleaseCombatPoint( );
-		spawnArgs.Delete( "rangedRelocation" );
+		StopMove( MOVE_STATUS_DONE );
+		spawnArgs.Delete( "scoutGoal" );
+		spawnArgs.Delete( "scoutStopAtLOS" );
+		spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::STAND_AND_SHOOT ) );
+		const int bias = 6 - idMath::ClampInt( 0, 5, spawnArgs.GetInt( "aim" ) );
+		spawnArgs.SetInt( "attackDelay", gameLocal.time + ( sniper ? DecisionDelay( bias * 50, bias * 100 )
+																   : DecisionDelay( 250, 500 ) ) );
 		spawnArgs.SetInt( "roamTime", gameLocal.time + DecisionDelay( 1000, 4000 ) );
+		return true;
+	}
+	if ( spawnArgs.GetBool( "rangedRelocation" ) ) {
+		const bool current = spawnArgs.GetInt( "cp_enemy" ) == gameLocal.GetSpawnId( target );
+		const bool moving  = move.moveCommand == MOVE_TO_POSITION && move.fl.moving;
+		const bool failed  = move.fl.blocked || ( stalled && gameLocal.time >= spawnArgs.GetInt( "pointRetry" ) ) ||
+							 move.moveStatus == MOVE_STATUS_DEST_UNREACHABLE;
+		if ( current && !failed && moving && !ReachedPos( move.moveDest, MOVE_TO_POSITION, 16 ) ) {
+			spawnArgs.SetInt( "roamTime", gameLocal.time + DecisionDelay( 4000, 8000 ) );
+			return true;
+		}
+		if ( current && failed ) {
+			jkx::FailCombatPoint( *this );
+		} else if ( current && ( moving || move.moveStatus == MOVE_STATUS_DONE ) ) {
+			if ( moving ) {
+				StopMove( MOVE_STATUS_DONE );
+			}
+			spawnArgs.SetBool( "cp_arrived", true );
+			const int bias = 6 - idMath::ClampInt( 0, 5, spawnArgs.GetInt( "aim" ) );
+			spawnArgs.SetInt( "attackDelay", gameLocal.time + ( sniper ? DecisionDelay( bias * 50, bias * 100 )
+																	   : DecisionDelay( 250, 500 ) ) );
+			spawnArgs.SetInt( "roamTime", gameLocal.time + DecisionDelay( 1000, 4000 ) );
+		} else {
+			ReleaseCombatPoint( );
+		}
+		spawnArgs.Delete( "rangedRelocation" );
 	}
 	if ( aim && !clearLOS && gameLocal.time - spawnArgs.GetInt( "blockedSight" ) > 3000 &&
 		 ResolveBlockedShotJK3( true ) ) {

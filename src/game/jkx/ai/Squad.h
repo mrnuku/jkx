@@ -16,6 +16,7 @@ enum class squadState_t {
 };
 
 struct squad_t {
+	int ClosestBuddy( const idEntity &member ) const;
 	int					  enemySpawnId;
 	int					  commanderSpawnId;
 	int					  team;
