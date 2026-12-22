@@ -4842,3 +4842,20 @@ The [NPC grant checks](jkx-world-source-inventory.md#w8-npc-saber-grants) exerci
 ### Private duel boundaries
 
 The held-blade pass checks mutual private opponents before admitting a lock in FFA. Tournament eligibility, the server lock switch and both SP paths retain their existing decisions. Contact replay and thrown blades also skip unrelated duelists. See [pair authority](jkx-modes-source-inventory.md#private-duel-authority).
+
+### Saber campaign intake
+
+At `9526dbfbc`, each row assigns **all** partial and missing outcomes of the listed `saber.` IDs to one [milestone](roadmap/jkx.md#saber-configuration-and-combat). Counts are outcomes per variant. Already implemented decisions stay in their row for regression checks. Look up individual outcome keys in the [register](../../tools/jkx/sourcemap/saber.json) at that revision. This baseline stays fixed through S9.
+
+| Stage | JK2SP | JK2MP | JK3SP | JK3MP | Responsibility suffixes |
+|---|---:|---:|---:|---:|---|
+| S0 | 1 | 1 | 5 | 4 | `campaign-hilt-selection`, `configuration-command`, `hilt-reload`, `mp-loadout`, `profile-equipment`, `profile-parse` |
+| S1 | 1 | 2 | 7 | 6 | `activation`, `active-hilt`, `blade-history`, `blade-length`, `cinematic-control`, `liquid`, `mp-toggle`, `profile-blades`, `profile-toggle` |
+| S2 | 1 | 3 | 5 | 6 | `profile-poses`, `profile-restrictions`, `profile-style`, `ready-pose`, `stance`, `style-cycle`, `style-persistence` |
+| S3 | 3 | 8 | 6 | 13 | `attack-motion`, `attack-window`, `chain-limit`, `chain-link`, `direction`, `input`, `move-data-fix`, `phase`, `playback`, `profile-chain`, `profile-speed`, `start-transition`, `transition` |
+| S4 | 5 | 3 | 22 | 22 | `backflip-attack`, `dual-mirror`, `flip`, `grapple`, `inverted-attack`, `kata`, `kick-contact`, `kick-selection`, `leap-override`, `lunge`, `mount`, `mp-ground-distance`, `paired-jump`, `profile-attacks`, `pull-attack`, `rear-facing`, `rear`, `roll-stab`, `special-cost`, `special-input`, `special-pose`, `stab-down`, `strong-leap` |
+| S5 | 1 | 1 | 6 | 9 | `accumulate`, `contact`, `depth`, `knockdown`, `move-power`, `mp-reach`, `profile-damage`, `profile-splash`, `splash`, `transition-damage` |
+| S6 | 3 | 8 | 8 | 13 | `bolt-guard`, `bounce`, `broken-knockdown`, `broken-response`, `broken-state`, `deflect`, `guard-clip`, `guard-eligibility`, `intercept`, `knockaway`, `missile-deflection`, `parry-counter`, `parry`, `profile-guard` |
+| S7 | 3 | 3 | 4 | 8 | `lock-entry`, `lock-loss-voice`, `lock-pose`, `lock-pressure`, `lock-release`, `profile-lock` |
+| S8 | 3 | 5 | 16 | 18 | `catch`, `dead-hilt`, `disarm-velocity`, `disarm`, `drop-command`, `flight-gesture`, `flight-guard`, `flight-hit`, `flight-reflect`, `flight-steering`, `hilt-break`, `hilt-impact`, `hilt-pickup`, `hilt-swat`, `profile-break`, `profile-throw`, `recall`, `return`, `scripted-drop`, `throw-knockdown`, `throw-target`, `throw` |
+| S9 | 3 | 7 | 14 | 16 | `blade`, `clash`, `damage-fx`, `fall-sound`, `first-person`, `hum`, `menu-preview`, `profile-effects`, `profile-marks`, `profile-sounds`, `profile-trail`, `profile-visibility`, `scorch`, `swing-sound`, `trail-state`, `wall-sound` |
