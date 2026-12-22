@@ -16620,6 +16620,7 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 	}
 	jkx::ScoreDeath( *this, attacker );
 	jkxJedi::RecordOpponentDeath( attacker, *this );
+	jkxGalakMech::RecordOpponentDeath( attacker, *this );
 	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		SetPendingObjectives( );
 	}

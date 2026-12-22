@@ -1,3 +1,5 @@
+#include "Specialist.h"
+
 // Raven Academy AI_Jedi.cpp, Jedi_InSpecialMove and Kothos_HealRosh.
 // Timers and pulse count use saved spawn args. Resolve living partners again after removal or reload.
 bool jkxJedi::UpdateTwinsJK3( bool due ) {
@@ -56,6 +58,9 @@ bool jkxJedi::UpdateTwinsJK3( bool due ) {
 		threat && threat->health > 0 ? ( threat->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( )
 									 : idMath::INFINITY );
 	spawnArgs.SetBool( "twinSupport", true );
+	if ( order != jkx::twinOrder_t::RETREAT ) {
+		spawnArgs.Delete( "kothosBlockedSince" );
+	}
 	if ( order == jkx::twinOrder_t::HEAL ) {
 		StopMove( MOVE_STATUS_DONE );
 		EndForceChannel( false );
@@ -87,11 +92,66 @@ bool jkxJedi::UpdateTwinsJK3( bool due ) {
 		MoveTo( goal, needsHeal ? 192.0f : 384.0f );
 		FaceDuelOpponent( *partner );
 	} else if ( order == jkx::twinOrder_t::RETREAT && threat ) {
-		idVec3 away = origin - threat->GetPhysics( )->GetOrigin( );
-		away.z		= 0;
-		away.Normalize( );
-		MoveTo( origin + away * 128, 8.0f );
+		// Kothos_Retreat lets the ordinary Jedi AI take over only after
+		// a full second of blocked steering, not on the first failed probe.
+		const bool backing = move.fl.moving && move.moveCommand == MOVE_OUT_OF_RANGE && move.goalEntity == threat;
+		const bool blocked = backing && move.fl.blocked;
+		if ( blocked || ( !backing && !Evade( *threat ) ) ) {
+			if ( !spawnArgs.FindKey( "kothosBlockedSince" ) ) {
+				spawnArgs.SetInt( "kothosBlockedSince", now );
+			} else if ( jkx::KothosBlockedJK3( now, spawnArgs.GetInt( "kothosBlockedSince" ) ) ) {
+				spawnArgs.Delete( "twinSupport" );
+				return false;
+			}
+		} else {
+			spawnArgs.Delete( "kothosBlockedSince" );
+		}
 		FaceDuelOpponent( *threat );
+		const bool pain = GetPainDebounceTime( ) > now;
+		if ( threat->IsType( idActor::Type ) && CombatPhase( ) != FORCE_CAST &&
+			 jkx::TimerDone( spawnArgs, "attackDelay", now ) &&
+			 ( pain || ( health < 100 && JediRandomInt( 31 + 10 * skill ) > 20 ) ||
+			   !JediRandomInt( 81 - 20 * skill ) ) ) {
+			idActor					&target	  = static_cast<idActor &>( *threat );
+			const jkx::twinDefense_t defense  = jkx::TwinDefenseJK3( JediRandomInt( 8 + skill ) );
+			int						 duration = 0;
+			switch ( defense ) {
+				case jkx::twinDefense_t::Push:
+					StartForcePower( FORCE_PUSH, target, spawnArgs.GetInt( "force_push_level" ) );
+					duration = jkx::TwinWeaponTimeJK3( true, skill, JediRandomInt( 2001 ) );
+					break;
+				case jkx::twinDefense_t::Drain:
+					duration = jkx::TwinWeaponTimeJK3( false, skill, JediRandomInt( 3001 ) );
+					spawnArgs.SetInt( "draining", now + duration );
+					break;
+				case jkx::twinDefense_t::Grip:
+					if ( jk2::ActorInFOV( *this, target, idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( ),
+										  20, 30 ) ) {
+						duration = jkx::TwinWeaponTimeJK3( false, skill, JediRandomInt( 3001 ) );
+						spawnArgs.SetInt( "gripping", now + 3000 );
+						StartForcePower( FORCE_GRIP, target, spawnArgs.GetInt( "force_grip_level" ) );
+					}
+					break;
+				case jkx::twinDefense_t::Lightning: {
+					const int rank = spawnArgs.GetInt( "force_lightning_level" );
+					StartForcePower( FORCE_LIGHTNING, target, rank );
+					if ( rank > 1 ) {
+						duration = jkx::TwinWeaponTimeJK3( false, skill, JediRandomInt( 3001 ) );
+						spawnArgs.SetInt( "holdLightning", now + duration );
+					} else {
+						duration = phaseEnd - now;
+					}
+					break;
+				}
+			}
+			if ( duration > 0 ) {
+				spawnArgs.SetInt( "force_weapon_until", now + duration );
+				if ( !pain && health >= 100 ) {
+					spawnArgs.SetInt( "attackDelay", now + duration );
+				}
+			}
+		}
+		TimersApply( *threat );
 	} else {
 		StopMove( MOVE_STATUS_DONE );
 		if ( threat ) {

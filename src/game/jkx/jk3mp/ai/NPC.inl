@@ -1,6 +1,7 @@
 #include "NPCSpawn.h"
 #include "Reaction.h"
 #include "Creature.h"
+#include "Specialist.h"
 #include "../../movement/HullClearance.inl"
 
 static idCVar			g_npcspskill( "g_npcspskill", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
@@ -469,6 +470,34 @@ static void DroidPatrolNoiseJK3MP( jkxNPC &actor ) {
 
 } // namespace jkx
 
+namespace jkx {
+
+static specialistMP_t ArenaSpecialist( const jkxNPC &actor, bool forcedMarch ) {
+	const char	  *kind = actor.spawnArgs.GetString( "npc_class" );
+	specialistMP_t role = specialistMP_t::Default;
+	if ( !idStr::Icmp( kind, "rancor" ) ) {
+		role = specialistMP_t::Rancor;
+	} else if ( !idStr::Icmp( kind, "wampa" ) ) {
+		role = specialistMP_t::Wampa;
+	} else if ( !idStr::Icmp( kind, "bobafett" ) ) {
+		role = specialistMP_t::Fett;
+	} else if ( !idStr::Icmp( kind, "howler" ) || !idStr::Icmp( kind, "minemonster" ) ) {
+		role = specialistMP_t::Creature;
+	} else if ( !idStr::Icmp( kind, "r5d2" ) ) {
+		role = specialistMP_t::Droid;
+	} else if ( !idStr::Icmp( kind, "atst" ) || !idStr::Icmp( kind, "interrogator" ) || !idStr::Icmp( kind, "mark1" ) ||
+				!idStr::Icmp( kind, "mark2" ) || !idStr::Icmp( kind, "galakmech" ) ) {
+		// Released codemp asserts and returns for these enemy classes.
+		// OpenJK later enabled AT-ST behavior.
+		role = specialistMP_t::Disabled;
+	}
+	const npcTeamMP_t side = ArenaNPCSide( actor );
+	return SpecialistJK3MP( role, jkxWeaponFire::Equipped( actor ), forcedMarch, side == npcTeamMP_t::Enemy,
+							side == npcTeamMP_t::Neutral );
+}
+
+} // namespace jkx
+
 void jkxNPC::ThinkJK3MP( ) {
 	if ( gameLocal.isClient || firstThinkJK3MP < 0 ) {
 		return;
@@ -481,14 +510,19 @@ void jkxNPC::ThinkJK3MP( ) {
 	// NPC_Think owns AI commands independently of the local player. The
 	// native AI loop supplies movement, pose changes and death processing.
 	if ( !aifl.dead && health > 0 && !IsHidden( ) && gameLocal.time >= nextSenseJK3MP ) {
-		nextSenseJK3MP				  = gameLocal.time + jkx::NPC_BEGIN_MS;
-		const jkx::droidOrder_t droid = WaitingForOrder( ) ? jkx::droidOrder_t::Other : jkx::ArenaDroidOrder( *this );
+		nextSenseJK3MP				   = gameLocal.time + jkx::NPC_BEGIN_MS;
+		const jkx::specialistMP_t role = jkx::ArenaSpecialist( *this, ForcedMarch( ) );
+		const bool classFirst		   = role == jkx::specialistMP_t::Rancor || role == jkx::specialistMP_t::Wampa ||
+										 role == jkx::specialistMP_t::Fett;
+		const bool waiting			   = WaitingForOrder( ) && !( classFirst && ForcedMarch( ) && !CinematicOrder( ) );
+		const jkx::droidOrder_t droid =
+			waiting || role != jkx::specialistMP_t::Droid ? jkx::droidOrder_t::Other : jkx::ArenaDroidOrder( *this );
 		if ( droid == jkx::droidOrder_t::Headless || droid == jkx::droidOrder_t::Spin ||
 			 droid == jkx::droidOrder_t::Patrol ) {
 			jkx::DroidTurnJK3MP( animator, idMath::AngleDelta( move.current_yaw, move.ideal_yaw ) );
 		}
-		if ( WaitingForOrder( ) && !spawnArgs.FindKey( "searchHome" ) ) {
-			RunBehaviorJK3MP( );
+		if ( waiting && !spawnArgs.FindKey( "searchHome" ) ) {
+			RunBehaviorJK3MP( waiting );
 		} else if ( droid == jkx::droidOrder_t::Headless ) {
 			const int now = gameLocal.time;
 			if ( now <= spawnArgs.GetInt( "droidsmoketotal" ) && spawnArgs.GetInt( "smoke" ) < now ) {
@@ -506,13 +540,14 @@ void jkxNPC::ThinkJK3MP( ) {
 			}
 		} else if ( droid == jkx::droidOrder_t::Spin ) {
 			move.ideal_yaw = idMath::AngleNormalize360( move.ideal_yaw + 40.0f );
-		} else if ( !RunBehaviorJK3MP( ) && !CreatureBehaviorJK3MP( ) ) {
-			const char *kind = spawnArgs.GetString( "npc_class" );
-			if ( jkx::ArenaBeast( kind ) ) {
-				BeastBehaviorJK3MP( !idStr::Icmp( kind, "rancor" ) );
-			} else if ( !idStr::Icmp( kind, "bobafett" ) ) {
+		} else if ( !RunBehaviorJK3MP( waiting ) && role != jkx::specialistMP_t::Disabled ) {
+			if ( role == jkx::specialistMP_t::Rancor || role == jkx::specialistMP_t::Wampa ) {
+				BeastBehaviorJK3MP( role == jkx::specialistMP_t::Rancor );
+			} else if ( role == jkx::specialistMP_t::Fett ) {
 				BobaBehaviorJK3MP( );
-			} else {
+			} else if ( role == jkx::specialistMP_t::Jedi ) {
+				UpdateGoalJK3MP( );
+			} else if ( role != jkx::specialistMP_t::Creature || !CreatureBehaviorJK3MP( ) ) {
 				PerceptionJK3MP( );
 				UpdateGoalJK3MP( );
 			}

@@ -1,3 +1,5 @@
+#include "WalkerOrder.h"
+
 // Raven SP AI_Atst.cpp, wp_atst.cpp and G_DriveATST. Q4 owns both movement and projectile flight.
 const char *jkxMount::ExitWeapon( ) const {
 	if ( !spawnArgs.GetBool( "legacy_walker" ) ) {
@@ -136,31 +138,41 @@ void jkxMount::ATSTAttack( ) {
 	idActor		*target = enemy.GetEntity( );
 	if ( !target || target->health <= 0 || target->IsHidden( ) || target->fl.notarget || target->team == team ) {
 		target = NULL;
-		if ( spawnArgs.GetBool( "look_for_enemies", "1" ) && gameLocal.time >= spawnArgs.GetInt( "nextScan" ) ) {
+	}
+	const jkx::walkerOrder_t order = jkx::WalkerOrderSP( target != NULL, spawnArgs.GetBool( "look_for_enemies", "1" ),
+														 spawnArgs.GetBool( "chaseEnemies", "1" ) );
+	usercmd_t				 cmd   = { };
+	if ( !target ) {
+		if ( order == jkx::walkerOrder_t::Patrol && gameLocal.time >= spawnArgs.GetInt( "nextScan" ) ) {
 			spawnArgs.SetInt( "nextScan", gameLocal.time + 250 );
-			float best = Square( spawnArgs.GetFloat( "visrange", "4096" ) );
-			for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
-				if ( !ent->IsType( idActor::Type ) || ent->health <= 0 || ent->IsHidden( ) || ent->fl.notarget ||
-					 !ent->fl.takedamage ) {
+			const float range = Square( spawnArgs.GetFloat( "visrange", "4096" ) );
+			// NPC_CheckPlayerTeamStealth stops at the first qualifying client
+			// in entity order, even when another candidate is closer.
+			for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+				idEntity *ent = gameLocal.entities[ i ];
+				if ( !ent || !ent->IsType( idActor::Type ) || ent->health <= 0 || ent->IsHidden( ) ||
+					 ent->fl.notarget || !ent->fl.takedamage ) {
 					continue;
 				}
 				idActor	   *actor	 = static_cast<idActor *>( ent );
 				const float distance = ( actor->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( );
-				if ( actor->team == team || distance >= best ) {
+				if ( actor->team == team || distance >= range ) {
 					continue;
 				}
 				trace_t sight;
 				gameLocal.TracePoint( this, sight, eye, actor->GetEyePosition( ), MASK_OPAQUE, this );
 				if ( sight.fraction == 1 || sight.c.entityNum == actor->entityNumber ) {
-					best   = distance;
 					target = actor;
+					break;
 				}
 			}
 			spawnArgs.SetInt( "walkerEnemy", target ? gameLocal.GetSpawnId( target ) : 0 );
+			if ( target ) {
+				// Patrol consumes this command. Attack and hunt start on the next one.
+				DriveATST( cmd, viewAngles );
+				return;
+			}
 		}
-	}
-	usercmd_t cmd = { };
-	if ( !target ) {
 		ATSTPatrol( );
 		return;
 	}
@@ -175,7 +187,7 @@ void jkxMount::ATSTAttack( ) {
 	gameLocal.TracePoint( this, sight, eye, aim, MASK_OPAQUE, this );
 	const bool visible = sight.fraction == 1 || sight.c.entityNum == target->entityNumber;
 	idVec3	   heading = delta;
-	if ( range > Square( 128.0f ) && spawnArgs.GetBool( "chaseEnemies", "1" ) ) {
+	if ( order == jkx::walkerOrder_t::Hunt ) {
 		cmd.forwardmove = 127;
 		idVec3 waypoint;
 		if ( RouteToGoal( target->GetPhysics( )->GetOrigin( ), waypoint ) ) {

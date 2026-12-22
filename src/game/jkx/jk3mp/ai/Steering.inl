@@ -184,7 +184,8 @@ namespace jkx {
 
 static droidOrder_t ArenaDroidOrder( const jkxNPC &actor ) {
 	const idDict &args = actor.spawnArgs;
-	if ( idStr::Icmp( args.GetString( "npc_class" ), "r5d2" ) ) {
+	if ( idStr::Icmp( args.GetString( "npc_class" ), "r5d2" ) ||
+		 jkxWeaponFire::Equipped( actor ) == weapon_t::WP_SABER ) {
 		return droidOrder_t::Other;
 	}
 	const char *behavior = args.GetString( "behavior" );

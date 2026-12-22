@@ -7141,6 +7141,7 @@ void jkxJedi::ThinkNPC( ) {
 	}
 	if ( AcademyBehavior( ) && ( spawnArgs.GetBool( "darkRosh" ) || spawnArgs.GetBool( "healRosh" ) ) &&
 		 UpdateTwinsJK3( behaviorDue ) ) {
+		UpdateForcePower( );
 		UpdateBlade( );
 		return;
 	}

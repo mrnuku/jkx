@@ -12,6 +12,7 @@
 #include "../weapon/WeaponFire.h"
 #include "../weapon/SaberBlade.h"
 #include "../jk3sp/ai/Infantry.h"
+#include "../jk3sp/ai/Specialist.h"
 #include "../sp/ai/Marksman.h"
 
 static const idEventDef AI_BobaRespawn( "<bobaRespawn>" );
@@ -180,8 +181,15 @@ bool jkxStormtrooper::Pain( idEntity *inflictor, idEntity *attacker, int damage,
 	return flinched;
 }
 
+// Friendly specialists still acquire enemies through the team-aware NPC scan.
+// The trooper patrol's player scan is specific to enemy infantry.
+static bool TrooperDispatch( const jkxStormtrooper &actor, bool forcedMarch ) {
+	return actor.team == AITEAM_STROGG || ( !gameLocal.isMultiplayer && actor.GetGameTitle( ) == jkx::GAME_JK3 &&
+											!forcedMarch && jkx::PreTeamWeaponJK3( jkxWeaponFire::Equipped( actor ) ) );
+}
+
 bool jkxStormtrooper::CheckActions( ) {
-	if ( team != AITEAM_STROGG || spawnArgs.GetBool( "force_fire" ) ) {
+	if ( !TrooperDispatch( *this, ForcedMarch( ) ) || spawnArgs.GetBool( "force_fire" ) ) {
 		return jkxNPC::CheckActions( );
 	}
 	if ( AcademyBehavior( ) && gameLocal.time < spawnArgs.GetInt( "hazardStunUntil" ) ) {
@@ -233,7 +241,7 @@ bool jkxStormtrooper::CheckActions( ) {
 // Raven's NPC_BSST_Attack tests the facing cone before tracing the shot.
 // At close range even targets outside the forward cone can be fired on.
 bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
-	if ( team != AITEAM_STROGG || action != &actionRangedAttack ) {
+	if ( !TrooperDispatch( *this, ForcedMarch( ) ) || action != &actionRangedAttack ) {
 		return jkxNPC::CheckAction_RangedAttack( action, animNum );
 	}
 	if ( !GetEnemy( ) || !GetEnemy( )->IsType( idActor::Type ) ) {
@@ -1525,7 +1533,7 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 		 ( AcademyBehavior( ) && gameLocal.time < spawnArgs.GetInt( "hazardStunUntil" ) ) ) {
 		return SRESULT_WAIT;
 	}
-	if ( team != AITEAM_STROGG || leader || aifl.scripted ) {
+	if ( !TrooperDispatch( *this, ForcedMarch( ) ) || leader || aifl.scripted ) {
 		return State_DefaultCombat( parms );
 	}
 	if ( !parms.stage ) {

@@ -9,4 +9,29 @@ entityDef galak_mech {
 	"turn_rate" "50"
 	"npc_rank" "crewman"
 	"snd_saber_block" "saber_block"
+	"npc_type" "galak_mech"
+	"npc_team" "enemy"
+	"weapon_attack" "repeater"
+	"aim" "5"
+	"run_speed" "150"
+	"walk_speed" "45"
+	"snd_skewerhit" "jk2_galak_skewerhit"
+	"snd_lasercharge" "jk2_galak_lasercharge"
+	"snd_lasercutting" "jk2_galak_lasercutting"
+	"snd_laserdamage" "jk2_galak_laserdamage"
+}
+
+entityDef damage_galak_smack {
+	"damage" "1"
+	"noArmor" "1"
+	"noKnockback" "1"
+}
+
+entityDef damage_galak_contact {
+	"damage" "1"
+	"noKnockback" "1"
+}
+
+entityDef damage_galak_laser {
+	"damage" "10"
 }

@@ -448,6 +448,8 @@ Reuse N0–N9 wherever the same decisions apply. Give each specialist its own ve
 [N15 creature combat](../jkx-npc-source-inventory.md#n15-creature-combat) adds ten source implementations across 28 open specialist outcomes. N18 owns replica checks. N19 owns large-hull routes, interrupted holds, clean profile import and remaining combat effects.
 [N16 campaign flight](../jkx-npc-source-inventory.md#n16-campaign-flight-and-combat) and [arena combat](../jkx-npc-source-inventory.md#n16-arena-flight-and-combat) cover five of ten intake outcomes at source. Two SP and three MP outcomes remain partial. Check server effects and replicated equipment in N18, interruption, facing and blocked flight routes in N19, then chase prediction in J2.
 
+[N17 specialist dispatch and bosses](../jkx-npc-source-inventory.md#n17-specialist-dispatch-and-bosses) covers six of 24 intake outcomes at source. Nine remain partial. Nine Academy MP outcomes depend on actor imports, vehicle pain or a compatible turret producer. N18 owns arena integration, N19 owns campaign checks and J8 owns Jedi decisions.
+
 | ID | Scope | Acceptance |
 |---|---|---|
 | N10 | Stormtroopers, officers, snipers and grenadiers | Check squad orders, aiming delays, relocation and explosive safety. |

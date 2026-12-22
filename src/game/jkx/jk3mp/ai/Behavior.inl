@@ -29,7 +29,7 @@ bool jkxNPC::ActivateOrderJK3MP( const char *name ) {
 	return true;
 }
 
-bool jkxNPC::RunBehaviorJK3MP( ) {
+bool jkxNPC::RunBehaviorJK3MP( bool waiting ) {
 	const bool				wampa = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "wampa" );
 	if ( CinematicOrder( ) ) {
 		UpdateGoalJK3MP( );
@@ -43,7 +43,7 @@ bool jkxNPC::RunBehaviorJK3MP( ) {
 		}
 		return true;
 	}
-	if ( !wampa && WaitingForOrder( ) && !spawnArgs.FindKey( "searchHome" ) ) {
+	if ( !wampa && waiting && !spawnArgs.FindKey( "searchHome" ) ) {
 		return true;
 	}
 	const jkx::arenaOrder_t order =

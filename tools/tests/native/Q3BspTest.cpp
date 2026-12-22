@@ -12,6 +12,14 @@
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Md3.h"
 #include "src/tools/q3converter/Q3Map.h"
+#include "src/tools/q3converter/Q3ArenaNPC.h"
+
+static_assert( jkx::CultistFlags( 2, 1 ) == 12 );
+static_assert( jkx::CultistSaberProfile( 4, false )[ 13 ] == 0 );
+static_assert( jkx::CultistSaberProfile( 8, true )[ 19 ] == 0 );
+static_assert( jkx::CultistSaberProfile( 3, true )[ 14 ] == 'm' );
+static_assert( q3converter::RebornProfile( 13, false )[ 6 ] == 'm' );
+static_assert( q3converter::RebornProfile( 13, true )[ 7 ] == 'd' );
 #include "src/tools/q3converter/Q3WaypointPolicy.h"
 #include "TargetMusicTest.inl"
 #include "Q3RackTest.inl"
