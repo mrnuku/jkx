@@ -238,7 +238,7 @@ For non-players
 ================
 */
 void idPlayerStart::Teleport( idEntity* other ) {
-	other->SetOrigin( GetPhysics()->GetOrigin() );
+	other->SetOrigin( other->GetLocalCoordinates( GetPhysics()->GetOrigin() ) );
 	idVec3 vel = other->GetPhysics()->GetLinearVelocity();
 	vel *= GetPhysics()->GetAxis();
 	other->GetPhysics()->SetLinearVelocity( vel );
@@ -4563,7 +4563,7 @@ void idFuncRadioChatter::Event_Activate( idEntity *activator ) {
 			isDirectedAtPlayer = true;
 		}
 		if ( player ) {
-			player->StartSoundShader( shader, SND_CHANNEL_RADIO, SSF_GLOBAL, false, &length );
+			player->StartSoundShader( shader, SND_CHANNEL_RADIO, SSF_GLOBAL | Awakening_RadioFlags( sound ), false, &length );
 			time = MS2SEC( length + 150 );
 		}
 	}

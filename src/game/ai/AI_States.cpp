@@ -209,6 +209,11 @@ stateResult_t idAI::State_WakeUp ( const stateParms_t& parms ) {
 	// actor on (Awakening_RepairPrisonerPose, Awakening_RestoreActivationPose).
 	} else if ( !gameLocal.isMultiplayer && spawnArgs.GetString ( "oq4_activatePose", "", &triggerAnim ) && *triggerAnim && HasAnim ( ANIMCHANNEL_TORSO, triggerAnim ) ) {
 		ScriptedAnim ( triggerAnim, 4, true, false );
+		// The whole cellblock wakes in one tic. Stagger the first calls.
+		const int delay = spawnArgs.GetInt( "oq4_prisonerCallDelay" );
+		if ( delay > 0 ) {
+			chatterTime = gameLocal.time + delay;
+		}
 		return SRESULT_DONE;
 	} else {	
 		// Either wait to be triggered or wait until they have an enemy
@@ -2641,10 +2646,15 @@ aiCTResult_t idAI::CheckTactical ( aiTactical_t tactical ) {
 			return AICTRESULT_NOMOVE;
 			
 		case AITACTICAL_MELEE:
-			// Already walking to a Horde jump pad / teleporter link entry or cooperative yield step? Keep moving cleanly.
-			if ( hordeTargeting && move.fl.moving && move.moveCommand == MOVE_TO_POSITION &&
-				( hordeRoutingLink || gameLocal.time < hordeNextYieldTime ) ) {
-				return AICTRESULT_NOMOVE;
+			// Already walking to a Horde jump pad / teleporter link entry or cooperative yield step? Keep moving cleanly,
+			// unless the link route is stale (>4s) or the enemy is now right beside us in direct view.
+			if ( hordeTargeting && move.fl.moving && move.moveCommand == MOVE_TO_POSITION ) {
+				const bool keepLink = hordeRoutingLink &&
+					( gameLocal.time - hordeLinkEntryTime ) < 4000 &&
+					!( IsEnemyVisible() && enemy.ent && ( enemy.ent->GetPhysics()->GetOrigin() - physicsObj.GetOrigin() ).LengthSqr() < Square( 256.0f ) );
+				if ( keepLink || gameLocal.time < hordeNextYieldTime ) {
+					return AICTRESULT_NOMOVE;
+				}
 			}
 			// IF we are already moving towards our enemy then we dont need a state change
 			if ( move.fl.moving && move.moveCommand == MOVE_TO_ENEMY && move.goalEntity == enemy.ent ) {

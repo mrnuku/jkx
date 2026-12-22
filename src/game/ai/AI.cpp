@@ -793,7 +793,7 @@ void idAI::Restore( idRestoreGame *savefile ) {
 
 	// Set the AAS if the character has the correct gravity vector
 	idVec3 gravity = spawnArgs.GetVector( "gravityDir", "0 0 -1" );
-	gravity *= g_gravity.GetFloat();
+	gravity *= gameLocal.isMultiplayer ? g_mp_gravity.GetFloat() : g_gravity.GetFloat();
 	if ( gravity == gameLocal.GetGravity() ) {
 		SetAAS();
 	}
@@ -1128,7 +1128,7 @@ void idAI::Spawn( void ) {
 	physicsObj.SetOrigin( GetPhysics()->GetOrigin() + idVec3( 0, 0, CM_CLIP_EPSILON ) );
 	
 	idVec3 gravity = spawnArgs.GetVector( "gravityDir", "0 0 -1" );
-	gravity *= g_gravity.GetFloat();
+	gravity *= gameLocal.isMultiplayer ? g_mp_gravity.GetFloat() : g_gravity.GetFloat();
 	physicsObj.SetGravity( gravity );
 
 	SetPhysics( &physicsObj );
@@ -2454,6 +2454,13 @@ idAI::Pain
 =====================
 */
 bool idAI::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	// The prisoners hold scripted poses and run to safety without entering
+	// the marine pain animation that normally plays this frame command.
+	if ( !gameLocal.isMultiplayer && aifl.scripted && damage > 0 && health > 0 &&
+		 gameLocal.time >= pain_debounce_time && spawnArgs.FindKey( "oq4_prisonerCallDelay" ) &&
+		 FS_AwakeningActive( ) && !IsHidden( ) && !IsSpeaking( ) ) {
+		Speak( "lipsync_pain", true );
+	}
 	bool allowFlinch = true;
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && IsType( jkxNPC::Type ) &&
 		 !spawnArgs.GetBool( "ignore_pain" ) ) {
@@ -5874,7 +5881,8 @@ bool idAI::Speak( const char *lipsync, bool random ){
 	if ( random ) {
 		// If there is no lipsync then skip it
 		if ( spawnArgs.MatchPrefix ( lipsync ) ) {
-			lipsync = spawnArgs.RandomPrefix ( lipsync, gameLocal.random );
+			const char *prisonerLine = Awakening_PrisonerLine( spawnArgs, lipsync );
+			lipsync = prisonerLine ? prisonerLine : spawnArgs.RandomPrefix ( lipsync, gameLocal.random );
 		} else { 
 			lipsync = NULL;
 		}
@@ -5890,8 +5898,11 @@ bool idAI::Speak( const char *lipsync, bool random ){
 	}
 	
 	// openQ4: an enemy's growls and taunts have no transcript; subtitles
-	// leave them out unless the words really are transcribed
-	const int speechFlags = team != AITEAM_MARINE ? SSF_CREATURE_SPEECH : 0;
+	// leave them out unless the words really are transcribed. Helmeted
+	// Awakening marines whose alpha dialogue was recorded dry also get
+	// retail Quake 4's helmet voice filter.
+	const int speechFlags = ( team != AITEAM_MARINE ? SSF_CREATURE_SPEECH : 0 ) |
+		Awakening_SpeechFlags( this, lipsync );
 	if ( head ) {
 		speakTime = head->StartLipSyncing( lipsync, speechFlags );
 	} else {
@@ -6089,7 +6100,14 @@ void idAI::ScriptedStop ( void ) {
 bool idAI::TryScriptedRoute( idEntity *goal, float range, bool allowFallback ) {
 	// Ignore temporary teammate avoidance on every attempt, including the first.
 	aiManager.UnMarkAllReachBlocked( );
-	const bool started = MoveToEntity( goal, range );
+	// Two Awakening Prison flight legs cross gaps in the walking AAS.
+	// Use direct steering only on the marked leg, retaining normal flight physics.
+	const bool directFlight = move.moveType == MOVETYPE_FLY && goal && !gameLocal.isMultiplayer &&
+							  spawnArgs.FindKey( "oq4_flyDirectTo" ) && FS_AwakeningActive( ) &&
+							  !idStr::Icmp( spawnArgs.GetString( "oq4_flyDirectTo" ), goal->GetName( ) );
+	const bool started =
+		directFlight ? StartMove( MOVE_TO_POSITION_DIRECT, goal->GetPhysics( )->GetOrigin( ), 0, goal, NULL, range )
+					 : MoveToEntity( goal, range );
 	aiManager.ReMarkAllReachBlocked( );
 	return started || ( allowFallback && goal && StartFallbackMove( *goal, range ) );
 }
@@ -6109,6 +6127,15 @@ void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, boo
 	}
 
 	const bool moveStarted = TryScriptedRoute( destEnt, minDist, allowFallback );
+	// The prison script releases each marine with a single move to safety.
+	// Stop cell replies even across a mid-escape save (both fields are saved).
+	if ( moveStarted && !gameLocal.isMultiplayer && spawnArgs.FindKey( "lipsync_prisoner_free" ) && FS_AwakeningActive() ) {
+		SetTalkState( TALK_NEVER );
+		chatterTime = idMath::INT_MAX;
+		if ( !IsSpeaking() && Awakening_SquadChatter( this, "lipsync_prisoner_free" ) ) {
+			Speak( "lipsync_prisoner_free", true );
+		}
+	}
 
 	// A scripted move that cannot run is a hard progression blocker: the map
 	// script waits on scriptedDone() forever, or the sequence "completes"

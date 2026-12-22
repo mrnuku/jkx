@@ -997,10 +997,21 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 		return;
 	}
 
-	// A delayed JKX activation must run before the trigger can be rearmed.
-	if ( nextTriggerTime > gameLocal.time ||
-		 ( spawnArgs.GetBool( "brush_trigger" ) && EventIsPosted( &EV_TriggerAction ) ) ) {
+	// A pending JKX activation cannot be bypassed by the Horde wait exception.
+	if ( spawnArgs.GetBool( "brush_trigger" ) && EventIsPosted( &EV_TriggerAction ) ) {
 		return;
+	}
+	if ( nextTriggerTime > gameLocal.time ) {
+		// can't retrigger until the wait is over (except Horde monsters chasing a
+		// fighter immediately through an instant teleporter trigger)
+		const bool hordeTeleporterChase = gameLocal.isMultiplayer && !gameLocal.isClient &&
+			gameLocal.gameType == GAME_HORDE && delay <= 0.0f &&
+			other->IsType( idAI::GetClassType() ) && other->health > 0 &&
+			!static_cast< idAI * >( other )->aifl.dead &&
+			static_cast< idAI * >( other )->HordeTargeting() && IsTeleporter();
+		if ( !hordeTeleporterChase ) {
+			return;
+		}
 	}
 
 	// see if this trigger requires an item

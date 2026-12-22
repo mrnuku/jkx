@@ -65,7 +65,8 @@ def check_renderer_slots(api: str, system: str) -> None:
                   r"virtual\s+void\s+SetLightGridBakeFilter\s*\(\s*renderLightGridBakeFilter_t(?:\s+\w+)?\s*\)\s*=\s*0\s*;\s*"
                   r"virtual\s+void\s+GetDebugHudStats\s*\(\s*renderDebugHudStats_t\s*&\s*\w*\s*\)\s*const\s*=\s*0\s*;")
     if (not re.search(extensions, interface) or interface.count("SetLightGridBakeFilter") != 1
-            or interface.count("GetDebugHudStats") != 1):
+            or interface.count("GetDebugHudStats") != 1 or interface.count("BeginLowLatencyFrame") != 1
+            or not re.search(extensions + r"\s*virtual\s+void\s+BeginLowLatencyFrame\s*\(\s*void\s*\)\s*\{\s*\}", interface)):
         raise RuntimeError("Check the JKX bake filter and debug HUD signatures and slots after SetViewDepthOfField")
 
 
@@ -116,7 +117,7 @@ def validate(build: Path) -> dict:
     renderer = (ROOT / "src/renderer/RenderModuleAPI.h").read_text(encoding="utf-8")
     check_renderer_slots(renderer, (ROOT / "src/renderer/RenderSystem.h").read_text(encoding="utf-8"))
     renderer_api = int(re.search(r"(?m)^#define\s+RENDER_API_VERSION\s+(\d+)$", renderer).group(1))
-    if (expected_api, renderer_api) != (71, 45):
+    if (expected_api, renderer_api) != (71, 47):
         raise RuntimeError(f"Review the merged game and renderer ABIs: found {expected_api}, {renderer_api}")
     if result["apiVersion"] != expected_api:
         raise RuntimeError("The JKX module was built for a different native game API")

@@ -445,6 +445,7 @@ typedef struct {
 	stageVertexColor_t	vertexColor;
 	bool				ignoreAlphaTest;	// this stage should act as translucent, even
 											// if the surface is alpha tested
+	bool				decalColorUsesImpactParms;	// color depends on DecalLife or DecalSpawn
 	float				privatePolygonOffset;	// a per-stage polygon offset
 
 	newShaderStage_t* newStage;			// vertex / fragment program based stage
@@ -505,7 +506,12 @@ typedef enum {
 	MF_EDITOR_VISIBLE = BIT(6),	// in use (visible) per editor
 	MF_SKY = BIT(7),
 	MF_NEED_CURRENT_RENDER = BIT(8),
-	MF_NOSHADOWS_EXPLICIT = BIT(9) // authored noShadows/DECAL_MACRO, not inferred from translucent coverage
+	MF_NOSHADOWS_EXPLICIT = BIT(9), // authored noShadows/DECAL_MACRO, not inferred from translucent coverage
+	MF_SKIN_SUBSURFACE = BIT(10), // cached parse-time eligibility for opt-in analytical skin SSS (REN-22)
+	MF_DECAL_WET = BIT(11), // cached parse-time wet-blood/slime decal surface modifier (REN-26)
+	MF_DECAL_MATTE = BIT(12), // cached parse-time matte-grime/scorch decal surface modifier (REN-26)
+	MF_PARTICLE_SMOKE = BIT(13), // cached parse-time atmospheric smoke/steam/dust particle class (REN-24/REN-29)
+	MF_PARTICLE_ABSORBING = BIT(14) // cached parse-time absorbing soot/dense smoke particle class (REN-24/REN-29)
 } materialFlags_t;
 
 // contents flags, NOTE: make sure to keep the defines in doom_defs.script up to date with these!
@@ -737,6 +743,15 @@ public:
 	// stages, and don't interact with lights at all
 	bool				ReceivesLighting(void) const { return numAmbientStages != numStages; }
 
+	// Cached parse-time eligibility for opt-in analytical skin/flesh subsurface
+	// scattering (REN-22, r_skinSubsurface).
+	bool				EligibleForSkinSubsurface(void) const { return TestMaterialFlag(MF_SKIN_SUBSURFACE); }
+	bool				IsWetDecal(void) const { return TestMaterialFlag(MF_DECAL_WET); }
+	bool				IsMatteDecal(void) const { return TestMaterialFlag(MF_DECAL_MATTE); }
+	bool				HasReactiveDecalSurface(void) const { return TestMaterialFlag(MF_DECAL_WET | MF_DECAL_MATTE); }
+	bool				IsAtmosphericSmoke(void) const { return TestMaterialFlag(MF_PARTICLE_SMOKE | MF_PARTICLE_ABSORBING); }
+	bool				IsAbsorbingParticle(void) const { return TestMaterialFlag(MF_PARTICLE_ABSORBING); }
+
 	// returns true if the material should generate interactions on sides facing away
 	// from light centers, as with noshadow and noselfshadow options
 	bool				ReceivesLightingOnBackSides(void) const { return (materialFlags & (MF_NOSELFSHADOW | MF_NOSHADOWS)) != 0; }
@@ -935,6 +950,7 @@ public:
 
 						// returns number of registers this material contains
 	const int			GetNumRegisters() const { return numRegisters; }
+	uint64_t			GetExpressionRevision() const { return expressionRevision; }
 
 	// regs should point to a float array large enough to hold GetNumRegisters() floats
 	void				EvaluateRegisters(float* regs, const float entityParms[MAX_ENTITY_SHADER_PARMS],
@@ -1000,6 +1016,7 @@ private:
 	void				SortInteractionStages();
 	void				AddImplicitStages(const textureRepeat_t trpDefault = TR_REPEAT);
 	void				CheckForConstantRegisters();
+	void				FinishStageExpressions( shaderStage_t &stage );
 
 private:
 	idStr				desc;				// description
@@ -1067,6 +1084,7 @@ private:
 
 	int					numRegisters;																			//
 	float* expressionRegisters;
+	uint64_t			expressionRevision = 0;	// invalidate baked decal colors after a reparse
 
 	float* constantRegisters;	// NULL if ops ever reference globalParms or entityParms
 
