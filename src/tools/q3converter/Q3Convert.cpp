@@ -17122,11 +17122,11 @@ static bool WriteRigidGlm( idFile &file, const glmView_t &mesh, const char *cons
 	return WriteLwoStaticMeshes( meshes, file, settings, report );
 }
 
-// OpenJK's wrist sockets are the hand-side bolts, independent of the visible
-// severed cap and the arm-side cut marker. Some rigs blend a vertex across
-// bones, so retain all three posed points to reconstruct the hilt frame.
-static bool AppendSaberWrist( const glmView_t &mesh, const glaView_t &skeleton, int surface, const char *side,
-							  idStr &markers ) {
+// UI_SaberAttachToChar needs the complete hand frame. OpenJK's wrist
+// mount instead uses the hand-side cap. Preserve blended influences on
+// each triangle vertex and leave the arm-side cut marker independent.
+static bool AppendSaberBolt( const glmView_t &mesh, const glaView_t &skeleton, int surface, const char *tag,
+							 idStr &markers ) {
 	idStr binding;
 	for ( int vertex = 0; vertex < 3; ++vertex ) {
 		ravenTagInfluence_t parts[ 4 ];
@@ -17138,7 +17138,7 @@ static bool AppendSaberWrist( const glmView_t &mesh, const glaView_t &skeleton, 
 			if ( strpbrk( parts[ i ].joint, "\"\\\r\n" ) ) {
 				return false;
 			}
-			const idStr key = va( "bolt_%s_wrist_%d_%d", side, vertex, i );
+			const idStr key = va( "bolt_%s_%d_%d", tag, vertex, i );
 			binding +=
 				va( "\"%s\" \"%s\"\n\"%s_offset\" \"%s\"\n\"%s_weight\" \"%.9g\"\n", key.c_str( ), parts[ i ].joint,
 					key.c_str( ), parts[ i ].offset.ToString( 8 ), key.c_str( ), parts[ i ].weight );
@@ -17196,7 +17196,7 @@ static bool ExportSightAttachment( const glmView_t &mesh, const glaView_t &skele
 		if ( outputNamespace.academy ) {
 			const bool right = !idStr::Icmp( surface.name, "*r_hand_cap_r_arm" );
 			if ( right || !idStr::Icmp( surface.name, "*l_hand_cap_l_arm" ) ) {
-				if ( !AppendSaberWrist( mesh, skeleton, i, right ? "r" : "l", sight ) ) {
+				if ( !AppendSaberBolt( mesh, skeleton, i, right ? "r_wrist" : "l_wrist", sight ) ) {
 					common->Warning( "jkxQ3Convert: unsupported optional wrist tag %s on %s", surface.name, stem );
 				}
 				continue;
@@ -17219,6 +17219,10 @@ static bool ExportSightAttachment( const glmView_t &mesh, const glaView_t &skele
 		for ( const char *name : names ) {
 			if ( idStr::Icmp( name, surface.name ) != 0 ) {
 				continue;
+			}
+			if ( outputNamespace.academy && ( !idStr::Icmp( name, "*r_hand" ) || !idStr::Icmp( name, "*l_hand" ) ) &&
+				 !AppendSaberBolt( mesh, skeleton, i, name + 1, sight ) ) {
+				common->Warning( "jkxQ3Convert: unsupported optional hand frame %s on %s", name, stem );
 			}
 			ravenTagInfluence_t parts[ 4 ];
 			const int			count = ReadRavenTagOrigin( mesh, skeleton, i, parts );
@@ -24991,9 +24995,12 @@ bool AcademyScepterTags( assetSet_t &assets, idStr &output ) {
 bool AcademyBladeTag( assetSet_t &assets, const char *path, int blade, idStr &output ) {
 	ravenRigidTag_t tag;
 	idStr			joint;
-	if ( !ReadJK2SaberTag( assets, path, va( "*blade%d", blade ), joint, tag, true ) &&
-		 ( blade != 1 || !ReadJK2SaberTag( assets, path, "*flash", joint, tag, true ) ) ) {
-		return false;
+	if ( !ReadJK2SaberTag( assets, path, va( "*blade%d", blade ), joint, tag, true ) ) {
+		if ( blade != 1 || !ReadJK2SaberTag( assets, path, "*flash", joint, tag, true ) ) {
+			return false;
+		}
+		// UI_SaberDrawBlade adjusts legacy flash tags by saber type.
+		output += "\"blade1_legacyFlash\" \"1\"\n";
 	}
 	const idStr prefix = va( "blade%d", blade );
 	AppendJK2SaberTag( output, prefix.c_str( ), joint, tag );
