@@ -51,6 +51,7 @@ static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, i
 			}
 			names.Set( name, path );
 			idDict	data;
+			idDict	menu;
 			int		restrictions = 0;
 			idToken key;
 			while ( lex.ReadToken( &key ) && key != "}" ) {
@@ -63,6 +64,7 @@ static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, i
 					 ( SaberAudioField( key ) && ( value.Find( ".." ) >= 0 || strpbrk( value, " ;+" ) ) ) ) {
 					return false;
 				}
+				SaberMenuField( menu, key, value );
 				SaberProfileField( data, key, value, restrictions );
 			}
 			const int authoredFields = data.GetNumKeyVals( );
@@ -86,6 +88,7 @@ static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, i
 			const bool invisible =
 				model == "models/weapons2/noweap/noweap.glm" && data.GetFloat( "saberLength", "32" ) == 0;
 			SaberBladeLimits( data, invisible );
+			SaberMenuBlades( menu, blades, data );
 			if ( !invisible && !stem.Length( ) ) {
 				stem = "sab_" + name;
 				meshes.Set( model, stem );

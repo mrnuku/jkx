@@ -58,6 +58,22 @@ static_assert( jkx::InitialVisrangeJK3( 1280, 1 ) == 1280 );
 #include "N0ProfileTest.inl"
 
 void TestSaberProfile( ) {
+	idDict menu;
+	idDict preview;
+	SaberMenuField( menu, "saberRadius1", "-1" );
+	SaberMenuField( menu, "saberLength2", "2" );
+	SaberMenuField( menu, "SaberLength2", "8" );
+	SaberMenuField( menu, "bladeStyle2Start", "1" );
+	SaberMenuField( menu, "noBlade2", "1" );
+	SaberMenuBlades( menu, 2, preview );
+	Check( preview.GetFloat( "menuBlade1_length" ) == 40 && preview.GetFloat( "menuBlade1_radius", "-1" ) == 0 &&
+			   preview.GetFloat( "menuBlade2_length" ) == 2 && preview.GetFloat( "menuBlade2_radius" ) == 3 &&
+			   preview.GetBool( "menuBlade1_visible" ) && !preview.GetBool( "menuBlade2_visible", "1" ),
+		   "Academy menu defaults, blade one override and second style visibility" );
+	SaberMenuField( menu, "saberLength", "33" );
+	SaberMenuBlades( menu, 2, preview );
+	Check( preview.GetFloat( "menuBlade1_length" ) == 33 && preview.GetFloat( "menuBlade2_length" ) == 2,
+		   "Academy menu numbered length survives later base length" );
 	idDict data;
 	SaberProfileDefaults( data );
 	Check( data.GetInt( "numBlades" ) == 1 && data.GetFloat( "saberLength" ) == 32 &&
