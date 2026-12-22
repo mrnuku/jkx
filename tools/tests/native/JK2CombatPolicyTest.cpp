@@ -5554,3 +5554,4 @@ static_assert( !jkx::ClientWorldEffects( true, true, false ) );
 static_assert( !jkx::ClientWorldEffects( true, false, true ) );
 #include "CommandSubjectTest.inl"
 #include "ForceStatsTest.inl"
+#include "WeaponStatsTest.inl"

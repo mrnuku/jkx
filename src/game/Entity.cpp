@@ -5,6 +5,7 @@
 #include "jkx/gamesys/Footstep.h"
 #include "jkx/entity/Teleporter.h"
 #include "jkx/sp/DeathDrops.h"
+#include "jkx/sp/WeaponStats.h"
 #include "jkx/mp/ItemTouch.h"
 #include "jkx/mp/ShaderRemap.h"
 #include "jkx/ai/NPC.h"
@@ -4655,6 +4656,10 @@ void idEntity::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 	attacker->DamageFeedback( this, inflictor, damage );
 	gameDebugLogDamage( "idEntity", this, inflictor, attacker, damageDef, damageDefName, dir, damageScale, location,
 		damage, -1, health, health - damage, -1 );
+	if ( !gameLocal.isMultiplayer && damage > 0 && health > 0 ) {
+		jkx::TrackWeaponUsageSP( attacker, inflictor, *this, damageDefName,
+								 jkx::WeaponDamageScoreSP( health, damage, 0 ) );
+	}
 	ApplyDamage( inflictor, attacker, dir, damage, location );
 }
 
