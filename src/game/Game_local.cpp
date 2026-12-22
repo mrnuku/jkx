@@ -33,6 +33,7 @@
 #include "jkx/mp/ai/Bot.h"
 #include "jkx/jk3mp/Siege.h"
 #include "jkx/mp/ArenaPrecache.inl"
+#include "jkx/mp/ServerSettings.inl"
 #include "jkx/mp/ItemEligibility.h"
 #include "jkx/jk3mp/CTF.inl"
 #include "jkx/jk3mp/Duel.inl"
@@ -2445,6 +2446,9 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 		Error( "Saved title %s does not match map %s", jkx::GameTitleName( gameTitle ), mapName );
 	}
 	gameTitle = mapTitle;
+	if ( isServer && isMultiplayer && gameTitle != jkx::TITLE_UNSET ) {
+		jkx::UpdateServerSettings( gameTitle, true );
+	}
 	if ( CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		Printf( "Mission title %s map %s\n", jkx::GameTitleName( gameTitle ), mapName );
 		for ( int i = 0; i < MAX_CLIENTS; ++i ) {
@@ -6207,6 +6211,9 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 		if ( isMultiplayer ) {
 			// Raven batches health and armor loss once per player at the end of the frame.
 			if ( isServer ) {
+				if ( gameTitle != jkx::TITLE_UNSET ) {
+					jkx::UpdateServerSettings( gameTitle, false );
+				}
 				for ( int i = 0; i < numClients; ++i ) {
 					idPlayer *player = GetClientByNum( i );
 					if ( player && player->IsType( jkxMultiplayerPlayer::Type ) ) {

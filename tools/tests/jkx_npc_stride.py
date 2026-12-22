@@ -83,6 +83,11 @@ if __name__ == "__main__":
         for walk in (False, True):
             clip = ("BOTH_WALK" if walk else "BOTH_RUN") + suffix
             cases.append((model, walk, suffix != "1", clip, 55 if walk else 200, walk_ms if walk else run_ms))
+    unscaled = len(cases)
+    # Both Luke rigs carry a 26-frame, 40 Hz RUN1. Only Academy scales its
+    # stride to the resulting speed. Turning that off must preserve travel.
+    for model in ("luke", "academy_luke"):
+        cases.append((model, False, False, "BOTH_RUN1", 200, 650))
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "g_autoSkipCinematics 1",
                 "devmap jk2/kejim_post", "waitMsec 6500", "notarget", "god", "remove q3_stormtrooper_349",
                 "remove q3_jan_347", "setviewpos 1560 -1850 30 0 310 0",
@@ -97,12 +102,16 @@ if __name__ == "__main__":
                 stream.write("\n".join(lines) + "\n")
             return "configs/" + path.name
         for i, case in enumerate(cases):
+            if i == unscaled:
+                commands.append("g_noFootSlide 0")
             commands.append("exec " + config(f"gaitcase{i}", trial(*case[:3])))
-        cfg = config("gaitlane", commands + ["quit"])
+        cfg = config("gaitlane", commands + ["reset g_noFootSlide", "quit"])
         (PROFILE / "gaitlane-process.log").unlink(missing_ok=True)
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", "gaitlane",
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
-                          "+set", "s_noSound", "1", "+set", "com_fixedTic", "1", "+exec", cfg], 420, visible=True)
+                          "+set", "in_mouse", "0", "+set", "in_joystick", "0",
+                          "+set", "s_noSound", "1", "+set", "com_fixedTic", "1", "+exec", cfg], 480,
+                         visible=True, render_api="vulkan")
     for case, segment in zip(cases, log.split("STRIDECASE_")[1:], strict=True):
         measure(segment, *case[3:])

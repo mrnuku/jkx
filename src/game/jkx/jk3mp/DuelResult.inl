@@ -3,7 +3,7 @@
 #include "../mp/Player.h"
 
 namespace jkx {
-static idCVar duel_fraglimit( "duel_fraglimit", "10", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE,
+static idCVar duel_fraglimit( "duel_fraglimit", "10", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESET,
 							  "Academy Duel wins before changing maps (zero disables the limit)", 0,
 							  MP_PLAYER_MAXWINS );
 

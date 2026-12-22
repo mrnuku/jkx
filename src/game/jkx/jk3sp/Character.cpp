@@ -9,7 +9,9 @@
 #include "../weapon/SaberMoveController.h"
 
 namespace {
-constexpr int flags = CVAR_GAME | CVAR_ARCHIVE;
+// G_InitCvars keeps the selected appearance across cvar_restart. The player
+// and cinematic stand-ins carry their saved character through spawnArgs.
+constexpr int flags = CVAR_GAME | CVAR_ARCHIVE | CVAR_NORESET;
 idCVar		  charModel( "g_char_model", "jedi_tf", flags, "Academy character family" );
 idCVar		  charHead( "g_char_skin_head", "head_a1", flags, "Academy head" );
 idCVar		  charTorso( "g_char_skin_torso", "torso_a1", flags, "Academy torso" );
@@ -18,8 +20,8 @@ idCVar		  charRed( "g_char_color_red", "255", flags | CVAR_INTEGER, "Academy red
 idCVar		  charGreen( "g_char_color_green", "255", flags | CVAR_INTEGER, "Academy green", 0, 255 );
 idCVar		  charBlue( "g_char_color_blue", "255", flags | CVAR_INTEGER, "Academy blue", 0, 255 );
 
-idCVar charSound( "snd", "jaden_fmle", CVAR_GAME, "Academy character sound directory" );
-idCVar charSex( "sex", "f", CVAR_GAME, "Academy character gender" );
+idCVar charSound( "snd", "jaden_fmle", flags, "Academy character sound directory" );
+idCVar charSex( "sex", "f", flags, "Academy character gender" );
 
 bool ValidPart( const idStr &name ) {
 	if ( name.IsEmpty( ) || name.Length( ) > 32 ) {
@@ -87,8 +89,11 @@ void characterSelection_t::Apply( idEntity &actor ) const {
 			}
 		}
 	}
-	charSound.SetString( voice );
-	charSex.SetString( sex );
+	// A cinematic double borrows the voice without changing the saved selection.
+	if ( actor.IsType( idPlayer::Type ) ) {
+		charSound.SetString( voice );
+		charSex.SetString( sex );
+	}
 	gameLocal.Printf( "Academy character %s %s voice=%s tint=%s\n", args.GetString( "model" ), SkinName( ).c_str( ),
 					  voice.c_str( ), color.ToString( 0 ) );
 }

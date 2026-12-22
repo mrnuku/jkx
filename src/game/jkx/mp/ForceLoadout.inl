@@ -1,11 +1,11 @@
 // Shared multiplayer spawn allocation and rank keys.
 static idCVar forcePowersMP( "forcepowers", jkx::defaultForcePowers, CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO,
 							 "Multiplayer rank, alignment and power levels" );
-static idCVar g_maxForceRank( "g_maxForceRank", "7", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO,
+static idCVar g_maxForceRank( "g_maxForceRank", jkx::defaultMaxForceRankMP, CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE,
 							  "Multiplayer mastery budget", 0, 7 );
-static idCVar g_forcePowerDisable( "g_forcePowerDisable", "0", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO,
+static idCVar g_forcePowerDisable( "g_forcePowerDisable", "0", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE,
 								   "Multiplayer disabled Force powers" );
-static idCVar g_forceBasedTeams( "g_forceBasedTeams", "0", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO,
+static idCVar g_forceBasedTeams( "g_forceBasedTeams", "0", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO | CVAR_ARCHIVE,
 								 "Assign multiplayer team alignment" );
 
 static const char *const forceKeysMP[] = { "force_heal_level",		 "force_jump_level",	  "force_speed_level",
@@ -24,7 +24,7 @@ static void InitForcePowersMP( jkxMultiplayerPlayer &player, bool academy ) {
 	const bool	  freeSaber = jkx::HasSetSaberOnly( ArenaWeaponMask( ), academy );
 	const idDict *info		= player.GetUserInfo( );
 	const char	 *request = info ? info->GetString( "forcepowers", jkx::defaultForcePowers ) : jkx::defaultForcePowers;
-	const int	  rank	  = server.GetInt( "g_maxForceRank", "7" );
+	const int	  rank	  = server.GetInt( "g_maxForceRank", jkx::defaultMaxForceRankMP );
 	const int	  maxRank = jkx::MasteryRankMP( rank );
 	if ( academy && gameLocal.isServer && rank != maxRank ) {
 		g_maxForceRank.SetInteger( maxRank );

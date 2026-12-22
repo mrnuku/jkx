@@ -63,7 +63,7 @@ static idCVar d_saberBattleLog( "d_saberBattleLog", "0", CVAR_GAME | CVAR_BOOL,
 static idCVar d_saberTracePose( "d_saberTracePose", "0", CVAR_GAME | CVAR_BOOL,
 								"include posed joint matrices for offline saber contact comparison" );
 
-static idCVar g_saberLocking( "g_saberLocking", "1", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO,
+static idCVar g_saberLocking( "g_saberLocking", "1", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO | CVAR_ARCHIVE,
 							  "Allow multiplayer saber locks during duels" );
 static idCVar g_saberLockFactor( "g_saberLockFactor", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 								 "Academy multiplayer saber lock chance" );

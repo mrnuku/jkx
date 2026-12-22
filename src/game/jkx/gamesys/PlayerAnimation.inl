@@ -1,4 +1,5 @@
 #include "PlayerAnimation.h"
+#include "../jk3mp/LegacyFixes.h"
 #include "../jk3sp/WindPose.h"
 #include "../entity/Weather.h"
 #include "../weapon/SaberBlade.h"
@@ -54,6 +55,9 @@ static idCVar cg_animBlend( "cg_animBlend", "1", CVAR_GAME | CVAR_BOOL, "Blend m
 // predicted and remote players, including changes during a match.
 static idCVar g_fixRunWalkAnims( "g_fixRunWalkAnims", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL | CVAR_NETWORKSYNC,
 								"Academy MP: restrict saber run and walk animations to the saber" );
+static idCVar g_fixWeaponAttackAnim( "g_fixWeaponAttackAnim", "1",
+									 CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL | CVAR_NETWORKSYNC,
+									 "Academy MP: correct concussion rifle and old Bryar attack animations" );
 
 const char *idPlayer::BodyLegClip( ) const {
 	const bool moving  = PlayerGaitActive( usercmd, physicsObj.GetLinearVelocity( ) );
@@ -487,6 +491,8 @@ void idPlayer::UpdateAnimState( ) {
 		fireClip = spawnArgs.GetString( "melee_clip", "BOTH_MELEE1" );
 	} else if ( thermal ) {
 		fireClip = "BOTH_THERMAL_THROW";
+	} else if ( armed && variant == jkx::gameVariant_t::JK3MP ) {
+		fireClip = jkx::WeaponAttackClipJK3MP( currentWeapon, g_fixWeaponAttackAnim.GetBool( ), fireClip );
 	}
 	const int  shotTime		  = spawnArgs.GetInt( "body_shot_time", "-1" );
 	const int  shotAge		  = gameLocal.time - shotTime;

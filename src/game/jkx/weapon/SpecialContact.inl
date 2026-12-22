@@ -1,7 +1,7 @@
 // Raven G_KickTrace and G_GrabSomeMofos use the current pose, independently
 // of weapon fire and the saber blade's own contact and wound clocks.
 namespace jkx {
-static idCVar d_saberKickTweak( "d_saberKickTweak", "1", CVAR_GAME | CVAR_BOOL,
+static idCVar d_saberKickTweak( "d_saberKickTweak", "1", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT,
 								"Use posed Academy arena kick contacts and reduced damage" );
 
 static kickPose_t KickPose( const char *clip ) {

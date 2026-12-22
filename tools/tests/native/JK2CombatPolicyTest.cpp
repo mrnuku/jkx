@@ -1600,8 +1600,18 @@ static_assert( jkx::LimitDeploymentsJK3( 2, false ) );
 
 #include "src/game/jkx/mp/RocketLock.h"
 #include "src/game/jkx/mp/Charge.h"
+#include "src/game/jkx/jk3mp/LegacyFixes.h"
 #include "src/game/jkx/weapon/ArsenalPickupPolicy.h"
 #include "src/game/jkx/sp/hud/AmmoWarning.h"
+
+static bool CheckWeaponAttackClipsJK3MP( ) {
+	return !strcmp( jkx::WeaponAttackClipJK3MP( 14, true, "" ), "BOTH_ATTACK3" ) &&
+		   !strcmp( jkx::WeaponAttackClipJK3MP( 14, false, "" ), "BOTH_ATTACK2" ) &&
+		   !strcmp( jkx::WeaponAttackClipJK3MP( 13, true, "" ), "BOTH_ATTACK2" ) &&
+		   !strcmp( jkx::WeaponAttackClipJK3MP( 13, false, "" ), "BOTH_STAND1" ) &&
+		   !strcmp( jkx::WeaponAttackClipJK3MP( 0, false, "BOTH_ATTACK2" ), "BOTH_ATTACK2" ) &&
+		   !strcmp( jkx::WeaponAttackClipJK3MP( 3, true, "BOTH_ATTACK4" ), "BOTH_ATTACK4" );
+}
 
 static_assert( jkx::WeaponCheck( 0, 1, 0 ) );
 static_assert( !jkx::WeaponCheck( 5, 8, 6 ) );
@@ -4215,7 +4225,7 @@ int main( ) {
 	if ( !CheckSiegeAmmo( ) ) {
 		return 1;
 	}
-	if ( !CheckClientIdle( ) ) {
+	if ( !CheckClientIdle( ) || !CheckWeaponAttackClipsJK3MP( ) ) {
 		return 1;
 	}
 	if ( !CheckAcademyTaunts( ) ) {
