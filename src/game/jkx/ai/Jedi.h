@@ -197,6 +197,9 @@ private:
 							  float gravityScale = 1.0f );
 	bool CanStrongJump( bool midCut, bool advance );
 	bool TryForcePower( bool &attackPressed );
+	bool ForceBlockedSP( forcePower_t power );
+	bool JediForceJK3( idActor &target, float reach );
+	void BeginCloseDrainJK3( idEntity &opponent );
 	static bool ResistPoseUsesBothChannels( idActor &actor );
 	bool HoldingStrongGrip( ) const;
 	bool PlayerResistsThrow( idPlayer &player, bool pull, int rank );
@@ -264,7 +267,7 @@ private:
 	jkx::saberMoveName_t SaberAttackForMovement( );
 	jkx::saberMoveName_t AttackForEnemyPos( bool positional );
 	jkx::saberMoveName_t SaberAttackFromQuad( jkx::saberQuadrant_t from );
-	bool TryFootwork( idEntity &target, bool chosePower );
+	bool TryFootwork( idEntity &target, bool chosePower, int forceDirection = 0 );
 	int RequestStrafe( idEntity &target, int forward, bool walking );
 	void ApplyStrafe( idEntity &target, int forward, int right );
 	bool PushGripCaster( idActor &caster );

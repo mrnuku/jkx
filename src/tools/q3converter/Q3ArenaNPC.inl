@@ -247,7 +247,8 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	if ( saber ) {
 		// Jedi_TryJump chooses the pose by rank. Preserve the equipped
 		// hilt names so the server can query blade zero in the saber decl.
-		const char *const jumpPoses[] = { "BOTH_FORCEJUMP1", "BOTH_FLIP_F" };
+		const char *const jumpPoses[] = { "BOTH_FORCEJUMP1", "BOTH_FLIP_F",			"BOTH_FORCEPUSH",
+										  "BOTH_FORCEPULL",	 "BOTH_FORCEGRIP_HOLD", "BOTH_FORCELIGHTNING_HOLD" };
 		for ( const char *pose : jumpPoses ) {
 			const char *clip = clips.GetString( pose );
 			if ( !*clip ) {
@@ -269,7 +270,22 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	if ( !campaign && ( saber || boba ) ) {
 		// Academy MP NPC_ParseParms caps both the Force ranks and the last
 		// saberStyle at five, even for the dual and staff profiles (6 and 7).
-		fields += va( "\"force_jump_level\" \"%d\"\n", idMath::ClampInt( 0, 5, profile.GetInt( "FP_LEVITATION" ) ) );
+		static const struct powerField_t {
+			const char *source;
+			const char *key;
+		} powers[] = {
+			{ "FP_LEVITATION", "force_jump_level" },	 { "FP_PUSH", "force_push_level" },
+			{ "FP_PULL", "force_pull_level" },			 { "FP_GRIP", "force_grip_level" },
+			{ "FP_DRAIN", "force_drain_level" },		 { "FP_LIGHTNING", "force_lightning_level" },
+			{ "FP_HEAL", "force_heal_level" },			 { "FP_SPEED", "force_speed_level" },
+			{ "FP_RAGE", "force_rage_level" },			 { "FP_ABSORB", "force_absorb_level" },
+			{ "FP_PROTECT", "force_protect_level" },	 { "FP_SEE", "force_sight_level" },
+			{ "FP_TELEPATHY", "force_mindtrick_level" }, { "FP_SABERTHROW", "force_saberthrow_level" },
+		};
+
+		for ( const powerField_t &power : powers ) {
+			fields += va( "\"%s\" \"%d\"\n", power.key, idMath::ClampInt( 0, 5, profile.GetInt( power.source ) ) );
+		}
 		fields += va( "\"saber_defense\" \"%d\"\n", idMath::ClampInt( 0, 5, profile.GetInt( "FP_SABER_DEFENSE" ) ) );
 		fields += va( "\"saber_offense\" \"%d\"\n", idMath::ClampInt( 0, 5, profile.GetInt( "FP_SABER_OFFENSE" ) ) );
 		fields += va( "\"saberAnimLevel\" \"%d\"\n", idMath::ClampInt( 0, 5, profile.GetInt( "saberStyle" ) ) );

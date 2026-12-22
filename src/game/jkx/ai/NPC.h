@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NPCPain.h"
+#include "../mp/Enhancement.h"
 #include "../jk3mp/ai/FollowRoute.h"
 #include "../combat/HitRegion.h"
 
@@ -18,6 +19,7 @@ extern const idEventDef AI_PlayBodyAnim;
 
 namespace jkx {
 struct alertEvent_t;
+enum class jediStepMP_t;
 }
 
 namespace jk2 {
@@ -36,6 +38,11 @@ class jkxNPC : public idAI {
 public:
 	void BobaFlyStopJK3MP( );
 	bool SaberActiveJK3MP( bool automatic, bool active );
+	bool JediPowerAvailableJK3MP( const char *power, int overrideCost = 0 ) const;
+	bool JediPowerStartJK3MP( const char *power );
+	void JediPowerStopJK3MP( const char *power );
+	void JediPowerUpdateJK3MP( );
+	int JediDefendDamageJK3MP( int damage, const idEntity &attacker, const idEntity &inflictor );
 	jkxSaberMoveController &ArenaSaberMoves( );
 	bool ArenaBladeJK3MP( int index, idVec3 &base, idVec3 &tip );
 	void ReplayEquipmentJK3MP( int clientNum ) const;
@@ -228,10 +235,21 @@ protected:
 	void JediBehaviorJK3MP( );
 	void JediAdjustStyleJK3MP( int requested );
 	void JediCombatEventsJK3MP( );
+	jkx::jediStepMP_t JediCombatDistanceJK3MP( idEntity &target, int reach, bool enemyGrounded );
+	bool JediPowerHoldJK3MP( );
+	bool JediArcJK3MP( const idVec3 &eye, const idVec3 &forward, bool drain, int rank );
+	bool jediAltAttackJK3MP = false;
+	void JediGripJK3MP( );
+	void JediRageJK3MP( );
+	void JediMatchSpeedJK3MP( idEntity &target );
+	bool JediLongPowerJK3MP( );
+	bool JediHandPowerJK3MP( int reach );
+	void JediApplyPowersJK3MP( );
 	bool JediAttackDecideJK3MP( idEntity &target, int reach );
 	void JediCombatIdleJK3MP( idEntity &target, int reach );
 	void JediFinishAttackJK3MP( );
 	void JediBattleTauntJK3MP( idEntity &target );
+	jkx::enhancementMP_t			  jediEnhancementJK3MP;
 	idAutoPtr<jkxSaberMoveController> arenaSaberMoves;
 
 	struct arenaHilt_t {

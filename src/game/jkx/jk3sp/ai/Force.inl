@@ -2,19 +2,15 @@
 
 void jkxJedi::RageJK3( ) {
 	// Jedi_Rage changes intent before ForceRage checks recovery and cost.
-	Aggression( 10 - spawnArgs.GetInt( "aggression", "3" ) + JediRandomInt( 5 ) - 2 );
-	const char *timers[] = { "roamTime",		  "chatter",  "walking",	"taunting",
-							 "jumpChaseDebounce", "movenone", "movecenter", "noturn" };
-	for ( const char *timer : timers ) {
-		spawnArgs.SetInt( timer, gameLocal.time );
-	}
+	Aggression( jkx::JediRageDelta( spawnArgs.GetInt( "aggression", "3" ), JediRandomInt( 5 ) ) );
+	jkx::JediRageTimers( spawnArgs, gameLocal.time );
 	jkx::ForcePowerStartJK3( *this, jkx::campaignPower_t::Rage );
 }
 
 void jkxJedi::RageStopJK3( ) {
 	// Raven backs off both on natural expiry and when a defense replaces Rage.
 	spawnArgs.SetInt( "roamTime", gameLocal.time );
-	Aggression( JediRandomInt( 6 ) - 5 );
+	Aggression( jkx::JediRageStopDelta( JediRandomInt( 6 ) ) );
 }
 
 static bool JediHealBusyJK3( jkxJedi &self, bool weaponBusy ) {
@@ -44,46 +40,46 @@ static void JediHealJK3( jkxJedi &self, bool weaponBusy ) {
 }
 
 // Academy AI_Jedi.cpp Jedi_CombatDistance. Caller handles scripts, locks and enemy validity.
-static bool JediForceJK3( jkxJedi &self, idActor &target, float reach, const idVec3 &forward, bool weaponBusy ) {
-	idDict	 &args = self.spawnArgs;
-	const int now  = gameLocal.time;
-	if ( args.GetInt( "draining" ) > now || args.GetInt( "force_heal_remaining" ) > 0 ||
-		 jkx::ActiveRank( self, jkx::campaignPower_t::Drain ) || args.GetInt( "force_stand_until" ) > now ) {
+bool jkxJedi::JediForceJK3( idActor &target, float reach ) {
+	const int now = gameLocal.time;
+	if ( spawnArgs.GetInt( "draining" ) > now || jkx::ActiveRank( *this, jkx::campaignPower_t::Drain ) ||
+		 spawnArgs.GetInt( "force_stand_until" ) > now ) {
 		return true;
 	}
-	const int maximum = args.GetInt( "max_health", "100" );
-	if ( self.health * 4 >= maximum * 3 ) {
+	// The long-range choices share one aggression roll and one boss
+	// exception. Tavion spends that opportunity even with no charges left.
+	if ( reach <= 256 || spawnArgs.GetInt( "aggression", "3" ) >= JediRandomInt( 21 ) ||
+		 health * 4 >= spawnArgs.GetInt( "max_health", "100" ) * 3 || JediRandomInt( 3 ) ) {
 		return false;
 	}
-	const int rank = idMath::ClampInt( 0, 3, args.GetInt( "force_drain_level" ) );
-	if ( rank && args.GetInt( "forcePower", "100" ) >= 20 && reach <= 64 && args.GetInt( "force_drain_ready" ) <= now &&
-		 !JediRandomInt( 11 ) && forward * ( target.GetEyePosition( ) - self.GetEyePosition( ) ).ToNormal( ) > 0.2f ) {
-		args.SetInt( "draining", now + 3000 );
-		args.SetInt( "attackDelay", now + 3000 );
-		return true;
-	}
-	if ( reach <= 256 || args.GetInt( "aggression", "3" ) >= JediRandomInt( 21 ) || JediRandomInt( 3 ) ) {
-		return false;
-	}
-	if ( target.IsType( idPlayer::Type ) && !jkx::ForceClass( self, "kyle" ) &&
-		 ( BossCharacterJK3( self ) || jkx::ForceClass( self, "shadowtrooper" ) ) &&
+	if ( target.IsType( idPlayer::Type ) && !jkx::ForceClass( *this, "kyle" ) &&
+		 ( BossCharacterJK3( *this ) || IsShadowtrooper( ) ) &&
 		 JediRandomInt( 4 - idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) ) ) {
 		return false;
 	}
-	if ( args.GetInt( "force_heal_level" ) && JediRandomInt( 2 ) ) {
-		// The AI marks this choice used even if ForceHeal cannot start.
-		JediHealJK3( self, weaponBusy );
+	if ( spawnArgs.GetBool( "sithSword" ) && hilt.GetEntity( ) ) {
+		const int charges = spawnArgs.GetInt( "swordCharges" );
+		if ( charges > 0 && now >= spawnArgs.GetInt( "rechargeDebounce" ) &&
+			 StartSpecialJK3( "BOTH_TAVION_SWORDPOWER", "sound/jk3/duelist_recharge.wav", 0 ) ) {
+			spawnArgs.SetInt( "swordCharges", charges - 1 );
+			spawnArgs.SetInt( "swordInvincibleUntil", phaseEnd + 10000 );
+			spawnArgs.SetInt( "rechargeDebounce", phaseEnd + 20000 + JediRandomInt( 10001 ) );
+		}
+		return true;
+	}
+	if ( spawnArgs.GetInt( "force_heal_level" ) && !spawnArgs.GetInt( "force_heal_remaining" ) && JediRandomInt( 2 ) ) {
+		JediHealJK3( *this, WeaponBusy( ) );
 		return true;
 	}
 	const jkx::campaignPower_t choices[] = { jkx::campaignPower_t::Protect, jkx::campaignPower_t::Absorb,
 											 jkx::campaignPower_t::Rage };
 	for ( const jkx::campaignPower_t power : choices ) {
-		if ( args.GetInt( jkx::campaignPowers[ int( power ) ].level ) && !jkx::ActiveRank( self, power ) &&
+		if ( spawnArgs.GetInt( jkx::campaignPowers[ int( power ) ].level ) && !jkx::ActiveRank( *this, power ) &&
 			 JediRandomInt( 2 ) ) {
 			if ( power == jkx::campaignPower_t::Rage ) {
-				self.RageJK3( );
+				RageJK3( );
 			} else {
-				jkx::ForcePowerStartJK3( self, power );
+				jkx::ForcePowerStartJK3( *this, power );
 			}
 			return true;
 		}
@@ -141,9 +137,9 @@ static void UpdateJediForceJK3( jkxJedi &self, const idVec3 &forward, bool allow
 	if ( !self.GetEnemy( ) || self.GetEnemy( )->health <= 0 ) {
 		args.Delete( "draining" );
 		jkx::ForcePowerStopJK3( self, jkx::campaignPower_t::Drain );
-	} else if ( !jkx::ForceDrainJK3( self, forward, args.GetInt( "draining" ) > now ) &&
-				args.GetInt( "draining" ) > now ) {
-		args.Delete( "draining" );
-		args.Delete( "attackDelay" );
+	} else {
+		// CombatDistance notices a refused or interrupted Drain and applies
+		// its randomized recovery on the next AI decision, not every frame.
+		jkx::ForceDrainJK3( self, forward, args.GetInt( "draining" ) > now );
 	}
 }

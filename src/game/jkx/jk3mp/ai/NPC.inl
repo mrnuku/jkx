@@ -226,6 +226,9 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 	const idAnimBlend *current	= animator.CurrentAnim( ANIMCHANNEL_ALL );
 	const char		  *pose		= current && current->GetEndTime( ) > now ? current->AnimFullName( ) : "";
 	idEntity		  *opponent = GetEnemy( );
+	if ( arenaSaberMoves.get( ) ) {
+		JediPowerStopJK3MP( "grip" );
+	}
 	if ( spawnArgs.GetBool( "creaturePain" ) ) {
 		const bool mine = !idStr::Icmp( kind, "minemonster" );
 		if ( mine ) {
@@ -598,12 +601,16 @@ void jkxNPC::ThinkJK3MP( ) {
 		Present( );
 		return;
 	}
+	if ( arenaSaberMoves.get( ) ) {
+		JediPowerUpdateJK3MP( );
+	}
 	// NPC_Think owns AI commands independently of the local player. The
 	// native AI loop supplies movement, pose changes and death processing.
 	if ( !aifl.dead && health > 0 && !IsHidden( ) && gameLocal.time >= nextSenseJK3MP ) {
 		const jkx::specialistMP_t role = jkx::ArenaSpecialist( *this, ForcedMarch( ) );
 		jediFocusJK3MP				   = NULL;
 		jediAttackJK3MP				   = false;
+		jediAltAttackJK3MP			   = false;
 		jediCounterJK3MP			   = jkx::LS_NONE;
 		jediParriedJK3MP			   = jkx::LS_NONE;
 		if ( spawnArgs.GetInt( "forceHandExtend" ) == jkx::handExtendJediTauntJK3MP &&

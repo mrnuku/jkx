@@ -9,6 +9,10 @@
 
 namespace jkx {
 
+constexpr int JediPowerScale( int rank, bool master ) {
+	return master ? 1 : rank == jk2::RANK_ENSIGN ? 2 : rank >= jk2::RANK_LT_JG ? 5 : 0;
+}
+
 constexpr bool JediSaberBusy( bool quickReactions, int remaining, bool strongCut, bool spinningOrSpecial,
 							  bool brokenParry ) {
 	return !quickReactions && remaining > 300 && ( strongCut || spinningOrSpecial || brokenParry );
@@ -384,7 +388,7 @@ inline bool JediTryFlipAttack( Random &random, int style, int levitation, bool l
 		   ( random( 3 ) == 0 || jumping ) && ( rank == RANK_CREWMAN || rank >= RANK_LT ) && random( 3 ) == 0;
 }
 
-inline bool JediInPowerRange( float reach, bool dontFire ) {
+constexpr bool JediInPowerRange( float reach, bool dontFire ) {
 	return reach > ( dontFire ? 64.0f : 50.0f ) && reach <= 256.0f;
 }
 
@@ -408,11 +412,12 @@ inline bool JediFlipYaw( float launchYaw, int elapsed, float &yaw ) {
 
 // Jedi_CombatDistance checks these gates before its ordinary mid-range power choice.
 template<class Random>
-inline bool JediRangedOpportunity( Random &random, float reach, int scale, bool dontFire, bool enemyHasSaber ) {
+constexpr bool JediRangedOpportunity( Random &random, float reach, int scale, bool dontFire, bool enemyHasSaber,
+									  bool yoda = false ) {
 	if ( !JediInPowerRange( reach, dontFire ) || scale <= 0 ) {
 		return false;
 	}
-	if ( reach <= 100 + random( 101 ) && !dontFire ) {
+	if ( reach <= 100 + random( 101 ) && !dontFire && ( !yoda || random( 4 ) ) ) {
 		return false;
 	}
 	return random( scale * 10 + 1 ) < 5 || ( !enemyHasSaber && random( scale + 1 ) == 0 );

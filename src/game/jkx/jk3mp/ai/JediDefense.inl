@@ -198,6 +198,8 @@ bool jkxNPC::JediBlockAtJK3MP( const idVec3 &incoming, const idVec3 &motion, flo
 		spawnArgs.SetInt( "taunting", now );
 		spawnArgs.Delete( "gripping" );
 		spawnArgs.Delete( "draining" );
+		JediPowerStopJK3MP( "grip" );
+		JediPowerStopJK3MP( "drain" );
 		duration		= Max( duration, animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) - now );
 		const int delay = jkx::JediReCalcParryTimeJK3MP( spawnArgs, defense, duration );
 		spawnArgs.SetInt( "saberDefenseDebounce", now + delay );
@@ -315,11 +317,11 @@ void jkxNPC::JediEvasionJK3MP( idActor &target, const idVec3 &heading, const idV
 	}
 	// The MP caller checks blade zero of the first hilt. Never combine
 	// samples from different attackers or across a gap in server decisions.
-	idVec3	   base;
-	idVec3	   tip;
-	rvWeapon  *weapon = player ? player->weapon : NULL;
-	bool	   swing  = weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
-						static_cast<jkxWeaponSaber *>( weapon )->ReadAttackingBlade( base, tip );
+	idVec3	  base;
+	idVec3	  tip;
+	rvWeapon *weapon = player ? player->weapon : NULL;
+	bool	  swing	 = weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
+					   static_cast<jkxWeaponSaber *>( weapon )->ReadAttackingBlade( base, tip );
 	if ( target.IsType( jkxNPC::Type ) && target.GetGameTitle( ) == jkx::GAME_JK3 &&
 		 target.spawnArgs.GetBool( "saber_active" ) ) {
 		const jkxSaberMoveController &moves = static_cast<jkxNPC &>( target ).ArenaSaberMoves( );
@@ -402,11 +404,17 @@ void jkxNPC::JediEvasionJK3MP( idActor &target, const idVec3 &heading, const idV
 						   !spawnArgs.GetBool( "no_acrobatics" ) && spawnArgs.GetInt( "forceRageRecoveryTime" ) < now &&
 						   !spawnArgs.GetBool( "force_rage" ) &&
 						   !jk2::InKnockdown( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), now );
-	if ( choice > 12 || ( flying && choice >= 4 ) ) {
+	if ( choice <= 3 ) {
+		if ( push && parryDone ) {
+			JediPowerStartJK3MP( "push" );
+		}
+	} else if ( choice > 12 || flying ) {
 		if ( !JediRandomJK3MP( 6 ) || !JediStrafeJK3MP( target, true ) ) {
 			const jk2::jediEvade_t action = jk2::JediFailedStrafe( JediRandomJK3MP, lightning, throwing, distance,
 																   attacking, aggression, parryDone, push, acrobat );
-			if ( action == jk2::jediEvade_t::JUMP ) {
+			if ( action == jk2::jediEvade_t::PUSH ) {
+				JediPowerStartJK3MP( "push" );
+			} else if ( action == jk2::jediEvade_t::JUMP ) {
 				const jk2::jediJumpGuard_t jump = jk2::JediJumpGuard( JediRandomJK3MP );
 				jediChargeJK3MP					= 480;
 				jediForwardJK3MP				= jump.forward;

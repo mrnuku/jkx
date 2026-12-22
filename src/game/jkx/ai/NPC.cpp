@@ -495,6 +495,9 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 	const bool firstDeath = !aifl.dead;
 	if ( firstDeath ) {
 		if ( gameLocal.isMultiplayer ) {
+			if ( gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 && arenaSaberMoves.get( ) ) {
+				JediPowerStopJK3MP( "grip" );
+			}
 			if ( GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
 				BobaFlyStopJK3MP( );
 			}
@@ -611,6 +614,8 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "../jk3mp/ai/JediMotion.inl"
 #include "../jk3mp/ai/JediDefense.inl"
 #include "../jk3mp/ai/JediAttack.inl"
+#include "../jk3mp/ai/JediForce.inl"
+#include "../jk3mp/ai/JediPower.inl"
 #include "Capture.inl"
 #include "Facing.inl"
 
@@ -1799,6 +1804,15 @@ int jkxNPC::GaitBlendTime( int channel, const idAnim *next, int requested ) {
 void jkxNPC::UpdateGait( idVec3 &delta ) {
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		UpdateGaitJK3MP( delta );
+		if ( arenaSaberMoves.get( ) && health > 0 && !aifl.scripted && ( jediCommandJK3MP || move.fl.moving ) ) {
+			const bool	backward = jediForwardJK3MP < 0 && move.fl.idealRunning && physicsObj.OnGround( );
+			const float scale	 = jkx::JediSpeedScaleJK3MP(
+				backward, spawnArgs.GetBool( "force_grip" ), spawnArgs.GetBool( "force_speed" ),
+				spawnArgs.GetInt( "force_grip_until" ) > gameLocal.time, spawnArgs.GetBool( "force_rage" ),
+				spawnArgs.GetInt( "forceRageRecoveryTime" ) > gameLocal.time );
+			delta.x *= scale;
+			delta.y *= scale;
+		}
 		return;
 	}
 	const bool academy = AcademyBehavior( );

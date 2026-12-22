@@ -10,6 +10,7 @@
 #include "../sp/ai/JediSpawn.h"
 #include "JediEvents.h"
 #include "../sp/ai/JediPursuit.h"
+#include "../sp/ai/JediPower.h"
 #include "../sp/ai/JediWall.h"
 #include "../sp/ai/JediDefense.h"
 #include "../jk3sp/Movement.h"
@@ -47,6 +48,8 @@
 #include "../weapon/SaberEquipment.h"
 #include "JediJump.h"
 #include "JediPrediction.h"
+#include "JediRage.h"
+#include "../jk3sp/ai/JediKnockdown.h"
 #include "JediMotion.h"
 #include "Capture.h"
 #include "../sp/ai/JediLanding.h"
@@ -1161,15 +1164,18 @@ bool jkxJedi::StopKnockdownJK3( const idVec3 &direction ) {
 	const idMat3 yaw	  = idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToMat3( );
 	idVec3		 push	  = direction;
 	push.Normalize( );
-	const float forward = push * yaw[ 0 ];
-	const bool	lateral = forward < 0.4f && forward > -0.4f;
-	const bool	right	= push * yaw[ 1 ] < 0;
+	const int  forward = jkx::JediKnockdownForwardJK3( push * yaw[ 0 ] );
+	const bool lateral = !forward;
+	const bool right   = push * yaw[ 1 ] < 0;
 	if ( lateral ) {
 		spawnArgs.SetInt( right ? "strafeRight" : "strafeLeft", deadline );
 		spawnArgs.SetInt( right ? "strafeLeft" : "strafeRight", gameLocal.time - 1 );
 	} else {
 		spawnArgs.SetInt( forward > 0 ? "moveforward" : "moveback", deadline );
 	}
+	// EV_JUMP is a voice cue on either escape, independent of the Force
+	// jump sound and even when the flip cannot leave the ground.
+	jkx::PlayAnimationVoice( *this, "snd_jk3frame_0_jump1", 0 );
 	if ( !JediRandomInt( 2 ) ) {
 		const idVec3 axis = lateral ? ( right ? -yaw[ 1 ] : yaw[ 1 ] ) : ( forward > 0 ? yaw[ 0 ] : -yaw[ 0 ] );
 		JumpWithClearance( 280, axis, false );
@@ -1179,6 +1185,8 @@ bool jkxJedi::StopKnockdownJK3( const idVec3 &direction ) {
 		SetAnimState( ANIMCHANNEL_LEGS, "Legs_SaberDuck", 2 );
 		PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
 	}
+	// WP_ForceKnockdown has just invoked pain. Don't let that delay the escape.
+	SetPainDebounceTime( 0 );
 	return true;
 }
 
@@ -2263,7 +2271,15 @@ void jkxJedi::ApplyStrafe( idEntity &target, int forward, int right ) {
 	}
 }
 
-bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
+static bool OpponentSpinningJK3( idEntity &opponent ) {
+	if ( !opponent.IsType( idActor::Type ) ) {
+		return false;
+	}
+	const char *clip = opponent.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+	return !idStr::Icmp( clip, "BOTH_SPINATTACK6" ) || !idStr::Icmp( clip, "BOTH_SPINATTACK7" );
+}
+
+bool jkxJedi::TryFootwork( idEntity &target, bool chosePower, int forceDirection ) {
 	const int now = gameLocal.time;
 	const bool thrown = SaberInFlight( );
 	if ( !thrown && jk2::JediTimerActive( spawnArgs.GetInt( "taunting" ), now ) ) {
@@ -2283,6 +2299,8 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 							 jk2::JediTimerActive( spawnArgs.GetInt( "moveback" ), now );
 	if ( backingOff ) {
 		direction = -1;
+	} else if ( forceDirection ) {
+		direction = forceDirection;
 	} else if ( thrown ) {
 		const float desired = spawnArgs.GetFloat( "saberEntityDist" );
 		direction			= jk2::JediThrowDirection( static_cast<int>( distance ), desired );
@@ -2315,7 +2333,20 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 		direction = jk2::JediDirection( distance, aggression, enemyLocked, spawnArgs.GetBool( "no_ranged_fire" ),
 										target.GetPhysics( )->HasGroundContacts( ), canAdvance );
 	}
-	if ( !thrown && chosePower && direction > 0 ) {
+	const bool rush =
+		!forceDirection && !thrown && !enemyLocked && !backingOff &&
+		jk2::JediInPowerRange( distance, spawnArgs.GetBool( "no_ranged_fire" ) ) &&
+		( target.spawnArgs.GetInt( "force_grip_until" ) > now || target.spawnArgs.GetInt( "force_grip_target" ) ||
+		  ( target.spawnArgs.GetInt( "npc_force_target" ) &&
+			target.spawnArgs.GetInt( "npc_force_channel" ) == FORCE_GRIP ) ) &&
+		jkx::JediRushGripSP( target.GetPhysics( )->HasGroundContacts( ), canAdvance, distance,
+							 spawnArgs.GetBool( "no_ranged_fire" ) );
+	if ( rush ) {
+		// Rush a grounded victim or the opponent holding somebody else.
+		direction = 1;
+	} else if ( !thrown && direction > 0 &&
+				( chosePower || ( AcademyBehavior( ) && distance > 256 && OpponentSpinningJK3( target ) ) ) ) {
+		// Academy also holds the advance against a distant spin attack.
 		direction = 0;
 	}
 	const bool	lockWon		= spawnArgs.GetInt( "lock_won_enemy" ) == gameLocal.GetSpawnId( &target );
@@ -2362,7 +2393,7 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	}
 	spawnArgs.SetInt( "duel_hold_enemy", gameLocal.GetSpawnId( &target ) );
 	spawnArgs.SetInt( "duel_hold_until", direction > 0 ? 0 : spawnArgs.GetInt( "nextDuelThink" ) );
-	if ( thrown && direction > 0 ) {
+	if ( ( thrown || rush || forceDirection > 0 ) && direction > 0 ) {
 		return MoveToEnemy( );
 	}
 	if ( direction <= 0 && move.moveCommand == MOVE_TO_ENEMY ) {
@@ -4575,7 +4606,16 @@ bool jkxJedi::ForceTrace( const idActor &target, float range ) const {
 	return trace.fraction >= 1.0f || gameLocal.GetTraceEntity( trace ) == &target;
 }
 
+#include "../jk3sp/ai/Disarm.inl"
 #include "../jk3sp/ai/Force.inl"
+
+bool jkxJedi::ForceBlockedSP( forcePower_t power ) {
+	static const jkx::forceActionSP_t action[] = { jkx::forceActionSP_t::Push,		jkx::forceActionSP_t::Pull,
+												   jkx::forceActionSP_t::Speed,		jkx::forceActionSP_t::Grip,
+												   jkx::forceActionSP_t::Lightning, jkx::forceActionSP_t::Throw };
+	static_assert( sizeof( action ) / sizeof( action[ 0 ] ) == FORCE_POWER_COUNT );
+	return jkx::ForceStartBlockedSP( *this, action[ power ] );
+}
 
 bool jkxJedi::TryForcePower( bool &attackPressed ) {
 	idEntity *enemy = GetEnemy( );
@@ -4590,7 +4630,7 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 	idActor	   &target	 = *static_cast<idActor *>( enemy );
 	const float reach	 = EnemyDistance( target );
 	const bool	dontFire = spawnArgs.GetBool( "no_ranged_fire" );
-	if ( jkx::AcademyForce( *this ) && JediForceJK3( *this, target, reach, viewAxis[ 0 ], WeaponBusy( ) ) ) {
+	if ( jkx::AcademyForce( *this ) && JediForceJK3( target, reach ) ) {
 		return true;
 	}
 	if ( !jk2::JediInPowerRange( reach, dontFire ) ) {
@@ -4598,21 +4638,19 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 	}
 	const jk2::jediRank_t rank	 = Rank( );
 	const int			  energy = spawnArgs.GetInt( "forcePower", "100" );
+	const bool			  academy = AcademyBehavior( );
+	const char			 *type	  = spawnArgs.GetString( "npc_type" );
 	bool available[ FORCE_POWER_COUNT ];
 	for ( int i = 0; i < FORCE_POWER_COUNT; ++i ) {
 		const forceMove_t &power = forceMoves[ i ];
 		available[ i ] =
-			energy >= power.energyRequired && ( !AcademyBehavior( ) || spawnArgs.GetInt( power.rankKey ) > 0 );
+			jkx::JediPowerCandidateSP( academy, energy, power.energyRequired, spawnArgs.GetInt( power.rankKey ),
+									   academy && ForceBlockedSP( static_cast<forcePower_t>( i ) ) );
 	}
-	const bool	academy = AcademyBehavior( );
-	const char *type	= spawnArgs.GetString( "npc_type" );
-	if ( academy ) {
-		const idAngles direction = ( target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).ToAngles( );
-		available[ FORCE_GRIP ] =
-			available[ FORCE_GRIP ] &&
-			jkx::JediGripFacingJK3( idMath::AngleNormalize180( direction.yaw - move.current_yaw ),
-									idMath::AngleNormalize180( direction.pitch - lookAng.pitch ) );
-	}
+	const idAngles direction = ( target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).ToAngles( );
+	const bool	   gripFacing =
+		!academy || jkx::JediGripFacingJK3( idMath::AngleNormalize180( direction.yaw - move.current_yaw ),
+											idMath::AngleNormalize180( direction.pitch - lookAng.pitch ) );
 	const bool	 speedActive = spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time;
 	const bool	 gripped	 = target.spawnArgs.GetInt( "force_grip_until" ) > gameLocal.time;
 	const bool	 weaponBusy	 = WeaponBusy( );
@@ -4620,15 +4658,27 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 															  : target.spawnArgs.GetBool( "saber_inflight" );
 	forcePower_t power = FORCE_SABER_THROW;
 	const char	*rule;
+	bool		 kylePull = false;
 	if ( gripped ) {
-		if ( rank < jk2::RANK_LT_JG || JediRandomInt( 6 ) != 0 ) {
+		if ( !jkx::JediThrowOptionSP( academy, false, rank, available[ FORCE_SABER_THROW ] ) || JediRandomInt( 6 ) ) {
 			return false;
 		}
 		rule = "gripped_enemy";
 	} else if ( jk2::JediGripThrower( JediRandomInt, inFlight && target.spawnArgs.GetBool( "saber_active", "1" ),
-									  !weaponBusy, available[ FORCE_GRIP ], g_skill.GetInteger( ), rank ) ) {
+									  !weaponBusy, energy >= forceMoves[ FORCE_GRIP ].energyRequired,
+									  idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ), rank ) &&
+				gripFacing ) {
 		power = FORCE_GRIP;
 		rule  = "enemy_throw";
+	} else if ( academy && !inFlight && ForcedKylePull( *this, true ) && !JediRandomInt( 21 ) ) {
+		// Kyle can take the saber before ordinary power selection. Unlike
+		// an opportunistic Pull, this does not add duck or attack input.
+		kylePull = true;
+		power	 = FORCE_PULL;
+		rule	 = "take_saber";
+	} else if ( academy && spawnArgs.GetBool( "scepter" ) && OffhandHilt( ) && !JediRandomInt( 21 ) ) {
+		StartSpecialJK3( "BOTH_SCEPTER_START", "sound/jk3/duelist_beam.wav", 200 );
+		return true;
 	} else {
 		const int scale =
 			academy ? jkx::JediPowerScaleJK3(
@@ -4636,14 +4686,17 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 						  jkx::ForceClass( *this, "kyle" ) && ( spawnArgs.GetInt( "spawnflags" ) & 1 ),
 						  target.IsType( idPlayer::Type ) && ( BossCharacterJK3( *this ) || IsShadowtrooper( ) ),
 						  jkx::ForceClass( *this, "desann" ) || !idStr::Icmp( type, "yoda" ) )
-					: spawnArgs.GetInt( "force_attack_chance_scale", "5" );
+					: spawnArgs.GetInt( "force_attack_chance_scale",
+										va( "%d", jkx::JediPowerScale( rank, jkx::ForceClass( *this, "desann" ) ) ) );
 		if ( !jk2::JediRangedOpportunity( JediRandomInt, reach, scale, dontFire,
-										  jkxWeaponFire::Equipped( target ) == jkx::weapon_t::WP_SABER ) ) {
+										  jkxWeaponFire::Equipped( target ) == jkx::weapon_t::WP_SABER,
+										  academy && !idStr::Icmp( type, "Yoda" ) ) ) {
 			return false;
 		}
-		if ( jk2::JediChooseHandPower( JediRandomInt, rank ) ||
-			 ( academy && ( rank == jk2::RANK_ENSIGN || rank > jk2::RANK_LT_JG ) &&
-			   jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER ) ) {
+		const bool handChoice = jk2::JediChooseHandPower( JediRandomInt, rank ) ||
+								( academy && ( rank == jk2::RANK_ENSIGN || rank > jk2::RANK_LT_JG ) &&
+								  jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_SABER );
+		if ( handChoice ) {
 			const int drain = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_drain_level" ) );
 			if ( available[ FORCE_PULL ] && JediRandomInt( 3 ) == 0 ) {
 				power = FORCE_PULL;
@@ -4651,26 +4704,23 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 						( ( academy && dontFire && idStr::Icmp( type, "cultist_lightning" ) ) ||
 						  JediRandomInt( 2 ) != 0 ) ) {
 				power = FORCE_LIGHTNING;
-			} else if ( academy && health * 4 < spawnArgs.GetInt( "health", "100" ) * 3 &&
-						JediRandomInt( drain + 1 ) > 1 && energy >= 20 &&
-						spawnArgs.GetInt( "force_drain_ready" ) <= gameLocal.time &&
-						( ( dontFire && idStr::Icmp( type, "cultist_drain" ) ) || JediRandomInt( 2 ) ) &&
-						ForceTrace( target, 256.0f ) ) {
+			} else if ( academy && health * 4 < spawnArgs.GetInt( "max_health", "100" ) * 3 &&
+						JediRandomInt( drain + 1 ) > 1 && energy >= 1 &&
+						!jkx::ForceStartBlockedSP( *this, jkx::forceActionSP_t::Drain ) &&
+						( ( dontFire && idStr::Icmp( type, "cultist_drain" ) ) || JediRandomInt( 2 ) ) ) {
 				const int until = gameLocal.time + 1000 +
 								  JediRandomInt( 2001 + 500 * idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) );
 				spawnArgs.SetInt( "draining", until );
 				spawnArgs.SetInt( "attackDelay", until );
 				return true;
-			} else if ( available[ FORCE_GRIP ] ) {
+			} else if ( available[ FORCE_GRIP ] && gripFacing ) {
 				power = FORCE_GRIP;
 			}
-		} else if ( rank < jk2::RANK_LT_JG ) {
+		}
+		if ( power == FORCE_SABER_THROW && !jkx::JediThrowOptionSP( academy, handChoice, rank, available[ power ] ) ) {
 			return true;
 		}
 		rule = "combat_distance";
-	}
-	if ( academy && power == FORCE_GRIP && ( weaponBusy || !ForceTrace( target, forceMoves[ power ].maxRange ) ) ) {
-		return false;
 	}
 	if ( power == FORCE_GRIP ) {
 		const int	now		= gameLocal.time;
@@ -4683,7 +4733,7 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 								gameLocal.world->spawnArgs.GetInt( teamKey.c_str( ) ) );
 		if ( event ) {
 			const int length = PlayNumberedVoice( "snd_taunt", event );
-			spawnArgs.SetInt( "chatter", now + 3000 );
+			spawnArgs.SetInt( "chatter", now + ( academy && spawnArgs.GetBool( "darkRosh" ) ? 6000 : 3000 ) );
 			spawnArgs.SetInt( "voice_next", now + 3000 );
 			gameLocal.world->spawnArgs.SetInt( teamKey.c_str( ), now + 3000 );
 			if ( DebugActions( ) ) {
@@ -4695,15 +4745,16 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 	const forceMove_t &selected = forceMoves[ power ];
 	const float		   distance = ( target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).Length( );
 	const bool		   clear	= spawnArgs.GetInt( selected.rankKey ) > 0 && available[ power ] &&
-								  !( power == FORCE_SABER_THROW && speedActive ) && distance >= selected.minRange &&
-								  distance <= selected.maxRange && ForceTrace( target, selected.maxRange );
+								  !( power == FORCE_SABER_THROW && ( speedActive || heldSaberInWater ) ) &&
+								  distance >= selected.minRange && distance <= selected.maxRange &&
+								  ForceTrace( target, selected.maxRange );
 	const bool started =
 		clear && !( power == FORCE_SABER_THROW && dontFire ) && !( power == FORCE_GRIP && weaponBusy ) &&
 		StartForcePower( power, target, idMath::ClampInt( 1, 3, spawnArgs.GetInt( selected.rankKey ) ) );
 	if ( clear && power == FORCE_SABER_THROW && dontFire && DebugActions( ) ) {
 		gameLocal.Printf( "DUEL_THROW_SUPPRESSED t=%d actor=%s\n", gameLocal.time, GetName( ) );
 	}
-	if ( power == FORCE_PULL && ( !academy || started ) ) {
+	if ( power == FORCE_PULL && !kylePull ) {
 		const int duckUntil = gameLocal.time + 3 * static_cast<int>( reach );
 		spawnArgs.SetInt( "saberDuckUntil", duckUntil );
 		attackPressed = JediRandomInt( 2 ) != 0;
@@ -4723,7 +4774,7 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 						  gameLocal.time, GetName( ), rule, selected.rankKey, int( started ), reach,
 						  int( weaponBusy ) );
 	}
-	return !gripped && ( !academy || started );
+	return !gripped;
 }
 
 int jkxJedi::LightningParryDelay( ) const {
@@ -4895,7 +4946,6 @@ static bool CanInterruptResistJK3( const idAnimBlend &torso, const jkxSaberMoveC
 }
 }
 
-#include "../jk3sp/ai/Disarm.inl"
 
 // ForceThrow gives the human defender a counter before testing the ordinary shove.
 bool jkxJedi::PlayerResistsThrow( idPlayer &player, bool pull, int rank ) {
@@ -5075,7 +5125,10 @@ bool jkxJedi::ResistJediThrow( idActor &caster, bool pull, int rank ) {
 void jkxJedi::ForceKnockdown( idActor &caster, bool pull, bool strong, bool breakLock ) {
 	const bool academy = AcademyBehavior( );
 	if ( health <= 0 ||
-		 ( academy && jkx::LockedAnimationJK3( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ) ) {
+		 ( academy && ( jkx::LockedAnimationJK3( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ||
+						( spawnArgs.GetBool( "darkRosh" ) &&
+						  ( spawnArgs.GetBool( "waitingForTwins" ) ||
+							spawnArgs.GetInt( "twinInvincibleUntil" ) > gameLocal.time ) ) ) ) ) {
 		return;
 	}
 	if ( saberMoves.Paired( ) ) {
@@ -5206,6 +5259,12 @@ bool jkxJedi::ReceiveForceThrow( idActor &caster, bool pull, int rank ) {
 												  spawnArgs.GetInt( "twinInvincibleUntil" ) > gameLocal.time ) ) {
 			return true;
 		}
+		// NPCs can break a Drain grab by pushing their own captor. Pull
+		// has no such exception outside the earlier player-only branch.
+		if ( !pull && caster.spawnArgs.GetInt( "force_drain_grabbed" ) > gameLocal.time &&
+			 spawnArgs.GetInt( "force_drain_target" ) == gameLocal.GetSpawnId( &caster ) ) {
+			jkx::ForcePowerStopJK3( *this, jkx::campaignPower_t::Drain );
+		}
 	}
 	if ( !ResistJediThrow( caster, pull, rank ) ) {
 		ApplyThrowVelocity( caster, *this, pull, rank );
@@ -5223,11 +5282,7 @@ static bool LightningHandsFree( const idDict &args ) {
 bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	// Direct counters and autonomous requests share WP_ForcePowerUsable's
 	// hold check before facing or asking the opponent for a reaction.
-	static const jkx::forceActionSP_t action[] = { jkx::forceActionSP_t::Push,		jkx::forceActionSP_t::Pull,
-												   jkx::forceActionSP_t::Speed,		jkx::forceActionSP_t::Grip,
-												   jkx::forceActionSP_t::Lightning, jkx::forceActionSP_t::Throw };
-	static_assert( sizeof( action ) / sizeof( action[ 0 ] ) == FORCE_POWER_COUNT );
-	if ( rank <= 0 || jkx::ForceStartBlockedSP( *this, action[ power ] ) ) {
+	if ( rank <= 0 || ForceBlockedSP( power ) ) {
 		return false;
 	}
 	const forceMove_t &powerDef = forceMoves[ power ];
@@ -5316,6 +5371,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 			const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 			const int holdUntil = now + 1000 + JediRandomInt( 2001 + skill * 500 );
 			spawnArgs.SetInt( "holdLightning", holdUntil );
+			spawnArgs.SetInt( "attackDelay", holdUntil );
 			if ( lightningLoop ) {
 				animator.CurrentAnim( ANIMCHANNEL_TORSO )->SetCycleCount( -1 );
 			}
@@ -5498,7 +5554,7 @@ void jkxJedi::UpdateForcePower( ) {
 	reference.SetSpawnId( spawnArgs.GetInt( "npc_force_target" ) );
 	idActor	  *target = reference.GetEntity( );
 	const bool grip	  = spawnArgs.GetInt( "npc_force_channel" ) == FORCE_GRIP;
-	if ( !grip && aifl.scripted ) {
+	if ( aifl.scripted || CinematicOwnsBehavior( ) ) {
 		EndForceChannel( false );
 		return;
 	}
@@ -7117,20 +7173,23 @@ void jkxJedi::CombatTimersUpdate( idEntity &opponent ) {
 #include "../jk3sp/ai/JediSpecial.inl"
 #include "../jk3sp/ai/Kothos.inl"
 
+void jkxJedi::BeginCloseDrainJK3( idEntity &opponent ) {
+	spawnArgs.SetInt( "draining", gameLocal.time + 3000 );
+	spawnArgs.SetInt( "attackDelay", gameLocal.time + 3000 );
+	TryFootwork( opponent, false, 1 );
+}
+
 bool jkxJedi::CombatDistance( idEntity &opponent, bool holdingGrip ) {
 	const int now = gameLocal.time;
-	if ( AcademyBehavior( ) && !aifl.scripted && opponent.IsType( idActor::Type ) &&
-		 EnemyDistance( opponent ) < 128.0f ) {
-		const idAnimBlend *torso = opponent.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
-		const char		  *clip	 = torso->AnimFullName( );
-		if ( !idStr::Icmp( clip, "BOTH_SPINATTACK6" ) || !idStr::Icmp( clip, "BOTH_SPINATTACK7" ) ) {
-			if ( jkx::JediStartBackOffJK3( JediRandomInt, Rank( ) ) ) {
-				StartBackOffJK3( opponent, 1000, true );
-				return false;
-			}
-		}
+	if ( AcademyBehavior( ) && !aifl.scripted && EnemyDistance( opponent ) < 128.0f &&
+		 OpponentSpinningJK3( opponent ) && jkx::JediStartBackOffJK3( JediRandomInt, Rank( ) ) ) {
+		StartBackOffJK3( opponent, 1000, true );
+		return false;
 	}
-	if ( !holdingGrip && jk2::JediTimerActive( spawnArgs.GetInt( "gripping" ), now ) ) {
+	if ( holdingGrip ) {
+		return false;
+	}
+	if ( jk2::JediTimerActive( spawnArgs.GetInt( "gripping" ), now ) ) {
 		spawnArgs.SetInt( "gripping", 0 );
 		const int until = now + JediRandomInt( 1001 );
 		spawnArgs.SetInt( "attackDelay", until );
@@ -7138,8 +7197,16 @@ bool jkxJedi::CombatDistance( idEntity &opponent, bool holdingGrip ) {
 			gameLocal.Printf( "JEDI_GRIP_RECOVERY t=%d actor=%s attackUntil=%d\n", now, GetName( ), until );
 		}
 	}
-	const bool taunting =
-		jk2::JediTimerActive( spawnArgs.GetInt( "taunting" ), now ) && !SaberInFlight( ) && !holdingGrip;
+	if ( AcademyBehavior( ) ) {
+		if ( jkx::ActiveRank( *this, jkx::campaignPower_t::Drain ) > 1 ) {
+			return false;
+		}
+		if ( jk2::JediTimerActive( spawnArgs.GetInt( "draining" ), now ) ) {
+			spawnArgs.SetInt( "draining", 0 );
+			spawnArgs.SetInt( "attackDelay", now + JediRandomInt( 1001 ) );
+		}
+	}
+	const bool taunting	   = jk2::JediTimerActive( spawnArgs.GetInt( "taunting" ), now ) && !SaberInFlight( );
 	bool	   tauntAttack = false;
 	if ( taunting ) {
 		const idAnimBlend			  *torso	= animator.CurrentAnim( ANIMCHANNEL_TORSO );
@@ -7159,29 +7226,40 @@ bool jkxJedi::CombatDistance( idEntity &opponent, bool holdingGrip ) {
 		}
 	}
 	bool	   pullAttack = false;
-	if ( AcademyBehavior( ) && !taunting && !holdingGrip && !SaberInFlight( ) && !aifl.scripted &&
-		 !jkxSaberMoveController::IsPaired( &opponent ) && opponent.IsType( idActor::Type ) &&
-		 EnemyDistance( opponent ) <= 64.0f &&
-		 ( spawnArgs.GetBool( "no_ranged_fire" ) ||
-		   ( !idStr::Icmp( spawnArgs.GetString( "npc_type" ), "Yoda" ) && !JediRandomInt( 11 ) ) ) ) {
-		// SCF_DONT_FIRE forbids the saber, but leaves close defensive moves available.
+	const bool	academy	   = AcademyBehavior( );
+	const float reach	   = EnemyDistance( opponent );
+	if ( !taunting && !SaberInFlight( ) && !aifl.scripted && !jkxSaberMoveController::IsPaired( &opponent ) &&
+		 opponent.IsType( idActor::Type ) && reach <= 64 && !opponent.fl.notarget &&
+		 spawnArgs.GetInt( "lock_won_enemy" ) != gameLocal.GetSpawnId( &opponent ) ) {
+		const bool	 dontFire  = spawnArgs.GetBool( "no_ranged_fire" );
+		const bool	 defensive = dontFire || ( academy && !idStr::Icmp( spawnArgs.GetString( "npc_type" ), "Yoda" ) &&
+											   !JediRandomInt( 11 ) );
+		const bool	 drain	= academy && jkx::JediCanDrainCloseJK3( health, spawnArgs.GetInt( "max_health", "100" ),
+																	dontFire, spawnArgs.GetInt( "force_drain_level" ),
+																	spawnArgs.GetInt( "forcePower", "100" ) );
 		const idVec3 toward = opponent.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
-		if ( !JediRandomInt( 6 ) && toward.ToNormal( ) * viewAxis[ 0 ] > 0.2f ) {
-			if ( ( spawnArgs.GetBool( "no_ranged_fire" ) ||
-				   health * 4 < spawnArgs.GetInt( "max_health", "100" ) * 3 ) &&
-				 spawnArgs.GetInt( "force_drain_level" ) && spawnArgs.GetInt( "forcePower", "100" ) >= 20 &&
-				 now >= spawnArgs.GetInt( "force_drain_ready" ) && !JediRandomInt( 3 ) ) {
-				spawnArgs.SetInt( "draining", now + 3000 );
-				spawnArgs.SetInt( "attackDelay", now + 3000 );
-				return false;
+		const bool	 facing = toward.ToNormal( ) * viewAxis[ 0 ] > 0.2f;
+		if ( defensive ) {
+			// A forced retreat can still use Drain, a kick, or a defensive push.
+			if ( !JediRandomInt( 6 ) && facing ) {
+				if ( drain && !jkx::ForceStartBlockedSP( *this, jkx::forceActionSP_t::Drain ) && !JediRandomInt( 3 ) ) {
+					BeginCloseDrainJK3( opponent );
+					return false;
+				}
+				if ( academy && DecideKickJK3( opponent, true ) ) {
+					return false;
+				}
+				RequestEvasionPush( static_cast<idActor &>( opponent ) );
 			}
-			if ( DecideKickJK3( opponent, true ) ) {
-				return false;
-			}
-			RequestEvasionPush( static_cast<idActor &>( opponent ) );
+			TryFootwork( opponent, false, -1 );
+			return false;
 		}
-		TryFootwork( opponent, false );
-		return false;
+		// The ordinary close attempt checks availability only and precedes
+		// Kyle's grab, the scepter slam, a kick and ordinary saber footwork.
+		if ( drain && !JediRandomInt( 11 ) && facing ) {
+			BeginCloseDrainJK3( opponent );
+			return false;
+		}
 	}
 	if ( AcademyBehavior( ) && !taunting && !holdingGrip && TrySpecialJK3( opponent ) ) {
 		return false;
@@ -7194,6 +7272,9 @@ bool jkxJedi::CombatDistance( idEntity &opponent, bool holdingGrip ) {
 		return false;
 	}
 	const bool chosePower = !taunting && TryForcePower( pullAttack );
+	if ( spawnArgs.FindKey( "jediSpecial" ) ) {
+		return false;
+	}
 	// Jedi_CombatDistance keeps the legs working during ordinary torso cuts.
 	// Scripted full-body moves retain control of the movement goal.
 	if ( !taunting && ( SaberInFlight( ) || !counter ) && !aifl.scripted &&
@@ -7205,10 +7286,12 @@ bool jkxJedi::CombatDistance( idEntity &opponent, bool holdingGrip ) {
 	}
 	// Jedi_CombatDistance has a second Rage opportunity independent of the
 	// long-range Heal/Protect/Absorb choice.
-	if ( jkx::AcademyForce( *this ) && !aifl.scripted && spawnArgs.GetInt( "force_rage_level" ) > 0 &&
-		 !jkx::ActiveRank( *this, jkx::campaignPower_t::Rage ) &&
-		 spawnArgs.GetInt( "aggression", "3" ) > 5 + JediRandomInt( 11 ) &&
-		 health * 4 < spawnArgs.GetInt( "health", "100" ) * 3 && !JediRandomInt( 3 ) ) {
+	if ( jkx::AcademyForce( *this ) && !aifl.scripted &&
+		 jkx::JediRageCandidate( spawnArgs.GetInt( "aggression", "3" ), health,
+								 spawnArgs.GetInt( "max_health", spawnArgs.GetString( "health", "100" ) ),
+								 JediRandomInt( 11 ) ) &&
+		 !JediRandomInt( 3 ) && spawnArgs.GetInt( "force_rage_level" ) > 0 &&
+		 !jkx::ActiveRank( *this, jkx::campaignPower_t::Rage ) ) {
 		RageJK3( );
 	}
 	return tauntAttack || pullAttack;
@@ -7865,7 +7948,9 @@ void jkxJedi::ThinkNPC( ) {
 		}
 		combatJump			  = NULL;
 		// Jedi_Attack clears the attack buttons after Jedi_AttackDecide, including lock wins and parry counters.
-		if ( heldSaberInWater || spawnArgs.GetBool( "no_ranged_fire" ) ) {
+		if ( jkx::JediSuppressAttackSP( spawnArgs.GetBool( "no_ranged_fire" ), heldSaberInWater,
+										AcademyBehavior( ) && spawnArgs.GetInt( "force_heal_remaining" ) > 0,
+										spawnArgs.GetInt( "force_heal_level" ) ) ) {
 			if ( request != jk2::jediAttack_t::HOLD && DebugActions( ) ) {
 				gameLocal.Printf( "DUEL_ATTACK_SUPPRESSED t=%d actor=%s request=%d water=%d dontFire=%d\n",
 								  gameLocal.time, GetName( ), int( request ), int( heldSaberInWater ),
@@ -7874,7 +7959,7 @@ void jkxJedi::ThinkNPC( ) {
 			request = jk2::jediAttack_t::HOLD;
 		}
 		// Jedi_Attack clears forwardmove, rightmove, positive upmove and forceJumpCharge after Jedi_Combat.
-		if ( ordinary && !aifl.scripted && spawnArgs.GetBool( "no_enemy_chase" ) ) {
+		if ( ordinary && !aifl.scripted && ( spawnArgs.GetBool( "no_enemy_chase" ) || meditating ) ) {
 			spawnArgs.Delete( "chaseForwardUntil" );
 			const bool duelStep = move.moveCommand == MOVE_TO_POSITION &&
 								  spawnArgs.GetInt( "duel_step_enemy" ) == gameLocal.GetSpawnId( enemy );
@@ -7902,7 +7987,10 @@ void jkxJedi::ThinkNPC( ) {
 		}
 	} else if ( thinking ) {
 		ReadIncomingSwing( false );
-		if ( !hurt && !heldSaberInWater && !spawnArgs.GetBool( "no_ranged_fire" ) &&
+		if ( !hurt &&
+			 !jkx::JediSuppressAttackSP( spawnArgs.GetBool( "no_ranged_fire" ), heldSaberInWater,
+										 AcademyBehavior( ) && spawnArgs.GetInt( "force_heal_remaining" ) > 0,
+										 spawnArgs.GetInt( "force_heal_level" ) ) &&
 			 gameLocal.time < spawnArgs.GetInt( "duelAttackUntil" ) ) {
 			request = jk2::jediAttack_t::CUT;
 		}

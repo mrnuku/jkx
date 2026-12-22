@@ -65,3 +65,59 @@ int jkxMultiplayerPlayer::AbsorbConversionMP( jkxMultiplayerPlayer &target, int 
 	}
 	return residual;
 }
+
+// Server NPCs own cast availability and target acquisition. The receiving
+// player still owns immunity, counters, energy and all replicated responses.
+bool jkxMultiplayerPlayer::ArenaPowerTargetJK3MP( int rank ) const {
+	return gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 && rank > 0 && rank <= 3 && !spectating &&
+		   health > 0 && fl.takedamage && jkx::DuelOpponentMP( *this ) < 0;
+}
+
+void jkxMultiplayerPlayer::ReceiveThrowJK3MP( idActor &caster, int rank, bool pull ) {
+	if ( ArenaPowerTargetJK3MP( rank ) && caster.GetInstance( ) == GetInstance( ) &&
+		 AffectedByPowerMP( { true }, pull ? jkx::forceLoadout_t::Pull : jkx::forceLoadout_t::Push ) ) {
+		ApplyThrowFromMP( caster, rank, pull );
+	}
+}
+
+int jkxMultiplayerPlayer::ReceiveDrainJK3MP( int rank ) {
+	const int now = gameLocal.time;
+	if ( !ArenaPowerTargetJK3MP( rank ) || now <= 0 || predicted.forcePower <= 0 ||
+		 !AffectedByPowerMP( { true }, jkx::forceLoadout_t::Drain ) ) {
+		return 0;
+	}
+	const int amount		 = jkx::DrainAmountMP( rank, AbsorbConversionMP( *this, rank, 1 ) );
+	predicted.forcePower	 = Max( 0, predicted.forcePower - amount );
+	predicted.forceRegenTime = now + 800;
+	if ( jkx::DrainSoundMP( true, now, forcePowerSoundDebounce ) ) {
+		StartSound( "snd_drained", SND_CHANNEL_ANY, 0, true, NULL );
+		forcePowerSoundDebounce = now + 400;
+	}
+	// The caster heals the nominal drain even on the last point of reserve.
+	return amount;
+}
+
+void jkxMultiplayerPlayer::ReceiveLightningJK3MP( idActor &caster, int rank ) {
+	if ( !ArenaPowerTargetJK3MP( rank ) || caster.GetInstance( ) != GetInstance( ) ) {
+		return;
+	}
+	const idVec3 impact	   = GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	idVec3		 direction = impact - caster.GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	direction.Normalize( );
+	ApplyLightningFromMP( caster, rank, !idStr::Icmp( caster.spawnArgs.GetString( "npc_weapon" ), "WP_MELEE" ),
+						  direction, impact );
+}
+
+int jkxMultiplayerPlayer::ReceiveGripJK3MP( idActor &caster, int rank ) {
+	// ForcePowerUsableOn rejects an active Academy Absorb before
+	// DoGripAction can convert any reserve. A surviving cast keeps its rank.
+	if ( !ArenaPowerTargetJK3MP( rank ) || caster.GetInstance( ) != GetInstance( ) ||
+		 !AffectedByPowerMP( { true }, jkx::forceLoadout_t::Grip ) ) {
+		return 0;
+	}
+	gripOwner				 = &caster;
+	predicted.grippedUntil	 = gameLocal.time + 1000;
+	predicted.jetpack.active = false;
+	predicted.lifted		 = rank > 1;
+	return rank;
+}

@@ -457,6 +457,10 @@ public:
 	}
 
 	int ForceRank( const char *key ) const;
+	void ReceiveThrowJK3MP( idActor &caster, int rank, bool pull );
+	int ReceiveDrainJK3MP( int rank );
+	void ReceiveLightningJK3MP( idActor &caster, int rank );
+	int ReceiveGripJK3MP( idActor &caster, int rank );
 
 	bool GripCrippledJK3MP( ) const {
 		return GetGameTitle( ) == jkx::GAME_JK3 && predicted.grippedUntil > gameLocal.time;
@@ -588,7 +592,7 @@ private:
 	int								  gripSoundTime			   = 0;
 	int								  gripStarted			   = 0;
 	bool							  gripSqueezed			   = false;
-	idEntityPtr<jkxMultiplayerPlayer> gripOwner;
+	idEntityPtr<idActor>			  gripOwner;
 	int					   processedCommandTime		= 0;
 
 	// Weapon presentation only runs once. Keep charge admission for the
@@ -916,6 +920,11 @@ private:
 	void StartThrowGesture( bool pull, bool counter );
 	void ForceThrow( int rank, bool pull );
 	void ApplyThrow( jkxMultiplayerPlayer &target, int rank, bool pull );
+	void ApplyThrowFromMP( idActor &caster, int rank, bool pull );
+	void ApplyLightningFromMP( idActor &caster, int rank, bool melee, const idVec3 &direction,
+							   const idVec3 &impactPoint );
+	bool AffectedByPowerMP( const jkx::forceUseMP_t &use, int power );
+	bool ArenaPowerTargetJK3MP( int rank ) const;
 	jkx::forceUseMP_t ForceUse( ) const;
 	bool ForcePowerUsableOn( jkxMultiplayerPlayer &target, int power ) const;
 	bool CanStartForcePower( int power ) const;
