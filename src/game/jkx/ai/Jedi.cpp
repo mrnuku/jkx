@@ -6729,7 +6729,8 @@ float jkxJedi::UpdateBladeTravel( ) {
 		const idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 		const bool		   gesture =
 			idStr::Icmp( torso->AnimFullName( ), "BOTH_GESTURE1" ) == 0 && torso->GetEndTime( ) > gameLocal.time;
-		if ( !aifl.scripted && !gesture && CombatPhase( ) == READY && !saberMoves.Committed( ) ) {
+		if ( !aifl.scripted && !gesture && CombatPhase( ) == READY && !saberMoves.Committed( ) &&
+			 !( AcademyBehavior( ) && JediDrainGrabJK3( spawnArgs ) ) ) {
 			StartMove( active ? jkx::LS_DRAW : jkx::LS_PUTAWAY );
 		}
 		if ( DebugActions( ) ) {
@@ -7818,6 +7819,13 @@ void jkxJedi::ThinkNPC( ) {
 								  ( !SaberInFlight( ) || saberMoves.Paired( ) );
 	if ( saberMoves.UpdateSaberLock( *this, IsHidden( ) || aifl.scripted || saberDeactivated ) ) {
 		StopMove( MOVE_STATUS_DONE );
+		UpdateBlade( );
+		return;
+	}
+	// PM_Weapon returns for both participants before PM_WeaponLightsaber
+	// consumes saberMoveNext. Leave the blades off and the queued kick intact.
+	if ( AcademyBehavior( ) && JediDrainGrabJK3( spawnArgs ) ) {
+		UpdateForcePower( );
 		UpdateBlade( );
 		return;
 	}

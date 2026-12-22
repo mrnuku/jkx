@@ -5061,3 +5061,10 @@ BOTH_A7_SOULCAL with BOTH_A7_KICK_F at 117280 ms against a 119326 ms
 deadline. The jump_attack event fails the original early replacement
 check. Compare Academy special-move interruption eligibility in the
 Jedi attack and saber controller paths before changing that check.
+
+### J9 staff interruption
+
+The [Drain trace](jkx-jedi-source-inventory.md#j9-drain-and-committed-attacks)
+shows the grab reset the staff move before kick selection. Enforce
+weapon time at the incoming cast and leave the controller's interruption
+and blade-contact rules unchanged.
