@@ -998,9 +998,9 @@ bool idItem::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		return static_cast<jkxMultiplayerPlayer *>( player )->PickupArenaItem( spawnArgs );
 	}
 
-	if ( jkx::IsLooseCampaignItem( spawnArgs ) &&
+	if ( ( jkx::IsLooseCampaignItem( spawnArgs ) || spawnArgs.GetBool( "saberDrop" ) ) &&
 		 !idStr::Icmp( spawnArgs.GetString( "source_classname" ), "weapon_saber" ) ) {
-		return jkx::PickupSaber( *player, spawnArgs, updateHud );
+		return jkx::PickupSaber( *player, spawnArgs, updateHud, GetPhysics( )->GetOrigin( ) );
 	}
 
 	const int battery = spawnArgs.GetInt( "battery_pickup" );

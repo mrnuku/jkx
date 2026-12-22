@@ -17,6 +17,8 @@ public:
 
 	// Game-only contents bit for Outcast saber guards.
 	static constexpr int HELD_GUARD_CONTENTS = BIT( 28 );
+	static constexpr int FLIGHT_GUARD_ID	 = 16;
+	static void UpdateFlightGuardMP( idPlayer &actor, const idVec3 &position, bool active );
 	static bool IgnoreRearBolt( const idEntity *wielder, const idEntity &moving );
 
 	static int FlyingHiltMask( bool lit ) {
@@ -214,6 +216,7 @@ private:
 	};
 
 	bladeHistory_t histories[ 16 ];
+	idClipModel	   flightGuard;
 	void UpdateGuardClip( idActor &actor, const idVec3 &base, const idVec3 &tip, bool defending, int bladeIndex );
 	void SetSaberMove( jkx::saberMoveName_t newMove );
 	jkx::saberMoveName_t current	= jkx::LS_READY;

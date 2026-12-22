@@ -9,6 +9,7 @@ public:
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 	static void Release( idActor &owner, const idDict &flight, const char *model );
+	static bool Relocate( idPlayer &owner, const idVec3 &position );
 	static bool Take( idPlayer &owner, idDict &flight );
 
 private:

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../mp/SaberFlight.h"
+
 namespace jkx {
 // Raven JK2MP PM_WeaponLightsaber, saberFirstThrown and saberBackToOwner.
 // Command times are milliseconds. Speed is in world units per second.
@@ -40,11 +42,15 @@ struct saberThrow_t {
 		steerTime = 0;
 	}
 
-	int SteeringSpeed( int now, bool attack ) {
+	constexpr int SteeringSpeed( int now, bool attack, bool academy = false, float distance = 0 ) {
 		if ( !rank || now < steerTime ) {
 			return 0;
 		}
 		if ( returning ) {
+			if ( academy ) {
+				steerTime = now + ( rank >= 3 ? 1 : 51 );
+				return ReturnSpeedJK3MP( rank, distance );
+			}
 			const bool fast = attack && rank == 3;
 			// Both retail callbacks require speed < level.time. Store
 			// the first eligible millisecond for the inclusive check above.

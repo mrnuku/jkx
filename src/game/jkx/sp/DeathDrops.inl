@@ -3,6 +3,7 @@
 #include "weapon/ThermalDrop.h"
 #include "../weapon/BoltProjectile.h"
 #include "../weapon/SaberBlade.h"
+#include "../weapon/SaberPickup.h"
 
 namespace jkx {
 
@@ -47,6 +48,21 @@ static void DropThermal( idActor &actor, rvWeapon *weapon ) {
 
 static void DropDeathSaber( idActor &actor, rvWeapon *weapon, hitLoc_t hit, const char *damage ) {
 	const bool academy = actor.GetGameTitle( ) == GAME_JK3;
+	if ( academy && cvarSystem->GetCVarBool( "g_saberPickuppableDroppedSabers" ) ) {
+		// The separate flight object takes care of a primary already in the air.
+		const bool	 airborne = actor.IsType( jkxJedi::Type ) ? static_cast<jkxJedi &>( actor ).SaberInFlight( )
+															  : actor.spawnArgs.GetBool( "saber_inflight" );
+		const idVec3 velocity = actor.GetPhysics( )->GetLinearVelocity( );
+		for ( int slot = airborne ? 2 : 1; slot <= 2; ++slot ) {
+			const jointHandle_t hand = actor.GetAnimator( )->GetJointHandle( slot == 1 ? "rhand" : "lhand" );
+			idVec3				point;
+			idMat3				axis;
+			if ( hand != INVALID_JOINT && actor.GetJointWorldTransform( hand, gameLocal.time, point, axis ) ) {
+				DropSaberItemJK3( actor, slot, point, velocity, NULL );
+			}
+		}
+		return;
+	}
 	if ( actor.spawnArgs.GetBool( "saber_hand_finisher" ) ||
 		 ( ReserveSaberForCut( academy, hit ) && idStr::FindText( damage, "saber", false ) >= 0 &&
 		   actor.GetRenderEntity( )->hModel == actor.GetAnimator( )->ModelHandle( ) ) ) {

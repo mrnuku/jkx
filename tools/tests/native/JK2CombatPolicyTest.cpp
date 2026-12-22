@@ -7,6 +7,11 @@
 #include "src/game/jkx/entity/WeatherPolicy.h"
 #include "CloudTest.inl"
 #include "src/game/jkx/weapon/SaberPickup.h"
+static_assert( jkx::ExchangeHandJK3( false, false, false, false ) == 1 );
+static_assert( jkx::ExchangeHandJK3( true, false, false, true ) == 2 );
+static_assert( jkx::ExchangeHandJK3( true, false, true, true ) == 1 );
+static_assert( jkx::ExchangeHandJK3( true, false, true, false ) == 2 );
+static_assert( jkx::ExchangeHandJK3( true, true, true, false ) == 1 );
 
 // Raven's Pickup_Saber checks the old hilt only if it was owned. The later
 // OpenJK first-pickup override is absent from the Academy release.
@@ -1685,6 +1690,9 @@ static_assert( CheckSaberSpeedReplayMP( ) );
 #include "SaberPressureMPTest.inl"
 #include "SaberPressureSPTest.inl"
 #include "SaberEntryS7Test.inl"
+#include "S8SharedTest.inl"
+#include "S8SPTest.inl"
+#include "S8MPTest.inl"
 #include "SaberReleaseMPTest.inl"
 #include "SaberMissileJK3MPTest.inl"
 #include "SaberGuardMPTest.inl"

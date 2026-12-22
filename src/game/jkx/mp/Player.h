@@ -45,6 +45,7 @@ struct saberFlight_t : saberThrow_t {
 
 	void BeginReturn( int now ) {
 		Return( );
+		velocity.Zero( );
 		turnTime	 = now;
 		turnPosition = position;
 	}
@@ -368,6 +369,8 @@ public:
 
 	jkx::saberMoveName_t SaberBlockQuadrant( const idVec3 &point ) const;
 	bool KnockSaberOutJK3MP( const idVec3 &base, const idVec3 &velocity, bool duelLoss = false );
+	bool SmashThrownSaberJK3MP( idPlayer &attacker, int damage, bool extraDefense );
+	bool SpinningHiltMP( );
 	void RecordSaberGuard( int move ) {
 		guardTime = gameLocal.time;
 		guardMove = move;
@@ -701,6 +704,7 @@ private:
 	int					  retrieveAfter = 0;
 	void CheckThrownSaberDamage( int touched, float distance );
 	bool BlockThrownSaber( const idVec3 &point );
+	bool DeflectHiltJK3MP( idPlayer &defender );
 
 	struct bladeCommand_t : jkx::saberTraceCommand_t {
 		idVec3 base;
