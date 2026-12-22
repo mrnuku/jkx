@@ -1,4 +1,5 @@
 #include "Q3Arena.h"
+#include "Q3RavenGroup.h"
 #include "../../idlib/Lexer.h"
 
 namespace q3converter {
@@ -221,12 +222,20 @@ bool ReadSiegeClass( const char *text, int length, siegeClass_t &out ) {
 	}
 	idToken key;
 	idToken value;
-	while ( lexer.ReadToken( &key ) && key.Icmp( "ClassInfo" ) ) {
-		if ( !lexer.ReadToken( &value ) ) {
+	while ( lexer.ReadToken( &key ) ) {
+		if ( key == "{" || key == "}" || !lexer.ReadToken( &value ) || value == "}" ) {
 			return false;
 		}
+		if ( value == "{" ) {
+			if ( !key.Icmp( "ClassInfo" ) ) {
+				break;
+			}
+			if ( !lexer.SkipBracedSection( false ) ) {
+				return false;
+			}
+		}
 	}
-	if ( !lexer.CheckTokenString( "{" ) ) {
+	if ( key.Icmp( "ClassInfo" ) || value != "{" ) {
 		return false;
 	}
 	siegeClass_t entry;
@@ -252,8 +261,14 @@ bool ReadSiegeClass( const char *text, int length, siegeClass_t &out ) {
 			out = entry;
 			return true;
 		}
-		if ( key == "{" || !lexer.ReadToken( &value ) || value == "}" || value == "{" ) {
+		if ( key == "{" || !lexer.ReadToken( &value ) || value == "}" ) {
 			return false;
+		}
+		if ( value == "{" ) {
+			if ( !lexer.SkipBracedSection( false ) ) {
+				return false;
+			}
+			continue;
 		}
 		if ( !key.Icmp( "name" ) ) {
 			if ( !entry.name.IsEmpty( ) || !SiegeDisplayName( value ) ) {
@@ -361,7 +376,10 @@ bool ReadSiegeTeam( const char *text, int length, siegeTeam_t &out ) {
 		}
 		if ( value == "{" ) {
 			if ( classes || closed || key.Icmp( "Classes" ) ) {
-				return false;
+				if ( !lexer.SkipBracedSection( false ) ) {
+					return false;
+				}
+				continue;
 			}
 			classes = true;
 		} else if ( classes && !key.Icmpn( "class", 5 ) ) {
@@ -409,6 +427,7 @@ bool ReadSiege( const char *text, int length, arena_t &arena ) {
 		idToken			  value;
 		idStr			  group;
 		int				  depth		= 0;
+		bool			  teams		= false;
 		siegeSide_t		 *side		= NULL;
 		siegeObjective_t *objective = NULL;
 		while ( lexer.ReadToken( &key ) ) {
@@ -428,30 +447,39 @@ bool ReadSiege( const char *text, int length, arena_t &arena ) {
 				return false;
 			}
 			if ( value == "{" ) {
-				if ( ++depth > 2 ) {
-					return false;
-				}
-				if ( depth == 1 ) {
+				// BG_SiegeGetValueGroup selects the first matching sibling.
+				// Other groups can contain arbitrary nested UI metadata.
+				if ( !depth ) {
 					group = key;
+					if ( !pass && !teams && !group.Icmp( "Teams" ) ) {
+						teams = true;
+						depth = 1;
+						continue;
+					}
 					if ( pass ) {
 						for ( siegeSide_t &candidate : sides ) {
-							if ( !candidate.name.Icmp( group ) ) {
-								if ( candidate.present ) {
-									return false;
-								}
+							if ( !candidate.present && !candidate.name.Icmp( group ) ) {
 								side		  = &candidate;
 								side->present = true;
 							}
 						}
 					}
-				} else if ( side ) {
-					int index;
-					if ( key.Icmpn( "Objective", 9 ) || !SiegeNumber( key.c_str( ) + 9, index ) || index < 1 ||
-						 index > 16 || side->objectives[ index - 1 ].present ) {
-						return false;
+					if ( side ) {
+						depth = 1;
+						continue;
 					}
-					objective		   = &side->objectives[ index - 1 ];
-					objective->present = true;
+				} else if ( depth == 1 && side && !key.Icmpn( "Objective", 9 ) ) {
+					int index;
+					if ( SiegeNumber( key.c_str( ) + 9, index ) && index >= 1 && index <= 16 &&
+						 !side->objectives[ index - 1 ].present ) {
+						objective		   = &side->objectives[ index - 1 ];
+						objective->present = true;
+						depth			   = 2;
+						continue;
+					}
+				}
+				if ( !SkipRavenGroup( lexer ) ) {
+					return false;
 				}
 				continue;
 			}
