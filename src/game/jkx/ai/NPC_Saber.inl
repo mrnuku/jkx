@@ -154,7 +154,7 @@ void jkxNPC::PickupSaberSP( const idDict &item ) {
 			spawnArgs.SetBool( "weapon_none", false );
 			spawnArgs.SetBool( "saber_equipped", true );
 			spawnArgs.Set( "npc_weapon", "wp_saber" );
-			spawnArgs.Set( "weapon_attack", "saber" );
+			ChangeWeaponSP( "saber" );
 			spawnArgs.SetBool( "pickupNoRanged", spawnArgs.GetBool( "no_ranged_fire" ) );
 			spawnArgs.SetBool( "no_ranged_fire", true );
 		}

@@ -767,6 +767,23 @@ void jkxNPC::CheckScoutArrival( ) {
 	spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::STAND_AND_SHOOT ) );
 }
 
+// Only persistent BS_SEARCH transitions invoke NPC_BSRunAndShoot. The
+// standalone BS_STAND_AND_SHOOT function has no dispatcher in either game.
+void jkxNPC::RunAndShootSP( ) {
+	if ( gameLocal.isMultiplayer || !jkxNPC::CheckForEnemy( true, true ) || !enemy.ent ) {
+		return;
+	}
+	const bool duck = spawnArgs.GetInt( "duckDebounceTime" ) > gameLocal.time;
+	if ( duck && !move.fl.crouching ) {
+		SetCombatPointCrouch( true );
+		spawnArgs.SetBool( "squadDuck", true );
+	}
+	// NPC_StandTrackAndShoot is called with canDuck=false here. A preexisting
+	// duck alone relaxes the stationary test. NPC_CheckCanAttack never raises
+	// cantHitEnemyCounter, so its monitor cannot initiate pursuit on a miss.
+	CanAttackEnemy( *enemy.ent.GetEntity( ), !duck );
+}
+
 void jkxNPC::UpdateInfantryCombat( ) {
 	jk2::squad_t *group = jk2::CombatSquad( *this );
 	if ( group ) {

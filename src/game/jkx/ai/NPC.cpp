@@ -2295,8 +2295,15 @@ void jkxNPC::UpdateWaypointOrder( ) {
 	const bool scan =
 		academy ? spawnArgs.GetBool( "look_for_enemies", "1" ) && EnemySideSP( *this ) != AITEAM_NEUTRAL : search;
 	const bool arena = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3;
+	if ( academy && search ) {
+		// Academy polls danger here but leaves the response to the next behavior.
+		jkx::CheckAlertEvents( *this, -1, jkx::alertLevel_t::DANGER, false );
+	}
 	if ( scan && ( arena ? CheckClassicEnemyJK3MP( ) : ( enemy.ent || CheckForEnemy( true, false ) ) ) ) {
 		EndSearch( academy ? "bs_default" : "bs_hunt_and_kill" );
+		if ( !arena && search && jkx::SearchFiresSP( temporary, academy, false ) ) {
+			RunAndShootSP( );
+		}
 		return;
 	}
 	if ( academy && UpdateJumpEdgeJK3( ) ) {
@@ -2340,6 +2347,9 @@ void jkxNPC::UpdateWaypointOrder( ) {
 		const int current = SearchNode( goal );
 		if ( search && current < 0 ) {
 			EndSearch( "bs_stand_guard" );
+			if ( !arena && jkx::SearchFiresSP( temporary, academy, true ) ) {
+				RunAndShootSP( );
+			}
 			return;
 		}
 		if ( search && current == home && spawnArgs.GetBool( "searchHomePending" ) ) {
@@ -2930,7 +2940,11 @@ bool jkxNPC::ReadSightPose( idVec3 &eyes, idVec3 *forward, bool centerOnHull ) {
 idVec3 jk2::ActorHeadSpot( idActor &actor ) {
 	idVec3 point = actor.GetEyePosition( );
 	if ( actor.IsType( jkxNPC::Type ) ) {
-		static_cast<jkxNPC &>( actor ).ReadSightPose( point, NULL );
+		if ( static_cast<jkxNPC &>( actor ).ReadSightPose( point, NULL ) &&
+			 !idStr::Icmp( actor.spawnArgs.GetString( "npc_class" ), "atst" ) ) {
+			// CalcEntitySpot raises only the animated walker eye, never its hull fallback.
+			point -= actor.GetPhysics( )->GetGravityNormal( ) * 28.0f;
+		}
 	}
 	return point;
 }
@@ -4242,7 +4256,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		CancelWeaponCharge( );
 		Disarm( );
 		const jkx::weapon_t laser = jkx::weapon_t::WP_BOT_LASER;
-		spawnArgs.Set( "weapon_attack", jkxWeaponFire::AttackName( laser ) );
+		ChangeWeaponSP( jkxWeaponFire::AttackName( laser ) );
 		spawnArgs.SetBool( "weapon_none", false );
 		spawnArgs.SetInt( "npc_weapons", jkx::NPCWeaponBit( laser ) );
 		jkx::SetNPCAmmo( spawnArgs, laser, 999 );
@@ -4944,6 +4958,21 @@ bool jk2::InKnockdown( const idAnimBlend &legs, int now ) {
 	return false;
 }
 
+void jkxNPC::ChangeWeaponSP( const char *attackName ) {
+	// ChangeWeapon resets even when a script reissues the same weapon.
+	// Ammo stays in the shared ammoIndex pool and is read on the next shot.
+	// A burst queued before a switch must not resume on switching back.
+	CancelWeaponCharge( );
+	CancelScriptedShots( );
+	CancelEvents( &AI_CombatE11Shot );
+	spawnArgs.Delete( "authored_e11_next" );
+	spawnArgs.Delete( "shotTime" );
+	spawnArgs.Delete( "burstCount" );
+	if ( attackName ) {
+		spawnArgs.Set( "weapon_attack", attackName );
+	}
+}
+
 bool jkxNPC::EquipBlaster( bool pistol ) {
 	const char *attachmentDef =
 		pistol ? spawnArgs.GetString( "pistol_attachment" )
@@ -4957,12 +4986,12 @@ bool jkxNPC::EquipBlaster( bool pistol ) {
 		gameLocal.Warning( "JKX_BLASTER_UNAVAILABLE on '%s'", GetName( ) );
 		return false;
 	}
-	bool held = false;
+	idEntity *held = NULL;
 	for ( int i = 0; i < attachments.Num( ); ++i ) {
-		const idEntity *attachment = attachments[ i ].ent.GetEntity( );
-		if ( attachment != NULL && attachment->GetBindMaster( ) == this && !attachment->IsHidden( ) &&
+		idEntity *attachment = attachments[ i ].ent.GetEntity( );
+		if ( attachment != NULL && attachment->GetBindMaster( ) == this && !attachment->EventIsPosted( &EV_Remove ) &&
 			 idStr::Icmp( attachment->GetEntityDefName( ), attachmentDef ) == 0 ) {
-			held = true;
+			held = attachment;
 			break;
 		}
 	}
@@ -4976,9 +5005,18 @@ bool jkxNPC::EquipBlaster( bool pistol ) {
 			return false;
 		}
 		Attach( attachment );
+		held = attachment;
 	}
 	ReleasePickupSaber( );
-	spawnArgs.Set( "weapon_attack", pistol ? "bryar" : "e11" );
+	for ( int i = 0; i < attachments.Num( ); ++i ) {
+		idEntity *other = attachments[ i ].ent.GetEntity( );
+		if ( other && other != held && other->GetBindMaster( ) == this &&
+			 other->spawnArgs.GetBool( "weapon_attachment" ) ) {
+			other->Hide( );
+		}
+	}
+	held->Show( );
+	ChangeWeaponSP( pistol ? "bryar" : "e11" );
 	spawnArgs.SetBool( "weapon_none", false );
 	ForceTacticalUpdate( );
 	return true;
@@ -5188,7 +5226,7 @@ bool jkxNPC::EquipPickupWeapon( jkx::weapon_t weapon ) {
 		if ( actionRangedAttack.fl.disabled || !actionRangedAttack.anims.Num( ) || !EnsureWeaponAttachment( attack ) ) {
 			return false;
 		}
-		spawnArgs.Set( "weapon_attack", attack );
+		ChangeWeaponSP( attack );
 		spawnArgs.SetBool( "weapon_none", false );
 		ForceTacticalUpdate( );
 	}
@@ -5461,9 +5499,7 @@ void jkxNPC::Disarm( ) {
 		// Forget ownership, not the ammo pool. Otherwise a full reserve
 		// rejects recovery of the lost gun as a redundant pickup.
 		spawnArgs.SetInt( "npc_weapons", spawnArgs.GetInt( "npc_weapons" ) & ~bit );
-		CancelWeaponCharge( );
-		CancelScriptedShots( );
-		CancelEvents( &AI_CombatE11Shot );
+		ChangeWeaponSP( NULL );
 		spawnArgs.Delete( "e11_drop" );
 		spawnArgs.Delete( "def_dropsItemE11" );
 		spawnArgs.SetBool( "weapon_none", true );

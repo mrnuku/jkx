@@ -1744,9 +1744,16 @@ static_assert( jkx::AllyJediDelay( 4501 ) == 500 );
 #include "N4MPTest.inl"
 #include "N4SPTest.inl"
 #include "N4SharedTest.inl"
+#include "N5SharedTest.inl"
+#include "N5SPTest.inl"
+#include "N5MPTest.inl"
 #include "../../../src/game/jkx/sp/ai/Patrol.h"
 #include "../../../src/game/jkx/entity/TriggerPolicy.h"
 static_assert( jkx::GuardScan( 0.499f ) && !jkx::GuardScan( 0.5f ) );
+static_assert( jkx::SearchFiresSP( false, false, false ) );
+static_assert( !jkx::SearchFiresSP( false, true, false ) );
+static_assert( !jkx::SearchFiresSP( true, false, true ) );
+static_assert( jkx::SearchFiresSP( false, true, true ) );
 static_assert( !jkx::PatrolDue( 1100, jkx::PatrolDeadline( 1000, 0.1f ) ) );
 static_assert( jkx::PatrolDue( 1101, jkx::PatrolDeadline( 1000, 0.1f ) ) );
 static_assert( jkx::SleepInterval( true, 2, true ) == 50 );

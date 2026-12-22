@@ -1,3 +1,5 @@
+#include "../../combat/BoltRange.h"
+
 // Raven Academy AI_Jedi.cpp. Native actor animation owns the length of each phase.
 bool jkxJedi::StartSpecialJK3( const char *clip, const char *sound, int extra ) {
 	if ( !StartPhase( RECOVER, clip, false, false ) ) {
@@ -33,14 +35,17 @@ void jkxJedi::EndSpecialJK3( ) {
 	spawnArgs.Delete( "scepterSlamDone" );
 }
 
-static bool KyleCanDoGrab( jkxJedi &self, idEntity &enemy, float handDistance ) {
-	const idVec3 delta = enemy.GetPhysics( )->GetOrigin( ) - self.GetPhysics( )->GetOrigin( );
+static bool KyleCanDoGrab( jkxJedi &self, idEntity &enemy, float handDistance, bool inPain = false ) {
+	if ( !enemy.IsType( idActor::Type ) ) {
+		return false;
+	}
+	const idVec3 delta = jkx::OutcastActorOrigin( static_cast<idActor &>( enemy ) ) - jkx::OutcastActorOrigin( self );
 	return jkx::ForceClass( self, "kyle" ) && ( self.spawnArgs.GetInt( "spawnflags" ) & 1 ) &&
 		   self.spawnArgs.GetInt( "grabEnemyDebounce" ) <= gameLocal.time && enemy.health > 0 &&
-		   enemy.IsType( idActor::Type ) && self.GetPhysics( )->HasGroundContacts( ) &&
-		   enemy.GetPhysics( )->HasGroundContacts( ) && !jkxSaberMoveController::IsPaired( &enemy ) &&
+		   self.GetPhysics( )->HasGroundContacts( ) && enemy.GetPhysics( )->HasGroundContacts( ) &&
+		   !jkxSaberMoveController::IsPaired( &enemy ) &&
 		   !jk2::InKnockdown( *enemy.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) &&
-		   jkx::KyleGrabRange( delta.LengthSqr( ), delta.z, handDistance );
+		   jkx::KyleGrabRange( delta.LengthSqr( ), delta.z, handDistance, inPain );
 }
 
 bool jkxJedi::TrySpecialJK3( idEntity &opponent ) {
@@ -219,12 +224,13 @@ bool jkxJedi::InSpecialMoveJK3( ) {
 	if ( clip == "BOTH_KYLE_GRAB" && remaining <= 200 ) {
 		idEntity		   *enemy = GetEnemy( );
 		idVec3				hand;
-		idMat3				axis;
-		const jointHandle_t joint = animator.GetJointHandle( "rhand" );
 		const bool			caught =
-			enemy && gameLocal.GetSpawnId( enemy ) == spawnArgs.GetInt( "grabTarget" ) && !SaberInFlight( ) &&
-			joint != INVALID_JOINT && GetJointWorldTransform( joint, gameLocal.time, hand, axis ) &&
-			KyleCanDoGrab( *this, *enemy, ( hand - enemy->GetPhysics( )->GetAbsBounds( ).GetCenter( ) ).Length( ) );
+			enemy && enemy->IsType( idActor::Type ) &&
+			gameLocal.GetSpawnId( enemy ) == spawnArgs.GetInt( "grabTarget" ) && !SaberInFlight( ) &&
+			jkx::GetBoltPosition( *this, "*r_hand", "rhand", hand ) &&
+			KyleCanDoGrab( *this, *enemy,
+						   ( hand - jkx::OutcastActorOrigin( *static_cast<idActor *>( enemy ) ) ).Length( ),
+						   GetPainDebounceTime( ) > gameLocal.time );
 		EndSpecialJK3( );
 		if ( aifl.scripted ) {
 			ScriptedStop( );

@@ -20,6 +20,5 @@ private:
 	void Howl( );
 	void SpeakHowler( );
 	void StopHowl( );
-	bool Bolt( const char *name, idVec3 &origin );
 	void Gait( const char *name );
 };

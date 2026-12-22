@@ -90,6 +90,8 @@ public:
 
 	jk2::jediRank_t Rank( ) const;
 
+	float CurrentBladeLength( ) const;
+
 protected:
 	void OnDeath( ) override;
 	void Event_PostSpawn( ) override;
@@ -101,6 +103,9 @@ protected:
 	bool UpdateRunStatus( ) override;
 
 private:
+	bool AttackRollJK3( bool attack );
+	bool TryForwardRollJK3( bool landing, bool running );
+	bool StartRollJK3( const char *clip, int hold );
 	bool PlayControlledTaunt( const char *clip );
 	enum phase_t {
 		READY,
@@ -289,7 +294,6 @@ private:
 	bool ReadBlade( idVec3 &base, trace_t &trace, float length );
 	bool ReadBlade( idVec3 &base, trace_t &trace );
 	float MaxBladeLength( ) const;
-	float CurrentBladeLength( ) const;
 	bool heldSaberInWater = false;
 
 

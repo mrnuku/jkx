@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../combat/HitRegion.h"
+#include "../combat/BoltRange.h"
 
 namespace jkx {
 
@@ -44,25 +45,8 @@ inline hitWeight_t HitWeight( hitLoc_t location, jointHandle_t joint = INVALID_J
 }
 
 inline bool NearHitMarker( idActor &actor, const char *name, const idVec3 &point, float radius ) {
-	const idRenderModel *model = actor.GetAnimator( )->ModelHandle( );
-	const idDict *markers = model ? gameLocal.FindEntityDefDict( va( "hitMarkers/%s", model->Name( ) ), false ) : NULL;
-	const int	  count	  = markers ? markers->GetInt( name ) : 0;
-	if ( count < 1 || count > 4 ) {
-		return false;
-	}
-	idVec3 center = vec3_origin;
-	for ( int i = 0; i < count; ++i ) {
-		const char		   *bone  = markers->GetString( va( "%s_joint%d", name, i ) );
-		const jointHandle_t joint = actor.GetAnimator( )->GetJointHandle( bone );
-		idVec3				origin;
-		idMat3				axis;
-		if ( joint == INVALID_JOINT || !actor.GetJointWorldTransform( joint, gameLocal.time, origin, axis ) ) {
-			return false;
-		}
-		const idVec3 offset = markers->GetVector( va( "%s_offset%d", name, i ) );
-		center += ( origin + offset * axis ) * markers->GetFloat( va( "%s_weight%d", name, i ) );
-	}
-	return ( center - point ).LengthSqr( ) < radius * radius;
+	idVec3 center;
+	return HitMarkerPosition( actor, name, center ) && ( center - point ).LengthSqr( ) < radius * radius;
 }
 
 inline hitWeight_t HumanoidHitWeight( idActor &actor, const char *surface, const idVec3 &point, bool saber ) {
