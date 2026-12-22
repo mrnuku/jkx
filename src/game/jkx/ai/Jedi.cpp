@@ -434,6 +434,14 @@ void jkxJedi::Spawn( ) {
 			return;
 		}
 	}
+	const bool outcastJedi =
+		team == TEAM_MARINE
+			? ( !idStr::Icmp( kind, "jedi" ) || !idStr::Icmp( kind, "luke" ) )
+			: team == TEAM_STROGG && ( !idStr::Icmp( kind, "tavion" ) || !idStr::Icmp( kind, "reborn" ) ||
+									   !idStr::Icmp( kind, "desann" ) || IsShadowtrooper( ) );
+	if ( academy || outcastJedi ) {
+		jkx::JediClearTimers( spawnArgs, jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ), gameLocal.time );
+	}
 	hilt = CreateSaberHilts( );
 	if ( AcademyBehavior( ) && spawnArgs.GetBool( "sithSword" ) ) {
 		spawnArgs.SetInt( "swordCharges", 2 * idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) );

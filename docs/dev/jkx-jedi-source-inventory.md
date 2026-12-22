@@ -1414,3 +1414,18 @@ hilt return, J6 Rage and J9 numbered voice aliases in Q3ArenaNPC. Check
 that idle taunts only run after legal attack refusal, and that victory
 erosion spends three points after return. Recheck authored timer resets
 against a fresh actor. No client prediction or multiplayer wire changes.
+
+## J1 saber timers
+
+NPC_SetMiscDefaultData calls Jedi_ClearTimers after saber setup. The
+Outcast campaign gates the call by team and class. Academy SP uses the
+equipped hilt and the MP server checks the current weapon after loadout.
+The shared operation resets 21 deadlines at the current tick. Both Academy
+paths add Grip and Drain. Only Academy SP adds special evasion. An explicit
+deadline is still active at equality. JK2MP has no corresponding NPC path.
+
+The fixture supplies stale deadlines, checks all four variant write counts
+and verifies the first permitted roam draw one tick after initialization.
+J5 and J6 own the remaining MP combat pressure and event checks once
+server hilt reach, accepted attacks and Rage are available. J9 should
+compare a fresh actor, a delayed spawn and a mid-combat reload.
