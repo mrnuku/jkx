@@ -510,6 +510,8 @@ void jkxNPC::ThinkJK3MP( ) {
 			const char *kind = spawnArgs.GetString( "npc_class" );
 			if ( jkx::ArenaBeast( kind ) ) {
 				BeastBehaviorJK3MP( !idStr::Icmp( kind, "rancor" ) );
+			} else if ( !idStr::Icmp( kind, "bobafett" ) ) {
+				BobaBehaviorJK3MP( );
 			} else {
 				PerceptionJK3MP( );
 				UpdateGoalJK3MP( );

@@ -199,6 +199,11 @@ protected:
 	int					  blockedCheckJK3MP	 = 0;
 	void Event_BeginJK3MP( );
 	void ThinkJK3MP( );
+	void BobaBehaviorJK3MP( );
+	bool BobaTryJumpJK3MP( idEntity &target, const idVec3 &spot );
+	void BobaFlyJK3MP( idEntity &target, const idVec3 &spot, bool visible );
+	void BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool visible, bool sniper );
+	void BobaFlameJK3MP( );
 	bool CreatureBehaviorJK3MP( );
 	void BeastBehaviorJK3MP( bool rancor );
 	void BeastAttackJK3MP( bool rancor, float distance, bool charge );

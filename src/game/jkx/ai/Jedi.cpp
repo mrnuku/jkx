@@ -6072,8 +6072,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasi
 	// Outcast computes shotVel with ps.gravity, but evaluates TR_GRAVITY with g_gravity.
 	const float		   actorGravity = -physics->GetGravity( ).z;
 	const float		   worldGravity = g_gravity.GetFloat( );
-	const float ( &speeds )[ 7 ]	= chaseSpeeds;
-	const int		   count		= sizeof( speeds ) / sizeof( speeds[ 0 ] );
+	const int		   count		= sizeof( chaseSpeeds ) / sizeof( chaseSpeeds[ 0 ] );
 	const int		   preferred	= PreferredChaseArc( origin, landing, goalEntity, actorGravity, worldGravity );
 	// Validate the preferred flight with the native hull. If obstructed, try the other speeds in order.
 	for ( int candidate = -1; candidate < count; ++candidate ) {
@@ -6081,7 +6080,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasi
 			continue;
 		}
 		const int	attempt	 = candidate < 0 ? preferred : candidate;
-		const float duration = ( landing - origin ).Length( ) / speeds[ attempt ];
+		const float duration = ( landing - origin ).Length( ) / chaseSpeeds[ attempt ];
 		if ( duration <= 0.0f ) {
 			continue;
 		}
@@ -6106,7 +6105,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasi
 			if ( segment.fraction < 1.0f ) {
 				const bool walkable = !( segment.c.contents & CONTENTS_MONSTERCLIP ) && segment.c.normal.z > 0.7f;
 				const bool close	= ( segment.endpos - landing ).LengthSqr( ) < 4096.0f;
-				const bool last		= attempt + 1 == int( sizeof( speeds ) / sizeof( speeds[ 0 ] ) );
+				const bool last		= attempt + 1 == count;
 				// Jedi_Jump launches its final shotVel when every approach is blocked.
 				// Accept a short landing when this hull actually intercepts a walkable surface.
 				const bool hitGoal = goalEntity && gameLocal.GetTraceEntity( segment ) == goalEntity;
@@ -6133,7 +6132,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasi
 		}
 		// Jedi_Jump retains the last shotVel after seven blocked chords. Check the
 		// physical flight to its first support before committing that fallback.
-		if ( !clear && attempt + 1 == int( sizeof( speeds ) / sizeof( speeds[ 0 ] ) ) ) {
+		if ( !clear && attempt + 1 == count ) {
 			const char *flightReason;
 			if ( JumpTrajectoryClear( launch, goalEntity, flightReason ) ) {
 				clear  = true;
@@ -6144,8 +6143,9 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasi
 			const idEntity *hit = segment.fraction < 1.0f ? gameLocal.GetTraceEntity( segment ) : NULL;
 			gameLocal.Printf(
 				"JEDI_CHASE_ARC t=%d actor=%s speed=%.0f clear=%d reason=%s hit=%s normalZ=%.3f dist=%.2f\n",
-				gameLocal.time, GetName( ), speeds[ attempt ], int( clear ), reason, hit ? hit->GetName( ) : "none",
-				segment.fraction < 1.0f ? segment.c.normal.z : 0.0f, ( segment.endpos - landing ).Length( ) );
+				gameLocal.time, GetName( ), chaseSpeeds[ attempt ], int( clear ), reason,
+				hit ? hit->GetName( ) : "none", segment.fraction < 1.0f ? segment.c.normal.z : 0.0f,
+				( segment.endpos - landing ).Length( ) );
 		}
 		const char *clip = jk2::JediTakeoffClip( 127, 0, true, Rank( ) );
 		if ( clear ) {

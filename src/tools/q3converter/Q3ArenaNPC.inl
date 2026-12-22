@@ -196,6 +196,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		if ( !PublishSceneMedia( root + ".sndshd", shader.c_str( ), shader.Length( ), output, owned ) ) {
 			return false;
 		}
+		fields += "\"fx_fthrw\" \"effects/jk3/boba/fthrw\"\n";
 		fields += va( "\"snd_change\" \"%s\"\n", root.c_str( ) );
 	}
 	if ( humanoid ) {

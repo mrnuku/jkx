@@ -446,6 +446,7 @@ Reuse N0–N9 wherever the same decisions apply. Give each specialist its own ve
 [N14 small creatures](../jkx-npc-source-inventory.md#n14-small-creatures) adds 14 source implementations across 34 intake outcomes. One herd check has no live consumer. The remaining 19 are partial. N18 owns arena replicas and pain facing. N19 owns campaign rig, path and contact checks.
 
 [N15 creature combat](../jkx-npc-source-inventory.md#n15-creature-combat) adds ten source implementations across 28 open specialist outcomes. N18 owns replica checks. N19 owns large-hull routes, interrupted holds, clean profile import and remaining combat effects.
+[N16 campaign flight](../jkx-npc-source-inventory.md#n16-campaign-flight-and-combat) and [arena combat](../jkx-npc-source-inventory.md#n16-arena-flight-and-combat) cover five of ten intake outcomes at source. Two SP and three MP outcomes remain partial. Check server effects and replicated equipment in N18, interruption, facing and blocked flight routes in N19, then chase prediction in J2.
 
 | ID | Scope | Acceptance |
 |---|---|---|
