@@ -6,6 +6,7 @@
 #include "../jkx/jk3sp/Character.h"
 #include "../jkx/jk3sp/Grab.h"
 #include "../jkx/sp/Score.h"
+#include "../jkx/gamesys/CommandSubject.h"
 #include "../jkx/gamesys/ForceBindings.h"
 #include "../jkx/hud/ClassicHud.h"
 #include "../../framework/ForceTemplate.h"
@@ -1451,6 +1452,13 @@ void Cmd_Give_f( const idCmdArgs &args ) {
 		return;
 	}
 
+	// OpenJK splits the category from ConcatArgs( 2 ) in both campaigns.
+	// Keep the full value together for JKX's stricter amount checks.
+	if ( jkx::CampaignTitle( player->GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET ) {
+		const idStr value = args.Args( 2 );
+		GiveStuffToPlayer( player, args.Argv( 1 ), value.c_str( ) );
+		return;
+	}
 	GiveStuffToPlayer( player, args.Argv(1), args.Argv(2) );
 }
 // RITUAL END
@@ -6709,10 +6717,72 @@ static const idPlayer *FollowListPlayer( int slot ) {
 	return player;
 }
 
+static bool ArenaCommandsMP( ) {
+	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+	return variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP;
+}
+
+static int CommandSubjectMP( const char *subject, bool serverConsole ) {
+	if ( !subject[ 0 ] ) {
+		return -1;
+	}
+	const int  limit	 = Min( gameLocal.numClients, MAX_CLIENTS );
+	const bool numeric	 = subject[ 0 ] >= '0' && subject[ 0 ] <= '9';
+	const int  requested = numeric ? jkx::CommandSlotMP( subject, limit ) : -1;
+	if ( numeric && requested < 0 ) {
+		return -1;
+	}
+	// Client commands require a fully connected player. The server may
+	// also assign a team during connection once the player entity exists.
+	for ( int slot = 0; slot < limit; ++slot ) {
+		const idEntity *entity = gameLocal.entities[ slot ];
+		if ( !entity || !entity->IsType( idPlayer::Type ) ||
+			 ( !serverConsole && !gameLocal.mpGame.IsInGame( slot ) ) ) {
+			continue;
+		}
+		if ( numeric ? slot == requested
+					 : jkx::CommandNameMatchesMP( subject, gameLocal.userInfo[ slot ].GetString( "ui_name" ),
+												  serverConsole ) ) {
+			return slot;
+		}
+	}
+	return -1;
+}
+
+static void Cmd_ForceTeam_f( const idCmdArgs &args ) {
+	if ( !gameLocal.isServer || !ArenaCommandsMP( ) || gameLocal.mpGame.IsManagedMatch( ) ) {
+		return;
+	}
+	const char *choice = args.Argv( 2 );
+	int			team   = -1;
+	if ( !idStr::Icmp( choice, "red" ) || !idStr::Icmp( choice, "r" ) ) {
+		team = TEAM_MARINE;
+	} else if ( !idStr::Icmp( choice, "blue" ) || !idStr::Icmp( choice, "b" ) ) {
+		team = TEAM_STROGG;
+	} else if ( !idStr::Icmp( choice, "spectator" ) || !idStr::Icmp( choice, "s" ) ) {
+		team = TEAM_MAX;
+	}
+	if ( args.Argc( ) != 3 || team < 0 ) {
+		gameLocal.Printf( "usage: forceteam <slot|name> <red|blue|spectator>\n" );
+		return;
+	}
+	const int slot = CommandSubjectMP( args.Argv( 1 ), true );
+	if ( slot < 0 ) {
+		gameLocal.Printf( "forceteam: no connected player matches '%s'\n", args.Argv( 1 ) );
+		return;
+	}
+	gameLocal.mpGame.ServerSetPlayerTeam( slot, team );
+}
+
 // The slot a name selects: -1 when nobody matches, -2 when more than one player
 // does. Colours are ignored and an exact name beats a partial one, so "Kane"
 // still reaches Kane while Kaneda plays.
 static int FollowSlotFromName( const char *name ) {
+	// Cmd_Follow_f already handles plain numeric slots. Raven also
+	// treats names beginning with a digit as slot references.
+	if ( ArenaCommandsMP( ) ) {
+		return CommandSubjectMP( name, false );
+	}
 	idStr wanted = name;
 	wanted.RemoveColors();
 	if ( wanted.Length() == 0 ) {
@@ -7426,6 +7496,8 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "serverVoiceStats", idMultiplayerGame::ServerVoiceStats_f, CMD_FL_GAME, "report per-sender voice admission, forwarding and added delay" );
 // RAVEN BEGIN
 	// jshepard
+	cmdSystem->AddCommand( "forceteam", Cmd_ForceTeam_f, CMD_FL_GAME,
+						   "assign an arena player to red, blue or spectator" );
 	cmdSystem->AddCommand( "forceTeamChange",				idMultiplayerGame::ForceTeamChange_f,			CMD_FL_GAME,		"force team change: forceTeamChange <id>" );
 	cmdSystem->AddCommand( "removeClientFromBanList",		idMultiplayerGame::RemoveClientFromBanList_f,	CMD_FL_GAME,		"lift a ban (the older name of unban): removeClientFromBanList <row of banlist|address[/prefix]>" );
 	// openQ4 MP-18: server moderation (mp/Moderation.h). They run on the server: its console, a listen host, or rcon.
