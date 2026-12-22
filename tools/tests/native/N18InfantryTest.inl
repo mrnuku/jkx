@@ -1,6 +1,11 @@
 #include "src/game/jkx/jk3mp/ai/Infantry.h"
+#include "src/game/jkx/jk3mp/ai/ActorState.h"
 
 namespace {
+
+static_assert( jkx::RequestSaberJK3MP( true, false, true, true, true, true ) );
+static_assert( !jkx::RequestSaberJK3MP( true, false, false, false, false, false ) );
+static_assert( !jkx::RequestSaberJK3MP( true, true, false, true, false, false ) );
 
 static_assert( jkx::InfantryWeaponJK3MP( jkx::weapon_t::WP_BLASTER_PISTOL ) );
 static_assert( jkx::InfantryWeaponJK3MP( jkx::weapon_t::WP_BLASTER ) );

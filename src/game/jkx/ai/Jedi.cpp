@@ -8,6 +8,7 @@
 #include "../sp/Roll.h"
 #include "../sp/ai/AttackRoll.h"
 #include "../sp/ai/JediSpawn.h"
+#include "../sp/ai/JediEvents.h"
 #include "../jk3sp/weapon/SaberCombat.h"
 #include "../weapon/ForceSpeed.h"
 #include "../force/ChargedJump.h"
@@ -995,22 +996,11 @@ float jkxJedi::EnemyDistance( const idEntity &target, idVec3 *direction ) const 
 	return distance;
 }
 
-// Outcast's Jedi_Aggression bounds for friendly Jedi and ordinary dark Jedi.
 void jkxJedi::Aggression( int change ) {
-	// Raven Jedi_Aggression gives allies a lower ceiling. The original FIXME
-	// about using initial stats concerns these limits, not the current rating.
-	const bool friendly = team == TEAM_MARINE;
-	if ( AcademyBehavior( ) ) {
-		spawnArgs.SetInt( "aggression", jkx::JediAggressionJK3( spawnArgs.GetInt( "aggression", "3" ) + change,
-																friendly, jkx::ForceClass( *this, "desann" ) ) );
-		return;
-	}
-	const int lowerThreshold = spawnArgs.GetInt( "aggression_min", friendly ? "1" : "3" );
-	const int upperThreshold = spawnArgs.GetInt( "aggression_max", friendly ? "7" : "10" );
-	spawnArgs.SetInt( "aggression", idMath::ClampInt( lowerThreshold, upperThreshold,
-													  spawnArgs.GetInt( "aggression", "3" ) + change ) );
+	const int value		 = spawnArgs.GetInt( "aggression", "3" ) + change;
+	const int aggression = jkx::JediClampAggression( value, team == TEAM_MARINE, jkx::ForceClass( *this, "desann" ) );
+	spawnArgs.SetInt( "aggression", aggression );
 }
-
 
 // PM_InRoll only tests the four cardinal rolls while their leg timer is running.
 static bool InChaseRoll( const idAnimBlend &legs, int now ) {
@@ -1363,11 +1353,13 @@ void jkxJedi::PlayPainSound( int damage ) {
 bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, idEntity *attacker, int damage,
 								 const idVec3 &direction, int location ) {
 	const bool saber  = attacker != NULL && jkx::HasEquippedSaber( *attacker );
-	const bool desann =
-		AcademyBehavior( ) ? jkx::ForceClass( *this, "desann" ) : !idStr::Icmp( GetEntityDefName( ), "desann" );
+	const bool desann = jkx::ForceClass( *this, "desann" );
 	if ( saber ) {
-		const int  delay  = jk2::JediPainDefenseDelay( desann, Rank( ), g_skill.GetInteger( ) );
-		spawnArgs.SetInt( "parryTime", -1 );
+		// NPC_Jedi_Pain tests the attacker's weapon, even for a Force hit.
+		// Academy gives Yoda the same short recovery as Desann.
+		const bool yoda	 = AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_type" ), "yoda" );
+		const int  delay = jk2::JediPainDefenseDelay( desann || yoda, Rank( ), g_skill.GetInteger( ) );
+		spawnArgs.SetInt( "parryTime", gameLocal.time - 1 );
 		spawnArgs.SetInt( "saberDefenseDebounce", gameLocal.time + delay );
 		if ( JediRandomInt( 4 ) == 0 ) {
 			AdjustSaberAnimLevel( 1 + JediRandomInt( 3 ) );
@@ -1382,10 +1374,10 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 	} else {
 		Aggression( 1 );
 	}
+	spawnArgs.SetInt( "enemyCheckDebounceTime", 0 );
 	if ( CombatPhase( ) == FORCE_CAST && spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP ) {
 		EndForceChannel( true );
 	}
-	spawnArgs.SetInt( "enemyCheckDebounceTime", 0 );
 	const char	   *previousSound	= friendlyPainSound;
 	idPlayer	   *player			= gameLocal.GetLocalPlayer( );
 	const idEntity *theirEnemy		= NULL;
@@ -1816,8 +1808,7 @@ bool jkxJedi::UpdateGloat( bool decide ) {
 		spawnArgs.SetInt( "saberDefenseDebounce", now + 500 );
 	}
 	if ( armed ) {
-		if ( !jk2::JediTimerActive( spawnArgs.GetInt( "roamTime" ), now ) ) {
-			spawnArgs.SetInt( "roamTime", now + 2000 + JediRandomInt( 3001 ) );
+		if ( jkx::JediRefreshRoam( spawnArgs, now, JediRandomInt ) ) {
 			Aggression( -3 );
 		}
 		spawnArgs.SetInt( "gloatTime", now + 10000 );
@@ -1855,26 +1846,14 @@ void jkxJedi::RateNewEnemy( const idEntity *target ) {
 	if ( target == NULL ) {
 		return;
 	}
-	const jkx::weapon_t weapon			 = jkxWeaponFire::Equipped( *target );
-	const float			healthFraction	 = float( health ) / 200.0f;
-	float				healthAggression = healthFraction * 8.0f;
-	int					weaponAggression = 6;
-	if ( weapon == jkx::weapon_t::WP_SABER ) {
-		healthAggression = healthFraction * 6.0f;
-		weaponAggression = 7;
-	} else if ( weapon == jkx::weapon_t::WP_BLASTER ) {
-		const bool nearEnemy =
-			( target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).LengthSqr( ) < Square( 256.0f );
-		weaponAggression = nearEnemy ? 8 : 2;
-		if ( !nearEnemy ) {
-			// Raven NPC_Jedi_RateNewEnemy hangs back against a distant blaster.
-			// Only that branch reverses the health contribution.
-			healthAggression = 8.0f - healthAggression;
-		}
-	}
-	const int currentAggression = spawnArgs.GetInt( "aggression", "3" );
-	Aggression( int( idMath::Ceil( ( healthAggression + weaponAggression + currentAggression ) / 3.0f ) ) -
-				currentAggression );
+	const jkx::weapon_t weapon	= jkxWeaponFire::Equipped( *target );
+	const int			current = spawnArgs.GetInt( "aggression", "3" );
+	const bool			blaster = weapon == jkx::weapon_t::WP_BLASTER;
+	const float			distanceSquared =
+		blaster ? ( target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).LengthSqr( ) : 0.0f;
+	Aggression( jkx::JediRateNewEnemy( health, current, weapon == jkx::weapon_t::WP_SABER, blaster, distanceSquared ) -
+				current );
+	// Don't taunt immediately after acquiring an enemy.
 	spawnArgs.SetInt( "chatter", gameLocal.time + 4000 + JediRandomInt( 3001 ) );
 }
 
@@ -2863,19 +2842,23 @@ void jkxJedi::ConsumeSaberEvents( ) {
 	}
 	int pending = 0;
 	if ( flags & jk2::SEF_PARRIED ) {
-		spawnArgs.SetInt( "parryTime", 0 );
-		const bool knockaway = jkxSaberMoveController::InKnockaway( GetEnemy( ) );
-		if ( knockaway ) {
-			Aggression( 1 );
-		} else if ( JediRandomInt( 2 ) == 0 ) {
-			Aggression( -1 );
+		spawnArgs.SetInt( "parryTime", gameLocal.time - 1 );
+		// Academy and maintained Outcast also advance on non-client targets.
+		idEntity  *opponent = GetEnemy( );
+		const bool advance =
+			opponent && ( !opponent->IsType( idActor::Type ) || jkxSaberMoveController::InKnockaway( opponent ) );
+		const jkx::jediClashResponse_t response = jkx::JediParrySP( JediRandomInt, advance );
+		if ( response.aggression ) {
+			Aggression( response.aggression );
 		}
-		if ( knockaway || JediRandomInt( 2 ) == 0 ) {
-			AdjustSaberAnimLevel( spawnArgs.GetInt( "saberAnimLevel" ) - 1 );
+		if ( response.style ) {
+			AdjustSaberAnimLevel( spawnArgs.GetInt( "saberAnimLevel" ) + response.style );
 		}
 	}
 	if ( flags & jk2::SEF_HITENEMY ) {
-		if ( saberMoves.Committed( ) ) {
+		// Preserve the hit without drawing for aggression or gloating while
+		// weaponTime is still reserved, including the recovery after a lock.
+		if ( WeaponBusy( ) ) {
 			pending |= jk2::SEF_HITENEMY;
 		} else {
 			if ( JediRandomInt( 2 ) == 0 ) {
@@ -2901,15 +2884,14 @@ void jkxJedi::ConsumeSaberEvents( ) {
 		}
 	}
 	if ( flags & jk2::SEF_BLOCKED ) {
-		const jkx::saberMoveName_t move	  = saberMoves.Current( );
-		const bool				   broken = jkx::SaberInBrokenParry( move );
-		if ( broken ) {
-			Aggression( SaberInFlight( ) ? -5 : -2 );
-		} else if ( JediRandomInt( 3 ) == 0 ) {
-			Aggression( -1 );
+		// The contact resolver binds BLOCKED_PARRY_BROKEN as a move directly.
+		const jkx::jediClashResponse_t response =
+			jkx::JediBlockedSP( JediRandomInt, jkx::SaberInBrokenParry( saberMoves.Current( ) ), SaberInFlight( ) );
+		if ( response.aggression ) {
+			Aggression( response.aggression );
 		}
-		if ( broken || JediRandomInt( 2 ) == 0 ) {
-			AdjustSaberAnimLevel( spawnArgs.GetInt( "saberAnimLevel" ) + 1 );
+		if ( response.style ) {
+			AdjustSaberAnimLevel( spawnArgs.GetInt( "saberAnimLevel" ) + response.style );
 		}
 	}
 	if ( ( flags & jk2::SEF_DEFLECTED ) && JediRandomInt( 4 ) == 0 ) {
@@ -6506,16 +6488,20 @@ void jkxJedi::BattleTaunt( const idEntity &opponent ) {
 	// Only the trainer gets a line during that exchange.
 	const bool trainer = Rank( ) == jk2::RANK_COMMANDER &&
 						 idStr::Icmp( spawnArgs.GetString( "npc_class", GetEntityDefName( ) ), "jedi" ) == 0;
-	const int  event =
-		jk2::JediTauntEvent( JediRandomInt, now, spawnArgs.GetInt( "chatter" ), spawnArgs.GetInt( "voice_next" ),
-							 gameLocal.world->spawnArgs.GetInt( teamKey.c_str( ) ), training, trainer );
+	const bool mindless =
+		AcademyBehavior( ) && ( jkx::ForceClass( opponent, "rancor" ) || jkx::ForceClass( opponent, "wampa" ) ||
+								jkx::ForceClass( opponent, "sand_creature" ) );
+	const int event =
+		jkx::JediTauntEvent( JediRandomInt, now, spawnArgs.GetInt( "chatter" ), spawnArgs.GetInt( "voice_next" ),
+							 gameLocal.world->spawnArgs.GetInt( teamKey.c_str( ) ), training, trainer, mindless );
 	if ( !event ) {
 		return;
 	}
 	const int length = PlayNumberedVoice( "snd_taunt", event );
 	spawnArgs.SetInt( "voice_next", now + 6000 );
 	gameLocal.world->spawnArgs.SetInt( teamKey.c_str( ), now + 6000 );
-	const int chatter = now + 5000 + JediRandomInt( 5001 );
+	const int chatter =
+		now + jkx::JediChatterDelay( JediRandomInt, AcademyBehavior( ) && spawnArgs.GetBool( "darkRosh" ) );
 	spawnArgs.SetInt( "chatter", chatter );
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_TAUNT t=%d actor=%s event=%d teamUntil=%d chatter=%d sound=%d\n", now, GetName( ),
@@ -6781,13 +6767,12 @@ bool jkxJedi::Hunt( idEntity &opponent, bool chaseAllowed ) {
 }
 
 void jkxJedi::CombatTimersUpdate( idEntity &opponent ) {
-	if ( !jk2::JediTimerActive( spawnArgs.GetInt( "roamTime" ), gameLocal.time ) ) {
-		spawnArgs.SetInt( "roamTime", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
+	if ( jkx::JediRefreshRoam( spawnArgs, gameLocal.time, JediRandomInt ) && opponent.IsType( idActor::Type ) ) {
 		const jkx::weapon_t weapon		= jkxWeaponFire::Equipped( opponent );
 		const int			reach		= static_cast<int>( EnemyDistance( opponent ) );
 		const int			attackUntil = opponent.spawnArgs.GetInt( "attackDebounceTime" );
-		const int delta = jk2::JediRoamAggression( weapon, opponent.spawnArgs.GetBool( "saber_active", "1" ), reach,
-												   attackUntil, gameLocal.time );
+		const int delta = jkx::JediRoamAggression( weapon, opponent.spawnArgs.GetBool( "saber_active", "1" ), reach,
+												   attackUntil, gameLocal.time, AcademyBehavior( ) );
 		if ( delta ) {
 			Aggression( delta );
 		}
@@ -7371,19 +7356,19 @@ void jkxJedi::ThinkNPC( ) {
 						  move.moveDest.ToString( 1 ),
 						  physicsObj.GetGroundEntity( ) ? physicsObj.GetGroundEntity( )->GetName( ) : "none", health );
 	}
-	const bool watching = !gloating && !enemy && spawnArgs.GetBool( "watchingEnemy" );
+	const bool watching = !gloating && !enemy && !leader && spawnArgs.GetBool( "watchingEnemy" );
 	// Jedi_Patrol only reaches aggression erosion while looking for enemies.
 	// NPC_BSJedi_FollowLeader reaches it independently when the follower has no enemy.
-	const bool idlePatrolSearchDisabled = !enemy && !gloating && !leader && !combat.fl.aware;
-	if ( behaviorDue && !idlePatrolSearchDisabled && !gloating && !aifl.scripted && enemy == NULL && !watching &&
-		 !jk2::JediTimerActive( spawnArgs.GetInt( "roamTime" ), gameLocal.time ) ) {
-		spawnArgs.SetInt( "roamTime", gameLocal.time + 2000 + JediRandomInt( 3001 ) );
+	const bool idleErosion = !enemy && !gloating && !watching && !aifl.scripted && ( leader || combat.fl.aware );
+	if ( behaviorDue && idleErosion && jkx::JediRefreshRoam( spawnArgs, gameLocal.time, JediRandomInt ) ) {
 		Aggression( -1 );
 	}
 	RateNewEnemy( enemy );
 	const bool active = enemy != NULL && enemy->health > 0 && !IsHidden( );
 	if ( CultistDestroyer( ) ) {
 		if ( active && behaviorDue && !aifl.scripted && !cinematic && !gameLocal.inCinematic ) {
+			// Jedi_CombatTimersUpdate bypasses roamTime for destroyers.
+			Aggression( 5 );
 			DestroyerAttackJK3( *enemy );
 		}
 		return;
@@ -7392,10 +7377,11 @@ void jkxJedi::ThinkNPC( ) {
 	const idAnimBlend *torso	= animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const bool gripped = gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ||
 						 gameLocal.time < spawnArgs.GetInt( "gripRecoveryUntil" );
-	const bool desann =
-		AcademyBehavior( ) ? jkx::ForceClass( *this, "desann" ) : !idStr::Icmp( GetEntityDefName( ), "desann" );
+	// Jedi_AggressionErosion checks the saber on every erosion decision,
+	// even when roamTime has not yet allowed another aggression drop.
 	const bool maintain =
-		idlePatrolSearchDisabled || watching || spawnArgs.GetInt( "aggression", "3" ) >= ( desann ? 6 : 4 );
+		!behaviorDue || !( idleErosion || gloating ) ||
+		!jkx::JediDeactivateAfterErosion( spawnArgs.GetInt( "aggression", "3" ), jkx::ForceClass( *this, "desann" ) );
 	const bool idleBlade =
 		( watching && spawnArgs.GetBool( "watchIgnite" ) ) || ( maintain && spawnArgs.GetBool( "saber_active" ) );
 	spawnArgs.Delete( "watchIgnite" );

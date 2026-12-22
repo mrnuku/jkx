@@ -47,7 +47,16 @@ static const int npcDecisionMsec = 100;
 
 void jkxNPC::OnEnemyChange( idEntity *oldEnemy ) {
 	idAI::OnEnemyChange( oldEnemy );
-	if ( !enemy.ent || gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET ) {
+	if ( !enemy.ent || GetGameTitle( ) == jkx::TITLE_UNSET ) {
+		return;
+	}
+	if ( gameLocal.isMultiplayer ) {
+		// G_SetEnemy rates replacements too. Only the first contact draws
+		// the saber and runs the anger behavior in EnemyAcquired.
+		if ( gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 &&
+			 jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ) {
+			RateNewEnemyJK3MP( *enemy.ent.GetEntity( ) );
+		}
 		return;
 	}
 	if ( IsType( jkxJedi::Type ) && jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ) {

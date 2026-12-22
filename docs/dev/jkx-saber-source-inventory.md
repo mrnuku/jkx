@@ -335,7 +335,7 @@ Each ID links back from either definition index. Within the NPC rows, a function
 | <a id="m082"></a>M082 | [`Jedi_Cloak`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L182), [`Jedi_Decloak`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L197) | [`jkxJedi::SetCloaked`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::SetCloaked") |
 | <a id="m083"></a>M083 | [`Jedi_CheckCloak`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L211) | [`jkxJedi::CheckCloak`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::CheckCloak") |
 | <a id="m084"></a>M084 | [`Jedi_Aggression`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L234) | [`jkxJedi::Aggression`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::Aggression") |
-| <a id="m085"></a>M085 | [`Jedi_AggressionErosion`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L271) | [`JediRoamAggression`](../../src/game/jkx/ai/JediTactics.h "JediRoamAggression"), [`jkxJedi::UpdateGloat`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::UpdateGloat") |
+| <a id="m085"></a>M085 | [`Jedi_AggressionErosion`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L271) | [`JediRoamAggression`](../../src/game/jkx/ai/JediRoam.h "JediRoamAggression"), [`jkxJedi::UpdateGloat`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::UpdateGloat") |
 | <a id="m086"></a>M086 | [`NPC_Jedi_RateNewEnemy`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L296) | [`jkxJedi::RateNewEnemy`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::RateNewEnemy") |
 | <a id="m087"></a>M087 | [`Jedi_BattleTaunt`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L339) | [`jkxJedi::BattleTaunt`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::BattleTaunt") |
 | <a id="m088"></a>M088 | [`Jedi_ClearPathToSpot`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L379) | [`jkxJedi::ClearPathToSpot`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ClearPathToSpot") |
@@ -1628,7 +1628,7 @@ Declaration, data table or other file-level reference.
 | — | [`JediOpeningStyle`](../../src/game/jkx/ai/JediTactics.h "JediOpeningStyle") | — |
 | — | [`JediSaberStyle`](../../src/game/jkx/ai/JediTactics.h "JediSaberStyle") | — |
 | — | [`JediLockInput`](../../src/game/jkx/ai/JediTactics.h "JediLockInput") | — |
-| — | [`JediRoamAggression`](../../src/game/jkx/ai/JediTactics.h "JediRoamAggression") | [M085](#m085) · Retained · component of paired rule |
+| — | [`JediRoamAggression`](../../src/game/jkx/ai/JediRoam.h "JediRoamAggression") | [M085](#m085) · Retained · component of paired rule |
 | — | [`JediPositionalLunge`](../../src/game/jkx/ai/JediTactics.h "JediPositionalLunge") | [M007](#m007) · Retained · component of paired rule |
 | — | [`JediRearTraceRange`](../../src/game/jkx/ai/JediTactics.h "JediRearTraceRange") | — |
 | — | [`JediPickBackStab`](../../src/game/jkx/ai/JediTactics.h "JediPickBackStab") | [M006](#m006) · Already aligned |
@@ -1661,7 +1661,7 @@ Declaration, data table or other file-level reference.
 | — | [`JediGripTaunt`](../../src/game/jkx/ai/JediTactics.h "JediGripTaunt") | — |
 | — | [`JediHitGloat`](../../src/game/jkx/ai/JediTactics.h "JediHitGloat") | — |
 | — | [`JediAttackVoice`](../../src/game/jkx/ai/JediTactics.h "JediAttackVoice") | — |
-| — | [`JediTauntEvent`](../../src/game/jkx/ai/JediTactics.h "JediTauntEvent") | — |
+| — | [`JediTauntEvent`](../../src/game/jkx/ai/JediAggression.h "JediTauntEvent") | — |
 | — | [`JediPursuitSpeech`](../../src/game/jkx/ai/JediTactics.h "JediPursuitSpeech") | — |
 | — | [`JediCombatIdle`](../../src/game/jkx/ai/JediTactics.h "JediCombatIdle") | — |
 | — | [`JediSwingApproaches`](../../src/game/jkx/ai/JediTactics.h "JediSwingApproaches") | — |

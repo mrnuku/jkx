@@ -1789,6 +1789,7 @@ static_assert( jkx::AllyJediDelay( 4501 ) == 500 );
 #include "N17SPTest.inl"
 #include "N17WalkerTest.inl"
 #include "J0JediTest.inl"
+#include "J1EventsTest.inl"
 #include "N18ReplicaTest.inl"
 #include "N18InfantryTest.inl"
 #include "src/game/jkx/jk3mp/ai/ActorState.h"
@@ -2663,16 +2664,23 @@ static bool CheckRoamAggression( ) {
 	using jkx::weapon_t;
 	for ( int number = int( weapon_t::WP_BRYAR_PISTOL ); number <= int( weapon_t::WP_ROCKET_LAUNCHER ); ++number ) {
 		const weapon_t weapon = static_cast<weapon_t>( number );
-		if ( jk2::JediRoamAggression( weapon, false, 256, 100, 100 ) != 0 ||
-			 jk2::JediRoamAggression( weapon, false, 255, 101, 100 ) != 1 ||
-			 jk2::JediRoamAggression( weapon, false, 256, 99, 100 ) != 1 ||
-			 jk2::JediRoamAggression( weapon, false, 255, 99, 100 ) != 2 ) {
+		if ( jkx::JediRoamAggression( weapon, false, 256, 100, 100, false ) != 0 ||
+			 jkx::JediRoamAggression( weapon, false, 255, 101, 100, false ) != 1 ||
+			 jkx::JediRoamAggression( weapon, false, 256, 99, 100, false ) != 1 ||
+			 jkx::JediRoamAggression( weapon, false, 255, 99, 100, false ) != 2 ) {
 			return false;
 		}
 	}
-	return jk2::JediRoamAggression( weapon_t::WP_THERMAL, false, 0, 0, 100 ) == 0 &&
-		   jk2::JediRoamAggression( weapon_t::WP_SABER, true, 256, 100, 100 ) == 1 &&
-		   jk2::JediRoamAggression( weapon_t::WP_SABER, false, 256, 100, 100 ) == 2 &&
+	const weapon_t academyWeapons[] = { weapon_t::WP_BLASTER_PISTOL, weapon_t::WP_CONCUSSION };
+	for ( weapon_t weapon : academyWeapons ) {
+		if ( jkx::JediRoamAggression( weapon, false, 255, 99, 100, false ) != 0 ||
+			 jkx::JediRoamAggression( weapon, false, 255, 99, 100, true ) != 2 ) {
+			return false;
+		}
+	}
+	return jkx::JediRoamAggression( weapon_t::WP_THERMAL, false, 0, 0, 100, false ) == 0 &&
+		   jkx::JediRoamAggression( weapon_t::WP_SABER, true, 256, 100, 100, false ) == 1 &&
+		   jkx::JediRoamAggression( weapon_t::WP_SABER, false, 256, 100, 100, false ) == 2 &&
 		   jk2::RangedAttackDebounce( weapon_t::WP_BOT_LASER, false, 0 ) == 2000 &&
 		   jk2::RangedAttackDebounce( weapon_t::WP_BRYAR_PISTOL, false, 2 ) == 1000 &&
 		   jk2::RangedAttackDebounce( weapon_t::WP_BLASTER, true, 1 ) == 1000 &&
@@ -2794,18 +2802,24 @@ static bool CheckBattleTaunts( ) {
 		 jk2::JediTauntResponse( 65, false, 1999 ) != jediTauntResponse_t::WAIT ) {
 		return false;
 	}
-	IdleDraws draws = { { 0, 2, 0 }, { 4, 3, 4 }, 0, true };
-	if ( jk2::JediTauntEvent( draws, 10, 10, 0, 0, false, false ) || draws.count != 0 ||
-		 jk2::JediTauntEvent( draws, 11, 10, 0, 0, false, false ) != 3 || draws.count != 2 ) {
+	IdleDraws blocked = { { 0, 12000, 0 }, { 4, 12001, 5001 }, 0, true };
+	if ( jkx::JediTauntEvent( blocked, 10, 0, 0, 0, false, false, true ) ||
+		 jkx::JediChatterDelay( blocked, true ) != 20000 || jkx::JediChatterDelay( blocked, false ) != 5000 ||
+		 !blocked.valid || blocked.count != 3 ) {
 		return false;
 	}
-	if ( jk2::JediTauntEvent( draws, 10, 0, 10, 0, false, false ) || !draws.valid || draws.count != 3 ) {
+	IdleDraws draws = { { 0, 2, 0 }, { 4, 3, 4 }, 0, true };
+	if ( jkx::JediTauntEvent( draws, 10, 10, 0, 0, false, false ) || draws.count != 0 ||
+		 jkx::JediTauntEvent( draws, 11, 10, 0, 0, false, false ) != 3 || draws.count != 2 ) {
+		return false;
+	}
+	if ( jkx::JediTauntEvent( draws, 10, 0, 10, 0, false, false ) || !draws.valid || draws.count != 3 ) {
 		return false;
 	}
 	draws = { { 0, 0, 0 }, { 4, 4, 4 }, 0, true };
-	return !jk2::JediTauntEvent( draws, 10, 0, 0, 10, false, false ) &&
-		   !jk2::JediTauntEvent( draws, 10, 0, 0, 0, true, false ) &&
-		   jk2::JediTauntEvent( draws, 10, 0, 0, 0, true, true ) == 1 && draws.valid && draws.count == 3;
+	return !jkx::JediTauntEvent( draws, 10, 0, 0, 10, false, false ) &&
+		   !jkx::JediTauntEvent( draws, 10, 0, 0, 0, true, false ) &&
+		   jkx::JediTauntEvent( draws, 10, 0, 0, 0, true, true ) == 1 && draws.valid && draws.count == 3;
 }
 
 static bool CheckIdleDecisions( ) {
@@ -4239,9 +4253,17 @@ int main( ) {
 		 !jkx::JediGripFacingJK3( -20, 30 ) || jkx::JediGripFacingJK3( 21, 0 ) || jkx::JediGripFacingJK3( 0, -31 ) ) {
 		return 1;
 	}
-	if ( jkx::JediAggressionJK3( 0, true, true ) != 1 || jkx::JediAggressionJK3( 12, true, false ) != 7 ||
-		 jkx::JediAggressionJK3( 0, false, false ) != 3 || jkx::JediAggressionJK3( 12, false, false ) != 10 ||
-		 jkx::JediAggressionJK3( 3, false, true ) != 5 || jkx::JediAggressionJK3( 21, false, true ) != 20 ) {
+	if ( jkx::JediRateNewEnemy( 200, 3, false, true, 65535.0f ) != 7 ||
+		 jkx::JediRateNewEnemy( 200, 3, false, true, 65536.0f ) != 2 ||
+		 jkx::JediRateNewEnemy( 100, 3, true, false, 0.0f ) != 5 ||
+		 jkx::JediRateNewEnemy( 100, 3, false, false, 0.0f ) != 5 || !jkx::JediDeactivateAfterErosion( 5, true ) ||
+		 jkx::JediDeactivateAfterErosion( 6, true ) || !jkx::JediDeactivateAfterErosion( 3, false ) ||
+		 jkx::JediDeactivateAfterErosion( 4, false ) ) {
+		return false;
+	}
+	if ( jkx::JediClampAggression( 0, true, true ) != 1 || jkx::JediClampAggression( 12, true, false ) != 7 ||
+		 jkx::JediClampAggression( 0, false, false ) != 3 || jkx::JediClampAggression( 12, false, false ) != 10 ||
+		 jkx::JediClampAggression( 3, false, true ) != 5 || jkx::JediClampAggression( 21, false, true ) != 20 ) {
 		return 1;
 	}
 	int forward = -127;
