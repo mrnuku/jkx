@@ -89,7 +89,7 @@ private:
 	int OffenseRank( ) const;
 	bool UpdateHandMount( );
 	void PresentBlade( );
-	void ClearAdditionalBlades( );
+	void ClearAdditionalBlades( bool offhandOnly = false );
 	void PresentAdditionalBlades( int viewID );
 	void UpdateBladeLengths( bool restoring = false );
 	const idDict		   *bladeProfile[ 2 ]	  = { };

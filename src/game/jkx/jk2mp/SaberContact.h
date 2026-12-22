@@ -94,16 +94,19 @@ constexpr bool SaberAttackDenied( bool rejected, int incoming, int command, int 
 
 // A late predicted recovery can start after its authoritative snapshot.
 // Only the same overlapping return or transition can correct that clock.
-constexpr bool SaberRecoveryCorrection( int incoming, int end, saberMoveName_t current, int localStart ) {
-	return incoming == current && current >= LS_R_TL2BR && current <= LS_T1_BL__L && end > localStart;
+constexpr bool SaberRecoveryCorrection( int incoming, int end, saberMoveName_t current, int localStart,
+										bool academy = false ) {
+	return incoming == current && current >= LS_R_TL2BR && current <= ( academy ? LS_H1_BL : LS_T1_BL__L ) &&
+		   end > localStart;
 }
 
 // A confirmed clash can change the return quadrant of the same cut.
 // Do not let a previous cut or an intervening attack own this recovery.
-constexpr bool SaberStrikeCorrection( int incoming, int start, saberMoveName_t current, int localStart,
-									  int strikeStart ) {
-	return strikeStart >= 0 && start >= strikeStart && start < localStart && current >= LS_R_TL2BR &&
-		   current <= LS_T1_BL__L && incoming >= LS_R_TL2BR && incoming <= LS_T1_BL__L;
+constexpr bool SaberStrikeCorrection( int incoming, int start, saberMoveName_t current, int localStart, int strikeStart,
+									  bool academy = false ) {
+	const int last = academy ? LS_H1_BL : LS_T1_BL__L;
+	return strikeStart >= 0 && start >= strikeStart && start < localStart && current >= LS_R_TL2BR && current <= last &&
+		   incoming >= LS_R_TL2BR && incoming <= last;
 }
 
 // WP_SaberDamageForTrace retries without the saber hull when the blades miss the collision distance.

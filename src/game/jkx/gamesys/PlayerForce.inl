@@ -290,7 +290,9 @@ void idPlayer::ForceHeal( ) {
 	}
 }
 
-void idPlayer::ForceSpeed( ) {
+#include "../jk3sp/weapon/MissileDodge.inl"
+
+void idPlayer::ForceSpeed( int duration ) {
 	if ( !CanUseJK2Force( this ) ) {
 		return;
 	}
@@ -313,7 +315,8 @@ void idPlayer::ForceSpeed( ) {
 			}
 			jkx::DebounceForceDeactivateTime( *this, gameLocal.time );
 		}
-		spawnArgs.SetInt( "force_speed_until", gameLocal.time + idMath::FtoiFast( JK2_FORCE_SPEED_DURATION * scale ) );
+		const int time = duration > 0 ? duration : idMath::FtoiFast( JK2_FORCE_SPEED_DURATION * scale );
+		spawnArgs.SetInt( "force_speed_until", gameLocal.time + time );
 		jkxCampaign::RecordPower( *this, "speed" );
 		jkx::PlayForceCue( *this, "snd_speed" );
 	}

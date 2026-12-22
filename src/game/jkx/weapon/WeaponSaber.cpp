@@ -23,6 +23,8 @@
 #include "../sp/PlayerPain.h"
 #include "../sp/weapon/Trigger.h"
 #include "../sp/weapon/MissileImpact.inl"
+#include "BoltProjectile.h"
+#include "SaberMissile.inl"
 #include "../gamesys/Timer.h"
 #include "../combat/Pain.h"
 #include "WeaponIdentity.h"
@@ -39,6 +41,7 @@
 #include "SaberPlayback.h"
 #include "../mp/SaberVisibility.h"
 #include "../jk2mp/SaberAttack.h"
+#include "../mp/SaberGuard.h"
 #include "../jk3mp/SaberAttack.h"
 
 static idCVar saberStyle( "saberStyle", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
@@ -190,6 +193,7 @@ static bool PlayerSaberOpticsActive( idPlayer &player ) {
 
 #include "../movement/Crouch.h"
 #include "../sp/weapon/SaberInput.h"
+#include "../sp/weapon/SaberResponse.inl"
 #include "../sp/weapon/SaberTarget.inl"
 
 static bool DownForSaberAttack( idActor &actor ) {
@@ -892,6 +896,21 @@ int jkxWeaponSaber::MovementSpeed( idPlayer &actor, bool grounded, bool recoveri
 	return speed;
 }
 
+static bool PlayerMissileGuardSP( idPlayer &player ) {
+	return !( player.usercmd.buttons & BUTTON_ATTACK ) && !player.WeaponDropping( ) && !player.WeaponRaising( ) &&
+		   jkx::MissilePoseAllowedSP( player );
+}
+
+static bool PlayerDodgingSP( const idPlayer &player ) {
+	return player.GetGameTitle( ) == jkx::GAME_JK3 && ( player.usercmd.buttons & BUTTON_USE );
+}
+
+static void BeginMissileDebounceSP( idPlayer &player ) {
+	const int delay =
+		jkx::MissileParryDelaySP( player.GetGameTitle( ) == jkx::GAME_JK3, player.spawnArgs.GetInt( "saber_defense" ) );
+	player.spawnArgs.SetInt( "saberDefenseDebounce", gameLocal.time + delay );
+}
+
 void jkxWeaponSaber::Think( ) {
 	if ( owner ) {
 		jkx::InitSabers( *owner );
@@ -975,6 +994,29 @@ void jkxWeaponSaber::Think( ) {
 		}
 	}
 	rvWeapon::Think( );
+	// Both campaigns can start the parry before collision. No reflection
+	// roll or sound belongs here, the shot can still miss the blade.
+	if ( owner && !gameLocal.isMultiplayer && gameLocal.isNewFrame && owner->GetGameTitle( ) != jkx::TITLE_UNSET &&
+		 owner->health > 0 && handMountReady && !inactiveHeldBlade && !saberMoves.Committed( ) && !swing.IsActive( ) &&
+		 owner->spawnArgs.GetBool( "saber_active", "1" ) && PlayerBlocking( *owner ) && CanGuardHeldBlade( ) &&
+		 PlayerMissileGuardSP( *owner ) ) {
+		jkxBoltProjectile *bolt = jkxBoltProjectile::IncomingSP( *owner, owner->viewAngles.yaw );
+		if ( bolt ) {
+			if ( PlayerDodgingSP( *owner ) ) {
+				owner->DodgeMissileJK3( *bolt );
+			} else if ( StartMove(
+							jkx::MissileBlockSP( *owner, bolt->GetPhysics( )->GetOrigin( ), owner->viewAngles.yaw ),
+							jkxSaberMoveController::BOLT_CONTACT ) ) {
+				BeginMissileDebounceSP( *owner );
+			}
+			// Keep an enemy Jedi over a shooter.
+			idEntity *shooter = bolt->GetOwner( );
+			idActor	 *enemy	  = jkx::PlayerLookEnemy( *owner );
+			if ( shooter && shooter->IsType( idActor::Type ) && ( !enemy || !jkx::HasEquippedSaber( *enemy ) ) ) {
+				jkx::SetForceLookTarget( *static_cast<idActor *>( shooter ), *owner );
+			}
+		}
+	}
 	const idDict *offhand = NULL;
 	if ( flight != FLIGHT_HELD ) {
 		// Academy CG_Player keeps saber index 1 on the left hand while
@@ -1111,12 +1153,11 @@ idAI::saberBoltContact_t jkxWeaponSaber::DeflectBolt( idPlayer &player, idEntity
 		return idAI::saberBoltContact_t::MISS;
 	}
 	jkxWeaponSaber *saber = static_cast<jkxWeaponSaber *>( player.weapon );
-	if ( player.TrySaberGuard( incoming, outgoing ) ) {
-		const idVec3			   offset = impact.endpos - player.GetPhysics( )->GetAbsBounds( ).GetCenter( );
-		const jkx::saberMoveName_t move	  = saber->saberMoves.Reflect( offset, player.viewAngles.ToMat3( )[ 1 ] );
-		if ( !saber->StartMove( move, jkxSaberMoveController::BOLT_CONTACT ) ) {
-			return idAI::saberBoltContact_t::MISS;
-		}
+	const bool		active = PlayerMissileGuardSP( player ) && !PlayerDodgingSP( player );
+	if ( active && player.TrySaberGuard( incoming, outgoing ) &&
+		 saber->StartMove( jkx::MissileBlockSP( player, impact.endpos, player.viewAngles.yaw ),
+						   jkxSaberMoveController::BOLT_CONTACT ) ) {
+		BeginMissileDebounceSP( player );
 	} else {
 		if ( impact.c.contents != jkxSaberMoveController::HELD_GUARD_CONTENTS ) {
 			return idAI::saberBoltContact_t::MISS;
@@ -2007,12 +2048,14 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 		saber->StopSwing( );
 		return;
 	}
-	const bool recovery =
+	const bool academy	= gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const bool recovery = saber->owner->IsLocalClient( ) && saber->moveStyle == style &&
+						  jkx::SaberRecoveryCorrection( index, end, saber->saberMoves.Current( ),
+														saber->saberMoves.StartTime( ), academy );
+	const bool correction =
 		saber->owner->IsLocalClient( ) && saber->moveStyle == style &&
-		jkx::SaberRecoveryCorrection( index, end, saber->saberMoves.Current( ), saber->saberMoves.StartTime( ) );
-	const bool correction = saber->owner->IsLocalClient( ) && saber->moveStyle == style &&
-							jkx::SaberStrikeCorrection( index, start, saber->saberMoves.Current( ),
-														saber->saberMoves.StartTime( ), saber->recoveryStrikeStart );
+		jkx::SaberStrikeCorrection( index, start, saber->saberMoves.Current( ), saber->saberMoves.StartTime( ),
+									saber->recoveryStrikeStart, academy );
 	if ( saber->owner->IsLocalClient( ) && snapshotTime < saber->saberMoves.StartTime( ) && !recovery && !correction ) {
 		return;
 	}
@@ -2303,9 +2346,9 @@ void jkxWeaponSaber::UpdateBladeLengths( bool restoring ) {
 		const idDict *def	  = jkx::EquippedSaber( owner, i + 1 );
 		const bool	  changed = bladeProfile[ i ] != def;
 		if ( changed ) {
-			if ( i && bladeProfile[ i ] ) {
+			if ( bladeProfile[ i ] ) {
 				// Two definitions may share the same mesh but use different sockets.
-				ClearAdditionalBlades( );
+				ClearAdditionalBlades( i != 0 );
 			}
 			bladeProfile[ i ] = def;
 			for ( int j = 0; j < 8; ++j ) {
@@ -2482,14 +2525,14 @@ bool jkxWeaponSaber::PresentFirstPersonHilt( idVec3 &base, idMat3 &socket ) {
 	return true;
 }
 
-void jkxWeaponSaber::ClearAdditionalBlades( ) {
+void jkxWeaponSaber::ClearAdditionalBlades( bool offhandOnly ) {
 	if ( offhandHandle != -1 ) {
 		gameRenderWorld->FreeEntityDef( offhandHandle );
 		offhandHandle = -1;
 	}
 	delete offhandPose;
 	offhandPose = NULL;
-	for ( int i = 0; i < 2; ++i ) {
+	for ( int i = offhandOnly ? 1 : 0; i < 2; ++i ) {
 		for ( int j = 0; j < 8; ++j ) {
 			if ( i || j ) {
 				saberMoves.ResetBladeSample( i * 8 + j );
@@ -2506,7 +2549,15 @@ void jkxWeaponSaber::PresentAdditionalBlades( int viewID ) {
 	const idDict *primary = jkx::EquippedSaber( owner );
 	const idDict *second  = owner->IsInVehicle( ) ? NULL : jkx::EquippedSaber( owner, 2 );
 	if ( !primary || ( !second && primary->GetInt( "numBlades", "1" ) == 1 ) ) {
+		if ( offhandPose || offhandHandle != -1 || additionalBlades[ 0 ][ 1 ] ) {
+			ClearAdditionalBlades( );
+		}
 		return;
+	}
+	// A mount can hide the secondary without changing its definition.
+	// Keep the primary's additional blade histories uninterrupted.
+	if ( !second && ( offhandPose || offhandHandle != -1 ) ) {
+		ClearAdditionalBlades( true );
 	}
 	idVec3 hand;
 	idMat3 handAxis;
@@ -3062,13 +3113,16 @@ bool jkxWeaponSaber::ReplayReleasedCut( jkx::saberMoveName_t strike, int start, 
 		 owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != actorAttack ) {
 		return false;
 	}
-	const jkx::saberMoveName_t bounce	 = jkx::SaberBounceReturn( jkx::saberMoveData[ strike ].startQuad );
+	const jkx::saberMoveName_t bounce =
+		jkx::AttackBounceMP( owner->GetGameTitle( ) == jkx::GAME_JK3, strike, false, 0, 0, 0 );
 	const jkx::saberMoveName_t current	 = saberMoves.Current( );
 	const int				   previous	 = saberMoves.StartTime( );
 	const int				   end		 = saberMoves.EndTime( );
 	const int				   chain	 = saberMoves.ChainCount( );
 	const bool				   returning = current != strike;
-	if ( !jkx::SaberReplayOwnsCut( strike, start, current, previous, recoveryStrikeStart, gameLocal.time ) ) {
+	if ( !jkx::SaberReplayOwnsCut( strike, start, current, previous, recoveryStrikeStart, gameLocal.time ) &&
+		 !( current == bounce && recoveryStrikeStart == start && start <= gameLocal.time &&
+			gameLocal.time < previous ) ) {
 		return false;
 	}
 	const int anim = owner->GetAnimator( )->GetAnim( jkxSaberMoveController::Clip( bounce, style ) );
@@ -3583,6 +3637,12 @@ bool jkxWeaponSaber::StartMove( jkx::saberMoveName_t move, jkxSaberMoveControlle
 							 return true;
 						 } );
 	if ( started ) {
+		// A contact can arrive in Idle. Let the weapon thread retire or
+		// counter the reaction just as it would during a committed swing.
+		if ( !gameLocal.isMultiplayer &&
+			 ( event == jkxSaberMoveController::BLADE_CONTACT || event == jkxSaberMoveController::BOLT_CONTACT ) ) {
+			SetState( "Fire", 0 );
+		}
 		if ( gameLocal.isServer && owner->IsType( jkxMultiplayerPlayer::Type ) ) {
 			static_cast<jkxMultiplayerPlayer *>( owner )->SaberAttackEvent( previousMove, saberMoves.Current( ) );
 		}
@@ -3637,7 +3697,8 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 			SetState( "Idle", 0 );
 			return SRESULT_DONE;
 		}
-		if ( saberMoves.Committed( ) ) {
+		if ( saberMoves.Committed( ) &&
+			 ( gameLocal.isMultiplayer || !jkx::ClearSaberBlockSP( *owner, saberMoves.Current( ), wsfl.attack ) ) ) {
 			if ( owner->IsType( jkxMultiplayerPlayer::Type ) &&
 				 static_cast<const jkxMultiplayerPlayer *>( owner )->ForceSaberSpecialMP( ) &&
 				 ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_START ||
@@ -3669,9 +3730,12 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 	const jkxSaberMoveController::phase_t phase = saberMoves.Phase( );
 	jkxMultiplayerPlayer				 *arena =
 		owner->IsType( jkxMultiplayerPlayer::Type ) ? static_cast<jkxMultiplayerPlayer *>( owner ) : NULL;
+	const bool counter =
+		!arena && saberMoves.Current( ) >= jkx::LS_PARRY_UP && saberMoves.Current( ) <= jkx::LS_REFLECT_LL;
 	const bool chooseAdvance =
-		!arena && cmd.forwardmove > 0 && !cmd.rightmove && wsfl.attack && jumpAttackFrame != gameLocal.framenum &&
-		!jkx::TryingKataAttackJK3( *owner ) && !( moveStyle >= 6 && ( owner->IsCrouching( ) || cmd.upmove < 0 ) ) &&
+		!arena && !counter && cmd.forwardmove > 0 && !cmd.rightmove && wsfl.attack &&
+		jumpAttackFrame != gameLocal.framenum && !jkx::TryingKataAttackJK3( *owner ) &&
+		!( moveStyle >= 6 && ( owner->IsCrouching( ) || cmd.upmove < 0 ) ) &&
 		( saberMoves.Current( ) == jkx::LS_READY || phase == jkxSaberMoveController::PHASE_STRIKE ||
 		  phase == jkxSaberMoveController::PHASE_RETURN || phase == jkxSaberMoveController::PHASE_RECOIL ||
 		  phase == jkxSaberMoveController::PHASE_GUARD );
@@ -3724,12 +3788,17 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 			 phase != jkxSaberMoveController::PHASE_TRANSITION ) {
 			if ( arena ) {
 				intent = arena->SaberAttackForMovementMP( moveStyle, current );
-			} else if ( !directionalInput && owner->GetGameTitle( ) == jkx::GAME_JK3 && current >= jkx::LS_PARRY_UP &&
-						current <= jkx::LS_REFLECT_LL ) {
-				intent = AimedPlayerCut( *owner, moveStyle, false );
-				if ( intent == jkx::LS_NONE ) {
-					intent = data.chainAttack;
+			} else if ( counter ) {
+				// Academy checks special input before the direct riposte.
+				// Outcast always cuts from the end of the held guard.
+				if ( owner->GetGameTitle( ) == jkx::GAME_JK3 ) {
+					idVec3		velocity;
+					const char *clip = SelectSpecial( moveStyle, velocity );
+					if ( clip && StartSpecial( clip, velocity, rank ) ) {
+						return SRESULT_WAIT;
+					}
 				}
+				intent = saberMoves.AttackMoveForQuad( data.endQuad );
 			} else if ( !directionalInput ) {
 				// Neutral input follows the move table, including an authored return.
 				intent = data.chainAttack;
@@ -3748,7 +3817,7 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 			return SRESULT_DONE;
 		}
 	}
-	if ( !StartMove( nextMove ) ) {
+	if ( !StartMove( nextMove, counter ? jkxSaberMoveController::PARRY_COUNTER : jkxSaberMoveController::ADVANCE ) ) {
 		StopSwing( );
 		SetState( "Idle", 0 );
 		return SRESULT_DONE;

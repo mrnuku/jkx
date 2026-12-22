@@ -12,6 +12,9 @@
 #include "../../ai/AI_Manager.h"
 #include "../../Projectile.h"
 #include "../../spawner.h"
+#include "SaberBlade.h"
+#include "SaberMoveController.h"
+#include "SaberMissile.h"
 #include "BoltProjectile.h"
 #include "../entity/WeaponShooter.h"
 #include "../mp/Charge.h"
@@ -28,6 +31,49 @@ CLASS_DECLARATION( idProjectile, jkxBoltProjectile )
 EVENT( EV_NoghriGasCloud, jkxBoltProjectile::NoghriGasCloudThink )
 EVENT( EV_DempAltRadiusDamage, jkxBoltProjectile::AltRadiusDamage )
 END_CLASS
+
+// WP_SaberStartMissileBlockCheck looks toward the defender first, then
+// follows the bolt's path in case the direct trace caught an obstacle.
+jkxBoltProjectile *jkxBoltProjectile::IncomingSP( idActor &wielder, float yaw ) {
+	const float		   radius	= 256.0f;
+	float			   closest	= radius;
+	jkxBoltProjectile *incoming = NULL;
+	const idVec3	   forward	= idAngles( 0, yaw, 0 ).ToForward( );
+	for ( idEntity *ent = gameLocal.activeEntities.Next( ); ent != NULL; ent = ent->activeNode.Next( ) ) {
+		if ( !ent->IsType( jkxBoltProjectile::Type ) || ent->IsHidden( ) ) {
+			continue;
+		}
+		jkxBoltProjectile *bolt = static_cast<jkxBoltProjectile *>( ent );
+		if ( bolt->GetOwner( ) == &wielder || !bolt->IsMovingMissile( ) ||
+			 bolt->spawnArgs.GetString( "def_splash_damage" )[ 0 ] ||
+			 !( bolt->GetPhysics( )->GetClipMask( ) & jkxSaberMoveController::HELD_GUARD_CONTENTS ) ) {
+			continue;
+		}
+		const idVec3 position  = bolt->GetPhysics( )->GetOrigin( );
+		idVec3		 direction = position - jkx::OutcastActorOrigin( wielder );
+		const float	 distance  = direction.Normalize( );
+		idVec3		 velocity  = bolt->GetPhysics( )->GetLinearVelocity( );
+		if ( velocity.Normalize( ) == 0.0f ||
+			 !jkx::IncomingBolt( distance, closest, direction * forward, direction * velocity ) ) {
+			continue;
+		}
+		trace_t			trace;
+		const idBounds &bounds = bolt->GetPhysics( )->GetBounds( );
+		const int		mask   = bolt->GetPhysics( )->GetClipMask( );
+		idVec3			top	   = wielder.GetPhysics( )->GetAbsBounds( ).GetCenter( );
+		top.z				   = wielder.GetPhysics( )->GetAbsBounds( )[ 1 ].z - 4.0f;
+		gameLocal.TraceBounds( &wielder, trace, position, top, bounds, mask, bolt );
+		if ( trace.fraction < 1.0f && trace.c.entityNum != wielder.entityNumber ) {
+			gameLocal.TraceBounds( &wielder, trace, position, position + velocity * radius, bounds, mask, bolt );
+			if ( trace.fraction < 1.0f && trace.c.entityNum != wielder.entityNumber ) {
+				continue;
+			}
+		}
+		incoming = bolt;
+		closest	 = distance;
+	}
+	return incoming;
+}
 
 jkxBoltProjectile::~jkxBoltProjectile( ) {
 	visual.Clear( );

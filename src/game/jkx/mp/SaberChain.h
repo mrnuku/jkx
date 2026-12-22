@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../weapon/SaberMoveData.h"
+#include "SaberGuard.h"
 
 namespace jkx {
 constexpr int AttackChainCountMP( int count, saberMoveName_t move, bool academy ) {
@@ -65,22 +65,12 @@ inline saberMoveName_t SaberSuccessorMP( bool academy, int style, int count, boo
 	}
 	if ( current >= LS_PARRY_UP && current <= LS_REFLECT_LL ) {
 		// Outcast answers high parries from the opposite upper quadrant.
-		switch ( data.endQuad ) {
-			case SABER_T:
-				return LS_A_T2B;
-			case SABER_TR:
-				return academy ? LS_A_TR2BL : LS_A_TL2BR;
-			case SABER_TL:
-				return academy ? LS_A_TL2BR : LS_A_TR2BL;
-			case SABER_BR:
-				return LS_A_BR2TL;
-			case SABER_BL:
-				return LS_A_BL2TR;
-			default:
-				break;
+		const saberMoveName_t counter = ParryCounterMP( academy, data.endQuad );
+		if ( counter != LS_NONE ) {
+			return counter;
 		}
 	}
-	if ( academy && SaberInBrokenParry( current ) ) {
+	if ( academy && SaberInBrokenParryMP( academy, current ) ) {
 		return LS_READY;
 	}
 	if ( !academy && SaberKataDoneMP( false, style, count, mounted, current, LS_NONE, seed ) ) {

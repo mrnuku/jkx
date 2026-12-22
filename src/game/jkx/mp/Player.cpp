@@ -43,6 +43,8 @@
 #include "Throw.h"
 #include "../entity/BinaryMover.h"
 #include "MissileImpact.h"
+#include "../weapon/SaberMissile.h"
+#include "../jk3mp/SaberMissile.h"
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
 #include "DuelContact.h"
@@ -79,6 +81,7 @@
 #include "../jk2mp/SeekerDrone.h"
 #include "../jk2mp/PortableShield.h"
 #include "../jk2mp/SaberAttack.h"
+#include "SaberGuard.h"
 #include "../jk3mp/SaberAttack.h"
 #include "../weapon/ArsenalPickupPolicy.h"
 
@@ -2656,6 +2659,40 @@ static void ThrownHiltImpact( jkxMultiplayerPlayer &owner, idAnimatedEntity &hil
 	}
 }
 
+// saberKnockOutOfHand uses the current stored base, avoiding a second
+// skeleton reconstruction. The caller supplies the blade sampled this frame.
+bool jkxMultiplayerPlayer::KnockSaberOutJK3MP( const idVec3 &base, const idVec3 &velocity ) {
+	if ( !gameLocal.isServer || GetGameTitle( ) != jkx::GAME_JK3 || health <= 0 || spectating || !weapon ||
+		 !weapon->IsType( jkxWeaponSaber::Type ) ) {
+		return false;
+	}
+	const jkxSaberMoveController &moves	  = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
+	const idDict				 *primary = jkx::SaberDefinition( spawnArgs.GetString( "sab_primary" ) );
+	const int					  now	  = gameLocal.time;
+	if ( !jkx::SaberDisarmMP( predicted.flight.rank != 0, moves.Paired( ),
+							  primary && primary->GetBool( "disarmable", "1" ), moves.LockWeaponUntil( ), now ) ) {
+		return false;
+	}
+	downedSaber = jkxDeadSaber::MakeDeadSaber( *this, base, velocity, idAngles( 0, viewAngles.yaw, 0 ), true );
+	if ( !downedSaber.GetEntity( ) ) {
+		return false;
+	}
+	// A disarm requires no throw rank or payment. The existing downed
+	// hilt owns physics until an attack or the automatic retrieval.
+	jkx::saberFlight_t &flight = predicted.flight;
+	flight					   = jkx::saberFlight_t( );
+	flight.rank				   = Max( 1, ForceRank( "saber_throw" ) );
+	flight.launchRank		   = flight.rank;
+	flight.launchTime		   = now;
+	flight.launchPosition	   = base;
+	flight.position			   = base;
+	flight.velocity			   = velocity;
+	flight.yaw				   = viewAngles.yaw;
+	retrieveAfter			   = now + jkx::SABER_RETRIEVE_DELAY;
+	spawnArgs.SetBool( "saber_active", false );
+	return true;
+}
+
 void jkxMultiplayerPlayer::ReleaseDownedSaber( ) {
 	if ( idEntity *part = downedSaber.GetEntity( ) ) {
 		part->BecomeInactive( TH_THINK );
@@ -2675,9 +2712,11 @@ void jkxMultiplayerPlayer::InterruptSaberThrow( bool disconnected, bool spectato
 	jkx::deadSaberAction_t action = jkx::DeadSaberActionMP(
 		GetGameTitle( ) == jkx::GAME_JK3, flight.rank != 0, disconnected, pfl.dead || health <= 0, spectator,
 		ForceRank( "saber_offense" ) > 0, ForceRank( "saber_throw" ) > 0 );
-	if ( retrieveAfter ) {
+	if ( retrieveAfter ||
+		 ( gameLocal.isClient && GetGameTitle( ) == jkx::GAME_JK3 && !spawnArgs.GetBool( "saber_active", "1" ) ) ) {
 		// DownedSaberThink tests offense, not the throw rank. Disconnect
 		// leaves a discarded hilt, but a living owner losing offense does not.
+		// Clients know the unlit flight, only the server owns the retrieval deadline.
 		if ( disconnected || spectator || pfl.dead || health <= 0 ) {
 			action = jkx::deadSaberAction_t::Drop;
 		} else if ( ForceRank( "saber_offense" ) <= 0 ) {
@@ -2867,39 +2906,43 @@ void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
 	}
 }
 
-// WP_SaberCanBlock with attackStr 8 and WP_SaberBlockNonRandom.
+// WP_SaberCanBlock consumes attackStr 8 (Outcast) or 999 (Academy)
+// for thrown blades before consulting ordinary swing strength.
 jkx::saberMoveName_t jkxMultiplayerPlayer::SaberBlockMove( const idVec3 &point, int strength, bool thrown,
 														   bool missile ) {
-	if ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) || !weapon->IsReady( ) ||
+	if ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) || !weapon->IsReady( ) || WeaponRaising( ) ||
 		 !spawnArgs.GetBool( "saber_active", "1" ) || ( usercmd.buttons & BUTTON_ATTACK ) || predicted.flight.rank ||
-		 predicted.handUntil > gameLocal.time || predicted.gripUntil || predicted.lightningUntil ||
-		 predicted.drainUntil ) {
+		 WeaponHandActive( ) ) {
 		return jkx::LS_NONE;
 	}
-	jkxWeaponSaber						 *saber = static_cast<jkxWeaponSaber *>( weapon );
-	const jkxSaberMoveController::phase_t phase = saber->HeldMoves( ).Phase( );
-	if ( saberBlockTime >= gameLocal.time || !saber->CanGuardHeldBlade( ) ||
-		 ( phase != jkxSaberMoveController::PHASE_NONE && phase != jkxSaberMoveController::PHASE_GUARD ) ) {
+	const bool					  academy = GetGameTitle( ) == jkx::GAME_JK3;
+	jkxWeaponSaber				 &saber	  = *static_cast<jkxWeaponSaber *>( weapon );
+	const jkxSaberMoveController &moves	  = saber.HeldMoves( );
+	if ( saberBlockTime >= gameLocal.time || !saber.CanGuardHeldBlade( ) || moves.Paired( ) ||
+		 !jkx::SaberGuardPoseMP( academy, moves.Current( ), moves.Blocking( ) != jkx::BLK_NO, SaberStyle( ) ) ) {
 		return jkx::LS_NONE;
 	}
 	const int defense = ForceRank( "saber_defense" );
-	if ( gameLocal.isClient && ( strength >= 3 || ( strength == 2 && defense < 3 ) ) ) {
-		return jkx::LS_NONE;
+	if ( missile || thrown ) {
+		strength = 0;
 	}
-	if ( !gameLocal.isClient && !jkx::SaberDefenseCheck( strength, defense, []( int count ) {
-			 return gameLocal.random.RandomInt( count ) + 1;
-		 } ) ) {
-		return jkx::LS_NONE;
+	// Academy comments out Outcast's strength roll. The client never
+	// speculates a random success against a strong Outcast attack.
+	if ( !academy ) {
+		if ( gameLocal.isClient && ( strength >= 3 || ( strength == 2 && defense < 3 ) ) ) {
+			return jkx::LS_NONE;
+		}
+		if ( !gameLocal.isClient && !jkx::SaberDefenseCheck( strength, defense, []( int count ) {
+				 return gameLocal.random.RandomInt( count ) + 1;
+			 } ) ) {
+			return jkx::LS_NONE;
+		}
 	}
 	const idMat3 yaw	= idAngles( 0, viewAngles.yaw, 0 ).ToMat3( );
 	idVec3		 offset = point - jkx::OutcastActorOrigin( *this );
 	offset.z			= 0;
 	offset.Normalize( );
-	const float facing = offset * yaw[ 0 ];
-	// Academy's default Ghoul2 collision setting narrows rank three
-	// projectile defense. An unlit loose hilt gets no thrown-blade bonus.
-	if ( !jkx::SaberBlockFacing( defense, facing, thrown ) ||
-		 ( missile && defense == 3 && GetGameTitle( ) == jkx::GAME_JK3 && facing <= 0.3f ) ) {
+	if ( !jkx::SaberBlockFacing( defense, offset * yaw[ 0 ], thrown, academy, strength ) ) {
 		return jkx::LS_NONE;
 	}
 	return SaberBlockQuadrant( point );
@@ -2907,21 +2950,11 @@ jkx::saberMoveName_t jkxMultiplayerPlayer::SaberBlockMove( const idVec3 &point, 
 
 jkx::saberMoveName_t jkxMultiplayerPlayer::SaberBlockQuadrant( const idVec3 &point ) const {
 	const idMat3 yaw	= idAngles( 0, viewAngles.yaw, 0 ).ToMat3( );
-	idVec3		 offset = point - jkx::OutcastActorOrigin( *this );
+	const idVec3 eye	= CommandEyePosition( );
+	idVec3		 offset = point - eye;
 	offset.z			= 0;
 	offset.Normalize( );
-	const float			 side	   = offset * -yaw[ 1 ];
-	const float			 height	   = point.z - CommandEyePosition( ).z;
-	const float			 threshold = height > 0 ? 0.3f : 0.1f;
-	jkx::saberMoveName_t move	   = jkx::LS_PARRY_UP;
-	if ( height <= -20 ) {
-		move = side >= 0 ? jkx::LS_PARRY_LR : jkx::LS_PARRY_LL;
-	} else if ( side > threshold ) {
-		move = jkx::LS_PARRY_UR;
-	} else if ( side < -threshold ) {
-		move = jkx::LS_PARRY_UL;
-	}
-	return move;
+	return jkx::SaberParryQuadrant( true, point.z - eye.z, offset * -yaw[ 1 ] );
 }
 
 bool jkxMultiplayerPlayer::BlockDeadSaber( const idVec3 &point, idVec3 &delta ) {
@@ -2932,8 +2965,8 @@ bool jkxMultiplayerPlayer::BlockDeadSaber( const idVec3 &point, idVec3 &delta ) 
 	}
 	idVec3						   outgoing;
 	idVec3						   incoming = delta;
-	const float					   speed	= incoming.Normalize( );
-	const idAI::saberBoltContact_t contact	= MissileDefenseMP( point, false, NULL, incoming, outgoing );
+	float						   speed	= incoming.Normalize( );
+	const idAI::saberBoltContact_t contact	= MissileDefenseMP( point, false, NULL, incoming, outgoing, speed );
 	// A loose hilt has no idProjectile impact to emit the block cue.
 	if ( contact != idAI::saberBoltContact_t::MISS ) {
 		SaberClash( point );
@@ -2945,9 +2978,10 @@ bool jkxMultiplayerPlayer::BlockDeadSaber( const idVec3 &point, idVec3 &delta ) 
 	return true;
 }
 
+#include "../jk3mp/SaberMissile.inl"
+
 void jkxMultiplayerPlayer::PlayMissileParry( jkx::saberMoveName_t parry ) {
-	const jkx::saberMoveName_t move =
-		static_cast<jkx::saberMoveName_t>( jkx::LS_REFLECT_UP + ( parry - jkx::LS_PARRY_UP ) );
+	const jkx::saberMoveName_t move = jkx::MissileBlockForBlock( parry );
 	if ( static_cast<jkxWeaponSaber *>( weapon )->PlayBladeReaction( move ) ) {
 		RecordSaberGuard( int( move ) );
 	}
@@ -2969,13 +3003,15 @@ bool jkxMultiplayerPlayer::BlockDisruptor( const idVec3 &point ) {
 }
 
 idAI::saberBoltContact_t jkxMultiplayerPlayer::BlockMissileMP( idEntity *shooter, const trace_t &impact,
-															   const idVec3 &incoming, idVec3 &outgoing ) {
+															   const idVec3 &incoming, idVec3 &outgoing,
+															   float &boltSpeed ) {
 	const bool blade = impact.c.contents == jkxSaberMoveController::HELD_GUARD_CONTENTS;
-	return MissileDefenseMP( impact.endpos, blade, shooter, incoming, outgoing );
+	return MissileDefenseMP( impact.endpos, blade, shooter, incoming, outgoing, boltSpeed );
 }
 
 idAI::saberBoltContact_t jkxMultiplayerPlayer::MissileDefenseMP( const idVec3 &point, bool blade, idEntity *shooter,
-																 const idVec3 &incoming, idVec3 &outgoing ) {
+																 const idVec3 &incoming, idVec3 &outgoing,
+																 float &boltSpeed ) {
 	if ( gameLocal.isClient || health <= 0 || spectating || !weapon || !weapon->IsType( jkxWeaponSaber::Type ) ) {
 		return idAI::saberBoltContact_t::MISS;
 	}
@@ -3005,8 +3041,12 @@ idAI::saberBoltContact_t jkxMultiplayerPlayer::MissileDefenseMP( const idVec3 &p
 	const idVec3 forward   = viewAngles.ToForward( );
 	idVec3		 bounceDir = forward;
 	float		 spread	   = 1.0f;
+	boltSpeed = jkx::SaberReturnSpeedMP( boltSpeed, response == jkx::missileGuardMP_t::Reflect, shooter == this );
 	if ( response == jkx::missileGuardMP_t::Reflect ) {
-		if ( shooter && shooter != this ) {
+		if ( shooter == this ) {
+			// A shot returning to its owner gets pushed away, not aimed at its shooter.
+			bounceDir = incoming * ( forward * ( point - jkx::OutcastActorOrigin( *this ) ) );
+		} else if ( shooter ) {
 			const idVec3 source = shooter->IsType( idActor::Type )
 									  ? jkx::OutcastActorOrigin( *static_cast<idActor *>( shooter ) )
 									  : shooter->GetPhysics( )->GetOrigin( );
@@ -3902,6 +3942,21 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	if ( academy && weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
 		jkxWeaponSaber				 &saber	 = *static_cast<jkxWeaponSaber *>( weapon );
 		const jkxSaberMoveController &moves	 = saber.HeldMoves( );
+		if ( gameLocal.isServer && health > 0 && !spectating && !predicted.flight.rank && !moves.Paired( ) ) {
+			const idDict *primary = jkx::SaberDefinition( spawnArgs.GetString( "sab_primary" ) );
+			if ( jkx::MissilePoseJK3MP(
+					 ( !primary || primary->GetBool( "blocking", "1" ) ) && saberBlockTime <= gameLocal.time,
+					 spawnArgs.GetBool( "saber_active", "1" ), SaberBusy( ) || WeaponDropping( ) || WeaponRaising( ),
+					 WeaponHandActive( ),
+					 ( cmd.buttons & BUTTON_ATTACK ) != 0 || jkx::SaberAttackContactJK3MP( moves.Current( ) ),
+					 jkx::SpecialAttackForVariant( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
+												   jkx::gameVariant_t::JK3MP ),
+					 jkx::SaberInTransitionAny( moves.Current( ), true ) ) ) {
+				if ( idProjectile *incoming = jkx::IncomingMissileJK3MP( *this ) ) {
+					PlayMissileParry( SaberBlockQuadrant( incoming->GetPhysics( )->GetOrigin( ) ) );
+				}
+			}
+		}
 		const rollGait_t			 &sample = rollGaits[ gameLocal.framenum % 256 ];
 		const bool replay = !gameLocal.isNewFrame && sample.life == predicted.life &&
 							sample.frame == gameLocal.framenum && sample.launchTime == gameLocal.time &&
@@ -4364,8 +4419,8 @@ void jkxMultiplayerPlayer::ReplayBladeContact( jkxMultiplayerPlayer &remote ) {
 							  sample.tip.ToString( 2 ) );
 		}
 		jkxWeaponSaber &saber = *static_cast<jkxWeaponSaber *>( weapon );
-		const bool		seek =
-			saber.HeldMoves( ).Current( ) == jkx::SaberBounceReturn( jkx::saberMoveData[ command.move ].startQuad );
+		const bool		seek  = saber.HeldMoves( ).Current( ) ==
+								jkx::AttackBounceMP( GetGameTitle( ) == jkx::GAME_JK3, command.move, false, 0, 0, 0 );
 		if ( !contact || !jkx::SaberReplayIntercept( command.contact, command.bodyFraction, fraction ) ||
 			 ( sample.tip - sample.base ).LengthSqr( ) <= 1.0f ||
 			 !saber.ReplayReleasedCut( command.move, command.strikeStart, command.style ) ) {

@@ -1227,6 +1227,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		idVec3		 outgoing;
 		idClipModel *clipModel = physicsObj.GetClipModel( );
 		const bool	 validFlight = clipModel != NULL && speedSquared > 0.0f && speedSquared < idMath::INFINITY;
+		float					 boltSpeed	  = validFlight ? idMath::Sqrt( speedSquared ) : 0.0f;
 		idAI::saberBoltContact_t saberContact = idAI::saberBoltContact_t::MISS;
 		const jkx::weapon_t		 weapon		  = jk2::SaberMissileWeapon( spawnArgs );
 		const bool				 blockable =
@@ -1237,8 +1238,8 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 				static_cast<idAI *>( ent )->TrySaberBoltParry( GetOwner( ), collision, dir, outgoing, canReflect );
 		} else if ( validFlight && gameLocal.isMultiplayer && ent->IsType( jkxMultiplayerPlayer::Type ) ) {
 			if ( weapon != jkx::weapon_t::WP_DEMP2 ) {
-				saberContact =
-					static_cast<jkxMultiplayerPlayer *>( ent )->BlockMissileMP( GetOwner( ), collision, dir, outgoing );
+				saberContact = static_cast<jkxMultiplayerPlayer *>( ent )->BlockMissileMP( GetOwner( ), collision, dir,
+																						   outgoing, boltSpeed );
 			}
 		} else if ( validFlight && blockable && playerSaberGuard ) {
 			saberContact = jkxWeaponSaber::DeflectBolt( *static_cast<idPlayer *>( ent ), GetOwner( ), collision, dir,
@@ -1260,7 +1261,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		if ( saberContact == idAI::saberBoltContact_t::REFLECT ) {
 			jkx::PlayRicochet( *this, collision, velocity, true );
 			RedirectSaberBolt( *static_cast<idActor *>( ent ), collision.endpos + outgoing * CM_CLIP_EPSILON, outgoing,
-							   idMath::Sqrt( speedSquared ) );
+							   boltSpeed );
 			if ( cvarSystem->GetCVarBool( "developer" ) ) {
 				gameLocal.Printf( "JKX_SABER_DEFLECT %s %s %.2f\n", GetName( ), ent->GetName( ),
 								  physicsObj.GetLinearVelocity( ).Length( ) );
@@ -2332,7 +2333,7 @@ void idProjectile::RedirectMissile( idActor &wielder, const idVec3 &origin, cons
 		launchDir		  = direction;
 		launchTime		  = gameLocal.time;
 		deadReckonPrestep = 0;
-		if ( !saber && !syncPhysics && gameLocal.world && velocity != launchSpeed ) {
+		if ( !syncPhysics && gameLocal.world && velocity != launchSpeed ) {
 			launchSpeed = velocity;
 			gameLocal.world->SetMissileSpeedMP( *this, velocity );
 		}

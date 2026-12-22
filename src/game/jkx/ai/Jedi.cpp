@@ -27,7 +27,9 @@
 #include "../jk3sp/weapon/HiltStyles.inl"
 #include "../sp/StrongMomentum.h"
 #include "../sp/weapon/MissileImpact.inl"
+#include "../weapon/SaberMissile.inl"
 #include "../sp/weapon/SaberTarget.inl"
+#include "../sp/weapon/SaberResponse.inl"
 #include "../jk3sp/ai/JediTactics.h"
 #include "../jk3sp/force/Reserve.h"
 #include "../jk3sp/force/ThrowDefense.h"
@@ -2469,12 +2471,13 @@ void jkxJedi::ControlledSaber( const usercmd_t &cmd ) {
 	if ( attack ) {
 		IgniteBlade( NULL, false );
 	}
-	if ( !saberMoves.Committed( ) && !saberMoves.Paired( ) && !SaberUnavailable( ) ) {
+	const bool clear = jkx::ClearSaberBlockSP( *this, saberMoves.Current( ), attack );
+	if ( ( !saberMoves.Committed( ) || clear ) && !saberMoves.Paired( ) && !SaberUnavailable( ) ) {
 		const jkx::saberQuadrant_t from		 = jkx::saberMoveData[ saberMoves.Current( ) ].endQuad;
 		const jkx::saberQuadrant_t direction = jkx::SaberStrikeDirection( cmd.forwardmove, cmd.rightmove, from );
 		const jkx::saberMoveName_t next		 = saberMoves.Successor( *this, attack, direction, saberAnimLevel );
 		if ( next > jkx::LS_READY ) {
-			StartMove( next );
+			StartMove( next, clear ? jkxSaberMoveController::PARRY_COUNTER : jkxSaberMoveController::ADVANCE );
 		} else if ( saberMoves.Current( ) != jkx::LS_READY ) {
 			saberMoves.Reset( );
 			tactic = READY;
@@ -3723,6 +3726,12 @@ bool jkxJedi::EvasionSaber( idActor &opponent, bool attacking ) {
 }
 
 bool jkxJedi::CanGuardHeldBlade( ) const {
+	// Rosh cannot guard while the twins save him, even before the first healing pulse.
+	if ( AcademyBehavior( ) && spawnArgs.GetBool( "darkRosh" ) &&
+		 ( ( health == 1 && RoshPartner( *this, true ) ) ||
+		   spawnArgs.GetInt( "twinInvincibleUntil" ) > gameLocal.time ) ) {
+		return false;
+	}
 	const phase_t phase = CombatPhase( );
 	return !SaberUnavailable( ) && !aifl.scripted && !cinematic && !gameLocal.inCinematic && !IsHidden( ) &&
 		   gameLocal.time >= spawnArgs.GetInt( "force_grip_until" ) &&
@@ -3881,47 +3890,10 @@ bool jkxJedi::DodgeEvasion( idEntity &shooter, const idVec3 &start, const idVec3
 
 void jkxJedi::SaberStartMissileBlockCheck( ) {
 	if ( aifl.scripted || cinematic || gameLocal.inCinematic || SaberInFlight( ) || CombatPhase( ) == FORCE_CAST ||
-		 gameLocal.time < spawnArgs.GetInt( "saberDefenseDebounce" ) ||
-		 jk2::InKnockdown( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
+		 !jkx::MissilePoseAllowedSP( *this ) ) {
 		return;
 	}
-	const float		   radius	= 256.0f;
-	float			   closest	= radius;
-	jkxBoltProjectile *incoming = NULL;
-	const idVec3	   forward	= idAngles( 0, move.current_yaw, 0 ).ToForward( );
-	for ( idEntity *ent = gameLocal.activeEntities.Next( ); ent != NULL; ent = ent->activeNode.Next( ) ) {
-		if ( !ent->IsType( jkxBoltProjectile::Type ) || ent->IsHidden( ) ) {
-			continue;
-		}
-		jkxBoltProjectile *bolt = static_cast<jkxBoltProjectile *>( ent );
-		if ( bolt->GetOwner( ) == this || !bolt->IsMovingMissile( ) ||
-			 bolt->spawnArgs.GetString( "def_splash_damage" )[ 0 ] ||
-			 !( bolt->GetPhysics( )->GetClipMask( ) & jkxSaberMoveController::HELD_GUARD_CONTENTS ) ) {
-			continue;
-		}
-		const idVec3 position  = bolt->GetPhysics( )->GetOrigin( );
-		idVec3		 direction = position - jkx::OutcastActorOrigin( *this );
-		const float	 distance  = direction.Normalize( );
-		idVec3		 velocity  = bolt->GetPhysics( )->GetLinearVelocity( );
-		if ( distance >= closest || direction * forward < 0.2f || velocity.Normalize( ) == 0.0f ||
-			 direction * velocity > 0.0f ) {
-			continue;
-		}
-		trace_t			trace;
-		const idBounds &bounds = bolt->GetPhysics( )->GetBounds( );
-		const int		mask   = bolt->GetPhysics( )->GetClipMask( );
-		idVec3			top	   = GetPhysics( )->GetAbsBounds( ).GetCenter( );
-		top.z				   = GetPhysics( )->GetAbsBounds( )[ 1 ].z - 4.0f;
-		gameLocal.TraceBounds( this, trace, position, top, bounds, mask, bolt );
-		if ( trace.fraction < 1.0f && trace.c.entityNum != entityNumber ) {
-			gameLocal.TraceBounds( this, trace, position, position + velocity * radius, bounds, mask, bolt );
-			if ( trace.fraction < 1.0f && trace.c.entityNum != entityNumber ) {
-				continue;
-			}
-		}
-		incoming = bolt;
-		closest	 = distance;
-	}
+	jkxBoltProjectile *incoming = jkxBoltProjectile::IncomingSP( *this, move.current_yaw );
 	if ( incoming == NULL ) {
 		return;
 	}
@@ -3961,14 +3933,12 @@ idAI::saberBoltContact_t jkxJedi::TrySaberBoltParry( idEntity *attacker, const t
 		gameLocal.Printf( "JEDI_BLADE_IMPACT t=%d actor=%s move=%d bodyGap=%.2f\n", gameLocal.time, GetName( ),
 						  int( saberMoves.Current( ) ), gap );
 	}
+	const jkx::saberMoveName_t reflect = jkx::MissileBlockSP( *this, contact.endpos, move.current_yaw );
 	if ( CombatPhase( ) == READY && !aifl.scripted && GetEnemy( ) != NULL && viewAxis[ 0 ] * -incoming > reflectCone &&
-		 gameLocal.time >= spawnArgs.GetInt( "force_grip_until" ) ) {
-		const idVec3			   offset  = contact.endpos - GetPhysics( )->GetAbsBounds( ).GetCenter( );
-		const jkx::saberMoveName_t reflect = saberMoves.Reflect( offset, viewAxis[ 1 ] );
-		if ( !StartPhase( RECOVER, saberMoves.Clip( reflect, saberAnimLevel ), false, false, reflect,
-						  jkxSaberMoveController::BOLT_CONTACT ) ) {
-			return saberBoltContact_t::MISS;
-		}
+		 gameLocal.time >= spawnArgs.GetInt( "force_grip_until" ) && jkx::MissilePoseAllowedSP( *this ) &&
+		 StartPhase( RECOVER, saberMoves.Clip( reflect, saberAnimLevel ), false, false, reflect,
+					 jkxSaberMoveController::BOLT_CONTACT ) ) {
+		spawnArgs.SetInt( "saberDefenseDebounce", gameLocal.time + ReCalcParryTime( jk2::jediDefense_t::PARRY, 0 ) );
 	} else {
 		if ( contact.c.contents != jkxSaberMoveController::HELD_GUARD_CONTENTS ) {
 			return saberBoltContact_t::MISS;

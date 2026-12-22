@@ -27,6 +27,7 @@ public:
 	CLASS_PROTOTYPE( jkxBoltProjectile );
 	~jkxBoltProjectile( ) override;
 	void Think( ) override;
+	static jkxBoltProjectile *IncomingSP( idActor &wielder, float yaw );
 	void RestartBlasterTrail( );
 	void BindMissileTrail( jkx::weapon_t weapon, bool alternate );
 	void LocateBlasterImpact( idActor &actor, const trace_t &collision, const idVec3 &direction );
