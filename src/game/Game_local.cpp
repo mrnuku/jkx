@@ -19,6 +19,7 @@
 #include "jkx/vehicle/Mount.h"
 #include "jkx/weapon/SaberSweep.h"
 #include "jkx/weapon/SaberPreview.h"
+#include "jkx/jk3sp/weapon/SaberMenu.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/sp/entity/ThrownModel.h"
 #include "jkx/sp/Spawn.inl"
@@ -6649,6 +6650,9 @@ bool idGameLocal::Draw( int clientNum, bool menuPaused ) {
 	// render the scene
 	player->playerView.RenderPlayerView( player->hud, menuPaused );
 	EndPresentationSceneForRender();
+	if ( jkx::CampaignSaberMenu( ) ) {
+		jkx::DrawCampaignSabers( *player );
+	}
 	jkxSaberPreview::DrawTest( *player );
 
 	// RAVEN BEGIN

@@ -16,6 +16,10 @@ const jkx::saberMenu_t *jkx::CurrentSaberMenuMP( int &row, bool &rejected ) {
 
 static void Cmd_SaberMenu_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player && usercmdGen && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP ) {
+		CampaignSaberCommand( *player, args );
+		return;
+	}
 	if ( !player || !usercmdGen || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || jkx::SiegeJK3MP( ) ) {
 		return;
 	}

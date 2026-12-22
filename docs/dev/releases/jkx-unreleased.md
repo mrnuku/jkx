@@ -6,6 +6,10 @@
 - Local test builds with a model pack can enhance simple opaque textures while loading or in the background. The graphics menu offers three GPU budgets. A small brightness change can occur as the material switches lighting models.
 - Update the client, renderers and runtime packs together. The Windows JKX staging target now refreshes them as a set.
 
+## Academy saber selection
+
+- Type `saberMenu` in the console to preview your lightsaber with the original Academy artwork. Use Up and Down to change rows, Left and Right to cycle choices, Enter on Continue to confirm, or Escape to cancel. Campaign upgrades control which saber types are available.
+
 ## Combat
 
 - Shields now absorb Force lightning in both campaigns. A head hit scales the damage left after shields absorb their share.

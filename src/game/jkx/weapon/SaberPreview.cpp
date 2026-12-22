@@ -270,14 +270,16 @@ bool jkxSaberPreview::Draw( idPlayer &player, const idVec4 &rect, int category, 
 
 bool jkxSaberPreview::DrawLoadout( idPlayer &player, const idVec4 &rect, int category, const char *primary,
 								   const char *secondary, const char *rightColor, const char *leftColor, float yaw ) {
+	const bool mp	= gameLocal.isMultiplayer;
 	const bool dual = category == 4;
-	if ( !gameLocal.isMultiplayer || player.GetGameTitle( ) != jkx::GAME_JK3 ||
-		 ( category != 2 && !dual && category != 5 ) || rect.z <= 0 || rect.w <= 0 || !primary || !rightColor ||
-		 ( dual && ( !secondary || !leftColor ) ) ) {
+	if ( player.GetGameTitle( ) != jkx::GAME_JK3 || ( category != 2 && !dual && category != 5 ) || rect.z <= 0 ||
+		 rect.w <= 0 || !primary || !rightColor || ( dual && ( !secondary || !leftColor ) ) ) {
 		return false;
 	}
-	const idStr right = MenuHilt( primary, true, category );
-	const idStr left  = dual ? MenuHilt( secondary, true, category ) : "";
+	// Campaign standalone models use the selected hilt directly. Its
+	// move-category substitutions apply only to character previews.
+	const idStr right = mp ? MenuHilt( primary, true, category ) : primary;
+	const idStr left  = dual ? ( mp ? MenuHilt( secondary, true, category ) : secondary ) : "";
 	const bool	replace =
 		!scene || actor.pose || previewCategory != category || hilts[ 0 ].name != right || hilts[ 1 ].name != left;
 	if ( replace ) {
@@ -286,9 +288,8 @@ bool jkxSaberPreview::DrawLoadout( idPlayer &player, const idVec4 &rect, int cat
 		previewCategory = category;
 		started			= Sys_Milliseconds( );
 	}
-	// ingame_saber.menu draws two independent 430-square model items, 60
-	// menu units apart. Keep their projection when cropping to the visible
-	// strip. Item_Model_Paint derives the depth from the 0..20 G2 bounds.
+	// Both menus crop square model items. Preserve their projection and
+	// Item_Model_Paint's depth derived from the 0..20 G2 bounds.
 	renderView_t view	= { };
 	view.x				= rect.x;
 	view.y				= rect.y;
@@ -319,9 +320,14 @@ bool jkxSaberPreview::DrawLoadout( idPlayer &player, const idVec4 &rect, int cat
 			Clear( );
 			return false;
 		}
-		// First menu item starts 240 units above the crop. The camera
-		// stays fixed while pending blade colors and rotation change.
-		const float	 center = rect.z * 0.5f - ( dual ? 240.0f : 220.0f ) + 60.0f * hand;
+		// ingame_saber.menu positions the 430-square items 60 units apart.
+		// Campaign saber.menu moves the first 615-square item up 50 units
+		// for dual sabers and leaves the second at its authored y of -50.
+		const float	 center = mp ? rect.z * 0.5f - ( dual ? 240.0f : 220.0f ) + 60.0f * hand
+								 : rect.z * 0.5f - rect.y +
+									   ( hand	? -50.0f
+										 : dual ? -130.0f
+												: -80.0f );
 		const idVec3 position( 0, 10.0f, -10.0f + ( rect.w * 0.5f - center ) * units );
 		const idVec3 tint = jkx::SaberNameTint( hand ? leftColor : rightColor );
 		if ( !DrawHiltPose( view, slot, *profile, position, orientation, tint, count ) ) {
