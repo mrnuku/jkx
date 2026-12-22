@@ -72,8 +72,10 @@ bool ForcePowerStartJK3( idActor &actor, campaignPower_t power ) {
 		}
 		return false;
 	}
-	if ( ForceStartBlockedSP( actor,
-							  power == campaignPower_t::Rage ? forceActionSP_t::Rage : forceActionSP_t::Other ) ||
+	static const forceActionSP_t actions[] = { forceActionSP_t::Rage, forceActionSP_t::Protect, forceActionSP_t::Absorb,
+											   forceActionSP_t::Drain, forceActionSP_t::Sight };
+	static_assert( sizeof( actions ) / sizeof( actions[ 0 ] ) == static_cast<int>( campaignPower_t::Count ) );
+	if ( ForceStartBlockedSP( actor, actions[ static_cast<int>( power ) ] ) ||
 		 !ForceAvailableSP( CampaignForcePower( actor ), def.cost ) ||
 		 ( power == campaignPower_t::Rage &&
 		   !RageReadyJK3( player, actor.health, args.GetInt( "force_rage_recovery" ), now ) ) ) {

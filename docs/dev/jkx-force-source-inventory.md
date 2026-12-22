@@ -1217,3 +1217,7 @@ For cast-glow, the installed Academy assets include models/weaphits/testboom.md3
 ### Private duel eligibility
 
 Both MP variants retain levitation and saber skills, with Push reserved for a saber lock. Only Outcast also permits Throw. Check active powers as well as initiation. Actor targeting rejects duel participants. See [pair authority](jkx-modes-source-inventory.md#private-duel-authority). Other restricted-player and custom saber cases remain separate.
+
+### S0 saber equipment
+
+The Academy activation gates from `29667664f` and `8c9435e1f` now consult named saber restrictions separately from the server gesture switch. Preserve separate Push and Pull requests for SP players and Jedi. MP uses the arena power order including team powers. Existing stop paths do not reapply a start restriction. Outcast does not consult Academy equipment. See [S0 checks and dependencies](jkx-saber-source-inventory.md#s0-hilt-configuration).

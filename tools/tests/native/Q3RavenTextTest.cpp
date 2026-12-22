@@ -22,6 +22,8 @@ namespace {
 
 using namespace q3converter;
 
+#include "src/tools/q3converter/Q3SaberProfile.inl"
+
 void Check( bool condition, const char *message ) {
 	if ( !condition ) {
 		fprintf( stderr, "%s\n", message );
@@ -34,6 +36,38 @@ static_assert( jkx::InitialVisrangeJK3( 0, 1000 ) == 0 );
 static_assert( jkx::InitialVisrangeJK3( 2000, 1001 ) == 700 );
 static_assert( jkx::InitialVisrangeJK3( 100, 1000 ) == 100 );
 static_assert( jkx::InitialVisrangeJK3( 1280, 1 ) == 1280 );
+
+void TestSaberProfile( ) {
+	idDict data;
+	SaberProfileDefaults( data );
+	Check( data.GetInt( "numBlades" ) == 1 && data.GetFloat( "saberLength" ) == 32 &&
+			   data.GetFloat( "saberRadius" ) == 3 && !strcmp( data.GetString( "saberColor" ), "red" ) &&
+			   !strcmp( data.GetString( "saberModel" ), "models/weapons2/saber_reborn/saber_w.glm" ) &&
+			   data.GetBool( "throwable" ) && data.GetBool( "disarmable" ) && data.GetBool( "lockable" ) &&
+			   data.GetBool( "activeBlocking" ),
+		   "Academy hilt defaults" );
+	int restrictions = 0;
+	SaberProfileField( data, "saberColor2", "blue", restrictions );
+	SaberProfileField( data, "SaberColor", "green", restrictions );
+	SaberProfileField( data, "saberColor1", "orange", restrictions );
+	SaberProfileField( data, "saberColor8", "purple", restrictions );
+	SaberProfileField( data, "saberLength", "0", restrictions );
+	SaberProfileField( data, "saberRadius2", "-1", restrictions );
+	SaberProfileField( data, "forceRestrict", "FP_PUSH", restrictions );
+	SaberProfileField( data, "forceRestrict", "FP_PULL", restrictions );
+	SaberProfileField( data, "boltToWrist", "1", restrictions );
+	SaberBladeLimits( data, true );
+	Check( data.GetFloat( "saberLength" ) == 0, "empty hilt became visible" );
+	SaberBladeLimits( data, false );
+	Check( !data.FindKey( "saberColor2" ) && !data.FindKey( "saberColor1" ) &&
+			   !strcmp( data.GetString( "saberColor" ), "green" ) &&
+			   !strcmp( data.GetString( "saberColor8" ), "purple" ) && data.GetFloat( "saberLength" ) == 4 &&
+			   data.GetFloat( "saberRadius2" ) == 0.25f,
+		   "Academy blade override order and limits" );
+	Check( !strcmp( data.GetString( "forceRestrict" ), "FP_PUSH" ) &&
+			   !strcmp( data.GetString( "forceRestrict2" ), "FP_PULL" ) && data.GetBool( "boltToWrist" ),
+		   "Academy hilt restrictions" );
+}
 
 void TestWeaponDamageDefaults( ) {
 	idDict fields;
@@ -253,6 +287,11 @@ void TestSiegeProfiles( arena_t &scenario ) {
 	const char overflow[]  = "name A Classes { class1 Demo class17 Scout }";
 	siegeClass_t		 entry;
 	idList<siegeClass_t> classes;
+	const char			 duel[] = "ClassInfo { name Duel weapons WP_SABER saber1 single_5 saber2 single_5 sabercolor 0 "
+								  "saber2color 5 saberstyle SS_DUAL saberstyle SS_FAST|SS_MEDIUM }";
+	Check( ReadSiegeClass( duel, sizeof( duel ) - 1, entry ) && entry.saber1 == "single_5" &&
+			   entry.saber2 == "single_5" && entry.saberColor == 0 && entry.saber2Color == 5 && entry.saberStance == 64,
+		   "Siege saber loadout lost a hilt, explicit red or first authored stance" );
 	Check( ReadSiegeClass( all, sizeof( all ) - 1, entry ) && !strcmp( entry.forcePowers, "333333333333333333" ),
 		   "Siege all powers" );
 	Check( ReadSiegeClass( levels, sizeof( levels ) - 1, entry ) && !strcmp( entry.forcePowers, "020000000000005003" ),
@@ -630,6 +669,7 @@ int main( int argc, char **argv ) {
 	}
 	TestClassSetDontFlee( );
 	TestCampaignItemIndex( );
+	TestSaberProfile( );
 	TestWeaponDamageDefaults( );
 	TestCampaignMessage( );
 	TestArena( );

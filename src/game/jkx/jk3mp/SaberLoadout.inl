@@ -1,4 +1,6 @@
-// Academy ClientSpawn admits userinfo at spawn. Never read remote hilt requests on clients.
+#include "../mp/SaberLoadout.h"
+
+// Hilt admission belongs to the server. Both arena titles use color1.
 static idCVar saber1JK3( "saber1", "Kyle", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO, "Academy right hilt" );
 static idCVar saber2JK3( "saber2", "none", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO, "Academy left hilt" );
 static idCVar color1JK3( "color1", "4", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO | CVAR_INTEGER,
@@ -12,7 +14,6 @@ static const char *const hiltNames[] = { "",		 "kyle",	 "single_1", "single_2", 
 										 "single_5", "single_6", "single_7", "single_8", "single_9", "dual_1",
 										 "dual_2",	 "dual_3",	 "dual_4",	 "dual_5" };
 static_assert( sizeof( hiltNames ) / sizeof( hiltNames[ 0 ] ) == 16 );
-static const char *const bladeColors[] = { "red", "orange", "yellow", "green", "blue", "purple" };
 
 static int PlayerHilt( const char *name, bool offhand ) {
 	if ( offhand && ( !*name || !idStr::Icmp( name, "none" ) || !idStr::Icmp( name, "remove" ) ) ) {
@@ -29,10 +30,6 @@ static int PlayerHilt( const char *name, bool offhand ) {
 		break;
 	}
 	return 1;
-}
-
-static int SaberColorMP( int color ) {
-	return color >= 0 && color < 6 ? color : 4;
 }
 
 static void BindPlayerSabers( idPlayer &player, int first, int second, int color, int otherColor ) {
@@ -60,7 +57,7 @@ static void BindPlayerSabers( idPlayer &player, int first, int second, int color
 // All admitted two-handed player hilts are two-bladed staffs with a medium single-blade stance.
 static int PairedStyleJK3MP( const idDict &args ) {
 	const int bits = args.GetInt( "mp_sabers" );
-	return ( bits & 15 ) >= 11 ? 7 : ( bits & 240 ) ? 6 : 0;
+	return SaberPairStyleJK3MP( bits & 15, ( bits >> 4 ) & 15 );
 }
 
 static bool SecondBladeActive( const idDict &args ) {
@@ -101,18 +98,56 @@ static void CyclePairedSaber( idPlayer &player, saberStyle_t &style, int paired,
 	}
 }
 
-static int SpawnSabersJK3MP( idPlayer &player, int previous ) {
-	const idDict &info		= *player.GetUserInfo( );
-	const int	  first		= PlayerHilt( info.GetString( "saber1", "Kyle" ), false );
-	const idDict *primary	= SaberDefinition( hiltNames[ first ] );
-	const bool	  staff		= primary && primary->GetBool( "twoHanded" );
-	const int	  second	= staff ? 0 : PlayerHilt( info.GetString( "saber2", "none" ), true );
-	const bool	  teams		= gameLocal.IsTeamGame( );
-	const int	  teamColor = player.team == TEAM_MARINE ? 0 : 4;
-	BindPlayerSabers( player, first, second, teams ? teamColor : SaberColorMP( info.GetInt( "color1", "4" ) ),
-					  teams ? teamColor : SaberColorMP( info.GetInt( "color2", "4" ) ) );
+static void ConfigureSabersJK3MP( idPlayer &player, const idDict &info, saberStyle_t &style, bool spawning ) {
+	idDict		 &args	= player.spawnArgs;
+	const int	  old	= args.GetInt( "mp_sabers" );
+	const bool	  siege = SiegeJK3MP( );
+	const int	  slot	= args.GetInt( "siege_class_slot" );
+	const int	  side	= player.team == TEAM_MARINE ? 1 : player.team == TEAM_STROGG ? 2 : 0;
+	const idDict *map =
+		siege && slot && side ? MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) ) : NULL;
+	const idStr key	  = va( "siege%d_class%d_", side, slot );
+	const int	mask  = map ? map->GetInt( key + "saberStance" ) : 0;
+	const char *right = map ? map->GetString( key + "saber1" ) : "";
+	const char *left  = map ? map->GetString( key + "saber2" ) : "";
+	// G_SetSaber locks both slots when the class dictates even a stance.
+	const bool locked = mask || *right || *left;
+	// The release ClientUserinfoChanged experiment is active for Duel and
+	// Power Duel. OpenJK moved even those changes to the next ClientSpawn.
+	const bool admit  = spawning || gameLocal.gameType == GAME_DUEL || gameLocal.gameType == GAME_TOURNEY;
+	int		   first  = old & 15;
+	int		   second = ( old >> 4 ) & 15;
+	if ( admit ) {
+		first				  = PlayerHilt( locked ? right : info.GetString( "saber1", "Kyle" ), false );
+		const idDict *primary = SaberDefinition( hiltNames[ first ] );
+		second				  = primary && primary->GetBool( "twoHanded" )
+									? 0
+									: PlayerHilt( locked ? left : info.GetString( "saber2", "none" ), true );
+	}
+	const int  team	  = side == 1 ? 0 : side == 2 ? 4 : -1;
+	const int  color  = SaberColorMP( info.GetInt( "color1", "4" ), gameLocal.IsTeamGame( ), team, siege,
+									  map ? map->GetInt( key + "saberColor", "-1" ) : -1 );
+	const int  other  = SaberColorMP( info.GetInt( "color2", "4" ), gameLocal.IsTeamGame( ), team, siege,
+									  map ? map->GetInt( key + "saber2Color", "-1" ) : -1 );
+	const bool active = SecondBladeActive( args );
+	BindPlayerSabers( player, first, second, color, other );
+	if ( !spawning && ( old & 255 ) == ( first | ( second << 4 ) ) ) {
+		// A live recolor must not ignite a holstered secondary blade.
+		SetSecondBlade( player, active );
+		return;
+	}
 	SetSecondBlade( player, true );
-	return staff ? 7 : second ? 6 : SpawnSaberStyle( previous, player.spawnArgs.GetInt( "saber_offense" ) );
+	const int pair		  = SaberPairStyleJK3MP( first, second );
+	const int preferred	  = pair ? pair : SpawnSaberStyle( style.saberAnimLevel, args.GetInt( "saber_offense" ) );
+	style.saberAnimLevel  = ClassSaberStyleJK3MP( mask, preferred, false );
+	style.saberCycleQueue = 0;
+}
+
+static int SpawnSabersJK3MP( idPlayer &player, int previous ) {
+	saberStyle_t style;
+	style.saberAnimLevel = previous;
+	ConfigureSabersJK3MP( player, *player.GetUserInfo( ), style, true );
+	return style.saberAnimLevel;
 }
 
 static void ReadSabersJK3MP( idPlayer &player, const idBitMsgDelta &msg ) {

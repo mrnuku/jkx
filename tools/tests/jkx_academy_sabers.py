@@ -89,6 +89,10 @@ def run(q4):
             assert "hilt" not in fields and fields["saberLength"] == "0"
             continue
         model = fields["hilt"].removesuffix("_model")
+        assert 1 <= int(fields["numBlades"]) <= 8 and fields["saberColor"], name
+        assert float(fields["saberRadius"]) >= 0.25 and float(fields["saberLength"]) >= 4, name
+        for cue in ("soundOn", "soundLoop", "soundOff"):
+            assert (RUNTIME / "jkx" / fields[cue]).is_file(), (name, cue)
         assert (RUNTIME / f"jkx/models/jk3/{model}.md5mesh").is_file(), model
         for blade in range(1, int(fields.get("numBlades", "1")) + 1):
             assert len(fields[f"blade{blade}_axis"].split()) == 9
@@ -133,7 +137,8 @@ void provokeCounter() {
                 "openq4_testInput 250 attack zoom", "waitMsec 4500", "openq4_testInput 0",
                 "openq4_testInput 150 jump attack forward 127", "waitMsec 3200", "openq4_testInput 0",
                 "saberBlade 1 2 0", "waitMsec 400", "saberAttackCycle", "saber yoda",
-                "saber dual_1 single_2", "saber", "waitMsec 500", "saveGame sab_config_probe",
+                "saber", "saber single_2 yoda", "saber", "saber remove", "waitMsec 140",
+                "saber dual_1 single_2", "saberColor 1 bad_color orange", "saber", "waitMsec 500", "saveGame sab_config_probe",
                 "waitMsec 1200", "saber single_1", "waitMsec 400", "loadGame sab_config_probe",
                 "waitMsec 2200", "saber", "waitMsec 400", "ai_debugActions counter",
                 'spawn academy_reborn name counter title jk3 team 1 health 500 origin "350 -4843 470" angle 180 neverDormant 1',
@@ -199,7 +204,11 @@ void provokeCounter() {
     assert "blades=1/1 style=6 colors=green/" in rows[2] and rows[2].endswith("/purple")
     assert "blades=1/0 style=2" in rows[3]
     assert "blades=1/0 style=2" in rows[6]
-    assert "Saber selection rejected [yoda]" in log and "Saber selection rejected [dual_1]" in log
+    assert "Saber selection rejected [yoda]" in log and "Saber selection rejected [dual_1]" not in log
+    removed = next(i for i, row in enumerate(rows) if "Academy saber [] [] blades=0/0" in row)
+    assert "Saber selection rejected [single_2] [yoda]" in log
+    assert removed >= 2 and rows[removed - 2] == rows[removed - 1]
+    assert "Academy saber [dual_1] [] blades=3/0" in rows[-5]
     assert "blades=3/0 style=7 colors=blue/orange" in rows[-1] and rows[-1] == rows[-3]
 
 

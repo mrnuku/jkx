@@ -20,6 +20,7 @@
 #include "../force/Door.h"
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/SaberEquipment.h"
+#include "../weapon/SaberForce.h"
 #include "../weapon/SaberBlade.h"
 #include "../weapon/SaberClash.h"
 #include "../weapon/SaberSweep.h"
@@ -543,6 +544,9 @@ bool jkxMultiplayerPlayer::ForceUserInfoChangedMP( idDict &info ) {
 		return false;
 	}
 	const bool	fixture = !academy && gameLocal.world && gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
+	if ( academy && gameLocal.isServer && spawnArgs.GetInt( "mp_sabers" ) && !spectating ) {
+		jkx::ConfigureSabersJK3MP( *this, info, predicted.style, false );
+	}
 	const char *request = info.GetString( "forcepowers", jkx::defaultForcePowers );
 	// Cmd_ForceChanged_f lets spectators preview new ranks immediately.
 	// A playing client's pending request is read only in SpawnToPoint.
@@ -5140,6 +5144,10 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 	const int paired = academy ? jkx::PairedStyleJK3MP( spawnArgs ) : 0;
 	if ( paired ) {
 		jkx::CyclePairedSaber( *this, predicted.style, paired, SaberBusy( ), predicted.flight.rank != 0 );
+	} else if ( academy && jkx::SiegeJK3MP( ) && spawnArgs.GetInt( "siege_saber_stance" ) ) {
+		predicted.style.saberCycleQueue =
+			jkx::ClassSaberStyleJK3MP( spawnArgs.GetInt( "siege_saber_stance" ), predicted.style.DrawLevel( ), true );
+		predicted.style.Update( SaberBusy( ) );
 	} else {
 		predicted.style.Cycle( offense, SaberBusy( ) );
 	}
@@ -6235,10 +6243,25 @@ bool jkxMultiplayerPlayer::ForcePowerUsableOn( jkxMultiplayerPlayer &target, int
 }
 
 bool jkxMultiplayerPlayer::CanStartForcePower( int power ) const {
-	const bool restricted = gameLocal.serverInfo.GetBool( "g_saberRestrictForce" ) && weapon &&
-							weapon->IsType( jkxWeaponSaber::Type ) && spawnArgs.GetBool( "saber_active", "1" ) &&
-							*spawnArgs.GetString( "sab_primary" );
-	return ForceUse( ).CanStart( power, restricted );
+	const bool saber = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && weapon &&
+					   weapon->IsType( jkxWeaponSaber::Type ) && spawnArgs.GetBool( "saber_active", "1" ) &&
+					   *spawnArgs.GetString( "sab_primary" );
+	if ( !ForceUse( ).CanStart( power, saber && gameLocal.serverInfo.GetBool( "g_saberRestrictForce" ) ) ) {
+		return false;
+	}
+	if ( !saber ) {
+		return true;
+	}
+	// WP_ForcePowerUsable checks both restriction masks with the primary
+	// model present, even when the server's general restriction is off.
+	static const char *const names[] = {
+		"FP_HEAL",		 "FP_LEVITATION", "FP_SPEED", "FP_PUSH",		  "FP_PULL",		  "FP_TELEPATHY",
+		"FP_GRIP",		 "FP_LIGHTNING",  "FP_RAGE",  "FP_PROTECT",		  "FP_ABSORB",		  "FP_TEAM_HEAL",
+		"FP_TEAM_FORCE", "FP_DRAIN",	  "FP_SEE",	  "FP_SABER_OFFENSE", "FP_SABER_DEFENSE", "FP_SABERTHROW" };
+	static_assert( sizeof( names ) / sizeof( names[ 0 ] ) == jkx::forceLoadout_t::Count );
+	return power >= 0 && power < jkx::forceLoadout_t::Count &&
+		   !jkx::SaberRestrictsPower( jkx::SaberDefinition( spawnArgs.GetString( "sab_primary" ) ), names[ power ] ) &&
+		   !jkx::SaberRestrictsPower( jkx::SaberDefinition( spawnArgs.GetString( "sab_secondary" ) ), names[ power ] );
 }
 
 void jkxMultiplayerPlayer::StopIneligibleForceMP( ) {

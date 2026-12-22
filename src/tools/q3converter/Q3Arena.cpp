@@ -115,6 +115,7 @@ static bool SiegeDisplayName( const idStr &name ) {
 }
 
 enum class siegeField_t {
+	STANCES,
 	HOLDABLES,
 	WEAPONS,
 	FLAGS
@@ -138,7 +139,15 @@ static void SiegeFlags( const char *value, siegeField_t field, siegeClass_t &ent
 			break;
 		}
 		const idStr token( value, 0, length );
-		if ( field != siegeField_t::FLAGS ) {
+		if ( field == siegeField_t::STANCES ) {
+			const char *const styles[] = { "SS_NONE",	"SS_FAST",	 "SS_MEDIUM", "SS_STRONG",
+										   "SS_DESANN", "SS_TAVION", "SS_DUAL",	  "SS_STAFF" };
+			for ( int i = 1; i < 8; ++i ) {
+				if ( !token.Icmp( styles[ i ] ) ) {
+					entry.saberStance |= 1 << i;
+				}
+			}
+		} else if ( field != siegeField_t::FLAGS ) {
 			const bool		   weapon = field == siegeField_t::WEAPONS;
 			const char *const *table  = weapon ? weapons : names;
 			const int		   count  = weapon ? int( sizeof( weapons ) / sizeof( weapons[ 0 ] ) )
@@ -221,6 +230,7 @@ bool ReadSiegeClass( const char *text, int length, siegeClass_t &out ) {
 	siegeClass_t entry;
 	bool		 haveWeapons = false;
 	bool		 startArmor = false;
+	bool		 haveStance	 = false;
 	while ( lexer.ReadToken( &key ) ) {
 		if ( key == "}" ) {
 			if ( !haveWeapons || entry.name.IsEmpty( ) || lexer.HadError( ) ) {
@@ -248,6 +258,17 @@ bool ReadSiegeClass( const char *text, int length, siegeClass_t &out ) {
 				return false;
 			}
 			entry.name = value;
+		} else if ( !key.Icmp( "saber1" ) || !key.Icmp( "saber2" ) ) {
+			if ( value.Length( ) >= 64 || ( value.Length( ) && !SiegeDisplayName( value ) ) ) {
+				return false;
+			}
+			idStr &hilt = !key.Icmp( "saber1" ) ? entry.saber1 : entry.saber2;
+			hilt		= value;
+		} else if ( !key.Icmp( "sabercolor" ) || !key.Icmp( "saber2color" ) ) {
+			int &color = !key.Icmp( "sabercolor" ) ? entry.saberColor : entry.saber2Color;
+			if ( !SiegeNumber( value, color ) ) {
+				return false;
+			}
 		} else if ( !key.Icmp( "maxhealth" ) ) {
 			if ( !SiegeNumber( value, entry.maxHealth ) ) {
 				return false;
@@ -275,10 +296,16 @@ bool ReadSiegeClass( const char *text, int length, siegeClass_t &out ) {
 		const bool holdables = !key.Icmp( "holdables" );
 		const bool flags	 = !key.Icmp( "classflags" );
 		const bool force	 = !key.Icmp( "forcepowers" );
+		// BG_SiegeGetPairedValue returns the first matching key. Some
+		// shipped dual classes also list single styles under a second key.
+		const bool stance = !haveStance && !key.Icmp( "saberstyle" );
+		haveStance |= stance;
 		idStr	   powers;
 		for ( ;; ) {
 			if ( force ) {
 				powers += value;
+			} else if ( stance ) {
+				SiegeFlags( value, siegeField_t::STANCES, entry );
 			} else if ( weapons || holdables || flags ) {
 				SiegeFlags( value,
 							weapons		? siegeField_t::WEAPONS

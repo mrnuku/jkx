@@ -6,7 +6,7 @@ inline int SaberStyleBits( ) {
 }
 
 inline const idDict *SaberDefinition( const char *name ) {
-	if ( !*name || strlen( name ) > 64 ||
+	if ( !name || !*name || strlen( name ) > 64 ||
 		 strspn( name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_" ) != strlen( name ) ) {
 		return NULL;
 	}
@@ -15,6 +15,10 @@ inline const idDict *SaberDefinition( const char *name ) {
 
 inline bool ValidHilt( const idDict *def ) {
 	if ( !def || def->GetFloat( "saberLength", "32" ) <= 0 ) {
+		return false;
+	}
+	const int blades = def->GetInt( "numBlades", "1" );
+	if ( blades < 1 || blades > 8 ) {
 		return false;
 	}
 	const idDeclModelDef *model =
@@ -47,6 +51,9 @@ inline void BindSabersJK3( idPlayer &actor, const idDict *primary, const idDict 
 		args.SetInt( va( "sab_mask%d", i ), ( 1 << count ) - 1 );
 		for ( int blade = 1; blade <= count; ++blade ) {
 			const char *color = i == 1 ? primaryColor : secondaryColor;
+			if ( !color || !*color ) {
+				color = def->GetString( va( "saberColor%d", blade ), def->GetString( "saberColor", "red" ) );
+			}
 			args.Set( va( "sab_color%d_%d", i, blade ), color );
 		}
 	}

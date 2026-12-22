@@ -1,3 +1,5 @@
+#include "SaberHilt.h"
+
 // Academy SP equipment. The player owns the saved selection independently of weapon switches.
 namespace jkx {
 static idCVar g_fighting_style( "g_fighting_style", "2", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
@@ -6,6 +8,9 @@ static idCVar g_saber( "g_saber", "single_1", CVAR_GAME | CVAR_ARCHIVE, "Academy
 static idCVar g_saber2( "g_saber2", "", CVAR_GAME | CVAR_ARCHIVE, "Academy secondary hilt" );
 static idCVar g_saber_color( "g_saber_color", "yellow", CVAR_GAME | CVAR_ARCHIVE, "Academy primary color" );
 static idCVar g_saber2_color( "g_saber2_color", "yellow", CVAR_GAME | CVAR_ARCHIVE, "Academy secondary color" );
+
+static idCVar g_saberDarkSideSaberColor( "g_saberDarkSideSaberColor", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+										 "Use red blades after falling to the dark side" );
 
 static bool AcademySaber( const idPlayer *player ) {
 	return player && GameVariant( player->GetGameTitle( ), gameLocal.isMultiplayer ) == gameVariant_t::JK3SP;
@@ -22,27 +27,87 @@ static int SaberStylesKnown( const idDict &args ) {
 	return args.GetInt( "sab_stylesKnown" ) | args.GetInt( "saberStylesKnown" );
 }
 
-static bool SetSaber( idPlayer &actor, const char *first, const char *second, bool retainPrimary = false ) {
-	const idDict *primary	= SaberDefinition( first );
-	const idDict *secondary = *second ? SaberDefinition( second ) : NULL;
-	if ( !ValidHilt( primary ) ||
-		 ( *second && ( !ValidHilt( secondary ) || primary->GetBool( "twoHanded" ) ||
-						secondary->GetBool( "twoHanded" ) || secondary->GetBool( "notInOffhand" ) ) ) ) {
+static bool DarkSaberColor( const idPlayer &actor ) {
+	return DarkSaberColorSP( actor.spawnArgs.GetInt( "obj_alignment" ), g_saberDarkSideSaberColor.GetBool( ) );
+}
+
+static int HiltStyleJK3( const char *name ) {
+	static const char *const styles[] = { "", "fast", "medium", "strong", "desann", "tavion", "dual", "staff" };
+	for ( int i = 1; i < 8; ++i ) {
+		if ( !idStr::Icmp( name, styles[ i ] ) ) {
+			return i;
+		}
+	}
+	return 0;
+}
+
+static void LearnHiltStyle( idDict &args, const idDict &def ) {
+	const int style = HiltStyleJK3( def.GetString( "saberStyle" ) );
+	args.SetInt( "sab_stylesKnown", LearnHiltStyleSP( SaberStylesKnown( args ), style ) );
+}
+
+// G_ReloadSaberData reparses each name independently with setColors=false.
+// The definition supplies the current sockets and chain cap. Preserve a
+// partially ignited staff and its per-blade colors across a full save.
+static void ReloadSaberData( idPlayer &actor, bool travel ) {
+	idDict	  &args = actor.spawnArgs;
+	const bool dark = travel && DarkSaberColor( actor );
+	for ( int slot = 1; slot <= 2; ++slot ) {
+		const idDict *def = EquippedSaber( &actor, slot );
+		if ( !ValidHilt( def ) ) {
+			continue;
+		}
+		LearnHiltStyle( args, *def );
+		if ( slot == 1 ) {
+			args.SetInt( "sab_maxChain", def->GetInt( "maxChain" ) );
+		}
+		const int	count = def->GetInt( "numBlades", "1" );
+		const char *mask  = slot == 1 ? "sab_mask1" : "sab_mask2";
+		args.SetInt( mask, ReloadBladeMaskSP( args.GetInt( mask, "-1" ), count ) );
+		for ( int i = 1; i <= 8; ++i ) {
+			const char *key = va( "sab_color%d_%d", slot, i );
+			if ( i > count ) {
+				args.Delete( key );
+			} else if ( dark || !args.FindKey( key ) ) {
+				args.Set( key, "red" );
+			}
+		}
+	}
+}
+
+static bool SetSaber( idPlayer &actor, const char *first, const char *second, bool retainPrimary = false,
+					  bool fromCVars = false ) {
+	const idDict *primary = SaberDefinition( first );
+	if ( !ValidHilt( primary ) ) {
 		gameLocal.Printf( "Saber selection rejected [%s] [%s]\n", first, second );
 		return false;
+	}
+	const idDict *secondary = NULL;
+	if ( TryOffhandSP( *second != 0, primary->GetBool( "twoHanded" ) ) ) {
+		secondary = SaberDefinition( second );
+		if ( !ValidHilt( secondary ) ) {
+			gameLocal.Printf( "Saber selection rejected [%s] [%s]\n", first, second );
+			return false;
+		}
 	}
 	idDict &args = actor.spawnArgs;
 	if ( !args.FindKey( "sab_singleStyle" ) ) {
 		args.SetInt( "sab_singleStyle", g_fighting_style.GetInteger( ) );
-		args.SetInt( "sab_stylesKnown", args.GetInt( "saberStylesKnown" ) | ( 1 << g_fighting_style.GetInteger( ) ) );
+		args.SetInt( "sab_stylesKnown", SaberStylesKnown( args ) | ( 1 << g_fighting_style.GetInteger( ) ) );
 	}
-	// WP_SetSaber teaches the hilt's style, even after switching back to a
-	// single saber. The retail SP catalog grants only staff this way.
-	if ( !idStr::Icmp( primary->GetString( "saberStyle" ), "staff" ) ) {
-		args.SetInt( "sab_stylesKnown", SaberStylesKnown( args ) | ( 1 << 7 ) );
+	LearnHiltStyle( args, *primary );
+	if ( secondary ) {
+		LearnHiltStyle( args, *secondary );
+		if ( secondary->GetBool( "twoHanded" ) ) {
+			secondary = NULL;
+		}
 	}
-	BindSabersJK3( actor, primary, secondary, first, second, g_saber_color.GetString( ), g_saber2_color.GetString( ),
-				   retainPrimary );
+	const bool	dark  = fromCVars && DarkSaberColor( actor );
+	const char *color = fromCVars && !dark ? PickupSaberColorJK3( g_saber_color.GetString( ) ) : "red";
+	const char *otherColor =
+		secondary && fromCVars && !dark ? PickupSaberColorJK3( g_saber2_color.GetString( ) ) : "red";
+	BindSabersJK3( actor, primary, secondary, first, secondary ? second : "", color, otherColor, retainPrimary );
+	args.Delete( "sab_removed" );
 	return true;
 }
 
@@ -50,12 +115,20 @@ static void InitSabers( idPlayer &actor, bool fromPickup = false ) {
 	if ( !AcademySaber( &actor ) || ( !fromPickup && actor.spawnArgs.FindKey( "sab_primary" ) ) ) {
 		return;
 	}
-	// G_SetSabersFromCVars accepts both sentinel names for an empty off hand.
+	const char *first = g_saber.GetString( );
+	if ( !*first || !idStr::Icmp( first, "none" ) || !idStr::Icmp( first, "NULL" ) ) {
+		first = actor.spawnArgs.GetString( "sab_primary" );
+	}
+	// WP_SaberSetDefaults supplies a 32-unit red Reborn hilt on a
+	// failed parse. The campaign color override still applies below.
+	const idStr selection = ValidHilt( SaberDefinition( first ) ) ? first : "reborn";
 	const char *second = g_saber2.GetString( );
 	if ( !idStr::Icmp( second, "none" ) || !idStr::Icmp( second, "NULL" ) ) {
 		second = "";
+	} else if ( *second && !ValidHilt( SaberDefinition( second ) ) ) {
+		second = "reborn";
 	}
-	if ( !SetSaber( actor, g_saber.GetString( ), second ) && !actor.spawnArgs.FindKey( "sab_primary" ) ) {
+	if ( !SetSaber( actor, selection, second, false, true ) && !actor.spawnArgs.FindKey( "sab_primary" ) ) {
 		actor.spawnArgs.Set( "sab_primary", "" );
 	}
 }
@@ -67,7 +140,8 @@ int SaberStyleJK3( const idPlayer &actor ) {
 	}
 	const idDict *primary = EquippedSaber( &actor );
 	if ( primary && primary->GetInt( "numBlades", "1" ) > 1 ) {
-		return args.GetInt( "sab_mask1" ) > 1 ? 7 : 2;
+		const int single = HiltStyleJK3( primary->GetString( "singleBladeStyle" ) );
+		return args.GetInt( "sab_mask1" ) > 1 ? 7 : ( single ? single : 2 );
 	}
 	return InitialSingleStyleJK3( args.GetInt( "sab_singleStyle" ), SaberStylesKnown( args ) );
 }
@@ -195,11 +269,34 @@ static void SaberCommandJK3( const idCmdArgs &cmd, idPlayer *actor, bool cycle, 
 			if ( !idStr::Icmp( second, "none" ) || !idStr::Icmp( second, "remove" ) ) {
 				second = "";
 			}
-			if ( cmd.Argc( ) > 3 || !SetSaber( *actor, cmd.Argv( 1 ), second ) ) {
-				return;
+			const char *first  = cmd.Argv( 1 );
+			const bool	remove = !idStr::Icmp( first, "none" ) || !idStr::Icmp( first, "remove" );
+			if ( remove ) {
+				jkxSaberMoveController::InvalidateHeldPose( *actor, true, true );
+				args.Set( "sab_primary", "" );
+				args.Set( "sab_secondary", "" );
+				args.SetInt( "sab_mask1", 0 );
+				args.SetInt( "sab_mask2", 0 );
+				args.SetInt( "sab_maxChain", 0 );
+				args.SetBool( "sab_removed", true );
+				for ( int i = 1; i <= 8; ++i ) {
+					args.Delete( va( "sab_color1_%d", i ) );
+					args.Delete( va( "sab_color2_%d", i ) );
+				}
+			} else {
+				if ( !SetSaber( *actor, first, second ) ) {
+					return;
+				}
+				// Unlike startup, WP_SetSaber takes colors from the definition.
+				const idDict defaults;
+				PickupSaberColorsJK3( args, defaults, EquippedSaber( actor ), 1 );
+				const idDict *offhand = EquippedSaber( actor, 2 );
+				if ( offhand ) {
+					PickupSaberColorsJK3( args, defaults, offhand, 2 );
+				}
 			}
-			g_saber.SetString( cmd.Argv( 1 ) );
-			g_saber2.SetString( second );
+			g_saber.SetString( first );
+			g_saber2.SetString( args.GetString( "sab_secondary" ) );
 		}
 	} else if ( cycle && primary ) {
 		if ( EquippedSaber( actor, 2 ) ) {
@@ -226,18 +323,11 @@ static void SaberCommandJK3( const idCmdArgs &cmd, idPlayer *actor, bool cycle, 
 		}
 		const int count = def->GetInt( "numBlades", "1" );
 		if ( color ) {
-			if ( cmd.Argc( ) < 3 || cmd.Argc( ) > count + 2 ) {
+			if ( cmd.Argc( ) < 3 ) {
 				return;
 			}
-			for ( int i = 2; i < cmd.Argc( ); ++i ) {
-				const char *value = cmd.Argv( i );
-				if ( idStr::Icmp( value, "yellow" ) && idStr::Icmp( value, "orange" ) && idStr::Icmp( value, "blue" ) &&
-					 idStr::Icmp( value, "green" ) && idStr::Icmp( value, "purple" ) && idStr::Icmp( value, "red" ) ) {
-					return;
-				}
-			}
-			for ( int i = 2; i < cmd.Argc( ); ++i ) {
-				args.Set( va( "sab_color%d_%d", slot, i - 1 ), cmd.Argv( i ) );
+			for ( int i = 2; i < cmd.Argc( ) && i < count + 2; ++i ) {
+				args.Set( va( "sab_color%d_%d", slot, i - 1 ), PickupSaberColorJK3( cmd.Argv( i ) ) );
 			}
 			( slot == 1 ? g_saber_color : g_saber2_color ).SetString( cmd.Argv( 2 ) );
 		} else {

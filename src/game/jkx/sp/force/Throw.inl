@@ -137,7 +137,7 @@ static void StartJK2ForceGesture( idPlayer &player, const char *clip, int weapon
 
 static void ForceThrow( idPlayer *player, bool pull, bool fake = false ) {
 	if ( !CanUseJK2Force( player ) || player->spawnArgs.GetInt( "leanofs" ) ||
-		 jkx::ForceStartBlockedSP( *player, jkx::forceActionSP_t::PushPull ) ||
+		 jkx::ForceStartBlockedSP( *player, pull ? jkx::forceActionSP_t::Pull : jkx::forceActionSP_t::Push ) ||
 		 gameLocal.time < player->spawnArgs.GetInt( "force_throw_ready" ) ) {
 		return;
 	}

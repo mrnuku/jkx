@@ -49,6 +49,7 @@ static siegeLoadout_t SiegeLoadoutJK3MP( jkxMultiplayerPlayer &player ) {
 	}
 	player.spawnArgs.Set( "siege_class", name );
 	player.spawnArgs.SetInt( "siege_class_slot", loadout.slot );
+	player.spawnArgs.SetInt( "siege_saber_stance", loadout.map->GetInt( loadout.key + "saberStance" ) );
 	player.spawnArgs.SetInt( "siege_class_index", index );
 	player.spawnArgs.SetBool( "siege_heavy_melee", loadout.map->GetBool( loadout.key + "heavyMelee" ) );
 	player.spawnArgs.SetBool( "siege_fast_regen", loadout.map->GetBool( loadout.key + "fastForceRegen" ) );
@@ -141,6 +142,7 @@ void jkxMultiplayerPlayer::ClearSiegeClass( ) {
 	spawnArgs.Delete( "siege_heavy_melee" );
 	spawnArgs.Delete( "siege_fast_regen" );
 	spawnArgs.Delete( "siege_class_slot" );
+	spawnArgs.Delete( "siege_saber_stance" );
 	spawnArgs.SetInt( "siege_class_index", -1 );
 	const idDict *definition =
 		gameLocal.FindEntityDefDict( jkx::MultiplayerPlayerDefinition( gameLocal.GameVariant( ) ), false );

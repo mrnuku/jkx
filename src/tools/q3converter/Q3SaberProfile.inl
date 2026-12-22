@@ -1,0 +1,63 @@
+// Both Academy versions of WP_SaberSetDefaults share the blade,
+// hilt and sound defaults. Explicit colors from player settings take
+// precedence later, when the equipment is bound.
+static void SaberProfileDefaults( idDict &data ) {
+	data.Set( "saberModel", "models/weapons2/saber_reborn/saber_w.glm" );
+	data.Set( "saberType", "SABER_SINGLE" );
+	data.Set( "numBlades", "1" );
+	data.Set( "saberLength", "32" );
+	data.Set( "saberRadius", "3" );
+	data.Set( "saberColor", "red" );
+	data.Set( "lockable", "1" );
+	data.Set( "throwable", "1" );
+	data.Set( "disarmable", "1" );
+	data.Set( "activeBlocking", "1" );
+	data.Set( "soundOn", "sound/weapons/saber/enemy_saber_on.wav" );
+	data.Set( "soundLoop", "sound/weapons/saber/saberhum3.wav" );
+	data.Set( "soundOff", "sound/weapons/saber/enemy_saber_off.wav" );
+}
+
+static void SaberProfileField( idDict &data, const char *key, const char *value, int &restrictions ) {
+	if ( !idStr::Icmpn( key, "forceRestrict", 13 ) ) {
+		// Both parsers OR every named restriction into a mask. Preserve
+		// each occurrence for the title-specific power table lookup.
+		if ( !key[ 13 ] ) {
+			++restrictions;
+			data.Set( restrictions == 1 ? "forceRestrict" : va( "forceRestrict%d", restrictions ), value );
+		}
+		return;
+	}
+	static const char *const fields[] = { "saberColor", "saberLength", "saberRadius" };
+	for ( int i = 0; i < 3; ++i ) {
+		const int length = idStr::Length( fields[ i ] );
+		if ( idStr::Icmpn( key, fields[ i ], length ) ) {
+			continue;
+		}
+		if ( !key[ length ] ) {
+			// A later unnumbered value writes all blades, including ones
+			// that had already received a specific value.
+			for ( int blade = 2; blade <= 8; ++blade ) {
+				data.Delete( va( "%s%d", fields[ i ], blade ) );
+			}
+		} else if ( key[ length ] < '2' || key[ length ] > '8' || key[ length + 1 ] ) {
+			return;
+		}
+		break;
+	}
+	data.Set( key, value );
+}
+
+static void SaberBladeLimits( idDict &data, bool invisible ) {
+	// Keep the converted noweap sentinel unusable. Both maintained
+	// Academy parsers accept all eight sockets.
+	for ( int blade = 1; blade <= 8; ++blade ) {
+		const char *length = blade == 1 ? "saberLength" : va( "saberLength%d", blade );
+		if ( !invisible && data.GetFloat( length, "32" ) < 4.0f ) {
+			data.Set( length, "4" );
+		}
+		const char *radius = blade == 1 ? "saberRadius" : va( "saberRadius%d", blade );
+		if ( data.GetFloat( radius, "3" ) < 0.25f ) {
+			data.Set( radius, "0.25" );
+		}
+	}
+}
