@@ -620,8 +620,8 @@ entityDef academy_shadow_pair_2
 			return false;
 		}
 
-		out +=
-			"entityDef academy_scepter_held\n{\n\"spawnclass\" \"idAnimatedEntity\"\n\"model\" \"cin_scepter_model\"\n";
+		out += "entityDef academy_scepter_held\n{\n\"spawnclass\" \"idAnimatedEntity\"\n\"model\" "
+			   "\"cin_scepter_model\"\n\"fx_scepterBeam\" \"effects/jk3/scepter/beam\"\n";
 		if ( !AcademyScepterTags( assets, out ) ) {
 			return false;
 		}

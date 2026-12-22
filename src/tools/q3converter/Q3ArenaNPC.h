@@ -7,6 +7,21 @@
 namespace q3converter {
 
 inline constexpr const char *arenaRoles[] = { "rancor",
+											  "luke",
+											  "desann",
+											  "tavion",
+											  "tavion_new",
+											  "tavion_sith_sword",
+											  "kyle",
+											  "alora",
+											  "alora_dual",
+											  "shadowtrooper",
+											  "shadowtrooper2",
+											  "jedi",
+											  "jedi2",
+											  "jedimaster",
+											  "jeditrainer",
+
 											  "wampa",
 											  "r5d2",
 											  "r5d2_imp",

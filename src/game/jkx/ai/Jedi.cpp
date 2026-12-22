@@ -42,6 +42,7 @@
 #include "../sp/weapon/SaberTarget.inl"
 #include "../sp/weapon/SaberResponse.inl"
 #include "../weapon/SaberSuperBreak.h"
+#include "../jk3sp/ai/Alora.h"
 #include "../jk3sp/ai/JediTactics.h"
 #include "../jk3sp/ai/JediAttack.h"
 #include "../jk3sp/weapon/Kick.h"
@@ -253,7 +254,9 @@ stateResult_t jkxJedi::State_Legs_SaberEvasion( const stateParms_t &parms ) {
 		idStr::Icmpn( legs->AnimFullName( ), "BOTH_WALL_FLIP_", 15 ) == 0 && !legs->IsDone( gameLocal.time );
 	const bool wallRun =
 		idStr::Icmpn( legs->AnimFullName( ), "BOTH_WALL_RUN_", 14 ) == 0 && !legs->IsDone( gameLocal.time );
-	return ( wallFlip || wallRun || LateralEvasionActive( ) || ForwardRollJK3( *legs, spawnArgs ) ||
+	const bool flip = AcademyBehavior( ) && !idStr::Icmpn( legs->AnimFullName( ), "BOTH_ALORA_FLIP_", 16 ) &&
+					  !legs->IsDone( gameLocal.time );
+	return ( flip || wallFlip || wallRun || LateralEvasionActive( ) || ForwardRollJK3( *legs, spawnArgs ) ||
 			 SpeederRollSide( *legs, spawnArgs ) ) &&
 				   !aifl.scripted
 			   ? SRESULT_WAIT
@@ -469,6 +472,9 @@ void jkxJedi::Spawn( ) {
 	}
 	hilt = CreateSaberHilts( );
 	if ( AcademyBehavior( ) && spawnArgs.GetBool( "sithSword" ) ) {
+		// NPC_spawn protects the sword bearer until her first recharge,
+		// even on easy where the initial charge count is zero.
+		spawnArgs.SetBool( "script_undying", true );
 		spawnArgs.SetInt( "swordCharges", 2 * idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) );
 	}
 }
@@ -1865,6 +1871,8 @@ void jkxJedi::VictorySpeech( ) {
 	}
 }
 
+static void JediHealJK3( jkxJedi &self, bool weaponBusy );
+
 bool jkxJedi::UpdateGloat( bool decide ) {
 	int identity;
 	if ( !spawnArgs.GetInt( "gloatEnemy", "-1", identity ) ) {
@@ -1899,8 +1907,17 @@ bool jkxJedi::UpdateGloat( bool decide ) {
 	const idVec3 offset = victim->GetPhysics( )->GetOrigin( ) - GetEyePosition( );
 	if ( offset.x * offset.x + offset.y * offset.y > Square( 64.0f ) && !spawnArgs.GetBool( "no_enemy_chase" ) ) {
 		MoveToEntity( victim, 64.0f );
-	} else if ( move.moveCommand == MOVE_TO_ENTITY && move.goalEntity.GetEntity( ) == victim ) {
-		StopMove( MOVE_STATUS_DONE );
+	} else {
+		if ( move.moveCommand == MOVE_TO_ENTITY && move.goalEntity.GetEntity( ) == victim ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+		if ( AcademyBehavior( ) && health < spawnArgs.GetInt( "max_health", "100" ) ) {
+			if ( spawnArgs.GetBool( "sithSword" ) && hilt.GetEntity( ) ) {
+				RechargeSwordJK3( );
+			} else if ( spawnArgs.GetInt( "force_heal_level" ) && !spawnArgs.GetInt( "force_heal_remaining" ) ) {
+				JediHealJK3( *this, WeaponBusy( ) );
+			}
+		}
 	}
 	FaceChaseGoal( *victim );
 	spawnArgs.SetInt( "enemyCheckDebounceTime", 0 );
@@ -4875,7 +4892,14 @@ bool jkxJedi::BreakForceJK3( idActor &caster, bool drain, bool grab ) {
 		return false;
 	}
 	// WP_ForceForceThrow temporarily grants rank one for a held escape only.
+	const int lock = spawnArgs.GetInt( "twinWeaponLockUntil" );
+	if ( lock > gameLocal.time ) {
+		spawnArgs.Delete( "twinWeaponLockUntil" );
+	}
 	const bool pushed = push ? PushGripCaster( caster ) : StartForcePower( FORCE_PUSH, caster, 1 );
+	if ( lock > gameLocal.time ) {
+		spawnArgs.SetInt( "twinWeaponLockUntil", lock );
+	}
 	if ( g_debugWeapon.GetBool( ) ) {
 		gameLocal.Printf( "FORCE_ESCAPE actor=%s drain=%d grab=%d push=%d t=%d\n", GetName( ), int( drain ),
 						  int( grab ), int( pushed ), gameLocal.time );
@@ -5360,9 +5384,9 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		}
 	}
 	const bool spinThrow =
-		power == FORCE_SABER_THROW && AcademyBehavior( ) && jkx::ForceClass( *this, "alora" ) && saberAnimLevel == 6 &&
-		!SaberInFlight( ) &&
-		( target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).LengthSqr( ) >= Square( 120.0f );
+		power == FORCE_SABER_THROW && AcademyBehavior( ) && jkx::ForceClass( *this, "alora" ) &&
+		jkx::AloraSpinThrowJK3( saberAnimLevel, SaberInFlight( ),
+								( jkx::OutcastActorOrigin( target ) - jkx::OutcastActorOrigin( *this ) ).LengthSqr( ) );
 	const char *clip		  = spinThrow ? "BOTH_ALORA_SPIN_THROW" : powerDef.clip;
 	bool		lightningLoop = false;
 	if ( power == FORCE_LIGHTNING ) {
@@ -8069,11 +8093,37 @@ void jkxJedi::ThinkNPC( ) {
 			StartForcePower( FORCE_SPEED, *static_cast<idActor *>( enemy ), spawnArgs.GetInt( "force_speed_level" ) );
 		}
 	}
+	if ( ordinary && AcademyBehavior( ) && jkx::ForceClass( *this, "alora" ) && enemy->IsType( idActor::Type ) &&
+		 !aifl.scripted && !SaberThrowButton( ) && CombatPhase( ) == READY ) {
+		const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+		const float		   distanceSquared =
+			( jkx::OutcastActorOrigin( *static_cast<idActor *>( enemy ) ) - jkx::OutcastActorOrigin( *this ) )
+				.LengthSqr( );
+		if ( jkx::AloraApproachJK3( !idStr::Icmp( legs->AnimFullName( ), "BOTH_RUN_DUAL" ),
+									saberMoves.Current( ) == jkx::LS_READY, spawnArgs.GetInt( "duel_forwardmove" ),
+									spawnArgs.GetInt( "duel_rightmove" ), !move.fl.running,
+									request != jk2::jediAttack_t::HOLD, distanceSquared ) &&
+			 !JediRandomInt( 7 ) ) {
+			// Keep the existing approach velocity. This is a running pose, not a waypoint jump.
+			const char *clip = va( "BOTH_ALORA_FLIP_%d", 1 + JediRandomInt( 3 ) );
+			if ( StartPhase( RECOVER, clip, false, true ) ) {
+				SetAnimState( ANIMCHANNEL_LEGS, "Legs_SaberEvasion", 0 );
+				PostAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 2 );
+				animator.SyncAnimChannels( ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO, gameLocal.time, 0 );
+			}
+		}
+	}
 	if ( autonomous && health > 0 && !IsHidden( ) && !IsInVehicle( ) && !gameLocal.inCinematic ) {
 		JumpOffGroundActor( );
 	}
 	if ( decide ) {
 		ReconsiderEnemy( *enemy, request );
+	}
+	// NPC_BSJedi_Default also checks the sword at the end of patrol.
+	if ( behaviorDue && autonomous && !leader && AcademyBehavior( ) && !cinematic && !gameLocal.inCinematic &&
+		 !IsHidden( ) && health > 0 && health < 100 && spawnArgs.GetBool( "sithSword" ) && hilt.GetEntity( ) &&
+		 !spawnArgs.FindKey( "jediSpecial" ) && !JediRandomInt( 21 ) ) {
+		RechargeSwordJK3( );
 	}
 	if ( !heldSaberInWater && !hurt ) {
 		SaberStartMissileBlockCheck( );

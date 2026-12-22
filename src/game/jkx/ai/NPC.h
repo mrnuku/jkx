@@ -56,6 +56,7 @@ public:
 	void ReplayEquipmentJK3MP( int clientNum ) const;
 	bool JediParryingJK3MP( ) const;
 	void RecordParryJK3MP( const idVec3 &point );
+	void JediKillJK3MP( idActor &victim );
 	bool JediCanBlockJK3MP( const idVec3 &point, int strength ) const;
 
 	int JediForwardJK3MP( ) const {
@@ -214,7 +215,9 @@ protected:
 		EVENT_DROID_HEAD_OFF,
 		EVENT_SABER_ON,
 		EVENT_SABER_OFF,
-		EVENT_HILT_FLIGHT
+		EVENT_HILT_FLIGHT,
+		EVENT_CLOAK_ON,
+		EVENT_CLOAK_OFF
 	};
 
 	void DroidLookJK3MP( );
@@ -239,7 +242,16 @@ protected:
 	void Event_BeginJK3MP( );
 	void ThinkJK3MP( );
 	void RateNewEnemyJK3MP( const idEntity &target );
-	void JediErosionJK3MP( );
+	void JediErosionJK3MP( int amount = -1 );
+	void JediPainJK3MP( idEntity *attacker );
+	void JediCloakJK3MP( bool active );
+	void PresentCloakJK3MP( );
+	const idDeclSkin *jediCloakSkin	   = NULL;
+	const idDeclSkin *jediOriginalSkin = NULL;
+	bool JediAmbushJK3MP( );
+	void JediDropJK3MP( bool pain );
+	bool JediVictoryJK3MP( bool fett );
+	idEntityPtr<idActor> jediVictimJK3MP;
 	void JediBehaviorJK3MP( );
 	void JediAdjustStyleJK3MP( int requested );
 	void JediEquipmentStyleJK3MP( );

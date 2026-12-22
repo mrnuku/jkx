@@ -70,6 +70,9 @@ inline bool ForceStartBlockedSP( idActor &actor, forceActionSP_t action = forceA
 	if ( !AcademyForce( actor ) ) {
 		return false;
 	}
+	if ( args.GetInt( "twinWeaponLockUntil" ) > gameLocal.time ) {
+		return true;
+	}
 	if ( TimedLockedChannelJK3( actor, ANIMCHANNEL_TORSO ) ||
 		 ForceSuperBreakJK3( actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) ) ) {
 		return true;

@@ -1,4 +1,47 @@
 #include "../../combat/BoltRange.h"
+#include "../../entity/Glass.h"
+#include "../../entity/Maglock.h"
+#include "../../sp/entity/BreakableBrush.h"
+#include "../../sp/entity/BreakableModel.h"
+#include "../../weapon/SpecialContact.h"
+#include "Tavion.h"
+
+static void ScepterBeamJK3( idAnimatedEntity *staff, bool start ) {
+	const idDict *profile = staff ? jkx::SaberHiltDefinition( *staff ) : NULL;
+	if ( !profile || !profile->FindKey( "fx_scepterBeam" ) ) {
+		return;
+	}
+	const idDecl *effect = declManager->FindType( DECL_EFFECT, profile->GetString( "fx_scepterBeam" ), false );
+	if ( !effect ) {
+		return;
+	}
+	if ( !start ) {
+		staff->StopEffect( effect );
+		return;
+	}
+	const jointHandle_t flash = staff->GetAnimator( )->GetJointHandle( profile->GetString( "flash_joint" ) );
+	if ( flash != INVALID_JOINT ) {
+		staff->PlayEffect( effect, flash, profile->GetVector( "flash_origin" ), profile->GetMatrix( "flash_axis" ),
+						   true );
+	}
+}
+
+bool jkxJedi::RechargeSwordJK3( ) {
+	const int charges = spawnArgs.GetInt( "swordCharges" );
+	if ( !AcademyBehavior( ) || !spawnArgs.GetBool( "sithSword" ) || !hilt.GetEntity( ) || charges <= 0 ||
+		 !jkx::TimerDone( spawnArgs, "rechargeDebounce", gameLocal.time ) ||
+		 !idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_TAVION_SWORDPOWER" ) ||
+		 !StartSpecialJK3( "BOTH_TAVION_SWORDPOWER", "duelist_recharge_loop", 0 ) ) {
+		return false;
+	}
+	// The first successful recharge removes FL_UNDYING. The temporary
+	// protection extends ten seconds beyond the animation, even if interrupted.
+	spawnArgs.SetBool( "script_undying", false );
+	spawnArgs.SetInt( "swordCharges", charges - 1 );
+	spawnArgs.SetInt( "swordInvincibleUntil", phaseEnd + 10000 );
+	spawnArgs.SetInt( "rechargeDebounce", phaseEnd + 20000 + JediRandomInt( 10001 ) );
+	return true;
+}
 
 // Raven Academy AI_Jedi.cpp. Native actor animation owns the length of each phase.
 bool jkxJedi::StartSpecialJK3( const char *clip, const char *sound, int extra ) {
@@ -10,6 +53,12 @@ bool jkxJedi::StartSpecialJK3( const char *clip, const char *sound, int extra ) 
 	spawnArgs.Set( "jediSpecial", clip );
 	spawnArgs.SetInt( "jediSpecialEnd", phaseEnd + extra );
 	nextAttack = phaseEnd + extra;
+	if ( idStr::Icmp( clip, "BOTH_KYLE_MISS" ) ) {
+		SetPainDebounceTime( nextAttack );
+	}
+	if ( !idStr::Icmp( clip, "BOTH_SCEPTER_HOLD" ) ) {
+		ScepterBeamJK3( OffhandHilt( ), true );
+	}
 	if ( sound ) {
 		StartSoundShader( declManager->FindSound( sound ), SND_CHANNEL_ITEM, 0, false, NULL );
 	}
@@ -22,6 +71,9 @@ bool jkxJedi::StartSpecialJK3( const char *clip, const char *sound, int extra ) 
 void jkxJedi::EndSpecialJK3( ) {
 	if ( !spawnArgs.FindKey( "jediSpecial" ) ) {
 		return;
+	}
+	if ( !idStr::Icmp( spawnArgs.GetString( "jediSpecial" ), "BOTH_SCEPTER_HOLD" ) ) {
+		ScepterBeamJK3( OffhandHilt( ), false );
 	}
 	StopSound( SND_CHANNEL_ITEM, false );
 	if ( spawnArgs.FindKey( "grabTarget" ) ) {
@@ -41,7 +93,7 @@ static bool KyleCanDoGrab( jkxJedi &self, idEntity &enemy, float handDistance, b
 	}
 	const idVec3 delta = jkx::OutcastActorOrigin( static_cast<idActor &>( enemy ) ) - jkx::OutcastActorOrigin( self );
 	return jkx::ForceClass( self, "kyle" ) && ( self.spawnArgs.GetInt( "spawnflags" ) & 1 ) &&
-		   self.spawnArgs.GetInt( "grabEnemyDebounce" ) <= gameLocal.time && enemy.health > 0 &&
+		   jkx::TimerDone( self.spawnArgs, "grabEnemyDebounce", gameLocal.time ) && enemy.health > 0 &&
 		   self.GetPhysics( )->HasGroundContacts( ) && enemy.GetPhysics( )->HasGroundContacts( ) &&
 		   !jkxSaberMoveController::IsPaired( &enemy ) &&
 		   !jk2::InKnockdown( *enemy.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) &&
@@ -53,7 +105,7 @@ bool jkxJedi::TrySpecialJK3( idEntity &opponent ) {
 		 !GetPhysics( )->HasGroundContacts( ) ) {
 		return false;
 	}
-	const float reach = EnemyDistance( opponent );
+	const int reach = static_cast<int>( EnemyDistance( opponent ) );
 	if ( reach <= 50 && ( reach <= -16 || reach > 0 || spawnArgs.GetInt( "aggression" ) < 4 ) &&
 		 nextAttack <= gameLocal.time + 200 && KyleCanDoGrab( *this, opponent, 0 ) && !JediRandomInt( 31 ) &&
 		 StartSpecialJK3( "BOTH_KYLE_GRAB", NULL, 200 ) ) {
@@ -62,7 +114,7 @@ bool jkxJedi::TrySpecialJK3( idEntity &opponent ) {
 		return true;
 	}
 	if ( spawnArgs.GetBool( "scepter" ) && OffhandHilt( ) ) {
-		const bool slam = reach <= -16 || ( reach <= 0 && spawnArgs.GetInt( "aggression" ) < 4 );
+		const bool slam = jkx::ScepterSlamJK3( reach, spawnArgs.GetInt( "aggression" ) );
 		if ( slam && JediRandomInt( 21 ) == 0 ) {
 			return StartSpecialJK3( "BOTH_TAVION_SCEPTERGROUND", "sound/jk3/duelist_slam_warmup.wav", 0 );
 		}
@@ -81,63 +133,102 @@ void jkxJedi::ScepterDamageJK3( bool slam ) {
 	}
 	const jointHandle_t joint =
 		staff->GetAnimator( )->GetJointHandle( def->GetString( slam ? "weapon_joint" : "flash_joint" ) );
-	idVec3 base;
-	idMat3 axis;
-	if ( joint == INVALID_JOINT || !staff->GetJointWorldTransform( joint, gameLocal.time, base, axis ) ) {
+	const jointHandle_t hand = staff->GetBindJoint( );
+	idVec3				local;
+	idMat3				localAxis;
+	if ( hand == INVALID_JOINT || joint == INVALID_JOINT ||
+		 !staff->GetAnimator( )->GetJointTransform( joint, gameLocal.time, local, localAxis ) ) {
 		return;
 	}
-	base += def->GetVector( slam ? "weapon_origin" : "flash_origin" ) * axis;
-	const idMat3 socket = def->GetMatrix( slam ? "weapon_axis" : "flash_axis" ) * axis;
-	const idVec3 end	= slam ? base - idVec3( 0, 0, 128 ) : base - socket[ 0 ] * 512.0f;
-	trace_t		 trace;
-	gameLocal.TracePoint( this, trace, base, end, MASK_SHOT_RENDERMODEL, this );
+	local += def->GetVector( slam ? "weapon_origin" : "flash_origin" ) * localAxis;
+	const idMat3 socket = def->GetMatrix( slam ? "weapon_axis" : "flash_axis" ) * localAxis;
 	const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-	if ( !slam ) {
-		if ( trace.fraction >= 1.0f ) {
+	// The prop itself is rigid. Sample its moving hand, as for the Tusken
+	// staff, and stop at the first valid hit across all three beam poses.
+	const int span = slam ? 0 : 25;
+	for ( int sample = -span; sample <= span; sample += 25 ) {
+		idVec3 origin;
+		idMat3 axis;
+		if ( !GetJointWorldTransform( hand, gameLocal.time + sample, origin, axis ) ) {
+			continue;
+		}
+		const idVec3 base	   = origin + local * axis;
+		const idVec3 direction = -socket[ 0 ] * axis;
+		const idVec3 end	   = slam ? base - idVec3( 0, 0, 128 ) : base + direction * 512.0f;
+		trace_t		 trace;
+		gameLocal.TracePoint( this, trace, base, end, MASK_SHOT_RENDERMODEL, this );
+		if ( slam ) {
+			StartSoundShader( declManager->FindSound( "sound/jk3/duelist_slam.wav" ), SND_CHANNEL_ITEM, 0, false,
+							  NULL );
+			ScepterSlamJK3( trace.endpos, skill );
 			return;
 		}
-		idEntity *victim = gameLocal.entities[ trace.c.entityNum ];
+		idEntity *victim = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
 		if ( !victim || !victim->fl.takedamage ||
 			 ( victim != GetEnemy( ) && victim->IsType( idActor::Type ) &&
 			   jkx::ForceClass( *victim, spawnArgs.GetString( "npc_class" ) ) ) ) {
-			return;
+			continue;
 		}
-		const int damage = ( 10 + JediRandomInt( 11 ) ) * ( skill + 1 );
-		victim->Damage( this, this, -socket[ 0 ], "academy_melee_damage", damage, INVALID_JOINT );
-		if ( victim->IsType( idActor::Type ) && victim->health > 0 ) {
-			victim->GetPhysics( )->SetLinearVelocity( -socket[ 0 ] *
-													  ( 50.0f + gameLocal.random.RandomFloat( ) * 30.0f ) );
-			if ( !JediRandomInt( 3 ) ) {
-				StaffKnockdown( *static_cast<idActor *>( victim ), -socket[ 0 ], false, 300.0f, this );
+		const int damage = jkx::ScepterBeamDamageJK3( skill, JediRandomInt( 11 ) );
+		victim->Damage( this, this, vec3_zero, "damage_scepter_beam", damage, INVALID_JOINT );
+		if ( victim->IsType( idActor::Type ) ) {
+			const bool confuse = JediRandomInt( 3 ) == 0;
+			const int  line	   = confuse ? 1 + JediRandomInt( 2 ) : 3;
+			if ( gameLocal.time >= spawnArgs.GetInt( "voice_next" ) && !IsSpeaking( ) ) {
+				PlayNumberedVoice( confuse ? "snd_confuse" : "snd_jdetected", line );
+				spawnArgs.SetInt( "voice_next", gameLocal.time + 10000 );
+			}
+			idActor &actor = *static_cast<idActor *>( victim );
+			jkx::ContactThrowSP( actor, direction, 50.0f + gameLocal.random.RandomFloat( ) * 30.0f );
+			if ( actor.health > 0 && !JediRandomInt( 3 ) ) {
+				StaffKnockdown( actor, direction, false, 300.0f, this );
 			}
 		}
-		return;
+		break;
 	}
-	StartSoundShader( declManager->FindSound( "sound/jk3/duelist_slam.wav" ), SND_CHANNEL_ITEM, 0, false, NULL );
+	// A look-ahead sample must not leave the authoritative rig in the future.
+	animator.CreateFrame( gameLocal.time, false );
+}
+
+void jkxJedi::ScepterSlamJK3( const idVec3 &impact, int skill ) {
 	idEntity *targets[ 128 ];
 	const int count =
-		gameLocal.EntitiesTouchingBounds( this, idBounds( trace.endpos ).Expand( 300.0f ), MASK_ALL, targets, 128 );
+		gameLocal.EntitiesTouchingBounds( this, idBounds( impact ).Expand( 300.0f ), MASK_ALL, targets, 128 );
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *victim = targets[ i ];
-		if ( victim == this || !victim->IsType( idActor::Type ) || victim->health <= 0 || !victim->fl.takedamage ) {
+		if ( victim == this || victim->fl.noknockback ) {
 			continue;
 		}
-		idVec3		dir		 = victim->GetPhysics( )->GetOrigin( ) - trace.endpos;
+		if ( !victim->IsType( idActor::Type ) ) {
+			// Raven checks breakables in the entire search box, before
+			// applying the spherical distance test to actors.
+			if ( victim->fl.takedamage && jkx::BreakableAttacker( *victim, this ) &&
+				 ( victim->IsType( jkxBreakableBrush::Type ) || victim->IsType( jkxBreakableModel::Type ) ||
+				   victim->IsType( jkxGlass::Type ) || victim->IsType( jkxMaglock::Type ) ) ) {
+				victim->Damage( this, this, vec3_zero, "damage_scepter_slam", 100, INVALID_JOINT );
+			}
+			continue;
+		}
+		idActor &actor = *static_cast<idActor *>( victim );
+		if ( jkx::CapturedJK3( actor ) ) {
+			continue;
+		}
+		idVec3		dir		 = jkx::OutcastActorOrigin( actor ) - impact;
 		const float distance = dir.Normalize( );
-		if ( distance > 300 ) {
+		if ( distance > 300.0f ) {
 			continue;
 		}
-		if ( distance < 150 ) {
-			victim->Damage( this, this, dir, "academy_melee_damage", 20 + JediRandomInt( 11 ), INVALID_JOINT );
+		if ( distance < 150.0f ) {
+			actor.Damage( this, this, vec3_zero, "damage_scepter_slam", 20 + JediRandomInt( 11 ), INVALID_JOINT );
+		}
+		if ( jkx::ForceClass( actor, "rancor" ) || jkx::ForceClass( actor, "atst" ) ) {
+			continue;
 		}
 		dir.z += 0.1f;
 		dir.Normalize( );
-		const float strength =
-			skill > 1 ? Min( 150.0f, 10.0f + ( 300 - distance ) / 2 ) : Min( 85.0f, 10.0f + ( 300 - distance ) / 4 );
-		const bool knock = distance < 150 || victim->GetPhysics( )->HasGroundContacts( );
-		victim->GetPhysics( )->SetLinearVelocity( dir * strength );
-		if ( knock && victim->health > 0 ) {
-			StaffKnockdown( *static_cast<idActor *>( victim ), dir, false, 300.0f, this );
+		jkx::ContactThrowSP( actor, dir, jkx::ScepterThrowJK3( distance, skill ) );
+		if ( actor.health > 0 && jkx::ScepterKnockdownJK3( distance, actor.GetPhysics( )->HasGroundContacts( ) ) ) {
+			StaffKnockdown( actor, vec3_zero, false, 500.0f, this );
 		}
 	}
 }
@@ -219,6 +310,16 @@ bool jkxJedi::InSpecialMoveJK3( ) {
 		EndSpecialJK3( );
 		return false;
 	}
+	// This path returns before ThinkNPC advances the ordinary behavior
+	// clock. A pose transition takes the whole decision, so a beam cannot
+	// hit on the very tick which changed its warmup into a hold.
+	const int previous = spawnArgs.GetInt( "nextDuelThink" );
+	if ( !gameLocal.isNewFrame || gameLocal.time < previous ) {
+		return true;
+	}
+	const int interval = BehaviorInterval( );
+	const int deadline = previous > 0 && gameLocal.time - previous < interval ? previous : gameLocal.time;
+	spawnArgs.SetInt( "nextDuelThink", deadline + interval );
 	if ( clip == "BOTH_KYLE_GRAB" && remaining <= 200 ) {
 		idEntity		   *enemy = GetEnemy( );
 		idVec3				hand;
@@ -260,9 +361,9 @@ bool jkxJedi::InSpecialMoveJK3( ) {
 		EndSpecialJK3( );
 		return false;
 	}
-	if ( clip == "BOTH_SCEPTER_HOLD" && gameLocal.isNewFrame &&
-		 gameLocal.time >= spawnArgs.GetInt( "scepterTraceTime" ) ) {
-		spawnArgs.SetInt( "scepterTraceTime", gameLocal.time + BehaviorInterval( ) );
+	if ( clip == "BOTH_TAVION_SWORDPOWER" ) {
+		health = jkx::SwordRechargeHealthJK3( health, spawnArgs.GetInt( "max_health", "100" ), JediRandomInt( 2 ) );
+	} else if ( clip == "BOTH_SCEPTER_HOLD" ) {
 		ScepterDamageJK3( false );
 	}
 	return true;

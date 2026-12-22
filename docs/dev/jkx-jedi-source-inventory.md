@@ -1595,3 +1595,40 @@ The converter keeps role decisions separate from identical model, rig and voice 
 J9 owns live checks for independent hits, throw return, guard and late join. The saber controller still needs NPC lock admission, paired pressure and release before the two-sided lock check. The arena equipment owner needs a recoverable dropped hilt before testing pain and broken-parry pursuit. Check NPC hit cues and severing independently. The converter owns modular random Jedi selection. Check the resulting head, torso and lower parts on both sides.
 
 Release and fresh LLVM 23.1.7 diagnostics passed. The native combat policy and RBSP fixtures passed. The Vulkan converter published 58 arena profiles including 16 saber Cultists, five other Cultists and 14 Reborn. All seven specialist staging tests passed, including campaign and arena declarations, gestures and hilt sockets. Three absent skins use the existing campaign rule. Rebornboss requests the missing reborn3 Jedi bank, so the exporter warns and leaves its Jedi cues unbound. Verify those cues only with a supplied bank. The staged game DLL matches the linked module (SHA-256 0A97341119B63E2D531615748CE4267D6FD7D9F6EB043E228B1B569F534EFE45). No live combat credit in this batch.
+
+## J8 Named duelists and linked combat
+
+Raven d71d53e8 and OpenJK code/game/AI_Jedi.cpp (520-548, 1591-1799,
+6793-6979, 7407-7601, 7666) distinguish combat requests from held special
+moves. Outcast retains its existing shared pain and victory paths. JK2MP
+has no autonomous Jedi NPC loop. No campaign phase is inferred from a
+matching player model.
+
+* Academy SP handles Kyle's grab cooldown and pain lock, Alora's 120-unit
+  spin gate and forward dual-run flip separately from navigation jumps.
+  The latter checks ready state and lateral input before its one-in-seven
+  draw. Tavion samples the beam three times, resolves the ground slam
+  separately and can recharge on victory. NPC_spawn.cpp sets the initial
+  undying flag even at zero charges on easy. First recharge releases it.
+* Dark Rosh waits for a live partner. Kothos healing owns its hold until
+  completion or interruption. Drain begins before the weapon lock. The
+  break path releases only the linked lock (wp_saber.cpp 12587). Check
+  last pulse, partner death and restored channel ownership in J9.
+* Academy MP NPC_AI_Jedi.c (798-854, 5306-5535, 5796-5805, 5896-5984,
+  6121-6169), NPC_reactions.c and w_force.c 2604-2683 drive server pain,
+  ceiling release, shadow reveal, resisted speech and kill attribution
+  before cleanup. Replica presentation consumes server state. Grounded
+  Fett shares victory speech. OpenJK af116f2d special phases remain
+  separate from the pinned arena behavior.
+* Conversion owns missing custom voice banks and unconverted Kothos,
+  sword, warmup and impact effects. Check the emitted declarations and
+  play each cue before closing presentation. The held staff uses the
+  converted beam. Mission scripting owns authored encounter phases.
+
+J8 Release passed combat policy, native BSP and eight specialist job
+checks. The staged DLL matched the linked module (SHA-256 prefix
+4E6C87E55C91). The arena register has 72 actors including 14 added
+duelists. All 335 distinct referenced MD5 mesh and animation paths exist.
+The campaign staff resolves fx_scepterBeam and the package contains both
+damage and sound declarations. These are asset and policy checks only.
+J9 owns live linked damage, interruption, remote appearance and playback.

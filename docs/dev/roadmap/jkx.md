@@ -485,6 +485,8 @@ Reuse N0–N9 wherever the same decisions apply. Give each specialist its own ve
 
 [J7 Cultists and Reborn](../jkx-jedi-source-inventory.md#j7-cultists-reborn-and-style-specialization) covers equipment styles, mirror attacks, blade contact and server NPC throws. Policy and staged roster checks passed. J8 owns named duelists. J9 owns arena locks, dropped hilts, remote feedback and integrated checks.
 
+[J8 Named duelists and linked combat](../jkx-jedi-source-inventory.md#j8-named-duelists-and-linked-combat) covers campaign specials, twin healing, arena ambush and victory responses. J9 owns live checks. Conversion owns remaining custom voice and effect dependencies.
+
 Build on N1–N8 perception and movement, S0–S8 saber execution and F0–F9 Force decisions. Record both the chosen tactic and whether the receiving controller accepted it. Keep the existing Outcast duel behavior as a regression reference.
 
 | ID | Scope | Acceptance |

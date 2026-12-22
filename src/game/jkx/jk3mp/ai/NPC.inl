@@ -3,6 +3,9 @@
 #include "Reaction.h"
 #include "Creature.h"
 #include "Specialist.h"
+#include "JediSpecial.h"
+#include "../../mp/Damage.h"
+#include "../../weapon/SaberOffense.h"
 #include "../../ai/JediAggression.h"
 #include "../../ai/JediRoam.h"
 #include "../../movement/HullClearance.inl"
@@ -67,15 +70,15 @@ void jkxNPC::RateNewEnemyJK3MP( const idEntity &target ) {
 	spawnArgs.SetInt( "chatter", gameLocal.time + 4000 + JediRandomJK3MP( 3001 ) );
 }
 
-void jkxNPC::JediErosionJK3MP( ) {
-	if ( GetEnemy( ) ) {
+void jkxNPC::JediErosionJK3MP( int amount ) {
+	if ( GetEnemy( ) && amount == -1 ) {
 		return;
 	}
 	const bool desann	  = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "desann" );
 	int		   aggression = spawnArgs.GetInt( "aggression", "3" );
 	if ( jkx::JediRefreshRoam( spawnArgs, gameLocal.time, JediRandomJK3MP ) ) {
 		const bool friendly = jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Player;
-		aggression			= jkx::JediClampAggression( aggression - 1, friendly, desann );
+		aggression			= jkx::JediClampAggression( aggression + amount, friendly, desann );
 		spawnArgs.SetInt( "aggression", aggression );
 	}
 	// Saber shutdown is checked even while the roam timer is running.
@@ -166,6 +169,18 @@ void jkxNPC::Event_BeginJK3MP( ) {
 		GetPhysics( )->SetGravity( gameLocal.GetGravity( ) );
 	}
 	Show( );
+	const jkx::npcTeamMP_t side = jkx::ArenaNPCSide( *this );
+	if ( side == jkx::npcTeamMP_t::Enemy && !idStr::Icmp( kind, "shadowtrooper" ) ) {
+		JediCloakJK3MP( true );
+	}
+	const bool ally =
+		side == jkx::npcTeamMP_t::Player && ( !idStr::Icmp( kind, "jedi" ) || !idStr::Icmp( kind, "luke" ) );
+	const bool foe = side == jkx::npcTeamMP_t::Enemy &&
+					 ( reborn || !idStr::Icmp( kind, "tavion" ) || !idStr::Icmp( kind, "desann" ) );
+	if ( ( flags & 16 ) && ( ally || foe ) ) {
+		spawnArgs.SetBool( "ignore_alerts", true );
+		SetNoClipOrder( true );
+	}
 	if ( flags & 64 ) {
 		GetPhysics( )->SetContents( 0 );
 		GetPhysics( )->SetClipMask( MASK_MONSTERSOLID & ~CONTENTS_BODY );
@@ -213,9 +228,9 @@ static bool SpeciesJK3MP( const idEntity *entity, const char *kind ) {
 	return entity && entity->IsType( jkxNPC::Type ) && !idStr::Icmp( entity->spawnArgs.GetString( "npc_class" ), kind );
 }
 
-static void TrooperPushVoiceJK3MP( jkxNPC &actor, int damage ) {
+static void PushVoiceJK3MP( jkxNPC &actor, int damage, bool jedi ) {
 	// NPC_ST_Pain treats zero damage as a push, even if NPC_Pain ignored the attacker.
-	if ( !damage && actor.health > 0 && actor.spawnArgs.GetBool( "trooperPain" ) ) {
+	if ( !damage && actor.health > 0 && ( jedi || actor.spawnArgs.GetBool( "trooperPain" ) ) ) {
 		actor.AddVoiceEventJK3MP( "snd_pushed", 1 + jk2::RandomInteger( gameLocal.random, 3 ), 2000 );
 	}
 }
@@ -232,7 +247,7 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 	const char		  *pose		= current && current->GetEndTime( ) > now ? current->AnimFullName( ) : "";
 	idEntity		  *opponent = GetEnemy( );
 	if ( arenaSaberMoves.get( ) ) {
-		JediPowerStopJK3MP( "grip" );
+		JediPainJK3MP( attacker );
 	}
 	if ( spawnArgs.GetBool( "creaturePain" ) ) {
 		const bool mine = !idStr::Icmp( kind, "minemonster" );
@@ -336,7 +351,8 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 
 	// NPC_Droid_Pain runs the generic response even after a head loss.
 	if ( !attacker || attacker == this ) {
-		jkx::TrooperPushVoiceJK3MP( *this, damage );
+		jkx::PushVoiceJK3MP( *this, damage, arenaSaberMoves.get( ) != NULL );
+		JediDropJK3MP( true );
 		return flinch;
 	}
 	const bool friendly =
@@ -347,34 +363,48 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 			spawnArgs.Delete( "mind_trick_until" );
 			spawnArgs.Delete( "mind_trick_owner" );
 		}
-		const bool saber =
-			attacker->IsType( idPlayer::Type ) && static_cast<idPlayer *>( attacker )->GetCurrentWeapon( ) == 1;
+		const bool saber = jkxWeaponFire::Equipped( *attacker ) == jkx::weapon_t::WP_SABER;
 		// The baton has its own MOD. Only punches and kicks take the
 		// melee branch, which ignores the ordinary pain debounce.
-		const bool	melee	= !idStr::Icmp( def, "academy_melee_damage" ) ||
-							  !idStr::Icmp( def, "academy_heavy_melee_damage" ) || !idStr::Icmp( def, "damage_kick" ) ||
-							  !idStr::Icmp( def, "damage_kick_flip_mp" );
-		const bool	crush	= !idStr::Icmp( def, "damage_crush" ) || !idStr::Icmp( def, "damage_moverCrush" );
-		const float generic = saber || crush ? 1.0f
-							  : melee ? jk2::NPCPainChance( jk2::painSource_t::MELEE, false, false, false, false,
-															spawnArgs.GetInt( "rank" ), skill, health, maximum, damage )
-									  : chance;
-		if ( damage != -1 && ( melee || now >= painTime ) &&
+		const bool	melee = !idStr::Icmp( def, "academy_melee_damage" ) ||
+							!idStr::Icmp( def, "academy_heavy_melee_damage" ) || !idStr::Icmp( def, "damage_kick" ) ||
+							!idStr::Icmp( def, "damage_kick_flip_mp" );
+		const bool	crush = !idStr::Icmp( def, "damage_crush" ) || !idStr::Icmp( def, "damage_moverCrush" );
+		const float generic =
+			jk2::NPCPainChance( melee ? jk2::painSource_t::MELEE : jk2::painSource_t::ORDINARY, saber || crush,
+								friendly && attacker->IsType( idPlayer::Type ), !idStr::Icmp( kind, "desann" ),
+								!opponent, spawnArgs.GetInt( "rank" ), skill, health, maximum, damage );
+		const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+		const bool		   protectedMove =
+			arenaSaberMoves.get( ) &&
+			( spawnArgs.GetInt( "force_grip_until" ) >= now || jk2::InKnockdown( legs, now ) ||
+			  ( jkx::SpinFlipOrRollPose( legs.AnimFullName( ) ) &&
+				idStr::Icmpn( legs.AnimFullName( ), "BOTH_CARTWHEEL_", 15 ) ) ||
+			  jkx::SpecialAttackForVariant( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
+											jkx::gameVariant_t::JK3MP ) );
+		if ( !protectedMove && damage != -1 && ( melee || now >= painTime ) &&
 			 jk2::RandomFloat( gameLocal.random, 0.0f, 1.0f ) < generic ) {
-			const int anim = melee ? jkx::RandomPainAnim( animator, 2, 3 ) : jkx::RandomPainAnim( animator, 1, 18 );
+			int anim = melee || arenaSaberMoves.get( ) ? jkx::RandomPainAnim( animator, 2, 3 ) : 0;
+			if ( !anim ) {
+				anim = jkx::RandomPainAnim( animator, 1, 18 );
+			}
 			if ( anim ) {
 				animator.PlayAnim( ANIMCHANNEL_ALL, anim, now, 0 );
 				painTime = now + animator.AnimLength( anim );
-				flinch	 = true;
+				if ( arenaSaberMoves.get( ) ) {
+					SetPainDebounceTime( painTime );
+				}
+				flinch = true;
 			}
 			PlayPainSound( damage );
 		}
 		if ( !accident && attacker->IsType( idActor::Type ) ) {
 			// NPC_CheckAttacker deliberately ignores locked enemies in MP.
 			// Its final skill roll still applies only to client slot zero.
+			const bool duel = jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER && jkx::SaberDamageMP( def );
 			const jkx::painTarget_t result =
 				jkx::PainTarget( false, attacker->fl.notarget, attacker == opponent, opponent && opponent->health > 0,
-								 false, attacker->entityNumber == 0 );
+								 duel, attacker->entityNumber == 0 );
 			if ( result == jkx::painTarget_t::Acquire ) {
 				if ( opponent ) {
 					ClearEnemy( );
@@ -389,22 +419,34 @@ bool jkxNPC::PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, con
 	if ( !accident ) {
 		ActivatePainBehavior( attacker );
 	}
-	jkx::TrooperPushVoiceJK3MP( *this, damage );
+	jkx::PushVoiceJK3MP( *this, damage, arenaSaberMoves.get( ) != NULL );
+	JediDropJK3MP( true );
 	return flinch;
 }
 
 int jkxNPC::MindTrickJK3MP( idPlayer &caster, int rank ) {
-	if ( !gameLocal.isServer || rank < 1 || rank > 3 || !jkx::SpeciesJK3MP( this, "wampa" ) ||
+	const bool resistant =
+		jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER || jkx::SpeciesJK3MP( this, "reborn" );
+	if ( !gameLocal.isServer || rank < 1 || rank > 3 || ( !resistant && !jkx::SpeciesJK3MP( this, "wampa" ) ) ||
 		 spawnArgs.GetBool( "no_force" ) ) {
 		return -1;
 	}
 	const jkx::npcTeamMP_t side		  = jkx::ArenaNPCSide( *this );
 	const jkx::npcTeamMP_t playerSide = jkx::ArenaNPCSide( caster );
 	const bool			   hostile	  = side != ( gameLocal.IsTeamGame( ) ? playerSide : jkx::npcTeamMP_t::Free );
-	const int			   cost =
-		jkx::TrickCostJK3MP( hostile, side == playerSide, health > 0 && !spawnArgs.GetBool( "no_response" ) );
-	if ( hostile && !spawnArgs.GetBool( "no_mind_trick" ) ) {
-		if ( rank == 3 ) {
+	int cost = jkx::TrickCostJK3MP( hostile, side == playerSide, health > 0 && !spawnArgs.GetBool( "no_response" ) );
+	if ( resistant && ActivateMindTrick( ) ) {
+		cost = jkx::TrickCostJK3MP( true, false, false );
+	} else if ( hostile && !spawnArgs.GetBool( "no_mind_trick" ) ) {
+		if ( resistant ) {
+			// WP_ForceMindTrick charges the caster, but Jedi and even
+			// blaster Reborn keep their target and allegiance.
+			if ( health > 0 ) {
+				const bool	boss = jkx::SpeciesJK3MP( this, "desann" ) || jkx::SpeciesJK3MP( this, "tavion" );
+				const char *cue	 = boss ? "snd_confuse" : JediRandomJK3MP( 2 ) ? "snd_taunt" : "snd_gloat";
+				AddVoiceEventJK3MP( cue, 1 + JediRandomJK3MP( 3 ), 2000 );
+			}
+		} else if ( rank == 3 ) {
 			// Wampa dispatch precedes NPC_BehaviorSet_Charmed. Raven assigns
 			// a leader here but leaves the temporary follow order disabled.
 			Charm( caster, 15000 );
@@ -457,6 +499,10 @@ void jkxNPC::DroidHeadOffJK3MP( ) {
 }
 
 bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( ( event == EVENT_CLOAK_ON || event == EVENT_CLOAK_OFF ) && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		spawnArgs.SetBool( "cloaked", event == EVENT_CLOAK_ON );
+		return true;
+	}
 	if ( event == EVENT_HILT_FLIGHT && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		return ReceiveJediFlightJK3MP( time, msg );
 	}
@@ -485,6 +531,7 @@ void jkxNPC::ClientPredictionThink( ) {
 	}
 	idAI::ClientPredictionThink( );
 	if ( gameLocal.isClient && gameLocal.isNewFrame && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		PresentCloakJK3MP( );
 		PresentHiltsJK3MP( );
 	}
 }
@@ -709,5 +756,6 @@ void jkxNPC::ThinkJK3MP( ) {
 		}
 	}
 	DroidLookJK3MP( );
+	PresentCloakJK3MP( );
 	PresentHiltsJK3MP( );
 }

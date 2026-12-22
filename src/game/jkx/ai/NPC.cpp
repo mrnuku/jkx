@@ -495,7 +495,13 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 	const bool firstDeath = !aifl.dead;
 	if ( firstDeath ) {
 		if ( gameLocal.isMultiplayer ) {
+			if ( gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 && attacker &&
+				 attacker->IsType( jkxNPC::Type ) ) {
+				static_cast<jkxNPC *>( attacker )->JediKillJK3MP( *this );
+			}
 			if ( gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 && arenaSaberMoves.get( ) ) {
+				JediCloakJK3MP( false );
+				JediDropJK3MP( true );
 				JediPowerStopJK3MP( "grip" );
 			}
 			if ( GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
@@ -613,6 +619,7 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "../jk3mp/ai/Beast.inl"
 #include "../jk3mp/ai/BobaFett.inl"
 #include "../jk3mp/ai/Jedi.inl"
+#include "../jk3mp/ai/JediSpecial.inl"
 #include "../jk3mp/ai/JediMotion.inl"
 #include "../jk3mp/ai/JediDefense.inl"
 #include "../jk3mp/ai/JediAttack.inl"

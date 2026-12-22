@@ -1,4 +1,20 @@
 #include "Specialist.h"
+#include "Twins.h"
+
+// Complete on the last pulse, even if Rosh already thought this frame.
+// A cinematic that replaced our pose still owns its animation channels.
+bool jkxJedi::FinishTwinHealJK3( bool rise ) {
+	spawnArgs.Delete( "waitingForTwins" );
+	if ( aifl.scripted &&
+		 !idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_FORCEHEAL_START" ) ) {
+		ScriptedStop( );
+	}
+	if ( rise && !aifl.scripted && StartSpecialJK3( "BOTH_FORCEHEAL_STOP", NULL, 0 ) ) {
+		spawnArgs.SetInt( "twinInvincibleUntil", phaseEnd );
+		return true;
+	}
+	return false;
+}
 
 // Raven Academy AI_Jedi.cpp, Jedi_InSpecialMove and Kothos_HealRosh.
 // Timers and pulse count use saved spawn args. Resolve living partners again after removal or reload.
@@ -8,37 +24,56 @@ bool jkxJedi::UpdateTwinsJK3( bool due ) {
 	const bool waiting	 = spawnArgs.GetBool( "waitingForTwins" );
 	const bool suspended = cinematic || gameLocal.inCinematic || IsHidden( ) || saberMoves.Paired( ) ||
 						   IsFrozenSolid( ) || spawnArgs.GetInt( "force_grip_until" ) > now;
+	constexpr const char *kneel = "BOTH_FORCEHEAL_START";
 	if ( waiting ) {
 		if ( suspended || !RoshPartner( *this, true ) || health >= spawnArgs.GetInt( "max_health" ) ) {
-			spawnArgs.Delete( "waitingForTwins" );
-			if ( aifl.scripted &&
-				 !idStr::Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_FORCEHEAL_START" ) ) {
-				ScriptedStop( );
-			}
-			if ( !suspended && !aifl.scripted && StartSpecialJK3( "BOTH_FORCEHEAL_STOP", NULL, 0 ) ) {
-				spawnArgs.SetInt( "twinInvincibleUntil", phaseEnd );
-				return true;
-			}
-			return false;
+			return FinishTwinHealJK3( !suspended );
 		}
+		// The native clip finishes once. Raven holds its final pose until
+		// the heal completes, rather than replaying the descent.
+		const int anim = GetAnim( ANIMCHANNEL_TORSO, kneel );
+		if ( aifl.scripted && animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != anim ) {
+			return FinishTwinHealJK3( false );
+		}
+		if ( now >= phaseEnd && anim && animator.NumFrames( anim ) ) {
+			const int		   last		  = animator.NumFrames( anim ) - 1;
+			const frameBlend_t frame	  = { 0, last, last, 1.0f, 0.0f };
+			const int		   channels[] = { ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
+			for ( int channel : channels ) {
+				const idAnimBlend *current = animator.CurrentAnim( channel );
+				if ( current->AnimNum( ) != anim || current->GetEndTime( ) >= 0 ) {
+					animator.SetFrame( channel, anim, frame );
+				}
+			}
+		}
+		physicsObj.SetLinearVelocity( vec3_zero );
+		SetPainDebounceTime( now + 500 );
 		return true;
 	}
 	if ( suspended || aifl.scripted || saberMoves.Committed( ) || SaberInFlight( ) ) {
+		spawnArgs.Delete( "twinWeaponLockUntil" );
+		spawnArgs.Delete( "twinSupport" );
 		return false;
 	}
 	if ( rosh ) {
-		if ( health != 1 || spawnArgs.GetInt( "max_health" ) <= 1 || !due || WeaponBusy( ) ||
-			 !RoshPartner( *this, true ) || !StartPhase( RECOVER, "BOTH_FORCEHEAL_START", false, false ) ) {
+		if ( !due || !jkx::RoshWaitJK3( health, spawnArgs.GetInt( "max_health" ), RoshPartner( *this, true ) != NULL,
+										spawnArgs.GetInt( "twinInvincibleUntil" ) > now ) ) {
 			return false;
 		}
 		StopMove( MOVE_STATUS_DONE );
 		physicsObj.SetLinearVelocity( vec3_zero );
+		SetPainDebounceTime( now + 500 );
+		if ( WeaponBusy( ) || !StartPhase( RECOVER, kneel, false, false ) ) {
+			return true;
+		}
 		spawnArgs.SetBool( "saber_active", false );
 		spawnArgs.SetBool( "waitingForTwins", true );
 		return true;
 	}
 	jkxJedi *partner = RoshPartner( *this, false );
 	if ( !partner || partner->IsHidden( ) ) {
+		spawnArgs.Delete( "twinWeaponLockUntil" );
+		spawnArgs.Delete( "twinSupport" );
 		return false;
 	}
 	if ( !due ) {
@@ -51,19 +86,32 @@ bool jkxJedi::UpdateTwinsJK3( bool due ) {
 	const int	 maximum   = partner->spawnArgs.GetInt( "max_health" );
 	const bool	 needsHeal = partner->spawnArgs.GetBool( "waitingForTwins" ) && partner->health < maximum;
 	trace_t		 trace;
-	gameLocal.TracePoint( this, trace, GetEyePosition( ), partner->GetEyePosition( ), MASK_OPAQUE, this );
-	const jkx::twinOrder_t order = jkx::KothosOrder(
-		skill, needsHeal, spawnArgs.GetInt( "healRoshDebounce" ) <= now, ( goal - origin ).LengthSqr( ),
-		trace.fraction == 1.0f || trace.c.entityNum == partner->entityNumber,
-		threat && threat->health > 0 ? ( threat->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( )
-									 : idMath::INFINITY );
+	const bool	 ready		 = jkx::TimerDone( spawnArgs, "healRoshDebounce", now );
+	const bool	 attackReady = jkx::TimerDone( spawnArgs, "attackDelay", now );
+	const bool	 healing	 = needsHeal && ready;
+	gameLocal.TracePoint( this, trace, healing ? partner->GetEyePosition( ) : GetEyePosition( ),
+						  healing ? GetEyePosition( ) : partner->GetEyePosition( ), MASK_OPAQUE, this );
+	const jkx::twinOrder_t order =
+		jkx::KothosOrder( skill, needsHeal, ready, ( goal - origin ).LengthSqr( ),
+						  trace.fraction == 1.0f || trace.c.entityNum == partner->entityNumber,
+						  threat && threat->health > 0 ? ( threat->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( )
+													   : idMath::INFINITY );
 	spawnArgs.SetBool( "twinSupport", true );
+	// Keep scripted lock_player_weapons independent. This lock belongs
+	// only to the current support decision, never to the next behavior.
+	if ( jkx::KothosLockJK3( healing, attackReady ) ) {
+		spawnArgs.SetInt( "twinWeaponLockUntil", spawnArgs.GetInt( "nextDuelThink" ) );
+	} else {
+		spawnArgs.Delete( "twinWeaponLockUntil" );
+	}
 	if ( order != jkx::twinOrder_t::RETREAT ) {
 		spawnArgs.Delete( "kothosBlockedSince" );
 	}
 	if ( order == jkx::twinOrder_t::HEAL ) {
 		StopMove( MOVE_STATUS_DONE );
 		EndForceChannel( false );
+		spawnArgs.Delete( "gripping" );
+		spawnArgs.Delete( "holdLightning" );
 		spawnArgs.Delete( "draining" );
 		jkx::ForcePowerStopJK3( *this, jkx::campaignPower_t::Drain );
 		FaceDuelOpponent( *partner );
@@ -73,9 +121,13 @@ bool jkxJedi::UpdateTwinsJK3( bool due ) {
 				return true;
 			}
 		}
+		phaseEnd		 = now + 1000;
 		const int before = partner->health;
-		partner->health	 = Min( maximum, before + 1 + skill * 2 + JediRandomInt( 4 + skill ) );
+		partner->health	 = jkx::KothosHealJK3( before, maximum, skill, JediRandomInt( 4 + skill ) );
 		partner->spawnArgs.SetInt( "twinInvincibleUntil", now + 500 );
+		if ( partner->health == maximum ) {
+			partner->FinishTwinHealJK3( true );
+		}
 		if ( skill ) {
 			spawnArgs.SetInt( "twinInvincibleUntil", now + 500 );
 		}
@@ -89,7 +141,7 @@ bool jkxJedi::UpdateTwinsJK3( bool due ) {
 							  partner->GetName( ), before, partner->health, count );
 		}
 	} else if ( order == jkx::twinOrder_t::FOLLOW ) {
-		MoveTo( goal, needsHeal ? 192.0f : 384.0f );
+		MoveTo( goal, healing ? 192.0f : 384.0f );
 		FaceDuelOpponent( *partner );
 	} else if ( order == jkx::twinOrder_t::RETREAT && threat ) {
 		// Kothos_Retreat lets the ordinary Jedi AI take over only after
@@ -101,6 +153,7 @@ bool jkxJedi::UpdateTwinsJK3( bool due ) {
 				spawnArgs.SetInt( "kothosBlockedSince", now );
 			} else if ( jkx::KothosBlockedJK3( now, spawnArgs.GetInt( "kothosBlockedSince" ) ) ) {
 				spawnArgs.Delete( "twinSupport" );
+				spawnArgs.Delete( "twinWeaponLockUntil" );
 				return false;
 			}
 		} else {
@@ -108,10 +161,10 @@ bool jkxJedi::UpdateTwinsJK3( bool due ) {
 		}
 		FaceDuelOpponent( *threat );
 		const bool pain = GetPainDebounceTime( ) > now;
-		if ( threat->IsType( idActor::Type ) && CombatPhase( ) != FORCE_CAST &&
-			 jkx::TimerDone( spawnArgs, "attackDelay", now ) &&
+		if ( threat->IsType( idActor::Type ) && CombatPhase( ) != FORCE_CAST && attackReady &&
 			 ( pain || ( health < 100 && JediRandomInt( 31 + 10 * skill ) > 20 ) ||
 			   !JediRandomInt( 81 - 20 * skill ) ) ) {
+			spawnArgs.Delete( "twinWeaponLockUntil" );
 			idActor					&target	  = static_cast<idActor &>( *threat );
 			const jkx::twinDefense_t defense  = jkx::TwinDefenseJK3( JediRandomInt( 8 + skill ) );
 			int						 duration = 0;
@@ -121,6 +174,9 @@ bool jkxJedi::UpdateTwinsJK3( bool due ) {
 					duration = jkx::TwinWeaponTimeJK3( true, skill, JediRandomInt( 2001 ) );
 					break;
 				case jkx::twinDefense_t::Drain:
+					// ForceDrain2 starts before weaponTime is assigned. Waiting for
+					// the next actor update would block the cast for its entire hold.
+					jkx::ForceDrainJK3( *this, idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( ), true );
 					duration = jkx::TwinWeaponTimeJK3( false, skill, JediRandomInt( 3001 ) );
 					spawnArgs.SetInt( "draining", now + duration );
 					break;
