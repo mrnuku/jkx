@@ -1815,6 +1815,7 @@ static_assert( jkx::AllyJediDelay( 4501 ) == 500 );
 #include "J8TavionTest.inl"
 #include "J8TwinsTest.inl"
 #include "J9RecoveryTest.inl"
+#include "J9DrainTest.inl"
 #include "J9HiltTest.inl"
 #include "J9LockTest.inl"
 #include "J9FollowTest.inl"

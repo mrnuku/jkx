@@ -1693,3 +1693,20 @@ FFA Raven passed the two-bot observer check. FFA2 failed the slot-zero
 frame deadline. The server continued to report other slots after slot
 zero stopped at frame 2504. MP bot qualification needs the slot's life
 and command trace before classifying a gameplay failure.
+
+### J9 Drain and committed attacks
+
+The Yavin1b staff exchange at 115376 ms began a kata due at 119326.
+At 117200 the grab reset both blades. The next AI decision drew the
+saber and spent a queued kick, then Drain replaced that kick a frame
+later. The first divergence was accepting the grab during weapon time.
+
+Raven d71d53e8 code/game/wp_saber.cpp ForceDrain2 services a current
+victim before rejecting new casts during weaponTime. PM_Weapon in
+bg_pmove.cpp excludes both grab participants before saber input.
+[ThinkNPC](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ThinkNPC") retains the
+campaign timer and the controller's existing busy test. New casts wait,
+active pulses continue and the paired pose defers the pending kick.
+Outcast and MP do not enter this campaign branch. J9DrainTest covers
+busy entry, sustained input, expiry and both ends of a grab. Repeat the
+Yavin matrix and check for early attack replacement independently.

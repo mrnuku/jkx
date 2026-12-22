@@ -1,4 +1,11 @@
 #include "../../sp/force/Heal.h"
+#include "../../sp/weapon/Trigger.h"
+#include "JediRecovery.h"
+
+static bool JediDrainGrabJK3( const idDict &args ) {
+	return jkx::DrainBlocksTriggerSP( true, gameLocal.time, args.GetInt( "force_drain_grabbed" ),
+									  args.GetInt( "force_drain_until" ), args.GetInt( "force_drain_target" ) != 0 );
+}
 
 void jkxJedi::RageJK3( ) {
 	// Jedi_Rage changes intent before ForceRage checks recovery and cost.
@@ -134,6 +141,8 @@ static void UpdateJediForceJK3( jkxJedi &self, const idVec3 &forward, bool allow
 	} else {
 		// CombatDistance notices a refused or interrupted Drain and applies
 		// its randomized recovery on the next AI decision, not every frame.
-		jkx::ForceDrainJK3( self, forward, args.GetInt( "draining" ) > now );
+		const bool active = jkx::ActiveRank( self, jkx::campaignPower_t::Drain ) != 0;
+		const bool held	  = jkx::JediDrainCommandJK3( args.GetInt( "draining" ) > now, active, weaponBusy );
+		jkx::ForceDrainJK3( self, forward, held );
 	}
 }
