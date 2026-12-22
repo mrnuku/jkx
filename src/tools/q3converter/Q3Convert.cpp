@@ -16,6 +16,7 @@
 #include "Q3Speaker.h"
 #include "Q3TargetMusic.h"
 #include "Q3Score.h"
+#include "Q3BotPersonality.h"
 #include "Q3ArsenalPickups.h"
 #include "Q3CampaignSupply.h"
 #include "Q3Proc.h"
@@ -27638,77 +27639,13 @@ static bool ReadBotText( assetSet_t &assets, const char *path, idList<byte> &byt
 	return lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, path );
 }
 
-static bool BotField( idStr &decl, const idStr &key, const idStr &value ) {
-	if ( key.IsEmpty( ) || key.Length( ) > 96 || value.Length( ) > 512 ||
-		 strspn( key, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" ) != size_t( key.Length( ) ) ||
-		 strpbrk( value, "\"\\\r\n{}" ) ) {
-		return false;
-	}
-	decl += va( "\"%s\" \"%s\"\n", key.c_str( ), value.c_str( ) );
-	return true;
-}
-
 static bool BotPersonality( assetSet_t &assets, const char *path, idStr &decl ) {
 	idList<byte> bytes;
 	idLexer		 lexer;
 	if ( !ReadBotText( assets, path, bytes, lexer ) ) {
 		return false;
 	}
-	idToken group;
-	bool	chat = false;
-	while ( lexer.ReadToken( &group ) ) {
-		if ( group == "BEGIN_CHAT_GROUPS" ) {
-			chat = true;
-			continue;
-		}
-		// Some retail files spell the event "Beloved Killed" with a space.
-		if ( chat && group == "Beloved" && lexer.CheckTokenString( "Killed" ) ) {
-			group = "BelovedKilled";
-		}
-		if ( !lexer.ExpectTokenString( "{" ) ) {
-			return false;
-		}
-		int lines = 0;
-		while ( !lexer.CheckTokenString( "}" ) ) {
-			idToken key;
-			if ( !lexer.ReadToken( &key ) ) {
-				return false;
-			}
-			if ( chat ) {
-				idStr rest;
-				lexer.ReadRestOfLine( rest );
-				idStr text = key;
-				if ( !rest.IsEmpty( ) ) {
-					text += " ";
-					text += rest;
-				}
-				text.Replace( "\x92", "'" );
-				if ( !BotField( decl, va( "chat_%s_%d", group.c_str( ), lines++ ), text ) ) {
-					return false;
-				}
-			} else {
-				idToken value;
-				if ( !lexer.ReadTokenOnLine( &value ) ) {
-					return false;
-				}
-				// Retail numeric fields end at the first non-numeric suffix.
-				// Consume the line after the value (Lando has a trailing backtick).
-				idStr trailing;
-				lexer.ReadRestOfLine( trailing );
-				const bool attachment = group == "EmotionalAttachment" || group == "EmotionalAttachments";
-				if ( !attachment && group != "GeneralBotInfo" && group != "BotWeaponWeights" ) {
-					return false;
-				}
-				if ( !BotField( decl, attachment ? idStr( "attachment_" ) + key : idStr( key ), value ) ) {
-					return false;
-				}
-			}
-		}
-		if ( chat && !BotField( decl, idStr( "chat_" ) + group, va( "%d", lines ) ) ) {
-			return false;
-		}
-	}
-	return !lexer.HadError( );
+	return ReadBotPersonality( lexer, decl );
 }
 
 static bool CompleteBotCuts( const idStr &root ) {

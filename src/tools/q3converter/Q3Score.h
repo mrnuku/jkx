@@ -48,8 +48,20 @@ inline bool OpenScoreMetadata( idLexer &lexer, const idList<unsigned char> &byte
 		return false;
 	}
 	lexer.SetFlags( LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS );
-	return lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, "ext_data/dms.dat" ) !=
-		   0;
+	if ( !lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, "ext_data/dms.dat" ) ) {
+		return false;
+	}
+	// GenericParser2 builds the tree before lookup. A valid level at the
+	// front must not mask a truncated enclosing or subsequent group.
+	idToken token;
+	while ( lexer.ReadToken( &token ) ) {
+		if ( token.type == TT_PUNCTUATION &&
+			 ( token == "}" || ( token == "{" && !lexer.SkipBracedSection( false ) ) ) ) {
+			return false;
+		}
+	}
+	lexer.Reset( );
+	return !lexer.HadError( );
 }
 
 inline bool HasScoreMap( const idList<unsigned char> &bytes, const char *map ) {
@@ -67,7 +79,8 @@ struct scoreGroup_t {
 	idStr useBoss;
 };
 
-inline bool ReadScoreLevel( const idList<unsigned char> &bytes, const idStr &name, scoreGroup_t &group ) {
+inline bool ReadScoreLevel( const idList<unsigned char> &bytes, const idStr &name, scoreGroup_t &group,
+							bool bossOnly = false ) {
 	idLexer lexer;
 	if ( !OpenScoreMetadata( lexer, bytes ) || !ReadScoreGroup( lexer, "levelmusic" ) ||
 		 !ReadScoreGroup( lexer, name ) ) {
@@ -76,16 +89,34 @@ inline bool ReadScoreLevel( const idList<unsigned char> &bytes, const idStr &nam
 	idToken key;
 	idToken value;
 	while ( lexer.ReadToken( &key ) && key != "}" ) {
-		if ( !lexer.ReadToken( &value ) || value == "}" || value == "{" ) {
+		if ( key == "{" || !lexer.ReadToken( &value ) || value == "}" ) {
 			return false;
+		}
+		if ( value == "{" ) {
+			if ( !lexer.SkipBracedSection( false ) ) {
+				return false;
+			}
+			continue;
+		}
+		// FindPair returns the first uses alias and the first boss in a
+		// donor. Local tracks are assigned in order by the GetPairs loop.
+		if ( bossOnly ) {
+			if ( !key.Icmp( "boss" ) && group.boss.IsEmpty( ) && !ScoreIdentifier( value, group.boss ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( !key.Icmp( "uses" ) ) {
+			if ( group.uses.IsEmpty( ) && !ScoreIdentifier( value, group.uses ) ) {
+				return false;
+			}
+			continue;
 		}
 		if ( !value.Icmp( "placeholder" ) ) {
 			continue;
 		}
 		idStr *field;
-		if ( !key.Icmp( "uses" ) ) {
-			field = &group.uses;
-		} else if ( !key.Icmp( "explore" ) ) {
+		if ( !key.Icmp( "explore" ) ) {
 			field = &group.explore;
 		} else if ( !key.Icmp( "action" ) ) {
 			field = &group.action;
@@ -97,7 +128,7 @@ inline bool ReadScoreLevel( const idList<unsigned char> &bytes, const idStr &nam
 			// Raven forces music/death_music.mp3 regardless of the level's death key.
 			continue;
 		}
-		if ( !field->IsEmpty( ) || !ScoreIdentifier( value, *field ) ) {
+		if ( !ScoreIdentifier( value, *field ) ) {
 			return false;
 		}
 	}
@@ -133,7 +164,7 @@ inline bool ReadScoreMap( const idList<unsigned char> &bytes, const char *map, s
 			// useboss reads a direct boss entry. Only this file changes
 			// directory, and the donor's own uses chain isn't followed.
 			scoreGroup_t donor;
-			if ( !ReadScoreLevel( bytes, group.useBoss, donor ) || donor.boss.IsEmpty( ) ) {
+			if ( !ReadScoreLevel( bytes, group.useBoss, donor, true ) || donor.boss.IsEmpty( ) ) {
 				return false;
 			}
 			result.bossFolder = group.useBoss;
@@ -219,25 +250,30 @@ inline bool ReadScoreTrack( const idList<unsigned char> &bytes, const char *name
 		if ( key == "}" ) {
 			return !lexer.HadError( ) && track.exits.Num( ) > 0;
 		}
-		if ( !lexer.ExpectTokenString( "{" ) ) {
+		idToken value;
+		if ( key == "{" || !lexer.ReadToken( &value ) || value == "}" ) {
 			return false;
 		}
+		if ( value != "{" ) {
+			continue;
+		}
 		if ( key.Icmp( "entry" ) == 0 ) {
-			if ( haveEntries || !ReadScoreTimes( lexer, track.entries, NULL ) ) {
+			if ( haveEntries ? !lexer.SkipBracedSection( false ) : !ReadScoreTimes( lexer, track.entries, NULL ) ) {
 				return false;
 			}
 			haveEntries = true;
-		} else if ( key.Icmp( "exit" ) == 0 && track.exits.Num( ) < 4 ) {
+		} else if ( key.Icmp( "exit" ) == 0 ) {
 			scoreExit_t exit;
 			idDict		times;
-			if ( !ReadScoreTimes( lexer, times, &exit ) || exit.cue.IsEmpty( ) || times.GetNumKeyVals( ) == 0 ) {
+			if ( track.exits.Num( ) >= 4 || !ReadScoreTimes( lexer, times, &exit ) || exit.cue.IsEmpty( ) ||
+				 times.GetNumKeyVals( ) == 0 ) {
 				return false;
 			}
 			for ( int i = 0; i < times.GetNumKeyVals( ); ++i ) {
 				exit.times.Append( times.GetInt( times.GetKeyVal( i )->GetKey( ) ) );
 			}
 			track.exits.Append( exit );
-		} else {
+		} else if ( !lexer.SkipBracedSection( false ) ) {
 			return false;
 		}
 	}

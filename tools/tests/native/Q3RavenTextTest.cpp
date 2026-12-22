@@ -5,6 +5,7 @@
 #include "src/tools/q3converter/Q3Skeletal.h"
 #include "src/tools/q3converter/Q3NPCProfile.h"
 #include "src/tools/q3converter/Q3Arena.h"
+#include "src/tools/q3converter/Q3BotPersonality.h"
 #include "src/tools/q3converter/Q3Loading.h"
 #include "src/framework/SessionLoading.h"
 #include "src/tools/q3converter/Q3Score.h"
@@ -221,14 +222,37 @@ void TestClassSetDontFlee( ) {
 	}
 }
 
+void TestBotGroups( ) {
+	const int  flags	= LEXFL_ONLYSTRINGS | LEXFL_ALLOWPATHNAMES | LEXFL_NOERRORS | LEXFL_NOWARNINGS |
+						  LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS;
+	const char source[] = "Other { GeneralBotInfo { reflex 900 } }\n"
+						  "GeneralBotInfo {\n reflex 15\n reflex 30\n Extra { nested { reflex 60 } }\n}\n"
+						  "GeneralBotInfo {\n reflex 120\n}\nEmotionalAttachment {\n Kyle 2\n}\n"
+						  "BEGIN_CHAT_GROUPS\nBeloved Killed\n{\n Miss %s\n}\nBelovedKilled\n{\n Duplicate\n}\n";
+	idLexer	   lexer( flags );
+	idStr	   fields;
+	Check( lexer.LoadMemory( source, sizeof( source ) - 1, "personality" ) && ReadBotPersonality( lexer, fields ) &&
+			   fields == "\"reflex\" \"15\"\n\"attachment_Kyle\" \"2\"\n\"chat_BelovedKilled_0\" \"Miss "
+						 "%s\"\n\"chat_BelovedKilled\" \"1\"\n",
+		   "bot group precedence, attachment alias or chat line changed" );
+	const char truncated[] = "GeneralBotInfo {\n reflex 10\n}\nExtra { Nested { }";
+	idLexer	   invalid( flags );
+	fields = "unchanged";
+	Check( invalid.LoadMemory( truncated, sizeof( truncated ) - 1, "broken" ) &&
+			   !ReadBotPersonality( invalid, fields ) && fields == "unchanged",
+		   "truncated bot group published" );
+}
+
 void TestScoreProfiles( ) {
 	const char source[] =
-		"levelmusic { first { uses second } second { uses base } "
-		"base { explore Quiet action Fight boss local useboss donor } donor { boss Finale } "
+		"levelmusic { first { uses second uses missing } second { uses base } "
+		"base { extra { nested { explore wrong } } explore Old explore Quiet action Fight boss local useboss donor } "
+		"base { explore wrong action wrong } donor { boss Finale boss wrong } "
 		"empty { explore placeholder action placeholder } cycle { uses firstcycle } firstcycle { uses cycle } "
 		"missing { uses nowhere } unsafe { explore ../bad action ok } "
-		"badboss { explore quiet action fight useboss first } duplicate { explore a explore b action c } "
-		"malformed { explore a action } }";
+		"badboss { explore quiet action fight useboss first } malformed { explore a action } } "
+		"musicfiles { quiet { unknown { exit { time0 9 } } entry { marker0 1 } entry { marker0 2 } "
+		"exit { time0 4 nextfile cue } } }";
 	idList<unsigned char> bytes;
 	bytes.SetNum( sizeof( source ) );
 	memcpy( bytes.Ptr( ), source, sizeof( source ) );
@@ -237,11 +261,17 @@ void TestScoreProfiles( ) {
 			   ReadScoreMap( bytes, "FIRST", profile ) && profile.folder == "base" && profile.tracks[ 0 ] == "quiet" &&
 			   profile.tracks[ 1 ] == "fight" && profile.bossFolder == "donor" && profile.boss == "finale",
 		   "score alias changed the main folder or borrowed more than the boss track" );
-	const char *invalid[] = { "empty", "cycle", "missing", "unsafe", "badboss", "duplicate", "malformed" };
+	scoreTrack_t track;
+	Check( ReadScoreTrack( bytes, "quiet", track ) && track.entries.GetInt( "marker0" ) == 1000 &&
+			   track.exits.Num( ) == 1 && track.exits[ 0 ].cue == "cue",
+		   "music subgroup lookup" );
+	const char *invalid[] = { "empty", "cycle", "missing", "unsafe", "badboss", "malformed" };
 	for ( const char *map : invalid ) {
 		Check( HasScoreMap( bytes, map ) && !ReadScoreMap( bytes, map, profile ) && profile.folder == "base",
 			   "invalid score profile accepted or partially published" );
 	}
+	bytes[ bytes.Num( ) - 2 ] = ' ';
+	Check( !ReadScoreMap( bytes, "base", profile ), "truncated score sibling accepted" );
 	bytes.SetNum( bytes.Num( ) - 1 );
 	Check( !ReadScoreMap( bytes, "base", profile ), "unterminated score metadata" );
 }
@@ -320,9 +350,9 @@ void TestRetailScore( const char *path, bool academy ) {
 constexpr int siegeEWeb = 1 << 10;
 
 void TestSiegeProfiles( arena_t &scenario ) {
-	const char assault[] =
-		"ClassInfo { name \"Heavy Gunner\" weapons WP_BLASTER|WP_REPEATER maxhealth 125 maxarmor 100 startarmor 0 "
-		"holdables HI_EWEB|HI_YSALIMIRI|HI_SEEKER } description \"@GUNNER\"";
+	const char assault[] = "Other { ClassInfo { name Wrong } } ClassInfo { Extra { name Wrong } name \"Heavy Gunner\" "
+						   "weapons WP_BLASTER|WP_REPEATER maxhealth 125 maxarmor 100 startarmor 0 "
+						   "holdables HI_EWEB|HI_YSALIMIRI|HI_SEEKER } description \"@GUNNER\"";
 	const char demo[] =
 		"ClassInfo { name Demo weapons WP_BLASTER_PISTOL|WP_ROCKET_LAUNCHER starthealth 90 maxarmor 45 "
 		"classflags CFL_SINGLE_ROCKET|CFL_EXTRA_AMMO|CFL_HEAVYMELEE|CFL_MORESABERDMG|CFL_FASTFORCEREGEN "
@@ -332,7 +362,8 @@ void TestSiegeProfiles( arena_t &scenario ) {
 	const char levels[]	   = "ClassInfo { name Levels weapons WP_SABER "
 							 "forcepowers \"FP_JUMP,1 | FP_LEVITATION,2 | FP_DRAIN,-1 | FP_SEE,8 | FP_SABERTHROW\" }";
 	const char scout[]	   = "ClassInfo { name Scout weapons WP_SABER|WP_CONCUSSION_RIFLE startarmor 30 }";
-	const char offense[]   = "name A FriendlyShader \"sprites/attack\" Classes { class2 Demo class1 \"Heavy Gunner\" }";
+	const char			 offense[]	 = "name A FriendlyShader \"sprites/attack\" UI { Classes { class1 Wrong } } "
+									   "Classes { class2 Demo class1 \"Heavy Gunner\" } Classes { class1 Wrong }";
 	const char defense[]   = "name B Classes { class1 Scout class3 Demo }";
 	const char duplicate[] = "name A Classes { class1 Demo class1 Scout }";
 	const char overflow[]  = "name A Classes { class1 Demo class17 Scout }";
@@ -498,9 +529,12 @@ void TestArena( ) {
 			   !scenario.team && !scenario.deathmatch && !scenario.duel,
 		   "Siege mode registration" );
 	const char mission[] =
+		"Unknown { Nested { Teams { team1 Wrong } } } "
 		"@Attack { UseTeam \"A\" Timed 1800 RequiredObjectives 6 Objective1 { final -1 target \"start\" } "
+		"Objective1 { target wrong } Display { Objective6 { final 0 } } "
 		"Objective6 { final 1 } roundover_target end }\n"
-		"Teams { team1 @Attack team2 @Defense }\n@Defense { UseTeam B Objective1 { final 0 } }";
+		"Teams { team1 @Attack team2 @Defense } Teams { team1 Wrong } @Attack { UseTeam Wrong }\n"
+		"@Defense { UseTeam B Objective1 { extra { final 1 } final 0 } }";
 	Check( ReadSiege( mission, sizeof( mission ) - 1, scenario ) && scenario.sides[ 0 ].theme == "A" &&
 			   scenario.sides[ 0 ].timed == 1800 && scenario.sides[ 0 ].required == 6 &&
 			   scenario.sides[ 0 ].objectives[ 0 ].final == -1 &&
@@ -712,6 +746,7 @@ int main( int argc, char **argv ) {
 	const bool siege = argc > 1 && !strcmp( argv[ 1 ], "--siege-profiles" );
 	Check( argc == 1 || siege || ( argc == 4 && !strcmp( argv[ 1 ], "--score" ) ),
 		   "--score <jk2 dms.dat> <jk3 dms.dat> or --siege-profiles path.scl ... path.team ... path.siege ..." );
+	TestBotGroups( );
 	TestScoreProfiles( );
 	if ( siege ) {
 		TestRetailSiege( argc, argv );
