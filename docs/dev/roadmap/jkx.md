@@ -402,7 +402,7 @@ Use the existing saber controller for move execution. Preserve native collision 
 
 #### Common NPC behavior
 
-[N0 initialization](../jkx-npc-source-inventory.md#n0-actor-initialization) covers 16 of 17 intake outcomes at source level. Outcast's random crew profile lacks its original model parts. Academy MP now has 180 unfinished NPC outcomes from the original 188. Exercise server actor creation, command ownership and replication throughout the campaign. Keep human, NPC and bot callers distinct.
+[N0 initialization](../jkx-npc-source-inventory.md#n0-actor-initialization), [N1 perception](../jkx-npc-source-inventory.md#n1-perception-and-alerts) and [N2 navigation](../jkx-npc-source-inventory.md#n2-goals-routing-and-steering) cover 80 of 83 intake outcomes at source level. Outcast's random crew profile lacks its original model parts. Revisit Academy MP stealth and temporary gaze with humanoid NPC dispatch and replicated look targets. Five native suites passed. Keep the N9 Vulkan checks open for server actor creation, route selection and replication. Next is N3 movement intent.
 
 | ID | Scope | Acceptance |
 |---|---|---|
