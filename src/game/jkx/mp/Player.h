@@ -291,7 +291,7 @@ public:
 	bool BlockDisruptor( const idVec3 &point );
 	bool BlockDeadSaber( const idVec3 &point, idVec3 &delta );
 	idAI::saberBoltContact_t BlockMissileMP( idEntity *shooter, const trace_t &impact, const idVec3 &incoming,
-											 idVec3 &outgoing );
+											 idVec3 &outgoing, float &boltSpeed );
 
 	void InvalidateReplayBlade( ) {
 		replayTime = -1;
@@ -359,6 +359,8 @@ public:
 		return true;
 	}
 
+	jkx::saberMoveName_t SaberBlockQuadrant( const idVec3 &point ) const;
+	bool KnockSaberOutJK3MP( const idVec3 &base, const idVec3 &velocity );
 	void RecordSaberGuard( int move ) {
 		guardTime = gameLocal.time;
 		guardMove = move;
@@ -669,9 +671,8 @@ private:
 	void RecoverFootstep( );
 	bool SaberBusy( ) const;
 	void PlayMissileParry( jkx::saberMoveName_t parry );
-	jkx::saberMoveName_t SaberBlockQuadrant( const idVec3 &point ) const;
 	idAI::saberBoltContact_t MissileDefenseMP( const idVec3 &point, bool blade, idEntity *shooter,
-											   const idVec3 &incoming, idVec3 &outgoing );
+											   const idVec3 &incoming, idVec3 &outgoing, float &boltSpeed );
 	void UseMedPack( bool large = false );
 	void UseSentry( );
 	idEntityPtr<idEntity> deployedSentry;

@@ -1059,6 +1059,7 @@ public:
 	void UseGivenForceSP( int number );
 	void ReleaseJK2ForceBinding( );
 	void RestoreForceSP( );
+	void DodgeMissileJK3( const idEntity &incoming );
 	void					Spectate( bool spectate, bool force = false );
 	// openQ4: Classic ruleset
 	void					StartClassicMegaHealth( void );
@@ -1734,7 +1735,7 @@ private:
 	void					Event_SetHealth					( float newHealth );
 	void					Event_SetArmor					( float newArmor );
 	void ForceHeal( );
-	void ForceSpeed( );
+	void ForceSpeed( int duration = 0 );
 	void TriggerJK2ForceBinding( int selected );
 	void UpdateJK2ForceBinding( );
 	int	 forceGivenButton	 = 0;

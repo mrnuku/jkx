@@ -3,8 +3,7 @@ static idCVar g_saberInterpolate( "g_saberInterpolate", "1", CVAR_GAME | CVAR_BO
 								  "Retry a missed Outcast saber attack from the blade back toward its hilt" );
 static idCVar g_saberWallDamageScale( "g_saberWallDamageScale", "0.4", CVAR_GAME | CVAR_FLOAT,
 									  "Academy arena saber damage multiplier against non-client targets" );
-static idCVar g_friendlySaber( "g_friendlySaber", "0", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE | CVAR_NETWORKSYNC,
-							   "Allow idle saber contacts against teammates" );
+
 
 static victimContact_t *FirstBodyContact( contactPass_t &pass );
 bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTracePose_t &tracePose,

@@ -1681,6 +1681,11 @@ static_assert( CheckSaberSpeedReplayMP( ) );
 #include "SaberSpecialContactTest.inl"
 #include "SaberImpactTest.inl"
 #include "SaberTraceMPTest.inl"
+#include "SaberMissileTest.inl"
+#include "SaberMissileJK3MPTest.inl"
+#include "SaberGuardMPTest.inl"
+#include "SaberGuardSPTest.inl"
+#include "SaberGuardJK3MPTest.inl"
 #include "SaberTraceSPTest.inl"
 #include "src/game/jkx/jk3mp/SaberClash.h"
 static_assert( jkx::SaberAdvantageJK3MP( 4, 4 ) == jkx::saberClashJK3MP_t::BREAK_ATTACKER );

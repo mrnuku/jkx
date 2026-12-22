@@ -49,4 +49,38 @@ constexpr saberClashJK3MP_t SaberAdvantageJK3MP( int attack, int defense ) {
 constexpr bool WallBounceJK3( saberMoveName_t move, bool enabled ) {
 	return enabled && ( ( move >= LS_A_TL2BR && move <= LS_A_T2B ) || move == LS_A_JUMP_T__B_ );
 }
+
+// WP_GetSaberDeflectionAngle compares the original quadrants before
+// mirroring the defender. Only the outgoing deflection uses the mirror.
+constexpr int GuardDistanceJK3MP( int start, int guard ) {
+	const int distance = start > guard ? start - guard : guard - start;
+	return distance > 4 ? 8 - distance : distance;
+}
+
+constexpr int MirrorGuardJK3MP( int guard ) {
+	return guard == SABER_B ? SABER_B : SABER_BL - guard;
+}
+
+constexpr int RedirectQuadJK3MP( int end, int mirror ) {
+	const int diff = mirror - end;
+	// Raven's negative wrap adds four to -4 + diff, leaving diff unchanged.
+	const int delta	 = diff > 4 ? 8 - diff : diff;
+	const int result = end + ( delta + ( delta > 0 ? 1 : 0 ) ) / 2;
+	return result < SABER_BR ? SABER_B + result : result;
+}
+
+constexpr bool DeflectionFreshJK3MP( int age, int opposingAge ) {
+	return age >= 0 && age <= 500 && opposingAge >= 0 && opposingAge <= 500;
+}
+
+constexpr bool CrushGuardJK3MP( int attack, int defense, int strength, bool special, int roll ) {
+	return ( attack > 2 || special ) &&
+		   ( defense < attack || ( defense == attack && ( 2 * roll >= strength * 3 || special ) ) );
+}
+
+template<class Draw> constexpr bool DisarmRollJK3MP( int own, int other, Draw draw ) {
+	// A two-level advantage still gets the second roll if the first fails.
+	return ( other > own + 1 && draw( 10 ) < 7 ) || ( other > own && draw( 10 ) < 3 );
+}
+
 } // namespace jkx

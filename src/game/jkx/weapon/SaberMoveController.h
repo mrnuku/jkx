@@ -151,7 +151,6 @@ public:
 				   bool namedMoves = true ) const;
 	static idStr Clip( jkx::saberMoveName_t move, int style );
 	static float Rate( jkx::saberMoveName_t move, int style, bool civilian = false );
-	static jkx::saberMoveName_t Reflect( const idVec3 &offset, const idVec3 &left );
 	static jkx::saberMoveName_t Defense( const char *clip, bool broken, bool missile );
 	jkx::saberMoveName_t Bounce( ) const;
 	static bool FullBody( jkx::saberMoveName_t move, int style );
