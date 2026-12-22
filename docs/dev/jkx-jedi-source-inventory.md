@@ -1665,3 +1665,31 @@ following decisions.
 
 Qualification uses the staged Vulkan runtime, isolated profiles, muted
 720p windows and FPS and light counters. See also the saber J9 checks.
+
+### J9 staged checks
+
+Release 66904d502, game DLL SHA-256
+`0C3C79D17C5E26D8EA1A9E39C6F9EBD580D469555C9AE41F9E34993AE8EA438C`
+matched the staged module. Combat policy and saber sweep fixtures passed.
+The Yavin Kothos reload reached 240 health after 46 pulses with both
+kneeling channels restored. The Pit2 Destroyer committed at 1488 ms and
+exploded once at 4288 ms across reload. Mixed Luke and Tavion acquired
+each other. Pit's three difficulty profiles loaded.
+
+The old Yavin duel fixture placed the player's eye at (304, -4843, 470).
+With zero input, g_debugMove reported allsolid at placement. The actor
+slid to (131.42, -4652.76, 267.5). The new player and opponent start on
+the lower shelf, with two world support and origin samples half a second
+apart before each player exchange. No change to campaign collision or
+the walkable normal threshold.
+
+All three player starts passed twice in the Yavin1b matrix. All six
+NPC pairs produced powered attacks in the first run. A player lock
+outlasted the original dual trial, so the fixture allows time for
+release. The extended run exposed a separate staff interruption, tracked
+in the saber report. The complete matrix remains open.
+
+FFA Raven passed the two-bot observer check. FFA2 failed the slot-zero
+frame deadline. The server continued to report other slots after slot
+zero stopped at frame 2504. MP bot qualification needs the slot's life
+and command trace before classifying a gameplay failure.
