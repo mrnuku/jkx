@@ -1042,7 +1042,7 @@ bool idGameLocal::SnapshotExemptFromPVS( const idEntity *ent, bool exemptAllPlay
 		return true;
 	}
 
-	return IsTeamGame() && exemptTeam != TEAM_NONE && other->team == exemptTeam;
+	return PlayersShareSide() && exemptTeam != TEAM_NONE && other->team == exemptTeam;
 }
 
 static float SnapshotDistanceCull( ) {
@@ -1381,7 +1381,7 @@ void idGameLocal::ServerWriteSnapshot( int clientNum, int sequence, idBitMsg &ms
 	// that one was sent every living opponent's position, health and armour while
 	// still able to talk to the team mates who were playing on.
 	const bool pvsExemptAllPlayers = player->spectating && player->wantSpectate;
-	const int pvsExemptTeam = ( !pvsExemptAllPlayers && IsTeamGame() ) ? spectated->team : TEAM_NONE;
+	const int pvsExemptTeam = ( !pvsExemptAllPlayers && PlayersShareSide() ) ? spectated->team : TEAM_NONE;
 
 	WriteSnapshot(
 		clientSnapshots[ clientNum ],
@@ -3437,7 +3437,7 @@ void idGameLocal::ClientProcessReliableMessage( int clientNum, const idBitMsg &m
 			msg.ReadString( text, sizeof( text ) );
 			msg.ReadString( parm, sizeof( parm ) );
 			idStr temp = va( "%s^0: %s%s\n", name, common->GetLocalizedString( text ), parm );
-			mpGame.PrintChatLine( temp.c_str(), ( id == GAME_RELIABLE_MESSAGE_TCHAT && gameLocal.IsTeamGame() ) );
+			mpGame.PrintChatLine( temp.c_str(), ( id == GAME_RELIABLE_MESSAGE_TCHAT && gameLocal.PlayersShareSide() ) );
 			break;
 		}
 		case GAME_RELIABLE_MESSAGE_DB: {
@@ -5189,6 +5189,7 @@ enum {
 static const int MP_MOD_SHUTDOWN_STOP_MSEC = 1500;
 // seconds left at which players are told again
 static const int modShutdownNotices[] = { 3600, 1800, 600, 300, 60, 30, 10 };
+static idCVar g_serverShutdownPending( "g_serverShutdownPending", "0", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT | CVAR_ROM, "internal: true while a scheduled serverShutdown is active" );
 
 static int ModerationNextShutdownNotice( mpModTime_t left ) {
 	for ( int i = 0; i < static_cast<int>( sizeof( modShutdownNotices ) / sizeof( modShutdownNotices[ 0 ] ) ); i++ ) {
@@ -5228,6 +5229,7 @@ void idGameLocal::ScheduleServerShutdown( bool afterMatch, mpModTime_t seconds, 
 	MPModCopyText( clean, sizeof( clean ), reason );
 	modShutdownReason = clean;
 	modShutdownMode = afterMatch ? MOD_SHUTDOWN_MATCH : MOD_SHUTDOWN_TIME;
+	g_serverShutdownPending.SetBool( true );
 	modShutdownAt = ModerationNow() + ( seconds > 0 ? seconds : 0 );
 	modShutdownNextNotice = afterMatch ? -1 : ModerationNextShutdownNotice( seconds );
 
@@ -5257,6 +5259,7 @@ bool idGameLocal::CancelServerShutdown( const char *by ) {
 		return false;
 	}
 	modShutdownMode = MOD_SHUTDOWN_NONE;
+	g_serverShutdownPending.SetBool( false );
 	ServerSendChatMessage( -1, "server", "#str_232646", "" );
 	common->Printf( "server shutdown: called off\n" );
 	ModerationLogShutdown( "shutdown_cancelled", by, "", 0 );
@@ -5275,6 +5278,7 @@ inherit a shutdown that has already happened.
 void idGameLocal::ServerShutdownMapEnded( void ) {
 	if ( modShutdownMode == MOD_SHUTDOWN_STOPPED ) {
 		modShutdownMode = MOD_SHUTDOWN_NONE;
+		g_serverShutdownPending.SetBool( false );
 		modShutdownReason.Clear();
 	}
 }
@@ -5295,6 +5299,7 @@ bool idGameLocal::RunServerShutdown( bool matchEnded ) {
 	// and hosts again has a new server (the engine counts them in net_serverRunId).
 	if ( modShutdownRun != cvarSystem->GetCVarInteger( "net_serverRunId" ) ) {
 		modShutdownMode = MOD_SHUTDOWN_NONE;
+		g_serverShutdownPending.SetBool( false );
 		modShutdownReason.Clear();
 		return false;
 	}

@@ -52,6 +52,13 @@ static const rendererDriverQuirkRule_t rg_driverQuirkRules[] = {
 		RENDERER_DRIVER_QUIRK_DISABLE_PERSISTENT_UPLOADS,
 		"AMD Windows OpenGL uses the capture-safe map-range upload stream"
 	},
+	{
+		"Intel",
+		"",
+		"Build ",
+		RENDERER_DRIVER_QUIRK_DISABLE_PROGRAM_BINARY_CACHE,
+		"Intel Windows OpenGL builds GLSL programs from source instead of glProgramBinary"
+	},
 #endif
 	{
 		"openQ4Test",
@@ -255,7 +262,8 @@ static void RendererDriverQuirks_FormatFlags( unsigned int flags, char *buffer, 
 		{ RENDERER_DRIVER_QUIRK_DISABLE_VBO, "disableVBO" },
 		{ RENDERER_DRIVER_QUIRK_PREFER_SIMPLE_INTERACTION, "preferSimpleInteraction" },
 		{ RENDERER_DRIVER_QUIRK_DISABLE_ARB2_INTERACTIONS, "disableARB2Interactions" },
-		{ RENDERER_DRIVER_QUIRK_DISABLE_PERSISTENT_UPLOADS, "disablePersistentUploads" }
+		{ RENDERER_DRIVER_QUIRK_DISABLE_PERSISTENT_UPLOADS, "disablePersistentUploads" },
+		{ RENDERER_DRIVER_QUIRK_DISABLE_PROGRAM_BINARY_CACHE, "disableProgramBinaryCache" }
 	};
 
 	if ( flags == RENDERER_DRIVER_QUIRK_NONE ) {
@@ -1873,6 +1881,8 @@ bool RendererCompatibilityGates_RunSelfTest( void ) {
 		{ "Intel", "Intel(R) Arc(TM) B580 Graphics", "4.6.0 - Build 32.0.101.9151", 4, 6, RENDERER_CONTEXT_PROFILE_COMPATIBILITY, true, 0, RENDERER_TIER_TOP_GL46, true, true, true },
 		{ "ATI Technologies Inc.", "AMD Radeon RX 7900 XTX", "4.6.0 Compatibility Profile Context 26.8.1", 4, 6, RENDERER_CONTEXT_PROFILE_COMPATIBILITY, true, RENDERER_DRIVER_QUIRK_DISABLE_PERSISTENT_UPLOADS, RENDERER_TIER_TOP_GL46, true, true, true },
 		{ "Advanced Micro Devices, Inc.", "AMD Radeon RX 9070 XT", "4.6.0 Compatibility Profile Context", 4, 6, RENDERER_CONTEXT_PROFILE_COMPATIBILITY, true, RENDERER_DRIVER_QUIRK_DISABLE_PERSISTENT_UPLOADS, RENDERER_TIER_TOP_GL46, true, true, true },
+		{ "Intel", "Intel(R) Arc(TM) B580 Graphics", "4.6.0 - Build 32.0.101.9261", 4, 6, RENDERER_CONTEXT_PROFILE_COMPATIBILITY, true, RENDERER_DRIVER_QUIRK_DISABLE_PROGRAM_BINARY_CACHE, RENDERER_TIER_TOP_GL46, true, true, true },
+		{ "Intel", "Intel(R) Iris(R) Xe Graphics", "4.6.0 - Build 31.0.101.5590", 4, 6, RENDERER_CONTEXT_PROFILE_COMPATIBILITY, true, RENDERER_DRIVER_QUIRK_DISABLE_PROGRAM_BINARY_CACHE, RENDERER_TIER_TOP_GL46, true, true, true },
 #endif
 		{ "Apple", "Apple M4 Max", "2.1 Metal", 2, 1, RENDERER_CONTEXT_PROFILE_COMPATIBILITY, true, RENDERER_DRIVER_QUIRK_DISABLE_VBO | RENDERER_DRIVER_QUIRK_PREFER_SIMPLE_INTERACTION | RENDERER_DRIVER_QUIRK_DISABLE_ARB2_INTERACTIONS, RENDERER_TIER_LEGACY_GL2_COMPAT, true, true, false },
 		{ "Apple", "Apple M5", "2.1 Metal", 2, 1, RENDERER_CONTEXT_PROFILE_COMPATIBILITY, true, RENDERER_DRIVER_QUIRK_DISABLE_VBO | RENDERER_DRIVER_QUIRK_PREFER_SIMPLE_INTERACTION | RENDERER_DRIVER_QUIRK_DISABLE_ARB2_INTERACTIONS, RENDERER_TIER_LEGACY_GL2_COMPAT, true, true, false },

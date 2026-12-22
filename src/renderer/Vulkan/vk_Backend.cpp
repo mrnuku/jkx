@@ -127,6 +127,7 @@ static const classicSubviewDomainView_t *VK_ClassicSubview_Preflight(
 // vk_GuiExecutor.cpp
 void VK_GuiExecutor_SetClearColor( const float color[ 4 ] );
 void VK_GuiExecutor_FrontEndFrame( int frameCount );
+void VK_GuiExecutor_QueuePBRShadowWarmup( bool hasPBR, bool hasBlend );
 void VK_GuiExecutor_Draw2DView( const viewDef_t *viewDef );
 void VK_GuiExecutor_Draw3DView( const viewDef_t *viewDef );
 void VK_GuiExecutor_PrepareSpecialEffects( const drawSpecialEffectsCommand_t *cmd );
@@ -620,6 +621,7 @@ static void VK_ResolveMaterialProgramFamilies( void );
 void VK_Backend_PrepareThreadedFrame( void ) {
 	VK_Device_ServicePresentationRecovery();
 	VK_RayTracing_PublishAvailabilityCVars();
+	VK_LowLatency_PublishAvailabilityCVars();
 	VK_RayTracing_SnapshotFrameState();
 	vkThreadedWindowInfoValid = VK_Backend_PollWindowState( vkThreadedWindowInfo );
 	VK_ResolveMaterialProgramFamilies();
@@ -630,6 +632,7 @@ void VK_Backend_CompleteThreadedFrame( void ) {
 	// a device the render thread latched queues its recovery restart here
 	VK_Device_ServicePresentationRecovery();
 	VK_RayTracing_PublishAvailabilityCVars();
+	VK_LowLatency_PublishAvailabilityCVars();
 }
 
 /*
@@ -1567,8 +1570,8 @@ static bool VK_SoftParticleBlendSupported( int drawStateBits ) {
 		|| blendBits == ( GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE );
 }
 
-bool VK_SoftParticleStageSupported( const drawSurf_t *surf, const shaderStage_t *pStage ) {
-	if ( !R_SoftParticlesEnabled() || surf == NULL || pStage == NULL || surf->geo == NULL ) {
+bool VK_SoftParticleStageContractSupported( const drawSurf_t *surf, const shaderStage_t *pStage ) {
+	if ( surf == NULL || pStage == NULL || surf->geo == NULL ) {
 		return false;
 	}
 	if ( ( surf->dsFlags & DSF_BSE_EFFECT ) == 0 || ( surf->geo->surfaceFlags & STF_SOFT_PARTICLE_CANDIDATE ) == 0 ) {
@@ -1594,6 +1597,10 @@ bool VK_SoftParticleStageSupported( const drawSurf_t *surf, const shaderStage_t 
 	}
 	const idMaterial *shader = surf->material;
 	return shader != NULL && shader->GetSort() >= SS_FAR && shader->GetSort() < SS_POST_PROCESS;
+}
+
+bool VK_SoftParticleStageSupported( const drawSurf_t *surf, const shaderStage_t *pStage ) {
+	return R_SoftParticlesEnabled() && VK_SoftParticleStageContractSupported( surf, pStage );
 }
 
 // RB_SoftParticleStageVisible
@@ -1823,18 +1830,25 @@ void R_PrecacheLevelMaterialPrograms( void ) {
 	VK_GuiExecutor_PollAsyncPipelineWarmup();
 	const int start = Sys_Milliseconds();
 	int materials = 0, programs = 0;
+	bool hasPBR = false, hasBlend = false;
 	const int numMaterials = declManager->GetNumDecls( DECL_MATERIAL );
 	for ( int i = 0; i < numMaterials; i++ ) {
 		const idDecl *decl = declManager->DeclByIndex( DECL_MATERIAL, i, false );
 		if ( decl == NULL || decl->GetState() != DS_PARSED ) {
 			continue;
 		}
-		const int ready = VK_MaterialPrograms_Precache( static_cast<const idMaterial *>( decl ) );
+		const idMaterial *material = static_cast<const idMaterial *>( decl );
+		if ( material->HasPBR() ) {
+			hasPBR = true;
+			hasBlend |= material->GetPBRInfo().blendLayer.enabled;
+		}
+		const int ready = VK_MaterialPrograms_Precache( material );
 		if ( ready > 0 ) {
 			materials++;
 			programs += ready;
 		}
 	}
+	VK_GuiExecutor_QueuePBRShadowWarmup( hasPBR, hasBlend );
 	// Precompile retained-UI scope blur and masked-resolve GLSL programs behind
 	// the loading screen using transient stage descriptors (so synthetic
 	// materials are not created before their render-target images exist).
@@ -2104,7 +2118,9 @@ void R_RenderGraphResources_PrintGfxInfo( void ) {
 	common->Printf( "Vulkan images: resident=%d capacity=%d\n", VK_Image_GetResidentCount(), VK_MAX_IMAGES );
 	VK_Device_PrintPipelineInfo();
 	VK_Device_PrintSwapchainInfo();
+	VK_LowLatency_PrintInfo();
 	VK_RayTracing_PrintInfo();
+	VK_Diagnostics_PrintSummary();
 }
 
 void R_RendererVulkanMemoryInfo_f( const idCmdArgs &args ) {
@@ -2114,7 +2130,32 @@ void R_RendererVulkanMemoryInfo_f( const idCmdArgs &args ) {
 	VK_Device_PrintPipelineInfo();
 	VK_Device_PrintSwapchainInfo();
 	VK_RayTracing_PrintInfo();
+	VK_Diagnostics_PrintSummary();
 	VK_Exec_PrintResourceInfo( args.Argc() > 1 && idStr::Icmp( args.Argv( 1 ), "reset" ) == 0 );
+}
+
+void R_RendererVulkanCheckpoints_f( const idCmdArgs &args ) {
+	int recentCount = 16;
+	if ( args.Argc() > 1 ) {
+		recentCount = atoi( args.Argv( 1 ) );
+	}
+	VK_Checkpoint_PrintInfo( recentCount );
+}
+
+void R_RendererVulkanPipelineStats_f( const idCmdArgs &args ) {
+	if ( args.Argc() > 1 && idStr::Icmp( args.Argv( 1 ), "reset" ) == 0 ) {
+		R_RenderThread_Sync( "vulkan pipeline stats reset" );
+		VK_PipelineExec_Reset();
+		common->Printf( "Vulkan pipeline executable snapshots cleared.\n" );
+		return;
+	}
+	if ( args.Argc() > 1 && idStr::Icmp( args.Argv( 1 ), "dump" ) == 0 ) {
+		const char *filter = args.Argc() > 2 ? args.Argv( 2 ) : NULL;
+		VK_PipelineExec_PrintStats( filter, true );
+		return;
+	}
+	const char *filter = args.Argc() > 1 ? args.Argv( 1 ) : NULL;
+	VK_PipelineExec_PrintStats( filter, false );
 }
 
 void R_RendererVulkanRTInfo_f( const idCmdArgs &args ) {

@@ -32,7 +32,7 @@ Pins what keeps VR safe to ship without a headset in CI:
   drew under the HUD;
 - a stereo frame shares view-independent work between the eyes and keeps
   eye-dependent work per eye (VR-04): the second eye emits the first eye's
-  world-GUI quads, a remote camera renders once per frame, and mirror,
+  world-GUI quads, a fixed remote camera renders once per frame, and mirror,
   reflection, refraction and x-ray render maps render once per eye;
 - the player's own body in the headset (vr_body) is a second render entity
   seen in the player's own view only, posed on every draw from the tracked
@@ -127,11 +127,11 @@ def check_abi() -> None:
     # the VR slots follow the retained font slots in their original order;
     # later ABI versions only append after them
     if slots[:4] != ["GetVRGraphicsBinding", "SetVRFrame", "SetVRRenderTarget", "GetVRFrameResult"] \
-            or slots[4:16] != ["PresentScaledScene", "BeginGuiRoot", "BeginSavePreview", "PollSavePreview", "CancelSavePreview",
+            or slots[4:19] != ["PresentScaledScene", "BeginGuiRoot", "BeginSavePreview", "PollSavePreview", "CancelSavePreview",
                              "ReloadGeneratedCacheImages", "UploadImageRegion",
                              "RequestVideoFrame", "PollVideoFrame", "ReleaseVideoFrame", "EndVideoCapture",
-                             "SetViewDepthOfField"]:
-        raise AssertionError(f"the VR slots must retain their order before scaled presentation, GUI roots, checkpoint previews, the pure image-cache reload, region uploads, video capture and the depth-of-field request, found {slots}")
+                             "SetViewDepthOfField", "SetLightGridBakeFilter", "GetDebugHudStats", "BeginLowLatencyFrame"]:
+        raise AssertionError(f"the VR slots must retain their order before scaled presentation, GUI roots, checkpoint previews, the pure image-cache reload, region uploads, video capture, depth of field, JKX extensions and low-latency frame start, found {slots}")
 
     # game modules call through idVRSystem too: its slots only ever grow at the end
     vr_system = read("src/framework/VRSystem.h")
@@ -374,8 +374,10 @@ def check_stereo_sharing() -> None:
     if subview.count("stage->dynamicFrameCount == R_VR_EyeSubviewFrameKey()") != 4             or subview.count("stage->dynamicFrameCount = R_VR_EyeSubviewFrameKey();") != 4:
         raise AssertionError("mirror, reflection, refraction and x-ray render maps must render per eye")
     remote = subview.partition("static void R_RemoteRender(")[2].partition("void R_MirrorRender(")[0]
-    require(remote, "if ( stage->dynamicFrameCount == tr.frameCount ) {",
-            "a remote camera renders once per frame for both eyes")
+    require(remote, "frameKey = remote.remotePortal ? R_VR_EyeSubviewFrameKey( ) : tr.frameCount;",
+            "linked portals follow each eye while fixed cameras share the frame")
+    require(remote, "if ( stage->dynamicFrameCount == frameKey ) {", "remote capture uses the selected key")
+    require(remote, "stage->dynamicFrameCount = frameKey;", "remote capture records the selected key")
     vr = read("src/renderer/RenderSystem_vr.cpp")
     require(vr, "return (int)( (unsigned int)tr.frameCount * 4u + eye );",
             "the eye subview key separates the frame's targets")
@@ -680,7 +682,7 @@ def check_audit_leads() -> None:
     # (one UpdateViewAngles serves both modes: single player asks its own headset alone, as game_sp did)
     require(mp, "const bool vrTrackedAim = gameLocal.isMultiplayer ? ( ( usercmd.buttons & BUTTON_VRAIM ) != 0 || vrHeadset ) : vrHeadset;",
             "the server knows a VR client by its usercmd in frozen views")
-    require(mp, "\tif ( wheelHoldsView && !vrTrackedAim ) {\n\t\tUpdateDeltaViewAngles( viewAngles );",
+    require(mp, "\tif ( ( wheelHoldsView || rollStab || attackLock || grabbed ) && !vrTrackedAim ) {\n\t\tUpdateDeltaViewAngles( viewAngles );",
             "a held view leaves a tracked aim's delta as it is in both modes")
 
 
@@ -767,8 +769,11 @@ def check_body() -> None:
                    "static void VK_T_BlendLight( const drawSurf_t *surf ) {\n\tconst srfTriangles_t *tri = surf->geo;\n\tvkSurfaceWinding_t winding( interPass.cmd, surf );"):
         require(interactions, needle, "Vulkan interactions, fog and blend lights wind reflected surfaces")
     executor = read("src/renderer/Vulkan/vk_GuiExecutor.cpp")
-    if executor.count("vkSurfaceWinding_t winding( cmd, drawSurf );") != 2:
-        raise AssertionError("Vulkan depth fill and shader passes wind reflected surfaces")
+    for function in ("VK_Exec_FillDepthSurface", "VK_DecalSurface_RenderMask",
+                     "VK_DecalSurface_DrawWetClearcoat", "VK_GuiExecutor_Draw3DView"):
+        body = re.search(rf"^(?:static bool|void) {function}\(.*?^}}", executor, re.M | re.S)
+        if not body or "vkSurfaceWinding_t winding( cmd, drawSurf );" not in body.group():
+            raise AssertionError(f"{function} must wind reflected surfaces")
 
 
 def check_strings() -> None:

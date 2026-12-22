@@ -134,7 +134,10 @@
 // 43: JKX event pump, light-grid filter and HUD statistics.
 // 45: renderView_t carries the remote portal destination and clipping normal.
 // 46: renderer-owned texture enhancement candidates and material updates.
-#define RENDER_API_VERSION			46
+// 47 - idRenderSystem appends BeginLowLatencyFrame: pre-input frame-start
+//      low-latency sleep and simulation/input markers for VK_NV_low_latency2
+//      (NVIDIA Reflex) and VK_AMD_anti_lag (AMD Anti-Lag).
+#define RENDER_API_VERSION			47
 #define RENDER_API_ENTRY_POINT		"GetRenderAPI"
 
 class idSys;

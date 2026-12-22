@@ -962,6 +962,13 @@ public:
 	// Appended interface slot; it never changes ordinary entity presentation.
 	virtual void SetLightGridBakeFilter( renderLightGridBakeFilter_t filter ) = 0;
 	virtual void GetDebugHudStats( renderDebugHudStats_t &stats ) const		  = 0;
+
+	// Appended slot, render API 47. Low-latency frame pacing hook invoked at
+	// the start of each visible presentation frame, immediately before
+	// Sys_GenerateEvents polls input. On Vulkan this drives VK_NV_low_latency2
+	// sleep + simulation/input markers or VK_AMD_anti_lag input updates; other
+	// backends and test doubles keep the no-op default.
+	virtual void BeginLowLatencyFrame( void ) {}
 };
 
 

@@ -314,6 +314,10 @@ if build_engine or get_option('build_native_tests')
 endif
 
 if get_option('build_native_tests')
+  warning_summary_test = executable('openq4-warning-summary-test',
+    files('tools/tests/native/WarningSummaryTest.cpp'),
+    include_directories: root_include_dir, install: false)
+  test('openq4-warning-summary', warning_summary_test, timeout: 30)
   frame_work_profile_test = executable('openq4-frame-work-profile-test',
     files('tools/tests/native/FrameWorkProfileTest.cpp'),
     include_directories: root_include_dir, install: false)
@@ -1366,6 +1370,42 @@ if get_option('build_native_tests')
     timeout: 30,
   )
 
+  openq4_filmic_tonemap_core_test = executable(
+    'openq4-filmic-tonemap-core-test',
+    files('tools/tests/native/FilmicToneMapCoreTest.cpp'),
+    include_directories: root_include_dir,
+    install: false,
+  )
+  test(
+    'openq4-filmic-tonemap-core',
+    openq4_filmic_tonemap_core_test,
+    timeout: 30,
+  )
+
+  openq4_emissive_fill_light_core_test = executable(
+    'openq4-emissive-fill-light-core-test',
+    files('tools/tests/native/EmissiveFillLightCoreTest.cpp'),
+    include_directories: root_include_dir,
+    install: false,
+  )
+  test(
+    'openq4-emissive-fill-light-core',
+    openq4_emissive_fill_light_core_test,
+    timeout: 30,
+  )
+
+  openq4_raster_smoke_core_test = executable(
+    'openq4-raster-smoke-core-test',
+    files('tools/tests/native/RasterSmokeCoreTest.cpp'),
+    include_directories: root_include_dir,
+    install: false,
+  )
+  test(
+    'openq4-raster-smoke-core',
+    openq4_raster_smoke_core_test,
+    timeout: 30,
+  )
+
   openq4_shadow_map_adaptive_core_test = executable(
     'openq4-shadow-map-adaptive-core-test',
     files('tools/tests/native/ShadowMapAdaptiveCoreTest.cpp'),
@@ -1375,6 +1415,18 @@ if get_option('build_native_tests')
   test(
     'openq4-shadow-map-adaptive-core',
     openq4_shadow_map_adaptive_core_test,
+    timeout: 30,
+  )
+
+  openq4_material_lighting_helpers_test = executable(
+    'openq4-material-lighting-helpers-test',
+    files('tools/tests/native/MaterialLightingHelpersTest.cpp'),
+    include_directories: root_include_dir,
+    install: false,
+  )
+  test(
+    'openq4-material-lighting-helpers',
+    openq4_material_lighting_helpers_test,
     timeout: 30,
   )
 
@@ -1442,6 +1494,14 @@ if get_option('build_native_tests')
     install: false,
   )
   test('openq4-sound-dialogue', openq4_sound_dialogue_test, timeout: 30)
+
+  openq4_sound_radio_filter_test = executable(
+    'openq4-sound-radio-filter-test',
+    files('tools/tests/native/SoundRadioFilterTest.cpp'),
+    include_directories: root_include_dir,
+    install: false,
+  )
+  test('openq4-sound-radio-filter', openq4_sound_radio_filter_test, timeout: 30)
 
   openq4_sound_output_recovery_test = executable(
     'openq4-sound-output-recovery-test',

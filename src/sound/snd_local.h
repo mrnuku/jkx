@@ -402,6 +402,7 @@ public:
 	idSoundChannel* 	AllocSoundChannel();
 	void				FreeSoundChannel( idSoundChannel* );
 	void				NoteFreeEmitterHint( int emitterIndex );
+	void				InvalidatePortalAreaCaches();
 
 private:
 	// Shared save/demo state decoder. demoFile is non-NULL only for the
@@ -738,6 +739,7 @@ public:
 	void					FreeVoice( idSoundVoice* );
 
 	idSoundSample* 			LoadSample( const char* name );
+	idSoundSample* 			LoadRadioSample( const idSoundSample* drySample );
 
 	struct bufferContext_t
 	{
