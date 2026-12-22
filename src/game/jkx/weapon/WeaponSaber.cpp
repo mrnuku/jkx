@@ -3195,15 +3195,32 @@ void jkxWeaponSaber::UpdateHeldPresentation( ) {
 	if ( !model ) {
 		return;
 	}
-	const idDict *profile = jkx::EquippedSaber( owner );
+	// A console or snapshot change can precede the next UpdateHandMount.
+	// Keep drawing the profile actually bound to this hilt until that tick.
+	const char	 *bound	  = hilt->spawnArgs.GetString( "throw_hilt_def" );
+	const idDict *profile = *bound ? gameLocal.FindEntityDefDict( bound, false ) : NULL;
 	const bool	  wrist	  = profile && profile->GetBool( "boltToWrist" );
 	const int	  side	  = owner->spawnArgs.GetBool( "riderSaberLeft" ) ? 1 : 0;
-	if ( wrist && body && body->joints ) {
-		// The relative hand-to-forearm transform can change between ticks.
-		// Sample the interpolated skeleton without moving the physics hilt.
+	if ( profile && body && body->joints ) {
+		// Sample the same interpolated skeleton for either Academy mount.
+		// Interpolating a world offset separately drifts as the hand turns.
 		renderEntity_t drawn = *model;
-		if ( !jkx::SaberWristPose( *owner, side, drawn.origin, drawn.axis, body ) ) {
-			return;
+		if ( wrist ) {
+			if ( !jkx::SaberWristPose( *owner, side, drawn.origin, drawn.axis, body ) ) {
+				return;
+			}
+		} else {
+			const jointHandle_t bind = hilt->GetBindJoint( );
+			idVec3				offset;
+			idMat3				rotation;
+			if ( bind < 0 || bind >= body->numJoints || !spawnArgs.GetVector( "saber_hand_origin", NULL, offset ) ||
+				 !spawnArgs.GetMatrix( "saber_hand_axis", NULL, rotation ) ) {
+				return;
+			}
+			const idJointMat &pose	= body->joints[ bind ];
+			const idMat3	  basis = pose.ToMat3( ) * body->axis;
+			drawn.origin			= body->origin + pose.ToVec3( ) * body->axis + offset * basis;
+			drawn.axis				= rotation * basis;
 		}
 		gameRenderWorld->UpdateEntityDef( hilt->GetModelDefHandle( ), &drawn );
 		model = gameRenderWorld->GetRenderEntity( hilt->GetModelDefHandle( ) );
