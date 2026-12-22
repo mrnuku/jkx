@@ -10,6 +10,25 @@ from stage_academy_specialists import DEST, local_outputs, SHARED, TASKS
 
 
 class SpecialistJobs(unittest.TestCase):
+    def test_arena_recovery_clips(self):
+        declarations = DEST / TASKS["arena-actors"][1]
+        if not declarations.is_file():
+            self.skipTest("Academy arena cast is not staged")
+        models = re.findall(r"model\s+(jk3_arena_npc_\w+_model)\s*\{([^}]*)", declarations.read_text())
+        required = ("BOTH_KNOCKDOWN1", "BOTH_GETUP1", "BOTH_FORCE_GETUP_B1",
+                    "BOTH_GETUP_BROLL_F", "BOTH_GETUP_BROLL_B", "BOTH_GETUP_BROLL_L", "BOTH_GETUP_BROLL_R")
+        checked = set()
+        for model, body in models:
+            if "channel torso" not in body:
+                continue
+            checked.add(model)
+            for name in required:
+                with self.subTest(model=model, clip=name):
+                    clips = re.findall(rf'(?m)^anim\s+{name}\s+"([^"]+)"', body)
+                    self.assertEqual(len(clips), 1)
+                    self.assertTrue((DEST / clips[0]).is_file(), clips[0])
+        self.assertTrue({"jk3_arena_npc_stormtrooper_model", "jk3_arena_npc_luke_model"} <= checked)
+
     def test_campaign_cultists_and_reborn(self):
         declarations = DEST / "def/jk3_duelists.def"
         if not declarations.is_file():
