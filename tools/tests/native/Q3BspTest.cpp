@@ -61,6 +61,7 @@ static void Check( bool condition, const char *message ) {
 }
 
 #include "MissileTrailTest.inl"
+#include "SaberWristTest.inl"
 
 static void PutInt( unsigned char *at, int value ) {
 	const uint32_t bits = uint32_t( value );
@@ -10380,6 +10381,7 @@ int main( int argc, char **argv ) {
 		return InspectFile( argv[ 2 ], false, false, true );
 	}
 	TestGlaView( );
+	TestSaberWristFrame( );
 	TestIcarusTimedCameraPan( );
 	TestIcarusCrystalProperties( );
 	TestSolidRetry( );

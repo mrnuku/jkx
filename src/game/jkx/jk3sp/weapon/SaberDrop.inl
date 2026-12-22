@@ -39,6 +39,7 @@ bool DropSaberItemJK3( idActor &actor, int slot, const idVec3 &position, const i
 			  actor.spawnArgs.GetString( va( "sab_color%d_1", slot ), hilt->GetString( "saberColor", "red" ) ) );
 	args.SetInt( "count", 1 );
 	args.SetBool( "saberDrop", true );
+	args.SetBool( "boltToWrist", hilt->GetBool( "boltToWrist" ) );
 	args.SetInt( "saberAvailable", gameLocal.time + 500 );
 	args.SetBool( "weapon_physics", true );
 	args.SetBool( "no_respawn", true );

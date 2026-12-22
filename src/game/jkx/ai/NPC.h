@@ -488,6 +488,7 @@ protected:
 
 	bool GetAttachedMuzzle( const char *attackName, idVec3 &muzzle, idMat3 &axis );
 	idAnimatedEntity *CreateSaberHilts( );
+	void UpdateWristHiltsJK3( );
 	void PickupSaberSP( const idDict &item );
 	bool GiveForceAmmoSP( int quantity, int count );
 	void ClearPickupHilts( );

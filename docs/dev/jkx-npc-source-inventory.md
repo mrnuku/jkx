@@ -5803,3 +5803,7 @@ The shared humanoid bank already contained BOTH_KNOCKDOWN1, BOTH_GETUP1, BOTH_FO
 With d_predictionLog, pair JKX_NPC_BEAST_HIT with JKX_NPC_KNOCKDOWN by victim and tick. Compare the authority's 1100 ms deadline, the additional 4000 ms no-input wait and the first rise against JKX_NPC_POSE on each client. JKX_NPC_RECOVERED marks the end of hand ownership on a living actor. It does not imply a roll has finished.
 
 Release 1C02B9275ACA matched the staged DLL. The native cast published 2,493 files. All 40 humanoid model definitions resolved seven distinct named bindings apiece and all nine specialist job tests passed. In a muted two-client Vulkan Pit run with --scenario knockdown, the server Wampa hit entity 41 at 11008 ms. Both replicas matched spawn 49193, BOTH_KNOCKDOWN1 at 11008 and BOTH_GETUP1 at 16112. The second peer joined during the fall at 14000. Server hand ownership ended at 17120. This was a stationary fall. Launch velocity, rolling, Force recovery, live profile splash and non-humanoid recovery remain separate checks.
+
+## S1 Academy NPC wrist mounts
+
+[Wrist equipment and return](jkx-saber-source-inventory.md#s1-wrist-equipment-and-return) covers campaign pickup, hilt binding and arena pose sampling. The Vulkan two-client Jedi probe observed Luke and dual Alora on both clients and late join with Release 5FC8D4135170. Those profiles exercise ordinary mounts only.

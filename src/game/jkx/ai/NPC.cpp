@@ -1567,6 +1567,9 @@ void jkxNPC::BSEmplaced( ) {
 }
 
 void jkxNPC::Think( ) {
+	if ( AcademyBehavior( ) && spawnArgs.FindKey( "wristHilts" ) ) {
+		UpdateWristHiltsJK3( );
+	}
 	if ( spawnArgs.FindKey( "monsterHolder" ) ) {
 		if ( jkx::CapturedJK3( *this ) ) {
 			UpdateAnimation( );

@@ -7,6 +7,7 @@
 #include "../ai/AlertEvents.h"
 #include "../ai/Jedi.h"
 #include "SaberEquipment.h"
+#include "SaberWrist.h"
 #include "HiltAnimation.h"
 #include "../movement/Gait.h"
 #include "../jk3sp/weapon/SaberControl.inl"
@@ -2907,10 +2908,16 @@ void jkxWeaponSaber::PresentAdditionalBlades( int viewID ) {
 	idMat3 handAxis;
 	if ( second ) {
 		const jointHandle_t left = owner->GetAnimator( )->GetJointHandle( "lhang_tag_bone" );
-		if ( left == INVALID_JOINT || !owner->GetJointWorldTransform( left, gameLocal.time, hand, handAxis ) ) {
-			ClearAdditionalBlades( );
-			return;
+		const bool			attached =
+			second->GetBool( "boltToWrist" )
+				? jkx::SaberWristPose( *owner, 1, hand, handAxis )
+				: left != INVALID_JOINT && owner->GetJointWorldTransform( left, gameLocal.time, hand, handAxis );
+		if ( !attached ) {
+			ClearAdditionalBlades( true );
+			second = NULL;
 		}
+	}
+	if ( second ) {
 		if ( !offhandPose ) {
 			offhandPose = new idAnimator;
 			if ( !offhandPose->SetModel( second->GetString( "hilt" ) ) ) {
@@ -3141,14 +3148,23 @@ void jkxWeaponSaber::UpdateHeldPresentation( ) {
 	if ( offhandHandle >= 0 && body && body->joints ) {
 		const jointHandle_t	  left	 = owner->GetAnimator( )->GetJointHandle( "lhang_tag_bone" );
 		const renderEntity_t *second = gameRenderWorld->GetRenderEntity( offhandHandle );
-		if ( second && left >= 0 && left < body->numJoints ) {
+		const idDict		 *profile = jkx::EquippedSaber( owner, 2 );
+		if ( second && profile ) {
 			renderEntity_t offhand = *second;
-			offhand.origin		   = body->origin + body->joints[ left ].ToVec3( ) * body->axis;
-			offhand.axis		   = body->joints[ left ].ToMat3( ) * body->axis;
-			gameRenderWorld->UpdateEntityDef( offhandHandle, &offhand );
-			for ( jkxSaberPresentation *blade : additionalBlades[ 1 ] ) {
-				if ( blade ) {
-					blade->UpdateBoundBlade( *owner, offhand, *view );
+			bool		   attached = false;
+			if ( profile->GetBool( "boltToWrist" ) ) {
+				attached = jkx::SaberWristPose( *owner, 1, offhand.origin, offhand.axis, body );
+			} else if ( left >= 0 && left < body->numJoints ) {
+				offhand.origin = body->origin + body->joints[ left ].ToVec3( ) * body->axis;
+				offhand.axis   = body->joints[ left ].ToMat3( ) * body->axis;
+				attached	   = true;
+			}
+			if ( attached ) {
+				gameRenderWorld->UpdateEntityDef( offhandHandle, &offhand );
+				for ( jkxSaberPresentation *blade : additionalBlades[ 1 ] ) {
+					if ( blade ) {
+						blade->UpdateBoundBlade( *owner, offhand, *view );
+					}
 				}
 			}
 		}
@@ -3163,6 +3179,22 @@ void jkxWeaponSaber::UpdateHeldPresentation( ) {
 	const renderEntity_t *model = gameRenderWorld->GetRenderEntity( hilt->GetModelDefHandle( ) );
 	if ( !model ) {
 		return;
+	}
+	const idDict *profile = jkx::EquippedSaber( owner );
+	const bool	  wrist	  = profile && profile->GetBool( "boltToWrist" );
+	const int	  side	  = owner->spawnArgs.GetBool( "riderSaberLeft" ) ? 1 : 0;
+	if ( wrist && body && body->joints ) {
+		// The relative hand-to-forearm transform can change between ticks.
+		// Sample the interpolated skeleton without moving the physics hilt.
+		renderEntity_t drawn = *model;
+		if ( !jkx::SaberWristPose( *owner, side, drawn.origin, drawn.axis, body ) ) {
+			return;
+		}
+		gameRenderWorld->UpdateEntityDef( hilt->GetModelDefHandle( ), &drawn );
+		model = gameRenderWorld->GetRenderEntity( hilt->GetModelDefHandle( ) );
+		if ( !model ) {
+			return;
+		}
 	}
 	presentation.UpdateBoundBlade( *owner, *model, *view );
 	for ( jkxSaberPresentation *blade : additionalBlades[ 0 ] ) {
@@ -3186,8 +3218,11 @@ void jkxWeaponSaber::UpdateHeldPresentation( ) {
 	}
 	const idJointMat	 &hand		  = body->joints[ joint ];
 	const idMat3		  handAxis	  = hand.ToMat3( ) * body->axis;
-	const idVec3		  drawnOrigin = body->origin + hand.ToVec3( ) * body->axis + mount * handAxis;
-	const idMat3		  drawnAxis	  = mountAxis * handAxis;
+	idVec3				  drawnOrigin = body->origin + hand.ToVec3( ) * body->axis + mount * handAxis;
+	idMat3				  drawnAxis	  = mountAxis * handAxis;
+	if ( wrist && !jkx::SaberWristPose( *owner, side, drawnOrigin, drawnAxis, body ) ) {
+		return;
+	}
 	const renderEntity_t *beam		  = gameRenderWorld->GetRenderEntity( presentation.BladeHandle( 2 ) );
 	idVec3				  socket;
 	idMat3				  axis;
@@ -3415,8 +3450,25 @@ bool jkxWeaponSaber::UpdateHandMount( ) {
 		return false;
 	}
 	const idDict *def = jkx::EquippedSaber( owner );
-	if ( jkx::AcademySaber( owner ) ) {
-		if ( owner->spawnArgs.GetBool( "sab_removed" ) ) {
+	if ( jkx::AcademySaber( owner ) || def ) {
+		const bool wrist = def && def->GetBool( "boltToWrist" );
+		const int  side	 = owner->spawnArgs.GetBool( "riderSaberLeft" ) ? 1 : 0;
+		// Keep Q4's existing bind master. Express the animated cap frame
+		// relative to its hand joint, even when the wrist bends.
+		if ( wrist ) {
+			idVec3 hand;
+			idMat3 jointAxis;
+			if ( !jkx::SaberWristModelPose( *owner, side, handOrigin, handAxis ) ||
+				 !owner->GetAnimator( )->GetJointTransform( hilt->GetBindJoint( ), gameLocal.time, hand, jointAxis ) ) {
+				ClearAdditionalBlades( );
+				hilt->Hide( );
+				spawnArgs.SetBool( "hiltRemoved", true );
+				return false;
+			}
+			handOrigin = ( handOrigin - hand ) * jointAxis.Transpose( );
+			handAxis *= jointAxis.Transpose( );
+		}
+		if ( jkx::AcademySaber( owner ) && owner->spawnArgs.GetBool( "sab_removed" ) ) {
 			ClearAdditionalBlades( );
 			hilt->Hide( );
 			spawnArgs.SetBool( "hiltRemoved", true );
@@ -3553,10 +3605,21 @@ bool jkxWeaponSaber::ReadBladeSocket( idVec3 &origin, idMat3 &axis, const idVec3
 		idMat3 handAxis;
 		idVec3 mount;
 		idMat3 mountAxis;
-		if ( !owner->GetAnimator( )->GetJointTransform( hilt->GetBindJoint( ), gameLocal.time, hand, handAxis ) ||
-			 !spawnArgs.GetVector( "saber_hand_origin", NULL, mount ) ||
-			 !spawnArgs.GetMatrix( "saber_hand_axis", NULL, mountAxis ) ||
-			 !worldAnimator->GetJointTransform( joint, gameLocal.time, origin, axis ) ) {
+		const idDict *profile = jkx::EquippedSaber( owner );
+		if ( profile && profile->GetBool( "boltToWrist" ) ) {
+			const int side = owner->spawnArgs.GetBool( "riderSaberLeft" ) ? 1 : 0;
+			if ( !jkx::SaberWristModelPose( *owner, side, hand, handAxis ) ) {
+				return false;
+			}
+			mount.Zero( );
+			mountAxis.Identity( );
+		} else if ( !owner->GetAnimator( )->GetJointTransform( hilt->GetBindJoint( ), gameLocal.time, hand,
+															   handAxis ) ||
+					!spawnArgs.GetVector( "saber_hand_origin", NULL, mount ) ||
+					!spawnArgs.GetMatrix( "saber_hand_axis", NULL, mountAxis ) ) {
+			return false;
+		}
+		if ( !worldAnimator->GetJointTransform( joint, gameLocal.time, origin, axis ) ) {
 			return false;
 		}
 		origin = *modelOrigin + ( hand + ( mount + origin * mountAxis ) * handAxis ) * *modelAxis;

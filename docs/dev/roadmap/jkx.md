@@ -400,6 +400,8 @@ Use the existing saber controller for move execution. Preserve native collision 
 
 [S9 qualification](../jkx-saber-source-inventory.md#s9-campaign-qualification) records 267 of 273 intake outcomes implemented, with both Academy variants awaiting wrist sockets, creature splash exclusions and menu previews. Carry creature eligibility into N10. Live samples and unverified cases are listed separately.
 
+[S1 wrist equipment](../jkx-saber-source-inventory.md#s1-wrist-equipment-and-return) closes both Academy equipment outcomes at source level. Menu previews remain separate.
+
 [S9 creature splash](../jkx-saber-source-inventory.md#s9-creature-capture-and-splash) resolves both capture exclusions at source level. [N9 recovery](../jkx-npc-source-inventory.md#n9-arena-throw-recovery) tracks the outstanding replicated throw and get-up checks.
 
 #### Common NPC behavior

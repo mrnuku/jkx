@@ -16,6 +16,7 @@ void jkxNPC::ClearPickupHilts( ) {
 		spawnArgs.Delete( key );
 	}
 	spawnArgs.Delete( "secondBladeIndex" );
+	spawnArgs.Delete( "wristHilts" );
 }
 
 void jkxJedi::RefreshPickupHilts( bool equip ) {
@@ -163,11 +164,9 @@ void jkxNPC::PickupSaberSP( const idDict &item ) {
 		} else {
 			ClearPickupHilts( );
 			spawnArgs.SetBool( "saber_active", true );
-			if ( animator.GetJointHandle( spawnArgs.GetString( "saber_hand", "rhang_tag_bone" ) ) != INVALID_JOINT ) {
-				idAnimatedEntity *weapon = CreateSaberHilts( );
-				if ( weapon ) {
-					spawnArgs.SetInt( "pickupHilt", gameLocal.GetSpawnId( weapon ) );
-				}
+			idAnimatedEntity *weapon = CreateSaberHilts( );
+			if ( weapon ) {
+				spawnArgs.SetInt( "pickupHilt", gameLocal.GetSpawnId( weapon ) );
 			}
 		}
 	}
