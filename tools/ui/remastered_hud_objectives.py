@@ -381,7 +381,7 @@ def close_prompt(doc: HudDocument) -> dict:
 
 
 def academy_pad(doc: HudDocument, page) -> list:
-    """Academy SP ui/datapad*.menu. Moves is deferred with Academy saber demonstrations."""
+    """Academy SP ui/datapad*.menu. The Moves page follows datapadmoves.menu on the same canvas."""
     x = S(doc.number("datapad_x"))
     y = S(doc.number("datapad_y"))
 
@@ -407,8 +407,27 @@ def academy_pad(doc: HudDocument, page) -> list:
         details.append(description)
     details.append(label("ja-amount", "datapad_amount", 320, 411, 80, 20, "#8CDAFF"))
     controls.append(full("ja-detail", details))
-    doc.show("ja-detail", op("!=", page, 0))
-    for tab, left in ((0, 20), (1, 140), (3, 260), (4, 500)):
+    doc.show("ja-detail", OR(op("==", page, 1), op("==", page, 3)))
+    moves = [label("ja-types", "moves_type", 150, 65, 250, 21, "#8CDAFF"),
+             label("ja-moves-title", "datapad_tab2", 160, 127, 235, 21, "#8CDAFF"),
+             label("ja-moves-hint", "moves_hint", 320, 462, 600, 17, "#FFAE00")]
+
+    def move_text(key, value, left, baseline, width, size, lines=1):
+        node = wrapped(key, "#str_230007", face="lowpixel", size=size,
+                       colour=rgb("#8CDAFF" if lines > 1 else "#9D9DF4"),
+                       x=left, width=width, baseline=baseline, lines=lines)
+        if lines > 1:
+            node["properties"]["white-space"] = ui.keyword("pre-line")
+        doc.bind(key + ".text", key, "text", S(doc.string(value)))
+        moves.append(node)
+
+    move_text("ja-category", "moves_name", 27, 91, 250, 19)
+    for row in range(12):
+        move_text(f"ja-move-{row}", f"moves_row{row}", 28, 144 + row * 16, 248, 16)
+    move_text("ja-move-desc", "datapad_desc", 295, 313, 315, 15, 6)
+    controls.append(full("ja-moves", moves))
+    doc.show("ja-moves", op("==", page, 2))
+    for tab, left in ((0, 20), (1, 140), (3, 260), (2, 380), (4, 500)):
         key = f"ja-tab{tab}"
         hover = inside(left, 420, 120, 25)
         for active, colour in ((False, "#FFAE00"), (True, "#FFFFFF")):

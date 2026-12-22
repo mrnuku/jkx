@@ -5,5 +5,5 @@ public:
 	static void Clear( );
 	static void DrawTest( idPlayer &player );
 	static bool Draw( idPlayer &player, const idVec4 &rect, int category, const char *primary, const char *secondary,
-					  const char *animation, float yaw );
+					  const char *animation, float yaw, int move = -2, bool replay = false );
 };

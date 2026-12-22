@@ -25,6 +25,7 @@ def main():
     commands = ["com_skipLoadingContinue 1", "developer 1", "cg_hudStyle " + style, "ui_hudScale 1",
                 "com_showFPS 0", "con_notifyTime 0"]
     maps = []
+    selections = []
     for stem in args.maps:
         if not re.fullmatch("[a-z0-9_]+", stem):
             parser.error("Expected a map stem")
@@ -46,10 +47,27 @@ def main():
         pages = [("hud", ""), ("mission", "scores"), ("weapons", "right 127")]
         if title == "jk2":
             pages.append(("inventory", "right 127"))
-        for name, action in pages + [("powers", "right 127"), ("wrap", "right 127"), ("resume", "scores")]:
+        pages.append(("powers", "right 127"))
+        if title == "jk3":
+            # The input parser clamps numeric amounts to [0,127]. "back"
+            # supplies negative forwardmove, while "jump" supplies upmove.
+            for number, category in ((2, "medium"), (3, "strong"), (4, "dual"),
+                                     (5, "staff"), (0, "acrobatics"), (1, "fast")):
+                pages.append((f"moves-{category}", "right 127" if category == "medium" else "jump"))
+                pages.append((f"moves-{category}-first", "back 127"))
+                pages.append((f"moves-{category}-second", "back 127"))
+                selections.extend(((number, -1), (number, 0), (number, 1)))
+                if category == "acrobatics":
+                    pages.append(("moves-acrobatics-roll", "back 127"))
+                    selections.append((number, 2))
+            pages.append(("moves-fast-previous", "forward 127"))
+            selections.append((1, 0))
+        for name, action in pages + [("wrap", "right 127"), ("resume", "scores")]:
             if action:
                 commands.extend(["openq4_testInput 100 " + action, "waitMsec 200", "openq4_testInput 0"])
-            commands.extend(["waitMsec 520", f'screenshot "screenshots/{prefix}-{stem}-{name}.png"', "wait 4"])
+            # Capture short clips such as the forward flip before the idle pose resumes.
+            delay = 100 if name.startswith("moves-") else 520
+            commands.extend([f"waitMsec {delay}", f'screenshot "screenshots/{prefix}-{stem}-{name}.png"', "wait 4"])
     commands += ["echo CLASSIC_CHECK_END", "quit"]
     label = "classic-check"
     captures = [line.split('"')[1] for line in commands if line.startswith("screenshot ")]
@@ -61,12 +79,18 @@ def main():
     try:
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
-                         ["+set", "sys_lang", args.language, "+exec", "configs/" + cfg.name],
-                         420, visible=True)
+                         ["+set", "in_mouse", "0", "+set", "in_joystick", "0",
+                          "+set", "sys_lang", args.language, "+exec", "configs/" + cfg.name],
+                         420, visible=True, render_api="vulkan")
         if "CLASSIC_CHECK_END" not in log or re.findall(r"^Map: (\S+)", log, re.M) != maps:
             raise RuntimeError(label)
-        if re.search(r"ERROR:|usage: screenshot|couldn.t load image .*classic", log, re.I):
+        if re.search(r"ERROR:|usage: (?:screenshot|openq4_testInput)|openq4_testInput: unknown input|"
+                     r"couldn.t load image .*classic|Saber preview unavailable", log, re.I):
             raise RuntimeError("Review Classic runtime log")
+        observed = iter(re.findall(r"Academy Moves category=(\d+) index=(-?\d+)", log))
+        for category, index in selections:
+            if (str(category), str(index)) not in observed:
+                raise RuntimeError(f"Missing Academy Moves selection {category=} {index=} in {label}")
         for path in captures:
             if "Wrote " + path not in log or not (PROFILE / "jkx" / path).stat().st_size:
                 raise RuntimeError(path)

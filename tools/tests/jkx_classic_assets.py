@@ -4,12 +4,14 @@ from pathlib import Path
 import re
 import zipfile
 
+ROOT = Path(__file__).resolve().parents[2]
+
 
 def check_languages(game):
     """Resolve keys without the engine's English fallback and detect collisions."""
     content = Path(__file__).resolve().parents[2] / "content/jkx"
     expected = {"#str_981129", "#str_981130"}
-    for stem in ("classic_datapad_text", "jk3_classic", "presentation", "jk3_presentation"):
+    for stem in ("classic_datapad_text", "jk3_classic", "jk3_moves", "presentation", "jk3_presentation"):
         source = (game / f"def/{stem}.def").read_text(encoding="utf8")
         expected.update(re.findall(r'"(#str_\d+)"', source))
     expected.update(f"#str_981{i}" for i in (*range(193, 199), *range(200, 208)))
@@ -63,7 +65,31 @@ def check(game):
     check_media(game)
 
 
+def check_moves(game):
+    moves = (game / "def/jk3_moves.def").read_text(encoding="utf8")
+    keys = re.findall(r'"(#str_\d+)"', moves)
+    if keys != [f"#str_{91200400 + i}" for i in range(99)]:
+        raise ValueError("Check Academy Moves localization identifiers")
+    cues = (game / "sound/jk3_moves.sndshd").read_text(encoding="utf8")
+    samples = re.findall(r"^sound/[^\n]+\.wav$", cues, re.M)
+    if len(set(samples)) != 10 or not all((game / path).is_file() for path in samples):
+        raise ValueError("Check Academy Moves cue dependencies")
+    if not (game / "textures/jk3/classic/datapad2.jpg").is_file():
+        raise ValueError("Missing Academy Moves background")
+    with zipfile.ZipFile(game / "jkx.pk4") as package:
+        for path in (ROOT / "content/jkx/strings").glob("*_jkx.lang"):
+            language = path.name.removesuffix("_jkx.lang")
+            if language in ("english", "french", "german", "spanish"):
+                table = (game / f"strings/{language}_jk3_moves.lang").read_text(encoding="utf8")
+            else:
+                table = package.read(f"strings/{language}_jkx_classic.lang").decode("utf8")
+            entries = re.findall(r'^\s*"(#str_912004\d\d)"[ \t]+(".*")', table, re.M)
+            if sorted(key for key, _ in entries) != keys or not all(json.loads(value).strip() for _, value in entries):
+                raise ValueError(f"{language} Moves")
+
+
 def check_media(game):
+    check_moves(game)
     source = (game / "def/jk3_classic.def").read_text(encoding="utf8")
     rects = re.findall(r'^"(\w+)" "(-?\d+ -?\d+ -?\d+ -?\d+)"$', source, re.M)
     if len(rects) != 25 or dict(rects).get("righthud") != "640 368 -112 112":

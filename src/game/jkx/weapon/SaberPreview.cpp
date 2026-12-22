@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "SaberPreview.h"
+#include "../sp/hud/Moves.h"
 #include "SaberMoveController.h"
 #include "SaberEquipment.h"
 #include "SaberBlade.h"
@@ -24,7 +25,10 @@ previewSlot_t  hilts[ 2 ];
 idStr		   clip;
 int			   started;
 float		   cameraHeight;
-bool		   testing;
+bool			   testing;
+bool			   drewMoves;
+int				   previewCategory = -1;
+jkx::movePreview_t demonstration;
 
 // UI_GetSaberForMenu substitutes only for the demonstration. Never write a
 // replacement into the actor's loadout or the server's pending userinfo.
@@ -144,10 +148,14 @@ void jkxSaberPreview::Clear( ) {
 	actor = previewSlot_t( );
 	clip.Clear( );
 	testing = false;
+	drewMoves		= false;
+	previewCategory = -1;
+	demonstration	= jkx::movePreview_t( );
 }
 
 bool jkxSaberPreview::Draw( idPlayer &player, const idVec4 &rect, int category, const char *primary,
-							const char *secondary, const char *animation, float yaw ) {
+							const char *secondary, const char *animation, float yaw, int move, bool replay ) {
+	const bool			  moves = move >= -1;
 	const idDeclModelDef *model = player.GetAnimator( )->ModelDef( );
 	if ( !model || player.GetGameTitle( ) != jkx::GAME_JK3 || category < 0 || category > 5 || rect.z <= 0 ||
 		 rect.w <= 0 ) {
@@ -156,15 +164,16 @@ bool jkxSaberPreview::Draw( idPlayer &player, const idVec4 &rect, int category, 
 	}
 	const idStr right	= MenuHilt( primary, gameLocal.isMultiplayer, category );
 	const idStr left	= category == 4 ? MenuHilt( secondary, gameLocal.isMultiplayer, category ) : "";
-	const bool	replace = !scene || actor.name != model->GetName( ) || clip != animation || hilts[ 0 ].name != right ||
-						  hilts[ 1 ].name != left;
+	const bool	replace = !scene || previewCategory != ( moves ? category : -1 ) || actor.name != model->GetName( ) ||
+						  clip != animation || hilts[ 0 ].name != right || hilts[ 1 ].name != left;
 	if ( replace ) {
 		Clear( );
 		if ( !SetupModel( actor, model->GetName( ), model->GetName( ) ) || !actor.pose->GetAnim( animation ) ) {
 			Clear( );
 			return false;
 		}
-		clip	= animation;
+		previewCategory = moves ? category : -1;
+		clip			= animation;
 		started = Sys_Milliseconds( );
 		actor.pose->CycleAnim( ANIMCHANNEL_ALL, actor.pose->GetAnim( animation ), 0, 0 );
 		// Frame the initial pelvis once. Following it throughout a move
@@ -212,6 +221,26 @@ bool jkxSaberPreview::Draw( idPlayer &player, const idVec4 &rect, int category, 
 	for ( int i = 0; i < 4; ++i ) {
 		view.shaderParms[ i ] = 1;
 	}
+	if ( moves ) {
+		// Academy Item_Model_Paint uses the stretched menu canvas. Crop the
+		// negative top symmetrically so Vulkan retains the same optical center.
+		view.x		= rect.x;
+		view.y		= 0;
+		view.width	= rect.z;
+		view.height = rect.w + 2 * rect.y;
+		view.fov_x	= 50;
+		view.fov_y	= RAD2DEG( 2 * idMath::ATan( idMath::Tan( DEG2RAD( 25.0f ) ) * view.height / rect.w ) );
+		view.vieworg.Set( -27.5f / 0.268f, 0, 17.5f );
+		if ( replace || replay ) {
+			if ( !demonstration.Select( player, *actor.pose, category, move, view.time ) ) {
+				Clear( );
+				return false;
+			}
+			gameLocal.DPrintf( "Academy Moves category=%d index=%d\n", category, move );
+		}
+		demonstration.Update( player, *actor.pose, view.time );
+		drewMoves = true;
+	}
 	const idMat3 orientation = idAngles( 0, yaw, 0 ).ToMat3( );
 	Submit( actor, vec3_origin, orientation, view.time, &player );
 	int count = 0;
@@ -231,6 +260,15 @@ bool jkxSaberPreview::Draw( idPlayer &player, const idVec4 &rect, int category, 
 }
 
 void jkxSaberPreview::DrawTest( idPlayer &player ) {
+	// The datapad already rendered during the HUD pass. Release its private
+	// world on the first frame after a tab change or close.
+	if ( drewMoves ) {
+		drewMoves = false;
+		return;
+	}
+	if ( previewCategory >= 0 ) {
+		Clear( );
+	}
 	const int category = g_showSaberPreview.GetInteger( );
 	if ( !category ) {
 		if ( testing ) {
