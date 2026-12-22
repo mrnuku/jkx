@@ -3608,6 +3608,7 @@ static bool ExportVegetation( assetSet_t &assets, const idStr &scene ) {
 }
 
 #include "Q3Moves.inl"
+#include "Q3SaberMenu.inl"
 
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	const idStr task = args.Argv( 3 );
@@ -3641,6 +3642,9 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	}
 	if ( task == "hud-holdables" ) {
 		return HoldableLabels( assets );
+	}
+	if ( task == "saber-menu" && args.Argc( ) == 4 ) {
+		return ExportSaberMenu( assets );
 	}
 	if ( task == "moves" && args.Argc( ) == 4 ) {
 		return ExportAcademyMoves( assets );

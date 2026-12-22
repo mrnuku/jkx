@@ -1391,7 +1391,7 @@ def main():
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", "--retail-base", type=Path, required=True, help="GameData/base")
     parser.add_argument("--title", choices=("jk2", "jk3"), default="jk3", help="Title for movement-media, equipment or arsenal")
-    parser.add_argument("step", choices=("movement-media", "equipment", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("saber-menu", "movement-media", "equipment", "water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "hud-holdables", "moves", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-cast", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1412,7 +1412,7 @@ def main():
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800, visible=True,
                          cinematics=args.step in ("grid", "restore-grid"),
                          render_api="vulkan" if args.step in ("duelists", "duelist-profiles", "sabers") or label in (
-                                                          "academy-moves", "academy-vegetation", "academy-arsenal", "outcast-arsenal",
+                                                          "academy-saber-menu", "academy-moves", "academy-vegetation", "academy-arsenal", "outcast-arsenal",
                                                           "jk2-movement", "jk3-movement", "jk2-equipment", "jk3-equipment",
                                                           "academy-hud-holdables", "outcast-hud-holdables") else "gl")
         print(label, PROFILE / "jkx/logs" / f"{label}.log", flush=True)
@@ -1439,6 +1439,7 @@ def main():
             return
     if args.step in ("sabers", "actors", "characters", "refresh-characters"):
         publish_sabers(base, run)
+        publish_campaign(base, run, "saber-menu", "jk3-saber-menu.json")
         if args.step == "sabers":
             return
     if args.step == "weapon-views":
@@ -1613,6 +1614,9 @@ def main():
         publish_campaign(base, run, "selection", "jk3-selection.json")
         if args.step == "selection":
             return
+    if args.step == "saber-menu":
+        publish_campaign(base, run, "saber-menu", "jk3-saber-menu.json")
+        return
     if args.step in ("moves", "hud", "presentation"):
         # The eight preview cues alias the normal Academy animation samples.
         # Keep their existing receipt as the sole owner of the decoded audio.

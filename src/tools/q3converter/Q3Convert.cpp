@@ -29151,10 +29151,11 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert sound <retail base directory> <logical sample> <output stem>\n" );
 		common->Printf( "jkxQ3Convert jk2-local-ambience <OS BSP path> <retail base directory> <output stem>\n" );
 		common->Printf( "jkxQ3Convert roq <retail base directory> <video member> <output stem>\n" );
-		common->Printf( "jkxQ3Convert --title jk3 campaign-assets <retail base> "
-						"environment|presentation|hud-holdables|moves|captions|link|cast-plan|students-plan|cast|"
-						"students|voice|movies|"
-						"jaden|academy_reborn|rosh_penin [arguments]\n" );
+		common->Printf(
+			"jkxQ3Convert --title jk3 campaign-assets <retail base> "
+			"environment|presentation|hud-holdables|saber-menu|moves|captions|link|cast-plan|students-plan|cast|"
+			"students|voice|movies|"
+			"jaden|academy_reborn|rosh_penin [arguments]\n" );
 		common->Printf( "jkxQ3Convert jk2-force-puff <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-hud-holdables <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-crawl <retail base directory>\n" );
