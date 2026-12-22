@@ -72,14 +72,8 @@ bool jkxMouseDroid::Pain( idEntity *inflictor, idEntity *attacker, int damage, c
 		gameLocal.Printf( "MOUSE_PAIN actor=%s source=%d chance=%.5f event=%d\n", GetName( ), int( painSource ), chance,
 						  emit );
 	}
-	if ( emit && gameLocal.time >= spawnArgs.GetInt( "painVoiceTime" ) ) {
-		const int	percent = health * 100 / Max( 1, spawnArgs.GetInt( "health", "10" ) );
-		const char *sound	= percent < 25	 ? "snd_pain100"
-							  : percent < 50 ? "snd_pain75"
-							  : percent < 75 ? "snd_pain50"
-											 : "snd_pain25";
-		StartSound( sound, SND_CHANNEL_VOICE, 0, false, NULL );
-		spawnArgs.SetInt( "painVoiceTime", gameLocal.time + 500 );
+	if ( emit ) {
+		PlayPainSound( damage );
 	}
 	return pain;
 }

@@ -40,6 +40,7 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 										  { "target3", "source_target3" },
 										  { "npc_target4", "source_target4" },
 										  { "closetarget", "closetarget" },
+										  { "paintarget", "paintarget" },
 										  { "team", "npc_map_team" },
 										  { "teamowner", "teamowner" },
 										  { "teamnodmg", "teamnodmg" },

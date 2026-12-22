@@ -284,6 +284,7 @@ void jkxNPC::UpdateFleeJK3( ) {
 		spawnArgs.SetInt( "findNewEscapePointDebounce", now + 2500 );
 		ReleaseCombatPoint( );
 		if ( MoveToRetreatPoint( true ) ) {
+			JawaFleeSoundJK3( );
 			spawnArgs.SetInt( "fleeGoalEntity", spawnArgs.GetInt( "cp_point" ) );
 		}
 	}

@@ -3,6 +3,7 @@
 #include "Jump.h"
 #include "../../Weapon.h"
 #include "../../ai/AI.h"
+#include "../ai/NPC.h"
 #include "../gamesys/Animation.h"
 #include "../entity/ItemMotion.h"
 #include "../entity/HealthPickup.h"
@@ -6879,6 +6880,7 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 	}
 	static_assert( MAX_CLIENTS <= 32 );
 	int				aimed = -1;
+	int				npcCost = -1;
 	jkx::trickAim_t aim	  = jkx::trickAim_t::Players;
 	if ( academy || rank == 1 ) {
 		trace_t trace;
@@ -6888,7 +6890,15 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 			if ( academy && aimed >= MAX_CLIENTS ) {
 				const bool solid =
 					gameLocal.Contents( this, CommandEyePosition( ), NULL, mat3_identity, MASK_PLAYERSOLID, this ) != 0;
-				aim = jkx::TrickAimMP( academy, rank, true, solid, trace.fraction );
+				// Direct organic targets consume the gesture before the area scan.
+				// The server owns the NPC team and resolves charm or confusion.
+				idEntity *hit = gameLocal.entities[ aimed ];
+				if ( !solid && gameLocal.isServer && hit && hit->IsType( jkxNPC::Type ) &&
+					 hit->GetInstance( ) == GetInstance( ) ) {
+					npcCost = static_cast<jkxNPC *>( hit )->MindTrickJK3MP( *this, rank );
+				}
+				aim =
+					npcCost >= 0 ? jkx::trickAim_t::NPC : jkx::TrickAimMP( academy, rank, true, solid, trace.fraction );
 				if ( aim == jkx::trickAim_t::Diversion && gameLocal.isServer ) {
 					jkx::AddAlertEventJK3MP( *this, trace.endpos, 512, jkx::alertLevel_t::SUSPICIOUS,
 											 jkx::alertType_t::SOUND, true );
@@ -6949,7 +6959,7 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 		return;
 	}
 	predicted.trickTargets	  = targets;
-	predicted.trickUntil	  = aim == jkx::trickAim_t::Gesture ? 0 : now + jkx::MindTrickDuration( rank );
+	predicted.trickUntil = aim == jkx::trickAim_t::Gesture || npcCost == 0 ? 0 : now + jkx::MindTrickDuration( rank );
 	predicted.trickCancelTime = jkx::ForceCancelTimeMP( now, predicted.speedCancelTime, rank == 1 && targets );
 	predicted.speedCancelTime = predicted.trickCancelTime;
 	predicted.hand			  = jkx::handExtend_t::Push;
@@ -6960,7 +6970,7 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 		weaponHand.Hold( now, now + 1000, false );
 	}
 	if ( predicted.trickUntil ) {
-		predicted.forcePower -= 20;
+		predicted.forcePower -= npcCost >= 0 ? npcCost : 20;
 	}
 	if ( gameLocal.isServer ) {
 		StartSoundShader( declManager->FindSound( "jkx/jk2/force/mindtrick" ), SND_CHANNEL_ANY, 0, true, NULL );

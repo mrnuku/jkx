@@ -272,6 +272,12 @@ void jkxNPC::PerceptionJK3MP( ) {
 		}
 		return;
 	}
+	if ( current->health > 0 && !idStr::Icmp( kind, current->spawnArgs.GetString( "npc_class" ) ) ) {
+		if ( spawnArgs.GetInt( "infightUntil" ) < now ) {
+			CheckEnemyJK3MP( );
+		}
+		return;
+	}
 	const bool retain = ValidEnemyJK3MP( *current, true );
 	if ( retain && now <= lookForNewEnemyJK3MP ) {
 		return;

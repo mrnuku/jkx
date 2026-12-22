@@ -180,6 +180,17 @@ bool jkxNPC::MoveDirectionJK3MP( const idVec3 &destination, idEntity *goal, idVe
 }
 
 void jkxNPC::UpdateGaitJK3MP( idVec3 &delta ) {
+	if ( health > 0 &&
+		 ( spawnArgs.GetInt( "takingPain" ) >= gameLocal.time || spawnArgs.GetInt( "rageTime" ) >= gameLocal.time ) ) {
+		delta.Zero( );
+		return;
+	}
+	if ( health > 0 && spawnArgs.GetBool( "headOff" ) ) {
+		delta.Set( spawnArgs.GetFloat( "run_speed", "250" ) * ( spawnArgs.GetInt( "droidForward" ) / 127.0f ) *
+					   MS2SEC( gameLocal.GetMSec( ) ),
+				   0, 0 );
+		return;
+	}
 	if ( health <= 0 || !move.fl.allowAnimMove || !move.fl.moving || move.moveType != MOVETYPE_ANIM ||
 		 ( move.moveCommand != MOVE_TO_ENEMY && move.moveCommand != MOVE_TO_ENTITY &&
 		   move.moveCommand != MOVE_TO_POSITION && move.moveCommand != MOVE_TO_POSITION_DIRECT ) ) {

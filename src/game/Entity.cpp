@@ -6452,8 +6452,9 @@ void idEntity::Event_StartSoundShader( const char *soundName, int channel ) {
 	const s_channelType soundChannel = static_cast<s_channelType>( channel );
 	int					length		 = 0;
 	StartSoundShader( shader, soundChannel, convertedVoice ? SSF_IS_VO | SSF_NO_OCCLUSION : 0, false, &length );
-	// The translated voice task owns this channel until its actual sample ends.
-	if ( convertedVoice && IsType( idPlayer::Type ) ) {
+	// All three ICARUS voice channels use the native voice channel. A
+	// replacement owns the new duration, and StopSound clears it early.
+	if ( convertedVoice && ( IsType( idPlayer::Type ) || IsType( jkxNPC::Type ) ) ) {
 		spawnArgs.SetInt( "voiceTaskUntil", gameLocal.time + Max( 0, length ) );
 	}
 

@@ -344,6 +344,9 @@ bool jkxStormtrooper::RespondToDanger( const jkx::alertEvent_t *event ) {
 	idEntityPtr<idEntity> owner;
 	owner.SetSpawnId( event->ownerSpawnId );
 	idEntity *source = owner.GetEntity( );
+	if ( source ) {
+		JawaFleeSoundJK3( );
+	}
 	if ( source && source->IsType( idActor::Type ) && source->health > 0 && IsAllowedTarget( source ) ) {
 		SetEnemy( source );
 	}
@@ -1165,6 +1168,7 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 			if ( ActivateBehaviorSlot( "fleescript" ) ) {
 				return SRESULT_WAIT;
 			}
+			JawaFleeSoundJK3( );
 			ReleaseCombatPoint( );
 			if ( !MoveToRetreatPoint( ) ) {
 				spawnArgs.SetVector( "investigateGoal", enemy.ent->GetPhysics( )->GetOrigin( ) );
