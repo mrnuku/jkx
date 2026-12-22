@@ -617,6 +617,7 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "../jk3mp/ai/JediAttack.h"
 #include "../jk3mp/ai/Behavior.inl"
 #include "../jk3mp/ai/NPC.inl"
+#include "../jk3mp/ai/Throw.inl"
 #include "../jk3mp/ai/Infantry.inl"
 #include "Replica.inl"
 #include "../weapon/SaberNPC.h"

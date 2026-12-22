@@ -69,8 +69,8 @@ Only source-identified outcomes enter this table. It includes both native-first 
 |---|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 507 | 260 | 166 | 59 | 0 | 22 | 0 |
 | JK2MP | 336 | 118 | 142 | 67 | 1 | 8 | 0 |
-| JK3SP | 663 | 343 | 207 | 84 | 1 | 28 | 0 |
-| JK3MP | 673 | 227 | 198 | 222 | 2 | 24 | 0 |
+| JK3SP | 663 | 344 | 206 | 84 | 1 | 28 | 0 |
+| JK3MP | 673 | 228 | 197 | 222 | 2 | 24 | 0 |
 
 ### Pending source review
 
@@ -96,7 +96,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Systems | 99.3% · 66.7% · 0.0% | 96.8% · 43.8% · 0.0% | 99.7% · 63.0% · 0.0% | 98.1% · 30.0% · 0.0% |
 | Npc | 99.9% · 78.4% · 0.0% | N/A · 100.0% · 0.0% | 99.7% · 70.7% · 0.0% | 99.7% · 26.9% · 0.0% |
 | Jedi | 100.0% · 93.5% · 0.0% | N/A · 100.0% · 0.0% | 100.0% · 61.4% · 0.0% | N/A · 34.8% · 0.0% |
-| Saber | 100.0% · 100.0% · 0.0% | 100.0% · 100.0% · 0.0% | 99.7% · 97.6% · 0.0% | 100.0% · 96.8% · 0.0% |
+| Saber | 100.0% · 100.0% · 0.0% | 100.0% · 100.0% · 0.0% | 99.7% · 98.4% · 0.0% | 100.0% · 97.6% · 0.0% |
 | Weapon | 100.0% · 97.0% · 0.0% | 100.0% · 91.8% · 0.0% | 100.0% · 94.9% · 0.0% | 100.0% · 82.8% · 0.0% |
 | Force | N/A · 100.0% · 0.0% | 100.0% · 97.2% · 0.0% | N/A · 100.0% · 0.0% | 100.0% · 87.2% · 0.0% |
 | Mission | 100.0% · 42.7% · 0.0% | N/A · 25.0% · 0.0% | 100.0% · 46.0% · 0.0% | 99.7% · 0.0% · N/A |
@@ -104,18 +104,18 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Modes | 60.0% · 0.0% · N/A | 100.0% · 9.5% · 0.0% | 60.0% · 0.0% · N/A | 100.0% · 15.4% · 0.0% |
 | Bots | N/A · N/A · N/A | 99.7% · 27.5% · 0.0% | N/A · N/A · N/A | 99.7% · 18.6% · 0.0% |
 | Vehicle | 100.0% · 20.0% · 0.0% | N/A · 0.0% · N/A | 97.9% · 21.9% · 0.0% | 98.7% · 0.0% · N/A |
-| All | 99.4% · 68.3% · 0.0% | 97.1% · 55.0% · 0.0% | 99.4% · 64.5% · 0.0% | 98.8% · 42.0% · 0.0% |
+| All | 99.4% · 68.3% · 0.0% | 97.1% · 55.0% · 0.0% | 99.4% · 64.6% · 0.0% | 98.8% · 42.1% · 0.0% |
 
 ## JKX reverse discovery
 
-Of 6,378 indexed functions under `src/game/jkx/`, 3,315 have an owner or block link. Reverse triage covers 1,631 functions, including 1,252 without those links. 1,811 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 6,387 indexed functions under `src/game/jkx/`, 3,321 have an owner or block link. Reverse triage covers 1,631 functions, including 1,252 without those links. 1,814 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 1699 | 568 | 341 | 93 | 0 | 194 | 0 |
 | JK2MP | 1128 | 251 | 118 | 13 | 0 | 78 | 0 |
-| JK3SP | 2091 | 754 | 357 | 91 | 0 | 229 | 0 |
-| JK3MP | 1702 | 291 | 126 | 17 | 0 | 93 | 0 |
+| JK3SP | 2093 | 754 | 357 | 91 | 0 | 229 | 0 |
+| JK3MP | 1708 | 291 | 126 | 17 | 0 | 93 | 0 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
@@ -175,7 +175,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [Systems](jkx-systems-source-inventory.md) | 26 | 79 · 16/297 · 18/27 | 50 · 13/1060 · 6/15 | 115 · 16/778 · 17/27 | 60 · 28/1272 · 5.5/19 |
 | [Npc](jkx-npc-source-inventory.md) | 242 | 603 · 123/703 · 145.17/186 | 0 · N/A · 3/3 | 543 · 156/907 · 169.67/240 | 609 · 177/726 · 52.33/197 |
 | [Jedi](jkx-jedi-source-inventory.md) | 54 | 56 · 55/56 · 43/46 | 0 · N/A · 1/1 | 52 · 59/84 · 35/57 | 0 · N/A · 16/46 |
-| [Saber](jkx-saber-source-inventory.md) | 126 | 65 · 61/65 · 77/77 | 23 · 39/46 · 74/74 | 86 · 73/307 · 122/125 | 51 · 50/326 · 121/125 |
+| [Saber](jkx-saber-source-inventory.md) | 126 | 65 · 61/65 · 77/77 | 23 · 39/46 · 74/74 | 86 · 73/307 · 123/125 | 51 · 50/326 · 122/125 |
 | [Weapon](jkx-weapon-source-inventory.md) | 92 | 94 · 46/174 · 65/67 | 76 · 62/120 · 67/73 | 90 · 49/194 · 74/78 | 77 · 72/164 · 72/87 |
 | [Force](jkx-force-source-inventory.md) | 32 | 0 · N/A · 23/23 | 22 · 45/62 · 32/33 | 0 · N/A · 29/29 | 21 · 44/67 · 31.67/36 |
 | [Mission](jkx-mission-source-inventory.md) | 125 | 66 · 67/803 · 50.83/124 | 0 · N/A · 1/4 | 61 · 66/584 · 54.28/137 | 56 · 28/767 · 0/73 |
@@ -213,8 +213,8 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 933 | 633 | 212 | 66 | 0 | 22 | 0 | 92.5 | 0 | 0 | 0 |
 | JK2MP | 643 | 350.83 | 196.5 | 84 | 1 | 10.67 | 0 | 84.83 | 0 | 0 | 0 |
-| JK3SP | 1166 | 745.44 | 297.22 | 93.33 | 1 | 29 | 0 | 93.43 | 0 | 0 | 0 |
-| JK3MP | 1180 | 489.67 | 331.33 | 328.33 | 3 | 27.67 | 0 | 74.17 | 0 | 0 | 0 |
+| JK3SP | 1166 | 746.44 | 296.22 | 93.33 | 1 | 29 | 0 | 93.43 | 0 | 0 | 0 |
+| JK3MP | 1180 | 490.67 | 330.33 | 328.33 | 3 | 27.67 | 0 | 74.17 | 0 | 0 | 0 |
 
 ## Outcast SP outcome audit
 
@@ -274,14 +274,14 @@ These are unweighted counts of individual JK3SP outcomes. Open means the compari
 | Systems | 17 | 7 | 3 | 0 | 0 | 0 | 3 | 0 |
 | Npc | 174 | 56 | 0 | 0 | 16 | 0 | 6 | 0 |
 | Jedi | 35 | 22 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Saber | 121 | 2 | 1 | 0 | 0 | 0 | 3 | 0 |
+| Saber | 122 | 1 | 1 | 0 | 0 | 0 | 3 | 0 |
 | Weapon | 74 | 2 | 0 | 1 | 1 | 0 | 10 | 0 |
 | Force | 32 | 0 | 0 | 0 | 0 | 0 | 7 | 0 |
 | Mission | 75 | 61 | 27 | 0 | 0 | 0 | 14 | 0 |
 | Network | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Vehicle | 7 | 14 | 11 | 0 | 0 | 0 | 1 | 0 |
-| Total | 775 | 302 | 94 | 1 | 29 | 0 | 99 | 0 |
+| Total | 776 | 301 | 94 | 1 | 29 | 0 | 99 | 0 |
 
 ## Academy MP outcome audit
 
@@ -296,7 +296,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Systems | 6 | 8 | 5 | 0 | 1 | 0 | 1 | 0 |
 | Npc | 54 | 41 | 91 | 0 | 15 | 0 | 0 | 0 |
 | Jedi | 16 | 28 | 2 | 0 | 0 | 0 | 0 | 0 |
-| Saber | 120 | 2 | 1 | 0 | 1 | 0 | 3 | 0 |
+| Saber | 121 | 1 | 1 | 0 | 1 | 0 | 3 | 0 |
 | Weapon | 72 | 8 | 3 | 1 | 3 | 0 | 10 | 0 |
 | Force | 34 | 5 | 0 | 0 | 0 | 0 | 10 | 0 |
 | Mission | 0 | 2 | 72 | 0 | 0 | 0 | 0 | 0 |
@@ -304,7 +304,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Modes | 10 | 34 | 21 | 0 | 0 | 0 | 5 | 0 |
 | Bots | 8 | 25 | 10 | 0 | 0 | 0 | 4 | 0 |
 | Vehicle | 0 | 0 | 30 | 0 | 0 | 0 | 0 | 0 |
-| Total | 500 | 336 | 323 | 3 | 28 | 0 | 58 | 0 |
+| Total | 501 | 335 | 323 | 3 | 28 | 0 | 58 | 0 |
 
 ## Decision ownership
 
@@ -355,21 +355,21 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Subsystem | Common | SP | MP | JK2 | JK3 | JK2SP | JK2MP | JK3SP | JK3MP | Other | Inactive | Pending |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Player | 62 | 44 | 16 | 1 | 8 | 2 | 0 | 21 | 16 | 5 | 0 | 321 |
-| Combat | 8 | 13 | 24 | 0 | 0 | 0 | 0 | 4 | 4 | 2 | 0 | 89 |
-| World | 72 | 59 | 29 | 0 | 33 | 12 | 24 | 35 | 42 | 45 | 2 | 1577 |
-| Presentation | 166 | 36 | 56 | 4 | 11 | 10 | 5 | 25 | 6 | 15 | 1 | 173 |
-| Systems | 17 | 26 | 6 | 0 | 0 | 2 | 0 | 5 | 1 | 0 | 1 | 32 |
-| Npc | 2 | 74 | 3 | 0 | 12 | 21 | 0 | 32 | 31 | 36 | 1 | 975 |
-| Jedi | 0 | 27 | 0 | 0 | 6 | 1 | 0 | 12 | 16 | 13 | 0 | 323 |
-| Saber | 72 | 42 | 16 | 0 | 83 | 5 | 11 | 57 | 25 | 6 | 1 | 459 |
-| Weapon | 34 | 17 | 25 | 0 | 2 | 3 | 0 | 13 | 2 | 2 | 0 | 845 |
+| Combat | 14 | 13 | 24 | 0 | 0 | 0 | 0 | 4 | 4 | 2 | 0 | 83 |
+| World | 74 | 70 | 29 | 0 | 33 | 12 | 24 | 35 | 42 | 45 | 2 | 1564 |
+| Presentation | 168 | 35 | 54 | 4 | 11 | 10 | 5 | 26 | 6 | 15 | 1 | 173 |
+| Systems | 21 | 31 | 6 | 0 | 0 | 2 | 0 | 5 | 1 | 0 | 2 | 22 |
+| Npc | 2 | 74 | 3 | 0 | 12 | 21 | 0 | 35 | 31 | 36 | 1 | 972 |
+| Jedi | 0 | 27 | 0 | 0 | 4 | 1 | 0 | 4 | 16 | 13 | 0 | 333 |
+| Saber | 63 | 29 | 11 | 0 | 67 | 5 | 11 | 23 | 17 | 6 | 1 | 552 |
+| Weapon | 32 | 15 | 25 | 0 | 0 | 3 | 0 | 16 | 2 | 2 | 0 | 848 |
 | Force | 9 | 24 | 17 | 0 | 1 | 0 | 2 | 4 | 3 | 1 | 0 | 370 |
 | Mission | 0 | 144 | 0 | 0 | 0 | 4 | 0 | 18 | 0 | 0 | 0 | 124 |
 | Network | 0 | 5 | 11 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 27 |
 | Modes | 0 | 0 | 28 | 0 | 0 | 0 | 2 | 0 | 33 | 0 | 0 | 53 |
 | Bots | 0 | 0 | 39 | 0 | 0 | 0 | 1 | 0 | 7 | 0 | 0 | 44 |
 | Vehicle | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 15 | 0 | 0 | 0 | 12 |
-| Total | 442 | 513 | 270 | 5 | 156 | 60 | 45 | 241 | 188 | 125 | 6 | 5424 |
+| Total | 445 | 513 | 263 | 5 | 136 | 60 | 45 | 206 | 180 | 125 | 7 | 5498 |
 
 ### Sharing by variant
 
@@ -377,44 +377,44 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 1,139 | 1,067 | 12 | 60 |
-| JK2MP | 772 | 718 | 9 | 45 |
-| JK3SP | 1,470 | 1,067 | 162 | 241 |
-| JK3MP | 1,177 | 718 | 271 | 188 |
+| JK2SP | 1,142 | 1,070 | 12 | 60 |
+| JK2MP | 768 | 714 | 9 | 45 |
+| JK3SP | 1,418 | 1,070 | 142 | 206 |
+| JK3MP | 1,145 | 714 | 251 | 180 |
 
 ### Candidate overlap
 
 The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, target number and applicable variants. A common address alone cannot establish shared behavior. Only resolved, non-provisional ranges enter the counts below.
 
-Of 120 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 94 share every mapped decision, 15 mix common and narrower decisions, and 11 have no confirmed four-way decision.
+Of 123 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 96 share every mapped decision, 16 mix common and narrower decisions, and 11 have no confirmed four-way decision.
 
-Of 371 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 322, some decisions in 20 and no confirmed decision in 29. These figures include decisions also used in multiplayer.
+Of 371 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 323, some decisions in 22 and no confirmed decision in 26. These figures include decisions also used in multiplayer.
 
-Of 220 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 181, some decisions in 9 and no confirmed decision in 30. These figures include decisions also used in single-player.
+Of 216 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 179, some decisions in 7 and no confirmed decision in 30. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 521 | 401 |
+| Common | 526 | 403 |
 | SP | 1404 | 1033 |
-| MP | 927 | 707 |
+| MP | 925 | 709 |
 | JK2 | 3 | 2 |
-| JK3 | 91 | 53 |
+| JK3 | 89 | 54 |
 | JK2SP | 112 | 78 |
 | JK2MP | 18 | 3 |
-| JK3SP | 460 | 326 |
-| JK3MP | 444 | 335 |
-| Other | 240 | 191 |
+| JK3SP | 451 | 339 |
+| JK3MP | 445 | 343 |
+| Other | 241 | 192 |
 
 
 ## Semantic blocks
 
 2526 explicit mappings · 2411 whole function · 115 partial function · 395 common · 1017 specialized.
 
-10,404 indexed symbols · 118,932 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,404 indexed symbols · 118,938 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-4996 unchanged | 2404 relocated | 75 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+3931 unchanged | 3444 relocated | 84 modified | 3 extracted | 0 ambiguous | 21 missing | 0 unavailable
 
-3541 invalidated review axes across 803 responsibilities. Prior evidence stays in the register.
+3569 invalidated review axes across 801 responsibilities. Prior evidence stays in the register.
 
 | Variant | Explicit | Owner candidate | Ambiguous | Unmapped | Excluded |
 |---|---:|---:|---:|---:|---:|
@@ -436,7 +436,7 @@ The four columns partition the unmapped total above. Pending means at least one 
 | jk3mp | 301 | 3 | 23 | 0 |
 | jk3sp | 90 | 1 | 25 | 0 |
 
-27,395 dependent paths are listed in `.tmp/sourcemap/blocks.json`. The direct findings follow.
+42,400 dependent paths are listed in `.tmp/sourcemap/blocks.json`. The direct findings follow.
 
 - jk2mp bots.library-lifetime · pending behavior, callTree via bots.library-lifetime.mp.owner1 · runtime requalification required
 - jk3mp bots.library-lifetime · pending behavior, callTree via bots.library-lifetime.mp.owner1 · runtime requalification required
@@ -444,23 +444,31 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk3mp bots.reset · pending behavior, callTree via bots.reset.mp.2 · runtime requalification required
 - jk2mp bots.roster · pending behavior, callTree, structure via bots.roster.mp.1 · runtime requalification required
 - jk3mp bots.roster · pending behavior, callTree, structure via bots.roster.mp.5 · runtime requalification required
-- jk2mp combat.accuracy · pending behavior, callTree via combat.accuracy.mp.review2 · runtime requalification required
-- jk3mp combat.accuracy · pending behavior, callTree via combat.accuracy.mp.review2 · runtime requalification required
-- jk2mp combat.radius · pending behavior, callTree via combat.radius.mp.1 · runtime requalification required
-- jk3mp combat.radius · pending behavior, callTree via combat.radius.mp.1 · runtime requalification required
-- jk2sp combat.radius · pending behavior, callTree via combat.radius.sp.1 · runtime requalification required
-- jk3sp combat.radius · pending behavior, callTree via combat.radius.sp.1 · runtime requalification required
+- jk3mp jedi.patrol · pending behavior, callTree via jedi.patrol.mp.j2 · runtime requalification required
+- jk2sp jedi.power-choice · pending behavior, callTree, structure via jedi.power-choice.sp.review1 · runtime requalification required
+- jk3sp jedi.power-choice · pending behavior, callTree, structure via jedi.power-choice.sp.review1 · runtime requalification required
+- jk2sp jedi.pursuit-speech · pending behavior, callTree, structure via jedi.pursuit-speech.sp.review1 · runtime requalification required
+- jk3sp jedi.pursuit-speech · pending behavior, callTree, structure via jedi.pursuit-speech.sp.review1 · runtime requalification required
+- jk3sp jedi.rage-transition · pending behavior, callTree, structure via jedi.rage-transition.sp.j6 · runtime requalification required
+- jk3sp jedi.special-phase · pending behavior, callTree, structure via jedi.special-phase.sp.inline · runtime requalification required
 - jk2mp mission.trigger · pending behavior, callTree, structure via mission.trigger.mp.1 · runtime requalification required
 - jk3mp mission.trigger · pending behavior, callTree, structure via mission.trigger.mp.1 · runtime requalification required
 - jk2sp mission.trigger · pending behavior, callTree, structure via mission.trigger.sp.1 · runtime requalification required
 - jk3sp mission.trigger · pending behavior, callTree, structure via mission.trigger.sp.1 · runtime requalification required
 - jk3sp npc.animation-events · pending behavior, callTree via npc.animation-events.sp.owner1 · runtime requalification required
 - jk2sp npc.animation-events · pending behavior, callTree, structure via npc.animation-events.sp.owner2 · runtime requalification required
+- jk3mp npc.droid-patrol · pending behavior, callTree, structure via npc.droid-patrol.mp.n12a · runtime requalification required
+- jk3mp npc.droid-patrol · pending behavior, callTree, structure via npc.droid-patrol.mp.n18b · runtime requalification required
 - jk3mp npc.follow-route · pending behavior, callTree, structure via npc.follow-route.mp.n7 · runtime requalification required
 - jk2sp npc.follow-route · pending behavior, callTree, structure via npc.follow-route.sp.n7 · runtime requalification required
 - jk3sp npc.follow-route · pending behavior, callTree, structure via npc.follow-route.sp.n7 · runtime requalification required
+- jk3mp npc.rancor-contact · pending behavior, callTree, structure via npc.rancor-contact.mp.n15b · runtime requalification required
+- jk3sp npc.rancor-contact · pending behavior, callTree, structure via npc.rancor-contact.sp.n15b · runtime requalification required
 - jk2sp npc.spawn-effects · pending behavior, callTree via npc.spawn-effects.sp.owner1 · runtime requalification required
 - jk3sp npc.spawn-effects · pending behavior, callTree via npc.spawn-effects.sp.owner1 · runtime requalification required
+- jk3mp npc.specialist-astromech · pending behavior, callTree, structure via npc.specialist-astromech.mp.n18b · runtime requalification required
+- jk3mp npc.wampa-contact · pending behavior, callTree, structure via npc.wampa-contact.mp.n15b · runtime requalification required
+- jk3sp npc.wampa-contact · pending behavior, callTree, structure via npc.wampa-contact.sp.n15b · runtime requalification required
 - jk2mp player.stride · pending behavior, callTree, structure via player.stride.mp.audio · runtime requalification required
 - jk3mp player.stride · pending behavior, callTree, structure via player.stride.mp.audio · runtime requalification required
 - jk2sp player.stride · pending behavior, callTree, structure via player.stride.sp.audio · runtime requalification required
@@ -498,36 +506,55 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk3mp presentation.world-speaker · pending behavior, callTree, structure via presentation.world-speaker.mp.owner2 · runtime requalification required
 - jk2sp presentation.world-speaker · pending behavior, callTree, structure via presentation.world-speaker.sp.owner1 · runtime requalification required
 - jk3sp presentation.world-speaker · pending behavior, callTree, structure via presentation.world-speaker.sp.owner1 · runtime requalification required
+- jk3sp saber.activation · pending behavior, callTree via saber.activation.sp.owner1 · runtime requalification required
+- jk2mp saber.bounce · pending behavior, callTree via saber.bounce.mp.2 · runtime requalification required
+- jk3mp saber.bounce · pending behavior, callTree via saber.bounce.mp.2 · runtime requalification required
+- jk3sp saber.configuration-command · pending behavior, callTree via saber.configuration-command.sp.owner2 · runtime requalification required
+- jk2mp saber.flip · pending behavior, callTree via saber.flip.mp.1 · runtime requalification required
+- jk3mp saber.flip · pending behavior, callTree via saber.flip.mp.1 · runtime requalification required
+- jk2sp saber.flip · pending behavior, callTree via saber.flip.sp.2 · runtime requalification required
+- jk3sp saber.flip · pending behavior, callTree via saber.flip.sp.2 · runtime requalification required
+- jk2sp saber.flip · pending behavior, callTree via saber.flip.sp.s42 · runtime requalification required
+- jk3sp saber.inverted-attack · pending behavior, callTree via saber.inverted-attack.sp.s43 · runtime requalification required
+- jk3sp saber.kata · pending behavior, callTree via saber.kata.sp.review1 · runtime requalification required
+- jk3sp saber.kata · pending behavior, callTree via saber.kata.sp.s43 · runtime requalification required
 - jk2sp saber.kick-contact · pending behavior, callTree via saber.kick-contact.sp.s42 · runtime requalification required
 - jk3sp saber.kick-contact · pending behavior, callTree via saber.kick-contact.sp.s43 · runtime requalification required
-- jk2mp systems.client-frame · pending behavior, callTree via systems.client-frame.mp.2 · runtime requalification required
-- jk3mp systems.client-frame · pending behavior, callTree via systems.client-frame.mp.2 · runtime requalification required
-- jk2sp systems.client-frame · pending behavior, callTree via systems.client-frame.sp.2 · runtime requalification required
-- jk3sp systems.client-frame · pending behavior, callTree via systems.client-frame.sp.2 · runtime requalification required
-- jk2mp systems.cvar-registration · pending behavior, callTree via systems.cvar-registration.mp.owner2 · runtime requalification required
-- jk3mp systems.cvar-registration · pending behavior, callTree via systems.cvar-registration.mp.owner2 · runtime requalification required
-- jk2sp systems.cvar-registration · pending behavior, callTree via systems.cvar-registration.sp.owner1 · runtime requalification required
-- jk3sp systems.cvar-registration · pending behavior, callTree via systems.cvar-registration.sp.owner1 · runtime requalification required
-- jk2mp systems.entity-occupancy · pending behavior, callTree via systems.entity-occupancy.mp.owner2 · runtime requalification required
-- jk3mp systems.entity-occupancy · pending behavior, callTree via systems.entity-occupancy.mp.owner2 · runtime requalification required
+- jk3sp saber.kick-selection · pending behavior, callTree via saber.kick-selection.sp.s43 · runtime requalification required
+- jk2mp saber.lunge · pending behavior, callTree via saber.lunge.mp.1 · runtime requalification required
+- jk3mp saber.lunge · pending behavior, callTree via saber.lunge.mp.1 · runtime requalification required
+- jk2sp saber.lunge · pending behavior, callTree via saber.lunge.sp.1 · runtime requalification required
+- jk3sp saber.lunge · pending behavior, callTree via saber.lunge.sp.2 · runtime requalification required
+- jk2mp saber.mp-ground-distance · pending behavior, callTree via saber.mp-ground-distance.mp.1 · runtime requalification required
+- jk3mp saber.mp-ground-distance · pending behavior, callTree via saber.mp-ground-distance.mp.1 · runtime requalification required
+- jk2mp saber.mp-toggle · pending behavior, callTree via saber.mp-toggle.mp.review1 · runtime requalification required
+- jk3mp saber.mp-toggle · pending behavior, callTree via saber.mp-toggle.mp.review1 · runtime requalification required
+- jk3sp saber.paired-jump · pending behavior, callTree via saber.paired-jump.sp.owner1 · runtime requalification required
+- jk3mp saber.profile-damage · pending behavior, callTree, structure via saber.profile-damage.mp.s53 · runtime requalification required
+- jk3sp saber.profile-damage · pending behavior, callTree, structure via saber.profile-damage.sp.s53 · runtime requalification required
+- jk3sp saber.profile-throw · pending behavior, callTree via saber.profile-throw.sp.owner1 · runtime requalification required
+- jk3sp saber.special-cost · pending behavior, callTree via saber.special-cost.sp.owner1 · runtime requalification required
+- jk3sp saber.special-cost · pending behavior, callTree via saber.special-cost.sp.s43 · runtime requalification required
+- jk3sp saber.special-input · pending behavior, callTree via saber.special-input.sp.owner1 · runtime requalification required
+- jk3sp saber.special-input · pending behavior, callTree via saber.special-input.sp.s43 · runtime requalification required
+- jk3sp saber.stab-down · pending behavior, callTree via saber.stab-down.sp.owner1 · runtime requalification required
+- jk3sp saber.stab-down · pending behavior, callTree via saber.stab-down.sp.s43 · runtime requalification required
+- jk2mp saber.strong-leap · pending behavior, callTree via saber.strong-leap.mp.1 · runtime requalification required
+- jk3mp saber.strong-leap · pending behavior, callTree via saber.strong-leap.mp.1 · runtime requalification required
+- jk2sp saber.strong-leap · pending behavior, callTree via saber.strong-leap.sp.1 · runtime requalification required
+- jk3sp saber.strong-leap · pending behavior, callTree via saber.strong-leap.sp.1 · runtime requalification required
+- jk2sp saber.strong-leap · pending behavior, callTree via saber.strong-leap.sp.s42 · runtime requalification required
+- jk3sp saber.style-cycle · pending behavior, callTree via saber.style-cycle.sp.2 · runtime requalification required
+- jk3mp saber.transition-damage · pending behavior, callTree, structure via saber.transition-damage.mp.s53 · runtime requalification required
+- jk3sp saber.transition-damage · pending behavior, callTree, structure via saber.transition-damage.sp.s53 · runtime requalification required
 - jk2mp systems.level-startup · pending behavior, callTree via systems.level-startup.mp.owner2 · runtime requalification required
 - jk3mp systems.level-startup · pending behavior, callTree via systems.level-startup.mp.owner2 · runtime requalification required
 - jk2sp systems.level-startup · pending behavior, callTree via systems.level-startup.sp.owner1 · runtime requalification required
 - jk3sp systems.level-startup · pending behavior, callTree via systems.level-startup.sp.owner1 · runtime requalification required
-- jk2mp systems.lifetime · pending behavior, callTree via systems.lifetime.mp.1 · runtime requalification required
-- jk3mp systems.lifetime · pending behavior, callTree via systems.lifetime.mp.1 · runtime requalification required
-- jk2sp systems.lifetime · pending behavior, callTree via systems.lifetime.sp.1 · runtime requalification required
-- jk3sp systems.lifetime · pending behavior, callTree via systems.lifetime.sp.1 · runtime requalification required
-- jk2sp systems.save · pending behavior, callTree via systems.save.sp.1 · runtime requalification required
-- jk3sp systems.save · pending behavior, callTree via systems.save.sp.1 · runtime requalification required
-- jk2mp weapon.item-precache · pending behavior, callTree via weapon.item-precache.mp.owner1 · runtime requalification required
-- jk3mp weapon.item-precache · pending behavior, callTree via weapon.item-precache.mp.owner1 · runtime requalification required
-- jk3sp weapon.noghri · pending behavior, callTree via weapon.noghri.sp.1 · runtime requalification required
+- jk2mp weapon.item-precache · pending behavior, callTree, structure via weapon.item-precache.mp.owner1 · runtime requalification required
+- jk3mp weapon.item-precache · pending behavior, callTree, structure via weapon.item-precache.mp.owner1 · runtime requalification required
 - jk2mp world.ammo-station · pending behavior, callTree via world.ammo-station.mp.w5 · runtime requalification required
 - jk3mp world.ammo-station · pending behavior, callTree via world.ammo-station.mp.w5 · runtime requalification required
-- jk3mp world.ceiling-turret · pending behavior, callTree via world.ceiling-turret.mp.w6 · runtime requalification required
-- jk2sp world.crystal-crate · pending behavior, callTree via world.crystal-crate.sp.w5 · runtime requalification required
-- jk3sp world.crystal-crate · pending behavior, callTree via world.crystal-crate.sp.w5 · runtime requalification required
 - jk2sp world.gravity-target · pending behavior, callTree, structure via world.gravity-target.sp.w7 · runtime requalification required
 - jk3sp world.gravity-target · pending behavior, callTree, structure via world.gravity-target.sp.w7 · runtime requalification required
 - jk2mp world.health-station · pending behavior, callTree via world.health-station.mp.w5 · runtime requalification required
@@ -535,12 +562,7 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk3mp world.level-defaults · pending behavior, callTree via world.level-defaults.mp.distance · runtime requalification required
 - jk2mp world.level-defaults · pending behavior, callTree, structure via world.level-defaults.mp.gravity · runtime requalification required
 - jk3mp world.level-defaults · pending behavior, callTree, structure via world.level-defaults.mp.gravity · runtime requalification required
-- jk2mp world.level-defaults · pending behavior, callTree via world.level-defaults.mp.owner2 · runtime requalification required
-- jk3mp world.level-defaults · pending behavior, callTree via world.level-defaults.mp.owner2 · runtime requalification required
-- jk2sp world.level-defaults · pending behavior, callTree via world.level-defaults.sp.owner1 · runtime requalification required
-- jk3sp world.level-defaults · pending behavior, callTree via world.level-defaults.sp.owner1 · runtime requalification required
 - jk3mp world.light-switch · pending behavior, callTree via world.light-switch.mp.w8 · runtime requalification required
-- jk3mp world.map-turret · pending behavior, callTree via world.map-turret.mp.w6 · runtime requalification required
 - jk2mp world.shield-station · pending behavior, callTree via world.shield-station.mp.w5 · runtime requalification required
 - jk3mp world.shield-station · pending behavior, callTree via world.shield-station.mp.w5 · runtime requalification required
 - jk2mp world.speaker · pending behavior, callTree via world.speaker.mp.broadcast · runtime requalification required
@@ -556,10 +578,6 @@ The four columns partition the unmapped total above. Pending means at least one 
 - jk3mp world.trigger-rearm · pending behavior, callTree, structure via world.trigger-rearm.mp.owner2 · runtime requalification required
 - jk2sp world.trigger-rearm · pending behavior, callTree, structure via world.trigger-rearm.sp.owner1 · runtime requalification required
 - jk3sp world.trigger-rearm · pending behavior, callTree, structure via world.trigger-rearm.sp.owner1 · runtime requalification required
-- jk3mp world.turret-respawn · pending behavior, callTree via world.turret-respawn.mp.w6 · runtime requalification required
-- jk3mp world.turret-splash · pending behavior, callTree via world.turret-splash.mp.w6 · runtime requalification required
-- jk2sp world.turret-splash · pending behavior, callTree via world.turret-splash.sp.w6 · runtime requalification required
-- jk3sp world.turret-splash · pending behavior, callTree via world.turret-splash.sp.w6 · runtime requalification required
 
 ## Source reconciliation
 
@@ -567,10 +585,10 @@ Schema 5 tracks three independent reviews per variant. Counts below are pending 
 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
-| JK2SP | 582 | 954 | 867 | 961 | 396 |
-| JK2MP | 754 | 946 | 854 | 948 | 601 |
-| JK3SP | 423 | 923 | 824 | 929 | 220 |
-| JK3MP | 396 | 775 | 681 | 779 | 231 |
+| JK2SP | 584 | 952 | 865 | 959 | 396 |
+| JK2MP | 755 | 942 | 849 | 944 | 601 |
+| JK3SP | 431 | 933 | 833 | 939 | 220 |
+| JK3MP | 403 | 779 | 684 | 783 | 231 |
 
 Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`. For an ownerless blocked outcome, use `blocked` only on axes with an evidenced dependency preventing comparison. Identify the dependency and the unavailable decision in the notes. Leave uninvestigated axes pending.
 

@@ -1,3 +1,5 @@
+#include "../ai/Capture.h"
+#include "../jk3mp/ai/Throw.h"
 #include "../entity/Glass.h"
 #include "../sp/entity/BreakableBrush.h"
 #include "../sp/entity/BreakableModel.h"
@@ -158,6 +160,11 @@ static void SaberSplashJK3( idActor &owner, int index, const idVec3 &point ) {
 			continue;
 		}
 		idActor	   &actor	 = static_cast<idActor &>( target );
+		const idActor *holder	= CapturingMonsterJK3( actor );
+		if ( holder && SaberSplashHeldJK3( gameLocal.isMultiplayer, ForceClass( *holder, "rancor" ),
+										   ForceClass( *holder, "wampa" ) ) ) {
+			continue;
+		}
 		idVec3		dir		 = ImpactOriginJK3( actor ) - point;
 		const float distance = dir.Normalize( );
 		if ( distance > radius ) {
@@ -181,20 +188,8 @@ static void SaberSplashJK3( idActor &owner, int index, const idVec3 &point ) {
 			if ( fall ) {
 				jkxNPC::StaffKnockdown( actor, dir, true, 500, &owner );
 			}
-		} else if ( actor.IsType( jkxMultiplayerPlayer::Type ) ) {
-			jkxMultiplayerPlayer &arena = static_cast<jkxMultiplayerPlayer &>( actor );
-			idVec3				  impulse =
-				dir * ThrowSpeedSP( g_knockback.GetFloat( ), strength, actor.spawnArgs.GetFloat( "physicsBounce" ) );
-			if ( g_gravity.GetFloat( ) > 0 ) {
-				impulse.x *= 0.8f;
-				impulse.y *= 0.8f;
-				impulse.z *= 1.5f;
-			}
-			physics.SetLinearVelocity( physics.GetLinearVelocity( ) + impulse );
-			static_cast<idPhysics_Player *>( arena.GetPlayerPhysics( ) )->SetKnockBack( ThrowHoldSP( strength ) );
-			if ( fall ) {
-				arena.KnockDown( );
-			}
+		} else if ( actor.IsType( jkxMultiplayerPlayer::Type ) || actor.IsType( jkxNPC::Type ) ) {
+			ArenaThrowJK3MP( actor, dir, strength, fall );
 		}
 	}
 }

@@ -21,6 +21,12 @@ constexpr float SaberVelocityScaleMP( int flags, float velocity, float profile )
 	return flags & 3 ? ( velocity == 0.0f ? 1.0f : velocity ) * profile : velocity;
 }
 
+// WP_SaberRadiusDamage tests the general monster flag in MP. Campaign
+// sand creatures have a separate flag and do not grant this protection.
+constexpr bool SaberSplashHeldJK3( bool multiplayer, bool rancor, bool wampa ) {
+	return multiplayer || rancor || wampa;
+}
+
 constexpr bool SaberSplashFallJK3( float strength, float distance, float radius, bool grounded ) {
 	return strength > 50.0f && ( distance < radius * 0.5f || grounded );
 }

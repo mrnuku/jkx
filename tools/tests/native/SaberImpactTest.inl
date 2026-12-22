@@ -13,6 +13,8 @@ static_assert( SaberVelocityScaleMP( 4, 0, 3 ) == 0 && SaberVelocityScaleMP( 5, 
 static_assert( SaberVelocityScaleMP( 2, 0.5f, 3 ) == 1.5f );
 static_assert( SaberImpulseStrengthSP( 300, 0.125f ) == 25 && SaberImpulseStrengthSP( 99, 2 ) == 60 );
 static_assert( SaberImpulseStrengthSP( 5, 0.5f ) == 2 );
+static_assert( SaberSplashHeldJK3( false, true, false ) && SaberSplashHeldJK3( false, false, true ) );
+static_assert( !SaberSplashHeldJK3( false, false, false ) && SaberSplashHeldJK3( true, false, false ) );
 static_assert( SaberSplashScaleJK3( 0, 64 ) == 0 && SaberSplashScaleJK3( 16, 64 ) == 0.25f );
 static_assert( SaberSplashScaleJK3( 64, 64 ) == 1 && SaberSplashScaleJK3( 65, 64 ) == 0 );
 static_assert( !SaberSplashFallJK3( 50, 5, 64, true ) && SaberSplashFallJK3( 51, 5, 64, false ) );

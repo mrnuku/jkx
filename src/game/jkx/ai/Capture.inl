@@ -11,17 +11,25 @@ static idActor *MonsterPeerJK3( const idActor &self, const char *key ) {
 	return static_cast<idActor *>( peer.GetEntity( ) );
 }
 
-bool CapturedJK3( const idActor &victim ) {
+const idActor *CapturingMonsterJK3( const idActor &victim ) {
 	if ( gameLocal.isClient ) {
 		// Native player snapshots already carry the binding, including the
 		// joint. Only arena Rancors have a monster attachment in MP.
 		const idEntity *holder = victim.GetBindMaster( );
 		return holder && victim.GetBindJoint( ) != INVALID_JOINT && holder->IsType( jkxNPC::Type ) &&
-			   !idStr::Icmp( holder->spawnArgs.GetString( "npc_class" ), "rancor" );
+					   !idStr::Icmp( holder->spawnArgs.GetString( "npc_class" ), "rancor" )
+				   ? static_cast<const idActor *>( holder )
+				   : NULL;
 	}
 	idActor *holder = MonsterPeerJK3( victim, "monsterHolder" );
 	return holder && holder->IsType( jkxNPC::Type ) && holder->health > 0 &&
-		   MonsterPeerJK3( *holder, "monsterVictim" ) == &victim;
+				   MonsterPeerJK3( *holder, "monsterVictim" ) == &victim
+			   ? holder
+			   : NULL;
+}
+
+bool CapturedJK3( const idActor &victim ) {
+	return CapturingMonsterJK3( victim ) != NULL;
 }
 
 void ClearCaptureJK3( idActor &victim ) {

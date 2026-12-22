@@ -50,6 +50,7 @@ public:
 	bool KnockSaberOutJK3MP( const idVec3 &base, const idVec3 &velocity, bool duelLoss = false );
 	bool DeflectHiltJK3MP( idActor &defender );
 	bool SameSideJK3MP( const idEntity &other ) const;
+	void ApplyThrowJK3MP( int hold, bool fall );
 	void SaberClash( const idVec3 &point, jkxNPC &other );
 	void SetLockPoseJK3MP( int clip, int from, int frame, int start );
 	void ApplyLockPoseJK3MP( );
@@ -215,6 +216,12 @@ protected:
 	bool TransferMoveGoal( jk2::squad_t &group );
 	void Event_PostSpawn( ) override;
 	void SpawnJK3MP( );
+	bool UpdateKnockdownJK3MP( );
+	void ThrowMoveJK3MP( );
+	int			throwUntilJK3MP = 0;
+	const char *getupRollJK3MP	= NULL;
+	int			getupStartJK3MP = 0;
+	int			getupUntilJK3MP = 0;
 	bool ActivateOrderJK3MP( const char *name );
 
 	enum {
