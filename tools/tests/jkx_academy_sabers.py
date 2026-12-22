@@ -1,4 +1,6 @@
 """Exercise Academy saber configuration in the existing Yavin profile."""
+from time import time_ns
+
 from jkx_academy_force import PROFILE, ROOT, RUNTIME, Path, argparse, native_run, re
 
 
@@ -104,7 +106,7 @@ def check_wrists(q4):
             stream.write("\n".join(commands) + "\n")
         try:
             log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True), PROFILE,
-                             ROOT / ".tmp/jkx/runtime-cache", "academy-wrist",
+                             ROOT / ".tmp/jkx/runtime-cache", f"academy-wrist-{time_ns()}",
                              ["+set", "in_mouse", "0", "+set", "in_joystick", "0",
                               "+exec", "configs/" + cfg.name], 240, visible=True, render_api="vulkan")
         finally:
@@ -114,6 +116,13 @@ def check_wrists(q4):
     active, after = log.split("WRIST_BEGIN")[-1].split("WRIST_END")
     assert "Academy saber [wrist_right] [wrist_left]" in active and "SABER_EXTRA slot=2 blade=1" in active
     assert "Academy saber [single_2] []" in after
+    left = re.findall(r"wristFrame \d+ (-?\d+) ([\d.]+) ([\d.]+) ([\d.]+)", active)
+    assert len(left) >= 10 and any(row[0] == "127" for row in left), len(left)
+    assert re.search(r"bladeFrame \d+ \d+ 127 ", active)
+    error = max(float(value) for row in left for value in row[1:3])
+    separation = min(float(row[3]) for row in left)
+    print(f"{len(left)} left wrist samples, maximum error {error}, minimum hand separation {separation}")
+    assert error < 0.1 and separation > 1.0
     for group in (active, after):
         samples = re.findall(r"bladeFrame \d+ \d+ -?\d+ ([\d.]+) ([\d.]+)", group)
         assert len(samples) >= 10, len(samples)

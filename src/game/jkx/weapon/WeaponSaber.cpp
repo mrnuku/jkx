@@ -3166,6 +3166,21 @@ void jkxWeaponSaber::UpdateHeldPresentation( ) {
 						blade->UpdateBoundBlade( *owner, offhand, *view );
 					}
 				}
+				if ( g_showPresentationPose.GetBool( ) && profile->GetBool( "boltToWrist" ) && offhandPose &&
+					 additionalBlades[ 1 ][ 0 ] && left >= 0 && left < body->numJoints ) {
+					const int			  handle = additionalBlades[ 1 ][ 0 ]->BladeHandle( 2 );
+					const renderEntity_t *beam	 = handle >= 0 ? gameRenderWorld->GetRenderEntity( handle ) : NULL;
+					const renderEntity_t *drawn	 = gameRenderWorld->GetRenderEntity( offhandHandle );
+					idVec3				  offset;
+					idMat3				  axis;
+					if ( drawn && beam && jkx::SaberPoseSocket( *offhandPose, *profile, offset, axis ) ) {
+						const idVec3 hand	  = body->origin + body->joints[ left ].ToVec3( ) * body->axis;
+						const idVec3 expected = offhand.origin + offset * offhand.axis;
+						gameLocal.Printf( "wristFrame %d %d %.4f %.4f %.4f\n", gameLocal.time, owner->usercmd.rightmove,
+										  ( drawn->origin - offhand.origin ).Length( ),
+										  ( beam->origin - expected ).Length( ), ( drawn->origin - hand ).Length( ) );
+					}
+				}
 			}
 		}
 	}
