@@ -5335,3 +5335,30 @@ The controlled NPC consumes the jump command through native monster movement. Re
 ### W8 NPC pickup integration
 
 [Campaign equipment transfer](jkx-world-source-inventory.md#w8-npc-saber-grants) preserves the currently held rifle when granting a saber, and attaches the first hilt when the recipient is unarmed. Returning to a blaster releases pickup attachments. The two-title Vulkan check covered grant and reload, not a scripted swap back to the blaster.
+
+### NPC campaign intake
+
+At `7b5efd717` each listed `npc.` suffix assigns its unfinished outcomes to a [roadmap checkpoint](roadmap/jkx.md#common-npc-behavior). Counts are per variant. N0 owns actor creation and initial control. N17 revisits live specialist switching after the behavior owners exist. N18 checks replication across the earlier rows and N19 qualifies the combined campaign. Neither adds a second score for earlier work.
+
+| Stage | JK2SP | JK2MP | JK3SP | JK3MP | Responsibility suffixes |
+|---|---:|---:|---:|---:|---|
+| N0 | 5 | 0 | 4 | 8 | `animation-library`, `flight-classification`, `loadout-precache`, `profile-parse`, `random-appearance`, `spawn-effects`, `spawn-flags`, `spawn-safety`, `start-weapons` |
+| N1 | 10 | 1 | 11 | 9 | `alert-pool`, `alert-renewal`, `anger-alert`, `death-alert`, `enemy-assignment`, `interest-gaze`, `opponent-memory`, `reactive-gaze`, `reconsider-player`, `saber-flight-alert`, `stealth`, `team-contact`, `visibility`, `watched` |
+| N2 | 10 | 0 | 13 | 12 | `avoidance`, `direct-route`, `goal-stack`, `goal-test`, `nav-graph`, `nav-storage`, `nav-teleport`, `navigation-bootstrap`, `nearest-node`, `node-proximity`, `route-clearance`, `route-cost`, `route-danger`, `route-size`, `steering` |
+| N3 | 6 | 0 | 6 | 8 | `desired-speed`, `facing`, `forward-gait`, `ladder`, `move-intent`, `navigation-jump` |
+| N4 | 8 | 0 | 8 | 13 | `advance`, `danger-response`, `enemy-search`, `hunt-and-kill`, `investigate`, `investigation-scan`, `patrol-order`, `search`, `sleep-shuffle`, `sleep-wake`, `stand-guard`, `wander` |
+| N5 | 8 | 0 | 9 | 11 | `aim`, `attack-admission`, `attack-delay`, `attack-hold`, `attack-roll`, `bolt-range`, `duel-fire`, `fire-lane`, `navigation-fire`, `switch-weapon`, `track-shoot`, `weapon-range` |
+| N6 | 2 | 0 | 3 | 7 | `group-contact`, `group`, `reserve`, `scout-arrival`, `scout`, `squad-order`, `transfer` |
+| N7 | 2 | 0 | 2 | 4 | `follow-route`, `leader`, `match-player-weapon` |
+| N8 | 2 | 0 | 4 | 8 | `confusion-speech`, `flee-voice`, `flee`, `pain-voice`, `pain`, `surrender`, `weapon-recovery` |
+| N9 | 4 | 0 | 4 | 11 | `animation-events`, `beam-out`, `cinematic`, `corpse-removal`, `jump-order`, `noclip-order`, `orders`, `remove-order`, `touch-response`, `use-response`, `voice` |
+| N10 | 12 | 0 | 12 | 13 | `grenadier-patrol`, `grenadier-pursuit`, `officer-loss`, `saboteur-cloak`, `sniper-obstruction`, `sniper-patrol`, `specialist-grenadier`, `specialist-sniper`, `spotlight`, `trooper-aggression`, `trooper-cover`, `trooper-pain`, `trooper-profile`, `trooper-pursuit`, `trooper-withdrawal` |
+| N11 | 0 | 0 | 11 | 0 | `rocket-fire`, `rocket-flight-control`, `specialist-rocket`, `troop-engage`, `troop-flank`, `troop-kneel`, `troop-smack`, `troop-spacing`, `troop-target`, `tusken-patrol`, `tusken-reaction` |
+| N12 | 21 | 1 | 35 | 35 | `droid-pain`, `droid-patrol`, `droid-profile`, `droid-speech`, `flying-sentry-use`, `flying-sentry`, `gonk`, `interrogator-death`, `interrogator`, `mouse-motor`, `mouse`, `portable-deploy`, `portable-target`, `probe-chatter`, `probe-drop`, `probe-fire`, `probe-height`, `probe-hunt`, `probe-idle`, `probe-ranged`, `probe-route-height`, `probe-spawn`, `probe-strafe`, `remote-pain`, `remote-patrol`, `seeker-acquisition`, `seeker-fire`, `seeker-pain`, `sentry-pursuit`, `specialist-astromech`, `specialist-remote`, `specialist-seeker-ai` |
+| N13 | 10 | 0 | 15 | 9 | `assassin-repel`, `mark1-corpse-fire`, `mark1-death`, `mark1-fire`, `mark1-patrol`, `mark2-components`, `mark2-fire`, `mark2-patrol`, `model-overrides`, `saber-droid-patrol`, `saber-droid-power`, `specialist-assassin`, `specialist-mark1`, `specialist-mark2`, `specialist-saber-droid` |
+| N14 | 11 | 0 | 12 | 11 | `animal-herd`, `animal-player-readiness`, `creature-profile`, `howler-contact`, `howler-leap`, `howler-pain`, `howler-patrol`, `howler-pursuit`, `howler-sonic`, `mine-monster-contact`, `mine-monster-pain`, `mine-monster-patrol`, `specialist-howler`, `specialist-mine-monster` |
+| N15 | 0 | 0 | 17 | 11 | `rancor-attack`, `rancor-breakable`, `rancor-contact`, `rancor-pain`, `rancor-pursuit`, `rancor-roar`, `sand-emergence`, `sand-pain`, `specialist-mutant`, `specialist-rancor`, `specialist-sand-creature`, `specialist-wampa`, `wampa-attack`, `wampa-contact`, `wampa-pain`, `wampa-pursuit`, `wampa-roar` |
+| N16 | 0 | 0 | 6 | 4 | `boba-flame`, `boba-knockdown`, `boba-pain`, `boba-weapon`, `jet-cycle`, `jet-jump` |
+| N17 | 7 | 0 | 6 | 11 | `civilian-default`, `cultist-profile`, `galak-dying`, `galak-gloat`, `galak-laser`, `galak-movement`, `galak`, `specialist-dispatch`, `specialist-kothos-retreat`, `turret-enemy`, `walker-component-pain`, `walker-pursuit` |
+| N18 | 1 | 0 | 3 | 3 | `mp-flight-stop`, `server-saber-toggle`, `server-wampa-combat` |
+| N19 | 0 | 0 | 0 | 0 | Integrated qualification |
