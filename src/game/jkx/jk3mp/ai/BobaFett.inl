@@ -182,7 +182,7 @@ void jkxNPC::BobaFlameJK3MP( ) {
 		idVec3 point;
 		idMat3 right;
 		if ( jkx::MonsterJointJK3( *this, "*r_hand", point, right ) ) {
-			gameLocal.PlayEffect( spawnArgs, "fx_fthrw", point, ( -right[ 1 ] ).ToMat3( ), false, vec3_origin, true );
+			gameLocal.PlayEffect( spawnArgs, "fx_fthrw", point, right[ 0 ].ToMat3( ), false, vec3_origin, true );
 		}
 	}
 	// Retail starts the effect on the right, but always traces damage from
@@ -193,7 +193,8 @@ void jkxNPC::BobaFlameJK3MP( ) {
 	if ( !jkx::MonsterJointJK3( *this, "*l_hand", origin, axis ) ) {
 		return;
 	}
-	const idVec3   direction = -axis[ 1 ];
+	// ReadSkeletalAttachment already maps Raven negative Y to local forward.
+	const idVec3   direction = axis[ 0 ];
 	trace_t		   hit;
 	const idBounds bounds( idVec3( -4, -4, -4 ), idVec3( 4, 4, 4 ) );
 	gameLocal.TraceBounds( this, hit, origin, origin + direction * 128, bounds, MASK_SHOT_BOUNDINGBOX, this );
