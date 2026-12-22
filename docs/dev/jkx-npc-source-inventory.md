@@ -5807,3 +5807,13 @@ Release 1C02B9275ACA matched the staged DLL. The native cast published 2,493 fil
 ## S1 Academy NPC wrist mounts
 
 [Wrist equipment and return](jkx-saber-source-inventory.md#s1-wrist-equipment-and-return) covers campaign pickup, hilt binding and arena pose sampling. The Vulkan two-client Jedi probe observed Luke and dual Alora on both clients and late join with Release 5FC8D4135170. Those profiles exercise ordinary mounts only.
+
+### N1 arena infantry recognition
+
+N18 added the armed arena profiles that N1 lacked. Raven d71d53e8 and OpenJK 260c59c2 codemp/game/NPC_AI_Stormtrooper.c scan eligible clients in entity order. The earlier proposed partial-suspicion test cannot occur on a successful patrol sight check. With LOOK_FOR_ENEMIES set, the fixed turning contribution alone is 5 × .25 × .9 even for a crouching client, above the .6 recognition threshold. Keep campaign light scoring separate. JK2MP has no server NPC patrol.
+
+[Infantry patrol](../../src/game/jkx/jk3mp/ai/Infantry.inl "jkxNPC::InfantryPatrolJK3MP") grants the 100-unit wake distance only for a fully lit, equipped saber in hand. A partially holstered staff or pair uses 40. Crouching bypasses immediate wake. After the native visibility checks, an AT-ST or a target strictly within 7.5% of the effective range skips the last-seen write. Ordinary recognition and proximity stamp it. Both still request a 500–2500 ms delay. N18InfantryTest checks paired masks, throw state, range floor and both sides of the timestamp boundary. The walker branch still needs an arena AT-ST producer for live exercise.
+
+### N0 random crew asset recheck
+
+Raven 85f5846 NPC_spawn.cpp defaults a missing NPC type to random. NPC_stats.cpp also distinguishes empty input and the explicit random token. The seven legacy crew directories and the munroscav, imperial and raider fallback parts are absent across assets0, 1, 2 and 5. OpenJK's mouse lower body fallback does not restore that appearance. None of the four NPC_spawner entries found in the 45 BSPs requested random crew. Retain the JK2SP spawn and native segmented model import dependency. Check a missing type, an empty type and explicit random separately, including head/torso color consistency and the Mackey reroll, if those assets become available.

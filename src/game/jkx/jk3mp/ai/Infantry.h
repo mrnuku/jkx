@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../mp/SaberLoadout.h"
 #include "../../weapon/WeaponIdentity.h"
 
 namespace jkx {
@@ -12,16 +13,37 @@ constexpr bool InfantryWeaponJK3MP( weapon_t weapon ) {
 		   weapon == weapon_t::WP_MELEE;
 }
 
+// NPC_CheckEnemyStealth requires saberHolstered == 0. A player with one
+// blade of a pair lit still has an active saber, but misses this bonus.
+constexpr bool InfantryBladeJK3MP( bool activeEquipped, bool flying, int holstered, int sabers, int firstMask,
+								   int secondMask ) {
+	if ( !activeEquipped || flying || holstered ) {
+		return false;
+	}
+	const int style = SaberPairStyleJK3MP( sabers & 15, ( sabers >> 4 ) & 15 );
+	return style == 7 ? ( firstMask & 2 ) != 0 : style != 6 || secondMask != 0;
+}
+
 constexpr bool InfantryCloseJK3MP( bool crouched, bool saber, float distanceSq ) {
 	return !crouched && distanceSq < ( saber ? 100 * 100 : 40 * 40 );
 }
 
-// NPC_CheckEnemyStealth fixes light at full and turning_rating at 5 in
-// codemp. Even the crouched lower bound 5*.25*.9 exceeds both detection
-// thresholds after the range, field of view and glass-aware LOS tests.
+constexpr float InfantryRangeJK3MP( float range ) {
+	return range > 1024 ? range : 1024;
+}
+
 constexpr bool InfantryVisibleJK3MP( float distanceSq, float range ) {
-	const float maximum = range > 1024 ? range : 1024;
+	const float maximum = InfantryRangeJK3MP( range );
 	return distanceSq <= maximum * maximum;
+}
+
+// After LOS, walkers and targets inside DISTANCE_THRESHOLD are acquired
+// before the ordinary sight timestamp is written. Patrol already requires
+// LOOK_FOR_ENEMIES and codemp fixes light at full and turning_rating at 5.
+// Even crouched, the turning term alone (5*.25*.9) beats both thresholds.
+constexpr bool InfantryRecordSightJK3MP( bool close, bool walker, float distanceSq, float range ) {
+	const float threshold = InfantryRangeJK3MP( range ) * 0.075f;
+	return close || ( !walker && distanceSq >= threshold * threshold );
 }
 
 constexpr bool InfantryAlternateJK3MP( weapon_t weapon, bool alternate, float distanceSq ) {
