@@ -236,7 +236,10 @@ static void InfantryDefinition( const char *role, const idStr &binding, const id
 	if ( !idStr::Icmp( profile.GetString( "class" ), "class_saboteur" ) ) {
 		out += "\"snd_cloak\" \"duelist_cloak\"\n\"snd_decloak\" \"duelist_decloak\"\n";
 	}
-	const char *attack = profile.GetString( "weapon" ) + 3;
+	// Saboteur and SaboteurCommando say WP_BLASTER_RIFLE, which is not
+	// in Raven's weapon table. Leave npc_weapon absent for NPC_Begin's
+	// team fallback rather than adding an alias to the weapon parser.
+	const char *attack = profile.GetString( "weapon", "wp_blaster" ) + 3;
 	if ( !idStr::Icmp( attack, "rocket_launcher" ) ) {
 		attack = "rocket";
 	} else if ( !idStr::Icmp( attack, "blaster" ) ) {
@@ -328,6 +331,22 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 										 "tusken",
 										 "tuskensniper",
 										 "noghri",
+										 "stormtrooper2",
+										 "stofficer",
+										 "stofficeralt",
+										 "stcommander",
+										 "stormpilot",
+										 "snowtrooper",
+										 "swamptrooper",
+										 "swamptrooper2",
+										 "imperial",
+										 "impofficer",
+										 "impcommander",
+										 "impworker",
+										 "rockettrooper",
+										 "saboteur",
+										 "saboteurpistol",
+										 "saboteurcommando",
 										 "saboteursniper",
 										 "gran",
 										 "gran2",
@@ -359,8 +378,10 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		const bool	armored	 = npcClass == "class_hazard_trooper" || npcClass == "class_rockettrooper";
 		const bool	infantry = npcClass == "class_tusken" || npcClass == "class_noghri" ||
 							   npcClass == "class_saboteur" || npcClass == "class_gran" || armored ||
+							   npcClass == "class_stormtrooper" || npcClass == "class_swamptrooper" ||
+							   npcClass == "class_imperial" || npcClass == "class_impworker" ||
 							   npcClass == "class_bobafett";
-		if ( infantry && idStr::Icmpn( profile.GetString( "weapon" ), "wp_", 3 ) ) {
+		if ( infantry && npcClass != "class_saboteur" && idStr::Icmpn( profile.GetString( "weapon" ), "wp_", 3 ) ) {
 			return false;
 		}
 		if ( plan && ( infantry || !idStr::Icmp( role, "kyle" ) || !idStr::Icmp( role, "kyle_boss" ) ||
@@ -370,7 +391,22 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			if ( !idGameDirPolicy::IsPortableSegment( speaker ) ) {
 				return false;
 			}
-			if ( voices.FindIndex( speaker ) < 0 ) {
+			// The shipped Academy profiles retain Outcast's swamp voice
+			// directories, but Academy includes neither set of samples.
+			bool available = true;
+			if ( npcClass == "class_swamptrooper" ) {
+				idList<assetReference_t> mp3;
+				idList<assetReference_t> wav;
+				const idStr				 directory = "sound/chars/" + speaker + "/misc";
+				if ( !assets.List( directory, ".mp3", mp3 ) || !assets.List( directory, ".wav", wav ) ) {
+					return false;
+				}
+				available = mp3.Num( ) || wav.Num( );
+				if ( !available ) {
+					common->Printf( "jkxQ3Convert: no Academy voice samples for %s\n", speaker.c_str( ) );
+				}
+			}
+			if ( available && voices.FindIndex( speaker ) < 0 ) {
 				voices.Append( speaker );
 				out += "voice " + speaker + "\n";
 			}
@@ -470,6 +506,12 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		return WriteText( "jobs/duelists.txt", out );
 	}
 	if ( !base ) {
+		// SP_NPC_Stormtrooper selects StormTrooper2 on draw zero. The
+		// spawner keeps the selected classname across retries and saves.
+		out +=
+			"entityDef academy_storm_pair\n{\n\"title\" \"jk3\"\n\"spawn_variants\" \"2\"\n}\n"
+			"entityDef academy_storm_pair_1\n{\n\"inherit\" \"academy_stormtrooper2\"\n}\n"
+			"entityDef academy_storm_pair_2\n{\n\"inherit\" \"academy_stormtrooper\"\n\"voice_profile\" \"st1\"\n}\n";
 		idList<byte>  gla;
 		glaView_t	  rig;
 		idFile_Memory figure( "Academy humanoid AF" );

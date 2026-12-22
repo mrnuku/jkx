@@ -1,5 +1,24 @@
 void TestNPCProfile( ) {
 	using namespace q3converter;
+	for ( const academyInfantry_t &spawner : academyInfantry ) {
+		Check( !idStr::Cmp( AcademyInfantryProfile( spawner, 0, "" ), spawner.ordinary ), "default infantry" );
+		if ( spawner.authored ) {
+			Check( !idStr::Cmp( AcademyInfantryProfile( spawner, 7, "STOfficer" ), "stofficer" ) &&
+					   !AcademyInfantryProfile( spawner, 7, "missing" ),
+				   "explicit NPC_type wins" );
+		}
+		if ( !idStr::Cmp( spawner.classname, "NPC_Stormtrooper" ) ) {
+			Check( !idStr::Cmp( AcademyInfantryProfile( spawner, 15, "saboteur" ), "rockettrooper" ) &&
+					   !idStr::Cmp( AcademyInfantryProfile( spawner, 7, "" ), "stofficeralt" ) &&
+					   !idStr::Cmp( AcademyInfantryProfile( spawner, 3, "" ), "stcommander" ),
+				   "stormtrooper priority" );
+		}
+		if ( !idStr::Cmp( spawner.classname, "NPC_HazardTrooper" ) ) {
+			Check( !idStr::Cmp( AcademyInfantryProfile( spawner, 3, "" ), "hazardtrooperofficer" ) &&
+					   !idStr::Cmp( AcademyInfantryProfile( spawner, 2, "" ), "hazardtrooperconcussion" ),
+				   "hazard priority" );
+		}
+	}
 	idDict profile;
 	idStr  out;
 	NPCProfileFields( profile, out, false );
