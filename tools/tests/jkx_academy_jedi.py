@@ -304,17 +304,25 @@ def exchange(q4, role, skill, reload, matrix, mixed, twins, pit=False):
     if matrix:
         commands = commands[:-4] + ["god", "noclip", "setviewpos 363 -4660 678 0 0 0"]
         opponents, pairs = matchups()
+        # setviewpos takes eye height. The old uphill start put the hull
+        # inside a brush, leaving the player sliding away before combat.
+        player = "780 -1092 40 0 0 0" if pit else "132 -4653 340 0 90 0"
+        left, right = ("780 -1092 -10", "852 -1092 -10") if pit else ("132 -4653 276", "132 -4581 276")
+        yaw = 0 if pit else 90
         for tag, style in pairs:
-            commands += [f'spawn academy_luke name teacher_{tag} team 0 origin "304 -4770 475" angle 270 neverDormant 1',
-                         f'spawn academy_{style} name npc_{tag} team 1 origin "304 -4910 475" angle 90 neverDormant 1',
-                         "waitMsec 5700", f"remove npc_{tag}", f"remove teacher_{tag}", "waitMsec 600"]
-        commands += ["setviewpos 304 -4843 470 0 0 0", "noclip", "notarget", "give all", "pm_thirdPerson 1",
+            commands += [f'spawn academy_luke name teacher_{tag} team 0 origin "{left}" angle {yaw} neverDormant 1',
+                         f'spawn academy_{style} name npc_{tag} team 1 origin "{right}" angle {yaw + 180} neverDormant 1',
+                         "waitMsec 10000", f"remove npc_{tag}", f"remove teacher_{tag}", "waitMsec 600"]
+        commands += [f"setviewpos {player}", "noclip", "notarget", "give all", "pm_thirdPerson 1",
                      "testWeaponScope weapon_saber", "waitMsec 1500"]
         for style in opponents:
-            commands += [f'spawn academy_{style} name target_{style} team 1 origin "375 -4843 470" angle 180 neverDormant 1',
-                         "waitMsec 500", f"openq4_testInput 1850 attack aim target_{style} joint thoracic",
-                         "waitMsec 4000", "openq4_testInput 0", f"remove target_{style}", "waitMsec 650",
-                         "setviewpos 304 -4843 470 0 0 0", "waitMsec 650"]
+            commands += [f"setviewpos {player}", "waitMsec 800", "testMission player1",
+                         "waitMsec 500", "testMission player1",
+                         f'spawn academy_{style} name target_{style} team 1 origin "{right}" angle {yaw + 180} neverDormant 1',
+                         "waitMsec 3000", f"openq4_testInput 1850 attack aim target_{style} joint thoracic",
+                         # A lock can replace the opening attack. Allow the paired
+                         # release and recovery to finish before checking for another cut.
+                         "waitMsec 12000", "openq4_testInput 0", f"remove target_{style}", "waitMsec 650"]
         commands += ["quit"]
     if mixed:
         commands = commands[:6] + [f"g_skill {skill}", "devmap jk2/pit2", "waitMsec 1600", "notarget", "noclip",
@@ -338,8 +346,8 @@ def exchange(q4, role, skill, reload, matrix, mixed, twins, pit=False):
         # platform gives adjacent starts for measuring attacks and saves.
         commands[7:10] = ["devmap jk2/pit2", "waitMsec 500", "remove tavion", "waitMsec 600", "notarget"]
         positions = {"363 -4660 678": "806 -1370 80", "304 -4770 475": "820 -1056 -10",
-                     "304 -4910 475": "820 -1128 -10", "304 -4843 470": "780 -1092 40",
-                     "375 -4843 470": "852 -1092 -10", "304 -4800 475": "820 -1062 -10",
+                     "304 -4910 475": "820 -1128 -10",
+                     "304 -4800 475": "820 -1062 -10",
                      "304 -4860 475": "820 -1122 -10"}
         for start, destination in positions.items():
             commands = [cmd.replace(start, destination) for cmd in commands]
@@ -352,7 +360,7 @@ def exchange(q4, role, skill, reload, matrix, mixed, twins, pit=False):
         launch = ["+set", "in_mouse", "0", "+set", "in_joystick", "0"]
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", name, launch + ["+exec", "configs/" + cfg.name],
-                         300 if matrix else 180, visible=True, render_api="vulkan")
+                         600 if matrix else 180, visible=True, render_api="vulkan")
     finally:
         cfg.unlink(missing_ok=True)
     if twins:
@@ -382,6 +390,13 @@ def exchange(q4, role, skill, reload, matrix, mixed, twins, pit=False):
         assert "JEDI_OPENING_STYLE actor=teacher" in log
         return
     if matrix:
+        positions = re.findall(r"testMission: name=player1 .* origin=\(([^)]+)\)", log)
+        support = re.findall(r"testMissionJump: .* walkable=(\d+)", log)
+        assert len(positions) == 2 * len(opponents) and support == ["1"] * len(positions), support
+        x, y = map(float, player.split()[:2])
+        for before, after in zip(positions[::2], positions[1::2]):
+            a, b, _ = map(float, before.split())
+            assert before == after and abs(a - x) < 1 and abs(b - y) < 1, (before, after)
         check_matrix(log)
         return
     assert "JEDI_OPENING_STYLE actor=teacher" in log and "JEDI_OPENING_STYLE actor=pupil" in log

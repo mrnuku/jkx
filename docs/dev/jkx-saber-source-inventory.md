@@ -5047,3 +5047,17 @@ as the player, with arena eligibility from codemp w_saber.c 1335-1460,
 2185 and 4244-4457. NPCs do not supply client idle input. Keep bot and
 human prediction separate from authoritative AI pressure. Verify paired
 animation frames and clash identity on both live clients after late join.
+
+J9 Vulkan loopback on 66904d502 delivered eight Alora and Luke pressure
+events to each peer. All sixteen sampled channels matched the last
+received blend at sample time. Both peers saw the one post-join clash
+once. Two earlier contacts stayed historical. The Academy player contact
+test used at most 3173 of 4096 bits and replicated health down to 55.
+The first JK2 Push attempt traced an ineligible body contact at 25232 ms
+and timed out before lock entry. This does not qualify Push.
+
+The extended Yavin1b matrix caught target_reborn_staff replacing
+BOTH_A7_SOULCAL with BOTH_A7_KICK_F at 117280 ms against a 119326 ms
+deadline. The jump_attack event fails the original early replacement
+check. Compare Academy special-move interruption eligibility in the
+Jedi attack and saber controller paths before changing that check.
