@@ -1669,12 +1669,14 @@ constexpr bool CheckSaberSpeedReplayMP( ) {
 static_assert( CheckSaberSpeedReplayMP( ) );
 #include "src/game/jkx/jk2mp/Scope.h"
 #include "src/game/jkx/mp/SaberStyle.h"
+#include "SaberLoadoutMPTest.inl"
 #include "src/game/jkx/mp/SaberVisibility.h"
 #include "src/game/jkx/jk2mp/SaberContact.h"
 #include "src/game/jkx/jk2mp/SaberAttack.h"
 #include "src/game/jkx/force/Lightning.h"
 #include "src/game/jkx/jk2mp/ForcePowers.h"
 #include "src/game/jkx/sp/DeathDrops.h"
+#include "SaberHiltSPTest.inl"
 #include "ArenaDropTest.inl"
 
 static_assert( jkx::DropOnSide( weapon_t::WP_BLASTER, false ) && jkx::DropOnSide( weapon_t::WP_BLASTER, true ) );

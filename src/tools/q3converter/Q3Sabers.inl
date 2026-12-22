@@ -1,4 +1,6 @@
-// Academy SP wp_saberLoad.cpp. Resolve source identity here, never from mounted game data.
+#include "Q3SaberProfile.inl"
+
+// Resolve source identity here, never from mounted game data.
 static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, idStr &defaultModel ) {
 	idList<assetReference_t> files;
 	if ( !assets.List( "ext_data/sabers", ".sab", files ) ) {
@@ -7,6 +9,9 @@ static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, i
 	idDict names;
 	idDict meshes;
 	idDict sounds;
+	idDict defaults;
+	SaberProfileDefaults( defaults );
+	int	   authoredSounds = 0;
 	int	   available = 0;
 	for ( int i = 0; i < files.Num( ); ++i ) {
 		idList<byte> bytes;
@@ -25,6 +30,7 @@ static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, i
 			}
 			names.Set( name, path );
 			idDict	data;
+			int		restrictions = 0;
 			idToken key;
 			while ( lex.ReadToken( &key ) && key != "}" ) {
 				idToken value;
@@ -36,8 +42,10 @@ static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, i
 					 ( !idStr::Icmpn( key, "sound", 5 ) && ( value.Find( ".." ) >= 0 || strpbrk( value, " ;+" ) ) ) ) {
 					return false;
 				}
-				data.Set( key, value );
+				SaberProfileField( data, key, value, restrictions );
 			}
+			const int authoredFields = data.GetNumKeyVals( );
+			data.SetDefaults( &defaults );
 			const int blades = data.GetInt( "numBlades", "1" );
 			idStr	  model	 = data.GetString( "saberModel" );
 			model.ToLower( );
@@ -56,6 +64,7 @@ static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, i
 			idStr	   stem = meshes.GetString( model );
 			const bool invisible =
 				model == "models/weapons2/noweap/noweap.glm" && data.GetFloat( "saberLength", "32" ) == 0;
+			SaberBladeLimits( data, invisible );
 			if ( !invisible && !stem.Length( ) ) {
 				stem = "sab_" + name;
 				meshes.Set( model, stem );
@@ -79,7 +88,15 @@ static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, i
 						continue;
 					}
 					if ( !sounds.FindKey( value ) ) {
-						const idStr sound = va( "sab_audio_%d", sounds.GetNumKeyVals( ) );
+						// Existing receipts reuse numbered sound jobs. Additional
+						// default cues must not renumber the authored samples.
+						idStr sound;
+						if ( k < authoredFields ) {
+							sound = va( "sab_audio_%d", authoredSounds++ );
+						} else {
+							sound = "sab_default_" + entry->GetKey( );
+							sound.ToLower( );
+						}
 						sounds.Set( value, sound );
 						jobs += va( "sound %s %s\n", value.c_str( ), sound.c_str( ) );
 					}

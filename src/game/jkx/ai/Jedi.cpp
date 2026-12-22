@@ -4655,7 +4655,7 @@ static bool LightningHandsFree( const idDict &args ) {
 bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	// Direct counters and autonomous requests share WP_ForcePowerUsable's
 	// hold check before facing or asking the opponent for a reaction.
-	static const jkx::forceActionSP_t action[] = { jkx::forceActionSP_t::PushPull,	jkx::forceActionSP_t::PushPull,
+	static const jkx::forceActionSP_t action[] = { jkx::forceActionSP_t::Push,		jkx::forceActionSP_t::Pull,
 												   jkx::forceActionSP_t::Speed,		jkx::forceActionSP_t::Grip,
 												   jkx::forceActionSP_t::Lightning, jkx::forceActionSP_t::Throw };
 	static_assert( sizeof( action ) / sizeof( action[ 0 ] ) == FORCE_POWER_COUNT );

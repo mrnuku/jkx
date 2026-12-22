@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "../jk3sp/weapon/Combat.h"
+#include "../mp/SaberLoadout.h"
 #include "../gamesys/Animation.h"
 #include "../gamesys/Jump.h"
 #include "../ai/AlertEvents.h"
@@ -715,6 +716,13 @@ static void SaberCommand( const idCmdArgs &cmd ) {
 				const int rank = actor->spawnArgs.GetInt( "saber_offense" );
 				saberStyle.SetInteger( CycleSaberStyleJK2( saberStyle.GetInteger( ), rank ) );
 			}
+		} else if ( color && actor && !gameLocal.isMultiplayer && actor->GetGameTitle( ) == GAME_JK2 &&
+					cmd.Argc( ) >= 2 ) {
+			// Svcmd_SaberColor_f leaves the previous color on an unknown name.
+			const char *value = cmd.Argv( 1 );
+			if ( idStr::Icmp( value, "random" ) && !idStr::Icmp( value, PickupSaberColorJK3( value ) ) ) {
+				saberColor.SetString( value );
+			}
 		} else if ( color && cmd.Argc( ) == 2 ) {
 			saberColor.SetString( cmd.Argv( 1 ) );
 		} else if ( color ) {
@@ -756,6 +764,15 @@ idVec3 jkx::SaberNameTint( const char *name ) {
 }
 
 static idVec3 SaberTint( const idPlayer &player, int slot = 1, int blade = 1 ) {
+	if ( gameLocal.isMultiplayer && player.GetGameTitle( ) == jkx::GAME_JK2 ) {
+		// ClientUserinfoChanged publishes color1 for every player, including
+		// bots. Never apply the local campaign preference to a remote blade.
+		const idDict *info	= gameLocal.GetUserInfo( player.entityNumber );
+		const int	  color = info ? info->GetInt( "color1", "4" ) : 4;
+		const int	  team	= player.team == TEAM_MARINE ? 0 : player.team == TEAM_STROGG ? 4 : -1;
+		return jkx::SaberNameTint(
+			jkx::bladeColors[ jkx::SaberColorMP( color, gameLocal.IsTeamGame( ), team, false ) ] );
+	}
 	const char *name = jkx::EquippedSaber( &player )
 						   ? player.spawnArgs.GetString( va( "sab_color%d_%d", slot, blade ), "yellow" )
 						   : saberColor.GetString( );
@@ -976,7 +993,7 @@ void jkxWeaponSaber::Think( ) {
 			flight == FLIGHT_HELD || ( offhand && offhandHandle >= 0 && owner->spawnArgs.GetInt( "sab_mask2" ) );
 		jkx::UpdateHeldSaberHum(
 			*owner, viewModel,
-			held && bladeExtending && owner->health > 0 &&
+			held && bladeExtending && owner->health > 0 && !owner->spawnArgs.GetBool( "sab_removed" ) &&
 				( !def || ( ( owner->spawnArgs.GetInt( "sab_mask1" ) || owner->spawnArgs.GetInt( "sab_mask2" ) ) &&
 							idStr::Icmp( def->GetString( "saberType" ), "SABER_SITH_SWORD" ) ) ),
 			loop );
@@ -2064,6 +2081,7 @@ void jkxWeaponSaber::RestorePlayerStyle( const idDict &state ) {
 	idPlayer *actor = gameLocal.GetLocalPlayer( );
 	if ( jkx::AcademySaber( actor ) ) {
 		jkx::CopySaberState( state, actor->spawnArgs );
+		jkx::ReloadSaberData( *actor, &state != &actor->spawnArgs );
 		if ( &state != &actor->spawnArgs && state.FindKey( "sab_primary" ) ) {
 			idDict	 &args	= actor->spawnArgs;
 			const int known = jkx::SaberStylesKnown( args );
@@ -2838,6 +2856,18 @@ bool jkxWeaponSaber::UpdateHandMount( ) {
 		return false;
 	}
 	const idDict *def = jkx::EquippedSaber( owner );
+	if ( jkx::AcademySaber( owner ) ) {
+		if ( owner->spawnArgs.GetBool( "sab_removed" ) ) {
+			ClearAdditionalBlades( );
+			hilt->Hide( );
+			spawnArgs.SetBool( "hiltRemoved", true );
+			return false;
+		}
+		if ( spawnArgs.GetBool( "hiltRemoved" ) && flight == FLIGHT_HELD && !IsHidden( ) && status != WP_HOLSTERED ) {
+			hilt->Show( );
+			spawnArgs.Delete( "hiltRemoved" );
+		}
+	}
 	if ( offhandPose ) {
 		const idDict *offhand = jkx::EquippedSaber( owner, 2 );
 		if ( !offhand || idStr::Icmp( offhandPose->ModelDef( )->GetName( ), offhand->GetString( "hilt" ) ) ) {
