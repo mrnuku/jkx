@@ -5543,3 +5543,12 @@ static_assert( !jkx::BeamChild( 0.83f ) && jkx::BeamChild( 0.84f ) );
 #include "NavigationRelocationTest.inl"
 #include "HazardTest.inl"
 #include "ForceAllocationJK3MPTest.inl"
+
+#include "../../../src/game/jkx/gamesys/ClientFrame.h"
+static_assert( jkx::FrameDamage( jkx::FrameDamage( 0, 3, 5 ), 0, 4 ) == 12 );
+static_assert( jkx::FrameDamage( 200, 1, 2147483647 ) == 255 );
+static_assert( jkx::FrameDamage( 254, 2147483647, 0 ) == 255 );
+static_assert( jkx::ClientWorldEffects( false, false, false ) );
+static_assert( jkx::ClientWorldEffects( true, false, false ) );
+static_assert( !jkx::ClientWorldEffects( true, true, false ) );
+static_assert( !jkx::ClientWorldEffects( true, false, true ) );

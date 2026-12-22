@@ -6168,6 +6168,15 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 			idEvent::ServiceEvents();
 		}
 
+		if ( !competitiveGameplayFrozen && ( !isMultiplayer || isServer ) ) {
+			for ( int i = 0; i < numClients; ++i ) {
+				idPlayer *client = GetClientByNum( i );
+				if ( client ) {
+					client->ClientEndFrame( );
+				}
+			}
+		}
+
 		// nrausch: player could have been deleted in an event
 		player = GetLocalPlayer();
 
@@ -6209,17 +6218,8 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 
 		// do multiplayer related stuff
 		if ( isMultiplayer ) {
-			// Raven batches health and armor loss once per player at the end of the frame.
-			if ( isServer ) {
-				if ( gameTitle != jkx::TITLE_UNSET ) {
-					jkx::UpdateServerSettings( gameTitle, false );
-				}
-				for ( int i = 0; i < numClients; ++i ) {
-					idPlayer *player = GetClientByNum( i );
-					if ( player && player->IsType( jkxMultiplayerPlayer::Type ) ) {
-						static_cast<jkxMultiplayerPlayer *>( player )->DamageFeedbackMP( );
-					}
-				}
+			if ( isServer && gameTitle != jkx::TITLE_UNSET ) {
+				jkx::UpdateServerSettings( gameTitle, false );
 			}
 			mpGame.Run( );
 			CheckAutoExecAfterMapLoad();
