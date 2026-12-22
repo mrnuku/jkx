@@ -357,6 +357,7 @@ protected:
 	void BobaBehaviorJK3MP( );
 	bool InfantryBehaviorJK3MP( );
 	bool InfantryPatrolJK3MP( );
+	bool JediJumpingJK3MP( idEntity *goal );
 	bool JediTryJumpJK3MP( idEntity *target, const idVec3 &spot );
 	void BobaFlyJK3MP( idEntity &target, const idVec3 &spot, bool visible );
 	void BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool visible, bool sniper );

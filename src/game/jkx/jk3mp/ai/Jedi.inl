@@ -5,14 +5,35 @@
 #include "../../ai/JediDirection.h"
 #include "../../ai/JediJump.h"
 
-bool jkxNPC::JediTryJumpJK3MP( idEntity *target, const idVec3 &spot ) {
-	const int now = gameLocal.time;
-	if ( spawnArgs.GetBool( "no_acrobatics" ) || !jkx::TimerDone( spawnArgs, "jumpChaseDebounce", now ) ||
-		 ( target && target->IsType( idActor::Type ) && !target->GetPhysics( )->HasGroundContacts( ) ) ) {
+bool jkxNPC::JediJumpingJK3MP( idEntity *goal ) {
+	if ( !spawnArgs.FindKey( "forceJumpChasing" ) ) {
 		return false;
 	}
-	const char *pose = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
-	if ( !idStr::Icmpn( pose, "BOTH_ROLL_", 10 ) || !idStr::Icmpn( pose, "BOTH_KNOCKDOWN", 14 ) ) {
+	if ( physicsObj.OnGround( ) ) {
+		spawnArgs.Delete( "forceJumpChasing" );
+		spawnArgs.Delete( "forceJumpZStart" );
+		return false;
+	}
+	if ( !goal || jkx::TimerDone( spawnArgs, "forceJumpChasing", gameLocal.time ) ) {
+		return false;
+	}
+	jediFocusJK3MP = goal;
+	TurnToward( jkx::ArenaSenseOrigin( *goal ) );
+	return true;
+}
+
+bool jkxNPC::JediTryJumpJK3MP( idEntity *target, const idVec3 &spot ) {
+	const int now = gameLocal.time;
+	if ( spawnArgs.GetBool( "no_acrobatics" ) || !jkx::TimerDone( spawnArgs, "jumpChaseDebounce", now ) ) {
+		return false;
+	}
+	const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	const char		  *pose = legs.AnimFullName( );
+	const bool rolling = !idStr::Icmpn( pose, "BOTH_ROLL_", 10 ) || !idStr::Icmpn( pose, "BOTH_GETUP_BROLL_", 17 ) ||
+						 !idStr::Icmpn( pose, "BOTH_GETUP_FROLL_", 17 );
+	const bool actor   = target && target->IsType( idActor::Type );
+	if ( !jkx::JediJumpGoalJK3MP( actor, actor && target->GetPhysics( )->HasGroundContacts( ),
+								  jk2::InKnockdown( legs, now ), rolling, legs.GetEndTime( ) - now ) ) {
 		return false;
 	}
 	const idVec3			   start = physicsObj.GetOrigin( );
@@ -60,15 +81,25 @@ bool jkxNPC::JediTryJumpJK3MP( idEntity *target, const idVec3 &spot ) {
 		}
 		spawnArgs.SetInt( "forceJumpChasing", now + 2000 + jk2::RandomInteger( gameLocal.random, 1001 ) );
 	} else {
-		MoveToEnemy( );
+		if ( target && target == GetEnemy( ) ) {
+			MoveToEnemy( );
+		}
 		if ( step == jk2::jediChaseStep_t::JUMP && physicsObj.OnGround( ) ) {
 			idVec3 velocity = physicsObj.GetLinearVelocity( );
 			velocity.z		= jkx::normalJumpVelocity;
 			physicsObj.SetLinearVelocity( velocity );
 		}
 	}
+	jediCommandJK3MP	 = true;
+	jediForwardJK3MP	 = 127;
+	jediRightJK3MP		 = 0;
+	move.fl.idealRunning = true;
 	spawnArgs.SetInt( "jumpChaseDebounce", now + 2000 + jk2::RandomInteger( gameLocal.random, 3001 ) );
 	spawnArgs.Delete( "duck" );
+	if ( jediDuckJK3MP ) {
+		SetCombatPointCrouch( false );
+		jediDuckJK3MP = false;
+	}
 	return true;
 }
 
@@ -314,19 +345,16 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 	const jkx::jediEnemyInfo_t info	   = jkx::JediEnemyInfo( *this, target, blade );
 	const int				   reach   = int( info.distance );
 	const idVec3			   spot	   = jkx::ArenaSenseOrigin( target );
-	if ( !jkx::TimerDone( spawnArgs, "forceJumpChasing", now ) ) {
-		if ( !grounded ) {
-			jediFocusJK3MP = &target;
-			JediAttackDecideJK3MP( target, reach );
-			return;
-		}
-		spawnArgs.Delete( "forceJumpChasing" );
-		spawnArgs.Delete( "forceJumpZStart" );
+	if ( JediJumpingJK3MP( &target ) ) {
+		JediAttackDecideJK3MP( target, reach );
+		return;
 	}
-	jediFocusJK3MP		 = &target;
-	const bool enemyMove = move.moveCommand == MOVE_TO_ENEMY;
-	const bool blocked	 = enemyMove && move.goalEntity.GetEntity( ) == &target && move.fl.blocked;
-	const bool contact	 = blocked && move.obstacle.GetEntity( ) == &target;
+	jediFocusJK3MP			 = &target;
+	const bool	 enemyMove	 = move.moveCommand == MOVE_TO_ENEMY;
+	const bool	 blocked	 = enemyMove && move.goalEntity.GetEntity( ) == &target && move.fl.blocked;
+	const bool	 contact	 = blocked && move.obstacle.GetEntity( ) == &target;
+	const bool	 retry		 = blocked && jediBlockedGoalJK3MP.GetEntity( ) == &target;
+	const idVec3 blockedDest = jediBlockedDestJK3MP;
 	if ( !chase && enemyMove ) {
 		StopMove( MOVE_STATUS_DONE );
 	}
@@ -336,7 +364,7 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 			jk2::JediRecentOpponent( now, spawnArgs.GetInt( "enemyLastSeenTime" ),
 									 spawnArgs.GetInt( "seenDuelEnemy" ) == gameLocal.GetSpawnId( &target ) );
 		idVec3 point;
-		if ( chase && grounded && ( recent || JediSightJK3MP( *this, target ) ) && JediWatchPointJK3MP( point ) ) {
+		if ( ( recent || JediSightJK3MP( *this, target ) ) && JediWatchPointJK3MP( point ) ) {
 			idAngles desired = ( point - jk2::ActorHeadSpot( *this ) ).ToAngles( );
 			desired.Normalize360( );
 			if ( jk2::JediFacingEnemy( desired.yaw, idMath::AngleNormalize360( move.current_yaw ), desired.pitch,
@@ -352,8 +380,9 @@ void jkxNPC::JediPursueJK3MP( idEntity &target ) {
 			JediPursuitSpeechJK3MP( *this, target, reach, true );
 			return;
 		}
-		if ( chase && grounded && hunt == jk2::jediHunt_t::TRY_BLOCKED_DEST &&
-			 jediBlockedGoalJK3MP.GetEntity( ) == &target && JediTryJumpJK3MP( NULL, jediBlockedDestJK3MP ) ) {
+		// A route request may clear the obstruction. Combat retries the
+		// previous destination without FollowLeader's timer reset.
+		if ( retry && JediTryJumpJK3MP( NULL, blockedDest ) ) {
 			return;
 		}
 	}
