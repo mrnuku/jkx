@@ -5074,3 +5074,11 @@ and blade-contact rules unchanged.
 The early Academy archive d71d53e8 lacks WP_SaberRadiusDamage. Raven's later drop in OpenJK 14cea156 and 260c59c2 distinguish code/game/wp_saber.cpp:4474 from codemp/game/w_saber.c:3751. SP skips Rancor and Wampa victims. MP skips every held victim. JKX checks the reciprocal live capture before damage and impulse, keeping SP Sand Creature victims eligible. Outcast does not enter the Academy profile path. This closes the missing dependency of a9bc9adc4 at source level.
 
 Arena players and NPCs share the impulse calculation. Native physics receives velocity and each actor owns its own recovery. See [arena throw recovery](jkx-npc-source-inventory.md#n9-arena-throw-recovery). Release 5C2314EF4646 matched the staged DLL. Combat policy and saber sweep fixtures passed. Live mid-capture splash and remote get-up playback remain unverified.
+
+## S9 Reliable Push pressure
+
+For saber.lock-pressure the Raven two-hits-per-rank rule stays separate from Q4 command delivery. RunFrame processes reliable events before the paired Think. Both MP players submit Push through ApplyImpulseCommand. Only attack taps sampled during Think need a slot-order adjustment. The old prediction put slot 1's winning preview 16 ms late after correcting for network delivery. Academy NPCs still submit authoritative pressure directly.
+
+JK2MP Vulkan two-client Pit lower landing, build AA8C8913DC40. Three casts each spent 20 with 1500 ms cooldowns. The final debit gave 62 on the server and 63 on the owner across a regeneration pulse. Both had 63 at frame 2081. The updated checker passed the recorded logs for every debit, matched balances after delivery, release 1 at 33264 server and 33312 owner (16 ms after their respective casts), remote playback, release 5 and recovery. The prior fixture expected no regeneration despite WP_ForcePowersUpdate. No Academy live lock claim or new complete sequence credit.
+
+The final D9E727F67933 linked and staged modules matched. A fresh two-client Vulkan run passed the complete Push fixture. Both peers spent to 80 and 71. BOTH_CCWCIRCLEBREAK started 16 ms after the winning cast on each peer, with releases 4 and 7 replicated. The largest player baseline used 3175 of 4096 bits.

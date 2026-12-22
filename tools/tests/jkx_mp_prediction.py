@@ -143,6 +143,34 @@ def breakable_sample(label):
     return "\n".join(commands + [f"echo END_BREAKABLE_{label}", ""])
 
 
+def check_lock_cost(trace, pushes):
+    # WP_ForcePowersUpdate allows regeneration between pressure taps.
+    # Check the immediate debit against the previous command, before
+    # the current command can receive its own regeneration pulse.
+    energy = {int(frame): int(value) for frame, value in re.findall(
+        r"JKX_MOVE client=1 life=\d+ frame=(\d+) replay=0 .*?energy=(\d+) ", trace)}
+    for tick, remaining, _ in pushes:
+        frame = int(tick) // 16
+        if energy.get(frame - 1) != int(remaining) + 20:
+            raise RuntimeError(f"Incorrect lock cost at {tick}: {energy.get(frame - 1)} -> {remaining}")
+    return energy
+
+
+def check_lock_regeneration(data, local, pushes, predicted):
+    authority = check_lock_cost(data, pushes)
+    owner = check_lock_cost(local, predicted)
+    for server, client in zip(pushes, predicted, strict=True):
+        # A reliable impulse can straddle a regeneration pulse. Compare the
+        # resulting balance at the same command after both debits instead.
+        first, last = sorted((int(server[0]) // 16, int(client[0]) // 16))
+        pulses = (last - first + 12) // 13
+        if abs(int(server[1]) - int(client[1])) > pulses:
+            raise RuntimeError(f"Unexpected Force difference {server} vs {client}")
+        for frame in range(last + 8, last + 11):
+            if frame not in authority or authority[frame] != owner.get(frame):
+                raise RuntimeError(f"Lock Force at {frame}: {authority.get(frame)} vs {owner.get(frame)}")
+
+
 def check_breakables(authority, client, academy):
     starts = re.findall(r"JKX_SIEGE_BREAK entity=motion_(\w+) time=(\d+) delay=(\d+)", authority)
     opens = re.findall(r"JKX_SIEGE_OPEN entity=motion_(\w+) time=(\d+) hidden=1 contents=0", authority)
@@ -166,7 +194,8 @@ def check_breakables(authority, client, academy):
 
 
 def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False, sentry=False, rifle=False, stores=False,
-          use_brush=False, fallers=False, world_movers=False, panel_shield=False, *, lightning_fanout=False):
+          use_brush=False, fallers=False, world_movers=False, panel_shield=False, *, lightning_fanout=False,
+          lock_push=False):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
@@ -221,10 +250,10 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
                    f'"origin" "{x+320:g} {y+180:g} {z+280:g}"\n' + '}\n')
     # Face both other corners regardless of the native spawn draw.
     starts = [(0, -48, 120), (0, 48, 240), (-80, 0, 0)] if fanout else [(0, -48, 90), (0, 48, 270)]
-    if lightning_fanout:
-        # Center the same triangle on the lower landing (x=96..352, floor z=8).
-        # Lightning knockback can push a living target off the raised walkway
-        # and below the arc before the last pulse, even without movement input.
+    if lightning_fanout or lock_push:
+        # Keep the original spawn spacing on the lower landing (x=96..352, floor z=8).
+        # Lightning pulses and saber cuts before lock entry can knock a living
+        # opponent off the raised walkway, 184 units below the next attack.
         x, y, z = x - 48, y - 8, z - 184
     if sentry:
         # Keep both players on the upper walkway, clear of the 184-unit drop.
@@ -2833,6 +2862,8 @@ def run(args):
         arena_name = MAP + ("_sentry_" + ("clear" if args.sentry == "reject" else args.sentry) if args.sentry else "_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if three_spawns else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
         if args.fanout:
             arena_name = MAP + "_lightning"
+        elif args.lock == "push":
+            arena_name = MAP + "_lock_push"
         elif args.outcast_teams:
             arena_name = "jk2/ffa_raven"
         elif args.academy_stores:
@@ -2876,7 +2907,8 @@ def run(args):
             directory = RUNTIME / "jkx/maps/jk2"
             fixture = arena((directory / "pit.map").read_text(), walls, rear, three_spawns, args.bacta or args.binoculars == "selector",
                             args.binoculars in ("pickup", "selector"), args.sentry, args.academy_pickup, args.academy_stores,
-                            args.use_brush, args.fallers, args.world_movers, lightning_fanout=args.fanout)
+                            args.use_brush, args.fallers, args.world_movers, lightning_fanout=args.fanout,
+                            lock_push=args.lock == "push")
             if args.academy_contact or args.academy_pickup or args.academy_stores:
                 directory = RUNTIME / "jkx/maps/jk3"
                 directory.mkdir(exist_ok=True)
@@ -3135,21 +3167,28 @@ def run(args):
                     else:
                         commands.extend(["set in_movementProbe _forward", "set in_presentationViewProbeAttack 1",
                                          "waitMsec 320"])
-                    commands.extend(['set in_movementProbe ""', "waitMsec 940"])
+                    if args.lock != "push":
+                        commands.extend(['set in_movementProbe ""', "waitMsec 940"])
                     if args.lock == "disconnect":
                         (game / "depart.cfg").write_text("waitMsec 100\nexec depart.cfg\n")
                         (game / "rejoined.cfg").write_text("waitMsec 2500\necho REJOINED\nopenq4_reportMPState\n")
                         commands.append("exec depart.cfg")
                     elif args.lock == "push":
-                        # Keep attacking until a real lock is visible. Wall-clock delays
-                        # can otherwise spend the first Push before either actor locks.
-                        (game / "lock.cfg").write_text("waitMsec 100\nexec lock.cfg\n")
+                        # Alternate planted swings with approach steps. Staying in
+                        # forward run repeats a vertical cut outside the idle guard.
+                        (game / "lock.cfg").write_text(
+                            'set in_movementProbe ""\nwaitMsec 1000\n'
+                            'set in_movementProbe _forward\nwaitMsec 320\nexec lock.cfg\n')
                         commands.append("exec lock.cfg")
                     elif args.lock == "timeout":
                         commands.extend(["waitMsec 4000", "set in_presentationViewProbeAttack 0", "waitMsec 30000"])
                     else:
                         commands.extend(["set in_presentationViewProbeAttack 1", "waitMsec 200",
                                          "set in_presentationViewProbeAttack 0", "waitMsec 200"] * 75)
+                elif args.lock == "push":
+                    # Meet the approach with a planted cut. Holding attack
+                    # supplies contact without tapping for lock pressure.
+                    commands.append("set in_presentationViewProbeAttack 1")
                 elif args.lock == "disconnect":
                     (game / "resume.cfg").write_text("waitMsec 100\nexec resume.cfg\n")
                     commands.append("exec resume.cfg")
@@ -3816,7 +3855,8 @@ def run(args):
                     following = game / f"lock{step + 1}.cfg"
                     following.write_text(f"waitMsec 100\nexec {following.name}\n")
                     pending = game / "pending.cfg"
-                    pending.write_text("set in_presentationViewProbeAttack 0\nwaitMsec 250\necho LOCK_FIRE\n_impulse54\n"
+                    pending.write_text('set in_movementProbe ""\nset in_presentationViewProbeAttack 0\n'
+                                       "waitMsec 250\necho LOCK_FIRE\n_impulse54\n"
                                        f"waitMsec 100\nexec {following.name}\n")
                     pending.replace(gate)
                     end = time.monotonic() + 25
@@ -4262,11 +4302,11 @@ def run(args):
                 first_lock = local.index("JKX_LOCK slot=1 ")
                 initial = re.findall(r"JKX_CAST slot=1 .*?replay=0 impulse=54 energy=(\d+)", local[:first_lock])
                 expected = [energy for _, energy, _ in server_pushes]
-                observed = initial + [energy for _, energy, _ in predicted]
-                if (expected not in (["80", "60"], ["80", "60", "40"]) or observed != expected or initial
-                        or "JKX_SHOVE" in data or "JKX_HAND slot=1" in data
-                        or not re.search(rf"JKX_MOVE client=1 .*?replay=0 .*energy={expected[-1]} ", local[first_lock:])):
+                if (len(expected) not in (2, 3) or expected[0] != "80" or predicted[0][1] != "80"
+                        or len(predicted) != len(expected) or initial
+                        or "JKX_SHOVE" in data or "JKX_HAND slot=1" in data):
                     raise RuntimeError(f"Incorrect lock reconciliation {initial}, {predicted}, {server_pushes}")
+                check_lock_regeneration(data, local, server_pushes, predicted)
                 print("Lock Push", server_pushes, "predicted before lock", initial, "during", predicted)
             if args.lock == "timeout":
                 if not ticks or not 10000 <= ticks[-1] - started < 10032 or releases[0][1] != releases[1][1]:

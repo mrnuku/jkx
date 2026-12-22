@@ -3866,11 +3866,11 @@ bool jkxSaberMoveController::PushSaberLock( int rank ) {
 	// The impulse replay supplies unacknowledged pressure after every snapshot.
 	// The 1500 ms cooldown exceeds the command replay window.
 	if ( gameLocal.isClient ) {
-		const idPlayer *local = gameLocal.GetLocalPlayer( );
-		const idActor  *other = partner.GetEntity( );
-		lockPushTime = local && other
-						   ? LockTapTime( gameLocal.time, gameLocal.msec, local->entityNumber, other->entityNumber )
-						   : gameLocal.time;
+		// RunFrame delivers reliable impulses before either player's Think.
+		// Only attack button edges depend on which fighter resolves first.
+		// Delaying the second fighter's Push by one tick would also delay
+		// the predicted break and both animation deadlines.
+		lockPushTime = gameLocal.time;
 		lockPushHits = hits;
 	} else {
 		saberLockHits += hits;
