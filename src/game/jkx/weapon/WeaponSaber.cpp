@@ -3350,12 +3350,7 @@ void jkxWeaponSaber::PresentBlade( ) {
 
 bool jkxWeaponSaber::ReadAttackingBlade( idVec3 &base, idVec3 &tip ) {
 	trace_t trace;
-	return flight == FLIGHT_HELD &&
-		   ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_START ||
-			 saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
-			 saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL ||
-			 saberMoves.Phase( ) == jkxSaberMoveController::PHASE_TRANSITION ) &&
-		   TraceBlade( base, tip, trace );
+	return flight == FLIGHT_HELD && saberMoves.AttackingBlade( ) && TraceBlade( base, tip, trace );
 }
 
 bool jkxWeaponSaber::TraceBlade( idVec3 &base, idVec3 &tip, trace_t &trace ) {

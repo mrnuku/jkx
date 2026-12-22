@@ -41,6 +41,11 @@ constexpr bool PullMoveJK3SP( saberMoveName_t move ) {
 	return move == LS_PULL_ATTACK_STAB || move == LS_PULL_ATTACK_SWING;
 }
 
+constexpr bool JediKickRangeJK3( float height, float horizontalSquared, float width, float enemyWidth ) {
+	const float reach = 16.0f + 8.0f + 1.5f * ( width + enemyWidth );
+	return height > -32.0f && height < 32.0f && horizontalSquared <= reach * reach;
+}
+
 constexpr saberMoveName_t KickAxisJK3SP( float front, float right ) {
 	if ( front > -0.5f && front < 0.5f ) {
 		return right > 0.5f ? LS_KICK_R : right < -0.5f ? LS_KICK_L : LS_NONE;

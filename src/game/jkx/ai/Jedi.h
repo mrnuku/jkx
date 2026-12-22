@@ -232,6 +232,9 @@ private:
 	bool CultistDestroyer( ) const;
 	void DestroyerAttackJK3( idEntity &opponent );
 	void DestroyerFinishJK3( );
+	bool DecideKickJK3( idEntity &opponent, bool multi );
+	bool PlayQueuedKickJK3( );
+	bool TryKataJK3( bool focus );
 	bool TrySpecialJK3( idEntity &opponent );
 	void ScepterDamageJK3( bool slam );
 	void EndSpecialJK3( );

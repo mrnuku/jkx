@@ -1490,3 +1490,45 @@ sustained wall tangent, release and reversal test. Presentation owns the MP
 speed-burst skin. Outcast's AT-ST cheat is outside ordinary match qualification.
 J9 must observe near misses, failed parries, difficulty, save continuity, actual
 damage suppression, remote recovery and absence of duplicate feedback on Vulkan.
+
+## J5 attack requests and contact
+
+**Source review.** Compare 85f5846 and d71d53e campaign AI_Jedi.cpp
+(Jedi_AttackDecide, Jedi_AdjustSaberAnimLevel and Jedi_CombatTimersUpdate),
+Academy Jedi_DecideKick, Jedi_CheckKataAttack and Jedi_Attack, and codemp
+NPC_AI_Jedi.c 1327-1410, 1481-1528, 4012-4413, 5114, 5255 and 6040-6082.
+The active MP path runs NPC_combat.c ShootThink and WeaponThink before
+bg_saber.c 3262-3358 and w_saber.c CheckSaberDamage. The maintained OpenJK
+trees retain the distinction between an attack request and the accepted move.
+Outcast MP has no corresponding autonomous Jedi NPC loop. Its players and
+bots retain their existing command and saber decisions.
+
+**Decision owners.** The two campaigns and Academy arena share parry and
+broken-guard responses from JediEvents.h. Advancing on a knockaway consumes
+no ordinary parry rolls. The arena preserves the confirmed guard quadrant
+across deadline expiry and keeps a hit pending until weapon recovery. A hit,
+a parry and a deflected bolt have separate consequences. Server chatter
+uses the instance and team clocks and the converted Jedi voice bank.
+
+Academy campaign kick selection now shares the player target scan. Queued
+kicks wait for a ready move. Kata eligibility and the hilt override precede
+ordinary attack playback. Outcast keeps its own lock pressure rule. In the
+arena, airborne steering, style debounce, idle gesture, guarding and recovery
+feed a single server controller. Server damage samples the authored hand
+and hilt sockets. Clients derive hilt and blade presentation from their own
+poses and receive ignition changes through native entity events, including
+on entering visibility. Snapshot fields and campaign save layouts are unchanged.
+
+**Batch evidence.** LLVM 23.1.7 Release, fresh warm resolver diagnostics,
+native combat policy and RBSP fixtures passed. Specialist job checks verified
+five profile records and nine additional cues each for four saber profiles.
+The native arena job staged 931 files. The staged socket check found all six blade joints across five equipped hilts and four actor rigs. Linked and staged DLL SHA-256 was
+EDB8D34BCCD64CC8A259AF6ED2CBA656E32536741BE7C7102C919A6FF601A05B.
+
+**Open checks.** J6 owns Drain versus close kicks, interruption and Force
+resource gates. J7 owns stance-specific chains, paired arena NPC locks,
+thrown hilt interception and flight. J9 must check guard and wound ordering
+against a human and another NPC, animated hilt alignment, taunt interruption,
+remote impacts, visibility re-entry, save continuity and JK2 regressions.
+Current NPC guards use body contacts. A lock-won condition alone does not
+prove that an NPC pair can enter or win a lock. No live result is claimed.

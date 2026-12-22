@@ -9,7 +9,7 @@ struct jediClashResponse_t {
 
 // Jedi_CombatTimersUpdate. Advance on a knockaway with a faster cut.
 // Ordinary parries make independent decisions about distance and stance.
-template<class Random> constexpr jediClashResponse_t JediParrySP( Random &draw, bool advance ) {
+template<class Random> constexpr jediClashResponse_t JediParryResponse( Random &draw, bool advance ) {
 	if ( advance ) {
 		return { 1, -1 };
 	}
@@ -19,7 +19,7 @@ template<class Random> constexpr jediClashResponse_t JediParrySP( Random &draw, 
 }
 
 // A guard break forces a stronger stance. Back off further if disarmed.
-template<class Random> constexpr jediClashResponse_t JediBlockedSP( Random &draw, bool broken, bool inFlight ) {
+template<class Random> constexpr jediClashResponse_t JediBlockedResponse( Random &draw, bool broken, bool inFlight ) {
 	if ( broken ) {
 		return { inFlight ? -5 : -2, 1 };
 	}

@@ -108,7 +108,7 @@ template<class Random> inline bool JediStartBackOffJK3( Random &random, int rank
 }
 
 namespace jkx {
-inline int JediSaberStyleJK3( int current, int requested, int known, int fixed ) {
+constexpr int JediSaberStyleJK3( int current, int requested, int known, int fixed ) {
 	const int style = fixed ? fixed : requested < 1 ? 1 : requested > 7 ? 7 : requested;
 	return known & ( 1 << style ) ? style : current;
 }

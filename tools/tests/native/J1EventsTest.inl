@@ -1,4 +1,4 @@
-#include "../../../src/game/jkx/sp/ai/JediEvents.h"
+#include "../../../src/game/jkx/ai/JediEvents.h"
 
 namespace {
 struct jediClashDraw_t {
@@ -15,9 +15,9 @@ struct jediClashDraw_t {
 
 constexpr bool JediClashDrawsSP( ) {
 	jediClashDraw_t				   forced;
-	const jkx::jediClashResponse_t advance = jkx::JediParrySP( forced, true );
-	const jkx::jediClashResponse_t broken  = jkx::JediBlockedSP( forced, true, false );
-	const jkx::jediClashResponse_t lost	   = jkx::JediBlockedSP( forced, true, true );
+	const jkx::jediClashResponse_t advance = jkx::JediParryResponse( forced, true );
+	const jkx::jediClashResponse_t broken  = jkx::JediBlockedResponse( forced, true, false );
+	const jkx::jediClashResponse_t lost	   = jkx::JediBlockedResponse( forced, true, true );
 	if ( forced.bounds || advance.aggression != 1 || advance.style != -1 || broken.aggression != -2 ||
 		 broken.style != 1 || lost.aggression != -5 || lost.style != 1 ) {
 		return false;
@@ -25,13 +25,13 @@ constexpr bool JediClashDrawsSP( ) {
 	for ( int i = 0; i < 3; ++i ) {
 		for ( int j = 0; j < 2; ++j ) {
 			jediClashDraw_t				   blockRoll{ 0, i, j };
-			const jkx::jediClashResponse_t block = jkx::JediBlockedSP( blockRoll, false, true );
+			const jkx::jediClashResponse_t block = jkx::JediBlockedResponse( blockRoll, false, true );
 			if ( blockRoll.bounds != 32 || block.aggression != ( i ? 0 : -1 ) || block.style != ( j ? 0 : 1 ) ) {
 				return false;
 			}
 			if ( i < 2 ) {
 				jediClashDraw_t				   parryRoll{ 0, i, j };
-				const jkx::jediClashResponse_t parry = jkx::JediParrySP( parryRoll, false );
+				const jkx::jediClashResponse_t parry = jkx::JediParryResponse( parryRoll, false );
 				if ( parryRoll.bounds != 22 || parry.aggression != ( i ? 0 : -1 ) || parry.style != ( j ? 0 : -1 ) ) {
 					return false;
 				}

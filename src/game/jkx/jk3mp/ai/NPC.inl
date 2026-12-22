@@ -11,6 +11,16 @@ static idCVar			g_npcspskill( "g_npcspskill", "0", CVAR_GAME | CVAR_INTEGER | CV
 									  "Academy multiplayer NPC difficulty", 0, 2 );
 static const idEventDef EV_NPCBeginJK3MP( "<npcBeginJK3MP>" );
 
+jkxSaberMoveController &jkxNPC::ArenaSaberMoves( ) {
+	// Each controller owns sixteen blade histories and collision models.
+	// Only allocate those for arena actors that actually carry a saber.
+	if ( !arenaSaberMoves.get( ) ) {
+		arenaSaberMoves.reset( new jkxSaberMoveController );
+		arenaSaberMoves->Reset( );
+	}
+	return *arenaSaberMoves;
+}
+
 bool jkxNPC::SaberActiveJK3MP( bool automatic, bool active ) {
 	if ( !gameLocal.isServer ||
 		 jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3MP || health <= 0 ||
@@ -18,6 +28,11 @@ bool jkxNPC::SaberActiveJK3MP( bool automatic, bool active ) {
 		return false;
 	}
 	const int  now	= gameLocal.time;
+	if ( automatic && active && spawnArgs.GetInt( "forceHandExtend" ) == jkx::handExtendJediTauntJK3MP &&
+		 spawnArgs.GetInt( "forceHandExtendTime" ) - now > 200 ) {
+		spawnArgs.Delete( "forceHandExtend" );
+		spawnArgs.Delete( "forceHandExtendTime" );
+	}
 	const bool busy = spawnArgs.GetInt( "saberLockTime" ) >= now || spawnArgs.GetInt( "duelTime" ) >= now ||
 					  spawnArgs.GetInt( "forceHandExtend" ) || spawnArgs.GetInt( "weaponUntil" ) > now;
 	const bool lit	= spawnArgs.GetBool( "saber_active" );
@@ -27,6 +42,7 @@ bool jkxNPC::SaberActiveJK3MP( bool automatic, bool active ) {
 		return false;
 	}
 	spawnArgs.SetBool( "saber_active", !lit );
+	ServerSendInstanceEvent( lit ? EVENT_SABER_OFF : EVENT_SABER_ON, NULL, false, -1 );
 	if ( lit && !automatic ) {
 		spawnArgs.SetInt( "weaponUntil", now + 400 );
 	}
@@ -128,6 +144,7 @@ void jkxNPC::Event_BeginJK3MP( ) {
 	spawnArgs.SetInt( "respawnTime", gameLocal.time );
 	jkx::InitNPCLoadout( *this, jkx::gameVariant_t::JK3MP );
 	if ( jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER ) {
+		ArenaSaberMoves( );
 		jkx::JediClearTimers( spawnArgs, jkx::gameVariant_t::JK3MP, gameLocal.time );
 	}
 	// NPC_Begin binds NPC_PainFunc once after weapon selection. A later
@@ -432,6 +449,10 @@ void jkxNPC::DroidHeadOffJK3MP( ) {
 }
 
 bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( ( event == EVENT_SABER_ON || event == EVENT_SABER_OFF ) && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		spawnArgs.SetBool( "saber_active", event == EVENT_SABER_ON );
+		return true;
+	}
 	if ( event == EVENT_DROID_HEAD_OFF && GetGameTitle( ) == jkx::GAME_JK3 &&
 		 jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) ) ) {
 		DroidHeadOffJK3MP( );
@@ -452,6 +473,9 @@ void jkxNPC::ClientPredictionThink( ) {
 		DroidLookJK3MP( );
 	}
 	idAI::ClientPredictionThink( );
+	if ( gameLocal.isClient && gameLocal.isNewFrame && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		PresentHiltsJK3MP( );
+	}
 }
 
 void jkxNPC::DroidLookJK3MP( ) {
@@ -579,6 +603,14 @@ void jkxNPC::ThinkJK3MP( ) {
 	if ( !aifl.dead && health > 0 && !IsHidden( ) && gameLocal.time >= nextSenseJK3MP ) {
 		const jkx::specialistMP_t role = jkx::ArenaSpecialist( *this, ForcedMarch( ) );
 		jediFocusJK3MP				   = NULL;
+		jediAttackJK3MP				   = false;
+		jediCounterJK3MP			   = jkx::LS_NONE;
+		jediParriedJK3MP			   = jkx::LS_NONE;
+		if ( spawnArgs.GetInt( "forceHandExtend" ) == jkx::handExtendJediTauntJK3MP &&
+			 spawnArgs.GetInt( "forceHandExtendTime" ) <= gameLocal.time ) {
+			spawnArgs.Delete( "forceHandExtend" );
+			spawnArgs.Delete( "forceHandExtendTime" );
+		}
 		jediRetreatJK3MP			   = false;
 		jediCommandJK3MP			   = false;
 		jediMacroJK3MP				   = false;
@@ -648,5 +680,9 @@ void jkxNPC::ThinkJK3MP( ) {
 						  entityNumber, gameLocal.time );
 	}
 	idAI::Think( );
+	if ( arenaSaberMoves.get( ) ) {
+		arenaSaberMoves->UpdateNPCJK3MP( *this, spawnArgs.GetInt( "saberAnimLevel" ) );
+	}
 	DroidLookJK3MP( );
+	PresentHiltsJK3MP( );
 }

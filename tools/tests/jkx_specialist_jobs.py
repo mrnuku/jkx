@@ -27,6 +27,41 @@ class SpecialistJobs(unittest.TestCase):
             with self.subTest(role=role):
                 stats = dict(re.findall(r'"(\w+)"\s+"(-?\d+)"', actors[role]))
                 self.assertEqual(tuple(stats.get(key) for key in fields), tuple(map(str, values)))
+                if role != "boba_fett":
+                    for cue in ("combat", "taunt", "gloat"):
+                        for variant in range(1, 4):
+                            self.assertIn(f'"snd_{cue}{variant}"', actors[role])
+
+    def test_arena_hilt_sockets(self):
+        declarations = DEST / TASKS["arena-actors"][1]
+        if not declarations.is_file():
+            self.skipTest("Academy arena cast is not staged")
+        cast = declarations.read_text()
+        sabers = (DEST / "def/jk3_sabers.def").read_text()
+        for role, expected in (("reborn_new", [1]), ("reborn_dual", [1, 1]),
+                               ("reborn_staff", [2]), ("cultist_saber", [1])):
+            with self.subTest(role=role):
+                profile = re.search(rf"entityDef\s+jk3_arena_npc_{role}\s*\{{([^}}]+)", cast)
+                self.assertIsNotNone(profile)
+                actor = (DEST / f"models/jk3/arena_npc_{role}.md5mesh").read_text()
+                hilts = dict(re.findall(r'"saber(2?)"\s+"([^"]+)"', profile[1]))
+                self.assertEqual(len(hilts), len(expected))
+                for slot, blades in enumerate(expected):
+                    self.assertIn('"lhang_tag_bone"' if slot else '"rhang_tag_bone"', actor)
+                    name = re.escape(hilts["2" if slot else ""])
+                    definition = re.search(rf"entityDef\s+jk3_saber_{name}\s*\{{([^}}]+)", sabers)
+                    self.assertIsNotNone(definition)
+                    model = re.search(r'"hilt"\s+"([^"]+)"', definition[1])
+                    self.assertIsNotNone(model)
+                    mesh = re.search(rf"model\s+{re.escape(model[1])}\s*\{{\s*mesh\s+(\S+)", sabers)
+                    self.assertIsNotNone(mesh)
+                    joints = (DEST / mesh[1]).read_text().split("joints {", 1)[-1].split("}", 1)[0]
+                    for blade in range(1, blades + 1):
+                        joint = re.search(rf'"blade{blade}_joint"\s+"([^"]+)"', definition[1])
+                        self.assertIsNotNone(joint)
+                        self.assertIn(f'"{joint[1]}"', joints)
+                        self.assertIn(f'"blade{blade}_axis"', definition[1])
+                        self.assertIn(f'"blade{blade}_origin"', definition[1])
 
     def test_audio_and_gait_batches(self):
         for count in (0, 1, 12, 13, 42):

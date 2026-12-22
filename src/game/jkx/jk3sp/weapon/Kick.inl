@@ -50,11 +50,11 @@ bool FlippingJK3SP( const char *clip ) {
 	return InvertedPoseJK3SP( clip );
 }
 
-static float KickRadiusJK3SP( idPlayer &actor ) {
+static float KickRadiusJK3SP( idActor &actor ) {
 	return float( int( actor.GetPhysics( )->GetBounds( )[ 1 ].x * 3.0f + 16 + 24 ) );
 }
 
-static bool KickTargetJK3SP( idPlayer &actor, idEntity *other ) {
+static bool KickTargetJK3SP( idActor &actor, idEntity *other ) {
 	return other && other != &actor && other->IsType( idActor::Type ) && !other->IsHidden( ) && other->health > 0 &&
 		   static_cast<idActor *>( other )->team != actor.team && other->GetBindMaster( ) != &actor;
 }
@@ -64,6 +64,10 @@ saberMoveName_t SelectKickJK3SP( idPlayer &actor, idActor *enemy ) {
 	if ( cmd.upmove < 0 || actor.IsCrouching( ) ) {
 		return LS_NONE;
 	}
+	return AutoKickJK3SP( actor, enemy, actor.viewAngles.yaw, true, &cmd );
+}
+
+saberMoveName_t AutoKickJK3SP( idActor &actor, idEntity *enemy, float yaw, bool multiAllowed, const usercmd_t *cmd ) {
 	const idPhysics	  &body		= *actor.GetPhysics( );
 	const idVec3	   origin	= body.GetOrigin( );
 	const bool		   ground	= body.HasGroundContacts( );
@@ -77,12 +81,12 @@ saberMoveName_t SelectKickJK3SP( idPlayer &actor, idActor *enemy ) {
 							   body.GetClipMask( ), &actor );
 		distance = 4096.0f * trace.fraction;
 	}
-	if ( cmd.rightmove || cmd.forwardmove ) {
-		const saberMoveName_t kick = cmd.rightmove ? ( cmd.rightmove > 0 ? LS_KICK_R : LS_KICK_L )
-												   : ( cmd.forwardmove > 0 ? LS_KICK_F : LS_KICK_B );
-		return AirKickJK3SP( kick, ground, cmd.upmove > 0, flipping, distance, vz );
+	if ( cmd && ( cmd->rightmove || cmd->forwardmove ) ) {
+		const saberMoveName_t kick = cmd->rightmove ? ( cmd->rightmove > 0 ? LS_KICK_R : LS_KICK_L )
+													: ( cmd->forwardmove > 0 ? LS_KICK_F : LS_KICK_B );
+		return AirKickJK3SP( kick, ground, cmd->upmove > 0, flipping, distance, vz );
 	}
-	const idMat3 axes	= idAngles( 0, actor.viewAngles.yaw, 0 ).ToMat3( );
+	const idMat3	axes   = idAngles( 0, yaw, 0 ).ToMat3( );
 	const float	 radius = KickRadiusJK3SP( actor );
 	idEntity	*nearby[ MAX_GENTITIES ];
 	const int count = gameLocal.EntitiesTouchingBounds( &actor, idBounds( origin ).Expand( radius ), MASK_ALL, nearby,
@@ -92,8 +96,8 @@ saberMoveName_t SelectKickJK3SP( idPlayer &actor, idActor *enemy ) {
 	if ( KickTargetJK3SP( actor, enemy ) &&
 		 !jk2::InKnockdown( *enemy->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
 		idVec3		offset = enemy->GetPhysics( )->GetOrigin( ) - origin;
-		const float reach  = 24.0f + 1.5f * ( body.GetBounds( )[ 1 ].x + enemy->GetPhysics( )->GetBounds( )[ 1 ].x );
-		if ( idMath::Fabs( offset.z ) < 32.0f && offset.ToVec2( ).LengthSqr( ) <= reach * reach ) {
+		if ( JediKickRangeJK3( offset.z, offset.ToVec2( ).LengthSqr( ), body.GetBounds( )[ 1 ].x,
+							   enemy->GetPhysics( )->GetBounds( )[ 1 ].x ) ) {
 			offset.Normalize( );
 			single = KickAxisJK3SP( offset * axes[ 0 ], -( offset * axes[ 1 ] ) );
 			if ( !ground ) {
@@ -101,7 +105,11 @@ saberMoveName_t SelectKickJK3SP( idPlayer &actor, idActor *enemy ) {
 			}
 		}
 	}
-	const bool autoSingle = single == LS_NONE;
+	if ( !multiAllowed ) {
+		return single;
+	}
+	// The AI asks for groups only, then tries a single against its actual enemy.
+	const bool autoSingle = cmd && single == LS_NONE;
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *other = nearby[ i ];
 		if ( !KickTargetJK3SP( actor, other ) ) {

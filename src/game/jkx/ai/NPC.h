@@ -5,6 +5,9 @@
 #include "../combat/HitRegion.h"
 
 #include "../weapon/WeaponPresentation.h"
+#include "../weapon/SaberMoveController.h"
+#include "../weapon/SaberPresentation.h"
+#include "../../../idlib/AutoPtr.h"
 
 extern const idEventDef AI_SetNamedEnemy;
 extern const idEventDef AI_HoldAnim;
@@ -33,7 +36,11 @@ class jkxNPC : public idAI {
 public:
 	void BobaFlyStopJK3MP( );
 	bool SaberActiveJK3MP( bool automatic, bool active );
+	jkxSaberMoveController &ArenaSaberMoves( );
+	bool ArenaBladeJK3MP( int index, idVec3 &base, idVec3 &tip );
+	void ReplayEquipmentJK3MP( int clientNum ) const;
 	bool JediParryingJK3MP( ) const;
+	void RecordParryJK3MP( const idVec3 &point );
 	bool JediCanBlockJK3MP( const idVec3 &point, int strength ) const;
 
 	int JediForwardJK3MP( ) const {
@@ -190,7 +197,9 @@ protected:
 
 	enum {
 		EVENT_DROID_LOOK = idAI::EVENT_MAXEVENTS,
-		EVENT_DROID_HEAD_OFF
+		EVENT_DROID_HEAD_OFF,
+		EVENT_SABER_ON,
+		EVENT_SABER_OFF
 	};
 
 	void DroidLookJK3MP( );
@@ -217,6 +226,30 @@ protected:
 	void RateNewEnemyJK3MP( const idEntity &target );
 	void JediErosionJK3MP( );
 	void JediBehaviorJK3MP( );
+	void JediAdjustStyleJK3MP( int requested );
+	void JediCombatEventsJK3MP( );
+	bool JediAttackDecideJK3MP( idEntity &target, int reach );
+	void JediCombatIdleJK3MP( idEntity &target, int reach );
+	void JediFinishAttackJK3MP( );
+	void JediBattleTauntJK3MP( idEntity &target );
+	idAutoPtr<jkxSaberMoveController> arenaSaberMoves;
+
+	struct arenaHilt_t {
+		idAnimator						pose;
+		idVec3							origin;
+		idMat3							axis;
+		qhandle_t						handle = -1;
+		idAutoPtr<jkxSaberPresentation> blades[ 8 ];
+		~arenaHilt_t( );
+	};
+
+	idAutoPtr<arenaHilt_t> arenaHilts[ 2 ];
+	void PresentHiltsJK3MP( );
+	bool PoseHiltJK3MP( int slot, const idDict &def );
+	void ReplayActorEventJK3MP( int clientNum, int event ) const;
+	bool				 jediAttackJK3MP  = false;
+	jkx::saberMoveName_t jediCounterJK3MP = jkx::LS_NONE;
+	jkx::saberMoveName_t jediParriedJK3MP = jkx::LS_NONE;
 	void JediPatrolJK3MP( );
 	void JediPursueJK3MP( idEntity &target );
 	void JediCheckEnemyMovementJK3MP( idEntity &target, float distance );
