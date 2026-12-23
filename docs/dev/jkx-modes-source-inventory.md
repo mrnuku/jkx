@@ -1538,3 +1538,16 @@ D0 follow-up to the [session baseline](#d0-session-identity). Compare Raven JK2M
 * Both arena titles preserve a voluntary spectator's direct choice separately from ranked aliases and scoreboard mode. A previous spawn ID identifies the old target. Re-entry checks the corresponding connection and native disclosure rules again before switching cameras. Manual input cancels a late restore. The native implementation needs no new save or packet fields. OpenJK's session IP bookkeeping is unnecessary with native server connections.
 * Raven cycles from the signed session cursor, including −1 and −2, with wrap at server capacity. JKX bounds the scan even if neither alias can be reached as a slot, preserving the intent of OpenJK's loop protection. Academy counts spectators in Duel rank slots. A rank alone never grants camera access. Siege reinforcement waiting suppresses manual attack and jump transitions. Ordinary client release and camera rate limits remain native.
 * Regression checks cover same-type rule changes, slot reuse, queue carry, alias wrap, rank filtering and disclosure. The two-client foundations probe checks direct follow across a server restart, free camera on jump and fresh admission after disconnect. A retained in-place restart and a reconnect are separate scenarios. Neither proves a different-map asynchronous return or a live Siege wave.
+
+#### D0 restart qualification
+
+JKX `d9c52410b`, Release, LLVM 23.1.7. The linked, packaged and staged game DLLs matched SHA-256 `7769ea781def49fe46c03e5bcb074f7c31dbde1093266128401efc83cdb958f5`. Fresh resolver diagnostics reported no errors. The native `openq4-jk2-combat-policy` and `mp_match_spectator_follow_contract.py` checks passed.
+
+The first Raven probe lost the followed camera at restart. Q4 initially re-enters active players as spectators. The handoff now waits for target readiness before checking camera permission. The fixture asks the owner to play, completes the retry in one life and records the returning client's view before requesting play again.
+
+| Two-client Vulkan run, 1280×720, no induced impairment | Server and client jump retry | Observer slot 1 |
+|---|---:|---|
+| `--foundations jk2/ffa_raven` | 1609 | Followed 0 before and after restart, jumped to free view, rejoined independently |
+| `--foundations jk3/ffa2` | 1663 | Followed 0 before and after restart, jumped to free view, rejoined independently |
+
+Both runs of `tools/tests/jkx_mp_prediction.py` rejected a wrong-case password before identity assignment, retained distinct full-length names and displayed both score rows. Logs are local under `.tmp/jkx/foundations/<arena>/0-0-0/`. Cross-map target loading order, bot replacement and live Siege waiting remain outside this two-client check.
