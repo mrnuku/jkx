@@ -375,7 +375,15 @@ void jkxEWeb::Think( ) {
 			Killed( this, this, 999, vec3_origin, INVALID_JOINT );
 			return;
 		}
-		if ( readyTime < gameLocal.time ) {
+		// EWebThink reads the owner's current buttons. The native weapon
+		// ticks independently, including while BeginMove skips gun input.
+		if ( !jkx::MountedCommandMP( !player->UsingEmplaced( ) && !player->IsInVehicle( ), player->noclip,
+									 gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) ) {
+			attack = false;
+			if ( animState == 1 ) {
+				SetBoneAnim( 0, gameLocal.time );
+			}
+		} else if ( readyTime < gameLocal.time ) {
 			const float ideal = idMath::AngleDelta( player->viewAngles.yaw, baseYaw );
 			yaw += jkx::EWebTurn( idMath::AngleDelta( ideal, yaw ) );
 			pitch = idMath::AngleNormalize180( player->viewAngles.pitch ) * 0.8f;

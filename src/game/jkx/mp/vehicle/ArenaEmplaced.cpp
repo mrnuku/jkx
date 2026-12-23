@@ -158,7 +158,10 @@ idAngles jkxArenaEmplaced::Aim( const idAngles &view ) const {
 }
 
 void jkxArenaEmplaced::Command( jkxMultiplayerPlayer &player, usercmd_t &cmd ) {
-	if ( health <= 0 || !OccupiedBy( player ) ) {
+	const bool reciprocal = occupant.GetEntity( ) == &player && player.emplaced.GetEntity( ) == this;
+	if ( !jkx::MountedUserMP( health, ownerLife, player.predicted.life, player.health, player.spectating,
+							  fl.networkStale || player.fl.networkStale, player.GetInstance( ) == GetInstance( ) ) ||
+		 !jkx::MountedCommandMP( reciprocal, player.noclip, gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) ) {
 		return;
 	}
 	const bool	   academy = GetGameTitle( ) == jkx::GAME_JK3;

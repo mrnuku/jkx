@@ -2694,3 +2694,7 @@ Direct missile damage and physical rebounds use separate clocks. A resting arena
 See [G4 ceiling turret credit](jkx-systems-source-inventory.md#g4-ceiling-turret-credit) for capped weapon credit on the direct turret damage path.
 
 Outcast saber retention now checks which instance owns the cached roll. See [R2 arena command ownership](jkx-network-source-inventory.md#r2-arena-command-ownership).
+
+### R5 stationary input
+
+The two arena gun paths reject commands from stale occupants and the Academy E-Web releases latched fire on input lock. See [R5 stationary command ownership](jkx-network-source-inventory.md#r5-stationary-command-ownership).
