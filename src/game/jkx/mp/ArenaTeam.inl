@@ -216,4 +216,6 @@ void idMultiplayerGame::RequestTeamMP( idPlayer *player, int value, bool forced 
 	}
 	player->ForceScoreboard( request == jkx::teamRequestMP_t::SCOREBOARD, 0 );
 	player->spawnArgs.SetInt( "followRank", jkx::FollowRankMP( request ) );
+	player->spawnArgs.SetInt( "followCursor", -jkx::FollowRankMP( request ) );
+	player->spawnArgs.Delete( "resumeFollow" );
 }

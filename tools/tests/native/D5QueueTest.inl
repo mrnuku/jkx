@@ -20,8 +20,8 @@ static_assert( !jkx::DuelQueueBeforeMP( 0, 3 ) );
 constexpr bool CheckDuelQueueSessionMP( ) {
 	const jkx::gameVariant_t variant = jkx::gameVariant_t::JK2MP;
 	jkx::duelSession_t		 saved	 = { { 1, variant, 9, false, 1 }, 3, 2, jkx::duelTeam_t::UNASSIGNED, true, -1, 4 };
-	return saved.Take( 1, variant, 9, false ) && saved.position == 4 && saved.seat < 0 &&
-		   !saved.Take( 1, variant, 9, false );
+	return saved.Take( { 1, variant, 9, false } ) && saved.position == 4 && saved.seat < 0 &&
+		   !saved.Take( { 1, variant, 9, false } );
 }
 
 static_assert( CheckDuelQueueSessionMP( ) );

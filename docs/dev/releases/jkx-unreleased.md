@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Returning arena spectators can keep watching the same player after a restart. Changing match rules or reusing a player slot clears the old selection.
+
 - Multiplayer servers can give bots alternate display names and fractional skill levels, for example `addbot Luke 2.5 free 0 Mentor`. The chosen character keeps its model and personality.
 - Multiplayer bots can try nearby switches while stationary and release jump between repeated attempts.
 - Multiplayer bots now hear more player actions, including weapon changes, charged jumps and equipment use. They also check Force ammunition separately from Force power.

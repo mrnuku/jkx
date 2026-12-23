@@ -49,23 +49,33 @@ struct saberStyle_t {
 	}
 };
 
+// Native DM and Team DM each host several separate Raven gametypes.
+constexpr int SessionRulesMP( bool powerDuel, bool objective, bool holocron, bool master ) {
+	return powerDuel ? 1 : objective ? 2 : holocron ? 3 : master ? 4 : 0;
+}
+
 // Raven G_InitWorldSession discards preferences when the rules change. Latch
 // the current rules at spawn since rescanSI may already describe the next map.
 struct saberSession_t {
 	int			  serverRun	 = 0;
 	gameVariant_t variant	 = gameVariant_t::NONE;
 	int			  gameType	 = 0;
-	bool		  special	 = false;
+	int			  special	 = 0;
 	int			  saberLevel = 0;
+	bool		  bot		 = false;
+	unsigned int  generation = 0;
 
-	constexpr bool Matches( int run, gameVariant_t title, int mode, bool alternate ) const {
-		return serverRun == run && variant == title && gameType == mode && special == alternate;
+	constexpr bool Matches( const saberSession_t &other ) const {
+		return ( variant == gameVariant_t::JK2MP || variant == gameVariant_t::JK3MP ) && serverRun == other.serverRun &&
+			   variant == other.variant && gameType == other.gameType && special == other.special && bot == other.bot &&
+			   generation == other.generation;
 	}
 
-	constexpr int Begin( int run, gameVariant_t title, int mode, bool alternate, int previous ) {
-		const bool same	 = Matches( run, title, mode, alternate );
+	constexpr int Begin( const saberSession_t &current, int previous ) {
+		const bool same	 = Matches( current );
 		const int  level = previous ? previous : saberLevel;
-		*this			 = { run, title, mode, alternate, 0 };
+		*this			 = current;
+		saberLevel		 = 0;
 		return same ? level : 0;
 	}
 };

@@ -2,6 +2,22 @@
 
 namespace jkx {
 
+// Cmd_FollowCycle_f advances sess.spectatorClient, not the player
+// currently shown by follow1 (-1) or follow2 (-2). Wrap after stepping.
+constexpr int FollowCycleFirstMP( int cursor, int direction, int count ) {
+	if ( count <= 0 ) {
+		return -1;
+	}
+	const int first = cursor + direction;
+	return first < 0 ? count - 1 : first >= count ? 0 : first;
+}
+
+// Academy CalculateRanks includes connected spectators in both Duel
+// modes. SpectatorClientEndFrame still refuses a spectator's POV.
+constexpr bool FollowRankSlotMP( bool academy, bool duel, bool spectator ) {
+	return !spectator || ( academy && duel );
+}
+
 // Both Raven games stop accumulating targets after MAXCHOICES.
 constexpr int SpectatorTargetCount( int count ) {
 	return count <= 0 ? 0 : count > 32 ? 32 : count;

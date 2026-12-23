@@ -1078,6 +1078,8 @@ public:
 	const idVec3 &			GetClassicHookOrigin( void ) const { return classicHookOrigin; }
 	void					FreeClassicHookPresentation( void );
 	void					SpectateFreeFly( bool force );	// force is also used by offline demo controls
+	int RetainedFollowTargetMP( ) const;
+	void RestoreFollowTargetMP( int slot );
 	void					RequestSpectatorFollow( spectatorFollow_t operation, int targetSlot = -1 );
 	// openQ4: live auto-follow. The server keeps one chooser per spectator and
 	// moves the camera only to players CanSpectatorFollow allows that spectator.

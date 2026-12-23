@@ -157,6 +157,11 @@ public:
 	static void LoadDeferredPlayers( );
 	static void LoadDeferredAfterAddBot( const char *name );
 	static void SetSaberSession( int slot, const idEntity *previous );
+	static void SaveFollowMP( int slot );
+	static void PrepareFollowMP( int slot );
+	static void RestoreFollowMP( int slot );
+	static void ClearFollowMP( int slot );
+	static void ResumeFollowMP( idPlayer &player );
 	static void SaveDuelSession( int slot );
 	static void RestoreDuelSession( int slot );
 	void ScoreboardFrame( bool visible );

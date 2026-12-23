@@ -3023,7 +3023,7 @@ void idGameLocal::MapRestart( int instance ) {
 			!changeMap && instance < 0 && isServer && isMultiplayer && gameTitle != jkx::TITLE_UNSET;
 		// SetGameType replaces the queue before the retained slots reconnect.
 		// An in-place restart also clears wins after the players respawn.
-		if ( instance < 0 && isServer && gameType == GAME_DUEL && gameTitle != jkx::TITLE_UNSET ) {
+		if ( instance < 0 && isServer && isMultiplayer && gameTitle != jkx::TITLE_UNSET ) {
 			for ( int slot = 0; slot < numClients; ++slot ) {
 				jkxMultiplayerPlayer::SaveDuelSession( slot );
 			}

@@ -578,6 +578,9 @@ void idGameLocal::ServerClientBegin( int clientNum, bool isBot, const char* botN
 	if ( isBot && botManager.QueueBegin( clientNum, botName ) ) {
 		return;
 	}
+	if ( !isBot ) {
+		jkxMultiplayerPlayer::PrepareFollowMP( clientNum );
+	}
 	// spawn the player
 	SpawnPlayer( clientNum, isBot, botName );
 	jkxMultiplayerPlayer::RestoreDuelSession( clientNum );

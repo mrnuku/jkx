@@ -641,6 +641,37 @@ static void ClearBodyShot( idDict &args ) {
 // cross a map load. A dropped client loses its entry before the slot can be reused.
 static jkx::saberSession_t saberSessions[ MAX_CLIENTS ];
 static jkx::duelSession_t  duelSessions[ MAX_CLIENTS ];
+static unsigned int		   sessionGeneration[ MAX_CLIENTS ];
+static idStr			   sessionProfile[ MAX_CLIENTS ];
+
+int jkx::SessionRulesMP( ) {
+	return SessionRulesMP( rvDuelGameState::PowerDuel( ), gameLocal.mpGame.ObjectiveRoundMP( ), HolocronMP( ),
+						   JediMasterMP( ) );
+}
+
+jkx::saberSession_t jkx::SessionIdentityMP( int slot ) {
+	if ( slot < 0 || slot >= MAX_CLIENTS || !gameLocal.isServer || !gameLocal.isMultiplayer ||
+		 gameLocal.mpGame.IsManagedMatch( ) ) {
+		return { };
+	}
+	const gameVariant_t variant = gameLocal.GameVariant( );
+	if ( variant != gameVariant_t::JK2MP && variant != gameVariant_t::JK3MP ) {
+		return { };
+	}
+	return { cvarSystem->GetCVarInteger( "net_serverRunId" ),
+			 variant,
+			 gameLocal.gameType,
+			 SessionRulesMP( ),
+			 0,
+			 botManager.IsBot( slot ),
+			 sessionGeneration[ slot ] };
+}
+
+jkx::saberSession_t jkx::SavedSessionIdentityMP( int slot ) {
+	return slot >= 0 && slot < MAX_CLIENTS ? saberSessions[ slot ] : saberSession_t( );
+}
+
+#include "FollowSession.inl"
 
 struct teamSessionMP_t {
 	jkx::saberSession_t identity;
@@ -651,9 +682,11 @@ struct teamSessionMP_t {
 static teamSessionMP_t teamSessions[ MAX_CLIENTS ];
 
 void jkxMultiplayerPlayer::SaveDuelSession( int slot ) {
+	SaveFollowMP( slot );
 	if ( slot < 0 || slot >= MAX_CLIENTS || !gameLocal.isServer || gameLocal.gameType != GAME_DUEL ||
 		 !gameLocal.mpGame.IsInGame( slot ) || !gameLocal.mpGame.GetGameState( ) ||
-		 gameLocal.mpGame.IsManagedMatch( ) || botManager.IsBot( slot ) || duelSessions[ slot ].pending ) {
+		 gameLocal.mpGame.IsManagedMatch( ) || saberSessions[ slot ].gameType != GAME_DUEL ||
+		 duelSessions[ slot ].pending ) {
 		return;
 	}
 	const idEntity *entity = gameLocal.entities[ slot ];
@@ -674,13 +707,13 @@ void jkxMultiplayerPlayer::RestoreDuelSession( int slot ) {
 	if ( slot < 0 || slot >= MAX_CLIENTS ) {
 		return;
 	}
-	teamSessionMP_t &teamSession = teamSessions[ slot ];
+	RestoreFollowMP( slot );
+	const jkx::saberSession_t current	  = jkx::SessionIdentityMP( slot );
+	teamSessionMP_t			 &teamSession = teamSessions[ slot ];
 	if ( teamSession.side != TEAM_NONE ) {
 		idPlayer *member = slot < gameLocal.numClients ? gameLocal.GetClientByNum( slot ) : NULL;
 		if ( member && !member->wantSpectate && member->team == teamSession.side && gameLocal.IsTeamGame( ) &&
-			 !gameLocal.mpGame.IsManagedMatch( ) && !botManager.IsBot( slot ) &&
-			 teamSession.identity.Matches( cvarSystem->GetCVarInteger( "net_serverRunId" ), gameLocal.GameVariant( ),
-										   gameLocal.gameType, jkx::SiegeJK3MP( ) ) ) {
+			 teamSession.identity.Matches( current ) ) {
 			member->spawnArgs.SetInt( "leaderTeam", teamSession.side );
 			member->spawnArgs.SetBool( "teamLeader", teamSession.leader );
 			if ( teamSession.leader != gameLocal.userInfo[ slot ].GetBool( "teamLeader" ) ) {
@@ -693,14 +726,13 @@ void jkxMultiplayerPlayer::RestoreDuelSession( int slot ) {
 		return;
 	}
 	jkx::duelSession_t &saved  = duelSessions[ slot ];
-	const bool			same   = saved.Take( cvarSystem->GetCVarInteger( "net_serverRunId" ), gameLocal.GameVariant( ),
-											 gameLocal.gameType, rvDuelGameState::PowerDuel( ) );
+	const bool			same   = saved.Take( current );
 	idEntity		   *entity = gameLocal.entities[ slot ];
-	if ( !entity || !entity->IsType( jkxMultiplayerPlayer::Type ) || botManager.IsBot( slot ) ) {
+	if ( !entity || !entity->IsType( jkxMultiplayerPlayer::Type ) || gameLocal.mpGame.IsManagedMatch( ) ) {
 		return;
 	}
 	jkxMultiplayerPlayer *player = static_cast<jkxMultiplayerPlayer *>( entity );
-	if ( !same || gameLocal.gameType != GAME_DUEL || gameLocal.mpGame.IsManagedMatch( ) ) {
+	if ( !same || gameLocal.gameType != GAME_DUEL ) {
 		player->duelLosses = 0;
 		return;
 	}
@@ -720,17 +752,23 @@ void jkxMultiplayerPlayer::SetSaberSession( int slot, const idEntity *previous )
 		return;
 	}
 	teamSessions[ slot ] = teamSessionMP_t( );
-	if ( !previous || !previous->IsType( jkxMultiplayerPlayer::Type ) || botManager.IsBot( slot ) ) {
+	if ( !previous || !previous->IsType( jkxMultiplayerPlayer::Type ) ) {
+		// Native map re-entry still has the outgoing player. A genuine drop or
+		// an empty slot invalidates references held by other spectators too.
+		ClearFollowMP( slot );
+		++sessionGeneration[ slot ];
+		sessionProfile[ slot ].Clear( );
 		saberSessions[ slot ] = jkx::saberSession_t( );
 		duelSessions[ slot ]  = jkx::duelSession_t( );
 		return;
 	}
 	SaveDuelSession( slot );
 	const jkxMultiplayerPlayer *player = static_cast<const jkxMultiplayerPlayer *>( previous );
-	if ( gameLocal.IsTeamGame( ) && !player->wantSpectate && !gameLocal.mpGame.IsManagedMatch( ) ) {
+	if ( gameLocal.IsTeamGame( ) && !player->wantSpectate && !gameLocal.mpGame.IsManagedMatch( ) &&
+		 gameLocal.mpGame.IsInGame( slot ) ) {
 		teamSessions[ slot ] = { saberSessions[ slot ], player->team, player->spawnArgs.GetBool( "teamLeader" ) };
 	}
-	saberSessions[ slot ].saberLevel   = player->SaberStyle( );
+	saberSessions[ slot ].saberLevel = player->SaberStyle( );
 }
 
 // PmoveSingle clears PMF_RESPAWNED on release, not when a weapon
@@ -1000,11 +1038,22 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	gripSqueezed			  = false;
 	// The session retains its committed stance across lives, never a pending input.
 	int saberLevel = predicted.life ? predicted.style.saberAnimLevel : 0;
-	if ( gameLocal.isServer && entityNumber >= 0 && entityNumber < MAX_CLIENTS && !botManager.IsBot( entityNumber ) ) {
-		const int  run	   = cvarSystem->GetCVarInteger( "net_serverRunId" );
-		const bool special = rvDuelGameState::PowerDuel( ) || jkx::SiegeJK3MP( );
-		saberLevel = saberSessions[ entityNumber ].Begin( run, gameLocal.GameVariant( ), gameLocal.gameType, special,
-														  saberLevel );
+	if ( gameLocal.isServer && entityNumber >= 0 && entityNumber < MAX_CLIENTS ) {
+		if ( botManager.IsBot( entityNumber ) ) {
+			// A bot's display alias is not its roster identity. OnSpawnPlayer
+			// may select another profile if the previous one is unavailable.
+			const char *profile = gameLocal.userInfo[ entityNumber ].GetString( "bot_profile" );
+			if ( sessionProfile[ entityNumber ].Icmp( profile ) ) {
+				++sessionGeneration[ entityNumber ];
+				sessionProfile[ entityNumber ] = profile;
+			}
+		}
+		const jkx::saberSession_t current = jkx::SessionIdentityMP( entityNumber );
+		if ( current.variant == jkx::gameVariant_t::NONE ) {
+			saberSessions[ entityNumber ] = { };
+		} else {
+			saberLevel = saberSessions[ entityNumber ].Begin( current, saberLevel );
+		}
 	}
 	// Raven ClientSpawn increments the spawn count so a client can distinguish a new
 	// life in the same slot. Keep that identity across the reset of command state.

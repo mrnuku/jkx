@@ -4342,6 +4342,8 @@ void idPlayer::EnterIntermissionMP( bool firstCamera ) {
 	spectatorAutoFollow	   = MP_AUTOTRACK_OFF;
 	spectatorAutoTrack.Reset( );
 	spawnArgs.Delete( "followRank" );
+	spawnArgs.Delete( "followCursor" );
+	spawnArgs.Delete( "resumeFollow" );
 	physicsObj.SetLinearVelocity( vec3_origin );
 	physicsObj.SetContents( 0 );
 	physicsObj.SetMovementType( PM_FREEZE );
@@ -10532,10 +10534,22 @@ bool idPlayer::CycleSpectatorFollow( int direction ) {
 	if ( direction != 1 && direction != -1 ) {
 		return false;
 	}
-	const int count = Min( gameLocal.numClients, MAX_CLIENTS );
+	int		  count = Min( gameLocal.numClients, MAX_CLIENTS );
 	const int start = spectator >= 0 && spectator < count ? spectator : ( direction > 0 ? -1 : 0 );
+	int		  first = count ? ( start + direction + count ) % count : -1;
+	if ( ArenaFollowMP( ) ) {
+		// follow2 + next probes the last configured slot first. An empty
+		// tail must wrap to zero, not select the last connected client.
+		const int capacity = Min( gameLocal.serverInfo.GetInt( "si_maxPlayers" ), MAX_CLIENTS );
+		if ( capacity > count ) {
+			count = capacity;
+		}
+		const int rank	 = spawnArgs.GetInt( "followRank" );
+		const int cursor = rank ? -rank : spectator == entityNumber ? spawnArgs.GetInt( "followCursor" ) : spectator;
+		first			 = jkx::FollowCycleFirstMP( cursor, direction, count );
+	}
 	for ( int attempt = 1; attempt <= count; ++attempt ) {
-		const int candidateSlot = ( start + direction * attempt + count ) % count;
+		const int candidateSlot = ( first + direction * ( attempt - 1 ) + count ) % count;
 		idPlayer *candidate = SpectatorFollowClient( candidateSlot );
 		if ( candidate == NULL || candidate->spectating ||
 			!gameLocal.mpGame.CanSpectatorFollow( entityNumber, candidateSlot ) ) {
@@ -10544,6 +10558,9 @@ bool idPlayer::CycleSpectatorFollow( int direction ) {
 		// Attack and console cycling share this fresh authorization check.
 		spectator = candidateSlot;
 		if ( ArenaFollowMP( ) ) {
+			spawnArgs.Delete( "followRank" );
+			spawnArgs.Delete( "resumeFollow" );
+			spawnArgs.SetInt( "followCursor", candidateSlot );
 			spectatorFollowSlot	   = candidateSlot;
 			spectatorFollowSpawnId = gameLocal.GetSpawnId( candidate );
 		}
@@ -10651,8 +10668,9 @@ void idPlayer::ServerSpectatorFollow( int operation, int targetSlot, int targetS
 		}
 		return;
 	}
-	if ( ArenaFollowMP( ) ) {
+	if ( ArenaFollowMP( ) && ( operation == SPECTATOR_FOLLOW_AUTO || operation == SPECTATOR_FOLLOW_FREE ) ) {
 		spawnArgs.Delete( "followRank" );
+		spawnArgs.Delete( "resumeFollow" );
 	}
 	if ( operation == SPECTATOR_FOLLOW_AUTO ) {
 		SetSpectatorAutoFollow( targetSlot );
@@ -10710,6 +10728,9 @@ void idPlayer::ServerSpectatorFollow( int operation, int targetSlot, int targetS
 	}
 	spectator = targetSlot;
 	if ( ArenaFollowMP( ) ) {
+		spawnArgs.Delete( "followRank" );
+		spawnArgs.Delete( "resumeFollow" );
+		spawnArgs.SetInt( "followCursor", targetSlot );
 		spectatorFollowSlot	   = targetSlot;
 		spectatorFollowSpawnId = targetSpawnId;
 	}
@@ -10800,14 +10821,16 @@ void idPlayer::NoteSpectatorAutoFollowKill( int attackerSlot, int victimSlot ) {
 	}
 }
 
-// CalculateRanks assigns the first two connected playing slots in slot
+// CalculateRanks assigns the first two eligible connected slots in slot
 // order, before sorting the scoreboard. Apply disclosure to the selected
 // slot, without substituting a different player for a withheld view.
 static idPlayer *RankedFollowMP( const idPlayer &observer, int rank ) {
+	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	for ( int i = 0; i < gameLocal.numClients && i < MAX_CLIENTS; ++i ) {
 		idPlayer *target = SpectatorFollowClient( i );
-		if ( !target || target->spectating || target->wantSpectate || !gameLocal.mpGame.IsInGame( i ) ||
-			 target->GetInstance( ) != observer.GetInstance( ) ) {
+		if ( !target || !gameLocal.mpGame.IsInGame( i ) || target->GetInstance( ) != observer.GetInstance( ) ||
+			 !jkx::FollowRankSlotMP( academy, gameLocal.gameType == GAME_DUEL,
+									 target->spectating || target->wantSpectate ) ) {
 			continue;
 		}
 		if ( --rank == 0 ) {
@@ -10816,6 +10839,8 @@ static idPlayer *RankedFollowMP( const idPlayer &observer, int rank ) {
 	}
 	return NULL;
 }
+
+#include "jkx/mp/FollowTarget.inl"
 
 /*
 ===============
@@ -10830,13 +10855,34 @@ void idPlayer::UpdateSpectating( void ) {
 	if ( !gameLocal.isMultiplayer || ReviewCameraMP( *this ) ) {
 		return;
 	}
+	const bool waiting =
+		gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameLocal.mpGame.SiegeWaitingJK3MP( *this );
+	const bool attack = ( usercmd.buttons & BUTTON_ATTACK ) && !( oldButtons & BUTTON_ATTACK );
+	if ( gameLocal.isServer && ArenaFollowMP( ) && !waiting && !ArenaFollowIntermissionMP( ) ) {
+		if ( usercmd.upmove > 0 || attack ) {
+			spawnArgs.Delete( "resumeFollow" );
+		} else {
+			jkxMultiplayerPlayer::ResumeFollowMP( *this );
+		}
+	}
 	const int rank = ArenaFollowMP( ) ? spawnArgs.GetInt( "followRank" ) : 0;
 	if ( rank && !ArenaFollowIntermissionMP( ) ) {
 		if ( spectatorAutoFollow != MP_AUTOTRACK_OFF ) {
 			SetSpectatorAutoFollow( MP_AUTOTRACK_OFF );
 		}
-		if ( usercmd.upmove > 0 || ( ( usercmd.buttons & BUTTON_ATTACK ) && !( oldButtons & BUTTON_ATTACK ) ) ) {
+		if ( !waiting && ( usercmd.upmove > 0 || attack ) ) {
+			spawnArgs.SetInt( "followCursor", -rank );
+			if ( attack ) {
+				CycleSpectatorFollow( 1 );
+			}
+			if ( usercmd.upmove <= 0 ) {
+				return;
+			}
 			spawnArgs.Delete( "followRank" );
+			if ( spectator != entityNumber ) {
+				SpectateFreeFly( true );
+			}
+			return;
 		} else {
 			idPlayer *target = RankedFollowMP( *this, rank );
 			if ( !target ) {
@@ -10877,12 +10923,12 @@ void idPlayer::UpdateSpectating( void ) {
 		// slot-generation change revokes an already selected POV immediately.
 		SpectateFreeFly( true );
 	} else if ( ArenaFollowMP( ) && gameLocal.gameType != GAME_TOURNEY ) {
-		if ( ArenaFollowIntermissionMP( ) ) {
+		if ( waiting || ArenaFollowIntermissionMP( ) ) {
 			return;
 		}
 		// SpectatorThink cycles on a fresh press. Jump releases even a
 		// target selected by attack in the same command.
-		if ( ( usercmd.buttons & BUTTON_ATTACK ) && !( oldButtons & BUTTON_ATTACK ) ) {
+		if ( attack ) {
 			CycleSpectatorFollow( 1 );
 		}
 		if ( usercmd.upmove > 0 && spectator != entityNumber ) {
@@ -13287,6 +13333,8 @@ void idPlayer::Spectate( bool spectate, bool force ) {
 	spectating = spectate;
 	if ( !spectate && IsType( jkxMultiplayerPlayer::Type ) ) {
 		spawnArgs.Delete( "followRank" );
+		spawnArgs.Delete( "followCursor" );
+		spawnArgs.Delete( "resumeFollow" );
 	}
 	if ( spectate && gameLocal.gameType == GAME_CTF && IsType( jkxMultiplayerPlayer::Type ) ) {
 		useInitialSpawns = true;

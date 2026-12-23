@@ -1058,6 +1058,7 @@ public:
 	void			AddTeamScore ( int team, int amount );
 	bool ObjectiveRoundMP( ) const;
 	bool SiegeRoundJK3MP( ) const;
+	bool SiegeWaitingJK3MP( const idPlayer &player ) const;
 	bool SiegeTeamsReadyJK3MP( ) const;
 	void SiegeRespawnJK3MP( idPlayer &player );
 	void SiegeBeginRoundJK3MP( );
