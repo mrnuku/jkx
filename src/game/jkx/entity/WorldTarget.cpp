@@ -1,4 +1,5 @@
 #include "../../Game_local.h"
+#include "../jk3mp/LevelChange.inl"
 #include "WorldTarget.h"
 #include "TargetPolicy.inl"
 #include "../mp/Player.h"
@@ -247,7 +248,15 @@ void jkxWorldTarget::Event_Activate( idEntity *activator ) {
 	firing			  = true;
 	const int	flags = spawnArgs.GetInt( "source_spawnflags" );
 	const idStr type  = spawnArgs.GetString( "source_classname" );
-	if ( !type.Icmp( "target_change_parm" ) ) {
+	if ( !type.Icmp( "target_level_change" ) ) {
+		if ( variant == jkx::gameVariant_t::JK3MP && gameLocal.GameVariant( ) == variant && gameLocal.isServer ) {
+			// codemp activates BSET_USE before requesting the map. Let the server
+			// switch at its command boundary, outside the active entity traversal.
+			const idStr map = spawnArgs.GetString( "mapname" );
+			UseBehavior( );
+			jkx::ChangeArenaJK3MP( map );
+		}
+	} else if ( !type.Icmp( "target_change_parm" ) ) {
 		// This is a leaf operation on the activator, not a relay.
 		if ( !gameLocal.isMultiplayer && activator ) {
 			ChangeParms( *activator, false );

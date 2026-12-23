@@ -4,6 +4,8 @@
 namespace jkx {
 
 namespace {
+idCVar cg_missionstatusscreen( "cg_missionstatusscreen", "0", CVAR_GAME | CVAR_BOOL | CVAR_ROM,
+							   "Show Outcast mission statistics on the next loading screen" );
 idCVar ui_prisonerobj_currtotal( prisonerCurrentJK3, "0", CVAR_GAME | CVAR_ROM, "current prisoner objective progress" );
 idCVar ui_prisonerobj_maxtotal( prisonerMaximumJK3, "0", CVAR_GAME | CVAR_ROM, "prisoner objective goal" );
 
@@ -51,7 +53,13 @@ void MirrorPrisonerTotalsJK3( const idDict *args ) {
 	ui_prisonerobj_maxtotal.SetString( args ? args->GetString( prisonerMaximumJK3, "0" ) : "0" );
 }
 
+void SetMissionStatusJK2( bool show ) {
+	cg_missionstatusscreen.SetBool( show );
+}
+
 static void BeginCampaignCvars( gameTitle_t title ) {
+	// Fresh maps and save loads must not inherit the previous exit's HIDEINFO choice.
+	SetMissionStatusJK2( false );
 	if ( title == GAME_JK3 && gameLocal.world ) {
 		MirrorPrisonerTotalsJK3( &gameLocal.world->spawnArgs );
 	}

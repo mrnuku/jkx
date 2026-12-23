@@ -11,6 +11,8 @@ Invisible entities that affect other entities or the world when activated.
 #include "jkx/entity/HallTrailPulse.h"
 #include "jkx/entity/TargetActions.h"
 #include "jkx/jk3sp/script/Campaign.h"
+#include "jkx/sp/CampaignCvars.h"
+#include "jkx/sp/script/Travel.h"
 #include "../framework/GameDirPolicy.h"
 #include "Projectile.h"
 #include "vehicle/VehicleStatic.h"
@@ -238,14 +240,9 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 		return;
 	}
 
-	if ( idPlayer::UsesJediMovementBounds( ) ) {
-		const idPlayer *player = gameLocal.GetLocalPlayer( );
-		if ( player && !player->CanChangeCampaignMap( ) ) {
-			return;
-		}
-	}
-
-	if ( spawnArgs.GetBool( "campaign_boundary" ) ) {
+	const bool boundary = spawnArgs.GetBool( "campaign_boundary" );
+	const bool compiled = spawnArgs.GetBool( "require_compiled_nextmap" );
+	if ( boundary ) {
 		if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 			 idStr::Icmp( nextMap, "artus_mine" ) != 0 || activator == NULL ||
 			 ( !activator->IsType( idPlayer::Type ) && ( !activator->IsType( jkxScriptRunner::Type ) ||
@@ -253,18 +250,7 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 																	  "scripts/cinematics/cinematic3.ibi" ) != 0 ) ) ) {
 			return;
 		}
-		if ( !spawnArgs.GetBool( "campaign_boundary_reached" ) ) {
-			spawnArgs.SetBool( "campaign_boundary_reached", true );
-			gameLocal.Printf( "JKX_CAMPAIGN_BOUNDARY: Kejim Base complete. Artus Mine is outside this milestone.\n" );
-		}
-		return;
-	}
-
-	if ( spawnArgs.GetBool( "require_compiled_nextmap" ) ) {
-		idStr directory = gameLocal.GetMapName( );
-		directory.StripFilename( );
-		directory += "/";
-		const idStr path = idStr( "maps/" ) + nextMap;
+	} else if ( compiled ) {
 		if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 			 !activator ||
 			 ( !activator->IsType( idPlayer::Type ) &&
@@ -273,13 +259,69 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 			gameLocal.Warning( "JKX exit has no valid campaign activator" );
 			return;
 		}
-		if ( nextMap[ 0 ] == '+' && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
-			idPlayer *player = gameLocal.GetLocalPlayer( );
-			if ( !player || !jkxCampaign::Open( *player, spawnArgs ) ) {
-				gameLocal.Warning( "Unsupported Academy campaign menu '%s'", nextMap.c_str( ) );
-			}
+	}
+
+	if ( compiled || boundary ) {
+		if ( IsUseInactive( ) ) {
 			return;
 		}
+		// target_level_change_use starts BSET_USE on the exit itself, before
+		// G_ChangeMap checks the player's state. Its target names a spawn point.
+		const idStr callback = spawnArgs.GetString( "function" );
+		if ( !callback.IsEmpty( ) ) {
+			const function_t *function = FindTargetScript( callback, *this );
+			if ( function ) {
+				RunTargetScript( function, this, callback, *this );
+			}
+		}
+		idPlayer  *player  = gameLocal.GetLocalPlayer( );
+		const bool academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
+		const int  flags   = spawnArgs.GetInt( "spawnflags" );
+		if ( !academy ) {
+			jkx::SetMissionStatusJK2( jkx::MissionStatusJK2( flags ) );
+		}
+		switch ( jkx::CampaignTravel( academy, !nextMap.Icmp( "disconnect" ), nextMap[ 0 ] == '+',
+									  player && player->CanChangeCampaignMap( ), flags ) ) {
+			case jkx::travelAction_t::Blocked:
+				return;
+			case jkx::travelAction_t::Disconnect:
+				if ( player ) {
+					jkxCampaign::RecordExit( player->spawnArgs, spawnArgs );
+				}
+				gameLocal.sessionCommand = "disconnect";
+				return;
+			case jkx::travelAction_t::Menu:
+				if ( !jkxCampaign::Open( *player, spawnArgs ) ) {
+					gameLocal.Warning( "Unsupported Academy campaign menu '%s'", nextMap.c_str( ) );
+				}
+				return;
+			case jkx::travelAction_t::Hub:
+				// A fresh map would discard the saved world required by loadtransition.
+				gameLocal.Warning( "JKX campaign hub transition to '%s' requires a saved world", nextMap.c_str( ) );
+				return;
+			case jkx::travelAction_t::Map:
+				break;
+		}
+	} else if ( idPlayer::UsesJediMovementBounds( ) ) {
+		const idPlayer *player = gameLocal.GetLocalPlayer( );
+		if ( player && !player->CanChangeCampaignMap( ) ) {
+			return;
+		}
+	}
+
+	if ( boundary ) {
+		if ( !spawnArgs.GetBool( "campaign_boundary_reached" ) ) {
+			spawnArgs.SetBool( "campaign_boundary_reached", true );
+			gameLocal.Printf( "JKX_CAMPAIGN_BOUNDARY: Kejim Base complete. Artus Mine is outside this milestone.\n" );
+		}
+		return;
+	}
+
+	if ( compiled ) {
+		idStr directory = gameLocal.GetMapName( );
+		directory.StripFilename( );
+		directory += "/";
+		const idStr path = idStr( "maps/" ) + nextMap;
 		if ( path.Cmpn( directory, directory.Length( ) ) != 0 ||
 			 !idGameDirPolicy::IsPortableSegment( path.c_str( ) + directory.Length( ) ) ||
 			 fileSystem->ReadFile( path + ".map", NULL ) <= 0 || fileSystem->ReadFile( path + ".proc", NULL ) <= 0 ) {
@@ -298,8 +340,7 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 		player.Delete( "next_spawntarget" );
 		player.Delete( "next_spawnmap" );
 		const char *destination = spawnArgs.GetString( "spawntarget" );
-		if ( *destination && spawnArgs.GetBool( "require_compiled_nextmap" ) && !spawnArgs.GetInt( "devmap" ) &&
-			 !( spawnArgs.GetInt( "spawnflags" ) & 1 ) ) {
+		if ( *destination && compiled && !spawnArgs.GetInt( "devmap" ) ) {
 			player.Set( "next_spawntarget", destination );
 			player.Set( "next_spawnmap", idStr( "maps/" ) + nextMap );
 		}

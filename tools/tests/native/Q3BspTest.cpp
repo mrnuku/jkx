@@ -921,6 +921,7 @@ static void TestEntities( ) {
 		"{ classname target_print message @SIEGE_KORR_PRINT_25 }\n"
 		"{ classname target_print message @@SIEGE_KORR_PRINT_25 }\n"
 		"{ classname target_remove_powerups targetname strip }\n"
+		"{ classname target_level_change targetname travel mapname ffa2 tier_storyinfo 8 }\n"
 		"{ classname item_shield_sm_instant targetname kit team TEAM_ENEMY spawnflags 4 count -7 "
 		"sabertype single_2 saberColor green saberSolo 1 }\n"
 		"{ classname misc_model_health_power_converter count 0 chargerate 145 nodrain 1 }\n";
@@ -1301,6 +1302,10 @@ static void TestEntities( ) {
 		Check( ( strstr( map, "\"source_classname\" \"target_remove_powerups\"" ) != NULL ) ==
 				   ( map == arenaText || map == academyText ),
 			   "Powerup removal must only spawn in multiplayer" );
+		Check( ( strstr( map, "\"source_classname\" \"target_level_change\"" ) != NULL ) == ( map == academyText ) &&
+				   ( strstr( map, "\"mapname\" \"ffa2\"" ) != NULL ) == ( map == academyText ) &&
+				   !strstr( map, "\"tier_storyinfo\" \"8\"" ),
+			   "Academy server travel must stay separate from campaign progression" );
 		Check( ( strstr( map, "\"counter_target2\" \"retry\"" ) != NULL ) == ( map != arenaText ) &&
 				   ( strstr( map, "\"source_classname\" \"target_random\"" ) != NULL ) == ( map != arenaText ),
 			   "Outcast MP must exclude counter and random targets" );

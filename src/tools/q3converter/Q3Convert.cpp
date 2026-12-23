@@ -11044,9 +11044,9 @@ static const char *AcademyCinematicCast( const entityView_t &entities, const ent
 
 static bool ArenaWorldUseTarget( const entityView_t &entities, const entityString_t &type ) {
 	// Only receivers that call G_ActivateBehavior( BSET_USE ) in codemp.
-	static const char *const classes[] = { "target_delay",		"target_print", "target_speaker", "target_play_music",
-										   "target_teleporter", "target_relay", "target_kill",	  "target_counter",
-										   "target_random",		"func_timer" };
+	static const char *const classes[] = {
+		"target_delay", "target_print",	  "target_speaker", "target_play_music", "target_teleporter",  "target_relay",
+		"target_kill",	"target_counter", "target_random",	"func_timer",		 "target_level_change" };
 	for ( const char *name : classes ) {
 		if ( entities.Equal( type, name ) ) {
 			return true;
@@ -11626,7 +11626,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			campaign.entries.Append( runner );
 			continue;
 		}
-		if ( exit ) {
+		if ( exit && !multiplayer ) {
 			char map[ 96 ];
 			if ( !RunnerText( entities, i, "mapname", map, sizeof( map ) ) ||
 				 !idGameDirPolicy::IsPortableSegment( map[ 0 ] == '+' ? map + 1 : map ) ||
@@ -11637,7 +11637,21 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				 !RunnerText( entities, i, "spawnflags", runner.exitFlags, sizeof( runner.exitFlags ) ) ) {
 				return false;
 			}
-			if ( map[ 0 ] == '+' ) {
+			// The exit is the owner of BSET_USE. It must not also be emitted as
+			// an independent script runner listening on the same targetname.
+			char callback[ 512 ];
+			if ( !RunnerText( entities, i, "usescript", callback, sizeof( callback ) ) ) {
+				return false;
+			}
+			if ( *callback && idStr::Icmp( callback, "NULL" ) ) {
+				campaignRunContext_t context = { assets, work, NULL };
+				if ( !CanonicalIcarusPath( callback, runner.sourceScript ) ||
+					 !LinkCampaignRunner( context, campaign, scene, runner, "exit" ) ) {
+					return false;
+				}
+				idStr::snPrintf( runner.actorUseFunction, sizeof( runner.actorUseFunction ), "jk3::icarus_exit_%d", i );
+			}
+			if ( map[ 0 ] == '+' || !idStr::Icmp( map, "disconnect" ) ) {
 				idStr::Copynz( runner.nextMap, map, sizeof( runner.nextMap ) );
 			} else {
 				if ( !RunnerText( entities, i, "target", runner.exitSpawnTarget, sizeof( runner.exitSpawnTarget ) ) ) {

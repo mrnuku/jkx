@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Academy now offers weapons at the appropriate story tier and remembers which slot you picked. Confirming a new loadout clears old holdables while keeping unrelated ammunition. Multi-map missions keep kill and saber totals when the next map requests them.
+
 - Mission scripts can set a message for a later death without ending play. An explicit mission failure takes precedence. Academy rescue objectives now show updated prisoner counts.
 
 - Combat music now responds to enemy activity and visibility. Dynamic tracks overlap on rewind. Press Use during a scripted camera sequence to fast-forward, then press it again to stop fast-forwarding.

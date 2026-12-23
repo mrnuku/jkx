@@ -1,4 +1,5 @@
 #include "src/idlib/precompiled.h"
+#include "src/game/jkx/sp/MissionStats.h"
 #include "src/game/anim/Anim_Library.h"
 #include "src/game/jkx/ai/FullName.h"
 #include "src/game/jkx/jk3sp/ai/Spawn.h"
@@ -59,6 +60,26 @@ static_assert( jkx::InitialVisrangeJK3( 100, 1000 ) == 100 );
 static_assert( jkx::InitialVisrangeJK3( 1280, 1 ) == 1280 );
 
 #include "N0ProfileTest.inl"
+
+static void TestMissionTotals( ) {
+	idDict			  current;
+	idDict			  next;
+	const char *const fields[] = { "enemiesKilled", "saberThrownCnt",  "saberBlocksCnt", "legAttacksCnt",
+								   "armAttacksCnt", "torsoAttacksCnt", "otherAttacksCnt" };
+	int				  count	   = 0;
+	for ( const char *field : fields ) {
+		current.SetInt( field, ++count );
+	}
+	current.SetInt( "saberThrownCntExtra", 1 );
+	next.SetInt( "saber_offense", 2 );
+	jkx::TransferCombatTotalsSP( current, next, true );
+	for ( const char *field : fields ) {
+		Check( current.GetInt( field ) == next.GetInt( field ), "missing mission total on continuing map" );
+	}
+	Check( !next.FindKey( "saberThrownCntExtra" ), "non-stat key carried over" );
+	jkx::TransferCombatTotalsSP( current, next, false );
+	Check( next.GetNumKeyVals( ) == 1 && next.GetInt( "saber_offense" ) == 2, "mission reset affected loadout" );
+}
 
 void TestSaberProfile( ) {
 	idDict menu;
@@ -795,6 +816,7 @@ int main( int argc, char **argv ) {
 	TestCampaignItemIndex( );
 	TestSaberProfile( );
 	TestNPCProfile( );
+	TestMissionTotals( );
 	TestWeaponDamageDefaults( );
 	TestCampaignMessage( );
 	TestArena( );

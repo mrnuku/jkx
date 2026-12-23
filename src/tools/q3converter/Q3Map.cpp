@@ -1723,6 +1723,9 @@ const char *WorldTargetClass( const entityView_t &entities, int index, bool acad
 	if ( multiplayer && entities.Equal( *type, "target_remove_powerups" ) ) {
 		return "target_remove_powerups";
 	}
+	if ( multiplayer && academy && entities.Equal( *type, "target_level_change" ) ) {
+		return "target_level_change";
+	}
 	// The MP escape target frees itself outside GT_SINGLE_PLAYER, even in a
 	// one-client arena. Neither campaign dispatches codemp's escape rules.
 	if ( !multiplayer ) {
@@ -2811,6 +2814,17 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 		out.Text( type );
 		out.Text( "\"\n" );
 		out.VectorKey( "origin", origin );
+
+		if ( !idStr::Icmp( type, "target_level_change" ) ) {
+			// codemp requires a map name at spawn. Menu exits belong to SP.
+			const entityString_t *value = entities.Find( i, "mapname" );
+			char				  map[ 96 ];
+			if ( !value || !entities.CopyString( *value, map, sizeof( map ) ) || map[ 0 ] == '+' ||
+				 !idGameDirPolicy::IsPortableSegment( map ) ||
+				 !WriteTargetValue( out, entities, value, "mapname", false ) ) {
+				return false;
+			}
+		}
 
 		struct targetKey_t {
 			const char *source;
@@ -5470,6 +5484,16 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.targetName );
 			out.Text( "\"\n" );
 			out.VectorKey( "origin", runner.origin );
+			if ( runner.scriptTargetName[ 0 ] ) {
+				out.Text( "\"source_script_targetname\" \"" );
+				out.Text( runner.scriptTargetName );
+				out.Text( "\"\n" );
+			}
+			if ( runner.actorUseFunction[ 0 ] ) {
+				out.Text( "\"function\" \"" );
+				out.Text( runner.actorUseFunction );
+				out.Text( "\"\n" );
+			}
 			out.Text( "\"nextMap\" \"" );
 			out.Text( runner.nextMap );
 			if ( runner.nextMap[ 0 ] != '+' && !runner.campaignBoundary && runner.exitSpawnTarget[ 0 ] ) {

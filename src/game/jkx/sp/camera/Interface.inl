@@ -1,4 +1,5 @@
 #include "Interface.h"
+#include "../CampaignCvars.h"
 
 static idCVar cg_drawStatus( "cg_drawStatus", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
 							 "Draw campaign status instruments" );
@@ -116,7 +117,9 @@ void idEntity::Event_SetDisplayText( const char *field, const char *value ) {
 		return;
 	}
 	idDict &state = gameLocal.world->spawnArgs;
-	if ( !idStr::Icmp( field, "SET_CAPTIONTEXTCOLOR" ) ) {
+	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK2 && !idStr::Icmp( field, "SET_MISSION_STATUS_SCREEN" ) ) {
+		jkx::SetMissionStatusJK2( true );
+	} else if ( !idStr::Icmp( field, "SET_CAPTIONTEXTCOLOR" ) ) {
 		state.SetVec4( "script_caption_color", ScriptTextColor( value ) );
 	} else if ( !idStr::Icmp( field, "SET_CENTERTEXTCOLOR" ) ) {
 		state.SetVec4( "script_center_color", ScriptTextColor( value ) );

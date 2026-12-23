@@ -89,9 +89,53 @@ def check_selection():
     print(len(paths), "menu materials, 14 animated planets, 15 responses and 143 strings per language")
 
 
+def check_arena_travel(q4):
+    """The native map restart is appended to the command buffer, ahead of the follow-up vstr."""
+    label = "academy-travel"
+    source = "jk3/ctf1"
+    start = PROFILE / "jkx/configs/arena_travel.cfg"
+    after = start.with_name("arena_arrival.cfg")
+    commands = [
+        "com_showFPS 1", "com_showLightCount 1", "developer 1", "com_skipLoadingContinue 1",
+        "set g_autoMapCycle 0", f"spawnServer {source}", "waitMsec 12000", "echo EXIT_SOURCE",
+        "openq4_reportMPState",
+        'spawn world_target name bad_exit source_classname target_level_change mapname "+ingameMissionSelect"',
+        "wait 3", "trigger bad_exit", "wait 4",
+        "spawn world_target name travel_exit source_classname target_level_change mapname ffa2",
+        "wait 3", "trigger travel_exit", "waitMsec 600",
+        f'set checkNext "exec configs/{after.name}"', "vstr checkNext",
+    ]
+    if start.exists() or after.exists():
+        raise FileExistsError("Arena travel fixture already present")
+    (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
+    try:
+        start.write_text("\n".join(commands) + "\n", encoding="ascii")
+        after.write_text("wait 90\nwaitMsec 6000\necho EXIT_DESTINATION\nsi_map\nopenq4_reportMPState\nquit\n", encoding="ascii")
+        log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
+                         ["+set", "si_pure", "0", "+set", "si_map", source, "+exec", "configs/" + start.name],
+                         300, visible=True, arena_mode="Team DM", script_quits=True)
+    finally:
+        start.unlink(missing_ok=True)
+        after.unlink(missing_ok=True)
+    before, _, travel = log.partition("EXIT_SOURCE")
+    transition, _, arrival = travel.partition("EXIT_DESTINATION")
+    for marker, section in (("Map: jk3/ctf1", before),
+                            ("Invalid arena target_level_change mapname '+ingameMissionSelect'", transition),
+                            ("Map: jk3/ffa2", transition), ('"si_map" is:"jk3/ffa2"', arrival)):
+        if marker not in section:
+            raise ValueError(marker)
+    for section in (transition, arrival):
+        if (not re.search(r"MP_STATE time=[1-9]\d* gametype=3 ", section)
+                or not re.search(r"MP_PLAYER slot=0 bot=0 .*spectating=0 .*ingame=1", section)):
+            raise ValueError("Missing Team DM player on arena transition")
+    print("Team DM travel from ctf1 to ffa2 passed")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path)
+    parser.add_argument("--arena", action="store_true", help="Check Academy server travel and reject campaign menus")
     parser.add_argument("--briefings-only", action="store_true")
     parser.add_argument("--captures", action="store_true")
     parser.add_argument("--pointer", action="store_true", help="Drive the menu at fixed virtual cursor positions")
@@ -102,6 +146,8 @@ def main():
         return
     if not args.q4:
         parser.error("--q4 is required for runtime checks")
+    if args.arena:
+        return check_arena_travel(args.q4)
     for name in ("missing_test_exit", "t1_sour"):
         if (RUNTIME / f"jkx/maps/jk3/{name}.proc").exists():
             raise ValueError(f"{name} is staged, cannot test missing destination")
@@ -110,6 +156,7 @@ def main():
     commands = [
         "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1", "developer 1",
         "devmap jk3/yavin1b", "waitMsec 9300", "god", "notarget",
+        "testMission call jk3::prime configs/campaign_check.script", "wait 6",
         'spawn post_exit name missing_exit nextMap "jk3/missing_test_exit"',
         "wait 6", "trigger missing_exit", "wait 6",
         'spawn post_exit name tier_test nextMap "+ingameGotoTier" tier_storyinfo 1 storyhead luke',
@@ -117,8 +164,9 @@ def main():
     ]
     # Mission, briefing, acknowledgment, allocate, Weapons, Back, Weapons, two guns,
     # one explosive, Next, Back, Next, confirm.
-    inputs = "AAAAAAUAAA" + "ADA" + "D" * 7 + "ADDDA" + "UA" + "UUAA"
-    captures = {0: "galaxy", 1: "briefing", 2: "response", 3: "forcehelp", 4: "force", 5: "allocated", 6: "weapons", 21: "loadout", 25: "confirm"}
+    # Tier one skips the four hidden guns between Disruptor and Thermal.
+    inputs = "AAAAAAUAAA" + "ADA" + "D" * 3 + "ADDDA" + "UA" + "UUAA"
+    captures = {0: "galaxy", 1: "briefing", 2: "response", 3: "forcehelp", 4: "force", 5: "allocated", 6: "weapons", 17: "loadout", 21: "confirm"}
     pointer_functions = []
     if args.pointer:
         # Use the same attack binding after positioning the virtual cursor.
@@ -175,16 +223,33 @@ def main():
     (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
     try:
         fixture.write_text("namespace jk3 {\n" + "\n".join(pointer_functions) + """\n
+void prime() {
+    entity player = sys.getEntity( "player1" );
+    player.setKey( "sentry_count", "2" );
+    player.setKey( "seeker_count", "3" );
+    player.setKey( "ammo_metal_bolts", "42" );
+}
 void redirect() {
     entity player = sys.getEntity( "player1" );
     if ( player.getFloatKey( "selection_failed" ) != 1 || player.getFloatKey( "tier_storyinfo" ) != 0 ) { return; }
+    if ( player.getFloatKey( "selection_weapons" ) != 259 || player.getFloatKey( "selection_slot0" ) != 0 ||
+         player.getFloatKey( "selection_slot1" ) != 1 || player.getFloatKey( "selection_slot2" ) != 8 ) { return; }
+    if ( player.getFloatKey( "sentry_count" ) != 2 || player.getFloatKey( "seeker_count" ) != 3 ) { return; }
+    if ( player.getFloatKey( "ammo_metal_bolts" ) != 42 ) { return; }
     if ( !player.jkxObjective( "T2_RANCOR_OBJ2", 1 ) || !player.jkxObjective( "T2_RANCOR_OBJ2", 2 ) ) { return; }
     if ( !player.jkxObjective( "LIGHTSIDE_OBJ", 6 ) ) { return; }
     if ( player.getFloatKey( "obj_T2_RANCOR_OBJ2" ) != 3 || player.getFloatKey( "obj_alignment" ) != 1 ) { return; }
+    entity companion = sys.getEntity( "q3_combat_actor_spawner_616_actor" );
+    if ( companion == $null_entity ) { return; }
+    if ( !player.jkxSetActor( "SET_FORCE_SIGHT_LEVEL", 2 ) || !companion.jkxSetActor( "SET_FORCE_SIGHT_LEVEL", 3 ) ) { return; }
+    if ( player.getFloatKey( "force_sight_level" ) != 2 || companion.getFloatKey( "force_see_level" ) != 3 ) { return; }
+    if ( !player.jkxSetActor( "SET_FORCE_SIGHT_LEVEL", 0 ) || !companion.jkxSetActor( "SET_FORCE_SIGHT_LEVEL", 0 ) ) { return; }
+    if ( player.getFloatKey( "force_sight_level" ) || companion.getFloatKey( "force_see_level" ) ) { return; }
+    sys.println( "SELECTION_RANKS_OK" );
+    player.setKey( "enemiesKilled", "17" );
+    player.setKey( "saberBlocksCnt", "23" );
     player.setKey( "selection_pointer", "0" );
     player.setKey( "selection_map", "yavin1b" );
-    player.setKey( "sentry_count", "2" );
-    player.setKey( "seeker_count", "3" );
     sys.println( "SELECTION_REJECT_OK" );
 }
 void verify() {
@@ -192,12 +257,14 @@ void verify() {
     sys.println( "CHECK_MENU " + player.getKey( "selection_page" ) + " tier=" + player.getKey( "tier_storyinfo" ) + " heal=" + player.getKey( "force_heal_level" ) + " ammo=" + player.getKey( "ammo_powercell" ) );
     if ( player.getFloatKey( "selection_page" ) != 0 || player.getFloatKey( "tier_storyinfo" ) != 1 ) { return; }
     if ( player.getFloatKey( "force_heal_level" ) != 0 || player.getFloatKey( "ammo_powercell" ) != 300 ) { return; }
-    if ( player.getFloatKey( "sentry_count" ) != 2 || player.getFloatKey( "seeker_count" ) != 3 ) { return; }
+    if ( player.getFloatKey( "sentry_count" ) || player.getFloatKey( "seeker_count" ) ) { return; }
+    if ( player.getFloatKey( "ammo_metal_bolts" ) != 42 ) { return; }
     if ( player.getKey( "sab_primary" ) != "single_2" || player.getKey( "sab_secondary" ) != "single_3" ||
          player.getKey( "sab_color1_1" ) != "green" || player.getKey( "sab_color2_1" ) != "purple" ||
          player.getFloatKey( "sab_mask1" ) != 1 || player.getKey( "sab_mask2" ) != "0" ) { return; }
     if ( player.getKey( "obj_T2_RANCOR_OBJ2" ) != "" || player.getFloatKey( "obj_LIGHTSIDE_OBJ" ) != 2 ||
          player.getFloatKey( "obj_alignment" ) != 1 || !player.getFloatKey( "obj_initialized" ) ) { return; }
+    if ( player.getFloatKey( "enemiesKilled" ) || player.getFloatKey( "saberBlocksCnt" ) ) { return; }
     sys.println( "SELECTION_OBJECTIVES_OK" );
     sys.println( "SELECTION_COMMIT_OK" );
 }
@@ -227,7 +294,7 @@ void verify() {
         raise ValueError("Unexpected menu navigation")
     for marker in ["configured compiled map 'jk3/missing_test_exit'", "campaign destination unavailable: t1_sour",
                    "SELECTION_REJECT_OK", "campaign restored story=1 weapons=8718 heal=1 powercell=300",
-                   "SELECTION_OBJECTIVES_OK", "SELECTION_COMMIT_OK", "SELECTION_DONE"]:
+                   "SELECTION_RANKS_OK", "SELECTION_OBJECTIVES_OK", "SELECTION_COMMIT_OK", "SELECTION_DONE"]:
         if marker not in log:
             raise ValueError(marker)
 

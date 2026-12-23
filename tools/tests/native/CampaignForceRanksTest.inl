@@ -23,7 +23,11 @@ static void TestCampaignForceRanks( ) {
 		{ "SET_SABER_OFFENSE", "7", true, true },		   { "SET_SABER_OFFENSE", "8", true, false },
 		{ "SET_SABER_DEFENSE", "4", true, false },		   { "SET_FORCE_PULL_LEVEL", "0", true, true },
 		{ "SET_FORCE_LIGHTNING_LEVEL", "3", false, true }, { "SET_FORCE_ABSORB_LEVEL", "2", false, false },
-		{ "SET_FORCE_ABSORB_LEVEL", "2", true, true },	   { "SET_FORCE_JUMP_LEVEL", "4", true, false } };
+		{ "SET_FORCE_ABSORB_LEVEL", "2", true, true },	   { "SET_FORCE_JUMP_LEVEL", "4", true, false },
+		{ "SET_FORCE_SIGHT_LEVEL", "0", true, true },	   { "SET_FORCE_RAGE_LEVEL", "3", true, true },
+		{ "SET_FORCE_PROTECT_LEVEL", "1", true, true },	   { "SET_FORCE_DRAIN_LEVEL", "2", true, true },
+		{ "SET_FORCE_SIGHT_LEVEL", "1", false, false },	   { "SET_FORCE_RAGE_LEVEL", "3", false, false },
+		{ "SET_FORCE_PROTECT_LEVEL", "1", false, false },  { "SET_FORCE_DRAIN_LEVEL", "2", false, false } };
 	for ( const scriptRank_t &row : rows ) {
 		unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 		int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
