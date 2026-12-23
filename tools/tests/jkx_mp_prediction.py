@@ -3074,6 +3074,51 @@ def foundation_retry(data, marker):
     raise AssertionError(("missing retry after correction", marker, life, frame))
 
 
+def check_held_input(log, end):
+    samples = [(int(tick), int(forward)) for tick, forward in
+               re.findall(r"JKX_GAIT slot=1 time=(\d+) forward=(-?\d+)", log) if end-2500 <= int(tick) <= end]
+    if not samples or samples[-1][0] - samples[0][0] <= 2000 or any(value != 127 for _, value in samples):
+        raise AssertionError(("held input before loss", samples[:2], samples[-2:]))
+
+
+def check_stale_commands(step, arena, authority):
+    """Unchanged commands are fresh. Only transport silence should expire a player."""
+    def report(delay, expected):
+        state = step("server", f"waitMsec {delay}", "openq4_reportMPState")
+        rows = re.findall(r"MP_PLAYER slot=(\d+) .*?spectating=(\d) wantSpectate=(\d) ingame=(\d)", state)
+        if rows != [("0", "0", "0", "1"), ("1", expected, expected, "1")]:
+            raise AssertionError((delay, expected, rows))
+        return int(re.search(r"MP_STATE time=(\d+)", state)[1])
+
+    # A local map-load hook can precede the identity handshake. Request
+    # play after both connections are established, before arming the timer.
+    # Allow Q4's eight-second spectator-change guard to expire. Toggling
+    # Spectate here would itself restart that guard for active clients.
+    step("server", "waitMsec 11000")
+    for role in ("client1", "client2"):
+        step(role, "set ui_spectate Play")
+    report(3000, "0")
+    step("client2", "set in_movementProbe _forward")
+    try:
+        step("server", "set g_inactivity 0", "set g_timeouttospec 2")
+        running = report(3500, "0")
+        step("client2", "set net_forceDrop 100")
+        early = report(500, "0")
+        late = report(2500, "1")
+        if early - running >= 2000 or late - early <= 2000:
+            raise AssertionError(("timeout samples", running, early, late))
+    finally:
+        step("client2", "set net_forceDrop 0", 'set in_movementProbe ""')
+        step("server", "reset g_timeouttospec", "reset g_inactivity")
+    result = step("client2", "waitMsec 2000", "openq4_reportMPState")
+    check_held_input(authority.read_text(errors="replace"), running)
+    if not re.search(r"MP_LOCAL client=1 .*spectating=1", result):
+        raise AssertionError("Spectator transition was not replicated")
+    step("client2", "set ui_spectate Play")
+    restored = report(3000, "0")
+    print(arena, "held command, loss, timeout and active return", running, early, late, restored)
+
+
 def foundation_settings(args, jobs, settings, evidence):
     """Run the two live Team DM clients through map-start rules and rotation."""
     from mp_map_rotation_smoke import Role
@@ -3164,6 +3209,19 @@ def foundation_settings(args, jobs, settings, evidence):
                 raise AssertionError((name, token, count))
 
     try:
+        if args.stale_commands:
+            settings["si_gameType"] = "DM"
+            start("server", dict(net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=4,
+                                 si_spectators=1, si_warmup=1, si_minPlayers=3, bot_minPlayers=0,
+                                 g_mapRotation=0, g_mapQueue=0, g_mapPick=0, si_mapCycle=arena),
+                  ["+spawnServer", arena])
+            for i in (1, 2):
+                start(f"client{i}", dict(net_port=28990+i, ui_name=f"client{i}", ui_spectate="Play",
+                                         ui_ready="Not Ready", net_forceDrop=0, win_xpos=args.x + 450 * (i-1),
+                                         win_ypos=60 + 180 * (i-1)), ["+connect", "127.0.0.1:28990"])
+                wait(processes["server"], server.log, f"client {i-1} (client{i}^0) has identity",
+                     timeout=120, server=processes[f"client{i}"])
+            return check_stale_commands(step, arena, server.log)
         start("server", dict(net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=4,
                              si_timeLimit=0, si_warmup=0, si_mapCycle="", g_mapCycleFile="",
                              g_mapDatabase="g0_maps.txt", g_mapRotation=1, g_mapQueue=0, g_mapPick=0,
@@ -3269,8 +3327,8 @@ def foundations(args, jobs):
                     net_clientServerTimeout=240, net_serverClientTimeout=240, win_noActivate=1,
                     r_useLightGrid=1, developer=1)
     evidence = ROOT / ".tmp/jkx/foundations" / arena / f"{args.latency}-{args.jitter}-{args.drop}"
-    if args.g0:
-        return foundation_settings(args, jobs, settings, evidence / "g0")
+    if args.g0 or args.stale_commands:
+        return foundation_settings(args, jobs, settings, evidence / ("g0" if args.g0 else "stale"))
     evidence.mkdir(parents=True, exist_ok=True)
     logs = {}
     # Fill every visible character slot. A reconnect changes transport port
@@ -6097,6 +6155,7 @@ if __name__ == "__main__":
     scenario.add_argument("--foundations", choices=("jk2/ffa_raven", "jk3/ffa2"),
                           help="Two-client Vulkan rejection, scoreboard and spectator handoff on staged arenas")
     parser.add_argument("--g0", action="store_true", help="Run the arena warmup, notice and rotation checks with --foundations")
+    parser.add_argument("--stale-commands", action="store_true", help="Test held input and loss with --foundations")
     parser.add_argument("--academy-teams", action="store_true", help="Check Team FFA spawns and forced alignment")
     parser.add_argument("--academy-combat", action="store_true", help="Exercise saber and pistol after Academy spawn")
     scenario.add_argument("--academy-spawn", choices=("ffa3", "ffa1", "ffa2", "ffa4", "ffa5", "duel8", "ctf1"))
@@ -6224,6 +6283,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.g0 and not args.foundations:
         parser.error("--g0 requires --foundations")
+    if args.stale_commands and (not args.foundations or args.g0 or args.latency or args.jitter or args.drop):
+        parser.error("--stale-commands controls loss and requires --foundations alone")
     if args.saber_menu:
         if (args.clients != 1 or args.latency or args.jitter or args.drop or args.academy_teams
                 or args.academy_combat or args.academy_hilts or args.academy_restrictions or args.academy_models
