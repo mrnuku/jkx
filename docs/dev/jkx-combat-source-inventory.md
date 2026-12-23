@@ -852,3 +852,5 @@ See [G2 campaign rebound clock](jkx-systems-source-inventory.md#g2-campaign-rebo
 See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-campaign-channel-and-mode-settings) for split requests, combat gates and unchanged arena paths.
 
 See [G2 campaign segment sampling](jkx-systems-source-inventory.md#g2-campaign-segment-sampling) for item flight, thermal Force redirection and native trajectory consumers.
+
+Incoming damage direction includes pending airborne gravity. The existing hit and accuracy owners remain authoritative. See [G2 impact time and remote rest](jkx-systems-source-inventory.md#g2-impact-time-and-remote-rest).

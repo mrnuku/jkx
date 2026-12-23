@@ -782,7 +782,7 @@ void idProjectile::Think( void ) {
 		// first step (including random speed) or the new post-bounce leg
 		// only after the native particle has consumed its gravity impulse.
 		if ( gameLocal.isServer && !syncPhysics && state == LAUNCHED && launchTime == gameLocal.time &&
-			 gameLocal.world && jkx::AcceleratedMissileMP( *this ) && IsMovingMissile( ) ) {
+			 gameLocal.world && jkx::AcceleratedMissileMP( *this ) && !physicsObj.IsAtRest( ) && IsMovingMissile( ) ) {
 			launchOrig		  = physicsObj.GetOrigin( );
 			launchDir		  = physicsObj.GetLinearVelocity( );
 			launchSpeed		  = launchDir.Normalize( );
@@ -1571,6 +1571,20 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 
  		if ( damageDefName[0] != '\0' ) {
 			idVec3 dir = velocity;
+			if ( GetGameTitle( ) != jkx::TITLE_UNSET && !IsType( jkxDeployedCharge::Type ) ) {
+				// G_MissileImpact samples level.time for damage. Only a rebound
+				// uses the fractional hit time. SlideMove has yet to apply gravity.
+				if ( !gameLocal.isMultiplayer && IsType( jkxThermalProjectile::Type ) ) {
+					if ( !spawnArgs.GetBool( "thermalRolling" ) ) {
+						dir = static_cast<jkxThermalProjectile *>( this )->ImpactVelocitySP( );
+					}
+				} else if ( !physicsObj.IsInWater( ) && !physicsObj.IsOnGround( ) ) {
+					// RunPhysics clears the launch prestep after Evaluate returns.
+					const int frame = gameLocal.time - gameLocal.previousTime + predictTime;
+					dir				= jkx::GravityDelta( velocity, physicsObj.GetGravity( ), MS2SEC( frame ) );
+				}
+				dir = jkx::MissileHeadingSource( dir );
+			}
 			dir.Normalize();
 // RAVEN BEGIN
 // jdischler: code from the 'other' project..to ensure that if an attached head is hit, the body will use the head joint
@@ -2797,21 +2811,28 @@ void idProjectile::WriteToSnapshot( idBitMsgDelta &msg ) const {
 		physicsObj.WriteToSnapshot( msg );
 	}
 
-	msg.WriteBits( state, 3 );
+	// G_BounceMissile leaves a stopped flechette grenade at the contact
+	// point until its original fuse expires. Report that stationary pose,
+	// without binding the server entity or changing its damage or timer.
+	const bool stopped = jkx::RestingGrenadeMP( jkx::FlechetteGrenadeMP( *this ), syncPhysics, state == LAUNCHED,
+												physicsObj.IsAtRest( ) );
+	msg.WriteBits( stopped ? STUCK : state, 3 );
 	if ( state >= LAUNCHED ) {
 		// feed the client with start position, direction and time. let the client do everything else
 		// Each uninterrupted flight leg keeps the same launch fields.
-		msg.WriteLong( launchTime );
-		msg.WriteFloat( launchOrig[ 0 ] );
-		msg.WriteFloat( launchOrig[ 1 ] );
-		msg.WriteFloat( launchOrig[ 2 ] );
+		const idVec3 &origin	= stopped ? physicsObj.GetOrigin( ) : launchOrig;
+		const idVec3  direction = stopped ? rotation.GetCurrentValue( gameLocal.time ).ToMat3( )[ 0 ] : launchDir;
+		msg.WriteLong( stopped ? physicsObj.GetRestStartTime( ) : launchTime );
+		msg.WriteFloat( origin[ 0 ] );
+		msg.WriteFloat( origin[ 1 ] );
+		msg.WriteFloat( origin[ 2 ] );
 		// openQ4: 16 bits a component (protocol 2.42). The 24-bit direction kept 7 bits a
 		// component while the server flies the exact one, so a client drew every rocket,
 		// nail and bolt up to 0.3 degrees off its real path, about 5 units in 1,000, for
 		// the whole flight.
-		msg.WriteShort( idMath::ClampInt( -32767, 32767, idMath::FtoiFast( launchDir[ 0 ] * 32767.0f ) ) );
-		msg.WriteShort( idMath::ClampInt( -32767, 32767, idMath::FtoiFast( launchDir[ 1 ] * 32767.0f ) ) );
-		msg.WriteShort( idMath::ClampInt( -32767, 32767, idMath::FtoiFast( launchDir[ 2 ] * 32767.0f ) ) );
+		msg.WriteShort( idMath::ClampInt( -32767, 32767, idMath::FtoiFast( direction[ 0 ] * 32767.0f ) ) );
+		msg.WriteShort( idMath::ClampInt( -32767, 32767, idMath::FtoiFast( direction[ 1 ] * 32767.0f ) ) );
+		msg.WriteShort( idMath::ClampInt( -32767, 32767, idMath::FtoiFast( direction[ 2 ] * 32767.0f ) ) );
 
 		int ownerNum = (GetOwner() && GetOwner()->entityNumber < MAX_CLIENTS) ? GetOwner()->entityNumber : MAX_CLIENTS;
 		msg.WriteBits( ownerNum, idMath::BitsForInteger(MAX_CLIENTS) );
@@ -2915,6 +2936,44 @@ void idProjectile::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		if ( !predictedProjectiles ) {
 			launchTime = newLaunchTime;
 		}
+	}
+
+	const jkx::grenadeCorrectionMP_t correction = jkx::GrenadeCorrectionMP(
+		jkx::FlechetteGrenadeMP( *this ), syncPhysics, newState == STUCK, newState == LAUNCHED,
+		state == STUCK || state == IMPACTED || state == EXPLODED || state == FIZZLED );
+	if ( correction != jkx::grenadeCorrectionMP_t::None &&
+		 ( state == IMPACTED || state == EXPLODED || state == FIZZLED ) ) {
+		// Discard the cleanup and sound from a rejected local impact.
+		CancelEvents( &EV_Remove );
+		StopSound( SND_CHANNEL_BODY, false );
+		playedDamageEffect = false;
+	}
+	if ( correction == jkx::grenadeCorrectionMP_t::Hold ) {
+		// First visibility can be after the last bounce. A predicted hit may
+		// also have hidden the model. Reconstruct only the resting proxy:
+		// no launch effects, new fuse, attachment, or local detonation.
+		if ( state == STUCK && !IsHidden( ) && physicsObj.IsAtRest( ) && physicsObj.GetOrigin( ) == launchOrig &&
+			 physicsObj.GetAxis( )[ 0 ] == launchDir ) {
+			return;
+		}
+		if ( state != LAUNCHED && state != STUCK ) {
+			Create( ownerEnt, launchOrig, launchDir );
+		}
+		const idMat3 axis	= launchDir.ToMat3( );
+		const idQuat facing = axis.ToQuat( );
+		rotation.Init( gameLocal.time, 0, facing, facing );
+		physicsObj.SetAxis( axis );
+		physicsObj.SetOrigin( launchOrig );
+		HoldStuck( );
+		Show( );
+		UpdateVisuals( );
+		Present( );
+		return;
+	}
+	if ( correction == jkx::grenadeCorrectionMP_t::Resume ) {
+		Create( ownerEnt, launchOrig, launchDir );
+		Launch( launchOrig, launchDir, vec3_origin );
+		Show( );
 	}
 
 	// A synchronized JK2 throw can first enter the PVS already mounted.

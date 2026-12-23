@@ -6,6 +6,7 @@
 #include "Terminal.h"
 #include "Demp.h"
 #include "MissileTrail.h"
+#include "../movement/Trajectory.h"
 #include "../sp/vehicle/EmplacedPolicy.h"
 #include "../sp/WeaponData.h"
 #include "HitLocation.h"
@@ -607,7 +608,11 @@ void jkxBoltProjectile::Present( ) {
 	idVec3 direction = GetPhysics( )->GetLinearVelocity( );
 	const bool blaster	 = jk2::UsesBlasterImpact( this );
 	const int  tailMsec	 = gameLocal.isMultiplayer ? 0 : spawnArgs.GetInt( "bolt_tail_ms" );
-	if ( ( blaster || tailMsec > 0 ) && !gameLocal.isMultiplayer ) {
+	if ( !gameLocal.isMultiplayer &&
+		 !idStr::Icmp( spawnArgs.GetString( "missile_callback" ), "FX_FlechetteProjectileThink" ) ) {
+		direction = jkx::MissileHeadingSource( direction );
+		direction.Normalize( );
+	} else if ( ( blaster || tailMsec > 0 ) && !gameLocal.isMultiplayer ) {
 		direction = jkx::BoltFlightDirection( direction, GetPhysics( )->GetAxis( )[ 0 ] );
 	} else if ( direction.Normalize( ) == 0 ) {
 		visual.Clear( );
