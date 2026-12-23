@@ -11,6 +11,7 @@
 #include "../jkx/hud/ClassicHud.h"
 #include "../../framework/ForceTemplate.h"
 #include "../jkx/mp/Holdable.h"
+#include "../jkx/mp/ArenaTeam.h"
 #include "../jkx/mp/Player.h"
 #include "../jkx/mp/Seeing.h"
 #include "../jkx/mp/TeamForce.h"
@@ -6755,21 +6756,54 @@ static int CommandSubjectMP( const char *subject, bool serverConsole ) {
 	return -1;
 }
 
+static jkx::teamRequestMP_t ArenaTeamChoice( const char *choice ) {
+	if ( !idStr::Icmp( choice, "red" ) || !idStr::Icmp( choice, "r" ) || !idStr::Icmp( choice, "marine" ) ) {
+		return jkx::teamRequestMP_t::RED;
+	}
+	if ( !idStr::Icmp( choice, "blue" ) || !idStr::Icmp( choice, "b" ) || !idStr::Icmp( choice, "strogg" ) ) {
+		return jkx::teamRequestMP_t::BLUE;
+	}
+	if ( !idStr::Icmp( choice, "spectator" ) || !idStr::Icmp( choice, "s" ) ) {
+		return jkx::teamRequestMP_t::SPECTATOR;
+	}
+	if ( !idStr::Icmp( choice, "scoreboard" ) || !idStr::Icmp( choice, "score" ) ) {
+		return jkx::teamRequestMP_t::SCOREBOARD;
+	}
+	if ( !idStr::Icmp( choice, "follow1" ) ) {
+		return jkx::teamRequestMP_t::FOLLOW1;
+	}
+	if ( !idStr::Icmp( choice, "follow2" ) ) {
+		return jkx::teamRequestMP_t::FOLLOW2;
+	}
+	return jkx::teamRequestMP_t::AUTO;
+}
+
+static void Cmd_Team_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( !ArenaCommandsMP( ) || !player || !player->IsType( jkxMultiplayerPlayer::Type ) ||
+		 gameLocal.GetDemoState( ) != DEMO_NONE || gameLocal.isRepeater ) {
+		return;
+	}
+	if ( args.Argc( ) != 2 ) {
+		const char *side = player->wantSpectate			 ? "#str_41722"
+						   : !gameLocal.IsTeamGame( )	 ? "#str_41568"
+						   : player->team == TEAM_STROGG ? "#str_108025"
+														 : "#str_108026";
+		gameLocal.Printf( "%s\n", common->GetLocalizedString( side ) );
+		return;
+	}
+	static_cast<jkxMultiplayerPlayer *>( player )->TeamCommandMP( int( ArenaTeamChoice( args.Argv( 1 ) ) ) );
+}
+
 static void Cmd_ForceTeam_f( const idCmdArgs &args ) {
 	if ( !gameLocal.isServer || !ArenaCommandsMP( ) || gameLocal.mpGame.IsManagedMatch( ) ) {
 		return;
 	}
 	const char *choice = args.Argv( 2 );
-	int			team   = -1;
-	if ( !idStr::Icmp( choice, "red" ) || !idStr::Icmp( choice, "r" ) ) {
-		team = TEAM_MARINE;
-	} else if ( !idStr::Icmp( choice, "blue" ) || !idStr::Icmp( choice, "b" ) ) {
-		team = TEAM_STROGG;
-	} else if ( !idStr::Icmp( choice, "spectator" ) || !idStr::Icmp( choice, "s" ) ) {
-		team = TEAM_MAX;
-	}
-	if ( args.Argc( ) != 3 || team < 0 ) {
-		gameLocal.Printf( "usage: forceteam <slot|name> <red|blue|spectator>\n" );
+	const jkx::teamRequestMP_t request = ArenaTeamChoice( choice );
+	if ( args.Argc( ) != 3 ||
+		 ( request == jkx::teamRequestMP_t::AUTO && idStr::Icmp( choice, "auto" ) && idStr::Icmp( choice, "free" ) ) ) {
+		gameLocal.Printf( "usage: forceteam <slot|name> <red|blue|auto|free|spectator|score|follow1|follow2>\n" );
 		return;
 	}
 	const int slot = CommandSubjectMP( args.Argv( 1 ), true );
@@ -6777,7 +6811,7 @@ static void Cmd_ForceTeam_f( const idCmdArgs &args ) {
 		gameLocal.Printf( "forceteam: no connected player matches '%s'\n", args.Argv( 1 ) );
 		return;
 	}
-	gameLocal.mpGame.ServerSetPlayerTeam( slot, team );
+	gameLocal.mpGame.RequestTeamMP( gameLocal.GetClientByNum( slot ), int( request ), true );
 }
 
 // The slot a name selects: -1 when nobody matches, -2 when more than one player
@@ -7504,6 +7538,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "serverVoiceStats", idMultiplayerGame::ServerVoiceStats_f, CMD_FL_GAME, "report per-sender voice admission, forwarding and added delay" );
 // RAVEN BEGIN
 	// jshepard
+	cmdSystem->AddCommand( "team", Cmd_Team_f, CMD_FL_GAME, "request an arena team or spectator role" );
 	cmdSystem->AddCommand( "forceteam", Cmd_ForceTeam_f, CMD_FL_GAME,
 						   "assign an arena player to red, blue or spectator" );
 	cmdSystem->AddCommand( "forceTeamChange",				idMultiplayerGame::ForceTeamChange_f,			CMD_FL_GAME,		"force team change: forceTeamChange <id>" );

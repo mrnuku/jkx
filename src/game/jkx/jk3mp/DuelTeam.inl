@@ -1,4 +1,20 @@
 // Included by mp/Player.cpp. Requests name only a role, never another player.
+#include "../mp/ArenaTeam.h"
+
+void jkxMultiplayerPlayer::TeamCommandMP( int request ) {
+	static_assert( EVENT_ARENA_TEAM < 256 );
+	if ( gameLocal.isClient ) {
+		byte	 data[ 1 ];
+		idBitMsg msg;
+		msg.Init( data, sizeof( data ) );
+		msg.BeginWriting( );
+		msg.WriteByte( request );
+		ClientSendRequestEvent( EVENT_ARENA_TEAM, &msg );
+	} else {
+		gameLocal.mpGame.RequestTeamMP( this, request, false );
+	}
+}
+
 void jkxMultiplayerPlayer::DuelTeamCommand( const idCmdArgs &args ) {
 	rvDuelGameState *duel = static_cast<rvDuelGameState *>( gameLocal.mpGame.GetGameState( ) );
 	if ( !duel || !rvDuelGameState::PowerDuel( ) ) {
@@ -30,6 +46,17 @@ void jkxMultiplayerPlayer::DuelTeamCommand( const idCmdArgs &args ) {
 }
 
 bool jkxMultiplayerPlayer::ServerReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_ARENA_TEAM ) {
+		if ( !msg.IsReadOverflowed( ) && msg.GetRemainingReadBits( ) == 8 ) {
+			const int request = msg.ReadByte( );
+			if ( jkx::ValidTeamRequestMP( request ) &&
+				 gameLocal.CheckClientReliableFlood( entityNumber, RELIABLE_FLOOD_READY,
+													 RELIABLE_FLOOD_READY_DELAY ) ) {
+				gameLocal.mpGame.RequestTeamMP( this, request, false );
+			}
+		}
+		return true;
+	}
 	if ( event == EVENT_PRIVATE_DUEL ) {
 		if ( !msg.IsReadOverflowed( ) && msg.GetRemainingReadBits( ) == 8 && msg.ReadByte( ) == 0 &&
 			 gameLocal.CheckClientReliableFlood( entityNumber, RELIABLE_FLOOD_EMOTE, RELIABLE_FLOOD_EMOTE_DELAY ) ) {

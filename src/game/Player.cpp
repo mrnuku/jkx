@@ -3018,7 +3018,7 @@ static bool Player_ShouldServerAutoJoin( const idPlayer *player, const idDict *u
 	if ( player->IsFakeClient() || ( !gameLocal.isClient && botManager.IsBot( player->entityNumber ) ) ) {
 		return true;
 	}
-	if ( userInfo != NULL && userInfo->GetBool( "ui_autoJoin", "0" ) ) {
+	if ( gameLocal.mpGame.TeamAutoJoinMP( ) || ( userInfo != NULL && userInfo->GetBool( "ui_autoJoin", "0" ) ) ) {
 		return true;
 	}
 	const bool serverAutoJoin = gameLocal.serverInfo.GetBool( "si_autoJoin", "0" ) ||
@@ -3108,7 +3108,7 @@ void idPlayer::Spawn( void ) {
 				userInfo->Set( "ui_spectate", "Play" );
 				if ( gameLocal.IsTeamGame() && !botManager.IsBot( entityNumber ) &&
 					!IsFakeClient() && !gameLocal.mpGame.IsArenaCampaignMatch() ) {
-					const int picked = gameLocal.mpGame.AutoJoinTeam();
+					const int picked = gameLocal.mpGame.AutoJoinTeam( this );
 					userInfo->Set( "ui_team", picked == TEAM_STROGG ? "Strogg" : "Marine" );
 				}
 			} else if ( userInfo->GetNumKeyVals() > 0 ) {
@@ -4375,6 +4375,10 @@ void idPlayer::SpawnFromSpawnSpot( void ) {
 	idVec3		spawn_origin;
 	idAngles	spawn_angles;
 
+	if ( gameLocal.isServer && !spectating && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+		 IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->CheckForceTeamJK3MP( );
+	}
 	if ( !( wantSpectate && FindIntermissionPointMP( *this, spawn_origin, spawn_angles ) ) &&
 		 !SelectSpawnPoint( spawn_origin, spawn_angles ) ) {
 		forceRespawn = true;
@@ -5316,7 +5320,7 @@ bool idPlayer::UserInfoChanged( void ) {
 			}
 			if ( gameLocal.IsTeamGame() && !botManager.IsBot( entityNumber ) &&
 				!IsFakeClient() && !gameLocal.mpGame.IsArenaCampaignMatch() ) {
-				const char *pickedTeam = gameLocal.mpGame.AutoJoinTeam() == TEAM_STROGG ? "Strogg" : "Marine";
+				const char *pickedTeam = gameLocal.mpGame.AutoJoinTeam( this ) == TEAM_STROGG ? "Strogg" : "Marine";
 				if ( idStr::Icmp( userInfo->GetString( "ui_team" ), pickedTeam ) != 0 ) {
 					userInfo->Set( "ui_team", pickedTeam );
 					if ( IsLocalClient() ) {
@@ -5352,6 +5356,9 @@ bool idPlayer::UserInfoChanged( void ) {
 		}
 	}
 
+	if ( gameLocal.isServer && !managedMatch && IsType( jkxMultiplayerPlayer::Type ) ) {
+		modifiedInfo |= gameLocal.mpGame.CheckTeamAdmissionMP( this, spec, *userInfo );
+	}
 	if ( managedMatch ) {
 		// The managed-session adapter has already reduced ui_spectate to the
 		// authoritative participation intent.  Legacy spectator policy must not
@@ -10588,6 +10595,9 @@ void idPlayer::ServerSpectatorFollow( int operation, int targetSlot, int targetS
 		}
 		return;
 	}
+	if ( ArenaFollowMP( ) ) {
+		spawnArgs.Delete( "followRank" );
+	}
 	if ( operation == SPECTATOR_FOLLOW_AUTO ) {
 		SetSpectatorAutoFollow( targetSlot );
 		return;
@@ -10734,6 +10744,23 @@ void idPlayer::NoteSpectatorAutoFollowKill( int attackerSlot, int victimSlot ) {
 	}
 }
 
+// CalculateRanks assigns the first two connected playing slots in slot
+// order, before sorting the scoreboard. Apply disclosure to the selected
+// slot, without substituting a different player for a withheld view.
+static idPlayer *RankedFollowMP( const idPlayer &observer, int rank ) {
+	for ( int i = 0; i < gameLocal.numClients && i < MAX_CLIENTS; ++i ) {
+		idPlayer *target = SpectatorFollowClient( i );
+		if ( !target || target->spectating || target->wantSpectate || !gameLocal.mpGame.IsInGame( i ) ||
+			 target->GetInstance( ) != observer.GetInstance( ) ) {
+			continue;
+		}
+		if ( --rank == 0 ) {
+			return gameLocal.mpGame.CanSpectatorFollow( observer.entityNumber, i ) ? target : NULL;
+		}
+	}
+	return NULL;
+}
+
 /*
 ===============
 idPlayer::UpdateSpectating
@@ -10746,6 +10773,29 @@ void idPlayer::UpdateSpectating( void ) {
 	idPlayer *player;
 	if ( !gameLocal.isMultiplayer ) {
 		return;
+	}
+	const int rank = ArenaFollowMP( ) ? spawnArgs.GetInt( "followRank" ) : 0;
+	if ( rank && !ArenaFollowIntermissionMP( ) ) {
+		if ( spectatorAutoFollow != MP_AUTOTRACK_OFF ) {
+			SetSpectatorAutoFollow( MP_AUTOTRACK_OFF );
+		}
+		if ( usercmd.upmove > 0 || ( ( usercmd.buttons & BUTTON_ATTACK ) && !( oldButtons & BUTTON_ATTACK ) ) ) {
+			spawnArgs.Delete( "followRank" );
+		} else {
+			idPlayer *target = RankedFollowMP( *this, rank );
+			if ( !target ) {
+				if ( spectator != entityNumber ) {
+					SpectateFreeFly( true );
+				}
+			} else if ( spectator != target->entityNumber ||
+						spectatorFollowSpawnId != gameLocal.GetSpawnId( target ) ) {
+				spectator			   = target->entityNumber;
+				spectatorFollowSlot	   = spectator;
+				spectatorFollowSpawnId = gameLocal.GetSpawnId( target );
+				target->UpdateHudWeapon( target->currentWeapon );
+			}
+			return;
+		}
 	}
 	player = gameLocal.GetClientByNum( spectator );
 	// Latch the followed entity the first frame a slot is followed. A different
@@ -13169,7 +13219,10 @@ void idPlayer::Spectate( bool spectate, bool force ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->ClearSiegeClass( );
 	}
 	spectating = spectate;
-	if ( spectate && gameLocal.gameType == GAME_CTF && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+	if ( !spectate && IsType( jkxMultiplayerPlayer::Type ) ) {
+		spawnArgs.Delete( "followRank" );
+	}
+	if ( spectate && gameLocal.gameType == GAME_CTF && IsType( jkxMultiplayerPlayer::Type ) ) {
 		useInitialSpawns = true;
 	}
 

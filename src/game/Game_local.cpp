@@ -42,6 +42,7 @@
 #include "jkx/mp/ItemEligibility.h"
 #include "jkx/jk3mp/CTF.inl"
 #include "jkx/jk3mp/Duel.inl"
+#include "jkx/mp/ArenaStart.inl"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/ai/Squad.h"
 #include "jkx/weapon/SaberMoveController.h"
@@ -3024,6 +3025,11 @@ void idGameLocal::MapRestart( int instance ) {
 // jmarshall end
 			}
 
+			// A full arena restart recreates Raven's client persistence.
+			// Ordinary respawns and team changes keep the initial-start latch.
+			if ( commitArena && localClientNum >= 0 && localClientNum < MAX_CLIENTS && entities[ localClientNum ] ) {
+				entities[ localClientNum ]->spawnArgs.Delete( "initialSpawn" );
+			}
 			LocalMapRestart( instance );
 			mpGame.MapRestart();
 			if ( commitArena ) {
@@ -11210,26 +11216,18 @@ void idGameLocal::InitializeSpawns( void ) {
 		spot = FindEntityUsingDef( spot, "info_player_deathmatch" );
 	}
 
-	while( spot ) {
-		// RAVEN BEGIN
-		// jnewquist: Use accessor for static class type 
-		if( spot->IsType ( idPlayerStart::GetClassType() ) ) {
-			// RAVEN END
-			if( !idStr::Icmp(spot->spawnArgs.GetString("team"), "strogg") ) {
-				teamSpawnSpots[TEAM_STROGG].Append( static_cast<idPlayerStart*>(spot) );
-			} else if( !idStr::Icmp(spot->spawnArgs.GetString("team"), "marine") ) {
-				teamSpawnSpots[TEAM_MARINE].Append( static_cast<idPlayerStart*>(spot) );
+	const bool arena = GameVariant( ) == jkx::gameVariant_t::JK2MP || GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	if ( arena ) {
+		for ( spot = FindEntityUsingDef( NULL, "info_player_start" ); spot;
+			  spot = FindEntityUsingDef( spot, "info_player_start" ) ) {
+			if ( spot->IsType( idPlayerStart::Type ) ) {
+				spawnSpots.Append( static_cast<idPlayerStart *>( spot ) );
 			}
-
-			// spawnSpots contains info_player_team as well as info_player_deathmatch
-			spawnSpots.Append ( static_cast<idPlayerStart*>(spot) );
-
 		}
-
-		spot = FindEntityUsingDef( spot, "info_player_team" );
 	}
 
-	if( IsFlagGameType() && ( teamSpawnSpots[ TEAM_STROGG ].Num() == 0 || teamSpawnSpots[ TEAM_MARINE ].Num() == 0 ) ) {
+	if ( !arena && IsFlagGameType( ) &&
+		 ( !teamSpawnSpots[ TEAM_STROGG ].Num( ) || !teamSpawnSpots[ TEAM_MARINE ].Num( ) ) ) {
 		Error( "InitializeSpawns() - Map must have at least one Marine and one Strogg spawn for CTF gametype.");
 	}
 
@@ -11314,12 +11312,22 @@ idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 		return spawnSpots[ random.RandomInt( spawnSpots.Num() ) ];
 	}
 
-	const bool siege = jkx::SiegeJK3MP( );
-	if ( siege || ( gameType == GAME_CTF && GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
-		idPlayerStart *spot = jkx::SelectRandomTeamSpawnPoint( player, teamSpawnSpots[ player->team ], siege );
-		if ( spot ) {
-			return spot;
+	const bool academy = GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	if ( ( academy || GameVariant( ) == jkx::gameVariant_t::JK2MP ) &&
+		 ( gameType == GAME_DM || gameType == GAME_TDM || gameType == GAME_DUEL || gameType == GAME_CTF ) ) {
+		const bool siege	= jkx::SiegeJK3MP( );
+		const bool teamPool = siege || gameType == GAME_CTF;
+		if ( teamPool ) {
+			idPlayerStart *spot		 = jkx::SelectRandomTeamSpawnPoint( player, teamSpawnSpots[ player->team ], siege );
+			player->useInitialSpawns = false;
+			if ( spot ) {
+				return spot;
+			}
 		}
+		const bool initial = jkx::InitialStartMP( player->entityNumber == localClientNum, player->IsBot( ),
+												  player->spawnArgs.GetBool( "initialSpawn" ),
+												  academy && gameType == GAME_DUEL, teamPool );
+		return jkx::ArenaStartMP( player, initial, teamPool, siege );
 	}
 
 	idList<spawnSpot_t> weightedSpawns;
@@ -11342,14 +11350,6 @@ idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 		}
 	}
 
-	const bool academyArena =
-		GameVariant( ) == jkx::gameVariant_t::JK3MP &&
-		( gameType == GAME_DM || gameType == GAME_TDM || gameType == GAME_DUEL || gameType == GAME_CTF );
-	idList<idPlayerStart *> arenaStarts;
-	if ( academyArena ) {
-		jkx::ArenaStartsJK3MP( player, arenaStarts );
-		spawnArray = &arenaStarts;
-	}
 	if ( spawnArray == NULL || spawnArray->Num() == 0 ) {
 		spawnArray = &spawnSpots;
 	}
@@ -11360,10 +11360,8 @@ idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 	}
 
 	idVec3 refPos;
-	if ( academyArena && gameType == GAME_CTF ) {
-		refPos.Zero( );
-	} else if ( !academyArena && player->lastKiller != NULL && !player->lastKiller->spectating &&
-				player->lastKiller->GetInstance( ) == player->GetInstance( ) ) {
+	if ( player->lastKiller != NULL && !player->lastKiller->spectating &&
+		 player->lastKiller->GetInstance( ) == player->GetInstance( ) ) {
 		refPos = player->lastKiller->GetPhysics()->GetOrigin();
 	} else {
 		refPos = player->GetPhysics()->GetOrigin();
@@ -11372,8 +11370,7 @@ idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 	for ( int i = 0; i < spawnArray->Num(); i++ ) {
 		idPlayerStart* spot = (*spawnArray)[i];
 
-		if ( !( academyArena && arenaStarts.Num( ) ) &&
-			 ( spot->GetInstance( ) != player->GetInstance( ) || SpotWouldTelefrag( player, spot ) ) ) {
+		if ( spot->GetInstance( ) != player->GetInstance( ) || SpotWouldTelefrag( player, spot ) ) {
 			continue;
 		}
 
@@ -11395,18 +11392,7 @@ idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 
 	qsort( ( void * )weightedSpawns.Ptr(), weightedSpawns.Num(), sizeof( spawnSpot_t ), ( int (*)(const void *, const void *) )sortSpawnPoints );
 
-	const int poolSize = academyArena ? Min( 128, weightedSpawns.Num( ) ) : weightedSpawns.Num( );
-	int		  rnd	   = rvRandom::flrand( 0.0, 1.0 ) * ( poolSize / 2 );
-	if ( academyArena && gameType == GAME_DUEL && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
-		Printf( "JKX_DUEL_START slot=%d source=%d candidates=%d\n", player->entityNumber,
-				weightedSpawns[ rnd ].ent->spawnArgs.GetInt( "q3_source_entity", "-1" ), weightedSpawns.Num( ) );
-	}
-	if ( academyArena && ( gameType == GAME_DM || gameType == GAME_TDM ) &&
-		 cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
-		Printf( "JKX_ARENA_START slot=%d source=%d candidates=%d index=%d origin=%.1f,%.1f,%.1f\n",
-				player->entityNumber, weightedSpawns[ rnd ].ent->spawnArgs.GetInt( "q3_source_entity", "-1" ), poolSize,
-				rnd, refPos.x, refPos.y, refPos.z );
-	}
+	const int rnd = rvRandom::flrand( 0.0, 1.0 ) * ( weightedSpawns.Num( ) / 2 );
 	return weightedSpawns[ rnd ].ent;
 }
 /*

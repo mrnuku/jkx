@@ -507,7 +507,7 @@ struct mapSettings_t {
 
 const char *WorldTargetClass( const entityView_t &entities, int index, bool academy, bool multiplayer );
 bool GiveOnlyItem( const entityView_t &entities, const char *name );
-const char *PlayerStartClass( const entityView_t &entities, int index, bool academyArena );
+const char *PlayerStartClass( const entityView_t &entities, int index, bool academy, bool multiplayer );
 
 struct mapStart_t {
 	int	  sourceEntity;

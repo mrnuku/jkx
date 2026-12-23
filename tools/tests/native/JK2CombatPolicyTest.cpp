@@ -271,7 +271,7 @@ static constexpr bool SpectatorStartsMP( ) {
 	for ( int i = 3; i <= 130; ++i ) {
 		starts.Add( i, float( i + 10 ) );
 	}
-	return starts.Choices( ) == 64 && starts.indices[ 0 ] == 130 && starts.indices[ 127 ] == 3;
+	return starts.Choices( ) == 32 && starts.indices[ 0 ] == 130 && starts.indices[ 63 ] == 67;
 }
 
 static_assert( SpectatorStartsMP( ) );
@@ -5791,3 +5791,6 @@ static_assert( !jkx::ClientWorldEffects( true, false, true ) );
 #include "ForceStatsTest.inl"
 #include "WeaponStatsTest.inl"
 #include "D0SessionTest.inl"
+#include "JediMercTest.inl"
+#include "ArenaTeamTest.inl"
+#include "ArenaStartTest.inl"

@@ -199,6 +199,8 @@ public:
 	void FallView( renderView_t &view ) const;
 	void SpaceTouch( idEntity &volume );
 	void DuelTeamCommand( const idCmdArgs &args );
+	void CheckForceTeamJK3MP( );
+	void TeamCommandMP( int request );
 	bool AllowKillCommandMP( ) const;
 	void PrivateDuelCommand( );
 	bool WriteInitialDuelMP( idBitMsg &msg ) const;
@@ -829,7 +831,8 @@ private:
 		EVENT_PRIVATE_DUEL,
 		EVENT_GRAPPLE,
 		EVENT_SABER_HIT,
-		EVENT_SCRIPT_ANIMATION
+		EVENT_SCRIPT_ANIMATION,
+		EVENT_ARENA_TEAM
 	};
 
 	jkx::scriptPoseJK3MP_t scriptPose = { };

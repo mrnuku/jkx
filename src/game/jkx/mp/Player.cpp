@@ -84,6 +84,7 @@
 #include "Taunt.h"
 #include "Pickup.h"
 #include "ItemEligibility.h"
+#include "../jk3mp/JediMerc.h"
 #include "../jk3mp/Siege.h"
 #include "Charge.h"
 #include "Roll.h"
@@ -213,6 +214,27 @@ static idCVar d_rejectFirstInput(
 #include "ForceLoadout.inl"
 #include "../jk3mp/ForceLoadout.inl"
 #include "../jk3mp/SaberLoadout.inl"
+
+static bool ArenaSpawnMP( jkx::gameVariant_t variant );
+
+static bool JediVsMercJK3MP( ) {
+	const int all = ( 1 << jkx::forceLoadout_t::Count ) - 1;
+	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameLocal.serverInfo.GetBool( "g_jediVmerc" ) &&
+		   ArenaSpawnMP( gameLocal.GameVariant( ) ) && !jkx::SiegeJK3MP( ) &&
+		   !jkx::HasSetSaberOnly( ArenaWeaponMask( ), true ) &&
+		   ( gameLocal.serverInfo.GetInt( "g_forcePowerDisable" ) & all ) != all;
+}
+
+// The HUD also counts free jump. ClientSpawn classifies only purchased ranks.
+static bool JediLoadoutJK3MP( const idDict &args ) {
+	for ( int i = 0; i < jkx::forceLoadout_t::Count; ++i ) {
+		if ( jkx::CountsAsForcePowerJK3MP( i, args.GetInt( forceKeysMP[ i ] ) ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 #include "../jk3mp/SiegeAmmo.h"
 
 // Q4 already transmits the blaster and rocket inventory slots.
@@ -733,6 +755,38 @@ static bool ArenaSpawnMP( jkx::gameVariant_t variant ) {
 		   gameLocal.world && !gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
 }
 
+void jkxMultiplayerPlayer::CheckForceTeamJK3MP( ) {
+	if ( !gameLocal.IsTeamGame( ) || !JediVsMercJK3MP( ) || gameLocal.mpGame.IsManagedMatch( ) ||
+		 gameLocal.mpGame.IsArenaCampaignMatch( ) || ( team != TEAM_MARINE && team != TEAM_STROGG ) || wantSpectate ) {
+		return;
+	}
+	// ClientSpawn anchors the Force side to the first playing slot, including
+	// ourselves. Only an incoming Force user can be moved by this rule.
+	for ( int i = 0; i < gameLocal.numClients; ++i ) {
+		idPlayer *first = gameLocal.GetClientByNum( i );
+		if ( first == this ) {
+			return;
+		}
+		if ( !first || first->spectating || first->GetInstance( ) != GetInstance( ) ||
+			 ( first->team != TEAM_MARINE && first->team != TEAM_STROGG ) ) {
+			continue;
+		}
+		const int side = jkx::ForceTeamJK3MP( first->team, JediLoadoutJK3MP( first->spawnArgs ) );
+		if ( side != team ) {
+			int						  maxRank;
+			const jkx::forceLoadout_t powers = SpawnPowersMP( *this, true, maxRank );
+			for ( int power = 0; power < jkx::forceLoadout_t::Count; ++power ) {
+				if ( jkx::CountsAsForcePowerJK3MP( power, powers.level[ power ] ) ) {
+					GetUserInfo( )->Set( "ui_team", gameLocal.mpGame.teamNames[ side ] );
+					cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "updateUI %d\n", entityNumber ) );
+					break;
+				}
+			}
+		}
+		return;
+	}
+}
+
 // Both ClientSpawn paths grant armor before G_KillBox and ClientThink.
 // A pickup or damage on the first frame must survive the spawn.
 bool jkxMultiplayerPlayer::ApplySpawnVitalsMP( ) {
@@ -992,6 +1046,14 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		spawnArgs.SetInt( "max_ammo_rocketlauncher", 25 );
 		for ( const char *key : reserves ) {
 			spawnArgs.SetInt( key, 0 );
+		}
+		if ( academy && JediVsMercJK3MP( ) ) {
+			const bool jedi = JediLoadoutJK3MP( spawnArgs );
+			spawnArgs.SetInt( "weapon_bits", jedi ? ( 1 << 2 ) : jkx::MercWeaponsJK3MP( ArenaWeaponMask( ) ) );
+			spawnArgs.SetInt( "current_weapon", jedi ? 2 : 0 );
+			if ( !jedi ) {
+				spawnArgs.SetInt( "ammo_powercell", 300 );
+			}
 		}
 		if ( siege.slot ) {
 			// ClientSpawn replaces the ordinary kit before the first movement frame.
@@ -7003,6 +7065,10 @@ bool jkxMultiplayerPlayer::CanGrabArenaItem( const idDict &args, const jkx::aren
 		return false;
 	}
 	const bool	academy = GetGameTitle( ) == jkx::GAME_JK3;
+	if ( academy && JediVsMercJK3MP( ) &&
+		 !jkx::JediMercPickupJK3MP( JediLoadoutJK3MP( spawnArgs ), definition.type, definition.tag[ 1 ] ) ) {
+		return false;
+	}
 	const idStr item	= definition.classname;
 	switch ( definition.type ) {
 		case jkx::arenaItemType_t::HEALTH:
@@ -7320,7 +7386,8 @@ jkx::forceUseMP_t jkxMultiplayerPlayer::ForceUse( ) const {
 			 HasYsalamiri( ),
 			 paired,
 			 FallingToDeath( ),
-			 academy && ( OperatingGun( ) || IsInVehicle( ) ),
+			 academy &&
+				 ( OperatingGun( ) || IsInVehicle( ) || ( JediVsMercJK3MP( ) && !JediLoadoutJK3MP( spawnArgs ) ) ),
 			 academy && BrokenLimbsAtJK3( gameLocal.time ) != 0,
 			 jkx::DuelOpponentMP( *this ) >= 0 };
 }

@@ -16,6 +16,7 @@
 #include "jkx/mp/ScoreRows.h"
 #include "jkx/mp/ServerSettings.h"
 #include "jkx/mp/TeamLocation.h"
+#include "jkx/mp/ArenaTeam.h"
 #include "mp/Duel.h"
 #include "jkx/jk3mp/DuelDisconnect.inl"
 #include "jkx/jk3mp/DuelSettings.h"
@@ -19735,16 +19736,17 @@ const char *idMultiplayerGame::TeamJoinRefusal( int team ) {
 	return teamCount[ team ] > teamCount[ 1 - team ] ? full[ team ] : NULL;
 }
 
-/*
-================
-idMultiplayerGame::AutoJoinTeam
+#include "jkx/mp/ArenaTeam.inl"
 
-The team "join auto" picks: the one with fewer players in it, Marines on a
-tie (JoinTeam's own rule).
-================
-*/
-int idMultiplayerGame::AutoJoinTeam( void ) {
+int idMultiplayerGame::AutoJoinTeam( const idPlayer *ignore ) {
 	int teamCount[ TEAM_MAX ] = { 0, 0 };
+	if ( ArenaTeamsMP( ) ) {
+		CountArenaTeamsMP( ignore, teamCount );
+		return jkx::PickBlueMP( teamCount[ TEAM_MARINE ], teamCount[ TEAM_STROGG ], teamScore[ TEAM_MARINE ],
+								teamScore[ TEAM_STROGG ] )
+				   ? TEAM_STROGG
+				   : TEAM_MARINE;
+	}
 	for ( int i = 0; i < gameLocal.numClients; i++ ) {
 		idEntity *ent = gameLocal.entities[ i ];
 		if ( ent && ent->IsType( idPlayer::GetClassType() ) && IsInGame( i ) ) {
@@ -27453,6 +27455,8 @@ void idMultiplayerGame::FollowTeamMate( idPlayer *p ) {
 void idMultiplayerGame::StartVoluntarySpectate( idPlayer *player ) {
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		jkxTeleporter::SendPulse( *player, false, player->GetPhysics( )->GetOrigin( ) );
+	} else if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && ArenaTeamsMP( ) ) {
+		CenterPrint( -1, "#str_104285", CPARM_CLIENT, player->entityNumber );
 	}
 	playerState[ player->entityNumber ].fragCount = 0;
 	player->ServerSpectate( true );
@@ -30093,7 +30097,8 @@ void idMultiplayerGame::SwitchToTeam( int clientNum, int oldteam, int newteam ) 
 	assert( gameLocal.IsTeamGame() );
 
 	assert( oldteam != newteam );
-	if ( gameLocal.gameType == GAME_CTF && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+	if ( gameLocal.gameType == GAME_CTF && ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
+											 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
 		idPlayer *joining = gameLocal.GetClientByNum( clientNum );
 		if ( joining ) {
 			joining->useInitialSpawns = true;
@@ -30111,7 +30116,13 @@ void idMultiplayerGame::SwitchToTeam( int clientNum, int oldteam, int newteam ) 
 		// clients might not have userinfo of joining client at this point, so
 		// send down the player's name
 		idPlayer *p = static_cast<idPlayer *>( gameLocal.entities[ clientNum ] );
-		if ( !p->wantSpectate ) {
+		if ( !p->wantSpectate && ArenaTeamsMP( ) ) {
+			// Academy's release suppresses BroadcastTeamChange in Siege and
+			// outside Xbox Live. Outcast uses a center notice.
+			if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+				CenterPrint( -1, "#str_104280", CPARM_CLIENT, clientNum, CPARM_TEAM, newteam );
+			}
+		} else if ( !p->wantSpectate ) {
 			PrintMessage( -1, va( common->GetLocalizedString( "#str_104280" ), gameLocal.userInfo[ clientNum ].GetString( "ui_name" ), newteam ? common->GetLocalizedString( "#str_108025" ) : common->GetLocalizedString( "#str_108026" ) ) );
 		}
 	}
@@ -30172,6 +30183,22 @@ void idMultiplayerGame::JoinTeam( const char* team ) {
 		return;
 	}
 
+	idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( local && ArenaTeamsMP( ) && local->IsType( jkxMultiplayerPlayer::Type ) && !gameLocal.isRepeater &&
+		 gameLocal.GetDemoState( ) == DEMO_NONE ) {
+		jkx::teamRequestMP_t request = jkx::teamRequestMP_t::AUTO;
+		if ( !idStr::Icmp( team, "spectator" ) ) {
+			request = jkx::teamRequestMP_t::SPECTATOR;
+		} else if ( !idStr::Icmp( team, "marine" ) ) {
+			request = jkx::teamRequestMP_t::RED;
+		} else if ( !idStr::Icmp( team, "strogg" ) ) {
+			request = jkx::teamRequestMP_t::BLUE;
+		} else if ( idStr::Icmp( team, "auto" ) ) {
+			return;
+		}
+		static_cast<jkxMultiplayerPlayer *>( local )->TeamCommandMP( int( request ) );
+		return;
+	}
 	cvarSystem->SetCVarBool( "ui_joined", true );
 
 	if( !idStr::Icmp( team, "auto" ) ) {

@@ -889,6 +889,50 @@ static void TestSpectatorStart( ) {
 	}
 }
 
+static void TestOutcastArenaStarts( ) {
+	const char source[]			= "{ classname worldspawn }\n"
+								  "{ classname info_player_imperial nohumans 1 spawnflags 1 target first target second }\n"
+								  "{ classname info_player_rebel nobots 1 }\n"
+								  "{ classname team_CTF_redplayer nobots 1 }\n"
+								  "{ classname team_CTF_blueplayer }\n"
+								  "{ classname team_CTF_redspawn }\n"
+								  "{ classname team_CTF_bluespawn }\n";
+	idList<unsigned char> bytes = EntityFixture( source, sizeof( source ) );
+	bspView_t			  bsp;
+	entityView_t		  entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "Outcast arena starts" );
+	mapStart_t starts[ 6 ] = { };
+	for ( int i = 1; i <= 6; ++i ) {
+		starts[ i - 1 ].sourceEntity = i;
+		Check( PlayerStartClass( entities, i, false, true ) && !PlayerStartClass( entities, i, false, false ) &&
+				   !PlayerStartClass( entities, i, true, false ) &&
+				   ( PlayerStartClass( entities, i, true, true ) != NULL ) == ( i >= 3 ),
+			   "Saga or CTF start scope" );
+	}
+	mapSettings_t settings;
+	settings.entities		  = &entities;
+	settings.multiplayerArena = true;
+	settings.starts			  = starts;
+	settings.startCount		  = 6;
+	testFile_t	file;
+	mapReport_t report;
+	Check( WriteCollisionMap( bsp, 0, file, settings, report ) && report.playerStarts == 6, "Outcast arena export" );
+	file.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	Check( strstr( map, "\"info_player_deathmatch\"\n\"arena_start\" \"info_player_imperial\"" ) &&
+			   strstr( map, "\"q3_source_entity\" \"1\"\n\"nohumans\" \"1\"" ) &&
+			   strstr( map, "\"spawn_target\" \"second\"\n\"q3_spawnflags\" \"1\"" ) &&
+			   strstr( map, "\"info_player_deathmatch\"\n\"arena_start\" \"info_player_rebel\"" ) &&
+			   strstr( map, "\"q3_source_entity\" \"2\"\n\"nobots\" \"1\"" ),
+		   "Outcast non-Saga alias, restrictions or spawn target" );
+	Check( strstr( map, "\"team\" \"marine\"\n\"arena_start\" \"team_CTF_redplayer\"" ) &&
+			   strstr( map, "\"team\" \"strogg\"\n\"arena_start\" \"team_CTF_blueplayer\"" ) &&
+			   strstr( map, "\"team\" \"marine\"\n\"arena_start\" \"team_CTF_redspawn\"" ) &&
+			   strstr( map, "\"team\" \"strogg\"\n\"arena_start\" \"team_CTF_bluespawn\"" ) &&
+			   !strstr( map, "\"q3_source_entity\" \"3\"\n\"nobots\"" ),
+		   "Outcast CTF initial, repeat and participant policy" );
+}
+
 static void TestEntities( ) {
 	const char text[] = "// provenance\n{ \"classname\" \"worldspawn\" \"key\" \"first\" \"KEY\" \"second\" }\n"
 						"/* start */ { classname info_player_start \"origin\" \"1 -2.5 3e1\" \"angle\" \"90\" "
@@ -948,12 +992,12 @@ static void TestEntities( ) {
 	Check( strstr( mapText, "\"classname\" \"info_player_start\"" ) != NULL, "single-player spawn lost" );
 	const char mixed[] =
 		"{ classname worldspawn gravity 625 tier_storyinfo 0 enableDust 1 enableBreath 0 }\n"
-		"{ classname info_player_start spawnflags 65 }\n"
+		"{ classname info_player_start spawnflags 65 target spawn_hook }\n"
 		"{ classname info_player_deathmatch nobots 1 }\n{ classname info_player_duel nohumans 1 }\n"
 		"{ classname info_player_duel1 }\n{ classname info_player_duel2 }\n"
 		"{ classname team_CTF_redplayer }\n{ classname team_CTF_bluespawn }\n{ classname "
 		"info_player_start_red nobots 0 }\n{ classname info_player_start_blue nohumans -1 }\n"
-		"{ classname info_player_siegeteam1 startoff 1 }\n{ classname info_player_siegeteam2 }\n"
+		"{ classname info_player_siegeteam1 startoff 1 idealclass engineer }\n{ classname info_player_siegeteam2 }\n"
 		"{ classname target_delay targetname start target gates wait 0 random 0.125 spawnflags 1 }\n"
 		"{ classname target_counter targetname gates target finish target2 retry count 3 bounceCount -1 }\n"
 		"{ classname target_random target winners }\n{ classname target_give target kit }\n"
@@ -1161,7 +1205,7 @@ static void TestEntities( ) {
 	idStr::Copynz( markers[ 9 ].spawnGroup, "stage2", sizeof( markers[ 9 ].spawnGroup ) );
 	for ( int i = 2; i < arena.startCount; ++i ) {
 		markers[ i ].sourceEntity = i + 1;
-		Check( !PlayerStartClass( mixedEntities, i + 1, false ), "Duel start leaked into a different variant" );
+		Check( !PlayerStartClass( mixedEntities, i + 1, false, false ), "Arena start leaked into campaign" );
 	}
 	{
 		mapSettings_t		 motion = arena;
@@ -1370,11 +1414,18 @@ static void TestEntities( ) {
 				   !strstr( outcastEntry, key ),
 			   "arena weather setting lost or leaked into campaign" );
 	}
+	for ( const char *map : maps ) {
+		const bool arenaMap = map == arenaText || map == academyText;
+		Check( ( strstr( map, "\"arena_start\" \"info_player_start\"" ) != NULL ) == arenaMap &&
+				   ( strstr( map, "\"spawn_target\" \"spawn_hook\"\n\"q3_spawnflags\" \"65\"" ) != NULL ) == arenaMap,
+			   "deathmatch alias, initial flag or spawn target crossed session modes" );
+	}
 	Check( !strstr( academyText, "\"keep_prev\"" ), "Campaign shield policy leaked into multiplayer" );
 	Check( !strstr( academyText, "\"source_targetname\" \"entry\"" ), "Campaign entry leaked into Academy arena" );
 	Check( strstr( academyText, "\"team\" \"marine\"\n\"arena_start\" \"info_player_siegeteam1\"" ) &&
 			   strstr( academyText,
 					   "\"q3_source_entity\" \"10\"\n\"startoff\" \"1\"\n\"source_targetname\" \"stage2\"" ) &&
+			   strstr( academyText, "\"idealclass\" \"engineer\"" ) &&
 			   strstr( academyText, "\"team\" \"strogg\"\n\"arena_start\" \"info_player_siegeteam2\"" ) &&
 			   strstr( academyText, "\"q3_source_entity\" \"11\"\n\"origin\"" ),
 		   "Siege start group, activation or side" );
@@ -1382,7 +1433,8 @@ static void TestEntities( ) {
 			   !strstr( academyText, "\"title\" \"jk2\"" ),
 		   "Arena leaked campaign or Outcast player identity" );
 	Check(
-		!strstr( arenaText, "\"nobots\"" ) && strstr( academyText, "\"q3_source_entity\" \"2\"\n\"nobots\" \"1\"" ) &&
+		strstr( arenaText, "\"q3_source_entity\" \"2\"\n\"nobots\" \"1\"" ) &&
+			strstr( academyText, "\"q3_source_entity\" \"2\"\n\"nobots\" \"1\"" ) &&
 			strstr( academyText, "\"q3_source_entity\" \"3\"\n\"nohumans\" \"1\"" ) &&
 			strstr( academyText,
 					"\"info_player_start_red\"\n\"name\" \"q3_start_8\"\n\"q3_source_entity\" \"8\"\n\"origin\"" ) &&
@@ -11111,6 +11163,7 @@ int main( int argc, char **argv ) {
 	TestJKXArsenalPickupPolicy( );
 	TestJK2ArsenalPickupMap( );
 	TestSpectatorStart( );
+	TestOutcastArenaStarts( );
 	TestEntities( );
 	TestDuelistSpawners( );
 	TestArenaInfantry( );

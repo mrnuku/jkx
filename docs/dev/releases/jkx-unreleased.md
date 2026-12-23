@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Reconvert arenas to pick up original start flags, player restrictions and spawn triggers. Casual multiplayer now supports team requests and automatic side selection. Academy servers can enable Jedi versus Mercenary kits with `g_jediVmerc 1`.
+
 - Newly converted multiplayer arenas use the original spectator camera when available. In casual matches, use `follow <player>` to switch to spectating and `follow` to return to free flight.
 - Casual Duel players retain their records through compatible restarts. Academy also retains Power Duel roles.
 
