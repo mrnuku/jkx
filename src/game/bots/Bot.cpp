@@ -26,6 +26,7 @@
 #include "../jkx/jk2mp/BotRoute.h"
 #include "../jkx/jk2mp/ai/BotPersonality.h"
 #include "../jkx/mp/ai/Bot.h"
+#include "../jkx/mp/ai/BotHearing.h"
 #include "../jkx/jk3mp/ai/BotPopulation.h"
 #include "../jkx/jk3mp/Siege.h"
 #include "../jkx/mp/Player.h"
@@ -953,7 +954,11 @@ void rvBot::Init( int clientNum, const char *name, int skillOverride, bool requi
 	// at least bot_chatDelay, by which time it does.
 	if ( !announcedEntry ) {
 		announcedEntry = true;
-		QueueChat( BOTCHAT_ENTERGAME, NULL, NULL, NULL );
+		if ( jkxBot::UsesArenaCommands( ) ) {
+			jkxBotPersonality::Greet( clientNum, this->name.c_str( ) );
+		} else {
+			QueueChat( BOTCHAT_ENTERGAME, NULL, NULL, NULL );
+		}
 	}
 
 	OnSpawn();
@@ -10360,6 +10365,12 @@ void rvBot::ShiftMatchTime( int deltaMsec ) {
 #define SHIFT_BOT_TIME( value ) \
 	do { if ( ( value ) > 0 ) { ( value ) = ( value ) > maxInt - deltaMsec ? maxInt : ( value ) + deltaMsec; } } while ( 0 )
 
+	if ( jkxBot::UsesArenaCommands( ) ) {
+		jkxBotPersonality::ForClient( clientNum ).ShiftMatchTime( deltaMsec );
+		jkxBot &state = jkxBot::ForClient( clientNum );
+		SHIFT_BOT_TIME( state.enemySeenTime );
+		SHIFT_BOT_TIME( state.timeToReact );
+	}
 	// -- navigation --
 	SHIFT_BOT_TIME( pathTime );
 	SHIFT_BOT_TIME( goalGiveUpTime );
@@ -10552,6 +10563,9 @@ void rvBot::Think( usercmd_t &cmd ) {
 		jkxBot		&state	  = jkxBot::ForClient( clientNum );
 		const bool	 tracking = jkxBot::StandardBotAI( *static_cast<jkxMultiplayerPlayer *>( self ), *profile,
 													   effectiveSkill, aimAngles, cmd );
+		if ( state.typing ) {
+			return;
+		}
 		state.CheckForFriendInLOF( *static_cast<jkxMultiplayerPlayer *>( self ), cmd );
 		const bool	 escaping = jkxBotRoute::EscapeHazard( self );
 		if ( !escaping && jkxBotRoute::UpdateCamp( self, *profile, tracking, effectiveSkill, aimAngles, cmd ) ) {
@@ -10609,6 +10623,7 @@ void rvBot::Think( usercmd_t &cmd ) {
 				path.Clear( );
 			}
 		}
+		state.doingFallback = false;
 		if ( !pursue && jkxBotRoute::BotFallbackNavigation( self, tracking, aimAngles, cmd ) ) {
 			path.Clear( );
 			return;
@@ -12637,6 +12652,11 @@ void rvBotManager::OnPlayerDamaged( idPlayer *victim, idEntity *attacker, int da
 		return;
 	}
 
+	if ( jkxBot::UsesArenaCommands( ) ) {
+		// Arena retaliation was evaluated before Killed. Do not select
+		// a second opponent through the SDK combat controller.
+		return;
+	}
 	idEntity *sourceEnt = attacker;
 	if ( sourceEnt && sourceEnt->IsType( idProjectile::GetClassType() ) ) {
 		sourceEnt = static_cast<idProjectile *>( sourceEnt )->GetOwner();
@@ -13410,6 +13430,9 @@ void rvBotManager::Think( void ) {
 	// player's packet would have landed.
 	usercmd_t *cmds = const_cast<usercmd_t *>( gameLocal.usercmds );
 
+	if ( jkxBot::UsesArenaCommands( ) ) {
+		jkx::UpdateEventTrackerMP( );
+	}
 	// BotAIStartFrame finishes all tactical decisions before publishing any
 	// commands. A later slot must not see an earlier bot's new input.
 	const bool arena = jkxBot::UsesArenaCommands( );

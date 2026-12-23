@@ -2,6 +2,7 @@
 
 ## Campaign movement and multiplayer
 
+- Multiplayer bots now listen for footsteps and Force powers, remember attackers behind cover and interrupt chat when they spot an enemy. Mind Trick breaks pursuit at different ranges in Outcast and Academy.
 - Arena bots now choose pickups from the items placed in the map, avoid retriggering lifts and try to find their way back onto a lost route. Reconvert multiplayer routes to preserve the original shortcut restrictions and trail lengths. Moving or relinking a waypoint in the editor recalculates the affected distance.
 
 - Outcast team and Duel bots now use arena tactics. In either multiplayer game, use `addbot name 3 free 2000` to delay a bot's entry by two seconds, or choose `red` or `blue` for a team. Reconvert bot rosters to pick up personality metadata. Switching to Academy Siege by vote removes existing bots.

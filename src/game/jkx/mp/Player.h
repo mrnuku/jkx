@@ -498,6 +498,9 @@ public:
 	int WeaponReserve( int slot ) const;
 	static int ArenaItemSlot( const idStr &item, bool academy = false );
 
+	int DangerTimeMP( ) const {
+		return Max( dangerTime, lastWeaponFireTime );
+	}
 	const jkx::predictionState_t &BotState( ) const {
 		return predicted;
 	}

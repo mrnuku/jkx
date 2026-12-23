@@ -22,6 +22,7 @@ constexpr arenaSpecial_t SpecialRulesMP( gameVariant_t variant, bool deathmatch,
 
 bool HolocronMP( );
 bool JediMasterMP( );
+idPlayer *FindMasterMP( int instance );
 idPlayer *MasterCreditMP( idPlayer &dead, idPlayer &killer );
 bool MasterProtectionMP( const idPlayer &victim, const idPlayer &attacker );
 

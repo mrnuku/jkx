@@ -9,6 +9,8 @@ public:
 	static bool StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, float skill, idAngles &angles,
 							   usercmd_t &cmd );
 	void CheckForFriendInLOF( jkxMultiplayerPlayer &self, usercmd_t &cmd );
+	static void BotDamageNotification( jkxMultiplayerPlayer &victim, idEntity *attacker, idEntity *inflictor );
+	static void NoticeAttacker( jkxMultiplayerPlayer &self, idPlayer *source );
 	static bool UsesRoster( );
 	static bool UsesArenaCommands( );
 	static bool RespawnAttack( int slot );
@@ -28,6 +30,10 @@ public:
 	int	   strafe			= 0;
 	int	   timeToReact		= 0;
 	int	   enemySeenTime	= 0;
+	float  enemyDistance	  = 0.0f;
+	bool   enemyVisible		  = false;
+	bool   doingFallback	  = false;
+	bool   typing			  = false;
 	int	   targetId			= -1;
 	idVec3 lastEnemySpotted = vec3_origin;
 

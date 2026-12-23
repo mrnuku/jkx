@@ -414,6 +414,7 @@ bool jkxBotRoute::BotFallbackNavigation( idPlayer *self, bool visibleEnemy, idAn
 		clear = trace.fraction == 1;
 	}
 	const jkx::botFallback_t action = jkx::BotFallbackMP( visibleEnemy, clear );
+	jkxBot::ForClient( self->entityNumber ).doingFallback = action != jkx::botFallback_t::turn;
 	if ( action == jkx::botFallback_t::turn ) {
 		angles.yaw = gameLocal.random.RandomInt( 360 );
 	}
@@ -542,6 +543,14 @@ static idEntity *GetNearestBadThing( idPlayer *self, const idVec3 &origin ) {
 			idProjectile *projectile = static_cast<idProjectile *>( ent );
 			const char	 *splash	 = ent->spawnArgs.GetString( "def_splash_damage" );
 			idEntity	 *owner		 = projectile->GetOwner( );
+			// GetNearestBadThing also notices the owner of an ordinary
+			// damaging bolt. This check is independent of splash and PVS.
+			if ( owner && owner->IsType( idPlayer::Type ) && self->IsType( jkxMultiplayerPlayer::Type ) &&
+				 *ent->spawnArgs.GetString( "def_damage" ) &&
+				 ( ent->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( ) < 512 * 512 ) {
+				jkxBot::NoticeAttacker( *static_cast<jkxMultiplayerPlayer *>( self ),
+										static_cast<idPlayer *>( owner ) );
+			}
 			const bool	  friendly	 = owner && owner->IsType( idPlayer::Type ) && gameLocal.IsTeamGame( ) &&
 									   static_cast<idPlayer *>( owner )->team == self->team;
 			if ( !*splash || ( owner && !idStr::Icmp( splash, "rocket_damage" ) &&

@@ -624,7 +624,7 @@ Close a milestone only when each applicable outcome is implemented or has a conc
 |---|---|---|
 | **B0** Bot lifetime | `roster`, `join`, `delayed-entry`, `frame`, `dispatch`, `mass-removal` | [B0 Bot lifetime](../jkx-bots-source-inventory.md#b0-bot-lifetime) covers reservations, population, frame dispatch and Siege removal. Verify queued slot reuse, team ownership and roster updates in the B6 live batch. |
 | **B1** Route choice | `idle`, `goal-items`, `progress`, `shortcuts`, `jump`, `rmg-trail` | [B1 Authored trail choices](../jkx-bots-source-inventory.md#b1-authored-trail-choices) covers item weighting, jumps, shortcuts and fallback. Check both arena titles at B6. Academy procedural generation needs terrain collision. |
-| **B2** Awareness | `perception`, `senses`, `attachment`, `chat` | Check concealment, relationships, reaction time and attributed chat. |
+| **B2** Awareness | `perception`, `senses`, `attachment`, `chat` | [B2 Arena awareness](../jkx-bots-source-inventory.md#b2-arena-awareness) covers concealment, reactions, relationships and chat. Inventory event ordering remains partial. Check both titles at B6. |
 | **B3** Combat | `weapon`, `equipment`, `aim`, `fire`, `melee-approach`, `retreat`, `detonation`, `trap-placement` | Compare accepted player commands, ammo and damage under equivalent restrictions. |
 | **B4** Position and roles | `guard-camp`, `camp-hold`, `duel`, `master-pursuit` | Check camping deadlines, challenger changes and pursuit on role loss. |
 | **B5** Team decisions | `team-aid`, `team-squad`, `outcast-ctf`, `academy-ctf` | Verify escort, defense and reassignment on flag or carrier loss. |

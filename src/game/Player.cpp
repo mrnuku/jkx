@@ -43,6 +43,8 @@
 #include "jkx/jk3mp/vehicle/RiderWeapon.h"
 #include "jkx/movement/Posture.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/ai/BotHearing.h"
+#include "jkx/mp/ai/Bot.h"
 #include "jkx/mp/ArenaSpecial.h"
 #include "jkx/mp/Respawn.h"
 #include "jkx/mp/RemotePose.h"
@@ -6953,6 +6955,7 @@ Called when a weapon fires, generates head twitches, etc
 */
 void idPlayer::WeaponFireFeedback( const idDict *weaponDef ) {
 	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+		jkx::BotSoundEventMP( entityNumber, jkx::botSoundMP_t::Attack );
 		static_cast<jkxMultiplayerPlayer *>( this )->BreakSpawnProtection( );
 	}
 	// force a blink
@@ -18051,6 +18054,11 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 		damage =
 			static_cast<jkxMultiplayerPlayer *>( this )->DefendDamageMP( damage, attacker, inflictor, damageDef->dict );
 		static_cast<jkxMultiplayerPlayer *>( this )->RecordPainMP( damage, armorSave, damageDefName );
+		// Killed runs synchronously. Credit the hit before death chat and
+		// revenge decisions read the last attacker, including armor hits.
+		if ( gameLocal.isServer && health > 0 && ( damage > 0 || armorSave > 0 ) ) {
+			jkxBot::BotDamageNotification( *static_cast<jkxMultiplayerPlayer *>( this ), attacker, inflictor );
+		}
 	}
 	const bool deferView = !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET &&
 						   gameLocal.GetLocalPlayer( ) == this && !g_stopTime.GetBool( );

@@ -1,9 +1,11 @@
-// Raven JK2MP ai_main.c, ScanForEnemies and BotSelectIdealWeapon.
+// Raven JK2MP and JK3MP ai_main.c, ScanForEnemies and BotSelectIdealWeapon.
 #include "../../../Game_local.h"
 #include "../../weapon/SaberBlade.h"
 #include "../../mp/Player.h"
 #include "../../mp/Charge.h"
 #include "../../mp/ai/Bot.h"
+#include "../../mp/ai/BotHearing.h"
+#include "../../mp/DuelContact.h"
 #include "../../mp/ForcePowers.h"
 #include "BotCombat.h"
 #include "BotPersonality.h"
@@ -20,78 +22,120 @@ static bool OrgVisibleMP( idPlayer &self, const idVec3 &eye, const idVec3 &point
 	return trace.fraction == 1;
 }
 
+static bool BotMindTrickedMP( const jkxMultiplayerPlayer &self, const jkxMultiplayerPlayer &enemy ) {
+	return jkx::TrickActiveMP( enemy.BotState( ).trickUntil, gameLocal.time ) &&
+		   ( enemy.BotState( ).trickTargets & jkx::MindTrickBit( self.entityNumber ) );
+}
+
+bool jkxBotCombat::PassStandardEnemyChecks( const jkxMultiplayerPlayer &self, const idPlayer *enemy ) {
+	if ( !enemy || enemy == &self || enemy->health <= 0 || !enemy->fl.takedamage || enemy->fl.notarget ||
+		 enemy->spectating || enemy->GetInstance( ) != self.GetInstance( ) ||
+		 !enemy->IsType( jkxMultiplayerPlayer::Type ) || enemy->entityNumber < 0 ||
+		 enemy->entityNumber >= gameLocal.numClients || !enemy->GetPhysics( )->GetContents( ) ) {
+		return false;
+	}
+	idPlayer *live = gameLocal.GetClientByNum( enemy->entityNumber );
+	if ( live != enemy || !gameLocal.mpGame.CanPlay( live ) || jkxMultiplayerPlayer::OnSameTeam( self, *enemy ) ||
+		 jkx::DuelIsolatedMP( self, *enemy ) ) {
+		return false;
+	}
+	const jkxBot &state			   = jkxBot::ForClient( self.entityNumber );
+	constexpr int ignoreInFallback = 2;
+	if ( state.doingFallback && gameLocal.world &&
+		 ( gameLocal.world->spawnArgs.GetInt( "bot_levelFlags" ) & ignoreInFallback ) ) {
+		return false;
+	}
+	const jkxMultiplayerPlayer &candidate = *static_cast<const jkxMultiplayerPlayer *>( enemy );
+	// Damage can reveal a new attacker. The tighter Mind Trick range
+	// applies only after we have already picked that player as our enemy.
+	if ( state.targetId == gameLocal.GetSpawnId( enemy ) && BotMindTrickedMP( self, candidate ) &&
+		 !jkx::BotRetainsTrickedMP(
+			 self.GetGameTitle( ) == jkx::GAME_JK3,
+			 ( jkx::OutcastActorOrigin( self ) - jkx::OutcastActorOrigin( candidate ) ).Length( ),
+			 gameLocal.time - candidate.DangerTimeMP( ) ) ) {
+		return false;
+	}
+	// The Academy release disables Master play. Its restored selector
+	// follows OpenJK and Outcast's non-Master combat restrictions.
+	return !jkx::JediMasterMP( ) ||
+		   jkx::BotMasterOpponentMP(
+			   self.IsJediMasterMP( ) || candidate.IsJediMasterMP( ), gameLocal.serverInfo.GetBool( "si_teamDamage" ),
+			   ( jkx::OutcastActorOrigin( self ) - jkx::OutcastActorOrigin( candidate ) ).Length( ) );
+}
+
 jkxMultiplayerPlayer *jkxBotCombat::ScanForEnemies( jkxMultiplayerPlayer &self, jkxBot &state, int reaction,
 													idVec3 &aim ) {
-	const int			  now	   = gameLocal.time;
-	const idVec3		  eye	   = self.GetEyePosition( );
-	jkxMultiplayerPlayer *best	   = NULL;
-	float				  closest  = idMath::INFINITY;
-	float				  previous = 0;
-	jkxMultiplayerPlayer *retained = NULL;
-	const pvsHandle_t	  pvs	   = gameLocal.pvs.SetupCurrentPVS( eye );
-	for ( int i = 0; i < gameLocal.numClients; i++ ) {
-		idPlayer *other = gameLocal.GetClientByNum( i );
-		if ( !other || other == &self || other->health <= 0 || other->spectating || other->fl.notarget ||
-			 other->GetInstance( ) != self.GetInstance( ) || !other->IsType( jkxMultiplayerPlayer::Type ) ||
-			 jkxMultiplayerPlayer::OnSameTeam( self, *other ) ||
-			 !jkxBotPersonality::PassLovedOneCheck( self.entityNumber, i ) || !gameLocal.mpGame.CanPlay( other ) ) {
-			continue;
-		}
-		jkxMultiplayerPlayer *candidate = static_cast<jkxMultiplayerPlayer *>( other );
-		const bool			  current	= state.targetId == gameLocal.GetSpawnId( other ) && state.enemySeenTime > now;
-		const idVec3		  origin	= jkx::OutcastActorOrigin( *other );
-		const idVec3		  delta		= origin - eye;
-		const float			  distance	= delta.Length( );
-		const bool			  hidden = jkx::TrickActiveMP( candidate->BotState( ).trickUntil, now ) &&
-									   ( candidate->BotState( ).trickTargets & jkx::MindTrickBit( self.entityNumber ) );
-		const rvBotManager::botNoise_t &noise = botManager.GetNoise( i );
-		const float						range = noise.range >= 700 ? 512.0f : 256.0f;
-		const bool heard = noise.time > 0 && now - noise.time < 500 && distance < ( hidden ? range / 4 : range );
-		if ( current && !hidden ) {
-			retained = candidate;
-			previous = ( other->GetEyePosition( ) - eye ).Length( );
-			continue;
-		}
-		const idAngles direction = delta.ToAngles( );
-		const bool	   facing	 = BotInConeMP(
-			idMath::AngleDelta( idMath::AngleMod( direction.yaw ), idMath::AngleMod( self.viewAngles.yaw ) ),
-			idMath::AngleDelta( idMath::AngleMod( direction.pitch ), idMath::AngleMod( self.viewAngles.pitch ) ) );
-		if ( distance < closest && ( ( facing && !hidden ) || heard ) && gameLocal.pvs.InCurrentPVS( pvs, origin ) &&
-			 OrgVisibleMP( self, eye, origin ) ) {
-			best	= candidate;
-			closest = distance;
-		}
-	}
-	gameLocal.pvs.FreeCurrentPVS( pvs );
-	// Raven compares the challenger's origin distance against the current
-	// enemy's eye distance. Require a 128-unit improvement to avoid oscillation.
-	if ( retained && ( !best || ( previous && closest >= previous - 128 ) ) ) {
-		best = retained;
-	}
-	const int next = best ? gameLocal.GetSpawnId( best ) : -1;
-	if ( state.targetId != next ) {
+	const int			  now = gameLocal.time;
+	const int			  old = state.targetId;
+	const idVec3		  eye = self.GetEyePosition( );
+	idEntityPtr<idPlayer> target;
+	idPlayer			 *current = old != -1 && target.SetSpawnId( old ) ? target.GetEntity( ) : NULL;
+	// StandardBotAI sets reflex time before checking whether an existing
+	// enemy expired. Switching enemies during a fight does not restart it.
+	if ( !current ) {
 		state.timeToReact = now + reaction;
-		if ( bot_debug.GetInteger( ) ) {
-			gameLocal.Printf( "JKX_BOT_TARGET slot=%d target=%d react=%d time=%d\n", self.entityNumber,
-							  best ? best->entityNumber : -1, reaction, now );
-		}
-		state.targetId = next;
 	}
-	if ( best ) {
-		// StandardBotAI checks the selected enemy at eye height independently
-		// of the acquisition cone. Keep the target but don't shoot through cover.
-		aim = best->GetEyePosition( );
-		if ( !OrgVisibleMP( self, eye, aim ) ) {
-			if ( best != retained ) {
-				state.enemySeenTime = now + 10000;
+	if ( !current || state.enemySeenTime < now || !PassStandardEnemyChecks( self, current ) ) {
+		current		   = NULL;
+		state.targetId = -1;
+	}
+	jkxMultiplayerPlayer *best	= static_cast<jkxMultiplayerPlayer *>( current );
+	const float			  prior = best ? state.enemyDistance : 0.0f;
+	// Once the Master is our target, no closer rival can distract us.
+	if ( !best || !best->IsJediMasterMP( ) ) {
+		const bool hunting =
+			jkx::JediMasterMP( ) && !self.IsJediMasterMP( ) && jkx::FindMasterMP( self.GetInstance( ) );
+		float			  closest = hunting && gameLocal.serverInfo.GetBool( "si_teamDamage" ) ? 128.0f : 999999.0f;
+		const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( eye );
+		for ( int i = 0; i < gameLocal.numClients; i++ ) {
+			idPlayer *other = gameLocal.GetClientByNum( i );
+			if ( !PassStandardEnemyChecks( self, other ) ||
+				 !jkxBotPersonality::PassLovedOneCheck( self.entityNumber, i ) ) {
+				continue;
 			}
-			return NULL;
+			jkxMultiplayerPlayer *candidate = static_cast<jkxMultiplayerPlayer *>( other );
+			const idVec3		  origin	= jkx::OutcastActorOrigin( *other );
+			const idVec3		  delta		= origin - eye;
+			const float			  distance	= candidate->IsJediMasterMP( ) ? 1.0f : delta.Length( );
+			const bool			  hidden	= BotMindTrickedMP( self, *candidate );
+			if ( !jkx::BotAcquiresMP( distance, closest, prior, hidden, now - candidate->DangerTimeMP( ) ) ||
+				 !gameLocal.pvs.InCurrentPVS( pvs, origin ) ) {
+				continue;
+			}
+			const idAngles direction = delta.ToAngles( );
+			const bool	   facing	 = BotInConeMP(
+				idMath::AngleDelta( idMath::AngleMod( direction.yaw ), idMath::AngleMod( self.viewAngles.yaw ) ),
+				idMath::AngleDelta( idMath::AngleMod( direction.pitch ), idMath::AngleMod( self.viewAngles.pitch ) ) );
+			if ( ( ( facing && !hidden ) || jkx::BotCanHearMP( *candidate, distance, hidden ) ) &&
+				 OrgVisibleMP( self, eye, origin ) ) {
+				best				= candidate;
+				closest				= distance;
+				state.enemySeenTime = now + jkx::botForgetMS;
+			}
 		}
-		state.lastEnemySpotted = aim;
-		state.enemySeenTime	   = now + 10000;
-	} else {
-		state.enemySeenTime = 0;
+		gameLocal.pvs.FreeCurrentPVS( pvs );
 	}
+	state.targetId = best ? gameLocal.GetSpawnId( best ) : -1;
+	if ( old != state.targetId && bot_debug.GetInteger( ) ) {
+		gameLocal.Printf( "JKX_BOT_TARGET slot=%d target=%d react=%d time=%d\n", self.entityNumber,
+						  best ? best->entityNumber : -1, Max( 0, state.timeToReact - now ), now );
+	}
+	state.enemyVisible = false;
+	if ( !best ) {
+		state.enemySeenTime = 0;
+		state.enemyDistance = 0;
+		return NULL;
+	}
+	// Compare challengers against the previous frame's eye distance, but
+	// renew memory and permit direct fire only after this frame's eye trace.
+	aim					= best->GetEyePosition( );
+	state.enemyDistance = ( aim - eye ).Length( );
+	state.enemyVisible	= OrgVisibleMP( self, eye, aim );
+	if ( !state.enemyVisible ) {
+		return NULL;
+	}
+	state.lastEnemySpotted = aim;
+	state.enemySeenTime	   = now + jkx::botForgetMS;
 	return best;
 }
 

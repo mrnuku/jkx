@@ -44,6 +44,7 @@ bool jkxMultiplayerPlayer::ToggleEnhancementMP( int power ) {
 		started = predicted.enhancement.Active( ) != 0;
 	}
 	if ( started ) {
+		jkx::BotForceSoundMP( entityNumber );
 		predicted.speedCancelTime = jkx::ForceCancelTimeMP( now, predicted.speedCancelTime, false );
 		predicted.trickCancelTime = predicted.speedCancelTime;
 		if ( gameLocal.isServer ) {
