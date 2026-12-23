@@ -400,6 +400,8 @@ def launch(args, role, options, commands):
     if role == "server":
         # The dedicated process has no renderer. Keep room for mode-specific rules.
         settings = {k: v for k, v in settings.items() if not k.startswith("r_")}
+        # A previous admission test may have archived its server password.
+        settings.setdefault("g_password", "none")
         if getattr(args, "private_duel", False):
             settings["g_privateDuel"] = 1
         settings.setdefault("si_teamDamage", 0)
@@ -3243,6 +3245,23 @@ def foundation_settings(args, jobs, settings, evidence):
                 shutil.copyfile(roles[name].log, evidence / f"{name}.log")
 
 
+def check_foundation_admission(host, requested, alternate):
+    """Verify the actual UDP peers. Clients may use ephemeral source ports."""
+    events = re.findall(r"game denied connection for \S+|sending connect response to \S+", host)
+    if not events or not events[0].startswith("game denied"):
+        raise AssertionError(("expected rejection before admission", events))
+    peers = [event.split()[-1] for event in events if event.startswith("sending")]
+    if len(peers) != 3 or peers[1] == peers[2]:
+        raise AssertionError(("expected observer on a new endpoint", peers))
+    admissions = re.findall(r"^client ([01]) \((.*?)\^0\) has identity (\w+) on this server", host, re.M)
+    if [(slot, name) for slot, name, _ in admissions] != [
+            ("0", requested), ("1", alternate), ("1", alternate)]:
+        raise AssertionError(("server name ownership", [(s, n) for s, n, _ in admissions]))
+    if admissions[0][2] == admissions[1][2] or admissions[1][2] != admissions[2][2]:
+        raise AssertionError("Unexpected identity after changing client port")
+    print("Distinct full-length names and returning identity passed")
+
+
 def foundations(args, jobs):
     """Keep the original two peers in the same match through correction and follow."""
     arena = args.foundations
@@ -3254,6 +3273,11 @@ def foundations(args, jobs):
         return foundation_settings(args, jobs, settings, evidence / "g0")
     evidence.mkdir(parents=True, exist_ok=True)
     logs = {}
+    # Fill every visible character slot. A reconnect changes transport port
+    # and resubmits the name that the server assigned after the collision.
+    requested = "Foundation" + "x" * 22
+    alternate = requested[:-1] + "_"
+    password = "FoundationTest"
 
     def connect(peer, label):
         role = f"client{peer}"
@@ -3261,7 +3285,9 @@ def foundations(args, jobs):
         gate = game / "foundation_gate.cfg"
         gate.write_text("waitMsec 250\nexec foundation_gate.cfg\n")
         (game / "foundation.cfg").write_text("waitMsec 3500\necho FOUNDATION_READY\nexec foundation_gate.cfg\n")
-        opts = dict(settings, net_port=28990 + peer, ui_name=role, ui_spectate="Play", ui_ready="Not Ready",
+        returning = label == "rejoined"
+        opts = dict(settings, net_port=28990 + peer + int(returning), ui_name=alternate if returning else requested,
+                    ui_spectate="Play", ui_ready="Not Ready", password=password,
                     net_forceLatency=args.latency, net_forceJitter=args.jitter, net_forceDrop=args.drop,
                     net_forceSeed=40708, g_autoExecAfterMapLoad="foundation.cfg", g_autoExecAfterMapLoadDelayMs=500,
                     win_xpos=args.x + 450 * (peer - 1), win_ypos=60 + 180 * (peer - 1))
@@ -3288,12 +3314,24 @@ def foundations(args, jobs):
     server, authority = launch(args, "server", dict(settings, net_port=28990, net_serverDedicated=1,
                                si_spectators=1, si_warmup=1, si_minPlayers=3, bot_minPlayers=0, si_maxPlayers=4, si_pure=0,
                                g_mapRotation=0, g_mapQueue=0, g_mapPick=0,
-                               d_rejectFirstInput=1, si_mapCycle=arena), ["+spawnServer", arena])
+                               d_rejectFirstInput=1, si_mapCycle=arena, g_password=password), ["+spawnServer", arena])
     jobs.append(server)
     logs["server"] = authority
     try:
         position_server_console(server, args.x)
         wait(server, authority, "Server spawned on port 28990", timeout=420)
+        # Reject the same profile before its successful join. Check the
+        # server decision rather than waiting on a localized client prompt.
+        denied, path = launch(args, "client1", dict(settings, net_port=28991, ui_name=requested,
+                              password=password.lower()), ["+connect", "127.0.0.1:28990"])
+        jobs.append(denied)
+        wait(server, authority, "game denied connection for", timeout=120, server=denied)
+        denied.terminate()
+        denied.wait(timeout=30)
+        shutil.copyfile(path, evidence / "denied.log")
+        if "has identity" in authority.read_text(errors="replace"):
+            raise AssertionError("Wrong password allocated a player")
+        print(arena, "rejected different-case password before identity assignment", flush=True)
         owner = connect(1, "owner")
         observer = connect(2, "observer")
         board = 'set in_movementProbe _showScores\nwaitMsec 3000\nset in_movementProbe ""\n'
@@ -3312,6 +3350,7 @@ def foundations(args, jobs):
         issue(rejoined, report + board + "echo FOUNDATION_END")
         again = finished(rejoined)
         host = authority.read_text(errors="replace")
+        check_foundation_admission(host, requested, alternate)
         for label, data in (("owner", local), ("observer", remote), ("rejoined", again)):
             text = (evidence / "observer.log" if label == "observer" else logs[label]).read_text(errors="replace")
             for marker in (f"Map: {arena}\n", "Renderer API: vulkan", "Vulkan: created swapchain 1280x720"):
