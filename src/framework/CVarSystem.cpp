@@ -490,6 +490,13 @@ idInternalCVar::UpdateCheat
 ============
 */
 void idInternalCVar::UpdateCheat( void ) {
+	// CVAR_CHEAT is also inferred on user-created variables. Keep the
+	// explicit server policy separate so registering a normal server
+	// setting after an early console assignment still clears that bit.
+	if ( ( flags & CVAR_SERVERCHEAT ) && ( flags & CVAR_SERVERINFO ) ) {
+		flags |= CVAR_CHEAT;
+		return;
+	}
 	// all variables are considered cheats except for a few types
 	if ( flags & ( CVAR_NOCHEAT | CVAR_INIT | CVAR_ROM | CVAR_ARCHIVE | CVAR_USERINFO | CVAR_SERVERINFO | CVAR_NETWORKSYNC ) ) {
 		flags &= ~CVAR_CHEAT;

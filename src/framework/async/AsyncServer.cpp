@@ -660,7 +660,7 @@ void idAsyncServer::ExecuteMapChange( void ) {
 	}
 
 	// initialize map settings
-	cmdSystem->BufferCommandText( CMD_EXEC_NOW, "rescanSI" );
+	cmdSystem->BufferCommandText( CMD_EXEC_NOW, "rescanSI mapRestart" );
 
 	mapName = "maps/";
 	mapName += sessLocal.mapSpawnData.serverInfo.GetString( "si_map" );

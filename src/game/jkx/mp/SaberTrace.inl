@@ -1,7 +1,7 @@
 // Included next to the controller's contact pass and native ray tracer.
 static idCVar g_saberInterpolate( "g_saberInterpolate", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE | CVAR_NETWORKSYNC,
 								  "Retry a missed Outcast saber attack from the blade back toward its hilt" );
-static idCVar g_saberWallDamageScale( "g_saberWallDamageScale", "0.4", CVAR_GAME | CVAR_FLOAT | CVAR_NOCHEAT,
+static idCVar g_saberWallDamageScale( "g_saberWallDamageScale", "0.4", CVAR_GAME | CVAR_FLOAT | CVAR_SERVERINFO,
 									  "Academy arena saber damage multiplier against non-client targets" );
 
 

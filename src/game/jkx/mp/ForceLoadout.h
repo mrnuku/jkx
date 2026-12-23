@@ -35,8 +35,9 @@ constexpr char defaultForcePowers[] = "7-1-032330000000001333";
 // rank seven. An explicit server value of zero is a separate case.
 constexpr char defaultMaxForceRankMP[] = "6";
 
-// WP_InitForcePowers repairs the server setting before BG_LegalizedForcePowers.
-// The point table itself still has a valid entry for zero.
+// Both releases resolve zero to Jedi Master in WP_InitForcePowers. OpenJK
+// also writes back the correction. Keep it local so a respawn cannot replace
+// the operator's pending rank while the current map still advertises zero.
 constexpr int MasteryRankMP( int rank ) {
 	return rank <= 0 || rank > 7 ? 7 : rank;
 }

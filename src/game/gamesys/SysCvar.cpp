@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "../Game_local.h"
+#include "../jkx/sp/CampaignCvars.h"
 #include "../../sys/AutoVersion.h"
 
 #if defined( _DEBUG )
@@ -1148,6 +1149,9 @@ cvar system again here, exactly as a fresh load's registration would.
 ================
 */
 void idModeCVar::ApplyModuleMode( bool multiplayer ) {
+	if ( !multiplayer ) {
+		jkx::RestoreSaberPreferencesSP( );
+	}
 	clientSessionSeen = false;
 	for ( idModeCVar *cvar = modeCVars; cvar != NULL; cvar = cvar->nextModeCVar ) {
 		// decided from the value the last load (or the config) left, before

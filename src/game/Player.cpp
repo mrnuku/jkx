@@ -136,10 +136,11 @@ float idPlayer::MovementViewHeight( bool crouched ) {
 
 static void SetPlayerTimeScale( const idPlayer &player, float wheelBlend );
 
+static idCVar g_locationBasedDamage( "g_locationBasedDamage", "1", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT,
+									 "Scale Academy multiplayer damage by hit region" );
+
 // SP's handicap sets maximum health. Q4's archived ui_handicap is an MP
 // damage multiplier and must never leak into a campaign or its saves.
-static idCVar g_locationBasedDamage( "g_locationBasedDamage", "1", CVAR_GAME | CVAR_BOOL,
-									 "Scale Academy multiplayer damage by hit region" );
 static idCVar campaignHandicap( "handicap", "100", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
 								"Jedi campaign maximum health (1-100)" );
 

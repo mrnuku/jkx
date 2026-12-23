@@ -34,6 +34,7 @@
 #include "jkx/jk3mp/Siege.h"
 #include "jkx/mp/ArenaPrecache.inl"
 #include "jkx/mp/ServerSettings.inl"
+#include "jkx/mp/ArenaPhysics.inl"
 #include "jkx/mp/UserInfo.inl"
 #include "jkx/mp/ItemEligibility.h"
 #include "jkx/jk3mp/CTF.inl"
@@ -2498,7 +2499,7 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 			}
 			jkx::CleanUserNameMP( info );
 		}
-		jkx::UpdateServerSettings( gameTitle, true );
+		jkx::UpdatePasswordMP( gameTitle, true );
 	}
 	if ( CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		Printf( "Mission title %s map %s\n", jkx::GameTitleName( gameTitle ), mapName );
@@ -2642,10 +2643,19 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 	if ( gameTitle != jkx::TITLE_UNSET ) {
 		// SP_worldspawn resets gravity on every level, including arenas without an explicit key.
 		mapGravityCvar	 = &gravityCvar;
-		gravityBeforeMap = gravityCvar.GetString( );
-		gravityCvar.SetFloat( mission.GetFloat( "gravity", "800" ) );
+		if ( isMultiplayer ) {
+			jkx::BeginArenaPhysicsSettings( );
+			jkx::SetArenaGravity( mission );
+		} else {
+			gravityBeforeMap = gravityCvar.GetString( );
+			gravityCvar.SetFloat( mission.GetFloat( "gravity", "800" ) );
+		}
 	}
 	gravity.Set( 0, 0, -gravityCvar.GetFloat( ) );
+	if ( isServer && isMultiplayer && gameTitle != jkx::TITLE_UNSET ) {
+		// The world's initial gravity is the baseline, not an operator change.
+		jkx::UpdateServerSettings( gameTitle, true );
+	}
 
 	spawnArgs.Clear();
 
@@ -2802,7 +2812,7 @@ void idGameLocal::LocalMapRestart( int instance ) {
 	// A full arena restart runs SP_worldspawn again in both MP games.
 	// An individual tournament instance shares gravity with ongoing matches.
 	if ( instance == -1 && isMultiplayer && gameTitle != jkx::TITLE_UNSET ) {
-		g_mp_gravity.SetFloat( mapFile->GetEntity( 0 )->epairs.GetFloat( "gravity", "800" ) );
+		jkx::SetArenaGravity( mapFile->GetEntity( 0 )->epairs );
 		gravity.Set( 0, 0, -g_mp_gravity.GetFloat( ) );
 	}
 
@@ -2916,13 +2926,19 @@ void idGameLocal::MapRestart( int instance ) {
 		const bool rulesetChanged = isMultiplayer &&
 			( rvClassicRules::RulesetFromServerInfo( newInfo ) == MP_RULESET_CLASSIC ) != classicRuleset;
 
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "rescanSI" " " __FILE__ " " __LINESTR__ );
+		// Commit the arena restrictions before publishing an in-place restart.
+		// Full map loads commit after ServerPrepareMap. Instance and round
+		// resets cannot change the permissions of other active players.
+		const bool changeMap = i != newInfo.GetNumKeyVals( ) || rulesetChanged || mpMapHost.HasPendingCycleChange( );
+		const bool commitArena =
+			!changeMap && instance < 0 && isServer && isMultiplayer && gameTitle != jkx::TITLE_UNSET;
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, commitArena ? "rescanSI mapRestart" : "rescanSI" );
 
 		SetGameType();
 
 		mpGame.isBuyingAllowedRightNow = false;
 
-		if ( i != newInfo.GetNumKeyVals() || rulesetChanged || mpMapHost.HasPendingCycleChange() ) {
+		if ( changeMap ) {
 			gameLocal.sessionCommand = "nextMap";
 		} else {
 			outMsg.Init( msgBuf, sizeof( msgBuf ) );
@@ -4191,7 +4207,11 @@ void idGameLocal::MapShutdown( void ) {
 	jkx::CloseForceMenuMP( );
 	gameTitle = jkx::TITLE_UNSET;
 	if ( mapGravityCvar != NULL ) {
-		mapGravityCvar->SetString( gravityBeforeMap.c_str( ) );
+		if ( mapGravityCvar == &g_mp_gravity ) {
+			jkx::EndArenaPhysicsSettings( );
+		} else {
+			mapGravityCvar->SetString( gravityBeforeMap.c_str( ) );
+		}
 		mapGravityCvar = NULL;
 		gravityBeforeMap.Clear( );
 	}
@@ -6272,6 +6292,7 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 		// do multiplayer related stuff
 		if ( isMultiplayer ) {
 			if ( isServer && gameTitle != jkx::TITLE_UNSET ) {
+				jkx::UpdatePasswordMP( gameTitle, false );
 				jkx::UpdateServerSettings( gameTitle, false );
 				if ( jkx::SiegeJK3MP( ) ) {
 					for ( int i = 0; i < numClients; ++i ) {

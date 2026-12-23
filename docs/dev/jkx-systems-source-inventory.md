@@ -1008,3 +1008,34 @@ Both titles stopped station delivery at 12 remaining charges, increased armor fr
 | r5_jk3_ec9ed27e | 26152 / 26160 | 190 → 184 | Yavin1b → Pit | 38 / 0 | 0 / 0 |
 
 The fixture sets handicap before each devmap. These are fresh title transitions, not authored campaign exits. It exercises no mobile multiplayer seat.
+
+## G0 arena settings at restart
+
+This supersedes the pending latch and damage-protection findings in [G0 configuration](#g0-configuration). Both release tables (Jedi-Outcast 85f5846 game/g_main.c and Jedi-Academy d71d53e8 codemp/game/g_main.c) latch g_maxForceRank, g_forcePowerDisable, g_forceBasedTeams, g_weaponDisable and g_duelWeaponDisable. Both w_force.c implementations interpret zero as Jedi Master locally. OpenJK codemp defaults to 7 and writes the repair back. JKX keeps the release default of 6 and resolves invalid ranks for the loadout and menu without overwriting a pending operator request.
+
+Q4 stores the requested value and active map dictionary. The JKX declarations opt into CVAR_MAPLATCH. [Session_RescanSI_f](../../src/framework/Session.cpp "Session_RescanSI_f") preserves active values and [Session_PublishSI_f](../../src/framework/Session.cpp "Session_PublishSI_f") skips individual latched keys on a running server. Map preparation and an in-place global [MapRestart](../../src/game/Game_local.cpp "idGameLocal::MapRestart") commit them before spawning clients. Instance and round resets retain the active settings. [UpdateServerSettings](../../src/game/jkx/mp/ServerSettings.inl "UpdateServerSettings") observes the active dictionary for tracked restrictions. This retains the named publication contract from 55ab256ff and the silent baseline from 5063f0dc7. Q4 carries alignment in the authoritative dictionary rather than trusting a userinfo copy.
+
+Academy's release protects d_saberSPStyleDamage and g_allowNPC. OpenJK g_xcvar.h archives the damage switch and drops serverinfo from g_allowNPC. [UpdateCheat](../../src/framework/CVarSystem.cpp "idInternalCVar::UpdateCheat") now preserves multiplayer protection on explicitly marked published settings. Ordinary server settings keep their native handling, including variables created before static registration. The damage mode and NPC gates are Academy decisions even though the unified module registers them in both arenas.
+
+With cheats disabled, tools/tests/jkx_mp_prediction.py --arena-settings on jk2/ffa_raven and jk3/ffa2 rejected both changes. The five values above were 0/0/0/0/1 initially and after both publication paths. They became 3/8/1/16/32 after serverMapRestart. This tests the dedicated server dictionary, not a connected client menu. The staged Release and linked JKX modules matched at A66BD8FBF44E468253D6DF5038808A3C5CBD93323758CB6172E9F9ED56A0488A.
+
+The follow-up review of the retail notice tables found 34 tracked settings in Outcast and 68 in Academy. Active JKX notice paths now cover 24 and 34 respectively, up from 21 and 30. Both titles report g_inactivity, g_knockback and the effective arena gravity under Raven's g_gravity name. Academy adds g_locationBasedDamage. Password publication keeps the original admission order. Silent notice initialization follows world gravity so loading the arena does not masquerade as an operator change.
+
+Q4 automatically protects unflagged cvars in multiplayer. This previously rejected even the server's own gravity initialization with cheats disabled. Arena physics uses the existing synced-cvar transport during the map and restores the original values and flags on shutdown. Both releases use a map gravity default of 800 and a knockback default of 1000. Academy's wall damage scale is public. Realistic saber damage and lock randomness are cheat-protected in MP. The SP module has its own archived realistic-combat setting.
+
+Remaining notice coverage depends on the D1–D2 match owners for warmup duration, automatic rotation, team names and respawn controls, the world owner for dust and breath, and Academy movement, saber and Siege owners for their missing switches. Compare each setting at startup, on two edits within a tick and after restart with an observer present. A setting with a similar name is insufficient, particularly g_doWarmup versus g_warmup. Keep registration and announcements partial until their consumers are reconciled.
+
+## G0 campaign flags
+
+The release SP G_InitCvars tables use read-only saved gravity. Both maps and scripts still use authoritative native writes. The campaign controller protects the console value at spawn and restore, then returns the original flags on world teardown. Five saber switches cover auto-aim, automatic blocking, attack movement speed, animation speed and realistic combat. Outcast archives them. Academy keeps session-only overrides, following Raven's g_saberRealisticCombat rather than OpenJK's renamed archived g_saberMoreRealistic.
+
+Q4 rewrites its complete archive. [BeginCampaignCvars](../../src/game/jkx/sp/CampaignCvars.inl "BeginCampaignCvars") stores the original values under jk2_ keys while Academy is active. [EndCampaignCvars](../../src/game/jkx/sp/CampaignCvars.inl "EndCampaignCvars") restores the prior preferences and retains temporary Academy choices for the next visit. [RestoreSaberPreferencesSP](../../src/game/jkx/sp/CampaignCvars.inl "RestoreSaberPreferencesSP") fills absent values only, before module registration. Explicit configuration and command-line settings take priority.
+
+G0 keeps native g_skill and its save field. The campaign difficulty owner still needs the release 0–2 skill plus handicap distinction for Master, including a comparison of AI consumers and spawn filtering at the highest level. The saber owner must check Academy wp_saber.cpp 1267–1316 damage caps before exposing the switch. The movement owner must reconcile g_speed and step-slide behavior. The 19/30 Outcast and 38/64 Academy same-name registrations found during source inspection are discovery leads only.
+
+## G0 dependency review
+
+The full scan overlapped the arena edits. Reindexing changed files and resolving nested branches separately recovered the shifted targets. Review distinguished 20 modified settings and lifecycle bindings from 57 dependency-only observations across 19 functions. The latter retain their implementation scope and prior evidence.
+
+- The native Min and Max clamps, spawn candidate list, command completion templates, Remote position delta, Academy wind pose, saber gesture and dropped-item pitch are still present at their original decision sites. A template missing from a resolver dependency list does not remove its source call.
+- Git history traces the shared Academy hilt table to 3ed1701aa, indexed blade sockets to ba55baba2 and the arena-only bounce parameter to 15582a533. The converter's BotField retained its signature after its linkage changed. None of those changes grants new scope or runtime credit.

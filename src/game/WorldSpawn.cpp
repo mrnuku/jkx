@@ -19,6 +19,7 @@ Worldspawn class.  Each map has one worldspawn which handles global spawnargs.
 #include "jkx/entity/CinematicMusic.h"
 #include "jkx/jk3sp/entity/Storm.h"
 #include "jkx/jk3sp/entity/Breath.h"
+#include "jkx/sp/CampaignCvars.inl"
 
 /*
 ================
@@ -108,6 +109,7 @@ void idWorldspawn::Spawn( void ) {
 
 	assert( gameLocal.world == NULL );
 	gameLocal.world = this;
+	jkx::BeginCampaignCvars( gameLocal.CampaignTitle( ) );
 	jkx::InitBreath( spawnArgs );
 	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		PostEventMS( &EV_StartMapScore, 0 );
@@ -228,6 +230,7 @@ idWorldspawn::Restore
 */
 void idWorldspawn::Restore( idRestoreGame *savefile ) {
 	assert( gameLocal.world == this );
+	jkx::BeginCampaignCvars( gameLocal.CampaignTitle( ) );
 	ReadLadders( );
 	jkx::InitBreath( spawnArgs );
 
@@ -249,6 +252,7 @@ idWorldspawn::~idWorldspawn
 idWorldspawn::~idWorldspawn() {
 	delete weather;
 	if ( gameLocal.world == this ) {
+		jkx::EndCampaignCvars( );
 		gameLocal.world = NULL;
 	}
 }

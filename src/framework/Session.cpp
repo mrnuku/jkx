@@ -3275,7 +3275,21 @@ Session_RescanSI_f
 =================
 */
 void Session_RescanSI_f( const idCmdArgs &args ) {
-	sessLocal.mapSpawnData.serverInfo = *cvarSystem->MoveCVarsToDict( CVAR_SERVERINFO );
+	idDict &active	  = sessLocal.mapSpawnData.serverInfo;
+	idDict	requested = *cvarSystem->MoveCVarsToDict( CVAR_SERVERINFO );
+	// A vote or an unrelated setting can trigger a full rescan. Raven's
+	// latched restrictions must still describe the current map to late joiners.
+	const bool mapRestart = args.Argc( ) == 2 && !idStr::Icmp( args.Argv( 1 ), "mapRestart" );
+	if ( !mapRestart && idAsyncNetwork::server.IsActive( ) ) {
+		for ( int i = 0; i < active.GetNumKeyVals( ); ++i ) {
+			const idKeyValue *entry	   = active.GetKeyVal( i );
+			const idCVar	 *variable = cvarSystem->Find( entry->GetKey( ) );
+			if ( variable && ( variable->GetFlags( ) & CVAR_MAPLATCH ) ) {
+				requested.Set( entry->GetKey( ), entry->GetValue( ) );
+			}
+		}
+	}
+	active.TransferKeyValues( requested );
 	if ( game && idAsyncNetwork::server.IsActive() ) {
 		game->SetServerInfo( sessLocal.mapSpawnData.serverInfo );
 	}
@@ -3298,6 +3312,9 @@ void Session_PublishSI_f( const idCmdArgs &args ) {
 		const idCVar *cvar = cvarSystem->Find( args.Argv( i ) );
 		if ( cvar == NULL || ( cvar->GetFlags() & CVAR_SERVERINFO ) == 0 ) {
 			common->DWarning( "publishSI: %s is not a server info cvar", args.Argv( i ) );
+			continue;
+		}
+		if ( ( cvar->GetFlags( ) & CVAR_MAPLATCH ) && idAsyncNetwork::server.IsActive( ) ) {
 			continue;
 		}
 		if ( idStr::Cmp( sessLocal.mapSpawnData.serverInfo.GetString( cvar->GetName() ), cvar->GetString() ) != 0 ) {

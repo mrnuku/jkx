@@ -113,7 +113,7 @@ static idCVar g_spawnInvulnerability( "g_spawnInvulnerability", "3000", CVAR_GAM
 static idCVar g_armBreakage( "g_armBreakage", "0", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT,
 							 "Allow arm injuries in Academy multiplayer" );
 static idCVar d_saberSPStyleDamage( "d_saberSPStyleDamage", "1",
-									CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_CHEAT,
+									CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_CHEAT | CVAR_SERVERCHEAT,
 									"Academy saber damage (0 timed, 1 swept, 2 swept with idle contact)", 0, 2 );
 static idCVar cg_oldPainSounds( "cg_oldPainSounds", "0", CVAR_GAME | CVAR_BOOL,
 								"Use local health changes for Academy multiplayer pain sounds" );
@@ -123,11 +123,12 @@ static idCVar g_saberDmgVelocityScale( "g_saberDmgVelocityScale", "0", CVAR_GAME
 static idCVar g_ff_objectives( "g_ff_objectives", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT | CVAR_NORESET,
 							   "Allow interaction with friendly Siege objectives" );
 
-static idCVar g_weaponDisable( "g_weaponDisable", "0", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE,
+static idCVar g_weaponDisable( "g_weaponDisable", "0",
+							   CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_MAPLATCH,
 							   "Multiplayer disabled weapon mask" );
 
 static idCVar g_duelWeaponDisable( "g_duelWeaponDisable", "1",
-								   CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE,
+								   CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_MAPLATCH,
 								   "Multiplayer duel disabled weapon mask" );
 
 static idCVar g_noSpecMove( "g_noSpecMove", "0", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO,
