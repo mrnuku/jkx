@@ -1184,3 +1184,9 @@ R3 owns remote flight reconstruction. Check a client entering visibility during 
 ### G2 trajectory fixture results
 
 Release 9f316acee includes 1d47567e7. The linked and staged game_x64.dll both hashed to SHA-256 8A77BC6386AA9EAD1EA1642B04735A1B6D8070AA91AD78E70C2B1BE27CDDE308. Fresh resolver diagnostics returned no errors in the affected translation units. Combat policy, saber sweep, native BSP and Raven text fixtures passed, including both retail score inputs. Compile-time checks covered campaign free flight and thermal timing, full-frame versus contact gravity, stationary heading, stopped-grenade snapshot eligibility and hold/resume selection. These checks do not exercise serialization over a connection or live restore. Group the SP mid-flight saves and MP observer corrections above with Vulkan qualification at campaign close.
+
+## G4 ceiling turret credit
+
+The SP G_Damage paths at 85f5846 code/game/g_combat.cpp:5168 and d71d53e8 code/game/g_combat.cpp:6469 cap damage credit by live health before its subtraction. OpenJK retains both calls. The kill award belongs to player_die. Neither arena runs these campaign counters. In JKX, f04c8c80c covered idEntity::Damage and idActor::Damage. The ceiling turret in 86f51784e bypasses both to apply its own DEMP multiplier. It now submits the adjusted amount through TrackWeaponUsageSP before ApplyDamage. The common filter still excludes nonplayers, self hits, unsupported damage methods and multiplayer. Breakable models and brushes, maglocks, thrown models, flybys and stationary emplacements already call idEntity::Damage.
+
+Check a delayed DEMP hit after a weapon change against 11 remaining health. Expect two weapon points, no kill bonus, no repeat award on the wreck. Group both SP variants with the campaign accounting checks. The score fixture tests live and dead amounts independently of the runtime call.

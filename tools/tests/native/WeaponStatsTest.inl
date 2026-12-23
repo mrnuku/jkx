@@ -5,6 +5,9 @@ static_assert( jkx::WeaponDamageScoreSP( 0, 100, 25 ) == 0 );
 static_assert( jkx::WeaponDamageScoreSP( 1, 200, 9 ) == 1 );
 static_assert( jkx::WeaponDamageScoreSP( 1, 200, 10 ) == 2 );
 static_assert( jkx::WeaponDamageScoreSP( 100, 0, 21 ) == 3 );
+// A boosted DEMP hit on a turret scores only its remaining health.
+static_assert( jkx::WeaponDamageScoreSP( 11, 6 * 15, 0 ) == 2 );
+static_assert( jkx::WeaponDamageScoreSP( -79, 6 * 15, 0 ) == 0 );
 static_assert( jkx::KeepMissionStatsSP( true, false ) );
 static_assert( !jkx::KeepMissionStatsSP( false, false ) );
 static_assert( !jkx::KeepMissionStatsSP( true, true ) );

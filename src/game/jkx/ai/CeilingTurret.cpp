@@ -3,6 +3,7 @@
 #include "../../ai/AI_Manager.h"
 #include "CeilingTurret.h"
 #include "TurretPolicy.h"
+#include "../sp/WeaponStats.h"
 #include "../vehicle/Emplaced.h"
 #include "../entity/ObjectDeath.h"
 #include "NPC.h"
@@ -530,6 +531,9 @@ void jkxCeilingTurret::Damage( idEntity *inflictor, idEntity *attacker, const id
 	if ( attacker ) {
 		attacker->DamageFeedback( this, inflictor, amount );
 	}
+	// This turret applies its own DEMP multiplier and skips idEntity::Damage.
+	// G_Damage credits only the remaining health before the turret breaks.
+	jkx::TrackWeaponUsageSP( attacker, inflictor, *this, damageDefName, jkx::WeaponDamageScoreSP( health, amount, 0 ) );
 	ApplyDamage( inflictor, attacker, dir, amount, location );
 	jkxNPC::RecordPlayerOpponent( attacker, *this, damageDefName );
 	if ( health > 0 ) {
