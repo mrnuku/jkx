@@ -70,6 +70,7 @@
 #include "jkx/sp/weapon/Trigger.h"
 #include "jkx/sp/script/ScriptAnimation.h"
 #include "jkx/sp/WeaponSelection.h"
+#include "jkx/sp/Snapshot.inl"
 #include "jkx/sp/WeaponData.h"
 #include "jkx/sp/hud/AmmoWarning.h"
 #include "jkx/weapon/ArsenalPickupPolicy.h"
@@ -4308,6 +4309,7 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 	respawning = true;
 
 	Init();
+	jkx::ResetActorHistorySP( *this );
 
 	// openQ4: a respawn teleports the player, so every position the lag
 	// compensation recorded for them is now a lie about where they can be shot.
@@ -17711,6 +17713,7 @@ idPlayer::Teleport
 void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity *destination ) {
 	jkx::ResetMovementJK3( *this );
 	jkxSaberMoveController::Discontinuity( *this );
+	jkx::ResetActorHistorySP( *this );
 	if ( IsJK2ForceWorld( ) ) {
 		spawnArgs.Delete( "shallow_step" );
 		spawnArgs.SetBool( "fall_tracking", false );
