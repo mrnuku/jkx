@@ -1801,9 +1801,9 @@ idClip::Translation
 */
 // RAVEN BEGIN
 // nmckenzie: we have cases where both a guy and his target need to be ignored by a translation
-bool idClip::TranslationTrm( trace_t &results, const idVec3 &start, const idVec3 &end,
-						const idTraceModel *trm, const idClipModel *mdlForDebug, const idMat3 &trmAxis,
-						int contentMask, const idEntity *passEntity, const idEntity *passEntity2 ) {
+bool idClip::TranslationTrm( trace_t &results, const idVec3 &start, const idVec3 &end, const idTraceModel *trm,
+							 const idClipModel *mdlForDebug, const idMat3 &trmAxis, int contentMask,
+							 const idEntity *passEntity, const idEntity *passEntity2, pointFilter_t accept ) {
 	BeginClipProfile( CPT_TRANSLATION );
 
 	int i, num;
@@ -1900,6 +1900,11 @@ bool idClip::TranslationTrm( trace_t &results, const idVec3 &start, const idVec3
 		}
 
 		if ( trace.fraction < results.fraction ) {
+			// Reject before shortening the search bounds so later candidates
+			// between this hull and the previous hit remain visible.
+			if ( accept && !accept( *touch->entity, start, end ) ) {
+				continue;
+			}
 			results = trace;
 			results.c.entityNum = touch->entity->entityNumber;
 			results.c.id = touch->id;
@@ -1929,6 +1934,12 @@ bool idClip::TranslationTrm( trace_t &results, const idVec3 &start, const idVec3
 	EndClipProfile( CPT_TRANSLATION );
 
 	return ( results.fraction < 1.0f );
+}
+
+bool idClip::TracePointFiltered( trace_t &results, const idVec3 &start, const idVec3 &end, int contentMask,
+								 const idEntity *passEntity, const idEntity *passEntity2, pointFilter_t accept ) {
+	return TranslationTrm( results, start, end, NULL, NULL, mat3_identity, contentMask, passEntity, passEntity2,
+						   accept );
 }
 
 bool idClip::Translation( trace_t &results, const idVec3 &start, const idVec3 &end,
