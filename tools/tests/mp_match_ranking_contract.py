@@ -32,6 +32,8 @@ STUBS = r'''
 #include "game/mp/MatchPhase.h"
 #include "game/jkx/GameVariant.h"
 #include "game/jkx/jk3mp/PowerDuel.h"
+#include "game/jkx/mp/DuelReview.h"
+#include "game/jkx/mp/DuelQueue.h"
 #include "game/jkx/jk3mp/DuelSettings.h"
 #include "game/mp/GameTypeIds.h"
 namespace jkx {
@@ -58,6 +60,9 @@ struct idEntity {
 };
 struct { bool IsBot(int) const { return false; } } botManager;
 struct idPlayer : idEntity {
+    int health = 100, spawnedTime = 0;
+    bool isChatting = false;
+    bool IsFakeClient() const { return false; }
     int entityNumber = 0, team = 0, rank = -1, rankWrites = 0;
     bool spectating = false, wantSpectate = false, forceRespawn = false;
     bool ready = false, forcedReady = false;
@@ -96,6 +101,7 @@ char *va(const char *format, ...) {
 }
 class rvGameState {
 public:
+    int fragLimitTimeout = 0;
     mpGameState_t currentState = INACTIVE, nextState = INACTIVE;
     int nextStateTime = 0, overtimeCount = 0, overtimeAccumulatedMsec = 0, overtimeStartTime = 0;
     rvGameState *previousGameState;
@@ -151,12 +157,16 @@ struct idMultiplayerGame {
     int rotationCalls = 0, retiredSlot = -2, localReadyClears = 0;
     void ClearLocalReadyUI() { ++localReadyClears; }
     bool IsManagedMatch() const { return managed; }
+    bool IsInGame(int slot) const { return playerState[slot].ingame; }
+    bool ArenaIntermissionMP() const;
     bool RotateManagedDuelQueue(int first, int second, int loser) {
         CHECK(managed && first == 0 && second == 1);
         ++rotationCalls; retiredSlot = loser; return rotationAllowed;
     }
 };
 struct GameLocal {
+    int time = 1000;
+    idPlayer *GetClientByNum(int slot) { return static_cast<idPlayer *>(entities[slot]); }
     struct { bool power = false; bool GetBool(const char *) const { return power; } } serverInfo;
     jkx::gameVariant_t variant = jkx::gameVariant_t::NONE;
     jkx::gameVariant_t GameVariant() const { return variant; }
@@ -170,6 +180,11 @@ struct GameLocal {
     template<class... T> void Error(const char *, T...) { throw std::runtime_error("game error"); }
     template<class... T> void Warning(const char *, T...) {}
 } gameLocal;
+static int powerScores;
+void rvDuelGameState::AdjustTournamentScoresJK3() { CHECK(PowerDuelOver()); ++powerScores; }
+bool idMultiplayerGame::ArenaIntermissionMP() const {
+    return !managed && (gameLocal.variant == jkx::gameVariant_t::JK2MP || gameLocal.variant == jkx::gameVariant_t::JK3MP);
+}
 bool rvGameState::NewState(mpGameState_t state) {
     if (!acceptTransition) return false;
     currentState = state;
@@ -182,6 +197,8 @@ bool rvGameState::NewState(mpGameState_t state) {
 TESTS = r'''
 static idPlayer players[MAX_CLIENTS];
 static void Reset(int count) {
+    gameLocal.time = 1000;
+    powerScores = 0;
     gameLocal.numClients = count; gameLocal.gameType = GAME_DM; gameLocal.teamGame = false;
     gameLocal.localClientNum = -1; gameLocal.isServer = true; gameLocal.isClient = false;
     gameLocal.mpGame.gameState = nullptr;
@@ -422,13 +439,50 @@ static void LiveDuelVacancy() {
             gameLocal.entities[1] = nullptr;
             state.Run();
             CHECK(state.IsContender(0) && !players[0].forceRespawn);
-            CHECK(state.IsContender(2) == (academy && !managed));
-            CHECK(players[2].forceRespawn == (academy && !managed));
+            CHECK(state.IsContender(2) == !managed);
+            CHECK(players[2].forceRespawn == !managed);
             gameLocal.mpGame.gameState = nullptr;
         }
     }
     gameLocal.variant = jkx::gameVariant_t::NONE;
 }
+static void ArenaDuelTurnover() {
+    for (bool academy : {false, true}) {
+        Reset(4);
+        gameLocal.gameType = GAME_DUEL;
+        gameLocal.variant = academy ? jkx::gameVariant_t::JK3MP : jkx::gameVariant_t::JK2MP;
+        rvDuelGameState state;
+        gameLocal.mpGame.gameState = &state;
+        state.Run();
+        state.NewState(GAMEON);
+        players[2].isChatting = true;
+        state.NewState(GAMEREVIEW);
+        state.roundLoser = 0;
+        gameLocal.time += 2000;
+        state.Run();
+        CHECK(state.IsContender(0) && state.IsContender(1));
+        ++gameLocal.time;
+        state.Run();
+        CHECK(state.IsContender(1) && state.IsContender(academy ? 3 : 2));
+        CHECK(state.GetQueueFront() == (academy ? 2 : 3) && state.GetQueuePosition(0) == 2);
+        players[2].isChatting = false;
+        state.Run();
+        state.NewState(NEXTGAME);
+        CHECK(state.IsContender(1) && state.IsContender(academy ? 3 : 2));
+        rvDuelGameState restored;
+        gameLocal.mpGame.gameState = &restored;
+        restored.RestoreQueueMP(0, -1, 2);
+        restored.RestoreQueueMP(academy ? 2 : 3, -1, 1);
+        restored.RestoreQueueMP(1, 1, 0);
+        restored.RestoreQueueMP(academy ? 3 : 2, 0, 0);
+        restored.Run();
+        CHECK(restored.GetContender(1) == 1 && restored.GetContender(0) == (academy ? 3 : 2));
+        CHECK(restored.GetQueueFront() == (academy ? 2 : 3) && restored.GetQueuePosition(0) == 2);
+        gameLocal.mpGame.gameState = nullptr;
+    }
+    gameLocal.variant = jkx::gameVariant_t::NONE;
+}
+
 static void PowerDuelAdmission() {
     Reset(4);
     gameLocal.gameType = GAME_DUEL;
@@ -464,6 +518,7 @@ static void PowerDuelAdmission() {
     client.ReceiveState(shortPacket); CHECK(client.GetContender(0) == -1);
     client.ReceiveState(valid); CHECK(client.GetContender(2) == 2);
     state.NewState(GAMEON);
+    for (int i = 0; i < 3; ++i) players[i].spectating = false;
     players[0].forceRespawn = players[2].forceRespawn = false;
     state.ClientDisconnect(&players[1]); gameLocal.entities[1] = nullptr;
     state.Run();
@@ -480,15 +535,24 @@ static void PowerDuelAdmission() {
     CHECK(!state.PowerDuelOver());
     state.PlayerDeath(&players[2], &players[3]);
     CHECK(state.PowerDuelOver());
+    CHECK(powerScores == 1);
     state.NewState(GAMEREVIEW);
+    gameLocal.time += 2000;
+    state.Run();
+    CHECK(state.PowerDuelOver() && state.IsContender(2));
+    ++gameLocal.time;
+    state.Run();
+    CHECK(!state.PowerDuelOver() && state.IsContender(3) && state.IsContender(2));
     state.NewState(NEXTGAME);
-    CHECK(!state.PowerDuelOver() && state.IsContender(3) && !state.IsContender(2));
+    CHECK(state.IsContender(3) && state.IsContender(2));
     state.Run();
     state.NewState(GAMEON);
     state.NewState(GAMEREVIEW);
     state.roundLoser = state.GetContender(0);
+    gameLocal.time += 2001;
+    state.Run();
     state.NewState(NEXTGAME);
-    CHECK(!state.IsContender(3) && state.IsContender(0) && state.IsContender(2));
+    CHECK(state.IsContender(3) && state.IsContender(0) && state.IsContender(2));
     state.NewState(WARMUP);
     state.Run();
     state.NewState(GAMEON);
@@ -507,6 +571,15 @@ static void PowerDuelAdmission() {
     paired.ClientDisconnect(&players[0]); gameLocal.entities[0] = nullptr;
     paired.Run();
     CHECK(paired.GetContender(1) == -1 && !paired.IsContender(4));
+    paired.PlayerDeath(&players[2], &players[1]);
+    CHECK(paired.PowerDuelOver() && powerScores == 1);
+    paired.ClientDisconnect(&players[2]); gameLocal.entities[2] = nullptr;
+    paired.Run();
+    CHECK(paired.PowerDuelOver() && powerScores == 1 && !paired.IsContender(4));
+    paired.NewState(GAMEREVIEW);
+    gameLocal.time += 2001;
+    paired.Run();
+    CHECK(!paired.PowerDuelOver() && powerScores == 1);
     gameLocal.mpGame.gameState = nullptr;
     gameLocal.serverInfo.power = false;
     gameLocal.variant = jkx::gameVariant_t::NONE;
@@ -514,6 +587,7 @@ static void PowerDuelAdmission() {
 int main() {
     PowerDuelAdmission();
     LiveDuelVacancy();
+    ArenaDuelTurnover();
     Ranking(); ModesAndWinners(); Duel(); ManagedDuelDispatch(); ManagedDuelAbort();
     std::puts("production ranks, storage reuse, eligibility, winners and Duel review/replication: PASS");
 }
