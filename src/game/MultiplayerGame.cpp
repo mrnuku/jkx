@@ -14495,7 +14495,7 @@ void idMultiplayerGame::PlayerDeath( idPlayer *dead, idPlayer *killer, int metho
 
 	const bool arena =
 		dead && dead->IsType( jkxMultiplayerPlayer::Type ) && !IsManagedMatch( ) && !IsArenaCampaignMatch( );
-	const bool teamFrag = jkx::CountTeamFragMP( gameLocal.gameType == GAME_TDM, arena && jkx::SiegeJK3MP( ) );
+	const bool teamFrag = jkx::CountTeamFragMP( gameLocal.gameType == GAME_TDM, arena && ObjectiveRoundMP( ) );
 	const rvDuelGameState *duel =
 		arena && gameLocal.gameType == GAME_DUEL && gameState && gameState->IsType( rvDuelGameState::GetClassType( ) )
 			? static_cast<rvDuelGameState *>( gameState )
@@ -27122,6 +27122,16 @@ static idStr MPFormatLocalizedTemplate( const char *tmpl, const char *p1, const 
 	return out;
 }
 
+static idStr MPFormatNotice( const char *strId, int type1, int parm1, int type2, int parm2 ) {
+	const char *localized = common->GetLocalizedString( strId );
+	if ( type1 == idMultiplayerGame::CPARM_TEAM && type2 == idMultiplayerGame::CPARM_INT &&
+		 !idStr::Icmp( strId, "#str_233564" ) ) {
+		return va( "%s  %s  %d", MPFormatCenterPrintParm( type1, parm1 ), localized, parm2 );
+	}
+	return MPFormatLocalizedTemplate( localized, MPFormatCenterPrintParm( type1, parm1 ),
+									  MPFormatCenterPrintParm( type2, parm2 ) );
+}
+
 static void MPShowCenterPrint( idPlayer *local, const idStr &notice, bool persist, int type1, int type2 ) {
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_CENTER_PRINT slot=%d team=%d spectator=%d notice=%s\n", local->entityNumber, local->team,
@@ -27184,8 +27194,7 @@ void idMultiplayerGame::CenterPrint( int to, const char *strId, centerPrintParm_
 		return;
 	}
 
-	const char *localized = common->GetLocalizedString( strId );
-	const idStr notice = MPFormatLocalizedTemplate( localized, MPFormatCenterPrintParm( type1, parm1 ), MPFormatCenterPrintParm( type2, parm2 ) );
+	const idStr notice = MPFormatNotice( strId, type1, parm1, type2, parm2 );
 	MPShowCenterPrint( local, notice, persist, type1, type2 );
 }
 
@@ -27377,8 +27386,7 @@ void idMultiplayerGame::ReceiveCenterPrint( const idBitMsg &msg ) {
 		return;
 	}
 
-	const char *localized = common->GetLocalizedString( strId );
-	const idStr notice = MPFormatLocalizedTemplate( localized, MPFormatCenterPrintParm( type1, parm1 ), MPFormatCenterPrintParm( type2, parm2 ) );
+	const idStr notice = MPFormatNotice( strId, type1, parm1, type2, parm2 );
 	MPShowCenterPrint( local, notice, persist, type1, type2 );
 }
 // openQ4 END
@@ -30001,7 +30009,7 @@ void idMultiplayerGame::DisconnectClient( int clientNum ) {
 	if ( clientNum >= 0 && clientNum < MAX_CLIENTS ) {
 		// openQ4 MP-17: a leaver's place is kept for their return, then the slot forgets them
 		IdentityClientDisconnect( clientNum );
-		if ( gameLocal.gameType == GAME_CTF && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		if ( rvClassicRules::ArenaCtfActive( ) ) {
 			rvClassicRules::ResetClient( clientNum );
 		}
 		// openQ4 (MP-18): the connection is over, and so is its admin grant
@@ -32443,8 +32451,15 @@ void idMultiplayerGame::PlayAnnouncerSounds( void ) {
 	} 
 }
 
+#include "jkx/mp/Objective.inl"
+
 void idMultiplayerGame::ClearTeamScores ( void ) {
-	if ( gameLocal.gameType == GAME_CTF && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+	objectiveRoundEnded = false;
+	for ( int i = 0; i < TEAM_MAX; ++i ) {
+		objectiveMask[ i ]	= 0;
+		goalsCompleted[ i ] = 0;
+	}
+	if ( rvClassicRules::ArenaCtfActive( ) ) {
 		rvClassicRules::ResetMatchState( );
 	}
 	for ( int i = 0; i < TEAM_MAX; i++ ) {

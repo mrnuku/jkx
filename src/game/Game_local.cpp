@@ -6243,6 +6243,9 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 		// let entities think
 		jkx::UpdateAlerts( competitiveGameplayFrozen );
 		if ( competitiveGameplayFrozen ) {
+			if ( !isClient && rvClassicRules::ArenaCtfActive( ) ) {
+				rvClassicRules::PauseArenaCtf( msec );
+			}
 			num = 0;
 			// Resting/dormant entities may still own absolute gameplay deadlines
 			// (dropped items, trigger cooldowns, mover trajectories).  Visit the

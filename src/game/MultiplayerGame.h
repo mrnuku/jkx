@@ -1056,6 +1056,9 @@ public:
 	void			PlayerStats( int clientNum, char *data, const int len );
 
 	void			AddTeamScore ( int team, int amount );
+	bool ObjectiveRoundMP( ) const;
+	bool CanCompleteObjectiveMP( int side, int objective ) const;
+	void CompleteObjectiveMP( int side, int objective, idEntity *activator );
 	void			AddPlayerScore( idPlayer* player, int amount );
 	void			AddPlayerTeamScore( idPlayer* player, int amount );
 	void			AddPlayerWin( idPlayer* player, int amount );
@@ -2276,6 +2279,9 @@ private:
 
 	int				teamScore[ TEAM_MAX ];
 	int				teamDeadZoneScore[ TEAM_MAX];
+	int				objectiveMask[ TEAM_MAX ]  = { };
+	int				goalsCompleted[ TEAM_MAX ] = { };
+	bool			objectiveRoundEnded		   = false;
 	void			ClearTeamScores ( void );
 
 	// openQ4: last ready tally computed by AllPlayersReady, for the warmup HUD

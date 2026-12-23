@@ -111,34 +111,35 @@ bool jkxMultiplayerPlayer::UseDispenserOnJK3MP( jkxMultiplayerPlayer &target ) {
 	if ( &target == this || target.spectating || target.health <= 0 || !OnSameTeam( *this, target ) ) {
 		return false;
 	}
-	const int				   now	= gameLocal.time;
-	const int				   gain = jkx::SupplyAmountJK3MP( target.health, target.inventory.maxHealth, 4 );
+	const int				   now = gameLocal.time;
 	const jkx::dispenserAmmo_t ammo =
 		jkx::DispenserAmmoJK3MP( target.OperatingGun( ) ? -1 : target.GetCurrentWeapon( ) );
-	const int  current = ammo.maximum ? target.WeaponReserve( ammo.slot ) : -1;
-	const bool supply  = current >= 0 && current < ammo.maximum;
-	if ( !gain && !supply ) {
+	const int					   current = ammo.maximum ? target.WeaponReserve( ammo.slot ) : -1;
+	const jkx::dispenserTransfer_t transfer =
+		jkx::DispenserTransferJK3MP( target.health, target.inventory.maxHealth, ammo, current, now, medSupplyDebounce );
+	if ( !transfer.heal && !transfer.supplying ) {
 		return false;
 	}
-	if ( gain ) {
-		target.health += gain;
+	if ( transfer.heal ) {
+		target.health += transfer.heal;
 		target.isMedHealed = now + 500;
 	}
-	if ( supply ) {
+	if ( transfer.supplying ) {
 		// The supplier owns the cadence, even across a change of recipient.
 		// The recipient's loop is refreshed on every eligible use.
-		if ( medSupplyDebounce < now ) {
-			target.SetWeaponReserve( ammo.slot, current + jkx::SupplyAmountJK3MP( current, ammo.maximum, ammo.cost ) );
-			medSupplyDebounce = now + ammo.interval;
+		if ( transfer.refill ) {
+			target.SetWeaponReserve( ammo.slot, current + transfer.refill );
 		}
+		medSupplyDebounce	 = transfer.nextSupply;
 		target.isMedSupplied = now + 500;
 	}
 	target.UpdateDispenserSoundJK3MP( );
 	HoldUseButtonJK3MP( false, true );
 	if ( d_predictionLog.GetBool( ) ) {
 		gameLocal.Printf( "JKX_DISPENSE slot=%d target=%d time=%d health=%d ammo=%d next=%d loop=%d\n", entityNumber,
-						  target.entityNumber, now, target.health, supply ? target.WeaponReserve( ammo.slot ) : current,
-						  medSupplyDebounce, target.medLoop );
+						  target.entityNumber, now, target.health,
+						  transfer.supplying ? target.WeaponReserve( ammo.slot ) : current, medSupplyDebounce,
+						  target.medLoop );
 	}
 	return true;
 }

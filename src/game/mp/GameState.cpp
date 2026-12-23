@@ -1449,7 +1449,10 @@ bool rvGameState::CheckExitRulesMP( ) {
 	}
 	// Siege ends through its objectives. The native team session must
 	// not also grant a frag or time victory.
-	if ( jkx::SiegeJK3MP( ) ) {
+	if ( gameLocal.mpGame.ObjectiveRoundMP( ) ) {
+		if ( gameLocal.mpGame.objectiveRoundEnded ) {
+			NewState( GAMEREVIEW );
+		}
 		return true;
 	}
 	// Once LogExit has queued the transition, subsequent frags during

@@ -35,7 +35,11 @@ void jkxSiegeTarget::Event_Activate( idEntity *activator ) {
 		SetActiveState( spawnArgs.GetString( "source_target" ), spawnArgs.GetBool( "set_active" ) );
 		return;
 	}
-	if ( !jkx::SiegeJK3MP( ) || remaining == 0 ) {
+	if ( remaining == 0 || !gameLocal.mpGame.ObjectiveRoundMP( ) ) {
+		return;
+	}
+	const int objective = spawnArgs.GetInt( "objective" );
+	if ( objective && !gameLocal.mpGame.CanCompleteObjectiveMP( spawnArgs.GetInt( "side" ), objective ) ) {
 		return;
 	}
 	idEntityPtr<jkxSiegeTarget> self( this );
@@ -83,6 +87,9 @@ void jkxSiegeTarget::UseTargets( idEntity *activator ) {
 	const idStr target = spawnArgs.GetString( remaining > 0 ? "counter_target2" : "source_target" );
 	if ( !target.IsEmpty( ) || ( !objective && remaining <= 0 ) ) {
 		ActivateNamedTargets( target, GetName( ), user.GetEntity( ) );
+	}
+	if ( objective ) {
+		gameLocal.mpGame.CompleteObjectiveMP( side, objective, user.GetEntity( ) );
 	}
 	if ( objective && self.GetEntity( ) ) {
 		completed = true;
