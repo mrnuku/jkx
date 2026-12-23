@@ -1,6 +1,81 @@
 #include "Fighter.h"
 #include "Ground.h"
 
+bool jkxMount::FighterFailureJK3MP( const rvVehiclePosition &seat, const trace_t &ground, bool alternate,
+									bool finish ) {
+	const int  removed		= spawnArgs.GetInt( "vehRemovedSurfaces" );
+	const bool destructible = spawnArgs.GetBool( "veh_surfDestruction" );
+	const bool shock		= spawnArgs.GetInt( "electrifyTime" ) >= gameLocal.time;
+	if ( finish ? !destructible : !jkx::FighterDisabledJK3MP( health <= 0, shock, destructible, removed ) ) {
+		return false;
+	}
+	const float modifier = MS2SEC( gameLocal.GetMSec( ) ) * 60.0f;
+	if ( !removed ) {
+		if ( health <= 0 ) {
+			jkx::FighterDeathJK3( entityNumber, modifier, alternate, viewAngles.pitch, viewAngles.yaw,
+								  viewAngles.roll );
+		} else {
+			viewAngles.roll = jkx::FighterNormalizeJK3( viewAngles.roll );
+		}
+		return true;
+	}
+	const bool suspended = jkx::FighterSuspendedJK3( spawnArgs.GetInt( "q3_spawnflags" ), seat.IsOccupied( ), speed,
+													 seat.mInputCmd.forwardmove );
+	if ( ground.fraction >= 0.1f && !suspended ) {
+		// Broken craft test parity first, the opposite of the intact spiral.
+		if ( entityNumber % 2 == 0 ) {
+			viewAngles.pitch += modifier;
+			if ( !alternate ) {
+				viewAngles.pitch = Min( viewAngles.pitch, 60.0f );
+			}
+		} else if ( entityNumber % 3 == 0 ) {
+			viewAngles.pitch -= modifier;
+			if ( !alternate ) {
+				viewAngles.pitch = Min( viewAngles.pitch, -60.0f );
+			}
+		}
+	}
+	// Any ground in the landing trace is fatal with a missing section,
+	// even without a direct collision or a sufficiently level runway.
+	if ( gameLocal.isServer && health > 0 && ground.fraction < 1.0f ) {
+		idEntity *killer = ShipCrashKillerJK3MP( *this );
+		Damage( killer, killer, vec3_zero, "damage_impact", 99999, INVALID_JOINT );
+	}
+	viewAngles.roll =
+		jkx::FighterNormalizeJK3( viewAngles.roll + jkx::FighterSpinJK3MP( entityNumber, removed ) * modifier );
+	return true;
+}
+
+static float FighterFaultRateJK3MP( const idDict &args, float speed, bool valid, bool pitch ) {
+	const float maximum	 = args.GetFloat( "veh_speedMax" );
+	const float rate	 = args.GetFloat( pitch ? "veh_mousePitch" : "veh_mouseYaw" );
+	const bool	scale	 = !valid && maximum > 0 && args.GetBool( "veh_speedDependantTurning" );
+	const float fraction = scale ? idMath::ClampFloat( 0.25f, 1.0f, speed / ( maximum * 0.75f ) ) : 1.0f;
+	const float wave	 = idMath::Sin( MS2SEC( gameLocal.time ) ) + ( pitch ? 0.0f : 1.0f );
+	return wave * MS2SEC( gameLocal.GetMSec( ) ) * 60.0f * ( rate ? rate * fraction : 1.0f );
+}
+
+void jkxMount::FighterNoseJK3MP( bool valid ) {
+	const float nose = jkx::FighterNoseRateJK3MP( spawnArgs.GetInt( "vehDamageFlags" ) );
+	if ( nose ) {
+		viewAngles.pitch += nose * FighterFaultRateJK3MP( spawnArgs, speed, valid, true );
+	}
+}
+
+void jkxMount::FighterMalfunctionJK3MP( bool landing, bool valid ) {
+	if ( landing ) {
+		fighterImpact.Zero( );
+		return;
+	}
+	const float wings = jkx::FighterWingsJK3MP( spawnArgs.GetInt( "vehDamageFlags" ) );
+	if ( wings ) {
+		viewAngles.roll += wings * FighterFaultRateJK3MP( spawnArgs, speed, valid, false );
+	}
+	const float modifier = MS2SEC( gameLocal.GetMSec( ) ) * 60.0f;
+	jkx::FighterDecayJK3MP( viewAngles.pitch, fighterImpact.pitch, modifier, true );
+	jkx::FighterDecayJK3MP( viewAngles.roll, fighterImpact.roll, modifier, false );
+}
+
 void jkxMount::ProcessFighterJK3MP( const rvVehiclePosition &seat, const trace_t &ground, bool inSpace,
 									idVec3 &velocity, int &gravity ) {
 	const bool occupied = seat.IsOccupied( );
@@ -14,7 +89,8 @@ void jkxMount::ProcessFighterJK3MP( const rvVehiclePosition &seat, const trace_t
 	const float modifier  = MS2SEC( gameLocal.GetMSec( ) ) * 60.0f;
 	const float increment = spawnArgs.GetFloat( "veh_acceleration" ) * modifier;
 	const bool	valid	  = jkx::FighterGroundJK3( ground.fraction, ground.c.normal.z );
-	const int	up		  = occupied ? seat.mInputCmd.upmove : 0;
+	const bool	broken	  = spawnArgs.GetInt( "vehRemovedSurfaces" ) != 0;
+	const int	up		  = occupied && !broken && health > 0 ? seat.mInputCmd.upmove : 0;
 	int			forward	  = occupied ? seat.mInputCmd.forwardmove : 0;
 	if ( jkx::FighterVerticalJK3( occupied, valid, speed, forward, up, ground.fraction ) ) {
 		if ( gameLocal.isServer && up > 0 && velocity.z <= 0.0f && spawnArgs.FindKey( "snd_soundTakeOff" ) ) {
@@ -40,7 +116,7 @@ void jkxMount::ProcessFighterJK3MP( const rvVehiclePosition &seat, const trace_t
 	const float maximum		 = boosting ? turbo : spawnArgs.GetFloat( "veh_speedMax" );
 	const float minimum		 = spawnArgs.GetFloat( "veh_speedMin" );
 	const float idle		 = spawnArgs.GetFloat( "veh_speedIdle" );
-	const bool	damaged		 = spawnArgs.GetInt( "vehRemovedSurfaces" ) != 0;
+	const bool	damaged		 = broken || spawnArgs.GetInt( "electrifyTime" ) >= now;
 	const bool	suspended = jkx::FighterSuspendedJK3( spawnArgs.GetInt( "q3_spawnflags" ), occupied, speed, forward );
 	if ( damaged ) {
 		speed += acceleration;

@@ -17,16 +17,6 @@ constexpr bool FighterLandedJK3( bool valid, float speed ) {
 	return valid && speed == 0.0f;
 }
 
-constexpr int FighterPoseJK3( bool landing, float fraction ) {
-	if ( !landing ) {
-		return 1;
-	}
-	if ( fraction <= 0.4f ) {
-		return 2;
-	}
-	return 0;
-}
-
 constexpr bool FighterLandingJK3( bool occupied, bool ground, float speed, int forward, int up ) {
 	return occupied && ground && speed <= 200.0f && ( forward < 0 || up < 0 );
 }

@@ -113,6 +113,7 @@ def check_fighters():
     models = (game / "def/jk3_vehicle_models.def").read_text()
     shots = (game / "def/jk3_vehicle_data.def").read_text()
     loops = (game / "sound/jk3_mount_shots.sndshd").read_text()
+    sounds = (game / "sound/jk3_mounts.sndshd").read_text()
     cues = set(re.findall(r'"snd_fly" "([^"]+)"', shots))
     if len(cues) != 4:
         raise ValueError(cues)
@@ -135,6 +136,20 @@ def check_fighters():
         if (f"model {mesh} {{\nmesh models/jk3/{mesh}.md5mesh" not in models
                 or not (game / f"models/jk3/{mesh}.md5mesh").is_file()):
             raise ValueError(mesh)
+        clips = dict(re.findall(r'anim (\w+) "([^"]+)"', models.split(f"model {mesh} {{", 1)[1].split("\n}", 1)[0]))
+        for clip, present in (("ROOT", True), ("BOTH_VS_IDLE", rig in ("x_wing", "z_95")),
+                              ("BOTH_WINGS_OPEN", rig in ("x_wing", "lambdashuttle")),
+                              ("BOTH_WINGS_CLOSE", rig in ("x_wing", "lambdashuttle")),
+                              ("BOTH_GEARS_OPEN", rig in ("x_wing", "z_95", "lambdashuttle")),
+                              ("BOTH_GEARS_CLOSE", rig in ("x_wing", "z_95", "lambdashuttle"))):
+            if (clip in clips) != present or (present and not (game / clips[clip]).is_file()):
+                raise ValueError((key, clip))
+        departure = "hyperstartimp" if rig.startswith("tie_") else "hyperstartreb"
+        for field, stem in (("snd_soundHyper", departure), ("snd_hyperEnd", "hyperend")):
+            cue = f"jk3/mounts/vehicles/common/{stem}_once"
+            sample = f"sound/jk3/mounts/vehicles/common/{stem}.wav"
+            if (fields.get(field) != cue or f"{cue}\n{{\n{sample}\n}}" not in sounds or not (game / sample).is_file()):
+                raise ValueError((key, field))
         surfaces = FIGHTER_SURFACES[rig].split()
         if ([fields.get(f"veh_surface{n}") for n in range(len(surfaces))] != surfaces
                 or f"veh_surface{len(surfaces)}" in fields

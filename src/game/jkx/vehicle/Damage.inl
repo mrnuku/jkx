@@ -11,7 +11,7 @@ void jkxMount::RechargeShields( ) {
 
 int jkxMount::ApplyHullDamage( int damage, const idDict &damageDef, idEntity *inflictor ) {
 	const int charge = spawnArgs.GetInt( "vehShields" );
-	if ( charge <= 0 || damage <= 0 || spawnArgs.GetBool( "legacy_walker" ) ) {
+	if ( damage <= 0 || spawnArgs.GetBool( "legacy_walker" ) ) {
 		return damage;
 	}
 	jkx::shieldDamage_t split;
@@ -26,6 +26,17 @@ int jkxMount::ApplyHullDamage( int damage, const idDict &damageDef, idEntity *in
 	} else {
 		// Unlike infantry, campaign vehicles still consult shields on no-armor hits.
 		split = jkx::SplitShieldDamage( damage, charge, healthMax );
+		if ( Fighter( ) && split.healthDamage >= health && !( vfl.godmode && !damageDef.GetBool( "noGod" ) ) &&
+			 !damageDef.GetBool( "nonLethal" ) && !( g_forceUndying.GetBool( ) && HasDrivers( ) ) ) {
+			const int remaining	  = health > 0 ? healthMax : spawnArgs.GetInt( "vehFighterHealth" );
+			const int actorHealth = jkx::FighterHealthJK3SP( remaining, health, split.healthDamage );
+			spawnArgs.SetInt( "vehFighterHealth", actorHealth );
+			if ( health <= 0 ) {
+				// The hull already has a deadline. Only the spiral can change now.
+				fl.takedamage	   = actorHealth > 0;
+				split.healthDamage = 0;
+			}
+		}
 	}
 	spawnArgs.SetInt( "vehShields", charge - split.shieldSpent );
 	return split.healthDamage;

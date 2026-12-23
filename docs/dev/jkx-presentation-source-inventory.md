@@ -6662,3 +6662,7 @@ The [R3 Sight review](jkx-network-source-inventory.md#r3-academy-npc-sight) adds
 ### R2 relative look
 
 [Input decoding](jkx-network-source-inventory.md#r2-angled-use-regression) keeps Use independent from the native VR pointer, hand steering and body-turn path. The correction does not change remote weapon selection, local announcements or event replay.
+
+### V9 exceptional flight
+
+Gear and wing changes select one available clip per transition. TIE rigs expose ROOT alone and the Z-95 lacks folding wings. Verify transitions on an articulated rig at V10. See [vehicle evidence](jkx-vehicle-source-inventory.md#v9-exceptional-flight).

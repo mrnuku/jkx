@@ -2468,3 +2468,7 @@ Both arena players now reject a pending impulse or scoped charge from another na
 ### V8 vehicle damage
 
 [Pilot death](jkx-vehicle-source-inventory.md#v8-vehicle-damage) evaluates the occupied Academy SP speeder before native player death suppresses knockback. The selected runaway velocity and deadline belong to the mount. Other actors and arena deaths retain their own paths.
+
+### V9 exceptional flight
+
+Arena forced turns own the occupied fighter command and pilot facing. Check restored steering after the travel deadline at V10. See [vehicle evidence](jkx-vehicle-source-inventory.md#v9-exceptional-flight).

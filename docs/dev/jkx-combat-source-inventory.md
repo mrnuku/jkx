@@ -868,3 +868,7 @@ Arena corrections reject stale local movement while retaining server attack pose
 ### V8 vehicle damage
 
 [Vehicle damage](jkx-vehicle-source-inventory.md#v8-vehicle-damage) reuses the SP shield split and MP armor decisions. Arena contact supplies the ray for a native fighter mesh trace. Only a confirmed surface can accrue direct component damage. Ejection precedes protected suicide damage. Flag carriers use the existing suicide return branch.
+
+### V9 exceptional flight
+
+Delayed fighter destruction continues flight. Arena collision keeps damage and other-body velocity on authority. Check the terminal event and receiver at V10. See [vehicle evidence](jkx-vehicle-source-inventory.md#v9-exceptional-flight).

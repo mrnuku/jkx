@@ -205,12 +205,26 @@ static bool WriteVolumes( const bspView_t &bsp, mapWriter_t &out, const mapSetti
 		const bool hurt		= entities.Equal( *type, "trigger_hurt" );
 		// Academy SP registers trigger_space but never installs a touch callback.
 		const bool space  = mp && settings.academyScene && entities.Equal( *type, "trigger_space" );
+		const bool jump		= mp && settings.academyScene && entities.Equal( *type, "trigger_hyperspace" );
+		const bool boundary = mp && settings.academyScene && entities.Equal( *type, "trigger_shipboundary" );
+		if ( jump || boundary ) {
+			const entityString_t *target = entities.Find( i, "target" );
+			const entityString_t *exit	 = entities.Find( i, "target2" );
+			bool				  present;
+			float				  duration;
+			if ( !target || !target->length || ( jump && ( !exit || !exit->length ) ) ||
+				 ( boundary && ( !entities.Scalar( i, "traveltime", duration, present ) || !present || duration < 1 ||
+								 duration >= 1073741824.0f ) ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+		}
 		const bool strike = mp && settings.academyScene && entities.Equal( *type, "trigger_lightningstrike" );
 		if ( ( point || push || teleport || entities.Equal( *type, "target_teleporter" ) ) &&
 			 entities.Find( i, "target" ) ) {
 			markerUsers.Append( i );
 		}
-		if ( !point && !push && !teleport && !hurt && !space && !strike ) {
+		if ( !point && !push && !teleport && !hurt && !space && !strike && !jump && !boundary ) {
 			continue;
 		}
 		int	  flags;
@@ -219,12 +233,13 @@ static bool WriteVolumes( const bspView_t &bsp, mapWriter_t &out, const mapSetti
 			return false;
 		}
 		out.Text( "{\n\"classname\" \"" );
-		out.Text( point		 ? "target_push"
-				  : push	 ? "world_push"
-				  : teleport ? "world_teleport"
-				  : hurt	 ? "world_hurt"
-				  : space	 ? "world_space"
-							 : "world_lightning" );
+		out.Text( point				 ? "target_push"
+				  : push			 ? "world_push"
+				  : teleport		 ? "world_teleport"
+				  : hurt			 ? "world_hurt"
+				  : jump || boundary ? "world_flight"
+				  : space			 ? "world_space"
+									 : "world_lightning" );
 		out.Text( point ? "\"\n\"name\" \"q3_push_" : "\"\n\"name\" \"q3_trigger_" );
 		out.Integer( i );
 		bool	   found;
@@ -283,6 +298,11 @@ static bool WriteVolumes( const bspView_t &bsp, mapWriter_t &out, const mapSetti
 				out.Text( "\"inactive\" \"1\"\n" );
 			}
 			if ( !WriteWorldUseCallback( out, settings, i ) ) {
+				return false;
+			}
+		} else if ( jump || boundary ) {
+			if ( !WriteTargetString( out, entities, i, jump ? "target2" : "traveltime",
+									 jump ? "source_target2" : "traveltime" ) ) {
 				return false;
 			}
 		} else if ( hurt ) {

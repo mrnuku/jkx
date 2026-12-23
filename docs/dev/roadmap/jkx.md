@@ -580,7 +580,7 @@ Close a milestone only when each applicable outcome is implemented or has a conc
 | **V6** Flight | `flight-control`, `fighter-boarding`, `fighter-control`, `fighter-turn`, `fighter-landing` | [First pass](../jkx-vehicle-source-inventory.md#v6-fighter-flight) covers six Academy pilot profiles. V7 owns passengers, V8 damage and V9 forced turns. V10 checks launch, turning and landing. Outcast player-form flight awaits its model and weapon slot. |
 | **V7** Mounted weapons | `mounted-aim`, `mounted-fire`, `rider-weapon`, `weapon-recharge`, `turret-aim`, `turret-passenger` | [First pass](../jkx-vehicle-source-inventory.md#v7-mounted-weapons) covers pilot banks, recharge and exposed riders. Turrets await the assigned rig and passenger replication. V10 checks aim, remote poses and handoff. |
 | **V8** Damage and destruction | `shield-state`, `surface-damage`, `death-delay` | [First pass](../jkx-vehicle-source-inventory.md#v8-vehicle-damage) covers shield banks, arena component damage and destruction. V9 owns flight failure. V10 checks restoration and single ejection. |
-| **V9** Exceptional flight states | `fighter-animation`, `fighter-failure`, `hyperspace` | Check pose ownership, forced control loss and release at scripted transition boundaries. |
+| **V9** Exceptional flight states | `fighter-animation`, `fighter-failure`, `hyperspace` | [Flight decisions and fixtures](../jkx-vehicle-source-inventory.md#v9-exceptional-flight) cover five Academy outcomes. V10 checks live playback, control loss and transfer. |
 | **V10** Mounted qualification | Integrated check | Replay R5 against actual mounts. Verify pilot recovery, destruction, save/load and remote seat loss before scripting riders. |
 
 | Milestone | `mission.` responsibilities | Observable check |

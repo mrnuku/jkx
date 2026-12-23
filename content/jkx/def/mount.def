@@ -5,6 +5,12 @@ entityDef damage_mount_suicide {
 	"noDifficultyScale" "1"
 }
 
+// Aircraft sample contact against the authored brush with their current flight hull.
+entityDef world_flight {
+	"spawnclass" "idTrigger"
+	"brush_trigger" "1"
+}
+
 entityDef mount_position {
 	"bindDriver" "1"
 	"driverVisible" "1"

@@ -35,6 +35,3 @@ static_assert( FighterTouchdownTestJK3SP( ) );
 static_assert( jkx::FighterLandedJK3( true, 0 ) );
 static_assert( !jkx::FighterLandedJK3( false, 0 ) );
 static_assert( !jkx::FighterLandedJK3( true, -1 ) );
-static_assert( jkx::FighterPoseJK3( true, 0.4f ) == 2 );
-static_assert( jkx::FighterPoseJK3( true, 0.41f ) == 0 );
-static_assert( jkx::FighterPoseJK3( false, 0.2f ) == 1 );

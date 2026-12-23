@@ -115,6 +115,21 @@ private:
 	bool FireATST( idEntity *owner, int index, const idVec3 &aim );
 	bool LaunchShot( idEntity *owner, int index, const char *name, const idVec3 &direction, const idVec3 *target,
 					 idVec3 &muzzle );
+	bool FighterFailureJK3MP( const rvVehiclePosition &seat, const trace_t &ground, bool alternate,
+							  bool finish = false );
+	void FighterMalfunctionJK3MP( bool landing, bool valid );
+	void FighterNoseJK3MP( bool valid );
+	idAngles fighterImpact = idAngles( 0, 0, 0 );
+	void WriteHyperspaceJK3MP( idBitMsgDelta &msg ) const;
+	void ReadHyperspaceJK3MP( const idBitMsgDelta &msg );
+	void FlightTriggerJK3MP( idEntity &volume, bool jump );
+	bool ForceHeadingJK3MP( const rvVehiclePosition &seat );
+	int		 hyperSpaceTime	 = 0;
+	int		 hyperSoundTime	 = 0;
+	int		 turnaroundTime	 = 0;
+	bool	 hyperReady		 = false;
+	idAngles hyperAngles	 = idAngles( 0, 0, 0 );
+	idVec3	 turnaroundPoint = vec3_origin;
 	void SetFlightPose( int pose );
 	void FlyFighter( const rvVehiclePosition &seat );
 	void TurnFighter( const rvVehiclePosition &seat, const trace_t &ground, bool inSpace );
