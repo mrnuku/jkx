@@ -1316,3 +1316,7 @@ V10 used `tools/tests/jkx_ground_shock_mp.py --pause`, two Vulkan clients, 100 m
 The walker fired at 59504 after recovering. The swoop took 35 from the bolt and 7 more from four logged world impacts after acceleration. Both clients agreed. The walker recording used immediate pause. The swoop recording waited for trigger release. Final assertions were replayed against those recordings and both previous unpaused runs. Six isolated differences remain across 561 forward ticks.
 
 A separate immediate pause on the swoop exposed [repeated fire](jkx-network-source-inventory.md#timeout-trigger-release). The [primary release retest](jkx-network-source-inventory.md#timeout-release-qualification) passed on both titles. V10 still needs a live vacated-seat trial, weapon recharge and impact cooldown checks, passenger transfers and portal traversal.
+
+### Vacated seat admission
+
+V2/V10 follow 7093e00fc and 852cac831. Academy MP g_vehicles.c Eject reserves a vacated seat for 1000 ms. The server calls TryUse, validates the actor and 64-unit trace, then enters the native vehicle controller. [AddDriver](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::AddDriver") reports a blocked request and its absolute deadline only for an arena mount with trace_vehicle enabled. The denial comes after CanBoardJK3MP, so a miss, weapon change or held-input gate cannot count as a successful cooldown check. Admission still belongs to the server. Legacy, campaign transfer and fighter dispatch decisions are unchanged. JK2MP has no Academy mounts.

@@ -229,6 +229,10 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 	}
 	if ( jkx::ReboardBlockedJK3( spawnArgs.GetBool( "legacy_walker" ), spawnArgs.GetInt( "mountThrow" ) != 0,
 								 gameLocal.time, spawnArgs.GetInt( "reboardAfter" ) ) ) {
+		if ( gameLocal.isMultiplayer && spawnArgs.GetBool( "trace_vehicle" ) ) {
+			gameLocal.Printf( "reboardBlocked %d %s driver %s until=%d\n", gameLocal.time, GetName( ),
+							  driver->GetName( ), spawnArgs.GetInt( "reboardAfter" ) );
+		}
 		return -1;
 	}
 	if ( spawnArgs.GetBool( "autonomous" ) ||
