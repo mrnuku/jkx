@@ -2456,3 +2456,7 @@ Gait, launch and roll history now require matching instance, frame and lifetime.
 ### R2 pending input
 
 Both arena players now reject a pending impulse or scoped charge from another native instance even before life changes. The accepted movement caps are unchanged. See [R2 replay across native instances](jkx-network-source-inventory.md#r2-replay-across-native-instances).
+
+### R5 use ray
+
+[Fixed-gun handoff](jkx-network-source-inventory.md#fixed-gun-handoff-results) records the gameplay eye and server aim separately from the rendered view. The extra d_predictionLog fields leave use repetition and trace order unchanged.

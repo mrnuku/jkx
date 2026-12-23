@@ -3694,7 +3694,9 @@ void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 		jkx::ValidUseTargetMP( academy, target->fl.usable, target->IsUseInactive( ), siege,
 							   target->spawnArgs.GetInt( "alliedTeam" ), side, g_ff_objectives.GetBool( ) );
 	if ( d_predictionLog.GetBool( ) ) {
-		gameLocal.Printf( "JKX_USE slot=%d time=%d target=%d valid=%d\n", entityNumber, now, number, int( valid ) );
+		gameLocal.Printf( "JKX_USE slot=%d time=%d target=%d valid=%d eye=(%s) aim=(%s) end=(%s)\n", entityNumber, now,
+						  number, int( valid ), eye.ToString( 2 ), viewAngles.ToString( 2 ),
+						  trace.endpos.ToString( 2 ) );
 	}
 	if ( valid ) {
 		if ( academy ) {

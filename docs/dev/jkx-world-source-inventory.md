@@ -4829,3 +4829,7 @@ Team locations retain the existing player and instance filters. The [Outcast war
 ### R5 occupancy and held attack
 
 [Mounted input review](jkx-network-source-inventory.md#r5-mounted-input-qualification) traces world.emplacement and world.eweb-use. A fade skips the player command but leaves the separate deployable thinker running. Only its fire input changes.
+
+### R5 Outcast weapon-time gate
+
+85f5846 g_weapon.c emplaced_gun_realuse checks positive weaponTime. On the dedicated server JKX traced a valid gun three times at distance 47.76 with approach 0.94 and no cooldown, but rvWeapon::IsReady also required a visible first-person model. Retain the attack deadline and active move checks in SaberBusy, pending switch, lowering and reload. Academy still tests the hand instead. Both variants route through Event_Use after their own TryUse ordering. [Fixed-gun handoff results](jkx-network-source-inventory.md#fixed-gun-handoff-results).

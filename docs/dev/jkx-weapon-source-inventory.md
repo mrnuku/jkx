@@ -2706,3 +2706,7 @@ A replayed local charge belongs to its original instance. Outcast retains its ho
 ### R5 gun fire sampling
 
 [Mounted command review](jkx-network-source-inventory.md#r5-mounted-input-qualification) covers weapon.eweb-fire, weapon.emplaced-fire and weapon.mounted-fx. EWebTest checks both stale latch directions and ordinary admission. Alternating stationary shots retain the previous muzzle and flash policy.
+
+### R5 dedicated gun admission
+
+[Outcast gate](jkx-world-source-inventory.md#r5-outcast-weapon-time-gate) separates the first-person model from server weapon time. The shared Use diagnostic also covers dispenser traces without changing their eligibility or supply.
