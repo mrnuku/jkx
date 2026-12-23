@@ -159,7 +159,7 @@ static bool ExportDeployables( flybyMedia_t &media ) {
 		  "motion { size { envelope linear } fade { envelope linear } } end { size { line 12,12,24,24 } fade { point 0 "
 		  "} }\n}\n}\n";
 	fx += "effect \"smoke\" { effect \"effects/" + root + "/single\" effect \"effects/" + root + "/double\" }\n}\n";
-	return media.Publish( );
+	return media.Publish( true );
 }
 
 static void ExportArenaDeployables( const char *base ) {

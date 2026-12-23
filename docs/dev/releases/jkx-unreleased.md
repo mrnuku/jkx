@@ -3,6 +3,7 @@
 ## Campaign movement and multiplayer
 
 - Multiplayer bots can find weapons and equipment beyond long waypoint trails, including on Imperial Labs.
+- Fixed a server shutdown when deploying a portable shield. Refresh both titles’ deployable assets and Academy melee sounds on the server and clients.
 - Fixed a dedicated server shutdown when a Jedi Academy saber switched off in multiplayer. Regenerate Academy saber assets on both server and client if upgrading an existing conversion.
 - On maps with bot routes, Saga and Siege bots can follow team orders to attack objectives or defend against nearby opponents. The original objective maps lack those routes.
 - Multiplayer bots form squads, send help to wounded teammates and switch CTF assignments when flags change hands.

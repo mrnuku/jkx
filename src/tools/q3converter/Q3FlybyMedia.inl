@@ -56,11 +56,17 @@ struct flybyMedia_t {
 		return !lex.HadError( ) && index == count;
 	}
 
-	bool Publish( ) const {
+	bool Publish( bool arenaSounds = false ) const {
+		idStr soundFile = root;
+		if ( arenaSounds ) {
+			// Only the top-level sound folder registers declarations.
+			// Keep the shader keys and WAV paths unchanged for network play.
+			soundFile.Replace( "/", "_" );
+		}
 		return PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output,
 								  owned ) &&
-			   ( sounds.IsEmpty( ) ||
-				 PublishSceneMedia( "sound/" + root + ".sndshd", sounds.c_str( ), sounds.Length( ), output, owned ) ) &&
+			   ( sounds.IsEmpty( ) || PublishSceneMedia( "sound/" + soundFile + ".sndshd", sounds.c_str( ),
+														 sounds.Length( ), output, owned ) ) &&
 			   PublishSceneMedia( "effects/" + root + ".fx", effects.c_str( ), effects.Length( ), output, owned );
 	}
 };
@@ -317,7 +323,7 @@ static bool ExportMeleeImpacts( flybyMedia_t &media, bool punch ) {
 		media.sounds += path + "\n";
 	}
 	media.sounds += "}\n";
-	return media.Publish( );
+	return media.Publish( punch );
 }
 
 static bool ExportObjectImpacts( const char *scene, assetSet_t &assets, uint64_t &work, uint64_t &output,

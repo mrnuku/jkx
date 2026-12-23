@@ -53,19 +53,13 @@ def cap_refresh(previous: bytes, generated: bytes) -> bool:
 
 def publish_deployables(title, base, q4, runtime, profile, cache):
     """Stage only native deployable outputs and protect edited retail conversions."""
-    from hashlib import sha256
-    import json
-    from convert_yavin import promote_scene
+    from convert_yavin import promote_scene, publish_arena_sound_file
 
     receipt = ROOT / ".tmp/jkx" / f"{title}-deployables.json"
     installed = runtime / "jkx"
     game = profile / "jkx"
     if receipt.exists():
-        for key, digest in json.loads(receipt.read_text(encoding="utf-8")).items():
-            path = installed / key
-            if (not path.is_relative_to(installed) or path.resolve() != path
-                    or sha256(path.read_bytes()).hexdigest() != digest):
-                raise ValueError(f"Changed deployable asset {path}")
+        publish_arena_sound_file(installed, receipt, title, "deployables")
         return
     label = f"{title}-deployables"
     for path in (profile / f"{label}-process.log", game / f"logs/{label}.log"):
@@ -75,7 +69,7 @@ def publish_deployables(title, base, q4, runtime, profile, cache):
                      180, visible=True, render_api="vulkan")
     if f"jkxQ3Convert: exported {title} deployables" not in log:
         raise RuntimeError(f"Check {label}.log for deployable conversion errors")
-    keys = [f"materials/{title}/deployables.mtr", f"sound/{title}/deployables.sndshd",
+    keys = [f"materials/{title}/deployables.mtr", f"sound/{title}_deployables.sndshd",
             f"effects/{title}/deployables.fx"]
     for folder in ("sound", "textures", "effects"):
         keys.extend(path.relative_to(game).as_posix()

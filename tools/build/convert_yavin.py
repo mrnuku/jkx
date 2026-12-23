@@ -415,6 +415,39 @@ def publish_followup(game, refreshing=False, *, stem="yavin1b"):
     print(stem, "scene published", len(keys - first.keys()), "new,", len(keys & first.keys()), "shared")
 
 
+def publish_arena_sound_file(installed, receipt, title, group):
+    """Relocate a verified native conversion into the nonrecursive sound decl folder."""
+    data = json.loads(receipt.read_text(encoding="utf-8"))
+    old = f"sound/{title}/{group}.sndshd"
+    new = f"sound/{title}_{group}.sndshd"
+    for key, digest in data.items():
+        path = installed / key
+        if (not path.is_relative_to(installed) or path.resolve() != path
+                or sha256(path.read_bytes()).hexdigest() != digest):
+            raise ValueError(f"Changed arena asset {path}")
+    if old not in data:
+        if new not in data or (installed / old).exists():
+            raise ValueError(f"Unexpected sound declaration layout in {receipt}")
+        return data
+    source, target = installed / old, installed / new
+    if target.exists() or target.resolve() != target:
+        raise FileExistsError(target)
+    data[new] = data.pop(old)
+    pending = receipt.with_suffix(".pending")
+    with pending.open("x", encoding="utf-8") as stream:
+        json.dump(data, stream, indent=2, sort_keys=True)
+    try:
+        source.rename(target)
+        try:
+            pending.replace(receipt)
+        except BaseException:
+            target.rename(source)
+            raise
+    finally:
+        pending.unlink(missing_ok=True)
+    return data
+
+
 def promote_scene(game, installed, keys, previous, publication=PUBLICATION):
     keys = list(keys)
     keys.extend(key for key in shared_images(game, installed, keys) if key not in keys)
@@ -1471,10 +1504,10 @@ def main():
                     raise FileExistsError(key)
             promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
         receipt = ROOT / ".tmp/jkx/jk3-punch.json"
-        keys = ["textures/jk3/melee/steam.jpg", "effects/jk3/melee.fx", "sound/jk3/melee.sndshd",
+        keys = ["textures/jk3/melee/steam.jpg", "effects/jk3/melee.fx", "sound/jk3_melee.sndshd",
                 "materials/jk3/melee.mtr", *(f"sound/jk3/melee/punch{i}.wav" for i in range(1, 5))]
         if receipt.exists():
-            previous = json.loads(receipt.read_text())
+            previous = publish_arena_sound_file(RUNTIME / "jkx", receipt, "jk3", "melee")
             for key in keys:
                 if sha256((RUNTIME / "jkx" / key).read_bytes()).hexdigest() != previous.get(key):
                     raise ValueError(f"Changed Academy melee asset {key}")
