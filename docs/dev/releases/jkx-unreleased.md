@@ -5,6 +5,7 @@
 - Both Jedi campaigns now honor custom movement speed and use Knight-level opponents with a default 50-health cap on Master. An explicit handicap still takes priority.
 - Academy players can step across shallow ledges with a steep final edge. Academy campaign saber damage now accounts for difficulty and boss status.
 - Multiplayer weapon drops, alternate repeater shots and flechette grenades now follow their usual arcs even when a server changes gravity.
+- Remote players now see alternate repeater shots and flechette grenades curve in flight. Moving grenades update their trajectory after a bounce.
 - Reconvert affected campaign content to pick up fixes for music lists and vehicle scripts that use multiple names for the same vehicle.
 
 - Switching to Academy preserves your Outcast saber preferences. Multiplayer servers apply Force and weapon restrictions at restart, and joining players receive the active gravity and knockback settings.

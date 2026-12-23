@@ -27,6 +27,7 @@
 #include "jkx/mp/ObjectTrajectory.h"
 #include "jkx/weapon/TurretBolt.h"
 #include "jkx/mp/MissileLaunch.inl"
+#include "jkx/mp/MissileFlight.inl"
 #include "jkx/weapon/Ricochet.inl"
 #include "jkx/weapon/TerminalWall.inl"
 #include "jkx/mp/MissileImpact.inl"
@@ -465,6 +466,12 @@ idVec3 idProjectile::DeadReckonOrigin( int atTime ) const {
 	// winds the clock back - would otherwise seed a negative flight time and place a
 	// nailgun or hyperblaster bolt behind the muzzle, inside the shooter's own bounds.
 	const int flightMS = Max( 0, atTime - launchTime + deadReckonPrestep );
+	if ( !syncPhysics && jkx::AcceleratedMissileMP( *this ) ) {
+		const int elapsed = Max( 0, atTime - launchTime );
+		idVec3	  origin  = launchOrig + MS2SEC( elapsed ) * launchSpeed * launchDir;
+		origin.z += jkx::MissileFallMP( elapsed, gameLocal.GetMSec( ) );
+		return origin;
+	}
 	return launchOrig + ( flightMS * 0.001f ) * launchSpeed * launchDir;
 }
 
@@ -730,7 +737,7 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 		launchOrig = physicsObj.GetOrigin();
 		launchDir = dir;
 	} else {
-		if ( predictedProjectiles ) {
+		if ( predictedProjectiles && ( syncPhysics || !jkx::AcceleratedMissileMP( *this ) ) ) {
 			physicsObj.Evaluate( gameLocal.time - launchTime + deadReckonPrestep, gameLocal.time );
 		}
 	}
@@ -770,6 +777,18 @@ void idProjectile::Think( void ) {
 		}
 
 		RunProjectilePhysics( );
+
+		// FinishProjectile applies lift after Launch. Publish the actual
+		// first step (including random speed) or the new post-bounce leg
+		// only after the native particle has consumed its gravity impulse.
+		if ( gameLocal.isServer && !syncPhysics && state == LAUNCHED && launchTime == gameLocal.time &&
+			 gameLocal.world && jkx::AcceleratedMissileMP( *this ) && IsMovingMissile( ) ) {
+			launchOrig		  = physicsObj.GetOrigin( );
+			launchDir		  = physicsObj.GetLinearVelocity( );
+			launchSpeed		  = launchDir.Normalize( );
+			deadReckonPrestep = 0;
+			gameLocal.world->SetMissileSpeedMP( *this, launchSpeed );
+		}
 
 		if ( !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET && state == LAUNCHED &&
 			 jkxPush::MassiveMissile( *this ) ) {
@@ -1454,6 +1473,9 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 					// the new leg at the impact velocity instead of applying it twice.
 					physicsObj.SetLinearVelocity( reflected - physicsObj.GetGravity( ) * MS2SEC( frame ) );
 					jkx::FlechetteBaseMP( *this, origin );
+					if ( gameLocal.isServer && !syncPhysics && jkx::AcceleratedMissileMP( *this ) ) {
+						launchTime = gameLocal.time;
+					}
 					if ( bow && arena && !gameLocal.isClient ) {
 						launchOrig		  = origin;
 						launchDir		  = reflected.ToNormal( );
@@ -2313,6 +2335,19 @@ void idProjectile::RestoreForceMissileMP( ) {
 		return;
 	}
 	const float velocity = gameLocal.world->MissileSpeedMP( gameLocal.GetSpawnId( this ), launchTime );
+	if ( jkx::AcceleratedMissileMP( *this ) ) {
+		if ( physicsObj.IsAtRest( ) && ( velocity <= 0.0f || velocity == launchSpeed ) ) {
+			return;
+		}
+		if ( velocity > 0.0f ) {
+			launchSpeed = velocity;
+		}
+		deadReckonPrestep = 0;
+		physicsObj.SetOrigin( DeadReckonOrigin( gameLocal.time ) );
+		physicsObj.SetLinearVelocity( jkx::FlightVelocityMP( launchSpeed * launchDir, gameLocal.time - launchTime ) );
+		UpdateVisuals( );
+		return;
+	}
 	if ( velocity > 0.0f && ( launchSpeed != velocity || deadReckonPrestep ) ) {
 		launchSpeed		  = velocity;
 		deadReckonPrestep = 0;
@@ -2732,9 +2767,22 @@ void idProjectile::ClientPredictionThink( void ) {
 		return;
 	}
 	if ( !syncPhysics && state == LAUNCHED ) {
-		physicsObj.SetAxis( launchDir.ToMat3() );
-		physicsObj.SetOrigin( DeadReckonOrigin( gameLocal.time ) );
-		physicsObj.SetLinearVelocity( launchSpeed * launchDir );
+		if ( jkx::AcceleratedMissileMP( *this ) ) {
+			if ( physicsObj.IsAtRest( ) || gameLocal.time <= launchTime ) {
+				Present( );
+				return;
+			}
+			// Think still advances one native step. Seed the beginning of
+			// that step, not the end of the frame we are about to simulate.
+			const int start = gameLocal.GetPreviousTime( );
+			physicsObj.SetAxis( launchDir.ToMat3( ) );
+			physicsObj.SetOrigin( DeadReckonOrigin( start ) );
+			physicsObj.SetLinearVelocity( jkx::FlightVelocityMP( launchSpeed * launchDir, start - launchTime ) );
+		} else {
+			physicsObj.SetAxis( launchDir.ToMat3( ) );
+			physicsObj.SetOrigin( DeadReckonOrigin( gameLocal.time ) );
+			physicsObj.SetLinearVelocity( launchSpeed * launchDir );
+		}
 	}
 	Think();
 }
@@ -2813,6 +2861,12 @@ void idProjectile::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		return;
 	}
 
+	// A repeated flight snapshot must not relaunch a locally settled
+	// grenade. A new leg or speed correction may still wake it up.
+	const bool retainRest = !syncPhysics && state == LAUNCHED && newState == LAUNCHED && physicsObj.IsAtRest( ) &&
+							newLaunchOrig == launchOrig && newLaunchDir == launchDir &&
+							jkx::AcceleratedMissileMP( *this );
+
 	// A teleporter relaunch on the server re-stamps launchTime AND launchOrig without
 	// re-arming predictTime, which RunPhysics already spent on the launch frame, so that
 	// leg carries no prestep.  A match-clock shift moves launchTime on both ends by the
@@ -2844,8 +2898,8 @@ void idProjectile::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 
 		if ( predictedProjectiles && launchTime != newLaunchTime ) {
 			launchTime = newLaunchTime;
-	
-			if ( !syncPhysics && state == LAUNCHED && newState == LAUNCHED ) {
+
+			if ( !syncPhysics && !retainRest && state == LAUNCHED && newState == LAUNCHED ) {
 				physicsObj.SetAxis( launchDir.ToMat3() );
 				physicsObj.SetOrigin( DeadReckonOrigin( gameLocal.time ) );
 				physicsObj.SetLinearVelocity( launchSpeed * launchDir );
@@ -2891,7 +2945,7 @@ void idProjectile::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		}
 	} else if ( predictedProjectiles ) {
 		if ( msg.HasChanged() ) {
-			if ( !syncPhysics && state == LAUNCHED && newState == LAUNCHED ) {
+			if ( !syncPhysics && !retainRest && state == LAUNCHED && newState == LAUNCHED ) {
 				physicsObj.SetAxis( launchDir.ToMat3() );
 				physicsObj.SetOrigin( DeadReckonOrigin( gameLocal.time ) );
 				physicsObj.SetLinearVelocity( launchSpeed * launchDir );
@@ -2989,8 +3043,8 @@ void idProjectile::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 				break;
 			}
 		}
-		
-		if ( !syncPhysics && state == LAUNCHED ) {
+
+		if ( !syncPhysics && !retainRest && state == LAUNCHED ) {
 			physicsObj.SetAxis( launchDir.ToMat3() );
 			physicsObj.SetOrigin( DeadReckonOrigin( gameLocal.time ) );
 			physicsObj.SetLinearVelocity( launchSpeed * launchDir );

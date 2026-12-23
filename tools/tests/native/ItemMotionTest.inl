@@ -1,6 +1,7 @@
 #include "../../../src/game/jkx/entity/ItemMotion.h"
 #include "../../../src/game/jkx/entity/LimbMotion.h"
 #include "../../../src/game/jkx/mp/LimbTrajectory.h"
+#include "../../../src/game/jkx/mp/MissileFlight.h"
 #include "../../../src/game/jkx/mp/DeathPose.h"
 #include "../../../src/game/jkx/mp/DeadSaberPolicy.h"
 #include "../../../src/game/jkx/sp/entity/ObjectImpact.h"
@@ -179,7 +180,31 @@ static_assert( jkx::ItemContact( false, false, false, 0.1f, 39 ) == jkx::itemCon
 static_assert( jkx::RollWeaponTimeJK3( jkx::RollHold( 750, 1.0f ) ) == 549 );
 static_assert( jkx::RollWeaponTimeJK3( jkx::RollHold( 750, 2.0f ) ) == 175 );
 
+// A snapshot starts at the end of the launch or bounce tick. Replay the
+// same translate-then-accelerate order as rvPhysics_Particle.
+static_assert( jkx::MissileFallMP( -125, 125 ) == 0.0f && jkx::MissileLiftMP( 40, -125 ) == 40 );
+static_assert( jkx::MissileFallMP( 125, 125 ) == 0.0f && jkx::MissileLiftMP( 40, 125 ) == -60 );
+static_assert( jkx::MissileFallMP( 250, 125 ) == -12.5f && jkx::MissileLiftMP( 40, 250 ) == -160 );
+static_assert( jkx::MissileFallMP( 500, 125 ) == -75.0f && jkx::MissileLiftMP( 240, 500 ) == -160 );
+static_assert( jkx::MissileFallMP( 0, 125 ) == 0.0f && jkx::MissileLiftMP( 95, 0 ) == 95 );
+
 static bool CheckItemMotion( ) {
+	for ( int tic = 16; tic <= 17; ++tic ) {
+		const float step   = tic * 0.001f;
+		float		lift   = 40.0f;
+		float		height = 0.0f;
+		for ( int frame = 1; frame <= 60; ++frame ) {
+			height += lift * step;
+			lift -= 800.0f * step;
+			const int	elapsed = frame * tic;
+			const float error	= height - ( 40.0f * elapsed * 0.001f + jkx::MissileFallMP( elapsed, tic ) );
+			const float drift	= lift - jkx::MissileLiftMP( 40.0f, elapsed );
+			if ( error < -0.001f || error > 0.001f || drift < -0.001f || drift > 0.001f ) {
+				return false;
+			}
+		}
+	}
+
 	const vector_t mapGravity	= { 12, 0, -320 };
 	const vector_t fixedGravity = { 0, 0, -800 };
 	if ( ( jkx::TrajectoryGravity( jkx::gameVariant_t::JK2MP, mapGravity ) - fixedGravity ).LengthSqr( ) != 0 ||
