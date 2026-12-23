@@ -709,10 +709,10 @@ mpOperationExecutionResult_t mpMatchOperationExecutor::ExecuteInternal(
 		// deliberately narrow: it changes principal resolution only, while schema,
 		// phase, capability, revision and operation semantics remain shared.
 		if ( request.actorSlot != 0 || request.actorBindingGeneration != 1 ||
-			( request.opcode != MP_MATCH_OP_FORCE_READY &&
-				request.opcode != MP_MATCH_OP_BROADCASTER_SET &&
-				request.opcode != MP_MATCH_OP_SERIES_CONTESTANT_BIND &&
-				request.opcode != MP_MATCH_OP_PARTICIPANT_REMOVE ) ) {
+			 ( request.opcode != MP_MATCH_OP_TECH_PAUSE_REQUEST && request.opcode != MP_MATCH_OP_RESUME_REQUEST &&
+			   request.opcode != MP_MATCH_OP_FORCE_READY && request.opcode != MP_MATCH_OP_BROADCASTER_SET &&
+			   request.opcode != MP_MATCH_OP_SERIES_CONTESTANT_BIND &&
+			   request.opcode != MP_MATCH_OP_PARTICIPANT_REMOVE ) ) {
 			return Reject( MP_OPERATION_REASON_TRANSPORT_MISMATCH,
 				session, rules, proposals, series );
 		}

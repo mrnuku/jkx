@@ -246,6 +246,9 @@ static void InitDescriptors( void ) {
         MP_MATCH_PHASE_COUNTDOWN | MP_MATCH_PHASE_GAMEON | MP_MATCH_PHASE_SUDDENDEATH,
         MP_MATCH_OPERATION_FLAG_ALLOW_TEAM_TARGET | MP_MATCH_OPERATION_FLAG_REQUIRE_TEAM_TARGET,
         MP_MATCH_COOLDOWN_TEAM_ACTION );
+    SetDescriptor( MP_MATCH_OP_TECH_PAUSE_REQUEST, MP_MATCH_PROTOCOL_CAP_PAUSE_TECHNICAL,
+        MP_MATCH_PHASE_COUNTDOWN | MP_MATCH_PHASE_GAMEON | MP_MATCH_PHASE_SUDDENDEATH,
+        MP_MATCH_OPERATION_FLAG_ALLOW_TEAM_TARGET, MP_MATCH_COOLDOWN_TEAM_ACTION );
     SetDescriptor( MP_MATCH_OP_RESUME_REQUEST, MP_MATCH_PROTOCOL_CAP_RESUME,
         MP_MATCH_PHASE_COUNTDOWN | MP_MATCH_PHASE_GAMEON | MP_MATCH_PHASE_SUDDENDEATH,
         MP_MATCH_OPERATION_FLAG_PROPOSABLE, MP_MATCH_COOLDOWN_TEAM_ACTION );
@@ -788,6 +791,28 @@ static int DuelTimeouts( void ) {
             MP_OPERATION_APPLIED );
         CHECK( session.GetPause().state == MP_MATCH_RESUME_COUNTDOWN );
         CHECK( session.AdvanceFrame( mpMatchEngineTime::FromMilliseconds( 511 ) ).WasApplied() );
+        CHECK( session.GetPause().state == MP_MATCH_PAUSE_RUNNING );
+
+        // A dedicated console has no player binding. Only the trusted local
+        // operation path can supply the reserved slot and generation pair.
+        context.trustedTransportSlot = -1;
+        mpMatchOperationRequest_t tech = MakeRequest( MP_MATCH_OP_TECH_PAUSE_REQUEST, session, 1 );
+        CHECK( executor.Execute( tech, context, session, rules, proposals, series ).reason ==
+            MP_OPERATION_REASON_TRANSPORT_MISMATCH );
+        context.localOperator = true;
+        tech.actorBindingGeneration = 2;
+        CHECK( executor.Execute( tech, context, session, rules, proposals, series ).reason ==
+            MP_OPERATION_REASON_TRANSPORT_MISMATCH );
+        tech.actorBindingGeneration = 1;
+        CHECK( executor.Execute( tech, context, session, rules, proposals, series ).outcome ==
+            MP_OPERATION_APPLIED );
+        CHECK( session.AdvanceFrame( mpMatchEngineTime::FromMilliseconds( 520 ) ).WasApplied() );
+        CHECK( session.GetPause().state == MP_MATCH_PAUSED );
+        resume = MakeRequest( MP_MATCH_OP_RESUME_REQUEST, session, 1 );
+        CHECK( executor.Execute( resume, context, session, rules, proposals, series ).outcome ==
+            MP_OPERATION_APPLIED );
+        CHECK( session.GetPause().state == MP_MATCH_RESUME_COUNTDOWN );
+        CHECK( session.AdvanceFrame( mpMatchEngineTime::FromMilliseconds( 1021 ) ).WasApplied() );
         CHECK( session.GetPause().state == MP_MATCH_PAUSE_RUNNING );
         CHECK( session.FindParticipant( player )->roles == MPMatchRoleBit( MP_MATCH_ROLE_PLAYER ) );
         CHECK( session.ValidateInvariants() );
