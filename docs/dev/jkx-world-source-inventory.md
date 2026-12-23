@@ -4813,3 +4813,7 @@ See [campaign object sampling](jkx-systems-source-inventory.md#g2-campaign-objec
 Map initialization rechecks retained arena identities in slot order before entity creation. See [R0 admission](jkx-network-source-inventory.md#r0-reconnect-and-retained-names).
 
 Arena gravity and fall decisions consume only movement history for the current instance. See [R2 arena command ownership](jkx-network-source-inventory.md#r2-arena-command-ownership).
+
+### R5 stationary input
+
+Mounted input requires a live reciprocal attachment in both arena titles. Academy's deployed gun also checks for another seat taking control during its independent tick. See [R5 stationary command ownership](jkx-network-source-inventory.md#r5-stationary-command-ownership).

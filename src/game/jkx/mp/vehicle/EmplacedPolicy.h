@@ -42,6 +42,12 @@ constexpr bool MountedUserMP( int gunHealth, int ownerLife, int life, int health
 	return gunHealth > 0 && ownerLife == life && health > 0 && !spectating && !stale && sameInstance;
 }
 
+// A snapshot can still identify the occupant while BeginMove has stopped
+// supplying commands. Never keep driving the gun from a previous attack.
+constexpr bool MountedCommandMP( bool reciprocal, bool noclip, bool inputLocked ) {
+	return reciprocal && !noclip && !inputLocked;
+}
+
 constexpr float EmplacedPitchMP( float pitch ) {
 	return pitch > 40.0f ? 40.0f : pitch;
 }
