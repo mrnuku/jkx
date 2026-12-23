@@ -134,24 +134,40 @@ def validate_languages(archive: ZipFile) -> None:
     objective_ids = {"90002048", "90002049", "90002050", "90002051", "90002052",
                      "90002100", "90002101", "90002102", "90001796"}
 
-    def read_ids(language: str) -> set[str]:
-        path = f"strings/{language}_jkx.lang"
+    def read_ids(path: str) -> set[str]:
+        if path not in archive.namelist():
+            raise RuntimeError(f"Missing JKX localization table: {path}")
         text = archive.read(path).decode("utf-8")
         ids = re.findall(r'^\s*"#str_(\d+)"\s+"[^"\n]+"\s*$', text, re.MULTILINE)
         if len(ids) != len(set(ids)) or len(ids) != text.count('"#str_'):
             raise RuntimeError(f"Duplicate, empty or malformed JKX string in {path}")
         return set(ids)
 
-    items = read_ids("english")
+    items = read_ids("strings/english_jkx.lang")
     if not items:
         raise RuntimeError("The English JKX table contains no entries")
     retail_objective_languages = {"english", "french", "german", "spanish"}
     # Outcast omits same-spelling tab labels from these language packages.
     tab_labels = {"french": {"90064366", "90064371"}, "german": {"90064366"}}
+    # All supplemental languages ship the same Classic catalog. Use their
+    # union so a missing entry in the first language is attributed correctly.
+    supplements = {language: read_ids(f"strings/{language}_jkx_classic.lang")
+                   for language in languages if language not in retail_objective_languages}
+    classic_ids = set().union(*supplements.values())
     for language in languages:
-        expected = items | tab_labels.get(language, set()) if language in retail_objective_languages else items | objective_ids
-        if read_ids(language) != expected:
-            raise RuntimeError(f"Incomplete JKX localization for {language}")
+        expected = items | tab_labels.get(language, set())
+        actual = read_ids(f"strings/{language}_jkx.lang")
+        if language not in retail_objective_languages:
+            # The supplemental Classic table also carries shared menu strings
+            # such as the unavailable-hilt message in these languages.
+            classic = supplements[language]
+            if actual & classic:
+                raise RuntimeError(f"Duplicate JKX localization IDs for {language}: {sorted(actual & classic)}")
+            expected |= objective_ids | classic_ids
+            actual |= classic
+        if actual != expected:
+            raise RuntimeError(f"Incomplete JKX localization for {language}: "
+                               f"missing {sorted(expected - actual)}, unexpected {sorted(actual - expected)}")
         table = archive.read(f"strings/{language}_jkx.lang").decode("utf-8")
         if language != "english" and not re.search(r'"#str_981123"\s+"[^"\n]*Wookiee', table):
             raise RuntimeError(f"The {language} bowcaster label changed the Wookiee name")

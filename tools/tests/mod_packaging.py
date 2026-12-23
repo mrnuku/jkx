@@ -178,8 +178,9 @@ class PackagingTests(unittest.TestCase):
         content = ROOT / "content/jkx"
         pack = self.native.with_name("jkx.pk4")
         with ZipFile(pack, "w") as archive:
-            for member in [content / "controls.cfg", content / "def/script_runner.def",
-                           *(content / "strings").glob("*_jkx.lang")]:
+            for member in [content / "controls.cfg", *content.glob("def/*.def"),
+                           *content.glob("materials/*.mtr"), *content.glob("strings/*_jkx.lang"),
+                           *content.glob("strings/*_jkx_classic.lang")]:
                 archive.write(member, member.relative_to(content))
         self.module.with_name("jkx.pk4").write_bytes(pack.read_bytes())
         self.manifest = self.build / "jkx/mod.json"
@@ -193,6 +194,24 @@ class PackagingTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, message):
                 check.validate(self.build)
             native.assert_not_called()
+
+    def test_missing_and_duplicate_shared_classic_strings(self):
+        pack = self.module.with_name("jkx.pk4")
+        with ZipFile(pack) as archive:
+            members = {name: archive.read(name) for name in archive.namelist()}
+        classic = "strings/italian_jkx_classic.lang"
+        base = "strings/italian_jkx.lang"
+        hilt = next(line for line in members[classic].splitlines(keepends=True) if b'"#str_91200524"' in line)
+        for path, replacement, message in (
+            (classic, members[classic].replace(hilt, b""), "missing .*91200524"),
+            (base, members[base].replace(b"{", b"{\n" + hilt, 1), "Duplicate JKX localization IDs.*91200524"),
+        ):
+            with self.subTest(path=path):
+                with ZipFile(pack, "w") as archive:
+                    for name, data in members.items():
+                        archive.writestr(name, replacement if name == path else data)
+                self.native.with_name("jkx.pk4").write_bytes(pack.read_bytes())
+                self.reject_before_native_load(message)
 
     def test_missing_module_cannot_fall_back_to_base(self):
         base = self.build / "baseoq4" / self.module.name
