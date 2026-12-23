@@ -113,6 +113,13 @@ bool CanGiveItemSP( idActor &actor, const idItem &item, int flags );
 bool GoodieKey( const idDict &item );
 const char *SecurityKeyName( const idDict &item );
 void SetKeyIdentity( idDict &item, const char *name, bool goodie );
+void DropKeySP( idActor &actor );
+void ReleaseCorpseKeySP( idEntity &key );
+
+// Despite LaunchItem's comment only named security keys are exempt.
+constexpr bool ExpireKeySP( bool goodie, bool targeted ) {
+	return goodie && !targeted;
+}
 bool SecurityKeyGive( idActor &actor, const char *name );
 bool SecurityKeyCheck( idActor &actor, const char *name );
 void SecurityKeyTake( idActor &actor, const char *name );

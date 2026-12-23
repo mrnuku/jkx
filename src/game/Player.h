@@ -950,6 +950,7 @@ public:
 	void SetPendingObjectives( );
 	void					CompleteObjective			( const char *title );
 	void StartGuiltDeathTimer( );
+	void GuiltDeath( const char *reason );
 	bool CanChangeCampaignMap( ) const;
 	void					FailObjective				( const char *title );
 	void					GiveDatabaseEntry			( const idDict* dbEntry, bool hudPopup = true );

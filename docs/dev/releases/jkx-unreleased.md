@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Mission scripts can set a message for a later death without ending play. An explicit mission failure takes precedence. Academy rescue objectives now show updated prisoner counts.
+
 - Combat music now responds to enemy activity and visibility. Dynamic tracks overlap on rewind. Press Use during a scripted camera sequence to fast-forward, then press it again to stop fast-forwarding.
 
 - Interrupted lines can release scripted waits early. Cinematic bars fade in and out, scripts can hide the status display and the current caption replaces the previous speaker’s line. Reconvert scripted maps to enable playback-aware waits and loop commands.

@@ -7,6 +7,73 @@
 
 namespace jkx {
 
+static void ClearCarrierSP( idEntity &carrier ) {
+	carrier.spawnArgs.Delete( "message" );
+	carrier.spawnArgs.Delete( "def_security_key" );
+	carrier.spawnArgs.Delete( "corpseKeyItem" );
+	carrier.spawnArgs.Delete( "forcevisible" );
+	carrier.spawnArgs.Delete( "force_visible" );
+}
+
+void ReleaseCorpseKeySP( idEntity &key ) {
+	idEntityPtr<idEntity> carrier;
+	if ( carrier.SetSpawnId( key.spawnArgs.GetInt( "corpse_key" ) ) && carrier.GetEntity( ) &&
+		 carrier->spawnArgs.GetInt( "corpseKeyItem" ) == gameLocal.GetSpawnId( &key ) ) {
+		ClearCarrierSP( *carrier.GetEntity( ) );
+	}
+	key.spawnArgs.Delete( "corpse_key" );
+}
+
+void DropKeySP( idActor &actor ) {
+	idDict	   &args	   = actor.spawnArgs;
+	const char *definition = args.GetString( "def_security_key" );
+	if ( !*definition || !gameLocal.world || gameLocal.CampaignTitle( ) == TITLE_UNSET ) {
+		return;
+	}
+	idDict item;
+	item.Set( "classname", definition );
+	item.Set( "title", GameTitleName( actor.GetGameTitle( ) ) );
+	if ( *args.GetString( "key_model" ) ) {
+		item.Set( "model", args.GetString( "key_model" ) );
+		item.Set( "snd_acquire", args.GetString( "snd_key_pickup" ) );
+	}
+	const char *message = args.GetString( "message" );
+	if ( *message ) {
+		SetKeyIdentity( item, message, !idStr::Icmp( message, "goodie" ) );
+	} else {
+		// Earlier Kejim officers encode the key in the pickup definition.
+		const idDict *legacy = gameLocal.FindEntityDefDict( definition, false );
+		if ( legacy ) {
+			message = GoodieKey( *legacy ) ? "goodie" : SecurityKeyName( *legacy );
+		}
+	}
+	item.Set( "message", message );
+	if ( actor.sniperDamage ) {
+		// G_DropKey clears the throw velocity, not gravity. Start at the
+		// original client base and let RunItem handle support and bounces.
+		item.SetBool( "dropped", true );
+		item.SetVector( "origin", OutcastActorOrigin( actor ) );
+		item.Set( "source_target", args.GetString( "opentarget" ) );
+	} else {
+		// NPC_Touch leaves ownership on the body until a successful claim.
+		item.SetInt( "corpse_key", gameLocal.GetSpawnId( &actor ) );
+		item.SetBool( "nodrop", true );
+		item.SetVector( "origin", actor.GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 8 ) );
+	}
+	idEntity *key = NULL;
+	if ( !gameLocal.SpawnEntityDef( item, &key ) || !key ) {
+		gameLocal.Warning( "JKX_SECURITY_KEY_DROP_FAILED on '%s'", actor.GetName( ) );
+	} else if ( actor.sniperDamage ) {
+		key->GetPhysics( )->SetLinearVelocity( vec3_origin );
+		if ( ExpireKeySP( GoodieKey( key->spawnArgs ), *item.GetString( "source_target" ) != 0 ) ) {
+			key->PostEventMS( &EV_Remove, 30000 );
+		}
+		ClearCarrierSP( actor );
+	} else {
+		args.SetInt( "corpseKeyItem", gameLocal.GetSpawnId( key ) );
+	}
+}
+
 static void DropThermal( idActor &actor, rvWeapon *weapon ) {
 	// Use the last aim, before GetViewPos substitutes the death camera.
 	const idVec3 forward = actor.viewAxis[ 0 ];

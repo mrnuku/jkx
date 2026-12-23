@@ -14,6 +14,7 @@
 #include "jkx/entity/Teleporter.h"
 #include "jkx/entity/TeleportPolicy.h"
 #include "jkx/sp/Score.h"
+#include "jkx/sp/script/Guilt.h"
 #include "jkx/sp/camera/Skip.h"
 #include "jkx/gamesys/ClientFrame.h"
 #include "jkx/sp/Inventory.h"
@@ -17059,9 +17060,13 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 	}
 	jkx::ScoreDeath( *this, attacker );
 	jkxJedi::RecordOpponentDeath( attacker, *this );
-	jkxGalakMech::RecordOpponentDeath( attacker, *this );
+	jkxNPC::CheckVictoryScript( attacker, *this );
 	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		SetPendingObjectives( );
+		const char *status = spawnArgs.GetString( "mission_status_reason" );
+		if ( *status && !pfl.objectiveFailed ) {
+			FailObjective( status );
+		}
 	}
 
 	// openQ4: Classic ruleset: the hook lets go and any mega health stops draining
@@ -24351,8 +24356,9 @@ static void UpdateObjectiveNotice( idPlayer &player, bool restart ) {
 
 // G_CheckEndLevelTimers uses a strict deadline and leaves an already dead player alone.
 void idPlayer::StartGuiltDeathTimer( ) {
-	if ( !EventIsPosted( &EV_Player_GuiltDeath ) ) {
-		PostEventMS( &EV_Player_GuiltDeath, 10001 );
+	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
+		 jkx::ArmGuiltSP( health, pfl.objectiveFailed, EventIsPosted( &EV_Player_GuiltDeath ) ) ) {
+		PostEventMS( &EV_Player_GuiltDeath, jkx::GUILT_DELAY_MS );
 	}
 }
 
@@ -24360,31 +24366,63 @@ bool idPlayer::CanChangeCampaignMap( ) const {
 	return health > 0 && !EventIsPosted( &EV_Player_GuiltDeath );
 }
 
-void idPlayer::Event_GuiltDeath( ) {
-	if ( health <= 0 ) {
+void idPlayer::GuiltDeath( const char *reason ) {
+	if ( gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return;
 	}
-	if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) && spawnArgs.GetBool( "saber_active", "1" ) ) {
-		weapon->CleanupWeapon( );
-		spawnArgs.SetBool( "saber_active", false );
+	if ( pfl.objectiveFailed ) {
+		// Q3_SetMissionFailed still replaces the reason on a dead client.
+		// Don't run saber shutdown or the death pose a second time.
+		FailObjective( reason );
+		minRespawnTime = gameLocal.time + jkx::GUILT_RESPAWN_MS;
+		return;
+	}
+	CancelEvents( &EV_Player_GuiltDeath );
+	const bool pose = jkx::GuiltPoseSP( health, gameLocal.CampaignTitle( ) == jkx::GAME_JK3 );
+	if ( pose ) {
+		if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) && spawnArgs.GetBool( "saber_active", "1" ) ) {
+			weapon->CleanupWeapon( );
+			spawnArgs.SetBool( "saber_active", false );
+		}
+		spawnArgs.SetBool( "guiltDeath", true );
 	}
 	health = 0;
-	spawnArgs.SetBool( "guiltDeath", true );
-	FailObjective( "" );
-	minRespawnTime = gameLocal.time + 2000;
-	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
-		if ( ent->IsType( idAI::Type ) ) {
-			idAI *ally = static_cast<idAI *>( ent );
-			if ( ally->team == team && ally->aifl.undying ) {
-				ally->aifl.undying = false;
-				ally->health	   = Min( ally->health, 5 + jk2::RandomInteger( gameLocal.random, 36 ) );
-			}
-		}
+	FailObjective( reason );
+	minRespawnTime = gameLocal.time + jkx::GUILT_RESPAWN_MS;
+	if ( pose ) {
+		UpdateAnimState( );
 	}
-	UpdateAnimState( );
 	if ( developer.GetBool( ) ) {
 		gameLocal.Printf( "PLAYER_GUILT_DEATH t=%d pose=%s respawn=%d\n", gameLocal.time,
 						  animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimFullName( ), minRespawnTime );
+	}
+}
+
+void idPlayer::Event_GuiltDeath( ) {
+	if ( !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || health <= 0 || pfl.objectiveFailed ) {
+		return;
+	}
+	const idDict *presentation = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? MissionPresentation( ) : NULL;
+	GuiltDeath( presentation ? presentation->GetString( "failure_MISSIONFAILED_TURNED" ) : "" );
+	gameLocal.world->spawnArgs.SetBool( "stop_icarus", true );
+	// Only the delayed betrayal penalty removes FL_UNDYING. Raven walks
+	// client entities in slot order and tests TEAM_PLAYER even after a team change.
+	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
+		idEntity *ent = gameLocal.entities[ i ];
+		if ( !ent || !ent->IsType( idActor::Type ) ) {
+			continue;
+		}
+		idActor *actor = static_cast<idActor *>( ent );
+		idAI	*ally  = ent->IsType( idAI::Type ) ? static_cast<idAI *>( ent ) : NULL;
+		if ( jkx::VulnerableAllySP( actor->team == AITEAM_MARINE, ally && ally->aifl.undying,
+									actor->spawnArgs.GetBool( "script_undying" ) ) ) {
+			if ( ally ) {
+				ally->aifl.undying = false;
+			}
+			actor->spawnArgs.Delete( "script_undying" );
+			const int cap = 5 + jk2::RandomInteger( gameLocal.random, 36 );
+			actor->health = Min( actor->health, cap );
+		}
 	}
 }
 

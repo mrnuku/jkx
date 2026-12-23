@@ -356,6 +356,10 @@ so, the basic time between firing is a random time between
 ================
 */
 void idTrigger_Multi::Spawn( void ) {
+	if ( BrushTrigger( ) && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 &&
+		 ( spawnArgs.GetInt( "source_spawnflags" ) & 32 ) && gameLocal.world ) {
+		gameLocal.world->spawnArgs.SetInt( "activePilotCount", 0 );
+	}
 	spawnArgs.GetFloat( "wait", "0.5", wait );
 	spawnArgs.GetFloat( "random", "0", random );
 	spawnArgs.GetFloat( "delay", "0", delay );
@@ -579,6 +583,12 @@ void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 		if ( touch ) {
 			nextTriggerTime = now + SEC2MS( spawnArgs.GetFloat( "exit_delay", "1" ) );
 		}
+		return;
+	}
+	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && ( flags & 32 ) &&
+		 !jkx::PilotQuotaJK3SP( touch, flags, !idStr::Icmp( spawnArgs.GetString( "source_classname" ), "trigger_once" ),
+								gameLocal.world->spawnArgs.GetInt( "activePilotCount" ),
+								spawnArgs.GetInt( "max_pilots", "2" ) ) ) {
 		return;
 	}
 	if ( !jkx::MultiTriggerReady( outcastMP, flags, now, nextTriggerTime, spawnArgs.GetInt( "painDebounceTime" ),

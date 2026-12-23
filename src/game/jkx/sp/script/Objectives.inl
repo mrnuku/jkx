@@ -1,4 +1,25 @@
 #include "ObjectiveState.h"
+#include "../../jk3sp/script/Prisoner.h"
+
+static idStr ObjectiveTitle( const char *id, const char *title ) {
+	const char *text = common->GetLocalizedString( title );
+	if ( gameLocal.CampaignTitle( ) != jkx::GAME_JK3 || idStr::Icmp( id, "T2_RANCOR_OBJ5" ) || !gameLocal.world ) {
+		return text;
+	}
+	const idDict &args	   = gameLocal.world->spawnArgs;
+	const int	  values[] = { args.GetInt( jkx::prisonerCurrentJK3 ), args.GetInt( jkx::prisonerMaximumJK3 ) };
+	idStr		  formatted;
+	int			  slot = 0;
+	for ( const char *at = text; *at; ++at ) {
+		if ( at[ 0 ] == '%' && at[ 1 ] == 'd' && slot < 2 ) {
+			formatted.Append( va( "%d", values[ slot++ ] ) );
+			++at;
+		} else {
+			formatted.Append( *at );
+		}
+	}
+	return formatted;
+}
 
 static const idDict *MissionPresentation( ) {
 	if ( !gameLocal.world ) {
@@ -61,7 +82,7 @@ void idPlayer::RefreshObjectives( ) {
 			continue;
 		}
 		idObjectiveInfo info;
-		info.title		= common->GetLocalizedString( objective->GetValue( ) );
+		info.title		= ObjectiveTitle( id, objective->GetValue( ) );
 		info.screenshot = presentation->GetString( va( "image_%s", id ) );
 		if ( state & jkx::OBJECTIVE_COMPLETE ) {
 			inventory.completedObjectives.Append( info );
@@ -73,7 +94,7 @@ void idPlayer::RefreshObjectives( ) {
 }
 
 bool idPlayer::SetObjective( const char *id, int action ) {
-	if ( action < jkx::OBJECTIVE_HIDE || action > jkx::OBJECTIVE_SUCCEED_SILENT ||
+	if ( action < jkx::OBJECTIVE_HIDE || action > jkx::OBJECTIVE_STATUS_TEXT ||
 		 ( action == jkx::OBJECTIVE_SUCCEED_SILENT && gameLocal.CampaignTitle( ) != jkx::GAME_JK3 ) ) {
 		return false;
 	}
@@ -81,12 +102,23 @@ bool idPlayer::SetObjective( const char *id, int action ) {
 	if ( presentation == NULL ) {
 		return false;
 	}
-	if ( action == jkx::OBJECTIVE_MISSION_FAILED ) {
+	if ( action == jkx::OBJECTIVE_STATUS_TEXT || action == jkx::OBJECTIVE_MISSION_FAILED ) {
 		const char *reason = presentation->GetString( va( "failure_%s", id ) );
-		if ( reason[ 0 ] == '\0' ) {
+		if ( action == jkx::OBJECTIVE_STATUS_TEXT ) {
+			// Q3_SetStatusText selects a future message without killing the player.
+			// A few inherited Academy ordinals have no SP_INGAME translation.
+			if ( !*reason ) {
+				gameLocal.Warning( "No mission status text for '%s'", id );
+			}
+			spawnArgs.Set( "mission_status_reason", reason );
+			return true;
+		}
+		if ( !*reason ) {
 			return false;
 		}
-		FailObjective( reason );
+		// Explicit failure supersedes a pending status, even on an earlier death.
+		spawnArgs.Set( "mission_status_reason", reason );
+		GuiltDeath( reason );
 		return true;
 	}
 	if ( action == jkx::OBJECTIVE_CLEAR_ALL ) {
@@ -132,14 +164,14 @@ bool idPlayer::SetObjective( const char *id, int action ) {
 	}
 	if ( objectiveSystem != NULL && action == jkx::OBJECTIVE_SHOW ) {
 		const char *image = presentation->GetString( va( "image_%s", id ) );
-		objectiveSystem->SetStateString( "oq4_new_title", common->GetLocalizedString( title ) );
+		objectiveSystem->SetStateString( "oq4_new_title", ObjectiveTitle( id, title ) );
 		objectiveSystem->SetStateString( "oq4_new_shot", Game_RetainedObjectiveShot( image ).c_str( ) );
 		objectiveSystem->StateChanged( gameLocal.time );
 		spawnArgs.SetBool( "pending_objective_notice", true );
 		UpdateObjectiveNotice( *this, true );
 	} else if ( objectiveSystem != NULL && action == jkx::OBJECTIVE_SUCCEED && state != previous &&
 				( state & jkx::OBJECTIVE_VISIBLE ) ) {
-		objectiveSystem->SetStateString( "oq4_done_title", common->GetLocalizedString( title ) );
+		objectiveSystem->SetStateString( "oq4_done_title", ObjectiveTitle( id, title ) );
 		objectiveSystem->StateChanged( gameLocal.time );
 		ShowObjective( "newObjectiveComplete" );
 		CancelEvents( &EV_Player_CloseCompletedNotice );

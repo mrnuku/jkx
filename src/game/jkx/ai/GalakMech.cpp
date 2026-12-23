@@ -285,9 +285,10 @@ void jkxGalakMech::RecordOpponentDeath( idEntity *killer, idActor &victim ) {
 		return;
 	}
 	jkxGalakMech &mech = *static_cast<jkxGalakMech *>( killer );
-	if ( mech.GetEnemy( ) == &victim && !mech.ActivateBehaviorSlot( "victory_function" ) ) {
+	mech.spawnArgs.SetInt( "gloatTime", gameLocal.time + DecisionDelay( 5000, 8000 ) );
+	// NPC_BSGM_Attack plays the cockpit sequence only over the fallen player.
+	if ( mech.GetEnemy( ) == &victim && victim.IsType( idPlayer::Type ) ) {
 		mech.spawnArgs.SetInt( "galakVictim", gameLocal.GetSpawnId( &victim ) );
-		mech.spawnArgs.SetInt( "gloatTime", gameLocal.time + DecisionDelay( 5000, 8000 ) );
 		mech.spawnArgs.SetInt( "galakGloat", 0 );
 	}
 }

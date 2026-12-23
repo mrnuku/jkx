@@ -11391,7 +11391,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 					return false;
 				}
 				if ( flags < 0 || flags > 65535 || flags != int( flags ) ||
-					 ( int( flags ) & ~( 1 | 2 | 4 | ( multiplayer ? 8 : 0 ) | 16 | 128 | 2048 ) ) ) {
+					 ( int( flags ) & ~( 1 | 2 | 4 | ( multiplayer ? 8 : 32 ) | 16 | 128 | 2048 ) ) ) {
 					if ( arenaUse || arenaSpawn ) {
 						common->Warning( "jkxQ3Convert: unsupported scripted trigger %d flags %g", i, flags );
 						return false;
@@ -11563,10 +11563,11 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				idStr::Copynz( runner.actorSpawnDef, definition, sizeof( runner.actorSpawnDef ) );
 			}
 			campaignRunContext_t context = { assets, work, NULL };
-			const char			*roles[]  = { "spawn", "death", "attack" };
-			const char			*fields[] = { "spawnscript", "deathscript", "attackscript" };
-			char *handlers[] = { runner.actorSpawnFunction, runner.actorDeathFunction, runner.actorAttackFunction };
-			for ( int j = 0; j < 3; ++j ) {
+			const char			*roles[]  = { "spawn", "death", "attack", "victory" };
+			const char			*fields[] = { "spawnscript", "deathscript", "attackscript", "victoryscript" };
+			char *handlers[] = { runner.actorSpawnFunction, runner.actorDeathFunction, runner.actorAttackFunction,
+								 runner.actorVictoryFunction };
+			for ( int j = 0; j < 4; ++j ) {
 				char callback[ 512 ];
 				if ( !RunnerText( entities, i, fields[ j ], callback, sizeof( callback ) ) ) {
 					return false;
@@ -11576,12 +11577,12 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				}
 				mapScriptRunner_t link = { };
 				link.sourceEntity	   = i;
-				if ( j == 2 && !idStr::Icmpn( callback, "bs_", 3 ) ) {
+				if ( j >= 2 && !idStr::Icmpn( callback, "bs_", 3 ) ) {
 					if ( strlen( callback ) >= sizeof( runner.actorAttackFunction ) ||
 						 !idGameDirPolicy::IsPortableSegment( callback ) ) {
 						return false;
 					}
-					idStr::Copynz( runner.actorAttackFunction, callback, sizeof( runner.actorAttackFunction ) );
+					idStr::Copynz( handlers[ j ], callback, sizeof( runner.actorAttackFunction ) );
 					continue;
 				}
 				if ( cinematic && !followup && !ceremony && j == 0 ) {
@@ -11791,6 +11792,11 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			if ( !ArenaNPCScript( entities, i, callback, "attackscript" ) ||
 				 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
 									  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_attack" ) ) ) ) {
+				return false;
+			}
+			if ( !ArenaNPCScript( entities, i, callback, "victoryscript" ) ||
+				 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
+									  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_victory" ) ) ) ) {
 				return false;
 			}
 			if ( !ArenaNPCScript( entities, i, callback ) ||
@@ -15214,7 +15220,7 @@ bool PublishWalkIKDefinition( const idStr &output, idStr definition ) {
 
 static const char *const kejimObjectiveIds[] = { "KEJIM_POST_OBJ1", "KEJIM_POST_OBJ2", "KEJIM_BASE_OBJ1",
 												 "KEJIM_BASE_OBJ2", "KEJIM_BASE_OBJ3", "KEJIM_POST_OBJ3",
-												 "KEJIM_POST_OBJ4", "KEJIM_POST_OBJ5", "MISSIONFAILED_JAN" };
+												 "KEJIM_POST_OBJ4", "KEJIM_POST_OBJ5" };
 static const int		 kejimObjectiveCount = sizeof( kejimObjectiveIds ) / sizeof( kejimObjectiveIds[ 0 ] );
 
 static const struct {
@@ -15545,19 +15551,24 @@ static bool ExportJK2SceneCaptions( assetSet_t &assets, const char *sourceBsp, c
 }
 
 static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned ) {
-	jk2ObjectiveText_t objectives[ kejimObjectiveCount ];
+	const int		   total = kejimObjectiveCount + OUTCAST_FAILURE_COUNT;
+	jk2ObjectiveText_t objectives[ total ];
+	const char		  *ids[ total ];
+	for ( int i = 0; i < total; ++i ) {
+		ids[ i ] = i < kejimObjectiveCount ? kejimObjectiveIds[ i ] : CampaignFailureKey( i - kejimObjectiveCount );
+	}
 	if ( !ReadJK2ObjectiveText( assets, "strip/objectives.sp", objectives ) ||
-		 !ReadJK2ObjectiveText( assets, "strip/sp_ingame.sp", objectives ) ) {
+		 !ReadJK2ObjectiveText( assets, "strip/sp_ingame.sp", objectives, ids, total ) ) {
 		return false;
 	}
 	idStr definition = "entityDef jk2_presentation\n{\n";
-	for ( int i = 0; i < kejimObjectiveCount; ++i ) {
+	for ( int i = 0; i < total; ++i ) {
 		if ( objectives[ i ].stringId == 0 || objectives[ i ].texts[ 0 ].IsEmpty( ) ) {
-			common->Warning( "jkxQ3Convert: missing retail objective text '%s'", kejimObjectiveIds[ i ] );
+			common->Warning( "jkxQ3Convert: missing retail objective text '%s'", ids[ i ] );
 			return false;
 		}
-		definition += va( "\"%s_%s\" \"#str_%d\"\n", i == kejimObjectiveCount - 1 ? "failure" : "objective",
-						  kejimObjectiveIds[ i ], objectives[ i ].stringId );
+		definition += va( "\"%s_%s\" \"#str_%d\"\n", i >= kejimObjectiveCount ? "failure" : "objective", ids[ i ],
+						  objectives[ i ].stringId );
 	}
 	idStr			  materials;
 	const char *const colors[] = { "red", "green", "blue" };
@@ -15575,7 +15586,7 @@ static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned 
 	}
 	for ( int i = 0; i < jk2ObjectiveLanguageCount; ++i ) {
 		idStr table;
-		for ( int j = 0; j < kejimObjectiveCount; ++j ) {
+		for ( int j = 0; j < total; ++j ) {
 			if ( !objectives[ j ].texts[ i ].IsEmpty( ) ) {
 				AppendJK2ObjectiveString( table, objectives[ j ].stringId, objectives[ j ].texts[ i ] );
 			}
@@ -15606,7 +15617,7 @@ static void ExportJK2ObjectivePresentation( const char *base ) {
 		return;
 	}
 	common->Printf( "jkxQ3Convert: exported JK2 objective presentation (%d text entries, three clearance images)\n",
-					kejimObjectiveCount );
+					kejimObjectiveCount + OUTCAST_FAILURE_COUNT );
 }
 
 static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music,

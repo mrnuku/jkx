@@ -1,4 +1,5 @@
 #include "../../entity/TargetActions.h"
+#include "../../jk3sp/script/Prisoner.h"
 #include "../../script/Expression.h"
 #include "../../script/Parameter.h"
 
@@ -81,6 +82,27 @@ static bool WriteScriptFloat( const char *key, float value, bool add ) {
 	return true;
 }
 
+static void PrisonerObjCheck( const char *name, const char *data, const char *floatKey ) {
+	if ( gameLocal.CampaignTitle( ) != jkx::GAME_JK3 ) {
+		return;
+	}
+	// Raven reads the updated float for the current count, but publishes the
+	// supplied SET operand verbatim for the maximum. FREE leaves both intact.
+	idDict &variables = gameLocal.world->spawnArgs;
+	if ( floatKey && !idStr::Icmp( name, jkx::prisonerCurrentJK3 ) ) {
+		variables.SetInt( jkx::prisonerCurrentJK3, jkx::PrisonerTotalJK3( variables.GetFloat( floatKey ) ) );
+	} else if ( !idStr::Icmp( name, jkx::prisonerMaximumJK3 ) ) {
+		variables.Set( jkx::prisonerMaximumJK3, data );
+	} else {
+		return;
+	}
+	jkx::MirrorPrisonerTotalsJK3( &variables );
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player ) {
+		player->RefreshObjectives( );
+	}
+}
+
 void idEntity::Event_FloatVar( const char *name, int operation, float value ) {
 	idStr				   key;
 	const scriptVariable_t type = ScriptVariable( *this, name, key, operation == 0 ? SCRIPT_FLOAT : SCRIPT_UNDECLARED );
@@ -95,7 +117,11 @@ void idEntity::Event_FloatVar( const char *name, int operation, float value ) {
 		gameLocal.Warning( "JKX_ICARUS_VAR_UNDECLARED '%s'", name );
 		idThread::ReturnInt( 0 );
 	} else {
-		idThread::ReturnInt( WriteScriptFloat( key, value, operation == 2 ) );
+		const bool written = WriteScriptFloat( key, value, operation == 2 );
+		if ( written ) {
+			PrisonerObjCheck( name, va( "%.9g", double( value ) ), key );
+		}
+		idThread::ReturnInt( written );
 	}
 }
 
@@ -113,11 +139,16 @@ void idEntity::Event_TextVar( const char *name, int operation, const char *value
 	}
 	if ( type == SCRIPT_FLOAT ) {
 		const float delta = jkx::ScriptIncrement( value );
-		idThread::ReturnInt( WriteScriptFloat( key, delta ? delta : float( atof( value ) ), delta != 0 ) );
+		const bool	written = WriteScriptFloat( key, delta ? delta : float( atof( value ) ), delta != 0 );
+		if ( written ) {
+			PrisonerObjCheck( name, value, key );
+		}
+		idThread::ReturnInt( written );
 		return;
 	}
 	// Vectors are stored as text until a typed GET requests the components.
 	gameLocal.world->spawnArgs.Set( key, value );
+	PrisonerObjCheck( name, value, NULL );
 	idThread::ReturnInt( 1 );
 }
 

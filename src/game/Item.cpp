@@ -1019,6 +1019,9 @@ bool idItem::GiveToPlayer( idPlayer *player, bool updateHud ) {
 			return false;
 		}
 		if ( player->GiveInventoryItem( &spawnArgs, updateHud ) ) {
+			if ( spawnArgs.FindKey( "corpse_key" ) && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+				jkx::ReleaseCorpseKeySP( *this );
+			}
 			return true;
 		}
 		// Pickup_Holdable consumes a loose key even when INV_SecurityKeyGive fails.

@@ -1,8 +1,12 @@
 #include "CampaignCvars.h"
+#include "../jk3sp/script/Prisoner.h"
 
 namespace jkx {
 
 namespace {
+idCVar ui_prisonerobj_currtotal( prisonerCurrentJK3, "0", CVAR_GAME | CVAR_ROM, "current prisoner objective progress" );
+idCVar ui_prisonerobj_maxtotal( prisonerMaximumJK3, "0", CVAR_GAME | CVAR_ROM, "prisoner objective goal" );
+
 struct saberPreference_t {
 	const char *name;
 	int			flags;
@@ -42,7 +46,15 @@ void RestoreSaberPreferencesSP( ) {
 	}
 }
 
+void MirrorPrisonerTotalsJK3( const idDict *args ) {
+	ui_prisonerobj_currtotal.SetString( args ? args->GetString( prisonerCurrentJK3, "0" ) : "0" );
+	ui_prisonerobj_maxtotal.SetString( args ? args->GetString( prisonerMaximumJK3, "0" ) : "0" );
+}
+
 static void BeginCampaignCvars( gameTitle_t title ) {
+	if ( title == GAME_JK3 && gameLocal.world ) {
+		MirrorPrisonerTotalsJK3( &gameLocal.world->spawnArgs );
+	}
 	if ( title == TITLE_UNSET || activeTitle != TITLE_UNSET ) {
 		return;
 	}
@@ -76,6 +88,9 @@ static void BeginCampaignCvars( gameTitle_t title ) {
 static void EndCampaignCvars( ) {
 	if ( activeTitle == TITLE_UNSET ) {
 		return;
+	}
+	if ( activeTitle == GAME_JK3 ) {
+		MirrorPrisonerTotalsJK3( NULL );
 	}
 	SetCampaignFlags( g_gravity, gravityFlags );
 	SetCampaignFlags( *cvarSystem->Find( "g_speed" ), speedFlags );
