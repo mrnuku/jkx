@@ -4809,3 +4809,5 @@ The native particle retains the stationary contact pose through the remainder of
 The turret retains its damage multiplier, disruption and destruction sequence. See [campaign weapon credit](jkx-systems-source-inventory.md#g4-ceiling-turret-credit).
 
 See [campaign object sampling](jkx-systems-source-inventory.md#g2-campaign-objects-and-observer-dependency) for thrown-model gravity, ceiling stops and launch clocks.
+
+Map initialization rechecks retained arena identities in slot order before entity creation. See [R0 admission](jkx-network-source-inventory.md#r0-reconnect-and-retained-names).

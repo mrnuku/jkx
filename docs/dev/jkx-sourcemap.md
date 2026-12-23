@@ -108,14 +108,14 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 6,648 indexed functions under `src/game/jkx/`, 3,462 have an owner or block link. Reverse triage covers 1,631 functions, including 1,246 without those links. 1,940 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 6,651 indexed functions under `src/game/jkx/`, 3,465 have an owner or block link. Reverse triage covers 1,631 functions, including 1,246 without those links. 1,940 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 1733 | 569 | 341 | 93 | 0 | 195 | 0 |
-| JK2MP | 1178 | 251 | 118 | 13 | 0 | 78 | 0 |
+| JK2MP | 1181 | 251 | 118 | 13 | 0 | 78 | 0 |
 | JK3SP | 2146 | 754 | 357 | 91 | 0 | 229 | 0 |
-| JK3MP | 1816 | 291 | 126 | 17 | 0 | 93 | 0 |
+| JK3MP | 1819 | 291 | 126 | 17 | 0 | 93 | 0 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
@@ -365,11 +365,11 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Weapon | 305 | 249 | 255 | 0 | 8 | 4 | 4 | 44 | 70 | 4 | 0 | 0 |
 | Force | 31 | 131 | 160 | 1 | 1 | 0 | 4 | 78 | 20 | 5 | 0 | 0 |
 | Mission | 6 | 233 | 4 | 0 | 0 | 5 | 0 | 40 | 2 | 0 | 0 | 0 |
-| Network | 0 | 14 | 106 | 0 | 0 | 0 | 0 | 0 | 39 | 0 | 0 | 0 |
+| Network | 0 | 14 | 112 | 0 | 0 | 0 | 0 | 0 | 39 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 46 | 0 | 0 | 0 | 3 | 0 | 65 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 8 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 1401 | 2021 | 1353 | 10 | 327 | 212 | 78 | 972 | 950 | 489 | 11 | 0 |
+| Total | 1401 | 2021 | 1359 | 10 | 327 | 212 | 78 | 972 | 950 | 489 | 11 | 0 |
 
 ### Sharing by variant
 
@@ -378,9 +378,9 @@ Each active target counts once per participating variant. The same-mode column c
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
 | JK2SP | 4,118 | 3,867 | 39 | 212 |
-| JK2MP | 2,863 | 2,769 | 16 | 78 |
+| JK2MP | 2,869 | 2,775 | 16 | 78 |
 | JK3SP | 5,181 | 3,867 | 342 | 972 |
-| JK3MP | 4,514 | 2,769 | 795 | 950 |
+| JK3MP | 4,520 | 2,775 | 795 | 950 |
 
 ### Candidate overlap
 
@@ -390,13 +390,13 @@ Of 547 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 364 
 
 Of 1,443 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,158, some decisions in 137 and no confirmed decision in 148. These figures include decisions also used in multiplayer.
 
-Of 1,006 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 808, some decisions in 55 and no confirmed decision in 143. These figures include decisions also used in single-player.
+Of 1,009 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 811, some decisions in 55 and no confirmed decision in 143. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
 | Common | 547 | 0 |
 | SP | 1443 | 0 |
-| MP | 1006 | 0 |
+| MP | 1009 | 0 |
 | JK2 | 3 | 0 |
 | JK3 | 105 | 0 |
 | JK2SP | 112 | 0 |
@@ -410,9 +410,9 @@ Of 1,006 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 2580 explicit mappings · 2466 whole function · 114 partial function · 409 common · 1035 specialized.
 
-10,419 indexed symbols · 119,024 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,419 indexed symbols · 118,329 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-4278 unchanged | 3546 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+4293 unchanged | 3537 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

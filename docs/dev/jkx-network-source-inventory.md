@@ -875,3 +875,11 @@ See [G0 effective setting notices](jkx-systems-source-inventory.md#g0-effective-
 Resting MP flechette grenades reuse the stopped snapshot fields. R3 retains the unseen pellet transition check. See [G2 impact time and remote rest](jkx-systems-source-inventory.md#g2-impact-time-and-remote-rest).
 
 R3 retains both arena pellet type checks at [G2 observer dependency](jkx-systems-source-inventory.md#g2-campaign-objects-and-observer-dependency). Existing snapshot and reliable event layouts remain unchanged.
+
+## R0 reconnect and retained names
+
+Raven 85f5846 and d71d53e8 reserve a terminator in the 36-byte arena name. OpenJK Academy adds userinfo validation and the first-connect address limit (g_client.c:2457–2478 at 260c59c2). Both SP games retain local identity. Neither runs remote admission.
+
+After 8d8f20779, appending an underscore for every duplicate could overflow the cleaned name or reproduce it after another cleanup. Both arena servers now reserve byte and visible-character space before adding the first underscore and successive numbered suffixes. The shared policy preserves UTF-8 and complete color escapes. On map entry, check retained users in slot order before their entities exist. Preserve existing numeric, server, reservation, mute and bot exceptions. Check two identical maximum-length names through a title switch, then resubmit both accepted names.
+
+The previous Academy changed-port exception is resolved for a verified reconnect. The existing ServerGetClientNum virtual returned slot zero unconditionally. During admission the async server now matches the validated challenge against the same first matching slot as allocation. Require an exact base address and either client ID or port. Only that slot is excluded from Academy's count. The native subscriber cap remains separate. Outside admission the private-slot owner gets the unique active remote ID match or -1. No save, connection or snapshot fields change. With the default limit, test four established clients from one address, a fifth distinct connection, a returning client on a new port and a reused ID at another address. Recheck private-slot accounting on nonzero slots.

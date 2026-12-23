@@ -233,6 +233,7 @@ public:
 	int					GetNumClients( void ) const;
 	// the endpoint of a remote client as text; false and "" for a free slot or the local client
 	bool				CopyClientAddress( int clientNum, char *out, int outSize ) const;
+	int GetClientNum( int clientId ) const;
 	int					GetNumIdleClients( void ) const;
 	int					GetLocalClientNum( void ) const { return localClientNum; }
 	int					GetGameFrame( void ) const { return gameFrame; }
@@ -274,6 +275,7 @@ private:
 	int					serverId;					// server identification
 	int					serverDataChecksum;			// checksum of the data used by the server
 	int					localClientNum;				// local client on listen server
+	int					admissionChallenge = -1;
 
 	challenge_t			challenges[MAX_CHALLENGES];	// to prevent invalid IPs from connecting
 	rcon2Challenge_t	rcon2Challenges[MAX_RCON2_CHALLENGES];

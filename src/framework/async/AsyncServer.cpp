@@ -1120,6 +1120,43 @@ bool idAsyncServer::CopyClientAddress( int clientNum, char *out, int outSize ) c
 	return true;
 }
 
+static constexpr bool MatchesReconnect( bool sameAddress, bool sameId, bool samePort ) {
+	return sameAddress && ( sameId || samePort );
+}
+
+static_assert( MatchesReconnect( true, true, false ) );
+static_assert( MatchesReconnect( true, false, true ) );
+static_assert( !MatchesReconnect( true, false, false ) );
+static_assert( !MatchesReconnect( false, true, true ) );
+
+static bool MatchesReconnect( const serverClient_t &client, const netadr_t &from, int clientId ) {
+	const netadr_t held = client.channel.GetRemoteAddress( );
+	return MatchesReconnect( Sys_CompareNetAdrBase( from, held ), clientId == client.clientId, from.port == held.port );
+}
+
+int idAsyncServer::GetClientNum( int clientId ) const {
+	int match = -1;
+	for ( int i = 0; i < MAX_ASYNC_CLIENTS; ++i ) {
+		const serverClient_t &client = clients[ i ];
+		if ( admissionChallenge >= 0 && challenges[ admissionChallenge ].clientId == clientId ) {
+			// Admission must exclude exactly the first slot that will be replaced.
+			if ( MatchesReconnect( client, challenges[ admissionChallenge ].address, clientId ) ) {
+				return i;
+			}
+			continue;
+		}
+		if ( client.clientState >= SCS_PUREWAIT && client.channel.GetRemoteAddress( ).type != NA_BOT &&
+			 i != localClientNum && client.clientId == clientId ) {
+			// A client-chosen ID alone cannot distinguish different addresses.
+			if ( match >= 0 ) {
+				return -1;
+			}
+			match = i;
+		}
+	}
+	return match;
+}
+
 /*
 ==================
 idAsyncServer::GetNumClients
@@ -3227,7 +3264,9 @@ void idAsyncServer::ProcessConnectMessage( const netadr_t from, const idBitMsg &
 		return;
 	}
 	char reason[MAX_STRING_CHARS];
+	admissionChallenge = ichallenge;
 	allowReply_t reply = game->ServerAllowClient(clientId, numClients, Sys_NetAdrToString( from ), guid, password, password, reason );
+	admissionChallenge = -1;
 	idCrypto::SecureZero( password, sizeof( password ) );
 	if ( reply != ALLOW_YES ) {
 		common->DPrintf( "game denied connection for %s\n", Sys_NetAdrToString( from ) );
@@ -3278,9 +3317,7 @@ void idAsyncServer::ProcessConnectMessage( const netadr_t from, const idBitMsg &
 			serverClient_t &client = clients[ clientNum ];
 
 			if ( islot == 0 ) {
-				// if this slot uses the same IP and port
-				if ( Sys_CompareNetAdrBase( from, client.channel.GetRemoteAddress() ) &&
-						( clientId == client.clientId || from.port == client.channel.GetRemoteAddress().port ) ) {
+				if ( MatchesReconnect( client, from, clientId ) ) {
 					break;
 				}
 			} else if ( islot == 1 ) {

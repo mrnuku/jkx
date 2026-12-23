@@ -6640,3 +6640,5 @@ See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-c
 See [G2 campaign segment sampling](jkx-systems-source-inventory.md#g2-campaign-segment-sampling) for item flight, thermal Force redirection and native trajectory consumers.
 
 Stationary campaign flechette effects point up. Arena grenade rest corrections rebuild the visible model without relaunching it. See [G2 impact time and remote rest](jkx-systems-source-inventory.md#g2-impact-time-and-remote-rest).
+
+Arena name collisions preserve complete UTF-8 characters and color sequences before HUD publication. See [R0 admission](jkx-network-source-inventory.md#r0-reconnect-and-retained-names).

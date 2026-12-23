@@ -220,7 +220,7 @@ public:
 
 	virtual const char* GetViewerGUID(int clientNum) { return 0; }
 
-	virtual int				ServerGetClientNum(int clientId) { return 0; }
+	virtual int ServerGetClientNum( int clientId );
 	virtual	int				ServerGetServerTime(void) { return 0; }
 
 	// returns the new clientNum or -1 if there weren't any free.
