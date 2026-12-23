@@ -19,7 +19,12 @@ def main() -> None:
     player_source = (ROOT / "src/game/Player.cpp").read_text(encoding="utf-8")
     prediction = function_body(player_source, "void idPlayer::LocalClientPredictionThink")
     eye_height = function_body(player_source, "void idPlayer::UpdateEyeHeight")
-    filters = prediction[prediction.index("buttonMask &= usercmd.buttons;"):prediction.index("walkIK.ClearJointMods();")]
+    # Keep both camera attack filters, excluding the intervening monster
+    # control and respawn item impulses that require a live player.
+    masks = prediction[prediction.index("buttonMask &= usercmd.buttons;"):prediction.index("MonsterInputJK3(")]
+    attack = prediction[prediction.index("if ( !spectating && idealWeapon != currentWeapon )"):
+                        prediction.index("walkIK.ClearJointMods();")]
+    filters = masks + attack
     network = (ROOT / "src/game/Game_network.cpp").read_text(encoding="utf-8")
     initialize = function_body(network, "void idGameLocal::InitLocalClient")
     set_follow = function_body(network, "bool idGameLocal::SetDemoFollowClient")
@@ -39,6 +44,7 @@ def main() -> None:
 #include <stdio.h>
 #include <cassert>
 #include <cmath>
+#include "game/jkx/movement/Movement.h"
 struct CVar { float value; float GetFloat() const { return value; } };
 static CVar pm_normalviewheight{68}, pm_crouchviewheight{40}, pm_deadviewheight{10}, pm_crouchrate{0.87f};
 static const int MAX_CLIENTS = 32, ENTITYNUM_NONE = 4095, DEMO_PLAYING = 1;
@@ -58,9 +64,8 @@ struct idPlayer : idEntity {
     float EyeHeight() const { return eyeHeight; }
     void SetEyeHeight(float value) { eyeHeight = value; }
     static bool UsesJediMovementBounds() { return false; }
-    static float MovementViewHeight(bool crouched) {
-@VIEW_HEIGHT@
-    }
+    static float MovementViewHeight(bool crouched);
+    float GetViewHeight();
     void UpdateEyeHeight(bool snap) {
 @EYE_HEIGHT@
     }
@@ -82,6 +87,8 @@ struct MP {
     bool CanSpectatorFollow(int observer, int target) const { return CanLocalServerDemoFollow(observer, target); }
 };
 struct Game {
+    bool world = false;
+    jkx::gameVariant_t GameVariant() const { return jkx::gameVariant_t::NONE; }
     bool isServer = false, isClient = true, isRepeater = false, isMultiplayer = true;
     bool serverDemo = true, repeaterDemo = false;
     int mode = DEMO_PLAYING, localClientNum = MAX_CLIENTS, numClients = 1;
@@ -101,6 +108,15 @@ struct Game {
         local->spectator = entity;
     }
 } gameLocal;
+namespace jkx {
+playerPosture_t PlayerPosture(const idPlayer &) { return playerPosture_t::Free; }
+}
+float idPlayer::MovementViewHeight(bool crouched) {
+@VIEW_HEIGHT@
+}
+float idPlayer::GetViewHeight() {
+@GET_VIEW_HEIGHT@
+}
 bool Game::SetDemoFollowClient(int clientNum) {
 @SET_FOLLOW@
 }
@@ -255,6 +271,7 @@ int main() {
     return 0;
 }
 '''.replace("@BODY@", body).replace("@FILTERS@", filters).replace("@SET_FOLLOW@", set_follow).replace("@INITIALIZE@", initialize).replace("@FOLLOW_TARGETS@", follow_targets).replace("@EYE_HEIGHT@", eye_height).replace("@VIEW_HEIGHT@", function_body(player_source, "float idPlayer::MovementViewHeight"))
+    harness = harness.replace("@GET_VIEW_HEIGHT@", function_body(player_source, "float idPlayer::GetViewHeight"))
     compiler = next((p for n in ("clang++", "g++", "c++") if (p := shutil.which(n))), None)
     if compiler is None:
         raise AssertionError("a native C++ compiler is required")
@@ -264,7 +281,8 @@ int main() {
         folder = Path(temp)
         cpp, exe = folder / "test.cpp", folder / "test.exe"
         cpp.write_text(harness, encoding="utf-8")
-        subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", str(cpp), "-o", str(exe)], check=True)
+        subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "src"),
+                        str(cpp), "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True)
     print("mp_match_demo_follow_contract: PASS")
 
