@@ -14647,10 +14647,19 @@ void idMultiplayerGame::ExecuteVote( void ) {
 				gameLocal.sessionCommand = "nextMap";
 			}
 			break;
-		case VOTE_GAMETYPE:
+		case VOTE_GAMETYPE: {
+			const char *arena = mpMapHost.ServerVoteArenaMap( voteValue.c_str( ) );
+			if ( arena ) {
+				if ( !arena[ 0 ] ) {
+					gameLocal.Warning( "No installed arena of this title supports %s", voteValue.c_str( ) );
+					break;
+				}
+				si_map.SetString( arena );
+			}
 			cvarSystem->SetCVarString( "si_gametype", voteValue );
 			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n");
 			break;
+		}
 		case VOTE_KICK: {
 			int kickClientNum;
 			if ( !ParseVotePlayerSlot( voteValue.c_str(), kickClientNum ) || kickClientNum == gameLocal.localClientNum ) {
@@ -15918,25 +15927,40 @@ void idMultiplayerGame::ExecutePackedVote( void ) {
 		//if further gametypes are added that can be played on any map, don't set the "runPickMap" flag.
 		bool runPickMap = (idStr::Cmp( gameTypeString, "DM" ) != 0) ? true : false;
 
-		si_gameType.SetString( gameTypeString );
-		//jshepard: run a pick map here in case the packed vote is trying to pick the wrong map type.
-		//PickMap returns true if the map has changed (requiring a nextMap call)
-		if( runPickMap )	{
-			if( PickMap( gameTypeString ) )	{
+		// Both releases force an arena refresh for a game type vote. A packed
+		// native ballot with its own map choice keeps that choice instead.
+		const bool explicitMap =
+			( currentVoteData.m_fieldFlags & ( VOTEFLAG_MAP | VOTEFLAG_RANDOMMAP | VOTEFLAG_NEXTMAP ) ) != 0;
+		const char *arena = explicitMap ? NULL : mpMapHost.ServerVoteArenaMap( gameTypeString );
+		if ( arena ) {
+			if ( arena[ 0 ] ) {
+				si_map.SetString( arena );
+				si_gameType.SetString( gameTypeString );
 				needNextMap = true;
+			} else {
+				gameLocal.Warning( "No installed arena of this title supports %s", gameTypeString );
+			}
+		} else {
+			si_gameType.SetString( gameTypeString );
+			//jshepard: run a pick map here in case the packed vote is trying to pick the wrong map type.
+			//PickMap returns true if the map has changed (requiring a nextMap call)
+			if ( runPickMap ) {
+				if ( PickMap( gameTypeString ) ) {
+					needNextMap = true;
+				} else {
+					needRestart = true;
+				}
+
+				const idDict *mapDict = MultiplayerResolveMapDecl( si_map.GetString( ) );
+				if ( !MPMapSupportsGameTypeName( mapDict, gameTypeString ) ) {
+					gameLocal.Warning( "server voted to gametype with no maps; resetting gametype to DM." );
+					si_gameType.SetString( "DM" );
+					needNextMap = false;
+					needRestart = true;
+				}
 			} else {
 				needRestart = true;
 			}
-
-			const idDict *mapDict = MultiplayerResolveMapDecl( si_map.GetString() );
-			if ( !MPMapSupportsGameTypeName( mapDict, gameTypeString ) ) {
-				gameLocal.Warning( "server voted to gametype with no maps; resetting gametype to DM." );
-				si_gameType.SetString( "DM" );
-				needNextMap = false;
-				needRestart = true;
-			}
-		} else	{
-			needRestart = true;
 		}
 	}
 	if ( 0 != ( currentVoteData.m_fieldFlags & VOTEFLAG_TIMELIMIT ) ) {

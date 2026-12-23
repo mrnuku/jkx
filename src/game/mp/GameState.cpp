@@ -9,6 +9,8 @@
 
 #include "GameState.h"
 #include "../Projectile.h"
+#include "../jkx/jk2mp/Warmup.h"
+#include "../jkx/mp/ServerSettings.h"
 #include "../jkx/jk3mp/DuelResult.inl"
 
 static const int ARENA_CAMPAIGN_ENTRANCE_MIN_MSEC = 3000;
@@ -587,6 +589,15 @@ void rvGameState::ArmInitialDelay( void ) {
 	// always warms up to seed brackets), skip MATCH_WARMUP_DELAYED so the match
 	// starts immediately rather than letting players roam and relocating them.
 	if ( !gameLocal.serverInfo.GetBool( "si_warmup" ) && gameLocal.gameType != GAME_TOURNEY ) {
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && !gameLocal.mpGame.IsManagedMatch( ) ) {
+			// A map restart may already be in WARMUP. Replace the old
+			// schedule even when this worldspawn no longer requests one.
+			nextState = jkx::WarmupJK2MP( gameLocal.gameType, jkx::g_doWarmup.GetBool( ), jkx::g_warmup.GetInteger( ) )
+							? COUNTDOWN
+							: INACTIVE;
+			nextStateTime		= 0;
+			warmupRevisionJK2MP = jkx::g_warmup.GetModificationCount( );
+		}
 		return;
 	}
 	nextState = WARMUP;
@@ -625,6 +636,25 @@ void rvGameState::Run( void ) {
 			nextState = INACTIVE;
 			nextStateTime = 0;
 		}
+	}
+
+	// Outcast allows combat until the warmup ends. Keep the native
+	// zero-length COUNTDOWN edge and let GAMEON perform the map restart.
+	if ( currentState == WARMUP && nextState == COUNTDOWN && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		if ( !gameLocal.serverInfo.GetBool( "si_warmup" ) && !gameLocal.mpGame.IsManagedMatch( ) ) {
+			int				   teams[ TEAM_MAX ];
+			const int		   players	= gameLocal.mpGame.NumActualClients( false, teams );
+			const unsigned int revision = jkx::g_warmup.GetModificationCount( );
+			const bool		   changed	= revision != warmupRevisionJK2MP;
+			warmupRevisionJK2MP			= revision;
+			if ( jkx::WaitForWarmupJK2MP( gameLocal.time, jkx::g_warmup.GetInteger( ), changed,
+										  gameLocal.gameType == GAME_CTF, players, teams[ TEAM_MARINE ],
+										  teams[ TEAM_STROGG ], nextStateTime ) ) {
+				return;
+			}
+		}
+		nextState	  = INACTIVE;
+		nextStateTime = 0;
 	}
 
 	if ( nextState != INACTIVE && nextState != currentState && gameLocal.time > nextStateTime ) {

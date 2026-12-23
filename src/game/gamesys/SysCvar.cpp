@@ -44,6 +44,16 @@ idCVar g_version(					"g_version",				gameVersion.string,	CVAR_GAME | CVAR_ROM, 
 idCVar gamedate(					"gamedate",					__DATE__,		CVAR_GAME | CVAR_ROM, "" );
 
 // server info
+// Both arena releases publish these labels. Team identity remains the
+// native numeric side, and Raven disabled the team shader remap.
+namespace jkx {
+idCVar g_redteam( "g_redteam", "Empire",
+				  CVAR_GAME | CVAR_ARCHIVE | CVAR_SERVERINFO | CVAR_USERINFO | CVAR_CASE_SENSITIVE,
+				  "Red arena team label" );
+idCVar g_blueteam( "g_blueteam", "Rebellion",
+				   CVAR_GAME | CVAR_ARCHIVE | CVAR_SERVERINFO | CVAR_USERINFO | CVAR_CASE_SENSITIVE,
+				   "Blue arena team label" );
+}
 idCVar si_name(						"si_name",					"openQ4 Server",	CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_CASE_SENSITIVE | CVAR_SPECIAL_CONCAT, "name of the server" );
 // openQ4: the server's message on the loading screen's server card, wrapped to three lines (256 bytes)
 idCVar si_motd(						"si_motd",					"",					CVAR_GAME | CVAR_SERVERINFO | PC_CVAR_ARCHIVE | CVAR_CASE_SENSITIVE | CVAR_SPECIAL_CONCAT, "server message shown to players while they load the map" );

@@ -2,6 +2,7 @@
 #include "ClassicHud.h"
 #include "HudState.h"
 #include "../ScoreRows.h"
+#include "../../jk2mp/Warmup.h"
 #include "../Player.h"
 #include "../../../Weapon.h"
 #include "../../weapon/WeaponRocket.h"
@@ -300,8 +301,32 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 		Text( va( "%d ms   %d%%", hud.GetStateInt( "oq4_ping" ), hud.GetStateInt( "oq4_loss" ) ), 582, 83, 106, cyan );
 	}
 	if ( state == WARMUP ) {
-		Text( hud.GetStateString( "oq4_warmup_status" ), 320, 78, 450, gold, 1.3f );
-		Text( hud.GetStateString( "readytext" ), 320, 98, 440, colorWhite );
+		rvGameState *match = gameLocal.mpGame.GetGameState( );
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && match &&
+			 match->GetNextMPGameState( ) == COUNTDOWN ) {
+			if ( !hud.GetStateBool( "oq4_following" ) ) {
+				const int end		= match->GetNextMPGameStateTime( );
+				const int remaining = jkx::WarmupSecondsJK2MP( gameLocal.time, end );
+				// CG_DrawWarmup plays each count once, even when several
+				// rendered frames show the same movement tick.
+				if ( remaining != hud.GetStateInt( "jkx_warmupCount" ) ) {
+					hud.SetStateInt( "jkx_warmupCount", remaining );
+					if ( remaining >= 1 && remaining <= 3 ) {
+						const announcerSound_t cues[] = { AS_GENERAL_ONE, AS_GENERAL_TWO, AS_GENERAL_THREE };
+						gameLocal.mpGame.ScheduleAnnouncerSound( cues[ remaining - 1 ], gameLocal.time );
+					}
+				}
+				if ( !end ) {
+					Text( common->GetLocalizedString( "#str_41318" ), 320, 78, 450, gold, 1.3f );
+				} else if ( remaining ) {
+					Text( va( common->GetLocalizedString( "#str_41446" ), va( "%d", remaining ) ), 320, 78, 450, gold,
+						  1.3f );
+				}
+			}
+		} else {
+			Text( hud.GetStateString( "oq4_warmup_status" ), 320, 78, 450, gold, 1.3f );
+			Text( hud.GetStateString( "readytext" ), 320, 98, 440, colorWhite );
+		}
 	} else if ( hud.GetStateBool( "oq4_countdown" ) ) {
 		Text( hud.GetStateString( "oq4_clock" ), 320, 78, 212, gold, 1.8f );
 	} else if ( state == SUDDENDEATH ) {

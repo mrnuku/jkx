@@ -4821,3 +4821,7 @@ Mounted input requires a live reciprocal attachment in both arena titles. Academ
 ### G0 arena metadata
 
 [Source order](jkx-systems-source-inventory.md#g0-arena-source-order) follows the source title at conversion. The worldspawn still decides active gameplay identity.
+
+### G0 team display
+
+Team locations retain the existing player and instance filters. The [Outcast warmup](jkx-systems-source-inventory.md#g0-arena-warmup-team-labels-and-rotation) changes only the match status section of the shared HUD.

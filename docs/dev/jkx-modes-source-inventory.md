@@ -1320,3 +1320,7 @@ See [G0 arena respawn and combat settings](jkx-systems-source-inventory.md#g0-ar
 ### G0 arena metadata
 
 [Source order](jkx-systems-source-inventory.md#g0-arena-source-order) adds rotation keys beside the map name. Authored mode flags, Siege classes and objectives are unchanged.
+
+### G0 rotation consumers
+
+Jedi-Outcast 85f5846 g_bot.c:207,320,1177 and Jedi-Academy d71d53e8 g_bot.c:213,317,1309 load arenas with bots enabled. OpenJK g_bot.c:222 retains forward selection. [SelectArena](../../src/game/mp/MapDatabaseHost.cpp "mpMapDatabaseHost::SelectArena") chooses the next installed supported ordinal for this title, wrapping to the first and staying on a sole compatible entry. A global map restart resamples g_autoMapCycle. A mid-map notice alone does not. A game type vote forces selection even when automatic rotation is off. Native explicit playlists, picks, queues and managed matches retain precedence. An unsupported mode cannot load an incompatible arena. Test prediction against actual advance with sparse ordinals, another title, one supported entry and a forced mode change. Existing maps require regenerated map definitions. Siege bot removal and vote fraglimit policy remain with D. See [settings](jkx-systems-source-inventory.md#g0-arena-warmup-team-labels-and-rotation).

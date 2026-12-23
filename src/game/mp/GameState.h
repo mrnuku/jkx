@@ -162,6 +162,8 @@ protected:
 	mpGameState_t	currentState;
 	mpGameState_t	nextState;
 	int				nextStateTime;
+	// Server-local revision for Outcast's pending warmup transition.
+	unsigned int warmupRevisionJK2MP = 0;
 
 	int				fragLimitTimeout;
 
