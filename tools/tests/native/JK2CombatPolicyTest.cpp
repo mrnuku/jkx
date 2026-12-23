@@ -907,6 +907,9 @@ static_assert( jkx::VehicleVariant( jkx::GAME_JK3, jkx::GAME_JK2, false ) == jkx
 #include "V2HullTest.inl"
 #include "V2ImpactSPTest.inl"
 #include "V2ImpactMPTest.inl"
+#include "V3DriverTest.inl"
+#include "V3HatchTest.inl"
+#include "V3WalkerTest.inl"
 
 static_assert( jkx::CanBoardDriverSeat( 0, true, 1, 1, false ) );
 static_assert( !jkx::CanBoardDriverSeat( 1, true, 1, 1, false ) );

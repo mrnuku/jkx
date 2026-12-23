@@ -37,12 +37,12 @@ def run_course(q4, label, commands):
 def hunt_gate(q4, title, restore):
     entity = "npc_droid_atst" if title == "jk2" else "academy_droid_atst"
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
-                f"devmap {title}/vehicle_course", "waitMsec 1200", "god", "setviewpos -1600 -500 72 0 270 0",
+                f"devmap {title}/vehicle_course", "waitMsec 1200", "god", "setviewpos -1600 -500 210 0 270 0",
                 f'spawn {entity} name sentry angle 90 origin "-1600 -768 3" trace_vehicle 1 neverDormant 1',
-                "waitMsec 400", "setviewpos -1600 768 72 0 270 0", "waitMsec 1500"]
+                "waitMsec 9500", "setviewpos -1600 768 72 0 270 0", "waitMsec 1500"]
     if restore:
         commands += ["saveGame course_hunt", "wait 15", "loadGame course_hunt"]
-    commands += ["waitMsec 9500", "quit"]
+    commands += ["waitMsec 17000", "quit"]
     log = run_course(q4, "vehicle-course-hunt-" + title, commands)
     positions = [(int(t), float(x), float(y)) for t, x, y in re.findall(
         r"^vehicleRoute (\d+) sentry area=\d+ end=\d+ origin=(\S+) (\S+)", log, re.M)]
@@ -67,7 +67,7 @@ def gate(q4, title, restore):
                 "waitMsec 200", "testMission call crossGate", "waitMsec 2050"]
     if restore:
         commands += ["saveGame course_gate", "wait 15", "loadGame course_gate", "wait 3"]
-    commands += ["waitMsec 8000", "quit"]
+    commands += ["waitMsec 14500", "quit"]
     script = PROFILE / f"jkx/maps/{title}/vehicle_course.script"
     with script.open("x", encoding="ascii") as output:
         output.write('scriptEvent float jkxStartNavGoal( string goal );\n'
@@ -97,12 +97,12 @@ def patrol(q4, title, restore, idle):
                  "waitMsec 200", "testMission call startPatrol", "waitMsec 850"]
     if restore:
         commands += ["saveGame course_patrol", "wait 15", "loadGame course_patrol", "wait 3"]
-    commands += ["waitMsec 2200", "testMission call checkPatrol", "waitMsec 150"]
+    commands += ["waitMsec 4300", "testMission call checkPatrol", "waitMsec 150"]
     if idle:
         commands += ["testMission call startBlocked", "waitMsec 1700", "testMission call resumeScan"]
     else:
         commands.append("notarget")
-    commands += ["waitMsec 1200", "quit"]
+    commands += ["waitMsec 9500", "quit"]
     script = PROFILE / f"jkx/maps/{title}/vehicle_course.script"
     script.parent.mkdir(parents=True, exist_ok=True)
     with script.open("x", encoding="ascii") as output:
@@ -135,9 +135,9 @@ def autonomous(q4, title, skill):
     entity = "npc_droid_atst" if title == "jk2" else "academy_droid_atst"
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 f"set g_skill {skill}", f"devmap {title}/vehicle_course", "waitMsec 1200", "god",
-                "setviewpos -400 -768 72 0 180 0",
+                "setviewpos -800 -768 72 0 180 0",
                 f'spawn {entity} name sentry angle 0 origin "-1700 -768 3" trace_vehicle 1 neverDormant 1',
-                "waitMsec 2850", "setviewpos -950 -768 72 0 180 0", "waitMsec 3800", "quit"]
+                "waitMsec 14500", "quit"]
     log = run_course(q4, "vehicle-course-" + title + "-auto", commands)
     shots = re.findall(r"walkerShot (\d+) sentry legacy_shot_(\w+) muzzle=(\d+) origin=(\S+)", log)
     print(title, skill, shots)
@@ -197,7 +197,7 @@ def components(q4, title, restore):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "set g_skill 1", f"devmap {title}/vehicle_course", "waitMsec 1200",
                 f'spawn {profile} name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
-                "waitMsec 450", "setviewpos -2568 -768 72 0", "waitMsec 400", "openq4_testInput 160 use",
+                "waitMsec 450", "setviewpos -2500 -768 350 89 0 0", "waitMsec 550", "openq4_testInput 160 use",
                 "waitMsec 500", "openq4_testInput 32 impulse 14", "waitMsec 250",
                 "damage ride 40 damage_moverCrush r_gun", "openq4_testInput 48 attack", "waitMsec 1000",
                 "damage ride 1 damage_moverCrush r_gun", "waitMsec 200"]
@@ -215,7 +215,11 @@ def components(q4, title, restore):
     print(title, events, shots)
     if [(name, amount) for name, amount, mask in events] != [("head_concussion_charger", "41"), ("head_light_blaster_cann", "41")]:
         raise RuntimeError(f"Walker damage boundary failed {events}")
-    if int(events[1][2], 16).bit_count() != 2 or shots != ["3", "4", "1"]:
+    # The occupied Academy walker also hides head_hatchcover.
+    masks = [int(event[2], 16) for event in events]
+    if masks[0] & masks[1] != masks[0] or (masks[0] ^ masks[1]).bit_count() != 1:
+        raise RuntimeError(f"Second component must add one persistent mask bit {events}")
+    if masks[1].bit_count() != (3 if title == "jk3" else 2) or shots != ["3", "4", "1"]:
         raise RuntimeError(f"Walker component state failed {events} {shots}")
 
 
@@ -1034,6 +1038,11 @@ def run(q4, family, restore, destroy, hud, fire, turbo=False):
                 "openq4_testInput 160 use", "waitMsec 500", "openq4_viewReport",
                 "openq4_testInput 2400 run forward 127", "waitMsec 2600", "openq4_viewReport",
                 "openq4_testInput 100 jump", "waitMsec 800", "openq4_viewReport", "quit"]
+    if legacy:
+        # A nearby ground-level use must fail before the eye trace from the roof succeeds.
+        at = commands.index("openq4_viewReport")
+        commands[at:at] = ["openq4_testInput 160 use", "waitMsec 500",
+                           "setviewpos -2500 -768 350 89 0 0", "waitMsec 550"]
     if legacy and fire:
         at = commands.index("waitMsec 1200") + 1
         commands[at:at] = ["give weapons", "give ammo"]
@@ -1094,6 +1103,8 @@ def run(q4, family, restore, destroy, hud, fire, turbo=False):
     if check_steps:
         commands.insert(commands.index("openq4_testInput 2400 run forward 127"), "g_showFrameCmds 1")
     log = run_course(q4, label, commands)
+    if legacy and len(re.findall(r"^mount \d+ ride driver ", log, re.M)) != 1:
+        raise RuntimeError("Legacy walker must accept only the roof approach")
     if check_steps:
         # Frame traces strip trailing digits. Tauntauns use the VT gait bank.
         gait = "BOTH_VT_RUN_FWD" if animal else "BOTH_RUN"
