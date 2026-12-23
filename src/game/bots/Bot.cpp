@@ -10733,14 +10733,11 @@ void rvBot::Think( usercmd_t &cmd ) {
 				cmd.rightmove = state.strafe;
 			}
 		}
-		jkxBotRoute::ApplyTraversal( clientNum, cmd );
+		jkxBotRoute::ApplyTraversal( clientNum, cmd, !escaping && !camping && state.saberJumpUntil > gameLocal.time );
 		if ( !escaping && !camping ) {
 			if ( state.saberStillUntil > gameLocal.time ) {
 				cmd.forwardmove = 0;
 				cmd.rightmove	= 0;
-			}
-			if ( state.saberJumpUntil > gameLocal.time ) {
-				cmd.upmove = 127;
 			}
 		}
 
@@ -13569,6 +13566,7 @@ void rvBotManager::Think( void ) {
 	if ( arena ) {
 		for ( int i = 0; i < MAX_CLIENTS; i++ ) {
 			if ( publish[ i ] ) {
+				jkxBotRoute::FinishCommand( i, commands[ i ] );
 				cmds[ i ] = commands[ i ];
 			}
 		}

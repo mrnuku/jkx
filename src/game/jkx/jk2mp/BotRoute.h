@@ -8,7 +8,8 @@ public:
 	static void Clear( );
 	static void Reset( int slot );
 	static void ClearDestinationDelay( int slot );
-	static void ApplyTraversal( int slot, usercmd_t &cmd );
+	static void ApplyTraversal( int slot, usercmd_t &cmd, bool saberJump = false );
+	static void FinishCommand( int slot, usercmd_t &cmd );
 	static bool HasTrail( );
 	static bool BotFallbackNavigation( idPlayer *self, bool visibleEnemy, idAngles &angles, usercmd_t &cmd );
 	static bool IsCamping( int slot );

@@ -7,6 +7,20 @@ constexpr bool BotLiftApproachMP( float horizontal, float distance ) {
 	return horizontal < 64 && distance > 64 && !( horizontal < 16 && distance > 100 );
 }
 
+constexpr bool BotUseReadyMP( int now, int noUseTime ) {
+	return noUseTime < now;
+}
+
+// EA_ResetInput carries the previous jump action, not the net upmove.
+// EA_Crouch can cancel a jump in the command without clearing that action.
+constexpr bool BotJumpActionMP( bool request, bool jumpedLastFrame ) {
+	return request && !jumpedLastFrame;
+}
+
+constexpr int BotVerticalMoveMP( bool jump, bool crouch ) {
+	return ( jump ? 127 : 0 ) - ( crouch ? 127 : 0 );
+}
+
 constexpr bool BotUseNearbyMP( int roll ) {
 	return roll >= 1 && roll < 5;
 }

@@ -483,6 +483,22 @@ def check_academy_profiles(names, expected, authority, peer, team_game):
         print("Academy roster", slot, name, fields["saber1"], fields["saber2"])
 
 
+def check_command_use(text, bots):
+    seen = set()
+    outcomes = set()
+    slots = set()
+    for match in re.finditer(r"JKX_BOT_USE slot=(\d+) frame=(\d+) time=(\d+) deadline=(\d+) roll=(\d+) use=(\d+)", text):
+        slot, frame, now, deadline, roll, use = map(int, match.groups())
+        if (slot, frame) in seen or deadline >= now or not 1 <= roll <= 10 or use != int(roll < 5):
+            raise AssertionError(match.group())
+        seen.add((slot, frame))
+        slots.add(slot)
+        outcomes.add(use)
+    if len(slots) != bots or outcomes != {0, 1}:
+        raise AssertionError((slots, outcomes))
+    return len(seen)
+
+
 def roster_commands(args):
     if args.aliases:
         return "".join(f'addbot "{name}" {2.25 + slot * 0.5} free 0 "Alias{slot}"\n'
@@ -516,6 +532,7 @@ def main():
     parser.add_argument("--route-fixture", choices=("stand", "crouch", "blocked", "jump", "hazard", "shield"))
     parser.add_argument("--latency", type=int, choices=(0, 100, 150), default=0)
     parser.add_argument("--names", nargs="+")
+    parser.add_argument("--command-use", action="store_true", help="Check nearby use rolls at command publication")
     parser.add_argument("--aliases", action="store_true", help="Check fractional skill and alternate display names")
     args = parser.parse_args()
     if args.aliases and not args.names:
@@ -548,7 +565,8 @@ def main():
     # weapon/Force masks. Start each arena with retail FFA availability.
     options = dict(g_weaponDisable=0, g_forcePowerDisable=0, g_forceBasedTeams=0, g_maxForceRank=6,
                    net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=args.bots + 2, si_timeLimit=0, si_fragLimit=999, si_warmup=0,
-                   bot_enable=1, bot_minPlayers=0 if roster else args.bots, bot_chat=1, bot_debug=1, g_mapRotation=0, g_mapQueue=0, g_mapPick=0)
+                   bot_enable=1, bot_minPlayers=0 if roster else args.bots, bot_chat=1, bot_debug=3 if args.command_use else 1,
+                   g_mapRotation=0, g_mapQueue=0, g_mapPick=0)
     if args.team or args.ctf:
         if not args.academy or args.bots != 4:
             parser.error("Team modes require --academy --bots 4")
@@ -637,6 +655,8 @@ def main():
         counts = {key: text.count("JKX_" + key + " ") for key in
                   ("PICKUP", "BOT_TARGET", "SHOT", "CAST", "GRIP", "LIGHTNING", "BOT_DEATH", "BOT_CHAT", "FFA_START",
                    "BOT_RETREAT", "SEEKER_USE", "SEEKER_FIRE", "SHIELD_USE", "SHIELD_FIELD")}
+        if args.command_use:
+            counts["use_draws"] = check_command_use(text, args.bots)
         hops = re.findall(r"JKX_BOT_HOP slot=(\d+) time=(\d+) selected=(\d+) unstick=(\d+) dodge=(\d+)", text)
         counts["route_hops"] = len(hops)
         for slot, now, selected, until, dodge in hops:
