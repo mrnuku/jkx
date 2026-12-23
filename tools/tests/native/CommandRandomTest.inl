@@ -15,11 +15,36 @@ constexpr bool CheckCommandReplayMP( ) {
 
 static_assert( CheckCommandReplayMP( ) );
 
+// Compare replay and the authority against Q_random's fractional result
+// for every low word, including commands with unrelated upper bits.
+static bool CheckReplayDrawsMP( ) {
+	for ( int clock = 0; clock < 65536; ++clock ) {
+		jkx::commandRandomMP_t cursor;
+		for ( int pass = 0; pass < 2; ++pass ) {
+			const int time = 0x13450000 + clock;
+			cursor.Begin( time );
+			unsigned reference = static_cast<unsigned>( time );
+			for ( int upper = 2; upper <= 100; ++upper ) {
+				reference			 = reference * 69069u + 1u;
+				const float fraction = float( reference & 65535u ) / 65536.0f;
+				const int	expected = 1 + int( fraction * ( upper - 1 ) );
+				if ( jkx::ChainDrawMP( cursor.Seed( time ), 1, upper ) != expected || cursor.seed != reference ) {
+					return false;
+				}
+			}
+		}
+	}
+	return true;
+}
+
 static bool CheckCommandRandomMP( ) {
 	using namespace jkx;
+	if ( !CheckReplayDrawsMP( ) ) {
+		return false;
+	}
 	unsigned seed = 100;
-	if ( SaberSuccessorMP( false, 2, 0, false, LS_READY, true, LS_NONE, seed ) != LS_S_L2R ||
-		 seed != 311375314u || AttackBounceMP( false, LS_A_R2L, true, 0, -1, seed ) != transitionMove[ SABER_R ][ SABER_TL ] ||
+	if ( SaberSuccessorMP( false, 2, 0, false, LS_READY, true, LS_NONE, seed ) != LS_S_L2R || seed != 311375314u ||
+		 AttackBounceMP( false, LS_A_R2L, true, 0, -1, seed ) != transitionMove[ SABER_R ][ SABER_TL ] ||
 		 seed != 1480311595u ) {
 		return false;
 	}

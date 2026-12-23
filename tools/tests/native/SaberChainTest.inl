@@ -7,8 +7,8 @@ static_assert( jkx::AttackChainCountMP( 1, jkx::LS_A_FLIP_STAB, false ) == 2 );
 static_assert( jkx::AttackChainCountMP( 1, jkx::LS_A_FLIP_STAB, true ) == 0 );
 
 static jkx::saberMoveName_t TestSaberSuccessorMP( bool academy, int style, int count, bool mounted,
-												 jkx::saberMoveName_t current, bool held,
-												 jkx::saberMoveName_t requested, unsigned seed ) {
+												  jkx::saberMoveName_t current, bool held,
+												  jkx::saberMoveName_t requested, unsigned seed ) {
 	return jkx::SaberSuccessorMP( academy, style, count, mounted, current, held, requested, seed );
 }
 
