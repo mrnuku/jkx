@@ -6703,3 +6703,9 @@ In all four variants CG_RegisterWeapon and CG_RegisterItemVisuals now correspond
 **Open checks.** H2 and H7 own remaining per-level scene and effect dependencies. H4 and the sound and match passes own event-only voices and global pickup routing. H14 needs the Academy SP_INGAME_ALONGTIME localized introduction. H19 owns server and Siege layouts, including connecting and download feedback. The Outcast 4,000,000-byte hunk guard requires a comparable allocator budget from the engine memory owner. Test at the threshold before claiming equivalence. System free RAM measures a different pool.
 
 H26 should stage refreshed declarations and both roster imports, verify cold pickup and weapon media, save previews and missing-image fallback, reconnect and pure waits, changed body and voice, skipped death and replica re-entry under Vulkan. Check original HUD artwork and positioning separately in H14–H21. Source review grants no live credit.
+
+#### H1 source and fixture checkpoint
+
+JKX `c37e909e1` with register `c3443a3` has 14 implemented and 15 partial H1 outcomes. Implemented counts are JK2SP 5/7, JK2MP 2/7, JK3SP 3/7 and JK3MP 4/8. Both H0 arena map-change outcomes now have notice consumers. Original HUD reproduction is an explicit H14–H21 acceptance requirement.
+
+LLVM 23.1.7 Release linked the client, dedicated server and unified game module (DLL SHA-256 `f6d72f343f23cb88b1cc7e257ecd1428cb4a3462d87bfc8488444dee565adf95`). The dedicated build excludes save-preview decoding. Fresh resolver diagnostics found no errors. Native `openq4-jk2-combat-policy`, `openq4-q3-bsp` and `q3-raven-text` passed, including cue selection, campaign pickup registration, hilt visibility, preview eligibility and transition guards. These fixtures do not load converted media or exercise the live rendering and audio paths.

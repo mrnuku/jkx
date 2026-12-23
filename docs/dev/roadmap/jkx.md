@@ -634,7 +634,7 @@ Close a milestone only when each applicable outcome is implemented or has a conc
 
 #### Presentation
 
-**275 responsibilities.** Consume the established gameplay events and ownership rules. Keep minimal feedback required for earlier checks with the producing milestone. H0–H6 establish client and camera state, H7–H13 cover sound and effects, H14–H21 cover the HUD and H22–H25 cover interaction. Verify native Q4 equivalents before adding UI code. H14–H21 must reproduce the original Jedi Knight graphical HUD for each title and mode in Classic. Compare retail menu coordinates, artwork, fonts, meter order, selector timing and overlay precedence against matched captures. Convert retail art locally with jkxQ3Convert. Preserve widescreen scaling, Stock selection and the existing lighting, saber and effect enhancements.
+**276 responsibilities.** Consume the established gameplay events and ownership rules. Keep minimal feedback required for earlier checks with the producing milestone. H0–H6 establish client and camera state, H7–H13 cover sound and effects, H14–H21 cover the HUD and H22–H25 cover interaction. Verify native Q4 equivalents before adding UI code. H14–H21 must reproduce the original Jedi Knight graphical HUD for each title and mode in Classic. Compare retail menu coordinates, artwork, fonts, meter order, selector timing and overlay precedence against matched captures. Convert retail art locally with jkxQ3Convert. Preserve widescreen scaling, Stock selection and the existing lighting, saber and effect enhancements.
 
 | Milestone | `presentation.` responsibilities | Observable check |
 |---|---|---|
