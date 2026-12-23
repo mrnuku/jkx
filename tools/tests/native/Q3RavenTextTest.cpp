@@ -425,11 +425,13 @@ void TestSiegeProfiles( arena_t &scenario ) {
 	siegeClass_t		 entry;
 	idList<siegeClass_t> classes;
 	const char			 duel[] = "ClassInfo { name Duel weapons WP_SABER saber1 single_5 saber2 single_5 sabercolor 0 "
+								  "class_shader \"gfx/mp/c_icon_jedi_general\" class_shader ignored "
 								  "saber2color 5 saberstyle SS_DUAL saberstyle SS_FAST|SS_MEDIUM }";
-	Check( ReadSiegeClass( duel, sizeof( duel ) - 1, entry ) && entry.saber1 == "single_5" &&
+	Check( ReadSiegeClass( duel, sizeof( duel ) - 1, entry ) && entry.playerClass == 3 && entry.saber1 == "single_5" &&
 			   entry.saber2 == "single_5" && entry.saberColor == 0 && entry.saber2Color == 5 && entry.saberStance == 64,
 		   "Siege saber loadout lost a hilt, explicit red or first authored stance" );
-	Check( ReadSiegeClass( all, sizeof( all ) - 1, entry ) && !strcmp( entry.forcePowers, "333333333333333333" ),
+	Check( ReadSiegeClass( all, sizeof( all ) - 1, entry ) && entry.playerClass == 0 &&
+			   !strcmp( entry.forcePowers, "333333333333333333" ),
 		   "Siege all powers" );
 	Check( ReadSiegeClass( levels, sizeof( levels ) - 1, entry ) && !strcmp( entry.forcePowers, "020000000000005003" ),
 		   "Siege Force aliases, level limits and default rank" );
@@ -627,7 +629,7 @@ void TestArena( ) {
 		   "Siege mode registration" );
 	const char mission[] =
 		"Unknown { Nested { Teams { team1 Wrong } } } preround_state 1 roundbegin_target droidhead "
-		"@Attack { UseTeam \"A\" Timed 1800 RequiredObjectives 6 Objective1 { final -1 target \"start\" "
+		"@Attack { UseTeam \"A\" attackers 1 Timed 1800 RequiredObjectives 6 Objective1 { final -1 target \"start\" "
 		"message_team1 \"@SIEGE_3_KOR_DS_LOST\" sound_team2 \"sound/chars/protocol/misc/siege6.mp3\" } "
 		"Objective1 { target wrong } Display { Objective6 { final 0 } } "
 		"Objective6 { final 1 } roundover_target end }\n"
@@ -635,7 +637,7 @@ void TestArena( ) {
 		"@Defense { UseTeam B Objective1 { extra { final 1 } final 0 } }";
 	Check( ReadSiege( mission, sizeof( mission ) - 1, scenario ) && scenario.sides[ 0 ].theme == "A" &&
 			   scenario.sides[ 0 ].timed == 1800 && scenario.sides[ 0 ].required == 6 &&
-			   scenario.sides[ 0 ].objectives[ 0 ].final == -1 &&
+			   scenario.sides[ 0 ].attackers == 1 && scenario.sides[ 0 ].objectives[ 0 ].final == -1 &&
 			   scenario.sides[ 0 ].objectives[ 0 ].target == "start" &&
 			   scenario.sides[ 0 ].objectives[ 5 ].final == 1 && scenario.sides[ 0 ].roundTarget == "end" &&
 			   scenario.sides[ 1 ].theme == "B" && scenario.sides[ 1 ].objectives[ 0 ].final == 0,

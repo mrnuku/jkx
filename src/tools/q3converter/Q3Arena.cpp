@@ -246,6 +246,23 @@ static void SiegeForcePowers( const char *value, siegeClass_t &entry ) {
 	}
 }
 
+// BG_SiegeParseClassFile derives the base class from the case-sensitive
+// suffix, independently of the team's slot order or localized class name.
+static int SiegePlayerClass( const idStr &shader ) {
+	const char *const titles[] = { "infantry",	   "vanguard",		"support",
+								   "jedi_general", "demolitionist", "heavy_weapons" };
+	for ( int i = 0; i < int( sizeof( titles ) / sizeof( titles[ 0 ] ) ); ++i ) {
+		const int offset = shader.Length( ) - int( strlen( titles[ i ] ) );
+		if ( offset < 0 ) {
+			break;
+		}
+		if ( !strcmp( shader.c_str( ) + offset, titles[ i ] ) ) {
+			return i;
+		}
+	}
+	return 0;
+}
+
 bool ReadSiegeClass( const char *text, int length, siegeClass_t &out ) {
 	idList<char> input;
 	idLexer		 lexer( arenaLexerFlags | LEXFL_ALLOWPATHNAMES );
@@ -272,6 +289,7 @@ bool ReadSiegeClass( const char *text, int length, siegeClass_t &out ) {
 	}
 	siegeClass_t entry;
 	bool		 haveWeapons = false;
+	bool		 haveShader	 = false;
 	bool		 startArmor = false;
 	bool		 haveStance	 = false;
 	while ( lexer.ReadToken( &key ) ) {
@@ -307,6 +325,9 @@ bool ReadSiegeClass( const char *text, int length, siegeClass_t &out ) {
 				return false;
 			}
 			entry.name = value;
+		} else if ( !haveShader && !key.Icmp( "class_shader" ) ) {
+			entry.playerClass = SiegePlayerClass( value );
+			haveShader		  = true;
 		} else if ( !key.Icmp( "saber1" ) || !key.Icmp( "saber2" ) ) {
 			if ( value.Length( ) >= 64 || ( value.Length( ) && !SiegeDisplayName( value ) ) ) {
 				return false;
@@ -582,7 +603,7 @@ static bool ReadMissionGroups( const char *text, int length, arena_t &arena, boo
 					side->roundSound[ 0 ] = value;
 				} else if ( !key.Icmp( "roundover_sound_welost" ) ) {
 					side->roundSound[ 1 ] = value;
-				} else if ( saga && !key.Icmp( "attackers" ) ) {
+				} else if ( !key.Icmp( "attackers" ) ) {
 					side->attackers = atoi( value );
 				} else if ( !saga && ( !key.Icmp( "UseTeam" ) || !key.Icmp( "roundover_target" ) ) ) {
 					if ( !SiegeName( value ) ) {

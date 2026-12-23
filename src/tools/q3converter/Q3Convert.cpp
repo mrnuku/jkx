@@ -11123,6 +11123,34 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		if ( type == NULL ) {
 			continue;
 		}
+		const bool decomplete = arena.siege && entities.Equal( *type, "info_siege_decomplete" );
+		const bool endRound	  = arena.siege && entities.Equal( *type, "target_siege_end" );
+		if ( decomplete || endRound ) {
+			// Both are use-only receivers. Neither forwards its own target
+			// or advertises an objective icon on the radar.
+			mapScriptRunner_t receiver = { };
+			receiver.sourceEntity	   = i;
+			receiver.siegeTarget	   = true;
+			receiver.siegeEnd		   = endRound;
+			receiver.siegeDecomplete   = decomplete;
+			bool found;
+			if ( campaign.entries.Num( ) >= 4096 || !entities.Vector( i, "origin", receiver.origin, found ) ||
+				 !RunnerText( entities, i, "targetname", receiver.targetName, sizeof( receiver.targetName ) ) ||
+				 !RunnerText( entities, i, "script_targetname", receiver.scriptTargetName,
+							  sizeof( receiver.scriptTargetName ) ) ) {
+				return false;
+			}
+			if ( decomplete &&
+				 ( !ArenaBrushInt( entities, i, "side", receiver.siegeSide ) || receiver.siegeSide < 1 ||
+				   receiver.siegeSide > 2 || !ArenaBrushInt( entities, i, "objective", receiver.siegeObjective ) ||
+				   receiver.siegeObjective < 1 || receiver.siegeObjective > 16 ||
+				   !arena.sides[ receiver.siegeSide - 1 ].objectives[ receiver.siegeObjective - 1 ].present ) ) {
+				common->Warning( "jkxQ3Convert: invalid Siege decomplete entity %d", i );
+				continue;
+			}
+			campaign.entries.Append( receiver );
+			continue;
+		}
 		if ( arena.siege && entities.Equal( *type, "misc_siege_item" ) ) {
 			const idStr			   cueRoot = idStr( scene ) + "_siege";
 			campaignSoundContext_t sounds  = { assets, cueRoot, campaign.siegeSounds };
@@ -13620,6 +13648,7 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 			const siegeSide_t &side = arena.sides[ i ];
 			decl += va( "\"siege%d_theme\" \"%s\"\n\"siege%d_required\" \"%d\"\n\"siege%d_timed\" \"%d\"\n", i + 1,
 						side.theme.c_str( ), i + 1, side.required, i + 1, side.timed );
+			decl += va( "\"siege%d_attackers\" \"%d\"\n", i + 1, side.attackers );
 			decl += va( "\"siege%d_classCount\" \"%d\"\n", i + 1, side.classCount );
 			for ( int slot = 0; slot < side.classCount; ++slot ) {
 				const siegeClass_t &profile = side.classes[ slot ];
@@ -13635,6 +13664,7 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 				decl += va( "\"%sstartHealth\" \"%d\"\n", key.c_str( ), profile.startHealth );
 				decl += va( "\"%smaxArmor\" \"%d\"\n", key.c_str( ), profile.maxArmor );
 				decl += va( "\"%sstartArmor\" \"%d\"\n", key.c_str( ), profile.startArmor );
+				decl += va( "\"%splayerClass\" \"%d\"\n", key.c_str( ), profile.playerClass );
 				decl += va( "\"%sindex\" \"%d\"\n", key.c_str( ), profile.index );
 				decl += va( "\"%sweapons\" \"%d\"\n", key.c_str( ), profile.weapons );
 				decl += va( "\"%sforcepowers\" \"%s\"\n", key.c_str( ), profile.forcePowers );

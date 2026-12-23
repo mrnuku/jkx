@@ -3854,7 +3854,12 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					out.Integer( runner.sourceEntity );
 					out.Text( "\"\n" );
 				}
+			} else if ( runner.siegeEnd ) {
+				out.Text( "\"end_round\" \"1\"\n" );
 			} else if ( runner.siegeObjective ) {
+				if ( runner.siegeDecomplete ) {
+					out.Text( "\"decomplete\" \"1\"\n" );
+				}
 				out.Text( "\"side\" \"" );
 				out.Integer( runner.siegeSide );
 				out.Text( "\"\n\"objective\" \"" );

@@ -1061,6 +1061,14 @@ public:
 	bool SiegeTeamsReadyJK3MP( ) const;
 	void SiegeRespawnJK3MP( idPlayer &player );
 	void SiegeBeginRoundJK3MP( );
+	void SiegeDoTeamAssignJK3MP( );
+	void UndoObjectiveMP( int side, int objective );
+	void CheckSiegeTimersJK3MP( );
+	bool SiegeExitLevelJK3MP( );
+	void SiegeRoundCompleteJK3MP( int team, idEntity *activator );
+	void BeginSiegeClockJK3MP( );
+	void PublishSiegeStateJK3MP( );
+	void SiegeEndTargetJK3MP( );
 	bool CanCompleteObjectiveMP( int side, int objective ) const;
 	void CompleteObjectiveMP( int side, int objective, idEntity *activator );
 	void			AddPlayerScore( idPlayer* player, int amount );
@@ -2286,6 +2294,14 @@ private:
 	int				objectiveMask[ TEAM_MAX ]  = { };
 	int				goalsCompleted[ TEAM_MAX ] = { };
 	bool			objectiveRoundEnded		   = false;
+	bool			siegeAwaitingEnd		   = false;
+	int				siegeTimedSide			   = 0;
+	int				siegeLimit				   = 0;
+	int				siegeWinner				   = 0;
+	int				siegeLastTime			   = 0;
+	int				siegeLastSide			   = 0;
+	idStr			siegeSwitchMap;
+	bool			siegeSecondRound = false;
 	void			ClearTeamScores ( void );
 
 	// openQ4: last ready tally computed by AllPlayersReady, for the warmup HUD

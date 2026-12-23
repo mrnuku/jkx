@@ -8,7 +8,6 @@ public:
 private:
 	bool firing			= false;
 	bool visibleOnRadar = false;
-	bool completed		= false;
 	int	 remaining		= 0;
 
 	void Event_Activate( idEntity *activator );

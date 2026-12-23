@@ -1262,6 +1262,21 @@ static void TestEntities( ) {
 			   strstr( stateText, "\"function\" \"jk3::icarus_runner_101\"" ) &&
 			   !strstr( stateText, "jk3::icarus_runner_100" ),
 		   "Academy state callbacks must bind only the scripted receiver" );
+	changes[ 0 ].changesActiveState = false;
+	changes[ 0 ].siegeDecomplete	= true;
+	changes[ 0 ].siegeSide			= 2;
+	changes[ 0 ].siegeObjective		= 6;
+	changes[ 1 ].changesActiveState = false;
+	changes[ 1 ].relayCallback		= false;
+	changes[ 1 ].siegeEnd			= true;
+	idStr::Copynz( changes[ 1 ].targetName, "siegeend", sizeof( changes[ 1 ].targetName ) );
+	testFile_t roundMap;
+	Check( WriteCollisionMap( mixedBsp, 0, roundMap, activation, report ), "Siege round receiver export" );
+	roundMap.bytes.Append( 0 );
+	const char *roundText = reinterpret_cast<const char *>( roundMap.bytes.Ptr( ) );
+	Check( strstr( roundText, "\"decomplete\" \"1\"\n\"side\" \"2\"\n\"objective\" \"6\"" ) &&
+			   strstr( roundText, "\"source_targetname\" \"siegeend\"" ) && strstr( roundText, "\"end_round\" \"1\"" ),
+		   "Siege reversal or round-end receiver lost its action" );
 	mapScriptRunner_t station = { };
 	station.sourceEntity	  = mixedEntities.Count( ) - 1;
 	station.floorStation	  = MAP_FLOOR_STATION_HEALTH;

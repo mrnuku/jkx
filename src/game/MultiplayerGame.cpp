@@ -11541,6 +11541,11 @@ idMultiplayerGame::Clear
 ================
 */
 void idMultiplayerGame::Clear() {
+	// Beat-the-clock data survives LocalMapRestart, never a new map.
+	siegeLastTime	 = 0;
+	siegeLastSide	 = 0;
+	siegeSecondRound = false;
+	siegeSwitchMap.Clear( );
 	ResetVoiceState();
 	ResetReviewAdvance();
 	countdownCancelGraceTime = 0;
@@ -13839,6 +13844,9 @@ match is untimed.
 ================
 */
 int idMultiplayerGame::GetMatchLengthMsec( void ) {
+	if ( jkx::SiegeJK3MP( ) ) {
+		return gameLocal.isServer ? siegeLimit : cvarSystem->GetCVarInteger( "g_siegeRoundLimit" );
+	}
 	int timeLimit = gameLocal.serverInfo.GetInt( "si_timeLimit" );
 
 	if ( timeLimit <= 0 ) {
@@ -27660,6 +27668,8 @@ static int SiegeDesiredTeamJK3MP( const idPlayer &player ) {
 									   player.wantSpectate, player.latchedTeam );
 }
 
+#include "jkx/jk3mp/SiegeSwitch.inl"
+
 bool idMultiplayerGame::SiegeTeamsReadyJK3MP( ) const {
 	int sides[ TEAM_MAX ] = { };
 	for ( int i = 0; i < gameLocal.numClients; i++ ) {
@@ -27688,6 +27698,9 @@ void idMultiplayerGame::SiegeRespawnJK3MP( idPlayer &player ) {
 }
 
 void idMultiplayerGame::SiegeBeginRoundJK3MP( ) {
+	if ( SiegeRoundJK3MP( ) ) {
+		BeginSiegeClockJK3MP( );
+	}
 	const idDict *map	 = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
 	const idStr	  target = map ? map->GetString( "siege_roundbegin_target" ) : "";
 	if ( gameLocal.world && !target.IsEmpty( ) ) {
@@ -32525,9 +32538,16 @@ void idMultiplayerGame::PlayAnnouncerSounds( void ) {
 
 void idMultiplayerGame::ClearTeamScores ( void ) {
 	objectiveRoundEnded = false;
+	siegeAwaitingEnd	= false;
+	siegeTimedSide		= 0;
+	siegeLimit			= 0;
+	siegeWinner			= 0;
 	for ( int i = 0; i < TEAM_MAX; ++i ) {
 		objectiveMask[ i ]	= 0;
 		goalsCompleted[ i ] = 0;
+	}
+	if ( SiegeRoundJK3MP( ) ) {
+		PublishSiegeStateJK3MP( );
 	}
 	if ( rvClassicRules::ArenaCtfActive( ) ) {
 		rvClassicRules::ResetMatchState( );

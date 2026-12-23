@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "Siege.h"
+#include "SiegeAction.h"
 #include "SiegeTarget.h"
 
 CLASS_DECLARATION( idTarget, jkxSiegeTarget )
@@ -12,7 +13,7 @@ void jkxSiegeTarget::Spawn( ) {
 }
 
 void jkxSiegeTarget::Event_Activate( idEntity *activator ) {
-	if ( gameLocal.isClient || IsUseInactive( ) || firing || completed ) {
+	if ( gameLocal.isClient || IsUseInactive( ) || firing ) {
 		return;
 	}
 	// g_target.c registers these state setters in every Academy mode.
@@ -35,11 +36,25 @@ void jkxSiegeTarget::Event_Activate( idEntity *activator ) {
 		SetActiveState( spawnArgs.GetString( "source_target" ), spawnArgs.GetBool( "set_active" ) );
 		return;
 	}
-	if ( remaining == 0 || !gameLocal.mpGame.ObjectiveRoundMP( ) ) {
-		return;
-	}
 	const int objective = spawnArgs.GetInt( "objective" );
-	if ( objective && !gameLocal.mpGame.CanCompleteObjectiveMP( spawnArgs.GetInt( "side" ), objective ) ) {
+	const int side		= spawnArgs.GetInt( "side" );
+	switch ( jkx::SiegeActionJK3MP( gameLocal.GameVariant( ), gameLocal.mpGame.ObjectiveRoundMP( ),
+									spawnArgs.GetBool( "decomplete" ), spawnArgs.GetBool( "end_round" ), side,
+									objective ) ) {
+		case jkx::siegeAction_t::SKIP_TARGET:
+			return;
+		case jkx::siegeAction_t::UNDO:
+			gameLocal.mpGame.UndoObjectiveMP( side, objective );
+			return;
+		case jkx::siegeAction_t::END:
+			gameLocal.mpGame.SiegeEndTargetJK3MP( );
+			return;
+		case jkx::siegeAction_t::TRIGGER:
+			break;
+	}
+	// The round owns completion. After decompTriggerUse the same trigger
+	// can score again without a second reveal or changes to its counters.
+	if ( remaining == 0 || ( objective && !gameLocal.mpGame.CanCompleteObjectiveMP( side, objective ) ) ) {
 		return;
 	}
 	idEntityPtr<jkxSiegeTarget> self( this );
@@ -70,7 +85,9 @@ void jkxSiegeTarget::UseTargets( idEntity *activator ) {
 			return;
 		}
 		const idStr group = map->GetString( va( "siege%d_obj%d_target", side, objective ) );
-		if ( !group.IsEmpty( ) ) {
+		// UseSiegeTarget and UseSagaTarget both require an activator, but
+		// an uncredited objective can still advance the round.
+		if ( activator && !group.IsEmpty( ) ) {
 			ActivateNamedTargets( group, GetName( ), activator );
 			if ( !self.GetEntity( ) ) {
 				return;
@@ -85,16 +102,13 @@ void jkxSiegeTarget::UseTargets( idEntity *activator ) {
 		PostEventMS( &EV_Remove, 0 );
 	}
 	const idStr target = spawnArgs.GetString( remaining > 0 ? "counter_target2" : "source_target" );
-	if ( !target.IsEmpty( ) || ( !objective && remaining <= 0 ) ) {
+	if ( ( !objective || user.GetEntity( ) ) && ( !target.IsEmpty( ) || ( !objective && remaining <= 0 ) ) ) {
 		ActivateNamedTargets( target, GetName( ), user.GetEntity( ) );
 	}
 	if ( objective ) {
 		gameLocal.mpGame.CompleteObjectiveMP( side, objective, user.GetEntity( ) );
 	}
-	if ( objective && self.GetEntity( ) ) {
-		completed = true;
-		if ( log ) {
-			gameLocal.Printf( "JKX_SIEGE_OBJECTIVE side=%d objective=%d\n", side, objective );
-		}
+	if ( objective && self.GetEntity( ) && log ) {
+		gameLocal.Printf( "JKX_SIEGE_OBJECTIVE side=%d objective=%d\n", side, objective );
 	}
 }
