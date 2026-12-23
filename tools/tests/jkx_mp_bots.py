@@ -407,7 +407,8 @@ def check_team_targets(text, bots):
     for line in text.splitlines():
         if spawn := re.match(r"JKX_LOADOUT slot=(\d+) .* team=([01])", line):
             teams[int(spawn[1])] = int(spawn[2])
-        elif target := re.match(r"JKX_BOT_TARGET slot=(\d+) target=(\d+) ", line):
+        elif target := (re.match(r"JKX_BOT_TARGET slot=(\d+) target=(\d+) ", line)
+                        or re.match(r"JKX_BOT_NOTICE slot=(\d+) source=(\d+) ", line)):
             actor, other = map(int, target.groups())
             if actor not in teams or other not in teams or teams[actor] == teams[other]:
                 raise RuntimeError(f"Bad team selection {line} with {teams}")
