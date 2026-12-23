@@ -1,5 +1,6 @@
 """Run named or automatically populated bots on staged Raven and Academy trails."""
 import argparse
+from collections import Counter
 import filecmp
 import json
 import math
@@ -39,11 +40,13 @@ def check_gait(text, bots):
 def check_destinations(text):
     deadlines = {}
     goals = {}
-    touches = resumes = drops = 0
+    switches = {}
+    touches = resumes = drops = follows = 0
     for line in text.splitlines():
         if match := re.match(r"JKX_FFA_START slot=(\d+)", line):
             deadlines.pop(match[1], None)
             goals.pop(match[1], None)
+            switches.pop(match[1], None)
         elif match := re.match(r"JKX_BOT_SEARCH slot=(\d+) time=(\d+)", line):
             assert int(match[2]) > deadlines.get(match[1], 0), line
         elif match := re.match(r"JKX_BOT_DROP slot=(\d+) wp=(\d+) reason=(\d+) time=(\d+) seen=(\d+) travel=(\d+)", line):
@@ -60,6 +63,14 @@ def check_destinations(text):
             drops += 1
         elif match := re.match(r"JK2MP bot (\d+) trail \d+ -> (\d+)", line):
             goals[match[1]] = match[2]
+        elif match := re.match(r"JKX_BOT_FOLLOW slot=(\d+) target=(\d+) destination=(\d+) time=(\d+)", line):
+            # A grudge or leader order can replace an idle goal without
+            # another item search. Only an explicit assignment authorizes it.
+            slot, target, destination, now = match.groups()
+            assert slot != target and int(now) > switches.get(slot, 0), line
+            switches[slot] = int(now) + 5000
+            goals[slot] = destination
+            follows += 1
         elif match := re.match(r"JKX_BOT_RESTORE slot=(\d+) destination=(\d+)", line):
             goals[match[1]] = match[2]
         elif match := re.match(r"JKX_BOT_RESUME slot=(\d+) from=\d+ destination=(\d+)", line):
@@ -73,7 +84,7 @@ def check_destinations(text):
             touches += 1
     if "JKX_BOT_SEARCH slot=" in text and not re.search(r"JKX_BOT_SEARCH slot=\d+ time=\d+", text):
         raise AssertionError("Missing destination trace. Rebuild and stage jkx-mod.")
-    print(f"Destination touches {touches}, resumed routes {resumes}, dropped points {drops}")
+    print(f"Destination touches {touches}, resumed routes {resumes}, dropped points {drops}, follow orders {follows}")
 
 
 def check_item_poses(remote):
@@ -227,6 +238,17 @@ def check_trace(text, source, count=2):
         "ammo_blaster": 3, "ammo_metallic_bolts": 3, "ammo_powercell": 3, "item_force_boon": 5,
         "item_medpac": 2, "item_seeker": 2, "item_sentry_gun": 2, "item_shield": 2,
     }
+    # Raven reserves 214 inhibited waypoint slots before these items.
+    # Require the entire weighted set even when no waypoint is in sight.
+    expected = Counter(row["arena_item"] for row in items if row["arena_item"] in goal_weights)
+    bindings = re.findall(r"JKX_BOT_BIND item=(\w+) wp=(-?\d+) weight=(\d+)", text)
+    observed = Counter(kind for kind, _, _ in bindings)
+    assert not expected - observed, expected - observed
+    for kind, point, weight in bindings:
+        assert int(weight) == goal_weights[kind] and -1 <= int(point) < len(rows)
+    for slot, random, now, until in re.findall(
+            r"JKX_BOT_RANDOM slot=(\d+) random=(\d+) time=(\d+) until=(\d+)", text):
+        assert random in ("0", "1") and 5000 <= int(until) - int(now) <= 15000, slot
     eligible = {}
     for line in text.splitlines():
         search = re.search(r"JKX_BOT_SEARCH slot=(\d+)", line)
@@ -513,7 +535,10 @@ def main():
     if args.duel_death and not (args.duel and args.observe and args.seconds >= 12):
         parser.error("--duel-death requires --academy --duel --observe and at least 12 seconds")
     roster = roster_commands(args)
-    options = dict(net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=args.bots + 2, si_timeLimit=0, si_fragLimit=999, si_warmup=0,
+    # The server-info fixture shares this isolated profile and archives
+    # weapon/Force masks. Start each arena with retail FFA availability.
+    options = dict(g_weaponDisable=0, g_forcePowerDisable=0, g_forceBasedTeams=0, g_maxForceRank=6,
+                   net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=args.bots + 2, si_timeLimit=0, si_fragLimit=999, si_warmup=0,
                    bot_enable=1, bot_minPlayers=0 if roster else args.bots, bot_chat=1, bot_debug=1, g_mapRotation=0, g_mapQueue=0, g_mapPick=0)
     if args.team or args.ctf:
         if not args.academy or args.bots != 4:

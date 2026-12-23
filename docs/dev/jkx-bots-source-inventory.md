@@ -1006,3 +1006,11 @@ Dedicated server plus muted 720p Vulkan observer, 25-second samples using jkx_mp
 | FFA Raven | Twelve pickups and 28 shots, no accepted idle goal | B1 item binding and B5 squad destination trace |
 
 After the converter fix the staged and linked DLL SHA-256 was CA223E7476049507371158FB6BD20CA0FCEA3D0ED97652FB37025E3C1283C5E6. Duel8 passed the forced death check. Raven with fixed Desann, Luke, Lando and Galak slots recorded 133 searches without a weighted candidate. Lando resumed destination 193 at 64 ms without a traced selection. Keep the failed assertions until the route owner can distinguish pickup choices from other orders and verify the chosen item's eligibility and trail score. These observer runs do not establish complete matches.
+
+### Sparse arena entity slots
+
+Both MP versions of CalculateWeightGoals visit all authored pickups in slot order. Saga and Siege also walk target links, and BotCheckDetPacks takes the first owned charge. OpenJK retains those lookup requirements. No SP bot runs these decisions.
+
+The native SkipEntityIndex reserves a slot without increasing num_entities. RegisterEntity increments the count by one after a gap. On Imperial Labs the 214 editor waypoints introduced in ccc001f65 precede all 36 pickups. The scan added in e6aa4bf38 could therefore stop before any pickup. This also affects goal chains and planted charges. Scan normal entity slots in ascending order, keeping the native instance, spawn, ownership, visibility and inventory tests. No change to SDK allocation, collision, saves or snapshots.
+
+The diagnostic build showed nonrandom searches at 48 ms without a single weighted binding. Its separate follow marker confirmed Lando's attachment to Luke. The fixed build immediately bound the bowcaster to 205, the repeater to 37 and the flechette to 87. The isolated server retained weapon mask 16 and Force mask 8 from a restrictions test, inhibiting the two blasters and Force Boon. The observer disconnected when a deployable used an implicit sound. Recheck all 15 weighted entries and independent follow orders with the default server masks and published sound declarations. Objective traversal still requires authored trails. Check detonation with a charge planted after inhibited map entities.
