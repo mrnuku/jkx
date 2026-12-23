@@ -1,6 +1,7 @@
 #pragma once
 #include "../gamesys/Taunt.h"
 #include "BoltPrediction.h"
+#include "ArenaSpecial.h"
 #include "Recoil.h"
 #include "../weapon/SaberMoveController.h"
 #include "CommandRandom.h"
@@ -166,6 +167,18 @@ public:
 	void Present( ) override;
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
 	bool ApplySpawnVitalsMP( );
+	void SetHolocronsMP( int mask, int acquired = -1 );
+
+	int HolocronsMP( ) const {
+		return holocronBits;
+	}
+
+	bool TakeMasterSaberMP( );
+	void ReleaseMasterSaberMP( );
+
+	bool IsJediMasterMP( ) const {
+		return isJediMaster;
+	}
 	bool ForceUserInfoChangedMP( idDict &info );
 	void MaintainBodyQueue( );
 	void ClearSiegeClass( );
@@ -355,7 +368,9 @@ public:
 		const float scale	   = academy ? TraceProfileJK3( move, bladeIndex, transition ) : 1.0f;
 		const float damage =
 			academy ? SaberTraceJK3( move, style, gameLocal.time, start, end, power, scale, transition, superBreak )
-					: jkx::SaberTraceDamage( move, style, gameLocal.time, saberAttackWound, saberIdleWound );
+					: jkx::MasterBladeDamageMP(
+						  jkx::SaberTraceDamage( move, style, gameLocal.time, saberAttackWound, saberIdleWound ), false,
+						  IsJediMasterMP( ) );
 		if ( gameLocal.isClient && IsLocalClient( ) ) {
 			if ( pendingTraces.Num( ) == pendingTraces.Max( ) ) {
 				pendingTraces.RemoveIndex( 0 );
@@ -617,6 +632,11 @@ private:
 	idStr				   lastForceRequest;
 	bool				   forceButtonNeedRelease = false;
 	void PublishForceLoadoutJK2( );
+	int	 holocronBits	  = 0;
+	int	 acquiredHolocron = -1;
+	bool isJediMaster	  = false;
+	void ApplySpecialForceMP( );
+	void SelectHolocronMP( int power );
 	bool RestoreForceLoadoutJK2( const idDict &info );
 	int saberSpecialCost = 0;
 	jkx::saberMoveName_t SaberKickMP( bool melee, bool returning ) const;

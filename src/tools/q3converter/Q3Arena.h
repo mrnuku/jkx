@@ -58,24 +58,36 @@ struct arenaNotice_t {
 	idStr text;
 };
 
+// Both arena games index the same CG_Holocron model table by Force power.
+struct arenaRelic_t {
+	int			power;
+	const char *model;
+	const char *pose;
+};
+
+bool ArenaRelic( bool academy, bool master, int count, int notFree, int notTa, const char *gametype,
+				 arenaRelic_t &relic );
+
 struct arena_t {
 	int			  arenaOrder   = -1;
 	int			  parsedArenas = 0;
 	arenaNotice_t notices[ 4 ];
-	siegeSide_t sides[ 2 ];
-	idStr longName;
+	siegeSide_t	  sides[ 2 ];
+	idStr		  longName;
 	idStr		  loadingName;
-	bool  deathmatch = false;
-	bool  duel		 = false;
-	bool  siege		 = false;
-	bool  ctf		 = false;
-	bool  team		 = false;
+	bool		  deathmatch = false;
+	bool		  holocron	 = false;
+	bool		  jediMaster = false;
+	bool		  duel		 = false;
+	bool		  siege		 = false;
+	bool		  ctf		 = false;
+	bool		  team		 = false;
 	int	  levelFlags = -1;
 	int	  pointCount = 0;
 	idStr entities;
 
 	bool Playable( ) const {
-		return deathmatch || duel || team || ctf || siege;
+		return deathmatch || holocron || jediMaster || duel || team || ctf || siege;
 	}
 
 	// CG_DrawInformation uses the BSP message independently of the

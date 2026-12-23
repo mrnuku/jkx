@@ -18,7 +18,8 @@ constexpr int ForceRegenIntervalJK3MP( int base, bool lone, int wins, int limit,
 
 // Academy advances the existing deadline, including while at capacity.
 // Batch missed pulses when replay resumes on a later command.
-constexpr int RegenerateForceJK3MP( int now, int interval, bool blocked, bool boon, int &deadline, int &energy ) {
+constexpr int RegenerateForceJK3MP( int now, int interval, bool blocked, bool boon, int &deadline, int &energy,
+									int pulse = 1 ) {
 	if ( blocked ) {
 		deadline = now;
 		return 0;
@@ -28,6 +29,6 @@ constexpr int RegenerateForceJK3MP( int now, int interval, bool blocked, bool bo
 	}
 	const int due = 1 + ( now - deadline - 1 ) / interval;
 	deadline += due * interval;
-	return ForcePowerRegenerate( due, boon, energy );
+	return ForcePowerRegenerate( due, boon, energy, pulse );
 }
 }

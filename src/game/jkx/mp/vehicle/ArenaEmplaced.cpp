@@ -72,8 +72,8 @@ void jkxArenaEmplaced::Event_Use( idEntity *activator ) {
 		return;
 	}
 	jkxMultiplayerPlayer &player = *static_cast<jkxMultiplayerPlayer *>( activator );
-	if ( player.health <= 0 || player.spectating || player.UsingEmplaced( ) || player.IsInVehicle( ) ||
-		 player.spawnArgs.GetBool( "using_eweb" ) ) {
+	if ( player.health <= 0 || player.spectating || player.IsJediMasterMP( ) || player.UsingEmplaced( ) ||
+		 player.IsInVehicle( ) || player.spawnArgs.GetBool( "using_eweb" ) ) {
 		return;
 	}
 	const bool	 academy  = GetGameTitle( ) == jkx::GAME_JK3;
@@ -150,7 +150,7 @@ void jkxArenaEmplaced::Release( ) {
 void jkxArenaEmplaced::UpdateUser( ) {
 	jkxMultiplayerPlayer *player = occupant.GetEntity( );
 	if ( !player || !OccupiedBy( *player ) || player->health <= 0 || player->spectating || player->noclip ||
-		 player->emplaced.GetEntity( ) != this || health <= 0 ||
+		 player->emplaced.GetEntity( ) != this || player->IsJediMasterMP( ) || health <= 0 ||
 		 ( GetPhysics( )->GetOrigin( ) - EmplacedPlayerOrigin( *player ) ).Length( ) > 64 ) {
 		Release( );
 		return;
@@ -172,7 +172,8 @@ idAngles jkxArenaEmplaced::Aim( const idAngles &view ) const {
 
 void jkxArenaEmplaced::Command( jkxMultiplayerPlayer &player, usercmd_t &cmd ) {
 	const bool reciprocal = occupant.GetEntity( ) == &player && player.emplaced.GetEntity( ) == this;
-	if ( !jkx::MountedUserMP( health, ownerLife, player.predicted.life, player.health, player.spectating,
+	if ( player.IsJediMasterMP( ) ||
+		 !jkx::MountedUserMP( health, ownerLife, player.predicted.life, player.health, player.spectating,
 							  fl.networkStale || player.fl.networkStale, player.GetInstance( ) == GetInstance( ) ) ||
 		 !jkx::MountedCommandMP( reciprocal, player.noclip, gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) ) {
 		return;
@@ -384,7 +385,8 @@ void jkxArenaEmplaced::ResolveUser( ) {
 	idEntity			 *candidate = ownerSpawnId && ref.SetSpawnId( ownerSpawnId ) ? ref.GetEntity( ) : NULL;
 	if ( candidate && candidate->IsType( jkxMultiplayerPlayer::Type ) ) {
 		jkxMultiplayerPlayer *player = static_cast<jkxMultiplayerPlayer *>( candidate );
-		if ( jkx::MountedUserMP( health, ownerLife, player->predicted.life, player->health, player->spectating,
+		if ( !player->IsJediMasterMP( ) &&
+			 jkx::MountedUserMP( health, ownerLife, player->predicted.life, player->health, player->spectating,
 								 fl.networkStale || player->fl.networkStale,
 								 player->GetInstance( ) == GetInstance( ) ) ) {
 			const bool changed = occupant.GetEntity( ) != player || player->emplaced.GetEntity( ) != this;

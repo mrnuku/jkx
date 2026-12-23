@@ -13,6 +13,8 @@
 #include "jkx/entity/Teleporter.h"
 #include "jkx/mp/hud/ClassicHud.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/ArenaRelic.h"
+#include "jkx/mp/ArenaSpecial.inl"
 #include "jkx/mp/ScoreRows.h"
 #include "jkx/mp/ServerSettings.h"
 #include "jkx/mp/TeamLocation.h"
@@ -14565,8 +14567,11 @@ void idMultiplayerGame::PlayerDeath( idPlayer *dead, idPlayer *killer, int metho
 				// openQ4: under Quad Hog only the hog's frags and the frag on the hog score
 				if ( QuadHogFragScores( killer, dead ) ) {
 					const int delta = ( killer == dead ) ? -1 : 1;
-					AddPlayerScore( killer, delta );
-					rvScorePlums::ServerSend( killer, plumOrigin, delta );
+					idPlayer *credit = jkx::MasterCreditMP( *dead, *killer );
+					if ( credit ) {
+						AddPlayerScore( credit, delta );
+						rvScorePlums::ServerSend( credit, plumOrigin, delta );
+					}
 				}
 				if ( HasModifier( MPMOD_QUADHOG ) ) {
 					common->DPrintf( "Quad Hog: client %d killed client %d, hog %d: %s\n", killer->entityNumber, dead->entityNumber,
@@ -14623,6 +14628,9 @@ void idMultiplayerGame::PlayerDeath( idPlayer *dead, idPlayer *killer, int metho
 	// has been committed by this point and a bot reading the board for its kill
 	// streak or its next line already sees the post-frag standings.
 	botManager.OnPlayerDeath( dead, killer, methodOfDeath );
+	if ( arena ) {
+		jkxArenaRelic::Release( *dead, killer, true );
+	}
 
 	// openQ4: let the game state react to the death.  Round modes use this to
 	// eliminate the victim, Freeze Tag to freeze them, Red Rover to switch
@@ -27567,6 +27575,9 @@ void idMultiplayerGame::FollowTeamMate( idPlayer *p ) {
 void idMultiplayerGame::StartVoluntarySpectate( idPlayer *player ) {
 	const bool arena = ArenaTeamsMP( ) && player->IsType( jkxMultiplayerPlayer::Type );
 	if ( arena ) {
+		jkxArenaRelic::Release( *player, NULL, false );
+	}
+	if ( arena ) {
 		WithdrawVoteMP( player->entityNumber );
 		WithdrawTeamVoteMP( player->entityNumber, player->team );
 		UpdateLeaderMP( *player, player->team, TEAM_NONE );
@@ -29926,6 +29937,7 @@ idMultiplayerGame::DisconnectClient
 */
 void idMultiplayerGame::DisconnectClient( int clientNum ) {
 	if ( gameLocal.isServer && ArenaTeamsMP( ) && IsValidVotePlayerSlot( clientNum ) ) {
+		jkxArenaRelic::Release( *gameLocal.GetClientByNum( clientNum ), NULL, false );
 		WithdrawVoteMP( clientNum );
 		playerState[ clientNum ].vote = PLAYER_VOTE_NONE;
 		WithdrawTeamVoteMP( clientNum, gameLocal.GetClientByNum( clientNum )->team );

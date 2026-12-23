@@ -2,6 +2,7 @@
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/SaberEquipment.h"
 #include "DeadSaber.h"
+#include "ArenaSpecial.h"
 #include "Player.h"
 #include "../jk3mp/MissileShield.inl"
 
@@ -33,7 +34,7 @@ void jkxDeadSaber::Spawn( ) {
 
 jkxDeadSaber *jkxDeadSaber::MakeDeadSaber( idActor &actor, const idVec3 &position, const idVec3 &velocity,
 										   const idAngles &angles, bool recoverable ) {
-	if ( !gameLocal.isServer || !gameLocal.isMultiplayer ) {
+	if ( !gameLocal.isServer || !gameLocal.isMultiplayer || jkx::JediMasterMP( ) ) {
 		return NULL;
 	}
 	const bool	academy = actor.GetGameTitle( ) == jkx::GAME_JK3;

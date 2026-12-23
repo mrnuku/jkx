@@ -4839,3 +4839,7 @@ Team locations retain the existing player and instance filters. The [Outcast war
 ### V9 exceptional flight
 
 Only Academy arena conversion emits world_flight for trigger_hyperspace and trigger_shipboundary. Preserve entry and exit aliases and boundary traveltime. BSP fixtures check all four variants. See [vehicle evidence](jkx-vehicle-source-inventory.md#v9-exceptional-flight).
+
+### D6 special FFA rules
+
+The native converter now emits dedicated relic pickups separately from the ordinary item list. Filter at map spawn and use Q4 item physics for carried-item releases. Check blocked drops, authored floor clearance, and Academy's missing-start fallback on an FFA map. See [mode decisions and pending live checks](jkx-modes-source-inventory.md#d6-special-ffa-rules).

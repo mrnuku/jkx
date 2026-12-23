@@ -588,6 +588,26 @@ void TestArena( ) {
 			   "OpenJK team-only extension" );
 		Check( ReadArena( cases, sizeof( cases ) - 1, "e", academy, flag ) && flag.ctf && flag.Playable( ),
 			   "CTF belongs to both multiplayer rotations" );
+		arena_t	   special;
+		const char modes[] = "{ map old longname Old type \"holocron jedimaster\" }";
+		Check( ReadArena( modes, sizeof( modes ) - 1, "old", academy, special ) && special.Playable( ) &&
+				   special.holocron && special.jediMaster && !special.deathmatch && !free.holocron && !free.jediMaster,
+			   "FFA and the two special rulesets have independent map flags" );
+		arenaRelic_t relic;
+		Check( ArenaRelic( academy, true, 0, 0, 0, "jedimaster", relic ) && relic.power == -1 &&
+				   !idStr::Cmp( relic.pose, academy ? "sab_kyle_model" : "saber_hilt_model" ) &&
+				   idStr::CheckExtension( relic.model, ".md5mesh" ),
+			   "both Jedi Master pickups use their native hilt pose" );
+		Check( ArenaRelic( academy, false, -1, 0, 0, NULL, relic ) && relic.power == 0 &&
+				   !idStr::Cmp( relic.model, "models/map_objects/mp/lt_heal.md3" ) && !relic.pose &&
+				   ArenaRelic( academy, false, 18, 0, 0, "holocron", relic ) && relic.power == 17 &&
+				   !idStr::Cmp( relic.model, "models/map_objects/mp/saber_throw.md3" ),
+			   "Holocron count clamps into the MP power model table" );
+		Check( !ArenaRelic( academy, true, 0, 1, 0, NULL, relic ) &&
+				   !ArenaRelic( academy, false, 0, 0, 1, NULL, relic ) &&
+				   !ArenaRelic( academy, true, 0, 0, 0, "ffa holocron", relic ) &&
+				   !ArenaRelic( academy, false, 0, 0, 0, "", relic ),
+			   "special pickups honor the non-team and exact ruleset exclusions" );
 	}
 	const char first[] = "{ map first type team }";
 	Check( ReadArena( first, sizeof( first ) - 1, "ffa_test", false, arena ) && arena.arenaOrder == -1,

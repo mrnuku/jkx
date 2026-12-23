@@ -1229,3 +1229,7 @@ See [G2 campaign segment sampling](jkx-systems-source-inventory.md#g2-campaign-s
 The existing Force command ownership predicate now protects shared gait samples. See [R2 arena command ownership](jkx-network-source-inventory.md#r2-arena-command-ownership).
 
 See [R4 scoreboard projection](jkx-network-source-inventory.md#r3-and-r4-remote-presentation) for shared dodge, throw and Grip deadlines and Academy's Pull bit.
+
+### D6 special FFA rules
+
+Both MP rank owners apply held powers after life restoration. Unlimited Holocron carry counts held powers for regeneration. A Master gains four per normal pulse. Test each title after losing an active power and after a delayed userinfo update. SP inventory grants stay separate. See [mode decisions and pending live checks](jkx-modes-source-inventory.md#d6-special-ffa-rules).

@@ -58,6 +58,8 @@ static void UpdateServerSettings( gameTitle_t title, bool registering ) {
 										   { "g_forceRegenTime" },
 										   { "g_spawnInvulnerability" },
 										   { "g_forcePowerDisable" },
+										   { "si_jkRules" },
+										   { "g_maxHolocronCarry" },
 										   { "g_jediVmerc", NULL, GAME_JK3 },
 										   { "g_weaponDisable" },
 										   { "g_duelWeaponDisable" },

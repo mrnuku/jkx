@@ -28,6 +28,8 @@
 #include "jkx/sp/Spawn.inl"
 #include "jkx/sp/Vegetation.inl"
 #include "jkx/mp/Pickup.h"
+#include "jkx/mp/ArenaRelic.h"
+#include "jkx/mp/ArenaSpecial.h"
 #include "jkx/mp/ForceMenu.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/DuelContact.h"
@@ -2437,7 +2439,7 @@ static void AddMissingNeutralFlag( idMapFile *map ) {
 	map->AddEntity( flag );
 }
 
-idCVar		  si_snapshotRevision( "si_snapshotRevision", "1", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ROM,
+idCVar		  si_snapshotRevision( "si_snapshotRevision", "2", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ROM,
 								   "supported game snapshot revision" );
 static idCVar g_requiredSnapshotRevision( "g_requiredSnapshotRevision", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ROM,
 										  "snapshot revision required on the active server map" );
@@ -2521,9 +2523,14 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 	}
 	gameTitle = mapTitle;
 	g_skill.SetCampaign( CampaignTitle( ) != jkx::TITLE_UNSET );
-	const bool academyArena = GameVariant( ) == jkx::gameVariant_t::JK3MP;
-	g_requiredSnapshotRevision.SetInteger( isServer && academyArena ? si_snapshotRevision.GetInteger( ) : 0 );
-	if ( isClient && academyArena && serverInfo.GetInt( "si_snapshotRevision" ) != si_snapshotRevision.GetInteger( ) ) {
+	// Reserve the capability before spawning players. Outcast's ordinary
+	// payload stays unchanged. A special FFA map appends objective fields.
+	const bool versionedArena =
+		GameVariant( ) == jkx::gameVariant_t::JK3MP ||
+		( GameVariant( ) == jkx::gameVariant_t::JK2MP && serverInfo.GetInt( "si_jkRules" ) != 0 );
+	g_requiredSnapshotRevision.SetInteger( isServer && versionedArena ? si_snapshotRevision.GetInteger( ) : 0 );
+	if ( isClient && versionedArena &&
+		 serverInfo.GetInt( "si_snapshotRevision" ) != si_snapshotRevision.GetInteger( ) ) {
 		Error( "%s", common->GetLocalizedString( "#str_04842" ) );
 	}
 	if ( isServer && isMultiplayer && gameTitle != jkx::TITLE_UNSET ) {
@@ -8616,6 +8623,16 @@ idGameLocal::InhibitEntitySpawn
 ================
 */
 bool idGameLocal::InhibitEntitySpawn( idDict &spawnArgs ) {
+	if ( !idStr::Icmp( spawnArgs.GetString( "classname" ), "arena_relic" ) ) {
+		const int power = spawnArgs.GetInt( "arena_power", "-1" );
+		if ( power < 0 ) {
+			return !jkx::JediMasterMP( );
+		}
+		const int raw = spawnArgs.GetInt( "count" );
+		return !jkx::HolocronMP( ) || power >= 18 ||
+			   ( raw >= 15 && raw <= 17 &&
+				 jkx::HasSetSaberOnly( serverInfo.GetInt( "g_weaponDisable" ), gameTitle == jkx::GAME_JK3 ) );
+	}
 	if ( isMultiplayer && !idStr::Icmp( spawnArgs.GetString( "classname" ), "arena_pickup" ) &&
 		 ( GameVariant( ) == jkx::gameVariant_t::JK2MP || GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
 		if ( jkx::ExcludeArenaItem( IsTeamGame( ), spawnArgs.GetInt( "notfree" ), spawnArgs.GetInt( "notteam" ) ) ||
@@ -9087,6 +9104,7 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 
 	if ( arena ) {
 		jkx::CacheRegisteredItems( registered, world->spawnArgs );
+		jkxArenaRelic::EnsureMasterSaber( instance );
 	}
 	if ( isServer && GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		jkx::FindCombatPointWaypoints( instance );
