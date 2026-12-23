@@ -48,7 +48,7 @@ echo SHOCK_DONE
 """
 
 
-def overlay(cleanup, family, occupied):
+def overlay(cleanup, family, occupied, pause):
     profile, _ = TARGETS[family]
     source = net.RUNTIME / "jkx/maps/jk3/pit_mp_contact.map"
     data = source.read_bytes()
@@ -112,6 +112,12 @@ def overlay(cleanup, family, occupied):
         start = 518 if family == "swoop" else 500
         data += (f'{{\n"classname" "info_player_deathmatch"\n"name" "pilot_start"\n'
                  f'"origin" "{start} -1128 {216 + rise}"\n"angle" "0"\n}}\n').encode()
+    if pause:
+        # The match rules require declared DM support before entering GAMEON.
+        definition = net.RUNTIME / "jkx/def/jk3_pit_mp_ground_shock.def"
+        with definition.open("x", encoding="ascii") as stream:
+            cleanup.callback(definition.unlink, missing_ok=True)
+            stream.write(f'mapDef {ARENA} {{\n"name" "Pit MP"\n"DM" "1"\n}}\n')
     for role in roles:
         root = net.OUT / role / "jkx"
         if not root.is_dir():
@@ -122,8 +128,16 @@ def overlay(cleanup, family, occupied):
             with path.open("xb") as stream:
                 cleanup.callback(path.unlink, missing_ok=True)
                 stream.write(data if suffix == ".map" else source.with_suffix(suffix).read_bytes())
-        if occupied and role != "server":
-            for name, body in ((START, JOIN), (GATE, POLL), (WAIT_GATE, f"waitMsec 100\nexec {WAIT_GATE}\n")):
+        if pause and role == "server":
+            cfg = root / GATE
+            with cfg.open("x", encoding="ascii") as stream:
+                cleanup.callback(cfg.unlink, missing_ok=True)
+                stream.write(POLL)
+        elif occupied and role != "server":
+            scripts = [(START, JOIN), (GATE, POLL), (WAIT_GATE, f"waitMsec 100\nexec {WAIT_GATE}\n")]
+            if pause:
+                scripts.append(("ground_live.cfg", "waitMsec 100\nexec ground_live.cfg\n"))
+            for name, body in scripts:
                 cfg = root / name
                 with cfg.open("x", encoding="ascii") as stream:
                     cleanup.callback(cfg.unlink, missing_ok=True)
@@ -211,9 +225,17 @@ def occupied_run(args, family, jobs, authority, common):
         net.wait(client, path, "SEAT_READY", timeout=240, server=server)
         clients.append((client, path))
 
+    if args.pause:
+        # GAMEON respawns both players and may exchange their start points.
+        net.wait(server, authority, "MP match phase: 2 -> 3", timeout=35)
+        for job, path in clients:
+            write_script(path.parent.parent / GATE, ["waitMsec 1600", REPORT, "echo LIVE_START",
+                                                      "exec ground_live.cfg"])
+            net.wait(job, path, "LIVE_START", server=server, timeout=15)
+
     def step(slot, lines, marker):
         job, path = clients[slot]
-        write_script(path.parent.parent / GATE, [*lines, f"echo {marker}", f"exec {WAIT_GATE}"])
+        write_script(path.parent.parent / ("ground_live.cfg" if args.pause else GATE), [*lines, f"echo {marker}", f"exec {WAIT_GATE}"])
         net.wait(job, path, marker, server=server)
 
     # Admission and respawn may randomize which client got the closer start.
@@ -235,7 +257,7 @@ def occupied_run(args, family, jobs, authority, common):
         raise AssertionError("Server rejected Use")
     step(shooter, ["set in_movementProbe _forward", "waitMsec 250", 'set in_movementProbe ""',
                    "waitMsec 750", "_impulse6", "waitMsec 1800", REPORT], "ARMED_CHECK")
-    # Drop pilot traffic while the server accepts the shooter's bolt.
+    # Exercise packet loss on impact or immediately after the timeout.
     drive = ["set net_forceDrop 100", "net_forceDrop", "waitMsec 320", "set net_forceDrop 0",
              "net_forceDrop", "waitMsec 420", "set in_movementProbe _forward"]
     if family == "walker":
@@ -244,12 +266,25 @@ def occupied_run(args, family, jobs, authority, common):
               "waitMsec 950", REPORT, "echo SHOCK_DONE"]
     fire = ["set in_presentationViewProbeAttack 1", "waitMsec 125", "set in_presentationViewProbeAttack 0",
             "waitMsec 6400", REPORT, "echo SHOCK_DONE"]
-    for slot, lines in ((pilot, drive), (shooter, fire)):
-        write_script(clients[slot][1].parent.parent / WAIT_GATE, lines)
+    if args.pause:
+        # Keep the pilot still until the competitive timeout and countdown end.
+        fire[3] = "waitMsec 14800"
+    write_script(clients[shooter][1].parent.parent / WAIT_GATE, fire)
+    if args.pause:
+        net.wait(server, authority, HIT, timeout=10)
+        write_script(authority.parent.parent / GATE, [
+            # Let the server receive the release after the 125 ms trigger pulse.
+            *([] if args.pause_on_hit else ["waitMsec 350"]),
+            "echo FREEZE_BEGIN", REPORT, "pause", "waitMsec 350", REPORT,
+            "waitMsec 1450", REPORT, "timein", "waitMsec 700", REPORT,
+            "waitMsec 4600", REPORT, "echo FREEZE_DONE",
+        ])
+        net.wait(server, authority, "FREEZE_DONE", timeout=20)
+    write_script(clients[pilot][1].parent.parent / WAIT_GATE, drive)
     for job, path in clients:
         net.wait(job, path, "SHOCK_DONE", server=server)
     verify_occupied(family, pilot, authority.read_text(errors="replace"),
-                    [path.read_text(errors="replace") for _, path in clients])
+                    [path.read_text(errors="replace") for _, path in clients], args.pause)
 
 
 GROUND = re.compile(
@@ -258,7 +293,7 @@ GROUND = re.compile(
 )
 
 
-def verify_occupied(family, pilot, server, clients):
+def verify_occupied(family, pilot, server, clients, pause=False):
     rows = HIT.findall(server)
     phases = ["damage", "impact"] if family == "swoop" else ["damage"]
     if [row[2] for row in rows] != phases:
@@ -272,11 +307,16 @@ def verify_occupied(family, pilot, server, clients):
     if family == "swoop" and (int(rows[1][3]) != start or int(rows[1][4]) != base
                               or not min(base + 200, start + 4000) <= until <= min(base + 500, start + 4000)):
         raise AssertionError(("bad extension", rows))
-    if not re.search(rf"JKX_SHOT slot={1 - pilot} frame=\d+ weapon=6 alt=0 cost=8 ", server):
-        raise AssertionError("Missing DEMP2 shooter")
+    if len(re.findall(rf"JKX_SHOT slot={1 - pilot} frame=\d+ weapon=6 alt=0 cost=8 ", server)) != 1:
+        raise AssertionError("Expected one shooter command to produce a DEMP2 shot")
+    # A recovered speeder can reach the course wall before the final
+    # replica report. Account only for separately logged world damage.
+    impacts = re.findall(r"impactMP (\d+) shock_target target=4094 .*?damage=(\d+) health=", server)
+    collision = sum(int(damage) for tick, damage in impacts if int(tick) > start)
     for data in clients:
         health = re.findall(rf"MP_WORLD entity={actor} name=shock_target type=jkxMount .*?health=(\d+)", data)
-        if "Renderer API: vulkan" not in data or len(health) != 3 or int(health[-2]) - int(health[-1]) != 35:
+        if ("Renderer API: vulkan" not in data or len(health) != (4 if pause else 3)
+                or int(health[-2]) - int(health[-1]) != 35 + collision):
             raise AssertionError(("unexpected replica health", health))
     if GROUND.search(clients[1 - pilot]) or not re.search(
             r'"net_forceDrop" is:"100".*?"net_forceDrop" is:"0"', clients[pilot], re.S):
@@ -289,6 +329,26 @@ def verify_occupied(family, pilot, server, clients):
 
     authority = commands(server)
     predicted = commands(clients[pilot])
+    if pause:
+        if "FREEZE_BEGIN" not in server or "FREEZE_DONE" not in server:
+            raise AssertionError("Missing server timeout")
+        window = server.split("FREEZE_BEGIN", 1)[1].split("FREEZE_DONE", 1)[0]
+        states = re.findall(r"MP_STATE time=(\d+) .*? phase=(\d+) .*? pause=(\d+)", window)
+        print("pause", states, flush=True)
+        if [row[2] for row in states] != ["0", "2", "2", "3", "0"] or any(row[1] != "3" for row in states):
+            raise AssertionError(("pause transitions", states))
+        frozen = re.findall(rf'MP_WORLD entity={actor} .*?frozen=1 .*?(health=.*)', window)
+        if len(frozen) != 3 or len(set(frozen)) != 1:
+            raise AssertionError(("mount changed during pause", frozen))
+        if any(int(states[1][0]) <= t <= int(states[3][0]) for t in authority):
+            raise AssertionError("Pilot input executed while frozen")
+        left = max(t for t in authority if t < int(states[1][0]))
+        right = min(t for t in authority if t > int(states[3][0]))
+        shifted = authority[right][0]
+        print("gap", left, right, until, shifted, flush=True)
+        if abs((shifted - until) - (right - left - 16)) > 16 or shifted <= right:
+            raise AssertionError("Shock time elapsed during timeout")
+        until = shifted
     active = [t for t, cmd in authority.items() if start < t < until and cmd[1] > 0]
     resumed = [t for t, cmd in authority.items() if t >= until and cmd[1] > 0]
     for ticks in (active, resumed):
@@ -315,13 +375,18 @@ def run(args, family):
     common = dict(r_renderApi="vulkan", developer=1, com_showFPS=1, com_showLightCount=1, net_forceDrop=0,
                   net_clientServerTimeout=240, net_serverClientTimeout=240)
     with ExitStack() as cleanup:
-        overlay(cleanup, family, args.occupied)
+        overlay(cleanup, family, args.occupied, args.pause)
         jobs = []
         try:
             settings = dict(common, net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=4,
                             si_warmup=0, si_minPlayers=2, si_timeLimit=0, bot_minPlayers=0,
                             g_mapRotation=0, g_mapQueue=0, g_mapPick=0, si_mapCycle=ARENA)
-            server, log = net.launch(args, "server", settings, ["+spawnServer", ARENA])
+            startup = ["+spawnServer", ARENA]
+            if args.pause:
+                settings.update(si_warmup=1, si_useReady=0, g_doWarmup=0, si_countDown=4, si_fragLimit=10, bot_enable=0)
+                common.update(ui_ready="Ready")
+                startup.extend(["+exec", GATE])
+            server, log = net.launch(args, "server", settings, startup)
             jobs.append(server)
             net.position_server_console(server, args.x)
             net.wait(server, log, "Server spawned on port 28990", timeout=420)
@@ -351,7 +416,13 @@ if __name__ == "__main__":
     parser.add_argument("--latency", type=int, default=100)
     parser.set_defaults(lock=None, hud=None, hud_arena=False, deploy=False, packs=False, empty=False,
                         charge_guard=False, kick=False)
+    parser.add_argument("--pause", action="store_true", help="Freeze an occupied mount after impact")
+    parser.add_argument("--pause-on-hit", action="store_true", help="Request the timeout before waiting for trigger release")
     options = parser.parse_args()
+    if options.pause_on_hit:
+        options.pause = True
+    if options.pause:
+        options.occupied = True
     options.q4 = options.q4.resolve()
     for selected in ([options.family] if options.family else TARGETS):
         run(options, selected)

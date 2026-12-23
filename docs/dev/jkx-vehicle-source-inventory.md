@@ -1303,3 +1303,16 @@ These are last-replay comparisons of forward commands by simulation time, includ
 ### Vacated seat clock
 
 V2 and V10 follow Academy MP g_vehicles.c Eject. After leaving, the mount rejects a new pilot for 1000 ms. Commit 7093e00fc kept this deadline separate from the boarding animation. In d4d789f88 the Q4 competitive pause shifted the boarding animation and DEMP timers but still consumed the empty seat delay. [ThinkMatchPaused](../../src/game/jkx/jk3mp/vehicle/Seat.cpp "jkxMount::ThinkMatchPaused") now shifts positive reboardAfter values on the server by the frozen frame delta. The client cannot grant Use, so this deadline stays out of the seat snapshot. Academy SP transfers bypass the wait, both legacy walkers remain exempt and Outcast MP uses its stationary gun path. CheckPausedReboardJK3MP checks the optional sentinel, rejection before expiry and admission at equality with 2500 ms frozen. Live re-entry during a timeout remains a separate check.
+
+### Occupied shock through timeout
+
+V10 used `tools/tests/jkx_ground_shock_mp.py --pause`, two Vulkan clients, 100 ms forced latency and a pilot drop window on recovery. The temporary DM declaration and player countdown place the match in GAMEON before choosing driver and shooter. Linked and staged Release game_x64.dll SHA-256 was `65C287BF6027F0F1D87E9C050A2F9C055B860D68A126BC74C848EF8D603F9D23`. Server samples retained hull health, pose and velocity across pause and resume countdown. No pilot commands ran between frozen reports.
+
+| JK3MP pilot | Original expiry | Adjusted expiry | Frozen ms | Matched forward ticks during shock | After expiry |
+|---|---:|---:|---:|---:|---:|
+| AT-ST | 52677 | 59493 | 6816 | 138/140 | 155/156 |
+| Swoop | 53124 | 59924 | 6800 | 131/131 | 131/134 |
+
+The walker fired at 59504 after recovering. The swoop took 35 from the bolt and 7 more from four logged world impacts after acceleration. Both clients agreed. The walker recording used immediate pause. The swoop recording waited for trigger release. Final assertions were replayed against those recordings and both previous unpaused runs. Six isolated differences remain across 561 forward ticks.
+
+A separate immediate pause on the swoop exposed [repeated fire](jkx-network-source-inventory.md#timeout-trigger-release). V10 still needs a live vacated-seat trial, weapon recharge and impact cooldown checks, passenger transfers and portal traversal.
