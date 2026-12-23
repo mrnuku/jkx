@@ -1039,3 +1039,14 @@ Outcast 85f5846 and Academy d71d53e8 agree on the MP BotHasAssociated and BotCan
 - **B2 weapon events.** PM_BeginWeaponChange changes the cursor on accepted drop. Charge starts, empty-weapon handling, scope changes and remote detonation enter on the command that caused them. Charged jump grants a separate 100 ms Force hearing window. Outcast PM_Animate queues the gesture, while Academy G_SetTauntAnim emits an external event. The server tracker still reads the next slot. A shot then a switch exposes the shot for that tick, while a later pickup only affects the next tracker pass. No changes to emitter playback, SP alerts, snapshots or command replay.
 
 The implementation review covers the registered decisions. Check live pickup selection and simultaneous events separately. The two staged FFA maps do not establish coverage for the discouraged Force ammunition placement.
+
+#### Inventory and hearing qualification
+
+Release 7cc99575c, register 0c83c3e. The linked, build and staged game DLLs shared SHA-256 `5400a455a31c33343c7ca9e6f2b6d939379bd4c8be252ae9425b5ef6c3382b70`. Fresh LLVM 23.1.7 diagnostics found no errors. The Raven text, Q3 BSP, combat policy, Q3 material and saber sweep fixtures passed, as did mp_bot_goal_contracts.py and mp_weapon_switch_contract.py. Controlled checks cover the ten-round threshold, invalid ammo index and same-tick shot then switch.
+
+Both 25-second jkx_mp_bots.py --observe checks passed with the isolated prediction profiles, staged dedicated server and muted 720p Vulkan observer on Arc B580.
+
+- Academy FFA2 with Reelo and Jedi Trainer recorded 66 command samples, two destinations and 12 shots. Trainer took a bowcaster and small shield before targeting Reelo.
+- Outcast FFA Raven with Desann, Luke, Lando and Galak recorded 19 pickups, seven target events, 17 shots, nine hits, one bot death and one shield deployment. All four moved over 700 units in a single life.
+
+These sessions exercise the command paths. They cannot isolate hearing from sight or prove Force ammo routing. Check occluded listeners with controlled event order and an explicit ammo_force placement before assigning live credit.
