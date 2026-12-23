@@ -861,3 +861,7 @@ Both sides recorded one departure and the authored arrival. Continued movement o
 ### G2 remote ballistic flight
 
 Server-side acceleration now follows the arena rules. The linear unsynchronized client path still needs a first-flight and ricochet comparison under packet loss. See [motion consumers](jkx-systems-source-inventory.md#g2-arena-gravity-and-motion-consumers). No protocol changes.
+
+### G2 authoritative ballistic legs
+
+[Remote arena flight](jkx-systems-source-inventory.md#g2-remote-arena-flight) reuses the reliable speed event with the existing projectile snapshot. Compare delayed, repeated and out-of-order observations with live traces before crediting network qualification.

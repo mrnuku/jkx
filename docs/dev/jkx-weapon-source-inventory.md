@@ -2682,3 +2682,7 @@ Both MP clients pass a placed pickup at relative X −50 to BG_PlayerTouchesItem
 ### G2 ballistic launch and reflection
 
 Alternate repeater shots and flechette grenades start under arena gravity. Primary flechette rounds keep straight flight until their first reflection. See [motion consumers](jkx-systems-source-inventory.md#g2-arena-gravity-and-motion-consumers) for the mode boundary and outstanding remote check.
+
+### G2 observer flight
+
+The [moving arena projectile correction](jkx-systems-source-inventory.md#g2-remote-arena-flight) samples velocity after launch adjustments and on live reflection. Primary pellets still require the local transition to shrapnel gravity.
