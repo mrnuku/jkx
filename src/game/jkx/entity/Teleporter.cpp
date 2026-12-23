@@ -4,6 +4,7 @@
 #include "TargetPolicy.inl"
 #include "WorldTarget.h"
 #include "../mp/TeleportEmitter.h"
+#include "../mp/PredictTrigger.h"
 #include "../sp/Spawn.h"
 
 CLASS_DECLARATION( idEntity, jkxTeleporter )
@@ -126,7 +127,14 @@ void jkxTeleporter::ReceivePulse( const idBitMsg &msg ) {
 void jkxTeleporter::Spawn( ) {
 	Hide( );
 	GetPhysics( )->SetContents( 0 );
-	if ( gameLocal.isClient || GetGameTitle( ) == jkx::TITLE_UNSET ) {
+	if ( GetGameTitle( ) == jkx::TITLE_UNSET ) {
+		return;
+	}
+	if ( gameLocal.isClient ) {
+		if ( gameLocal.isMultiplayer && spawnArgs.GetBool( "brush_trigger" ) &&
+			 jkx::PredictTeleportBrushMP( spawnArgs.GetInt( "spawnflags" ) ) ) {
+			GetPhysics( )->SetContents( CONTENTS_TRIGGER );
+		}
 		return;
 	}
 	if ( !gameLocal.isMultiplayer && TargetExcludedOnSkill( spawnArgs ) ) {

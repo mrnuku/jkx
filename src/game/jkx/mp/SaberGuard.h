@@ -72,7 +72,7 @@ constexpr bool StartBounceMP( bool academy, saberMoveName_t move ) {
 }
 
 inline saberMoveName_t AttackBounceMP( bool academy, saberMoveName_t move, bool held, int forward, int right,
-									   unsigned seed ) {
+									   unsigned &seed ) {
 	if ( move >= LS_T1_BR__R || move <= LS_READY ) {
 		return LS_NONE;
 	}
@@ -87,10 +87,15 @@ inline saberMoveName_t AttackBounceMP( bool academy, saberMoveName_t move, bool 
 	saberQuadrant_t to = SaberStrikeDirection( forward, right, SABER_R );
 	while ( to == from ) {
 		// PM_irand_timesync changes only the repeated quadrant.
-		seed = 69069u * seed + 1u;
-		to	 = static_cast<saberQuadrant_t>( SaberCommandIndex( int( seed & 65535u ), SABER_BL ) );
+		to = static_cast<saberQuadrant_t>( ChainDrawMP( seed, SABER_BR, SABER_BL ) );
 	}
 	return transitionMove[ from ][ to ];
+}
+
+inline saberMoveName_t ReleasedBounceMP( bool academy, saberMoveName_t move ) {
+	// Reconciliation of a released swing cannot request another quadrant.
+	unsigned seed = 0;
+	return AttackBounceMP( academy, move, false, 0, 0, seed );
 }
 
 } // namespace jkx

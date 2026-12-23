@@ -622,10 +622,12 @@ saberMoveName_t jkxSaberMoveController::Special( const char *clip ) {
 saberMoveName_t jkxSaberMoveController::Successor( const idActor &actor, bool chain, saberQuadrant_t next, int style,
 												   saberMoveName_t intent, bool npc, bool neutral ) {
 	if ( gameLocal.isMultiplayer ) {
-		const unsigned command =
-			actor.IsType( idPlayer::Type ) ? static_cast<const idPlayer &>( actor ).usercmd.gameTime : gameLocal.time;
+		unsigned  command = gameLocal.time;
+		unsigned &seed	  = actor.IsType( jkxMultiplayerPlayer::Type )
+								? static_cast<const jkxMultiplayerPlayer &>( actor ).SaberCommandSeedMP( )
+								: command;
 		return SaberSuccessorMP( actor.GetGameTitle( ) == GAME_JK3, style, saberAttackChainCount, actor.IsInVehicle( ),
-								 current, chain, intent, command );
+								 current, chain, intent, seed );
 	}
 	const saberMoveData_t &data = saberMoveData[ current ];
 	if ( current == LS_READY ) {
@@ -2287,14 +2289,14 @@ void jkxSaberMoveController::UpdateGuardClip( idActor &actor, const idVec3 &base
 	guardClip.Link( &actor, bladeIndex, origin, mat3_identity );
 }
 
-static saberMoveName_t AttackBounce( const idPlayer &player, saberMoveName_t move ) {
+static saberMoveName_t AttackBounce( const jkxMultiplayerPlayer &player, saberMoveName_t move ) {
 	const usercmd_t		 &cmd  = player.usercmd;
 	if ( d_saberBattleLog.GetBool( ) ) {
 		gameLocal.Printf( "SABER_BOUNCE_INPUT slot=%d time=%d command=%d forward=%d right=%d\n", player.entityNumber,
 						  gameLocal.time, cmd.gameTime, int( cmd.forwardmove ), int( cmd.rightmove ) );
 	}
 	return AttackBounceMP( gameLocal.GameVariant( ) == gameVariant_t::JK3MP, move, ( cmd.buttons & BUTTON_ATTACK ) != 0,
-						   cmd.forwardmove, cmd.rightmove, cmd.gameTime );
+						   cmd.forwardmove, cmd.rightmove, player.SaberCommandSeedMP( ) );
 }
 
 // Only the owner's response is speculative. Use the same posed-body sweep,
@@ -5464,7 +5466,9 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			if ( winner >= 0 && heldBlades[ winner ].actor.GetEntity( ) ) {
 				BrokenDisarmJK3MP( blade, heldBlades[ winner ] );
 			}
-			const saberMoveName_t bounce = response != LS_NONE ? response : AttackBounce( *player, blade.move );
+			const saberMoveName_t bounce =
+				response != LS_NONE ? response
+									: AttackBounce( *static_cast<jkxMultiplayerPlayer *>( player ), blade.move );
 			if ( bounce != LS_NONE ) {
 				static_cast<jkxWeaponSaber *>( player->weapon )->PlayBladeReaction( bounce );
 			}

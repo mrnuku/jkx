@@ -232,6 +232,17 @@ bool ExportMovementMedia( assetSet_t &assets, bool academy ) {
 			return false;
 		}
 		sounds += "}\n";
+		const char *impacts[] = { "sound/player/fallsplat.wav", "sound/movers/objects/objecthit.wav" };
+		for ( const char *impact : impacts ) {
+			idStr leaf = impact;
+			leaf.StripPath( );
+			leaf.StripFileExtension( );
+			sounds += va( "jk2/movement/%s\n{\nminDistance 40\nmaxDistance 600\n", leaf.c_str( ) );
+			if ( !MovementSample( assets, title, impact, sounds ) ) {
+				return false;
+			}
+			sounds += "}\n";
+		}
 		const char *voices[] = { "land1", "pain100" };
 		for ( const char *voice : voices ) {
 			sounds += va( "jk2/movement/kyle_%s\n{\nminDistance 40\nmaxDistance 600\n", voice );

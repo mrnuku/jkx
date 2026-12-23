@@ -1,3 +1,4 @@
+#include "CommandPolicyTest.inl"
 #include "src/game/jkx/movement/Stride.h"
 #include "src/game/jkx/sp/force/ForceTarget.h"
 #include "src/game/jkx/jk3sp/ai/Disarm.h"
@@ -4214,6 +4215,18 @@ static_assert( !jkx::LearnHolocronSP( -1, 0, false ) && !jkx::LearnHolocronSP( 4
 #include "CampaignSnapshotTest.inl"
 #include "NetHealthTest.inl"
 
+#include "PredictTriggerTest.inl"
+#include "CommandRandomTest.inl"
+#include "RecoilReplayTest.inl"
+#include "src/game/jkx/mp/Jump.h"
+static_assert( jkx::FallCueMP( 0, false, false ) == jkx::fallCueMP_t::None );
+static_assert( jkx::FallCueMP( 44, false, false ) == jkx::fallCueMP_t::Land );
+static_assert( jkx::FallCueMP( 45, false, false ) == jkx::fallCueMP_t::VoiceSplat );
+static_assert( jkx::FallCueMP( 14, false, true ) == jkx::fallCueMP_t::Object );
+static_assert( jkx::FallCueMP( 15, false, true ) == jkx::fallCueMP_t::Splat );
+static_assert( jkx::FallCueMP( 25, true, true ) == jkx::fallCueMP_t::Object );
+static_assert( jkx::FallCueMP( 26, true, true ) == jkx::fallCueMP_t::Splat );
+
 int main( ) {
 	if ( !CheckSnapshotOwnerMP( ) ) {
 		return 1;
@@ -4221,7 +4234,7 @@ int main( ) {
 	if ( !CheckAdmissionMP( ) || !CheckUserInfoMP( ) ) {
 		return 1;
 	}
-	if ( !CheckSaberChains( ) || !CheckHiltAttackNames( ) ) {
+	if ( !CheckCommandRandomMP( ) || !CheckSaberChains( ) || !CheckHiltAttackNames( ) ) {
 		return 1;
 	}
 #include "ForceTargetSPTest.inl"

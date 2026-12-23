@@ -223,7 +223,7 @@ static bool DownForSaberAttack( idActor &actor ) {
 
 static jkx::saberMoveName_t AimedPlayerCut( idPlayer &player, int style, bool advancing ) {
 	if ( player.IsType( jkxMultiplayerPlayer::Type ) ) {
-		return advancing ? jkx::LS_NONE : static_cast<jkxMultiplayerPlayer &>( player ).NeutralCutMP( );
+		return jkx::LS_NONE;
 	}
 	const bool academy = player.GetGameTitle( ) == jkx::GAME_JK3;
 	if ( !g_saberAutoAim.GetBool( ) ) {
@@ -2346,6 +2346,9 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 				  saber->owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) == saber->actorAttack );
 	saber->remoteWindupStart = -1;
 	if ( jkx::SaberAttackDenied( rejected, index, snapshotTime, saber->attackCommandTime ) ) {
+		if ( saber->owner->IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( saber->owner )->DiscardSaberAttackMP( saber->attackCommandTime );
+		}
 		saber->StopSwing( );
 		return;
 	}
@@ -3558,8 +3561,7 @@ bool jkxWeaponSaber::ReplayReleasedCut( jkx::saberMoveName_t strike, int start, 
 		 owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != actorAttack ) {
 		return false;
 	}
-	const jkx::saberMoveName_t bounce =
-		jkx::AttackBounceMP( owner->GetGameTitle( ) == jkx::GAME_JK3, strike, false, 0, 0, 0 );
+	const jkx::saberMoveName_t bounce	 = jkx::ReleasedBounceMP( owner->GetGameTitle( ) == jkx::GAME_JK3, strike );
 	const jkx::saberMoveName_t current	 = saberMoves.Current( );
 	const int				   previous	 = saberMoves.StartTime( );
 	const int				   end		 = saberMoves.EndTime( );
@@ -4099,7 +4101,7 @@ bool jkxWeaponSaber::StartMove( jkx::saberMoveName_t move, jkxSaberMoveControlle
 			 ( event == jkxSaberMoveController::BLADE_CONTACT || event == jkxSaberMoveController::BOLT_CONTACT ) ) {
 			SetState( "Fire", 0 );
 		}
-		if ( gameLocal.isServer && owner->IsType( jkxMultiplayerPlayer::Type ) ) {
+		if ( ( gameLocal.isServer || owner->IsLocalClient( ) ) && owner->IsType( jkxMultiplayerPlayer::Type ) ) {
 			static_cast<jkxMultiplayerPlayer *>( owner )->SaberAttackEvent( previousMove, saberMoves.Current( ) );
 		}
 		if ( beginAttack ) {
@@ -4210,11 +4212,14 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 			SetState( "Idle", 0 );
 			return SRESULT_DONE;
 		} else if ( arena ) {
-			const jkx::saberMoveName_t neutral =
-				directionalInput ? jkx::LS_NONE : AimedPlayerCut( *owner, moveStyle, false );
-			const jkx::saberMoveName_t cut =
-				arena->SaberAttackForMovementMP( moveStyle, saberMoves.Current( ), neutral );
+			const jkx::saberMoveName_t cut = arena->SaberAttackForMovementMP( moveStyle, saberMoves.Current( ) );
 			nextMove = saberMoves.Successor( *owner, true, jkx::SABER_R, moveStyle, cut );
+			if ( !directionalInput && cvarSystem->GetCVarBool( "d_predictionLog" ) && nextMove >= jkx::LS_S_TL2BR &&
+				 nextMove <= jkx::LS_S_T2B ) {
+				gameLocal.Printf( "JKX_NEUTRAL slot=%d time=%d command=%d move=%d\n", owner->entityNumber,
+								  gameLocal.time, owner->usercmd.gameTime,
+								  jkx::LS_A_TL2BR + ( nextMove - jkx::LS_S_TL2BR ) );
+			}
 		} else {
 			jkx::saberQuadrant_t strikeStart =
 				jkx::SaberStrikeDirection( owner->usercmd.forwardmove, owner->usercmd.rightmove, jkx::SABER_R );

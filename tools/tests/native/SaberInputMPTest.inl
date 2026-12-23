@@ -2,12 +2,20 @@
 #include "src/game/jkx/jk3mp/SaberAttack.h"
 #include "src/game/jkx/mp/MovementSpeed.h"
 
+#include "src/game/jkx/mp/SaberChain.h"
+
+constexpr jkx::saberMoveName_t TestNeutralCommandJK2MP( unsigned seed, int style ) {
+	return jkx::SaberKataDoneMP( false, style, 0, false, jkx::LS_READY, jkx::LS_NONE, seed )
+			   ? jkx::LS_NONE
+			   : jkx::NeutralCommandJK2MP( seed );
+}
+
 // Medium and strong consume a kata draw before the neutral cut. The
 // synchronized seed wraps without depending on signed overflow.
-static_assert( jkx::NeutralCommandJK2MP( 100, 1 ) == jkx::LS_A_BL2TR );
-static_assert( jkx::NeutralCommandJK2MP( 100, 2 ) == jkx::LS_A_L2R );
-static_assert( jkx::NeutralCommandJK2MP( 100, 3 ) == jkx::LS_A_L2R );
-static_assert( jkx::NeutralCommandJK2MP( 65636, 3 ) == jkx::LS_A_L2R );
+static_assert( TestNeutralCommandJK2MP( 100, 1 ) == jkx::LS_A_BL2TR );
+static_assert( TestNeutralCommandJK2MP( 100, 2 ) == jkx::LS_A_L2R );
+static_assert( TestNeutralCommandJK2MP( 100, 3 ) == jkx::LS_A_L2R );
+static_assert( TestNeutralCommandJK2MP( 65636, 3 ) == jkx::LS_A_L2R );
 static_assert( jkx::RearSaberAttack( 7, true, true ) == jkx::LS_A_BACKSTAB );
 static_assert( jkx::RearSaberAttack( 6, true, true ) == jkx::LS_A_BACK_CR );
 static_assert( jkx::MirrorCutJK3MP( jkx::LS_A_L2R, 6, false, false ) == jkx::LS_DUAL_LR );
