@@ -296,6 +296,19 @@ const entityString_t *entityView_t::Find( int entity, const char *key ) const {
 	return NULL;
 }
 
+const entityString_t *entityView_t::LastField( int entity, const char *key, const char *alias ) const {
+	const entityRecord_t *record = Entity( entity );
+	if ( record ) {
+		for ( int i = record->pairCount - 1; i >= 0; --i ) {
+			const entityPair_t *pair = Pair( entity, i );
+			if ( Equal( pair->key, key ) || ( alias && Equal( pair->key, alias ) ) ) {
+				return &pair->value;
+			}
+		}
+	}
+	return NULL;
+}
+
 bool entityView_t::Numbers( int entity, const char *key, float *out, int count, bool &found ) const {
 	const entityString_t *value = Find( entity, key );
 	found						= value != NULL;

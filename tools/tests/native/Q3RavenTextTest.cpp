@@ -3,6 +3,7 @@
 #include "src/game/jkx/jk3sp/ai/Spawn.h"
 #include "src/game/jkx/jk3mp/SiegeWeapons.h"
 #include "src/tools/q3converter/Q3Skeletal.h"
+#include "src/tools/q3converter/Q3RavenGroup.h"
 #include "src/tools/q3converter/Q3NPCProfile.h"
 #include "src/tools/q3converter/Q3Arena.h"
 #include "src/tools/q3converter/Q3BotPersonality.h"
@@ -243,6 +244,24 @@ void TestBotGroups( ) {
 		   "truncated bot group published" );
 }
 
+void TestRavenLists( ) {
+	const char source[] = "[\r\n gfx/effects/fire2// first\r\n \"gfx/a b\"\n gfx/a  b\n gfx/effects/fire2\n]\n"
+						  "sound/mover/start.wav\n[\n]\n[\nfirst\nsecond\n";
+	idLexer	   lexer( LEXFL_NOERRORS | LEXFL_NOWARNINGS | LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS );
+	idStr	   values[ 4 ];
+	int		   count;
+	Check( lexer.LoadMemory( source, sizeof( source ) - 1, "media" ) && ReadRavenValues( lexer, values, 4, count ) &&
+			   count == 4 && values[ 0 ] == "gfx/effects/fire2" && values[ 1 ] == "gfx/a b" &&
+			   values[ 2 ] == "gfx/a  b" && values[ 3 ] == values[ 0 ],
+		   "list entries lost order, whitespace or repeats" );
+	Check( ReadRavenValues( lexer, values, 4, count ) && count == 1 && values[ 0 ] == "sound/mover/start.wav",
+		   "scalar media after list" );
+	Check( ReadRavenValues( lexer, values, 4, count ) && count == 0, "empty list invented an entry" );
+	Check( !ReadRavenValues( lexer, values, 4, count ) && count == 0, "accepted unterminated list" );
+	lexer.Reset( );
+	Check( !ReadRavenValues( lexer, values, 3, count ) && count == 0, "silently truncated media" );
+}
+
 void TestScoreProfiles( ) {
 	const char source[] =
 		"levelmusic { first { uses second uses missing } second { uses base } "
@@ -274,6 +293,19 @@ void TestScoreProfiles( ) {
 	Check( !ReadScoreMap( bytes, "base", profile ), "truncated score sibling accepted" );
 	bytes.SetNum( bytes.Num( ) - 1 );
 	Check( !ReadScoreMap( bytes, "base", profile ), "unterminated score metadata" );
+
+	const char lists[] = "levelmusic { first { uses [\nbase\nmissing\n]\n } "
+						 "base { explore [\nQuiet\nwrong\n]\n action Fight } } "
+						 "musicfiles { quiet { entry { marker0 [\n1.25\n2\n]\n } exit { time0 4 nextfile cue } } }";
+	bytes.SetNum( sizeof( lists ) );
+	memcpy( bytes.Ptr( ), lists, sizeof( lists ) );
+	scoreTrack_t listed;
+	Check( ReadScoreMap( bytes, "first", profile ) && profile.folder == "base" && profile.tracks[ 0 ] == "quiet" &&
+			   profile.tracks[ 1 ] == "fight" && ReadScoreTrack( bytes, "quiet", listed ) &&
+			   listed.entries.GetInt( "marker0" ) == 1250,
+		   "score lists did not select the first alias, track and marker" );
+	bytes[ strrchr( lists, ']' ) - lists ] = ' ';
+	Check( !HasScoreMap( bytes, "first" ), "ignored unterminated list after valid score metadata" );
 }
 
 void ReadProfile( const char *path, idList<unsigned char> &bytes ) {
@@ -747,6 +779,7 @@ int main( int argc, char **argv ) {
 	Check( argc == 1 || siege || ( argc == 4 && !strcmp( argv[ 1 ], "--score" ) ),
 		   "--score <jk2 dms.dat> <jk3 dms.dat> or --siege-profiles path.scl ... path.team ... path.siege ..." );
 	TestBotGroups( );
+	TestRavenLists( );
 	TestScoreProfiles( );
 	if ( siege ) {
 		TestRetailSiege( argc, argv );

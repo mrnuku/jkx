@@ -4,6 +4,11 @@
 
 namespace q3converter {
 
+// ReadRavenList starts just after '['. GetTopValue consumers may retain
+// only the first entry, but must still consume and validate the rest.
+bool ReadRavenList( idLexer &lexer, idStr *values, int capacity, int &count, bool firstOnly = false );
+bool ReadRavenValues( idLexer &lexer, idStr *values, int capacity, int &count );
+
 // Both arena mission and personality readers use LEXFL_ONLYSTRINGS.
 // Its braces are names, not the punctuation SkipBracedSection expects.
 // The caller consumed the opening brace. Never expose a nested namesake.

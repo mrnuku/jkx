@@ -31,7 +31,7 @@ struct flybyMedia_t {
 		}
 		work -= assets.Diagnostic( ).references + uint64_t( bytes.Num( ) );
 		bytes.Append( 0 );
-		idLexer lex( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
+		idLexer lex( LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS | LEXFL_NOFATALERRORS );
 		if ( !lex.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, source.name ) ) {
 			return false;
 		}
@@ -41,14 +41,16 @@ struct flybyMedia_t {
 			if ( token != "[" ) {
 				continue;
 			}
-			while ( lex.ReadToken( &token ) && token != "]" ) {
-				if ( index >= count || token.Icmp( references[ index ] ) ) {
+			idStr paths[ 4 ];
+			int	  entries;
+			if ( !ReadRavenList( lex, paths, 4, entries ) || !entries ) {
+				return false;
+			}
+			for ( int i = 0; i < entries; ++i ) {
+				if ( index >= count || paths[ i ].Icmp( references[ index ] ) ) {
 					return false;
 				}
 				++index;
-			}
-			if ( token != "]" ) {
-				return false;
 			}
 		}
 		return !lex.HadError( ) && index == count;

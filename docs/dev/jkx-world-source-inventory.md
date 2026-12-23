@@ -4793,3 +4793,7 @@ Raven JK2MP bg_pmove.c 4280 releases a fixed gun on backward input. Academy bg_p
 ### R2 teleport brush activation
 
 The [R2 client prediction review](jkx-network-source-inventory.md#r2-predicted-trigger-visibility) distinguishes presence in the received snapshot from permission to transfer. In Academy MP a target can enable an inactive trigger without replacing its brush. Outcast MP ignores bit 128. Both campaigns retain the inactive receiver check, destination selection order and saved spawn arguments.
+
+### G1 media list parsing
+
+Both arena and campaign effect imports consume [ordered media values](jkx-systems-source-inventory.md#g1-spawn-fields-and-property-lists). Stage capacities and playback decisions are unchanged. Score lookups use only the first value.

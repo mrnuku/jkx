@@ -1453,6 +1453,9 @@ static bool OmitEmptyPlanarSurfaces( const bspView_t &bsp, const bspModel_t &mod
 	return true;
 }
 
+static bool WriteTargetValue( mapWriter_t &out, const entityView_t &entities, const entityString_t *value,
+							  const char *dest, bool academyPrint );
+
 // SP_NPC_Vehicle and SP_NPC_Droid_ATST can be dormant spawners. Do not materialize
 // a deferred or script-owned spawn as a live driver seat at map load.
 static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
@@ -1481,7 +1484,7 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 		} else if ( npc ) {
 			definition = settings.academyScene ? "academy_droid_atst" : "npc_droid_atst";
 		} else {
-			const entityString_t *profile	  = entities.Find( i, "NPC_type" );
+			const entityString_t *profile	  = entities.LastField( i, "NPC_type", "saberType" );
 			const char *const	  supported[] = { "swoop",		  "swoop_cin", "swoop_mp",	  "swoop_mp2",
 												  "atst_vehicle", "tauntaun",  "wildtauntaun" };
 			for ( const char *candidate : supported ) {
@@ -1523,6 +1526,17 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 		out.Text( "\"\n\"angle\" \"" );
 		out.Scalar( angles[ 1 ] );
 		out.Text( "\"\n" );
+		// NPC_Spawn_Do copies the spawner's final NPC_targetname to both
+		// names on the spawned actor. The spawner itself keeps targetname.
+		if ( !drivable ) {
+			const entityString_t *actorName =
+				entities.LastField( i, "NPC_targetname", settings.academyScene ? "saberColor" : NULL );
+			if ( !WriteTargetValue( out, entities, actorName, "source_targetname", false ) ||
+				 !WriteTargetValue( out, entities, actorName, "source_script_targetname", false ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+		}
 		if ( health > 0.0f ) {
 			out.Text( configurable ? "\"veh_armor\" \"" : "\"health\" \"" );
 			out.Scalar( health );
@@ -1606,7 +1620,11 @@ bool GiveOnlyItem( const entityView_t &entities, const char *name ) {
 
 static bool WriteTargetString( mapWriter_t &out, const entityView_t &entities, int i, const char *source,
 							   const char *dest, bool academyPrint = false ) {
-	const entityString_t *value = entities.Find( i, source );
+	return WriteTargetValue( out, entities, entities.Find( i, source ), dest, academyPrint );
+}
+
+static bool WriteTargetValue( mapWriter_t &out, const entityView_t &entities, const entityString_t *value,
+							  const char *dest, bool academyPrint ) {
 	if ( !value ) {
 		return true;
 	}

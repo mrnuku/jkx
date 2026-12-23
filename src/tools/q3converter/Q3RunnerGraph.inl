@@ -180,20 +180,19 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			}
 		} else if ( ( stage.model && !key.Icmp( "models" ) ) || !key.Icmp( "shader" ) || !key.Icmp( "shaders" ) ||
 					!key.Icmp( "sounds" ) ) {
-			if ( stage.light || stage.sound != ( !key.Icmp( "sounds" ) ) || !lex.ExpectTokenString( "[" ) ) {
+			int		  count;
+			const int capacity = ( stage.model ? 4 : 3 ) - stage.refCount;
+			if ( stage.light || stage.sound != ( !key.Icmp( "sounds" ) ) ||
+				 !ReadRavenValues( lex, stage.refs + stage.refCount, capacity, count ) || !count ) {
 				return false;
 			}
-			idToken path;
-			while ( lex.ReadToken( &path ) && path != "]" ) {
+			for ( int i = 0; i < count; ++i ) {
 				char checked[ 512 ];
-				if ( stage.refCount >= ( stage.model ? 4 : 3 ) || !archiveView_t::Normalize( path, checked ) ) {
+				if ( !archiveView_t::Normalize( stage.refs[ stage.refCount + i ], checked ) ) {
 					return false;
 				}
-				stage.refs[ stage.refCount++ ] = path;
 			}
-			if ( path != "]" ) {
-				return false;
-			}
+			stage.refCount += count;
 		} else if ( !key.Icmp( "rgb" ) ) {
 			if ( !RunnerEnvelope( lex, stage.tint, stage.tintEnd, 3 ) ) {
 				return false;
@@ -259,7 +258,9 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 	}
 	work -= assets.Diagnostic( ).references + uint64_t( bytes.Num( ) );
 	bytes.Append( 0 );
-	idLexer lex( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
+	// RavenValue rejoins path punctuation. Treat // immediately following
+	// a path as a comment, and adjacent quoted list entries as distinct.
+	idLexer lex( LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS | LEXFL_NOFATALERRORS );
 	if ( !lex.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, source.name ) ) {
 		return false;
 	}
