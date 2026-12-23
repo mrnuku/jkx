@@ -21,6 +21,16 @@ void sampleR5() {
         $player1.getIntKey("force_grip_target") + " " + captive.getIntKey("force_grip_owner") + " " +
         captive.getHealth() + " " + sys.floor(sys.getTime() * 1000));
 }
+void impactR5() {
+    entity captive = sys.getEntity("r5captive");
+    // Loading the first bolt's materials can exhaust a console wait
+    // while the projectile has advanced only a few simulation frames.
+    float deadline = sys.getTime() + 0.6;
+    while (captive.getHealth() == 200 && sys.getTime() < deadline) {
+        sys.waitFrame();
+    }
+    sampleR5();
+}
 void channelR5() {
     entity captive = sys.getEntity("r5captive");
     sys.println("R5_CHANNEL " + $player1.getIntKey("forceUsed_grip") + " " +
@@ -51,6 +61,9 @@ void stationR5() {
     sys.println("R5_INPUT " + sys.getcvar("g_noFootSlide") + " " + sys.getcvar("r_screen") + " " +
         sys.getcvar("in_mouse") + " " + sys.getcvar("in_joystick") + " " + sys.getcvar("win_noActivate"));
     captive.setHealth(200);
+    // Test a fresh Grip ray. A trooper selected by the saber during
+    // map startup can otherwise take priority over the staged target.
+    $player1.setKey("lookEnemy", "0");
     $player1.setArmor(0);
     unit.activate($player1);
     sys.wait(0.30);
@@ -155,8 +168,12 @@ def smoke(q4, title, map_change):
         f'spawn stormtrooper name r5captive title {title} origin "{origin}" angle 180 '
         'behavior bs_wait ignoreEnemies 1 weapon_attack e11 team 1 neverDormant 1',
         f"testMission call stationR5 configs/{unit.name}", "waitMsec 2200", *sample, "testMission player1",
-        "openq4_testInput 180 aimEye r5captive", "waitMsec 240", "openq4_testInput 75 attack", "waitMsec 600",
-        *sample, "openq4_testInput 180 aimEye r5captive", "waitMsec 240", "force grip", "waitMsec 160",
+        # This checks hit accounting. Aim at the torso from the weapon,
+        # keeping the sight on the target through the actual firing frame.
+        "openq4_testInput 180 aimShot r5captive", "waitMsec 240",
+        "openq4_testInput 75 aimShot r5captive attack reportAim",
+        "testMission call impactR5", "waitMsec 600", "wait 8",
+        "openq4_testInput 180 aimEye r5captive", "waitMsec 240", "force grip", "waitMsec 160",
         f"saveGame {label}", *release, f"loadGame {label}", "waitMsec 100", *release,
     ]
     if map_change:
@@ -189,6 +206,7 @@ def smoke(q4, title, map_change):
     # Subtract elapsed whole seconds to isolate the hit credit even if a
     # weapon-time boundary falls in the same frame as the shot.
     lost = aimed[5] - hit[5]
+    assert hit[2:5] == (0, 0, 0), ("Grip started before weapon sample", hit)
     elapsed = round((hit[6] - aimed[6] + aimed[1] - hit[1]) / 1000)
     assert lost > 0 and hit[0] - aimed[0] - elapsed >= (lost + 9) // 10
     # Only the first deadline was scheduled when saving. The next one uses
