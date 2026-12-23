@@ -6,6 +6,27 @@ constexpr int protectImpulse = 46;
 constexpr int absorbImpulse	 = 47;
 constexpr int seeingImpulse = 49;
 
+enum class auraMP_t {
+	Yellow,
+	Red,
+	Blue,
+	Green
+};
+
+constexpr auraMP_t SightAuraMP( bool teamGame, bool siege, bool red, bool blue, bool ally ) {
+	if ( !teamGame || ( !red && !blue ) ) {
+		return auraMP_t::Yellow;
+	}
+	if ( siege ) {
+		return ally ? auraMP_t::Green : auraMP_t::Red;
+	}
+	return red ? auraMP_t::Red : auraMP_t::Blue;
+}
+
+constexpr bool SightDepthMP( int rank ) {
+	return rank >= 2;
+}
+
 constexpr int SeeingDuration( int rank ) {
 	return rank >= 1 && rank <= 3 ? 10000 * rank : 0;
 }

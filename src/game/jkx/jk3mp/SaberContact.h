@@ -6,6 +6,10 @@
 namespace jkx {
 int SaberDamageModeJK3MP( );
 
+constexpr int ReplayMaskJK3MP( int primary, int secondary, bool leftBroken, bool mounted ) {
+	return ( primary & 255 ) | ( leftBroken || mounted ? 0 : ( secondary & 255 ) << 8 );
+}
+
 // G_PowerLevelForSaberAnim uses time left on the torso for the end
 // windows and nominal clip length minus that timer for the opening.
 constexpr int SaberPowerJK3MP( saberMoveName_t move, int style, int elapsed, int remaining ) {

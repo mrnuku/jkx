@@ -58,6 +58,8 @@
 #include "../ai/AlertEvents.h"
 #include "DuelContact.h"
 #include "vehicle/ArenaEmplaced.h"
+#include "vehicle/EmplacedPolicy.h"
+#include "PosedTrace.h"
 #include "SiegeBrush.h"
 #include "../jk3mp/Dispenser.h"
 #include "../jk3mp/ai/ArenaTurret.h"
@@ -374,6 +376,7 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 }
 
 jkxMultiplayerPlayer::~jkxMultiplayerPlayer( ) {
+	jkx::ClearForceGlows( sightHandles );
 	ClearTeamPowerMP( );
 	ReconcilePickupsMP( true );
 	jkx::ClearForceArc( lightningLight );
@@ -386,6 +389,60 @@ void jkxMultiplayerPlayer::ClearLightning( ) {
 	}
 	lightningPresented = false;
 	lightningFrame	   = -1;
+}
+
+static constexpr int sightThirdPersonView = MAX_GENTITIES + 1;
+static idCVar		 cg_auraShell( "cg_auraShell", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+								   "show Force Sight shells in multiplayer" );
+
+// Keep the projections on the local slot so a change of followed player
+// replaces the previous subject list before we draw the next view.
+void jkxMultiplayerPlayer::PresentSightMP( idPlayer &viewPlayer ) {
+	if ( !cg_auraShell.GetBool( ) || !viewPlayer.IsType( jkxMultiplayerPlayer::Type ) || viewPlayer.spectating ||
+		 viewPlayer.health <= 0 ) {
+		jkx::ClearForceGlows( sightHandles );
+		return;
+	}
+	jkxMultiplayerPlayer &viewer = static_cast<jkxMultiplayerPlayer &>( viewPlayer );
+	const int			  until	 = viewer.ForceGlowStateMP( ).seeingUntil;
+	if ( !until || until < viewer.ForceGlowTimeMP( ) ) {
+		jkx::ClearForceGlows( sightHandles );
+		return;
+	}
+	renderView_t &view = *viewer.GetRenderView( );
+	if ( !view.viewID ) {
+		// Zero disables view-specific depth. A third-person Sight view needs
+		// its own ID outside the entity range to keep the viewed body visible.
+		view.viewID = sightThirdPersonView;
+	}
+	const int area = gameRenderWorld->PointInArea( view.vieworg );
+	// CG_Player gives rank one the aura but keeps the depth test.
+	const bool throughWalls = jkx::SightDepthMP( viewer.ForceRank( "force_sight_level" ) );
+	const bool siege		= jkx::SiegeJK3MP( );
+	int		   count		= 0;
+	for ( int i = 0; i < gameLocal.numClients; ++i ) {
+		idPlayer *target = gameLocal.GetClientByNum( i );
+		if ( !target || target == &viewer || target->spectating || target->fl.networkStale ||
+			 target->GetInstance( ) != viewer.GetInstance( ) || target->IsHidden( ) ||
+			 !target->GetRenderEntity( )->hModel ) {
+			continue;
+		}
+		renderEntity_t image;
+		jkx::SightImage( image, target, view, area, view.viewID, throughWalls );
+		const jkx::auraMP_t tint   = jkx::SightAuraMP( gameLocal.IsTeamGame( ), siege, target->team == TEAM_MARINE,
+													   target->team == TEAM_STROGG, target->team == viewer.team );
+		const bool			blue   = tint == jkx::auraMP_t::Blue;
+		const bool			yellow = tint == jkx::auraMP_t::Yellow;
+		image.shaderParms[ SHADERPARM_RED ] = ( yellow || tint == jkx::auraMP_t::Red ? 255 : blue ? 75 : 50 ) / 255.0f;
+		image.shaderParms[ SHADERPARM_GREEN ] = ( yellow || tint == jkx::auraMP_t::Green ? 255
+												  : blue								 ? 75
+																						 : 50 ) /
+												255.0f;
+		image.shaderParms[ SHADERPARM_BLUE ]  = ( yellow ? 0 : blue ? 255 : 50 ) / 255.0f;
+		image.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
+		jkx::SubmitSight( image, sightHandles, count );
+	}
+	jkx::ClearForceGlows( sightHandles, count );
 }
 
 void jkxMultiplayerPlayer::PresentShock( ) {
@@ -2083,14 +2140,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		// Keep only the remote geometry, never an acknowledged contact.
 		if ( saber && !IsLocalClient( ) && active && life == predicted.life && health > 0 && !spectating &&
 			 gameLocal.time == snapshotTime && saber->HeldMoves( ).Committed( ) ) {
-			const idMat3						  modelAxis	  = viewAxis * GetPhysics( )->GetAxis( );
-			const idVec3						  modelOrigin = GetPhysics( )->GetOrigin( ) + modelOffset * modelAxis;
-			jkxSaberMoveController::replayBlade_t sample;
-			if ( saber->ReadReplayBlade( modelOrigin, modelAxis, sample ) ) {
-				replayTime = sample.time;
-				replayBase = sample.base;
-				replayTip  = sample.tip;
-			}
+			SampleReplayBladesMP( );
 		}
 		if ( saber && !IsLocalClient( ) && d_predictionLog.GetBool( ) && saber->HeldMoves( ).Committed( ) ) {
 			gameLocal.Printf( "JKX_REMOTE slot=%d move=%d end=%d style=%d clip=%s\n", entityNumber,
@@ -3424,6 +3474,38 @@ void jkxMultiplayerPlayer::DempShockJK3MP( ) {
 	}
 }
 
+bool jkxMultiplayerPlayer::CrosshairRayJK3MP( const renderView_t &view, idVec3 &start, idVec3 &direction,
+											  const idEntity *&ignore ) const {
+	jkxEWeb *web = jkxEWeb::Current( *this );
+	if ( web ) {
+		if ( !web->Muzzle( start, direction ) ) {
+			return false;
+		}
+		// CG_CalcEWebMuzzlePoint starts just inside the barrel like the shot.
+		start -= direction * 16;
+		ignore = web;
+		return true;
+	}
+	const bool	 thirdPerson = view.viewID == 0 || view.viewID == sightThirdPersonView;
+	const idMat3 aim		 = thirdPerson ? viewAngles.ToMat3( ) : view.viewaxis;
+	if ( UsingEmplaced( ) ) {
+		ignore			= emplaced.GetEntity( );
+		idAngles angles = aim.ToAngles( );
+		angles.pitch	= jkx::EmplacedPitchMP( angles.pitch );
+		direction		= angles.ToForward( );
+		// The sight sits between the two barrels even as the shots alternate.
+		start = ignore->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 46 );
+		return true;
+	}
+	ignore							  = this;
+	const jkx::shooterMuzzle_t muzzle = jkx::SightMuzzleJK3MP( jkx::ArenaWeapon( GetCurrentWeapon( ), true ) );
+	start							  = thirdPerson ? GetEyePosition( ) : view.vieworg;
+	start += aim[ 0 ] * muzzle.forward - aim[ 1 ] * muzzle.right;
+	start.z += muzzle.up;
+	direction = aim[ 0 ];
+	return true;
+}
+
 bool jkxMultiplayerPlayer::OperatingGun( ) const {
 	return UsingEmplaced( ) || jkxEWeb::Active( *this );
 }
@@ -4534,6 +4616,34 @@ void jkxMultiplayerPlayer::ReplaySaberWounds( ) {
 // A newer snapshot can change an opponent's approach during an unacknowledged
 // cut. Compare the original owner's world-space ray with the replayed hand.
 // Never replay damage, target reactions, lock rolls or clash presentation.
+void jkxMultiplayerPlayer::SampleReplayBladesMP( ) {
+	jkxWeaponSaber &saber		= *static_cast<jkxWeaponSaber *>( weapon );
+	const idMat3	modelAxis	= viewAxis * GetPhysics( )->GetAxis( );
+	const idVec3	modelOrigin = GetPhysics( )->GetOrigin( ) + modelOffset * modelAxis;
+	const int mask = GetGameTitle( ) == jkx::GAME_JK3
+						 ? jkx::ReplayMaskJK3MP( spawnArgs.GetInt( "sab_mask1", "1" ), spawnArgs.GetInt( "sab_mask2" ),
+												 BrokenLimbsJK3( ) == jkx::ARM_LEFT, IsInVehicle( ) )
+						 : 1;
+	// Never form a triangle between different emitters or across a missing pose.
+	const int previous =
+		jkx::SaberSweepContinuous( replayTime, gestureSnapshotTime, gameLocal.time, gameLocal.GetMSec( ) ) ? replayMask
+																										   : 0;
+	replayMask	= 0;
+	replaySwept = 0;
+	replayTime	= gameLocal.time;
+	for ( int i = 0; ( mask >> i ) != 0; ++i ) {
+		jkxSaberMoveController::replayBlade_t &sample = replayBlades[ i ];
+		if ( !( mask & ( 1 << i ) ) || !saber.ReadReplayBlade( modelOrigin, modelAxis, sample, i ) ) {
+			continue;
+		}
+		replayMask |= 1 << i;
+		if ( ( previous & ( 1 << i ) ) &&
+			 ( sample.base - sample.previousBase ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP ) ) {
+			replaySwept |= 1 << i;
+		}
+	}
+}
+
 void jkxMultiplayerPlayer::ReplayBladeContact( jkxMultiplayerPlayer &remote ) {
 	if ( jkx::DuelIsolatedMP( *this, remote ) ) {
 		return;
@@ -4548,8 +4658,7 @@ void jkxMultiplayerPlayer::ReplayBladeContact( jkxMultiplayerPlayer &remote ) {
 		 gameLocal.time >= moves.EndTime( ) || moves.Blocking( ) == jkx::BLK_NO ) {
 		return;
 	}
-	// One remote hand sample spans the whole replay tick. Check each local
-	// blade in submission order, including a primary masked by an idle tip.
+	// Check local strikes in submission order against the whole remote pose.
 	int first = pendingTraces.Num( );
 	while ( first > 0 && pendingTraces[ first - 1 ].time >= gameLocal.time ) {
 		--first;
@@ -4557,20 +4666,7 @@ void jkxMultiplayerPlayer::ReplayBladeContact( jkxMultiplayerPlayer &remote ) {
 	if ( first == pendingTraces.Num( ) || pendingTraces[ first ].time != gameLocal.time ) {
 		return;
 	}
-	const idMat3 modelAxis	 = remote.viewAxis * remote.GetPhysics( )->GetAxis( );
-	const idVec3 modelOrigin = remote.GetPhysics( )->GetOrigin( ) + remote.modelOffset * modelAxis;
-	jkxSaberMoveController::replayBlade_t sample;
-	sample.base = remote.replayBase;
-	sample.tip	= remote.replayTip;
-	if ( !other.ReadReplayBlade( modelOrigin, modelAxis, sample ) ) {
-		return;
-	}
-	const bool swept =
-		jkx::SaberSweepContinuous( remote.replayTime, remote.gestureSnapshotTime, sample.time, gameLocal.GetMSec( ) ) &&
-		( sample.base - sample.previousBase ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP );
-	remote.replayTime = sample.time;
-	remote.replayBase = sample.base;
-	remote.replayTip  = sample.tip;
+	remote.SampleReplayBladesMP( );
 	for ( int i = first; i < pendingTraces.Num( ) && pendingTraces[ i ].time == gameLocal.time; ++i ) {
 		bladeCommand_t &command = pendingTraces[ i ];
 		if ( !jkx::ReleasedTraceMP( GetGameTitle( ) == jkx::GAME_JK3, command.releasedCut, command.replayDamage,
@@ -4579,27 +4675,41 @@ void jkxMultiplayerPlayer::ReplayBladeContact( jkxMultiplayerPlayer &remote ) {
 			 command.move < jkx::LS_A_TL2BR || command.move > jkx::LS_A_T2B ) {
 			continue;
 		}
-		const bool continuous =
-			swept && ( command.base - command.previousBase ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP );
-		float	   distance;
-		float	   fraction = 1.0f;
-		const bool contact =
-			jkxSaberMoveController::ReplayGuard( *this, command.base, command.tip, command.previousBase,
-												 command.previousTip, sample, continuous, distance, fraction );
-		if ( d_predictionLog.GetBool( ) && cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
-			if ( continuous && sample.time - gameLocal.GetMSec( ) == remote.gestureSnapshotTime ) {
-				gameLocal.Printf( "JKX_SWEEP_SEED slot=%d tick=%d snapshot=%d contact=%d distance=%.2f\n", entityNumber,
-								  sample.time, remote.gestureSnapshotTime, int( contact ), distance );
+		float fraction = 1.0f;
+		float distance = 0.0f;
+		bool  contact  = false;
+		for ( int index = 0; ( remote.replayMask >> index ) != 0; ++index ) {
+			if ( !( remote.replayMask & ( 1 << index ) ) ) {
+				continue;
 			}
-			gameLocal.Printf( "JKX_REPLAY_GAP slot=%d tick=%d present=%d distance=%.2f base=%s tip=%s\n", entityNumber,
-							  gameLocal.time, gameLocal.realClientTime, distance, sample.base.ToString( 2 ),
-							  sample.tip.ToString( 2 ) );
+			const jkxSaberMoveController::replayBlade_t &sample = remote.replayBlades[ index ];
+			const bool									 continuous =
+				( remote.replaySwept & ( 1 << index ) ) &&
+				( command.base - command.previousBase ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP );
+			float	   gap;
+			float	   hit	 = 1.0f;
+			const bool found = jkxSaberMoveController::ReplayGuard( *this, command.bladeIndex, remote, index,
+																	command.base, command.tip, command.previousBase,
+																	command.previousTip, sample, continuous, gap, hit );
+			if ( d_predictionLog.GetBool( ) && cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+				if ( continuous && sample.time - gameLocal.GetMSec( ) == remote.gestureSnapshotTime ) {
+					gameLocal.Printf( "JKX_SWEEP_SEED slot=%d tick=%d snapshot=%d contact=%d distance=%.2f\n",
+									  entityNumber, sample.time, remote.gestureSnapshotTime, int( found ), gap );
+				}
+				gameLocal.Printf( "JKX_REPLAY_GAP slot=%d tick=%d present=%d distance=%.2f base=%s tip=%s\n",
+								  entityNumber, gameLocal.time, gameLocal.realClientTime, gap,
+								  sample.base.ToString( 2 ), sample.tip.ToString( 2 ) );
+			}
+			if ( found && ( sample.tip - sample.base ).LengthSqr( ) > 1.0f && ( !contact || hit < fraction ) ) {
+				contact	 = true;
+				fraction = hit;
+				distance = gap;
+			}
 		}
 		jkxWeaponSaber &saber = *static_cast<jkxWeaponSaber *>( weapon );
 		const bool		seek =
 			saber.HeldMoves( ).Current( ) == jkx::ReleasedBounceMP( GetGameTitle( ) == jkx::GAME_JK3, command.move );
 		if ( !contact || !jkx::SaberReplayIntercept( command.contact, command.bodyFraction, fraction ) ||
-			 ( sample.tip - sample.base ).LengthSqr( ) <= 1.0f ||
 			 !saber.ReplayReleasedCut( command.move, command.strikeStart, command.style ) ) {
 			continue;
 		}

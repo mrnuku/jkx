@@ -2349,10 +2349,10 @@ static bool PredictAttackBounce( jkxMultiplayerPlayer &player, const heldBlade_t
 
 // Replay uses only the submitted, world-clipped rays. The server alone
 // evaluates bodies, resolves damage and sends the clash event.
-bool jkxSaberMoveController::ReplayGuard( idActor &owner, const idVec3 &base, const idVec3 &tip,
-										  const idVec3 &previousBase, const idVec3 &previousTip,
-										  const replayBlade_t &other, bool continuous, float &distance,
-										  float &fraction ) {
+bool jkxSaberMoveController::ReplayGuard( idActor &owner, int index, idActor &defender, int guardIndex,
+										  const idVec3 &base, const idVec3 &tip, const idVec3 &previousBase,
+										  const idVec3 &previousTip, const replayBlade_t &other, bool continuous,
+										  float &distance, float &fraction ) {
 	idVec3 crossing;
 	idVec3 nearest;
 	jkx::SaberClosestPoints( base, tip, other.base, other.tip, crossing, nearest );
@@ -2374,9 +2374,12 @@ bool jkxSaberMoveController::ReplayGuard( idActor &owner, const idVec3 &base, co
 	guard.previousTip  = other.previousTip;
 	guard.move		   = other.move;
 	guard.sweptMP = sweep.sweptMP = gameLocal.GameVariant( ) == gameVariant_t::JK3MP && SaberDamageModeJK3MP( );
+	sweep.index					  = index;
+	guard.index					  = guardIndex;
 	GuardDimensionsMP( sweep, owner );
 	guard.maxLengthMP = ( other.tip - other.base ).Length( );
 	guard.radiusMP	  = 3.0f;
+	GuardDimensionsMP( guard, defender );
 	if ( !HeldGuardsMeet( sweep, guard, distance, skill, realistic ) ) {
 		return false;
 	}

@@ -3603,19 +3603,27 @@ bool jkxWeaponSaber::ReplayReleasedCut( jkx::saberMoveName_t strike, int start, 
 // The bound world model is presented on new frames only. Reconstruct the
 // socket from the native hand joint at the command tick during resimulation.
 bool jkxWeaponSaber::ReadReplayBlade( const idVec3 &modelOrigin, const idMat3 &modelAxis,
-									  jkxSaberMoveController::replayBlade_t &sample ) {
+									  jkxSaberMoveController::replayBlade_t &sample, int index ) {
 	idVec3 base;
 	idMat3 axis;
 	// A snapshot can change the loadout before UpdateHandMount binds it.
 	// Never seed replay with the previous primary hilt's socket.
-	if ( flight != FLIGHT_HELD || !bladeExtending || !actorAttack ||
+	if ( ( index < 8 && flight != FLIGHT_HELD ) || wsfl.lowerWeapon || !bladeExtending || !actorAttack ||
 		 idStr::Icmp( spawnArgs.GetString( "sab_bound" ), owner->spawnArgs.GetString( "sab_primary" ) ) ||
 		 owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != actorAttack ||
-		 !ReadBladeSocket( base, axis, &modelOrigin, &modelAxis ) ) {
+		 !ReadBladeSocket( base, axis, &modelOrigin, &modelAxis, index ) ) {
+		return false;
+	}
+	const float length = index ? ProfileLength( index / 8 + 1, index % 8 + 1, 0 ) : CurrentBladeLength( );
+	if ( length <= 1.0f ) {
 		return false;
 	}
 	trace_t trace;
-	jkx::TraceHeldBlade( *owner, base, -axis[ 0 ], CurrentBladeLength( ), trace );
+	if ( index ) {
+		gameLocal.TracePoint( owner, trace, base, base - axis[ 0 ] * length, MASK_SOLID, owner );
+	} else {
+		jkx::TraceHeldBlade( *owner, base, -axis[ 0 ], length, trace );
+	}
 	sample.previousBase = sample.base;
 	sample.previousTip	= sample.tip;
 	sample.base			= base;
@@ -3625,15 +3633,27 @@ bool jkxWeaponSaber::ReadReplayBlade( const idVec3 &modelOrigin, const idMat3 &m
 	return true;
 }
 
-bool jkxWeaponSaber::ReadBladeSocket( idVec3 &origin, idMat3 &axis, const idVec3 *modelOrigin,
-									  const idMat3 *modelAxis ) {
+bool jkxWeaponSaber::ReadBladeSocket( idVec3 &origin, idMat3 &axis, const idVec3 *modelOrigin, const idMat3 *modelAxis,
+									  int index ) {
 	idAnimatedEntity *hilt = GetWorldModel( );
 	if ( !handMountReady || hilt == NULL || hilt->GetBindMaster( ) != owner ||
 		 ( hilt->IsHidden( ) && flight == FLIGHT_HELD ) || worldAnimator == NULL ) {
 		return false;
 	}
-	const char		   *socket = spawnArgs.GetString( "saber_flash_joint" );
-	const jointHandle_t joint  = worldAnimator->GetJointHandle( socket );
+	const int	  slot	  = index / 8;
+	const int	  blade	  = index % 8 + 1;
+	const idDict *profile = jkx::EquippedSaber( owner, slot + 1 );
+	if ( index && ( !profile || profile != bladeProfile[ slot ] ||
+					!idStr::Icmp( profile->GetString( "saberType" ), "SABER_SITH_SWORD" ) ) ) {
+		return false;
+	}
+	idAnimator *pose = slot ? offhandPose : worldAnimator;
+	if ( !pose ) {
+		return false;
+	}
+	const char *socket =
+		index ? profile->GetString( va( "blade%d_joint", blade ) ) : spawnArgs.GetString( "saber_flash_joint" );
+	const jointHandle_t joint = pose->GetJointHandle( socket );
 	if ( joint == INVALID_JOINT ) {
 		return false;
 	}
@@ -3642,10 +3662,18 @@ bool jkxWeaponSaber::ReadBladeSocket( idVec3 &origin, idMat3 &axis, const idVec3
 		idMat3 handAxis;
 		idVec3 mount;
 		idMat3 mountAxis;
-		const idDict *profile = jkx::EquippedSaber( owner );
+
 		if ( profile && profile->GetBool( "boltToWrist" ) ) {
-			const int side = owner->spawnArgs.GetBool( "riderSaberLeft" ) ? 1 : 0;
+			const int side = slot || owner->spawnArgs.GetBool( "riderSaberLeft" ) ? 1 : 0;
 			if ( !jkx::SaberWristModelPose( *owner, side, hand, handAxis ) ) {
+				return false;
+			}
+			mount.Zero( );
+			mountAxis.Identity( );
+		} else if ( slot ) {
+			const jointHandle_t left = owner->GetAnimator( )->GetJointHandle( "lhang_tag_bone" );
+			if ( left == INVALID_JOINT ||
+				 !owner->GetAnimator( )->GetJointTransform( left, gameLocal.time, hand, handAxis ) ) {
 				return false;
 			}
 			mount.Zero( );
@@ -3656,7 +3684,7 @@ bool jkxWeaponSaber::ReadBladeSocket( idVec3 &origin, idMat3 &axis, const idVec3
 					!spawnArgs.GetMatrix( "saber_hand_axis", NULL, mountAxis ) ) {
 			return false;
 		}
-		if ( !worldAnimator->GetJointTransform( joint, gameLocal.time, origin, axis ) ) {
+		if ( !pose->GetJointTransform( joint, gameLocal.time, origin, axis ) ) {
 			return false;
 		}
 		origin = *modelOrigin + ( hand + ( mount + origin * mountAxis ) * handAxis ) * *modelAxis;
@@ -3666,8 +3694,11 @@ bool jkxWeaponSaber::ReadBladeSocket( idVec3 &origin, idMat3 &axis, const idVec3
 	}
 	idVec3 tagOrigin;
 	idMat3 tagAxis;
-	if ( !spawnArgs.GetVector( "saber_flash_origin", NULL, tagOrigin ) ||
-		 !spawnArgs.GetMatrix( "saber_flash_axis", NULL, tagAxis ) ) {
+	if ( index ) {
+		tagOrigin = profile->GetVector( va( "blade%d_origin", blade ) );
+		tagAxis	  = profile->GetMatrix( va( "blade%d_axis", blade ) );
+	} else if ( !spawnArgs.GetVector( "saber_flash_origin", NULL, tagOrigin ) ||
+				!spawnArgs.GetMatrix( "saber_flash_axis", NULL, tagAxis ) ) {
 		return false;
 	}
 	origin += tagOrigin * axis;

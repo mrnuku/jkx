@@ -2,6 +2,7 @@
 #include "../gamesys/Taunt.h"
 #include "BoltPrediction.h"
 #include "Recoil.h"
+#include "../weapon/SaberMoveController.h"
 #include "CommandRandom.h"
 #include "ItemPrediction.h"
 #include "PredictTrigger.h"
@@ -101,6 +102,7 @@ public:
 	bool BlockThrownSaber( const idVec3 &point );
 	bool UsingEmplaced( ) const;
 	bool OperatingGun( ) const;
+	bool CrosshairRayJK3MP( const renderView_t &view, idVec3 &start, idVec3 &direction, const idEntity *&ignore ) const;
 	void BatonShockMP( int duration );
 	void DempShockJK3MP( );
 	const char *EWebLegs( ) const;
@@ -334,7 +336,8 @@ public:
 											 scale,
 											 transition,
 											 superBreak,
-											 SaberCommandTimeMP( ) };
+											 SaberCommandTimeMP( ),
+											 bladeIndex };
 			pendingTraces.Append( command );
 		}
 		return damage;
@@ -458,6 +461,7 @@ public:
 	}
 
 	int ForceRank( const char *key ) const;
+	void PresentSightMP( idPlayer &viewPlayer );
 	void ReceiveThrowJK3MP( idActor &caster, int rank, bool pull );
 	int ReceiveDrainJK3MP( int rank );
 	void ReceiveLightningJK3MP( idActor &caster, int rank );
@@ -707,6 +711,7 @@ private:
 	void ReceiveTeamPowerMP( const idBitMsg &msg );
 	void PresentTeamPowerMP( );
 	void ClearTeamPowerMP( );
+	idList<qhandle_t> sightHandles;
 	void RunSaberThrow( const usercmd_t &cmd );
 	void ReleaseDownedSaber( );
 	idEntityPtr<idEntity> downedSaber;
@@ -728,6 +733,7 @@ private:
 		bool   transition	= false;
 		bool   superBreak	= false;
 		int	   attackCommand = -1;
+		int	   bladeIndex	 = 0;
 		float  bodyFraction = 1.0f;
 	};
 
@@ -742,8 +748,10 @@ private:
 	int snapshotBlockTime	= 0;
 	void ReplayBladeContact( jkxMultiplayerPlayer &remote );
 	int										   replayTime = -1;
-	idVec3									   replayBase = vec3_origin;
-	idVec3									   replayTip  = vec3_origin;
+	int										   replayMask  = 0;
+	int										   replaySwept = 0;
+	jkxSaberMoveController::replayBlade_t	   replayBlades[ 16 ];
+	void SampleReplayBladesMP( );
 	idStaticList<bladeCommand_t, 64>		   pendingTraces;
 	int										   saberIdleWound = 0;
 
