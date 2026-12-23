@@ -714,7 +714,9 @@ rvVehiclePosition::WriteToSnapshot
 ================
 */
 void rvVehiclePosition::WriteToSnapshot ( idBitMsgDelta &msg ) const {
-	msg.WriteBits ( mCurrentWeapon, 3 );
+	// Unarmed seats keep -1 locally. Write the same three low bits explicitly
+	// so delta comparison sees the unsigned value read from the baseline.
+	msg.WriteBits( mCurrentWeapon == -1 ? 7 : mCurrentWeapon, 3 );
 }
 
 /*

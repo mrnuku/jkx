@@ -1056,3 +1056,11 @@ Only Academy mount snapshots reserve byte 255 before the skin selector and appen
 ### V9 exceptional flight
 
 Only Academy MP fighter records carry the version 9 extension for angular bounce, debounce and forced travel before the pose. Use matching peers. V10 checks pilot replay and observer correction. See [vehicle evidence](jkx-vehicle-source-inventory.md#v9-exceptional-flight).
+
+### V10 mobile replay
+
+This revisits both R5 findings for Academy MP. In codemp/cgame/cg_predict.c, CG_Piloting selects the pilot, CG_PredictPlayerState restores the snapshot vehicle state, aligns command time and replays the pilot command. The Outcast arena has stationary guns only. Neither campaign enters this prediction path.
+
+JKX keeps Q4 command buffering and native binding. After the local player submits seat input, [PredictMountJK3MP](../../src/game/jkx/jk3mp/vehicle/Seat.cpp "jkxMount::PredictMountJK3MP") checks spawn ID, life, ownership, bind, health and boarding time before advancing the hull. The snapshot reader restores motion, fighter impact and travel clocks. The observer resolves the same seat without issuing movement. A stale seat or changed owner releases the local copy. The R5 missing finding is superseded for single-pilot replay. Passenger takeover remains partial until the vehicle seat owner supplies a second position and replicated generation. Check a pilot/passenger swap with a dropped exit snapshot and reject the previous pilot's input.
+
+The native position writer inherited from 191be917b used a signed -1 for no onboard Q4 weapon. The delta reader returns unsigned 7 and validates the weapon count. Writing 7 explicitly preserves the three wire bits, avoids an overflow warning and lets unchanged empty seats compare equal. JKX mounted weapon banks remain independent. Check the observer, server and pilot with the [fighter loopback](../../tools/tests/jkx_fighter_mp.py).
