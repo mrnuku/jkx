@@ -985,7 +985,24 @@ B6 owns live verification of aid recipients, squad movement, close combat during
 Outcast 85f5846 game/ai_main.c SagaTakesPriority and Academy d71d53e8 codemp/game/ai_main.c SiegeTakesPriority agree on the following server decisions, also present in OpenJK. The two mode-specific register IDs cover the same implementation. SP objectives never participate.
 
 - **Orders.** [CommanderBotAI](../../src/game/jkx/mp/ai/BotSquad.inl "CommanderBotAI") uses the D8 objective round gate before ordinary team play. Both titles read the converted siegeN_attackers fields. Defenders count themselves before comparing with one third of the team, including humans. Forced orders take precedence. The commander includes existing orders and stops only after exceeding half the team.
-- **Binding.** CalculateSagaGoals and CalculateSiegeGoals walk backwards from the objective marker. Restore BSP order before taking the first matching link. Abort the scan at 2,048 links. Use the actual entity bounds and native activation capability. Keep a spawn-checked reference distinct from the pickup on the same waypoint. The native converter already carries side, source links and waypoint flags.
+- **Binding.** CalculateSagaGoals and CalculateSiegeGoals walk backwards from the objective marker. Restore BSP order before taking the first matching link. Abort the scan at 2,048 links. Use the actual entity bounds and native activation capability. Store a spawn-checked objective reference. A later weighted pickup on the same waypoint replaces the association in Raven spawn order. The native converter already carries side, source links and waypoint flags.
 - **Travel.** [ObjectiveTakesPriorityMP](../../src/game/jkx/jk2mp/BotRoute.cpp "jkxBotRoute::ObjectiveTakesPriorityMP") follows hazard and camp checks. Preserve a usable destination or choose the closest matching waypoint. Defend against the nearest living opponent when no attack point is available. The first second allows weapon gathering, and the pistol chase window ends at 15 seconds. Failed routes release their destination.
 - **Interaction.** A visible damageable objective inside 1,024 units of waypoint distance can receive a shot request. Reject melee after that choice. Otherwise touch inside 128 units. [BotShootGoalMP](../../src/game/jkx/mp/ai/Bot.cpp "BotShootGoalMP") keeps opponents within 256 units ahead of brush targets and checks a 30-degree cone and native visibility. The same player commands, ally checks and collision triggers execute the action. No bot-only damage, SP save fields or replicated orders were added.
 - **Route dependency.** Neither installed retail archive set supplies a Saga or Siege trail. The map author must provide connected bot_waypoint entities and reachable objective links before a manual bot can demonstrate a change of orders in play. Verify reassignment after objective removal and side reversal. Keep automatic Siege population disabled. Use human clients for live Siege rules.
+
+#### B6 qualification
+
+The native combat policy, saber sweep, Raven text, BSP and material fixtures passed, along with ten bot, match and switching contracts. Synthetic Saga and Siege chains cover decisions only. Neither campaign has an SP consumer for these orders.
+
+Dedicated server plus muted 720p Vulkan observer, 25-second samples using jkx_mp_bots.py in the isolated prediction profiles. Linked and staged Release game DLL SHA-256 1C187449604A7016768A523233842DE2CD8B7710CB151CEE73F834A7639F1BC4.
+
+| Arena | Observed | Still to check |
+|---|---|---|
+| FFA2 | Five pickups, no targets | Opponent acquisition and human command comparison |
+| Team FFA2 | Four targets, eleven shots, one chat event | Aid and regroup |
+| CTF1 | Both sides split attack and defense across points 0 and 103, twelve shots | Carrier loss, escort, return and capture |
+| Power Duel | Three bots, five target selections and one death | Role rotation |
+| Duel8 | Fatal implicit shutdown cue with Desann and Weequay | [Corrected export and connected retest](jkx-saber-source-inventory.md#b6-multiplayer-hilt-sounds). Challenger rotation remains open |
+| FFA Raven | Twelve pickups and 28 shots, no accepted idle goal | B1 item binding and B5 squad destination trace |
+
+After the converter fix the staged and linked DLL SHA-256 was CA223E7476049507371158FB6BD20CA0FCEA3D0ED97652FB37025E3C1283C5E6. Duel8 passed the forced death check. Raven with fixed Desann, Luke, Lando and Galak slots recorded 133 searches without a weighted candidate. Lando resumed destination 193 at 64 ms without a traced selection. Keep the failed assertions until the route owner can distinguish pickup choices from other orders and verify the chosen item's eligibility and trail score. These observer runs do not establish complete matches.
