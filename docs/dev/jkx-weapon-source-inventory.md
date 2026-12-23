@@ -2688,3 +2688,5 @@ Alternate repeater shots and flechette grenades start under arena gravity. Prima
 The [moving arena projectile correction](jkx-systems-source-inventory.md#g2-remote-arena-flight) samples velocity after launch adjustments and on live reflection. Primary pellets still require the local transition to shrapnel gravity.
 
 See [G2 campaign segment sampling](jkx-systems-source-inventory.md#g2-campaign-segment-sampling) for item flight, thermal Force redirection and native trajectory consumers.
+
+Direct missile damage and physical rebounds use separate clocks. A resting arena grenade retains its authoritative fuse. See [G2 impact time and remote rest](jkx-systems-source-inventory.md#g2-impact-time-and-remote-rest).

@@ -6638,3 +6638,5 @@ See [G0 arena world settings](jkx-systems-source-inventory.md#g0-arena-world-set
 See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-campaign-channel-and-mode-settings) for split requests, combat gates and unchanged arena paths.
 
 See [G2 campaign segment sampling](jkx-systems-source-inventory.md#g2-campaign-segment-sampling) for item flight, thermal Force redirection and native trajectory consumers.
+
+Stationary campaign flechette effects point up. Arena grenade rest corrections rebuild the visible model without relaunching it. See [G2 impact time and remote rest](jkx-systems-source-inventory.md#g2-impact-time-and-remote-rest).

@@ -871,3 +871,5 @@ See [G0 arena respawn and combat settings](jkx-systems-source-inventory.md#g0-ar
 See [G0 arena world settings](jkx-systems-source-inventory.md#g0-arena-world-settings) for worldspawn defaults and unchanged campaign and instance paths.
 
 See [G0 effective setting notices](jkx-systems-source-inventory.md#g0-effective-setting-notices) for coalesced edits and map publication.
+
+Resting MP flechette grenades reuse the stopped snapshot fields. R3 retains the unseen pellet transition check. See [G2 impact time and remote rest](jkx-systems-source-inventory.md#g2-impact-time-and-remote-rest).

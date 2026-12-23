@@ -386,6 +386,7 @@ static_assert( !jkx::SaberBladeEffectsJK3( 1, true ) && !jkx::SaberBladeEffectsJ
 static_assert( jkx::SaberBladeEffectsJK3( 1, false ) );
 
 #include "ItemMotionTest.inl"
+#include "MissileRestTest.inl"
 #include "../../../src/game/jkx/entity/MoverPolicy.h"
 
 static bool CheckWorldMovers( ) {

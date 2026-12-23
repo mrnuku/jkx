@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Campaign pickups and thermal detonators follow their launch arcs more closely. In multiplayer, stopped flechette grenades stay visible at their landing point until detonation.
+
 - Campaign characters can resume a matching stride after a torso action. Use `g_synchSplitAnims 0` to disable phase matching.
 - Academy campaign saber locks now respond to `g_saberLockRandomNess` when attacks cross or meet a guard.
 - Arena servers now announce the final setting once when an operator changes it several times in one frame, even when it returns to the original value.
