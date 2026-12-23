@@ -6681,3 +6681,9 @@ This pass compares the four Raven client paths and their OpenJK successors. It s
 | Disconnect | Both `CG_DrawDisconnect` paths detect exhaustion of unacknowledged input. The Classic warning uses the accepted snapshot frame and Q4's actual 256-command history, retaining an earlier transport warning. Reset and restart invalidate the sample. The native roster converter publishes the retail blinking network icon for each title. | Check buffer edge, invalid frames, icon cadence and paused match. Test with statistics disabled and when following another player. Restage both rosters before the icon check. |
 
 History consulted includes `473275966` and `5cdd68e95` for discontinuities, `6d6627bc1` for pain, and `cc7259804`, `95ba8269c`, `097d2bdd1` for client presentation. The H0 source review does not certify playback. Run the native policy fixture at the batch boundary and group Vulkan client checks with the relevant presentation consumers.
+
+#### H0 source and fixture checkpoint
+
+JKX `7ceb7e924` with register `d69771d` covers 22 applicable H0 outcomes. Eight are implemented in source and fourteen remain partial with the downstream checks above. The register adds the previously excluded Outcast map-change arm. No live verification credit was assigned.
+
+LLVM 23.1.7 Release linked the client, dedicated server and unified game module (DLL SHA-256 `089e38321f8b6a4a530fb953caa1e65cffe1083e344b552832d6001779fb6e26`). Fresh resolver diagnostics reported no errors. The native `openq4-jk2-combat-policy`, `openq4-q3-bsp` and `q3-raven-text` fixtures passed. The first includes the H0 forced-model, local comparison and disconnect boundary checks. The converter fixtures do not load the retail network icon. Stage both roster imports and run `tools/tests/jkx_classic_assets.py` before the grouped Vulkan HUD checks.
