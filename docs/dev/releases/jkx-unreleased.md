@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Classic multiplayer now shows the final scoreboard with players on their original teams when the match ends. Academy's Force Sight also reveals nearby arena NPCs.
+
 - Pausing a multiplayer match now preserves the time between pain reactions in both games.
 
 - Arena servers announce simultaneous rule changes in the original game order. Academy hosts can opt into public player identity logs, skip high-ping Duel challengers without losing their queue positions and adjust frag limits automatically on Duel votes.

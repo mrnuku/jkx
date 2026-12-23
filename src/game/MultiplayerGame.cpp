@@ -26342,7 +26342,7 @@ int idMultiplayerGame::ClassicScoreRowsMP( jkxScoreRow *rows ) {
 		jkxScoreRow row;
 		row.client	  = i;
 		row.name	  = entry->GetUserInfo( )->GetString( "ui_name" );
-		row.spectator = entry->spectating;
+		row.spectator = jkx::ScoreSpectatorMP( connected, IsRankedParticipant( entry ), entry->spectating );
 		row.team	  = teams && !row.spectator && connected ? entry->team : -1;
 		row.score	  = connected ? GetScore( i ) + ( teams ? GetTeamScore( i ) : 0 ) : 0;
 		row.ping	  = jkx::ScorePingMP( connected, playerState[ i ].ping );
@@ -26439,6 +26439,8 @@ void idMultiplayerGame::DrawScoreBoard( idPlayer *player ) {
 									  int( row.statsAvailable ), row.client, row.score, row.ping, row.minutes,
 									  row.powerups, row.accuracy, row.impressive, row.excellent, row.gauntlet,
 									  row.defend, row.assist, row.perfect, row.captures );
+					gameLocal.Printf( "JKX_SCORE_MEMBERSHIP slot=%d team=%d spectator=%d\n", row.client, row.team,
+									  int( row.spectator ) );
 				}
 			}
 		} else {
@@ -26642,7 +26644,9 @@ void idMultiplayerGame::ShowStatSummary( void ) {
 		gameLocal.Printf( "arena campaign: suppressed multiplayer stat menu for result token %d\n",
 			arenaCampaignToken );
 		ShowArenaCampaignVictoryPresentation();
-	} else {
+	} else if ( !jkxClassicHud::MultiplayerActive( ) ) {
+		// Classic draws the final standings in DrawScoreBoard. Opening
+		// the native summary here would keep that path from running.
 		nextMenu = 3;
 		gameLocal.sessionCommand = "game_startmenu";
 	}
@@ -26997,6 +27001,10 @@ static idStr MPFormatLocalizedTemplate( const char *tmpl, const char *p1, const 
 }
 
 static void MPShowCenterPrint( idPlayer *local, const idStr &notice, bool persist, int type1, int type2 ) {
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_CENTER_PRINT slot=%d team=%d spectator=%d notice=%s\n", local->entityNumber, local->team,
+						  local->wantSpectate, notice.c_str( ) );
+	}
 	const bool plain  = type1 == idMultiplayerGame::CPARM_NONE && type2 == idMultiplayerGame::CPARM_NONE;
 	const bool paired = type1 == idMultiplayerGame::CPARM_CLIENT && type2 == idMultiplayerGame::CPARM_CLIENT;
 	if ( jkxClassicHud::MultiplayerActive( ) && !persist && ( plain || paired ) && !notice.IsEmpty( ) ) {

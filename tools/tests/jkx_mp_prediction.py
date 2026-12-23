@@ -2834,9 +2834,60 @@ def check_pause_feedback(arena, jobs, log, path, gate):
     print(arena, "pause and pain recovery", states, hp)
 
 
+def check_team_review(arena, jobs, log, path, gate):
+    gate.with_suffix(".tmp").write_text(
+        "waitMsec 13000\nforceteam 0 red\nforceteam 1 blue\nwaitMsec 6500\nopenq4_reportMPState\n"
+        "spawn world_target name end_score source_classname target_score count 5\ntrigger end_score\n"
+        "waitMsec 9500\nopenq4_reportMPState\necho REVIEW_DONE\n")
+    gate.with_suffix(".tmp").replace(gate)
+    wait(jobs[0], log, "REVIEW_DONE", timeout=110, server=jobs[1])
+    final = log.read_text(errors="replace").split("spawned entity 'end_score'")[-1]
+    if "phase=5 " not in final or "marine=5 strogg=0" not in final or final.count("spectating=1 wantSpectate=0") != 2:
+        raise AssertionError("Expected two forced review cameras and a 5:0 result")
+    for index, file in enumerate((log, path)):
+        data = file.read_text(errors="replace")
+        if f"JKX_MP_BOARD rows=2 local={index} review=1" not in data:
+            raise AssertionError(("missing Classic review", index))
+        scores = re.findall(r"JKX_SCORE_ROW stats=1 (\d+) (\d+)", data)
+        if scores[-2:] != [("0", "5"), ("1", "0")]:
+            raise AssertionError(("review standings", scores[-2:]))
+        rows = re.findall(r"JKX_SCORE_MEMBERSHIP slot=(\d+) team=(-?\d+) spectator=(\d)", data)
+        if rows[-2:] != [("0", "0", "0"), ("1", "1", "0")]:
+            raise AssertionError(("review membership", rows[-4:]))
+    print(arena, "both clients retained review teams", rows[-2:])
+
+
+def check_team_notices(arena, jobs, log, path, gate):
+    commands = ["waitMsec 11000", "forceteam 0 red", "forceteam 1 blue"]
+    for phase, change in enumerate(("", "forceteam 1 spectator", "forceteam 1 red")):
+        if change:
+            commands.append(change)
+        commands += ["waitMsec 2500", "openq4_reportMPState"]
+        for audience in (1, 2, 4, 0):
+            token = f"R4_{phase}_{audience}"
+            commands += [f"spawn world_target name {token} source_classname target_print "
+                         f"source_spawnflags {audience} message {token}", f"trigger {token}", "waitMsec 400"]
+    commands += ["waitMsec 1500", "echo R4_DONE"]
+    gate.with_suffix(".tmp").write_text("\n".join(commands) + "\n")
+    gate.with_suffix(".tmp").replace(gate)
+    wait(jobs[0], log, "R4_DONE", timeout=90, server=jobs[1])
+    teams = re.findall(r"MP_PLAYER slot=1 .*?team=(\d+) .*?spectating=(\d) wantSpectate=(\d)",
+                       log.read_text(errors="replace"))
+    if teams[-3:] != [("1", "0", "0"), ("1", "1", "1"), ("0", "0", "0")]:
+        raise AssertionError(("team changes", teams[-3:]))
+    for index, file in enumerate((log, path)):
+        text = file.read_text(errors="replace")
+        observed = re.findall(rf"JKX_CENTER_PRINT slot={index} .*?notice=R4_(\d)_(\d)", text)
+        expected = [(str(i), str(flag)) for i, flags in enumerate(
+            ((2, 0), (0,), (1, 0)) if index else ((1, 4, 0),) * 3) for flag in flags]
+        if observed != expected:
+            raise AssertionError((index, observed, expected))
+        print(arena, index, "team, private and public prints", observed)
+
+
 def listen_defer(args):
     """Observe a deferred body swap or damage reactions on a two-player listen server."""
-    academy = (args.listen_defer or args.pause_feedback) == "jk3"
+    academy = (args.listen_defer or args.pause_feedback or args.team_notices or args.team_review) == "jk3"
     arena = "jk3/ffa2" if academy else "jk2/ffa_raven"
     bot = "Kyle Katarn" if academy else "Kyle"
     observer, target = reconnect_bodies(academy)
@@ -2861,16 +2912,29 @@ def listen_defer(args):
         if args.pause_feedback:
             rules.update(si_minPlayers=2, si_useReady=0, g_doWarmup=0, developer=1, g_debugDamage=1,
                          g_spawnInvulnerability=0, bot_enable=0, bot_pause=0)
+        if args.team_notices or args.team_review:
+            settings.update(si_gameType="Team DM", ui_team="Marine")
+            rules.update(si_minPlayers=3, si_warmup=1, developer=1, bot_enable=0)
+        if args.team_review:
+            rules.update(si_minPlayers=2, si_warmup=0, si_useReady=0, g_doWarmup=0, si_fragLimit=5,
+                         g_gameReviewPause=30, cg_hudStyle="classic")
         setup.write_text("".join(f"set {key} {value}\n" for key, value in rules.items())
                          + f"spawnServer {arena}\nexec {change.name}\n")
         host, log = launch(args, "client1", dict(settings, net_port=28990, net_serverDedicated=0,
                            model="kyle", ui_name="host"), ["+exec", setup.name])
         jobs.append(host)
         wait(host, log, "Server spawned on port 28990", timeout=420)
+        if args.team_notices or args.team_review:
+            settings["ui_team"] = "Strogg"
         peer, path = launch(args, "client2", dict(settings, net_port=28991, ui_name="observer",
                             model=observer[0], win_xpos=args.x + 440, win_ypos=210),
                             ["+connect", "127.0.0.1:28990"])
         jobs.append(peer)
+        if args.team_notices or args.team_review:
+            wait(host, log, "client 1 (observer^0) has identity", timeout=420, server=peer)
+            if args.team_review:
+                return check_team_review(arena, jobs, log, path, change)
+            return check_team_notices(arena, jobs, log, path, change)
         wait(host, log, "JKX_FFA_START slot=1 ", timeout=420, server=peer)
         wait(peer, path, re.compile(r"JKX_PLAYER_BODY slot=0 model=\S*kyle\S*"), timeout=420, server=host)
         if args.pause_feedback:
@@ -6245,6 +6309,8 @@ if __name__ == "__main__":
     scenario.add_argument("--reconnect", action="store_true")
     scenario.add_argument("--listen-defer", choices=("jk2", "jk3"), help="Release queued bodies via listen-server addbot")
     scenario.add_argument("--pause-feedback", choices=("jk2", "jk3"), help="Check pain cooldown through a match pause")
+    scenario.add_argument("--team-notices", choices=("jk2", "jk3"), help="Check private and team print recipients")
+    scenario.add_argument("--team-review", choices=("jk2", "jk3"), help="Check team membership through match review")
     scenario.add_argument("--style-travel", choices=("jk2", "jk3"), help="Carry two distinct saber styles across FFA maps")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
     parser.add_argument("--academy-restrictions", choices=("selective", "saber"))
@@ -6435,7 +6501,7 @@ if __name__ == "__main__":
         parser.error("--academy-contact requires --private-duel, --death-packs, --disarm, --scope, --respawn, --reconnect, --contact, --kick, --cartwheel, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --gait-fix, --idle-variation, --dual-throw, --lightning, --drain, --acrobatics, --landing, --use-repeat, --roll or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
-    if args.listen_defer or args.pause_feedback:
+    if args.listen_defer or args.pause_feedback or args.team_notices or args.team_review:
         if args.compile or args.hud or args.hud_arena or args.clients != 1 or args.academy_contact:
             parser.error("Listen scenarios use an existing FFA arena, one host and one observer")
         listen_defer(args)
