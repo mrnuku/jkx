@@ -927,3 +927,7 @@ Both SP titles keep local mounting and reset stale input on driver changes. Neit
 LLVM 23.1.7 Release through ba957b830 passed combat policy (including remote pose reset, Force row deadlines and mounted command gates), saber sweep, Raven text, RBSP, both campaign score profiles and the connection reply budget fixture. Linked and staged SHA-256 prefixes matched for the module (6570DFAA002D8D1B), client (4F58D533FED245D2) and dedicated server (54F8C1F3DF929CF6). Fresh diagnostics and staged formatting covered the changed paths.
 
 Pending grouped Vulkan checks include pose occlusion, observer correction, team row changes and held fire across input loss. The fixtures do not qualify live replication or V10 mobile replay.
+
+## G0 Academy public projection
+
+[Public settings](jkx-systems-source-inventory.md#g0-academy-duel-and-public-settings) use the existing server ping and accepted identity. Check server-only escaped output and repeated identities on reconnect. No new snapshot or connection fields.

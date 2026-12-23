@@ -3131,6 +3131,14 @@ def foundation_settings(args, jobs, settings, evidence):
         notice("g_blueteam", "Rebels", 1)
         notice("g_doWarmup", 0, 1)
         notice("g_autoMapCycle", 0, 1)
+        # G_UpdateCvars walks the table, not the command buffer. The
+        # automatic cycle change comes before warmup in both releases.
+        for name, role in roles.items():
+            lines = role.log.read_text(errors="replace").splitlines()
+            keys = ("g_autoMapCycle = 0", "g_doWarmup = 0", "g_redteam = Imperials", "g_blueteam = Rebels")
+            positions = [next(i for i, line in enumerate(lines) if line.endswith("Server: " + key)) for key in keys]
+            if positions != sorted(positions):
+                raise AssertionError((name, "incorrect setting announcement order", positions))
         joined(1 if outcast else 3)
         forecast(arena, arenas[-1])
         step("server", "set g_doWarmup 1", "set g_autoMapCycle 1", "set g_warmup 4", "waitMsec 500")

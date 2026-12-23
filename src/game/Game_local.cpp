@@ -1948,6 +1948,11 @@ const idDict* idGameLocal::SetUserInfo( int clientNum, const idDict &userInfo, b
 		const bool				 arena =
 			!isClient && ( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP );
 		idDict &accepted = idGameLocal::userInfo[ clientNum ];
+		const bool	   logInfo	= jkx::LogClientInfoJK3MP( variant, isClient, jkx::g_logClientInfo.GetBool( ) );
+		mpModLogLine_t previous;
+		if ( logInfo ) {
+			jkx::PublicClientInfoJK3MP( previous, accepted, jkx::SiegeJK3MP( ) );
+		}
 		if ( arena && !botManager.IsBot( clientNum ) && !jkx::ValidateUserInfoMP( variant, userInfo ) ) {
 			// Returning NULL would tell SendUserInfoBroadcast to publish the
 			// rejected input. Send the previous identity back to the owner too.
@@ -2087,6 +2092,9 @@ const idDict* idGameLocal::SetUserInfo( int clientNum, const idDict &userInfo, b
 		}
 
 		if ( !isClient ) {
+			if ( logInfo ) {
+				jkx::LogAcceptedInfoJK3MP( clientNum, accepted, previous.text );
+			}
 			// now mark this client in game
 			mpGame.EnterGame( clientNum );
 			// openQ4 MP-17: the userinfo that offers an identity can arrive after the
@@ -2518,6 +2526,9 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 			}
 			jkx::CleanUserNameMP( info );
 			jkx::FinishUserNameMP( userInfo, slot, slot, true, botManager.IsBot( slot ) );
+			if ( jkx::LogClientInfoJK3MP( GameVariant( ), isClient, jkx::g_logClientInfo.GetBool( ) ) ) {
+				jkx::LogAcceptedInfoJK3MP( slot, info, NULL );
+			}
 		}
 		jkx::UpdatePasswordMP( gameTitle, true );
 	}

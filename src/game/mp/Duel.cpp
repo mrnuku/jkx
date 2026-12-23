@@ -8,6 +8,8 @@
 #pragma hdrstop
 
 #include "../Game_local.h"
+#include "../jkx/jk3mp/DuelSettings.h"
+#include "../jkx/mp/ServerSettings.h"
 #include "Duel.h"
 
 bool rvDuelGameState::PowerDuel( ) {
@@ -250,9 +252,18 @@ void rvDuelGameState::AddPowerDuelPlayers( ) {
 
 /*
 ================
-rvDuelGameState::PromoteFromQueue
+DuelChallengerAllowed
 ================
 */
+static bool DuelChallengerAllowed( int slot ) {
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || gameLocal.mpGame.IsManagedMatch( ) ||
+		 botManager.IsBot( slot ) ) {
+		return true;
+	}
+	return jkx::DuelPingAllowedJK3MP( jkx::g_allowHighPingDuelist.GetBool( ),
+									  networkSystem->ServerGetClientPing( slot ) );
+}
+
 void rvDuelGameState::PromoteFromQueue( void ) {
 	int i;
 
@@ -261,12 +272,19 @@ void rvDuelGameState::PromoteFromQueue( void ) {
 			continue;
 		}
 
-		contenders[ i ] = queue[ 0 ];
+		int waiting = 0;
+		while ( waiting < queue.Num( ) && !DuelChallengerAllowed( queue[ waiting ] ) ) {
+			++waiting;
+		}
+		if ( waiting == queue.Num( ) ) {
+			return;
+		}
+		contenders[ i ] = queue[ waiting ];
 		if ( currentState == GAMEON ) {
 			// UpdateQueue checked the entity and its request to play this frame.
 			static_cast<idPlayer *>( gameLocal.entities[ contenders[ i ] ] )->forceRespawn = true;
 		}
-		queue.RemoveIndex( 0 );
+		queue.RemoveIndex( waiting );
 		idEntity *promoted = gameLocal.entities[ contenders[ i ] ];
 		if ( promoted && promoted->IsType( idPlayer::GetClassType() ) ) {
 			idPlayer *p = static_cast< idPlayer * >( promoted );
@@ -301,7 +319,7 @@ void rvDuelGameState::PreferHumanContenders( void ) {
 
 		int waiting = -1;
 		for ( int i = 0; i < queue.Num(); i++ ) {
-			if ( !botManager.IsBot( queue[ i ] ) ) {
+			if ( !botManager.IsBot( queue[ i ] ) && DuelChallengerAllowed( queue[ i ] ) ) {
 				waiting = i;
 				break;
 			}
