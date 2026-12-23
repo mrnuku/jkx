@@ -15,6 +15,8 @@
 #include "jkx/entity/Speaker.h"
 #include "jkx/jk3mp/SnapshotCull.h"
 #include "jkx/mp/entity/EffectRunner.h"
+#include "jkx/mp/vehicle/ArenaEmplaced.h"
+#include "jkx/jk3mp/vehicle/EWeb.h"
 #include "jkx/weapon/SaberMoveController.h"
 #include "physics/PhysicsTelemetry.h"
 // RAVEN BEGIN
@@ -2349,6 +2351,29 @@ void idGameLocal::ClientShowSnapshot( int clientNum ) const {
 	}
 }
 
+// A mount can be in the changed list and its owner in the unchanged
+// baseline, or vice versa. Resolve these links once both are installed,
+// before any command replay. Do not retry an exit on each predicted tic.
+static void CollectMountedGunMP( idList<int> &guns, const idEntity &entity ) {
+	if ( entity.IsType( jkxArenaEmplaced::Type ) || entity.IsType( jkxEWeb::Type ) ) {
+		guns.Append( gameLocal.GetSpawnId( &entity ) );
+	}
+}
+
+static void ResolveMountedUsersMP( const idList<int> &guns ) {
+	for ( int i = 0; i < guns.Num( ); ++i ) {
+		idEntityPtr<idEntity> ref;
+		if ( !ref.SetSpawnId( guns[ i ] ) ) {
+			continue;
+		}
+		idEntity *gun = ref.GetEntity( );
+		if ( gun && gun->IsType( jkxArenaEmplaced::Type ) ) {
+			static_cast<jkxArenaEmplaced *>( gun )->ResolveUser( );
+		} else if ( gun && gun->IsType( jkxEWeb::Type ) ) {
+			static_cast<jkxEWeb *>( gun )->ResolveUser( );
+		}
+	}
+}
 
 /*
 ================
@@ -2356,6 +2381,7 @@ idGameLocal::ReadSnapshot
 ================
 */
 bool idGameLocal::ClientReadSnapshot( int clientNum, int snapshotSequence, const int gameFrame, const int gameTime, const int dupeUsercmds, const int aheadOfServer, const idBitMsg &msg, bool readEntityInstances ) {
+	idList<int>				 mountedGuns;
 	int						i, entityDefNumber, numBitsRead;
 	idEntity				*ent;
 	idPlayer				*player, *spectated;
@@ -2534,6 +2560,7 @@ bool idGameLocal::ClientReadSnapshot( int clientNum, int snapshotSequence, const
 
 		// read the class specific data from the snapshot
 		ent->ReadFromSnapshot( deltaMsg );
+		CollectMountedGunMP( mountedGuns, *ent );
 		if ( deltaMsg.IsReadOverflowed() ) {
 			common->Warning( "ClientReadSnapshot: truncated entity state for %d (%s, %s)", i, ent->GetClassname(), ent->GetEntityDefName() );
 			freePendingSnapshot();
@@ -2788,6 +2815,7 @@ bool idGameLocal::ClientReadSnapshot( int clientNum, int snapshotSequence, const
 
 		// read the class specific data from the base state
 		ent->ReadFromSnapshot( deltaMsg );
+		CollectMountedGunMP( mountedGuns, *ent );
 		if ( deltaMsg.IsReadOverflowed() ) {
 			common->Warning( "ClientReadSnapshot: truncated baseline state for %d", ent->entityNumber );
 			pvs.FreeCurrentPVS( pvsHandle );
@@ -2835,6 +2863,7 @@ bool idGameLocal::ClientReadSnapshot( int clientNum, int snapshotSequence, const
 	}
 
 	// Publish the validated snapshot to the client history
+	ResolveMountedUsersMP( mountedGuns );
 	snapshot->next = clientSnapshots[clientNum];
 	clientSnapshots[clientNum] = snapshot;
 
@@ -2941,6 +2970,7 @@ staled the same way.
 ===============
 */
 bool idGameLocal::ClientReadServerDemoBaseline( int sequence, idFile *file ) {
+	idList<int> mountedGuns;
 	if ( !IsServerDemoPlaying() || IsRepeaterDemoPlaying() || isServer || localClientNum != MAX_CLIENTS ||
 		 file == NULL ) {
 		return false;
@@ -3081,6 +3111,7 @@ bool idGameLocal::ClientReadServerDemoBaseline( int sequence, idFile *file ) {
 			ent->GetPhysics()->LinkClip();
 		}
 		ent->ReadFromSnapshot( deltaMsg );
+		CollectMountedGunMP( mountedGuns, *ent );
 		if ( i < MAX_CLIENTS && !deltaMsg.IsReadOverflowed() && deltaMsg.ReadBits( 1 ) == 1 ) {
 			if ( !ent->IsType( idPlayer::GetClassType() ) ) {
 				common->Warning( "ClientReadServerDemoBaseline: non-player entity %d has player state", i );
@@ -3108,6 +3139,7 @@ bool idGameLocal::ClientReadServerDemoBaseline( int sequence, idFile *file ) {
 			return false;
 		}
 	}
+	ResolveMountedUsersMP( mountedGuns );
 	return true;
 }
 
@@ -6990,6 +7022,7 @@ idGameLocal::ReadNetworkInfo
 ===============
 */
 void idGameLocal::ReadNetworkInfo( int gameTime, idFile* file, int clientNum ) {
+	idList<int>		 mountedGuns;
 	int				i, j, num, numStates, stateSize;
 	snapshot_t		*snapshot, **lastSnap;
 	entityState_t	*entityState, **lastState;
@@ -7196,6 +7229,7 @@ void idGameLocal::ReadNetworkInfo( int gameTime, idFile* file, int clientNum ) {
 		
 			// read the class specific data from the snapshot
 			ent->ReadFromSnapshot( deltaMsg );
+			CollectMountedGunMP( mountedGuns, *ent );
 
 			// read the player state from player entities
 			if ( ent->entityNumber < MAX_CLIENTS ) {
@@ -7232,6 +7266,7 @@ void idGameLocal::ReadNetworkInfo( int gameTime, idFile* file, int clientNum ) {
 
 	// read the 'initial reliables' data
 	mpGame.ReadNetworkInfo( file, clientNum );
+	ResolveMountedUsersMP( mountedGuns );
 }
 
 /*

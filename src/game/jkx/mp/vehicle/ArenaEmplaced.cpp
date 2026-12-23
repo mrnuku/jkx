@@ -357,24 +357,25 @@ void jkxArenaEmplaced::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	msg.WriteFloat( aim.yaw );
 }
 
+bool jkxArenaEmplaced::ClientStale( ) {
+	Release( );
+	return idAnimatedEntity::ClientStale( );
+}
+
 void jkxArenaEmplaced::ResolveUser( ) {
-	// Snapshot order is independent of player creation. Retry only the
-	// advertised spawn generation and life, never a new occupant of a slot.
-	if ( !ownerSpawnId ) {
-		return;
-	}
 	idEntityPtr<idEntity> ref;
-	if ( !ref.SetSpawnId( ownerSpawnId ) ) {
-		return;
-	}
-	idEntity *candidate = ref.GetEntity( );
-	if ( candidate && candidate->IsType( jkxMultiplayerPlayer::Type ) && candidate->GetInstance( ) == GetInstance( ) ) {
+	idEntity			 *candidate = ownerSpawnId && ref.SetSpawnId( ownerSpawnId ) ? ref.GetEntity( ) : NULL;
+	if ( candidate && candidate->IsType( jkxMultiplayerPlayer::Type ) ) {
 		jkxMultiplayerPlayer *player = static_cast<jkxMultiplayerPlayer *>( candidate );
-		if ( player->predicted.life == ownerLife && player->health > 0 && !player->spectating ) {
+		if ( jkx::MountedUserMP( health, ownerLife, player->predicted.life, player->health, player->spectating,
+								 fl.networkStale || player->fl.networkStale,
+								 player->GetInstance( ) == GetInstance( ) ) ) {
 			occupant		 = player;
 			player->emplaced = this;
+			return;
 		}
 	}
+	Release( );
 }
 
 void jkxArenaEmplaced::ReadFromSnapshot( const idBitMsgDelta &msg ) {
@@ -390,12 +391,8 @@ void jkxArenaEmplaced::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		ownerSpawnId = incoming;
 		ownerLife	 = life;
 	}
-	ResolveUser( );
 }
 
 void jkxArenaEmplaced::ClientPredictionThink( ) {
-	if ( !occupant.GetEntity( ) ) {
-		ResolveUser( );
-	}
 	UpdateAppearance( );
 }

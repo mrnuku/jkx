@@ -12,6 +12,8 @@ public:
 	~jkxArenaEmplaced( ) override;
 	void Think( ) override;
 	void ClientPredictionThink( ) override;
+	bool ClientStale( ) override;
+	void ResolveUser( );
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
@@ -39,7 +41,6 @@ private:
 	void Event_Use( idEntity *activator );
 	void UpdateUser( );
 	void UpdateDamage( );
-	void ResolveUser( );
 	void UpdateAppearance( );
 	void Fire( jkxMultiplayerPlayer &player );
 	idAngles Aim( const idAngles &view ) const;

@@ -35,6 +35,13 @@ constexpr bool EmplacedExitMP( bool academy, int forward, float groundDistance )
 	return forward < 0 || ( academy && groundDistance > 32.0f );
 }
 
+// Check the installed state of both ends after resolving their spawn IDs.
+// Neither a new life nor a stale replica can inherit a riding command.
+constexpr bool MountedUserMP( int gunHealth, int ownerLife, int life, int health, bool spectating, bool stale,
+							  bool sameInstance ) {
+	return gunHealth > 0 && ownerLife == life && health > 0 && !spectating && !stale && sameInstance;
+}
+
 constexpr float EmplacedPitchMP( float pitch ) {
 	return pitch > 40.0f ? 40.0f : pitch;
 }

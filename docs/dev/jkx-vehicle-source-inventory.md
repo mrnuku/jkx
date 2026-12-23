@@ -1110,3 +1110,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### N2 animal steering
 
 Academy SP follows the moving leader's previous point with a raised hull probe. The neighborhood limit applies before filtering the actor list. The distant route remains eligible while the leader stands still. Shared campaign steering owns approach and obstruction response, and native AAS supplies walkable terrain. Retest group spacing, leader changes and release after dismount in the vehicle arena with the N9 gameplay batch. No mount, combat or save credit changes.
+
+## R5 control boundary
+
+Fixed emplacements share mounted user validation. They have no independent movement state. V0/V1 must provide the mobile pilot and passenger snapshot inputs before the V10 transfer and ejection checks in [R5 rider command routing](jkx-network-source-inventory.md#r5-rider-command-routing). SP save ownership stays local to the controller.

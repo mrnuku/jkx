@@ -3,6 +3,7 @@
 #include "ScoreRowsTest.inl"
 #include "SiegeStatsTest.inl"
 #include "TeamPrintTest.inl"
+#include "VehicleReplayTest.inl"
 #include "RemotePoseTest.inl"
 #include "src/game/jkx/mp/Seeing.h"
 static_assert( !jkx::SightDepthMP( 1 ) && jkx::SightDepthMP( 2 ) );

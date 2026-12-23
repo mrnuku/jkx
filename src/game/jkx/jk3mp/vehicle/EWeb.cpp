@@ -2,6 +2,7 @@
 #include "../../../Weapon.h"
 #include "../../../Projectile.h"
 #include "../../mp/Player.h"
+#include "../../mp/vehicle/EmplacedPolicy.h"
 #include "../ExPhysics.h"
 #include "EWeb.h"
 #include "EWebPolicy.h"
@@ -177,15 +178,30 @@ void jkxEWeb::Attach( jkxMultiplayerPlayer &player ) {
 	GetPhysics( )->GetClipModel( )->SetOwner( &player );
 }
 
+void jkxEWeb::ClearUser( ) {
+	// Either side may have been replaced before this gun receives its
+	// removal. Never clear a newer gun's binding on the same player.
+	if ( !ownerSpawnId ) {
+		return;
+	}
+	idEntityPtr<idEntity> ref;
+	idEntity			 *player = ref.SetSpawnId( ownerSpawnId ) ? ref.GetEntity( ) : NULL;
+	if ( player && player->spawnArgs.GetInt( "using_eweb" ) == gameLocal.GetSpawnId( this ) ) {
+		player->spawnArgs.Delete( "using_eweb" );
+	}
+	if ( GetPhysics( )->GetNumClipModels( ) ) {
+		GetPhysics( )->GetClipModel( )->SetOwner( NULL );
+	}
+	ownerSpawnId = 0;
+	ownerLife	 = 0;
+}
+
 void jkxEWeb::Disattach( ) {
 	if ( removed ) {
 		return;
 	}
-	removed						 = true;
-	jkxMultiplayerPlayer *player = ResolveOwner( );
-	if ( player && player->spawnArgs.GetInt( "using_eweb" ) == gameLocal.GetSpawnId( this ) ) {
-		player->spawnArgs.Delete( "using_eweb" );
-	}
+	removed = true;
+	ClearUser( );
 	GetPhysics( )->SetContents( 0 );
 	fl.takedamage = false;
 	Hide( );
@@ -195,10 +211,7 @@ void jkxEWeb::Disattach( ) {
 }
 
 jkxEWeb::~jkxEWeb( ) {
-	jkxMultiplayerPlayer *player = ResolveOwner( );
-	if ( player && player->spawnArgs.GetInt( "using_eweb" ) == gameLocal.GetSpawnId( this ) ) {
-		player->spawnArgs.Delete( "using_eweb" );
-	}
+	ClearUser( );
 }
 
 void jkxEWeb::Command( jkxMultiplayerPlayer &player, usercmd_t &cmd ) {
@@ -211,9 +224,12 @@ void jkxEWeb::Command( jkxMultiplayerPlayer &player, usercmd_t &cmd ) {
 	const idVec3 origin = body->GetOrigin( );
 	gameLocal.TraceBounds( &player, ground, origin, origin - idVec3( 0, 0, 4096 ), body->GetBounds( ), MASK_SOLID,
 						   &player );
-	if ( cmd.forwardmove < 0 || ( ground.endpos - origin ).Length( ) > 32 ) {
+	if ( jkx::EmplacedExitMP( true, cmd.forwardmove, ( ground.endpos - origin ).Length( ) ) ) {
 		if ( gameLocal.isServer ) {
 			gun->Disattach( );
+		} else {
+			// Predict the user's exit only. The server still owns the gun.
+			gun->ClearUser( );
 		}
 		return;
 	}
@@ -431,9 +447,14 @@ void jkxEWeb::WriteToSnapshot( idBitMsgDelta &msg ) const {
 }
 
 void jkxEWeb::ReadFromSnapshot( const idBitMsgDelta &msg ) {
-	ownerSpawnId = msg.ReadLong( );
-	ownerLife	 = msg.ReadLong( );
-	health		 = msg.ReadLong( );
+	const int incoming = msg.ReadLong( );
+	const int life	   = msg.ReadLong( );
+	if ( incoming != ownerSpawnId || life != ownerLife ) {
+		ClearUser( );
+		ownerSpawnId = incoming;
+		ownerLife	 = life;
+	}
+	health = msg.ReadLong( );
 	idVec3 position;
 	for ( int i = 0; i < 3; ++i ) {
 		position[ i ] = msg.ReadFloat( );
@@ -451,14 +472,27 @@ void jkxEWeb::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 }
 
-void jkxEWeb::ClientPredictionThink( ) {
-	if ( removed ) {
-		return;
-	}
-	if ( jkxMultiplayerPlayer *player = ResolveOwner( ) ) {
+bool jkxEWeb::ClientStale( ) {
+	ClearUser( );
+	return idAnimatedEntity::ClientStale( );
+}
+
+void jkxEWeb::ResolveUser( ) {
+	jkxMultiplayerPlayer *player = ResolveOwner( );
+	if ( !removed && player &&
+		 jkx::MountedUserMP( health, ownerLife, player->predicted.life, player->health, player->spectating,
+							 fl.networkStale || player->fl.networkStale, player->GetInstance( ) == GetInstance( ) ) ) {
 		if ( Current( *player ) != this ) {
 			Attach( *player );
 		}
+	} else {
+		ClearUser( );
+	}
+}
+
+void jkxEWeb::ClientPredictionThink( ) {
+	if ( removed ) {
+		return;
 	}
 	UpdateAnimation( );
 	Present( );

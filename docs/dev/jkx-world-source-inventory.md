@@ -4785,3 +4785,7 @@ Both arenas now consult [pair authority](jkx-modes-source-inventory.md#private-d
 ## R4 match data
 
 [R4 team notices](jkx-network-source-inventory.md#team-notices) revisits world.target-print. Keep both local campaign paths. In multiplayer an observer never acquires the followed team. Check a temporary death view and a team switch separately. The converter already maps every authored Academy target key.
+
+## R5 mounted correction
+
+Raven JK2MP bg_pmove.c 4280 releases a fixed gun on backward input. Academy bg_pmove.c 10078 also tests a drop beyond 32 units, as does EWebThink in g_items.c 1789–1811. OpenJK retains those distinctions. Both arena gun paths and Academy E-Web now release local command ownership during replay and validate the reciprocal link after snapshot installation. See [R5 rider command routing](jkx-network-source-inventory.md#r5-rider-command-routing). Check stale removal, reused slots, rejected exits and the exact drop boundary separately from damage.

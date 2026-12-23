@@ -3566,9 +3566,9 @@ void jkxMultiplayerPlayer::EmplacedCommand( idPhysics_Player &physics, usercmd_t
 		groundDistance = ( trace.endpos - origin ).Length( );
 	}
 	if ( jkx::EmplacedExitMP( academy, cmd.forwardmove, groundDistance ) ) {
-		if ( !gameLocal.isClient ) {
-			LeaveEmplaced( );
-		}
+		// Pmove drops emplacedIndex for the remaining commands in this
+		// replay. The next installed snapshot can restore a rejected exit.
+		LeaveEmplaced( );
 		return;
 	}
 	cmd.forwardmove = 0;

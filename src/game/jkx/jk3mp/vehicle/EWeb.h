@@ -17,6 +17,8 @@ public:
 	~jkxEWeb( ) override;
 	void Think( ) override;
 	void ClientPredictionThink( ) override;
+	bool ClientStale( ) override;
+	void ResolveUser( );
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
@@ -29,6 +31,7 @@ public:
 private:
 	static bool Create( jkxMultiplayerPlayer &player );
 	void Attach( jkxMultiplayerPlayer &player );
+	void ClearUser( );
 	void Disattach( );
 	void SetBoneAnim( int clip, int startTime );
 	void SetBoneAngles( );
