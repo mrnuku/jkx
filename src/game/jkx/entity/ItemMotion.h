@@ -1,10 +1,12 @@
 #pragma once
 
 class idEntity;
+class idItem;
 
 namespace jkx {
 
 bool NoDrop( idEntity &entity, const idVec3 &origin );
+void WakeDropSP( idItem &item );
 
 constexpr float DROP_ITEM_RADIUS = 15.0f;
 

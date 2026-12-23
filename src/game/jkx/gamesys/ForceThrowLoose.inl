@@ -106,6 +106,14 @@ static bool ThrowLooseTarget( idPlayer &player, idEntity &entity, bool pull, int
 			static_cast<jkxSeveredLimb &>( entity ).ThrowSP( velocity, yaw );
 		} else {
 			if ( item ) {
+				entity.spawnArgs.SetBool( "itemThrown", true );
+				entity.spawnArgs.Delete( "itemFlightTime" );
+				if ( entity.spawnArgs.FindKey( "corpse_key" ) ) {
+					entity.spawnArgs.SetFloat( "physicsBounce", 0.0f );
+					if ( !entity.spawnArgs.GetBool( "spin" ) ) {
+						entity.BecomeInactive( TH_THINK );
+					}
+				}
 				entity.spawnArgs.Delete( "corpse_key" );
 				physics->SetGravity( gameLocal.GetCurrentGravity( &entity ) );
 			}
@@ -134,6 +142,12 @@ static bool ThrowMissileSP( idPlayer &player, idProjectile &missile, bool pull, 
 	idVec3		 velocity = physics->GetLinearVelocity( );
 	const bool	 resting  = missile.IsType( jkxThermalProjectile::Type ) &&
 							( !missile.IsMovingMissile( ) || missile.spawnArgs.GetBool( "thermalRolling" ) );
+	jkxThermalProjectile *thermal = missile.IsType( jkxThermalProjectile::Type ) && !resting
+										? static_cast<jkxThermalProjectile *>( &missile )
+										: NULL;
+	if ( thermal ) {
+		velocity = thermal->FlightDeltaSP( );
+	}
 	const jkx::missileThrowSP_t action = jkx::MissileThrowSP( pull, resting, velocity * ( origin - point ) );
 	if ( action == jkx::missileThrowSP_t::Toss ) {
 		return ThrowLooseTarget( player, missile, pull, rank );
@@ -150,7 +164,11 @@ static bool ThrowMissileSP( idPlayer &player, idProjectile &missile, bool pull, 
 		static_cast<jkxDeployedCharge &>( missile ).ForcePushSP( );
 	}
 	if ( action == jkx::missileThrowSP_t::Accelerate ) {
-		physics->SetLinearVelocity( velocity * 1.25f );
+		if ( thermal ) {
+			thermal->AccelerateSP( );
+		} else {
+			physics->SetLinearVelocity( velocity * 1.25f );
+		}
 		return true;
 	}
 	const float		speed	 = velocity.Normalize( );
@@ -162,5 +180,8 @@ static bool ThrowMissileSP( idPlayer &player, idProjectile &missile, bool pull, 
 		player.spawnArgs.GetInt( "saber_defense" ), saber ? saber->HeldMoves( ).Current( ) : jkx::LS_READY,
 		saber != NULL, player.spawnArgs.GetBool( "saber_inflight" ), false );
 	missile.RedirectForceMissile( player, outgoing, speed );
+	if ( thermal ) {
+		thermal->StartFlightSP( gameLocal.time - 10 );
+	}
 	return true;
 }

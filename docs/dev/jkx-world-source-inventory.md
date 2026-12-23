@@ -4801,3 +4801,5 @@ Both arena and campaign effect imports consume [ordered media values](jkx-system
 See [G2 campaign rebound clock](jkx-systems-source-inventory.md#g2-campaign-rebound-clock) for moving drops, gravity changes and the saved limb contact interval.
 
 See [G0 arena world settings](jkx-systems-source-inventory.md#g0-arena-world-settings) for worldspawn defaults and unchanged campaign and instance paths.
+
+See [G2 campaign segment sampling](jkx-systems-source-inventory.md#g2-campaign-segment-sampling) for item flight, thermal Force redirection and native trajectory consumers.

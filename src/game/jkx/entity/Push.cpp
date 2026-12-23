@@ -5,6 +5,7 @@
 #include "MapShooterPolicy.h"
 #include "TargetPolicy.inl"
 #include "../weapon/SaberBlade.h"
+#include "../weapon/ThermalProjectile.h"
 
 static const idEventDef EV_PushAim( "<jkxPushAim>" );
 static const idEventDef EV_PushCheckClear( "<jkxPushCheckClear>" );
@@ -276,6 +277,9 @@ bool jkxPush::ApplyTouch( idEntity *other ) {
 		// a one-shot nor start a wait, and stopped movers are not launched.
 		if ( !physics.IsType( idPhysics_Parametric::Type ) && physics.GetLinearVelocity( ).LengthSqr( ) ) {
 			physics.SetLinearVelocity( origin2 );
+			if ( !gameLocal.isMultiplayer && other->IsType( jkxThermalProjectile::Type ) ) {
+				static_cast<jkxThermalProjectile *>( other )->StartFlightSP( gameLocal.time );
+			}
 			return true;
 		}
 		return false;

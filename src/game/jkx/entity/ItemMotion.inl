@@ -1,9 +1,23 @@
 #include "ItemMotion.h"
 #include "ObjectMotion.h"
 #include "../mp/ObjectTrajectory.h"
+#include "../sp/ItemFlight.h"
 
 static bool MovingDrop( const idItem &item ) {
-	return item.spawnArgs.GetBool( "dropped" ) && item.GetGameTitle( ) != jkx::TITLE_UNSET;
+	// Force can also move rack goods, map pickups and corpse keys. Preserve
+	// their pickup identity instead of marking them as weapon drops.
+	return ( item.spawnArgs.GetBool( "dropped" ) ||
+			 ( !gameLocal.isMultiplayer && item.spawnArgs.GetBool( "itemThrown" ) ) ) &&
+		   item.GetGameTitle( ) != jkx::TITLE_UNSET;
+}
+
+void jkx::WakeDropSP( idItem &item ) {
+	if ( !item.IsHidden( ) && !item.GetBindMaster( ) && item.GetPhysics( )->IsAtRest( ) && MovingDrop( item ) &&
+		 gameLocal.GetCurrentGravityInfoIndex( &item ) < 0 ) {
+		// Schedule a single evaluation. Activate() on the body itself would
+		// clear the resting flag before RunItem could issue the zero-G drift.
+		item.BecomeActive( TH_PHYSICS );
+	}
 }
 
 static bool DropBounds( const idItem &item, idBounds &bounds ) {
@@ -56,6 +70,7 @@ void idItem::RunItem( ) {
 	}
 
 	idPhysics *body = GetPhysics( );
+	const idVec3 oldGravity = body->GetGravity( );
 	// Campaign G_RunItem samples the current gravity even after launch.
 	// Leave arena drops on DEFAULT_GRAVITY and keep local gravity volumes.
 	if ( !gameLocal.isMultiplayer ) {
@@ -67,6 +82,9 @@ void idItem::RunItem( ) {
 	const idVec3 gravity = body->GetGravity( );
 	const bool weightless = !gameLocal.isMultiplayer && gravity == vec3_origin;
 	if ( body->IsAtRest( ) ) {
+		if ( !gameLocal.isMultiplayer ) {
+			spawnArgs.Delete( "itemFlightTime" );
+		}
 		if ( weightless ) {
 			// In SP, losing gravity gives a resting pickup a small drift.
 			idVec3 drift;
@@ -83,8 +101,32 @@ void idItem::RunItem( ) {
 	}
 
 	const idVec3 start = body->GetOrigin( );
-	const idVec3 incoming = body->GetLinearVelocity( );
+	idVec3		 incoming  = body->GetLinearVelocity( );
 	const idMat3 axis = body->GetAxis( );
+	const int	 frame	   = gameLocal.time - gameLocal.previousTime;
+	idVec3		 sweepBias = vec3_origin;
+	if ( !gameLocal.isMultiplayer && frame > 0 ) {
+		if ( GetBindMaster( ) || gameLocal.GetCurrentGravityInfoIndex( this ) >= 0 ||
+			 gameLocal.LiquidContentsAtPoint( start, this ) ) {
+			// Native local fields and buoyancy interrupt the free-flight segment.
+			spawnArgs.Delete( "itemFlightTime" );
+		} else {
+			// The body already saves its position, velocity and previous gravity.
+			// Only the segment epoch is needed to resample both from Raven's base.
+			int epoch;
+			if ( !spawnArgs.GetInt( "itemFlightTime", "0", epoch ) || epoch > gameLocal.previousTime ) {
+				epoch = gameLocal.previousTime;
+				spawnArgs.SetInt( "itemFlightTime", epoch );
+			}
+			const float	 age	= MS2SEC( gameLocal.previousTime - epoch );
+			const idVec3 change = gravity - oldGravity;
+			incoming			= jkx::GravityDelta( incoming, change, age );
+			sweepBias			= jkx::ItemSweepBiasSP( gravity, change, age, MS2SEC( frame ) );
+			if ( sweepBias != vec3_origin || change != vec3_origin ) {
+				body->SetLinearVelocity( incoming + sweepBias );
+			}
+		}
+	}
 	// Capture the first native collision only for this step. Resolve it
 	// after Evaluate has finished writing the particle or rigid body state.
 	trace_t contact;
@@ -93,8 +135,13 @@ void idItem::RunItem( ) {
 	RunPhysics( );
 	itemContact = NULL;
 	if ( contact.fraction >= 1.0f ) {
+		if ( sweepBias != vec3_origin && !body->IsAtRest( ) ) {
+			// The correction was only for the sweep, never for the next impulse.
+			body->SetLinearVelocity( body->GetLinearVelocity( ) - sweepBias );
+		}
 		if ( weightless ) {
 			body->SetLinearVelocity( body->GetLinearVelocity( ) * 0.975f );
+			spawnArgs.Delete( "itemFlightTime" );
 		}
 		return;
 	}
@@ -104,7 +151,9 @@ void idItem::RunItem( ) {
 		gameLocal.Contents( this, start, body->GetClipModel( ), axis, body->GetClipMask( ), this );
 	const int elapsed = static_cast<int>( ( gameLocal.time - gameLocal.previousTime ) * contact.fraction );
 	const idVec3 velocity = jkx::GravityDelta( incoming, gravity, MS2SEC( elapsed ) );
-	const idVec3 outgoing = jkx::BounceItem( velocity, contact.c.normal, spawnArgs.GetFloat( "physicsBounce" ) );
+	const bool	 mapItem  = !gameLocal.isMultiplayer && !spawnArgs.GetBool( "dropped" );
+	const idVec3 outgoing =
+		jkx::BounceItem( velocity, contact.c.normal, spawnArgs.GetFloat( "physicsBounce", mapItem ? "0.5" : "0" ) );
 	switch ( jkx::ItemContact( gameLocal.isMultiplayer, noDrop, embedded, contact.c.normal.z, outgoing.z ) ) {
 	case jkx::itemContact_t::Remove:
 		trigger->SetContents( 0 );
@@ -120,6 +169,9 @@ void idItem::RunItem( ) {
 			jkx::GravityDelta( incoming, gravity, MS2SEC( gameLocal.time - gameLocal.previousTime ) ) );
 		return;
 	case jkx::itemContact_t::Settle:
+		if ( !gameLocal.isMultiplayer ) {
+			spawnArgs.Delete( "itemFlightTime" );
+		}
 		SetOrigin( jkx::RestItem( contact.endpos, gameLocal.isMultiplayer ) );
 		if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.GetBool( "saberDrop" ) ) {
 			// OpenJK keeps the hilt pitch when aligning the pickup to the floor.
@@ -134,6 +186,9 @@ void idItem::RunItem( ) {
 		}
 		break;
 	case jkx::itemContact_t::Bounce:
+		if ( !gameLocal.isMultiplayer ) {
+			spawnArgs.SetInt( "itemFlightTime", gameLocal.time );
+		}
 		SetOrigin( contact.endpos + contact.c.normal );
 		body->SetAngularVelocity( vec3_origin );
 		body->SetLinearVelocity( outgoing );

@@ -1223,3 +1223,5 @@ Both MP variants retain levitation and saber skills, with Push reserved for a sa
 The Academy activation gates from `29667664f` and `8c9435e1f` now consult named saber restrictions separately from the server gesture switch. Preserve separate Push and Pull requests for SP players and Jedi. MP uses the arena power order including team powers. Existing stop paths do not reapply a start restriction. Outcast does not consult Academy equipment. See [S0 checks and dependencies](jkx-saber-source-inventory.md#s0-hilt-configuration).
 
 See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-campaign-channel-and-mode-settings) for split requests, combat gates and unchanged arena paths.
+
+See [G2 campaign segment sampling](jkx-systems-source-inventory.md#g2-campaign-segment-sampling) for item flight, thermal Force redirection and native trajectory consumers.
