@@ -51,6 +51,8 @@ See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-i
 
 [Academy vehicle impacts](jkx-vehicle-source-inventory.md#posed-impact-and-ramp-traversal) measure target health and primary reserve separately.
 
+[Vehicle contact](jkx-vehicle-source-inventory.md#v2-vehicle-hulls-and-impacts) separates the campaign throw from extra direct knockback. The server attributes arena damage to the pilot or the unoccupied mount.
+
 [Legacy walker arms](jkx-vehicle-source-inventory.md#legacy-walker-component-state) preserve the independent joint thresholds and native render mask across reload.
 
 ### Academy runtime ownership

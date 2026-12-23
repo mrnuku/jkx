@@ -1488,6 +1488,7 @@ static bool WriteArenaVehicleKeys( mapWriter_t &out, const entityView_t &entitie
 	static const char *const fields[][ 2 ] = { { "NPC_target", "vehicle_death_target" },
 											   { "dmg", "vehicle_damage" },
 											   { "speed", "vehicle_speed" },
+											   { "team", "npc_map_team" },
 											   { "teamowner", "teamowner" },
 											   { "teamnodmg", "teamnodmg" },
 											   { "showhealth", "showhealth" },

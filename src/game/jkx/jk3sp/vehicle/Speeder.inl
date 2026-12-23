@@ -200,82 +200,167 @@ void jkxMount::SaberDamageJK3( idActor &attacker, const idVec3 &dir, const char 
 	jkxSeveredLimb::DetachSpeederFront( *this, incoming );
 }
 
-bool jkxMount::Collide( const trace_t &collision, const idVec3 &velocity ) {
-	if ( spawnArgs.GetBool( "trace_vehicle" ) && collision.c.entityNum < ENTITYNUM_WORLD ) {
-		const idEntity *other = gameLocal.entities[ collision.c.entityNum ];
-		if ( other && other->IsType( jkxMount::Type ) ) {
-			gameLocal.Printf( "trafficContact %d %s %s\n", gameLocal.time, GetName( ), other->GetName( ) );
-		}
+#include "Impact.h"
+#include "../../weapon/SpecialContact.h"
+
+bool jkxMount::CollideJK3SP( const trace_t &collision, const idVec3 &velocity ) {
+	const int number = collision.c.entityNum;
+	idEntity *other	 = number >= 0 && number <= ENTITYNUM_WORLD ? gameLocal.entities[ number ] : NULL;
+	if ( !other || other == this ) {
+		return false;
 	}
+	jkxMount *mount = other->IsType( jkxMount::Type ) ? static_cast<jkxMount *>( other ) : NULL;
+	if ( mount && spawnArgs.GetBool( "trace_vehicle" ) ) {
+		gameLocal.Printf( "trafficContact %d %s %s\n", gameLocal.time, GetName( ), other->GetName( ) );
+	}
+
 	// Use actual momentum entering the native physics step. A throttle command
 	// held against a wall cannot generate a new high speed impact every tick.
-	const bool uncontrolled = spawnArgs.FindKey( "outOfControlVelocity" ) != NULL;
-	const bool spinning		= uncontrolled && spawnArgs.GetBool( "vehSpinning" );
-	if ( collision.c.entityNum == ENTITYNUM_WORLD && ( HasDrivers( ) || uncontrolled ) && ( health > 0 || spinning ) &&
-		 !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
-		const float closing	  = -( approachVelocity * collision.c.normal );
-		const float vehSpeed  = approachVelocity.Length( );
-		const float magnitude = vehSpeed * spawnArgs.GetFloat( "veh_mass" ) / 50.0f;
-		if ( closing > 0 && magnitude >= 80.0f && gameLocal.time > spawnArgs.GetInt( "impactDebounce" ) ) {
-			spawnArgs.SetInt( "impactDebounce", gameLocal.time + 200 );
-			idActor	   *pilot	   = GetPosition( 0 )->GetDriver( );
-			const bool	player	   = pilot && pilot->IsType( idPlayer::Type );
-			const bool	turbo	   = gameLocal.time < turboTime;
-			const float hitPercent = closing / vehSpeed;
-			const float toughness  = spawnArgs.GetFloat( "veh_toughness" ) * ( uncontrolled ? 0.01f
-																			   : player		? 1.5f
-																							: 1.0f );
-			float		damage = jkx::SpeederImpact( magnitude, hitPercent, collision.c.normal.z, toughness, turbo );
-			if ( !uncontrolled && hitPercent > 0.9f && vehSpeed > 300 &&
-				 gameLocal.time - spawnArgs.GetInt( "lastImpact" ) > 2000 ) {
-				spawnArgs.SetInt( "lastImpact", gameLocal.time );
-				idPlayer *local = gameLocal.GetLocalPlayer( );
-				if ( player ? ( hitPercent > 0.99f && vehSpeed > 1000 && !gameLocal.random.RandomInt( 31 ) ) ||
-								  ( hitPercent > 0.999f && turbo )
-							: local && local->IsInVehicle( ) &&
-								  ( local->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).Length( ) < 800 &&
-								  ( turbo || !gameLocal.random.RandomInt( 2 ) || hitPercent > 0.999f ) ) {
-					damage = 100000;
+	const float mass		 = spawnArgs.GetFloat( "veh_mass" );
+	const float speed		 = approachVelocity.Length( );
+	const bool	uncontrolled = spawnArgs.FindKey( "outOfControlVelocity" ) != NULL;
+	if ( !jkx::VehicleContactJK3SP( speed, mass ) ||
+		 ( health <= 0 && !( uncontrolled && spawnArgs.GetBool( "vehSpinning" ) ) ) ) {
+		return false;
+	}
+	const bool animal = !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
+	if ( !animal && mount && mount->health > 0 &&
+		 !idStr::Icmp( spawnArgs.GetString( "sourceBlock" ), mount->spawnArgs.GetString( "sourceBlock" ) ) ) {
+		// Either participant can report the collision. Keep the one-contact
+		// marker on the attacker even when the victim moved first.
+		jkxMount *attacker = spawnArgs.GetInt( "ramFrames" ) ? this : mount;
+		jkxMount *victim   = attacker == this ? mount : this;
+		const int frames   = attacker->spawnArgs.GetInt( "ramFrames" );
+		const int victimId = gameLocal.GetSpawnId( victim );
+		if ( frames && attacker->spawnArgs.GetInt( "ramVictim" ) != victimId ) {
+			idVec3 toward = victim->physicsObj.GetOrigin( ) - attacker->physicsObj.GetOrigin( );
+			toward.Normalize( );
+			if ( idMath::Fabs( toward * victim->viewAngles.ToMat3( )[ 1 ] ) > 0.25f ) {
+				attacker->spawnArgs.SetInt( "ramVictim", victimId );
+				const idVec3 left = idAngles( 0, victim->viewAngles.yaw, 0 ).ToMat3( )[ 1 ];
+				jkx::ContactThrowSP( *victim, frames > 0 ? -left : left, 250.0f );
+				if ( attacker->spawnArgs.GetBool( "trace_vehicle" ) ) {
+					gameLocal.Printf( "ramHit %d %s victim=%s\n", gameLocal.time, attacker->GetName( ),
+									  victim->GetName( ) );
 				}
 			}
-			if ( damage > 10 ) {
+		}
+	}
+
+	const bool	  world	  = number == ENTITYNUM_WORLD;
+	const bool	  client  = other->IsType( idActor::Type );
+	const idVec3 &normal  = collision.c.normal;
+	const float	  closing = -( approachVelocity * normal );
+	if ( closing <= 0.0f ) {
+		return false;
+	}
+	bool	   glass   = false;
+	const bool fragile = !world && jkx::EasyBrushImpact( jkx::gameVariant_t::JK3SP, *other, glass );
+	float	   magnitude =
+		jkx::VehicleMagnitudeJK3SP( speed, mass, gameLocal.time - spawnArgs.GetInt( "vehLastGroundTime" ), fragile );
+	if ( magnitude <= 0.0f ) {
+		return false;
+	}
+	const float toughness = spawnArgs.GetFloat( "veh_toughness" );
+	idActor	   *pilot	  = GetPosition( 0 )->GetDriver( );
+	if ( !animal ) {
+		// Raven debounces the crash, not the force transmitted to another
+		// entity. The latter uses unscaled momentum during the cooldown.
+		if ( magnitude >= 80.0f && gameLocal.time > spawnArgs.GetInt( "impactDebounce" ) ) {
+			spawnArgs.SetInt( "impactDebounce", gameLocal.time + 200 );
+			const bool	player	   = pilot && pilot->IsType( idPlayer::Type );
+			const bool	turbo	   = gameLocal.time < turboTime;
+			const float hit		   = closing / speed;
+			const float resistance = jkx::VehicleResistanceJK3SP( toughness, uncontrolled, player, client );
+			magnitude = jkx::SpeederImpact( magnitude, hit, client ? 0.0f : normal.z, resistance, !client && turbo );
+			bool	  fatal = false;
+			idPlayer *local = gameLocal.GetLocalPlayer( );
+			if ( !client ) {
+				fatal = jkx::TerminalImpactJK3SP( !pilot, uncontrolled, hit, speed, normal.z, approachVelocity.z );
+				if ( hit > 0.9f && gameLocal.time - spawnArgs.GetInt( "lastImpact" ) > 2000 && speed > 300 ) {
+					spawnArgs.SetInt( "lastImpact", gameLocal.time );
+					if ( player
+							 ? ( hit > 0.99f && speed > 1000 && !gameLocal.random.RandomInt( 31 ) ) ||
+								   ( hit > 0.999f && turbo )
+							 : local && local->IsInVehicle( ) &&
+								   ( local->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).Length( ) < 800 &&
+								   ( turbo || !gameLocal.random.RandomInt( 2 ) || hit > 0.999f ) ) {
+						fatal = true;
+					}
+				}
+				if ( fatal ) {
+					magnitude = 100000.0f;
+				}
+			}
+			if ( magnitude > 10 ) {
 				spawnArgs.SetBool( "vehCrashing", true );
 			}
-			if ( damage >= 1 ) {
-				const bool impactDie =
-					uncontrolled && ( hitPercent > 0.5f || collision.c.normal.z < 0.5f || approachVelocity.z < -50.0f );
-				Damage( gameLocal.world, gameLocal.world, collision.c.normal, "damage_moverCrush", damage,
-						INVALID_JOINT );
-				if ( impactDie && health <= 0 ) {
+			if ( magnitude >= 1 ) {
+				idEntity *credit = local ? static_cast<idEntity *>( local ) : gameLocal.world;
+				Damage( credit, credit, vec3_origin, "damage_impact", int( magnitude ), INVALID_JOINT );
+				if ( fatal && health <= 0 ) {
 					CancelEvents( &EV_MountDeathUpdate );
-					PostEventMS( &EV_MountDeathUpdate, 0, gameLocal.world, gameLocal.world, int( damage ),
-								 collision.c.normal, INVALID_JOINT );
+					PostEventMS( &EV_MountDeathUpdate, 0, credit, credit, int( magnitude ), normal, INVALID_JOINT );
 				}
 				if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 					gameLocal.Printf( "impact %d %s speed=%.1f hit=%.3f damage=%d health=%d\n", gameLocal.time,
-									  GetName( ), vehSpeed, hitPercent, int( damage ), health );
+									  GetName( ), speed, hit, int( magnitude ), health );
 				}
 			}
 		}
-		return false;
+		if ( mount && team == mount->team ) {
+			magnitude /= 25.0f;
+		}
 	}
-	const int frames = spawnArgs.GetInt( "ramFrames" );
-	idEntity *hit	 = gameLocal.entities[ collision.c.entityNum ];
-	if ( frames && hit && hit->IsType( jkxMount::Type ) && hit->health > 0 &&
-		 !idStr::Icmp( spawnArgs.GetString( "sourceBlock" ), hit->spawnArgs.GetString( "sourceBlock" ) ) &&
-		 spawnArgs.GetInt( "ramVictim" ) != gameLocal.GetSpawnId( hit ) ) {
-		jkxMount *victim = static_cast<jkxMount *>( hit );
-		idVec3	  toward = victim->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
-		toward.Normalize( );
-		const idVec3 side = victim->viewAngles.ToForward( ).Cross( idVec3( 0, 0, 1 ) );
-		if ( idMath::Fabs( toward * side ) > 0.25f ) {
-			spawnArgs.SetInt( "ramVictim", gameLocal.GetSpawnId( hit ) );
-			victim->GetPhysics( )->SetLinearVelocity( victim->GetPhysics( )->GetLinearVelocity( ) +
-													  side * ( frames > 0 ? 250.0f : -250.0f ) );
-			if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
-				gameLocal.Printf( "ramHit %d %s victim=%s\n", gameLocal.time, GetName( ), hit->GetName( ) );
+
+	const idClipModel *clip			= other->GetPhysics( )->GetClipModel( );
+	const bool		   architecture = !glass && ( other->spawnArgs.GetBool( "breakable" ) ||
+												  ( clip && !clip->IsTraceModel( ) && !clip->IsRenderModel( ) ) );
+	float			   force		= 0.0f;
+	if ( !world && magnitude >= 100.0f ) {
+		const idVec3 forward   = approachVelocity / speed;
+		idVec3		 direction = other->GetPhysics( )->GetOrigin( );
+		if ( direction == vec3_origin ) {
+			direction = forward;
+		} else {
+			direction -= physicsObj.GetOrigin( );
+			direction.Normalize( );
+		}
+		const idVec3 top = other->GetPhysics( )->GetAbsBounds( )[ 1 ];
+		const bool	 water =
+			( gameLocal.Contents( this, top, NULL, mat3_identity, MASK_WATER, other ) & MASK_WATER ) != 0;
+		force				   = jkx::ImpactForce( jkx::gameVariant_t::JK3SP, magnitude, forward * direction, water );
+		const float resistance = mount ? mount->spawnArgs.GetFloat( "veh_toughness" ) : 0.0f;
+		if ( resistance > 0.0f ) {
+			force /= resistance;
+		}
+		// The original respawnTime - level.time test stays true after spawn.
+		// Only the empty machine protects its former rider.
+		const bool owner =
+			!animal && !HasDrivers( ) && spawnArgs.GetInt( "lastPilot" ) == gameLocal.GetSpawnId( other );
+		const bool player = other->IsType( idPlayer::Type );
+		if ( !owner && other != pilot && ( !player || force >= 10.0f ) ) {
+			if ( player ) {
+				force *= 0.5f;
+			}
+			if ( client ) {
+				idActor &actor = *static_cast<idActor *>( other );
+				jkx::ContactThrowSP( actor, direction, force );
+				if ( !mount ) {
+					jkxNPC::StaffKnockdown( actor, direction, true, force, this );
+				}
+			}
+			if ( force >= 1.0f && other->fl.takedamage ) {
+				other->Damage( this, this, approachVelocity, "damage_vehicle_impact", int( force ), INVALID_JOINT );
 			}
 		}
 	}
-	return rvVehicleAnimated::Collide( collision, velocity );
+	if ( fl.takedamage && !spawnArgs.GetBool( "no_impact_damage" ) && !( world && normal.z > 0.5f ) &&
+		 !( collision.c.material && ( collision.c.material->GetSurfaceFlags( ) & SURF_NODAMAGE ) ) ) {
+		const float injury = jkx::VehicleInjuryJK3SP( magnitude, force, toughness, architecture, mount != NULL );
+		if ( injury >= 1 ) {
+			Damage( gameLocal.world, gameLocal.world, vec3_origin, "damage_impact", int( injury / 2.0f ), INVALID_JOINT );
+		}
+	}
+	return false;
 }

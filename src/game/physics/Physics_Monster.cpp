@@ -46,7 +46,11 @@ void idPhysics_Monster::CheckGround( monsterPState_t &state ) {
 	state.onGround = true;
 
 	// let the entity know about the collision
+	// This support probe also runs while stationary. Impact consumers
+	// must be able to distinguish it from the subsequent slide trace.
+	checkingGround = true;
 	self->Collide( groundTrace, state.velocity );
+	checkingGround = false;
 
 	// apply impact to a non world floor entity
 	if ( groundTrace.c.entityNum != ENTITYNUM_WORLD && groundEntityPtr.GetEntity() ) {

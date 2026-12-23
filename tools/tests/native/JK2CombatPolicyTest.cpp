@@ -904,6 +904,9 @@ static_assert( jkx::VehicleVariant( jkx::GAME_JK2, jkx::GAME_JK3, false ) == jkx
 static_assert( jkx::VehicleVariant( jkx::GAME_JK3, jkx::TITLE_UNSET, true ) == jkx::gameVariant_t::JK3MP );
 static_assert( jkx::VehicleVariant( jkx::GAME_JK3, jkx::GAME_JK2, false ) == jkx::gameVariant_t::JK2SP );
 #include "V1TransferTest.inl"
+#include "V2HullTest.inl"
+#include "V2ImpactSPTest.inl"
+#include "V2ImpactMPTest.inl"
 
 static_assert( jkx::CanBoardDriverSeat( 0, true, 1, 1, false ) );
 static_assert( !jkx::CanBoardDriverSeat( 1, true, 1, 1, false ) );

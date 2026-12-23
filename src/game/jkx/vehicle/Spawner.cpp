@@ -58,9 +58,9 @@ void jkxVehicleSpawner::Event_Create( ) {
 	args.Set( "classname", vehicle );
 	if ( gameLocal.isMultiplayer ) {
 		args.SetInt( "instance", GetInstance( ) );
-		const char *keys[] = {
-			"alliedTeam", "vehicle_death_target", "vehicle_damage", "vehicle_speed", "showhealth", "teamowner",
-			"teamnodmg",  "healingclass",		  "healingrate",	"healingsound" };
+		const char *keys[] = { "alliedTeam",  "vehicle_death_target", "vehicle_damage", "vehicle_speed", "showhealth",
+							   "teamowner",	  "npc_map_team",		  "teamnodmg",		"healingclass",	 "healingrate",
+							   "healingsound" };
 		for ( const char *key : keys ) {
 			if ( spawnArgs.FindKey( key ) ) {
 				args.Set( key, spawnArgs.GetString( key ) );

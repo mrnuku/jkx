@@ -22,7 +22,7 @@ inline impulseMode_t ImpulseMode( gameTitle_t title, const char *name, bool radi
 	if ( !strcmp( name, "flechette_pellet_damage" ) || !strcmp( name, "flechette_npc_pellet_damage" ) ) {
 		return impulseMode_t::FLECHETTE;
 	}
-	if ( title == GAME_JK3 && !strcmp( name, "concussion_damage" ) ) {
+	if ( title == GAME_JK3 && ( !strcmp( name, "concussion_damage" ) || !strcmp( name, "damage_vehicle_impact" ) ) ) {
 		return impulseMode_t::EXTRA;
 	}
 	if ( !strcmp( name, "academy_heavy_melee_damage" ) || !strcmp( name, "thermal_damage" ) ||
