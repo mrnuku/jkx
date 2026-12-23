@@ -24,6 +24,7 @@ void jkxMount::ProcessWalkerJK3MP( const rvVehiclePosition &seat ) {
 	} else {
 		jkx::WalkerGaitJK3( animator, speed, maximum, walking, HasDrivers( ) );
 	}
+	TraceGroundCommandJK3MP( *this, seat, speed, viewAngles.yaw );
 	physicsObj.UseFlyMove( false );
 	physicsObj.SetDelta( viewAxis[ 0 ] * speed * seconds );
 }
