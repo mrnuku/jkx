@@ -13,3 +13,7 @@ static_assert( jkx::EarlierArenaMP( 8, 12, 0 ) );
 static_assert( !jkx::EarlierArenaMP( 8, 0, 12 ) );
 static_assert( jkx::EarlierArenaMP( 8, 10, 12 ) );
 static_assert( !jkx::EarlierArenaMP( 8, 12, 10 ) );
+static_assert( !jkx::SameArenaRuleMP( true, true, false ) );
+static_assert( !jkx::SameArenaRuleMP( true, false, true ) );
+static_assert( jkx::SameArenaRuleMP( true, true, true ) );
+static_assert( jkx::SameArenaRuleMP( false, true, false ) );

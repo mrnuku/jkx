@@ -74,6 +74,10 @@ struct arena_t {
 	int	  pointCount = 0;
 	idStr entities;
 
+	bool Playable( ) const {
+		return deathmatch || duel || team || ctf || siege;
+	}
+
 	// CG_DrawInformation uses the BSP message independently of the
 	// arena longname shown in the menu and server browser.
 	idStr MapNames( ) const {
@@ -88,6 +92,6 @@ struct arena_t {
 // Raven g_bot.c arena blocks and ai_wpnav.c LoadPathData, independent of the runtime bot manager.
 bool ReadSiege( const char *text, int length, arena_t &arena );
 bool BindSiegeClasses( arena_t &arena, const idList<siegeTeam_t> &teams, const idList<siegeClass_t> &classes );
-bool ReadArena( const char *text, int length, const char *stem, arena_t &arena );
+bool ReadArena( const char *text, int length, const char *stem, bool academy, arena_t &arena );
 bool ReadBotRoute( const char *text, int length, arena_t &arena );
 } // namespace q3converter

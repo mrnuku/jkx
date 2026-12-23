@@ -12949,9 +12949,11 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 		const entityString_t *classname = entities.Find( i, "classname" );
 		if ( classname &&
 			 ( entities.Equal( *classname, "info_player_deathmatch" ) ||
+			   entities.Equal( *classname, "info_player_start" ) ||
+			   entities.Equal( *classname, "team_CTF_redplayer" ) ||
+			   entities.Equal( *classname, "team_CTF_blueplayer" ) ||
 			   ( outputNamespace.academy &&
-				 ( entities.Equal( *classname, "misc_bsp" ) || entities.Equal( *classname, "team_CTF_redplayer" ) ||
-				   entities.Equal( *classname, "team_CTF_blueplayer" ) ||
+				 ( entities.Equal( *classname, "misc_bsp" ) || entities.Equal( *classname, "info_player_duel" ) ||
 				   entities.Equal( *classname, "info_player_siegeteam1" ) ||
 				   entities.Equal( *classname, "info_player_siegeteam2" ) ) ) ) ) {
 			deathmatch = true;
@@ -12981,13 +12983,13 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 			return false;
 		}
 		data.Append( 0 );
-		if ( !ReadArena( reinterpret_cast<const char *>( data.Ptr( ) ), data.Num( ) - 1, stem, arena ) ) {
+		if ( !ReadArena( reinterpret_cast<const char *>( data.Ptr( ) ), data.Num( ) - 1, stem, outputNamespace.academy,
+						 arena ) ) {
 			common->Warning( "jkxQ3Convert: invalid or ambiguous arena in %s", files[ i ].name );
 			return false;
 		}
 	}
-	if ( arena.longName.IsEmpty( ) || !( arena.deathmatch || arena.duel || arena.team ||
-										 ( outputNamespace.academy && ( arena.ctf || arena.siege ) ) ) ) {
+	if ( arena.longName.IsEmpty( ) || !arena.Playable( ) ) {
 		return true;
 	}
 	// Only bind retail trails to the exact source scene they describe.
@@ -13165,7 +13167,7 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, const char
 			}
 		}
 		for ( const pickup_t &item : pickups ) {
-			if ( ( ( item.flag || item.academyOnly ) && !outputNamespace.academy ) ||
+			if ( ( item.academyOnly && !outputNamespace.academy ) ||
 				 ( flagClass ? idStr::Icmp( flagClass, item.name ) != 0 : !entities.Equal( *type, item.name ) ) ) {
 				continue;
 			}
@@ -13330,7 +13332,7 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 	if ( arena.duel ) {
 		decl += "\"Duel\" \"1\"\n";
 	}
-	if ( outputNamespace.academy && arena.ctf ) {
+	if ( arena.ctf ) {
 		decl += "\"CTF\" \"1\"\n";
 	}
 	if ( outputNamespace.academy && arena.siege ) {
@@ -13799,8 +13801,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 			common->Warning( "jkxQ3Convert: could not read arena dependencies for %s", sourceBsp );
 			return;
 		}
-		isArena =
-			arena.deathmatch || arena.duel || arena.team || ( outputNamespace.academy && ( arena.ctf || arena.siege ) );
+		isArena = arena.Playable( );
 		if ( modelIndex == 0 && !refreshMap && !isArena && !ReadCampaignLoading( assets, bsp, loadingKeys ) ) {
 			common->Warning( "jkxQ3Convert: invalid campaign loading message for %s", stem );
 			return;
@@ -13814,7 +13815,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 				common->Warning( "jkxQ3Convert: JK2 script runner preparation exceeded its input or resource limits" );
 				return;
 			}
-		} else if ( !outputNamespace.academy && ( arena.deathmatch || arena.duel || arena.team ) &&
+		} else if ( !outputNamespace.academy && isArena &&
 					!ReadOutcastArenaTriggers( bsp, assets, campaign, remainingWork ) ) {
 			common->Warning( "jkxQ3Convert: Outcast multiplayer trigger preparation failed" );
 			return;
@@ -29625,10 +29626,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		if ( !idGameDirPolicy::IsPortableSegment( stem ) || strlen( stem ) > 80 || mapName.Icmp( stem ) ||
 			 !OpenSources( args.Argv( 4 ), assets, settings.geometry.limits ) ||
 			 !ReadMultiplayerArena( assets, bsp, bytes.Ptr( ), args.Argv( 2 ), arena, waypointsData ) ||
-			 arena.longName.IsEmpty( ) ||
-			 !( arena.deathmatch || arena.duel || arena.team ||
-				( outputNamespace.academy && ( arena.ctf || arena.siege ) ) ) ||
-			 !PublishMultiplayerArena( arena, stem, owned, true ) ) {
+			 arena.longName.IsEmpty( ) || !arena.Playable( ) || !PublishMultiplayerArena( arena, stem, owned, true ) ) {
 			common->Warning( "jkxQ3Convert: failed arena declaration audit for %s", stem );
 		}
 		return;

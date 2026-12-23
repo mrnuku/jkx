@@ -78,7 +78,14 @@ void idPlayerStart::Event_ActivateSpawnTargets( idEntity *activator ) {
 	if ( gameLocal.isMultiplayer && target[ 0 ] &&
 		 ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
 		   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
-		// ClientSpawn fires the start on each playable life, never for observers.
+		// ClientSpawn moves a late joiner directly to intermission. Even a
+		// posted spawn event must not fire arena targets after the result.
+		if ( gameLocal.mpGame.GetGameState( ) ) {
+			const mpGameState_t phase = gameLocal.mpGame.GetGameState( )->GetMPGameState( );
+			if ( phase == GAMEREVIEW || phase == NEXTGAME ) {
+				return;
+			}
+		}
 		if ( gameLocal.isServer && activator && activator->IsType( idPlayer::Type ) &&
 			 !static_cast<idPlayer *>( activator )->spectating ) {
 			ActivateNamedTargets( target, GetName( ), activator );

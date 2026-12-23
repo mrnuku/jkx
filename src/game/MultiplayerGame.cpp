@@ -17,6 +17,9 @@
 #include "jkx/mp/ServerSettings.h"
 #include "jkx/mp/TeamLocation.h"
 #include "jkx/mp/ArenaTeam.h"
+#include "jkx/mp/ArenaScore.h"
+#include "jkx/mp/ArenaResult.h"
+#include "jkx/jk3mp/Siege.h"
 #include "mp/Duel.h"
 #include "jkx/jk3mp/DuelDisconnect.inl"
 #include "jkx/jk3mp/DuelSettings.h"
@@ -11951,6 +11954,21 @@ void idMultiplayerGame::UpdatePlayerRanks( playerRankMode_t rankMode ) {
 
 	if ( rankedPlayers.Num() > 1 ) {
 		qsort( rankedPlayers.Ptr(), rankedPlayers.Num(), rankedPlayers.TypeSize(), ComparePlayersByScore );
+		// Academy SortRanks places the lone Power Duel contestant ahead
+		// of the pair regardless of the current personal scores.
+		if ( gameState && rvDuelGameState::PowerDuel( ) && gameState->IsType( rvDuelGameState::GetClassType( ) ) ) {
+			const int lone = static_cast<rvDuelGameState *>( gameState )->GetContender( 0 );
+			for ( int i = 1; i < rankedPlayers.Num( ); ++i ) {
+				if ( rankedPlayers[ i ].First( )->entityNumber == lone ) {
+					const rvPair<idPlayer *, int> entry = rankedPlayers[ i ];
+					for ( int j = i; j > 0; --j ) {
+						rankedPlayers[ j ] = rankedPlayers[ j - 1 ];
+					}
+					rankedPlayers[ 0 ] = entry;
+					break;
+				}
+			}
+		}
 	}
 
 	int rank = 0;
@@ -14432,6 +14450,15 @@ void idMultiplayerGame::PublishMVDMarkers( void ) {
 	mvdMarkersPrimed = true;
 }
 
+static idPlayer *DuelDeathOpponentMP( idPlayer *dead, const rvDuelGameState &duel ) {
+	const int slot = jkx::DuelDeathCreditMP( dead->entityNumber, duel.GetContender( 0 ), duel.GetContender( 1 ) );
+	if ( slot < 0 || slot >= MAX_CLIENTS || slot >= gameLocal.numClients ) {
+		return NULL;
+	}
+	idPlayer *other = gameLocal.GetClientByNum( slot );
+	return other && other->GetInstance( ) == dead->GetInstance( ) && gameLocal.mpGame.CanPlay( other ) ? other : NULL;
+}
+
 void idMultiplayerGame::PlayerDeath( idPlayer *dead, idPlayer *killer, int methodOfDeath ) {
 	// don't do PrintMessageEvent
 	assert( !gameLocal.isClient );
@@ -14452,7 +14479,27 @@ void idMultiplayerGame::PlayerDeath( idPlayer *dead, idPlayer *killer, int metho
 
 	const idVec3 plumOrigin = dead != NULL ? dead->GetPhysics()->GetAbsBounds().GetCenter() : vec3_origin;
 
-	if ( killer ) {
+	const bool arena =
+		dead && dead->IsType( jkxMultiplayerPlayer::Type ) && !IsManagedMatch( ) && !IsArenaCampaignMatch( );
+	const bool teamFrag = jkx::CountTeamFragMP( gameLocal.gameType == GAME_TDM, arena && jkx::SiegeJK3MP( ) );
+	const rvDuelGameState *duel =
+		arena && gameLocal.gameType == GAME_DUEL && gameState && gameState->IsType( rvDuelGameState::GetClassType( ) )
+			? static_cast<rvDuelGameState *>( gameState )
+			: NULL;
+	const bool paired	= duel && killer && rvDuelGameState::PowerDuel( ) &&
+						  duel->PairedDuelists( dead->entityNumber, killer->entityNumber );
+	idPlayer  *opponent = duel && !rvDuelGameState::PowerDuel( ) && ( !killer || killer == dead )
+							  ? DuelDeathOpponentMP( dead, *duel )
+							  : NULL;
+	// Change the score beneficiary only. A suicide remains a suicide for
+	// obituaries, kill statistics, streaks and the recording.
+	if ( opponent ) {
+		AddPlayerScore( opponent, 1 );
+		rvScorePlums::ServerSend( opponent, plumOrigin, 1 );
+	} else if ( paired ) {
+		AddPlayerScore( killer, -1 );
+		rvScorePlums::ServerSend( killer, plumOrigin, -1 );
+	} else if ( killer ) {
 		if ( gameLocal.IsTeamGame() ) {
 			if ( killer == dead || killer->team == dead->team ) {
 				// suicide or teamkill
@@ -14484,13 +14531,13 @@ void idMultiplayerGame::PlayerDeath( idPlayer *dead, idPlayer *killer, int metho
 				}
 				rvScorePlums::ServerSend( killer, plumOrigin, killPoints );
 			}
-			if( gameLocal.gameType == GAME_TDM ) {
+			if ( teamFrag ) {
 				if ( killer == dead || killer->team == dead->team ) {
 					// suicide or teamkill
 					AddTeamScore( killer->team, -1 );
 				} else {
 					AddTeamScore( killer->team, 1 );
-				}			
+				}
 			}
 		} else if ( gameLocal.gameType == GAME_HORDE ) {
 			// Co-op Horde scores come from Strogg kills and wave bonuses;
@@ -14536,21 +14583,24 @@ void idMultiplayerGame::PlayerDeath( idPlayer *dead, idPlayer *killer, int metho
 		if( gameLocal.gameType == GAME_TOURNEY ) {
 			AddPlayerTeamScore( dead, -1 );
 		}
-		if( gameLocal.gameType == GAME_TDM ) {
+		if ( teamFrag ) {
 			AddTeamScore( dead->team, -1 );
 		}
 	}
-	
+	if ( arena ) {
+		UpdatePlayerRanks( );
+	}
+
 	SendDeathMessage( killer, dead, methodOfDeath, killer ? killer->PowerUpActive( POWERUP_QUADDAMAGE ) : false );
 
 	// openQ4: call first frag of a live PvP match (Quake Live / MMREX parity)
-	if ( !firstFragAnnounced && killer != NULL && killer != dead &&
-		!MPGameTypeHasAny( gameLocal.gameType, GTF_HORDE ) &&
-		!( gameLocal.IsTeamGame() && killer->team == dead->team ) &&
-		gameState != NULL &&
-		( gameState->GetMPGameState() == GAMEON || gameState->GetMPGameState() == SUDDENDEATH ) &&
-		( gameLocal.gameType != GAME_TOURNEY ||
-			static_cast< rvTourneyGameState * >( gameState )->GetArena( killer->GetArena() ).GetState() != AS_WARMUP ) ) {
+	if ( !firstFragAnnounced && !paired && killer != NULL && killer != dead &&
+		 !MPGameTypeHasAny( gameLocal.gameType, GTF_HORDE ) &&
+		 !( gameLocal.IsTeamGame( ) && killer->team == dead->team ) && gameState != NULL &&
+		 ( gameState->GetMPGameState( ) == GAMEON || gameState->GetMPGameState( ) == SUDDENDEATH ) &&
+		 ( gameLocal.gameType != GAME_TOURNEY ||
+		   static_cast<rvTourneyGameState *>( gameState )->GetArena( killer->GetArena( ) ).GetState( ) !=
+			   AS_WARMUP ) ) {
 		firstFragAnnounced = true;
 		AnnounceTo( -1, AS_FIRST_FRAG );
 	}
@@ -16376,6 +16426,15 @@ Called once each render frame (client)/once each game frame (server)
 */
 void idMultiplayerGame::CommonRun( void ) {
 	idPlayer* player = gameLocal.GetLocalPlayer();
+	if ( player && gameLocal.usercmds && ArenaIntermissionMP( ) ) {
+		// Holdable input is local. Reuse the native reliable ready message
+		// rather than requiring another command flag on remote clients.
+		const bool item = ( gameLocal.usercmds[ player->entityNumber ].flags & UCF_USE_ITEM ) != 0;
+		if ( item && !reviewItemHeld && gameState && gameState->GetMPGameState( ) == GAMEREVIEW ) {
+			SendReviewAdvance( );
+		}
+		reviewItemHeld = item;
+	}
 
 	// openQ4: servers and clients both publish the match they are in
 	liveEvents.Update();
@@ -26324,6 +26383,9 @@ static void ReadScoreStatsMP( jkxScoreRow &row, const rvPlayerStat &stats, bool 
 int idMultiplayerGame::ClassicScoreRowsMP( jkxScoreRow *rows ) {
 	const bool teams   = gameLocal.IsTeamGame( );
 	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const int lone = gameState && rvDuelGameState::PowerDuel( ) && gameState->IsType( rvDuelGameState::GetClassType( ) )
+						 ? static_cast<rvDuelGameState *>( gameState )->GetContender( 0 )
+						 : -1;
 	// Match the team skins and target_print recipients in both games.
 	const int red		= TEAM_MARINE;
 	const int blue		= TEAM_STROGG;
@@ -26373,11 +26435,15 @@ int idMultiplayerGame::ClassicScoreRowsMP( jkxScoreRow *rows ) {
 				}
 			}
 		}
-		const int group = jkx::ScoreGroupMP( !connected, row.spectator, row.team, leading );
+		const int group = connected && !row.spectator && row.client == lone
+							  ? -1
+							  : jkx::ScoreGroupMP( !connected, row.spectator, row.team, leading );
 		int		  pos	= count++;
 		while ( pos > 0 ) {
 			const jkxScoreRow &prior	  = rows[ pos - 1 ];
-			const int		   priorGroup = jkx::ScoreGroupMP( prior.ping < 0, prior.spectator, prior.team, leading );
+			const int priorGroup = prior.ping >= 0 && !prior.spectator && prior.client == lone
+									   ? -1
+									   : jkx::ScoreGroupMP( prior.ping < 0, prior.spectator, prior.team, leading );
 			if ( priorGroup < group || ( priorGroup == group && ( group >= 2 || prior.score >= row.score ) ) ) {
 				break;
 			}
@@ -26396,7 +26462,7 @@ int idMultiplayerGame::ClassicScoreRowsMP( jkxScoreRow *rows ) {
 		}
 		const bool soleLeader =
 			!i && !row.spectator &&
-			( count == 1 || rows[ 1 ].spectator || rows[ 1 ].ping < 0 || rows[ 1 ].score < row.score );
+			( count == 1 || rows[ 1 ].spectator || rows[ 1 ].ping < 0 || rows[ 1 ].score != row.score );
 		ReadScoreStatsMP( row, *stats, teams, redScore, blueScore, soleLeader );
 	}
 	return count;
@@ -27453,6 +27519,23 @@ void idMultiplayerGame::FollowTeamMate( idPlayer *p ) {
 }
 
 void idMultiplayerGame::StartVoluntarySpectate( idPlayer *player ) {
+	const bool arena = ArenaTeamsMP( ) && player->IsType( jkxMultiplayerPlayer::Type );
+	if ( arena ) {
+		// SetTeam kills the departing player before ClientBegin clears
+		// personal scores. Only the opponent or old team keeps that delta.
+		const bool living = !player->spectating && player->health > 0;
+		if ( jkx::ChargeTeamExitMP( gameLocal.GameVariant( ), gameLocal.gameType == GAME_TDM, living ) ) {
+			AddTeamScore( player->team, -1 );
+		}
+		if ( living && gameLocal.gameType == GAME_DUEL && gameState && !rvDuelGameState::PowerDuel( ) &&
+			 gameState->IsType( rvDuelGameState::GetClassType( ) ) ) {
+			idPlayer *other = DuelDeathOpponentMP( player, *static_cast<rvDuelGameState *>( gameState ) );
+			if ( other ) {
+				AddPlayerScore( other, 1 );
+			}
+		}
+		SetPlayerTeamScore( player, 0 );
+	}
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		jkxTeleporter::SendPulse( *player, false, player->GetPhysics( )->GetOrigin( ) );
 	} else if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && ArenaTeamsMP( ) ) {
@@ -27460,6 +27543,9 @@ void idMultiplayerGame::StartVoluntarySpectate( idPlayer *player ) {
 	}
 	playerState[ player->entityNumber ].fragCount = 0;
 	player->ServerSpectate( true );
+	if ( arena ) {
+		UpdatePlayerRanks( );
+	}
 	CheckAbortGame( );
 }
 
@@ -28300,10 +28386,23 @@ static idCVar g_gameReviewReady( "g_gameReviewReady", "1", CVAR_GAME | CVAR_BOOL
 	"end-of-match review: 1 lets players skip ahead with fire or Next Game; the review ends when every player "
 	"asks, or ten seconds after the first, never before five seconds; 0 always waits g_gameReviewPause" );
 
-void idMultiplayerGame::ResetReviewAdvance( void ) {
+static idCVar d_noIntermissionWait( "d_noIntermissionWait", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
+									"Advance Academy reviews after the five-second grace period" );
+
+bool idMultiplayerGame::ArenaIntermissionMP( ) const {
+	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+	return ( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP ) &&
+		   ( gameLocal.gameType == GAME_DM || gameLocal.gameType == GAME_TDM || gameLocal.gameType == GAME_CTF ||
+			 gameLocal.gameType == GAME_DUEL ) &&
+		   !IsManagedMatch( ) && !IsArenaCampaignMatch( );
+}
+
+void idMultiplayerGame::ResetReviewAdvance( bool arena ) {
+	const bool sample = arena && gameLocal.usercmds;
 	for ( int i = 0; i < MAX_CLIENTS; i++ ) {
 		reviewAdvanceReady[ i ] = false;
-		reviewAdvanceHeld[ i ] = true;
+		reviewAdvanceHeld[ i ] =
+			!sample || i >= gameLocal.numClients || ( gameLocal.usercmds[ i ].buttons & BUTTON_ATTACK );
 	}
 	reviewAdvanceStartTime = gameLocal.time;
 	reviewAdvanceFirstTime = 0;
@@ -28317,8 +28416,8 @@ idMultiplayerGame::ServerMarkReviewReady
 */
 void idMultiplayerGame::ServerMarkReviewReady( int clientNum ) {
 	if ( gameLocal.isClient || clientNum < 0 || clientNum >= MAX_CLIENTS || reviewAdvanceReady[ clientNum ] ||
-		!g_gameReviewReady.GetBool() || IsArenaCampaignMatch() ||
-		gameState == NULL || gameState->GetMPGameState() != GAMEREVIEW || !playerState[ clientNum ].ingame ) {
+		 ( !g_gameReviewReady.GetBool( ) && !ArenaIntermissionMP( ) ) || IsArenaCampaignMatch( ) || gameState == NULL ||
+		 gameState->GetMPGameState( ) != GAMEREVIEW || !playerState[ clientNum ].ingame ) {
 		return;
 	}
 	idEntity *ent = gameLocal.entities[ clientNum ];
@@ -28327,7 +28426,7 @@ void idMultiplayerGame::ServerMarkReviewReady( int clientNum ) {
 		return;
 	}
 	reviewAdvanceReady[ clientNum ] = true;
-	if ( reviewAdvanceFirstTime == 0 ) {
+	if ( reviewAdvanceFirstTime == 0 && !ArenaIntermissionMP( ) ) {
 		reviewAdvanceFirstTime = gameLocal.time;
 	}
 	gameLocal.Printf( "review: client %d is ready for the next game\n", clientNum );
@@ -28345,8 +28444,9 @@ and never sooner than the grace (and Tourney's brackets) allow. The game
 state is networked, so every client's clock shows the new deadline.
 ================
 */
-int idMultiplayerGame::ServerReviewAdvanceTime( int deadline ) {
-	if ( gameLocal.isClient || !g_gameReviewReady.GetBool() || IsArenaCampaignMatch() || gameLocal.usercmds == NULL ) {
+int idMultiplayerGame::ServerReviewAdvanceTime( int deadline, bool nextRound ) {
+	if ( gameLocal.isClient || ( !g_gameReviewReady.GetBool( ) && !ArenaIntermissionMP( ) ) ||
+		 IsArenaCampaignMatch( ) || gameLocal.usercmds == NULL ) {
 		return deadline;
 	}
 	int players = 0;
@@ -28368,6 +28468,11 @@ int idMultiplayerGame::ServerReviewAdvanceTime( int deadline ) {
 		if ( reviewAdvanceReady[ i ] ) {
 			ready++;
 		}
+	}
+	if ( ArenaIntermissionMP( ) ) {
+		const bool skip = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && d_noIntermissionWait.GetBool( );
+		return jkx::IntermissionDeadlineMP( gameLocal.time, reviewAdvanceStartTime, players, ready, nextRound, skip,
+											reviewAdvanceFirstTime );
 	}
 	if ( players == 0 || ready == 0 ) {
 		return deadline;
@@ -29691,6 +29796,10 @@ idMultiplayerGame::DisconnectClient
 ================
 */
 void idMultiplayerGame::DisconnectClient( int clientNum ) {
+	if ( gameLocal.isServer && clientNum >= 0 && clientNum < MAX_CLIENTS && ArenaIntermissionMP( ) ) {
+		reviewAdvanceReady[ clientNum ] = false;
+		reviewAdvanceHeld[ clientNum ]	= true;
+	}
 	if ( gameLocal.isServer ) {
 		// openQ4: a player who leaves takes their queued map and their pick along
 		mpMapHost.ServerClientDisconnect( clientNum );
@@ -30130,6 +30239,17 @@ void idMultiplayerGame::SwitchToTeam( int clientNum, int oldteam, int newteam ) 
 	if ( oldteam != -1 ) {
 		// kill and respawn
 		idPlayer *p = static_cast<idPlayer *>( gameLocal.entities[ clientNum ] );
+		if ( !mpShufflingTeams && !p->spectating && !p->wantSpectate && p->IsType( jkxMultiplayerPlayer::Type ) &&
+			 ArenaTeamsMP( ) && !jkx::SiegeJK3MP( ) ) {
+			// Siege SetTeamQuick skips ClientBegin and refunds MOD_TEAM_CHANGE.
+			// Otherwise the player starts over, with Outcast charging the old team.
+			if ( jkx::ChargeTeamExitMP( gameLocal.GameVariant( ), gameLocal.gameType == GAME_TDM, p->health > 0 ) ) {
+				AddTeamScore( oldteam, -1 );
+			}
+			SetPlayerScore( p, 0 );
+			SetPlayerTeamScore( p, 0 );
+			UpdatePlayerRanks( );
+		}
 		if ( p->IsInTeleport() ) {
  			p->ServerSendInstanceEvent( idPlayer::EVENT_ABORT_TELEPORTER, NULL, false, -1 );
 			p->SetPrivateCameraView( NULL );

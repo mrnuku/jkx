@@ -1158,6 +1158,7 @@ bool mpMapDatabaseHost::SelectArena( int current, int gameType, bool forced, mpM
 
 	// Ignore player-count recommendations, as in G_RefreshNextMap. Keep
 	// operator exclusions and the native server's playable mode checks.
+	const bool siege = gameLocal.gameType == GAME_TDM && loaded->GetBool( "Siege" );
 	int best = -1;
 	for ( int i = 0; i < database.Num( ); ++i ) {
 		if ( !jkx::EarlierArenaMP( arenaOrder[ current ], arenaOrder[ i ], best < 0 ? -1 : arenaOrder[ best ] ) ||
@@ -1165,7 +1166,8 @@ bool mpMapDatabaseHost::SelectArena( int current, int gameType, bool forced, mpM
 			continue;
 		}
 		const idDict *candidate = MPMapDecl( database.Entry( i )->hostIndex );
-		if ( candidate && jkx::ParseGameTitle( candidate->GetString( "title" ) ) == gameLocal.gameTitle ) {
+		if ( candidate && jkx::ParseGameTitle( candidate->GetString( "title" ) ) == gameLocal.gameTitle &&
+			 jkx::SameArenaRuleMP( gameType == GAME_TDM, siege, candidate->GetBool( "Siege" ) ) ) {
 			best = i;
 		}
 	}

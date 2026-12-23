@@ -16,4 +16,10 @@ constexpr bool EarlierArenaMP( int current, int candidate, int best ) {
 constexpr bool RefreshArenaMP( bool loaded, bool automatic, bool changedMode, bool explicitRotation ) {
 	return loaded && !explicitRotation && ( automatic || changedMode );
 }
+
+// Academy Siege uses the native Team DM transport. An automatic nextmap
+// must stay in the same retail mode even when both accept that transport.
+constexpr bool SameArenaRuleMP( bool teamGame, bool siege, bool candidateSiege ) {
+	return !teamGame || siege == candidateSiege;
+}
 } // namespace jkx

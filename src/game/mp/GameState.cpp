@@ -11,6 +11,8 @@
 #include "../Projectile.h"
 #include "../jkx/jk2mp/Warmup.h"
 #include "../jkx/mp/ServerSettings.h"
+#include "../jkx/mp/ArenaResult.h"
+#include "../jkx/jk3mp/Siege.h"
 #include "../jkx/jk3mp/DuelResult.inl"
 
 static const int ARENA_CAMPAIGN_ENTRANCE_MIN_MSEC = 3000;
@@ -657,7 +659,17 @@ void rvGameState::Run( void ) {
 		nextStateTime = 0;
 	}
 
-	if ( nextState != INACTIVE && nextState != currentState && gameLocal.time > nextStateTime ) {
+	const bool arenaReview =
+		currentState == GAMEREVIEW && nextState == NEXTGAME && gameLocal.mpGame.ArenaIntermissionMP( );
+	if ( arenaReview ) {
+		// Poll before comparing the deadline. The last ready human may
+		// disconnect on the very frame that would have ended the review.
+		const bool nextRound = jkx::CasualDuelMP( ) && !jkx::DuelLimitHit( );
+		nextStateTime		 = gameLocal.mpGame.ServerReviewAdvanceTime( nextStateTime, nextRound );
+	}
+	const bool elapsed =
+		arenaReview ? nextStateTime > 0 && gameLocal.time >= nextStateTime : gameLocal.time > nextStateTime;
+	if ( nextState != INACTIVE && nextState != currentState && elapsed ) {
 		if ( NewState( nextState ) ) {
 			nextState = INACTIVE;
 		}
@@ -682,8 +694,9 @@ void rvGameState::Run( void ) {
 				}
 			}
 			// openQ4: Next Game brings the deadline forward for the players who asked
-			if ( nextState == NEXTGAME ) {
-				nextStateTime = gameLocal.mpGame.ServerReviewAdvanceTime( nextStateTime );
+			if ( nextState == NEXTGAME && !arenaReview ) {
+				const bool nextRound = jkx::CasualDuelMP( ) && !jkx::DuelLimitHit( );
+				nextStateTime		 = gameLocal.mpGame.ServerReviewAdvanceTime( nextStateTime, nextRound );
 			}
 			break;
 		}
@@ -704,9 +717,9 @@ void rvGameState::Run( void ) {
 				}
 				// game rotation, new map, gametype etc.
 				// only cycle in tourney if tourneylimit is higher than the specified value
-				const bool academyDuel = jkx::CasualDuelJK3MP( );
-				const bool advance	   = !academyDuel || jkx::DuelLimitHit( );
-				if ( academyDuel && advance ) {
+				const bool arenaDuel = jkx::CasualDuelMP( );
+				const bool advance	 = !arenaDuel || jkx::DuelLimitHit( );
+				if ( arenaDuel && advance ) {
 					jkx::DuelResetWinsLosses( );
 				}
 				if ( advance && ( gameLocal.gameType != GAME_TOURNEY ||
@@ -1078,7 +1091,7 @@ bool rvGameState::NewState( mpGameState_t newState ) {
 			// spectates the field.  This also covers disconnect/forfeit transitions
 			// that happen outside idMultiplayerGame::Run.
 			if ( currentState == GAMEON || currentState == SUDDENDEATH ) {
-				if ( jkx::CasualDuelJK3MP( ) ) {
+				if ( jkx::CasualDuelMP( ) ) {
 					static_cast<rvDuelGameState *>( this )->AdjustTournamentScoresJK3( );
 				}
 				gameLocal.mpGame.OnMatchEnded();
@@ -1088,14 +1101,16 @@ bool rvGameState::NewState( mpGameState_t newState ) {
 			statManager->EndGame();
 			// openQ4: the map database offers the end-of-match pick, if the
 			// server wants one, while the scoreboard is up
-			if ( !jkx::CasualDuelJK3MP( ) || jkx::DuelLimitHit( ) ) {
+			if ( !jkx::CasualDuelMP( ) || jkx::DuelLimitHit( ) ) {
 				mpMapHost.ServerMatchEnded( );
 			}
 
 			//statManager->DebugPrint();
 			nextState = INACTIVE;	// used to abort a game. cancel out any upcoming state change
 			// openQ4: Next Game starts each review with nobody asking
-			gameLocal.mpGame.ResetReviewAdvance();
+			const bool arena = gameLocal.mpGame.ArenaIntermissionMP( );
+			gameLocal.mpGame.ResetReviewAdvance( arena );
+			bool firstCamera = true;
 
 			const bool keepArenaTableau = gameLocal.mpGame.IsArenaCampaignMatch();
 			for( i = 0; i < gameLocal.numClients; i++ ) {
@@ -1112,7 +1127,10 @@ bool rvGameState::NewState( mpGameState_t newState ) {
 				player->inventory.carryOverWeapons = 0;
 				player->ResetCash();
 				player->forcedReady = false;
-				if ( !keepArenaTableau ) {
+				if ( arena ) {
+					player->EnterIntermissionMP( firstCamera );
+					firstCamera = false;
+				} else if ( !keepArenaTableau ) {
 					player->ServerSpectate( true );
 				}
 // RITUAL END
@@ -1420,24 +1438,81 @@ rvDMGameState::rvDMGameState( bool allocPrevious ) : rvGameState( allocPrevious 
 	trackPrevious = allocPrevious;
 }
 
+bool rvGameState::CheckExitRulesMP( ) {
+	if ( currentState != GAMEON || !gameLocal.mpGame.ArenaIntermissionMP( ) ) {
+		return false;
+	}
+	// Siege ends through its objectives. The native team session must
+	// not also grant a frag or time victory.
+	if ( jkx::SiegeJK3MP( ) ) {
+		return true;
+	}
+	// Once LogExit has queued the transition, subsequent frags during
+	// the death animation cannot cancel it or extend the deadline.
+	if ( fragLimitTimeout ) {
+		if ( gameLocal.time >= fragLimitTimeout ) {
+			NewState( GAMEREVIEW );
+		}
+		return true;
+	}
+	const bool powerDuel = rvDuelGameState::PowerDuel( );
+	const bool timedDuel = gameLocal.gameType == GAME_DUEL && gameLocal.serverInfo.GetInt( "si_timeLimit" ) > 0;
+	int		   playing	 = 0;
+	for ( int i = 0; i < gameLocal.numClients; i++ ) {
+		if ( gameLocal.mpGame.IsRankedParticipant( gameLocal.GetClientByNum( i ) ) ) {
+			playing++;
+		}
+	}
+	int		   score = 0;
+	const bool tied	 = gameLocal.mpGame.ScoreIsTied( &score );
+	if ( jkx::WaitOnTieMP( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP, timedDuel, powerDuel, playing,
+						   tied ) ) {
+		return true;
+	}
+	if ( gameLocal.mpGame.TimeLimitHit( ) ) {
+		gameLocal.mpGame.PrintMessageEvent( -1, MSG_TIMELIMIT );
+	} else if ( powerDuel ) {
+		if ( !static_cast<rvDuelGameState *>( this )->PowerDuelOver( ) ) {
+			return true;
+		}
+	} else if ( playing < 2 ) {
+		return true;
+	} else {
+		const bool ctf	 = gameLocal.gameType == GAME_CTF;
+		const int  limit = gameLocal.serverInfo.GetInt( ctf ? "si_captureLimit" : "si_fragLimit" );
+		if ( limit <= 0 ) {
+			return true;
+		}
+		if ( !jkx::CasualDuelMP( ) || !jkx::DuelLimitHit( ) ) {
+			if ( score < limit ) {
+				return true;
+			}
+			if ( gameLocal.IsTeamGame( ) ) {
+				const int team = gameLocal.mpGame.GetScoreForTeam( TEAM_MARINE ) >= limit ? TEAM_MARINE : TEAM_STROGG;
+				gameLocal.mpGame.PrintMessageEvent( -1, ctf ? MSG_CAPTURELIMIT : MSG_FRAGLIMIT, team );
+			} else if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || gameLocal.gameType != GAME_DUEL ||
+						limit > 1 ) {
+				idPlayer *leader = gameLocal.mpGame.FragLeader( );
+				if ( leader ) {
+					gameLocal.mpGame.PrintMessageEvent( -1, MSG_FRAGLIMIT, leader->entityNumber );
+				}
+			}
+		}
+	}
+	fragLimitTimeout = jkx::IntermissionQueuedMP( gameLocal.time );
+	return true;
+}
+
 void rvDMGameState::Run( void ) {
 	idPlayer* player = NULL;
 
 	rvGameState::Run();
-	
+	if ( CheckExitRulesMP( ) ) {
+		return;
+	}
+
 	switch( currentState ) {
 		case GAMEON: {
-			const bool academyDuel = jkx::CasualDuelJK3MP( );
-			if ( rvDuelGameState::PowerDuel( ) ) {
-				if ( static_cast<rvDuelGameState *>( this )->PowerDuelOver( ) || gameLocal.mpGame.TimeLimitHit( ) ) {
-					NewState( GAMEREVIEW );
-				}
-				break;
-			}
-			if ( academyDuel && jkx::DuelLimitHit( ) ) {
-				NewState( GAMEREVIEW );
-				break;
-			}
 			player = gameLocal.mpGame.FragLimitHit();
 			int leadingScore = 0;
 			const bool tiedForFirst = player == NULL &&
@@ -1474,7 +1549,7 @@ void rvDMGameState::Run( void ) {
 				fragLimitTimeout = 0;
 
 			} else if ( gameLocal.mpGame.TimeLimitHit() ) {
-				if ( tiedForFirst && !academyDuel ) {
+				if ( tiedForFirst ) {
 					fragLimitTimeout = 0;
 					if ( StartOvertime() ) {
 						break;
@@ -1532,6 +1607,9 @@ rvTeamDMGameState::rvTeamDMGameState( bool allocPrevious ) : rvGameState( allocP
 
 void rvTeamDMGameState::Run( void ) {
 	rvGameState::Run();
+	if ( CheckExitRulesMP( ) ) {
+		return;
+	}
 
 	switch( currentState ) {
 		case GAMEON: {
@@ -2051,6 +2129,9 @@ rvCTFGameState::Run
 void rvCTFGameState::Run( void ) {
 	// run common stuff	
 	rvGameState::Run();
+	if ( CheckExitRulesMP( ) ) {
+		return;
+	}
 
 	switch( currentState ) {
 		case GAMEON: {

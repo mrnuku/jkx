@@ -570,20 +570,39 @@ void TestArena( ) {
 	const char info[] =
 		"{ map other type duel }\n{ map \"ffa_test\" longname \"A: B\" type \"ffa jedimaster duel team\" }";
 	arena_t arena;
+	const char cases[] = "{ map a longname A } { map b longname B type ffa } { map c longname C type powerduel } "
+						 "{ map d longname D type team } { map e longname E type ctf }";
+	for ( bool academy : { false, true } ) {
+		arena_t missing;
+		arena_t free;
+		arena_t duel;
+		arena_t teams;
+		arena_t flag;
+		Check( ReadArena( cases, sizeof( cases ) - 1, "a", academy, missing ) && missing.deathmatch && !missing.team,
+			   "untyped arena admits FFA only" );
+		Check( ReadArena( cases, sizeof( cases ) - 1, "b", academy, free ) && free.deathmatch && free.team,
+			   "explicit FFA admits Team FFA" );
+		Check( ReadArena( cases, sizeof( cases ) - 1, "c", academy, duel ) && duel.duel && !duel.deathmatch,
+			   "powerduel includes duel" );
+		Check( ReadArena( cases, sizeof( cases ) - 1, "d", academy, teams ) && teams.team == academy,
+			   "OpenJK team-only extension" );
+		Check( ReadArena( cases, sizeof( cases ) - 1, "e", academy, flag ) && flag.ctf && flag.Playable( ),
+			   "CTF belongs to both multiplayer rotations" );
+	}
 	const char first[] = "{ map first type team }";
-	Check( ReadArena( first, sizeof( first ) - 1, "ffa_test", arena ) && arena.arenaOrder == -1,
+	Check( ReadArena( first, sizeof( first ) - 1, "ffa_test", false, arena ) && arena.arenaOrder == -1,
 		   "unmatched master list" );
-	Check( ReadArena( info, sizeof( info ) - 1, "ffa_test", arena ) && arena.longName == "A: B" && arena.deathmatch &&
-			   arena.duel && arena.team && arena.arenaOrder == 2,
+	Check( ReadArena( info, sizeof( info ) - 1, "ffa_test", false, arena ) && arena.longName == "A: B" &&
+			   arena.deathmatch && arena.duel && arena.team && arena.arenaOrder == 2,
 		   "arena metadata" );
 	Check( arena.MapNames( ) == "\"name\" \"A: B\"\n", "absent world message keeps the arena name" );
 	arena.loadingName = "BSP Title";
 	Check( arena.MapNames( ) == "\"name\" \"A: B\"\n\"loading_name\" \"BSP Title\"\n",
 		   "loading title must not replace the browser name" );
-	Check( !ReadArena( info, sizeof( info ) - 1, "ffa_test", arena ), "duplicate arena accepted" );
+	Check( !ReadArena( info, sizeof( info ) - 1, "ffa_test", false, arena ), "duplicate arena accepted" );
 	const char siege[] = "{ map \"mp/test\" longname \"Valley\" type \"siege\" }";
 	arena_t	   scenario;
-	Check( ReadArena( siege, sizeof( siege ) - 1, "mp/test", scenario ) && scenario.siege && !scenario.ctf &&
+	Check( ReadArena( siege, sizeof( siege ) - 1, "mp/test", true, scenario ) && scenario.siege && !scenario.ctf &&
 			   !scenario.team && !scenario.deathmatch && !scenario.duel,
 		   "Siege mode registration" );
 	const char mission[] =
@@ -606,8 +625,8 @@ void TestArena( ) {
 		   "truncated or non-Siege definition" );
 	const char ctf[] = "{ map \"mp/ctf1\" longname \"Drop Zone\" type \"ctf cty\" }";
 	arena_t	   flags;
-	Check( ReadArena( ctf, sizeof( ctf ) - 1, "mp/ctf1", flags ) && flags.ctf && !flags.team && !flags.deathmatch &&
-			   !arena.ctf,
+	Check( ReadArena( ctf, sizeof( ctf ) - 1, "mp/ctf1", true, flags ) && flags.ctf && !flags.team &&
+			   !flags.deathmatch && !arena.ctf,
 		   "CTF mode registration" );
 	const char route[] = "levelflags 3\r\n0 0 0.000000 (10 -12 24.125) { 2-1 } 50.000000\r\n"
 						 "1 16384 0 (60 -12 24.125) { } 10\r\n2 65536 8 (70 -12 24.125) { 0 } 0\r\n";
