@@ -798,6 +798,7 @@ void materialPlan_t::Clear( ) {
 	}
 	nativeReflectionImage[ 0 ] = '\0';
 	nativeReflectionGain		   = 0;
+	reflectionInverseAlpha		   = -1;
 	reflectionScale[ 0 ]		   = 1;
 	reflectionScale[ 1 ]		   = 1;
 	nativeReflectionStage	   = -1;
@@ -1398,6 +1399,12 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		const bool reflectedModel = kept == 1 && record->stageCount == 3 && plan.stages[ 0 ].diffuse &&
 									plan.stages[ 0 ].blend == MATERIAL_OPAQUE && !opaqueLightmap;
 		const bool alphaWeighted  = stage.blend == MATERIAL_ALPHA_ADD && ( stage.constantAlpha || reflectedModel );
+		// Academy cockpit glass mixes chrome into the lit base. Preserve both
+		// blend factors: pre-darkening the cube alone would leave the base intact.
+		const bool inverseAlpha = settings.actorFill && kept == 1 && plan.stages[ 0 ].diffuse &&
+								  plan.stages[ 0 ].blend == MATERIAL_OPAQUE && stage.constantAlpha &&
+								  stage.sourceFactor == FACTOR_ONE_MINUS_SRC_ALPHA &&
+								  stage.destinationFactor == FACTOR_SRC_ALPHA;
 		const bool reflectionBase =
 			i == record->firstStage && record->stageCount > 1 && stage.blend == MATERIAL_OPAQUE &&
 			!stage.constantAlpha &&
@@ -1407,7 +1414,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 				stage.modifiers[ 0 ].values[ 1 ] > 0 && stage.modifiers[ 0 ].values[ 1 ] <= 1 ) );
 		if ( stage.environment && ( kept > 0 || reflectionBase ) && !plan.sourceSprite &&
 			 !plan.nativeReflectionImage[ 0 ] && !plan.replacedEnvironmentStages &&
-			 ( reflectionBase || stage.blend == MATERIAL_ADD || alphaWeighted || modulateDestination ||
+			 ( reflectionBase || stage.blend == MATERIAL_ADD || alphaWeighted || inverseAlpha || modulateDestination ||
 			   doubleModulate ) &&
 			 stage.image[ 0 ] != '$' && strcmp( stage.image, "_white" ) != 0 && !stage.clamp && !stage.constantRgb &&
 			 !stage.sourceLightingDiffuse && !stage.sourceAlphaSpecular && !stage.animated && stage.frameCount == 1 &&
@@ -1420,6 +1427,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			memcpy( plan.nativeReflectionImage, stage.image, strlen( stage.image ) + 1 );
 			plan.nativeReflectionGain  = alphaWeighted && stage.constantAlpha ? stage.color[ 3 ] : 1.0f;
 			plan.nativeReflectionAlpha = alphaWeighted;
+			plan.reflectionInverseAlpha = inverseAlpha ? stage.color[ 3 ] : -1.0f;
 			if ( reflectionBase && stage.modifierCount == 1 ) {
 				plan.reflectionScale[ 0 ] = stage.modifiers[ 0 ].values[ 0 ];
 				plan.reflectionScale[ 1 ] = stage.modifiers[ 0 ].values[ 1 ];
@@ -1566,8 +1574,13 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.stages[ 0 ].diffuse = false;
 			plan.nativeSpecular		 = false;
 		}
+		// The last X-wing canopy pass restores the glass color by texture
+		// alpha over the reflection and lightingSpecular highlight.
+		const bool canopy = kept == 2 && record->stageCount == 4 && plan.reflectionInverseAlpha >= 0.0f &&
+							plan.stages[ 1 ].sourceAlphaSpecular && stage.sourceLightingDiffuse && !stage.environment &&
+							!stage.depthWrite && !stage.video && !stage.animated;
 		const bool straightAlpha =
-			settings.actorFill && actorAlpha && stage.blend == MATERIAL_ALPHA && !plan.sourceSprite;
+			settings.actorFill && ( actorAlpha || canopy ) && stage.blend == MATERIAL_ALPHA && !plan.sourceSprite;
 		// Single-pass pilot visors modulate the framebuffer with both authored color factors.
 		const bool actorFilter = settings.actorFill && actorAlpha && stage.sourceFactor == FACTOR_DST_COLOR &&
 								 stage.destinationFactor == FACTOR_SRC_COLOR;
@@ -2106,10 +2119,16 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 	imageOffset = 0;
 	for ( int i = 0; i <= plan.stages.Num( ); ++i ) {
 		if ( reflection && i == plan.nativeReflectionStage ) {
-			out.Text( i == 0								? "{\nblend gl_one, gl_zero\n"
-					  : plan.reflectionDoubleModulate		? "{\nblend gl_dst_color, gl_src_color\n"
-					  : plan.reflectionModulatesDestination ? "{\nblend gl_dst_color, gl_one\n"
-															: "{\nblend add\n" );
+			if ( plan.reflectionInverseAlpha >= 0.0f ) {
+				out.Text( "{\nblend gl_one_minus_src_alpha, gl_src_alpha\nalpha " );
+				out.Scalar( plan.reflectionInverseAlpha );
+				out.Text( "\n" );
+			} else {
+				out.Text( i == 0								? "{\nblend gl_one, gl_zero\n"
+						  : plan.reflectionDoubleModulate		? "{\nblend gl_dst_color, gl_src_color\n"
+						  : plan.reflectionModulatesDestination ? "{\nblend gl_dst_color, gl_one\n"
+																: "{\nblend add\n" );
+			}
 			if ( plan.reflectionScroll[ 0 ] || plan.reflectionScroll[ 1 ] ) {
 				out.Text( "scroll " );
 				out.Clock( );

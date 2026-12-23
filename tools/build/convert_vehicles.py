@@ -48,26 +48,10 @@ def stage(base, run, outcast=False):
         keys.update(walker_model())
         return sorted(keys)
 
-    if receipt.exists():
-        previous = json.loads(receipt.read_text())
-        for key, digest in previous.items():
-            if sha256((installed / key).read_bytes()).hexdigest() != digest:
-                raise ValueError(f"Modified vehicle output {key}")
-        if outcast:
-            keys = outcast_mesh()
-        else:
-            outputs = campaign_assets(base, run, "vehicles")
-            if sorted(outputs) != ["def/jk3_vehicle_data.def", "jobs/vehicles.txt"]:
-                raise ValueError(outputs)
-            (game / "jobs/vehicles.txt").replace(ROOT / ".tmp/jkx/vehicle-import.txt")
-            keys = ["def/jk3_vehicle_data.def", *campaign_assets(base, run, "vehicle-models")]
-        for key in keys:
-            dest = installed / key
-            if (dest.exists() and key not in previous) or dest.resolve() != dest:
-                raise FileExistsError(dest)
-        promote_scene(game, installed, keys, previous, receipt)
-        print("Verified", len(previous), "installed files")
-        return
+    previous = json.loads(receipt.read_text()) if receipt.exists() else {}
+    for key, digest in previous.items():
+        if sha256((installed / key).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Modified vehicle output {key}")
     if outcast:
         keys = outcast_mesh()
     else:
@@ -78,21 +62,26 @@ def stage(base, run, outcast=False):
             stem = job[4]
             if not re.fullmatch(r"vehicle_\w+", stem):
                 raise ValueError(stem)
-            mesh = game / f"models/jk3/{stem}.md5mesh"
+            # Reconcile the current native plan on refresh. Existing rigs are
+            # digest-checked above; new vehicle families still need their skins.
+            relative = f"models/jk3/{stem}.md5mesh"
+            if relative in previous:
+                continue
+            mesh = game / relative
             if not mesh.exists():
                 run(stem, CONVERT + [job[0], str(base), *job[1:], "+quit"])
             collect_mesh(game, installed, keys, mesh, stem, "jk3")
-        for task in ("vehicle-models", "vehicles"):
-            for key in campaign_assets(base, run, task):
-                if key.startswith("jobs/"):
-                    (game / key).replace(ROOT / ".tmp/jkx/vehicle-import.txt")
-                else:
-                    keys.add(key)
+        keys.update(campaign_assets(base, run, "vehicle-models"))
+        outputs = campaign_assets(base, run, "vehicles")
+        if sorted(outputs) != ["def/jk3_vehicle_data.def", "jobs/vehicles.txt"]:
+            raise ValueError(outputs)
+        (game / "jobs/vehicles.txt").replace(ROOT / ".tmp/jkx/vehicle-import.txt")
+        keys.add("def/jk3_vehicle_data.def")
     for key in keys:
         dest = installed / key
-        if dest.exists() or dest.resolve() != dest:
+        if (dest.exists() and key not in previous) or dest.resolve() != dest:
             raise FileExistsError(dest)
-    promote_scene(game, installed, sorted(keys), {}, receipt)
+    promote_scene(game, installed, sorted(keys), previous, receipt)
     print(1 if outcast else len(jobs), "vehicle meshes,", len(keys), "files")
 
 

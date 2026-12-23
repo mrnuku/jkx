@@ -572,6 +572,30 @@ int MaterialFixtures( ) {
 		"{map hair.tga blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse}\n}\n";
 	materialSettings_t actorSettings;
 	actorSettings.actorFill = true;
+	const unsigned char canopy[] =
+		"models/players/test/canopy {\n"
+		"{map black.jpg rgbGen lightingDiffuse}\n"
+		"{map chrome.jpg blendFunc GL_ONE_MINUS_SRC_ALPHA GL_SRC_ALPHA alphaGen const 0.9 tcGen environment}\n"
+		"{map highlight.jpg blendFunc GL_SRC_ALPHA GL_ONE alphaGen lightingSpecular}\n"
+		"{map glass.png blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse}\n}\n";
+	Check( foliageSource.Open( canopy, sizeof( canopy ) ) &&
+			   !PlanMaterial( foliageSource, 0, materialSettings_t( ), foliagePlan, diagnostic ) &&
+			   PlanMaterial( foliageSource, 0, actorSettings, foliagePlan, diagnostic ) &&
+			   foliagePlan.nativeReflectionStage == 1 && foliagePlan.reflectionInverseAlpha == 229.0f / 255.0f &&
+			   foliagePlan.stages.Num( ) == 3 && foliagePlan.stages[ 1 ].sourceAlphaSpecular &&
+			   foliagePlan.stages[ 2 ].blend == MATERIAL_ALPHA,
+		   "Actor canopy reflection, highlight or alpha overlay lost" );
+	const char *canopyImages[] = { "textures/test/black.jpg", "textures/test/highlight.jpg", "textures/test/glass.png",
+								   "textures/test/chrome" };
+	materialFile_t canopyFile;
+	Check( WriteMaterial( foliageSource, foliagePlan, "textures/test/canopy", canopyImages, 4, canopyFile,
+						  actorSettings, diagnostic ),
+		   "Actor canopy output failed" );
+	canopyFile.bytes.Append( 0 );
+	const char *canopyText = reinterpret_cast<const char *>( canopyFile.bytes.Ptr( ) );
+	Check( strstr( canopyText, "blend gl_one_minus_src_alpha, gl_src_alpha\nalpha " ) &&
+			   strstr( canopyText, "texgen reflect" ) && strstr( canopyText, "blend specularmap" ),
+		   "Actor canopy blend factors or reflected cube changed" );
 	Check( foliageSource.Open( hair, sizeof( hair ) ) &&
 			   !PlanMaterial( foliageSource, 0, materialSettings_t( ), foliagePlan, diagnostic ) &&
 			   PlanMaterial( foliageSource, 0, actorSettings, foliagePlan, diagnostic ) && foliagePlan.twoSided &&

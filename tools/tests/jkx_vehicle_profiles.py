@@ -9,11 +9,20 @@ sys.path.insert(0, str(ROOT / "tools/build"))
 from convert_yavin import PROFILE, RUNTIME
 from convert_kejim_campaign import native_run
 
+FIGHTERS = {
+    "lambdashuttle": ("lambdashuttle", (1, 2, 3, 4, 9, 10)),
+    "tie-bomber": ("tie_bomber", (1, 2, 3)),
+    "tie-bomber2": ("tie_bomber", (2, 3, 4)),
+    "tie-fighter": ("tie_fighter", (1, 2)),
+    "x-wing": ("x_wing", (1, 2, 3, 4, 5, 6)),
+    "z-95": ("z_95", (1, 2, 3)),
+}
+
 
 def check(data, report):
     profiles = {}
     weapons = set()
-    for name, body in re.findall(r"entityDef jk3_vehicle_(\w+) \{([^}]*)\}", data):
+    for name, body in re.findall(r"entityDef jk3_vehicle_([\w-]+) \{([^}]*)\}", data):
         if name.startswith("weapon_"):
             weapons.add(name[7:])
             continue
@@ -22,10 +31,13 @@ def check(data, report):
             raise ValueError(f"duplicate {key}")
         profiles[key] = dict(re.findall(r'"([^"]+)"\s+"([^"]*)"', body))
     expected = {"atst_vehicle", "swoop", "swoop_cin", "swoop_red", "swoop_mp",
-                "swoop_mp2", "tauntaun", "wildtauntaun"}
+                "swoop_mp2", "tauntaun", "wildtauntaun", "yt-1300", *FIGHTERS}
     if profiles.keys() != expected or len(weapons) != 13:
         raise ValueError((profiles.keys(), weapons))
     for key, fields in profiles.items():
+        if key in FIGHTERS or key == "yt-1300":
+            if fields.get("veh_type") != "VH_FIGHTER" or fields.get("veh_hideRider") != "1":
+                raise ValueError((key, fields))
         for slot in ("veh_weap1", "veh_weap2"):
             if slot in fields and fields[slot].lower() not in weapons:
                 raise ValueError((key, slot))
@@ -39,7 +51,34 @@ def check(data, report):
             or len(swoop["veh_skin"].split("|")) != 7 or profiles["swoop_red"]["sourceBlock"] != "swoop"
             or "shadowed swoop " not in report):
         raise ValueError(swoop)
+    if "missing-rig yt-1300 " not in report or report.count("missing-rig ") != 1:
+        raise ValueError(report)
     print(f"{len(profiles)} profiles, {len(weapons)} weapons, {report.count('deferred ')} deferred")
+
+
+def check_fighters():
+    game = RUNTIME / "jkx"
+    actors = (game / "def/jk3_vehicle_actors.def").read_text()
+    models = (game / "def/jk3_vehicle_models.def").read_text()
+    if "entityDef jk3_vehicle_yt-1300 " in actors:
+        raise ValueError("Missing YT-1300 rig should not yield an actor")
+    for key, (rig, ports) in FIGHTERS.items():
+        body = re.search(rf"entityDef jk3_vehicle_{key} \{{([^}}]*)\}}", actors)
+        if not body:
+            raise ValueError(key)
+        fields = dict(re.findall(r'"([^"]+)"\s+"([^"]*)"', body[1]))
+        mesh = f"vehicle_{rig}_default"
+        if (fields.get("def_position") != "mount_fighter_position" or fields.get("model") != mesh
+                or fields.get("inherit") != f"jk3_vehicle_profile_{key}"):
+            raise ValueError(key)
+        if (f"model {mesh} {{\nmesh models/jk3/{mesh}.md5mesh" not in models
+                or not (game / f"models/jk3/{mesh}.md5mesh").is_file()):
+            raise ValueError(mesh)
+        for tag in [*(f"muzzle{n}" for n in ports), "exhaust1", "exhaust2"]:
+            for suffix in ("", "Vertex0", "Vertex1"):
+                if not fields.get(f"{tag}{suffix}Bone0"):
+                    raise ValueError((key, tag, suffix))
+    print(f"{len(FIGHTERS)} fighter actors and hidden seats with authored muzzle and exhaust tags")
 
 
 def check_frame_cues():
@@ -93,7 +132,11 @@ def main():
     parser.add_argument("--q4", type=Path)
     parser.add_argument("--academy", type=Path)
     parser.add_argument("--frame-cues", action="store_true", help="Check both installed SP vehicle sound banks")
+    parser.add_argument("--fighters", action="store_true", help="Check installed Academy fighter rigs and seats")
     args = parser.parse_args()
+    if args.fighters:
+        check_fighters()
+        return
     if args.frame_cues:
         check_frame_cues()
         return

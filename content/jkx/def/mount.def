@@ -13,6 +13,12 @@ entityDef mount_walker_position {
 	"exitPosOffset" "0 128 0"
 }
 
+entityDef mount_fighter_position {
+	"inherit" "mount_position"
+	"driverVisible" "0"
+	"driverJoint" "origin"
+}
+
 entityDef mount_speeder_position {
 	"inherit" "mount_position"
 	"eyeOffset" "0 0 78"

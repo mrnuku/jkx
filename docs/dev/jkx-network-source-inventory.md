@@ -1040,3 +1040,7 @@ ResolveMountMP checks the driver joint, spawn ID, life, arena instance and stale
 ### V5 pilot correction
 
 [PredictMountJK3MP](../../src/game/jkx/jk3mp/vehicle/Seat.cpp "jkxMount::PredictMountJK3MP") extends the V4 local walker gate to speeders and animals. Only the matching live and bound local pilot replays movement. The server owns boost effects and impacts. Ground mounts send a zero boarding deadline during driving. The two pose bits then carry the brake state, which the reader restores before replay. A positive deadline retains the original boarding pose. The 235-bit extension, native player state and JK2MP payload widths stay unchanged. At V10 compare held brake, rejected boost, late joins during boarding and release under packet loss. No live evidence is claimed here.
+
+### V6 fighter replay
+
+The Academy arena pilot runs [local flight](../../src/game/jkx/jk3mp/vehicle/Seat.cpp "jkxMount::PredictMountJK3MP") after driver identity and boarding checks. The hidden cockpit uses the existing two pose bits for wings or gear. A tagged timing word contains the active suspended release deadline or signed strafe history. The drop branch returns before strafing. Boarding retains its separate deadline. Ground seats and Outcast keep their encoding. A replica restores oriented bounds while the local pilot retains the obstruction veto. V6 timing and hull assertions passed. At V10 check an obstructed bank, drop expiry, correction during strafe and late join against the [flight inventory](jkx-vehicle-source-inventory.md#v6-fighter-flight).

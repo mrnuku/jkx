@@ -1,8 +1,10 @@
 #include "../../../Game_local.h"
 #include "../../mp/Player.h"
 #include "../../vehicle/Boarding.h"
+#include "../../vehicle/Hull.h"
 #include "../../vehicle/Mount.h"
 #include "../../vehicle/WalkerPose.h"
+#include "Fighter.h"
 #include "Ground.h"
 
 static bool ArenaWalker( const jkxMount &mount ) {
@@ -73,6 +75,15 @@ void jkxMount::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	msg.WriteLong( health );
 	msg.WriteFloat( speed );
 	msg.WriteLong( turboTime );
+	if ( Fighter( ) ) {
+		const jkx::fighterTimingMP_t timing = jkx::FighterTimingJK3MP(
+			gameLocal.time, spawnArgs.GetInt( "vehDropUntil" ), spawnArgs.GetInt( "fighterStrafe" ) );
+		msg.WriteBits( spawnArgs.GetInt( "fighterPose" ), 2 );
+		msg.WriteLong( timing.value );
+		msg.WriteLong( spawnArgs.GetInt( "boardingUntil" ) );
+		msg.WriteBits( timing.dropping, 1 );
+		return;
+	}
 	// Mount animations and drive poses never overlap. A zero boarding
 	// deadline selects the driving form of the existing two pose bits.
 	const int  until   = spawnArgs.GetInt( "boardingUntil" );
@@ -102,13 +113,34 @@ void jkxMount::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 			spawnArgs.Set( "model", model );
 		}
 	}
-	health		  = msg.ReadLong( );
-	speed		  = msg.ReadFloat( );
-	turboTime	  = msg.ReadLong( );
-	boardingPose  = msg.ReadBits( 2 );
-	boardingStart = msg.ReadLong( );
+	health			= msg.ReadLong( );
+	speed			= msg.ReadFloat( );
+	turboTime		= msg.ReadLong( );
+	const int pose	= msg.ReadBits( 2 );
+	const int start = msg.ReadLong( );
 	spawnArgs.SetInt( "boardingUntil", msg.ReadLong( ) );
-	spawnArgs.SetBool( "vehFlying", msg.ReadBits( 1 ) != 0 );
+	const bool flying = msg.ReadBits( 1 ) != 0;
+	if ( Fighter( ) ) {
+		boardingPose						= 0;
+		boardingStart						= 0;
+		const jkx::fighterTimingMP_t timing = { start, flying };
+		spawnArgs.SetInt( "vehDropUntil", timing.DropUntil( ) );
+		spawnArgs.SetInt( "fighterStrafe", timing.Strafe( ) );
+		viewAxis = viewAngles.ToMat3( );
+		// The driver's bind can resolve later in this snapshot. Only remote
+		// hulls skip the local Pmove obstruction test.
+		idPlayer  *local  = gameLocal.GetLocalPlayer( );
+		const bool remote = !local || !pilotSpawnId || gameLocal.GetSpawnId( local ) != pilotSpawnId;
+		jkx::ApplyFighterHullJK3MP( *this, physicsObj, viewAngles, remote );
+		if ( health > 0 ) {
+			SetFlightPose( pose );
+		}
+		UpdateVisuals( );
+		return;
+	}
+	boardingPose  = pose;
+	boardingStart = start;
+	spawnArgs.SetBool( "vehFlying", flying );
 	if ( ArenaGroundMount( ) ) {
 		const bool driving = !spawnArgs.GetInt( "boardingUntil" );
 		spawnArgs.SetBool( "slideBraking", driving && boardingPose == 1 );
@@ -133,12 +165,13 @@ void jkxMount::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	UpdateVisuals( );
 }
 
-// Only the local player's SetInput path steps the walker. Snapshot entities
+// Only the local player's SetInput path steps the mount. Snapshot entities
 // can tick in either order, and a corrected command must be replayed again.
 void jkxMount::PredictMountJK3MP( ) {
-	const bool walker = ArenaWalker( *this );
-	if ( !gameLocal.isClient || ( !walker && !ArenaGroundMount( ) ) || GetNumPositions( ) != 1 || health <= 0 ||
-		 IsFrozen( ) || !IsMovementEnabled( ) || vfl.scripted ||
+	const bool walker  = ArenaWalker( *this );
+	const bool fighter = Fighter( );
+	if ( !gameLocal.isClient || ( !walker && !fighter && !ArenaGroundMount( ) ) || GetNumPositions( ) != 1 ||
+		 health <= 0 || IsFrozen( ) || !IsMovementEnabled( ) || vfl.scripted ||
 		 gameLocal.time < spawnArgs.GetInt( "boardingUntil" ) ) {
 		return;
 	}
@@ -148,13 +181,17 @@ void jkxMount::PredictMountJK3MP( ) {
 		 pilot->GetVehicleController( ).GetVehicle( ) != this || pilot->GetBindMaster( ) != this ) {
 		return;
 	}
-	if ( walker ) {
+	if ( fighter ) {
+		FlyFighter( seat );
+	} else if ( walker ) {
 		ProcessWalkerJK3MP( seat );
 	} else {
 		ProcessGroundJK3MP( seat );
 	}
 	RunPhysics( );
-	FinishHoverJK3MP( );
+	if ( !fighter ) {
+		FinishHoverJK3MP( );
+	}
 	UpdateVisuals( );
 }
 
