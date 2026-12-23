@@ -2674,3 +2674,7 @@ Both arena titles reject ordinary and tossed pickups, restrict weapon changes an
 ### N18 arena NPC shots
 
 At d71d53e, codemp/game/g_weapon.c assigns an ET_NPC blaster hit 10 damage at 2300 units/s. The pistol uses ordinary 1600 units/s and 10 base damage. In [N18](jkx-npc-source-inventory.md#n18-actor-integration), Fett and infantry submit the launch once through ShootJK3MP. The bolt owner now separates Academy MP NPCs from campaign difficulty reductions and temporary shooters. Check server hits against an unarmored target and compare the remote bolt, burst timing and alternate launches at N19.
+
+### R2 pickup prediction boundary
+
+Both MP clients pass a placed pickup at relative X −50 to BG_PlayerTouchesItem. The server broad phase stops at −49 for a placed item and retains −50 for drops. The JKX dispenser continues to use the server default. See [R2 predicted trigger visibility](jkx-network-source-inventory.md#r2-predicted-trigger-visibility) and the negative and positive edge assertions in DispenserTest.inl.

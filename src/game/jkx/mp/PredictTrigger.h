@@ -23,9 +23,10 @@ constexpr triggerTouchesMP_t PredictTriggerMP( bool ownMove, int health, bool sp
 }
 
 constexpr bool PredictTeleportBrushMP( int flags ) {
-	// Both SP_trigger_teleport implementations hide spectator-only
-	// volumes from clients. Inactive map volumes start disabled.
-	return !( flags & ( 1 | 128 ) );
+	// Only spectator-only brushes are withheld from the client. Academy's
+	// FL_INACTIVE gates the server transfer, but the brush still participates
+	// in CG_TouchTriggerPrediction before and after target_activate.
+	return !( flags & 1 );
 }
 
 struct triggerPredictionMP_t {

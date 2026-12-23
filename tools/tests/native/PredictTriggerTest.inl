@@ -10,7 +10,8 @@ static_assert( !jkx::PredictTriggerMP( false, 1, false, true, false ).teleport )
 static_assert( !jkx::PredictTriggerMP( true, 1, false, false, false ).items );
 static_assert( jkx::PredictTeleportBrushMP( 0 ) );
 static_assert( !jkx::PredictTeleportBrushMP( 1 ) );
-static_assert( !jkx::PredictTeleportBrushMP( 128 ) );
+static_assert( jkx::PredictTeleportBrushMP( 128 ) );
+static_assert( !jkx::PredictTeleportBrushMP( 129 ) );
 static_assert( jkx::HyperspaceShadeMP( 255 ) == 1.0f && jkx::HyperspaceShadeMP( 256 ) == 0.0f );
 
 constexpr bool CheckTriggerReplayMP( ) {

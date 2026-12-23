@@ -781,6 +781,10 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		// Both Raven renderers clear the world to RB_Hyperspace's timed
 		// grey during predicted contact. Keep the normal HUD pass.
 		const float shade = jkx::HyperspaceShadeMP( view->time );
+		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_HYPERSPACE frame=%d origin=%s\n", gameLocal.framenum,
+							  player->GetPhysics( )->GetOrigin( ).ToString( ) );
+		}
 		renderSystem->SetUseUIViewportFor2D( false );
 		renderSystem->SetColor4( shade, shade, shade, 1 );
 		renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, declManager->FindMaterial( "_white" ) );

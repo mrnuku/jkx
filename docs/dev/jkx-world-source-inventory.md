@@ -4789,3 +4789,7 @@ Both arenas now consult [pair authority](jkx-modes-source-inventory.md#private-d
 ## R5 mounted correction
 
 Raven JK2MP bg_pmove.c 4280 releases a fixed gun on backward input. Academy bg_pmove.c 10078 also tests a drop beyond 32 units, as does EWebThink in g_items.c 1789–1811. OpenJK retains those distinctions. Both arena gun paths and Academy E-Web now release local command ownership during replay and validate the reciprocal link after snapshot installation. See [R5 rider command routing](jkx-network-source-inventory.md#r5-rider-command-routing). Check stale removal, reused slots, rejected exits and the exact drop boundary separately from damage.
+
+### R2 teleport brush activation
+
+The [R2 client prediction review](jkx-network-source-inventory.md#r2-predicted-trigger-visibility) distinguishes presence in the received snapshot from permission to transfer. In Academy MP a target can enable an inactive trigger without replacing its brush. Outcast MP ignores bit 128. Both campaigns retain the inactive receiver check, destination selection order and saved spawn arguments.

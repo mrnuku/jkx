@@ -5803,6 +5803,13 @@ bool idEntity::TouchTriggersAt( const idTypeInfo *ownerType, const idVec3 &origi
 			continue;
 		}
 
+		// CG_BuildSolidList only includes triggers in the received snapshot.
+		// Non-networked map brushes stay linked even when their PVS bit clears.
+		if ( arenaPlayer && gameLocal.isClient && ent->IsType( jkxTeleporter::Type ) &&
+			 ( snapshotSequence < 0 || ent->snapshotSequence != snapshotSequence ) ) {
+			continue;
+		}
+
 // RAVEN BEGIN
 // abahr: needed so tram car can has collision model and touch triggers
 		if ( touched && touched[ ent->entityNumber ] ) {
@@ -5812,7 +5819,8 @@ bool idEntity::TouchTriggersAt( const idTypeInfo *ownerType, const idVec3 &origi
 		if ( arenaPlayer && ent->IsType( idItem::Type ) &&
 			 ( ent->spawnArgs.FindKey( "arena_item" ) || ent->spawnArgs.FindKey( "tossSlot" ) ) ) {
 			const idVec3 delta = waist - ent->GetPhysics( )->GetOrigin( );
-			if ( !jkx::PlayerTouchesItemMP( delta.x, delta.y, delta.z, ent->spawnArgs.GetBool( "dropped" ) ) ) {
+			if ( !jkx::PlayerTouchesItemMP( delta.x, delta.y, delta.z, ent->spawnArgs.GetBool( "dropped" ),
+											gameLocal.isClient ) ) {
 				continue;
 			}
 			triggerHit = true;

@@ -3,6 +3,10 @@
 
 static_assert( jkx::PlayerTouchesItemMP( -49, -36, 36, false ) );
 static_assert( !jkx::PlayerTouchesItemMP( -50, 0, 0, false ) );
+static_assert( jkx::PlayerTouchesItemMP( -50, -36, 36, false, true ) );
+static_assert( !jkx::PlayerTouchesItemMP( -50.01f, 0, 0, false, true ) );
+static_assert( !jkx::PlayerTouchesItemMP( 44.01f, 0, 0, false, true ) );
+static_assert( !jkx::PlayerTouchesItemMP( -49.5f, 0, 0, false, false ) );
 static_assert( jkx::PlayerTouchesItemMP( -50, 36, -36, true ) );
 static_assert( !jkx::PlayerTouchesItemMP( -51, 0, 0, true ) );
 static_assert( jkx::PlayerTouchesItemMP( 44, 36, 36, false ) );
