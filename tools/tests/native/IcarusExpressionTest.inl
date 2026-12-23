@@ -108,14 +108,39 @@ static void TestIcarusExpressions( ) {
 
 	// A numeric campaign property inside a valid IF must not fall through
 	// to the user variable setter when validating a server callback.
-	const char *const rejected[] = { "SET_FOLLOWDIST", "set_objective_lightside", "SET_MUSIC_STATE", "SET_PARM17" };
+	const char *const rejected[] = { "SET_FOLLOWDIST", "set_objective_lightside", "SET_PARM17" };
 	for ( const char *field : rejected ) {
 		int end = AddIcarusLoopFixtureBlock( bytes, set, ID_SET, 2 );
 		end		= AddCameraFixtureText( bytes, end, field );
-		end		= AddCameraFixtureText( bytes, end, !strcmp( field, "SET_MUSIC_STATE" ) ? "action" : "250" );
+		end		= AddCameraFixtureText( bytes, end, "250" );
 		end		= AddIcarusLoopFixtureBlock( bytes, end, ID_BLOCK_END, 0 );
 		Check( view.Open( bytes, end, bspSettings_t( ), true ) && !ArenaUseScript( view, result ) &&
 				   result.offset == set && result.opcode == ID_SET,
 			   "Arena accepted a reserved property as a float or parameter" );
 	}
+
+	// These two setters have explicit server warning paths. Neither may
+	// alter the score, install an SP skip script or discard the next USE.
+	int end = AddIcarusLoopFixtureBlock( bytes, set, ID_SET, 2 );
+	end		= AddCameraFixtureText( bytes, end, "SET_MUSIC_STATE" );
+	end		= AddCameraFixtureText( bytes, end, "action" );
+	end		= AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 2 );
+	end		= AddCameraFixtureText( bytes, end, "SET_CINEMATIC_SKIPSCRIPT" );
+	end		= AddCameraFixtureText( bytes, end, "scenes/skip" );
+	end		= AddIcarusRunFixtureText( bytes, end, ID_USE, "continue_arena" );
+	end		= AddIcarusLoopFixtureBlock( bytes, end, ID_BLOCK_END, 0 );
+	testFile_t warnings;
+	work = 100000;
+	Check( view.Open( bytes, end, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "arena_warnings", &warnings, result, failure, work,
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ),
+		   "Academy server rejected cinematic warning stubs" );
+	warnings.bytes.Append( 0 );
+	const char *body  = reinterpret_cast<const char *>( warnings.bytes.Ptr( ) );
+	const char *music = strstr( body, "JKX_ICARUS_SERVER_UNSUPPORTED SET_MUSIC_STATE" );
+	const char *skip  = music ? strstr( music, "JKX_ICARUS_SERVER_UNSUPPORTED SET_CINEMATIC_SKIPSCRIPT" ) : NULL;
+	Check( skip && strstr( skip, "owner.useNamedTarget( \"continue_arena\"" ) &&
+			   !strstr( body, "sys.getEntity( \"music_controller\" )" ) &&
+			   !strstr( body, "sys.jkxRegisterCinematicSkip(" ),
+		   "Arena cinematic setters changed campaign state or lost the continuation" );
 }

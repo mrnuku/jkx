@@ -14,6 +14,7 @@
 #include "jkx/entity/Teleporter.h"
 #include "jkx/entity/TeleportPolicy.h"
 #include "jkx/sp/Score.h"
+#include "jkx/sp/camera/Skip.h"
 #include "jkx/gamesys/ClientFrame.h"
 #include "jkx/sp/Inventory.h"
 #include "jkx/sp/ClassDamage.h"
@@ -6730,10 +6731,16 @@ idPlayer::ExitCinematic
 ===============
 */
 void idPlayer::ExitCinematic( void ) {
-  	Show();
-   
-// RAVEN BEGIN
-// jnewquist: Cinematics are letterboxed, this auto-fixes on widescreens
+	if ( spawnArgs.FindKey( "cinematic_use" ) ) {
+		if ( spawnArgs.GetBool( "cinematic_use" ) ) {
+			buttonMask |= BUTTON_USE;
+		}
+		spawnArgs.Delete( "cinematic_use" );
+	}
+	Show( );
+
+	// RAVEN BEGIN
+	// jnewquist: Cinematics are letterboxed, this auto-fixes on widescreens
 	g_fixedHorizFOV.SetBool(false);
 // RAVEN END
 
@@ -15746,6 +15753,20 @@ void idPlayer::Think( void ) {
 	usercmd.buttons &= ~buttonMask;
 	ApplyWeaponWheelInputMask();
 	ApplyTestInput();
+	if ( gameLocal.inCinematic && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && gameLocal.GetCamera( ) &&
+		 gameLocal.GetCamera( )->spawnArgs.GetBool( "ref_tag" ) ) {
+		// Sample before the script lock suppresses the gameplay buttons.
+		const bool pressed	= ( usercmd.buttons & BUTTON_USE ) != 0;
+		const bool previous = spawnArgs.FindKey( "cinematic_use" ) ? spawnArgs.GetBool( "cinematic_use" )
+																   : ( oldButtons & BUTTON_USE ) != 0;
+		if ( pressed != previous || !spawnArgs.FindKey( "cinematic_use" ) ) {
+			spawnArgs.SetBool( "cinematic_use", pressed );
+		}
+		usercmd.buttons &= ~BUTTON_USE;
+		if ( jkx::CameraUseSP( pressed, previous, gameLocal.skipCinematic, gameLocal.IsCinematicSkipRunning( ) ) ) {
+			gameLocal.SkipCinematic( );
+		}
+	}
 	MonsterInputJK3( *this, usercmd );
 	// The panel gun owns both fire buttons before the player's saber,
 	// lean and disruptor checks can consume them or toggle the scope.

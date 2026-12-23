@@ -275,6 +275,7 @@ void jkxPortableSentry::Fire( const idVec3 &position, const idVec3 &direction ) 
 	} else {
 		bolt->Create( this, position, direction );
 		bolt->Launch( position, direction, vec3_origin );
+		spawnArgs.SetInt( "lastShotTime", gameLocal.time );
 	}
 	if ( gameLocal.isMultiplayer && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_SENTRY_FIRE target=%d ammo=%d time=%d\n", enemy.GetEntity( )->entityNumber, count,

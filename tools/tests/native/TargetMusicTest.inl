@@ -21,6 +21,8 @@ static_assert( MusicKeyMatches( q3converter::TargetMusicBinding( 1, false, true,
 static_assert( q3converter::TargetMusicBinding( 0, false, true, false ).dynamicFlag );
 static_assert( q3converter::TargetMusicBinding( 0, false, true, false ).profile );
 static_assert( !q3converter::TargetMusicBinding( 0, true, true, true ).profile );
+static_assert( !q3converter::TargetMusicBinding( 0, true, true, true ).dynamicFlag );
+static_assert( MusicKeyMatches( q3converter::TargetMusicBinding( 0, true, true, true ).key, "snd_level_music" ) );
 static_assert( !q3converter::TargetMusicBinding( 1, false, true, false ).dynamicFlag );
 static_assert( q3converter::TargetMusicBinding( 1, false, true, true ).profile );
 static_assert( !q3converter::ParseTargetMusic( "  " ).intro[ 0 ] );

@@ -24,6 +24,7 @@
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/sp/entity/ThrownModel.h"
 #include "jkx/sp/CampaignCvars.h"
+#include "jkx/sp/camera/Skip.h"
 #include "jkx/sp/Spawn.inl"
 #include "jkx/sp/Vegetation.inl"
 #include "jkx/mp/Pickup.h"
@@ -5700,6 +5701,19 @@ Called each session frame when a map is not running (e.g. usually in the main me
 */
 void idGameLocal::MenuFrame( void ) { }
 
+static void StopCampaignSkip( ) {
+	idWorldspawn *world = gameLocal.world;
+	if ( !world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !gameLocal.skipCinematic ) {
+		return;
+	}
+	if ( jkx::ResetSkipClockSP( gameLocal.skipCinematic, world->spawnArgs.GetFloat( "script_time_scale" ),
+								cvarSystem->GetCVarFloat( "timescale" ) ) ) {
+		world->SetScriptTimeScale( 1.0f );
+	}
+	gameLocal.skipCinematic = false;
+	soundSystem->SetMute( false );
+}
+
 /*
 ================
 idGameLocal::RunFrame
@@ -6445,6 +6459,9 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 		// make sure we don't loop forever when skipping a cinematic
 		if ( skipCinematic && ( time > cinematicMaxSkipTime ) ) {
 			Warning( "Exceeded maximum cinematic skip length.  Cinematic may be looping infinitely." );
+			if ( camera && camera->spawnArgs.GetBool( "ref_tag" ) ) {
+				StopCampaignSkip( );
+			}
 			skipCinematic = false;
 			break;
 		}
@@ -10081,7 +10098,8 @@ void idGameLocal::SetCamera( idCamera *cam ) {
 	if ( world && !isMultiplayer && CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		// A cut between reference tags keeps CGCam_Enable's original fade.
 		const bool bars = cam && cam->spawnArgs.GetBool( "ref_tag" );
-		if ( !cam && camera && camera->spawnArgs.GetBool( "ref_tag" ) ) {
+		if ( !bars && camera && camera->spawnArgs.GetBool( "ref_tag" ) ) {
+			StopCampaignSkip( );
 			// CGCam_Disable clears the caption without cutting the speaker's audio.
 			world->spawnArgs.Delete( "captionSpeaker" );
 			world->spawnArgs.Delete( "captionShader" );
@@ -10159,7 +10177,8 @@ void idGameLocal::SetCamera( idCamera *cam ) {
 			}
 		}
 
-		if ( inCinematic && g_autoSkipCinematics.GetBool() ) {
+		if ( inCinematic && g_autoSkipCinematics.GetBool( ) &&
+			 !( skipCinematic && CampaignTitle( ) != jkx::TITLE_UNSET && camera->spawnArgs.GetBool( "ref_tag" ) ) ) {
 			SkipCinematic();
 		}
 
@@ -10272,6 +10291,11 @@ idGameLocal::SkipCinematic
 =============
 */
 bool idGameLocal::SkipCinematic( void ) {
+	if ( skipCinematic && inCinematic && CampaignTitle( ) != jkx::TITLE_UNSET && camera &&
+		 camera->spawnArgs.GetBool( "ref_tag" ) ) {
+		StopCampaignSkip( );
+		return true;
+	}
 	if ( IsCinematicSkipRunning( ) ) {
 		return true;
 	}
@@ -10293,9 +10317,13 @@ bool idGameLocal::SkipCinematic( void ) {
 		cinematicCameraOwned = false;
 		idThread::CancelCinematicScope( scope );
 		cinematicSkipThread = RunTargetScript( callback, player, name, *runner )->GetThreadNum( );
-		return true;
-	}
-	if ( camera ) {
+		// G_StartCinematicSkip accelerates even when it launches a skip
+		// script. The root can return immediately while an AFFECT receiver
+		// still has to stop its voice, FLUSH, fade and disable the camera.
+		if ( !inCinematic || !camera ) {
+			return true;
+		}
+	} else if ( camera ) {
 		if ( camera->spawnArgs.GetBool( "disconnect" ) ) {
 			camera->spawnArgs.SetBool( "disconnect", false );
 			cvarSystem->SetCVarFloat( "r_znear", 3.0f );

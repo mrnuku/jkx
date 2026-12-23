@@ -1559,16 +1559,22 @@ static bool ServerEquipmentOrder( const char *field ) {
 	return false;
 }
 
+static bool ServerCinematicStub( const char *field ) {
+	// Both the shipped server and OpenJK warn and advance the task. The
+	// named skip script is not installed and CS_MUSIC is left untouched.
+	return AsciiEqual( field, "set_music_state" ) || AsciiEqual( field, "set_cinematic_skipscript" );
+}
+
 static bool ServerActorField( const char *field ) {
-	return ( field &&
-			 ( SpeechField( field ) || DisplayField( field ) || AsciiEqual( field, "set_interface" ) ||
-			   AsciiEqual( field, "set_timescale" ) || AsciiEqual( field, "set_icarus_freeze" ) ||
-			   AsciiEqual( field, "set_icarus_unfreeze" ) || AsciiEqual( field, "set_player_locked" ) ||
-			   AsciiEqual( field, "set_lock_player_weapons" ) || ServerMovementStub( field ) ||
-			   ServerCombatOrder( field ) || ServerEquipmentOrder( field ) || AsciiEqual( field, "set_morelight" ) ||
-			   AsciiEqual( field, "set_adjust_area_portals" ) || AsciiEqual( field, "set_startframe" ) ||
-			   AsciiEqual( field, "set_endframe" ) || AsciiEqual( field, "set_animframe" ) ||
-			   AsciiEqual( field, "set_loop_anim" ) || AnimationHoldField( field ) ) ) ||
+	return ( field && ( ServerCinematicStub( field ) || SpeechField( field ) || DisplayField( field ) ||
+						AsciiEqual( field, "set_interface" ) || AsciiEqual( field, "set_timescale" ) ||
+						AsciiEqual( field, "set_icarus_freeze" ) || AsciiEqual( field, "set_icarus_unfreeze" ) ||
+						AsciiEqual( field, "set_player_locked" ) || AsciiEqual( field, "set_lock_player_weapons" ) ||
+						ServerMovementStub( field ) || ServerCombatOrder( field ) || ServerEquipmentOrder( field ) ||
+						AsciiEqual( field, "set_morelight" ) || AsciiEqual( field, "set_adjust_area_portals" ) ||
+						AsciiEqual( field, "set_startframe" ) || AsciiEqual( field, "set_endframe" ) ||
+						AsciiEqual( field, "set_animframe" ) || AsciiEqual( field, "set_loop_anim" ) ||
+						AnimationHoldField( field ) ) ) ||
 		   ActorScalar( field ) ||
 		   ( field && ( AsciiEqual( field, "set_copy_origin" ) || AsciiEqual( field, "set_fullname" ) ||
 						AsciiEqual( field, "set_player_team" ) || AsciiEqual( field, "set_enemy_team" ) ||
@@ -1677,6 +1683,9 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		return true;
 	}
 	if ( arena && ServerActorField( field ) && !ServerActorScalar( field ) ) {
+		if ( ServerCinematicStub( field ) && !ScriptText( operand.Text( ) ) ) {
+			return false;
+		}
 		// The shipped Academy server warned and continued here. Later OpenJK restored
 		// several SP setters, but running their campaign owner would change a match.
 		idStr::snPrintf( line, sizeof( line ), "\tsys.println( \"JKX_ICARUS_SERVER_UNSUPPORTED %s at %d\" );\n", field,
@@ -4427,7 +4436,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				} else if ( !FormatParameterNavGoal( script, instruction, line, taskBody ) ) {
 					return false;
 				}
-			} else if ( fieldName != NULL && AsciiEqual( fieldName, "set_music_state" ) ) {
+			} else if ( !arena && fieldName != NULL && AsciiEqual( fieldName, "set_music_state" ) ) {
 				if ( !FormatMusicStateSet( script, instruction, line, taskBody ) ) {
 					return false;
 				}
