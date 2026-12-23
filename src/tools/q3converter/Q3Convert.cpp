@@ -33,6 +33,7 @@
 #include "../../idlib/hashing/MD4.h"
 #include "Q3SourceGridWrite.h"
 #include "Q3Icarus.h"
+#include "Q3SkipBinding.h"
 #include "Q3Skeletal.h"
 #include "Q3Combat.h"
 #include "Q3Archive.h"
@@ -3081,7 +3082,7 @@ static bool ValidateBaseExaminerBindings( const campaignRunners_t &runners, uint
 		if ( strcmp( entry.targetName, "bed_door" ) == 0 && entry.usableModel > 0 ) {
 			if ( entry.slidingDoor && entry.doorToggle ) {
 				++doorCount;
-			} else if ( entry.shaderFrames ) {
+			} else if ( entry.worldBrush && !entry.staticBrush ) {
 				++doorBrushCount;
 				hiddenDoorBrushCount += int( entry.inactive );
 			}
@@ -11065,7 +11066,7 @@ static const academyInfantry_t *AcademyInfantrySpawner( const entityView_t &enti
 }
 
 static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const char *scene, const arena_t &arena,
-								campaignRunners_t &campaign, uint64_t &work ) {
+								campaignRunners_t &campaign, uint64_t &work, idList<skipBinding_t> *bindings = NULL ) {
 	const bool		 multiplayer = !arena.longName.IsEmpty( );
 	int				 combatPointCount = 0;
 	entityView_t	 entities;
@@ -11728,7 +11729,12 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				mapScriptRunner_t skip = { };
 				skip.cinematicSkip	   = true;
 				skip.sourceEntity	   = i;
-				skip.skipIndex		   = campaign.entries.Num( );
+				skip.skipIndex = bindings ? ConsumeSkipBinding( *bindings, i, skips[ j ] ) : campaign.entries.Num( );
+				if ( skip.skipIndex < 0 ) {
+					common->Warning( "jkxQ3Convert: missing installed skip for entity %d script %s", i,
+									 skips[ j ].c_str( ) );
+					return false;
+				}
 				idStr::Copynz( skip.sourceScript, skips[ j ], sizeof( skip.sourceScript ) );
 				if ( !LinkCampaignRunner( context, campaign, scene, skip ) ) {
 					return false;
@@ -11835,6 +11841,14 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				return false;
 			}
 			owner.arenaSpawn = true;
+		}
+	}
+	if ( bindings ) {
+		for ( int i = 0; i < bindings->Num( ); i++ ) {
+			if ( !( *bindings )[ i ].consumed ) {
+				common->Warning( "jkxQ3Convert: stale installed skip %s", ( *bindings )[ i ].script.c_str( ) );
+				return false;
+			}
 		}
 	}
 	return LinkWorldSpawnScript( entities, assets, work, scene, campaign, multiplayer );
@@ -13549,9 +13563,31 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 		}
 		bool prepared;
 		if ( scriptOnly && outputNamespace.academy ) {
+			idList<skipBinding_t> bindings;
+			const idStr			  map	= idStr( "maps/" ) + outputNamespace.maps + "/" + stem;
+			const int			  bytes = castOnly ? -1 : fileSystem->ReadFile( map + ".map", NULL );
+			if ( bytes >= 0 ) {
+				idMapFile native;
+				if ( !bytes || bytes > 128 * 1024 * 1024 || !native.Parse( map.c_str( ), true, false, false, true ) ) {
+					common->Warning( "jkxQ3Convert: cannot read installed callbacks from %s", map.c_str( ) );
+					return;
+				}
+				for ( int i = 0; i < native.GetNumEntities( ); i++ ) {
+					const idDict &args = native.GetEntity( i )->epairs;
+					if ( !idStr::Icmp( args.GetString( "classname" ), "script_runner" ) &&
+						 args.FindKey( "q3_source_parent_entity" ) &&
+						 !AddSkipBinding( bindings, args.GetString( "q3_source_parent_entity" ),
+										  args.GetString( "source_script" ), args.GetString( "function" ) ) ) {
+						common->Warning( "jkxQ3Convert: invalid or ambiguous installed skip %s",
+										 args.GetString( "name" ) );
+						return;
+					}
+				}
+			}
 			arena_t arena;
 			prepared = ReadMultiplayerArena( assets, original, originalBytes, sourceBsp, arena, waypoints ) &&
-					   arena.longName.IsEmpty( ) && ReadAcademyScenery( bsp, assets, stem, arena, campaign, work );
+					   arena.longName.IsEmpty( ) &&
+					   ReadAcademyScenery( bsp, assets, stem, arena, campaign, work, bytes >= 0 ? &bindings : NULL );
 		} else {
 			prepared = PrepareCampaignRunners( bsp, assets,
 											   captionLimits.memoryLimit - assets.MemoryBytes( ) - RUNNER_SCRATCH_BYTES,
