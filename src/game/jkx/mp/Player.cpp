@@ -3679,10 +3679,13 @@ bool jkxMultiplayerPlayer::CanBoardJK3MP( const jkxMount &mount ) const {
 }
 
 void jkxMultiplayerPlayer::MountCommandJK3MP( jkxMount &mount, usercmd_t &cmd ) {
-	// UpdateRider owns jump and roll. Never leave jump for the native seat's
-	// delayed eject, or run the campaign speeder transfer during replay.
-	const int up   = cmd.upmove;
-	cmd.upmove	   = 0;
+	// FighterNPC consumes lift, brakes and boost before the seat clears
+	// jump. UpdateRider only uses jump and roll to eject exposed riders.
+	const bool fighter = mount.Fighter( );
+	const int  up	   = cmd.upmove;
+	if ( !fighter ) {
+		cmd.upmove = 0;
+	}
 	const bool use = jkx::UseReadyMP( gameLocal.time, useDelay, ( cmd.buttons & BUTTON_USE ) != 0 );
 	cmd.buttons &= ~BUTTON_USE;
 	if ( !gameLocal.isServer ) {
@@ -3695,9 +3698,9 @@ void jkxMultiplayerPlayer::MountCommandJK3MP( jkxMount &mount, usercmd_t &cmd ) 
 		 FallingToDeath( ) || mount.GetInstance( ) != GetInstance( ) ) {
 		return;
 	}
-	// codemp TryUse can release even a speeder. Walkers only use the hatch.
+	// TryUse can release any vehicle. Walkers and fighters require Use.
 	const bool walker = !idStr::Icmp( mount.spawnArgs.GetString( "veh_type" ), "VH_WALKER" );
-	if ( !use && ( !up || walker ) ) {
+	if ( !use && ( !up || walker || fighter ) ) {
 		return;
 	}
 	const idVec3 velocity = mount.GetPhysics( )->GetLinearVelocity( );

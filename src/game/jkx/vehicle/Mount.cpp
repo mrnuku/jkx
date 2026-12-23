@@ -61,7 +61,15 @@ void jkxMount::Spawn( ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
-	if ( arena ) {
+	if ( Fighter( ) ) {
+		fl.noknockback	 = true;
+		viewAngles.pitch = 0;
+		viewAngles.roll	 = 0;
+		viewAxis		 = viewAngles.ToMat3( );
+		if ( arena ) {
+			jkx::ApplyFighterHullJK3MP( *this, physicsObj, viewAngles );
+		}
+	} else if ( arena ) {
 		jkx::ApplyGroundHullJK3MP( *this, physicsObj );
 	}
 	if ( spawnArgs.FindKey( "vehicleModel_0" ) ) {
@@ -159,7 +167,7 @@ void jkxMount::SetWalkerHatch( bool open ) {
 }
 
 bool jkxMount::FindClearExitPoint( int pos, idVec3 &origin, idMat3 &axis ) const {
-	if ( pos == 0 && ConfiguredWalker( ) ) {
+	if ( pos == 0 && ( ConfiguredWalker( ) || Fighter( ) ) ) {
 		const rvVehiclePosition *seat  = GetPosition( pos );
 		const idActor			*pilot = seat ? seat->GetDriver( ) : NULL;
 		if ( !pilot ) {
@@ -177,7 +185,7 @@ bool jkxMount::FindClearExitPoint( int pos, idVec3 &origin, idMat3 &axis ) const
 		// Rear is first for Use. Raven's bottom case supplies no vector.
 		const idVec3 directions[] = { -axis[ 0 ], axis[ 2 ], axis[ 1 ], -axis[ 1 ], axis[ 0 ] };
 		for ( const idVec3 &direction : directions ) {
-			const idVec3 end = start + direction * ( ( radius + rider ) * 1.2f );
+			const idVec3 end = start + direction * ( ( radius + rider ) * ( Fighter( ) ? 1.0f : 1.2f ) );
 			trace_t		 trace;
 			gameLocal.Translation( this, trace, start, end, body->GetClipModel( ), mat3_identity, MASK_PLAYERSOLID,
 								   this, pilot );
@@ -246,6 +254,14 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 		const jkx::weapon_t held = jkxWeaponFire::Equipped( *driver );
 		spawnArgs.SetInt( "riderWeapon",
 						  held == jkx::weapon_t::WP_SABER ? 1 : ( held == jkx::weapon_t::WP_BLASTER ? 3 : 0 ) );
+	}
+	if ( added >= 0 && Fighter( ) ) {
+		// FighterNPC::Board holds control even on rigs without a boarding clip.
+		spawnArgs.SetInt( "boardingUntil", gameLocal.time + 1500 );
+		if ( gameLocal.isMultiplayer && ( spawnArgs.GetInt( "q3_spawnflags" ) & 2 ) ) {
+			spawnArgs.SetInt( "q3_spawnflags", spawnArgs.GetInt( "q3_spawnflags" ) & ~2 );
+			spawnArgs.SetInt( "vehDropUntil", gameLocal.time + spawnArgs.GetInt( "vehicle_drop_time" ) );
+		}
 	}
 	if ( added >= 0 && ConfiguredWalker( ) ) {
 		// WalkerNPC::Board delays control even though the pilot is hidden
@@ -372,13 +388,14 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 		viewAngles.pitch = 0;
 	}
 	spawnArgs.Delete( "strafeTime" );
+	spawnArgs.Delete( "fighterStrafe" );
 	spawnArgs.Delete( "ramVictim" );
 	spawnArgs.Delete( "riderLanding" );
 	viewAngles.roll = 0;
 	viewAxis		= viewAngles.ToMat3( );
 	spawnArgs.Delete( "boardingUntil" );
 	spawnArgs.Delete( "boardingVelocity" );
-	if ( health > 0 && !vfl.scripted && !legacy ) {
+	if ( health > 0 && !vfl.scripted && !legacy && !Fighter( ) ) {
 		if ( ConfiguredWalker( ) ) {
 			if ( gameLocal.isMultiplayer ) {
 				viewAxis = jkx::WalkerPoseJK3( animator, viewAngles );
@@ -831,6 +848,10 @@ void jkxMount::RunPrePhysics( ) {
 	}
 	if ( !seat->IsOccupied( ) && health > 0 && !vfl.scripted && !IsFrozen( ) && IsMovementEnabled( ) &&
 		 !spawnArgs.GetBool( "inactive" ) ) {
+		if ( Fighter( ) ) {
+			FlyFighter( *seat );
+			return;
+		}
 		if ( gameLocal.isMultiplayer && ArenaGroundMount( ) ) {
 			ProcessGroundJK3MP( *seat );
 			return;
@@ -841,6 +862,9 @@ void jkxMount::RunPrePhysics( ) {
 		}
 	}
 	if ( !seat->IsOccupied( ) || !seat->fl.inputValid || IsFrozen( ) || !IsMovementEnabled( ) || vfl.scripted ) {
+		if ( Fighter( ) ) {
+			seat->mInputCmd.upmove = 0;
+		}
 		if ( !vfl.scripted ) {
 			speed = 0.0f;
 			physicsObj.SetDelta( vec3_origin );
@@ -855,12 +879,15 @@ void jkxMount::RunPrePhysics( ) {
 		seat->mInputCmd.buttons		= 0;
 		seat->mInputAngles			= viewAngles;
 		physicsObj.SetDelta( vec3_origin );
+		if ( Fighter( ) ) {
+			FlyFighter( *seat );
+		}
 		AttachRiders( );
 		return;
 	}
 	// Academy walkers release on Use. Only visible riders can jump off here.
-	if ( !gameLocal.isMultiplayer && seat->fl.driverVisible && seat->mInputCmd.upmove > 0 && !IsLocked( ) &&
-		 health > 0 ) {
+	if ( !gameLocal.isMultiplayer && !Fighter( ) && seat->fl.driverVisible && seat->mInputCmd.upmove > 0 &&
+		 !IsLocked( ) && health > 0 ) {
 		seat->mInputCmd.upmove = 0;
 		idActor *driver		   = seat->GetDriver( );
 		if ( driver && seat->mInputCmd.rightmove && driver->IsType( idPlayer::Type ) &&
@@ -906,6 +933,10 @@ void jkxMount::RunPrePhysics( ) {
 		UpdateDriverATST( *seat->GetDriver( ), seat->mInputCmd.buttons, seat->mInputAngles.ToForward( ) );
 	} else {
 		ProcessMoveCommandsJK3( *seat );
+		if ( Fighter( ) ) {
+			// Lift is consumed. Do not let the native seat queue a jump eject.
+			seat->mInputCmd.upmove = 0;
+		}
 		AttachRiders( );
 		UpdateWeapons( *seat );
 	}
@@ -1100,8 +1131,16 @@ void jkxMount::MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity 
 
 #include "../jk3mp/vehicle/Walker.inl"
 #include "../jk3mp/vehicle/Ground.inl"
+#include "Fighter.h"
+#include "../jk3sp/vehicle/Fighter.inl"
+#include "../jk3mp/vehicle/Fighter.inl"
+#include "Flight.inl"
 
 void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
+	if ( Fighter( ) ) {
+		FlyFighter( seat );
+		return;
+	}
 	if ( ConfiguredWalker( ) ) {
 		if ( gameLocal.isMultiplayer ) {
 			ProcessWalkerJK3MP( seat );

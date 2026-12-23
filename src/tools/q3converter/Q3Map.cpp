@@ -13,6 +13,7 @@
 #include "../../framework/GameDirPolicy.h"
 #include <math.h>
 #include <stdlib.h>
+#include <math.h>
 
 namespace q3converter {
 namespace {
@@ -1485,6 +1486,17 @@ static bool WriteArenaVehicleKeys( mapWriter_t &out, const entityView_t &entitie
 	out.Text( "\"vehicle_delay\" \"" );
 	out.Integer( delay * 1000 );
 	out.Text( "\"\n" );
+	// SP_NPC_Vehicle reads dropTime separately as fractional seconds in MP.
+	float drop = 0.0f;
+	bool  found;
+	if ( !entities.Scalar( i, "dropTime", drop, found ) || drop < -2147483.0f || drop > 2147483.0f ) {
+		return false;
+	}
+	if ( found && drop != 0.0f ) {
+		out.Text( "\"vehicle_drop_time\" \"" );
+		out.Integer( int( ceil( drop * 1000.0 ) ) );
+		out.Text( "\"\n" );
+	}
 	static const char *const fields[][ 2 ] = { { "NPC_target", "vehicle_death_target" },
 											   { "dmg", "vehicle_damage" },
 											   { "speed", "vehicle_speed" },
@@ -1536,8 +1548,9 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 			definition = settings.academyScene ? "academy_droid_atst" : "npc_droid_atst";
 		} else {
 			const entityString_t *profile	  = entities.LastField( i, "NPC_type", arena ? NULL : "saberType" );
-			const char *const	  supported[] = { "swoop",		  "swoop_cin", "swoop_mp",	  "swoop_mp2",
-												  "atst_vehicle", "tauntaun",  "wildtauntaun" };
+			const char *const	  supported[] = {
+				"swoop",		 "swoop_cin",  "swoop_mp",	  "swoop_mp2",	 "atst_vehicle", "tauntaun", "wildtauntaun",
+				"lambdashuttle", "tie-bomber", "tie-bomber2", "tie-fighter", "x-wing",		 "z-95" };
 			for ( const char *candidate : supported ) {
 				if ( !profile || entities.Equal( *profile, candidate ) ) {
 					definition = candidate;

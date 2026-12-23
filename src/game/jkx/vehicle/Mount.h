@@ -6,6 +6,7 @@ public:
 	CLASS_PROTOTYPE( jkxMount );
 	~jkxMount( ) override;
 	void Spawn( );
+	bool Fighter( ) const;
 	bool ConfiguredWalker( ) const;
 	void LimitWalkerView( idPlayer &pilot ) const;
 	void PredictMountJK3MP( );
@@ -94,6 +95,13 @@ private:
 	bool FireATST( idEntity *owner, int index, const idVec3 &aim );
 	bool LaunchShot( idEntity *owner, int index, const char *name, const idVec3 &direction, const idVec3 *target,
 					 idVec3 &muzzle );
+	void SetFlightPose( int pose );
+	void FlyFighter( const rvVehiclePosition &seat );
+	void TurnFighter( const rvVehiclePosition &seat, const trace_t &ground, bool inSpace );
+	void ProcessFighterJK3SP( const rvVehiclePosition &seat, const trace_t &ground, bool inSpace, idVec3 &velocity,
+							  int &gravity );
+	void ProcessFighterJK3MP( const rvVehiclePosition &seat, const trace_t &ground, bool inSpace, idVec3 &velocity,
+							  int &gravity );
 	void ProcessWalkerJK3MP( const rvVehiclePosition &seat );
 	void ProcessMoveCommandsJK3( const rvVehiclePosition &seat );
 	// Same physics step only. Monster slide callbacks receive velocity after clipping.

@@ -13168,6 +13168,7 @@ bool idPlayer::EnterVehicle( idEntity* vehicle ) {
 		const rvVehicle *entered = vehicleController.GetVehicle();
 		const bool		 mount	 = entered && entered->IsType( jkxMount::Type );
 		const bool		 walker	 = mount && entered->spawnArgs.GetBool( "legacy_walker" );
+		const bool		 fighter = mount && static_cast<const jkxMount *>( entered )->Fighter( );
 		if ( mount && static_cast<const jkxMount *>( entered )->ConfiguredWalker( ) ) {
 			spawnArgs.SetInt( "useTime", 250 );
 		}
@@ -13181,7 +13182,12 @@ bool idPlayer::EnterVehicle( idEntity* vehicle ) {
 			zoomed = false;
 			ResetWeaponSwitch( );
 		}
-		if ( weapon && mount && ( walker || entered->spawnArgs.FindKey( "riderWeapon" ) ) ) {
+		if ( fighter ) {
+			spawnArgs.SetBool( "disruptor_zoom", false );
+			zoomed = false;
+			ResetWeaponSwitch( );
+		}
+		if ( weapon && mount && ( walker || fighter || entered->spawnArgs.FindKey( "riderWeapon" ) ) ) {
 			// Boarding cancels a held on-foot charge. It must not release
 			// on dismount after the weapon has been hidden for several seconds.
 			StopFiring( );
@@ -15950,9 +15956,21 @@ void idPlayer::Think( void ) {
 				pilot->MountCommandJK3MP( *mount, usercmd );
 			}
 		}
-		if ( !gameLocal.isMultiplayer && mounted && mounted->IsType( jkxMount::Type ) &&
-			 !idStr::Icmp( mounted->spawnArgs.GetString( "veh_type" ), "VH_WALKER" ) ) {
-			static_cast<const jkxMount *>( mounted )->LimitWalkerView( *this );
+		const jkxMount *campaignMount = !gameLocal.isMultiplayer && mounted && mounted->IsType( jkxMount::Type )
+											? static_cast<const jkxMount *>( mounted )
+											: NULL;
+		if ( campaignMount && campaignMount->Fighter( ) ) {
+			// UpdateRider reads use directly once boarding finishes. Jump and
+			// crouch remain flight commands, including during takeoff and landing.
+			const bool use = ( usercmd.buttons & BUTTON_USE ) && !g_dragEntity.GetInteger( );
+			usercmd.buttons &= ~BUTTON_USE;
+			if ( use && gameLocal.isNewFrame && !gameLocal.inCinematic && !privateCameraView &&
+				 !gameLocal.GetCamera( ) && health > 0 && campaignMount->health > 0 &&
+				 gameLocal.time >= campaignMount->spawnArgs.GetInt( "boardingUntil" ) ) {
+				ExitVehicle( false );
+			}
+		} else if ( campaignMount && !idStr::Icmp( campaignMount->spawnArgs.GetString( "veh_type" ), "VH_WALKER" ) ) {
+			campaignMount->LimitWalkerView( *this );
 			// Only the legacy player swap allows jumping through the hatch.
 			// Do not queue Q4's delayed jump eject for either walker.
 			const bool jump = usercmd.upmove > 0 && mounted->spawnArgs.GetBool( "legacy_walker" );

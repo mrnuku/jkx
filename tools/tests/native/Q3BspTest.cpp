@@ -1300,7 +1300,9 @@ static void TestEntities( ) {
 		"NPC_targetname discarded saberColor riders count 2 count -1 health 450 spawnflags 2048 angle 90 }\n"
 		"{ classname NPC_Vehicle origin \"1 2 32\" NPC_type tauntaun targetname scripted deathscript die }\n"
 		"{ classname NPC_Vehicle origin \"1 2 32\" targetname dormant spawnscript start }\n"
-		"{ classname NPC_Vehicle origin \"1 2 32\" NPC_type tauntaun targetname herd count 3 }\n";
+		"{ classname NPC_Vehicle origin \"1 2 32\" NPC_type tauntaun targetname herd count 3 }\n"
+		"{ classname NPC_Vehicle origin \"5 6 80\" NPC_type X-Wing dropTime 0.1255 }\n"
+		"{ classname NPC_Vehicle origin \"6 7 80\" NPC_type YT-1300 }\n";
 	idList<unsigned char> vehicleBytes = EntityFixture( vehicles, sizeof( vehicles ) );
 	bspView_t			  vehicleBsp;
 	entityView_t		  vehicleEntities;
@@ -1310,11 +1312,15 @@ static void TestEntities( ) {
 	course.entities		= &vehicleEntities;
 	course.academyScene = true;
 	testFile_t fixture;
-	Check( WriteCollisionMap( vehicleBsp, 0, fixture, course, report ) && report.vehicleCount == 6 &&
-			   report.deferredVehicles == 3,
+	Check( WriteCollisionMap( vehicleBsp, 0, fixture, course, report ) && report.vehicleCount == 7 &&
+			   report.deferredVehicles == 4,
 		   "Academy mount dispatch" );
 	fixture.bytes.Append( 0 );
 	const char *textVehicles = reinterpret_cast<const char *>( fixture.bytes.Ptr( ) );
+	Check( strstr( textVehicles, "\"classname\" \"jk3_vehicle_x-wing\"" ) &&
+			   strstr( textVehicles, "\"origin\" \"5 6 56\"" ) && !strstr( textVehicles, "jk3_vehicle_yt-1300" ) &&
+			   !strstr( textVehicles, "vehicle_drop_time" ),
+		   "Academy campaign fighter dispatch, feet or missing rig" );
 	Check( strstr( textVehicles, "\"classname\" \"vehicle_spawner\"\n\"def_vehicle\" \"jk3_vehicle_swoop\"" ) &&
 			   strstr( textVehicles, "\"source_targetname\" \"delayed\"\n\"count\" \"1\"" ) &&
 			   strstr( textVehicles, "\"q3_spawnflags\" \"2048\"\n\"angle\" \"90\"\n\"source_targetname\" \"relay\"\n"
@@ -1356,7 +1362,8 @@ static void TestEntities( ) {
 		"{ classname NPC_Vehicle origin \"4 4 48\" NPC_type swoop_mp2 targetname fast NPC_target fast "
 		"spawnflags 1 dmg 25000 speed 512 delay 5 count -1 }\n"
 		"{ classname misc_atst_drivable origin \"2 3 48\" }\n"
-		"{ classname NPC_Droid_ATST origin \"1 3 48\" }\n";
+		"{ classname NPC_Droid_ATST origin \"1 3 48\" }\n"
+		"{ classname NPC_Vehicle origin \"5 6 80\" NPC_type tie-bomber2 dropTime 0.1255 }\n";
 	idList<unsigned char> arenaVehicleBytes = EntityFixture( arenaVehicles, sizeof( arenaVehicles ) );
 	bspView_t			  arenaVehicleBsp;
 	entityView_t		  arenaVehicleEntities;
@@ -1367,11 +1374,14 @@ static void TestEntities( ) {
 	course.jk2Campaign	= false;
 	course.entities		= &arenaVehicleEntities;
 	testFile_t arenaVehicleMap;
-	Check( WriteCollisionMap( arenaVehicleBsp, 0, arenaVehicleMap, course, report ) && report.vehicleCount == 3 &&
+	Check( WriteCollisionMap( arenaVehicleBsp, 0, arenaVehicleMap, course, report ) && report.vehicleCount == 4 &&
 			   report.deferredVehicles == 0,
 		   "Academy server vehicle dispatch" );
 	arenaVehicleMap.bytes.Append( 0 );
 	const char *arenaSeats = reinterpret_cast<const char *>( arenaVehicleMap.bytes.Ptr( ) );
+	Check( strstr( arenaSeats, "\"def_vehicle\" \"jk3_vehicle_tie-bomber2\"" ) &&
+			   strstr( arenaSeats, "\"origin\" \"5 6 56\"" ) && strstr( arenaSeats, "\"vehicle_drop_time\" \"126\"" ),
+		   "Arena fighter variant or spawner origin" );
 	Check( strstr( arenaSeats, "\"classname\" \"vehicle_spawner\"\n\"def_vehicle\" \"jk3_vehicle_swoop_mp\"" ) &&
 			   strstr( arenaSeats,
 					   "\"spawn_actor_alias\" \"pilotless\"\n\"spawn_on_start\" \"1\"\n\"vehicle_delay\" \"2000\"" ) &&

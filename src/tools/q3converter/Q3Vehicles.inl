@@ -27,6 +27,15 @@ static bool VehicleFields( idLexer &lex, idDict &fields ) {
 	return false;
 }
 
+// Keep authored fighter names in the vehicle table. The skeletal importer
+// uses portable identifier stems even for x-wing and z-95.
+static idStr VehicleMeshName( const idStr &model, const idStr &skin ) {
+	idStr mesh = "vehicle_" + model + "_" + skin;
+	mesh.ToLower( );
+	mesh.Replace( "-", "_" );
+	return mesh;
+}
+
 static bool VehicleModels( assetSet_t &assets, const idDict &fields, idDict &seen, bool plan, idStr &output ) {
 	const idStr model = fields.GetString( "model" );
 	if ( !idGameDirPolicy::IsPortableSegment( model ) ) {
@@ -50,7 +59,7 @@ static bool VehicleModels( assetSet_t &assets, const idDict &fields, idDict &see
 		if ( !idGameDirPolicy::IsPortableSegment( skin ) ) {
 			return false;
 		}
-		const idStr mesh = "vehicle_" + model + "_" + skin;
+		const idStr mesh = VehicleMeshName( model, skin );
 		if ( seen.FindKey( mesh ) ) {
 			continue;
 		}
@@ -67,7 +76,8 @@ static bool VehicleModels( assetSet_t &assets, const idDict &fields, idDict &see
 			continue;
 		}
 		output += "model " + mesh + " {\nmesh models/jk3/" + mesh + ".md5mesh\n";
-		const char *pose = !idStr::Icmp( fields.GetString( "type" ), "VH_SPEEDER" ) ? "ROOT" : "BOTH_STAND1";
+		const idStr type = fields.GetString( "type" );
+		const char *pose = !type.Icmp( "VH_SPEEDER" ) || !type.Icmp( "VH_FIGHTER" ) ? "ROOT" : "BOTH_STAND1";
 		if ( !BindRigAnimations( assets, model, mesh, pose, false, seen, output ) ) {
 			return false;
 		}
@@ -141,12 +151,13 @@ static bool VehicleTags( assetSet_t &assets, const idStr &model, const idDict &f
 		 !rig.Open( gla.Ptr( ), gla.Num( ) - 1 ) || !mesh.Open( glm.Ptr( ), glm.Num( ) - 1, rig ) ) {
 		return false;
 	}
-	const bool walker = !idStr::Icmp( fields.GetString( "type" ), "VH_WALKER" );
-	const bool burner = !idStr::Icmp( fields.GetString( "exhaustFX" ), "ships/burner" );
+	const bool walker  = !idStr::Icmp( fields.GetString( "type" ), "VH_WALKER" );
+	const bool fighter = !idStr::Icmp( fields.GetString( "type" ), "VH_FIGHTER" );
+	const bool burner  = !idStr::Icmp( fields.GetString( "exhaustFX" ), "ships/burner" );
 	if ( burner && !VehicleBurner( assets, output ) ) {
 		return false;
 	}
-	for ( int n = 0; n <= ( burner ? 14 : 10 ); ++n ) {
+	for ( int n = 0; n <= ( burner || fighter ? 14 : 10 ); ++n ) {
 		const bool exhaust = n > 10;
 		if ( n == 0 ? walker : !exhaust && !fields.FindKey( va( "weapMuzzle%d", n ) ) ) {
 			continue;
@@ -183,6 +194,11 @@ static bool VehicleTags( assetSet_t &assets, const idStr &model, const idDict &f
 		if ( exhaust && !found && n > 11 ) {
 			break;
 		}
+		// The shipped fighters hide their occupants and have no *driver
+		// surface. Their native seat follows the vehicle origin.
+		if ( !n && fighter && fields.GetBool( "hideRider" ) && !found ) {
+			continue;
+		}
 		if ( !found ) {
 			common->Warning( "jkxQ3Convert: missing %s on %s", tag.c_str( ), model.c_str( ) );
 			return false;
@@ -214,9 +230,11 @@ static void VehicleShot( const idStr &key, const idDict &fields, int scale, idSt
 
 // G_VehicleBoard starts one positional loop and an independent boarding cue.
 // A profile may reuse a sample, but loop and one-shot shader identities differ.
-static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &sounds, idStr &actor, const char *prefix = "jk3/mounts/" ) {
-	const char *const keys[] = { "soundOn",		"soundLoop",   "soundTurbo",  "soundFlyBy", "soundFlyBy2",
-								 "soundShift1", "soundShift2", "soundShift3", "soundShift4", "hatchOpen" };
+static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &sounds, idStr &actor,
+						   const char *prefix = "jk3/mounts/" ) {
+	const char *const keys[] = { "soundOn",		 "soundLoop",		 "soundTurbo",	"soundFlyBy",  "soundFlyBy2",
+								 "soundShift1",	 "soundShift2",		 "soundShift3", "soundShift4", "hatchOpen",
+								 "soundTakeOff", "soundEngineStart", "soundLand",	"soundOff",	   "soundHyper" };
 	for ( const char *key : keys ) {
 		const char *member = fields.GetString( key );
 		if ( !*member ) {
@@ -293,12 +311,16 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 		common->Warning( "jkxQ3Convert: missing vehicle NPC %s", key.c_str( ) );
 		return false;
 	}
-	const int	radius = npc.GetInt( "width", "16" );
-	const int	height = npc.GetInt( "height", "64" );
-	const idStr type   = fields.GetString( "type" );
-	const char *seat   = !type.Icmp( "VH_WALKER" ) ? "walker" : !type.Icmp( "VH_ANIMAL" ) ? "animal" : "speeder";
-	const idStr model  = fields.GetString( "model" );
-	idStr		skins  = fields.GetString( "skin", "default" );
+	const int	radius	= npc.GetInt( "width", "16" );
+	const int	height	= npc.GetInt( "height", "64" );
+	const idStr type	= fields.GetString( "type" );
+	const bool	fighter = !type.Icmp( "VH_FIGHTER" );
+	const char *seat	= fighter					  ? "fighter"
+						  : !type.Icmp( "VH_WALKER" ) ? "walker"
+						  : !type.Icmp( "VH_ANIMAL" ) ? "animal"
+													  : "speeder";
+	const idStr model	= fields.GetString( "model" );
+	idStr		skins	= fields.GetString( "skin", "default" );
 	if ( radius <= 0 || height <= 0 || !idGameDirPolicy::IsPortableSegment( model ) ) {
 		return false;
 	}
@@ -309,8 +331,10 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 	output += "\"title\" \"jk3\"\n\"spawnclass\" \"jkxMount\"\n\"use_combat_bbox\" \"1\"\n\"sound_bone\" \"origin\"\n";
 	output += va( "\"def_position\" \"mount_%s_position\"\n\"mins\" \"-%d -%d 0\"\n\"maxs\" \"%d %d %d\"\n", seat,
 				  radius, radius, radius, radius, height );
-	if ( !VehicleBurst( assets, fields, seen, sounds, output, false ) ||
-		 !VehicleBurst( assets, fields, seen, sounds, output, true ) ||
+	// Fighter explosions use separate, multi-part graphs. Keep their source
+	// identifiers in the profile rather than binding a swoop burst.
+	if ( ( !fighter && ( !VehicleBurst( assets, fields, seen, sounds, output, false ) ||
+						 !VehicleBurst( assets, fields, seen, sounds, output, true ) ) ) ||
 		 !VehicleSounds( assets, fields, seen, sounds, output ) || !VehicleTags( assets, model, fields, output ) ) {
 		return false;
 	}
@@ -325,7 +349,7 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 		if ( !idGameDirPolicy::IsPortableSegment( skin ) ) {
 			return false;
 		}
-		const idStr mesh = "vehicle_" + model + "_" + skin;
+		const idStr mesh = VehicleMeshName( model, skin );
 		if ( !start ) {
 			output += "\"model\" \"" + mesh + "\"\n";
 		}
@@ -380,9 +404,10 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 				return false;
 			}
 			block.ToLower( );
-			const idStr type = fields.GetString( "type" );
-			if ( !equipment && type.Icmp( "VH_SPEEDER" ) && type.Icmp( "VH_WALKER" ) && block != "tauntaun" &&
-				 block != "wildtauntaun" ) {
+			const idStr type	= fields.GetString( "type" );
+			const bool	fighter = !type.Icmp( "VH_FIGHTER" );
+			if ( !equipment && !fighter && type.Icmp( "VH_SPEEDER" ) && type.Icmp( "VH_WALKER" ) &&
+				 block != "tauntaun" && block != "wildtauntaun" ) {
 				audit += "deferred " + block + " " + source + "\n";
 				continue;
 			}
@@ -401,10 +426,19 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 			if ( equipment ) {
 				weapons.Set( key, source );
 			} else {
-				if ( actors && !VehicleActor( assets, npcs, key, fields, seen, sounds, *actors ) ) {
+				// Retail includes the YT-1300 vehicle and NPC records but no
+				// player rig. Keep the profile available for data lookups only.
+				assetReference_t rig;
+				const bool		 available =
+					!fighter ||
+					assets.Find( idStr( "models/players/" ) + fields.GetString( "model" ) + "/model.glm", rig );
+				if ( !available ) {
+					audit += "missing-rig " + block + " " + source + "\n";
+				}
+				if ( available && actors && !VehicleActor( assets, npcs, key, fields, seen, sounds, *actors ) ) {
 					return false;
 				}
-				if ( models && !VehicleModels( assets, fields, seen, plan, *models ) ) {
+				if ( available && models && !VehicleModels( assets, fields, seen, plan, *models ) ) {
 					return false;
 				}
 				const char *const slots[] = { "weap1", "weap2" };
