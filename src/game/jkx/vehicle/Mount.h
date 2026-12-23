@@ -6,6 +6,7 @@ public:
 	CLASS_PROTOTYPE( jkxMount );
 	~jkxMount( ) override;
 	void Spawn( );
+	void PilotKilledJK3SP( idActor &pilot );
 	bool Fighter( ) const;
 	void ToggleWeaponsJK3MP( );
 	bool ConfiguredWalker( ) const;
@@ -20,6 +21,8 @@ public:
 	bool GetNominalShotRay( idVec3 &start, idVec3 &direction );
 	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 				 float damageScale, int location ) override;
+	void DamageAtContactJK3MP( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+							   float scale, int location, const idVec3 &point );
 
 	bool Collide( const trace_t &collision, const idVec3 &velocity ) override;
 	void AbandonSpeeder( idActor *rider, const idVec3 &velocity );
@@ -49,6 +52,14 @@ public:
 	void Restore( idRestoreGame *savefile );
 
 private:
+	// Synchronous damage callbacks only. The caller chooses the death event before returning.
+	bool selectingDeathDelay = false;
+	int ApplyHullDamage( int damage, const idDict &damageDef, idEntity *inflictor ) override;
+	void RechargeShields( );
+	void DamageSurfaceJK3MP( const char *surface, int take );
+	void DamageRegionJK3MP( int index, int take, bool force, bool collision );
+	void StartDeathDelay( int delayOverride, idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir,
+						  int location );
 	bool CollideJK3SP( const trace_t &collision, const idVec3 &velocity );
 	bool CollideJK3MP( const trace_t &collision, const idVec3 &velocity );
 	void ReleaseReplicaMP( );

@@ -126,7 +126,7 @@ void jkxMount::AbandonSpeeder( idActor *rider, const idVec3 &velocity ) {
 	spawnArgs.SetBool( "inactive", true );
 	spawnArgs.SetVector( "outOfControlVelocity", velocity );
 	physicsObj.SetLinearVelocity( velocity );
-	PostEventMS( &EV_MountDeathUpdate, 10000, rider, rider, health, vec3_origin, INVALID_JOINT );
+	StartDeathDelay( 10000, rider, rider, health, vec3_origin, INVALID_JOINT );
 	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "abandon %d %s velocity=%s\n", gameLocal.time, GetName( ), velocity.ToString( 1 ) );
 	}

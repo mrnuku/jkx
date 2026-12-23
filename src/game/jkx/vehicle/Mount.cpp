@@ -77,7 +77,7 @@ void jkxMount::Spawn( ) {
 		const char *model = arena && gameLocal.isClient ? spawnArgs.GetString( "vehicleModel_0" )
 														: spawnArgs.RandomPrefix( "vehicleModel_", gameLocal.random );
 		if ( arena ) {
-			for ( int i = 0; i < 255; ++i ) {
+			for ( int i = 0; i < 254; ++i ) {
 				const char *candidate = spawnArgs.GetString( va( "vehicleModel_%d", i ) );
 				if ( !*candidate ) {
 					break;
@@ -106,6 +106,9 @@ void jkxMount::Spawn( ) {
 		health		   = jkx::WalkerHealthSP( health, spawnArgs.GetInt( "npcHealth" ),
 											  idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) );
 		fl.noknockback = true;
+	}
+	if ( !legacy ) {
+		spawnArgs.SetInt( "vehShields", spawnArgs.GetInt( "veh_shields" ) );
 	}
 	healthMax	  = health;
 	fl.takedamage = health > 0;
@@ -827,6 +830,7 @@ void jkxMount::RunPrePhysics( ) {
 	rvVehicleAnimated::RunPrePhysics( );
 	if ( !gameLocal.isClient && health > 0 && !spawnArgs.GetBool( "legacy_walker" ) &&
 		 !spawnArgs.GetBool( "inactive" ) ) {
+		RechargeShields( );
 		RechargeWeapons( );
 	}
 	approachVelocity		= physicsObj.GetLinearVelocity( );
@@ -1241,8 +1245,10 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 	}
 }
 
+#include "Damage.inl"
+
 void jkxMount::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
-	if ( vfl.dead || EventIsPosted( &EV_MountDeathUpdate ) ) {
+	if ( selectingDeathDelay || vfl.dead || EventIsPosted( &EV_MountDeathUpdate ) ) {
 		return;
 	}
 	fl.takedamage = false;
@@ -1251,29 +1257,56 @@ void jkxMount::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 		Event_DeathUpdate( inflictor, attacker, damage, dir, location );
 		return;
 	}
-	// SP G_Damage rolls the armor depletion delay once. Q4 saves the event and its entity handles.
-	const int delay = 4000 + gameLocal.random.RandomInt( 1501 );
-	PostEventMS( &EV_MountDeathUpdate, delay, inflictor, attacker, damage, dir, location );
-	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
-		gameLocal.Printf( "mount %d %s destruction deadline=%d\n", gameLocal.time, GetName( ), gameLocal.time + delay );
-	}
+	// Campaign armor failure rolls once. Arena uses the profile unless
+	// a catastrophic fighter impact has already forced immediate destruction.
+	const int delay = gameLocal.isMultiplayer ? ( Fighter( ) && spawnArgs.GetInt( "vehLastImpactDmg" ) > 500 ? -1 : 0 )
+											  : 4000 + gameLocal.random.RandomInt( 1501 );
+	StartDeathDelay( delay, inflictor, attacker, damage, dir, location );
 }
 
 void jkxMount::Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir,
 								  int location ) {
-	if ( !spawnArgs.GetBool( "legacy_walker" ) && !spawnArgs.GetBool( "veh_killRiderOnDeath" ) ) {
+	if ( vfl.dead || spawnArgs.GetBool( "vehDestroyed" ) ) {
+		return;
+	}
+	spawnArgs.SetBool( "vehDestroyed", true );
+	fl.takedamage = false;
+	health		  = 0;
+	StopSound( SND_CHANNEL_BODY3, false );
+	idEntity *credit =
+		gameLocal.isMultiplayer ? static_cast<idEntity *>( gameLocal.world ) : gameLocal.GetLocalPlayer( );
+	if ( !spawnArgs.GetBool( "legacy_walker" ) ) {
 		// Destruction must finish the exit before rvVehicle::Killed visits the seat.
 		idActor *driver = GetPosition( 0 )->GetDriver( );
 		if ( driver ) {
 			OnExit( );
 			driver->CancelEvents( &AI_PostExitVehicle );
 			driver->ProcessEvent( &AI_PostExitVehicle, true );
+			// EjectAll uses campaign player or arena world credit. If the
+			// forced exit failed, native destruction still owns that seat.
+			if ( !HasDrivers( ) && spawnArgs.GetBool( "veh_killRiderOnDeath" ) ) {
+				driver->StopSound( SND_CHANNEL_VOICE, false );
+				driver->Damage( credit, credit, vec3_origin, "damage_mount_suicide", 1.0f, INVALID_JOINT );
+			}
 		}
 	}
 	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "mount %d %s destroyed occupied=%d\n", gameLocal.time, GetName( ), HasDrivers( ) );
 	}
 	rvVehicleAnimated::Killed( inflictor ? inflictor : this, attacker ? attacker : this, damage, dir, location );
+	const char *burst = spawnArgs.GetString( "def_vehicleExplosion" );
+	if ( *burst && !spawnArgs.GetBool( "legacy_walker" ) &&
+		 idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
+		// DeathUpdate projects the hull toward the floor. Start four units below
+		// the origin so the blast point stays just off the ground.
+		const idVec3 origin = physicsObj.GetOrigin( );
+		idBounds	 bounds = physicsObj.GetBounds( );
+		const idVec3 bottom = origin + idVec3( 0, 0, bounds[ 0 ].z - 32 );
+		bounds[ 0 ].z		= -4;
+		trace_t ground;
+		gameLocal.TraceBounds( this, ground, origin, bottom, bounds, CONTENTS_SOLID, this );
+		gameLocal.ExplosionDamage( *this, credit, this, burst, ground.endpos );
+	}
 }
 
 void jkxMount::Save( idSaveGame *savefile ) const {

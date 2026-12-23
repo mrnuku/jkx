@@ -1048,3 +1048,7 @@ The Academy arena pilot runs [local flight](../../src/game/jkx/jk3mp/vehicle/Sea
 ### V7 mounted weapons
 
 Academy local replay advances rider intent after seat input. The server owns bank state, projectile launch and damage. Remote presentation consumes the accepted rider and weapon state. No new snapshot fields. V10 must compare E11 ammo, fire deadlines and left/right poses under correction. No dedicated remote side or alternate-shot bit exists. See [passenger dependencies](jkx-vehicle-source-inventory.md#v7-mounted-weapons).
+
+### V8 vehicle damage
+
+Only Academy mount snapshots reserve byte 255 before the skin selector and append a packed shield, damage and removed-parts word plus the absolute shock deadline. An old selector fails the marker check. The new reader replaces only component suppression bits during correction. Use matching server and client builds. Native Q4 player payloads and Outcast snapshots are unchanged. [V10 checks](jkx-vehicle-source-inventory.md#v8-vehicle-damage) include late join and correction.

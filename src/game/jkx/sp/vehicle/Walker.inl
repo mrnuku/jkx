@@ -21,8 +21,18 @@ const char *jkxMount::ExitWeapon( ) const {
 
 void jkxMount::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 					   float damageScale, int location ) {
+	if ( gameLocal.isClient ) {
+		return;
+	}
 	const int before = health;
+	const int shields = spawnArgs.GetInt( "vehShields" );
 	rvVehicleAnimated::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+	if ( gameLocal.isMultiplayer && attacker && attacker != this &&
+		 ( before > health || shields > spawnArgs.GetInt( "vehShields" ) ) ) {
+		// Remember the last attacker even when only the shields took damage.
+		spawnArgs.SetInt( "vehOtherKiller", gameLocal.GetSpawnId( attacker ) );
+		spawnArgs.SetInt( "vehOtherKillerTime", gameLocal.time + 25000 );
+	}
 	if ( !spawnArgs.GetBool( "legacy_walker" ) || health <= 0 || before <= health || location < 0 ) {
 		return;
 	}

@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Academy vehicles now use their own shields and destruction timers. Fighter hits can break individual parts in multiplayer. Use matching server and client builds on maps with these vehicles.
+
 - Classic multiplayer now shows the final scoreboard with players on their original teams when the match ends. Academy's Force Sight also reveals nearby arena NPCs.
 
 - Pausing a multiplayer match now preserves the time between pain reactions in both games.

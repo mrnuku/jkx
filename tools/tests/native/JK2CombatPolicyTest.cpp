@@ -924,6 +924,7 @@ static_assert( jkx::VehicleVariant( jkx::GAME_JK3, jkx::GAME_JK2, false ) == jkx
 #include "V7RiderTest.inl"
 #include "V7MineTest.inl"
 #include "V7ArenaTest.inl"
+#include "V8ArenaTest.inl"
 
 static_assert( jkx::CanBoardDriverSeat( 0, true, 1, 1, false ) );
 static_assert( !jkx::CanBoardDriverSeat( 1, true, 1, 1, false ) );
@@ -1553,6 +1554,8 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "../../../src/game/jkx/ai/SquadTactics.h"
 #include "src/idlib/math/RandomInteger.h"
 #include "../../../src/game/jkx/weapon/JK2CombatPolicy.h"
+#include "V8CampaignTest.inl"
+#include "V8DamageTest.inl"
 #include "../../../src/game/jkx/gamesys/PlayerAnimation.h"
 #include "../../../src/game/jkx/jk3sp/WindPose.h"
 
@@ -5098,11 +5101,12 @@ int main( ) {
 		std::fprintf( stderr, "Outcast sight/sound alert selection failed\n" );
 		return 1;
 	}
-	const bool shieldPassed	 = CheckShieldDamage( 0, 60, 100, 0, 0 ) && CheckShieldDamage( 13, 0, 100, 13, 0 ) &&
-							   CheckShieldDamage( 13, 51, 100, 0, 13 ) && CheckShieldDamage( 13, 50, 100, 7, 6 ) &&
-							   CheckShieldDamage( 13, 30, 40, 0, 13 ) && CheckShieldDamage( 100, 60, 100, 40, 60 ) &&
-							   CheckShieldDamage( 13, 1, 100, 12, 1 ) && CheckShieldDamage( 1, 60, 100, 1, 1 ) &&
-							   CheckShieldDamage( 1, 1, 100, 1, 1 ) && CheckShieldDamage( 1, 0, 100, 1, 0 );
+	const bool shieldPassed	  = TestCampaignVehicleDamage( ) && CheckShieldDamage( 0, 60, 100, 0, 0 ) &&
+								CheckShieldDamage( 13, 0, 100, 13, 0 ) && CheckShieldDamage( 13, 51, 100, 0, 13 ) &&
+								CheckShieldDamage( 13, 50, 100, 7, 6 ) && CheckShieldDamage( 13, 30, 40, 0, 13 ) &&
+								CheckShieldDamage( 100, 60, 100, 40, 60 ) && CheckShieldDamage( 13, 1, 100, 12, 1 ) &&
+								CheckShieldDamage( 1, 60, 100, 1, 1 ) && CheckShieldDamage( 1, 1, 100, 1, 1 ) &&
+								CheckShieldDamage( 1, 0, 100, 1, 0 );
 	const bool dodgePassed	  = !jk2::JediCanDodge( jk2::RANK_CIVILIAN ) && jk2::JediCanDodge( jk2::RANK_CREWMAN ) &&
 								!jk2::JediCanDodge( jk2::RANK_ENSIGN ) && jk2::JediCanDodge( jk2::RANK_LT_JG );
 	const bool distancePassed =

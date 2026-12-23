@@ -1,27 +1,59 @@
 #pragma once
+#include "Damage.h"
 
 namespace jkx {
-struct speederImpactMP_t {
+struct vehicleImpactMP_t {
 	int	 selfDamage;
 	int	 targetDamage;
 	bool slow;
+	int	 magnitude;
 };
 
 // PM_VehicleImpact uses horizontal component magnitudes for the landing
 // exemption but full speed for damage. An IMPACT rotor bypasses both
 // thresholds and the hit timer. It does not apply the normal wall slowdown.
-constexpr speederImpactMP_t SpeederImpactJK3MP( float horizontal, float vertical, float speed, float mass,
-												float toughness, bool pilotMissile, bool rotor, bool brush, bool actor,
-												int now, int debounce ) {
+constexpr vehicleImpactMP_t VehicleImpactJK3MP( float horizontal, float vertical, float speed, float mass,
+												float toughness, bool pilotMissile, bool rotor, bool slow, bool actor,
+												int now, int debounce, bool fighter, float multiplier ) {
 	const float magnitude = speed * mass / 50.0f;
-	if ( pilotMissile || toughness <= 0.0f ||
-		 ( !rotor && ( ( horizontal < 100.0f && vertical > -100.0f ) || magnitude < 100.0f || debounce >= now ) ) ) {
+	const bool	landing	  = horizontal < 100.0f && vertical > -100.0f && !( fighter && actor );
+	if ( pilotMissile || toughness <= 0.0f || ( !rotor && ( landing || magnitude < 100.0f || debounce >= now ) ) ) {
 		return { };
 	}
-	const float severity = magnitude / ( toughness * 50.0f );
+	const float severity = magnitude / ( toughness * 50.0f ) * multiplier;
 	// G_Damage floors a truncated hit to one, even on the vehicle itself.
 	const int self	 = int( severity * 5.0f );
-	const int target = int( severity * ( actor ? 40.0f : 1.0f ) );
-	return { self < 1 ? 1 : self, target < 1 ? 1 : target, brush && !rotor };
+	const int target = int( severity * ( actor ? ( fighter ? 2000.0f : 40.0f ) : 1.0f ) );
+	return { self < 1 ? 1 : self, target < 1 ? 1 : target, slow && !rotor, int( severity ) };
+}
+
+constexpr vehicleImpactMP_t SpeederImpactJK3MP( float horizontal, float vertical, float speed, float mass,
+												float toughness, bool pilotMissile, bool rotor, bool brush, bool actor,
+												int now, int debounce ) {
+	return VehicleImpactJK3MP( horizontal, vertical, speed, mass, toughness, pilotMissile, rotor, brush, actor, now,
+							   debounce, false, 1.0f );
+}
+
+constexpr float FighterImpactScaleJK3MP( float pitch, bool damageable, bool vehicle ) {
+	if ( damageable ) {
+		return vehicle ? 1.5f : 0.5f;
+	}
+	return pitch > 10.0f ? pitch * 0.1f : 1.0f;
+}
+
+constexpr bool FatalShipImpactJK3MP( int removed, bool vehicle, bool brush, float dot ) {
+	return removed && ( vehicle || ( brush && dot <= -0.7f ) );
+}
+
+constexpr shipRegionMP_t ImpactPlaneJK3MP( float yaw ) {
+	if ( yaw > 130.0f || yaw < -130.0f ) {
+		return SHIP_FRONT;
+	}
+	return yaw > 0.0f ? SHIP_RIGHT : yaw < 0.0f ? SHIP_LEFT : SHIP_BACK;
+}
+
+constexpr bool WingProbeJK3MP( int removed, bool right ) {
+	const int wings = right ? 0x30 : 0x0c;
+	return ( removed & wings ) != wings;
 }
 } // namespace jkx

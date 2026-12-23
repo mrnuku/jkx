@@ -864,3 +864,7 @@ Arena corrections reject stale local movement while retaining server attack pose
 ## G3 paused pain gates
 
 [End-frame cooldowns](jkx-systems-source-inventory.md#g3-pain-clocks-on-match-pause) preserve the pending damage and voice interval while Q4 suspends both arena simulations. Damage application and event serialization stay with their existing owners.
+
+### V8 vehicle damage
+
+[Vehicle damage](jkx-vehicle-source-inventory.md#v8-vehicle-damage) reuses the SP shield split and MP armor decisions. Arena contact supplies the ray for a native fighter mesh trace. Only a confirmed surface can accrue direct component damage. Ejection precedes protected suicide damage. Flag carriers use the existing suicide return branch.

@@ -18,6 +18,14 @@ FIGHTERS = {
     "z-95": ("z_95", (1, 2, 3)),
 }
 
+FIGHTER_SURFACES = {
+    "lambdashuttle": "body guns_left guns_right landing nose wing_center r_wing1 r_wing2 l_wing1 l_wing2",
+    "tie_bomber": "body r_wing1 r_wing2 nose l_wing1 l_wing2",
+    "tie_fighter": "body l_wing1 l_wing2 r_wing1 r_wing2",
+    "x_wing": "body glass l_gear r_gear r_wing1 r_wing2 l_wing1 l_wing2 nose f_gear cap_nose_body cap_body_nose",
+    "z_95": "body glass l_gear r_gear f_gear r_wing1 r_wing2 l_wing1 l_wing2 nose",
+}
+
 
 def check(data, report):
     profiles = {}
@@ -114,6 +122,7 @@ def check_fighters():
             raise ValueError(cue)
     if "entityDef jk3_vehicle_yt-1300 " in actors:
         raise ValueError("Missing YT-1300 rig should not yield an actor")
+    check_destruction(game, actors, shots)
     for key, (rig, ports) in FIGHTERS.items():
         body = re.search(rf"entityDef jk3_vehicle_{key} \{{([^}}]*)\}}", actors)
         if not body:
@@ -126,11 +135,57 @@ def check_fighters():
         if (f"model {mesh} {{\nmesh models/jk3/{mesh}.md5mesh" not in models
                 or not (game / f"models/jk3/{mesh}.md5mesh").is_file()):
             raise ValueError(mesh)
-        for tag in [*(f"muzzle{n}" for n in ports), "exhaust1", "exhaust2"]:
+        surfaces = FIGHTER_SURFACES[rig].split()
+        if ([fields.get(f"veh_surface{n}") for n in range(len(surfaces))] != surfaces
+                or f"veh_surface{len(surfaces)}" in fields
+                or f"numMeshes {len(surfaces)}" not in (game / f"models/jk3/{mesh}.md5mesh").read_text().splitlines()):
+            raise ValueError((key, "fighter surface mask"))
+        tags = [*(f"muzzle{n}" for n in ports), "exhaust1", "exhaust2", "nosedamage", "l_wingdamage", "r_wingdamage"]
+        if rig in ("lambdashuttle", "x_wing", "z_95"):
+            tags.extend(("l_geardamage", "r_geardamage"))
+        if rig in ("x_wing", "z_95"):
+            tags.append("f_geardamage")
+        for tag in tags:
             for suffix in ("", "Vertex0", "Vertex1"):
                 if not fields.get(f"{tag}{suffix}Bone0"):
                     raise ValueError((key, tag, suffix))
-    print(f"{len(FIGHTERS)} fighter actors and hidden seats with authored muzzle and exhaust tags")
+    print(f"{len(FIGHTERS)} fighter actors with hidden seats, muzzle, exhaust and damage tags")
+
+
+def check_destruction(game, actors, data):
+    defs = {name: dict(re.findall(r'"([^"]+)"\s+"([^"]*)"', body))
+            for name, body in re.findall(r"entityDef ([\w-]+) \{([^}]*)\}", actors + "\n" + data)}
+    fire = "jk3/mounts/vehicles/common/fire_lp_loop"
+    sample = "sound/jk3/mounts/vehicles/common/fire_lp.wav"
+    if (f"{fire}\n{{\nlooping\n{sample}\n}}" not in (game / "sound/jk3_mounts.sndshd").read_text()
+            or not (game / sample).is_file()):
+        raise ValueError("Missing native fire loop")
+    bursts = {"damage_fighter_surface": ("100", "500")}
+    for name, profile in defs.items():
+        if not name.startswith("jk3_vehicle_profile_") or name.endswith("yt-1300"):
+            continue
+        key = name.removeprefix("jk3_vehicle_profile_")
+        actor = defs[f"jk3_vehicle_{key}"]
+        if key in FIGHTERS:
+            shields = {"lambdashuttle": 1500, "x-wing": 700, "z-95": 500}.get(key, 0)
+            if (int(profile.get("veh_shields", 0)) != shields
+                    or int(profile.get("veh_shieldRechargeMS", 0)) != (400 if key == "x-wing" else 0)):
+                raise ValueError((key, "shields"))
+            parts = [int(profile.get(f"veh_health_{side}", 0)) for side in ("front", "back", "right", "left")]
+            if ((profile.get("veh_surfDestruction") == "1") != (key != "lambdashuttle")
+                    or (min(parts) > 0) != (key != "lambdashuttle")):
+                raise ValueError((key, parts))
+        burning = profile.get("veh_flammable") == "1" or bool(profile.get("veh_armorGoneFX"))
+        if actor.get("snd_vehicleFire") != (fire if burning else None):
+            raise ValueError((key, "fire"))
+        if "veh_explosionDamage" in profile:
+            bursts[actor["def_vehicleExplosion"]] = (profile["veh_explosionDamage"], profile["veh_explosionRadius"])
+        elif "def_vehicleExplosion" in actor:
+            raise ValueError((key, "unexpected explosion"))
+    for name, values in bursts.items():
+        burst = defs[name]
+        if tuple(burst[k] for k in ("damage", "radius", "arenaSplash", "fixedBurst")) != (*values, "1", "1"):
+            raise ValueError(name)
 
 
 def check_frame_cues():
