@@ -1,5 +1,12 @@
 # JKX unreleased changes
 
+## Campaign movement and multiplayer
+
+- Short teleports and airborne crouch changes in both campaigns reset the view and attached models together.
+- Academy Siege keeps the active class while you queue a change for your next spawn. Update Academy multiplayer clients and servers together. Older snapshot revisions cannot join.
+- The Classic Academy multiplayer crosshair shows health on supported damageable objectives and emplacements.
+- Arena hosts can manage IPv4 filters with `addip`, `removeip` and `listip`. Zero and omitted octets match any value. Set `g_password` to an empty string or `none` to disable the password.
+
 ## Installation and graphics
 
 - Experimental Windows packages can prepare Pit and the two Yavin maps on first use. Select Outcast, Academy or both. Quake 4 remains required.
