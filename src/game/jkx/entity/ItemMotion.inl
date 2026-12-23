@@ -1,5 +1,6 @@
 #include "ItemMotion.h"
 #include "ObjectMotion.h"
+#include "../mp/ObjectTrajectory.h"
 
 static bool MovingDrop( const idItem &item ) {
 	return item.spawnArgs.GetBool( "dropped" ) && item.GetGameTitle( ) != jkx::TITLE_UNSET;
@@ -94,7 +95,7 @@ void idItem::RunItem( ) {
 	const bool embedded = !gameLocal.isMultiplayer && contact.fraction <= 0.0f &&
 		gameLocal.Contents( this, start, body->GetClipModel( ), axis, body->GetClipMask( ), this );
 	const int elapsed = static_cast<int>( ( gameLocal.time - gameLocal.previousTime ) * contact.fraction );
-	const idVec3 velocity = incoming + gravity * MS2SEC( elapsed );
+	const idVec3 velocity = jkx::GravityDelta( incoming, gravity, MS2SEC( elapsed ) );
 	const idVec3 outgoing = jkx::BounceItem( velocity, contact.c.normal, spawnArgs.GetFloat( "physicsBounce" ) );
 	switch ( jkx::ItemContact( gameLocal.isMultiplayer, noDrop, embedded, contact.c.normal.z, outgoing.z ) ) {
 	case jkx::itemContact_t::Remove:

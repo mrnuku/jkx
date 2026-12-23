@@ -857,3 +857,7 @@ Run tools/tests/jkx_mp_prediction.py with --compile --teleport jk2 or --compile 
 | JK3MP | 92 | 113 | 153.3 |
 
 Both sides recorded one departure and the authored arrival. Continued movement on the lower landing cleared the grey frame. These counts measure the instrumented view path. They do not verify weapon pixels, out-of-PVS traversal or live pickup correction at the exact reach boundary.
+
+### G2 remote ballistic flight
+
+Server-side acceleration now follows the arena rules. The linear unsynchronized client path still needs a first-flight and ricochet comparison under packet loss. See [motion consumers](jkx-systems-source-inventory.md#g2-arena-gravity-and-motion-consumers). No protocol changes.

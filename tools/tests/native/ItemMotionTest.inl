@@ -180,6 +180,22 @@ static_assert( jkx::RollWeaponTimeJK3( jkx::RollHold( 750, 1.0f ) ) == 549 );
 static_assert( jkx::RollWeaponTimeJK3( jkx::RollHold( 750, 2.0f ) ) == 175 );
 
 static bool CheckItemMotion( ) {
+	const vector_t mapGravity	= { 12, 0, -320 };
+	const vector_t fixedGravity = { 0, 0, -800 };
+	if ( ( jkx::TrajectoryGravity( jkx::gameVariant_t::JK2MP, mapGravity ) - fixedGravity ).LengthSqr( ) != 0 ||
+		 ( jkx::TrajectoryGravity( jkx::gameVariant_t::JK3MP, mapGravity ) - fixedGravity ).LengthSqr( ) != 0 ||
+		 ( jkx::TrajectoryGravity( jkx::gameVariant_t::JK2SP, mapGravity ) - mapGravity ).LengthSqr( ) != 0 ||
+		 ( jkx::TrajectoryGravity( jkx::gameVariant_t::JK3SP, mapGravity ) - mapGravity ).LengthSqr( ) != 0 ||
+		 ( jkx::TrajectoryGravity( jkx::gameVariant_t::NONE, mapGravity ) - mapGravity ).LengthSqr( ) != 0 ) {
+		return false;
+	}
+	const vector_t arenaGravity = jkx::TrajectoryGravity( jkx::gameVariant_t::JK3MP, mapGravity );
+	const vector_t toss			= { 10, 4, 60 };
+	const vector_t hit			= jkx::GravityDelta( toss, arenaGravity, 0.125f );
+	if ( hit.x != 10 || hit.y != 4 || hit.z != -40 ) {
+		return false;
+	}
+
 	const vector_t incoming = { 12, 4, -80 };
 	const vector_t up = { 0, 0, 1 };
 	const vector_t rebound = jkx::BounceItem( incoming, up, 0.5f );

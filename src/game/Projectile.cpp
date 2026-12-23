@@ -24,6 +24,7 @@
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/Explosive.h"
 #include "jkx/weapon/MissileBounce.h"
+#include "jkx/mp/ObjectTrajectory.h"
 #include "jkx/weapon/TurretBolt.h"
 #include "jkx/mp/MissileLaunch.inl"
 #include "jkx/weapon/Ricochet.inl"
@@ -574,6 +575,10 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 // abahr:
 	gravVec = ( idMath::Fabs(gravity) > VECTOR_EPSILON ) ? gameLocal.GetCurrentGravity(this) * gravity : vec3_zero;
 // RAVEN END
+	if ( gameLocal.isMultiplayer &&
+		 ( spawnArgs.GetBool( "repeater_alt" ) || spawnArgs.GetBool( "flechette_grenade" ) ) ) {
+		gravVec = jkx::TrajectoryGravity( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ), gravVec );
+	}
 
 	Unbind();
 
@@ -1419,7 +1424,8 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 				 ( arena && IsType( jkxThermalProjectile::Type ) ) ) {
 				const idVec3 normal = collision.c.normal;
 				const int	 frame	= gameLocal.time - gameLocal.previousTime;
-				const idVec3 impact = velocity + physicsObj.GetGravity( ) * MS2SEC( int( frame * collision.fraction ) );
+				const idVec3 impact = jkx::GravityDelta( velocity, physicsObj.GetGravity( ),
+														 MS2SEC( int( frame * collision.fraction ) ) );
 				const idVec3 reflected =
 					( impact - normal * ( 2.0f * ( impact * normal ) ) ) * jkx::MissileDamping( pellet, bow, arena );
 				jkx::PlayRicochet( *this, collision, velocity );
@@ -1427,7 +1433,9 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 				// the particle reflect the already redirected shot a second time.
 				physicsObj.SetBouncyness( 0.0f, false );
 				if ( pellet ) {
-					physicsObj.SetGravity( gameLocal.GetCurrentGravity( this ) );
+					physicsObj.SetGravity(
+						jkx::TrajectoryGravity( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ),
+												gameLocal.GetCurrentGravity( this ) ) );
 				}
 				if ( jkx::MissileStops( pellet, bow, arena, normal.z, reflected.z, reflected.LengthSqr( ) ) ) {
 					physicsObj.PutToRest( );
