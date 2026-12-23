@@ -1259,3 +1259,9 @@ Remaining Academy notice dependencies and checks against d71d53e8 codemp/game:
 - Vehicle movement owns bg_fighterAltControl. Check fighter pitch and yaw. Terrain generation owns RMG. Check a generated arena with objective locations.
 - The saber trace owner must separate legacy interpolation from damage policy for d_saberInterpolate and g_saberTraceSaberFirst. Check both interpolation modes against body-first and blade-first hits in private Duel and FFA (w_saber.c:8463–8616). sv_fps drives proxy extrapolation at w_saber.c:8067. Compare proxy contacts to JKX indexed sweeps before changing that path.
 - R3 posed collision needs projectile surface rejection for d_projectileGhoul2Collision, distinct collision and visual skeletons for d_perPlayerGhoul2 and converted collision levels for g_g2TraceLod. Compare a missile hull graze, a custom skeleton alongside a standard one (g_client.c:1457) and two levels on the same actor.
+
+### G0 ordered notice qualification
+
+At ee8a8fe35 the linked and staged SHA-256 prefixes matched for the module (62EC6ED1438E7D21), client (171F1402F4D0A270) and dedicated server (2D5401C419987577). Both Vulkan two-client runs of jkx_mp_prediction.py --foundations with --g0 passed on jk2/ffa_raven and jk3/ffa2 at zero impairment. Both clients received automatic rotation, warmup and red and blue team changes once in release order despite different command order. Restart, warmup policy and rotation passed. These were team sessions. They do not establish live Duel admission, vote correction, opt-in log output or changed saber contact.
+
+Release combat policy including public projection, Duel and trace settings, saber sweep, Raven text, both campaign score inputs, BSP and connection budget passed. No campaign gameplay was changed or rerun in this batch.
