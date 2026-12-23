@@ -2,6 +2,9 @@
 
 ## Campaign movement and multiplayer
 
+- Outcast servers can enable a timed warmup with `g_doWarmup 1` and set its length with `g_warmup` in seconds. Leave `si_warmup` off to use this option.
+- Both games support `g_autoMapCycle 1` for newly converted arena definitions. With bots enabled, casual servers can cycle through installed maps of the same game and mode in arena order. Explicit playlists still take precedence.
+
 - Academy multiplayer's precise crosshair can see past gaps in a nearby character's pose. Remote players also recover more cleanly after large position corrections in both games.
 - Mounted guns now ignore stale controls when you lose the seat. Academy's deployed E-Web stops firing when the match locks player input.
 
