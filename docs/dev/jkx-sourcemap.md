@@ -412,7 +412,7 @@ Of 1,040 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 10,472 indexed symbols · 119,955 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-5606 unchanged | 3194 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+5611 unchanged | 3189 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
