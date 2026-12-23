@@ -1,5 +1,6 @@
 #include "JediDefense.h"
 #include "../../weapon/SaberMissile.h"
+#include "../../weapon/SaberTraceSettings.h"
 #include "../../jk2mp/SaberThrow.h"
 #include "../../mp/SaberGuard.h"
 #include "../../ai/JediThreat.h"
@@ -71,7 +72,8 @@ bool jkxNPC::JediCanBlockJK3MP( const idVec3 &point, int strength ) const {
 	offset.z	  = 0;
 	offset.Normalize( );
 	const idVec3 forward = idAngles( 0, move.current_yaw, 0 ).ToForward( );
-	return jkx::SaberBlockFacing( spawnArgs.GetInt( "saber_defense" ), offset * forward, false, true, strength );
+	return jkx::SaberBlockFacing( spawnArgs.GetInt( "saber_defense" ), offset * forward, false, true, strength,
+								  jkx::SaberPosedJK3MP( ) );
 }
 
 void jkxNPC::JediMissileJK3MP( ) {
