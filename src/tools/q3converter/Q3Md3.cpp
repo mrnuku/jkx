@@ -167,12 +167,46 @@ static float Md3TagDot( const float left[ 3 ], const float right[ 3 ] ) {
 	return left[ 0 ] * right[ 0 ] + left[ 1 ] * right[ 1 ] + left[ 2 ] * right[ 2 ];
 }
 
-bool BindMd3Frames( idList<unsigned char> &bytes, const idList<const char *> &materials ) {
+// CG_Item scales the whole animated model, including its tags. Keep the
+// runtime axis orthonormal by shrinking validated MD3 positions at import.
+static bool ShrinkMd3Points( unsigned char *data, uint32_t length, uint32_t offset, uint64_t count, uint32_t stride,
+							 uint32_t first, uint32_t components, float scale ) {
+	if ( offset > length || count > ( length - offset ) / stride ) {
+		return false;
+	}
+	for ( uint64_t i = 0; i < count; ++i ) {
+		for ( uint32_t j = 0; j < components; ++j ) {
+			unsigned char *p	 = data + offset + i * stride + first + j * 4;
+			const float	   value = Md3Float( p ) * scale;
+			if ( !isfinite( value ) ) {
+				return false;
+			}
+			uint32_t bits;
+			memcpy( &bits, &value, sizeof( bits ) );
+			for ( int k = 0; k < 4; ++k ) {
+				p[ k ] = static_cast<unsigned char>( bits >> ( k * 8 ) );
+			}
+		}
+	}
+	return true;
+}
+
+bool BindMd3Frames( idList<unsigned char> &bytes, const idList<const char *> &materials, float scale ) {
 	if ( bytes.Num( ) < 108 || Md3Unsigned( bytes.Ptr( ) + 84 ) != uint32_t( materials.Num( ) ) ) {
 		return false;
 	}
 	uint32_t	   offset = Md3Unsigned( bytes.Ptr( ) + 100 );
 	const uint32_t length = uint32_t( bytes.Num( ) );
+	const uint32_t frames = Md3Unsigned( bytes.Ptr( ) + 76 );
+	if ( scale != 1.0f ) {
+		const uint32_t tags = Md3Unsigned( bytes.Ptr( ) + 80 );
+		if ( !( scale > 0 && scale < 1 ) || !frames || frames > length / 56 ||
+			 !ShrinkMd3Points( bytes.Ptr( ), length, Md3Unsigned( bytes.Ptr( ) + 92 ), frames, 56, 0, 10, scale ) ||
+			 !ShrinkMd3Points( bytes.Ptr( ), length, Md3Unsigned( bytes.Ptr( ) + 96 ), uint64_t( frames ) * tags, 112,
+							   64, 3, scale ) ) {
+			return false;
+		}
+	}
 	for ( int i = 0; i < materials.Num( ); ++i ) {
 		if ( offset > length - 108 || !materials[ i ] || !materials[ i ][ 0 ] || strlen( materials[ i ] ) >= 64 ) {
 			return false;
@@ -182,6 +216,22 @@ bool BindMd3Frames( idList<unsigned char> &bytes, const idList<const char *> &ma
 		const uint32_t shader  = Md3Unsigned( surface + 92 );
 		if ( size > length - offset || shader < 108 || shader > size || size - shader < 68 ) {
 			return false;
+		}
+		if ( scale != 1.0f ) {
+			const uint32_t xyz	 = Md3Unsigned( surface + 100 );
+			const uint64_t count = uint64_t( frames ) * Md3Unsigned( surface + 80 );
+			if ( xyz < 108 || xyz > size || count > ( size - xyz ) / 8 ) {
+				return false;
+			}
+			for ( uint64_t v = 0; v < count; ++v ) {
+				for ( int axis = 0; axis < 3; ++axis ) {
+					unsigned char *p	  = surface + xyz + v * 8 + axis * 2;
+					const int16_t  coord  = static_cast<int16_t>( ReadLittleUInt16( p ) );
+					const uint16_t scaled = static_cast<uint16_t>( static_cast<int>( roundf( coord * scale ) ) );
+					p[ 0 ]				  = static_cast<unsigned char>( scaled );
+					p[ 1 ]				  = static_cast<unsigned char>( scaled >> 8 );
+				}
+			}
 		}
 		memset( surface + shader, 0, 64 );
 		memcpy( surface + shader, materials[ i ], strlen( materials[ i ] ) );

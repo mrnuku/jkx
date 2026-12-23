@@ -10904,7 +10904,7 @@ struct placedMd3Export_t {
 
 static bool ExportStaticMd3( const char *base, const char *member, const char *stem, idList<idStr> *published = NULL,
 							 const char *entityModeShader = NULL, const placedMd3Export_t *placed = NULL,
-							 bool sourcePath = false, int *modelFrames = NULL );
+							 bool sourcePath = false, int *modelFrames = NULL, float frameScale = 1.0f );
 
 // Keep the retail model hierarchy. Source subdirectories disambiguate equal basenames.
 static idStr StaticModelPath( const char *member, const idVec3 &scale ) {
@@ -13473,7 +13473,8 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, const char
 				model = idStr( outputNamespace.assets ) + "_" + stem + "_eweb_model";
 			}
 			if ( idStr::CheckExtension( item.model, ".md3" ) ) {
-				model = StaticModelPath( item.model, idVec3( 1, 1, 1 ) );
+				const float frameScale = item.flag ? 0.7f : 1.0f;
+				model				   = StaticModelPath( item.model, idVec3( frameScale, frameScale, frameScale ) );
 				// Retail flag models may contain animated cloth. Rebind the native
 				// MD3 material slots without discarding frames or tags.
 				if ( item.flag ) {
@@ -13481,8 +13482,8 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, const char
 				}
 				if ( converted.FindIndex( model ) < 0 ) {
 					int frames = 0;
-					if ( !ExportStaticMd3( base, item.model, NULL, &owned, NULL, NULL, true,
-										   item.flag ? &frames : NULL ) ) {
+					if ( !ExportStaticMd3( base, item.model, NULL, &owned, NULL, NULL, true, item.flag ? &frames : NULL,
+										   frameScale ) ) {
 						return false;
 					}
 					converted.Append( model );
@@ -16659,7 +16660,7 @@ static bool SameModelFile( const char *first, const char *second ) {
 
 static bool ExportStaticMd3( const char *base, const char *member, const char *stem, idList<idStr> *published,
 							 const char *entityModeShader, const placedMd3Export_t *placed, bool sourcePath,
-							 int *modelFrames ) {
+							 int *modelFrames, float frameScale ) {
 	char logical[ 512 ];
 	if ( ( !sourcePath && ( !idGameDirPolicy::IsPortableSegment( stem ) || strlen( stem ) > 180 ) ) ||
 		 !archiveView_t::Normalize( member, logical ) || idStr::Cmpn( logical, "models/", 7 ) != 0 ||
@@ -16675,6 +16676,7 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 		if ( !sourcePath || scale != idVec3( 1, 1, 1 ) ) {
 			return false;
 		}
+		output = StaticModelPath( logical, idVec3( frameScale, frameScale, frameScale ) );
 		output.SetFileExtension( "md3" );
 	}
 	const idStr pending = output + ".pending";
@@ -16749,7 +16751,7 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 		report				= lwoReport_t( );
 		report.bytesWritten = bytes.Num( );
 		report.materials	= materials.Num( );
-		success				= report.bytesWritten <= outputBudget && BindMd3Frames( bytes, materials );
+		success				= report.bytesWritten <= outputBudget && BindMd3Frames( bytes, materials, frameScale );
 		if ( success ) {
 			idFileLocal destination( fileSystem->OpenFileWrite( pending.c_str( ) ) );
 			staged = static_cast<idFile *>( destination ) != NULL;

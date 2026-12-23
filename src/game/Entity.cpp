@@ -5,6 +5,7 @@
 #include "jkx/gamesys/Footstep.h"
 #include "jkx/combat/ScriptDamage.h"
 #include "jkx/entity/Teleporter.h"
+#include "jkx/entity/PresentationPose.h"
 #include "jkx/sp/DeathDrops.h"
 #include "jkx/sp/WeaponStats.h"
 #include "jkx/mp/ItemTouch.h"
@@ -15,6 +16,7 @@
 #include "jkx/jk3sp/Character.h"
 #include "jkx/weapon/SaberMoveController.h"
 #include "jkx/vehicle/Emplaced.h"
+#include "jkx/vehicle/Mount.h"
 #include "jkx/sp/Dialogue.inl"
 
 // RAVEN BEGIN
@@ -1454,6 +1456,60 @@ void idEntity::Think( void ) {
 	Present();
 }
 
+static int ActorCullRadius( const idEntity &entity ) {
+	const jkx::gameVariant_t variant = jkx::GameVariant( entity.GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( variant == jkx::gameVariant_t::NONE || !entity.IsType( idActor::Type ) ) {
+		return 0;
+	}
+	const idDict	 &args = entity.spawnArgs;
+	const char		 *kind = args.GetString( "npc_class" );
+	jkx::radiusRole_t role = jkx::radiusRole_t::Ordinary;
+	if ( entity.IsType( jkxMount::Type ) ) {
+		const jkxMount &mount = static_cast<const jkxMount &>( entity );
+		role				  = jkx::radiusRole_t::Vehicle;
+		if ( args.GetBool( "legacy_walker" ) && mount.GetNumPositions( ) && mount.GetPosition( 0 )->IsOccupied( ) ) {
+			role = jkx::radiusRole_t::PilotWalker;
+		}
+	} else if ( !idStr::Icmp( kind, "sand_creature" ) ) {
+		role = jkx::radiusRole_t::SandCreature;
+	} else if ( !idStr::Icmp( kind, "rancor" ) ) {
+		role = ( args.GetInt( "spawnflags" ) & 1 ) ? jkx::radiusRole_t::MutantRancor : jkx::radiusRole_t::Rancor;
+	} else if ( !idStr::Icmp( kind, "wampa" ) ) {
+		role = jkx::radiusRole_t::Wampa;
+	}
+	int extent = 0;
+	if ( !gameLocal.isMultiplayer && entity.GetPhysics( )->GetClipModel( ) ) {
+		// G_SetG2PlayerModel chooses the longest axial distance. Converted
+		// actors stand at their feet, 24 units below the source origin.
+		idBounds bounds = entity.GetPhysics( )->GetBounds( );
+		if ( role != jkx::radiusRole_t::Vehicle && role != jkx::radiusRole_t::PilotWalker ) {
+			bounds.TranslateSelf( idVec3( 0, 0, -bounds[ 0 ].z - 24.0f ) );
+		}
+		for ( int i = 0; i < 3; ++i ) {
+			extent = Max( extent, int( Max( -bounds[ 0 ][ i ], bounds[ 1 ][ i ] ) ) );
+		}
+	}
+	return jkx::ActorRadius( variant, role, extent, args.GetInt( "g2radius" ), args.GetInt( "veh_g2radius" ) );
+}
+
+static int SubmitPresentationModel( const idEntity &entity, int handle, const renderEntity_t &model ) {
+	// Native MD5 culling uses the submitted local bounds. Preserve the
+	// entire deformed pose even if a limb extends past Raven's sphere.
+	const int			  radius	= ActorCullRadius( entity );
+	const renderEntity_t *submitted = &model;
+	renderEntity_t		  visible;
+	if ( radius > 0 && !model.bounds.IsCleared( ) ) {
+		visible = model;
+		visible.bounds.AddBounds( idBounds( vec3_origin ).Expand( float( radius ) ) );
+		submitted = &visible;
+	}
+	if ( handle == -1 ) {
+		return gameRenderWorld->AddEntityDef( submitted );
+	}
+	gameRenderWorld->UpdateEntityDef( handle, submitted );
+	return handle;
+}
+
 void idEntity::ThinkMatchPaused( int deltaMsec ) {
 	if ( deltaMsec <= 0 ) {
 		return;
@@ -1479,7 +1535,7 @@ void idEntity::ThinkMatchPaused( int deltaMsec ) {
 	// definition: adding/presenting a new definition here could invoke subclass
 	// callbacks or wake dormant gameplay while the simulation is frozen.
 	if ( modelDefHandle != -1 && renderEntity.hModel != NULL && !IsHidden() ) {
-		gameRenderWorld->UpdateEntityDef( modelDefHandle, &renderEntity );
+		SubmitPresentationModel( *this, modelDefHandle, renderEntity );
 	}
 }
 
@@ -2190,11 +2246,7 @@ void idEntity::Present( void ) {
 	}
 
 	// add to refresh list
-	if ( modelDefHandle == -1 ) {
-		modelDefHandle = gameRenderWorld->AddEntityDef( &renderEntity );
-	} else {
-		gameRenderWorld->UpdateEntityDef( modelDefHandle, &renderEntity );
-	}	
+	modelDefHandle = SubmitPresentationModel( *this, modelDefHandle, renderEntity );
 }
 
 /*
@@ -2233,6 +2285,10 @@ format depend on a render-only cache and could blend across a restore.
 ================
 */
 void idEntity::ResetPresentationPose( void ) {
+	presentationBindSpawnId			= 0;
+	presentationBindJoint			= INVALID_JOINT;
+	presentationBindBody			= -1;
+	presentationBindOrientated		= false;
 	presentationPoseTime			= -1;
 	presentationPoseCanInterpolate	= false;
 	presentationPoseMoved			= false;
@@ -2302,6 +2358,20 @@ bool idEntity::SamplePresentationPose( void ) {
 		return false;
 	}
 
+	// A snapshot can reapply the same bind every tic. Only cut history
+	// when its frame of reference changed, even for a nearby hand swap.
+	if ( GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		const int master = bindMaster.GetSpawnId( );
+		if ( presentationPoseTime >= 0 &&
+			 !jkx::SamePoseBinding( presentationBindSpawnId, master, presentationBindJoint, bindJoint,
+									presentationBindBody, bindBody, presentationBindOrientated, fl.bindOrientated ) ) {
+			DisablePresentationPose( );
+		}
+		presentationBindSpawnId	   = master;
+		presentationBindJoint	   = bindJoint;
+		presentationBindBody	   = bindBody;
+		presentationBindOrientated = fl.bindOrientated;
+	}
 	idAnimator *presentationAnimator = GetAnimator();
 	bool presentationAnimationActive = presentationAnimator != NULL &&
 		( presentationAnimator->IsAnimating( gameLocal.GetPreviousTime(), true ) ||
@@ -2460,7 +2530,7 @@ void idEntity::UpdatePresentationPose( void ) {
 
 	presentationPoseHeld = true;
 	if ( modelDefHandle != -1 && renderEntity.hModel && !IsHidden() ) {
-		gameRenderWorld->UpdateEntityDef( modelDefHandle, &presentationRenderEntity );
+		SubmitPresentationModel( *this, modelDefHandle, presentationRenderEntity );
 		presentationPosePushed = true;
 	}
 	if ( !clientEntities.IsListEmpty() ) {
@@ -2488,7 +2558,7 @@ void idEntity::RestoreAuthoritativePresentationPose( void ) {
 	presentationPosePushed = false;
 
 	if ( modelDefHandle != -1 && renderEntity.hModel && !IsHidden() ) {
-		gameRenderWorld->UpdateEntityDef( modelDefHandle, &renderEntity );
+		SubmitPresentationModel( *this, modelDefHandle, renderEntity );
 	}
 	UpdatePresentationClientEntities( gameLocal.time );
 }
@@ -7872,7 +7942,7 @@ void idAnimatedEntity::Restore( idRestoreGame *savefile ) {
 		animator.GetJoints( &renderEntity.numJoints, &renderEntity.joints );
 		animator.GetBounds( gameLocal.time, renderEntity.bounds );
 		if ( modelDefHandle != -1 ) {
-			gameRenderWorld->UpdateEntityDef( modelDefHandle, &renderEntity );
+			SubmitPresentationModel( *this, modelDefHandle, renderEntity );
 		}
 	}
 }

@@ -5570,6 +5570,9 @@ static void TestStaticMd3( ) {
 	Check( BindMd3Frames( animated, bindings ) && animated[ 456 ] == 42 &&
 			   strcmp( reinterpret_cast<const char *>( animated.Ptr( ) + 340 ), bindings[ 0 ] ) == 0,
 		   "MD3 material binding corrupted a vertex frame" );
+	Check( BindMd3Frames( animated, bindings, 0.7f ) && animated[ 456 ] == 29 && animated[ 432 ] == 211 &&
+			   animated[ 433 ] == 255 && animated[ 438 ] == 64,
+		   "CTF flag must scale both frames without changing packed normals" );
 	PutInt( animated.Ptr( ) + 220 + 72, 1 );
 	Check( !ReadStaticMd3( animated.Ptr( ), animated.Num( ), limits, meshes, &frames ),
 		   "MD3 accepted a surface missing a vertex frame" );

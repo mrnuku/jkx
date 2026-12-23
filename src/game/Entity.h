@@ -581,6 +581,10 @@ protected:
 	// transient presentation-interpolation samples.  Deliberately not saved: they
 	// are a render-only cache and restoring them could blend across a load.
 	int						presentationPoseTime;				// game time of the newest authoritative sample
+	int						presentationBindSpawnId;
+	jointHandle_t			presentationBindJoint;
+	int						presentationBindBody;
+	bool					presentationBindOrientated;
 	bool					presentationPoseCanInterpolate;		// samples are one sequential tic apart and continuous
 	bool					presentationPoseMoved;				// the two samples differ
 	bool					presentationPosePushed;				// an interpolated pose is currently in the renderer
