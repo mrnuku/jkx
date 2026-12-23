@@ -2,6 +2,9 @@
 
 ## Campaign movement and multiplayer
 
+- Academy multiplayer's precise crosshair can see past gaps in a nearby character's pose. Remote players also recover more cleanly after large position corrections in both games.
+- Mounted guns now ignore stale controls when you lose the seat. Academy's deployed E-Web stops firing when the match locks player input.
+
 - Multiplayer keeps long player names within the display limit when resolving duplicates. Academy servers recognize returning players after a port change.
 - Switching arenas clears pending movement and saber input from the previous arena.
 - Campaign pickups and thermal detonators follow their launch arcs more closely. In multiplayer, stopped flechette grenades stay visible at their landing point until detonation.
