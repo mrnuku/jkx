@@ -117,6 +117,12 @@
 // The image an objective's screenshot names (Game_local.cpp).
 idStr Game_RetainedObjectiveShot( const char *shot );
 
+// UsercmdGen reserves this bit for Use in both Jedi titles. Decoding it
+// as absolute VR aim would drop the pitch offset on every use command.
+static bool CommandHasTrackedAim( const usercmd_t &cmd ) {
+	return gameLocal.GameVariant( ) == jkx::gameVariant_t::NONE && ( cmd.buttons & BUTTON_VRAIM ) != 0;
+}
+
 bool idPlayer::UsesJediMovementBounds( ) {
 	return gameLocal.world != NULL && !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET;
 }
@@ -12031,7 +12037,7 @@ void idPlayer::UpdateDeltaViewAngles( const idAngles &angles ) {
 	// openQ4 VR: a tracked aim's pitch is the controller's (or the head's) own.
 	// An offset on it would send every shot off the line the laser draws, and
 	// nothing the player does with a hand could take it out again.
-	if ( !UsesJediMovementBounds( ) && ( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {
+	if ( CommandHasTrackedAim( usercmd ) ) {
 		delta.pitch = 0.0f;
 		delta.roll = 0.0f;
 	}
@@ -12056,7 +12062,7 @@ void idPlayer::SetViewAngles( const idAngles &angles ) {
 	// does not own its delta: it turns its body when the server's facing
 	// arrives instead (ReadFromSnapshot).
 	float handFromHead;
-	if ( !gameLocal.isClient && ( usercmd.buttons & BUTTON_VRAIM ) != 0 && GetVRHandFromHead( handFromHead ) ) {
+	if ( !gameLocal.isClient && CommandHasTrackedAim( usercmd ) && GetVRHandFromHead( handFromHead ) ) {
 		idAngles delta = deltaViewAngles;
 		delta.yaw = idMath::AngleNormalize180( delta.yaw + handFromHead );
 		SetDeltaViewAngles( delta );
@@ -12180,7 +12186,7 @@ void idPlayer::UpdateViewAngles( void ) {
 	// Single player asks the headset alone, and only its open weapon wheel holds
 	// the view (the weapon hand moves the wheel's cursor).
 	const bool vrHeadset = vrSystem != NULL && vrSystem->IsActive() && gameLocal.GetLocalPlayer() == this;
-	const bool vrTrackedAim = gameLocal.isMultiplayer ? ( ( usercmd.buttons & BUTTON_VRAIM ) != 0 || vrHeadset ) : vrHeadset;
+	const bool vrTrackedAim	  = gameLocal.isMultiplayer ? ( CommandHasTrackedAim( usercmd ) || vrHeadset ) : vrHeadset;
 	const bool wheelHoldsView = gameLocal.isMultiplayer ?
 		( ( weaponWheelActive || ( usercmd.buttons & ( BUTTON_WEAPONWHEEL | BUTTON_QUICKCHAT ) ) != 0 ) && !spectating && health > 0 ) :
 		weaponWheelActive;
@@ -12280,7 +12286,7 @@ void idPlayer::UpdateViewAngles( void ) {
 	// openQ4 VR: no pitch offset rides on a tracked aim (UpdateDeltaViewAngles).
 	// A spawn, a loaded save, a teleport or a pusher may have left one before
 	// this command carried the flag.
-	const bool vrAim = !UsesJediMovementBounds( ) && ( usercmd.buttons & BUTTON_VRAIM ) != 0;
+	const bool vrAim = CommandHasTrackedAim( usercmd );
 	if ( vrAim ) {
 		deltaViewAngles.pitch = 0.0f;
 		deltaViewAngles.roll = 0.0f;
@@ -19177,7 +19183,7 @@ void idPlayer::UpdateVRVehicleFrame( void ) {
 	const bool stereo = GetVRView( frame, trackingYaw );
 	// a seat restored from a save faces the vehicle's eye once the headset's
 	// body yaw is known again: the first usercmd VR aimed takes it afresh
-	if ( stereo && vrVehicleSeatPending && !UsesJediMovementBounds( ) && ( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {
+	if ( stereo && vrVehicleSeatPending && CommandHasTrackedAim( usercmd ) ) {
 		FaceVRVehicleSeat( vehicle, position, frame );
 		vrVehicleSeatPending = false;
 	}
@@ -23248,7 +23254,7 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	if ( entityNumber == gameLocal.localClientNum && vrSnapshotDeltaYawValid
 			&& idMath::Fabs( idMath::AngleNormalize180( decodedDeltaViewAngles.yaw - vrSnapshotDeltaYaw ) ) > 0.001f ) {
 		float handFromHead;
-		if ( ( usercmd.buttons & BUTTON_VRAIM ) != 0 && GetVRHandFromHead( handFromHead ) ) {
+		if ( CommandHasTrackedAim( usercmd ) && GetVRHandFromHead( handFromHead ) ) {
 			vrSystem->TurnBody( handFromHead );
 			if ( cvarSystem->GetCVarInteger( "vr_debug" ) > 0 ) {
 				gameLocal.Printf( "VR facing from the server: %.1f, head turned onto it by %.1f\n",

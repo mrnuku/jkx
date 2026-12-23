@@ -59,7 +59,7 @@ static void WeaponWheelBoundCursor( idVec2 &cursor ) {
 // the pointer on the hub alone.
 static bool WeaponWheelPointerShown( const usercmd_t &cmd ) {
 	return cvarSystem->GetCVarBool( "ui_retained" ) && !cvarSystem->GetCVarBool( "ui_radialStickActive" ) &&
-		!cvarSystem->GetCVarBool( "ui_radialTouchActive" ) && ( cmd.buttons & BUTTON_VRAIM ) == 0;
+		   !cvarSystem->GetCVarBool( "ui_radialTouchActive" ) && !CommandHasTrackedAim( cmd );
 }
 
 static float WeaponWheelDeadzoneRadius() {
@@ -437,7 +437,7 @@ static void WeaponWheelAdvanceCursor( const usercmd_t &cmd, idVec2 &cursor, int 
 	currentCmdAngles[ ROLL ] = SHORT2ANGLE( cmd.angles[ ROLL ] );
 	const float lookDx = idMath::AngleNormalize180( currentCmdAngles[ YAW ] - lastAngles[ YAW ] );
 	const float lookDy = idMath::AngleNormalize180( currentCmdAngles[ PITCH ] - lastAngles[ PITCH ] );
-	const bool trackedAim = ( cmd.buttons & BUTTON_VRAIM ) != 0;
+	const bool	trackedAim	  = CommandHasTrackedAim( cmd );
 
 	lastMouseX = cmd.mx;
 	lastMouseY = cmd.my;

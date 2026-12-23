@@ -2460,3 +2460,7 @@ Both arena players now reject a pending impulse or scoped charge from another na
 ### R5 use ray
 
 [Fixed-gun handoff](jkx-network-source-inventory.md#fixed-gun-handoff-results) records the gameplay eye and server aim separately from the rendered view. The extra d_predictionLog fields leave use repetition and trace order unchanged.
+
+### R2 Use versus tracked aim
+
+[Command angle evidence](jkx-network-source-inventory.md#r2-angled-use-regression) covers the four-way player.view-input decision. The mode-specific hull predicate cannot identify an input layout. Keep the existing SP, saber, mounted and cinematic clamps and route bit 12 through the session variant.
