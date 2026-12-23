@@ -696,6 +696,7 @@ static_assert( jkx::RemovalCandidateJK3( 0, 3, true, false ) == 3 );
 #include "src/game/jkx/jk2mp/ForceRegen.h"
 #include "src/game/jkx/jk3mp/ForceRegen.h"
 #include "src/game/jkx/vehicle/Boarding.h"
+#include "src/game/mp/match/MatchDeadline.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
 #include "src/game/jkx/combat/ScriptDamage.h"
 static_assert( jkx::ScriptWeaponDamageSP( true, true, false, false, false ) );
@@ -4366,7 +4367,20 @@ static_assert( jkx::FallCueMP( 26, true, true ) == jkx::fallCueMP_t::Splat );
 #include "M10DialogueTest.inl"
 #include "M10InterfaceTest.inl"
 
+static bool CheckPausedReboardJK3MP( ) {
+	int reboardAfter = 11000;
+	int inactive	 = 0;
+	mpMatchShiftOptionalDeadline( reboardAfter, 2500 );
+	mpMatchShiftOptionalDeadline( inactive, 2500 );
+	return inactive == 0 && jkx::ReboardBlockedJK3( false, false, 12650, reboardAfter ) &&
+		   jkx::ReboardBlockedJK3( false, false, 13499, reboardAfter ) &&
+		   !jkx::ReboardBlockedJK3( false, false, 13500, reboardAfter );
+}
+
 int main( ) {
+	if ( !CheckPausedReboardJK3MP( ) ) {
+		return 1;
+	}
 	if ( !CheckSnapshotOwnerMP( ) ) {
 		return 1;
 	}

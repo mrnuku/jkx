@@ -35,6 +35,15 @@ void jkxMount::ThinkMatchPaused( int deltaMsec ) {
 		mpMatchShiftOptionalDeadline( until, deltaMsec );
 		spawnArgs.SetInt( "electrifyTime", until );
 	}
+	// Eject keeps the seat unavailable for one second of play. Only the
+	// server admits a new driver, even when the previous pilot has left.
+	if ( !gameLocal.isClient ) {
+		int reboardAfter = spawnArgs.GetInt( "reboardAfter" );
+		if ( reboardAfter > 0 ) {
+			mpMatchShiftOptionalDeadline( reboardAfter, deltaMsec );
+			spawnArgs.SetInt( "reboardAfter", reboardAfter );
+		}
+	}
 	until = spawnArgs.GetInt( "boardingUntil" );
 	if ( until > 0 ) {
 		mpMatchShiftOptionalDeadline( until, deltaMsec );
