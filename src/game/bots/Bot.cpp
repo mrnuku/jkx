@@ -10370,6 +10370,18 @@ void rvBot::ShiftMatchTime( int deltaMsec ) {
 		jkxBot &state = jkxBot::ForClient( clientNum );
 		SHIFT_BOT_TIME( state.enemySeenTime );
 		SHIFT_BOT_TIME( state.timeToReact );
+		SHIFT_BOT_TIME( state.doForcePush );
+		SHIFT_BOT_TIME( state.botChallengingTime );
+		SHIFT_BOT_TIME( state.saberJumpUntil );
+		SHIFT_BOT_TIME( state.saberStillUntil );
+		SHIFT_BOT_TIME( state.saberSTime );
+		SHIFT_BOT_TIME( state.saberBTime );
+		SHIFT_BOT_TIME( state.saberBFTime );
+		SHIFT_BOT_TIME( state.nextStrafeTime );
+		SHIFT_BOT_TIME( state.saberThrowTime );
+		SHIFT_BOT_TIME( state.saberPowerTime );
+		SHIFT_BOT_TIME( state.saberDefendDecideTime );
+		jkxBotRoute::ShiftRoleTime( clientNum, deltaMsec );
 	}
 	// -- navigation --
 	SHIFT_BOT_TIME( pathTime );
@@ -10570,28 +10582,42 @@ void rvBot::Think( usercmd_t &cmd ) {
 		if ( arenaPlayer.GetCurrentWeapon( ) == 11 && arenaPlayer.HasDetPackPlanted( ) ) {
 			cmd.buttons &= ~BUTTON_ATTACK;
 		}
+		if ( state.botChallengingTime > gameLocal.time ) {
+			return;
+		}
 		state.CheckForFriendInLOF( arenaPlayer, cmd );
+		state.SaberInputMP( arenaPlayer, cmd );
 		if ( state.plantContinue && state.plantContinue >= gameLocal.time ) {
 			return;
 		}
-		const bool	 escaping = jkxBotRoute::EscapeHazard( self );
-		if ( !escaping && jkxBotRoute::UpdateCamp( self, *profile, tracking, effectiveSkill, aimAngles, cmd ) ) {
+		const bool escaping = jkxBotRoute::EscapeHazard( self, effectiveSkill );
+		if ( !escaping &&
+			 jkxBotRoute::UpdateCamp( self, *profile, state.enemyVisible, effectiveSkill, aimAngles, cmd ) ) {
 			return;
 		}
 		const idVec3 origin	  = self->GetPhysics( )->GetOrigin( );
 		const bool	 camping	   = jkxBotRoute::IsCamping( clientNum );
 		const bool	 flagGoal	   = !camping && !escaping && jkxBotRoute::CTFTakesPriority( self );
-		const bool	 pursue		   = state.targetId != -1 && !flagGoal && !state.retreatToItem && !camping && !escaping;
+		idVec3		 directGoal	   = state.saberMove ? state.saberGoal : state.lastEnemySpotted;
+		bool		 looseSaber	   = false;
+		const bool	 masterGoal =
+			!camping && !escaping && !flagGoal && jkxBotRoute::JMTakesPriority( self, directGoal, looseSaber );
+		if ( masterGoal ) {
+			state.runningToEscapeThreat = true;
+		}
+		const bool pursue =
+			state.targetId != -1 && !flagGoal && !masterGoal && !state.retreatToItem && !camping && !escaping;
+		const bool	 direct		   = looseSaber || ( pursue && ( state.meleeApproach || state.saberMove ) );
 		const bool	 refreshGoal   = jkxBotRoute::UpdateDestination( self, pursue );
 		const bool	 wasRoaming	   = goalType == BOTGOAL_ROAM;
 		const idVec3 previousGoal  = goalOrigin;
-		if ( state.meleeApproach && pursue ) {
-			goalOrigin = state.lastEnemySpotted;
+		if ( direct ) {
+			goalOrigin = directGoal;
 			goalType   = BOTGOAL_ENEMY;
 			path.Clear( );
 			pathCorner = 0;
 			pathTime   = 0;
-		} else if ( state.retreatToItem && !escaping && !flagGoal ) {
+		} else if ( state.retreatToItem && !escaping && !flagGoal && !masterGoal ) {
 			if ( refreshGoal || goalType != BOTGOAL_ROAM || ( origin - goalOrigin ).Length( ) < 32 ||
 				 gameLocal.time >= goalGiveUpTime ) {
 				idVec3	  retreat;
@@ -10637,7 +10663,7 @@ void rvBot::Think( usercmd_t &cmd ) {
 			}
 		}
 		state.doingFallback = false;
-		if ( !pursue && jkxBotRoute::BotFallbackNavigation( self, tracking, aimAngles, cmd ) ) {
+		if ( !pursue && !direct && jkxBotRoute::BotFallbackNavigation( self, tracking, aimAngles, cmd ) ) {
 			path.Clear( );
 			return;
 		}
@@ -10654,11 +10680,16 @@ void rvBot::Think( usercmd_t &cmd ) {
 		if ( !tracking ) {
 			UpdateAim( self, cmd );
 		}
-		if ( state.meleeApproach && pursue ) {
-			const idVec3 toEnemy  = state.lastEnemySpotted - origin;
-			const float	 relative = idMath::AngleDelta( toEnemy.ToYaw( ), aimAngles.yaw );
-			cmd.forwardmove		  = static_cast<signed char>( 127 * idMath::Cos( DEG2RAD( relative ) ) );
-			cmd.rightmove		  = static_cast<signed char>( -127 * idMath::Sin( DEG2RAD( relative ) ) );
+		if ( direct ) {
+			const idVec3 toEnemy = directGoal - origin;
+			if ( toEnemy.x == 0 && toEnemy.y == 0 ) {
+				cmd.forwardmove = 0;
+				cmd.rightmove	= 0;
+			} else {
+				const float relative = idMath::AngleDelta( toEnemy.ToYaw( ), aimAngles.yaw );
+				cmd.forwardmove		 = static_cast<signed char>( 127 * idMath::Cos( DEG2RAD( relative ) ) );
+				cmd.rightmove		 = static_cast<signed char>( -127 * idMath::Sin( DEG2RAD( relative ) ) );
+			}
 		} else {
 			UpdateMovement( self, cmd );
 		}
@@ -10676,6 +10707,15 @@ void rvBot::Think( usercmd_t &cmd ) {
 			}
 		}
 		jkxBotRoute::ApplyTraversal( clientNum, cmd );
+		if ( !escaping && !camping ) {
+			if ( state.saberStillUntil > gameLocal.time ) {
+				cmd.forwardmove = 0;
+				cmd.rightmove	= 0;
+			}
+			if ( state.saberJumpUntil > gameLocal.time ) {
+				cmd.upmove = 127;
+			}
+		}
 
 		return;
 	}

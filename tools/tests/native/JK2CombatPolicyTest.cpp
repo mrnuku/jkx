@@ -702,7 +702,7 @@ static_assert( CheckButtonHoldJK3MP( ) );
 #include "src/game/jkx/jk3mp/PowerDuel.h"
 #include "src/game/jkx/mp/Flag.h"
 #include "src/game/jkx/jk3mp/ai/BotPopulation.h"
-#include "src/game/jkx/jk3mp/ai/BotSaber.h"
+#include "src/game/jkx/mp/ai/BotSaber.h"
 #include "src/game/jkx/jk3mp/ai/BotTeam.h"
 
 static_assert( jkx::BotFiringJK3( true, false ) && jkx::BotFiringJK3( false, true ) );
@@ -712,20 +712,20 @@ static_assert( jkx::BotTeamPowerJK3( 50, 50, 50, 1, 2 ) == jkx::teamForceImpulse
 static_assert( jkx::BotTeamPowerJK3( 51, 50, 25, 1, 3 ) == 0 );
 static_assert( jkx::BotTeamPowerJK3( 1, 1, 100, 0, 0 ) == 0 );
 
-static_assert( jkx::BotCycleSaberJK3( 1, 3, 76, true ) );
-static_assert( !jkx::BotCycleSaberJK3( 1, 3, 76, false ) );
-static_assert( jkx::BotCycleSaberJK3( 1, 3, 75, false ) );
-static_assert( !jkx::BotCycleSaberJK3( 2, 2, 41, true ) );
-static_assert( jkx::BotCycleSaberJK3( 2, 2, 40, true ) );
-static_assert( !jkx::BotCycleSaberJK3( 6, 3, 100, true ) );
-static_assert( !jkx::BotCycleSaberJK3( 7, 3, 100, true ) );
-static_assert( !jkx::BotCanThrowJK3( 7, 400, false, 1, 0 ) );
-static_assert( !jkx::BotCanThrowJK3( 1, 400, false, 50, 50 ) );
-static_assert( jkx::BotCanThrowJK3( 6, 129, false, 51, 50 ) );
-static_assert( !jkx::BotCanThrowJK3( 1, 800, false, 51, 50 ) );
-static_assert( jkx::BotCanThrowJK3( 7, 301, true, 51, 100 ) );
-static_assert( !jkx::BotCanThrowJK3( 1, 300, true, 51, 100 ) );
-static_assert( jkx::BotWeaponBlockableJK3( 2 ) && !jkx::BotWeaponBlockableJK3( 12 ) );
+static_assert( jkx::BotCycleSaberMP( 1, 3, 76, true ) );
+static_assert( !jkx::BotCycleSaberMP( 1, 3, 76, false ) );
+static_assert( jkx::BotCycleSaberMP( 1, 3, 75, false ) );
+static_assert( !jkx::BotCycleSaberMP( 2, 2, 41, true ) );
+static_assert( jkx::BotCycleSaberMP( 2, 2, 40, true ) );
+static_assert( !jkx::BotCycleSaberMP( 6, 3, 100, true ) );
+static_assert( !jkx::BotCycleSaberMP( 7, 3, 100, true ) );
+static_assert( !jkx::BotCanThrowMP( 7, 400, false, 1, 0 ) );
+static_assert( !jkx::BotCanThrowMP( 1, 400, false, 50, 50 ) );
+static_assert( jkx::BotCanThrowMP( 6, 129, false, 51, 50 ) );
+static_assert( !jkx::BotCanThrowMP( 1, 800, false, 51, 50 ) );
+static_assert( jkx::BotCanThrowMP( 7, 301, true, 51, 100 ) );
+static_assert( !jkx::BotCanThrowMP( 1, 300, true, 51, 100 ) );
+static_assert( jkx::BotWeaponBlockableMP( 2 ) && !jkx::BotWeaponBlockableMP( 12 ) );
 #include "src/game/jkx/mp/ai/BotFlag.h"
 
 static_assert( jkx::CommanderBotCTFAI( 0, false, false ) == jkx::ctfState_t::attacker );
@@ -5386,6 +5386,10 @@ static_assert( jkx::SiegeSpawnVitalsJK3MP( teamStart, 90, 45 ).armor == 45 );
 #include "B3WeaponTest.inl"
 #include "B3TrapTest.inl"
 #include "B3EngagementTest.inl"
+#include "B4PriorityTest.inl"
+#include "B4CampTest.inl"
+#include "B4ForceTest.inl"
+#include "B4DuelTest.inl"
 #include "ForceEligibilityTest.inl"
 #include "ForceTargetMPTest.inl"
 #include "ForceCounterSPTest.inl"

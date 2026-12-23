@@ -34,7 +34,8 @@ enum class campPose_t {
 };
 
 constexpr bool CanCampWithWeapon( int weapon ) {
-	return weapon >= 0 && weapon != 2 && weapon != 12;
+	// Saber and baton in both games, plus Academy's unarmed melee slot.
+	return weapon >= 0 && weapon != 2 && weapon != 12 && weapon != 15;
 }
 
 constexpr campPose_t CampPose( int flags, int camper, bool enabled, bool retreat, int weapon, int previous ) {
@@ -52,8 +53,10 @@ constexpr int CampDeadline( int now, int draw ) {
 	return now + 30000 + draw;
 }
 
-constexpr bool ContinueCamping( int now, int until, bool visible, bool enabled, int weapon ) {
-	return enabled && !visible && until >= now && CanCampWithWeapon( weapon );
+constexpr bool ContinueCamping( int now, int until, bool visible, bool touching, int weapon ) {
+	// StandardBotAI checks time and sight every frame. Only WPTouchRoutine
+	// checks the melee exclusion. bot_camp itself controls entry only.
+	return !visible && until >= now && ( !touching || until == now || CanCampWithWeapon( weapon ) );
 }
 
 // StandardBotAI requires a surplus even though casting accepts exact cost.

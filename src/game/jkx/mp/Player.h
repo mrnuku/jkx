@@ -518,6 +518,7 @@ public:
 	}
 
 	int ForceRank( const char *key ) const;
+	bool ForcePowerUsableOn( jkxMultiplayerPlayer &target, int power ) const;
 	void PresentSightMP( idPlayer &viewPlayer );
 	void ReceiveThrowJK3MP( idActor &caster, int rank, bool pull );
 	int ReceiveDrainJK3MP( int rank );
@@ -1024,7 +1025,6 @@ private:
 	bool AffectedByPowerMP( const jkx::forceUseMP_t &use, int power );
 	bool ArenaPowerTargetJK3MP( int rank ) const;
 	jkx::forceUseMP_t ForceUse( ) const;
-	bool ForcePowerUsableOn( jkxMultiplayerPlayer &target, int power ) const;
 	bool CanStartForcePower( int power ) const;
 	void StopIneligibleForceMP( );
 	void ForceTelepathy( int rank );

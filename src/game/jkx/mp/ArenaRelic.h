@@ -13,6 +13,10 @@ public:
 	static void Release( idPlayer &player, idPlayer *killer, bool death );
 	static void EnsureMasterSaber( int instance );
 
+	bool LooseMasterSaber( ) const {
+		return power < 0 && !held && !IsHidden( );
+	}
+
 private:
 	void ResetRelic( );
 	void DropRelic( idPlayer &player, idPlayer *killer, bool death );
