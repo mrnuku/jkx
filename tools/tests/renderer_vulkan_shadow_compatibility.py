@@ -6828,12 +6828,12 @@ def validate_fail_closed_target_and_stencil_behavior() -> None:
     require_order(
         render_system,
         (
-            "if ( r_shadows.IsModified()",
-            "|| r_useShadowMap.IsModified()",
-            "|| r_useOptimizedShadows.IsModified()",
-            "|| r_lod_shadows_percent.IsModified()",
-            "|| r_shadowMapPointLights.IsModified()",
-            "|| r_shadowMapConservativeCasters.IsModified()",
+            "if ( r_surfaceSpriteShadows.IsModified( ) || r_wind.IsModified( ) || r_windStrength.IsModified( ) || r_shadows.IsModified( )",
+            "|| r_useShadowMap.IsModified( )",
+            "|| r_useOptimizedShadows.IsModified( )",
+            "|| r_lod_shadows_percent.IsModified( )",
+            "|| r_shadowMapPointLights.IsModified( )",
+            "|| r_shadowMapConservativeCasters.IsModified( )",
             "r_shadows.ClearModified();",
             "r_useShadowMap.ClearModified();",
             "r_useOptimizedShadows.ClearModified();",
@@ -8735,12 +8735,14 @@ def validate_vulkan_receiver_scan_contract() -> None:
         raise AssertionError("only a whole scan may conclude that a light's receivers allow maps")
     model_verdict = braced_body(light, "static bool R_ModelReceiverNeedsStencil(", "whole-model receiver verdict")
     require_order(model_verdict, ("surf->geometry == NULL",
-                                  "R_RemapShaderBySkin( surf->shader, parms.customSkin, parms.customShader ), NULL )",
+                                  "R_RemapShaderBySkin( surf->shader, parms.customSkin, parms.customShader );",
+                                  "shader = def->world->RemapMaterial( shader );",
+                                  "VK_MaterialPrograms_NeedsStencil( shader, NULL )",
                                   "return true;"),
                   "a model answers for every surface with geometry, under the entity's skin and shader")
     verdict = braced_body(light, "static bool R_InteractionReceiverNeedsStencil(", "per-interaction receiver verdict")
     require_order(verdict, ("if ( inter->buildModel != NULL ) {",
-                            "R_ModelReceiverNeedsStencil( inter->buildModel, inter->entityDef->parms );",
+                            "R_ModelReceiverNeedsStencil( inter->buildModel, def );",
                             "VK_MaterialPrograms_NeedsStencil( inter->surfaces[i].shader, NULL );"),
                   "building interactions answer for the whole model, built ones for their filled slots")
     # The remembered verdict is only as good as the identity it was taken for.
@@ -8755,7 +8757,7 @@ def validate_vulkan_receiver_scan_contract() -> None:
     require_order(note, ("#ifdef OPENQ4_RENDERER_VK_MODULE",
                          "def->stencilReceiverInstance == model",
                          "def->stencilReceiverInstanceFrame == def->dynamicModelFrameCount",
-                         "def->stencilReceiverNeeded = R_ModelReceiverNeedsStencil( model, def->parms );"),
+                         "def->stencilReceiverNeeded = R_ModelReceiverNeedsStencil( model, def );"),
                   "the verdict is taken again from every model instance")
     require(braced_body(light, "void R_AddModelSurfaces(", "view entity submission"),
             "R_ShadowMapNoteEntityModel( vEntity->entityDef, model );",
@@ -9639,11 +9641,14 @@ def validate_atlas_tile_assignment_contract() -> None:
         (
             "const int maxTileSize = maxBlockSize / Max( 1, atlasDiv );",
             "if ( maxTileSize < 128 ) {",
-            "vLight->shadowMapTileSize > 0",
-            "? vLight->shadowMapTileSize : r_shadowMapSize.GetInteger();",
+            "int wanted = r_shadowMapSize.GetInteger( );",
+            "useAssignment && vLight != NULL && vLight->shadowMapTileSize > 0",
+            "wanted = vLight->shadowMapTileSize;",
+            "else if ( vLight != NULL && vLight->parallel && r_shadowMapSunSize.GetInteger( ) > 0 )",
+            "wanted = r_shadowMapSunSize.GetInteger( );",
             "return idMath::ClampInt( 128, maxTileSize, wanted );",
         ),
-        "back ends read the assigned tile, else r_shadowMapSize",
+        "assigned tiles override sun-specific and general shadow sizes",
     )
     selftest = braced_body(classification, "bool R_ShadowMapCachePolicySelfTest(", "shared policy self-test")
     for case in (
@@ -9684,7 +9689,7 @@ def validate_atlas_tile_assignment_contract() -> None:
         (
             "!R_ShadowMapsNeedPerSurfaceStencilVolumes( lightDef )",
             "if ( classification.pointLight ) {",
-            "const int tileSize = R_ShadowMapProjectedTileSize( NULL, atlasDiv, atlasSize );",
+            "const int tileSize = R_ShadowMapProjectedTileSize( vLight, atlasDiv, atlasSize, false );",
             "int passes = 2;",
             "if ( interactionsKnown ) {",
             "passes = ( localReceivers ? 1 : 0 ) + ( globalReceivers ? 1 : 0 );",
