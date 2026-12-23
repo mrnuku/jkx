@@ -6828,17 +6828,19 @@ static void Cmd_Follow_f( const idCmdArgs &args ) {
 	int targetSlot = -1;
 	const char *choice = args.Argv( 1 );
 	const char *autoMode = NULL;
-	if ( !idStr::Icmp( args.Argv( 0 ), "follownext" ) && args.Argc() == 1 ) {
-		choice = "next";
-	} else if ( !idStr::Icmp( args.Argv( 0 ), "followprev" ) && args.Argc() == 1 ) {
-		choice = "prev";
-	} else if ( !idStr::Icmp( args.Argv( 0 ), "followfree" ) && args.Argc() == 1 ) {
+	if ( ArenaCommandsMP( ) && !idStr::Icmp( args.Argv( 0 ), "follow" ) && args.Argc( ) == 1 ) {
 		choice = "free";
-	} else if ( !idStr::Icmp( args.Argv( 0 ), "followauto" ) && args.Argc() <= 2 ) {
+	} else if ( !idStr::Icmp( args.Argv( 0 ), "follownext" ) && args.Argc( ) == 1 ) {
+		choice = "next";
+	} else if ( !idStr::Icmp( args.Argv( 0 ), "followprev" ) && args.Argc( ) == 1 ) {
+		choice = "prev";
+	} else if ( !idStr::Icmp( args.Argv( 0 ), "followfree" ) && args.Argc( ) == 1 ) {
+		choice = "free";
+	} else if ( !idStr::Icmp( args.Argv( 0 ), "followauto" ) && args.Argc( ) <= 2 ) {
 		autoMode = args.Argc() == 2 ? args.Argv( 1 ) : "action";
-	} else if ( !idStr::Icmp( args.Argv( 0 ), "follow" ) && args.Argc() == 3 && !idStr::Icmp( choice, "auto" ) ) {
+	} else if ( !idStr::Icmp( args.Argv( 0 ), "follow" ) && args.Argc( ) == 3 && !idStr::Icmp( choice, "auto" ) ) {
 		autoMode = args.Argv( 2 );
-	} else if ( idStr::Icmp( args.Argv( 0 ), "follow" ) || args.Argc() != 2 ) {
+	} else if ( idStr::Icmp( args.Argv( 0 ), "follow" ) || args.Argc( ) != 2 ) {
 		common->Printf( "%s\n", common->GetLocalizedString( "#str_232206" ) );
 		return;
 	}

@@ -58,8 +58,12 @@ struct saberSession_t {
 	bool		  special	 = false;
 	int			  saberLevel = 0;
 
+	constexpr bool Matches( int run, gameVariant_t title, int mode, bool alternate ) const {
+		return serverRun == run && variant == title && gameType == mode && special == alternate;
+	}
+
 	constexpr int Begin( int run, gameVariant_t title, int mode, bool alternate, int previous ) {
-		const bool same	 = serverRun == run && variant == title && gameType == mode && special == alternate;
+		const bool same	 = Matches( run, title, mode, alternate );
 		const int  level = previous ? previous : saberLevel;
 		*this			 = { run, title, mode, alternate, 0 };
 		return same ? level : 0;

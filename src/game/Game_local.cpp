@@ -2989,6 +2989,13 @@ void idGameLocal::MapRestart( int instance ) {
 		const bool changeMap = i != newInfo.GetNumKeyVals( ) || rulesetChanged || mpMapHost.HasPendingCycleChange( );
 		const bool commitArena =
 			!changeMap && instance < 0 && isServer && isMultiplayer && gameTitle != jkx::TITLE_UNSET;
+		// SetGameType replaces the queue before the retained slots reconnect.
+		// An in-place restart also clears wins after the players respawn.
+		if ( instance < 0 && isServer && gameType == GAME_DUEL && gameTitle != jkx::TITLE_UNSET ) {
+			for ( int slot = 0; slot < numClients; ++slot ) {
+				jkxMultiplayerPlayer::SaveDuelSession( slot );
+			}
+		}
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, commitArena ? "rescanSI mapRestart" : "rescanSI" );
 
 		SetGameType();
@@ -3019,6 +3026,11 @@ void idGameLocal::MapRestart( int instance ) {
 
 			LocalMapRestart( instance );
 			mpGame.MapRestart();
+			if ( commitArena ) {
+				for ( int slot = 0; slot < numClients; ++slot ) {
+					jkxMultiplayerPlayer::RestoreDuelSession( slot );
+				}
+			}
 		}
 	}
 }

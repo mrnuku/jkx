@@ -27450,6 +27450,37 @@ void idMultiplayerGame::FollowTeamMate( idPlayer *p ) {
 	}
 }
 
+void idMultiplayerGame::StartVoluntarySpectate( idPlayer *player ) {
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		jkxTeleporter::SendPulse( *player, false, player->GetPhysics( )->GetOrigin( ) );
+	}
+	playerState[ player->entityNumber ].fragCount = 0;
+	player->ServerSpectate( true );
+	CheckAbortGame( );
+}
+
+bool idMultiplayerGame::EnterArenaFollow( idPlayer *player ) {
+	if ( !gameLocal.isServer || !player->IsType( jkxMultiplayerPlayer::Type ) || IsManagedMatch( ) ||
+		 IsArenaCampaignMatch( ) || !gameState || player->spectating || player->wantSpectate ) {
+		return false;
+	}
+	// Raven's follow commands first request TEAM_SPECTATOR. Let the same
+	// participation policy as an explicit spectator join decide the change.
+	idDict updated = *player->GetUserInfo( );
+	updated.Set( "ui_spectate", "Spectate" );
+	gameLocal.SetUserInfo( player->entityNumber, updated, false );
+	if ( !player->wantSpectate ) {
+		return false;
+	}
+	cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "updateUI %d\n", player->entityNumber ) );
+	if ( gameLocal.gameType == GAME_DUEL ) {
+		jkxMultiplayerPlayer *duelist = static_cast<jkxMultiplayerPlayer *>( player );
+		duelist->duelLosses			  = Min( duelist->duelLosses + 1, MP_PLAYER_MAXWINS );
+	}
+	StartVoluntarySpectate( player );
+	return player->spectating;
+}
+
 /*
 ================
 idMultiplayerGame::CheckSpawns
@@ -27535,12 +27566,7 @@ void idMultiplayerGame::CheckRespawns( idPlayer *spectator ) {
 				}				
 			}
 		} else if ( p->wantSpectate && !p->spectating ) {
-			if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-				jkxTeleporter::SendPulse( *p, false, p->GetPhysics( )->GetOrigin( ) );
-			}
-			playerState[ i ].fragCount = 0; // whenever you willingly go spectate during game, your score resets
-			p->ServerSpectate( true );
-			CheckAbortGame();
+			StartVoluntarySpectate( p );
 		}
 	}
 }

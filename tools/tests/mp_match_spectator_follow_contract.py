@@ -45,6 +45,7 @@ public:
     int spectatorFollowSlot=-1,spectatorFollowSpawnId=0,spectatorAutoFollow=0,score=0;
     mpDemoAutoTrack spectatorAutoTrack;
     bool spectating=false,fake=false,wantSpectate=false,connected=true,flag=false;
+    int oldButtons=0;
     struct {int upmove=0,buttons=0;}usercmd;
     std::vector<byte> sent;
     static int GetClassType(){return 1;}bool IsFakeClient()const{return fake;}bool IsHidden()const{return spectating;}
@@ -64,6 +65,8 @@ static int followNameResult=-1;
 static int FollowSlotFromName(const char*){return followNameResult;}
 struct Arena {int state=1;idPlayer *players[2]={};int GetState()const{return state;}};
 struct rvTourneyGameState {
+    mpGameState_t phase=GAMEON;
+    mpGameState_t GetMPGameState()const{return phase;}
     Arena arenas[MAX_ARENAS];int next=0,prev=0;
     Arena &GetArena(int n){return arenas[n];}idPlayer **GetArenaPlayers(int n){return arenas[n].players;}
     void SpectateCycleNext(idPlayer*p){++next;p->CycleSpectatorFollow(1);}
@@ -77,12 +80,17 @@ struct Multiplayer {
     Multiplayer(){policy.Clear();recipient.Clear();}
     bool IsInGame(int slot)const{return slot>=0&&slot<MAX_CLIENTS&&ingame[slot];}
     bool CanSpectatorFollow(int observer,int target)const;
+    bool allowEntry=true;
+    bool EnterArenaFollow(idPlayer *p){return p->spectating=allowEntry;}
     // The grant itself is MatchSession state, exercised by mp_spectator_casting_contract.py.
     int casterRequests=0;bool casterEnabled=false;
     const char *ServerRequestCasterRole(int slot,bool enabled){assert(slot==0);++casterRequests;casterEnabled=enabled;return enabled?"caster-on":"caster-off";}
     rvTourneyGameState *GetGameState(){return &state;}
 };
+namespace jkx {enum class gameVariant_t { STOCK, JK2MP, JK3MP };}
 struct Game {
+    jkx::gameVariant_t variant=jkx::gameVariant_t::STOCK;
+    jkx::gameVariant_t GameVariant()const{return variant;}
     bool isServer=true,isClient=false,isMultiplayer=true,isRepeater=false;
     int numClients=4,time=1000,gameType=0,localClientNum=0,demo=DEMO_NONE;
     idEntity *entities[MAX_CLIENTS]={};Multiplayer mpGame;
@@ -96,6 +104,7 @@ struct Game {
         row.eligible=true;row.alive=true;row.team=-1;row.flag=candidate->flag;row.powerups=0;row.score=candidate->score;
     }
 } gameLocal;
+static bool ArenaCommandsMP(){return gameLocal.variant!=jkx::gameVariant_t::STOCK;}
 bool Multiplayer::CanSpectatorFollow(int observer,int target)const {
     if(!gameLocal.isServer||observer<0||target<0||observer>=gameLocal.numClients||target>=gameLocal.numClients||observer==target)return false;
     const idPlayer *p=gameLocal.GetClientByNum(observer),*t=gameLocal.GetClientByNum(target);
@@ -346,6 +355,27 @@ int main(){
     // Digits are always a slot, even when a player is named that way.
     followNameResult=2;observer.sent.clear();Cmd_Follow_f({"follow","1"});assert(observer.sent==direct);
     followNameResult=-1;
+    for(auto variant:{jkx::gameVariant_t::JK2MP,jkx::gameVariant_t::JK3MP}){
+        Prepare(players);gameLocal.variant=variant;observer.spectating=false;
+        Tick();Cmd_Follow_f({"follow","0"});assert(!observer.spectating);
+        Tick();Deliver(observer,Packet(idPlayer::SPECTATOR_FOLLOW_PLAYER,1,20));assert(!observer.spectating);
+        players[1].spectating=true;
+        Tick();Cmd_Follow_f({"follow","1"});assert(!observer.spectating);
+        players[1].spectating=false;gameLocal.mpGame.allowEntry=false;
+        Tick();Cmd_Follow_f({"follownext"});assert(!observer.spectating);
+        gameLocal.mpGame.allowEntry=true;
+        gameLocal.mpGame.state.phase=GAMEREVIEW;
+        Tick();Cmd_Follow_f({"follow","1"});assert(!observer.spectating);
+        gameLocal.mpGame.state.phase=GAMEON;
+        Tick();Cmd_Follow_f({"follow","1"});assert(observer.spectating&&observer.spectator==1);
+        ++players[1].spawnId;observer.UpdateSpectating();assert(observer.spectator==0);
+        Tick();Cmd_Follow_f({"follow","1"});assert(observer.spectator==1);
+        observer.usercmd.buttons=BUTTON_ATTACK;observer.UpdateSpectating();assert(observer.spectator==2);
+        observer.oldButtons=BUTTON_ATTACK;Tick();observer.UpdateSpectating();assert(observer.spectator==2);
+        observer.oldButtons=0;observer.usercmd.upmove=1;observer.UpdateSpectating();assert(observer.spectator==0);
+        Tick();Cmd_Follow_f({"followprev"});assert(observer.spectator==3);
+        Tick();Cmd_Follow_f({"follow"});assert(observer.spectator==0);
+    }
 }
 '''
 
@@ -385,6 +415,9 @@ def main() -> None:
     assert auto_update.index("gameLocal.mpGame.CanSpectatorFollow( entityNumber, slot )") < auto_update.index("FillAutoTrackPlayer")
     assert "if ( gameLocal.isServer ) {\n\t\tUpdateSpectatorAutoFollow();" in function_body(player, "void idPlayer::UpdateSpectating( void )").replace("\r\n", "\n")
     signatures = (
+        "static bool ArenaFollowMP( )",
+        "static bool ArenaFollowIntermissionMP( )",
+        "static bool ArenaFollowEntryMP( int operation )",
         "static idPlayer *SpectatorFollowClient( int slot )",
         "bool idPlayer::CycleSpectatorFollow( int direction )",
         "void idPlayer::SpectateCycle( int direction )",

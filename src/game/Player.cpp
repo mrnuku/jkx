@@ -100,6 +100,7 @@
 #include "jkx/ai/Jedi.h"
 #include "jkx/ai/Stormtrooper.h"
 #include "jkx/ai/AlertEvents.h"
+#include "jkx/mp/Spectator.h"
 #include "jkx/mp/ClientSound.inl"
 #include "jkx/ai/GroundDroid.h"
 #include "jkx/ai/ImperialProbe.h"
@@ -3056,6 +3057,11 @@ static bool Player_ShouldLocalClientAutoJoin( void ) {
 	return true;
 }
 
+static bool ArenaSpectatorMP( const idPlayer &player ) {
+	return gameLocal.isMultiplayer && gameLocal.isServer && player.spectating &&
+		   player.IsType( jkxMultiplayerPlayer::Type );
+}
+
 /*
 ==============
 idPlayer::Spawn
@@ -3263,7 +3269,7 @@ void idPlayer::Spawn( void ) {
 			SpawnFromSpawnSpot( );
 			spectator = entityNumber;
 			forceRespawn = true;
-			if ( wantSpectate ) {
+			if ( wantSpectate && !ArenaSpectatorMP( *this ) ) {
 				SetSpectateOrigin();
 			}
 			assert( spectating );
@@ -4196,7 +4202,7 @@ void idPlayer::Restart( void ) {
 		// choose a random spot and prepare the point of view in case player is left spectating
 		assert( spectating );
 		SpawnFromSpawnSpot();
-		if ( wantSpectate ) {
+		if ( wantSpectate && !ArenaSpectatorMP( *this ) ) {
 			SetSpectateOrigin();
 		}
 	}
@@ -4258,6 +4264,49 @@ void idPlayer::ServerSpectate( bool spectate ) {
 	if ( !spectate ) {
 		SpawnFromSpawnSpot( );
 	}
+}
+
+static bool FindIntermissionPointMP( idPlayer &player, idVec3 &origin, idAngles &angles ) {
+	if ( !ArenaSpectatorMP( player ) || !gameLocal.world ) {
+		return false;
+	}
+	const idDict &world = gameLocal.world->spawnArgs;
+	if ( world.GetVector( "spectator_origin", "0 0 0", origin ) ) {
+		angles			= world.GetAngles( "spectator_angles" );
+		const int count = jkx::SpectatorTargetCount( world.GetInt( "spectator_target_count" ) );
+		if ( count ) {
+			const int choice = gameLocal.random.RandomInt( count ) + 1;
+			idVec3	  target;
+			if ( world.GetVector( va( "spectator_target_origin_%d", choice ), "0 0 0", target ) && target != origin ) {
+				angles = ( target - origin ).ToAngles( );
+			}
+		}
+		return true;
+	}
+	// Preserve native intermission entities on hand-authored Q4 maps.
+	if ( gameLocal.FindEntityUsingDef( NULL, "info_player_intermission" ) ) {
+		return false;
+	}
+	// Without a camera Raven picks a deathmatch start far from the
+	// world origin, even when the spectator has just left a team.
+	const idList<idPlayerStart *> &spots = gameLocal.GetSpawnSpots( );
+	if ( !spots.Num( ) ) {
+		return false;
+	}
+	jkx::spectatorStarts_t starts;
+	for ( int i = 0; i < spots.Num( ); ++i ) {
+		idPlayerStart *spot = spots[ i ];
+		if ( !gameLocal.SpotWouldTelefrag( &player, spot ) &&
+			 !( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && spot->spawnArgs.GetBool( "nohumans" ) ) ) {
+			starts.Add( i, spot->GetPhysics( )->GetOrigin( ).Length( ) );
+		}
+	}
+	const int		 index = starts.count ? starts.indices[ gameLocal.random.RandomInt( starts.Choices( ) ) ] : 0;
+	const idPhysics *spot  = spots[ index ]->GetPhysics( );
+	origin				   = spot->GetOrigin( );
+	origin.z += 9.0f;
+	angles = spot->GetAxis( ).ToAngles( );
+	return true;
 }
 
 /*
@@ -4325,8 +4374,9 @@ Chooses a spawn location and spawns the player
 void idPlayer::SpawnFromSpawnSpot( void ) {
 	idVec3		spawn_origin;
 	idAngles	spawn_angles;
-	
-	if( !SelectSpawnPoint( spawn_origin, spawn_angles ) ) {
+
+	if ( !( wantSpectate && FindIntermissionPointMP( *this, spawn_origin, spawn_angles ) ) &&
+		 !SelectSpawnPoint( spawn_origin, spawn_angles ) ) {
 		forceRespawn = true;
 		return;
 	}
@@ -4447,8 +4497,10 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 // RAVEN END
 	} else {
 		spec_origin = spawn_origin;
-		spec_origin[ 2 ] += MovementHullHeight( false );
-		spec_origin[ 2 ] += SPECTATE_RAISE;
+		if ( !wantSpectate || !ArenaSpectatorMP( *this ) ) {
+			spec_origin[ 2 ] += MovementHullHeight( false );
+			spec_origin[ 2 ] += SPECTATE_RAISE;
+		}
 		SetOrigin( spec_origin );
 	}
 
@@ -10328,6 +10380,13 @@ void idPlayer::SpectateFreeFly( bool force ) {
 
 	player = gameLocal.GetClientByNum( spectator );
 	if ( force || gameLocal.time > lastSpectateChange ) {
+		// A revoked view must not reveal the new occupant's origin or facing
+		// when the free camera detaches from a reused slot.
+		if ( ArenaSpectatorMP( *this ) && player && player != this &&
+			 ( ( spectatorFollowSlot == spectator && spectatorFollowSpawnId != gameLocal.GetSpawnId( player ) ) ||
+			   !gameLocal.mpGame.CanSpectatorFollow( entityNumber, spectator ) ) ) {
+			player = NULL;
+		}
 		spectator = entityNumber;
 		if ( player && player != this && !player->spectating && !player->IsInTeleport() ) {
 			newOrig = player->GetPhysics()->GetOrigin();
@@ -10355,12 +10414,14 @@ void idPlayer::SpectateFreeFly( bool force ) {
 			idAngles angle = player->viewAngles;
 			angle[ 2 ] = 0;
 			SetViewAngles( angle );
-		} else {	
-			if( !SelectSpawnPoint( spawn_origin, spawn_angles ) ) {
-				return;
+		} else {
+			if ( !FindIntermissionPointMP( *this, spawn_origin, spawn_angles ) ) {
+				if ( !SelectSpawnPoint( spawn_origin, spawn_angles ) ) {
+					return;
+				}
+				spawn_origin[ 2 ] += MovementViewHeight( false );
+				spawn_origin[ 2 ] += SPECTATE_RAISE;
 			}
-			spawn_origin[ 2 ] += MovementViewHeight( false );
-			spawn_origin[ 2 ] += SPECTATE_RAISE;
 			SetOrigin( spawn_origin );
 			SetViewAngles( spawn_angles );
 		}
@@ -10391,6 +10452,19 @@ static idPlayer *SpectatorFollowClient( int slot ) {
 	return player->IsFakeClient() ? NULL : player;
 }
 
+static bool ArenaFollowMP( ) {
+	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+	return variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP;
+}
+
+static bool ArenaFollowIntermissionMP( ) {
+	if ( !ArenaFollowMP( ) || !gameLocal.mpGame.GetGameState( ) ) {
+		return false;
+	}
+	const mpGameState_t phase = gameLocal.mpGame.GetGameState( )->GetMPGameState( );
+	return phase == GAMEREVIEW || phase == NEXTGAME;
+}
+
 bool idPlayer::CycleSpectatorFollow( int direction ) {
 	if ( direction != 1 && direction != -1 ) {
 		return false;
@@ -10406,6 +10480,10 @@ bool idPlayer::CycleSpectatorFollow( int direction ) {
 		}
 		// Attack and console cycling share this fresh authorization check.
 		spectator = candidateSlot;
+		if ( ArenaFollowMP( ) ) {
+			spectatorFollowSlot	   = candidateSlot;
+			spectatorFollowSpawnId = gameLocal.GetSpawnId( candidate );
+		}
 		candidate->UpdateHudWeapon( candidate->currentWeapon );
 		return true;
 	}
@@ -10418,10 +10496,16 @@ bool idPlayer::CycleSpectatorFollow( int direction ) {
 	return false;
 }
 
+static bool ArenaFollowEntryMP( int operation ) {
+	return ArenaFollowMP( ) &&
+		   ( operation == idPlayer::SPECTATOR_FOLLOW_PLAYER || operation == idPlayer::SPECTATOR_FOLLOW_NEXT ||
+			 operation == idPlayer::SPECTATOR_FOLLOW_PREV );
+}
+
 void idPlayer::RequestSpectatorFollow( spectatorFollow_t operation, int targetSlot ) {
-	if ( !gameLocal.isMultiplayer || gameLocal.GetLocalPlayer() != this ||
-		gameLocal.GetDemoState() != DEMO_NONE || gameLocal.isRepeater ||
-		entityNumber < 0 || entityNumber >= MAX_CLIENTS || IsFakeClient() || !spectating ) {
+	if ( !gameLocal.isMultiplayer || gameLocal.GetLocalPlayer( ) != this || gameLocal.GetDemoState( ) != DEMO_NONE ||
+		 gameLocal.isRepeater || entityNumber < 0 || entityNumber >= MAX_CLIENTS || IsFakeClient( ) ||
+		 ( !spectating && !ArenaFollowEntryMP( operation ) ) ) {
 		common->Printf( "%s\n", common->GetLocalizedString( "#str_42881" ) );
 		return;
 	}
@@ -10471,11 +10555,27 @@ void idPlayer::ServerSpectatorFollow( int operation, int targetSlot, int targetS
 		( operation == SPECTATOR_FOLLOW_CASTER && ( ( targetSlot != 0 && targetSlot != 1 ) || targetSpawnId != 0 ) ) ) {
 		return;
 	}
+	if ( operation <= SPECTATOR_FOLLOW_PLAYER && ArenaFollowIntermissionMP( ) ) {
+		return;
+	}
 	// Rate-limit rejected requests as well as successful camera changes.
 	if ( gameLocal.time <= lastSpectateChange ) {
 		return;
 	}
 	lastSpectateChange = gameLocal.time + 500;
+	if ( !spectating && ArenaFollowEntryMP( operation ) ) {
+		// Reject stale, self and spectator subjects before giving up a playing
+		// slot. Once admitted, the normal disclosure check still owns the POV.
+		if ( operation == SPECTATOR_FOLLOW_PLAYER ) {
+			idPlayer *target = SpectatorFollowClient( targetSlot );
+			if ( !target || target == this || target->spectating || target->wantSpectate ||
+				 !gameLocal.mpGame.IsInGame( targetSlot ) || gameLocal.GetSpawnId( target ) != targetSpawnId ) {
+				gameLocal.ServerSendChatMessage( entityNumber, "server", "#str_42882", "" );
+				return;
+			}
+		}
+		gameLocal.mpGame.EnterArenaFollow( this );
+	}
 	if ( !spectating ) {
 		gameLocal.ServerSendChatMessage( entityNumber, "server", "#str_42881", "" );
 		return;
@@ -10543,6 +10643,10 @@ void idPlayer::ServerSpectatorFollow( int operation, int targetSlot, int targetS
 		}
 	}
 	spectator = targetSlot;
+	if ( ArenaFollowMP( ) ) {
+		spectatorFollowSlot	   = targetSlot;
+		spectatorFollowSpawnId = targetSpawnId;
+	}
 	target->UpdateHudWeapon( target->currentWeapon );
 }
 
@@ -10666,6 +10770,18 @@ void idPlayer::UpdateSpectating( void ) {
 		// Revalidate continuously so a countdown, role change, disconnect or
 		// slot-generation change revokes an already selected POV immediately.
 		SpectateFreeFly( true );
+	} else if ( ArenaFollowMP( ) && gameLocal.gameType != GAME_TOURNEY ) {
+		if ( ArenaFollowIntermissionMP( ) ) {
+			return;
+		}
+		// SpectatorThink cycles on a fresh press. Jump releases even a
+		// target selected by attack in the same command.
+		if ( ( usercmd.buttons & BUTTON_ATTACK ) && !( oldButtons & BUTTON_ATTACK ) ) {
+			CycleSpectatorFollow( 1 );
+		}
+		if ( usercmd.upmove > 0 && spectator != entityNumber ) {
+			SpectateFreeFly( true );
+		}
 	} else if ( usercmd.upmove > 0 && player && player != this ) {
 		// following someone and hit jump? release.
 		SpectateFreeFly( false );
@@ -24474,6 +24590,12 @@ void idPlayer::SetSpectateOrigin( void ) {
 	idVec3 neworig;
 	idAngles newangles;
 	idEntity *spot;
+
+	if ( FindIntermissionPointMP( *this, neworig, newangles ) ) {
+		SetOrigin( neworig );
+		SetViewAngles( newangles );
+		return;
+	}
 
 	spot = gameLocal.FindEntityUsingDef( NULL, "info_player_intermission" );
 	if ( spot == NULL && gameLocal.isMultiplayer ) {

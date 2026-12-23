@@ -843,6 +843,52 @@ static void TestArenaInfantry( ) {
 		   "arena Howler aliases or unavailable Mine Monster assets" );
 }
 
+static void TestSpectatorStart( ) {
+	const char *cases[] = {
+		"{ classname worldspawn } { classname info_player_intermission_red origin \"10 20 30\" }",
+		"{ classname worldspawn } { classname info_player_intermission origin \"3 4 5\" angle 90 target missing }",
+		"{ classname worldspawn } { classname target_position targetname Aim origin \"1 2 3\" } "
+		"{ classname info_player_intermission origin \"3 4 5\" angles \"10 20 -30\" target old target aim } "
+		"{ classname info_player_intermission origin \"9 9 9\" } "
+		"{ classname target_position targetname aim targetname other origin \"6 6 6\" } "
+		"{ classname info_notnull targetname AIM origin \"4 5 -6\" }" };
+	for ( int i = 0; i < 3; ++i ) {
+		idList<unsigned char> bytes = EntityFixture( cases[ i ], int( strlen( cases[ i ] ) ) + 1 );
+		bspView_t			  bsp;
+		entityView_t		  entities;
+		Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "spectator start fixture" );
+		for ( int variant = 0; variant < 4; ++variant ) {
+			mapSettings_t settings;
+			settings.entities		  = &entities;
+			settings.multiplayerArena = ( variant & 1 ) != 0;
+			settings.academyScene	  = variant >= 2;
+			settings.jk2Campaign	  = variant == 0;
+			testFile_t	file;
+			mapReport_t report;
+			Check( WriteCollisionMap( bsp, 0, file, settings, report ), "spectator start conversion" );
+			file.bytes.Append( 0 );
+			const char *map = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+			if ( !settings.multiplayerArena || !i ) {
+				Check( !strstr( map, "\"spectator_" ), "campaign or team camera became a generic spectator start" );
+				continue;
+			}
+			Check( strstr( map, "\"spectator_origin\" \"3 4 5\"" ) && !strstr( map, "\"spectator_origin\" \"9" ),
+				   "first generic spectator position changed" );
+			if ( i == 1 ) {
+				Check( strstr( map, "\"spectator_angles\" \"0 90 0\"" ) &&
+						   strstr( map, "\"spectator_target_count\" \"0\"" ),
+					   "missing target lost the intermission yaw" );
+			} else {
+				Check( strstr( map, "\"spectator_angles\" \"10 20 -30\"" ) &&
+						   strstr( map, "\"spectator_target_origin_1\" \"1 2 3\"" ) &&
+						   strstr( map, "\"spectator_target_origin_2\" \"4 5 -6\"" ) &&
+						   strstr( map, "\"spectator_target_count\" \"2\"" ),
+					   "spectator targets lost their BSP order or last field values" );
+			}
+		}
+	}
+}
+
 static void TestEntities( ) {
 	const char text[] = "// provenance\n{ \"classname\" \"worldspawn\" \"key\" \"first\" \"KEY\" \"second\" }\n"
 						"/* start */ { classname info_player_start \"origin\" \"1 -2.5 3e1\" \"angle\" \"90\" "
@@ -11064,6 +11110,7 @@ int main( int argc, char **argv ) {
 	TestStructuralMap( );
 	TestJKXArsenalPickupPolicy( );
 	TestJK2ArsenalPickupMap( );
+	TestSpectatorStart( );
 	TestEntities( );
 	TestDuelistSpawners( );
 	TestArenaInfantry( );
