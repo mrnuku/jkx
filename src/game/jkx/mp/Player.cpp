@@ -88,6 +88,7 @@
 #include "../movement/Wall.h"
 #include "MovementSpeed.h"
 #include "../weapon/SaberOffense.h"
+#include "../weapon/SaberTraceSettings.h"
 #include "../jk2mp/ForcePowers.h"
 #include "HeldForce.h"
 #include "../jk2mp/SeekerDrone.h"
@@ -3222,7 +3223,8 @@ jkx::saberMoveName_t jkxMultiplayerPlayer::SaberBlockMove( const idVec3 &point, 
 	idVec3		 offset = point - jkx::OutcastActorOrigin( *this );
 	offset.z			= 0;
 	offset.Normalize( );
-	if ( !jkx::SaberBlockFacing( defense, offset * yaw[ 0 ], thrown, academy, strength ) ) {
+	if ( !jkx::SaberBlockFacing( defense, offset * yaw[ 0 ], thrown, academy, strength,
+								 !academy || jkx::SaberPosedJK3MP( ) ) ) {
 		return jkx::LS_NONE;
 	}
 	return SaberBlockQuadrant( point );

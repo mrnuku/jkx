@@ -1246,3 +1246,16 @@ Both G_UpdateCvars tables (85f5846 and d71d53e8, game/g_main.c) agree on the ord
 Academy adds three settings. AddTournamentPlayer skips challengers at 999 ms or above when high ping is disabled. CheckVote adjusts the frag limit across the Duel family boundary. Unlike later OpenJK it leaves the time limit alone. ClientUserinfoChanged logs the accepted public projection on opt-in, following OpenJK's repeated-publication marker. Native server logging replaces the retail game log. Neither the raw client dictionary nor private session data is printed. The projection omits unavailable statistics.
 
 Check the ping boundary, re-entry after recovery, accepted votes in both directions, explicit packed limits and the escaped public projection. Compile and source review only until grouped qualification.
+
+## G0 Academy saber trace settings
+
+The Academy release table now has 56 of 68 tracked keys connected. Exclude debug-only g_disableServerG2 and the short d_powerDuelPrint initializer whose true value initializes modificationCount. OpenJK tracks the latter. Outcast retains 34 of 34. This measures change notices only. [Saber trace consumers](jkx-saber-source-inventory.md#g0-academy-trace-consumers) use server information for both replay and authority. The four settings leave SP and JK2MP decisions alone.
+
+Remaining Academy notice dependencies and checks against d71d53e8 codemp/game:
+
+- D1 team loadout owns g_jediVmerc. Verify reciprocal team and Force restrictions at g_client.c:3333 and g_cmds.c:732.
+- D8 Siege owns d_siegeSeekerNPC and g_siegeRespawn. Verify a remote actor instead of a drone at g_items.c:1098, then temporary spectator, suppressed inventory and wave release together at g_active.c:3465, g_client.c:1096 and g_main.c:3677.
+- D5 round end owns g_slowmoDuelEnd. Check synchronized match time through the final blow at g_combat.c:2357.
+- Vehicle movement owns bg_fighterAltControl. Check fighter pitch and yaw. Terrain generation owns RMG. Check a generated arena with objective locations.
+- The saber trace owner must separate legacy interpolation from damage policy for d_saberInterpolate and g_saberTraceSaberFirst. Check both interpolation modes against body-first and blade-first hits in private Duel and FFA (w_saber.c:8463–8616). sv_fps drives proxy extrapolation at w_saber.c:8067. Compare proxy contacts to JKX indexed sweeps before changing that path.
+- R3 posed collision needs projectile surface rejection for d_projectileGhoul2Collision, distinct collision and visual skeletons for d_perPlayerGhoul2 and converted collision levels for g_g2TraceLod. Compare a missile hull graze, a custom skeleton alongside a standard one (g_client.c:1457) and two levels on the same actor.

@@ -4233,6 +4233,7 @@ static_assert( !jkx::LearnHolocronSP( -1, 0, false ) && !jkx::LearnHolocronSP( 4
 #include "UserInfoTest.inl"
 #include "G0DuelSettingsTest.inl"
 #include "G0LogSettingsTest.inl"
+#include "G0TraceSettingsTest.inl"
 #include "R0AdmissionTest.inl"
 #include "SnapshotOwnerTest.inl"
 #include "CampaignSnapshotTest.inl"
