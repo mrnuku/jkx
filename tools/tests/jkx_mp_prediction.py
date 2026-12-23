@@ -2934,9 +2934,119 @@ def style_travel(args):
                 job.wait(timeout=10)
 
 
+def foundation_retry(data, marker):
+    """Require a grounded correction followed by a fresh launch in the same life."""
+    events = list(re.finditer(rf"JKX_{marker} slot=0 life=(\d+) frame=(\d+) .*(?:action=jump|jump=1)", data))
+    if not events:
+        raise AssertionError(("missing jump rejection", marker))
+    life, frame = events[-1].groups()
+    grounded = False
+    for sample in re.finditer(rf"JKX_MOVE client=0 life={life} frame=(\d+) replay=0 up=(-?\d+) z=([-\d.]+) jump=(\d)",
+                              data, re.MULTILINE):
+        tick, up, z, jumping = sample.groups()
+        if int(tick) <= int(frame) or sample.start() < events[-1].end():
+            continue
+        if jumping == "0" and int(up) == 0:
+            grounded = True
+            rest = float(z)
+        if grounded and jumping == "1" and int(up) > 0 and float(z) > rest:
+            return int(tick)
+    raise AssertionError(("missing retry after correction", marker, life, frame))
+
+
+def foundations(args, jobs):
+    """Keep the original two peers in the same match through correction and follow."""
+    arena = args.foundations
+    settings = dict(r_renderApi="vulkan", com_showFPS=1, com_showLightCount=1, cg_hudStyle="classic",
+                    net_clientServerTimeout=240, net_serverClientTimeout=240, win_noActivate=1,
+                    r_useLightGrid=1, developer=1)
+    evidence = ROOT / ".tmp/jkx/foundations" / arena / f"{args.latency}-{args.jitter}-{args.drop}"
+    evidence.mkdir(parents=True, exist_ok=True)
+    logs = {}
+
+    def connect(peer, label):
+        role = f"client{peer}"
+        game = OUT / role / "jkx"
+        gate = game / "foundation_gate.cfg"
+        gate.write_text("waitMsec 250\nexec foundation_gate.cfg\n")
+        (game / "foundation.cfg").write_text("waitMsec 3500\necho FOUNDATION_READY\nexec foundation_gate.cfg\n")
+        opts = dict(settings, net_port=28990 + peer, ui_name=role, ui_spectate="Play", ui_ready="Not Ready",
+                    net_forceLatency=args.latency, net_forceJitter=args.jitter, net_forceDrop=args.drop,
+                    net_forceSeed=40708, g_autoExecAfterMapLoad="foundation.cfg", g_autoExecAfterMapLoadDelayMs=500,
+                    win_xpos=args.x + 450 * (peer - 1), win_ypos=60 + 180 * (peer - 1))
+        proc, path = launch(args, role, opts, ["+connect", "127.0.0.1:28990"])
+        jobs.append(proc)
+        logs[label] = path
+        wait(proc, path, "FOUNDATION_READY", timeout=420, server=server)
+        print(arena, label, "ready", flush=True)
+        return proc, path, gate
+
+    def issue(client, commands):
+        gate = client[2]
+        pending = gate.with_suffix(".ready")
+        pending.write_text(commands + "\n")
+        pending.replace(gate)
+
+    def finished(client):
+        proc, path, _ = client
+        wait(proc, path, "FOUNDATION_END", timeout=100, server=server)
+        return path.read_text(errors="replace").split("FOUNDATION_READY", 1)[1]
+
+    # Stay in warmup. With only two players, switching one to spectator
+    # during a ranked round sends the other into match review as well.
+    server, authority = launch(args, "server", dict(settings, net_port=28990, net_serverDedicated=1,
+                               si_spectators=1, si_warmup=1, si_minPlayers=3, bot_minPlayers=0, si_maxPlayers=4, si_pure=0,
+                               g_mapRotation=0, g_mapQueue=0, g_mapPick=0,
+                               d_rejectFirstInput=1, si_mapCycle=arena), ["+spawnServer", arena])
+    jobs.append(server)
+    logs["server"] = authority
+    try:
+        position_server_console(server, args.x)
+        wait(server, authority, "Server spawned on port 28990", timeout=420)
+        owner = connect(1, "owner")
+        observer = connect(2, "observer")
+        board = 'set in_movementProbe _showScores\nwaitMsec 3000\nset in_movementProbe ""\n'
+        jump = 'set in_movementProbe _moveUp\nwaitMsec 400\nset in_movementProbe ""\nwaitMsec 2000\n'
+        report = "waitMsec 2500\nopenq4_reportMPState\n"
+        issue(owner, "waitMsec 3000\n" + board + jump + jump + "waitMsec 9000\n" + jump + report +
+              "echo FOUNDATION_END")
+        issue(observer, "waitMsec 3000\n" + board + "set ui_spectate Spectate\nwaitMsec 8500\n" +
+              "set in_presentationViewProbeAttack 1\nwaitMsec 120\nset in_presentationViewProbeAttack 0\n" +
+              report + "waitMsec 6500\n" + jump + report + "echo FOUNDATION_END\nwaitMsec 1800\ndisconnect\nwaitMsec 1500\nquit")
+        local = finished(owner)
+        remote = finished(observer)
+        observer[0].wait(timeout=45)
+        shutil.copyfile(logs.pop("observer"), evidence / "observer.log")
+        rejoined = connect(2, "rejoined")
+        issue(rejoined, report + board + "echo FOUNDATION_END")
+        again = finished(rejoined)
+        host = authority.read_text(errors="replace")
+        for label, data in (("owner", local), ("observer", remote), ("rejoined", again)):
+            text = (evidence / "observer.log" if label == "observer" else logs[label]).read_text(errors="replace")
+            for marker in (f"Map: {arena}\n", "Renderer API: vulkan", "Vulkan: created swapchain 1280x720"):
+                if marker not in text:
+                    raise AssertionError((label, marker))
+            rows = set(re.findall(r"JKX_SCORE_ROW stats=1 (\d+) ", data))
+            if rows != {"0", "1"}:
+                raise AssertionError((label, "score rows", rows))
+        print("Retry frames", foundation_retry(host, "DENY"), foundation_retry(local, "VETO"))
+        for data, marker in ((remote, r"MP_LOCAL client=1 .*spectator=0 .*spectating=1"),
+                             (remote, r"MP_LOCAL client=1 .*spectator=1 .*spectating=1"),
+                             (again, r"MP_LOCAL client=1 .*spectating=0")):
+            if not re.search(marker, data):
+                raise AssertionError(marker)
+        print(arena, "rejection, retry, follow, free camera, reconnect and score rows passed", evidence)
+    finally:
+        for label, path in logs.items():
+            if path.exists():
+                shutil.copyfile(path, evidence / f"{label}.log")
+
+
 def run(args):
     jobs = []
     try:
+        if args.foundations:
+            return foundations(args, jobs)
         rear = bool(args.rear and args.rear != "empty")
         walls = "front" if args.charge_guard or args.sentry == "blocked" else args.acrobatics
         # Reuse the Academy full-arsenal arena. Ordinary FFA does not grant a disruptor.
@@ -5545,6 +5655,8 @@ if __name__ == "__main__":
     for option in ("latency", "jitter", "drop"):
         parser.add_argument("--" + option, type=int, default=0)
     scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument("--foundations", choices=("jk2/ffa_raven", "jk3/ffa2"),
+                          help="Two-client Vulkan rejection, scoreboard and spectator handoff on staged arenas")
     parser.add_argument("--academy-teams", action="store_true", help="Check Team FFA spawns and forced alignment")
     parser.add_argument("--academy-combat", action="store_true", help="Exercise saber and pistol after Academy spawn")
     scenario.add_argument("--academy-spawn", choices=("ffa3", "ffa1", "ffa2", "ffa4", "ffa5", "duel8", "ctf1"))

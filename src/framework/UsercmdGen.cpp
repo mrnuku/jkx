@@ -641,8 +641,7 @@ idCVar idUsercmdGenLocal::in_forceProbe(
 idCVar idUsercmdGenLocal::in_movementProbe(
 	"in_movementProbe", "", CVAR_SYSTEM | CVAR_CHEAT,
 	"development probe: hold the named movement buttons (_forward, _back, _moveLeft, _moveRight, _moveUp, _moveDown, "
-	"_use, and the Classic ruleset's _hook, separated by spaces) the way held keys would, so swimming, wading and the "
-	"grappling hook can be qualified without input; requires cheats" );
+	"_use, _showScores and the Classic ruleset's _hook, separated by spaces) without keyboard input. Requires cheats" );
 
 static idUsercmdGenLocal localUsercmdGen;
 idUsercmdGen	*usercmdGen = &localUsercmdGen;
@@ -1500,7 +1499,9 @@ void idUsercmdGenLocal::CmdButtons( void ) {
 	}
 
 	// check the scoreboard button
-	if ( ButtonState( UB_SHOWSCORES ) || ButtonState( UB_IMPULSE19 ) ) {
+	// A local scoreboard overlay alone never sends BUTTON_SCORES to the server.
+	if ( ButtonState( UB_SHOWSCORES ) || ButtonState( UB_IMPULSE19 ) ||
+		 ( MovementProbe( ) & ( 1 << UB_SHOWSCORES ) ) ) {
 		// the button is toggled in SP mode as well but without effect
 		cmd.buttons |= BUTTON_SCORES;
 	}
@@ -2092,8 +2093,8 @@ the server through the ordinary path. Returns a mask of usercmdButton_t bits.
 ===================
 */
 int idUsercmdGenLocal::MovementProbe( void ) {
-	static const usercmdButton_t movementButtons[] = { UB_FORWARD, UB_BACK, UB_MOVELEFT, UB_MOVERIGHT,
-													   UB_UP,	   UB_DOWN, UB_USE,		 UB_HOOK };
+	static const usercmdButton_t movementButtons[] = { UB_FORWARD, UB_BACK, UB_MOVELEFT, UB_MOVERIGHT, UB_UP,
+													   UB_DOWN,	   UB_USE,	UB_HOOK,	 UB_SHOWSCORES };
 	const char *probe = in_movementProbe.GetString();
 	if ( probe == NULL || probe[0] == '\0' ) {
 		return 0;
@@ -2121,7 +2122,7 @@ int idUsercmdGenLocal::MovementProbe( void ) {
 			}
 			if ( !known && report ) {
 				common->Warning( "in_movementProbe: '%s' is not one of _forward, _back, _moveLeft, _moveRight, "
-								 "_moveUp, _moveDown, _use, _hook",
+								 "_moveUp, _moveDown, _use, _hook, _showScores",
 								 token.c_str( ) );
 			}
 			token.Clear();
