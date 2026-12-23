@@ -739,17 +739,22 @@ bool ReadBotRoute( const char *text, int length, arena_t &arena ) {
 				if ( !ReadUnsigned( lexer, jump ) ) {
 					return false;
 				}
-				shortcuts += va( "\"forceJump%d\" \"%d\"\n", slot, jump );
+				// Both LoadPathData implementations consume the suffix but
+				// disable that shortcut with the FJSR marker, even for -0.
+				shortcuts += va( "\"forceJump%d\" \"999\"\n", slot );
 			}
 		}
-		// Distances are recomputed from editable coordinates by the server.
+		// Preserve the compiled trail length only while both endpoints
+		// and the ordered link still match the imported route.
 		idStr distance;
 		if ( !ReadDecimal( lexer, distance ) ) {
 			return false;
 		}
+		entities += va( "\"sourceOrigin\" \"%s %s %s\"\n", xyz[ 0 ].c_str( ), xyz[ 1 ].c_str( ), xyz[ 2 ].c_str( ) );
 		count++;
 		if ( lexer.ReadToken( &peek ) ) {
 			lexer.UnreadToken( &peek );
+			entities += va( "\"sourceTarget\" \"wp_%d\"\n\"disttonext\" \"%s\"\n", count, distance.c_str( ) );
 			entities += va( "\"target\" \"wp_%d\"\n", count );
 		}
 		entities += shortcuts;

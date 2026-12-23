@@ -3634,6 +3634,11 @@ bool rvBot::PickRoamGoal( idPlayer *self, idVec3 &roam, rvNavPath &roamPath ) {
 		RememberRoamPoint( roam );
 		return true;
 	}
+	// A failed authored leg is retried by BotFallbackNavigation.
+	// Keep native item roaming for maps with no trail at all.
+	if ( jkxBot::UsesArenaCommands( ) && jkxBotRoute::HasTrail( ) ) {
+		return false;
+	}
 	pointOrigin.SetNum( 0, false );
 	pointValue.SetNum( 0, false );
 	pointNode.SetNum( 0, false );
@@ -10603,6 +10608,10 @@ void rvBot::Think( usercmd_t &cmd ) {
 			} else {
 				path.Clear( );
 			}
+		}
+		if ( !pursue && jkxBotRoute::BotFallbackNavigation( self, tracking, aimAngles, cmd ) ) {
+			path.Clear( );
+			return;
 		}
 		// Corner indices are local to a route. A new waypoint may start farther
 		// away than the old corner. Keep the watchdog on retries of the same leg.

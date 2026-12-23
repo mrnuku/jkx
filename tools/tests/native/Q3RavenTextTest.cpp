@@ -700,10 +700,14 @@ void TestArena( ) {
 	Check( ReadArena( ctf, sizeof( ctf ) - 1, "mp/ctf1", true, flags ) && flags.ctf && !flags.team &&
 			   !flags.deathmatch && !arena.ctf,
 		   "CTF mode registration" );
-	const char route[] = "levelflags 3\r\n0 0 0.000000 (10 -12 24.125) { 2-1 } 50.000000\r\n"
+	const char route[] = "levelflags 3\r\n0 0 0.000000 (10 -12 24.125) { 2-1 1-0 } 49.875000\r\n"
 						 "1 16384 0 (60 -12 24.125) { } 10\r\n2 65536 8 (70 -12 24.125) { 0 } 0\r\n";
 	Check( ReadBotRoute( route, sizeof( route ) - 1, arena ) && arena.levelFlags == 3 && arena.pointCount == 3 &&
-			   arena.entities.Find( "\"target\" \"wp_1\"\n\"target1\" \"wp_2\"\n\"forceJump1\" \"1\"" ) >= 0 &&
+			   arena.entities.Find( "\"target\" \"wp_1\"\n\"target1\" \"wp_2\"\n\"forceJump1\" \"999\"" ) >= 0 &&
+			   arena.entities.Find( "\"forceJump2\" \"999\"" ) >= 0 &&
+			   arena.entities.Find(
+				   "\"sourceOrigin\" \"10 -12 24.125\"\n\"sourceTarget\" \"wp_1\"\n\"disttonext\" \"49.875000\"" ) >=
+				   0 &&
 			   arena.entities.Find( "\"target\" \"wp_3\"" ) < 0 &&
 			   arena.entities.Find( "\"origin\" \"10 -12 24.125\"" ) >= 0 &&
 			   arena.entities.Find( "\"flags\" \"65536\"\n\"weight\" \"8\"" ) >= 0,
