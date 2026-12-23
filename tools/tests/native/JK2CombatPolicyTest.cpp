@@ -1,4 +1,5 @@
 #include "G0RespawnTest.inl"
+#include "ServerSettingsTest.inl"
 #include "CampaignSkillTest.inl"
 #include "CommandPolicyTest.inl"
 #include "BroadcastTest.inl"

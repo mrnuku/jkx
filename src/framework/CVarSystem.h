@@ -119,6 +119,11 @@ public:
 	argCompletion_t			GetValueCompletion( void ) const { return valueCompletion; }
 
 	bool					IsModified( void ) const { return ( internalVar->flags & CVAR_MODIFIED ) != 0; }
+
+	// Effective public value changes, independent of who clears CVAR_MODIFIED.
+	unsigned int GetModificationCount( void ) const {
+		return internalVar->modificationCount;
+	}
 	void					SetModified( void ) { internalVar->flags |= CVAR_MODIFIED; }
 	void					ClearModified( void ) { internalVar->flags &= ~CVAR_MODIFIED; }
 
@@ -146,6 +151,7 @@ protected:
 	int						flags;					// CVAR_? flags
 	float					valueMin;				// minimum value
 	float					valueMax;				// maximum value
+	unsigned int			modificationCount = 0;	// occupies the alignment gap before valueStrings on x64
 	const char **			valueStrings;			// valid value strings
 	argCompletion_t			valueCompletion;		// value auto-completion function
 	int						integerValue;			// atoi( string )

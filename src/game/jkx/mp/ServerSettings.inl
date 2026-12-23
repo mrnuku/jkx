@@ -1,4 +1,5 @@
 #include "Password.inl"
+#include "ServerSettings.h"
 
 namespace jkx {
 // Both releases announce these two settings. Pickup_Weapon still uses
@@ -17,6 +18,7 @@ struct trackedSetting_t {
 	gameTitle_t title;
 	const idCVar *variable;
 	idStr value;
+	settingChangesMP_t changes;
 
 	const char *EffectiveValue( ) const {
 		return ( variable->GetFlags( ) & CVAR_MAPLATCH ) ? gameLocal.serverInfo.GetString( name )
@@ -42,6 +44,8 @@ static void UpdateServerSettings( gameTitle_t title, bool registering ) {
 										   { "g_friendlySaber" },
 										   { "g_speed" },
 										   { "g_mp_gravity", "g_gravity" },
+										   { "g_enableDust" },
+										   { "g_enableBreath" },
 										   { "g_knockback" },
 										   { "g_weaponRespawn" },
 										   { "g_weaponTeamRespawn" },
@@ -74,14 +78,20 @@ static void UpdateServerSettings( gameTitle_t title, bool registering ) {
 			setting.variable = NULL;
 			if ( setting.title == TITLE_UNSET || setting.title == title ) {
 				const idCVar *variable = cvarSystem->Find( setting.name );
-				if ( variable && ( variable->GetFlags( ) & CVAR_STATIC ) ) {
-					setting.variable = variable;
-					setting.value	 = setting.EffectiveValue( );
+				if ( variable && ( variable->GetFlags( ) & ( CVAR_STATIC | CVAR_PRIVATE ) ) == CVAR_STATIC ) {
+					setting.variable	  = variable;
+					setting.value		  = setting.EffectiveValue( );
+					setting.changes.count = variable->GetModificationCount( );
 				}
 			}
 			continue;
 		}
-		if ( !setting.variable || setting.value == setting.EffectiveValue( ) ) {
+		if ( !setting.variable || ( setting.variable->GetFlags( ) & CVAR_PRIVATE ) ) {
+			continue;
+		}
+		const bool latched = ( setting.variable->GetFlags( ) & CVAR_MAPLATCH ) != 0;
+		if ( !setting.changes.Sample( setting.variable->GetModificationCount( ), latched,
+									  latched && setting.value != setting.EffectiveValue( ) ) ) {
 			continue;
 		}
 		// Only named numeric gameplay settings are public. Never echo arbitrary
