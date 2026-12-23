@@ -16,6 +16,12 @@ constexpr int ScoreAccuracyMP( int hits, int shots ) {
 	return shots > 0 ? int( 100LL * hits / shots ) : 0;
 }
 
+// Raven's scoreboard uses the session team. Native review and elimination
+// move contestants to spectator cameras without removing them from the match.
+constexpr bool ScoreSpectatorMP( bool connected, bool ranked, bool spectatorCamera ) {
+	return connected ? !ranked : spectatorCamera;
+}
+
 constexpr int ScoreGroupMP( bool connecting, bool spectator, int team, int leading ) {
 	return connecting ? 3 : spectator ? 2 : team < 0 || team == leading ? 0 : 1;
 }

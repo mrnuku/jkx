@@ -6654,3 +6654,7 @@ Classic DrawMatch (329008fd7) uses the native warmup deadline for [Outcast casua
 ### R3 Academy NPC projection
 
 The [R3 Sight review](jkx-network-source-inventory.md#r3-academy-npc-sight) adds Academy NPCs to the viewed player's aura list. Per-view cleanup still runs when Sight expires or the shell setting is disabled. Team-owned objectives use a separate health bar color.
+
+### R4 Classic intermission
+
+[Review membership](jkx-network-source-inventory.md#r4-review-membership-and-notices) follows accepted player participation through the forced camera transition. The final Classic scoreboard can draw without the native stats menu covering it. The center-print trace runs at display on the listen host and remote receiver under d_predictionLog.
