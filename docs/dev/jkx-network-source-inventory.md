@@ -921,3 +921,9 @@ Both DeathmatchScoreboardMessage paths consume the entity powerup mask. Both w_f
 Outcast MP 85f5846 CODE-mp/game/g_weapon.c:3168 and Academy MP d71d53e8 g_weapon.c:4832 check the mounted gun index. Academy g_items.c:1789–1850 reads the owner's current attack in EWebThink. In JKX (3cddbac6b, 4f4dc4c2c) BeginMove can stop forwarding commands during an input lock while the gun continues ticking. Both arena titles now check the reciprocal gun link, player lifetime, instance and input eligibility in [Command](../../src/game/jkx/mp/vehicle/ArenaEmplaced.cpp "jkxArenaEmplaced::Command"). Academy's [Think](../../src/game/jkx/jk3mp/vehicle/EWeb.cpp "jkxEWeb::Think") clears the attack latch and releases the firing pose while control is suspended.
 
 Both SP titles keep local mounting and reset stale input on driver changes. Neither SP path uses these arena rules. See [R5 rider command routing](#r5-rider-command-routing) for Academy mobile replay dependencies. Recheck a held trigger through a lock, a seat change and respawn in both arenas, including a deployed Academy gun.
+
+### R3–R5 batch checks
+
+LLVM 23.1.7 Release through ba957b830 passed combat policy (including remote pose reset, Force row deadlines and mounted command gates), saber sweep, Raven text, RBSP, both campaign score profiles and the connection reply budget fixture. Linked and staged SHA-256 prefixes matched for the module (6570DFAA002D8D1B), client (4F58D533FED245D2) and dedicated server (54F8C1F3DF929CF6). Fresh diagnostics and staged formatting covered the changed paths.
+
+Pending grouped Vulkan checks include pose occlusion, observer correction, team row changes and held fire across input loss. The fixtures do not qualify live replication or V10 mobile replay.
