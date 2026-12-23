@@ -3802,7 +3802,12 @@ bool jkxMultiplayerPlayer::RiderWeaponJK3MP( jkxMount &mount, bool animal, const
 }
 
 void jkxMultiplayerPlayer::MountCommandJK3MP( jkxMount &mount, usercmd_t &cmd ) {
-	if ( gameLocal.isNewFrame && gameLocal.GetLocalPlayer( ) == this ) {
+	if ( vehicleController.GetPosition( ) > 0 ) {
+		cmd.forwardmove = 0;
+		cmd.rightmove	= 0;
+		cmd.upmove		= 0;
+		cmd.buttons &= BUTTON_USE;
+	} else if ( gameLocal.isNewFrame && gameLocal.GetLocalPlayer( ) == this ) {
 		// ClientPredictionThink dispatches local impulses before this branch.
 		// A listen host bypasses EvaluateControls for the entire ride.
 		if ( gameLocal.isServer && ( ( cmd.flags ^ oldFlags ) & UCF_IMPULSE_SEQUENCE ) &&

@@ -1097,3 +1097,7 @@ The initial 250 ms log polling interval allowed a second local prediction before
 ### Vacated seat prediction
 
 [V10 timeout re-entry](jkx-vehicle-source-inventory.md#vacated-seat-qualification) verified both the former pilot returning and a second client taking the empty seat. In each run the authority and new driver emitted post-admission commands while the observer did not. The seat snapshot format is unchanged. Passenger promotion is still unverified.
+
+### Lambda replica ownership
+
+V7 extends network.vehicle-replay.mp.v10 in Academy MP. The native position payload carries weapon selection. Additional hidden seats have no position weapon and use the actor bind already sent by Q4. Both snapshot directions still process the original position count. [Replica resolution](../../src/game/jkx/jk3mp/vehicle/Seat.cpp "jkxMount::ReplicaSeatMP") reserves zero for a matching pilot spawn ID and life. A matching spawn ID with the wrong life cannot fall through as a passenger. Stale replicas and pilot changes release local controllers. Bound passengers have no steering, attack or link request through MountCommandJK3MP. The native player, vehicle and JK2MP packet layouts are unchanged. This design does not identify a particular gunner position remotely.

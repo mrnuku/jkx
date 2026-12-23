@@ -236,8 +236,13 @@ protected:
 	void					SelectWeapon			( int weapon );
 
 	void					UpdateDrivers			( int delta );
-	virtual void			UpdateHUD				( int position, idUserInterface* gui );
-	
+	virtual void UpdateHUD( int position, idUserInterface *gui );
+
+	// Extra bound riders have no position weapons. Their actors already
+	// replicate the bind, so they add no position fields to snapshots.
+	virtual int BoundRiderCount( ) const {
+		return 0;
+	}
 	void					SetPositions			( void );
 	
 	void					SetCombatModel			( void );

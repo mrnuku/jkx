@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- In Academy multiplayer the Lambda shuttle can carry four passengers. The first remaining passenger takes over when the pilot exits.
+
 - Releasing the trigger during a multiplayer timeout now stops automatic fire when play resumes.
 
 - Dedicated servers can pause and resume active matches with `pause` and `timein`. In Academy multiplayer the wait to board a recently vacated vehicle now stops during a timeout.
