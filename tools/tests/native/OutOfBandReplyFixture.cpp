@@ -13,6 +13,15 @@
 
 // GENERATED_SERVERINFO
 
+static_assert( idOutOfBandReply::ConnectCapabilities( 0 ) == idOutOfBandReply::CAPABILITIES );
+static_assert( idOutOfBandReply::AcceptSnapshotRevision( 0, 1 ) );
+static_assert( !idOutOfBandReply::AcceptSnapshotRevision( 1, 0 ) );
+static_assert( !idOutOfBandReply::AcceptSnapshotRevision( 1, 2 ) );
+static_assert( idOutOfBandReply::AcceptSnapshotRevision(
+	1, idOutOfBandReply::SnapshotRevision( idOutOfBandReply::ConnectCapabilities( 1 ) ) ) );
+static_assert( ( idOutOfBandReply::ConnectCapabilities( 255 ) & idOutOfBandReply::CAPABILITY_DEFERRED_SERVERINFO ) !=
+			   0 );
+
 static int failures = 0;
 static void Check( bool passed, const char *label ) {
 	if ( !passed ) {
