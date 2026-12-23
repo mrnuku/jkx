@@ -17,6 +17,7 @@
 #include "jkx/mp/ServerSettings.h"
 #include "jkx/mp/TeamLocation.h"
 #include "jkx/mp/ArenaTeam.h"
+#include "jkx/mp/ArenaVoteLimits.h"
 #include "jkx/mp/ArenaScore.h"
 #include "jkx/mp/ArenaResult.h"
 #include "jkx/jk3mp/Siege.h"
@@ -367,6 +368,8 @@ the threshold.
 // keep the same lengths to show the time left.
 static const int PACKED_VOTE_MSEC = 30000;
 static const int LEGACY_VOTE_MSEC = 20000;
+static bool ArenaTeamsMP( );
+static bool ArenaVoterMP( idPlayer *player );
 
 static bool IsEligibleVotePlayerSlot( int clientNum ) {
 	if ( !IsValidVotePlayerSlot( clientNum ) || !gameLocal.mpGame.IsInGame( clientNum ) ) {
@@ -381,6 +384,9 @@ static bool IsEligibleVotePlayerSlot( int clientNum ) {
 	// review and on the players sudden death benches: counting those as spectators
 	// left nobody able to call a vote on the scoreboard, and made a lone survivor
 	// an electorate of one who passed any vote alone.
+	if ( ArenaTeamsMP( ) ) {
+		return !player->IsFakeClient( ) && !botManager.IsBot( clientNum ) && ArenaVoterMP( player );
+	}
 	const bool spectatorVote = gameLocal.serverInfo.GetBool( "si_spectatorVote" );
 	return ( spectatorVote || !player->wantSpectate ) && !player->IsFakeClient() &&
 		!botManager.IsBot( clientNum );
@@ -518,6 +524,8 @@ static int LegacyVoteFieldFlag( idMultiplayerGame::vote_flags_t voteIndex ) {
 			return VOTEFLAG_NEXTMAP;
 		case idMultiplayerGame::VOTE_GAMETYPE:
 			return VOTEFLAG_GAMETYPE;
+		case idMultiplayerGame::VOTE_WARMUP:
+			return jkx::warmupVoteFlag;
 		case idMultiplayerGame::VOTE_TIMELIMIT:
 			return VOTEFLAG_TIMELIMIT;
 		case idMultiplayerGame::VOTE_ROUNDLIMIT:
@@ -592,6 +600,8 @@ static bool MPVoteMapSupportsGameType( const char *mapPath, const char *gameType
 	}
 	return MPMapSupportsGameTypeName( MultiplayerResolveMapDecl( mapPath ), gameTypeName );
 }
+
+#include "jkx/mp/ArenaVoteTargets.inl"
 
 /*
 ================
@@ -11623,6 +11633,9 @@ void idMultiplayerGame::Clear() {
 	disconnectPauseHumans = 0;
 	disconnectPauseUsedMask = 0;
 	memset( votesCalledThisMap, 0, sizeof( votesCalledThisMap ) );
+	for ( jkx::teamVoteMP_t &ballot : teamVotesMP ) {
+		ballot = jkx::teamVoteMP_t( );
+	}
 	memset( casualTeamLocked, 0, sizeof( casualTeamLocked ) );
 	announcedPauseState = MP_MATCH_PAUSE_RUNNING;
 	announcedResumeSecond = 0;
@@ -14696,9 +14709,20 @@ void idMultiplayerGame::ExecuteVote( void ) {
 	}
 	bool needRestart;
 	ClearVote();
+	if ( ArenaTeamsMP( ) &&
+		 ( ( vote == VOTE_MAP && !VoteArenaModeMP( MPGameTypeName( gameLocal.gameType ), voteValue.c_str( ) ) ) ||
+		   ( vote == VOTE_NEXTMAP && !VoteNextArenaMP( ) ) ||
+		   ( vote == VOTE_GAMETYPE && !VoteArenaModeMP( voteValue.c_str( ), NULL ) ) ) ) {
+		return;
+	}
 	switch ( vote ) {
 		case VOTE_RESTART:
 			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n");
+			break;
+		case VOTE_WARMUP:
+			// Only Outcast samples this at worldspawn. Academy keeps the
+			// cvar and vote, but its worldspawn warmup branch is disabled.
+			jkx::g_doWarmup.SetBool( voteValue == "1" );
 			break;
 		case VOTE_TIMELIMIT:
 			si_timeLimit.SetInteger( atoi( voteValue ) );
@@ -14732,7 +14756,8 @@ void idMultiplayerGame::ExecuteVote( void ) {
 		}
 		case VOTE_KICK: {
 			int kickClientNum;
-			if ( !ParseVotePlayerSlot( voteValue.c_str(), kickClientNum ) || kickClientNum == gameLocal.localClientNum ) {
+			if ( !ParseVotePlayerSlot( voteValue.c_str( ), kickClientNum ) ||
+				 kickClientNum == gameLocal.localClientNum || ( ArenaTeamsMP( ) && !IsInGame( kickClientNum ) ) ) {
 				common->Warning( "Ignoring vote execution for invalid kick slot '%s'", voteValue.c_str() );
 				break;
 			}
@@ -14873,6 +14898,10 @@ void idMultiplayerGame::CheckVote( void ) {
 
 	// The electorate is frozen when the vote starts.  Disconnects and slot
 	// reuse cannot lower its denominator or grant a late joiner a ballot.
+	if ( ArenaTeamsMP( ) ) {
+		CheckArenaVoteMP( );
+		return;
+	}
 	if ( voteEligibleCount <= 0 ) {
 		// abort
 		vote = VOTE_NONE;
@@ -15222,8 +15251,8 @@ void idMultiplayerGame::ServerCallPackedVote( int clientNum, const idBitMsg &msg
 			clientNum );
 		return;
 	}
-	
-	if( !gameLocal.serverInfo.GetBool( "si_allowVoting" ) ) {
+
+	if ( !jkx::AllowVoteMP( ) ) {
 		return;
 	}
 
@@ -15246,6 +15275,9 @@ void idMultiplayerGame::ServerCallPackedVote( int clientNum, const idBitMsg &msg
 		common->Warning( "Ignoring packed vote from client %d with invalid field flags 0x%x", clientNum, wireFieldFlags );
 		return;
 	}
+	if ( !jkx::VoteFieldsMP( wireFieldFlags ) ) {
+		return;
+	}
 	voteData.m_fieldFlags = wireFieldFlags;
 	// openQ4 MP-18: a mute vote names its player in the kick field
 	if ( ( wireFieldFlags & VOTEFLAG_MUTE ) != 0 && ( wireFieldFlags & VOTEFLAG_KICK ) == 0 ) {
@@ -15256,7 +15288,7 @@ void idMultiplayerGame::ServerCallPackedVote( int clientNum, const idBitMsg &msg
 	// kick
 	if ( 0 != ( voteData.m_fieldFlags & VOTEFLAG_KICK ) ) {
 		voteData.m_kick = msg.ReadByte();
-		if ( !IsValidVotePlayerSlot( voteData.m_kick ) ) {
+		if ( !IsValidVotePlayerSlot( voteData.m_kick ) || ( ArenaTeamsMP( ) && !IsInGame( voteData.m_kick ) ) ) {
 			common->DPrintf( "client %d: called kick for invalid player slot %d\n", clientNum, voteData.m_kick );
 			validVote = false;
 			voteData.m_fieldFlags &= ( ~VOTEFLAG_KICK );
@@ -15280,6 +15312,9 @@ void idMultiplayerGame::ServerCallPackedVote( int clientNum, const idBitMsg &msg
 			return;
 		}
 		msg.ReadString( buffer, sizeof( buffer ) );
+		if ( ArenaTeamsMP( ) ) {
+			idStr::Copynz( buffer, VoteArenaTokenMP( buffer ), sizeof( buffer ) );
+		}
 		voteData.m_map = buffer;
 		if ( 0 == idStr::Icmp( buffer, si_map.GetString() ) ) {
 			//gameLocal.ServerSendChatMessage( clientNum, "server", "Selected map is the same as current map." );
@@ -15550,6 +15585,10 @@ void idMultiplayerGame::ServerCallPackedVote( int clientNum, const idBitMsg &msg
 	}
 
 	if ( !validVote ) {
+		return;
+	}
+	if ( !VoteArenaFieldsMP( voteData ) ) {
+		gameLocal.ServerSendChatMessage( clientNum, "server", "#str_41802" );
 		return;
 	}
 
@@ -15939,7 +15978,7 @@ idMultiplayerGame::ExecutePackedVote
 */
 void idMultiplayerGame::ExecutePackedVote( void ) {
 	assert( VOTE_MULTIFIELD == vote );
-	if ( !VoteKickTargetCurrent() ) {
+	if ( !VoteKickTargetCurrent( ) || !VoteArenaFieldsMP( currentVoteData ) ) {
 		return;
 	}
 
@@ -19092,6 +19131,7 @@ void idMultiplayerGame::Run( void ) {
 	ReconcileGameplayPhaseAfterMatchMutation();
 
 	CheckVote();
+	CheckTeamVotesMP( );
 	CheckModifierChange();
 	RunQuadHog();
 	// openQ4 (MP-15): team mates beyond a snapshot, and the item timers si_itemTimers admits
@@ -19796,6 +19836,9 @@ const char *idMultiplayerGame::TeamJoinRefusal( int team ) {
 }
 
 #include "jkx/mp/ArenaTeam.inl"
+#include "jkx/mp/ArenaVoteLimits.inl"
+#include "jkx/mp/ArenaTeamVote.inl"
+#include "jkx/mp/ArenaVote.inl"
 
 bool idMultiplayerGame::ArenaTeamStatusMP( ) const {
 	return ArenaTeamsMP( );
@@ -27525,6 +27568,8 @@ void idMultiplayerGame::FollowTeamMate( idPlayer *p ) {
 void idMultiplayerGame::StartVoluntarySpectate( idPlayer *player ) {
 	const bool arena = ArenaTeamsMP( ) && player->IsType( jkxMultiplayerPlayer::Type );
 	if ( arena ) {
+		WithdrawVoteMP( player->entityNumber );
+		WithdrawTeamVoteMP( player->entityNumber, player->team );
 		UpdateLeaderMP( *player, player->team, TEAM_NONE );
 		// SetTeam kills the departing player before ClientBegin clears
 		// personal scores. Only the opponent or old team keeps that delta.
@@ -28817,10 +28862,12 @@ void idMultiplayerGame::Vote_f( const idCmdArgs &args ) {
 
 	const char *szArg1 = args.Argv(1);
 	bool voteValue = false;
-	if ( 0 == idStr::Icmp( szArg1, "yes" ) ) {
+	if ( ArenaTeamsMP( ) ) {
+		voteValue = jkx::AffirmativeMP( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP, szArg1 );
+	} else if ( 0 == idStr::Icmp( szArg1, "yes" ) ) {
 		voteValue = true;
 	}
-	
+
 	gameLocal.mpGame.CastVote( gameLocal.localClientNum, voteValue );
 // RAVEN END
 }
@@ -28836,6 +28883,25 @@ void idMultiplayerGame::CallVote_f( const idCmdArgs &args ) {
 	const char *szArg1 = args.Argv(1);
 	const char *szArg2 = args.Argv(2);
 	int parsedValue = 0;
+	const bool	academyVote = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	if ( ArenaTeamsMP( ) ) {
+		if ( !idStr::Icmp( szArg1, "g_doWarmup" ) ||
+			 ( academyVote && ( !idStr::Icmp( szArg1, "dowarmup" ) || !idStr::Icmp( szArg1, "warmup" ) ) ) ) {
+			if ( ParseVoteIntegerRange( szArg2, 0, 1, parsedValue ) ) {
+				gameLocal.mpGame.ClientCallVote( VOTE_WARMUP, parsedValue ? "1" : "0" );
+			}
+			return;
+		}
+		if ( academyVote ) {
+			if ( !idStr::Icmp( szArg1, "time" ) ) {
+				szArg1 = "timelimit";
+			} else if ( !idStr::Icmp( szArg1, "frags" ) ) {
+				szArg1 = "fraglimit";
+			} else if ( !idStr::Icmp( szArg1, "caps" ) ) {
+				szArg1 = "capturelimit";
+			}
+		}
+	}
 	if ( '\0' == *szArg1 ) {
 		common->Printf( "%s", common->GetLocalizedString( "#str_104404" ) );
 		common->Printf( "%s", common->GetLocalizedString( "#str_104405" ) );
@@ -28845,7 +28911,8 @@ void idMultiplayerGame::CallVote_f( const idCmdArgs &args ) {
 	voteStruct_t voteData;
 	EmptyVoteStruct( voteData );
 
-	if ( 0 == idStr::Icmp( szArg1, "restart" ) ) {
+	const bool arenaTarget = ArenaTeamsMP( );
+	if ( 0 == idStr::Icmp( szArg1, "restart" ) || ( arenaTarget && !idStr::Icmp( szArg1, "map_restart" ) ) ) {
 		voteData.m_fieldFlags |= VOTEFLAG_RESTART;
 	} else if ( 0 == idStr::Icmp( szArg1, "timelimit" ) ) {
 		if ( !ParseVoteIntegerRange( szArg2, ( int )si_timeLimit.GetMinValue(), Min( ( int )si_timeLimit.GetMaxValue(), 255 ), parsedValue ) ) {
@@ -28861,7 +28928,13 @@ void idMultiplayerGame::CallVote_f( const idCmdArgs &args ) {
 		}
 		voteData.m_fieldFlags |= VOTEFLAG_FRAGLIMIT;
 		voteData.m_fragLimit = parsedValue;
-	} else if ( 0 == idStr::Icmp( szArg1, "gametype" ) ) {
+	} else if ( 0 == idStr::Icmp( szArg1, "gametype" ) ||
+				( arenaTarget &&
+				  ( !idStr::Icmp( szArg1, "g_gametype" ) ||
+					( academyVote && ( !idStr::Icmp( szArg1, "gt" ) || !idStr::Icmp( szArg1, "mode" ) ) ) ) ) ) {
+		if ( arenaTarget && ( academyVote || !idStr::Icmp( szArg1, "g_gametype" ) ) ) {
+			szArg2 = VoteModeNameMP( szArg2 );
+		}
 		if ( '\0' == *szArg2 ) {
 			common->Printf( "%s", common->GetLocalizedString( "#str_104408" ) );
 			common->Printf( "%s", common->GetLocalizedString( "#str_104409" ) );
@@ -28874,13 +28947,22 @@ void idMultiplayerGame::CallVote_f( const idCmdArgs &args ) {
 		}
 		voteData.m_fieldFlags |= VOTEFLAG_GAMETYPE;
 		voteData.m_gameType = MPGameTypeToVoteGameType( gameTypeInfo->type );
-	}
-	else if ( 0 == idStr::Icmp( szArg1, "kick" ) ) {
+	} else if ( arenaTarget && !idStr::Icmp( szArg1, "clientkick" ) ) {
+		if ( !jkx::VoteCommandMP( jkx::VOTE_CLIENTKICK_MP ) || !ParseVotePlayerSlot( szArg2, parsedValue ) ) {
+			return;
+		}
+		voteData.m_kick = parsedValue;
+		voteData.m_fieldFlags |= VOTEFLAG_KICK;
+	} else if ( 0 == idStr::Icmp( szArg1, "kick" ) ) {
 		if ( '\0' == *szArg2 ) {
 			common->Printf( "%s", common->GetLocalizedString( "#str_104412" ) );
 			return;
 		}
-		voteData.m_kick = gameLocal.mpGame.GetClientNumFromPlayerName( szArg2 );
+		if ( arenaTarget && !jkx::VoteCommandMP( jkx::VOTE_KICK_MP ) ) {
+			return;
+		}
+		voteData.m_kick =
+			arenaTarget ? VoteKickNameMP( szArg2 ) : gameLocal.mpGame.GetClientNumFromPlayerName( szArg2 );
 		if ( voteData.m_kick >= 0 ) {
 			voteData.m_fieldFlags |= VOTEFLAG_KICK;
 		}
@@ -29260,7 +29342,7 @@ void idMultiplayerGame::ServerStartVote( int clientNum, vote_flags_t voteIndex, 
 	noVotes = 0;
 	vote = voteIndex;
 	voteValue = value;
-	voteTimeOut = gameLocal.time + LEGACY_VOTE_MSEC;
+	voteTimeOut		  = gameLocal.time + ( ArenaTeamsMP( ) ? PACKED_VOTE_MSEC : LEGACY_VOTE_MSEC );
 	voteEligibleCount = 0;
 	// openQ4: a vote has actually started, so the caller now owes a cool-off
 	StampVoteRateLimit( clientNum );
@@ -29299,7 +29381,7 @@ void idMultiplayerGame::ClientStartVote( int clientNum, const char *_voteString 
 	voteString = _voteString;
 	voteCaller = clientNum;
 	voteStartTime = gameLocal.time;
-	voteLength = LEGACY_VOTE_MSEC;
+	voteLength		   = ArenaTeamsMP( ) ? PACKED_VOTE_MSEC : LEGACY_VOTE_MSEC;
 	votePacked = false;
 	retainedVotePassed = false;
 	AddChatLine( "%s", va( common->GetLocalizedString( "#str_104279" ), gameLocal.userInfo[ clientNum ].GetString( "ui_name" ) ) );
@@ -29513,6 +29595,14 @@ void idMultiplayerGame::CastVote( int clientNum, bool castVote ) {
 		common->DPrintf( "client %d: cast vote while no vote in progress\n", clientNum );
 		return;
 	}
+	if ( ArenaTeamsMP( ) ) {
+		if ( voteExecTime || gameLocal.time >= voteTimeOut || !IsEligibleVotePlayerSlot( clientNum ) ) {
+			return;
+		}
+		if ( playerState[ clientNum ].vote == PLAYER_VOTE_NONE ) {
+			playerState[ clientNum ].vote = PLAYER_VOTE_WAIT;
+		}
+	}
 	if ( playerState[ clientNum ].vote != PLAYER_VOTE_WAIT ) {
 		gameLocal.ServerSendChatMessage( clientNum, "server", "#str_104274" );
 		common->DPrintf( "client %d: cast vote - vote %d != PLAYER_VOTE_WAIT\n", clientNum, playerState[ clientNum ].vote );
@@ -29563,7 +29653,7 @@ void idMultiplayerGame::ServerCallVote( int clientNum, const idBitMsg &msg ) {
 		return;
 	}
 
-	if( !gameLocal.serverInfo.GetBool( "si_allowVoting" ) ) {
+	if ( !jkx::AllowVoteMP( ) ) {
 		return;
 	}
 
@@ -29587,6 +29677,9 @@ void idMultiplayerGame::ServerCallVote( int clientNum, const idBitMsg &msg ) {
 		common->DPrintf( "client %d: unsupported legacy vote index %d\n", clientNum, ( int )voteIndex );
 		return;
 	}
+	if ( !jkx::VoteFieldsMP( legacyFieldFlag ) ) {
+		return;
+	}
 	if ( gameLocal.serverInfo.GetInt( "si_voteFlags" ) & legacyFieldFlag ) {
 		common->DPrintf( "client %d: legacy vote index %d is disabled by si_voteFlags\n", clientNum, ( int )voteIndex );
 		return;
@@ -29605,8 +29698,21 @@ void idMultiplayerGame::ServerCallVote( int clientNum, const idBitMsg &msg ) {
 			break;
 		}
 		case VOTE_NEXTMAP: {
+			if ( ArenaTeamsMP( ) && !VoteNextArenaMP( ) ) {
+				gameLocal.ServerSendChatMessage( clientNum, "server", "#str_41802" );
+				return;
+			}
 			ServerStartVote( clientNum, voteIndex, "" );
 			ClientStartVote( clientNum, common->GetLocalizedString( "#str_104272" ) );
+			break;
+		}
+		case VOTE_WARMUP: {
+			int warmup;
+			if ( !ParseVoteIntegerRange( value, 0, 1, warmup ) ) {
+				return;
+			}
+			ServerStartVote( clientNum, voteIndex, warmup ? "1" : "0" );
+			ClientStartVote( clientNum, va( "g_doWarmup %d", warmup ) );
 			break;
 		}
 		case VOTE_TIMELIMIT: {
@@ -29657,6 +29763,10 @@ void idMultiplayerGame::ServerCallVote( int clientNum, const idBitMsg &msg ) {
 				return;
 			}
 			idStr::Copynz( value, VoteGameTypeToString( vote_gameTypeIndex ), sizeof( value ) );
+			if ( ArenaTeamsMP( ) && !VoteArenaModeMP( value, NULL ) ) {
+				gameLocal.ServerSendChatMessage( clientNum, "server", "#str_41801" );
+				return;
+			}
 			if ( !idStr::Icmp( value, gameLocal.serverInfo.GetString( "si_gameType" ) ) ) {
 				gameLocal.ServerSendChatMessage( clientNum, "server", "#str_104259" );
 				common->DPrintf( "client %d: already at the voted Game Type\n", clientNum );
@@ -29667,7 +29777,7 @@ void idMultiplayerGame::ServerCallVote( int clientNum, const idBitMsg &msg ) {
 			break;
 		}
 		case VOTE_KICK: {
-			if ( !ParseVotePlayerSlot( value, vote_clientNum ) ) {
+			if ( !ParseVotePlayerSlot( value, vote_clientNum ) || ( ArenaTeamsMP( ) && !IsInGame( vote_clientNum ) ) ) {
 				common->DPrintf( "client %d: called kick for invalid player slot '%s'\n", clientNum, value );
 				return;
 			}
@@ -29685,7 +29795,16 @@ void idMultiplayerGame::ServerCallVote( int clientNum, const idBitMsg &msg ) {
 			// Xenon should not get here
 			assert( 0 );
 #else
-			if ( idStr::FindText( gameLocal.serverInfo.GetString( "si_map" ), value ) != -1 ) {
+			const bool arenaTarget = ArenaTeamsMP( );
+			if ( arenaTarget ) {
+				idStr::Copynz( value, VoteArenaTokenMP( value ), sizeof( value ) );
+				if ( !VoteArenaModeMP( MPGameTypeName( gameLocal.gameType ), value ) ) {
+					gameLocal.ServerSendChatMessage( clientNum, "server", "#str_41802" );
+					return;
+				}
+			}
+			if ( arenaTarget ? !idStr::Icmp( gameLocal.serverInfo.GetString( "si_map" ), value )
+							 : idStr::FindText( gameLocal.serverInfo.GetString( "si_map" ), value ) != -1 ) {
 
 				// mekberg: localized string
 				const char* mapName = si_map.GetString();
@@ -29807,6 +29926,11 @@ idMultiplayerGame::DisconnectClient
 ================
 */
 void idMultiplayerGame::DisconnectClient( int clientNum ) {
+	if ( gameLocal.isServer && ArenaTeamsMP( ) && IsValidVotePlayerSlot( clientNum ) ) {
+		WithdrawVoteMP( clientNum );
+		playerState[ clientNum ].vote = PLAYER_VOTE_NONE;
+		WithdrawTeamVoteMP( clientNum, gameLocal.GetClientByNum( clientNum )->team );
+	}
 	if ( gameLocal.isServer && clientNum >= 0 && clientNum < MAX_CLIENTS && ArenaIntermissionMP( ) ) {
 		reviewAdvanceReady[ clientNum ] = false;
 		reviewAdvanceHeld[ clientNum ]	= true;
@@ -30117,6 +30241,15 @@ idMultiplayerGame::MapRestart
 ================
 */
 void idMultiplayerGame::MapRestart( void ) {
+	for ( jkx::teamVoteMP_t &ballot : teamVotesMP ) {
+		ballot = jkx::teamVoteMP_t( );
+	}
+	if ( ArenaTeamsMP( ) && vote != VOTE_NONE ) {
+		ClientUpdateVote( VOTE_RESET, 0, 0, currentVoteData );
+		vote			 = VOTE_NONE;
+		voteExecTime	 = 0;
+		voteKickIdentity = 0;
+	}
 	int clientNum;
 	// jshepard: clean up votes
 	ClearVote();
@@ -30217,6 +30350,9 @@ void idMultiplayerGame::SwitchToTeam( int clientNum, int oldteam, int newteam ) 
 	assert( gameLocal.IsTeamGame() );
 
 	assert( oldteam != newteam );
+	if ( gameLocal.isServer && ArenaTeamsMP( ) ) {
+		WithdrawTeamVoteMP( clientNum, oldteam );
+	}
 	if ( gameLocal.gameType == GAME_CTF && ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
 											 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
 		idPlayer *joining = gameLocal.GetClientByNum( clientNum );
@@ -33291,7 +33427,8 @@ bool idMultiplayerGame::PickRandomMap( const char *gameType, idStr &mapName ) co
 	idStrList candidates;
 	for ( int i = 0; i < count; i++ ) {
 		const mpMapEntry *entry = database.Entry( indices[ i ] );
-		if ( entry == NULL || idStr::Icmp( entry->token, current ) == 0 ) {
+		if ( entry == NULL || idStr::Icmp( entry->token, current ) == 0 ||
+			 ( ArenaTeamsMP( ) && !VoteArenaIndexMP( database, indices[ i ], info->type ) ) ) {
 			continue;
 		}
 		candidates.Append( entry->token );

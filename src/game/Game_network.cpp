@@ -1895,6 +1895,22 @@ void idGameLocal::ServerProcessReliableMessage( int clientNum, const idBitMsg &m
 
 	id = msg.ReadByte();
 	switch( id ) {
+		case GAME_RELIABLE_MESSAGE_ARENA_TEAM_VOTE: {
+			if ( msg.GetRemainingReadBits( ) < 16 ) {
+				break;
+			}
+			const int call	 = msg.ReadByte( );
+			const int length = msg.ReadByte( );
+			if ( call > 1 || length >= jkx::teamVoteBytesMP || msg.GetRemainingReadBits( ) != length * 8 ) {
+				break;
+			}
+			char argument[ jkx::teamVoteBytesMP ] = { };
+			msg.ReadData( argument, length );
+			if ( !msg.IsReadOverflowed( ) && idStr::Length( argument ) == length ) {
+				mpGame.ProcessTeamVoteMP( clientNum, call != 0, argument );
+			}
+			break;
+		}
 		case GAME_RELIABLE_MESSAGE_ARENA_TELL: {
 			if ( !CheckClientReliableFlood( clientNum, RELIABLE_FLOOD_CHAT, RELIABLE_FLOOD_CHAT_DELAY ) ) {
 				break;

@@ -12,6 +12,8 @@
 #include "../../framework/ForceTemplate.h"
 #include "../jkx/mp/Holdable.h"
 #include "../jkx/mp/ArenaTeam.h"
+#include "../jkx/mp/ArenaVoteLimits.h"
+#include "../jkx/mp/ArenaTeamVote.h"
 #include "../jkx/mp/ArenaChat.h"
 #include "../jkx/mp/Player.h"
 #include "../jkx/mp/Seeing.h"
@@ -6827,6 +6829,37 @@ static void Cmd_ArenaTell_f( const idCmdArgs &args ) {
 	}
 }
 
+static void Cmd_TeamVote_f( const idCmdArgs &args ) {
+	if ( !ArenaCommandsMP( ) || !gameLocal.GetLocalPlayer( ) || gameLocal.GetDemoState( ) != DEMO_NONE ||
+		 gameLocal.isRepeater || !gameLocal.IsTeamGame( ) ) {
+		return;
+	}
+	const bool call = !idStr::Icmp( args.Argv( 0 ), "callteamvote" );
+	if ( call && idStr::Icmp( args.Argv( 1 ), "leader" ) ) {
+		return;
+	}
+	idStr argument = call ? args.Args( 2 ) : args.Argv( 1 );
+	if ( call ) {
+		argument.Replace( "&bsl;", "\\" );
+		argument.Replace( "&amp;", "&" );
+	}
+	if ( argument.Length( ) >= jkx::teamVoteBytesMP ) {
+		return;
+	}
+	if ( gameLocal.isClient ) {
+		idBitMsg msg;
+		byte	 buffer[ jkx::teamVoteBytesMP + 3 ];
+		msg.Init( buffer, sizeof( buffer ) );
+		msg.WriteByte( GAME_RELIABLE_MESSAGE_ARENA_TEAM_VOTE );
+		msg.WriteByte( call ? 1 : 0 );
+		msg.WriteByte( argument.Length( ) );
+		msg.WriteData( argument.c_str( ), argument.Length( ) );
+		networkSystem->ClientSendReliableMessage( msg );
+	} else {
+		gameLocal.mpGame.ProcessTeamVoteMP( gameLocal.localClientNum, call, argument );
+	}
+}
+
 // Both releases write teamtask to userinfo. Academy's command was
 // subsequently removed from OpenJK's dispatch table.
 static idCVar teamtask( "teamtask", "0", CVAR_GAME | CVAR_INTEGER | CVAR_USERINFO, "Arena team task" );
@@ -7618,6 +7651,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "followfree", Cmd_Follow_f, CMD_FL_GAME, "leave player follow for a free spectator camera" );
 	cmdSystem->AddCommand( "scoreboardScroll", Cmd_ScoreboardScroll_f, CMD_FL_GAME, "scrolls the held scoreboard by whole rows: scoreboardScroll <rows>" );
 	// FIXME: implement
+	cmdSystem->AddCommand( "toggleallowvote", jkx::ToggleAllowVote_f, CMD_FL_GAME, "toggle an Academy vote option" );
 	cmdSystem->AddCommand( "clientVote",			idMultiplayerGame::Vote_f,	CMD_FL_GAME,				"cast your vote: clientVote yes | no" );
 	cmdSystem->AddCommand( "clientCallVote",		idMultiplayerGame::CallVote_f,	CMD_FL_GAME,			"call a vote: clientCallVote si_.. proposed_value" );
 	// openQ4 MP-12: the names Quake players type. All three reach the same vote.
@@ -7639,6 +7673,8 @@ void idGameLocal::InitConsoleCommands( void ) {
 	// jshepard
 	cmdSystem->AddCommand( "team", Cmd_Team_f, CMD_FL_GAME, "request an arena team or spectator role" );
 	cmdSystem->AddCommand( "teamtask", Cmd_TeamTask_f, CMD_FL_GAME, "set an arena team task" );
+	cmdSystem->AddCommand( "callteamvote", Cmd_TeamVote_f, CMD_FL_GAME, "callteamvote leader [slot or name]" );
+	cmdSystem->AddCommand( "teamvote", Cmd_TeamVote_f, CMD_FL_GAME, "cast a team vote" );
 	for ( const taskCommandJK2MP_t &command : taskCommandsJK2MP ) {
 		cmdSystem->AddCommand( command.command, Cmd_TeamTask_f, CMD_FL_GAME, "set an Outcast team task" );
 	}

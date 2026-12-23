@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Casual arena votes now use a 30-second ballot and check that voted maps support the selected mode. Use `callteamvote leader <slot>` and `teamvote yes` for team ballots. Outcast promotes the elected player. Academy announces the result, as in the original release. Academy server operators can list individual vote options with `toggleallowvote`.
+
 - Use `tell <slot> <message>` for private arena chat, `gc <slot> <0–6>` for a quick order and `teamtask <number>` to update your team task. Private requests require an updated server.
 
 - Casual arena matches now use the original intermission camera and wait for player readiness. Press fire or use an item to request the next game. Automatic rotation keeps Academy Siege separate from Team FFA.

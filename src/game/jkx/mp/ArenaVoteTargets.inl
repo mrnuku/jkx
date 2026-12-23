@@ -1,0 +1,136 @@
+#include "ArenaVoteTargets.h"
+#include "../gamesys/CommandSubject.h"
+#include "Rotation.h"
+
+static int VoteKickNameMP( const char *name ) {
+	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	// Match the unstripped name first across all occupied slots. A player
+	// leaving a low slot must not hide a connected player in a higher one.
+	for ( int pass = 0; pass <= ( academy ? 1 : 0 ); ++pass ) {
+		for ( int i = 0; i < gameLocal.numClients && i < MAX_CLIENTS; ++i ) {
+			if ( !IsValidVotePlayerSlot( i ) || !gameLocal.mpGame.IsInGame( i ) ) {
+				continue;
+			}
+			const char *candidate = gameLocal.userInfo[ i ].GetString( "ui_name" );
+			if ( pass ? jkx::StrippedVoteNameJK3MP( name, candidate )
+					  : jkx::CommandNameMatchesMP( name, candidate, !academy ) ) {
+				return i;
+			}
+		}
+	}
+	return -1;
+}
+
+static const char *VoteModeNameMP( const char *number ) {
+	int mode = -1;
+	if ( !ParseBoundedVoteInteger( number, 10, mode ) ) {
+		// Academy's maintained G_VoteGametype additionally accepts names.
+		// Keep the native "Team DM" spelling for the existing UI.
+		if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) {
+			return "";
+		}
+		if ( !idStr::Icmp( number, "ffa" ) ) {
+			return MPGameTypeName( GAME_DM );
+		}
+		if ( !idStr::Icmp( number, "tdm" ) || !idStr::Icmp( number, "tffa" ) || !idStr::Icmp( number, "team" ) ) {
+			return MPGameTypeName( GAME_TDM );
+		}
+		if ( idStr::Icmp( number, "duel" ) ) {
+			return number;
+		}
+		mode = 3;
+	}
+	switch ( jkx::VoteModeMP( gameLocal.GameVariant( ), mode ) ) {
+		case jkx::voteModeMP_t::FFA:
+			return MPGameTypeName( GAME_DM );
+		case jkx::voteModeMP_t::DUEL:
+			return gameLocal.serverInfo.GetBool( "si_powerDuel" ) &&
+						   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP
+					   ? ""
+					   : MPGameTypeName( GAME_DUEL );
+		case jkx::voteModeMP_t::TEAM:
+			return MPGameTypeName( GAME_TDM );
+		case jkx::voteModeMP_t::CTF:
+			return MPGameTypeName( GAME_CTF );
+		default:
+			return "";
+	}
+}
+
+static bool VoteArenaIndexMP( const mpMapDatabase &maps, int index, int mode ) {
+	if ( !mpMapHost.InstalledArena( index ) || !maps.Supports( index, mode ) ) {
+		return false;
+	}
+	const idDict *map = MPMapDecl( maps.Entry( index )->hostIndex );
+	// Native Duel inherits DM maps. An arena ballot requires the actual
+	// mode listed by the source .arena, not just a playable layout.
+	return map && map->GetBool( MPGameTypeName( mode ) ) &&
+		   jkx::ParseGameTitle( map->GetString( "title" ) ) == gameLocal.gameTitle &&
+		   jkx::SameArenaRuleMP( mode == GAME_TDM, jkx::SiegeJK3MP( ), map->GetBool( "Siege" ) );
+}
+
+static const char *VoteArenaTokenMP( const char *token ) {
+	const mpMapDatabase &maps = mpMapHost.Database( );
+	// Resolve retail short names against installed declarations of this
+	// title. Never pass an untrusted alias through to the map command.
+	for ( int i = 0; i < maps.Num( ); ++i ) {
+		const mpMapEntry *entry = maps.Entry( i );
+		const char		 *leaf	= strrchr( entry->token, '/' );
+		if ( idStr::Icmp( entry->token, token ) && ( !leaf || idStr::Icmp( leaf + 1, token ) ) ) {
+			continue;
+		}
+		const idDict *map = MPMapDecl( entry->hostIndex );
+		if ( mpMapHost.InstalledArena( i ) && map &&
+			 jkx::ParseGameTitle( map->GetString( "title" ) ) == gameLocal.gameTitle ) {
+			return entry->token;
+		}
+	}
+	return "";
+}
+
+static bool VoteNextArenaMP( ) {
+	mpMapSelection next = { };
+	next.index			= -1;
+	mpMapHost.ServerPredictNext( &next );
+	// A one-map rotation may legitimately select the current arena.
+	return VoteArenaIndexMP( mpMapHost.Database( ), next.index, gameLocal.gameType );
+}
+
+static bool VoteArenaModeMP( const char *gameType, const char *map ) {
+	const mpGameTypeInfo_t *mode = MPGameTypeByName( gameType );
+	if ( !mode ||
+		 ( mode->type != GAME_DM && mode->type != GAME_DUEL && mode->type != GAME_TDM && mode->type != GAME_CTF ) ) {
+		return false;
+	}
+	const bool explicitMap = map != NULL;
+	if ( !map ) {
+		map = mpMapHost.ServerVoteArenaMap( gameType );
+		if ( !map ) {
+			map = si_map.GetString( );
+		}
+	}
+	const mpMapDatabase &maps  = mpMapHost.Database( );
+	const int			 index = maps.Find( map );
+	return VoteArenaIndexMP( maps, index, mode->type ) &&
+		   ( !explicitMap || ( maps.Entry( index )->flags & MP_MAPDB_VOTE ) != 0 );
+}
+
+static bool VoteArenaFieldsMP( const voteStruct_t &data ) {
+	if ( !ArenaTeamsMP( ) ) {
+		return true;
+	}
+	const int flags = data.m_fieldFlags;
+	if ( ( flags & VOTEFLAG_KICK ) &&
+		 ( !IsValidVotePlayerSlot( data.m_kick ) || !gameLocal.mpGame.IsInGame( data.m_kick ) ) ) {
+		return false;
+	}
+	if ( flags & VOTEFLAG_NEXTMAP ) {
+		return !( flags & ( VOTEFLAG_GAMETYPE | VOTEFLAG_MAP | VOTEFLAG_RANDOMMAP ) ) && VoteNextArenaMP( );
+	}
+	if ( !( flags & ( VOTEFLAG_MAP | VOTEFLAG_GAMETYPE ) ) ) {
+		return true;
+	}
+	const int mode = flags & VOTEFLAG_GAMETYPE ? MPVoteGameTypeToGameType( data.m_gameType ) : gameLocal.gameType;
+	return !( flags & VOTEFLAG_RANDOMMAP ) &&
+		   VoteArenaModeMP( MPGameTypeName( mode ), flags & VOTEFLAG_MAP ? data.m_map.c_str( ) : NULL );
+}

@@ -15,6 +15,7 @@
 */
 
 #include "mp/GameTypeIds.h"
+#include "jkx/mp/ArenaTeamVote.h"
 #include "mp/Buying.h"
 #include "mp/Modifiers.h"
 #include "mp/HitFeedback.h"
@@ -646,6 +647,9 @@ public:
 	bool TeamAutoJoinMP( ) const;
 	bool ArenaTeamStatusMP( ) const;
 	bool SetLeaderMP( int team, int slot );
+	void ProcessTeamVoteMP( int slot, bool call, const char *argument );
+	void CheckTeamVotesMP( );
+	void WithdrawTeamVoteMP( int slot, int oldTeam );
 	void UpdateLeaderMP( idPlayer &player, int oldTeam, int newTeam );
 	void ReceiveArenaVoice( int sender, int command );
 	void ProcessArenaTell( int clientNum, int target, int spawnId, int order, const char *text );
@@ -880,6 +884,7 @@ public:
 		VOTE_MULTIFIELD,	// all the "packed" vote functions
 // RAVEN END
 		VOTE_CONTROLTIME,
+		VOTE_WARMUP,
 		VOTE_COUNT,
 		VOTE_NONE
 	} vote_flags_t;
@@ -2022,6 +2027,9 @@ private:
 
 	// vote vars
 	vote_flags_t	vote;					// active vote or VOTE_NONE
+	jkx::teamVoteMP_t teamVotesMP[ TEAM_MAX ];
+	void WithdrawVoteMP( int slot );
+	void CheckArenaVoteMP( );
 	int				voteTimeOut;			// when the current vote expires
 	int				voteExecTime;			// delay between vote passed msg and execute
 	int				voteKickIdentity = 0;	// connection captured when the server starts a kick vote

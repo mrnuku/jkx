@@ -400,6 +400,7 @@ enum {
 	GAME_RELIABLE_MESSAGE_SIEGE_STATS,
 	// Client to server only. Never encode a private line as a broadcast request.
 	GAME_RELIABLE_MESSAGE_ARENA_TELL,
+	GAME_RELIABLE_MESSAGE_ARENA_TEAM_VOTE,
 	// Insert future wire messages before this sentinel; never serialize COUNT.
 	GAME_RELIABLE_MESSAGE_COUNT,
 };
