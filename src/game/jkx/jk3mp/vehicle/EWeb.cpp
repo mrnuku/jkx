@@ -393,7 +393,13 @@ void jkxEWeb::Think( ) {
 				return;
 			}
 			if ( jkx::EWebFireReady( gameLocal.time, readyTime, nextShot ) ) {
-				if ( attack ) {
+				// BeginMove skips Command throughout the fade. Read the original
+				// usercmd here, independent of the order of the two thinkers.
+				const bool falling	   = player->FallingToDeath( );
+				const int  slot		   = player->entityNumber;
+				const bool primaryHeld = falling && gameLocal.usercmds && slot >= 0 && slot < MAX_CLIENTS &&
+										 jkx::EWebAttack( gameLocal.usercmds[ slot ].buttons, BUTTON_ATTACK );
+				if ( jkx::EWebFireInput( falling, attack, primaryHeld ) ) {
 					Fire( *player );
 					SetBoneAnim( 1, gameLocal.time );
 					nextShot = gameLocal.time + 100;

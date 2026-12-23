@@ -119,15 +119,19 @@ bool jkxArenaEmplaced::TryHeal( idPlayer &actor ) {
 
 void jkxArenaEmplaced::Release( ) {
 	jkxMultiplayerPlayer *player = occupant.GetEntity( );
+	const bool			  sameLife = player && ownerLife == player->predicted.life;
 	if ( player && player->emplaced.GetEntity( ) == this ) {
 		player->emplaced = NULL;
-		if ( gameLocal.isServer && ownerLife == player->predicted.life ) {
+		if ( gameLocal.isServer && sameLife ) {
 			player->emplacedTime = gameLocal.time + 1000;
-			if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
-				gameLocal.Printf( "JKX_EMPLACED exit gun=%d slot=%d life=%d time=%d weapon=%d\n", entityNumber,
-								  player->entityNumber, ownerLife, gameLocal.time, player->GetCurrentWeapon( ) );
-			}
 		}
+	}
+	// A stale spawn ID still identifies the departing slot. Never attribute
+	// a replacement player's weapon to that earlier occupant.
+	if ( occupant.GetSpawnId( ) && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_EMPLACED %s gun=%d slot=%d life=%d time=%d weapon=%d\n",
+						  gameLocal.isServer ? "exit" : "unbind", entityNumber, occupant.GetEntityNum( ), ownerLife,
+						  gameLocal.time, sameLife ? player->GetCurrentWeapon( ) : -1 );
 	}
 	occupant	 = NULL;
 	ownerLife	 = 0;
@@ -230,8 +234,9 @@ void jkxArenaEmplaced::Fire( jkxMultiplayerPlayer &player ) {
 	}
 	MuzzleFlash( flash, muzzle, dir );
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
-		gameLocal.Printf( "JKX_EMPLACED shot gun=%d slot=%d time=%d side=%d yaw=%.2f pitch=%.2f\n", entityNumber,
-						  player.entityNumber, gameLocal.time, int( rightBarrel ), aim.yaw, aim.pitch );
+		gameLocal.Printf( "JKX_EMPLACED shot gun=%d slot=%d life=%d time=%d side=%d yaw=%.2f pitch=%.2f\n",
+						  entityNumber, player.entityNumber, ownerLife, gameLocal.time, int( rightBarrel ), aim.yaw,
+						  aim.pitch );
 	}
 }
 
@@ -373,8 +378,13 @@ void jkxArenaEmplaced::ResolveUser( ) {
 		if ( jkx::MountedUserMP( health, ownerLife, player->predicted.life, player->health, player->spectating,
 								 fl.networkStale || player->fl.networkStale,
 								 player->GetInstance( ) == GetInstance( ) ) ) {
+			const bool changed = occupant.GetEntity( ) != player || player->emplaced.GetEntity( ) != this;
 			occupant		 = player;
 			player->emplaced = this;
+			if ( changed && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+				gameLocal.Printf( "JKX_EMPLACED bind gun=%d slot=%d life=%d time=%d weapon=%d\n", entityNumber,
+								  player->entityNumber, ownerLife, gameLocal.time, player->GetCurrentWeapon( ) );
+			}
 			return;
 		}
 	}

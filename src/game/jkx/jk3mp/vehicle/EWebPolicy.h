@@ -8,6 +8,12 @@ constexpr bool EWebAttack( int buttons, int primary ) {
 	return ( buttons & primary ) != 0;
 }
 
+// During a fatal fall Pmove clears its command copy. EWebThink still
+// reads pers.cmd, so releasing attack during the fade must stop fire.
+constexpr bool EWebFireInput( bool falling, bool admitted, bool primaryHeld ) {
+	return falling ? primaryHeld : admitted;
+}
+
 constexpr bool EWebBlastAllowed( int depth ) {
 	return depth < 4;
 }
