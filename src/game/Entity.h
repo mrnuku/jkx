@@ -692,6 +692,7 @@ protected:
 	void Event_GetLocation( );
 	void Event_MatchLocation( const char *name );
 	void Event_MatchAnimBoth( const char *clip );
+	void Event_ScriptFreeze( const char *target, float frozen );
 	void Event_ScriptSignal( const char *name, float publish );
 	void Event_FlushActor( );
 	void Event_InsertLoopClear( const char *target, const char *source );

@@ -2075,6 +2075,7 @@ static bool WriteTrainCorners( mapWriter_t &out, const entityView_t &entities ) 
 			 !WriteTargetString( out, entities, i, "spawnflags", "source_spawnflags" ) ||
 			 !WriteTargetString( out, entities, i, "origin", "origin" ) ||
 			 !WriteTargetString( out, entities, i, "speed", "speed" ) ||
+			 !WriteTargetString( out, entities, i, "radius", "radius" ) ||
 			 !WriteTargetString( out, entities, i, "wait", "wait" ) || !out.Text( "}\n" ) ) {
 			return false;
 		}

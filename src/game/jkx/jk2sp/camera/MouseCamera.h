@@ -8,6 +8,7 @@ public:
 	void Restore( idRestoreGame *savefile );
 	void Initialize( idEntity *target, const idAngles &playerAngles, const usercmd_t &command );
 	static idEntity *FindTarget( const char *name );
+	bool JumpToExit( ) const;
 	void ReleaseTarget( );
 	void UpdateCommand( const usercmd_t &command );
 	void GetViewParms( renderView_t *view ) override;

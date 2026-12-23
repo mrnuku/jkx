@@ -43,6 +43,7 @@ public:
 	void ReceiveMissileSpeedMP( const idBitMsg &msg );
 	float MissileSpeedMP( int spawnId, int launchTime ) const;
 
+	void SetScriptTimeScale( float scale );
 	void SetAmbientSet( const char *name );
 	void SendAmbientSet( const idMessageSender &sender ) const;
 	void ReceiveAmbientSet( const idBitMsg &msg );
@@ -53,6 +54,8 @@ public:
 	void Restore( idRestoreGame *savefile );
 
 private:
+	float previousTimeScale = 1.0f;
+	float scriptTimeScale	= 0.0f;
 	void ReadLadders( );
 	idList<int>					  ladderEnds;
 	idList<idPlane>				  ladderPlanes;

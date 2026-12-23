@@ -1612,6 +1612,16 @@ void jkxNPC::ThinkMatchPaused( int deltaMsec ) {
 }
 
 void jkxNPC::Think( ) {
+	if ( !gameLocal.isClient && spawnArgs.GetBool( "icarus_frozen" ) ) {
+		// NPC_Think keeps NPC_UpdateAngles and a neutral ClientThink.
+		// Retain the movement goal for thaw and let native physics run.
+		if ( UpdateAngles( ) ) {
+			viewAxis = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+		}
+		physicsObj.SetDelta( vec3_origin );
+		idAnimatedEntity::Think( );
+		return;
+	}
 	if ( !gameLocal.isMultiplayer && health > 0 && spawnArgs.FindKey( "delayScriptTime" ) ) {
 		const int deadline = spawnArgs.GetInt( "delayScriptTime" );
 		if ( deadline && deadline <= gameLocal.time ) {

@@ -1524,6 +1524,7 @@ bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, 
 		}
 		ScriptedStop( );
 		player->fl.notarget = false;
+		spawnArgs.Delete( "icarus_frozen" );
 		ignorePlayer		= false;
 		onlyTargets.Clear( );
 		combat.fl.ignoreEnemies = false;

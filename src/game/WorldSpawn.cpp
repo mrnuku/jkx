@@ -39,6 +39,18 @@ EVENT( EV_Remove, idWorldspawn::Event_Remove )
 EVENT( EV_SafeRemove, idWorldspawn::Event_Remove )
 END_CLASS
 
+void idWorldspawn::SetScriptTimeScale( float scale ) {
+	// Keep the pre-map clock local to this session. Only the script request
+	// travels with the save. Force Speed and the weapon wheel remain separate.
+	const float current = cvarSystem->GetCVarFloat( "timescale" );
+	if ( scriptTimeScale == 0 || current != scriptTimeScale ) {
+		previousTimeScale = current;
+	}
+	cvarSystem->SetCVarFloat( "timescale", scale );
+	scriptTimeScale = cvarSystem->GetCVarFloat( "timescale" );
+	spawnArgs.SetFloat( "script_time_scale", scriptTimeScale );
+}
+
 // Spawn arguments survive restore. Rebuild the derived volume index once.
 void idWorldspawn::ReadLadders( ) {
 	ladderEnds.Clear( );
@@ -230,6 +242,9 @@ idWorldspawn::Restore
 */
 void idWorldspawn::Restore( idRestoreGame *savefile ) {
 	assert( gameLocal.world == this );
+	if ( spawnArgs.FindKey( "script_time_scale" ) ) {
+		SetScriptTimeScale( spawnArgs.GetFloat( "script_time_scale" ) );
+	}
 	jkx::BeginCampaignCvars( gameLocal.CampaignTitle( ) );
 	ReadLadders( );
 	jkx::InitBreath( spawnArgs );
@@ -250,6 +265,9 @@ idWorldspawn::~idWorldspawn
 ================
 */
 idWorldspawn::~idWorldspawn() {
+	if ( scriptTimeScale > 0 && cvarSystem->GetCVarFloat( "timescale" ) == scriptTimeScale ) {
+		cvarSystem->SetCVarFloat( "timescale", previousTimeScale );
+	}
 	delete weather;
 	if ( gameLocal.world == this ) {
 		jkx::EndCampaignCvars( );

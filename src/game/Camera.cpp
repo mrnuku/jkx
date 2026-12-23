@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "Game_local.h"
+#include "jkx/sp/camera/Motion.h"
 
 /*
 ===============================================================================
@@ -203,18 +204,31 @@ void idCameraView::Event_BlendFOV ( float beginFOV, float endFOV, float blendTim
 idCameraView::Event_GetFOV
 =====================
 */
-static bool FindCameraGroupCenter( const char *group, idVec3 &center ) {
+static bool FindCameraGroupCenter( const char *group, const char *tag, idVec3 &center ) {
 	center.Zero( );
 	int subjects = 0;
 	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL; entity = entity->spawnNode.Next( ) ) {
 		if ( idStr::Icmp( entity->spawnArgs.GetString( "camera_group" ), group ) != 0 ) {
 			continue;
 		}
-		if ( ++subjects > 16 ) {
-			return false;
+		if ( subjects == 16 ) {
+			break;
 		}
+		++subjects;
 		if ( entity->IsType( idActor::Type ) ) {
-			center += static_cast<idActor *>( entity )->GetEyePosition( );
+			idActor &actor = *static_cast<idActor *>( entity );
+			if ( tag[ 0 ] ) {
+				const char		   *jointName = tag[ 0 ] == '*' ? tag + 1 : tag;
+				const char		   *joint	  = actor.spawnArgs.GetString( va( "%s_joint", jointName ), jointName );
+				const jointHandle_t handle	  = actor.GetAnimator( )->GetJointHandle( joint );
+				idVec3				point;
+				idMat3				axis;
+				if ( handle != INVALID_JOINT && actor.GetJointWorldTransform( handle, gameLocal.time, point, axis ) ) {
+					center += point + actor.spawnArgs.GetVector( va( "%s_offset", jointName ) ) * axis;
+					continue;
+				}
+			}
+			center += actor.GetEyePosition( );
 		} else {
 			center += entity->GetPhysics( )->GetOrigin( );
 		}
@@ -233,20 +247,24 @@ void idCameraView::FollowDisable( ) {
 	spawnArgs.Delete( "camera_follow_time" );
 	spawnArgs.Delete( "camera_follow_snap" );
 	spawnArgs.Delete( "camera_follow_z" );
+	spawnArgs.Delete( "camera_follow_tag" );
+	spawnArgs.Delete( "camera_subject" );
+	spawnArgs.Delete( "camera_subject_speed" );
 }
 
 bool idCameraView::Follow( const char *cameraGroup, float speed, bool initialLerp ) {
 	if ( idStr::Icmp( cameraGroup, "null" ) == 0 || idStr::Icmp( cameraGroup, "none" ) == 0 ) {
+		const idAngles last = MotionAngles( );
 		FollowDisable( );
+		if ( !spawnArgs.FindKey( "camera_pan_duration" ) ) {
+			spawnArgs.SetAngles( "camera_pan_from", last );
+			spawnArgs.SetVector( "camera_pan_delta", vec3_origin );
+			spawnArgs.SetInt( "camera_pan_duration", 0 );
+		}
 		return true;
 	}
-	idVec3 center;
-	if ( !FindCameraGroupCenter( cameraGroup, center ) ) {
-		return false;
-	}
-	renderView_t current;
-	GetViewParms( &current );
-	const idAngles angles = current.viewaxis.ToAngles( );
+	// A later SET_CAMERA_GROUP may supply the first subject.
+	const idAngles angles = MotionAngles( );
 	FollowDisable( );
 	ClearPan( );
 	spawnArgs.Set( "camera_follow_group", cameraGroup );
@@ -255,6 +273,10 @@ bool idCameraView::Follow( const char *cameraGroup, float speed, bool initialLer
 	spawnArgs.SetInt( "camera_follow_time", gameLocal.time );
 	spawnArgs.SetBool( "camera_follow_snap", !initialLerp );
 	return true;
+}
+
+void idCameraView::SetFollowTag( const char *tag ) {
+	spawnArgs.Set( "camera_follow_tag", tag );
 }
 
 void idCameraView::SetFollowOffset( float offset ) {
@@ -271,15 +293,16 @@ void idCameraView::FollowUpdate( renderView_t &view ) {
 	const bool snap	   = spawnArgs.GetBool( "camera_follow_snap" );
 	if ( elapsed > 0 || snap ) {
 		idVec3 center;
-		if ( FindCameraGroupCenter( group, center ) ) {
+		if ( FindCameraGroupCenter( group, spawnArgs.GetString( "camera_follow_tag" ), center ) ) {
 			center.z += spawnArgs.GetFloat( "camera_follow_z" );
+			const idVec3 travel = center - spawnArgs.GetVector( "camera_subject" );
+			spawnArgs.SetFloat( "camera_subject_speed", snap ? 0.0f : travel.LengthSqr( ) * 100.0f / elapsed );
+			spawnArgs.SetVector( "camera_subject", center );
 			const idVec3 direction = center - view.vieworg;
 			if ( direction.LengthSqr( ) > 0.0f ) {
 				const idAngles desired = direction.ToAngles( );
 				const float	   fraction =
-					snap ? 1.0f
-						 : idMath::ClampFloat(
-							   0.0f, 1.0f, float( elapsed ) * spawnArgs.GetFloat( "camera_follow_speed" ) / 10000.0f );
+					jkx::CameraFollowFraction( elapsed, spawnArgs.GetFloat( "camera_follow_speed" ), snap );
 				for ( int axis = 0; axis < 3; ++axis ) {
 					angles[ axis ] = idMath::AngleNormalize180(
 						angles[ axis ] + fraction * idMath::AngleDelta( desired[ axis ], angles[ axis ] ) );
@@ -306,79 +329,145 @@ void idCameraView::TrackDisable( ) {
 	spawnArgs.Delete( "camera_track_count" );
 	spawnArgs.Delete( "camera_track_time" );
 	spawnArgs.Delete( "camera_track_speed" );
+	spawnArgs.Delete( "camera_track_alias" );
+	spawnArgs.Delete( "camera_track_position" );
+	spawnArgs.Delete( "camera_track_direction" );
+	spawnArgs.Delete( "camera_track_check" );
+	spawnArgs.Delete( "camera_track_initial" );
+}
+
+static idEntity *CameraCorner( const char *alias ) {
+	if ( !alias || !alias[ 0 ] ) {
+		return NULL;
+	}
+	idEntity *node = gameLocal.FindEntity( va( "q3_camera_path_%s", alias ) );
+	if ( node && node->spawnArgs.GetBool( "camera_track_corner" ) ) {
+		return node;
+	}
+	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity; entity = entity->spawnNode.Next( ) ) {
+		const idDict &args = entity->spawnArgs;
+		if ( !idStr::Icmp( args.GetString( "source_classname" ), "path_corner" ) &&
+			 !idStr::Icmp( args.GetString( "source_targetname" ), alias ) ) {
+			return entity;
+		}
+	}
+	return NULL;
+}
+
+static const char *CameraNextCorner( const idEntity &node ) {
+	return node.spawnArgs.GetString( "camera_track_next", node.spawnArgs.GetString( "source_target" ) );
+}
+
+void idCameraView::SetTrackDistance( float distance, bool initialLerp ) {
+	spawnArgs.SetFloat( "camera_distance", distance );
+	spawnArgs.SetBool( "camera_distance_snap", !initialLerp );
 }
 
 bool idCameraView::Track( const char *trackName, float speed, bool initialLerp ) {
+	renderView_t current;
+	GetViewParms( &current );
 	if ( idStr::Icmp( trackName, "none" ) == 0 || idStr::Icmp( trackName, "null" ) == 0 ) {
-		if ( spawnArgs.GetInt( "camera_track_count" ) > 0 ) {
-			renderView_t current;
-			GetViewParms( &current );
+		if ( spawnArgs.FindKey( "camera_track_alias" ) || spawnArgs.GetInt( "camera_track_count" ) > 0 ) {
 			Move( current.vieworg, 0 );
 		}
 		return true;
 	}
-	if ( !( speed >= 0.001f && speed <= 1000.0f ) ) {
+	idEntity *node = CameraCorner( trackName );
+	if ( !node ) {
 		return false;
 	}
-	const idEntity *visited[ CAMERA_TRACK_MAX_CORNERS ];
-	idVec3			points[ CAMERA_TRACK_MAX_CORNERS + 1 ];
-	int				count = 0;
-	const int		first = initialLerp ? 1 : 0;
-	const char	   *next  = trackName;
-	while ( next[ 0 ] != '\0' ) {
-		if ( count == CAMERA_TRACK_MAX_CORNERS || strlen( next ) >= 128 ) {
-			return false;
-		}
-		const idEntity *node = gameLocal.FindEntity( va( "q3_camera_path_%s", next ) );
-		if ( node == NULL || !node->spawnArgs.GetBool( "camera_track_corner" ) ) {
-			return false;
-		}
-		for ( int i = 0; i < count; ++i ) {
-			if ( visited[ i ] == node ) {
-				return false;
-			}
-		}
-		visited[ count ]		= node;
-		points[ first + count ] = node->GetPhysics( )->GetOrigin( );
-		++count;
-		next = node->spawnArgs.GetString( "camera_track_next" );
-	}
-	if ( count == 0 ) {
-		return false;
-	}
-	if ( initialLerp ) {
-		renderView_t current;
-		GetViewParms( &current );
-		points[ 0 ] = current.vieworg;
-	}
-	count += first;
-	if ( count > 1 ) {
-		const idVec3 &prior	 = points[ count - 2 ];
-		idVec3		  delta	 = points[ count - 1 ] - prior;
-		const float	  length = delta.Normalize( );
-		points[ count - 1 ]	 = prior + delta * Max( 0.0f, length - CAMERA_TRACK_ARRIVAL );
-	}
-	const float unitsPerSecond = speed * 10.0f;
-	float		total		   = 0.0f;
-	for ( int i = 1; i < count; ++i ) {
-		total += ( points[ i ] - points[ i - 1 ] ).Length( );
-	}
-	if ( !( total >= 0.0f && total <= unitsPerSecond * 600.0f ) ) {
-		return false;
-	}
-
 	TrackDisable( );
 	spawnArgs.Delete( "camera_move_duration" );
-	for ( int i = 0; i < count; ++i ) {
-		spawnArgs.SetVector( va( "camera_track_point%d", i ), points[ i ] );
+	idVec3 origin	   = current.vieworg;
+	idVec3 destination = node->GetPhysics( )->GetOrigin( );
+	if ( !initialLerp ) {
+		origin				 = destination;
+		const idEntity *next = CameraCorner( CameraNextCorner( *node ) );
+		if ( next ) {
+			destination = next->GetPhysics( )->GetOrigin( );
+		}
 	}
-	spawnArgs.SetInt( "camera_track_count", count );
+	idVec3 direction = destination - origin;
+	direction.Normalize( );
+	spawnArgs.Set( "camera_track_alias", trackName );
+	spawnArgs.SetVector( "camera_track_position", origin );
+	spawnArgs.SetVector( "camera_track_direction", direction );
 	spawnArgs.SetInt( "camera_track_time", gameLocal.time );
-	spawnArgs.SetFloat( "camera_track_speed", unitsPerSecond );
+	spawnArgs.SetInt( "camera_track_check", gameLocal.time );
+	spawnArgs.SetFloat( "camera_track_initial", speed * 0.1f );
+	spawnArgs.SetFloat( "camera_track_speed", speed );
 	return true;
 }
 
-void idCameraView::TrackUpdate( idVec3 &origin ) const {
+void idCameraView::TrackUpdate( idVec3 &origin ) {
+	if ( spawnArgs.FindKey( "camera_track_alias" ) ) {
+		const int now	  = gameLocal.time;
+		const int elapsed = now - spawnArgs.GetInt( "camera_track_time" );
+		if ( elapsed <= 0 ) {
+			return;
+		}
+		spawnArgs.SetInt( "camera_track_time", now );
+		idEntity *node	= CameraCorner( spawnArgs.GetString( "camera_track_alias" ) );
+		float	  speed = spawnArgs.GetFloat( "camera_track_speed" );
+		if ( node && now >= spawnArgs.GetInt( "camera_track_check" ) ) {
+			spawnArgs.SetInt( "camera_track_check", now + 100 );
+			if ( ( node->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( ) <
+				 CAMERA_TRACK_ARRIVAL * CAMERA_TRACK_ARRIVAL ) {
+				const idStr next = CameraNextCorner( *node );
+				if ( !next.IsEmpty( ) ) {
+					node->ActivateNamedTargets( next, "camera track", node );
+					if ( !spawnArgs.FindKey( "camera_track_alias" ) ) {
+						return;
+					}
+				}
+				node = CameraCorner( next );
+				if ( node ) {
+					spawnArgs.Set( "camera_track_alias", next );
+					const float radius	 = node->spawnArgs.GetFloat( "radius" );
+					const float authored = node->spawnArgs.GetFloat( "speed" );
+					if ( radius != 0.0f ) {
+						spawnArgs.SetFloat( "camera_distance", Max( 0.0f, radius ) );
+					}
+					speed =
+						jkx::CameraCornerSpeed( speed, spawnArgs.GetFloat( "camera_track_initial" ), authored, radius );
+				}
+			}
+		}
+		if ( !node ) {
+			TrackDisable( );
+			spawnArgs.SetInt( "camera_move_duration", 0 );
+			spawnArgs.SetVector( "camera_move_to", origin );
+			return;
+		}
+		idVec3 goal = node->GetPhysics( )->GetOrigin( ) - origin;
+		goal.Normalize( );
+		const float distance = spawnArgs.GetFloat( "camera_distance" );
+		if ( distance && spawnArgs.FindKey( "camera_subject" ) ) {
+			const idVec3 subject = spawnArgs.GetVector( "camera_subject" );
+			idVec3		 aim	 = subject - origin;
+			const float	 range	 = aim.Normalize( );
+			if ( spawnArgs.GetBool( "camera_distance_snap" ) ) {
+				origin = subject - aim * distance;
+				spawnArgs.SetBool( "camera_distance_snap", false );
+				spawnArgs.SetVector( "camera_track_position", origin );
+				spawnArgs.SetFloat( "camera_track_speed", speed );
+				return;
+			}
+			if ( spawnArgs.GetFloat( "camera_subject_speed" ) > 0.05f ) {
+				speed = jkx::CameraDistanceSpeed( speed, range - distance, goal * aim, elapsed );
+			}
+		}
+		// CGCam_TrackUpdate turns toward the next corner over a tenth of a second.
+		const float fraction  = elapsed * 0.01f;
+		idVec3		direction = spawnArgs.GetVector( "camera_track_direction" ) * ( 1.0f - fraction ) + goal * fraction;
+		direction.Normalize( );
+		origin += direction * ( speed * fraction );
+		spawnArgs.SetVector( "camera_track_position", origin );
+		spawnArgs.SetVector( "camera_track_direction", direction );
+		spawnArgs.SetFloat( "camera_track_speed", speed );
+		return;
+	}
+	// A saved shot may already contain the previous baked corner sequence.
 	const int count = spawnArgs.GetInt( "camera_track_count" );
 	if ( count <= 0 || count > CAMERA_TRACK_MAX_CORNERS + 1 ) {
 		return;
@@ -405,22 +494,60 @@ void idCameraView::ClearPan( ) {
 	spawnArgs.Delete( "camera_pan_duration" );
 }
 
-void idCameraView::Pan( const idMat3 &destination, int duration ) {
-	renderView_t view;
-	GetViewParms( &view );
-	const idAngles from = view.viewaxis.ToAngles( );
-	const idAngles to	= destination.ToAngles( );
+idAngles idCameraView::MotionAngles( ) const {
+	// CGCam_RenderScene leaves the underlying angles unchanged during a
+	// pan. An interrupt starts from that base, even at the exact end tick.
+	if ( spawnArgs.FindKey( "camera_pan_duration" ) ) {
+		idVec3	  angles   = spawnArgs.GetVector( "camera_pan_from" );
+		const int duration = spawnArgs.GetInt( "camera_pan_duration" );
+		if ( !duration || gameLocal.time - spawnArgs.GetInt( "camera_pan_start" ) > duration ) {
+			angles += spawnArgs.GetVector( "camera_pan_delta" );
+		}
+		return idAngles( angles.x, angles.y, angles.z );
+	}
+	if ( spawnArgs.FindKey( "camera_follow_angles" ) ) {
+		return spawnArgs.GetAngles( "camera_follow_angles" );
+	}
+	return GetPhysics( )->GetAxis( ).ToAngles( );
+}
+
+void idCameraView::Pan( const idMat3 &destination, int duration, const idVec3 &direction ) {
+	PanAngles( destination.ToAngles( ), duration, direction );
+}
+
+void idCameraView::PanAngles( const idAngles &destination, int duration, const idVec3 &direction ) {
+	SetTrackDistance( 0.0f, true );
+	const idAngles from = MotionAngles( );
 	idVec3		   delta;
 	for ( int i = 0; i < 3; ++i ) {
-		// Raven's CGCam_Pan takes the shorter arc on an unspecified axis,
-		// choosing the wrapped arc on a tie. This interface has no direction override.
-		const float direct	= idMath::AngleNormalize360( to[ i ] ) - idMath::AngleNormalize360( from[ i ] );
-		const float wrapped = direct < 0.0f ? direct + 360.0f : direct - 360.0f;
-		delta[ i ]			= idMath::Fabs( direct ) < idMath::Fabs( wrapped ) ? direct : wrapped;
+		const float direct = idMath::AngleNormalize360( destination[ i ] ) - idMath::AngleNormalize360( from[ i ] );
+		delta[ i ]		   = jkx::CameraPanDelta( direct, direction[ i ] );
 	}
 	FollowDisable( );
 	spawnArgs.SetVector( "camera_pan_from", idVec3( from.pitch, from.yaw, from.roll ) );
 	spawnArgs.SetVector( "camera_pan_delta", delta );
+	spawnArgs.SetInt( "camera_pan_start", gameLocal.time );
+	spawnArgs.SetInt( "camera_pan_duration", duration );
+}
+
+void idCameraView::Roll( float angle, int duration ) {
+	idAngles from = MotionAngles( );
+	if ( !duration ) {
+		from.roll = angle;
+		if ( spawnArgs.FindKey( "camera_pan_duration" ) && spawnArgs.GetInt( "camera_pan_duration" ) > 0 &&
+			 gameLocal.time - spawnArgs.GetInt( "camera_pan_start" ) <= spawnArgs.GetInt( "camera_pan_duration" ) ) {
+			spawnArgs.SetAngles( "camera_pan_from", from );
+		} else if ( spawnArgs.FindKey( "camera_follow_angles" ) ) {
+			spawnArgs.SetAngles( "camera_follow_angles", from );
+		} else {
+			PanAngles( from, 0, vec3_origin );
+		}
+		return;
+	}
+	// Both releases replace any current pan. CGCam_Roll copies the old
+	// pitch and yaw into the delta too, rather than zeroing those axes.
+	spawnArgs.SetAngles( "camera_pan_from", from );
+	spawnArgs.SetVector( "camera_pan_delta", idVec3( from.pitch, from.yaw, idMath::AngleDelta( angle, from.roll ) ) );
 	spawnArgs.SetInt( "camera_pan_start", gameLocal.time );
 	spawnArgs.SetInt( "camera_pan_duration", duration );
 }
@@ -438,6 +565,7 @@ void idCameraView::ApplyPan( idMat3 &axis ) const {
 }
 
 void idCameraView::PrepareCut( const idCameraView *previous ) {
+	SetTrackDistance( 0.0f, true );
 	FollowDisable( );
 	TrackDisable( );
 	ClearPan( );
@@ -454,9 +582,14 @@ void idCameraView::PrepareCut( const idCameraView *previous ) {
 }
 
 void idCameraView::Move( const idVec3 &destination, int duration ) {
+	SetTrackDistance( 0.0f, true );
 	renderView_t view;
 	GetViewParms( &view );
 	TrackDisable( );
+	const int prior = spawnArgs.GetInt( "camera_move_duration" );
+	if ( prior > 0 && gameLocal.time - spawnArgs.GetInt( "camera_move_start" ) <= prior ) {
+		view.vieworg = spawnArgs.GetVector( "camera_move_from" );
+	}
 	spawnArgs.SetVector( "camera_move_from", view.vieworg );
 	spawnArgs.SetVector( "camera_move_to", destination );
 	spawnArgs.SetInt( "camera_move_start", gameLocal.time );
@@ -464,7 +597,13 @@ void idCameraView::Move( const idVec3 &destination, int duration ) {
 }
 
 void idCameraView::Zoom( float angle, float seconds ) {
-	Event_BlendFOV( seconds == 0.0f ? angle : fov.GetCurrentValue( gameLocal.time ), angle, seconds );
+	const float base = gameLocal.time > fov.GetEndTime( ) ? fov.GetEndValue( ) : fov.GetStartValue( );
+	Event_BlendFOV( seconds == 0.0f ? angle : base, angle, seconds );
+}
+
+float idCameraView::ShakeFov( ) const {
+	return gameLocal.time > fov.GetEndTime( ) ? fov.GetEndValue( )
+											  : ( fov.GetStartValue( ) + fov.GetEndValue( ) ) * 0.5f;
 }
 
 void idCameraView::Event_GetFOV() 
@@ -538,7 +677,9 @@ void idCameraView::GetViewParms( renderView_t *view ) {
 			view->vieworg.Lerp( from, to, idMath::ClampFloat( 0, 1, float( elapsed ) / duration ) );
 		}
 	}
-	TrackUpdate( view->vieworg );
+	if ( spawnArgs.FindKey( "camera_track_position" ) ) {
+		view->vieworg = spawnArgs.GetVector( "camera_track_position" );
+	}
 	idEntity *viewEnt = attachedView.GetEntity();
 	if ( viewEnt ) {
 		dir = viewEnt->GetPhysics()->GetOrigin() - view->vieworg;
@@ -548,7 +689,19 @@ void idCameraView::GetViewParms( renderView_t *view ) {
 		view->viewaxis = ent->GetPhysics()->GetAxis();
 	}
 	ApplyPan( view->viewaxis );
-	FollowUpdate( *view );
+	if ( spawnArgs.FindKey( "camera_follow_group" ) ) {
+		if ( !spawnArgs.FindKey( "camera_pan_duration" ) ) {
+			FollowUpdate( *view );
+		} else if ( gameLocal.time - spawnArgs.GetInt( "camera_pan_start" ) >
+					spawnArgs.GetInt( "camera_pan_duration" ) ) {
+			spawnArgs.SetAngles( "camera_follow_angles", MotionAngles( ) );
+			spawnArgs.SetInt( "camera_follow_time", gameLocal.time );
+			ClearPan( );
+		}
+	}
+
+	// Follow samples the current position before Track moves this frame.
+	TrackUpdate( view->vieworg );
 
 	// RAVEN BEGIN
 	// bdube: interpolate fov

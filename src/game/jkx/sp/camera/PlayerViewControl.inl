@@ -1,8 +1,19 @@
+#include "SecurityPolicy.h"
+
+static void ClearRemoteOpticsSP( idPlayer &player ) {
+	// G_SetViewEntity drops zoom even on a repeated request for the same view.
+	player.ProcessEvent( &EV_Player_ZoomOut );
+	player.spawnArgs.SetBool( "binoculars_active", false );
+	player.spawnArgs.SetBool( "goggles_active", false );
+	player.spawnArgs.SetBool( "disruptor_zoom", false );
+}
+
 bool idPlayer::BeginPanelTurret( jkxPanelTurret *camera ) {
 	if ( !camera || !IsJK2ForceWorld( ) || health <= 0 || spectating || noclip || gameLocal.inCinematic ||
 		 gameLocal.GetCamera( ) || IsInVehicle( ) ) {
 		return false;
 	}
+	ClearRemoteOpticsSP( *this );
 	if ( privateCameraView == camera ) {
 		return true;
 	}
@@ -13,9 +24,6 @@ bool idPlayer::BeginPanelTurret( jkxPanelTurret *camera ) {
 		if ( privateCameraView ) {
 			return false;
 		}
-	}
-	if ( zoomed && weapon ) {
-		Event_ZoomOut( );
 	}
 	spawnArgs.SetAngles( "panel_return_angles", viewAngles );
 	// Like G_SetViewEntity, transfer the view without hiding the player body.
@@ -38,6 +46,7 @@ bool idPlayer::BeginSecurityCamera( jkxSecurityViewCamera *camera ) {
 		 ( privateCameraView != NULL && !privateCameraView->IsType( jkxSecurityViewCamera::Type ) ) ) {
 		return false;
 	}
+	ClearRemoteOpticsSP( *this );
 	if ( camera == privateCameraView ) {
 		return true;
 	}
@@ -65,8 +74,8 @@ void idPlayer::ClearSecurityCamera( bool notify ) {
 	if ( notify && !camera->FireViewTarget( this, false ) ) {
 		return;
 	}
-	privateCameraView			  = NULL;
-	const idVec3 restore		  = spawnArgs.GetVector( "security_return_angles" );
+	privateCameraView	 = NULL;
+	const idVec3 restore = spawnArgs.GetVector( "security_return_angles" );
 	SetViewAngles( idAngles( restore.x, restore.y, restore.z ) );
 	if ( notify ) {
 		camera->NotifyView( this, false );
@@ -84,7 +93,7 @@ void idPlayer::ApplySecurityCameraInput( ) {
 		if ( !privateCameraView->IsType( jkxSecurityViewCamera::Type ) ) {
 			return;
 		}
-		jkxSecurityViewCamera *camera	  = static_cast<jkxSecurityViewCamera *>( privateCameraView );
+		jkxSecurityViewCamera *camera = static_cast<jkxSecurityViewCamera *>( privateCameraView );
 		if ( !camera->IsAvailable( ) || health <= 0 || spectating || noclip || gameLocal.inCinematic ||
 			 gameLocal.GetCamera( ) != NULL ) {
 			ClearSecurityCamera( );
@@ -114,9 +123,6 @@ void idPlayer::ClearRemoteMouse( ) {
 	privateCameraView = NULL;
 	SetViewAngles( camera->GetReturnAngles( ) );
 	camera->PostEventMS( &EV_Remove, 0 );
-	if ( !camera->spawnArgs.FindKey( "controlledTime" ) ) {
-		spawnArgs.SetInt( "remote_mouse_exit_until", gameLocal.time + 500 );
-	}
 }
 
 void idPlayer::ApplyRemoteMouseInput( ) {
@@ -130,10 +136,19 @@ void idPlayer::ApplyRemoteMouseInput( ) {
 			  ( ( usercmd.buttons & BUTTON_FORCE ) && !camera->spawnArgs.GetBool( "controlForceHeld" ) &&
 				!idStr::Icmp( jkx::SelectedForcePower( *this ), "mindtrick" ) ) );
 		camera->spawnArgs.SetBool( "controlForceHeld", ( usercmd.buttons & BUTTON_FORCE ) != 0 );
-		if ( jkx::ReleaseRemoteSP( gameLocal.time, deadline, recast, usercmd.upmove > 0 ) ||
-			 ( deadline && spawnArgs.GetInt( "force_mindtrick_level" ) < 4 ) || mouse == NULL || mouse->health <= 0 ||
-			 health <= 0 || spectating || gameLocal.GetCamera( ) != NULL ) {
+		const int action = deadline
+							   ? jkx::SECURITY_IDLE
+							   : jkx::RemoteViewExitSP( GetGameTitle( ) == jkx::GAME_JK2, camera->JumpToExit( ),
+														usercmd.upmove > 0, ( usercmd.flags & UCF_SABER_BLOCK ) != 0 );
+		if ( jkx::ReleaseRemoteSP( gameLocal.time, deadline, recast, action == jkx::SECURITY_JUMP ) ||
+			 action == jkx::SECURITY_LEAVE || ( deadline && spawnArgs.GetInt( "force_mindtrick_level" ) < 4 ) ||
+			 mouse == NULL || ( mouse->IsType( idActor::Type ) && mouse->health <= 0 ) || health <= 0 || spectating ||
+			 gameLocal.GetCamera( ) != NULL ) {
 			ClearRemoteMouse( );
+			if ( action == jkx::SECURITY_JUMP ) {
+				spawnArgs.SetInt( "aimDebounceTime", gameLocal.time + 500 );
+				spawnArgs.SetInt( "remote_mouse_exit_until", gameLocal.time + 500 );
+			}
 		} else {
 			camera->UpdateCommand( usercmd );
 		}
@@ -154,6 +169,7 @@ void idPlayer::Event_SetViewEntity( const char *target ) {
 	}
 	if ( idStr::Icmp( target, "NULL" ) == 0 || idStr::Icmp( target, "none" ) == 0 ) {
 		ClearRemoteMouse( );
+		ClearSecurityCamera( false );
 		ClearPanelTurret( );
 		idThread::ReturnInt( 1 );
 		return;
@@ -163,17 +179,34 @@ void idPlayer::Event_SetViewEntity( const char *target ) {
 	if ( privateCameraView != NULL && privateCameraView->IsType( jkxMouseCamera::Type ) ) {
 		currentCamera = static_cast<jkxMouseCamera *>( privateCameraView );
 	}
-	if ( mouse == NULL || health <= 0 || spectating || gameLocal.GetCamera( ) != NULL ||
-		 ( privateCameraView != NULL && currentCamera == NULL ) ) {
+	if ( !mouse || mouse == this || health <= 0 || spectating || gameLocal.GetCamera( ) ||
+		 ( privateCameraView && !currentCamera && !privateCameraView->IsType( jkxSecurityViewCamera::Type ) &&
+		   !privateCameraView->IsType( jkxPanelTurret::Type ) ) ) {
 		gameLocal.Warning( "JKX_VIEW_ENTITY_UNAVAILABLE on '%s' (target '%s')", GetName( ), target );
-		idThread::ReturnInt( 0 );
+		// A missing view target leaves the prior view and script sequence running.
+		idThread::ReturnInt( 1 );
 		return;
 	}
-	if ( currentCamera != NULL && mouse == currentCamera->GetViewEntity( ) ) {
+	ClearRemoteOpticsSP( *this );
+	if ( mouse == privateCameraView || ( currentCamera && mouse == currentCamera->GetViewEntity( ) ) ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
 	ClearRemoteMouse( );
+	ClearSecurityCamera( false );
+	ClearPanelTurret( );
+	if ( mouse->IsType( jkxSecurityViewCamera::Type ) ) {
+		// Q3_SetViewEntity does not invoke camera_use's target3 or entry sound.
+		// Keep the real camera as the viewer so camera_die sees the match.
+		spawnArgs.SetAngles( "security_return_angles", viewAngles );
+		mouse->spawnArgs.SetInt( "security_action", 0 );
+		spawnArgs.SetInt( "security_next_use", 0 );
+		privateCameraView = static_cast<jkxSecurityViewCamera *>( mouse );
+		StopFiring( );
+		physicsObj.SetLinearVelocity( vec3_origin );
+		idThread::ReturnInt( 1 );
+		return;
+	}
 	idThread::ReturnInt( BeginRemoteView( mouse, 0 ) );
 }
 
@@ -192,6 +225,9 @@ bool idPlayer::BeginRemoteView( idEntity *mouse, int duration ) {
 		return false;
 	}
 	jkxMouseCamera *remoteCamera = static_cast<jkxMouseCamera *>( camera );
+	if ( duration ) {
+		ClearRemoteOpticsSP( *this );
+	}
 	remoteCamera->Initialize( mouse, viewAngles, usercmd );
 	// Keep Kyle visible, solid, and vulnerable at the console.
 	privateCameraView = remoteCamera;

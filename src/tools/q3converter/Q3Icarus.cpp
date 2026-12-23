@@ -1500,11 +1500,13 @@ static bool ActorCombatRead( const char *field, bool arena ) {
 	return field &&
 		   ( AsciiEqual( field, "set_anim_holdtime_lower" ) || AsciiEqual( field, "set_anim_holdtime_upper" ) ||
 			 AsciiEqual( field, "set_notarget" ) || AsciiEqual( field, "set_invincible" ) ||
-			 ( !arena && ( AsciiEqual( field, "set_morelight" ) || AsciiEqual( field, "set_no_force" ) ||
-						   AsciiEqual( field, "set_no_acrobatics" ) || AsciiEqual( field, "set_no_impact_damage" ) ||
-						   AsciiEqual( field, "set_shields" ) || AsciiEqual( field, "set_dismemberable" ) ||
-						   AsciiEqual( field, "set_vampire" ) || AsciiEqual( field, "set_force_invincible" ) ||
-						   AsciiEqual( field, "set_ignorepain" ) || AsciiEqual( field, "set_undying" ) ) ) );
+			 ( !arena && ( AsciiEqual( field, "set_player_locked" ) || AsciiEqual( field, "set_lock_player_weapons" ) ||
+						   AsciiEqual( field, "set_timescale" ) || AsciiEqual( field, "set_morelight" ) ||
+						   AsciiEqual( field, "set_no_force" ) || AsciiEqual( field, "set_no_acrobatics" ) ||
+						   AsciiEqual( field, "set_no_impact_damage" ) || AsciiEqual( field, "set_shields" ) ||
+						   AsciiEqual( field, "set_dismemberable" ) || AsciiEqual( field, "set_vampire" ) ||
+						   AsciiEqual( field, "set_force_invincible" ) || AsciiEqual( field, "set_ignorepain" ) ||
+						   AsciiEqual( field, "set_undying" ) ) ) );
 }
 
 static bool ServerEquipmentOrder( const char *field ) {
@@ -1541,11 +1543,14 @@ static bool ServerEquipmentOrder( const char *field ) {
 }
 
 static bool ServerActorField( const char *field ) {
-	return ( field && ( ServerMovementStub( field ) || ServerCombatOrder( field ) || ServerEquipmentOrder( field ) ||
-						AsciiEqual( field, "set_morelight" ) || AsciiEqual( field, "set_adjust_area_portals" ) ||
-						AsciiEqual( field, "set_startframe" ) || AsciiEqual( field, "set_endframe" ) ||
-						AsciiEqual( field, "set_animframe" ) || AsciiEqual( field, "set_loop_anim" ) ||
-						AnimationHoldField( field ) ) ) ||
+	return ( field &&
+			 ( AsciiEqual( field, "set_timescale" ) || AsciiEqual( field, "set_icarus_freeze" ) ||
+			   AsciiEqual( field, "set_icarus_unfreeze" ) || AsciiEqual( field, "set_player_locked" ) ||
+			   AsciiEqual( field, "set_lock_player_weapons" ) || ServerMovementStub( field ) ||
+			   ServerCombatOrder( field ) || ServerEquipmentOrder( field ) || AsciiEqual( field, "set_morelight" ) ||
+			   AsciiEqual( field, "set_adjust_area_portals" ) || AsciiEqual( field, "set_startframe" ) ||
+			   AsciiEqual( field, "set_endframe" ) || AsciiEqual( field, "set_animframe" ) ||
+			   AsciiEqual( field, "set_loop_anim" ) || AnimationHoldField( field ) ) ) ||
 		   ActorScalar( field ) ||
 		   ( field && ( AsciiEqual( field, "set_copy_origin" ) || AsciiEqual( field, "set_fullname" ) ||
 						AsciiEqual( field, "set_player_team" ) || AsciiEqual( field, "set_enemy_team" ) ||
@@ -1617,6 +1622,40 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		}
 		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetScriptActorValue( \"%s\", %d ) ) { return%s; }\n",
 						 field, AsciiEqual( text, "true" ) ? 1 : 0, taskBody ? " 0" : "" );
+		return true;
+	}
+	if ( AsciiEqual( field, "set_timescale" ) ) {
+		if ( operand.type == TK_FLOAT && operand.length == 4 ) {
+			const uint32_t bits = ReadU32( operand.data );
+			memcpy( &value, &bits, sizeof( value ) );
+		} else {
+			const char *text = operand.Text( );
+			if ( !text || !*text ) {
+				return false;
+			}
+			char *end = NULL;
+			value	  = strtof( text, &end );
+			if ( *end ) {
+				return false;
+			}
+		}
+		if ( !std::isfinite( value ) ) {
+			return false;
+		}
+		idStr::snPrintf( line, sizeof( line ), "\tsys.jkxTimeScale( %.9f );\n", double( value ) );
+		char *comma = strchr( line, ',' );
+		if ( comma ) {
+			*comma = '.';
+		}
+		return true;
+	}
+	if ( AsciiEqual( field, "set_icarus_freeze" ) || AsciiEqual( field, "set_icarus_unfreeze" ) ) {
+		const char *name = operand.Text( );
+		if ( !ScriptText( name ) || !*name ) {
+			return false;
+		}
+		idStr::snPrintf( line, sizeof( line ), "\towner.jkxFreeze( \"%s\", %d );\n", name,
+						 AsciiEqual( field, "set_icarus_freeze" ) ? 1 : 0 );
 		return true;
 	}
 	if ( arena && ServerActorField( field ) && !ServerActorScalar( field ) ) {
@@ -1806,10 +1845,13 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		if ( text == NULL ) {
 			return false;
 		}
+		if ( AsciiEqual( field, "set_player_locked" ) ) {
+			// Both campaigns stop client zero, even from a script running on another actor.
+			idStr::snPrintf( line, sizeof( line ), "\t$player1.jkxSetActor( \"SET_PLAYER_LOCKED\", %d );\n",
+							 AsciiEqual( text, "true" ) ? 1 : 0 );
+			return true;
+		}
 		if ( AsciiEqual( field, "set_lock_player_weapons" ) ) {
-			if ( !AsciiEqual( text, "true" ) && !AsciiEqual( text, "false" ) ) {
-				return false;
-			}
 			idStr::snPrintf( line, sizeof( line ), "\t$player1.setKey( \"lock_player_weapons\", \"%d\" );\n",
 							 AsciiEqual( text, "true" ) ? 1 : 0 );
 			return true;
@@ -1908,8 +1950,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				 !AsciiEqual( field, "set_face_move_dir" ) && !AsciiEqual( field, "set_dont_flee" ) &&
 				 !AsciiEqual( field, "set_ignorepain" ) && !AsciiEqual( field, "set_invincible" ) &&
 				 !AsciiEqual( field, "set_no_falltodeath" ) && !AsciiEqual( field, "set_no_knockback" ) &&
-				 !AsciiEqual( field, "set_undying" ) && !AsciiEqual( field, "set_player_locked" ) &&
-				 !AsciiEqual( field, "set_alt_fire" ) &&
+				 !AsciiEqual( field, "set_undying" ) && !AsciiEqual( field, "set_alt_fire" ) &&
 				 !( script.AcademySource( ) &&
 					( AsciiEqual( field, "set_cloak" ) || AsciiEqual( field, "set_shields" ) ) ) &&
 				 !AsciiEqual( field, "set_player_usable" ) && !AsciiEqual( field, "set_locked_enemy" ) &&
@@ -1937,7 +1978,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 }
 
 static const char *CameraTag( const icarusView_t &script, const icarusInstruction_t &instruction, bool pan,
-							  double &seconds ) {
+							  double &seconds, float *direction = NULL ) {
 	if ( instruction.opcode != ID_CAMERA || instruction.flags != 0 || instruction.memberCount != ( pan ? 9 : 5 ) ) {
 		return NULL;
 	}
@@ -1946,7 +1987,7 @@ static const char *CameraTag( const icarusView_t &script, const icarusInstructio
 		return NULL;
 	}
 
-	// Literal camera opcode, TAG token, lookup kind, and shortest-path PAN direction.
+	// Literal camera opcode, TAG token, lookup kind, and optional authored PAN direction.
 	const uint32_t	panFields[]	 = { EncodedIdentifier( TYPE_PAN ),
 									 EncodedIdentifier( ID_TAG ),
 									 0,
@@ -1965,8 +2006,16 @@ static const char *CameraTag( const icarusView_t &script, const icarusInstructio
 		}
 		icarusMember_t member;
 		const uint32_t expectedType = i == 1 ? uint32_t( ID_TAG ) : ( pan && i == 4 ? TK_VECTOR : TK_FLOAT );
-		if ( !script.ReadMember( instruction, i, member ) || member.type != expectedType || member.length != 4 ||
-			 ReadU32( member.data ) != fields[ i ] ) {
+		if ( !script.ReadMember( instruction, i, member ) || member.type != expectedType || member.length != 4 ) {
+			return NULL;
+		}
+		const uint32_t bits = ReadU32( member.data );
+		if ( direction && pan && i >= 5 ) {
+			memcpy( &direction[ i - 5 ], &bits, sizeof( float ) );
+			if ( !std::isfinite( direction[ i - 5 ] ) ) {
+				return NULL;
+			}
+		} else if ( bits != fields[ i ] ) {
 			return NULL;
 		}
 	}
@@ -2008,6 +2057,7 @@ static bool FormatCameraVector( const icarusView_t &script, const icarusInstruct
 		return false;
 	}
 	float values[ 3 ];
+	float direction[ 3 ] = { };
 	for ( int i = 1; i < instruction.memberCount - 1; ++i ) {
 		icarusMember_t member;
 		if ( !script.ReadMember( instruction, i, member ) || member.length != 4 ) {
@@ -2020,23 +2070,32 @@ static bool FormatCameraVector( const icarusView_t &script, const icarusInstruct
 			}
 		} else if ( member.type != TK_FLOAT ) {
 			return false;
-		} else if ( i < 5 ) {
+		} else {
 			float value;
 			memcpy( &value, &bits, sizeof( value ) );
 			if ( !( value >= -131072.0f && value <= 131072.0f ) ) {
 				return false;
 			}
-			values[ i - 2 ] = value;
-		} else if ( ( bits & 0x7fffffffu ) != 0 ) {
-			// A nonzero PAN direction requests a specific rotation path.
-			return false;
+			if ( i < 5 ) {
+				values[ i - 2 ] = value;
+			} else {
+				direction[ i - 6 ] = value;
+			}
 		}
 	}
 	const int ms = int( seconds * 1000.0 + 0.5 );
-	idStr::snPrintf( line, sizeof( line ),
-					 "\tif ( !sys.jkxCameraVector( %d, '%.6f %.6f %.6f', %d.%03d ) ) { return%s; }\n", int( pan ),
-					 double( values[ 0 ] ), double( values[ 1 ] ), double( values[ 2 ] ), ms / 1000, ms % 1000,
-					 taskBody ? " 0" : "" );
+	if ( direction[ 0 ] || direction[ 1 ] || direction[ 2 ] ) {
+		idStr::snPrintf(
+			line, sizeof( line ),
+			"\tif ( !sys.jkxCameraPanDirection( '%.6f %.6f %.6f', '%.6f %.6f %.6f', %d.%03d ) ) { return%s; }\n",
+			values[ 0 ], values[ 1 ], values[ 2 ], direction[ 0 ], direction[ 1 ], direction[ 2 ], ms / 1000, ms % 1000,
+			taskBody ? " 0" : "" );
+	} else {
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tif ( !sys.jkxCameraVector( %d, '%.6f %.6f %.6f', %d.%03d ) ) { return%s; }\n", int( pan ),
+						 double( values[ 0 ] ), double( values[ 1 ] ), double( values[ 2 ] ), ms / 1000, ms % 1000,
+						 taskBody ? " 0" : "" );
+	}
 	for ( char *at = line; *at != '\0'; ++at ) {
 		if ( *at == ',' && at[ 1 ] >= '0' && at[ 1 ] <= '9' ) {
 			*at = '.';
@@ -2094,14 +2153,28 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 	if ( kind == EncodedIdentifier( TYPE_MOVE ) || kind == EncodedIdentifier( TYPE_PAN ) ) {
 		const bool	pan = kind == EncodedIdentifier( TYPE_PAN );
 		double		seconds;
-		const char *tag = CameraTag( script, instruction, pan, seconds );
+		float		direction[ 3 ] = { };
+		const char *tag			   = CameraTag( script, instruction, pan, seconds, direction );
 		if ( tag == NULL ) {
 			return FormatCameraVector( script, instruction, pan, line, taskBody );
 		}
-		if ( seconds > 0.0 && seconds < 0.001 ) {
+		if ( ( seconds > 0.0 && seconds < 0.001 ) || seconds > 600.0 ) {
 			return false;
 		}
 		const int milliseconds = int( seconds * 1000.0 + 0.5 );
+		if ( direction[ 0 ] || direction[ 1 ] || direction[ 2 ] ) {
+			idStr::snPrintf(
+				line, sizeof( line ),
+				"\tif ( !sys.jkxCameraPanTagDirection( \"%s\", '%.6f %.6f %.6f', %d.%03d ) ) { return%s; }\n", tag,
+				direction[ 0 ], direction[ 1 ], direction[ 2 ], milliseconds / 1000, milliseconds % 1000,
+				taskBody ? " 0" : "" );
+			for ( char *at = strchr( line, '\'' ); at && *at; ++at ) {
+				if ( *at == ',' && at[ 1 ] >= '0' && at[ 1 ] <= '9' ) {
+					*at = '.';
+				}
+			}
+			return true;
+		}
 		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.%s( \"%s\", %d.%03d ) ) { return%s; }\n",
 						 pan ? "jkxCameraPan" : "jkxCameraMove", tag, milliseconds / 1000, milliseconds % 1000,
 						 taskBody ? " 0" : "" );
@@ -2163,6 +2236,52 @@ static bool FormatCamera( const icarusView_t &script, const icarusInstruction_t 
 		const int milliStrength = int( strength * 1000.0f + 0.5f );
 		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraShake( %d.%03d, %d ) ) { return%s; }\n",
 						 milliStrength / 1000, milliStrength % 1000, int( milliseconds ), taskBody ? " 0" : "" );
+		return true;
+	}
+	if ( kind == EncodedIdentifier( TYPE_DISTANCE ) ) {
+		if ( instruction.memberCount != 3 ) {
+			return false;
+		}
+		float values[ 2 ];
+		for ( int i = 0; i < 2; ++i ) {
+			icarusMember_t member;
+			if ( !script.ReadMember( instruction, i + 1, member ) || member.type != TK_FLOAT || member.length != 4 ) {
+				return false;
+			}
+			const uint32_t bits = ReadU32( member.data );
+			memcpy( &values[ i ], &bits, sizeof( float ) );
+			if ( !std::isfinite( values[ i ] ) ) {
+				return false;
+			}
+		}
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraDistance( %.6f, %d ) ) { return%s; }\n",
+						 values[ 0 ], int( values[ 1 ] != 0.0f ), taskBody ? " 0" : "" );
+		char *comma = strchr( line, ',' );
+		if ( comma && comma[ 1 ] != ' ' ) {
+			*comma = '.';
+		}
+		return true;
+	}
+	if ( kind == EncodedIdentifier( TYPE_ROLL ) ) {
+		icarusMember_t angle;
+		double		   seconds;
+		if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 1, angle ) || angle.type != TK_FLOAT ||
+			 angle.length != 4 || !WaitSeconds( script, instruction, 2, seconds ) || seconds > 600.0 ) {
+			return false;
+		}
+		const uint32_t bits = ReadU32( angle.data );
+		float		   degrees;
+		memcpy( &degrees, &bits, sizeof( degrees ) );
+		if ( !std::isfinite( degrees ) ) {
+			return false;
+		}
+		const int ms = int( seconds * 1000.0 + 0.5 );
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraRoll( %.6f, %d.%03d ) ) { return%s; }\n",
+						 double( degrees ), ms / 1000, ms % 1000, taskBody ? " 0" : "" );
+		char *comma = strchr( line, ',' );
+		if ( comma && comma[ 1 ] != ' ' ) {
+			*comma = '.';
+		}
 		return true;
 	}
 	if ( kind == EncodedIdentifier( TYPE_ZOOM ) ) {
@@ -2454,6 +2573,11 @@ static bool FormatCameraGroupSet( const icarusView_t &script, const icarusInstru
 		return false;
 	}
 	const char *text = operand.Text( );
+	if ( AsciiEqual( field, "set_camera_group_tag" ) && ScriptText( text ) ) {
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraFollowTag( \"%s\" ) ) { return%s; }\n", text,
+						 taskBody ? " 0" : "" );
+		return true;
+	}
 	if ( AsciiEqual( field, "set_camera_group" ) && ScriptText( text ) && text[ 0 ] != '\0' ) {
 		idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraGroup( owner, \"%s\" ) ) { return%s; }\n", text,
 						 taskBody ? " 0" : "" );
@@ -4043,7 +4167,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				} else {
 					tag = instruction.memberCount == 1 ? ReadInstantCameraBegin( script, offset, end, after ) : NULL;
 					if ( tag == NULL ) {
-						if ( !script.AcademySource( ) || instruction.memberCount != 1 ) {
+						if ( instruction.memberCount != 1 ) {
 							return false;
 						}
 						tag	  = "";
@@ -4568,6 +4692,13 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 			 "scriptEvent float jkxRegisterCinematicSkip( string sourceScript );\n"
 			 "scriptEvent float jkxVideoPlay( string name );\n"
 			 "scriptEvent float jkxVideoFade( string direction, float enabled );\n"
+			 "scriptEvent void jkxFreeze( string name, float frozen );\n"
+			 "scriptEvent void jkxTimeScale( float scale );\n"
+			 "scriptEvent float jkxCameraPanTagDirection( string tag, vector direction, float seconds );\n"
+			 "scriptEvent float jkxCameraPanDirection( vector destination, vector direction, float seconds );\n"
+			 "scriptEvent float jkxCameraDistance( float distance, float initialLerp );\n"
+			 "scriptEvent float jkxCameraRoll( float angle, float seconds );\n"
+			 "scriptEvent float jkxCameraFollowTag( string tag );\n"
 			 "scriptEvent float jkxCameraCut( string tag );\n"
 			 "scriptEvent float jkxCameraBegin( string tag, float angle );\n"
 			 "scriptEvent float jkxCameraVector( float pan, vector destination, float seconds );\n"

@@ -48,13 +48,18 @@ public:
 	void PrepareCut( const idCameraView *previous );
 	void Zoom( float angle, float seconds );
 	void Move( const idVec3 &destination, int duration );
-	void Pan( const idMat3 &destination, int duration );
+	void Pan( const idMat3 &destination, int duration, const idVec3 &direction = vec3_origin );
+	void PanAngles( const idAngles &destination, int duration, const idVec3 &direction );
+	void Roll( float angle, int duration );
+	float ShakeFov( ) const;
 	void ClearPan( );
 	bool Follow( const char *cameraGroup, float speed, bool initialLerp );
 	void FollowDisable( );
 	void SetFollowOffset( float offset );
+	void SetFollowTag( const char *tag );
 	bool Track( const char *trackName, float speed, bool initialLerp );
 	void TrackDisable( );
+	void SetTrackDistance( float distance, bool initialLerp );
 
 protected:
 	void					Event_Activate( idEntity *activator );
@@ -63,8 +68,9 @@ protected:
 // RAVEN BEGIN
 // bdube: changed fov to interpolated value
 	void FollowUpdate( renderView_t &view );
+	idAngles MotionAngles( ) const;
 	void ApplyPan( idMat3 &axis ) const;
-	void TrackUpdate( idVec3 &origin ) const;
+	void TrackUpdate( idVec3 &origin );
 	// RAVEN BEGIN
 	// bdube: changed fov to interpolated value
 	idInterpolate<float>	fov;

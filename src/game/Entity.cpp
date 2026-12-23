@@ -117,6 +117,7 @@ static const idEventDef EV_InsertAffect( "jkxInsertAffect", "sss" );
 static const idEventDef EV_GetLocation( "jkxGetLocation", NULL, 's' );
 static const idEventDef EV_MatchLocation( "jkxMatchLocation", "s", 'd' );
 static const idEventDef EV_MatchAnimBoth( "jkxMatchAnimBoth", "s", 'd' );
+static const idEventDef EV_ScriptFreeze( "jkxFreeze", "sf" );
 const idEventDef		EV_ScriptSignal( "jkxScriptSignal", "sf", 'f' );
 const idEventDef		EV_FlushActor( "jkxFlushActor", NULL );
 static const idEventDef EV_InsertLoopClear( "jkxInsertLoopClear", "ss", 'd' );
@@ -250,6 +251,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_GetLocation, idEntity::Event_GetLocation )
 	EVENT( EV_MatchLocation, idEntity::Event_MatchLocation )
 	EVENT( EV_MatchAnimBoth, idEntity::Event_MatchAnimBoth )
+	EVENT( EV_ScriptFreeze, idEntity::Event_ScriptFreeze )
 	EVENT( EV_ScriptSignal, idEntity::Event_ScriptSignal )
 	EVENT( EV_FlushActor, idEntity::Event_FlushActor )
 	EVENT( EV_InsertLoopClear, idEntity::Event_InsertLoopClear )

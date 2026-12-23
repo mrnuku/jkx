@@ -66,6 +66,14 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 		value = args.GetFloat( "forced_forwardmove" );
 	} else if ( ( player || npc ) && !idStr::Icmp( name, "SET_RIGHTMOVE" ) ) {
 		value = args.GetFloat( "forced_rightmove" );
+	} else if ( !gameLocal.isMultiplayer && !idStr::Icmp( name, "SET_TIMESCALE" ) ) {
+		value = cvarSystem->GetCVarFloat( "timescale" );
+	} else if ( !gameLocal.isMultiplayer && !idStr::Icmp( name, "SET_PLAYER_LOCKED" ) ) {
+		const idPlayer *local = gameLocal.GetLocalPlayer( );
+		value				  = local && local->spawnArgs.GetBool( "script_player_locked" ) ? 1.0f : 0.0f;
+	} else if ( !gameLocal.isMultiplayer && !idStr::Icmp( name, "SET_LOCK_PLAYER_WEAPONS" ) ) {
+		// Q3_GetFloat reads the receiver's raw FL_LOCK_PLAYER_WEAPONS bit.
+		value = args.GetBool( "lock_player_weapons" ) ? 65536.0f : 0.0f;
 	} else if ( !npc ) {
 		return false;
 	} else if ( !gameLocal.isMultiplayer && !idStr::Icmp( name, "SET_MORELIGHT" ) ) {
