@@ -820,3 +820,18 @@ JK2SP and JK3SP keep local vehicle input and campaign restore. JK2MP has fixed g
 The JKX history at 68f092d5c and ad74be3ed and the controller callers show the missing boundary. Player input reaches SetInput, but the vehicle controller snapshot methods have no active caller for mobile JK3MP. The native position weapon index cannot identify a live pilot. jkxMount excludes MP. Both network.vehicle-replay outcomes remain missing. V0/V1 vehicle owners must expose seat role, pilot lifetime, vehicle trajectory and passenger geometry to the JK3MP snapshot owner. At V10 exchange seats, suppress controls during talk, drop an update, kill or eject the pilot and verify only the current rider steers after correction.
 
 For fixed guns, ClientReadSnapshot collects spawn IDs while reading changed and baseline entities. It resolves users after install, including demo restore, before commands run. The same guard checks life, instance, health, stale state and spectator status. Local exit drops the link until the next authoritative correction. No new payload, predicted damage or client destruction.
+
+### R5 qualification
+
+Release DLL SHA-256 `D88ABCF638C68EB1E48F4CD22DEB5B9B30D5B33AEA35D39F3F7C7F91ADC517B8` matched builddir/content/jkx and .install/jkx. The native combat policy, saber sweep and Raven text fixtures passed. VehicleReplayTest covers the shared mounted ownership guard. The two arenas exercise general command correction, not an actual mounted exchange.
+
+Run tools/tests/jkx_mp_prediction.py with --foundations jk2/ffa_raven or jk3/ffa2 and --x 3840 on this host. Repeat with --latency 100 --jitter 10 --drop 1. Two muted Vulkan 1280×720 clients used the staged dedicated server and isolated prediction profiles. Three-player warmup minimum keeps one active player when the second observes. A live two-player round instead entered review. The development input probe holds the ordinary scoreboard button. Both peers and the reconnect received stats for slots 0 and 1. The observer followed 0, switched to free camera and rejoined as an active player.
+
+| Arena | Impairment | Server rejection frame | Retry server / client | Settled Z |
+|---|---|---:|---|---:|
+| FFA Raven | None | 1436 | 1581 / 1581 | 0.25 |
+| FFA Raven | 100 ms, 10 ms jitter, 1% loss | 1596 | 1740 / 1740 | 0.25 |
+| FFA2 | None | 2236 | 2378 / 2378 | 160.25 |
+| FFA2 | 100 ms, 10 ms jitter, 1% loss | 1530 | 1663 / 1662 | 32.25 |
+
+On impaired FFA2 the rejected local jump corrected to 32.25 at frame 1555. The next local launch led by one frame. Both peers reported 180.39 at frame 1697 and 32.25 at 1800. Evidence under .tmp/jkx/foundations includes owner, observer, server and rejoined logs. The native arena-def audit found the stat viewer flag on Dark Jedi Tech alone among twelve Korriban profiles. Team notice delivery and live Siege class scanning remain outside this FFA check.
