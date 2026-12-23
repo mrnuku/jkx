@@ -52,8 +52,18 @@ def check_languages(game):
                         continue
                     if key in found:
                         raise ValueError(f"{key} in both {found[key]} and {name}")
-                    if not json.loads(text).strip() or "#str_" in text:
+                    value = json.loads(text)
+                    if not value.strip() or "#str_" in text:
                         raise ValueError(f"Missing text for {key} in {name}")
+                    if key in ("#str_91000115", "#str_91000116"):
+                        count = 2 if key == "#str_91000115" else 3
+                        if value.count("%") != count or value.count("%d") != count:
+                            raise ValueError(f"Invalid prisoner counters for {key} in {name}")
+                    if key in ("#str_91200095", "#str_91200097", "#str_91200099"):
+                        lines = value.splitlines()
+                        count = 2 if key == "#str_91200097" else 5
+                        if len(lines) != count or not all(line.strip() for line in lines):
+                            raise ValueError(f"Invalid inventory layout for {key} in {name}")
                     found[key] = name
             if expected - found.keys():
                 raise ValueError(f"{language} missing {sorted(expected - found.keys())}")
