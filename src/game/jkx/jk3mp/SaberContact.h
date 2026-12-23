@@ -5,6 +5,14 @@
 
 namespace jkx {
 int SaberDamageModeJK3MP( );
+int SaberAttackDamageJK3MP( int damage );
+void RecordSaberWoundJK3MP( int time, saberContact_t contact, int &idleWound, int &attackWound );
+
+// CheckSaberDamage tests the idle threshold once. The server multiplier
+// truncates to integer damage before the hilt multiplier rounds up.
+constexpr int SaberAttackDamageJK3MP( int damage, float scale ) {
+	return damage > 1 ? int( damage * scale ) : damage;
+}
 
 constexpr int ReplayMaskJK3MP( int primary, int secondary, bool leftBroken, bool mounted ) {
 	return ( primary & 255 ) | ( leftBroken || mounted ? 0 : ( secondary & 255 ) << 8 );
@@ -228,12 +236,15 @@ constexpr int SaberBodyDamageJK3MP( saberMoveName_t move, int damage, bool wield
 	return damage == 35 ? 24 : damage / 2;
 }
 
-constexpr void RecordSaberWoundJK3MP( int time, saberContact_t contact, int &idleWound, int &attackWound, int mode ) {
+constexpr void RecordSaberWoundJK3MP( int time, saberContact_t contact, int &idleWound, int &attackWound, int mode,
+									  int idleDelay = 350, int woundDelay = 0 ) {
 	if ( contact != saberContact_t::MISS ) {
-		idleWound	= time + 350;
-		if ( contact != saberContact_t::HIT ) {
-			attackWound = time;
-		} else if ( !mode ) {
+		idleWound = time + idleDelay;
+		// Only the blade-on-blade branch applies the wound cvar. A body
+		// parry only marks idle contact, and a timed body hit uses 100 ms.
+		if ( contact == saberContact_t::CLASH ) {
+			attackWound = time + woundDelay;
+		} else if ( contact == saberContact_t::HIT && !mode ) {
 			attackWound = time + 100;
 		}
 	}

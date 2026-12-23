@@ -1266,9 +1266,13 @@ static bool ArenaMaglock( const idEntity &victim ) {
 }
 
 static int ScaleNPCBladeJK3MP( const idActor &actor, int damage, int index ) {
-	const idDict *profile = ImpactHiltJK3( actor, index );
-	if ( damage <= 1 || !profile ) {
+	if ( damage <= 1 ) {
 		return damage;
+	}
+	damage				  = SaberAttackDamageJK3MP( damage );
+	const idDict *profile = ImpactHiltJK3( actor, index );
+	if ( !profile ) {
+		return Max( 0, damage );
 	}
 	const float scale = profile->GetFloat( ImpactGroup2JK3( *profile, index ) ? "damageScale2" : "damageScale", "1" );
 	return Max( 0, int( idMath::Ceil( damage * scale ) ) );

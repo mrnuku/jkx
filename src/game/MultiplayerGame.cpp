@@ -29824,6 +29824,10 @@ idMultiplayerGame::WantKilled
 */
 void idMultiplayerGame::WantKilled( int clientNum ) {
 	idEntity *ent = gameLocal.entities[ clientNum ];
+	if ( ent && ent->IsType( jkxMultiplayerPlayer::Type ) &&
+		 !static_cast<jkxMultiplayerPlayer *>( ent )->AllowKillCommandMP( ) ) {
+		return;
+	}
 // RAVEN BEGIN
 // jnewquist: Use accessor for static class type 
 	if ( ent && ent->IsType( idPlayer::GetClassType() ) ) {

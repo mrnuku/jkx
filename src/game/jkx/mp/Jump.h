@@ -61,7 +61,13 @@ constexpr fallCueMP_t FallCueMP( int severity, bool dead, bool academyKnockdown 
 	return severity > 44 ? fallCueMP_t::VoiceSplat : fallCueMP_t::Land;
 }
 
-constexpr int JumpDamageMP( int severity, bool academy, bool knockedDown, bool siege ) {
+constexpr int JumpDamageMP( int severity, bool academy, bool knockedDown, bool siege, int dmflags = 0 ) {
+	// ClientEvents checks DF_NO_FALLING before either damage threshold.
+	// The separate DoFall sound and view response still use the severity.
+	constexpr int DF_NO_FALLING = 8;
+	if ( dmflags & DF_NO_FALLING ) {
+		return 0;
+	}
 	if ( academy && knockedDown ) {
 		return severity > 14 ? severity : 0;
 	}

@@ -33,6 +33,7 @@ void jkxMultiplayerPlayer::ThinkMatchPaused( int deltaMsec ) {
 	mpMatchShiftOptionalDeadline( flight.throwDelay, deltaMsec );
 	mpMatchShiftOptionalDeadline( predictedTurnTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( saberAttackWound, deltaMsec );
+	mpMatchShiftOptionalDeadline( saberIdleWound, deltaMsec );
 	if ( grappleUntil ) {
 		mpMatchShiftTimeOrigin( grappleStart, deltaMsec );
 		mpMatchShiftOptionalDeadline( grappleUntil, deltaMsec );

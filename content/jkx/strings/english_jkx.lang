@@ -55,5 +55,6 @@
 	"#str_989895" "Draw"
 	"#str_989896" "%s defeated %s in a private duel!"
 	"#str_989897" "Duel stopped. The players moved too far apart."
+	"#str_989898" "You cannot kill yourself during a duel."
 	"#str_91200524" "This hilt is unavailable."
 }

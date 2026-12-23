@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Multiplayer players can respawn with attack or use-item after the death pose. Servers can change the 60-second automatic respawn timer with `g_forcerespawn` or set it to zero to disable it.
+- With subtitles enabled, use `g_subtitles 1` for nearby dialogue, `2` for cinematics or `0` to hide ordinary lines. Scripted overrides still respect your subtitle preference.
 - Both Jedi campaigns now honor custom movement speed and use Knight-level opponents with a default 50-health cap on Master. An explicit handicap still takes priority.
 - Academy players can step across shallow ledges with a steep final edge. Academy campaign saber damage now accounts for difficulty and boss status.
 - Multiplayer weapon drops, alternate repeater shots and flechette grenades now follow their usual arcs even when a server changes gravity.
