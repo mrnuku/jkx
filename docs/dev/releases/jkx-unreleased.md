@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Dedicated servers can pause and resume active matches with `pause` and `timein`. In Academy multiplayer the wait to board a recently vacated vehicle now stops during a timeout.
+
 - In Academy multiplayer, DEMP2 hits slow walkers and disrupt speeder steering and acceleration. Vehicle shock lasts through match pauses.
 
 - Refreshing Yavin scripts keeps cinematic skips connected to the existing maps. Kejim Base script updates also recognize usable doors without animated textures.

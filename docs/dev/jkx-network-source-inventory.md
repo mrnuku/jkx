@@ -1072,3 +1072,9 @@ With zero impairment and --death, the initial command left the hidden pilot aliv
 ### V10 ground shock correction
 
 [Occupied ground replay](jkx-vehicle-source-inventory.md#occupied-ground-replay) compares emitted commands after a pilot-side drop window on two JK3MP mounts. The deadline matched on all 530 sampled forward ticks. Four individual input or motion samples differed. The remote shooter observed damage without running local mount prediction. Match pause still needs a deadline-shift check across both seats and the server.
+
+### Dedicated pause authority
+
+V10 exposed a native Q4 mismatch in both MP variants. The local console routes pause and timein through ExecuteTrustedLocalMatchOperation. The handler and capability policy accepted these operations but the transport list in [ExecuteInternal](../../src/game/mp/match/MatchOperations.cpp "mpMatchOperationExecutor::ExecuteInternal") rejected both with reason 3 before reaching them. The dedicated principal now admits just these two additional opcodes. Session identity, reserved binding, authorization, phase and revision checks still apply. Network requests still need their own transport participant. Neither SP title enters this dispatcher.
+
+The native mp_match_operations_contract exercises pause, resume, absent local authority and an invalid binding generation. The JK3MP occupied walker entered phase 3, froze, counted down and resumed from the dedicated console. JK2MP still needs a live console regression. No separate mapped JKX decision target or score changed for this inherited transport gate.
