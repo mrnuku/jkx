@@ -85,6 +85,11 @@ bool idPlayer::UpdateWeaponSwitch( ) {
 			}
 		}
 		if ( weaponSwitch.Begin( now, weapon->GetNextAttackTime( ), saber, carry ) ) {
+			// PM_BeginWeaponChange advances the ring on drop, before the
+			// destination can change again during the switch.
+			if ( gameLocal.isMultiplayer ) {
+				jkx::BotSoundEventMP( entityNumber, jkx::botSoundMP_t::Other );
+			}
 			if ( zoomed ) {
 				Event_ZoomOut( );
 			}

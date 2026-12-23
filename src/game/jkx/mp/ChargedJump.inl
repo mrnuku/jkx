@@ -58,6 +58,8 @@ void jkxMultiplayerPlayer::ChargeJumpMP( const usercmd_t &cmd, bool selected ) {
 		StartJumpMove( static_cast<jkx::jumpMove_t>( int( first ) + direction ) );
 		chargedLaunch = true;
 		if ( gameLocal.isServer ) {
+			// WP_ForcePowerStart marks Levitation audible on launch, not while charging.
+			jkx::BotForceSoundMP( entityNumber );
 			StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, true, NULL );
 		}
 	}

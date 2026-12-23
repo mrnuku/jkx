@@ -11,6 +11,7 @@
 #include "jkx/weapon/SaberPickup.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/ArenaRespawn.inl"
+#include "jkx/mp/ai/BotHearing.h"
 #include "jkx/sp/Inventory.h"
 #include "jkx/sp/ItemData.h"
 #include "jkx/sp/ItemActivation.h"
@@ -1136,6 +1137,17 @@ bool idItem::Pickup( idPlayer *player ) {
 	}
 
 	if ( gameLocal.isServer ) {
+		if ( player->IsType( jkxMultiplayerPlayer::Type ) ) {
+			const jkx::arenaItemDef_t *item = arenaItem;
+			if ( !item && spawnArgs.GetBool( "dropped" ) ) {
+				item = jkx::FindItemMP( spawnArgs.GetString( "arena_item" ), player->GetGameTitle( ) == jkx::GAME_JK3 );
+			}
+			if ( item ) {
+				jkx::BotPickupSoundMP( player->entityNumber, item->type );
+			} else if ( spawnArgs.FindKey( "tossSlot" ) ) {
+				jkx::BotPickupSoundMP( player->entityNumber, jkx::arenaItemType_t::WEAPON );
+			}
+		}
 		SendPickupMsg( player->entityNumber );
 	}
 
@@ -2901,6 +2913,9 @@ bool rvItemCTFFlag::Pickup( idPlayer *player ) {
 
 	//	ServerSendEvent( EVENT_PICKUP, NULL, false, -1 );
 	if ( gameLocal.isServer ) {
+		if ( player->IsType( jkxMultiplayerPlayer::Type ) ) {
+			jkx::BotPickupSoundMP( player->entityNumber, jkx::arenaItemType_t::TEAM );
+		}
 		SendPickupMsg( player->entityNumber );
 	}
 

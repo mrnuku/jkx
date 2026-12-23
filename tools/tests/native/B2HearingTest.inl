@@ -51,6 +51,32 @@ static constexpr bool BotHearingPriorityMP( ) {
 	return player.Heard( 499, 256, false ) && !player.Heard( 499, 257, false ) && !player.Heard( 500, 1, false );
 }
 
+static constexpr bool BotHearingBurstMP( ) {
+	jkx::botHearingMP_t player;
+	// A shot followed by a switch before the tracker runs exposes the shot.
+	player.AddEvent( jkx::botSoundMP_t::Attack );
+	player.AddEvent( jkx::botSoundMP_t::Other );
+	player.Track( 100 );
+	if ( !player.Heard( 100, 512, false ) || player.Heard( 100, 513, false ) ) {
+		return false;
+	}
+	// A later pickup cannot change the snapshot until the next tracker pass.
+	player.AddEvent( jkx::botSoundMP_t::Other );
+	if ( player.Heard( 100, 513, false ) ) {
+		return false;
+	}
+	player.Track( 101 );
+	return player.Heard( 101, 249999.75f, true ) && !player.Heard( 101, 250000, true ) &&
+		   !player.Heard( 102, 1, false );
+}
+
+static_assert( jkx::BotPickupEventMP( false, false, false ) );
+static_assert( jkx::BotPickupEventMP( false, false, true ) );
+static_assert( !jkx::BotPickupEventMP( true, false, false ) );
+static_assert( !jkx::BotPickupEventMP( true, false, true ) );
+static_assert( !jkx::BotPickupEventMP( false, true, false ) );
+static_assert( jkx::BotPickupEventMP( false, true, true ) );
+static_assert( BotHearingBurstMP( ) );
 static_assert( BotHearingEventsMP( ) );
 static_assert( BotHearingPriorityMP( ) );
 static_assert( BotHearingStrideMP( ) );

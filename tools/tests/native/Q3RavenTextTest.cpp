@@ -632,6 +632,13 @@ void TestArena( ) {
 				   !ArenaRelic( academy, false, 0, 0, 0, "", relic ),
 			   "special pickups honor the non-team and exact ruleset exclusions" );
 	}
+	const arenaPickup_t forceCell	= ArenaEnergyCell( true );
+	const arenaPickup_t blasterCell = ArenaEnergyCell( false );
+	Check( !idStr::Cmp( forceCell.name, "ammo_force" ) && !idStr::Cmp( blasterCell.name, "ammo_blaster" ) &&
+			   !idStr::Cmp( forceCell.model, "models/items/energy_cell.md3" ) &&
+			   !idStr::Cmp( forceCell.model, blasterCell.model ) && forceCell.respawn == 40 &&
+			   blasterCell.respawn == 40 && !forceCell.academyOnly && !blasterCell.academyOnly,
+		   "arena energy cells keep separate ammo pools and the shared pickup model" );
 	const char first[] = "{ map first type team }";
 	Check( ReadArena( first, sizeof( first ) - 1, "ffa_test", false, arena ) && arena.arenaOrder == -1,
 		   "unmatched master list" );

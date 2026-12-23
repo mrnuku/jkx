@@ -3,6 +3,8 @@
 #include "../Dispenser.h"
 #include "../ExPhysics.h"
 #include "AmmoSupply.h"
+#include "../../mp/ai/BotHearing.h"
+#include "../../mp/ItemDefinitions.h"
 
 CLASS_DECLARATION( idEntity, jkxAmmoSupply )
 END_CLASS
@@ -68,6 +70,7 @@ bool jkxAmmoSupply::TouchItem( ) {
 			 !player.PickupArenaItem( spawnArgs ) ) {
 			continue;
 		}
+		jkx::BotPickupSoundMP( i, jkx::arenaItemType_t::AMMO );
 		const char *sound = spawnArgs.GetString( "snd_acquire" );
 		if ( *sound ) {
 			player.StartSoundShader( declManager->FindSound( sound, false ), SND_CHANNEL_ITEM, 0, true, NULL );

@@ -32,6 +32,12 @@ constexpr bool BotHasGoalAmmo( int reserve ) {
 	return reserve > 10;
 }
 
+// Academy's dispenser-only ammo_all has giTag -1. BotHasAssociated
+// cannot read a single ammo pool for it. Never subscript ammo with that tag.
+constexpr bool BotHasAmmoItemMP( int tag, int reserve ) {
+	return tag < 0 || ( tag == 1 && reserve < 0 ) || BotHasGoalAmmo( reserve );
+}
+
 constexpr int BotIdleScore( float weight, int distance ) {
 	// TotalTrailDistance returns -1 for a forbidden leg. Shorter valid
 	// differences only count in whole increments of 10,000 units.

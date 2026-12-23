@@ -1,4 +1,5 @@
 #include "BotHearing.h"
+#include "../ItemDefinitions.h"
 
 namespace jkx {
 // Server-only player-state events. Keep human emitters too, independently
@@ -14,6 +15,17 @@ void ResetBotHearingMP( int slot ) {
 void BotSoundEventMP( int slot, botSoundMP_t event ) {
 	if ( gameLocal.isServer && slot >= 0 && slot < MAX_CLIENTS ) {
 		botHearing[ slot ].AddEvent( event );
+	}
+}
+
+void BotPickupSoundMP( int slot, arenaItemType_t type ) {
+	if ( !gameLocal.isServer || slot < 0 || slot >= MAX_CLIENTS ) {
+		return;
+	}
+	const bool userChoice = type == arenaItemType_t::HOLDABLE || type == arenaItemType_t::TEAM;
+	const bool predict	  = gameLocal.userInfo[ slot ].GetInt( "cg_predictItems" ) != 0;
+	if ( BotPickupEventMP( type == arenaItemType_t::POWERUP, userChoice, predict ) ) {
+		BotSoundEventMP( slot, botSoundMP_t::Other );
 	}
 }
 

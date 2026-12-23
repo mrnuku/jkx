@@ -9,6 +9,13 @@ enum class botSoundMP_t {
 	Attack
 };
 
+// Touch_Item writes successful weapon, ammo, armor and health pickups to
+// playerState even when item prediction is off. Only team items and
+// holdables consult userinfo. Powerups always use an external event.
+constexpr bool BotPickupEventMP( bool powerup, bool holdableOrTeam, bool predictItems ) {
+	return !powerup && ( !holdableOrTeam || predictItems );
+}
+
 struct botHearingMP_t {
 	int			 forceUntil	 = 0;
 	int			 forceRange	 = 0;
@@ -53,6 +60,8 @@ struct botHearingMP_t {
 	}
 };
 
+enum class arenaItemType_t;
+void BotPickupSoundMP( int slot, arenaItemType_t type );
 void ResetBotHearingMP( int slot );
 void BotSoundEventMP( int slot, botSoundMP_t event );
 void BotForceSoundMP( int slot, bool lightning = false );

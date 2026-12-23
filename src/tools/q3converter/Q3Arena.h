@@ -64,6 +64,20 @@ struct arenaNotice_t {
 	idStr text;
 };
 
+struct arenaPickup_t {
+	const char *name;
+	const char *model;
+	int			respawn;
+	const char *flag		= NULL;
+	bool		academyOnly = false;
+};
+
+// Both bg_itemlist tables discourage placing ammo_force, but register
+// the same energy cell model and ammo respawn as ammo_blaster.
+constexpr arenaPickup_t ArenaEnergyCell( bool force ) {
+	return { force ? "ammo_force" : "ammo_blaster", "models/items/energy_cell.md3", 40 };
+}
+
 // Both arena games index the same CG_Holocron model table by Force power.
 struct arenaRelic_t {
 	int			power;

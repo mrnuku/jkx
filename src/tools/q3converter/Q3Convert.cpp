@@ -13315,15 +13315,7 @@ static bool PublishArenaDecl( const idStr &path, const idStr &text, idStrList &o
 // Outcast and Academy MP bg_itemlist. Keep the retail identity for bot goal association.
 static bool ExportArenaItems( const bspView_t &bsp, const char *base, const char *stem, idStr &output,
 							  idStrList &owned ) {
-	struct pickup_t {
-		const char *name;
-		const char *model;
-		int			respawn;
-		const char *flag = NULL;
-		bool		academyOnly = false;
-	};
-
-	static const pickup_t pickups[] = {
+	static const arenaPickup_t pickups[] = {
 		{ "item_medpak_instant", "models/map_objects/mp/medpac.md3", 30 },
 		{ "item_shield_sm_instant", "models/map_objects/mp/psd_sm.md3", 20 },
 		{ "item_shield_lrg_instant", "models/map_objects/mp/psd.md3", 20 },
@@ -13367,7 +13359,8 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, const char
 		{ "weapon_bowcaster", "models/jk2/bowcaster_world.md5mesh", 5 },
 		{ "weapon_repeater", "models/jk2/repeater_world.md5mesh", 5 },
 		{ "weapon_flechette", "models/jk2/flechette_world.md5mesh", 5 },
-		{ "ammo_blaster", "models/items/energy_cell.md3", 40 },
+		ArenaEnergyCell( true ),
+		ArenaEnergyCell( false ),
 		{ "ammo_powercell", "models/items/power_cell.md3", 40 },
 		{ "ammo_metallic_bolts", "models/items/metallic_bolts.md3", 40 },
 		{ "team_CTF_redflag", "models/flags/r_flag.md3", 0, "mp_ctf_marine_flag" },
@@ -13449,7 +13442,7 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, const char
 				continue;
 			}
 		}
-		for ( const pickup_t &item : pickups ) {
+		for ( const arenaPickup_t &item : pickups ) {
 			if ( ( item.academyOnly && !outputNamespace.academy ) ||
 				 ( flagClass ? idStr::Icmp( flagClass, item.name ) != 0 : !entities.Equal( *type, item.name ) ) ) {
 				continue;

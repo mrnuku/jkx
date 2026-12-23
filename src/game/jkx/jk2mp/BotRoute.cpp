@@ -238,14 +238,17 @@ bool BotHasAssociated( jkxMultiplayerPlayer &player, const waypoint_t &wp ) {
 		return player.BotState( ).sentry;
 	}
 	const bool academy = player.GetGameTitle( ) == jkx::GAME_JK3;
-	const int  slot	   = player.ArenaItemSlot( kind, academy );
-	if ( slot < 0 ) {
+	const jkx::arenaItemDef_t *definition = jkx::FindItemMP( kind, academy );
+	if ( !definition ) {
 		return true;
 	}
-	if ( kind[ 0 ] == 'w' ) {
-		return ( player.inventory.weapons & ( 1 << slot ) ) != 0;
+	const int slot = definition->slot[ academy ];
+	if ( definition->type == jkx::arenaItemType_t::AMMO ) {
+		const int tag	  = definition->tag[ academy ];
+		const int reserve = tag == 1 ? player.ForceAmmoMP( ) : slot >= 0 ? player.WeaponReserve( slot ) : 0;
+		return jkx::BotHasAmmoItemMP( tag, reserve );
 	}
-	return jkx::BotHasGoalAmmo( player.WeaponReserve( slot ) );
+	return slot < 0 || ( player.inventory.weapons & ( 1 << slot ) ) != 0;
 }
 
 static int JumpRankMP( const idPlayer *self ) {

@@ -7,6 +7,15 @@ namespace jkx {
 const arenaItemDef_t *FindItemMP( const char *classname, bool academy );
 bool InhibitArenaPickup( const char *name );
 
+// AMMO_FORCE is inventory, independent of the Force power meter. Stock
+// ammo_types occupies 0..11 of the sixteen native owner snapshot pools.
+constexpr int forceAmmoPoolMP = 12;
+constexpr int forceAmmoMaxMP  = 100;
+
+constexpr bool CanGrabForceAmmoMP( int reserve ) {
+	return reserve >= 0 && reserve < forceAmmoMaxMP;
+}
+
 // Outcast G_SpawnItem registers the pickup before FinishSpawningItem
 // applies the weapon mask. Academy tests the mask first. Both register
 // ammunition and deployables before saber-only play removes them.
