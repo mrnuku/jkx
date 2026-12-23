@@ -157,8 +157,16 @@ def runner_media(game, stem):
 
 def scene_audio(game, stem):
     """Stage the native scene's trigger and ambient shaders and their resolved samples together."""
+    yield from objective_audio(game, stem, "jk3")
     for pattern in (f"sound/jk3/{stem}_trigger_*.wav", f"sound/jk3_{stem}_triggers.sndshd",
                     f"sound/jk3/{stem}_ambient_*.wav", f"sound/jk3_{stem}_ambient_*.sndshd"):
+        for path in game.glob(pattern):
+            yield path.relative_to(game).as_posix()
+
+
+def objective_audio(game, stem, title):
+    """Keep local announcer shaders and samples together for Saga and Siege."""
+    for pattern in (f"sound/{title}/{stem}_objective_cue_*.wav", f"sound/{title}_{stem}_objective_cue_*.sndshd"):
         for path in game.glob(pattern):
             yield path.relative_to(game).as_posix()
 

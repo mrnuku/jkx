@@ -626,8 +626,9 @@ void TestArena( ) {
 			   !scenario.team && !scenario.deathmatch && !scenario.duel,
 		   "Siege mode registration" );
 	const char mission[] =
-		"Unknown { Nested { Teams { team1 Wrong } } } "
-		"@Attack { UseTeam \"A\" Timed 1800 RequiredObjectives 6 Objective1 { final -1 target \"start\" } "
+		"Unknown { Nested { Teams { team1 Wrong } } } preround_state 1 roundbegin_target droidhead "
+		"@Attack { UseTeam \"A\" Timed 1800 RequiredObjectives 6 Objective1 { final -1 target \"start\" "
+		"message_team1 \"@SIEGE_3_KOR_DS_LOST\" sound_team2 \"sound/chars/protocol/misc/siege6.mp3\" } "
 		"Objective1 { target wrong } Display { Objective6 { final 0 } } "
 		"Objective6 { final 1 } roundover_target end }\n"
 		"Teams { team1 @Attack team2 @Defense } Teams { team1 Wrong } @Attack { UseTeam Wrong }\n"
@@ -639,6 +640,34 @@ void TestArena( ) {
 			   scenario.sides[ 0 ].objectives[ 5 ].final == 1 && scenario.sides[ 0 ].roundTarget == "end" &&
 			   scenario.sides[ 1 ].theme == "B" && scenario.sides[ 1 ].objectives[ 0 ].final == 0,
 		   "Siege objective groups" );
+	Check( scenario.preroundState == 1 && scenario.roundBeginTarget == "droidhead" &&
+			   scenario.sides[ 0 ].objectives[ 0 ].message[ 0 ] == "#str_91150081" &&
+			   scenario.sides[ 0 ].objectives[ 0 ].sound[ 1 ] == "sound/chars/protocol/misc/siege6.mp3",
+		   "Siege start and recipient-specific objective cues" );
+	const char sagaListing[] = "{ map old longname Old type saga }";
+	const char sagaText[] =
+		"Rebel { lostround \"Mission failed.\" } Imperial { RequiredObjectives 2 attackers 1 "
+		"wonround \"Well done!\" roundover_sound_wewon \"sound/win.wav\" "
+		"Objective1 { target open final -1 message_rebel \"Defend the gate\" sound_imperial \"sound/go.wav\" } "
+		"Objective3 { final 1 } }";
+	arena_t saga;
+	arena_t unsupported;
+	Check( ReadArena( sagaListing, sizeof( sagaListing ) - 1, "old", false, saga ) && saga.saga && saga.Playable( ) &&
+			   !saga.siege && ReadArena( sagaListing, sizeof( sagaListing ) - 1, "old", true, unsupported ) &&
+			   !unsupported.saga && !unsupported.Playable( ) &&
+			   !ReadSaga( sagaText, sizeof( sagaText ) - 1, unsupported ),
+		   "Saga is an Outcast multiplayer mode" );
+	Check( ReadSaga( sagaText, sizeof( sagaText ) - 1, saga ) && saga.sides[ 0 ].required == 2 &&
+			   saga.sides[ 0 ].attackers == 1 && saga.sides[ 0 ].objectives[ 0 ].target == "open" &&
+			   saga.sides[ 0 ].objectives[ 0 ].final == -1 && saga.sides[ 0 ].objectives[ 2 ].final == 1 &&
+			   saga.sides[ 1 ].roundMessage[ 1 ] == "Mission failed." &&
+			   saga.sides[ 0 ].roundMessage[ 0 ] == "Well done!" &&
+			   saga.sides[ 0 ].roundSound[ 0 ] == "sound/win.wav" &&
+			   saga.sides[ 0 ].objectives[ 0 ].message[ 1 ] == "Defend the gate" &&
+			   saga.sides[ 0 ].objectives[ 0 ].sound[ 0 ] == "sound/go.wav",
+		   "Saga uses Imperial then Rebel regardless of file order and accepts sparse objectives" );
+	Check( !ReadSaga( sagaText, sizeof( sagaText ) - 2, saga ) && !ReadSaga( sagaText, 8192, saga ),
+		   "Saga rejects an unterminated group or a full-size input buffer" );
 	TestSiegeProfiles( scenario );
 	Check( !ReadSiege( mission, sizeof( mission ) - 2, scenario ) &&
 			   !ReadSiege( mission, sizeof( mission ) - 1, arena ),

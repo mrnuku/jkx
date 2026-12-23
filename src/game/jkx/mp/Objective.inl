@@ -46,10 +46,14 @@ void idMultiplayerGame::CompleteObjectiveMP( int side, int objective, idEntity *
 			AddPlayerScore( player, points );
 		}
 	}
+	const idPlayer *actor =
+		activator && activator->IsType( idPlayer::Type ) ? static_cast<idPlayer *>( activator ) : NULL;
+	const int slot =
+		actor ? jkx::ObjectiveActivatorMP( objectiveRoundEnded, actor->team == team, actor->entityNumber ) : -1;
 	if ( objectiveRoundEnded ) {
 		AddTeamScore( team, 1 );
-		CenterPrint( -1, "#str_41333", CPARM_TEAM, team, false );
+		CenterPrint( -1, "#str_41333", CPARM_TEAM, team, CPARM_INT, jkx::ObjectiveNoticeMP( 0, slot ), false );
 	} else {
-		CenterPrint( -1, "#str_233564", CPARM_TEAM, team, CPARM_INT, objective, false );
+		CenterPrint( -1, "#str_233564", CPARM_TEAM, team, CPARM_INT, jkx::ObjectiveNoticeMP( objective, slot ), false );
 	}
 }

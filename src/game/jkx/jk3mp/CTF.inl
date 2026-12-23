@@ -3,12 +3,15 @@
 #include "../mp/ArenaStart.h"
 
 namespace jkx {
-static idPlayerStart *SelectRandomTeamSpawnPoint( idPlayer *player, const idList<idPlayerStart *> &starts,
-												  bool siege ) {
+static idPlayerStart *SelectRandomTeamSpawnPoint( idPlayer *player, const idList<idPlayerStart *> &starts, bool siege,
+												  bool saga ) {
 	const char *role = player->team == TEAM_MARINE
 						   ? ( player->useInitialSpawns ? "team_CTF_redplayer" : "team_CTF_redspawn" )
 						   : ( player->useInitialSpawns ? "team_CTF_blueplayer" : "team_CTF_bluespawn" );
-	if ( siege ) {
+	if ( saga ) {
+		// SelectSagaSpawnPoint uses the same side for initial and repeat spawns.
+		role = player->team == TEAM_MARINE ? "info_player_imperial" : "info_player_rebel";
+	} else if ( siege ) {
 		role = SiegeSpawnRole( player->team );
 	}
 	// Raven SelectRandomTeamSpawnPoint filters disabled Siege starts because several
@@ -46,7 +49,10 @@ static idPlayerStart *SelectRandomTeamSpawnPoint( idPlayer *player, const idList
 	const int	   count  = SiegeStartCount( available.Num( ), matches );
 	idPlayerStart *chosen = count ? available[ gameLocal.random.RandomInt( count ) ] : first;
 	if ( chosen && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
-		gameLocal.Printf( "JKX_%s_START slot=%d team=%d role=%s entity=%s candidates=%d\n", siege ? "SIEGE" : "CTF",
+		gameLocal.Printf( "JKX_%s_START slot=%d team=%d role=%s entity=%s candidates=%d\n",
+						  saga	  ? "SAGA"
+						  : siege ? "SIEGE"
+								  : "CTF",
 						  player->entityNumber, player->team, role, chosen->GetName( ), available.Num( ) );
 	}
 	return chosen;

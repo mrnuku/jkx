@@ -66,7 +66,8 @@ static bool VoteArenaIndexMP( const mpMapDatabase &maps, int index, int mode ) {
 	// mode listed by the source .arena, not just a playable layout.
 	return map && map->GetBool( MPGameTypeName( mode ) ) &&
 		   jkx::ParseGameTitle( map->GetString( "title" ) ) == gameLocal.gameTitle &&
-		   jkx::SameArenaRuleMP( mode == GAME_TDM, jkx::SiegeJK3MP( ), map->GetBool( "Siege" ) );
+		   jkx::SameArenaRuleMP( mode == GAME_TDM, gameLocal.mpGame.ObjectiveRoundMP( ),
+								 map->GetBool( gameLocal.gameTitle == jkx::GAME_JK2 ? "Saga" : "Siege" ) );
 }
 
 static const char *VoteArenaTokenMP( const char *token ) {

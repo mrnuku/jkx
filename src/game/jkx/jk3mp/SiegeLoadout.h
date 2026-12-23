@@ -17,6 +17,15 @@ constexpr int SiegeClassSlot( int count, int requested, bool spectator ) {
 	return requested > 0 && requested <= count ? requested : 1;
 }
 
+// A class command needs an exact match, unlike the default class chosen at spawn.
+constexpr int SiegeRequestedSideJK3MP( int first, int second ) {
+	return first ? 1 : second ? 2 : 0;
+}
+
+constexpr bool SiegeClassDeathJK3MP( bool startedSpectating, bool spectating, int health ) {
+	return !startedSpectating && !spectating && health > 0;
+}
+
 struct siegeHoldables_t {
 	bool seeker;
 	bool shield;

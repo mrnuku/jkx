@@ -19,6 +19,7 @@ static bool StartExcludedMP( idPlayer *player, const idPlayerStart &spot ) {
 static idPlayerStart *CollectArenaStarts( idPlayer *player, const char *role, bool siege, bool teamPool,
 										  const idVec3 &avoid, spectatorStarts_t &starts, idPlayerStart *&marked ) {
 	idPlayerStart *first = NULL;
+	const bool	   saga	 = teamPool && !siege && gameLocal.mpGame.ObjectiveRoundMP( );
 	// Scan aliases together so equal distances and the first marked start
 	// follow the authored order, including on maps mixing both spellings.
 	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity; entity = entity->spawnNode.Next( ) ) {
@@ -26,6 +27,11 @@ static idPlayerStart *CollectArenaStarts( idPlayer *player, const char *role, bo
 			continue;
 		}
 		idPlayerStart *spot = static_cast<idPlayerStart *>( entity );
+		// Saga aliases are ordinary starts only outside Saga. A missing
+		// side must retry true DM spots, never the opposing side's base.
+		if ( saga && spot->spawnArgs.FindKey( "arena_start" ) ) {
+			continue;
+		}
 		if ( role ? idStr::Icmp( role, spot->GetEntityDefName( ) ) != 0 : !OrdinaryStartMP( *spot, siege ) ) {
 			continue;
 		}

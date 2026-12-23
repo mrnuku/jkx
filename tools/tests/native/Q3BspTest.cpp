@@ -1359,7 +1359,9 @@ static void TestEntities( ) {
 			   !GiveOnlyItem( mixedEntities, "unknown" ),
 		   "Only target_give items suppress respawn" );
 	const char *const maps[] = { outcastEntry, academyEntry, arenaText, academyText };
-	Check( academyTargetCount == 81 && AcademyTargetString( "@siege_korr_loc_10" ) == 91150080 &&
+	Check( academyTargetCount == 119 && AcademyTargetString( "@siege_korr_loc_10" ) == 91150080 &&
+			   AcademyTargetString( "@SIEGE_3_KOR_DS_LOST" ) == 91150081 &&
+			   AcademyTargetString( "@SIEGE_HOTH_REBEL_OBJ_1_WIN" ) == 91150118 &&
 			   AcademyTargetString( "@siege_hoth_loc_1" ) == 91150059 &&
 			   AcademyTargetString( "@siege_dese_print_1" ) == 91150000 &&
 			   AcademyTargetString( "@SIEGE_HOTH_PRINT_8" ) == 91150018 &&

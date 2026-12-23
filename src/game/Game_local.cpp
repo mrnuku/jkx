@@ -80,6 +80,7 @@ idCVar gamename( "gamename", game_name.string, CVAR_GAME | CVAR_SERVERINFO | CVA
 #include "ai/AI.h"
 #include "jkx/ai/Jedi.h"
 #include "jkx/weapon/Disruptor.inl"
+#include "jkx/jk3mp/SiegeAdmission.inl"
 #include "jkx/jk3mp/Concussion.h"
 #include "ai/AI_Manager.h"
 #include "ai/AAS_tactical.h"
@@ -1953,6 +1954,14 @@ const idDict* idGameLocal::SetUserInfo( int clientNum, const idDict &userInfo, b
 		const bool				 arena =
 			!isClient && ( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP );
 		idDict &accepted = idGameLocal::userInfo[ clientNum ];
+		const bool siegeChange =
+			arena && variant == jkx::gameVariant_t::JK3MP && isServer && entities[ clientNum ] &&
+			entities[ clientNum ]->IsType( jkxMultiplayerPlayer::Type ) && accepted.GetNumKeyVals( ) &&
+			userInfo.FindKey( "siegeclass" ) &&
+			idStr::Icmp( accepted.GetString( "siegeclass" ), userInfo.GetString( "siegeclass" ) ) &&
+			!botManager.IsBot( clientNum ) && mpGame.IsInGame( clientNum ) && jkx::SiegeJK3MP( ) &&
+			!mpGame.IsManagedMatch( ) && !mpGame.IsArenaCampaignMatch( );
+		const idStr	   previousClass = siegeChange ? accepted.GetString( "siegeclass", "none" ) : "";
 		const bool	   logInfo	= jkx::LogClientInfoJK3MP( variant, isClient, jkx::g_logClientInfo.GetBool( ) );
 		mpModLogLine_t previous;
 		if ( logInfo ) {
@@ -2093,7 +2102,12 @@ const idDict* idGameLocal::SetUserInfo( int clientNum, const idDict &userInfo, b
 // jnewquist: Use accessor for static class type 
 		if ( entities[ clientNum ] && entities[ clientNum ]->IsType( idPlayer::GetClassType() ) ) {
 // RAVEN END
-			modifiedInfo |= static_cast<idPlayer *>( entities[ clientNum ] )->UserInfoChanged();
+if ( siegeChange ) {
+	jkx::ChangeSiegeClassJK3MP( *static_cast<idPlayer *>( entities[ clientNum ] ), accepted, previousClass );
+	modifiedInfo = true;
+} else {
+	modifiedInfo |= static_cast<idPlayer *>( entities[ clientNum ] )->UserInfoChanged( );
+}
 		}
 
 		if ( !isClient ) {
@@ -8914,6 +8928,7 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 			const idDict *mapDecl = MultiplayerResolveMapDecl( serverInfo.GetString( "si_map" ) );
 			if ( mapDecl ) {
 				jkx::RegisterSiegeItems( registered, *mapDecl );
+				jkx::PrecacheSiegeSabersJK3MP( *mapDecl );
 			} else {
 				Warning( "Cannot precache Siege classes for unknown map '%s'", serverInfo.GetString( "si_map" ) );
 			}
@@ -11347,9 +11362,11 @@ idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 	if ( ( academy || GameVariant( ) == jkx::gameVariant_t::JK2MP ) &&
 		 ( gameType == GAME_DM || gameType == GAME_TDM || gameType == GAME_DUEL || gameType == GAME_CTF ) ) {
 		const bool siege	= jkx::SiegeJK3MP( );
-		const bool teamPool = siege || gameType == GAME_CTF;
+		const bool saga		= !academy && mpGame.ObjectiveRoundMP( );
+		const bool teamPool = saga || siege || gameType == GAME_CTF;
 		if ( teamPool ) {
-			idPlayerStart *spot		 = jkx::SelectRandomTeamSpawnPoint( player, teamSpawnSpots[ player->team ], siege );
+			idPlayerStart *spot = jkx::SelectRandomTeamSpawnPoint(
+				player, saga ? spawnSpots : teamSpawnSpots[ player->team ], siege, saga );
 			player->useInitialSpawns = false;
 			if ( spot ) {
 				return spot;

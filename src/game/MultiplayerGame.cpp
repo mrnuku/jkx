@@ -23,6 +23,7 @@
 #include "jkx/mp/ArenaScore.h"
 #include "jkx/mp/ArenaResult.h"
 #include "jkx/jk3mp/Siege.h"
+#include "jkx/jk3mp/SiegeSpawn.h"
 #include "mp/Duel.h"
 #include "jkx/jk3mp/DuelDisconnect.inl"
 #include "jkx/jk3mp/DuelSettings.h"
@@ -10694,6 +10695,9 @@ bool idMultiplayerGame::TeamsImbalancedForMatchStart( const int teamCounts[ TEAM
 
 bool idMultiplayerGame::CanEnterMatchCountdown( void ) const {
 	if ( !matchSessionOperational ) {
+		return false;
+	}
+	if ( SiegeRoundJK3MP( ) && !SiegeTeamsReadyJK3MP( ) ) {
 		return false;
 	}
 
@@ -27122,12 +27126,15 @@ static idStr MPFormatLocalizedTemplate( const char *tmpl, const char *p1, const 
 	return out;
 }
 
+#include "jkx/mp/ObjectiveNotice.inl"
+
 static idStr MPFormatNotice( const char *strId, int type1, int parm1, int type2, int parm2 ) {
-	const char *localized = common->GetLocalizedString( strId );
 	if ( type1 == idMultiplayerGame::CPARM_TEAM && type2 == idMultiplayerGame::CPARM_INT &&
-		 !idStr::Icmp( strId, "#str_233564" ) ) {
-		return va( "%s  %s  %d", MPFormatCenterPrintParm( type1, parm1 ), localized, parm2 );
+		 ( !idStr::Icmp( strId, "#str_233564" ) || !idStr::Icmp( strId, "#str_41333" ) ) &&
+		 gameLocal.mpGame.ObjectiveRoundMP( ) ) {
+		return jkx::ObjectiveMessageMP( parm1, parm2 );
 	}
+	const char *localized = common->GetLocalizedString( strId );
 	return MPFormatLocalizedTemplate( localized, MPFormatCenterPrintParm( type1, parm1 ),
 									  MPFormatCenterPrintParm( type2, parm2 ) );
 }
@@ -27136,6 +27143,9 @@ static void MPShowCenterPrint( idPlayer *local, const idStr &notice, bool persis
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_CENTER_PRINT slot=%d team=%d spectator=%d notice=%s\n", local->entityNumber, local->team,
 						  local->wantSpectate, notice.c_str( ) );
+	}
+	if ( notice.IsEmpty( ) && type1 == idMultiplayerGame::CPARM_TEAM && type2 == idMultiplayerGame::CPARM_INT ) {
+		return;
 	}
 	const bool plain  = type1 == idMultiplayerGame::CPARM_NONE && type2 == idMultiplayerGame::CPARM_NONE;
 	const bool paired = type1 == idMultiplayerGame::CPARM_CLIENT && type2 == idMultiplayerGame::CPARM_CLIENT;
@@ -27639,12 +27649,65 @@ bool idMultiplayerGame::EnterArenaFollow( idPlayer *player ) {
 	return player->spectating;
 }
 
+bool idMultiplayerGame::SiegeRoundJK3MP( ) const {
+	return gameLocal.isServer && jkx::SiegeJK3MP( ) && ArenaTeamsMP( );
+}
+
+static int SiegeDesiredTeamJK3MP( const idPlayer &player ) {
+	// UserInfoChanged commits latchedTeam only after server admission and
+	// team balance checks. Never reparse ui_team when releasing the wave.
+	return jkx::SiegeDesiredTeamJK3MP( !player.IsFakeClient( ) && gameLocal.mpGame.IsInGame( player.entityNumber ),
+									   player.wantSpectate, player.latchedTeam );
+}
+
+bool idMultiplayerGame::SiegeTeamsReadyJK3MP( ) const {
+	int sides[ TEAM_MAX ] = { };
+	for ( int i = 0; i < gameLocal.numClients; i++ ) {
+		const idPlayer *player = gameLocal.GetClientByNum( i );
+		if ( player ) {
+			const int side = SiegeDesiredTeamJK3MP( *player );
+			if ( side != TEAM_NONE ) {
+				++sides[ side ];
+			}
+		}
+	}
+	return jkx::SiegeTeamsReadyJK3MP( sides[ TEAM_MARINE ], sides[ TEAM_STROGG ] );
+}
+
+void idMultiplayerGame::SiegeRespawnJK3MP( idPlayer &player ) {
+	const int side = SiegeDesiredTeamJK3MP( player );
+	if ( side == TEAM_NONE ) {
+		player.ServerSpectate( true );
+		return;
+	}
+	// SetTeamQuick skips the ordinary team-change kill. The native restart
+	// has put both active players and waiting recruits into spectator view.
+	// Commit the accepted side before selecting the spawn and class.
+	player.team = side;
+	player.ServerSpectate( false );
+}
+
+void idMultiplayerGame::SiegeBeginRoundJK3MP( ) {
+	const idDict *map	 = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
+	const idStr	  target = map ? map->GetString( "siege_roundbegin_target" ) : "";
+	if ( gameLocal.world && !target.IsEmpty( ) ) {
+		// SiegeBeginRound has no player activator. Dispatch only after
+		// every starting class and the new objective state are installed.
+		gameLocal.world->ActivateNamedTargets( target, gameLocal.world->GetName( ), gameLocal.world );
+	}
+}
+
 /*
 ================
-idMultiplayerGame::CheckSpawns
+idMultiplayerGame::CheckRespawns
 ================
 */
 void idMultiplayerGame::CheckRespawns( idPlayer *spectator ) {
+	const bool preround =
+		gameState && ( gameState->GetMPGameState( ) == WARMUP || gameState->GetMPGameState( ) == COUNTDOWN );
+	const idDict *map =
+		preround && SiegeRoundJK3MP( ) ? MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) ) : NULL;
+	const bool waiting = map && !map->GetInt( "siege_preround_state" );
 	for( int i = 0 ; i < gameLocal.numClients ; i++ ) {
 		idEntity *ent = gameLocal.entities[ i ];
 		
@@ -27653,6 +27716,13 @@ void idMultiplayerGame::CheckRespawns( idPlayer *spectator ) {
 		}
 
 		idPlayer *p = static_cast<idPlayer *>(ent);
+
+		if ( waiting && !p->wantSpectate ) {
+			if ( !p->spectating ) {
+				p->ServerSpectate( true );
+			}
+			continue;
+		}
 
 		// The Arena campaign has exactly one human and they are a combatant for
 		// the whole match. Several independent policy layers can put them in

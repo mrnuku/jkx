@@ -2,6 +2,9 @@
 
 ## Campaign movement and multiplayer
 
+- Academy Siege waits for both teams and starts a five-second countdown. Changing `siegeclass` during play now checks the requested team and replaces the old kit on respawn. Reconvert Siege arenas to include team-specific objective messages and announcer sounds.
+- The Outcast arena converter now recognizes custom Saga definitions and faction starts. A Saga map needs its matching `.saga` file.
+
 - Outcast CTF now awards flag captures, assists and defense using Outcast rules. In both games, pausing a match keeps the remaining assist time intact. Academy teammates can still earn separate assists for returning a flag and stopping its carrier.
 
 - Casual FFA servers can select Holocron with `si_jkRules 1` or Jedi Master with `si_jkRules 2` before loading a map. Use `0` for standard FFA. Reconvert arenas to import their original pickup locations. Holocron requires a map with holocrons. Academy can place a missing Master saber at a deathmatch start, following OpenJK. Update both clients and server for Academy multiplayer and special Outcast matches.
