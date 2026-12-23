@@ -159,7 +159,10 @@ static void ConfigureSabersJK3MP( idPlayer &player, const idDict &info, saberSty
 	const int	  old	= args.GetInt( "mp_sabers" );
 	const bool	  siege = SiegeJK3MP( );
 	const int	  slot	= args.GetInt( "siege_class_slot" );
-	const int	  side	= player.team == TEAM_MARINE ? 1 : player.team == TEAM_STROGG ? 2 : 0;
+	const int	  side	= siege && slot				   ? args.GetInt( "siege_class_side" )
+						  : player.team == TEAM_MARINE ? 1
+						  : player.team == TEAM_STROGG ? 2
+													   : 0;
 	const idDict *map =
 		siege && slot && side ? MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) ) : NULL;
 	const idStr key	  = va( "siege%d_class%d_", side, slot );

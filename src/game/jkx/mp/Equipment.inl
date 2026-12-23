@@ -168,7 +168,11 @@ void jkxMultiplayerPlayer::RestoreEquipmentMP( ) {
 		hasAmmoDispenser	= ( flags & 16 ) != 0;
 		hasDispenser		= hasHealthDispenser || hasAmmoDispenser;
 		spawnArgs.SetBool( "has_eweb", ( flags & 32 ) != 0 );
-		spawnArgs.SetBool( "siege_fast_regen", ( flags & 1024 ) != 0 );
+		// Once the class snapshot arrives its map profile owns regeneration.
+		// An older equipment event may still be waiting for this life.
+		if ( spawnArgs.GetInt( "siege_class_index", "-1" ) < 0 ) {
+			spawnArgs.SetBool( "siege_fast_regen", ( flags & 1024 ) != 0 );
+		}
 		predicted.jetpack	= current ? equipment.pack : jkx::jetpack_t( );
 		const bool previous = predicted.cloak.active;
 		predicted.cloak		= current ? equipment.cloak : jkx::cloak_t( );

@@ -1,5 +1,6 @@
 #include "Siege.h"
 #include "SiegeLoadout.h"
+#include "SnapshotOwner.h"
 #include "SiegeWeapons.h"
 #include "ForceAllocation.h"
 
@@ -13,6 +14,85 @@ struct siegeLoadout_t {
 	int			  slot = 0;
 	int			  side = 0;
 };
+
+static bool InstallSiegeClassJK3MP( jkxMultiplayerPlayer &player, siegeLoadout_t &loadout ) {
+	loadout.key		  = va( "siege%d_class%d_", loadout.side, loadout.slot );
+	const char *name  = loadout.map->GetString( loadout.key + "name" );
+	const int	index = loadout.map->GetInt( loadout.key + "index", "-1" );
+	if ( !name[ 0 ] || index < 0 ) {
+		return false;
+	}
+	player.spawnArgs.Set( "siege_class", name );
+	player.spawnArgs.SetInt( "siege_class_side", loadout.side );
+	player.spawnArgs.SetInt( "siege_class_slot", loadout.slot );
+	player.spawnArgs.SetInt( "siege_saber_stance", loadout.map->GetInt( loadout.key + "saberStance" ) );
+	player.spawnArgs.SetInt( "siege_class_index", index );
+	player.spawnArgs.SetInt( "siege_start_health", loadout.map->GetInt( loadout.key + "startHealth" ) );
+	player.spawnArgs.SetInt( "siege_start_armor", loadout.map->GetInt( loadout.key + "startArmor" ) );
+	player.spawnArgs.SetBool( "siege_heavy_melee", loadout.map->GetBool( loadout.key + "heavyMelee" ) );
+	player.spawnArgs.SetBool( "siege_more_saber_damage", loadout.map->GetBool( loadout.key + "moreSaberDamage" ) );
+	player.spawnArgs.SetBool( "siege_fast_regen", loadout.map->GetBool( loadout.key + "fastForceRegen" ) );
+	const int maxHealth = loadout.map->GetInt( loadout.key + "maxHealth" );
+	player.spawnArgs.SetInt( "maxhealth", maxHealth > 0 ? maxHealth : 100 );
+	player.spawnArgs.SetInt( "maxarmor", loadout.map->GetInt( loadout.key + "maxArmor" ) );
+	return true;
+}
+
+static void ClearSiegeIdentityJK3MP( jkxMultiplayerPlayer &player ) {
+	player.spawnArgs.Delete( "siege_class" );
+	player.spawnArgs.Delete( "siege_double_ammo" );
+	player.spawnArgs.Delete( "siege_heavy_melee" );
+	player.spawnArgs.Delete( "siege_more_saber_damage" );
+	player.spawnArgs.Delete( "siege_fast_regen" );
+	player.spawnArgs.Delete( "siege_class_side" );
+	player.spawnArgs.Delete( "siege_class_slot" );
+	player.spawnArgs.Delete( "siege_saber_stance" );
+	player.spawnArgs.SetInt( "siege_class_index", -1 );
+	player.spawnArgs.Delete( "siege_start_health" );
+	player.spawnArgs.Delete( "siege_start_armor" );
+	const idDict *definition =
+		gameLocal.FindEntityDefDict( jkx::MultiplayerPlayerDefinition( gameLocal.GameVariant( ) ), false );
+	player.inventory.maxHealth = definition ? definition->GetInt( "maxhealth", "100" ) : 100;
+	player.inventory.maxarmor  = definition ? definition->GetInt( "maxarmor", "100" ) : 100;
+	player.spawnArgs.SetInt( "maxhealth", player.inventory.maxHealth );
+	player.spawnArgs.SetInt( "maxarmor", player.inventory.maxarmor );
+}
+
+static int ActiveSiegeOwnerJK3MP( const jkxMultiplayerPlayer &player ) {
+	if ( player.spectating || player.spawnArgs.GetInt( "siege_class_index", "-1" ) < 0 ) {
+		return 0;
+	}
+	return SiegeOwnerJK3MP( player.spawnArgs.GetInt( "siege_class_side" ),
+							player.spawnArgs.GetInt( "siege_class_slot" ) );
+}
+
+// ClientSpawn preserves the approved class across its player reset. Restore
+// that identity before replay without granting its starting kit a second time.
+static void RestoreSiegeOwnerJK3MP( jkxMultiplayerPlayer &player, int owner, bool doubled, int alignment ) {
+	siegeOwnerJK3MP_t selected = SiegeClassJK3MP( owner );
+	if ( player.spectating ) {
+		selected = { };
+	}
+	const bool previous = player.spawnArgs.GetInt( "siege_class_index", "-1" ) >= 0;
+	if ( selected.slot && ActiveSiegeOwnerJK3MP( player ) != owner ) {
+		siegeLoadout_t loadout;
+		loadout.map		= MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
+		loadout.side	= selected.side;
+		loadout.slot	= selected.slot;
+		const int count = loadout.map ? loadout.map->GetInt( va( "siege%d_classCount", loadout.side ) ) : 0;
+		if ( count > 16 || loadout.slot > count || !InstallSiegeClassJK3MP( player, loadout ) ) {
+			selected = { };
+		}
+	}
+	if ( selected.slot ) {
+		player.inventory.maxHealth = player.spawnArgs.GetInt( "maxhealth", "100" );
+		player.inventory.maxarmor  = player.spawnArgs.GetInt( "maxarmor" );
+	} else if ( previous ) {
+		ClearSiegeIdentityJK3MP( player );
+	}
+	player.spawnArgs.SetBool( "siege_double_ammo", selected.slot && doubled );
+	player.spawnArgs.SetInt( "force_side", selected.slot ? 0 : alignment );
+}
 
 static siegeLoadout_t SiegeLoadoutJK3MP( jkxMultiplayerPlayer &player ) {
 	if ( !gameLocal.isServer || !SiegeJK3MP( ) ) {
@@ -41,45 +121,17 @@ static siegeLoadout_t SiegeLoadoutJK3MP( jkxMultiplayerPlayer &player ) {
 	if ( !loadout.slot ) {
 		return { };
 	}
-	loadout.key		  = va( "siege%d_class%d_", loadout.side, loadout.slot );
-	const char *name  = loadout.map->GetString( loadout.key + "name" );
-	const int	index = loadout.map->GetInt( loadout.key + "index", "-1" );
-	if ( !name[ 0 ] || index < 0 ) {
+	if ( !InstallSiegeClassJK3MP( player, loadout ) ) {
 		return { };
 	}
-	player.spawnArgs.Set( "siege_class", name );
-	player.spawnArgs.SetInt( "siege_class_slot", loadout.slot );
-	player.spawnArgs.SetInt( "siege_saber_stance", loadout.map->GetInt( loadout.key + "saberStance" ) );
-	player.spawnArgs.SetInt( "siege_class_index", index );
-	player.spawnArgs.SetInt( "siege_start_health", loadout.map->GetInt( loadout.key + "startHealth" ) );
-	player.spawnArgs.SetInt( "siege_start_armor", loadout.map->GetInt( loadout.key + "startArmor" ) );
-	player.spawnArgs.SetBool( "siege_heavy_melee", loadout.map->GetBool( loadout.key + "heavyMelee" ) );
-	player.spawnArgs.SetBool( "siege_more_saber_damage", loadout.map->GetBool( loadout.key + "moreSaberDamage" ) );
-	player.spawnArgs.SetBool( "siege_fast_regen", loadout.map->GetBool( loadout.key + "fastForceRegen" ) );
-	const int maxHealth = loadout.map->GetInt( loadout.key + "maxHealth" );
-	player.spawnArgs.SetInt( "maxhealth", maxHealth > 0 ? maxHealth : 100 );
-	player.spawnArgs.SetInt( "maxarmor", loadout.map->GetInt( loadout.key + "maxArmor" ) );
 	return loadout;
 }
 
-static bool HasClassPowersJK3MP( const jkxMultiplayerPlayer &player ) {
-	if ( !SiegeJK3MP( ) || player.spectating || ( player.team != TEAM_MARINE && player.team != TEAM_STROGG ) ) {
-		return false;
-	}
-	if ( gameLocal.isServer ) {
-		return player.spawnArgs.GetInt( "siege_class_index", "-1" ) >= 0;
-	}
-	// The snapshot carries the ranks themselves. Active members of a
-	// class-bearing team have neutral alignment, independent of the slot.
-	const idDict *map = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
-	return map && map->GetInt( player.team == TEAM_MARINE ? "siege1_classCount" : "siege2_classCount" ) > 0;
-}
-
 static bool InitClassPowersJK3MP( const jkxMultiplayerPlayer &player, forceLoadout_t &powers ) {
-	if ( !gameLocal.isServer || !HasClassPowersJK3MP( player ) ) {
+	if ( !gameLocal.isServer || !SiegeJK3MP( ) || !ActiveSiegeOwnerJK3MP( player ) ) {
 		return false;
 	}
-	const int	  side	 = player.team == TEAM_MARINE ? 1 : 2;
+	const int	  side	 = player.spawnArgs.GetInt( "siege_class_side" );
 	const int	  slot	 = player.spawnArgs.GetInt( "siege_class_slot" );
 	const idDict *map	 = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
 	const char	 *levels = map->GetString( va( "siege%d_class%d_forcepowers", side, slot ) );
@@ -140,20 +192,5 @@ void jkxMultiplayerPlayer::ClearSiegeClass( ) {
 	predicted.usingBinoculars = false;
 	predicted.sentry		  = false;
 	spawnArgs.SetBool( "binoculars_active", false );
-	spawnArgs.Delete( "siege_class" );
-	spawnArgs.Delete( "siege_double_ammo" );
-	spawnArgs.Delete( "siege_heavy_melee" );
-	spawnArgs.Delete( "siege_more_saber_damage" );
-	spawnArgs.Delete( "siege_fast_regen" );
-	spawnArgs.Delete( "siege_class_slot" );
-	spawnArgs.Delete( "siege_saber_stance" );
-	spawnArgs.SetInt( "siege_class_index", -1 );
-	spawnArgs.Delete( "siege_start_health" );
-	spawnArgs.Delete( "siege_start_armor" );
-	const idDict *definition =
-		gameLocal.FindEntityDefDict( jkx::MultiplayerPlayerDefinition( gameLocal.GameVariant( ) ), false );
-	inventory.maxHealth = definition ? definition->GetInt( "maxhealth", "100" ) : 100;
-	inventory.maxarmor	= definition ? definition->GetInt( "maxarmor", "100" ) : 100;
-	spawnArgs.SetInt( "maxhealth", inventory.maxHealth );
-	spawnArgs.SetInt( "maxarmor", inventory.maxarmor );
+	jkx::ClearSiegeIdentityJK3MP( *this );
 }

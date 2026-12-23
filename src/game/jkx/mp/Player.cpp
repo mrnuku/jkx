@@ -1815,17 +1815,8 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 		amounts[ i ] = spawnArgs.GetInt( reserves[ i ] );
 	}
 	if ( jkx::SiegeJK3MP( ) ) {
-		// The two double-capacity pools can reach 600. Keep the five original
-		// nine-bit fields in order by pairing cells with thermals and bolts
-		// with mines. The class flag travels with detpacks (at most 20).
-		for ( int i = 0; i < 2; ++i ) {
-			const jkx::siegeAmmoPair_t pair = jkx::PackSiegeAmmo( amounts[ i ], amounts[ i + 2 ] );
-			amounts[ i ]					= pair.large;
-			amounts[ i + 2 ]				= pair.secondary;
-		}
-		if ( spawnArgs.GetBool( "siege_double_ammo" ) ) {
-			amounts[ 4 ] |= 256;
-		}
+		jkx::PackSiegeReservesJK3MP( amounts, jkx::ActiveSiegeOwnerJK3MP( *this ),
+									 spawnArgs.GetBool( "siege_double_ammo" ) );
 	}
 	for ( int amount : amounts ) {
 		msg.WriteBits( amount, 9 );
@@ -1862,6 +1853,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	const int life = predicted.life;
 	const int previousShock = predicted.electrifyTime;
 	const int previousSequence = predicted.impulseSequence;
+	int		  alignment		   = 0;
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		duelLosses = gameLocal.gameType == GAME_DUEL ? msg.ReadBits( ASYNC_PLAYER_WINS_BITS ) : 0;
 		if ( rvDuelGameState::PowerDuel( ) ) {
@@ -1869,7 +1861,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 			spawnArgs.SetInt( "maxhealth", inventory.maxHealth );
 			replicatedDuelTeam = static_cast<jkx::duelTeam_t>( msg.ReadBits( 2 ) );
 		}
-		ReadForceLoadoutJK3( *this, msg );
+		alignment = ReadForceLoadoutJK3( *this, msg );
 		jkx::ReadSabersJK3MP( *this, msg );
 	}
 	predicted.Read( msg );
@@ -2013,16 +2005,14 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	for ( int &amount : amounts ) {
 		amount = msg.ReadBits( 9 );
 	}
+	// A predicted pickup defers reserve changes only. The accepted class
+	// and its stance belong to this snapshot even for an unacknowledged shot.
+	if ( jkx::SiegeJK3MP( ) ) {
+		bool	  doubled = false;
+		const int owner	  = jkx::UnpackSiegeReservesJK3MP( amounts, doubled );
+		jkx::RestoreSiegeOwnerJK3MP( *this, owner, doubled, alignment );
+	}
 	if ( AcceptAmmoSnapshot( ) ) {
-		if ( jkx::SiegeJK3MP( ) ) {
-			spawnArgs.SetBool( "siege_double_ammo", ( amounts[ 4 ] & 256 ) != 0 );
-			amounts[ 4 ] &= 255;
-			for ( int i = 0; i < 2; ++i ) {
-				const jkx::siegeAmmoPair_t pair = jkx::UnpackSiegeAmmo( amounts[ i ], amounts[ i + 2 ] );
-				amounts[ i ]					= pair.large;
-				amounts[ i + 2 ]				= pair.secondary;
-			}
-		}
 		for ( int i = 0; i < reserveCount; ++i ) {
 			spawnArgs.SetInt( reserves[ i ], amounts[ i ] );
 		}
