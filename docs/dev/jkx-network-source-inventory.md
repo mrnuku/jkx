@@ -935,3 +935,11 @@ Pending grouped Vulkan checks include pose occlusion, observer correction, team 
 ## G1 Academy replica lifetime
 
 [Two-client slot reuse](jkx-systems-source-inventory.md#g1-academy-npc-slot-reuse) exercised authoritative teardown and generation-based replica replacement with an outstanding order. No change to network payloads. Mobile vehicles remain under R5 and V10.
+
+## G2 late observer flight ambiguity
+
+Outcast 85f5846 game/g_missile.c:148 and Academy d71d53e8 codemp/game/g_missile.c:163 change shrapnel to gravity at the first bounce. OpenJK codemp:169 keeps the change. Reflect and deflect retain the current trajectory type, including gravity on a later redirected ricochet. Both campaigns sample locally.
+
+In JKX the speed event from 8dbcb22de carries exactly 96 payload bits for generation, time and speed. Both Force and saber deflection reach RedirectMissile. A self-push can retain the same owner. The first bounce path in b611a6067 also publishes a new leg with a positive speed. A speed record remains eligible on subsequent legs, and only the latest record reaches a late joiner. Neither its presence nor a change in owner identifies the first bounce. STUCK from 9f316acee identifies a stationary grenade and cannot describe a moving pellet.
+
+R3 owns this missing observation. Preserve existing snapshot fields and speed messages. Any additional event needs a compatibility decision, first-bounce time scoped to spawn generation, delivery to joining and changing instances, and rejection of stale records after reuse. Test event-before-snapshot and snapshot-before-event as well as late visibility and redirection after a bounce. Compare position and vertical velocity at matching server times. This review does not qualify remote pellet flight.
