@@ -10,6 +10,8 @@ the [development roadmap](../roadmap.md) for current scope.
 
 ## Highlights
 
+- JKX adds Academy mission briefings, objectives and inventory text in eleven languages. Mission selection now displays accented characters and East Asian text with the appropriate language font.
+
 - **Complete mobile and touch menu overhaul (`AND-04`).** Every retained menu
   screen now has a dedicated physical-dp touch layout in Quake 4's Marine,
   Strogg and *The Awakening* styles — from Title, Mods, Updates and Pause
