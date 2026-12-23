@@ -22408,7 +22408,7 @@ void idPlayer::LocalClientPredictionThink( void ) {
 		if ( !mount || IsLocalClient( ) ) {
 			vehicleController.SetInput( usercmd, viewAngles );
 			if ( mount ) {
-				mount->PredictWalkerJK3MP( );
+				mount->PredictMountJK3MP( );
 			}
 		}
 

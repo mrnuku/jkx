@@ -1,0 +1,58 @@
+#pragma once
+
+#include "../../vehicle/AnimalGait.h"
+
+namespace jkx {
+// All three MP ground families turn using the previous speed. Scale the
+// signed arc before applying the family's limit, including in reverse.
+constexpr float GroundYawStepJK3MP( float arc, float speed, float maximum, float limit, float timeModifier ) {
+	if ( maximum <= 0.0f || limit <= 0.0f || speed == 0.0f ) {
+		return 0.0f;
+	}
+	if ( arc > 180.0f ) {
+		arc -= 360.0f;
+	} else if ( arc < -180.0f ) {
+		arc += 360.0f;
+	}
+	const float scaled = arc * ( ( speed < 0.0f ? -speed : speed ) / maximum );
+	return ( scaled > limit ? limit : scaled < -limit ? -limit : scaled ) * ( timeModifier * 0.2f );
+}
+
+constexpr float BankTowardJK3MP( float angle, float target, float step ) {
+	return angle >= target + step ? angle - step : angle <= target - step ? angle + step : target;
+}
+
+// PM_SetVehicleAngles applies less of the fore/aft mass bias in liquid.
+constexpr float SpeederPitchJK3MP( float pitch, float slope, float center, bool flying, bool immersed, bool surface ) {
+	const float bias = center * 90.0f;
+	if ( immersed ) {
+		return pitch * 0.75f + bias * 0.5f;
+	}
+	if ( flying ) {
+		return pitch * 0.5f + bias;
+	}
+	return surface ? slope + ( pitch - slope ) * 0.5f + bias * 0.5f : slope;
+}
+
+// PM_GetOkWeaponForVehicle takes the first owned eligible Raven ordinal.
+// The native inventory keeps melee, saber and blaster in slots 12, 2 and 1.
+constexpr bool SpeederBoostWeaponJK3MP( int slot, int weapons, bool saberActive ) {
+	if ( slot != 12 && slot != 2 && slot != 1 ) {
+		return ( weapons & ( 1 << 12 ) ) || ( ( weapons & ( 1 << 2 ) ) && !saberActive );
+	}
+	return slot == 12 || ( slot == 2 && !saberActive );
+}
+
+constexpr bool GroundBoostJK3MP( int now, int until, int recharge, float turboSpeed, bool alternate, bool allowed ) {
+	return alternate && allowed && turboSpeed > 0.0f && now - until > recharge;
+}
+
+constexpr bool SlideBrakeJK3MP( bool braking, int now, int until, int forward, bool flying, float roll ) {
+	return forward < 0 && ( braking || ( now > until && !flying && ( roll > 25.0f || roll < -25.0f ) ) );
+}
+
+constexpr float GroundLimitJK3MP( float maximum, float turboSpeed, int now, int until, bool animalWalk ) {
+	return now < until ? turboSpeed : animalWalk && now > until ? maximum * 0.275f : maximum;
+}
+
+} // namespace jkx

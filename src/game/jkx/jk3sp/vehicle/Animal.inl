@@ -1,3 +1,77 @@
+#include "Animal.h"
+
+static void VehicleShiftSound( jkxMount &ride );
+
+static bool AnimalBuckingJK3SP( idAnimator &animator, idDict &args ) {
+	const int		   buck = animator.GetAnim( "BOTH_VT_BUCK" );
+	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_ALL );
+	if ( buck && legs->AnimNum( ) == buck ) {
+		if ( legs->GetEndTime( ) > gameLocal.time ) {
+			return true;
+		}
+		args.Delete( "vehBucking" );
+	} else if ( buck && args.GetBool( "vehBucking" ) ) {
+		animator.PlayAnim( ANIMCHANNEL_ALL, buck, gameLocal.time, 500 );
+		return true;
+	}
+	return false;
+}
+
+void jkxMount::ProcessAnimalJK3SP( const rvVehiclePosition &seat ) {
+	const usercmd_t &cmd		= seat.mInputCmd;
+	const int		 now		= gameLocal.time;
+	const float		 seconds	= MS2SEC( gameLocal.GetMSec( ) );
+	const float		 modifier	= seconds * 60.0f;
+	const float		 maximum	= spawnArgs.GetFloat( "veh_speedMax" );
+	const float		 turboSpeed = spawnArgs.GetFloat( "veh_turboSpeed" );
+	const int		 duration	= spawnArgs.GetInt( "veh_turboDuration" );
+	const bool		 walking	= !( cmd.buttons & BUTTON_RUN );
+	// PM_GroundTraceMissed probes past stair steps before suspending steering.
+	// Q4's monster physics keeps the takeoff velocity while airborne.
+	bool flying = spawnArgs.GetBool( "vehFlying" );
+	if ( physicsObj.OnGround( ) ) {
+		flying = false;
+	} else if ( !flying && physicsObj.GetLinearVelocity( ).z <= 0.0f ) {
+		const idVec3 origin = physicsObj.GetOrigin( );
+		trace_t		 floor;
+		gameLocal.TraceBounds( this, floor, origin, origin - idVec3( 0, 0, 64 ), physicsObj.GetBounds( ),
+							   MASK_MONSTERSOLID, this );
+		flying = floor.fraction >= 1.0f;
+	}
+	if ( flying != spawnArgs.GetBool( "vehFlying" ) ) {
+		spawnArgs.SetBool( "vehFlying", flying );
+	}
+	const bool bucking = AnimalBuckingJK3SP( animator, spawnArgs );
+	if ( bucking || flying || spawnArgs.GetBool( "vehCrashing" ) ) {
+		speed = 0.0f;
+	} else {
+		const float previous = speed;
+		if ( ( cmd.buttons & BUTTON_ZOOM ) &&
+			 jkx::VehicleTurboReadyJK3( now, turboTime, spawnArgs.GetInt( "veh_turboRecharge" ), duration,
+										turboSpeed ) ) {
+			turboTime = now + duration;
+			speed	  = turboSpeed;
+			PlayMountSound( *this, "snd_soundTurbo", SND_CHANNEL_ITEM );
+		}
+		speed = jkx::AnimalSpeedJK3SP( speed, cmd.forwardmove, spawnArgs.GetFloat( "veh_acceleration" ) * modifier,
+									   spawnArgs.GetFloat( "veh_decelIdle" ) * modifier,
+									   spawnArgs.GetFloat( "veh_speedIdle" ), spawnArgs.GetFloat( "veh_speedMin" ),
+									   maximum, turboSpeed, now, turboTime, walking );
+		if ( now > turboTime && now > spawnArgs.GetInt( "vehSoundDebounce" ) && speed > maximum * 0.5f &&
+			 ( previous < maximum * 0.5f || !gameLocal.random.RandomInt( 1001 ) ) ) {
+			VehicleShiftSound( *this );
+		}
+		viewAngles.yaw = seat.mInputAngles.yaw;
+		viewAxis	   = viewAngles.ToMat3( );
+	}
+	physicsObj.UseFlyMove( false );
+	physicsObj.SetDelta( idAngles( 0, viewAngles.yaw, 0 ).ToForward( ) * speed * seconds );
+	if ( !bucking ) {
+		spawnArgs.Delete( "vehCrashing" );
+		jkx::AnimalGaitJK3( animator, speed, maximum, walking, now < turboTime );
+	}
+}
+
 // Academy AI_Animal.cpp. AAS walk reachabilities replace the waypoint neighbours.
 static int AnimalNeighbor( idAAS &aas, int area ) {
 	idList<int> neighbors;
@@ -122,6 +196,11 @@ static idVec3 AnimalSeparation( jkxMount &actor, const idVec3 &origin, float rad
 }
 
 void jkxMount::AnimalDefault( ) {
+	if ( AnimalBuckingJK3SP( animator, spawnArgs ) ) {
+		speed = 0.0f;
+		physicsObj.SetDelta( vec3_origin );
+		return;
+	}
 	const int	 now	= gameLocal.time;
 	const idVec3 origin = physicsObj.GetOrigin( );
 	idAAS		*aas	= gameLocal.GetAAS( "aas32" );
@@ -228,10 +307,8 @@ void jkxMount::AnimalDefault( ) {
 		spawnArgs.SetInt( "animalLastMove", now );
 	}
 	physicsObj.SetDelta( viewAxis[ 0 ] * speed * seconds );
-	const int clip = animator.GetAnim( speed > 0 ? ( walk ? "BOTH_VT_WALK_FWD" : "BOTH_VT_RUN_FWD" ) : "idle" );
-	if ( clip && animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ) {
-		animator.CycleAnim( ANIMCHANNEL_ALL, clip, now, 80 );
-	}
+	spawnArgs.Delete( "vehCrashing" );
+	jkx::AnimalGaitJK3( animator, speed, maximum, walk, now < turboTime );
 	if ( spawnArgs.GetBool( "trace_vehicle" ) && now / 250 != ( now - gameLocal.GetMSec( ) ) / 250 ) {
 		gameLocal.Printf( "herd %d %s leader=%s area=%d speed=%.1f origin=%s reaction=%d\n", now, GetName( ),
 						  leader ? leader->GetName( ) : "-", area, speed, origin.ToString( 1 ), int( reaction ) );

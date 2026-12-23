@@ -8,7 +8,7 @@ public:
 	void Spawn( );
 	bool ConfiguredWalker( ) const;
 	void LimitWalkerView( idPlayer &pilot ) const;
-	void PredictWalkerJK3MP( );
+	void PredictMountJK3MP( );
 	bool OwnsSeatMP( const idActor &driver ) const;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
@@ -61,7 +61,7 @@ private:
 	void StopExhaust( );
 	void UpdateExhaust( );
 	void Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
-	bool HoverSupport( float hoverHeight, float &lift, idVec3 *normal = NULL );
+	bool HoverSupport( float hoverHeight, float &lift, idVec3 *normal = NULL, int *waterContact = NULL );
 	void SetVehicleAngles( const idVec3 &normal, bool flying, float yaw, bool sliding );
 	void MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity );
 	float resultSpeed = -1.0f;
@@ -73,6 +73,9 @@ private:
 	void FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const char *weapon, int ammo );
 	void AttachRiders( );
 	void RunPrePhysics( ) override;
+	void RunPostPhysics( ) override;
+	void FinishHoverJK3MP( );
+	bool postHover = false;
 	void SetWalkerHatch( bool open );
 	void DriveATST( const usercmd_t &cmd, const idAngles &angles );
 	void Event_StartNavGoal( const char *goalName );
@@ -81,6 +84,11 @@ private:
 	void ATSTAttack( );
 	jkxMount *AnimalUpdateLeader( );
 	void AnimalDefault( );
+	void ProcessAnimalJK3SP( const rvVehiclePosition &seat );
+	void ProcessSpeederCommands( const rvVehiclePosition &seat, const idVec3 &normal, bool flying, float lift,
+								 float timeModifier, float prevSpeed );
+	bool ArenaGroundMount( ) const;
+	void ProcessGroundJK3MP( const rvVehiclePosition &seat );
 	bool StrafeRam( int rightMove, bool flying );
 	void UpdateDriverATST( idActor &driver, int buttons, const idVec3 &aim );
 	bool FireATST( idEntity *owner, int index, const idVec3 &aim );
