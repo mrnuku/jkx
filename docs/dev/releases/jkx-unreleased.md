@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Use `tell <slot> <message>` for private arena chat, `gc <slot> <0–6>` for a quick order and `teamtask <number>` to update your team task. Private requests require an updated server.
+
 - Casual arena matches now use the original intermission camera and wait for player readiness. Press fire or use an item to request the next game. Automatic rotation keeps Academy Siege separate from Team FFA.
 
 - Reconvert arenas to pick up original start flags, player restrictions and spawn triggers. Casual multiplayer now supports team requests and automatic side selection. Academy servers can enable Jedi versus Mercenary kits with `g_jediVmerc 1`.

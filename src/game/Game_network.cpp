@@ -7,6 +7,8 @@
 #include "jkx/mp/Player.h"
 #include "jkx/vehicle/Mount.h"
 #include "jkx/mp/AddressFilter.h"
+#include "jkx/mp/ArenaChat.h"
+#include "mp/ChatTokens.h"
 #include "jkx/mp/Broadcast.h"
 #include "jkx/mp/Password.h"
 #include "jkx/jk3mp/Admission.h"
@@ -1893,6 +1895,27 @@ void idGameLocal::ServerProcessReliableMessage( int clientNum, const idBitMsg &m
 
 	id = msg.ReadByte();
 	switch( id ) {
+		case GAME_RELIABLE_MESSAGE_ARENA_TELL: {
+			if ( !CheckClientReliableFlood( clientNum, RELIABLE_FLOOD_CHAT, RELIABLE_FLOOD_CHAT_DELAY ) ) {
+				break;
+			}
+			const int target						   = msg.ReadByte( );
+			const int spawnId						   = msg.ReadLong( );
+			const int order							   = msg.ReadByte( );
+			char	  text[ MP_CHAT_TOKEN_TEXT_BYTES ] = { };
+			if ( order == jkx::ARENA_TELL_TEXT ) {
+				if ( msg.GetRemainingReadBits( ) > 8 * static_cast<int>( sizeof( text ) ) ) {
+					break;
+				}
+				msg.ReadString( text, sizeof( text ) );
+			}
+			if ( msg.IsReadOverflowed( ) || msg.GetRemainingReadBits( ) != 0 ||
+				 !ModerationAllowChat( clientNum, true ) ) {
+				break;
+			}
+			mpGame.ProcessArenaTell( clientNum, target, spawnId, order, text );
+			break;
+		}
 		case GAME_RELIABLE_MESSAGE_CHAT:
 		case GAME_RELIABLE_MESSAGE_TCHAT: {
 			char name[128];
@@ -3620,6 +3643,16 @@ void idGameLocal::ClientProcessReliableMessage( int clientNum, const idBitMsg &m
 				gameLocal.mpGame.UpdatePlayerRanks();
 			} else {
 				delete entPtr.GetEntity();
+			}
+			break;
+		}
+		case GAME_RELIABLE_MESSAGE_VCHAT: {
+			if ( msg.GetRemainingReadBits( ) >= 40 ) {
+				const int sender  = msg.ReadByte( );
+				const int command = msg.ReadLong( );
+				if ( sender < MAX_CLIENTS && sender >= 0 ) {
+					mpGame.ReceiveArenaVoice( sender, command );
+				}
 			}
 			break;
 		}

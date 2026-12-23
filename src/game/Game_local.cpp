@@ -2095,6 +2095,16 @@ const idDict* idGameLocal::SetUserInfo( int clientNum, const idDict &userInfo, b
 		}
 
 		if ( !isClient ) {
+			// ClientUserinfoChanged publishes the session's leader flag. A
+			// client may choose its team task, but never its leadership.
+			if ( arena ) {
+				const bool leader =
+					IsTeamGame( ) && entities[ clientNum ] && entities[ clientNum ]->spawnArgs.GetBool( "teamLeader" );
+				if ( idStr::Cmp( accepted.GetString( "teamLeader", "0" ), leader ? "1" : "0" ) ) {
+					accepted.SetBool( "teamLeader", leader );
+					modifiedInfo = true;
+				}
+			}
 			if ( logInfo ) {
 				jkx::LogAcceptedInfoJK3MP( clientNum, accepted, previous.text );
 			}

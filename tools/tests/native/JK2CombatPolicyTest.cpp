@@ -2,6 +2,21 @@
 #include "ServerSettingsTest.inl"
 #include "G0WarmupTest.inl"
 #include "G0RotationTest.inl"
+#include "D3ChatTest.inl"
+#include "D3TeamTest.inl"
+#include "D3VoiceTest.inl"
+#include "../../../src/game/jkx/mp/TeamLocation.h"
+
+static_assert( !jkx::TeamStatusDueMP( 1000, 0 ) );
+static_assert( jkx::TeamStatusDueMP( 1001, 0 ) );
+static_assert( !jkx::TeamStatusDueMP( 2001, 2002 ) );
+static_assert( jkx::TeamStatusDueMP( 2002, 2002 ) );
+static_assert( jkx::TeamStatusDueMP( 30, 2002 ) );
+static_assert( jkx::TeamStatusFollowMP( true, true, 1, 0, 2 ) );
+static_assert( !jkx::TeamStatusFollowMP( false, true, 1, 0, 2 ) );
+static_assert( !jkx::TeamStatusFollowMP( true, true, 1, 1, 2 ) );
+static_assert( !jkx::TeamStatusFollowMP( true, true, 1, 2, 2 ) );
+
 #include "ArenaCameraTest.inl"
 #include "ArenaScoreTest.inl"
 #include "ArenaResultTest.inl"

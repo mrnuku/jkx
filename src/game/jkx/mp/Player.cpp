@@ -599,6 +599,14 @@ static void ClearBodyShot( idDict &args ) {
 static jkx::saberSession_t saberSessions[ MAX_CLIENTS ];
 static jkx::duelSession_t  duelSessions[ MAX_CLIENTS ];
 
+struct teamSessionMP_t {
+	jkx::saberSession_t identity;
+	int					side   = TEAM_NONE;
+	bool				leader = false;
+};
+
+static teamSessionMP_t teamSessions[ MAX_CLIENTS ];
+
 void jkxMultiplayerPlayer::SaveDuelSession( int slot ) {
 	if ( slot < 0 || slot >= MAX_CLIENTS || !gameLocal.isServer || gameLocal.gameType != GAME_DUEL ||
 		 !gameLocal.mpGame.IsInGame( slot ) || !gameLocal.mpGame.GetGameState( ) ||
@@ -616,7 +624,25 @@ void jkxMultiplayerPlayer::SaveDuelSession( int slot ) {
 }
 
 void jkxMultiplayerPlayer::RestoreDuelSession( int slot ) {
-	if ( slot < 0 || slot >= MAX_CLIENTS || !duelSessions[ slot ].pending ) {
+	if ( slot < 0 || slot >= MAX_CLIENTS ) {
+		return;
+	}
+	teamSessionMP_t &teamSession = teamSessions[ slot ];
+	if ( teamSession.side != TEAM_NONE ) {
+		idPlayer *member = slot < gameLocal.numClients ? gameLocal.GetClientByNum( slot ) : NULL;
+		if ( member && !member->wantSpectate && member->team == teamSession.side && gameLocal.IsTeamGame( ) &&
+			 !gameLocal.mpGame.IsManagedMatch( ) && !botManager.IsBot( slot ) &&
+			 teamSession.identity.Matches( cvarSystem->GetCVarInteger( "net_serverRunId" ), gameLocal.GameVariant( ),
+										   gameLocal.gameType, jkx::SiegeJK3MP( ) ) ) {
+			member->spawnArgs.SetInt( "leaderTeam", teamSession.side );
+			member->spawnArgs.SetBool( "teamLeader", teamSession.leader );
+			if ( teamSession.leader != gameLocal.userInfo[ slot ].GetBool( "teamLeader" ) ) {
+				cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "updateUI %d\n", slot ) );
+			}
+		}
+		teamSession = teamSessionMP_t( );
+	}
+	if ( !duelSessions[ slot ].pending ) {
 		return;
 	}
 	jkx::duelSession_t &saved  = duelSessions[ slot ];
@@ -642,6 +668,7 @@ void jkxMultiplayerPlayer::SetSaberSession( int slot, const idEntity *previous )
 	if ( slot < 0 || slot >= MAX_CLIENTS ) {
 		return;
 	}
+	teamSessions[ slot ] = teamSessionMP_t( );
 	if ( !previous || !previous->IsType( jkxMultiplayerPlayer::Type ) || botManager.IsBot( slot ) ) {
 		saberSessions[ slot ] = jkx::saberSession_t( );
 		duelSessions[ slot ]  = jkx::duelSession_t( );
@@ -649,6 +676,9 @@ void jkxMultiplayerPlayer::SetSaberSession( int slot, const idEntity *previous )
 	}
 	SaveDuelSession( slot );
 	const jkxMultiplayerPlayer *player = static_cast<const jkxMultiplayerPlayer *>( previous );
+	if ( gameLocal.IsTeamGame( ) && !player->wantSpectate && !gameLocal.mpGame.IsManagedMatch( ) ) {
+		teamSessions[ slot ] = { saberSessions[ slot ], player->team, player->spawnArgs.GetBool( "teamLeader" ) };
+	}
 	saberSessions[ slot ].saberLevel   = player->SaberStyle( );
 }
 
@@ -826,6 +856,11 @@ bool jkxMultiplayerPlayer::ApplySpawnVitalsMP( ) {
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	if ( gameLocal.isServer && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		spawnArgs.SetBool( "voiceRetorted", false );
+		spawnArgs.SetInt( "voiceVictim", -1 );
+		spawnArgs.SetBool( "voiceBaton", false );
+	}
 	respawnItemHeld = false;
 	EndPrivateDuelMP( false );
 	duelDeathFrame = -1;

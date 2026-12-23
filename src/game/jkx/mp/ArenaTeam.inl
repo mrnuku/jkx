@@ -18,6 +18,80 @@ bool idMultiplayerGame::TeamAutoJoinMP( ) const {
 	return gameLocal.isServer && gameLocal.IsTeamGame( ) && g_teamAutoJoin.GetBool( ) && ArenaTeamsMP( );
 }
 
+static idPlayer *TeamMemberMP( int side, int slot ) {
+	if ( slot < 0 || slot >= gameLocal.numClients || !gameLocal.mpGame.IsInGame( slot ) ) {
+		return NULL;
+	}
+	idPlayer *member = gameLocal.GetClientByNum( slot );
+	return member && member->team == side && !member->wantSpectate && !member->IsFakeClient( ) ? member : NULL;
+}
+
+static void PublishLeaderMP( idPlayer &member, bool leader ) {
+	if ( member.spawnArgs.GetBool( "teamLeader" ) == leader ) {
+		return;
+	}
+	member.spawnArgs.SetBool( "teamLeader", leader );
+	// SwitchToTeam may be inside SetUserInfo. Defer the public update so
+	// it cannot re-enter the change before latchedTeam has been committed.
+	cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "updateUI %d\n", member.entityNumber ) );
+}
+
+bool idMultiplayerGame::SetLeaderMP( int side, int slot ) {
+	if ( !gameLocal.isServer || !ArenaTeamsMP( ) || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP ||
+		 !gameLocal.IsTeamGame( ) || side < 0 || side >= TEAM_MAX || !TeamMemberMP( side, slot ) ) {
+		return false;
+	}
+	for ( int i = 0; i < gameLocal.numClients; i++ ) {
+		idPlayer *member = TeamMemberMP( side, i );
+		if ( member ) {
+			PublishLeaderMP( *member, i == slot );
+		}
+	}
+	return true;
+}
+
+static jkx::teamLeadersMP_t TeamLeadersMP( int side, int skip ) {
+	jkx::teamLeadersMP_t result;
+	for ( int i = 0; i < gameLocal.numClients; i++ ) {
+		idPlayer *member = TeamMemberMP( side, i );
+		if ( member && i != skip ) {
+			result.Add( i, botManager.IsBot( i ), member->spawnArgs.GetBool( "teamLeader" ) );
+		}
+	}
+	return result;
+}
+
+void idMultiplayerGame::UpdateLeaderMP( idPlayer &player, int oldTeam, int newTeam ) {
+	if ( !gameLocal.isServer || !gameLocal.IsTeamGame( ) || !ArenaTeamsMP( ) || player.IsFakeClient( ) ||
+		 !IsInGame( player.entityNumber ) ) {
+		return;
+	}
+	const int slot = player.entityNumber;
+	if ( player.spawnArgs.FindKey( "leaderTeam" ) ) {
+		oldTeam = player.spawnArgs.GetInt( "leaderTeam" );
+	}
+	if ( newTeam == oldTeam ) {
+		return;
+	}
+	player.spawnArgs.SetInt( "leaderTeam", newTeam );
+	PublishLeaderMP( player, false );
+	if ( newTeam >= 0 && newTeam < TEAM_MAX ) {
+		const int leader = TeamLeadersMP( newTeam, slot ).leader;
+		if ( jkx::PromoteLeaderMP( gameLocal.GameVariant( ), leader >= 0, leader >= 0 && botManager.IsBot( leader ),
+								   botManager.IsBot( slot ) ) ) {
+			SetLeaderMP( newTeam, slot );
+		}
+	}
+	if ( oldTeam >= 0 && oldTeam < TEAM_MAX ) {
+		const jkx::teamLeadersMP_t remaining = TeamLeadersMP( oldTeam, slot );
+		for ( int i = 0; i < gameLocal.numClients; i++ ) {
+			if ( remaining.Replace( i ) ) {
+				PublishLeaderMP( *gameLocal.GetClientByNum( i ), true );
+			}
+		}
+	}
+}
+
 static int CountArenaTeamsMP( const idPlayer *ignore, int *counts ) {
 	int active = 0;
 	for ( int i = 0; i < gameLocal.numClients; ++i ) {
@@ -120,6 +194,9 @@ void idMultiplayerGame::RequestTeamMP( idPlayer *player, int value, bool forced 
 	cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "updateUI %d\n", slot ) );
 	if ( player->wantSpectate != watch ) {
 		return;
+	}
+	if ( watch || !active ) {
+		UpdateLeaderMP( *player, active ? previousSide : TEAM_NONE, watch ? TEAM_NONE : player->team );
 	}
 	if ( watch && !player->spectating ) {
 		StartVoluntarySpectate( player );

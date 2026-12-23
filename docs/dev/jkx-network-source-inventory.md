@@ -392,7 +392,7 @@ Trace game rules and client protocol consumers independently. Native snapshot de
 - supporting `network.command-replay` · JK3MP × 1 · `CG_PmoveClientPointerUpdate`. CG_Init supplies predicted client references to pmove before movement replay.
 - supporting `network.command-replay` · JK2MP × 1, JK3MP × 1 · `CG_TouchItem`. CG_TouchTriggerPrediction considers local pickup touch before authoritative confirmation.
 - supporting `network.snapshot` · JK2MP × 4, JK3MP × 4 · `CG_ReadNextSnapshot`, `CG_ResetEntity`, `CG_SetInitialSnapshot`, `CG_SetNextSnap`. CG_ProcessSnapshots selects initial and following states, resetting entity interpolation when CG_TransitionEntity detects discontinuity.
-- excluded · JK3MP × 1 · `Cmd_TeamTask_f`. The Academy teamtask command table entry is commented out.
+- excluded · JK3MP × 1 · `Cmd_TeamTask_f`. The Academy teamtask command table entry is commented out in OpenJK. [D3 communication](jkx-modes-source-inventory.md#d3-communication) supersedes the exclusion for the active Raven release command.
 - excluded · JK2MP × 7, JK2SP × 14, JK3MP × 18, JK3SP × 15 · `CheatsOk`, `Cmd_KillOther_f`, `UserSpawn`. Developer and cheat commands bypass ordinary client inputs, inventory grants or mission activation. Presence in ClientCommand alone is not gameplay equivalence.
 - new `systems.client-commands` · JK2MP × 4, JK2SP × 4, JK3MP × 5, JK3SP × 4 · `ClientCommand`, `SanitizeString`, `cmdcmp`. ClientCommand identifies a client request and resolves argument text and recipients for the command handlers. This is independent of movement input.
 - supporting `bots.join` · JK3MP × 1 · `Cmd_AddBot_f`. Reject addbot issued by an Academy game client. Server-side administration remains separate.
