@@ -21,6 +21,10 @@ public:
 		return chatTime;
 	}
 
+	int RevengeEnemy( ) const {
+		return revengeEnemy;
+	}
+
 	int AimDivisor( int other ) const {
 		return other == revengeEnemy && revengeHateLevel > 1 ? revengeHateLevel : 1;
 	}

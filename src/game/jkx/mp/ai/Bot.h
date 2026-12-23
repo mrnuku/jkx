@@ -1,4 +1,5 @@
 #pragma once
+#include "BotSquad.h"
 
 class rvBot;
 class jkxMultiplayerPlayer;
@@ -24,28 +25,34 @@ public:
 	void Reset( );
 	void BeginFrame( usercmd_t &cmd );
 	bool RequestImpulse( usercmd_t &cmd, int impulse );
-	int	   nextDecisionReport = 0;
-	int	   forceSelection	  = -1;
-	bool   forceHostile		  = false;
-	int	   doForcePush		  = 0;
-	int	   botChallengingTime = 0;
-	bool   saberMove		  = false;
-	idVec3 saberGoal		  = vec3_origin;
-	int	   saberJumpUntil	  = 0;
-	int	   saberStillUntil	  = 0;
-	int	   saberSTime		  = 0;
-	int	   saberBTime		  = 0;
-	int	   saberBFTime		  = 0;
-	int	   nextStrafeTime	  = 0;
-	int	   strafe			  = 0;
-	int	   timeToReact		  = 0;
-	int	   enemySeenTime	  = 0;
-	float  enemyDistance	  = 0.0f;
-	bool   enemyVisible		  = false;
-	bool   doingFallback	  = false;
-	bool   typing			  = false;
-	int	   targetId			  = -1;
-	idVec3 lastEnemySpotted	  = vec3_origin;
+	idEntityPtr<idPlayer> squadLeader;
+	bool				  isSquadLeader		   = false;
+	int					  squadCannotLead	   = 0;
+	int					  squadRegroupInterval = 0;
+	int					  stateForced		   = 0;
+	jkx::botTeamState_t	  teamplayState		   = jkx::botTeamState_t::none;
+	int					  nextDecisionReport   = 0;
+	int					  forceSelection	   = -1;
+	bool				  forceHostile		   = false;
+	int					  doForcePush		   = 0;
+	int					  botChallengingTime   = 0;
+	bool				  saberMove			   = false;
+	idVec3				  saberGoal			   = vec3_origin;
+	int					  saberJumpUntil	   = 0;
+	int					  saberStillUntil	   = 0;
+	int					  saberSTime		   = 0;
+	int					  saberBTime		   = 0;
+	int					  saberBFTime		   = 0;
+	int					  nextStrafeTime	   = 0;
+	int					  strafe			   = 0;
+	int					  timeToReact		   = 0;
+	int					  enemySeenTime		   = 0;
+	float				  enemyDistance		   = 0.0f;
+	bool				  enemyVisible		   = false;
+	bool				  doingFallback		   = false;
+	bool				  typing			   = false;
+	int					  targetId			   = -1;
+	idVec3				  lastEnemySpotted	   = vec3_origin;
 
 	int		 aimOffsetTime	= 0;
 	int		 nextFireReport = 0;

@@ -20,6 +20,7 @@
 #include "../mp/ai/Bot.h"
 #include "../mp/ai/BotGoal.h"
 #include "ai/BotTactics.h"
+#include "ai/BotPersonality.h"
 #include "../mp/ai/Jump.h"
 #include "../mp/ai/BotTravel.h"
 #include "../mp/ai/RouteJump.h"
@@ -54,7 +55,11 @@ struct waypoint_t {
 struct navigation_t {
 	idEntityPtr<jkxArenaRelic> jmSaber;
 	int						   jmTarget			   = -1;
-	jkx::ctfState_t ctfState			= jkx::ctfState_t::none;
+	jkx::ctfState_t			   ctfState			   = jkx::ctfState_t::none;
+	jkx::ctfState_t			   routedRole		   = jkx::ctfState_t::none;
+	int						   flagBase[ 2 ]	   = { -1, -1 };
+	int						   flagWaypoint[ 2 ]   = { -1, -1 };
+	int						   flagSpawn[ 2 ]	   = { -1, -1 };
 	int				flagPoint			= -1;
 	int				wpDestSwitchTime	= 0;
 	int				lastDeadTime		= 0;
@@ -484,7 +489,8 @@ bool jkxBotRoute::IsCamping( int slot ) {
 
 void jkxBotRoute::ShiftRoleTime( int slot, int deltaMsec ) {
 	navigation_t &state = navigation[ slot ];
-	int *deadlines[]	= { &state.isCamping, &state.campHoldUntil, &state.campDuckUntil, &state.destinationGrabTime };
+	int			 *deadlines[] = { &state.isCamping,			  &state.campHoldUntil, &state.campDuckUntil,
+								  &state.destinationGrabTime, &state.lastDeadTime,	&state.wpDestSwitchTime };
 	for ( int *deadline : deadlines ) {
 		if ( *deadline > 0 ) {
 			*deadline += Min( deltaMsec, idMath::INT_MAX - *deadline );
@@ -693,75 +699,149 @@ bool jkxBotRoute::EscapeHazard( idPlayer *self, float skill ) {
 	return true;
 }
 
-// ai_wpnav.c FlagObjects and ai_main.c GetNewFlagPoint use the nearest clear flag-sized trace.
-static int FlagPoint( idPlayer *self, int team, bool dropped ) {
-	rvItemCTFFlag *flag = BotObjectiveFindFlag( self, team, dropped, !dropped );
-	if ( !flag ) {
-		return -1;
+static bool ClearFlagTrace( idEntity *flag, const idVec3 &origin, const idVec3 &destination, const idBounds &bounds ) {
+	const idVec3 delta	  = destination - origin;
+	const int	 segments = Max( 1, idMath::Ftoi( idMath::Ceil( delta.Length( ) / ( CM_MAX_TRACE_DIST - 1.0f ) ) ) );
+	idVec3		 start	  = origin;
+	for ( int i = 1; i <= segments; i++ ) {
+		const idVec3 end = i == segments ? destination : origin + delta * ( float( i ) / segments );
+		if ( TraceWaypoint( flag, start, end, &bounds ) != jkx::waypointSight_t::clear ) {
+			return false;
+		}
+		start = end;
 	}
-	const idVec3   origin = flag->GetPhysics( )->GetOrigin( );
-	const idBounds bounds( idVec3( -15, -15, -5 ), idVec3( 15, 15, 5 ) );
-	// The trail can start at the opposite base. Test the closest candidate first
-	// and keep the original trail order as the tie-break for coincident points.
-	float rejected = -1;
-	int	  previous = -1;
-	for ( int attempt = 0; attempt < trail.Num( ); attempt++ ) {
-		float best	= idMath::INFINITY;
-		int	  point = -1;
-		for ( int i = 0; i < trail.Num( ); i++ ) {
-			const float distance = ( origin - trail[ i ].origin ).LengthSqr( );
-			if ( distance < best && ( distance > rejected || ( distance == rejected && i > previous ) ) ) {
-				best  = distance;
-				point = i;
-			}
-		}
-		if ( point < 0 ) {
-			break;
-		}
-		rejected		   = best;
-		previous		   = point;
-		const idVec3 delta = trail[ point ].origin - origin;
-		const int segments = Max( 1, idMath::Ftoi( idMath::Ceil( delta.Length( ) / ( CM_MAX_TRACE_DIST - 1.0f ) ) ) );
-		idVec3	  start	   = origin;
-		for ( int i = 1; i <= segments; i++ ) {
-			const idVec3 end = i == segments ? trail[ point ].origin : origin + delta * ( float( i ) / segments );
-			if ( TraceWaypoint( flag, start, end, &bounds ) != jkx::waypointSight_t::clear ) {
-				break;
-			}
-			if ( i == segments ) {
-				return point;
-			}
-			start = end;
-		}
-	}
-	return -1;
+	return true;
 }
 
-static jkx::ctfState_t FlagOrder( idPlayer *self, int carrier, int thief ) {
-	int teammates = 0;
-	int attackers = 0;
-	int order	  = 0;
+// ai_wpnav.c FlagObjects. Keep the original trail order as the tie-break.
+static int FlagPoint( rvItemCTFFlag *flag ) {
+	const idVec3   origin = flag->GetPhysics( )->GetOrigin( );
+	const idBounds bounds( idVec3( -15, -15, -5 ), idVec3( 15, 15, 5 ) );
+	int			   point = -1;
+	float		   best	 = idMath::INFINITY;
+	for ( int i = 0; i < trail.Num( ); i++ ) {
+		const float distance = ( origin - trail[ i ].origin ).LengthSqr( );
+		if ( distance < best && ClearFlagTrace( flag, origin, trail[ i ].origin, bounds ) ) {
+			point = i;
+			best  = distance;
+		}
+	}
+	return point;
+}
+
+// GetNewFlagPoint keeps a nearby clear waypoint. Even behind an obstacle
+// Raven replaced the old point only when a closer clear one could be found.
+static int GetNewFlagPoint( idPlayer *self, int team, int current ) {
+	rvItemCTFFlag *drop = BotObjectiveFindFlag( self, team, true, false );
+	if ( !drop || !drop->spawnArgs.GetBool( "dropped" ) ) {
+		return current;
+	}
+	const idVec3   origin = drop->GetPhysics( )->GetOrigin( );
+	const idBounds bounds( idVec3( -15, -15, -5 ), idVec3( 15, 15, 5 ) );
+	float		   best = ( trail[ current ].origin - origin ).Length( );
+	if ( jkx::KeepDroppedFlagPoint( best ) &&
+		 TraceWaypoint( drop, trail[ current ].origin, origin, &bounds ) == jkx::waypointSight_t::clear ) {
+		return current;
+	}
+	for ( int i = 0; i < trail.Num( ); i++ ) {
+		const float distance = ( trail[ i ].origin - origin ).Length( );
+		if ( distance < best && ClearFlagTrace( drop, trail[ i ].origin, origin, bounds ) ) {
+			best	= distance;
+			current = i;
+		}
+	}
+	return current;
+}
+
+static bool FlagObjects( idPlayer *self, navigation_t &state, rvCTFGameState &flags ) {
+	for ( int team = TEAM_MARINE; team <= TEAM_STROGG; team++ ) {
+		rvItemCTFFlag *base = BotObjectiveFindFlag( self, team, false, true );
+		if ( !base ) {
+			return false;
+		}
+		const int spawn = gameLocal.GetSpawnId( base );
+		if ( state.flagSpawn[ team ] != spawn || state.flagBase[ team ] < 0 ) {
+			const int point = FlagPoint( base );
+			if ( point < 0 ) {
+				return false;
+			}
+			state.flagSpawn[ team ]	   = spawn;
+			state.flagBase[ team ]	   = point;
+			state.flagWaypoint[ team ] = point;
+		}
+		state.flagWaypoint[ team ] = flags.GetFlagState( team ) == FS_DROPPED
+										 ? GetNewFlagPoint( self, team, state.flagWaypoint[ team ] )
+										 : state.flagBase[ team ];
+	}
+	return true;
+}
+
+struct flagTeam_t {
+	int		  teammates = 0;
+	int		  attackers = 0;
+	idPlayer *carrier	= NULL;
+	idPlayer *thief		= NULL;
+};
+
+static flagTeam_t FlagOrder( idPlayer *self, rvCTFGameState &flags ) {
+	flagTeam_t team;
+	const int  own	 = self->team;
+	const int  enemy = own == TEAM_MARINE ? TEAM_STROGG : TEAM_MARINE;
 	for ( int i = 0; i < gameLocal.numClients; i++ ) {
-		const idPlayer *other = gameLocal.GetClientByNum( i );
+		idPlayer *other = gameLocal.GetClientByNum( i );
 		if ( !other || other->spectating || other->GetInstance( ) != self->GetInstance( ) ) {
 			continue;
 		}
-		const bool			  bot  = botManager.IsBot( i );
+		// Both releases count attackers across the field and presume that
+		// humans attack. Only the headcount is scoped to the bot's team.
 		const jkx::ctfState_t role = navigation[ i ].ctfState;
-		if ( !bot || role == jkx::ctfState_t::attacker || role == jkx::ctfState_t::retrieval ) {
-			attackers++;
+		if ( !botManager.IsBot( i ) || role == jkx::ctfState_t::attacker || role == jkx::ctfState_t::retrieval ) {
+			team.attackers++;
 		}
-		if ( other->team == self->team ) {
-			teammates++;
-			if ( bot && i != carrier && i < self->entityNumber ) {
-				order++;
+		if ( other->team == own ) {
+			team.teammates++;
+			if ( flags.GetFlagState( enemy ) == FS_TAKEN && flags.GetFlagCarrier( enemy ) == i &&
+				 other->IsFlagCarrier( ) ) {
+				team.carrier = other;
+			}
+		} else if ( other->team == enemy && flags.GetFlagState( own ) == FS_TAKEN && flags.GetFlagCarrier( own ) == i &&
+					other->IsFlagCarrier( ) ) {
+			team.thief = other;
+		}
+	}
+	return team;
+}
+
+void jkxBotRoute::CommanderBotCTFAI( idPlayer *leader ) {
+	if ( gameLocal.gameType != GAME_CTF || !gameLocal.mpGame.GetGameState( ) ||
+		 ( leader->team != TEAM_MARINE && leader->team != TEAM_STROGG ) ) {
+		return;
+	}
+	const flagTeam_t team  = FlagOrder( leader, *static_cast<rvCTFGameState *>( gameLocal.mpGame.GetGameState( ) ) );
+	int				 order = 0;
+	// Issue orders to actual followers in slot order, then the leader.
+	for ( int i = 0; i <= gameLocal.numClients; i++ ) {
+		if ( i < gameLocal.numClients ) {
+			idPlayer *member = gameLocal.GetClientByNum( i );
+			if ( !member || member == leader || !botManager.IsBot( i ) || member->spectating ||
+				 member->team != leader->team || member->GetInstance( ) != leader->GetInstance( ) ||
+				 jkxBot::ForClient( i ).squadLeader.GetEntity( ) != leader ) {
+				continue;
 			}
 		}
+		navigation_t &state = navigation[ i == gameLocal.numClients ? leader->entityNumber : i ];
+		state.ctfState		= jkx::FlagSquadOrder( state.ctfState, order, team.carrier != NULL, team.thief != NULL,
+												   team.teammates, team.attackers );
 	}
-	if ( carrier == self->entityNumber ) {
-		return jkx::FlagCarrierOrder( teammates, attackers, thief >= 0 );
+}
+
+static void ClearFlagOrder( navigation_t &state ) {
+	if ( state.flagPoint >= 0 && state.wpDestination == state.flagPoint ) {
+		state.wpDestination = -1;
+		state.refreshRoute	= true;
 	}
-	return jkx::CommanderBotCTFAI( order, carrier >= 0, thief >= 0 );
+	state.routedRole = jkx::ctfState_t::none;
+	state.flagPoint	 = -1;
 }
 
 bool jkxBotRoute::CTFTakesPriority( idPlayer *self ) {
@@ -769,57 +849,116 @@ bool jkxBotRoute::CTFTakesPriority( idPlayer *self ) {
 		 ( self->team != TEAM_MARINE && self->team != TEAM_STROGG ) ) {
 		return false;
 	}
-	navigation_t		 &state	  = navigation[ self->entityNumber ];
-	const int			  now	  = gameLocal.time;
-	rvCTFGameState		 *flags	  = static_cast<rvCTFGameState *>( gameLocal.mpGame.GetGameState( ) );
-	const int			  own	  = self->team;
-	const int			  enemy	  = own == TEAM_MARINE ? TEAM_STROGG : TEAM_MARINE;
-	const int			  carrier = flags->GetFlagState( enemy ) == FS_TAKEN ? flags->GetFlagCarrier( enemy ) : -1;
-	const int			  thief	  = flags->GetFlagState( own ) == FS_TAKEN ? flags->GetFlagCarrier( own ) : -1;
-	const jkx::ctfState_t role	  = FlagOrder( self, carrier, thief );
-	if ( self->GetCurrentWeapon( ) == 0 && now - state.lastDeadTime < 5000 && carrier != self->entityNumber &&
-		 ( now - state.lastDeadTime < 1000 ||
-		   ( state.wpDestination >= 0 && trail[ state.wpDestination ].weight > 0 ) ) ) {
-		return false;
-	}
-	const bool changed = state.ctfState != role;
-	if ( changed || state.wpDestSwitchTime <= now || state.flagPoint < 0 ) {
-		int point = -1;
-		if ( role == jkx::ctfState_t::guardCarrier || role == jkx::ctfState_t::retrieval ) {
-			const int slot	 = role == jkx::ctfState_t::guardCarrier ? carrier : thief;
-			idPlayer *target = slot >= 0 ? gameLocal.GetClientByNum( slot ) : NULL;
-			if ( target ) {
-				point = NearestVisible( target, target->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 ), 800, false );
+	navigation_t &state	 = navigation[ self->entityNumber ];
+	const int	  now	 = gameLocal.time;
+	const int	  weapon = self->GetCurrentWeapon( );
+	const int	  age	 = now - state.lastDeadTime;
+	const int	  saved	 = state.wpDestination;
+	const bool	  chase	 = jkx::ChaseFlagWeapon( weapon, age, saved >= 0 && trail[ saved ].weight != 0 );
+	if ( jkx::GatherFlagWeapon( weapon, age ) && state.wpCurrent >= 0 ) {
+		AssociateItems( self );
+		int		  weight = 0;
+		const int idle	 = GetBestIdleGoal( self, state.wpCurrent, weight );
+		if ( idle >= 0 ) {
+			if ( state.wpDestSwitchTime < now ) {
+				state.wpDestination = idle;
 			}
-			state.wpDestSwitchTime = now + 1000 + gameLocal.random.RandomInt( 4001 );
-		} else {
-			const int team		   = role == jkx::ctfState_t::attacker ? enemy : own;
-			point				   = FlagPoint( self, team, flags->GetFlagState( team ) == FS_DROPPED );
-			state.wpDestSwitchTime = now + 500;
+			return true;
 		}
-		if ( changed || state.flagPoint != point ) {
-			state.wpDestination = -1;
-			state.refreshRoute	= true;
-			if ( bot_debug.GetInteger( ) ) {
-				gameLocal.Printf( "JKX_BOT_FLAG slot=%d team=%d role=%d wp=%d time=%d\n", self->entityNumber, own,
-								  static_cast<int>( role ), point, now );
-			}
-		}
-		state.ctfState	= role;
-		state.flagPoint = point;
 	}
-	if ( state.flagPoint < 0 ) {
+	rvCTFGameState &flags = *static_cast<rvCTFGameState *>( gameLocal.mpGame.GetGameState( ) );
+	if ( !FlagObjects( self, state, flags ) ) {
+		ClearFlagOrder( state );
 		return false;
 	}
-	if ( state.wpCurrent >= 0 && TotalTrailDistance( state.wpCurrent, state.flagPoint ) < 0 ) {
+	const flagTeam_t	  team = FlagOrder( self, flags );
+	const jkx::ctfState_t role =
+		jkx::FlagRole( state.ctfState, team.carrier == self, team.teammates, team.attackers, team.thief != NULL,
+					   jkxBot::ForClient( self->entityNumber ).stateForced );
+	state.ctfState = role;
+	if ( role == jkx::ctfState_t::none ) {
+		ClearFlagOrder( state );
 		return false;
 	}
-	const idVec3 origin = self->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
-	if ( role == jkx::ctfState_t::guardCarrier || role == jkx::ctfState_t::retrieval ||
-		 ( origin - trail[ state.flagPoint ].origin ).Length( ) > 256 ) {
-		state.wpDestination = state.flagPoint;
+	const int own	= self->team;
+	const int enemy = own == TEAM_MARINE ? TEAM_STROGG : TEAM_MARINE;
+	int		  point = -1;
+	if ( jkx::TrackFlagCarrier( role ) ) {
+		idPlayer *target = role == jkx::ctfState_t::guardCarrier ? team.carrier : team.thief;
+		if ( !target ) {
+			state.ctfState = jkx::ctfState_t::none;
+			ClearFlagOrder( state );
+			return false;
+		}
+		// BotGuardFlagCarrier and BotGetFlagBack keep priority even if
+		// the carrier hasn't reached a usable point. Only a valid route
+		// advances the random recheck timer.
+		if ( state.wpDestSwitchTime >= now || state.wpCurrent < 0 ) {
+			return true;
+		}
+		point = NearestVisible( target, target->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 ), 800, false );
+		if ( point < 0 || TotalTrailDistance( state.wpCurrent, point ) < 0 ) {
+			return true;
+		}
+		state.wpDestSwitchTime = now + 1000 + gameLocal.random.RandomInt( 4001 );
+		state.wpDestination	   = point;
+	} else {
+		point				= state.flagWaypoint[ role == jkx::ctfState_t::attacker ? enemy : own ];
+		const idVec3 origin = self->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+		if ( ( origin - trail[ point ].origin ).Length( ) > 256 ) {
+			state.wpDestination = point;
+		}
+	}
+	if ( state.routedRole != role || state.flagPoint != point ) {
+		state.refreshRoute = true;
+		if ( bot_debug.GetInteger( ) ) {
+			gameLocal.Printf( "JKX_BOT_FLAG slot=%d team=%d role=%d wp=%d time=%d\n", self->entityNumber, own,
+							  static_cast<int>( role ), point, now );
+		}
+	}
+	state.flagPoint	 = point;
+	state.routedRole = role;
+	if ( chase ) {
+		// Issue the flag order, but let a pistol user finish gathering a weapon.
+		state.wpDestination = saved;
 	}
 	return true;
+}
+
+bool jkxBotRoute::CTFFlagMovement( idPlayer *self, idVec3 &goal ) {
+	if ( gameLocal.gameType != GAME_CTF || !gameLocal.mpGame.GetGameState( ) ) {
+		return false;
+	}
+	const navigation_t &state = navigation[ self->entityNumber ];
+	rvCTFGameState	   &flags = *static_cast<rvCTFGameState *>( gameLocal.mpGame.GetGameState( ) );
+	if ( state.wpDestination < 0 ) {
+		return false;
+	}
+	// The releases never assign wantFlag. Recheck the live dropped item
+	// each frame instead of following a stale position after a pickup.
+	for ( int team = TEAM_STROGG; team >= TEAM_MARINE; team-- ) {
+		if ( state.wpDestination != state.flagWaypoint[ team ] || flags.GetFlagState( team ) != FS_DROPPED ) {
+			continue;
+		}
+		rvItemCTFFlag *drop = BotObjectiveFindFlag( self, team, true, false );
+		if ( !drop || !drop->spawnArgs.GetBool( "dropped" ) ) {
+			continue;
+		}
+		const idVec3 origin	  = self->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+		const idVec3 position = drop->GetPhysics( )->GetOrigin( );
+		if ( !jkx::ReachDroppedFlag( ( origin - position ).Length( ) ) ) {
+			return false;
+		}
+		trace_t		   trace;
+		const idBounds bounds( idVec3( -15, -15, -7 ), idVec3( 15, 15, 7 ) );
+		gameLocal.TraceBounds( self, trace, origin, position, bounds, MASK_SOLID, self );
+		if ( trace.fraction == 1 || gameLocal.GetTraceEntity( trace ) == drop ) {
+			goal = position;
+			return true;
+		}
+		return false;
+	}
+	return false;
 }
 
 // ai_main.c JMTakesPriority. Academy shipped with the carrier scan
@@ -887,6 +1026,31 @@ bool jkxBotRoute::JMTakesPriority( idPlayer *self, idVec3 &goal, bool &direct ) 
 		}
 	}
 	return direct || state.wpDestination >= 0;
+}
+
+// Both GetIdealDestination implementations pursue a grudge before
+// following the squad. Only a reachable choice spends the switch timer.
+bool jkxBotRoute::FollowLeaderMP( idPlayer *self, idPlayer *leader ) {
+	const int slot	  = self->entityNumber;
+	const int revenge = jkxBotPersonality::ForClient( slot ).RevengeEnemy( );
+	idPlayer *target  = revenge >= 0 && revenge < gameLocal.numClients ? gameLocal.GetClientByNum( revenge ) : NULL;
+	if ( !target || target->health <= 0 || target->spectating || target->GetInstance( ) != self->GetInstance( ) ) {
+		target = leader;
+	}
+	if ( !target || !trail.Num( ) ) {
+		return false;
+	}
+	navigation_t &state = navigation[ slot ];
+	if ( state.wpCurrent >= 0 && state.wpDestSwitchTime < gameLocal.time ) {
+		const int point =
+			NearestVisible( target, target->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 ), 800, false );
+		if ( point >= 0 && TotalTrailDistance( state.wpCurrent, point ) >= 0 ) {
+			state.refreshRoute	   = state.refreshRoute || state.wpDestination != point;
+			state.wpDestination	   = point;
+			state.wpDestSwitchTime = gameLocal.time + 5000 + gameLocal.random.RandomInt( 5001 );
+		}
+	}
+	return true;
 }
 
 // Return true when the current roam path needs a new decision.

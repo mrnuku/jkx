@@ -627,7 +627,7 @@ Close a milestone only when each applicable outcome is implemented or has a conc
 | **B2** Awareness | `perception`, `senses`, `attachment`, `chat` | [B2 Arena awareness](../jkx-bots-source-inventory.md#b2-arena-awareness) covers concealment, reactions, relationships and chat. Inventory event ordering remains partial. Check both titles at B6. |
 | **B3** Combat | `weapon`, `equipment`, `aim`, `fire`, `melee-approach`, `retreat`, `detonation`, `trap-placement` | [B3 Arena combat](../jkx-bots-source-inventory.md#b3-arena-combat) covers eight decisions in both MP variants. Compare accepted commands, ammo and damage at B6. |
 | **B4** Position and roles | `guard-camp`, `camp-hold`, `duel`, `master-pursuit` | [B4 Position and roles](../jkx-bots-source-inventory.md#b4-position-and-roles) covers four decisions in both MP titles. Check live interruption, challenge and Master transfer at B6. |
-| **B5** Team decisions | `team-aid`, `team-squad`, `outcast-ctf`, `academy-ctf` | Verify escort, defense and reassignment on flag or carrier loss. |
+| **B5** Team decisions | `team-aid`, `team-squad`, `outcast-ctf`, `academy-ctf` | [B5 Team decisions](../jkx-bots-source-inventory.md#b5-team-decisions) covers both titles. Check live aid, regroup, escort and carrier loss at B6. |
 | **B6** Objective orders | `saga-orders`, `siege-orders` | Exercise objective changes in fixtures. Record unavailable routes separately from tactical decisions. |
 
 **Multiplayer gate.** Run FFA Raven and FFA2 with human and bot command traces. Check Duel rotation, Power Duel roles, CTF transfers and Saga or Siege round changes in supported arenas or controlled fixtures. Use human Siege clients for live checks until authored navigation is available.

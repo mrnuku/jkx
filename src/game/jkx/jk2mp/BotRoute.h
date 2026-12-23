@@ -17,7 +17,10 @@ public:
 	static bool EscapeHazard( idPlayer *self, float skill );
 	static bool CampTimerActive( int slot );
 	static void ShiftRoleTime( int slot, int deltaMsec );
+	static bool FollowLeaderMP( idPlayer *self, idPlayer *leader );
 	static bool JMTakesPriority( idPlayer *self, idVec3 &goal, bool &direct );
+	static void CommanderBotCTFAI( idPlayer *leader );
+	static bool CTFFlagMovement( idPlayer *self, idVec3 &goal );
 	static bool CTFTakesPriority( idPlayer *self );
 	static bool UpdateDestination( idPlayer *self, bool pursuingEnemy );
 	static void LoadPathData( const idMapFile &map );
