@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 import re
 import textwrap
+import zipfile
 
 from jkx_title_runtime import PROFILE, ROOT, RUNTIME, native_run
 
@@ -18,9 +19,16 @@ def check_briefings():
         raise ValueError("Unexpected briefing roster")
     if len(set(keys.values())) != len(keys):
         raise ValueError("Duplicate briefing identifiers")
+    tables = {}
     for language in ("english", "french", "german", "spanish"):
         path = content / f"strings/{language}_jk3_objectives.lang"
-        values = dict(re.findall(r'^"(#str_\d+)"\s+"(.*)"$', path.read_text(encoding="utf-8-sig"), re.M))
+        tables[language] = path.read_text(encoding="utf-8-sig")
+    with zipfile.ZipFile(content / "jkx.pk4") as package:
+        for path in (ROOT / "content/jkx/strings").glob("*_jkx_classic.lang"):
+            language = path.name.removesuffix("_jkx_classic.lang")
+            tables[language] = package.read(f"strings/{path.name}").decode("utf-8-sig")
+    for language, table in tables.items():
+        values = dict(re.findall(r'^\s*"(#str_\d+)"\s+"(.*)"\r?$', table, re.M))
         for name, key in keys.items():
             lines = textwrap.wrap(values[key], 60, break_on_hyphens=False)
             limit = 6 if name in mandatory else 14
