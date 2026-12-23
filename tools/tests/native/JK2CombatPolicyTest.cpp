@@ -4210,8 +4210,14 @@ static_assert( !jkx::LearnHolocronSP( -1, 0, false ) && !jkx::LearnHolocronSP( 4
 #include "PasswordTest.inl"
 #include "AdmissionTest.inl"
 #include "UserInfoTest.inl"
+#include "SnapshotOwnerTest.inl"
+#include "CampaignSnapshotTest.inl"
+#include "NetHealthTest.inl"
 
 int main( ) {
+	if ( !CheckSnapshotOwnerMP( ) ) {
+		return 1;
+	}
 	if ( !CheckAdmissionMP( ) || !CheckUserInfoMP( ) ) {
 		return 1;
 	}
