@@ -1068,3 +1068,7 @@ The native position writer inherited from 191be917b used a signed -1 for no onbo
 The V10 Vulkan observer run on b02b7e5ec (4A93A4D5E9F5) used 100 ms latency and 320 ms of 100% pilot packet loss. A separate spectator joined with ui_autoJoin disabled to avoid spawning on the pilot. Both clients tracked entity 40, saw pilot visibility change from visible to hidden and back, and settled at Z 232.25 with 1496 hull after four impact damage. The server recorded one admission at 37632 and one voluntary release at 43712. The previous unarmed-seat run emitted 1576 unsigned overflow warnings. The corrected run emitted none.
 
 With zero impairment and --death, the initial command left the hidden pilot alive. On the [corrected build](jkx-modes-source-inventory.md#v10-mounted-death), both clients saw the pilot return to view separate from the ship, with one forced release at 55264 and no subsequent pilot drive. A passenger swap remains outside this one-seat test.
+
+### V10 ground shock correction
+
+[Occupied ground replay](jkx-vehicle-source-inventory.md#occupied-ground-replay) compares emitted commands after a pilot-side drop window on two JK3MP mounts. The deadline matched on all 530 sampled forward ticks. Four individual input or motion samples differed. The remote shooter observed damage without running local mount prediction. Match pause still needs a deadline-shift check across both seats and the server.
