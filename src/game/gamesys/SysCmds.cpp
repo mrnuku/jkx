@@ -12,6 +12,7 @@
 #include "../../framework/ForceTemplate.h"
 #include "../jkx/mp/Holdable.h"
 #include "../jkx/mp/ArenaTeam.h"
+#include "../jkx/mp/ArenaChat.h"
 #include "../jkx/mp/Player.h"
 #include "../jkx/mp/Seeing.h"
 #include "../jkx/mp/TeamForce.h"
@@ -6784,6 +6785,91 @@ static jkx::teamRequestMP_t ArenaTeamChoice( const char *choice ) {
 	return jkx::teamRequestMP_t::AUTO;
 }
 
+static void Cmd_ArenaTell_f( const idCmdArgs &args ) {
+	const bool command = !idStr::Icmp( args.Argv( 0 ), "gc" );
+	if ( !ArenaCommandsMP( ) || gameLocal.isRepeater || gameLocal.GetDemoState( ) == DEMO_PLAYING ||
+		 ( !gameLocal.isClient && !gameLocal.isListenServer ) || !gameLocal.GetLocalPlayer( ) || args.Argc( ) < 3 ||
+		 ( command && args.Argc( ) != 3 ) ) {
+		return;
+	}
+	const int target = jkx::CommandSlotMP( args.Argv( 1 ), Min( gameLocal.numClients, MAX_CLIENTS ) );
+	if ( target < 0 || !gameLocal.entities[ target ] || !gameLocal.entities[ target ]->IsType( idPlayer::Type ) ) {
+		return;
+	}
+	const int spawnId = gameLocal.GetSpawnId( gameLocal.entities[ target ] );
+	const int order	  = command ? jkx::CommandSlotMP( args.Argv( 2 ), 7 ) : jkx::ARENA_TELL_TEXT;
+	if ( order < 0 ) {
+		return;
+	}
+	idStr text;
+	if ( !command ) {
+		text = args.Args( 2 );
+		text.Replace( "&bsl;", "\\" );
+		text.Replace( "&amp;", "&" );
+		if ( text.IsEmpty( ) || text.Length( ) >= MP_CHAT_TOKEN_TEXT_BYTES ) {
+			return;
+		}
+	}
+	if ( gameLocal.isClient ) {
+		idBitMsg msg;
+		byte	 buffer[ 256 ];
+		msg.Init( buffer, sizeof( buffer ) );
+		msg.WriteByte( GAME_RELIABLE_MESSAGE_ARENA_TELL );
+		msg.WriteByte( target );
+		msg.WriteLong( spawnId );
+		msg.WriteByte( order );
+		if ( !command ) {
+			msg.WriteString( text );
+		}
+		networkSystem->ClientSendReliableMessage( msg );
+	} else {
+		gameLocal.mpGame.ProcessArenaTell( gameLocal.localClientNum, target, spawnId, order, text );
+	}
+}
+
+// Both releases write teamtask to userinfo. Academy's command was
+// subsequently removed from OpenJK's dispatch table.
+static idCVar teamtask( "teamtask", "0", CVAR_GAME | CVAR_INTEGER | CVAR_USERINFO, "Arena team task" );
+
+struct taskCommandJK2MP_t {
+	const char *command;
+	const char *voice;
+};
+
+static const taskCommandJK2MP_t taskCommandsJK2MP[] = {
+	{ "taskOffense", "onoffense" }, { "taskDefense", "ondefense" },		{ "taskPatrol", "onpatrol" },
+	{ "taskFollow", "onfollow" },	{ "taskRetrieve", "onreturnflag" }, { "taskEscort", "onfollowcarrier" },
+	{ "taskCamp", "oncamp" } };
+
+static void Cmd_TeamTask_f( const idCmdArgs &args ) {
+	rvGameState *state = gameLocal.mpGame.GetGameState( );
+	if ( !ArenaCommandsMP( ) || !gameLocal.GetLocalPlayer( ) || gameLocal.GetDemoState( ) != DEMO_NONE ||
+		 gameLocal.isRepeater || !state || state->GetMPGameState( ) == GAMEREVIEW ||
+		 state->GetMPGameState( ) == NEXTGAME ) {
+		return;
+	}
+	if ( !idStr::Icmp( args.Argv( 0 ), "teamtask" ) ) {
+		if ( args.Argc( ) == 2 ) {
+			// Cmd_TeamTask_f accepts any integer, including values outside
+			// the seven tasks named by the Outcast client.
+			teamtask.SetInteger( atoi( args.Argv( 1 ) ) );
+		}
+		return;
+	}
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		int task = 1;
+		for ( const taskCommandJK2MP_t &command : taskCommandsJK2MP ) {
+			if ( !idStr::Icmp( command.command, args.Argv( 0 ) ) ) {
+				const char *voice = task == 1 && gameLocal.gameType == GAME_CTF ? "ongetflag" : command.voice;
+				cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "vsay_team %s\n", voice ) );
+				teamtask.SetInteger( task );
+				return;
+			}
+			task++;
+		}
+	}
+}
+
 static void Cmd_Team_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( !ArenaCommandsMP( ) || !player || !player->IsType( jkxMultiplayerPlayer::Type ) ||
@@ -7336,6 +7422,8 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "listSpawnArgs",			Cmd_ListSpawnArgs_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"list the spawn args of an entity", idGameLocal::ArgCompletion_EntityName );
 	cmdSystem->AddCommand( "listMaps",				Cmd_ListMaps_f,				CMD_FL_GAME,				"list the available maps" );
 	cmdSystem->AddCommand( "say",					Cmd_Say_f,					CMD_FL_GAME,				"text chat" );
+	cmdSystem->AddCommand( "tell", Cmd_ArenaTell_f, CMD_FL_GAME, "send a private arena message to a player slot" );
+	cmdSystem->AddCommand( "gc", Cmd_ArenaTell_f, CMD_FL_GAME, "send arena order 0-6 to a player slot" );
 	cmdSystem->AddCommand( "sayTeam",				Cmd_SayTeam_f,				CMD_FL_GAME,				"team text chat" );
 	cmdSystem->AddCommand( "listLocations",			Cmd_ListLocations_f,		CMD_FL_GAME,				"lists the landmarks multiplayer place names come from" );
 	cmdSystem->AddCommand( "addChatLine",			Cmd_AddChatLine_f,			CMD_FL_GAME,				"internal use - core to game chat lines" );
@@ -7536,6 +7624,11 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "callvote",				idMultiplayerGame::CallVote_f,	CMD_FL_GAME,			"call a vote: callvote <vote> [value]" );
 	cmdSystem->AddCommand( "cv",					idMultiplayerGame::CallVote_f,	CMD_FL_GAME,			"call a vote: cv <vote> [value]" );
 	cmdSystem->AddCommand( "vote",					idMultiplayerGame::Vote_f,	CMD_FL_GAME,				"cast your vote: vote yes | no" );
+	const char *const arenaVoiceCommands[] = { "vsay",		 "vsay_team", "vtell",	"vosay",
+											   "vosay_team", "votell",	  "vtaunt", "voice_cmd" };
+	for ( const char *command : arenaVoiceCommands ) {
+		cmdSystem->AddCommand( command, idMultiplayerGame::VoiceChat_f, CMD_FL_GAME, "arena voice command" );
+	}
 	cmdSystem->AddCommand( "clientVoiceChat",		idMultiplayerGame::VoiceChat_f,	CMD_FL_GAME,			"voice chats: clientVoiceChat <sound shader>" );
 	cmdSystem->AddCommand( "clientVoiceChatTeam",	idMultiplayerGame::VoiceChatTeam_f,	CMD_FL_GAME,		"team voice chats: clientVoiceChat <sound shader>" );
 	cmdSystem->AddCommand( "serverVoiceMute", idMultiplayerGame::ServerVoiceMute_f, CMD_FL_GAME, "silence a voice sender for this connection: <client slot> <0|1>" );
@@ -7545,6 +7638,10 @@ void idGameLocal::InitConsoleCommands( void ) {
 // RAVEN BEGIN
 	// jshepard
 	cmdSystem->AddCommand( "team", Cmd_Team_f, CMD_FL_GAME, "request an arena team or spectator role" );
+	cmdSystem->AddCommand( "teamtask", Cmd_TeamTask_f, CMD_FL_GAME, "set an arena team task" );
+	for ( const taskCommandJK2MP_t &command : taskCommandsJK2MP ) {
+		cmdSystem->AddCommand( command.command, Cmd_TeamTask_f, CMD_FL_GAME, "set an Outcast team task" );
+	}
 	cmdSystem->AddCommand( "forceteam", Cmd_ForceTeam_f, CMD_FL_GAME,
 						   "assign an arena player to red, blue or spectator" );
 	cmdSystem->AddCommand( "forceTeamChange",				idMultiplayerGame::ForceTeamChange_f,			CMD_FL_GAME,		"force team change: forceTeamChange <id>" );

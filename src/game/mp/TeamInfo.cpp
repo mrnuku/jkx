@@ -10,6 +10,7 @@
 
 #include "../Game_local.h"
 #include "TeamInfo.h"
+#include "../jkx/mp/TeamLocation.h"
 
 /*
 ================
@@ -71,6 +72,27 @@ static bool TeamInfoAmmoKnown( const idPlayer *player ) {
 		return false;
 	}
 	return player == local || ( local->spectating && local->spectator == player->entityNumber );
+}
+
+// Do not keep using the previous side's status after switching follow targets.
+// A record can carry ammunition even when the entity is in our own snapshot.
+static bool TeamStatusVisibleMP( const idPlayer *local, const idPlayer *player ) {
+	if ( !local || !gameLocal.mpGame.ArenaTeamStatusMP( ) ) {
+		return true;
+	}
+	if ( !gameLocal.IsTeamGame( ) || player->wantSpectate ) {
+		return false;
+	}
+	if ( !local->wantSpectate ) {
+		return local->team == player->team;
+	}
+	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	if ( !jkx::TeamStatusFollowMP( academy, local->spectating, local->entityNumber, local->spectator,
+								   gameLocal.numClients ) ) {
+		return false;
+	}
+	const idPlayer *member = TeamInfoPlayer( local->spectator );
+	return member && member->team == player->team;
 }
 
 static int TeamInfoAmmo( const idPlayer *player ) {
@@ -159,11 +181,19 @@ void rvTeamInfo::ServerFrame( void ) {
 	if ( gameLocal.isClient || !gameLocal.isMultiplayer ) {
 		return;
 	}
-	// a send time further off than one interval is left over from another clock
-	if ( gameLocal.time < nextSendTime && nextSendTime - gameLocal.time <= MP_TEAMINFO_SEND_MSEC ) {
-		return;
+	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const bool arena   = gameLocal.mpGame.ArenaTeamStatusMP( );
+	if ( arena ) {
+		if ( !gameLocal.IsTeamGame( ) || !jkx::TeamStatusDueMP( gameLocal.time, nextSendTime ) ) {
+			return;
+		}
+		nextSendTime = gameLocal.time + jkx::TEAM_LOCATION_UPDATE_TIME + 1;
+	} else {
+		if ( gameLocal.time < nextSendTime && nextSendTime - gameLocal.time <= MP_TEAMINFO_SEND_MSEC ) {
+			return;
+		}
+		nextSendTime = gameLocal.time + MP_TEAMINFO_SEND_MSEC;
 	}
-	nextSendTime = gameLocal.time + MP_TEAMINFO_SEND_MSEC;
 
 	for ( int recipient = 0; recipient < Min( gameLocal.numClients, MAX_CLIENTS ); recipient++ ) {
 		if ( recipient == gameLocal.localClientNum || botManager.IsBot( recipient ) ) {
@@ -171,8 +201,8 @@ void rvTeamInfo::ServerFrame( void ) {
 			continue;
 		}
 		idEntity *recipientEnt = gameLocal.entities[ recipient ];
-		if ( recipientEnt != NULL && recipientEnt->IsType( idPlayer::GetClassType() ) &&
-			 static_cast< idPlayer * >( recipientEnt )->wantSpectate ) {
+		if ( !arena && recipientEnt != NULL && recipientEnt->IsType( idPlayer::GetClassType( ) ) &&
+			 static_cast<idPlayer *>( recipientEnt )->wantSpectate ) {
 			if ( gameLocal.mpGame.IsManagedMatch() ) {
 				continue;
 			}
@@ -190,6 +220,13 @@ void rvTeamInfo::ServerFrame( void ) {
 			continue;
 		}
 		const idPlayer *member = gameLocal.PlayersShareSide() ? TeamInfoPlayer( recipient ) : NULL;
+		if ( arena && recipientEnt && recipientEnt->IsType( idPlayer::Type ) ) {
+			const idPlayer *watcher = static_cast<const idPlayer *>( recipientEnt );
+			if ( watcher->wantSpectate && jkx::TeamStatusFollowMP( academy, watcher->spectating, recipient,
+																   watcher->spectator, gameLocal.numClients ) ) {
+				member = TeamInfoPlayer( watcher->spectator );
+			}
+		}
 		if ( member == NULL ) {
 			continue;
 		}
@@ -198,7 +235,7 @@ void rvTeamInfo::ServerFrame( void ) {
 		int count = 0;
 		for ( int other = 0; other < Min( gameLocal.numClients, MAX_CLIENTS ); other++ ) {
 			const idPlayer *mate = TeamInfoPlayer( other );
-			if ( mate == NULL || mate == member || mate->team != member->team ) {
+			if ( mate == NULL || mate->entityNumber == recipient || mate->team != member->team ) {
 				continue;
 			}
 			TeamInfoFromEntity( mate, mates[ count++ ] );
@@ -268,8 +305,10 @@ void rvTeamInfo::Resolve( const idPlayer *player, mpTeamInfoEntry_t &entry ) con
 	TeamInfoFromEntity( player, entry );
 	// openQ4: what the snapshot cannot say, a fresh record can
 	const int clientNum = player->entityNumber;
-	if ( entry.ammo == MP_TEAMINFO_AMMO_UNKNOWN && entry.health > 0 && gameLocal.isClient && !gameLocal.IsServerDemoPlaying() &&
-		 clientNum >= 0 && clientNum < MAX_CLIENTS && MPTeamInfoFresh( received[ clientNum ], gameLocal.realClientTime ) ) {
+	if ( entry.ammo == MP_TEAMINFO_AMMO_UNKNOWN && entry.health > 0 && gameLocal.isClient &&
+		 !gameLocal.IsServerDemoPlaying( ) && TeamStatusVisibleMP( gameLocal.GetLocalPlayer( ), player ) &&
+		 clientNum >= 0 && clientNum < MAX_CLIENTS &&
+		 MPTeamInfoFresh( received[ clientNum ], gameLocal.realClientTime ) ) {
 		entry.ammo = entries[ clientNum ].ammo;
 	}
 }
@@ -288,7 +327,8 @@ uses them whole, so a player across the map reads current.
 bool rvTeamInfo::UsesRecord( const idPlayer *player ) const {
 	const int clientNum = player->entityNumber;
 	const idPlayer *local = gameLocal.GetLocalPlayer();
-	return gameLocal.isClient && !gameLocal.IsServerDemoPlaying() && local != NULL && player != local &&
-		( local->wantSpectate || player->team == local->team ) &&
-		clientNum >= 0 && clientNum < MAX_CLIENTS && MPTeamInfoFresh( received[ clientNum ], gameLocal.realClientTime );
+	return gameLocal.isClient && !gameLocal.IsServerDemoPlaying( ) && local != NULL && player != local &&
+		   ( local->wantSpectate || player->team == local->team ) && TeamStatusVisibleMP( local, player ) &&
+		   clientNum >= 0 && clientNum < MAX_CLIENTS &&
+		   MPTeamInfoFresh( received[ clientNum ], gameLocal.realClientTime );
 }

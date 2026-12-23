@@ -644,6 +644,11 @@ public:
 	const char *	TeamJoinRefusal( int team );
 	int AutoJoinTeam( const idPlayer *ignore = NULL );
 	bool TeamAutoJoinMP( ) const;
+	bool ArenaTeamStatusMP( ) const;
+	bool SetLeaderMP( int team, int slot );
+	void UpdateLeaderMP( idPlayer &player, int oldTeam, int newTeam );
+	void ReceiveArenaVoice( int sender, int command );
+	void ProcessArenaTell( int clientNum, int target, int spawnId, int order, const char *text );
 	void RequestTeamMP( idPlayer *player, int request, bool forced );
 	bool CheckTeamAdmissionMP( idPlayer *player, bool &spectator, idDict &info );
 	// The map si_mapCycle plays after the current one, or "" without a cycle.

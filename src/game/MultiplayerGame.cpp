@@ -19797,6 +19797,10 @@ const char *idMultiplayerGame::TeamJoinRefusal( int team ) {
 
 #include "jkx/mp/ArenaTeam.inl"
 
+bool idMultiplayerGame::ArenaTeamStatusMP( ) const {
+	return ArenaTeamsMP( );
+}
+
 int idMultiplayerGame::AutoJoinTeam( const idPlayer *ignore ) {
 	int teamCount[ TEAM_MAX ] = { 0, 0 };
 	if ( ArenaTeamsMP( ) ) {
@@ -27521,6 +27525,7 @@ void idMultiplayerGame::FollowTeamMate( idPlayer *p ) {
 void idMultiplayerGame::StartVoluntarySpectate( idPlayer *player ) {
 	const bool arena = ArenaTeamsMP( ) && player->IsType( jkxMultiplayerPlayer::Type );
 	if ( arena ) {
+		UpdateLeaderMP( *player, player->team, TEAM_NONE );
 		// SetTeam kills the departing player before ClientBegin clears
 		// personal scores. Only the opponent or old team keeps that delta.
 		const bool living = !player->spectating && player->health > 0;
@@ -27636,6 +27641,12 @@ void idMultiplayerGame::CheckRespawns( idPlayer *spectator ) {
 						}
 						// wait for team to be set before spawning in
 						if( !gameLocal.IsTeamGame() || p->team != -1 ) {
+							if ( gameLocal.IsTeamGame( ) && p->spectating && !p->wantSpectate &&
+								 p->spawnArgs.GetInt( "leaderTeam", "-1" ) == TEAM_NONE &&
+								 ( p->spawnArgs.FindKey( "leaderTeam" ) ||
+								   ( !TeamAutoJoinMP( ) && !botManager.IsBot( i ) ) ) ) {
+								UpdateLeaderMP( *p, TEAM_NONE, p->team );
+							}
 							p->ServerSpectate( false );
 						}
 
@@ -30226,6 +30237,11 @@ void idMultiplayerGame::SwitchToTeam( int clientNum, int oldteam, int newteam ) 
 		// send down the player's name
 		idPlayer *p = static_cast<idPlayer *>( gameLocal.entities[ clientNum ] );
 		if ( !p->wantSpectate && ArenaTeamsMP( ) ) {
+			// G_InitSessionData assigns auto-joins and initial bot teams
+			// directly. SetTeam's election applies to later changes.
+			if ( oldteam != TEAM_NONE || ( !TeamAutoJoinMP( ) && !botManager.IsBot( clientNum ) ) ) {
+				UpdateLeaderMP( *p, p->spectating ? TEAM_NONE : oldteam, newteam );
+			}
 			// Academy's release suppresses BroadcastTeamChange in Siege and
 			// outside Xbox Live. Outcast uses a center notice.
 			if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
@@ -30353,6 +30369,8 @@ void idMultiplayerGame::JoinTeam( const char* team ) {
 	}
 }
 
+#include "jkx/mp/ArenaChat.inl"
+
 /*
 ================
 idMultiplayerGame::ProcessChatMessage
@@ -30377,6 +30395,11 @@ void idMultiplayerGame::ProcessChatMessage( int clientNum, bool team, const char
 	mpMatchTeamCommunicationBinding_t managedSender;
 
 	assert( !gameLocal.isClient );
+	const bool arena = ArenaTeamsMP( );
+	const bool siege = arena && jkx::SiegeJK3MP( );
+	if ( arena && !gameLocal.IsTeamGame( ) ) {
+		team = false;
+	}
 	if ( managedTeamCommunicationRequested && clientNum < 0 ) {
 		return;
 	}
@@ -30394,7 +30417,8 @@ void idMultiplayerGame::ProcessChatMessage( int clientNum, bool team, const char
 		}
 
 		// openQ4 MP-18: the server's text mute covers every path a line can take
-		if ( gameLocal.isServer && gameLocal.IsClientTextMuted( clientNum ) ) {
+		if ( ( arena && !IsInGame( clientNum ) ) ||
+			 ( gameLocal.isServer && gameLocal.IsClientTextMuted( clientNum ) ) ) {
 			return;
 		}
 
@@ -30426,7 +30450,8 @@ void idMultiplayerGame::ProcessChatMessage( int clientNum, bool team, const char
 				managedCommunicationSide != 0 ? S_COLOR_STROGG : S_COLOR_MARINE,
 				managedCommunicationSide != 0 ? "Strogg^0" : "Marine^0" );
 			send_to = 2;
-		} else if ( p->spectating && ( p->wantSpectate || gameLocal.gameType == GAME_TOURNEY ) ) {
+		} else if ( p->spectating &&
+					( p->wantSpectate || gameLocal.gameType == GAME_TOURNEY || ( arena && ArenaWatchingMP( p ) ) ) ) {
 			suffix = "spectating";
 			if ( team || ( !g_spectatorChat.GetBool() && ( gameState->GetMPGameState() == GAMEON || gameState->GetMPGameState() == SUDDENDEATH ) ) ) {
 				// to specs
@@ -30501,6 +30526,9 @@ void idMultiplayerGame::ProcessChatMessage( int clientNum, bool team, const char
 			continue;
 		}
 		idPlayer *to = static_cast< idPlayer * >( ent );
+		if ( arena && ( !IsInGame( i ) || ( p && !ArenaCanHearMP( p, to, siege ) ) ) ) {
+			continue;
+		}
 		switch( send_to ) {
 			case 0:
 				if ( !p || !to->IsPlayerMuted( p ) ) {
@@ -30515,8 +30543,9 @@ void idMultiplayerGame::ProcessChatMessage( int clientNum, bool team, const char
 			case 1:
 				// to those who chose to watch (and Tourney's waiting players), not to an
 				// eliminated participant, who could pass a spectator's line on to its team
-				if ( !p || ( to->spectating && ( to->wantSpectate || gameLocal.gameType == GAME_TOURNEY ) &&
-					!to->IsPlayerMuted( p ) ) ) {
+				if ( !p || ( ( ( to->spectating && ( to->wantSpectate || gameLocal.gameType == GAME_TOURNEY ) ) ||
+							   ( arena && ArenaWatchingMP( to ) ) ) &&
+							 !to->IsPlayerMuted( p ) ) ) {
 					if ( i == gameLocal.localClientNum ) {
 						AddChatLine( "%s^0: %s\n", suffixed_name.c_str(), prefixed_text.c_str() );
 					} else {
@@ -30557,8 +30586,8 @@ void idMultiplayerGame::ProcessChatMessage( int clientNum, bool team, const char
 	// Only accepted typed chat reaches the reply system.  Bot replies explicitly
 	// pass false when they come back through this function, which permits bots
 	// to react to ordinary bot chatter without creating reply ping-pong.
-	if ( triggerBotReplies && clientNum >= 0 && send_to != 1 &&
-		!managedTeamCommunication ) {
+	if ( triggerBotReplies && clientNum >= 0 && send_to != 1 && !managedTeamCommunication &&
+		 ( !arena || ArenaCanHearMP( p, NULL, siege ) ) ) {
 		botManager.OnChatMessage( clientNum, send_to == 2, common->GetLocalizedString( text ) );
 	}
 }
@@ -30827,6 +30856,8 @@ void idMultiplayerGame::UpdateMPSettingsModel( idUserInterface* currentGui ) {
 	currentGui->StateChanged( gameLocal.realClientTime );
 }
 
+#include "jkx/mp/ArenaVoice.inl"
+
 /*
 ================
 idMultiplayerGame::VoiceChatTeam
@@ -30853,34 +30884,44 @@ void idMultiplayerGame::VoiceChat( const idCmdArgs &args, bool team ) {
 		common->Printf( "clientVoiceChat: only valid in multiplayer\n" );
 		return;
 	}
-	if ( args.Argc() != 2 ) {
-		common->Printf( "clientVoiceChat: bad args\n" );
-		return;
-	}
-	// throttle
-	if ( gameLocal.realClientTime < voiceChatThrottle ) {
-		return;
-	}
-
-	voc = args.Argv( 1 );
-	spawnArgs = gameLocal.FindEntityDefDict( "player_marine", false );
-	if ( spawnArgs == NULL ) {
-		return;
-	}
-	keyval = spawnArgs->MatchPrefix( "snd_voc_", NULL );
-	index = 0;
-	while ( keyval ) {
-		if ( !keyval->GetValue().Icmp( voc ) ) {
-			break;
+	const bool arena =
+		idStr::Icmp( args.Argv( 0 ), "clientVoiceChat" ) && idStr::Icmp( args.Argv( 0 ), "clientVoiceChatTeam" );
+	if ( arena ) {
+		index = jkx::ParseVoiceMP( args );
+		if ( !jkx::ValidVoiceMP( gameLocal.GameVariant( ), index, MAX_CLIENTS ) ) {
+			return;
 		}
-		keyval = spawnArgs->MatchPrefix( "snd_voc_", keyval );
-		index++;
+		team = jkx::VoiceRouteMP( index ) == jkx::VOICE_TEAM;
+	} else {
+		if ( args.Argc( ) != 2 ) {
+			common->Printf( "clientVoiceChat: bad args\n" );
+			return;
+		}
+		// throttle
+		if ( gameLocal.realClientTime < voiceChatThrottle ) {
+			return;
+		}
+
+		voc		  = args.Argv( 1 );
+		spawnArgs = gameLocal.FindEntityDefDict( "player_marine", false );
+		if ( spawnArgs == NULL ) {
+			return;
+		}
+		keyval = spawnArgs->MatchPrefix( "snd_voc_", NULL );
+		index  = 0;
+		while ( keyval ) {
+			if ( !keyval->GetValue( ).Icmp( voc ) ) {
+				break;
+			}
+			keyval = spawnArgs->MatchPrefix( "snd_voc_", keyval );
+			index++;
+		}
+		if ( !keyval ) {
+			common->Printf( "Voice command not found: %s\n", voc );
+			return;
+		}
+		voiceChatThrottle = gameLocal.realClientTime + 1000;
 	}
-	if ( !keyval ) {
-		common->Printf( "Voice command not found: %s\n", voc );
-		return;
-	}
-	voiceChatThrottle = gameLocal.realClientTime + 1000;
 
 	outMsg.Init( msgBuf, sizeof( msgBuf ) );
 	outMsg.WriteByte( GAME_RELIABLE_MESSAGE_VCHAT );
@@ -30910,6 +30951,13 @@ void idMultiplayerGame::ProcessVoiceChat( int clientNum, bool team, int index ) 
 // jnewquist: Use accessor for static class type 
 	if ( !( p && p->IsType( idPlayer::GetClassType() ) ) ) {
 // RAVEN END
+		return;
+	}
+
+	if ( index >= jkx::voiceBase ) {
+		if ( ArenaTeamsMP( ) && IsInGame( clientNum ) ) {
+			jkx::RouteVoiceMP( *p, index );
+		}
 		return;
 	}
 

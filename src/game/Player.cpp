@@ -17488,6 +17488,15 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 			}
 		}
 
+		if ( killer && killer != this && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+			// Cmd_VoiceTaunt_f distinguishes the baton kill. Its damage declaration
+			// need not supply a Q4 obituary weapon slot. Never taunt a reused slot.
+			const idDecl *cause = declManager->DeclByIndex( DECL_ENTITYDEF, lastDamageDef, false );
+			killer->spawnArgs.SetInt( "voiceVictim", gameLocal.GetSpawnId( this ) );
+			killer->spawnArgs.SetBool( "voiceBaton", !isTelefragged && cause &&
+														 ( !idStr::Icmp( cause->GetName( ), "damage_baton" ) ||
+														   !idStr::Icmp( cause->GetName( ), "damage_stun_baton" ) ) );
+		}
 		gameLocal.mpGame.PlayerDeath( this, killer, methodOfDeath );
 	} else {
 		physicsObj.SetContents( CONTENTS_CORPSE | CONTENTS_MONSTERCLIP );
