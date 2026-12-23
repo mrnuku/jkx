@@ -422,6 +422,8 @@ typedef struct mpPlayerState_s {
 	int				wins;
 	playerVote_t	vote;			// player's vote
 	bool			scoreBoardUp;	// toggle based on player scoreboard button, used to activate de-activate the scoreboard gui
+	bool			scoreRequested; // server-only edge, reset with the connection
+	int				scoreRequestTime;
 	bool			ingame;
 } mpPlayerState_t;
 
@@ -2272,6 +2274,8 @@ private:
 
 	void			ClearGuis( void );
 	void			DrawScoreBoard( idPlayer *player );
+	void SendScoreStatsMP( );
+	int ClassicScoreRowsMP( struct jkxScoreRow *rows );
 	void			CheckVote( void );
 	bool			AbortInheritedVoteForManagedMatch( void );
 	bool			AllPlayersReady( idStr* reason = NULL );

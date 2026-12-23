@@ -192,6 +192,7 @@ static idCVar d_rejectFirstInput(
 #include "Character.inl"
 #include "../jk3mp/Telepathy.h"
 #include "../jk3mp/SiegeLoadout.inl"
+#include "../jk3mp/SiegeStats.inl"
 #include "ForceLoadout.inl"
 #include "../jk3mp/ForceLoadout.inl"
 #include "../jk3mp/SaberLoadout.inl"
@@ -2082,6 +2083,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	if ( jkx::SiegeJK3MP( ) ) {
 		bool	  doubled = false;
 		const int owner	  = jkx::UnpackSiegeReservesJK3MP( amounts, doubled );
+		if ( predicted.life != life || owner != jkx::ActiveSiegeOwnerJK3MP( *this ) ) {
+			ResetSiegeStatsJK3MP( );
+		}
 		jkx::RestoreSiegeOwnerJK3MP( *this, owner, doubled, alignment );
 	}
 	if ( AcceptAmmoSnapshot( ) ) {
@@ -2090,6 +2094,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		}
 	}
 	const int slot	   = msg.ReadBits( 6 ) - 1;
+	if ( jkx::SiegeJK3MP( ) ) {
+		siegeSnapshotWeapon = slot;
+	}
 	// PM_BeginWeaponChange drops zoom. The weapon thread advances outside replay, so
 	// an older snapshot for the outgoing weapon cannot reopen its optics.
 	if ( IsLocalClient( ) && predicted.usingBinoculars && slot != GetCurrentWeapon( ) ) {

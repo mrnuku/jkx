@@ -396,6 +396,8 @@ enum {
 	// older client never sees it; client to server, the signed proof or a
 	// returning player's ghost code.
 	GAME_RELIABLE_MESSAGE_IDENTITY,
+	// Academy Siege sends teammate vitals privately to the class holding STATVIEWER.
+	GAME_RELIABLE_MESSAGE_SIEGE_STATS,
 	// Insert future wire messages before this sentinel; never serialize COUNT.
 	GAME_RELIABLE_MESSAGE_COUNT,
 };

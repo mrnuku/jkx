@@ -780,3 +780,29 @@ R5 live checks include both FFA maps with owner, observer and late joiner. Compa
 ### R3 fixture evidence
 
 Release game module for 5cdd68e95, SHA-256 1F6E8656B60627AF78C29DFB65BF52E9B23D1C71020E1020D9C29A43556FD86E under builddir/content/jkx. The incremental build and openq4-jk2-combat-policy-test passed. RemotePoseTest, BroadcastTest and PosedTraceTest exercise interpolation and cuts, receiver ordering and sight bounds, and posed targeting policy. Fresh clangd diagnostics reported no errors in the eight reviewed translation units. These checks cover decisions in isolation. R5 owns the staged Vulkan owner, observer and late-join comparisons above.
+
+## R4 match data
+
+Neither campaign has a competitive score request, team command or Siege recipient list. Their player updates and local mission notices remain independent. Multiplayer match data uses the native client roster, game instance and reliable channel. No campaign save or existing snapshot field changes.
+
+### Requested standings
+
+Both Raven releases (85f5846 and d71d53e8) assemble fourteen fields per player in DeathmatchScoreboardMessage. CG_ParseScores retains the counters even though the scoreboard does not draw every award. OpenJK 260c59c2 keeps the Academy row shape. The existing snapshot owner supplies scores, wins and ping. [SendScoreStatsMP](../../src/game/MultiplayerGame.cpp "idMultiplayerGame::SendScoreStatsMP") detects the score key opening on the server and requests packed counters for that client after the strict two-second delay. A listen host already owns the counters. Review uses the existing final statistics. Disconnect clears the request state.
+
+[ClassicScoreRowsMP](../../src/game/MultiplayerGame.cpp "idMultiplayerGame::ClassicScoreRowsMP") rebuilds rows from current membership and rejects counter samples older than the connection. Connecting players report -1 and ping caps at 999. Multiple hits may exceed 100 percent accuracy. A tied leader does not earn perfect. In team games rank zero follows a red lead for everyone. Team skins and print recipients use Marine for red in both titles, correcting the older Outcast HUD assumption in f77fdd653. A carried flag follows the current CTF owner. Native scrolling and binary packets avoid Raven's text length and row limits. The diagnostic JKX_SCORE_ROW marks counter availability before the fourteen fields.
+
+D2 owns score production. Compare the stun baton with Q4's gauntlet award, the strict three-second rapid kill with the native two-second window, and the impressive award with the railgun event. D7 must check assists, defense and captures at the flag. D5 must supply Outcast duel losses before a remote win/loss column can be shown there. None of those counters should be synthesized by the scoreboard.
+
+### Team notices
+
+G_TeamCommand addresses connected team members. The 86ca4c0f9 center-print path and 2d5dc7cc0 string table were already present when the older missing finding was reviewed. [UseTargetPrint](../../src/game/jkx/entity/TargetActions.inl "UseTargetPrint") now checks current admission and team within the target instance. An eliminated member can still belong to a team while a following spectator cannot. Both original releases allow a nonclient activator to fall through the private test. OpenJK suppresses that fallback. An Academy NPC has a client record but no network address, so a private print to one is discarded. Classic and Stock reuse the existing center-print transport and local display.
+
+Across 45 Outcast and 57 Academy retail BSPs the audit found zero Outcast prints and 52 Academy prints using 46 translated Siege keys. Eight are team-specific, three red and five blue. Test both teams, private activation and an observer switching sides before the next trigger.
+
+### Siege teammate reports
+
+Academy G_RunFrame and G_SiegeClientExData require CFL_STATVIEWER, a strict one-second deadline and an origin PVS test. OpenJK reads level.gametype and keeps the recipient and display rules. [UpdateSiegeStatsJK3MP](../../src/game/jkx/jk3mp/SiegeStats.inl "jkxMultiplayerPlayer::UpdateSiegeStatsJK3MP") bypasses the normal snapshot teammate exemption. It sends a new, appended reliable message only to the selected viewer, with an explicit listen-host read and no repeater or server-demo playback. Existing message IDs retain their values. Use matching server and client builds.
+
+Each entry carries health, maximum and reserve. The receiver associates ammunition with the weapon observed on receipt. Both ends are bound to spawn and life. A class change resets the cache and a different team, instance, weapon or stale sample suppresses the bars. The ten-second display limit follows CG_DrawSiegeInfo. Native bar widths clamp overhealth. See e0501c1fc for class ownership, bc64ae027 for targeting and 342f3c2f4 for conversion.
+
+Reconvert older class declarations on both peers. To inspect without changing a mounted definition, run `jkxQ3Convert --title jk3 arena-def <BSP> <stem> <retail-base>` in an isolated profile. Compare `q3convert/jk3_<stem>.def` with the installed declaration. The native audit shares scene serialization, rejects conflicting output and leaves geometry untouched. Check Korriban's Dark Jedi Tech on the second side against a non-viewer, then change class, close a portal, switch weapon and reconnect. The old charge-light geometry alone lacks current class metadata.

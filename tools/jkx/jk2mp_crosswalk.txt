@@ -322,10 +322,10 @@ CG_RunMenuScript U - Check active owner-draw callers and team menu dependencies.
 CG_DeferMenuScript U - Check active owner-draw callers and team menu dependencies.
 CG_GetTeamColor U - Check active owner-draw callers and team menu dependencies.
 [cgame/cg_scoreboard.c]
-CG_DrawClientScore U - Compare Tab and intermission rendering with the native match roster.
-CG_TeamScoreboard U - Compare Tab and intermission rendering with the native match roster.
-CG_GetTeamCount U - Compare Tab and intermission rendering with the native match roster.
-CG_DrawOldScoreboard U - Compare Tab and intermission rendering with the native match roster.
+CG_DrawClientScore P hud.DrawScoreboard Current rank, ping, minutes and flag state come from the R4 roster. Outcast duel losses lack replication.
+CG_TeamScoreboard P hud.DrawScoreboard Classic groups the leading team first and keeps spectators separate. Native scrolling replaces the text row cap.
+CG_GetTeamCount P hud.DrawScoreboard R4 groups the snapshot roster in one pass instead of recomputing a per-team display limit.
+CG_DrawOldScoreboard P hud.DrawScoreboard Tab and review share live standings. Native scrolling and the Classic layout retain separate presentation checks.
 [cgame/cg_event.c]
 CG_PlaceString U - Check event delivery separately from local presentation.
 CG_Obituary U - Check event delivery separately from local presentation.

@@ -4781,3 +4781,7 @@ Remaining effect work belongs to the graph importer and particle emitter. Check 
 ### Private duel object contacts
 
 Both arenas now consult [pair authority](jkx-modes-source-inventory.md#private-duel-authority) before discarded saber guard reactions and unrelated missile impacts. Academy shield flags and live third-party contacts remain separate checks.
+
+## R4 match data
+
+[R4 team notices](jkx-network-source-inventory.md#team-notices) revisits world.target-print. Keep both local campaign paths. In multiplayer an observer never acquires the followed team. Check a temporary death view and a team switch separately. The converter already maps every authored Academy target key.

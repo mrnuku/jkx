@@ -991,3 +991,7 @@ This review supersedes the earlier missing-owner notes for the six G3–G4 respo
 - **systems.weapon-use-time**. Both ClientTimerActions paths consume full seconds and retain the fraction. Sample the weapon at the boundary, including mounted overrides. A second unarmed still consumes the interval. Q4 spawn arguments keep the remainder during saves. Academy alone can retain mission counters across a clearstats zero transition. The remainder is per level. MP stats keep their own owner and no mission credit. Check weapon switch at 999 ms, a multi-second frame and map transition in both directions.
 
 **Evidence.** Release client, dedicated server and unified module built. The combat policy fixture passed frame damage saturation, spectator and intermission gates, command slots and name handling, Force activation scope, weapon scoring, partial seconds and mission carry decisions. Runtime checks remain queued for grouped Vulkan validation with the networking milestones. No fresh gameplay scores.
+
+## R4 match data
+
+[R4 match data](jkx-network-source-inventory.md#r4-match-data) adds a server-only Academy Siege update after actor simulation and before the multiplayer match tick. The other three variants retain their previous end-frame ordering. Check with an eligible listen host and a remote receiver.

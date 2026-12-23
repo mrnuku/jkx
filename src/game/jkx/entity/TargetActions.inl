@@ -142,9 +142,13 @@ static void UseTargetPrint( idEntity *activator, const char *message, int flags,
 	// One header byte, a terminator and 37 bits of center-print parameters.
 	idStr payload = message;
 	payload.CapLength( MAX_GAME_MESSAGE_SIZE - 7 );
-	const printAudience_t audience = PrintAudience( true, player, flags );
+	// Academy NPCs have a client record but no network slot. A private
+	// print to one of them must not fall through to a team or broadcast.
+	const bool npc = gameLocal.GameVariant( ) == gameVariant_t::JK3MP && activator && activator->IsType( jkxNPC::Type );
+	const printAudience_t audience = PrintAudience( true, player || npc, flags );
 	if ( audience == printAudience_t::PRIVATE ) {
-		if ( activator->GetInstance( ) == instance ) {
+		if ( player && activator->entityNumber >= 0 && activator->entityNumber < gameLocal.numClients &&
+			 activator->GetInstance( ) == instance ) {
 			gameLocal.mpGame.CenterPrint( activator->entityNumber, payload );
 		}
 		return;
@@ -154,11 +158,13 @@ static void UseTargetPrint( idEntity *activator, const char *message, int flags,
 		if ( !entity || !entity->IsType( idPlayer::Type ) || entity->GetInstance( ) != instance ) {
 			continue;
 		}
-		// G_TeamCommand addresses members, not spectators following them.
-		idPlayer *recipient = static_cast<idPlayer *>( entity );
-		const bool selected = ( recipient->team == TEAM_MARINE && ( flags & 1 ) ) ||
-							  ( recipient->team == TEAM_STROGG && ( flags & 2 ) );
-		if ( audience == printAudience_t::ALL || ( gameLocal.IsTeamGame( ) && !recipient->spectating && selected ) ) {
+		const idPlayer	 *recipient = static_cast<const idPlayer *>( entity );
+		const printTeam_t team		= recipient->team == TEAM_MARINE   ? printTeam_t::RED
+									  : recipient->team == TEAM_STROGG ? printTeam_t::BLUE
+																	   : printTeam_t::NONE;
+		if ( audience == printAudience_t::ALL ||
+			 TeamCommandRecipientMP( flags, team, gameLocal.mpGame.IsInGame( i ), gameLocal.IsTeamGame( ),
+									 recipient->wantSpectate ) ) {
 			gameLocal.mpGame.CenterPrint( i, payload );
 		}
 	}

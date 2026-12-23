@@ -6624,3 +6624,7 @@ The targeted Moves asset check passes for all 15 languages, the background and t
 ## R3 remote actors
 
 The viewed player supplies the Force Sight rank and team colors. The receiving client controls aura visibility. See [R3 recipient filtering and view ownership](jkx-network-source-inventory.md#recipients-and-visibility).
+
+## R4 match data
+
+[R4 standings](jkx-network-source-inventory.md#requested-standings) update presentation.match-board. Both MP titles now match team colors to character skins and team messages. Check the carrier icon against both flags after a drop, reconnect and review. For Academy Siege, inspect [class-scoped teammate bars](jkx-network-source-inventory.md#siege-teammate-reports) separately from the destructible health bar.

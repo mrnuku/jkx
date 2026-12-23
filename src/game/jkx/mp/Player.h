@@ -6,6 +6,7 @@
 #include "CommandRandom.h"
 #include "ItemPrediction.h"
 #include "PredictTrigger.h"
+#include "../jk3mp/SiegeStats.h"
 #include "Animation.h"
 #include "Pose.h"
 #include "MovementSpeed.h"
@@ -153,6 +154,9 @@ public:
 	bool ForceUserInfoChangedMP( idDict &info );
 	void MaintainBodyQueue( );
 	void ClearSiegeClass( );
+	void UpdateSiegeStatsJK3MP( );
+	static void ReadSiegeStatsJK3MP( const idBitMsg &msg );
+	bool SiegeBarsJK3MP( const jkxMultiplayerPlayer &target, float &healthWidth, float &ammoWidth ) const;
 	void ReleaseDetPacks( bool switchingSides );
 	void PresentBodyDie( );
 	bool WriteInitialBodyDie( idBitMsg &msg ) const;
@@ -531,6 +535,15 @@ private:
 	void UpdateSpace( idPhysics_Player &physics );
 	void SendHazard( int state );
 	friend class jkxEWeb;
+	int					   nextSiegeStats	   = 0;
+	int					   siegeSnapshotWeapon = -1;
+	jkx::siegeStatsJK3MP_t siegeStats[ MAX_CLIENTS ];
+	static jkxMultiplayerPlayer *SiegeStatsPlayerJK3MP( int spawn, int life );
+	int SiegeWeaponJK3MP( ) const;
+	void ResetSiegeStatsJK3MP( );
+	bool SiegeStatViewerJK3MP( ) const;
+	bool SiegeStatPeerJK3MP( const jkxMultiplayerPlayer &target ) const;
+	int SiegeAmmoMaximumJK3MP( ) const;
 	void LostEWeb( );
 	bool						  gunHidWeapon = false;
 	idEntityPtr<jkxArenaEmplaced> emplaced;

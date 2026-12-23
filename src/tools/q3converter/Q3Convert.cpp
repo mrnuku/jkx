@@ -13103,8 +13103,11 @@ static bool PublishCampaignLoading( const char *stem, const idStr &keys, idStrLi
 	return PublishArenaDecl( path, decl, owned );
 }
 
-static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idStrList &owned ) {
-	const idStr prefix = idStr( "def/" ) + outputNamespace.maps + "_";
+static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idStrList &owned,
+									 bool auditOnly = false ) {
+	// Keep the comparison copy out of the declaration search path. The
+	// production scene and the audit must serialize exactly the same mapDef.
+	const idStr prefix = idStr( auditOnly ? "q3convert/" : "def/" ) + outputNamespace.maps + "_";
 	idStr		decl   = va( "mapDef %s/%s {\n", outputNamespace.maps, stem );
 	decl += arena.MapNames( );
 	if ( arena.deathmatch ) {
@@ -13119,7 +13122,7 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 	if ( outputNamespace.academy && arena.siege ) {
 		decl += "\"Siege\" \"1\"\n";
 		for ( const arenaNotice_t &notice : arena.notices ) {
-			if ( !PublishArenaDecl( notice.file, notice.text, owned ) ) {
+			if ( !auditOnly && !PublishArenaDecl( notice.file, notice.text, owned ) ) {
 				return false;
 			}
 		}
@@ -13156,6 +13159,7 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 				decl += va( "\"%sheavyMelee\" \"%d\"\n", key.c_str( ), int( profile.heavyMelee ) );
 				decl += va( "\"%smoreSaberDamage\" \"%d\"\n", key.c_str( ), int( profile.moreSaberDamage ) );
 				decl += va( "\"%sfastForceRegen\" \"%d\"\n", key.c_str( ), int( profile.fastForceRegen ) );
+				decl += va( "\"%sstatViewer\" \"%d\"\n", key.c_str( ), int( profile.statViewer ) );
 			}
 			if ( !side.roundTarget.IsEmpty( ) ) {
 				decl += va( "\"siege%d_roundTarget\" \"%s\"\n", i + 1, side.roundTarget.c_str( ) );
@@ -13177,6 +13181,10 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 	decl += "}\n";
 	if ( !PublishArenaDecl( prefix + stem + ".def", decl, owned ) ) {
 		return false;
+	}
+	if ( auditOnly ) {
+		common->Printf( "jkxQ3Convert: verified arena declaration %s%s.def\n", prefix.c_str( ), stem );
+		return true;
 	}
 	if ( arena.pointCount > 0 ) {
 		const idStr waypoint = R"DEF(entityDef bot_waypoint {
@@ -28960,6 +28968,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	const bool extract	 = idStr::Icmp( args.Argv( 1 ), "extract" ) == 0;
 	const bool fogInfo	  = idStr::Icmp( args.Argv( 1 ), "fog-info" ) == 0;
 	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
+	const bool arenaDef		   = idStr::Icmp( args.Argv( 1 ), "arena-def" ) == 0;
 	const bool arenaItems	   = idStr::Icmp( args.Argv( 1 ), "arena-items" ) == 0;
 	const bool waypoints	   = idStr::Icmp( args.Argv( 1 ), "waypoints" ) == 0;
 	const bool sightGrid	   = idStr::Icmp( args.Argv( 1 ), "sight-grid" ) == 0;
@@ -29055,9 +29064,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		( inspectionMesh || trimPoints || trimSpots ||
 		  ( ( modelOnly || collision || scene || extract || localAmbience ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
-		  ( fogInfo && argc == 4 ) || ( sightGrid && argc == 4 ) || ( ( waypoints || arenaItems ) && argc == 5 ) ||
-		  ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) || ( layoutCheck && argc == 4 ) ||
-		  ( recipeCheck && ( argc == 4 || argc == 5 ) ) ||
+		  ( fogInfo && argc == 4 ) || ( sightGrid && argc == 4 ) ||
+		  ( ( waypoints || arenaItems || arenaDef ) && argc == 5 ) || ( gridInfo && argc == 6 ) ||
+		  ( gridWrite && argc == 5 ) || ( layoutCheck && argc == 4 ) || ( recipeCheck && ( argc == 4 || argc == 5 ) ) ||
 		  ( ( layoutRefresh || recipeRefresh || fixtureRefresh ) && argc == 6 ) ||
 		  ( lightRefresh && ( refreshTrimEnd == 5 || refreshTrim ) &&
 			( !( refreshStaticModels || refreshTriangles ) || refreshTrim ) ) ||
@@ -29240,6 +29249,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert light-refresh <OS BSP path> <input stem> <output stem> "
 						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points] "
 						"[trim-world-triangles <retail base directory>] [trim-static-models]\n" );
+		common->Printf( "jkxQ3Convert --title jk3 arena-def <OS BSP path> <output stem> <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert arena-items <OS BSP path> <output stem> <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert waypoints <OS BSP path> <output stem> <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert sight-grid <OS BSP path> <output stem>\n" );
@@ -29255,7 +29265,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			"Writes converted assets under fs_savepath; source materials and gameplay require conversion.\n" );
 		return;
 	}
-	if ( !lightsInfo && !fogInfo && !sightGrid && !waypoints && !arenaItems && !gridInfo && !gridWrite &&
+	if ( !lightsInfo && !fogInfo && !sightGrid && !waypoints && !arenaItems && !arenaDef && !gridInfo && !gridWrite &&
 		 !layoutCheck && !recipeCheck && !layoutRefresh && !recipeRefresh &&
 		 !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
 		common->Warning( "jkxQ3Convert: output stem must be one portable filename segment" );
@@ -29344,6 +29354,24 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	if ( lightRefresh ) {
 		RefreshRetainedLighting( args, bsp, bytes, refreshGroup, refreshBake, refreshTrim, refreshStaticModels,
 								 refreshTriangles ? args.Argv( refreshTriangleEnd - 1 ) : NULL );
+		return;
+	}
+	if ( arenaDef ) {
+		const char *stem = args.Argv( 3 );
+		idStr		mapName;
+		idStr( args.Argv( 2 ) ).ExtractFileBase( mapName );
+		assetSet_t	  assets;
+		arena_t		  arena;
+		idFile_Memory waypointsData;
+		idStrList	  owned;
+		if ( !outputNamespace.academy || !idGameDirPolicy::IsPortableSegment( stem ) || strlen( stem ) > 80 ||
+			 mapName.Icmp( stem ) || !OpenSources( args.Argv( 4 ), assets, settings.geometry.limits ) ||
+			 !ReadMultiplayerArena( assets, bsp, bytes.Ptr( ), args.Argv( 2 ), arena, waypointsData ) ||
+			 arena.longName.IsEmpty( ) ||
+			 !( arena.deathmatch || arena.duel || arena.team || arena.ctf || arena.siege ) ||
+			 !PublishMultiplayerArena( arena, stem, owned, true ) ) {
+			common->Warning( "jkxQ3Convert: failed Academy arena declaration audit for %s", stem );
+		}
 		return;
 	}
 	if ( arenaItems ) {

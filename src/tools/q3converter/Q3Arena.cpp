@@ -176,6 +176,8 @@ static void SiegeFlags( const char *value, siegeField_t field, siegeClass_t &ent
 			entry.moreSaberDamage = true;
 		} else if ( !token.Icmp( "CFL_FASTFORCEREGEN" ) ) {
 			entry.fastForceRegen = true;
+		} else if ( !token.Icmp( "CFL_STATVIEWER" ) ) {
+			entry.statViewer = true;
 		}
 		value += length;
 	}
