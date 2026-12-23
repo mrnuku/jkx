@@ -15,6 +15,7 @@ ACTORS = {"r5d2": 1100, "wampa": 128}
 # The east platform spans x=1008..1248 and y=-1184..-992. Leave separate
 # sight lines to both existing deathmatch starts on the opposite platform.
 SCENARIOS = {
+    "reuse": {"r5d2": (1100, -1080)},
     "default": {kind: (x, -1080) for kind, x in ACTORS.items()},
     "droids": {
         "r2d2": (1056, -1144), "r2d2_imp": (1130, -1144), "gonk": (1204, -1144),
@@ -25,6 +26,33 @@ SCENARIOS = {
     "knockdown": {"wampa": (792, -1092), "stormtrooper": (866, -1092)},
     "infantry": {"stormtrooper": (1100, -1144), "stcommander": (1100, -1080), "stofficer": (1100, -1016)},
 }
+REUSE = """
+void delayedOrder(entity oldActor) {
+    sys.println("REUSE_ORDER_STARTED");
+    sys.wait(4);
+    sys.println("REUSE_ORDER_STALE");
+}
+
+void recycleActor(entity controller) {
+    entity oldActor;
+    entity replacement;
+    while (!sys.getEntity("*1")) { sys.waitFrame(); }
+    sys.wait(3);
+    sys.setSpawnArg("origin", "1180 -1080 220");
+    sys.setSpawnArg("npc_map_health", "20000");
+    sys.setSpawnArg("spawnscript", "delayedOrder");
+    sys.setSpawnArg("name", "old_jedi");
+    oldActor = sys.spawn("jk3_arena_npc_luke");
+    sys.wait(3);
+    oldActor.remove();
+    sys.waitFrame();
+    sys.setSpawnArg("origin", "1180 -1080 220");
+    sys.setSpawnArg("name", "new_droid");
+    replacement = sys.spawn("jk3_arena_npc_gonk");
+    sys.wait(2);
+    sys.println("REUSE_WINDOW_CLOSED");
+}
+"""
 WEAPONS = {"stormtrooper": "weapon_e11", "stcommander": "weapon_repeater", "stofficer": "weapon_flechette"}
 POSE = re.compile(
     r"JKX_NPC_POSE role=(\w+) entity=(\d+) spawn=(-?\d+) name=(\S+) type=(\w+) model=(\S+) "
@@ -37,6 +65,8 @@ def overlay(cleanup, scenario="default"):
     # Packaged maps take precedence over a same-name profile map.
     source = net.RUNTIME / "jkx/maps/jk3/pit_mp_contact.map"
     data = source.read_bytes()
+    if scenario == "reuse":
+        data = data.replace(b'"classname" "worldspawn"', b'"classname" "worldspawn"\n"arena_script" "1"', 1)
     if scenario != "default":
         declarations = net.RUNTIME / "jkx/def/jk3_arena_npcs.def"
         if declarations.is_file():
@@ -48,6 +78,8 @@ def overlay(cleanup, scenario="default"):
     facing = '"angle" "180"\n' if scenario == "infantry" else ""
     for kind, (x, y) in SCENARIOS[scenario].items():
         z = 220
+        if scenario == "reuse":
+            facing = '"spawnscript" "recycleActor"\n'
         if scenario == "jedi":
             z = -31
             # Keep both combatants alive for the late peer without changing
@@ -67,6 +99,11 @@ def overlay(cleanup, scenario="default"):
     for role in ("server", "client1", "client2"):
         path = net.OUT / role / relative
         path.parent.mkdir(parents=True, exist_ok=True)
+        if scenario == "reuse" and role == "server":
+            script = path.with_suffix(".script")
+            with script.open("x", encoding="utf-8") as stream:
+                cleanup.callback(script.unlink, missing_ok=True)
+                stream.write(REUSE)
         for suffix in (".cm", ".proc"):
             companion = path.with_suffix(suffix)
             with companion.open("xb") as stream:
@@ -326,6 +363,40 @@ def verify(server_log, clients, scenario="default"):
             verify_join(kind, first, authority, peers)
 
 
+def verify_reuse(jobs, logs):
+    net.wait(jobs[0], logs[0], "REUSE_WINDOW_CLOSED", timeout=40)
+    server = logs[0].read_text(errors="replace")
+    if server.count("REUSE_ORDER_STARTED") != 1 or "REUSE_ORDER_STALE" in server:
+        raise AssertionError("The old NPC's delayed order must start once and be cancelled on removal")
+    expected = None
+    for i, (job, path) in enumerate(zip(jobs, logs, strict=True)):
+        role = "replica" if i else "server"
+        marker = rf"JKX_NPC_POSE role={role} [^\n]* type=gonk [^\n]* time=(\d+) "
+        net.wait(job, path, re.compile(marker + ".*?" + marker.replace(r"(\d+)", r"(?!\1 )\d+"), re.S),
+                 timeout=35, server=jobs[0])
+        text = path.read_text(errors="replace")
+        pair = []
+        for kind in ("luke", "gonk"):
+            identities = {key[:2] for key in samples(text, role, kind)}
+            if len(identities) != 1:
+                raise AssertionError((role, kind, identities))
+            pair.append(identities.pop())
+        if pair[0][0] != pair[1][0] or pair[0][1] == pair[1][1] or (expected and pair != expected):
+            raise AssertionError(("slot generation mismatch", expected, pair))
+        expected = pair
+        if not i:
+            for kind, health in (("luke", 20000), ("gonk", 100)):
+                begin = rf"JKX_NPC_BEGIN entity={pair[0][0]} type={kind} team=\d+ hp={health} "
+                if len(re.findall(begin, server)) != 1:
+                    raise AssertionError(("unexpected initialization", kind, health))
+        elif "Renderer API: vulkan" not in text or "Vulkan: created swapchain 1280x720" not in text:
+            raise AssertionError(("unexpected renderer or window", path))
+        rows = [row[4] for row in POSE.findall(text) if row[1] == pair[0][0]]
+        if "luke" in rows[rows.index("gonk"):]:
+            raise AssertionError(("stale actor after replacement", role))
+        print(path, "slot reuse", pair)
+
+
 def run(args):
     settings = dict(r_renderApi="vulkan", developer=1, com_showFPS=1, com_showLightCount=1,
                     net_clientServerTimeout=240, net_serverClientTimeout=240)
@@ -386,7 +457,10 @@ def run(args):
                 net.wait(jobs[1], logs[0], f"JKX_NPC_CLASH entity={last[0]} contact={last[1]} ", timeout=8, server=server)
             if any(job.poll() is not None for job in jobs):
                 raise RuntimeError("A peer exited before late-join verification")
-            verify(log, logs, args.scenario)
+            if args.scenario == "reuse":
+                verify_reuse(jobs, [log, *logs])
+            else:
+                verify(log, logs, args.scenario)
         finally:
             for proc in reversed(jobs):
                 if proc.poll() is None:
@@ -399,7 +473,7 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--x", type=int, default=3840)
     parser.add_argument("--scenario", choices=SCENARIOS, default="default",
-                        help="Default R5/Wampa, droids, Jedi duel, Wampa knockdown, or infantry across Pit")
+                        help="Default R5/Wampa, droids, Jedi duel, Wampa knockdown, infantry or arena NPC slot reuse")
     parser.set_defaults(lock=None, hud=None, hud_arena=False, deploy=False, packs=False, empty=False,
                         charge_guard=False, kick=False)
     options = parser.parse_args()

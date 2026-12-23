@@ -931,3 +931,7 @@ Pending grouped Vulkan checks include pose occlusion, observer correction, team 
 ## G0 Academy public projection
 
 [Public settings](jkx-systems-source-inventory.md#g0-academy-duel-and-public-settings) use the existing server ping and accepted identity. Check server-only escaped output and repeated identities on reconnect. No new snapshot or connection fields.
+
+## G1 Academy replica lifetime
+
+[Two-client slot reuse](jkx-systems-source-inventory.md#g1-academy-npc-slot-reuse) exercised authoritative teardown and generation-based replica replacement with an outstanding order. No change to network payloads. Mobile vehicles remain under R5 and V10.
