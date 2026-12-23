@@ -10,6 +10,7 @@
 #include "SaberPlayback.h"
 #include "SpecialContact.h"
 #include "SaberImpact.h"
+#include "SaberDamageCap.h"
 #include "SaberMedia.h"
 #include "../mp/SaberTrace.h"
 #include "../mp/SaberGuard.h"
@@ -70,6 +71,8 @@ static idCVar g_saberLockFactor( "g_saberLockFactor", "2", CVAR_GAME | CVAR_INTE
 static idModeCVar g_saberRealisticCombat( "g_saberRealisticCombat", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE, "0",
 										  CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_SERVERCHEAT,
 										  "Campaign and Academy swept saber damage mode" );
+static idCVar	  g_saberDamageCapping( "g_saberDamageCapping", "1", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
+										"Limit saber damage against players and saber users in the Academy campaign" );
 
 // WP_SaberDamageTrace adjusts held and thrown passes after selecting their ordinary damage.
 static float AdjustSaberDamage( idActor &actor, float damage ) {
@@ -1704,6 +1707,13 @@ static victimContact_t *FirstBodyContact( contactPass_t &pass ) {
 	return first;
 }
 
+static bool UncappedSaberPoseJK3SP( idActor &actor ) {
+	const char *pose = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+	return pose && ( !idStr::Icmp( pose, "BOTH_STABDOWN" ) || !idStr::Icmp( pose, "BOTH_STABDOWN_STAFF" ) ||
+					 !idStr::Icmp( pose, "BOTH_STABDOWN_DUAL" ) ||
+					 ( ForceSuperBreakJK3( pose ) && !idStr::Icmp( pose + idStr::Length( pose ) - 2, "_W" ) ) );
+}
+
 // JK2MP accepts one trace result. Keep the native posed sweep, but do not
 // multiply MP damage by the number or depth of the intersecting samples.
 void PrepareSaberDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
@@ -1715,6 +1725,8 @@ void PrepareSaberDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
 		PrepareDuelDamage( *owner, sweep, pass );
 		return;
 	}
+	const bool academy	= !gameLocal.isMultiplayer && owner->GetGameTitle( ) == GAME_JK3;
+	const bool finisher = academy && UncappedSaberPoseJK3SP( *owner );
 	for ( int i = 0; i < pass.victims.Num( ); ++i ) {
 		victimContact_t		  &sample = pass.victims[ i ];
 		idEntity			  *victim = sample.entity.GetEntity( );
@@ -1740,15 +1752,27 @@ void PrepareSaberDamage( const heldBlade_t &sweep, contactPass_t &pass ) {
 		const bool player = victim->IsType( idPlayer::Type );
 		const bool armed  = jkx::HasEquippedSaber( *victim );
 		float amount = sample.total;
-		if ( amount > 0.0f ) {
-			if ( armed ) {
-				if ( !g_saberRealisticCombat.GetBool( ) ) {
+		if ( amount > 0.0f && !finisher ) {
+			const bool npc		 = academy && victim->IsType( jkxNPC::Type );
+			const bool wampa	 = npc && ForceClass( *victim, "wampa" );
+			const bool reborn	 = npc && ForceClass( *victim, "reborn" );
+			const bool realistic = g_saberRealisticCombat.GetBool( );
+			// A captive can cut free of the Wampa without the normal attack clamps.
+			if ( !wampa || static_cast<jkxNPC *>( victim )->HeldVictimJK3( ) != owner ) {
+				if ( !realistic && ( armed || reborn || wampa ) ) {
 					const float cap = sample.location > 0.0f ? 50.0f * sample.location : 33.0f;
 					amount			= Min( amount * sample.modifier, cap * sweep.baseDamage );
 				}
-				amount			= idMath::ClampFloat( 5.0f, player ? 50.0f : 100.0f, amount );
-			} else {
-				amount = idMath::ClampFloat( 25.0f, 100.0f, amount );
+				amount = idMath::ClampFloat( armed ? 5.0f : 25.0f, armed && player ? 50.0f : 100.0f, amount );
+			}
+			if ( academy && !realistic && g_saberDamageCapping.GetBool( ) && ( player || npc ) ) {
+				const idEntity &opponent = player ? *owner : *victim;
+				const bool		boss	 = ForceClass( opponent, "shadowtrooper" ) ||
+										   opponent.spawnArgs.GetBool( "boss_character" ) ||
+										   ( player && opponent.spawnArgs.GetBool( "subboss_character" ) );
+				amount = SaberDamageCapJK3SP( amount, idMath::ClampInt( 0, 3, g_skill.GetInteger( ) ), player,
+											  owner->IsType( jkxNPC::Type ), boss,
+											  armed || reborn || ForceClass( *victim, "jedi" ) );
 			}
 		}
 		if ( player && amount > 0.0f && d_saberBattleLog.GetBool( ) ) {

@@ -22,6 +22,7 @@
 #include "jkx/jk3sp/weapon/SaberMenu.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/sp/entity/ThrownModel.h"
+#include "jkx/sp/CampaignCvars.h"
 #include "jkx/sp/Spawn.inl"
 #include "jkx/sp/Vegetation.inl"
 #include "jkx/mp/Pickup.h"
@@ -970,7 +971,15 @@ void idGameLocal::Init( void ) {
 	// register static cvars declared in the game, with the defaults of the mode
 	// this module was loaded for
 	idModeCVar::ApplyModuleMode( IsMultiplayerMode() );
+	// A kept cvar from a previous game-module load can still be following
+	// the menu's default. Only user choices should override that default.
+	const idCVar *priorHandicap = cvarSystem->Find( "handicap" );
+	const bool	  configuredHandicap =
+		priorHandicap &&
+		( !( priorHandicap->GetFlags( ) & CVAR_GAME ) || ( priorHandicap->GetFlags( ) & CVAR_ARCHIVE ) ||
+		  priorHandicap->IsModified( ) || priorHandicap->GetInteger( ) != 100 );
 	idCVar::RegisterStaticVars();
+	jkx::InitCampaignHandicap( configuredHandicap );
 	// a mode cvar the player never set takes this mode's default
 	idModeCVar::ApplyModeDefaults();
 
@@ -1514,7 +1523,7 @@ void idGameLocal::SaveGame( idFile *f, saveType_t saveType ) {
 
 	program.Save( &savegame );
 
-	savegame.WriteInt( g_skill.GetInteger() );
+	savegame.WriteInt( g_skill.Selected( ) );
 
 	savegame.WriteDict( &serverInfo );
 
@@ -2481,6 +2490,7 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 		Error( "Saved title %s does not match map %s", jkx::GameTitleName( gameTitle ), mapName );
 	}
 	gameTitle = mapTitle;
+	g_skill.SetCampaign( CampaignTitle( ) != jkx::TITLE_UNSET );
 	const bool academyArena = GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	g_requiredSnapshotRevision.SetInteger( isServer && academyArena ? si_snapshotRevision.GetInteger( ) : 0 );
 	if ( isClient && academyArena && serverInfo.GetInt( "si_snapshotRevision" ) != si_snapshotRevision.GetInteger( ) ) {
@@ -4202,6 +4212,10 @@ idGameLocal::MapShutdown
 ============
 */
 void idGameLocal::MapShutdown( void ) {
+	if ( CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		jkx::LeaveCampaignHandicap( );
+	}
+	g_skill.SetCampaign( false );
 	g_requiredSnapshotRevision.SetInteger( 0 );
 	jkx::RestorePasswordMP( );
 	jkx::CloseForceMenuMP( );
@@ -8681,7 +8695,7 @@ void idGameLocal::SpawnMapEntities( int instance, unsigned short* entityNumIn, u
 		return;
 	}
 
-	SetSkill( g_skill.GetInteger() );
+	SetSkill( g_skill.Selected( ) );
 
 	numEntities = mapFile->GetNumEntities();
 	if ( numEntities == 0 ) {

@@ -3,6 +3,7 @@
 
 #include "../Game_local.h"
 #include "../bots/Bot.h"
+#include "StepSlide.h"
 #include "../jkx/sp/MovementSpeed.h"
 #include "../jkx/sp/Snapshot.h"
 #include "../jkx/weapon/ForceSpeed.h"
@@ -18,6 +19,10 @@ CLASS_DECLARATION( idPhysics_Actor, idPhysics_Player )
 END_CLASS
 
 // movement parameters
+static idModeCVar g_stepSlideFix( "g_stepSlideFix", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "1",
+								  CVAR_GAME | CVAR_SERVERINFO | CVAR_BOOL,
+								  "Prevent Academy players climbing steep slopes" );
+
 const float PM_STOPSPEED		= 100.0f;
 const float PM_SWIMSCALE		= 0.5f;
 const float PM_LADDERSPEED		= 100.0f;
@@ -267,7 +272,10 @@ Returns true if the velocity was clipped in some way
 #define	MAX_CLIP_PLANES	5
 
 bool idPhysics_Player::SlideMove( bool gravity, bool stepUp, bool stepDown, bool push ) {
-	const bool	academyGround = walking && self && !gameLocal.isMultiplayer && self->GetGameTitle( ) == jkx::GAME_JK3;
+	const bool	academy = self && self->IsType( idPlayer::Type ) && self->GetGameTitle( ) == jkx::GAME_JK3;
+	const bool	stepFix = academy && ( gameLocal.isMultiplayer ? gameLocal.serverInfo.GetBool( "g_stepSlideFix", "1" )
+															   : g_stepSlideFix.GetBool( ) );
+	const bool	academyGround = walking && stepFix;
 	int			i, j, k, pushFlags;
 	int			bumpcount, numbumps, numplanes;
 	float		d, time_left, into, totalMass;
@@ -384,7 +392,20 @@ bool idPhysics_Player::SlideMove( bool gravity, bool stepUp, bool stepDown, bool
 				stepEnd = stepTrace.endpos + maxStepHeight * gravityNormal;
 				gameLocal.Translation( self, downTrace, stepTrace.endpos, stepEnd, clipModel, clipModel->GetAxis(), clipMask, self );
 
-  				if ( downTrace.fraction >= 1.0f || ( downTrace.c.normal * -gravityNormal ) > MIN_WALK_NORMAL ) {
+				bool canStep = downTrace.fraction >= 1.0f || ( downTrace.c.normal * -gravityNormal ) > MIN_WALK_NORMAL;
+				if ( academy && downTrace.fraction < 1.0f ) {
+					idVec3 rise = downTrace.endpos - current.origin;
+					rise.Normalize( );
+					canStep = jkx::AcceptStepJK3( stepFix, downTrace.c.normal * -gravityNormal, rise * -gravityNormal,
+												  MIN_WALK_NORMAL );
+					// Project only an accepted step. Rejected steps retain the original
+					// slide velocity and will clip against the blocking trace below.
+					if ( canStep && ( stepTrace.fraction >= 1.0f || stepTrace.fraction > trace.fraction ) ) {
+						ClipSlideVelocity( current.velocity, downTrace.c.normal, gravityNormal, academyGround );
+						ClipSlideVelocity( endVelocity, downTrace.c.normal, gravityNormal, academyGround );
+					}
+				}
+				if ( canStep ) {
 					// if moved the entire distance
    					if ( stepTrace.fraction >= 1.0f ) {
 						time_left = 0;

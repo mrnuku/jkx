@@ -2440,3 +2440,7 @@ The earlier missing-owner finding is historical. [Capture](../../src/game/jkx/ai
 ### G0 on-foot speed input
 
 The two campaign paths now sample [g_speed before penalties](jkx-systems-source-inventory.md#g0-campaign-base-speed) even with no saber equipped. Multiplayer continues replaying the published speed.
+
+### G0 difficulty and stepping
+
+[Campaign difficulty and Academy switches](jkx-systems-source-inventory.md#g0-campaign-difficulty-and-academy-switches) documents the Master health cap, saved selection, and Academy SP and MP step eligibility. Keep NPC monster physics separate.

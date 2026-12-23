@@ -1,6 +1,16 @@
 #pragma once
 
 namespace jkx {
+// Both ui/newgame.menu files give Knight and Master the same enemy
+// difficulty. Master instead starts with half the normal health cap.
+constexpr int CampaignSkill( int selection ) {
+	return selection > 2 ? 2 : selection;
+}
+
+constexpr int CampaignMenuHandicap( int selection ) {
+	return selection > 2 ? 50 : 100;
+}
+
 // Both original ClientUserinfoChanged implementations reset out-of-range
 // input to full health. OpenJK later clamps the low end to one instead.
 constexpr int CampaignHandicap( int requested ) {

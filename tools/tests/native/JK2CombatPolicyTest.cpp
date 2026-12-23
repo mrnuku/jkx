@@ -1,3 +1,4 @@
+#include "CampaignSkillTest.inl"
 #include "CommandPolicyTest.inl"
 #include "BroadcastTest.inl"
 #include "ScoreRowsTest.inl"
