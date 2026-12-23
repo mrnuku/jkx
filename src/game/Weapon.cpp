@@ -16,6 +16,8 @@
 #include "jkx/mp/Player.h"
 #include "jkx/combat/Accuracy.inl"
 #include "jkx/weapon/WeaponPresentation.h"
+#include "jkx/weapon/WeaponMedia.h"
+#include "jkx/hud/ClassicHud.h"
 
 #include "Weapon.h"
 #include "Projectile.h"
@@ -5251,6 +5253,27 @@ void rvWeapon::CacheWeapon( const char *weaponName ) {
 	// weapon becomes active. Warm the full weapon dict so that first-use asset
 	// loads do not stall the frame during the pickup/switch path.
 	gameLocal.CacheDictionaryMedia( &weaponDef->dict );
+
+	// CG_RegisterWeapon also registers selector and charging media that are
+	// chosen by the active HUD or fire code rather than the weapon dictionary.
+	if ( gameLocal.gameTitle != jkx::TITLE_UNSET ) {
+		const jkx::weapon_t weapon = jkxWeaponFire::FromDefinition( weaponName );
+		if ( weapon != jkx::weapon_t::WP_NONE ) {
+			for ( int i = 0; i < 2; ++i ) {
+				const char *icon = gameLocal.gameTitle == jkx::GAME_JK3
+									   ? jkxClassicHud::WeaponIconJK3( weaponName, i != 0 )
+									   : jkxClassicHud::WeaponHudIcon( weaponDef->dict, i != 0 );
+				if ( *icon ) {
+					declManager->FindMaterial( icon, false );
+				}
+			}
+			const char *charge = jkx::ChargeMaterial( weapon );
+			if ( charge ) {
+				declManager->FindMaterial( charge, false );
+				declManager->FindMaterial( "lights/charge", false );
+			}
+		}
+	}
 
 	kv = weaponDef->dict.MatchPrefix( "def_", NULL );
 	while ( kv ) {

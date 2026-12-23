@@ -614,6 +614,15 @@ void TestCampaignMessage( ) {
 	Check( Session_CampaignLoadingName( "Le %22titre%22 %2522%0A" ) == "\"Le \"titre\" %22\n\"",
 		   "quoted campaign title decodes once" );
 	Check( Session_CampaignLoadingName( "A%09B%0DC\\D" ) == "\"A\tB\rC\\D\"", "campaign whitespace and backslash" );
+	Check( Session_UseSavePreview( "jk2", false, true ) && !Session_UseSavePreview( "jk2", false, false ) &&
+			   !Session_UseSavePreview( "jk3", false, true ) && !Session_UseSavePreview( "", false, true ) &&
+			   !Session_UseSavePreview( "jk2", true, true ),
+		   "only an Outcast campaign restore takes the saved picture" );
+	Check(
+		Session_ArenaMapChange( "jk3", true, false, 1, 2 ) && Session_ArenaMapChange( "jk2", true, false, 1, 2 ) &&
+			!Session_ArenaMapChange( "", true, false, 1, 2 ) && !Session_ArenaMapChange( "jk3", false, false, 1, 2 ) &&
+			!Session_ArenaMapChange( "jk3", true, true, 1, 2 ) && !Session_ArenaMapChange( "jk3", true, false, 2, 2 ),
+		"Arena map notice excludes initial and duplicate game init" );
 }
 
 void TestArena( ) {

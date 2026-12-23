@@ -1620,6 +1620,8 @@ void idAsyncClient::ProcessUnreliableServerMessage( const idBitMsg &msg ) {
 			const bool completesConnect = deferredServerInfo;
 			deferredServerInfo = false;
 			pureWait = !completesConnect && serverSI.GetBool( "si_pure" );
+			const bool arenaChange		= sessLocal.NotifyArenaMapChange( clientState == CS_INGAME, completesConnect,
+																		  gameInitId, serverGameInitId, pureWait );
 
 			// openQ4: the loading screen's server card lists the players this
 			// map starts with; InitGame below clears their user info.
@@ -1649,7 +1651,10 @@ void idAsyncClient::ProcessUnreliableServerMessage( const idBitMsg &msg ) {
 			if ( pureWait ) {
 				guiNetMenu = uiManager->FindGui( "guis/netmenu.gui", true, false, true );
 				session->SetGUI( guiNetMenu, HandleGuiCommand );
-				session->MessageBox( MSG_ABORT, common->GetLanguageDict()->GetString ( "#str_04317" ), common->GetLanguageDict()->GetString ( "#str_04318" ), false, "pure_abort" );
+				session->MessageBox(
+					MSG_ABORT, common->GetLanguageDict( )->GetString( arenaChange ? "#str_104317" : "#str_04317" ),
+					common->GetLanguageDict( )->GetString( arenaChange ? "#str_104318" : "#str_04318" ), false,
+					"pure_abort" );
 			} else {
 				// load map
 				session->SetGUI( NULL, NULL );

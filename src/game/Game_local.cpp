@@ -4801,9 +4801,10 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 		if ( !kv || !kv->GetValue().Length() ) {
 			continue;
 		}
-		
-		if ( MATCH( "model" ) ) {
-			
+
+		if ( MATCH( "model" ) || ( !kv->GetKey( ).Icmp( "broken_model" ) &&
+								   !idStr::Icmp( dict->GetString( "classname" ), "breakable" ) ) ) {
+
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
 			MEM_SCOPED_TAG(tag,MA_MODEL);
@@ -4840,7 +4841,7 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			}
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_MODEL, mediaProfileStart );
 		} else if ( MATCH( "s_shader" ) ) {
-			
+
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
 			MEM_SCOPED_TAG(tag,MA_SOUND);
@@ -4851,7 +4852,7 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			declManager->FindType( DECL_SOUND, kv->GetValue() );
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_SOUND, mediaProfileStart );
 		} else if ( MATCH( "snd_" ) ) {
-			
+
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
 			MEM_SCOPED_TAG(tag,MA_SOUND);
@@ -4862,7 +4863,7 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			declManager->FindType( DECL_SOUND, kv->GetValue() );
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_SOUND, mediaProfileStart );
 		} else if ( MATCH( "gui_" ) ) {
-			
+
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
 			MEM_SCOPED_TAG(tag,MA_GUI);
@@ -4884,7 +4885,7 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 				OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_GUI, mediaProfileStart );
 			}
 		} else if ( MATCH( "texture" ) ) {
-			
+
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
 			MEM_SCOPED_TAG(tag,MA_MATERIAL);
@@ -4894,8 +4895,9 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			const double mediaProfileStart = OpenQ4_BeginMapMediaPrecacheCall();
 			declManager->FindType( DECL_MATERIAL, kv->GetValue() );
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_MATERIAL, mediaProfileStart );
-		} else if ( MATCH( "mtr_" ) ) {
-			
+		} else if ( MATCH( "mtr_" ) || ( !kv->GetKey( ).Icmp( "shader" ) &&
+										 !idStr::Icmp( dict->GetString( "classname" ), "fixed_beam" ) ) ) {
+
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
 			MEM_SCOPED_TAG(tag,MA_MATERIAL);
@@ -4906,7 +4908,7 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			declManager->FindType( DECL_MATERIAL, kv->GetValue() );
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_MATERIAL, mediaProfileStart );
 		} else if ( MATCH( "screenShot" ) ) {
-		
+
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
 			MEM_SCOPED_TAG(tag,MA_MATERIAL);
@@ -4917,7 +4919,7 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			declManager->FindType( DECL_MATERIAL, kv->GetValue() );
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_MATERIAL, mediaProfileStart );
 		} else if ( MATCH( "inv_icon" ) ) {
-			
+
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
 			MEM_SCOPED_TAG(tag,MA_MATERIAL);
@@ -4928,7 +4930,7 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			declManager->FindType( DECL_MATERIAL, kv->GetValue() );
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_MATERIAL, mediaProfileStart );
 		} else if ( MATCH( "teleport" ) ) {
-			
+
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
 			MEM_SCOPED_TAG(tag,MA_EFFECT);
@@ -4941,7 +4943,7 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			declManager->FindType( DECL_EFFECT, p );
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_EFFECT, mediaProfileStart );
 		} else if ( MATCH( "fx_" ) ) {
-			
+
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
 			MEM_SCOPED_TAG(tag,MA_EFFECT);
@@ -4953,7 +4955,7 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			declManager->FindEffect( kv->GetValue() );
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_EFFECT, mediaProfileStart );
 		} else if ( MATCH( "skin" ) ) {
-			
+
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
 			MEM_SCOPED_TAG(tag,MA_MATERIAL);
@@ -4964,7 +4966,7 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			declManager->MediaPrint( "Precaching skin %s\n", kv->GetValue().c_str() );
 			declManager->FindType( DECL_SKIN, kv->GetValue() );
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_SKIN, mediaProfileStart );
-		} else if ( MATCH( "def_" ) || ( !IsMultiplayerMode() && !kv->GetKey().Icmp( "impactEntity" ) ) ) {
+		} else if ( MATCH( "def_" ) || ( !IsMultiplayerMode( ) && !kv->GetKey( ).Icmp( "impactEntity" ) ) ) {
 			// openQ4: The Awakening's projectiles name their burst "impactEntity"
 			// (campaign only, as idProjectile reads it)
 			TIME_THIS_SCOPE( __FUNCLINE__);
@@ -4977,7 +4979,7 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			FindEntityDef( kv->GetValue().c_str(), false );
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_DEF, mediaProfileStart );
 		} else if ( MATCH( "playback_" ) ) {
-			
+
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
 			MEM_SCOPED_TAG(tag,MA_ANIM);
@@ -4989,7 +4991,7 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			declManager->FindPlayback( kv->GetValue() );
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_ANIMATION, mediaProfileStart );
 		} else if ( MATCH( "lipsync_" ) ) {
-			
+
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
 			MEM_SCOPED_TAG(tag,MA_ANIM);
@@ -5002,7 +5004,7 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			declManager->FindSound ( kv->GetValue() );
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_ANIMATION, mediaProfileStart );
 		} else if ( MATCH( "icon " ) ) {
-			
+
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
 			MEM_SCOPED_TAG(tag,MA_MATERIAL);
@@ -5042,14 +5044,14 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 			}
 			OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_ICON, mediaProfileStart );
 		} else if ( MATCH( "spawn_" ) ) {
-			
+
 			TIME_THIS_SCOPE( __FUNCLINE__);
 			
 			MEM_SCOPED_TAG(tag,MA_DECL);
 			spawnerArgs.Set ( kv->GetKey ( ).c_str() + 6, kv->GetValue ( ) );
 		}
-		
-		#undef MATCH
+
+#undef MATCH
 	}
 
 	if ( spawnerArgs.GetNumKeyVals() ) {

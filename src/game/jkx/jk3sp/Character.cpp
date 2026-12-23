@@ -78,6 +78,18 @@ void characterSelection_t::Apply( idEntity &actor ) const {
 	args.SetBool( "terrain_foot_placement", !cinematic );
 	const idDict *sounds = gameLocal.FindEntityDefDict( "voice_" + voice, false );
 	if ( sounds ) {
+		// Academy CG_NewClientinfo registers the selected basic and combat
+		// banks. Their keys lack the snd_ prefix used by native precaching.
+		// Leave map dialogue and NPC-specific lines to their own callers.
+		static const char *const families[] = { "death",   "jump",	  "pain25", "pain50", "pain75",	 "pain100",
+												"gurp",	   "drown",	  "gasp",	"land",	  "falling", "anger",
+												"victory", "confuse", "pushed", "choke",  "ffwarn",	 "ffturn" };
+		for ( const char *family : families ) {
+			const char *shader = sounds->GetString( family );
+			if ( *shader ) {
+				declManager->FindSound( shader, false );
+			}
+		}
 		const char *keys[][ 2 ] = { { "death", "snd_death" },		 { "choke", "snd_choke" },
 									{ "jump", "snd_jump" },			 { "land", "snd_land_soft" },
 									{ "land", "snd_land_hard" },	 { "pain25", "snd_pain_low_health" },

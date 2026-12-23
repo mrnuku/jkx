@@ -13,6 +13,16 @@ void jkxArenaPickup::Spawn( ) {
 	}
 	const idStr item = spawnArgs.GetString( "arena_item" );
 	const jkx::arenaItemDef_t *definition = jkx::FindItemMP( item, GetGameTitle( ) == jkx::GAME_JK3 );
+	if ( definition && !idStr::Icmp( spawnArgs.GetString( "snd_acquire" ), "e11_player_pickup" ) ) {
+		const bool	academy = GetGameTitle( ) == jkx::GAME_JK3;
+		const char *cue		= jkx::ArenaPickupCue( *definition, academy );
+		if ( cue ) {
+			const idStr shader = va( "%smp/pickup/%s", academy ? "jk3" : "jk2", cue );
+			if ( declManager->FindSound( shader, false ) ) {
+				spawnArgs.Set( "snd_acquire", shader );
+			}
+		}
+	}
 	spin = item.Icmpn( "weapon_", 7 ) == 0 || ( definition && definition->type == jkx::arenaItemType_t::POWERUP );
 	RestoreItemPose( );
 	UpdateVisuals( );

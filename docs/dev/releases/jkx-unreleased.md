@@ -2,6 +2,9 @@
 
 ## Campaign movement and multiplayer
 
+- Reloading a Jedi Outcast save can show its screenshot on the loading screen after refreshing campaign map declarations. Multiplayer clients now show a notice when the server changes maps.
+- Refresh the multiplayer roster assets to hear distinct pickup sounds for shields, health, ammunition and powers. Academy character swaps also clear stale voice cues and saber visuals.
+
 - The Classic HUD shows your weapon after respawn. Switching teams or spectator views clears stale feedback.
 - Multiplayer clients can use `cg_forceModel` to simplify player models and `cg_drawTeamOverlay` to hide teammate rows. The connection warning now detects missed commands even with the graph hidden.
 

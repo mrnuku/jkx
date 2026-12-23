@@ -13602,7 +13602,8 @@ static bool PublishCampaignLoading( const char *stem, const idStr &keys, idStrLi
 		common->Warning( "jkxQ3Convert: mapDef %s already belongs to %s", name.c_str( ), existing->GetFileName( ) );
 		return false;
 	}
-	const idStr decl = idStr( "mapDef " ) + name + " {\n\"jkx_campaign_message\" \"1\"\n" + keys + "}\n";
+	const idStr decl = idStr( "mapDef " ) + name + " {\n\"jkx_campaign_message\" \"1\"\n\"jkx_campaign_title\" \"" +
+					   ( outputNamespace.academy ? "jk3" : "jk2" ) + "\"\n" + keys + "}\n";
 	return PublishArenaDecl( path, decl, owned );
 }
 
@@ -28574,6 +28575,31 @@ static bool ExportArenaHudArt( assetSet_t &assets, idStrList &owned, idStr &mate
 	return true;
 }
 
+static bool ExportArenaPickupSounds( assetSet_t &assets, const idStr &prefix, idStrList &owned ) {
+	// Both bg_itemlist tables use the same seven pickup cues. Only Academy
+	// uses the empty shield converter sound for the portable E-Web.
+	static const char *const cues[] = { "player/pickupshield", "player/pickuphealth",	   "player/pickupenergy",
+										"player/boon",		   "player/enlightenment",	   "player/ysalimari",
+										"weapons/w_pkup",	   "interface/shieldcon_empty" };
+	idStr					 shaders;
+	for ( const char *cue : cues ) {
+		if ( !outputNamespace.academy && !idStr::Icmp( cue, "interface/shieldcon_empty" ) ) {
+			continue;
+		}
+		const idStr		 member = idStr( "sound/" ) + cue;
+		const idStr		 wave	= outputNamespace.Assets( "sound" ) + "mpitem/" + cue + ".wav";
+		assetReference_t source;
+		if ( ( !assets.Find( member + ".wav", source ) && !assets.Find( member + ".mp3", source ) ) ||
+			 ( fileSystem->ReadFile( wave, NULL ) <= 0 &&
+			   !ExportResolvedSound( assets, source, wave, 2u * 1024u * 1024u, NULL, NULL ) ) ) {
+			common->Warning( "jkxQ3Convert: missing pickup sample %s", member.c_str( ) );
+			return false;
+		}
+		shaders += "\"" + prefix + "/pickup/" + cue + "\"\n{\n" + wave + "\n}\n";
+	}
+	return PublishArenaDecl( "sound/" + prefix + "_pickups.sndshd", shaders, owned );
+}
+
 static bool ExportDisconnectIcon( assetSet_t &assets, idStrList &owned ) {
 	idStr materials;
 	return ExportArenaHudArt( assets, owned, materials, "gfx/2d/net.jpg", false ) &&
@@ -28750,7 +28776,7 @@ static bool ExportBotRoster( const char *base, const char *primary ) {
 	roster += definitions;
 	idStrList owned;
 	if ( !profiles.Num( ) || !ExportForceTemplates( assets, prefix, owned ) || !ExportForceStars( assets, owned ) ||
-		 !ExportDisconnectIcon( assets, owned ) ||
+		 !ExportDisconnectIcon( assets, owned ) || !ExportArenaPickupSounds( assets, prefix, owned ) ||
 		 ( academy && !ExportPlayerAppearances( base, assets, models, samples, owned, duelSounds, teamSounds ) ) ||
 		 ( !teamSounds.IsEmpty( ) && !PublishArenaDecl( "sound/" + prefix + "_team.sndshd", teamSounds, owned ) ) ||
 		 ( !duelSounds.IsEmpty( ) && !PublishArenaDecl( "sound/" + prefix + "_duel.sndshd", duelSounds, owned ) ) ||

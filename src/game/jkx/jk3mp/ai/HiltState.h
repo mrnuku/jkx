@@ -7,6 +7,11 @@ constexpr int flightBytesJK3MP	= 1 + 4 + 7 * 4;
 constexpr int flightReturnJK3MP = 4;
 constexpr int flightDownJK3MP	= 8;
 
+// Hilt render handles are independent of the NPC's own model handle.
+constexpr bool ShowHiltsJK3MP( bool hasViewerInArena, bool stale, bool dead, bool hidden, bool hasSaber ) {
+	return hasViewerInArena && !stale && !dead && !hidden && hasSaber;
+}
+
 constexpr int HiltStateJK3MP( int rank, bool returning, bool down ) {
 	return rank ? rank | ( down ? flightDownJK3MP : returning ? flightReturnJK3MP : 0 ) : 0;
 }

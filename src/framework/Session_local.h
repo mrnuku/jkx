@@ -432,6 +432,7 @@ public:
 	void				ClearRetainedLoadingRoster();
 	void				NoteRetainedLoadingPlayer( const idDict &userInfo );
 	void				NoteRetainedLoadingConnecting( int count );
+	bool NotifyArenaMapChange( bool inGame, bool deferred, int current, int incoming, bool pureWait );
 	void				PublishRetainedLoadingServer( const idDict &serverInfo );
 	// A multiplayer join that ends at the Welcome card keeps its loading
 	// screen up, reading JOINING, until the card presents or 5 s pass, then
@@ -784,6 +785,7 @@ public:
 	bool				startupLoadingHandoff;
 
 	bool				loadingSaveGame;	// currently loading map from a SaveGame
+	idStr				loadingPreviewPath;
 	idFile *			savegameFile;		// this is the savegame file to load from
 	int					savegameVersion;
 

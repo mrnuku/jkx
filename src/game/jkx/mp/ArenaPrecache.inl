@@ -87,7 +87,16 @@ static void CacheRegisteredItems( const arenaPrecache_t &items, const idDict &wo
 		if ( !items.registered[ item.index[ items.academy ] ] ) {
 			continue;
 		}
+		const char *cue = ArenaPickupCue( item, items.academy );
+		if ( cue ) {
+			declManager->FindSound( va( "%smp/pickup/%s", items.academy ? "jk3" : "jk2", cue ), false );
+		}
 		const char *name = ArenaItemMedia( item, items.academy, world );
+		if ( name && item.type == arenaItemType_t::WEAPON &&
+			 jkxWeaponFire::FromDefinition( name ) != weapon_t::WP_NONE ) {
+			rvWeapon::CacheWeapon( name );
+			continue;
+		}
 		const idDict *media = name && *name ? gameLocal.FindEntityDefDict( name, false ) : NULL;
 		if ( media ) {
 			gameLocal.CacheDictionaryMedia( media );
