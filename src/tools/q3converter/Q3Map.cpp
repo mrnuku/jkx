@@ -12,6 +12,7 @@
 #include "RavenFlags.h"
 #include "../../framework/GameDirPolicy.h"
 #include <math.h>
+#include <stdlib.h>
 
 namespace q3converter {
 namespace {
@@ -1474,7 +1475,9 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 		if ( !drivable && !npc && !configurable ) {
 			continue;
 		}
-		if ( ( !drivable && entities.Find( i, "targetname" ) ) || entities.Find( i, "spawnscript" ) ) {
+		const entityString_t *trigger = configurable ? entities.LastField( i, "targetname" ) : NULL;
+		if ( ( npc && entities.Find( i, "targetname" ) ) || entities.Find( i, "spawnscript" ) ||
+			 ( trigger && entities.Find( i, "deathscript" ) ) ) {
 			++report.deferredVehicles;
 			continue;
 		}
@@ -1513,6 +1516,11 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 		// Native hulls use the foot plane. The SP hull bottom is DEFAULT_MINS_2.
 		origin[ 2 ] -= 24.0f;
 		out.Text( "{\n\"classname\" \"" );
+		if ( trigger ) {
+			// NPC_VehicleSpawnUse calls G_VehicleSpawn directly. Keep the trigger
+			// on the spawner so activating it never boards the new mount.
+			out.Text( "vehicle_spawner\"\n\"def_vehicle\" \"" );
+		}
 		if ( configurable ) {
 			out.Text( "jk3_vehicle_" );
 		}
@@ -1531,10 +1539,29 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 		if ( !drivable ) {
 			const entityString_t *actorName =
 				entities.LastField( i, "NPC_targetname", settings.academyScene ? "saberColor" : NULL );
-			if ( !WriteTargetValue( out, entities, actorName, "source_targetname", false ) ||
-				 !WriteTargetValue( out, entities, actorName, "source_script_targetname", false ) ) {
+			if ( !WriteTargetValue( out, entities, trigger ? trigger : actorName, "source_targetname", false ) ||
+				 !WriteTargetValue( out, entities, actorName,
+									trigger ? "spawn_actor_alias" : "source_script_targetname", false ) ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
+			}
+			if ( trigger ) {
+				const entityString_t *count		 = entities.LastField( i, "count" );
+				char				  text[ 64 ] = { };
+				if ( count && !entities.CopyString( *count, text, sizeof( text ) ) ) {
+					report.error = MAP_BAD_INPUT;
+					return false;
+				}
+				// G_VehicleSpawn defaults zero to one. NPC_Spawn_Do never
+				// decrements -1, used by the repeatable speeder spawners.
+				const long long uses = strtoll( text, NULL, 10 );
+				if ( uses < -2147483648LL || uses > 2147483647LL ) {
+					report.error = MAP_BAD_INPUT;
+					return false;
+				}
+				out.Text( "\"count\" \"" );
+				out.Integer( uses ? int( uses ) : 1 );
+				out.Text( "\"\n" );
 			}
 		}
 		if ( health > 0.0f ) {

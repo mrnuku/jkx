@@ -1118,3 +1118,13 @@ Fixed emplacements share mounted user validation. They have no independent movem
 ### G1 campaign names on immediate mounts
 
 [Spawn-field ordering](jkx-systems-source-inventory.md#g1-spawn-fields-and-property-lists) now preserves the final actor name and script alias on immediate NPC mounts. Deferred spawners still require distinct activation and removal checks. No change to rider identity or seat ownership.
+
+### V0 vehicle profiles and activation
+
+The immediate writer from `4e8ce7a02` skipped every named vehicle. [WriteCampaignVehicles](../../src/tools/q3converter/Q3Map.cpp "WriteCampaignVehicles") now keeps the trigger on a dormant entity. [Event_Activate](../../src/game/jkx/vehicle/Spawner.cpp "jkxVehicleSpawner::Event_Activate") creates the selected mount with its own NPC alias, yaw, foot-plane origin, flags and optional armor. Neither the trigger nor its activator occupies a seat. The profile supplies the NPC hull and one native driver position. The mounted actor keeps its own title.
+
+- JK3SP — Raven `d71d53e` and OpenJK `260c59c2` agree on direct NPC_VehicleSpawnUse → G_VehicleSpawn → NPC_Spawn_Do. Count zero means one use, -1 repeats, and finite uses are spent before allocation. The native event guards synchronous re-entry. The BSP review found two `hoth2` and fourteen `t2_trip` spawners with available Swoop or Tauntaun definitions. Hoth3 entity 464 still requires the mission callback owner to bind `hoth3/taun_death`. Check one death callback after reload. Spawn scripts and unsupported profiles remain deferred.
+- JK3MP — NPC_spawn.c schedules or replaces a delayed spawn on use. The arena writer has no server-owned mobile seat. The campaign mount rejects MP. V1 and V10 must establish authoritative occupancy and replicated creation before enabling MP activation. Check repeated delayed use, instance assignment and seat loss with two clients. The fighter hull uses a separate vertical offset, pending V6.
+- JK2SP and JK2MP — no configurable NPC_Vehicle callback. Legacy walkers and fixed emplacements retain their existing dispatch.
+
+The Release build and `openq4-q3-bsp` passed. The fixture covers actor and trigger names, counts, overrides and exclusions. At V10 check repeat activation, mid-count save and reload, a spent one-shot, and an empty native seat before boarding. Source review gives no live gameplay credit.

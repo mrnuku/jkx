@@ -19,6 +19,14 @@ entityDef script_runner {
 	"spawnclass" "jkxScriptRunner"
 }
 
+entityDef vehicle_spawner {
+	"editor_mins" "-4 -4 -4"
+	"editor_maxs" "4 4 4"
+	"editor_color" "0.4 0.9 0.4"
+	"spawnclass" "jkxVehicleSpawner"
+	"noclipmodel" "1"
+}
+
 entityDef cinematic_actor_spawner {
 	"editor_mins" "-4 -4 -4"
 	"editor_maxs" "4 4 4"

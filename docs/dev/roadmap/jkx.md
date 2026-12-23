@@ -571,7 +571,7 @@ Close a milestone only when each applicable outcome is implemented or has a conc
 
 | Milestone | `vehicle.` responsibilities | Observable check |
 |---|---|---|
-| **V0** Profiles and activation | `profile`, `spawn-activation` | Resolve legacy and configurable spawns, bounds and available seats from authored data. |
+| **V0** Profiles and activation | `profile`, `spawn-activation` | Resolve legacy and configurable spawns, bounds and available seats from authored data. [First pass](../jkx-vehicle-source-inventory.md#v0-vehicle-profiles-and-activation) covers named campaign ground mounts. Revisit arena seats at V1/V10, fighter profiles at V6 and scripted death on mission callback integration. |
 | **V1** Control transfer | `boarding`, `transfer`, `ejection`, `rider-pose` | Prove exclusive control, rejected boarding and safe exit for mixed-title riders. |
 | **V2** Movement and contact | `oriented-hull`, `damage-volume`, `mp-impact` | Compare native hull traces, collision attribution and authority across ground and air. |
 | **V3** Legacy walkers | `legacy`, `autonomous` | Check both SP titles for mounted takeover, AI handback and restored equipment. |
