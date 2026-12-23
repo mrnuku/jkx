@@ -24,6 +24,7 @@ private:
 	idEntityPtr<idEntity> impactTarget;
 	bool				  impactHurt = false;
 	void RememberTrajectory( const idVec3 &velocity );
+	bool PrepareSweep( idVec3 &incoming, idVec3 &endVelocity );
 	idVec3 Trajectory( ) const;
 	void Event_SetLinearVelocity( const idVec3 &velocity );
 	void FreeFlight( );

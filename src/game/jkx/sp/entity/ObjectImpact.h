@@ -1,8 +1,20 @@
 #pragma once
 
 #include "../../movement/Impact.h"
+#include "../../movement/Trajectory.h"
 
 namespace jkx {
+// G_BounceObject restarts at hitTime. A slow hit on the ceiling under
+// reversed gravity takes the stop branch and discards the frame remainder.
+constexpr int ObjectEpochSP( int previous, int now, float fraction, bool stop ) {
+	return stop ? now : previous + static_cast<int>( ( now - previous ) * fraction );
+}
+
+template<class T>
+constexpr T ObjectSweepSP( const T &base, const T &delta, const T &gravity, const T &current, float age ) {
+	return ( base - current ) + delta * age + GravityOffset( gravity, age );
+}
+
 constexpr bool ObjectFloor( float gravity, float normalZ ) {
 	return gravity > 0.0f && normalZ >= 0.7f;
 }

@@ -2,7 +2,7 @@
 #include "SeveredLimb.h"
 #include "ItemMotion.h"
 #include "LimbMotion.h"
-#include "../movement/Trajectory.h"
+#include "../sp/ItemFlight.h"
 #include "../weapon/HitLocation.h"
 #include "../OutcastRandom.h"
 #include "../weapon/SaberBlade.h"
@@ -742,6 +742,7 @@ void jkxSeveredLimb::LaunchSP( idActor &actor, const idBounds &bounds, const idV
 	physics.SetFriction( 0.0f, 0.0f, 0.0f );
 	SetPhysics( &physics );
 	physics.SetLinearVelocity( velocity );
+	spawnArgs.SetInt( "limbFlightTime", gameLocal.time );
 	spawnArgs.SetInt( "limbNextThink", gameLocal.time + jkx::LimbThinkDelaySP( false, false ) );
 	spawnArgs.SetInt( "limbAngleTime", gameLocal.time );
 	spawnArgs.SetAngles( "limbAngleBase", angles );
@@ -752,6 +753,7 @@ void jkxSeveredLimb::LaunchSP( idActor &actor, const idBounds &bounds, const idV
 
 void jkxSeveredLimb::ThrowSP( const idVec3 &velocity, float yaw ) {
 	spawnArgs.Delete( "limbBounceLead" );
+	spawnArgs.SetInt( "limbFlightTime", gameLocal.time );
 	spawnArgs.SetAngles( "limbAngleBase", LimbAngles( ) );
 	spawnArgs.SetAngles( "limbAngleDelta", idAngles( 0, yaw, 0 ) );
 	spawnArgs.SetInt( "limbAngleTime", gameLocal.time );
@@ -786,10 +788,36 @@ bool jkxSeveredLimb::Collide( const trace_t &collision, const idVec3 &velocity )
 void jkxSeveredLimb::RunLimb( ) {
 	const int frame = gameLocal.time - gameLocal.previousTime;
 	const int lead	= spawnArgs.GetInt( "limbBounceLead" );
-	if ( body.GetGravity( ) != gameLocal.GetGravity( ) ) {
-		body.SetGravity( gameLocal.GetGravity( ) );
+	const int start = gameLocal.previousTime - lead;
+	int		  epoch;
+	if ( !spawnArgs.GetInt( "limbFlightTime", "0", epoch ) ) {
+		epoch = start;
+		spawnArgs.SetInt( "limbFlightTime", epoch );
 	}
-	const idVec3 incoming = body.GetLinearVelocity( );
+	if ( frame <= 0 || epoch >= gameLocal.time ) {
+		return;
+	}
+	const idVec3 gravity = gameLocal.GetGravity( );
+	const idVec3 change	 = gravity - body.GetGravity( );
+	if ( change != vec3_origin ) {
+		body.SetGravity( gravity );
+	}
+	idVec3 incoming	 = body.GetLinearVelocity( );
+	idVec3 sweepBias = vec3_origin;
+	if ( GetBindMaster( ) || body.IsInWater( ) ) {
+		// Native binding or buoyancy interrupts the free-flight segment.
+		spawnArgs.SetInt( "limbFlightTime", gameLocal.time );
+	} else {
+		// LimbThink evaluates from trTime even after a change of gravity.
+		// The first sweep after a bounce starts at hitTime - 10, so its
+		// saved lead belongs to the new step, never to the prior age.
+		const float age = MS2SEC( start - epoch );
+		incoming		= jkx::GravityDelta( incoming, change, age );
+		sweepBias		= jkx::ItemSweepBiasSP( gravity, change, age, MS2SEC( frame + lead ) );
+		if ( sweepBias != vec3_origin || change != vec3_origin ) {
+			body.SetLinearVelocity( incoming + sweepBias );
+		}
+	}
 	trace_t		 hit;
 	hit.fraction = 1.0f;
 	limbContact	 = &hit;
@@ -803,6 +831,9 @@ void jkxSeveredLimb::RunLimb( ) {
 	}
 	limbContact = NULL;
 	if ( hit.fraction == 1.0f && !body.IsAtRest( ) ) {
+		if ( sweepBias != vec3_origin ) {
+			body.SetLinearVelocity( body.GetLinearVelocity( ) - sweepBias );
+		}
 		return;
 	}
 	if ( hit.fraction < 1.0f ) {
@@ -812,7 +843,9 @@ void jkxSeveredLimb::RunLimb( ) {
 			velocity, hit.c.normal,
 			jkx::LimbBounceSP( spawnArgs.GetBool( "limbHand" ) || spawnArgs.GetBool( "limbSpeeder" ) ) );
 		if ( !jkx::LimbStopsSP( hit.c.normal.z, outgoing.z ) ) {
-			spawnArgs.SetInt( "limbBounceLead", jkx::BounceLeadSP( frame, hit.fraction ) );
+			const int nextLead = jkx::BounceLeadSP( frame, hit.fraction );
+			spawnArgs.SetInt( "limbBounceLead", nextLead );
+			spawnArgs.SetInt( "limbFlightTime", gameLocal.time - nextLead );
 			body.SetOrigin( hit.endpos + hit.c.normal );
 			body.SetAngularVelocity( vec3_origin );
 			body.SetLinearVelocity( outgoing );

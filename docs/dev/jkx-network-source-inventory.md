@@ -873,3 +873,5 @@ See [G0 arena world settings](jkx-systems-source-inventory.md#g0-arena-world-set
 See [G0 effective setting notices](jkx-systems-source-inventory.md#g0-effective-setting-notices) for coalesced edits and map publication.
 
 Resting MP flechette grenades reuse the stopped snapshot fields. R3 retains the unseen pellet transition check. See [G2 impact time and remote rest](jkx-systems-source-inventory.md#g2-impact-time-and-remote-rest).
+
+R3 retains both arena pellet type checks at [G2 observer dependency](jkx-systems-source-inventory.md#g2-campaign-objects-and-observer-dependency). Existing snapshot and reliable event layouts remain unchanged.
