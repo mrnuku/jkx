@@ -1,6 +1,8 @@
 // Raven JK2MP and JK3MP ai_main.c, ScanForEnemies and BotSelectIdealWeapon.
 #include "../../../Game_local.h"
 #include "../../weapon/SaberBlade.h"
+#include "../../weapon/WeaponRocket.h"
+#include "../../weapon/WeaponThermal.h"
 #include "../../mp/Player.h"
 #include "../../mp/Charge.h"
 #include "../../mp/ai/Bot.h"
@@ -8,10 +10,11 @@
 #include "../../mp/DuelContact.h"
 #include "../../mp/ForcePowers.h"
 #include "BotCombat.h"
+#include "BotFirePolicy.h"
 #include "BotPersonality.h"
 
-static constexpr bool BotInConeMP( float yaw, float pitch ) {
-	return yaw >= -45 && yaw <= 45 && pitch >= -45 && pitch <= 45;
+static constexpr bool BotInConeMP( float yaw, float pitch, float halfAngle = 45 ) {
+	return yaw >= -halfAngle && yaw <= halfAngle && pitch >= -halfAngle && pitch <= halfAngle;
 }
 
 static_assert( BotInConeMP( -45, 45 ) && !BotInConeMP( 45.01f, 0 ) && !BotInConeMP( 0, -46 ) );
@@ -22,7 +25,7 @@ static bool OrgVisibleMP( idPlayer &self, const idVec3 &eye, const idVec3 &point
 	return trace.fraction == 1;
 }
 
-static bool BotMindTrickedMP( const jkxMultiplayerPlayer &self, const jkxMultiplayerPlayer &enemy ) {
+bool BotMindTrickedMP( const jkxMultiplayerPlayer &self, const jkxMultiplayerPlayer &enemy ) {
 	return jkx::TrickActiveMP( enemy.BotState( ).trickUntil, gameLocal.time ) &&
 		   ( enemy.BotState( ).trickTargets & jkx::MindTrickBit( self.entityNumber ) );
 }
@@ -142,19 +145,17 @@ jkxMultiplayerPlayer *jkxBotCombat::ScanForEnemies( jkxMultiplayerPlayer &self, 
 int jkxBotCombat::BotSelectIdealWeapon( jkxMultiplayerPlayer &self, const idDict &profile, idPlayer *enemy,
 										float distance ) {
 	const bool				 academy   = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-	static const char *const weights[] = { "WP_BRYAR_PISTOL",	 "WP_BLASTER",	"WP_SABER",		"WP_DISRUPTOR",
-										   "WP_BOWCASTER",		 "WP_REPEATER", "WP_DEMP2",		"WP_FLECHETTE",
-										   "WP_ROCKET_LAUNCHER", "WP_THERMAL",	"WP_TRIP_MINE", "WP_DET_PACK",
-										   "WP_STUN_BATON" };
-	const int				 costs[]   = {
-		jkx::ShotCost( jkx::ArenaWeapon( 0, academy ), false, academy ), 2, 0, 5, 5, 1, 8, 10, 1, 1, 1, 1, 0 };
-	static const int		 order[]   = { 12, 2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
+	static const char *const weights[] = { "WP_BRYAR_PISTOL",	 "WP_BLASTER",	 "WP_SABER",	  "WP_DISRUPTOR",
+										   "WP_BOWCASTER",		 "WP_REPEATER",	 "WP_DEMP2",	  "WP_FLECHETTE",
+										   "WP_ROCKET_LAUNCHER", "WP_THERMAL",	 "WP_TRIP_MINE",  "WP_DET_PACK",
+										   "WP_STUN_BATON",		 "WP_BRYAR_OLD", "WP_CONCUSSION", "WP_STUN_BATON" };
 	int						 best	   = -1;
 	int						 weight	   = -1;
 	int						 available = 0;
-	for ( int slot : order ) {
-		if ( !( self.inventory.weapons & ( 1 << slot ) ) || ( slot == 9 && ( !enemy || distance >= 700 ) ) ||
-			 ( costs[ slot ] && self.WeaponReserve( slot == 0 ? 1 : slot ) < costs[ slot ] ) ) {
+	for ( int i = 0; i < ( academy ? 16 : 13 ); ++i ) {
+		const int slot = jkx::BotWeaponSlotMP( academy, i );
+		if ( !( self.inventory.weapons & ( 1 << slot ) ) ||
+			 !jkx::BotWeaponSelectableMP( slot, academy, self.WeaponReserve( slot ), enemy != NULL, distance ) ) {
 			continue;
 		}
 		available |= 1 << slot;
@@ -178,4 +179,49 @@ int jkxBotCombat::BotSelectIdealWeapon( jkxMultiplayerPlayer &self, const idDict
 		}
 	}
 	return best;
+}
+
+bool CombatBotAI( jkxMultiplayerPlayer &self, jkxBot &state, usercmd_t &cmd, int weapon, float distance,
+				  const jkxMultiplayerPlayer &enemy ) {
+	const rvWeapon *active = self.weapon;
+	if ( !active ) {
+		return false;
+	}
+	const int start = active->IsType( jkxWeapon::Type )
+						  ? static_cast<const jkxWeapon *>( active )->NetworkChargeStart( )
+						  : active->ChargeStart( );
+	const int now	= gameLocal.time;
+	const int held	= start < 0 ? -1 : now - start;
+	// Use the enemy origin for the firing cone. Lead and aim error affect
+	// the view, while eye distance controls the width of the cone.
+	const idAngles direction = ( jkx::OutcastActorOrigin( enemy ) - self.GetEyePosition( ) ).ToAngles( );
+	if ( !BotInConeMP(
+			 idMath::AngleDelta( idMath::AngleMod( direction.yaw ), idMath::AngleMod( self.viewAngles.yaw ) ),
+			 idMath::AngleDelta( idMath::AngleMod( direction.pitch ), idMath::AngleMod( self.viewAngles.pitch ) ),
+			 jkx::BotCombatHalfAngleMP( weapon, distance, held >= 0 ) ) ) {
+		return false;
+	}
+	jkx::botFire_t choice;
+	if ( weapon == 9 ) {
+		const bool alternate = active->IsType( jkxWeaponThermal::Type ) &&
+							   static_cast<const jkxWeaponThermal *>( active )->ChargeAlternate( );
+		choice				 = jkx::BotThermalFireMP( distance, held, alternate );
+	} else {
+		const int lock = active->IsType( jkxWeaponRocket::Type )
+							 ? static_cast<const jkxWeaponRocket *>( active )->BotLockTimeMP( now )
+							 : 0;
+		choice = jkx::ShouldSecondaryFire( weapon, distance, self.WeaponReserve( weapon ), held, state.altChargeTime,
+										   lock, gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP );
+		if ( held < 0 ) {
+			state.altChargeTime = 500 + gameLocal.random.RandomInt( 501 );
+		}
+		choice = jkx::BotPrimaryChargeMP( choice, weapon, held, state.altChargeTime );
+	}
+	// Releasing both buttons lets the player's normal weapon path fire.
+	if ( choice == jkx::botFire_t::secondary ) {
+		cmd.buttons |= BUTTON_ZOOM;
+	} else if ( choice == jkx::botFire_t::primary ) {
+		cmd.buttons |= BUTTON_ATTACK;
+	}
+	return true;
 }

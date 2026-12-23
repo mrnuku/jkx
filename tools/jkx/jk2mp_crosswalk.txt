@@ -385,7 +385,7 @@ BotEntityInfo U - No verified FFA equivalent assigned.
 NumBots N mgr.NumBots Native server counts allocated bot slots.
 AngleDifference U - No verified FFA equivalent assigned.
 BotChangeViewAngle U - No verified FFA equivalent assigned.
-BotChangeViewAngles P ai.StandardBotAI Combat turn rate and limit use personality values. Idle facing uses Q4.
+BotChangeViewAngles P aim.BotChangeViewAngles Combat and camp use angular speed history. Native roaming still owns path facing.
 BotInputToUserCommand P mgr.ApplyMove Native movement and JKX impulse edges share one player command. Button coverage remains partial.
 BotUpdateInput P mgr.Think@1 One tactical command per active slot. Native traversal owns movement.
 BotAIRegularUpdate U - No verified FFA equivalent assigned.
@@ -421,7 +421,7 @@ PassLovedOneCheck P persona.PassLovedOneCheck Attachment exclusions are implemen
 ScanForEnemies P combat.ScanForEnemies Retention and target switching use visibility, distance and current spawn identity.
 WaitingForNow U - No verified FFA equivalent assigned.
 BotGetWeaponRange P ai.GetIdealDestination Maps inventory slots to melee, medium and long separation distances.
-BotIsAChickenWuss P tactics.BotIsAChickenWuss FFA health, specialist, Bryar and saber proximity gates. The caller checks level flag 4. Jedi Master remains separate.
+BotIsAChickenWuss D ai.GetIdealDestination Apply map, Master, hold, health and weapon gates before native route selection.
 GetNearestBadThing P route.GetNearestBadThing Native PVS and sight gate FFA splash hazards and hostile sentries. Owner retaliation and projectile pushing are separate combat decisions.
 BotDefendFlag U - No verified FFA equivalent assigned.
 BotGetEnemyFlag U - No verified FFA equivalent assigned.
@@ -445,34 +445,34 @@ CommanderBotSagaAI U - No verified FFA equivalent assigned.
 BotDoTeamplayAI U - No verified FFA equivalent assigned.
 CommanderBotTeamplayAI U - No verified FFA equivalent assigned.
 CommanderBotAI U - No verified FFA equivalent assigned.
-MeleeCombatHandling P ai.StandardBotAI Baton has a short-range input path. Full melee footwork open.
+MeleeCombatHandling D ai.MeleeCombatHandling Compare endpoint and midpoint hull floor heights before direct approach.
 SaberCombatHandling P ai.StandardBotAI Player controller owns contact and playback. Bot distance and throw requests are partial.
 BotWeaponCanLead D tactics.BotWeaponCanLead Per-slot factors selected for supported weapons. Zero disables lead.
-BotAimLeading P ai.BotAimLeading Uses capped velocity sum and normalized Q4 velocity. Aim point follows native visibility samples.
-BotAimOffsetGoalAngles P ai.StandardBotAI Profile spread and revenge scale apply. Timing remains approximate.
-ShouldSecondaryFire P tactics.ShouldSecondaryFire Range and charge thresholds exercised. Last valid lock handling differs.
-CombatBotAI P ai.CombatBotAI Submits primary and secondary commands. Explosive threat handling incomplete.
+BotAimLeading D aim.BotAimLeading Lead along normalized velocity with a capped component sum.
+BotAimOffsetGoalAngles D aim.BotAimOffsetGoalAngles Delay sampled spread by one frame and account for trick, movement and revenge.
+ShouldSecondaryFire D tactics.ShouldSecondaryFire Test energy, charge duration, retained lock and range.
+CombatBotAI P combat.CombatBotAI Player buttons implement firing cones and release. Live obstruction and lock checks pending.
 BotFallbackNavigation N mgr.RecoverToNavMesh Q4 handles recovery onto the navigation mesh.
-BotTryAnotherWeapon U - No verified FFA equivalent assigned.
+BotTryAnotherWeapon D ai.BotTryAnotherWeapon Empty ammo selects the first owned usable weapon by retail ordinal.
 BotWeaponSelectable P combat.BotSelectIdealWeapon Ownership and ammunition filter choices.
-BotSelectIdealWeapon P combat.BotSelectIdealWeapon Preferences and ranges use converted JKB data. Full situational overrides pending.
-BotSelectChoiceWeapon U - No verified FFA equivalent assigned.
+BotSelectIdealWeapon D combat.BotSelectIdealWeapon Strict weights, thermal eligibility and distance overrides feed native weapon requests.
+BotSelectChoiceWeapon D traps.TrapWeaponMP Forced trap selection requires more than one shot.
 BotSelectMelee U - No verified FFA equivalent assigned.
 GetLoveLevel U - No verified FFA equivalent assigned.
 BotLovedOneDied P persona.BotDeathNotify Relationships influence reactions to kills. Group specifics incomplete.
 BotDeathNotify P persona.BotDeathNotify Death attribution and reaction groups use server slots.
 StrafeTracing U - No verified FFA equivalent assigned.
-PrimFiring U - No verified FFA equivalent assigned.
-KeepPrimFromFiring U - No verified FFA equivalent assigned.
-AltFiring U - No verified FFA equivalent assigned.
-KeepAltFromFiring U - No verified FFA equivalent assigned.
-CheckForFriendInLOF U - No verified FFA equivalent assigned.
+PrimFiring D ai.CheckForFriendInLOF Primary press or charged release requests fire.
+KeepPrimFromFiring D ai.CheckForFriendInLOF Cancel a primary press or retain an existing charge.
+AltFiring D ai.CheckForFriendInLOF Alternate press or charged release requests fire.
+KeepAltFromFiring D ai.CheckForFriendInLOF Cancel an alternate press or retain an existing charge.
+CheckForFriendInLOF D ai.CheckForFriendInLOF Trace for teammates and protected bots before committing fire.
 BotScanForLeader U - No verified FFA equivalent assigned.
 BotReplyGreetings U - No verified FFA equivalent assigned.
 CTFFlagMovement U - No verified FFA equivalent assigned.
-BotCheckDetPacks M - No intentional detpack trap decision.
-BotUseInventoryItem P ai.UseInventoryItem Shared player impulses for medpac, seeker, shield and sentry. Full use arbitration open.
-BotSurfaceNear U - No verified FFA equivalent assigned.
+BotCheckDetPacks D traps.BotCheckDetPacks Check first owned charge, relative safety and enemy trace before detonation.
+BotUseInventoryItem D ai.UseInventoryItem Prefer medpac, seeker, sentry then retreat shield before the use draw.
+BotSurfaceNear D traps.BotSurfaceNear Forward 64-unit solid trace gates planting.
 BotWeaponBlockable U - No verified FFA equivalent assigned.
 StandardBotAI P ai.StandardBotAI FFA combat and navigation have one tactical owner. Other modes deferred.
 BotAIStartFrame N mgr.Think@2 Native server invokes active bots per frame.

@@ -24,7 +24,6 @@ public:
 	void BeginFrame( usercmd_t &cmd );
 	bool RequestImpulse( usercmd_t &cmd, int impulse );
 	int	   nextDecisionReport = 0;
-	int	   nextWeaponTime	= 0;
 	int	   nextForceTime	= 0;
 	int	   nextStrafeTime	= 0;
 	int	   strafe			= 0;
@@ -51,11 +50,23 @@ public:
 	int	 saberDefendDecideTime		= 0;
 	bool saberDefending				= false;
 	bool meleeStrafeDir				= false;
-	int useTime		   = 0;
+
 
 	int altChargeTime = 0;
+	idAngles viewAngleSpeed		= ang_zero;
+	int		 plantTime			= 0;
+	int		 plantDecided		= 0;
+	int		 plantContinue		= 0;
+	int		 plantKillEmAll		= 0;
+	int		 forceWeaponSelect	= 0;
+	int		 lastVisibleEnemyId = -1;
+	idVec3	 hereWhenSpotted	= vec3_origin;
+	bool	 meleeApproach		= false;
 
 private:
 	int	 impulseSequence = 0;
 	bool sentImpulse	 = false;
 };
+
+void BotChangeViewAngles( jkxBot &state, idPlayer &self, const idDict &profile, float skill, const idAngles &goal,
+						  idAngles &angles, usercmd_t &cmd );

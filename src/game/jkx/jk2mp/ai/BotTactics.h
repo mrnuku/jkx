@@ -1,6 +1,7 @@
 #pragma once
 #include "../../mp/Charge.h"
 #include "../../mp/ForcePowers.h"
+#include "../../mp/RocketLock.h"
 
 // Raven ai_main.c. Weapon numbers here are JKX inventory slots.
 namespace jkx {
@@ -176,37 +177,19 @@ enum class botFire_t {
 
 constexpr botFire_t ShouldSecondaryFire( int weapon, float distance, int ammo, int held, int altChargeTime,
 										 int lockMsec, bool academy = false ) {
-	if ( weapon == 8 && distance <= 250 ) {
-		return botFire_t::release;
-	}
-	weapon_t alternate;
-	switch ( weapon ) {
-		case 0:
-			alternate = ArenaWeapon( weapon, academy );
-			break;
-		case 1:
-			alternate = weapon_t::WP_BLASTER;
-			break;
-		case 4:
-			alternate = weapon_t::WP_BOWCASTER;
-			break;
-		case 5:
-			alternate = weapon_t::WP_REPEATER;
-			break;
-		case 8:
-			alternate = weapon_t::WP_ROCKET_LAUNCHER;
-			break;
-		default:
-			return botFire_t::primary;
-	}
-	const int cost = FireRule( alternate, true, academy ).energyPerShot;
+	const int cost = ShotCost( ArenaWeapon( weapon, academy ), true, academy );
 	if ( ammo < cost ) {
 		return botFire_t::primary;
 	}
 	if ( held >= 0 && weapon == 8 ) {
-		return held > 5000 || lockMsec >= 750 ? botFire_t::release : botFire_t::secondary;
+		// The bot counts ten 75 ms ticks even in Academy Siege. It gives
+		// up after five seconds, or switches to primary at close range.
+		if ( held > 5000 || lockMsec >= rocketLock_t::guidance ) {
+			return botFire_t::release;
+		}
+		return distance > 250 ? botFire_t::secondary : botFire_t::primary;
 	}
-	if ( held >= 0 && weapon == 0 ) {
+	if ( held >= 0 && ( weapon == 0 || weapon == 6 || ( academy && weapon == 13 ) ) ) {
 		return held > altChargeTime ? botFire_t::release : botFire_t::secondary;
 	}
 	if ( ( ( weapon == 0 || weapon == 1 ) && distance < 300 ) || ( weapon == 4 && distance > 300 ) ||

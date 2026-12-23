@@ -5,6 +5,11 @@ class idVec3;
 class idDict;
 class jkxBot;
 class jkxMultiplayerPlayer;
+class usercmd_t;
+
+bool BotMindTrickedMP( const jkxMultiplayerPlayer &self, const jkxMultiplayerPlayer &enemy );
+bool CombatBotAI( jkxMultiplayerPlayer &self, jkxBot &state, usercmd_t &cmd, int weapon, float distance,
+				  const jkxMultiplayerPlayer &enemy );
 
 namespace jkx {
 constexpr int botForgetMS = 10000;

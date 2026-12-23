@@ -1852,7 +1852,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2MP** · implemented · `weapon.missile-speed.mp.owner1` · `src/game/jkx/mp/ai/Bot.cpp:BotAimLeading`. StandardBotAI passes the current weapon slot to BotWeaponCanLead at accuracy divided by skill at most eight. BotAimLeading uses normalized enemy velocity, summed absolute components capped at 400 and the retail integer distance factor. All seven weapon coefficients agree (32e5ce342).
+- **JK2MP** · implemented · `weapon.missile-speed.mp.owner1` · `src/game/jkx/mp/ai/BotAim.inl:BotAimLeading`. StandardBotAI passes the current weapon slot to BotWeaponCanLead at accuracy divided by skill at most eight. BotAimLeading uses normalized enemy velocity, summed absolute components capped at 400 and the retail integer distance factor. All seven weapon coefficients agree (32e5ce342).
 
 ### Implementation weapon-mp-concussion
 
