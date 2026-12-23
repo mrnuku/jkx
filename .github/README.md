@@ -70,14 +70,14 @@ Only fully implemented outcomes earn credit. **Common** measures completion acro
 | Saber | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 100.0% | 🟢 99.2% |
 | Weapons | 🟢 80.8% | 🟢 95.5% | 🟢 83.6% | 🟢 97.0% | 🟢 91.8% | 🟢 94.9% | 🟢 82.8% |
 | Force | 🟢 83.3% | 🟢 100.0% | 🟢 86.9% | 🟢 100.0% | 🟢 97.0% | 🟢 100.0% | 🟢 88.0% |
-| Mission scripting | 🔴 0.0% | 🟠 37.3% | 🔴 0.0% | 🟡 41.0% | 🟠 25.0% | 🟠 39.6% | 🔴 0.0% |
+| Mission scripting | 🟢 66.7% | 🟢 73.8% | 🟢 75.0% | 🟢 75.7% | 🟢 75.0% | 🟢 74.9% | 🟢 61.0% |
 | Networking | — | 🟢 100.0% | 🟢 94.7% | 🟢 100.0% | 🟢 94.7% | 🟢 100.0% | 🟢 85.2% |
 | Game modes | 🔴 0.0% | 🔴 0.0% | 🔴 10.3% | 🔴 0.0% | 🔴 9.3% | 🔴 0.0% | 🔴 14.1% |
 | Bots | — | — | 🟠 21.1% | — | 🟠 27.5% | — | 🔴 18.6% |
-| Vehicles | — | 🟠 28.6% | — | 🟠 28.6% | 🔴 0.0% | 🟠 32.5% | 🔴 0.0% |
-| **Overall** | **59.7%** | **65.4%** | **53.7%** | **68.8%** | **57.4%** | **65.1%** | **44.3%** |
+| Vehicles | — | 🟢 85.7% | — | 🟢 85.7% | 🔴 0.0% | 🟡 57.5% | 🟡 44.4% |
+| **Overall** | **60.2%** | **70.7%** | **54.2%** | **73.8%** | **57.7%** | **70.1%** | **49.5%** |
 
-The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) covers 7,869 mapped targets. Of these, 1,402 are shared across all four variants, 2,021 only by the two campaigns and 1,385 only by the two multiplayer games. See the [map tracker](#playable-map-tracker) for playability.
+The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) covers 8,800 mapped targets. Of these, 1,412 are shared across all four variants, 2,203 only by the two campaigns and 1,389 only by the two multiplayer games. See the [map tracker](#playable-map-tracker) for playability.
 
 ## Help test JKX
 
