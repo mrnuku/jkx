@@ -90,6 +90,10 @@ public:
 	mpMapAdvance_t		ServerAdvance( void );
 	// NULL leaves native vote handling in charge, "" rejects an unsupported mode.
 	const char *ServerVoteArenaMap( const char *gameType );
+
+	bool InstalledArena( int index ) const {
+		return index >= 0 && index < database.Num( ) && arenaOrder[ index ] >= 0;
+	}
 	void				ServerClientDisconnect( int clientNum );
 	void				ServerReceiveRequest( int clientNum, const idBitMsg &msg );
 	// The map the rotation would load now, "" when it would stay.

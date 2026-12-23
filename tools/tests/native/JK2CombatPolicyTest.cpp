@@ -5,6 +5,9 @@
 #include "D3ChatTest.inl"
 #include "D3TeamTest.inl"
 #include "D3VoiceTest.inl"
+#include "D4TeamTest.inl"
+#include "D4LimitsTest.inl"
+#include "D4TargetTest.inl"
 #include "../../../src/game/jkx/mp/TeamLocation.h"
 
 static_assert( !jkx::TeamStatusDueMP( 1000, 0 ) );
