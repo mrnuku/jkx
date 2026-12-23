@@ -21,6 +21,7 @@ constexpr bool ReplayViewKickJK3MP( ) {
 	kick.Reconcile( 1399, true, false );
 	return !kick.pending && !kick.Pitch( 1600 );
 }
+
 static_assert( ReplayViewKickJK3MP( ) );
 static_assert( jkx::ReplayConcussionJK3MP( 116, 100, 116, false ) );
 static_assert( !jkx::ReplayConcussionJK3MP( 116, 100, 116, true ) );
