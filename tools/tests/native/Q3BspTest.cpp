@@ -1294,8 +1294,13 @@ static void TestEntities( ) {
 		"{ classname NPC_Droid_ATST origin \"4 5 24\" NPC_targetname walker saberColor alternate }\n"
 		"{ classname misc_atst_drivable origin \"7 8 24\" health 1200 "
 		"}\n"
-		"{ classname NPC_Vehicle origin \"1 2 32\" targetname delayed }\n{ classname NPC_Vehicle origin \"1 2 32\" "
-		"NPC_type xwing }\n";
+		"{ classname NPC_Vehicle origin \"1 2 32\" targetname delayed count 0 }\n"
+		"{ classname NPC_Vehicle origin \"1 2 32\" NPC_type xwing }\n"
+		"{ classname NPC_Vehicle origin \"2 4 48\" NPC_type swoop targetname old targetname relay "
+		"NPC_targetname discarded saberColor riders count 2 count -1 health 450 spawnflags 2048 angle 90 }\n"
+		"{ classname NPC_Vehicle origin \"1 2 32\" NPC_type tauntaun targetname scripted deathscript die }\n"
+		"{ classname NPC_Vehicle origin \"1 2 32\" targetname dormant spawnscript start }\n"
+		"{ classname NPC_Vehicle origin \"1 2 32\" NPC_type tauntaun targetname herd count 3 }\n";
 	idList<unsigned char> vehicleBytes = EntityFixture( vehicles, sizeof( vehicles ) );
 	bspView_t			  vehicleBsp;
 	entityView_t		  vehicleEntities;
@@ -1305,11 +1310,20 @@ static void TestEntities( ) {
 	course.entities		= &vehicleEntities;
 	course.academyScene = true;
 	testFile_t fixture;
-	Check( WriteCollisionMap( vehicleBsp, 0, fixture, course, report ) && report.vehicleCount == 3 &&
-			   report.deferredVehicles == 2,
+	Check( WriteCollisionMap( vehicleBsp, 0, fixture, course, report ) && report.vehicleCount == 6 &&
+			   report.deferredVehicles == 3,
 		   "Academy mount dispatch" );
 	fixture.bytes.Append( 0 );
 	const char *textVehicles = reinterpret_cast<const char *>( fixture.bytes.Ptr( ) );
+	Check( strstr( textVehicles, "\"classname\" \"vehicle_spawner\"\n\"def_vehicle\" \"jk3_vehicle_swoop\"" ) &&
+			   strstr( textVehicles, "\"source_targetname\" \"delayed\"\n\"count\" \"1\"" ) &&
+			   strstr( textVehicles, "\"q3_spawnflags\" \"2048\"\n\"angle\" \"90\"\n\"source_targetname\" \"relay\"\n"
+									 "\"spawn_actor_alias\" \"riders\"\n\"count\" \"-1\"\n\"veh_armor\" \"450\"\n"
+									 "\"origin\" \"2 4 24\"" ) &&
+			   !strstr( textVehicles, "\"source_targetname\" \"riders\"" ) &&
+			   strstr( textVehicles, "\"def_vehicle\" \"jk3_vehicle_tauntaun\"" ) &&
+			   strstr( textVehicles, "\"source_targetname\" \"herd\"\n\"count\" \"3\"" ),
+		   "Academy vehicle activation lost trigger, actor alias, pose, armor or use count" );
 	const entityString_t *firstName	   = vehicleEntities.Find( 1, "NPC_targetname" );
 	Check( firstName && vehicleEntities.Equal( *firstName, "swoops" ) &&
 			   strstr( textVehicles, "\"source_targetname\" \"playerswoop\"" ) &&
