@@ -802,7 +802,10 @@ void idItem::Spawn( void ) {
 // RAVEN END
 	physicsObj.SetOrigin( GetPhysics()->GetOrigin() );
 	physicsObj.SetAxis( GetPhysics()->GetAxis() );
-	physicsObj.SetGravity( gameLocal.GetGravity() );
+	physicsObj.SetGravity( launch
+							   ? jkx::TrajectoryGravity( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ),
+														 gameLocal.GetGravity( ) )
+							   : gameLocal.GetGravity( ) );
 	physicsObj.SetContents( 0 );
 	physicsObj.SetClipMask( MASK_SOLID );
 	physicsObj.SetFriction( 0.0f, 0.0f, 6.0f );
@@ -2286,7 +2289,10 @@ void idMoveableItem::Spawn( void ) {
 	} else {
 		physicsObj.SetFriction( 0.6f, 0.6f, friction );
 	}
-	physicsObj.SetGravity( gameLocal.GetGravity() );
+	physicsObj.SetGravity( launch
+							   ? jkx::TrajectoryGravity( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ),
+														 gameLocal.GetGravity( ) )
+							   : gameLocal.GetGravity( ) );
 	physicsObj.SetContents( CONTENTS_RENDERMODEL );
 	physicsObj.SetClipMask( MASK_SOLID | ( launch ? CONTENTS_PLAYERCLIP : CONTENTS_MOVEABLECLIP ) );
 	if ( launch && !gameLocal.isMultiplayer ) {

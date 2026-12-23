@@ -2,6 +2,9 @@
 
 ## Campaign movement and multiplayer
 
+- Multiplayer weapon drops, alternate repeater shots and flechette grenades now follow their usual arcs even when a server changes gravity.
+- Reconvert affected campaign content to pick up fixes for music lists and vehicle scripts that use multiple names for the same vehicle.
+
 - Switching to Academy preserves your Outcast saber preferences. Multiplayer servers apply Force and weapon restrictions at restart, and joining players receive the active gravity and knockback settings.
 
 - Backing away from a fixed gun or Academy E-Web releases your controls immediately. A stale gun can no longer reclaim a player after respawn.

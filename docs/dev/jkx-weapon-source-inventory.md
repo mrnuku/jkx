@@ -2678,3 +2678,7 @@ At d71d53e, codemp/game/g_weapon.c assigns an ET_NPC blaster hit 10 damage at 23
 ### R2 pickup prediction boundary
 
 Both MP clients pass a placed pickup at relative X −50 to BG_PlayerTouchesItem. The server broad phase stops at −49 for a placed item and retains −50 for drops. The JKX dispenser continues to use the server default. See [R2 predicted trigger visibility](jkx-network-source-inventory.md#r2-predicted-trigger-visibility) and the negative and positive edge assertions in DispenserTest.inl.
+
+### G2 ballistic launch and reflection
+
+Alternate repeater shots and flechette grenades start under arena gravity. Primary flechette rounds keep straight flight until their first reflection. See [motion consumers](jkx-systems-source-inventory.md#g2-arena-gravity-and-motion-consumers) for the mode boundary and outstanding remote check.
