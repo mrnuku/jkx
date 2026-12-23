@@ -92,6 +92,9 @@ private:
 	void						Event_TerminateThread( int num );
 	void						Event_Pause( void );
 	void						Event_Wait( float time );
+	void Event_IcarusWait( float seconds );
+	void Event_IcarusWaitMS( float milliseconds );
+	bool WaitingForIcarusValue( ) const;
 	void						Event_WaitFrame( void );
 	void						Event_WaitFor( idEntity *ent );
 	void						Event_WaitForThread( int num );
@@ -342,7 +345,7 @@ public:
 	static int					CurrentThreadNum( void );
 	static bool					BeginMultiFrameEvent( idEntity *ent, const idEventDef *event );
 	static void					EndMultiFrameEvent( idEntity *ent, const idEventDef *event );
-	static void WaitForParm( idEntity *owner, float milliseconds );
+	static void WaitForIcarusValue( idEntity *owner, const idEventDef &event, float milliseconds, bool valid );
 
 	static void					ReturnString( const char *text );
 	static void					ReturnFloat( float value );

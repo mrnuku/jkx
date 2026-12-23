@@ -375,24 +375,34 @@ static bool FormatPrint( const char *text, char ( &line )[ 384 ] ) {
 	return true;
 }
 
-static bool WaitSeconds( const icarusView_t &script, const icarusInstruction_t &instruction, int index,
-						 double &seconds ) {
+static bool WaitMilliseconds( const icarusView_t &script, const icarusInstruction_t &instruction, int index,
+							  double &result ) {
 	icarusMember_t member;
-	if ( !script.ReadMember( instruction, index, member ) || member.type != TK_FLOAT ) {
+	if ( !script.ReadMember( instruction, index, member ) || member.type != TK_FLOAT || member.length != 4 ) {
 		return false;
 	}
 	const uint32_t bits = ReadU32( member.data );
 	float		   milliseconds;
 	memcpy( &milliseconds, &bits, sizeof( milliseconds ) );
-	if ( !( milliseconds >= 0 && milliseconds <= 600000 ) ) {
+	result = milliseconds;
+	return result >= -2147483648.0 && result <= 2147483647.0;
+}
+
+static bool WaitSeconds( const icarusView_t &script, const icarusInstruction_t &instruction, int index,
+						 double &seconds ) {
+	double milliseconds;
+	if ( !WaitMilliseconds( script, instruction, index, milliseconds ) || milliseconds < 0 || milliseconds > 600000 ) {
 		return false;
 	}
-	seconds = double( milliseconds ) / 1000;
+	seconds = milliseconds / 1000;
 	return true;
 }
 
 const char waitDeclaration[] = "#ifndef JKX_NATIVE_WAIT_EVENT\n#define JKX_NATIVE_WAIT_EVENT\n"
-							   "scriptEvent void jkxWait( float seconds );\n#endif\n";
+							   "scriptEvent void jkxWait( float seconds );\n#endif\n"
+							   "#ifndef JKX_NATIVE_WAIT_MS_EVENT\n#define JKX_NATIVE_WAIT_MS_EVENT\n"
+							   "scriptEvent void jkxWaitMS( float milliseconds );\n"
+							   "scriptEvent float jkxWaitForVariable( string name );\n#endif\n";
 
 static bool ScriptWrite( idFile *file, const char *line, icarusTranslation_t &result ) {
 	if ( file == NULL ) {
@@ -422,6 +432,18 @@ struct scriptBlock_t {
 
 static const int MAX_SCRIPT_BLOCKS = 128;
 static const int MAX_SCRIPT_DEPTH  = 24;
+
+// IF and LOOP have their own instruction sequences but share a task manager.
+// AFFECT changes receiver. A generated task function has separate locals.
+static int TaskScope( const scriptBlock_t *blocks, int count, int begin ) {
+	for ( int i = count - 1; i >= 0; --i ) {
+		const scriptBlock_t &block = blocks[ i ];
+		if ( block.begin == begin && ( block.opcode == ID_LOOP || block.opcode == ID_IF || block.opcode == ID_ELSE ) ) {
+			begin = block.parentBegin;
+		}
+	}
+	return begin;
+}
 
 static bool IsInsertedLoopClear( const icarusView_t &script, const scriptBlock_t &block ) {
 	icarusInstruction_t clear;
@@ -828,11 +850,11 @@ static bool StartsWithTimedWait( const icarusView_t &script, int offset ) {
 	double		   maximum;
 	icarusMember_t first;
 	if ( wait.memberCount == 1 ) {
-		return WaitSeconds( script, wait, 0, minimum ) && minimum >= 0.001;
+		return WaitMilliseconds( script, wait, 0, minimum ) && minimum >= 1;
 	}
 	return wait.memberCount == 3 && script.ReadMember( wait, 0, first ) && first.type == ID_RANDOM &&
-		   WaitSeconds( script, wait, 1, minimum ) && minimum >= 0.001 && WaitSeconds( script, wait, 2, maximum ) &&
-		   maximum >= 0.001;
+		   WaitMilliseconds( script, wait, 1, minimum ) && minimum >= 1 &&
+		   WaitMilliseconds( script, wait, 2, maximum ) && maximum >= 1;
 }
 
 static bool IsDispatchTask( const icarusView_t &script, const scriptBlock_t &task, const scriptBlock_t *blocks,
@@ -913,7 +935,7 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 				bool affectOwner = false;
 				for ( int ancestor = 0; ancestor < depth; ++ancestor ) {
 					const uint32_t opcode = blocks[ stack[ ancestor ] ].opcode;
-					if ( opcode == ID_TASK ) {
+					if ( opcode == ID_TASK && iterations < 0 ) {
 						return false;
 					}
 					affectOwner |= opcode == ID_AFFECT;
@@ -955,7 +977,9 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 			}
 			if ( instruction.opcode == ID_TASK ) {
 				for ( int i = 0; i < count; ++i ) {
-					if ( blocks[ i ].opcode == ID_TASK && blocks[ i ].parentBegin == parentBegin &&
+					if ( blocks[ i ].opcode == ID_TASK &&
+						 TaskScope( blocks, count, blocks[ i ].parentBegin ) ==
+							 TaskScope( blocks, count, parentBegin ) &&
 						 strcmp( blocks[ i ].name, label ) == 0 ) {
 						return false;
 					}
@@ -1299,18 +1323,23 @@ static bool FormatRegisterWrite( const icarusView_t &script, const icarusInstruc
 	return true;
 }
 
-static const char *StringUseVariable( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+static const char *ReadRegisterGet( const icarusView_t &script, const icarusInstruction_t &instruction,
+									uint32_t resultType ) {
 	icarusMember_t get;
 	icarusMember_t type;
 	icarusMember_t name;
 	if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 0, get ) || get.type != ID_GET ||
 		 get.length != 4 || ReadU32( get.data ) != EncodedIdentifier( ID_GET ) ||
-		 !script.ReadMember( instruction, 1, type ) || type.type != TK_FLOAT ||
-		 ReadU32( type.data ) != EncodedIdentifier( TK_STRING ) || !script.ReadMember( instruction, 2, name ) ||
+		 !script.ReadMember( instruction, 1, type ) || type.type != TK_FLOAT || type.length != 4 ||
+		 ReadU32( type.data ) != EncodedIdentifier( resultType ) || !script.ReadMember( instruction, 2, name ) ||
 		 !RegisterName( name.Text( ) ) ) {
 		return NULL;
 	}
 	return name.Text( );
+}
+
+static const char *StringUseVariable( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+	return ReadRegisterGet( script, instruction, TK_STRING );
 }
 
 static bool FormatSecurityKey( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
@@ -3162,24 +3191,52 @@ static bool IsVoiceThenLoopTask( const icarusView_t &script, const scriptBlock_t
 
 static const scriptBlock_t *FindLocalTask( const scriptBlock_t *blocks, int count, int scope, int offset,
 										   const char *name ) {
-	while ( true ) {
-		int enclosingScope = -1;
-		for ( int i = 0; i < count; ++i ) {
-			const scriptBlock_t &block = blocks[ i ];
-			if ( block.opcode == ID_TASK && block.parentBegin == scope && block.offset < offset &&
-				 strcmp( block.name, name ) == 0 ) {
-				return &block;
-			}
-			if ( ( block.opcode == ID_LOOP || block.opcode == ID_IF || block.opcode == ID_ELSE ) &&
-				 block.begin == scope ) {
-				enclosingScope = block.parentBegin;
-			}
+	scope = TaskScope( blocks, count, scope );
+	for ( int i = 0; i < count; ++i ) {
+		const scriptBlock_t &block = blocks[ i ];
+		if ( block.opcode == ID_TASK && block.offset < offset && strcmp( block.name, name ) == 0 &&
+			 TaskScope( blocks, count, block.parentBegin ) == scope ) {
+			return &block;
 		}
-		if ( enclosingScope < 0 ) {
-			return NULL;
-		}
-		scope = enclosingScope;
 	}
+	return NULL;
+}
+
+// CTaskManager::Go blocks the current sequencer on explicit waits. These
+// commands leave no asynchronous completion outstanding once DO returns.
+static bool SynchronousTask( const icarusView_t &script, const scriptBlock_t &task ) {
+	int offset = task.begin;
+	while ( offset < task.end ) {
+		icarusInstruction_t op;
+		if ( !script.ReadInstruction( offset, op ) || op.flags ) {
+			return false;
+		}
+		switch ( op.opcode ) {
+			case ID_WAIT:
+			case ID_WAITSIGNAL:
+			case ID_SIGNAL:
+			case ID_USE:
+			case ID_PRINT:
+			case ID_LOOP:
+			case ID_IF:
+			case ID_ELSE:
+			case ID_BLOCK_END:
+				break;
+			case ID_SET:
+			case ID_DECLARE:
+			case ID_FREE: {
+				char line[ 384 ];
+				if ( !FormatFloatVariable( script, op, line, true ) ) {
+					return false;
+				}
+				break;
+			}
+			default:
+				return false;
+		}
+		offset = op.nextOffset;
+	}
+	return offset == task.end;
 }
 
 // Raven DO queues work without joining it. These receiver operations finish
@@ -3288,7 +3345,9 @@ struct runBinding_t {
 	char stem[ 81 ];
 	bool complete;
 	bool modelCallbacks;
+	bool arenaUse;
 	int	 depthBelow;
+	int	 routeDraws;
 };
 
 static bool IsModelUseCallback( const icarusView_t &script, const icarusInstruction_t &instruction ) {
@@ -3335,6 +3394,31 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 	char				line[ 384 ];
 	bool				pendingMovie = false;
 	icarusInstruction_t instruction;
+	// ParseTask registers the group during routing, before any DO or WAIT.
+	// An empty group is complete until DO resets it. Do not lose a pending
+	// join when a loop visits the declaration again.
+	for ( int i = 0; !branch && i < count; ++i ) {
+		const scriptBlock_t &block = blocks[ i ];
+		if ( block.opcode == ID_TASK && TaskScope( blocks, count, block.parentBegin ) == begin ) {
+			line[ 0 ]				= '\0';
+			const navGoalTask_t nav = SingleNavGoalTask( script, block );
+			if ( nav.parameter ) {
+				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxNavStatus%d = 1;\n\tstring jkxNavGoal%d = \"\";\n",
+								 block.offset, block.offset );
+			} else if ( nav.literal != NULL ) {
+				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxNavStatus%d = 1;\n", block.offset );
+			} else if ( IsVoiceOnlyTask( script, block ) ) {
+				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxVoiceEnd%d = 0;\n", block.offset );
+			} else if ( SingleBodyAnimationTask( script, block ) != NULL ) {
+				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxAnimThread%d = 0;\n", block.offset );
+			}
+			if ( line[ 0 ] != '\0' ) {
+				if ( !ScriptWrite( file, line, result ) ) {
+					return false;
+				}
+			}
+		}
+	}
 	while ( offset < end && script.ReadInstruction( offset, instruction ) ) {
 		result.offset = offset;
 		result.opcode = instruction.opcode;
@@ -3397,8 +3481,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 instruction.offset, instruction.offset, int( iterations ), instruction.offset,
 								 instruction.offset );
 			}
+			// A bounded task enters immediately. Its own WAIT suspends the
+			// sequencer, not the loop header.
 			if ( !ScriptWrite( file, line, result ) ||
-				 !ScriptWrite( file, "\tsys.waitFrame();\n\tif ( !owner ) { return; }\n", result ) ) {
+				 ( !taskBody && !ScriptWrite( file, "\tsys.waitFrame();\n\tif ( !owner ) { return; }\n", result ) ) ) {
 				return false;
 			}
 			const scriptBlock_t &body = blocks[ index ];
@@ -3445,24 +3531,6 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const scriptBlock_t &block = blocks[ index ];
 			offset					   = block.after;
 			if ( block.opcode == ID_TASK ) {
-				line[ 0 ] = '\0';
-				const navGoalTask_t nav = SingleNavGoalTask( script, block );
-				if ( nav.parameter ) {
-					idStr::snPrintf( line, sizeof( line ),
-									 "\tfloat jkxNavStatus%d = -1;\n\tstring jkxNavGoal%d = \"\";\n", block.offset,
-									 block.offset );
-				} else if ( nav.literal != NULL ) {
-					idStr::snPrintf( line, sizeof( line ), "\tfloat jkxNavStatus%d = -1;\n", block.offset );
-				} else if ( IsVoiceOnlyTask( script, block ) ) {
-					idStr::snPrintf( line, sizeof( line ), "\tfloat jkxVoiceEnd%d = -1;\n", block.offset );
-				} else if ( SingleBodyAnimationTask( script, block ) != NULL ) {
-					idStr::snPrintf( line, sizeof( line ), "\tfloat jkxAnimThread%d = -1;\n", block.offset );
-				}
-				if ( line[ 0 ] != '\0' ) {
-					if ( !ScriptWrite( file, line, result ) ) {
-						return false;
-					}
-				}
 				continue;
 			}
 			if ( block.insertLoopClear ) {
@@ -3478,15 +3546,14 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			icarusMember_t		name;
 			icarusMember_t		waitName;
 			icarusInstruction_t wait;
-			if ( taskBody || instruction.memberCount != 1 || !script.ReadMember( instruction, 0, name ) ||
-				 name.Text( ) == NULL ) {
+			if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, name ) || name.Text( ) == NULL ) {
 				return false;
 			}
 			const bool joined = offset < end && script.ReadInstruction( offset, wait ) && wait.opcode == ID_WAIT &&
 								wait.flags == 0 && wait.memberCount == 1 && script.ReadMember( wait, 0, waitName ) &&
 								waitName.Text( ) != NULL && strcmp( name.Text( ), waitName.Text( ) ) == 0;
-			const scriptBlock_t *task = FindLocalTask( blocks, count, begin, instruction.offset, name.Text( ) );
-			if ( !task && joined && script.AcademySource( ) ) {
+			const scriptBlock_t *task = FindLocalTask( blocks, count, begin, icarusView_t::MAX_BYTES, name.Text( ) );
+			if ( !taskBody && !task && joined && script.AcademySource( ) ) {
 				task = PreviousMoveTask( script, blocks, count, begin, name.Text( ) );
 			}
 			if ( task == NULL ) {
@@ -3496,8 +3563,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const bool			 voiceOnly = IsVoiceOnlyTask( script, taskBlock );
 			const char			*clip	   = SingleBodyAnimationTask( script, taskBlock );
 			const navGoalTask_t	 nav	   = SingleNavGoalTask( script, taskBlock );
+			const char			*failureValue = taskBody ? " 0" : "";
 			if ( nav.parameter ) {
-				const char *failureValue = taskBody ? " 0" : "";
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tif ( !owner ) { return%s; }\n"
 								 "\tjkxNavGoal%d = owner.getKey( \"source_parm%d\" );\n"
@@ -3508,10 +3575,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 taskBlock.offset, taskBlock.offset, taskBlock.offset, failureValue );
 			} else if ( nav.literal != NULL ) {
 				idStr::snPrintf( line, sizeof( line ),
-								 "\tif ( !owner ) { return; }\n"
+								 "\tif ( !owner ) { return%s; }\n"
 								 "\tjkxNavStatus%d = owner.jkxStartNavGoal( \"%s\" );\n"
-								 "\tif ( jkxNavStatus%d < 0 ) { return; }\n",
-								 taskBlock.offset, nav.literal, taskBlock.offset );
+								 "\tif ( jkxNavStatus%d < 0 ) { return%s; }\n",
+								 failureValue, taskBlock.offset, nav.literal, taskBlock.offset, failureValue );
 				// A named WAIT joins the native movement without starting it again.
 			} else if ( voiceOnly ) {
 				idStr::snPrintf( line, sizeof( line ),
@@ -3521,18 +3588,18 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			} else if ( joined ) {
 				if ( clip != NULL ) {
 					idStr::snPrintf( line, sizeof( line ),
-									 "\tif ( !icarus_%s_task_%d( owner, 1 ) ) { return; }\n\tjkxAnimThread%d = 0;\n",
-									 stem, taskBlock.offset, taskBlock.offset );
+									 "\tif ( !icarus_%s_task_%d( owner, 1 ) ) { return%s; }\n\tjkxAnimThread%d = 0;\n",
+									 stem, taskBlock.offset, failureValue, taskBlock.offset );
 				} else {
-					idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 1 ) ) { return; }\n",
-									 stem, taskBlock.offset );
+					idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 1 ) ) { return%s; }\n",
+									 stem, taskBlock.offset, failureValue );
 				}
 				offset = wait.nextOffset;
 			} else if ( IsSingleRoffTask( script, taskBlock, blocks, count ) ||
-						IsDispatchTask( script, taskBlock, blocks, count ) ||
-						ImmediateModelTask( script, taskBlock ) ) {
-				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return; }\n", stem,
-								 taskBlock.offset );
+						IsDispatchTask( script, taskBlock, blocks, count ) || ImmediateModelTask( script, taskBlock ) ||
+						SynchronousTask( script, taskBlock ) ) {
+				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return%s; }\n", stem,
+								 taskBlock.offset, failureValue );
 			} else if ( IsVoiceThenLoopTask( script, taskBlock ) ) {
 				idStr::snPrintf( line, sizeof( line ), "\tthread icarus_%s_task_%d( owner, 1 );\n", stem,
 								 taskBlock.offset );
@@ -3694,7 +3761,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 		} else if ( instruction.opcode == ID_WAIT ) {
 			icarusMember_t name;
 			if ( instruction.memberCount == 1 && script.ReadMember( instruction, 0, name ) && name.Text( ) != NULL ) {
-				const scriptBlock_t *task = FindLocalTask( blocks, count, begin, instruction.offset, name.Text( ) );
+				const scriptBlock_t *task =
+					FindLocalTask( blocks, count, begin, icarusView_t::MAX_BYTES, name.Text( ) );
 				if ( task == NULL ) {
 					const char *goal = script.AcademySource( ) && !taskBody
 										   ? InsertedNavGoal( script, blocks, count, begin, name.Text( ) )
@@ -3724,15 +3792,19 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 									 nav.literal, task->offset, taskBody ? " 0" : "", task->offset );
 				} else if ( SingleBodyAnimationTask( script, *task ) != NULL ) {
 					idStr::snPrintf( line, sizeof( line ),
-									 "\tif ( jkxAnimThread%d < 0 ) { return%s; }\n"
-									 "\tif ( jkxAnimThread%d > 0 ) { sys.waitForThread( jkxAnimThread%d ); }\n",
-									 task->offset, taskBody ? " 0" : "", task->offset, task->offset );
+									 "\tif ( jkxAnimThread%d > 0 ) { sys.waitForThread( jkxAnimThread%d ); }\n"
+									 "\tjkxAnimThread%d = 0;\n",
+									 task->offset, task->offset, task->offset );
 				} else if ( IsVoiceOnlyTask( script, *task ) ) {
 					idStr::snPrintf(
 						line, sizeof( line ),
-						"\tif ( jkxVoiceEnd%d < 0 ) { return%s; }\n"
 						"\tif ( jkxVoiceEnd%d > sys.getTime() ) { sys.wait( jkxVoiceEnd%d - sys.getTime() ); }\n",
-						task->offset, taskBody ? " 0" : "", task->offset, task->offset );
+						task->offset, task->offset );
+				} else if ( SynchronousTask( script, *task ) || ImmediateModelTask( script, *task ) ||
+							IsDispatchTask( script, *task, blocks, count ) ) {
+					// The group completed during DO. WAIT never issues it again.
+					++result.instructions;
+					continue;
 				} else {
 					return false;
 				}
@@ -3743,6 +3815,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				continue;
 			}
 			const int waitSlot = ReadSourceWaitParm( script, instruction );
+			const char *variable = ReadRegisterGet( script, instruction, TK_FLOAT );
 			double minimum;
 			double maximum;
 			if ( waitSlot != 0 ) {
@@ -3750,16 +3823,21 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\tif ( !owner ) { return%s; }\n"
 								 "\tif ( !owner.jkxWaitForParm( %d ) ) { return%s; }\n",
 								 taskBody ? " 0" : "", waitSlot, taskBody ? " 0" : "" );
-			} else if ( instruction.memberCount == 1 && WaitSeconds( script, instruction, 0, minimum ) ) {
-				idStr::snPrintf( line, sizeof( line ), "\tsys.jkxWait( %.9f );\n", minimum );
+			} else if ( variable ) {
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( !owner ) { return%s; }\n"
+								 "\tif ( !owner.jkxWaitForVariable( \"%s\" ) ) { return%s; }\n",
+								 taskBody ? " 0" : "", variable, taskBody ? " 0" : "" );
+			} else if ( instruction.memberCount == 1 && WaitMilliseconds( script, instruction, 0, minimum ) ) {
+				idStr::snPrintf( line, sizeof( line ), "\tsys.jkxWaitMS( %.9f );\n", minimum );
 			} else {
 				icarusMember_t first;
 				if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 0, first ) ||
-					 first.type != ID_RANDOM || !WaitSeconds( script, instruction, 1, minimum ) ||
-					 !WaitSeconds( script, instruction, 2, maximum ) ) {
+					 first.type != ID_RANDOM || !WaitMilliseconds( script, instruction, 1, minimum ) ||
+					 !WaitMilliseconds( script, instruction, 2, maximum ) ) {
 					return false;
 				}
-				idStr::snPrintf( line, sizeof( line ), "\tsys.jkxWait( %.9f + sys.random( %.9f ) );\n", minimum,
+				idStr::snPrintf( line, sizeof( line ), "\tsys.jkxWaitMS( %.9f + sys.random( %.9f ) );\n", minimum,
 								 maximum - minimum );
 			}
 			for ( char *at = line; *at != '\0'; ++at ) {
@@ -3909,22 +3987,25 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			// Academy skip sequences stop dialogue before flushing the receiver.
 			// A root RUN may still have no actor owner. Keep its entry restrictions.
 			const bool receiver = script.AcademySource( ) && !root;
-			if ( taskBody || branch || ( !receiver && ( runs != NULL || instruction.offset != begin ) ) ||
+			const bool arenaRoot =
+				root && runs && runs->Num( ) && ( *runs )[ 0 ].arenaUse && !strcmp( stem, ( *runs )[ 0 ].stem );
+			if ( taskBody || branch || ( !receiver && !arenaRoot && ( runs != NULL || instruction.offset != begin ) ) ||
 				 instruction.flags != 0 || instruction.memberCount != 0 ) {
 				return false;
 			}
 			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n\towner.jkxFlushActor();\n" );
 		} else if ( instruction.opcode == ID_RUN ) {
 			char path[ 512 ];
-			if ( taskBody || runs == NULL || !CanonicalRunPath( script, instruction, path ) ) {
+			if ( runs == NULL || !CanonicalRunPath( script, instruction, path ) ) {
 				return false;
 			}
 			const int target = FindRunBinding( *runs, path );
 			if ( target < 0 || !( *runs )[ target ].complete ) {
 				return false;
 			}
-			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n\ticarus_%s( owner );\n",
-							 ( *runs )[ target ].stem );
+			const runBinding_t &child = ( *runs )[ target ];
+			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return%s; }\n\ticarus_%s%s( owner );\n",
+							 taskBody ? " 0" : "", child.routeDraws ? "routed_" : "", child.stem );
 		} else if ( instruction.opcode == ID_USE && instruction.memberCount == 3 ) {
 			const int slot = ReadSourceParmGet( script, instruction, TK_STRING );
 			// CTaskManager::Use resolves GET after any frame wait.
@@ -4020,7 +4101,7 @@ bool CanonicalIcarusPath( const char *value, char ( &out )[ 512 ] ) {
 
 static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *stem, idFile *file,
 									 icarusTranslation_t &result, icarusSound_t sound, void *context,
-									 const idList<runBinding_t> *runs, bool actorPatrol = false ) {
+									 const idList<runBinding_t> *runs, bool actorPatrol = false, int routeDraws = -1 ) {
 	result = icarusTranslation_t( );
 	if ( script.Error( ) != ICARUS_OK || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 80 ) {
 		return false;
@@ -4275,28 +4356,54 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 			return false;
 		}
 	}
+	// ParseLoop samples during routing, even under an untaken IF. CheckLoop
+	// replaces that count on every entry. The linker already counted these
+	// draws recursively, including repeated calls to the same RUN target.
+	const bool routed = routeDraws > 0;
+	if ( routeDraws < 0 ) {
+		routeDraws = 0;
+		for ( int i = 0; i < count; ++i ) {
+			if ( blocks[ i ].opcode != ID_LOOP ) {
+				continue;
+			}
+			icarusInstruction_t loop;
+			if ( !script.ReadInstruction( blocks[ i ].offset, loop ) ) {
+				return false;
+			}
+			if ( loop.memberCount == 3 ) {
+				++routeDraws;
+			}
+		}
+	}
+	// RUN calls the routed body directly. A deferred callback to this file
+	// enters through its public name and gets a fresh route.
+	if ( routed ) {
+		idStr::snPrintf( line, sizeof( line ), "void icarus_routed_%s( entity owner ) {\n", stem );
+		if ( !ScriptWrite( file, line, result ) ||
+			 !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count,
+							   icarusView_t::FIRST_INSTRUCTION, end, true, false, runs, false, actorPatrol ) ) {
+			return false;
+		}
+	}
 	idStr::snPrintf( line, sizeof( line ), "void icarus_%s( entity owner ) {\n", stem );
 	if ( !ScriptWrite( file, line, result ) ) {
 		return false;
 	}
-	// ParseLoop samples during routing, even under an untaken IF. CheckLoop
-	// replaces that count on every entry. Consume the discarded draw once
-	// per script invocation, outside all generated task and AFFECT bodies.
-	for ( int i = 0; i < count; ++i ) {
-		if ( blocks[ i ].opcode != ID_LOOP ) {
-			continue;
-		}
-		icarusInstruction_t loop;
-		if ( !script.ReadInstruction( blocks[ i ].offset, loop ) ) {
-			return false;
-		}
-		if ( loop.memberCount == 3 && !ScriptWrite( file, "\tsys.random( 1 );\n", result ) ) {
+	for ( int i = 0; i < routeDraws; ++i ) {
+		if ( !ScriptWrite( file, "\tsys.random( 1 );\n", result ) ) {
 			return false;
 		}
 	}
-	return WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, icarusView_t::FIRST_INSTRUCTION,
-							end, true, false, runs, false, actorPatrol ) &&
-		   ( !script.AcademySource( ) || ScriptWrite( file, "}\n", result ) );
+	if ( routed ) {
+		idStr::snPrintf( line, sizeof( line ), "\ticarus_routed_%s( owner );\n}\n", stem );
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
+	} else if ( !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count,
+								  icarusView_t::FIRST_INSTRUCTION, end, true, false, runs, false, actorPatrol ) ) {
+		return false;
+	}
+	return !script.AcademySource( ) || ScriptWrite( file, "}\n", result );
 }
 
 // Arena callbacks run on their own authoritative receiver. Campaign task,
@@ -4327,10 +4434,16 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 		} else if ( op.opcode == ID_WAIT ) {
 			double minimum;
 			double maximum;
-			supported = ( op.memberCount == 1 && WaitSeconds( script, op, 0, minimum ) ) ||
-						ReadSourceWaitParm( script, op ) != 0 ||
+			supported = ( op.memberCount == 1 && WaitMilliseconds( script, op, 0, minimum ) ) ||
+						ReadSourceWaitParm( script, op ) != 0 || ReadRegisterGet( script, op, TK_FLOAT ) ||
+						( op.memberCount == 1 && script.ReadMember( op, 0, first ) && ScriptText( first.Text( ) ) ) ||
 						( op.memberCount == 3 && script.ReadMember( op, 0, first ) && first.type == ID_RANDOM &&
-						  WaitSeconds( script, op, 1, minimum ) && WaitSeconds( script, op, 2, maximum ) );
+						  WaitMilliseconds( script, op, 1, minimum ) && WaitMilliseconds( script, op, 2, maximum ) );
+		} else if ( op.opcode == ID_TASK || op.opcode == ID_DO || op.opcode == ID_SIGNAL ||
+					op.opcode == ID_WAITSIGNAL ) {
+			supported = op.memberCount == 1 && script.ReadMember( op, 0, first ) && ScriptText( first.Text( ) );
+		} else if ( op.opcode == ID_FLUSH ) {
+			supported = !op.memberCount;
 		} else if ( op.opcode == ID_RUN ) {
 			char path[ 512 ];
 			supported = CanonicalRunPath( script, op, path );
@@ -4462,14 +4575,14 @@ bool WriteIcarusTimedUseCycle( const icarusView_t &script, int runner, idFile *f
 				   !script.ReadInstruction( instruction.nextOffset, trailing ) &&
 				   ScriptWrite( file, "\t}\n}\n", result );
 		}
-		double		   seconds;
+		double		   milliseconds;
 		icarusMember_t target;
 		if ( instruction.opcode == ID_WAIT && ( !waited || usedSinceWait ) && instruction.memberCount == 1 &&
-			 WaitSeconds( script, instruction, 0, seconds ) && seconds > 0 ) {
+			 WaitMilliseconds( script, instruction, 0, milliseconds ) && milliseconds > 0 ) {
 			idStr::snPrintf( line, sizeof( line ),
-							 "\t\tsys.jkxWait( %.9f );\n"
+							 "\t\tsys.jkxWaitMS( %.9f );\n"
 							 "\t\tif ( !owner || owner.getFloatKey( \"inactive\" ) ) { return; }\n",
-							 seconds );
+							 milliseconds );
 			for ( char *at = line; *at != '\0'; ++at ) {
 				if ( *at == ',' ) {
 					*at = '.';
@@ -4563,6 +4676,9 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 	int					offset = icarusView_t::FIRST_INSTRUCTION;
 	while ( script.ReadInstruction( offset, instruction ) ) {
 		offset = instruction.nextOffset;
+		if ( instruction.opcode == ID_LOOP && instruction.memberCount == 3 ) {
+			++link.bindings[ index ].routeDraws;
+		}
 		const char *callback = ActorCallbackKey( script, instruction );
 		// The Ugnaught restores his own handler after operating the console.
 		// Updating BSET_MINDTRICK is deferred, unlike an immediate RUN.
@@ -4591,6 +4707,11 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			}
 			if ( !child.complete || depth + 1 + child.depthBelow > MAX_RUN_DEPTH ) {
 				return false;
+			}
+			// Bind code once, but ParseRun routes every occurrence, even if a
+			// previous RUN has already loaded this same file.
+			if ( instruction.opcode == ID_RUN ) {
+				link.bindings[ index ].routeDraws += child.routeDraws;
 			}
 			if ( child.depthBelow >= link.bindings[ index ].depthBelow ) {
 				link.bindings[ index ].depthBelow = 1 + child.depthBelow;
@@ -4621,13 +4742,19 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			return false;
 		}
 		const int childDepth = link.bindings[ childIndex ].depthBelow;
+		if ( instruction.opcode == ID_RUN ) {
+			link.bindings[ index ].routeDraws += link.bindings[ childIndex ].routeDraws;
+		}
 		if ( childDepth >= link.bindings[ index ].depthBelow ) {
 			link.bindings[ index ].depthBelow = 1 + childDepth;
 		}
 	}
 	idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", link.bindings[ index ].path );
-	if ( !WriteIcarusLinkedScript( script, link.bindings[ index ].stem, &link.output, link.result, link.sound,
-								   link.soundContext, &link.bindings, link.actorSpawn && depth == 0 ) ) {
+	// Bound expansion of a deeply shared RUN graph as well as each input.
+	if ( link.bindings[ index ].routeDraws > 2048 ||
+		 !WriteIcarusLinkedScript( script, link.bindings[ index ].stem, &link.output, link.result, link.sound,
+								   link.soundContext, &link.bindings, link.actorSpawn && depth == 0,
+								   link.bindings[ index ].routeDraws ) ) {
 		return false;
 	}
 	link.instructions += link.result.instructions;
@@ -4644,6 +4771,7 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 	failurePath[ 0 ]  = '\0';
 	runBinding_t root = { };
 	root.modelCallbacks = modelCallbacks;
+	root.arenaUse		= arenaUse;
 	if ( load == NULL || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 64 ||
 		 !CanonicalIcarusPath( sourcePath, root.path ) ) {
 		return false;

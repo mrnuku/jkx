@@ -120,6 +120,53 @@ void restoreParmChange(entity actor) {
     actor.setKey("source_parm16", "500");
     sys.println("RESTORE_PARM change");
 }
+void restoreVariable(entity actor) {
+    sys.println("RESTORE_VARIABLE pending");
+    if (!actor.jkxWaitForVariable("fixtureLateWait")) { return; }
+    float elapsed = sys.getTime() - actor.getFloatKey("value_recalled");
+    if (elapsed < 0.499 || elapsed > 0.65) { return; }
+    sys.println("RESTORE_VARIABLE done");
+}
+void restoreVariableInsert(entity actor) {
+    sys.println("RESTORE_VARIABLE insert");
+    while (!actor.getFloatKey("after_restore")) { sys.waitFrame(); }
+    actor.setKey("value_recalled", "" + sys.getTime());
+    sys.println("RESTORE_VARIABLE return");
+}
+void restoreVariableChange(entity actor) {
+    while (!actor.getFloatKey("value_recalled")) { sys.waitFrame(); }
+    sys.jkxWaitMS(100);
+    if (!actor.jkxFloatVar("fixtureLateWait", 0, 0)) { return; }
+    if (!actor.jkxFloatVar("fixtureLateWait", 1, 900000)) { return; }
+    sys.println("RESTORE_VARIABLE declared");
+    sys.jkxWaitMS(150);
+    if (!actor.jkxFloatVar("fixtureLateWait", 1, 500)) { return; }
+    sys.println("RESTORE_VARIABLE reduced");
+}
+void restoreClock(entity actor) {
+    float duration = 800 + sys.random(200);
+    sys.println("RESTORE_CLOCK pending");
+    sys.jkxWaitMS(duration);
+    float elapsed = (sys.getTime() - actor.getFloatKey("clock_recalled")) * 1000;
+    if (elapsed < duration - 1 || elapsed > duration + 150) { return; }
+    sys.println("RESTORE_CLOCK recalled");
+    float start = sys.getTime();
+    sys.jkxWaitMS(-1);
+    if (!actor.jkxSetScriptParm(1, "-10")) { return; }
+    if (!actor.jkxWaitForParm(1)) { return; }
+    if (sys.getTime() != start) { return; }
+    sys.jkxWaitMS(0);
+    if (sys.getTime() <= start) { return; }
+    sys.println("RESTORE_CLOCK done");
+}
+void restoreClockInsert(entity actor) {
+    if (!actor.jkxSetScriptParm(2, "900000")) { return; }
+    sys.println("RESTORE_CLOCK insert");
+    if (!actor.jkxWaitForParm(2)) { return; }
+    if (!actor.getFloatKey("after_restore")) { return; }
+    actor.setKey("clock_recalled", "" + sys.getTime());
+    sys.println("RESTORE_CLOCK return");
+}
 void restoreOuter(entity actor) {
     sys.println("RESTORE_TASK outer_wait");
     sys.jkxWait(0.9);
@@ -201,6 +248,8 @@ void beginRestoreTasks() {
     $player1.setKey("world_start", "" + sys.getTime());
     $player1.setKey("task_stamp", "@STAMP@");
     $player1.jkxAffect("parm", "restoreParm", "fixture:parm");
+    $player1.jkxAffect("late_value", "restoreVariable", "fixture:variable");
+    $player1.jkxAffect("clock", "restoreClock", "fixture:clock");
     $player1.jkxAffect("keeper", "restoreRoot", "fixture:keep");
     $player1.jkxAffect("worker", "restoreDetached", "fixture:worker");
     $player1.jkxAffect("replaced", "restoreRoot", "fixture:cancel");
@@ -212,6 +261,8 @@ void beginRestoreTasks() {
     $player1.jkxAffect("observer", "restoreObserver", "fixture:observer");
     $player1.jkxInsertAffect("stack", "restoreMiddle", "fixture:insert");
     $player1.jkxInsertAffect("parm", "restoreParmInsert", "fixture:parm_insert");
+    $player1.jkxInsertAffect("late_value", "restoreVariableInsert", "fixture:variable_insert");
+    $player1.jkxInsertAffect("clock", "restoreClockInsert", "fixture:clock_insert");
 }
 void markAfterSave() {
     $player1.setKey("task_stamp", "changed");
@@ -220,6 +271,13 @@ void markAfterSave() {
 void verifyRestoreTasks() {
     if ($player1.getKey("task_stamp") != "@STAMP@") { return; }
     sys.println("RESTORE_TASK restored");
+    entity clockActor = sys.getEntity("task_clock");
+    if (clockActor.getKey("source_parm2") != "900000") { return; }
+    clockActor.setKey("after_restore", "1");
+    if (!clockActor.jkxSetScriptParm(2, "0")) { return; }
+    entity lateActor = sys.getEntity("task_late_value");
+    lateActor.setKey("after_restore", "1");
+    thread restoreVariableChange(lateActor);
     $player1.jkxInsertAffect("worker", "restoreWorkerInsert", "fixture:worker_insert");
     entity motion = sys.getEntity("task_motion");
     vector offset = motion.getOrigin() - motion.getVectorKey("roff_base_origin");
@@ -272,16 +330,22 @@ def run(q4, title):
     source = SCRIPT.replace("@STAMP@", uuid.uuid4().hex)
     commands = ["developer 1", "timescale 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
                 "com_showFPS 1", "com_showLightCount 1"]
-    for event, signature in (("jkxSetActor", "string field, float value"), ("setNamedEnemy", "string target")):
-        if title == "jk2" or event + "(" not in (RUNTIME / "jkx/maps/jk3/yavin1b.script").read_text(
-                encoding="utf-8", errors="replace"):
-            source = f"scriptEvent float {event}({signature});\n" + source
-    if title == "jk2" or "jkxWaitForParm(" not in (RUNTIME / "jkx/maps/jk3/yavin1b.script").read_text(
-            encoding="utf-8", errors="replace"):
-        source = "scriptEvent float jkxWaitForParm(float slot);\n" + source
+    map_script = "" if title == "jk2" else (RUNTIME / "jkx/maps/jk3/yavin1b.script").read_text(
+        encoding="utf-8", errors="replace")
+    for result, event, signature in (
+        ("float", "jkxSetActor", "string field, float value"),
+        ("float", "setNamedEnemy", "string target"),
+        ("float", "jkxWaitForParm", "float slot"),
+        ("float", "jkxWaitForVariable", "string name"),
+        ("float", "jkxSetScriptParm", "float slot, string value"),
+        ("float", "jkxFloatVar", "string name, float operation, float value"),
+        ("void", "jkxWait", "float seconds"),
+        ("void", "jkxWaitMS", "float milliseconds"),
+    ):
+        if not re.search(rf"\bscriptEvent\s+{result}\s+{event}\s*\(", map_script):
+            source = f"scriptEvent {result} {event}({signature});\n" + source
     if title == "jk2":
         commands += ["devmap jk2/pit", "waitMsec 1000", "remove tavion"]
-        source = "scriptEvent void jkxWait(float seconds);\n" + source
         source = "scriptEvent float jkxStartRoff(float clip);\nscriptEvent float jkxRoffStatus(float token);\n" + source
         source = "scriptEvent void jkxInsertAffect(string target, string callback, string source);\n" + source
         source = "scriptEvent void jkxAffect(string target, string callback, string source);\n" + source
@@ -302,6 +366,8 @@ def run(q4, title):
         "spawn script_runner name task_activator function restoreDirect run_on_activator 1",
         "spawn script_runner name task_interrupter function restoreActivatorInsert run_on_activator 1",
         "spawn script_runner name task_parm source_script_targetname parm source_parm16 900",
+        "spawn script_runner name task_late_value source_script_targetname late_value",
+        "spawn script_runner name task_clock source_script_targetname clock",
         "spawn script_runner name task_repeat source_targetname fixture_warden function restoreRepeat count 3",
         "spawn script_runner name task_delay function restoreDelayed delay 3 count 1", "wait 6",
         f"testMission call beginRestoreTasks configs/{script.name}",
@@ -343,6 +409,17 @@ def run(q4, title):
     if (re.findall(r"^RESTORE_PARM (\w+)", before, re.M) != ["start", "insert"] or
             parm != ["return", "change", "done"]):
         raise RuntimeError(f"{title} incorrect parameter wait after restore: {parm}")
+    # GET retries a missing register, then reads its changed duration against
+    # the recall timestamp. RANDOM instead keeps its original draw on recall.
+    for marker, expected in (
+        ("VARIABLE", ["return", "declared", "reduced", "done"]),
+        ("CLOCK", ["return", "recalled", "done"]),
+    ):
+        pattern = rf"^RESTORE_{marker} (\w+)"
+        prior = re.findall(pattern, before, re.M)
+        resumed = re.findall(pattern, after, re.M)
+        if prior != ["pending", "insert"] or resumed != expected:
+            raise RuntimeError(f"{title} incorrect {marker} wait across restore: {prior} -> {resumed}")
     # A runner may interrupt its own sequence or another runner's activator.
     # The second script outlasts the first deadline in both cases. Both player
     # callbacks must survive removal of their runners and resume in LIFO order.

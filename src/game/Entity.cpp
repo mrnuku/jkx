@@ -83,6 +83,7 @@ static const idEventDef EV_GetCount( "jkxGetCount", NULL, 'f' );
 static const idEventDef EV_DamageEntity( "jkxDamageEntity", "f" );
 const idEventDef		EV_GetWaitParm( "jkxGetWaitParm", "d", 'f' );
 const idEventDef		EV_WaitForParm( "jkxWaitForParm", "d", 'f' );
+const idEventDef		EV_WaitForVariable( "jkxWaitForVariable", "s", 'f' );
 const idEventDef		EV_TestFloatVar( "jkxTestFloatVar", "sdf", 'd' );
 const idEventDef		AI_SetActor( "jkxSetActor", "sf", 'd' );
 static const idEventDef EV_LoopSound( "jkxLoopSound", "s", 'd' );
@@ -227,6 +228,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_DamageEntity, idEntity::Event_DamageEntity )
 	EVENT( EV_GetWaitParm, idEntity::Event_GetWaitParm )
 	EVENT( EV_WaitForParm, idEntity::Event_WaitForParm )
+	EVENT( EV_WaitForVariable, idEntity::Event_WaitForVariable )
 	EVENT( EV_TestFloatVar, idEntity::Event_TestFloatVar )
 	EVENT( EV_Affect, idEntity::Event_Affect )
 	EVENT( EV_SetTriggerInactive, idEntity::Event_SetTriggerInactive )
