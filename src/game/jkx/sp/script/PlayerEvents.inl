@@ -1,5 +1,41 @@
 #include "ForceRanks.h"
 #include "ScriptAnimation.h"
+#include "../../script/Movement.h"
+
+void idPlayer::Event_LookTarget( const char *target ) {
+	if ( !IsJK2ForceWorld( ) || !target[ 0 ] ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( !idStr::Icmp( target, "none" ) || !idStr::Icmp( target, "NULL" ) ) {
+		spawnArgs.Delete( "scriptLookSpawnId" );
+		spawnArgs.Delete( "lookTargetClearTime" );
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	// Academy tries each name space in turn. An earlier script alias must
+	// never steal a match from an authored targetname later in the map.
+	const char *const keys[] = { "source_targetname", "source_script_targetname", "spawn_actor_alias" };
+	const int		  count	 = GetGameTitle( ) == jkx::GAME_JK3 ? 3 : 1;
+	for ( int key = 0; key < count; ++key ) {
+		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
+			idEntity *entity = gameLocal.entities[ i ];
+			if ( entity && !idStr::Icmp( entity->spawnArgs.GetString( keys[ key ] ), target ) ) {
+				spawnArgs.SetInt( "scriptLookSpawnId", gameLocal.GetSpawnId( entity ) );
+				spawnArgs.Delete( "lookTargetClearTime" );
+				idThread::ReturnInt( 1 );
+				return;
+			}
+		}
+	}
+	idThread::ReturnInt( 0 );
+}
+
+void idPlayer::Event_ViewTarget( const char * ) {
+	// Q3_SetViewTarget delegates to desired yaw and pitch. Both setters
+	// require NPC state and leave a player's actual view unchanged.
+	idThread::ReturnInt( 0 );
+}
 
 void idPlayer::Event_PlayBodyAnim( const char *clip ) {
 	idThread::ReturnInt( PlayScriptAnimation( clip, true, true ) );
@@ -123,11 +159,19 @@ void idPlayer::UpdateScriptAnimation( ) {
 #include "ActorPolicy.h"
 
 bool idPlayer::SetScriptActorValue( const char *field, float value ) {
+	if ( jkx::SetScriptVelocity( *this, field, value ) ) {
+		return true;
+	}
 	if ( !( value >= -2147483648.0f && value < 2147483648.0f ) ) {
 		return false;
 	}
 	const int amount = int( value );
-	if ( !idStr::Icmp( field, "SET_ARMOR" ) ) {
+	if ( !idStr::Icmp( field, "SET_FORWARDMOVE" ) || !idStr::Icmp( field, "SET_RIGHTMOVE" ) ) {
+		if ( !gameLocal.isMultiplayer ) {
+			const char *key = !idStr::Icmp( field, "SET_FORWARDMOVE" ) ? "forced_forwardmove" : "forced_rightmove";
+			spawnArgs.SetInt( key, static_cast<signed char>( amount ) );
+		}
+	} else if ( !idStr::Icmp( field, "SET_ARMOR" ) ) {
 		inventory.armor = jkx::ScriptVital( amount, inventory.maxHealth, true, true );
 	} else if ( !idStr::Icmp( field, "SET_HEALTH" ) ) {
 		health = jkx::ScriptVital( amount, inventory.maxHealth, true, false );

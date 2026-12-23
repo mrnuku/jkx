@@ -167,6 +167,15 @@ idAngles PlayerLookAngles( idPlayer &player, bool aim ) {
 		 opponent.SetSpawnId( state.GetInt( "opponentLookSpawnId" ) ) && opponent.GetEntity( ) ) {
 		target = opponent.GetEntity( );
 	}
+	idEntityPtr<idEntity> scripted;
+	const int			  lookId = state.GetInt( "scriptLookSpawnId" );
+	if ( lookId ) {
+		if ( scripted.SetSpawnId( lookId ) && scripted.GetEntity( ) ) {
+			target = scripted.GetEntity( );
+		} else {
+			state.Delete( "scriptLookSpawnId" );
+		}
+	}
 	const int  interest	 = state.GetInt( "lookInterest", "-1" );
 	const bool pointLook = !target && interest >= 0 && gameLocal.world;
 	const bool looking	 = aim && ( pointLook || ( target && !target->IsHidden( ) ) );

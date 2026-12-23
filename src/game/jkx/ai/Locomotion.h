@@ -1,6 +1,15 @@
 #pragma once
 
 namespace jkx {
+constexpr int ScriptCommandByte( int value ) {
+	const int byte = value & 255;
+	return byte >= 128 ? byte - 256 : byte;
+}
+
+constexpr float ScriptCommandSpeed( float speed, bool backward, bool walking, bool grounded ) {
+	return backward && !walking && grounded ? speed * 0.75f : speed;
+}
+
 // NPC_CheckCombatMove separates the direction of travel from the view.
 // A watch order on the goal itself doesn't require a strafe.
 constexpr bool CombatMove( bool slide, bool enemyGoal, int goal, int watch ) {

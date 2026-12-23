@@ -59,6 +59,12 @@ static constexpr const char *arenaTimersJK3MP[] = { "aimDebounce",
 													"watchTime" };
 
 template<class Dict> inline void ShiftNPCTimersJK3MP( Dict &timers, int deltaMsec ) {
+	// Script knockback belongs to pm_time, so pause it without adding it
+	// to the behavior timers discarded by TIMER_Clear2.
+	int until;
+	if ( timers.GetInt( "scriptVelocityUntil", "0", until ) && until > 0 ) {
+		timers.SetInt( "scriptVelocityUntil", mpMatchAddMillisecondsClamped( until, deltaMsec ) );
+	}
 	for ( const char *name : arenaTimersJK3MP ) {
 		int deadline;
 		// A present zero is a real time. An absent key must stay absent,

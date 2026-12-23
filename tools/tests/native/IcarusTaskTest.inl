@@ -185,3 +185,69 @@ static void TestIcarusActorFields( ) {
 			   "actor property owner, failed GET guard or server stub" );
 	}
 }
+
+static void TestIcarusMovementOrders( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 1024 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset		= AddIcarusRunFixtureText( bytes, 8, ID_TASK, "arrival" );
+	offset						= AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+	offset						= AddCameraFixtureText( bytes, offset, "SET_LOCATION" );
+	offset						= AddCameraFixtureText( bytes, offset, "courtyard" );
+	offset						= AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset						= AddIcarusRunFixtureText( bytes, offset, ID_DO, "arrival" );
+	offset						= AddIcarusRunFixtureText( bytes, offset, ID_TASK, "route" );
+	offset						= AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+	offset						= AddCameraFixtureText( bytes, offset, "SET_NAVGOAL" );
+	offset						= AddCameraFixtureText( bytes, offset, "goal" );
+	offset						= AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset						= AddIcarusRunFixtureText( bytes, offset, ID_DO, "route" );
+	const char *const fields[]	= { "SET_RIGHTMOVE", "SET_ZVELOCITY", "SET_SHOT_SPACING", "SET_DPITCH" };
+	const float		  values[]	= { -127, 120.5f, 600, 15 };
+	for ( int i = 0; i < 4; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+		offset = AddCameraFixtureText( bytes, offset, fields[ i ] );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, values[ i ] );
+	}
+	offset			   = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "arrival" );
+	offset			   = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "route" );
+	const int arenaEnd = offset;
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+	offset			   = AddCameraFixtureText( bytes, offset, "SET_LEAN" );
+	offset			   = AddCameraFixtureText( bytes, offset, "left" );
+	for ( int i = 0; i < 3; ++i ) {
+		const bool			arena = i == 2;
+		icarusView_t		view;
+		icarusTranslation_t result;
+		char				failure[ 512 ];
+		uint64_t			work  = 100000;
+		icarusRunFixture_t	child = { };
+		testFile_t			file;
+		Check( view.Open( bytes, arena ? arenaEnd : offset, bspSettings_t( ), i != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "orders", &file, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+			   "movement order translation" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		Check( strstr( script, "owner.jkxSetScriptActorValue( \"SET_ZVELOCITY\", 120.5 )" ),
+			   "fractional velocity lost" );
+		if ( arena ) {
+			Check( strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_NAVGOAL" ) &&
+					   strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_LOCATION" ) &&
+					   strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_SHOT_SPACING" ) &&
+					   !strstr( script, "owner.jkxStartNavGoal( \"goal\"" ) &&
+					   !strstr( script, "jkxIcarusWaitFacing( owner )" ),
+				   "arena must complete stubbed orders without movement waits" );
+		} else {
+			const char *start = strstr( script, "jkxOrderThread8 = thread " );
+			const char *move  = start ? strstr( start, "owner.jkxStartNavGoal( \"goal\" )" ) : NULL;
+			Check( move && strstr( move, "sys.waitForThread( jkxOrderThread8 )" ) &&
+					   strstr( script, "owner.jkxMatchLocation( label ) == 1" ) &&
+					   strstr( script, "jkxIcarusWaitLocation( owner, \"courtyard\" )" ) &&
+					   strstr( script, "owner.jkxSetActor( \"SET_SHOT_SPACING\", 600 )" ) &&
+					   strstr( script, "owner.jkxSetScriptActorValue( \"SET_RIGHTMOVE\", -127 )" ) &&
+					   strstr( script, "jkxIcarusWaitFacing( owner )" ) &&
+					   strstr( script, "owner.jkxSetActor( \"SET_LEAN\", -1 )" ),
+				   "movement order timing and ownership" );
+		}
+	}
+}

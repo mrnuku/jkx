@@ -4,6 +4,11 @@
 
 namespace jkx {
 
+constexpr bool FacingExactSP( float yawError, float pitchError ) {
+	// Test the incoming errors, not the decayed angles from this command.
+	return yawError >= -0.01f && yawError <= 0.01f && pitchError >= -0.01f && pitchError <= 0.01f;
+}
+
 // NPC_UpdateAngles uses the same fixed command step on pitch and yaw.
 constexpr float FacingStep( float speed, bool emplaced, bool rocketIdle, float scale, bool fastAim ) {
 	const float rate = emplaced ? 20.0f : rocketIdle ? 1.0f : speed;

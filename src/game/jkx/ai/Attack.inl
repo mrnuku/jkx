@@ -10,16 +10,18 @@ void jkxNPC::RecordShotSP( jkx::weapon_t weapon, bool alternate ) {
 		}
 		return;
 	}
-	const int spacing = jkx::ShotSpacingSP( weapon, academy, alternate, skill,
-											!idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) );
-	if ( spacing <= 0 ) {
+	const bool single  = spawnArgs.FindKey( "burstSpacing" ) != NULL;
+	const int  spacing = single ? spawnArgs.GetInt( "burstSpacing" )
+								: jkx::ShotSpacingSP( weapon, academy, alternate, skill,
+													  !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) );
+	if ( !single && spacing <= 0 ) {
 		return;
 	}
 	// The initial shot starts the count. Only subsequent inputs consume it.
 	// The alternate E-11 already schedules these inputs as animation events.
 	int count = 0;
-	if ( ( weapon == jkx::weapon_t::WP_REPEATER && !alternate ) ||
-		 ( weapon == jkx::weapon_t::WP_BLASTER && alternate ) ) {
+	if ( !single && ( ( weapon == jkx::weapon_t::WP_REPEATER && !alternate ) ||
+					  ( weapon == jkx::weapon_t::WP_BLASTER && alternate ) ) ) {
 		count = spawnArgs.GetInt( "burstCount" );
 		if ( count > 0 ) {
 			--count;

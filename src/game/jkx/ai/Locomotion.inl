@@ -62,6 +62,14 @@ static idVec3 SeekVelocityJK3( const idVec3 &current, const idVec3 &direction, f
 }
 
 void jkxNPC::UpdateMoveIntent( idVec3 &delta ) {
+	UpdateGaitIntent( delta );
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && health > 0 &&
+		 move.moveType == MOVETYPE_ANIM ) {
+		ApplyScriptInputSP( delta );
+	}
+}
+
+void jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 	const bool arena = gameLocal.isMultiplayer;
 	if ( health <= 0 || !move.fl.allowAnimMove || !move.fl.moving || move.moveType != MOVETYPE_ANIM ||
 		 ( move.moveCommand != MOVE_TO_ENEMY && move.moveCommand != MOVE_TO_ENTITY &&
@@ -143,4 +151,58 @@ void jkxNPC::UpdateMoveIntent( idVec3 &delta ) {
 	if ( !arena ) {
 		delta.z = vertical;
 	}
+}
+
+void jkxNPC::ApplyScriptInputSP( idVec3 &delta ) {
+	const int  lean			 = spawnArgs.GetInt( "script_lean" );
+	const int  forcedForward = spawnArgs.GetInt( "forced_forwardmove" );
+	const int  forcedRight	 = spawnArgs.GetInt( "forced_rightmove" );
+	const int  previous		 = spawnArgs.GetInt( "leanofs" );
+	const bool debounce		 = spawnArgs.GetInt( "scriptLeanUntil" ) > gameLocal.time;
+	if ( !lean && !forcedForward && !forcedRight && !previous && !debounce ) {
+		return;
+	}
+	// NPC_ApplyScriptFlags first supplies Use + strafe. ClientThink then
+	// overrides only nonzero forced command bytes, including while idle.
+	idVec3		direction( delta.x, delta.y, 0 );
+	const float distance = direction.Normalize( );
+	int			forward	 = forcedForward ? forcedForward : lean ? 0 : jkx::MoveCommandByte( direction * viewAxis[ 0 ] );
+	int right = forcedRight ? forcedRight : lean ? lean * 127 : jkx::MoveCommandByte( -direction * viewAxis[ 1 ] );
+	// Academy's release G_OkayToLean returns false and its first-person
+	// offset block is disabled. Its strafe survives as ordinary movement.
+	if ( GetGameTitle( ) == jkx::GAME_JK2 ) {
+		idPlayer  *player = gameLocal.GetLocalPlayer( );
+		const bool third =
+			pm_thirdPerson.GetBool( ) && ( !player || ( !player->spawnArgs.GetBool( "binoculars_active" ) &&
+														!player->spawnArgs.GetBool( "goggles_active" ) &&
+														!player->spawnArgs.GetBool( "disruptor_zoom" ) ) );
+		const bool leaning = lean && !third && right && !forward;
+		if ( gameLocal.time >= spawnArgs.GetInt( "scriptLeanNext" ) && ( leaning || previous ) ) {
+			spawnArgs.SetInt( "scriptLeanNext", gameLocal.time + 50 );
+			int offset = jkx::LeanOffset( jkx::gameVariant_t::JK2SP, previous, third, lean != 0, right, forward, 0 );
+			if ( leaning ) {
+				const idVec3 eye  = GetEyePosition( );
+				idVec3		 side = -viewAxis[ 1 ];
+				side.z			  = offset < 0 ? 0.25f : -0.25f;
+				trace_t		   trace;
+				const idBounds bounds( idVec3( -8, -8, -4 ), idVec3( 8, 8, 4 ) );
+				gameLocal.TraceBounds( this, trace, eye, eye + side * offset, bounds, MASK_PLAYERSOLID, this );
+				offset = int( idMath::Floor( offset * trace.fraction ) );
+				spawnArgs.SetInt( "scriptLeanUntil", gameLocal.time + 1000 );
+			}
+			spawnArgs.SetInt( "leanofs", offset );
+		}
+		if ( leaning || debounce ) {
+			right = 0;
+		}
+	}
+	const bool	walking = move.fl.noRun || ( move.fl.moving && !move.fl.running );
+	const float speed =
+		distance && gameLocal.msec ? distance / MS2SEC( gameLocal.msec ) : jkx::GaitSpeed( spawnArgs, true );
+	direction = viewAxis[ 0 ] * forward - viewAxis[ 1 ] * right;
+	direction.Normalize( );
+	const float scale = Max( idMath::Abs( forward ), idMath::Abs( right ) ) / 127.0f;
+	const float step  = jkx::ScriptCommandSpeed( speed, forward < 0 && forcedForward, walking, physicsObj.OnGround( ) );
+	delta.x			  = direction.x * scale * step * MS2SEC( gameLocal.msec );
+	delta.y			  = direction.y * scale * step * MS2SEC( gameLocal.msec );
 }

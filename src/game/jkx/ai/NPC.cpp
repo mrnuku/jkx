@@ -49,6 +49,8 @@
 #include "../jk3sp/force/ThrowDefense.h"
 #include "../sp/script/ForceRanks.h"
 #include "../sp/script/ActorPolicy.h"
+#include "../script/Movement.h"
+#include "../sp/Lean.h"
 #include "../sp/script/ScriptAnimation.h"
 #include "../vehicle/Mount.h"
 #include "../vehicle/Emplaced.h"
@@ -1776,12 +1778,22 @@ void jkxNPC::Think( ) {
 	if ( CanRecoverWeapon( ) ) {
 		TouchDroppedWeapons( );
 	}
-	// Academy entity goals do not install a script waiter. UpdateGoal
-	// must still release movement when we touch the named entity.
-	if ( AcademyBehavior( ) && !gameLocal.isMultiplayer && aifl.scripted && move.goalEntity &&
-		 spawnArgs.GetBool( "navgoal_combat" ) && !move.goalEntity->spawnArgs.FindKey( "navgoal_name" ) &&
-		 ReachedGoal( *move.goalEntity.GetEntity( ) ) ) {
-		ClearMoveGoalSP( );
+	// UpdateGoal runs even while an inserted behavior owns the script thread.
+	// Latch contact here so a moving target cannot undo it before the join.
+	if ( !gameLocal.isMultiplayer && aifl.scripted && move.goalEntity && spawnArgs.GetBool( "navgoal_combat" ) ) {
+		idEntity  &goal		 = *move.goalEntity.GetEntity( );
+		const bool submitted = spawnArgs.GetInt( "navgoal_owner_id" ) == gameLocal.GetSpawnId( &goal );
+		const bool named	 = AcademyBehavior( ) && !goal.spawnArgs.FindKey( "navgoal_name" );
+		if ( ( submitted || named ) && ReachedGoal( goal ) ) {
+			if ( submitted ) {
+				spawnArgs.SetBool( "navgoal_arrived", true );
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "NPC_NAV_REACHED actor=%s goal=%s\n", GetName( ),
+									  spawnArgs.GetString( "navgoal_task" ) );
+				}
+			}
+			ClearMoveGoalSP( );
+		}
 	}
 	if ( ForcedMarch( ) ) {
 		if ( move.goalEntity && ( move.goalEntity != leader || aifl.scripted || enemy.ent ) ) {
@@ -2041,9 +2053,9 @@ const idEventDef		AI_PlayUpperAnim( "jkxPlayUpperAnim", "s", 'd' );
 const idEventDef		AI_PlayLowerAnim( "jkxPlayLowerAnim", "s", 'd' );
 static const idEventDef AI_ScepterBeam( "jkxScepterBeam" );
 const idEventDef		AI_PlayBodyAnim( "playBodyAnim", "s", 'd' );
-static const idEventDef AI_LookTarget( "jkxLookTarget", "s", 'd' );
+const idEventDef		AI_LookTarget( "jkxLookTarget", "s", 'd' );
 const idEventDef		AI_SetNamedEnemy( "setNamedEnemy", "s", 'd' );
-static const idEventDef AI_ViewTarget( "jkxViewTarget", "s", 'd' );
+const idEventDef		AI_ViewTarget( "jkxViewTarget", "s", 'd' );
 static const idEventDef AI_CaptureGoal( "setCaptureGoal", "s", 'd' );
 static const idEventDef AI_WatchTarget( "jkxWatchTarget", "s", 'd' );
 static const idEventDef AI_SetNamedLeader( "setNamedLeader", "s", 'd' );
@@ -2067,6 +2079,7 @@ EVENT( AI_SetActor, jkxNPC::Event_SetActor )
 EVENT( AI_LookTarget, jkxNPC::Event_LookTarget )
 EVENT( AI_SetNamedEnemy, jkxNPC::Event_SetNamedEnemy )
 EVENT( EV_SetUseScript, jkxNPC::Event_SetUseScript )
+EVENT( AI_FacingDone, jkxNPC::Event_FacingDone )
 EVENT( AI_ViewTarget, jkxNPC::Event_ViewTarget )
 EVENT( AI_CaptureGoal, jkxNPC::Event_CaptureGoal )
 EVENT( AI_WatchTarget, jkxNPC::Event_WatchTarget )
@@ -4185,6 +4198,12 @@ bool jkxNPC::PlayAnimation( const char *clip, bool upperOnly ) {
 		// Finishing an ordinary SET_ANIM must return control to the actor.
 		// A following NAVGOAL may already be in reach and never start a move
 		// whose completion would otherwise restart tactical thinking.
+		// ScriptedBegin clears the SDK route. Preserve the independent
+		// TID_MOVE_NAV for a later join after an inserted body animation.
+		if ( aifl.scripted && !move.fl.done && move.goalEntity && spawnArgs.GetBool( "navgoal_combat" ) &&
+			 spawnArgs.GetInt( "navgoal_owner_id" ) == gameLocal.GetSpawnId( move.goalEntity.GetEntity( ) ) ) {
+			spawnArgs.SetBool( "navgoal_resume", true );
+		}
 		ScriptedAnim( clip, 0, false, !CinematicOwnsBehavior( ), upperOnly );
 	}
 	if ( aifl.scripted ) {
@@ -4196,6 +4215,26 @@ bool jkxNPC::PlayAnimation( const char *clip, bool upperOnly ) {
 		jkx::WriteAnimationHold( spawnArgs, { upper, lower } );
 	}
 	return aifl.scripted;
+}
+
+static idEntity *FindGazeTargetSP( const char *target, bool look ) {
+	// Academy falls back to script_targetname and finally NPC_targetname.
+	// An earlier alias must never preempt a later real targetname.
+	const bool academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
+	if ( !idStr::Icmp( target, academy ? "player" : "kyle" ) && gameLocal.GetLocalPlayer( ) ) {
+		return gameLocal.GetLocalPlayer( );
+	}
+	const char *const keys[] = { "source_targetname", "source_script_targetname", "NPC_targetname" };
+	const int		  passes = academy && look ? 3 : 1;
+	for ( int pass = 0; *target && pass < passes; ++pass ) {
+		for ( int slot = 0; slot < ENTITYNUM_MAX_NORMAL; ++slot ) {
+			idEntity *candidate = gameLocal.entities[ slot ];
+			if ( candidate && !idStr::Icmp( candidate->spawnArgs.GetString( keys[ pass ] ), target ) ) {
+				return candidate;
+			}
+		}
+	}
+	return NULL;
 }
 
 static idEntity *FindActorTarget( const char *target ) {
@@ -4230,7 +4269,7 @@ void jkxNPC::Event_LookTarget( const char *target ) {
 		return;
 	}
 
-	idEntity *destination = FindActorTarget( target );
+	idEntity *destination = FindGazeTargetSP( target, true );
 	if ( destination == NULL || destination == this ) {
 		gameLocal.Warning( "JKX_LOOK_TARGET_INVALID on '%s' (target '%s')", GetName( ), target );
 		idThread::ReturnInt( 0 );
@@ -4282,12 +4321,28 @@ void jkxNPC::Event_WatchTarget( const char *target ) {
 	idThread::ReturnInt( 1 );
 }
 
+void jkxNPC::Event_FacingDone( ) {
+	const int thread = idThread::CurrentThreadNum( );
+	if ( !gameLocal.isMultiplayer && !aifl.dead && health > 0 && spawnArgs.GetInt( "face_thread" ) == thread ) {
+		// A stationary scripted actor can skip idAI::Turn. UpdateAngles
+		// owns the command deadline, so polling never consumes two turns.
+		if ( UpdateAngles( ) ) {
+			viewAxis = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+			if ( spawnArgs.GetInt( "face_thread" ) == thread ) {
+				idThread::ReturnInt( 0 );
+				return;
+			}
+		}
+	}
+	idThread::ReturnInt( 1 );
+}
+
 void jkxNPC::Event_ViewTarget( const char *target ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
-	idEntity *destination = FindActorTarget( target );
+	idEntity *destination = FindGazeTargetSP( target, false );
 	if ( destination == NULL || destination == this ) {
 		gameLocal.Warning( "JKX_VIEW_TARGET_INVALID on '%s' (target '%s')", GetName( ), target );
 		idThread::ReturnInt( 0 );
@@ -4693,8 +4748,14 @@ bool jkxNPC::UsesDefaultSleep( ) const {
 	return true;
 }
 
+int jkxNPC::ScriptGaitFlags( ) const {
+	return ( move.fl.crouching ? 1 : 0 ) | ( move.fl.noRun ? 2 : 0 ) | ( move.fl.noWalk ? 32 : 0 );
+}
+
 void jkxNPC::SetScriptAngles( const idAngles &angles ) {
 	// COPYORIGIN sets the view directly, even when an enemy owns the ordinary turn request.
+	spawnArgs.Delete( "face_thread" );
+	spawnArgs.Delete( "face_pitch_command" );
 	move.current_yaw = idMath::AngleNormalize180( angles.yaw );
 	move.ideal_yaw	 = move.current_yaw;
 	move.turnVel	 = 0;
@@ -4713,7 +4774,15 @@ bool jkxNPC::SetScriptActorValue( const char *field, float value ) {
 		 !( value >= -2147483648.0f && value < 2147483648.0f ) ) {
 		return false;
 	}
+	if ( jkx::SetScriptVelocity( *this, field, value ) ) {
+		return true;
+	}
 	const int amount = int( value );
+	if ( !arena && ( !idStr::Icmp( field, "SET_FORWARDMOVE" ) || !idStr::Icmp( field, "SET_RIGHTMOVE" ) ) ) {
+		const bool forward = !idStr::Icmp( field, "SET_FORWARDMOVE" );
+		spawnArgs.SetInt( forward ? "forced_forwardmove" : "forced_rightmove", jkx::ScriptCommandByte( amount ) );
+		return true;
+	}
 	if ( !idStr::Icmp( field, "SET_GRAVITY" ) ) {
 		// A custom value equal to the current world value still opts out of later changes.
 		spawnArgs.SetBool( "custom_gravity", true );
@@ -4758,8 +4827,11 @@ bool jkxNPC::SetScriptActorValue( const char *field, float value ) {
 }
 
 void jkxNPC::Event_SetActor( const char *field, float value ) {
-	if ( !idStr::Icmp( field, "SET_HEALTH" ) || !idStr::Icmp( field, "SET_ARMOR" ) ||
-		 !idStr::Icmp( field, "SET_GRAVITY" ) || !idStr::Icmp( field, "SET_FRICTION" ) ) {
+	if ( !idStr::Icmp( field, "SET_FORWARDMOVE" ) || !idStr::Icmp( field, "SET_RIGHTMOVE" ) ||
+		 !idStr::Icmp( field, "SET_XVELOCITY" ) || !idStr::Icmp( field, "SET_YVELOCITY" ) ||
+		 !idStr::Icmp( field, "SET_ZVELOCITY" ) || !idStr::Icmp( field, "SET_HEALTH" ) ||
+		 !idStr::Icmp( field, "SET_ARMOR" ) || !idStr::Icmp( field, "SET_GRAVITY" ) ||
+		 !idStr::Icmp( field, "SET_FRICTION" ) ) {
 		idThread::ReturnInt( SetScriptActorValue( field, value ) );
 		return;
 	}
@@ -4886,12 +4958,15 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		spawnArgs.Delete( "view_aim_point" );
 		// The SDK's focus elevation is positive up. Outcast's desired pitch is positive down.
 		spawnArgs.SetFloat( "view_pitch", -pitch );
+		spawnArgs.SetFloat( "face_pitch_command", lookAng.pitch );
+		spawnArgs.SetInt( "face_thread", idThread::CurrentThreadNum( ) );
 	} else if ( idStr::Icmp( field, "SET_DYAW" ) == 0 ) {
 		if ( !( value >= -360000.0f && value <= 360000.0f ) ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
 		spawnArgs.Delete( "view_aim_point" );
+		spawnArgs.SetInt( "face_thread", idThread::CurrentThreadNum( ) );
 		if ( GetEnemy( ) == NULL ) {
 			if ( spawnArgs.GetBool( "yaw_locked" ) ) {
 				spawnArgs.SetFloat( "lock_yaw", idMath::AngleNormalize180( value ) );
@@ -4943,6 +5018,15 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		if ( value >= 1 && value < 6 && jkx::ScriptAggression( int( value ) ) ) {
 			spawnArgs.SetInt( "aggression", int( value ) );
 		}
+	} else if ( !idStr::Icmp( field, "SET_SHOT_SPACING" ) && value >= -600000 && value <= 600000 ) {
+		// Q3_SetShotSpacing disables burst mode until the next ChangeWeapon.
+		spawnArgs.SetInt( "burstSpacing", int( value ) );
+		spawnArgs.Delete( "burstCount" );
+		spawnArgs.Delete( "authored_e11_next" );
+		CancelEvents( &AI_ScriptedE11Shot );
+		CancelEvents( &AI_CombatE11Shot );
+	} else if ( !idStr::Icmp( field, "SET_LEAN" ) && ( value == -1 || value == 0 || value == 1 ) ) {
+		spawnArgs.SetInt( "script_lean", int( value ) );
 	} else if ( idStr::Icmp( field, "SET_SHOOTDIST" ) == 0 ) {
 		if ( FLOAT_IS_NAN( value ) ) {
 			idThread::ReturnInt( 0 );
@@ -5425,6 +5509,11 @@ void jkxNPC::Event_StartNavGoal( const char *goalName ) {
 	}
 	// Q3_TaskIDSet completes the previous navigation task. Keep the
 	// current name for translated joins, including a join after a save.
+	const int serial = spawnArgs.GetInt( "navgoal_serial" );
+	spawnArgs.SetInt( "navgoal_serial", serial >= 16777215 ? 1 : serial + 1 );
+	spawnArgs.SetInt( "navgoal_owner_id", goal ? gameLocal.GetSpawnId( goal ) : 0 );
+	spawnArgs.Delete( "navgoal_arrived" );
+	spawnArgs.Delete( "navgoal_resume" );
 	spawnArgs.Set( "navgoal_task", goalName );
 	spawnArgs.Delete( "navgoal_riding_goal" );
 	spawnArgs.Delete( "navgoal_platform" );
@@ -5495,7 +5584,9 @@ void jkxNPC::Event_StartNavGoal( const char *goalName ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
-	if ( !aas ) {
+	// Ground actors can retry a blocked direct or waypoint route in
+	// State_ScriptedMove, even when this map has no baked AAS.
+	if ( !aas && move.moveType != MOVETYPE_ANIM ) {
 		idVec3 next;
 		if ( !DirectNavGoalDestination( *goal, next ) &&
 			 !jkx::WaypointRoute( *this, physicsObj.GetOrigin( ), goal->GetPhysics( )->GetOrigin( ), next ) ) {
@@ -5519,7 +5610,15 @@ void jkxNPC::Event_NavGoalStatus( const char *goalName ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
-	idEntity *goal = FindNavGoal( *this, goalName );
+	if ( !aifl.dead && spawnArgs.GetBool( "navgoal_arrived" ) ) {
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	// Preserve the receiver chosen at dispatch across a rename, deletion
+	// or inserted script. Only older saves need a fresh lookup by name.
+	idEntityPtr<idEntity> submitted;
+	submitted.SetSpawnId( spawnArgs.GetInt( "navgoal_owner_id" ) );
+	idEntity *goal = spawnArgs.FindKey( "navgoal_owner_id" ) ? submitted.GetEntity( ) : FindNavGoal( *this, goalName );
 	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_jump" ) ) {
 		if ( !goal || aifl.dead ) {
 			idThread::ReturnInt( -1 );
@@ -5630,11 +5729,20 @@ void jkxNPC::Event_NavGoalStatus( const char *goalName ) {
 			if ( DebugActions( ) ) {
 				gameLocal.Printf( "NPC_NAV_REACHED actor=%s goal=%s\n", GetName( ), goalName );
 			}
+			spawnArgs.SetBool( "navgoal_arrived", true );
 			if ( aifl.scripted && move.goalEntity.GetEntity( ) == goal ) {
 				ClearMoveGoalSP( );
 			}
 			idThread::ReturnInt( 1 );
 			return;
+		}
+		if ( spawnArgs.GetBool( "navgoal_resume" ) ) {
+			if ( aifl.scripted ) {
+				idThread::ReturnInt( 0 );
+				return;
+			}
+			spawnArgs.Delete( "navgoal_resume" );
+			ScriptedMove( goal, 1.0f, true, true );
 		}
 		if ( aifl.scripted && !move.fl.done && move.goalEntity.GetEntity( ) == goal ) {
 			idVec3 destination;
@@ -5743,6 +5851,7 @@ void jkxNPC::ChangeWeaponSP( const char *attackName ) {
 	spawnArgs.Delete( "authored_e11_next" );
 	spawnArgs.Delete( "shotTime" );
 	spawnArgs.Delete( "burstCount" );
+	spawnArgs.Delete( "burstSpacing" );
 	if ( attackName ) {
 		spawnArgs.Set( "weapon_attack", attackName );
 	}
