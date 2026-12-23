@@ -1273,3 +1273,16 @@ V4, V5 and V8 follow-up. Academy MP release d71d53e8 and OpenJK 260c59c2 agree o
 - [Ground commands](../../src/game/jkx/jk3mp/vehicle/Ground.inl "jkxMount::ProcessGroundJK3MP") apply the moving yaw oscillation after steering, bypass only the hand weapon test on a requested turbo and damp signed speed after limiting it (SpeederNPC.c 342, 481, 547). [Walker commands](../../src/game/jkx/jk3mp/vehicle/Walker.inl "jkxMount::ProcessWalkerJK3MP") halve the forward cap before the walking limit without changing reverse or turn authority (WalkerNPC.c 224). Ground commands recover at equality. Walker firing and shield bypass already check the same deadline.
 - V8 commit 62ce3bd07 supplies the absolute deadline in the existing seat snapshot. Only the server draws durations. The predicting pilot uses the restored value. Q4 advances its clock on frozen frames in RunFrame and ClientPrediction. [ThinkMatchPaused](../../src/game/jkx/jk3mp/vehicle/Seat.cpp "jkxMount::ThinkMatchPaused") preserves boarding, shock and turbo recharge timing around the inherited physics and animation pause. No packet or save fields changed.
 - Neither Outcast variant has the Academy mount decision. Academy SP's comparable speeder branches require _JK2MP. Its DEMP2_StunTime is a separate NPC reaction. Existing campaign control, legacy walkers and stationary arena guns remain separate.
+
+#### Ground shock qualification
+
+Release DLL SHA-256 `9250924EF86AB2725B9BECA5AF99DA605B3B9DA3816857152632909FF9101B5C` matched the linked and staged modules. The combat policy, saber sweep, Raven text, BSP and material suites passed. V5 and V8 static assertions cover deadline boundaries, draw limits, impact cap and exclusions, turbo gates, positive and negative yaw, signed slowdown and walker caps.
+
+`python tools/tests/jkx_ground_shock_mp.py --q4 <Q4-root> --x 3840` ran two dedicated sessions with a muted 720p Vulkan client, 100 ms simulated latency and isolated prediction profiles. The player walked to the pickup after joining, fired once and charged a second shot after expiry. Each pulse made six contacts with one deadline.
+
+| Unoccupied target | Replica health | Initial shock | Impact extension | Next pulse |
+|---|---|---:|---:|---:|
+| Swoop | 80 → 45 → 0 | 3594 ms | 287 ms | 3807 ms |
+| Configured AT-ST | 1500 → 1465 → 1417 | 3204 ms | None | 3862 ms |
+
+These runs establish authoritative hit timing and client hull damage. V10 still needs a moving pilot and shooter to compare steering, fire suppression, pause recovery and restored command deadlines under packet loss. Neither test asserts a live occupied correction.
