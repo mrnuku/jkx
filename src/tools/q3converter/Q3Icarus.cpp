@@ -1613,7 +1613,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 					( AsciiEqual( field, "set_cloak" ) || AsciiEqual( field, "set_shields" ) ) ) &&
 				 !AsciiEqual( field, "set_player_usable" ) && !AsciiEqual( field, "set_locked_enemy" ) &&
 				 !AsciiEqual( field, "set_no_groups" ) && !AsciiEqual( field, "set_notarget" ) &&
-				 !AsciiEqual( field, "set_use_cp_nearest" ) ) {
+				 !AsciiEqual( field, "set_use_subtitles" ) && !AsciiEqual( field, "set_use_cp_nearest" ) ) {
 				return false;
 			}
 			const bool fleeDefault = AsciiEqual( field, "set_dont_flee" ) && AsciiEqual( text, "default" );
@@ -2757,9 +2757,11 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 	}
 	// Raven FLOAT GET of this actor field reads the same native policy as SET.
 	// Keep it outside the map's user-defined float-variable namespace.
-	if ( AsciiEqual( args[ 2 ].Text( ), "set_use_cp_nearest" ) ) {
+	if ( AsciiEqual( args[ 2 ].Text( ), "set_use_cp_nearest" ) ||
+		 AsciiEqual( args[ 2 ].Text( ), "set_use_subtitles" ) ) {
 		const char *const comparisons[] = { ">", "<", "==", "!=" };
-		idStr::snPrintf( line, sizeof( line ), "\tif ( owner.getFloatKey( \"cover_nearest\" ) %s %s ) {\n",
+		const char *key = AsciiEqual( args[ 2 ].Text( ), "set_use_subtitles" ) ? "use_subtitles" : "cover_nearest";
+		idStr::snPrintf( line, sizeof( line ), "\tif ( owner.getFloatKey( \"%s\" ) %s %s ) {\n", key,
 						 comparisons[ args[ 3 ].type - TK_GREATER_THAN ], number );
 		return true;
 	}

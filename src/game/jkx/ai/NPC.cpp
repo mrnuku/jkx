@@ -6,6 +6,7 @@
 #include "Flight.h"
 #include "EnemyContact.h"
 #include "Gaze.h"
+#include "../sp/Dialogue.h"
 #include "../sp/ai/Patrol.h"
 #include "../movement/HullClearance.h"
 #include "../entity/BinaryMover.h"
@@ -4942,6 +4943,8 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "fire_weapon_no_anim", enabled );
 		} else if ( idStr::Icmp( field, "SET_FACE_MOVEDIR" ) == 0 ) {
 			spawnArgs.SetBool( "face_move_direction", enabled );
+		} else if ( idStr::Icmp( field, "SET_USE_SUBTITLES" ) == 0 ) {
+			spawnArgs.SetInt( "use_subtitles", enabled ? jkx::USE_SUBTITLES : 0 );
 		} else if ( idStr::Icmp( field, "SET_DONTSHOOT" ) == 0 ) {
 			spawnArgs.SetBool( "no_npc_shots", enabled );
 		} else if ( idStr::Icmp( field, "SET_DONTFIRE" ) == 0 ) {

@@ -2917,3 +2917,7 @@ The native SP converter binds mindtrickscript and SET_MINDTRICKSCRIPT through th
 ### Academy scripted pushes and pulls
 
 The [F3 script dispatch](jkx-force-source-inventory.md#f3-scripted-throws) extends the Rosh request path. Native ICARUS conversion recognizes the Academy push, fake push and pull setters. Q3_SetForcePower queues a request on the addressed actor. A later false cancels before Think. The fake operation ignores the argument and completes during the setter. NPC object interactions still need their own caster support. A separate scripted USE remains independent of the throw.
+
+### G0 scripted subtitle flags
+
+The [dialogue filter](jkx-systems-source-inventory.md#g0-campaign-dialogue-filter) preserves the actor flag, GET mask, and projected campaign skill in translated scripts. Check the override with both values of SET_USE_SUBTITLES.

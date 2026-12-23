@@ -6628,3 +6628,7 @@ The viewed player supplies the Force Sight rank and team colors. The receiving c
 ## R4 match data
 
 [R4 standings](jkx-network-source-inventory.md#requested-standings) update presentation.match-board. Both MP titles now match team colors to character skins and team messages. Check the carrier icon against both flags after a drop, reconnect and review. For Academy Siege, inspect [class-scoped teammate bars](jkx-network-source-inventory.md#siege-teammate-reports) separately from the destructible health bar.
+
+### G0 campaign voice text
+
+[Voice eligibility](jkx-systems-source-inventory.md#g0-campaign-dialogue-filter) is evaluated at cue start. UI preference, audio playback, lip cues and task duration remain independent. Check distance, broadcast, camera and skip boundaries.

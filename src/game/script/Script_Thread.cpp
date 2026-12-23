@@ -1464,6 +1464,12 @@ idThread::Event_GetCvar
 ================
 */
 void idThread::Event_GetCvar( const char *name ) const {
+	// Translated ICARUS GET(SET_SKILL) reads gameplay difficulty. The
+	// campaign menu retains a distinct selection for Jedi Master.
+	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && !idStr::Icmp( name, "g_skill" ) ) {
+		ReturnString( va( "%d", g_skill.GetInteger( ) ) );
+		return;
+	}
 	ReturnString( cvarSystem->GetCVarString( name ) );
 }
 
