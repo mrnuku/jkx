@@ -1831,7 +1831,7 @@ static bool LoadCampaignIcarusRun( const char *path, idList<unsigned char> &byte
 		return false;
 	}
 	campaign.work -= archiveWork;
-	if ( campaign.skips != NULL ) {
+	if ( !campaign.arenaUse && campaign.skips != NULL ) {
 		icarusView_t script;
 		if ( uint64_t( bytes.Num( ) ) > campaign.work ||
 			 !script.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), true ) ) {
@@ -10818,11 +10818,6 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 	if ( runner.campaignBrush && !BrushCallbackSupported( script, runner ) ) {
 		return false;
 	}
-	if ( context.arenaUse && !ArenaUseScript( script, result ) ) {
-		common->Warning( "jkxQ3Convert: unsupported Academy arena use callback %s (opcode %u at byte %d)",
-						 runner.sourceScript, result.opcode, result.offset );
-		return false;
-	}
 	char stem[ 64 ];
 	if ( role ) {
 		idStr::snPrintf( stem, sizeof( stem ), "%s_%d", role, runner.sourceEntity );
@@ -10834,10 +10829,10 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 	idFile_Memory		   translated;
 	const int			   firstSound = campaign.sounds.Num( );
 	campaignSoundContext_t sound	  = { context.assets, scene, campaign.sounds };
-	if ( !WriteIcarusScriptWithRuns( script, runner.sourceScript, stem, &translated, result, failurePath, context.work,
-									 LoadCampaignIcarusRun, &context, CollectCampaignSound, &sound,
-									 role && !idStr::Icmp( role, "spawn" ),
-									 role && !idStr::Icmpn( role, "prop_", 5 ) && !runner.campaignBrush ) ) {
+	if ( !WriteIcarusScriptWithRuns(
+			 script, runner.sourceScript, stem, &translated, result, failurePath, context.work, LoadCampaignIcarusRun,
+			 &context, CollectCampaignSound, &sound, role && !idStr::Icmp( role, "spawn" ),
+			 role && !idStr::Icmpn( role, "prop_", 5 ) && !runner.campaignBrush, context.arenaUse ) ) {
 		campaign.sounds.SetNum( firstSound );
 		common->Warning( "ICARUS entity %d unsupported %s (opcode %u at byte %d)", runner.sourceEntity,
 						 failurePath[ 0 ] ? failurePath : runner.sourceScript, result.opcode, result.offset );

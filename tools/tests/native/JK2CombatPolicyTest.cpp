@@ -4124,6 +4124,14 @@ static bool CheckAcademyTaunts( ) {
 }
 
 #include "src/game/jkx/entity/TargetActions.h"
+#include "src/game/jkx/script/Association.h"
+
+static_assert( *jkx::ScriptAlias( jkx::GAME_JK2, true, "", "", false ) == 'k' );
+static_assert( *jkx::ScriptAlias( jkx::GAME_JK3, true, "", "", false ) == 'p' );
+static_assert( *jkx::ScriptAlias( jkx::GAME_JK3, false, "direct", "fallback", true ) == 'd' );
+static_assert( *jkx::ScriptAlias( jkx::GAME_JK2, false, "", "fallback", true ) == 'f' );
+static_assert( !*jkx::ScriptAlias( jkx::GAME_JK3, false, "", "plain", false ) );
+static_assert( !*jkx::ScriptAlias( jkx::TITLE_UNSET, true, "direct", "fallback", true ) );
 #include "ItemActivationTest.inl"
 
 static_assert( jkx::MovementTargetSP( true, 1, false ) == jkx::movementTarget_t::WORLD );

@@ -1,16 +1,54 @@
 #include "LocationPolicy.h"
+#include "../../script/Association.h"
 
-static idEntity *FindAffectReceiver( const char *target ) {
-	// The source game assigns this script alias to the single-player client.
-	const char *playerName = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "player" : "kyle";
-	idEntity   *receiver   = idStr::Icmp( target, playerName ) == 0 ? gameLocal.GetLocalPlayer( ) : NULL;
-	for ( int i = 0; receiver == NULL && i < ENTITYNUM_MAX_NORMAL && target[ 0 ] != '\0'; ++i ) {
-		idEntity *entity = gameLocal.entities[ i ];
-		if ( entity != NULL && idStr::Icmp( target, entity->spawnArgs.GetString( "source_script_targetname" ) ) == 0 ) {
-			receiver = entity;
+static bool HasScriptBehavior( const idDict &args ) {
+	const char *const keys[] = {
+		"function",		 "spawn_function",	"mover_use_function", "actor_use_function", "actor_pain_function",
+		"pain_function", "death_function",	"anger_function",	  "mindtrick_function", "ffire_function",
+		"awakescript",	 "lostenemyscript", "fleescript" };
+	for ( const char *key : keys ) {
+		if ( *args.GetString( key ) ) {
+			return true;
 		}
 	}
-	return receiver;
+	return false;
+}
+
+static const char *ActorScriptAlias( const idEntity &entity ) {
+	const idDict &args	 = entity.spawnArgs;
+	const char	 *alias	 = args.GetString( "source_script_targetname" );
+	const char	 *target = args.GetString( "source_targetname" );
+	return jkx::ScriptAlias( gameLocal.CampaignTitle( ), entity.entityNumber == gameLocal.localClientNum, alias, target,
+							 !*alias && *target && HasScriptBehavior( args ) );
+}
+
+void jkx::ReleaseScriptAlias( const idEntity &entity ) {
+	const char *alias = ActorScriptAlias( entity );
+	if ( !*alias ) {
+		return;
+	}
+	// ICARUS_FreeEnt erases the name even if another entity registered it
+	// later. Never revive an older receiver or erase its ordinary use target.
+	for ( idEntity *other = gameLocal.spawnedEntities.Next( ); other; other = other->spawnNode.Next( ) ) {
+		if ( other != &entity && !idStr::Icmp( alias, ActorScriptAlias( *other ) ) ) {
+			other->spawnArgs.SetBool( "scriptAliasRetired", true );
+		}
+	}
+}
+
+static idEntity *FindAffectReceiver( const char *target ) {
+	if ( !*target ) {
+		return NULL;
+	}
+	// AssociateEntity overwrites earlier registrations. Q4 saves spawn order
+	// independently of slot numbers, which may have been reused.
+	for ( idEntity *entity = gameLocal.spawnedEntities.Prev( ); entity; entity = entity->spawnNode.Prev( ) ) {
+		if ( !idStr::Icmp( target, ActorScriptAlias( *entity ) ) &&
+			 !entity->spawnArgs.GetBool( "scriptAliasRetired" ) ) {
+			return entity;
+		}
+	}
+	return NULL;
 }
 
 // Raven CIcarus::Signal latches a name once. The first successful WaitSignal consumes it.

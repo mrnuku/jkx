@@ -14,6 +14,7 @@
 #include "jkx/entity/CinematicMusic.h"
 #include "jkx/entity/PortalSurface.h"
 #include "jkx/entity/TargetActions.h"
+#include "jkx/script/Association.h"
 #include "jkx/entity/Weather.h"
 #include "jkx/combat/Radius.h"
 #include "jkx/vehicle/Mount.h"
@@ -8013,6 +8014,9 @@ void idGameLocal::UnregisterEntity( idEntity *ent ) {
 
 	if ( ( ent->entityNumber != ENTITYNUM_NONE || ent == entities[ ENTITYNUM_NONE ] ) && ( entities[ ent->entityNumber ] == ent ) ) {
 		if ( GameState( ) == GAMESTATE_ACTIVE && jkx::TargetScriptAuthority( GameVariant( ), isClient ) ) {
+			if ( !isMultiplayer ) {
+				jkx::ReleaseScriptAlias( *ent );
+			}
 			idThread::FreeActorCallbacks( ent );
 		}
 		ent->spawnNode.Remove();

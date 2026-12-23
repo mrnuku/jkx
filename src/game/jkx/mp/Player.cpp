@@ -973,6 +973,12 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 							  predicted.life, inventory.weapons, WeaponReserve( 1 ), SaberStyle( ) );
 		}
 	}
+	if ( gameLocal.isServer && academy && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		// Academy ClientSpawn replaces the sequencer after the first client
+		// frame. Respawning keeps the native entity and its spawn ID, so the
+		// previous life's callbacks would otherwise survive until disconnect.
+		idThread::FreeActorCallbacks( this );
+	}
 }
 
 int jkxMultiplayerPlayer::DeathAnimation( int pose ) const {
