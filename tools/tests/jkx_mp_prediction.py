@@ -2934,6 +2934,74 @@ def style_travel(args):
                 job.wait(timeout=10)
 
 
+def arena_settings(args, jobs):
+    """Compare the operator's pending restrictions with the lobby's active dictionary."""
+    arena = args.arena_settings
+    initial = dict(g_maxForceRank=0, g_forcePowerDisable=0, g_forceBasedTeams=0,
+                   g_weaponDisable=0, g_duelWeaponDisable=1)
+    pending = dict(g_maxForceRank=3, g_forcePowerDisable=8, g_forceBasedTeams=1,
+                   g_weaponDisable=16, g_duelWeaponDisable=32)
+    commands = ["waitMsec 2000", "echo G0_START", "serverInfo"]
+    commands.extend(f"set {name} {value}" for name, value in pending.items())
+    commands.extend(["set d_saberSPStyleDamage 2", "set g_allowNPC 0", "set g_saberRealisticCombat 1",
+                     "set g_saberLockRandomNess 5", "set g_mp_gravity 640", "set g_knockback 960",
+                     "set g_locationBasedDamage 0", "publishSI " + " ".join(pending),
+                     "echo G0_PUBLISHED", "serverInfo", "rescanSI", "waitMsec 250",
+                     "echo G0_RESCANNED", "serverInfo", "serverMapRestart", "waitMsec 1500",
+                     "echo G0_RESTARTED", "serverInfo", "set g_mp_gravity 640", "waitMsec 500", "echo G0_DONE"])
+    script = OUT / "server/jkx/test_arena_settings.cfg"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    with script.open("x", encoding="ascii") as output:
+        output.write("\n".join(commands) + "\n")
+    try:
+        server, path = launch(args, "server", dict(initial, net_port=28990, net_serverDedicated=1,
+                              sv_cheats=0, net_allowCheats=0, d_saberSPStyleDamage=1, si_pure=0,
+                              bot_minPlayers=0, si_warmup=1, si_minPlayers=3, si_mapCycle=arena),
+                              ["+spawnServer", arena, "+exec", script.name])
+        jobs.append(server)
+        position_server_console(server, args.x)
+        wait(server, path, "G0_DONE", timeout=240)
+        text = path.read_text(errors="replace")
+        for name in ("d_saberSPStyleDamage", "g_allowNPC", "g_saberRealisticCombat", "g_saberLockRandomNess"):
+            if f"{name} cannot be changed in multiplayer." not in text:
+                raise AssertionError(("Server cheat protection did not reject the override", name))
+        for name in ("g_mp_gravity", "g_knockback", "g_locationBasedDamage"):
+            if f"{name} cannot be changed in multiplayer." in text:
+                raise AssertionError(("Host setting unexpectedly protected", name))
+        stages = re.split(r"^G0_(?:START|PUBLISHED|RESCANNED|RESTARTED|DONE)\s*$", text, flags=re.M)
+        for data, expected in zip(stages[1:-1], (initial, initial, initial, pending), strict=True):
+            for name, value in dict(expected, d_saberSPStyleDamage=1, g_allowNPC=1,
+                                    g_saberRealisticCombat=0, g_saberLockRandomNess=2).items():
+                if not re.search(rf"^{name} = {value}\s*$", data, re.M | re.I):
+                    raise AssertionError((arena, name, value))
+        # A late join must receive the host's current physics even when its
+        # local worldspawn initialized gravity to the map default.
+        probe = OUT / "client1/jkx/test_arena_peer.cfg"
+        probe.parent.mkdir(parents=True, exist_ok=True)
+        with probe.open("x", encoding="ascii") as output:
+            output.write("waitMsec 2500\necho G0_CLIENT\ng_mp_gravity\ng_knockback\necho G0_SYNCED\n")
+        try:
+            client, log = launch(args, "client1", dict(net_port=28991, ui_spectate="Play",
+                                 net_allowCheats=0, sv_cheats=0, r_renderApi="vulkan",
+                                 com_showFPS=1, com_showLightCount=1, net_clientServerTimeout=240,
+                                 g_autoExecAfterMapLoad=probe.name), ["+connect", "127.0.0.1:28990"])
+            jobs.append(client)
+            wait(client, log, "G0_SYNCED", timeout=420, server=server)
+            data = log.read_text(errors="replace")
+            for marker in (f"Map: {arena}\n", "Renderer API: vulkan", "Vulkan: created swapchain 1280x720"):
+                if marker not in data:
+                    raise AssertionError((arena, marker))
+            peer = data.partition("G0_CLIENT")[2]
+            for name, value in (("g_mp_gravity", 640), ("g_knockback", 960)):
+                if not re.search(rf'"{name}" is:"{value}(?:\.0+)?"', peer):
+                    raise AssertionError((arena, name, peer[:300]))
+        finally:
+            probe.unlink(missing_ok=True)
+        print(arena, "protected damage, five latched restrictions and late-join physics passed")
+    finally:
+        script.unlink(missing_ok=True)
+
+
 def foundation_retry(data, marker):
     """Require a grounded correction followed by a fresh launch in the same life."""
     events = list(re.finditer(rf"JKX_{marker} slot=0 life=(\d+) frame=(\d+) .*(?:action=jump|jump=1)", data))
@@ -3045,6 +3113,8 @@ def foundations(args, jobs):
 def run(args):
     jobs = []
     try:
+        if args.arena_settings:
+            return arena_settings(args, jobs)
         if args.foundations:
             return foundations(args, jobs)
         rear = bool(args.rear and args.rear != "empty")
@@ -5655,6 +5725,8 @@ if __name__ == "__main__":
     for option in ("latency", "jitter", "drop"):
         parser.add_argument("--" + option, type=int, default=0)
     scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument("--arena-settings", choices=("jk2/ffa_raven", "jk3/ffa2"),
+                          help="Check effective server restrictions before and after a global restart")
     scenario.add_argument("--foundations", choices=("jk2/ffa_raven", "jk3/ffa2"),
                           help="Two-client Vulkan rejection, scoreboard and spectator handoff on staged arenas")
     parser.add_argument("--academy-teams", action="store_true", help="Check Team FFA spawns and forced alignment")
