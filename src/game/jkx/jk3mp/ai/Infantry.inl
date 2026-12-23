@@ -310,6 +310,7 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 		 !jkx::TimerDone( spawnArgs, "attackDelay", now ) ) {
 		return true;
 	}
+	CheckAttackScript( );
 	if ( weapon == jkx::weapon_t::WP_MELEE ) {
 		// The shipped arena sends unarmed Reborn to ST_Default. Even the
 		// named Force cultists use ordinary PM_Weapon punches on attack.

@@ -3,6 +3,7 @@
 
 #include "Game_local.h"
 #include "jkx/gamesys/Footstep.h"
+#include "jkx/combat/ScriptDamage.h"
 #include "jkx/entity/Teleporter.h"
 #include "jkx/sp/DeathDrops.h"
 #include "jkx/sp/WeaponStats.h"
@@ -74,6 +75,7 @@ static const idEventDef EV_SecurityKey( "jkxSecurityKey", "s" );
 static const idEventDef EV_RailCenter( "jkxRailCenter", "sf" );
 const idEventDef		EV_RemoveNamedTarget( "removeNamedTarget", "ss" );
 const idEventDef		EV_Kill( "jkxKill", "ss" );
+static const idEventDef EV_CleanDamagingEnts( "jkxCleanDamagingEnts" );
 static const idEventDef EV_SetScriptParm( "jkxSetScriptParm", "ds", 'd' );
 static const idEventDef EV_TextVar( "jkxTextVar", "sds", 'd' );
 static const idEventDef EV_GetTextVar( "jkxGetTextVar", "sd", 's' );
@@ -227,6 +229,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_RailCenter, idEntity::Event_RailCenter )
 	EVENT( EV_RemoveNamedTarget, idEntity::Event_RemoveNamedTarget )
 	EVENT( EV_Kill, idEntity::Event_Kill )
+	EVENT( EV_CleanDamagingEnts, idEntity::Event_CleanDamagingEnts )
 	EVENT( EV_SetScriptParm, idEntity::Event_SetScriptParm )
 	EVENT( EV_TextVar, idEntity::Event_TextVar )
 	EVENT( EV_GetTextVar, idEntity::Event_GetTextVar )
@@ -4677,6 +4680,13 @@ void idEntity::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 		gameLocal.Error( "Unknown damageDef '%s'\n", damageDefName );
 	}
 
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET &&
+		 ( spawnArgs.GetBool( "actor_invincible" ) ||
+		   !jkx::ScriptWeaponDamageSP( false, spawnArgs.GetBool( "sentry_shielded" ),
+									   spawnArgs.GetBool( "heavy_weapon_only" ), damageDef->GetBool( "filter_saber" ),
+									   damageDef->GetBool( "filter_heavy" ) ) ) ) {
+		return;
+	}
 	if ( SpawnDamageEntity( damageDef, attacker, location ) ) {
 		return;
 	}
@@ -6049,9 +6059,9 @@ void idEntity::Event_InterrogatorPoison( ) {
 	}
 }
 
-#include "jkx/sp/script/TargetEvents.inl"
-
 #include "jkx/sp/script/VariableEvents.inl"
+
+#include "jkx/sp/script/TargetEvents.inl"
 
 #include "jkx/sp/script/PropertyEvents.inl"
 

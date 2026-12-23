@@ -3800,6 +3800,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"source_parm5\" \"" );
 				out.Text( runner.actorFifthNavParameter );
 			}
+			if ( runner.actorAttackFunction[ 0 ] ) {
+				out.Text( "\"\n\"attack_function\" \"" );
+				out.Text( runner.actorAttackFunction );
+			}
 			if ( runner.actorUseFunction[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"actor_use_function\" \"" );
 				out.Text( runner.actorUseFunction );

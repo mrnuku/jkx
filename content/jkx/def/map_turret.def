@@ -57,6 +57,7 @@ entityDef map_turret_turbo_projectile {
 
 entityDef map_turret_turbo_hit {
 	"inherit" "map_turret_damage"
+	"filter_heavy" "0"
 	"damage" "10"
 }
 
@@ -64,5 +65,4 @@ entityDef map_turret_turbo_splash {
 	"inherit" "map_turret_splash"
 	"damage" "200"
 	"radius" "500"
-	"filter_heavy" "1"
 }

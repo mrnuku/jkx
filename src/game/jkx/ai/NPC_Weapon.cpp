@@ -1768,7 +1768,11 @@ void jkxNPC::Event_ScriptedE11Shot( const char *jointName ) {
 		 spawnArgs.GetBool( "weapon_none" ) ) {
 		return;
 	}
-	Attack( "e11", animator.GetJointHandle( jointName ), NULL );
+	// Each scheduled follow-up represents another ShootThink command.
+	if ( !ProtectedOpponent( enemy.ent ) ) {
+		CheckAttackScript( );
+		Attack( "e11", animator.GetJointHandle( jointName ), NULL );
+	}
 }
 
 void jkxNPC::Event_CombatE11Shot( const char *jointName, int targetSpawnId ) {
@@ -1781,8 +1785,13 @@ void jkxNPC::Event_CombatE11Shot( const char *jointName, int targetSpawnId ) {
 		   idStr::Cmp( spawnArgs.GetString( "weapon_attack" ), "e11" ) != 0 ) ||
 		 ai_disableAttacks.GetBool( ) || spawnArgs.GetBool( "force_fire" ) || !UsesAlternateFire( "e11" ) ||
 		 target == NULL || target->health <= 0 || ( !enemy.fl.visible && !spawnArgs.FindKey( "coverFirePoint" ) ) ||
-		 gameLocal.GetSpawnId( target ) != targetSpawnId ||
-		 !Attack( "e11", animator.GetJointHandle( jointName ), target ) ) {
+		 gameLocal.GetSpawnId( target ) != targetSpawnId || spawnArgs.GetBool( "no_ranged_fire" ) ||
+		 spawnArgs.GetBool( "weapon_none" ) || ProtectedOpponent( target ) ) {
+		CancelEvents( &AI_CombatE11Shot );
+		return;
+	}
+	CheckAttackScript( );
+	if ( !Attack( "e11", animator.GetJointHandle( jointName ), target ) ) {
 		CancelEvents( &AI_CombatE11Shot );
 	}
 }
@@ -2145,6 +2154,20 @@ bool jkxNPC::PerformAction( rvAIAction *action, checkAction_t condition, rvAIAct
 	}
 	if ( trackRangedTarget ) {
 		spawnArgs.SetBool( "track_ranged_target", true );
+	}
+	if ( !gameLocal.isMultiplayer && ( action == &actionRangedAttack || action == &actionMeleeAttack ) &&
+		 gameLocal.time >= spawnArgs.GetInt( "shotTime" ) && !spawnArgs.GetBool( "weapon_none" ) &&
+		 ( authoredFire || !spawnArgs.GetBool( "no_ranged_fire" ) ) && !ProtectedOpponent( enemy.ent ) ) {
+		// Academy specialists can replace the primary button outright.
+		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+		const bool			altOnly =
+			AcademyBehavior( ) && !authoredFire &&
+			( ( weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER && spawnArgs.GetInt( "rocketFireDelay" ) ) ||
+			  ( weapon == jkx::weapon_t::WP_CONCUSSION && spawnArgs.GetBool( "rocketConcussionAlt" ) ) ||
+			  ( weapon == jkx::weapon_t::WP_NOGHRI_STICK && spawnArgs.GetInt( "noghriFireDelay" ) ) );
+		if ( !altOnly ) {
+			CheckAttackScript( );
+		}
 	}
 	if ( altE11Burst && !authoredFire && FollowingLeader( ) ) {
 		// Outcast consumes the follower's attack command on the decision tick.

@@ -75,6 +75,7 @@ entityDef pas_projectile {
 
 entityDef pas_damage {
 	"inherit" "ceiling_turret_damage"
+	"filter_heavy" "0"
 	"damage" "2"
 }
 

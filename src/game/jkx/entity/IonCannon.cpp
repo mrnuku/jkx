@@ -189,13 +189,22 @@ void jkxIonCannon::UpdateShield( ) {
 
 void jkxIonCannon::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 						   float damageScale, int location ) {
-	if ( !fl.takedamage || !inflictor || !inflictor->IsType( idProjectile::Type ) ) {
+	if ( !fl.takedamage ) {
 		return;
 	}
 	const idDict *damage = gameLocal.FindEntityDefDict( damageDefName, false );
-	// WP_FireTurboLaserMissile uses MOD_EMPLACED but omits the heavy dflag.
-	const bool heavy =
-		damage && damage->GetBool( "filter_heavy" ) && idStr::Icmp( damageDefName, "map_turret_turbo_hit" );
+	// Clearing the heavy restriction leaves the independent saber-only
+	// shield in place. Without either flag ordinary damage is allowed.
+	if ( !spawnArgs.GetBool( "heavy_weapon_only", "1" ) ) {
+		if ( !Shielded( ) || ( damage && damage->GetBool( "filter_saber" ) ) ) {
+			idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+		}
+		return;
+	}
+	if ( !inflictor || !inflictor->IsType( idProjectile::Type ) ) {
+		return;
+	}
+	const bool heavy  = damage && damage->GetBool( "filter_heavy" );
 	const bool direct = !idStr::Icmp( inflictor->spawnArgs.GetString( "def_damage" ), damageDefName );
 	if ( jkx::IonCannonDamage( spawnArgs.GetInt( "spawnflags" ), heavy, direct ) ) {
 		idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );

@@ -786,7 +786,7 @@ static void TestArenaInfantry( ) {
 { classname worldspawn }
 { classname info_player_deathmatch origin "0 0 24" }
 { classname NPC_Stormtrooper NPC_type snowtrooper fullName "Guard One" spawnscript "scenes/start" parm16 tail origin "64 0 24" }
-{ classname NPC_StormtrooperOfficer spawnscript bs_cinematic origin "128 0 24" }
+{ classname NPC_StormtrooperOfficer spawnscript bs_cinematic attackscript "scenes/shot" parm2 fire origin "128 0 24" }
 { classname NPC_StormtrooperOfficer spawnflags 14 origin "192 0 24" }
 { classname NPC_SwampTrooper spawnflags 1 origin "256 0 24" }
 { classname NPC_Tusken spawnflags 1 origin "320 0 24" }
@@ -820,7 +820,8 @@ static void TestArenaInfantry( ) {
 	const char *out = reinterpret_cast<const char *>( map.bytes.Ptr( ) );
 	Check( strstr( out, "\"spawnscript\" \"jk3::icarus_npc_spawn_2\"" ) &&
 			   strstr( out, "\"fullName\" \"Guard One\"" ) && strstr( out, "\"source_parm16\" \"tail\"" ) &&
-			   strstr( out, "\"spawnscript\" \"bs_cinematic\"" ),
+			   strstr( out, "\"attack_function\" \"jk3::icarus_npc_attack_3\"" ) &&
+			   strstr( out, "\"source_parm2\" \"fire\"" ) && strstr( out, "\"spawnscript\" \"bs_cinematic\"" ),
 		   "Arena NPC lost its linked spawn handler or behavior order" );
 	Check( strstr( out, "jk3_fixture_npc_stormtrooper_spawner" ) &&
 			   strstr( out, "\"def_npc_alt\" \"jk3_fixture_npc_stormtrooper2\"" ) &&
@@ -6773,9 +6774,8 @@ static void TestArenaUseScript( ) {
 			   wait < activate,
 		   "Academy use callback lost server command order" );
 	PutInt( bytes + use, ravenIcarus::ID_REMOVE );
-	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !ArenaUseScript( view, result ) &&
-			   result.offset == use && result.opcode == ravenIcarus::ID_REMOVE,
-		   "campaign-only operation admitted to arena" );
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && ArenaUseScript( view, result ),
+		   "server remove operation rejected" );
 }
 
 static void TestIcarusActorFlags( ) {
@@ -6850,13 +6850,13 @@ static void TestIcarusActorFlags( ) {
 		   "ICARUS must preserve disabling and reenabling squad participation" );
 	Check( strstr( script, "owner.jkxSetActor( \"SET_DONT_FLEE\", 0 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_LOCKED_ENEMY\", 1 )" ) != NULL &&
-			   strstr( script, "owner.jkxSetActor( \"SET_NOTARGET\", 1 )" ) != NULL,
+			   strstr( script, "owner.jkxSetScriptActorValue( \"SET_NOTARGET\", 1 )" ) != NULL,
 		   "ICARUS rescue combat flags lost their authored values" );
 	Check( strstr( script, "owner.jkxSetActor( \"SET_PLAYER_USABLE\", 1 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_PLAYER_USABLE\", 0 )" ) != NULL,
 		   "ICARUS player use flag did not retain its enable and disable values" );
 	Check( strstr( script, "owner.jkxSetActor( \"SET_IGNOREPAIN\", 1 )" ) != NULL &&
-			   strstr( script, "owner.jkxSetActor( \"SET_INVINCIBLE\", 0 )" ) != NULL,
+			   strstr( script, "owner.jkxSetScriptActorValue( \"SET_INVINCIBLE\", 0 )" ) != NULL,
 		   "ICARUS actor protection flags did not retain their distinct values" );
 	Check( strstr( script, "owner.jkxSetActor( \"SET_PLAYER_LOCKED\", 1 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_PLAYER_LOCKED\", 0 )" ) != NULL,
@@ -7872,7 +7872,7 @@ static void TestIcarusWalkwaySafetyInsert( ) {
 		   "ICARUS walkway Kyle safety INSERT did not translate" );
 	output.bytes.Append( 0 );
 	const char *script	   = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	const char *protection = strstr( script, "owner.jkxSetActor( \"SET_INVINCIBLE\", 1 )" );
+	const char *protection = strstr( script, "owner.jkxSetScriptActorValue( \"SET_INVINCIBLE\", 1 )" );
 	const char *lock	   = strstr( script, "owner.jkxSetActor( \"SET_PLAYER_LOCKED\", 1 )" );
 	Check( strstr( script, "owner.jkxInsertAffect( \"kyle\", \"icarus_walkway_affect_8\"" ) != NULL &&
 			   protection != NULL && lock != NULL && protection < lock,
@@ -10812,6 +10812,7 @@ int main( int argc, char **argv ) {
 	TestIcarusActivation( );
 	TestIcarusActorFields( );
 	TestIcarusMovementOrders( );
+	TestIcarusCombatOrders( );
 	TestIcarusSecurityKey( );
 	TestIcarusNestedDoorInsert( );
 	TestIcarusActorPatrol( );

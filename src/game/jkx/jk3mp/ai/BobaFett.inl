@@ -280,6 +280,10 @@ void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool vis
 		return;
 	}
 	const bool					   guided	 = rocket && !jk2::RandomInteger( gameLocal.random, 4 );
+	// Boba switches the command to ALT alone when guiding a rocket.
+	if ( !guided ) {
+		CheckAttackScript( );
+	}
 	const jkx::weaponFireProfile_t profile	 = jkxWeaponFire::Profile( *this, weapon, alternate || guided );
 	idVec3						   direction = aim - muzzle;
 	if ( direction.Normalize( ) == 0 ) {

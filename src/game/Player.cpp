@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/jk3sp/Character.h"
+#include "jkx/combat/ScriptDamage.h"
 #include "jkx/entity/Push.h"
 #include "jkx/entity/Teleporter.h"
 #include "jkx/entity/TeleportPolicy.h"
@@ -16960,6 +16961,10 @@ idPlayer::Killed
 ==================
 */
 void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( IsJK2ForceWorld( ) ) {
+		spawnArgs.Delete( "script_vampire" );
+		spawnArgs.Delete( "force_invincible" );
+	}
 	if ( spawnArgs.FindKey( "monsterHolder" ) && GetBindMaster( ) && jkx::CapturedJK3( *this ) ) {
 		// Death can swap the standing hull for an articulated figure.
 		// Keep the capture pair, but position its corpse in world space.
@@ -17463,7 +17468,8 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 		return;
 	}
 
-	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "script_invincible" ) &&
+	if ( IsJK2ForceWorld( ) &&
+		 ( spawnArgs.GetBool( "script_invincible" ) || spawnArgs.GetBool( "force_invincible" ) ) &&
 		 !( inflictor != NULL && inflictor->spawnArgs.GetBool( "walkway_hurt" ) &&
 			idStr::Icmp( damageDefName, "damage_walkway" ) == 0 ) ) {
 		return;
@@ -17519,6 +17525,10 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 		return;
 	}
 
+	if ( IsJK2ForceWorld( ) && !jkx::ScriptWeaponDamageSP( true, false, spawnArgs.GetBool( "heavy_weapon_only" ), false,
+														   damageDef->dict.GetBool( "filter_heavy" ) ) ) {
+		return;
+	}
 	if ( damageDef->dict.GetBool( "ignore_player" ) ) {
 		return;
 	}

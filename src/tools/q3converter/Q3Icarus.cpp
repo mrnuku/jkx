@@ -1206,6 +1206,8 @@ static bool FormatActorCallbackClear( const icarusView_t &script, const icarusIn
 	const char *key = NULL;
 	if ( AsciiEqual( field, "set_painscript" ) ) {
 		key = "actor_pain_function";
+	} else if ( AsciiEqual( field, "set_attackscript" ) ) {
+		key = "attack_function";
 	} else if ( AsciiEqual( field, "set_angerscript" ) ) {
 		key = "anger_function";
 	} else if ( AsciiEqual( field, "set_mindtrickscript" ) ) {
@@ -1472,8 +1474,37 @@ static bool ActorScalar( const char *field ) {
 	return ServerActorScalar( field );
 }
 
+static bool ServerCombatOrder( const char *field ) {
+	const char *const fields[] = {
+		"set_enemy",		"set_ignorealerts",		  "set_look_for_enemies", "set_notarget",	"set_ignoreenemies",
+		"set_locked_enemy", "set_no_groups",		  "set_dontfire",		  "set_dontshoot",	"set_alt_fire",
+		"set_fire_weapon",	"set_invincible",		  "set_undying",		  "set_ignorepain", "set_no_falltodeath",
+		"set_no_knockback", "set_clean_damaging_ents" };
+	for ( const char *name : fields ) {
+		if ( AsciiEqual( field, name ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool CampaignDamageGuard( const char *field ) {
+	return AsciiEqual( field, "set_invincible" ) || AsciiEqual( field, "set_no_impact_damage" ) ||
+		   AsciiEqual( field, "set_shields" ) || AsciiEqual( field, "set_dismemberable" ) ||
+		   AsciiEqual( field, "set_vampire" ) || AsciiEqual( field, "set_force_invincible" ) ||
+		   AsciiEqual( field, "set_dmg_by_heavy_weap_only" ) || AsciiEqual( field, "set_shielded" );
+}
+
+static bool ActorCombatRead( const char *field, bool arena ) {
+	return field && ( AsciiEqual( field, "set_notarget" ) || AsciiEqual( field, "set_invincible" ) ||
+					  ( !arena && ( AsciiEqual( field, "set_no_impact_damage" ) || AsciiEqual( field, "set_shields" ) ||
+									AsciiEqual( field, "set_dismemberable" ) || AsciiEqual( field, "set_vampire" ) ||
+									AsciiEqual( field, "set_force_invincible" ) ||
+									AsciiEqual( field, "set_ignorepain" ) || AsciiEqual( field, "set_undying" ) ) ) );
+}
+
 static bool ServerActorField( const char *field ) {
-	return ( field && ServerMovementStub( field ) ) || ActorScalar( field ) ||
+	return ( field && ( ServerMovementStub( field ) || ServerCombatOrder( field ) ) ) || ActorScalar( field ) ||
 		   ( field && ( AsciiEqual( field, "set_copy_origin" ) || AsciiEqual( field, "set_fullname" ) ||
 						AsciiEqual( field, "set_player_team" ) || AsciiEqual( field, "set_enemy_team" ) ||
 						AsciiEqual( field, "set_lockyaw" ) ) );
@@ -1509,14 +1540,19 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 						 copy ? "jkxCopyScriptOrigin" : "jkxSetScriptFullName", text );
 		return true;
 	}
-	if ( arena && AsciiEqual( field, "set_no_knockback" ) ) {
+	if ( !arena && AsciiEqual( field, "set_clean_damaging_ents" ) ) {
+		// Raven treats this SET as an action, regardless of the supplied value.
+		idStr::Copynz( line, "\towner.jkxCleanDamagingEnts();\n", sizeof( line ) );
+		return true;
+	}
+	if ( ( arena && AsciiEqual( field, "set_no_knockback" ) ) || AsciiEqual( field, "set_notarget" ) ||
+		 ( !arena && CampaignDamageGuard( field ) ) ) {
 		const char *text = operand.Text( );
-		if ( !text ) {
+		if ( !text || ( !AsciiEqual( text, "true" ) && !AsciiEqual( text, "false" ) ) ) {
 			return false;
 		}
-		idStr::snPrintf( line, sizeof( line ),
-						 "\tif ( !owner.jkxSetScriptActorValue( \"SET_NO_KNOCKBACK\", %d ) ) { return%s; }\n",
-						 AsciiEqual( text, "true" ) ? 1 : 0, taskBody ? " 0" : "" );
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetScriptActorValue( \"%s\", %d ) ) { return%s; }\n",
+						 field, AsciiEqual( text, "true" ) ? 1 : 0, taskBody ? " 0" : "" );
 		return true;
 	}
 	if ( arena && ServerActorField( field ) && !ServerActorScalar( field ) ) {
@@ -2937,7 +2973,7 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 				return false;
 			}
 			names[ i ] = field.Text( );
-			if ( !ActorScalar( names[ i ] ) && !RegisterName( names[ i ] ) ) {
+			if ( !ActorScalar( names[ i ] ) && !ActorCombatRead( names[ i ], arena ) && !RegisterName( names[ i ] ) ) {
 				return false;
 			}
 		}
@@ -3547,6 +3583,11 @@ static bool ActivationOperand( const icarusView_t &script, const icarusInstructi
 	return false;
 }
 
+static const char *AttackBehaviorOrder( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+	const char *order = script.LiteralDependency( instruction );
+	return order && !idStr::Icmpn( order, "bs_", 3 ) && ScriptText( order ) ? order : NULL;
+}
+
 static const char *ActorCallbackKey( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t field;
 	if ( instruction.opcode != ID_SET || instruction.memberCount != 2 || instruction.flags ||
@@ -3558,6 +3599,9 @@ static const char *ActorCallbackKey( const icarusView_t &script, const icarusIns
 	}
 	if ( AsciiEqual( field.Text( ), "set_mindtrickscript" ) ) {
 		return "mindtrick_function";
+	}
+	if ( AsciiEqual( field.Text( ), "set_attackscript" ) ) {
+		return AttackBehaviorOrder( script, instruction ) ? NULL : "attack_function";
 	}
 	return script.AcademySource( ) && AsciiEqual( field.Text( ), "set_angerscript" ) ? "anger_function" : NULL;
 }
@@ -4166,14 +4210,18 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\tif ( !owner ) { return%s; }\n\tif ( !owner.jkxSetScriptField( \"%s\", \"%s\" ) ) { "
 								 "return%s; }\n",
 								 taskBody ? " 0" : "", fieldName, value, taskBody ? " 0" : "" );
+			} else if ( fieldName && AsciiEqual( fieldName, "set_attackscript" ) &&
+						AttackBehaviorOrder( script, instruction ) ) {
+				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"attack_function\", \"%s\" );\n",
+								 AttackBehaviorOrder( script, instruction ) );
 			} else if ( ActorCallbackKey( script, instruction ) && !DeferredField( fieldName ) ) {
 				char path[ 512 ];
 				if ( runs == NULL || !CanonicalRunPath( script, instruction, path ) ) {
 					return false;
 				}
 				const int target = FindRunBinding( *runs, path );
-				if ( target < 0 ||
-					 ( !( *runs )[ target ].complete && !AsciiEqual( fieldName, "set_mindtrickscript" ) ) ) {
+				if ( target < 0 || ( !( *runs )[ target ].complete && !AsciiEqual( fieldName, "set_mindtrickscript" ) &&
+									 !AsciiEqual( fieldName, "set_attackscript" ) ) ) {
 					return false;
 				}
 				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"%s\", \"%sicarus_%s\" );\n",
@@ -4307,10 +4355,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				return false;
 			}
 			if ( instruction.opcode != ID_PRINT ) {
-				if ( instruction.opcode == ID_REMOVE && AsciiEqual( member.Text( ), "enemy" ) ) {
-					return false;
-				}
-				if ( instruction.opcode == ID_KILL && member.Text( )[ 0 ] == '\0' ) {
+				if ( instruction.opcode != ID_USE && member.Text( )[ 0 ] == '\0' ) {
 					return false;
 				}
 				const char *event = instruction.opcode == ID_USE
@@ -4440,7 +4485,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "#ifndef JKX_NATIVE_REMOVE_EVENT\n#define JKX_NATIVE_REMOVE_EVENT\n"
 					   "scriptEvent void removeNamedTarget( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_KILL_EVENT\n#define JKX_NATIVE_KILL_EVENT\n"
-					   "scriptEvent void jkxKill( string target, string source );\n#endif\n"
+					   "scriptEvent void jkxKill( string target, string source );\n"
+					   "scriptEvent void jkxCleanDamagingEnts();\n#endif\n"
 					   "#ifndef JKX_NATIVE_EXPRESSION_EVENTS\n#define JKX_NATIVE_EXPRESSION_EVENTS\n"
 					   "scriptEvent float jkxIcarusFloat( float value );\n"
 					   "scriptEvent float jkxSetScriptParm( float slot, string value );\n"
@@ -4739,6 +4785,10 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 			if ( field && AsciiEqual( field, "set_z_offset" ) ) {
 				char line[ 384 ];
 				supported = FormatLiteralMoverZOffset( script, op, field, line, false );
+			} else if ( field && AsciiEqual( field, "set_attackscript" ) ) {
+				char line[ 384 ];
+				supported = AttackBehaviorOrder( script, op ) || ActorCallbackKey( script, op ) ||
+							FormatActorCallbackClear( script, op, field, line );
 			} else if ( ServerActorField( field ) ) {
 				char line[ 384 ];
 				supported = FormatActorSet( script, op, field, line, false, true );
@@ -4765,6 +4815,9 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 		} else if ( op.opcode == ID_RUN ) {
 			char path[ 512 ];
 			supported = CanonicalRunPath( script, op, path );
+		} else if ( op.opcode == ID_KILL || op.opcode == ID_REMOVE ) {
+			supported = op.memberCount == 1 && script.ReadMember( op, 0, first ) && ScriptText( first.Text( ) ) &&
+						*first.Text( );
 		} else if ( op.opcode == ID_USE ) {
 			supported = ( op.memberCount == 1 && script.ReadMember( op, 0, first ) && ScriptText( first.Text( ) ) ) ||
 						ReadSourceParmGet( script, op, TK_STRING ) != 0 || StringUseVariable( script, op ) != NULL;
@@ -4783,10 +4836,10 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 				supported = script.ReadMember( op, n, operand );
 				if ( supported && operand.type == ID_GET ) {
 					icarusMember_t name;
-					supported =
-						n + 2 < op.memberCount && script.ReadMember( op, n + 2, name ) && name.Text( ) &&
-						( RegisterName( name.Text( ) ) || ActorScalar( name.Text( ) ) ||
-						  AsciiEqual( name.Text( ), "set_fullname" ) || AsciiEqual( name.Text( ), "set_count" ) );
+					supported = n + 2 < op.memberCount && script.ReadMember( op, n + 2, name ) && name.Text( ) &&
+								( RegisterName( name.Text( ) ) || ActorScalar( name.Text( ) ) ||
+								  ActorCombatRead( name.Text( ), true ) || AsciiEqual( name.Text( ), "set_fullname" ) ||
+								  AsciiEqual( name.Text( ), "set_count" ) );
 				}
 			}
 		}
@@ -5003,8 +5056,9 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 		// The Ugnaught restores his own handler after operating the console.
 		// Updating BSET_MINDTRICK is deferred, unlike an immediate RUN.
 		const bool deferred =
-			( callback && ( AsciiEqual( callback, "mindtrick_function" ) || AsciiEqual( callback, "function" ) ||
-							AsciiEqual( callback, "delayed_function" ) ) ) ||
+			( callback &&
+			  ( AsciiEqual( callback, "mindtrick_function" ) || AsciiEqual( callback, "function" ) ||
+				AsciiEqual( callback, "attack_function" ) || AsciiEqual( callback, "delayed_function" ) ) ) ||
 			( link.bindings[ 0 ].modelCallbacks && IsModelUseCallback( script, instruction ) );
 		if ( instruction.opcode != ID_RUN && !callback && !deferred ) {
 			continue;

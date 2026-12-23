@@ -259,10 +259,12 @@ static bool VehicleTags( assetSet_t &assets, const idStr &model, const idDict &f
 static void VehicleShot( const idStr &key, const idDict &fields, int scale, const idStr &cue, idStr &output ) {
 	const idStr name   = ( scale == 1 ? "mount_" : "mount_player_" ) + key;
 	const int	splash = fields.GetInt( "splashDamage" ) * scale;
-	output += "entityDef " + name + "_hit {\n\"inherit\" \"emplaced_damage\"\n";
+	// WP_FireVehicleWeapon omits DAMAGE_HEAVY_WEAP_CLASS even when a
+	// vehicle uses an emplaced effect. Radius damage is independent too.
+	output += "entityDef " + name + "_hit {\n\"inherit\" \"emplaced_damage\"\n\"filter_heavy\" \"0\"\n";
 	output += va( "\"damage\" \"%d\"\n}\n", fields.GetInt( "damage" ) * scale );
 	if ( splash > 0 ) {
-		output += "entityDef " + name + "_blast {\n\"inherit\" \"emplaced_damage\"\n";
+		output += "entityDef " + name + "_blast {\n\"inherit\" \"emplaced_damage\"\n\"filter_heavy\" \"0\"\n";
 		output += va( "\"damage\" \"%d\"\n\"radius\" \"%g\"\n}\n", splash, fields.GetFloat( "splashRadius" ) * scale );
 	}
 	output += "entityDef " + name + " {\n\"inherit\" \"emplaced_projectile\"\n\"def_damage\" \"" + name + "_hit\"\n";

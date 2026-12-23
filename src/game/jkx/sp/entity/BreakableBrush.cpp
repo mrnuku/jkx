@@ -53,7 +53,9 @@ void jkxBreakableBrush::Damage( idEntity *inflictor, idEntity *attacker, const i
 	if ( !fl.takedamage || !jkx::BreakableAttacker( *this, attacker ) ) {
 		return;
 	}
-	const int flags = spawnArgs.GetInt( "q3_spawnflags" );
+	// The spawn bit initializes FL_DMG_BY_HEAVY_WEAP_ONLY. An ICARUS
+	// override replaces that flag without changing the independent saber gate.
+	const int flags = spawnArgs.GetInt( "q3_spawnflags" ) & ( spawnArgs.FindKey( "heavy_weapon_only" ) ? ~32 : ~0 );
 	if ( flags & ( 16 | 32 ) ) {
 		const idDict *definition = gameLocal.FindEntityDefDict( damageDefName, false );
 		if ( !definition || !jkx::BreakableBrushDamage( flags, definition->GetBool( "filter_saber" ),

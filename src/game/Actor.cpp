@@ -15,6 +15,7 @@
 #include "jkx/gamesys/Character.h"
 #include "jkx/gamesys/Idle.h"
 #include "jkx/sp/script/ActorPolicy.h"
+#include "jkx/combat/ScriptDamage.h"
 #include "jkx/sp/TeamDamage.h"
 #include "jkx/sp/Damage.h"
 #include "jkx/mp/Armor.h"
@@ -3472,7 +3473,7 @@ calls Damage()
 */
 void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, 
 					  const char *damageDefName, const float damageScale, const int location ) {
-	if ( !fl.takedamage || ( spawnArgs.GetBool( "actor_invincible" ) &&
+	if ( !fl.takedamage || ( ( spawnArgs.GetBool( "actor_invincible" ) || spawnArgs.GetBool( "force_invincible" ) ) &&
 							 !( inflictor != NULL && inflictor->spawnArgs.GetBool( "walkway_hurt" ) &&
 								idStr::Icmp( damageDefName, "damage_walkway" ) == 0 ) ) ) {
 		return;
@@ -3490,6 +3491,11 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 		gameLocal.Error( "Unknown damageDef '%s'", damageDefName );
 	}
 
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET &&
+		 !jkx::ScriptWeaponDamageSP( true, false, spawnArgs.GetBool( "heavy_weapon_only" ), false,
+									 damageDef->GetBool( "filter_heavy" ) ) ) {
+		return;
+	}
 	if ( SpawnDamageEntity( damageDef, attacker, location ) ) {
 		return;
 	}
@@ -3750,6 +3756,8 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 				}
 			}
 			if ( campaignNPC && oldHealth > 0 ) {
+				spawnArgs.Delete( "script_vampire" );
+				spawnArgs.Delete( "force_invincible" );
 				jkx::TrackWeaponUsageSP( attacker, inflictor, *this, damageDefName, 30 );
 				jkx::DeathKnockback( *this, impulse );
 			}
@@ -3820,7 +3828,8 @@ and picks its pain animation from whatever SetPainType last chose.
 ============
 */
 void idActor::ApplyDamage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, int damage, int location ) {
-	if ( !fl.takedamage || damage <= 0 || spawnArgs.GetBool( "actor_invincible" ) ) {
+	if ( !fl.takedamage || damage <= 0 || spawnArgs.GetBool( "actor_invincible" ) ||
+		 spawnArgs.GetBool( "force_invincible" ) ) {
 		return;
 	}
 
@@ -3835,6 +3844,10 @@ void idActor::ApplyDamage( idEntity *inflictor, idEntity *attacker, const idVec3
 	AdjustHealthByDamage( damage );
 	CheckScriptDeath( *this, oldHealth, false );
 	if ( health <= 0 ) {
+		if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && oldHealth > 0 ) {
+			spawnArgs.Delete( "script_vampire" );
+			spawnArgs.Delete( "force_invincible" );
+		}
 		if ( health < -999 ) {
 			health = -999;
 		}

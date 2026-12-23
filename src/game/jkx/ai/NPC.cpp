@@ -4416,9 +4416,11 @@ void jkxNPC::Event_SetNamedEnemy( const char *target ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
-	idEntity *destination = ControlledEnemySP( *this, FindActorTarget( target ), true );
-	if ( destination == NULL || destination == this || !destination->IsType( idActor::Type ) ||
-		 destination->health <= 0 || destination->fl.notarget || !SetEnemy( destination, true ) ) {
+	// Q3_SetEnemy searches targetname only. A damageable object can be an
+	// authored enemy too. SetEnemy retains the native live-target checks.
+	idEntity *destination = ControlledEnemySP( *this, FindGazeTargetSP( target, false ), true );
+	if ( !destination || destination == this || destination->health <= 0 || destination->fl.notarget ||
+		 !SetEnemy( destination, true ) ) {
 		gameLocal.Warning( "JKX_ENEMY_INVALID on '%s' (target '%s')", GetName( ), target );
 		idThread::ReturnInt( 0 );
 		return;
@@ -4742,6 +4744,20 @@ bool jkxNPC::ActivateBehaviorSlot( const char *key ) {
 	}
 	RunTargetScript( function, this, name, *this );
 	return true;
+}
+
+void jkxNPC::CheckAttackScript( ) {
+	// NPC_ExecuteBState checks the live primary button once per decision.
+	// The saved command, delayed animation frames and individual pellets
+	// must not repeat the callback. SCF_ALT_FIRE retains the primary bit.
+	if ( !*spawnArgs.GetString( "attack_function" ) || gameLocal.isClient || health <= 0 ||
+		 spawnArgs.GetBool( "playerControlled" ) || GetGameTitle( ) == jkx::TITLE_UNSET ||
+		 ( gameLocal.isMultiplayer && GetGameTitle( ) != jkx::GAME_JK3 ) ||
+		 spawnArgs.GetInt( "attackScriptTime", "-1" ) == gameLocal.time ) {
+		return;
+	}
+	spawnArgs.SetInt( "attackScriptTime", gameLocal.time );
+	ActivateBehaviorSlot( "attack_function" );
 }
 
 bool jkxNPC::UsesDefaultSleep( ) const {

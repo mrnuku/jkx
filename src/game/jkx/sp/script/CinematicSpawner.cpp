@@ -243,6 +243,10 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 	if ( painFunction[ 0 ] != '\0' ) {
 		args.Set( "actor_pain_function", painFunction );
 	}
+	const char *attackFunction = spawnArgs.GetString( "attack_function" );
+	if ( *attackFunction ) {
+		args.Set( "attack_function", attackFunction );
+	}
 	const char *angerFunction = spawnArgs.GetString( "anger_function" );
 	if ( angerFunction[ 0 ] != '\0' ) {
 		args.Set( "anger_function", angerFunction );
