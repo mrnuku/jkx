@@ -1,7 +1,16 @@
 #pragma once
+#include "../GameVariant.h"
 
 namespace jkx {
 constexpr int PORTAL_LINK_MS = 100;
+
+constexpr float SkyPortalCoordinate( gameVariant_t variant, float anchor, float eye, float origin, float scale ) {
+	return variant == gameVariant_t::JK3MP ? anchor + ( eye - origin ) * scale : anchor;
+}
+
+// Converted Academy sky stages use global7 to keep the cubemap behind
+// the secondary scene. The primary view must not paint over that scene.
+constexpr int SKY_PORTAL_PARM = 7;
 
 constexpr bool PortalIsMirror( float dx, float dy, float dz ) {
 	return dx == 0.0f && dy == 0.0f && dz == 0.0f;

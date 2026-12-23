@@ -4843,3 +4843,7 @@ Only Academy arena conversion emits world_flight for trigger_hyperspace and trig
 ### D6 special FFA rules
 
 The native converter now emits dedicated relic pickups separately from the ordinary item list. Filter at map spawn and use Q4 item physics for carried-item releases. Check blocked drops, authored floor clearance, and Academy's missing-start fallback on an FFA map. See [mode decisions and pending live checks](jkx-modes-source-inventory.md#d6-special-ffa-rules).
+
+### H2 client weather zones and cleared styles
+
+The server-only weather finding above omitted the independent Academy arena client parse. [H2 scene and visibility](jkx-presentation-source-inventory.md#h2-scene-and-visibility) follows the renderer bounds through both clients. Multiplayer retains raw local bounds. Campaign collision padding is unchanged. The retained light importer now accepts explicitly empty world RGB presets consistently with the runtime style sampler.

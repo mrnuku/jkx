@@ -194,6 +194,11 @@ bool idGameEdit::ParseSpawnArgsToRenderLight( const idDict *args, renderLight_t 
 	args->GetString( "texture", "lights/squarelight1", &texture );
 	// allow this to be NULL
 	renderLight->shader = declManager->FindMaterial( texture, false );
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && args->GetBool( "onlyfoghere" ) &&
+		 renderLight->shader && renderLight->shader->IsFogLight( ) ) {
+		// Academy clears RDF_NOFOG for the portal and sets it on the main scene.
+		renderLight->allowLightInViewID = -1;
+	}
 
 	return rv;
 }

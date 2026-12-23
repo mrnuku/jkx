@@ -3,6 +3,7 @@
 
 #include "Game_local.h"
 #include "jkx/sp/camera/Motion.h"
+#include "jkx/entity/PortalPolicy.h"
 
 /*
 ===============================================================================
@@ -2643,8 +2644,14 @@ rvCameraPortalSky::Spawn
 */
 void rvCameraPortalSky::Spawn( void ) 
 {
-	if( gameLocal.GetPortalSky() )
-	{
+	idCamera *current = gameLocal.GetPortalSky( );
+	if ( current ) {
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && current->GetInstance( ) != GetInstance( ) &&
+			 !idStr::Icmp( spawnArgs.GetString( "source_classname" ), "misc_skyportal" ) ) {
+			// A predicting client can enter a nonzero tournament instance first.
+			// All instances use the same authored sky coordinates.
+			return;
+		}
 		gameLocal.Error( "Only one portal sky camera allowed" );
 	}
 	gameLocal.SetPortalSky( this );
@@ -2660,7 +2667,20 @@ void rvCameraPortalSky::GetViewParms( renderView_t *view )
 	assert( view );
 	if( view ) 
 	{
-		view->vieworg = GetPhysics()->GetOrigin();
+		const idVec3 anchor = GetPhysics( )->GetOrigin( );
+		if ( !idStr::Icmp( spawnArgs.GetString( "source_classname" ), "misc_skyportal" ) ) {
+			// CG_DrawSkyBoxPortal retains the eye axes and zoom. The authored
+			// MP fov is parsed but overwritten before projection.
+			const idVec3 origin = spawnArgs.GetVector( "sky_origin" );
+			const float	 scale	= spawnArgs.GetFloat( "modelscale" );
+			for ( int i = 0; i < 3; ++i ) {
+				view->vieworg[ i ] = jkx::SkyPortalCoordinate( gameLocal.GameVariant( ), anchor[ i ],
+															   view->vieworg[ i ], origin[ i ], scale );
+			}
+			view->shaderParms[ jkx::SKY_PORTAL_PARM ] = 0.0f;
+		} else {
+			view->vieworg = anchor;
+		}
 		view->viewID = -1;
 	}
 }

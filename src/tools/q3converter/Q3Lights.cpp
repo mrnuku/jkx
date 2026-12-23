@@ -2373,6 +2373,8 @@ bool retainedLightSet_t::Decode( const entityView_t &source, int entity, retaine
 	light.nativeRadius		= float( radius );
 	const double brightness = double( light.intensity ) * double( light.scale ) / 300.0;
 	light.zeroContribution	= true;
+	bool emptyPattern		= false;
+	bool hasSamples			= false;
 	for ( int channel = 0; channel < 3; ++channel ) {
 		if ( light.sourceColor[ channel ] < 0 ) {
 			return Fail( LIGHT_BAD_NUMBER );
@@ -2389,15 +2391,22 @@ bool retainedLightSet_t::Decode( const entityView_t &source, int entity, retaine
 					return false;
 				}
 				const char *text = source.StringData( *pattern );
-				if ( pattern->length < 1 ) {
-					return Fail( LIGHT_BAD_STYLE );
-				}
 				for ( int i = 0; i < pattern->length; ++i ) {
 					if ( text[ i ] < 'a' || text[ i ] > 'z' ) {
 						return Fail( LIGHT_BAD_STYLE );
 					}
 				}
-				light.styleColor[ channel ] = float( text[ 0 ] - 'a' ) / 12.0f;
+				if ( pattern->length ) {
+					hasSamples					= true;
+					light.styleColor[ channel ] = float( text[ 0 ] - 'a' ) / 12.0f;
+				} else {
+					// CG_RunLightStyles uses white when a worldspawn explicitly
+					// clears a preset. Keep the unmodulated source intensity.
+					emptyPattern = true;
+				}
+			} else if ( light.style <= 13 ) {
+				// A missing channel inherits the preset, unlike an empty one.
+				hasSamples = true;
 			}
 		}
 		const double color =
@@ -2407,6 +2416,10 @@ bool retainedLightSet_t::Decode( const entityView_t &source, int entity, retaine
 		}
 		light.timeZeroColor[ channel ] = float( color );
 		light.zeroContribution		   = light.zeroContribution && color == 0;
+	}
+	// All three channels share one length. Only 1..31 are world styles.
+	if ( emptyPattern && ( hasSamples || light.style >= 32 ) ) {
+		return Fail( LIGHT_BAD_STYLE );
 	}
 	light.protectedSource = light.style != 0 || light.startOff || light.subtractive;
 	for ( int i = 0; i < source.Entity( entity )->pairCount; ++i ) {

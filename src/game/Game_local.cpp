@@ -8140,6 +8140,10 @@ idGameLocal::UnregisterEntity
 */
 void idGameLocal::UnregisterEntity( idEntity *ent ) {
 	assert( ent );
+	if ( ent == portalSky ) {
+		portalSky		 = NULL;
+		portalSkyVisible = false;
+	}
 
 	if ( editEntities ) {
 		editEntities->RemoveSelectedEntity( ent );
@@ -10306,6 +10310,12 @@ idGameLocal::GetPortalSky
 */
 idCamera *idGameLocal::GetPortalSky( void ) const
 {
+	// CG_DrawSkyBoxPortal runs whenever CS_SKYBOXORG exists. The native
+	// server's merged player PVS is not built on a predicting client.
+	if ( portalSky && gameTitle == jkx::GAME_JK3 &&
+		 !idStr::Icmp( portalSky->spawnArgs.GetString( "source_classname" ), "misc_skyportal" ) ) {
+		return portalSky;
+	}
 	if( !portalSkyVisible ) {
 
 		return( NULL );

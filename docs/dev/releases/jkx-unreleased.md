@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Newly converted Academy maps can show a separate sky scene. Academy multiplayer maps also keep outdoor weather zones and custom radar ranges. Maps that clear all three channels of a preset light style now retain the original lamp color.
+
 - Reloading a Jedi Outcast save can show its screenshot on the loading screen after refreshing campaign map declarations. Multiplayer clients now show a notice when the server changes maps.
 - Refresh the multiplayer roster assets to hear distinct pickup sounds for shields, health, ammunition and powers. Academy character swaps also clear stale voice cues and saber visuals.
 

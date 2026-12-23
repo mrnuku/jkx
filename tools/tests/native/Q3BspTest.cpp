@@ -6528,6 +6528,18 @@ static void TestRetainedLights( ) {
 							lights ) &&
 			   lights.Count( ) == 1 && lights.Light( 0 )->zeroContribution && lights.Light( 0 )->protectedSource,
 		   "time-zero-disabled authored light omitted" );
+	Check( DecodeLightText( "{\"classname\" \"worldspawn\" \"ls_1r\" \"\" \"ls_1g\" \"\" \"ls_1b\" \"\"}"
+							"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"style\" \"1\" \"_color\" \"0.5 1 0.25\"}",
+							lights ) &&
+			   lights.Count( ) == 1 && lights.Light( 0 )->protectedSource &&
+			   lights.Light( 0 )->timeZeroColor[ 0 ] == 0.5f && lights.Light( 0 )->timeZeroColor[ 1 ] == 1.0f &&
+			   lights.Light( 0 )->timeZeroColor[ 2 ] == 0.25f,
+		   "explicitly empty world style should preserve lamp intensity" );
+	Check( !DecodeLightText( "{\"classname\" \"worldspawn\" \"ls_1r\" \"\"}"
+							 "{\"classname\" \"light\" \"origin\" \"0 0 0\" \"style\" \"1\"}",
+							 lights ) &&
+			   lights.Diagnostic( ).error == LIGHT_BAD_STYLE,
+		   "empty red channel accepted alongside nonempty green and blue presets" );
 	Check( DecodeLightText( "{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"0\"}"
 							"{\"classname\" \"light\" \"origin\" \"0 0 0\" \"light\" \"1e8\"}",
 							lights ) &&

@@ -1,3 +1,56 @@
+// The last configstring wins. Only Academy MP also parses the client-side
+// orientation marker, which may occur before or after the portal itself.
+static bool WriteSkyPortal( mapWriter_t &out, const mapSettings_t &settings, bool &onlyFogHere ) {
+	if ( !settings.academyScene || !settings.entities ) {
+		return true;
+	}
+	const entityView_t &entities = *settings.entities;
+	int					portal	 = -1;
+	int					orient	 = -1;
+	for ( int i = 1; i < entities.Count( ); ++i ) {
+		const entityString_t *type = entities.Find( i, "classname" );
+		if ( !type ) {
+			continue;
+		}
+		if ( entities.Equal( *type, "misc_skyportal" ) ) {
+			portal = i;
+			if ( settings.multiplayerArena ) {
+				float flag = 0.0f;
+				bool  found;
+				if ( !entities.Scalar( i, "onlyfoghere", flag, found ) ) {
+					return false;
+				}
+				onlyFogHere |= found && flag != 0.0f;
+			}
+		} else if ( settings.multiplayerArena && entities.Equal( *type, "misc_skyportal_orient" ) ) {
+			orient = i;
+		}
+	}
+	if ( portal < 0 ) {
+		return true;
+	}
+	float origin[ 3 ] = { };
+	bool  found;
+	if ( !entities.Vector( portal, "origin", origin, found ) ) {
+		return false;
+	}
+	out.Text( "{\n\"classname\" \"sky_portal\"\n\"name\" \"q3_sky_portal\"\n" );
+	out.VectorKey( "origin", origin );
+	if ( orient >= 0 ) {
+		float position[ 3 ] = { };
+		float scale			= 0.0f;
+		if ( !entities.Vector( orient, "origin", position, found ) ||
+			 !entities.Scalar( orient, "modelscale", scale, found ) ) {
+			return false;
+		}
+		out.VectorKey( "sky_origin", position );
+		out.Text( "\"modelscale\" \"" );
+		out.Scalar( found ? scale : 0.0f );
+		out.Text( "\"\n" );
+	}
+	return out.Text( "}\n" );
+}
+
 // Mirror planes remain on the world. Targeted surfaces need their own
 // native render entity because remoteRenderMap reads its remoteRenderView.
 static bool WritePortal( mapWriter_t &out, const mapSettings_t &settings, int i, bool camera ) {

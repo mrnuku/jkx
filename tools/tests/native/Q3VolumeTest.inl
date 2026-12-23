@@ -144,6 +144,14 @@ static bool WeatherKey( const char *map, int index, const char *suffix, const ch
 }
 
 static void TestWeather( const char *map, int first, bool academy, bool mp ) {
+	const char *sky = strstr( map, "\"classname\" \"sky_portal\"" );
+	Check( ( sky != NULL ) == academy && SwitchKey( sky, "\"origin\" \"4 9 2\"" ) == academy &&
+			   SwitchKey( sky, "\"sky_origin\" \"12 -5 16\"" ) == ( academy && mp ) &&
+			   SwitchKey( sky, "\"modelscale\" \"0.125\"" ) == ( academy && mp ),
+		   "Academy sky view or arena parallax marker crossed variants" );
+	Check( SwitchKey( strstr( map, "\"name\" \"q3_fog_2\"" ), "\"onlyfoghere\" \"1\"" ) == ( academy && mp ) &&
+			   SwitchKey( strstr( map, "\"name\" \"q3_fog_3\"" ), "\"onlyfoghere\" \"1\"" ) == ( academy && mp ),
+		   "Academy portal-only fog must scope global and local fog lights to the sky view" );
 	Check( SwitchKey( map, "\"music\" \"music/test.mp3\"" ) &&
 			   SwitchKey( map, "\"snd_level_music\" \"sound/fixture/score\"" ) &&
 			   !SwitchKey( map, "\"s_shader\" \"sound/fixture/score\"" ),
@@ -153,6 +161,9 @@ static void TestWeather( const char *map, int first, bool academy, bool mp ) {
 		   "global sound set dispatch" );
 	Check( SwitchKey( map, "\"distanceCull\" \"1025.75\"" ) == academy,
 		   "distanceCull crossed titles or lost its fractional MP value" );
+	Check( SwitchKey( map, "\"fogstart\" \"348.25\"" ) == ( academy && mp ) &&
+			   SwitchKey( map, "\"radarrange\" \"4100.5\"" ) == ( academy && mp ),
+		   "Academy client world settings lost precision or crossed variants" );
 	Check( SwitchKey( map, "\"breath\" \"3\"" ) == ( academy && !mp ) &&
 			   SwitchKey( map, "\"fx_breath\" \"effects/fixture/breath\"" ) == ( academy && !mp ) &&
 			   SwitchKey( map, "\"fx_waterbreath\" \"effects/fixture/waterbreath\"" ) == ( academy && !mp ),
@@ -184,8 +195,8 @@ static void TestWeather( const char *map, int first, bool academy, bool mp ) {
 			   WeatherKey( map, first + 5, "_radius", "3000" ) == !mp,
 		   "weather spawner crossed variant boundary" );
 	// The fixture gives both inline models zero bounds and non-zero hulls. The
-	// renderer gets the padded model bounds, not a reconstruction from planes.
-	Check( WeatherKey( map, first + 6, "_bounds", "-1 -1 -1 1 1 1" ) == ( academy && !mp ) &&
+	// arena renderer reads those bounds directly. Campaign collision pads them.
+	Check( WeatherKey( map, first + 6, "_bounds", mp ? "0 0 0 0 0 0" : "-1 -1 -1 1 1 1" ) == academy &&
 			   WeatherKey( map, first + 7, "", "fx_wind_zone 0 0 5 10 15 0" ) == ( academy && !mp ) &&
 			   WeatherKey( map, first + 7, "_bounds", "-1 -1 -1 1 1 1" ) == ( academy && !mp ) &&
 			   WeatherKey( map, first + 8, "", "fx_puff 0 1000 0 0 0 0" ) == ( academy && !mp ) &&
@@ -650,7 +661,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 	TestSiegeHealing( fixture );
 	TestAsteroidField( fixture );
 	const char source[] =
-		"{ classname worldspawn music music/test.mp3 distancecull 1025.75 breath 3 clearstats 0 ls_12r az ls_12g za "
+		"{ classname worldspawn music music/test.mp3 distancecull 1025.75 fogstart 348.25 radarrange 4100.5 "
+		"breath 3 clearstats 0 ls_12r az ls_12g za "
 		"ls_12b mm ls_0r az "
 		"ls_32r za }\n"
 		"{ classname trigger_hurt model *1 targetname c_hurt wait 1 dmg 3 }\n"
@@ -744,15 +756,16 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname fx_runner origin \"3 5 7\" fxFile env/small_fire targetname torch target tunnel target2 alarm "
 		"angles \"15 30 45\" fxTarget camera1 spawnflags 4 delay 80 random 15 splashDamage 7 splashRadius 18 soundSet "
 		"yavintorch_lp }\n"
-		"{ classname misc_skyportal origin \"4 9 2\" }\n"
+		"{ classname misc_skyportal origin \"4 9 2\" onlyfoghere 1 }\n"
 		"{ classname trigger_hyperspace model *1 target jump target2 northAim }\n"
-		"{ classname trigger_shipboundary model *2 target permanentAim traveltime 1350 }\n";
+		"{ classname trigger_shipboundary model *2 target permanentAim traveltime 1350 }\n"
+		"{ classname misc_skyportal_orient origin \"12 -5 16\" modelscale 0.125 }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
 	entityView_t		  entities;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "invalid trigger volumes" );
-	const int sceneryEnd = entities.Count( ) - 2; // The two flight volumes follow the scenery fixtures.
+	const int sceneryEnd = entities.Count( ) - 3; // Two flight volumes and the sky orientation marker follow.
 	char noisePath[ 512 ];
 	Check( entities.CopyAssetPath( 28, "noise", noisePath, sizeof( noisePath ) ) &&
 			   !strcmp( noisePath, "sound/vehicles/shuttle/flyby.mp3" ),
