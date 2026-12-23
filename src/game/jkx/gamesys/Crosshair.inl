@@ -48,6 +48,19 @@ static const idMaterial *ReticleMaterial( ) {
 	return *name ? declManager->FindMaterial( name, false ) : NULL;
 }
 
+static bool ConfirmReticleHitJK3MP( idEntity &entity, const idVec3 &start, const idVec3 &end ) {
+	const bool					actor	= entity.IsType( idActor::Type );
+	const int					handle	= entity.GetModelDefHandle( );
+	const jkx::reticleContact_t contact = jkx::ReticleContactJK3MP( actor, entity.fl.networkStale, handle >= 0 );
+	if ( contact != jkx::reticleContact_t::ConfirmPose ) {
+		return contact == jkx::reticleContact_t::Hull;
+	}
+	// CG_ClipMoveToEntities keeps the hull fraction. The skeletal trace
+	// can veto that hit, even when another body overlaps the same ray.
+	modelTrace_t pose;
+	return gameRenderWorld->ModelTrace( pose, handle, start, end, 0.0f );
+}
+
 void idPlayer::DrawReticle( const renderView_t &view ) {
 	if ( !IsJK2ForceWorld( ) && !jkxClassicHud::MultiplayerActive( ) ) {
 		return;
@@ -88,15 +101,15 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	const idEntity *secondPassEntity = NULL;
 	int				mask			 = MASK_SHOT_RENDERMODEL;
 	float			range			 = 4096.0f;
+	bool			confirmPose		 = false;
 	if ( arena ) {
 		const bool	dynamic		 = cg_dynamicCrosshair.GetBool( );
 		const float distanceCull = gameLocal.world ? gameLocal.world->spawnArgs.GetFloat( "distanceCull", "6000" )
 												   : jkx::DEFAULT_DISTANCE_CULL;
 		const jkx::crosshairTrace_t scan =
 			jkx::CrosshairTraceJK3MP( dynamic, cg_dynamicCrosshairPrecision.GetBool( ), distanceCull );
-		// Native combat models refine the ray against the current pose. A
-		// missed triangle leaves the nearest earlier hit intact, as in CG_G2Trace.
-		mask  = scan.posed ? MASK_SHOT_RENDERMODEL : MASK_SHOT_BOUNDINGBOX;
+		confirmPose = scan.posed;
+		mask		= MASK_SHOT_BOUNDINGBOX;
 		range = scan.range;
 		if ( !dynamic ) {
 			start	  = view.vieworg;
@@ -120,7 +133,13 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		}
 	}
 	trace_t			hit;
-	clip->Translation( hit, start, start + direction * range, NULL, mat3_identity, mask, passEntity, secondPassEntity );
+	if ( confirmPose ) {
+		clip->TracePointFiltered( hit, start, start + direction * range, mask, passEntity, secondPassEntity,
+								  ConfirmReticleHitJK3MP );
+	} else {
+		clip->Translation( hit, start, start + direction * range, NULL, mat3_identity, mask, passEntity,
+						   secondPassEntity );
+	}
 	const idEntity *target = NULL;
 	if ( hit.fraction < 1.0f && hit.c.entityNum >= 0 && hit.c.entityNum < MAX_GENTITIES ) {
 		target = gameLocal.GetTraceEntity( hit );

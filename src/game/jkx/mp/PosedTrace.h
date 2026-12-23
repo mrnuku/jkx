@@ -24,6 +24,19 @@ struct crosshairTrace_t {
 	float range;
 };
 
+enum class reticleContact_t {
+	Reject,
+	Hull,
+	ConfirmPose
+};
+
+constexpr reticleContact_t ReticleContactJK3MP( bool actor, bool stale, bool posed ) {
+	if ( actor && stale ) {
+		return reticleContact_t::Reject;
+	}
+	return actor && posed ? reticleContact_t::ConfirmPose : reticleContact_t::Hull;
+}
+
 constexpr crosshairTrace_t CrosshairTraceJK3MP( bool dynamic, bool precision, float distanceCull ) {
 	return { dynamic && precision, dynamic ? distanceCull : 131072.0f };
 }

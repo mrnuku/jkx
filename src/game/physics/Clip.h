@@ -282,6 +282,9 @@ public:
 	// special case translations versus the rest of the world
 	bool					TracePoint( trace_t &results, const idVec3 &start, const idVec3 &end,
 								int contentMask, const idEntity *passEntity );
+	typedef bool ( *pointFilter_t )( idEntity &entity, const idVec3 &start, const idVec3 &end );
+	bool TracePointFiltered( trace_t &results, const idVec3 &start, const idVec3 &end, int contentMask,
+							 const idEntity *passEntity, const idEntity *passEntity2, pointFilter_t accept );
 	bool					TraceBounds( trace_t &results, const idVec3 &start, const idVec3 &end, const idBounds &bounds,
 								int contentMask, const idEntity *passEntity );
 
@@ -375,9 +378,9 @@ private:
 	int						numContacts;
 
 private:
-	bool					TranslationTrm( trace_t &results, const idVec3 &start, const idVec3 &end,
-								const idTraceModel *trm, const idClipModel *mdlForDebug, const idMat3 &trmAxis,
-								int contentMask, const idEntity *passEntity, const idEntity *passEntity2 = 0 );
+	bool TranslationTrm( trace_t &results, const idVec3 &start, const idVec3 &end, const idTraceModel *trm,
+						 const idClipModel *mdlForDebug, const idMat3 &trmAxis, int contentMask,
+						 const idEntity *passEntity, const idEntity *passEntity2 = 0, pointFilter_t accept = NULL );
 	struct clipSector_s *	CreateClipSectors_r( const int depth, const idBounds &bounds, idVec3 &maxSector );
 	void					ClipModelsTouchingBounds_r( const struct clipSector_s *node, struct listParms_s &parms ) const;
 	const idTraceModel *	TraceModelForClipModel( const idClipModel *mdl ) const;
