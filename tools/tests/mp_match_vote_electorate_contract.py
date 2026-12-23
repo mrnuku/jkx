@@ -26,8 +26,24 @@ STUBS = r'''
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include "@TEAM_BALLOT_HEADER@"
+namespace jkx { bool AllowVoteMP() { return true; } }
+enum { TEAM_MAX=2, GAMEREVIEW=7, NEXTGAME=8 };
+struct State { int GetMPGameState() const { return 1; } } state;
+struct Info {
+    int side=-1, choice=0;
+    int& Key(const char* key) { return !std::strcmp(key,"teamVoted") ? choice : side; }
+    void SetInt(const char* key,int value) { Key(key)=value; }
+    int GetInt(const char* key, const char* = "") { return Key(key); }
+    void Delete(const char* key) { Key(key)=!std::strcmp(key,"teamVoted") ? 0 : -1; }
+    const char* GetString(const char*) const { return "caller"; }
+};
 #include <string>
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr, "line %d: %s\n", __LINE__, #x); std::exit(1); } } while (0)
+namespace jkx { enum class gameVariant_t { JK2MP, JK3MP }; }
+const int GAME_DUEL = 1;
+using playerVote_t = int;
 const int LEGACY_VOTE_MSEC=20000, PACKED_VOTE_MSEC=30000;
 const int MAX_CLIENTS = 32, MAX_GAME_MESSAGE_SIZE = 4096;
 using byte = unsigned char;
@@ -42,6 +58,8 @@ enum { VOTEFLAG_KICK=1, VOTEFLAG_MAP=2, VOTEFLAG_GAMETYPE=4, VOTEFLAG_TIMELIMIT=
 struct { int value = 51; int GetInteger() const { return value; } } g_votePercent;
 struct idEntity { bool player = false; int identity = 1; bool IsType(int) const { return player; } };
 struct idPlayer : idEntity {
+    Info spawnArgs;
+    int team=0;
     idPlayer() { player = true; }
     bool spectating = false, wantSpectate = false, fake = false;
     bool IsFakeClient() const { return fake; }
@@ -96,18 +114,43 @@ struct idMultiplayerGame {
     void ServerStartVote(int clientNum, vote_flags_t index, const char* value);
     void ServerStartPackedVote(int clientNum, const voteStruct_t& data);
     void CastVote(int clientNum, bool castVote);
+    bool IsRankedParticipant(idPlayer* p) const { return !p->spectating && !p->wantSpectate; }
+    void WithdrawVoteMP(int slot);
+    State* gameState=&state;
+    jkx::teamVoteMP_t teamVotesMP[TEAM_MAX];
+    int notices[2]={}, leader[2]={-1,-1};
+    void ProcessTeamVoteMP(int,bool,const char*);
+    void WithdrawTeamVoteMP(int,int);
+    void CheckTeamVotesMP();
+    void SetLeaderMP(int side,int slot) { leader[side]=slot; }
+    void CheckArenaVoteMP();
     void CheckVote();
     bool VoteKickTargetCurrent() const;
 };
 struct Game {
+    bool arena = false, academy = false;
+    int gameType = 0;
+    jkx::gameVariant_t GameVariant() const { return academy ? jkx::gameVariant_t::JK3MP : jkx::gameVariant_t::JK2MP; }
     bool isClient = false, isServer = true;
     int time = 1000, numClients = MAX_CLIENTS, localClientNum = 0;
     idEntity* entities[MAX_CLIENTS] = {};
     struct { bool spectatorVote = false; bool GetBool(const char*) const { return spectatorVote; } } serverInfo;
+    Info userInfo[MAX_CLIENTS];
+    bool IsTeamGame() const { return gameType==2; }
+    idPlayer* GetClientByNum(int i) { return static_cast<idPlayer*>(entities[i]); }
     idMultiplayerGame mpGame;
     int GetSpawnId(const idEntity* entity) const { return entity->identity; }
     void ServerSendChatMessage(int, const char*, const char*) {}
 } gameLocal;
+static bool ArenaTeamsMP() { return gameLocal.arena; }
+static bool ArenaVoterMP(idPlayer* player);
+static idPlayer* TeamMemberMP(int side,int i) {
+    idPlayer* player=gameLocal.GetClientByNum(i);
+    return player && !player->wantSpectate && player->team==side ? player : nullptr;
+}
+// Isolate the production ballot lifecycle from the name parser and delivery.
+static int VoteCandidateMP(const idPlayer&,const char* text,bool) { return std::atoi(text); }
+static void TeamVoteNoticeMP(int side,const char*,const char*,int) { ++gameLocal.mpGame.notices[side]; }
 '''
 
 TESTS = r'''
@@ -231,7 +274,100 @@ void KickIdentity(bool packed) {
     CHECK(mp.executions == 0 && mp.vote == VOTE_NONE && mp.lastNotice == VOTE_ABORTED);
     Start(packed); CHECK(mp.voteKickIdentity == 0 && mp.VoteKickTargetCurrent());
 }
+void ArenaVote(bool packed, bool academy) {
+    Reset(3, 1);
+    gameLocal.arena = true;
+    gameLocal.academy = academy;
+    auto& mp = gameLocal.mpGame;
+    players[2].spectating = true;
+    gameLocal.gameType = GAME_DUEL;
+    CHECK(IsEligibleVotePlayerSlot(2) == academy);
+    players[2].wantSpectate = true;
+    CHECK(IsEligibleVotePlayerSlot(2) == academy);
+    CHECK(!IsEligibleVotePlayerSlot(3));
+    gameLocal.gameType = 0;
+    gameLocal.serverInfo.spectatorVote = true;
+    CHECK(!IsEligibleVotePlayerSlot(2));
+    Start(packed);
+    CHECK(mp.voteTimeOut == 31000 && mp.voteEligibleCount == 2);
+    mp.CastVote(2, false);
+    CHECK(mp.noVotes == 0);
+    players[2].wantSpectate = players[2].spectating = false;
+    mp.CastVote(2, false);
+    mp.CastVote(2, true);
+    CHECK(mp.yesVotes == 1 && mp.noVotes == 1);
+    mp.CheckVote();
+    CHECK(mp.voteEligibleCount == 3);
+    if (!academy) {
+        CHECK(mp.vote == VOTE_NONE && mp.lastNotice == VOTE_FAILED);
+        Start(packed);
+        mp.WithdrawVoteMP(0);
+        CHECK(mp.yesVotes == 1);
+    } else {
+        CHECK(mp.vote != VOTE_NONE);
+        players[2].wantSpectate = true;
+        mp.CheckVote();
+        CHECK(mp.noVotes == 0 && mp.voteEligibleCount == 2);
+        mp.WithdrawVoteMP(2);
+        players[2].wantSpectate = false;
+        CHECK(mp.noVotes == 0);
+        mp.WithdrawVoteMP(0);
+        mp.CheckVote();
+        CHECK(mp.vote == VOTE_NONE && mp.lastNotice == VOTE_FAILED);
+        Start(packed);
+    }
+    mp.CastVote(1, true);
+    mp.CheckVote();
+    CHECK(mp.voteExecTime == 4000 && mp.lastNotice == VOTE_PASSED);
+    const int notices = mp.notifications;
+    mp.WithdrawVoteMP(1);
+    mp.CastVote(2, false);
+    gameLocal.time = 4000;
+    mp.CheckVote();
+    CHECK(mp.yesVotes == 2 && !mp.noVotes && mp.notifications == notices && !mp.executions);
+    gameLocal.time++;
+    mp.CheckVote();
+    mp.CheckVote();
+    CHECK(mp.executions == 1 && mp.vote == VOTE_NONE);
+    Start(packed);
+    gameLocal.time = mp.voteTimeOut;
+    mp.CastVote(1, true);
+    mp.CheckVote();
+    CHECK(mp.vote == VOTE_NONE && mp.lastNotice == VOTE_FAILED && mp.yesVotes == 1);
+}
+void ConcurrentTeams(bool academy) {
+    Reset(4,1);
+    gameLocal.arena=true;
+    gameLocal.academy=academy;
+    gameLocal.gameType=2;
+    players[2].team=players[3].team=1;
+    auto& mp=gameLocal.mpGame;
+    Start(false);
+    mp.ProcessTeamVoteMP(4,true,"4");
+    CHECK(!mp.notices[0]);
+    mp.ProcessTeamVoteMP(0,true,"1");
+    mp.ProcessTeamVoteMP(2,true,"3");
+    mp.ProcessTeamVoteMP(0,false,"yes");
+    mp.CheckTeamVotesMP();
+    CHECK(mp.notices[0]==1 && mp.notices[1]==1 && mp.yesVotes==1);
+    mp.ProcessTeamVoteMP(1,false,"yes");
+    mp.CheckTeamVotesMP();
+    CHECK(mp.notices[0]==2 && mp.notices[1]==1 && mp.leader[0]==(academy ? -1 : 1));
+    if (academy) {
+        mp.WithdrawTeamVoteMP(2,1);
+        mp.WithdrawTeamVoteMP(2,1);
+        CHECK(mp.teamVotesMP[1].yes==0);
+    } else {
+        ++players[3].identity;
+        mp.ProcessTeamVoteMP(3,false,"yes");
+    }
+    mp.CheckTeamVotesMP();
+    mp.CheckTeamVotesMP();
+    CHECK(mp.notices[0]==2 && mp.notices[1]==2 && mp.leader[1]==-1 && mp.yesVotes==1);
+}
 int main() {
+    ConcurrentTeams(true); ConcurrentTeams(false);
+    ArenaVote(false,false); ArenaVote(true,false); ArenaVote(false,true); ArenaVote(true,true);
     Eligibility(); Lifecycle(false); Lifecycle(true);
     KickIdentity(false); KickIdentity(true);
     std::puts("human/bot electorate, both transports, majority, slot reuse and execution delay: PASS");
@@ -248,6 +384,11 @@ def main() -> None:
         "void idMultiplayerGame::ServerStartVote(", "void idMultiplayerGame::ServerStartPackedVote(",
         "void idMultiplayerGame::CastVote(", "void idMultiplayerGame::CheckVote(",
     )]
+    functions.append((ROOT / "src/game/jkx/mp/ArenaVote.inl").read_text(encoding="utf-8"))
+    team = (ROOT / "src/game/jkx/mp/ArenaTeamVote.inl").read_text(encoding="utf-8")
+    functions.extend(function(team, "void idMultiplayerGame::" + name + "(") for name in
+                     ("ProcessTeamVoteMP", "WithdrawTeamVoteMP", "CheckTeamVotesMP"))
+    stubs = STUBS.replace("@TEAM_BALLOT_HEADER@", (ROOT / "src/game/jkx/mp/ArenaTeamVote.h").as_posix())
     compiler = os.environ.get("CXX") or shutil.which("clang++") or shutil.which("g++")
     if not compiler:
         raise RuntimeError("A C++ compiler is required for vote regressions")
@@ -255,7 +396,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="vote-electorate-", dir=ROOT / ".tmp") as directory:
         path = Path(directory)
         cpp, exe = path / "vote.cpp", path / ("vote.exe" if os.name == "nt" else "vote")
-        cpp.write_text(STUBS + "\n".join(functions) + TESTS, encoding="utf-8")
+        cpp.write_text(stubs + "\n".join(functions) + TESTS, encoding="utf-8")
         command = [compiler, "-std=c++17", str(cpp), "-o", str(exe)]
         if os.environ.get("MP_MATCH_TEST_SANITIZERS") == "1":
             command += ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]

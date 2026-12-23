@@ -216,7 +216,7 @@ def main() -> None:
         require(packed if "wireFieldFlags" in token or "validVote" in token or "Remaining" in token else multiplayer, token, "atomic packed vote transport")
     require_before(
         packed,
-        "if ( !IsValidVotePlayerSlot( voteData.m_kick ) )",
+        "if ( !IsValidVotePlayerSlot( voteData.m_kick ) || ( ArenaTeamsMP( ) && !IsInGame( voteData.m_kick ) ) )",
         "voteData.m_kick == gameLocal.localClientNum",
         "packed kick target validation",
     )
@@ -341,7 +341,7 @@ def main() -> None:
     execute_kick = case_block(execute, "case VOTE_KICK:", "case VOTE_MAP:")
     require_before(
         execute_kick,
-        "ParseVotePlayerSlot( voteValue.c_str(), kickClientNum )",
+        "ParseVotePlayerSlot( voteValue.c_str( ), kickClientNum )",
         'va( "kick %d", kickClientNum )',
         "legacy kick execution",
     )

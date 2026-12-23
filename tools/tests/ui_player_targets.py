@@ -112,6 +112,8 @@ struct idMultiplayerGame {
     bool RejectManagedLegacyMutation(const char*)const{return managed;}
     void BeginServerDrop(int){} void EndServerDrop(int){}
     void ClientVoiceMute(int,bool);void ServerHandleVoiceMuting(int,int,int,bool);
+    static bool ArenaTeamsMP() { return false; }
+    void CheckArenaVoteMP() { assert(false); }
     bool VoteKickTargetCurrent()const;void CheckVote();bool AbortInheritedVoteForManagedMatch(){return false;}
     void ClientUpdateVote(int v,int,int,const voteStruct_t&){updates.push_back(v);}
     void ExecuteVote(){++executed;}

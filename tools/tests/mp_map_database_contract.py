@@ -164,7 +164,7 @@ def validate_rotation_and_settings() -> None:
     # The engine asks before it reads the server info, so a map's settings are in it.
     server = body(read(ROOT / "src/framework/async/AsyncServer.cpp"), "void idAsyncServer::ExecuteMapChange( void ) {")
     hook = require(server, 'game->ValidateServerSettings( cvarSystem->GetCVarString( "si_map" )', "idAsyncServer::ExecuteMapChange")
-    rescan = require(server, 'cmdSystem->BufferCommandText( CMD_EXEC_NOW, "rescanSI" );', "idAsyncServer::ExecuteMapChange")
+    rescan = require(server, 'cmdSystem->BufferCommandText( CMD_EXEC_NOW, "rescanSI mapRestart" );', "idAsyncServer::ExecuteMapChange")
     if not hook < rescan:
         raise AssertionError("the map's settings must be applied before the server info is rescanned")
 
