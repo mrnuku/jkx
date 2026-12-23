@@ -1066,3 +1066,11 @@ The two item spawn paths extend the launch handling from 3478b281a. Q4 owns tran
 SetBinaryTravel selects linear motion in Outcast MP and supports authored linear or quarter-wave deceleration elsewhere. Bob uses native periodic extrapolation. Neither mover exposes a consumer asking for arbitrary-time Raven velocity samples. The active contact paths need gravity derivatives. Academy SP also has vehicle audio consumers. Keep trajectory sampling partial. The mover owner should check the half-cosine velocity factor for sine travel, linear-stop velocity exactly at and after the endpoint, and nonlinear start and end samples when a consumer needs them. Outcast MP lacks that nonlinear branch.
 
 Remote presentation remains open. ClientPredictionThink and DeadReckonOrigin can extrapolate linearly without net_syncPhysics, including alternate repeater and flechette grenade definitions. The projectile networking owner should compare first visible flight and post-reflection corrections with packet loss against the server. Check the existing redirection event from 8dbcb22de before extending replication.
+
+### G1 and G2 follow-up qualification
+
+The Release build through 71e28842e produced matching linked and staged game_x64.dll files (SHA-256 6C9B0ACFBFD9093197E21739202FCAA0DFFEA11CAF9740AF4C5FEF83564F88FE). Fresh resolver diagnostics reported no errors in the changed launch and contact translation units or the two gameplay fixture drivers.
+
+Native RBSP and Raven text fixtures passed, including repeated vehicle fields and ordered lists. Retail score parsing yielded 26 Outcast profiles with 11 aliases and 5 bosses, and 24 Academy profiles with 9 aliases and 4 bosses. Combat policy and saber sweep fixtures passed. CheckItemMotion retained (12, 0, -320) for both campaigns and unset mode, selected (0, 0, -800) in both arenas and sampled (10, 4, -40) after 125 ms from (10, 4, 60).
+
+These are deterministic checks. Campaign vehicle activation after reconversion, live low-gravity drops, client flight and reflection remain for grouped validation. The incremental block review covered 19 modified bindings and left no stale entries among 7,775 tracked targets. Full campaign validation remains pending.
