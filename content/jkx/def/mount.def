@@ -143,6 +143,7 @@ entityDef legacy_shot_side_hit {
 
 entityDef legacy_shot_side {
 	"inherit" "emplaced_projectile"
+	"bounce_count" "0"
 	"def_damage" "legacy_shot_side_hit"
 	"velocity" "1300 0 0"
 	"mins" "-4 -4 -4"
@@ -163,6 +164,8 @@ entityDef legacy_shot_rocket_splash {
 
 entityDef legacy_shot_rocket {
 	"inherit" "emplaced_projectile"
+	"mass" "10"
+	"bounce_count" "0"
 	"def_damage" "legacy_shot_rocket_hit"
 	"velocity" "1100 0 0"
 	"mins" "-5 -5 -5"
@@ -178,6 +181,7 @@ entityDef legacy_shot_side_ai0_hit {
 
 entityDef legacy_shot_side_ai0 {
 	"inherit" "emplaced_projectile"
+	"bounce_count" "0"
 	"def_damage" "legacy_shot_side_ai0_hit"
 	"velocity" "1300 0 0"
 	"mins" "-4 -4 -4"
@@ -192,6 +196,7 @@ entityDef legacy_shot_side_ai1_hit {
 
 entityDef legacy_shot_side_ai1 {
 	"inherit" "emplaced_projectile"
+	"bounce_count" "0"
 	"def_damage" "legacy_shot_side_ai1_hit"
 	"velocity" "1300 0 0"
 	"mins" "-4 -4 -4"
@@ -206,6 +211,7 @@ entityDef legacy_shot_side_ai2_hit {
 
 entityDef legacy_shot_side_ai2 {
 	"inherit" "emplaced_projectile"
+	"bounce_count" "0"
 	"def_damage" "legacy_shot_side_ai2_hit"
 	"velocity" "1300 0 0"
 	"mins" "-4 -4 -4"
@@ -226,6 +232,8 @@ entityDef legacy_shot_rocket_ai0_splash {
 
 entityDef legacy_shot_rocket_ai0 {
 	"inherit" "emplaced_projectile"
+	"mass" "10"
+	"bounce_count" "0"
 	"def_damage" "legacy_shot_rocket_ai0_hit"
 	"velocity" "600 0 0"
 	"mins" "-5 -5 -5"
@@ -247,6 +255,8 @@ entityDef legacy_shot_rocket_ai1_splash {
 
 entityDef legacy_shot_rocket_ai1 {
 	"inherit" "emplaced_projectile"
+	"mass" "10"
+	"bounce_count" "0"
 	"def_damage" "legacy_shot_rocket_ai1_hit"
 	"velocity" "600 0 0"
 	"mins" "-5 -5 -5"
@@ -268,6 +278,8 @@ entityDef legacy_shot_rocket_ai2_splash {
 
 entityDef legacy_shot_rocket_ai2 {
 	"inherit" "emplaced_projectile"
+	"mass" "10"
+	"bounce_count" "0"
 	"def_damage" "legacy_shot_rocket_ai2_hit"
 	"velocity" "600 0 0"
 	"mins" "-5 -5 -5"

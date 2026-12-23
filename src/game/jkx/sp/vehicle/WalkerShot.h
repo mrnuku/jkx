@@ -1,7 +1,20 @@
 #pragma once
 #include "../WeaponData.h"
+#include "WalkerDriver.h"
 
 namespace jkx {
+inline void ResetWalkerWeaponSP( idDict &args ) {
+	// G_DriveATST requests the front guns through CG_ChangeWeapon.
+	// Keep the driver's weaponTime independent of the NPC's atkDelay.
+	weaponSwitch_t change;
+	change.Begin( gameLocal.time, 0, false );
+	args.SetBool( "sideGuns", false );
+	args.SetBool( "walkerSideActive", false );
+	args.SetInt( "walkerShotUntil", 0 );
+	args.SetInt( "walkerSwitchPhase", static_cast<int>( change.phase ) );
+	args.SetInt( "walkerSwitchUntil", change.deadline );
+}
+
 // A point shooter and an NPC-driven walker are both nonzero SP entities.
 // WP_ATSTSideFire and WP_ATSTSideAltFire scale their shots by game skill.
 inline idStr WalkerShotSP( int index, bool npc ) {

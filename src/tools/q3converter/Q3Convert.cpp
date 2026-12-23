@@ -16645,6 +16645,16 @@ static bool BindCharacterMaterials( assetSet_t &assets, const glmView_t &mesh, c
 	return true;
 }
 
+static const char *ActorSurfaceShader( glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin, bool walker ) {
+	// Outcast SP_misc_atst_drivable explicitly enables the underside when
+	// the hatch opens. Keep its authored name and let the seat suppress it
+	// while occupied. Skin directives and all other hidden geometry still apply.
+	if ( walker && !idStr::Icmp( surface.name, "head_hatchcover_off" ) ) {
+		surface.flags &= ~2u;
+	}
+	return RavenSurfaceShader( surface, skin );
+}
+
 static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, const char *skinMember, const char *stem,
 								   uint64_t held, idList<idStr> &native, idList<const char *> &materials,
 								   idList<idStr> &owned, bool actorFill, const char *hiddenSurface,
@@ -16672,6 +16682,8 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 	materials.SetNum( mesh.SurfaceCount( ) );
 	idList<idStr> sourceNames;
 	sourceNames.SetNum( mesh.SurfaceCount( ) );
+	const bool walker = !outputNamespace.academy && !idStr::Icmp( stem, "legacy_atst_default" ) &&
+						!idStr::Icmp( skinMember, "models/players/atst/model_default.skin" );
 	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
 		glmSurface_t surface;
 		if ( !mesh.ReadSurface( i, surface ) ) {
@@ -16681,7 +16693,7 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 		if ( hiddenSurface != NULL && idStr::Icmp( surface.name, hiddenSurface ) == 0 ) {
 			continue;
 		}
-		const char *shader = RavenSurfaceShader( surface, skin );
+		const char *shader = ActorSurfaceShader( surface, skin, walker );
 		if ( shader == NULL ) {
 			continue;
 		}
@@ -16761,7 +16773,7 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 			if ( !mesh.ReadSurface( i, surface ) ) {
 				return false;
 			}
-			const char *shader = RavenSurfaceShader( surface, skin );
+			const char *shader = ActorSurfaceShader( surface, skin, walker );
 			if ( !shader || !archiveView_t::Normalize( shader, normalized ) ||
 				 !RecordModelRemaps( sourceNames[ i ], materials[ i ], work ) ||
 				 ( !SameRemapShader( normalized, sourceNames[ i ] ) &&

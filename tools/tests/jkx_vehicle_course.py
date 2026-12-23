@@ -198,14 +198,14 @@ def components(q4, title, restore):
                 "set g_skill 1", f"devmap {title}/vehicle_course", "waitMsec 1200",
                 f'spawn {profile} name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
                 "waitMsec 450", "setviewpos -2500 -768 350 89 0 0", "waitMsec 550", "openq4_testInput 160 use",
-                "waitMsec 500", "openq4_testInput 32 impulse 14", "waitMsec 250",
+                "waitMsec 500", "openq4_testInput 32 impulse 14", "waitMsec 600",
                 "damage ride 40 damage_moverCrush r_gun", "openq4_testInput 48 attack", "waitMsec 1000",
                 "damage ride 1 damage_moverCrush r_gun", "waitMsec 200"]
     if restore:
         commands += ["saveGame course_arm", "wait 15", "loadGame course_arm", "waitMsec 300"]
     commands += ["openq4_testInput 48 attack", "waitMsec 1000", "openq4_testInput 48 zoom", "waitMsec 1000",
                  "damage ride 41 damage_moverCrush l_gun", "waitMsec 200", "openq4_testInput 48 zoom",
-                 "waitMsec 1000", "openq4_testInput 32 impulse 14", "waitMsec 250",
+                 "waitMsec 1000", "openq4_testInput 32 impulse 14", "waitMsec 600",
                  "openq4_testInput 48 attack", "waitMsec 500", "quit"]
     log = run_course(q4, "vehicle-course-components-" + title, commands)
     if restore and ("loading a v" not in log or "could not restore saved state" in log):
@@ -215,11 +215,11 @@ def components(q4, title, restore):
     print(title, events, shots)
     if [(name, amount) for name, amount, mask in events] != [("head_concussion_charger", "41"), ("head_light_blaster_cann", "41")]:
         raise RuntimeError(f"Walker damage boundary failed {events}")
-    # The occupied Academy walker also hides head_hatchcover.
+    # Each occupied walker also hides head_hatchcover.
     masks = [int(event[2], 16) for event in events]
     if masks[0] & masks[1] != masks[0] or (masks[0] ^ masks[1]).bit_count() != 1:
         raise RuntimeError(f"Second component must add one persistent mask bit {events}")
-    if masks[1].bit_count() != (3 if title == "jk3" else 2) or shots != ["3", "4", "1"]:
+    if masks[1].bit_count() != 3 or shots != ["3", "4", "1"]:
         raise RuntimeError(f"Walker component state failed {events} {shots}")
 
 
@@ -1043,6 +1043,10 @@ def run(q4, family, restore, destroy, hud, fire, turbo=False):
         at = commands.index("openq4_viewReport")
         commands[at:at] = ["openq4_testInput 160 use", "waitMsec 500",
                            "setviewpos -2500 -768 350 89 0 0", "waitMsec 550"]
+    if family == "walker":
+        # Hidden pilots wait 1500 ms even without a visible boarding clip.
+        at = commands.index("openq4_testInput 160 use") + 1
+        commands[at:at+1] = ["waitMsec 1650", "openq4_testInput 100 jump", "waitMsec 400"]
     if legacy and fire:
         at = commands.index("waitMsec 1200") + 1
         commands[at:at] = ["give weapons", "give ammo"]
@@ -1055,14 +1059,14 @@ def run(q4, family, restore, destroy, hud, fire, turbo=False):
             # Exercise the entire salvo after boarding and rising to the hover plane.
             commands[at:at] = ["waitMsec 550", "weapon 0"]
         if legacy:
-            commands[at+2:at+2] = ["openq4_testInput 250 zoom", "waitMsec 350", "openq4_testInput 32 impulse 14", "waitMsec 250",
+            commands[at+2:at+2] = ["openq4_testInput 250 zoom", "waitMsec 350", "openq4_testInput 32 impulse 14", "waitMsec 600",
                                    "openq4_testInput 240 attack", "waitMsec 500", "openq4_testInput 240 zoom", "waitMsec 350"]
         elif family == "walker":
             commands[at+2:at+2] = ["openq4_testInput 250 zoom", "waitMsec 350"]
     if destroy:
         if legacy:
             raise ValueError("This ejection test requires a configurable mount")
-        at = commands.index("openq4_testInput 100 jump")
+        at = len(commands) - 4
         commands[at:] = ["set bse_debug 1", "damage ride 10000"]
         if restore and not animal:
             commands.extend(["waitMsec 600", "saveGame course_dying", "wait 15", "loadGame course_dying"])
@@ -1071,6 +1075,9 @@ def run(q4, family, restore, destroy, hud, fire, turbo=False):
         at = commands.index("waitMsec 2600")
         commands[at:at+1] = ["waitMsec 1400", "saveGame course_driver", "wait 15",
                               "loadGame course_driver", "wait 3", "openq4_testInput 1000 run forward 127", "waitMsec 1200"]
+    if family == "walker" and not destroy:
+        # Jump must leave the pilot seated. Normal exit is Use.
+        commands[-4] = "openq4_testInput 100 use"
     if hud and (restore or destroy):
         raise ValueError("Capture the HUD on the normal drive only")
     if hud:

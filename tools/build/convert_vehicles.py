@@ -37,13 +37,24 @@ def stage(base, run, outcast=False):
         command = ["+jkxQ3Convert", "walker-model", str(base), "+quit"]
         return native_campaign_batch(run, "walker-model", command, "jkxQ3Convert: campaign output def/jk2_walker.def")
 
+    def outcast_mesh():
+        stem = "legacy_atst_default"
+        mesh = game / f"models/jk2/{stem}.md5mesh"
+        run(stem, ["+jkxQ3Convert", "skeletal-skin", str(base), "models/players/atst/model.glm",
+                   "models/players/atst/atst.gla", "models/players/atst/model_default.skin", stem,
+                   "actor-fill", "+quit"])
+        keys = set()
+        collect_mesh(game, installed, keys, mesh, stem, "jk2")
+        keys.update(walker_model())
+        return sorted(keys)
+
     if receipt.exists():
         previous = json.loads(receipt.read_text())
         for key, digest in previous.items():
             if sha256((installed / key).read_bytes()).hexdigest() != digest:
                 raise ValueError(f"Modified vehicle output {key}")
         if outcast:
-            keys = walker_model()
+            keys = outcast_mesh()
         else:
             outputs = campaign_assets(base, run, "vehicles")
             if sorted(outputs) != ["def/jk3_vehicle_data.def", "jobs/vehicles.txt"]:
@@ -58,15 +69,7 @@ def stage(base, run, outcast=False):
         print("Verified", len(previous), "installed files")
         return
     if outcast:
-        stem = "legacy_atst_default"
-        mesh = game / f"models/jk2/{stem}.md5mesh"
-        if not mesh.exists():
-            run(stem, ["+jkxQ3Convert", "skeletal-skin", str(base), "models/players/atst/model.glm",
-                       "models/players/atst/atst.gla", "models/players/atst/model_default.skin", stem,
-                       "actor-fill", "+quit"])
-        keys = set()
-        collect_mesh(game, installed, keys, mesh, stem, "jk2")
-        keys.update(walker_model())
+        keys = outcast_mesh()
     else:
         plan, = campaign_assets(base, run, "vehicle-plan")
         keys = set()

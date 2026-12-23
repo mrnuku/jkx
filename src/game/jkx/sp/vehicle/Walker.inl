@@ -5,6 +5,8 @@
 #include "../../ai/Jedi.h"
 #include "../../ai/SightGrid.h"
 #include "../../ai/StormtrooperTactics.h"
+#include "../../force/Powers.h"
+#include "../../force/Speed.h"
 #include "../../gamesys/Timer.h"
 #include "../../jk3sp/ai/Spawn.h"
 #include "../../weapon/SaberBlade.h"
@@ -52,6 +54,51 @@ void jkxMount::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 			}
 		}
 	}
+}
+
+void jkxMount::UpdateDriverATST( idActor &driver, int buttons, const idVec3 &aim ) {
+	const bool			selected = spawnArgs.GetBool( "sideGuns" );
+	bool				side	 = spawnArgs.GetBool( "walkerSideActive" );
+	jkx::weaponSwitch_t change;
+	change.phase	= static_cast<jkx::weaponSwitchPhase_t>( spawnArgs.GetInt( "walkerSwitchPhase" ) );
+	change.deadline = spawnArgs.GetInt( "walkerSwitchUntil" );
+	const jkx::weaponSwitchPhase_t previous = change.phase;
+	const bool					   ready =
+		jkx::WalkerBankReadySP( change, side, selected, gameLocal.time, spawnArgs.GetInt( "walkerShotUntil" ),
+								GetGameTitle( ) == jkx::GAME_JK3 );
+	if ( change.phase != previous ) {
+		spawnArgs.SetBool( "walkerSideActive", side );
+		spawnArgs.SetInt( "walkerSwitchPhase", static_cast<int>( change.phase ) );
+		spawnArgs.SetInt( "walkerSwitchUntil", change.deadline );
+	}
+	if ( !ready || !( buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) || driver.health <= 0 ) {
+		return;
+	}
+	const bool alternate = ( buttons & BUTTON_ZOOM ) != 0;
+	if ( !jkx::ConsumeWalkerShotSP( driver, side, alternate ) ) {
+		spawnArgs.SetInt( "walkerShotUntil", gameLocal.time + 500 );
+		if ( driver.IsType( idPlayer::Type ) ) {
+			// EV_NOAMMO runs the rider's normal selection debounce and bank toggle.
+			static_cast<idPlayer &>( driver ).SelectReplacementSP( -1 );
+		}
+		return;
+	}
+	// PM_Weapon charges time and ammo before FireWeapon can discover that
+	// the selected side cannon has been shot off.
+	const idDict *data =
+		jkx::ArsenalDataSP( jkx::GameVariant( GetGameTitle( ), false ), side ? "wp_atst_side" : "wp_atst_main" );
+	const int delay	   = data ? Max( 0, data->GetInt( alternate ? "source_altfiretime" : "source_firetime" ) ) : -1;
+	int		  interval = jkx::WalkerRefireSP( side, alternate, delay );
+	if ( driver.IsType( idPlayer::Type ) ) {
+		const float scale = cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( );
+		interval =
+			jkx::WalkerShotTimeSP( interval, scale, GetGameTitle( ) == jkx::GAME_JK3,
+								   jkx::SpeedActive( gameLocal.time, driver.spawnArgs.GetInt( "force_speed_until" ) ),
+								   jkx::ActiveRank( driver, jkx::campaignPower_t::Rage ) > 0,
+								   driver.spawnArgs.GetBool( "script_player_locked" ) );
+	}
+	spawnArgs.SetInt( "walkerShotUntil", gameLocal.time + interval );
+	FireATST( &driver, jkx::WalkerBarrelSP( side, alternate ), aim );
 }
 
 bool jkxMount::FireATST( idEntity *owner, int index, const idVec3 &aim ) {

@@ -1,4 +1,5 @@
 #pragma once
+#include "../../weapon/Switch.h"
 
 class idActor;
 
@@ -29,5 +30,39 @@ constexpr bool WalkerFirstPersonSP( bool academy, bool ownsGun, bool autoFirst )
 
 constexpr bool WalkerAmmoAvailableSP( int reserve, int cost ) {
 	return reserve == -1 || reserve >= cost;
+}
+
+// CLASS_ATST suppresses the ordinary gun poses, but both PM_Weapon paths
+// still run the drop and raise timers and sample the latest bank at drop end.
+constexpr bool WalkerBankReadySP( weaponSwitch_t &change, bool &active, bool selected, int now, int nextShot,
+								  bool academy ) {
+	if ( selected != active ) {
+		change.Begin( now, nextShot, false, !academy );
+	}
+	if ( change.FinishDrop( now, !academy ) ) {
+		active = selected;
+		return false;
+	}
+	// Raising returns to idle and consumes this command in both campaigns.
+	const bool idle = change.phase == weaponSwitchPhase_t::Ready;
+	return change.Ready( now ) && idle && now >= nextShot;
+}
+
+constexpr int WalkerBarrelSP( bool side, bool alternate ) {
+	return ( side ? 3 : 1 ) + ( alternate ? 1 : 0 );
+}
+
+constexpr int WalkerRefireSP( bool side, bool alternate, int delay ) {
+	if ( delay < 0 ) {
+		return side ? ( alternate ? 1000 : 400 ) : ( alternate ? 150 : 200 );
+	}
+	return delay <= 10000 ? delay : 0;
+}
+
+// PM_Weapon compensates slowed game time only on a paid shot. Academy's
+// second branch also accepts a script-locked player and an active Rage.
+constexpr int WalkerShotTimeSP( int delay, float scale, bool academy, bool speed, bool rage, bool locked ) {
+	const bool compensate = academy ? speed || rage : speed && !locked;
+	return compensate && scale > 0.0f && scale < 1.0f ? int( delay * scale ) : delay;
 }
 } // namespace jkx

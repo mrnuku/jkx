@@ -2,6 +2,12 @@
 #include "../../mp/Player.h"
 #include "../../vehicle/Boarding.h"
 #include "../../vehicle/Mount.h"
+#include "../../vehicle/WalkerPose.h"
+
+static bool ArenaWalker( const jkxMount &mount ) {
+	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && mount.GetGameTitle( ) == jkx::GAME_JK3 &&
+		   mount.ConfiguredWalker( );
+}
 
 bool jkxMount::OwnsSeatMP( const idActor &driver ) const {
 	if ( !driver.IsType( jkxMultiplayerPlayer::Type ) ) {
@@ -68,7 +74,6 @@ void jkxMount::WriteToSnapshot( idBitMsgDelta &msg ) const {
 
 void jkxMount::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	rvVehicleAnimated::ReadFromSnapshot( msg );
-	viewAxis		   = viewAngles.ToMat3( );
 	const int incoming = msg.ReadLong( );
 	const int life	   = msg.ReadLong( );
 	if ( incoming != pilotSpawnId || life != pilotLife ) {
@@ -92,6 +97,34 @@ void jkxMount::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	boardingStart = msg.ReadLong( );
 	spawnArgs.SetInt( "boardingUntil", msg.ReadLong( ) );
 	spawnArgs.SetBool( "vehFlying", msg.ReadBits( 1 ) != 0 );
+	if ( ArenaWalker( *this ) ) {
+		viewAxis = jkx::WalkerPoseJK3( animator, viewAngles );
+		if ( health > 0 ) {
+			// A remote pilot's walk button isn't in the mount snapshot.
+			const float maximum = spawnArgs.GetFloat( "veh_speedMax" );
+			jkx::WalkerGaitJK3( animator, speed, maximum, speed <= maximum * 0.275f, pilotSpawnId != 0 );
+		}
+	} else {
+		viewAxis = viewAngles.ToMat3( );
+	}
+	UpdateVisuals( );
+}
+
+// Only the local player's SetInput path steps the walker. Snapshot entities
+// can tick in either order, and a corrected command must be replayed again.
+void jkxMount::PredictWalkerJK3MP( ) {
+	if ( !gameLocal.isClient || !ArenaWalker( *this ) || GetNumPositions( ) != 1 || health <= 0 || IsFrozen( ) ||
+		 !IsMovementEnabled( ) || vfl.scripted || gameLocal.time < spawnArgs.GetInt( "boardingUntil" ) ) {
+		return;
+	}
+	const rvVehiclePosition &seat  = *GetPosition( 0 );
+	idActor					*pilot = seat.GetDriver( );
+	if ( !seat.fl.inputValid || !pilot || pilot != gameLocal.GetLocalPlayer( ) || !OwnsSeatMP( *pilot ) ||
+		 pilot->GetVehicleController( ).GetVehicle( ) != this || pilot->GetBindMaster( ) != this ) {
+		return;
+	}
+	ProcessWalkerJK3MP( seat );
+	RunPhysics( );
 	UpdateVisuals( );
 }
 

@@ -5,6 +5,7 @@
 #include "../../Projectile.h"
 #include "Boarding.h"
 #include "Hull.inl"
+#include "WalkerPose.inl"
 #include "../movement/ImpactBrush.inl"
 #include "../sp/WeaponSelection.h"
 #include "../sp/vehicle/WalkerShot.h"
@@ -14,6 +15,7 @@
 #include "../weapon/WeaponFire.h"
 #include "../weapon/WeaponSaber.h"
 #include "../jk3sp/vehicle/Movement.h"
+#include "../jk3sp/vehicle/Walker.h"
 #include "../jk3sp/vehicle/Front.h"
 #include "../sp/Roll.h"
 #include "../entity/SeveredLimb.h"
@@ -28,6 +30,24 @@ EVENT( EV_MountTransfer, jkxMount::Event_Transfer )
 EVENT( EV_Activate, jkxMount::Event_Mount )
 EVENT( EV_MountDeathUpdate, jkxMount::Event_DeathUpdate )
 END_CLASS
+
+bool jkxMount::ConfiguredWalker( ) const {
+	return !spawnArgs.GetBool( "legacy_walker" ) && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_WALKER" );
+}
+
+void jkxMount::LimitWalkerView( idPlayer &pilot ) const {
+	if ( !ConfiguredWalker( ) ) {
+		return;
+	}
+	// PM_VehicleViewAngles leaves pilot yaw free. Correct the input
+	// delta along with pitch so reversing the mouse takes effect at once.
+	const float limit  = spawnArgs.GetFloat( "veh_lookPitch" );
+	idAngles	angles = pilot.viewAngles;
+	if ( limit > 0 && !( gameLocal.isMultiplayer && limit == 1 ) && idMath::Fabs( angles.pitch ) > limit ) {
+		angles.pitch = idMath::ClampFloat( -limit, limit, angles.pitch );
+		pilot.SetViewAngles( angles );
+	}
+}
 
 void jkxMount::Spawn( ) {
 	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
@@ -83,8 +103,12 @@ void jkxMount::Spawn( ) {
 		spawnArgs.SetVector( "animalGoal", physicsObj.GetOrigin( ) );
 		spawnArgs.SetInt( "investigateDebounceTime", gameLocal.time + 2000 + gameLocal.random.RandomInt( 4001 ) );
 	}
-	if ( legacy && !spawnArgs.GetBool( "autonomous" ) ) {
-		SetWalkerHatch( true );
+	if ( ConfiguredWalker( ) ) {
+		jkx::WalkerGaitJK3( animator, 0, spawnArgs.GetFloat( "veh_speedMax" ), false, false );
+		return;
+	}
+	if ( legacy ) {
+		SetWalkerHatch( !spawnArgs.GetBool( "autonomous" ) );
 		return;
 	}
 	animator.CycleAnim( ANIMCHANNEL_ALL, animator.GetAnim( "idle" ), gameLocal.time, 0 );
@@ -120,7 +144,7 @@ void jkxMount::SetWalkerHatch( bool open ) {
 		if ( !surface ) {
 			break;
 		}
-		if ( !idStr::Icmp( surface, "head_hatchcover" ) ) {
+		if ( !idStr::Icmp( surface, "head_hatchcover" ) || !idStr::Icmp( surface, "head_hatchcover_off" ) ) {
 			if ( open ) {
 				renderEntity.suppressSurfaceMask &= ~( 1u << i );
 			} else {
@@ -133,6 +157,36 @@ void jkxMount::SetWalkerHatch( bool open ) {
 }
 
 bool jkxMount::FindClearExitPoint( int pos, idVec3 &origin, idMat3 &axis ) const {
+	if ( pos == 0 && ConfiguredWalker( ) ) {
+		const rvVehiclePosition *seat  = GetPosition( pos );
+		const idActor			*pilot = seat ? seat->GetDriver( ) : NULL;
+		if ( !pilot ) {
+			return false;
+		}
+		// VEH_TryEject uses the two hull diagonals plus a walker allowance.
+		// The driver is bound at the hull origin. Sweep past the shell,
+		// then check the destination against the shell as well.
+		const idPhysics *body	= pilot->GetPhysics( );
+		const idVec3	&start	= body->GetOrigin( );
+		const float		 radius = physicsObj.GetBounds( )[ 1 ].ToVec2( ).Length( );
+		const float		 rider =
+			gameLocal.isMultiplayer ? idVec2( 15, 15 ).Length( ) : body->GetBounds( )[ 1 ].ToVec2( ).Length( );
+		axis = idAngles( 0, viewAngles.yaw, 0 ).ToMat3( );
+		// Rear is first for Use. Raven's bottom case supplies no vector.
+		const idVec3 directions[] = { -axis[ 0 ], axis[ 2 ], axis[ 1 ], -axis[ 1 ], axis[ 0 ] };
+		for ( const idVec3 &direction : directions ) {
+			const idVec3 end = start + direction * ( ( radius + rider ) * 1.2f );
+			trace_t		 trace;
+			gameLocal.Translation( this, trace, start, end, body->GetClipModel( ), mat3_identity, MASK_PLAYERSOLID,
+								   this, pilot );
+			if ( trace.fraction == 1.0f &&
+				 !gameLocal.Contents( pilot, end, body->GetClipModel( ), mat3_identity, MASK_PLAYERSOLID, pilot ) ) {
+				origin = end;
+				return true;
+			}
+		}
+		return false;
+	}
 	if ( !spawnArgs.GetBool( "legacy_walker" ) || pos != 0 ) {
 		return rvVehicleAnimated::FindClearExitPoint( pos, origin, axis );
 	}
@@ -183,13 +237,19 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 		pilotLife	 = static_cast<jkxMultiplayerPlayer *>( driver )->MountLifeMP( );
 	} else if ( added >= 0 && spawnArgs.GetBool( "legacy_walker" ) ) {
 		SetWalkerHatch( false );
-		spawnArgs.SetBool( "sideGuns", false );
+		jkx::ResetWalkerWeaponSP( spawnArgs );
 	} else if ( added >= 0 && GetPosition( 0 )->fl.driverVisible && spawnArgs.GetInt( "veh_numHands" ) == 2 &&
 				driver->IsType( idPlayer::Type ) && driver->GetGameTitle( ) == jkx::GAME_JK3 ) {
 		// Board grants WP_NONE, keeping only a carried blaster or saber.
 		const jkx::weapon_t held = jkxWeaponFire::Equipped( *driver );
 		spawnArgs.SetInt( "riderWeapon",
 						  held == jkx::weapon_t::WP_SABER ? 1 : ( held == jkx::weapon_t::WP_BLASTER ? 3 : 0 ) );
+	}
+	if ( added >= 0 && ConfiguredWalker( ) ) {
+		// WalkerNPC::Board delays control even though the pilot is hidden
+		// and has no visible rider clip to supply a boarding duration.
+		spawnArgs.SetInt( "boardingUntil", gameLocal.time + 1500 );
+		jkx::WalkerGaitJK3( animator, 0, spawnArgs.GetFloat( "veh_speedMax" ), false, true );
 	}
 	if ( added >= 0 ) {
 		PlayMountSound( *this, "snd_soundLoop", SND_CHANNEL_AMBIENT );
@@ -304,7 +364,7 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	spawnArgs.Delete( "slideBraking" );
 	spawnArgs.Delete( "lastSlideMove" );
 	spawnArgs.Delete( "speederYawDelta" );
-	if ( spawnArgs.GetFloat( "veh_hoverHeight" ) > 0 ) {
+	if ( ConfiguredWalker( ) || spawnArgs.GetFloat( "veh_hoverHeight" ) > 0 ) {
 		viewAngles.pitch = 0;
 	}
 	spawnArgs.Delete( "strafeTime" );
@@ -314,8 +374,15 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	viewAxis		= viewAngles.ToMat3( );
 	spawnArgs.Delete( "boardingUntil" );
 	spawnArgs.Delete( "boardingVelocity" );
-	if ( health > 0 && !vfl.scripted ) {
-		animator.CycleAnim( ANIMCHANNEL_ALL, animator.GetAnim( "idle" ), gameLocal.time, 100 );
+	if ( health > 0 && !vfl.scripted && !legacy ) {
+		if ( ConfiguredWalker( ) ) {
+			if ( gameLocal.isMultiplayer ) {
+				viewAxis = jkx::WalkerPoseJK3( animator, viewAngles );
+			}
+			jkx::WalkerGaitJK3( animator, 0, spawnArgs.GetFloat( "veh_speedMax" ), false, false );
+		} else {
+			animator.CycleAnim( ANIMCHANNEL_ALL, animator.GetAnim( "idle" ), gameLocal.time, 100 );
+		}
 	}
 	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "mount %d %s released force=%d\n", gameLocal.time, GetName( ), force );
@@ -332,7 +399,7 @@ bool jkxMount::GetNominalShotRay( idVec3 &start, idVec3 &direction ) {
 		return false;
 	}
 	if ( spawnArgs.GetBool( "legacy_walker" ) ) {
-		const int index = spawnArgs.GetBool( "sideGuns" ) ? 3 : 1;
+		const int index = spawnArgs.GetBool( "walkerSideActive" ) ? 3 : 1;
 		idVec3	  offset;
 		if ( spawnArgs.GetInt( va( "armDamage%d", index ) ) > 40 || !TagPoint( va( "muzzle%d", index ), offset ) ) {
 			return false;
@@ -771,7 +838,7 @@ void jkxMount::RunPrePhysics( ) {
 		AttachRiders( );
 		return;
 	}
-	// Academy G_Vehicle rider jump. Walkers retain the native delayed exit.
+	// Academy walkers release on Use. Only visible riders can jump off here.
 	if ( !gameLocal.isMultiplayer && seat->fl.driverVisible && seat->mInputCmd.upmove > 0 && !IsLocked( ) &&
 		 health > 0 ) {
 		seat->mInputCmd.upmove = 0;
@@ -816,17 +883,7 @@ void jkxMount::RunPrePhysics( ) {
 	}
 	if ( legacy ) {
 		DriveATST( input, seat->mInputAngles );
-		if ( seat->mInputCmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) &&
-			 gameLocal.time >= spawnArgs.GetInt( "atkDelay" ) ) {
-			const bool alt	= ( seat->mInputCmd.buttons & BUTTON_ZOOM ) != 0;
-			const bool side = spawnArgs.GetBool( "sideGuns" );
-			if ( !jkx::ConsumeWalkerShotSP( *seat->GetDriver( ), side, alt ) ) {
-				spawnArgs.SetInt( "atkDelay", gameLocal.time + 500 );
-			} else if ( FireATST( seat->GetDriver( ), ( side ? 3 : 1 ) + ( alt ? 1 : 0 ),
-								  seat->mInputAngles.ToForward( ) ) ) {
-				spawnArgs.SetInt( "atkDelay", gameLocal.time + ( side ? ( alt ? 1000 : 400 ) : ( alt ? 150 : 200 ) ) );
-			}
-		}
+		UpdateDriverATST( *seat->GetDriver( ), seat->mInputCmd.buttons, seat->mInputAngles.ToForward( ) );
 	} else {
 		ProcessMoveCommandsJK3( *seat );
 		AttachRiders( );
@@ -964,7 +1021,38 @@ void jkxMount::MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity 
 	physicsObj.SetLinearVelocity( velocity );
 }
 
+#include "../jk3mp/vehicle/Walker.inl"
+
 void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
+	if ( ConfiguredWalker( ) ) {
+		if ( gameLocal.isMultiplayer ) {
+			ProcessWalkerJK3MP( seat );
+		} else {
+			const usercmd_t &input	  = seat.mInputCmd;
+			const float		 seconds  = MS2SEC( gameLocal.GetMSec( ) );
+			const float		 modifier = seconds * 60.0f;
+			const float		 maximum  = spawnArgs.GetFloat( "veh_speedMax" );
+			const bool		 walking  = !( input.buttons & BUTTON_RUN );
+			if ( seat.GetDriver( )->IsType( idPlayer::Type ) ) {
+				viewAngles.yaw	 = seat.mInputAngles.yaw;
+				viewAngles.pitch = seat.mInputAngles.pitch;
+			} else {
+				viewAngles.yaw +=
+					jkx::WalkerTurnJK3SP( speed, spawnArgs.GetBool( "veh_turnWhenStopped" ),
+										  spawnArgs.GetFloat( "veh_turningSpeed" ), modifier, input.rightmove );
+			}
+			viewAxis = viewAngles.ToMat3( );
+			speed	 = jkx::WalkerSpeedJK3SP(
+				speed, input.forwardmove, spawnArgs.GetFloat( "veh_acceleration" ) * modifier,
+				spawnArgs.GetFloat( "veh_decelIdle" ) * modifier, spawnArgs.GetFloat( "veh_speedIdle" ),
+				spawnArgs.GetFloat( "veh_speedMin" ), maximum, walking );
+			// SP aims the model in pitch, but PM_VehicleMove builds a flat wish direction.
+			physicsObj.UseFlyMove( false );
+			physicsObj.SetDelta( idAngles( 0, viewAngles.yaw, 0 ).ToForward( ) * speed * seconds );
+			jkx::WalkerGaitJK3( animator, speed, maximum, walking, true );
+		}
+		return;
+	}
 	const usercmd_t &cmd		  = seat.mInputCmd;
 	const float		 seconds	  = MS2SEC( gameLocal.GetMSec( ) );
 	const float		 timeModifier = seconds * 60.0f;
