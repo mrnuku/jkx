@@ -2,6 +2,7 @@
 
 ## Campaign movement and multiplayer
 
+- Multiplayer bots form squads, send help to wounded teammates and switch CTF assignments when flags change hands.
 - Flag defenders can hold camp positions and Jedi Master bots chase the saber as it changes hands. Bots also respond to saber locks and incoming explosives.
 - Arena bots now check their footing before closing for melee, hold charged shots when a friend crosses their aim and look for places to plant traps. Academy bots can use both sizes of medpac.
 - Multiplayer bots now listen for footsteps and Force powers, remember attackers behind cover and interrupt chat when they spot an enemy. Mind Trick breaks pursuit at different ranges in Outcast and Academy.

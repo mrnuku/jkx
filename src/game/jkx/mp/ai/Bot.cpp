@@ -8,7 +8,7 @@
 #include "../../weapon/WeaponRocket.h"
 #include "../../jk2mp/ai/BotPersonality.h"
 #include "BotSaber.h"
-#include "../../jk3mp/ai/BotTeam.h"
+#include "BotTeam.h"
 #include "../../weapon/WeaponThermal.h"
 #include "Bot.h"
 #include "BotFrame.h"
@@ -156,7 +156,8 @@ void jkxBot::BotDamageNotification( jkxMultiplayerPlayer &victim, idEntity *atta
 }
 
 void jkxBot::Reset( ) {
-	*this = jkxBot( );
+	jkxBot fresh;
+	*this = fresh;
 }
 
 void jkxBot::BeginFrame( usercmd_t &cmd ) {
@@ -433,6 +434,8 @@ static int BotTryAnotherWeapon( const jkxMultiplayerPlayer &self, int weapon ) {
 	return -1;
 }
 
+#include "BotSquad.inl"
+
 bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, float skill, idAngles &angles,
 							usercmd_t &cmd ) {
 	jkxBot				 &state	   = jkxBot::ForClient( self.entityNumber );
@@ -443,7 +446,9 @@ bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, f
 	idPlayer   *previous	  = state.targetId != -1 && last.SetSpawnId( state.targetId ) ? last.GetEntity( ) : NULL;
 	const float priorDistance = previous ? state.enemyDistance : idMath::INFINITY;
 	idVec3		aim;
+	CommanderBotAI( self, state );
 	jkxMultiplayerPlayer *enemy = jkxBotCombat::ScanForEnemies( self, state, reaction, aim );
+	BotScanForLeader( self, state );
 	if ( BotAcceptDuelJK3MP( self, state, enemy, cmd ) ) {
 		state.typing = false;
 		return true;
@@ -545,8 +550,8 @@ void jkxBot::CheckForFriendInLOF( jkxMultiplayerPlayer &self, usercmd_t &cmd ) {
 	const int  held		 = BotChargeButtonMP( self );
 	const bool primary	 = held == BUTTON_ATTACK;
 	const bool alternate = held == BUTTON_ZOOM;
-	const bool firing	 = jkx::BotFiringJK3( ( cmd.buttons & BUTTON_ATTACK ) != 0, primary ) ||
-						   jkx::BotFiringJK3( ( cmd.buttons & BUTTON_ZOOM ) != 0, alternate );
+	const bool firing	 = jkx::BotFiringMP( ( cmd.buttons & BUTTON_ATTACK ) != 0, primary ) ||
+						   jkx::BotFiringMP( ( cmd.buttons & BUTTON_ZOOM ) != 0, alternate );
 	if ( !firing && !gameLocal.IsTeamGame( ) ) {
 		return;
 	}
@@ -587,11 +592,11 @@ void jkxBot::CheckForFriendInLOF( jkxMultiplayerPlayer &self, usercmd_t &cmd ) {
 		return;
 	}
 	const int power =
-		jkx::BotTeamPowerJK3( other->health, static_cast<jkxMultiplayerPlayer *>( other )->BotState( ).forcePower,
-							  self.BotState( ).forcePower, self.ForceRank( "force_team_heal_level" ),
-							  self.ForceRank( "force_team_force_level" ) );
-	if ( power ) {
-		forceSelection = power == jkx::teamHealImpulse ? jkx::forceLoadout_t::TeamHeal : jkx::forceLoadout_t::TeamForce;
+		jkx::BotTeamPowerMP( other->health, static_cast<jkxMultiplayerPlayer *>( other )->BotState( ).forcePower,
+							 self.BotState( ).forcePower, self.ForceRank( "force_team_heal_level" ),
+							 self.ForceRank( "force_team_force_level" ) );
+	if ( power >= 0 ) {
+		forceSelection = power;
 		cmd.buttons |= BUTTON_FORCE;
 	}
 }

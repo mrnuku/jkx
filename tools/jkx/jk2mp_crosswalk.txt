@@ -423,13 +423,13 @@ WaitingForNow U - No verified FFA equivalent assigned.
 BotGetWeaponRange P ai.GetIdealDestination Maps inventory slots to melee, medium and long separation distances.
 BotIsAChickenWuss D ai.GetIdealDestination Apply map, Master, hold, health and weapon gates before native route selection.
 GetNearestBadThing P route.GetNearestBadThing Native PVS and sight gate FFA splash hazards and hostile sentries. Owner retaliation and projectile pushing are separate combat decisions.
-BotDefendFlag U - No verified FFA equivalent assigned.
-BotGetEnemyFlag U - No verified FFA equivalent assigned.
-BotGetFlagBack U - No verified FFA equivalent assigned.
-BotGuardFlagCarrier U - No verified FFA equivalent assigned.
-BotGetFlagHome U - No verified FFA equivalent assigned.
-GetNewFlagPoint U - No verified FFA equivalent assigned.
-CTFTakesPriority U - No verified FFA equivalent assigned.
+BotDefendFlag P route.CTFTakesPriority Shared role destination through native flag state. Live traversal pending.
+BotGetEnemyFlag P route.CTFTakesPriority Shared role destination through native flag state. Live traversal pending.
+BotGetFlagBack P route.CTFTakesPriority Shared role destination through native flag state. Live traversal pending.
+BotGuardFlagCarrier P route.CTFTakesPriority Shared role destination through native flag state. Live traversal pending.
+BotGetFlagHome P route.CTFTakesPriority Shared role destination through native flag state. Live traversal pending.
+GetNewFlagPoint D route.GetNewFlagPoint Find a visible waypoint near the dropped flag.
+CTFTakesPriority D route.CTFTakesPriority Arbitrate role, weapon gathering and carrier changes before ordinary pursuit.
 EntityVisibleBox U - No verified FFA equivalent assigned.
 Saga_TargetClosestObjective U - No verified FFA equivalent assigned.
 Saga_DefendFromAttackers U - No verified FFA equivalent assigned.
@@ -440,11 +440,11 @@ JMTakesPriority D route.JMTakesPriority Seek the holder or a loose saber in this
 BotHasAssociated P route.BotHasAssociated Filters hidden items, ownership and ammo. Item thresholds need comparison.
 GetBestIdleGoal P route.GetBestIdleGoal Scores eligible items against trail cost. Camper type 2 skips random roaming. Native fallback selection differs.
 GetIdealDestination P ai.GetIdealDestination Preserve item retreat during the direction hold across brief occlusion and crossing 400 units. Hazard escape remains open.
-CommanderBotCTFAI U - No verified FFA equivalent assigned.
+CommanderBotCTFAI D route.CommanderBotCTFAI Order actual followers in slot order and the leader last.
 CommanderBotSagaAI U - No verified FFA equivalent assigned.
-BotDoTeamplayAI U - No verified FFA equivalent assigned.
-CommanderBotTeamplayAI U - No verified FFA equivalent assigned.
-CommanderBotAI U - No verified FFA equivalent assigned.
+BotDoTeamplayAI D squad.BotDoTeamplayAI Release leadership when regrouping.
+CommanderBotTeamplayAI D squad.CommanderBotTeamplayAI Assign an assistant to the lowest health teammate and time regroup orders.
+CommanderBotAI P squad.CommanderBotAI Dispatch CTF and team play. Saga is tracked separately.
 MeleeCombatHandling D ai.MeleeCombatHandling Compare endpoint and midpoint hull floor heights before direct approach.
 SaberCombatHandling D ai.SaberCombatHandling Footing, timed guard, spacing, jump and retreat decisions feed player commands.
 BotWeaponCanLead D tactics.BotWeaponCanLead Per-slot factors selected for supported weapons. Zero disables lead.
@@ -467,9 +467,9 @@ KeepPrimFromFiring D ai.CheckForFriendInLOF Cancel a primary press or retain an 
 AltFiring D ai.CheckForFriendInLOF Alternate press or charged release requests fire.
 KeepAltFromFiring D ai.CheckForFriendInLOF Cancel an alternate press or retain an existing charge.
 CheckForFriendInLOF D ai.CheckForFriendInLOF Trace for teammates and protected bots before committing fire.
-BotScanForLeader U - No verified FFA equivalent assigned.
+BotScanForLeader D squad.BotScanForLeader Recruit by slot, faction or attachment.
 BotReplyGreetings U - No verified FFA equivalent assigned.
-CTFFlagMovement U - No verified FFA equivalent assigned.
+CTFFlagMovement D route.CTFFlagMovement Approach a reachable dropped flag on the active route.
 BotCheckDetPacks D traps.BotCheckDetPacks Check first owned charge, relative safety and enemy trace before detonation.
 BotUseInventoryItem D ai.UseInventoryItem Prefer medpac, seeker, sentry then retreat shield before the use draw.
 BotSurfaceNear D traps.BotSurfaceNear Forward 64-unit solid trace gates planting.

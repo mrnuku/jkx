@@ -26,6 +26,7 @@
 #include "../jkx/jk2mp/BotRoute.h"
 #include "../jkx/jk2mp/ai/BotPersonality.h"
 #include "../jkx/mp/ai/Bot.h"
+#include "../jkx/mp/ai/BotSquad.h"
 #include "../jkx/mp/ai/BotHearing.h"
 #include "../jkx/jk3mp/ai/BotPopulation.h"
 #include "../jkx/jk3mp/Siege.h"
@@ -10372,6 +10373,8 @@ void rvBot::ShiftMatchTime( int deltaMsec ) {
 		SHIFT_BOT_TIME( state.timeToReact );
 		SHIFT_BOT_TIME( state.doForcePush );
 		SHIFT_BOT_TIME( state.botChallengingTime );
+		SHIFT_BOT_TIME( state.squadCannotLead );
+		SHIFT_BOT_TIME( state.squadRegroupInterval );
 		SHIFT_BOT_TIME( state.saberJumpUntil );
 		SHIFT_BOT_TIME( state.saberStillUntil );
 		SHIFT_BOT_TIME( state.saberSTime );
@@ -10599,15 +10602,21 @@ void rvBot::Think( usercmd_t &cmd ) {
 		const bool	 camping	   = jkxBotRoute::IsCamping( clientNum );
 		const bool	 flagGoal	   = !camping && !escaping && jkxBotRoute::CTFTakesPriority( self );
 		idVec3		 directGoal	   = state.saberMove ? state.saberGoal : state.lastEnemySpotted;
+		const bool	 directFlag	   = flagGoal && jkxBotRoute::CTFFlagMovement( self, directGoal );
 		bool		 looseSaber	   = false;
 		const bool	 masterGoal =
 			!camping && !escaping && !flagGoal && jkxBotRoute::JMTakesPriority( self, directGoal, looseSaber );
-		if ( masterGoal ) {
+		const bool following = !camping && !escaping && !flagGoal && !masterGoal &&
+							   jkxBotRoute::FollowLeaderMP( self, jkx::BotFollowLeaderMP( *self ) );
+		if ( masterGoal || flagGoal ) {
 			state.runningToEscapeThreat = true;
 		}
-		const bool pursue =
-			state.targetId != -1 && !flagGoal && !masterGoal && !state.retreatToItem && !camping && !escaping;
-		const bool	 direct		   = looseSaber || ( pursue && ( state.meleeApproach || state.saberMove ) );
+		const bool pursue = state.targetId != -1 && !following && !flagGoal && !masterGoal && !state.retreatToItem &&
+							!camping && !escaping;
+		// StandardBotAI resolves close attacks after the squad destination,
+		// then gives a nearby dropped flag the last movement request.
+		const bool	 direct = directFlag || looseSaber ||
+							  ( ( pursue || following || flagGoal ) && ( state.meleeApproach || state.saberMove ) );
 		const bool	 refreshGoal   = jkxBotRoute::UpdateDestination( self, pursue );
 		const bool	 wasRoaming	   = goalType == BOTGOAL_ROAM;
 		const idVec3 previousGoal  = goalOrigin;
@@ -10617,7 +10626,7 @@ void rvBot::Think( usercmd_t &cmd ) {
 			path.Clear( );
 			pathCorner = 0;
 			pathTime   = 0;
-		} else if ( state.retreatToItem && !escaping && !flagGoal && !masterGoal ) {
+		} else if ( state.retreatToItem && !following && !escaping && !flagGoal && !masterGoal ) {
 			if ( refreshGoal || goalType != BOTGOAL_ROAM || ( origin - goalOrigin ).Length( ) < 32 ||
 				 gameLocal.time >= goalGiveUpTime ) {
 				idVec3	  retreat;

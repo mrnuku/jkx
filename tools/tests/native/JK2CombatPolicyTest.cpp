@@ -703,14 +703,14 @@ static_assert( CheckButtonHoldJK3MP( ) );
 #include "src/game/jkx/mp/Flag.h"
 #include "src/game/jkx/jk3mp/ai/BotPopulation.h"
 #include "src/game/jkx/mp/ai/BotSaber.h"
-#include "src/game/jkx/jk3mp/ai/BotTeam.h"
+#include "src/game/jkx/mp/ai/BotTeam.h"
 
-static_assert( jkx::BotFiringJK3( true, false ) && jkx::BotFiringJK3( false, true ) );
-static_assert( !jkx::BotFiringJK3( true, true ) && !jkx::BotFiringJK3( false, false ) );
-static_assert( jkx::BotTeamPowerJK3( 50, 50, 51, 1, 1 ) == jkx::teamHealImpulse );
-static_assert( jkx::BotTeamPowerJK3( 50, 50, 50, 1, 2 ) == jkx::teamForceImpulse );
-static_assert( jkx::BotTeamPowerJK3( 51, 50, 25, 1, 3 ) == 0 );
-static_assert( jkx::BotTeamPowerJK3( 1, 1, 100, 0, 0 ) == 0 );
+static_assert( jkx::BotFiringMP( true, false ) && jkx::BotFiringMP( false, true ) );
+static_assert( !jkx::BotFiringMP( true, true ) && !jkx::BotFiringMP( false, false ) );
+static_assert( jkx::BotTeamPowerMP( 50, 50, 51, 1, 1 ) == jkx::forceLoadout_t::TeamHeal );
+static_assert( jkx::BotTeamPowerMP( 50, 50, 50, 1, 2 ) == jkx::forceLoadout_t::TeamForce );
+static_assert( jkx::BotTeamPowerMP( 51, 50, 25, 1, 3 ) == -1 );
+static_assert( jkx::BotTeamPowerMP( 1, 1, 100, 0, 0 ) == -1 );
 
 static_assert( jkx::BotCycleSaberMP( 1, 3, 76, true ) );
 static_assert( !jkx::BotCycleSaberMP( 1, 3, 76, false ) );
@@ -5390,6 +5390,9 @@ static_assert( jkx::SiegeSpawnVitalsJK3MP( teamStart, 90, 45 ).armor == 45 );
 #include "B4CampTest.inl"
 #include "B4ForceTest.inl"
 #include "B4DuelTest.inl"
+#include "B5AidTest.inl"
+#include "B5TeamTest.inl"
+#include "B5FlagTest.inl"
 #include "ForceEligibilityTest.inl"
 #include "ForceTargetMPTest.inl"
 #include "ForceCounterSPTest.inl"
