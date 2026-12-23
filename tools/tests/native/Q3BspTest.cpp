@@ -1537,6 +1537,10 @@ static void TestEntities( ) {
 	course.academyScene = true;
 	course.jk2Campaign	= false;
 	course.entities		= &arenaVehicleEntities;
+	idList<mapVolumeCue_t> vehicleCues;
+	const mapVolumeCue_t   repair = { 2, "snd_healing", "jk3/test_repair" };
+	vehicleCues.Append( repair );
+	course.volumeCues = &vehicleCues;
 	testFile_t arenaVehicleMap;
 	Check( WriteCollisionMap( arenaVehicleBsp, 0, arenaVehicleMap, course, report ) && report.vehicleCount == 4 &&
 			   report.deferredVehicles == 0,
@@ -1554,8 +1558,8 @@ static void TestEntities( ) {
 					   "\"source_targetname\" \"walker\"\n\"spawn_actor_alias\" \"rear\"\n"
 					   "\"alliedTeam\" \"1\"\n\"vehicle_delay\" \"10000\"\n\"vehicle_death_target\" \"walker\"" ) &&
 			   strstr( arenaSeats, "\"npc_map_team\" \"2\"\n\"teamowner\" \"1\"" ) &&
-			   strstr( arenaSeats, "\"healingclass\" \"imperial tech\"\n\"healingrate\" \"250\"\n"
-								   "\"healingsound\" \"sound/test.wav\"\n\"count\" \"-1\"" ) &&
+			   strstr( arenaSeats, "\"healingsound\" \"sound/test.wav\"\n\"healingclass\" \"imperial tech\"\n"
+								   "\"healingrate\" \"250\"\n\"snd_healing\" \"jk3/test_repair\"\n\"count\" \"-1\"" ) &&
 			   strstr( arenaSeats, "\"vehicle_delay\" \"5000\"\n\"vehicle_death_target\" \"fast\"\n"
 								   "\"vehicle_damage\" \"25000\"\n\"vehicle_speed\" \"512\"" ),
 		   "Academy arena vehicle activation, team, repair or death metadata" );
@@ -2627,9 +2631,12 @@ static void TestBaseCoolantHurt( ) {
 	const char *hiding = reinterpret_cast<const char *>( ambientOutput.bytes.Ptr( ) );
 	Check( strstr( hiding, "\"hide_radius\" \"96\"" ) && strstr( hiding, "\"hide_angles\" \"0 45 0\"" ),
 		   "campaign trigger lost directional concealment" );
-	const char			  arenaText[] = "{ classname worldspawn } { classname trigger_once parm16 \"gate open\" "
-										"teamuser 1 alliedTeam 2 team 1 idealclass defender } "
-										"{ classname target_scriptrunner parm1 +3 }";
+	const char arenaText[]			  = "{ classname worldspawn } { classname trigger_once parm16 \"gate open\" "
+										"teamuser 1 alliedTeam 2 team 1 siegetrig 1 idealclass defender } "
+										"{ classname target_scriptrunner parm1 +3 } "
+										"{ classname misc_siege_item targetname crystal target4 accept target6 return "
+										"health 10 health 25 canpickup 1 canpickup 0 healingclass Medic healingrate 250 "
+										"deathfx mp/crystal }";
 	idList<unsigned char> arenaBytes  = EntityFixture( arenaText, sizeof( arenaText ) );
 	bspView_t			  arenaBsp;
 	entityView_t		  arenaEntities;
@@ -2647,10 +2654,34 @@ static void TestBaseCoolantHurt( ) {
 	triggerMap.bytes.Append( 0 );
 	const char *brush = reinterpret_cast<const char *>( triggerMap.bytes.Ptr( ) );
 	Check( strstr( brush, "\"arena_script\" \"1\"" ) && strstr( brush, "\"function\" \"jk3::icarus_runner_1\"" ) &&
-			   strstr( brush, "\"source_spawnflags\" \"8\"\n\"alliedTeam\" \"1\"\n\"idealclass\" \"defender\"" ) &&
+			   strstr( brush, "\"source_spawnflags\" \"8\"\n\"alliedTeam\" \"1\"\n\"siegetrig\" \"1\"\n\"idealclass\" "
+							  "\"defender\"" ) &&
 			   strstr( brush, "\"source_parm16\" \"gate open\"" ) && !strstr( brush, "\"call\"" ) &&
 			   strstr( brush, "\"wait\" \"-1\"" ),
 		   "Arena trigger lost its receiver, sparse parameters or one-shot timing" );
+	mapScriptRunner_t relic = { };
+	relic.siegeItem			= true;
+	relic.sourceEntity		= 3;
+	idStr::Copynz( relic.placedModel, "models/jk3/crystal.md3", sizeof( relic.placedModel ) );
+	idStr::Copynz( relic.siegeIcon, "textures/jk3/crystal", sizeof( relic.siegeIcon ) );
+	mapSettings_t carried	  = arena;
+	carried.assetNamespace	  = "jk3";
+	carried.campaignModelStem = "sample";
+	carried.scriptRunners	  = &relic;
+	carried.scriptRunnerCount = 1;
+	testFile_t itemMap;
+	Check( WriteCollisionMap( bsp, 0, itemMap, carried, report ), "Siege item export" );
+	itemMap.bytes.Append( 0 );
+	const char *itemText = reinterpret_cast<const char *>( itemMap.bytes.Ptr( ) );
+	Check( strstr( itemText, "\"classname\" \"siege_item\"" ) &&
+			   strstr( itemText, "\"source_targetname\" \"crystal\"" ) &&
+			   strstr( itemText, "\"source_target4\" \"accept\"" ) &&
+			   strstr( itemText, "\"source_target6\" \"return\"" ) && strstr( itemText, "\"health\" \"25\"" ) &&
+			   strstr( itemText, "\"canpickup\" \"1\"" ) && strstr( itemText, "\"healingclass\" \"Medic\"" ) &&
+			   strstr( itemText, "\"icon\" \"textures/jk3/crystal\"" ) &&
+			   strstr( itemText, "\"deathfx\" \"mp/crystal\"" ) &&
+			   strstr( itemText, "\"mtr_arrow_w\" \"textures/jk3/sample_siege_radar/arrow_w\"" ),
+		   "Siege item lost delivery links, field precedence, repair or radar media" );
 	actorTrigger.triggerCallback = false;
 	mapScriptRunner_t use		 = { };
 	use.arenaRunner				 = true;

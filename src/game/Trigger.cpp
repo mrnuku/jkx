@@ -12,6 +12,7 @@
 #include "jkx/entity/Hazard.h"
 #include "jkx/ai/Stormtrooper.h"
 #include "jkx/jk3mp/Siege.h"
+#include "jkx/jk3mp/SiegeItem.h"
 
 /*
 ===============================================================================
@@ -597,6 +598,17 @@ void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 	}
 	if ( !gameLocal.RequirementMet( activator, requirement, removeItem ) ) {
 		return;
+	}
+	if ( gameLocal.isMultiplayer && !outcastMP && spawnArgs.GetBool( "siegetrig" ) ) {
+		if ( !jkx::SiegeJK3MP( ) || !player || !player->IsType( jkxMultiplayerPlayer::Type ) ) {
+			return;
+		}
+		jkxMultiplayerPlayer &carrier = *static_cast<jkxMultiplayerPlayer *>( player );
+		jkxSiegeItem		 *item	  = carrier.HoldingObjectiveJK3MP( );
+		// Raven's delivery fires target3 and still lets the goal trigger run.
+		if ( !item || !item->Deliver( carrier, spawnArgs.GetString( "source_targetname" ) ) ) {
+			return;
+		}
 	}
 	if ( !outcastMP && delay > 0 ) {
 		spawnArgs.SetInt( "painDebounceTime", now );

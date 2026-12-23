@@ -35,11 +35,11 @@ void jkxSiegeBrush::Damage( idEntity *inflictor, idEntity *attacker, const idVec
 	if ( gameLocal.isClient || !fl.takedamage || !gameLocal.isMultiplayer ) {
 		return;
 	}
-	if ( GetGameTitle( ) == jkx::GAME_JK2 ) {
-		idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+	if ( jkx::ProtectedBrush( *this, attacker ) ) {
 		return;
 	}
-	if ( jkx::ProtectedBrush( *this, attacker ) ) {
+	if ( GetGameTitle( ) == jkx::GAME_JK2 ) {
+		idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
 		return;
 	}
 	const char *filter = spawnArgs.GetString( "damage_filter" );
@@ -65,6 +65,13 @@ void jkxSiegeBrush::Killed( idEntity *inflictor, idEntity *attacker, int damage,
 void jkxSiegeBrush::Event_Use( idEntity *activator ) {
 	if ( gameLocal.isClient || !gameLocal.isMultiplayer || IsHidden( ) || IsUseInactive( ) ) {
 		return;
+	}
+	if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+		idEntityPtr<idEntity> self( this );
+		jkx::BreakableBehavior( *this, "function" );
+		if ( !self.GetEntity( ) ) {
+			return;
+		}
 	}
 	if ( GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.GetBool( "use_not_break" ) ) {
 		const char *target = spawnArgs.GetString( "source_target" );

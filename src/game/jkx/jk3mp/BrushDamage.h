@@ -1,6 +1,10 @@
 #pragma once
 
 #include "BrushPolicy.h"
+#include "ai/NPCSpawn.h"
+#include "../entity/BrushPain.h"
+#include "../sp/entity/BreakableModel.h"
+#include "../mp/vehicle/ArenaEmplaced.h"
 #include "Siege.h"
 #include "entity/BrushChunk.h"
 #include "../mp/BrushExplosion.h"
@@ -28,12 +32,31 @@ inline bool ProtectedBrush( const idEntity &brush, const idEntity *attacker ) {
 	if ( !attacker || !protectedTeam ) {
 		return false;
 	}
-	// Raven G_Damage also protects objectives from another brush on the
-	// same side. Use the attacking brush's protected team, not teamowner.
-	const int side = attacker->IsType( idPlayer::Type )
-						 ? ( static_cast<const idPlayer *>( attacker )->team == TEAM_MARINE ? 1 : 2 )
-						 : attacker->spawnArgs.GetInt( "teamnodmg" );
-	return BrushTeamProtected( SiegeJK3MP( ), cvarSystem->GetCVarBool( "g_ff_objectives" ), protectedTeam, side );
+	const bool academy	= brush.GetGameTitle( ) == GAME_JK3;
+	int		   side		= 0;
+	int		   userSide = 0;
+	if ( attacker->IsType( idPlayer::Type ) ) {
+		side = static_cast<const idPlayer *>( attacker )->team == TEAM_MARINE ? 1 : 2;
+	} else if ( academy && attacker->IsType( idActor::Type ) ) {
+		// Academy NPCs and vehicles carry a client session team, independent of the pilot.
+		const idDict &args = attacker->spawnArgs;
+		side = NPCTeamJK3MP( *args.GetString( "npc_map_team" ) != 0, args.GetInt( "npc_map_team" ),
+							 args.GetInt( "teamowner" ), args.GetInt( "teamuser", args.GetString( "alliedTeam", "0" ) ),
+							 args.GetInt( "teamnodmg" ) );
+	} else if ( academy ) {
+		// G_Damage permits a hostile player operating a protected emplacement
+		// to hit that side's objectives. A stray shot after dismount loses the exception.
+		side = attacker->spawnArgs.GetInt( "teamnodmg" );
+		if ( attacker->IsType( jkxArenaEmplaced::Type ) ) {
+			const idPlayer *user = static_cast<const jkxArenaEmplaced *>( attacker )->OperatorJK3MP( );
+			if ( user ) {
+				userSide = user->team == TEAM_MARINE ? 1 : 2;
+			}
+		}
+	}
+	// Outcast checks an authored teamnodmg on every player hit, even outside Saga.
+	return BrushTeamProtected( !academy || SiegeJK3MP( ), cvarSystem->GetCVarBool( "g_ff_objectives" ), protectedTeam,
+							   side, userSide );
 }
 
 inline bool BrushDamageAllowed( const char *name, bool heavy, const idEntity *attacker = NULL ) {
@@ -83,7 +106,10 @@ inline bool BrushDamageAllowed( const char *name, bool heavy, const idEntity *at
 			return true;
 		}
 	}
-	return false;
+	// MOD_VEHICLE covers both direct and radius damage, even for
+	// blaster-like bolts. Campaign filter_heavy is a separate decision.
+	const idDict *definition = gameLocal.FindEntityDefDict( name, false );
+	return definition && definition->GetBool( "mod_vehicle" );
 }
 
 inline void BrushDeathEffects( idEntity &brush, const idVec3 &origin, int flags ) {
@@ -104,21 +130,25 @@ inline void BrushDeathEffects( idEntity &brush, const idVec3 &origin, int flags 
 }
 
 inline bool BrushPain( idEntity &brush, idEntity *attacker, int &painDebounceTime ) {
-	if ( painDebounceTime < 0 || painDebounceTime > gameLocal.time ) {
+	if ( !BreakableBrushPain( gameLocal.time, painDebounceTime ) ) {
 		return false;
 	}
-	const char *target = brush.spawnArgs.GetString( "paintarget" );
-	const int wait	 = brush.spawnArgs.GetInt( "wait" );
-	painDebounceTime = wait == -1 ? -1 : gameLocal.time + wait;
-	if ( *target && attacker && attacker->IsType( idPlayer::Type ) ) {
-		idEntityPtr<idEntity> self( &brush );
-		brush.ActivateNamedTargets( target, brush.GetName( ), attacker );
+	idEntityPtr<idEntity> self( &brush );
+	// funcBBrushUse never stores an activator. The fallback is a client
+	// attacker, which in Academy also includes NPCs and vehicles.
+	if ( attacker && attacker->IsType( idActor::Type ) ) {
+		BreakableTarget( brush, "paintarget", attacker );
 		if ( !self.GetEntity( ) ) {
 			return true;
 		}
 	}
+	BreakablePainBehavior( brush );
+	if ( !self.GetEntity( ) ) {
+		return true;
+	}
 	// Stone brushes shed chips on every admitted hit even without a pain target.
 	BrushChunks( brush, true );
+	painDebounceTime = BreakableBrushDebounce( gameLocal.time, brush.spawnArgs.GetFloat( "wait" ) );
 	return true;
 }
 }

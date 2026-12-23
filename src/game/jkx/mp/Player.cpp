@@ -88,6 +88,7 @@
 #include "ItemEligibility.h"
 #include "../jk3mp/JediMerc.h"
 #include "../jk3mp/Siege.h"
+#include "../jk3mp/SiegeItem.h"
 #include "Charge.h"
 #include "Roll.h"
 #include "ZeroGravity.h"
@@ -419,10 +420,47 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 }
 
 jkxMultiplayerPlayer::~jkxMultiplayerPlayer( ) {
+	ReleaseObjectiveJK3MP( false );
 	jkx::ClearForceGlows( sightHandles );
 	ClearTeamPowerMP( );
 	ReconcilePickupsMP( true );
 	jkx::ClearForceArc( lightningLight );
+}
+
+jkxSiegeItem *jkxMultiplayerPlayer::HoldingObjectiveJK3MP( ) const {
+	jkxSiegeItem *item = holdingObjectiveItem.GetEntity( );
+	return item && item->GetInstance( ) == GetInstance( ) ? item : NULL;
+}
+
+void jkxMultiplayerPlayer::SetObjectiveJK3MP( jkxSiegeItem *item ) {
+	if ( gameLocal.isServer ) {
+		holdingObjectiveItem = item;
+	}
+}
+
+void jkxMultiplayerPlayer::ReleaseObjectiveJK3MP( bool death ) {
+	snapshotForceLimit = false;
+	if ( !gameLocal.isServer ) {
+		return;
+	}
+	jkxSiegeItem *item = holdingObjectiveItem.GetEntity( );
+	if ( item ) {
+		const int spawnId = holdingObjectiveItem.GetSpawnId( );
+		item->Release( death );
+		// Target callbacks may have installed a different item.
+		if ( holdingObjectiveItem.GetSpawnId( ) != spawnId ) {
+			return;
+		}
+	}
+	holdingObjectiveItem = NULL;
+}
+
+bool jkxMultiplayerPlayer::ForceLimitedJK3MP( ) const {
+	if ( gameLocal.isClient ) {
+		return snapshotForceLimit;
+	}
+	const jkxSiegeItem *item = HoldingObjectiveJK3MP( );
+	return item && item->spawnArgs.GetBool( "forcelimit" );
 }
 
 void jkxMultiplayerPlayer::ClearLightning( ) {
@@ -890,6 +928,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	if ( gameLocal.isServer && spawnArgs.GetString( "siege_class" )[ 0 ] ) {
 		ClearSiegeClass( );
 	} else {
+		ReleaseObjectiveJK3MP( false );
 		jkxEWeb::Reset( *this );
 		LostEWeb( );
 	}
@@ -1595,6 +1634,9 @@ void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int 
 	}
 	grappleUntil	   = 0;
 	if ( !wasDead && gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		// player_die updates the item immediately, before an instant respawn
+		// can make its next think see a live carrier again.
+		ReleaseObjectiveJK3MP( true );
 		jkx::ResetSpecialContactJK3( *this );
 	}
 	// player_die credits a recent pusher on a lethal fall. The impact
@@ -2112,6 +2154,8 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 
 void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	idPlayer::WriteToSnapshot( msg );
+	const bool siege	  = jkx::SiegeJK3MP( );
+	const int  siegeOwner = siege ? jkx::ActiveSiegeOwnerJK3MP( *this ) : 0;
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		if ( gameLocal.gameType == GAME_DUEL ) {
 			msg.WriteBits( duelLosses, ASYNC_PLAYER_WINS_BITS );
@@ -2121,7 +2165,9 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 				msg.WriteBits( int( duel->GetDuelTeam( entityNumber ) ), 2 );
 			}
 		}
-		WriteForceLoadoutJK3( spawnArgs, msg );
+		WriteForceLoadoutJK3( spawnArgs, msg,
+							  jkx::SiegeAlignmentBitJK3MP( siegeOwner, spawnArgs.GetInt( "force_side" ),
+														   siegeOwner && ForceLimitedJK3MP( ) ) );
 		msg.WriteBits( spawnArgs.GetInt( "mp_sabers", "1" ), 14 );
 		msg.WriteBits( jkx::SecondBladeActive( spawnArgs ), 1 );
 	}
@@ -2146,9 +2192,8 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	for ( int i = 0; i < reserveCount; ++i ) {
 		amounts[ i ] = spawnArgs.GetInt( reserves[ i ] );
 	}
-	if ( jkx::SiegeJK3MP( ) ) {
-		jkx::PackSiegeReservesJK3MP( amounts, jkx::ActiveSiegeOwnerJK3MP( *this ),
-									 spawnArgs.GetBool( "siege_double_ammo" ) );
+	if ( siege ) {
+		jkx::PackSiegeReservesJK3MP( amounts, siegeOwner, spawnArgs.GetBool( "siege_double_ammo" ) );
 	}
 	for ( int amount : amounts ) {
 		msg.WriteBits( amount, 9 );
@@ -2362,13 +2407,17 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	// A predicted pickup defers reserve changes only. The accepted class
 	// and its stance belong to this snapshot even for an unacknowledged shot.
+	snapshotForceLimit = false;
 	if ( jkx::SiegeJK3MP( ) ) {
 		bool	  doubled = false;
 		const int owner	  = jkx::UnpackSiegeReservesJK3MP( amounts, doubled );
 		if ( predicted.life != life || owner != jkx::ActiveSiegeOwnerJK3MP( *this ) ) {
 			ResetSiegeStatsJK3MP( );
 		}
-		jkx::RestoreSiegeOwnerJK3MP( *this, owner, doubled, alignment );
+		// Even a rejected class must not turn its forcelimit bit into
+		// dark alignment. Class identity and the bit share one snapshot.
+		jkx::RestoreSiegeOwnerJK3MP( *this, owner, doubled, owner ? 0 : alignment );
+		snapshotForceLimit = jkx::SiegeForceLimitJK3MP( jkx::ActiveSiegeOwnerJK3MP( *this ), alignment );
 	}
 	if ( AcceptAmmoSnapshot( ) ) {
 		for ( int i = 0; i < reserveCount; ++i ) {
@@ -4073,7 +4122,10 @@ void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 	if ( target && target->GetInstance( ) != GetInstance( ) ) {
 		target = NULL;
 	}
-	if ( academy && target && target->IsType( jkxMount::Type ) ) {
+	// TryUse consumes an unzoomed vehicle attempt even when boarding fails.
+	// Looking through the scope or binoculars leaves the repair path open.
+	if ( academy && target && target->IsType( jkxMount::Type ) &&
+		 jkx::UseToBoardJK3MP( predicted.scope.active, predicted.usingBinoculars ) ) {
 		jkxMount &mount = *static_cast<jkxMount *>( target );
 		if ( CanBoardJK3MP( mount ) ) {
 			EnterVehicle( &mount );
@@ -4108,8 +4160,11 @@ void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 	// or the brush's player-usable bit.
 	if ( siege && target ) {
 		bool healed = false;
-		if ( target->IsType( jkxSiegeBrush::Type ) && target->spawnArgs.GetInt( "showhealth" ) ) {
+		if ( ( target->IsType( jkxSiegeBrush::Type ) || target->IsType( jkxSiegeItem::Type ) ) &&
+			 target->spawnArgs.GetInt( "showhealth" ) ) {
 			healed = jkx::TryHealJK3MP( *this, *target, target->spawnArgs.GetInt( "health" ) );
+		} else if ( target->IsType( jkxMount::Type ) && target->spawnArgs.GetInt( "showhealth" ) ) {
+			healed = jkx::TryHealJK3MP( *this, *target, static_cast<jkxMount *>( target )->MaxHealth( ) );
 		} else if ( target->IsType( jkxArenaTurret::Type ) ) {
 			healed = static_cast<jkxArenaTurret *>( target )->TryHeal( *this );
 		} else if ( target->IsType( jkxArenaEmplaced::Type ) ) {
@@ -4212,7 +4267,7 @@ void jkxMultiplayerPlayer::RegenerateForceMP( bool special, int prePower ) {
 			static_cast<rvDuelGameState *>( gameLocal.mpGame.GetGameState( ) )->GetContender( 0 ) == entityNumber;
 		const int interval = jkx::ForceRegenIntervalJK3MP(
 			base, lone, gameLocal.mpGame.GetWins( entityNumber ), gameLocal.serverInfo.GetInt( "duel_fraglimit", "10" ),
-			jkx::SiegeJK3MP( ) && spawnArgs.GetBool( "siege_fast_regen" ) );
+			jkx::SiegeJK3MP( ) && spawnArgs.GetBool( "siege_fast_regen" ), ForceLimitedJK3MP( ) );
 		const int gained = jkx::RegenerateForceJK3MP( gameLocal.time, interval, blocked || special, boon,
 													  predicted.forceRegenTime, predicted.forcePower, pulse );
 		if ( gained && gameLocal.isNewFrame && d_predictionLog.GetBool( ) ) {
@@ -6476,7 +6531,8 @@ void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 			break;
 		}
 		case 56:
-			if ( ( !ForceSpeedActive( now ) && !CanStartForcePower( jkx::forceLoadout_t::Speed ) ) ||
+			if ( ( !ForceSpeedActive( now ) &&
+				   ( ForceLimitedJK3MP( ) || !CanStartForcePower( jkx::forceLoadout_t::Speed ) ) ) ||
 				 !jkx::ForceSpeed( ForceRank( "force_speed_level" ), now, energy, predicted.speedUntil,
 								   predicted.speedCancelTime, predicted.speedScale, gameLocal.GameVariant( ) ) ) {
 				return;
@@ -7552,11 +7608,16 @@ void jkxMultiplayerPlayer::StopIneligibleForceMP( ) {
 		jkx::RunLightning( ForceRank( "force_lightning_level" ), false, false, gameLocal.time, predicted.forcePower,
 						   predicted.lightningUntil, predicted.lightningReady );
 	}
-	if ( predicted.trickUntil && ( !use.CanUseFPNow( power::Telepathy ) || !ForceRank( "force_mindtrick_level" ) ) ) {
+	// WP_ForcePowerRun stops Speed and Mind Trick. Only Speed also
+	// checks forcelimit on activation, and other powers remain usable.
+	const bool limited = ForceLimitedJK3MP( );
+	if ( predicted.trickUntil &&
+		 ( limited || !use.CanUseFPNow( power::Telepathy ) || !ForceRank( "force_mindtrick_level" ) ) ) {
 		predicted.trickUntil   = 0;
 		predicted.trickTargets = 0;
 	}
-	if ( predicted.speedUntil && ( !use.CanUseFPNow( power::Speed ) || !ForceRank( "force_speed_level" ) ) ) {
+	if ( predicted.speedUntil &&
+		 ( limited || !use.CanUseFPNow( power::Speed ) || !ForceRank( "force_speed_level" ) ) ) {
 		predicted.speedUntil = 0;
 	}
 	if ( predicted.flight.rank && !predicted.flight.returning && spawnArgs.GetBool( "saber_active", "1" ) &&
@@ -7679,6 +7740,12 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 	}
 	if ( predicted.trickUntil ) {
 		predicted.forcePower -= npcCost >= 0 ? npcCost : 20;
+		// Held powers can start after this command's eligibility pass.
+		// Raven charges the cast before cancelling the ongoing effect.
+		if ( ForceLimitedJK3MP( ) ) {
+			predicted.trickUntil   = 0;
+			predicted.trickTargets = 0;
+		}
 	}
 	if ( gameLocal.isServer ) {
 		StartSoundShader( declManager->FindSound( "jkx/jk2/force/mindtrick" ), SND_CHANNEL_ANY, 0, true, NULL );

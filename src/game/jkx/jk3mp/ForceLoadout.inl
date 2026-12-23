@@ -7,8 +7,8 @@ bool jkxMultiplayerPlayer::HasForcePowersJK3MP( ) const {
 	return false;
 }
 
-static void WriteForceLoadoutJK3( const idDict &args, idBitMsgDelta &msg ) {
-	msg.WriteBits( args.GetInt( "force_side" ) == 2, 1 );
+static void WriteForceLoadoutJK3( const idDict &args, idBitMsgDelta &msg, bool alignmentBit ) {
+	msg.WriteBits( alignmentBit, 1 );
 	for ( const char *key : forceKeysMP ) {
 		msg.WriteBits( args.GetInt( key ), 2 );
 	}

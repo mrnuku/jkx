@@ -1568,6 +1568,7 @@ struct campaignRunners_t {
 	idList<mapScriptRunner_t>  entries;
 	idFile_Memory			  script;
 	idList<icarusSoundEntry_t> sounds;
+	idList<icarusSoundEntry_t> siegeSounds;
 	idStr					   ambienceEntities;
 	idStr					   objectImpactRoot;
 	bool					   objectHurt		= false;
@@ -11122,6 +11123,30 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		if ( type == NULL ) {
 			continue;
 		}
+		if ( arena.siege && entities.Equal( *type, "misc_siege_item" ) ) {
+			const idStr			   cueRoot = idStr( scene ) + "_siege";
+			campaignSoundContext_t sounds  = { assets, cueRoot, campaign.siegeSounds };
+			char				   sample[ 512 ];
+			mapScriptRunner_t	   item = { };
+			item.sourceEntity			= i;
+			item.siegeItem				= true;
+			item.modelFrames			= 1;
+			bool found;
+			if ( campaign.entries.Num( ) >= 4096 || !ReadPlacedModel( entities, i, true, 0, item, NULL, true ) ||
+				 !entities.Vector( i, "origin", item.origin, found ) ||
+				 !RunnerText( entities, i, "pickupsound", sample, sizeof( sample ) ) ||
+				 ( sample[ 0 ] &&
+				   !CollectCampaignAudio( sounds, sample, ICARUS_SOUND_ATTENUATED, false, item.keyPickupSound ) ) ||
+				 !RunnerText( entities, i, "icon", item.siegeIcon, sizeof( item.siegeIcon ) ) ) {
+				common->Warning( "jkxQ3Convert: unsupported Siege item at entity %d", i );
+				return false;
+			}
+			const idMat3 axis =
+				idAngles( item.placedAngles[ 0 ], item.placedAngles[ 1 ], item.placedAngles[ 2 ] ).ToMat3( );
+			memcpy( item.placedAxis, axis.ToFloatPtr( ), sizeof( item.placedAxis ) );
+			campaign.entries.Append( item );
+			continue;
+		}
 		// WriteWorldTargets owns scripted ships. Keep static displays in the scenery pass.
 		if ( !multiplayer && FlybyKind( entities, i, true ) != FLYBY_NONE ) {
 			continue;
@@ -11449,7 +11474,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 						 !ArenaBrushInt( entities, i, "usetime", useTime ) ) {
 						return false;
 					}
-					if ( siegeItem || ( balance && entities.Equal( *type, "trigger_multiple" ) ) ||
+					if ( ( balance && entities.Equal( *type, "trigger_multiple" ) ) ||
 						 ( useTime && ( int( flags ) & 4 ) ) ) {
 						common->Warning( "jkxQ3Convert: trigger %d requires siegetrig=%d teambalance=%d usetime=%d", i,
 										 siegeItem, balance, useTime );
@@ -12036,13 +12061,87 @@ static bool ExportBreakableVariants( const char *base, const char *scene, assetS
 	return true;
 }
 
+static bool ExportSiegeRadar( assetSet_t &assets, const char *scene, uint64_t &work, uint64_t &output,
+							  idStrList &owned ) {
+	const idStr		  stem	  = idStr( scene ) + "_siege_radar";
+	const char *const names[] = { "radar", "goalitem", "arrow_w" };
+	idStr			  shaders;
+	for ( const char *name : names ) {
+		assetReference_t	  image;
+		idList<unsigned char> bytes;
+		if ( !assets.Find( idStr( "gfx/menus/radar/" ) + name + ".png", image ) ||
+			 !assets.Read( image, bytes, 4u * 1024u * 1024u ) || assets.Diagnostic( ).references > work ) {
+			return false;
+		}
+		work -= assets.Diagnostic( ).references;
+		const idStr material = outputNamespace.Assets( "textures" ) + stem + "/" + name;
+		const idStr texture	 = material + ".png";
+		if ( !PublishSceneMedia( texture, bytes.Ptr( ), bytes.Num( ), output, owned ) ) {
+			return false;
+		}
+		shaders += material + "\n{\nnoShadows\n{\nblend blend\nclamp\nmap " + texture + "\ncolored\n}\n}\n";
+	}
+	return PublishSceneMedia( outputNamespace.Assets( "materials" ) + stem + ".mtr", shaders.c_str( ),
+							  shaders.Length( ), output, owned );
+}
+
+static bool ExportSiegeIcon( assetSet_t &assets, const char *scene, mapScriptRunner_t &runner, idDict &icons,
+							 uint64_t &work, uint64_t &output, idStrList &owned ) {
+	char path[ 512 ];
+	if ( !archiveView_t::Normalize( runner.siegeIcon, path ) ) {
+		return false;
+	}
+	idStr member = path;
+	member.StripFileExtension( );
+	const char *known = icons.GetString( member );
+	if ( *known ) {
+		idStr::Copynz( runner.siegeIcon, known, sizeof( runner.siegeIcon ) );
+		return true;
+	}
+	// The Hoth droid names a TGA but the archive contains a JPEG. Use
+	// Raven's extension search and retain the resolved image format.
+	assetReference_t	  image;
+	idList<unsigned char> bytes;
+	const bool			  tga = assets.Find( member + ".tga", image );
+	if ( ( !tga && !assets.Find( member + ".jpg", image ) ) || !assets.Read( image, bytes, 4u * 1024u * 1024u ) ||
+		 assets.Diagnostic( ).references > work ) {
+		common->Warning( "jkxQ3Convert: missing Siege item icon %s", path );
+		return false;
+	}
+	work -= assets.Diagnostic( ).references;
+	const idStr stem	 = va( "%s_siege_item_%d", scene, runner.sourceEntity );
+	const idStr material = outputNamespace.Assets( "textures" ) + stem + "/icon";
+	const idStr texture	 = material + ( tga ? ".tga" : ".jpg" );
+	const idStr shader	 = material + "\n{\nnoShadows\n{\nblend blend\nclamp\nmap " + texture + "\ncolored\n}\n}\n";
+	if ( !PublishSceneMedia( texture, bytes.Ptr( ), bytes.Num( ), output, owned ) ||
+		 !PublishSceneMedia( outputNamespace.Assets( "materials" ) + stem + ".mtr", shader.c_str( ), shader.Length( ),
+							 output, owned ) ) {
+		return false;
+	}
+	icons.Set( member, material );
+	idStr::Copynz( runner.siegeIcon, material, sizeof( runner.siegeIcon ) );
+	return true;
+}
+
 static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t &assets, campaignRunners_t &campaign,
 								uint64_t externalMemory, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	bool tankMedia	  = false;
 	bool checkedMines = false;
 	bool mineAssets	  = false;
+	idDict icons;
+	bool   radar = false;
 	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
 		mapScriptRunner_t &runner = campaign.entries[ i ];
+		if ( runner.siegeItem && !radar ) {
+			if ( !ExportSiegeRadar( assets, scene, work, output, owned ) ) {
+				return false;
+			}
+			radar = true;
+		}
+		if ( runner.siegeItem && runner.siegeIcon[ 0 ] &&
+			 !ExportSiegeIcon( assets, scene, runner, icons, work, output, owned ) ) {
+			return false;
+		}
 		if ( runner.tripMine ) {
 			if ( !checkedMines ) {
 				mineAssets	 = ExportMapMine( base, &owned );
@@ -12080,7 +12179,8 @@ static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t 
 			}
 			--work;
 			const mapScriptRunner_t &previous = campaign.entries[ j ];
-			if ( previous.placedModel[ 0 ] != '\0' && !runner.modelFrames && !previous.modelFrames &&
+			if ( previous.placedModel[ 0 ] != '\0' &&
+				 ( ( !runner.modelFrames && !previous.modelFrames ) || ( runner.siegeItem && previous.siegeItem ) ) &&
 				 strcmp( runner.placedSource, previous.placedSource ) == 0 &&
 				 memcmp( runner.placedScale, previous.placedScale, sizeof( runner.placedScale ) ) == 0 &&
 				 ( outputNamespace.academy ||
@@ -14284,6 +14384,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 			idList<icarusSoundEntry_t> sounds;
 			success = BindObjectiveSounds( assets, stem, arena, sounds );
 			campaign.sounds.Append( sounds );
+			campaign.sounds.Append( campaign.siegeSounds );
 		}
 		for ( int i = 0; i < campaign.sounds.Num( ) && success; ++i ) {
 			const icarusSoundEntry_t &sound = campaign.sounds[ i ];
