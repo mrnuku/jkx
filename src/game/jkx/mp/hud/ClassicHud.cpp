@@ -8,6 +8,7 @@
 #include "../../weapon/WeaponRocket.h"
 #include "../RocketLock.h"
 #include "../SiegeBrush.h"
+#include "../../jk3mp/SiegeItem.h"
 #include "../vehicle/ArenaEmplaced.h"
 #include "../../jk3mp/ai/ArenaTurret.h"
 #include "../../jk3mp/ai/ArenaTurretHead.h"
@@ -17,6 +18,7 @@
 #include "../../jk3mp/Siege.h"
 #include "../ForceMenu.h"
 #include "ForceMenu.inl"
+#include "../../jk3mp/hud/SiegeRadar.inl"
 
 void jkxClassicMatchHud::DrawRocketLock( idPlayer &view ) {
 	if ( view.weapon && view.weapon->IsType( jkxWeaponRocket::Type ) ) {
@@ -88,6 +90,9 @@ static int HealthBarTeam( const idPlayer &player ) {
 
 static jkx::netHealthJK3MP_t TargetHealth( const idEntity &target, int &owner ) {
 	owner = target.spawnArgs.GetInt( "teamowner" );
+	if ( target.IsType( jkxSiegeItem::Type ) && target.spawnArgs.GetBool( "showhealth" ) ) {
+		return jkx::ScaleNetHealthJK3MP( target.health, target.spawnArgs.GetInt( "health" ) );
+	}
 	if ( target.IsType( jkxSiegeBrush::Type ) ) {
 		return static_cast<const jkxSiegeBrush &>( target ).DisplayHealth( );
 	}
@@ -217,6 +222,7 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	const float	 scale = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
 	Text( hud.GetStateString( "oq4_clock" ), 595, 15, 79, gold, 1.22f );
 	if ( gameLocal.IsTeamGame( ) ) {
+		const float radarHeight = academy ? DrawSiegeRadarJK3MP( view, scale ) : 0;
 		if ( view.team >= 0 && view.team < TEAM_MAX && !view.spectating ) {
 			const int count = Min( 5, hud.GetStateInt( va( "oq4_ts%d_count", view.team ) ) );
 			for ( int i = 0; i < count; i++ ) {
@@ -239,13 +245,13 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 					}
 					location.Insert( "   ", 0 );
 				}
-				Text( va( "%s%s   %d / %d", name.c_str( ), location.c_str( ), health, armor ), 532, 106 + 16 * i, 192,
-					  health > 0 ? cyan : colorRed );
+				Text( va( "%s%s   %d / %d", name.c_str( ), location.c_str( ), health, armor ), 532,
+					  106 + radarHeight + 16 * i, 192, health > 0 ? cyan : colorRed );
 			}
 		}
 		for ( int i = 0; i < 2; i++ ) {
 			const idVec4 teamColor = RedTeam( i ) ? idVec4( 1, .36f, .25f, 1 ) : cyan;
-			Text( va( "%d", gameLocal.mpGame.GetScoreForTeam( i ) ), 605, 36 + 17 * i, 56, teamColor );
+			Text( va( "%d", gameLocal.mpGame.GetScoreForTeam( i ) ), 605, 36 + radarHeight + 17 * i, 56, teamColor );
 			if ( gameLocal.IsFlagGameType( ) ) {
 				const int status = hud.GetStateInt( va( "oq4_flag%d_state", i ) );
 				if ( status == 1 ) {

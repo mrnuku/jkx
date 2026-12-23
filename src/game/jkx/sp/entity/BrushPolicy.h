@@ -1,4 +1,5 @@
 #pragma once
+#include "../../entity/BrushPain.h"
 
 namespace jkx {
 
@@ -15,14 +16,6 @@ constexpr int BreakableBrushDelay( float seconds ) {
 	// Both SP g_spawn field tables parse delay as F_INT before converting
 	// to milliseconds. The similarly named pain wait is already in ms.
 	return static_cast<int>( seconds ) * 1000;
-}
-
-constexpr int BreakableBrushDebounce( int now, float wait ) {
-	return wait == -1.0f ? -1 : static_cast<int>( now + wait );
-}
-
-constexpr bool BreakableBrushPain( int now, int deadline ) {
-	return deadline >= 0 && deadline <= now;
 }
 
 constexpr bool StoneChips( int material ) {

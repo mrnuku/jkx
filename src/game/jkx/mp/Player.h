@@ -100,6 +100,7 @@ struct predictionState_t {
 
 class jkxArenaEmplaced;
 class jkxMount;
+class jkxSiegeItem;
 
 class jkxMultiplayerPlayer : public idPlayer {
 public:
@@ -182,6 +183,8 @@ public:
 	bool ForceUserInfoChangedMP( idDict &info );
 	void MaintainBodyQueue( );
 	void ClearSiegeClass( );
+	jkxSiegeItem *HoldingObjectiveJK3MP( ) const;
+	void SetObjectiveJK3MP( jkxSiegeItem *item );
 	void UpdateSiegeStatsJK3MP( );
 	static void ReadSiegeStatsJK3MP( const idBitMsg &msg );
 	bool SiegeBarsJK3MP( const jkxMultiplayerPlayer &target, float &healthWidth, float &ammoWidth ) const;
@@ -565,6 +568,10 @@ public:
 
 private:
 	friend class jkxArenaEmplaced;
+	idEntityPtr<jkxSiegeItem> holdingObjectiveItem;
+	bool					  snapshotForceLimit = false;
+	bool ForceLimitedJK3MP( ) const;
+	void ReleaseObjectiveJK3MP( bool death );
 	void PresentCloakJK3MP( idPlayer &viewer, renderEntity_t *weaponRender, renderEntity_t *headRender );
 	const idDeclSkin	 *cloakSkin			 = NULL;
 	const idDeclSkin	 *cloakPrevious[ 3 ] = { };

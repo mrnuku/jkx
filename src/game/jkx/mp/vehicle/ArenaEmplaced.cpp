@@ -55,6 +55,11 @@ bool jkxArenaEmplaced::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis
 	return true;
 }
 
+const idPlayer *jkxArenaEmplaced::OperatorJK3MP( ) const {
+	const jkxMultiplayerPlayer *player = occupant.GetEntity( );
+	return player && OccupiedBy( *player ) ? player : NULL;
+}
+
 bool jkxArenaEmplaced::OccupiedBy( const jkxMultiplayerPlayer &player ) const {
 	return occupant.GetEntity( ) == &player && ownerLife == player.predicted.life &&
 		   player.GetInstance( ) == GetInstance( );

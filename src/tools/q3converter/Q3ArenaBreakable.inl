@@ -34,14 +34,16 @@ static bool ReadArenaBreakables( const bspView_t &bsp, assetSet_t &assets, const
 		int flags;
 		char model[ 32 ];
 		bool found;
-		if ( campaign.entries.Num( ) >= 4096 ||
-			 !RunnerText( entities, i, "model", model, sizeof( model ) ) || model[ 0 ] != '*' ||
-			 !ModelIndex( model + 1, bsp.RecordCount( LUMP_MODELS ), runner.usableModel ) || runner.usableModel <= 0 ||
+		if ( campaign.entries.Num( ) >= 4096 || !RunnerText( entities, i, "model", model, sizeof( model ) ) ||
+			 model[ 0 ] != '*' || !ModelIndex( model + 1, bsp.RecordCount( LUMP_MODELS ), runner.usableModel ) ||
+			 runner.usableModel <= 0 ||
 			 !RunnerText( entities, i, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
-			 !RunnerText( entities, i, "script_targetname", runner.scriptTargetName, sizeof( runner.scriptTargetName ) ) ||
+			 !RunnerText( entities, i, "script_targetname", runner.scriptTargetName,
+						  sizeof( runner.scriptTargetName ) ) ||
 			 !RunnerText( entities, i, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 			 !entities.Vector( i, "origin", runner.origin, found ) ||
 			 !ArenaBrushInt( entities, i, "spawnflags", flags ) ||
+			 !ArenaBrushInt( entities, i, "teamnodmg", runner.teamNoDamage ) ||
 			 !ArenaBrushInt( entities, i, "health", runner.breakableHealth ) ||
 			 !ArenaBrushInt( entities, i, academy ? "splashDamage" : "dmg", runner.breakableSplashDamage ) ||
 			 !ArenaBrushInt( entities, i, academy ? "splashRadius" : "dmgrad", runner.breakableSplashRadius ) ||
@@ -53,7 +55,6 @@ static bool ReadArenaBreakables( const bspView_t &bsp, assetSet_t &assets, const
 			char team[ 128 ];
 			float forceVisible = 0;
 			if ( !ArenaBrushInt( entities, i, "teamowner", runner.teamOwner ) ||
-				 !ArenaBrushInt( entities, i, "teamnodmg", runner.teamNoDamage ) ||
 				 !RunnerText( entities, i, "team", team, sizeof( team ) ) ||
 				 !ArenaBrushInt( entities, i, "showhealth", showHealth ) ||
 				 !entities.Scalar( i, "delay", runner.delay, found ) || runner.delay < 0 || runner.delay > 3600 ||

@@ -17,6 +17,8 @@
 #include "jkx/entity/PortalSurface.h"
 #include "jkx/entity/Speaker.h"
 #include "jkx/jk3mp/SnapshotCull.h"
+#include "jkx/jk3mp/Siege.h"
+#include "jkx/jk3mp/SiegeItem.h"
 #include "jkx/mp/entity/EffectRunner.h"
 #include "jkx/mp/vehicle/ArenaEmplaced.h"
 #include "jkx/jk3mp/vehicle/EWeb.h"
@@ -1145,6 +1147,15 @@ static bool SightBroadcastMP( const idEntity &subject, const jkxMultiplayerPlaye
 								idMath::AngleMod( direction.yaw ) - idMath::AngleMod( recipient.viewAngles.yaw ) );
 }
 
+static bool SiegeBroadcastJK3MP( const idEntity &subject, int instance ) {
+	// SVF_BROADCAST covers the objective at all times and its player
+	// only while carrying it. Do not extend the exemption to the team.
+	return subject.fl.networkSync && subject.GetInstance( ) == instance &&
+		   ( subject.IsType( jkxSiegeItem::Type ) ||
+			 ( subject.IsType( jkxMultiplayerPlayer::Type ) &&
+			   static_cast<const jkxMultiplayerPlayer &>( subject ).HoldingObjectiveJK3MP( ) ) );
+}
+
 static float SnapshotDistanceCull( ) {
 	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameLocal.world
 			   ? gameLocal.world->spawnArgs.GetFloat( "distanceCull", "6000" )
@@ -1285,6 +1296,7 @@ void idGameLocal::WriteSnapshot( snapshot_t *&clientSnapshot, entityState_t *ent
 				static_cast<const jkxMultiplayerPlayer *>( entities[ transmitEntity2 ] )->CurrentMountJK3MP( );
 		}
 	}
+	const bool					siegeBroadcast = doPVS && jkx::SiegeJK3MP( );
 	const jkxMultiplayerPlayer *sightViewer =
 		doPVS && transmitEntity2 >= 0 && transmitEntity2 < MAX_CLIENTS &&
 				( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP )
@@ -1328,6 +1340,7 @@ void idGameLocal::WriteSnapshot( snapshot_t *&clientSnapshot, entityState_t *ent
 			// in snapshot->pvs below like any other entity, so the client treats it
 			// as present rather than as something that just popped in.
 			if ( !SnapshotExemptFromPVS( ent, pvsExemptAllPlayers, pvsExemptTeam ) &&
+				 !( siegeBroadcast && SiegeBroadcastJK3MP( *ent, instance ) ) &&
 				 !( sightViewer && SightBroadcastMP( *ent, *sightViewer ) ) ) {
 				continue;
 			}

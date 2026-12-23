@@ -53,6 +53,13 @@ entityDef secret {
 	"spawnclass" "jkxSecret"
 }
 
+entityDef siege_item {
+	"spawnclass" "jkxSiegeItem"
+	"mins" "-16 -16 -24"
+	"maxs" "16 16 32"
+	"networkSync" "1"
+}
+
 entityDef siege_brush {
 	"spawnclass" "jkxSiegeBrush"
 	"networkSync" "1"

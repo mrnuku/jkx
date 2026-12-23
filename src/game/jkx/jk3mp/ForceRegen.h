@@ -9,7 +9,12 @@ constexpr bool SaberInSpecialJK3MP( saberMoveName_t move ) {
 		   ( move >= LS_JUMPATTACK_CART_LEFT && move <= LS_HILT_BASH );
 }
 
-constexpr int ForceRegenIntervalJK3MP( int base, bool lone, int wins, int limit, bool fastClass = false ) {
+constexpr int ForceRegenIntervalJK3MP( int base, bool lone, int wins, int limit, bool fastClass = false,
+									   bool forceLimited = false ) {
+	// A restrictive Siege objective overrides even CFL_FASTFORCEREGEN.
+	if ( forceLimited ) {
+		return 7000;
+	}
 	const int interval = fastClass ? base / 5
 						 : lone	   ? int( base * ( limit > 0 ? 0.6 + 0.3 * wins / limit : 0.7 ) )
 								   : base;

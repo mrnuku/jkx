@@ -548,6 +548,7 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 			team = entities.LastField( i, "alliedTeam", "teamuser" );
 		}
 		if ( !WriteTargetValue( out, entities, team, "alliedTeam", false ) ||
+			 !WriteTargetString( out, entities, i, "siegetrig", "siegetrig", false ) ||
 			 !WriteTargetValue( out, entities, entities.LastField( i, "idealclass" ), "idealclass", false ) ) {
 			return false;
 		}
@@ -1536,6 +1537,8 @@ static bool VehicleSpawnInteger( const entityView_t &entities, int i, const char
 	return true;
 }
 
+static bool WriteSiegeHealing( mapWriter_t &out, const mapSettings_t &settings, int i );
+
 static bool WriteArenaVehicleKeys( mapWriter_t &out, const entityView_t &entities, int i, bool named ) {
 	// codemp G_ParseField reads delay as an integer before SP_NPC_Vehicle
 	// scales it to milliseconds. Both team keys write the same member.
@@ -1568,8 +1571,6 @@ static bool WriteArenaVehicleKeys( mapWriter_t &out, const entityView_t &entitie
 											   { "teamowner", "teamowner" },
 											   { "teamnodmg", "teamnodmg" },
 											   { "showhealth", "showhealth" },
-											   { "healingclass", "healingclass" },
-											   { "healingrate", "healingrate" },
 											   { "healingsound", "healingsound" } };
 	for ( const char *const *field : fields ) {
 		if ( !WriteTargetValue( out, entities, entities.LastField( i, field[ 0 ] ), field[ 1 ], false ) ) {
@@ -1673,7 +1674,8 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 			if ( spawner ) {
 				int uses;
 				if ( !VehicleSpawnInteger( entities, i, "count", uses ) ||
-					 ( arena && !WriteArenaVehicleKeys( out, entities, i, trigger != NULL ) ) ) {
+					 ( arena && ( !WriteArenaVehicleKeys( out, entities, i, trigger != NULL ) ||
+								  !WriteSiegeHealing( out, settings, i ) ) ) ) {
 					report.error = MAP_BAD_INPUT;
 					return false;
 				}
@@ -3727,6 +3729,101 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 		const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
 		if ( runner.worldTarget ) {
+			continue;
+		}
+		if ( runner.siegeItem ) {
+			if ( !settings.academyScene || !settings.multiplayerArena || !settings.entities ||
+				 !runner.placedModel[ 0 ] ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			const entityView_t &entities = *settings.entities;
+			const int			index	 = runner.sourceEntity;
+			out.Text( "{\n\"classname\" \"siege_item\"\n\"name\" \"q3_siege_item_" );
+			out.Integer( index );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( index );
+			out.Text( "\"\n\"model\" \"" );
+			out.Text( runner.placedModel );
+			out.Text( "\"\n" );
+			out.VectorKey( "origin", runner.origin );
+			out.MatrixKey( "rotation", runner.placedAxis );
+			// G_ParseField writes the last duplicate. SP_misc_siege_item's
+			// subsequent G_Spawn* reads use the first matching pair instead.
+			const char *const fields[][ 2 ] = {
+				{ "spawnflags", "q3_spawnflags" },
+				{ "targetname", "source_targetname" },
+				{ "target", "source_target" },
+				{ "target2", "source_target2" },
+				{ "target3", "source_target3" },
+				{ "target4", "source_target4" },
+				{ "target5", "source_target5" },
+				{ "target6", "source_target6" },
+				{ "paintarget", "paintarget" },
+				{ "goaltarget", "goaltarget" },
+				{ "health", "health" },
+				{ "teamnodmg", "teamnodmg" },
+				{ "teamowner", "teamowner" },
+				{ "wait", "wait" },
+			};
+			for ( const char *const *entry : fields ) {
+				if ( !WriteTargetValue( out, entities, entities.LastField( index, entry[ 0 ] ), entry[ 1 ], false ) ) {
+					report.error = MAP_BAD_INPUT;
+					return false;
+				}
+			}
+			const char *const keys[] = { "mins",
+										 "maxs",
+										 "canpickup",
+										 "usephysics",
+										 "noradar",
+										 "pickuponlyonce",
+										 "teamnotouch",
+										 "teamnocomplete",
+										 "mass",
+										 "gravity",
+										 "bounce",
+										 "forcelimit",
+										 "showhealth",
+										 "health_chargeamt",
+										 "health_chargerate",
+										 "deathfx",
+										 "respawnfx" };
+			for ( const char *key : keys ) {
+				if ( !WriteTargetString( out, entities, index, key, key, false ) ) {
+					report.error = MAP_BAD_INPUT;
+					return false;
+				}
+			}
+			if ( runner.keyPickupSound[ 0 ] ) {
+				out.Text( "\"snd_pickup\" \"" );
+				out.Text( runner.keyPickupSound );
+				out.Text( "\"\n" );
+			}
+			if ( !WriteSiegeHealing( out, settings, index ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			if ( settings.campaignModelStem ) {
+				const char *const shaders[] = { "radar", "goalitem", "arrow_w" };
+				for ( const char *shader : shaders ) {
+					out.Text( "\"mtr_" );
+					out.Text( shader );
+					out.Text( "\" \"textures/" );
+					out.Text( settings.assetNamespace );
+					out.Text( "/" );
+					out.Text( settings.campaignModelStem );
+					out.Text( "_siege_radar/" );
+					out.Text( shader );
+					out.Text( "\"\n" );
+				}
+			}
+			if ( runner.siegeIcon[ 0 ] ) {
+				out.Text( "\"icon\" \"" );
+				out.Text( runner.siegeIcon );
+				out.Text( "\"\n" );
+			}
+			out.Text( "}\n" );
 			continue;
 		}
 		if ( runner.siegeTarget ) {

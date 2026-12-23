@@ -21,6 +21,7 @@ public:
 				 float damageScale, int location ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
+	const idPlayer *OperatorJK3MP( ) const;
 	bool OccupiedBy( const jkxMultiplayerPlayer &player ) const;
 	bool TryHeal( idPlayer &actor );
 

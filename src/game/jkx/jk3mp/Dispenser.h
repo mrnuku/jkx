@@ -86,4 +86,12 @@ constexpr int DispenserLoopJK3MP( int now, int healedUntil, int suppliedUntil ) 
 constexpr bool RepairableJK3MP( bool siege, int classIndex, int health, int maximum ) {
 	return siege && classIndex >= 0 && health > 0 && health < maximum;
 }
+
+constexpr bool UseToBoardJK3MP( bool scoped, bool binoculars ) {
+	return !scoped && !binoculars;
+}
+
+constexpr int RepairPointsJK3MP( int now, int deadline, int health, int maximum ) {
+	return deadline < now ? SupplyAmountJK3MP( health, maximum, 10 ) : 0;
+}
 }

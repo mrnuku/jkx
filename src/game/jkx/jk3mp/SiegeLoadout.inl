@@ -160,6 +160,7 @@ static void GrantSiegeWeapons( idDict &args, const siegeLoadout_t &loadout ) {
 } // namespace jkx
 
 void jkxMultiplayerPlayer::ClearSiegeClass( ) {
+	ReleaseObjectiveJK3MP( false );
 	ResetSiegeStatsJK3MP( );
 	if ( !gameLocal.isServer || !spawnArgs.GetString( "siege_class" )[ 0 ] ) {
 		return;

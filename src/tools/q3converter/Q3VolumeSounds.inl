@@ -489,7 +489,8 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 		const bool hurt = entities.Equal( *type, "trigger_hurt" );
 		const entityString_t *healing = mp && academy ? entities.Find( i, "healingclass" ) : NULL;
 		const bool repair = healing && healing->length &&
-							( entities.Equal( *type, "func_breakable" ) || entities.Equal( *type, "emplaced_gun" ) ||
+							( entities.Equal( *type, "NPC_Vehicle" ) || entities.Equal( *type, "misc_siege_item" ) ||
+							  entities.Equal( *type, "func_breakable" ) || entities.Equal( *type, "emplaced_gun" ) ||
 							  entities.Equal( *type, "misc_turret" ) || entities.Equal( *type, "misc_turretG2" ) );
 		if ( mp && academy && entities.Equal( *type, "trigger_lightningstrike" ) ) {
 			if ( !ExportLightningTrigger( entities, i, assets, root + "strike", lightning, cues, work, output,

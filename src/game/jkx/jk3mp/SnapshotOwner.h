@@ -20,6 +20,16 @@ constexpr siegeOwnerJK3MP_t SiegeClassJK3MP( int owner ) {
 	return { ( owner - 1 ) / 16 + 1, ( owner - 1 ) % 16 + 1 };
 }
 
+// ClassForceRanksJK3MP always installs neutral alignment. Only an active
+// class can reuse the dark-side bit to predict a carried item's forcelimit.
+constexpr bool SiegeAlignmentBitJK3MP( int owner, int alignment, bool forceLimited ) {
+	return SiegeClassJK3MP( owner ).slot ? forceLimited : alignment == 2;
+}
+
+constexpr bool SiegeForceLimitJK3MP( int owner, int alignment ) {
+	return SiegeClassJK3MP( owner ).slot && alignment == 2;
+}
+
 // Each secondary reserve uses bits 0..5 for the count and bit 8 for the
 // 511-round carry or EF_DOUBLE_AMMO. For unlimited ammo the original
 // pair encoder sets bits 6..7 too, so XOR preserves both 255 and 511.

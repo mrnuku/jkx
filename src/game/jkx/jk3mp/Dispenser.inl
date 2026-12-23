@@ -12,8 +12,9 @@ bool TryHealJK3MP( idPlayer &actor, idEntity &target, int maxHealth, idEntity *l
 		return false;
 	}
 	const int now = gameLocal.time;
-	if ( target.spawnArgs.GetInt( "healingDebounce" ) < now ) {
-		target.health += SupplyAmountJK3MP( target.health, maxHealth, 10 );
+	const int points = RepairPointsJK3MP( now, target.spawnArgs.GetInt( "healingDebounce" ), target.health, maxHealth );
+	if ( points ) {
+		target.health += points;
 		target.spawnArgs.SetInt( "healingDebounce", now + target.spawnArgs.GetInt( "healingrate" ) );
 		if ( linked && linked->GetInstance( ) == target.GetInstance( ) ) {
 			linked->health = target.health;

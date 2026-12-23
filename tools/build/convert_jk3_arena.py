@@ -198,6 +198,8 @@ def publish(stem):
         raise ValueError("Expected Academy arena identity and starts")
     keys.update(lighting_files(game, stem))
     keys.update(scene_audio(game, stem))
+    for pattern in (f"sound/jk3/{stem}_siege_cue_*.wav", f"sound/jk3_{stem}_siege_cue_*.sndshd"):
+        keys.update(path.relative_to(game).as_posix() for path in game.glob(pattern) if path.is_file())
     keys.update(runner_media(game, stem))
     materials = game / "materials/jk3"
     keys.add(f"materials/jk3/{stem}.mtr")
