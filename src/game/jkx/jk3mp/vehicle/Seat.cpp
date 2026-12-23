@@ -83,6 +83,11 @@ void jkxMount::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	msg.WriteFloat( speed );
 	msg.WriteLong( turboTime );
 	if ( Fighter( ) ) {
+		msg.WriteByte( jkx::fighterVersionJK3MP );
+		msg.WriteFloat( fighterImpact.pitch );
+		msg.WriteFloat( fighterImpact.roll );
+		msg.WriteLong( spawnArgs.GetInt( "impactDebounce" ) );
+		WriteHyperspaceJK3MP( msg );
 		const jkx::fighterTimingMP_t timing = jkx::FighterTimingJK3MP(
 			gameLocal.time, spawnArgs.GetInt( "vehDropUntil" ), spawnArgs.GetInt( "fighterStrafe" ) );
 		msg.WriteBits( spawnArgs.GetInt( "fighterPose" ), 2 );
@@ -133,9 +138,19 @@ void jkxMount::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 			spawnArgs.Set( "model", model );
 		}
 	}
-	health			= msg.ReadLong( );
-	speed			= msg.ReadFloat( );
-	turboTime		= msg.ReadLong( );
+	health	  = msg.ReadLong( );
+	speed	  = msg.ReadFloat( );
+	turboTime = msg.ReadLong( );
+	if ( Fighter( ) ) {
+		if ( msg.ReadByte( ) != jkx::fighterVersionJK3MP ) {
+			gameLocal.Error( "Incompatible Academy fighter snapshot on %s", GetName( ) );
+			return;
+		}
+		fighterImpact.pitch = msg.ReadFloat( );
+		fighterImpact.roll	= msg.ReadFloat( );
+		spawnArgs.SetInt( "impactDebounce", msg.ReadLong( ) );
+		ReadHyperspaceJK3MP( msg );
+	}
 	const int pose	= msg.ReadBits( 2 );
 	const int start = msg.ReadLong( );
 	spawnArgs.SetInt( "boardingUntil", msg.ReadLong( ) );

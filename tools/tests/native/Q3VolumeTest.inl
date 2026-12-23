@@ -744,12 +744,15 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname fx_runner origin \"3 5 7\" fxFile env/small_fire targetname torch target tunnel target2 alarm "
 		"angles \"15 30 45\" fxTarget camera1 spawnflags 4 delay 80 random 15 splashDamage 7 splashRadius 18 soundSet "
 		"yavintorch_lp }\n"
-		"{ classname misc_skyportal origin \"4 9 2\" }\n";
+		"{ classname misc_skyportal origin \"4 9 2\" }\n"
+		"{ classname trigger_hyperspace model *1 target jump target2 northAim }\n"
+		"{ classname trigger_shipboundary model *2 target permanentAim traveltime 1350 }\n";
 	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
 	entityView_t		  entities;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "invalid trigger volumes" );
+	const int sceneryEnd = entities.Count( ) - 2; // The two flight volumes follow the scenery fixtures.
 	char noisePath[ 512 ];
 	Check( entities.CopyAssetPath( 28, "noise", noisePath, sizeof( noisePath ) ) &&
 			   !strcmp( noisePath, "sound/vehicles/shuttle/flyby.mp3" ),
@@ -774,7 +777,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		idList<mapPortal_t> portals;
 		mapPortal_t			remote;
 		remote.shader	   = 17;
-		remote.entity	   = entities.Count( ) - 4;
+		remote.entity	   = sceneryEnd - 4;
 		remote.normal[ 1 ] = 1;
 		remote.distance	   = 4;
 		portals.Append( remote );
@@ -801,7 +804,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		}
 		settings.fogs			   = fogs;
 		settings.fogCount		   = 3;
-		const int		   tint	   = entities.Count( ) - 15;
+		const int		   tint	   = sceneryEnd - 15;
 		const int		   panel   = tint - 1;
 		idList<mapRemap_t> remaps;
 		mapRemap_t		   row = { };
@@ -841,11 +844,11 @@ static void TestMapVolumes( fixture_t &fixture ) {
 			const mapVolumeCue_t jump  = { 7, "snd_push", "sound/test/jump" };
 			const mapVolumeCue_t enter = { 9, "snd_telein", "sound/test/telein" };
 			const mapVolumeCue_t exit  = { 10, "snd_teleout", "sound/test/teleout" };
-			mapVolumeCue_t		 torch = { entities.Count( ) - 2, "fx_runner", "effects/fixture/torch" };
+			mapVolumeCue_t		 torch = { sceneryEnd - 2, "fx_runner", "effects/fixture/torch" };
 			cues.Append( torch );
 			// Outcast has one flame layer and two smoke choices. Academy
 			// adds a second independent three-way flame selection.
-			mapVolumeCue_t choices = { entities.Count( ) - 2, "fx_choices", "6" };
+			mapVolumeCue_t choices = { sceneryEnd - 2, "fx_choices", "6" };
 			if ( academy ) {
 				memcpy( choices.shader, "18", 3 );
 			}
@@ -950,7 +953,7 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		const mapVolumeCue_t profile = { 31, "music_dynamic", "sound/score" };
 		cues.Append( profile );
 		if ( !mp ) {
-			const mapVolumeCue_t mid = { entities.Count( ) - 2, "snd_mid", "sound/test/torch" };
+			const mapVolumeCue_t mid = { sceneryEnd - 2, "snd_mid", "sound/test/torch" };
 			cues.Append( mid );
 			const mapVolumeCue_t one = { 30, "snd_noise", "sound/call1" };
 			const mapVolumeCue_t two = { 30, "snd_noise", "sound/call2" };
@@ -1018,8 +1021,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 						SwitchKey( strstr( map, relayKey ), "\"source_targetname\" \"switchPanel\"" )
 				  : !strstr( map, "\"remap_" ),
 			   "model-only remap did not preserve its relay, exact skin aliases and MP scope" );
-		TestGhoulMap( map, entities.Count( ) - 14, academy, mp );
-		TestFlybyMap( map, entities.Count( ) - 11, academy, mp );
+		TestGhoulMap( map, sceneryEnd - 14, academy, mp );
+		TestFlybyMap( map, sceneryEnd - 11, academy, mp );
 		const char *runner = strstr( map, "\"classname\" \"arena_fx_runner\"" );
 		Check( mp ? ( runner && SwitchKey( runner, "\"fx_runner\" \"effects/fixture/torch\"" ) &&
 					  SwitchKey( runner, academy ? "\"fx_choices\" \"18\"" : "\"fx_choices\" \"6\"" ) &&
@@ -1188,6 +1191,9 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		Check( strstr( map, "\"classname\" \"world_hurt\"" ) && strstr( map, "\"npc_targetname\" \"trap\"" ) &&
 				   strstr( map, "\"count\" \"250\"" ) && strstr( map, "\"delay\" \"2\"" ) &&
 				   ( strstr( map, "\"falling_to_death\" \"1\"" ) != NULL ) == mp &&
+				   ( strstr( map, "\"classname\" \"world_flight\"" ) != NULL ) == ( academy && mp ) &&
+				   ( strstr( map, "\"source_target2\" \"northAim\"" ) != NULL ) == ( academy && mp ) &&
+				   ( strstr( map, "\"traveltime\" \"1350\"" ) != NULL ) == ( academy && mp ) &&
 				   ( strstr( map, "\"classname\" \"world_space\"" ) != NULL ) == ( academy && mp ) &&
 				   ( strstr( map, "\"classname\" \"world_lightning\"" ) != NULL ) == ( academy && mp ) &&
 				   ( strstr( map, "\"wait\" \"275\"" ) != NULL ) == ( academy && mp ),

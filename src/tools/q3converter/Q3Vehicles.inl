@@ -315,7 +315,7 @@ static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &see
 	const char *const keys[] = { "soundOn",		 "soundLoop",		 "soundTurbo",	"soundFlyBy",  "soundFlyBy2",
 								 "soundShift1",	 "soundShift2",		 "soundShift3", "soundShift4", "hatchOpen",
 								 "soundTakeOff", "soundEngineStart", "soundLand",	"soundOff",	   "soundHyper",
-								 "loopSound",	 "vehicleFire" };
+								 "loopSound",	 "vehicleFire",		 "hyperEnd" };
 	for ( const char *key : keys ) {
 		// StartDeathDelay picks the same loop in both releases. SP checks
 		// armorGoneFX, MP checks flammable. The runtime decides when to play it.
@@ -323,7 +323,15 @@ static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &see
 		if ( fire && !fields.GetBool( "flammable" ) && !fields.GetString( "armorGoneFX" )[ 0 ] ) {
 			continue;
 		}
-		const char *member = fire ? "sound/vehicles/common/fire_lp.wav" : fields.GetString( key );
+		// The trigger supplies a common arrival cue. soundHyper is the
+		// independently authored Imperial or Rebel departure cue.
+		const bool hyperEnd = !idStr::Icmp( key, "hyperEnd" );
+		if ( hyperEnd && idStr::Icmp( fields.GetString( "type" ), "VH_FIGHTER" ) ) {
+			continue;
+		}
+		const char *member = fire		? "sound/vehicles/common/fire_lp.wav"
+							 : hyperEnd ? "sound/vehicles/common/hyperend.wav"
+										: fields.GetString( key );
 		if ( !*member ) {
 			continue;
 		}

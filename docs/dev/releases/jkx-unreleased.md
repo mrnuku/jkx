@@ -2,7 +2,7 @@
 
 ## Campaign movement and multiplayer
 
-- Academy vehicles now use their own shields and destruction timers. Fighter hits can break individual parts in multiplayer. Use matching server and client builds on maps with these vehicles.
+- Academy vehicles now use their own shields and destruction timers. Fighters now animate landing gear and wings where the model supports them. In multiplayer, damaged parts affect steering and hyperspace gates steer ships through the jump. Use matching server and client builds on maps with these vehicles.
 
 - Classic multiplayer now shows the final scoreboard with players on their original teams when the match ends. Academy's Force Sight also reveals nearby arena NPCs.
 

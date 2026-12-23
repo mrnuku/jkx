@@ -1052,3 +1052,7 @@ Academy local replay advances rider intent after seat input. The server owns ban
 ### V8 vehicle damage
 
 Only Academy mount snapshots reserve byte 255 before the skin selector and append a packed shield, damage and removed-parts word plus the absolute shock deadline. An old selector fails the marker check. The new reader replaces only component suppression bits during correction. Use matching server and client builds. Native Q4 player payloads and Outcast snapshots are unchanged. [V10 checks](jkx-vehicle-source-inventory.md#v8-vehicle-damage) include late join and correction.
+
+### V9 exceptional flight
+
+Only Academy MP fighter records carry the version 9 extension for angular bounce, debounce and forced travel before the pose. Use matching peers. V10 checks pilot replay and observer correction. See [vehicle evidence](jkx-vehicle-source-inventory.md#v9-exceptional-flight).

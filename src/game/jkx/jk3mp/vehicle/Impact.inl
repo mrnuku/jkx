@@ -1,4 +1,5 @@
 #include "Impact.h"
+#include "Fighter.h"
 #include "../../vehicle/Fighter.h"
 #include "../ai/NPCSpawn.h"
 #include "../ai/ThrowPolicy.h"
@@ -78,11 +79,35 @@ static idEntity *ShipCrashKillerJK3MP( const jkxMount &mount ) {
 	return gameLocal.world;
 }
 
+// Native slide clipping has already run. Add Raven's extra push to the
+// clipped velocity but measure incidence from the original approach.
+static void BounceFighterJK3MP( idPhysics &physics, idAngles &impulse, const idAngles &angles, idVec3 approach,
+								const idVec3 &normal, float mass, float speed, float other, float strength, bool ship,
+								bool struck ) {
+	approach.Normalize( );
+	const float dot	 = Max( 0.1f, -( approach * normal ) );
+	const float push = jkx::FighterPushJK3MP( speed, other, mass, ship, struck, gameLocal.isServer );
+	if ( push ) {
+		physics.SetLinearVelocity( physics.GetLinearVelocity( ) + normal * ( push * dot ) );
+	}
+	const idAngles away		= normal.ToAngles( );
+	const float	   modifier = MS2SEC( gameLocal.GetMSec( ) ) * 60.0f;
+	if ( normal.z ) {
+		const float delta = idMath::AngleDelta( away.pitch, angles.pitch );
+		impulse.pitch = jkx::FighterNormalizeJK3( angles.pitch +
+												  jkx::FighterBounceJK3MP( mass, strength, delta, ship ) * modifier );
+	}
+	if ( normal.x || normal.y ) {
+		const float delta = idMath::AngleDelta( away.yaw, angles.yaw );
+		impulse.roll =
+			jkx::FighterNormalizeJK3( angles.roll - jkx::FighterBounceJK3MP( mass, strength, delta, ship ) * modifier );
+	}
+}
+
 bool jkxMount::CollideJK3MP( const trace_t &collision, const idVec3 & ) {
 	// PM_SlideMove skips crash damage on walkers and animals.
 	const bool fighter = Fighter( );
-	if ( !gameLocal.isServer || health <= 0 ||
-		 ( !fighter && idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) ) {
+	if ( health <= 0 || ( !fighter && idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) ) {
 		return false;
 	}
 	const int number = collision.c.entityNum;
@@ -90,7 +115,11 @@ bool jkxMount::CollideJK3MP( const trace_t &collision, const idVec3 & ) {
 	if ( !hit || hit == this || ( hit != gameLocal.world && hit->GetInstance( ) != GetInstance( ) ) ) {
 		return false;
 	}
-	idActor	  *pilot = GetPosition( 0 )->GetDriver( );
+	idActor *pilot = GetPosition( 0 )->GetDriver( );
+	if ( !gameLocal.isServer && ( !gameLocal.isClient || !fighter || !pilot || pilot != gameLocal.GetLocalPlayer( ) ||
+								  !OwnsSeatMP( *pilot ) ) ) {
+		return false;
+	}
 	const bool missile =
 		pilot && hit->IsType( idProjectile::Type ) && static_cast<idProjectile *>( hit )->GetOwner( ) == pilot;
 	const bool rotor =
@@ -105,7 +134,8 @@ bool jkxMount::CollideJK3MP( const trace_t &collision, const idVec3 & ) {
 	if ( fighter && !missile ) {
 		idVec3 direction = approachVelocity;
 		direction.Normalize( );
-		if ( jkx::FatalShipImpactJK3MP( removed, vehicle, brush, direction * collision.c.normal ) ) {
+		if ( gameLocal.isServer &&
+			 jkx::FatalShipImpactJK3MP( removed, vehicle, brush, direction * collision.c.normal ) ) {
 			idEntity *killer = ShipCrashKillerJK3MP( *this );
 			Damage( killer, killer, vec3_zero, "damage_impact", 999999, INVALID_JOINT );
 			return false;
@@ -134,6 +164,34 @@ bool jkxMount::CollideJK3MP( const trace_t &collision, const idVec3 & ) {
 		speed *= MS2SEC( gameLocal.GetMSec( ) );
 	}
 	spawnArgs.SetInt( "impactDebounce", gameLocal.time + 200 );
+	if ( fighter && !removed && !rotor ) {
+		jkxMount  *other = vehicle ? static_cast<jkxMount *>( hit ) : NULL;
+		const bool ship	 = !brush && other && other->Fighter( );
+		if ( brush || ship ) {
+			idVec3 normal = collision.c.normal;
+			if ( ship ) {
+				normal = collision.endpos - other->physicsObj.GetOrigin( );
+				normal.Normalize( );
+			}
+			const float strength =
+				idMath::ClampFloat( 0.1f, 2.0f, approachVelocity.Length( ) * mass / 50.0f / 2000.0f );
+			BounceFighterJK3MP( physicsObj, fighterImpact, viewAngles, approachVelocity, normal, mass, speed,
+								ship ? other->speed : 0.0f, strength, ship, false );
+			if ( gameLocal.isServer && ship && !( other->spawnArgs.GetInt( "q3_spawnflags" ) & 2 ) ) {
+				const bool valid = jkx::FighterGroundJK3( other->spawnArgs.GetFloat( "vehLandFraction", "1" ),
+														  other->spawnArgs.GetFloat( "vehLandNormalZ" ) );
+				if ( !jkx::FighterLandedJK3( valid, other->speed ) ) {
+					BounceFighterJK3MP( other->physicsObj, other->fighterImpact, other->viewAngles,
+										other->physicsObj.GetLinearVelocity( ), -normal,
+										other->spawnArgs.GetFloat( "veh_mass" ), other->speed, speed, strength, true,
+										true );
+				}
+			}
+		}
+	}
+	if ( !gameLocal.isServer ) {
+		return false;
+	}
 	if ( spawnArgs.FindKey( "fx_impact" ) ) {
 		PlayEffect( "fx_impact", physicsObj.GetOrigin( ), viewAxis );
 	}

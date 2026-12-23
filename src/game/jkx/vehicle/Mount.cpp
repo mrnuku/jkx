@@ -4,6 +4,8 @@
 #include "../ai/NPC.h"
 #include "../../Projectile.h"
 #include "Boarding.h"
+#include "FighterPose.h"
+#include "FighterDeath.h"
 #include "Hull.inl"
 #include "Hover.h"
 #include "AnimalGait.inl"
@@ -125,6 +127,9 @@ void jkxMount::Spawn( ) {
 		return;
 	}
 	animator.CycleAnim( ANIMCHANNEL_ALL, animator.GetAnim( "idle" ), gameLocal.time, 0 );
+	if ( Fighter( ) ) {
+		SetFlightPose( -1 );
+	}
 }
 
 void jkxMount::Event_Mount( idEntity *activator ) {
@@ -835,6 +840,14 @@ void jkxMount::RunPrePhysics( ) {
 	}
 	approachVelocity		= physicsObj.GetLinearVelocity( );
 	rvVehiclePosition *seat = GetPosition( 0 );
+	if ( health <= 0 && Fighter( ) && EventIsPosted( &EV_MountDeathUpdate ) ) {
+		seat->mInputCmd.upmove = 0;
+		FlyFighter( *seat );
+		if ( seat->IsOccupied( ) ) {
+			AttachRiders( );
+		}
+		return;
+	}
 	if ( spawnArgs.GetBool( "autonomous" ) && health > 0 && !vfl.scripted && !IsFrozen( ) && IsMovementEnabled( ) ) {
 		ATSTAttack( );
 		return;
@@ -1034,7 +1047,7 @@ bool jkxMount::Collide( const trace_t &collision, const idVec3 &velocity ) {
 	if ( spawnArgs.GetBool( "legacy_walker" ) ) {
 		return rvVehicleAnimated::Collide( collision, velocity );
 	}
-	if ( gameLocal.isClient ) {
+	if ( gameLocal.isClient && !Fighter( ) ) {
 		return false;
 	}
 	if ( physicsObj.IsGroundProbe( ) ) {
@@ -1151,6 +1164,8 @@ void jkxMount::MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity 
 #include "Fighter.h"
 #include "../jk3sp/vehicle/Fighter.inl"
 #include "../jk3mp/vehicle/Fighter.inl"
+#include "FighterPose.inl"
+#include "../jk3mp/vehicle/Hyperspace.inl"
 #include "Flight.inl"
 
 void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
@@ -1257,6 +1272,9 @@ void jkxMount::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 		Event_DeathUpdate( inflictor, attacker, damage, dir, location );
 		return;
 	}
+	if ( !gameLocal.isMultiplayer && Fighter( ) ) {
+		fl.takedamage = spawnArgs.GetInt( "vehFighterHealth" ) > 0;
+	}
 	// Campaign armor failure rolls once. Arena uses the profile unless
 	// a catastrophic fighter impact has already forced immediate destruction.
 	const int delay = gameLocal.isMultiplayer ? ( Fighter( ) && spawnArgs.GetInt( "vehLastImpactDmg" ) > 500 ? -1 : 0 )
@@ -1329,7 +1347,7 @@ void jkxMount::UpdateWeapons( const rvVehiclePosition &seat ) {
 		 ( arena && gameLocal.mpGame.GetGameState( ) && gameLocal.mpGame.GetGameState( )->WeaponsLocked( ) ) ||
 		 ( !arena && ( spawnArgs.GetInt( "riderWeapon" ) || spawnArgs.GetBool( "riderSaber" ) ||
 					   spawnArgs.GetBool( "riderSwitching" ) ) ) ||
-		 ( arena && ( ( Fighter( ) && spawnArgs.GetInt( "fighterPose" ) != 1 ) ||
+		 ( arena && ( ( Fighter( ) && !jkx::FighterWingsOpenJK3( spawnArgs.GetInt( "fighterPose" ) ) ) ||
 					  ( ConfiguredWalker( ) && spawnArgs.GetInt( "electrifyTime" ) > gameLocal.time ) ) ) ) {
 		spawnArgs.Delete( "chargingBank" );
 		spawnArgs.Delete( "rocketTarget" );
