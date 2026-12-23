@@ -66,6 +66,8 @@ public:
 	bool Equal( const entityString_t &value, const char *text ) const;
 	// First matching key, like Raven G_SpawnString. Raw duplicate pairs survive.
 	const entityString_t *Find( int entity, const char *key ) const;
+	// G_ParseField writes the destination member once per pair, in source order.
+	const entityString_t *LastField( int entity, const char *key, const char *alias = NULL ) const;
 	bool Vector( int entity, const char *key, float out[ 3 ], bool &found ) const;
 	bool Scalar( int entity, const char *key, float &out, bool &found ) const;
 

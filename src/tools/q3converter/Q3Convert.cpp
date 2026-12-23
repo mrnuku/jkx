@@ -38,6 +38,7 @@
 #include "Q3Archive.h"
 #include "Q3Shader.h"
 #include "Q3RunnerShader.h"
+#include "Q3RavenGroup.h"
 #include "Q3RunnerCurve.h"
 #include "Q3RunnerRotation.h"
 #include "Q3Material.h"

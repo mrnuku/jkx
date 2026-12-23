@@ -1114,3 +1114,7 @@ Academy SP follows the moving leader's previous point with a raised hull probe. 
 ## R5 control boundary
 
 Fixed emplacements share mounted user validation. They have no independent movement state. V0/V1 must provide the mobile pilot and passenger snapshot inputs before the V10 transfer and ejection checks in [R5 rider command routing](jkx-network-source-inventory.md#r5-rider-command-routing). SP save ownership stays local to the controller.
+
+### G1 campaign names on immediate mounts
+
+[Spawn-field ordering](jkx-systems-source-inventory.md#g1-spawn-fields-and-property-lists) now preserves the final actor name and script alias on immediate NPC mounts. Deferred spawners still require distinct activation and removal checks. No change to rider identity or seat ownership.

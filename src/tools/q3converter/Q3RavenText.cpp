@@ -1,4 +1,5 @@
 #include "Q3Skeletal.h"
+#include "Q3RavenGroup.h"
 #include "../../idlib/Lexer.h"
 
 namespace q3converter {
@@ -108,6 +109,78 @@ bool ReadRavenClipNumbers( idLexer &lexer, const char *row, int ( &values )[ 4 ]
 }
 
 } // namespace
+
+// GenericParser2 reads an unquoted value up to a comment or line break.
+// Keep internal whitespace and adjacent punctuation, including extensions
+// split by the native lexer. A quoted value ends at its closing quote.
+static bool RavenValue( idLexer &lexer, const idToken &first, idStr &value ) {
+	constexpr int tokenSize = 1024;
+	if ( first.IsEmpty( ) || first.Length( ) >= tokenSize || first == "{" || first == "}" || first == "[" ||
+		 first == "]" ) {
+		return false;
+	}
+	value = first;
+	if ( first.type == TT_STRING ) {
+		return true;
+	}
+	idToken next;
+	while ( lexer.ReadTokenOnLine( &next ) ) {
+		idStr gap;
+		lexer.GetLastWhiteSpace( gap );
+		if ( next == "]" || next == "}" || gap.Find( "/*" ) >= 0 ) {
+			lexer.UnreadToken( &next );
+			break;
+		}
+		if ( value.Length( ) + gap.Length( ) + next.Length( ) >= tokenSize ) {
+			return false;
+		}
+		value += gap;
+		value += next;
+	}
+	return !lexer.HadError( );
+}
+
+bool ReadRavenList( idLexer &lexer, idStr *values, int capacity, int &count, bool firstOnly ) {
+	count = 0;
+	if ( !values || capacity < 1 ) {
+		return false;
+	}
+	int		used = 0;
+	idToken token;
+	while ( lexer.ReadToken( &token ) ) {
+		if ( token == "]" ) {
+			count = used;
+			return !lexer.HadError( );
+		}
+		idStr value;
+		if ( !RavenValue( lexer, token, value ) ) {
+			return false;
+		}
+		if ( !firstOnly || !used ) {
+			if ( used == capacity ) {
+				return false;
+			}
+			values[ used++ ] = value;
+		}
+	}
+	return false;
+}
+
+bool ReadRavenValues( idLexer &lexer, idStr *values, int capacity, int &count ) {
+	count = 0;
+	idToken token;
+	if ( !values || capacity < 1 || !lexer.ReadToken( &token ) ) {
+		return false;
+	}
+	if ( token == "[" ) {
+		return ReadRavenList( lexer, values, capacity, count );
+	}
+	if ( !RavenValue( lexer, token, values[ 0 ] ) ) {
+		return false;
+	}
+	count = 1;
+	return true;
+}
 
 bool ReadRavenSkin( const unsigned char *data, int length, idList<ravenSkinEntry_t> &out ) {
 	out.Clear( );

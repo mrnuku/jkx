@@ -2,6 +2,7 @@
 
 #include "../../idlib/Lexer.h"
 #include "../../idlib/containers/List.h"
+#include "Q3RavenGroup.h"
 
 namespace q3converter {
 struct scoreProfile_t {
@@ -26,17 +27,59 @@ inline bool ScoreIdentifier( const idStr &token, idStr &name ) {
 	return true;
 }
 
+// Both snd_music readers use GetTopValue. The rest of a list belongs
+// to this property even when an entry looks like a sibling group.
+inline bool ScoreTopValue( idLexer &lexer, idToken &value ) {
+	if ( value.type != TT_PUNCTUATION || value != "[" ) {
+		return true;
+	}
+	idStr first;
+	int	  count;
+	if ( !ReadRavenList( lexer, &first, 1, count, true ) ) {
+		return false;
+	}
+	value	   = first;
+	value.type = TT_STRING;
+	return true;
+}
+
+inline bool SkipScoreGroup( idLexer &lexer, bool root = false ) {
+	int		depth = root ? 0 : 1;
+	idToken token;
+	while ( lexer.ReadToken( &token ) ) {
+		if ( token.type != TT_PUNCTUATION ) {
+			continue;
+		}
+		if ( token == "{" ) {
+			++depth;
+		} else if ( token == "}" ) {
+			if ( !depth ) {
+				return false;
+			}
+			if ( --depth == 0 && !root ) {
+				return !lexer.HadError( );
+			}
+		} else if ( token == "]" || !ScoreTopValue( lexer, token ) ) {
+			return false;
+		}
+	}
+	return depth == 0 && !lexer.HadError( );
+}
+
 inline bool ReadScoreGroup( idLexer &lexer, const char *name ) {
 	idToken key;
 	idToken value;
 	while ( lexer.ReadToken( &key ) && key != "}" && lexer.ReadToken( &value ) && value != "}" ) {
-		if ( value != "{" ) {
+		if ( !ScoreTopValue( lexer, value ) ) {
+			return false;
+		}
+		if ( value.type != TT_PUNCTUATION || value != "{" ) {
 			continue;
 		}
 		if ( key.Icmp( name ) == 0 ) {
 			return true;
 		}
-		if ( !lexer.SkipBracedSection( false ) ) {
+		if ( !SkipScoreGroup( lexer ) ) {
 			return false;
 		}
 	}
@@ -53,12 +96,8 @@ inline bool OpenScoreMetadata( idLexer &lexer, const idList<unsigned char> &byte
 	}
 	// GenericParser2 builds the tree before lookup. A valid level at the
 	// front must not mask a truncated enclosing or subsequent group.
-	idToken token;
-	while ( lexer.ReadToken( &token ) ) {
-		if ( token.type == TT_PUNCTUATION &&
-			 ( token == "}" || ( token == "{" && !lexer.SkipBracedSection( false ) ) ) ) {
-			return false;
-		}
+	if ( !SkipScoreGroup( lexer, true ) ) {
+		return false;
 	}
 	lexer.Reset( );
 	return !lexer.HadError( );
@@ -89,11 +128,11 @@ inline bool ReadScoreLevel( const idList<unsigned char> &bytes, const idStr &nam
 	idToken key;
 	idToken value;
 	while ( lexer.ReadToken( &key ) && key != "}" ) {
-		if ( key == "{" || !lexer.ReadToken( &value ) || value == "}" ) {
+		if ( key == "{" || !lexer.ReadToken( &value ) || value == "}" || !ScoreTopValue( lexer, value ) ) {
 			return false;
 		}
-		if ( value == "{" ) {
-			if ( !lexer.SkipBracedSection( false ) ) {
+		if ( value.type == TT_PUNCTUATION && value == "{" ) {
+			if ( !SkipScoreGroup( lexer ) ) {
 				return false;
 			}
 			continue;
@@ -188,6 +227,15 @@ struct scoreTrack_t {
 };
 
 inline bool ScoreMilliseconds( idToken &value, int &time ) {
+	if ( value.type == TT_STRING ) {
+		// List entries are whole lines. Require one complete numeric token.
+		idLexer lexer( LEXFL_NOERRORS | LEXFL_NOWARNINGS );
+		idToken number;
+		idToken extra;
+		return lexer.LoadMemory( value, value.Length( ), "score time" ) && lexer.ReadToken( &number ) &&
+			   number.type == TT_NUMBER && !lexer.ReadToken( &extra ) && !lexer.HadError( ) &&
+			   ScoreMilliseconds( number, time );
+	}
 	if ( value.type != TT_NUMBER ) {
 		return false;
 	}
@@ -206,7 +254,7 @@ inline bool ReadScoreTimes( idLexer &lexer, idDict &times, scoreExit_t *exit ) {
 		if ( key == "}" ) {
 			return !lexer.HadError( );
 		}
-		if ( !lexer.ReadToken( &value ) ) {
+		if ( !lexer.ReadToken( &value ) || !ScoreTopValue( lexer, value ) ) {
 			return false;
 		}
 		if ( exit != NULL && key.Icmp( "nextfile" ) == 0 ) {
@@ -251,14 +299,14 @@ inline bool ReadScoreTrack( const idList<unsigned char> &bytes, const char *name
 			return !lexer.HadError( ) && track.exits.Num( ) > 0;
 		}
 		idToken value;
-		if ( key == "{" || !lexer.ReadToken( &value ) || value == "}" ) {
+		if ( key == "{" || !lexer.ReadToken( &value ) || value == "}" || !ScoreTopValue( lexer, value ) ) {
 			return false;
 		}
-		if ( value != "{" ) {
+		if ( value.type != TT_PUNCTUATION || value != "{" ) {
 			continue;
 		}
 		if ( key.Icmp( "entry" ) == 0 ) {
-			if ( haveEntries ? !lexer.SkipBracedSection( false ) : !ReadScoreTimes( lexer, track.entries, NULL ) ) {
+			if ( haveEntries ? !SkipScoreGroup( lexer ) : !ReadScoreTimes( lexer, track.entries, NULL ) ) {
 				return false;
 			}
 			haveEntries = true;
@@ -273,7 +321,7 @@ inline bool ReadScoreTrack( const idList<unsigned char> &bytes, const char *name
 				exit.times.Append( times.GetInt( times.GetKeyVal( i )->GetKey( ) ) );
 			}
 			track.exits.Append( exit );
-		} else if ( !lexer.SkipBracedSection( false ) ) {
+		} else if ( !SkipScoreGroup( lexer ) ) {
 			return false;
 		}
 	}

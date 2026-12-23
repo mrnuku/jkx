@@ -1282,8 +1282,10 @@ static void TestEntities( ) {
 			strstr( academyText, "\"info_player_team\"\n\"team\" \"strogg\"\n\"arena_start\" \"team_CTF_bluespawn\"" ),
 		"CTF side or initial and repeat start identity lost" );
 	const char vehicles[] =
-		"{ classname worldspawn }\n{ classname NPC_Vehicle origin \"1 2 32\" NPC_type TaunTaun angle 90 }\n"
-		"{ classname NPC_Droid_ATST origin \"4 5 24\" }\n{ classname misc_atst_drivable origin \"7 8 24\" health 1200 "
+		"{ classname worldspawn }\n{ classname NPC_Vehicle origin \"1 2 32\" NPC_type swoop NPC_type TaunTaun angle 90 "
+		"NPC_targetname swoops npc_targetname playerswoop }\n"
+		"{ classname NPC_Droid_ATST origin \"4 5 24\" NPC_targetname walker saberColor alternate }\n"
+		"{ classname misc_atst_drivable origin \"7 8 24\" health 1200 "
 		"}\n"
 		"{ classname NPC_Vehicle origin \"1 2 32\" targetname delayed }\n{ classname NPC_Vehicle origin \"1 2 32\" "
 		"NPC_type xwing }\n";
@@ -1301,6 +1303,12 @@ static void TestEntities( ) {
 		   "Academy mount dispatch" );
 	fixture.bytes.Append( 0 );
 	const char *textVehicles = reinterpret_cast<const char *>( fixture.bytes.Ptr( ) );
+	const entityString_t *firstName	   = vehicleEntities.Find( 1, "NPC_targetname" );
+	Check( firstName && vehicleEntities.Equal( *firstName, "swoops" ) &&
+			   strstr( textVehicles, "\"source_targetname\" \"playerswoop\"" ) &&
+			   strstr( textVehicles, "\"source_script_targetname\" \"playerswoop\"" ) &&
+			   strstr( textVehicles, "\"source_targetname\" \"alternate\"" ),
+		   "spawn lookup and final field assignment lost their separate order" );
 	Check( strstr( textVehicles, "jk3_vehicle_tauntaun" ) && strstr( textVehicles, "academy_droid_atst" ) &&
 			   strstr( textVehicles, "academy_atst_drivable" ) && strstr( textVehicles, "\"origin\" \"1 2 8\"" ) &&
 			   strstr( textVehicles, "\"health\" \"1200\"" ),
@@ -1310,6 +1318,9 @@ static void TestEntities( ) {
 	testFile_t legacy;
 	Check( WriteCollisionMap( vehicleBsp, 0, legacy, course, report ) && report.vehicleCount == 2,
 		   "Outcast walker dispatch" );
+	legacy.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( legacy.bytes.Ptr( ) ), "\"source_targetname\" \"walker\"" ),
+		   "Outcast walker inherited the Academy field alias" );
 	course.multiplayerArena = true;
 	testFile_t multiplayer;
 	Check( WriteCollisionMap( vehicleBsp, 0, multiplayer, course, report ) && report.vehicleCount == 0,
