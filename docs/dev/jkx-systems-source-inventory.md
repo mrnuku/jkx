@@ -995,3 +995,16 @@ This review supersedes the earlier missing-owner notes for the six G3–G4 respo
 ## R4 match data
 
 [R4 match data](jkx-network-source-inventory.md#r4-match-data) adds a server-only Academy Siege update after actor simulation and before the multiplayer match tick. The other three variants retain their previous end-frame ordering. Check with an eligible listen host and a remote receiver.
+
+## Foundations campaign restore checks
+
+Run tools/tests/jkx_foundations_sp.py --map-change with --q4 pointing at the local installation. The existing campaign-world-mode-fixture profile used the same staged Vulkan Release DLL as [R5 qualification](jkx-network-source-inventory.md#r5-qualification), muted at 1280×720 on the secondary display. The harness writes uniquely named test saves and scripts, checks for preexisting files and removes only its own artifacts. Pit uses a separate counter reader because its script namespace lacks the campaign actor setters.
+
+Both titles stopped station delivery at 12 remaining charges, increased armor from 6 to 8, recorded elapsed weapon use and damage, and restored the active Grip target, owner and pending deadline. The first pulse consumed three Force points and six health exactly once on each path. Release cleared both handles. These runs compare a single pulse. The subsequent randomized interval can differ after load, so longer holds need not produce equal damage totals.
+
+| Isolated log | Saved deadline / pulse (ms) | Target health | Fresh destination | Health / armor | Grip uses / target |
+|---|---|---|---|---|---|
+| r5_jk2_1550b1cc | 12984 / 12992 | 160 → 154 | Kejim Post → Yavin1b | 72 / 72 | 0 / 0 |
+| r5_jk3_ec9ed27e | 26152 / 26160 | 190 → 184 | Yavin1b → Pit | 38 / 0 | 0 / 0 |
+
+The fixture sets handicap before each devmap. These are fresh title transitions, not authored campaign exits. It exercises no mobile multiplayer seat.
