@@ -2718,3 +2718,7 @@ Configured Academy SP pilots select exposed hand weapons through the mounted deb
 ### Timeout trigger release
 
 R5/V10, following 34b3bf013. Both MP PM_Weapon implementations in bg_pmove.c stop ordinary fire without a current trigger. Q4 instead polls a latched attack. Player pause handling inherited from 22159d559 masks everything except the scoreboard, so the first live Think and prediction overwrite oldButtons with a command missing the prior attack. [Weapon_Combat](../../src/game/Player.cpp "idPlayer::Weapon_Combat") now also ends an outstanding MP attack when the command no longer requests it. Held fire still enters FireWeapon first. The ordinary SP release edge, reload, alternate trigger, charge clocks, usercmd encoding and snapshots stay unchanged. Authority and local prediction use the same release path. The regression check requires a single DEMP2 primary across a timeout and the frozen release report.
+
+### D6 special FFA rules
+
+The Master cannot collect weapons or ammunition, toss the objective as an ordinary weapon or use a mounted gun. Check the first selected weapon and entitlement after death. The master hilt uses the native pose binding and an independent return timer. See [mode decisions and pending live checks](jkx-modes-source-inventory.md#d6-special-ffa-rules).

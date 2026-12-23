@@ -1,3 +1,23 @@
+entityDef arena_relic {
+	"spawnclass" "jkxArenaRelic"
+	"mins" "-8 -8 -8"
+	"maxs" "8 8 8"
+	"triggersize" "8"
+	"nodrop" "1"
+	"net_syncPhysics" "1"
+	"snd_acquire" "e11_player_pickup"
+}
+
+entityDef arena_master_jk3 {
+	"inherit" "arena_relic"
+	"model" "models/jk3/sab_kyle.md5mesh"
+	"pose_relic" "sab_kyle_model"
+	"arena_power" "-1"
+	"mins" "-3 -3 -3"
+	"maxs" "3 3 3"
+	"triggersize" "3"
+}
+
 entityDef arena_pickup {
 	"spawnclass" "jkxArenaPickup"
 	"pose_weapon_bowcaster" "bowcaster_world_model"

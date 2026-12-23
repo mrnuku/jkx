@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Casual FFA servers can select Holocron with `si_jkRules 1` or Jedi Master with `si_jkRules 2` before loading a map. Use `0` for standard FFA. Reconvert arenas to import their original pickup locations. Holocron requires a map with holocrons. Academy can place a missing Master saber at a deathmatch start, following OpenJK. Update both clients and server for Academy multiplayer and special Outcast matches.
+
 - Duel now announces the next lineup during the results screen. The next eligible challenger can fill a vacancy in either game. In Academy Power Duel, a surviving partner can finish the fight after a teammate drops out.
 
 - Casual arena votes now use a 30-second ballot and check that voted maps support the selected mode. Use `callteamvote leader <slot>` and `teamvote yes` for team ballots. Outcast promotes the elected player. Academy announces the result, as in the original release. Academy server operators can list individual vote options with `toggleallowvote`.

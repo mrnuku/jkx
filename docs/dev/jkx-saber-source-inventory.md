@@ -5204,3 +5204,7 @@ The pending impulse check in AdjustClientSpeed now rejects another arena's input
 ### V7 mounted weapons
 
 Academy exposed riders enter the existing saber controller through seat input. Arena side cuts use rider yaw and mounted contact power. Release ends attack ownership. Verify both sides against a moving target and dismount during a swing at [V10](jkx-vehicle-source-inventory.md#v7-mounted-weapons). Outcast emplacements bypass mounted rider cuts.
+
+### D6 special FFA rules
+
+The Master doubles held damage above five in Outcast and above one in Academy. A Master throw bypasses the normal block decision. Suppress the generic dead hilt in this mode and verify that the objective takes over the in-flight position on a kill. See [mode decisions and pending live checks](jkx-modes-source-inventory.md#d6-special-ffa-rules).

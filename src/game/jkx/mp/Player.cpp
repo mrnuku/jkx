@@ -78,6 +78,8 @@
 #include "PlayerDefinition.h"
 #include "../../../framework/ForceTemplate.h"
 #include "ForceLoadout.h"
+#include "SpecialForce.h"
+#include "ArenaSpecial.h"
 #include "Seeing.h"
 #include "TeamForce.h"
 #include "SpecificPower.h"
@@ -214,14 +216,15 @@ static idCVar d_rejectFirstInput(
 #include "ForceLoadout.inl"
 #include "../jk3mp/ForceLoadout.inl"
 #include "../jk3mp/SaberLoadout.inl"
+#include "SpecialForce.inl"
 
 static bool ArenaSpawnMP( jkx::gameVariant_t variant );
 
 static bool JediVsMercJK3MP( ) {
 	const int all = ( 1 << jkx::forceLoadout_t::Count ) - 1;
 	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameLocal.serverInfo.GetBool( "g_jediVmerc" ) &&
-		   ArenaSpawnMP( gameLocal.GameVariant( ) ) && !jkx::SiegeJK3MP( ) &&
-		   !jkx::HasSetSaberOnly( ArenaWeaponMask( ), true ) &&
+		   ArenaSpawnMP( gameLocal.GameVariant( ) ) && !jkx::SiegeJK3MP( ) && !jkx::HolocronMP( ) &&
+		   !jkx::JediMasterMP( ) && !jkx::HasSetSaberOnly( ArenaWeaponMask( ), true ) &&
 		   ( gameLocal.serverInfo.GetInt( "g_forcePowerDisable" ) & all ) != all;
 }
 
@@ -750,6 +753,12 @@ bool jkxMultiplayerPlayer::RestoreForceLoadoutJK2( const idDict &info ) {
 	// Do not reapply a newer mastery limit or disable mask to frozen ranks.
 	spawnArgs.SetInt( "force_rank", levels[ 0 ] - '0' );
 	spawnArgs.SetInt( "force_side", levels[ 2 ] - '0' );
+	if ( jkx::HolocronMP( ) || jkx::JediMasterMP( ) ) {
+		// The life marker carries spawn ranks only. Never undo a pickup by
+		// applying a late userinfo update over a newer world snapshot.
+		ApplySpecialForceMP( );
+		return true;
+	}
 	for ( int i = 0; i < jkx::forceLoadout_t::Count; ++i ) {
 		spawnArgs.SetInt( forceKeysMP[ i ], levels[ 4 + i ] - '0' );
 	}
@@ -1028,6 +1037,9 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	classicSelector.item		= 0;
 	classicSelector.itemEndTime = 0;
 	ClearTimedPowerupsMP( );
+	holocronBits					 = 0;
+	acquiredHolocron				 = -1;
+	isJediMaster					 = false;
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
 	const bool				 academy = variant == jkx::gameVariant_t::JK3MP;
 	const bool predictionArsenal	 = gameLocal.world && gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
@@ -1080,7 +1092,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	if ( arenaLoadout ) {
 		const bool saber = ForceRank( "saber_offense" ) != 0;
 		const int  melee = saber ? 2 : 12;
-		const bool bryar = jkx::StartWithBryar( variant, ArenaWeaponMask( ) );
+		const bool bryar = jkx::JediMasterMP( ) || jkx::StartWithBryar( variant, ArenaWeaponMask( ) );
 		spawnArgs.SetInt( "weapon_bits", ( 1 << melee ) | int( bryar ) );
 		spawnArgs.SetInt( "current_weapon", jkx::SpawnWeaponSlot( variant, saber, bryar ) );
 		spawnArgs.Set( "weapon", "" );
@@ -2113,6 +2125,12 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 		msg.WriteBits( spawnArgs.GetInt( "mp_sabers", "1" ), 14 );
 		msg.WriteBits( jkx::SecondBladeActive( spawnArgs ), 1 );
 	}
+	if ( jkx::HolocronMP( ) ) {
+		msg.WriteBits( holocronBits, jkx::forceLoadout_t::Count );
+		msg.WriteBits( acquiredHolocron + 1, 5 );
+	} else if ( jkx::JediMasterMP( ) ) {
+		msg.WriteBits( isJediMaster, 1 );
+	}
 	predicted.Write( msg );
 	msg.WriteLong( saberIdleWound );
 	msg.WriteLong( saberAttackWound );
@@ -2179,6 +2197,13 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		alignment = ReadForceLoadoutJK3( *this, msg );
 		jkx::ReadSabersJK3MP( *this, msg );
 	}
+	const int previousHolocrons = holocronBits;
+	if ( jkx::HolocronMP( ) ) {
+		holocronBits	 = msg.ReadBits( jkx::forceLoadout_t::Count );
+		acquiredHolocron = msg.ReadBits( 5 ) - 1;
+	} else if ( jkx::JediMasterMP( ) ) {
+		isJediMaster = msg.ReadBits( 1 ) != 0;
+	}
 	predicted.Read( msg );
 	// Userinfo can arrive before or after this life transition. Predict
 	// from current settings until its authoritative ranks arrive.
@@ -2187,6 +2212,12 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		const idDict *info = GetUserInfo( );
 		if ( !info || !RestoreForceLoadoutJK2( *info ) ) {
 			InitForcePowersMP( *this, false );
+		}
+	}
+	if ( jkx::HolocronMP( ) || jkx::JediMasterMP( ) ) {
+		ApplySpecialForceMP( );
+		if ( life != predicted.life || ( holocronBits & ~previousHolocrons ) ) {
+			SelectHolocronMP( acquiredHolocron );
 		}
 	}
 	RestoreEquipmentMP( );
@@ -4172,6 +4203,9 @@ void jkxMultiplayerPlayer::RegenerateForceMP( bool special, int prePower ) {
 						 predicted.speedUntil || predicted.flight.rank || predicted.gripUntil ||
 						 predicted.lightningUntil;
 	const int  base	   = gameLocal.serverInfo.GetInt( "g_forceRegenTime", "200" );
+	const bool unlimited = jkx::HolocronMP( ) && !gameLocal.serverInfo.GetInt( "g_maxHolocronCarry" );
+	const int  pulse	 = unlimited ? jkx::HolocronPulseMP( holocronBits ) : isJediMaster ? 4 : 1;
+	const bool boon		 = !unlimited && HasForceBoon( );
 	if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
 		const bool lone =
 			rvDuelGameState::PowerDuel( ) &&
@@ -4179,15 +4213,15 @@ void jkxMultiplayerPlayer::RegenerateForceMP( bool special, int prePower ) {
 		const int interval = jkx::ForceRegenIntervalJK3MP(
 			base, lone, gameLocal.mpGame.GetWins( entityNumber ), gameLocal.serverInfo.GetInt( "duel_fraglimit", "10" ),
 			jkx::SiegeJK3MP( ) && spawnArgs.GetBool( "siege_fast_regen" ) );
-		const int gained = jkx::RegenerateForceJK3MP( gameLocal.time, interval, blocked || special, HasForceBoon( ),
-													  predicted.forceRegenTime, predicted.forcePower );
+		const int gained = jkx::RegenerateForceJK3MP( gameLocal.time, interval, blocked || special, boon,
+													  predicted.forceRegenTime, predicted.forcePower, pulse );
 		if ( gained && gameLocal.isNewFrame && d_predictionLog.GetBool( ) ) {
 			gameLocal.Printf( "JKX_REGEN slot=%d time=%d interval=%d next=%d energy=%d gain=%d\n", entityNumber,
 							  gameLocal.time, interval, predicted.forceRegenTime, predicted.forcePower, gained );
 		}
 	} else {
-		jkx::RegenerateForceJK2MP( gameLocal.time, base, blocked, HasForceBoon( ), predicted.forceRegenTime,
-								   predicted.forcePower );
+		jkx::RegenerateForceJK2MP( gameLocal.time, base, blocked, boon, predicted.forceRegenTime, predicted.forcePower,
+								   pulse );
 	}
 	predicted.forcePower = jkx::ForceBoonReserveMP( prePower, predicted.forcePower );
 }
@@ -4519,6 +4553,11 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		}
 	}
 	if ( academy ) {
+		if ( jkx::HolocronMP( ) && !( holocronBits & ( 1 << jkx::forceLoadout_t::SaberOffense ) ) ) {
+			// OpenJK resets a borrowed stance when the offense holocron is lost.
+			const int paired = jkx::PairedStyleJK3MP( spawnArgs );
+			predicted.style.Select( paired ? paired : 2, false );
+		}
 		if ( !gameLocal.isClient || !jkx::SiegeJK3MP( ) ) {
 			jkx::CheckSaberStyleJK3MP( spawnArgs, predicted.style );
 		}
@@ -5011,19 +5050,21 @@ float jkxMultiplayerPlayer::TraceProfileJK3( jkx::saberMoveName_t move, int inde
 	return hilt->GetFloat( group2 ? "damageScale2" : "damageScale", "1" );
 }
 
-static int ScaleBladeDamageJK3MP( int damage, float scale, int limbs ) {
+static int ScaleBladeDamageJK3MP( int damage, float scale, int limbs, bool master ) {
 	if ( damage <= 1 ) {
 		return damage;
 	}
 	const int scaled = int( idMath::Ceil( jkx::SaberAttackDamageJK3MP( damage ) * scale ) );
 	// CheckSaberDamage checks the idle threshold before either multiplier.
-	return limbs ? jkx::InjuredSaberDamageJK3MP( Max( scaled, 2 ), limbs ) : Max( 0, scaled );
+	const int adjusted = limbs ? jkx::InjuredSaberDamageJK3MP( Max( scaled, 2 ), limbs ) : Max( 0, scaled );
+	// Academy checks the idle threshold again after hilt and broken-arm scaling.
+	return jkx::MasterBladeDamageMP( adjusted, true, master );
 }
 
 int jkxMultiplayerPlayer::ScaleSaberTraceMP( int raw, int bladeIndex ) const {
 	bool transition = false;
 	return ScaleBladeDamageJK3MP( raw, TraceProfileJK3( jkx::LS_NONE, bladeIndex, transition ),
-								  BrokenLimbsAtJK3( gameLocal.time ) );
+								  BrokenLimbsAtJK3( gameLocal.time ), IsJediMasterMP( ) );
 }
 
 float jkxMultiplayerPlayer::SaberTraceJK3( jkx::saberMoveName_t move, int style, int time, int start, int end,
@@ -5037,7 +5078,7 @@ float jkxMultiplayerPlayer::SaberTraceJK3( jkx::saberMoveName_t move, int style,
 	}
 	return ScaleBladeDamageJK3MP( jkx::SaberTraceDamageJK3MP( move, style, time, start, end, saberAttackWound,
 															  saberIdleWound, transition || superBreak ),
-								  scale, BrokenLimbsAtJK3( time ) );
+								  scale, BrokenLimbsAtJK3( time ), IsJediMasterMP( ) );
 }
 
 int jkxMultiplayerPlayer::SaberCommandTimeMP( ) const {
@@ -5074,8 +5115,9 @@ void jkxMultiplayerPlayer::ReplaySaberWounds( ) {
 			}
 			continue;
 		}
-		command.replayDamage =
-			command.Replay( saberIdleWound, saberAttackWound, saberBlockTime, ForceRank( "saber_defense" ) );
+		command.replayDamage = jkx::MasterBladeDamageMP(
+			command.Replay( saberIdleWound, saberAttackWound, saberBlockTime, ForceRank( "saber_defense" ) ), false,
+			IsJediMasterMP( ) );
 	}
 }
 
@@ -6919,6 +6961,9 @@ static bool BoundArenaWeapon( const idDict &args, int slot, bool academy ) {
 }
 
 bool jkxMultiplayerPlayer::CanSelectArenaWeapon( int slot ) const {
+	if ( jkx::JediMasterMP( ) && ( slot == 2 ) != isJediMaster ) {
+		return false;
+	}
 	if ( slot != 2 && spawnArgs.GetInt( "privateDuelOpponent" ) ) {
 		return false;
 	}
@@ -7038,7 +7083,7 @@ void jkxMultiplayerPlayer::RemovePowerups( ) {
 void jkxMultiplayerPlayer::TossClientWeapon( const idVec3 &velocity ) {
 	// Mounted guns replace ps.weapon in Raven. The native mount hides
 	// the carried weapon instead, so never disarm that underlying slot.
-	if ( !gameLocal.isServer || health <= 0 || spectating || OperatingGun( ) || CurrentMountJK3MP( ) ) {
+	if ( !gameLocal.isServer || isJediMaster || health <= 0 || spectating || OperatingGun( ) || CurrentMountJK3MP( ) ) {
 		return;
 	}
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
@@ -7103,6 +7148,12 @@ static idCVar cg_predictItems( "cg_predictItems", "1", CVAR_GAME | CVAR_ARCHIVE 
 							   "Predict local multiplayer item pickups" );
 
 bool jkxMultiplayerPlayer::CanGrabArenaItem( const idDict &args, const jkx::arenaItemDef_t &definition ) const {
+	if ( ( isJediMaster &&
+		   ( definition.type == jkx::arenaItemType_t::WEAPON || definition.type == jkx::arenaItemType_t::AMMO ) ) ||
+		 ( jkx::JediMasterMP( ) && definition.type == jkx::arenaItemType_t::WEAPON &&
+		   definition.slot[ GetGameTitle( ) == jkx::GAME_JK3 ] == 2 ) ) {
+		return false;
+	}
 	if ( health <= 0 || spectating || jkx::DuelOpponentMP( *this ) >= 0 ||
 		 jkx::ExcludeArenaItem( gameLocal.IsTeamGame( ), args.GetInt( "notfree" ), args.GetInt( "notteam" ) ) ) {
 		return false;
@@ -7175,6 +7226,9 @@ bool jkxMultiplayerPlayer::CanGrabArenaItem( const idDict &args, const jkx::aren
 }
 
 bool jkxMultiplayerPlayer::CanGrabTossMP( const idDict &args ) const {
+	if ( isJediMaster || ( jkx::JediMasterMP( ) && args.GetInt( "tossSlot" ) == 2 ) ) {
+		return false;
+	}
 	// A moveable item's physics snapshot does not contain Raven's previous
 	// owner or regrab deadline. A client cannot distinguish a death drop
 	// from its own recent disarm, so wait for the server pickup in that case.

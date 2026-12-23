@@ -43,6 +43,7 @@
 #include "jkx/jk3mp/vehicle/RiderWeapon.h"
 #include "jkx/movement/Posture.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/ArenaSpecial.h"
 #include "jkx/mp/Respawn.h"
 #include "jkx/mp/RemotePose.h"
 #include "jkx/mp/CommandPolicy.h"
@@ -17697,8 +17698,9 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 	const bool partners = player && rvDuelGameState::PowerDuel( ) && gameLocal.mpGame.GetGameState( ) &&
 						  static_cast<const rvDuelGameState *>( gameLocal.mpGame.GetGameState( ) )
 							  ->PairedDuelists( entityNumber, player->entityNumber );
-	if ( ( partners || ( ( gameLocal.IsTeamGame( ) || MPGameTypeHasAny( gameLocal.gameType, GTF_HORDE ) ) && player &&
-						 player->team == team ) ) &&
+	if ( ( partners || ( player && jkx::MasterProtectionMP( *this, *player ) ) ||
+		   ( ( gameLocal.IsTeamGame( ) || MPGameTypeHasAny( gameLocal.gameType, GTF_HORDE ) ) && player &&
+			 player->team == team ) ) &&
 		 !gameLocal.serverInfo.GetBool( "si_teamDamage" ) && !damageDef->GetBool( "noTeam" ) && player &&
 		 player != this ) {
 		damage = 0;

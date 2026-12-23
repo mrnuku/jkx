@@ -29,14 +29,20 @@ static jkx::forceLoadout_t SpawnPowersMP( jkxMultiplayerPlayer &player, bool aca
 	const bool	  freeSaber = jkx::HasSetSaberOnly( ArenaWeaponMask( ), academy );
 	const idDict *info		= player.GetUserInfo( );
 	const char	 *request = info ? info->GetString( "forcepowers", jkx::defaultForcePowers ) : jkx::defaultForcePowers;
-	const int			rank	  = server.GetInt( "g_maxForceRank", jkx::defaultMaxForceRankMP );
-	maxRank						  = jkx::MasteryRankMP( rank );
+	const int	  rank		= server.GetInt( "g_maxForceRank", jkx::defaultMaxForceRankMP );
+	maxRank					= jkx::MasteryRankMP( rank );
 	jkx::forceLoadout_t powers;
 	if ( !academy || !jkx::InitClassPowersJK3MP( player, powers ) ) {
 		powers = jkx::LegalizedForcePowers( request, maxRank, freeSaber, side, teams,
 											server.GetInt( "g_forcePowerDisable" ), academy );
 		if ( academy ) {
 			jkx::BotPowersJK3MP( player, powers );
+		}
+	}
+	if ( jkx::HolocronMP( ) || jkx::JediMasterMP( ) ) {
+		for ( int i = 0; i < jkx::forceLoadout_t::Count; ++i ) {
+			powers.level[ i ] =
+				jkx::HolocronMP( ) ? jkx::HolocronRankMP( i, 0, freeSaber ) : jkx::MasterRankMP( i, false );
 		}
 	}
 	return powers;

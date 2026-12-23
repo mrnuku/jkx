@@ -74,12 +74,42 @@ bool ReadArena( const char *text, int length, const char *stem, bool academy, ar
 		// admits team play too. OpenJK also accepts a standalone team tag.
 		const bool ffa	 = type.Find( "ffa" ) >= 0;
 		arena.deathmatch = type.IsEmpty( ) || ffa;
+		arena.holocron	 = type.Find( "holocron" ) >= 0;
+		arena.jediMaster = type.Find( "jedimaster" ) >= 0;
 		arena.team		 = ffa || ( academy && type.Find( "team" ) >= 0 );
 		arena.duel		 = type.Find( "duel" ) >= 0;
 		arena.ctf		 = type.Find( "ctf" ) >= 0;
 		arena.siege		 = academy && type.Find( "siege" ) >= 0;
 	}
 	return !lexer.HadError( );
+}
+
+bool ArenaRelic( bool academy, bool master, int count, int notFree, int notTa, const char *gametype,
+				 arenaRelic_t &relic ) {
+	// G_SpawnGEntityFromSpawnVars checks the literal game type even when
+	// both rulesets use the native DM session. An empty list excludes all.
+	if ( notFree || notTa || ( gametype && !strstr( gametype, master ? "jedimaster" : "holocron" ) ) ) {
+		return false;
+	}
+	if ( master ) {
+		relic = { -1, academy ? "models/jk3/sab_kyle.md5mesh" : "models/jk2/saber_hilt.md5mesh",
+				  academy ? "sab_kyle_model" : "saber_hilt_model" };
+		return true;
+	}
+	static const char *const models[] = {
+		"models/map_objects/mp/lt_heal.md3",	   "models/map_objects/mp/force_jump.md3",
+		"models/map_objects/mp/force_speed.md3",   "models/map_objects/mp/force_push.md3",
+		"models/map_objects/mp/force_pull.md3",	   "models/map_objects/mp/lt_telepathy.md3",
+		"models/map_objects/mp/dk_grip.md3",	   "models/map_objects/mp/dk_lightning.md3",
+		"models/map_objects/mp/dk_rage.md3",	   "models/map_objects/mp/lt_protect.md3",
+		"models/map_objects/mp/lt_absorb.md3",	   "models/map_objects/mp/lt_healother.md3",
+		"models/map_objects/mp/dk_powerother.md3", "models/map_objects/mp/dk_drain.md3",
+		"models/map_objects/mp/force_sight.md3",   "models/map_objects/mp/saber_attack.md3",
+		"models/map_objects/mp/saber_defend.md3",  "models/map_objects/mp/saber_throw.md3" };
+	// Preserve the raw count separately for the saber-only gate before this clamp.
+	const int power = idMath::ClampInt( 0, 17, count );
+	relic			= { power, models[ power ], NULL };
+	return true;
 }
 
 static bool SiegeName( const idStr &name ) {

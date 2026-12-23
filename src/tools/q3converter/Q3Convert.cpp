@@ -13152,6 +13152,56 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, const char
 		if ( !type ) {
 			continue;
 		}
+		const bool master = entities.Equal( *type, "info_jedimaster_start" );
+		if ( master || entities.Equal( *type, "misc_holocron" ) ) {
+			char				  gametype[ 1024 ];
+			char				  notFree[ 64 ];
+			char				  notTa[ 64 ];
+			char				  count[ 64 ] = { };
+			const entityString_t *field		  = entities.LastField( i, "count" );
+			if ( !RunnerText( entities, i, "gametype", gametype, sizeof( gametype ) ) ||
+				 !RunnerText( entities, i, "notfree", notFree, sizeof( notFree ) ) ||
+				 !RunnerText( entities, i, "notta", notTa, sizeof( notTa ) ) ||
+				 ( field && !entities.CopyString( *field, count, sizeof( count ) ) ) ) {
+				return false;
+			}
+			arenaRelic_t relic;
+			if ( !ArenaRelic( outputNamespace.academy, master, atoi( count ), atoi( notFree ), atoi( notTa ),
+							  entities.Find( i, "gametype" ) ? gametype : NULL, relic ) ) {
+				continue;
+			}
+			float origin[ 3 ] = { };
+			bool  found;
+			if ( !entities.Vector( i, "origin", origin, found ) ) {
+				return false;
+			}
+			idStr model = relic.model;
+			if ( !master ) {
+				model = StaticModelPath( relic.model, idVec3( 1, 1, 1 ) );
+				// Academy's force_push carries 40 frames. Preserve the authored
+				// frames and let CG_General's equivalent choose the visible pose.
+				model.SetFileExtension( "md3" );
+				if ( converted.FindIndex( model ) < 0 ) {
+					int frames = 0;
+					if ( !ExportStaticMd3( base, relic.model, NULL, &owned, NULL, NULL, true, &frames ) ) {
+						return false;
+					}
+					converted.Append( model );
+				}
+			}
+			output += va( "{\n\"classname\" \"arena_relic\"\n\"name\" \"q3_relic_%d\"\n"
+						  "\"q3_source_entity\" \"%d\"\n\"title\" \"%s\"\n\"arena_power\" \"%d\"\n"
+						  "\"count\" \"%d\"\n\"model\" \"%s\"\n\"origin\" \"%.9g %.9g %.9g\"\n",
+						  i, i, outputNamespace.assets, relic.power, atoi( count ), model.c_str( ), origin[ 0 ],
+						  origin[ 1 ], origin[ 2 ] );
+			if ( relic.pose ) {
+				output +=
+					va( "\"pose_relic\" \"%s\"\n\"mins\" \"-3 -3 -3\"\n\"maxs\" \"3 3 3\"\n\"triggersize\" \"3\"\n",
+						relic.pose );
+			}
+			output += "}\n";
+			continue;
+		}
 		const char *flagClass = NULL;
 		if ( outputNamespace.academy && entities.Equal( *type, "gametype_item" ) ) {
 			if ( !GametypeItemCTF( entities, i ) ) {
@@ -13328,6 +13378,12 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 	decl += rotationKeys;
 	if ( arena.deathmatch ) {
 		decl += "\"DM\" \"1\"\n";
+	}
+	if ( arena.holocron ) {
+		decl += "\"Holocron\" \"1\"\n";
+	}
+	if ( arena.jediMaster ) {
+		decl += "\"JediMaster\" \"1\"\n";
 	}
 	if ( arena.duel ) {
 		decl += "\"Duel\" \"1\"\n";

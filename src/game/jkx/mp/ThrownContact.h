@@ -78,13 +78,16 @@ inline bool ThrownContactMP( idActor &owner, const saberFlight_t &flight, int to
 			direction.Set( 0, 1, 0 );
 		}
 		if ( client ) {
-			jkxMultiplayerPlayer *guard = player && player->IsType( jkxMultiplayerPlayer::Type )
-											  ? static_cast<jkxMultiplayerPlayer *>( player )
-											  : NULL;
-			if ( guard && guard->BlockThrownSaber( sight.endpos ) ) {
+			// A Master throw bypasses the victim's guard. Brush contacts
+			// below still use the ordinary non-client damage.
+			const bool			  master = thrower && thrower->IsJediMasterMP( );
+			jkxMultiplayerPlayer *guard	 = player && player->IsType( jkxMultiplayerPlayer::Type )
+											   ? static_cast<jkxMultiplayerPlayer *>( player )
+											   : NULL;
+			if ( !master && guard && guard->BlockThrownSaber( sight.endpos ) ) {
 				contact.guard	= guard;
 				contact.defense = guard->ForceRank( "saber_defense" );
-			} else if ( npc && npc->JediCanBlockJK3MP( sight.endpos, 999 ) ) {
+			} else if ( !master && npc && npc->JediCanBlockJK3MP( sight.endpos, 999 ) ) {
 				npc->RecordParryJK3MP( sight.endpos );
 				contact.guard	= npc;
 				contact.defense = npc->spawnArgs.GetInt( "saber_defense" );
@@ -100,10 +103,11 @@ inline bool ThrownContactMP( idActor &owner, const saberFlight_t &flight, int to
 				}
 				const int	   before = target->health;
 				const hitLoc_t region = player ? GetHitLocation( *player, INVALID_JOINT, &sight.endpos ) : HL_NONE;
+				const int	   damage = MasterBladeDamageMP( 30, academy, master );
 				DamageAtContactMP( *target, &owner, &owner, direction, "damage_saber_1",
-								   30.0f / def->GetFloat( "damage" ), INVALID_JOINT, sight.endpos );
+								   damage / def->GetFloat( "damage" ), INVALID_JOINT, sight.endpos );
 				if ( thrower ) {
-					thrower->SaberHitMP( *target, sight.endpos, sight.c.normal, 30, true );
+					thrower->SaberHitMP( *target, sight.endpos, sight.c.normal, damage, true );
 				}
 				if ( player && player->health <= 0 && ( !primary || !primary->GetBool( "noDismemberment" ) ) ) {
 					jkxSeveredLimb::CheckForDismembermentMP( *player, region, sight.endpos, before - player->health,

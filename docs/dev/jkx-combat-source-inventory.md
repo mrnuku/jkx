@@ -876,3 +876,7 @@ Delayed fighter destruction continues flight. Arena collision keeps damage and o
 ### V10 mounted death
 
 Rechecked the campaign suicide decision and the arena private duel guard after [Academy pilot death](jkx-modes-source-inventory.md#v10-mounted-death). The SP spawn grace period and item drop order precede the modified branch. Academy pilot command acceptance bypasses hidden-seat damage protection only for the explicit kill request.
+
+### D6 special FFA rules
+
+Apply hunter protection at the existing team-damage gate unless the attack bypasses that protection. With friendly fire, an ordinary hunter killing another hunter awards the current Master. Check the separate victim, killer and beneficiary identities before the objective drops. See [mode decisions and pending live checks](jkx-modes-source-inventory.md#d6-special-ffa-rules).

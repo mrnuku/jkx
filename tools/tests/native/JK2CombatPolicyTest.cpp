@@ -7,6 +7,8 @@
 #include "D3VoiceTest.inl"
 #include "D4TeamTest.inl"
 #include "D5ReviewTest.inl"
+#include "D6ModeTest.inl"
+#include "D6RelicTest.inl"
 #include "D5PowerTest.inl"
 #include "D5QueueTest.inl"
 #include "D5ResultTest.inl"
@@ -742,6 +744,7 @@ static_assert( jkx::RemovalCandidateJK3( 0, 2, true, true ) == 0 );
 static_assert( jkx::RemovalCandidateJK3( 0, 3, true, false ) == 3 );
 #include "src/game/jkx/jk2mp/ForceRegen.h"
 #include "src/game/jkx/jk3mp/ForceRegen.h"
+#include "D6ForceTest.inl"
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/mp/match/MatchDeadline.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
