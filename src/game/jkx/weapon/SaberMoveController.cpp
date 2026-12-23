@@ -67,9 +67,9 @@ static idCVar g_saberLocking( "g_saberLocking", "1", CVAR_GAME | CVAR_BOOL | CVA
 							  "Allow multiplayer saber locks during duels" );
 static idCVar g_saberLockFactor( "g_saberLockFactor", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 								 "Academy multiplayer saber lock chance" );
-static idCVar g_saberRealisticCombat( "g_saberRealisticCombat", "0",
-									  CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_SERVERINFO,
-									  "Campaign and Academy swept saber damage mode" );
+static idModeCVar g_saberRealisticCombat( "g_saberRealisticCombat", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE, "0",
+										  CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_SERVERCHEAT,
+										  "Campaign and Academy swept saber damage mode" );
 
 // WP_SaberDamageTrace adjusts held and thrown passes after selecting their ordinary damage.
 static float AdjustSaberDamage( idActor &actor, float damage ) {
@@ -3849,7 +3849,7 @@ bool jkxSaberMoveController::BeginSaberLock( idActor &a, idActor &b, saberMoveNa
 }
 
 static idCVar g_saberLockRandomNess( "g_saberLockRandomNess", "2",
-									 CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_SERVERINFO,
+									 CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_SERVERINFO | CVAR_SERVERCHEAT,
 									 "Maximum extra pressure per Academy multiplayer lock tap", 0, 32767 );
 
 static int PlayerLockTapJK3MP( const jkxMultiplayerPlayer &player ) {

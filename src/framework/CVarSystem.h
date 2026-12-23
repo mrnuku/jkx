@@ -82,6 +82,8 @@ typedef enum {
 	CVAR_STRIPTRAILING		= BIT(23),	// always strip trailing / on that cvar
 	CVAR_REPEATERINFO		= BIT(24),	// sent from repeaters, available to menu
 	CVAR_PRIVATE			= BIT(25),	// secret value: redact from console output and omit from generic serialization
+	CVAR_SERVERCHEAT		= BIT( 26 ), // retain multiplayer cheat protection when publishing server info
+	CVAR_MAPLATCH			= BIT( 27 ), // publish the requested server setting at the next map start
 } cvarFlags_t;
 
 

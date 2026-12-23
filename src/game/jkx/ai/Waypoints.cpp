@@ -448,7 +448,8 @@ struct arenaNavigation_t {
 };
 
 arenaNavigation_t navigation[ MAX_INSTANCES ];
-idCVar g_allowNPC( "g_allowNPC", "1", CVAR_GAME | CVAR_BOOL, "Allow Academy multiplayer NPC navigation updates" );
+idCVar g_allowNPC( "g_allowNPC", "1", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO | CVAR_SERVERCHEAT | CVAR_CHEAT,
+				   "Allow Academy multiplayer NPC navigation updates" );
 
 static int FindClosestWaypointForPoint( idEntity &point, const waypointGraph_t &graph ) {
 	const idVec3 origin = point.GetPhysics( )->GetOrigin( );

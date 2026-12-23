@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Switching to Academy preserves your Outcast saber preferences. Multiplayer servers apply Force and weapon restrictions at restart, and joining players receive the active gravity and knockback settings.
+
 - Backing away from a fixed gun or Academy E-Web releases your controls immediately. A stale gun can no longer reclaim a player after respawn.
 - The Classic multiplayer scoreboard now groups the leading team first, shows flag carriers and matches team colors to player skins. Team notices stay with the team during spectator changes.
 - Academy Siege classes with teammate scanning can see health and ammo when aiming at allies. Use matching client and server builds and refresh older Siege class declarations on both.

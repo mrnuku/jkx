@@ -1,0 +1,89 @@
+#include "CampaignCvars.h"
+
+namespace jkx {
+
+namespace {
+struct saberPreference_t {
+	const char *name;
+	int			flags;
+	idStr		beforeAcademy;
+	idStr		academy;
+};
+
+saberPreference_t saberPreferences[] = { { "g_saberAutoBlocking" },
+										 { "g_saberAutoAim" },
+										 { "g_saberMoveSpeed" },
+										 { "g_saberAnimSpeed" },
+										 { "g_saberRealisticCombat" } };
+
+gameTitle_t activeTitle = TITLE_UNSET;
+int			gravityFlags;
+
+// Keep type, range and modification tracking on the registered variable.
+// In particular, realistic combat is serverinfo only outside campaign play.
+void SetCampaignFlags( idCVar &setting, int flags ) {
+	const cvarFlags_t mask = static_cast<cvarFlags_t>( CVAR_ARCHIVE | CVAR_CHEAT | CVAR_SERVERINFO | CVAR_ROM );
+	setting.RemoveFlag( mask );
+	setting.SetFlag( static_cast<cvarFlags_t>( flags & mask ) );
+}
+}
+
+// The engine rewrites the complete archive even while Academy temporarily
+// excludes the saber controls. A saved seta or an explicit +set (including
+// the default value) takes precedence. Only before static registration can
+// we distinguish an absent setting from a deliberate choice of its default.
+void RestoreSaberPreferencesSP( ) {
+	for ( const saberPreference_t &entry : saberPreferences ) {
+		const idCVar *saved = cvarSystem->Find( va( "jk2_%s", entry.name ) );
+		if ( saved && ( saved->GetFlags( ) & CVAR_ARCHIVE ) && !cvarSystem->Find( entry.name ) ) {
+			cvarSystem->SetCVarString( entry.name, saved->GetString( ) );
+		}
+	}
+}
+
+static void BeginCampaignCvars( gameTitle_t title ) {
+	if ( title == TITLE_UNSET || activeTitle != TITLE_UNSET ) {
+		return;
+	}
+	activeTitle	 = title;
+	gravityFlags = g_gravity.GetFlags( );
+	// Raven saves world gravity, not a user preference. The world and
+	// target_gravity can still use the native, authoritative SetFloat path.
+	SetCampaignFlags( g_gravity, CVAR_ROM );
+	for ( saberPreference_t &entry : saberPreferences ) {
+		idCVar &setting = *cvarSystem->Find( entry.name );
+		entry.flags		= setting.GetFlags( );
+		if ( title == GAME_JK3 ) {
+			cvarSystem->SetCVarString( va( "jk2_%s", entry.name ), setting.GetString( ), CVAR_ARCHIVE );
+			SetCampaignFlags( setting, CVAR_CHEAT );
+			if ( entry.beforeAcademy == setting.GetString( ) && !entry.academy.IsEmpty( ) ) {
+				setting.SetString( entry.academy.c_str( ) );
+			} else {
+				entry.beforeAcademy = setting.GetString( );
+			}
+		} else {
+			SetCampaignFlags( setting, CVAR_ARCHIVE );
+		}
+	}
+}
+
+static void EndCampaignCvars( ) {
+	if ( activeTitle == TITLE_UNSET ) {
+		return;
+	}
+	SetCampaignFlags( g_gravity, gravityFlags );
+	for ( saberPreference_t &entry : saberPreferences ) {
+		idCVar &setting = *cvarSystem->Find( entry.name );
+		if ( activeTitle == GAME_JK3 ) {
+			entry.academy = setting.GetString( );
+			setting.SetString( entry.beforeAcademy.c_str( ) );
+		} else {
+			// Speed controls cease to be archived when leaving Outcast.
+			cvarSystem->SetCVarString( va( "jk2_%s", entry.name ), setting.GetString( ), CVAR_ARCHIVE );
+		}
+		SetCampaignFlags( setting, entry.flags );
+	}
+	activeTitle = TITLE_UNSET;
+}
+
+}
