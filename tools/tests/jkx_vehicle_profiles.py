@@ -27,7 +27,19 @@ FIGHTER_SURFACES = {
 }
 
 
+def checked_declarations(text):
+    # A regex that accepts dashes as ordinary letters hides engine token splits.
+    def header(match):
+        name = match[1]
+        if "-" in name and not re.fullmatch(r'"[\w-]+"', name):
+            raise ValueError(f"Unquoted vehicle declaration {name}")
+        return "entityDef " + name.strip('"') + " {"
+
+    return re.sub(r"^entityDef (\S+) \{", header, text, flags=re.M)
+
+
 def check(data, report):
+    data = checked_declarations(data)
     profiles = {}
     weapons = {}
     for name, body in re.findall(r"entityDef jk3_vehicle_([\w-]+) \{([^}]*)\}", data):
@@ -109,11 +121,14 @@ def check(data, report):
 
 def check_fighters():
     game = RUNTIME / "jkx"
-    actors = (game / "def/jk3_vehicle_actors.def").read_text()
+    actors = checked_declarations((game / "def/jk3_vehicle_actors.def").read_text())
     models = (game / "def/jk3_vehicle_models.def").read_text()
-    shots = (game / "def/jk3_vehicle_data.def").read_text()
+    shots = checked_declarations((game / "def/jk3_vehicle_data.def").read_text())
     loops = (game / "sound/jk3_mount_shots.sndshd").read_text()
     sounds = (game / "sound/jk3_mounts.sndshd").read_text()
+    for token in sounds.splitlines():
+        if "-" in token and not re.fullmatch(r'"[\w./-]+"', token):
+            raise ValueError(f"Unquoted vehicle sound token {token}")
     cues = set(re.findall(r'"snd_fly" "([^"]+)"', shots))
     if len(cues) != 4:
         raise ValueError(cues)
