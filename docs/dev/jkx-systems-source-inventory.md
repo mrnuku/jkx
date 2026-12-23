@@ -1130,3 +1130,11 @@ In both SP releases LimbThink delegates the bounce to G_BounceMissile. Jedi-Outc
 Both campaigns launch with world gravity even if the source actor flies. Moving drops sample current gravity including Q4 area overrides. Native bodies integrate changes from this frame forward. They do not reconstruct a segment retrospectively from trBase. Check a gravity change during flight, area entry and exit, consecutive rebounds and save between contacts. The SP charge already samples fractional time. Supported arena mines lack the bounce flags on the g_object path.
 
 The four source trees yielded no additional periodic mover derivative caller. Campaign missile emitters pass zero velocity. Arena missile loop sound can consume trajectory velocity in cg_ents, including Academy vehicle audio. Native sound has no corresponding velocity argument. Retain the trajectory limitation until the audio owner checks moving loops and R3 checks remote rest and hidden impacts.
+
+### G0 and G2 subtitle, arena and rebound qualification
+
+Release through 812c9bc98 includes 063fd3342 and 70769b861. Linked and staged game_x64.dll SHA-256 matched at B6EC5462D09565A9799D963E8DA48B049ADFDF40A897C4F1D92FAB5513E21853. Fresh resolver diagnostics covered affected translation units. Incremental block review retained 7,799 bindings with no stale results. Full validation remains at campaign close.
+
+Combat policy, saber sweep, Raven text, native RBSP and both retail score inputs passed. Compile-time checks include exact 350/1200 caption cutoffs, attack and item input after the death hold, disabled and enabled respawn deadlines, the Power Duel override and fractional rebound carry. The score fixtures resolved 26 Outcast and 24 Academy profiles. This batch did not exercise live audio, save restoration or connected play.
+
+For the grouped Vulkan run, check campaign voice overrides with the subtitle preference on and off, moving drops across gravity boundaries and save between limb contacts. On both servers trace dead input across reconnect, fall flags and duel suicide. Compare Academy wound timing on authority and replay after a setting change. Keep configuration and trajectory outcomes partial.
