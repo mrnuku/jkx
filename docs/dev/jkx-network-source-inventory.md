@@ -943,3 +943,7 @@ Outcast 85f5846 game/g_missile.c:148 and Academy d71d53e8 codemp/game/g_missile.
 In JKX the speed event from 8dbcb22de carries exactly 96 payload bits for generation, time and speed. Both Force and saber deflection reach RedirectMissile. A self-push can retain the same owner. The first bounce path in b611a6067 also publishes a new leg with a positive speed. A speed record remains eligible on subsequent legs, and only the latest record reaches a late joiner. Neither its presence nor a change in owner identifies the first bounce. STUCK from 9f316acee identifies a stationary grenade and cannot describe a moving pellet.
 
 R3 owns this missing observation. Preserve existing snapshot fields and speed messages. Any additional event needs a compatibility decision, first-bounce time scoped to spawn generation, delivery to joining and changing instances, and rejection of stale records after reuse. Test event-before-snapshot and snapshot-before-event as well as late visibility and redirection after a bounce. Compare position and vertical velocity at matching server times. This review does not qualify remote pellet flight.
+
+## G3 remote pain after resume
+
+[Two-player Vulkan checks](jkx-systems-source-inventory.md#g3-and-g4-command-and-credit-checks) compared the two server pain events against the observing client by life, remaining health and direction in each arena. The intervening hit after time-in still dealt damage. It did not trigger a third event. No snapshot or reliable event format changed.

@@ -87,6 +87,26 @@ void resetR5() {
 }
 """
 
+TURRET = """
+void sampleTurret() {
+    entity turret = sys.getEntity("g4turret");
+    sys.println("G4_TURRET " + $player1.getCurrentWeapon() + " " + turret.getHealth() + " " +
+        $player1.getIntKey("missionStatsWeaponUsed7") + " " + sys.floor(sys.getTime() * 1000));
+}
+void watchTurret() {
+    entity turret = sys.getEntity("g4turret");
+    float deadline = sys.getTime() + 5;
+    while ($player1.getCurrentWeapon() != "weapon_e11" && sys.getTime() < deadline) {
+        sys.waitFrame();
+    }
+    sampleTurret();
+    while (turret.getHealth() > 0 && sys.getTime() < deadline) {
+        sys.waitFrame();
+    }
+    sampleTurret();
+}
+"""
+
 
 def launch(q4, profile, label, commands):
     if not profile.is_dir():
@@ -132,7 +152,7 @@ def exclusive_text(stack, path, text):
         output.write(text)
 
 
-def smoke(q4, title, map_change):
+def smoke(q4, title, map_change, turret=False):
     academy = title == "jk3"
     scene = "jk3/yavin1b" if academy else "jk2/kejim_post"
     game = PROFILE / "jkx"
@@ -158,10 +178,40 @@ def smoke(q4, title, map_change):
     if academy:
         commands.append('spawn func_static name r5floor angle 0 origin "294 -4843 900" '
                         'mins "-1200 -1200 -10" maxs "1200 1700 0" solid 1')
+    if turret:
+        # Slow one test shot so the real weapon change finishes before impact.
+        center = "464 -4643 975" if academy else "444 -1796 12"
+        commands += [
+            f"setviewpos {eye} 0 0 0", "waitMsec 500", "god", "give weaponnum 3", "give weaponnum 7",
+            "give ammo", "wait 10", "openq4_testInput 50 impulse 6", "waitMsec 1500",
+            f'spawn ceiling_turret name g4turret title {title} origin "{center}" health 41',
+            f"testMission call sampleTurret configs/{unit.name}", "waitMsec 250",
+            "openq4_launchTestProjectile demp2_projectile g4bolt g4turret speed 80",
+            "openq4_testInput 50 impulse 1", "testMission call watchTurret", "waitMsec 6500",
+            "openq4_launchTestProjectile demp2_projectile g4wreck g4turret", "waitMsec 1000",
+            "testMission call sampleTurret", "waitMsec 300", "quit",
+        ]
+        with ExitStack() as stack:
+            exclusive_text(stack, cfg, "\n".join(commands) + "\n")
+            exclusive_text(stack, unit, TURRET)
+            for path in saves:
+                stack.callback(path.unlink, missing_ok=True)
+            log = launch(q4, PROFILE, label, ["+exec", "configs/" + cfg.name])
+        rows = re.findall(r"^G4_TURRET (\w+) (-?\d+) (\d+) (\d+)", log, re.M)
+        print(title, rows, flush=True)
+        assert len(rows) == 4 and rows[0][:2] == ("weapon_demp2", "41")
+        assert all(f"launched {shot} at g4turret" in log for shot in ("g4bolt", "g4wreck"))
+        # Holding DEMP can earn time points. Count damage from the switch onward.
+        credit = int(rows[1][2])
+        assert [(w, int(h), int(p)) for w, h, p, _ in rows[1:]] == [
+            ("weapon_e11", 41, credit), ("weapon_e11", 0, credit + 5), ("weapon_e11", 0, credit + 5)]
+        assert int(rows[1][3]) < int(rows[2][3]) < int(rows[3][3])
+        return
     sample = ["testMission call sampleR5", "wait 8"]
     release = ["testMission call watchR5", "waitMsec 1900", "forceStop", "wait 8"]
     commands += [
         f"setviewpos {eye} 0 0 0", "waitMsec 500", "give health 100", "give armor 10",
+        "give health 41 trailing", "give armor 73 trailing",
         "damage player1 10 damage_force_lightning", "wait 4", "testMission player1", "god",
         "give weaponnum 3", "give ammo", "wait 10", "openq4_testInput 50 impulse 1", "waitMsec 1600",
         f'spawn floor_station name r5station source_class misc_shield_floor_unit station_count 20 origin "{station}"',
@@ -180,7 +230,9 @@ def smoke(q4, title, map_change):
         cap = 38 if academy else 72
         commands += ["echo R5_CHANGE", f"set handicap {cap}", "devmap " + destination,
                      "waitMsec 1800" if academy else "waitMsec 16000", "god", "notarget", "testMission player1",
-                     f"testMission call resetR5 configs/{reset.name}", "wait 8"]
+                     # The callback runs on the next simulation tick. Eight
+                     # uncapped render frames can elapse before that tick.
+                     f"testMission call resetR5 configs/{reset.name}", "waitMsec 500"]
     commands.append("quit")
     cfg.parent.mkdir(parents=True, exist_ok=True)
     with ExitStack() as stack:
@@ -199,6 +251,8 @@ def smoke(q4, title, map_change):
     assert "R5_INPUT 1 1 0 0 1" in before
     assert re.findall(r"^R5_STATION (\d+ \d+)", before, re.M) == ["12 1", "12 0"]
     assert re.search(r"testMission: name=player1 health=94\b", before)
+    for key in ("health", "armor"):
+        assert f"JKX: invalid value for give {key}" in before
     assert re.findall(r"testMissionPlayer: name=player1 armor=(\d+)", before) == ["6", "8"]
     idle, aimed, hit = first
     assert all(0 <= row[1] < 1000 for row in first)
@@ -208,7 +262,7 @@ def smoke(q4, title, map_change):
     lost = aimed[5] - hit[5]
     assert hit[2:5] == (0, 0, 0), ("Grip started before weapon sample", hit)
     elapsed = round((hit[6] - aimed[6] + aimed[1] - hit[1]) / 1000)
-    assert lost > 0 and hit[0] - aimed[0] - elapsed >= (lost + 9) // 10
+    assert lost > 0 and hit[0] - aimed[0] - elapsed == (lost + 9) // 10
     # Only the first deadline was scheduled when saving. The next one uses
     # a fresh draw from the shared simulation RNG, verified per branch.
     assert check_channel(before, hit) == check_channel(after, hit)
@@ -243,6 +297,7 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--title", choices=("jk2", "jk3"))
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--turret", action="store_true", help="Check delayed DEMP credit after switching to E-11")
     mode.add_argument("--seats", action="store_true", help="Run the separate charge-light vehicle courses")
     mode.add_argument("--map-change", action="store_true", help="Change campaigns after loading and check fresh state")
     args = parser.parse_args()
@@ -251,4 +306,4 @@ if __name__ == "__main__":
         if args.seats:
             seats(base, title)
         else:
-            smoke(base, title, args.map_change)
+            smoke(base, title, args.map_change, args.turret)

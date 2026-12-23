@@ -2789,9 +2789,52 @@ def check_reconnect_body(peer, data, expected):
     print(peer.parents[2].name, "slot 2", *bodies[-1])
 
 
+def check_pause_feedback(arena, jobs, log, path, gate):
+    """Damage the host before, immediately after, and well after a match pause."""
+    host, peer = jobs
+    # ConfigureTimeouts gives an admin time-in a five-second countdown.
+    # Do all three hits in one host command buffer to avoid polling delays.
+    hit = "damage player1 25 damage_force_lightning"
+    report = "openq4_reportMPState"
+    commands = [
+        "waitMsec 12000", "echo G3_BEFORE", report, hit, "waitMsec 120", report,
+        "pause", "waitMsec 1800", report, "timein", "waitMsec 5400",
+        "echo G3_RESUME", report, hit, "waitMsec 150", report, "waitMsec 900",
+        "echo G3_RECOVER", hit, "waitMsec 300", report, "echo G3_END",
+    ]
+    gate.with_suffix(".tmp").write_text("\n".join(commands) + "\n")
+    gate.with_suffix(".tmp").replace(gate)
+    wait(host, log, "G3_END", server=peer, timeout=65)
+    text = log.read_text(errors="replace").split("G3_BEFORE", 1)[1].split("G3_END", 1)[0]
+    states = re.findall(r"MP_STATE time=(\d+) .*? phase=(\d+) .*? pause=(\d+)", text)
+    if any(s[1] != "3" for s in states) or [s[2] for s in states] != ["0", "0", "2", "0", "0", "0"]:
+        raise AssertionError(("pause transitions", states))
+    before, rest = text.split("G3_RESUME")
+    resumed, recovered = rest.split("G3_RECOVER")
+    for section, expected in ((before, 1), (resumed, 0), (recovered, 1)):
+        if section.count("JKX_PAIN_SENT slot=0 ") != expected:
+            raise AssertionError(("wrong number of reactions", expected, states))
+    hp = [int(x) for x in re.findall(r"MP_PLAYER slot=0 .*? health=(\d+)", text)]
+    armor = re.findall(r"MP_LOADOUT slot=0 .*? armor=(\d+)", text)
+    if armor != ["25", "0", "0", "0", "0", "0"]:
+        raise AssertionError(("first hit must deplete shields", armor))
+    if len(hp) != 6 or not (hp[1] == hp[2] == hp[3] and hp[3] > hp[4] > hp[5] > 0):
+        raise AssertionError(("missing damage or health drift", hp))
+    wait(peer, path, re.compile(r"JKX_PAIN slot=0 .*?JKX_PAIN slot=0 ", re.S), server=host, timeout=10)
+    observer = path.read_text(errors="replace")
+    for data in (log.read_text(errors="replace"), observer):
+        if "Renderer API: vulkan" not in data or "Vulkan: created swapchain 1280x720" not in data:
+            raise AssertionError("Expected Vulkan 720p")
+    sent = re.findall(r"JKX_PAIN_SENT slot=0 life=(\d+) time=\d+ health=(\d+) direction=(\d+)", text)
+    heard = re.findall(r"JKX_PAIN slot=0 life=(\d+) time=\d+ health=(\d+) band=\d+ direction=(\d+)", observer)
+    if len(sent) != 2 or heard != sent:
+        raise AssertionError(("remote reaction mismatch", sent, heard))
+    print(arena, "pause and pain recovery", states, hp)
+
+
 def listen_defer(args):
-    """Observe a cold human replacement released by Raven's listen-host addbot path."""
-    academy = args.listen_defer == "jk3"
+    """Observe a deferred body swap or damage reactions on a two-player listen server."""
+    academy = (args.listen_defer or args.pause_feedback) == "jk3"
     arena = "jk3/ffa2" if academy else "jk2/ffa_raven"
     bot = "Kyle Katarn" if academy else "Kyle"
     observer, target = reconnect_bodies(academy)
@@ -2809,8 +2852,13 @@ def listen_defer(args):
         for gate in (change, release):
             gate.write_text(f"waitMsec 250\nexec {gate.name}\n")
         # Keep the listen host under Q4's 64 startup command limit.
-        rules = dict(si_pure=0, si_maxPlayers=4, si_countDown=4, si_warmup=0, si_timeLimit=0,
+        # A previous Team DM session can leave team damage enabled. Native
+        # match rules reject that combination for a non-team listen host.
+        rules = dict(si_pure=0, si_maxPlayers=4, si_countDown=4, si_warmup=0, si_timeLimit=0, si_teamDamage=0,
                      g_mapRotation=0, g_mapQueue=0, g_mapPick=0, bot_enable=1, bot_pause=1, bot_minPlayers=0)
+        if args.pause_feedback:
+            rules.update(si_minPlayers=2, si_useReady=0, g_doWarmup=0, developer=1, g_debugDamage=1,
+                         g_spawnInvulnerability=0, bot_enable=0, bot_pause=0)
         setup.write_text("".join(f"set {key} {value}\n" for key, value in rules.items())
                          + f"spawnServer {arena}\nexec {change.name}\n")
         host, log = launch(args, "client1", dict(settings, net_port=28990, net_serverDedicated=0,
@@ -2823,6 +2871,8 @@ def listen_defer(args):
         jobs.append(peer)
         wait(host, log, "JKX_FFA_START slot=1 ", timeout=420, server=peer)
         wait(peer, path, re.compile(r"JKX_PLAYER_BODY slot=0 model=\S*kyle\S*"), timeout=420, server=host)
+        if args.pause_feedback:
+            return check_pause_feedback(arena, jobs, log, path, change)
         change.with_suffix(".tmp").write_text(
             f"waitMsec 2500\nopenq4_reportMPState\nset model {target[0]}\nexec {release.name}\n")
         change.with_suffix(".tmp").replace(change)
@@ -6096,6 +6146,7 @@ if __name__ == "__main__":
     scenario.add_argument("--outcast-teams", action="store_true", help="Check team_model and team skins on Imperial Labs")
     scenario.add_argument("--reconnect", action="store_true")
     scenario.add_argument("--listen-defer", choices=("jk2", "jk3"), help="Release queued bodies via listen-server addbot")
+    scenario.add_argument("--pause-feedback", choices=("jk2", "jk3"), help="Check pain cooldown through a match pause")
     scenario.add_argument("--style-travel", choices=("jk2", "jk3"), help="Carry two distinct saber styles across FFA maps")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
     parser.add_argument("--academy-restrictions", choices=("selective", "saber"))
@@ -6284,9 +6335,9 @@ if __name__ == "__main__":
         parser.error("--academy-contact requires --private-duel, --death-packs, --disarm, --scope, --respawn, --reconnect, --contact, --kick, --cartwheel, --idle-blade, --trick, --bacta, --recovery, --grip, --gesture, --gait-fix, --idle-variation, --dual-throw, --lightning, --drain, --acrobatics, --landing, --use-repeat, --roll or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
-    if args.listen_defer:
+    if args.listen_defer or args.pause_feedback:
         if args.compile or args.hud or args.hud_arena or args.clients != 1 or args.academy_contact:
-            parser.error("--listen-defer uses an existing FFA arena, one host and one observer")
+            parser.error("Listen scenarios use an existing FFA arena, one host and one observer")
         listen_defer(args)
         raise SystemExit(0)
     if args.style_travel:

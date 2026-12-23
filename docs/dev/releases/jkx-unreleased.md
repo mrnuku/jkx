@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Pausing a multiplayer match now preserves the time between pain reactions in both games.
+
 - Arena servers announce simultaneous rule changes in the original game order. Academy hosts can opt into public player identity logs, skip high-ping Duel challengers without losing their queue positions and adjust frag limits automatically on Duel votes.
 - Academy multiplayer now uses the server's saber collision settings for blade width and face checks during prediction and combat.
 
