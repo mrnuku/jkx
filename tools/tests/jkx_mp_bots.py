@@ -639,6 +639,11 @@ def main():
         if args.names:
             assert counts["bots"] == args.names
         if args.academy:
+            if client and not duel and not args.ctf:
+                # A bot can take the FFA2 shield before the observer joins.
+                # Let it respawn and settle without extending the scoring window.
+                wait(client, capture, "JKX_ITEM_POSE id=18 item=item_shield_lrg_instant ",
+                     timeout=90, server=server, poll_interval=1)
             remote = capture.read_text(errors="replace") if client else None
             check_academy_profiles(counts["bots"], args.bots, text, remote, args.team or args.ctf)
             waypoints = 84 if duel else 177 if args.ctf else 1707
