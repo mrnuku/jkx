@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Outcast CTF now awards flag captures, assists and defense using Outcast rules. In both games, pausing a match keeps the remaining assist time intact. Academy teammates can still earn separate assists for returning a flag and stopping its carrier.
+
 - Casual FFA servers can select Holocron with `si_jkRules 1` or Jedi Master with `si_jkRules 2` before loading a map. Use `0` for standard FFA. Reconvert arenas to import their original pickup locations. Holocron requires a map with holocrons. Academy can place a missing Master saber at a deathmatch start, following OpenJK. Update both clients and server for Academy multiplayer and special Outcast matches.
 
 - Duel now announces the next lineup during the results screen. The next eligible challenger can fill a vacancy in either game. In Academy Power Duel, a surviving partner can finish the fight after a teammate drops out.

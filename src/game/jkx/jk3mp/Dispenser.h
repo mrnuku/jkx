@@ -36,6 +36,30 @@ constexpr int SupplyAmountJK3MP( int current, int maximum, int amount ) {
 	return current < 0 || current >= maximum ? 0 : ( maximum - current < amount ? maximum - current : amount );
 }
 
+struct dispenserTransfer_t {
+	int	 heal;
+	int	 refill;
+	int	 nextSupply;
+	bool supplying;
+};
+
+constexpr dispenserTransfer_t DispenserTransferJK3MP( int health, int maxHealth, const dispenserAmmo_t &ammo,
+													  int reserve, int now, int debounce ) {
+	dispenserTransfer_t transfer = { 0, 0, debounce, false };
+	if ( health <= 0 ) {
+		return transfer;
+	}
+	transfer.heal = SupplyAmountJK3MP( health, maxHealth, 4 );
+	// G_CanUseDispOn tests the pool deficit, not the size of the grant.
+	// A zero-cost shot still starts the supplier's normal fire interval.
+	transfer.supplying = reserve >= 0 && reserve < ammo.maximum;
+	if ( transfer.supplying && debounce < now ) {
+		transfer.refill		= SupplyAmountJK3MP( reserve, ammo.maximum, ammo.cost );
+		transfer.nextSupply = now + ammo.interval;
+	}
+	return transfer;
+}
+
 constexpr int TOSS_DEBOUNCE_TIME	  = 5000;
 constexpr int TOSSED_ITEM_STAY_PERIOD = 20000;
 

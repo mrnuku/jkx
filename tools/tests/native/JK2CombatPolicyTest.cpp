@@ -8,6 +8,9 @@
 #include "D4TeamTest.inl"
 #include "D5ReviewTest.inl"
 #include "D6ModeTest.inl"
+#include "D7DispenserTest.inl"
+#include "D7ObjectiveTest.inl"
+#include "D7FlagTest.inl"
 #include "D6RelicTest.inl"
 #include "D5PowerTest.inl"
 #include "D5QueueTest.inl"
@@ -694,7 +697,7 @@ static_assert( CheckButtonHoldJK3MP( ) );
 #include "src/game/jkx/jk3mp/SaberContact.h"
 #include "src/game/jkx/jk3mp/DuelResult.h"
 #include "src/game/jkx/jk3mp/PowerDuel.h"
-#include "src/game/jkx/jk3mp/Flag.h"
+#include "src/game/jkx/mp/Flag.h"
 #include "src/game/jkx/jk3mp/ai/BotPopulation.h"
 #include "src/game/jkx/jk3mp/ai/BotSaber.h"
 #include "src/game/jkx/jk3mp/ai/BotTeam.h"
@@ -5742,11 +5745,11 @@ static_assert( jkx::ArenaPickupQuantity( 9 ) == 4 && jkx::ArenaPickupQuantity( 1
 static_assert( jkx::ArenaComparisonSlot( 9, false ) == 0 && jkx::ArenaComparisonSlot( 11, true ) == 0 );
 static_assert( jkx::ArenaWeaponQuantity( 6, 0, false ) == 6 && jkx::ArenaWeaponQuantity( -1, 0, false ) == 0 );
 
-static_assert( jkx::CaptureBonusJK3MP( true, 25000, 24000, 24500 ) == 100 );
-static_assert( jkx::CaptureBonusJK3MP( false, 25000, 15000, 15000 ) == 25 );
-static_assert( jkx::CaptureBonusJK3MP( false, 25000, 15001, 15000 ) == 35 );
-static_assert( jkx::CaptureBonusJK3MP( false, 25000, 15000, 15001 ) == 35 );
-static_assert( jkx::CaptureBonusJK3MP( false, 25000, 15001, 15001 ) == 45 );
+static_assert( jkx::CaptureBonusMP( true, jkx::CaptureAssistsMP( true, true, 25000, 24000, 24500 ) ) == 100 );
+static_assert( jkx::CaptureBonusMP( false, jkx::CaptureAssistsMP( true, false, 25000, 15000, 15000 ) ) == 25 );
+static_assert( jkx::CaptureBonusMP( false, jkx::CaptureAssistsMP( true, false, 25000, 15001, 15000 ) ) == 35 );
+static_assert( jkx::CaptureBonusMP( false, jkx::CaptureAssistsMP( true, false, 25000, 15000, 15001 ) ) == 35 );
+static_assert( jkx::CaptureBonusMP( false, jkx::CaptureAssistsMP( true, false, 25000, 15001, 15001 ) ) == 45 );
 static_assert( jkx::ctfFragCarrierBonus == 20 && jkx::ctfDangerProtectBonus == 5 );
 static_assert( jkx::ctfFlagDefenseBonus == 10 && jkx::ctfCarrierProtectBonus == 2 );
 static_assert( jkx::ctfFlagBonus == 10 && jkx::ctfRecoveryBonus == 10 );

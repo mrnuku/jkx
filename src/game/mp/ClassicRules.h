@@ -97,6 +97,8 @@ public:
 	// Map lifetime of the CTF bookkeeping below.
 	static void				ResetMatchState( void );
 	static void				ResetClient( int clientNum );
+	static bool ArenaCtfActive( );
+	static void PauseArenaCtf( int deltaMsec );
 
 	// Grappling hook availability for the current map and game type.
 	static bool				GrappleAllowed( void );

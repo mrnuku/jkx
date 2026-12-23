@@ -8,6 +8,7 @@
 #pragma hdrstop
 
 #include "../../Game_local.h"
+#include "../ClassicRules.h"
 #include "StatManager.h"
 
 
@@ -170,8 +171,9 @@ void rvStatKill::RegisterInGame( rvPlayerStat* stats ) {
 
 	// check for defense award
 	rvGameState *gameState = gameLocal.mpGame.GetGameState();
-	if( gameLocal.IsFlagGameType() && gameState != NULL && gameState->IsType( rvCTFGameState::GetClassType() ) &&
-		player->team >= 0 && player->team < TEAM_MAX && player->team != victim->team && player != victim ) {
+	if ( !rvClassicRules::ArenaCtfActive( ) && gameLocal.IsFlagGameType( ) && gameState != NULL &&
+		 gameState->IsType( rvCTFGameState::GetClassType( ) ) && player->team >= 0 && player->team < TEAM_MAX &&
+		 player->team != victim->team && player != victim ) {
 		rvCTFGameState *ctfState = static_cast<rvCTFGameState *>( gameState );
 		// defense is given for two conditions
 //		assert( gameLocal.mpGame.GetFlagEntity( TEAM_STROGG ) && gameLocal.mpGame.GetFlagEntity( TEAM_MARINE ) );
@@ -335,6 +337,10 @@ rvStatFlagCapture::rvStatFlagCapture( int t, int p, int f, int tm ) : rvStatTeam
 
 void rvStatFlagCapture::RegisterInGame( rvPlayerStat* stats ) {
 	statManager->GiveInGameAward( IGA_CAPTURE, playerClientNum );
+	// Raven's score and assist medal share the same per-player timers.
+	if ( rvClassicRules::ArenaCtfActive( ) ) {
+		return;
+	}
 	// figure out if we need to give an assist
 
 	// see if someone carried the flag a bit, lost it, but it was capped
