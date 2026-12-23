@@ -180,22 +180,18 @@ static idCVar g_antiFakePlayer( "g_antiFakePlayer", "1", CVAR_GAME | CVAR_BOOL |
 static idCVar g_maxConnPerIP( "g_maxConnPerIP", "3", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 							  "maximum existing Academy connections before refusing another", 0, MAX_CLIENTS );
 
-static bool RefuseConnectionJK3MP( const char *endpoint ) {
+static bool RefuseConnectionJK3MP( const char *endpoint, int clientId ) {
 	mpModAddress_t incoming;
 	int			   prefixBits = 0;
 	if ( !g_antiFakePlayer.GetBool( ) || !MPModParseAddress( endpoint, incoming, prefixBits ) ) {
 		return false;
 	}
 
-	// GetClientAddress can reuse the engine's endpoint formatting buffer.
-	const idStr source = endpoint;
-	int			count  = 0;
+	// The async server can reclaim a slot even after a source port change.
+	const int returning = networkSystem->ServerGetClientNum( clientId );
+	int		  count		= 0;
 	for ( int i = 0; i < MAX_CLIENTS; ++i ) {
-		if ( !jkx::CompareIPsJK3MP( incoming, gameLocal.GetClientModAddress( i ) ) ) {
-			continue;
-		}
-		// The same endpoint reconnecting takes its previous slot.
-		if ( source != networkSystem->GetClientAddress( i ) ) {
+		if ( i != returning && jkx::CompareIPsJK3MP( incoming, gameLocal.GetClientModAddress( i ) ) ) {
 			++count;
 		}
 	}
@@ -241,7 +237,7 @@ allowReply_t idGameLocal::ServerAllowClient( int clientId, int numClients, const
 		idStr::snPrintf( reason, MAX_STRING_CHARS, "#str_107143" );
 		return ALLOW_BADPASS;
 	}
-	if ( academy && RefuseConnectionJK3MP( IP ) ) {
+	if ( academy && RefuseConnectionJK3MP( IP, clientId ) ) {
 		idStr::snPrintf( reason, MAX_STRING_CHARS, "#str_232640" );
 		return ALLOW_NOTYET;
 	}

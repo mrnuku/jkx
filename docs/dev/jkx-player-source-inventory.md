@@ -2448,3 +2448,5 @@ The two campaign paths now sample [g_speed before penalties](jkx-systems-source-
 See [G0 arena respawn and combat settings](jkx-systems-source-inventory.md#g0-arena-respawn-and-combat-settings) for dead input delivery, duel eligibility, falls and Academy wound timing.
 
 See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-campaign-channel-and-mode-settings) for split requests, combat gates and unchanged arena paths.
+
+Arena nickname suffixes respect byte and display bounds. Campaign identities retain local validation. See [R0 admission](jkx-network-source-inventory.md#r0-reconnect-and-retained-names).

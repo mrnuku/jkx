@@ -2022,7 +2022,12 @@ const idDict* idGameLocal::SetUserInfo( int clientNum, const idDict &userInfo, b
 					modMutedName[ clientNum ].Clear();
 					modMutedClan[ clientNum ].Clear();
 				}
-				if ( !botManager.IsBot( clientNum ) && MPModNameIsReserved( idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ), g_reservedNames.GetString() ) ) {
+				if ( arena ) {
+					modifiedInfo |= jkx::FinishUserNameMP( this->userInfo, clientNum, numClients, false,
+														   botManager.IsBot( clientNum ) );
+				} else if ( !botManager.IsBot( clientNum ) &&
+							MPModNameIsReserved( idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ),
+												 g_reservedNames.GetString( ) ) ) {
 					idGameLocal::userInfo[ clientNum ].Set( "ui_name", va( "%s_", idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ) ) );
 					modifiedInfo = true;
 				}
@@ -2030,7 +2035,9 @@ const idDict* idGameLocal::SetUserInfo( int clientNum, const idDict &userInfo, b
 
 			// don't let numeric nicknames, it can be exploited to go around kick and ban commands from the server
 			// openQ4 MP-18 (multiplayer): what counts is what the name shows; "^13" reads as slot 3 on every score list
-			if ( gameLocal.IsMultiplayerMode() ? MPModNameIsNumeric( this->userInfo[ clientNum ].GetString( "ui_name" ) ) : idStr::IsNumeric( this->userInfo[ clientNum ].GetString( "ui_name" ) ) ) {
+			if ( !arena && ( gameLocal.IsMultiplayerMode( )
+								 ? MPModNameIsNumeric( this->userInfo[ clientNum ].GetString( "ui_name" ) )
+								 : idStr::IsNumeric( this->userInfo[ clientNum ].GetString( "ui_name" ) ) ) ) {
 #if UI_DEBUG
 				common->Printf( "SetUserInfo: client %d changed name from %s to %s_\n", 
 					clientNum, idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ), idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ) );
@@ -2042,13 +2049,14 @@ const idDict* idGameLocal::SetUserInfo( int clientNum, const idDict &userInfo, b
 			// openQ4: "server" signs a dedicated server's own chat lines and notices, and
 			// the chat presentation keys on that name. A player by that name, with or
 			// without colour codes, spoke as the server.
-			if ( IsMultiplayerMode() && idStr::IcmpNoEscape( idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ), "server" ) == 0 ) {
+			if ( !arena && IsMultiplayerMode( ) &&
+				 idStr::IcmpNoEscape( idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ), "server" ) == 0 ) {
 				idGameLocal::userInfo[ clientNum ].Set( "ui_name", va( "%s_", idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ) ) );
 				modifiedInfo = true;
 			}
 
 			// don't allow dupe nicknames
-			for ( i = 0; i < numClients; i++ ) {
+			for ( i = 0; !arena && i < numClients; i++ ) {
 				if ( i == clientNum ) {
 					continue;
 				}
@@ -2509,6 +2517,7 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 				jkx::ResetUserInfoMP( GameVariant( ), info );
 			}
 			jkx::CleanUserNameMP( info );
+			jkx::FinishUserNameMP( userInfo, slot, slot, true, botManager.IsBot( slot ) );
 		}
 		jkx::UpdatePasswordMP( gameTitle, true );
 	}

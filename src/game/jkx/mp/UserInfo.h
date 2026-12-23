@@ -40,12 +40,27 @@ inline void ClientCleanNameMP( const char *input, char ( &name )[ netNameBytesMP
 		}
 	}
 	name[ length ] = '\0';
+	// The byte boundary may leave a colour with no following character,
+	// or a space at the end. Keep retained identities stable on the next edit.
+	MPModCleanText( name, name, sizeof( name ), MP_MOD_NAME_VISIBLE_MAX );
 	if ( !MPModTextShows( name ) ) {
 		constexpr char fallback[] = "Padawan";
 		for ( int i = 0; i < int( sizeof( fallback ) ); ++i ) {
 			name[ i ] = fallback[ i ];
 		}
 	}
+}
+
+// Keep Q4's first underscore. Subsequent conflicts need distinct endings
+// even if the submitted name already fills every byte with underscores.
+inline void AlternateNameMP( const char *base, int attempt, char ( &name )[ netNameBytesMP ] ) {
+	char suffix[ 16 ] = "_";
+	if ( attempt > 1 ) {
+		MPModPrintf( suffix, sizeof( suffix ), "_%d", attempt );
+	}
+	const int reserve = static_cast<int>( strlen( suffix ) );
+	MPModCleanText( base, name, netNameBytesMP - reserve, MP_MOD_NAME_VISIBLE_MAX - reserve );
+	memcpy( name + strlen( name ), suffix, reserve + 1 );
 }
 
 // Preserve OpenJK's original bit numbers. The transport already owns key

@@ -41,6 +41,10 @@ If you have questions concerning this license or the applicable additional terms
 idNetworkSystem		networkSystemLocal;
 idNetworkSystem *	networkSystem = &networkSystemLocal;
 
+int idNetworkSystem::ServerGetClientNum( int clientId ) {
+	return idAsyncNetwork::server.IsActive( ) ? idAsyncNetwork::server.GetClientNum( clientId ) : -1;
+}
+
 /*
 ==================
 idNetworkSystem::GetServerAddress

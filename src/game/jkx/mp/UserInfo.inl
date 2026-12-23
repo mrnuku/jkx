@@ -80,6 +80,41 @@ bool CleanUserNameMP( idDict &info ) {
 	return true;
 }
 
+static bool NameTakenMP( const char *name, const idDict *roster, int client, int limit, bool retained, bool bot ) {
+	if ( MPModNameIsNumeric( name ) || !idStr::IcmpNoEscape( name, "server" ) ||
+		 ( !bot && MPModNameIsReserved( name, g_reservedNames.GetString( ) ) ) ) {
+		return true;
+	}
+	for ( int i = 0; i < limit; ++i ) {
+		// During title resolution the retained slots have no player entities
+		// yet. Resolve them in slot order so the first claimant keeps the name.
+		if ( i == client ||
+			 ( !retained && ( !gameLocal.entities[ i ] || !gameLocal.entities[ i ]->IsType( idPlayer::Type ) ) ) ) {
+			continue;
+		}
+		if ( !idStr::IcmpNoEscape( name, roster[ i ].GetString( "ui_name" ) ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool FinishUserNameMP( idDict *roster, int client, int limit, bool retained, bool bot ) {
+	const char *base = roster[ client ].GetString( "ui_name" );
+	if ( !NameTakenMP( base, roster, client, limit, retained, bot ) ) {
+		return false;
+	}
+	// Every numbered suffix is unique. The finite roster and reservation
+	// list can each exclude at most one such candidate per entry.
+	char name[ netNameBytesMP ];
+	int	 attempt = 0;
+	do {
+		AlternateNameMP( base, ++attempt, name );
+	} while ( NameTakenMP( name, roster, client, limit, retained, bot ) );
+	roster[ client ].Set( "ui_name", name );
+	return true;
+}
+
 static void ToggleUserInfoValidationJK3MP( const idCmdArgs &args ) {
 	if ( !gameLocal.isServer || gameLocal.GameVariant( ) != gameVariant_t::JK3MP ) {
 		return;
