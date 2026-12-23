@@ -1044,3 +1044,7 @@ ResolveMountMP checks the driver joint, spawn ID, life, arena instance and stale
 ### V6 fighter replay
 
 The Academy arena pilot runs [local flight](../../src/game/jkx/jk3mp/vehicle/Seat.cpp "jkxMount::PredictMountJK3MP") after driver identity and boarding checks. The hidden cockpit uses the existing two pose bits for wings or gear. A tagged timing word contains the active suspended release deadline or signed strafe history. The drop branch returns before strafing. Boarding retains its separate deadline. Ground seats and Outcast keep their encoding. A replica restores oriented bounds while the local pilot retains the obstruction veto. V6 timing and hull assertions passed. At V10 check an obstructed bank, drop expiry, correction during strafe and late join against the [flight inventory](jkx-vehicle-source-inventory.md#v6-fighter-flight).
+
+### V7 mounted weapons
+
+Academy local replay advances rider intent after seat input. The server owns bank state, projectile launch and damage. Remote presentation consumes the accepted rider and weapon state. No new snapshot fields. V10 must compare E11 ammo, fire deadlines and left/right poses under correction. No dedicated remote side or alternate-shot bit exists. See [passenger dependencies](jkx-vehicle-source-inventory.md#v7-mounted-weapons).

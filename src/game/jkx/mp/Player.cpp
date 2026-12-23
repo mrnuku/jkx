@@ -59,6 +59,7 @@
 #include "DuelContact.h"
 #include "vehicle/ArenaEmplaced.h"
 #include "../vehicle/Mount.h"
+#include "../jk3mp/vehicle/RiderWeapon.h"
 #include "vehicle/EmplacedPolicy.h"
 #include "PosedTrace.h"
 #include "SiegeBrush.h"
@@ -3678,7 +3679,105 @@ bool jkxMultiplayerPlayer::CanBoardJK3MP( const jkxMount &mount ) const {
 		   ( side == 2 && team == TEAM_STROGG );
 }
 
+bool jkxMultiplayerPlayer::RiderSeatJK3MP( ) const {
+	const jkxMount *mount = CurrentMountJK3MP( );
+	if ( !mount || !mount->OwnsSeatMP( *this ) || mount->health <= 0 || FallingToDeath( ) ||
+		 mount->GetNumPositions( ) != 1 || !mount->GetPosition( 0 )->fl.driverVisible ||
+		 mount->GetPosition( 0 )->GetDriver( ) != this ||
+		 gameLocal.time < mount->spawnArgs.GetInt( "boardingUntil" ) ) {
+		return false;
+	}
+	const char *type = mount->spawnArgs.GetString( "veh_type" );
+	return !idStr::Icmp( type, "VH_SPEEDER" ) || !idStr::Icmp( type, "VH_ANIMAL" );
+}
+
+bool jkxMultiplayerPlayer::SpeederGunJK3MP( ) const {
+	// G_CheapWeaponFire only excludes the primary gun on a speeder.
+	return GetCurrentWeapon( ) == 12 || ( GetCurrentWeapon( ) == 2 && !spawnArgs.GetBool( "saber_active", "1" ) );
+}
+
+void jkxMultiplayerPlayer::LinkWeaponsJK3MP( ) {
+	jkxMount *mount = CurrentMountJK3MP( );
+	if ( !mount || !mount->OwnsSeatMP( *this ) || mount->health <= 0 || FallingToDeath( ) ||
+		 !jkx::ItemButtonEdgeMP( itemHeld, jkx::linkWeaponsJK3MP ) ) {
+		return;
+	}
+	if ( gameLocal.isServer && gameLocal.time >= mount->spawnArgs.GetInt( "boardingUntil" ) ) {
+		mount->ToggleWeaponsJK3MP( );
+	}
+}
+
+bool jkxMultiplayerPlayer::RiderWeaponJK3MP( jkxMount &mount, bool animal, const char *pose, const usercmd_t &input ) {
+	if ( !RiderSeatJK3MP( ) || CurrentMountJK3MP( ) != &mount || !weapon ) {
+		return false;
+	}
+	if ( gameLocal.isClient && !gameLocal.isNewFrame ) {
+		return true;
+	}
+	const int  slot	  = GetCurrentWeapon( );
+	const bool active = slot == 2 && spawnArgs.GetBool( "saber_active", "1" );
+	if ( !active && mount.spawnArgs.GetBool( "riderSaber" ) ) {
+		if ( weapon->IsType( jkxWeaponSaber::Type ) ) {
+			static_cast<jkxWeaponSaber *>( weapon )->EndRiderAttack( );
+		}
+		mount.spawnArgs.Delete( "riderSaber" );
+	}
+	if ( WeaponDropping( ) || WeaponRaising( ) ) {
+		return false;
+	}
+	const bool alternate = ( input.buttons & BUTTON_ZOOM ) != 0;
+	const bool attack = ( !gameLocal.isClient || IsLocalClient( ) ) && mount.IsShootingEnabled( ) &&
+						GetCurrentWeapon( ) == GetIdealWeapon( ) && !WeaponJustRaised( ) && WeaponIsEnabled( ) &&
+						!gameLocal.inCinematic && !itemHeld &&
+						( !gameLocal.mpGame.GetGameState( ) || !gameLocal.mpGame.GetGameState( )->WeaponsLocked( ) ) &&
+						( ( input.buttons & BUTTON_ATTACK ) || ( slot == 1 && alternate ) );
+	if ( active && weapon->IsType( jkxWeaponSaber::Type ) ) {
+		if ( static_cast<jkxWeaponSaber *>( weapon )->RiderAttack( animal, pose, attack, input.rightmove,
+																   mount.spawnArgs.GetBool( "trace_vehicle" ) ) ) {
+			mount.spawnArgs.SetBool( "riderSaber", true );
+			return true;
+		}
+	}
+	if ( slot != 1 ) {
+		return false;
+	}
+	// FireWeapon keeps pilot pitch but offsets vehicle yaw for a broadside.
+	// Both fire modes use the current command even if the last pose persists.
+	weapon->ShowWorldModel( );
+	const idAngles aim( viewAngles.pitch, jkx::RiderYawJK3MP( mount.GetAxis( )[ 0 ].ToYaw( ), input.rightmove ), 0.0f );
+	const bool	   fired   = weapon->RiderBlasterJK3( aim.ToForward( ), attack, alternate );
+	idAnimator	  &rider   = *GetAnimator( );
+	idAnimBlend	  *current = rider.CurrentAnim( ANIMCHANNEL_ALL );
+	const char	  *prefix  = animal ? "BOTH_VT_" : "BOTH_VS_";
+	const char	  *suffix  = input.rightmove < 0 ? "ATL_G" : input.rightmove > 0 ? "ATR_G" : "ATF_G";
+	const char	  *name	   = fired				  ? va( "%s%s", prefix, suffix )
+							 : mount.Speed( ) < 0 ? ( animal ? "BOTH_VT_WALK_REV" : "BOTH_VS_REV" )
+												  : va( "%sIDLE_G", prefix );
+	const int	   clip	   = rider.GetAnim( name );
+	if ( clip && fired ) {
+		rider.PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 100 );
+	} else if ( clip && current->AnimNum( ) != clip && current->GetEndTime( ) <= gameLocal.time ) {
+		rider.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 100 );
+	}
+	return true;
+}
+
 void jkxMultiplayerPlayer::MountCommandJK3MP( jkxMount &mount, usercmd_t &cmd ) {
+	if ( gameLocal.isNewFrame && gameLocal.GetLocalPlayer( ) == this ) {
+		// ClientPredictionThink dispatches local impulses before this branch.
+		// A listen host bypasses EvaluateControls for the entire ride.
+		if ( gameLocal.isServer && ( ( cmd.flags ^ oldFlags ) & UCF_IMPULSE_SEQUENCE ) &&
+			 ( cmd.impulse <= IMPULSE_12 || cmd.impulse == IMPULSE_14 || cmd.impulse == IMPULSE_15 ) ) {
+			PerformImpulse( cmd.impulse );
+		}
+		oldFlags = cmd.flags;
+		const bool pressed =
+			jkx::ItemButtonDownMP( itemAwaitRelease, itemTap || ( cmd.flags & UCF_USE_ITEM ), PrimaryHeldMP( *this ) );
+		itemTap = false;
+		if ( pressed != itemHeld ) {
+			PerformImpulse( pressed ? jkx::linkWeaponsJK3MP : jkx::releaseItemImpulse );
+		}
+	}
 	// FighterNPC consumes lift, brakes and boost before the seat clears
 	// jump. UpdateRider only uses jump and roll to eject exposed riders.
 	const bool fighter = mount.Fighter( );
@@ -4649,6 +4748,12 @@ void jkxMultiplayerPlayer::ConcussionImpulseJK3MP( ) {
 
 void jkxMultiplayerPlayer::ClientPredictionThink( ) {
 	ResolveMountMP( );
+	// Replicas bind from snapshots instead of calling EnterVehicle and
+	// ExitVehicle. Restore the hand model on the first on-foot weapon tick.
+	if ( gameLocal.isNewFrame && CurrentMountJK3MP( ) && weapon && !gunHidWeapon ) {
+		weapon->Hide( );
+		gunHidWeapon = true;
+	}
 	triggerPrediction.BeginMove( gameLocal.isLastPredictFrame );
 	if ( pickupContacts.Num( ) ) {
 		ReconcilePickupsMP( !IsLocalClient( ) || health <= 0 || spectating );
@@ -5289,7 +5394,7 @@ idPlayer *jkxMultiplayerPlayer::AimedPlayer( float range, int mask ) {
 }
 
 bool jkxMultiplayerPlayer::AdmitGenericCommand( int command ) {
-	if ( CurrentMountJK3MP( ) ) {
+	if ( CurrentMountJK3MP( ) && ( command != IMPULSE_2 || !RiderSeatJK3MP( ) ) ) {
 		return false;
 	}
 	if ( GetGameTitle( ) == jkx::GAME_JK3 && !genericCommand.Admit( command, gameLocal.time ) ) {
@@ -5353,7 +5458,7 @@ bool jkxMultiplayerPlayer::AcknowledgeSaberSelection( ) {
 	} else {
 		predicted.impulseSequence++;
 	}
-	if ( CurrentMountJK3MP( ) ) {
+	if ( CurrentMountJK3MP( ) && !RiderSeatJK3MP( ) ) {
 		return false;
 	}
 	if ( !predicted.flight.rank && jkx::DuelCountdownMP( spawnArgs.GetInt( "privateDuelUntil" ), gameLocal.time ) ) {

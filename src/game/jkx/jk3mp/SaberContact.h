@@ -53,6 +53,10 @@ constexpr int SaberPowerJK3MP( saberMoveName_t move, int style, int elapsed, int
 		case LS_BUTTERFLY_RIGHT:
 		case LS_JUMPATTACK_STAFF_LEFT:
 		case LS_JUMPATTACK_STAFF_RIGHT:
+		case LS_SWOOP_ATTACK_RIGHT:
+		case LS_SWOOP_ATTACK_LEFT:
+		case LS_TAUNTAUN_ATTACK_RIGHT:
+		case LS_TAUNTAUN_ATTACK_LEFT:
 		case LS_UPSIDE_DOWN_ATTACK:
 			return 3;
 		case LS_A_BACKFLIP_ATK:

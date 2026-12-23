@@ -192,6 +192,7 @@ void jkxMount::PredictMountJK3MP( ) {
 	if ( !fighter ) {
 		FinishHoverJK3MP( );
 	}
+	AttachRiders( );
 	UpdateVisuals( );
 }
 
@@ -223,7 +224,10 @@ void jkxMount::ClientPredictionThink( ) {
 			rider->PlayAnim( ANIMCHANNEL_ALL, clip, boardingStart, 0 );
 		}
 	}
-	AttachRiders( );
+	// Local presentation needs the command just installed by SetInput.
+	if ( !pilot || pilot != gameLocal.GetLocalPlayer( ) ) {
+		AttachRiders( );
+	}
 	UpdateAnimation( );
 	Present( );
 	UpdateExhaust( );

@@ -2710,3 +2710,7 @@ A replayed local charge belongs to its original instance. Outcast retains its ho
 ### R5 dedicated gun admission
 
 [Outcast gate](jkx-world-source-inventory.md#r5-outcast-weapon-time-gate) separates the first-person model from server weapon time. The shared Use diagnostic also covers dispenser traces without changing their eligibility or supply.
+
+### V7 mounted weapons
+
+Configured Academy SP pilots select exposed hand weapons through the mounted debounce and 200 ms drop / 250 ms raise. Preserve the extra attack tick. Forced thermal equipment and interruption during hand changes still need campaign checks. Arena fallback validates melee, saber and E11. The native converter binds all six mounted gun clips on the base Jaden model and each of the six families. V10 should check side selection and interrupted weapon changes against [vehicle firing](jkx-vehicle-source-inventory.md#v7-mounted-weapons).

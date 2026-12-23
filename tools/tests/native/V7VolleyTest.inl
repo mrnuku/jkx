@@ -1,0 +1,22 @@
+#include "src/game/jkx/vehicle/Volley.h"
+static_assert( !jkx::RechargeRoundJK3( 499, 0, 500, 1, 2 ) );
+static_assert( jkx::RechargeRoundJK3( 500, 0, 500, 1, 2 ) );
+static_assert( !jkx::RechargeRoundJK3( 1500, 0, 500, 2, 2 ) );
+static_assert( !jkx::RechargeRoundJK3( 1500, 0, 0, 1, 2 ) );
+static_assert( !jkx::VehicleLockReadyJK3( 1249, 2000 ) );
+static_assert( jkx::VehicleLockReadyJK3( 1250, 2000 ) );
+static_assert( !jkx::CameraHitJK3MP( 0.02f, 100, 200, 3000 ) );
+static_assert( jkx::CameraHitJK3MP( 0.03f, 100, 200, 501 ) );
+static_assert( !jkx::CameraHitJK3MP( 0.03f, 100, 200, 500 ) );
+static_assert( !jkx::PilotAimJK3SP( 0.95f, false ) );
+static_assert( !jkx::PilotAimJK3SP( 1, true ) );
+static_assert( jkx::PilotAimJK3SP( 0.96f, false ) );
+static_assert( jkx::VehicleVolleyJK3SP( 6, 250, 1 ).fire == 2 );
+static_assert( jkx::VehicleVolleyJK3SP( 6, 250, 2 ).fire == 6 );
+static_assert( jkx::VehicleVolleyJK3MP( 768, 768, 0, 100, 0, false, 1, 1 ).wait == 512 );
+static_assert( jkx::VehicleVolleyJK3MP( 768, 768, 512, 100, 0, false, 1, 1 ).wait == 256 );
+static_assert( !jkx::VehicleVolleyJK3MP( 3, 2, 1, 100, 0, false, 1, 1 ).fire );
+static_assert( !jkx::VehicleVolleyJK3MP( 3, 2, 1, 100, 1, true, 2, 1 ).fire );
+static_assert( !jkx::VehicleVolleyJK3MP( 3, 3, 1, 100, 1, true, 1, 1 ).fire );
+static_assert( jkx::VehicleVolleyJK3MP( 3, 3, 1, 100, 1, true, 2, 1 ).delay == 200 );
+static_assert( jkx::VehicleVolleyJK3MP( 3, 3, 1, 100, 2, false, 2, 1 ).delay == 100 );

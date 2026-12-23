@@ -3042,15 +3042,17 @@ void jkxWeaponSaber::PresentAdditionalBlades( int viewID ) {
 // Academy AnimateRiders selects a hand change before PM_CheckInVehicleSaberAttackAnim
 // can claim a damaging move. Keep the hand change outside the strike window.
 bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, int rightMove, bool trace ) {
+	const bool arena =
+		gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && owner && owner->IsType( jkxMultiplayerPlayer::Type );
 	if ( !owner || !owner->IsInVehicle( ) || flight != FLIGHT_HELD || owner->health <= 0 ||
-		 !jkx::AcademySaber( owner ) || !GetWorldModel( ) || saberMoves.Paired( ) ) {
+		 ( !arena && !jkx::AcademySaber( owner ) ) || !GetWorldModel( ) || saberMoves.Paired( ) ) {
 		return false;
 	}
 	idAnimator		   &rider = *owner->GetAnimator( );
 	idAnimatedEntity   *hilt  = GetWorldModel( );
 	const jointHandle_t right = rider.GetJointHandle( owner->spawnArgs.GetString( "weapon_joint" ) );
 	const jointHandle_t left  = rider.GetJointHandle( "lhang_tag_bone" );
-	if ( right == INVALID_JOINT || left == INVALID_JOINT ) {
+	if ( right == INVALID_JOINT || ( !arena && left == INVALID_JOINT ) ) {
 		return false;
 	}
 	if ( IsHidden( ) ) {
@@ -3058,8 +3060,8 @@ bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, in
 		owner->spawnArgs.SetBool( "saber_active", true );
 		saberMoves.ClearBladeHistory( );
 	}
-	bool inLeft = owner->spawnArgs.GetBool( "riderSaberLeft" );
-	int	 change = owner->spawnArgs.GetInt( "riderChangeHand" );
+	bool inLeft = !arena && owner->spawnArgs.GetBool( "riderSaberLeft" );
+	int	 change = arena ? 0 : owner->spawnArgs.GetInt( "riderChangeHand" );
 	if ( change && gameLocal.time >= change ) {
 		inLeft = !inLeft;
 		owner->spawnArgs.SetBool( "riderSaberLeft", inLeft );
@@ -3077,8 +3079,13 @@ bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, in
 		if ( saberMoves.Current( ) != jkx::LS_READY ) {
 			saberMoves.Reset( );
 		}
-		if ( attack && handMountReady && owner->spawnArgs.GetBool( "saber_active", "1" ) ) {
-			if ( rightMove && ( rightMove < 0 ) != inLeft ) {
+		if ( arena ) {
+			moveStyle	= static_cast<jkxMultiplayerPlayer *>( owner )->SaberStyle( );
+			actorAttack = 0;
+		}
+		if ( attack && handMountReady && owner->spawnArgs.GetBool( "saber_active", "1" ) &&
+			 ( !arena || gameLocal.time >= nextAttackTime ) ) {
+			if ( !arena && rightMove && ( rightMove < 0 ) != inLeft ) {
 				const char *name = va( "BOTH_V%s_AT%s_S", animal ? "T" : "S", inLeft ? "L_TO_R" : "R_TO_L" );
 				const int	clip = rider.GetAnim( name );
 				if ( clip ) {
@@ -3087,11 +3094,17 @@ bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, in
 					owner->spawnArgs.SetInt( "riderChangeHand", change );
 				}
 			} else {
+				// PM_VehicleWeaponAnimate strikes directly without moving
+				// the hilt. PM_irand_timesync(0,1) truncates to zero (right).
+				const bool				   strikeLeft = arena ? rightMove < 0 : inLeft;
 				const jkx::saberMoveName_t move =
-					animal ? ( inLeft ? jkx::LS_TAUNTAUN_ATTACK_LEFT : jkx::LS_TAUNTAUN_ATTACK_RIGHT )
-						   : ( inLeft ? jkx::LS_SWOOP_ATTACK_LEFT : jkx::LS_SWOOP_ATTACK_RIGHT );
+					animal ? ( strikeLeft ? jkx::LS_TAUNTAUN_ATTACK_LEFT : jkx::LS_TAUNTAUN_ATTACK_RIGHT )
+						   : ( strikeLeft ? jkx::LS_SWOOP_ATTACK_LEFT : jkx::LS_SWOOP_ATTACK_RIGHT );
 				saberMoves.Play( *owner, move, moveStyle, true, false, jkxSaberMoveController::ADVANCE,
-								 CurrentBladeLength( ), [ &rider ]( int anim, int blend, bool ) {
+								 CurrentBladeLength( ), [ this, &rider, arena ]( int anim, int blend, bool ) {
+									 if ( arena ) {
+										 actorAttack = anim;
+									 }
 									 rider.PlayAnim( ANIMCHANNEL_ALL, anim, gameLocal.time, blend );
 									 rider.PlayAnim( ANIMCHANNEL_TORSO, anim, gameLocal.time, blend );
 									 rider.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, blend );
@@ -3102,11 +3115,13 @@ bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, in
 		if ( !change && !saberMoves.Committed( ) ) {
 			// A committed slash or hand switch consumes the crash request, as in AnimateRiders.
 			idAnimBlend *current   = rider.CurrentAnim( ANIMCHANNEL_ALL );
-			const bool	 landing   = !animal && !idStr::Icmp( pose, "BOTH_VS_LAND" );
-			const bool	 airborne  = !animal && !idStr::Icmp( pose, "BOTH_VS_AIR" );
+			const bool	 landing   = !arena && !animal && !idStr::Icmp( pose, "BOTH_VS_LAND" );
+			const bool	 airborne  = !arena && !animal && !idStr::Icmp( pose, "BOTH_VS_AIR" );
 			const bool	 finishing = !animal && current->GetEndTime( ) > gameLocal.time &&
 									 !idStr::Icmpn( current->AnimFullName( ), "BOTH_VS_LAND_", 13 );
-			const int	 clip = rider.GetAnim( va( "%s_S%s", animal ? "BOTH_VT_IDLE" : pose, inLeft ? "L" : "R" ) );
+			const int clip =
+				rider.GetAnim( arena ? ( animal ? "BOTH_VT_IDLE_SR" : "BOTH_VS_IDLE_SR" )
+									 : va( "%s_S%s", animal ? "BOTH_VT_IDLE" : pose, inLeft ? "L" : "R" ) );
 			if ( clip && current->AnimNum( ) != clip && ( !finishing || airborne ) ) {
 				rider.ClearAllAnims( gameLocal.time, 0 );
 				if ( landing || airborne ) {

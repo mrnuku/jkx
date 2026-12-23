@@ -390,7 +390,7 @@ public:
 	const char *ReserveKey( int &maximum ) const;
 	bool AttackWithAmmoCost( bool altAttack, int numAttacks, float spread, float fuseOffset, float power, int ammoCost,
 							 bool explicitAltFlash, float impactCharge = 0.0f, const idVec3 *riderMuzzle = NULL );
-	bool RiderBlasterJK3( const idVec3 &direction, bool fire );
+	bool RiderBlasterJK3( const idVec3 &direction, bool fire, bool alternate = false );
 
 	// Script state management
 	struct weaponStateFlags_s {

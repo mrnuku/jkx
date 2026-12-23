@@ -367,6 +367,10 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	}
 	spawnArgs.Delete( "riderSaber" );
 	spawnArgs.Delete( "riderWeapon" );
+	spawnArgs.Delete( "riderRequested" );
+	spawnArgs.Delete( "riderSwitching" );
+	spawnArgs.Delete( "rocketTarget" );
+	spawnArgs.Delete( "chargingBank" );
 	spawnArgs.Delete( "pilotSpeed" );
 	spawnArgs.Delete( "pilotShotPose" );
 	spawnArgs.Delete( "pilotPoseUntil" );
@@ -698,6 +702,10 @@ void jkxMount::AttachRiders( ) {
 	} else if ( !animal && idMath::Fabs( viewAngles.roll ) >= 20.0f ) {
 		pose = viewAngles.roll < 0 ? "BOTH_VS_LEANL" : "BOTH_VS_LEANR";
 	}
+	if ( gameLocal.isMultiplayer && driver->IsType( jkxMultiplayerPlayer::Type ) &&
+		 static_cast<jkxMultiplayerPlayer *>( driver )->RiderWeaponJK3MP( *this, animal, pose, seat->mInputCmd ) ) {
+		return;
+	}
 	if ( !gameLocal.isMultiplayer && driver->IsType( idPlayer::Type ) && driver->GetGameTitle( ) == jkx::GAME_JK3 &&
 		 spawnArgs.GetInt( "veh_numHands" ) == 2 && health > 0 && driver->health > 0 ) {
 		idPlayer		&player = *static_cast<idPlayer *>( driver );
@@ -722,8 +730,9 @@ void jkxMount::AttachRiders( ) {
 				player.weapon->Hide( );
 			}
 		}
-		const bool attack = IsShootingEnabled( ) && player.WeaponIsEnabled( ) && !gameLocal.inCinematic &&
-							( input.buttons & BUTTON_ATTACK ) && !( input.buttons & BUTTON_ZOOM );
+		const bool attack = !spawnArgs.GetBool( "riderSwitching" ) && IsShootingEnabled( ) &&
+							player.WeaponIsEnabled( ) && !gameLocal.inCinematic && ( input.buttons & BUTTON_ATTACK ) &&
+							!( input.buttons & BUTTON_ZOOM );
 		if ( selected == 1 && player.spawnArgs.GetBool( "saber_active", "1" ) ) {
 			jkxWeaponSaber *saber = RiderSaber( driver );
 			if ( saber &&
@@ -816,6 +825,10 @@ void jkxMount::RunPostPhysics( ) {
 
 void jkxMount::RunPrePhysics( ) {
 	rvVehicleAnimated::RunPrePhysics( );
+	if ( !gameLocal.isClient && health > 0 && !spawnArgs.GetBool( "legacy_walker" ) &&
+		 !spawnArgs.GetBool( "inactive" ) ) {
+		RechargeWeapons( );
+	}
 	approachVelocity		= physicsObj.GetLinearVelocity( );
 	rvVehiclePosition *seat = GetPosition( 0 );
 	if ( spawnArgs.GetBool( "autonomous" ) && health > 0 && !vfl.scripted && !IsFrozen( ) && IsMovementEnabled( ) ) {
@@ -1273,80 +1286,161 @@ void jkxMount::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( turboTime );
 }
 
-// Academy g_vehicles.cpp and g_weapon.cpp. All current SP ground mounts have unlinked muzzles.
+#include "Ordnance.inl"
+
 void jkxMount::UpdateWeapons( const rvVehiclePosition &seat ) {
-	for ( int slot = 1; slot <= 2; ++slot ) {
-		const char *weapon = spawnArgs.GetString( va( "veh_weap%d", slot ) );
-		if ( !*weapon ) {
-			continue;
-		}
-		const int maximum  = spawnArgs.GetInt( va( "veh_weap%dAmmoMax", slot ) );
-		const int recharge = spawnArgs.GetInt( va( "veh_weap%dAmmoRechargeMS", slot ) );
-		int		  ammo	   = maximum;
-		spawnArgs.GetInt( va( "rounds%d", slot ), va( "%d", maximum ), ammo );
-		if ( ammo < maximum && recharge > 0 &&
-			 gameLocal.time - spawnArgs.GetInt( va( "lastAmmoInc%d", slot ) ) >= recharge ) {
-			spawnArgs.SetInt( va( "lastAmmoInc%d", slot ), gameLocal.time );
-			spawnArgs.SetInt( va( "rounds%d", slot ), ++ammo );
-		}
-		if ( !spawnArgs.GetInt( "riderWeapon" ) && !spawnArgs.GetBool( "riderSaber" ) &&
-			 ( seat.mInputCmd.buttons & ( slot == 1 ? BUTTON_ATTACK : BUTTON_ZOOM ) ) && ammo > 0 &&
-			 gameLocal.time > spawnArgs.GetInt( va( "muzzleWait%d", slot ) ) && IsShootingEnabled( ) &&
-			 seat.GetDriver( )->health > 0 ) {
-			FireVehicleWeapon( seat, slot, weapon, ammo );
-		}
+	idActor	  *pilot = seat.GetDriver( );
+	const bool arena = gameLocal.isMultiplayer;
+	if ( gameLocal.isClient || !pilot || pilot->health <= 0 || !IsShootingEnabled( ) ||
+		 spawnArgs.GetInt( "vehRemovedSurfaces" ) ||
+		 ( arena && gameLocal.mpGame.GetGameState( ) && gameLocal.mpGame.GetGameState( )->WeaponsLocked( ) ) ||
+		 ( !arena && ( spawnArgs.GetInt( "riderWeapon" ) || spawnArgs.GetBool( "riderSaber" ) ||
+					   spawnArgs.GetBool( "riderSwitching" ) ) ) ||
+		 ( arena && ( ( Fighter( ) && spawnArgs.GetInt( "fighterPose" ) != 1 ) ||
+					  ( ConfiguredWalker( ) && spawnArgs.GetInt( "electrifyTime" ) > gameLocal.time ) ) ) ) {
+		spawnArgs.Delete( "chargingBank" );
+		spawnArgs.Delete( "rocketTarget" );
+		return;
 	}
+	const int buttons = seat.mInputCmd.buttons;
+	const int charged = spawnArgs.GetInt( "chargingBank" );
+	const int slot	  = charged ? charged : ( buttons & BUTTON_ZOOM ) ? 2 : ( buttons & BUTTON_ATTACK ) ? 1 : 0;
+	if ( !slot ) {
+		return;
+	}
+	if ( arena && slot == 1 && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) &&
+		 pilot->IsType( jkxMultiplayerPlayer::Type ) &&
+		 !static_cast<jkxMultiplayerPlayer *>( pilot )->SpeederGunJK3MP( ) ) {
+		return;
+	}
+	const idStr weapon = spawnArgs.GetString( va( "veh_weap%d", slot ) );
+	if ( weapon.IsEmpty( ) ) {
+		return;
+	}
+	const idDict *info = gameLocal.FindEntityDefDict( va( "jk3_vehicle_weapon_%s", weapon.c_str( ) ), false );
+	if ( !info ) {
+		return;
+	}
+	const int ammo =
+		spawnArgs.GetInt( va( "rounds%d", slot ), spawnArgs.GetString( va( "veh_weap%dAmmoMax", slot ), "0" ) );
+	if ( arena && info->GetFloat( "veh_homing" ) > 0 ) {
+		if ( ( buttons & ( slot == 1 ? BUTTON_ATTACK : BUTTON_ZOOM ) ) && ammo >= info->GetInt( "veh_ammoPerShot" ) ) {
+			spawnArgs.SetInt( "chargingBank", slot );
+			TrackMissileJK3MP( *pilot );
+			return;
+		}
+		spawnArgs.Delete( "chargingBank" );
+	}
+	FireVehicleWeapon( seat, slot, weapon, ammo );
+	spawnArgs.Delete( "rocketTarget" );
 }
 
 void jkxMount::FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const char *weapon, int ammo ) {
 	const idDict *info = gameLocal.FindEntityDefDict( va( "jk3_vehicle_weapon_%s", weapon ), false );
-	if ( !info || ammo < info->GetInt( "veh_ammoPerShot" ) ) {
+	if ( !info ) {
 		return;
 	}
-	const int previous = spawnArgs.GetInt( va( "lastMuzzle%d", slot ) );
-	for ( int i = 0; i < 10; ++i ) {
-		const int index = ( previous + i ) % 10 + 1;
-		if ( idStr::Icmp( weapon, spawnArgs.GetString( va( "veh_weapMuzzle%d", index ) ) ) ) {
+	const int cost	= info->GetInt( "veh_ammoPerShot" );
+	const int delay = spawnArgs.GetInt( va( "veh_weap%dDelay", slot ) );
+	const int link	= spawnArgs.GetInt( va( "veh_weap%dLink", slot ) );
+	int		  bank	= 0;
+	int		  ready = 0;
+	for ( int i = 0; i < 12; ++i ) {
+		if ( idStr::Icmp( weapon, spawnArgs.GetString( va( "veh_weapMuzzle%d", i + 1 ) ) ) ) {
 			continue;
 		}
-		idActor	  *driver = seat.GetDriver( );
-		const bool scaled =
-			driver->IsType( idPlayer::Type ) && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" );
-		const idStr	 name = va( scaled ? "mount_player_%s" : "mount_%s", weapon );
-		// SP FireVehicleWeapon leaves the mount direction intact. Its camera and lead hooks are stubs.
-		const idVec3 forward = viewAxis[ 0 ];
-		idVec3 muzzle;
-		if ( !LaunchShot( driver, index, name, forward, NULL, muzzle ) ) {
+		bank |= 1 << i;
+		if ( spawnArgs.FindKey( va( "muzzle%dBone0", i + 1 ) ) &&
+			 gameLocal.time > spawnArgs.GetInt( va( "gunReady%d", i + 1 ) ) ) {
+			ready |= 1 << i;
+		}
+	}
+	const bool				   arena = gameLocal.isMultiplayer;
+	const idStr				   next	 = va( "nextMuzzle%d", slot );
+	const jkx::vehicleVolley_t volley =
+		arena ? jkx::VehicleVolleyJK3MP( bank, ready, spawnArgs.GetInt( next ), delay, link,
+										 spawnArgs.GetBool( va( "weaponLinked%d", slot ) ), ammo, cost )
+			  : jkx::VehicleVolleyJK3SP( ready, delay, link );
+	if ( !volley.fire ) {
+		return;
+	}
+	idActor *pilot = seat.GetDriver( );
+	// Raven d71d53e8 scales all campaign shots owned by player zero.
+	// OpenJK c9ab00e8 later narrowed the exception to speeders.
+	const bool	  scaled	 = !arena && pilot->entityNumber == 0;
+	const idStr	  name		 = va( scaled ? "mount_player_%s" : "mount_%s", weapon );
+	const idDict *definition = gameLocal.FindEntityDefDict( name, false );
+	if ( !definition ) {
+		return;
+	}
+	idVec3 starts[ 12 ];
+	idVec3 directions[ 12 ];
+	for ( int i = 0; i < 12; ++i ) {
+		if ( !( volley.fire & ( 1 << i ) ) ) {
+			continue;
+		}
+		if ( !VehicleMuzzle( *definition, i + 1, starts[ i ], directions[ i ] ) ) {
 			return;
 		}
-		ammo -= info->GetInt( "veh_ammoPerShot" );
+		const bool correct = spawnArgs.GetBool( va( "veh_weap%dAim", slot ) );
+		if ( arena ) {
+			VehicleAimJK3MP( *pilot, correct, starts[ i ], directions[ i ] );
+		} else if ( correct ) {
+			VehicleAimJK3SP( *pilot, starts[ i ], directions[ i ] );
+		}
+	}
+	for ( int i = 0; i < 12; ++i ) {
+		if ( volley.wait & ( 1 << i ) ) {
+			spawnArgs.SetInt( va( "gunReady%d", i + 1 ), gameLocal.time + volley.delay );
+		}
+		if ( !( volley.fire & ( 1 << i ) ) || ammo < cost ) {
+			continue;
+		}
+		if ( !LaunchVehicleShot( pilot, *definition, i + 1, starts[ i ], directions[ i ] ) ) {
+			continue;
+		}
+		ammo -= cost;
 		spawnArgs.SetInt( va( "rounds%d", slot ), ammo );
-		spawnArgs.SetInt( va( "lastMuzzle%d", slot ), index );
-		spawnArgs.SetInt( va( "muzzleWait%d", slot ),
-						  gameLocal.time + spawnArgs.GetInt( va( "veh_weap%dDelay", slot ) ) );
 		if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 			gameLocal.Printf( "vehicleShot %d %s %s muzzle=%d ammo=%d origin=%s\n", gameLocal.time, GetName( ),
-							  name.c_str( ), index, ammo, muzzle.ToString( 1 ) );
+							  name.c_str( ), i + 1, ammo, starts[ i ].ToString( 1 ) );
 		}
-		return;
+	}
+	if ( arena && ( volley.fire & ( volley.fire - 1 ) ) == 0 ) {
+		spawnArgs.SetInt( next, volley.wait );
 	}
 }
 
 bool jkxMount::LaunchShot( idEntity *owner, int index, const char *name, const idVec3 &direction, const idVec3 *target,
 						   idVec3 &muzzle ) {
-	idVec3		  offset;
 	const idDict *definition = gameLocal.FindEntityDefDict( name, false );
-	if ( !definition || !IsShootingEnabled( ) || !TagPoint( va( "muzzle%d", index ), offset ) ) {
+	idVec3		  forward	 = direction;
+	if ( !definition || !VehicleMuzzle( *definition, index, muzzle, forward ) ) {
+		return false;
+	}
+	if ( target ) {
+		forward = *target - muzzle;
+		if ( !forward.Normalize( ) ) {
+			return false;
+		}
+	}
+	return LaunchVehicleShot( owner, *definition, index, muzzle, forward );
+}
+
+bool jkxMount::VehicleMuzzle( const idDict &definition, int index, idVec3 &muzzle, idVec3 &forward ) {
+	idVec3 offset;
+
+	if ( !IsShootingEnabled( ) || !TagPoint( va( "muzzle%d", index ), offset ) ) {
 		return false;
 	}
 	muzzle = physicsObj.GetOrigin( ) + offset * viewAxis;
 	trace_t		   trace;
-	const idBounds bounds( definition->GetVector( "mins" ), definition->GetVector( "maxs" ) );
+	const idBounds bounds( definition.GetVector( "mins" ), definition.GetVector( "maxs" ) );
 	gameLocal.TraceBounds( this, trace, physicsObj.GetAbsBounds( ).GetCenter( ), muzzle, bounds, MASK_SOLID, this );
 	if ( trace.fraction < 1.0f ) {
 		return false;
 	}
-	idVec3 forward = direction;
+
 	if ( !spawnArgs.GetBool( "legacy_walker" ) ) {
 		// Academy CG_Player uses the bolt's negative Y axis. Pose the two other tag vertices too.
 		idVec3 first;
@@ -1366,14 +1460,13 @@ bool jkxMount::LaunchShot( idEntity *owner, int index, const char *name, const i
 		}
 		forward *= viewAxis;
 	}
-	if ( target ) {
-		forward = *target - muzzle;
-		if ( !forward.Normalize( ) ) {
-			return false;
-		}
-	}
+	return true;
+}
+
+bool jkxMount::LaunchVehicleShot( idEntity *owner, const idDict &definition, int index, const idVec3 &muzzle,
+								  const idVec3 &forward ) {
 	idEntity *entity = NULL;
-	if ( !gameLocal.SpawnEntityDef( *definition, &entity ) || !entity || !entity->IsType( idProjectile::Type ) ) {
+	if ( !gameLocal.SpawnEntityDef( definition, &entity ) || !entity || !entity->IsType( idProjectile::Type ) ) {
 		if ( entity ) {
 			entity->PostEventMS( &EV_Remove, 0 );
 		}
@@ -1385,6 +1478,32 @@ bool jkxMount::LaunchShot( idEntity *owner, int index, const char *name, const i
 	}
 	shot->Create( owner, muzzle, forward, this, owner );
 	shot->Launch( muzzle, forward, vec3_origin );
+	if ( !spawnArgs.GetBool( "legacy_walker" ) && !definition.FindKey( "veh_lifetime" ) &&
+		 definition.GetInt( "health" ) > 0 ) {
+		shot->health		= definition.GetInt( "health" );
+		shot->fl.takedamage = true;
+		shot->GetPhysics( )->SetContents( shot->GetPhysics( )->GetContents( ) | MASK_SHOT_BOUNDINGBOX |
+										  CONTENTS_PROJECTILE );
+	}
+	if ( definition.GetFloat( "veh_homing" ) && shot->IsType( idGuidedProjectile::Type ) ) {
+		idGuidedProjectile *guided = static_cast<idGuidedProjectile *>( shot );
+		guided->CancelGuide( );
+		idEntityPtr<idEntity> ref;
+		ref.SetSpawnId( spawnArgs.GetInt( "rocketTarget" ) );
+		idEntity *locked = ref.GetEntity( );
+		if ( gameLocal.isMultiplayer && locked && locked->health > 0 && locked != owner &&
+			 jkx::VehicleLockReadyJK3( gameLocal.time - spawnArgs.GetInt( "rocketLockTime" ),
+									   definition.GetInt( "veh_lockOnTime" ) ) ) {
+			idEntity *other = locked->IsType( jkxMount::Type )
+								  ? static_cast<jkxMount *>( locked )->GetPosition( 0 )->GetDriver( )
+								  : locked;
+			if ( !other || !other->IsType( idPlayer::Type ) || !owner->IsType( idPlayer::Type ) ||
+				 !jkxMultiplayerPlayer::OnSameTeam( *static_cast<idPlayer *>( owner ),
+													*static_cast<idPlayer *>( other ) ) ) {
+				guided->GuideTo( locked );
+			}
+		}
+	}
 	return true;
 }
 

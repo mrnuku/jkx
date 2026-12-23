@@ -1299,8 +1299,10 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			const idStr		 &name	= entry->GetKey( );
 			if ( ( !name.Icmpn( "BOTH_VS_", 8 ) || !name.Icmpn( "BOTH_VT_", 8 ) ||
 				   ( infantry && name == "BOTH_DEATHBACKWARD1" ) ) &&
-				 ( name.Find( "_AT" ) < 0 || name.Find( "_TO_" ) >= 0 ||
-				   ( infantry && ( name == "BOTH_VS_ATL_G" || name == "BOTH_VS_ATR_G" ) ) ) &&
+				 ( name.Find( "_AT" ) < 0 || name.Find( "_TO_" ) >= 0 || name == "BOTH_VS_ATL_G" ||
+				   name == "BOTH_VS_ATR_G" ||
+				   ( !infantry && ( name == "BOTH_VS_ATF_G" || name == "BOTH_VT_ATF_G" || name == "BOTH_VT_ATL_G" ||
+									name == "BOTH_VT_ATR_G" ) ) ) &&
 				 !BindClip( out, name, entry->GetValue( ) ) ) {
 				return false;
 			}

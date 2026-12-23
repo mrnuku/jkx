@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/weapon/Blaster.h"
+#include "jkx/jk3sp/vehicle/RiderWeapon.h"
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/weapon/ArsenalPickupPolicy.h"
 #include "jkx/weapon/WeaponFire.h"
@@ -4119,9 +4120,10 @@ void rvWeapon::Attack( bool altAttack, int num_attacks, float spread, float fuse
 
 // Academy FireWeapon aims from the visible rider's hand. The E11's
 // converted world model shares its attachment and muzzle with e11_held.
-bool rvWeapon::RiderBlasterJK3( const idVec3 &direction, bool fire ) {
-	if ( gameLocal.isMultiplayer || !owner || owner->GetGameTitle( ) != jkx::GAME_JK3 || !owner->IsInVehicle( ) ||
-		 !worldModel || jkxWeaponFire::Equipped( *owner ) != jkx::weapon_t::WP_BLASTER ) {
+bool rvWeapon::RiderBlasterJK3( const idVec3 &direction, bool fire, bool alternate ) {
+	if ( ( gameLocal.isMultiplayer && gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) || !owner ||
+		 owner->GetGameTitle( ) != jkx::GAME_JK3 || !owner->IsInVehicle( ) || !worldModel ||
+		 jkxWeaponFire::Equipped( *owner ) != jkx::weapon_t::WP_BLASTER ) {
 		return false;
 	}
 	const idDict *held = gameLocal.FindEntityDefDict( "e11_held", false );
@@ -4137,26 +4139,46 @@ bool rvWeapon::RiderBlasterJK3( const idVec3 &direction, bool fire ) {
 	// The vehicle returns from Think before UpdateWeapon. Its seat checks
 	// attack permission each frame. CanFire would retain the on-foot focus
 	// state from the use request that put the player in this seat.
+	if ( !gameLocal.isMultiplayer ) {
+		// Native weapon restore clears nextAttackTime. Keep the mounted
+		// blaster clock with the rider until dismount, including on idle ticks.
+		const int saved = owner->spawnArgs.GetInt( "riderBlasterUntil" );
+		nextAttackTime	= Max( saved, nextAttackTime );
+		if ( nextAttackTime > gameLocal.time ) {
+			nextAttackTime = jkx::RiderWeaponDeadlineJK3SP( gameLocal.time, nextAttackTime, gameLocal.GetMSec( ),
+															( owner->usercmd.buttons & BUTTON_ZOOM ) != 0 );
+			owner->spawnArgs.SetInt( "riderBlasterUntil", nextAttackTime );
+			return false;
+		}
+		if ( saved ) {
+			owner->spawnArgs.Delete( "riderBlasterUntil" );
+		}
+	}
 	if ( !fire || gameLocal.time < nextAttackTime || wfl.disabled || owner->health <= 0 ) {
 		return false;
 	}
-	const jkx::weaponFireProfile_t shot			  = jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BLASTER, false );
+	const jkx::weaponFireProfile_t shot = jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BLASTER, alternate );
 	const idVec3				   previousOrigin = playerViewOrigin;
 	const idMat3				   previousAxis	  = playerViewAxis;
 	const idVec3				   previousPush	  = pushVelocity;
 	playerViewOrigin							  = muzzle;
 	playerViewAxis								  = direction.ToMat3( );
 	pushVelocity.Zero( );
-	const bool fired = AttackWithAmmoCost( false, shot.numProjectiles, shot.spread, 0.0f, shot.power,
+	const bool fired = AttackWithAmmoCost( alternate, shot.numProjectiles, shot.spread, 0.0f, shot.power,
 										   shot.energyPerShot, true, 0.0f, &muzzle );
 	playerViewOrigin = previousOrigin;
 	playerViewAxis	 = previousAxis;
 	pushVelocity	 = previousPush;
 	if ( fired ) {
-		const int base = nextAttackTime > gameLocal.previousTime ? nextAttackTime : gameLocal.time;
+		const int base =
+			gameLocal.isMultiplayer && nextAttackTime > gameLocal.previousTime ? nextAttackTime : gameLocal.time;
 		nextAttackTime = base + shot.fireTime;
 	} else {
 		nextAttackTime = gameLocal.time + 500;
+	}
+	if ( !gameLocal.isMultiplayer ) {
+		nextAttackTime = jkx::RiderWeaponDeadlineJK3SP( gameLocal.time, nextAttackTime, gameLocal.GetMSec( ), false );
+		owner->spawnArgs.SetInt( "riderBlasterUntil", nextAttackTime );
 	}
 	return fired;
 }

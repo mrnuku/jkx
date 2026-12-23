@@ -1017,6 +1017,7 @@ public:
 	void SelectReplacementSP( int slot );
 	bool WeaponDropping( ) const;
 	bool WeaponRaising( ) const;
+	bool WeaponJustRaised( ) const;
 	void					NextWeapon					( void );
 	void					NextBestWeapon				( void );
 	void					PrevWeapon					( void );
@@ -1363,6 +1364,7 @@ private:
 	void StoreWeaponSwitch( );
 	void RestoreWeaponSwitch( );
 	bool UpdateWeaponSwitch( );
+	void UpdateRiderWeaponJK3MP( );
 	void CheckAmmoSP( );
 	int						lowAmmoWarning = 0;
 	bool					weaponEnabled;
