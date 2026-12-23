@@ -99,8 +99,8 @@
 
 // Replicate the match setting with Q4's existing server info. Clients
 // must use the server's value for replay, never their local g_speed.
-static idCVar g_debugMelee( "g_debugMelee", "0", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO,
-							"Enable Academy melee kicks and grapples" );
+static idModeCVar g_debugMelee( "g_debugMelee", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT, "0",
+								CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO, "Enable Academy melee kicks and grapples" );
 static idCVar g_speed( "g_speed", "250", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO,
 					   "Base on-foot speed in units per second", 0, 32767 );
 static idCVar g_dmflags( "dmflags", "0", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE,

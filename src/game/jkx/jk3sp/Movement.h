@@ -113,9 +113,10 @@ inline bool ReboundPoseJK3( const char *clip, int remaining, bool commonSpecial 
 		   !strcmp( clip, "BOTH_FORCEWALLREBOUND_RIGHT" );
 }
 
-inline bool CanReboundJK3( int rank, int power, int airTime, float ascent, float verticalSpeed ) {
-	// forceJumpHeightMax[3] - G_ForceWallJumpStrength() / 2
-	return rank >= 3 && power > 10 && airTime > 250 && ascent < 250 && verticalSpeed > -1200;
+constexpr bool CanReboundJK3( int rank, int power, int airTime, float ascent, float verticalSpeed,
+							  bool debugMelee = false ) {
+	// Kung fu removes only the height cap (forceJumpHeightMax[3] - G_ForceWallJumpStrength() / 2).
+	return rank >= 3 && power > 10 && airTime > 250 && ( debugMelee || ascent < 250 ) && verticalSpeed > -1200;
 }
 
 inline bool CanLongLeapJK3( int rank, int power, int speedAge, int forward, int right ) {

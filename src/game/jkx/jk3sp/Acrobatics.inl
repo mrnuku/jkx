@@ -177,7 +177,7 @@ static bool CheckJumpJK3( idPlayer &player, idPhysics_Player &physics, const use
 		 !jkxWeaponSaber::RestrictsMovement( player, "no_wall_grab" ) &&
 		 CanReboundJK3( rank, energy, gameLocal.time - state.lastGround,
 						args.FindKey( "jump_start_height" ) ? from.z - args.GetFloat( "jump_start_height" ) : 0.0f,
-						incoming.z ) &&
+						incoming.z, cvarSystem->GetCVarBool( "g_debugMelee" ) ) &&
 		 ReboundPoseJK3( clip, legs.GetEndTime( ) - gameLocal.time, InSpecialJump( clip ) ) ) {
 		const int direction = input.rightmove ? ( input.rightmove > 0 ? JK2_MOVE_RIGHT : JK2_MOVE_LEFT )
 											  : ( input.forwardmove > 0 ? JK2_MOVE_FORWARD : JK2_MOVE_BACKWARD );

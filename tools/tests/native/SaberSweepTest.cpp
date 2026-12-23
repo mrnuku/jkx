@@ -1,4 +1,6 @@
 #include "G0SubtitleTest.inl"
+#include "G0SplitTest.inl"
+#include "G0SaberLockTest.inl"
 #include "MotionConsumerTest.inl"
 #include "G0AcademyFixTest.inl"
 #include "../../../src/game/jkx/jk3sp/weapon/SaberCombat.h"

@@ -5186,3 +5186,5 @@ Remote guard tests retain the emitter index across active blade samples and choo
 [Campaign difficulty and Academy switches](jkx-systems-source-inventory.md#g0-campaign-difficulty-and-academy-switches) records the incoming and outgoing damage limits and their exceptions. These apply to Academy campaign attacks after the existing contact resolver.
 
 See [G0 arena respawn and combat settings](jkx-systems-source-inventory.md#g0-arena-respawn-and-combat-settings) for dead input delivery, duel eligibility, falls and Academy wound timing.
+
+See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-campaign-channel-and-mode-settings) for split requests, combat gates and unchanged arena paths.

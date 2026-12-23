@@ -7,6 +7,7 @@
 #include "../movement/Gait.h"
 #include "../movement/Slope.h"
 #include "../sp/script/ScriptAnimation.h"
+#include "../sp/SplitAnimation.h"
 #include "../weapon/Weapon.h"
 
 // Raven JK2 bg_panimate.cpp and cg_players.cpp, OpenJK 260c59c2907187af555a676fe0cc798893bf7757.
@@ -692,6 +693,7 @@ void idPlayer::UpdateAnimState( ) {
 	// Academy's long-leap exception. Keep animation ownership checks below.
 	const float		  timeScaleMod = jkx::GetTimeScaleMod( *this );
 	bool			  legsAccepted = false;
+	bool			  legsStarted  = false;
 	bool			  playedShot   = false;
 	for ( int index = 0; index < 2; ++index ) {
 		const int  channel		= channels[ index ];
@@ -768,6 +770,10 @@ void idPlayer::UpdateAnimState( ) {
 							  physicsObj.GetGravity( ) == vec3_origin && jumpPose &&
 							  current->GetStartTime( ) != gameLocal.time;
 		const bool starting = animation != 0 && ( newShot || newJump || pushOff || current->AnimNum( ) != animation );
+		const bool sameBody = torsoChannel && torso == legs && legsAccepted;
+		// A fresh full-body command shares the new pose. Returning the torso
+		// to an ongoing stride is a separate PM_SetAnim request.
+		const bool copyBody = sameBody && ( networkPlayer || legsStarted );
 		if ( starting ) {
 			const int blend = networkPlayer ? jkx::BodyBlendMP( current->AnimFullName( ), clips[ index ],
 															  variant == jkx::gameVariant_t::JK3MP,
@@ -781,7 +787,7 @@ void idPlayer::UpdateAnimState( ) {
 				animator.PlayAnim( channel, animation, gameLocal.time, blend );
 			} else if ( mpIdle || spIdle ) {
 				const int idleBlend = spIdle ? 100 : 0;
-				if ( torsoChannel && torso == legs && legsAccepted ) {
+				if ( copyBody ) {
 					animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, idleBlend );
 					animator.CurrentAnim( channel )->AllowFrameCommands( false );
 				} else {
@@ -803,7 +809,7 @@ void idPlayer::UpdateAnimState( ) {
 						animator.CurrentAnim( channel )->SetStartTime( armStart );
 					}
 				}
-			} else if ( torsoChannel && torso == legs && legsAccepted ) {
+			} else if ( copyBody ) {
 				animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, blend );
 				animator.CurrentAnim( channel )->AllowFrameCommands( false );
 			} else if ( ( legTransition && ( !torsoChannel || torso == legs ) ) ||
@@ -820,6 +826,9 @@ void idPlayer::UpdateAnimState( ) {
 			if ( newShot && animator.CurrentAnim( channel )->AnimNum( ) == animation ) {
 				playedShot = true;
 			}
+			if ( sameBody && !copyBody ) {
+				animator.CurrentAnim( channel )->AllowFrameCommands( false );
+			}
 		} else if ( torsoChannel && thermalReady && animation != 0 ) {
 			const idAnimBlend *pose = animator.CurrentAnim( channel );
 			if ( pose->GetEndTime( ) >= 0 && pose->IsDone( gameLocal.time ) ) {
@@ -832,6 +841,7 @@ void idPlayer::UpdateAnimState( ) {
 		// protected lower channel here would replace the torso with its hold.
 		if ( !torsoChannel ) {
 			legsAccepted = animation != 0 && animator.CurrentAnim( channel )->AnimNum( ) == animation;
+			legsStarted	 = legsAccepted && starting;
 		}
 		if ( networkPlayer && animation && ( starting || animator.CurrentAnim( channel )->GetCycleCount( ) < 0 ) ) {
 			const float rate = torsoChannel ? 1.0f
@@ -848,6 +858,12 @@ void idPlayer::UpdateAnimState( ) {
 			const bool	leap = starting && jumpPose && !idStr::Cmp( clips[ index ], "BOTH_FORCELONGLEAP_START" );
 			const float rate = leap ? spawnArgs.GetFloat( "long_leap_rate", "1" ) : timeScaleMod;
 			jkx::SetBodyPlaybackRate( animator, channel, animation, rate );
+			if ( !copyBody && !armPain && !handPose && !slopeActive && !windPose &&
+				 ( starting || ( sameBody && variant == jkx::gameVariant_t::JK3SP ) ) &&
+				 animator.CurrentAnim( channel )->AnimNum( ) == animation ) {
+				jkx::AlignSplitSP( *this, animator, channel, newShot || pushOff,
+								   spIdle || ( legTransition && torso == legs ) );
+			}
 			if ( newShot && animator.CurrentAnim( channel )->AnimNum( ) == animation ) {
 				if ( timeScaleMod != 1.0f ) {
 					spawnArgs.SetInt( "body_pose_shot_end", animator.CurrentAnim( channel )->GetEndTime( ) );

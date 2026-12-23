@@ -2923,3 +2923,5 @@ The [F3 script dispatch](jkx-force-source-inventory.md#f3-scripted-throws) exten
 The [dialogue filter](jkx-systems-source-inventory.md#g0-campaign-dialogue-filter) preserves the actor flag, GET mask, and projected campaign skill in translated scripts. Check the override with both values of SET_USE_SUBTITLES.
 
 See [G0 arena world settings](jkx-systems-source-inventory.md#g0-arena-world-settings) for worldspawn defaults and unchanged campaign and instance paths.
+
+See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-campaign-channel-and-mode-settings) for split requests, combat gates and unchanged arena paths.

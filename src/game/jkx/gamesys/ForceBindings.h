@@ -1,6 +1,7 @@
 #pragma once
 
 class idPlayer;
+class idModeCVar;
 
 struct jk2ForceBinding_t {
 	const char *name;
@@ -14,7 +15,7 @@ extern const jk2ForceBinding_t JK2_FORCE_BINDINGS[ JK2_SELECTABLE_FORCE_COUNT + 
 static constexpr int		   JK2_FORCE_MAX_ENERGY = 100;
 
 namespace jkx {
-extern idCVar g_saberRestrictForce;
+extern idModeCVar g_saberRestrictForce;
 const jk2ForceBinding_t &ForceBinding( int power );
 int SelectedForceMP( const char *name );
 const char *SelectedForcePower( const idPlayer &player );

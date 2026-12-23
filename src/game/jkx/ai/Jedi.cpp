@@ -8,6 +8,7 @@
 #include "../sp/Roll.h"
 #include "../sp/ai/AttackRoll.h"
 #include "../sp/ai/JediSpawn.h"
+#include "../sp/SplitAnimation.h"
 #include "JediEvents.h"
 #include "../sp/ai/JediPursuit.h"
 #include "../sp/ai/JediPower.h"
@@ -2851,6 +2852,7 @@ void jkxJedi::ClearControlledTaunt( ) {
 			const int idle = animator.GetAnim( "idle" );
 			if ( idle ) {
 				animator.CycleAnim( channel, idle, gameLocal.time, 100 );
+				jkx::AlignSplitSP( *this, animator, channel );
 			} else {
 				animator.Clear( channel, gameLocal.time, 0 );
 			}

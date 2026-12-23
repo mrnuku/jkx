@@ -3876,9 +3876,9 @@ bool jkxSaberMoveController::BeginSaberLock( idActor &a, idActor &b, saberMoveNa
 	return true;
 }
 
-static idCVar g_saberLockRandomNess( "g_saberLockRandomNess", "2",
-									 CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_SERVERINFO | CVAR_SERVERCHEAT,
-									 "Maximum extra pressure per Academy multiplayer lock tap", 0, 32767 );
+static idModeCVar g_saberLockRandomNess( "g_saberLockRandomNess", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE, "2",
+										 CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_SERVERCHEAT,
+										 "Academy campaign lock frequency or multiplayer extra pressure per tap" );
 
 static int PlayerLockTapJK3MP( const jkxMultiplayerPlayer &player ) {
 	const idDict *primary	 = ActorHiltJK3( player, false );
@@ -3925,7 +3925,7 @@ int jkxSaberMoveController::Pressure( idActor &actor, bool &push ) {
 			const int tap =
 				LockTapJK3MP( LockStyleJK3( actor ), rage, weak, primary ? primary->GetInt( "lockBonus" ) : 0,
 							  second ? second->GetInt( "lockBonus" ) : 0 );
-			const int range = g_saberLockRandomNess.GetInteger( );
+			const int range = SaberLockRangeJK3( g_saberLockRandomNess.GetInteger( ) );
 			const int bonus = range ? jk2::RandomInteger( gameLocal.random, range + 1 ) : 0;
 			saberLockHits	= BankLockTapJK3MP( saberLockHits, tap, range != 0, bonus );
 		}
@@ -3940,7 +3940,7 @@ int jkxSaberMoveController::Pressure( idActor &actor, bool &push ) {
 			if ( gameLocal.GameVariant( ) == gameVariant_t::JK3MP ) {
 				if ( attack && !pressed ) {
 					const int tap	= PlayerLockTapJK3MP( player );
-					const int range = g_saberLockRandomNess.GetInteger( );
+					const int range = SaberLockRangeJK3( g_saberLockRandomNess.GetInteger( ) );
 					const int bonus = range ? jk2::RandomInteger( gameLocal.random, range + 1 ) : 0;
 					saberLockHits	= BankLockTapJK3MP( saberLockHits, tap, range != 0, bonus );
 				}
@@ -4150,10 +4150,10 @@ bool jkxSaberMoveController::PredictLockPose( idPlayer &player ) {
 		const bool increment	 = lockClipJK3.IsEmpty( ) ? LockStep( lockPose, 1 ) > 0 : incrementJK3;
 		const int  authoritative = lockFrame;
 		const int  tap			 = pendingLockTaps.Num( ) ? PlayerLockTapJK3MP( fighter ) : 0;
-		lockFrame = PredictLockFrameJK3MP( increment, frames, authoritative, saberLockHits, offense, tap,
-										   pendingLockTaps.Ptr( ), pendingLockTaps.Num( ), gameLocal.time,
-										   saberLockTime, lockSnapshotTime, gameLocal.msec, lockPushTime, lockPushHits,
-										   gameLocal.serverInfo.GetInt( "g_saberLockRandomNess", "2" ) != 0 );
+		lockFrame				 = PredictLockFrameJK3MP(
+			increment, frames, authoritative, saberLockHits, offense, tap, pendingLockTaps.Ptr( ),
+			pendingLockTaps.Num( ), gameLocal.time, saberLockTime, lockSnapshotTime, gameLocal.msec, lockPushTime,
+			lockPushHits, SaberLockRangeJK3( gameLocal.serverInfo.GetInt( "g_saberLockRandomNess", "2" ) ) != 0 );
 		ShowFrame( player );
 		lockFrame = authoritative;
 		return true;
@@ -5263,9 +5263,16 @@ void jkxSaberMoveController::ResolveContacts( ) {
 											 BUTTON_FORCE_LIGHTNING | BUTTON_FORCE_DRAIN ) );
 			}
 		} else if ( attackA && attackB ) {
+			const bool academy = UsesAcademyReturns( *attacker );
+			if ( academy && jk2::RandomInteger( gameLocal.random,
+												SaberLockRangeJK3( g_saberLockRandomNess.GetInteger( ) ) + 1 ) ) {
+				continue;
+			}
 			eligible = powerA == b.posePower || ( powerA > 2 && b.posePower > 2 ) ||
-					   ( powerA < 3 && powerB < 3 && offenseB > 2 && jk2::RandomInteger( gameLocal.random, 3 ) ) ||
-					   ( powerA < 2 && powerB < 3 && offenseB > 1 && jk2::RandomInteger( gameLocal.random, 2 ) ) ||
+					   ( powerA < 3 && powerB < 3 && offenseB > 2 &&
+						 jk2::RandomInteger( gameLocal.random, academy ? 4 : 3 ) ) ||
+					   ( powerA < 2 && powerB < 3 && offenseB > 1 &&
+						 jk2::RandomInteger( gameLocal.random, academy ? 3 : 2 ) ) ||
 					   ( powerB < 3 && powerA < 3 && offenseA > 2 && !jk2::RandomInteger( gameLocal.random, 2 ) ) ||
 					   ( powerB < 2 && powerA < 3 && offenseA > 1 && !jk2::RandomInteger( gameLocal.random, 2 ) );
 		} else {
@@ -5274,10 +5281,14 @@ void jkxSaberMoveController::ResolveContacts( ) {
 			const int		   defense = guard.actor.GetEntity( )->spawnArgs.GetInt( "saber_defense", "0" );
 			const bool		   activeDefense =
 				guard.activeDefense && ( guard.actor.GetEntity( )->IsType( jkxJedi::Type ) || guard.canGuard );
-			eligible = GuardLockEligible( guard.move, attackA ? powerA : powerB, defense, attackA, activeDefense,
-										  []( int bound ) {
-											  return jk2::RandomInteger( gameLocal.random, bound );
-										  } );
+			const int bound =
+				UsesAcademyReturns( *attacker ) ? GuardLockBoundJK3( g_saberLockRandomNess.GetInteger( ) ) : 3;
+			eligible = GuardLockEligible(
+				guard.move, attackA ? powerA : powerB, defense, attackA, activeDefense,
+				[]( int bound ) {
+					return jk2::RandomInteger( gameLocal.random, bound );
+				},
+				bound );
 		}
 		if ( d_saberBattleLog.GetBool( ) ) {
 			gameLocal.Printf(

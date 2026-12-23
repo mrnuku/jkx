@@ -48,11 +48,21 @@ inline int ClashPower( int power, bool special, bool master ) {
 	return power == 3 && special && master ? 2 : power;
 }
 
+// Raven's inclusive draw uses the setting itself for crossed attacks and
+// three times that value against a guard. Retain the former MP cvar limits.
+constexpr int SaberLockRangeJK3( int value ) {
+	return value < 0 ? 0 : value > 32767 ? 32767 : value;
+}
+
+constexpr int GuardLockBoundJK3( int value ) {
+	return 3 * SaberLockRangeJK3( value ) + 1;
+}
+
 // WP_SaberDamageTrace gates active defense only when the swing traced into the guard.
 template<class Draw>
 inline bool GuardLockEligible( saberMoveName_t guard, int power, int defense, bool swingTraced, bool activeDefense,
-							   Draw draw ) {
-	if ( !DefendingAtClash( guard ) || draw( 3 ) != 0 || ( swingTraced && !activeDefense ) ) {
+							   Draw draw, int chanceBound = 3 ) {
+	if ( !DefendingAtClash( guard ) || draw( chanceBound ) != 0 || ( swingTraced && !activeDefense ) ) {
 		return false;
 	}
 	if ( guard == LS_READY && power - defense >= draw( 7 ) - 6 ) {

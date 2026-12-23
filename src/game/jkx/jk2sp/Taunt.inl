@@ -44,6 +44,7 @@ void idPlayer::UpdateTauntJK2( ) {
 		const int idle = animator.GetAnim( "TORSO_WEAPONIDLE1" );
 		if ( idle && animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != idle ) {
 			animator.CycleAnim( ANIMCHANNEL_TORSO, idle, now, 100 );
+			jkx::AlignSplitSP( *this, animator, ANIMCHANNEL_TORSO );
 		}
 		return;
 	}

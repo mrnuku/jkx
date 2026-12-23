@@ -8,6 +8,7 @@
 #include "Gaze.h"
 #include "../sp/Dialogue.h"
 #include "../sp/ai/Patrol.h"
+#include "../sp/SplitAnimation.h"
 #include "../movement/HullClearance.h"
 #include "../entity/BinaryMover.h"
 #include "../entity/TargetActions.h"
@@ -1229,6 +1230,7 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 	}
 	if ( !paused && !throwing && !held && anim && legs.AnimNum( ) != anim ) {
 		animator.CycleAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 100 );
+		jkx::AlignSplitSP( *this, animator, ANIMCHANNEL_LEGS );
 	}
 	if ( IsType( jkxJedi::Type ) ) {
 		static_cast<jkxJedi *>( this )->ControlledSaber( cmd );

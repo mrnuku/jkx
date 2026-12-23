@@ -221,8 +221,9 @@ static const int   JK2_FORCE_GRIP_HOLD_MSEC		= 100;
 static const int JK2_MIND_TRICK_IMPULSE		= 58;
 static const int JK2_MIND_TRICK_COST		= 20;
 
-idCVar jkx::g_saberRestrictForce( "g_saberRestrictForce", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_SERVERINFO | CVAR_BOOL,
-								  "Apply Academy saber restrictions to Force gestures" );
+idModeCVar	  jkx::g_saberRestrictForce( "g_saberRestrictForce", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "0",
+										 CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO | CVAR_SERVERCHEAT,
+										 "Apply Academy saber restrictions to Force gestures" );
 static idCVar selectedForcePower( "selectedForcePower", "push", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO,
 								  "selected JK2 Force power" );
 
