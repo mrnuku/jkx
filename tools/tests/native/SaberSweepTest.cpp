@@ -602,6 +602,13 @@ int main( ) {
 			}
 		}
 	}
+	// ClientAlterSpeed truncates each modifier separately, starting at g_speed.
+	if ( jkx::ClientAlterSpeed( 0, false, false, false, false, true, true, false, 1.0f, false, false, 317 ) != 317 ||
+		 jkx::ClientAlterSpeed( 2, true, false, true, true, true, true, false, 1.0f, false, false, 317 ) != 142 ||
+		 jkx::ClientAlterSpeed( 7, true, false, true, true, true, true, false, 1.0f, true, false, 317 ) != 106 ||
+		 jkx::ClientAlterSpeed( 0, false, false, false, false, true, true, false, 1.0f, false, false, 0 ) != 0 ) {
+		return 179;
+	}
 	// Soulcal can force forward motion after the backwards attack penalty is set.
 	if ( jkx::ClientAlterSpeed( 7, jkx::AcademyAttack( jkx::LS_STAFF_SOULCAL ), false, true, true, true, true, false,
 								1.0f, true ) != 84 ||

@@ -961,9 +961,10 @@ int jkxWeaponSaber::MovementSpeed( idPlayer &actor, bool grounded, bool recoveri
 	const char *legs	 = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 	const bool spinning = jkx::SpinningSaberMovement( legs, academy );
 	const bool	leaping	 = academy && jkx::LeapingSaberAnim( legs );
-	int speed = jkx::ClientAlterSpeed( saber ? saber->MoveStyle( ) : 0, strike, spinning, attack, backward, running,
-									   grounded, leaping, g_saberMoveSpeed.GetFloat( ), recovering,
-									   academy && jkx::HoldingClient( actor ) );
+	int			speed =
+		jkx::ClientAlterSpeed( saber ? saber->MoveStyle( ) : 0, strike, spinning, attack, backward, running, grounded,
+							   leaping, g_saberMoveSpeed.GetFloat( ), recovering,
+							   academy && jkx::HoldingClient( actor ), cvarSystem->GetCVarInteger( "g_speed" ) );
 	if ( academy && saber ) {
 		for ( int slot = 1; slot <= 2; ++slot ) {
 			const idDict *def = jkx::EquippedSaber( &actor, slot );

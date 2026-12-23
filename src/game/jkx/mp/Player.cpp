@@ -102,7 +102,7 @@
 static idCVar g_debugMelee( "g_debugMelee", "0", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO,
 							"Enable Academy melee kicks and grapples" );
 static idCVar g_speed( "g_speed", "250", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO,
-					   "Base on-foot multiplayer speed in units per second", 0, 32767 );
+					   "Base on-foot speed in units per second", 0, 32767 );
 
 static idCVar g_forceRegenTime( "g_forceRegenTime", "200", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_SERVERINFO,
 								"Multiplayer Force regeneration interval in milliseconds", 1, 60000 );
