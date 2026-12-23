@@ -5,9 +5,10 @@
 
 static bool HasScriptBehavior( const idDict &args ) {
 	const char *const keys[] = {
-		"function",		  "spawn_function",	  "mover_use_function", "actor_use_function", "actor_pain_function",
-		"pain_function",  "death_function",	  "anger_function",		"attack_function",	  "mindtrick_function",
-		"ffire_function", "delayed_function", "awakescript",		"lostenemyscript",	  "fleescript" };
+		"function",			  "spawn_function", "mover_use_function", "actor_use_function", "actor_pain_function",
+		"pain_function",	  "death_function", "anger_function",	  "attack_function",	"victory_function",
+		"mindtrick_function", "ffire_function", "delayed_function",	  "awakescript",		"lostenemyscript",
+		"fleescript" };
 	for ( const char *key : keys ) {
 		if ( *args.GetString( key ) ) {
 			return true;

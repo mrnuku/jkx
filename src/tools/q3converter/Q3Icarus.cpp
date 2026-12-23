@@ -37,6 +37,18 @@ static bool AsciiEqual( const char *text, const char *lowercase ) {
 }
 } // namespace
 
+// The two clients interpret statusTextIndex through missionFailedTable,
+// even when Q3_SetStatusText assigned an older STAT_* ordinal.
+const char *CampaignFailureKey( int index ) {
+	static const char *const names[] = { "MISSIONFAILED_JAN",		   "MISSIONFAILED_LUKE",
+										 "MISSIONFAILED_LANDO",		   "MISSIONFAILED_R5D2",
+										 "MISSIONFAILED_WARDEN",	   "MISSIONFAILED_PRISONERS",
+										 "MISSIONFAILED_EMPLACEDGUNS", "MISSIONFAILED_LADYLUCK",
+										 "MISSIONFAILED_KYLECAPTURE",  "MISSIONFAILED_TOOMANYALLIESDIED" };
+	static_assert( sizeof( names ) / sizeof( names[ 0 ] ) == OUTCAST_FAILURE_COUNT );
+	return index >= 0 && index < OUTCAST_FAILURE_COUNT ? names[ index ] : NULL;
+}
+
 // Academy SP game/objectives.h. Keep the existing Yavin language keys stable.
 // Follow retail order independently of STR line order. Academy retains the
 // Jan, Lando and Warden enums but has no corresponding SP_INGAME entries
@@ -1214,6 +1226,8 @@ static bool FormatActorCallbackClear( const icarusView_t &script, const icarusIn
 		key = "actor_pain_function";
 	} else if ( AsciiEqual( field, "set_attackscript" ) ) {
 		key = "attack_function";
+	} else if ( AsciiEqual( field, "set_victoryscript" ) ) {
+		key = "victory_function";
 	} else if ( AsciiEqual( field, "set_angerscript" ) ) {
 		key = "anger_function";
 	} else if ( AsciiEqual( field, "set_mindtrickscript" ) ) {
@@ -2755,6 +2769,19 @@ static bool FormatNamedTarget( const icarusView_t &script, const icarusInstructi
 	return true;
 }
 
+static const char *MissionStatusKey( const char *name ) {
+	static const char *const statuses[] = { "STAT_INSUBORDINATION",	  "STAT_YOUCAUSEDDEATHOFTEAMMATE",
+											"STAT_DIDNTPROTECTTECH",  "STAT_DIDNTPROTECT7OF9",
+											"STAT_NOTSTEALTHYENOUGH", "STAT_STEALTHTACTICSNECESSARY",
+											"STAT_WATCHYOURSTEP",	  "STAT_JUDGEMENTMUCHDESIRED" };
+	for ( int i = 0; i < int( sizeof( statuses ) / sizeof( statuses[ 0 ] ) ); ++i ) {
+		if ( !idStr::Icmp( name, statuses[ i ] ) ) {
+			return CampaignFailureKey( i );
+		}
+	}
+	return NULL;
+}
+
 static bool FormatObjective( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							 char ( &line )[ 384 ], bool taskBody ) {
 	if ( field == NULL || instruction.memberCount != 2 ) {
@@ -2768,9 +2795,10 @@ static bool FormatObjective( const icarusView_t &script, const icarusInstruction
 	const bool hide = AsciiEqual( field, "set_objective_hide" );
 	const bool show = AsciiEqual( field, "set_objective_show" );
 	const bool fail = AsciiEqual( field, "set_missionfailed" );
+	const bool status = AsciiEqual( field, "set_missionstatustext" );
 	const bool failed = AsciiEqual( field, "set_objective_failed" );
 	const bool silent = script.AcademySource( ) && AsciiEqual( field, "set_objective_succeeded_no_update" );
-	if ( !hide && !show && !fail && !failed && !silent && !AsciiEqual( field, "set_objective_succeeded" ) ) {
+	if ( !hide && !show && !fail && !status && !failed && !silent && !AsciiEqual( field, "set_objective_succeeded" ) ) {
 		return false;
 	}
 	icarusMember_t objective;
@@ -2778,16 +2806,28 @@ static bool FormatObjective( const icarusView_t &script, const icarusInstruction
 		 objective.Text( )[ 0 ] == '\0' ) {
 		return false;
 	}
-	if ( script.AcademySource( ) ) {
-		if ( !AcademyMissionId( objective.Text( ), fail ) ) {
+	const char *id = objective.Text( );
+	if ( status ) {
+		id = MissionStatusKey( id );
+		if ( !id ) {
 			return false;
 		}
-	} else if ( fail && !AsciiEqual( objective.Text( ), "missionfailed_jan" ) ) {
-		return false;
+	} else if ( script.AcademySource( ) ) {
+		if ( !AcademyMissionId( id, fail ) ) {
+			return false;
+		}
+	} else if ( fail ) {
+		int i = 0;
+		while ( CampaignFailureKey( i ) && idStr::Icmp( id, CampaignFailureKey( i ) ) ) {
+			++i;
+		}
+		if ( !CampaignFailureKey( i ) ) {
+			return false;
+		}
 	}
-	const int action = fail ? 3 : failed ? 5 : silent ? 6 : hide ? 0 : show ? 1 : 2;
-	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxObjective( \"%s\", %d ) ) { return%s; }\n",
-					 objective.Text( ), action, taskBody ? " 0" : "" );
+	const int action = status ? 7 : fail ? 3 : failed ? 5 : silent ? 6 : hide ? 0 : show ? 1 : 2;
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxObjective( \"%s\", %d ) ) { return%s; }\n", id, action,
+					 taskBody ? " 0" : "" );
 	return true;
 }
 
@@ -3855,6 +3895,9 @@ static const char *ActorCallbackKey( const icarusView_t &script, const icarusIns
 	if ( AsciiEqual( field.Text( ), "set_attackscript" ) ) {
 		return AttackBehaviorOrder( script, instruction ) ? NULL : "attack_function";
 	}
+	if ( AsciiEqual( field.Text( ), "set_victoryscript" ) ) {
+		return AttackBehaviorOrder( script, instruction ) ? NULL : "victory_function";
+	}
 	return script.AcademySource( ) && AsciiEqual( field.Text( ), "set_angerscript" ) ? "anger_function" : NULL;
 }
 
@@ -4487,9 +4530,12 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\tif ( !owner ) { return%s; }\n\tif ( !owner.jkxSetScriptField( \"%s\", \"%s\" ) ) { "
 								 "return%s; }\n",
 								 taskBody ? " 0" : "", fieldName, value, taskBody ? " 0" : "" );
-			} else if ( fieldName && AsciiEqual( fieldName, "set_attackscript" ) &&
+			} else if ( fieldName &&
+						( AsciiEqual( fieldName, "set_attackscript" ) ||
+						  AsciiEqual( fieldName, "set_victoryscript" ) ) &&
 						AttackBehaviorOrder( script, instruction ) ) {
-				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"attack_function\", \"%s\" );\n",
+				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"%s\", \"%s\" );\n",
+								 AsciiEqual( fieldName, "set_attackscript" ) ? "attack_function" : "victory_function",
 								 AttackBehaviorOrder( script, instruction ) );
 			} else if ( ActorCallbackKey( script, instruction ) && !DeferredField( fieldName ) ) {
 				char path[ 512 ];
@@ -4498,7 +4544,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 				const int target = FindRunBinding( *runs, path );
 				if ( target < 0 || ( !( *runs )[ target ].complete && !AsciiEqual( fieldName, "set_mindtrickscript" ) &&
-									 !AsciiEqual( fieldName, "set_attackscript" ) ) ) {
+									 !AsciiEqual( fieldName, "set_attackscript" ) &&
+									 !AsciiEqual( fieldName, "set_victoryscript" ) ) ) {
 					return false;
 				}
 				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"%s\", \"%sicarus_%s\" );\n",
@@ -5097,7 +5144,8 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 			if ( field && AsciiEqual( field, "set_z_offset" ) ) {
 				char line[ 384 ];
 				supported = FormatLiteralMoverZOffset( script, op, field, line, false );
-			} else if ( field && AsciiEqual( field, "set_attackscript" ) ) {
+			} else if ( field &&
+						( AsciiEqual( field, "set_attackscript" ) || AsciiEqual( field, "set_victoryscript" ) ) ) {
 				char line[ 384 ];
 				supported = AttackBehaviorOrder( script, op ) || ActorCallbackKey( script, op ) ||
 							FormatActorCallbackClear( script, op, field, line );
@@ -5383,9 +5431,9 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 		// The Ugnaught restores his own handler after operating the console.
 		// Updating BSET_MINDTRICK is deferred, unlike an immediate RUN.
 		const bool deferred =
-			( callback &&
-			  ( AsciiEqual( callback, "mindtrick_function" ) || AsciiEqual( callback, "function" ) ||
-				AsciiEqual( callback, "attack_function" ) || AsciiEqual( callback, "delayed_function" ) ) ) ||
+			( callback && ( AsciiEqual( callback, "mindtrick_function" ) || AsciiEqual( callback, "function" ) ||
+							AsciiEqual( callback, "attack_function" ) || AsciiEqual( callback, "victory_function" ) ||
+							AsciiEqual( callback, "delayed_function" ) ) ) ||
 			( link.bindings[ 0 ].modelCallbacks && IsModelUseCallback( script, instruction ) );
 		if ( instruction.opcode != ID_RUN && !callback && !deferred ) {
 			continue;

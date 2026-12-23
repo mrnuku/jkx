@@ -39,6 +39,7 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 
 class jkxNPC : public idAI {
 public:
+	static void CheckVictoryScript( idEntity *attacker, idActor &victim );
 	int ScriptGaitFlags( ) const;
 
 	bool ScriptIgnoresObstacles( ) const {

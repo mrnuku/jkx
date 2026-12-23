@@ -131,6 +131,8 @@ struct icarusTranslation_t {
 };
 
 // Academy SP objectives.h identifiers, shared by script validation and localization.
+constexpr int OUTCAST_FAILURE_COUNT = 10;
+const char *CampaignFailureKey( int index );
 const char *AcademyMissionKey( int index, bool failure );
 int AcademyMissionId( const char *key, bool failure );
 

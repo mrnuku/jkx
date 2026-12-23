@@ -76,6 +76,7 @@
 #include "../weapon/SaberOffense.h"
 #include "Waypoints.h"
 #include "Squad.h"
+#include "Victory.h"
 #include "SquadTactics.h"
 #include "../OutcastRandom.h"
 #include "../combat/LedgeDive.inl"
@@ -1608,6 +1609,10 @@ void jkxNPC::ThinkMatchPaused( int deltaMsec ) {
 		mpMatchShiftTimeOrigin( firstThinkJK3MP, deltaMsec );
 		mpMatchShiftOptionalDeadline( nextSenseJK3MP, deltaMsec );
 		jkx::ShiftNPCTimersJK3MP( spawnArgs, deltaMsec );
+		const int greeting = spawnArgs.GetInt( "greetingDebounceTime" );
+		if ( greeting > 0 ) {
+			spawnArgs.SetInt( "greetingDebounceTime", mpMatchAddMillisecondsClamped( greeting, deltaMsec ) );
+		}
 	}
 }
 
@@ -1621,6 +1626,20 @@ void jkxNPC::Think( ) {
 		physicsObj.SetDelta( vec3_origin );
 		idAnimatedEntity::Think( );
 		return;
+	}
+	if ( !gameLocal.isClient && health > 0 &&
+		 jkx::VictoryReady( spawnArgs.GetInt( "greetingDebounceTime" ), gameLocal.time ) ) {
+		spawnArgs.Delete( "greetingDebounceTime" );
+		const int variant  = 1 + ResponseRandom( 3 );
+		const int debounce = 2000 + ResponseRandom( 2001 );
+		if ( gameLocal.isMultiplayer ) {
+			AddVoiceEventJK3MP( "snd_victory", variant, debounce );
+		} else if ( jkx::AllowSpeech( !aifl.dead, spawnArgs.GetInt( "blockedSpeechDebounceTime" ) > gameLocal.time,
+									  spawnArgs.GetInt( "voiceTaskUntil" ) > gameLocal.time, true, false,
+									  spawnArgs.GetBool( "no_combat_talk" ), false, false ) ) {
+			PlayNumberedVoice( "snd_victory", variant, true );
+			spawnArgs.SetInt( "blockedSpeechDebounceTime", gameLocal.time + debounce );
+		}
 	}
 	if ( !gameLocal.isMultiplayer && health > 0 && spawnArgs.FindKey( "delayScriptTime" ) ) {
 		const int deadline = spawnArgs.GetInt( "delayScriptTime" );
@@ -4771,6 +4790,46 @@ bool jkxNPC::ActivateBehaviorSlot( const char *key ) {
 	}
 	RunTargetScript( function, this, name, *this );
 	return true;
+}
+
+void jkxNPC::CheckVictoryScript( idEntity *attacker, idActor &victim ) {
+	if ( gameLocal.isClient || !attacker || victim.GetGameTitle( ) == jkx::TITLE_UNSET ||
+		 !jkx::VictoryOwner( gameLocal.isMultiplayer, victim.GetGameTitle( ) == jkx::GAME_JK3,
+							 attacker->IsType( idPlayer::Type ) || attacker->IsType( jkxNPC::Type ) ) ) {
+		return;
+	}
+	if ( !attacker->IsType( jkxNPC::Type ) ) {
+		const idStr name = attacker->spawnArgs.GetString( "victory_function" );
+		if ( !name.IsEmpty( ) ) {
+			const function_t *function = FindTargetScript( name, *attacker );
+			if ( function ) {
+				RunTargetScript( function, attacker, name, *attacker );
+			}
+		}
+		return;
+	}
+	jkxNPC &self = *static_cast<jkxNPC *>( attacker );
+	if ( self.ActivateBehaviorSlot( "victory_function" ) ) {
+		return;
+	}
+	// Saber users taunt inside their own AI. Galak has a separate gloat sequence.
+	if ( jkxWeaponFire::Equipped( self ) == jkx::weapon_t::WP_SABER || self.IsType( jkxGalakMech::Type ) ) {
+		self.spawnArgs.SetInt( "blockedSpeechDebounceTime", 0 );
+		self.spawnArgs.SetInt( "voice_next", 0 );
+		if ( self.IsType( jkxGalakMech::Type ) ) {
+			jkxGalakMech::RecordOpponentDeath( attacker, victim );
+		}
+		return;
+	}
+	jkxNPC	 *speaker = &self;
+	jkxNPC	 *leader  = gameLocal.isMultiplayer ? NULL : jk2::CurrentCommander( self );
+	const int rank	  = self.spawnArgs.GetInt( "rank" );
+	if ( leader && leader->spawnArgs.GetInt( "rank" ) > rank &&
+		 jkx::VictoryCommander( rank, leader->spawnArgs.GetInt( "rank" ), ResponseRandom( 3 ) ) ) {
+		speaker = leader;
+	}
+	// Wait for the death scream. A second kill replaces the pending speech.
+	speaker->spawnArgs.SetInt( "greetingDebounceTime", gameLocal.time + 2000 + ResponseRandom( 3001 ) );
 }
 
 void jkxNPC::CheckAttackScript( ) {

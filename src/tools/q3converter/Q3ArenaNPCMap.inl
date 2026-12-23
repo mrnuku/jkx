@@ -88,6 +88,18 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 		if ( !attack && !WriteTargetString( out, entities, i, "attackscript", "attack_function" ) ) {
 			return false;
 		}
+		if ( !ArenaNPCScript( entities, i, script, "victoryscript" ) ) {
+			return false;
+		}
+		const bool victory = script[ 0 ] != 0;
+		if ( victory ) {
+			out.Text( "\"victory_function\" \"jk3::icarus_npc_victory_" );
+			out.Integer( i );
+			out.Text( "\"\n" );
+		}
+		if ( !victory && !WriteTargetString( out, entities, i, "victoryscript", "victory_function" ) ) {
+			return false;
+		}
 		if ( !ArenaNPCScript( entities, i, script ) ) {
 			return false;
 		}

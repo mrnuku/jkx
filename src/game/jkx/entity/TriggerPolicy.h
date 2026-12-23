@@ -2,6 +2,12 @@
 
 namespace jkx {
 
+// Only SP_trigger_multiple reads max_pilots. Trigger_once shares
+// Touch_Multi but keeps its zero-initialized limit. Use_Multi bypasses it.
+constexpr bool PilotQuotaJK3SP( bool touch, int flags, bool once, int active, int maximum ) {
+	return !touch || !( flags & 32 ) || active < ( once ? 0 : maximum );
+}
+
 constexpr bool ConcealedByTrigger( float radius, bool eyesInside, bool firing ) {
 	return radius != 0 && eyesInside && !firing;
 }

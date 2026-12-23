@@ -5714,6 +5714,29 @@ static void StopCampaignSkip( ) {
 	soundSystem->SetMute( false );
 }
 
+// Pilot_Update counts the reciprocal NPC/vehicle pairs before any entity
+// thinks. A pilot approaching a free speeder has no ownership yet.
+static void UpdatePilotCountJK3SP( idDict &worldArgs ) {
+	int count = 0;
+	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity; entity = entity->spawnNode.Next( ) ) {
+		if ( !entity->IsType( jkxMount::Type ) ) {
+			continue;
+		}
+		const jkxMount *ride = static_cast<const jkxMount *>( entity );
+		if ( !ride->HasDrivers( ) || !ride->GetNumPositions( ) ) {
+			continue;
+		}
+		const idActor *pilot = ride->GetPosition( 0 )->GetDriver( );
+		if ( pilot && pilot->IsType( jkxNPC::Type ) &&
+			 pilot->spawnArgs.GetInt( "pilotVehicle" ) == gameLocal.GetSpawnId( ride ) ) {
+			++count;
+		}
+	}
+	if ( count != worldArgs.GetInt( "activePilotCount" ) ) {
+		worldArgs.SetInt( "activePilotCount", count );
+	}
+}
+
 /*
 ================
 idGameLocal::RunFrame
@@ -5832,6 +5855,9 @@ gameReturn_t idGameLocal::RunFrame( const usercmd_t *clientCmds, int activeEdito
 		time += frameMsec;
 		// single player: equals msec, nothing above moved time
 		msec = time - previousTime;
+		if ( CampaignTitle( ) == jkx::GAME_JK3 && world && world->spawnArgs.FindKey( "activePilotCount" ) ) {
+			UpdatePilotCountJK3SP( world->spawnArgs );
+		}
 
 		// Cinematic skip fast-forwards many game frames in one session frame. Keep
 		// sound time moving with those skipped frames so script-started cinematic

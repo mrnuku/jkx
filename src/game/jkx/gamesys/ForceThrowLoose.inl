@@ -121,12 +121,12 @@ static bool ThrowLooseTarget( idActor &player, idEntity &entity, bool pull, int 
 				entity.spawnArgs.SetBool( "itemThrown", true );
 				entity.spawnArgs.Delete( "itemFlightTime" );
 				if ( entity.spawnArgs.FindKey( "corpse_key" ) ) {
+					jkx::ReleaseCorpseKeySP( entity );
 					entity.spawnArgs.SetFloat( "physicsBounce", 0.0f );
 					if ( !entity.spawnArgs.GetBool( "spin" ) ) {
 						entity.BecomeInactive( TH_THINK );
 					}
 				}
-				entity.spawnArgs.Delete( "corpse_key" );
 				physics->SetGravity( gameLocal.GetCurrentGravity( &entity ) );
 			}
 			physics->SetLinearVelocity( velocity );

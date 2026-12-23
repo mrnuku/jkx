@@ -33,6 +33,7 @@ struct squad_t {
 	idStaticList<int, 31> members;
 };
 
+jkxNPC *CurrentCommander( const idEntity &actor );
 int CurrentSquadSize( const idEntity &actor );
 void SquadMemberKilled( jkxNPC &actor );
 squad_t *CombatSquad( jkxNPC &self );

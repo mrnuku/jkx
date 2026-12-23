@@ -501,6 +501,11 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 		return false;
 	}
 	if ( settings.entities && !settings.multiplayerArena ) {
+		if ( settings.academyScene && ( trigger.triggerFlags & 32 ) &&
+			 !WriteTargetString( out, *settings.entities, trigger.sourceEntity, "max_pilots", "max_pilots", false ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
 		float radius = 0;
 		bool  found;
 		if ( !settings.entities->Scalar( trigger.sourceEntity, "radius", radius, found ) ) {
@@ -3828,6 +3833,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( runner.actorAttackFunction[ 0 ] ) {
 				out.Text( "\"\n\"attack_function\" \"" );
 				out.Text( runner.actorAttackFunction );
+			}
+			if ( runner.actorVictoryFunction[ 0 ] ) {
+				out.Text( "\"\n\"victory_function\" \"" );
+				out.Text( runner.actorVictoryFunction );
 			}
 			if ( runner.actorUseFunction[ 0 ] != '\0' ) {
 				out.Text( "\"\n\"actor_use_function\" \"" );

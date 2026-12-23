@@ -2598,33 +2598,8 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	jkx::ScoreDeath( *this, attacker );
 	jkxJedi::RecordOpponentDeath( attacker, *this );
 	StartActorCallback( *this, "death_function" );
-	const char *keyDrop = spawnArgs.GetString( "def_security_key" );
-	if ( keyDrop[ 0 ] != '\0' && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
-		idDict keyArgs;
-		keyArgs.Set( "classname", keyDrop );
-		if ( *spawnArgs.GetString( "key_model" ) ) {
-			keyArgs.Set( "model", spawnArgs.GetString( "key_model" ) );
-			keyArgs.Set( "snd_acquire", spawnArgs.GetString( "snd_key_pickup" ) );
-		}
-		const char *message = spawnArgs.GetString( "message" );
-		if ( *message ) {
-			jkx::SetKeyIdentity( keyArgs, message, !idStr::Icmp( message, "goodie" ) );
-		}
-		// NPC_Touch leaves the key on the corpse. A disruptor disintegration
-		// instead creates a loose G_DropKey at the last known position.
-		if ( !sniperDamage ) {
-			keyArgs.SetInt( "corpse_key", gameLocal.GetSpawnId( this ) );
-			keyArgs.SetBool( "nodrop", true );
-		}
-		keyArgs.SetVector( "origin", physicsObj.GetOrigin( ) + idVec3( 0.0f, 0.0f, 8.0f ) );
-		idEntity *key = NULL;
-		if ( !gameLocal.SpawnEntityDef( keyArgs, &key ) || key == NULL ) {
-			gameLocal.Warning( "JKX_SECURITY_KEY_DROP_FAILED on '%s'", GetName( ) );
-		} else if ( !sniperDamage ) {
-			spawnArgs.SetInt( "corpseKeyItem", gameLocal.GetSpawnId( key ) );
-		}
-	}
+	jkxNPC::CheckVictoryScript( attacker, *this );
+	jkx::DropKeySP( *this );
 
 	// turn off my flashlight, if I had one
 	ProcessEvent( &AI_Flashlight, false );
@@ -3044,7 +3019,7 @@ void idAI::ClearEnemy( bool dead ) {
 		StopMove( MOVE_STATUS_DONE );
 	}
 
-	if ( dead && !IsType( jkxJedi::Type ) ) {
+	if ( dead && !IsType( jkxJedi::Type ) && !( IsType( jkxNPC::Type ) && GetGameTitle( ) != jkx::TITLE_UNSET ) ) {
 		PlayCombatVoice( "victory" );
 	}
 	enemyNode.Remove();

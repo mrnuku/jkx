@@ -8113,6 +8113,30 @@ static void TestIcarusMissionFailure( ) {
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "jan_death", &rejected, result ) &&
 			   result.offset == failureOffset && result.opcode == 26,
 		   "ICARUS mission failure accepted an unknown reason" );
+	for ( int index = 0; index < OUTCAST_FAILURE_COUNT; ++index ) {
+		testFile_t named;
+		offset = AddCameraFixtureText( bytes, reason, CampaignFailureKey( index ) );
+		Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "failed", &named, result ),
+			   "Outcast failure key rejected" );
+	}
+	for ( int academy = 0; academy <= 1; ++academy ) {
+		int start = AddIcarusLoopFixtureBlock( bytes, 8, ravenIcarus::ID_SET, 2 );
+		start	  = AddCameraFixtureText( bytes, start, "SET_MISSIONSTATUSTEXT" );
+		offset	  = AddCameraFixtureText( bytes, start, "STAT_WATCHYOURSTEP" );
+		testFile_t status;
+		Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+				   WriteIcarusScript( view, "status", &status, result ),
+			   "Campaign status assignment rejected" );
+		status.bytes.Append( 0 );
+		Check( strstr( reinterpret_cast<const char *>( status.bytes.Ptr( ) ),
+					   "owner.jkxObjective( \"MISSIONFAILED_EMPLACEDGUNS\", 7 )" ),
+			   "Status ordinal must select future text without issuing failure" );
+		offset = AddCameraFixtureText( bytes, start, "STAT_BAD" );
+		testFile_t invalid;
+		Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+				   !WriteIcarusScript( view, "status", &invalid, result ) && result.offset == 8,
+			   "Invalid status accepted" );
+	}
 }
 
 static void TestIcarusKill( ) {

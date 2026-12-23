@@ -258,10 +258,16 @@ static void TestIcarusCombatOrders( ) {
 	unsigned char	  childBytes[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int				  childEnd			= AddIcarusRunFixtureText( childBytes, 8, ID_USE, "shot" );
 	int				  offset			= 8;
-	const char *const fields[][ 2 ] = { { "SET_ATTACKSCRIPT", "scenes/end" }, { "SET_LOCKED_ENEMY", "true" },
-										{ "SET_INVINCIBLE", "true" },		  { "SET_NOTARGET", "false" },
-										{ "SET_DONTFIRE", "true" },			  { "SET_CLEAN_DAMAGING_ENTS", "false" },
-										{ "SET_ATTACKSCRIPT", "NULL" } };
+	const char *const fields[][ 2 ]		= { { "SET_ATTACKSCRIPT", "scenes/end" },
+											{ "SET_LOCKED_ENEMY", "true" },
+											{ "SET_INVINCIBLE", "true" },
+											{ "SET_NOTARGET", "false" },
+											{ "SET_DONTFIRE", "true" },
+											{ "SET_CLEAN_DAMAGING_ENTS", "false" },
+											{ "SET_ATTACKSCRIPT", "NULL" },
+											{ "SET_VICTORYSCRIPT", "scenes/end" },
+											{ "SET_VICTORYSCRIPT", "BS_DEFAULT" },
+											{ "SET_VICTORYSCRIPT", "NULL" } };
 	for ( const char *const( &pair )[ 2 ] : fields ) {
 		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
 		offset = AddCameraFixtureText( bytes, offset, pair[ 0 ] );
@@ -289,6 +295,10 @@ static void TestIcarusCombatOrders( ) {
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
 		const char *bind   = strstr( script, "owner.setKey( \"attack_function\", \"" );
 		const char *clear  = strstr( script, "owner.setKey( \"attack_function\", \"\" )" );
+		const char *victory = strstr( script, "owner.setKey( \"victory_function\", \"" );
+		const char *order	= strstr( script, "owner.setKey( \"victory_function\", \"BS_DEFAULT\" )" );
+		const char *reset	= strstr( script, "owner.setKey( \"victory_function\", \"\" )" );
+		Check( victory && order && reset && victory < order && order < reset, "victory script, behavior and clear" );
 		const char *kill   = strstr( script, "owner.jkxKill( \"enemy\"" );
 		const char *remove = strstr( script, "owner.removeNamedTarget( \"group\"" );
 		Check( child.loads == 1 && bind && clear && kill && remove && bind < clear && clear < kill && kill < remove &&

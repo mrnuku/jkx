@@ -125,6 +125,18 @@ int squad_t::ClosestBuddy( const idEntity &member ) const {
 	return ENTITYNUM_NONE;
 }
 
+jkxNPC *CurrentCommander( const idEntity &actor ) {
+	// A killing blow can retire the enemy. Do not recruit a new group just for speech.
+	const int id = gameLocal.GetSpawnId( &actor );
+	for ( const squad_t &group : groups ) {
+		if ( group.members.FindIndex( id ) >= 0 ) {
+			idEntity *leader = Resolve( group.commanderSpawnId );
+			return leader && leader->IsType( jkxNPC::Type ) ? static_cast<jkxNPC *>( leader ) : NULL;
+		}
+	}
+	return NULL;
+}
+
 int CurrentSquadSize( const idEntity &actor ) {
 	const int id = gameLocal.GetSpawnId( &actor );
 	for ( const squad_t &group : groups ) {
