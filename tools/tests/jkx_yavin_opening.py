@@ -99,9 +99,13 @@ def main():
         cue = "jk2/kejim_post_cue_2" if args.mode == "kejim" else "jk3/yavin1_cue_22"
         if args.mode == "kejim":
             script = (RUNTIME / "jkx/maps/jk2/kejim_post.script").read_text(encoding="utf-8")
-            direct = 'owner.startSoundShader( "sound/jk2/kejim_post_cue_106", 1 );'
-            if direct not in script or "if ( jkxWaitVoice ) { sys.wait( owner.startSoundShader" not in script:
-                raise RuntimeError("Refresh Kejim Post script. Direct speech and joined voice tasks differ.")
+            joined = re.search(
+                r'float (jkxCue\d+) = owner\.jkxVoice\( "sound/jk2/kejim_post_cue_106", 0 \);\s+'
+                r'if \( !jkxWaitVoice \) \{ return \1; \}\s+'
+                r'while \( !!owner && owner\.jkxVoicePlaying\( \1 \) \) \{ sys\.waitFrame\(\); \}', script)
+            direct = 'owner.jkxVoice( "sound/jk2/kejim_post_cue_105", 0 );'
+            if direct not in script or not joined:
+                raise RuntimeError("Refresh Kejim Post script. Expected direct speech and joined voice tokens.")
         probe = cfg.with_name("check_speech.script")
         commands += ["timescale 1", "wait 10", f"testMission call checkSpeech configs/{probe.name}",
                      "wait 10", "timescale 2", "wait 10", "testMission call checkSpeech", "wait 10", "timescale 1"]
@@ -138,8 +142,8 @@ def main():
     if args.character:
         first, follow = log.split("Map: jk3/yavin1b", 1)
         assert "CHANGED_DEFAULT" in first
-        for scene in (first, follow):
-            for role in ("jedi_rm_model", "cin_jedi_rm_model"):
+        for scene, cinematic in ((first, "cin_jedi_rm_model"), (follow, "cin_yavin1b_jedi_rm_model")):
+            for role in ("jedi_rm_model", cinematic):
                 assert f"Academy character {role} jk3/jedi_rm/head_c1_torso_g1_lower_e1 voice=jaden_male" in scene, role
     if args.inspect:
         speech = re.findall(r"^SOUND_SPEECH .*?shader=sound/jk3/yavin1_cue_(\d+)(?:_fmle)? .*?transcript=(\S+)", log, re.M)

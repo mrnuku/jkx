@@ -3077,3 +3077,11 @@ M0, M11 and M13 share an installation constraint. The map stores callable names 
 For JK2SP, 470421070 separated usable-brush activation from optional shader frames. The two bed doors have no endframe. [ValidateBaseExaminerBindings](../../src/tools/q3converter/Q3Convert.cpp "ValidateBaseExaminerBindings") checks dynamic usable brushes while retaining the four toggle doors, two brushes and one initially hidden requirement.
 
 The Release native text, BSP, material, combat policy and saber sweep fixtures passed. Script refresh succeeded on Kejim Post, Kejim Base, Yavin1 (14 native callbacks) and Yavin1b (32). These are conversion checks. Runtime coverage is tracked separately below.
+
+#### Campaign skip and travel checks
+
+Muted Vulkan at 1280×720 on the secondary display, isolated charge-light profile, staged Release game DLL SHA-256 `E4FEAD89105E1B64E495F2536B3086F96BED33EB4D1DBB7E3BBD2FC892CCC0CC` matched the linked module. Movie playback was skipped.
+
+- `jkx_yavin_opening.py --route intro_skip --character` reached Yavin1b through the authored skip. Changing the default mid-scene kept the Rodian player and both scene-specific doubles on the selected parts and voice. Rosh appeared on arrival.
+- `jkx_yavin_opening.py --mode kejim` recorded nine opening lines (118, 117, 116, 114 through 109). The normal and accelerated sound probes returned 2.142 and 0 seconds respectively.
+- `jkx_kejim_travel.py` accepted one cinematic1 skip. Both puppets retired, Jan remained visible at 100 health, both objectives read 1 and Kyle moved 40.44 units. The fixture positioned him in the authored Post exit and verified a visible, living Outcast player in Base. This checks handoff only, not a playthrough of the intervening encounters.
