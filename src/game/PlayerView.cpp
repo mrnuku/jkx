@@ -13,6 +13,7 @@
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/sp/camera/PanelTurret.h"
 #include "jkx/sp/camera/Motion.h"
+#include "jkx/sp/camera/Display.inl"
 #include "jkx/force/Speed.h"
 #include "jkx/mp/Player.h"
 #include "jkx/jk3mp/entity/ShakePolicy.h"
@@ -827,6 +828,9 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		return;
 	}
 
+	// CG_Draw2D leaves the returning HUD and zoom mask above the closing bars.
+	DrawCameraBarsSP( );
+
 	// draw screen blobs (a camera rig films the world without them). A rig's
 	// stretch through a player's own eyes is that player's view, so with the
 	// HUD on it keeps their HUD, as following them without a rig does.
@@ -911,8 +915,9 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	}
 
 	idCamera *panel = player->GetPrivateCameraView( );
-	if ( panel && panel->IsType( jkxPanelTurret::Type ) && !gameLocal.inCinematic && !rigHidesOverlay &&
-		 !g_skipViewEffects.GetBool( ) && g_showHud.GetBool( ) && jkxClassicHud::ClassicHudActive( ) ) {
+	if ( panel && panel->IsType( jkxPanelTurret::Type ) && !jkx::HideCampaignStatus( ) && !gameLocal.inCinematic &&
+		 !rigHidesOverlay && !g_skipViewEffects.GetBool( ) && g_showHud.GetBool( ) &&
+		 jkxClassicHud::ClassicHudActive( ) ) {
 		jkxClassicHud::DrawPanelTurret( *panel );
 	}
 
@@ -938,6 +943,7 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	}
 
 	DrawGoggles( );
+	DrawCampaignInterfaceSP( );
 
 	// Dialogue subtitles sit above the HUD and below debug post-process tests.
 	if ( !player->objectiveSystemOpen || !jkxClassicHud::ClassicHudActive( ) ) {

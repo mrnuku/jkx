@@ -7,11 +7,11 @@ namespace jkx {
 static idCVar g_subtitles( "g_subtitles", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
 						   "Campaign subtitle filter: 0 off, 1 dialogue, 2 cinematics" );
 
-static bool AllowCaptionSP( const idEntity &speaker, const idSoundShader &shader ) {
+static bool AllowCaptionSP( const idEntity &speaker, const idSoundShader &shader, int mode ) {
 	const bool forced = speaker.IsType( jkxNPC::Type ) && speaker.spawnArgs.GetInt( "use_subtitles" ) != 0;
 	const soundShaderParms_t *parms			  = shader.GetParms( );
 	const bool				  global		  = parms && ( parms->soundShaderFlags & SSF_GLOBAL );
-	const bool				  broadcast		  = global || speaker.IsType( jkxScriptRunner::Type );
+	const bool				  broadcast		  = mode == 2 || global || speaker.IsType( jkxScriptRunner::Type );
 	const idPlayer			 *listener		  = gameLocal.GetLocalPlayer( );
 	float					  distanceSquared = idMath::INFINITY;
 	if ( listener && !broadcast && !gameLocal.inCinematic ) {
@@ -23,6 +23,6 @@ static bool AllowCaptionSP( const idEntity &speaker, const idSoundShader &shader
 	// The converter emits explicit shaders for CHAN_VOICE_ATTEN and
 	// CHAN_VOICE_GLOBAL. Ordinary CHAN_VOICE uses an implicit sample.
 	return CaptionSP( g_subtitles.GetInteger( ), forced, gameLocal.inCinematic, gameLocal.skipCinematic, broadcast,
-					  !shader.IsImplicit( ), distanceSquared );
+					  mode < 0 ? !shader.IsImplicit( ) : mode == 1, distanceSquared );
 }
 }

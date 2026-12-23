@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
 #include "ClassicHud.h"
+#include "../sp/camera/Interface.h"
 #include "../mp/hud/ClassicHud.h"
 #include "../mp/Player.h"
 #include "../mp/hud/HudState.h"
@@ -217,88 +218,91 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 			renderSystem->DrawStretchPic( 110, 323, 410, 60, 0, 0, 1, 1, strip );
 		}
 	}
-	renderSystem->SetColor( colorWhite );
-	jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/hudleft_innerframe", false, datapad );
-	const float armor = float( player.inventory.armor ) / Max( 1, player.inventory.maxHealth );
-	for ( int i = 0; i < 2; ++i ) {
-		const float level = idMath::ClampFloat( 0, 1, armor * 2 - ( 1 - i ) );
-		renderSystem->SetColor4( 0, 0.613f * level, 0.097f * level, 1 );
-		jkxClassicHud::ClassicPic( 0, 400, 80, 80, i == 0 ? "jk2/classic/armor1" : "jk2/classic/armor2", false,
-								   datapad );
-	}
-	renderSystem->SetColor4( 0, 0.613f, 0.097f, 1 );
-	ClassicNumber( 30, 454, player.inventory.armor, false, datapad );
-	const float health = idMath::ClampFloat( 0, 1, float( player.health ) / Max( 1, player.inventory.maxHealth ) );
-	renderSystem->SetColor4( 0.835f * health, 0.015f * health, 0.015f * health, 1 );
-	jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/health", false, datapad );
-	renderSystem->SetColor4( 0.835f, 0.015f, 0.015f, 1 );
-	ClassicNumber( 16, 440, player.health, true, datapad );
-	renderSystem->SetColor( colorWhite );
-	if ( !datapad ) {
-		jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/hudleft", false, datapad );
-	}
-	jkxClassicHud::ClassicPic( 560, 400, 80, 80, "jk2/classic/hudright_innerframe", false, datapad );
 	const bool mp = MultiplayerActive( );
-	if ( mp && player.IsType( jkxMultiplayerPlayer::Type ) ) {
-		const jkxHudState state( *static_cast<const jkxMultiplayerPlayer *>( &player ) );
-		ClassicTicks( true, float( state.energy ) / JK2_FORCE_MAX_ENERGY, false );
-	} else {
-		for ( const jk2ForceBinding_t &binding : JK2_FORCE_BINDINGS ) {
-			if ( player.spawnArgs.GetInt( binding.powerLevelKey ) > 0 ) {
-				ClassicTicks( true, float( GetForcePower( player.spawnArgs ) ) / JK2_FORCE_MAX_ENERGY, datapad );
-				break;
-			}
-		}
-	}
-	if ( player.weapon != NULL ) {
-		const char *name = player.weapon->spawnArgs.GetString( "classname" );
-		if ( idStr::Icmp( name, "weapon_saber" ) == 0 ) {
-			const int				 style = player.IsType( jkxMultiplayerPlayer::Type )
-												 ? static_cast<const jkxMultiplayerPlayer &>( player ).SaberDrawStyle( )
-												 : cvarSystem->GetCVarInteger( "saberStyle" );
-			static const char *const styles[] = { "jk2/classic/saber_stylesfast", "jk2/classic/saber_stylesmed",
-												  "jk2/classic/saber_stylesstrong" };
-			renderSystem->SetColor( colorWhite );
-			jkxClassicHud::ClassicPic( 560, 400, 80, 40, styles[ idMath::ClampInt( 1, 3, style ) - 1 ], false,
-									   datapad );
-		} else if ( idStr::Icmp( name, "weapon_baton" ) != 0 && player.weapon->TotalAmmoCount( ) >= 0 ) {
-			const int rounds = player.weapon->TotalAmmoCount( );
-			int		  maximum;
-			if ( player.weapon->ReserveKey( maximum ) == NULL ) {
-				maximum = player.inventory.MaxAmmoForAmmoClass(
-					&player, rvWeapon::GetAmmoNameForIndex( player.weapon->GetAmmoType( ) ) );
-			}
-			ClassicTicks( false, float( rounds ) / Max( 1, maximum ), datapad );
-			renderSystem->SetColor4( 1, rounds > 0 ? 0.658f : 0, rounds > 0 ? 0.062f : 0, 1 );
-			ClassicNumber( 589, 426, rounds, false, datapad );
-		}
-	}
-	if ( !mp ) {
-		const bool messageLit =
-			!datapad && player.spawnArgs.GetBool( "pending_objective_notice" ) && ( gameLocal.time / 600 ) % 2 == 0;
-		if ( player.objectiveSystem ) {
-			if ( messageLit && !player.objectiveSystem->GetStateBool( "message_lit" ) ) {
-				player.StartSoundShader( declManager->FindSound( "sound/jk2/interface/update" ), SND_CHANNEL_ANY, 0,
-										 false, NULL );
-			}
-			player.objectiveSystem->SetStateBool( "message_lit", messageLit );
-		}
-		if ( messageLit ) {
-			renderSystem->SetColor4( 0.835f, 0.015f, 0.015f, 1 );
-			jkxClassicHud::ClassicPic( 593, 441, 16, 16, "jk2/classic/message_on", false, datapad );
-		}
+	// CG_DrawStats does not own the selector, pickups or battery notice.
+	if ( datapad || !jkx::HideCampaignStatus( ) ) {
 		renderSystem->SetColor( colorWhite );
-		jkxClassicHud::ClassicPic( 593, 441, 16, 16, "jk2/classic/message_off", false, datapad );
-	}
-	if ( !datapad ) {
-		jkxClassicHud::ClassicPic( 560, 400, 80, 80, "jk2/classic/hudrightframe", false, datapad );
-	}
-	if ( datapad ) {
-		renderSystem->SetUseUIViewportFor2D( viewport );
-		return;
-	}
-	if ( boss != NULL && boss->health > 0 ) {
-		DrawClassicHealthMeter( boss->health, playerHud->GetStateInt( "boss_maxhealth" ), true );
+		jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/hudleft_innerframe", false, datapad );
+		const float armor = float( player.inventory.armor ) / Max( 1, player.inventory.maxHealth );
+		for ( int i = 0; i < 2; ++i ) {
+			const float level = idMath::ClampFloat( 0, 1, armor * 2 - ( 1 - i ) );
+			renderSystem->SetColor4( 0, 0.613f * level, 0.097f * level, 1 );
+			jkxClassicHud::ClassicPic( 0, 400, 80, 80, i == 0 ? "jk2/classic/armor1" : "jk2/classic/armor2", false,
+									   datapad );
+		}
+		renderSystem->SetColor4( 0, 0.613f, 0.097f, 1 );
+		ClassicNumber( 30, 454, player.inventory.armor, false, datapad );
+		const float health = idMath::ClampFloat( 0, 1, float( player.health ) / Max( 1, player.inventory.maxHealth ) );
+		renderSystem->SetColor4( 0.835f * health, 0.015f * health, 0.015f * health, 1 );
+		jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/health", false, datapad );
+		renderSystem->SetColor4( 0.835f, 0.015f, 0.015f, 1 );
+		ClassicNumber( 16, 440, player.health, true, datapad );
+		renderSystem->SetColor( colorWhite );
+		if ( !datapad ) {
+			jkxClassicHud::ClassicPic( 0, 400, 80, 80, "jk2/classic/hudleft", false, datapad );
+		}
+		jkxClassicHud::ClassicPic( 560, 400, 80, 80, "jk2/classic/hudright_innerframe", false, datapad );
+		if ( mp && player.IsType( jkxMultiplayerPlayer::Type ) ) {
+			const jkxHudState state( *static_cast<const jkxMultiplayerPlayer *>( &player ) );
+			ClassicTicks( true, float( state.energy ) / JK2_FORCE_MAX_ENERGY, false );
+		} else {
+			for ( const jk2ForceBinding_t &binding : JK2_FORCE_BINDINGS ) {
+				if ( player.spawnArgs.GetInt( binding.powerLevelKey ) > 0 ) {
+					ClassicTicks( true, float( GetForcePower( player.spawnArgs ) ) / JK2_FORCE_MAX_ENERGY, datapad );
+					break;
+				}
+			}
+		}
+		if ( player.weapon != NULL ) {
+			const char *name = player.weapon->spawnArgs.GetString( "classname" );
+			if ( idStr::Icmp( name, "weapon_saber" ) == 0 ) {
+				const int style = player.IsType( jkxMultiplayerPlayer::Type )
+									  ? static_cast<const jkxMultiplayerPlayer &>( player ).SaberDrawStyle( )
+									  : cvarSystem->GetCVarInteger( "saberStyle" );
+				static const char *const styles[] = { "jk2/classic/saber_stylesfast", "jk2/classic/saber_stylesmed",
+													  "jk2/classic/saber_stylesstrong" };
+				renderSystem->SetColor( colorWhite );
+				jkxClassicHud::ClassicPic( 560, 400, 80, 40, styles[ idMath::ClampInt( 1, 3, style ) - 1 ], false,
+										   datapad );
+			} else if ( idStr::Icmp( name, "weapon_baton" ) != 0 && player.weapon->TotalAmmoCount( ) >= 0 ) {
+				const int rounds = player.weapon->TotalAmmoCount( );
+				int		  maximum;
+				if ( player.weapon->ReserveKey( maximum ) == NULL ) {
+					maximum = player.inventory.MaxAmmoForAmmoClass(
+						&player, rvWeapon::GetAmmoNameForIndex( player.weapon->GetAmmoType( ) ) );
+				}
+				ClassicTicks( false, float( rounds ) / Max( 1, maximum ), datapad );
+				renderSystem->SetColor4( 1, rounds > 0 ? 0.658f : 0, rounds > 0 ? 0.062f : 0, 1 );
+				ClassicNumber( 589, 426, rounds, false, datapad );
+			}
+		}
+		if ( !mp ) {
+			const bool messageLit =
+				!datapad && player.spawnArgs.GetBool( "pending_objective_notice" ) && ( gameLocal.time / 600 ) % 2 == 0;
+			if ( player.objectiveSystem ) {
+				if ( messageLit && !player.objectiveSystem->GetStateBool( "message_lit" ) ) {
+					player.StartSoundShader( declManager->FindSound( "sound/jk2/interface/update" ), SND_CHANNEL_ANY, 0,
+											 false, NULL );
+				}
+				player.objectiveSystem->SetStateBool( "message_lit", messageLit );
+			}
+			if ( messageLit ) {
+				renderSystem->SetColor4( 0.835f, 0.015f, 0.015f, 1 );
+				jkxClassicHud::ClassicPic( 593, 441, 16, 16, "jk2/classic/message_on", false, datapad );
+			}
+			renderSystem->SetColor( colorWhite );
+			jkxClassicHud::ClassicPic( 593, 441, 16, 16, "jk2/classic/message_off", false, datapad );
+		}
+		if ( !datapad ) {
+			jkxClassicHud::ClassicPic( 560, 400, 80, 80, "jk2/classic/hudrightframe", false, datapad );
+		}
+		if ( datapad ) {
+			renderSystem->SetUseUIViewportFor2D( viewport );
+			return;
+		}
+		if ( boss != NULL && boss->health > 0 ) {
+			DrawClassicHealthMeter( boss->health, playerHud->GetStateInt( "boss_maxhealth" ), true );
+		}
 	}
 	if ( !mp || &player == gameLocal.GetLocalPlayer( ) ) {
 		DrawClassicSelector( player, selected, switchTime );

@@ -11,6 +11,7 @@
 #include "jkx/mp/ShaderRemap.h"
 #include "jkx/ai/NPC.h"
 #include "jkx/jk3mp/Siege.h"
+#include "jkx/jk3mp/ScriptSound.h"
 #include "jkx/jk3sp/Character.h"
 #include "jkx/weapon/SaberMoveController.h"
 #include "jkx/vehicle/Emplaced.h"
@@ -92,6 +93,10 @@ const idEventDef		EV_TestFloatVar( "jkxTestFloatVar", "sdf", 'd' );
 const idEventDef		AI_SetActor( "jkxSetActor", "sf", 'd' );
 const idEventDef		AI_FacingDone( "jkxFacingDone", NULL, 'd' );
 static const idEventDef EV_LoopSound( "jkxLoopSound", "s", 'd' );
+static const idEventDef EV_ArenaSound( "jkxArenaSound", "ss", 'd' );
+static const idEventDef EV_ArenaPrint( "jkxArenaPrint", "s" );
+static constexpr int	scriptLoopChannel	= SND_CHANNEL_CUSTOM + 6;
+static constexpr int	scriptGlobalChannel = SND_CHANNEL_CUSTOM + 7;
 const idEventDef		EV_Objective( "jkxObjective", "sd", 'd' );
 const idEventDef		EV_SetBrushFrame( "jkxSetBrushFrame", "df", 'd' );
 static const idEventDef EV_SetSaberOrigin( "jkxSetSaberOrigin", "v" );
@@ -99,6 +104,8 @@ static const idEventDef EV_SetScriptOrigin( "jkxSetScriptOrigin", "v" );
 static const idEventDef EV_CompareActorValues( "jkxCompareActorValues", "sds", 'd' );
 static const idEventDef EV_SetScriptAngles( "jkxSetScriptAngles", "v" );
 static const idEventDef EV_SetScriptActorValue( "jkxSetScriptActorValue", "sf", 'd' );
+static const idEventDef EV_SetInterface( "jkxSetInterface", "f" );
+static const idEventDef EV_SetDisplayText( "jkxSetDisplayText", "ss" );
 static const idEventDef EV_CopyScriptOrigin( "jkxCopyScriptOrigin", "s" );
 static const idEventDef EV_SetScriptFullName( "jkxSetScriptFullName", "s" );
 static const idEventDef EV_TryTeleport( "jkxTryTeleport", "v", 'd' );
@@ -159,6 +166,8 @@ const idEventDef EV_SetShaderParms( "setShaderParms", "ffff" );
 const idEventDef EV_SetColor( "setColor", "fff" );
 const idEventDef EV_GetColor( "getColor", NULL, 'v' );
 const idEventDef EV_CacheSoundShader( "cacheSoundShader", "s" );
+const idEventDef		EV_VoiceSP( "jkxVoice", "sd", 'd' );
+const idEventDef		EV_VoicePlaying( "jkxVoicePlaying", "d", 'd' );
 const idEventDef EV_StartSoundShader( "startSoundShader", "sd", 'f' );
 const idEventDef EV_StartSound( "startSound", "sdd", 'f' );
 const idEventDef EV_StopSound( "stopSound", "dd" );
@@ -260,11 +269,15 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( AI_FacingDone, idEntity::Event_FacingDone )
 	EVENT( EV_Objective, idEntity::Event_Objective )
 	EVENT( EV_LoopSound, idEntity::Event_LoopSound )
+	EVENT( EV_ArenaSound, idEntity::Event_ArenaSound )
+	EVENT( EV_ArenaPrint, idEntity::Event_ArenaPrint )
 	EVENT( EV_SetSaberOrigin, idEntity::Event_SetSaberOrigin )
 	EVENT( EV_SetScriptOrigin, idEntity::Event_SetScriptOrigin )
 	EVENT( EV_CompareActorValues, idEntity::Event_CompareActorValues )
 	EVENT( EV_SetScriptAngles, idEntity::Event_SetScriptAngles )
 	EVENT( EV_SetScriptActorValue, idEntity::Event_SetScriptActorValue )
+	EVENT( EV_SetInterface, idEntity::Event_SetInterface )
+	EVENT( EV_SetDisplayText, idEntity::Event_SetDisplayText )
 	EVENT( EV_CopyScriptOrigin, idEntity::Event_CopyScriptOrigin )
 	EVENT( EV_SetScriptFullName, idEntity::Event_SetScriptFullName )
 	EVENT( EV_TryTeleport, idEntity::Event_TryTeleport )
@@ -298,6 +311,8 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_Hide,					idEntity::Event_Hide )
 	EVENT( EV_Show,					idEntity::Event_Show )
 	EVENT( EV_CacheSoundShader,		idEntity::Event_CacheSoundShader )
+	EVENT( EV_VoiceSP, idEntity::Event_Voice )
+	EVENT( EV_VoicePlaying, idEntity::Event_VoicePlaying )
 	EVENT( EV_StartSoundShader,		idEntity::Event_StartSoundShader )
 	EVENT( EV_StartSound,			idEntity::Event_StartSound )
 	EVENT( EV_StopSound,			idEntity::Event_StopSound )
@@ -2973,7 +2988,16 @@ bool idEntity::StartSoundShader( const idSoundShader *shader, const s_channelTyp
 	idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, refSound.referenceSoundHandle );
 	if ( emitter ) {
 		emitter->UpdateEmitter( refSound.origin, refSound.velocity, refSound.listenerId, &refSound.parms );
-        len = emitter->StartSound( shader, channel, diversity, soundShaderFlags );
+		// Native sound events carry a channel and a decl. Resolve the
+		// announcer/runner mix identically on the listener and remote peers.
+		if ( channel == scriptGlobalChannel && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			soundShaderFlags |= SSF_GLOBAL;
+		}
+		len = emitter->StartSound( shader, channel, diversity, soundShaderFlags );
+		if ( channel == SND_CHANNEL_VOICE && len > 0 && spawnArgs.FindKey( "voiceTaskUntil" ) ) {
+			// A non-script line replacing this channel releases the old join too.
+			spawnArgs.Delete( "voiceTaskUntil" );
+		}
 		if ( length ) {
 			*length = len;
 		}
@@ -6066,9 +6090,11 @@ void idEntity::Event_InterrogatorPoison( ) {
 #include "jkx/sp/script/TargetEvents.inl"
 
 #include "jkx/sp/script/PropertyEvents.inl"
+#include "jkx/sp/camera/Interface.inl"
 
 #include "jkx/entity/Activation.inl"
 #include "jkx/sp/script/AffectEvents.inl"
+#include "jkx/jk3mp/ScriptSound.inl"
 
 // RAVEN BEGIN
 // jshepard: added
@@ -6512,6 +6538,43 @@ idEntity::Event_StartSoundShader
 ================
 */
 void idEntity::Event_StartSoundShader( const char *soundName, int channel ) {
+	idThread::ReturnFloat( MS2SEC( StartScriptSound( soundName, channel, -1 ) ) );
+}
+
+void idEntity::Event_Voice( const char *soundName, int mode ) {
+	if ( gameLocal.isMultiplayer || !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || mode < 0 ||
+		 mode > 2 ||
+		 ( idStr::IcmpnPath( soundName, "sound/jk2/", 10 ) && idStr::IcmpnPath( soundName, "sound/jk3/", 10 ) ) ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	const int length = StartScriptSound( soundName, SND_CHANNEL_VOICE, mode );
+	idThread::ReturnInt( length > 0 ? spawnArgs.GetInt( "voiceTaskToken" ) : 0 );
+}
+
+void idEntity::Event_VoicePlaying( int token ) {
+	const int current = spawnArgs.GetInt( "voiceTaskToken" );
+	if ( gameLocal.isMultiplayer ) {
+		// Academy's server only completes a pending voice when another replaces it.
+		idThread::ReturnInt( gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 && token > 0 && token == current );
+		return;
+	}
+	bool pending = gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
+				   jkx::PendingVoiceSP( token, current, spawnArgs.GetInt( "voiceTaskUntil" ), gameLocal.time );
+	if ( pending ) {
+		// G_CheckTasksCompleted watches the voice channel, including early stops.
+		// Native logical channels survive muting and hardware voice culling.
+		const int			  index	  = GetSoundEmitter( );
+		const idSoundEmitter *emitter = index > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, index ) : NULL;
+		if ( !emitter || !emitter->CurrentlyPlaying( SND_CHANNEL_VOICE ) ) {
+			spawnArgs.Delete( "voiceTaskUntil" );
+			pending = false;
+		}
+	}
+	idThread::ReturnInt( pending );
+}
+
+int idEntity::StartScriptSound( const char *soundName, int channel, int mode ) {
 	soundName							= jkx::CharacterSound( *this, soundName );
 	const idSoundShader *shader			= declManager->FindSound( soundName );
 	const bool			 convertedVoice = channel == SND_CHANNEL_VOICE && shader != NULL && gameLocal.world != NULL &&
@@ -6521,26 +6584,33 @@ void idEntity::Event_StartSoundShader( const char *soundName, int channel ) {
 	// Raven Q3_PlaySound / PlayIcarusSound completes a fast-forwarded voice
 	// immediately. A task waiting for it must not inherit the sample duration.
 	if ( convertedVoice && cvarSystem->GetCVarFloat( "timescale" ) > 1.0f ) {
-		idThread::ReturnFloat( 0.0f );
-		return;
+		return 0;
 	}
 	const s_channelType soundChannel = static_cast<s_channelType>( channel );
 	int					length		 = 0;
 	int					flags		 = convertedVoice ? SSF_IS_VO | SSF_NO_OCCLUSION : 0;
-	if ( convertedVoice && !jkx::AllowCaptionSP( *this, *shader ) ) {
+	if ( convertedVoice && mode == 2 ) {
+		flags |= SSF_GLOBAL;
+	}
+	if ( convertedVoice && !jkx::AllowCaptionSP( *this, *shader, mode ) ) {
 		flags |= SSF_NO_CAPTION;
 	}
 	StartSoundShader( shader, soundChannel, flags, false, &length );
 	// All three ICARUS voice channels use the native voice channel. A
 	// replacement owns the new duration, and StopSound clears it early.
-	if ( convertedVoice && ( IsType( idPlayer::Type ) || IsType( jkxNPC::Type ) ) ) {
-		spawnArgs.SetInt( "voiceTaskUntil", gameLocal.time + Max( 0, length ) );
+	if ( convertedVoice && length > 0 ) {
+		spawnArgs.SetInt( "voiceTaskToken", jkx::NextVoiceToken( spawnArgs.GetInt( "voiceTaskToken" ) ) );
+		spawnArgs.SetInt( "voiceTaskUntil", gameLocal.time + length );
+		if ( !( flags & SSF_NO_CAPTION ) ) {
+			gameLocal.world->spawnArgs.SetInt( "captionSpeaker", gameLocal.GetSpawnId( this ) );
+			gameLocal.world->spawnArgs.Set( "captionShader", shader->GetName( ) );
+		}
 	}
 
-	// An implicit converted shader represents Raven's ordinary CHAN_VOICE.
+	// Legacy scripts used implicit shaders to distinguish ordinary CHAN_VOICE.
 	// Raven's mixer gives it 256 * 3 full-volume units, then falls off over
 	// 1 / 0.0008 units. Explicit attenuated and global shaders own their range.
-	if ( convertedVoice && length > 0 && shader->IsImplicit( ) ) {
+	if ( convertedVoice && length > 0 && ( mode == 0 || ( mode < 0 && shader->IsImplicit( ) ) ) ) {
 		idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, refSound.referenceSoundHandle );
 		if ( emitter != NULL ) {
 			soundShaderParms_t voiceRange = { };
@@ -6549,7 +6619,7 @@ void idEntity::Event_StartSoundShader( const char *soundName, int channel ) {
 			emitter->ModifySound( soundChannel, &voiceRange );
 		}
 	}
-	idThread::ReturnFloat( MS2SEC( length ) );
+	return length;
 }
 
 /*
@@ -7392,7 +7462,10 @@ bool idEntity::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 			// started to read as more than 300 ms old, and past 285 ms all of them did,
 			// so those players heard none. Age it against the server's clock as this
 			// client last read it, which leaves only a sound that was really delayed.
-			if ( time < gameLocal.clientSnapshotTime - 300 ) {
+			// A loop stays current until an ordered stop or replacement.
+			if ( time < gameLocal.clientSnapshotTime - 300 &&
+				 !( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && msg.GetRemainingReadBits( ) == 40 &&
+					msg.GetData( )[ msg.GetSize( ) - 1 ] == scriptLoopChannel ) ) {
 				// too old, skip it
 				common->DPrintf( "ent 0x%x: start sound shader too old (%d ms)\n", entityNumber, gameLocal.clientSnapshotTime - time );
 				return true;
@@ -7638,6 +7711,13 @@ Gets called when the local player leaves the same instance as this entity
 */
 void idEntity::InstanceLeave( void ) {
 	assert( gameLocal.GetLocalPlayer() && gameLocal.GetLocalPlayer()->GetInstance() != instance );
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		// StopSound already rejects the instance the listener just left.
+		idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, refSound.referenceSoundHandle );
+		if ( emitter ) {
+			emitter->StopSound( scriptLoopChannel );
+		}
+	}
 
 	FreeLightDef();
 	FreeModelDef();

@@ -60,6 +60,7 @@
 #include "jkx/force/Powers.h"
 #include "jkx/gamesys/Footstep.h"
 #include "jkx/hud/ClassicHud.h"
+#include "jkx/sp/camera/Interface.h"
 #include "jkx/sp/camera/PanelTurret.h"
 #include "jkx/mp/hud/HudState.h"
 #include "jkx/mp/hud/ClassicHud.h"
@@ -6406,10 +6407,14 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 					jkxClassicHud::DrawClassicHud( *this, idealWeapon, weaponSwitchTime, false,
 												   bossEnemy.GetEntity( ) );
 				}
-				jkxClassicHud::DrawVehicleHud( *this, *static_cast<const jkxMount *>( mounted ) );
+				if ( !jkx::HideCampaignStatus( ) ) {
+					jkxClassicHud::DrawVehicleHud( *this, *static_cast<const jkxMount *>( mounted ) );
+				}
 			} else if ( jk2Emplaced && jkxClassicHud::ClassicHudActive( ) ) {
-				jkxClassicHud::DrawClassicEmplaced( *this, *mounted );
-			} else {
+				if ( !jkx::HideCampaignStatus( ) ) {
+					jkxClassicHud::DrawClassicEmplaced( *this, *mounted );
+				}
+			} else if ( !jkx::HideCampaignStatus( ) ) {
 				vehicleController.DrawHUD( );
 			}
 			if ( !jk2Emplaced && !classicMount && cursor && health > 0 && weaponWheelBlend <= 0.01f ) {
@@ -6588,7 +6593,7 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 					jkxClassicHud::DrawAmmoWarning( );
 				}
 			}
-		} else if ( !VRWrist_HudOnWrists( ) ) {
+		} else if ( !VRWrist_HudOnWrists( ) && !jkx::HideCampaignStatus( ) ) {
 			DrawHudWithStatusBar( _hud );
 		}
 		if ( !gameLocal.isMultiplayer ) {
@@ -6693,7 +6698,8 @@ void idPlayer::EnterCinematic( void ) {
    	if ( cinematicHud ) {	
    		cinematicHud->Activate ( true, gameLocal.time );
    		cinematicHud->HandleNamedEvent ( "cinematicStart" );
-		if ( !gameLocal.isMultiplayer ) {
+		if ( !gameLocal.isMultiplayer && !( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && gameLocal.GetCamera( ) &&
+											gameLocal.GetCamera( )->spawnArgs.GetBool( "ref_tag" ) ) ) {
 			cinematicHud->HandleNamedEvent ( "showLetterbox" );
 		}
 // RAVEN BEGIN

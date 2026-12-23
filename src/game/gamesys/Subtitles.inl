@@ -41,7 +41,29 @@ void idPlayerView::DrawSubtitles() {
 	idSoundWorld* world = soundSystem->GetSoundWorldFromId(SOUNDWORLD_GAME);
 	if (!world) return;
 	soundSubtitle_t cues[2];
-	const int count = world->GetSubtitles(cues, 2);
+	int				count = world->GetSubtitles( cues, 2 );
+	idVec4			tint( 1, 1, 1, 1 );
+	if ( count && gameLocal.world && !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		// Raven has a single caption slot. Never resume the previous speaker's
+		// line when a newer, shorter line ends or the camera clears the slot.
+		const idDict		 &args = gameLocal.world->spawnArgs;
+		idEntityPtr<idEntity> speaker;
+		speaker.SetSpawnId( args.GetInt( "captionSpeaker" ) );
+		int kept = 0;
+		for ( int i = 0; i < count; ++i ) {
+			const soundSubtitle_t &cue = cues[ i ];
+			if ( cue.shader && ( !idStr::IcmpnPath( cue.shader, "sound/jk2/", 10 ) ||
+								 !idStr::IcmpnPath( cue.shader, "sound/jk3/", 10 ) ) ) {
+				if ( !speaker.GetEntity( ) || speaker.GetEntity( )->GetSoundEmitter( ) != cue.emitterIndex ||
+					 idStr::IcmpPath( args.GetString( "captionShader" ), cue.shader ) ) {
+					continue;
+				}
+				tint = args.GetVec4( "script_caption_color", "1 1 1 1" );
+			}
+			cues[ kept++ ] = cue;
+		}
+		count = kept;
+	}
 	if (!count) return;
 	if (!subtitleGui) {
 		subtitleGui = uiManager->FindGui("guis/hud/subtitles.rui", true, true);
@@ -180,16 +202,24 @@ void idPlayerView::DrawSubtitles() {
 	}
 	const float bottom = OpenQ4Subtitles::CanvasBottom(aspect, cinematic, pitch, visibleLines);
 	const float aboveBottom = OpenQ4Subtitles::CanvasAboveBottom(aspect);
-	const bool stateChanged = !subtitleStateValid ||
-		subtitleLastWidth != width || subtitleLastX != x || subtitleLastSize != size ||
-		subtitleLastPitch != pitch || subtitleLastBackground != background ||
+	bool		tintChanged = false;
+	for ( int channel = 0; channel < 4; ++channel ) {
+		const char *key = va( "tint%d", channel );
+		if ( !subtitleStateValid || subtitleGui->GetStateFloat( key, "1" ) != tint[ channel ] ) {
+			subtitleGui->SetStateFloat( key, tint[ channel ] );
+			tintChanged = true;
+		}
+	}
+	const bool stateChanged =
+		tintChanged || !subtitleStateValid || subtitleLastWidth != width || subtitleLastX != x ||
+		subtitleLastSize != size || subtitleLastPitch != pitch || subtitleLastBackground != background ||
 		subtitleLastBottom != bottom || subtitleLastAboveBottom != aboveBottom ||
 		subtitleLastVisibleLines != visibleLines || subtitleLastAboveLines != outAboveLines ||
-		subtitleLastIndent[0] != outIndent[0] || subtitleLastIndent[1] != outIndent[1] ||
-		subtitleLastAboveIndent != outAboveIndent ||
-		subtitleLastLine[0].Cmp(outLine[0]) != 0 || subtitleLastLine[1].Cmp(outLine[1]) != 0 ||
-		subtitleLastSpeaker[0].Cmp(outSpeaker[0]) != 0 || subtitleLastSpeaker[1].Cmp(outSpeaker[1]) != 0 ||
-		subtitleLastAboveLine.Cmp(outAboveLine) != 0 || subtitleLastAboveSpeaker.Cmp(outAboveSpeaker) != 0;
+		subtitleLastIndent[ 0 ] != outIndent[ 0 ] || subtitleLastIndent[ 1 ] != outIndent[ 1 ] ||
+		subtitleLastAboveIndent != outAboveIndent || subtitleLastLine[ 0 ].Cmp( outLine[ 0 ] ) != 0 ||
+		subtitleLastLine[ 1 ].Cmp( outLine[ 1 ] ) != 0 || subtitleLastSpeaker[ 0 ].Cmp( outSpeaker[ 0 ] ) != 0 ||
+		subtitleLastSpeaker[ 1 ].Cmp( outSpeaker[ 1 ] ) != 0 || subtitleLastAboveLine.Cmp( outAboveLine ) != 0 ||
+		subtitleLastAboveSpeaker.Cmp( outAboveSpeaker ) != 0;
 	if (stateChanged) {
 		subtitleGui->SetStateFloat("width", width);
 		subtitleGui->SetStateFloat("x", x);

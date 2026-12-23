@@ -26,7 +26,7 @@ class jkxClassicMatchHud {
 public:
 	static void DrawScoreboard( const jkxScoreRow *rows, int count, int local, bool review, int scroll );
 	static void Text( const char *text, float x, float y, float width, const idVec4 &color, float size = 1.f,
-					  bool alignRight = false );
+					  bool alignRight = false, bool alignLeft = false );
 	static void DrawMatch( idPlayer &view, idUserInterface &hud );
 	static bool DrawForceMenu( );
 	static const char *ForceLabelMP( bool academy, int index );

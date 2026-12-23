@@ -34,9 +34,8 @@ void jkxClassicMatchHud::DrawRocketLock( idPlayer &view ) {
 	}
 }
 
-
 void jkxClassicMatchHud::Text( const char *text, float x, float y, float width, const idVec4 &color, float size,
-							   bool alignRight ) {
+							   bool alignRight, bool alignLeft ) {
 	if ( !text || !*text ) {
 		return;
 	}
@@ -53,7 +52,7 @@ void jkxClassicMatchHud::Text( const char *text, float x, float y, float width, 
 			right = Max( right, glyphs[ i ].points[ n ].x );
 		}
 	}
-	const float anchor = alignRight ? right : ( left + right ) * .5f;
+	const float anchor = alignRight ? right : alignLeft ? left : ( left + right ) * .5f;
 	const float aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
 						 ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
 	const float scale  = Min( size * idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) ),

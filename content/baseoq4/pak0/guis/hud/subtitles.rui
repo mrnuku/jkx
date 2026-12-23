@@ -7,6 +7,10 @@
  "id": "openq4.subtitles",
  "canvas": {"height": 720},
  "state": {
+  "tint0": {"type": "number", "initial": 1},
+  "tint1": {"type": "number", "initial": 1},
+  "tint2": {"type": "number", "initial": 1},
+  "tint3": {"type": "number", "initial": 1},
   "x": {"type": "number", "initial": 120},
   "width": {"type": "number", "initial": 1040},
   "size": {"type": "number", "initial": 17},
@@ -66,6 +70,12 @@
   {"id": "speaker0.left", "node": "speaker0", "property": "left", "value": 12},
   {"id": "speaker0.width", "node": "speaker0", "property": "width", "value": {"state": "indent0"}},
   {"id": "line0.text", "node": "line0", "property": "text", "value": {"state": "line0"}},
+  {
+   "id": "line0.color",
+   "node": "line0",
+   "property": "color",
+   "value": [{"state": "tint0"}, {"state": "tint1"}, {"state": "tint2"}, {"state": "tint3"}]
+  },
   {"id": "line0.size", "node": "line0", "property": "font-size", "value": {"state": "size"}},
   {
    "id": "line0.line-height",
@@ -116,6 +126,12 @@
    "value": {"op": "select", "args": [{"op": ">", "args": [{"state": "lines"}, 1]}, "block", "none"]}
   },
   {"id": "line1.text", "node": "line1", "property": "text", "value": {"state": "line1"}},
+  {
+   "id": "line1.color",
+   "node": "line1",
+   "property": "color",
+   "value": [{"state": "tint0"}, {"state": "tint1"}, {"state": "tint2"}, {"state": "tint3"}]
+  },
   {"id": "line1.size", "node": "line1", "property": "font-size", "value": {"state": "size"}},
   {
    "id": "line1.line-height",
@@ -187,6 +203,12 @@
   {"id": "aboveSpeaker.left", "node": "aboveSpeaker", "property": "left", "value": 12},
   {"id": "aboveSpeaker.width", "node": "aboveSpeaker", "property": "width", "value": {"state": "aboveIndent"}},
   {"id": "aboveLine.text", "node": "aboveLine", "property": "text", "value": {"state": "aboveLine"}},
+  {
+   "id": "aboveLine.color",
+   "node": "aboveLine",
+   "property": "color",
+   "value": [{"state": "tint0"}, {"state": "tint1"}, {"state": "tint2"}, {"state": "tint3"}]
+  },
   {"id": "aboveLine.size", "node": "aboveLine", "property": "font-size", "value": {"state": "size"}},
   {
    "id": "aboveLine.line-height",

@@ -50,6 +50,16 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 		value		   = god || args.GetBool( player ? "script_invincible" : "actor_invincible" ) ? 16.0f : 0.0f;
 	} else if ( gameLocal.isMultiplayer ) {
 		return false;
+	} else if ( npc && !idStr::Icmp( name, "SET_GREET_ALLIES" ) ) {
+		value = args.GetBool( "greet_allies" ) ? float( 0x8000 ) : 0.0f;
+	} else if ( npc && !idStr::Icmp( name, "SET_NO_RESPONSE" ) ) {
+		value = args.GetBool( "no_response" ) ? float( 0x80 ) : 0.0f;
+	} else if ( npc && !idStr::Icmp( name, "SET_NO_COMBAT_TALK" ) ) {
+		value = args.GetBool( "no_combat_talk" ) ? float( 0x200 ) : 0.0f;
+	} else if ( npc && !idStr::Icmp( name, "SET_NO_ALERT_TALK" ) ) {
+		value = args.GetBool( "no_alert_talk" ) ? float( 0x02000000 ) : 0.0f;
+	} else if ( npc && !idStr::Icmp( name, "SET_USE_SUBTITLES" ) ) {
+		value = args.GetBool( "use_subtitles" ) ? float( jkx::USE_SUBTITLES ) : 0.0f;
 	} else if ( !idStr::Icmp( name, "SET_NO_IMPACT_DAMAGE" ) ) {
 		value = args.GetBool( "no_impact_damage" ) ? 524288.0f : 0.0f;
 	} else if ( !idStr::Icmp( name, "SET_UNDYING" ) ) {

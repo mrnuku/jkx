@@ -6,6 +6,8 @@ import build_retained_screens as ui
 
 def document():
     doc = ui.Document('openq4.subtitles')
+    for channel in range(4):
+        doc.state[f'tint{channel}'] = {'type': 'number', 'initial': 1}
     for name, initial in {'x': 120, 'width': 1040, 'size': 17, 'pitch': 24,
                           'lines': 1, 'background': .6, 'indent0': 0, 'indent1': 0, 'bottom': 570,
                           'aboveLines': 0, 'aboveBottom': 0, 'aboveIndent': 0}.items():
@@ -32,6 +34,8 @@ def document():
             'white-space': ui.keyword('nowrap'), 'overflow': ui.keyword('hidden'),
             'display': ui.keyword('block')})
         doc.bind(name+'.text', name, 'text', state(text))
+        if role == 'line':
+            doc.bind(name+'.color', name, 'color', [state(f'tint{i}') for i in range(4)])
         doc.bind(name+'.size', name, 'font-size', state('size'))
         doc.bind(name+'.line-height', name, 'line-height', op('*', state('size'), 1.4))
         doc.bind(name+'.top', name, 'top', op('+', 6, op('*', row, state('pitch'))))
@@ -75,9 +79,9 @@ def main():
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     target = ui.PAK0 / 'guis/hud/subtitles.rui'
-    text = ui.render(document()).replace('build_retained_screens.py', 'build_subtitles.py')
+    text = ui.render(document()).replace('build_retained_screens.py', 'build_subtitles.py').replace('\r\n', '\n')
     if args.check:
-        if not target.exists() or target.read_text(encoding='utf-8') != text.replace('\r\n', '\n'):
+        if not target.exists() or target.read_text(encoding='utf-8') != text:
             raise SystemExit('stale subtitle document')
     else:
         target.write_bytes(text.encode('utf-8'))

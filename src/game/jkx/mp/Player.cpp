@@ -1186,6 +1186,7 @@ void jkxMultiplayerPlayer::SendInstanceStateMP( idPlayer &viewer ) {
 	if ( !gameLocal.mpGame.IsInGame( viewer.entityNumber ) ) {
 		return;
 	}
+	idEntity::SendScriptLoopsJK3MP( viewer.entityNumber );
 	byte	 buffer[ MAX_EVENT_PARAM_SIZE + 16 ];
 	idBitMsg msg;
 	msg.Init( buffer, sizeof( buffer ) );

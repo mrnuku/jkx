@@ -4354,6 +4354,9 @@ static_assert( jkx::FallCueMP( 26, true, true ) == jkx::fallCueMP_t::Splat );
 #include "M9CameraTest.inl"
 #include "M9RemoteTest.inl"
 #include "M9FreezeTest.inl"
+#include "M10ArenaTest.inl"
+#include "M10DialogueTest.inl"
+#include "M10InterfaceTest.inl"
 
 int main( ) {
 	if ( !CheckSnapshotOwnerMP( ) ) {
