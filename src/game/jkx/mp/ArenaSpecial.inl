@@ -32,7 +32,7 @@ static bool MasterPlayerMP( const idPlayer &player ) {
 		   static_cast<const jkxMultiplayerPlayer &>( player ).IsJediMasterMP( );
 }
 
-static idPlayer *FindMasterMP( int instance ) {
+idPlayer *FindMasterMP( int instance ) {
 	for ( int i = 0; i < gameLocal.numClients; ++i ) {
 		idPlayer *player = gameLocal.GetClientByNum( i );
 		if ( player && player->GetInstance( ) == instance && MasterPlayerMP( *player ) ) {

@@ -212,7 +212,10 @@ constexpr bool LandingStepMP( int &cycle, float delta, bool crouch, bool feet, b
 // Animation frames own dry contacts. A bob crossing only requests
 // EV_FOOTSPLASH or EV_SWIM, which use the same bank within each title.
 constexpr bool SplashMP( int &cycle, int msec, bool ground, bool moving, float speed, bool crouch, bool run,
-						 bool feetOrWaist ) {
+						 bool feetOrWaist, bool *bobCrossed = nullptr ) {
+	if ( bobCrossed ) {
+		*bobCrossed = false;
+	}
 	if ( !ground ) {
 		return false;
 	}
@@ -223,6 +226,9 @@ constexpr bool SplashMP( int &cycle, int msec, bool ground, bool moving, float s
 		return false;
 	}
 	const bool crossed = AdvanceStride( cycle, GroundStride( crouch, run, false ), msec );
+	if ( bobCrossed ) {
+		*bobCrossed = crossed;
+	}
 	return feetOrWaist && crossed;
 }
 

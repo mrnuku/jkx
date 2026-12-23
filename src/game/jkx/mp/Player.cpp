@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../mp/Modifiers.h"
 #include "Jump.h"
+#include "ai/BotHearing.h"
 #include "../../Weapon.h"
 #include "../../ai/AI.h"
 #include "../ai/NPC.h"
@@ -911,6 +912,7 @@ bool jkxMultiplayerPlayer::ApplySpawnVitalsMP( ) {
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	jkx::ResetBotHearingMP( entityNumber );
 	if ( gameLocal.isServer && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
 		spawnArgs.SetBool( "voiceRetorted", false );
 		spawnArgs.SetInt( "voiceVictim", -1 );
@@ -5337,6 +5339,7 @@ void jkxMultiplayerPlayer::CrashLandStep( const idPhysics_Player &physics, float
 	if ( !academy && ( flags & SURF_NOSTEPS ) ) {
 		return;
 	}
+	jkx::BotSoundEventMP( entityNumber, jkx::botSoundMP_t::Step );
 	const char *cue =
 		academy ? va( "jk3/steps/%s", jkx::GroundStepJK3( ( flags & SURF_NOSTEPS ) ? NULL : material, false ) )
 				: jkx::BootStepJK2MP( spawnArgs, material );
@@ -5363,6 +5366,9 @@ int jkxMultiplayerPlayer::CrashLandEventMP( const idPhysics_Player &physics, flo
 	// the fall or roll sounds, even when fall damage is disabled.
 	if ( !gameLocal.isServer || !severity ) {
 		return severity;
+	}
+	if ( !rolled ) {
+		jkx::BotSoundEventMP( entityNumber, jkx::botSoundMP_t::Other );
 	}
 	const float scale = rvMPModifiers::FallDamageScale( );
 	const int	damage = jkx::JumpDamageMP( severity, academy, jkx::ProneMP( predicted.hand ),
@@ -5433,6 +5439,12 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		jkx::PlayCrashLandEffect( physics );
 	}
 	const bool	rolled = ( !gameLocal.isClient || IsLocalClient( ) ) && TryRoll( physics, cmd, delta );
+	if ( physics.HasJumped( ) ) {
+		jkx::BotSoundEventMP( entityNumber, jkx::botSoundMP_t::Step );
+	}
+	if ( physics.HasSteppedUp( ) && physics.GetStepUp( ) > 2.0f ) {
+		jkx::BotSoundEventMP( entityNumber, jkx::botSoundMP_t::Step );
+	}
 	fallSeverity	   = CrashLandEventMP( physics, delta, rolled );
 	if ( gameLocal.isServer && ( GetGameTitle( ) == jkx::GAME_JK2 || GetGameTitle( ) == jkx::GAME_JK3 ) ) {
 		if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
@@ -5443,6 +5455,7 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 			}
 			if ( rolled ) {
 				stepCycle = 0;
+				jkx::BotSoundEventMP( entityNumber, jkx::botSoundMP_t::Step );
 				StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, true, NULL );
 				const char *cue =
 					GetGameTitle( ) == jkx::GAME_JK3 ? "jk3/anim/player/roll1" : "jk2/anim/0/player/roll1_0_0";
@@ -5452,14 +5465,29 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 			}
 			const waterLevel_t water  = physics.GetWaterLevel( );
 			const bool		   moving = cmd.forwardmove || cmd.rightmove;
-			if ( jkx::SplashMP( stepCycle, gameLocal.GetMSec( ), physics.HasWalkableSupport( ), moving,
-								moving ? 0.0f : physics.GetLinearVelocity( ).ToVec2( ).Length( ),
-								physics.IsCrouching( ), ( cmd.buttons & BUTTON_RUN ) != 0,
-								water == WATERLEVEL_FEET || water == WATERLEVEL_WAIST ) ) {
+			// PM_Footsteps updates hearing at every bob crossing, including
+			// dry ground. Only shallow water emits a predictable splash.
+			bool	   crossed;
+			const bool splash = jkx::SplashMP( stepCycle, gameLocal.GetMSec( ), physics.HasWalkableSupport( ), moving,
+											   moving ? 0.0f : physics.GetLinearVelocity( ).ToVec2( ).Length( ),
+											   physics.IsCrouching( ), ( cmd.buttons & BUTTON_RUN ) != 0,
+											   water == WATERLEVEL_FEET || water == WATERLEVEL_WAIST, &crossed );
+			if ( crossed ) {
+				jkx::BotFootstepMP( entityNumber, cmd.gameTime );
+			}
+			if ( splash ) {
+				jkx::BotSoundEventMP( entityNumber, jkx::botSoundMP_t::Other );
 				// One native server event reaches the listen host and remote
 				// clients. Replaying a usercmd cannot duplicate the splash.
 				const char *cue = GetGameTitle( ) == jkx::GAME_JK3 ? "jk3/steps/water_run" : "footstep_splash";
 				StartSoundShader( declManager->FindSound( cue, false ), SND_CHANNEL_BODY, 0, true, NULL );
+			}
+			// PM_WaterEvents can emit two events on a single deep plunge.
+			if ( ( stepWater == WATERLEVEL_NONE ) != ( water == WATERLEVEL_NONE ) ) {
+				jkx::BotSoundEventMP( entityNumber, jkx::botSoundMP_t::Other );
+			}
+			if ( ( stepWater == WATERLEVEL_HEAD ) != ( water == WATERLEVEL_HEAD ) ) {
+				jkx::BotSoundEventMP( entityNumber, jkx::botSoundMP_t::Other );
 			}
 		}
 	}
@@ -5827,6 +5855,7 @@ void jkxMultiplayerPlayer::SaberAttackEvent( jkx::saberMoveName_t previous, jkx:
 		const bool kick = academy && ( ( current >= jkx::LS_KICK_F && current <= jkx::LS_KICK_L ) ||
 									   ( current >= jkx::LS_KICK_F_AIR && current <= jkx::LS_KICK_L_AIR ) );
 		if ( gameLocal.isServer && !kick ) {
+			jkx::BotSoundEventMP( entityNumber, jkx::botSoundMP_t::Attack );
 			BreakSpawnProtection( );
 		}
 		const int arm = academy ? BrokenLimbsAtJK3( gameLocal.time ) : jkx::ARM_INTACT;
@@ -6538,6 +6567,7 @@ void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 				return;
 			}
 			if ( gameLocal.isServer && predicted.speedUntil ) {
+				jkx::BotForceSoundMP( entityNumber );
 				StartSound( "snd_speed", SND_CHANNEL_BODY, 0, true, NULL );
 			}
 			predicted.trickCancelTime = predicted.speedCancelTime;
@@ -6554,6 +6584,7 @@ void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 			}
 			if ( !gameLocal.isClient ) {
 				health += amount;
+				jkx::BotForceSoundMP( entityNumber );
 				StartSound( "snd_heal", SND_CHANNEL_ITEM, 0, true, NULL );
 			}
 			break;
@@ -6905,6 +6936,7 @@ static bool ThrowVisibleMP( idPlayer &actor, idEntity &other, const idVec3 &orig
 }
 
 void jkxMultiplayerPlayer::ForceThrow( int rank, bool pull ) {
+	jkx::BotForceSoundMP( entityNumber );
 	predicted.forcePower -= 20;
 	StartThrowGesture( pull, false );
 	if ( gameLocal.isClient ) {
@@ -7739,6 +7771,7 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 		weaponHand.Hold( now, now + 1000, false );
 	}
 	if ( predicted.trickUntil ) {
+		jkx::BotForceSoundMP( entityNumber );
 		predicted.forcePower -= npcCost >= 0 ? npcCost : 20;
 		// Held powers can start after this command's eligibility pass.
 		// Raven charges the cast before cancelling the ongoing effect.
@@ -7853,6 +7886,7 @@ void jkxMultiplayerPlayer::ForceGrip( bool held, int rank ) {
 			return;
 		}
 		predicted.gripTarget	 = gameLocal.GetSpawnId( victim );
+		jkx::BotForceSoundMP( entityNumber );
 		predicted.gripUntil		 = now + jkx::GripDuration( rank );
 		predicted.gripDamageTime = 0;
 		if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
@@ -8112,6 +8146,9 @@ void jkxMultiplayerPlayer::RunForceChannels( int buttons ) {
 	const bool active = predicted.lightningUntil != 0;
 	if ( jkx::RunLightning( rank, lightning, handBusy, now, predicted.forcePower, predicted.lightningUntil,
 							predicted.lightningReady ) ) {
+		if ( !active ) {
+			jkx::BotForceSoundMP( entityNumber, true );
+		}
 		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		if ( !gameLocal.isClient ) {
 			ForceShootLightning( rank );
@@ -8120,6 +8157,7 @@ void jkxMultiplayerPlayer::RunForceChannels( int buttons ) {
 	if ( drain && !active && !predicted.lightningUntil && CanStartForcePower( jkx::forceLoadout_t::Drain ) ) {
 		ForceDrain( true, handBusy, ForceRank( "force_drain_level" ) );
 		if ( predicted.drainUntil ) {
+			jkx::BotForceSoundMP( entityNumber );
 			usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		}
 	}

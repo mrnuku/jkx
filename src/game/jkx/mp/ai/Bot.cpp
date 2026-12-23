@@ -12,6 +12,7 @@
 #include "../../weapon/WeaponThermal.h"
 #include "Bot.h"
 #include "BotFrame.h"
+#include "BotHearing.inl"
 
 bool jkxBot::UsesRoster( ) {
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
@@ -104,6 +105,46 @@ jkxBot &jkxBot::ForClient( int slot ) {
 	static jkxBot clients[ MAX_CLIENTS ];
 	assert( slot >= 0 && slot < MAX_CLIENTS );
 	return clients[ slot ];
+}
+
+// Both ai_main.c paths remember an unseen aggressor without replacing
+// an existing opponent. Only the normal sight pass can authorize fire.
+void jkxBot::NoticeAttacker( jkxMultiplayerPlayer &self, idPlayer *source ) {
+	jkxBot &state = ForClient( self.entityNumber );
+	if ( state.targetId != -1 || !source || !jkxBotCombat::PassStandardEnemyChecks( self, source ) ||
+		 !jkxBotPersonality::PassLovedOneCheck( self.entityNumber, source->entityNumber ) ) {
+		return;
+	}
+	state.targetId		   = gameLocal.GetSpawnId( source );
+	state.enemySeenTime	   = gameLocal.time + jkx::botForgetMS;
+	state.enemyVisible	   = false;
+	state.enemyDistance	   = 0;
+	state.lastEnemySpotted = source->GetPhysics( )->GetOrigin( );
+	if ( bot_debug.GetInteger( ) ) {
+		gameLocal.Printf( "JKX_BOT_NOTICE slot=%d source=%d until=%d\n", self.entityNumber, source->entityNumber,
+						  state.enemySeenTime );
+	}
+}
+
+void jkxBot::BotDamageNotification( jkxMultiplayerPlayer &victim, idEntity *attacker, idEntity *inflictor ) {
+	if ( !UsesArenaCommands( ) || victim.entityNumber < 0 || victim.entityNumber >= MAX_CLIENTS ) {
+		return;
+	}
+	if ( attacker && attacker->IsType( idProjectile::Type ) ) {
+		attacker = static_cast<idProjectile *>( attacker )->GetOwner( );
+	}
+	if ( !attacker || !attacker->IsType( idPlayer::Type ) ) {
+		attacker = inflictor;
+	}
+	if ( !attacker || !attacker->IsType( idPlayer::Type ) || attacker->entityNumber < 0 ||
+		 attacker->entityNumber >= MAX_CLIENTS ) {
+		return;
+	}
+	// A human hit also withdraws the previous bot's claim on a kill.
+	jkxBotPersonality::BotDamageNotification( victim.entityNumber, attacker->entityNumber );
+	if ( botManager.IsBot( victim.entityNumber ) ) {
+		NoticeAttacker( victim, static_cast<idPlayer *>( attacker ) );
+	}
 }
 
 void jkxBot::Reset( ) {
@@ -331,7 +372,11 @@ bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, f
 	if ( desired >= 0 && weapon != desired && now >= state.nextWeaponTime && state.RequestImpulse( cmd, desired ) ) {
 		state.nextWeaponTime = now + 500;
 	}
-	jkxBotPersonality::ForClient( self.entityNumber ).UpdateChat( self.entityNumber, enemy != NULL );
+	state.typing =
+		jkxBotPersonality::ForClient( self.entityNumber ).UpdateChat( self.entityNumber, state.enemyVisible );
+	if ( state.typing ) {
+		return false;
+	}
 	GetIdealDestination( state, self, profile, enemy, weapon, distance );
 	UseInventoryItem( self, state, enemy != NULL, cmd );
 	if ( self.BotState( ).flight.rank ) {
@@ -368,12 +413,12 @@ bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, f
 			linedUp = false;
 		}
 	}
-	const bool	ready = now >= state.timeToReact;
+	const bool	ready	= jkx::BotReactionReadyMP( now, state.timeToReact, state.enemySeenTime );
 	const float error = Max( idMath::Fabs( idMath::AngleDelta( goal.yaw, angles.yaw ) ),
 							 idMath::Fabs( idMath::AngleDelta( goal.pitch, angles.pitch ) ) );
 	const bool	academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	const bool	closeStrike =
-		academy && weapon == 2 && desired == 2 && SaberCombatHandlingJK3( self, state, *enemy, distance, cmd );
+		ready && academy && weapon == 2 && desired == 2 && SaberCombatHandlingJK3( self, state, *enemy, distance, cmd );
 	if ( !ready || UseForce( self, state, error <= 25, distance, cmd ) ) {
 		return true;
 	}
