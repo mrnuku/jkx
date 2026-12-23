@@ -947,3 +947,16 @@ R3 owns this missing observation. Preserve existing snapshot fields and speed me
 ## G3 remote pain after resume
 
 [Two-player Vulkan checks](jkx-systems-source-inventory.md#g3-and-g4-command-and-credit-checks) compared the two server pain events against the observing client by life, remaining health and direction in each arena. The intervening hit after time-in still dealt damage. It did not trigger a third event. No snapshot or reliable event format changed.
+
+## R0 live password and name collisions
+
+The two SP paths retain local identity. Neither enters remote admission. For both arenas, run `jkx_mp_prediction.py --foundations` with `jk2/ffa_raven` or `jk3/ffa2`, plus `--latency 100 --jitter 10 --drop 1`. The clients use the same test credential with different capitalization on the rejected and accepted requests. Check the game denial before any identity assignment. The initial rejected join is distinct from the later movement veto. Check full-length duplicate names and the server's actual endpoint records, since Q4 can use ephemeral client ports.
+
+The case check follows Outcast release 85f5846 and the OpenJK Academy correction at 260c59c2. The Academy release d71d53e8 disabled this check. JKX 8d8f20779 enforces it in ServerAllowClient. Admission precedes reliable userinfo. The accepted name limit combines Raven's 36-byte buffer with native moderation's 32 visible characters. The collision rule from ae318c249 reserves room for the suffix. This exercise covers a clean disconnect followed by a new connection. It does not test replacement of a still-occupied slot at capacity, the Academy address cap or independent private credentials.
+
+At 85919819a the Release client, dedicated server and unified DLL matched the staged binaries (SHA-256 prefixes 48A1290A8A722B8E, 3861B9637BE2FCFA and 687F38B60728D461). Two muted 720p Vulkan clients on the secondary screen used isolated profiles per arena. Both wrong-case attempts printed Invalid password before a successful connection. The second player kept the underscore as character 32 and retained the same identity across UDP ports 60044 → 58241 on Imperial Labs and 57886 → 58100 on FFA2. Both peers saw the score rows. Follow, free camera and active rejoin passed. Server and owner observed the retry on the same frame (1736 and 1750 respectively by arena). For each captured log the admission check rejected a reused endpoint, a duplicate accepted name, a missing denial and a collapsed identity pair.
+
+### R1 and R2 follow-up findings
+
+* R1 and D10. Academy NPC begin establishes the maximum after difficulty selection. AI_Network sends signed short current health. Check first observation after damage and PVS return at 40000, 33000, 32767, 1 and 0, including team and display eligibility. The equipment replay hook at 66904d502 is a possible handoff, pending a transport decision. Native brush limits remain independent.
+* R2. The instance check in 63d90e220 covers gait. Review the separate pending disruptor charge from 25215f25d and impulse replay from 148904732. Hold frame and life fixed across instance transfer. Check horizontal movement in Outcast, negative upmove in Academy and unacknowledged activation in both against same-instance and acknowledged controls. Exercise held input versus missing commands separately with the server timeout below the connection timeout.
