@@ -21,6 +21,7 @@
 #include "jkx/gamesys/Character.h"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/vehicle/Mount.h"
+#include "jkx/sp/vehicle/WalkerDriver.h"
 #include "jkx/vehicle/EmplacedControl.h"
 #include "jkx/entity/Hazard.h"
 #include "jkx/jk3sp/MovementReset.h"
@@ -172,6 +173,9 @@ void jkx::LeaveCampaignHandicap( ) {
 
 static idCVar cg_drawAmmoWarning( "cg_drawAmmoWarning", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 								  "Show the empty ammo warning on the classic campaign HUD" );
+
+static idCVar cg_gunAutoFirst( "cg_gunAutoFirst", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+							   "Return to first person on switching to the Academy blaster after driving an AT-ST" );
 
 static void CampaignUserInfo( idPlayer &player ) {
 	explicitHandicap = explicitHandicap || campaignHandicap.IsModified( );
@@ -10087,6 +10091,7 @@ bool idPlayer::CampaignUse( ) {
 			// Native mount positions also own boarding when the hull is out of
 			// reach. Keep that path separate from ordinary interactable brushes.
 			if ( !target && UsesCampaignSeat( focused ) && !focused->IsUseInactive( ) &&
+				 !focused->spawnArgs.GetBool( "legacy_walker" ) &&
 				 ( focused->IsType( jkxMount::Type ) || ValidUseTargetSP( focused ) ) &&
 				 ( focusType == FOCUS_VEHICLE || focusType == FOCUS_USABLE_VEHICLE || focusType == FOCUS_USABLE ) ) {
 				target = focused;
@@ -13121,6 +13126,29 @@ void idPlayer::SetClipModel( bool forceSpectatorBBox ) {
 	physicsObj.SetClipModel( newClip, 1.0f );
 }
 
+bool jkx::ConsumeWalkerShotSP( idActor &driver, bool side, bool alt ) {
+	if ( gameLocal.isMultiplayer || !driver.IsType( idPlayer::Type ) ) {
+		return true;
+	}
+	const rvVehicle *ride = driver.GetVehicleController( ).GetVehicle( );
+	if ( !ride || !ride->spawnArgs.GetBool( "legacy_walker" ) ) {
+		return true;
+	}
+	// Both AT-ST guns draw from the driver's emplaced reserve. PM_Weapon
+	// charges the shot before the muzzle can reject a destroyed side gun.
+	const idDict *data =
+		ArsenalDataSP( GameVariant( ride->GetGameTitle( ), false ), side ? "wp_atst_side" : "wp_atst_main" );
+	const int cost	  = data ? Max( 0, data->GetInt( alt ? "source_altenergypershot" : "source_energypershot" ) ) : 1;
+	const int reserve = driver.spawnArgs.GetInt( "ammo_emplaced", "999" );
+	if ( !WalkerAmmoAvailableSP( reserve, cost ) ) {
+		return false;
+	}
+	if ( reserve != -1 ) {
+		driver.spawnArgs.SetInt( "ammo_emplaced", reserve - cost );
+	}
+	return true;
+}
+
 /*
 ==============
 idPlayer::EnterVehicle
@@ -13138,7 +13166,19 @@ bool idPlayer::EnterVehicle( idEntity* vehicle ) {
 		vrVehicleYawValid = false;
 		vrVehicleSeatPending = false;
 		const rvVehicle *entered = vehicleController.GetVehicle();
-		if ( weapon && entered && entered->IsType( jkxMount::Type ) && entered->spawnArgs.FindKey( "riderWeapon" ) ) {
+		const bool		 mount	 = entered && entered->IsType( jkxMount::Type );
+		const bool		 walker	 = mount && entered->spawnArgs.GetBool( "legacy_walker" );
+		if ( walker ) {
+			SetViewAngles( idAngles( 0, entered->GetAxis( )[ 0 ].ToYaw( ), 0 ) );
+			// The native seat hides the existing character and supplies both
+			// guns. Neither gun needs an on-foot inventory bit or model swap.
+			spawnArgs.SetInt( "ammo_emplaced", jkxWeaponFire::AmmoMaximumSP( *entered, "ammo_emplaced", 999 ) );
+			spawnArgs.SetInt( "useTime", 250 );
+			spawnArgs.SetBool( "disruptor_zoom", false );
+			zoomed = false;
+			ResetWeaponSwitch( );
+		}
+		if ( weapon && mount && ( walker || entered->spawnArgs.FindKey( "riderWeapon" ) ) ) {
 			// Boarding cancels a held on-foot charge. It must not release
 			// on dismount after the weapon has been hidden for several seconds.
 			StopFiring( );
@@ -13197,8 +13237,32 @@ bool idPlayer::ExitVehicle ( bool force ) {
 	if ( mobile ) {
 		// Seat input bypasses EvaluateControls. Consume its final sequence before returning on foot.
 		oldFlags = usercmd.flags;
-		if ( health > 0 && restoreWeapon && CanSelectWeapon( restoreWeapon ) >= 0 ) {
-			SelectWeapon( restoreWeapon );
+		if ( !gameLocal.isMultiplayer && restoreWeapon ) {
+			spawnArgs.SetInt( "ammo_emplaced", 0 );
+			if ( health > 0 ) {
+				const bool				academy = mounted->GetGameTitle( ) == jkx::GAME_JK3;
+				const int				slot	= CanSelectWeapon( restoreWeapon );
+				const jkx::walkerExit_t action =
+					jkx::WalkerExitSP( academy, slot >= 0, spawnArgs.GetBool( "lock_player_weapons" ) );
+				if ( action == jkx::walkerExit_t::Select ) {
+					hiddenWeapon	 = false;
+					idealWeapon		 = slot;
+					weaponSwitchTime = SetWeaponSelectTime( *this );
+					UpdateHudWeapon( );
+				} else if ( action == jkx::walkerExit_t::Unarmed ) {
+					idealWeapon = -1;
+					SetWeapon( -1 );
+					previousWeapon = -1;
+					animPrefix.Clear( );
+					UpdateHudWeapon( );
+				}
+				if ( this == gameLocal.GetLocalPlayer( ) ) {
+					// The chase camera comes from the seat itself. Only switch
+					// the local on-foot view once the native exit succeeded.
+					pm_thirdPerson.SetBool(
+						!jkx::WalkerFirstPersonSP( academy, slot >= 0, cg_gunAutoFirst.GetBool( ) ) );
+				}
+			}
 		}
 	}
 	vrVehicleYawValid = false;
@@ -15880,6 +15944,24 @@ void idPlayer::Think( void ) {
 			if ( jkxMount *mount = pilot->CurrentMountJK3MP( ) ) {
 				UpdateViewAngles( );
 				pilot->MountCommandJK3MP( *mount, usercmd );
+			}
+		}
+		if ( !gameLocal.isMultiplayer && mounted && mounted->IsType( jkxMount::Type ) &&
+			 mounted->spawnArgs.GetBool( "legacy_walker" ) ) {
+			// TryUse and jump both open the hatch immediately when clear.
+			// Never queue Q4's delayed jump eject after a blocked attempt.
+			const bool jump = usercmd.upmove > 0;
+			if ( jump ) {
+				usercmd.upmove = 0;
+			}
+			if ( gameLocal.isNewFrame && !gameLocal.inCinematic && !privateCameraView && !gameLocal.GetCamera( ) &&
+				 health > 0 ) {
+				const bool				held = ( usercmd.buttons & BUTTON_USE ) && !g_dragEntity.GetInteger( );
+				const jkx::useCommand_t use	 = jkx::UseSP( spawnArgs.GetInt( "useTime" ), gameLocal.GetMSec( ), held );
+				spawnArgs.SetInt( "useTime", use.remaining );
+				if ( jump || use.emit ) {
+					ExitVehicle( false );
+				}
 			}
 		}
 		// A successful dismount consumes this command. Resume on foot next tic.

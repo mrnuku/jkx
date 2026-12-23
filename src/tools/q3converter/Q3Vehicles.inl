@@ -191,20 +191,6 @@ static bool VehicleTags( assetSet_t &assets, const idStr &model, const idDict &f
 	return true;
 }
 
-static bool WalkerTags( assetSet_t &assets, const char *title, idStr &output ) {
-	idDict fields;
-	fields.Set( "type", "VH_WALKER" );
-	for ( int i = 1; i <= 4; ++i ) {
-		fields.SetBool( va( "weapMuzzle%d", i ), true );
-	}
-	output += va( "entityDef %s_atst_tags {\n", title );
-	if ( !VehicleTags( assets, "atst", fields, output ) ) {
-		return false;
-	}
-	output += "}\n";
-	return true;
-}
-
 // SP WP_FireVehicleWeapon scales the player's speeder only. NPC pilots use the base shot.
 static void VehicleShot( const idStr &key, const idDict &fields, int scale, idStr &output ) {
 	const idStr name   = ( scale == 1 ? "mount_" : "mount_player_" ) + key;
@@ -228,9 +214,9 @@ static void VehicleShot( const idStr &key, const idDict &fields, int scale, idSt
 
 // G_VehicleBoard starts one positional loop and an independent boarding cue.
 // A profile may reuse a sample, but loop and one-shot shader identities differ.
-static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &sounds, idStr &actor ) {
+static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &sounds, idStr &actor, const char *prefix = "jk3/mounts/" ) {
 	const char *const keys[] = { "soundOn",		"soundLoop",   "soundTurbo",  "soundFlyBy", "soundFlyBy2",
-								 "soundShift1", "soundShift2", "soundShift3", "soundShift4" };
+								 "soundShift1", "soundShift2", "soundShift3", "soundShift4", "hatchOpen" };
 	for ( const char *key : keys ) {
 		const char *member = fields.GetString( key );
 		if ( !*member ) {
@@ -242,7 +228,7 @@ static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &see
 		}
 		idStr stem = path + 6;
 		stem.StripFileExtension( );
-		const idStr sample = "sound/jk3/mounts/" + stem + ".wav";
+		const idStr sample = idStr( "sound/" ) + prefix + stem + ".wav";
 		if ( !seen.FindKey( sample ) ) {
 			assetReference_t source;
 			if ( !assets.Find( "sound/" + stem + ".wav", source ) &&
@@ -259,7 +245,7 @@ static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &see
 			seen.Set( sample, path );
 		}
 		const bool	loop   = !idStr::Icmp( key, "soundLoop" );
-		const idStr shader = "jk3/mounts/" + stem + ( loop ? "_loop" : "_once" );
+		const idStr shader = idStr( prefix ) + stem + ( loop ? "_loop" : "_once" );
 		if ( !seen.FindKey( shader ) ) {
 			sounds += shader + "\n{\n";
 			if ( loop ) {
@@ -270,6 +256,31 @@ static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &see
 		}
 		actor += va( "\"snd_%s\" \"%s\"\n", key, shader.c_str( ) );
 	}
+	return true;
+}
+
+static bool WalkerTags( assetSet_t &assets, const char *title, idStr &output ) {
+	idDict fields;
+	fields.Set( "type", "VH_WALKER" );
+	for ( int i = 1; i <= 4; ++i ) {
+		fields.SetBool( va( "weapMuzzle%d", i ), true );
+	}
+	output += va( "entityDef %s_atst_tags {\n", title );
+	if ( !VehicleTags( assets, "atst", fields, output ) ) {
+		return false;
+	}
+	// misc_atst_use owns the empty walker. Its cues must also exist in
+	// an Outcast-only installation without the Academy vehicle pack.
+	idStr sounds;
+	idDict seen;
+	fields.Set( "soundOn", "sound/chars/atst/atst_hatch_close" );
+	fields.Set( "hatchOpen", "sound/chars/atst/atst_hatch_open" );
+	const idStr prefix = va( "%s/walker/", title );
+	if ( !VehicleSounds( assets, fields, seen, sounds, output, prefix ) ||
+		 ( !sounds.IsEmpty( ) && !WriteText( va( "sound/%s_walker.sndshd", title ), sounds ) ) ) {
+		return false;
+	}
+	output += "}\n";
 	return true;
 }
 

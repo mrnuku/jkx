@@ -1,4 +1,13 @@
 #include "WalkerOrder.h"
+#include "../../../ai/AI_Manager.h"
+#include "../ai/Perception.h"
+#include "../../ai/AlertEvents.h"
+#include "../../ai/Jedi.h"
+#include "../../ai/SightGrid.h"
+#include "../../ai/StormtrooperTactics.h"
+#include "../../gamesys/Timer.h"
+#include "../../jk3sp/ai/Spawn.h"
+#include "../../weapon/SaberBlade.h"
 
 // Raven SP AI_Atst.cpp, wp_atst.cpp and G_DriveATST. Q4 owns both movement and projectile flight.
 const char *jkxMount::ExitWeapon( ) const {
@@ -18,7 +27,7 @@ void jkxMount::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 	for ( int index = 3; index <= 4; ++index ) {
 		const jointHandle_t joint = animator.GetJointHandle( spawnArgs.GetString( va( "muzzle%dBone0", index ) ) );
 		if ( location == joint ) {
-			const idStr key = va( "armDamage%d", index );
+			const idStr key		 = va( "armDamage%d", index );
 			const int	previous = spawnArgs.GetInt( key );
 			const int	total	 = previous + before - health;
 			spawnArgs.SetInt( key, total );
@@ -50,9 +59,9 @@ bool jkxMount::FireATST( idEntity *owner, int index, const idVec3 &aim ) {
 	if ( !index || ( owner != this && spawnArgs.GetInt( va( "armDamage%d", index ) ) > 40 ) || owner->health <= 0 ) {
 		return false;
 	}
-	const bool npc	 = owner == this;
-	const idStr name  = jkx::WalkerShotSP( index, npc );
-	idVec3 muzzle;
+	const bool	npc	 = owner == this;
+	const idStr name = jkx::WalkerShotSP( index, npc );
+	idVec3		muzzle;
 	if ( !LaunchShot( owner, index, name, aim, npc ? &aim : NULL, muzzle ) ) {
 		return false;
 	}
@@ -129,39 +138,181 @@ void jkxMount::ATSTPatrol( ) {
 	}
 }
 
+static bool WalkerOpponentSP( jkxMount &walker, idActor *actor, bool academy ) {
+	if ( !actor || actor == &walker || actor->GetInstance( ) != walker.GetInstance( ) || actor->health <= 0 ||
+		 actor->IsHidden( ) || actor->fl.notarget || actor->team == walker.team ) {
+		return false;
+	}
+	// Only client-backed targets participate. An empty drivable AT-ST is a
+	// prop, whereas a ridden one represents the pilot after G_DriveATST.
+	if ( actor->IsType( rvVehicle::Type ) && !actor->spawnArgs.GetBool( "autonomous" ) &&
+		 !static_cast<rvVehicle *>( actor )->HasDrivers( ) ) {
+		return false;
+	}
+	const int sought = walker.team == AITEAM_MARINE ? AITEAM_STROGG : AITEAM_MARINE;
+	if ( actor->team == sought ) {
+		return true;
+	}
+	if ( !academy || !actor->IsType( idAI::Type ) ) {
+		return false;
+	}
+	// Academy NPC_ValidEnemy also recognizes a rampaging Rancor or Wampa.
+	const char *kind = actor->spawnArgs.GetString( "npc_class" );
+	return static_cast<idAI *>( actor )->GetEnemy( ) &&
+		   ( !idStr::Icmp( kind, "rancor" ) || !idStr::Icmp( kind, "wampa" ) );
+}
+
+static bool WalkerClearSightSP( jkxMount &walker, idActor &target, const idVec3 &eye ) {
+	const idVec3 spots[] = { jkx::OutcastActorOrigin( target ), jk2::ActorHeadSpot( target ) };
+	for ( const idVec3 &spot : spots ) {
+		idVec3	  start	 = eye;
+		idEntity *ignore = &walker;
+		for ( int pane = 0; pane <= 3; ++pane ) {
+			trace_t trace;
+			gameLocal.TracePoint( &walker, trace, start, spot, MASK_OPAQUE, ignore );
+			if ( trace.fraction == 1 || gameLocal.GetTraceEntity( trace ) == &target ) {
+				return true;
+			}
+			ignore = gameLocal.GetTraceEntity( trace );
+			if ( !ignore || !ignore->spawnArgs.GetBool( "breakable_glass" ) ) {
+				break;
+			}
+			start = trace.endpos;
+		}
+	}
+	return false;
+}
+
+static bool WalkerNoticeSP( jkxMount &walker, idActor &actor, bool academy, const idVec3 &eye, const idVec3 &forward,
+							float range, float hfov, float vfov ) {
+	const float distance = ( actor.GetPhysics( )->GetOrigin( ) - walker.GetPhysics( )->GetOrigin( ) ).Length( );
+	const bool	flying	 = actor.IsType( jkxJedi::Type ) ? static_cast<jkxJedi &>( actor ).SaberInFlight( )
+														 : actor.spawnArgs.GetBool( "saber_inflight" );
+	const bool	blade	 = jkx::HasActiveSaber( actor ) && !flying;
+	if ( jkx::CloseNoticeSP( academy, actor.IsCrouching( ), blade, true, distance ) ) {
+		return true;
+	}
+	if ( range <= 0 || distance > range || hfov <= 0 || vfov <= 0 ||
+		 !jk2::ActorInFOV( walker, actor, forward, hfov, vfov ) || !WalkerClearSightSP( walker, actor, eye ) ) {
+		return false;
+	}
+	if ( !idStr::Icmp( actor.spawnArgs.GetString( "npc_class" ), "atst" ) ||
+		 actor.spawnArgs.GetBool( "legacy_walker" ) ) {
+		return true;
+	}
+	idVec3 top				= actor.GetPhysics( )->GetOrigin( );
+	top.z					= actor.GetPhysics( )->GetAbsBounds( )[ 1 ].z - 4.0f;
+	const idAngles bearing	= ( top - eye ).ToAngles( );
+	const idAngles facing	= forward.ToAngles( );
+	const float	   yaw		= idMath::Fabs( idMath::AngleDelta( bearing.yaw, facing.yaw ) );
+	const float	   pitch	= idMath::Fabs( idMath::AngleDelta( bearing.pitch, facing.pitch ) );
+	const int	   contents = gameLocal.clip[ walker.GetInstance( ) ]->PointContents( top );
+	const float	   loss		= jk2::TrooperVisibilityLoss(
+		false, ( contents & CONTENTS_WATER ) != 0,
+		( contents & CONTENTS_WATER ) &&
+			( gameLocal.clip[ walker.GetInstance( ) ]->PointContents( eye ) & CONTENTS_WATER ),
+		( contents & CONTENTS_FOG ) != 0 );
+	const float light =
+		jk2::DirectedLightLevel( jkx::OutcastActorOrigin( actor ) ) + ( blade ? 200.0f / 255.0f : 0.0f );
+	const bool crouching =
+		actor.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( actor ).usercmd.upmove < 0 : actor.IsCrouching( );
+	const jk2::notice_t notice = jk2::RateTrooperSight(
+		distance / range, Max( 0.0f, 1 - yaw / hfov ), Max( 0.0f, 1 - pitch / vfov ), light,
+		actor.GetPhysics( )->GetLinearVelocity( ).Length( ) / 250.0f, jkx::SightTurn( actor ), loss, crouching );
+	if ( notice == jk2::notice_t::CAUTIOUS && !walker.spawnArgs.GetBool( "ignore_alerts" ) ) {
+		// Partial sightings only become recognition in the last half second.
+		if ( jkx::TimerDone( walker.spawnArgs, "enemyLastVisible", gameLocal.time ) ) {
+			walker.spawnArgs.SetInt( "enemyLastVisible", gameLocal.time + 4500 + gameLocal.random.RandomInt( 4001 ) );
+			return false;
+		}
+		return jkx::WalkerSuspicionSP( gameLocal.time, walker.spawnArgs.GetInt( "enemyLastVisible" ) );
+	}
+	return notice == jk2::notice_t::REALIZED;
+}
+
+// NPC_CheckEnemyExt defaults to checkAlerts=false. A lost target runs
+// NPC_FindNearestEnemy once before patrol resumes its ordered stealth scan.
+static idActor *WalkerNearestEnemySP( jkxMount &walker, bool academy, const idVec3 &eye, const idVec3 &forward,
+									  float range, float hfov, float vfov ) {
+	if ( range <= 0 ) {
+		return NULL;
+	}
+	const idVec3 origin = jkx::OutcastActorOrigin( walker );
+	idEntity	*nearby[ 256 ];
+	const int	 count =
+		gameLocal.EntitiesTouchingBounds( &walker, idBounds( origin, origin ).Expand( range ), -1, nearby, 256 );
+	float	 closest = idMath::INFINITY;
+	idActor *best	 = NULL;
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *entity = nearby[ i ];
+		if ( !entity || !entity->IsType( idActor::Type ) ) {
+			continue;
+		}
+		idActor *actor = static_cast<idActor *>( entity );
+		if ( !WalkerOpponentSP( walker, actor, academy ) ) {
+			continue;
+		}
+		const float distance = ( jkx::OutcastActorOrigin( *actor ) - origin ).LengthSqr( );
+		if ( distance < closest && distance <= Square( range ) &&
+			 jk2::ActorInFOV( walker, *actor, forward, hfov, vfov ) && WalkerClearSightSP( walker, *actor, eye ) ) {
+			closest = distance;
+			best	= actor;
+		}
+	}
+	return best;
+}
+
 void jkxMount::ATSTAttack( ) {
 	idEntityPtr<idActor> enemy;
 	enemy.SetSpawnId( spawnArgs.GetInt( "walkerEnemy" ) );
-	const idVec3 origin = physicsObj.GetOrigin( );
-	const idVec3 eye	= origin + idVec3( 0, 0, 180 );
-	const int	 team	= spawnArgs.GetInt( "team" );
-	idActor		*target = enemy.GetEntity( );
-	if ( !target || target->health <= 0 || target->IsHidden( ) || target->fl.notarget || target->team == team ) {
+	const idVec3 origin	 = physicsObj.GetOrigin( );
+	const idVec3 eye	 = idActor::GetEyePosition( );
+	const bool	 academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const float	 hfov	 = spawnArgs.GetFloat( "hfov", "120" );
+	const float	 vfov	 = spawnArgs.GetFloat( "vfov", "22" );
+	idActor		*target	 = enemy.GetEntity( );
+	const int	 cull	 = gameLocal.world ? gameLocal.world->spawnArgs.GetInt( "distanceCull" ) : 0;
+	const float	 visual	 = spawnArgs.GetFloat( "visrange", "1024" );
+	const float	 range = jkx::WalkerSightRangeSP( academy, academy ? jkx::InitialVisrangeJK3( visual, cull ) : visual );
+	if ( !WalkerOpponentSP( *this, target, academy ) ) {
 		target = NULL;
+		if ( spawnArgs.GetInt( "walkerEnemy" ) ) {
+			spawnArgs.Delete( "locked_enemy" );
+			target = WalkerNearestEnemySP( *this, academy, eye, viewAxis[ 0 ], range, hfov, vfov );
+			spawnArgs.SetInt( "walkerEnemy", target ? gameLocal.GetSpawnId( target ) : 0 );
+			if ( !target ) {
+				spawnArgs.SetInt( "nextScan", gameLocal.time + 100 );
+				DriveATST( usercmd_t{ }, viewAngles );
+				return;
+			}
+		}
+	} else {
+		idPlayer *player = gameLocal.GetLocalPlayer( );
+		if ( player && player != target && WalkerOpponentSP( *this, player, academy ) &&
+			 jkx::ReconsiderPlayerSP( academy, false, spawnArgs.GetBool( "locked_enemy" ), team == AITEAM_STROGG,
+									  ( target->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( ),
+									  ( player->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( ) ) &&
+			 jk2::ActorInFOV( *this, *player, viewAxis[ 0 ], hfov, vfov ) ) {
+			target = player;
+			spawnArgs.SetInt( "walkerEnemy", gameLocal.GetSpawnId( target ) );
+		}
 	}
 	const jkx::walkerOrder_t order = jkx::WalkerOrderSP( target != NULL, spawnArgs.GetBool( "look_for_enemies", "1" ),
 														 spawnArgs.GetBool( "chaseEnemies", "1" ) );
 	usercmd_t				 cmd   = { };
 	if ( !target ) {
 		if ( order == jkx::walkerOrder_t::Patrol && gameLocal.time >= spawnArgs.GetInt( "nextScan" ) ) {
-			spawnArgs.SetInt( "nextScan", gameLocal.time + 250 );
-			const float range = Square( spawnArgs.GetFloat( "visrange", "4096" ) );
+			spawnArgs.SetInt( "nextScan", gameLocal.time + 100 );
 			// NPC_CheckPlayerTeamStealth stops at the first qualifying client
 			// in entity order, even when another candidate is closer.
 			for ( int i = 0; i < gameLocal.num_entities; ++i ) {
 				idEntity *ent = gameLocal.entities[ i ];
-				if ( !ent || !ent->IsType( idActor::Type ) || ent->health <= 0 || ent->IsHidden( ) ||
-					 ent->fl.notarget || !ent->fl.takedamage ) {
+				if ( !ent || !ent->IsType( idActor::Type ) ) {
 					continue;
 				}
-				idActor	   *actor	 = static_cast<idActor *>( ent );
-				const float distance = ( actor->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( );
-				if ( actor->team == team || distance >= range ) {
-					continue;
-				}
-				trace_t sight;
-				gameLocal.TracePoint( this, sight, eye, actor->GetEyePosition( ), MASK_OPAQUE, this );
-				if ( sight.fraction == 1 || sight.c.entityNum == actor->entityNumber ) {
+				idActor *actor = static_cast<idActor *>( ent );
+				if ( WalkerOpponentSP( *this, actor, academy ) &&
+					 WalkerNoticeSP( *this, *actor, academy, eye, viewAxis[ 0 ], range, hfov, vfov ) ) {
 					target = actor;
 					break;
 				}
@@ -180,29 +331,37 @@ void jkxMount::ATSTAttack( ) {
 	if ( !spawnArgs.GetInt( "walkerGoalStatus", "-1" ) ) {
 		spawnArgs.Delete( "walkerDistance" );
 	}
-	const idVec3 aim   = target->GetEyePosition( );
-	const idVec3 delta = aim - eye;
-	const float	 range = delta.ToVec2( ).LengthSqr( );
-	trace_t		 sight;
-	gameLocal.TracePoint( this, sight, eye, aim, MASK_OPAQUE, this );
-	const bool visible = sight.fraction == 1 || sight.c.entityNum == target->entityNumber;
-	idVec3	   heading = delta;
+	const idVec3 aim	 = target->GetEyePosition( );
+	idVec3		 heading = aim - eye;
 	if ( order == jkx::walkerOrder_t::Hunt ) {
 		cmd.forwardmove = 127;
+		cmd.buttons |= BUTTON_RUN;
 		idVec3 waypoint;
 		if ( RouteToGoal( target->GetPhysics( )->GetOrigin( ), waypoint ) ) {
 			heading = waypoint - origin;
 		}
 	}
 	DriveATST( cmd, heading.ToAngles( ) );
-	if ( !visible ) {
+	// Keep native movement running between Raven behavior decisions. Do
+	// not redraw the side bank or advance the firing timer on interim ticks.
+	if ( gameLocal.time < spawnArgs.GetInt( "nextScan" ) ) {
 		return;
 	}
-	const bool blaster = spawnArgs.GetInt( "armDamage4" ) <= 40;
-	const bool charger = spawnArgs.GetInt( "armDamage3" ) <= 40;
-	const bool alt	   = range > Square( 640.0f ) && blaster && charger && gameLocal.random.RandomInt( 2 );
-	const int  index   = jkx::ATSTMuzzle( range, blaster, charger, alt );
-	if ( index && gameLocal.time >= spawnArgs.GetInt( "atkDelay" ) && FireATST( this, index, aim ) ) {
+	spawnArgs.SetInt( "nextScan", gameLocal.time + 100 );
+	const bool visible = WalkerClearSightSP( *this, *target, eye );
+	if ( !visible && order == jkx::walkerOrder_t::Hunt ) {
+		return;
+	}
+	const float horizontal = ( target->GetPhysics( )->GetOrigin( ) - origin ).ToVec2( ).LengthSqr( );
+	const float bankRange  = jkx::WalkerSideBankSP( horizontal ) ? horizontal : 0.0f;
+	const bool	blaster	   = spawnArgs.GetInt( "armDamage4" ) <= 40;
+	const bool	charger	   = spawnArgs.GetInt( "armDamage3" ) <= 40;
+	const bool	alt		   = bankRange > Square( 640.0f ) && blaster && charger && gameLocal.random.RandomInt( 2 );
+	const int	index	   = jkx::ATSTMuzzle( bankRange, blaster, charger, alt );
+	// ATST_Ranged schedules recovery before the weapon command, even when
+	// the destroyed side guns leave the walker with WP_NONE.
+	if ( visible && jkx::TimerDone( spawnArgs, "atkDelay", gameLocal.time ) ) {
 		spawnArgs.SetInt( "atkDelay", gameLocal.time + 500 + gameLocal.random.RandomInt( 2501 ) );
+		FireATST( this, index, aim );
 	}
 }

@@ -8,6 +8,8 @@
 #include "../movement/ImpactBrush.inl"
 #include "../sp/WeaponSelection.h"
 #include "../sp/vehicle/WalkerShot.h"
+#include "../sp/vehicle/WalkerDriver.h"
+#include "../sp/vehicle/Hatch.h"
 #include "../sp/LookEnemy.h"
 #include "../weapon/WeaponFire.h"
 #include "../weapon/WeaponSaber.h"
@@ -70,11 +72,20 @@ void jkxMount::Spawn( ) {
 		spawnArgs.SetDefaults( tags );
 	}
 	health		  = legacy ? spawnArgs.GetInt( "health" ) : spawnArgs.GetInt( "veh_armor" );
+	if ( legacy && spawnArgs.GetBool( "autonomous" ) ) {
+		health		   = jkx::WalkerHealthSP( health, spawnArgs.GetInt( "npcHealth" ),
+											  idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) );
+		fl.noknockback = true;
+	}
 	healthMax	  = health;
 	fl.takedamage = health > 0;
 	if ( !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
 		spawnArgs.SetVector( "animalGoal", physicsObj.GetOrigin( ) );
 		spawnArgs.SetInt( "investigateDebounceTime", gameLocal.time + 2000 + gameLocal.random.RandomInt( 4001 ) );
+	}
+	if ( legacy && !spawnArgs.GetBool( "autonomous" ) ) {
+		SetWalkerHatch( true );
+		return;
 	}
 	animator.CycleAnim( ANIMCHANNEL_ALL, animator.GetAnim( "idle" ), gameLocal.time, 0 );
 }
@@ -97,6 +108,48 @@ static void PlayMountSound( jkxMount &ride, const char *key, s_channelType chann
 	}
 }
 
+void jkxMount::SetWalkerHatch( bool open ) {
+	const int clip = animator.GetAnim( open ? "BOTH_STAND2" : "idle" );
+	if ( clip ) {
+		animator.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 0 );
+	}
+	// G_DriveATST hides the hatch underside while occupied. Keep the
+	// independently damaged weapon surfaces untouched across handoffs.
+	for ( int i = 0; renderEntity.hModel && i < 32; ++i ) {
+		const char *surface = renderEntity.hModel->GetHitSurfaceName( i );
+		if ( !surface ) {
+			break;
+		}
+		if ( !idStr::Icmp( surface, "head_hatchcover" ) ) {
+			if ( open ) {
+				renderEntity.suppressSurfaceMask &= ~( 1u << i );
+			} else {
+				renderEntity.suppressSurfaceMask |= 1u << i;
+			}
+			UpdateVisuals( );
+			break;
+		}
+	}
+}
+
+bool jkxMount::FindClearExitPoint( int pos, idVec3 &origin, idMat3 &axis ) const {
+	if ( !spawnArgs.GetBool( "legacy_walker" ) || pos != 0 ) {
+		return rvVehicleAnimated::FindClearExitPoint( pos, origin, axis );
+	}
+	const rvVehiclePosition *seat	= GetPosition( pos );
+	idActor					*driver = seat ? seat->GetDriver( ) : NULL;
+	if ( !driver ) {
+		return false;
+	}
+	// Both SP games return the player to the roof, one unit above the hull.
+	// Keep Q4's clearance check so a low ceiling cannot trap the player.
+	idPhysics *body = static_cast<idPlayer *>( driver )->GetPlayerPhysics( );
+	origin			= physicsObj.GetOrigin( );
+	origin.z		= physicsObj.GetAbsBounds( )[ 1 ].z + 1.0f - body->GetBounds( )[ 0 ].z;
+	axis			= viewAxis;
+	return !gameLocal.Contents( driver, origin, body->GetClipModel( ), mat3_identity, MASK_PLAYERSOLID, driver );
+}
+
 int jkxMount::AddDriver( int position, idActor *driver ) {
 	if ( gameLocal.isMultiplayer && ( !driver || !driver->IsType( jkxMultiplayerPlayer::Type ) ||
 									  !static_cast<jkxMultiplayerPlayer *>( driver )->CanBoardJK3MP( *this ) ) ) {
@@ -112,6 +165,14 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 		 IsFrozen( ) || GetPosition( 0 )->IsOccupied( ) || vfl.scripted ) {
 		return -1;
 	}
+	if ( spawnArgs.GetBool( "legacy_walker" ) ) {
+		const bool				player = driver->IsType( idPlayer::Type );
+		const idPhysics_Player *body =
+			player ? static_cast<idPhysics_Player *>( static_cast<idPlayer *>( driver )->GetPlayerPhysics( ) ) : NULL;
+		if ( !jkx::WalkerBoardSP( player, body && body->GetGroundEntity( ) == this ) ) {
+			return -1;
+		}
+	}
 	idVec3 approach = driver->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
 	approach.z		= 0;
 	approach.Normalize( );
@@ -121,6 +182,7 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 		pilotSpawnId = gameLocal.GetSpawnId( driver );
 		pilotLife	 = static_cast<jkxMultiplayerPlayer *>( driver )->MountLifeMP( );
 	} else if ( added >= 0 && spawnArgs.GetBool( "legacy_walker" ) ) {
+		SetWalkerHatch( false );
 		spawnArgs.SetBool( "sideGuns", false );
 	} else if ( added >= 0 && GetPosition( 0 )->fl.driverVisible && spawnArgs.GetInt( "veh_numHands" ) == 2 &&
 				driver->IsType( idPlayer::Type ) && driver->GetGameTitle( ) == jkx::GAME_JK3 ) {
@@ -184,8 +246,19 @@ static jkxWeaponSaber *RiderSaber( idActor *driver ) {
 bool jkxMount::RemoveDriver( int position, bool force ) {
 	jkxWeaponSaber *saber = spawnArgs.GetBool( "riderSaber" ) ? RiderSaber( GetPosition( 0 )->GetDriver( ) ) : NULL;
 	idActor		   *previous = GetPosition( 0 )->GetDriver( );
+	const bool		legacy	 = spawnArgs.GetBool( "legacy_walker" );
+	// DriveATST uses idle for stationary turns and slopes. RUN1START
+	// already owns the legs even during its zero-speed windup.
+	if ( legacy && !jkx::WalkerEjectSP( force, animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) ==
+												   animator.GetAnim( "idle" ) ) ) {
+		return false;
+	}
 	if ( !rvVehicleAnimated::RemoveDriver( position, force ) ) {
 		return false;
+	}
+	if ( legacy && previous && health > 0 ) {
+		SetWalkerHatch( true );
+		PlayMountSound( *this, "snd_hatchOpen", SND_CHANNEL_BODY );
 	}
 	// Academy Eject reserves the vacated vehicle for a second. Keep this
 	// separate from boardingUntil, which drives the seated mount animation.
@@ -747,7 +820,10 @@ void jkxMount::RunPrePhysics( ) {
 			 gameLocal.time >= spawnArgs.GetInt( "atkDelay" ) ) {
 			const bool alt	= ( seat->mInputCmd.buttons & BUTTON_ZOOM ) != 0;
 			const bool side = spawnArgs.GetBool( "sideGuns" );
-			if ( FireATST( seat->GetDriver( ), ( side ? 3 : 1 ) + ( alt ? 1 : 0 ), seat->mInputAngles.ToForward( ) ) ) {
+			if ( !jkx::ConsumeWalkerShotSP( *seat->GetDriver( ), side, alt ) ) {
+				spawnArgs.SetInt( "atkDelay", gameLocal.time + 500 );
+			} else if ( FireATST( seat->GetDriver( ), ( side ? 3 : 1 ) + ( alt ? 1 : 0 ),
+								  seat->mInputAngles.ToForward( ) ) ) {
 				spawnArgs.SetInt( "atkDelay", gameLocal.time + ( side ? ( alt ? 1000 : 400 ) : ( alt ? 150 : 200 ) ) );
 			}
 		}
@@ -804,7 +880,7 @@ void jkxMount::DriveATST( const usercmd_t &cmd, const idAngles &angles ) {
 	const int		   current = legs->AnimNum( );
 	const int		   run	   = animator.GetAnim( "BOTH_RUN1" );
 	int				   clip	   = animator.GetAnim( "idle" );
-	speed					   = moving ? 250.0f * cmd.forwardmove / 127.0f : 0.0f;
+	speed = moving ? spawnArgs.GetFloat( running ? "runSpeed" : "walkSpeed", "250" ) * cmd.forwardmove / 127.0f : 0.0f;
 	if ( moving && running && cmd.forwardmove > 0 ) {
 		if ( current != run && current != start ) {
 			animator.PlayAnim( ANIMCHANNEL_ALL, start, gameLocal.time, 0 );

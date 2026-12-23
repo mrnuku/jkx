@@ -35,6 +35,7 @@ public:
 		return healthMax;
 	}
 	int AddDriver( int position, idActor *driver ) override;
+	bool FindClearExitPoint( int pos, idVec3 &origin, idMat3 &axis ) const override;
 	bool RemoveDriver( int position, bool force = false ) override;
 	void GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) override;
 	void Think( ) override;
@@ -69,6 +70,7 @@ private:
 	void FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const char *weapon, int ammo );
 	void AttachRiders( );
 	void RunPrePhysics( ) override;
+	void SetWalkerHatch( bool open );
 	void DriveATST( const usercmd_t &cmd, const idAngles &angles );
 	void Event_StartNavGoal( const char *goalName );
 	void Event_NavGoalStatus( const char *goalName );

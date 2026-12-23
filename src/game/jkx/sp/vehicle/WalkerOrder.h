@@ -18,4 +18,18 @@ constexpr walkerOrder_t WalkerOrderSP( bool enemy, bool look, bool chase ) {
 	return look ? walkerOrder_t::Patrol : walkerOrder_t::Idle;
 }
 
+constexpr float WalkerSightRangeSP( bool academy, float range ) {
+	return !academy && range < 1024.0f ? 1024.0f : range;
+}
+
+// ATST_Attack truncates the horizontal squared distance before choosing
+// the weapon bank. Keep the comparison safe even for very distant actors.
+constexpr bool WalkerSideBankSP( float horizontalSquared ) {
+	return horizontalSquared >= 640.0f * 640.0f + 1.0f;
+}
+
+constexpr bool WalkerSuspicionSP( int now, int deadline ) {
+	return now <= deadline && deadline - now <= 500;
+}
+
 } // namespace jkx
