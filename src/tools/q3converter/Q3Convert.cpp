@@ -1492,12 +1492,12 @@ static const cinematicAudioSource_t *KejimAudioSource( int index ) {
 static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity );
 
 static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityView_t &entities,
-						   idList<mapStart_t> &starts, geometrySettings_t &geometry, bool campaign,
-						   bool academyArena ) {
+						   idList<mapStart_t> &starts, geometrySettings_t &geometry, bool campaign, bool academy,
+						   bool multiplayer ) {
 	int count = 0;
 	if ( modelIndex == 0 ) {
 		for ( int i = 0; i < entities.Count( ); ++i ) {
-			if ( PlayerStartClass( entities, i, academyArena ) ) {
+			if ( PlayerStartClass( entities, i, academy, multiplayer ) ) {
 				++count;
 			}
 		}
@@ -1510,7 +1510,7 @@ static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityVie
 	starts.SetNum( count );
 	int next = 0;
 	for ( int i = 0; i < entities.Count( ) && next < count; ++i ) {
-		if ( !PlayerStartClass( entities, i, academyArena ) ) {
+		if ( !PlayerStartClass( entities, i, academy, multiplayer ) ) {
 			continue;
 		}
 		mapStart_t &start  = starts[ next++ ];
@@ -1525,7 +1525,7 @@ static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityVie
 		}
 		const idMat3 axis = idAngles( angles[ 0 ], angles[ 1 ], angles[ 2 ] ).ToMat3( );
 		memcpy( start.rotation, axis.ToFloatPtr( ), sizeof( start.rotation ) );
-		if ( ( academyArena || campaign ) &&
+		if ( ( ( academy && multiplayer ) || campaign ) &&
 			 !RunnerText( entities, i, "targetname", start.spawnGroup, sizeof( start.spawnGroup ) ) ) {
 			common->Warning( "jkxQ3Convert: invalid player-start targetname at source entity %d", i );
 			return false;
@@ -9040,7 +9040,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.geometry.limits.memoryLimit -= size_t( extraHeld );
 	settings.geometry.limits.maximumReferences = remainingWork;
 	if ( !PrepareStarts( bsp, modelIndex, entities, starts, settings.geometry, campaign != NULL,
-						 outputNamespace.academy && arena != NULL ) ) {
+						 outputNamespace.academy, arena != NULL ) ) {
 		return false;
 	}
 	retainedLightSet_t lights;

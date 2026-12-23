@@ -7,6 +7,8 @@ static idCVar g_maxForceRank( "g_maxForceRank", jkx::defaultMaxForceRankMP,
 static idCVar g_forcePowerDisable( "g_forcePowerDisable", "0",
 								   CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_MAPLATCH,
 								   "Multiplayer disabled Force powers" );
+static idCVar g_jediVmerc( "g_jediVmerc", "0", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_MAPLATCH,
+						   "Separate Academy Jedi and mercenary equipment" );
 static idCVar g_forceBasedTeams( "g_forceBasedTeams", "0",
 								 CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_MAPLATCH,
 								 "Assign multiplayer team alignment" );
@@ -19,7 +21,7 @@ static const char *const forceKeysMP[] = { "force_heal_level",		 "force_jump_lev
 										   "saber_offense",			 "saber_defense",		  "saber_throw" };
 static_assert( sizeof( forceKeysMP ) / sizeof( forceKeysMP[ 0 ] ) == jkx::forceLoadout_t::Count );
 
-static void InitForcePowersMP( jkxMultiplayerPlayer &player, bool academy ) {
+static jkx::forceLoadout_t SpawnPowersMP( jkxMultiplayerPlayer &player, bool academy, int &maxRank ) {
 	const idDict &server	= gameLocal.serverInfo;
 	const bool	  teams		= gameLocal.IsTeamGame( );
 	const bool	  aligned	= teams && server.GetBool( "g_forceBasedTeams" );
@@ -28,7 +30,7 @@ static void InitForcePowersMP( jkxMultiplayerPlayer &player, bool academy ) {
 	const idDict *info		= player.GetUserInfo( );
 	const char	 *request = info ? info->GetString( "forcepowers", jkx::defaultForcePowers ) : jkx::defaultForcePowers;
 	const int			rank	  = server.GetInt( "g_maxForceRank", jkx::defaultMaxForceRankMP );
-	const int			maxRank	  = jkx::MasteryRankMP( rank );
+	maxRank						  = jkx::MasteryRankMP( rank );
 	jkx::forceLoadout_t powers;
 	if ( !academy || !jkx::InitClassPowersJK3MP( player, powers ) ) {
 		powers = jkx::LegalizedForcePowers( request, maxRank, freeSaber, side, teams,
@@ -37,6 +39,12 @@ static void InitForcePowersMP( jkxMultiplayerPlayer &player, bool academy ) {
 			jkx::BotPowersJK3MP( player, powers );
 		}
 	}
+	return powers;
+}
+
+static void InitForcePowersMP( jkxMultiplayerPlayer &player, bool academy ) {
+	int						  maxRank;
+	const jkx::forceLoadout_t powers = SpawnPowersMP( player, academy, maxRank );
 	player.spawnArgs.SetInt( "force_rank", powers.side ? maxRank : 0 );
 	player.spawnArgs.SetInt( "force_side", powers.side );
 	idStr levels;

@@ -642,7 +642,10 @@ public:
 	// it ("#str_202039" to "#str_202042"), or NULL; and the team "join auto"
 	// picks.
 	const char *	TeamJoinRefusal( int team );
-	int				AutoJoinTeam( void );
+	int AutoJoinTeam( const idPlayer *ignore = NULL );
+	bool TeamAutoJoinMP( ) const;
+	void RequestTeamMP( idPlayer *player, int request, bool forced );
+	bool CheckTeamAdmissionMP( idPlayer *player, bool &spectator, idDict &info );
 	// The map si_mapCycle plays after the current one, or "" without a cycle.
 	idStr			PredictNextMap( void ) const;
 

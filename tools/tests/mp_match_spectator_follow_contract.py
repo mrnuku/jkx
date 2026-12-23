@@ -46,6 +46,8 @@ public:
     mpDemoAutoTrack spectatorAutoTrack;
     bool spectating=false,fake=false,wantSpectate=false,connected=true,flag=false;
     int oldButtons=0;
+    struct {int rank=0;int GetInt(const char*)const{return rank;}void Delete(const char*){rank=0;}} spawnArgs;
+    int GetInstance()const{return arena;}
     struct {int upmove=0,buttons=0;}usercmd;
     std::vector<byte> sent;
     static int GetClassType(){return 1;}bool IsFakeClient()const{return fake;}bool IsHidden()const{return spectating;}
@@ -375,6 +377,14 @@ int main(){
         observer.oldButtons=0;observer.usercmd.upmove=1;observer.UpdateSpectating();assert(observer.spectator==0);
         Tick();Cmd_Follow_f({"followprev"});assert(observer.spectator==3);
         Tick();Cmd_Follow_f({"follow"});assert(observer.spectator==0);
+        observer.usercmd.upmove=0;observer.usercmd.buttons=0;observer.spawnArgs.rank=2;
+        observer.UpdateSpectating();assert(observer.spectator==2);
+        players[1].spectating=true;observer.UpdateSpectating();assert(observer.spectator==3);
+        gameLocal.mpGame.policy.lockedSpectatorSideMask=1;
+        observer.UpdateSpectating();assert(observer.spectator==0&&observer.spawnArgs.rank==2);
+        gameLocal.mpGame.policy.lockedSpectatorSideMask=0;
+        observer.UpdateSpectating();assert(observer.spectator==3);
+        observer.usercmd.upmove=1;observer.UpdateSpectating();assert(observer.spectator==0&&!observer.spawnArgs.rank);
     }
 }
 '''
@@ -419,6 +429,7 @@ def main() -> None:
         "static bool ArenaFollowIntermissionMP( )",
         "static bool ArenaFollowEntryMP( int operation )",
         "static idPlayer *SpectatorFollowClient( int slot )",
+        "static idPlayer *RankedFollowMP( const idPlayer &observer, int rank )",
         "bool idPlayer::CycleSpectatorFollow( int direction )",
         "void idPlayer::SpectateCycle( int direction )",
         "void idPlayer::RequestSpectatorFollow( spectatorFollow_t operation, int targetSlot )",

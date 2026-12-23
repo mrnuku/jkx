@@ -1696,20 +1696,43 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 	return report.error == MAP_OK;
 }
 
-const char *PlayerStartClass( const entityView_t &entities, int index, bool academyArena ) {
+const char *PlayerStartClass( const entityView_t &entities, int index, bool academy, bool multiplayer ) {
 	const entityString_t *classname = entities.Find( index, "classname" );
 	if ( !classname ) {
 		return NULL;
 	}
-	static const char *const classes[] = { "info_player_start",		"info_player_deathmatch", "info_player_duel",
-										   "info_player_duel1",		"info_player_duel2",	  "team_CTF_redplayer",
-										   "team_CTF_blueplayer",	"team_CTF_redspawn",	  "team_CTF_bluespawn",
-										   "info_player_start_red", "info_player_start_blue", "info_player_siegeteam1",
-										   "info_player_siegeteam2" };
-	const int				 count	   = academyArena ? int( sizeof( classes ) / sizeof( classes[ 0 ] ) ) : 2;
-	for ( int i = 0; i < count; ++i ) {
-		if ( entities.Equal( *classname, classes[ i ] ) ) {
-			return classes[ i ];
+	static const char *const ordinary[] = { "info_player_start", "info_player_deathmatch" };
+	for ( const char *name : ordinary ) {
+		if ( entities.Equal( *classname, name ) ) {
+			return name;
+		}
+	}
+	if ( !multiplayer ) {
+		return NULL;
+	}
+	static const char *const team[] = { "team_CTF_redplayer", "team_CTF_blueplayer", "team_CTF_redspawn",
+										"team_CTF_bluespawn" };
+	for ( const char *name : team ) {
+		if ( entities.Equal( *classname, name ) ) {
+			return name;
+		}
+	}
+	// OpenJK adds Team FFA's red and blue starts to Academy's spawn table.
+	static const char *const academyStarts[] = {
+		"info_player_duel",		  "info_player_duel1",		"info_player_duel2",	 "info_player_start_red",
+		"info_player_start_blue", "info_player_siegeteam1", "info_player_siegeteam2" };
+	static const char *const outcastStarts[] = { "info_player_imperial", "info_player_rebel" };
+	if ( academy ) {
+		for ( const char *name : academyStarts ) {
+			if ( entities.Equal( *classname, name ) ) {
+				return name;
+			}
+		}
+	} else {
+		for ( const char *name : outcastStarts ) {
+			if ( entities.Equal( *classname, name ) ) {
+				return name;
+			}
 		}
 	}
 	return NULL;
@@ -3166,6 +3189,23 @@ static bool WriteCampaignLocation( const bspView_t &bsp, mapWriter_t &out, const
 		}
 	}
 	return out.Text( "}\n" );
+}
+
+static bool WriteStartRestrictions( mapWriter_t &out, const entityView_t &entities, int source ) {
+	const char *const restrictions[] = { "nobots", "nohumans" };
+	for ( const char *key : restrictions ) {
+		float value = 0.0f;
+		bool  found;
+		if ( !entities.Scalar( source, key, value, found ) ) {
+			return false;
+		}
+		if ( found && ( value >= 1.0f || value <= -1.0f ) ) {
+			out.Text( "\"\n\"" );
+			out.Text( key );
+			out.Text( "\" \"1" );
+		}
+	}
+	return true;
 }
 
 static bool WriteDistanceCull( mapWriter_t &out, const mapSettings_t &settings, int modelIndex ) {
@@ -6022,9 +6062,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		if ( !Poll( settings, report ) ) {
 			return false;
 		}
-		const mapStart_t &start = settings.starts[ i ];
-		const char		 *classname = PlayerStartClass( *settings.entities, start.sourceEntity,
-														settings.academyScene && settings.multiplayerArena );
+		const mapStart_t &start		= settings.starts[ i ];
+		const char		 *classname = PlayerStartClass( *settings.entities, start.sourceEntity, settings.academyScene,
+														settings.multiplayerArena );
 		if ( !classname ) {
 			report.error = MAP_BAD_INPUT;
 			return false;
@@ -6033,10 +6073,16 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		const bool siegeRed	  = !idStr::Icmp( classname, "info_player_siegeteam1" );
 		const bool siegeStart = siegeRed || !idStr::Icmp( classname, "info_player_siegeteam2" );
 		const bool teamStart  = siegeStart || !idStr::Icmpn( classname, "team_CTF_", 9 );
-		out.Text( teamStart ? "info_player_team" : classname );
+		// Outcast turns Saga points into DM starts outside Saga. Unlike the
+		// generic info_player_start these lack a native entity declaration.
+		const bool alias =
+			!idStr::Icmp( classname, "info_player_imperial" ) || !idStr::Icmp( classname, "info_player_rebel" );
+		out.Text( teamStart ? "info_player_team" : alias ? "info_player_deathmatch" : classname );
 		if ( teamStart ) {
 			out.Text( "\"\n\"team\" \"" );
 			out.Text( ( siegeStart ? siegeRed : classname[ 9 ] == 'r' ) ? "marine" : "strogg" );
+		}
+		if ( teamStart || alias ) {
 			out.Text( "\"\n\"arena_start\" \"" );
 			out.Text( classname );
 		}
@@ -6067,21 +6113,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( found && ( disabled >= 1.0f || disabled <= -1.0f ) ) {
 				out.Text( "\"\n\"startoff\" \"1" );
 			}
-		} else if ( settings.academyScene && settings.multiplayerArena && !teamStart ) {
-			const char *const restrictions[] = { "nobots", "nohumans" };
-			for ( const char *key : restrictions ) {
-				float value = 0.0f;
-				bool  found;
-				if ( !settings.entities->Scalar( start.sourceEntity, key, value, found ) ) {
-					report.error = MAP_BAD_INPUT;
-					return false;
-				}
-				if ( found && ( value >= 1.0f || value <= -1.0f ) ) {
-					out.Text( "\"\n\"" );
-					out.Text( key );
-					out.Text( "\" \"1" );
-				}
-			}
+		}
+		if ( settings.multiplayerArena && !teamStart &&
+			 !WriteStartRestrictions( out, *settings.entities, start.sourceEntity ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
 		}
 		// A campaign targetname reserves an incoming entry. The separate
 		// spawn_target is fired by the player after arrival.
@@ -6104,11 +6140,38 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			}
 			out.Scalar( start.rotation[ axis ] );
 		}
-		if ( ( settings.jk2Campaign || settings.academyScene ) && start.campaignTarget[ 0 ] != '\0' ) {
+		if ( campaignStart && start.campaignTarget[ 0 ] != '\0' ) {
 			out.Text( "\"\n\"spawn_target\" \"" );
 			out.Text( start.campaignTarget );
 		}
-		out.Text( "\"\n}\n" );
+		// In non-Siege games both Siege classes run SP_info_player_deathmatch.
+		if ( siegeStart && !WriteStartRestrictions( out, *settings.entities, start.sourceEntity ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		out.Text( "\"\n" );
+		if ( settings.multiplayerArena ) {
+			if ( !teamStart && !alias ) {
+				out.Text( "\"arena_start\" \"" );
+				out.Text( classname );
+				out.Text( "\"\n" );
+			}
+			int flags;
+			if ( !ShooterFlags( *settings.entities, start.sourceEntity, flags ) ||
+				 !WriteTargetValue( out, *settings.entities,
+									settings.entities->LastField( start.sourceEntity, "target" ), "spawn_target",
+									false ) ||
+				 ( siegeStart && !WriteTargetValue( out, *settings.entities,
+													settings.entities->LastField( start.sourceEntity, "idealclass" ),
+													"idealclass", false ) ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			out.Text( "\"q3_spawnflags\" \"" );
+			out.Integer( flags );
+			out.Text( "\"\n" );
+		}
+		out.Text( "}\n" );
 		++report.playerStarts;
 	}
 	return report.error == MAP_OK;

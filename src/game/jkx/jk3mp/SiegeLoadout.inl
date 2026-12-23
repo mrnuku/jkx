@@ -1,5 +1,5 @@
 #include "Siege.h"
-#include "SiegeLoadout.h"
+#include "SiegeClass.h"
 #include "SnapshotOwner.h"
 #include "SiegeWeapons.h"
 #include "ForceAllocation.h"
@@ -105,21 +105,8 @@ static siegeLoadout_t SiegeLoadoutJK3MP( jkxMultiplayerPlayer &player ) {
 	if ( !loadout.side || player.spectating ) {
 		return { };
 	}
-	loadout.map			  = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
-	const int	  count	  = loadout.map->GetInt( va( "siege%d_classCount", loadout.side ) );
-	const idDict *info	  = player.GetUserInfo( );
-	const char	 *request = info ? info->GetString( "siegeclass" ) : "";
-	// Never form a declaration key from client input. The authoritative team
-	// can change between the request and a reinforcement spawn.
-	int requested = 0;
-	for ( int i = 1; i <= count && i <= 16; ++i ) {
-		const char *name = loadout.map->GetString( va( "siege%d_class%d_name", loadout.side, i ) );
-		if ( name[ 0 ] && !idStr::Icmp( request, name ) ) {
-			requested = i;
-			break;
-		}
-	}
-	loadout.slot = SiegeClassSlot( count, requested, player.spectating );
+	loadout.map	 = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
+	loadout.slot = loadout.map ? RequestedSiegeClassJK3MP( player, *loadout.map, loadout.side ) : 0;
 	if ( !loadout.slot ) {
 		return { };
 	}

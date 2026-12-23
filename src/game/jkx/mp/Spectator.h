@@ -8,9 +8,10 @@ constexpr int SpectatorTargetCount( int count ) {
 }
 
 // SelectRandomFurthestSpawnPoint keeps equal distances in map order.
-// The list is full only after the 128 most distant starts have been kept.
+// Both releases use a local 64-entry array here. MAX_SPAWN_POINTS
+// belongs to the unused SelectRandomDeathmatchSpawnPoint instead.
 struct spectatorStarts_t {
-	static constexpr int capacity = 128;
+	static constexpr int capacity = 64;
 	int					 count	  = 0;
 	int					 indices[ capacity ];
 	float				 distances[ capacity ];

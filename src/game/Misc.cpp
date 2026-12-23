@@ -75,6 +75,16 @@ idPlayerStart::idPlayerStart( void ) {
 
 void idPlayerStart::Event_ActivateSpawnTargets( idEntity *activator ) {
 	const char *target = spawnArgs.GetString( "spawn_target" );
+	if ( gameLocal.isMultiplayer && target[ 0 ] &&
+		 ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
+		   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
+		// ClientSpawn fires the start on each playable life, never for observers.
+		if ( gameLocal.isServer && activator && activator->IsType( idPlayer::Type ) &&
+			 !static_cast<idPlayer *>( activator )->spectating ) {
+			ActivateNamedTargets( target, GetName( ), activator );
+		}
+		return;
+	}
 	if ( target[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		ActivateTargets( activator );
