@@ -12,7 +12,7 @@ static void BotCheckDetPacks( jkxMultiplayerPlayer &self, jkxBot &state ) {
 	}
 	idPlayer &enemy = *target.GetEntity( );
 	// G_Find chooses the first owned pack by entity number, not the closest.
-	for ( int i = MAX_CLIENTS; i < gameLocal.num_entities; ++i ) {
+	for ( int i = MAX_CLIENTS; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *ent = gameLocal.entities[ i ];
 		if ( !ent || ent->GetInstance( ) != self.GetInstance( ) || !ent->IsType( jkxDeployedCharge::Type ) ) {
 			continue;

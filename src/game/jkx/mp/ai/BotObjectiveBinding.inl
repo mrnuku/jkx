@@ -13,7 +13,7 @@ void AssociateObjectivesMP( idPlayer &self ) {
 	// The converter groups entities by owner. Restore BSP order so G_Find
 	// picks the first authored source when several objects target one name.
 	idList<idEntity *> objects;
-	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
+	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *object = gameLocal.entities[ i ];
 		if ( !object || object->GetInstance( ) != self.GetInstance( ) ) {
 			continue;

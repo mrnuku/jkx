@@ -177,7 +177,9 @@ void AssociateItems( idPlayer *self ) {
 	AssociateObjectivesMP( *self );
 	// Raven walks the spawn table once. The last nonzero item at a
 	// waypoint wins, even if an earlier item had a higher weight.
-	for ( int index = 0; index < gameLocal.num_entities; ++index ) {
+	// Inhibited waypoints reserve entity numbers without increasing
+	// num_entities. Later pickups can occupy slots beyond that count.
+	for ( int index = 0; index < ENTITYNUM_MAX_NORMAL; ++index ) {
 		idEntity *entity = gameLocal.entities[ index ];
 		if ( !entity || entity->GetInstance( ) != itemInstance || !entity->IsType( idItem::Type ) ||
 			 entity->spawnArgs.GetBool( "dropped" ) ) {
@@ -191,6 +193,10 @@ void AssociateItems( idPlayer *self ) {
 		}
 		const idVec3 origin = item->spawnArgs.GetVector( "origin" );
 		const int	 i		= NearestVisible( item, origin, 64.0f, true );
+		if ( bot_debug.GetInteger( ) ) {
+			gameLocal.Printf( "JKX_BOT_BIND item=%s wp=%d weight=%d origin=%s\n",
+							  item->spawnArgs.GetString( "arena_item" ), i, weight, origin.ToString( ) );
+		}
 		if ( i >= 0 ) {
 			trail[ i ].item = item;
 			if ( trail[ i ].flags & ( WPFLAG_IMPERIALOBJ | WPFLAG_REBELOBJ ) ) {
@@ -306,6 +312,10 @@ int GetBestIdleGoal( idPlayer *self, int current, int &highestWeight ) {
 	} else if ( state.randomNavTime < gameLocal.time ) {
 		state.randomNav		= gameLocal.random.RandomInt( 10 ) < 4;
 		state.randomNavTime = gameLocal.time + 5000 + gameLocal.random.RandomInt( 10001 );
+		if ( bot_debug.GetInteger( ) ) {
+			gameLocal.Printf( "JKX_BOT_RANDOM slot=%d random=%d time=%d until=%d\n", self->entityNumber,
+							  int( state.randomNav ), gameLocal.time, state.randomNavTime );
+		}
 	}
 	if ( state.randomNav ) {
 		return -1;
@@ -1208,6 +1218,10 @@ bool jkxBotRoute::FollowLeaderMP( idPlayer *self, idPlayer *leader ) {
 			state.refreshRoute	   = state.refreshRoute || state.wpDestination != point;
 			state.wpDestination	   = point;
 			state.wpDestSwitchTime = gameLocal.time + 5000 + gameLocal.random.RandomInt( 5001 );
+			if ( bot_debug.GetInteger( ) ) {
+				gameLocal.Printf( "JKX_BOT_FOLLOW slot=%d target=%d destination=%d time=%d\n", slot,
+								  target->entityNumber, point, gameLocal.time );
+			}
 		}
 	}
 	return true;
