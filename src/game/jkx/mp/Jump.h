@@ -41,6 +41,26 @@ constexpr int JumpLandingMP( float delta, bool crouch, bool feet, bool waist, bo
 	return reduced < 8 ? 8 : reduced;
 }
 
+enum class fallCueMP_t {
+	None,
+	Land,
+	Object,
+	Splat,
+	VoiceSplat
+};
+
+// Both DoFall implementations use a separate threshold for corpses.
+// Only Academy treats a live knockdown as another unbraced impact.
+constexpr fallCueMP_t FallCueMP( int severity, bool dead, bool academyKnockdown ) {
+	if ( severity <= 0 ) {
+		return fallCueMP_t::None;
+	}
+	if ( dead || academyKnockdown ) {
+		return severity > ( dead ? 25 : 14 ) ? fallCueMP_t::Splat : fallCueMP_t::Object;
+	}
+	return severity > 44 ? fallCueMP_t::VoiceSplat : fallCueMP_t::Land;
+}
+
 constexpr int JumpDamageMP( int severity, bool academy, bool knockedDown, bool siege ) {
 	if ( academy && knockedDown ) {
 		return severity > 14 ? severity : 0;

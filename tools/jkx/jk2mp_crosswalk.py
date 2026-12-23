@@ -22,6 +22,7 @@ OWNERS = {
     "p": "physics/Physics_Player.cpp", "q": "Player.cpp",
     "m": "jkx/mp/Player.cpp", "v": "jkx/mp/Player.h",
     "special": "jkx/mp/SaberSpecial.inl",
+    "rng": "jkx/mp/CommandRandom.h",
     "a": "jkx/jk2mp/SaberAttack.h", "t": "jkx/jk2mp/SaberContact.h",
     "force": "jkx/mp/ForcePowers.h", "speed": "jkx/force/Speed.h",
     "drain": "jkx/mp/Drain.inl", "dodge": "jkx/mp/ForceDodge.inl",

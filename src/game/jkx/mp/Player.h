@@ -1,7 +1,10 @@
 #pragma once
 #include "../gamesys/Taunt.h"
 #include "BoltPrediction.h"
+#include "Recoil.h"
+#include "CommandRandom.h"
 #include "ItemPrediction.h"
+#include "PredictTrigger.h"
 #include "Animation.h"
 #include "Pose.h"
 #include "MovementSpeed.h"
@@ -139,6 +142,9 @@ public:
 	void ScoreboardFrame( bool visible );
 	int				  duelLosses = 0;
 	jkxBoltPrediction predictedBolts;
+	jkx::recoilReplay_t viewRecoil;
+	void ConcussionImpulseJK3MP( );
+	void DiscardSaberAttackMP( int command );
 	void Present( ) override;
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
 	bool ApplySpawnVitalsMP( );
@@ -247,7 +253,13 @@ public:
 	void StopOnSlopeReturn( idPhysics_Player &physics, bool returning );
 	bool ClientStale( ) override;
 	void ClientPredictionThink( ) override;
-	void EndMove( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd );
+	void PredictTriggerTouchesMP( );
+
+	bool HyperspaceMP( ) const {
+		return triggerPrediction.hyperspace;
+	}
+
+	void EndMove( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd, int &fallSeverity );
 
 	bool MustKeepSaberJK2MP( ) const;
 	bool RolledOnLanding( ) const {
@@ -262,7 +274,10 @@ public:
 	void ForceTeamPower( bool heal, bool selected = false );
 	bool AcknowledgeSaberSelection( );
 	void ToggleSaberMP( );
-	jkx::saberMoveName_t NeutralCutMP( ) const;
+
+	unsigned &SaberCommandSeedMP( ) const {
+		return commandRandom.Seed( usercmd.gameTime );
+	}
 	jkx::saberMoveName_t SaberAttackForMovementMP( int style, jkx::saberMoveName_t current,
 												   jkx::saberMoveName_t requested = jkx::LS_NONE );
 
@@ -318,7 +333,8 @@ public:
 											 int( damage ),
 											 scale,
 											 transition,
-											 superBreak };
+											 superBreak,
+											 SaberCommandTimeMP( ) };
 			pendingTraces.Append( command );
 		}
 		return damage;
@@ -537,6 +553,7 @@ private:
 	bool UseDispenserOnJK3MP( jkxMultiplayerPlayer &target );
 	void TryUse( const usercmd_t &cmd );
 
+	jkx::triggerPredictionMP_t triggerPrediction;
 	// Remote appearance is client presentation, never part of a replay or snapshot.
 	bool			deferredModel		  = false;
 	bool			queuedModel			  = false;
@@ -657,12 +674,13 @@ private:
 	bool TryRoll( const idPhysics_Player &physics, const usercmd_t &cmd, float delta );
 	float LandingDelta( const idPhysics_Player &physics, const idVec3 &origin ) const;
 	// Scratch between BeginMove and EndMove on authority and local prediction.
+	mutable jkx::commandRandomMP_t commandRandom;
 	bool		 chargedLaunch = false;
 	bool		 stepSupported = false;
 	float		 stepVelocity  = 0.0f;
 	waterLevel_t stepWater	   = WATERLEVEL_NONE;
 	void CrashLandStep( const idPhysics_Player &physics, float delta );
-	void CrashLandDamageMP( const idPhysics_Player &physics, float delta, bool rolled );
+	int CrashLandEventMP( const idPhysics_Player &physics, float delta, bool rolled );
 	bool landingDamage = false;
 	// Client presentation only. Compatible model swaps retain the underlying track.
 	const idMD5Anim *stepMotion = NULL;
@@ -709,12 +727,15 @@ private:
 		float  profileScale = 1.0f;
 		bool   transition	= false;
 		bool   superBreak	= false;
+		int	   attackCommand = -1;
 		float  bodyFraction = 1.0f;
 	};
 
 	float TraceProfileJK3( jkx::saberMoveName_t move, int index, bool &transition ) const;
 	float SaberTraceJK3( jkx::saberMoveName_t move, int style, int time, int start, int end, int power, float scale,
 						 bool transition, bool superBreak ) const;
+	int concussionCommand = -1;
+	int SaberCommandTimeMP( ) const;
 	void ReplaySaberWounds( );
 	int snapshotIdleWound	= 0;
 	int snapshotAttackWound = 0;
@@ -761,6 +782,7 @@ private:
 	int						localHealthLoss = 0;
 	bool UsesLocalPainMP( ) const;
 	void PainEventMP( int remaining );
+	void SendPainEventMP( int remaining );
 
 	jkx::lookTargetJK3MP_t lookTarget;
 	jkx::armDamageJK3MP_t  armDamage;

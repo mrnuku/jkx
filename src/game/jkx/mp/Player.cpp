@@ -7,6 +7,8 @@
 #include "../ai/JediTactics.h"
 #include "../gamesys/Animation.h"
 #include "../entity/ItemMotion.h"
+#include "../entity/Push.h"
+#include "../entity/Teleporter.h"
 #include "../entity/HealthPickup.h"
 #include "../entity/SeveredLimb.h"
 #include "../entity/Usable.h"
@@ -50,6 +52,7 @@
 #include "MissileImpact.h"
 #include "../weapon/SaberMissile.h"
 #include "../jk3mp/SaberMissile.h"
+#include "../jk3mp/Concussion.h"
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
 #include "../ai/AlertEvents.h"
@@ -688,6 +691,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		speedJump = jkx::speedJumpJK2MP_t( );
 	}
 	predictedBolts.Clear( );
+	viewRecoil		  = { };
+	concussionCommand = -1;
 	ClearForceGlow( );
 	ClearTeamPowerMP( );
 	teamPowerReady[ 0 ]	   = 0;
@@ -941,19 +946,23 @@ void jkxMultiplayerPlayer::DamageFeedbackMP( ) {
 	if ( !damageFeedback.Feedback( gameLocal.time, GetGameTitle( ) == jkx::GAME_JK3, godmode ) ) {
 		return;
 	}
+	SendPainEventMP( health );
+}
+
+void jkxMultiplayerPlayer::SendPainEventMP( int remaining ) {
 	byte	 buffer[ 5 ];
 	idBitMsg msg;
 	msg.Init( buffer, sizeof( buffer ) );
 	msg.BeginWriting( );
 	msg.WriteLong( predicted.life );
-	msg.WriteByte( Min( health, 255 ) );
+	msg.WriteByte( Min( remaining, 255 ) );
 	ServerSendInstanceEvent( EVENT_PAIN_MP, &msg, false, -1 );
 	if ( gameLocal.isListenServer && !UsesLocalPainMP( ) ) {
-		PainEventMP( health );
+		PainEventMP( remaining );
 	}
 	if ( d_predictionLog.GetBool( ) ) {
 		gameLocal.Printf( "JKX_PAIN_SENT slot=%d life=%d time=%d health=%d direction=%d\n", entityNumber,
-						  predicted.life, gameLocal.time, health, int( damageFeedback.twitch.direction ) );
+						  predicted.life, gameLocal.time, remaining, int( damageFeedback.twitch.direction ) );
 	}
 }
 
@@ -1848,6 +1857,7 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 }
 
 void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
+	triggerPrediction		 = { };
 	const int previousHealth = health;
 	idPlayer::ReadFromSnapshot( msg );
 	const int life = predicted.life;
@@ -1986,6 +1996,11 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	gestureSnapshotTime		= snapshotTime;
 	gestureReceivedTime		= gameLocal.realClientTime;
 	processedCommandTime   = msg.ReadLong( );
+	const bool resetRecoil	= life != predicted.life || health <= 0 || spectating || !IsLocalClient( );
+	viewRecoil.Reconcile( processedCommandTime, resetRecoil, predicted.rejected.attack );
+	if ( resetRecoil || concussionCommand <= snapshotTime ) {
+		concussionCommand = -1;
+	}
 	// The native snapshot restores weapon bits before command replay.
 	// A repeated touch without a new snapshot cannot refill a fired round.
 	for ( int i = 0; i < pickupContacts.Num( ); ++i ) {
@@ -3646,6 +3661,7 @@ void jkxMultiplayerPlayer::RegenerateForceMP( bool special, int prePower ) {
 }
 
 void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd ) {
+	commandRandom.Begin( cmd.gameTime );
 	UpdatePrivateDuelMP( );
 	if ( jkx::DuelCountdownMP( spawnArgs.GetInt( "privateDuelUntil" ), gameLocal.time ) ) {
 		if ( spawnArgs.GetInt( "privateDuelOpponent" ) ) {
@@ -4190,17 +4206,6 @@ bool jkxMultiplayerPlayer::CanSaberJump( ) const {
 		   !spectating;
 }
 
-jkx::saberMoveName_t jkxMultiplayerPlayer::NeutralCutMP( ) const {
-	// Academy replaced Outcast's synchronized random opener with an overhead.
-	const jkx::saberMoveName_t move =
-		GetGameTitle( ) == jkx::GAME_JK3 ? jkx::LS_A_T2B : jkx::NeutralCommandJK2MP( usercmd.gameTime, SaberStyle( ) );
-	if ( d_predictionLog.GetBool( ) ) {
-		gameLocal.Printf( "JKX_NEUTRAL slot=%d time=%d command=%d move=%d\n", entityNumber, gameLocal.time,
-						  usercmd.gameTime, int( move ) );
-	}
-	return move;
-}
-
 static bool SaberTargetMP( idPlayer &actor, const idVec3 &direction, bool mirror, bool academy ) {
 	return jkxSaberMoveController::SaberTargetMP( actor, direction, mirror, academy );
 }
@@ -4221,8 +4226,10 @@ jkx::saberMoveName_t jkxMultiplayerPlayer::SaberAttackForMovementMP( int style, 
 				 SaberTargetMP( *this, -idAngles( 0, viewAngles.yaw, 0 ).ToForward( ), false, academy ) ) {
 				requested = jkx::RearSaberAttack( style, IsCrouching( ) || usercmd.upmove < 0, true );
 			}
-		} else if ( current == jkx::LS_READY ) {
-			requested = NeutralCutMP( );
+		} else if ( current == jkx::LS_READY && academy ) {
+			// Academy's fixed overhead can be mirrored here. Outcast draws
+			// its opener only after the kata check in SaberSuccessorMP.
+			requested = jkx::LS_A_T2B;
 		}
 	}
 	if ( !academy || style != 6 ) {
@@ -4369,7 +4376,38 @@ void jkxMultiplayerPlayer::RecoverFootstep( ) {
 	stepTime   = gameLocal.time;
 }
 
+void jkxMultiplayerPlayer::PredictTriggerTouchesMP( ) {
+	const idPhysics_Player &physics	 = *static_cast<idPhysics_Player *>( GetPlayerPhysics( ) );
+	const bool				ownMove	 = IsLocalClient( ) && !noclip && !gameLocal.IsServerDemoPlaying( ) &&
+									   ( spectating ? spectator == entityNumber : !IsHidden( ) );
+	const int				movement = physics.GetMovementType( );
+	// Grip float is a collision-aware spectator move. Academy jetpack
+	// movement runs inside PM_NORMAL, after the freeze and death gates.
+	const bool					  floating = movement == PM_SPECTATOR && ( physics.GetContents( ) & CONTENTS_BODY );
+	const jkx::triggerTouchesMP_t touches =
+		jkx::PredictTriggerMP( ownMove, health, spectating, movement == PM_NORMAL, floating );
+	if ( touches.items ) {
+		TouchTriggers( &idItem::GetClassType( ) );
+	}
+	if ( touches.push ) {
+		TouchTriggers( &jkxPush::GetClassType( ) );
+	}
+	if ( touches.teleport && TouchTriggers( &jkxTeleporter::GetClassType( ) ) ) {
+		triggerPrediction.hyperspace = true;
+	}
+}
+
+void jkxMultiplayerPlayer::ConcussionImpulseJK3MP( ) {
+	idPhysics_Player &physics = *static_cast<idPhysics_Player *>( GetPlayerPhysics( ) );
+	physics.SetLinearVelocity( physics.GetLinearVelocity( ) - viewAngles.ToForward( ) * 200.0f );
+	physics.ConcussionRecoilJK3MP( jkx::ConcussionRecoilTimeJK3MP( IsCrouching( ) ) );
+	if ( gameLocal.isClient && gameLocal.isNewFrame ) {
+		concussionCommand = gameLocal.time;
+	}
+}
+
 void jkxMultiplayerPlayer::ClientPredictionThink( ) {
+	triggerPrediction.BeginMove( gameLocal.isLastPredictFrame );
 	if ( pickupContacts.Num( ) ) {
 		ReconcilePickupsMP( !IsLocalClient( ) || health <= 0 || spectating );
 	}
@@ -4387,6 +4425,11 @@ void jkxMultiplayerPlayer::ClientPredictionThink( ) {
 		legsAnim.Enable( 2 );
 	}
 	idPlayer::ClientPredictionThink( );
+	if ( jkx::ReplayConcussionJK3MP( concussionCommand, gestureSnapshotTime, gameLocal.time, gameLocal.isNewFrame ) &&
+		 IsLocalClient( ) && health > 0 && !spectating && !predicted.rejected.attack &&
+		 GetGameTitle( ) == jkx::GAME_JK3 && jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_CONCUSSION ) {
+		ConcussionImpulseJK3MP( );
+	}
 	if ( gameLocal.isNewFrame ) {
 		RecoverFootstep( );
 	}
@@ -4448,6 +4491,21 @@ float jkxMultiplayerPlayer::SaberTraceJK3( jkx::saberMoveName_t move, int style,
 								  scale, BrokenLimbsAtJK3( time ) );
 }
 
+int jkxMultiplayerPlayer::SaberCommandTimeMP( ) const {
+	return weapon && weapon->IsType( jkxWeaponSaber::Type )
+			   ? static_cast<jkxWeaponSaber *>( weapon )->AttackCommandTime( )
+			   : -1;
+}
+
+void jkxMultiplayerPlayer::DiscardSaberAttackMP( int command ) {
+	for ( int i = pendingTraces.Num( ) - 1; i >= 0; --i ) {
+		if ( jkx::DiscardRecoilMP( pendingTraces[ i ].attackCommand, command ) ) {
+			pendingTraces.RemoveIndex( i );
+		}
+	}
+	ReplaySaberWounds( );
+}
+
 void jkxMultiplayerPlayer::ReplaySaberWounds( ) {
 	saberIdleWound	 = snapshotIdleWound;
 	saberAttackWound = snapshotAttackWound;
@@ -4490,33 +4548,39 @@ void jkxMultiplayerPlayer::ReplayBladeContact( jkxMultiplayerPlayer &remote ) {
 		 gameLocal.time >= moves.EndTime( ) || moves.Blocking( ) == jkx::BLK_NO ) {
 		return;
 	}
-	for ( int i = pendingTraces.Num( ) - 1; i >= 0; --i ) {
+	// One remote hand sample spans the whole replay tick. Check each local
+	// blade in submission order, including a primary masked by an idle tip.
+	int first = pendingTraces.Num( );
+	while ( first > 0 && pendingTraces[ first - 1 ].time >= gameLocal.time ) {
+		--first;
+	}
+	if ( first == pendingTraces.Num( ) || pendingTraces[ first ].time != gameLocal.time ) {
+		return;
+	}
+	const idMat3 modelAxis	 = remote.viewAxis * remote.GetPhysics( )->GetAxis( );
+	const idVec3 modelOrigin = remote.GetPhysics( )->GetOrigin( ) + remote.modelOffset * modelAxis;
+	jkxSaberMoveController::replayBlade_t sample;
+	sample.base = remote.replayBase;
+	sample.tip	= remote.replayTip;
+	if ( !other.ReadReplayBlade( modelOrigin, modelAxis, sample ) ) {
+		return;
+	}
+	const bool swept =
+		jkx::SaberSweepContinuous( remote.replayTime, remote.gestureSnapshotTime, sample.time, gameLocal.GetMSec( ) ) &&
+		( sample.base - sample.previousBase ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP );
+	remote.replayTime = sample.time;
+	remote.replayBase = sample.base;
+	remote.replayTip  = sample.tip;
+	for ( int i = first; i < pendingTraces.Num( ) && pendingTraces[ i ].time == gameLocal.time; ++i ) {
 		bladeCommand_t &command = pendingTraces[ i ];
-		if ( command.time > gameLocal.time ) {
+		if ( !jkx::ReleasedTraceMP( GetGameTitle( ) == jkx::GAME_JK3, command.releasedCut, command.replayDamage,
+									command.style ) ||
+			 ( command.contact != jkx::saberContact_t::MISS && command.contact != jkx::saberContact_t::HIT ) ||
+			 command.move < jkx::LS_A_TL2BR || command.move > jkx::LS_A_T2B ) {
 			continue;
 		}
-		if ( command.time != gameLocal.time || !command.releasedCut ||
-			 command.replayDamage <= ( GetGameTitle( ) == jkx::GAME_JK3 ? 1 : 5 ) ||
-			 ( command.contact != jkx::saberContact_t::MISS && command.contact != jkx::saberContact_t::HIT ) ||
-			 command.move < jkx::LS_A_TL2BR || command.move > jkx::LS_A_T2B || command.style >= 3 ) {
-			return;
-		}
-		const idMat3 modelAxis	 = remote.viewAxis * remote.GetPhysics( )->GetAxis( );
-		const idVec3 modelOrigin = remote.GetPhysics( )->GetOrigin( ) + remote.modelOffset * modelAxis;
-		jkxSaberMoveController::replayBlade_t sample;
-		sample.base = remote.replayBase;
-		sample.tip	= remote.replayTip;
-		if ( !other.ReadReplayBlade( modelOrigin, modelAxis, sample ) ) {
-			return;
-		}
 		const bool continuous =
-			jkx::SaberSweepContinuous( remote.replayTime, remote.gestureSnapshotTime, sample.time,
-									   gameLocal.GetMSec( ) ) &&
-			( sample.base - sample.previousBase ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP ) &&
-			( command.base - command.previousBase ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP );
-		remote.replayTime = sample.time;
-		remote.replayBase = sample.base;
-		remote.replayTip  = sample.tip;
+			swept && ( command.base - command.previousBase ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP );
 		float	   distance;
 		float	   fraction = 1.0f;
 		const bool contact =
@@ -4532,12 +4596,12 @@ void jkxMultiplayerPlayer::ReplayBladeContact( jkxMultiplayerPlayer &remote ) {
 							  sample.tip.ToString( 2 ) );
 		}
 		jkxWeaponSaber &saber = *static_cast<jkxWeaponSaber *>( weapon );
-		const bool		seek  = saber.HeldMoves( ).Current( ) ==
-								jkx::AttackBounceMP( GetGameTitle( ) == jkx::GAME_JK3, command.move, false, 0, 0, 0 );
+		const bool		seek =
+			saber.HeldMoves( ).Current( ) == jkx::ReleasedBounceMP( GetGameTitle( ) == jkx::GAME_JK3, command.move );
 		if ( !contact || !jkx::SaberReplayIntercept( command.contact, command.bodyFraction, fraction ) ||
 			 ( sample.tip - sample.base ).LengthSqr( ) <= 1.0f ||
 			 !saber.ReplayReleasedCut( command.move, command.strikeStart, command.style ) ) {
-			return;
+			continue;
 		}
 		if ( command.contact == jkx::saberContact_t::HIT && d_predictionLog.GetBool( ) ) {
 			gameLocal.Printf( "JKX_REPLAY_INTERCEPT slot=%d tick=%d guard=%.4f body=%.4f\n", entityNumber,
@@ -4610,34 +4674,48 @@ void jkxMultiplayerPlayer::CrashLandStep( const idPhysics_Player &physics, float
 	}
 }
 
-void jkxMultiplayerPlayer::CrashLandDamageMP( const idPhysics_Player &physics, float delta, bool rolled ) {
-	if ( !gameLocal.isServer || delta <= 0 || health <= 0 || spectating || noclip || FallingToDeath( ) ||
-		 pfl.noFallingDamage || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
-		return;
+int jkxMultiplayerPlayer::CrashLandEventMP( const idPhysics_Player &physics, float delta, bool rolled ) {
+	if ( delta <= 0 || spectating || noclip || FallingToDeath( ) || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
+		return 0;
 	}
-	const float		  scale	  = rvMPModifiers::FallDamageScale( );
 	const idMaterial *surface = physics.GetNumContacts( ) ? physics.GetContact( 0 ).material : NULL;
-	if ( scale <= 0 || ( surface && ( surface->GetSurfaceFlags( ) & SURF_NODAMAGE ) ) ) {
-		return;
+	if ( surface && ( surface->GetSurfaceFlags( ) & SURF_NODAMAGE ) ) {
+		return 0;
 	}
 	const int severity =
 		jkx::JumpLandingMP( delta, physics.IsCrouching( ), stepWater == WATERLEVEL_FEET, stepWater == WATERLEVEL_WAIST,
 							rolled, predicted.jumpStart, physics.GetOrigin( ).z, ForceRank( "force_jump_level" ) );
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	// The owner can replay the view offset. Only the authority broadcasts
+	// the fall or roll sounds, even when fall damage is disabled.
+	if ( !gameLocal.isServer || !severity ) {
+		return severity;
+	}
+	const float scale = rvMPModifiers::FallDamageScale( );
 	const int  damage =
 		jkx::JumpDamageMP( severity, academy, jkx::ProneMP( predicted.hand ), academy && jkx::SiegeJK3MP( ) );
-	if ( damage > 0 ) {
+	if ( damage > 0 && scale > 0 && health > 0 && !pfl.noFallingDamage ) {
 		SetPainDebounceTime( gameLocal.time + 200 );
 		landingDamage = true;
 		Damage( NULL, NULL, vec3_origin, "damage_fall", damage * scale, INVALID_JOINT );
 		landingDamage = false;
-		if ( academy && health <= 0 ) {
-			StartSoundShader( declManager->FindSound( "jk3/anim/player/fallsplat" ), SND_CHANNEL_ANY, 0, true, NULL );
-		}
 	}
+	const jkx::fallCueMP_t cue	 = jkx::FallCueMP( severity, health <= 0, academy && jkx::ProneMP( predicted.hand ) );
+	const char			  *sound = academy ? "jk3/anim/player/fallsplat" : "jk2/movement/fallsplat";
+	if ( cue == jkx::fallCueMP_t::Land ) {
+		sound = academy ? "jk3/anim/player/land1" : "jk2/movement/land1";
+	} else if ( cue == jkx::fallCueMP_t::Object ) {
+		sound = academy ? "jk3/anim/movers/objects/objecthit" : "jk2/movement/objecthit";
+	} else if ( cue == jkx::fallCueMP_t::VoiceSplat ) {
+		StartSound( "snd_land", SND_CHANNEL_VOICE, 0, true, NULL );
+		SetPainDebounceTime( gameLocal.time + 200 );
+	}
+	StartSoundShader( declManager->FindSound( sound, false ), SND_CHANNEL_ANY, 0, true, NULL );
+	return severity;
 }
 
-void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd ) {
+void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd,
+									int &fallSeverity ) {
 	if ( gameLocal.isServer ) {
 		if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
 			usercmd_t contact = cmd;
@@ -4682,7 +4760,7 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 		jkx::PlayCrashLandEffect( physics );
 	}
 	const bool	rolled = ( !gameLocal.isClient || IsLocalClient( ) ) && TryRoll( physics, cmd, delta );
-	CrashLandDamageMP( physics, delta, rolled );
+	fallSeverity	   = CrashLandEventMP( physics, delta, rolled );
 	if ( gameLocal.isServer && ( GetGameTitle( ) == jkx::GAME_JK2 || GetGameTitle( ) == jkx::GAME_JK3 ) ) {
 		if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
 			stepCycle = 0;
@@ -5052,15 +5130,24 @@ void jkxMultiplayerPlayer::SaberAttackEvent( jkx::saberMoveName_t previous, jkx:
 	// PM_SetSaberMove emits EV_SABER_ATTACK only after the torso accepted a
 	// new attack. Academy excludes individual kicks but not kick combinations.
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
-	if ( previous == current ||
-		 ( academy && ( ( current >= jkx::LS_KICK_F && current <= jkx::LS_KICK_L ) ||
-						( current >= jkx::LS_KICK_F_AIR && current <= jkx::LS_KICK_L_AIR ) ) ) ) {
+	if ( previous == current ) {
 		return;
 	}
 	if ( SaberAttackMP( current, academy ) ||
 		 jkx::SpecialAttackForVariant( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
 									   jkx::GameVariant( GetGameTitle( ), true ) ) ) {
-		BreakSpawnProtection( );
+		const bool kick = academy && ( ( current >= jkx::LS_KICK_F && current <= jkx::LS_KICK_L ) ||
+									   ( current >= jkx::LS_KICK_F_AIR && current <= jkx::LS_KICK_L_AIR ) );
+		if ( gameLocal.isServer && !kick ) {
+			BreakSpawnProtection( );
+		}
+		const int arm = academy ? BrokenLimbsAtJK3( gameLocal.time ) : jkx::ARM_INTACT;
+		if ( arm ) {
+			const int pain = jkx::SaberPainDrawJK3MP( SaberCommandSeedMP( ), ( arm & jkx::ARM_RIGHT ) != 0 );
+			if ( pain && gameLocal.isServer ) {
+				SendPainEventMP( pain );
+			}
+		}
 	}
 }
 

@@ -62,6 +62,10 @@ public:
 	bool PlayGuard( const char *clip, bool broken );
 	void AdvanceRemoteWindup( );
 	bool RemoteStrikeReleasesLegs( const usercmd_t &cmd ) const;
+
+	int AttackCommandTime( ) const {
+		return attackCommandTime;
+	}
 	bool ReplayReleasedCut( jkx::saberMoveName_t strike, int start, int style );
 	bool ReadReplayBlade( const idVec3 &modelOrigin, const idMat3 &modelAxis,
 						  jkxSaberMoveController::replayBlade_t &sample );

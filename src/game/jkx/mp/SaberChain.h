@@ -14,15 +14,8 @@ constexpr int AttackChainCountMP( int count, saberMoveName_t move, bool academy 
 	return count > 16 ? 16 : count;
 }
 
-// PM_irand_timesync advances even for a one-value range. Keep a command-local
-// cursor so prediction can replay the draw without changing the user command.
-constexpr int ChainDrawMP( unsigned &seed, int low, int high ) {
-	seed = 69069u * seed + 1u;
-	return low + int( ( ( seed & 65535u ) * ( high - low ) ) >> 16 );
-}
-
-inline bool SaberKataDoneMP( bool academy, int style, int count, bool mounted, saberMoveName_t current,
-							 saberMoveName_t requested, unsigned &seed ) {
+constexpr bool SaberKataDoneMP( bool academy, int style, int count, bool mounted, saberMoveName_t current,
+								saberMoveName_t requested, unsigned &seed ) {
 	if ( academy && mounted && count > 0 ) {
 		return true;
 	}
@@ -47,7 +40,7 @@ inline bool SaberKataDoneMP( bool academy, int style, int count, bool mounted, s
 }
 
 inline saberMoveName_t SaberSuccessorMP( bool academy, int style, int count, bool mounted, saberMoveName_t current,
-										 bool held, saberMoveName_t requested, unsigned seed ) {
+										 bool held, saberMoveName_t requested, unsigned &seed ) {
 	const saberMoveData_t &data = saberMoveData[ current ];
 	if ( current >= LS_S_TL2BR && current <= LS_S_T2B ) {
 		return static_cast<saberMoveName_t>( LS_A_TL2BR + ( current - LS_S_TL2BR ) );
@@ -75,6 +68,9 @@ inline saberMoveName_t SaberSuccessorMP( bool academy, int style, int count, boo
 	}
 	if ( !academy && SaberKataDoneMP( false, style, count, mounted, current, LS_NONE, seed ) ) {
 		return data.chainIdle;
+	}
+	if ( !academy && current == LS_READY && requested == LS_NONE ) {
+		requested = NeutralCommandJK2MP( seed );
 	}
 	if ( bounce && requested == LS_NONE ) {
 		requested = SaberKataDoneMP( academy, style, count, mounted, current, data.chainAttack, seed )

@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Multiplayer corrections now replay saber choices and trigger touches. Academy restores first-person rocket and concussion kick. Landing sounds play once per impact. Refresh Outcast movement audio for the added impact samples.
+- On spectator-enabled JK servers, `g_timeouttospec` moves players to spectators after 70 seconds without a fresh command. Use zero to disable it. Holding a direction still counts as sending commands.
 - Short teleports and airborne crouch changes in both campaigns reset the view and attached models together.
 - Academy Siege keeps the active class while you queue a change for your next spawn. Update Academy multiplayer clients and servers together. Older snapshot revisions cannot join.
 - The Classic Academy multiplayer crosshair shows health on supported damageable objectives and emplacements.

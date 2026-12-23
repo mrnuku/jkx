@@ -36,6 +36,7 @@
 #include "jkx/jk3mp/ForceRegen.h"
 #include "jkx/movement/Posture.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/CommandPolicy.h"
 #include "jkx/mp/DuelContact.h"
 #include "jkx/mp/PlayerDefinition.h"
 #include "jkx/mp/Armor.h"
@@ -11619,6 +11620,11 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity, bo
 	pfl.softLanding = false;
 	pfl.hardLanding = false;
 
+	if ( gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type ) ) {
+		// EndMove already applied PM_CrashLand's adjusted event parameter.
+		return;
+	}
+
 	// if the player is not on the ground
 	if ( !physicsObj.HasGroundContacts() ) {
 		return;
@@ -11711,16 +11717,6 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity, bo
 
 	origin = GetPhysics()->GetOrigin();
 	gravityVector = physicsObj.GetGravity();
-	if ( jkx::MultiplayerBounds( variant ) ) {
-		// EndMove has the pre-step velocity and Force jump origin. Keep
-		// the view response here without dealing a second landing hit.
-		noDamage = true;
-	}
-	if ( jkx::MultiplayerBounds( variant ) && gravityVector == vec3_origin ) {
-		// The zero-gravity push can meet a floor without falling. As in
-		// the MP landing step, there is no ballistic impact to solve.
-		return;
-	}
 
 	// calculate the exact velocity on landing
 	dist = ( origin - oldOrigin ) * -gravityNormal;
@@ -14715,7 +14711,13 @@ void idPlayer::Move( void ) {
 	}
 
 	if ( networkPlayer ) {
-		networkPlayer->EndMove( physicsObj, oldOrigin, moveInput );
+		int severity;
+		networkPlayer->EndMove( physicsObj, oldOrigin, moveInput, severity );
+		if ( severity && IsLocalClient( ) ) {
+			// Absolute command time keeps a replay from restarting view bob.
+			landChange = -Min( severity, 32 );
+			landTime   = gameLocal.time;
+		}
 		landingRoll = networkPlayer->RolledOnLanding( );
 	}
 	if ( slowFall ) {
@@ -16096,11 +16098,21 @@ dropped where the server allows no spectators. Bots, spectators and frozen
 play are never counted; ThinkMatchPaused carries the clock across a pause.
 ==============
 */
+static idCVar g_timeouttospec( "g_timeouttospec", "70", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
+							   "seconds without a fresh JK arena command before spectating (0 disables)" );
+
 void idPlayer::CheckInactivity( const usercmd_t &oldCmd ) {
 	if ( !gameLocal.isMultiplayer || gameLocal.isClient || IsFakeClient() || spectating || wantSpectate ||
 		botManager.IsBot( entityNumber ) || gameLocal.mpGame.IsArenaCampaignMatch() ) {
 		inactivityLastInputTime = gameLocal.time;
 		inactivityWarned = false;
+		return;
+	}
+	if ( IsType( jkxMultiplayerPlayer::Type ) && gameLocal.serverInfo.GetBool( "si_spectators", "1" ) &&
+		 jkx::CommandExpiredMP( usercmd.duplicateCount, common->GetUserCmdMSec( ), g_timeouttospec.GetInteger( ) ) ) {
+		GetUserInfo( )->Set( "ui_spectate", "Spectate" );
+		wantSpectate = true;
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "updateUI %d\n", entityNumber ) );
 		return;
 	}
 	const int limitMsec = g_inactivity.GetInteger() * 1000;
@@ -22246,17 +22258,15 @@ void idPlayer::LocalClientPredictionThink( void ) {
  		Move();
 		ReportVRRoomScaleWalk();
 
-		// predict collisions with items
-		if ( !noclip && !spectating && ( health > 0 ) && !IsHidden() ) {
+		if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( this )->PredictTriggerTouchesMP( );
+		} else if ( !noclip && !spectating && ( health > 0 ) && !IsHidden( ) ) {
 			TouchTriggers( &idItem::GetClassType() );
-			if ( gameLocal.gameTitle != jkx::TITLE_UNSET ) {
-				TouchTriggers( &jkxPush::GetClassType( ) );
-			}
 		} else if ( spectating && !noclip ) {
 			// predict teleports for specs
 			TouchTriggers( &idTrigger_Multi::GetClassType() );
 		}
- 	}
+	}
 
 	// update GUIs, Items, and character interactions
 	UpdateFocus();

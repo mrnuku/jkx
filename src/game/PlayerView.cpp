@@ -640,6 +640,21 @@ Called when a weapon fires, generates head twitches, etc
 void idPlayerView::WeaponFireFeedback( const idDict *weaponDef ) {
 	int		recoilTime;
 
+	if ( gameLocal.isMultiplayer && player && player->GetGameTitle( ) == jkx::GAME_JK3 &&
+		 player->IsType( jkxMultiplayerPlayer::Type ) ) {
+		const char *type = weaponDef->GetString( "weaponclass" );
+		if ( !idStr::Icmp( type, "jkxWeaponRocket" ) || !idStr::Icmp( type, "jkxWeaponConcussion" ) ) {
+			// Raven's first-person kick covers both fire modes. Use a cosmetic
+			// draw so a prediction correction never advances the combat RNG.
+			if ( gameLocal.isNewFrame && player->IsLocalClient( ) && !pm_thirdPerson.GetBool( ) ) {
+				idRandom random( gameLocal.time ^ player->entityNumber );
+				static_cast<jkxMultiplayerPlayer *>( player )->viewRecoil.Fire(
+					gameLocal.time, ( -10.0f - 5.0f * random.RandomFloat( ) ) * FiringFeedbackScale( player ) );
+			}
+			return;
+		}
+	}
+
 	recoilTime = weaponDef->GetInt( "recoilTime" );
 	const float kickScale = FiringFeedbackScale( player );
 	// don't shorten a damage kick in progress; with the kick off a shot leaves it alone
@@ -705,6 +720,10 @@ idAngles idPlayerView::AngleOffset() const {
 			}
 		}
 	}
+	if ( gameLocal.isMultiplayer && player && player->GetGameTitle( ) == jkx::GAME_JK3 &&
+		 player->IsType( jkxMultiplayerPlayer::Type ) && player->IsLocalClient( ) && !pm_thirdPerson.GetBool( ) ) {
+		ang.pitch += static_cast<const jkxMultiplayerPlayer *>( player )->viewRecoil.Pitch( gameLocal.time );
+	}
 	return ang;
 }
 
@@ -756,7 +775,18 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 
 	const bool previousUIViewportMode = renderSystem->GetUseUIViewportFor2D();
 
-	if ( !( RF_GUI_ONLY & renderFlags ) ) {
+	if ( !( RF_GUI_ONLY & renderFlags ) && gameLocal.isClient && player &&
+		 player->IsType( jkxMultiplayerPlayer::Type ) &&
+		 static_cast<jkxMultiplayerPlayer *>( player )->HyperspaceMP( ) ) {
+		// Both Raven renderers clear the world to RB_Hyperspace's timed
+		// grey during predicted contact. Keep the normal HUD pass.
+		const float shade = jkx::HyperspaceShadeMP( view->time );
+		renderSystem->SetUseUIViewportFor2D( false );
+		renderSystem->SetColor4( shade, shade, shade, 1 );
+		renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, declManager->FindMaterial( "_white" ) );
+		renderSystem->SetColor4( 1, 1, 1, 1 );
+		renderSystem->SetUseUIViewportFor2D( previousUIViewportMode );
+	} else if ( !( RF_GUI_ONLY & renderFlags ) ) {
 		idPresentationRendererScope rendererScope;
 		// The wheel's scene focus is part of how this view renders. The scene
 		// pass is often RF_NO_GUI, with the wheel drawn by a later GUI-only pass.
