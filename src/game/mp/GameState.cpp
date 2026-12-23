@@ -1092,7 +1092,12 @@ bool rvGameState::NewState( mpGameState_t newState ) {
 			// that happen outside idMultiplayerGame::Run.
 			if ( currentState == GAMEON || currentState == SUDDENDEATH ) {
 				if ( jkx::CasualDuelMP( ) ) {
-					static_cast<rvDuelGameState *>( this )->AdjustTournamentScoresJK3( );
+					rvDuelGameState *duel = static_cast<rvDuelGameState *>( this );
+					// Power Duel settled in PlayerDeath. Only a timed round
+					// without a decisive elimination still needs turnover.
+					if ( !rvDuelGameState::PowerDuel( ) || !duel->PowerDuelOver( ) ) {
+						duel->AdjustTournamentScoresJK3( );
+					}
 				}
 				gameLocal.mpGame.OnMatchEnded();
 				// openQ4 MP-22: the server's autoaction takes the result
@@ -1483,7 +1488,7 @@ bool rvGameState::CheckExitRulesMP( ) {
 		if ( limit <= 0 ) {
 			return true;
 		}
-		if ( !jkx::CasualDuelMP( ) || !jkx::DuelLimitHit( ) ) {
+		if ( !jkx::CasualDuelMP( ) || !jkx::DuelLimitHit( true ) ) {
 			if ( score < limit ) {
 				return true;
 			}

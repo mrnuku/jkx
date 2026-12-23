@@ -621,6 +621,10 @@ void jkxMultiplayerPlayer::SaveDuelSession( int slot ) {
 	const jkxMultiplayerPlayer *player = static_cast<const jkxMultiplayerPlayer *>( entity );
 	duelSessions[ slot ]			   = { saberSessions[ slot ], gameLocal.mpGame.GetWins( slot ), player->duelLosses,
 										   duel->GetDuelTeam( slot ), true };
+	if ( !rvDuelGameState::PowerDuel( ) && !player->wantSpectate ) {
+		duelSessions[ slot ].seat	  = duel->GetContender( 0 ) == slot ? 0 : duel->GetContender( 1 ) == slot ? 1 : -1;
+		duelSessions[ slot ].position = duel->GetQueuePosition( slot );
+	}
 }
 
 void jkxMultiplayerPlayer::RestoreDuelSession( int slot ) {
@@ -660,7 +664,11 @@ void jkxMultiplayerPlayer::RestoreDuelSession( int slot ) {
 	gameLocal.mpGame.SetPlayerWin( player, saved.wins );
 	player->duelLosses = saved.losses;
 	if ( gameLocal.mpGame.GetGameState( ) ) {
-		static_cast<rvDuelGameState *>( gameLocal.mpGame.GetGameState( ) )->RestoreDuelTeam( slot, saved.role );
+		rvDuelGameState *duel = static_cast<rvDuelGameState *>( gameLocal.mpGame.GetGameState( ) );
+		duel->RestoreDuelTeam( slot, saved.role );
+		if ( !player->wantSpectate ) {
+			duel->RestoreQueueMP( slot, saved.seat, saved.position );
+		}
 	}
 }
 

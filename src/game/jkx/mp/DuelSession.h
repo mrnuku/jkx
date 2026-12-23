@@ -11,6 +11,8 @@ struct duelSession_t {
 	int			   losses  = 0;
 	duelTeam_t	   role	   = duelTeam_t::UNASSIGNED;
 	bool		   pending = false;
+	int			   seat		= -1;
+	int			   position = 0;
 
 	constexpr bool Take( int run, gameVariant_t title, int mode, bool powerDuel ) {
 		const bool restore = pending && identity.Matches( run, title, mode, powerDuel );
