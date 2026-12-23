@@ -3,7 +3,7 @@
 #include "ThrowActor.h"
 #include "../../jk3sp/force/ScriptThrow.h"
 
-static bool StaticCasterSP( const idPlayer &player, const idEntity &entity, bool pull ) {
+static bool StaticCasterSP( const idActor &player, const idEntity &entity, bool pull ) {
 	const char *filter = entity.spawnArgs.GetString( "NPC_targetname" );
 	if ( !jkx::AcademyForce( player ) || !*filter ) {
 		return true;
@@ -13,7 +13,7 @@ static bool StaticCasterSP( const idPlayer &player, const idEntity &entity, bool
 	return *name && !idStr::Icmp( filter, pull ? player.spawnArgs.GetString( "NPC_targetname" ) : name );
 }
 
-static bool ForceThrowable( idPlayer &player, idEntity *entity, bool pull, int rank, idEntity *aimed ) {
+static bool ForceThrowable( idActor &player, idEntity *entity, bool pull, int rank, idEntity *aimed ) {
 	if ( !entity || entity == &player || entity->IsHidden( ) || entity->GetInstance( ) != player.GetInstance( ) ||
 		 entity->GetBindMaster( ) || entity->spawnArgs.GetBool( "force_immune" ) ||
 		 entity->spawnArgs.GetBool( "no_force" ) ) {
@@ -26,15 +26,16 @@ static bool ForceThrowable( idPlayer &player, idEntity *entity, bool pull, int r
 		if ( entity->spawnArgs.FindKey( "rack_parent" ) && !pull ) {
 			return false;
 		}
-		if ( *jkx::SecurityKeyName( entity->spawnArgs ) && ( !pull || entity != aimed ) ) {
+		if ( *jkx::SecurityKeyName( entity->spawnArgs ) &&
+			 ( !pull || !player.IsType( idPlayer::Type ) || entity != aimed ) ) {
 			return false;
 		}
 	}
 	if ( IsLooseForceTarget( *entity ) ) {
 		return true;
 	}
-	if ( entity->IsType( jkxNPC::Type ) ) {
-		return jkxNPC::CanThrowActorSP( player, *static_cast<jkxNPC *>( entity ), pull, rank );
+	if ( entity->IsType( idActor::Type ) ) {
+		return jkxNPC::CanThrowActorSP( player, *static_cast<idActor *>( entity ), pull, rank );
 	}
 	if ( entity->IsType( jkxGlass::Type ) ) {
 		return entity->fl.takedamage;
@@ -43,30 +44,37 @@ static bool ForceThrowable( idPlayer &player, idEntity *entity, bool pull, int r
 		   ( !jkx::AcademyForce( player ) || !( entity->spawnArgs.GetInt( "source_spawnflags" ) & 32 ) );
 }
 
-static bool ApplyForceThrow( idPlayer *player, idEntity *entity, bool pull, int powerLevel ) {
+bool jkx::ApplyThrowObjectSP( idActor &caster, idEntity &target, bool pull, int powerLevel, const idVec3 &forward ) {
+	idEntity *entity = &target;
 	if ( entity->IsType( idProjectile::Type ) ) {
-		return ThrowMissileSP( *player, *static_cast<idProjectile *>( entity ), pull, powerLevel );
+		return ThrowMissileSP( caster, *static_cast<idProjectile *>( entity ), pull, powerLevel );
 	}
 	if ( entity->IsType( jkxGlass::Type ) ) {
-		const idVec3 eye = player->GetEyePosition( );
+		const idVec3 eye = caster.GetEyePosition( );
 		trace_t		 trace;
-		gameLocal.TracePoint( player, trace, eye,
-							  eye + player->viewAngles.ToForward( ) * jk2::ThrowRadius( powerLevel ),
-							  MASK_SHOT_BOUNDINGBOX, player );
+		gameLocal.TracePoint( &caster, trace, eye, eye + forward * jk2::ThrowRadius( powerLevel ),
+							  MASK_SHOT_BOUNDINGBOX, &caster );
 		if ( trace.fraction <= 0.0f || trace.fraction >= 1.0f || gameLocal.GetTraceEntity( trace ) != entity ) {
 			return false;
 		}
 		idVec3	  dir	 = pull ? eye - trace.endpos : trace.endpos - eye;
 		const int damage = int( Max( 200.0f, 800.0f - dir.Normalize( ) ) );
-		entity->ApplyDamage( player, player, dir * damage, damage, INVALID_JOINT );
+		entity->ApplyDamage( &caster, &caster, dir * damage, damage, INVALID_JOINT );
 		return true;
 	}
 	if ( jkx::ForceStatic( *entity, pull ) ) {
-		entity->ProcessEvent( &EV_Activate, player );
+		entity->ProcessEvent( &EV_Activate, &caster );
 		return true;
 	}
 	if ( IsLooseForceTarget( *entity ) ) {
-		return ThrowLooseTarget( *player, *entity, pull, powerLevel );
+		return ThrowLooseTarget( caster, *entity, pull, powerLevel );
+	}
+	return false;
+}
+
+static bool ApplyForceThrow( idPlayer *player, idEntity *entity, bool pull, int powerLevel ) {
+	if ( !entity->IsType( idActor::Type ) || IsLooseForceTarget( *entity ) ) {
+		return jkx::ApplyThrowObjectSP( *player, *entity, pull, powerLevel, player->viewAngles.ToForward( ) );
 	}
 	if ( entity->IsType( jkxStormtrooper::Type ) && static_cast<jkxStormtrooper *>( entity )->ForceThrowReceiver( ) ) {
 		static_cast<jkxStormtrooper *>( entity )->ReceiveForceThrow( *player, pull, powerLevel );
@@ -135,80 +143,50 @@ static void StartJK2ForceGesture( idPlayer &player, const char *clip, int weapon
 	}
 }
 
-static void ForceThrow( idPlayer *player, bool pull, bool fake = false ) {
-	if ( !CanUseJK2Force( player ) || player->spawnArgs.GetInt( "leanofs" ) ||
-		 jkx::ForceStartBlockedSP( *player, pull ? jkx::forceActionSP_t::Pull : jkx::forceActionSP_t::Push ) ||
-		 gameLocal.time < player->spawnArgs.GetInt( "force_throw_ready" ) ) {
-		return;
-	}
-	const char *powerLevelKey = pull ? "force_pull_level" : "force_push_level";
-	const int	powerLevel	  = idMath::ClampInt( 0, 3, player->spawnArgs.GetInt( powerLevelKey ) );
-	const int	energy		  = CampaignForcePower( *player );
-	if ( !jkxSaberMoveController::AllowForceThrow( *player, pull, powerLevel ) || powerLevel == 0 ||
-		 energy < JK2_FORCE_THROW_COST ) {
-		if ( powerLevel > 0 && energy < JK2_FORCE_THROW_COST ) {
-			player->classicSelector.forceFlashTime = gameLocal.time + 1600;
-		}
-		return;
-	}
-	// Raven ForceThrow uses direct aim for narrow ranks and a cone for the rest.
-	const float		   range	   = jk2::ThrowRadius( powerLevel );
-	const float		   cone		   = jkx::ThrowAimConeSP( pull, powerLevel );
-	const idVec3	   eye		   = player->GetEyePosition( );
-	const idVec3	   forward	   = player->viewAngles.ToForward( );
-	trace_t			   trace;
-	// Retail starts the cast even when there is no eligible receiver.
-	StartJK2ForceGesture( *player, pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH", pull ? 200 : 650 );
-	const int castAnim = player->GetAnimator( )->GetAnim( pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH" );
-	player->spawnArgs.SetInt( "forcePushUntil", gameLocal.time + player->GetAnimator( )->AnimLength( castAnim ) + 500 );
-	jkxJedi::ReactToProtectedThrowTargets( *player, pull, range );
-	const idVec3 origin = player->GetPhysics( )->GetOrigin( ) - player->GetPhysics( )->GetGravityNormal( ) * 24;
-	gameLocal.TracePoint( player, trace, eye, eye + forward * range, MASK_SHOT_BOUNDINGBOX | MASK_OPAQUE, player );
-	idEntity  *hit		= trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
-	idEntity  *aimed	= FindAimedLooseTarget( eye, forward, range * trace.fraction, hit );
-	const bool academy	= jkx::AcademyForce( *player );
-	// ForceThrow reserves the crosshair target before evaluating the cone.
-	// PM_CheckPullAttack validates the pair on the next weapon command.
-	if ( academy && !fake && pull && powerLevel >= 3 && aimed && player->weapon &&
-		 player->weapon->IsType( jkxWeaponSaber::Type ) &&
-		 ( cvarSystem->GetCVarBool( "g_saberNewControlScheme" ) ? player->usercmd.flags & UCF_FORCE_FOCUS
-																: player->usercmd.buttons & BUTTON_ATTACK ) &&
-		 ForceThrowable( *player, aimed, pull, powerLevel, aimed ) ) {
-		player->spawnArgs.SetInt( "pullAttackReady", gameLocal.time + 100 );
-		player->spawnArgs.SetInt( "pullAttackTarget", gameLocal.GetSpawnId( aimed ) );
-		player->spawnArgs.SetInt( "force_throw_ready", gameLocal.time + 100 );
-		jkx::PlayForceCue( *player, "snd_pull" );
-		return;
-	}
-	const bool solitary = academy && aimed && ( aimed->spawnArgs.GetInt( "source_spawnflags" ) & 32 ) &&
-						  ( jkx::ForceStatic( *aimed, false ) || jkx::ForceStatic( *aimed, true ) ) &&
-						  StaticCasterSP( *player, *aimed, false );
+idEntity *jkx::AimThrowSP( idActor &caster, const idVec3 &eye, const idVec3 &forward, float range ) {
+	trace_t trace;
+	gameLocal.TracePoint( &caster, trace, eye, eye + forward * range, MASK_SHOT_BOUNDINGBOX | MASK_OPAQUE, &caster );
+	idEntity *hit = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
+	return FindAimedLooseTarget( eye, forward, range * trace.fraction, hit );
+}
+
+int jkx::GatherThrowSP( idActor &caster, bool pull, int powerLevel, bool fake, idEntity *aimed, const idVec3 &forward,
+						idList<idEntityPtr<idEntity>> &receivers ) {
+	const bool	 academy = jkx::AcademyForce( caster );
+	const float	 range	 = jk2::ThrowRadius( powerLevel );
+	const float	 cone	 = jkx::ThrowAimConeSP( pull, powerLevel );
+	const idVec3 eye	 = caster.GetEyePosition( );
+	const idVec3 origin	 = caster.GetPhysics( )->GetOrigin( ) - caster.GetPhysics( )->GetGravityNormal( ) * 24;
+	trace_t		 trace;
+	const bool	 solitary = academy && aimed && ( aimed->spawnArgs.GetInt( "source_spawnflags" ) & 32 ) &&
+							( jkx::ForceStatic( *aimed, false ) || jkx::ForceStatic( *aimed, true ) ) &&
+							StaticCasterSP( caster, *aimed, false );
 	if ( solitary ) {
 		// Academy's SOLITARY brush consumes the whole cast, including the
 		// missile cone, even if this direction cannot operate the brush.
-		if ( !fake && jkx::ForceStatic( *aimed, pull ) && StaticCasterSP( *player, *aimed, pull ) ) {
-			aimed->ProcessEvent( &EV_Activate, player );
+		if ( !fake && jkx::ForceStatic( *aimed, pull ) && StaticCasterSP( caster, *aimed, pull ) ) {
+			aimed->ProcessEvent( &EV_Activate, &caster );
 		}
+		return 1;
 	} else {
 		// Collect the complete list before a disarm can spawn another weapon
 		// or a scripted receiver can remove an entity in a later slot.
-		idList<idEntityPtr<idEntity>> receivers;
-		const pvsHandle_t			  pvs = gameLocal.pvs.SetupCurrentPVS( eye );
+		const pvsHandle_t pvs = gameLocal.pvs.SetupCurrentPVS( eye );
 		for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 			idEntity *target = gameLocal.entities[ i ];
 			if ( !target ) {
 				continue;
 			}
 			const bool missile = target->IsType( idProjectile::Type );
-			const bool gripped = !pull && player->spawnArgs.GetInt( "force_grip_until" ) > gameLocal.time &&
-								 player->spawnArgs.GetInt( "force_grip_owner" ) == gameLocal.GetSpawnId( target );
+			const bool gripped = !pull && caster.spawnArgs.GetInt( "force_grip_until" ) > gameLocal.time &&
+								 caster.spawnArgs.GetInt( "force_grip_owner" ) == gameLocal.GetSpawnId( target );
 			const bool drained = !pull && academy &&
-								 player->spawnArgs.GetInt( "force_drain_grabbed" ) > gameLocal.time &&
-								 target->spawnArgs.GetInt( "force_drain_target" ) == gameLocal.GetSpawnId( player );
+								 caster.spawnArgs.GetInt( "force_drain_grabbed" ) > gameLocal.time &&
+								 target->spawnArgs.GetInt( "force_drain_target" ) == gameLocal.GetSpawnId( &caster );
 			if ( cone >= 1.0f && target != aimed && !missile && !gripped && !drained ) {
 				continue;
 			}
-			if ( !ForceThrowable( *player, target, pull, powerLevel, aimed ) ) {
+			if ( !ForceThrowable( caster, target, pull, powerLevel, aimed ) ) {
 				continue;
 			}
 			const idBounds bounds	 = target->GetPhysics( )->GetAbsBounds( );
@@ -230,7 +208,7 @@ static void ForceThrow( idPlayer *player, bool pull, bool fake = false ) {
 			// Outcast traces ahead only at narrow ranks. Academy always has
 			// a forward target and skips the redundant center trace for it.
 			if ( target != aimed || ( !academy && cone < 1.0f ) ) {
-				gameLocal.TracePoint( player, trace, eye, center, MASK_OPAQUE | CONTENTS_SOLID, player );
+				gameLocal.TracePoint( &caster, trace, eye, center, MASK_OPAQUE | CONTENTS_SOLID, &caster );
 				if ( trace.fraction < 1.0f && gameLocal.GetTraceEntity( trace ) != target ) {
 					continue;
 				}
@@ -239,20 +217,67 @@ static void ForceThrow( idPlayer *player, bool pull, bool fake = false ) {
 		}
 		gameLocal.pvs.FreeCurrentPVS( pvs );
 		if ( !fake && ( cone < 1.0f || ( aimed && aimed->IsType( idDoor::Type ) ) ) ) {
-			jkx::ForceDoor( *player, origin, eye, forward, range, cone, pull, powerLevel, aimed );
+			if ( jkx::ForceDoor( caster, origin, eye, forward, range, cone, pull, powerLevel, aimed ) ) {
+				return receivers.Num( ) + 1;
+			}
 		}
-		for ( int i = 0; i < receivers.Num( ); ++i ) {
-			idEntity *receiver = receivers[ i ].GetEntity( );
-			if ( !receiver ) {
-				continue;
+	}
+	return receivers.Num( );
+}
+
+static void ForceThrow( idPlayer *player, bool pull, bool fake = false ) {
+	if ( !CanUseJK2Force( player ) || player->spawnArgs.GetInt( "leanofs" ) ||
+		 jkx::ForceStartBlockedSP( *player, pull ? jkx::forceActionSP_t::Pull : jkx::forceActionSP_t::Push ) ||
+		 gameLocal.time < player->spawnArgs.GetInt( "force_throw_ready" ) ) {
+		return;
+	}
+	const char *powerLevelKey = pull ? "force_pull_level" : "force_push_level";
+	const int	powerLevel	  = idMath::ClampInt( 0, 3, player->spawnArgs.GetInt( powerLevelKey ) );
+	const int	energy		  = CampaignForcePower( *player );
+	if ( !jkxSaberMoveController::AllowForceThrow( *player, pull, powerLevel ) || powerLevel == 0 ||
+		 energy < jkx::THROW_BASE_COST_SP ) {
+		if ( powerLevel > 0 && energy < jkx::THROW_BASE_COST_SP ) {
+			player->classicSelector.forceFlashTime = gameLocal.time + 1600;
+		}
+		return;
+	}
+	// Raven ForceThrow uses direct aim for narrow ranks and a cone for the rest.
+	const float	 range	 = jk2::ThrowRadius( powerLevel );
+	const idVec3 eye	 = player->GetEyePosition( );
+	const idVec3 forward = player->viewAngles.ToForward( );
+	// Retail starts the cast even when there is no eligible receiver.
+	StartJK2ForceGesture( *player, pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH", pull ? 200 : 650 );
+	const int castAnim = player->GetAnimator( )->GetAnim( pull ? "BOTH_FORCEPULL" : "BOTH_FORCEPUSH" );
+	player->spawnArgs.SetInt( "forcePushUntil", gameLocal.time + player->GetAnimator( )->AnimLength( castAnim ) + 500 );
+	jkxJedi::ReactToProtectedThrowTargets( *player, pull, range );
+	idEntity  *aimed   = jkx::AimThrowSP( *player, eye, forward, range );
+	const bool academy = jkx::AcademyForce( *player );
+	// ForceThrow reserves the crosshair target before evaluating the cone.
+	// PM_CheckPullAttack validates the pair on the next weapon command.
+	if ( academy && !fake && pull && powerLevel >= 3 && aimed && player->weapon &&
+		 player->weapon->IsType( jkxWeaponSaber::Type ) &&
+		 ( cvarSystem->GetCVarBool( "g_saberNewControlScheme" ) ? player->usercmd.flags & UCF_FORCE_FOCUS
+																: player->usercmd.buttons & BUTTON_ATTACK ) &&
+		 ForceThrowable( *player, aimed, pull, powerLevel, aimed ) ) {
+		player->spawnArgs.SetInt( "pullAttackReady", gameLocal.time + 100 );
+		player->spawnArgs.SetInt( "pullAttackTarget", gameLocal.GetSpawnId( aimed ) );
+		player->spawnArgs.SetInt( "force_throw_ready", gameLocal.time + 100 );
+		jkx::PlayForceCue( *player, "snd_pull" );
+		return;
+	}
+	idList<idEntityPtr<idEntity>> receivers;
+	const int count = jkx::GatherThrowSP( *player, pull, powerLevel, fake, aimed, forward, receivers );
+	for ( int i = 0; i < receivers.Num( ); ++i ) {
+		idEntity *receiver = receivers[ i ].GetEntity( );
+		if ( !receiver ) {
+			continue;
+		}
+		if ( fake ) {
+			if ( receiver->IsType( jkxNPC::Type ) ) {
+				jkxNPC::ResistFakePush( *player, *static_cast<jkxNPC *>( receiver ), powerLevel );
 			}
-			if ( fake ) {
-				if ( receiver->IsType( jkxNPC::Type ) ) {
-					jkxNPC::ResistFakePush( *player, *static_cast<jkxNPC *>( receiver ), powerLevel );
-				}
-			} else {
-				ApplyForceThrow( player, receiver, pull, powerLevel );
-			}
+		} else {
+			ApplyForceThrow( player, receiver, pull, powerLevel );
 		}
 	}
 
@@ -261,7 +286,7 @@ static void ForceThrow( idPlayer *player, bool pull, bool fake = false ) {
 			gameRenderWorld->AddWindImpulse(
 				{ eye, forward, range, 1.1f, gameLocal.time, -1, pull ? WIND_PULL : WIND_PUSH } );
 		}
-		SpendForcePower( player->spawnArgs, energy - JK2_FORCE_THROW_COST );
+		SpendForcePower( player->spawnArgs, energy - jkx::ThrowCostSP( pull, powerLevel, count ) );
 		player->spawnArgs.SetInt( "force_throw_ready",
 								  gameLocal.time +
 									  jkx::ThrowDebounceSP( false, player->GetAnimator( )->AnimLength( castAnim ) ) );

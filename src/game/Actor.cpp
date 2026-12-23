@@ -2872,35 +2872,51 @@ static bool ReadCinematicPropVector( const idDict &args, const char *key, idVec3
 }
 
 void idActor::Event_CinematicHandProp( int hand, const char *prop ) {
-	const bool remove  = idStr::Icmp( prop, "none" ) == 0;
-	const bool datapad = hand == 0 && idStr::Icmp( prop, "datapad" ) == 0;
-	const bool comlink = hand == 0 && idStr::Icmp( prop, "comlink" ) == 0;
-	const bool crystal = hand == 1 && idStr::Icmp( prop, "crystal" ) == 0;
+	const bool remove  = !idStr::Icmp( prop, "none" );
+	const bool datapad = !idStr::Icmp( prop, "datapad" );
+	const bool comlink = !idStr::Icmp( prop, "comlink" );
+	const bool crystal = !idStr::Icmp( prop, "crystal" );
+	const bool scepter = !idStr::Icmp( prop, "scepter" );
 	const bool saber   = hand == 1 && !idStr::Icmp( prop, "saber" ) && GetGameTitle( ) == jkx::GAME_JK3;
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || health <= 0 || !cinematic ||
-		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !spawnArgs.GetBool( "cinematic_hand_props" ) ||
-		 ( hand != 0 && hand != 1 ) || ( !remove && !comlink && !crystal && !datapad && !saber ) ) {
+	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ||
+		 ( hand != 0 && hand != 1 ) || ( !remove && !comlink && !crystal && !datapad && !scepter && !saber ) ) {
 		gameLocal.Warning( "JKX_CINEMATIC_PROP_INVALID on '%s' (hand %d, prop '%s')", GetName( ), hand, prop );
 		idThread::ReturnInt( 0 );
 		return;
 	}
 	idEntity *previous		= NULL;
 	int		  previousIndex = -1;
-	for ( int i = 0; i < attachments.Num( ); ++i ) {
+	// Raven retains one cinematicModel index for both hands. Either
+	// remove command addresses the last prop, never the equipped hilt.
+	for ( int i = attachments.Num( ) - 1; i >= 0; --i ) {
 		idEntity *attachment = attachments[ i ].ent.GetEntity( );
-		if ( attachment != NULL && attachment->GetBindMaster( ) == this &&
-			 attachment->spawnArgs.GetInt( "cinematic_prop_hand", "-1" ) == hand ) {
+		if ( !attachment || attachment->GetBindMaster( ) != this ||
+			 !attachment->spawnArgs.FindKey( "cinematic_prop_hand" ) ) {
+			continue;
+		}
+		const bool hilt = attachment->spawnArgs.GetBool( "weapon_attachment" );
+		if ( remove && spawnArgs.FindKey( "cinematicModelId" ) &&
+			 spawnArgs.GetInt( "cinematicModelId" ) != gameLocal.GetSpawnId( attachment ) ) {
+			continue;
+		}
+		if ( hilt == saber && ( remove || attachment->spawnArgs.GetInt( "cinematic_prop_hand" ) == hand ) ) {
 			previous	  = attachment;
 			previousIndex = i;
 			break;
 		}
 	}
 	if ( !remove ) {
-		const char		   *model	  = spawnArgs.GetString( datapad   ? "cinematic_datapad_model"
-															 : comlink ? "cinematic_comlink_model"
-																	   : "cinematic_crystal_model" );
-		const char		   *side	  = hand == 0 ? "left" : "right";
-		const char		   *jointName = spawnArgs.GetString( va( "cinematic_hand_%s_joint", side ) );
+		const char *model = datapad	  ? spawnArgs.GetString( "cinematic_datapad_model", "cin_datapad_model" )
+							: comlink ? spawnArgs.GetString( "cinematic_comlink_model", "cinematic_comlink_prop_model" )
+							: scepter
+								? spawnArgs.GetString( "cinematic_scepter_model", "cin_scepter_model" )
+								: spawnArgs.GetString( "cinematic_crystal_model", "cinematic_crystal_prop_model" );
+		const char *side  = hand == 0 ? "left" : "right";
+		const char *jointName = spawnArgs.GetString( va( "cinematic_hand_%s_joint", side ) );
+		const bool	authored  = *jointName != '\0';
+		if ( !authored ) {
+			jointName = hand == 0 ? "lhang_tag_bone" : "rhang_tag_bone";
+		}
 		if ( saber ) {
 			const idPlayer *player = gameLocal.GetLocalPlayer( );
 			const idDict   &actor =
@@ -2919,11 +2935,19 @@ void idActor::Event_CinematicHandProp( int hand, const char *prop ) {
 		idMat3				worldAxis;
 		if ( saber ) {
 			offset = spawnArgs.GetVector( "saber_hand_origin" );
-			angles.Zero( );
+			idMat3 handAxis;
+			spawnArgs.GetMatrix( "saber_hand_axis", "1 0 0 0 1 0 0 0 1", handAxis );
+			const idAngles orientation = handAxis.ToAngles( );
+			angles.Set( orientation.pitch, orientation.yaw, orientation.roll );
+		} else if ( !authored ) {
+			// Converted humanoid tag bones carry the position directly.
+			offset.Zero( );
+			angles.Set( 0, -90, hand == 0 ? 0 : 180 );
 		}
 		if ( joint == INVALID_JOINT ||
-			 ( !saber && ( !ReadCinematicPropVector( spawnArgs, va( "cinematic_hand_%s_offset", side ), offset ) ||
-						   !ReadCinematicPropVector( spawnArgs, va( "cinematic_hand_%s_angles", side ), angles ) ) ) ||
+			 ( !saber && authored &&
+			   ( !ReadCinematicPropVector( spawnArgs, va( "cinematic_hand_%s_offset", side ), offset ) ||
+				 !ReadCinematicPropVector( spawnArgs, va( "cinematic_hand_%s_angles", side ), angles ) ) ) ||
 			 !GetJointWorldTransform( joint, gameLocal.time, worldOrigin, worldAxis ) ) {
 			gameLocal.Warning( "JKX_CINEMATIC_PROP_BOLT_MISSING '%s' on '%s' (%s hand)", prop, GetName( ), side );
 			idThread::ReturnInt( 0 );
@@ -2935,6 +2959,13 @@ void idActor::Event_CinematicHandProp( int hand, const char *prop ) {
 			return;
 		}
 		if ( previous != NULL && idStr::Icmp( previous->spawnArgs.GetString( "model" ), model ) == 0 ) {
+			if ( saber ) {
+				spawnArgs.SetBool( "weapon_none", false );
+				spawnArgs.SetBool( "saber_active", false );
+				spawnArgs.SetInt( "sab_mask1", 0 );
+			} else {
+				spawnArgs.SetInt( "cinematicModelId", gameLocal.GetSpawnId( previous ) );
+			}
 			idThread::ReturnInt( 1 );
 			return;
 		}
@@ -2969,6 +3000,8 @@ void idActor::Event_CinematicHandProp( int hand, const char *prop ) {
 			spawnArgs.SetBool( "weapon_none", false );
 			spawnArgs.SetBool( "saber_active", false );
 			spawnArgs.SetInt( "sab_mask1", 0 );
+		} else {
+			spawnArgs.SetInt( "cinematicModelId", gameLocal.GetSpawnId( attachment ) );
 		}
 		if ( IsHidden( ) ) {
 			attachment->Hide( );

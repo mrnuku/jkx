@@ -1,9 +1,12 @@
+#include "Allegiance.h"
 #include "../Spawn.h"
 #include "../../entity/Placement.h"
 #include "../../entity/TargetActions.h"
 #include "../../entity/Usable.h"
 #include "../../entity/IonCannon.h"
 #include "../entity/BreakableBrush.h"
+#include "../../jk3mp/ai/ActorState.h"
+#include "../../mp/Player.h"
 
 static bool CanSetUseProperty( const idEntity &receiver ) {
 	return gameLocal.world && jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) &&
@@ -39,25 +42,7 @@ void idEntity::Event_SetActorUnsupported( const char *field, float value ) {
 		if ( ( playerTeam || !idStr::Icmp( field, "SET_ENEMY_TEAM" ) ) && value >= 0 && value <= 3 &&
 			 value == int( value ) ) {
 			if ( IsType( idActor::Type ) ) {
-				const int		  sides[] = { -1, AITEAM_MARINE, AITEAM_STROGG, AITEAM_NEUTRAL };
-				const char *const teams[] = { "free", "player", "enemy", "neutral" };
-				if ( playerTeam ) {
-					// The SDK has no separate TEAM_FREE list. Keep the Raven
-					// allegiance for perception and use neutral bookkeeping.
-					idActor	  *actor	  = static_cast<idActor *>( this );
-					const bool registered = actor->teamNode.InList( );
-					if ( registered ) {
-						aiManager.RemoveTeammate( actor );
-					}
-					spawnArgs.Set( "npc_team", teams[ int( value ) ] );
-					actor->team = value == 0 ? AITEAM_NEUTRAL : sides[ int( value ) ];
-					if ( registered ) {
-						aiManager.AddTeammate( actor );
-					}
-				} else {
-					spawnArgs.Set( "npc_enemy_team", teams[ int( value ) ] );
-					spawnArgs.SetInt( "script_enemy_team", sides[ int( value ) ] );
-				}
+				jkx::SetScriptTeamSP( *static_cast<idActor *>( this ), playerTeam, int( value ) );
 			}
 			idThread::ReturnInt( 1 );
 			return;
@@ -137,6 +122,26 @@ void idEntity::Event_SetScriptActorValue( const char *field, float value ) {
 	}
 	if ( gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_NO_KNOCKBACK" ) ) {
 		fl.noknockback = value != 0.0f;
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	if ( gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_SABERACTIVE" ) ) {
+		if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( this )->ScriptSaberJK3MP( value != 0.0f );
+		} else if ( IsType( jkxNPC::Type ) ) {
+			static_cast<jkxNPC *>( this )->SaberActiveJK3MP( false, value != 0.0f );
+		}
+		// The order completes even if the command refused a toggle.
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	if ( gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_SCALE" ) ) {
+		int percent;
+		if ( !jkx::ScriptScaleJK3MP( value, percent ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		spawnArgs.SetInt( "iModelScale", percent );
 		idThread::ReturnInt( 1 );
 		return;
 	}
@@ -391,9 +396,8 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 
 void idEntity::Event_CrystalProperty( int property, float value ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
-		 !spawnArgs.GetBool( "cinematic_crystal" ) ||
-		 !( ( property == 0 && value == 0.25f && spawnArgs.GetBool( "roff_mover" ) ) ||
-			( property == 1 && ( value == 0.0f || value == 1.0f ) ) ) ) {
+		 !( ( property == 0 && value >= -2147483648.0f && value < 2147483648.0f ) ||
+			( property == 1 && spawnArgs.GetBool( "cinematic_crystal" ) && ( value == 0.0f || value == 1.0f ) ) ) ) {
 		gameLocal.Warning( "JKX_CRYSTAL_PROPERTY_INVALID on '%s' (property %d, value %g)", GetName( ), property,
 						   value );
 		idThread::ReturnInt( 0 );

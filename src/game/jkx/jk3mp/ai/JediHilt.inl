@@ -221,16 +221,21 @@ bool jkxNPC::KnockSaberOutJK3MP( const idVec3 &base, const idVec3 &velocity, boo
 bool jkxNPC::DeflectHiltJK3MP( idActor &defender ) {
 	const jkx::saberFlight_t &flight = jediFlightJK3MP;
 	if ( !gameLocal.isServer || !flight.rank || jediRetrieveAfter || health <= 0 ||
-		 !spawnArgs.GetBool( "saber_active" ) || JediLockedJK3MP( ) ||
-		 spawnArgs.GetInt( "saberLockTime" ) > gameLocal.time - 100 ) {
+		 !spawnArgs.GetBool( "saber_active" ) ||
+		 ( &defender != this &&
+		   ( JediLockedJK3MP( ) || spawnArgs.GetInt( "saberLockTime" ) > gameLocal.time - 100 ) ) ) {
 		return false;
 	}
-	idVec3 origin;
-	idMat3 axis;
-	defender.GetViewPos( origin, axis );
-	const idVec3   velocity = defender.IsType( idPlayer::Type )
-								  ? static_cast<idPlayer &>( defender ).viewAngles.ToForward( ) * 200.0f
-								  : axis[ 0 ] * 200.0f;
+	// saberKnockDown only redirects a hilt knocked away by someone else.
+	idVec3 velocity = flight.velocity;
+	if ( defender.IsType( idPlayer::Type ) ) {
+		velocity = static_cast<idPlayer &>( defender ).viewAngles.ToForward( ) * 200.0f;
+	} else if ( &defender != this ) {
+		idVec3 origin;
+		idMat3 axis;
+		defender.GetViewPos( origin, axis );
+		velocity = axis[ 0 ] * 200.0f;
+	}
 	const idVec3   base		= flight.position;
 	const idAngles angles	= jkx::FlyingHiltAngles( flight.returning, viewAxis[ 0 ], flight.yaw, 800.0f,
 													 gameLocal.time - flight.launchTime );

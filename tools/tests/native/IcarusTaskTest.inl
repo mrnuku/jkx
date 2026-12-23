@@ -308,3 +308,65 @@ static void TestIcarusCombatOrders( ) {
 		}
 	}
 }
+
+static void TestIcarusEquipmentOrders( ) {
+	using namespace ravenIcarus;
+	unsigned char	  bytes[ 2048 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	const char *const fields[][ 2 ] = { { "SET_ITEM", "INV_SEEKER" },	 { "SET_ITEM", "inv_lightamp_goggles" },
+										{ "SET_WEAPON", "wp_SABER" },	 { "SET_WEAPON", "drop" },
+										{ "SET_SABERACTIVE", "false" },	 { "SET_NO_ACROBATICS", "true" },
+										{ "SET_FORCE_JUMP_LEVEL", "2" }, { "SET_REMOVELHANDBOLT_MODEL", "NULL" } };
+	int				  offset		= 8;
+	for ( const char *const( &pair )[ 2 ] : fields ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+		offset = AddCameraFixtureText( bytes, offset, pair[ 0 ] );
+		offset = AddCameraFixtureText( bytes, offset, pair[ 1 ] );
+	}
+	offset			  = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+	offset			  = AddCameraFixtureText( bytes, offset, "SET_SCALE" );
+	offset			  = AddIcarusLoopFixtureNumber( bytes, offset, 1.75f );
+	const int academy = offset;
+	offset			  = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+	offset			  = AddCameraFixtureText( bytes, offset, "SET_WEAPON" );
+	offset			  = AddCameraFixtureText( bytes, offset, "wP_blaster_pistol" );
+	for ( int i = 0; i < 3; ++i ) {
+		const bool			arena = i == 2;
+		icarusView_t		view;
+		icarusTranslation_t result;
+		char				failure[ 512 ];
+		uint64_t			work  = 100000;
+		icarusRunFixture_t	child = { };
+		testFile_t			file;
+		Check( view.Open( bytes, i ? offset : academy, bspSettings_t( ), i != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "equipment", &file, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+			   "equipment order translation" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		if ( arena ) {
+			Check( strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_WEAPON" ) &&
+					   strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_ITEM" ) &&
+					   strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_FORCE_JUMP_LEVEL" ) &&
+					   strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_REMOVELHANDBOLT_MODEL" ) &&
+					   strstr( script, "owner.jkxSetScriptActorValue( \"SET_SCALE\", 1.75 )" ) &&
+					   strstr( script, "owner.jkxSetScriptActorValue( \"SET_SABERACTIVE\", 0 )" ) &&
+					   !strstr( script, "owner.jkxSetActor( \"SET_WEAPON\"" ),
+				   "arena campaign equipment leak" );
+		} else {
+			Check( strstr( script, "owner.jkxSetActor( \"SET_ITEM\", 2 )" ) &&
+					   strstr( script, "owner.jkxSetActor( \"SET_ITEM\", 3 )" ) &&
+					   strstr( script, "owner.jkxSetActor( \"SET_WEAPON\", 101 )" ) &&
+					   strstr( script, "owner.jkxSetActor( \"SET_WEAPON\", -1 )" ) &&
+					   strstr( script, "owner.jkxCinematicHandProp( 0, \"none\" )" ) &&
+					   strstr( script, "owner.jkxCrystalProperty( 0, 1 )" ) &&
+					   ( !i || strstr( script, "owner.jkxSetActor( \"SET_WEAPON\", 2 )" ) ),
+				   "campaign equipment codes" );
+		}
+	}
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			rejected;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "equipment", &rejected, result ) &&
+			   result.offset == academy,
+		   "Outcast accepted Academy pistol" );
+}

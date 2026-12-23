@@ -9109,11 +9109,11 @@ static void TestIcarusCrystalProperties( ) {
 		   "ICARUS rejected the retail crystal properties" );
 	file.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
-	Check( strstr( script, "owner.jkxCrystalProperty( 0, 0.250 )" ) != NULL &&
+	Check( strstr( script, "owner.jkxCrystalProperty( 0, 0 )" ) != NULL &&
 			   strstr( script, "owner.jkxCrystalProperty( 1, 1 )" ) != NULL &&
 			   strstr( script, "owner.jkxCrystalProperty( 1, 0 )" ) != NULL,
 		   "ICARUS lost the retail crystal scale write or hide/show commands" );
-	PutFloat( bytes + scale + 8, 0.5f );
+	PutInt( bytes + scale + 8, 0x7f800000 );
 	testFile_t invalid;
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "crystals", &invalid, result ) &&
 			   result.opcode == 26,
@@ -9217,10 +9217,14 @@ static void TestIcarusCinematicHandProps( ) {
 			   strstr( script, "jkxCinematicHandProp( 1, \"none\" )" ) != NULL,
 		   "ICARUS lost prop, hand or removal semantics" );
 	bytes[ firstActor + 8 ] = 'x';
+	testFile_t renamed;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "props", &renamed, result ),
+		   "hand binding depended on the actor alias" );
+	bytes[ fieldOffset + 9 + 8 + sizeof( "SET_ADDLHANDBOLT_MODEL" ) + 8 ] = 'x';
 	testFile_t invalid;
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "props", &invalid, result ) &&
 			   result.offset == fieldOffset && result.opcode == 26,
-		   "ICARUS accepted a hand prop on an unauthored actor" );
+		   "ICARUS accepted a hand prop without a converted model" );
 }
 
 static void TestIcarusHallRoff( ) {
@@ -10813,6 +10817,7 @@ int main( int argc, char **argv ) {
 	TestIcarusActorFields( );
 	TestIcarusMovementOrders( );
 	TestIcarusCombatOrders( );
+	TestIcarusEquipmentOrders( );
 	TestIcarusSecurityKey( );
 	TestIcarusNestedDoorInsert( );
 	TestIcarusActorPatrol( );

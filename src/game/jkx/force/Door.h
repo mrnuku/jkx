@@ -10,7 +10,7 @@ inline bool ForceStatic( const idEntity &entity, bool pull ) {
 		   ( entity.spawnArgs.GetInt( "source_spawnflags" ) & ( pull ? 2 : 1 ) );
 }
 
-inline bool ForceDoorVisible( idPlayer &actor, const idDoor &door, const idVec3 &start, const idVec3 &center ) {
+inline bool ForceDoorVisible( idActor &actor, const idDoor &door, const idVec3 &start, const idVec3 &center ) {
 	trace_t trace;
 	gameLocal.TracePoint( &actor, trace, start, center, MASK_SHOT_BOUNDINGBOX, &actor );
 	return trace.fraction == 1.0f || trace.c.entityNum == door.entityNumber;
@@ -18,7 +18,7 @@ inline bool ForceDoorVisible( idPlayer &actor, const idDoor &door, const idVec3 
 
 // Even a wide throw cone requires direct aim to operate a door. The two
 // arena games first gather from the waist, then retest the selected leaf.
-inline bool ForceDoor( idPlayer &actor, const idVec3 &origin, const idVec3 &eye, const idVec3 &forward, float range,
+inline bool ForceDoor( idActor &actor, const idVec3 &origin, const idVec3 &eye, const idVec3 &forward, float range,
 					   float cone, bool pull, int rank, idEntity *aimed = NULL ) {
 	const bool	  multiplayer = gameLocal.isMultiplayer;
 	const bool	  outcastMP	  = multiplayer && actor.GetGameTitle( ) == GAME_JK2;
@@ -84,5 +84,4 @@ inline bool ForceDoor( idPlayer &actor, const idVec3 &origin, const idVec3 &eye,
 	door.ProcessEvent( &EV_Activate, &actor );
 	return true;
 }
-
 }

@@ -41,6 +41,7 @@
 #include "Sentry.h"
 #include "../sp/ClassDamage.h"
 #include "../sp/DeathDrops.h"
+#include "../sp/script/Equipment.h"
 #include "../sp/force/PullDisarm.h"
 #include "../sp/force/ThrowActor.h"
 #include "../jk3sp/force/ScriptThrow.h"
@@ -4874,6 +4875,8 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 	}
 	const char *rankKey = jkx::ForceRankSP( field, value, AcademyBehavior( ), true );
 	if ( rankKey ) {
+		spawnArgs.SetInt( "holocron_known",
+						  jkx::ScriptHolocronMaskSP( field, spawnArgs.GetInt( "holocron_known" ), int( value ) ) );
 		spawnArgs.SetInt( rankKey, int( value ) );
 	} else if ( AcademyBehavior( ) && !idStr::Icmp( field, "SET_FORCE_PUSH_FAKE" ) ) {
 		ScriptThrowJK3( false, true );
@@ -5006,29 +5009,19 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		SetBehaviorOrder( int( value ) );
 	} else if ( idStr::Icmp( field, "SET_LEADER" ) == 0 && value == 0.0f ) {
 		SetLeader( NULL );
-	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 3.0f && !gameLocal.isMultiplayer &&
-				GetGameTitle( ) != jkx::TITLE_UNSET ) {
-		// Q3_SetWeapon replaces the loadout. The bot laser has no hand model.
-		CancelWeaponCharge( );
-		Disarm( );
-		const jkx::weapon_t laser = jkx::weapon_t::WP_BOT_LASER;
-		ChangeWeaponSP( jkxWeaponFire::AttackName( laser ) );
-		spawnArgs.SetBool( "weapon_none", false );
-		spawnArgs.SetInt( "npc_weapons", jkx::NPCWeaponBit( laser ) );
-		jkx::SetNPCAmmo( spawnArgs, laser, 999 );
-		idThread::ReturnInt( 1 );
+	} else if ( !idStr::Icmp( field, "SET_WEAPON" ) ) {
+		idThread::ReturnInt( value >= -1 && value <= 100 + int( jkx::weapon_t::WP_BOT_LASER ) &&
+							 value == int( value ) && SetScriptWeaponSP( int( value ) ) );
 		return;
-	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && value == 0.0f ) {
-		Disarm( );
-	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && ( value == 1.0f || value == 2.0f ) ) {
-		const bool equipped = EquipBlaster( value == 2.0f );
-		if ( equipped && !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
-			// Q3_SetWeapon replaces the loadout and bypasses the pickup ceiling.
-			const jkx::weapon_t weapon = value == 2.0f ? jkx::weapon_t::WP_BRYAR_PISTOL : jkx::weapon_t::WP_BLASTER;
-			spawnArgs.SetInt( "npc_weapons", jkx::NPCWeaponBit( weapon ) );
-			jkx::SetNPCAmmo( spawnArgs, weapon, 999 );
+	} else if ( !idStr::Icmp( field, "SET_ITEM" ) ) {
+		const int	order	= value >= 0 && value < 5 && value == int( value ) ? int( value ) : -1;
+		const char *counter = jkx::ScriptItemCounterSP( order );
+		if ( counter ) {
+			const int count = spawnArgs.GetInt( counter );
+			const int limit = jkx::ScriptItemLimitSP( order );
+			spawnArgs.SetInt( counter, limit == 1 ? 1 : count < limit ? count + 1 : count );
 		}
-		idThread::ReturnInt( equipped );
+		idThread::ReturnInt( counter != NULL );
 		return;
 	} else if ( idStr::Icmp( field, "SET_AGGRESSION" ) == 0 ) {
 		if ( value >= 1 && value < 6 && jkx::ScriptAggression( int( value ) ) ) {
@@ -5211,6 +5204,17 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "force_immune", enabled );
 		} else if ( idStr::Icmp( field, "SET_NO_MINDTRICK" ) == 0 ) {
 			spawnArgs.SetBool( "no_mind_trick", enabled );
+			if ( enabled ) {
+				// Q3_SetNoMindTrick ends confusion, leaving charm's separate
+				// allegiance deadline intact. Drop only the matching caster link.
+				idEntityPtr<idEntity> caster;
+				if ( caster.SetSpawnId( spawnArgs.GetInt( "mind_trick_owner" ) ) && caster.GetEntity( ) &&
+					 caster.GetEntity( )->spawnArgs.GetInt( "mind_trick_target" ) == gameLocal.GetSpawnId( this ) ) {
+					caster.GetEntity( )->spawnArgs.Delete( "mind_trick_target" );
+				}
+				spawnArgs.Delete( "mind_trick_owner" );
+				spawnArgs.Delete( "mind_trick_until" );
+			}
 		} else if ( idStr::Icmp( field, "SET_MORELIGHT" ) == 0 && spawnArgs.GetBool( "actor_fill_material" ) ) {
 			// Raven adds 96 ambient units instead of 32. The opt-in MD5
 			// material uses the normalized difference as a diffuse fill.

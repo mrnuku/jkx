@@ -305,6 +305,7 @@ public:
 	void ForceTeamPower( bool heal, bool selected = false );
 	bool AcknowledgeSaberSelection( );
 	void ToggleSaberMP( );
+	void ScriptSaberJK3MP( bool active );
 
 	unsigned &SaberCommandSeedMP( ) const {
 		return commandRandom.Seed( usercmd.gameTime );

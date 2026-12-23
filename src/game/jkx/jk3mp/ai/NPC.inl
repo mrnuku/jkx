@@ -41,6 +41,16 @@ bool jkxNPC::SaberActiveJK3MP( bool automatic, bool active ) {
 	const bool busy = spawnArgs.GetInt( "saberLockTime" ) >= now || spawnArgs.GetInt( "duelTime" ) >= now ||
 					  spawnArgs.GetInt( "forceHandExtend" ) || spawnArgs.GetInt( "weaponUntil" ) > now;
 	const bool lit	= spawnArgs.GetBool( "saber_active" );
+	if ( !automatic ) {
+		if ( !jkx::ScriptSaberToggleJK3MP( active, lit, lit && spawnArgs.GetInt( "saberHolstered" ) == 1 ) ) {
+			return false;
+		}
+		// Cmd_ToggleSaber_f knocks down a thrown saber before checking
+		// the ordinary hand, weapon and duel timers.
+		if ( jediFlightJK3MP.rank ) {
+			return DeflectHiltJK3MP( *this );
+		}
+	}
 	if ( !jkx::RequestSaberJK3MP( automatic, active, lit,
 								  spawnArgs.GetBool( "saberInFlight" ) || spawnArgs.GetBool( "saber_inflight" ), busy,
 								  spawnArgs.GetInt( "force_grip_until" ) > now ) ) {

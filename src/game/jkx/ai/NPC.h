@@ -532,6 +532,8 @@ private:
 	bool DirectNavGoalDestination( const idEntity &goal, idVec3 &destination ) const;
 	stateResult_t State_Torso_Surrender( const stateParms_t &parms );
 	bool EquipBlaster( bool pistol = false );
+	bool SetScriptWeaponSP( int order );
+	void ReplaceLoadoutSP( jkx::weapon_t weapon );
 	bool CanRecoverWeapon( ) const;
 	bool EquipPickupWeapon( jkx::weapon_t weapon );
 	void TouchDroppedWeapons( );

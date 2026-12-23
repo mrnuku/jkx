@@ -2,6 +2,11 @@
 #include "src/game/jkx/sp/UserInfo.h"
 
 static void TestCampaignForceRanks( ) {
+	Check( jkx::ScriptHolocronMaskSP( "set_force_pull_level", 1, 2 ) == 17 &&
+			   jkx::ScriptHolocronMaskSP( "SET_FORCE_MINDTRICK_LEVEL", 33, 0 ) == 1 &&
+			   jkx::ScriptHolocronMaskSP( "SET_SABER_THROW", 0, 3 ) == 256 &&
+			   jkx::ScriptHolocronMaskSP( "SET_SABER_OFFENSE", 256, 0 ) == 256,
+		   "scripted rank changes replace only the matching holocron knowledge bit" );
 	static_assert( jkx::CampaignSpawnRefill( true, false ) && !jkx::CampaignSpawnRefill( true, true ) );
 	static_assert( !jkx::CampaignSpawnRefill( false, false ) && !jkx::CampaignSpawnRefill( false, true ) );
 

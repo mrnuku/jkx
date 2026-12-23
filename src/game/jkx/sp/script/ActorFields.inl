@@ -61,6 +61,11 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 		value = args.GetFloat( "forced_rightmove" );
 	} else if ( !npc ) {
 		return false;
+	} else if ( !gameLocal.isMultiplayer && !idStr::Icmp( name, "SET_NO_FORCE" ) ) {
+		// Q3_GetFloat exposes the SCF bits themselves, not normalized booleans.
+		value = args.GetBool( "force_immune" ) ? 2097152.0f : 0.0f;
+	} else if ( !gameLocal.isMultiplayer && !idStr::Icmp( name, "SET_NO_ACROBATICS" ) ) {
+		value = args.GetBool( "no_acrobatics" ) ? 8388608.0f : 0.0f;
 	} else if ( !idStr::Icmp( name, "SET_IGNOREPAIN" ) ) {
 		value = args.GetBool( "ignore_pain" ) ? 1.0f : 0.0f;
 	} else if ( !idStr::Icmp( name, "SET_SHIELDS" ) ) {

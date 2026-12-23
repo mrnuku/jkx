@@ -40,7 +40,18 @@ static idEntity *FindAimedLooseTarget( const idVec3 &eye, const idVec3 &forward,
 	return nearest;
 }
 
-static bool ThrowLooseTarget( idPlayer &player, idEntity &entity, bool pull, int rank ) {
+static idEntity *ThrowOpponentSP( idActor &caster ) {
+	if ( caster.IsType( idPlayer::Type ) ) {
+		return jkx::PlayerLookEnemy( static_cast<idPlayer &>( caster ) );
+	}
+	return caster.IsType( idAI::Type ) ? static_cast<idAI &>( caster ).GetEnemy( ) : NULL;
+}
+
+static idAngles ThrowAnglesSP( idActor &caster ) {
+	return caster.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( caster ).viewAngles : caster.viewAxis.ToAngles( );
+}
+
+static bool ThrowLooseTarget( idActor &player, idEntity &entity, bool pull, int rank ) {
 	idPhysics	*physics   = entity.GetPhysics( );
 	const bool	 item	   = entity.IsType( idItem::Type );
 	const bool	 key	   = item && *jkx::SecurityKeyName( entity.spawnArgs );
@@ -53,13 +64,14 @@ static bool ThrowLooseTarget( idPlayer &player, idEntity &entity, bool pull, int
 		// Raven's maxs.z is relative to the waist, not the feet.
 		direction += up * ( ( player.GetPhysics( )->GetBounds( )[ 1 ].z - 24.0f ) / 3.0f );
 	} else if ( academy && !item ) {
-		idActor *enemy = jkx::PlayerLookEnemy( player );
-		if ( enemy && enemy != &entity ) {
+		idEntity *enemy = ThrowOpponentSP( player );
+		if ( enemy && enemy != &entity && enemy->IsType( idActor::Type ) ) {
 			const idVec3 aim = enemy->GetPhysics( )->GetOrigin( ) - enemy->GetPhysics( )->GetGravityNormal( ) * 24.0f;
-			if ( jkx::AimObjectJK3( pull ? player.spawnArgs.GetInt( "force_push_level" ) : rank, pull,
-									jkx::ForceFacingSP( point - origin, player.viewAngles ),
-									jkx::ForceFacingSP( aim - origin, player.viewAngles ),
-									jkx::ForceFacingSP( point - aim, enemy->viewAxis.ToAngles( ) ) ) ) {
+			if ( jkx::AimObjectJK3(
+					 pull ? player.spawnArgs.GetInt( "force_push_level" ) : rank, pull,
+					 jkx::ForceFacingSP( point - origin, ThrowAnglesSP( player ) ),
+					 jkx::ForceFacingSP( aim - origin, ThrowAnglesSP( player ) ),
+					 jkx::ForceFacingSP( point - aim, static_cast<idActor *>( enemy )->viewAxis.ToAngles( ) ) ) ) {
 				direction = aim - point;
 			}
 		}
@@ -128,14 +140,14 @@ static bool ThrowLooseTarget( idPlayer &player, idEntity &entity, bool pull, int
 	return true;
 }
 
-static bool ForceMissileSP( idPlayer &player, idProjectile &missile ) {
+static bool ForceMissileSP( idActor &player, idProjectile &missile ) {
 	const bool massive = jkxPush::MassiveMissile( missile ) || missile.IsType( jkxDeployedCharge::Type ) ||
 						 jk2::SaberMissileWeapon( missile.spawnArgs ) == jkx::weapon_t::WP_FLECHETTE;
 	return jkx::ThrowableMissileSP( jkx::AcademyForce( player ), massive, missile.GetOwner( ) == &player,
 									missile.IsType( jkxThermalProjectile::Type ), missile.IsMovingMissile( ) );
 }
 
-static bool ThrowMissileSP( idPlayer &player, idProjectile &missile, bool pull, int rank ) {
+static bool ThrowMissileSP( idActor &player, idProjectile &missile, bool pull, int rank ) {
 	idPhysics	*physics  = missile.GetPhysics( );
 	const idVec3 point	  = physics->GetOrigin( );
 	const idVec3 origin	  = player.GetPhysics( )->GetOrigin( ) - player.GetPhysics( )->GetGravityNormal( ) * 24.0f;
@@ -171,14 +183,20 @@ static bool ThrowMissileSP( idPlayer &player, idProjectile &missile, bool pull, 
 		}
 		return true;
 	}
-	const float		speed	 = velocity.Normalize( );
-	jkxWeaponSaber *saber	 = player.weapon && player.weapon->IsType( jkxWeaponSaber::Type )
-								   ? static_cast<jkxWeaponSaber *>( player.weapon )
-								   : NULL;
-	const idVec3	outgoing = jkxSaberMoveController::ReflectedMissileDirection(
-		player, jkx::PlayerLookEnemy( player ), missile.GetOwner( ), point, velocity, player.viewAngles.ToForward( ),
-		player.spawnArgs.GetInt( "saber_defense" ), saber ? saber->HeldMoves( ).Current( ) : jkx::LS_READY,
-		saber != NULL, player.spawnArgs.GetBool( "saber_inflight" ), false );
+	const float					  speed = velocity.Normalize( );
+	const jkxSaberMoveController *moves = NULL;
+	if ( player.IsType( idPlayer::Type ) ) {
+		rvWeapon *held = static_cast<idPlayer &>( player ).weapon;
+		if ( held && held->IsType( jkxWeaponSaber::Type ) ) {
+			moves = &static_cast<jkxWeaponSaber *>( held )->HeldMoves( );
+		}
+	} else if ( player.IsType( jkxJedi::Type ) && player.spawnArgs.GetBool( "saber_equipped", "1" ) ) {
+		moves = &static_cast<jkxJedi &>( player ).HeldMoves( );
+	}
+	const idVec3 outgoing = jkxSaberMoveController::ReflectedMissileDirection(
+		player, ThrowOpponentSP( player ), missile.GetOwner( ), point, velocity, ThrowAnglesSP( player ).ToForward( ),
+		player.spawnArgs.GetInt( "saber_defense" ), moves ? moves->Current( ) : jkx::LS_READY, moves != NULL,
+		player.spawnArgs.GetBool( "saber_inflight" ), false );
 	missile.RedirectForceMissile( player, outgoing, speed );
 	if ( thermal ) {
 		thermal->StartFlightSP( gameLocal.time - 10 );

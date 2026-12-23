@@ -113,10 +113,13 @@ bool idPlayer::SetObjective( const char *id, int action ) {
 	spawnArgs.SetInt( key, state );
 	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( id, "LIGHTSIDE_OBJ" ) ) {
 		// Raven's Q3_SetObjective checks allegiance only when this command
-		// fails LIGHTSIDE_OBJ. Publishing status alone leaves that transition pending.
+		// fails LIGHTSIDE_OBJ. A bulk failure or display change only publishes status.
 		// Q3_GetFloat exposes the status independent of datapad visibility.
 		const int status = ( state & jkx::OBJECTIVE_FAILED ) ? 2 : ( state & jkx::OBJECTIVE_COMPLETE ) ? 1 : 0;
 		spawnArgs.SetInt( "obj_alignment", status );
+		if ( action == jkx::OBJECTIVE_FAIL ) {
+			jkx::CheckPlayerDarkSideJK3( *this );
+		}
 	}
 	spawnArgs.SetBool( "obj_initialized", true );
 	RefreshObjectives( );
