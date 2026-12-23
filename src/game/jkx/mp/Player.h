@@ -155,6 +155,8 @@ public:
 	static void LoadDeferredPlayers( );
 	static void LoadDeferredAfterAddBot( const char *name );
 	static void SetSaberSession( int slot, const idEntity *previous );
+	static void SaveDuelSession( int slot );
+	static void RestoreDuelSession( int slot );
 	void ScoreboardFrame( bool visible );
 	int				  duelLosses = 0;
 	jkxBoltPrediction predictedBolts;

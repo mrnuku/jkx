@@ -2478,6 +2478,49 @@ static bool WriteScreenShake( mapWriter_t &out, const entityView_t &entities, in
 	return true;
 }
 
+// FindIntermissionPoint uses the first generic camera. Preserve its unadjusted
+// pose and leave G_PickTarget's random choice to each spectator spawn.
+static bool WriteSpectatorStart( mapWriter_t &out, const entityView_t &entities ) {
+	for ( int i = 1; i < entities.Count( ); ++i ) {
+		const entityString_t *type = entities.LastField( i, "classname" );
+		if ( !type || !entities.Equal( *type, "info_player_intermission" ) ) {
+			continue;
+		}
+		float origin[ 3 ] = { };
+		float angles[ 3 ] = { };
+		bool  found;
+		if ( !entities.Vector( i, "origin", origin, found ) || !SourceAngles( entities, i, angles ) ) {
+			return false;
+		}
+		out.VectorKey( "spectator_origin", origin );
+		out.VectorKey( "spectator_angles", angles );
+		int					  count	 = 0;
+		const entityString_t *target = entities.LastField( i, "target" );
+		if ( target && target->length ) {
+			for ( int j = 1; j < entities.Count( ); ++j ) {
+				const entityString_t *name = entities.LastField( j, "targetname" );
+				if ( !name || name->length != target->length ||
+					 idStr::Icmpn( entities.StringData( *name ), entities.StringData( *target ), name->length ) ) {
+					continue;
+				}
+				float point[ 3 ] = { };
+				if ( !entities.Vector( j, "origin", point, found ) ) {
+					return false;
+				}
+				char key[ 48 ];
+				++count;
+				idStr::snPrintf( key, sizeof( key ), "spectator_target_origin_%d", count );
+				out.VectorKey( key, point );
+			}
+		}
+		out.Text( "\"spectator_target_count\" \"" );
+		out.Integer( count );
+		out.Text( "\"\n" );
+		break;
+	}
+	return true;
+}
+
 // SP_target_interest consumes the point during spawn. Keep its map order
 // without spawning a solid or a persistent gameplay entity for it.
 static bool WriteInterestPoints( mapWriter_t &out, const entityView_t &entities ) {
@@ -3243,7 +3286,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				}
 			}
 		}
-		if ( ( !settings.multiplayerArena && !WriteInterestPoints( out, *settings.entities ) ) ||
+		if ( ( settings.multiplayerArena && !WriteSpectatorStart( out, *settings.entities ) ) ||
+			 ( !settings.multiplayerArena && !WriteInterestPoints( out, *settings.entities ) ) ||
 			 !WriteWorldLightStyles( out, *settings.entities ) || !WriteWeather( out, bsp, settings ) ||
 			 !WriteWeatherMarkers( out, bsp, model, settings ) ) {
 			if ( report.error == MAP_OK ) {

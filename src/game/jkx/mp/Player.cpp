@@ -72,6 +72,7 @@
 #include "BodyQueue.h"
 #include "Corpse.h"
 #include "DamageContact.h"
+#include "DuelSession.h"
 #include "ThrownContact.h"
 #include "Damage.h"
 #include "PlayerDefinition.h"
@@ -574,6 +575,46 @@ static void ClearBodyShot( idDict &args ) {
 // Server-only handoff between player entities. No pointers or predicted inputs
 // cross a map load. A dropped client loses its entry before the slot can be reused.
 static jkx::saberSession_t saberSessions[ MAX_CLIENTS ];
+static jkx::duelSession_t  duelSessions[ MAX_CLIENTS ];
+
+void jkxMultiplayerPlayer::SaveDuelSession( int slot ) {
+	if ( slot < 0 || slot >= MAX_CLIENTS || !gameLocal.isServer || gameLocal.gameType != GAME_DUEL ||
+		 !gameLocal.mpGame.IsInGame( slot ) || !gameLocal.mpGame.GetGameState( ) ||
+		 gameLocal.mpGame.IsManagedMatch( ) || botManager.IsBot( slot ) || duelSessions[ slot ].pending ) {
+		return;
+	}
+	const idEntity *entity = gameLocal.entities[ slot ];
+	if ( !entity || !entity->IsType( jkxMultiplayerPlayer::Type ) ) {
+		return;
+	}
+	const rvDuelGameState	   *duel   = static_cast<const rvDuelGameState *>( gameLocal.mpGame.GetGameState( ) );
+	const jkxMultiplayerPlayer *player = static_cast<const jkxMultiplayerPlayer *>( entity );
+	duelSessions[ slot ]			   = { saberSessions[ slot ], gameLocal.mpGame.GetWins( slot ), player->duelLosses,
+										   duel->GetDuelTeam( slot ), true };
+}
+
+void jkxMultiplayerPlayer::RestoreDuelSession( int slot ) {
+	if ( slot < 0 || slot >= MAX_CLIENTS || !duelSessions[ slot ].pending ) {
+		return;
+	}
+	jkx::duelSession_t &saved  = duelSessions[ slot ];
+	const bool			same   = saved.Take( cvarSystem->GetCVarInteger( "net_serverRunId" ), gameLocal.GameVariant( ),
+											 gameLocal.gameType, rvDuelGameState::PowerDuel( ) );
+	idEntity		   *entity = gameLocal.entities[ slot ];
+	if ( !entity || !entity->IsType( jkxMultiplayerPlayer::Type ) || botManager.IsBot( slot ) ) {
+		return;
+	}
+	jkxMultiplayerPlayer *player = static_cast<jkxMultiplayerPlayer *>( entity );
+	if ( !same || gameLocal.gameType != GAME_DUEL || gameLocal.mpGame.IsManagedMatch( ) ) {
+		player->duelLosses = 0;
+		return;
+	}
+	gameLocal.mpGame.SetPlayerWin( player, saved.wins );
+	player->duelLosses = saved.losses;
+	if ( gameLocal.mpGame.GetGameState( ) ) {
+		static_cast<rvDuelGameState *>( gameLocal.mpGame.GetGameState( ) )->RestoreDuelTeam( slot, saved.role );
+	}
+}
 
 void jkxMultiplayerPlayer::SetSaberSession( int slot, const idEntity *previous ) {
 	if ( slot < 0 || slot >= MAX_CLIENTS ) {
@@ -581,8 +622,10 @@ void jkxMultiplayerPlayer::SetSaberSession( int slot, const idEntity *previous )
 	}
 	if ( !previous || !previous->IsType( jkxMultiplayerPlayer::Type ) || botManager.IsBot( slot ) ) {
 		saberSessions[ slot ] = jkx::saberSession_t( );
+		duelSessions[ slot ]  = jkx::duelSession_t( );
 		return;
 	}
+	SaveDuelSession( slot );
 	const jkxMultiplayerPlayer *player = static_cast<const jkxMultiplayerPlayer *>( previous );
 	saberSessions[ slot ].saberLevel   = player->SaberStyle( );
 }

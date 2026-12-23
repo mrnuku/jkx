@@ -57,6 +57,13 @@ public:
 	jkx::duelTeam_t GetDuelTeam( int slot ) const {
 		return slot >= 0 && slot < MAX_CLIENTS ? duelTeam[ slot ] : jkx::duelTeam_t::UNASSIGNED;
 	}
+
+	void RestoreDuelTeam( int slot, jkx::duelTeam_t role ) {
+		// A retained role is not a switch request. No suicide, record reset or debounce.
+		if ( PowerDuel( ) && slot >= 0 && slot < MAX_CLIENTS && !IsContender( slot ) ) {
+			duelTeam[ slot ] = role;
+		}
+	}
 	virtual void PlayerDeath( idPlayer *dead, idPlayer *killer );
 
 	bool PowerDuelOver( ) const {

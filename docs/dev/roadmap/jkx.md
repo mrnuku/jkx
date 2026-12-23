@@ -608,7 +608,7 @@ Close a milestone only when each applicable outcome is implemented or has a conc
 
 | Milestone | `modes.` responsibilities | Observable check |
 |---|---|---|
-| **D0** Session identity | `match-identity`, `session`, `spectator-start`, `spectator-follow` | Bind roles to the correct client across reconnect and spectator switches. |
+| **D0** Session identity | `match-identity`, `session`, `spectator-start`, `spectator-follow` | [D0 session identity](../jkx-modes-source-inventory.md#d0-session-identity) covers native map identity, arena spectator placement, voluntary follow and retained duel records. Recheck team aliases and leadership at D1, queue and role rotation at D5 and Siege membership at D8. |
 | **D1** Spawns and teams | `initial-start`, `outcast-ffa-starts`, `academy-ffa-starts`, `team-change`, `auto-team`, `team-spawn`, `force-team-eligibility` | Compare legal starts, team assignment and loadouts through respawn. |
 | **D2** Results | `scoring`, `rank-refresh`, `suicide`, `exit`, `intermission-ready`, `intermission-camera`, `intermission-pose`, `map-rotation` | Check ties, attribution, readiness and a single map transition, including SP consumers. |
 | **D3** Communication | `chat`, `voice-command`, `team-leader`, `team-status`, `team-task` | Verify recipient scope, leader changes and team orders. |

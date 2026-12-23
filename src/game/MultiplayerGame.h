@@ -669,6 +669,7 @@ public:
 	// Resolve both current slot-generation bindings on every attempt.  This is
 	// the authoritative camera gate; recipient views are discovery data only.
 	bool			CanSpectatorFollow( int observerSlot, int targetSlot ) const;
+	bool EnterArenaFollow( idPlayer *player );
 	// openQ4: the casual caster role (g_casterAccess). Returns the notice for the requester.
 	const char *	ServerRequestCasterRole( int clientNum, bool enabled );
 	bool			IsCasualCaster( int clientNum ) const { return clientNum >= 0 && clientNum < MAX_CLIENTS && casualCaster[ clientNum ]; }
@@ -2288,6 +2289,7 @@ private:
 	// called during normal gameplay for death -> respawn cycles
 	// and for a spectator who want back in the game (see param)
 	void			CheckRespawns( idPlayer *spectator = NULL );
+	void StartVoluntarySpectate( idPlayer *player );
 	// puts a spectating player's camera on a living team mate, if they have not
 	// already picked one themselves
 	void			FollowTeamMate( idPlayer *p );

@@ -2,6 +2,9 @@
 
 ## Campaign movement and multiplayer
 
+- Newly converted multiplayer arenas use the original spectator camera when available. In casual matches, use `follow <player>` to switch to spectating and `follow` to return to free flight.
+- Casual Duel players retain their records through compatible restarts. Academy also retains Power Duel roles.
+
 - In Academy multiplayer the Lambda shuttle can carry four passengers. The first remaining passenger takes over when the pilot exits.
 
 - Releasing the trigger during a multiplayer timeout now stops automatic fire when play resumes.

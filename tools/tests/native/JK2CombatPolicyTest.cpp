@@ -13,6 +13,7 @@
 #include "R5MountTest.inl"
 #include "RemotePoseTest.inl"
 #include "src/game/jkx/mp/Seeing.h"
+#include "src/game/jkx/mp/Spectator.h"
 static_assert( !jkx::SightDepthMP( 1 ) && jkx::SightDepthMP( 2 ) );
 static_assert( jkx::SightAuraMP( false, false, true, false, false ) == jkx::auraMP_t::Yellow );
 static_assert( jkx::SightAuraMP( true, false, false, true, false ) == jkx::auraMP_t::Blue );
@@ -253,6 +254,27 @@ static_assert( jkx::BinaryReturnTime( false, true, 2000, 0, false ) == 100 );
 static_assert( jkx::BinaryReturnTime( false, true, -1000, 0, false ) == -1 );
 static_assert( jkx::BinaryReverseTime( 1100, 400, 150 ) == 850 );
 static_assert( jkx::BinaryReverseTime( 1100, 400, 450 ) == 1100 );
+static_assert( jkx::SpectatorTargetCount( -1 ) == 0 );
+static_assert( jkx::SpectatorTargetCount( 33 ) == 32 );
+
+static constexpr bool SpectatorStartsMP( ) {
+	jkx::spectatorStarts_t starts = { };
+	starts.Add( 0, 3.0f );
+	if ( starts.Choices( ) != 1 ) {
+		return false;
+	}
+	starts.Add( 1, 3.0f );
+	starts.Add( 2, 5.0f );
+	if ( starts.Choices( ) != 1 || starts.indices[ 0 ] != 2 || starts.indices[ 1 ] != 0 || starts.indices[ 2 ] != 1 ) {
+		return false;
+	}
+	for ( int i = 3; i <= 130; ++i ) {
+		starts.Add( i, float( i + 10 ) );
+	}
+	return starts.Choices( ) == 64 && starts.indices[ 0 ] == 130 && starts.indices[ 127 ] == 3;
+}
+
+static_assert( SpectatorStartsMP( ) );
 static_assert( jkx::SpectatorDoorContact( 255, 255, false, false ) );
 static_assert( !jkx::SpectatorDoorContact( 0, 255, false, false ) );
 static_assert( !jkx::SpectatorDoorContact( 255, 255, true, false ) );
@@ -2107,6 +2129,7 @@ static_assert( jkx::TauntNumberMP( jkx::handExtend_t::ForceGetup ) == -1 );
 static_assert( jkx::TauntNumberMP( jkx::handExtend_t::CounterPush ) == -1 );
 #include "src/game/jkx/jk3mp/Telepathy.h"
 #include "src/game/jkx/mp/Seeing.h"
+#include "src/game/jkx/mp/Spectator.h"
 #include "src/game/jkx/mp/DeathPose.h"
 #include "src/game/jkx/jk3mp/Arm.h"
 
@@ -5767,3 +5790,4 @@ static_assert( !jkx::ClientWorldEffects( true, false, true ) );
 #include "CommandSubjectTest.inl"
 #include "ForceStatsTest.inl"
 #include "WeaponStatsTest.inl"
+#include "D0SessionTest.inl"

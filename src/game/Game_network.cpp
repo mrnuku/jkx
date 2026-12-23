@@ -573,6 +573,7 @@ void idGameLocal::ServerClientBegin( int clientNum, bool isBot, const char* botN
 
 	// spawn the player
 	SpawnPlayer( clientNum, isBot, botName );
+	jkxMultiplayerPlayer::RestoreDuelSession( clientNum );
 	if ( clientNum == localClientNum ) {
 		mpGame.EnterGame( clientNum );
 	}
