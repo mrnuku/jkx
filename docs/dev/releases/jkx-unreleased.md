@@ -2,6 +2,9 @@
 
 ## Campaign movement and multiplayer
 
+- Multiplayer spectators get smoother follow views. Force Sight now shows eligible players through walls. Set `cg_auraShell 0` to hide the aura.
+- Academy multiplayer aims the dynamic crosshair at animated models. Set `cg_dynamicCrosshairPrecision 0` to use bounding boxes or `cg_dynamicCrosshair 0` for a fixed crosshair.
+
 - Multiplayer corrections now replay saber choices and trigger touches. Academy restores first-person rocket and concussion kick. Landing sounds play once per impact. Refresh Outcast movement audio for the added impact samples.
 - On spectator-enabled JK servers, `g_timeouttospec` moves players to spectators after 70 seconds without a fresh command. Use zero to disable it. Holding a direction still counts as sending commands.
 - Short teleports and airborne crouch changes in both campaigns reset the view and attached models together.
