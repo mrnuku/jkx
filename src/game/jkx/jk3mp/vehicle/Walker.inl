@@ -1,0 +1,28 @@
+#include "Walker.h"
+#include "../../vehicle/Movement.h"
+#include "../../vehicle/WalkerPose.h"
+
+void jkxMount::ProcessWalkerJK3MP( const rvVehiclePosition &seat ) {
+	const float seconds		 = MS2SEC( gameLocal.GetMSec( ) );
+	const float timeModifier = seconds * 60.0f;
+	const float maximum		 = spawnArgs.GetFloat( "veh_speedMax" );
+	const float turning		 = spawnArgs.GetFloat( "veh_turningSpeed" );
+	const bool	walking		 = !( seat.mInputCmd.buttons & BUTTON_RUN );
+	// Both server Update and predicted PMove orient before processing throttle.
+	const float arc = seat.mInputAngles.yaw - viewAngles.yaw;
+	viewAngles.yaw = idMath::AngleNormalize180( viewAngles.yaw +
+												jkx::WalkerYawStepJK3MP( arc, speed, maximum, turning, timeModifier ) );
+	viewAngles.pitch = seat.mInputAngles.pitch;
+	viewAxis		 = jkx::WalkerPoseJK3( animator, viewAngles );
+	speed			 = jkx::VehicleSpeedJK3(
+		speed, seat.mInputCmd.forwardmove, spawnArgs.GetFloat( "veh_acceleration" ) * timeModifier,
+		spawnArgs.GetFloat( "veh_decelIdle" ) * timeModifier, spawnArgs.GetFloat( "veh_speedIdle" ),
+		spawnArgs.GetFloat( "veh_speedMin" ), walking ? maximum * 0.275f : maximum );
+	if ( health <= 0 ) {
+		speed = 0.0f;
+	} else {
+		jkx::WalkerGaitJK3( animator, speed, maximum, walking, HasDrivers( ) );
+	}
+	physicsObj.UseFlyMove( false );
+	physicsObj.SetDelta( viewAxis[ 0 ] * speed * seconds );
+}

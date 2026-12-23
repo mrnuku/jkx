@@ -13168,6 +13168,9 @@ bool idPlayer::EnterVehicle( idEntity* vehicle ) {
 		const rvVehicle *entered = vehicleController.GetVehicle();
 		const bool		 mount	 = entered && entered->IsType( jkxMount::Type );
 		const bool		 walker	 = mount && entered->spawnArgs.GetBool( "legacy_walker" );
+		if ( mount && static_cast<const jkxMount *>( entered )->ConfiguredWalker( ) ) {
+			spawnArgs.SetInt( "useTime", 250 );
+		}
 		if ( walker ) {
 			SetViewAngles( idAngles( 0, entered->GetAxis( )[ 0 ].ToYaw( ), 0 ) );
 			// The native seat hides the existing character and supplies both
@@ -15943,15 +15946,17 @@ void idPlayer::Think( void ) {
 			jkxMultiplayerPlayer *pilot = static_cast<jkxMultiplayerPlayer *>( this );
 			if ( jkxMount *mount = pilot->CurrentMountJK3MP( ) ) {
 				UpdateViewAngles( );
+				mount->LimitWalkerView( *this );
 				pilot->MountCommandJK3MP( *mount, usercmd );
 			}
 		}
 		if ( !gameLocal.isMultiplayer && mounted && mounted->IsType( jkxMount::Type ) &&
-			 mounted->spawnArgs.GetBool( "legacy_walker" ) ) {
-			// TryUse and jump both open the hatch immediately when clear.
-			// Never queue Q4's delayed jump eject after a blocked attempt.
-			const bool jump = usercmd.upmove > 0;
-			if ( jump ) {
+			 !idStr::Icmp( mounted->spawnArgs.GetString( "veh_type" ), "VH_WALKER" ) ) {
+			static_cast<const jkxMount *>( mounted )->LimitWalkerView( *this );
+			// Only the legacy player swap allows jumping through the hatch.
+			// Do not queue Q4's delayed jump eject for either walker.
+			const bool jump = usercmd.upmove > 0 && mounted->spawnArgs.GetBool( "legacy_walker" );
+			if ( usercmd.upmove > 0 ) {
 				usercmd.upmove = 0;
 			}
 			if ( gameLocal.isNewFrame && !gameLocal.inCinematic && !privateCameraView && !gameLocal.GetCamera( ) &&
@@ -22396,11 +22401,15 @@ void idPlayer::LocalClientPredictionThink( void ) {
 		jkxMount *mount = pilot ? pilot->CurrentMountJK3MP( ) : NULL;
 		if ( mount ) {
 			UpdateViewAngles( );
+			mount->LimitWalkerView( *this );
 			pilot->MountCommandJK3MP( *mount, usercmd );
 		}
 		// Follow cameras share this path without owning the pilot command.
 		if ( !mount || IsLocalClient( ) ) {
 			vehicleController.SetInput( usercmd, viewAngles );
+			if ( mount ) {
+				mount->PredictWalkerJK3MP( );
+			}
 		}
 
 		// calculate the exact bobbed view position, which is used to

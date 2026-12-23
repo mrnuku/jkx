@@ -6,6 +6,9 @@ public:
 	CLASS_PROTOTYPE( jkxMount );
 	~jkxMount( ) override;
 	void Spawn( );
+	bool ConfiguredWalker( ) const;
+	void LimitWalkerView( idPlayer &pilot ) const;
+	void PredictWalkerJK3MP( );
 	bool OwnsSeatMP( const idActor &driver ) const;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
@@ -79,9 +82,11 @@ private:
 	jkxMount *AnimalUpdateLeader( );
 	void AnimalDefault( );
 	bool StrafeRam( int rightMove, bool flying );
+	void UpdateDriverATST( idActor &driver, int buttons, const idVec3 &aim );
 	bool FireATST( idEntity *owner, int index, const idVec3 &aim );
 	bool LaunchShot( idEntity *owner, int index, const char *name, const idVec3 &direction, const idVec3 *target,
 					 idVec3 &muzzle );
+	void ProcessWalkerJK3MP( const rvVehiclePosition &seat );
 	void ProcessMoveCommandsJK3( const rvVehiclePosition &seat );
 	// Same physics step only. Monster slide callbacks receive velocity after clipping.
 	idVec3 approachVelocity = vec3_origin;
