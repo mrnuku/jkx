@@ -224,7 +224,8 @@ def check_messages() -> None:
     require("UsesRecord( player )" in resolve and "TeamInfoFromEntity( player, entry );" in resolve,
             "a row is the server's record when there is one for it and the player's own entity otherwise")
     require("gameLocal.isClient" in uses and "( local->wantSpectate || player->team == local->team )" in uses
-            and "!gameLocal.IsServerDemoPlaying()" in uses and "MPTeamInfoFresh(" in uses,
+            and "!gameLocal.IsServerDemoPlaying()" in uses.replace("( )", "()") and "MPTeamInfoFresh(" in uses
+            and "TeamStatusVisibleMP( local, player )" in uses and "TeamStatusVisibleMP(" in resolve,
             "a record is used only while fresh and for the viewer's own side, or by someone who chose to watch; "
             "a server and a demo read the players directly")
 
