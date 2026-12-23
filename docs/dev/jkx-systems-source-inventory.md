@@ -1138,3 +1138,9 @@ Release through 812c9bc98 includes 063fd3342 and 70769b861. Linked and staged ga
 Combat policy, saber sweep, Raven text, native RBSP and both retail score inputs passed. Compile-time checks include exact 350/1200 caption cutoffs, attack and item input after the death hold, disabled and enabled respawn deadlines, the Power Duel override and fractional rebound carry. The score fixtures resolved 26 Outcast and 24 Academy profiles. This batch did not exercise live audio, save restoration or connected play.
 
 For the grouped Vulkan run, check campaign voice overrides with the subtitle preference on and off, moving drops across gravity boundaries and save between limb contacts. On both servers trace dead input across reconnect, fall flags and duel suicide. Compare Academy wound timing on authority and replay after a setting change. Keep configuration and trajectory outcomes partial.
+
+## G0 arena world settings
+
+SP_worldspawn in the two multiplayer releases (85f5846 CODE-mp/game/g_spawn.c:789 and d71d53e8 codemp/game/g_spawn.c:1328) reads enableDust and enableBreath with zero defaults. The converter keeps explicit numeric values only on arena worldspawn. Both arena load paths apply the defaults before seeding tracked settings. LocalMapRestart repeats them only for a global restart. An individual instance must leave the other matches alone. Campaign gravity, autosaves, pickups, shader remaps and break effects still use their earlier paths.
+
+These registrations do not justify adding a visual effect. Outcast cg_players.c comments out CG_DustTrail and neither release consumes the breath toggle for live puffs. Check an authored on/off pair through native conversion and follow a full restart with an unmarked map. Change tracking is a separate G_UpdateCvars decision.

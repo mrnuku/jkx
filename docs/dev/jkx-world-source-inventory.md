@@ -4799,3 +4799,5 @@ The [R2 client prediction review](jkx-network-source-inventory.md#r2-predicted-t
 Both arena and campaign effect imports consume [ordered media values](jkx-systems-source-inventory.md#g1-spawn-fields-and-property-lists). Stage capacities and playback decisions are unchanged. Score lookups use only the first value.
 
 See [G2 campaign rebound clock](jkx-systems-source-inventory.md#g2-campaign-rebound-clock) for moving drops, gravity changes and the saved limb contact interval.
+
+See [G0 arena world settings](jkx-systems-source-inventory.md#g0-arena-world-settings) for worldspawn defaults and unchanged campaign and instance paths.

@@ -896,7 +896,8 @@ static void TestEntities( ) {
 		   "source start identity/pose changed" );
 	Check( strstr( mapText, "\"classname\" \"info_player_start\"" ) != NULL, "single-player spawn lost" );
 	const char mixed[] =
-		"{ classname worldspawn gravity 625 tier_storyinfo 0 }\n{ classname info_player_start spawnflags 65 }\n"
+		"{ classname worldspawn gravity 625 tier_storyinfo 0 enableDust 1 enableBreath 0 }\n"
+		"{ classname info_player_start spawnflags 65 }\n"
 		"{ classname info_player_deathmatch nobots 1 }\n{ classname info_player_duel nohumans 1 }\n"
 		"{ classname info_player_duel1 }\n{ classname info_player_duel2 }\n"
 		"{ classname team_CTF_redplayer }\n{ classname team_CTF_bluespawn }\n{ classname "
@@ -1253,6 +1254,12 @@ static void TestEntities( ) {
 	Check( strstr( academyEntry, gravityKey ) && strstr( outcastEntry, gravityKey ) &&
 			   strstr( arenaText, gravityKey ) && strstr( academyText, gravityKey ),
 		   "authored gravity lost in campaign or arena worldspawn" );
+	const char *arenaSwitches[] = { "\"enableDust\" \"1\"", "\"enableBreath\" \"0\"" };
+	for ( const char *key : arenaSwitches ) {
+		Check( strstr( arenaText, key ) && strstr( academyText, key ) && !strstr( academyEntry, key ) &&
+				   !strstr( outcastEntry, key ),
+			   "arena weather setting lost or leaked into campaign" );
+	}
 	Check( !strstr( academyText, "\"keep_prev\"" ), "Campaign shield policy leaked into multiplayer" );
 	Check( !strstr( academyText, "\"source_targetname\" \"entry\"" ), "Campaign entry leaked into Academy arena" );
 	Check( strstr( academyText, "\"team\" \"marine\"\n\"arena_start\" \"info_player_siegeteam1\"" ) &&

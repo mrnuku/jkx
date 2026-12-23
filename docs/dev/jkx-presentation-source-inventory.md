@@ -6632,3 +6632,5 @@ The viewed player supplies the Force Sight rank and team colors. The receiving c
 ### G0 campaign voice text
 
 [Voice eligibility](jkx-systems-source-inventory.md#g0-campaign-dialogue-filter) is evaluated at cue start. UI preference, audio playback, lip cues and task duration remain independent. Check distance, broadcast, camera and skip boundaries.
+
+See [G0 arena world settings](jkx-systems-source-inventory.md#g0-arena-world-settings) for worldspawn defaults and unchanged campaign and instance paths.

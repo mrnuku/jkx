@@ -3137,6 +3137,23 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Scalar( gravity );
 			out.Text( "\"\n" );
 		}
+		if ( settings.multiplayerArena && settings.entities ) {
+			const char *const switches[] = { "enableDust", "enableBreath" };
+			for ( const char *key : switches ) {
+				float value = 0.0f;
+				if ( !settings.entities->Scalar( 0, key, value, found ) ) {
+					report.error = MAP_BAD_INPUT;
+					return false;
+				}
+				if ( found ) {
+					out.Text( "\"" );
+					out.Text( key );
+					out.Text( "\" \"" );
+					out.Scalar( value );
+					out.Text( "\"\n" );
+				}
+			}
+		}
 		if ( !settings.multiplayerArena && settings.jk2PlayerDefinition != NULL ) {
 			out.Text( "\"player\" \"" );
 			out.Text( settings.jk2PlayerDefinition );

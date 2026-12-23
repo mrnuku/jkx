@@ -2655,7 +2655,7 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 		mapGravityCvar	 = &gravityCvar;
 		if ( isMultiplayer ) {
 			jkx::BeginArenaPhysicsSettings( );
-			jkx::SetArenaGravity( mission );
+			jkx::SetArenaWorldSettings( mission );
 		} else {
 			gravityBeforeMap = gravityCvar.GetString( );
 			gravityCvar.SetFloat( mission.GetFloat( "gravity", "800" ) );
@@ -2822,7 +2822,7 @@ void idGameLocal::LocalMapRestart( int instance ) {
 	// A full arena restart runs SP_worldspawn again in both MP games.
 	// An individual tournament instance shares gravity with ongoing matches.
 	if ( instance == -1 && isMultiplayer && gameTitle != jkx::TITLE_UNSET ) {
-		jkx::SetArenaGravity( mapFile->GetEntity( 0 )->epairs );
+		jkx::SetArenaWorldSettings( mapFile->GetEntity( 0 )->epairs );
 		gravity.Set( 0, 0, -g_mp_gravity.GetFloat( ) );
 	}
 
