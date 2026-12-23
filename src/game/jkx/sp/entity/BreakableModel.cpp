@@ -295,7 +295,7 @@ void jkxBreakableModel::Damage( idEntity *inflictor, idEntity *attacker, const i
 								float damageScale, int location ) {
 	if ( jkx::ModelClass( *this, "misc_model_cargo_small" ) ) {
 		const idDict *damage = gameLocal.FindEntityDefDict( damageDefName, false );
-		if ( !damage || !damage->GetBool( "filter_heavy" ) ) {
+		if ( spawnArgs.GetBool( "heavy_weapon_only", "1" ) && ( !damage || !damage->GetBool( "filter_heavy" ) ) ) {
 			return;
 		}
 	} else if ( !jkx::ModelClass( *this, "object_cargo_barrel1" ) && !jkx::BreakableAttacker( *this, attacker ) ) {

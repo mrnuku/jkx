@@ -214,7 +214,7 @@ void jkxFlyby::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 	if ( !jkx::BreakableAttacker( *this, attacker ) ) {
 		return;
 	}
-	if ( mode == jkx::flyby_t::BOMBER ) {
+	if ( mode == jkx::flyby_t::BOMBER && spawnArgs.GetBool( "heavy_weapon_only", "1" ) ) {
 		const idDict *damageDef = gameLocal.FindEntityDefDict( damageDefName, false );
 		if ( !damageDef || !damageDef->GetBool( "filter_heavy" ) ) {
 			return;

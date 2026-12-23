@@ -406,6 +406,7 @@ protected:
 	bool DoDormantTests( ) override;
 	virtual bool UsesDefaultSleep( ) const;
 	bool ActivateBehaviorSlot( const char *key );
+	void CheckAttackScript( );
 	void ActivatePainBehavior( idEntity *attacker ) override;
 	void UpdateFleeOrder( );
 	virtual bool CheckSurrender( );

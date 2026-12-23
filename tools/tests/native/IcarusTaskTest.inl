@@ -251,3 +251,60 @@ static void TestIcarusMovementOrders( ) {
 		}
 	}
 }
+
+static void TestIcarusCombatOrders( ) {
+	using namespace ravenIcarus;
+	unsigned char	  bytes[ 2048 ]		= { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	unsigned char	  childBytes[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int				  childEnd			= AddIcarusRunFixtureText( childBytes, 8, ID_USE, "shot" );
+	int				  offset			= 8;
+	const char *const fields[][ 2 ] = { { "SET_ATTACKSCRIPT", "scenes/end" }, { "SET_LOCKED_ENEMY", "true" },
+										{ "SET_INVINCIBLE", "true" },		  { "SET_NOTARGET", "false" },
+										{ "SET_DONTFIRE", "true" },			  { "SET_CLEAN_DAMAGING_ENTS", "false" },
+										{ "SET_ATTACKSCRIPT", "NULL" } };
+	for ( const char *const( &pair )[ 2 ] : fields ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+		offset = AddCameraFixtureText( bytes, offset, pair[ 0 ] );
+		offset = AddCameraFixtureText( bytes, offset, pair[ 1 ] );
+	}
+	offset			   = AddIcarusRunFixtureText( bytes, offset, ID_KILL, "enemy" );
+	offset			   = AddIcarusRunFixtureText( bytes, offset, ID_REMOVE, "group" );
+	const int arenaEnd = offset;
+	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+	offset			   = AddCameraFixtureText( bytes, offset, "SET_SHIELDED" );
+	offset			   = AddCameraFixtureText( bytes, offset, "true" );
+	for ( int i = 0; i < 3; ++i ) {
+		const bool			arena = i == 2;
+		icarusView_t		view;
+		icarusTranslation_t result;
+		char				failure[ 512 ];
+		uint64_t			work  = 100000;
+		icarusRunFixture_t	child = { childBytes, childEnd, 0 };
+		testFile_t			file;
+		Check( view.Open( bytes, arena ? arenaEnd : offset, bspSettings_t( ), i != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "orders", &file, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+			   "combat order translation" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		const char *bind   = strstr( script, "owner.setKey( \"attack_function\", \"" );
+		const char *clear  = strstr( script, "owner.setKey( \"attack_function\", \"\" )" );
+		const char *kill   = strstr( script, "owner.jkxKill( \"enemy\"" );
+		const char *remove = strstr( script, "owner.removeNamedTarget( \"group\"" );
+		Check( child.loads == 1 && bind && clear && kill && remove && bind < clear && clear < kill && kill < remove &&
+				   strstr( script, "owner.jkxSetScriptActorValue( \"SET_NOTARGET\", 0 )" ),
+			   "combat callback binding or victim order" );
+		if ( arena ) {
+			Check( strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_DONTFIRE" ) &&
+					   strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_INVINCIBLE" ) &&
+					   strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_CLEAN_DAMAGING_ENTS" ) &&
+					   !strstr( script, "owner.jkxCleanDamagingEnts()" ),
+				   "campaign combat mutations escaped to the arena" );
+		} else {
+			Check( strstr( script, "owner.jkxCleanDamagingEnts()" ) &&
+					   strstr( script, "owner.jkxSetScriptActorValue( \"SET_SHIELDED\", 1 )" ) &&
+					   strstr( script, "owner.jkxSetActor( \"SET_DONTFIRE\", 1 )" ),
+				   "campaign combat setter lost" );
+		}
+	}
+}

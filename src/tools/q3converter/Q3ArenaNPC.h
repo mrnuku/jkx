@@ -325,9 +325,10 @@ constexpr arenaNPC_t ArenaStormTrooper( int flags, bool officer ) {
 // Swamp troopers, Tuskens and Noghri preserve an explicit NPC_type.
 // G_ActivateBehavior recognizes behavior orders before looking up an IBI.
 // Keep that decision on the spawned actor, after its hull has settled.
-inline bool ArenaNPCScript( const entityView_t &entities, int entity, char ( &path )[ 512 ] ) {
+inline bool ArenaNPCScript( const entityView_t &entities, int entity, char ( &path )[ 512 ],
+							const char *field = "spawnscript" ) {
 	path[ 0 ]					= '\0';
-	const entityString_t *value = entities.Find( entity, "spawnscript" );
+	const entityString_t *value = entities.Find( entity, field );
 	if ( !value ) {
 		return true;
 	}

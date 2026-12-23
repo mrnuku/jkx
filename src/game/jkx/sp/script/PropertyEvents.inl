@@ -2,6 +2,8 @@
 #include "../../entity/Placement.h"
 #include "../../entity/TargetActions.h"
 #include "../../entity/Usable.h"
+#include "../../entity/IonCannon.h"
+#include "../entity/BreakableBrush.h"
 
 static bool CanSetUseProperty( const idEntity &receiver ) {
 	return gameLocal.world && jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) &&
@@ -128,10 +130,64 @@ void idEntity::Event_SetScriptActorValue( const char *field, float value ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
+	if ( !idStr::Icmp( field, "SET_NOTARGET" ) ) {
+		fl.notarget = value != 0.0f;
+		idThread::ReturnInt( 1 );
+		return;
+	}
 	if ( gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_NO_KNOCKBACK" ) ) {
 		fl.noknockback = value != 0.0f;
 		idThread::ReturnInt( 1 );
 		return;
+	}
+	if ( !gameLocal.isMultiplayer ) {
+		const bool enabled = value != 0.0f;
+		const bool player  = IsType( idPlayer::Type );
+		const bool npc	   = IsType( jkxNPC::Type );
+		const bool client  = player || npc;
+		bool	   handled = true;
+		if ( !idStr::Icmp( field, "SET_INVINCIBLE" ) || !idStr::Icmp( field, "SET_FORCE_INVINCIBLE" ) ) {
+			const bool force = !idStr::Icmp( field, "SET_FORCE_INVINCIBLE" );
+			if ( force && client ) {
+				spawnArgs.SetBool( "force_invincible", enabled );
+			}
+			if ( IsType( jkxBreakableBrush::Type ) && !force ) {
+				// Raven changes only the brush spawn flag, not FL_GODMODE.
+				const int flags = spawnArgs.GetInt( "q3_spawnflags" );
+				spawnArgs.SetInt( "q3_spawnflags", enabled ? flags | 1 : flags & ~1 );
+			} else if ( !force || client ) {
+				spawnArgs.SetBool( player ? "script_invincible" : "actor_invincible", enabled );
+			}
+		} else if ( !idStr::Icmp( field, "SET_DMG_BY_HEAVY_WEAP_ONLY" ) ) {
+			spawnArgs.SetBool( "heavy_weapon_only", enabled );
+		} else if ( !idStr::Icmp( field, "SET_SHIELDED" ) ) {
+			if ( IsType( jkxIonCannon::Type ) ) {
+				const int flags = spawnArgs.GetInt( "spawnflags" );
+				spawnArgs.SetInt( "spawnflags", enabled ? flags | 4 : flags & ~4 );
+			} else {
+				spawnArgs.SetBool( "sentry_shielded", enabled );
+			}
+		} else if ( !idStr::Icmp( field, "SET_NO_IMPACT_DAMAGE" ) ) {
+			spawnArgs.SetBool( "no_impact_damage", enabled );
+		} else if ( !idStr::Icmp( field, "SET_SHIELDS" ) ) {
+			if ( npc ) {
+				spawnArgs.SetBool( "npc_shields", enabled );
+			}
+		} else if ( !idStr::Icmp( field, "SET_DISMEMBERABLE" ) ) {
+			if ( client ) {
+				spawnArgs.SetBool( "dismembered", !enabled );
+			}
+		} else if ( !idStr::Icmp( field, "SET_VAMPIRE" ) ) {
+			if ( client ) {
+				spawnArgs.SetBool( "script_vampire", enabled );
+			}
+		} else {
+			handled = false;
+		}
+		if ( handled ) {
+			idThread::ReturnInt( 1 );
+			return;
+		}
 	}
 	if ( IsType( idPlayer::Type ) ) {
 		idThread::ReturnInt( static_cast<idPlayer *>( this )->SetScriptActorValue( field, value ) );

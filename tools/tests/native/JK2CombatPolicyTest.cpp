@@ -697,6 +697,16 @@ static_assert( jkx::RemovalCandidateJK3( 0, 3, true, false ) == 3 );
 #include "src/game/jkx/jk3mp/ForceRegen.h"
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
+#include "src/game/jkx/combat/ScriptDamage.h"
+static_assert( jkx::ScriptWeaponDamageSP( true, true, false, false, false ) );
+static_assert( !jkx::ScriptWeaponDamageSP( false, true, false, false, true ) );
+static_assert( jkx::ScriptWeaponDamageSP( false, true, false, true, false ) );
+static_assert( !jkx::ScriptWeaponDamageSP( false, true, true, true, false ) );
+static_assert( jkx::ScriptWeaponDamageSP( false, false, true, false, true ) );
+static_assert( !jkx::ScriptWeaponDamageSP( true, false, true, false, false ) );
+static_assert( jkx::ClearDismemberedSP( false, 4, false, true ) && !jkx::ClearDismemberedSP( true, 4, false, true ) );
+static_assert( jkx::ClearDismemberedSP( true, 11381138, false, true ) );
+static_assert( !jkx::ClearDismemberedSP( true, 3, true, false ) && jkx::ClearDismemberedSP( true, 3, true, true ) );
 #include "src/game/jkx/ai/Facing.h"
 #include "src/game/jkx/ai/Locomotion.h"
 static_assert( jkx::FacingExactSP( -0.01f, 0.01f ) );

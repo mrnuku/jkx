@@ -214,6 +214,7 @@ struct mapScriptRunner_t {
 	char				 actorAngerFunction[ 64 ];
 	char				  actorMindTrickFunction[ 64 ];
 	char				  actorDeathFunction[ 64 ];
+	char				  actorAttackFunction[ 64 ];
 	char				 actorUseFunction[ 64 ];
 	char				  actorPainFunction[ 64 ];
 	char				 actorNavParameter[ 64 ];

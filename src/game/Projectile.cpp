@@ -1306,8 +1306,13 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 	const bool forceField =
 		jk2 && ( ent->spawnArgs.GetBool( "forcefield" ) ||
 				 ( collision.c.material != NULL && ( collision.c.material->GetSurfaceFlags( ) & SURF_BOUNCE ) != 0 ) );
-	const bool sentryShield = jk2 && canDamage && ent->health > 0 && ent->spawnArgs.GetBool( "sentry_shielded" ) &&
-							  spawnArgs.GetBool( "shield_reflectable" );
+	const idDict *impactDamageDef =
+		damageDefName && damageDefName[ 0 ] ? gameLocal.FindEntityDefDict( damageDefName, false ) : NULL;
+	// FL_SHIELDED can also be toggled directly by a campaign script.
+	// Heavy missiles bypass ordinary shields, but not the ion cannon below.
+	const bool sentryShield = jk2 && ent->spawnArgs.GetBool( "sentry_shielded" ) &&
+							  spawnArgs.GetBool( "shield_reflectable" ) &&
+							  ( !impactDamageDef || !impactDamageDef->GetBool( "filter_heavy" ) );
 	const bool lightBolt	= IsType( jkxBoltProjectile::GetClassType( ) );
 	// G_MissileImpact checks the shielded ion cannon after the heavy-weapon
 	// exception, so even explosive shots reflect here.
@@ -1351,8 +1356,6 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		return false;
 	}
 
-	const idDict *impactDamageDef =
-		damageDefName && damageDefName[ 0 ] ? gameLocal.FindEntityDefDict( damageDefName, false ) : NULL;
 	const bool deferDeathImpulse =
 		canDamage && ent->health > 0 &&
 		( ( ent->IsType( idPlayer::Type ) && spawnArgs.GetBool( "death_only_player_impulse" ) ) ||

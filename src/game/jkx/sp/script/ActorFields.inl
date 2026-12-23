@@ -36,8 +36,23 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 		value		   = owner.GetPhysics( )->GetLinearVelocity( )[ axis ];
 	} else if ( !idStr::Icmp( name, "SET_NO_KNOCKBACK" ) ) {
 		value = owner.fl.noknockback ? 2048.0f : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_NOTARGET" ) ) {
+		value = owner.fl.notarget ? 32.0f : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_INVINCIBLE" ) ) {
+		const bool god = player && static_cast<idPlayer &>( owner ).godmode;
+		value		   = god || args.GetBool( player ? "script_invincible" : "actor_invincible" ) ? 16.0f : 0.0f;
 	} else if ( gameLocal.isMultiplayer ) {
 		return false;
+	} else if ( !idStr::Icmp( name, "SET_NO_IMPACT_DAMAGE" ) ) {
+		value = args.GetBool( "no_impact_damage" ) ? 524288.0f : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_UNDYING" ) ) {
+		value = args.GetBool( "script_undying" ) ? 16384.0f : 0.0f;
+	} else if ( ( player || npc ) && !idStr::Icmp( name, "SET_VAMPIRE" ) ) {
+		value = args.GetBool( "script_vampire" ) ? 1.0f : 0.0f;
+	} else if ( ( player || npc ) && !idStr::Icmp( name, "SET_FORCE_INVINCIBLE" ) ) {
+		value = args.GetBool( "force_invincible" ) ? 1.0f : 0.0f;
+	} else if ( ( player || npc ) && !idStr::Icmp( name, "SET_DISMEMBERABLE" ) ) {
+		value = args.GetBool( "dismembered" ) ? 0.0f : 1.0f;
 	} else if ( !idStr::Icmp( name, "SET_FRICTION" ) && ( npc || player ) ) {
 		value = args.GetFloat( "target_friction", "6" );
 	} else if ( ( player || npc ) && !idStr::Icmp( name, "SET_FORWARDMOVE" ) ) {
@@ -46,6 +61,15 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 		value = args.GetFloat( "forced_rightmove" );
 	} else if ( !npc ) {
 		return false;
+	} else if ( !idStr::Icmp( name, "SET_IGNOREPAIN" ) ) {
+		value = args.GetBool( "ignore_pain" ) ? 1.0f : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_SHIELDS" ) ) {
+		// Academy's getter falls through to SET_SABERACTIVE.
+		if ( owner.GetGameTitle( ) == jkx::GAME_JK3 ) {
+			value = args.GetBool( "saber_active" ) ? 1.0f : 0.0f;
+		} else {
+			value = args.GetBool( "npc_shields" ) ? 16384.0f : 0.0f;
+		}
 	} else if ( !idStr::Icmp( name, "SET_SHOT_SPACING" ) ) {
 		value = args.GetFloat( "burstSpacing" );
 	} else if ( !idStr::Icmp( name, "SET_NOAVOID" ) ) {

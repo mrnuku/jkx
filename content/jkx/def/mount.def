@@ -177,6 +177,7 @@ entityDef legacy_shot_rocket_hit {
 
 entityDef legacy_shot_rocket_splash {
 	"inherit" "emplaced_damage"
+	"filter_heavy" "0"
 	"damage" "130"
 	"radius" "200"
 }
@@ -245,6 +246,7 @@ entityDef legacy_shot_rocket_ai0_hit {
 
 entityDef legacy_shot_rocket_ai0_splash {
 	"inherit" "emplaced_damage"
+	"filter_heavy" "0"
 	"damage" "65"
 	"radius" "200"
 }
@@ -268,6 +270,7 @@ entityDef legacy_shot_rocket_ai1_hit {
 
 entityDef legacy_shot_rocket_ai1_splash {
 	"inherit" "emplaced_damage"
+	"filter_heavy" "0"
 	"damage" "65"
 	"radius" "200"
 }
@@ -291,6 +294,7 @@ entityDef legacy_shot_rocket_ai2_hit {
 
 entityDef legacy_shot_rocket_ai2_splash {
 	"inherit" "emplaced_damage"
+	"filter_heavy" "0"
 	"damage" "65"
 	"radius" "200"
 }

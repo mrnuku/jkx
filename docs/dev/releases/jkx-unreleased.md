@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Reconvert scripted maps to enable attack callbacks, cleanup of deployed explosives and scripted damage restrictions. Characters now recheck protected targets during queued blaster fire.
+
 - Reconvert scripted maps so characters can wait for a location or turn and resume a route after an animation without following a replacement actor of the same name.
 
 - Reconvert scripted maps to pick up corrected NPC sight, movement, team changes and teleports. Academy multiplayer scripts can also change actor health and armor.

@@ -11492,10 +11492,12 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				idStr::Copynz( runner.actorSpawnDef, definition, sizeof( runner.actorSpawnDef ) );
 			}
 			campaignRunContext_t context = { assets, work, NULL };
-			const char			*roles[] = { "spawn", "death" };
-			for ( int j = 0; j < 2; ++j ) {
+			const char			*roles[]  = { "spawn", "death", "attack" };
+			const char			*fields[] = { "spawnscript", "deathscript", "attackscript" };
+			char *handlers[] = { runner.actorSpawnFunction, runner.actorDeathFunction, runner.actorAttackFunction };
+			for ( int j = 0; j < 3; ++j ) {
 				char callback[ 512 ];
-				if ( !RunnerText( entities, i, j ? "deathscript" : "spawnscript", callback, sizeof( callback ) ) ) {
+				if ( !RunnerText( entities, i, fields[ j ], callback, sizeof( callback ) ) ) {
 					return false;
 				}
 				if ( !callback[ 0 ] ) {
@@ -11503,6 +11505,14 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				}
 				mapScriptRunner_t link = { };
 				link.sourceEntity	   = i;
+				if ( j == 2 && !idStr::Icmpn( callback, "bs_", 3 ) ) {
+					if ( strlen( callback ) >= sizeof( runner.actorAttackFunction ) ||
+						 !idGameDirPolicy::IsPortableSegment( callback ) ) {
+						return false;
+					}
+					idStr::Copynz( runner.actorAttackFunction, callback, sizeof( runner.actorAttackFunction ) );
+					continue;
+				}
 				if ( cinematic && !followup && !ceremony && j == 0 ) {
 					if ( !CanonicalIcarusPath( callback, runner.sourceScript ) ) {
 						return false;
@@ -11532,8 +11542,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				if ( j == 0 ) {
 					idStr::Copynz( runner.sourceScript, link.sourceScript, sizeof( runner.sourceScript ) );
 				}
-				idStr::snPrintf( j ? runner.actorDeathFunction : runner.actorSpawnFunction, 64, "jk3::icarus_%s_%d",
-								 roles[ j ], i );
+				idStr::snPrintf( handlers[ j ], 64, "jk3::icarus_%s_%d", roles[ j ], i );
 			}
 			campaign.entries.Append( runner );
 			continue;
@@ -11702,12 +11711,17 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 	if ( multiplayer ) {
 		campaignRunContext_t context = { assets, work, NULL, true };
 		for ( int i = 1; i < entities.Count( ); ++i ) {
-			if ( !entities.Find( i, "spawnscript" ) || !ArenaNPCRole( entities, i ).role ) {
+			if ( !ArenaNPCRole( entities, i ).role ) {
 				continue;
 			}
 			char			  callback[ 512 ];
 			mapScriptRunner_t spawn = { };
 			spawn.sourceEntity		= i;
+			if ( !ArenaNPCScript( entities, i, callback, "attackscript" ) ||
+				 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
+									  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_attack" ) ) ) ) {
+				return false;
+			}
 			if ( !ArenaNPCScript( entities, i, callback ) ||
 				 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
 									  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_spawn" ) ) ) ) {

@@ -8139,6 +8139,13 @@ void jkxJedi::ThinkNPC( ) {
 			request = jk2::jediAttack_t::CUT;
 		}
 	}
+	if ( request != jk2::jediAttack_t::HOLD && ProtectedOpponent( enemy ) ) {
+		request = jk2::jediAttack_t::HOLD;
+		spawnArgs.Delete( "duelAttackUntil" );
+	}
+	if ( decide && request != jk2::jediAttack_t::HOLD ) {
+		CheckAttackScript( );
+	}
 	if ( ordinary ) {
 		CheckDecreaseSaberAnimLevel( request != jk2::jediAttack_t::HOLD );
 	}

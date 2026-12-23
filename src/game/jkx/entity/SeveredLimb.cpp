@@ -9,6 +9,7 @@
 #include "../weapon/WeaponSaber.h"
 #include "../ai/Jedi.h"
 #include "../combat/HitLocation.h"
+#include "../combat/ScriptDamage.h"
 #include "../mp/Player.h"
 #include "../mp/ClientLimb.h"
 #include "../mp/ObjectContact.h"
@@ -451,6 +452,14 @@ bool jkxSeveredLimb::RecordLocationDamage( idActor &actor, jkx::hitLoc_t locatio
 void jkxSeveredLimb::Capture( idActor &actor, pose_t &frame, bool severable ) {
 	// WP_SaberApplyDamage also requests dismemberment on ordinary contacts in unrestricted mode.
 	const int level = g_dismemberment.GetInteger( );
+	if ( !gameLocal.isMultiplayer && actor.GetGameTitle( ) != jkx::TITLE_UNSET &&
+		 actor.spawnArgs.GetBool( "dismembered" ) ) {
+		if ( !jkx::ClearDismemberedSP( actor.GetGameTitle( ) == jkx::GAME_JK3, level,
+									   cvarSystem->GetCVarBool( "g_saberRealisticCombat" ), severable ) ) {
+			return;
+		}
+		actor.spawnArgs.Delete( "dismembered" );
+	}
 	if ( !level || ( !severable && level < 11381138 ) || cvarSystem->GetCVarBool( "ui_iscensored" ) ) {
 		return;
 	}
@@ -635,6 +644,9 @@ void jkxSeveredLimb::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	limb->LaunchSP( actor, bounds, point, frame.velocity + direction * speed, frame.axis.ToAngles( ), spin );
 	visual.hModel = bodyModel;
 	visual.suppressSurfaceMask = bodyHidden;
+	if ( !gameLocal.isMultiplayer && actor.GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		actor.spawnArgs.SetBool( "dismembered", true );
+	}
 	actor.UpdateVisuals( );
 	const bool carriesHand = part->holdsWeapon && VisibleCutSurface( *limbModel, limbHidden, "r_hand" );
 	bool	   heldHilt =

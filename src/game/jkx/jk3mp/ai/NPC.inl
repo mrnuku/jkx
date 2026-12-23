@@ -832,6 +832,9 @@ void jkxNPC::ThinkJK3MP( ) {
 			} else if ( role == jkx::specialistMP_t::Jedi ) {
 				JediMissileJK3MP( );
 				JediBehaviorJK3MP( );
+				if ( jediAttackJK3MP ) {
+					CheckAttackScript( );
+				}
 			} else if ( !( role == jkx::specialistMP_t::Creature && CreatureBehaviorJK3MP( ) ) &&
 						!( role == jkx::specialistMP_t::Default && InfantryBehaviorJK3MP( ) ) ) {
 				PerceptionJK3MP( );

@@ -650,6 +650,7 @@ protected:
 	void Event_RailCenter( const char *track, float locked );
 	void Event_RemoveNamedTarget( const char *target, const char *source );
 	void Event_Kill( const char *target, const char *source );
+	void Event_CleanDamagingEnts( );
 	void Event_SetActorUnsupported( const char *field, float value );
 	void Event_FacingDone( );
 	void Event_Objective( const char *id, int action );

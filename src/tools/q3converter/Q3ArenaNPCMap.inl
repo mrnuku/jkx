@@ -76,6 +76,18 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 			}
 		}
 		char script[ 512 ];
+		if ( !ArenaNPCScript( entities, i, script, "attackscript" ) ) {
+			return false;
+		}
+		const bool attack = script[ 0 ] != 0;
+		if ( attack ) {
+			out.Text( "\"attack_function\" \"jk3::icarus_npc_attack_" );
+			out.Integer( i );
+			out.Text( "\"\n" );
+		}
+		if ( !attack && !WriteTargetString( out, entities, i, "attackscript", "attack_function" ) ) {
+			return false;
+		}
 		if ( !ArenaNPCScript( entities, i, script ) ) {
 			return false;
 		}
@@ -83,6 +95,10 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 			out.Text( "\"spawnscript\" \"jk3::icarus_npc_spawn_" );
 			out.Integer( i );
 			out.Text( "\"\n" );
+		} else if ( !WriteTargetString( out, entities, i, "spawnscript", "spawnscript" ) ) {
+			return false;
+		}
+		if ( attack || script[ 0 ] ) {
 			for ( int slot = 1; slot <= 16; ++slot ) {
 				char key[ 24 ];
 				idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
@@ -90,8 +106,6 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 					return false;
 				}
 			}
-		} else if ( !WriteTargetString( out, entities, i, "spawnscript", "spawnscript" ) ) {
-			return false;
 		}
 		out.Text( "}\n" );
 	}
