@@ -40,6 +40,7 @@ class ModuleInterfaceTests(unittest.TestCase):
             ("missing event pump", api.replace("GenerateEvents", "Removed"), system),
             ("reordered overrides", api, "".join(lines)),
             ("wrong stats signature", api, system.replace("renderDebugHudStats_t &", "renderDebugHudStats_t *")),
+            ("missing HUD timing submission", api, system.replace("SetDebugHudTimings", "Removed")),
             ("missing filter", api, system.replace("SetLightGridBakeFilter", "Removed")),
         ):
             with self.subTest(reason=reason), self.assertRaises(RuntimeError):

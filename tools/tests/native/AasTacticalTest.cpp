@@ -165,7 +165,7 @@ int main( int argc, char ** ) {
 			aas.ownerArea = invalid;
 			sensor.seen.clear( );
 			sensor.Search( );
-			Check( sensor.seen.empty( ), "invalid owner area must not be searched" );
+			Check( sensor.seen.empty( ) && sensor.mFeatures.Num( ) == 0, "invalid owner area must not be searched" );
 		}
 	}
 	// Reusing the static workspace for a smaller map must reset its bounds.

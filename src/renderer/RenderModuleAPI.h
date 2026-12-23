@@ -137,7 +137,8 @@
 // 47 - idRenderSystem appends BeginLowLatencyFrame: pre-input frame-start
 //      low-latency sleep and simulation/input markers for VK_NV_low_latency2
 //      (NVIDIA Reflex) and VK_AMD_anti_lag (AMD Anti-Lag).
-#define RENDER_API_VERSION			47
+// 48 - append SetDebugHudTimings and extend retired HUD samples.
+#define RENDER_API_VERSION			48
 #define RENDER_API_ENTRY_POINT		"GetRenderAPI"
 
 class idSys;

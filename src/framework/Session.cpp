@@ -4615,7 +4615,6 @@ void idSessionLocal::Clear() {
 	guiMsgRestore = NULL;
 	msgIgnoreButtons = false;
 	menuIntroBlackoutActive = false;
-	menuIntroBlackoutAwaitMenuMusic = false;
 	menuIntroBlackoutFadeStart = -1;
 	fallbackMenuStartTime = -1;
 
@@ -11699,6 +11698,8 @@ void idSessionLocal::Draw() {
 	float menuIntroBlackoutAlpha = 0.0f;
 	bool drawingFallbackLoadingScreen = false;
 
+	const bool playingLogo = IsMainMenuIntroPlaying();
+	if ( startupLogo && !playingLogo ) StopStartupLogo();
 	if ( insideExecuteMapChange ) {
 		if ( guiLoading ) {
 			guiLoading->Redraw( presentationTime );
@@ -11738,6 +11739,9 @@ void idSessionLocal::Draw() {
 			renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, declManager->FindMaterial( "_white" ) );
 		}
 		guiTest->Redraw( presentationTime );
+	} else if ( playingLogo ) {
+		// The menu fade starts on the first frame after the last logo.
+		DrawStartupLogo();
 	} else if ( guiActive ) {
 		// A screen that took input this frame presents at the pointer.
 		CarryMenuPointer();
@@ -11802,9 +11806,6 @@ void idSessionLocal::Draw() {
 
 		if ( guiActive == guiMainMenu ) {
 			if ( menuIntroBlackoutActive ) {
-				if ( menuIntroBlackoutAwaitMenuMusic ) {
-					menuIntroBlackoutAlpha = 1.0f;
-				} else {
 				if ( menuIntroBlackoutFadeStart < 0 ) {
 					menuIntroBlackoutFadeStart = presentationTime;
 				}
@@ -11816,15 +11817,12 @@ void idSessionLocal::Draw() {
 
 				if ( t >= 1.0f ) {
 					menuIntroBlackoutActive = false;
-					menuIntroBlackoutAwaitMenuMusic = false;
 					menuIntroBlackoutFadeStart = -1;
 					menuIntroBlackoutAlpha = 0.0f;
-				}
 				}
 			}
 		} else {
 			menuIntroBlackoutActive = false;
-			menuIntroBlackoutAwaitMenuMusic = false;
 			menuIntroBlackoutFadeStart = -1;
 		}
 	} else if ( readDemo ) {
@@ -12034,14 +12032,18 @@ void idSessionLocal::UpdateScreen( bool outOfSequence ) {
 	vrSystem->DrawMenuPointer();
 
 	settingsFrame.Submitting();
+	const bool recordHud = !outOfSequence && mapSpawned && cvarSystem->GetCVarInteger( "g_showDebugHud" ) > 0;
+	if ( recordHud ) {
+		renderSystem->SetDebugHudTimings( time_gameFrame, framePacingStats.lastWaitMsec );
+	}
 	if ( com_speeds.GetBool() ) {
 		renderSystem->EndFrame( &time_frontend, &time_backend );
 	} else {
 		renderSystem->EndFrame( NULL, NULL );
 	}
 	settingsFrame.Presented();
-	if ( !outOfSequence && mapSpawned && cvarSystem->GetCVarInteger( "g_showDebugHud" ) > 0 ) {
-		UI_RecordDebugHudFrame( time_gameFrame, framePacingStats.lastWaitMsec );
+	if ( recordHud ) {
+		UI_RecordDebugHudFrame( );
 	}
 	RetainedUI_FrameSubmitted();
 	LoadingPresentation_Presented( presentStart, LoadingPresentation_Now() );

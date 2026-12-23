@@ -356,7 +356,7 @@ static const std::set<std::string> PlayerSettings = {"ui_handicap","ui_identity"
 	"ui_hudSafeInset","g_objectivesToggle","ui_hudOpacity","ui_hudDamageDirection","ui_hudPickups","ui_hudWeaponStrip",
 	"ui_reducedFlashing","ui_retainedOpaqueBacking","ui_tooltips",
 	// openQ4: ACCESSIBILITY's SUBTITLES section
-	"ui_subtitles","ui_subtitleScale","ui_subtitleBackground","ui_subtitleSpeakers","ui_subtitleUntranscribed","g_corpseSink","con_allowConsole","r_screenshotFormat","r_screenshotNaming","r_screenshotCopyClipboard","r_screenshotNotice","r_screenshotSound","g_autoSkipCinematics","ui_cinematicShake","g_screenShake","g_enhancedPhysics","cl_gunfov","cl_gunfov_adjust","cl_gun_x",
+	"ui_subtitles","ui_subtitleScale","ui_subtitleBackground","ui_subtitleSpeakers","ui_subtitleUntranscribed","g_corpseSink","con_allowConsole","r_screenshotFormat","r_screenshotNaming","r_screenshotCopyClipboard","r_screenshotNotice","r_screenshotSound","g_autoSkipCinematics","com_skipLogoVideos","ui_cinematicShake","g_screenShake","g_enhancedPhysics","cl_gunfov","cl_gunfov_adjust","cl_gun_x",
 	"cl_gun_y","cl_gun_z","g_weaponMuzzleKick","g_viewKick","vr_enable","vr_separateConfig","vr_aimMode","vr_leftHanded","vr_turnMode","vr_snapTurnAngle",
 	"vr_moveDirection","vr_roomScale","vr_aimLaser","vr_hapticStrength","vr_twoHanded","vr_comfortVignette","vr_physicalCrouch",
 	"vr_playSpace","vr_body","vr_hudMode","vr_hrtf","vr_weaponPitch","vr_weaponYaw","vr_hudWidth",
@@ -5548,7 +5548,7 @@ static void CheckGamePage(ScreenHost& host, const char* path) {
 		{"game.crosshairImage",std::string("gfx/guis/crosshairs/crosshair_blaster.tga")},{"game.corpseTime",6.0},{"game.language",0.0}},error,0.1),
 		"the session publishes the computed rows");
 	Check(runtime.RunEvent("onActivate",0.2,effects,error),"the page arrives");
-	runtime.Frame(viewport,0.5);
+	runtime.Frame(viewport,0.45);
 	Check(tab() == 0 && runtime.FocusedControl() == "game_autoreload","the page opens on GENERAL's first row");
 	// GENERAL: GAMEPLAY in the first column, INTERFACE and VIDEO CAPTURE in the
 	// second; Down from the first column's last row goes on to the second, and
@@ -5556,6 +5556,11 @@ static void CheckGamePage(ScreenHost& host, const char* path) {
 	const auto gameplay = bounds("game_autoreload"), interface = bounds("game_language"), video = bounds("game_videoformat");
 	Check(interface.x > gameplay.x+gameplay.width,"the sections stand in two columns");
 	Check(std::abs(video.x-interface.x) < .5f && video.y > interface.y,"VIDEO CAPTURE follows INTERFACE");
+	Check(runtime.FocusControl("game_skipcinematics",0.46),"focus Auto Skip Cinematics");
+	press(MenuInput::Down,0.47);
+	Check(runtime.FocusedControl() == "game_skiplogos","the startup toggle follows the campaign toggle");
+	press(MenuInput::Accept,0.49);
+	Check(std::get<bool>(taken("set.com_skipLogoVideos").arguments.at("value")),"Accept skips logos on the next launch");
 	Check(runtime.FocusControl("game_storage",0.51),"focus the first column's last row");
 	press(MenuInput::Down,0.52);
 	Check(runtime.FocusedControl() == "game_language","Down goes on to the second column");
@@ -7744,8 +7749,8 @@ int main(int argc, char** argv) {
 	if (runs("strogg-pages")) CheckPagePrompts(host,StroggPage(argv[21]).c_str(),"guis/menu/restartlevel_strogg.rui","restart_back","back",nullptr,true);
 	if (runs("pages")) CheckPagePrompts(host,argv[22],"guis/menu/demos.rui","demo_back","back",nullptr,true);
 	if (runs("pages")) CheckPagePrompts(host,argv[24],"guis/menu/credits.rui","credits_back","back",nullptr,false);
-	if (runs("mp-pages")) CheckPagePrompts(host,argv[27],"guis/menu/createserver.rui","create_back","back",nullptr,true);
-	if (runs("mp-pages")) CheckPagePrompts(host,argv[28],"guis/menu/joingame.rui","join_back","back",nullptr,true);
+	if (runs("mp-create")) CheckPagePrompts(host,argv[27],"guis/menu/createserver.rui","create_back","back",nullptr,true);
+	if (runs("mp-join")) CheckPagePrompts(host,argv[28],"guis/menu/joingame.rui","join_back","back",nullptr,true);
 	if (runs("pause")) CheckPagePrompts(host,argv[2],"guis/menu/pause.rui","objectives_back",nullptr,"objectivesHide",false,"objectivesShow","objectives-prompts");
 	if (runs("strogg-pause")) CheckPagePrompts(host,argv[4],"guis/menu/pause_strogg.rui","objectives_back",nullptr,"objectivesHide",false,"objectivesShow",
 		"objectives-prompts");
@@ -9154,7 +9159,7 @@ int main(int argc, char** argv) {
 		CheckTextScaleCase(host,RestartTextScale(path.c_str(),"guis/menu/restartlevel_strogg.rui"));
 	}
 	if (runs("menus")) CheckMenusTextScale(host,argv);
-	if (runs("mp-pages")) CheckMultiplayerTextScale(host,argv);
+	if (runs("mp-text")) CheckMultiplayerTextScale(host,argv);
 	if (runs("menus")) CheckModsDialog(host,argv[1]);
 	if (runs("pages")) CheckRestartMenu(host,argv[23]);
 	if (runs("pages")) CheckCreditsPage(host,argv[24]);
@@ -9163,9 +9168,9 @@ int main(int argc, char** argv) {
 	if (runs("mp-pages")) CheckMpPreferencesPage(host,Sibling(argv[1],"mp_preferences.rui").c_str());
 	if (runs("mp-pages")) CheckColumnPageTextScale(host,argv[26],"guis/menu/multiplayer.rui",{},{},
 		{"description","summary-join","summary-create","summary-demos","summary-setup","summary-preferences"});
-	if (runs("mp-pages")) CheckCreateServerPage(host,argv[27]);
-	if (runs("mp-pages")) CheckCreateServerBanList(host,argv[27]);
-	if (runs("mp-pages")) CheckJoinGamePage(host,argv[28]);
+	if (runs("mp-create")) CheckCreateServerPage(host,argv[27]);
+	if (runs("mp-create")) CheckCreateServerBanList(host,argv[27]);
+	if (runs("mp-join")) CheckJoinGamePage(host,argv[28]);
 	if (runs("pointer-reach")) CheckMenusPointerReach(host,argv);
 	Check(known,"a group the test knows");
 	Check(host.errors == 0,"no retained diagnostics");

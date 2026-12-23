@@ -754,7 +754,8 @@ extern rvGameLog *				gameLog;
 //     module shares the engine-owned idJobSystem worker pool (CORE-08).
 // 69: JKX bake filter and HUD extensions with the shared worker API.
 // 71: renderView_t carries the remote portal destination and clipping normal.
-const int GAME_API_VERSION = 71;
+// 72: the renderer returns game and waiting times in the retired HUD sample.
+const int GAME_API_VERSION = 72;
 
 // openQ4 (CORE-07): what the engine loads the game library for. The logical
 // module names game_sp and game_mp (com_activeGameModule) are these two modes of

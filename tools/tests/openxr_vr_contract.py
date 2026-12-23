@@ -47,6 +47,8 @@ from pathlib import Path
 import re
 import sys
 
+from async_drop_client_contract import function_body
+
 ROOT = Path(__file__).resolve().parents[2]
 LANGUAGES = (
     "english", "spanish", "french", "italian", "polish", "russian", "german",
@@ -127,11 +129,12 @@ def check_abi() -> None:
     # the VR slots follow the retained font slots in their original order;
     # later ABI versions only append after them
     if slots[:4] != ["GetVRGraphicsBinding", "SetVRFrame", "SetVRRenderTarget", "GetVRFrameResult"] \
-            or slots[4:19] != ["PresentScaledScene", "BeginGuiRoot", "BeginSavePreview", "PollSavePreview", "CancelSavePreview",
+            or slots[4:20] != ["PresentScaledScene", "BeginGuiRoot", "BeginSavePreview", "PollSavePreview", "CancelSavePreview",
                              "ReloadGeneratedCacheImages", "UploadImageRegion",
                              "RequestVideoFrame", "PollVideoFrame", "ReleaseVideoFrame", "EndVideoCapture",
-                             "SetViewDepthOfField", "SetLightGridBakeFilter", "GetDebugHudStats", "BeginLowLatencyFrame"]:
-        raise AssertionError(f"the VR slots must retain their order before scaled presentation, GUI roots, checkpoint previews, the pure image-cache reload, region uploads, video capture, depth of field, JKX extensions and low-latency frame start, found {slots}")
+                             "SetViewDepthOfField", "SetLightGridBakeFilter", "GetDebugHudStats", "BeginLowLatencyFrame",
+                             "SetDebugHudTimings"]:
+        raise AssertionError(f"the VR slots must retain their order before scaled presentation, GUI roots, checkpoint previews, the pure image-cache reload, region uploads, video capture, depth of field, JKX extensions low-latency frame start and HUD timings, found {slots}")
 
     # game modules call through idVRSystem too: its slots only ever grow at the end
     vr_system = read("src/framework/VRSystem.h")
@@ -421,7 +424,7 @@ def check_engine() -> None:
     # not saved, and the body yaw a load resets returns with the first VR usercmd
     require(player, "\tvrVehicleSeatPending = true;\n\tvrRoomScaleStepTime = -1;",
             "a restored seat waits to face the vehicle's eye")
-    require(player, "if ( stereo && vrVehicleSeatPending && !UsesJediMovementBounds( ) && ( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {\n\t\tFaceVRVehicleSeat( vehicle, position, frame );",
+    require(player, "if ( stereo && vrVehicleSeatPending && CommandHasTrackedAim( usercmd ) ) {\n\t\tFaceVRVehicleSeat( vehicle, position, frame );",
             "the restored seat faces the vehicle's eye once VR drives the usercmd")
     # room scale moves the tracking space a whole step at once; the eye drawn a
     # tic behind the body carries the rest of the step (one game module, both modes)
@@ -480,8 +483,9 @@ def check_engine() -> None:
     require(read("src/framework/UsercmdGen.cpp"), "cmd.buttons |= BUTTON_VRAIM;", "a tracked aim marks its usercmds")
     for module in ("src/game/Player.cpp",):
         player = read(module)
-        guard = "!UsesJediMovementBounds( ) && " if module == "src/game/Player.cpp" else ""
-        require(player, "if ( " + guard + "( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {\n\t\tdelta.pitch = 0.0f;",
+        require(player, "return gameLocal.GameVariant( ) == jkx::gameVariant_t::NONE && ( cmd.buttons & BUTTON_VRAIM ) != 0;",
+                "Jedi Use must not be interpreted as tracked aim")
+        require(player, "if ( CommandHasTrackedAim( usercmd ) ) {\n\t\tdelta.pitch = 0.0f;",
                 f"{module} keeps no pitch offset on a tracked aim")
         require(player, "if ( !vrAim && !centerView.IsDone( gameLocal.time ) ) {",
                 f"{module} does not level a tracked aim when the view is centred")
@@ -677,10 +681,10 @@ def check_audit_leads() -> None:
             "room scale catches up at a sprint")
     mp = read("src/game/Player.cpp")
     require(mp, "vrSystem->TurnBody( handFromHead );", "a multiplayer client turns its head onto the server's facing")
-    require(mp, "if ( !gameLocal.isClient && ( usercmd.buttons & BUTTON_VRAIM ) != 0 && GetVRHandFromHead( handFromHead ) ) {",
+    require(mp, "if ( !gameLocal.isClient && CommandHasTrackedAim( usercmd ) && GetVRHandFromHead( handFromHead ) ) {",
             "the listen server's own player turns its delta directly")
     # (one UpdateViewAngles serves both modes: single player asks its own headset alone, as game_sp did)
-    require(mp, "const bool vrTrackedAim = gameLocal.isMultiplayer ? ( ( usercmd.buttons & BUTTON_VRAIM ) != 0 || vrHeadset ) : vrHeadset;",
+    require(mp, "gameLocal.isMultiplayer ? ( CommandHasTrackedAim( usercmd ) || vrHeadset ) : vrHeadset;",
             "the server knows a VR client by its usercmd in frozen views")
     require(mp, "\tif ( ( wheelHoldsView || rollStab || attackLock || grabbed ) && !vrTrackedAim ) {\n\t\tUpdateDeltaViewAngles( viewAngles );",
             "a held view leaves a tracked aim's delta as it is in both modes")
@@ -769,11 +773,11 @@ def check_body() -> None:
                    "static void VK_T_BlendLight( const drawSurf_t *surf ) {\n\tconst srfTriangles_t *tri = surf->geo;\n\tvkSurfaceWinding_t winding( interPass.cmd, surf );"):
         require(interactions, needle, "Vulkan interactions, fog and blend lights wind reflected surfaces")
     executor = read("src/renderer/Vulkan/vk_GuiExecutor.cpp")
-    for function in ("VK_Exec_FillDepthSurface", "VK_DecalSurface_RenderMask",
-                     "VK_DecalSurface_DrawWetClearcoat", "VK_GuiExecutor_Draw3DView"):
-        body = re.search(rf"^(?:static bool|void) {function}\(.*?^}}", executor, re.M | re.S)
-        if not body or "vkSurfaceWinding_t winding( cmd, drawSurf );" not in body.group():
-            raise AssertionError(f"{function} must wind reflected surfaces")
+    # Decal passes also set winding. Check each receiver in its own function.
+    for signature in ("static bool VK_Exec_FillDepthSurface", "static bool VK_DecalSurface_RenderMask",
+                      "static bool VK_DecalSurface_DrawWetClearcoat", "void VK_GuiExecutor_Draw3DView"):
+        require(function_body(executor, signature + "("), "vkSurfaceWinding_t winding( cmd, drawSurf );",
+                f"{signature.split()[-1]} winds reflected surfaces")
 
 
 def check_strings() -> None:

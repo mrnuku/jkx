@@ -31,7 +31,7 @@ struct idWinding {
   *front=new idWinding{0,hi};*back=new idWinding{lo,0};
  }
 };
-struct bspface_t { int planenum=0; idWinding* w=nullptr; bspface_t* next=nullptr; };
+struct bspface_t { bool portal=false; int planenum=0; idWinding* w=nullptr; bspface_t* next=nullptr; };
 struct node_t { int planenum=-1;node_t* parent=nullptr;node_t* children[2]={};std::array<std::array<float,3>,2> bounds{}; };
 struct {std::array<idPlane,4> mapPlanes;} dmapGlobals;
 int c_faceLeafs=0;
