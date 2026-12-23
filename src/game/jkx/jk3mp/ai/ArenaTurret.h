@@ -49,8 +49,6 @@ private:
 	float				  scale				 = 1.0f;
 	float				  yawRate			 = 0;
 	float				  pitchRate			 = 0;
-	float				  previousPitch		 = 0;
-	int					  pitchTime			 = -1000;
 	float				  spread			 = 0;
 	float				  turnSpeed			 = 20;
 	float				  radius			 = 0;

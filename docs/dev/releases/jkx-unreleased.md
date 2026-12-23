@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Attached models stop blending from the previous joint after a rebind. Campaign characters turn their legs and return their gaze more naturally. Academy multiplayer turrets now fire along the displayed pitch.
+
 - Newly converted Academy maps can show a separate sky scene. Academy multiplayer maps also keep outdoor weather zones and custom radar ranges. Maps that clear all three channels of a preset light style now retain the original lamp color.
 
 - Reloading a Jedi Outcast save can show its screenshot on the loading screen after refreshing campaign map declarations. Multiplayer clients now show a notice when the server changes maps.

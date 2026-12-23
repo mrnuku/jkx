@@ -14624,12 +14624,18 @@ idPlayer::AdjustBodyAngles
 #include "jkx/gamesys/ShieldContact.h"
 #include "jkx/gamesys/PlayerAnimation.inl"
 
+static idCVar cg_motionBoneComp( "cg_motionBoneComp", "2", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
+								 "Campaign Motion joint compensation (0 off, 1 pitch and yaw, 2 include roll)" );
+
 void idPlayer::AdjustBodyAngles( void ) {
 	const bool multiplayerBody = gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type );
 	if ( ( IsJK2ForceWorld( ) || multiplayerBody ) && spawnArgs.GetBool( "player_body" ) ) {
-		const int  direction = spawnArgs.GetInt( "movementDir" );
-		const bool academyMP = multiplayerBody && GetGameTitle( ) == jkx::GAME_JK3;
-		bool	   special	 = false;
+		const int	direction = spawnArgs.GetInt( "movementDir" );
+		const bool	academyMP = multiplayerBody && GetGameTitle( ) == jkx::GAME_JK3;
+		const bool	academySP = !multiplayerBody && GetGameTitle( ) == jkx::GAME_JK3;
+		const char *legs	  = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+		const bool	legsSpin  = !multiplayerBody && jkx::SpinningSaberMovement( legs, academySP );
+		bool		special	  = false;
 		if ( academyMP && weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
 			const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
 			special								= moves.Paired( ) || jkx::SaberInSpecialJK3MP( moves.Current( ) );
@@ -14637,33 +14643,35 @@ void idPlayer::AdjustBodyAngles( void ) {
 		const jointHandle_t root	 = animator.GetJointHandle( "origin" );
 		idVec3				velocity = physicsObj.GetLinearVelocity( );
 		velocity.z					 = 0.0f;
-		const bool orientToMovement = health > 0 && physicsObj.HasGroundContacts( ) &&
-									  velocity.LengthSqr( ) > ( multiplayerBody ? 0.0f : Square( 5.0f ) ) && !special &&
-									  !IsInVehicle( ) && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL &&
-									  privateCameraView == NULL && gameLocal.time >= spawnArgs.GetInt( "roll_until" );
-		float goalYaw = 0.0f;
-		if ( orientToMovement ) {
-			const float movementYaw = idMath::AngleNormalize180( velocity.ToYaw( ) - viewAngles.yaw );
-			// CG_PlayerLegsYawFromMovement faces forward while retreating straight back.
+		const bool	orientToMovement = health > 0 && physicsObj.HasGroundContacts( ) && velocity.LengthSqr( ) > 0.0f &&
+									   !special && !IsInVehicle( ) && !gameLocal.inCinematic &&
+									   gameLocal.GetCamera( ) == NULL && privateCameraView == NULL &&
+									   gameLocal.time >= spawnArgs.GetInt( "roll_until" );
+		float		goalYaw			 = 0.0f;
+		const float movementYaw =
+			orientToMovement ? idMath::AngleNormalize180( velocity.ToYaw( ) - viewAngles.yaw ) : 0.0f;
+		if ( multiplayerBody && orientToMovement ) {
 			// Outcast G_G2PlayerAngles deliberately omits the client leg swing
 			// when evaluating authoritative saber attachment points.
-			if ( multiplayerBody && !academyMP && !gameLocal.isClient && !gameLocal.GetLocalPlayer( ) ) {
+			if ( !academyMP && !gameLocal.isClient && !gameLocal.GetLocalPlayer( ) ) {
 				goalYaw = 0.0f;
-			} else if ( multiplayerBody ) {
+			} else {
 				goalYaw = jkx::MovementYawMP( movementYaw, direction );
-			} else if ( idMath::Fabs( movementYaw ) <= 150.0f ) {
-				goalYaw = idMath::ClampFloat( -60.0f, 60.0f, movementYaw );
-				if ( !legsForward ) {
-					goalYaw = -goalYaw;
-				}
 			}
 		}
 		const float legPitch = multiplayerBody && !academyMP ? jkx::LegPitchJK2MP( velocity.x ) : 0.0f;
 		if ( root != INVALID_JOINT ) {
-			if ( !multiplayerBody || gameLocal.isNewFrame ) {
-				const float maxStep = multiplayerBody ? jkx::LegSwingStepMP( idMath::Fabs( goalYaw - legsYaw ),
-																			 gameLocal.msec, academyMP )
-													  : 0.5f * gameLocal.msec;
+			if ( !multiplayerBody ) {
+				// Raven retains absolute leg yaw between samples. The native
+				// joint holds a relative offset, so subtract the view turn first.
+				const float prior = idMath::AngleNormalize180( legsYaw + oldViewYaw - viewAngles.yaw );
+				legsYaw	   = academySP && legsSpin ? 0.0f
+												   : jkx::LegTurnSP( prior, movementYaw, orientToMovement, !legsForward,
+																	 jkx::ForceMovementRate( *this ) );
+				oldViewYaw = viewAngles.yaw;
+			} else if ( gameLocal.isNewFrame ) {
+				const float maxStep =
+					jkx::LegSwingStepMP( idMath::Fabs( goalYaw - legsYaw ), gameLocal.msec, academyMP );
 				legsYaw += idMath::ClampFloat( -maxStep, maxStep, goalYaw - legsYaw );
 			}
 			if ( health > 0 && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && privateCameraView == NULL ) {
@@ -14691,8 +14699,15 @@ void idPlayer::AdjustBodyAngles( void ) {
 			const jointHandle_t motion	   = animator.GetJointHandle( "Motion" );
 			idVec3				motionOrigin;
 			idMat3				motionAxis;
-			const bool correctMotion = multiplayerBody ? static_cast<jkxMultiplayerPlayer *>( this )->CorrectMotionMP( )
-													   : torsoClip != legsClip;
+			const int			compensation = multiplayerBody ? 2 : cg_motionBoneComp.GetInteger( );
+			const bool			correctMotion =
+				multiplayerBody
+					? static_cast<jkxMultiplayerPlayer *>( this )->CorrectMotionMP( )
+					: jkx::CorrectMotionSP( compensation, torsoClip != legsClip,
+											jkx::FlipPoseMP( legs, academySP ).flipping ||
+												( academySP && !idStr::Icmpn( legs, "BOTH_ALORA_FLIP_", 16 ) ),
+											legsSpin,
+											jkx::SpinningSaberMovement( torsoBlend->AnimFullName( ), academySP ) );
 			if ( torsoClip > 0 && correctMotion && motion != INVALID_JOINT &&
 				 animator.GetJointTransform( motion, gameLocal.time, motionOrigin, motionAxis ) ) {
 				if ( legPitch != 0.0f ) {
@@ -14705,7 +14720,7 @@ void idPlayer::AdjustBodyAngles( void ) {
 				correction.pitch	   = idMath::AngleNormalize180( correction.pitch - forward.pitch );
 				// The live Motion joint already includes the root's turn.
 				correction.yaw	= -idMath::AngleNormalize180( forward.yaw );
-				correction.roll = -idMath::AngleNormalize180( roll );
+				correction.roll = compensation > 1 ? -idMath::AngleNormalize180( roll ) : 0.0f;
 			}
 		}
 		if ( multiplayerBody ) {
@@ -18501,6 +18516,8 @@ void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity 
 
 	if ( gameLocal.isClient && IsType( jkxMultiplayerPlayer::Type ) ) {
 		ResetRemotePoseMP( );
+	} else if ( gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->ResetBodyPoseMP( );
 	}
 	UpdateVisuals();
 
@@ -23421,6 +23438,10 @@ bool idPlayer::GetMasterPosition( idVec3 &masterOrigin, idMat3 &masterAxis ) con
 }
 
 void idPlayer::ResetRemotePoseMP( ) {
+	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+		legsYaw = 0.0f;
+		static_cast<jkxMultiplayerPlayer *>( this )->ResetBodyPoseMP( );
+	}
 	remotePose.valid	 = false;
 	remotePose.pending	 = false;
 	remotePose.following = false;

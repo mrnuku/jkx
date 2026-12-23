@@ -1,4 +1,5 @@
 #include "PlayerAnimation.h"
+#include "ActorPose.h"
 #include "../jk3mp/LegacyFixes.h"
 #include "../jk3sp/WindPose.h"
 #include "../entity/Weather.h"
@@ -848,10 +849,19 @@ void idPlayer::UpdateAnimState( ) {
 			legsStarted	 = legsAccepted && starting;
 		}
 		if ( networkPlayer && animation && ( starting || animator.CurrentAnim( channel )->GetCycleCount( ) < 0 ) ) {
-			const float rate = torsoChannel ? 1.0f
-											: jkx::LegSpeedMP( clips[ index ], variant,
-															   networkPlayer->ForceSpeedActive( gameLocal.time ) );
-			jkx::SetBodyPlaybackRate( animator, channel, animation, rate );
+			const bool academy = variant == jkx::gameVariant_t::JK3MP;
+			if ( jkx::AcceptBodyRateMP( academy, gameLocal.isServer, starting, animator.NumFrames( animation ),
+										animator.CurrentAnim( channel )->GetFrameNumber( gameLocal.time ) ) ) {
+				// Rage takes precedence over Speed. Academy restricts both
+				// leg accelerations to walk and run, but not the torso boost.
+				const bool	rage = networkPlayer->RageActiveMP( );
+				const float legRate =
+					torsoChannel ? 1.0f
+								 : jkx::LegSpeedMP( clips[ index ], variant,
+													rage || networkPlayer->ForceSpeedActive( gameLocal.time ) );
+				const float rate = jkx::BodyRateMP( torsoChannel, rage, legRate );
+				jkx::SetBodyPlaybackRate( animator, channel, animation, rate );
+			}
 		}
 		// PM_SetAnimFinal fixes a one-shot's hold at acceptance. A cycle,
 		// unlike a one-shot, must keep tracking Speed without restarting.

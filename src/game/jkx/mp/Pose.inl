@@ -116,15 +116,21 @@ bool jkxMultiplayerPlayer::CorrectMotionMP( ) {
 		   idStr::Icmpn( legs, "BOTH_ROLL_", 10 ) != 0;
 }
 
+void jkxMultiplayerPlayer::ResetBodyPoseMP( ) {
+	// CG_ResetPlayerEntity seeds torso pitch from the incoming orientation.
+	// Do not carry the old idle dead band or target smoothing over a cut.
+	poseLife   = predicted.life;
+	poseFrame  = -1;
+	torsoPitch = { viewAngles.pitch, false };
+	lastHeadAngles.Zero( );
+	lookTime = 0;
+}
+
 void jkxMultiplayerPlayer::ApplyBodyPoseMP( bool aim, const idAngles &correction, float legTurn, int direction ) {
-	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+	const bool academy	 = GetGameTitle( ) == jkx::GAME_JK3;
 	const bool dedicated = !gameLocal.isClient && !gameLocal.GetLocalPlayer( );
 	if ( poseLife != predicted.life ) {
-		poseLife = predicted.life;
-		poseFrame = -1;
-		torsoPitch = jkx::torsoPitchJK2MP_t( );
-		lastHeadAngles.Zero( );
-		lookTime = 0;
+		ResetBodyPoseMP( );
 	}
 	// Prediction and visual smoothing can visit the same pose several times.
 	const bool advance = gameLocal.isNewFrame && poseFrame != gameLocal.framenum;

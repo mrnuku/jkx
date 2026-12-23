@@ -280,6 +280,7 @@ public:
 	}
 	bool WriteInitialLookJK3( idBitMsg &msg );
 	bool CorrectMotionMP( );
+	void ResetBodyPoseMP( );
 	void ApplyBodyPoseMP( bool aim, const idAngles &correction, float legTurn, int direction );
 	bool WriteInitialSpeedJumpJK2( idBitMsg &msg );
 	bool KeepSpeedJumpTorso( const char *clip );

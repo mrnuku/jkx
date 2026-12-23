@@ -133,8 +133,9 @@ void jkxArenaTurret::ApplyPose( ) {
 	if ( health > 0 && pitchJoint != INVALID_JOINT ) {
 		// Native joint overrides use model space. Ghoul2's Bone_body pitch
 		// and turbo's local roll both elevate the muzzle about model Y.
-		const float blend = idMath::ClampFloat( 0, 1, ( gameLocal.time - pitchTime ) / 100.0f );
-		const float pitch = jkx::TurretPitch( floorMounted, previousPitch + ( aim.pitch - previousPitch ) * blend );
+		// G2Tur_SetBoneAngles supplies 100 ms, but Ghoul2's POSTMULT path
+		// applies the matrix directly. Fire samples this pose in the same tick.
+		const float pitch = jkx::TurretPitch( floorMounted, aim.pitch );
 		GetAnimator( )->SetJointAxis( pitchJoint, JOINTMOD_WORLD, idAngles( pitch, 0, 0 ).ToMat3( ) );
 	}
 	if ( kind == jkx::TURRET_G2 ) {
@@ -205,9 +206,8 @@ void jkxArenaTurret::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	health			  = msg.ReadLong( );
 	enabled			  = msg.ReadBits( 1 ) != 0;
 	SetMoving( msg.ReadBits( 1 ) != 0 );
-	aim.pitch	  = msg.ReadFloat( );
-	previousPitch = aim.pitch;
-	aim.yaw		  = msg.ReadFloat( );
+	aim.pitch = msg.ReadFloat( );
+	aim.yaw	  = msg.ReadFloat( );
 	if ( kind == jkx::TURRET_TURBO ) {
 		const int anim	= msg.ReadBits( 2 );
 		const int start = msg.ReadLong( );
@@ -413,11 +413,7 @@ void jkxArenaTurret::Aim( ) {
 		if ( yaw ) {
 			yawRate = yaw * 5;
 		}
-		if ( pitch ) {
-			previousPitch = aim.pitch;
-			pitchTime	  = gameLocal.time;
-			aim.pitch += pitch;
-		}
+		aim.pitch += pitch;
 		ApplyPose( );
 	}
 	SetMoving( yaw || pitch );
@@ -550,7 +546,7 @@ void jkxArenaTurret::BaseThink( ) {
 
 void jkxArenaTurret::Think( ) {
 	if ( !gameLocal.isClient ) {
-		if ( health > 0 && ( yawRate || pitchRate || gameLocal.time - pitchTime <= 100 ) ) {
+		if ( health > 0 && ( yawRate || pitchRate ) ) {
 			const float dt = MS2SEC( gameLocal.time - gameLocal.previousTime );
 			aim.yaw		   = idMath::AngleNormalize180( aim.yaw + yawRate * dt );
 			aim.pitch += pitchRate * dt;

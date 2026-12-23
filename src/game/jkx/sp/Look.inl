@@ -180,10 +180,12 @@ idAngles PlayerLookAngles( idPlayer &player, bool aim ) {
 	const bool pointLook = !target && interest >= 0 && gameLocal.world;
 	const bool looking	 = aim && ( pointLook || ( target && !target->IsHidden( ) ) );
 	const bool active = aim && ( looking || state.GetInt( "lookingDebounceTime" ) > gameLocal.time );
-	if ( !active && !state.FindKey( "lastHeadAngles" ) ) {
+	if ( !aim && !state.FindKey( "lastHeadAngles" ) ) {
 		return ang_zero;
 	}
-	idAngles angles = ang_zero;
+	// CG_G2PlayerAngles seeds the head with half view pitch before
+	// sampling Motion. Losing a target eases back to this pose, not zero.
+	idAngles angles( aim ? player.viewAngles.pitch * 0.5f : 0.0f, 0, 0 );
 	if ( active ) {
 		if ( looking ) {
 			const idVec3 point = pointLook ? gameLocal.world->spawnArgs.GetVector( va( "interest_%d", interest ) )
@@ -199,7 +201,9 @@ idAngles PlayerLookAngles( idPlayer &player, bool aim ) {
 		// CG_UpdateLookAngles eases back for one second after losing the target.
 		// Update once per simulation command, independent of render interpolation.
 		const idAngles prior = state.GetAngles( "lastHeadAngles", "0 0 0" );
-		angles = prior + ( angles - prior ) * ( enemy ? 0.3f : 0.15f );
+		angles = prior + ( angles - prior ) * ( looking && ( pointLook || target == enemy ) ? 0.3f : 0.15f );
+	}
+	if ( aim ) {
 		state.SetAngles( "lastHeadAngles", angles );
 		angles.pitch = idMath::ClampFloat( -25, 50, angles.pitch );
 		angles.yaw = idMath::ClampFloat( -55, 50, angles.yaw );
@@ -214,7 +218,7 @@ idAngles PlayerLookAngles( idPlayer &player, bool aim ) {
 		if ( joint == INVALID_JOINT ) {
 			continue;
 		}
-		if ( active ) {
+		if ( aim ) {
 			const idAngles turn( angles.pitch * ( i ? 0.4f : 0.2f ), 0, angles.yaw * ( i ? 0.6f : 0.3f ) );
 			animator.SetJointAxis( joint, JOINTMOD_LOCAL, turn.ToMat3( ) );
 		} else {
@@ -225,9 +229,9 @@ idAngles PlayerLookAngles( idPlayer &player, bool aim ) {
 }
 
 void BlendLookTorso( idAngles &adjustment, const idAngles &gaze ) {
-	if ( gaze != ang_zero ) {
-		adjustment.pitch = LookTorsoAngle( adjustment.pitch, gaze.pitch * 0.4f );
-		adjustment.roll = LookTorsoAngle( adjustment.roll, gaze.yaw * 0.1f );
-	}
+	// Even a centered gaze shares the thoracic rotation with the spine.
+	adjustment.pitch = LookTorsoAngle( adjustment.pitch, gaze.pitch * 0.4f );
+	adjustment.roll	 = LookTorsoAngle( adjustment.roll, gaze.yaw * 0.1f );
+	adjustment.yaw	 = LookTorsoAngle( adjustment.yaw, gaze.roll * 0.1f );
 }
 }

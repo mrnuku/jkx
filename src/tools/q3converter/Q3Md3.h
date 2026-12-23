@@ -12,7 +12,7 @@ bool ReadStaticMd3( const unsigned char *bytes, int length, const bspSettings_t 
 					int *frameCount = NULL );
 
 // Rebind validated MD3 shader records without changing vertex frames or tags.
-bool BindMd3Frames( idList<unsigned char> &bytes, const idList<const char *> &materials );
+bool BindMd3Frames( idList<unsigned char> &bytes, const idList<const char *> &materials, float scale = 1.0f );
 
 // Bake positive scale and a proper Raven row-basis rotation. Cancelled or
 // malformed geometry is discarded rather than exposing a partial transform.

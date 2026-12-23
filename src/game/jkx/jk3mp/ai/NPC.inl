@@ -577,7 +577,9 @@ void jkxNPC::ClientPredictionThink( ) {
 void jkxNPC::ActorLookJK3MP( ) {
 	const int  now	   = gameLocal.time;
 	const bool visible = health > 0 && !IsHidden( ) && !af.IsActive( );
-	const bool droid   = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r5d2" );
+	// G_G2NPCAngles turns both astromech craniums. R2's independently
+	// randomized f_eye is a separate bone from this target-driven yaw.
+	const bool droid   = jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) );
 	idEntity  *target  = NULL;
 	if ( gameLocal.isServer ) {
 		// Check after this command's enemy acquisition, before publishing
