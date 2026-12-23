@@ -5375,6 +5375,7 @@ static_assert( jkx::SiegeSpawnVitalsJK3MP( teamStart, 90, 45 ).armor == 45 );
 #include "D10WaveTest.inl"
 #include "B0VoteTest.inl"
 #include "B0AdmissionTest.inl"
+#include "B0RosterTest.inl"
 #include "B0FrameTest.inl"
 #include "B1TravelTest.inl"
 #include "B1JumpTest.inl"

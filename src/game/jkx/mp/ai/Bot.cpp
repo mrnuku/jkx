@@ -79,7 +79,7 @@ const char *jkxBot::SelectProfile( const char *name, const rvBot *bots ) {
 		}
 		bool taken = false;
 		for ( int slot = 0; slot < MAX_CLIENTS; slot++ ) {
-			if ( bots[ slot ].IsActive( ) && !idStr::Icmp( bots[ slot ].GetName( ), candidate ) ) {
+			if ( bots[ slot ].IsActive( ) && !idStr::Icmp( bots[ slot ].GetProfileName( ), candidate ) ) {
 				taken = true;
 				break;
 			}
@@ -471,7 +471,7 @@ bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, f
 	jkxBot				 &state	   = jkxBot::ForClient( self.entityNumber );
 	const int			  now	   = gameLocal.time;
 	const float			  level	   = idMath::ClampFloat( 1, 5, skill );
-	const int			  reaction = idMath::ClampInt( 0, 2000, profile.GetInt( "reflex", "500" ) / level );
+	const int			  reaction = jkx::BotReactionMP( profile.GetInt( "reflex", "500" ), level );
 	idEntityPtr<idPlayer> last;
 	idPlayer   *previous	  = state.targetId != -1 && last.SetSpawnId( state.targetId ) ? last.GetEntity( ) : NULL;
 	const float priorDistance = previous ? state.enemyDistance : idMath::INFINITY;

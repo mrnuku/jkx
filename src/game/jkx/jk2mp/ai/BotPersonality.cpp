@@ -23,6 +23,7 @@ void jkxBotPersonality::FillIdentity( idDict &info, const char *profileName, flo
 	}
 	const bool	academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	const char *model	= profile->GetString( "bot_model", academy ? "kyle/default" : "visor/default" );
+	info.Set( "bot_profile", profileName );
 	info.Set( "model", model );
 	if ( !academy ) {
 		info.Set( "team_model", model );
@@ -54,6 +55,12 @@ static const char *ClientName( int slot ) {
 	return gameLocal.userInfo[ slot ].GetString( "ui_name" );
 }
 
+// Personality belongs to the roster entry. Attachment targets and chat
+// substitutions still compare the other client's actual netname.
+static const char *ClientProfile( int slot ) {
+	return botManager.IsBot( slot ) ? gameLocal.userInfo[ slot ].GetString( "bot_profile" ) : NULL;
+}
+
 static bool SameTeam( int slot, int other ) {
 	const idPlayer *first  = gameLocal.GetClientByNum( slot );
 	const idPlayer *second = gameLocal.GetClientByNum( other );
@@ -65,7 +72,7 @@ static int Attachment( int slot, int other ) {
 	if ( gameLocal.gameType == GAME_DUEL || !bot_attachments.GetBool( ) || !botManager.IsBot( other ) ) {
 		return -1;
 	}
-	const idDict	 *profile = jkxBot::FindProfile( ClientName( slot ) );
+	const idDict	 *profile = jkxBot::FindProfile( ClientProfile( slot ) );
 	const char		 *key	  = va( "attachment_%s", ClientName( other ) );
 	const idKeyValue *entry	  = profile ? profile->FindKey( key ) : NULL;
 	return entry && !idStr::Cmp( entry->GetKey( ), key ) ? profile->GetInt( key ) : -1;
@@ -88,7 +95,7 @@ void jkxBotPersonality::Greet( int slot, const char *profileName ) {
 // still updated grudges but commented out the dialogue in ai_main.c.
 bool jkxBotPersonality::BotDoChat( int slot, const char *group, int subject, int alternate, bool always,
 								   const char *profileName ) {
-	const idDict *profile  = jkxBot::FindProfile( profileName ? profileName : ClientName( slot ) );
+	const idDict *profile  = jkxBot::FindProfile( profileName ? profileName : ClientProfile( slot ) );
 	const char	 *language = cvarSystem->GetCVarString( "sys_lang" );
 	if ( bot_chat.GetInteger( ) <= 0 || !profile || !profile->GetBool( "chatability" ) || chatTime ||
 		 ( *language && idStr::Icmp( language, "english" ) ) ||
@@ -176,7 +183,7 @@ void jkxBotPersonality::BotDeathNotify( int dead, int killer ) {
 				continue;
 			}
 			jkxBotPersonality &bot		 = ForClient( slot );
-			const idDict	  *profile	 = jkxBot::FindProfile( ClientName( slot ) );
+			const idDict	  *profile	 = jkxBot::FindProfile( ClientProfile( slot ) );
 			const int		   threshold = profile->GetInt( "hatelevel", "3" );
 			if ( !PassLovedOneCheck( slot, attacker ) ) {
 				bot.BotDoChat( slot, "LovedOneKilledLovedOne", attacker, dead, false );

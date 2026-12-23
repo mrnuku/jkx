@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Q3RavenGroup.h"
+#include "../../framework/GameDirPolicy.h"
 
 namespace q3converter {
 
@@ -28,6 +29,47 @@ inline void BotRosterDefaults( idDict &entry, bool academy ) {
 			entry.Set( field[ 0 ], field[ 1 ] );
 		}
 	}
+}
+
+// Both G_LoadBotsFromFile implementations reserve the last byte for NUL.
+constexpr int botRosterBytes = 8192;
+constexpr int botRosterLimit = 1024;
+
+inline bool ReadBotRoster( idLexer &lexer, bool academy, idList<idDict> &profiles, idDict &ids ) {
+	idToken open;
+	while ( lexer.ReadToken( &open ) ) {
+		if ( open != "{" ) {
+			return false;
+		}
+		idDict entry;
+		while ( !lexer.CheckTokenString( "}" ) ) {
+			idToken key;
+			idToken value;
+			if ( !lexer.ReadToken( &key ) || key.IsEmpty( ) || key == "{" || !lexer.ReadTokenOnLine( &value ) ||
+				 value == "{" || value == "}" ) {
+				return false;
+			}
+			entry.Set( key, value );
+		}
+		idStr id = entry.GetString( "name" );
+		// The shipped Outcast list ends with a marker. Subsequent .bot
+		// files are independent lists, so stop only this source.
+		if ( id == "@STOPHERE" ) {
+			break;
+		}
+		if ( academy ) {
+			id.Replace( " ", "_" );
+		}
+		// Runtime profile lookup and the declaration manager ignore case.
+		// Distinct display names must not overwrite the same generated body.
+		if ( profiles.Num( ) >= botRosterLimit || !idGameDirPolicy::IsPortableSegment( id ) || ids.FindKey( id ) ) {
+			return false;
+		}
+		BotRosterDefaults( entry, academy );
+		entry.Set( "id", id );
+		ids.SetInt( id, profiles.Append( entry ) );
+	}
+	return !lexer.HadError( );
 }
 
 inline bool ReadBotPersonality( idLexer &lexer, idStr &decl ) {

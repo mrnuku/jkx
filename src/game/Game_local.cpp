@@ -5126,7 +5126,11 @@ void idGameLocal::SpawnPlayer( int clientNum, bool isBot, const char* botName ) 
 // RAVEN BEGIN
 // bdube: changed marine class
 	if ( isBot && jkxBot::UsesRoster( ) ) {
-		const idStr definition = jkxBot::PlayerDefinition( userInfo[ clientNum ].GetString( "ui_name" ) );
+		// G_AddBot's alternate name is for display. Spawn the requested
+		// character even if its alias names another roster entry.
+		const idDict &info = userInfo[ clientNum ];
+		const idStr	  definition =
+			jkxBot::PlayerDefinition( info.GetString( "bot_profile", info.GetString( "ui_name" ) ) );
 		if ( !FindEntityDef( definition.c_str( ), false ) ) {
 			Error( "Missing multiplayer bot definition %s", definition.c_str( ) );
 		}

@@ -2,6 +2,7 @@
 
 ## Campaign movement and multiplayer
 
+- Multiplayer servers can give bots alternate display names and fractional skill levels, for example `addbot Luke 2.5 free 0 Mentor`. The chosen character keeps its model and personality.
 - Multiplayer bots now hear more player actions, including weapon changes, charged jumps and equipment use. They also check Force ammunition separately from Force power.
 - Multiplayer bots can find weapons and equipment beyond long waypoint trails, including on Imperial Labs.
 - Fixed a server shutdown when deploying a portable shield. Refresh both titles’ deployable assets and Academy melee sounds on the server and clients.

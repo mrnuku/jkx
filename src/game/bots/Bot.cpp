@@ -31,6 +31,7 @@
 #include "../jkx/jk3mp/ai/BotPopulation.h"
 #include "../jkx/jk3mp/Siege.h"
 #include "../jkx/mp/Player.h"
+#include "../jkx/mp/UserInfo.h"
 
 rvBotManager				botManager;
 
@@ -873,7 +874,7 @@ rvBot::rvBot( void ) {
 rvBot::Init
 ================
 */
-void rvBot::Init( int clientNum, const char *name, int skillOverride, bool requireExactCharacter ) {
+void rvBot::Init( int clientNum, const char *name, float skillOverride, bool requireExactCharacter ) {
 	if ( jkxBot::UsesRoster( ) ) {
 		jkxBotPersonality::Reset( clientNum );
 	}
@@ -907,8 +908,8 @@ void rvBot::Init( int clientNum, const char *name, int skillOverride, bool requi
 		this->skillOverride = -1;
 	}
 
-	const int level = idMath::ClampInt( 1, BOT_SKILL_LEVELS,
-										( this->skillOverride > 0 ) ? this->skillOverride : bot_skill.GetInteger() );
+	const int level = idMath::ClampInt(
+		1, BOT_SKILL_LEVELS, ( this->skillOverride > 0 ) ? int( this->skillOverride ) : bot_skill.GetInteger( ) );
 
 	// Claim a personality.  PickCharacter honours bot_forceCharacter and hands
 	// out unused characters first, so a full server is a cast rather than eight
@@ -956,7 +957,7 @@ void rvBot::Init( int clientNum, const char *name, int skillOverride, bool requi
 	if ( !announcedEntry ) {
 		announcedEntry = true;
 		if ( jkxBot::UsesArenaCommands( ) ) {
-			jkxBotPersonality::Greet( clientNum, this->name.c_str( ) );
+			jkxBotPersonality::Greet( clientNum, GetProfileName( ) );
 		} else {
 			QueueChat( BOTCHAT_ENTERGAME, NULL, NULL, NULL );
 		}
@@ -1020,6 +1021,7 @@ void rvBot::Shutdown( void ) {
 	}
 
 	active			= false;
+	profileName.Clear( );
 	clientNum		= -1;
 	initialTeamAssignmentPending = false;
 	teamAssignment	= TEAM_NONE;
@@ -1061,12 +1063,16 @@ void rvBot::ResolveTraits( void ) {
 	// An explicit per-bot skill from "addbot <name> <skill>" bypasses the
 	// variance as well: an operator who asked for a level 2 bot asked for a
 	// level 2 bot, not for a roll around one.
-	const int	level		= idMath::ClampInt( 1, BOT_SKILL_LEVELS,
-												( skillOverride > 0 ) ? skillOverride : bot_skill.GetInteger() );
+	const int level =
+		idMath::ClampInt( 1, BOT_SKILL_LEVELS, ( skillOverride > 0 ) ? int( skillOverride ) : bot_skill.GetInteger( ) );
 	const float	variance	= ( skillOverride > 0 ) ? 0.0f : bot_skillVariance.GetFloat();
 
 	skillLevel		= level;
 	effectiveSkill	= rvBotCharacterManager::EffectiveSkill( level, variance, clientNum );
+	if ( jkxBot::UsesRoster( ) && skillOverride > 0 ) {
+		// BotAISetupClient reads the two-decimal skill that G_AddBot sent.
+		effectiveSkill = float( atof( va( "%5.2f", skillOverride ) ) );
+	}
 
 	botCharacterManager.ResolveTraits( bot_characters.GetBool() ? character : NULL,
 									   level, variance, clientNum, traits );
@@ -1083,6 +1089,10 @@ void rvBot::OnSpawn( void ) {
 		jkxBotRoute::Reset( clientNum );
 	}
 	ResolveTraits();
+	if ( jkxBot::UsesRoster( ) && bot_debug.GetInteger( ) >= 1 ) {
+		gameLocal.Printf( "JKX_BOT_IDENTITY slot=%d profile=\"%s\" alias=\"%s\" skill=%.2f\n", clientNum,
+						  GetProfileName( ), GetName( ), GetEffectiveSkill( ) );
+	}
 
 	path.Clear();
 	pathCorner			= 0;
@@ -1289,13 +1299,14 @@ every user info update for a bot is topped up here instead.
 void rvBot::FillUserInfo( idDict &info ) {
 	info.Set( "ui_name", name.c_str() );
 	if ( jkxBot::UsesRoster( ) ) {
-		jkxBotPersonality::FillIdentity( info, name.c_str( ), GetEffectiveSkill( ) );
+		jkxBotPersonality::FillIdentity( info, GetProfileName( ),
+										 skillOverride > 0 ? skillOverride : GetEffectiveSkill( ) );
 	}
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-		jkxBot::FillUserInfoJK3( name, info );
+		jkxBot::FillUserInfoJK3( GetProfileName( ), info );
 	} else if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
 		// The profile requests ranks before the ordinary player budget check.
-		const idDict *profile = jkxBot::FindProfile( name );
+		const idDict *profile = jkxBot::FindProfile( GetProfileName( ) );
 		if ( profile ) {
 			info.Set( "forcepowers", profile->GetString( "forceinfo" ) );
 		}
@@ -10570,7 +10581,7 @@ void rvBot::Think( usercmd_t &cmd ) {
 		return;
 	}
 	if ( arenaCommands && self->IsType( jkxMultiplayerPlayer::Type ) ) {
-		const idDict *profile = jkxBot::FindProfile( name.c_str( ) );
+		const idDict *profile = jkxBot::FindProfile( GetProfileName( ) );
 		if ( !profile ) {
 			return;
 		}
@@ -10879,6 +10890,7 @@ rvBotManager::Init
 */
 void rvBotManager::Init( void ) {
 	spawnQueue = jkx::botSpawnQueue_t( );
+	pendingProfile.Clear( );
 	for ( int i = 0; i < MAX_CLIENTS; i++ ) {
 		bots[i].Shutdown();
 	}
@@ -11942,7 +11954,8 @@ const char *rvBotManager::PickBotName( void ) const {
 rvBotManager::AddBot
 ================
 */
-bool rvBotManager::AddBot( const char *name, int skillLevel, bool requireExactCharacter, int delay, int team ) {
+bool rvBotManager::AddBot( const char *name, float skillLevel, bool requireExactCharacter, int delay, int team,
+						   const char *alternateName ) {
 	if ( !gameLocal.isMultiplayer ) {
 		gameLocal.Printf( "addbot: bots are multiplayer only\n" );
 		return false;
@@ -11964,7 +11977,7 @@ bool rvBotManager::AddBot( const char *name, int skillLevel, bool requireExactCh
 
 	// -1 is "follow bot_skill".  Anything else has to be a real level, or an
 	// operator's typo would quietly become one.
-	if ( skillLevel != -1 && ( skillLevel < 1 || skillLevel > BOT_SKILL_LEVELS ) ) {
+	if ( skillLevel != -1 && !( skillLevel >= 1 && skillLevel <= BOT_SKILL_LEVELS ) ) {
 		gameLocal.Printf( "addbot: skill must be 1 to %d\n", BOT_SKILL_LEVELS );
 		return false;
 	}
@@ -12003,7 +12016,8 @@ bool rvBotManager::AddBot( const char *name, int skillLevel, bool requireExactCh
 		return false;
 	}
 
-	const int level = idMath::ClampInt( 1, BOT_SKILL_LEVELS, ( skillLevel > 0 ) ? skillLevel : bot_skill.GetInteger() );
+	const int level =
+		idMath::ClampInt( 1, BOT_SKILL_LEVELS, ( skillLevel > 0 ) ? int( skillLevel ) : bot_skill.GetInteger( ) );
 
 	// The engine wants a name for the slot before the bot exists.  Peek at the
 	// roster for one rather than inventing it, so the slot, the scoreboard and
@@ -12038,7 +12052,19 @@ bool rvBotManager::AddBot( const char *name, int skillLevel, bool requireExactCh
 	pendingSkill = skillLevel;
 	pendingExactCharacter = requireExactCharacter;
 
+	char displayName[ jkx::netNameBytesMP ];
+	if ( jkxBot::UsesRoster( ) ) {
+		// G_AddBot selects the profile first. A funname or operator alias
+		// only changes the name published to other players.
+		pendingProfile		  = botName;
+		const idDict *profile = jkxBot::FindProfile( botName );
+		const char	 *funName = profile ? profile->GetString( "funname" ) : "";
+		const char	 *display = alternateName && alternateName[ 0 ] ? alternateName : funName;
+		jkx::ClientCleanNameMP( display[ 0 ] ? display : botName, displayName );
+		botName = displayName;
+	}
 	const int clientNum = networkSystem->AllocateClientSlotForBot( botName, maxPlayers );
+	pendingProfile.Clear( );
 
 	pendingDelay		  = 0;
 	pendingTeam			  = TEAM_NONE;
@@ -12399,9 +12425,23 @@ void rvBotManager::OnSpawnPlayer( int clientNum, bool isBot, const char *botName
 		// A bot re-begun after a map change never goes through AddBot, so this
 		// is the earliest point the new map's navmesh can be built.
 		EnsureNavMesh();
-		// A map transition can bring a server slot from the other roster.
-		if ( jkxBot::UsesRoster( ) && !jkxBot::FindProfile( botName ) ) {
-			botName = jkxBot::SelectProfile( NULL, bots );
+		// The engine carries only the display name across a map change.
+		// Keep the server-owned key for rejoining and delayed bots.
+		rvBot &bot = bots[ clientNum ];
+		if ( jkxBot::UsesRoster( ) ) {
+			if ( !pendingProfile.IsEmpty( ) ) {
+				bot.profileName = pendingProfile;
+				pendingProfile.Clear( );
+			} else if ( bot.profileName.IsEmpty( ) && jkxBot::FindProfile( botName ) ) {
+				bot.profileName = botName;
+			}
+			if ( !jkxBot::FindProfile( bot.GetProfileName( ) ) ) {
+				// A transition to the other title can require a different roster.
+				botName			= jkxBot::SelectProfile( NULL, bots );
+				bot.profileName = botName ? botName : "";
+			}
+		} else {
+			bot.profileName.Clear( );
 		}
 		bots[clientNum].Init( clientNum, botName, pendingSkill, pendingExactCharacter );
 		if ( pendingTeam >= 0 && pendingTeam < TEAM_MAX && gameLocal.IsTeamGame( ) ) {

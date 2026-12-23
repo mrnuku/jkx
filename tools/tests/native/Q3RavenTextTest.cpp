@@ -266,6 +266,33 @@ void TestBotGroups( ) {
 		   "Academy bot defaults or explicit red" );
 	const int  flags	= LEXFL_ONLYSTRINGS | LEXFL_ALLOWPATHNAMES | LEXFL_NOERRORS | LEXFL_NOWARNINGS |
 						  LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS;
+	static_assert( botRosterBytes == 8192 && botRosterLimit == 1024 );
+	const char	   primary[] = "{ name Lando funname \"Cloud City\" personality /botfiles/Lando.jkb }\n"
+							   "{ name @STOPHERE }\n";
+	const char	   extra[]	 = "{ name \"Jedi Master\" model kyle/default }\n";
+	idList<idDict> profiles;
+	idDict		   ids;
+	idLexer		   base( flags );
+	idLexer		   addon( flags );
+	Check( base.LoadMemory( primary, sizeof( primary ) - 1, "botfiles/custom.txt" ) &&
+			   ReadBotRoster( base, false, profiles, ids ) && profiles.Num( ) == 1 &&
+			   !strcmp( profiles[ 0 ].GetString( "funname" ), "Cloud City" ) &&
+			   !strcmp( profiles[ 0 ].GetString( "personality" ), "/botfiles/Lando.jkb" ) &&
+			   !profiles[ 0 ].FindKey( "saber1" ),
+		   "Outcast custom primary roster and authored display name" );
+	Check( addon.LoadMemory( extra, sizeof( extra ) - 1, "scripts/custom.bot" ) &&
+			   ReadBotRoster( addon, true, profiles, ids ) && profiles.Num( ) == 2 &&
+			   !strcmp( profiles[ 1 ].GetString( "name" ), "Jedi Master" ) &&
+			   !strcmp( profiles[ 1 ].GetString( "id" ), "Jedi_Master" ) &&
+			   !strcmp( profiles[ 1 ].GetString( "saber1" ), "single_1" ),
+		   "Academy supplemental roster identity and defaults" );
+	const char *const rejected[] = { "{ name jedi_master }", "{ name ../bad }", "{ name broken", "junk" };
+	for ( const char *entry : rejected ) {
+		idLexer malformed( flags );
+		Check( malformed.LoadMemory( entry, int( strlen( entry ) ), "scripts/rejected.bot" ) &&
+				   !ReadBotRoster( malformed, true, profiles, ids ) && profiles.Num( ) == 2,
+			   "malformed or colliding custom profile accepted" );
+	}
 	const char source[] = "Other { GeneralBotInfo { reflex 900 } }\n"
 						  "GeneralBotInfo {\n reflex 15\n reflex 30\n Extra { nested { reflex 60 } }\n}\n"
 						  "GeneralBotInfo {\n reflex 120\n}\nEmotionalAttachment {\n Kyle 2\n}\n"
