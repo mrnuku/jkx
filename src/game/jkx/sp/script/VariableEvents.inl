@@ -1,81 +1,187 @@
-static bool FloatVarKey( const char *name, char ( &key )[ 145 ] ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
-		return false;
+#include "../../entity/TargetActions.h"
+#include "../../script/Expression.h"
+#include "../../script/Parameter.h"
+
+static bool ScriptReceiver( const idEntity &owner ) {
+	return gameLocal.world && jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) &&
+		   ( !gameLocal.isMultiplayer || owner.GetGameTitle( ) == jkx::GAME_JK3 );
+}
+
+enum scriptVariable_t {
+	SCRIPT_UNDECLARED = -1,
+	SCRIPT_FLOAT,
+	SCRIPT_STRING,
+	SCRIPT_VECTOR
+};
+
+static scriptVariable_t ScriptVariable( const idEntity &owner, const char *name, idStr &key, int declare = -1 ) {
+	if ( !ScriptReceiver( owner ) ) {
+		return SCRIPT_UNDECLARED;
 	}
-	const char	 prefix[] = "icarus_var_";
-	const size_t length	  = strlen( name );
+	const size_t length = strlen( name );
 	if ( length == 0 || length > 64 ) {
-		return false;
+		return SCRIPT_UNDECLARED;
 	}
 	// Source variable names are case-sensitive; the native dictionary keys are not.
-	memcpy( key, prefix, sizeof( prefix ) - 1 );
+	char	   encoded[ 129 ];
 	const char hex[] = "0123456789abcdef";
-	char	  *out	 = key + sizeof( prefix ) - 1;
+	char	  *out	 = encoded;
 	for ( size_t i = 0; i < length; ++i ) {
 		const unsigned char ch = name[ i ];
 		if ( !( ( ch >= 'A' && ch <= 'Z' ) || ( ch >= 'a' && ch <= 'z' ) || ch == '_' ||
 				( i != 0 && ch >= '0' && ch <= '9' ) ) ) {
-			return false;
+			return SCRIPT_UNDECLARED;
 		}
 		*out++ = hex[ ch >> 4 ];
 		*out++ = hex[ ch & 15 ];
 	}
 	*out = '\0';
+
+	// Each arena instance owns its map's declarations. Keep the existing
+	// scalar key format in campaign saves. All types share a single namespace.
+	const idStr prefix =
+		gameLocal.isMultiplayer ? va( "instance_%d_icarus_var_", owner.GetInstance( ) ) : "icarus_var_";
+	static const char *const types[]	= { "", "s_", "v_" };
+	static const char *const defaults[] = { "0", "NULL", "0.0 0.0 0.0" };
+	idDict					&variables	= gameLocal.world->spawnArgs;
+	for ( int i = SCRIPT_FLOAT; i <= SCRIPT_VECTOR; ++i ) {
+		key = prefix + types[ i ] + encoded;
+		if ( variables.FindKey( key ) ) {
+			return scriptVariable_t( i );
+		}
+	}
+	if ( declare < SCRIPT_FLOAT || declare > SCRIPT_VECTOR ) {
+		return SCRIPT_UNDECLARED;
+	}
+	// Raven checks the count *before* inserting, so declaration 33 succeeds.
+	int count = 0;
+	for ( const idKeyValue *entry = variables.MatchPrefix( prefix ); entry != NULL;
+		  entry					  = variables.MatchPrefix( prefix, entry ) ) {
+		if ( ++count > 32 ) {
+			gameLocal.Warning( "JKX_ICARUS_VAR_LIMIT '%s'", name );
+			return SCRIPT_UNDECLARED;
+		}
+	}
+	key = prefix + types[ declare ] + encoded;
+	variables.Set( key, defaults[ declare ] );
+	return scriptVariable_t( declare );
+}
+
+static bool WriteScriptFloat( const char *key, float value, bool add ) {
+	idDict &variables = gameLocal.world->spawnArgs;
+	if ( add ) {
+		value += variables.GetFloat( key );
+	}
+	if ( FLOAT_IS_NAN( value ) || FLOAT_IS_INF( value ) ) {
+		return false;
+	}
+	variables.Set( key, va( "%.9g", double( value ) ) );
 	return true;
 }
 
 void idEntity::Event_FloatVar( const char *name, int operation, float value ) {
-	char key[ 145 ];
-	if ( !FloatVarKey( name, key ) || FLOAT_IS_NAN( value ) || operation < 0 || operation > 3 ) {
+	idStr				   key;
+	const scriptVariable_t type = ScriptVariable( *this, name, key, operation == 0 ? SCRIPT_FLOAT : SCRIPT_UNDECLARED );
+	if ( operation == 0 ) {
+		idThread::ReturnInt( type != SCRIPT_UNDECLARED );
+	} else if ( operation == 3 ) {
+		if ( type != SCRIPT_UNDECLARED ) {
+			gameLocal.world->spawnArgs.Delete( key );
+		}
+		idThread::ReturnInt( ScriptReceiver( *this ) );
+	} else if ( type != SCRIPT_FLOAT || ( operation != 1 && operation != 2 ) ) {
+		gameLocal.Warning( "JKX_ICARUS_VAR_UNDECLARED '%s'", name );
 		idThread::ReturnInt( 0 );
+	} else {
+		idThread::ReturnInt( WriteScriptFloat( key, value, operation == 2 ) );
+	}
+}
+
+void idEntity::Event_TextVar( const char *name, int operation, const char *value ) {
+	idStr key;
+	if ( operation == SCRIPT_STRING || operation == SCRIPT_VECTOR ) {
+		idThread::ReturnInt( ScriptVariable( *this, name, key, operation ) != SCRIPT_UNDECLARED );
 		return;
 	}
-	idDict	  &variables = gameLocal.world->spawnArgs;
-	const bool declared	 = variables.FindKey( key ) != NULL;
-	if ( operation == 0 ) {
-		if ( !declared ) {
-			int count = 0;
-			for ( const idKeyValue *entry = variables.MatchPrefix( "icarus_var_" ); entry != NULL;
-				  entry					  = variables.MatchPrefix( "icarus_var_", entry ) ) {
-				++count;
-			}
-			if ( count >= 256 ) {
-				gameLocal.Warning( "JKX_ICARUS_VAR_LIMIT '%s'", name );
-				idThread::ReturnInt( 0 );
-				return;
-			}
-			variables.Set( key, "0" );
-		}
-	} else if ( operation == 3 ) {
-		variables.Delete( key );
-	} else if ( !declared ) {
+	const scriptVariable_t type = ScriptVariable( *this, name, key );
+	if ( type == SCRIPT_UNDECLARED || operation != 3 ) {
 		gameLocal.Warning( "JKX_ICARUS_VAR_UNDECLARED '%s'", name );
 		idThread::ReturnInt( 0 );
 		return;
-	} else {
-		if ( operation == 2 ) {
-			value += variables.GetFloat( key );
-		}
-		if ( FLOAT_IS_NAN( value ) ) {
-			idThread::ReturnInt( 0 );
-			return;
-		}
-		variables.Set( key, va( "%.9g", double( value ) ) );
 	}
+	if ( type == SCRIPT_FLOAT ) {
+		const float delta = jkx::ScriptIncrement( value );
+		idThread::ReturnInt( WriteScriptFloat( key, delta ? delta : float( atof( value ) ), delta != 0 ) );
+		return;
+	}
+	// Vectors are stored as text until a typed GET requests the components.
+	gameLocal.world->spawnArgs.Set( key, value );
 	idThread::ReturnInt( 1 );
 }
 
+void idEntity::Event_GetTextVar( const char *name, int type ) {
+	idStr key;
+	if ( ( type != SCRIPT_STRING && type != SCRIPT_VECTOR ) || ScriptVariable( *this, name, key ) != type ) {
+		gameLocal.Warning( "JKX_ICARUS_VAR_UNDECLARED '%s'", name );
+		idThread::ReturnString( "" );
+		return;
+	}
+	idThread::ReturnString( gameLocal.world->spawnArgs.GetString( key ) );
+}
+
+static bool ScriptComparisonVector( const char *text, idVec3 &vector ) {
+	for ( int i = 0; i < 3; ++i ) {
+		char	   *end;
+		const float component = strtof( text, &end );
+		if ( end == text || FLOAT_IS_NAN( component ) || FLOAT_IS_INF( component ) ) {
+			return false;
+		}
+		vector[ i ] = jkx::IcarusFloat( component );
+		text		= end;
+	}
+	return true;
+}
+
+void idEntity::Event_TestTextVar( const char *name, int type, const char *literal ) {
+	idStr key;
+	if ( ( type != SCRIPT_STRING && type != SCRIPT_VECTOR ) || ScriptVariable( *this, name, key ) != type ) {
+		idThread::ReturnInt( -1 );
+		return;
+	}
+	const char *actual = gameLocal.world->spawnArgs.GetString( key );
+	if ( type == SCRIPT_STRING ) {
+		idThread::ReturnInt( idStr::Icmp( actual, literal ) == 0 );
+		return;
+	}
+	idVec3 left;
+	idVec3 right;
+	if ( !ScriptComparisonVector( actual, left ) || !ScriptComparisonVector( literal, right ) ) {
+		idThread::ReturnInt( -1 );
+		return;
+	}
+	idThread::ReturnInt( left == right );
+}
+
+void idEntity::Event_SetScriptParm( int slot, const char *value ) {
+	if ( !ScriptReceiver( *this ) || slot < 1 || slot > 16 ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	char key[ 24 ];
+	idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
+	idThread::ReturnInt( jkx::SetParm( spawnArgs, key, value, false ) );
+}
+
 static double WaitParmMilliseconds( const idEntity &owner, int slot ) {
-	if ( slot < 1 || slot > 16 || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
+	if ( slot < 1 || slot > 16 || !ScriptReceiver( owner ) ) {
 		return -1.0f;
 	}
 	char key[ 24 ];
 	idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
-	const char	*text = owner.spawnArgs.GetString( key );
-	char		*end;
-	const double milliseconds = strtod( text, &end );
-	if ( end == text || *end != '\0' || !( milliseconds >= 0.0 && milliseconds <= 600000.0 ) ) {
+	const char *text = owner.spawnArgs.GetString( key );
+	// Q3_GetFloat uses atof, accepting numeric prefixes and treating text as zero.
+	const double milliseconds = atof( text );
+	if ( !( milliseconds >= 0.0 && milliseconds <= 600000.0 ) ) {
 		gameLocal.Warning( "JKX_WAIT_PARM_INVALID on '%s' (slot %d)", owner.GetName( ), slot );
 		return -1.0f;
 	}
@@ -92,7 +198,7 @@ void idEntity::Event_WaitForParm( int slot ) {
 	// Raven's Q3_GetFloat fails without a parms table. CTaskManager::Wait
 	// leaves the task pending and retries GET, even on a world runner.
 	// Once any slot exists, an untouched slot reads as an empty string (zero).
-	if ( slot >= 1 && slot <= 16 && gameLocal.world && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+	if ( slot >= 1 && slot <= 16 && ScriptReceiver( *this ) ) {
 		char key[ 24 ];
 		idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
 		if ( !*spawnArgs.GetString( key ) ) {
@@ -108,8 +214,8 @@ void idEntity::Event_WaitForParm( int slot ) {
 }
 
 void idEntity::Event_GetFloatVar( const char *name ) {
-	char key[ 145 ];
-	if ( !FloatVarKey( name, key ) || gameLocal.world->spawnArgs.FindKey( key ) == NULL ) {
+	idStr key;
+	if ( ScriptVariable( *this, name, key ) != SCRIPT_FLOAT ) {
 		gameLocal.Warning( "JKX_ICARUS_VAR_UNDECLARED '%s'", name );
 		idThread::ReturnFloat( 0.0f );
 		return;
@@ -118,13 +224,14 @@ void idEntity::Event_GetFloatVar( const char *name ) {
 }
 
 void idEntity::Event_TestFloatVar( const char *name, int comparison, float value ) {
-	char key[ 145 ];
-	if ( !FloatVarKey( name, key ) || gameLocal.world->spawnArgs.FindKey( key ) == NULL ) {
+	idStr key;
+	if ( ScriptVariable( *this, name, key ) != SCRIPT_FLOAT ) {
 		gameLocal.Warning( "JKX_ICARUS_VAR_UNDECLARED '%s'", name );
 		idThread::ReturnInt( -1 );
 		return;
 	}
-	const float actual = gameLocal.world->spawnArgs.GetFloat( key );
+	const float actual = jkx::IcarusFloat( gameLocal.world->spawnArgs.GetFloat( key ) );
+	value			   = jkx::IcarusFloat( value );
 	if ( FLOAT_IS_NAN( actual ) || FLOAT_IS_NAN( value ) ) {
 		idThread::ReturnInt( -1 );
 		return;

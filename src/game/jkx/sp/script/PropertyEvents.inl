@@ -9,7 +9,7 @@ static bool CanSetUseProperty( const idEntity &receiver ) {
 }
 
 void idEntity::Event_GetCount( ) {
-	if ( !gameLocal.world || gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
+	if ( !CanSetUseProperty( *this ) ) {
 		idThread::ReturnFloat( 0.0f );
 		return;
 	}

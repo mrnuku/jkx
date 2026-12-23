@@ -2,6 +2,7 @@
 #include "WorldTarget.h"
 #include "TargetPolicy.inl"
 #include "../mp/Player.h"
+#include "../script/Parameter.h"
 
 static const idEventDef EV_WorldTargetFire( "<jkxWorldTargetFire>", "E" );
 
@@ -9,29 +10,6 @@ CLASS_DECLARATION( idTarget, jkxWorldTarget )
 EVENT( EV_Activate, jkxWorldTarget::Event_Activate )
 EVENT( EV_WorldTargetFire, jkxWorldTarget::Event_Fire )
 END_CLASS
-
-// G_ParseField and target_change_parm_use both call Q3_SetParm. A positive
-// increment in the map is evaluated at spawn, before this receiver is ever used.
-static void SetParm( idDict &args, const char *key, const char *value, bool spawning ) {
-	char  parm[ 64 ]; // Raven MAX_PARM_STRING_LENGTH is the original MAX_QPATH.
-	float increment = 0.0f;
-	if ( ( value[ 0 ] == '+' || value[ 0 ] == '-' ) && value[ 1 ] ) {
-		increment = float( atof( value + 1 ) * ( value[ 0 ] == '-' ? -1 : 1 ) );
-	}
-	if ( increment ) {
-		if ( !spawning ) {
-			increment += atof( args.GetString( key ) );
-		}
-		idStr::snPrintf( parm, sizeof( parm ), "%f", increment );
-	} else {
-		// In particular "+0" and "-0" are literal strings, not increments.
-		idStr::Copynz( parm, value, sizeof( parm ) );
-		if ( idStr::Length( value ) >= int( sizeof( parm ) ) ) {
-			gameLocal.Warning( "SET_PARM: %s truncated to '%s'", key, parm );
-		}
-	}
-	args.Set( key, parm );
-}
 
 void jkxWorldTarget::ChangeParms( idEntity &activator, bool spawning ) {
 	bool present = false;
@@ -41,7 +19,7 @@ void jkxWorldTarget::ChangeParms( idEntity &activator, bool spawning ) {
 		const char *value = spawnArgs.GetString( key );
 		if ( *value ) {
 			present = true;
-			SetParm( activator.spawnArgs, key, value, spawning );
+			jkx::SetParm( activator.spawnArgs, key, value, spawning );
 		}
 	}
 	if ( spawning && !present ) {

@@ -7313,6 +7313,17 @@ static void TestIcarusLiteralLoop( ) {
 	bounded.bytes.Append( 0 );
 	const char *finiteScript = reinterpret_cast<const char *>( bounded.bytes.Ptr( ) );
 	Check( strstr( finiteScript, "jkxLoop8 < 2" ) != NULL, "ICARUS literal loop count changed" );
+	const float counts[] = { 2.75f, 0.0f, -0.5f };
+	for ( int i = 0; i < 3; ++i ) {
+		PutFloat( bytes + 25, counts[ i ] );
+		testFile_t truncated;
+		Check( view.Open( bytes, finite ) && WriteIcarusScript( view, "truncated", &truncated, result ),
+			   "ICARUS fractional literal loop did not translate" );
+		truncated.bytes.Append( 0 );
+		Check( strstr( reinterpret_cast<const char *>( truncated.bytes.Ptr( ) ),
+					   i == 0 ? "jkxLoop8 < 2" : "jkxLoop8 < 1" ) != NULL,
+			   "ICARUS loop must truncate before testing zero" );
+	}
 	PutFloat( bytes + 25, -1.0f );
 	testFile_t invalid;
 	Check( view.Open( bytes, finite ) && !WriteIcarusScript( view, "invalid", &invalid, result ) &&
@@ -7699,7 +7710,7 @@ static void TestIcarusPresentationCounterInsert( ) {
 		   "ICARUS conditional counter and voice INSERT did not translate" );
 	output.bytes.Append( 0 );
 	const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	const char *counter = strstr( script, "owner.jkxFloatVar( \"counter\", 2, 1 )" );
+	const char *counter = strstr( script, "owner.jkxTextVar( \"counter\", 3, \"+1\" )" );
 	Check( counter != NULL && strstr( counter, "icarus_count_voice_task_" ) != NULL &&
 			   strstr( script, "owner.jkxTestFloatVar( \"counter\", 17, 0 )" ) != NULL &&
 			   strstr( script, "owner.jkxInsertAffect( \"kyle\"" ) != NULL,
@@ -8296,7 +8307,7 @@ static void TestIcarusSourceParmSets( ) {
 			   strstr( script, "owner.jkxSetActor( \"SET_AIM\", sys.strToFloat(" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_ALT_FIRE\", 1 )" ) != NULL,
 		   "source parameter GET lost owner binding or set operation" );
-	bytes[ parameter + 8 ] = '4';
+	bytes[ parameter + 8 ] = '0';
 	testFile_t invalid;
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "source_parms", &invalid, result ) &&
 			   result.opcode == 26,
@@ -8642,6 +8653,8 @@ static void TestIcarusInactive( ) {
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "rail", NULL, result ),
 		   "Outcast accepted Academy rail commands" );
 }
+
+#include "IcarusExpressionTest.inl"
 
 static void TestIcarusNestedDoorInsert( ) {
 	unsigned char bytes[ 768 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
@@ -9381,12 +9394,66 @@ static void TestIcarusRandomUseScript( ) {
 		   "ICARUS random condition and Jan use assignment did not translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( script, "if ( ( 0 + sys.random( 1 ) ) > 0.5 )" ) != NULL &&
+	Check( strstr( script, "if ( sys.jkxIcarusFloat( 0 + sys.random( 1 ) ) > 0.5 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetUseScript( 2 )" ) != NULL,
 		   "ICARUS random use did not preserve the comparison or callback selection" );
 	PutFloat( bytes + minimum + 8, 2.0f );
+	testFile_t reversed;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "random_use", &reversed, result ),
+		   "ICARUS descending random range did not translate" );
+	reversed.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( reversed.bytes.Ptr( ) ),
+				   "sys.jkxIcarusFloat( 2 + sys.random( -1 ) ) > 0.5" ) != NULL,
+		   "ICARUS inverted the direction of a descending sample" );
+	PutInt( bytes + minimum + 8, 0x7fc00000 );
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "random_use", NULL, result ) && result.offset == 8,
-		   "ICARUS accepted inverted random bounds" );
+		   "ICARUS accepted a nonfinite random bound" );
+}
+
+static void TestIcarusLoopConditions( ) {
+	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 27, 3 );
+	offset					   = AddCameraFixtureTypedFloat( bytes, offset, 37, 0 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 2.75f );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 2.75f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 38, 5 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 0.5004f );
+	offset					   = AddCameraFixtureTypedFloat( bytes, offset, 16, 0 );
+	offset					   = AddCameraFixtureTypedFloat( bytes, offset, 37, 0 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 0 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 1 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 38, 5 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 1.2346f );
+	offset					   = AddCameraFixtureTypedFloat( bytes, offset, 15, 0 );
+	offset					   = AddCameraFixtureTypedFloat( bytes, offset, 36, 36 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 6 );
+	offset					   = AddCameraFixtureText( bytes, offset, "counter" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 39, 0 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 38, 3 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, -0.5004f );
+	offset					   = AddCameraFixtureTypedFloat( bytes, offset, 17, 0 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, -0.5f );
+	for ( int i = 0; i < 3; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	}
+	for ( int academy = 0; academy <= 1; ++academy ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			output;
+		Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+				   WriteIcarusScript( view, "branches", &output, result ),
+			   "ICARUS nested loop condition conversion failed" );
+		output.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		Check( strstr( script, "void icarus_branches( entity owner ) {\n\tsys.random( 1 );\n"
+							   "\tfloat jkxLoop8 = sys.floor( 2.75 + sys.random( 0 ) )" ) &&
+				   strstr( script, "if ( sys.jkxIcarusFloat( 0 + sys.random( 1 ) ) > 0.5 )" ) &&
+				   strstr( script, "if ( owner.jkxTestFloatVar( \"counter\", 16, 1.235 ) > 0 )" ) &&
+				   strstr( script, "else {" ) && strstr( script, "if ( -0.5 == -0.5 )" ),
+			   "ICARUS lost the draw, operand order, three-decimal comparison or failed-GET branch" );
+	}
 }
 
 static void TestAcademyDisplayHilt( ) {
@@ -10520,6 +10587,7 @@ int main( int argc, char **argv ) {
 	TestIcarusLiteralRotation( );
 	TestIcarusTimedBodyHold( );
 	TestIcarusRandomUseScript( );
+	TestIcarusLoopConditions( );
 	TestAcademyDisplayHilt( );
 	TestCampaignForceRanks( );
 	TestAcademyForcePull( );
@@ -10567,6 +10635,7 @@ int main( int argc, char **argv ) {
 	TestIcarusWave( );
 	TestIcarusLiteralLoop( );
 	TestIcarusInactive( );
+	TestIcarusExpressions( );
 	TestIcarusSecurityKey( );
 	TestIcarusNestedDoorInsert( );
 	TestIcarusActorPatrol( );

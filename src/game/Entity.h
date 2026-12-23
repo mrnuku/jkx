@@ -663,6 +663,10 @@ protected:
 	void Event_SetBrushVisible( float value );
 	void Event_CrystalProperty( int property, float value );
 	void Event_NavGoalUnsupported( const char *goalName );
+	void Event_SetScriptParm( int slot, const char *value );
+	void Event_TextVar( const char *name, int operation, const char *value );
+	void Event_GetTextVar( const char *name, int type );
+	void Event_TestTextVar( const char *name, int type, const char *literal );
 	void Event_FloatVar( const char *name, int operation, float value );
 	void Event_GetFloatVar( const char *name );
 	void Event_GetCount( );

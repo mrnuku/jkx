@@ -586,7 +586,7 @@ Close a milestone only when each applicable outcome is implemented or has a conc
 | Milestone | `mission.` responsibilities | Observable check |
 |---|---|---|
 | **M0** Script loading | `ibi-decoding`, `script-registry`, `script-association`, `interpreter-lifetime` | [M0 loading and lifetime](../jkx-mission-source-inventory.md#m0-script-loading-and-receiver-lifetime) covers both campaigns and authoritative arena callbacks. M3 owns additional runner roots and MP AFFECT. |
-| **M1** Expressions | `parameters`, `variables`, `server-variables`, `random`, `condition`, `loop` | Compare scope, branching and random draw order across nested scripts. |
+| **M1** Expressions | `parameters`, `variables`, `server-variables`, `random`, `condition`, `loop` | [M1 register and branch decisions](../jkx-mission-source-inventory.md#m1-typed-expressions) cover campaigns and server callbacks. M2 owns task-loop scheduling and nested RUN draw order. M4 owns dynamic property comparisons. |
 | **M2** Tasks | `sequence-dispatch`, `task-dispatch`, `named-task`, `wait`, `signal`, `interrupt`, `sequence-flush` | Trace overlapping tasks, cancellation, restore and exactly one waiter release. |
 | **M3** Activation | `spawn`, `runner`, `runner-switch`, `relay`, `trigger`, `affect`, `retarget`, `named-use`, `entity-delay`, `entity-count` | Exercise delayed chains and changing targets without re-entry or cross-title alias loss. |
 | **M4** Actor properties | `property-dispatch`, `actor-name`, `actor-stats`, `actor-vitals`, `actor-width`, `actor-senses`, `actor-gravity`, `actor-heading`, `actor-gait`, `actor-relocation`, `allegiance` | Check setter and getter effects on identity, collision, movement and team changes. |

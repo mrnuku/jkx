@@ -2718,6 +2718,8 @@ Additional variants reviewed against `2909bd671`
 
 - **JK2SP, JK3SP** · missing. No target_change_parm receiver is emitted to copy authored fields before forwarding. Script parameter assignment operates on a different request.
 
+**M1 update.** W1 superseded the missing receiver finding. [ChangeParms](../../src/game/jkx/entity/WorldTarget.cpp "jkxWorldTarget::ChangeParms") still selects nonempty slots and disables an empty target on spawn. [SetParm](../../src/game/jkx/script/Parameter.h "SetParm") now supplies the same bounded write to targets and [script receivers](jkx-mission-source-inventory.md#m1-typed-expressions). A spawn increment starts from zero. A use increment starts from the activator's current value. Academy server SET_PARM support introduces no multiplayer target_change_parm entity.
+
 ### Implementation world-target-print
 
 [Select recipients of a target print](#scope-world-target-print)

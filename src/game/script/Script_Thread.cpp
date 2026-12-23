@@ -4,6 +4,7 @@
 
 #include "../Game_local.h"
 #include "../../framework/MovieTransport.h"
+#include "../jkx/script/Expression.h"
 #include "../gamesys/ScriptedDepthOfField.h"
 #include "../awakening/ScriptEvents.h"
 
@@ -14,6 +15,7 @@ const idEventDef EV_Thread_SetCallback( "<script_setcallback>", NULL );
 const idEventDef EV_Thread_TerminateThread( "terminate", "d" );
 const idEventDef EV_Thread_Pause( "pause", NULL );
 const idEventDef EV_Thread_Wait( "wait", "f" );
+static const idEventDef EV_Thread_IcarusFloat( "jkxIcarusFloat", "f", 'f' );
 const idEventDef		EV_Thread_IcarusWait( "jkxWait", "f" );
 const idEventDef EV_Thread_WaitFrame( "waitFrame" );
 const idEventDef EV_Thread_WaitFor( "waitFor", "e" );
@@ -150,6 +152,7 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_TerminateThread,		idThread::Event_TerminateThread )
 	EVENT( EV_Thread_Pause,					idThread::Event_Pause )
 	EVENT( EV_Thread_Wait,					idThread::Event_Wait )
+	EVENT( EV_Thread_IcarusFloat, idThread::Event_IcarusFloat )
 	EVENT( EV_Thread_IcarusWait, idThread::Event_Wait )
 	EVENT( EV_Thread_WaitFrame,				idThread::Event_WaitFrame )
 	EVENT( EV_Thread_WaitFor,				idThread::Event_WaitFor )
@@ -1471,6 +1474,10 @@ void idThread::Event_GetCvar( const char *name ) const {
 		return;
 	}
 	ReturnString( cvarSystem->GetCVarString( name ) );
+}
+
+void idThread::Event_IcarusFloat( float value ) const {
+	ReturnFloat( jkx::IcarusFloat( value ) );
 }
 
 /*
