@@ -12,6 +12,8 @@
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/sp/camera/PanelTurret.h"
+#include "jkx/sp/camera/Motion.h"
+#include "jkx/force/Speed.h"
 #include "jkx/mp/Player.h"
 #include "jkx/jk3mp/entity/ShakePolicy.h"
 #include "gamesys/ScriptedDepthOfField.h"
@@ -1612,7 +1614,13 @@ bool idPlayerView::ApplyCameraShake( const renderView_t &source, renderView_t &d
 		return false;
 	}
 	const float amplitude = player->spawnArgs.GetFloat( "camera_shake_amplitude" );
-	const float fov		  = jkx::ShakeFov( gameLocal.GameVariant( ), source.fov_x );
+	float		fov		  = jkx::ShakeFov( gameLocal.GameVariant( ), source.fov_x );
+	if ( !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		idCamera *camera = gameLocal.GetCamera( );
+		fov				 = camera && camera->IsType( idCameraView::Type ) && camera->spawnArgs.GetBool( "ref_tag" )
+							   ? static_cast<idCameraView *>( camera )->ShakeFov( )
+							   : 90.0f;
+	}
 	const float strength  = amplitude * ( 1.0f - ( float( elapsed ) / duration ) * ( fov / 90.0f ) );
 	// A local sample keeps render-rate jitter out of the gameplay random stream.
 	idRandom2 random( static_cast<unsigned int>( source.time ) ^ static_cast<unsigned int>( start ) * 16777619u );
@@ -1628,6 +1636,46 @@ bool idPlayerView::ApplyCameraShake( const renderView_t &source, renderView_t &d
 	destination = source;
 	destination.vieworg += offset;
 	destination.viewaxis = angles.ToMat3( );
+	return true;
+}
+
+// CGCam_UpdateSmooth runs in the normal campaign view, before shake.
+// The scripted cinematic view deliberately omits it.
+static bool SmoothSpeedViewSP( idPlayer &player, const renderView_t &view, renderView_t &smoothed ) {
+	idDict	  &args	  = player.spawnArgs;
+	const int  now	  = gameLocal.time;
+	const bool active = jkx::SpeedActive( now, args.GetInt( "force_speed_until" ) );
+	if ( active != args.GetBool( "camera_speed_active" ) ) {
+		args.SetBool( "camera_speed_active", active );
+		if ( active ) {
+			args.SetInt( "camera_smooth_start", now );
+			args.Delete( "camera_smooth_time" );
+		}
+	}
+	if ( !args.FindKey( "camera_smooth_start" ) ) {
+		return false;
+	}
+	const float factor = jkx::SpeedCameraFactor( now - args.GetInt( "camera_smooth_start" ) );
+	if ( factor >= 1.0f ) {
+		args.Delete( "camera_smooth_start" );
+		args.Delete( "camera_smooth_time" );
+		args.Delete( "camera_smooth_origin" );
+		return false;
+	}
+	if ( gameLocal.inCinematic || player.GetPrivateCameraView( ) || player.health <= 0 ) {
+		return false;
+	}
+	smoothed = view;
+	if ( args.FindKey( "camera_smooth_time" ) ) {
+		const idVec3 previous = args.GetVector( "camera_smooth_origin" );
+		if ( now == args.GetInt( "camera_smooth_time" ) ) {
+			smoothed.vieworg = previous;
+			return true;
+		}
+		smoothed.vieworg.Lerp( previous, view.vieworg, factor );
+	}
+	args.SetVector( "camera_smooth_origin", smoothed.vieworg );
+	args.SetInt( "camera_smooth_time", now );
 	return true;
 }
 
@@ -1722,6 +1770,11 @@ void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {
 	}
 // openQ4 END
 
+	renderView_t speedView;
+	if ( !menuPaused && !g_skipViewEffects.GetBool( ) && !gameLocal.isMultiplayer &&
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && SmoothSpeedViewSP( *player, *view, speedView ) ) {
+		view = &speedView;
+	}
 	renderView_t shakenView;
 	if ( !menuPaused && !g_skipViewEffects.GetBool( ) && ApplyCameraShake( *view, shakenView ) ) {
 		view = &shakenView;

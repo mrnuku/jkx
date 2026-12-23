@@ -22,6 +22,19 @@ constexpr const char *ScriptAlias( gameTitle_t campaign, bool player, const char
 	return behavior ? targetName : "";
 }
 
+// G_Find resolves SET_ICARUS_FREEZE in entity slot order. Remember the
+// first script_targetname only until an ordinary targetname is found.
+struct freezeTarget_t {
+	int slot = -1;
+
+	constexpr bool Visit( int number, bool targetName, bool scriptName ) {
+		if ( targetName || ( slot < 0 && scriptName ) ) {
+			slot = number;
+		}
+		return targetName;
+	}
+};
+
 void ReleaseScriptAlias( const idEntity &entity );
 
 } // namespace jkx

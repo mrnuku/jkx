@@ -6890,8 +6890,8 @@ static void TestIcarusActorFlags( ) {
 	Check( strstr( script, "owner.jkxSetActor( \"SET_IGNOREPAIN\", 1 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetScriptActorValue( \"SET_INVINCIBLE\", 0 )" ) != NULL,
 		   "ICARUS actor protection flags did not retain their distinct values" );
-	Check( strstr( script, "owner.jkxSetActor( \"SET_PLAYER_LOCKED\", 1 )" ) != NULL &&
-			   strstr( script, "owner.jkxSetActor( \"SET_PLAYER_LOCKED\", 0 )" ) != NULL,
+	Check( strstr( script, "$player1.jkxSetActor( \"SET_PLAYER_LOCKED\", 1 )" ) != NULL &&
+			   strstr( script, "$player1.jkxSetActor( \"SET_PLAYER_LOCKED\", 0 )" ) != NULL,
 		   "ICARUS player lock did not retain both authored values" );
 	Check( strstr( script, "$player1.setKey( \"lock_player_weapons\", \"1\" )" ) != NULL &&
 			   strstr( script, "$player1.setKey( \"lock_player_weapons\", \"0\" )" ) != NULL,
@@ -7905,7 +7905,7 @@ static void TestIcarusWalkwaySafetyInsert( ) {
 	output.bytes.Append( 0 );
 	const char *script	   = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *protection = strstr( script, "owner.jkxSetScriptActorValue( \"SET_INVINCIBLE\", 1 )" );
-	const char *lock	   = strstr( script, "owner.jkxSetActor( \"SET_PLAYER_LOCKED\", 1 )" );
+	const char *lock	   = strstr( script, "$player1.jkxSetActor( \"SET_PLAYER_LOCKED\", 1 )" );
 	Check( strstr( script, "owner.jkxInsertAffect( \"kyle\", \"icarus_walkway_affect_8\"" ) != NULL &&
 			   protection != NULL && lock != NULL && protection < lock,
 		   "ICARUS walkway safety lost insertion or changed safety-command order" );
@@ -9013,10 +9013,15 @@ static void TestIcarusCameraBeginOrdering( ) {
 				   strstr( script, "sys.jkxCameraZoom(" ) == NULL && strstr( fade, "sys.waitFrame(" ) == NULL,
 			   "ICARUS opener changed fade order, initial FOV or same-tic semantics" );
 		PutFloat( bytes + zoomDuration, 100.0f );
-		testFile_t invalid;
-		Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "camera_begin", &invalid, translation ) &&
-				   translation.offset == 8 && translation.opcode == 35,
-			   "ICARUS camera opener silently discarded timed zoom" );
+		testFile_t timed;
+		Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "camera_begin", &timed, translation ),
+			   "ICARUS rejected timed zoom after camera enable" );
+		timed.bytes.Append( 0 );
+		const char *start =
+			strstr( reinterpret_cast<const char *>( timed.bytes.Ptr( ) ), "sys.jkxCameraBegin( \"\", 90.000 )" );
+		const char *zoom = start ? strstr( start, "sys.jkxCameraZoom( 60.000, 0.100 )" ) : NULL;
+		Check( zoom && strstr( zoom, "camera_after_setup" ) && !strstr( start, "sys.waitFrame(" ),
+			   "ICARUS camera opener silently discarded or delayed timed zoom" );
 	}
 }
 
@@ -9065,6 +9070,64 @@ static int AddTimedPanFixtureFloat( unsigned char *bytes, int offset, int type, 
 	return offset + 12;
 }
 
+static void TestIcarusCameraControls( ) {
+	using namespace ravenIcarus;
+	unsigned char	  bytes[ 640 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int				  offset	   = 8;
+	const char *const fields[]	   = { "SET_ICARUS_FREEZE", "SET_ICARUS_UNFREEZE", "SET_TIMESCALE", "SET_PLAYER_LOCKED",
+									   "SET_LOCK_PLAYER_WEAPONS" };
+	for ( const char *field : fields ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+		offset = AddCameraFixtureText( bytes, offset, field );
+		offset = AddCameraFixtureText( bytes, offset,
+									   strstr( field, "ICARUS" ) ? "guard"
+									   : strstr( field, "TIME" ) ? "0.5"
+																 : "true" );
+	}
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	char				failure[ 512 ];
+	uint64_t			work  = 100000;
+	icarusRunFixture_t	child = { };
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "arena_controls", &file, result, failure, work,
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ),
+		   "Arena rejected clock and freeze controls" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxFreeze( \"guard\", 1 )" ) && strstr( script, "owner.jkxFreeze( \"guard\", 0 )" ) &&
+			   strstr( script, "sys.jkxTimeScale( 0.500000000 )" ) &&
+			   strstr( script, "SERVER_UNSUPPORTED SET_PLAYER_LOCKED" ) &&
+			   strstr( script, "SERVER_UNSUPPORTED SET_LOCK_PLAYER_WEAPONS" ) && !strstr( script, "$player1." ),
+		   "Arena lock or freeze policy mismatch" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+	offset = AddCameraFixtureText( bytes, offset, "SET_CAMERA_GROUP_TAG" );
+	offset = AddCameraFixtureText( bytes, offset, "*head" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_CAMERA, 3 );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 65.0f );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, -20.0f );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 750.0f );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_CAMERA, 3 );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 67.0f );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 144.0f );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 1.0f );
+	for ( int academy = 0; academy <= 1; ++academy ) {
+		testFile_t campaign;
+		Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+				   WriteIcarusScript( view, "controls", &campaign, result ),
+			   "Campaign camera controls failed" );
+		campaign.bytes.Append( 0 );
+		const char *body = reinterpret_cast<const char *>( campaign.bytes.Ptr( ) );
+		Check( strstr( body, "sys.jkxCameraDistance( 144.000000, 1 )" ) &&
+				   strstr( body, "sys.jkxCameraRoll( -20.000000, 0.750 )" ) &&
+				   strstr( body, "sys.jkxCameraFollowTag( \"*head\" )" ) &&
+				   strstr( body, "$player1.jkxSetActor( \"SET_PLAYER_LOCKED\", 1 )" ) &&
+				   strstr( body, "$player1.setKey( \"lock_player_weapons\"" ),
+			   "Campaign camera or global player lock was lost" );
+	}
+}
+
 static void TestIcarusTimedCameraPan( ) {
 	const char	  tag[]		   = "kyle3_end_closeup_cam1";
 	unsigned char bytes[ 384 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
@@ -9107,10 +9170,20 @@ static void TestIcarusTimedCameraPan( ) {
 		   "ICARUS changed independent same-tic camera motion" );
 
 	PutFloat( bytes + direction + 8, 1.0f );
+	testFile_t directed;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "timed_pan", &directed, translation ),
+		   "ICARUS rejected an explicit camera pan direction" );
+	directed.bytes.Append( 0 );
+	Check(
+		strstr( reinterpret_cast<const char *>( directed.bytes.Ptr( ) ),
+				"sys.jkxCameraPanTagDirection( \"kyle3_end_closeup_cam1\", '1.000000 0.000000 0.000000', 2.000 )" ) !=
+			NULL,
+		"Authored pan direction lost" );
+	PutInt( bytes + direction + 8, 0x7fc00000u );
 	testFile_t invalid;
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "timed_pan", &invalid, translation ) &&
 			   translation.offset == pan && translation.opcode == 35,
-		   "ICARUS accepted an unsupported explicit camera pan direction" );
+		   "ICARUS accepted a nonfinite camera pan direction" );
 }
 
 static void TestIcarusCrystalProperties( ) {
@@ -10790,6 +10863,7 @@ int main( int argc, char **argv ) {
 	}
 	TestGlaView( );
 	TestSaberWristFrame( );
+	TestIcarusCameraControls( );
 	TestIcarusTimedCameraPan( );
 	TestIcarusCrystalProperties( );
 	TestSolidRetry( );

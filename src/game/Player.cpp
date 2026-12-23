@@ -6637,8 +6637,23 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 idPlayer::EnterCinematic
 ===============
 */
+static void ClearRemoteOpticsSP( idPlayer &player );
+
 void idPlayer::EnterCinematic( void ) {
 	if ( IsJK2ForceWorld( ) ) {
+		if ( gameLocal.GetCamera( ) && gameLocal.GetCamera( )->spawnArgs.GetBool( "ref_tag" ) ) {
+			// CGCam_Enable relinquishes zoom and all active Force channels
+			// before the script owns the view. Keep normal stop cooldowns.
+			ClearRemoteOpticsSP( *this );
+			StopJK2ForceGrip( );
+			UpdateJK2ForceLightning( );
+			spawnArgs.Delete( "force_speed_until" );
+			spawnArgs.Delete( "force_heal_remaining" );
+			jkx::PresentSpeedLoop( *this, false );
+			if ( jkx::AcademyForce( *this ) ) {
+				jkx::ForcePowersUpdateJK3( *this, false );
+			}
+		}
 		jkx::ClearForcePoseSP( *this );
 		FreeJK2ForceLightning( );
 	}

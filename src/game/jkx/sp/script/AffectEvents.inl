@@ -173,6 +173,39 @@ static idEntity *FindAffectReceiver( const idEntity &owner, const char *target )
 	return NULL;
 }
 
+void idEntity::Event_ScriptFreeze( const char *target, float frozen ) {
+	if ( !ScriptReceiver( *this ) || !*target ) {
+		return;
+	}
+	// Q3_SetICARUSFreeze uses two G_Find calls, not the AFFECT registry.
+	// The first live targetname takes precedence over every script alias.
+	jkx::freezeTarget_t match;
+	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
+		idEntity *receiver = gameLocal.entities[ i ];
+		if ( !receiver || receiver->GetInstance( ) != GetInstance( ) ) {
+			continue;
+		}
+		const idDict &args = receiver->spawnArgs;
+		const char	 *name = args.GetString( "source_targetname" );
+		if ( !*name && !gameLocal.isMultiplayer && i == gameLocal.localClientNum &&
+			 !args.FindKey( "scriptOriginalAlias" ) ) {
+			// ClientSpawn gives the campaign player both names.
+			name = ActorScriptAlias( *receiver );
+		}
+		const bool alias = match.slot < 0 && !idStr::Icmp( ActorScriptAlias( *receiver ), target );
+		if ( match.Visit( i, !idStr::Icmp( name, target ), alias ) ) {
+			break;
+		}
+	}
+	if ( match.slot < 0 ) {
+		gameLocal.Warning( "JKX_ICARUS_FREEZE_INVALID on '%s' (target '%s')", GetName( ), target );
+	} else if ( frozen != 0.0f ) {
+		gameLocal.entities[ match.slot ]->spawnArgs.SetBool( "icarus_frozen", true );
+	} else {
+		gameLocal.entities[ match.slot ]->spawnArgs.Delete( "icarus_frozen" );
+	}
+}
+
 // Raven CIcarus::Signal latches a name once. The first successful WaitSignal consumes it.
 // The world dictionary follows map lifetime and is already serialized. Its keys ignore case.
 void idEntity::Event_ScriptSignal( const char *name, float publish ) {

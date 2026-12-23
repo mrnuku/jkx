@@ -27,6 +27,7 @@ const idEventDef EV_Thread_PrintLn( "println", "s" );
 const idEventDef EV_Thread_Say( "say", "s" );
 const idEventDef EV_Thread_Assert( "assert", "f" );
 const idEventDef EV_Thread_Trigger( "trigger", "e" );
+static const idEventDef EV_Thread_ScriptTimeScale( "jkxTimeScale", "f" );
 const idEventDef EV_Thread_SetCvar( "setcvar", "ss" );
 const idEventDef EV_Thread_GetCvar( "getcvar", "s", 's' );
 const idEventDef EV_Thread_Random( "random", "f", 'f' );
@@ -68,12 +69,17 @@ static const idEventDef EV_Thread_CameraVector( "jkxCameraVector", "dvf", 'd' );
 static const idEventDef EV_Thread_CameraMove( "jkxCameraMove", "sf", 'd' );
 static const idEventDef EV_Thread_OwnerTag( "jkxOwnerTag", "es", 'e' );
 static const idEventDef EV_Thread_FindTag( "jkxFindTag", "s", 'e' );
+static const idEventDef EV_Thread_CameraRoll( "jkxCameraRoll", "ff", 'd' );
+static const idEventDef EV_Thread_CameraPanDirection( "jkxCameraPanDirection", "vvf", 'd' );
+static const idEventDef EV_Thread_CameraPanTagDirection( "jkxCameraPanTagDirection", "svf", 'd' );
+static const idEventDef EV_Thread_CameraFollowTag( "jkxCameraFollowTag", "s", 'd' );
 static const idEventDef EV_Thread_CameraPan( "jkxCameraPan", "sf", 'd' );
 static const idEventDef EV_Thread_CameraZoom( "jkxCameraZoom", "ff", 'd' );
 static const idEventDef EV_Thread_CameraShake( "jkxCameraShake", "ff", 'd' );
 static const idEventDef EV_Thread_CameraGroup( "jkxCameraGroup", "Es", 'd' );
 static const idEventDef EV_Thread_CameraFollow( "jkxCameraFollow", "sff", 'd' );
 static const idEventDef EV_Thread_CameraFollowOffset( "jkxCameraFollowOffset", "f", 'd' );
+static const idEventDef EV_Thread_CameraDistance( "jkxCameraDistance", "ff", 'd' );
 static const idEventDef EV_Thread_CameraTrack( "jkxCameraTrack", "sff", 'd' );
 const idEventDef EV_Thread_FirstPerson( "firstPerson", NULL );
 const idEventDef EV_Thread_Trace( "trace", "vvvvde", 'f' );
@@ -166,6 +172,7 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_Say,					idThread::Event_Say )
 	EVENT( EV_Thread_Assert,				idThread::Event_Assert )
 	EVENT( EV_Thread_Trigger,				idThread::Event_Trigger )
+	EVENT( EV_Thread_ScriptTimeScale, idThread::Event_ScriptTimeScale )
 	EVENT( EV_Thread_SetCvar,				idThread::Event_SetCvar )
 	EVENT( EV_Thread_GetCvar,				idThread::Event_GetCvar )
 	EVENT( EV_Thread_Random,				idThread::Event_Random )
@@ -209,10 +216,15 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_CameraMove, idThread::Event_CameraMove )
 	EVENT( EV_Thread_OwnerTag, idThread::Event_OwnerTag )
 	EVENT( EV_Thread_FindTag, idThread::Event_FindTag )
+	EVENT( EV_Thread_CameraRoll, idThread::Event_CameraRoll )
+	EVENT( EV_Thread_CameraPanDirection, idThread::Event_CameraPanDirection )
+	EVENT( EV_Thread_CameraPanTagDirection, idThread::Event_CameraPanTagDirection )
+	EVENT( EV_Thread_CameraFollowTag, idThread::Event_CameraFollowTag )
 	EVENT( EV_Thread_CameraPan, idThread::Event_CameraPan )
 	EVENT( EV_Thread_CameraGroup, idThread::Event_CameraGroup )
 	EVENT( EV_Thread_CameraFollow, idThread::Event_CameraFollow )
 	EVENT( EV_Thread_CameraFollowOffset, idThread::Event_CameraFollowOffset )
+	EVENT( EV_Thread_CameraDistance, idThread::Event_CameraDistance )
 	EVENT( EV_Thread_CameraTrack, idThread::Event_CameraTrack )
 	EVENT( EV_Thread_FirstPerson,			idThread::Event_FirstPerson )
 	EVENT( EV_Thread_Trace,					idThread::Event_Trace )
@@ -962,6 +974,17 @@ bool idThread::Execute( void ) {
 	if ( manualControl && ( waitingUntil > gameLocal.time ) ) {
 		return false;
 	}
+	if ( actorOwner ) {
+		// CTaskManager::Update checks the owner before Go, including DO
+		// workers. Keep the existing wait's clock running while frozen.
+		idEntityPtr<idEntity> owner;
+		if ( owner.SetSpawnId( actorOwner ) && owner.GetEntity( ) && owner->spawnArgs.GetBool( "icarus_frozen" ) ) {
+			if ( !manualControl ) {
+				DelayedStart( Max( 1, gameLocal.msec ) );
+			}
+			return false;
+		}
+	}
 
 	oldThread = currentThread;
 	currentThread = this;
@@ -1464,6 +1487,17 @@ void idThread::Event_Trigger( idEntity *ent ) {
 		ent->Signal( SIG_TRIGGER );
 		ent->ProcessEvent( &EV_Activate, gameLocal.GetLocalPlayer() );
 		ent->TriggerGuis();
+	}
+}
+
+void idThread::Event_ScriptTimeScale( float scale ) const {
+	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+	// Academy's skip owns the clock until the cinematic finishes. Outcast
+	// accepts the same command even during the fast forward.
+	if ( gameLocal.world && jkx::TargetScriptAuthority( variant, gameLocal.isClient ) &&
+		 !( variant == jkx::gameVariant_t::JK3SP &&
+			( gameLocal.skipCinematic || gameLocal.IsCinematicSkipRunning( ) ) ) ) {
+		gameLocal.world->SetScriptTimeScale( scale );
 	}
 }
 
@@ -2109,13 +2143,14 @@ void idThread::Event_CameraCut( const char *tag ) {
 }
 
 void idThread::Event_CameraBegin( const char *tag, float angle ) {
-	if ( !( angle >= 1.0f && angle <= 179.0f ) ) {
+	if ( !gameLocal.world || gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ||
+		 !( angle >= 1.0f && angle <= 179.0f ) ) {
 		gameLocal.Warning( "JKX_CAMERA_BEGIN_INVALID (tag '%s', FOV %g)", tag, angle );
 		ReturnInt( 0 );
 		return;
 	}
 	if ( tag[ 0 ] == '\0' ) {
-		// Academy can enable the camera before its first MOVE/PAN pair.
+		// Both campaigns can enable the camera before the first MOVE/PAN pair.
 		idPlayer *player = gameLocal.GetLocalPlayer( );
 		if ( player == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 			ReturnInt( 0 );
@@ -2146,6 +2181,10 @@ void idThread::Event_CameraBegin( const char *tag, float angle ) {
 }
 
 void idThread::Event_CameraPan( const char *tag, float seconds ) {
+	Event_CameraPanTagDirection( tag, vec3_origin, seconds );
+}
+
+void idThread::Event_CameraPanTagDirection( const char *tag, const idVec3 &direction, float seconds ) {
 	idCameraView	   *camera		= TagCamera( gameLocal.GetCamera( ) );
 	const idEntity	   *destination = FindTag( tag );
 	if ( camera == NULL || destination == NULL || !( seconds == 0.0f || ( seconds >= 0.001f && seconds <= 600.0f ) ) ) {
@@ -2153,7 +2192,27 @@ void idThread::Event_CameraPan( const char *tag, float seconds ) {
 		ReturnInt( 0 );
 		return;
 	}
-	camera->Pan( destination->GetPhysics( )->GetAxis( ), SEC2MS( seconds ) );
+	camera->Pan( destination->GetPhysics( )->GetAxis( ), SEC2MS( seconds ), direction );
+	ReturnInt( 1 );
+}
+
+void idThread::Event_CameraPanDirection( const idVec3 &destination, const idVec3 &direction, float seconds ) {
+	idCameraView *camera = TagCamera( gameLocal.GetCamera( ) );
+	if ( !camera || !( seconds >= 0.0f && seconds <= 600.0f ) ) {
+		ReturnInt( 0 );
+		return;
+	}
+	camera->PanAngles( idAngles( destination.x, destination.y, destination.z ), SEC2MS( seconds ), direction );
+	ReturnInt( 1 );
+}
+
+void idThread::Event_CameraRoll( float angle, float seconds ) {
+	idCameraView *camera = TagCamera( gameLocal.GetCamera( ) );
+	if ( !camera || !( seconds >= 0.0f && seconds <= 600.0f ) ) {
+		ReturnInt( 0 );
+		return;
+	}
+	camera->Roll( angle, SEC2MS( seconds ) );
 	ReturnInt( 1 );
 }
 
@@ -2165,7 +2224,7 @@ void idThread::Event_CameraVector( int pan, const idVec3 &destination, float sec
 		return;
 	}
 	if ( pan ) {
-		camera->Pan( idAngles( destination.x, destination.y, destination.z ).ToMat3( ), SEC2MS( seconds ) );
+		camera->PanAngles( idAngles( destination.x, destination.y, destination.z ), SEC2MS( seconds ), vec3_origin );
 	} else {
 		camera->Move( destination, SEC2MS( seconds ) );
 	}
@@ -2240,6 +2299,16 @@ void idThread::Event_CameraFollow( const char *group, float speed, float initial
 	ReturnInt( 1 );
 }
 
+void idThread::Event_CameraFollowTag( const char *tag ) {
+	idCameraView *camera = TagCamera( gameLocal.GetCamera( ) );
+	if ( !IsCameraFollowScene( ) || !camera || strlen( tag ) >= 128 ) {
+		ReturnInt( 0 );
+		return;
+	}
+	camera->SetFollowTag( tag );
+	ReturnInt( 1 );
+}
+
 void idThread::Event_CameraFollowOffset( float offset ) {
 	idCameraView *camera = TagCamera( gameLocal.GetCamera( ) );
 	if ( !IsCameraFollowScene( ) || camera == NULL || !( offset >= -4096.0f && offset <= 4096.0f ) ) {
@@ -2247,6 +2316,16 @@ void idThread::Event_CameraFollowOffset( float offset ) {
 		return;
 	}
 	camera->SetFollowOffset( offset );
+	ReturnInt( 1 );
+}
+
+void idThread::Event_CameraDistance( float distance, float initialLerp ) {
+	idCameraView *camera = TagCamera( gameLocal.GetCamera( ) );
+	if ( !IsCameraFollowScene( ) || !camera || !( distance >= -65536.0f && distance <= 65536.0f ) ) {
+		ReturnInt( 0 );
+		return;
+	}
+	camera->SetTrackDistance( distance, initialLerp != 0.0f );
 	ReturnInt( 1 );
 }
 

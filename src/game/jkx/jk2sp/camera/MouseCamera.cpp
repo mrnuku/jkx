@@ -26,22 +26,46 @@ idEntity *jkxMouseCamera::FindTarget( const char *name ) {
 	if ( !name[ 0 ] ) {
 		return NULL;
 	}
-	for ( idEntity *target = gameLocal.spawnedEntities.Next( ); target; target = target->spawnNode.Next( ) ) {
-		const bool mouseDroid = target->IsType( jkxMouseDroid::Type );
-		if ( target->health <= 0 || target->IsHidden( ) || !target->IsType( jkxGroundDroid::Type ) ) {
+	// G_Find checks targetname in slot order. Preserve the native mouse
+	// spawner alias only as a fallback after all authored names.
+	idEntity *alias = NULL;
+	for ( int i = 1; i < ENTITYNUM_MAX_NORMAL; ++i ) {
+		idEntity *target = gameLocal.entities[ i ];
+		if ( !target ) {
 			continue;
 		}
-		if ( !idStr::Icmp( target->spawnArgs.GetString( "source_targetname" ), name ) ||
-			 ( mouseDroid && !idStr::Icmp( target->spawnArgs.GetString( "source_script_targetname" ), name ) ) ) {
+		if ( !idStr::Icmp( target->spawnArgs.GetString( "source_targetname" ), name ) ) {
 			return target;
 		}
+		if ( !alias && target->IsType( jkxMouseDroid::Type ) &&
+			 !idStr::Icmp( target->spawnArgs.GetString( "source_script_targetname" ), name ) ) {
+			alias = target;
+		}
 	}
-	return NULL;
+	return alias;
+}
+
+bool jkxMouseCamera::JumpToExit( ) const {
+	idEntity *target = viewEntity.GetEntity( );
+	if ( !target || !target->IsType( jkxNPC::Type ) || static_cast<jkxNPC *>( target )->FlyingCreature( ) ) {
+		return false;
+	}
+	if ( target->IsType( jkxGroundDroid::Type ) ) {
+		return true;
+	}
+	const char *const classes[] = { "atst",		"gonk", "mark1", "mark2",  "mouse",	 "probe",
+									"protocol", "r2d2", "r5d2",	 "seeker", "remote", "sentry" };
+	for ( const char *name : classes ) {
+		if ( !idStr::Icmp( target->spawnArgs.GetString( "npc_class", target->GetEntityDefName( ) ), name ) ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 void jkxMouseCamera::ReleaseTarget( ) {
 	idEntity *target = viewEntity.GetEntity( );
-	if ( target && target->IsType( jkxGroundDroid::Type ) ) {
+	if ( target && !spawnArgs.FindKey( "controlledTime" ) && target->IsType( jkxGroundDroid::Type ) ) {
 		static_cast<jkxGroundDroid *>( target )->ClearRemoteCommand( );
 	} else if ( target && target->IsType( jkxNPC::Type ) ) {
 		static_cast<jkxNPC *>( target )->EndControl( );
@@ -58,7 +82,8 @@ void jkxMouseCamera::Initialize( idEntity *target, const idAngles &playerAngles,
 		static_cast<jkxNPC *>( target )->GetViewPos( eye, axis );
 		mouseAngles = axis.ToAngles( );
 	}
-	if ( spawnArgs.FindKey( "controlledTime" ) ) {
+	if ( target->IsType( jkxNPC::Type ) &&
+		 ( spawnArgs.FindKey( "controlledTime" ) || !target->IsType( jkxGroundDroid::Type ) ) ) {
 		static_cast<jkxNPC *>( target )->BeginControl( );
 	}
 	commandAngles.Zero( );
@@ -69,7 +94,7 @@ void jkxMouseCamera::Initialize( idEntity *target, const idAngles &playerAngles,
 
 void jkxMouseCamera::UpdateCommand( const usercmd_t &command ) {
 	idEntity *target = viewEntity.GetEntity( );
-	if ( !target ) {
+	if ( !target || !target->IsType( jkxNPC::Type ) ) {
 		return;
 	}
 	const bool locked =
@@ -86,7 +111,7 @@ void jkxMouseCamera::UpdateCommand( const usercmd_t &command ) {
 	}
 	mouseAngles.pitch = idMath::ClampFloat( -75.0f, 75.0f, mouseAngles.pitch );
 	mouseAngles.yaw	  = idMath::AngleNormalize180( mouseAngles.yaw );
-	if ( spawnArgs.FindKey( "controlledTime" ) ) {
+	if ( spawnArgs.FindKey( "controlledTime" ) || !target->IsType( jkxGroundDroid::Type ) ) {
 		static_cast<jkxNPC *>( target )->ControlCommand( mouseAngles, command );
 		return;
 	}
@@ -105,10 +130,15 @@ void jkxMouseCamera::GetViewParms( renderView_t *view ) {
 		player->GetViewPos( view->vieworg, view->viewaxis );
 		return;
 	}
-	view->vieworg  = target->IsType( jkxNPC::Type ) ? static_cast<jkxNPC *>( target )->GetEyePosition( )
-													: target->GetPhysics( )->GetOrigin( ) + idVec3( 0.0f, 0.0f, 8.0f );
-	view->viewaxis = mouseAngles.ToMat3( );
-	view->viewID   = target->entityNumber + 1;
+	if ( target->IsType( jkxNPC::Type ) ) {
+		view->vieworg  = static_cast<jkxNPC *>( target )->GetEyePosition( );
+		view->viewaxis = mouseAngles.ToMat3( );
+	} else {
+		// Non-client views follow the entity's pose, without a player eye offset.
+		view->vieworg  = target->GetPhysics( )->GetOrigin( );
+		view->viewaxis = target->GetPhysics( )->GetAxis( );
+	}
+	view->viewID = target->entityNumber + 1;
 	SetOrigin( view->vieworg );
 }
 

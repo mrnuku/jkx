@@ -104,6 +104,7 @@ private:
 	void						Event_Assert( float value );
 	void						Event_Trigger( idEntity *ent );
 	void						Event_SetCvar( const char *name, const char *value ) const;
+	void Event_ScriptTimeScale( float scale ) const;
 	void						Event_GetCvar( const char *name ) const;
 	void Event_IcarusFloat( float value ) const;
 	void						Event_Random( float range ) const;
@@ -157,10 +158,15 @@ private:
 	void Event_CameraVector( int pan, const idVec3 &destination, float seconds );
 	void Event_FindTag( const char *tag );
 	void Event_OwnerTag( idEntity *owner, const char *tag );
+	void Event_CameraRoll( float angle, float seconds );
+	void Event_CameraPanDirection( const idVec3 &destination, const idVec3 &direction, float seconds );
+	void Event_CameraPanTagDirection( const char *tag, const idVec3 &direction, float seconds );
+	void Event_CameraFollowTag( const char *tag );
 	void Event_CameraPan( const char *tag, float seconds );
 	void Event_CameraGroup( idEntity *owner, const char *group );
 	void Event_CameraFollow( const char *group, float speed, float initialLerp );
 	void Event_CameraFollowOffset( float offset );
+	void Event_CameraDistance( float distance, float initialLerp );
 	void Event_CameraTrack( const char *corner, float speed, float initialLerp );
 	void						Event_FirstPerson( void );
 	void						Event_Trace( const idVec3 &start, const idVec3 &end, const idVec3 &mins, const idVec3 &maxs, int contents_mask, idEntity *passEntity );

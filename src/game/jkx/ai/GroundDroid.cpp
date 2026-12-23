@@ -266,7 +266,7 @@ bool jkxGroundDroid::SpinDroid( ) {
 }
 
 void jkxGroundDroid::Think( ) {
-	if ( health > 0 && spawnArgs.FindKey( "remoteForward" ) ) {
+	if ( health > 0 && spawnArgs.FindKey( "remoteForward" ) && !spawnArgs.GetBool( "icarus_frozen" ) ) {
 		const float forward = spawnArgs.GetFloat( "remoteForward" );
 		const bool	running = spawnArgs.GetBool( "remoteRunning" );
 		const float speed	= GroundSpeed( running );

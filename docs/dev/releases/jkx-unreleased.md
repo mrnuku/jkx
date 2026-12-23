@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Cinematics can now direct camera turns, roll and track moving subjects. Scripted remote views release control when a security camera is destroyed. Reconvert maps to pick up the new script commands.
+
 - Scripted movers can now follow owner-specific tags and play motion cues. Academy multiplayer can issue scripted upper and lower body animations. Reconvert affected maps and use matching client and server builds for player animation events.
 
 - Scripted equipment grants now refill weapons and respect inventory limits. Missed Force throws cost less, and wide casts can cost more. Reconvert scripted maps and refresh Outcast Force audio for the equipment changes.

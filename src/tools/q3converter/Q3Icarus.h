@@ -64,7 +64,9 @@ enum subtype_t : uint32_t {
 	TYPE_ENABLE	 = 62,
 	TYPE_DISABLE = 63,
 	TYPE_SHAKE	 = 64,
+	TYPE_ROLL	  = 65,
 	TYPE_TRACK	 = 66,
+	TYPE_DISTANCE = 67,
 	TYPE_FOLLOW	 = 68
 };
 } // namespace ravenIcarus
