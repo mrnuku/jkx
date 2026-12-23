@@ -20,9 +20,9 @@ def commands(loss, observer, death):
     if observer:
         return f"""echo FIGHTER_BEGIN
 {REPORT}waitMsec 2700
-{REPORT}waitMsec 720
+{REPORT}waitMsec 920
 {REPORT}waitMsec {loss or 320}
-waitMsec 2150
+waitMsec 1950
 {REPORT}waitMsec 2200
 {REPORT}echo FIGHTER_DONE
 """
@@ -117,18 +117,23 @@ def verify_authority(server, death):
         raise RuntimeError("Expected one server admission and the requested release")
     if not drives or min(int(t) for t, _ in drives) < int(mounts[0][0]) + 1500:
         raise RuntimeError("Missing pilot movement or early control")
+    if max(int(t) for t, _ in drives) > int(mounts[1][0]):
+        raise RuntimeError("Pilot input survived seat release")
     if max(float(z) for _, z in drives) < float(drives[0][1]) + 10:
         raise RuntimeError("No authoritative lift")
     return float(drives[-1][1]), int(impacts[-1][1]) if impacts else None
 
 
-def verify_replica(role, log, loss, settled, hull):
+def verify_replica(role, log, loss, settled, hull, death):
     data = log.partition("FIGHTER_BEGIN")[2].partition("FIGHTER_DONE")[0]
     observer = role == "client2"
     local = re.findall(r"MP_LOCAL client=(\d+) .*? spectating=(\d)", data)
     expected = ("1", "1") if observer else ("0", "0")
     if local != [expected] * 5:
         raise RuntimeError(f"{role} changed roles during flight: {local}")
+    health = [int(h) for h in re.findall(r"MP_PLAYER slot=0 .*?health=(-?\d+)", data)]
+    if len(health) != 5 or min(health[:4]) <= 0 or (health[-1] <= 0) != death:
+        raise RuntimeError(f"{role} saw unexpected pilot health {health}")
     if not observer:
         drops = re.findall(r'"net_forceDrop" is:"(\d+)"', data)
         if drops != ["100" if loss else "0", "0"]:
@@ -187,7 +192,7 @@ def run(args):
             for client, path in clients.values():
                 net.wait(client, path, "FIGHTER_DONE", timeout=420, server=server)
             settled, hull = verify_authority(log.read_text(errors="replace"), args.death)
-            entities = {verify_replica(role, path.read_text(errors="replace"), args.loss_ms, settled, hull)
+            entities = {verify_replica(role, path.read_text(errors="replace"), args.loss_ms, settled, hull, args.death)
                         for role, (_, path) in clients.items()}
             if len(entities) != 1:
                 raise RuntimeError(f"Pilot and spectator saw different fighters: {entities}")

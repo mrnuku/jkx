@@ -16878,10 +16878,13 @@ void idPlayer::Kill( bool delayRespawn, bool nodamage ) {
 			ServerSpectate( true );
 			forceRespawn = true;
 		} else {
+			rvVehicle *ride = vehicleController.GetVehicle( );
 			if ( gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type ) &&
-				 jkx::DuelOpponentMP( *this ) >= 0 ) {
-				// Cmd_Kill_f enters player_die directly. The private duel's
-				// saber-only interference filter would reject self damage.
+				 ( jkx::DuelOpponentMP( *this ) >= 0 ||
+				   ( GetGameTitle( ) == jkx::GAME_JK3 && ride && ride->IsType( jkxMount::Type ) ) ) ) {
+				// Cmd_Kill_f and Academy G_Kill go straight to player_die.
+				// A private duel filters self damage and a hidden pilot has
+				// damage disabled until the seat releases its occupant.
 				if ( gameLocal.isClient ) {
 					return;
 				}

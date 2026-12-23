@@ -211,10 +211,10 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 933 | 646 | 201 | 63 | 1 | 22 | 0 | 92.5 | 0 | 0 | 0 |
+| JK2SP | 933 | 646 | 201 | 63 | 1 | 22 | 0 | 98.5 | 0 | 0 | 0 |
 | JK2MP | 643 | 368.83 | 182.5 | 79 | 2 | 10.67 | 0 | 87.83 | 0 | 0 | 0 |
-| JK3SP | 1166 | 769.44 | 285.22 | 77.33 | 2 | 32 | 0 | 93.43 | 0 | 0 | 0 |
-| JK3MP | 1180 | 535.17 | 331.83 | 277.33 | 8 | 27.67 | 0 | 77.17 | 0 | 0 | 0 |
+| JK3SP | 1166 | 769.44 | 285.22 | 77.33 | 2 | 32 | 0 | 108.43 | 0 | 0 | 0 |
+| JK3MP | 1180 | 535.17 | 331.83 | 277.33 | 8 | 27.67 | 0 | 87.17 | 0 | 0 | 0 |
 
 ## Outcast SP outcome audit
 
@@ -235,8 +235,8 @@ These are unweighted counts of individual JK2SP outcomes. Open means the compari
 | Mission | 56 | 52 | 23 | 0 | 0 | 0 | 1 | 0 |
 | Network | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Vehicle | 4 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
-| Total | 661 | 203 | 63 | 1 | 22 | 0 | 91 | 0 |
+| Vehicle | 4 | 0 | 0 | 1 | 0 | 0 | 4 | 0 |
+| Total | 661 | 203 | 63 | 1 | 22 | 0 | 95 | 0 |
 
 ## Outcast MP outcome audit
 
@@ -280,8 +280,8 @@ These are unweighted counts of individual JK3SP outcomes. Open means the compari
 | Mission | 75 | 61 | 27 | 0 | 0 | 0 | 14 | 0 |
 | Network | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Vehicle | 16 | 12 | 0 | 1 | 3 | 0 | 1 | 0 |
-| Total | 798 | 291 | 78 | 2 | 32 | 0 | 99 | 0 |
+| Vehicle | 16 | 12 | 0 | 1 | 3 | 0 | 10 | 0 |
+| Total | 798 | 291 | 78 | 2 | 32 | 0 | 108 | 0 |
 
 ## Academy MP outcome audit
 
@@ -303,8 +303,8 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Network | 23 | 3 | 0 | 0 | 0 | 0 | 1 | 0 |
 | Modes | 10 | 34 | 21 | 0 | 0 | 0 | 5 | 0 |
 | Bots | 8 | 25 | 10 | 0 | 0 | 0 | 4 | 0 |
-| Vehicle | 11 | 15 | 0 | 4 | 0 | 0 | 0 | 0 |
-| Total | 545 | 331 | 279 | 7 | 28 | 0 | 58 | 0 |
+| Vehicle | 11 | 15 | 0 | 4 | 0 | 0 | 2 | 0 |
+| Total | 545 | 331 | 279 | 7 | 28 | 0 | 60 | 0 |
 
 ## Decision ownership
 

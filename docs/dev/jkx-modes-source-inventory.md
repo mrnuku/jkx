@@ -1338,3 +1338,9 @@ On the [G0 Vulkan build](jkx-systems-source-inventory.md#g0-two-client-arena-che
 ## G0 Academy Duel admission
 
 [Academy Duel settings](jkx-systems-source-inventory.md#g0-academy-duel-and-public-settings) apply to both queue promotion and human replacement. Skipped challengers keep their position. Power Duel, managed seats and bots retain separate admission. A native packed vote with an explicit limit overrides automatic correction.
+
+### V10 mounted death
+
+Academy codemp/game/g_cmds.c G_Kill applies duel restrictions, then enters player_die directly. The pilot ejection in g_combat.c therefore runs even when a hidden seat protects the player from ordinary hits. After WantKilled and AllowKillCommandMP accept the command, [Kill](../../src/game/Player.cpp "idPlayer::Kill") now shares the existing private duel direct death path for Academy mobile pilots. Outcast keeps its existing arena check. Campaign suicide returns through its own path. Siege and private duel eligibility remain separate reviews.
+
+Tested with the [fighter loopback](../../tools/tests/jkx_fighter_mp.py) using --observer --death --latency 0 --loss-ms 0 and Vulkan. On 4A93A4D5E9F5 there was no release. With E28E5334B875 the dedicated server admitted player1 at 49232, then forced one exit at 55264. Health was negative and both clients saw the pilot detached at X 231.52 while the fighter remained at X 578.

@@ -2,7 +2,7 @@
 
 ## Campaign movement and multiplayer
 
-- Academy vehicles now use their own shields and destruction timers. Fighters now animate landing gear and wings where the model supports them. In multiplayer, damaged parts affect steering and hyperspace gates steer ships through the jump. Reconvert Academy vehicles to restore X-wing, TIE and Z-95 names and sounds. Use matching server and client builds on maps with these vehicles.
+- Academy vehicles now use their own shields and destruction timers. Fighters now animate landing gear and wings where the model supports them. In multiplayer, damaged parts affect steering and hyperspace gates steer ships through the jump. The kill command now releases hidden Academy multiplayer pilots. Reconvert Academy vehicles to restore X-wing, TIE and Z-95 names and sounds. Use matching server and client builds on maps with these vehicles.
 
 - Classic multiplayer now shows the final scoreboard with players on their original teams when the match ends. Academy's Force Sight also reveals nearby arena NPCs.
 
