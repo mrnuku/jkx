@@ -73,6 +73,10 @@ static const idEventDef EV_SecurityKey( "jkxSecurityKey", "s" );
 static const idEventDef EV_RailCenter( "jkxRailCenter", "sf" );
 const idEventDef		EV_RemoveNamedTarget( "removeNamedTarget", "ss" );
 const idEventDef		EV_Kill( "jkxKill", "ss" );
+static const idEventDef EV_SetScriptParm( "jkxSetScriptParm", "ds", 'd' );
+static const idEventDef EV_TextVar( "jkxTextVar", "sds", 'd' );
+static const idEventDef EV_GetTextVar( "jkxGetTextVar", "sd", 's' );
+static const idEventDef EV_TestTextVar( "jkxTestTextVar", "sds", 'd' );
 const idEventDef		EV_FloatVar( "jkxFloatVar", "sdf", 'd' );
 const idEventDef		EV_GetFloatVar( "jkxGetFloatVar", "s", 'f' );
 static const idEventDef EV_GetCount( "jkxGetCount", NULL, 'f' );
@@ -213,6 +217,10 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_RailCenter, idEntity::Event_RailCenter )
 	EVENT( EV_RemoveNamedTarget, idEntity::Event_RemoveNamedTarget )
 	EVENT( EV_Kill, idEntity::Event_Kill )
+	EVENT( EV_SetScriptParm, idEntity::Event_SetScriptParm )
+	EVENT( EV_TextVar, idEntity::Event_TextVar )
+	EVENT( EV_GetTextVar, idEntity::Event_GetTextVar )
+	EVENT( EV_TestTextVar, idEntity::Event_TestTextVar )
 	EVENT( EV_FloatVar, idEntity::Event_FloatVar )
 	EVENT( EV_GetFloatVar, idEntity::Event_GetFloatVar )
 	EVENT( EV_GetCount, idEntity::Event_GetCount )
