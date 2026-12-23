@@ -3308,7 +3308,7 @@ static bool ReadCombatPoint( const entityView_t &entities, int index, int &count
 }
 
 static bool LinkWorldSpawnScript( const entityView_t &entities, assetSet_t &assets, uint64_t &work, const char *scene,
-								  campaignRunners_t &campaign );
+								  campaignRunners_t &campaign, bool arenaUse = false );
 
 static bool ArenaBrushInt( const entityView_t &entities, int i, const char *key, int &value );
 
@@ -10831,7 +10831,7 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 	campaignSoundContext_t sound	  = { context.assets, scene, campaign.sounds };
 	if ( !WriteIcarusScriptWithRuns(
 			 script, runner.sourceScript, stem, &translated, result, failurePath, context.work, LoadCampaignIcarusRun,
-			 &context, CollectCampaignSound, &sound, role && !idStr::Icmp( role, "spawn" ),
+			 &context, CollectCampaignSound, &sound, !context.arenaUse && role && !idStr::Icmp( role, "spawn" ),
 			 role && !idStr::Icmpn( role, "prop_", 5 ) && !runner.campaignBrush, context.arenaUse ) ) {
 		campaign.sounds.SetNum( firstSound );
 		common->Warning( "ICARUS entity %d unsupported %s (opcode %u at byte %d)", runner.sourceEntity,
@@ -10933,7 +10933,7 @@ static bool LinkCampaignEntityScripts( const bspView_t &bsp, assetSet_t &assets,
 }
 
 static bool LinkWorldSpawnScript( const entityView_t &entities, assetSet_t &assets, uint64_t &work, const char *scene,
-								  campaignRunners_t &campaign ) {
+								  campaignRunners_t &campaign, bool arenaUse ) {
 	// G_SpawnEntitiesFromString gives worldspawn's program its own one-shot
 	// runner after ordinary entities. The world itself never joins ICARUS.
 	char callback[ 512 ];
@@ -10951,7 +10951,7 @@ static bool LinkWorldSpawnScript( const entityView_t &entities, assetSet_t &asse
 		common->Warning( "jkxQ3Convert: cannot bind world spawnscript '%s' in %s", callback, scene );
 		return false;
 	}
-	campaignRunContext_t context = { assets, work };
+	campaignRunContext_t context = { assets, work, NULL, arenaUse };
 	return LinkCampaignRunner( context, campaign, scene, runner );
 }
 
@@ -11091,9 +11091,17 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		if ( arenaHurt && !ArenaBrushInt( entities, i, "spawnflags", hurtFlags ) ) {
 			return false;
 		}
-		const bool counter	   = arena.siege && entities.Equal( *type, "target_counter" );
+		const bool arenaRunner = multiplayer && entities.Equal( *type, "target_scriptrunner" );
+		const bool arenaSpawn  = multiplayer && entities.Find( i, "spawnscript" );
+		const bool arenaUse	   = multiplayer && entities.Find( i, "usescript" );
+		// Scripted Siege relays and counters use the full codemp target
+		// behavior, including the terminal counter pulse and one-shot owner.
+		const bool siegeOnly = arena.siege && ( arenaSpawn || arenaUse ) &&
+							   ( entities.Equal( *type, "target_counter" ) || entities.Equal( *type, "target_relay" ) );
+		const bool counter	 = arena.siege && !siegeOnly && entities.Equal( *type, "target_counter" );
+		const bool relay	 = arena.siege && !siegeOnly && entities.Equal( *type, "target_relay" );
 		const bool worldTarget =
-			multiplayer ? !counter && !( arena.siege && entities.Equal( *type, "target_relay" ) ) &&
+			multiplayer ? !counter && !relay &&
 							  ( ( arenaHurt && ( hurtFlags & 2 ) ) || ArenaWorldUseTarget( entities, *type ) ||
 								( entities.Equal( *type, "light" ) && entities.Find( i, "targetname" ) ) )
 						: WorldTargetClass( entities, i, true, false ) != NULL ||
@@ -11102,13 +11110,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 							  entities.Equal( *type, "trigger_hurt" ) || entities.Equal( *type, "target_speaker" ) ||
 							  entities.Equal( *type, "target_laser" ) || entities.Equal( *type, "light" ) ||
 							  entities.Equal( *type, "misc_dlight" ) || entities.Equal( *type, "target_play_music" );
-		if ( worldTarget && !entities.Find( i, "usescript" ) ) {
-			continue;
-		}
-		// target_scriptrunner may run on its activator and has a separate
-		// count/delay lifecycle. Never turn it into a receiver-local BSET_USE.
-		if ( multiplayer && entities.Equal( *type, "target_scriptrunner" ) ) {
-			common->Printf( "Academy deferred multiplayer script runner %d\n", i );
+		if ( ( worldTarget || arenaRunner ) && !arenaSpawn && !entities.Find( i, "usescript" ) ) {
 			continue;
 		}
 		// Animated and usable props need their own model states, not a rigid cinematic mover.
@@ -11154,7 +11156,6 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool glass		= entities.Equal( *type, "func_glass" );
 		const bool wall			= entities.Equal( *type, "func_wall" );
 		const bool brush		= wall || usable || staticUse || trigger || breakable || door || platform || glass;
-		const bool relay		= arena.siege && entities.Equal( *type, "target_relay" );
 		const bool objective	= arena.siege && entities.Equal( *type, "info_siege_objective" );
 		if ( !worldTarget && !relay && !objective && !cast && !counter && !howler && !trooper && !specialist.role &&
 			 !brush && !changeActive && !checkpoint && !rosh && !placed && !throwable && !faller && !tag && !exit &&
@@ -11163,6 +11164,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		}
 		mapScriptRunner_t runner = { };
 		runner.sourceEntity		 = i;
+		runner.arenaRunner		 = arenaRunner;
+		runner.siegeOnly		 = siegeOnly;
 		bool found;
 		if ( usable || staticUse || breakable || placed || throwable ) {
 			float forceVisible = 0;
@@ -11173,7 +11176,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			runner.forceVisible = found && forceVisible != 0;
 		}
 		if ( campaign.entries.Num( ) >= 4096 || !entities.Vector( i, "origin", runner.origin, found ) ||
-			 ( !brush && !found && !staticModel &&
+			 ( !brush && !found && !staticModel && !arenaRunner &&
 			   !( worldTarget && ( multiplayer || entities.Equal( *type, "trigger_hurt" ) ) ) ) ||
 			 !RunnerText( entities, i, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
 			 !RunnerText( entities, i, "script_targetname", runner.scriptTargetName,
@@ -11247,6 +11250,11 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			runner.changesActiveState = true;
 			runner.activeState		  = activate;
 		}
+		if ( worldTarget && arenaSpawn && !arenaUse ) {
+			runner.worldTarget = true;
+			campaign.entries.Append( runner );
+			continue;
+		}
 		if ( ( worldTarget || checkpoint || changeActive ) && entities.Find( i, "usescript" ) ) {
 			runner.worldTarget	 = worldTarget;
 			runner.checkpoint	 = checkpoint;
@@ -11312,9 +11320,33 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 					return false;
 				}
 				if ( flags < 0 || flags > 65535 || flags != int( flags ) ||
-					 ( int( flags ) & ~( 1 | 2 | 4 | 16 | 128 | 2048 ) ) ||
-					 ( !hideRadius && !runner.relayTarget[ 0 ] && !HasAmbientSet( entities, i ) &&
-					   !( multiplayer && HasShaderRemap( entities, i ) ) ) ) {
+					 ( int( flags ) & ~( 1 | 2 | 4 | ( multiplayer ? 8 : 0 ) | 16 | 128 | 2048 ) ) ) {
+					if ( arenaUse || arenaSpawn ) {
+						common->Warning( "jkxQ3Convert: unsupported scripted trigger %d flags %g", i, flags );
+						return false;
+					}
+					continue;
+				}
+				if ( multiplayer ) {
+					int siegeItem;
+					int balance;
+					int useTime;
+					if ( !ArenaBrushInt( entities, i, "siegetrig", siegeItem ) ||
+						 !ArenaBrushInt( entities, i, "teambalance", balance ) ||
+						 !ArenaBrushInt( entities, i, "usetime", useTime ) ) {
+						return false;
+					}
+					if ( siegeItem || ( balance && entities.Equal( *type, "trigger_multiple" ) ) ||
+						 ( useTime && ( int( flags ) & 4 ) ) ) {
+						common->Warning( "jkxQ3Convert: trigger %d requires siegetrig=%d teambalance=%d usetime=%d", i,
+										 siegeItem, balance, useTime );
+						if ( arenaUse || arenaSpawn ) {
+							return false;
+						}
+					}
+				}
+				if ( !hideRadius && !entities.Find( i, "usescript" ) && !arenaSpawn && !runner.relayTarget[ 0 ] &&
+					 !HasAmbientSet( entities, i ) && !( multiplayer && HasShaderRemap( entities, i ) ) ) {
 					continue;
 				}
 				runner.triggerModel = modelIndex;
@@ -11340,6 +11372,25 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				}
 				if ( entities.Equal( *type, "trigger_once" ) ) {
 					runner.wait = -1;
+				}
+				if ( multiplayer ) {
+					// Both trigger spawners use G_SpawnInt for delay before
+					// converting seconds to milliseconds. Runners use float.
+					if ( runner.delay < 0 || runner.delay > 2147483 ) {
+						return false;
+					}
+					runner.delay = float( int( runner.delay ) );
+				}
+				if ( entities.Find( i, "usescript" ) ) {
+					char				 callback[ 512 ];
+					campaignRunContext_t context = { assets, work, NULL, multiplayer };
+					runner.triggerCallback		 = true;
+					if ( !RunnerText( entities, i, "usescript", callback, sizeof( callback ) ) ||
+						 !CanonicalIcarusPath( callback, runner.sourceScript ) ||
+						 !LinkCampaignRunner( context, campaign, scene, runner ) ) {
+						return false;
+					}
+					continue;
 				}
 			} else {
 				runner.usableModel	 = modelIndex;
@@ -11538,7 +11589,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			char  callback[ 512 ];
 			float count;
 			if ( !RunnerText( entities, i, "usescript", callback, sizeof( callback ) ) ||
-				 !CanonicalIcarusPath( callback, runner.sourceScript ) ||
+				 ( !( arenaRunner && !arenaUse ) && !CanonicalIcarusPath( callback, runner.sourceScript ) ) ||
 				 !entities.Scalar( i, "delay", runner.delay, found ) ||
 				 !entities.Scalar( i, "wait", runner.wait, found ) || !entities.Scalar( i, "count", count, found ) ||
 				 flags < 0 || flags > 65535 || flags != int( flags ) ||
@@ -11547,18 +11598,22 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				common->Warning( "jkxQ3Convert: invalid Academy script runner %d", i );
 				return false;
 			}
-			runner.count		  = runner.relayCallback ? -1 : ( found ? int( count ) : 1 );
+			runner.count = runner.relayCallback ? -1 : ( found && ( !arenaRunner || count ) ? int( count ) : 1 );
 			// SP_target_activate/deactivate in codemp install only use. They
 			// never interpret the script runner's INACTIVE or run-on-activator bits.
 			if ( !runner.usableCallback && !runner.siegeTarget ) {
 				runner.inactive = ( int( flags ) & 128 ) != 0;
 			}
 			runner.runOnActivator = !runner.usableCallback && !runner.relayCallback && ( int( flags ) & 1 ) != 0;
+			if ( arenaRunner && !arenaUse ) {
+				campaign.entries.Append( runner );
+				continue;
+			}
 			idStrList			 skips;
 			campaignRunContext_t context = { assets, work, &skips };
 			context.arenaUse			 = multiplayer;
 			if ( !LinkCampaignRunner( context, campaign, scene, runner ) ) {
-				if ( runner.relayCallback || runner.usableCallback ) {
+				if ( runner.relayCallback || runner.usableCallback || runner.arenaRunner ) {
 					return false;
 				}
 				common->Printf( "Academy deferred runner %d: %s\n", i, runner.sourceScript );
@@ -11641,7 +11696,43 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		}
 		door.doorSoundSet = true;
 	}
-	return multiplayer || LinkWorldSpawnScript( entities, assets, work, scene, campaign );
+	// G_SpawnGEntityFromSpawnVars starts BSET_SPAWN on the entity itself.
+	// NPC spawners own their separate startup path. A spawn role emits a
+	// second function without adding a second map entity or a use callback.
+	if ( multiplayer ) {
+		campaignRunContext_t context = { assets, work, NULL, true };
+		for ( int i = 1; i < entities.Count( ); ++i ) {
+			if ( !entities.Find( i, "spawnscript" ) || !ArenaNPCRole( entities, i ).role ) {
+				continue;
+			}
+			char			  callback[ 512 ];
+			mapScriptRunner_t spawn = { };
+			spawn.sourceEntity		= i;
+			if ( !ArenaNPCScript( entities, i, callback ) ||
+				 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
+									  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_spawn" ) ) ) ) {
+				return false;
+			}
+		}
+		for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
+			mapScriptRunner_t &owner = campaign.entries[ i ];
+			if ( !( owner.worldTarget || owner.arenaRunner || owner.triggerModel || owner.worldBrush ||
+					owner.changesActiveState ) ||
+				 !entities.Find( owner.sourceEntity, "spawnscript" ) ) {
+				continue;
+			}
+			char			  callback[ 512 ];
+			mapScriptRunner_t spawn = { };
+			spawn.sourceEntity		= owner.sourceEntity;
+			if ( !RunnerText( entities, owner.sourceEntity, "spawnscript", callback, sizeof( callback ) ) ||
+				 !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
+				 !LinkCampaignRunner( context, campaign, scene, spawn, "spawn" ) ) {
+				return false;
+			}
+			owner.arenaSpawn = true;
+		}
+	}
+	return LinkWorldSpawnScript( entities, assets, work, scene, campaign, multiplayer );
 }
 
 static bool PublishSceneMedia( const idStr &path, const void *bytes, int size, uint64_t &output,

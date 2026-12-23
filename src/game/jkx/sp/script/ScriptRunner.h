@@ -9,7 +9,6 @@ public:
 	void Restore( idRestoreGame *savefile );
 
 private:
-	int	 count;
 	int	 nextUseTime;
 	bool pending;
 	int	 useScriptSelection;

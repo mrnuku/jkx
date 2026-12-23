@@ -2,6 +2,7 @@
 #include "WorldTarget.h"
 #include "TargetPolicy.inl"
 #include "../mp/Player.h"
+#include "../jk3mp/Siege.h"
 #include "../script/Parameter.h"
 
 static const idEventDef EV_WorldTargetFire( "<jkxWorldTargetFire>", "E" );
@@ -127,11 +128,12 @@ void jkxWorldTarget::UseCounter( idEntity *activator, int flags ) {
 	if ( !count ) {
 		return;
 	}
-	spawnArgs.SetInt( "counter_remaining", count - 1 );
+	const int remaining = jkx::CounterPulse( count );
+	spawnArgs.SetInt( "counter_remaining", remaining );
 	if ( gameLocal.isMultiplayer && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
-		gameLocal.Printf( "JKX_SIEGE_COUNTER entity=%s remaining=%d\n", GetName( ), count - 1 );
+		gameLocal.Printf( "JKX_SIEGE_COUNTER entity=%s remaining=%d\n", GetName( ), remaining );
 	}
-	if ( count != 1 ) {
+	if ( remaining ) {
 		FireGroup( activator, "counter_target2" );
 		return;
 	}
@@ -144,12 +146,8 @@ void jkxWorldTarget::UseCounter( idEntity *activator, int flags ) {
 	}
 	idEntityPtr<idEntity> self( this );
 	FireGroup( activator );
-	if ( self.GetEntity( ) && !spawnArgs.GetInt( "counter_remaining" ) ) {
-		int bounceCount = spawnArgs.GetInt( "bounceCount" );
-		if ( bounceCount ) {
-			spawnArgs.SetInt( "counter_remaining", jkx::ResetCounter( spawnArgs.GetInt( "count" ), bounceCount ) );
-			spawnArgs.SetInt( "bounceCount", bounceCount );
-		}
+	if ( self.GetEntity( ) ) {
+		jkx::RearmCounter( spawnArgs );
 	}
 }
 
@@ -242,7 +240,7 @@ void jkxWorldTarget::Event_Fire( idEntity *activator ) {
 void jkxWorldTarget::Event_Activate( idEntity *activator ) {
 	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
 	if ( gameLocal.isClient || variant == jkx::gameVariant_t::NONE || firing || IsUseInactive( ) ||
-		 spawnArgs.GetBool( "use_disabled" ) ) {
+		 ( spawnArgs.GetBool( "siege_only" ) && !jkx::SiegeJK3MP( ) ) || spawnArgs.GetBool( "use_disabled" ) ) {
 		return;
 	}
 	idEntityPtr<jkxWorldTarget> self( this );

@@ -66,3 +66,9 @@ static_assert( CheckPortableUse( ) );
 static_assert( jkx::SentryUseTargets( true, true ) && !jkx::SentryExplodes( true, false ) );
 static_assert( !jkx::SentryUseTargets( false, true ) && !jkx::SentryExplodes( false, true ) );
 static_assert( !jkx::SentryUseTargets( true, false ) && jkx::SentryExplodes( true, true ) );
+
+static_assert( !jkx::TriggerTeamJK3MP( true, false, 1, 2 ) );
+static_assert( jkx::TriggerTeamJK3MP( false, false, 1, 2 ) );
+static_assert( !jkx::TriggerTeamJK3MP( false, true, 1, 2 ) );
+static_assert( jkx::TriggerTeamJK3MP( false, true, 2, 0 ) );
+static_assert( jkx::TriggerTeamJK3MP( true, true, 2, 2 ) );

@@ -1,11 +1,13 @@
 #include "LocationPolicy.h"
+#include "ScriptRunner.h"
+#include "Relay.h"
 #include "../../script/Association.h"
 
 static bool HasScriptBehavior( const idDict &args ) {
 	const char *const keys[] = {
-		"function",		 "spawn_function",	"mover_use_function", "actor_use_function", "actor_pain_function",
-		"pain_function", "death_function",	"anger_function",	  "mindtrick_function", "ffire_function",
-		"awakescript",	 "lostenemyscript", "fleescript" };
+		"function",			"spawn_function", "mover_use_function", "actor_use_function", "actor_pain_function",
+		"pain_function",	"death_function", "anger_function",		"mindtrick_function", "ffire_function",
+		"delayed_function", "awakescript",	  "lostenemyscript",	"fleescript" };
 	for ( const char *key : keys ) {
 		if ( *args.GetString( key ) ) {
 			return true;
@@ -15,11 +17,130 @@ static bool HasScriptBehavior( const idDict &args ) {
 }
 
 static const char *ActorScriptAlias( const idEntity &entity ) {
-	const idDict &args	 = entity.spawnArgs;
-	const char	 *alias	 = args.GetString( "source_script_targetname" );
-	const char	 *target = args.GetString( "source_targetname" );
-	return jkx::ScriptAlias( gameLocal.CampaignTitle( ), entity.entityNumber == gameLocal.localClientNum, alias, target,
+	const idDict &args = entity.spawnArgs;
+	if ( gameLocal.isMultiplayer && entity.GetGameTitle( ) != jkx::GAME_JK3 ) {
+		return "";
+	}
+	if ( args.FindKey( "scriptOriginalAlias" ) ) {
+		return args.GetString( "scriptOriginalAlias" );
+	}
+	const char *alias  = args.GetString( "source_script_targetname" );
+	const char *target = args.GetString( "source_targetname" );
+	return jkx::ScriptAlias( gameLocal.isMultiplayer ? jkx::GAME_JK3 : gameLocal.CampaignTitle( ),
+							 !gameLocal.isMultiplayer && entity.entityNumber == gameLocal.localClientNum, alias, target,
 							 !*alias && *target && HasScriptBehavior( args ) );
+}
+
+static bool SetScriptCount( idDict &args, const char *value ) {
+	// Preserve the original count for target_counter's bounce reset.
+	const char *key		  = args.FindKey( "counter_remaining" ) ? "counter_remaining" : "count";
+	const float increment = jkx::ScriptIncrement( value );
+	if ( !( increment >= -2147483648.0f && increment < 2147483648.0f ) ) {
+		return false;
+	}
+	const double count =
+		increment ? double( args.GetInt( key ) ) + int( increment ) : double( strtol( value, NULL, 10 ) );
+	if ( !( count >= -2147483648.0 && count <= 2147483647.0 ) ) {
+		return false;
+	}
+	args.SetInt( key, int( count ) );
+	return true;
+}
+
+static const char *ScriptTargetKey( idEntity &owner, const char *field ) {
+	if ( !idStr::Icmp( field, "SET_TARGETNAME" ) ) {
+		return "source_targetname";
+	}
+	if ( !idStr::Icmp( field, "SET_TARGET" ) ) {
+		// NPC_spawn places NPC_target into the new actor's death target.
+		return !gameLocal.isMultiplayer && owner.IsType( jkxNPC::Type ) ? "source_death_target" : "source_target";
+	}
+	if ( !idStr::Icmp( field, "SET_TARGET2" ) ) {
+		return gameLocal.isMultiplayer							? ""
+			   : owner.spawnArgs.FindKey( "counter_remaining" ) ? "counter_target2"
+																: "source_target2";
+	}
+	if ( !idStr::Icmp( field, "SET_PAINTARGET" ) ) {
+		return gameLocal.isMultiplayer ? "" : owner.IsType( jkxEmplaced::Type ) ? "source_paintarget" : "paintarget";
+	}
+	if ( !idStr::Icmp( field, "SET_REMOVE_TARGET" ) ) {
+		return owner.IsType( jkxNPC::Type ) ? "source_target3" : "";
+	}
+	return NULL;
+}
+
+void idEntity::Event_SetScriptField( const char *field, const char *value ) {
+	if ( !ScriptReceiver( *this ) ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	const bool	renameTarget = !idStr::Icmp( field, "SET_TARGETNAME" );
+	const bool	useScript	 = !idStr::Icmp( field, "SET_USESCRIPT" );
+	const bool	delayed		 = !idStr::Icmp( field, "SET_DELAYEDSCRIPT" );
+	const char *targetKey	 = ScriptTargetKey( *this, field );
+	if ( ( useScript || delayed ) && *value && !FindTargetScript( value, *this ) ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( ( renameTarget || useScript || delayed ) && !spawnArgs.FindKey( "scriptOriginalAlias" ) ) {
+		// ICARUS associates the initial script_targetname once. Renaming a
+		// USE target or replacing its behavior never re-registers the actor.
+		const idStr alias = ActorScriptAlias( *this );
+		spawnArgs.Set( "scriptOriginalAlias", alias );
+	}
+	if ( delayed ) {
+		spawnArgs.Set( "delayed_function", value );
+	} else if ( useScript ) {
+		if ( IsType( jkxNPC::Type ) ) {
+			spawnArgs.Set( "actor_use_function", value );
+		} else if ( IsType( idMover::GetClassType( ) ) ) {
+			spawnArgs.Set( "mover_use_function", value );
+		} else {
+			spawnArgs.Set( "function", value );
+			spawnArgs.SetBool( "script_use_override", true );
+		}
+	} else if ( targetKey != NULL ) {
+		// The unsupported Academy MP target fields are completed no-ops.
+		if ( *targetKey ) {
+			if ( !idStr::Icmp( value, "NULL" ) ) {
+				spawnArgs.Delete( targetKey );
+			} else {
+				spawnArgs.Set( targetKey, value );
+			}
+		}
+	} else if ( !idStr::Icmp( field, "SET_COUNT" ) ) {
+		idThread::ReturnInt( SetScriptCount( spawnArgs, value ) );
+		return;
+	} else if ( !idStr::Icmp( field, "SET_WAIT" ) ) {
+		const float wait = float( atof( value ) );
+		if ( FLOAT_IS_NAN( wait ) || FLOAT_IS_INF( wait ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		// These Raven spawn functions convert seconds to milliseconds before
+		// any scripted write. JKX stores seconds even on those receivers.
+		const char *source = spawnArgs.GetString( "source_classname" );
+		const bool	milliseconds =
+			IsType( jkxScriptRunner::Type ) ||
+			( !gameLocal.isMultiplayer && ( IsType( jkxRelay::Type ) || !idStr::Icmp( source, "target_relay" ) ||
+											!idStr::Icmp( source, "target_speaker" ) ) );
+		spawnArgs.SetFloat( "wait", milliseconds ? wait * 0.001f : wait );
+	} else if ( !idStr::Icmp( field, "SET_DELAYSCRIPTTIME" ) ) {
+		if ( !gameLocal.isMultiplayer ) {
+			// Despite the editor's seconds label, Q3_SetDelayScriptTime adds
+			// the integer directly to level.time. Only NPCs consume this field.
+			const double deadline = double( gameLocal.time ) + strtol( value, NULL, 10 );
+			if ( !( deadline >= -2147483648.0 && deadline <= 2147483647.0 ) ) {
+				idThread::ReturnInt( 0 );
+				return;
+			}
+			spawnArgs.SetInt( "delayScriptTime", int( deadline ) );
+		}
+	} else {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	idThread::ReturnInt( 1 );
 }
 
 void jkx::ReleaseScriptAlias( const idEntity &entity ) {
@@ -30,20 +151,21 @@ void jkx::ReleaseScriptAlias( const idEntity &entity ) {
 	// ICARUS_FreeEnt erases the name even if another entity registered it
 	// later. Never revive an older receiver or erase its ordinary use target.
 	for ( idEntity *other = gameLocal.spawnedEntities.Next( ); other; other = other->spawnNode.Next( ) ) {
-		if ( other != &entity && !idStr::Icmp( alias, ActorScriptAlias( *other ) ) ) {
+		if ( other != &entity && other->GetInstance( ) == entity.GetInstance( ) &&
+			 !idStr::Icmp( alias, ActorScriptAlias( *other ) ) ) {
 			other->spawnArgs.SetBool( "scriptAliasRetired", true );
 		}
 	}
 }
 
-static idEntity *FindAffectReceiver( const char *target ) {
+static idEntity *FindAffectReceiver( const idEntity &owner, const char *target ) {
 	if ( !*target ) {
 		return NULL;
 	}
 	// AssociateEntity overwrites earlier registrations. Q4 saves spawn order
 	// independently of slot numbers, which may have been reused.
 	for ( idEntity *entity = gameLocal.spawnedEntities.Prev( ); entity; entity = entity->spawnNode.Prev( ) ) {
-		if ( !idStr::Icmp( target, ActorScriptAlias( *entity ) ) &&
+		if ( entity->GetInstance( ) == owner.GetInstance( ) && !idStr::Icmp( target, ActorScriptAlias( *entity ) ) &&
 			 !entity->spawnArgs.GetBool( "scriptAliasRetired" ) ) {
 			return entity;
 		}
@@ -84,7 +206,7 @@ void idEntity::Event_InsertLoopClear( const char *target, const char *source ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
-	idEntity *receiver = FindAffectReceiver( target );
+	idEntity *receiver = FindAffectReceiver( *this, target );
 	if ( receiver == NULL ) {
 		gameLocal.Warning( "JKX_SOURCE_AFFECT_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
 		idThread::ReturnInt( 0 );
@@ -181,8 +303,7 @@ void idEntity::Event_MatchLocation( const char *name ) {
 }
 
 static void Affect( idEntity &owner, const char *target, const char *callback, const char *source, bool insert ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
-		gameLocal.Error( "JKX authored AFFECT requires JK2 single-player" );
+	if ( !ScriptReceiver( owner ) ) {
 		return;
 	}
 	const function_t *function = gameLocal.program.FindFunction( callback );
@@ -191,7 +312,7 @@ static void Affect( idEntity &owner, const char *target, const char *callback, c
 		gameLocal.Warning( "JKX_SOURCE_AFFECT_CALLBACK %s: '%s'", source, callback );
 		return;
 	}
-	idEntity *receiver = FindAffectReceiver( target );
+	idEntity *receiver = FindAffectReceiver( owner, target );
 	if ( receiver == NULL ) {
 		gameLocal.Warning( "JKX_SOURCE_AFFECT_EMPTY %s: '%s' on '%s'", source, target, owner.GetName( ) );
 		return;
@@ -201,10 +322,9 @@ static void Affect( idEntity &owner, const char *target, const char *callback, c
 	const idThread *caller = idThread::CurrentThread( );
 	const int		scope  = caller != NULL ? caller->GetCinematicScope( ) : 0;
 	if ( !insert ) {
-		if ( caller != NULL && ( receiver->IsType( idAI::Type ) || receiver == gameLocal.GetLocalPlayer( ) ) ) {
-			idThread::FlushActorCallbacks( gameLocal.GetSpawnId( receiver ) );
-		}
-		idThread::CancelAffectThread( gameLocal.GetSpawnId( receiver ), scope );
+		// TYPE_FLUSH replaces the receiver's full return chain, including
+		// world runners interrupted by another script or cinematic scope.
+		idThread::FlushActorCallbacks( gameLocal.GetSpawnId( receiver ) );
 		if ( receiver->IsType( idMover::GetClassType( ) ) ) {
 			static_cast<idMover *>( receiver )->CancelRoff( scope );
 		}
@@ -229,16 +349,7 @@ void idEntity::Event_InsertAffect( const char *target, const char *callback, con
 }
 
 void idEntity::Event_FlushActor( ) {
-	if ( gameLocal.isMultiplayer ) {
-		// Academy BSET_USE also gives world entities a sequencer. FLUSH
-		// keeps its current callback and drops the interrupted return chain.
-		if ( !idThread::CurrentThread( ) || !ScriptReceiver( *this ) ) {
-			return;
-		}
-	} else if ( idThread::CurrentThread( ) == NULL || gameLocal.world == NULL ||
-				( !IsType( idAI::Type ) && this != gameLocal.GetLocalPlayer( ) ) ||
-				gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
-		gameLocal.Error( "JKX actor FLUSH requires a campaign actor" );
+	if ( !idThread::CurrentThread( ) || !ScriptReceiver( *this ) ) {
 		return;
 	}
 	idThread::FlushActorCallbacks( gameLocal.GetSpawnId( this ) );
@@ -260,9 +371,9 @@ void idEntity::ActivateNamedTargets( const char *target, const char *source, idE
 	// Academy SP resolves the literal "self" before the targetname scan.
 	// Both multiplayer implementations skip the sender on a group match.
 	const bool useSelf = !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && !name.Icmp( "self" );
-	const int first = useSelf ? entityNumber : 0;
-	const int end = useSelf ? first + 1 : ENTITYNUM_MAX_NORMAL;
-	int matched = 0;
+	const int  first   = useSelf ? entityNumber : 0;
+	const int  end	   = useSelf ? first + 1 : ENTITYNUM_MAX_NORMAL;
+	int		   matched = 0;
 	for ( int i = first; i < end && !name.IsEmpty( ); ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
 		if ( entity == NULL || entity->GetInstance( ) != GetInstance( ) ||

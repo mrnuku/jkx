@@ -3357,11 +3357,51 @@ static bool IsModelUseCallback( const icarusView_t &script, const icarusInstruct
 		   AsciiEqual( field.Text( ), "set_usescript" ) && script.LiteralDependency( instruction ) != NULL;
 }
 
+static bool ActivationField( const char *field, bool arena ) {
+	return field &&
+		   ( AsciiEqual( field, "set_remove_target" ) || AsciiEqual( field, "set_count" ) ||
+			 AsciiEqual( field, "set_wait" ) || AsciiEqual( field, "set_target" ) ||
+			 AsciiEqual( field, "set_targetname" ) || AsciiEqual( field, "set_usescript" ) ||
+			 ( !arena && ( AsciiEqual( field, "set_target2" ) || AsciiEqual( field, "set_paintarget" ) ||
+						   AsciiEqual( field, "set_delayedscript" ) || AsciiEqual( field, "set_delayscripttime" ) ) ) );
+}
+
+static bool DeferredField( const char *field ) {
+	return field && ( AsciiEqual( field, "set_usescript" ) || AsciiEqual( field, "set_delayedscript" ) );
+}
+
+static bool ActivationOperand( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
+							   char ( &value )[ 128 ] ) {
+	icarusMember_t operand;
+	if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, operand ) ) {
+		return false;
+	}
+	if ( ScriptText( operand.Text( ) ) ) {
+		idStr::snPrintf( value, sizeof( value ), "%s", operand.Text( ) );
+		return true;
+	}
+	if ( operand.type == TK_FLOAT && operand.length == 4 &&
+		 ( AsciiEqual( field, "set_count" ) || AsciiEqual( field, "set_wait" ) ||
+		   AsciiEqual( field, "set_delayscripttime" ) ) ) {
+		const uint32_t bits = ReadU32( operand.data );
+		float		   number;
+		memcpy( &number, &bits, sizeof( number ) );
+		if ( number >= -2147483648.0 && number <= 2147483647.0 ) {
+			idStr::snPrintf( value, sizeof( value ), "%.6f", number );
+			return true;
+		}
+	}
+	return false;
+}
+
 static const char *ActorCallbackKey( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t field;
 	if ( instruction.opcode != ID_SET || instruction.memberCount != 2 || instruction.flags ||
 		 !script.ReadMember( instruction, 0, field ) || !field.Text( ) || !script.LiteralDependency( instruction ) ) {
 		return NULL;
+	}
+	if ( DeferredField( field.Text( ) ) ) {
+		return AsciiEqual( field.Text( ), "set_usescript" ) ? "function" : "delayed_function";
 	}
 	if ( AsciiEqual( field.Text( ), "set_mindtrickscript" ) ) {
 		return "mindtrick_function";
@@ -3892,7 +3932,34 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"function\", \"jk3::icarus_%s\" );\n",
 								 ( *runs )[ target ].stem );
-			} else if ( ActorCallbackKey( script, instruction ) ) {
+			} else if ( ActivationField( fieldName, false ) && ( runs || !DeferredField( fieldName ) ) ) {
+				char value[ 128 ];
+				if ( !ActivationOperand( script, instruction, fieldName, value ) ) {
+					return false;
+				}
+				if ( DeferredField( fieldName ) ) {
+					if ( AsciiEqual( value, "null" ) || AsciiEqual( value, "none" ) ) {
+						value[ 0 ] = '\0';
+					} else {
+						char path[ 512 ];
+						if ( !CanonicalRunPath( script, instruction, path ) ) {
+							return false;
+						}
+						const int target = FindRunBinding( *runs, path );
+						if ( target < 0 ) {
+							return false;
+						}
+						// BSET_USE and BSET_DELAYED replace future calls. Never execute
+						// the newly bound script while changing the handler.
+						idStr::snPrintf( value, sizeof( value ), "%sicarus_%s", script.AcademySource( ) ? "jk3::" : "",
+										 ( *runs )[ target ].stem );
+					}
+				}
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( !owner ) { return%s; }\n\tif ( !owner.jkxSetScriptField( \"%s\", \"%s\" ) ) { "
+								 "return%s; }\n",
+								 taskBody ? " 0" : "", fieldName, value, taskBody ? " 0" : "" );
+			} else if ( ActorCallbackKey( script, instruction ) && !DeferredField( fieldName ) ) {
 				char path[ 512 ];
 				if ( runs == NULL || !CanonicalRunPath( script, instruction, path ) ) {
 					return false;
@@ -4161,6 +4228,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxCinematicHandProp( float hand, string prop );\n#endif\n"
 					   "#ifndef JKX_NATIVE_USE_SCRIPT_EVENT\n#define JKX_NATIVE_USE_SCRIPT_EVENT\n"
 					   "scriptEvent float jkxSetUseScript( float selection );\n#endif\n"
+					   "#ifndef JKX_NATIVE_SCRIPT_FIELD_EVENT\n#define JKX_NATIVE_SCRIPT_FIELD_EVENT\n"
+					   "scriptEvent float jkxSetScriptField( string field, string value );\n#endif\n"
 					   "#ifndef JKX_NATIVE_REMOVE_EVENT\n#define JKX_NATIVE_REMOVE_EVENT\n"
 					   "scriptEvent void removeNamedTarget( string target, string source );\n#endif\n"
 					   "#ifndef JKX_NATIVE_KILL_EVENT\n#define JKX_NATIVE_KILL_EVENT\n"
@@ -4431,6 +4500,13 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 						  AsciiEqual( field, "set_inactive" ) ) &&
 						script.ReadMember( op, 1, value ) && value.Text( ) &&
 						( AsciiEqual( value.Text( ), "true" ) || AsciiEqual( value.Text( ), "false" ) );
+			if ( ActivationField( field, true ) ) {
+				char literal[ 128 ];
+				supported = ActivationOperand( script, op, field, literal );
+			}
+		} else if ( op.opcode == ID_AFFECT ) {
+			// CollectScriptBlocks checks the mode, receiver and matching end.
+			supported = op.memberCount == 2;
 		} else if ( op.opcode == ID_WAIT ) {
 			double minimum;
 			double maximum;
@@ -4682,8 +4758,10 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 		const char *callback = ActorCallbackKey( script, instruction );
 		// The Ugnaught restores his own handler after operating the console.
 		// Updating BSET_MINDTRICK is deferred, unlike an immediate RUN.
-		const bool deferred = ( callback && AsciiEqual( callback, "mindtrick_function" ) ) ||
-							  ( link.bindings[ 0 ].modelCallbacks && IsModelUseCallback( script, instruction ) );
+		const bool deferred =
+			( callback && ( AsciiEqual( callback, "mindtrick_function" ) || AsciiEqual( callback, "function" ) ||
+							AsciiEqual( callback, "delayed_function" ) ) ) ||
+			( link.bindings[ 0 ].modelCallbacks && IsModelUseCallback( script, instruction ) );
 		if ( instruction.opcode != ID_RUN && !callback && !deferred ) {
 			continue;
 		}

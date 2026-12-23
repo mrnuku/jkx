@@ -671,6 +671,8 @@ protected:
 	void Event_FloatVar( const char *name, int operation, float value );
 	void Event_GetFloatVar( const char *name );
 	void Event_GetCount( );
+	void Event_ArenaSpawnScript( );
+	void Event_SetScriptField( const char *field, const char *value );
 	void Event_DamageEntity( float amount );
 	void Event_GetWaitParm( int slot );
 	void Event_WaitForParm( int slot );

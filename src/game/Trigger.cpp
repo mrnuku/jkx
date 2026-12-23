@@ -470,6 +470,50 @@ bool idTrigger_Multi::BrushTrigger( ) const {
 	return spawnArgs.GetBool( "brush_trigger" ) && GetGameTitle( ) != jkx::TITLE_UNSET;
 }
 
+static bool AllowTriggerJK3MP( const idDict &args, const idPlayer *player, bool touch, int flags ) {
+	const bool siege = jkx::SiegeJK3MP( );
+	if ( args.GetBool( "siege_only" ) && !siege ) {
+		return false;
+	}
+	const int side = player ? ( player->team == TEAM_MARINE ? 1 : 2 ) : 0;
+	if ( !jkx::TriggerTeamJK3MP( touch, siege, args.GetInt( "alliedTeam" ), side ) ) {
+		return false;
+	}
+	if ( touch && ( flags & 8 ) && ( !player || !( player->usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) ) ) {
+		return false;
+	}
+	if ( !siege ) {
+		return true;
+	}
+	const mpGameState_t state =
+		gameLocal.mpGame.GetGameState( ) ? gameLocal.mpGame.GetGameState( )->GetMPGameState( ) : INACTIVE;
+	if ( state != GAMEON && state != SUDDENDEATH ) {
+		return false;
+	}
+	const char *required = args.GetString( "idealclass" );
+	if ( !*required ) {
+		return true;
+	}
+	if ( !player || player->spawnArgs.GetInt( "siege_class_index", "-1" ) < 0 ) {
+		return false;
+	}
+	// Both Raven call sites pass the installed class as the list operand.
+	// An authored pipe in idealclass therefore does not expand the match.
+	const char *name = player->spawnArgs.GetString( "siege_class" );
+	while ( *name ) {
+		const char *end	   = strchr( name, '|' );
+		const int	length = end ? int( end - name ) : idStr::Length( name );
+		if ( length == idStr::Length( required ) && !idStr::Icmpn( name, required, length ) ) {
+			return true;
+		}
+		if ( !end ) {
+			break;
+		}
+		name = end + 1;
+	}
+	return false;
+}
+
 void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 	if ( gameLocal.isClient || spawnArgs.GetBool( "inactive" ) || spawnArgs.GetBool( "trigger_retired" ) ||
 		 spawnArgs.GetBool( "trigger_firing" ) || EventIsPosted( &EV_TriggerAction ) ) {
@@ -478,6 +522,9 @@ void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 	const bool outcastMP = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2;
 	idPlayer  *player = activator && activator->IsType( idPlayer::Type ) ? static_cast<idPlayer *>( activator ) : NULL;
 	const int  flags  = spawnArgs.GetInt( "source_spawnflags" );
+	if ( gameLocal.isMultiplayer && !outcastMP && !AllowTriggerJK3MP( spawnArgs, player, touch, flags ) ) {
+		return;
+	}
 	if ( outcastMP && player &&
 		 ( ( ( flags & 2 ) && player->team != TEAM_MARINE ) || ( ( flags & 4 ) && player->team != TEAM_STROGG ) ) ) {
 		return;
@@ -556,7 +603,20 @@ void idTrigger_Multi::MultiTriggerRun( idEntity *activator ) {
 	idEntityPtr<idEntity> self( this );
 	idEntityPtr<idEntity> source( activator );
 	spawnArgs.SetBool( "trigger_firing", true );
-	if ( !gameLocal.isMultiplayer ) {
+	if ( !outcastMP && spawnArgs.FindKey( "function" ) ) {
+		// multi_trigger_run invokes the current BSET_USE on the volume before
+		// firing its targets. SET_USESCRIPT may clear even a cached map callback.
+		const idStr callback = spawnArgs.GetString( "function" );
+		if ( !callback.IsEmpty( ) && jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) ) {
+			const function_t *function = FindTargetScript( callback, *this );
+			if ( function ) {
+				RunTargetScript( function, this, callback, *this );
+			}
+			if ( !self.GetEntity( ) ) {
+				return;
+			}
+		}
+	} else if ( !gameLocal.isMultiplayer ) {
 		CallScript( this );
 		if ( !self.GetEntity( ) ) {
 			return;
@@ -581,6 +641,8 @@ void idTrigger_Multi::MultiTriggerRun( idEntity *activator ) {
 	if ( *sound && source.GetEntity( ) ) {
 		source.GetEntity( )->StartSoundShader( declManager->FindSound( sound ), SND_CHANNEL_ANY, 0, false, NULL );
 	}
+	// SET_WAIT affects the next cooldown, never a delay already posted.
+	spawnArgs.GetFloat( "wait", "0.5", wait );
 	if ( !outcastMP && wait >= 0 && *spawnArgs.GetString( "exit_target" ) ) {
 		const int clearDelay = SEC2MS( spawnArgs.GetFloat( "exit_delay", "1" ) );
 		nextTriggerTime		 = now + clearDelay;
@@ -652,6 +714,9 @@ void idTrigger_Multi::Event_Exit( idEntity *activator ) {
 		idEntityPtr<idEntity> self( this );
 		ActivateNamedTargets( spawnArgs.GetString( "exit_target" ), GetName( ), activator );
 		// trigger_cleared_fire starts the cooldown at release, not activation.
+		if ( self.GetEntity( ) ) {
+			spawnArgs.GetFloat( "wait", "0.5", wait );
+		}
 		if ( self.GetEntity( ) && wait > 0 ) {
 			nextTriggerTime = gameLocal.time + SEC2MS( wait + random * gameLocal.random.CRandomFloat( ) );
 		}

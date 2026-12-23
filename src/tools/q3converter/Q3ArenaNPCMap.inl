@@ -68,12 +68,29 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 										  { "spawnflags", "spawnflags" },
 										  { "count", "count" },
 										  { "wait", "wait" },
-										  { "delay", "delay" },
-										  { "spawnscript", "spawnscript" } };
+										  { "delay", "delay" } };
 		for ( const char *const( &key )[ 2 ] : keys ) {
 			if ( !WriteTargetString( out, entities, i, key[ 0 ], key[ 1 ] ) ) {
 				return false;
 			}
+		}
+		char script[ 512 ];
+		if ( !ArenaNPCScript( entities, i, script ) ) {
+			return false;
+		}
+		if ( script[ 0 ] ) {
+			out.Text( "\"spawnscript\" \"jk3::icarus_npc_spawn_" );
+			out.Integer( i );
+			out.Text( "\"\n" );
+			for ( int slot = 1; slot <= 16; ++slot ) {
+				char key[ 24 ];
+				idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
+				if ( !WriteTargetString( out, entities, i, key + 7, key, false ) ) {
+					return false;
+				}
+			}
+		} else if ( !WriteTargetString( out, entities, i, "spawnscript", "spawnscript" ) ) {
+			return false;
 		}
 		out.Text( "}\n" );
 	}

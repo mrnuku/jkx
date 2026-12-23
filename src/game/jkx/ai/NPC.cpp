@@ -1604,6 +1604,14 @@ void jkxNPC::ThinkMatchPaused( int deltaMsec ) {
 }
 
 void jkxNPC::Think( ) {
+	if ( !gameLocal.isMultiplayer && health > 0 && spawnArgs.FindKey( "delayScriptTime" ) ) {
+		const int deadline = spawnArgs.GetInt( "delayScriptTime" );
+		if ( deadline && deadline <= gameLocal.time ) {
+			// Both SP NPC loops consume BSET_DELAYED once at the absolute deadline.
+			spawnArgs.Delete( "delayScriptTime" );
+			ActivateBehaviorSlot( "delayed_function" );
+		}
+	}
 	if ( AcademyBehavior( ) && spawnArgs.FindKey( "wristHilts" ) ) {
 		UpdateWristHiltsJK3( );
 	}

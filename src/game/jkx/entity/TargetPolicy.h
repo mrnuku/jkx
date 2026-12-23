@@ -42,8 +42,32 @@ constexpr bool RelayAllowsClient( int flags, bool red, bool blue ) {
 	return ( !( flags & 1 ) || red ) && ( !( flags & 2 ) || blue );
 }
 
+constexpr bool ConsumeRunnerCount( int &count ) {
+	// scriptrunner_run spends a use before checking the callback or the activator.
+	if ( count == -1 ) {
+		return true;
+	}
+	if ( count <= 0 ) {
+		return false;
+	}
+	--count;
+	return true;
+}
+
+constexpr bool RepeatRunner( bool delayed, bool world, int wait, int deadline ) {
+	// Only the delay branch installed scriptrunner_run as the think function.
+	// An immediate use shares the deadline but has no scheduled callback.
+	return delayed && !world && wait != 0 && deadline > 0;
+}
+
 constexpr int CounterStart( int count ) {
 	return count ? count : 2;
+}
+
+constexpr int CounterPulse( int count ) {
+	// SET_COUNT can supply the full signed range. Negative counts keep
+	// producing intermediate pulses without overflowing the decrement.
+	return count && count > ( -2147483647 - 1 ) ? count - 1 : count;
 }
 
 constexpr int ResetCounter( int count, int &bounceCount ) {

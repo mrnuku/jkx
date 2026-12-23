@@ -8038,9 +8038,7 @@ void idGameLocal::UnregisterEntity( idEntity *ent ) {
 
 	if ( ( ent->entityNumber != ENTITYNUM_NONE || ent == entities[ ENTITYNUM_NONE ] ) && ( entities[ ent->entityNumber ] == ent ) ) {
 		if ( GameState( ) == GAMESTATE_ACTIVE && jkx::TargetScriptAuthority( GameVariant( ), isClient ) ) {
-			if ( !isMultiplayer ) {
-				jkx::ReleaseScriptAlias( *ent );
-			}
+			jkx::ReleaseScriptAlias( *ent );
 			idThread::FreeActorCallbacks( ent );
 		}
 		ent->spawnNode.Remove();

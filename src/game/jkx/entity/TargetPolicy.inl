@@ -2,6 +2,17 @@
 #include "TargetPolicy.h"
 
 namespace jkx {
+inline void RearmCounter( idDict &spawnArgs ) {
+	// A target can set the count while firing. Only reset an exhausted counter.
+	if ( !spawnArgs.GetInt( "counter_remaining" ) ) {
+		int bounceCount = spawnArgs.GetInt( "bounceCount" );
+		if ( bounceCount ) {
+			spawnArgs.SetInt( "counter_remaining", ResetCounter( spawnArgs.GetInt( "count" ), bounceCount ) );
+			spawnArgs.SetInt( "bounceCount", bounceCount );
+		}
+	}
+}
+
 inline idEntity *PickTarget( const idEntity &owner, const char *target, bool randomUse = false ) {
 	// G_PickTarget chooses among the first 32 matches. target_random_use
 	// instead counts all other entities and skips the draw for a lone match.
