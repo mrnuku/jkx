@@ -2,6 +2,11 @@
 
 namespace jkx {
 
+// Only a previously predicted remote frame can contribute a decay error.
+constexpr int RemoteResetFrameMP( int frame, bool local ) {
+	return local ? frame : frame - 1;
+}
+
 // Q4 presents the most recent snapshot immediately. For follow playback
 // keep one interval of history, clamping replay tics to that interval.
 constexpr float RemotePoseFractionMP( int previous, int current, int elapsed ) {

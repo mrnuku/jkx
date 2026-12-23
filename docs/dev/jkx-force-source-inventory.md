@@ -1227,3 +1227,5 @@ See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-c
 See [G2 campaign segment sampling](jkx-systems-source-inventory.md#g2-campaign-segment-sampling) for item flight, thermal Force redirection and native trajectory consumers.
 
 The existing Force command ownership predicate now protects shared gait samples. See [R2 arena command ownership](jkx-network-source-inventory.md#r2-arena-command-ownership).
+
+See [R4 scoreboard projection](jkx-network-source-inventory.md#r3-and-r4-remote-presentation) for shared dodge, throw and Grip deadlines and Academy's Pull bit.

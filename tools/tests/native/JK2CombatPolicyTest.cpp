@@ -4,6 +4,7 @@
 #include "CommandPolicyTest.inl"
 #include "BroadcastTest.inl"
 #include "ScoreRowsTest.inl"
+#include "R4MatchTest.inl"
 #include "SiegeStatsTest.inl"
 #include "TeamPrintTest.inl"
 #include "VehicleReplayTest.inl"

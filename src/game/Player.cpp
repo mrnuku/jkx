@@ -22754,7 +22754,10 @@ void idPlayer::ResetRemotePoseMP( ) {
 	predictionOriginError.Zero( );
 	predictionAnglesError.Zero( );
 	predictionErrorTime = gameLocal.time;
-	predictedFrame		= gameLocal.framenum;
+	// A cut starts a new remote history. The first Move after this reset
+	// advances the actor normally. An equal frame would treat that movement
+	// as a replay error and apply a fresh decay offset.
+	predictedFrame		= jkx::RemoteResetFrameMP( gameLocal.framenum, IsLocalClient( ) );
 	predictedOrigin		= physicsObj.GetOrigin( ) + modelOffset * ( viewAxis * physicsObj.GetAxis( ) );
 	predictedAngles		= viewAngles;
 	predictedUpdated	= false;
@@ -22862,6 +22865,12 @@ void idPlayer::PredictionErrorDecay( void ) {
 				// skip doing error decay if the error is too high to be due to misprediction
 				// this would take care of stray cases where we fail to mark that no decaying should happen
 				if ( predictionOriginError.Length() > 64.0f ) {
+					if ( remotePose.valid ) {
+						// Snapping this frame alone leaves the discarded offset
+						// available to pull the remote back on the next tic.
+						predictionOriginError.Zero( );
+						predictionAnglesError.Zero( );
+					}
 					if ( net_showPredictionError.GetInteger() == entityNumber ) {
 						//renderSystem->DebugGraph( 1.0f, 0.0f, 1.0f, colorRed );
 					}
