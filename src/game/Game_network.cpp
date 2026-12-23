@@ -3494,6 +3494,7 @@ void idGameLocal::ClientProcessReliableMessage( int clientNum, const idBitMsg &m
 				break;
 			}
 
+			case GAME_RELIABLE_MESSAGE_SIEGE_STATS:
 			case GAME_RELIABLE_MESSAGE_MATCH_RESULT:
 			case GAME_RELIABLE_MESSAGE_MATCH_VIEW:
 			case GAME_RELIABLE_MESSAGE_MATCH_AUTH_CHALLENGE:
@@ -3963,6 +3964,11 @@ void idGameLocal::ClientProcessReliableMessage( int clientNum, const idBitMsg &m
 			mpGame.ReceiveAnnouncer( msg );
 			break;
 		}
+		case GAME_RELIABLE_MESSAGE_SIEGE_STATS:
+			if ( !isRepeater && !IsServerDemoPlaying( ) ) {
+				jkxMultiplayerPlayer::ReadSiegeStatsJK3MP( msg );
+			}
+			break;
 		case GAME_RELIABLE_MESSAGE_MATCH_RESULT:
 			mpGame.ClientReceiveMatchOperationResult( msg );
 			break;

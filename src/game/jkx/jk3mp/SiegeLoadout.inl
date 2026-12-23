@@ -32,6 +32,7 @@ static bool InstallSiegeClassJK3MP( jkxMultiplayerPlayer &player, siegeLoadout_t
 	player.spawnArgs.SetBool( "siege_heavy_melee", loadout.map->GetBool( loadout.key + "heavyMelee" ) );
 	player.spawnArgs.SetBool( "siege_more_saber_damage", loadout.map->GetBool( loadout.key + "moreSaberDamage" ) );
 	player.spawnArgs.SetBool( "siege_fast_regen", loadout.map->GetBool( loadout.key + "fastForceRegen" ) );
+	player.spawnArgs.SetBool( "siege_stat_viewer", loadout.map->GetBool( loadout.key + "statViewer" ) );
 	const int maxHealth = loadout.map->GetInt( loadout.key + "maxHealth" );
 	player.spawnArgs.SetInt( "maxhealth", maxHealth > 0 ? maxHealth : 100 );
 	player.spawnArgs.SetInt( "maxarmor", loadout.map->GetInt( loadout.key + "maxArmor" ) );
@@ -44,6 +45,7 @@ static void ClearSiegeIdentityJK3MP( jkxMultiplayerPlayer &player ) {
 	player.spawnArgs.Delete( "siege_heavy_melee" );
 	player.spawnArgs.Delete( "siege_more_saber_damage" );
 	player.spawnArgs.Delete( "siege_fast_regen" );
+	player.spawnArgs.Delete( "siege_stat_viewer" );
 	player.spawnArgs.Delete( "siege_class_side" );
 	player.spawnArgs.Delete( "siege_class_slot" );
 	player.spawnArgs.Delete( "siege_saber_stance" );
@@ -171,6 +173,7 @@ static void GrantSiegeWeapons( idDict &args, const siegeLoadout_t &loadout ) {
 } // namespace jkx
 
 void jkxMultiplayerPlayer::ClearSiegeClass( ) {
+	ResetSiegeStatsJK3MP( );
 	if ( !gameLocal.isServer || !spawnArgs.GetString( "siege_class" )[ 0 ] ) {
 		return;
 	}

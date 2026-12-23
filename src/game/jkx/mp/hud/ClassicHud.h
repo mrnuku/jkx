@@ -8,6 +8,18 @@ struct jkxScoreRow {
 	int	  minutes;
 	int	  ping;
 	bool  spectator;
+	int	  powerups		 = 0;
+	int	  accuracy		 = 0;
+	int	  impressive	 = 0;
+	int	  excellent		 = 0;
+	int	  gauntlet		 = 0;
+	int	  defend		 = 0;
+	int	  assist		 = 0;
+	int	  perfect		 = 0;
+	int	  captures		 = 0;
+	int	  wins			 = 0;
+	int	  losses		 = 0;
+	bool  statsAvailable = false;
 };
 
 class jkxClassicMatchHud {

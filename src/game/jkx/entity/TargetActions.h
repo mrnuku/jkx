@@ -106,4 +106,15 @@ constexpr printAudience_t PrintAudience( bool multiplayer, bool client, int flag
 	}
 	return flags & 3 ? printAudience_t::TEAMS : printAudience_t::ALL;
 }
+enum class printTeam_t {
+	NONE = 0,
+	RED	 = 1,
+	BLUE = 2
+};
+
+constexpr bool TeamCommandRecipientMP( int flags, printTeam_t team, bool connected, bool teamGame, bool observer ) {
+	// G_TeamCommand uses the session team. Losing a life can temporarily
+	// put a member into a spectator view without leaving that team.
+	return connected && teamGame && !observer && ( flags & static_cast<int>( team ) ) != 0;
+}
 } // namespace jkx

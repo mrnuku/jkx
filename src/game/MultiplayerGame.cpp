@@ -13,6 +13,7 @@
 #include "jkx/entity/Teleporter.h"
 #include "jkx/mp/hud/ClassicHud.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/ScoreRows.h"
 #include "jkx/mp/TeamLocation.h"
 #include "mp/Duel.h"
 #include "jkx/jk3mp/DuelDisconnect.inl"
@@ -18942,6 +18943,10 @@ void idMultiplayerGame::Run( void ) {
 		jkx::CheckArenaPaths( );
 	}
 	RunQueuedClientDrops();
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
+		 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		SendScoreStatsMP( );
+	}
 	// openQ4 MP-18: a shutdown the operator scheduled (serverShutdown)
 	gameLocal.RunServerShutdown( false );
 	// openQ4 MP-18: an admin password set while the server runs is taken now, not
@@ -26221,6 +26226,129 @@ void idMultiplayerGame::PublishRemasteredHud( idUserInterface *_mphud, idPlayer 
 	hudRespawn = respawn;
 }
 
+void idMultiplayerGame::SendScoreStatsMP( ) {
+	// Match snapshots already carry the live roster and standings. Use
+	// Q4's existing packed counters for the remaining score-command data.
+	// PackStats writes two short arrays, byte awards, then deaths and kills.
+	// Allow a full 32 bits each for deaths and kills (the current
+	// implementation only needs ten). Include every end-game award.
+	constexpr int packedBits = MAX_WEAPONS * 32 + ( IGA_NUM_AWARDS + 1 + EGA_NUM_AWARDS ) * 8 + 64;
+	static_assert( 8 + MAX_CLIENTS + MAX_CLIENTS * packedBits <= MAX_GAME_MESSAGE_SIZE * 8 );
+	if ( !statManager || gameState->GetMPGameState( ) == GAMEREVIEW ) {
+		return;
+	}
+	for ( int i = 0; i < gameLocal.numClients && i < MAX_CLIENTS; ++i ) {
+		mpPlayerState_t &state	= playerState[ i ];
+		const idPlayer	*player = OQ4_HudClient( i );
+		if ( !state.ingame || !player || player->IsLocalClient( ) || botManager.IsBot( i ) ) {
+			continue;
+		}
+		if ( jkx::RequestScoreRowsMP( player->scoreBoardOpen, state.scoreRequested, gameLocal.time,
+									  state.scoreRequestTime ) ) {
+			statManager->SendAllStats( i );
+			state.scoreRequestTime = gameLocal.time;
+		}
+		state.scoreRequested = player->scoreBoardOpen;
+	}
+}
+
+static void ReadScoreStatsMP( jkxScoreRow &row, const rvPlayerStat &stats, bool teams, int red, int blue,
+							  bool soleLeader ) {
+	int hits  = 0;
+	int shots = 0;
+	for ( int i = 0; i < MAX_WEAPONS; ++i ) {
+		// Native stat packets use shorts for monotonically increasing counters.
+		hits += stats.weaponHits[ i ] & 65535;
+		shots += stats.weaponShots[ i ] & 65535;
+	}
+	row.accuracy	   = jkx::ScoreAccuracyMP( hits, shots );
+	row.impressive	   = stats.inGameAwards[ IGA_IMPRESSIVE ];
+	row.excellent	   = stats.inGameAwards[ IGA_EXCELLENT ];
+	row.gauntlet	   = stats.inGameAwards[ IGA_HUMILIATION ];
+	row.defend		   = stats.inGameAwards[ IGA_DEFENSE ];
+	row.assist		   = stats.inGameAwards[ IGA_ASSIST ];
+	row.perfect		   = jkx::PerfectScoreMP( stats.deaths, teams, red, blue, soleLeader );
+	row.captures	   = stats.inGameAwards[ IGA_CAPTURE ];
+	row.statsAvailable = true;
+}
+
+int idMultiplayerGame::ClassicScoreRowsMP( jkxScoreRow *rows ) {
+	const bool teams   = gameLocal.IsTeamGame( );
+	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	// Match the team skins and target_print recipients in both games.
+	const int red		= TEAM_MARINE;
+	const int blue		= TEAM_STROGG;
+	const int redScore	= teams ? GetScoreForTeam( red ) : 0;
+	const int blueScore = teams ? GetScoreForTeam( blue ) : 0;
+	const int leading	= redScore >= blueScore ? red : blue;
+	int		  count		= 0;
+
+	// Sort the current snapshot, including connecting players. The native
+	// binary channel and scrolling HUD can retain all clients without the
+	// 20-row / 1022-byte limit of the original text command.
+	for ( int i = 0; i < gameLocal.numClients && i < MAX_CLIENTS; ++i ) {
+		idPlayer *entry = OQ4_HudClient( i );
+		if ( !entry || entry->entityNumber != i || entry->IsFakeClient( ) ) {
+			continue;
+		}
+		const bool	connected = playerState[ i ].ingame;
+		jkxScoreRow row;
+		row.client	  = i;
+		row.name	  = entry->GetUserInfo( )->GetString( "ui_name" );
+		row.spectator = entry->spectating;
+		row.team	  = teams && !row.spectator && connected ? entry->team : -1;
+		row.score	  = connected ? GetScore( i ) + ( teams ? GetTeamScore( i ) : 0 ) : 0;
+		row.ping	  = jkx::ScorePingMP( connected, playerState[ i ].ping );
+		row.minutes	  = connected ? Max( 0, GetPlayerTime( entry ) ) : 0;
+		if ( connected && entry->IsType( jkxMultiplayerPlayer::Type ) ) {
+			const jkxMultiplayerPlayer &arena = *static_cast<jkxMultiplayerPlayer *>( entry );
+			row.powerups = jkx::ScorePowerupsMP( arena.ForceSpeedActive( gameLocal.time ), academy && arena.Cloaked( ),
+												 arena.HasEnlightenment( false ), arena.HasEnlightenment( true ),
+												 arena.HasForceBoon( ), arena.HasYsalamiri( ) );
+			row.wins	 = GetWins( i );
+			row.losses	 = arena.duelLosses;
+		}
+		if ( connected && !row.spectator && gameLocal.IsFlagGameType( ) && gameState &&
+			 gameState->IsType( rvCTFGameState::GetClassType( ) ) ) {
+			rvCTFGameState *ctf = static_cast<rvCTFGameState *>( gameState );
+			for ( int flag = 0; flag < MAX_CTF_FLAGS; ++flag ) {
+				const flagState_t status = ctf->GetFlagState( flag );
+				if ( status != FS_AT_BASE && status != FS_DROPPED && ctf->GetFlagCarrier( flag ) == i ) {
+					row.powerups |= flag == TEAM_MAX ? jkx::SCORE_NEUTRAL_FLAG
+									: flag == red	 ? jkx::SCORE_RED_FLAG
+													 : jkx::SCORE_BLUE_FLAG;
+				}
+			}
+		}
+		const int group = jkx::ScoreGroupMP( !connected, row.spectator, row.team, leading );
+		int		  pos	= count++;
+		while ( pos > 0 ) {
+			const jkxScoreRow &prior	  = rows[ pos - 1 ];
+			const int		   priorGroup = jkx::ScoreGroupMP( prior.ping < 0, prior.spectator, prior.team, leading );
+			if ( priorGroup < group || ( priorGroup == group && ( group >= 2 || prior.score >= row.score ) ) ) {
+				break;
+			}
+			rows[ pos ] = prior;
+			--pos;
+		}
+		rows[ pos ] = row;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		jkxScoreRow		   &row	  = rows[ i ];
+		const rvPlayerStat *stats = statManager ? statManager->GetPlayerStat( row.client ) : NULL;
+		if ( row.ping < 0 || !stats ||
+			 ( gameLocal.isClient && ( !stats->lastUpdateTime ||
+									   stats->lastUpdateTime < OQ4_HudClient( row.client )->GetConnectTime( ) ) ) ) {
+			continue;
+		}
+		const bool soleLeader =
+			!i && !row.spectator &&
+			( count == 1 || rows[ 1 ].spectator || rows[ 1 ].ping < 0 || rows[ 1 ].score < row.score );
+		ReadScoreStatsMP( row, *stats, teams, redScore, blueScore, soleLeader );
+	}
+	return count;
+}
+
 /*
 ================
 idMultiplayerGame::DrawScoreBoard
@@ -26244,25 +26372,7 @@ void idMultiplayerGame::DrawScoreBoard( idPlayer *player ) {
 		}
 		if ( classic ) {
 			jkxScoreRow rows[ MAX_CLIENTS ];
-			int			count  = 0;
-			const int	groups = gameLocal.IsTeamGame( ) ? 2 : 1;
-			for ( int group = 0; group <= groups; group++ ) {
-				for ( int i = 0; i < rankedPlayers.Num( ) + unrankedPlayers.Num( ) && count < MAX_CLIENTS; i++ ) {
-					idPlayer *entry =
-						i < rankedPlayers.Num( ) ? GetRankedPlayer( i ) : unrankedPlayers[ i - rankedPlayers.Num( ) ];
-					if ( !entry || ( entry->spectating ? groups : groups == 2 ? entry->team : 0 ) != group ) {
-						continue;
-					}
-					jkxScoreRow &row = rows[ count++ ];
-					row.client		 = entry->entityNumber;
-					row.name		 = entry->GetUserInfo( )->GetString( "ui_name" );
-					row.spectator	 = entry->spectating;
-					row.team		 = groups == 2 && !row.spectator ? group : -1;
-					row.score		 = GetScore( entry );
-					row.ping		 = playerState[ row.client ].ping;
-					row.minutes		 = GetPlayerTime( entry );
-				}
-			}
+			const int	count			  = ClassicScoreRowsMP( rows );
 			remasteredScoreboardScrollMax = Max( 0, count - 15 );
 			remasteredScoreboardScroll =
 				idMath::ClampInt( 0, remasteredScoreboardScrollMax, remasteredScoreboardScroll );
@@ -26270,6 +26380,15 @@ void idMultiplayerGame::DrawScoreBoard( idPlayer *player ) {
 			if ( cvarSystem->GetCVarBool( "d_predictionLog" ) && gameLocal.framenum % 30 == 0 ) {
 				gameLocal.Printf( "JKX_MP_BOARD rows=%d local=%d review=%d\n", count, player->entityNumber,
 								  int( review ) );
+				for ( int i = 0; i < count; ++i ) {
+					const jkxScoreRow &row = rows[ i ];
+					// Match the 14 score-command fields for source comparisons.
+					// Raven reserves the fifth column (scoreFlags) as zero.
+					gameLocal.Printf( "JKX_SCORE_ROW stats=%d %d %d %d %d 0 %d %d %d %d %d %d %d %d %d\n",
+									  int( row.statsAvailable ), row.client, row.score, row.ping, row.minutes,
+									  row.powerups, row.accuracy, row.impressive, row.excellent, row.gauntlet,
+									  row.defend, row.assist, row.perfect, row.captures );
+				}
 			}
 		} else {
 			UpdateScoreboard( scoreBoard );

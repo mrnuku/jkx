@@ -23,6 +23,7 @@ struct siegeClass_t {
 	bool  heavyMelee   = false;
 	bool  moreSaberDamage	= false;
 	bool  fastForceRegen	= false;
+	bool  statViewer		= false;
 };
 
 struct siegeTeam_t {

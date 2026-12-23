@@ -1,6 +1,7 @@
 #include "../../../Game_local.h"
 #include "ClassicHud.h"
 #include "HudState.h"
+#include "../ScoreRows.h"
 #include "../Player.h"
 #include "../../../Weapon.h"
 #include "../../weapon/WeaponRocket.h"
@@ -78,7 +79,7 @@ static idCVar cg_lagometer( "cg_lagometer", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR
 							"Show network latency and packet loss" );
 
 static bool RedTeam( int team ) {
-	return team == ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? 0 : 1 );
+	return team == TEAM_MARINE;
 }
 
 static int HealthBarTeam( const idPlayer &player ) {
@@ -117,29 +118,15 @@ static jkx::netHealthJK3MP_t TargetHealth( const idEntity &target, int &owner ) 
 	return { 0, 0 };
 }
 
-void jkxClassicMatchHud::DrawHealthBar( const idPlayer &view, const idEntity &target, const idVec2 &screen,
-										float height ) {
-	if ( target.health <= 0 || target.IsHidden( ) || target.GetGameTitle( ) != jkx::GAME_JK3 ||
-		 !view.IsType( jkxMultiplayerPlayer::Type ) ||
-		 static_cast<const jkxMultiplayerPlayer &>( view ).FallingToDeath( ) ) {
-		return;
-	}
-	int			owner;
-	const float fill = jkx::HealthBarWidthJK3MP( TargetHealth( target, owner ) );
-	if ( fill <= 0 ) {
-		return;
-	}
+static void DrawCrosshairBarJK3MP( float x, float y, float fill, int side ) {
 	// CG_DrawHealthBar follows the projected crosshair, including the
 	// actual reticle size. Its two translucent fills never overlap.
-	const float		  x		= screen.x - 25;
-	const float		  y		= screen.y + height * 0.5f + 8;
 	const idMaterial *white = declManager->FindMaterial( "_white" );
 	renderSystem->SetColor( colorBlack );
 	renderSystem->DrawStretchPic( x, y, 50, 1, 0, 0, 1, 1, white );
 	renderSystem->DrawStretchPic( x, y + 4, 50, 1, 0, 0, 1, 1, white );
 	renderSystem->DrawStretchPic( x, y, 1, 5, 0, 0, 1, 1, white );
 	renderSystem->DrawStretchPic( x + 49, y, 1, 5, 0, 0, 1, 1, white );
-	const int side = jkx::HealthBarSideJK3MP( gameLocal.IsTeamGame( ), owner, HealthBarTeam( view ) );
 	if ( fill > 1 ) {
 		renderSystem->SetColor4( side > 0 ? 0 : 1, side < 0 ? 0 : 1, 0, 0.4f );
 		renderSystem->DrawStretchPic( x + 1, y + 1, fill - 1, 4, 0, 0, 1, 1, white );
@@ -147,6 +134,33 @@ void jkxClassicMatchHud::DrawHealthBar( const idPlayer &view, const idEntity &ta
 	if ( fill < 49 ) {
 		renderSystem->SetColor4( 0.5f, 0.5f, 0.5f, 0.4f );
 		renderSystem->DrawStretchPic( x + fill, y + 1, 49 - fill, 4, 0, 0, 1, 1, white );
+	}
+}
+
+void jkxClassicMatchHud::DrawHealthBar( const idPlayer &view, const idEntity &target, const idVec2 &screen,
+										float height ) {
+	if ( target.health <= 0 || target.IsHidden( ) || target.GetGameTitle( ) != jkx::GAME_JK3 ||
+		 !view.IsType( jkxMultiplayerPlayer::Type ) ||
+		 static_cast<const jkxMultiplayerPlayer &>( view ).FallingToDeath( ) ) {
+		return;
+	}
+	const float x = screen.x - 25;
+	const float y = screen.y + height * 0.5f + 8;
+	if ( target.IsType( jkxMultiplayerPlayer::Type ) ) {
+		const jkxMultiplayerPlayer &viewer = static_cast<const jkxMultiplayerPlayer &>( view );
+		float						health;
+		float						ammo;
+		if ( viewer.SiegeBarsJK3MP( static_cast<const jkxMultiplayerPlayer &>( target ), health, ammo ) ) {
+			DrawCrosshairBarJK3MP( x, y, health, 1 );
+			DrawCrosshairBarJK3MP( x, y + 7, ammo, 0 );
+		}
+		return;
+	}
+	int			owner;
+	const float fill = jkx::HealthBarWidthJK3MP( TargetHealth( target, owner ) );
+	if ( fill > 0 ) {
+		DrawCrosshairBarJK3MP( x, y, fill,
+							   jkx::HealthBarSideJK3MP( gameLocal.IsTeamGame( ), owner, HealthBarTeam( view ) ) );
 	}
 }
 
@@ -340,8 +354,16 @@ void jkxClassicMatchHud::DrawScoreboard( const jkxScoreRow *rows, int count, int
 	const idMaterial *white = declManager->FindMaterial( "_white" );
 	renderSystem->SetColor( idVec4( .01f, .025f, .055f, .84f ) );
 	renderSystem->DrawStretchPic( 68, 53, 504, 374, 0, 0, 1, 1, white );
+	const bool	 teams = gameLocal.IsTeamGame( );
+	const bool	 duel  = gameLocal.gameType == GAME_DUEL && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const idVec4 red( 1, .35f, .25f, 1 );
 	Text( review ? common->GetLocalizedString( "#str_981207" ) : gameLocal.serverInfo.GetString( "si_name" ), 320, 71,
-		  485, gold, 1.45f );
+		  teams ? 350 : 485, gold, 1.45f );
+	if ( teams ) {
+		const int redTeam = RedTeam( 0 ) ? 0 : 1;
+		Text( va( "%d", gameLocal.mpGame.GetScoreForTeam( redTeam ) ), 108, 71, 57, red, 1.45f );
+		Text( va( "%d", gameLocal.mpGame.GetScoreForTeam( 1 - redTeam ) ), 532, 71, 57, blue, 1.45f );
+	}
 	Text( common->GetLocalizedString( "#str_981203" ), 189, 97, 209, blue );
 	Text( common->GetLocalizedString( "#str_981195" ), 345, 97, 79, blue );
 	Text( common->GetLocalizedString( "#str_981204" ), 431, 97, 75, blue );
@@ -350,13 +372,29 @@ void jkxClassicMatchHud::DrawScoreboard( const jkxScoreRow *rows, int count, int
 		const jkxScoreRow &row	= rows[ i ];
 		const int		   y	= 119 + ( i - scroll ) * 20;
 		const bool		   mine = row.client == local;
-		const idVec4	   tint = row.team < 0 ? colorWhite : RedTeam( row.team ) ? idVec4( 1, .35f, .25f, 1 ) : blue;
+		const idVec4	   tint = row.team < 0 ? colorWhite : RedTeam( row.team ) ? red : blue;
 		renderSystem->SetColor( mine ? idVec4( .96f, .68f, .18f, .31f )
 									 : idVec4( tint.x, tint.y, tint.z, i % 2 ? .13f : .06f ) );
 		renderSystem->DrawStretchPic( 76, y - 9, 488, 18, 0, 0, 1, 1, white );
-		Text( row.name.c_str( ), 189, y, 207, mine ? gold : tint );
-		Text( row.spectator ? common->GetLocalizedString( "#str_981206" ) : va( "%d", row.score ), 345, y, 79,
-			  mine ? gold : colorWhite );
+		const int flag = row.powerups & ( jkx::SCORE_NEUTRAL_FLAG | jkx::SCORE_RED_FLAG | jkx::SCORE_BLUE_FLAG );
+		if ( flag ) {
+			renderSystem->SetColor( flag & jkx::SCORE_NEUTRAL_FLAG ? colorWhite
+									: flag & jkx::SCORE_RED_FLAG   ? red
+																   : blue );
+			renderSystem->DrawStretchPic( 81, y - 6, 2, 13, 0, 0, 1, 1, white );
+			renderSystem->DrawStretchPic( 83, y - 6, 9, 6, 0, 0, 1, 1, white );
+		}
+		Text( row.name.c_str( ), flag ? 196 : 189, y, flag ? 193 : 207, mine ? gold : tint );
+		if ( row.ping < 0 && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			Text( "-", 345, y, 79, colorWhite );
+			Text( "-", 431, y, 75, colorWhite );
+			Text( "-", 517, y, 75, colorWhite );
+			continue;
+		}
+		const char *score = duel			? va( "%d/%d", row.wins, row.losses )
+							: row.spectator ? common->GetLocalizedString( "#str_981206" )
+											: va( "%d", row.score );
+		Text( score, 345, y, 79, mine ? gold : colorWhite );
 		Text( va( "%d", row.ping ), 431, y, 75, colorWhite );
 		Text( va( "%d", row.minutes ), 517, y, 75, colorWhite );
 	}

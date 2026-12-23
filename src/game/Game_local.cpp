@@ -6273,6 +6273,13 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 		if ( isMultiplayer ) {
 			if ( isServer && gameTitle != jkx::TITLE_UNSET ) {
 				jkx::UpdateServerSettings( gameTitle, false );
+				if ( jkx::SiegeJK3MP( ) ) {
+					for ( int i = 0; i < numClients; ++i ) {
+						if ( entities[ i ] && entities[ i ]->IsType( jkxMultiplayerPlayer::Type ) ) {
+							static_cast<jkxMultiplayerPlayer *>( entities[ i ] )->UpdateSiegeStatsJK3MP( );
+						}
+					}
+				}
 			}
 			mpGame.Run( );
 			CheckAutoExecAfterMapLoad();
