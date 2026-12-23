@@ -872,3 +872,7 @@ Arena corrections reject stale local movement while retaining server attack pose
 ### V9 exceptional flight
 
 Delayed fighter destruction continues flight. Arena collision keeps damage and other-body velocity on authority. Check the terminal event and receiver at V10. See [vehicle evidence](jkx-vehicle-source-inventory.md#v9-exceptional-flight).
+
+### V10 mounted death
+
+Rechecked the campaign suicide decision and the arena private duel guard after [Academy pilot death](jkx-modes-source-inventory.md#v10-mounted-death). The SP spawn grace period and item drop order precede the modified branch. Academy pilot command acceptance bypasses hidden-seat damage protection only for the explicit kill request.

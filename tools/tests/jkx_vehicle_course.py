@@ -26,9 +26,9 @@ def run_course(q4, label, commands):
         output.write("\n".join(commands) + "\n")
     try:
         (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
+        args = ["+set", "in_mouse", "0", "+set", "in_joystick", "0", "+exec", "configs/" + cfg.name]
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                         120, visible=True)
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, args, 120, visible=True)
     finally:
         cfg.unlink()
     return log
@@ -158,7 +158,8 @@ def pursuit(q4, restore):
         commands += [
             f'spawn jk3_vehicle_swoop name {ride} angle {yaw} origin "{x} -768 3" trace_vehicle 1 neverDormant 1',
             f'spawn academy_hazardtrooper name {name} team {team} origin "{x-150*direction} -768 4" angle {yaw} neverDormant 1']
-    commands += ["waitMsec 200", "testMission call assignPilots"]
+    # Assign opponents before either NPC can acquire an empty vehicle as an enemy.
+    commands += ["testMission call assignPilots", "waitMsec 200"]
     if restore:
         commands += ["waitMsec 1700", "saveGame course_pilots", "wait 15", "loadGame course_pilots"]
     commands += ["waitMsec 6500", "quit"]
@@ -544,6 +545,8 @@ def transfer(q4, side, restore):
     if not before or not after or after[0] - before[-1] < 1700:
         raise RuntimeError(f"Lost boarding momentum {travel}")
     impact = re.findall(r"^impact (\d+) ride speed=\S+ hit=\S+ damage=(\d+) health=(-?\d+)", log, re.M)
+    # The spawn drop can cause landing damage before the pilot even boards.
+    impact = [hit for hit in impact if int(hit[0]) >= int(events[0][0])]
     if len(impact) != 1 or int(impact[0][2]) > 0 or not 0 <= int(destroyed[0]) - int(impact[0][0]) <= 16:
         raise RuntimeError(f"Abandoned Swoop should expire at the terminal wall impact {impact}")
     print("boarding travel", after[0] - before[-1], "impact", impact)
@@ -933,7 +936,8 @@ def pilot_loss(q4, restore, detour):
                 "setviewpos -1600 -450 72 0 270 0",
                 'spawn jk3_vehicle_swoop name ride angle 90 origin "-1600 -768 3" trace_vehicle 1 neverDormant 1',
                 'spawn academy_hazardtrooper name scout team 1 origin "-1600 -980 4" angle 90 neverDormant 1',
-                "waitMsec 4000"]
+                # Break contact after the pilot boards, before the swoop enters saber range.
+                "waitMsec 4000" if detour else "waitMsec 2770"]
     if detour:
         commands += ["setviewpos -1600 1150 72 0 270 0", "waitMsec 900"]
     else:
@@ -1057,7 +1061,8 @@ def run(q4, family, restore, destroy, hud, fire, turbo=False):
         commands[at:at] = ["openq4_testInput 850 attack", "waitMsec 950"]
         if speeder:
             # Exercise the entire salvo after boarding and rising to the hover plane.
-            commands[at:at] = ["waitMsec 550", "weapon 0"]
+            # Finish holstering the rider weapon before timing the mounted bank.
+            commands[at:at] = ["waitMsec 550", "weapon 0", "waitMsec 500"]
         if legacy:
             commands[at+2:at+2] = ["openq4_testInput 250 zoom", "waitMsec 350", "openq4_testInput 32 impulse 14", "waitMsec 600",
                                    "openq4_testInput 240 attack", "waitMsec 500", "openq4_testInput 240 zoom", "waitMsec 350"]
@@ -1073,8 +1078,11 @@ def run(q4, family, restore, destroy, hud, fire, turbo=False):
         commands.extend(["waitMsec 5700", "openq4_viewReport", "quit"])
     elif restore:
         at = commands.index("waitMsec 2600")
+        # Loading clears held input. A fresh legacy run starts with a stationary windup.
+        duration = 2000 if family == "legacy" else 1000
         commands[at:at+1] = ["waitMsec 1400", "saveGame course_driver", "wait 15",
-                              "loadGame course_driver", "wait 3", "openq4_testInput 1000 run forward 127", "waitMsec 1200"]
+                              "loadGame course_driver", "wait 3", f"openq4_testInput {duration} run forward 127",
+                              f"waitMsec {duration + 200}"]
     if family == "walker" and not destroy:
         # Jump must leave the pilot seated. Normal exit is Use.
         commands[-4] = "openq4_testInput 100 use"
@@ -1155,16 +1163,24 @@ def run(q4, family, restore, destroy, hud, fire, turbo=False):
     elif fire:
         shots = re.findall(r"vehicleShot (\d+) ride (\w+) muzzle=(\d+) ammo=(\d+)", log)
         print("shots", shots)
-        expected = ["1", "2", "1", "2", "4"] if family == "walker" else ["1"] * 8
+        # SP fires the first ready socket per command. The walker lasers each
+        # wait strictly past 250 ms, the single Swoop laser past 100 ms.
+        walker = family == "walker"
+        expected = ["1", "2"] * 4 + ["4"] if walker else ["1"] * 8
         if [shot[2] for shot in shots] != expected:
             raise RuntimeError(f"Unexpected muzzle order {shots}")
-        for i, (start, name, _, ammo) in enumerate(shots):
-            if name != ("mount_player_swoop_laser" if speeder else
-                        "mount_atst_rocket" if i == 4 else "mount_atst_laser"):
-                raise RuntimeError(name)
-            if i and i < (4 if family == "walker" else 8):
-                if int(start) - int(shots[i-1][0]) != (256 if family == "walker" else 112):
-                    raise RuntimeError(f"Incorrect interval {shots}")
+        # Player zero gets the scaled shot definitions for both vehicle types.
+        primary = "mount_player_atst_laser" if walker else "mount_player_swoop_laser"
+        names = [primary] * 8 + (["mount_player_atst_rocket"] if walker else [])
+        if [shot[1] for shot in shots] != names:
+            raise RuntimeError(f"Unexpected player weapon {shots}")
+        offsets = [i // 2 * 256 + i % 2 * 16 if walker else i * 112 for i in range(8)]
+        if [int(shot[0]) - int(shots[0][0]) for shot in shots[:8]] != offsets:
+            raise RuntimeError(f"Incorrect interval {shots}")
+        # The first spent round recharges next tick, then every 500/200 ms.
+        rounds = [49, 49, 48, 47, 46, 46, 45, 44, 19] if walker else [1999, 1999, 1999, 1998, 1998, 1997, 1997, 1996]
+        if [int(shot[3]) for shot in shots] != rounds:
+            raise RuntimeError(f"Unexpected weapon bank recharge {shots}")
     reports = re.findall(r"openq4_viewReport: \d+ origin ([-\d.]+).*? vehicle (\d+)", log)
     if [v for _, v in reports] != ["0", "1", "1", "0"]:
         raise RuntimeError(f"Unexpected seat sequence {reports}")
@@ -1185,17 +1201,23 @@ def run(q4, family, restore, destroy, hud, fire, turbo=False):
     if destroy:
         fatal = family == "walker"  # ATST_vehicle.veh explicitly sets killRiderOnDeath.
         events = re.findall(r"mount (\d+) ride destroyed occupied=(\d+)", log)
-        if len(events) != 1 or "ride released force=1" not in log:
-            raise RuntimeError(f"Check ejection and destruction {events}")
+        releases = re.findall(r"mount (\d+) ride released force=(\d+)", log)
+        if len(events) != 1 or events[0][1] != "0" or releases != [(events[0][0], "1")]:
+            raise RuntimeError(f"Check forced ejection before destruction {releases} {events}")
         explosions = re.findall(r"Playing effect: effects/jk3/ships/(\w+) at ", log)
         expected = "ship_explosion2" if family in ("walker", "red", "cin") else "swoop_explosion"
         if explosions != ([] if animal else [expected]):
             raise RuntimeError(f"Incorrect destruction effect sequence {explosions}")
         final = log.split("openq4_viewReport:")[-1]
-        if bool(int(events[0][1])) != fatal or ("weapon none" if fatal else "weapon weapon_saber") not in final:
+        if ("weapon none" if fatal else "weapon weapon_saber") not in final:
             raise RuntimeError(f"Unexpected rider outcome {events} {final[:160]}")
+        # Animals die immediately. Campaign armor failure rolls one deadline
+        # even across a reload, independently of the arena profile delay.
+        deadlines = re.findall(r"mount (\d+) ride destruction deadline=(\d+)", log)
+        if len(deadlines) != (0 if animal else 1):
+            raise RuntimeError(f"Unexpected destruction schedule {deadlines}")
         if not animal:
-            start, end = re.findall(r"mount (\d+) ride destruction deadline=(\d+)", log)[0]
+            start, end = deadlines[0]
             if not 4000 <= int(end) - int(start) <= 5500 or not 0 <= int(events[0][0]) - int(end) <= 16:
                 raise RuntimeError(f"Unexpected deadline {start} {end} {events}")
         return
