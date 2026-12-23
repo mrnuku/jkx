@@ -1,5 +1,6 @@
 #include "../../../Game_local.h"
 #include "../../ai/Cultist.h"
+#include "../../ai/FullName.h"
 #include "../../../../framework/GameDirPolicy.h"
 #include "../../../Projectile.h"
 #include "../../../vehicle/VehicleStatic.h"
@@ -17,6 +18,9 @@ EVENT( EV_NPCSpawnAttempt, jkxCinematicSpawner::Event_SpawnAttempt )
 END_CLASS
 
 void jkxCinematicSpawner::Spawn( ) {
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2 ) {
+		jkx::InitSpawnerFullName( spawnArgs );
+	}
 	// Draw once at spawner initialization, before blocked attempts or repeat uses.
 	const char *prefix = spawnArgs.GetString( "cultist_prefix" );
 	if ( *prefix && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP ) {
@@ -195,6 +199,9 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 	}
 	if ( variants > 0 ) {
 		definition = gameLocal.FindEntityDefDict( args.GetString( "classname" ), false );
+	}
+	if ( variant == jkx::gameVariant_t::JK2SP ) {
+		jkx::CopySpawnerFullName( args, spawnArgs, definition );
 	}
 	const char *const behaviorKeys[] = { "message",		   "def_security_key", "key_model",	 "snd_key_pickup",
 										 "awakescript",	   "lostenemyscript",  "fleescript", "paintarget",

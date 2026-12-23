@@ -7,6 +7,8 @@ static bool ScriptReceiver( const idEntity &owner ) {
 		   ( !gameLocal.isMultiplayer || owner.GetGameTitle( ) == jkx::GAME_JK3 );
 }
 
+#include "ActorFields.inl"
+
 enum scriptVariable_t {
 	SCRIPT_UNDECLARED = -1,
 	SCRIPT_FLOAT,
@@ -143,6 +145,12 @@ static bool ScriptComparisonVector( const char *text, idVec3 &vector ) {
 }
 
 void idEntity::Event_TestTextVar( const char *name, int type, const char *literal ) {
+	if ( type == SCRIPT_STRING && !idStr::Icmp( name, "SET_FULLNAME" ) ) {
+		const idKeyValue *entry = spawnArgs.FindKey( "fullName" );
+		idThread::ReturnInt( ScriptHasFullName( *this ) && entry ? int( !idStr::Icmp( entry->GetValue( ), literal ) )
+																 : -1 );
+		return;
+	}
 	idStr key;
 	if ( ( type != SCRIPT_STRING && type != SCRIPT_VECTOR ) || ScriptVariable( *this, name, key ) != type ) {
 		idThread::ReturnInt( -1 );
@@ -230,14 +238,21 @@ void idEntity::Event_GetFloatVar( const char *name ) {
 	idThread::ReturnFloat( gameLocal.world->spawnArgs.GetFloat( key ) );
 }
 
-void idEntity::Event_TestFloatVar( const char *name, int comparison, float value ) {
-	idStr key;
-	if ( ScriptVariable( *this, name, key ) != SCRIPT_FLOAT ) {
-		gameLocal.Warning( "JKX_ICARUS_VAR_UNDECLARED '%s'", name );
-		idThread::ReturnInt( -1 );
-		return;
+static bool ScriptComparisonValue( idEntity &owner, const char *name, float &value ) {
+	if ( !idStr::Icmpn( name, "SET_", 4 ) ) {
+		return ScriptReceiver( owner ) && ReadActorFloat( owner, name, value );
 	}
-	const float actual = jkx::IcarusFloat( gameLocal.world->spawnArgs.GetFloat( key ) );
+	idStr key;
+	if ( ScriptVariable( owner, name, key ) != SCRIPT_FLOAT ) {
+		gameLocal.Warning( "JKX_ICARUS_VAR_UNDECLARED '%s'", name );
+		return false;
+	}
+	value = gameLocal.world->spawnArgs.GetFloat( key );
+	return true;
+}
+
+static void CompareScriptFloats( float actual, int comparison, float value ) {
+	actual			   = jkx::IcarusFloat( actual );
 	value			   = jkx::IcarusFloat( value );
 	if ( FLOAT_IS_NAN( actual ) || FLOAT_IS_NAN( value ) ) {
 		idThread::ReturnInt( -1 );
@@ -260,4 +275,24 @@ void idEntity::Event_TestFloatVar( const char *name, int comparison, float value
 			idThread::ReturnInt( -1 );
 			break;
 	}
+}
+
+void idEntity::Event_TestFloatVar( const char *name, int comparison, float value ) {
+	float actual;
+	if ( !ScriptComparisonValue( *this, name, actual ) ) {
+		idThread::ReturnInt( -1 );
+		return;
+	}
+	CompareScriptFloats( actual, comparison, value );
+}
+
+void idEntity::Event_CompareActorValues( const char *left, int comparison, const char *right ) {
+	float first;
+	float second;
+	// Raven evaluates both operands before comparing. A missing GET never satisfies !=.
+	if ( !ScriptComparisonValue( *this, left, first ) || !ScriptComparisonValue( *this, right, second ) ) {
+		idThread::ReturnInt( -1 );
+		return;
+	}
+	CompareScriptFloats( first, comparison, second );
 }

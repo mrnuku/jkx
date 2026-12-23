@@ -1634,7 +1634,9 @@ void idMover::Event_MoveToTagZeroAngles( const char *tag, float seconds ) {
 
 void idMover::Event_SetMoverZOffset( float offset ) {
 	idVec3 destination;
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
+	if ( gameLocal.world == NULL || gameLocal.gameTitle == jkx::TITLE_UNSET ||
+		 ( gameLocal.isMultiplayer && ( gameLocal.isClient || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ||
+										GetGameTitle( ) != jkx::GAME_JK3 ) ) ||
 		 !spawnArgs.GetBool( "scripted_mover" ) || !spawnArgs.GetVector( "source_origin", NULL, destination ) ||
 		 !( offset >= -4096.0f && offset <= 4096.0f ) ) {
 		gameLocal.Warning( "JKX mover Z offset is invalid on '%s'", GetName( ) );

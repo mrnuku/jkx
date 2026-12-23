@@ -33,10 +33,29 @@ void idEntity::Event_SetActorUnsupported( const char *field, float value ) {
 	if ( gameLocal.world && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		// Q3_SetEnemyTeam and Q3_SetLockedEnemy reject non-client and
 		// non-NPC receivers respectively, but ICARUS still completes SET.
-		if ( !idStr::Icmp( field, "SET_ENEMY_TEAM" ) && ( value == 0 || value == 1 || value == 2 ) ) {
+		const bool playerTeam = !idStr::Icmp( field, "SET_PLAYER_TEAM" );
+		if ( ( playerTeam || !idStr::Icmp( field, "SET_ENEMY_TEAM" ) ) && value >= 0 && value <= 3 &&
+			 value == int( value ) ) {
 			if ( IsType( idActor::Type ) ) {
-				spawnArgs.SetInt( "script_enemy_team",
-								  value == 0 ? -1 : ( value == 1 ? AITEAM_MARINE : AITEAM_STROGG ) );
+				const int		  sides[] = { -1, AITEAM_MARINE, AITEAM_STROGG, AITEAM_NEUTRAL };
+				const char *const teams[] = { "free", "player", "enemy", "neutral" };
+				if ( playerTeam ) {
+					// The SDK has no separate TEAM_FREE list. Keep the Raven
+					// allegiance for perception and use neutral bookkeeping.
+					idActor	  *actor	  = static_cast<idActor *>( this );
+					const bool registered = actor->teamNode.InList( );
+					if ( registered ) {
+						aiManager.RemoveTeammate( actor );
+					}
+					spawnArgs.Set( "npc_team", teams[ int( value ) ] );
+					actor->team = value == 0 ? AITEAM_NEUTRAL : sides[ int( value ) ];
+					if ( registered ) {
+						aiManager.AddTeammate( actor );
+					}
+				} else {
+					spawnArgs.Set( "npc_enemy_team", teams[ int( value ) ] );
+					spawnArgs.SetInt( "script_enemy_team", sides[ int( value ) ] );
+				}
 			}
 			idThread::ReturnInt( 1 );
 			return;
@@ -99,10 +118,66 @@ void idEntity::Event_Objective( const char *id, int action ) {
 #include "../Snapshot.h"
 #include "FramePolicy.h"
 
-void idEntity::Event_SetScriptOrigin( const idVec3 &origin ) {
-	if ( gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || gameLocal.isMultiplayer ) {
+void idEntity::Event_SetScriptActorValue( const char *field, float value ) {
+	if ( !ScriptReceiver( *this ) || !( value >= -2147483648.0f && value < 2147483648.0f ) ) {
+		idThread::ReturnInt( 0 );
 		return;
 	}
+	if ( IsType( idPlayer::Type ) ) {
+		idThread::ReturnInt( static_cast<idPlayer *>( this )->SetScriptActorValue( field, value ) );
+		return;
+	}
+	if ( IsType( jkxNPC::Type ) ) {
+		idThread::ReturnInt( static_cast<jkxNPC *>( this )->SetScriptActorValue( field, value ) );
+		return;
+	}
+	if ( !idStr::Icmp( field, "SET_HEALTH" ) ) {
+		health = Max( 0, int( value ) );
+		if ( !gameLocal.isMultiplayer && health > spawnArgs.GetInt( "max_health", spawnArgs.GetString( "health" ) ) ) {
+			spawnArgs.SetInt( "max_health", health );
+		}
+	} else if ( idStr::Icmp( field, "SET_GRAVITY" ) && idStr::Icmp( field, "SET_FRICTION" ) &&
+				idStr::Icmp( field, "SET_ARMOR" ) ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	// A non-client receiver ignores client-only fields but completes SET.
+	idThread::ReturnInt( 1 );
+}
+
+void idEntity::Event_SetScriptAngles( const idVec3 &angles ) {
+	if ( !ScriptReceiver( *this ) ) {
+		return;
+	}
+	const idAngles view( angles.x, angles.y, angles.z );
+	if ( IsType( idPlayer::Type ) ) {
+		static_cast<idPlayer *>( this )->SetViewAngles( view );
+	} else if ( IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC *>( this )->SetScriptAngles( view );
+	} else {
+		SetAngles( view );
+	}
+}
+
+static void RelocateScriptOwner( idEntity &owner, const idVec3 &position ) {
+	jkx::ResetActorHistorySP( owner );
+	if ( owner.IsType( idActor::Type ) ) {
+		jkxSaberMoveController::Discontinuity( static_cast<idActor &>( owner ) );
+		if ( gameLocal.isMultiplayer && owner.IsType( idPlayer::Type ) ) {
+			gameLocal.InvalidateMPLagCompensationHistory( owner.entityNumber );
+		}
+	}
+	owner.SetOrigin( owner.GetLocalCoordinates( position ) );
+	if ( owner.IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC &>( owner ).ClearPathAfterRelocation( );
+	}
+}
+
+void idEntity::Event_SetScriptOrigin( const idVec3 &origin ) {
+	if ( !ScriptReceiver( *this ) || !GetPhysics( ) ) {
+		return;
+	}
+	// SET_ORIGIN uses G_SetOrigin, not the velocity-clearing Q3_SetOrigin.
 	// Retail humanoid origins are at the waist. Props retain their authored pivot.
 	idVec3 position = origin;
 	if ( IsType( idActor::Type ) ) {
@@ -114,17 +189,46 @@ void idEntity::Event_SetScriptOrigin( const idVec3 &origin ) {
 		}
 		spawnArgs.SetVector( "source_origin", origin );
 	}
-	jkx::ResetActorHistorySP( *this );
-	SetOrigin( position );
-	if ( IsType( jkxNPC::Type ) ) {
-		static_cast<jkxNPC *>( this )->ClearPathAfterRelocation( );
-	}
+	RelocateScriptOwner( *this, position );
 	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && IsType( idPlayer::Type ) ) {
 		const float height = position * -GetPhysics( )->GetGravityNormal( );
 		spawnArgs.SetFloat( "fall_departure", height );
 		if ( spawnArgs.FindKey( "jump_start_height" ) ) {
 			spawnArgs.SetFloat( "jump_start_height", height );
 		}
+	}
+}
+
+void idEntity::Event_CopyScriptOrigin( const char *target ) {
+	if ( !ScriptReceiver( *this ) || !*target || !GetPhysics( ) ) {
+		return;
+	}
+	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
+		idEntity *other = gameLocal.entities[ i ];
+		if ( !other || other->GetInstance( ) != GetInstance( ) || !other->GetPhysics( ) ||
+			 idStr::Icmp( target, other->spawnArgs.GetString( "source_targetname" ) ) ) {
+			continue;
+		}
+		idVec3 position = other->GetPhysics( )->GetOrigin( );
+		if ( other->IsType( idActor::Type ) ) {
+			position.z += 24.0f;
+		}
+		// Q3_SetCopyOrigin uses Q3_SetOrigin. Lift client feet a unit and
+		// hold input for 160ms without a kill box or surface snap.
+		if ( IsType( idActor::Type ) ) {
+			position.z -= 23.0f;
+			GetPhysics( )->SetLinearVelocity( vec3_zero );
+			if ( IsType( idPlayer::Type ) ) {
+				static_cast<idPhysics_Player *>( static_cast<idPlayer *>( this )->GetPlayerPhysics( ) )
+					->SetKnockBack( 160, true );
+			} else {
+				spawnArgs.SetInt( "dodgeMoveUntil", gameLocal.time + 160 );
+			}
+			const idAngles angles = other->GetPhysics( )->GetAxis( ).ToAngles( );
+			Event_SetScriptAngles( idVec3( angles.pitch, angles.yaw, angles.roll ) );
+		}
+		RelocateScriptOwner( *this, position );
+		return;
 	}
 }
 
@@ -161,7 +265,7 @@ static bool ShaderClockReceiver( const idEntity &entity ) {
 }
 
 void idEntity::Event_SetBrushFrame( int setMode, float value ) {
-	const int endFrame = spawnArgs.GetInt( "anim_end" );
+	const int  endFrame = spawnArgs.GetInt( "anim_end" );
 	const int  frames	= spawnArgs.GetInt( "model_frames" );
 	const bool model	= frames > 0;
 	if ( setMode == 4 || setMode == 5 ) {
@@ -263,10 +367,10 @@ bool jkx::SpotWouldTelefrag2( idEntity &mover, const idVec3 &dest, int contents 
 	if ( !contents ) {
 		return false;
 	}
-	idPhysics *physics = mover.GetPhysics( );
-	const idBounds bounds = physics->GetAbsBounds( ).Translate( dest - physics->GetOrigin( ) );
-	idEntity *touching[ MAX_GENTITIES ];
-	const int count = gameLocal.EntitiesTouchingBounds( &mover, bounds, contents, touching, MAX_GENTITIES );
+	idPhysics	  *physics = mover.GetPhysics( );
+	const idBounds bounds  = physics->GetAbsBounds( ).Translate( dest - physics->GetOrigin( ) );
+	idEntity	  *touching[ MAX_GENTITIES ];
+	const int	   count = gameLocal.EntitiesTouchingBounds( &mover, bounds, contents, touching, MAX_GENTITIES );
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *hit = touching[ i ];
 		if ( jkx::BlocksPlacement( hit == &mover, contents, hit->GetPhysics( )->GetContents( ) ) ) {
@@ -298,10 +402,7 @@ void idEntity::Event_TryTeleport( const idVec3 &origin ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
-	SetOrigin( dest );
-	if ( IsType( jkxNPC::Type ) ) {
-		static_cast<jkxNPC *>( this )->ClearPathAfterRelocation( );
-	}
+	RelocateScriptOwner( *this, dest );
 	idThread::ReturnInt( 1 );
 }
 
@@ -316,7 +417,7 @@ static int TrySolid( idEntity &owner, bool retry ) {
 		return 0;
 	}
 	physics->SetContents( CONTENTS_BODY );
-	const int mask	  = physics->GetClipMask( );
+	const int mask = physics->GetClipMask( );
 	// Academy MP writes the mask only on immediate success. SolidifyOwner
 	// and the nonsolid branch never run the campaign NPC exception.
 	const int updated = jkx::SolidClipMask( mask, CONTENTS_BODY, !gameLocal.isMultiplayer && owner.IsType( idAI::Type ),
@@ -342,7 +443,7 @@ void idEntity::Event_MakeNonSolid( ) {
 	}
 	// Q3_SetSolid retains projectile contact on a visible non-blocking model.
 	GetPhysics( )->SetContents( IsHidden( ) ? 0 : CONTENTS_CORPSE );
-	const int mask = GetPhysics( )->GetClipMask( );
+	const int mask	  = GetPhysics( )->GetClipMask( );
 	const int updated = jkx::NonSolidClipMask( mask, CONTENTS_BODY, !gameLocal.isMultiplayer && IsType( idAI::Type ),
 											   spawnArgs.GetInt( "spawnflags" ) );
 	if ( updated != mask ) {

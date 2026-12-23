@@ -17,6 +17,8 @@
 #include "jkx/sp/script/ActorPolicy.h"
 #include "jkx/sp/TeamDamage.h"
 #include "jkx/sp/Damage.h"
+#include "jkx/mp/Armor.h"
+#include "jkx/mp/Damage.h"
 #include "jkx/jk3sp/entity/AcidRain.h"
 #include "jkx/sp/Knockback.h"
 #include "jkx/sp/Ragdoll.h"
@@ -3508,12 +3510,12 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 		scale *= static_cast<idActor *>( attacker )->GetDamageDealtScale();
 	}
 	int	damage = damageDef->GetInt( "damage" ) * scale;
-	jkxNPC *arenaJedi = gameLocal.isMultiplayer && gameLocal.isServer && health > 0 &&
-								GetGameTitle( ) == jkx::GAME_JK3 && IsType( jkxNPC::Type ) &&
-								( spawnArgs.GetBool( "force_protect" ) || spawnArgs.GetBool( "force_rage" ) ) &&
-								!damageDef->GetBool( "noProtection" )
-							? static_cast<jkxNPC *>( this )
-							: NULL;
+	const bool arenaNPC	 = gameLocal.isMultiplayer && gameLocal.isServer && health > 0 &&
+						   GetGameTitle( ) == jkx::GAME_JK3 && IsType( jkxNPC::Type );
+	jkxNPC	  *arenaJedi = arenaNPC && ( spawnArgs.GetBool( "force_protect" ) || spawnArgs.GetBool( "force_rage" ) ) &&
+								   !damageDef->GetBool( "noProtection" )
+							   ? static_cast<jkxNPC *>( this )
+							   : NULL;
 	if ( arenaJedi && spawnArgs.GetBool( "force_rage" ) ) {
 		// G_Damage halves the original hit independently of the later
 		// client-only reduction, before armor and location handling.
@@ -3600,6 +3602,17 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 		}
 	}
 
+	if ( arenaNPC && damage > 0 && !damageDef->GetBool( "noArmor" ) ) {
+		// In codemp an NPC has client stats too. Spend its current armor
+		// after friendly-fire rejection and before Force protection.
+		const int armor = spawnArgs.GetInt( "npc_shield" );
+		if ( armor > 0 ) {
+			const jkx::damageFlagsMP_t flags = jkx::DamageFlagsMP( *damageDef, inflictor );
+			const jkx::shieldDamage_t split = jkx::CheckArmorMP( damage, armor, flags.halfAbsorb, flags.halfReduction );
+			spawnArgs.SetInt( "npc_shield", armor - split.shieldSpent );
+			damage = split.healthDamage;
+		}
+	}
 	if ( arenaJedi && damage > 0 ) {
 		damage = arenaJedi->JediDefendDamageJK3MP( damage, *attacker, *inflictor );
 	}

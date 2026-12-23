@@ -717,6 +717,7 @@ public:
 
 	void					UpdateConditions( void );
 	void					SetViewAngles( const idAngles &angles );
+	bool SetScriptActorValue( const char *field, float value );
 
 	void					BiasIntentDir			( idVec3 newIntentDir, float prevBias = 199.0f );
 

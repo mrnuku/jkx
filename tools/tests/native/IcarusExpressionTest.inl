@@ -108,7 +108,7 @@ static void TestIcarusExpressions( ) {
 
 	// A numeric campaign property inside a valid IF must not fall through
 	// to the user variable setter when validating a server callback.
-	const char *const rejected[] = { "SET_WALKSPEED", "set_objective_lightside", "SET_MUSIC_STATE", "SET_PARM17" };
+	const char *const rejected[] = { "SET_FOLLOWDIST", "set_objective_lightside", "SET_MUSIC_STATE", "SET_PARM17" };
 	for ( const char *field : rejected ) {
 		int end = AddIcarusLoopFixtureBlock( bytes, set, ID_SET, 2 );
 		end		= AddCameraFixtureText( bytes, end, field );

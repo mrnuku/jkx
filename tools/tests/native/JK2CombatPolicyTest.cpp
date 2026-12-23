@@ -697,6 +697,14 @@ static_assert( jkx::RemovalCandidateJK3( 0, 3, true, false ) == 3 );
 #include "src/game/jkx/jk3mp/ForceRegen.h"
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
+static_assert( jkx::ScriptVital( 150, 100, false, false ) == 150 );
+static_assert( jkx::ScriptVital( 150, 100, true, false ) == 100 );
+static_assert( jkx::ScriptVital( -10, 100, false, false ) == 0 );
+static_assert( jkx::ScriptVital( -10, 100, true, true ) == -10 );
+static_assert( jkx::ScriptVital( 120, 100, true, true ) == 100 );
+static_assert( jkx::ScriptDesiredPitch( -80, 45, 50 ) == -44 );
+static_assert( jkx::ScriptDesiredPitch( 80, 45, 50 ) == 49 );
+static_assert( jkx::ScriptDesiredPitch( -1, 0, 0 ) == -1 );
 #include "src/game/jkx/sp/script/AnimationHold.h"
 #include "src/game/jkx/gamesys/Taunt.h"
 

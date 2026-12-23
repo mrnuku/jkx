@@ -157,16 +157,21 @@ inline void NPCWeaponField( idDict &profile, const char *value, bool arena = fal
 	}
 }
 
-inline void NPCProfileFields( const idDict &profile, idStr &out, bool academy = true ) {
+inline void NPCProfileFields( const idDict &profile, idStr &out, bool academy = true, bool multiplayer = false ) {
 	const char *rank  = profile.GetString( "rank", "civilian" );
 	const int	index = NPCRank( rank );
 	out += va( "\"npc_rank\" \"%s\"\n\"rank\" \"%d\"\n", index ? rank : "civilian", index );
-	const char *const fields[][ 2 ] = { { "playerTeam", "npc_team" },
+	const char *const fields[][ 2 ] = { { "fullName", "fullName" },
+										{ "playerTeam", "npc_team" },
 										{ "enemyTeam", "npc_enemy_team" },
 										{ "weapon", "npc_weapon" },
 										{ "npc_weapons_list", "npc_weapons_list" },
 										{ "moveType", "npc_move_type" } };
 	for ( const char *const( &field )[ 2 ] : fields ) {
+		// Academy campaign NPC_ParseParms explicitly ignores fullName.
+		if ( academy && !multiplayer && !idStr::Icmp( field[ 0 ], "fullName" ) ) {
+			continue;
+		}
 		// Only Academy parses repeated weapon entries from the NPC definition.
 		if ( !academy && ( !idStr::Icmp( field[ 0 ], "weapon" ) || !idStr::Icmp( field[ 0 ], "npc_weapons_list" ) ) ) {
 			continue;

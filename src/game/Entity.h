@@ -653,6 +653,11 @@ protected:
 	void Event_Objective( const char *id, int action );
 	void Event_LoopSound( const char *sample );
 	void Event_SetScriptOrigin( const idVec3 &origin );
+	void Event_CompareActorValues( const char *left, int comparison, const char *right );
+	void Event_SetScriptAngles( const idVec3 &angles );
+	void Event_SetScriptActorValue( const char *field, float value );
+	void Event_CopyScriptOrigin( const char *target );
+	void Event_SetScriptFullName( const char *value );
 	void Event_SetSaberOrigin( const idVec3 &origin );
 	void Event_TryTeleport( const idVec3 &origin );
 	void Event_AdvanceModelFrame( );

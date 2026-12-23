@@ -674,6 +674,11 @@ void jkxNPC::Spawn( ) {
 		return;
 	}
 	if ( variant == jkx::gameVariant_t::JK2SP || variant == jkx::gameVariant_t::JK3SP ) {
+		// SP_NPC_spawner supplies a fallback before the NPC profile can override it.
+		if ( variant == jkx::gameVariant_t::JK2SP && !spawnArgs.FindKey( "fullName" ) ) {
+			const char *name = spawnArgs.GetString( "npc_map_fullname" );
+			spawnArgs.Set( "fullName", *name ? name : "Humanoid Lifeform" );
+		}
 		jkx::InitNPCLoadout( *this, variant );
 		jkx::PrecacheNPCWeapons( spawnArgs, variant );
 	}
@@ -3227,6 +3232,9 @@ idEntity *jkxNPC::HostileEnemy( idEntity *candidate, bool actorsOnly ) const {
 	}
 	int enemyTeam;
 	if ( spawnArgs.GetInt( "script_enemy_team", "-1", enemyTeam ) ) {
+		if ( candidate->IsType( idActor::Type ) && !gameLocal.isMultiplayer ) {
+			targetTeam = ActorSideSP( *static_cast<idActor *>( candidate ) );
+		}
 		return targetTeam == enemyTeam ? candidate : NULL;
 	}
 	if ( ( team == AITEAM_MARINE && targetTeam == AITEAM_STROGG ) ||
@@ -4366,10 +4374,10 @@ void jkxNPC::Event_SetNamedEnemy( const char *target ) {
 }
 
 bool jkxNPC::SetActorWidth( float halfWidth ) {
-	if ( !cinematic || GetPhysics( ) != &physicsObj || !( halfWidth >= 1.0f && halfWidth <= 128.0f ) ||
-		 halfWidth != float( int( halfWidth ) ) ) {
+	if ( GetPhysics( ) != &physicsObj || !( halfWidth >= 1.0f && halfWidth <= 128.0f ) ) {
 		return false;
 	}
+	halfWidth		  = float( int( halfWidth ) );
 	idClipModel *clip = physicsObj.GetClipModel( );
 	if ( clip == NULL || !clip->IsTraceModel( ) ) {
 		return false;
@@ -4685,7 +4693,76 @@ bool jkxNPC::UsesDefaultSleep( ) const {
 	return true;
 }
 
+void jkxNPC::SetScriptAngles( const idAngles &angles ) {
+	// COPYORIGIN sets the view directly, even when an enemy owns the ordinary turn request.
+	move.current_yaw = idMath::AngleNormalize180( angles.yaw );
+	move.ideal_yaw	 = move.current_yaw;
+	move.turnVel	 = 0;
+	lookAng.pitch	 = idMath::AngleNormalize180( angles.pitch );
+	viewAxis		 = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
+	spawnArgs.Delete( "view_aim_point" );
+	spawnArgs.SetFloat( "view_pitch", -lookAng.pitch );
+	UpdateVisuals( );
+}
+
+bool jkxNPC::SetScriptActorValue( const char *field, float value ) {
+	const bool arena = gameLocal.isMultiplayer;
+	if ( !gameLocal.world || GetGameTitle( ) == jkx::TITLE_UNSET ||
+		 ( arena && ( !gameLocal.isServer || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ||
+					  GetGameTitle( ) != jkx::GAME_JK3 ) ) ||
+		 !( value >= -2147483648.0f && value < 2147483648.0f ) ) {
+		return false;
+	}
+	const int amount = int( value );
+	if ( !idStr::Icmp( field, "SET_GRAVITY" ) ) {
+		// A custom value equal to the current world value still opts out of later changes.
+		spawnArgs.SetBool( "custom_gravity", true );
+		spawnArgs.SetInt( "target_gravity", amount );
+		GetPhysics( )->SetGravity( idVec3( 0, 0, -float( amount ) ) );
+		return true;
+	}
+	if ( !idStr::Icmp( field, "SET_FRICTION" ) ) {
+		if ( !arena ) {
+			spawnArgs.SetInt( "target_friction", amount );
+		}
+		return true;
+	}
+	const bool armor = !idStr::Icmp( field, "SET_ARMOR" );
+	if ( !armor && idStr::Icmp( field, "SET_HEALTH" ) ) {
+		return false;
+	}
+	const int maximum = spawnArgs.GetInt( "max_health", spawnArgs.GetString( "health" ) );
+	const int points  = jkx::ScriptVital( amount, maximum, arena, armor );
+	if ( armor ) {
+		spawnArgs.SetInt( "npc_shield", points );
+	} else if ( arena && amount <= 0 ) {
+		// Academy MP invokes player_die directly, bypassing normal protection and pain.
+		spawnArgs.SetBool( "actor_invincible", false );
+		health = -999;
+		if ( !aifl.dead ) {
+			Killed( this, this, 100000, vec3_origin, INVALID_JOINT );
+		}
+	} else {
+		// Academy warns about a dead receiver but still allows the write.
+		if ( !arena && GetGameTitle( ) == jkx::GAME_JK3 && health <= 0 ) {
+			gameLocal.Warning( "Q3_SetHealth: setting health on dead NPC '%s'", GetName( ) );
+		}
+		// SP writes health directly. In particular zero is not a scripted damage event.
+		health = points;
+		if ( !arena && health > maximum ) {
+			spawnArgs.SetInt( "max_health", health );
+			spawnArgs.SetInt( "health", health );
+		}
+	}
+	return true;
+}
+
 void jkxNPC::Event_SetActor( const char *field, float value ) {
+	if ( !idStr::Icmp( field, "SET_HEALTH" ) || !idStr::Icmp( field, "SET_ARMOR" ) ||
+		 !idStr::Icmp( field, "SET_GRAVITY" ) || !idStr::Icmp( field, "SET_FRICTION" ) ) {
+		idThread::ReturnInt( SetScriptActorValue( field, value ) );
+		return;
+	}
 	if ( gameLocal.isServer && gameLocal.isMultiplayer && gameLocal.world && GetGameTitle( ) == jkx::GAME_JK3 &&
 		 !aifl.dead && !idStr::Icmp( field, "SET_SABERACTIVE" ) && ( value == 0.0f || value == 1.0f ) ) {
 		idThread::ReturnInt( SaberActiveJK3MP( false, value != 0.0f ) );
@@ -4703,7 +4780,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
-	if ( !idStr::Icmp( field, "SET_ENEMY_TEAM" ) ) {
+	if ( !idStr::Icmp( field, "SET_ENEMY_TEAM" ) || !idStr::Icmp( field, "SET_PLAYER_TEAM" ) ) {
 		Event_SetActorUnsupported( field, value );
 		return;
 	}
@@ -4752,12 +4829,6 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		}
 		spawnArgs.SetFloat( "render_cull_radius", value );
 		UpdateVisuals( );
-	} else if ( idStr::Icmp( field, "SET_HEALTH" ) == 0 ) {
-		if ( !( value >= 1 && value <= 100000 ) ) {
-			idThread::ReturnInt( 0 );
-			return;
-		}
-		Event_SetHealth( value );
 	} else if ( idStr::Icmp( field, "SET_WIDTH" ) == 0 ) {
 		idThread::ReturnInt( SetActorWidth( value ) ? 1 : 0 );
 		return;
@@ -4767,7 +4838,17 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			return;
 		}
 		const bool running = idStr::Icmp( field, "SET_RUNSPEED" ) == 0;
-		spawnArgs.SetFloat( running ? "script_run_speed" : "script_walk_speed", value );
+		// The zero-to-one assignment in Q3_SetWalkSpeed and Q3_SetRunSpeed
+		// is overwritten by the unconditional final assignment in both games.
+		spawnArgs.SetInt( running ? "script_run_speed" : "script_walk_speed", int( value ) );
+	} else if ( !idStr::Icmp( field, "SET_YAWSPEED" ) ) {
+		if ( !( value >= 0 && value <= 360000 ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		spawnArgs.SetFloat( "turn_rate", value );
+		spawnArgs.SetFloat( "yawSpeed", value );
+		move.turnRate = value;
 	} else if ( idStr::Icmp( field, "SET_ALT_FIRE" ) == 0 ) {
 		if ( value != 0.0f && value != 1.0f ) {
 			idThread::ReturnInt( 0 );
@@ -4799,12 +4880,9 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
-		float pitch = idMath::AngleNormalize180( value );
-		if ( pitch < -1.0f ) {
-			pitch = Max( pitch, 1.0f - spawnArgs.GetInt( "headPitchRangeUp", "45" ) );
-		} else if ( pitch > 1.0f ) {
-			pitch = Min( pitch, spawnArgs.GetInt( "headPitchRangeDown", "45" ) - 1.0f );
-		}
+		const float pitch =
+			jkx::ScriptDesiredPitch( idMath::AngleNormalize180( value ), spawnArgs.GetInt( "headPitchRangeUp", "45" ),
+									 spawnArgs.GetInt( "headPitchRangeDown", "45" ) );
 		spawnArgs.Delete( "view_aim_point" );
 		// The SDK's focus elevation is positive up. Outcast's desired pitch is positive down.
 		spawnArgs.SetFloat( "view_pitch", -pitch );
@@ -4879,12 +4957,30 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		if ( idStr::Icmp( field, "SET_VISRANGE" ) == 0 ) {
 			combat.visRange = value;
 			spawnArgs.SetFloat( "vis_range", value );
-			if ( AcademyBehavior( ) ) {
-				spawnArgs.SetFloat( "visRange", value );
-			}
+			spawnArgs.SetFloat( "visRange", value );
 		} else {
 			combat.earRange = value;
 			spawnArgs.SetFloat( "earRange", value );
+			spawnArgs.SetFloat( "earshot", value );
+		}
+	} else if ( !idStr::Icmp( field, "SET_VIGILANCE" ) ) {
+		if ( !( value >= 0 && value <= 65536 ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		spawnArgs.SetFloat( "vigilance", value );
+	} else if ( !idStr::Icmp( field, "SET_HFOV" ) || !idStr::Icmp( field, "SET_VFOV" ) ) {
+		if ( !( value >= 0 && value <= 360 ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		if ( !idStr::Icmp( field, "SET_HFOV" ) ) {
+			// Raven's field is a half angle. The SDK caches the cosine of half its full FOV.
+			spawnArgs.SetInt( "hfov", int( value ) );
+			spawnArgs.SetInt( "fov", 2 * int( value ) );
+			SetFOV( 2 * int( value ), spawnArgs.GetFloat( "fovClose", "200" ) );
+		} else {
+			spawnArgs.SetInt( "vfov", int( value ) );
 		}
 	} else if ( !idStr::Icmp( field, "SET_ANIM_HOLDTIME_LOWER" ) || !idStr::Icmp( field, "SET_ANIM_HOLDTIME_UPPER" ) ||
 				!idStr::Icmp( field, "SET_ANIM_HOLDTIME_BOTH" ) ) {
@@ -4963,7 +5059,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			}
 		} else if ( AcademyBehavior( ) && idStr::Icmp( field, "SET_FIRE_WEAPON_NO_ANIM" ) == 0 ) {
 			spawnArgs.SetBool( "fire_weapon_no_anim", enabled );
-		} else if ( idStr::Icmp( field, "SET_FACE_MOVEDIR" ) == 0 ) {
+		} else if ( !idStr::Icmp( field, "SET_FACE_MOVEDIR" ) || !idStr::Icmp( field, "SET_FACE_MOVE_DIR" ) ) {
 			spawnArgs.SetBool( "face_move_direction", enabled );
 		} else if ( idStr::Icmp( field, "SET_USE_SUBTITLES" ) == 0 ) {
 			spawnArgs.SetInt( "use_subtitles", enabled ? jkx::USE_SUBTITLES : 0 );

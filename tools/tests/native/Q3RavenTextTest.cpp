@@ -1,5 +1,6 @@
 #include "src/idlib/precompiled.h"
 #include "src/game/anim/Anim_Library.h"
+#include "src/game/jkx/ai/FullName.h"
 #include "src/game/jkx/jk3sp/ai/Spawn.h"
 #include "src/game/jkx/jk3mp/SiegeWeapons.h"
 #include "src/tools/q3converter/Q3Skeletal.h"

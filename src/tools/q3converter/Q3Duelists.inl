@@ -31,7 +31,9 @@ static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t>
 				if ( !lex.ReadTokenOnLine( &value ) || value == "}" ) {
 					return false;
 				}
-				value.ToLower( );
+				if ( token.Icmp( "fullName" ) ) {
+					value.ToLower( );
+				}
 				const bool uniform = !token.Icmp( "scale" );
 				if ( uniform || !token.Icmp( "scaleX" ) || !token.Icmp( "scaleY" ) ) {
 					scale.Apply( uniform || !token.Icmp( "scaleX" ), uniform || !token.Icmp( "scaleY" ),
