@@ -2,6 +2,7 @@
 
 ## Campaign movement and multiplayer
 
+- Arena bots now check their footing before closing for melee, hold charged shots when a friend crosses their aim and look for places to plant traps. Academy bots can use both sizes of medpac.
 - Multiplayer bots now listen for footsteps and Force powers, remember attackers behind cover and interrupt chat when they spot an enemy. Mind Trick breaks pursuit at different ranges in Outcast and Academy.
 - Arena bots now choose pickups from the items placed in the map, avoid retriggering lifts and try to find their way back onto a lost route. Reconvert multiplayer routes to preserve the original shortcut restrictions and trail lengths. Moving or relinking a waypoint in the editor recalculates the affected distance.
 

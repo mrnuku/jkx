@@ -12,6 +12,12 @@ public:
 		return IsLockCandidate( lockTarget.GetEntity( ) ) ? lockMsec : 0;
 	}
 
+	// ShouldSecondaryFire uses the last valid start on a miss, while
+	// UpdateRocketLockMP deliberately freezes the displayed wedges.
+	int BotLockTimeMP( int now ) const {
+		return lockTarget.GetEntity( ) && rocketLockTime > 0 ? now - rocketLockTime : 0;
+	}
+
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 

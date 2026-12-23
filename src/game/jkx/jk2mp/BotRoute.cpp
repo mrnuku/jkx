@@ -388,6 +388,10 @@ void jkxBotRoute::Reset( int slot ) {
 	navigation[ slot ].lastDeadTime = gameLocal.time;
 }
 
+void jkxBotRoute::ClearDestinationDelay( int slot ) {
+	navigation[ slot ].destinationGrabTime = 0;
+}
+
 bool jkxBotRoute::HasTrail( ) {
 	return trail.Num( ) != 0;
 }
@@ -509,13 +513,8 @@ bool jkxBotRoute::UpdateCamp( idPlayer *self, const idDict &profile, bool visibl
 	// Keep the camp waypoint current while holding. A knock outside the
 	// radius resumes native pathing to it with a fresh travel allowance.
 	SetWaypoint( state, state.wpCamping );
-	const idAngles goal	   = ( trail[ state.wpCampingTo ].origin - origin ).ToAngles( );
-	const float	   maxTurn = profile.GetFloat( "maxturn", "360" ) * gameLocal.msec * 0.001f;
-	const float	   rate	   = idMath::ClampFloat( 0, 1, profile.GetFloat( "turnspeed", "0.01" ) * skill );
-	for ( int i = 0; i < 2; i++ ) {
-		angles[ i ] += idMath::ClampFloat( -maxTurn, maxTurn, idMath::AngleDelta( goal[ i ], angles[ i ] ) * rate );
-		cmd.angles[ i ] = ANGLE2SHORT( angles[ i ] - self->GetDeltaViewAngles( )[ i ] );
-	}
+	const idAngles goal = ( trail[ state.wpCampingTo ].origin - origin ).ToAngles( );
+	BotChangeViewAngles( jkxBot::ForClient( self->entityNumber ), *self, profile, skill, goal, angles, cmd );
 	cmd.forwardmove = 0;
 	cmd.rightmove	= 0;
 	cmd.upmove		= state.campPose == jkx::campPose_t::crouch ? -127 : 0;

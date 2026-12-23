@@ -28,6 +28,14 @@ public:
 	static int FireDetPacks( idEntity *owner );
 	static void RemoveDetPacks( idEntity &source );
 
+	const idVec3 *DetPackBaseMP( ) const {
+		if ( !arenaPack || !ActiveDeployment( ) ) {
+			return NULL;
+		}
+		// charge_stick publishes the attachment point as the new trBase.
+		return state == STUCK ? &GetPhysics( )->GetOrigin( ) : &trajectoryBase;
+	}
+
 private:
 	static void LimitDeployments( idEntity *source, int role, jkxDeployedCharge *incoming );
 	void MountHull( );

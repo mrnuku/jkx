@@ -10566,7 +10566,14 @@ void rvBot::Think( usercmd_t &cmd ) {
 		if ( state.typing ) {
 			return;
 		}
-		state.CheckForFriendInLOF( *static_cast<jkxMultiplayerPlayer *>( self ), cmd );
+		jkxMultiplayerPlayer &arenaPlayer = *static_cast<jkxMultiplayerPlayer *>( self );
+		if ( arenaPlayer.GetCurrentWeapon( ) == 11 && arenaPlayer.HasDetPackPlanted( ) ) {
+			cmd.buttons &= ~BUTTON_ATTACK;
+		}
+		state.CheckForFriendInLOF( arenaPlayer, cmd );
+		if ( state.plantContinue && state.plantContinue >= gameLocal.time ) {
+			return;
+		}
 		const bool	 escaping = jkxBotRoute::EscapeHazard( self );
 		if ( !escaping && jkxBotRoute::UpdateCamp( self, *profile, tracking, effectiveSkill, aimAngles, cmd ) ) {
 			return;
@@ -10578,7 +10585,13 @@ void rvBot::Think( usercmd_t &cmd ) {
 		const bool	 refreshGoal   = jkxBotRoute::UpdateDestination( self, pursue );
 		const bool	 wasRoaming	   = goalType == BOTGOAL_ROAM;
 		const idVec3 previousGoal  = goalOrigin;
-		if ( state.retreatToItem && !escaping && !flagGoal ) {
+		if ( state.meleeApproach && pursue ) {
+			goalOrigin = state.lastEnemySpotted;
+			goalType   = BOTGOAL_ENEMY;
+			path.Clear( );
+			pathCorner = 0;
+			pathTime   = 0;
+		} else if ( state.retreatToItem && !escaping && !flagGoal ) {
 			if ( refreshGoal || goalType != BOTGOAL_ROAM || ( origin - goalOrigin ).Length( ) < 32 ||
 				 gameLocal.time >= goalGiveUpTime ) {
 				idVec3	  retreat;
@@ -10641,7 +10654,14 @@ void rvBot::Think( usercmd_t &cmd ) {
 		if ( !tracking ) {
 			UpdateAim( self, cmd );
 		}
-		UpdateMovement( self, cmd );
+		if ( state.meleeApproach && pursue ) {
+			const idVec3 toEnemy  = state.lastEnemySpotted - origin;
+			const float	 relative = idMath::AngleDelta( toEnemy.ToYaw( ), aimAngles.yaw );
+			cmd.forwardmove		  = static_cast<signed char>( 127 * idMath::Cos( DEG2RAD( relative ) ) );
+			cmd.rightmove		  = static_cast<signed char>( -127 * idMath::Sin( DEG2RAD( relative ) ) );
+		} else {
+			UpdateMovement( self, cmd );
+		}
 		if ( cmd.upmove > 0 && bot_debug.GetBool( ) && goalType == BOTGOAL_ROAM ) {
 			gameLocal.Printf( "JKX_BOT_HOP slot=%d time=%d selected=%d unstick=%d dodge=%d\n", clientNum,
 							  gameLocal.time, goalSelectedTime, unstickUntil, dodgeHopActive );

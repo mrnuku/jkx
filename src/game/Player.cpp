@@ -14011,8 +14011,9 @@ void idPlayer::PerformImpulse( int impulse, bool consoleRequest ) {
 
 	static_assert( IMPULSE_NUMBER_OF_BITS >= 7 && MAX_WEAPONS >= 16 );
 	const int extendedSlot = jkx::ExtendedArenaSlot(
-		impulse, ( consoleRequest || serverReceiveEvent ) && IsType( jkxMultiplayerPlayer::Type ) &&
-					 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP );
+		impulse,
+		( consoleRequest || serverReceiveEvent || ( gameLocal.isServer && botManager.IsBot( entityNumber ) ) ) &&
+			IsType( jkxMultiplayerPlayer::Type ) && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP );
 	const bool arenaWeapon = IsType( jkxMultiplayerPlayer::Type ) &&
 							 ( extendedSlot >= 0 || ( impulse >= IMPULSE_0 && impulse <= IMPULSE_12 ) ||
 							   impulse == IMPULSE_14 || impulse == IMPULSE_15 );
