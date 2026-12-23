@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Arena bots now choose pickups from the items placed in the map, avoid retriggering lifts and try to find their way back onto a lost route. Reconvert multiplayer routes to preserve the original shortcut restrictions and trail lengths. Moving or relinking a waypoint in the editor recalculates the affected distance.
+
 - Outcast team and Duel bots now use arena tactics. In either multiplayer game, use `addbot name 3 free 2000` to delay a bot's entry by two seconds, or choose `red` or `blue` for a team. Reconvert bot rosters to pick up personality metadata. Switching to Academy Siege by vote removes existing bots.
 
 - Academy Siege swaps teams after a timed first round. Beat the first team's time or set `g_siegeTeamSwitch 0` for one round. Reinforcements arrive in 20-second waves by default. Set `g_siegeRespawn 0` for individual respawns. Reconvert Siege arenas to include their end targets and class roles before playing.

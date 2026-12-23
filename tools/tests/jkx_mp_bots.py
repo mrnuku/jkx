@@ -4,6 +4,7 @@ import filecmp
 import json
 import math
 import re
+import struct
 import time
 from pathlib import Path
 
@@ -141,14 +142,70 @@ def check_trace(text, source, count=2):
     for i in range(len(rows)):
         assert points[f"wp_{i}"].get("target") == (f"wp_{i+1}" if i < 213 else None)
     origins = [tuple(map(float, points[f"wp_{i}"]["origin"].split())) for i in range(len(rows))]
-    steps = re.findall(r"JKX_BOT_STEP slot=(\d+) from=(\d+) to=(\d+) distance=([\d.]+) destination=(-?\d+)", text)
+    legs = []
+    for i, (start, end) in enumerate(zip(origins, origins[1:])):
+        a, b = points[f"wp_{i}"], points[f"wp_{i + 1}"]
+        if (a.get("sourceTarget") == b["name"] and a.get("sourceOrigin") == a["origin"]
+                and b.get("sourceOrigin") == b["origin"] and float(a.get("disttonext", -1)) >= 0):
+            legs.append(float(a["disttonext"]))
+        else:
+            legs.append(math.dist(start, end))
+
+    def single(number):
+        return struct.unpack("f", struct.pack("f", number))[0]
+
+    def trail_distance(start: int, end: int) -> float:
+        forbidden = 0x8000 if start < end else 0x4000
+        distance = 0.0
+        for i in range(min(start, end), max(start, end)):
+            if int(points[f"wp_{i}"]["flags"]) & forbidden:
+                return -1.0
+            distance = single(distance + single(legs[i]))
+        return distance
+
+    shortcuts = {}
+    for slot, current, via, destination, now in re.findall(
+            r"JKX_BOT_SHORTCUT slot=(\d+) from=(\d+) via=(\d+) destination=(\d+) time=(\d+)", text):
+        point = points[f"wp_{current}"]
+        assert any(point.get(f"target{i}") == f"wp_{via}" and int(point.get(f"forceJump{i}", 0)) <= 3
+                   for i in range(1, 33))
+        # Compare in neighbor order. An intermediate -1 can make a later
+        # edge win even when it would lose against the original distance.
+        neighbors = [(int(point[f"target{i}"][3:]), int(point.get(f"forceJump{i}", 0)))
+                     for i in range(1, 33) if f"target{i}" in point]
+
+        def winner(rank, avoided):
+            selected = int(current)
+            best = trail_distance(selected, int(destination))
+            for neighbor, required in neighbors:
+                if neighbor == avoided or required > rank:
+                    continue
+                remaining = trail_distance(neighbor, int(destination))
+                if best == -1 or remaining < single(best - 64):
+                    best, selected = remaining, neighbor
+            return selected
+
+        # The trace does not include effective rank or the failed leg.
+        # Require a legal winner under at least one such combination.
+        assert any(winner(rank, avoided) == int(via)
+                   for avoided in [-1, *(n for n, _ in neighbors)] for rank in range(4)), (
+            current, via, destination, neighbors)
+        shortcuts[slot, now] = int(current), int(via), int(destination)
+    steps = re.findall(r"JKX_BOT_STEP slot=(\d+) from=(\d+) to=(\d+) distance=([\d.]+) "
+                       r"destination=(-?\d+) time=(\d+)", text)
     if not steps:
         raise AssertionError("No ordered waypoint touches")
-    for slot, current, following, distance, destination in steps:
+    for slot, current, following, distance, destination, now in steps:
         index, other = int(current), int(following)
         assert abs(index - other) == 1 and float(distance) <= 32
         assert 0 <= other < len(rows)
-        if int(destination) >= 0:
+        if (slot, now) in shortcuts:
+            # WPTouchRoutine changes the cursor but retains the direction
+            # from before the shortcut, even when it overshoots the goal.
+            origin, via, target = shortcuts[slot, now]
+            assert (index, int(destination)) == (via, target)
+            assert other == via + (1 if origin < target else -1)
+        elif int(destination) >= 0:
             assert abs(other - int(destination)) < abs(index - int(destination))
     print("Ordered legs", len(steps))
     # Measure restarts separately from normal changes of direction.
@@ -160,39 +217,43 @@ def check_trace(text, source, count=2):
         recent[key] = [t for t in recent.get(key, []) if int(now) - t <= 2500] + [int(now)]
         longest = max(longest, len(recent[key]))
     print("Maximum same directed leg in 2500 ms", longest)
-    cumulative = [0.0]
-    for a, b in zip(origins, origins[1:]):
-        cumulative.append(cumulative[-1] + math.dist(a, b))
-    for slot, current, via, destination in re.findall(
-            r"JKX_BOT_SHORTCUT slot=(\d+) from=(\d+) via=(\d+) destination=(\d+)", text):
-        links = {v for k, v in points[f"wp_{current}"].items() if re.fullmatch(r"target\d+", k)}
-        assert f"wp_{via}" in links
-        remaining = abs(cumulative[int(destination)] - cumulative[int(via)])
-        assert remaining + 64 < abs(cumulative[int(destination)] - cumulative[int(current)])
     choices = re.findall(r"JK2MP bot (\d+) trail (\d+) -> (\d+) weight (\d+)", text)
     if not choices:
         raise AssertionError("Neither bot accepted an authored idle goal")
+    # CalculateWeightGoals replaces stored trail weights after matching the
+    # authored pickup. Health and instant armor never become idle goals.
+    goal_weights = {
+        "weapon_blaster": 3, "weapon_bowcaster": 4, "weapon_repeater": 6, "weapon_flechette": 8,
+        "ammo_blaster": 3, "ammo_metallic_bolts": 3, "ammo_powercell": 3, "item_force_boon": 5,
+        "item_medpac": 2, "item_seeker": 2, "item_sentry_gun": 2, "item_shield": 2,
+    }
     eligible = {}
     for line in text.splitlines():
         search = re.search(r"JKX_BOT_SEARCH slot=(\d+)", line)
         if search:
-            eligible[search[1]] = []
-        candidate = re.search(r"JKX_BOT_ELIGIBLE slot=(\d+) wp=(\d+) item=(\w+)", line)
+            eligible[search[1]] = {}
+        candidate = re.search(r"JKX_BOT_ELIGIBLE slot=(\d+) wp=(\d+) item=(\w+) weight=(\d+)", line)
         if candidate:
-            slot, wp, kind = candidate.groups()
+            slot, wp, kind, value = candidate.groups()
+            assert int(value) == goal_weights[kind], candidate.groups()
             assert any(row["arena_item"] == kind and
+                       abs(origins[int(wp)][2] - float(row["origin"].split()[2])) < 15 and
                        math.dist(origins[int(wp)], tuple(map(float, row["origin"].split()))) < 64
                        for row in items)
-            eligible.setdefault(slot, []).append(int(wp))
+            assert int(wp) not in eligible[slot]
+            eligible[slot][int(wp)] = goal_weights[kind]
         decision = re.search(r"JK2MP bot (\d+) trail (\d+) -> (\d+) weight (\d+)", line)
         if not decision:
             continue
         slot, current, target, weight = decision.groups()
-        def score(i):
-            penalty = int(abs(cumulative[i] - cumulative[int(current)])) // 10000
-            return int(float(points[f"wp_{i}"]["weight"]) - penalty)
-        best = max(eligible.pop(slot), key=score)
-        assert (int(target), int(weight)) == (best, score(best)), (slot, current, target, weight)
+        scores = {}
+        for index, value in eligible.pop(slot).items():
+            distance = trail_distance(int(current), index)
+            if distance >= 0:
+                scores[index] = value - int(distance) // 10000
+        best = max(scores, key=scores.get)
+        assert scores[best] > 0 and (int(target), int(weight)) == (best, scores[best]), (
+            slot, current, target, weight, scores)
     print("Authored goal requests", choices[:8])
     for match in re.finditer(r"JK2MP bot (\d+) trail \d+ -> (\d+) weight \d+", text):
         slot, target = match.groups()

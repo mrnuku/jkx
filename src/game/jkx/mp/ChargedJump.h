@@ -3,8 +3,12 @@
 
 namespace jkx {
 
+constexpr float ChargeLimitMP( int rank ) {
+	return rank == 3 ? 840.0f : rank == 2 ? 590.0f : rank == 1 ? 420.0f : 0.0f;
+}
+
 constexpr float ChargeJumpStepMP( float charge, int rank ) {
-	const float limit = rank == 3 ? 840.0f : rank == 2 ? 590.0f : rank == 1 ? 420.0f : 0.0f;
+	const float limit = ChargeLimitMP( rank );
 	const float next  = charge + 225.0f / 64.0f * 50.0f;
 	return next > limit ? limit : next;
 }

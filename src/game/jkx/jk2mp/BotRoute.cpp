@@ -12,9 +12,13 @@
 #include "../weapon/DeployedCharge.h"
 #include "../weapon/ThermalProjectile.h"
 #include "../mp/Player.h"
+#include "../mp/Pickup.h"
 #include "../mp/ai/Bot.h"
+#include "../mp/ai/BotGoal.h"
 #include "ai/BotTactics.h"
 #include "../mp/ai/Jump.h"
+#include "../mp/ai/BotTravel.h"
+#include "../mp/ai/RouteJump.h"
 
 namespace {
 idCVar bot_camp( "bot_camp", "1", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT,
@@ -22,6 +26,9 @@ idCVar bot_camp( "bot_camp", "1", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT,
 using jkx::WPFLAG_ONEWAY_FWD;
 using jkx::WPFLAG_ONEWAY_BACK;
 constexpr int WPFLAG_GOALPOINT	 = 0x10000;
+idCVar		  bot_wp_clearweight( "bot_wp_clearweight", "1", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT,
+								  "Clear authored item goals before weighting the arena trail" );
+int			  itemInstance = -1;
 
 struct shortcut_t {
 	int target;
@@ -35,7 +42,9 @@ struct waypoint_t {
 	int				   forceJumpTo;
 	float  weight;
 	float  distToNext;
-	int item = -1;
+	float				authoredWeight;
+	bool				authoredGoal;
+	idEntityPtr<idItem> item;
 };
 
 struct navigation_t {
@@ -63,6 +72,7 @@ struct navigation_t {
 	int	 avoidPoint			 = -1;
 	int	 beStill			 = 0;
 	int	 wpCurrent			 = -1;
+	int				noUseTime			= 0;
 	bool			waitingForNow		= false;
 	bool wpDirection		 = false; // true traverses the chain backwards
 	int	 wpDestination		 = -1;
@@ -129,42 +139,63 @@ int NearestVisible( idEntity *self, const idVec3 &origin, float bestDist, bool i
 // ai_wpnav.c CalculateWeightGoals. Item origins are authored trBase positions,
 // independent of the model's resting height and idle animation.
 void AssociateItems( idPlayer *self ) {
-	for ( int i = 0; i < trail.Num( ); i++ ) {
-		trail[ i ].item = -1;
+	if ( itemInstance == self->GetInstance( ) ) {
+		return;
 	}
-	const idList<idItem *> &items = botManager.GetItems( );
-	for ( int index = 0; index < items.Num( ); index++ ) {
-		idItem *item = items[ index ];
-		const char *kind = item->spawnArgs.GetString( "arena_item" );
-		if ( item->GetInstance( ) != self->GetInstance( ) ||
-			 ( idStr::Cmpn( kind, "weapon_", 7 ) && idStr::Cmpn( kind, "ammo_", 5 ) &&
-			   idStr::Cmp( kind, "item_force_boon" ) && idStr::Cmp( kind, "item_medpac" ) &&
-			   idStr::Cmp( kind, "item_sentry_gun" ) && idStr::Cmp( kind, "item_seeker" ) &&
-			   idStr::Cmp( kind, "item_shield" ) ) ) {
+	itemInstance	   = self->GetInstance( );
+	const bool academy = self->GetGameTitle( ) == jkx::GAME_JK3;
+	for ( int i = 0; i < trail.Num( ); i++ ) {
+		waypoint_t &point = trail[ i ];
+		point.item		  = NULL;
+		point.weight	  = point.authoredWeight;
+		point.flags		  = ( point.flags & ~WPFLAG_GOALPOINT ) | ( point.authoredGoal ? WPFLAG_GOALPOINT : 0 );
+	}
+	// Raven walks the spawn table once. The last nonzero item at a
+	// waypoint wins, even if an earlier item had a higher weight.
+	for ( int index = 0; index < gameLocal.num_entities; ++index ) {
+		idEntity *entity = gameLocal.entities[ index ];
+		if ( !entity || entity->GetInstance( ) != itemInstance || !entity->IsType( idItem::Type ) ||
+			 entity->spawnArgs.GetBool( "dropped" ) ) {
+			continue;
+		}
+		idItem					  *item		  = static_cast<idItem *>( entity );
+		const jkx::arenaItemDef_t *definition = jkx::FindItemMP( item->spawnArgs.GetString( "arena_item" ), academy );
+		const int				   weight	  = definition ? jkx::BotGoalWeight( *definition, academy ) : 0;
+		if ( !weight ) {
 			continue;
 		}
 		const idVec3 origin = item->spawnArgs.GetVector( "origin" );
 		const int	 i		= NearestVisible( item, origin, 64.0f, true );
 		if ( i >= 0 ) {
-			trail[ i ].item = index;
+			trail[ i ].item = item;
+			trail[ i ].flags |= WPFLAG_GOALPOINT;
+			trail[ i ].weight = weight;
 		}
 	}
 }
 
 bool BotHasAssociated( jkxMultiplayerPlayer &player, const waypoint_t &wp ) {
-	idItem *item = wp.item < 0 ? NULL : botManager.GetItems( )[ wp.item ];
-	if ( !item || item->IsHidden( ) ) {
+	// Respawning pickups retain the association. BotHasAssociated tests
+	// possession, not whether the pickup happens to be visible this tick.
+	idItem *item = wp.item.GetEntity( );
+	if ( !item || item->GetInstance( ) != player.GetInstance( ) ) {
 		return true;
 	}
 	const idStr kind = item->spawnArgs.GetString( "arena_item" );
 	if ( kind == "item_force_boon" ) {
 		return player.HasForceBoon( );
 	}
+	if ( kind == "item_force_enlighten_light" || kind == "item_force_enlighten_dark" ) {
+		return player.HasEnlightenment( kind == "item_force_enlighten_dark" );
+	}
+	if ( kind == "item_ysalimari" ) {
+		return player.HasYsalamiri( );
+	}
 	if ( kind == "item_shield" ) {
 		return player.HasPortableShield( );
 	}
 	if ( kind == "item_seeker" ) {
-		return player.HasSeeker( ) || player.SeekerActive( );
+		return player.HasSeeker( );
 	}
 	if ( kind == "item_medpac" ) {
 		return player.BotState( ).medpac;
@@ -180,10 +211,19 @@ bool BotHasAssociated( jkxMultiplayerPlayer &player, const waypoint_t &wp ) {
 	if ( kind[ 0 ] == 'w' ) {
 		return ( player.inventory.weapons & ( 1 << slot ) ) != 0;
 	}
-	return player.WeaponReserve( slot ) > 10;
+	return jkx::BotHasGoalAmmo( player.WeaponReserve( slot ) );
+}
+
+static int JumpRankMP( const idPlayer *self ) {
+	return self->IsType( jkxMultiplayerPlayer::Type )
+			   ? static_cast<const jkxMultiplayerPlayer *>( self )->ForceRank( "force_jump_level" )
+			   : 0;
 }
 
 float TotalTrailDistance( int start, int end ) {
+	if ( start < 0 || end < 0 || start >= trail.Num( ) || end >= trail.Num( ) ) {
+		return -1.0f;
+	}
 	float	  total		= 0.0f;
 	// Raven disabled the Force jump check in TotalTrailDistance. Test rank when committing
 	// to the next link so a later jump does not disqualify the entire trail here.
@@ -204,17 +244,17 @@ static int CheckForShorterRoutes( idPlayer *self, int current, int destination )
 	if ( state.wpSwitchTime > gameLocal.time ) {
 		return current;
 	}
-	const int rank		= self->spawnArgs.GetInt( "force_jump_level" );
+	const int rank		= JumpRankMP( self );
 	int		  bestIndex = current;
 	bool	  jump		= false;
 	float	  bestLen	= TotalTrailDistance( current, destination );
 	for ( int i = 0; i < trail[ current ].neighbors.Num( ); i++ ) {
 		const shortcut_t &link = trail[ current ].neighbors[ i ];
-		if ( link.forceJumpTo > rank || link.target == state.avoidPoint ) {
+		if ( link.target == state.avoidPoint ) {
 			continue;
 		}
 		const float length = TotalTrailDistance( link.target, destination );
-		if ( length >= 0 && ( bestLen < 0 || length < bestLen - 64 ) ) {
+		if ( jkx::BotShorterRouteMP( bestLen, length, rank, link.forceJumpTo ) ) {
 			bestIndex = link.target;
 			jump	  = link.forceJumpTo > 0;
 			bestLen	  = length;
@@ -222,9 +262,9 @@ static int CheckForShorterRoutes( idPlayer *self, int current, int destination )
 	}
 	if ( jump ) {
 		state.beStill = gameLocal.time + 1000;
+		state.jumpTime = 0;
 		if ( state.jumpPrep <= gameLocal.time ) {
 			state.jumpHoldTime = gameLocal.time + jkx::BotJumpHoldMP( true, false, false );
-			state.jumpForward  = trail[ bestIndex ].origin.z - self->GetPhysics( )->GetOrigin( ).z - 24 < 64;
 		}
 	}
 	return bestIndex;
@@ -251,16 +291,11 @@ int GetBestIdleGoal( idPlayer *self, int current, int &highestWeight ) {
 			continue;
 		}
 		if ( bot_debug.GetInteger( ) ) {
-			gameLocal.Printf( "JKX_BOT_ELIGIBLE slot=%d wp=%d item=%s\n", self->entityNumber, i,
-							  botManager.GetItems( )[ wp.item ]->spawnArgs.GetString( "arena_item" ) );
+			gameLocal.Printf( "JKX_BOT_ELIGIBLE slot=%d wp=%d item=%s weight=%d\n", self->entityNumber, i,
+							  wp.item.GetEntity( )->spawnArgs.GetString( "arena_item" ), int( wp.weight ) );
 		}
 		const int distance = static_cast<int>( TotalTrailDistance( current, i ) );
-		if ( distance < 0 ) {
-			continue;
-		}
-		// Retail discounts one whole point per 10,000 units of trail.
-		const int penalty = distance / 10000;
-		const int score	  = static_cast<int>( wp.weight - penalty );
+		const int score	   = jkx::BotIdleScore( wp.weight, distance );
 		if ( score > highestWeight ) {
 			highestWeight = score;
 			desiredIndex  = i;
@@ -294,6 +329,8 @@ void UpdateMoverWait( idPlayer *self, navigation_t &state, const idVec3 &origin 
 	const float horizontal = ( trail[ current ].origin - origin ).ToVec2( ).Length( );
 	if ( horizontal < 16 && distance > 100 ) {
 		state.waitingForNow = jkx::WaitingForNow( horizontal, distance, CheckForFunc( self, origin ) );
+	} else if ( jkx::BotLiftApproachMP( horizontal, distance ) && CheckForFunc( self, origin ) ) {
+		state.noUseTime = gameLocal.time + 2000;
 	}
 }
 
@@ -351,8 +388,53 @@ void jkxBotRoute::Reset( int slot ) {
 	navigation[ slot ].lastDeadTime = gameLocal.time;
 }
 
+bool jkxBotRoute::HasTrail( ) {
+	return trail.Num( ) != 0;
+}
+
+// Both ai_main.c paths probe a short, level step when no point can be
+// acquired. Leave aim and attack with the combat owner if already firing.
+bool jkxBotRoute::BotFallbackNavigation( idPlayer *self, bool visibleEnemy, idAngles &angles, usercmd_t &cmd ) {
+	navigation_t &state = navigation[ self->entityNumber ];
+	if ( !HasTrail( ) || state.wpCurrent >= 0 ) {
+		return false;
+	}
+	const int now	   = gameLocal.time;
+	state.jumpTime	   = now + 1500;
+	state.jumpHoldTime = state.jumpTime;
+	state.jumpForward  = false;
+	bool clear		   = false;
+	if ( !visibleEnemy ) {
+		angles.pitch		= 0;
+		angles.roll			= 0;
+		const idVec3   from = self->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+		const idBounds bounds( idVec3( -15, -15, 0 ), idVec3( 15, 15, 32 ) );
+		trace_t		   trace;
+		gameLocal.TraceBounds( self, trace, from, from + angles.ToForward( ) * 16, bounds, MASK_SOLID, self );
+		clear = trace.fraction == 1;
+	}
+	const jkx::botFallback_t action = jkx::BotFallbackMP( visibleEnemy, clear );
+	if ( action == jkx::botFallback_t::turn ) {
+		angles.yaw = gameLocal.random.RandomInt( 360 );
+	}
+	if ( action != jkx::botFallback_t::fire ) {
+		for ( int i = 0; i < 3; i++ ) {
+			cmd.angles[ i ] = ANGLE2SHORT( angles[ i ] - self->GetDeltaViewAngles( )[ i ] );
+		}
+	}
+	cmd.forwardmove = action == jkx::botFallback_t::advance ? 127 : 0;
+	cmd.rightmove	= 0;
+	ApplyTraversal( self->entityNumber, cmd );
+	return true;
+}
+
 void jkxBotRoute::ApplyTraversal( int slot, usercmd_t &cmd ) {
 	const navigation_t &state = navigation[ slot ];
+	// BotInputToUserCommand probes for usable world objects independently
+	// of holdable equipment. Do not retrigger the lift we just used.
+	if ( state.noUseTime < gameLocal.time && jkx::BotUseNearbyMP( 1 + gameLocal.random.RandomInt( 10 ) ) ) {
+		cmd.buttons |= BUTTON_USE;
+	}
 	if ( state.waitingForNow || state.beStill > gameLocal.time ) {
 		cmd.forwardmove = 0;
 		cmd.rightmove	= 0;
@@ -452,13 +534,18 @@ static idEntity *GetNearestBadThing( idPlayer *self, const idVec3 &origin ) {
 		bool fullRange = false;
 		if ( ent->IsType( jkxPortableSentry::Type ) ) {
 			idActor *owner = static_cast<jkxPortableSentry *>( ent )->Owner( );
-			if ( !owner || owner == self || ent->health <= 0 ) {
+			if ( !owner || !owner->IsType( idPlayer::Type ) || owner == self || ent->health <= 0 ||
+				 ( gameLocal.IsTeamGame( ) && static_cast<idPlayer *>( owner )->team == self->team ) ) {
 				continue;
 			}
 		} else if ( ent->IsType( idProjectile::Type ) ) {
 			idProjectile *projectile = static_cast<idProjectile *>( ent );
 			const char	 *splash	 = ent->spawnArgs.GetString( "def_splash_damage" );
-			if ( !*splash || ( projectile->GetOwner( ) == self && !idStr::Icmp( splash, "rocket_damage" ) ) ) {
+			idEntity	 *owner		 = projectile->GetOwner( );
+			const bool	  friendly	 = owner && owner->IsType( idPlayer::Type ) && gameLocal.IsTeamGame( ) &&
+									   static_cast<idPlayer *>( owner )->team == self->team;
+			if ( !*splash || ( owner && !idStr::Icmp( splash, "rocket_damage" ) &&
+							   jkx::BotIgnoreRocketMP( self->entityNumber, owner->entityNumber, friendly ) ) ) {
 				continue;
 			}
 			fullRange = ent->IsType( jkxDeployedCharge::Type ) || ent->IsType( jkxThermalProjectile::Type ) ||
@@ -526,7 +613,7 @@ bool jkxBotRoute::EscapeHazard( idPlayer *self ) {
 		 ( trail[ other ].origin - pos ).LengthSqr( ) > ( trail[ current ].origin - pos ).LengthSqr( ) &&
 		 jkx::PassWayCheck( !state.wpDirection, trail[ other ].flags,
 							trail[ other ].origin.z - trail[ current ].origin.z, trail[ other ].forceJumpTo,
-							self->spawnArgs.GetInt( "force_jump_level" ) ) ) {
+							JumpRankMP( self ) ) ) {
 		state.wpDirection = !state.wpDirection;
 		SetWaypoint( state, other );
 		state.escapeDirTime = now + 500 + gameLocal.random.RandomInt( 501 );
@@ -692,9 +779,9 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 		state.destinationGrabTime = 0;
 		return true;
 	}
-	const int current = state.wpCurrent;
+	int current = state.wpCurrent;
 	if ( current < 0 ) {
-		return false;
+		return HasTrail( );
 	}
 	const idVec3 origin	  = self->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
 	const jkx::routeStatus_t status	  = WPOrgVisible( self, state, origin );
@@ -709,21 +796,34 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 	UpdateMoverWait( self, state, origin );
 	const int	now		  = gameLocal.time;
 	const float rise	  = trail[ current ].origin.z - origin.z;
-	const bool	knowsJump = self->spawnArgs.GetInt( "force_jump_level" ) > 0;
+	const int	rank	  = JumpRankMP( self );
+	const bool	knowsJump = rank > 0;
+	const float charge	  = self->IsType( jkxMultiplayerPlayer::Type )
+								? static_cast<const jkxMultiplayerPlayer *>( self )->BotState( ).jumpCharge
+								: 0.0f;
+	const bool	canCharge = jkx::BotChargeAvailableMP( rank, charge );
+	const bool	grounded  = self->GetPhysics( )->HasGroundContacts( );
 	const bool	high	  = ( flags & jkx::WPFLAG_JUMP ) && rise + 16 > 40;
 	if ( high && !knowsJump && rise + 16 > 64 ) {
-		DropWaypoint( self, state, jkx::routeStatus_t::unreachable );
+		// WPConstantRoutine abandons this point, not the longer goal.
+		state.wpCurrent	  = -1;
+		state.wpDirection = !state.wpDirection;
 		return true;
 	}
-	if ( high && knowsJump ) {
-		if ( self->GetPhysics( )->HasGroundContacts( ) && state.jumpPrep < now - 300 ) {
+	const bool chargeHigh = high && knowsJump && ( canCharge || !grounded );
+	if ( chargeHigh ) {
+		if ( grounded && state.jumpPrep < now - 300 ) {
 			state.jumpPrep = now + 700;
 		}
 		state.beStill	 = now + 300;
 		state.jumpTime	 = 0;
 		state.wpSeenTime = Max( state.wpSeenTime, now + 600 );
 	}
-	const int hold = jkx::BotJumpHoldMP( high && knowsJump, trail[ current ].forceJumpTo != 0, state.jumpPrep > now );
+	const bool marked = trail[ current ].forceJumpTo != 0 && canCharge;
+	if ( marked ) {
+		state.jumpTime = 0;
+	}
+	const int hold = jkx::BotJumpHoldMP( chargeHigh, marked, state.jumpPrep > now );
 	if ( hold ) {
 		state.jumpHoldTime = now + hold;
 	}
@@ -731,6 +831,11 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 	const float distance = ( trail[ current ].origin - origin ).Length( );
 	if ( !jkx::BotTouchesDestination( distance ) ) {
 		return refresh;
+	}
+	// Touch renews the travel deadline even when the next leg is rejected.
+	state.wpTravelTime = now + 10000;
+	if ( flags & jkx::WPFLAG_NOMOVEFUNC ) {
+		state.noUseTime = now + 4000;
 	}
 	if ( ( flags & jkx::WPFLAG_JUMP ) && !trail[ current ].forceJumpTo ) {
 		state.jumpTime = gameLocal.time + 100;
@@ -754,13 +859,16 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 				gameLocal.Printf( "JKX_BOT_SHORTCUT slot=%d from=%d via=%d destination=%d time=%d\n",
 								  self->entityNumber, current, shortcut, state.wpDestination, gameLocal.time );
 			}
-			return true;
+			// WPTouchRoutine changes the cursor. StandardBotAI still
+			// evaluates the ordered step from that new point this frame.
+			current			  = shortcut;
+			state.jumpForward = trail[ current ].origin.z - origin.z < 64;
 		}
 	}
 	const int next = jkx::NextWaypoint( current, trail.Num( ), state.wpDirection );
 	if ( next < 0 || next == state.avoidPoint ||
 		 !jkx::PassWayCheck( state.wpDirection, trail[ next ].flags, trail[ next ].origin.z - trail[ current ].origin.z,
-							 trail[ next ].forceJumpTo, self->spawnArgs.GetInt( "force_jump_level" ) ) ) {
+							 trail[ next ].forceJumpTo, JumpRankMP( self ) ) ) {
 		if ( state.wpDestination >= 0 ) {
 			state.destinationGrabTime = jkx::BotDestinationDeadline( gameLocal.time, true );
 			state.wpDestination		  = -1;
@@ -771,6 +879,7 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 	}
 	state.avoidPoint = -1;
 	SetWaypoint( state, next );
+	state.jumpForward = trail[ next ].origin.z - origin.z < 64;
 	if ( bot_debug.GetInteger( ) ) {
 		gameLocal.Printf( "JKX_BOT_STEP slot=%d from=%d to=%d distance=%.3f destination=%d time=%d\n",
 						  self->entityNumber, current, next, distance, state.wpDestination, gameLocal.time );
@@ -782,8 +891,21 @@ static const char *TrailTitle( ) {
 	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? "JK3MP" : "JK2MP";
 }
 
+static float TrailLengthMP( const idDict &from, const idDict &to, const idVec3 &start ) {
+	const idVec3 end	  = to.GetVector( "origin" );
+	const float	 distance = from.GetFloat( "disttonext", "-1" );
+	// Keep the route file's precision unless an editor rewired or moved this leg.
+	if ( jkx::AuthoredTrailLengthMP( distance, !idStr::Icmp( from.GetString( "sourceTarget" ), to.GetString( "name" ) ),
+									 from.FindKey( "sourceOrigin" ) && start == from.GetVector( "sourceOrigin" ),
+									 to.FindKey( "sourceOrigin" ) && end == to.GetVector( "sourceOrigin" ) ) ) {
+		return distance;
+	}
+	return ( end - start ).Length( );
+}
+
 void jkxBotRoute::LoadPathData( const idMapFile &map ) {
 	Clear( );
+	itemInstance = -1;
 	idDict				   names;
 	idList<const idDict *> points;
 	for ( int i = 1; i < map.GetNumEntities( ); i++ ) {
@@ -825,14 +947,18 @@ void jkxBotRoute::LoadPathData( const idMapFile &map ) {
 	while ( index >= 0 && index < points.Num( ) && trail.Num( ) < points.Num( ) ) {
 		order.SetInt( points[ index ]->GetString( "name" ), sequence.Append( index ) );
 		const idDict &args = *points[ index ];
-		waypoint_t	  wp;
+		waypoint_t	 &wp   = trail.Alloc( );
 		wp.origin	  = args.GetVector( "origin" );
 		wp.flags	  = args.GetInt( "flags" );
 		wp.forceJumpTo = args.GetInt( "forceJumpTo" );
-		wp.weight	  = args.GetFloat( "weight" );
+		wp.authoredWeight  = bot_wp_clearweight.GetBool( ) ? 0 : args.GetFloat( "weight" );
+		wp.authoredGoal	   = !bot_wp_clearweight.GetBool( ) && ( wp.flags & WPFLAG_GOALPOINT );
+		wp.weight		   = wp.authoredWeight;
+		if ( !wp.authoredGoal ) {
+			wp.flags &= ~WPFLAG_GOALPOINT;
+		}
 		index		  = next[ index ];
-		wp.distToNext = index < 0 ? 0.0f : ( points[ index ]->GetVector( "origin" ) - wp.origin ).Length( );
-		trail.Append( wp );
+		wp.distToNext = index < 0 ? 0.0f : TrailLengthMP( args, *points[ index ], wp.origin );
 	}
 	if ( index >= 0 || trail.Num( ) != points.Num( ) ) {
 		gameLocal.Warning( "Bot trail must be one open chain of target links" );
@@ -924,21 +1050,19 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 			gameLocal.Printf( "JKX_BOT_SEARCH slot=%d time=%d\n", self->entityNumber, gameLocal.time );
 		}
 		AssociateItems( self );
-		if ( state.wpDestination >= 0 &&
-			 BotHasAssociated( *static_cast<jkxMultiplayerPlayer *>( self ), trail[ state.wpDestination ] ) ) {
-			state.wpDestination = -1;
-		}
-		if ( state.wpDestination < 0 ) {
+		// GetIdealDestination checks possession when selecting a new goal.
+		// An existing order survives an intervening pickup on the trail.
+		if ( state.wpDestination < 0 && state.wpDestSwitchTime < gameLocal.time ) {
 			int highestWeight	= 0;
 			state.wpDestination = GetBestIdleGoal( self, current, highestWeight );
 			if ( state.wpDestination >= 0 && bot_debug.GetInteger( ) ) {
 				gameLocal.Printf( "%s bot %d trail %d -> %d weight %d\n", TrailTitle( ), self->entityNumber, current,
 								  state.wpDestination, highestWeight );
 			}
-		} else if ( TotalTrailDistance( current, state.wpDestination ) < 0 ) {
+		} else if ( state.wpDestination >= 0 && TotalTrailDistance( current, state.wpDestination ) < 0 ) {
 			state.wpDestination = -1;
 			state.destinationGrabTime = jkx::BotDestinationDeadline( gameLocal.time, true );
-		} else if ( bot_debug.GetInteger( ) ) {
+		} else if ( state.wpDestination >= 0 && bot_debug.GetInteger( ) ) {
 			gameLocal.Printf( "JKX_BOT_RESUME slot=%d from=%d destination=%d time=%d\n", self->entityNumber, current,
 							  state.wpDestination, gameLocal.time );
 		}
