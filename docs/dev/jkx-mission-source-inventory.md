@@ -249,6 +249,12 @@ Hungarian and Chinese were checked on both campaigns at 720p. Japanese Weapons a
 
 The JKX package supplies language-specific lowpixel faces for Chinese, Japanese and Korean through normal Q4 font selection. Regenerate after adding characters with python tools/ui/build_classic_fonts.py using fonttools 4.59.2. The script subsets Noto Sans SC, JP and KR from google/fonts at 97b86ff6f36da243cc5de16185f9e82eebec2970 for the project strings, keeps the source license in LICENSES/JKX-Classic-OFL.txt and packages it as fonts/OFL.txt. No network or font generation is needed during ordinary builds.
 
+#### Academy campaign text · 2026-12-23
+
+The eleven supplemental Classic tables each add 157 Academy mission strings and eight inventory strings. The four retail languages still use the native imports. The staged Classic check resolved all 486 tested keys per language without fallback. The campaign check wrapped all 21 briefings per language within its text budgets. These are data checks. The separate selection layout and response catalog includes other strings outside this set.
+
+On the Yavin1b tier fixture, the Tatooine briefing initially rendered Hungarian and Chinese UTF-8 bytes as individual atlas glyphs. The Academy selection view now passes non-ASCII labels and paragraphs to the native HUD text path for glyph selection and wrapping. The original atlas remains in use for ASCII. Both 720p Vulkan captures showed readable text after the change. The separate Accept label remained English. No full campaign playthrough or exhaustive language review is implied.
+
 ### Native campaign conversion · 2026-12-13
 
 `jkxQ3Convert --title jk3 campaign-assets <retail-base> <task>` reads ordered retail archives. Staging validates ownership, schedules native jobs and publishes batches. Python still handles HUD and datapad layout import.

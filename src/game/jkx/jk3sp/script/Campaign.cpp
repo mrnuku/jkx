@@ -691,6 +691,58 @@ struct menuGlyph_t {
 	idVec4 uv;
 };
 
+// The Academy atlas is byte indexed. Keep ASCII on the original artwork,
+// but let the HUD shape and wrap an entire UTF-8 run in the language font.
+bool DrawLocalizedMenuText( const idVec4 &r, const char *text, const idVec4 &color, float scale, bool centered,
+							bool paragraph ) {
+	const char *p = text;
+	while ( *p && byte( *p ) < 128 ) {
+		++p;
+	}
+	if ( !*p ) {
+		return false;
+	}
+	if ( r.z <= 0 || r.w <= 0 ) {
+		return true;
+	}
+
+	idList<uiHudPrimitive_t> glyphs;
+	idBounds				 bounds;
+	// Capture with enough vertical room to measure every line before fitting
+	// the paragraph. Otherwise the last lines can disappear at the clip edge.
+	for ( ;; ) {
+		uiManager->BuildHudText( text, 0.3f * scale, paragraph ? r.z : 2048.0f, 2048.0f, glyphs );
+		if ( !glyphs.Num( ) ) {
+			return true;
+		}
+		bounds.Clear( );
+		for ( int i = 0; i < glyphs.Num( ); ++i ) {
+			for ( int j = 0; j < 4; ++j ) {
+				const idVec2 &point = glyphs[ i ].points[ j ];
+				bounds.AddPoint( idVec3( point.x, point.y, 0 ) );
+			}
+		}
+		if ( !paragraph || bounds[ 1 ].y - bounds[ 0 ].y <= r.w || scale <= 0.45f ) {
+			break;
+		}
+		scale -= 0.04f;
+	}
+	const float width  = Max( 1.0f, bounds[ 1 ].x - bounds[ 0 ].x );
+	const float height = Max( 1.0f, bounds[ 1 ].y - bounds[ 0 ].y );
+	const float fit	   = Min( 1.0f, Min( r.z / width, r.w / height ) );
+	const float x	   = r.x + ( centered ? ( r.z - width * fit ) * 0.5f : 0 );
+	const float y	   = r.y + ( paragraph ? 0 : ( r.w - height * fit ) * 0.5f );
+	renderSystem->SetColor( color );
+	for ( int i = 0; i < glyphs.Num( ); ++i ) {
+		const uiHudPrimitive_t &glyph = glyphs[ i ];
+		const idVec2		   &a	  = glyph.points[ 0 ];
+		const idVec2		   &b	  = glyph.points[ 2 ];
+		MenuQuad( x + ( a.x - bounds[ 0 ].x ) * fit, y + ( a.y - bounds[ 0 ].y ) * fit, ( b.x - a.x ) * fit,
+				  ( b.y - a.y ) * fit, glyph.uv.x, glyph.uv.y, glyph.uv.z, glyph.uv.w, glyph.material );
+	}
+	return true;
+}
+
 // Cache only the glyphs touched by this draw. A decl reload cannot leave old metrics behind.
 struct selectionView_t {
 	const idDict	 &layout;
@@ -731,6 +783,9 @@ struct selectionView_t {
 	}
 
 	void Label( const idVec4 &r, const char *text, const idVec4 &color, float scale = 0.8f, bool centered = true ) {
+		if ( DrawLocalizedMenuText( r, text, color, scale, centered, false ) ) {
+			return;
+		}
 		const float width = Width( text );
 		if ( width <= 0 ) {
 			return;
@@ -750,6 +805,9 @@ struct selectionView_t {
 	}
 
 	void Paragraph( const idVec4 &r, const char *text, const idVec4 &color ) {
+		if ( DrawLocalizedMenuText( r, text, color, 0.78f, false, true ) ) {
+			return;
+		}
 		idStrList lines;
 		float	  scale = 0.78f;
 		for ( ;; ) {
