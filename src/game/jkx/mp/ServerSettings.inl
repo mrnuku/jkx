@@ -1,3 +1,5 @@
+#include "Password.inl"
+
 namespace jkx {
 // G_RegisterCvars seeds the modification counts before G_UpdateCvars can
 // announce a change. Observe effective settings without consuming the engine's
@@ -11,6 +13,7 @@ struct trackedSetting_t {
 };
 
 static void UpdateServerSettings( gameTitle_t title, bool registering ) {
+	UpdatePasswordMP( title, registering );
 	static trackedSetting_t settings[] = {
 		{ "si_fragLimit", "fraglimit" },
 		{ "si_timeLimit", "timelimit" },

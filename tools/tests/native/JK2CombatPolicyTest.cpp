@@ -4206,8 +4206,15 @@ static_assert( jkx::LearnHolocronSP( 0, 0, false ) && !jkx::LearnHolocronSP( 0, 
 static_assert( jkx::LearnHolocronSP( 3, 2, true ) && !jkx::LearnHolocronSP( 2, 3, true ) );
 static_assert( !jkx::LearnHolocronSP( -1, 0, false ) && !jkx::LearnHolocronSP( 4, 0, false ) );
 #include "F5NetworkTest.inl"
+#include "AddressFilterTest.inl"
+#include "PasswordTest.inl"
+#include "AdmissionTest.inl"
+#include "UserInfoTest.inl"
 
 int main( ) {
+	if ( !CheckAdmissionMP( ) || !CheckUserInfoMP( ) ) {
+		return 1;
+	}
 	if ( !CheckSaberChains( ) || !CheckHiltAttackNames( ) ) {
 		return 1;
 	}
