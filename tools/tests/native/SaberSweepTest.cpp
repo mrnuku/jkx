@@ -1,3 +1,4 @@
+#include "G0SubtitleTest.inl"
 #include "G0AcademyFixTest.inl"
 #include "../../../src/game/jkx/jk3sp/weapon/SaberCombat.h"
 #include "../../../src/game/jkx/jk3mp/SaberAttack.h"

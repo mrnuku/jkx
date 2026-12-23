@@ -12,6 +12,7 @@
 #include "jkx/jk3sp/Character.h"
 #include "jkx/weapon/SaberMoveController.h"
 #include "jkx/vehicle/Emplaced.h"
+#include "jkx/sp/Dialogue.inl"
 
 // RAVEN BEGIN
 // bdube: client effects
@@ -6468,7 +6469,11 @@ void idEntity::Event_StartSoundShader( const char *soundName, int channel ) {
 	}
 	const s_channelType soundChannel = static_cast<s_channelType>( channel );
 	int					length		 = 0;
-	StartSoundShader( shader, soundChannel, convertedVoice ? SSF_IS_VO | SSF_NO_OCCLUSION : 0, false, &length );
+	int					flags		 = convertedVoice ? SSF_IS_VO | SSF_NO_OCCLUSION : 0;
+	if ( convertedVoice && !jkx::AllowCaptionSP( *this, *shader ) ) {
+		flags |= SSF_NO_CAPTION;
+	}
+	StartSoundShader( shader, soundChannel, flags, false, &length );
 	// All three ICARUS voice channels use the native voice channel. A
 	// replacement owns the new duration, and StopSound clears it early.
 	if ( convertedVoice && ( IsType( idPlayer::Type ) || IsType( jkxNPC::Type ) ) ) {
