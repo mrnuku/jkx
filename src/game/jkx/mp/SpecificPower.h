@@ -45,6 +45,10 @@ constexpr bool ForceCommandMatchesMP( int frame, int life, int arena, int savedF
 	return frame == savedFrame && life == savedLife && arena == savedArena;
 }
 
+constexpr bool ReplayImpulseMP( bool admitted, bool same, int sequence, int acknowledged ) {
+	return admitted && same && sequence > acknowledged;
+}
+
 constexpr bool SpecificPowerPressMP( bool academy, bool bot, int power, bool available, bool &needRelease ) {
 	// Only Academy bots can repeat Push through the shared button latch.
 	const bool repeat = academy && bot && power == forceLoadout_t::Push && available;

@@ -2698,3 +2698,7 @@ Outcast saber retention now checks which instance owns the cached roll. See [R2 
 ### R5 stationary input
 
 The two arena gun paths reject commands from stale occupants and the Academy E-Web releases latched fire on input lock. See [R5 stationary command ownership](jkx-network-source-inventory.md#r5-stationary-command-ownership).
+
+### R2 disruptor history
+
+A replayed local charge belongs to its original instance. Outcast retains its horizontal stop and Academy retains its upmove cancellation while the charge is valid. [R2](jkx-network-source-inventory.md#r2-replay-across-native-instances) checks both branches with crouch and strafe.

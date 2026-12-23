@@ -1,4 +1,5 @@
 #include "src/game/jkx/jk3mp/SaberAttack.h"
+#include "src/game/jkx/mp/Charge.h"
 #include "src/game/jkx/mp/MovementSpeed.h"
 #include "src/game/jkx/mp/SpecificPower.h"
 
@@ -23,4 +24,25 @@ constexpr bool ReplayArenaPoseMP( ) {
 }
 
 static_assert( ReplayArenaPoseMP( ) );
+
+constexpr bool ReplayArenaInputMP( int frame, int life, int arena, bool current ) {
+	const bool same = jkx::ForceCommandMatchesMP( frame, life, arena, 14, 2, 1 );
+	if ( jkx::ReplayImpulseMP( true, same, 8, 7 ) != current || jkx::ReplayImpulseMP( false, same, 8, 7 ) ||
+		 jkx::ReplayImpulseMP( true, same, 8, 8 ) || jkx::ReplayImpulseMP( true, same, 8, 9 ) ) {
+		return false;
+	}
+
+	// A held crouch with lateral input distinguishes a replayed charge
+	// from an ordinary move in both games. Jump alone would clear upmove
+	// in Academy even without a valid local charge.
+	const jkx::disruptorCommand_t outcast = jkx::DisruptorCommandMP( false, true, same, true, -127 );
+	const jkx::disruptorCommand_t academy = jkx::DisruptorCommandMP( true, true, same, true, -127 );
+	return outcast.stop == current && outcast.unzoom == !current && !outcast.cancel && !outcast.clearUp &&
+		   !academy.stop && !academy.unzoom && academy.cancel == current && academy.clearUp == current;
+}
+
+static_assert( ReplayArenaInputMP( 14, 2, 1, true ) );
+static_assert( ReplayArenaInputMP( 14, 2, 0, false ) );
+static_assert( ReplayArenaInputMP( 14, 3, 1, false ) );
+static_assert( ReplayArenaInputMP( 14 + 256, 2, 1, false ) );
 } // namespace
