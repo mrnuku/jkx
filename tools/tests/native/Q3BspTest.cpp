@@ -8581,6 +8581,26 @@ static void TestIcarusInactive( ) {
 		   "SET_INACTIVE must address the script owner in source order" );
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && ArenaUseScript( view, result ),
 		   "Academy arena rejected mixed-case activation booleans" );
+	unsigned char root[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  end		  = AddIcarusRunFixtureText( root, 8, ravenIcarus::ID_RUN, "scenes/end" );
+	end						  = AddIcarusRunFixtureText( root, end, ravenIcarus::ID_RUN, "scenes/end" );
+	icarusView_t	   parent;
+	icarusRunFixture_t child = { bytes, offset, 0 };
+	char			   failure[ 512 ];
+	uint64_t		   work = 100000;
+	testFile_t		   linked;
+	Check( parent.Open( root, end, bspSettings_t( ), true ) &&
+			   WriteIcarusScriptWithRuns( parent, "scenes/start", "start", &linked, result, failure, work,
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ) &&
+			   child.loads == 1 && linked.bytes.Num( ) > 0,
+		   "Arena RUN failed to register the shared child once" );
+	child.length = AddIcarusRunFixtureText( bytes, offset, 29, "campaign only" );
+	testFile_t rejected;
+	Check( !WriteIcarusScriptWithRuns( parent, "scenes/start", "start", &rejected, result, failure, work,
+									   LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ) &&
+			   !strcmp( failure, "scripts/scenes/end.ibi" ) && result.offset == offset && result.opcode == 29 &&
+			   rejected.bytes.Num( ) == 0,
+		   "Arena RUN published an invalid child or lost its source location" );
 	bytes[ value + 8 ] = 'x';
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !ArenaUseScript( view, result ) &&
 			   result.offset == 8 && result.opcode == ravenIcarus::ID_SET,
@@ -9298,6 +9318,7 @@ static void TestIcarusAnnouncer( ) {
 static void TestIcarusRandomWait( ) {
 	unsigned char bytes[ 64 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int			  offset	  = AddIcarusLoopFixtureBlock( bytes, 8, 23, 3 );
+	const int	  cache		  = offset;
 	offset					  = AddCameraFixtureTypedFloat( bytes, offset, 37, 16777216.0f );
 	offset					  = AddIcarusLoopFixtureNumber( bytes, offset, 500.0f );
 	offset					  = AddIcarusLoopFixtureNumber( bytes, offset, 1250.0f );
@@ -9318,6 +9339,26 @@ static void TestIcarusRandomWait( ) {
 				   !strstr( wait + 1, "sys.jkxWait(" ),
 			   "ICARUS random WAIT lost its global declaration, interval or single sample" );
 	}
+	// A stale size or cache must not shift the bounds or the next instruction.
+	const int end = AddIcarusLoopFixtureBlock( bytes, offset, ravenIcarus::ID_BLOCK_END, 0 );
+	PutFloat( bytes + cache + 8, -123.0f );
+	for ( int academy = 0; academy <= 1; ++academy ) {
+		PutInt( bytes + cache + 4, academy ? -1 : 0 );
+		icarusView_t		view;
+		icarusInstruction_t block;
+		icarusMember_t		op;
+		Check( view.Open( bytes, end, bspSettings_t( ), academy != 0 ) && view.Count( ) == 2 &&
+				   view.ReadInstruction( 8, block ) && block.nextOffset == offset && view.ReadMember( block, 0, op ) &&
+				   op.type == ravenIcarus::ID_RANDOM && op.length == 4 && view.ReadInstruction( offset, block ) &&
+				   block.opcode == ravenIcarus::ID_BLOCK_END,
+			   "ICARUS random cache changed instruction boundaries" );
+	}
+	PutInt( bytes + 12, 1 );
+	PutInt( bytes + cache + 4, 0 );
+	icarusView_t truncated;
+	Check( !truncated.Open( bytes, cache + 11 ) && truncated.Error( ) == ICARUS_BAD_MEMBER &&
+			   truncated.ErrorOffset( ) == cache && !truncated.Count( ),
+		   "ICARUS random member accepted a short cache" );
 }
 
 static void TestIcarusRandomUseScript( ) {

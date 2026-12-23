@@ -230,8 +230,11 @@ bool icarusView_t::DecodeMember( int &cursor, icarusMember_t &out ) const {
 	if ( cursor < FIRST_INSTRUCTION || cursor > size - 8 ) {
 		return false;
 	}
-	const uint32_t type	  = ReadU32( bytes + cursor );
-	const uint32_t length = ReadU32( bytes + cursor + 4 );
+	const uint32_t type = ReadU32( bytes + cursor );
+	// Raven's CBlockMember::ReadMember skips the size word for ID_RANDOM
+	// and resets one float of WAIT state. The translated wait samples once
+	// on entry, so neither the serialized size nor the cached value is used.
+	const uint32_t length = type == ID_RANDOM ? 4u : ReadU32( bytes + cursor + 4 );
 	cursor += 8;
 	if ( length > 1024u * 1024u || length > uint32_t( size - cursor ) ||
 		 ( ( type == TK_INT || type == TK_FLOAT ) && length != 4 ) ) {
@@ -4148,6 +4151,9 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 						( op.memberCount == 3 && script.ReadMember( op, 0, first ) && first.type == ID_RANDOM &&
 						  WaitSeconds( script, op, 1, minimum ) && WaitSeconds( script, op, 2, maximum ) &&
 						  maximum >= minimum );
+		} else if ( op.opcode == ID_RUN ) {
+			char path[ 512 ];
+			supported = CanonicalRunPath( script, op, path );
 		} else if ( op.opcode == ID_USE ) {
 			supported = op.memberCount == 1 && script.ReadMember( op, 0, first ) && ScriptText( first.Text( ) );
 		}
@@ -4334,10 +4340,17 @@ struct runLink_t {
 	icarusSound_t	sound;
 	void		   *soundContext;
 	bool			actorSpawn;
+	bool			arenaUse;
 	int				instructions = 0;
 };
 
 static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int index, int depth ) {
+	// ParseRun inherits the caller's receiver. Check each newly loaded program
+	// before resolving its children so a RUN cannot introduce SP-only events.
+	if ( link.arenaUse && !ArenaUseScript( script, link.result ) ) {
+		idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", link.bindings[ index ].path );
+		return false;
+	}
 	if ( script.Error( ) != ICARUS_OK || script.Count( ) > 2048 ) {
 		link.result.offset = script.ErrorOffset( );
 		return false;
@@ -4422,7 +4435,7 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePath, const char *stem, idFile *file,
 								icarusTranslation_t &result, char ( &failurePath )[ 512 ], uint64_t &remainingWork,
 								icarusRunLoad_t load, void *loadContext, icarusSound_t sound, void *soundContext,
-								bool actorSpawn, bool modelCallbacks ) {
+								bool actorSpawn, bool modelCallbacks, bool arenaUse ) {
 	result			  = icarusTranslation_t( );
 	failurePath[ 0 ]  = '\0';
 	runBinding_t root = { };
@@ -4433,7 +4446,7 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 	}
 	idStr::snPrintf( root.stem, sizeof( root.stem ), "%s", stem );
 	runLink_t link = { { },	 { },		  result, failurePath,	remainingWork, stem,
-					   load, loadContext, sound,  soundContext, actorSpawn };
+					   load, loadContext, sound,  soundContext, actorSpawn,	   arenaUse };
 	link.bindings.Append( root );
 	idStr::snPrintf( failurePath, sizeof( failurePath ), "%s", root.path );
 	if ( !LinkIcarusRun( link, script, 0, 0 ) ) {
