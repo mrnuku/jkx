@@ -21,6 +21,11 @@ static void BeginArenaPhysicsSettings( ) {
 	cvarSystem->SetModifiedFlags( CVAR_NETWORKSYNC );
 }
 
+// SP_worldspawn sets both switches even on maps that omit them. The arena
+// releases report changes, but their client dust and breath effects are inactive.
+static idCVar g_enableDust( "g_enableDust", "0", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "Arena dust setting" );
+static idCVar g_enableBreath( "g_enableBreath", "0", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "Arena breath setting" );
+
 static void SetArenaGravity( const idDict &world ) {
 	// Install the map default on both peers. A late joiner's authoritative
 	// value arrives with the initial synchronized cvars after map load.
@@ -28,6 +33,12 @@ static void SetArenaGravity( const idDict &world ) {
 	g_mp_gravity.SetFloat( world.GetFloat( "gravity", "800" ) );
 	g_mp_gravity.SetFlag( CVAR_NETWORKSYNC );
 	cvarSystem->SetModifiedFlags( CVAR_NETWORKSYNC );
+}
+
+static void SetArenaWorldSettings( const idDict &world ) {
+	SetArenaGravity( world );
+	g_enableDust.SetInteger( world.GetInt( "enableDust", "0" ) );
+	g_enableBreath.SetInteger( world.GetInt( "enableBreath", "0" ) );
 }
 
 static void EndArenaPhysicsSettings( ) {

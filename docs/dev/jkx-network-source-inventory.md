@@ -867,3 +867,5 @@ Server-side acceleration now follows the arena rules. The linear unsynchronized 
 [Remote arena flight](jkx-systems-source-inventory.md#g2-remote-arena-flight) reuses the reliable speed event with the existing projectile snapshot. Compare delayed, repeated and out-of-order observations with live traces before crediting network qualification.
 
 See [G0 arena respawn and combat settings](jkx-systems-source-inventory.md#g0-arena-respawn-and-combat-settings) for dead input delivery, duel eligibility, falls and Academy wound timing.
+
+See [G0 arena world settings](jkx-systems-source-inventory.md#g0-arena-world-settings) for worldspawn defaults and unchanged campaign and instance paths.
