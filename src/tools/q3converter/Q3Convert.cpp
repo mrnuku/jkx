@@ -29258,7 +29258,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert light-refresh <OS BSP path> <input stem> <output stem> "
 						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points] "
 						"[trim-world-triangles <retail base directory>] [trim-static-models]\n" );
-		common->Printf( "jkxQ3Convert --title jk3 arena-def <OS BSP path> <output stem> <retail base directory>\n" );
+		common->Printf(
+			"jkxQ3Convert --title jk2|jk3 arena-def <OS BSP path> <output stem> <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert arena-items <OS BSP path> <output stem> <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert waypoints <OS BSP path> <output stem> <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert sight-grid <OS BSP path> <output stem>\n" );
@@ -29373,13 +29374,14 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		arena_t		  arena;
 		idFile_Memory waypointsData;
 		idStrList	  owned;
-		if ( !outputNamespace.academy || !idGameDirPolicy::IsPortableSegment( stem ) || strlen( stem ) > 80 ||
-			 mapName.Icmp( stem ) || !OpenSources( args.Argv( 4 ), assets, settings.geometry.limits ) ||
+		if ( !idGameDirPolicy::IsPortableSegment( stem ) || strlen( stem ) > 80 || mapName.Icmp( stem ) ||
+			 !OpenSources( args.Argv( 4 ), assets, settings.geometry.limits ) ||
 			 !ReadMultiplayerArena( assets, bsp, bytes.Ptr( ), args.Argv( 2 ), arena, waypointsData ) ||
 			 arena.longName.IsEmpty( ) ||
-			 !( arena.deathmatch || arena.duel || arena.team || arena.ctf || arena.siege ) ||
+			 !( arena.deathmatch || arena.duel || arena.team ||
+				( outputNamespace.academy && ( arena.ctf || arena.siege ) ) ) ||
 			 !PublishMultiplayerArena( arena, stem, owned, true ) ) {
-			common->Warning( "jkxQ3Convert: failed Academy arena declaration audit for %s", stem );
+			common->Warning( "jkxQ3Convert: failed arena declaration audit for %s", stem );
 		}
 		return;
 	}
