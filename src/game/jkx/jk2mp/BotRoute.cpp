@@ -6,6 +6,10 @@
 #include "../../bots/BotObjective.h"
 #include "../../mp/GameState.h"
 #include "../mp/ai/BotFlag.h"
+#include "../mp/ai/BotPriority.h"
+#include "../mp/ArenaSpecial.h"
+#include "../mp/ArenaRelic.h"
+#include "../mp/ai/BotCamp.h"
 #include "BotRoute.h"
 #include "PortableShield.h"
 #include "../ai/PortableSentry.h"
@@ -22,7 +26,7 @@
 
 namespace {
 idCVar bot_camp( "bot_camp", "1", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT,
-				 "Allow Outcast bots to use authored camping points" );
+				 "Allow arena bots to use authored camping points" );
 using jkx::WPFLAG_ONEWAY_FWD;
 using jkx::WPFLAG_ONEWAY_BACK;
 constexpr int WPFLAG_GOALPOINT	 = 0x10000;
@@ -48,6 +52,8 @@ struct waypoint_t {
 };
 
 struct navigation_t {
+	idEntityPtr<jkxArenaRelic> jmSaber;
+	int						   jmTarget			   = -1;
 	jkx::ctfState_t ctfState			= jkx::ctfState_t::none;
 	int				flagPoint			= -1;
 	int				wpDestSwitchTime	= 0;
@@ -60,6 +66,8 @@ struct navigation_t {
 	int				wpCamping			= -1;
 	int				wpCampingTo			= -1;
 	int				isCamping			= 0;
+	int						   campHoldUntil	   = 0;
+	int						   campDuckUntil	   = 0;
 	int				duckTime			= 0;
 	int				jumpTime			= 0;
 	int				jumpPrep			= 0;
@@ -384,7 +392,8 @@ void jkxBotRoute::Clear( ) {
 }
 
 void jkxBotRoute::Reset( int slot ) {
-	navigation[ slot ] = navigation_t( );
+	navigation_t fresh				= { };
+	navigation[ slot ]				= fresh;
 	navigation[ slot ].lastDeadTime = gameLocal.time;
 }
 
@@ -440,7 +449,8 @@ void jkxBotRoute::ApplyTraversal( int slot, usercmd_t &cmd ) {
 	if ( state.noUseTime < gameLocal.time && jkx::BotUseNearbyMP( 1 + gameLocal.random.RandomInt( 10 ) ) ) {
 		cmd.buttons |= BUTTON_USE;
 	}
-	if ( state.waitingForNow || state.beStill > gameLocal.time ) {
+	const bool campStill = jkx::BotCampStill( gameLocal.time, state.campHoldUntil );
+	if ( state.waitingForNow || state.beStill > gameLocal.time || campStill ) {
 		cmd.forwardmove = 0;
 		cmd.rightmove	= 0;
 		cmd.upmove		= 0;
@@ -451,6 +461,12 @@ void jkxBotRoute::ApplyTraversal( int slot, usercmd_t &cmd ) {
 		if ( state.jumpForward ) {
 			cmd.forwardmove = 127;
 		}
+	}
+	if ( campStill ) {
+		if ( jkx::BotCampDuck( gameLocal.time, state.campDuckUntil ) ) {
+			cmd.upmove = -127;
+		}
+		return;
 	}
 	if ( state.waitingForNow || state.beStill > gameLocal.time ) {
 		return;
@@ -463,7 +479,21 @@ void jkxBotRoute::ApplyTraversal( int slot, usercmd_t &cmd ) {
 }
 
 bool jkxBotRoute::IsCamping( int slot ) {
-	return navigation[ slot ].wpCamping >= 0 && navigation[ slot ].isCamping > gameLocal.time;
+	return navigation[ slot ].wpCamping >= 0 && navigation[ slot ].isCamping >= gameLocal.time;
+}
+
+void jkxBotRoute::ShiftRoleTime( int slot, int deltaMsec ) {
+	navigation_t &state = navigation[ slot ];
+	int *deadlines[]	= { &state.isCamping, &state.campHoldUntil, &state.campDuckUntil, &state.destinationGrabTime };
+	for ( int *deadline : deadlines ) {
+		if ( *deadline > 0 ) {
+			*deadline += Min( deltaMsec, idMath::INT_MAX - *deadline );
+		}
+	}
+}
+
+bool jkxBotRoute::CampTimerActive( int slot ) {
+	return navigation[ slot ].isCamping > gameLocal.time;
 }
 
 bool jkxBotRoute::UpdateCamp( idPlayer *self, const idDict &profile, bool visible, float skill, idAngles &angles,
@@ -473,31 +503,41 @@ bool jkxBotRoute::UpdateCamp( idPlayer *self, const idDict &profile, bool visibl
 	const int	  weapon  = self->GetCurrentWeapon( );
 	const bool	  enabled = bot_camp.GetBool( );
 	const idVec3  origin  = self->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+	const int	  point	   = state.wpCurrent;
+	const bool	  touching = point >= 0 && point < trail.Num( ) &&
+							 jkx::BotTouchesDestination( ( origin - trail[ point ].origin ).Length( ) );
 	if ( state.wpCamping >= 0 ) {
-		if ( !jkx::ContinueCamping( now, state.isCamping, visible, enabled, weapon ) ) {
+		if ( !jkx::ContinueCamping( now, state.isCamping, visible, touching, weapon ) ) {
 			state.wpCamping		= -1;
+			state.wpCampingTo	= -1;
 			state.isCamping		= 0;
 			state.wpDestination = -1;
 			return false;
 		}
 	} else {
-		const int point = state.wpCurrent;
-		if ( point < 0 || !enabled || visible ||
-			 !( trail[ point ].flags & ( jkx::WPFLAG_SNIPEORCAMP | jkx::WPFLAG_SNIPEORCAMPSTAND ) ) ||
-			 !jkx::BotTouchesDestination( ( origin - trail[ point ].origin ).Length( ) ) ) {
+		if ( touching && state.isCamping > now && !jkx::CanCampWithWeapon( weapon ) ) {
+			state.isCamping = 0;
+		}
+		const int camper = profile.GetInt( "camper" );
+		if ( !camper || !jkx::BotCanStartCamp( now, state.isCamping, enabled, visible, touching ) ||
+			 !( trail[ point ].flags & ( jkx::WPFLAG_SNIPEORCAMP | jkx::WPFLAG_SNIPEORCAMPSTAND ) ) ) {
 			return false;
 		}
 		const int  previous = jkx::NextWaypoint( point, trail.Num( ), !state.wpDirection );
 		jkxBot	  &bot		= jkxBot::ForClient( self->entityNumber );
-		const bool retreat	= !( gameLocal.world->spawnArgs.GetInt( "bot_levelFlags" ) & 4 ) &&
-							  ( bot.chickenWussCalculationTime > now ||
-								jkx::BotIsAChickenWuss( self->health, weapon, profile.GetBool( "saberspecialist" ),
-														false, idMath::INFINITY ) );
-		state.campPose =
-			jkx::CampPose( trail[ point ].flags, profile.GetInt( "camper" ), enabled, retreat, weapon, previous );
-		if ( state.campPose == jkx::campPose_t::none ) {
+		idPlayer  *enemy = bot.targetId == -1 ? NULL : gameLocal.GetClientByNum( bot.targetId & ( MAX_GENTITIES - 1 ) );
+		if ( enemy && gameLocal.GetSpawnId( enemy ) != bot.targetId ) {
+			enemy = NULL;
+		}
+		const bool retreat = BotRetreatDecisionMP( bot, *static_cast<jkxMultiplayerPlayer *>( self ), profile, enemy,
+												   weapon, bot.enemyDistance ) != 0;
+		const bool guard   = jkx::BotCTFGuardDuty( gameLocal.gameType == GAME_CTF, state.ctfState );
+		const jkx::campPose_t pose =
+			jkx::CampPose( trail[ point ].flags, camper, enabled, retreat || guard, weapon, previous );
+		if ( pose == jkx::campPose_t::none ) {
 			return false;
 		}
+		state.campPose		= pose;
 		state.wpCamping		= point;
 		state.wpCampingTo	= previous;
 		state.wpDestination = -1;
@@ -507,8 +547,16 @@ bool jkxBotRoute::UpdateCamp( idPlayer *self, const idDict &profile, bool visibl
 							  point, previous, state.campPose == jkx::campPose_t::crouch, now, state.isCamping );
 		}
 	}
-	if ( ( origin - trail[ state.wpCamping ].origin ).Length( ) >= 64 ) {
+	const int hold = jkx::BotCampHoldUntil( now, ( origin - trail[ state.wpCamping ].origin ).Length( ) );
+	if ( !hold ) {
+		state.wpDestination = state.wpCamping;
 		return false;
+	}
+	// Keep the camp's beStill and duckTime separate from the waypoint
+	// timers that UpdateDestination clears when pursuit takes over.
+	state.campHoldUntil = hold;
+	if ( state.campPose == jkx::campPose_t::crouch ) {
+		state.campDuckUntil = hold;
 	}
 	// Keep the camp waypoint current while holding. A knock outside the
 	// radius resumes native pathing to it with a fresh travel allowance.
@@ -517,13 +565,13 @@ bool jkxBotRoute::UpdateCamp( idPlayer *self, const idDict &profile, bool visibl
 	BotChangeViewAngles( jkxBot::ForClient( self->entityNumber ), *self, profile, skill, goal, angles, cmd );
 	cmd.forwardmove = 0;
 	cmd.rightmove	= 0;
-	cmd.upmove		= state.campPose == jkx::campPose_t::crouch ? -127 : 0;
+	cmd.upmove		= jkx::BotCampDuck( now, state.campDuckUntil ) ? -127 : 0;
 	return true;
 }
 
 // ai_main.c GetNearestBadThing. Compare each candidate against the
 // current best distance, then use the live clip origin for PVS and sight.
-static idEntity *GetNearestBadThing( idPlayer *self, const idVec3 &origin ) {
+static idEntity *GetNearestBadThing( idPlayer *self, const idVec3 &origin, float skill ) {
 	float			  bestDist = 800;
 	idEntity		 *best	   = NULL;
 	const pvsHandle_t pvs	   = gameLocal.pvs.SetupCurrentPVS( origin );
@@ -552,12 +600,17 @@ static idEntity *GetNearestBadThing( idPlayer *self, const idVec3 &origin ) {
 			}
 			const bool	  friendly	 = owner && owner->IsType( idPlayer::Type ) && gameLocal.IsTeamGame( ) &&
 									   static_cast<idPlayer *>( owner )->team == self->team;
+			fullRange = ent->IsType( jkxDeployedCharge::Type ) || ent->IsType( jkxThermalProjectile::Type ) ||
+						!idStr::Icmp( splash, "flechette_grenade_damage" );
+			// The Push opportunity precedes rocket ownership, PVS and escape selection.
+			if ( jkx::BotPushProjectileMP( *splash && *ent->spawnArgs.GetString( "def_damage" ), fullRange,
+										   ( ent->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( ), skill ) ) {
+				jkxBot::ForClient( self->entityNumber ).doForcePush = gameLocal.time + 700;
+			}
 			if ( !*splash || ( owner && !idStr::Icmp( splash, "rocket_damage" ) &&
 							   jkx::BotIgnoreRocketMP( self->entityNumber, owner->entityNumber, friendly ) ) ) {
 				continue;
 			}
-			fullRange = ent->IsType( jkxDeployedCharge::Type ) || ent->IsType( jkxThermalProjectile::Type ) ||
-						!idStr::Icmp( splash, "flechette_grenade_damage" );
 		} else {
 			continue;
 		}
@@ -577,12 +630,13 @@ static idEntity *GetNearestBadThing( idPlayer *self, const idVec3 &origin ) {
 	return best;
 }
 
-bool jkxBotRoute::EscapeHazard( idPlayer *self ) {
+bool jkxBotRoute::EscapeHazard( idPlayer *self, float skill ) {
 	navigation_t &state	 = navigation[ self->entityNumber ];
 	const int	  now	 = gameLocal.time;
 	const idVec3  origin = self->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
-	idEntity	 *danger =
-		trail.Num( ) && jkx::MayScanDanger( now, state.escapeDirTime ) ? GetNearestBadThing( self, origin ) : NULL;
+	idEntity	 *danger = trail.Num( ) && jkx::MayScanDanger( now, state.escapeDirTime )
+							   ? GetNearestBadThing( self, origin, skill )
+							   : NULL;
 	if ( !danger ) {
 		if ( state.dontGoBack > now ) {
 			return true;
@@ -605,8 +659,9 @@ bool jkxBotRoute::EscapeHazard( idPlayer *self ) {
 		state.wpStoreDest	= state.wpDestination;
 		state.wpDestination = -1;
 	}
+	// GetIdealDestination abandons the spot but leaves isCamping running
+	// for the heal decision and for the next camp's admission check.
 	state.wpCamping = -1;
-	state.isCamping = 0;
 	if ( state.wpCurrent < 0 ) {
 		const int point = NearestVisible( self, origin, 800, false, state.avoidPoint );
 		if ( point < 0 ) {
@@ -765,6 +820,73 @@ bool jkxBotRoute::CTFTakesPriority( idPlayer *self ) {
 		state.wpDestination = state.flagPoint;
 	}
 	return true;
+}
+
+// ai_main.c JMTakesPriority. Academy shipped with the carrier scan
+// disabled. Its restored Master rules use the OpenJK scan like Outcast.
+bool jkxBotRoute::JMTakesPriority( idPlayer *self, idVec3 &goal, bool &direct ) {
+	navigation_t &state = navigation[ self->entityNumber ];
+	direct				= false;
+	if ( !jkx::JediMasterMP( ) ) {
+		return false;
+	}
+	idPlayer	  *master = jkx::FindMasterMP( self->GetInstance( ) );
+	jkxArenaRelic *loose  = NULL;
+	if ( !master ) {
+		loose = state.jmSaber.GetEntity( );
+		if ( !loose || loose->GetInstance( ) != self->GetInstance( ) || !loose->LooseMasterSaber( ) ) {
+			loose = NULL;
+			for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
+				if ( ent->GetInstance( ) == self->GetInstance( ) && ent->IsType( jkxArenaRelic::Type ) &&
+					 static_cast<jkxArenaRelic *>( ent )->LooseMasterSaber( ) ) {
+					loose = static_cast<jkxArenaRelic *>( ent );
+					break;
+				}
+			}
+			state.jmSaber = loose;
+		}
+	}
+	idEntity *target   = master ? static_cast<idEntity *>( master ) : loose;
+	const int identity = target ? gameLocal.GetSpawnId( target ) : -1;
+	if ( identity != state.jmTarget ) {
+		// Don't carry a pickup destination into the holder's own combat loop.
+		if ( state.jmTarget != -1 ) {
+			state.wpDestination		  = -1;
+			state.wpStoreDest		  = -1;
+			state.destinationGrabTime = 0;
+			state.refreshRoute		  = true;
+		}
+		state.jmTarget = identity;
+	}
+	if ( !target ||
+		 !jkx::BotSeekMasterMP( true, master == self, state.dontGoBack > gameLocal.time, state.wpCamping >= 0 ) ) {
+		return false;
+	}
+	const idVec3 lift( 0, 0, 24 );
+	const idVec3 destination = target->GetPhysics( )->GetOrigin( ) + ( master ? lift : vec3_origin );
+	if ( state.wpDestIgnoreTime <= gameLocal.time && state.destinationGrabTime < gameLocal.time && trail.Num( ) ) {
+		const int point = NearestVisible( target, destination, 800, false );
+		if ( point >= 0 ) {
+			state.refreshRoute		  = state.refreshRoute || state.wpDestination != point;
+			state.wpDestination		  = point;
+			state.destinationGrabTime = gameLocal.time + 4000;
+			if ( bot_debug.GetBool( ) ) {
+				gameLocal.Printf( "JKX_BOT_MASTER slot=%d holder=%d wp=%d time=%d until=%d\n", self->entityNumber,
+								  master ? master->entityNumber : -1, point, gameLocal.time,
+								  state.destinationGrabTime );
+			}
+		}
+	}
+	const idVec3 origin = self->GetPhysics( )->GetOrigin( ) + lift;
+	if ( jkx::BotCloseOnSaberMP( loose != NULL, ( destination - origin ).LengthSqr( ) ) ) {
+		trace_t trace;
+		gameLocal.TracePoint( self, trace, origin, destination, MASK_SOLID, self );
+		if ( trace.fraction == 1 ) {
+			goal   = destination;
+			direct = true;
+		}
+	}
+	return direct || state.wpDestination >= 0;
 }
 
 // Return true when the current roam path needs a new decision.

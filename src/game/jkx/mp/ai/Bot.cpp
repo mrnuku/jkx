@@ -7,7 +7,7 @@
 #include "../../jk2mp/ai/BotTactics.h"
 #include "../../weapon/WeaponRocket.h"
 #include "../../jk2mp/ai/BotPersonality.h"
-#include "../../jk3mp/ai/BotSaber.h"
+#include "BotSaber.h"
 #include "../../jk3mp/ai/BotTeam.h"
 #include "../../weapon/WeaponThermal.h"
 #include "Bot.h"
@@ -19,6 +19,8 @@
 #include "../../jk2mp/ai/BotFirePolicy.h"
 #include "BotAim.inl"
 #include "BotTraps.inl"
+#include "../../weapon/WeaponSaber.h"
+#include "../../jk3mp/ai/BotChallenge.inl"
 
 bool jkxBot::UsesRoster( ) {
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
@@ -158,8 +160,13 @@ void jkxBot::Reset( ) {
 }
 
 void jkxBot::BeginFrame( usercmd_t &cmd ) {
-	cmd.flags	= ( cmd.flags & ~UCF_IMPULSE_SEQUENCE ) | impulseSequence;
-	sentImpulse = false;
+	cmd.flags	   = ( cmd.flags & ~UCF_IMPULSE_SEQUENCE ) | impulseSequence;
+	sentImpulse	   = false;
+	forceSelection = -1;
+	forceHostile   = false;
+	saberMove	   = false;
+	meleeApproach  = false;
+	strafe		   = 0;
 }
 
 bool jkxBot::RequestImpulse( usercmd_t &cmd, int impulse ) {
@@ -189,47 +196,26 @@ static void UseInventoryItem( jkxMultiplayerPlayer &self, jkxBot &state, bool vi
 	}
 }
 
-static bool UseForce( jkxMultiplayerPlayer &self, jkxBot &state, bool facing, float distance, usercmd_t &cmd ) {
-	const jkx::predictionState_t &ps	 = self.BotState( );
-	const int					  now	 = gameLocal.time;
-	const int					  energy = ps.forcePower;
-	const idDict				 &ranks	 = self.spawnArgs;
-	if ( facing && ps.gripUntil > now ) {
-		cmd.buttons |= BUTTON_FORCE_GRIP;
-		return true;
+#include "BotForce.inl"
+
+int BotRetreatDecisionMP( jkxBot &state, const jkxMultiplayerPlayer &self, const idDict &profile, idPlayer *enemy,
+						  int weapon, float distance ) {
+	const bool academy = self.GetGameTitle( ) == jkx::GAME_JK3;
+
+	const bool huntMaster	= !academy && jkx::JediMasterMP( ) && !self.IsJediMasterMP( );
+	const bool strongMaster = huntMaster && enemy && static_cast<jkxMultiplayerPlayer *>( enemy )->IsJediMasterMP( ) &&
+							  enemy->health > 40 && ( weapon < 8 || weapon == 12 );
+	const int  decision		= jkx::BotRetreatMP(
+		academy, ( gameLocal.world->spawnArgs.GetInt( "bot_levelFlags" ) & 4 ) != 0,
+		gameLocal.gameType == GAME_CTF && enemy && enemy->IsFlagCarrier( ), huntMaster, strongMaster,
+		gameLocal.time < state.chickenWussCalculationTime, self.RageActiveMP( ),
+		gameLocal.time - self.BotState( ).electrifyTime,
+		jkx::BotIsAChickenWuss( self.health, weapon == 15 ? 12 : weapon, profile.GetBool( "saberspecialist" ),
+								enemy && enemy->GetCurrentWeapon( ) == 2, distance ) );
+	if ( decision == 1 && !huntMaster ) {
+		state.chickenWussCalculationTime = gameLocal.time + 10000;
 	}
-	if ( facing && distance < 300 && ranks.GetInt( "force_lightning_level" ) && energy > 50 &&
-		 ps.lightningReady <= now ) {
-		cmd.buttons |= BUTTON_FORCE_LIGHTNING;
-		return true;
-	}
-	if ( facing && distance < 256 && ranks.GetInt( "force_grip_level" ) && energy >= 30 && ps.gripReady <= now ) {
-		cmd.buttons |= BUTTON_FORCE_GRIP;
-		return true;
-	}
-	if ( now < state.nextForceTime ) {
-		return false;
-	}
-	int impulse = 0;
-	if ( facing && distance < 512 && ranks.GetInt( "force_mindtrick_level" ) && energy >= 20 &&
-		 !jkx::TrickActiveMP( ps.trickUntil, now ) ) {
-		impulse = 58;
-	} else if ( facing && ps.grippedUntil > now && ranks.GetInt( "force_push_level" ) && energy >= 20 ) {
-		impulse = 54;
-	} else if ( self.health < 25 && ranks.GetInt( "force_speed_level" ) && ps.speedUntil <= now && energy >= 50 ) {
-		impulse = 56;
-	} else if ( facing && distance < 256 && energy > 75 && ranks.GetInt( "force_pull_level" ) ) {
-		impulse = 55;
-	} else if ( jkx::BotMayHeal( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP, self.health,
-								 ranks.GetInt( "force_heal_level" ), energy, state.targetId != -1,
-								 jkxBotRoute::IsCamping( self.entityNumber ) ) ) {
-		impulse = 57;
-	}
-	if ( impulse && state.RequestImpulse( cmd, impulse ) ) {
-		state.nextForceTime = now + 1000;
-		return true;
-	}
-	return false;
+	return decision;
 }
 
 // BotIsAChickenWuss returns 2 during the direction hold. Keep the prior goal
@@ -245,24 +231,11 @@ static void GetIdealDestination( jkxBot &state, const jkxMultiplayerPlayer &self
 		state.seekCover				= false;
 		return;
 	}
-	const bool academy		= self.GetGameTitle( ) == jkx::GAME_JK3;
-	const int  distChange	= jkx::BotSeparationMP( weapon );
-	const bool huntMaster	= !academy && jkx::JediMasterMP( ) && !self.IsJediMasterMP( );
-	const bool strongMaster = huntMaster && static_cast<jkxMultiplayerPlayer *>( enemy )->IsJediMasterMP( ) &&
-							  enemy->health > 40 && ( weapon < 8 || weapon == 12 );
-	const int decision = jkx::BotRetreatMP( academy, ( gameLocal.world->spawnArgs.GetInt( "bot_levelFlags" ) & 4 ) != 0,
-											gameLocal.gameType == GAME_CTF && enemy->IsFlagCarrier( ), huntMaster,
-											strongMaster, gameLocal.time < state.chickenWussCalculationTime,
-											self.RageActiveMP( ), gameLocal.time - self.BotState( ).electrifyTime,
-											jkx::BotIsAChickenWuss( self.health, weapon == 15 ? 12 : weapon,
-																	profile.GetBool( "saberspecialist" ),
-																	enemy->GetCurrentWeapon( ) == 2, distance ) );
-	const bool holding = decision == 2;
-	const bool retreat = decision == 1;
-	state.retreatToItem = jkx::RetreatToItem( state.retreatToItem, holding, retreat, distance, distChange );
-	if ( retreat && !huntMaster ) {
-		state.chickenWussCalculationTime = gameLocal.time + 10000;
-	}
+	const int  distChange		= jkx::BotSeparationMP( weapon );
+	const int  decision			= BotRetreatDecisionMP( state, self, profile, enemy, weapon, distance );
+	const bool holding			= decision == 2;
+	const bool retreat			= decision == 1;
+	state.retreatToItem			= jkx::RetreatToItem( state.retreatToItem, holding, retreat, distance, distChange );
 	state.runningToEscapeThreat = holding || retreat;
 	if ( distance < distChange || ( !holding && retreat ) ) {
 		state.seekCover = true;
@@ -270,7 +243,6 @@ static void GetIdealDestination( jkxBot &state, const jkxMultiplayerPlayer &self
 		state.seekCover = false;
 	}
 }
-
 
 // Retail traces around the player origin 24 units above the soles. Native actors
 // use the soles as their origin, so the same 56-unit hull starts at zero.
@@ -302,49 +274,133 @@ static bool MeleeCombatHandling( jkxMultiplayerPlayer &self, jkxBot &state, cons
 		   jkx::BotMeleeFootingMP( mine, middle, theirs );
 }
 
-static bool SaberCombatHandlingJK3( jkxMultiplayerPlayer &self, jkxBot &state, const idPlayer &enemy, float distance,
-									usercmd_t &cmd ) {
-	const int now	= gameLocal.time;
-	const int style = self.SaberStyle( );
+static jkxSaberMoveController *BotSaberMoves( const idPlayer &actor ) {
+	if ( actor.GetCurrentWeapon( ) != 2 || !actor.weapon || !actor.weapon->IsType( jkxWeaponSaber::Type ) ) {
+		return NULL;
+	}
+	return &static_cast<jkxWeaponSaber *>( actor.weapon )->HeldMoves( );
+}
+
+static void SaberCombatHandling( jkxMultiplayerPlayer &self, jkxBot &state, const idPlayer &enemy, float distance,
+								 usercmd_t &cmd ) {
+	const int	 now	= gameLocal.time;
+	const idVec3 origin = self.GetPhysics( )->GetOrigin( );
+	const idVec3 target = enemy.GetPhysics( )->GetOrigin( );
+	const bool	 level	= MeleeCombatHandling( self, state, enemy, distance );
+	if ( distance >= 80 ) {
+		state.strafe = 0;
+	}
+	if ( !level ) {
+		if ( distance <= 56 ) {
+			state.saberDefending = false;
+			cmd.buttons |= BUTTON_ATTACK;
+		}
+		return;
+	}
+	if ( target.z > origin.z + 32 && !enemy.GetPhysics( )->HasGroundContacts( ) ) {
+		state.saberJumpUntil = now + 100;
+	}
+	if ( state.saberDefendDecideTime < now ) {
+		state.saberDefending		= !state.saberDefending;
+		state.saberDefendDecideTime = now + 500 + gameLocal.random.RandomInt( 1501 );
+		if ( bot_debug.GetInteger( ) ) {
+			gameLocal.Printf( "JKX_BOT_DEFEND slot=%d time=%d active=%d until=%d\n", self.entityNumber, now,
+							  state.saberDefending, state.saberDefendDecideTime );
+		}
+	}
+	state.saberMove = true;
+	state.saberGoal = target;
+	if ( distance < 54 ) {
+		state.saberGoal	  = origin;
+		state.saberBFTime = 0;
+	}
+	const bool					  academy = self.GetGameTitle( ) == jkx::GAME_JK3;
+	const jkxSaberMoveController *moves	  = academy ? BotSaberMoves( enemy ) : NULL;
+	const jkx::saberMoveName_t	  move	  = moves ? moves->Current( ) : jkx::LS_NONE;
+	const bool					  spin	  = move == jkx::LS_SPINATTACK || move == jkx::LS_SPINATTACK_DUAL ||
+											move == jkx::LS_DUAL_SPIN_PROTECT || move == jkx::LS_STAFF_SOULCAL ||
+											( move >= jkx::LS_A1_SPECIAL && move <= jkx::LS_A3_SPECIAL );
+	const bool					  saber	  = enemy.GetCurrentWeapon( ) == 2;
+	if ( jkx::BotSaberPauseMP( jkx::SaberSpecialContactJK3MP( move ), distance, now, state.saberBFTime,
+							   state.saberBTime, state.saberStillUntil, state.saberSTime ) ) {
+		state.saberStillUntil = now + 500 + gameLocal.random.RandomInt( 501 );
+		state.saberSTime	  = now + 1200 + gameLocal.random.RandomInt( 601 );
+		return;
+	}
+	const int roll = saber && distance < 80 ? 1 + gameLocal.random.RandomInt( 10 ) : 10;
+	if ( jkx::BotSaberBackMP( saber, distance, roll, now, state.saberBFTime, state.saberBTime, spin ) ) {
+		if ( state.saberBTime < now ) {
+			state.saberBFTime = now + 900 + gameLocal.random.RandomInt( 401 );
+			state.saberBTime  = now + 300 + gameLocal.random.RandomInt( 401 );
+		}
+		idVec3 away = origin - target;
+		away.Normalize( );
+		const int stop = jkx::BotSaberBackDistanceMP( academy, spin );
+		for ( int i = academy ? 0 : 64; i <= stop; i += 64 ) {
+			state.saberGoal = origin + away * i;
+			// Don't back off a ledge. Trace from the Raven origin above the soles.
+			const idVec3 start = state.saberGoal + idVec3( 0, 0, 24 );
+			trace_t		 trace;
+			gameLocal.TracePoint( &self, trace, start, start - idVec3( 0, 0, 64 ), MASK_SOLID, &self );
+			if ( trace.fraction == 1 ) {
+				state.saberGoal = target;
+				break;
+			}
+		}
+	} else if ( saber && distance >= 75 ) {
+		state.saberBFTime = now + 700 + gameLocal.random.RandomInt( 601 );
+		state.saberBTime  = 0;
+	}
+}
+
+static void BotSaberCombatMP( jkxMultiplayerPlayer &self, jkxBot &state, const idPlayer &enemy, usercmd_t &cmd ) {
+	const int now = gameLocal.time;
 	if ( state.saberPowerTime < now ) {
+		// Avoid using strong attacks constantly against healthy opponents.
 		state.saberPower	 = gameLocal.random.RandomInt( 10 ) < 5;
 		state.saberPowerTime = now + 3000 + gameLocal.random.RandomInt( 12001 );
 	}
-	if ( jkx::BotCycleSaberJK3( style, self.spawnArgs.GetInt( "saber_offense" ), enemy.health, state.saberPower ) ) {
+	if ( jkx::BotCycleSaberMP( self.SaberStyle( ), self.ForceRank( "saber_offense" ), enemy.health,
+							   state.saberPower ) ) {
 		state.RequestImpulse( cmd, jkx::saberAttackCycleImpulse );
 	}
-	if ( distance > 128 ) {
-		return false;
+	const float distance = state.enemyDistance;
+	if ( distance <= 128 ) {
+		SaberCombatHandling( self, state, enemy, distance, cmd );
+		return;
 	}
-	if ( state.nextStrafeTime < now ) {
-		state.meleeStrafeDir = !state.meleeStrafeDir;
-		state.nextStrafeTime = now + 500 + gameLocal.random.RandomInt( 1301 );
+	const bool flying = self.BotState( ).flight.rank != 0;
+	if ( !jkx::BotCanThrowMP( self.SaberStyle( ), distance, flying, now, state.saberThrowTime ) ) {
+		return;
 	}
-	if ( distance < 80 ) {
-		state.strafe = state.meleeStrafeDir ? 127 : -127;
+	const idAngles toEnemy =
+		( enemy.GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 ) - self.GetEyePosition( ) ).ToAngles( );
+	const bool facing = idMath::Fabs( idMath::AngleDelta( toEnemy.yaw, self.viewAngles.yaw ) ) <= 15 &&
+						idMath::Fabs( idMath::AngleDelta( toEnemy.pitch, self.viewAngles.pitch ) ) <= 15;
+	if ( flying || ( self.ForceRank( "saber_throw" ) && facing ) ) {
+		cmd.buttons &= ~BUTTON_ATTACK;
+		cmd.buttons |= BUTTON_ZOOM;
 	}
-	const idVec3 origin	   = self.GetPhysics( )->GetOrigin( );
-	const idVec3 target	   = enemy.GetPhysics( )->GetOrigin( );
-	idVec3		 direction = target - origin;
-	direction.Normalize( );
-	int mine;
-	int theirs;
-	int middle;
-	if ( SaberFloor( self, target, theirs ) && SaberFloor( self, origin, mine ) && mine == theirs &&
-		 SaberFloor( self, origin + direction * ( distance * 0.5f ), middle ) && middle == mine ) {
-		if ( state.saberDefendDecideTime < now ) {
-			state.saberDefending		= !state.saberDefending;
-			state.saberDefendDecideTime = now + 500 + gameLocal.random.RandomInt( 1501 );
-			if ( bot_debug.GetInteger( ) ) {
-				gameLocal.Printf( "JKX_BOT_DEFEND slot=%d time=%d active=%d until=%d\n", self.entityNumber, now,
-								  state.saberDefending, state.saberDefendDecideTime );
-			}
-		}
-	} else if ( distance <= 56 ) {
-		state.saberDefending = false;
-		return true;
+}
+
+void jkxBot::SaberInputMP( jkxMultiplayerPlayer &self, usercmd_t &cmd ) {
+	if ( self.GetCurrentWeapon( ) != 2 || botChallengingTime > gameLocal.time ) {
+		return;
 	}
-	return false;
+	const jkxSaberMoveController *moves	 = BotSaberMoves( self );
+	const bool					  locked = moves && moves->Paired( );
+	idEntityPtr<idPlayer>		  target;
+	idPlayer					 *enemy = targetId != -1 && target.SetSpawnId( targetId ) ? target.GetEntity( ) : NULL;
+	const bool					  retrieve = self.GetGameTitle( ) == jkx::GAME_JK3 && self.BotState( ).flight.rank &&
+											 !self.spawnArgs.GetBool( "saber_active", "1" );
+	if ( retrieve || jkx::BotSaberAttackMP( ( cmd.buttons & BUTTON_ATTACK ) != 0, saberDefending,
+											enemy ? enemy->GetCurrentWeapon( ) : -1, locked,
+											locked ? gameLocal.random.RandomInt( 10 ) : 0 ) ) {
+		cmd.buttons |= BUTTON_ATTACK;
+		cmd.buttons &= ~BUTTON_ZOOM;
+	} else {
+		cmd.buttons &= ~BUTTON_ATTACK;
+	}
 }
 
 static int BotChargeButtonMP( const jkxMultiplayerPlayer &self ) {
@@ -387,21 +443,23 @@ bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, f
 	idPlayer   *previous	  = state.targetId != -1 && last.SetSpawnId( state.targetId ) ? last.GetEntity( ) : NULL;
 	const float priorDistance = previous ? state.enemyDistance : idMath::INFINITY;
 	idVec3		aim;
-	jkxMultiplayerPlayer *enemy	   = jkxBotCombat::ScanForEnemies( self, state, reaction, aim );
-	const float			  distance = enemy ? ( aim - self.GetEyePosition( ) ).Length( ) : idMath::INFINITY;
-	const int			  weapon   = self.GetCurrentWeapon( );
-	const int			  fallback = BotTryAnotherWeapon( self, weapon );
-	const int			  trap	   = fallback < 0 ? TrapWeaponMP( self, state, cmd ) : 0;
-	const int desired = fallback >= 0 ? fallback
-						: trap		  ? trap
-									  : jkxBotCombat::BotSelectIdealWeapon( self, profile, previous, priorDistance );
+	jkxMultiplayerPlayer *enemy = jkxBotCombat::ScanForEnemies( self, state, reaction, aim );
+	if ( BotAcceptDuelJK3MP( self, state, enemy, cmd ) ) {
+		state.typing = false;
+		return true;
+	}
+	const float distance = enemy ? ( aim - self.GetEyePosition( ) ).Length( ) : idMath::INFINITY;
+	const int	weapon	 = self.GetCurrentWeapon( );
+	const int	fallback = BotTryAnotherWeapon( self, weapon );
+	const int	trap	 = fallback < 0 ? TrapWeaponMP( self, state, cmd ) : 0;
+	const int	desired	 = fallback >= 0 ? fallback
+						   : trap		 ? trap
+										 : jkxBotCombat::BotSelectIdealWeapon( self, profile, previous, priorDistance );
 	if ( bot_debug.GetInteger( ) && now >= state.nextDecisionReport ) {
 		gameLocal.Printf( "JKX_BOT_COMMAND slot=%d frame=%d weapon=%d desired=%d target=%d\n", self.entityNumber,
 						  gameLocal.framenum, weapon, desired, enemy ? enemy->entityNumber : -1 );
 		state.nextDecisionReport = now + 1000;
 	}
-	state.meleeApproach = false;
-	state.strafe		= 0;
 	UseInventoryItem( self, state, enemy != NULL, cmd );
 	if ( desired >= 0 && weapon != desired && self.GetIdealWeapon( ) != desired &&
 		 state.RequestImpulse( cmd, jkx::ArenaWeaponImpulse( desired ) ) ) {
@@ -420,10 +478,19 @@ bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, f
 	if ( TrapAttackMP( self, state, cmd ) ) {
 		return state.enemyVisible;
 	}
+	UseForce( self, state, enemy, cmd );
 	if ( self.BotState( ).flight.rank ) {
 		state.saberThrowTime = now + 4000 + gameLocal.random.RandomInt( 6001 );
 	}
 
+	// Both releases run saber movement and throws independently of the
+	// visible target reaction gate that authorizes ordinary attack.
+	if ( weapon == 2 && state.targetId != -1 ) {
+		idEntityPtr<idPlayer> target;
+		if ( target.SetSpawnId( state.targetId ) && target.GetEntity( ) ) {
+			BotSaberCombatMP( self, state, *target.GetEntity( ), cmd );
+		}
+	}
 	if ( !enemy ) {
 		if ( state.targetId != -1 && jkx::BotReactionReadyMP( now, state.timeToReact, state.enemySeenTime ) ) {
 			// Keep a charged shot while searching the last sighting, without tracking through cover.
@@ -437,7 +504,6 @@ bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, f
 				return true;
 			}
 		}
-		UseForce( self, state, false, distance, cmd );
 		return false;
 	}
 	if ( profile.GetFloat( "accuracy", "10" ) / level <= 8 ) {
@@ -446,13 +512,8 @@ bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, f
 	idAngles goal = ( aim - self.GetEyePosition( ) ).ToAngles( );
 	BotAimOffsetGoalAngles( state, self, *enemy, profile, level, goal );
 	BotChangeViewAngles( state, self, profile, level, goal, angles, cmd );
-	const bool	ready	= jkx::BotReactionReadyMP( now, state.timeToReact, state.enemySeenTime );
-	const float error = Max( idMath::Fabs( idMath::AngleDelta( goal.yaw, angles.yaw ) ),
-							 idMath::Fabs( idMath::AngleDelta( goal.pitch, angles.pitch ) ) );
-	const bool	academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-	const bool	closeStrike =
-		ready && academy && weapon == 2 && desired == 2 && SaberCombatHandlingJK3( self, state, *enemy, distance, cmd );
-	if ( !ready || UseForce( self, state, error <= 25, distance, cmd ) ) {
+	const bool ready = jkx::BotReactionReadyMP( now, state.timeToReact, state.enemySeenTime );
+	if ( !ready ) {
 		return true;
 	}
 	if ( weapon == desired && jkx::BotMeleeMP( weapon ) ) {
@@ -462,22 +523,9 @@ bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, f
 		}
 		return true;
 	}
-	if ( weapon == desired && weapon == 2 ) {
-		if ( !academy && distance < 80 ) {
-			MeleeCombatHandling( self, state, *enemy, distance );
-		}
-		const bool defend =
-			academy && weapon == 2 && state.saberDefending && jkx::BotWeaponBlockableJK3( enemy->GetCurrentWeapon( ) );
-		const bool flying = self.BotState( ).flight.rank != 0;
-		const bool canThrow =
-			academy ? jkx::BotCanThrowJK3( self.SaberStyle( ), distance, flying, now, state.saberThrowTime )
-					: distance > 128 && distance < 800 && ( flying ? distance > 300 : now >= state.saberThrowTime );
-		if ( !defend && ( closeStrike || distance <= 128 ) ) {
+	if ( weapon == 2 ) {
+		if ( distance <= 128 ) {
 			cmd.buttons |= BUTTON_ATTACK;
-		} else if ( weapon == 2 && canThrow &&
-					( flying || ( error <= 15 && self.spawnArgs.GetInt( "saber_throw" ) &&
-								  self.BotState( ).forcePower >= 20 ) ) ) {
-			cmd.buttons |= BUTTON_ZOOM;
 		}
 		return true;
 	}
@@ -519,7 +567,12 @@ void jkxBot::CheckForFriendInLOF( jkxMultiplayerPlayer &self, usercmd_t &cmd ) {
 		return;
 	}
 	if ( firing ) {
-		cmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM | BUTTON_FORCE_GRIP | BUTTON_FORCE_LIGHTNING );
+		cmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+		if ( forceHostile ) {
+			cmd.buttons &= ~BUTTON_FORCE;
+			forceSelection = -1;
+			forceHostile   = false;
+		}
 		if ( primary ) {
 			cmd.buttons |= BUTTON_ATTACK;
 		} else if ( alternate ) {
@@ -530,15 +583,15 @@ void jkxBot::CheckForFriendInLOF( jkxMultiplayerPlayer &self, usercmd_t &cmd ) {
 							  other->entityNumber, gameLocal.framenum, held != 0 );
 		}
 	}
-	if ( !ally || !gameLocal.IsTeamGame( ) || gameLocal.time < nextForceTime ||
-		 ( cmd.buttons & ( BUTTON_FORCE_GRIP | BUTTON_FORCE_LIGHTNING ) ) ) {
+	if ( forceSelection >= 0 || !BotForceEnabled( ) ) {
 		return;
 	}
 	const int power =
 		jkx::BotTeamPowerJK3( other->health, static_cast<jkxMultiplayerPlayer *>( other )->BotState( ).forcePower,
-							  self.BotState( ).forcePower, self.spawnArgs.GetInt( "force_team_heal_level" ),
-							  self.spawnArgs.GetInt( "force_team_force_level" ) );
-	if ( power && RequestImpulse( cmd, power ) ) {
-		nextForceTime = gameLocal.time + 1000;
+							  self.BotState( ).forcePower, self.ForceRank( "force_team_heal_level" ),
+							  self.ForceRank( "force_team_force_level" ) );
+	if ( power ) {
+		forceSelection = power == jkx::teamHealImpulse ? jkx::forceLoadout_t::TeamHeal : jkx::forceLoadout_t::TeamForce;
+		cmd.buttons |= BUTTON_FORCE;
 	}
 }

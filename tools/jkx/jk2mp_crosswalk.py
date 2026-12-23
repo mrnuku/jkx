@@ -13,6 +13,7 @@ RULES = Path(__file__).with_suffix(".txt")
 STATES = dict(D="Decision", P="Partial", N="Native", M="Missing", U="Open", X="Inactive")
 OWNERS = {
     "mgr": "bots/Bot.cpp", "conv": "../tools/q3converter/Q3Convert.cpp",
+    "camp": "jkx/mp/ai/BotCamp.h", "blade": "jkx/mp/ai/BotSaber.h",
     "aim": "jkx/mp/ai/BotAim.inl", "traps": "jkx/mp/ai/BotTraps.inl",
     "ai": "jkx/mp/ai/Bot.cpp", "persona": "jkx/jk2mp/ai/BotPersonality.cpp",
     "route": "jkx/jk2mp/BotRoute.cpp", "combat": "jkx/jk2mp/ai/BotCombat.cpp",

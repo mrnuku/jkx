@@ -406,7 +406,7 @@ PassWayCheck P tactics.PassWayCheck Tests the next point's direction and rank ab
 TotalTrailDistance D route.TotalTrailDistance Sums successive lengths and rejects travel against one-way flags.
 CheckForShorterRoutes P route.CheckForShorterRoutes Tests directed links and improvement relative to the remaining trail. Native path acceptance required.
 WPConstantRoutine P route.UpdateDestination Visibility, travel deadlines, duck flags and mover waits feed native commands. Force jump preparation remains partial.
-BotCTFGuardDuty M - Deferred flag defense.
+BotCTFGuardDuty D camp.BotCTFGuardDuty Defender duty admits marked camps independently of the retreat decision.
 WPTouchRoutine P route.UpdateDestination Touch advances ordered or shortcut legs and requests ordinary jumps. UpdateCamp owns stance, aim and duration. EscapeHazard interrupts route selection before native steering.
 MoveTowardIdealAngles U - No verified FFA equivalent assigned.
 BotTrace_Strafe U - No verified FFA equivalent assigned.
@@ -436,7 +436,7 @@ Saga_DefendFromAttackers U - No verified FFA equivalent assigned.
 Saga_CountDefenders U - No verified FFA equivalent assigned.
 Saga_CountTeammates U - No verified FFA equivalent assigned.
 SagaTakesPriority U - No verified FFA equivalent assigned.
-JMTakesPriority U - No verified FFA equivalent assigned.
+JMTakesPriority D route.JMTakesPriority Seek the holder or a loose saber in this instance before resuming ordinary pursuit.
 BotHasAssociated P route.BotHasAssociated Filters hidden items, ownership and ammo. Item thresholds need comparison.
 GetBestIdleGoal P route.GetBestIdleGoal Scores eligible items against trail cost. Camper type 2 skips random roaming. Native fallback selection differs.
 GetIdealDestination P ai.GetIdealDestination Preserve item retreat during the direction hold across brief occlusion and crossing 400 units. Hazard escape remains open.
@@ -446,7 +446,7 @@ BotDoTeamplayAI U - No verified FFA equivalent assigned.
 CommanderBotTeamplayAI U - No verified FFA equivalent assigned.
 CommanderBotAI U - No verified FFA equivalent assigned.
 MeleeCombatHandling D ai.MeleeCombatHandling Compare endpoint and midpoint hull floor heights before direct approach.
-SaberCombatHandling P ai.StandardBotAI Player controller owns contact and playback. Bot distance and throw requests are partial.
+SaberCombatHandling D ai.SaberCombatHandling Footing, timed guard, spacing, jump and retreat decisions feed player commands.
 BotWeaponCanLead D tactics.BotWeaponCanLead Per-slot factors selected for supported weapons. Zero disables lead.
 BotAimLeading D aim.BotAimLeading Lead along normalized velocity with a capped component sum.
 BotAimOffsetGoalAngles D aim.BotAimOffsetGoalAngles Delay sampled spread by one frame and account for trick, movement and revenge.
@@ -473,7 +473,7 @@ CTFFlagMovement U - No verified FFA equivalent assigned.
 BotCheckDetPacks D traps.BotCheckDetPacks Check first owned charge, relative safety and enemy trace before detonation.
 BotUseInventoryItem D ai.UseInventoryItem Prefer medpac, seeker, sentry then retreat shield before the use draw.
 BotSurfaceNear D traps.BotSurfaceNear Forward 64-unit solid trace gates planting.
-BotWeaponBlockable U - No verified FFA equivalent assigned.
+BotWeaponBlockable D blade.BotWeaponBlockableMP Suppress primary attack while defending against a blockable weapon.
 StandardBotAI P ai.StandardBotAI FFA combat and navigation have one tactical owner. Other modes deferred.
 BotAIStartFrame N mgr.Think@2 Native server invokes active bots per frame.
 BotAISetup N mgr.Init@2 Native manager lifetime.

@@ -2,6 +2,7 @@
 #include "../../mp/Modifiers.h"
 #include "Jump.h"
 #include "ai/BotHearing.h"
+#include "ai/Bot.h"
 #include "../../Weapon.h"
 #include "../../ai/AI.h"
 #include "../ai/NPC.h"
@@ -8050,7 +8051,12 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 	// Userinfo can change between the original command and its replay.
 	// Keep only the choice. Corrected reserve can change which command
 	// first qualifies for the press, including during consecutive rewinds.
-	if ( !replay && ( cmd.buttons & BUTTON_FORCE ) ) {
+	const bool bot =
+		gameLocal.isServer && entityNumber >= 0 && entityNumber < MAX_CLIENTS && botManager.IsBot( entityNumber );
+	if ( !replay && ( cmd.buttons & BUTTON_FORCE ) && bot && jkxBot::UsesArenaCommands( ) ) {
+		// EA_ForcePower selects on the server for this command only.
+		sample.forceSelection = jkxBot::ForClient( entityNumber ).forceSelection;
+	} else if ( !replay && ( cmd.buttons & BUTTON_FORCE ) ) {
 		const idDict *info		= GetUserInfo( );
 		const char	 *selection = IsLocalClient( ) ? cvarSystem->GetCVarString( "selectedForcePower" )
 								  : info		   ? info->GetString( "selectedForcePower", "push" )
@@ -8086,8 +8092,6 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 	const bool available = selected && selected->impulse >= 0 &&
 						   jkx::SpecificPowerAvailableMP( academy, power, ForceRank( selected->powerLevelKey ),
 														  predicted.forcePower, active );
-	const bool bot =
-		gameLocal.isServer && entityNumber >= 0 && entityNumber < MAX_CLIENTS && botManager.IsBot( entityNumber );
 	const bool cast	   = jkx::SpecificPowerPressMP( academy, bot, power, available, forceButtonNeedRelease );
 	sample.needRelease = forceButtonNeedRelease;
 	if ( cast && selected ) {
