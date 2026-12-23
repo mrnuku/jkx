@@ -309,6 +309,12 @@ static void VehicleShot( const idStr &key, const idDict &fields, int scale, cons
 }
 
 // G_VehicleBoard starts one positional loop and an independent boarding cue.
+// The declaration lexer treats a dash as subtraction even in path names.
+// Preserve the retail key (including X-wing and TIE variants) as one token.
+static idStr VehicleDeclName( const idStr &name ) {
+	return name.Find( '-' ) < 0 ? name : idStr( "\"" ) + name + "\"";
+}
+
 // A profile may reuse a sample, but loop and one-shot shader identities differ.
 static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &sounds, idStr &actor,
 						   const char *prefix = "jk3/mounts/", bool exportSounds = true ) {
@@ -363,11 +369,11 @@ static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &see
 		const bool	loop   = flight || fire || !idStr::Icmp( key, "soundLoop" );
 		const idStr shader = idStr( prefix ) + stem + ( loop ? "_loop" : "_once" );
 		if ( exportSounds && !seen.FindKey( shader ) ) {
-			sounds += shader + "\n{\n";
+			sounds += VehicleDeclName( shader ) + "\n{\n";
 			if ( loop ) {
 				sounds += "looping\n";
 			}
-			sounds += sample + "\n}\n";
+			sounds += VehicleDeclName( sample ) + "\n}\n";
 			seen.Set( shader, sample );
 		}
 		actor += va( "\"snd_%s\" \"%s\"\n", flight ? "fly" : key, shader.c_str( ) );
@@ -422,7 +428,8 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 	if ( radius <= 0 || height <= 0 || !idGameDirPolicy::IsPortableSegment( model ) ) {
 		return false;
 	}
-	output += "entityDef jk3_vehicle_" + key + " {\n\"inherit\" \"jk3_vehicle_profile_" + key + "\"\n";
+	output += "entityDef " + VehicleDeclName( "jk3_vehicle_" + key ) + " {\n\"inherit\" \"jk3_vehicle_profile_" + key +
+			  "\"\n";
 	if ( !type.Icmp( "VH_SPEEDER" ) ) {
 		output += "\"use_aas\" \"aas_swoop\"\n";
 	}
@@ -464,7 +471,7 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 	}
 	output += "}\n\n";
 	if ( damage > 0 && range > 0.0f ) {
-		output += "entityDef mount_explosion_" + key + " {\n";
+		output += "entityDef " + VehicleDeclName( "mount_explosion_" + key ) + " {\n";
 		output += "\"inherit\" \"emplaced_splash\"\n\"arenaSplash\" \"1\"\n\"fixedBurst\" \"1\"\n";
 		output += va( "\"damage\" \"%d\"\n\"radius\" \"%g\"\n}\n\n", damage, range );
 	}
@@ -558,7 +565,7 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 				}
 			}
 			const idStr prefix = equipment ? "jk3_vehicle_weapon_" : "jk3_vehicle_profile_";
-			output += "entityDef " + prefix + key + " {\n\t\"sourceBlock\" \"" + block + "\"\n";
+			output += "entityDef " + VehicleDeclName( prefix + key ) + " {\n\t\"sourceBlock\" \"" + block + "\"\n";
 			for ( int j = 0; j < fields.GetNumKeyVals( ); ++j ) {
 				const idKeyValue *field = fields.GetKeyVal( j );
 				output += "\t\"veh_" + field->GetKey( ) + "\" \"" + field->GetValue( ) + "\"\n";
