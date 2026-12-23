@@ -81,10 +81,19 @@ void jkxArenaEmplaced::Event_Use( idEntity *activator ) {
 	const float	 z		  = -toGun.z;
 	const float	 distance = toGun.Normalize( );
 	const idVec3 forward  = baseAngles.ToForward( );
-	const bool	 weaponBusy =
-		player.SaberBusy( ) ||
-		( player.weapon && ( !player.weapon->IsReady( ) || player.weapon->GetNextAttackTime( ) > gameLocal.time ) );
+	// Outcast checks weaponTime. A hidden first-person model on the
+	// dedicated server must not prevent an otherwise idle player mounting.
+	const bool changing =
+		player.weapon && ( player.GetCurrentWeapon( ) != player.GetIdealWeapon( ) || player.weapon->IsLowering( ) );
+	const bool weaponBusy = player.SaberBusy( ) || changing || ( player.weapon && player.weapon->IsReloading( ) );
 	const bool handBusy = player.predicted.hand != jkx::handExtend_t::None;
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_MOUNT_CHECK slot=%d time=%d until=%d weaponBusy=%d handBusy=%d crouched=%d z=%.2f "
+						  "distance=%.2f facing=%.2f approach=%.2f\n",
+						  player.entityNumber, gameLocal.time, player.emplacedTime, int( weaponBusy ), int( handBusy ),
+						  int( player.IsCrouching( ) ), z, distance, player.viewAngles.ToForward( ) * forward,
+						  toGun * forward );
+	}
 	if ( !jkx::EmplacedUseMP( academy, gameLocal.time, player.emplacedTime, weaponBusy, handBusy, player.IsCrouching( ),
 							  z, distance, player.viewAngles.ToForward( ) * forward, toGun * forward ) ) {
 		// Raven emplaced_gun_use allows a technician facing the wrong way
