@@ -508,6 +508,7 @@ void jkxCeilingTurret::Fire( const idVec3 &muzzle, const idVec3 &forward ) {
 												 false ),
 						  muzzle, direction.ToMat3( ) );
 	++shots;
+	spawnArgs.SetInt( "lastShotTime", gameLocal.time );
 	if ( !idStr::Cmp( ai_debugActions.GetString( ), GetName( ) ) ) {
 		gameLocal.Printf( "TURRET_SHOT t=%d actor=%s direction=%s\n", gameLocal.time, GetName( ),
 						  direction.ToString( 4 ) );

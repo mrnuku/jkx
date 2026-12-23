@@ -33,8 +33,10 @@ private:
 
 	static s_channelType Channel( int index );
 	void FadeCurrent( );
-	bool Play( const char *name, int duration, int offset );
+	bool Play( const char *name, int duration, int offset, bool fullVolume = false );
 	bool PlayLoop( const char *cue, int duration, int offset, scoreState_t nextState );
+	int ActionEntry( const idDict &profile );
+	void UpdateScoreTail( const idDict &profile );
 	bool HostileThreat( const idPlayer &player ) const;
 	int PassedExit( const idDict &profile, const char *track ) const;
 	void UpdateOverride( bool silence );

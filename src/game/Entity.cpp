@@ -6583,7 +6583,7 @@ int idEntity::StartScriptSound( const char *soundName, int channel, int mode ) {
 											idStr::IcmpnPath( soundName, "sound/jk3/", 10 ) == 0 );
 	// Raven Q3_PlaySound / PlayIcarusSound completes a fast-forwarded voice
 	// immediately. A task waiting for it must not inherit the sample duration.
-	if ( convertedVoice && cvarSystem->GetCVarFloat( "timescale" ) > 1.0f ) {
+	if ( convertedVoice && ( gameLocal.skipCinematic || cvarSystem->GetCVarFloat( "timescale" ) > 1.0f ) ) {
 		return 0;
 	}
 	const s_channelType soundChannel = static_cast<s_channelType>( channel );

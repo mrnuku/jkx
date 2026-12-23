@@ -52,6 +52,7 @@ public:
 
 	bool CanGuardHeldBlade( ) const;
 	bool SaberInFlight( ) const;
+	bool WeaponBusy( ) const;
 	static bool KnocksAwayFlyingBlade( const idEntity *actor, bool academy );
 	void KnockAwayThrow( const idEntity &defender );
 	static bool DeflectThrownHilt( idEntity *hit, const idVec3 &position, const idActor *owner = NULL );
@@ -265,7 +266,6 @@ private:
 	idAnimatedEntity *OffhandHilt( ) const;
 	jkxSaberPresentation secondBlade;
 	void AdjustSaberAnimLevel( int requested );
-	bool WeaponBusy( ) const;
 	void CheckDecreaseSaberAnimLevel( bool attacking );
 	void RateNewEnemy( const idEntity *target );
 	jkx::saberMoveName_t SaberAttackForMovement( );

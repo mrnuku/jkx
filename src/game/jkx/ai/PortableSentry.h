@@ -18,6 +18,14 @@ public:
 	void Restore( idRestoreGame *savefile );
 	void KnockDown( );
 
+	idEntity *CurrentEnemy( ) const {
+		return enemy.GetEntity( );
+	}
+
+	int AttackDebounceTime( ) const {
+		return attackDebounce;
+	}
+
 	int Ammo( ) const {
 		return count;
 	}

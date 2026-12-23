@@ -1,6 +1,14 @@
 #include "../../../Game_local.h"
 #include "Score.h"
+#include "ScoreTiming.h"
 #include "../../ai/AlertEvents.h"
+#include "../../../ai/AI_Manager.h"
+#include "../../ai/CeilingTurret.h"
+#include "../../ai/PortableSentry.h"
+#include "../../ai/Jedi.h"
+#include "../../weapon/WeaponFire.h"
+#include "../../weapon/SaberBlade.h"
+#include "ScoreThreat.h"
 
 
 /*
@@ -9,7 +17,6 @@
 */
 const char *const SCORE_NAME = "music_controller";
 const int		  SCORE_POLL = 100;
-const int		  SCORE_FADE = 1000;
 
 
 const char *const SCORE_STATES[] = { "start",	 "explore", "action",		"transition", "silence",
@@ -181,13 +188,13 @@ s_channelType jkxScore::Channel( int index ) {
 
 void jkxScore::FadeCurrent( ) {
 	idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, GetSoundEmitter( ) );
-	if ( emitter != NULL && emitter->CurrentlyPlaying( Channel( channel ) ) ) {
-		emitter->FadeSound( Channel( channel ), -60.0f, 1.0f );
-		stopTimes[ channel ] = gameLocal.time + SCORE_FADE;
+	if ( emitter != NULL && !stopTimes[ channel ] && emitter->CurrentlyPlaying( Channel( channel ) ) ) {
+		emitter->FadeSound( Channel( channel ), DB_SILENCE, MS2SEC( jkx::SCORE_CROSSFADE_MS ) );
+		stopTimes[ channel ] = gameLocal.time + jkx::SCORE_CROSSFADE_MS;
 	}
 }
 
-bool jkxScore::Play( const char *name, int duration, int offset ) {
+bool jkxScore::Play( const char *name, int duration, int offset, bool fullVolume ) {
 	const idSoundShader *shader = name[ 0 ] == '\0' ? NULL : declManager->FindSound( name, false );
 	if ( shader == NULL || shader->GetParms( )->volume <= 0.0f ) {
 		gameLocal.Warning( "JKX score cue is missing or silent: '%s'", name );
@@ -219,9 +226,9 @@ bool jkxScore::Play( const char *name, int duration, int offset ) {
 	FadeCurrent( );
 	channel					= nextChannel;
 	idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, GetSoundEmitter( ) );
-	if ( emitter != NULL ) {
-		emitter->FadeSound( Channel( channel ), -60.0f, 0.0f );
-		emitter->FadeSound( Channel( channel ), 0.0f, 1.0f );
+	if ( emitter != NULL && !fullVolume ) {
+		emitter->FadeSound( Channel( channel ), DB_SILENCE, 0.0f );
+		emitter->FadeSound( Channel( channel ), 0.0f, MS2SEC( jkx::SCORE_CROSSFADE_MS ) );
 	}
 	spawnArgs.Set( "music_playing", name );
 	if ( cvarSystem->GetCVarBool( "developer" ) ) {
@@ -232,7 +239,7 @@ bool jkxScore::Play( const char *name, int duration, int offset ) {
 }
 
 bool jkxScore::PlayLoop( const char *cue, int duration, int offset, scoreState_t nextState ) {
-	if ( !Play( cue, duration, offset ) ) {
+	if ( !Play( cue, duration, offset, jkx::ScoreStartsFull( state, nextState ) ) ) {
 		return false;
 	}
 	state		  = nextState;
@@ -242,21 +249,93 @@ bool jkxScore::PlayLoop( const char *cue, int duration, int offset, scoreState_t
 	return true;
 }
 
+static bool MusicSightSP( const idPlayer &player, idEntity &target, const idVec3 &spot ) {
+	// G_ClearLOS permits three breakable glass obstructions.
+	idVec3			start  = player.GetEyePosition( );
+	const idEntity *ignore = &player;
+	for ( int pane = 0; pane <= 3; ++pane ) {
+		trace_t trace;
+		gameLocal.TracePoint( &player, trace, start, spot, MASK_OPAQUE, ignore );
+		if ( trace.fraction == 1 || gameLocal.GetTraceEntity( trace ) == &target ) {
+			return true;
+		}
+		ignore = gameLocal.GetTraceEntity( trace );
+		if ( !ignore || !ignore->spawnArgs.GetBool( "breakable_glass" ) ) {
+			break;
+		}
+		start = trace.endpos;
+	}
+	return false;
+}
+
 bool jkxScore::HostileThreat( const idPlayer &player ) const {
-	const idVec3 center = player.GetPhysics( )->GetOrigin( );
-	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL; entity = entity->spawnNode.Next( ) ) {
-		if ( !entity->IsType( idAI::GetClassType( ) ) || entity->health <= 0 || entity->IsHidden( ) ||
-			 entity->spawnArgs.GetInt( "team" ) != 1 || entity->spawnArgs.GetBool( "cinematic" ) ||
-			 entity->spawnArgs.GetBool( "no_npc_shots" ) || entity->spawnArgs.GetBool( "no_ranged_fire" ) ||
-			 ( entity->GetPhysics( )->GetOrigin( ) - center ).LengthSqr( ) > 2048.0f * 2048.0f ||
+	const idVec3   center = jkx::OutcastActorOrigin( player );
+	const idBounds region = idBounds( center ).Expand( 2048.f );
+	const int	   now	  = gameLocal.time;
+	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity; entity = entity->spawnNode.Next( ) ) {
+		if ( entity->health <= 0 || entity->IsHidden( ) ||
+			 !region.IntersectsBounds( entity->GetPhysics( )->GetAbsBounds( ) ) ) {
+			continue;
+		}
+		const idEntity *enemy;
+		int				entTeam;
+		bool			busy;
+		bool			confused	  = false;
+		bool			inactiveSaber = false;
+		int				lastShotTime  = 0;
+		idActor		   *actor		  = NULL;
+		if ( entity->IsType( jkxNPC::Type ) ) {
+			jkxNPC			   &npc	   = *static_cast<jkxNPC *>( entity );
+			const jkx::weapon_t weapon = jkxWeaponFire::Equipped( npc );
+			if ( weapon == jkx::weapon_t::WP_NONE ||
+				 !idStr::Icmp( npc.spawnArgs.GetString( "behavior" ), "bs_cinematic" ) ) {
+				continue;
+			}
+			actor		 = &npc;
+			enemy		 = npc.GetEnemy( );
+			entTeam		 = npc.team;
+			confused	 = npc.spawnArgs.GetInt( "mind_trick_until" ) >= now;
+			lastShotTime = npc.lastAttackTime;
+			if ( weapon == jkx::weapon_t::WP_SABER && npc.IsType( jkxJedi::Type ) ) {
+				busy		  = static_cast<jkxJedi &>( npc ).WeaponBusy( );
+				inactiveSaber = !npc.spawnArgs.GetBool( "saber_active", "1" );
+			} else {
+				const char *attack = npc.spawnArgs.GetString( "weapon_attack", jkxWeaponFire::AttackName( weapon ) );
+				busy			   = *attack && npc.spawnArgs.GetInt( va( "weapon_next_%s", attack ) ) > now;
+			}
+		} else if ( entity->IsType( jkxCeilingTurret::Type ) ) {
+			const jkxCeilingTurret &gun = *static_cast<jkxCeilingTurret *>( entity );
+			enemy						= gun.CurrentEnemy( );
+			entTeam						= gun.ProtectedTeam( );
+			busy						= gun.AttackDebounceTime( ) > now;
+			lastShotTime				= gun.spawnArgs.GetInt( "lastShotTime" );
+		} else if ( entity->IsType( jkxPortableSentry::Type ) ) {
+			const jkxPortableSentry &gun = *static_cast<jkxPortableSentry *>( entity );
+			enemy						 = gun.CurrentEnemy( );
+			entTeam		 = gun.Owner( ) ? gun.Owner( )->team : gun.spawnArgs.GetInt( "turret_protected_team", "-1" );
+			busy		 = gun.AttackDebounceTime( ) > now;
+			lastShotTime = gun.spawnArgs.GetInt( "lastShotTime" );
+		} else {
+			continue;
+		}
+		const bool attacksAlly =
+			enemy && enemy->IsType( idActor::Type ) && static_cast<const idActor *>( enemy )->team == player.team;
+		if ( !jkx::MusicBattleSP( entTeam == player.team, entTeam < 0 || entTeam == AITEAM_NEUTRAL, attacksAlly,
+								  enemy == &player, confused, busy, inactiveSaber ) ||
 			 !gameLocal.InPlayerPVS( entity ) ) {
 			continue;
 		}
-		const idEntity *enemy = static_cast<const idAI *>( entity )->GetEnemy( );
-		if ( enemy != NULL && ( enemy == &player || enemy->spawnArgs.GetInt( "team" ) == 2 ) ) {
+		const idVec3 origin			  = actor ? jkx::OutcastActorOrigin( *actor ) : entity->GetPhysics( )->GetOrigin( );
+		const jkx::musicRange_t range = jkx::MusicRangeSP( lastShotTime, now, int( ( origin - center ).LengthSqr( ) ) );
+		if ( range == jkx::musicRange_t::Battle ||
+			 ( range == jkx::musicRange_t::Trace &&
+			   ( MusicSightSP( player, *entity, origin ) ||
+				 ( actor && MusicSightSP( player, *entity, jk2::ActorHeadSpot( *actor ) ) ) ) ) ) {
 			return true;
 		}
 	}
+	// The separate danger count (low health and visible corpses) never
+	// selects a cue in either shipped game. Only a dangerous alert can.
 	return jkx::DangerMusicJK2( player );
 }
 
@@ -264,23 +343,45 @@ int jkxScore::PassedExit( const idDict &profile, const char *track ) const {
 	if ( phaseDuration <= 0 ) {
 		return -1;
 	}
-	const int elapsed = gameLocal.time - phaseStart + phaseOffset;
-	const int phase	  = elapsed % phaseDuration;
-	const int count	  = idMath::ClampInt( 0, 512, profile.GetInt( va( "%s_exits", track ) ) );
-	int		  closest = -1;
-	int		  age	  = 301;
+	const int elapsed	   = gameLocal.time - phaseStart + phaseOffset;
+	const int count		   = idMath::ClampInt( 0, 512, profile.GetInt( va( "%s_exits", track ) ) );
+	int		  selected	   = -1;
+	int		  selectedTime = -1;
 	for ( int index = 0; index < count; ++index ) {
 		const int marker = profile.GetInt( va( "%s_exit%d", track, index ), "-1" );
-		if ( marker < 0 || marker >= phaseDuration ) {
-			continue;
-		}
-		const int markerAge = ( phase + phaseDuration - marker ) % phaseDuration;
-		if ( markerAge <= elapsed && markerAge < age ) {
-			age		= markerAge;
-			closest = index;
+		if ( marker < phaseDuration && jkx::PreferScoreExit( elapsed, marker, selectedTime ) ) {
+			selectedTime = marker;
+			selected	 = index;
 		}
 	}
-	return closest;
+	return selected;
+}
+
+int jkxScore::ActionEntry( const idDict &profile ) {
+	// Music_GetRandomEntryTime indexes a map by marker name. ExportScoreMap
+	// emits up to sixteen named entries in file order, not necessarily key order.
+	idStaticList<const idKeyValue *, 16> entries;
+	const idKeyValue					*entry = NULL;
+	while ( entries.Num( ) < entries.Max( ) && ( entry = profile.MatchPrefix( "action_entry_marker", entry ) ) ) {
+		int index = 0;
+		while ( index < entries.Num( ) && entries[ index ]->GetKey( ).Icmp( entry->GetKey( ) ) < 0 ) {
+			++index;
+		}
+		entries.Insert( entry, index );
+	}
+	if ( !entries.Num( ) ) {
+		return 0;
+	}
+	// Keep the mixer's draws independent of combat and preserve the previous
+	// choice across saves. Avoid an immediate repeat without rerolling.
+	idRandom  random( spawnArgs.FindKey( "score_seed" ) ? spawnArgs.GetInt( "score_seed" ) : gameLocal.time );
+	const int calls = spawnArgs.GetInt( "score_draws" ) + 1;
+	const int draw	= ( random.RandomInt( ) + calls ) % entries.Num( );
+	const int index = jkx::ScoreEntryIndex( entries.Num( ), draw, spawnArgs.GetInt( "score_previous", "-1" ) );
+	spawnArgs.SetInt( "score_seed", random.GetSeed( ) );
+	spawnArgs.SetInt( "score_draws", calls );
+	spawnArgs.SetInt( "score_previous", index );
+	return profile.GetInt( entries[ index ]->GetKey( ) );
 }
 
 void jkxScore::SetCinematicCue( const char *cue, bool restart, bool literalTarget ) {
@@ -323,14 +424,7 @@ void jkxScore::DynamicMusicUpdate( const idDict &profile, const idPlayer &player
 	if ( player.health <= 0 ) {
 		request = "death";
 	}
-	if ( state == SCORE_DEAD_SILENCE ) {
-		return;
-	}
-	if ( state == SCORE_DEATH ) {
-		if ( gameLocal.time >= finishTime ) {
-			FadeCurrent( );
-			state = SCORE_DEAD_SILENCE;
-		}
+	if ( state == SCORE_DEAD_SILENCE || state == SCORE_DEATH ) {
 		return;
 	}
 	if ( state == SCORE_BOSS && overrideCue.IsEmpty( ) &&
@@ -338,7 +432,8 @@ void jkxScore::DynamicMusicUpdate( const idDict &profile, const idPlayer &player
 		return;
 	}
 	if ( request == "death" ) {
-		if ( Play( profile.GetString( "death" ), 0, 0 ) ) {
+		const char *death = profile.GetString( "death" );
+		if ( *death && Play( death, 0, 0, jkx::ScoreStartsFull( state, SCORE_DEATH ) ) ) {
 			state	   = SCORE_DEATH;
 			finishTime = gameLocal.time + profile.GetInt( "death_ms" );
 		}
@@ -381,19 +476,12 @@ void jkxScore::DynamicMusicUpdate( const idDict &profile, const idPlayer &player
 
 	if ( request == "action" ) {
 		if ( state != SCORE_ACTION ) {
-			PlayLoop( profile.GetString( "action" ), profile.GetInt( "action_ms" ), 0, SCORE_ACTION );
+			const int offset = state == SCORE_SILENCE ? 0 : ActionEntry( profile );
+			PlayLoop( profile.GetString( "action" ), profile.GetInt( "action_ms" ), offset, SCORE_ACTION );
 		}
 		return;
 	}
 	if ( state == SCORE_TRANSITION ) {
-		if ( gameLocal.time >= finishTime ) {
-			if ( destination.IsEmpty( ) ) {
-				FadeCurrent( );
-				state = SCORE_SILENCE;
-			} else {
-				PlayLoop( destination, profile.GetInt( "explore_ms" ), entryOffset, SCORE_EXPLORE );
-			}
-		}
 		return;
 	}
 	if ( state == SCORE_ACTION || ( state == SCORE_EXPLORE && request == "silence" ) ) {
@@ -402,16 +490,15 @@ void jkxScore::DynamicMusicUpdate( const idDict &profile, const idPlayer &player
 		if ( marker >= 0 ) {
 			const idStr cue = profile.GetString( va( "%s_cue%d", track, marker ) );
 			if ( Play( cue, 0, 0 ) ) {
-				destination = profile.GetString( va( "%s_entry%d", track, marker ) );
-				entryOffset = profile.GetInt( va( "%s_offset%d", track, marker ) );
+				// Action uses the same transition for silence and exploration.
+				// Only the latter should seek into the destination track.
+				destination = request == "silence" ? "" : profile.GetString( va( "%s_entry%d", track, marker ) );
+				entryOffset = destination.IsEmpty( ) ? 0 : profile.GetInt( va( "%s_offset%d", track, marker ) );
 				finishTime	= gameLocal.time + profile.GetInt( va( "%s_cue_ms%d", track, marker ) );
 				state		= SCORE_TRANSITION;
 			}
-			return;
 		}
-		if ( profile.GetInt( va( "%s_exits", track ) ) > 0 ) {
-			return;
-		}
+		return;
 	}
 	if ( request == "silence" ) {
 		if ( state != SCORE_SILENCE ) {
@@ -420,6 +507,31 @@ void jkxScore::DynamicMusicUpdate( const idDict &profile, const idPlayer &player
 		}
 	} else if ( state != SCORE_EXPLORE ) {
 		PlayLoop( profile.GetString( "explore" ), profile.GetInt( "explore_ms" ), 0, SCORE_EXPLORE );
+	}
+}
+
+void jkxScore::UpdateScoreTail( const idDict &profile ) {
+	// Check the request before the tail, so combat can still interrupt a
+	// pending transition. Death leaves the outgoing channel to fade alone.
+	if ( state == SCORE_DEATH || state == SCORE_TRANSITION ) {
+		if ( jkx::ScoreTail( finishTime - gameLocal.time ) ) {
+			if ( state == SCORE_DEATH || destination.IsEmpty( ) ) {
+				FadeCurrent( );
+				state = state == SCORE_DEATH ? SCORE_DEAD_SILENCE : SCORE_SILENCE;
+			} else {
+				PlayLoop( destination, profile.GetInt( "explore_ms" ), entryOffset, SCORE_EXPLORE );
+			}
+		}
+		return;
+	}
+	if ( state != SCORE_EXPLORE && state != SCORE_ACTION && state != SCORE_BOSS ) {
+		return;
+	}
+	if ( phaseDuration > 0 && gameLocal.time > phaseStart &&
+		 jkx::ScoreTail( phaseDuration - phaseOffset - ( gameLocal.time - phaseStart ) ) ) {
+		// Native looping alone would join the last sample to the first.
+		// Start a second voice from zero and let the previous tail play out.
+		PlayLoop( profile.GetString( SCORE_STATES[ state ] ), phaseDuration, 0, state );
 	}
 }
 
@@ -444,7 +556,7 @@ void jkxScore::Think( ) {
 	if ( gameLocal.time < nextCheck ) {
 		return;
 	}
-	nextCheck				= gameLocal.time + SCORE_POLL;
+	nextCheck = gameLocal.time + SCORE_POLL;
 	if ( !overrideCue.IsEmpty( ) && spawnArgs.GetBool( "music_literal_target" ) ) {
 		const char *request = spawnArgs.GetString( "music_request" );
 		UpdateOverride( !idStr::Icmp( request, "dm_silence" ) || !idStr::Icmp( request, "silence" ) );
@@ -455,6 +567,7 @@ void jkxScore::Think( ) {
 	const idDict   *profile = gameLocal.FindEntityDefDict( spawnArgs.GetString( "music_profile" ), false );
 	if ( player != NULL && profile != NULL ) {
 		DynamicMusicUpdate( *profile, *player );
+		UpdateScoreTail( *profile );
 		Publish( );
 	}
 }

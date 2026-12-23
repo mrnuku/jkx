@@ -9,6 +9,14 @@ public:
 	void Restore( idRestoreGame *savefile );
 	void Think( ) override;
 
+	idEntity *CurrentEnemy( ) const {
+		return enemy.GetEntity( );
+	}
+
+	int AttackDebounceTime( ) const {
+		return nextFireCheck;
+	}
+
 	int ProtectedTeam( ) const {
 		return protectedTeam;
 	}

@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Combat music now responds to enemy activity and visibility. Dynamic tracks overlap on rewind. Press Use during a scripted camera sequence to fast-forward, then press it again to stop fast-forwarding.
+
 - Interrupted lines can release scripted waits early. Cinematic bars fade in and out, scripts can hide the status display and the current caption replaces the previous speaker’s line. Reconvert scripted maps to enable playback-aware waits and loop commands.
 
 - Cinematics can now direct camera turns, roll and track moving subjects. Scripted remote views release control when a security camera is destroyed. Reconvert maps to pick up the new script commands.
