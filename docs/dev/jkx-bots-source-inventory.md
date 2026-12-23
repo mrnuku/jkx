@@ -902,3 +902,7 @@ This review supersedes the earlier missing findings for delayed entry and Siege 
 - **Mass removal.** Only Academy's accepted Siege mode ballot reaches the Siege branch of [ExecuteVote](../../src/game/MultiplayerGame.cpp "idMultiplayerGame::ExecuteVote"). The server rechecks an installed eligible destination, inserts slot kicks before the native restart and leaves the configured population intact. Check a denied vote and an accepted vote with connected and waiting bots. Siege navigation remains excluded.
 
 B6 owns live verification through the staged Vulkan runtime. Exercise both arena titles, a delayed disconnect followed by a human reusing the slot, the exact due frame, explicit sides, Duel respawn with pending chat and the Siege transition. Historical FFA captures predate these changes.
+
+#### B0 offline qualification
+
+Release 938df5d0f with register f0ee7ac passed the arena combat policy, Raven text, BSP, material and saber sweep suites. The fixtures cover queue capacity, exact deadlines and cancellation, four-way mode selection, respawn chat timing, personality defaults and Siege vote eligibility. Twelve offline contracts passed including bot goals, vote security, electorate and userinfo. LLVM 23.1.7 reported no errors in the consuming translation units. Standalone ArenaVoteTargets.inl lacks six declarations supplied by its parent. No live or renewed baseline credit. B6 must refresh the roster data before testing.
