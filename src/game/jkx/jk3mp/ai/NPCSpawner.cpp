@@ -125,6 +125,10 @@ void jkxNPCSpawner::Event_Create( ) {
 			args.Set( key, spawnArgs.GetString( key ) );
 		}
 	}
+	for ( const idKeyValue *entry = spawnArgs.MatchPrefix( "source_parm" ); entry;
+		  entry					  = spawnArgs.MatchPrefix( "source_parm", entry ) ) {
+		args.Set( entry->GetKey( ), entry->GetValue( ) );
+	}
 	const int side =
 		jkx::NPCTeamJK3MP( *args.GetString( "npc_map_team" ) != 0, args.GetInt( "npc_map_team" ),
 						   args.GetInt( "teamowner" ), args.GetInt( "alliedTeam" ), args.GetInt( "teamnodmg" ) );

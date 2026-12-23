@@ -393,8 +393,36 @@ static bool WriteCampaignBrushes( const bspView_t &bsp, const bspModel_t &model,
 
 static bool WriteTargetString( mapWriter_t &out, const entityView_t &entities, int i, const char *source,
 							   const char *dest, bool academyPrint );
+static bool WriteTargetValue( mapWriter_t &out, const entityView_t &entities, const entityString_t *value,
+							  const char *dest, bool academyPrint );
 
 namespace {
+
+static bool WriteArenaScriptFields( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &owner ) {
+	if ( !settings.multiplayerArena || !settings.academyScene || owner.worldSpawn ) {
+		return true;
+	}
+	if ( owner.siegeOnly ) {
+		out.Text( "\"siege_only\" \"1\"\n" );
+	}
+	if ( owner.arenaSpawn ) {
+		out.Text( "\"spawn_function\" \"jk3::icarus_spawn_" );
+		out.Integer( owner.sourceEntity );
+		out.Text( "\"\n" );
+	}
+	// BSET_SPAWN and BSET_USE share the receiver's sparse string parameters.
+	if ( settings.entities && ( owner.arenaSpawn || owner.arenaRunner || owner.relayCallback || owner.triggerCallback ||
+								owner.usableCallback ) ) {
+		for ( int slot = 1; slot <= 16; ++slot ) {
+			char key[ 24 ];
+			idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
+			if ( !WriteTargetString( out, *settings.entities, owner.sourceEntity, key + 7, key, false ) ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
 
 static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t &trigger, mapWriter_t &out,
 								  const mapSettings_t &settings, mapReport_t &report ) {
@@ -486,6 +514,20 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 		out.Integer( trigger.triggerFlags );
 		out.Text( "\"\n" );
 	}
+	if ( settings.entities && settings.multiplayerArena && settings.academyScene ) {
+		const entityView_t &entities = *settings.entities;
+		const int			i		 = trigger.sourceEntity;
+		// SP_trigger_once and SP_trigger_multiple replace either field alias
+		// with a non-empty team string after G_ParseField has run.
+		const entityString_t *team = entities.LastField( i, "team" );
+		if ( !team || !team->length ) {
+			team = entities.LastField( i, "alliedTeam", "teamuser" );
+		}
+		if ( !WriteTargetValue( out, entities, team, "alliedTeam", false ) ||
+			 !WriteTargetValue( out, entities, entities.LastField( i, "idealclass" ), "idealclass", false ) ) {
+			return false;
+		}
+	}
 	if ( settings.multiplayerArena && trigger.relayTarget[ 0 ] ) {
 		for ( int i = 0; i < settings.scriptRunnerCount; i++ ) {
 			const mapScriptRunner_t &mover = settings.scriptRunners[ i ];
@@ -527,11 +569,12 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 		out.Text( "\"\n" );
 	}
 	if ( trigger.triggerCallback ) {
-		out.Text( "\"call\" \"icarus_runner_" );
+		out.Text( settings.academyScene ? "\"function\" \"jk3::icarus_runner_" : "\"call\" \"icarus_runner_" );
 		out.Integer( trigger.sourceEntity );
 		out.Text( "\"\n" );
 	}
-	return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) && out.Text( "}\n" );
+	return WriteArenaScriptFields( out, settings, trigger ) &&
+		   WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) && out.Text( "}\n" );
 }
 
 static int FilterMask( const collisionPolicy_t &policy ) {
@@ -1454,9 +1497,6 @@ static bool OmitEmptyPlanarSurfaces( const bspView_t &bsp, const bspModel_t &mod
 	}
 	return true;
 }
-
-static bool WriteTargetValue( mapWriter_t &out, const entityView_t &entities, const entityString_t *value,
-							  const char *dest, bool academyPrint );
 
 static bool VehicleSpawnInteger( const entityView_t &entities, int i, const char *key, int &value ) {
 	const entityString_t *field		 = entities.LastField( i, key );
@@ -2823,7 +2863,10 @@ static bool WriteWorldTargets( const bspView_t &bsp, mapWriter_t &out, const map
 				out.Text( "\"\n" );
 			}
 		}
-		if ( receiver && !parameters && !visible ) {
+		if ( receiver && !WriteArenaScriptFields( out, settings, *receiver ) ) {
+			return false;
+		}
+		if ( receiver && receiver->relayCallback && !parameters && !visible ) {
 			out.Text( settings.academyScene ? "\"function\" \"jk3::icarus_runner_" : "\"function\" \"icarus_runner_" );
 			out.Integer( i );
 			out.Text( "\"\n" );
@@ -3108,12 +3151,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	mapWriter_t out( file, settings, report );
 	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n" );
 	if ( modelIndex == 0 && settings.entities ) {
-		// Opt in only when the converter linked a receiver-local arena callback.
+		// Opt in only when the converter linked an arena callback.
 		// An unrelated script beside an ordinary arena must never be loaded.
 		if ( settings.multiplayerArena && settings.academyScene ) {
 			for ( int i = 0; i < settings.scriptRunnerCount; ++i ) {
 				const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
-				if ( ( runner.worldTarget && runner.relayCallback ) ||
+				if ( runner.worldSpawn || runner.arenaSpawn || runner.arenaRunner || runner.triggerCallback ||
+					 ( runner.worldTarget && runner.relayCallback ) ||
 					 ( runner.siegeTarget && runner.changesActiveState && runner.relayCallback ) ||
 					 ( runner.worldBrush && runner.usableCallback ) ) {
 					out.Text( "\"arena_script\" \"1\"\n" );
@@ -3567,6 +3611,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"source_target\" \"" );
 			out.Text( runner.relayTarget );
 			out.Text( "\"\n" );
+			if ( runner.scriptTargetName[ 0 ] ) {
+				out.Text( "\"source_script_targetname\" \"" );
+				out.Text( runner.scriptTargetName );
+				out.Text( "\"\n" );
+			}
+			if ( !WriteArenaScriptFields( out, settings, runner ) ) {
+				return false;
+			}
 			if ( runner.inactive ) {
 				out.Text( "\"inactive\" \"1\"\n" );
 			}
@@ -5261,6 +5313,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n" );
+			if ( runner.worldBrush && !WriteArenaScriptFields( out, settings, runner ) ) {
+				return false;
+			}
 			if ( runner.forceVisible ) {
 				out.Text( "\"forcevisible\" \"1\"\n" );
 			}
@@ -5668,7 +5723,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( runner.activeState ? "\"\n\"set_active\" \"1" : "\"\n\"set_active\" \"0" );
 			}
 		}
-		if ( !relay || runner.relayCallback ) {
+		const bool spawnOnly = runner.arenaRunner && runner.arenaSpawn && !runner.sourceScript[ 0 ];
+		if ( ( !relay && !spawnOnly ) || runner.relayCallback ) {
 			out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
 											: "\"\n\"function\" \"icarus_runner_" );
 			out.Integer( runner.sourceEntity );
@@ -5689,6 +5745,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Scalar( runner.wait );
 		out.Text( "\"\n" );
 		out.Text( runner.inactive ? "\"inactive\" \"1\"\n" : "" );
+		if ( runner.counter && settings.entities &&
+			 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "spawnflags", "source_spawnflags" ) ||
+			   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "bounceCount", "bounceCount" ) ) ) {
+			return false;
+		}
 		if ( runner.crystalCallback ) {
 			out.Text( "\"allow_use_script_switch\" \"1\"\n"
 					  "\"alternate_use_script\" \"icarus_base_crystals_up\"\n" );
@@ -5699,7 +5760,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Integer( runner.excludedSkills );
 			out.Text( "\"\n" );
 		}
-		if ( !WriteCampaignNumericParms( out, runner ) ) {
+		if ( !WriteArenaScriptFields( out, settings, runner ) || !WriteCampaignNumericParms( out, runner ) ) {
 			return false;
 		}
 		if ( runner.worldSpawn ) {

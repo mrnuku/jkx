@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Reconvert scripted maps to pick up live target changes, delayed NPC orders and Academy multiplayer spawn and trigger callbacks.
+
 - Interrupted scripts now resume timed orders more reliably. Reconvert scripted maps for corrected task ordering and Academy multiplayer signals.
 
 - Mission scripts now preserve typed variables and signed parameter changes. Reconvert maps with scripted counters or random loops to pick up the corrected branching and timing.

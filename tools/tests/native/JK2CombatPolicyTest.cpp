@@ -4124,6 +4124,7 @@ static bool CheckAcademyTaunts( ) {
 }
 
 #include "src/game/jkx/entity/TargetActions.h"
+#include "M3RunnerTest.inl"
 #include "src/game/jkx/script/Association.h"
 
 static_assert( *jkx::ScriptAlias( jkx::GAME_JK2, true, "", "", false ) == 'k' );

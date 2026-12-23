@@ -173,6 +173,9 @@ struct mapScriptRunner_t {
 	bool				  worldTarget;
 	bool				  relayCallback;
 	bool				  worldSpawn;
+	bool				  arenaSpawn;
+	bool				  arenaRunner;
+	bool				  siegeOnly;
 	bool				 cinematicSkip;
 	int					  skipIndex;
 	bool				 crystalCallback;

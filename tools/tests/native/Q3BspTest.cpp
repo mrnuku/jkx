@@ -785,8 +785,8 @@ static void TestArenaInfantry( ) {
 	const char			  text[] = R"map(
 { classname worldspawn }
 { classname info_player_deathmatch origin "0 0 24" }
-{ classname NPC_Stormtrooper NPC_type snowtrooper origin "64 0 24" }
-{ classname NPC_StormtrooperOfficer origin "128 0 24" }
+{ classname NPC_Stormtrooper NPC_type snowtrooper spawnscript "scenes/start" parm16 tail origin "64 0 24" }
+{ classname NPC_StormtrooperOfficer spawnscript bs_cinematic origin "128 0 24" }
 { classname NPC_StormtrooperOfficer spawnflags 14 origin "192 0 24" }
 { classname NPC_SwampTrooper spawnflags 1 origin "256 0 24" }
 { classname NPC_Tusken spawnflags 1 origin "320 0 24" }
@@ -818,6 +818,9 @@ static void TestArenaInfantry( ) {
 	Check( WriteCollisionMap( bsp, 0, map, settings, report ), "arena infantry map export" );
 	map.bytes.Append( 0 );
 	const char *out = reinterpret_cast<const char *>( map.bytes.Ptr( ) );
+	Check( strstr( out, "\"spawnscript\" \"jk3::icarus_npc_spawn_2\"" ) &&
+			   strstr( out, "\"source_parm16\" \"tail\"" ) && strstr( out, "\"spawnscript\" \"bs_cinematic\"" ),
+		   "Arena NPC lost its linked spawn handler or behavior order" );
 	Check( strstr( out, "jk3_fixture_npc_stormtrooper_spawner" ) &&
 			   strstr( out, "\"def_npc_alt\" \"jk3_fixture_npc_stormtrooper2\"" ) &&
 			   strstr( out, "jk3_fixture_npc_stofficer_spawner" ) &&
@@ -1205,6 +1208,28 @@ static void TestEntities( ) {
 	idStr::snPrintf( callback, sizeof( callback ), "\"function\" \"jk3::icarus_runner_%d\"", receiver.sourceEntity );
 	Check( strstr( bound, "\"arena_script\" \"1\"" ) && strstr( bound, callback ),
 		   "arena use script marker and target function must travel together" );
+	receiver.sourceEntity = 13;
+	receiver.siegeOnly	  = true;
+	receiver.arenaSpawn	  = true;
+	testFile_t siegeCounter;
+	Check( WriteCollisionMap( mixedBsp, 0, siegeCounter, scripted, report ), "scripted Siege counter export" );
+	siegeCounter.bytes.Append( 0 );
+	const char *counter = reinterpret_cast<const char *>( siegeCounter.bytes.Ptr( ) );
+	Check( strstr( counter, "\"source_classname\" \"target_counter\"" ) &&
+			   strstr( counter, "\"counter_target2\" \"retry\"" ) &&
+			   strstr( counter,
+					   "\"bounceCount\" \"-1\"\n\"siege_only\" \"1\"\n"
+					   "\"spawn_function\" \"jk3::icarus_spawn_13\"\n\"function\" \"jk3::icarus_runner_13\"" ) &&
+			   !strstr( counter, "q3_siege_13" ),
+		   "Siege counter lost its gate, repeat state or receiver callbacks" );
+	receiver.relayCallback = false;
+	testFile_t spawnOnly;
+	Check( WriteCollisionMap( mixedBsp, 0, spawnOnly, scripted, report ), "spawn-only receiver export" );
+	spawnOnly.bytes.Append( 0 );
+	const char *spawnText = reinterpret_cast<const char *>( spawnOnly.bytes.Ptr( ) );
+	Check( strstr( spawnText, "\"arena_script\" \"1\"" ) && strstr( spawnText, "jk3::icarus_spawn_13" ) &&
+			   !strstr( spawnText, "icarus_runner_13" ),
+		   "spawn-only receiver acquired a second callback" );
 	Check( GiveOnlyItem( mixedEntities, "kit" ) && !GiveOnlyItem( mixedEntities, "start" ) &&
 			   !GiveOnlyItem( mixedEntities, "unknown" ),
 		   "Only target_give items suppress respawn" );
@@ -2463,6 +2488,61 @@ static void TestBaseCoolantHurt( ) {
 	const char *hiding = reinterpret_cast<const char *>( ambientOutput.bytes.Ptr( ) );
 	Check( strstr( hiding, "\"hide_radius\" \"96\"" ) && strstr( hiding, "\"hide_angles\" \"0 45 0\"" ),
 		   "campaign trigger lost directional concealment" );
+	const char			  arenaText[] = "{ classname worldspawn } { classname trigger_once parm16 \"gate open\" "
+										"teamuser 1 alliedTeam 2 team 1 idealclass defender } "
+										"{ classname target_scriptrunner parm1 +3 }";
+	idList<unsigned char> arenaBytes  = EntityFixture( arenaText, sizeof( arenaText ) );
+	bspView_t			  arenaBsp;
+	entityView_t		  arenaEntities;
+	Check( arenaBsp.Open( arenaBytes.Ptr( ), arenaBytes.Num( ) ) && arenaEntities.Open( arenaBsp ),
+		   "arena runner source" );
+	mapSettings_t arena			 = settings;
+	arena.jk2Campaign			 = false;
+	arena.academyScene			 = true;
+	arena.multiplayerArena		 = true;
+	arena.entities				 = &arenaEntities;
+	actorTrigger.triggerCallback = true;
+	actorTrigger.triggerFlags	 = 8;
+	testFile_t triggerMap;
+	Check( WriteCollisionMap( bsp, 0, triggerMap, arena, report ), "arena script trigger export" );
+	triggerMap.bytes.Append( 0 );
+	const char *brush = reinterpret_cast<const char *>( triggerMap.bytes.Ptr( ) );
+	Check( strstr( brush, "\"arena_script\" \"1\"" ) && strstr( brush, "\"function\" \"jk3::icarus_runner_1\"" ) &&
+			   strstr( brush, "\"source_spawnflags\" \"8\"\n\"alliedTeam\" \"1\"\n\"idealclass\" \"defender\"" ) &&
+			   strstr( brush, "\"source_parm16\" \"gate open\"" ) && !strstr( brush, "\"call\"" ) &&
+			   strstr( brush, "\"wait\" \"-1\"" ),
+		   "Arena trigger lost its receiver, sparse parameters or one-shot timing" );
+	actorTrigger.triggerCallback = false;
+	mapScriptRunner_t use		 = { };
+	use.arenaRunner				 = true;
+	use.sourceEntity			 = 2;
+	use.runOnActivator			 = true;
+	use.inactive				 = true;
+	use.count					 = -1;
+	use.delay					 = 0.125f;
+	use.wait					 = 0.75f;
+	arena.scriptRunners			 = &use;
+	testFile_t activatorMap;
+	Check( WriteCollisionMap( bsp, 0, activatorMap, arena, report ), "arena activator runner export" );
+	activatorMap.bytes.Append( 0 );
+	const char *activator = reinterpret_cast<const char *>( activatorMap.bytes.Ptr( ) );
+	Check( strstr( activator, "\"arena_script\" \"1\"" ) && strstr( activator, "\"classname\" \"script_runner\"" ) &&
+			   strstr( activator, "\"function\" \"jk3::icarus_runner_2\"" ) &&
+			   strstr( activator, "\"source_parm1\" \"+3\"" ) &&
+			   strstr( activator, "\"count\" \"-1\"\n\"delay\" \"0.125\"\n\"wait\" \"0.75\"\n\"inactive\" \"1\"" ) &&
+			   strstr( activator, "\"run_on_activator\" \"1\"" ),
+		   "Arena runner lost activator dispatch or reuse timing" );
+	use			   = { };
+	use.worldSpawn = true;
+	use.count	   = 1;
+	testFile_t worldMap;
+	Check( WriteCollisionMap( bsp, 0, worldMap, arena, report ), "arena world runner export" );
+	worldMap.bytes.Append( 0 );
+	const char *worldRunner = reinterpret_cast<const char *>( worldMap.bytes.Ptr( ) );
+	Check( strstr( worldRunner, "\"arena_script\" \"1\"" ) && strstr( worldRunner, "\"world_spawn\" \"1\"" ) &&
+			   strstr( worldRunner, "\"function\" \"jk3::icarus_runner_0\"" ) &&
+			   !strstr( worldRunner, "\"spawn_function\"" ),
+		   "Arena world spawn must have one dedicated runner" );
 	settings.entities		  = priorEntities;
 	actorTrigger.sourceEntity = 41;
 	memcpy( actorTrigger.relayTarget, "cinematic2_spawner", sizeof( "cinematic2_spawner" ) );
@@ -9982,11 +10062,19 @@ static void TestIcarusUseScriptSwitch( ) {
 	char			   failure[ 512 ];
 	uint64_t		   work = 4096;
 	testFile_t		   pair;
+	testFile_t		   runner;
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) &&
-			   !WriteIcarusScriptWithRuns( view, "scenes/start", "toggle", &pair, result, failure, work,
-										   LoadIcarusRunFixture, &fixture ) &&
-			   !pair.bytes.Num( ),
-		   "non-model runner installed a model callback" );
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "toggle", &runner, result, failure, work,
+										  LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, true ),
+		   "arena runner could not bind a deferred handler" );
+	runner.bytes.Append( 0 );
+	const char *commands = reinterpret_cast<const char *>( runner.bytes.Ptr( ) );
+	Check( strstr( commands, "jkxSetScriptField( \"SET_USESCRIPT\", \"jk3::icarus_toggle_run_1\" )" ) &&
+			   strstr( commands, "jkxSetScriptField( \"SET_USESCRIPT\", \"jk3::icarus_toggle\" )" ) &&
+			   !strstr( commands, "icarus_toggle( owner );" ),
+		   "runner switch invoked the callback immediately" );
+	fixture.loads = 0;
+	work		  = 4096;
 	Check( WriteIcarusScriptWithRuns( view, "scenes/start", "toggle", &pair, result, failure, work,
 									  LoadIcarusRunFixture, &fixture, NULL, NULL, false, true ) &&
 			   fixture.loads == 1,
@@ -10710,6 +10798,7 @@ int main( int argc, char **argv ) {
 	TestIcarusInactive( );
 	TestIcarusExpressions( );
 	TestIcarusTasks( );
+	TestIcarusActivation( );
 	TestIcarusSecurityKey( );
 	TestIcarusNestedDoorInsert( );
 	TestIcarusActorPatrol( );

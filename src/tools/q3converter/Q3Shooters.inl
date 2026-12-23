@@ -1,7 +1,13 @@
 static bool WriteWorldUseCallback( mapWriter_t &out, const mapSettings_t &settings, int i ) {
 	for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
 		const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
-		if ( runner.sourceEntity == i && runner.worldTarget && runner.relayCallback ) {
+		if ( runner.sourceEntity == i && runner.worldTarget ) {
+			if ( !WriteArenaScriptFields( out, settings, runner ) ) {
+				return false;
+			}
+			if ( !runner.relayCallback ) {
+				break;
+			}
 			out.Text( settings.academyScene ? "\"function\" \"jk3::icarus_runner_" : "\"function\" \"icarus_runner_" );
 			out.Integer( i );
 			out.Text( "\"\n" );

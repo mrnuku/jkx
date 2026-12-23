@@ -1,9 +1,19 @@
 #include "../../entity/TargetActions.h"
 
 void idEntity::Event_UseNamedTarget( const char *target, const char *source ) {
-	if ( !gameLocal.world || !jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) ) {
-		gameLocal.Error( "JKX authored USE requires a campaign or Academy arena server" );
+	if ( !gameLocal.world || !jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) ||
+		 ( gameLocal.isMultiplayer && GetGameTitle( ) != jkx::GAME_JK3 ) || !target || !*target ) {
 		return;
+	}
+	// Academy's script USE is an exit request while the player drives the
+	// legacy AT-ST, regardless of the supplied nonempty target name.
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && this == gameLocal.GetLocalPlayer( ) ) {
+		idPlayer		*player = static_cast<idPlayer *>( this );
+		const rvVehicle *ride	= player->GetVehicleController( ).GetVehicle( );
+		if ( ride && ride->spawnArgs.GetBool( "legacy_walker" ) ) {
+			player->ExitVehicle( false );
+			return;
+		}
 	}
 	ActivateNamedTargets( target, source, this );
 }

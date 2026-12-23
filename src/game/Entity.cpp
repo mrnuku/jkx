@@ -9,6 +9,7 @@
 #include "jkx/mp/ItemTouch.h"
 #include "jkx/mp/ShaderRemap.h"
 #include "jkx/ai/NPC.h"
+#include "jkx/jk3mp/Siege.h"
 #include "jkx/jk3sp/Character.h"
 #include "jkx/weapon/SaberMoveController.h"
 #include "jkx/vehicle/Emplaced.h"
@@ -80,6 +81,7 @@ static const idEventDef EV_TestTextVar( "jkxTestTextVar", "sds", 'd' );
 const idEventDef		EV_FloatVar( "jkxFloatVar", "sdf", 'd' );
 const idEventDef		EV_GetFloatVar( "jkxGetFloatVar", "s", 'f' );
 static const idEventDef EV_GetCount( "jkxGetCount", NULL, 'f' );
+static const idEventDef EV_SetScriptField( "jkxSetScriptField", "ss", 'd' );
 static const idEventDef EV_DamageEntity( "jkxDamageEntity", "f" );
 const idEventDef		EV_GetWaitParm( "jkxGetWaitParm", "d", 'f' );
 const idEventDef		EV_WaitForParm( "jkxWaitForParm", "d", 'f' );
@@ -118,6 +120,7 @@ const idEventDef EV_BindPosition( "bindPosition", "e" );
 const idEventDef EV_BindToJoint( "bindToJoint", "esf" );
 const idEventDef EV_Unbind( "unbind", NULL );
 const idEventDef EV_RemoveBinds( "removeBinds" );
+static const idEventDef EV_ArenaSpawnScript( "<arenaSpawnScript>" );
 const idEventDef EV_SpawnBind( "<spawnbind>", NULL );
 const idEventDef EV_SetOwner( "setOwner", "e" );
 const idEventDef EV_SetModel( "setModel", "s" );
@@ -225,6 +228,8 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_FloatVar, idEntity::Event_FloatVar )
 	EVENT( EV_GetFloatVar, idEntity::Event_GetFloatVar )
 	EVENT( EV_GetCount, idEntity::Event_GetCount )
+	EVENT( EV_ArenaSpawnScript, idEntity::Event_ArenaSpawnScript )
+	EVENT( EV_SetScriptField, idEntity::Event_SetScriptField )
 	EVENT( EV_DamageEntity, idEntity::Event_DamageEntity )
 	EVENT( EV_GetWaitParm, idEntity::Event_GetWaitParm )
 	EVENT( EV_WaitForParm, idEntity::Event_WaitForParm )
@@ -803,6 +808,12 @@ void idEntity::Spawn( void ) {
 
 	if ( spawnArgs.GetString( "bind", "", &temp ) ) {
 		PostEventMS( &EV_SpawnBind, 0 );
+	}
+
+	if ( gameLocal.isServer && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+		 *spawnArgs.GetString( "spawn_function" ) ) {
+		// Defer until the derived Spawn and the arena's entity registration finish.
+		PostEventMS( &EV_ArenaSpawnScript, 0 );
 	}
 
 	// auto-start a sound on the entity
@@ -6261,6 +6272,18 @@ idEntity::Event_Unbind
 */
 void idEntity::Event_Unbind( void ) {
 	Unbind();
+}
+
+void idEntity::Event_ArenaSpawnScript( ) {
+	if ( !gameLocal.isServer || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ||
+		 GetGameTitle( ) != jkx::GAME_JK3 || ( spawnArgs.GetBool( "siege_only" ) && !jkx::SiegeJK3MP( ) ) ) {
+		return;
+	}
+	const idStr		  callback = spawnArgs.GetString( "spawn_function" );
+	const function_t *function = FindTargetScript( callback, *this );
+	if ( function ) {
+		RunTargetScript( function, this, callback, *this );
+	}
 }
 
 /*

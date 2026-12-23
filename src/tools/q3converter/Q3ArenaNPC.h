@@ -323,6 +323,23 @@ constexpr arenaNPC_t ArenaStormTrooper( int flags, bool officer ) {
 
 // codemp NPC_spawn.c selects NPC_type before entering the generic spawner.
 // Swamp troopers, Tuskens and Noghri preserve an explicit NPC_type.
+// G_ActivateBehavior recognizes behavior orders before looking up an IBI.
+// Keep that decision on the spawned actor, after its hull has settled.
+inline bool ArenaNPCScript( const entityView_t &entities, int entity, char ( &path )[ 512 ] ) {
+	path[ 0 ]					= '\0';
+	const entityString_t *value = entities.Find( entity, "spawnscript" );
+	if ( !value ) {
+		return true;
+	}
+	if ( !entities.CopyString( *value, path, sizeof( path ) ) ) {
+		return false;
+	}
+	if ( !idStr::Icmpn( path, "bs_", 3 ) || !idStr::Icmp( path, "null" ) || !idStr::Icmp( path, "none" ) ) {
+		path[ 0 ] = '\0';
+	}
+	return true;
+}
+
 inline arenaNPC_t ArenaNPCRole( const entityView_t &entities, int i ) {
 	const entityString_t *type = entities.Find( i, "classname" );
 	if ( !type ) {

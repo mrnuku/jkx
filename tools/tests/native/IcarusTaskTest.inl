@@ -68,3 +68,60 @@ static void TestIcarusTasks( ) {
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !ArenaUseScript( view, result ),
 		   "Accepted a wait outside the native clock range" );
 }
+
+static void TestIcarusActivation( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 1024 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset		= AddIcarusLoopFixtureBlock( bytes, 8, ID_AFFECT, 2 );
+	offset						= AddCameraFixtureText( bytes, offset, "original" );
+	offset						= AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_INSERT ) );
+	const char *updates[][ 2 ]	= { { "SET_TARGETNAME", "new_name" },
+									{ "SET_TARGET", "next" },
+									{ "SET_WAIT", "0.75" },
+									{ "SET_COUNT", "+2" },
+									{ "SET_USESCRIPT", "NULL" } };
+	for ( const char *( &pair )[ 2 ] : updates ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+		offset = AddCameraFixtureText( bytes, offset, pair[ 0 ] );
+		offset = AddCameraFixtureText( bytes, offset, pair[ 1 ] );
+	}
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_USE, "new_name" );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	char				failure[ 512 ];
+	uint64_t			work  = 100000;
+	icarusRunFixture_t	child = { };
+	testFile_t			file;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "activation", &file, result, failure, work,
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ),
+		   "Arena INSERT rejected activation fields" );
+	file.bytes.Append( 0 );
+	const char *script	= reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	const char *steps[] = { "jkxSetScriptField( \"SET_TARGETNAME\", \"new_name\" )",
+							"jkxSetScriptField( \"SET_TARGET\", \"next\" )",
+							"jkxSetScriptField( \"SET_WAIT\", \"0.75\" )",
+							"jkxSetScriptField( \"SET_COUNT\", \"+2\" )",
+							"jkxSetScriptField( \"SET_USESCRIPT\", \"\" )",
+							"jkxInsertAffect( \"original\"",
+							"useNamedTarget( \"new_name\"" };
+	for ( const char *step : steps ) {
+		script = script ? strstr( script, step ) : NULL;
+		Check( script != NULL, "Activation lost its original alias, signed update or new USE name" );
+	}
+	const int delayed = offset;
+	offset			  = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+	offset			  = AddCameraFixtureText( bytes, offset, "SET_DELAYSCRIPTTIME" );
+	offset			  = AddIcarusLoopFixtureNumber( bytes, offset, 125.0f );
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !ArenaUseScript( view, result ) &&
+			   result.offset == delayed,
+		   "Arena accepted the campaign-only NPC delay timer" );
+	testFile_t campaign;
+	Check( WriteIcarusScriptWithRuns( view, "scenes/start", "activation", &campaign, result, failure, work,
+									  LoadIcarusRunFixture, &child ),
+		   "Academy campaign rejected the NPC timer" );
+	campaign.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( campaign.bytes.Ptr( ) ), "\"SET_DELAYSCRIPTTIME\", \"125.000000\"" ),
+		   "NPC delay was converted to seconds" );
+}

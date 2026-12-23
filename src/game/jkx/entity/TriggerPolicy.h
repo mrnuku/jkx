@@ -16,6 +16,12 @@ constexpr bool MultiTriggerReady( bool outcastMP, int flags, int now, int nextTh
 	return outcastMP || !player || aimDebounceTime != now;
 }
 
+constexpr bool TriggerTeamJK3MP( bool touch, bool siege, int allowed, int side ) {
+	// Touch_Multi always checks alliedTeam. Direct use only checks clients
+	// in Siege and may also arrive from another world entity.
+	return !allowed || ( !touch && ( !siege || !side ) ) || allowed == side;
+}
+
 constexpr bool RetireTrigger( bool outcastMP, float wait ) {
 	return wait < 0 || ( outcastMP && wait == 0 );
 }
