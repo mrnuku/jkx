@@ -7,6 +7,7 @@ public:
 	~jkxMount( ) override;
 	void Spawn( );
 	bool Fighter( ) const;
+	void ToggleWeaponsJK3MP( );
 	bool ConfiguredWalker( ) const;
 	void LimitWalkerView( idPlayer &pilot ) const;
 	void PredictMountJK3MP( );
@@ -70,6 +71,14 @@ private:
 	void Event_Transfer( idEntity *rider, idEntity *pilot, int side );
 	void Event_Mount( idEntity *activator );
 	bool TagPoint( const char *prefix, idVec3 &point );
+	void RechargeWeapons( );
+	void TrackMissileJK3MP( idActor &pilot );
+	bool VehicleCameraTraceJK3MP( idActor &pilot, const idVec3 &end, float best, trace_t &hit );
+	void VehicleAimJK3SP( idActor &pilot, const idVec3 &muzzle, idVec3 &direction );
+	void VehicleAimJK3MP( idActor &pilot, bool correct, const idVec3 &muzzle, idVec3 &direction );
+	bool VehicleMuzzle( const idDict &definition, int index, idVec3 &muzzle, idVec3 &forward );
+	bool LaunchVehicleShot( idEntity *owner, const idDict &definition, int index, const idVec3 &muzzle,
+							const idVec3 &forward );
 	void UpdateWeapons( const rvVehiclePosition &seat );
 	void FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const char *weapon, int ammo );
 	void AttachRiders( );

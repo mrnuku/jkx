@@ -21,10 +21,10 @@ FIGHTERS = {
 
 def check(data, report):
     profiles = {}
-    weapons = set()
+    weapons = {}
     for name, body in re.findall(r"entityDef jk3_vehicle_([\w-]+) \{([^}]*)\}", data):
         if name.startswith("weapon_"):
-            weapons.add(name[7:])
+            weapons[name[7:]] = dict(re.findall(r'"([^"]+)"\s+"([^"]*)"', body))
             continue
         key = name.removeprefix("profile_")
         if key in profiles:
@@ -38,9 +38,52 @@ def check(data, report):
         if key in FIGHTERS or key == "yt-1300":
             if fields.get("veh_type") != "VH_FIGHTER" or fields.get("veh_hideRider") != "1":
                 raise ValueError((key, fields))
-        for slot in ("veh_weap1", "veh_weap2"):
+        for slot in ("veh_weap1", "veh_weap2", "veh_turret1Weap", "veh_turret2Weap"):
             if slot in fields and fields[slot].lower() not in weapons:
                 raise ValueError((key, slot))
+    shuttle = profiles["lambdashuttle"]
+    if (shuttle.get("veh_maxPassengers") != "4" or any(k.startswith("veh_turret") for k in shuttle)
+            or any(f"veh_weapMuzzle{n}" in shuttle for n in range(5, 9))):
+        raise ValueError("Commented shuttle turrets became active")
+    freighter = profiles["yt-1300"]
+    if freighter.get("veh_maxPassengers") != "8":
+        raise ValueError("Incorrect YT-1300 passenger capacity")
+    for turret, ports, view in ((1, ("3", "4"), "*turretview_t"), (2, ("1", "2"), "*turretview_b")):
+        prefix = f"veh_turret{turret}"
+        if (freighter.get(prefix + "Weap") != "yt_turbolaser"
+                or freighter.get(prefix + "PassengerNum") != str(turret)
+                or freighter.get(prefix + "GunnerViewTag") != view
+                or tuple(freighter.get(prefix + f"Muzzle{n}") for n in (1, 2)) != ports):
+            raise ValueError(prefix)
+    shots = {name: dict(re.findall(r'"([^"]+)"\s+"([^"]*)"', body))
+             for name, body in re.findall(r"entityDef (mount_\w+) \{([^}]*)\}", data)}
+    for key, fields in weapons.items():
+        for prefix, scale in (("mount_", 1), ("mount_player_", 20)):
+            name = prefix + key
+            shot = shots[name]
+            damage = int(fields.get("veh_damage", 0))
+            splash = int(fields.get("veh_splashDamage", 0))
+            if (int(shots[shot["def_damage"]]["damage"]) != damage * scale
+                    or float(shot["speed"]) != float(fields["veh_speed"])
+                    or float(shot["fuse"]) * 1000 != int(fields.get("veh_lifetime", 10000))
+                    or shot["detonate_on_fuse"] != fields.get("veh_explodeOnExpire", "0")
+                    or shot["gravity"] != fields.get("veh_hasGravity", "0")
+                    or shot.get("health") != fields.get("veh_health")
+                    or ("snd_fly" in shot) != ("veh_loopSound" in fields)):
+                raise ValueError(name)
+            if splash:
+                blast = shots[shot["def_splash_damage"]]
+                if (int(blast["damage"]) != splash * scale
+                        or float(blast["radius"]) != float(fields["veh_splashRadius"]) * scale):
+                    raise ValueError(name)
+            if float(fields.get("veh_homing", 0)) and (shot.get("spawnclass") != "idGuidedProjectile"
+                                                       or shot["veh_lockOnTime"] != fields["veh_lockOnTime"]):
+                raise ValueError(name)
+            curved = float(fields.get("veh_homing", 0)) > 0 or fields.get("veh_hasGravity") == "1"
+            if (shot.get("net_syncPhysics") == "1") != curved:
+                raise ValueError(f"{name} physics snapshot")
+    if shots["mount_mine"].get("spawnclass") != "jkxVehicleMine" or shots["mount_mine"]["veh_lifetime"] != "180000":
+        raise ValueError("Stationary mine arming or lifetime")
     for name, damage in (("swoop_laser", 10), ("player_swoop_laser", 200),
                          ("atst_laser", 75), ("atst_rocket", 150)):
         hit = re.search(rf"entityDef mount_{name}_hit \{{([^}}]*)\}}", data)
@@ -60,6 +103,15 @@ def check_fighters():
     game = RUNTIME / "jkx"
     actors = (game / "def/jk3_vehicle_actors.def").read_text()
     models = (game / "def/jk3_vehicle_models.def").read_text()
+    shots = (game / "def/jk3_vehicle_data.def").read_text()
+    loops = (game / "sound/jk3_mount_shots.sndshd").read_text()
+    cues = set(re.findall(r'"snd_fly" "([^"]+)"', shots))
+    if len(cues) != 4:
+        raise ValueError(cues)
+    for cue in cues:
+        sound = re.search(rf"^{re.escape(cue)}\n\{{\nlooping\n([^\n]+)\n\}}", loops, re.M)
+        if not sound or not (game / sound[1]).is_file():
+            raise ValueError(cue)
     if "entityDef jk3_vehicle_yt-1300 " in actors:
         raise ValueError("Missing YT-1300 rig should not yield an actor")
     for key, (rig, ports) in FIGHTERS.items():

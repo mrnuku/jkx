@@ -107,6 +107,10 @@ public:
 	bool CanBoardJK3MP( const jkxMount &mount ) const;
 	jkxMount *CurrentMountJK3MP( ) const;
 	void MountCommandJK3MP( jkxMount &mount, usercmd_t &cmd );
+	bool RiderSeatJK3MP( ) const;
+	bool SpeederGunJK3MP( ) const;
+	void LinkWeaponsJK3MP( );
+	bool RiderWeaponJK3MP( jkxMount &mount, bool animal, const char *pose, const usercmd_t &input );
 
 	int MountLifeMP( ) const {
 		return predicted.life;

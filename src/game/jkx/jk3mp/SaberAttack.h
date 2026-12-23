@@ -204,10 +204,11 @@ constexpr bool FlipTurnMP( int move, int remaining ) {
 
 constexpr bool HeldMoveAllowedMP( int index, int style, bool academy ) {
 	return index <= LS_REFLECT_LL ||
-		   ( academy && ( index == LS_ROLL_STAB || KataAttackJK3MP( index ) || KickMP( index ) || StabDownMP( index ) ||
-						  StaffJumpMP( index ) || index == LS_A_BACKFLIP_ATK || index == LS_SPINATTACK ||
-						  index == LS_SPINATTACK_DUAL ||
-						  ( style == 6 && ( index == LS_JUMPATTACK_DUAL || MirrorAttackJK3MP( index ) ) ) ||
-						  ( style == 7 && ButterflyJK3MP( index ) ) ) );
+		   ( academy &&
+			 ( index == LS_ROLL_STAB || KataAttackJK3MP( index ) || KickMP( index ) || StabDownMP( index ) ||
+			   ( index >= LS_SWOOP_ATTACK_RIGHT && index <= LS_TAUNTAUN_ATTACK_LEFT ) || StaffJumpMP( index ) ||
+			   index == LS_A_BACKFLIP_ATK || index == LS_SPINATTACK || index == LS_SPINATTACK_DUAL ||
+			   ( style == 6 && ( index == LS_JUMPATTACK_DUAL || MirrorAttackJK3MP( index ) ) ) ||
+			   ( style == 7 && ButterflyJK3MP( index ) ) ) );
 }
 } // namespace jkx

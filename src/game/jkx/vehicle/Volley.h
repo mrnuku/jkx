@@ -1,0 +1,59 @@
+#pragma once
+
+namespace jkx {
+constexpr bool RechargeRoundJK3( int now, int last, int interval, int ammo, int maximum ) {
+	return interval > 0 && ammo < maximum && now - last >= interval;
+}
+
+constexpr bool VehicleLockReadyJK3( int elapsed, int interval ) {
+	// The display fills at eight wedges. Raven waits for ten to allow for latency.
+	return elapsed >= 0 && ( !interval || elapsed >= 10 * ( interval / 16.0f ) );
+}
+
+constexpr bool CameraHitJK3MP( float fraction, float offset, float length, float best ) {
+	const float distance = fraction * 20000;
+	return fraction < 1 && distance > offset + length * 0.5f + 200 && distance - offset < best;
+}
+
+constexpr bool PilotAimJK3SP( float alignment, bool sliding ) {
+	return !sliding && alignment > 0.95f;
+}
+
+struct vehicleVolley_t {
+	int fire;
+	int wait;
+	int delay;
+};
+
+// Bits identify physical sockets. A bank may skip indices or start at socket nine.
+constexpr vehicleVolley_t VehicleVolleyJK3SP( int ready, int delay, int link ) {
+	// The campaign visits the first ready muzzle even on an empty trigger pull.
+	const int shot = link == 2 ? ready : ready & -ready;
+	return { shot, shot, delay };
+}
+
+constexpr vehicleVolley_t VehicleVolleyJK3MP( int bank, int ready, int next, int delay, int link, bool toggled,
+											  int ammo, int cost ) {
+	if ( !bank || ammo <= 0 ) {
+		return { };
+	}
+	const int first = bank & -bank;
+	if ( link == 2 || ( link == 1 && toggled ) ) {
+		int count = 0;
+		for ( int remaining = bank; remaining; remaining &= remaining - 1 ) {
+			++count;
+		}
+		if ( ( ready & bank ) != bank || ammo < count * cost ) {
+			return { };
+		}
+		// Permanently linked guns pay only one delay for a full volley.
+		return { bank, bank, link == 2 ? delay : count * delay };
+	}
+	const int current = ( next & bank ) ? next : first;
+	if ( !( ready & current ) ) {
+		return { };
+	}
+	const int later = bank & ~( current | ( current - 1 ) );
+	return { current, later ? later & -later : first, delay };
+}
+} // namespace jkx

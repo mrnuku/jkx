@@ -5200,3 +5200,7 @@ G0TraceSettingsTest covers direct and swept widths, extra width, face gates and 
 ### R2 speed ownership
 
 The pending impulse check in AdjustClientSpeed now rejects another arena's input before it can change local combat state. The independent profile speed and gait decisions are unchanged. See [R2](jkx-network-source-inventory.md#r2-replay-across-native-instances).
+
+### V7 mounted weapons
+
+Academy exposed riders enter the existing saber controller through seat input. Arena side cuts use rider yaw and mounted contact power. Release ends attack ownership. Verify both sides against a moving target and dismount during a swing at [V10](jkx-vehicle-source-inventory.md#v7-mounted-weapons). Outcast emplacements bypass mounted rider cuts.

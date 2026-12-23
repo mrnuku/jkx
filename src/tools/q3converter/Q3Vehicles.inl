@@ -207,8 +207,9 @@ static bool VehicleTags( assetSet_t &assets, const idStr &model, const idDict &f
 	return true;
 }
 
-// SP WP_FireVehicleWeapon scales the player's speeder only. NPC pilots use the base shot.
-static void VehicleShot( const idStr &key, const idDict &fields, int scale, idStr &output ) {
+// Raven's SP WP_FireVehicleWeapon multiplies all three damage fields for
+// owner zero. OpenJK later narrowed that to speeders. MP uses the base shot.
+static void VehicleShot( const idStr &key, const idDict &fields, int scale, const idStr &cue, idStr &output ) {
 	const idStr name   = ( scale == 1 ? "mount_" : "mount_player_" ) + key;
 	const int	splash = fields.GetInt( "splashDamage" ) * scale;
 	output += "entityDef " + name + "_hit {\n\"inherit\" \"emplaced_damage\"\n";
@@ -223,7 +224,39 @@ static void VehicleShot( const idStr &key, const idDict &fields, int scale, idSt
 	}
 	const float halfWidth  = fields.GetFloat( "width" ) * 0.5f;
 	const float halfHeight = fields.GetFloat( "height" ) * 0.5f;
-	output += va( "\"velocity\" \"%g 0 0\"\n\"fuse\" \"10\"\n", fields.GetFloat( "speed" ) );
+	const int	lifetime   = fields.GetInt( "lifetime" );
+	const int	health	   = fields.GetInt( "health" );
+	const float homing	   = fields.GetFloat( "homing" );
+	const float speed	   = fields.GetFloat( "speed" );
+	// CreateMissile initially frees after ten seconds. An explicit lifetime
+	// replaces both the deadline and the expiry action.
+	output += va( "\"speed\" \"%g\"\n\"velocity\" \"%g 0 0\"\n\"fuse\" \"%g\"\n", speed, speed,
+				  lifetime ? lifetime * 0.001f : 10.0f );
+	output += va( "\"detonate_on_fuse\" \"%d\"\n\"gravity\" \"%d\"\n", lifetime && fields.GetBool( "explodeOnExpire" ),
+				  fields.GetBool( "hasGravity" ) );
+	if ( halfWidth || halfHeight ) {
+		output += "\"mass\" \"10\"\n\"bounce_count\" \"0\"\n";
+	} else {
+		output += "\"bounce_count\" \"8\"\n";
+	}
+	if ( health > 0 ) {
+		output += va(
+			"\"health\" \"%d\"\n\"no_contents\" \"0\"\n\"detonate_on_death\" \"1\"\n\"interceptable_rocket\" \"1\"\n",
+			health );
+	}
+	// A straight launch vector cannot reconstruct homing turns or bomb drop.
+	if ( homing || fields.GetBool( "hasGravity" ) ) {
+		output += "\"net_syncPhysics\" \"1\"\n";
+	}
+	if ( !speed ) {
+		output += va( "\"spawnclass\" \"jkxVehicleMine\"\n\"veh_lifetime\" \"%d\"\n", lifetime );
+	} else if ( homing ) {
+		output += va( "\"spawnclass\" \"idGuidedProjectile\"\n\"veh_homing\" \"%g\"\n\"veh_lockOnTime\" \"%d\"\n",
+					  homing, fields.GetInt( "lockOnTime" ) );
+	} else if ( fields.GetBool( "saberBlockable" ) ) {
+		output += "\"spawnclass\" \"jkxBoltProjectile\"\n";
+	}
+	output += cue;
 	output += va( "\"mins\" \"%g %g %g\"\n\"maxs\" \"%g %g %g\"\n}\n", -halfWidth, -halfWidth, -halfHeight, halfWidth,
 				  halfWidth, halfHeight );
 }
@@ -231,10 +264,11 @@ static void VehicleShot( const idStr &key, const idDict &fields, int scale, idSt
 // G_VehicleBoard starts one positional loop and an independent boarding cue.
 // A profile may reuse a sample, but loop and one-shot shader identities differ.
 static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &sounds, idStr &actor,
-						   const char *prefix = "jk3/mounts/" ) {
-	const char *const keys[] = { "soundOn",		 "soundLoop",		 "soundTurbo",	"soundFlyBy",  "soundFlyBy2",
-								 "soundShift1",	 "soundShift2",		 "soundShift3", "soundShift4", "hatchOpen",
-								 "soundTakeOff", "soundEngineStart", "soundLand",	"soundOff",	   "soundHyper" };
+						   const char *prefix = "jk3/mounts/", bool exportSounds = true ) {
+	const char *const keys[] = { "soundOn",		"soundLoop",   "soundTurbo",   "soundFlyBy",
+								 "soundFlyBy2", "soundShift1", "soundShift2",  "soundShift3",
+								 "soundShift4", "hatchOpen",   "soundTakeOff", "soundEngineStart",
+								 "soundLand",	"soundOff",	   "soundHyper",   "loopSound" };
 	for ( const char *key : keys ) {
 		const char *member = fields.GetString( key );
 		if ( !*member ) {
@@ -254,17 +288,20 @@ static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &see
 				common->Printf( "jkxQ3Convert: missing optional vehicle cue %s %s\n", key, path );
 				continue;
 			}
-			idFile_Memory audio;
-			if ( !BuildCampaignSound( assets, path, audio ) ||
-				 !WriteAsset( sample, audio.GetDataPtr( ), audio.Length( ) ) ) {
-				common->Warning( "jkxQ3Convert: unresolved vehicle sound %s", path );
-				return false;
+			if ( exportSounds ) {
+				idFile_Memory audio;
+				if ( !BuildCampaignSound( assets, path, audio ) ||
+					 !WriteAsset( sample, audio.GetDataPtr( ), audio.Length( ) ) ) {
+					common->Warning( "jkxQ3Convert: unresolved vehicle sound %s", path );
+					return false;
+				}
 			}
 			seen.Set( sample, path );
 		}
-		const bool	loop   = !idStr::Icmp( key, "soundLoop" );
+		const bool	flight = !idStr::Icmp( key, "loopSound" );
+		const bool	loop   = flight || !idStr::Icmp( key, "soundLoop" );
 		const idStr shader = idStr( prefix ) + stem + ( loop ? "_loop" : "_once" );
-		if ( !seen.FindKey( shader ) ) {
+		if ( exportSounds && !seen.FindKey( shader ) ) {
 			sounds += shader + "\n{\n";
 			if ( loop ) {
 				sounds += "looping\n";
@@ -272,7 +309,7 @@ static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &see
 			sounds += sample + "\n}\n";
 			seen.Set( shader, sample );
 		}
-		actor += va( "\"snd_%s\" \"%s\"\n", key, shader.c_str( ) );
+		actor += va( "\"snd_%s\" \"%s\"\n", flight ? "fly" : key, shader.c_str( ) );
 	}
 	return true;
 }
@@ -289,7 +326,7 @@ static bool WalkerTags( assetSet_t &assets, const char *title, idStr &output ) {
 	}
 	// misc_atst_use owns the empty walker. Its cues must also exist in
 	// an Outcast-only installation without the Academy vehicle pack.
-	idStr sounds;
+	idStr  sounds;
 	idDict seen;
 	fields.Set( "soundOn", "sound/chars/atst/atst_hatch_close" );
 	fields.Set( "hatchOpen", "sound/chars/atst/atst_hatch_open" );
@@ -382,7 +419,7 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 		sources[ j ] = item;
 	}
 	idList<assetReference_t> npcs;
-	if ( actors && !assets.List( "ext_data/npcs", ".npc", npcs, bspSettings_t( ), true ) ) {
+	if ( !equipment && actors && !assets.List( "ext_data/npcs", ".npc", npcs, bspSettings_t( ), true ) ) {
 		return false;
 	}
 	idDict seen;
@@ -441,7 +478,7 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 				if ( available && models && !VehicleModels( assets, fields, seen, plan, *models ) ) {
 					return false;
 				}
-				const char *const slots[] = { "weap1", "weap2" };
+				const char *const slots[] = { "weap1", "weap2", "turret1Weap", "turret2Weap" };
 				for ( const char *slot : slots ) {
 					if ( fields.FindKey( slot ) && !weapons.FindKey( fields.GetString( slot ) ) ) {
 						common->Warning( "jkxQ3Convert: unresolved %s in %s", slot, source.c_str( ) );
@@ -456,12 +493,15 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 				output += "\t\"veh_" + field->GetKey( ) + "\" \"" + field->GetValue( ) + "\"\n";
 			}
 			output += "}\n\n";
-			if ( equipment &&
-				 ( !key.Icmp( "swoop_laser" ) || !key.Icmp( "atst_laser" ) || !key.Icmp( "atst_rocket" ) ) ) {
-				VehicleShot( key, fields, 1, output );
-				if ( !key.Icmp( "swoop_laser" ) ) {
-					VehicleShot( key, fields, 20, output );
+			if ( equipment && fields.GetBool( "projectile" ) ) {
+				// Weapon declarations belong to the profile job. Only the actor
+				// job publishes the associated sounds, like the vehicle loops.
+				idStr cue;
+				if ( !VehicleSounds( assets, fields, seen, sounds, cue, "jk3/mounts/", actors != NULL ) ) {
+					return false;
 				}
+				VehicleShot( key, fields, 1, cue, output );
+				VehicleShot( key, fields, 20, cue, output );
 			}
 			audit += prefix + key + " " + source + "\n";
 		}
@@ -469,17 +509,20 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 			return false;
 		}
 	}
-	return declarations.GetNumKeyVals( ) > 0 && ( sounds.IsEmpty( ) || WriteText( "sound/jk3_mounts.sndshd", sounds ) );
+	return declarations.GetNumKeyVals( ) > 0 &&
+		   ( sounds.IsEmpty( ) ||
+			 WriteText( equipment ? "sound/jk3_mount_shots.sndshd" : "sound/jk3_mounts.sndshd", sounds ) );
 }
 
 static bool Vehicles( assetSet_t &assets, const idStr &task ) {
 	idStr	   output;
 	idStr	   audit;
 	idStr	   models;
-	idDict weapons;
+	idDict	   weapons;
 	idStr	   actors;
 	const bool plan = task == "vehicle-plan";
-	if ( !VehicleRecords( assets, true, weapons, output, audit, NULL, false ) ||
+	if ( !VehicleRecords( assets, true, weapons, output, audit, NULL, false,
+						  task == "vehicle-actors" ? &actors : NULL ) ||
 		 !VehicleRecords( assets, false, weapons, output, audit, plan || task == "vehicle-models" ? &models : NULL,
 						  plan, task == "vehicle-actors" ? &actors : NULL ) ) {
 		return false;

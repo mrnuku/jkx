@@ -36,6 +36,7 @@
 #include "jkx/movement/Movement.h"
 #include "jkx/movement/Direction.h"
 #include "jkx/jk3mp/ForceRegen.h"
+#include "jkx/jk3mp/vehicle/RiderWeapon.h"
 #include "jkx/movement/Posture.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/Respawn.h"
@@ -75,6 +76,7 @@
 #include "jkx/sp/weapon/Trigger.h"
 #include "jkx/sp/script/ScriptAnimation.h"
 #include "jkx/sp/WeaponSelection.h"
+#include "jkx/jk3sp/vehicle/RiderWeapon.h"
 #include "jkx/sp/Snapshot.inl"
 #include "jkx/sp/WeaponData.h"
 #include "jkx/sp/hud/AmmoWarning.h"
@@ -9095,16 +9097,22 @@ static bool MountedWeaponSelectionSP( idPlayer &player, int &switchTime, int &id
 		return true;
 	}
 	if ( !ride->IsType( jkxMount::Type ) || !ride->spawnArgs.FindKey( "riderWeapon" ) ) {
-		return ride->IsType( jkxEmplaced::Type );
+		// Hidden Academy pilots never reach PM_Weapon, even when a console
+		// selection arrives independently of the vehicle's seat impulses.
+		return ride->IsType( jkxEmplaced::Type ) ||
+			   ( ride->IsType( jkxMount::Type ) && ride->GetGameTitle( ) == jkx::GAME_JK3 &&
+				 player.GetGameTitle( ) == jkx::GAME_JK3 );
 	}
 	const int original = ride->spawnArgs.GetInt( "riderWeapon" );
+	const bool cycle	= requested < 0;
+	// CG_NextWeapon_f starts from the selection, while CG_Weapon_f
+	// checks the currently equipped weapon during a pending switch.
+	int number = ride->spawnArgs.GetInt( "riderRequested", ride->spawnArgs.GetString( "riderWeapon" ) );
 	if ( gameLocal.time < static_cast<jkxMount *>( ride )->TurboTime( ) ||
-		 !SelectionReadySP( switchTime, original == 1 ? IMPULSE_2 : -1 ) ||
+		 !SelectionReadySP( switchTime, ( cycle ? number : original ) == 1 ? IMPULSE_2 : -1 ) ||
 		 player.spawnArgs.GetBool( "saber_inflight" ) ) {
 		return true;
 	}
-	const bool cycle  = requested < 0;
-	int		   number = original;
 	for ( int i = 0; i < ( cycle ? 3 : 1 ); ++i ) {
 		if ( cycle ) {
 			number = jkx::CycleRiderWeaponJK3( number, next );
@@ -9123,19 +9131,15 @@ static bool MountedWeaponSelectionSP( idPlayer &player, int &switchTime, int &id
 				 jkxWeaponFire::DirectedWeaponSP( player, player.GetCurrentWeapon( ), slot, true ) != slot ) {
 				continue;
 			}
-			if ( number == 1 && player.weapon && player.GetCurrentWeapon( ) == slot ) {
-				if ( !cycle && original == 1 ) {
-					player.weapon->ToggleSaber( );
-				} else if ( original != 1 && player.weapon->IsType( jkxWeaponSaber::Type ) ) {
-					static_cast<jkxWeaponSaber *>( player.weapon )->SetSaberActive( true );
-				}
+			if ( !cycle && number == 1 && original == 1 && player.weapon && player.GetCurrentWeapon( ) == slot ) {
+				player.weapon->ToggleSaber( );
 			}
 			ideal = slot;
 		} else {
 			// Keep the hidden weapon available for dismount without a fake inventory bit.
 			ideal = player.GetCurrentWeapon( );
 		}
-		ride->spawnArgs.SetInt( "riderWeapon", number );
+		ride->spawnArgs.SetInt( "riderRequested", number );
 		switchTime = SetWeaponSelectTime( player );
 		break;
 	}
@@ -13182,7 +13186,7 @@ bool idPlayer::EnterVehicle( idEntity* vehicle ) {
 			zoomed = false;
 			ResetWeaponSwitch( );
 		}
-		if ( fighter ) {
+		if ( fighter || ( mount && entered->spawnArgs.FindKey( "riderWeapon" ) ) ) {
 			spawnArgs.SetBool( "disruptor_zoom", false );
 			zoomed = false;
 			ResetWeaponSwitch( );
@@ -13234,6 +13238,7 @@ bool idPlayer::ExitVehicle ( bool force ) {
 		mounted && mounted->IsType( jkxMount::Type ) ? static_cast<const jkxMount *>( mounted ) : NULL;
 	const bool	mountedActor  = mobile || ( mounted && mounted->IsType( jkxEmplaced::Type ) );
 	const char *restoreWeapon = mobile ? mobile->ExitWeapon( ) : NULL;
+	const bool	rider		  = !gameLocal.isMultiplayer && mobile && mobile->spawnArgs.FindKey( "riderWeapon" );
 	if ( !idActor::ExitVehicle ( force ) ) {
 		return false;
 	}
@@ -13246,6 +13251,11 @@ bool idPlayer::ExitVehicle ( bool force ) {
 	if ( mobile ) {
 		// Seat input bypasses EvaluateControls. Consume its final sequence before returning on foot.
 		oldFlags = usercmd.flags;
+		if ( rider ) {
+			ResetWeaponSwitch( );
+			spawnArgs.Delete( "riderBlasterUntil" );
+			idealWeapon = currentWeapon;
+		}
 		if ( !gameLocal.isMultiplayer && restoreWeapon ) {
 			spawnArgs.SetInt( "ammo_emplaced", 0 );
 			if ( health > 0 ) {
@@ -13646,6 +13656,43 @@ void idPlayer::GenerateImpulseForBuyAttempt( const char* itemName ) {
 }
 // RITUAL END
 
+bool idPlayer::WeaponJustRaised( ) const {
+	return weaponReadyFrame == gameLocal.framenum;
+}
+
+// PM_Weapon immediately substitutes a legal carried weapon on entry.
+// Subsequent choices still pay the ordinary drop and raise times.
+void idPlayer::UpdateRiderWeaponJK3MP( ) {
+	if ( !static_cast<jkxMultiplayerPlayer *>( this )->RiderSeatJK3MP( ) ||
+		 ( gameLocal.isClient && ( !gameLocal.isNewFrame || !weaponViewModel || !weaponWorldModel ) ) ) {
+		return;
+	}
+	const bool remote = gameLocal.isClient && !IsLocalClient( );
+	const int  slot	  = remote ? idealWeapon : jkx::RiderFallbackJK3MP( currentWeapon, inventory.weapons );
+	if ( !jkx::RiderSlotJK3MP( slot ) ) {
+		return;
+	}
+	if ( !weapon || currentWeapon != slot ) {
+		idealWeapon = slot;
+		ResetWeaponSwitch( );
+		SetWeapon( slot );
+		if ( weapon ) {
+			weapon->SetReadyState( );
+			weapon->Hide( );
+		}
+		return;
+	}
+	if ( !jkx::RiderSlotJK3MP( idealWeapon ) || ( !remote && !( inventory.weapons & ( 1 << idealWeapon ) ) ) ) {
+		idealWeapon = currentWeapon;
+	}
+	const bool raising = WeaponRaising( );
+	if ( UpdateWeaponSwitch( ) && weapon ) {
+		if ( raising && !WeaponRaising( ) ) {
+			weapon->SetReadyState( );
+		}
+		weapon->Hide( );
+	}
+}
 
 /*
 ==============
@@ -13724,11 +13771,31 @@ void idPlayer::PerformImpulse( int impulse, bool consoleRequest ) {
 			return;
 		}
 	}
-	// Reliable weapon selection can arrive after boarding. Acknowledge it
-	// above before discarding the on-foot command, including saber toggles.
-	if ( ( arenaWeapon || impulse == IMPULSE_13 ) && IsType( jkxMultiplayerPlayer::Type ) &&
-		 static_cast<jkxMultiplayerPlayer *>( this )->CurrentMountJK3MP( ) ) {
-		return;
+	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+		jkxMultiplayerPlayer &pilot = *static_cast<jkxMultiplayerPlayer *>( this );
+		if ( impulse == jkx::linkWeaponsJK3MP ) {
+			pilot.LinkWeaponsJK3MP( );
+			return;
+		}
+		// Reliable selection may cross boarding. Acknowledge above even
+		// when hidden inside a vehicle or refusing an on-foot weapon.
+		if ( ( arenaWeapon || impulse == IMPULSE_13 ) && pilot.CurrentMountJK3MP( ) ) {
+			if ( pilot.RiderSeatJK3MP( ) && ( !gameLocal.isClient || net_clientPredictWeaponSwitch.GetBool( ) ) ) {
+				int slot = impulse;
+				if ( impulse == IMPULSE_14 || impulse == IMPULSE_15 ) {
+					int available = inventory.weapons;
+					if ( !pilot.CanSelectArenaWeapon( 1 ) ) {
+						available &= ~( 1 << 1 );
+					}
+					slot = jkx::RiderCycleJK3MP( idealWeapon, available, impulse == IMPULSE_14 );
+				}
+				if ( jkx::RiderSlotJK3MP( slot ) && pilot.CanSelectArenaWeapon( slot ) ) {
+					idealWeapon = slot;
+					UpdateHudWeapon( );
+				}
+			}
+			return;
+		}
 	}
 	// Team powers depend on server-only target acceptance. The client already sent EVENT_IMPULSE.
 	if ( ( impulse == jkx::teamHealImpulse || impulse == jkx::teamForceImpulse ) &&
@@ -15930,15 +15997,42 @@ void idPlayer::Think( void ) {
 		const rvVehicle *mounted = vehicleController.GetVehicle( );
 		if ( UsesCampaignSeat( mounted ) && IsJK2ForceWorld( ) ) {
 			UpdateViewAngles( );
-			if ( mounted->IsType( jkxMount::Type ) && mounted->spawnArgs.FindKey( "riderWeapon" ) ) {
+			if ( !gameLocal.isMultiplayer && mounted->IsType( jkxMount::Type ) &&
+				 mounted->spawnArgs.FindKey( "riderWeapon" ) && gameLocal.isNewFrame ) {
 				const jkxMount &ride	 = *static_cast<const jkxMount *>( mounted );
+				idDict		   &args	  = vehicleController.GetVehicle( )->spawnArgs;
+				const int		held	  = args.GetInt( "riderWeapon" );
+				const int		requested = args.GetInt( "riderRequested", args.GetString( "riderWeapon" ) );
+				if ( held != requested || WeaponDropping( ) || WeaponRaising( ) ) {
+					const int next = held == 3 && weapon
+										 ? Max( weapon->GetNextAttackTime( ), spawnArgs.GetInt( "riderBlasterUntil" ) )
+										 : 0;
+					if ( jkx::RiderSwitchJK3SP( weaponSwitch, gameLocal.time, gameLocal.GetMSec( ), held, requested,
+												next, ( usercmd.buttons & BUTTON_ZOOM ) != 0 ) ) {
+						const int  slot	 = requested ? jkxWeaponFire::RetailWeaponSlotSP( *this, requested ) : -1;
+						const bool owned = slot >= 0 && slot < MAX_WEAPONS && ( inventory.weapons & ( 1u << slot ) );
+						args.SetInt( "riderWeapon", owned ? requested : 0 );
+						args.Delete( "riderRequested" );
+						idealWeapon = owned ? slot : currentWeapon;
+						if ( owned && requested == 1 && held != 1 ) {
+							// PM_FinishWeaponChange lights the first blade on horseback.
+							spawnArgs.SetBool( "saber_active", true );
+							spawnArgs.SetInt( "sab_mask1", spawnArgs.GetInt( "sab_mask1" ) | 1 );
+						}
+					}
+					args.SetBool( "riderSwitching", WeaponDropping( ) || WeaponRaising( ) );
+					StoreWeaponSwitch( );
+				}
 				const bool		animal	 = !idStr::Icmp( ride.spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
 				const bool		turbo	 = gameLocal.time < ride.TurboTime( ) && ( !animal || ride.Speed( ) > 0.0f );
 				const int		selected = weaponSwitchTime ? weaponSwitchTime - WEAPON_SWITCH_DELAY : 0;
 				if ( jkx::HolsterRiderWeaponJK3( ride.spawnArgs.GetInt( "riderWeapon" ), animal, turbo,
 												 spawnArgs.GetBool( "saber_active", "1" ),
 												 gameLocal.time - selected ) ) {
-					vehicleController.GetVehicle( )->spawnArgs.SetInt( "riderWeapon", 0 );
+					args.SetInt( "riderWeapon", 0 );
+					args.Delete( "riderRequested" );
+					args.Delete( "riderSwitching" );
+					ResetWeaponSwitch( );
 					idealWeapon		 = currentWeapon;
 					weaponSwitchTime = SetWeaponSelectTime( *this );
 				}
@@ -15954,6 +16048,7 @@ void idPlayer::Think( void ) {
 				UpdateViewAngles( );
 				mount->LimitWalkerView( *this );
 				pilot->MountCommandJK3MP( *mount, usercmd );
+				UpdateRiderWeaponJK3MP( );
 			}
 		}
 		const jkxMount *campaignMount = !gameLocal.isMultiplayer && mounted && mounted->IsType( jkxMount::Type )
@@ -22421,6 +22516,7 @@ void idPlayer::LocalClientPredictionThink( void ) {
 			UpdateViewAngles( );
 			mount->LimitWalkerView( *this );
 			pilot->MountCommandJK3MP( *mount, usercmd );
+			UpdateRiderWeaponJK3MP( );
 		}
 		// Follow cameras share this path without owning the pilot command.
 		if ( !mount || IsLocalClient( ) ) {
@@ -22666,6 +22762,7 @@ void idPlayer::NonLocalClientPredictionThink( void ) {
 	// A remote pilot's bind owns the body, even on the first prediction
 	// pass where limited prediction would otherwise run on-foot movement.
 	if ( IsType( jkxMultiplayerPlayer::Type ) && static_cast<jkxMultiplayerPlayer *>( this )->CurrentMountJK3MP( ) ) {
+		UpdateRiderWeaponJK3MP( );
 		if ( !fl.hidden ) {
 			UpdateAnimation( );
 			UpdateMultiplayerVisibilityEffects( NULL );
