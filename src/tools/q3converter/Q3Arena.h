@@ -5,6 +5,7 @@
 namespace q3converter {
 struct siegeClass_t {
 	int	  index	  = -1;
+	int	  playerClass = 0;
 	int	  weapons = 0;
 	idStr name;
 	idStr saber1;

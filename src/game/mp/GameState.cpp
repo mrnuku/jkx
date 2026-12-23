@@ -727,7 +727,8 @@ void rvGameState::Run( void ) {
 				// game rotation, new map, gametype etc.
 				// only cycle in tourney if tourneylimit is higher than the specified value
 				const bool arenaDuel = jkx::CasualDuelMP( );
-				const bool advance	 = !arenaDuel || jkx::DuelLimitHit( );
+				const bool replaySiege = gameLocal.mpGame.SiegeExitLevelJK3MP( );
+				const bool advance	   = !replaySiege && ( !arenaDuel || jkx::DuelLimitHit( ) );
 				if ( arenaDuel && advance ) {
 					jkx::DuelResetWinsLosses( );
 				}
@@ -876,7 +877,8 @@ bool rvGameState::NewState( mpGameState_t newState ) {
 			statManager->BeginGame();
 
 			// if shuffle is on, shuffle the teams around
-			if( gameLocal.IsTeamGame() && gameLocal.serverInfo.GetBool( "si_shuffle" ) ) {
+			if ( gameLocal.IsTeamGame( ) && gameLocal.serverInfo.GetBool( "si_shuffle" ) &&
+				 !( gameLocal.mpGame.SiegeRoundJK3MP( ) && gameLocal.mpGame.siegeSecondRound ) ) {
 				gameLocal.mpGame.ShuffleTeams();
 			}
 
@@ -1471,7 +1473,8 @@ bool rvGameState::CheckExitRulesMP( ) {
 	// Siege ends through its objectives. The native team session must
 	// not also grant a frag or time victory.
 	if ( gameLocal.mpGame.ObjectiveRoundMP( ) ) {
-		if ( gameLocal.mpGame.objectiveRoundEnded ) {
+		gameLocal.mpGame.CheckSiegeTimersJK3MP( );
+		if ( gameLocal.mpGame.objectiveRoundEnded && !gameLocal.mpGame.siegeAwaitingEnd ) {
 			NewState( GAMEREVIEW );
 		}
 		return true;

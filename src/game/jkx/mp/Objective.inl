@@ -1,4 +1,5 @@
 #include "Objective.h"
+#include "../jk3mp/SiegeRound.inl"
 
 bool idMultiplayerGame::ObjectiveRoundMP( ) const {
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
@@ -16,8 +17,9 @@ bool idMultiplayerGame::CanCompleteObjectiveMP( int side, int objective ) const 
 		 side < 1 || side > 2 || objective < 1 || objective > 16 || !ObjectiveRoundMP( ) ) {
 		return false;
 	}
-	const int team = side == 1 ? TEAM_MARINE : TEAM_STROGG;
-	return !( objectiveMask[ team ] & ( 1 << ( objective - 1 ) ) );
+	// Saga and Siege both leave repeat eligibility to the upstream
+	// trigger. The completion bit describes state for clients and undo.
+	return true;
 }
 
 void idMultiplayerGame::CompleteObjectiveMP( int side, int objective, idEntity *activator ) {
@@ -30,11 +32,19 @@ void idMultiplayerGame::CompleteObjectiveMP( int side, int objective, idEntity *
 	const int	  final	   = map->GetInt( va( "siege%d_obj%d_final", side, objective ) );
 	const int	  required = map->GetInt( va( "siege%d_required", side ) );
 	objectiveMask[ team ] |= 1 << ( objective - 1 );
-	objectiveRoundEnded = jkx::ObjectiveEndsRoundMP( final, goalsCompleted[ team ], required );
+	const bool endsRound = jkx::ObjectiveEndsRoundMP( final, goalsCompleted[ team ], required );
 	if ( final != -1 ) {
 		++goalsCompleted[ team ];
 	}
 	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	if ( academy ) {
+		if ( endsRound ) {
+			SiegeRoundCompleteJK3MP( team, activator );
+			return;
+		}
+		PublishSiegeStateJK3MP( );
+	}
+	objectiveRoundEnded = endsRound;
 	for ( int i = 0; i < gameLocal.numClients; ++i ) {
 		idPlayer *player = gameLocal.GetClientByNum( i );
 		if ( !player || player->spectating || !IsInGame( i ) ) {

@@ -157,6 +157,8 @@ struct mapScriptRunner_t {
 	bool  changesActiveState;
 	bool  activeState;
 	bool				  siegeTarget;
+	bool				  siegeDecomplete;
+	bool				  siegeEnd;
 	bool				  siegeItem;
 	char				  siegeIcon[ 256 ];
 	int					  siegeSide;
