@@ -397,6 +397,28 @@ def verify_reuse(jobs, logs):
         print(path, "slot reuse", pair)
 
 
+def check_sight(job, path, server, rank):
+    gate = path.parent.parent / "npc_sight.cfg"
+    gate.with_suffix(".tmp").write_text(
+        "waitMsec 9000\nset ui_spectate Play\nwaitMsec 2500\nopenq4_reportMPState\n"
+        "set cg_auraShell 1\nforce_seeing\nwaitMsec 2500\nset cg_auraShell 0\n"
+        "waitMsec 250\necho SHELL_OFF\nwaitMsec 1500\necho SHELL_RESUME\n"
+        "set cg_auraShell 1\nwaitMsec 2000\necho SHELL_DONE\n")
+    gate.with_suffix(".tmp").replace(gate)
+    net.wait(job, path, "SHELL_DONE", timeout=40, server=server)
+    text = path.read_text(errors="replace")
+    before, remainder = text.split("SHELL_OFF", 1)
+    off, after = remainder.split("SHELL_RESUME", 1)
+    if "JKX_SIGHT_NPC" in off:
+        raise AssertionError("NPC shell submitted while disabled")
+    actors = {next(iter(samples(text, "replica", kind)))[0] for kind in SCENARIOS["default"]}
+    for window in (before, after):
+        hits = re.findall(r"JKX_SIGHT_NPC slot=(\d+) model=\S+ through=(\d) yellow=(\d)", window)
+        if set(hits) != {(slot, str(int(rank >= 2)), "1") for slot in actors}:
+            raise AssertionError((rank, actors, hits[:6]))
+    print("Sight rank", rank, "yellow NPCs", sorted(actors), "disable and resume passed")
+
+
 def run(args):
     settings = dict(r_renderApi="vulkan", developer=1, com_showFPS=1, com_showLightCount=1,
                     net_clientServerTimeout=240, net_serverClientTimeout=240)
@@ -420,6 +442,12 @@ def run(args):
             net.wait(server, log, "Server spawned on port 28990", timeout=420)
             for slot in (0, 1):
                 role = f"client{slot+1}"
+                if args.sight:
+                    gate = net.OUT / role / "jkx/npc_sight.cfg"
+                    gate.write_text("waitMsec 250\nexec npc_sight.cfg\n")
+                    cleanup.callback(gate.unlink, missing_ok=True)
+                    settings.update(forcepowers=f"7-1-01000000000000{slot+1}111", net_forceLatency=100,
+                                    g_autoExecAfterMapLoad=gate.name, g_autoExecAfterMapLoadDelayMs=500)
                 client, path = net.launch(args, role, dict(settings, net_port=28991+slot, ui_name=role,
                                           ui_spectate="Play"), ["+connect", "127.0.0.1:28990"])
                 jobs.append(client)
@@ -442,6 +470,9 @@ def run(args):
                     net.wait(client, path, re.compile(
                         r"JKX_NPC_POSE role=replica [^\n]* type=(?:luke|alora_dual) [^\n]* anim=BOTH_R[1-7]_"),
                         timeout=30, server=server)
+                if args.sight:
+                    net.wait(server, log, f"client {slot} ({role}^0) has identity", timeout=90, server=client)
+                    check_sight(client, path, server, slot+1)
             if args.scenario == "infantry":
                 authority = log.read_text(errors="replace")
                 for kind in WEAPONS:
@@ -472,10 +503,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--x", type=int, default=3840)
+    parser.add_argument("--sight", action="store_true", help="Check first and late viewers at ranks one and two")
     parser.add_argument("--scenario", choices=SCENARIOS, default="default",
                         help="Default R5/Wampa, droids, Jedi duel, Wampa knockdown, infantry or arena NPC slot reuse")
     parser.set_defaults(lock=None, hud=None, hud_arena=False, deploy=False, packs=False, empty=False,
                         charge_guard=False, kick=False)
     options = parser.parse_args()
+    if options.sight and options.scenario != "default":
+        parser.error("--sight requires the default R5/Wampa fixture")
     options.q4 = options.q4.resolve()
     run(options)

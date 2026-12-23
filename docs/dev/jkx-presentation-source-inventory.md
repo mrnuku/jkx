@@ -6650,3 +6650,7 @@ See [R3 and R4 remote presentation](jkx-network-source-inventory.md#r3-and-r4-re
 ### G0 Outcast countdown
 
 Classic DrawMatch (329008fd7) uses the native warmup deadline for [Outcast casual warmup](jkx-systems-source-inventory.md#g0-arena-warmup-team-labels-and-rotation). Verify a single three, two and one cue per second, suppression while following and unchanged Academy readiness, score, obituary and team rows.
+
+### R3 Academy NPC projection
+
+The [R3 Sight review](jkx-network-source-inventory.md#r3-academy-npc-sight) adds Academy NPCs to the viewed player's aura list. Per-view cleanup still runs when Sight expires or the shell setting is disabled. Team-owned objectives use a separate health bar color.

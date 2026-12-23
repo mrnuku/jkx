@@ -1099,9 +1099,19 @@ static const jkxMultiplayerPlayer *SightViewerMP( int slot, int instance ) {
 }
 
 static bool SightBroadcastMP( const idEntity &subject, const jkxMultiplayerPlayer &recipient ) {
-	if ( subject.entityNumber >= MAX_CLIENTS || !subject.IsType( jkxMultiplayerPlayer::Type ) || subject.health <= 0 ||
-		 static_cast<const jkxMultiplayerPlayer &>( subject ).spectating ||
-		 subject.GetInstance( ) != recipient.GetInstance( ) ) {
+	if ( subject.GetInstance( ) != recipient.GetInstance( ) ) {
+		return false;
+	}
+	if ( subject.entityNumber >= MAX_CLIENTS ) {
+		// Academy runs ClientThink for NPCs too, including CorpsePhysics.
+		// Their respawn gate never suppresses a visible body's Sight aura.
+		// Do not expose a pending spawn or a removed actor outside the PVS.
+		if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || !subject.fl.networkSync ||
+			 !subject.IsType( jkxNPC::Type ) || subject.GetGameTitle( ) != jkx::GAME_JK3 || subject.IsHidden( ) ) {
+			return false;
+		}
+	} else if ( !subject.IsType( jkxMultiplayerPlayer::Type ) || subject.health <= 0 ||
+				static_cast<const jkxMultiplayerPlayer &>( subject ).spectating ) {
 		return false;
 	}
 	const idVec3 &origin = subject.GetPhysics( )->GetOrigin( );

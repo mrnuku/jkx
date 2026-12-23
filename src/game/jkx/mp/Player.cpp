@@ -408,6 +408,27 @@ static constexpr int sightThirdPersonView = MAX_GENTITIES + 1;
 static idCVar		 cg_auraShell( "cg_auraShell", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 								   "show Force Sight shells in multiplayer" );
 
+static void SubmitSightActorMP( idActor &target, int instance, const renderView_t &view, int area, bool throughWalls,
+								jkx::auraMP_t tint, idList<qhandle_t> &sightHandles, int &count ) {
+	if ( !jkx::SightActorMP( target.fl.networkStale, target.GetInstance( ), instance, target.IsHidden( ),
+							 target.GetRenderEntity( )->hModel != NULL ) ) {
+		return;
+	}
+	renderEntity_t image;
+	jkx::SightImage( image, &target, view, area, view.viewID, throughWalls );
+	const bool blue						  = tint == jkx::auraMP_t::Blue;
+	const bool yellow					  = tint == jkx::auraMP_t::Yellow;
+	image.shaderParms[ SHADERPARM_RED ]	  = ( yellow || tint == jkx::auraMP_t::Red ? 255 : blue ? 75 : 50 ) / 255.0f;
+	image.shaderParms[ SHADERPARM_GREEN ] = ( yellow || tint == jkx::auraMP_t::Green ? 255 : blue ? 75 : 50 ) / 255.0f;
+	image.shaderParms[ SHADERPARM_BLUE ]  = ( yellow ? 0 : blue ? 255 : 50 ) / 255.0f;
+	image.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
+	jkx::SubmitSight( image, sightHandles, count );
+	if ( d_predictionLog.GetBool( ) && target.IsType( jkxNPC::Type ) && gameLocal.framenum % 30 == 0 ) {
+		gameLocal.Printf( "JKX_SIGHT_NPC slot=%d model=%s through=%d yellow=%d\n", target.entityNumber,
+						  image.hModel->Name( ), int( throughWalls ), int( yellow ) );
+	}
+}
+
 // Keep the projections on the local slot so a change of followed player
 // replaces the previous subject list before we draw the next view.
 void jkxMultiplayerPlayer::PresentSightMP( idPlayer &viewPlayer ) {
@@ -433,27 +454,26 @@ void jkxMultiplayerPlayer::PresentSightMP( idPlayer &viewPlayer ) {
 	const bool throughWalls = jkx::SightDepthMP( viewer.ForceRank( "force_sight_level" ) );
 	const bool siege		= jkx::SiegeJK3MP( );
 	int		   count		= 0;
+	const int  instance		= viewer.GetInstance( );
 	for ( int i = 0; i < gameLocal.numClients; ++i ) {
 		idPlayer *target = gameLocal.GetClientByNum( i );
-		if ( !target || target == &viewer || target->spectating || target->fl.networkStale ||
-			 target->GetInstance( ) != viewer.GetInstance( ) || target->IsHidden( ) ||
-			 !target->GetRenderEntity( )->hModel ) {
+		if ( !target || target == &viewer || target->spectating ) {
 			continue;
 		}
-		renderEntity_t image;
-		jkx::SightImage( image, target, view, area, view.viewID, throughWalls );
-		const jkx::auraMP_t tint   = jkx::SightAuraMP( gameLocal.IsTeamGame( ), siege, target->team == TEAM_MARINE,
-													   target->team == TEAM_STROGG, target->team == viewer.team );
-		const bool			blue   = tint == jkx::auraMP_t::Blue;
-		const bool			yellow = tint == jkx::auraMP_t::Yellow;
-		image.shaderParms[ SHADERPARM_RED ] = ( yellow || tint == jkx::auraMP_t::Red ? 255 : blue ? 75 : 50 ) / 255.0f;
-		image.shaderParms[ SHADERPARM_GREEN ] = ( yellow || tint == jkx::auraMP_t::Green ? 255
-												  : blue								 ? 75
-																						 : 50 ) /
-												255.0f;
-		image.shaderParms[ SHADERPARM_BLUE ]  = ( yellow ? 0 : blue ? 255 : 50 ) / 255.0f;
-		image.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
-		jkx::SubmitSight( image, sightHandles, count );
+		const jkx::auraMP_t tint = jkx::SightAuraMP( gameLocal.IsTeamGame( ), siege, target->team == TEAM_MARINE,
+													 target->team == TEAM_STROGG, target->team == viewer.team );
+		SubmitSightActorMP( *target, instance, view, area, throughWalls, tint, sightHandles, count );
+	}
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		// Academy CG_G2Animated sends NPCs through CG_Player with TEAM_FREE.
+		// The objective's teamowner colors its health bar, never its Sight shell.
+		const jkx::auraMP_t tint = jkx::SightAuraMP( gameLocal.IsTeamGame( ), siege, false, false, false );
+		for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
+			if ( ent->IsType( jkxNPC::Type ) && ent->GetGameTitle( ) == jkx::GAME_JK3 ) {
+				SubmitSightActorMP( *static_cast<jkxNPC *>( ent ), instance, view, area, throughWalls, tint,
+									sightHandles, count );
+			}
+		}
 	}
 	jkx::ClearForceGlows( sightHandles, count );
 }

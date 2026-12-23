@@ -1,4 +1,13 @@
 #include "src/game/jkx/mp/Broadcast.h"
+#include "src/game/jkx/mp/Seeing.h"
+
+static_assert( jkx::SightActorMP( false, 2, 2, false, true ) );
+static_assert( !jkx::SightActorMP( true, 2, 2, false, true ) );
+static_assert( !jkx::SightActorMP( false, 1, 2, false, true ) );
+static_assert( !jkx::SightActorMP( false, 2, 2, true, true ) );
+static_assert( !jkx::SightActorMP( false, 2, 2, false, false ) );
+static_assert( jkx::SightAuraMP( true, true, false, false, true ) == jkx::auraMP_t::Yellow );
+static_assert( jkx::SightAuraMP( true, false, false, false, false ) == jkx::auraMP_t::Yellow );
 
 static constexpr bool SightRecipientsMP( ) {
 	jkx::sightRecipientMP_t first;
