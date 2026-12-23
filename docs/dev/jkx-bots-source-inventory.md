@@ -931,3 +931,7 @@ Outcast 85f5846 and Academy d71d53e8, game/ai_main.c and game/ai_util.c, supply 
 - **Attachment and chat.** [BotDeathNotify](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp "jkxBotPersonality::BotDeathNotify") checks the last damaging lifetime, the bot's claim and authored relationships. A newer human hit cancels a stale bot claim. Duel ignores attachments. Both variants use the converted profile, English language gate and bot_chat setting. [UpdateChat](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp "jkxBotPersonality::UpdateChat") suspends movement while typing, interrupts on sight and allows up to four successful greeting replies through Q4 chat.
 
 B6 live checks remain pending in both titles. Trace occlusion, damage from behind, Mind Trick boundaries, a kill after another player's hit, a recycled slot and interrupted greeting replies.
+
+#### B2 offline qualification
+
+At dc87e14ed the LLVM 23.1.7 Release game module, client and dedicated build passed. Combat policy compiled B2 hearing, perception and personality assertions. The five native checks (combat policy, saber sweep, Raven text, BSP and materials) and mp_bot_goal_contracts passed. The Team FFA trace check accepted an opposing notice and rejected a same-side notice in synthetic input. Fresh resolver diagnostics found no errors in consuming translation units. Isolated Enhancement.inl and BotHearing.inl lacked surrounding type declarations. The refreshed register reported zero affected mappings. This is offline evidence only.
