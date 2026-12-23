@@ -1096,3 +1096,11 @@ This supersedes the linear-flight finding in [arena gravity](#g2-arena-gravity-a
 On a moving rebound the server stamps a new leg after the particle has applied gravity. The existing direction, origin and time fields plus the reliable speed event from 8dbcb22de carry that correction. This adds reliable traffic for moving launches and rebounds, without changing snapshot lengths or event formats. A locally resting grenade stays settled on repeat snapshots of that leg. Flechette shrapnel requires a locally observed gravity transition. No field identifies an unseen first pellet bounce, a stop that only the server saw, or an impact position for a terminal-only snapshot. An observer can also use provisional speed while the event is in transit.
 
 The projectile networking owner should compare launch, flight, rest and reflection on FFA Raven and FFA2 with an observer joining mid-flight and with packet loss. Include time shifts, Force redirection, changing tick lengths and liquid entry. The closed form covers fixed steps in air. The broader mover derivative and native integration limits in the preceding finding remain open.
+
+### G0 and G2 configuration and replay qualification
+
+The Release build through b611a6067 produced identical linked and staged JKX modules (SHA-256 2E374142B8C48F972CF0E67FA59794B32AA16E599230300336B052B1289D8F54). Fresh resolver diagnostics found no errors in the changed gameplay translation units and fixture drivers. The incremental dashboard refresh retained 7,787 targets with no stale bindings.
+
+The combat policy, saber sweep and Raven text executables passed. Coverage includes difficulty projection, Master defaults, the 317 speed modifier cases, Academy steep-lip and saber damage thresholds, and 60 repeated translate-before-gravity steps at each of 16 and 17 ms against the remote reconstruction. The latter is a numerical fixture, not a connected client observation.
+
+At the campaign gate run both campaign selectors through travel and restore, repeat Academy steep stepping with the switch disabled and inspect live saber caps. Use the extended arena-settings late-join check on both arenas and the observer matrix above. The release-wide settings and arbitrary-time movement outcomes stay partial.
