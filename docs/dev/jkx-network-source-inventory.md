@@ -844,3 +844,16 @@ This resolves the dynamic brush question in [R2 command replay](#r2-command-repl
 - [TouchTriggersAt](../../src/game/Entity.cpp "idEntity::TouchTriggersAt") checks the current snapshot sequence before native hull contact. A non-synchronized map entity remains linked outside the received PVS. Q4 stamps it on each accepted snapshot, even without a payload. [PredictTeleportBrushMP](../../src/game/jkx/mp/PredictTrigger.h "PredictTeleportBrushMP") therefore filters only the spectator flag. Academy can show the grey frame before the server allows transfer. A server rejection never predicts a destination.
 - CG_TouchItem uses BG_PlayerTouchesItem directly. G_TouchTriggers first searches a 40-unit half width against the placed item's eight units plus one link unit. [PlayerTouchesItemMP](../../src/game/jkx/mp/ItemTouch.h "PlayerTouchesItemMP") accepts the full negative X edge of −50 for prediction while retaining −49 on the server for placed packs. Dropped reach and server dispenser collection are unchanged.
 - Both retail CG_DrawActiveFrame paths still submit CG_AddViewWeapon after skipping packet entities. JKX SingleView draws the timed grey and HUD. The presentation owner needs an isolated first-person model pass and a frame comparison with a ranged weapon inside a delayed brush. This is separate from movement and transfer prediction.
+
+### R2 live teleporter qualification
+
+The linked and staged Release game_x64.dll matched at E162D631132ABF2207B47DC2B122012376B8A736405996E97C6FCDA0B874801D. The combat policy, saber sweep and Raven text fixtures passed. Fresh LLVM 23.1.7 diagnostics covered the trigger, player, view and native test translation units.
+
+Run tools/tests/jkx_mp_prediction.py with --compile --teleport jk2 or --compile --teleport jk3 and the usual secondary display and retail paths. The two isolated Pit fixtures use an ordinary brush with flag 128. Academy adds a delayed target_activate. Each run used a dedicated server and one muted 1280×720 Vulkan client with 100 ms simulated latency.
+
+| Arena | Server commands inside before transfer | Predicted view samples | Final landing X |
+|---|---:|---:|---:|
+| JK2MP | 0 | 18 | 153.3 |
+| JK3MP | 92 | 113 | 153.3 |
+
+Both sides recorded one departure and the authored arrival. Continued movement on the lower landing cleared the grey frame. These counts measure the instrumented view path. They do not verify weapon pixels, out-of-PVS traversal or live pickup correction at the exact reach boundary.
