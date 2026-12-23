@@ -5932,18 +5932,21 @@ exist and be available, so a typo can never silently seat a different opponent.
 */
 void Cmd_AddBot_f( const idCmdArgs &args ) {
 	const char *name = ( args.Argc() > 1 ) ? args.Argv( 1 ) : NULL;
-	int skill = -1;			// -1 means no override: follow bot_skill
+	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+	const bool				 arena	 = variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP;
+	// Raven Svcmd_AddBot_f defaults a manual opponent to four. Native
+	// authored matches retain their character skill when no override is given.
+	float		skill				  = arena ? 4.0f : -1.0f;
 	bool requireExactCharacter = false;
-
-	if ( args.Argc() > 2 ) {
-		skill = atoi( args.Argv( 2 ) );
-		if ( skill < 1 || skill > BOT_SKILL_LEVELS ) {
+	const char *alternateName		  = NULL;
+	if ( args.Argc( ) > 2 ) {
+		const char *value = args.Argv( 2 );
+		skill			  = arena ? static_cast<float>( atof( value ) ) : static_cast<float>( atoi( value ) );
+		if ( ( arena && !idStr::IsNumeric( value ) ) || !( skill >= 1.0f && skill <= BOT_SKILL_LEVELS ) ) {
 			gameLocal.Printf( "usage: addbot [name] [skill 1-%d]\n", BOT_SKILL_LEVELS );
 			return;
 		}
 	}
-	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
-	const bool				 arena	 = variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP;
 	int						 delay	 = 0;
 	int						 team	 = TEAM_NONE;
 	if ( arena && args.Argc( ) > 3 && idStr::Icmp( args.Argv( 3 ), "exact" ) ) {
@@ -5956,11 +5959,14 @@ void Cmd_AddBot_f( const idCmdArgs &args ) {
 			gameLocal.Printf( "addbot: expected red, blue, free or auto\n" );
 			return;
 		}
-		if ( args.Argc( ) > 5 || ( args.Argc( ) == 5 && !idStr::IsNumeric( args.Argv( 4 ) ) ) ) {
-			gameLocal.Printf( "usage: addbot name skill team [delayMs]\n" );
+		if ( args.Argc( ) > 6 || ( args.Argc( ) >= 5 && !idStr::IsNumeric( args.Argv( 4 ) ) ) ) {
+			gameLocal.Printf( "usage: addbot name skill team [delayMs [alternateName]]\n" );
 			return;
 		}
 		delay = Max( 0, atoi( args.Argv( 4 ) ) );
+		if ( args.Argc( ) == 6 ) {
+			alternateName = args.Argv( 5 );
+		}
 	} else if ( args.Argc( ) > 3 ) {
 		if ( idStr::Icmp( args.Argv( 3 ), "exact" ) != 0 || args.Argc() > 4 ) {
 			gameLocal.Printf( "usage: addbot [name] [skill 1-%d] [exact]\n", BOT_SKILL_LEVELS );
@@ -5969,7 +5975,7 @@ void Cmd_AddBot_f( const idCmdArgs &args ) {
 		requireExactCharacter = true;
 	}
 
-	botManager.AddBot( name, skill, requireExactCharacter, delay, team );
+	botManager.AddBot( name, skill, requireExactCharacter, delay, team, alternateName );
 	jkxMultiplayerPlayer::LoadDeferredAfterAddBot( name );
 }
 

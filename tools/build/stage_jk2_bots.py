@@ -23,6 +23,37 @@ def face_refresh(previous: bytes, generated: bytes, count: int) -> bool:
     return previous.split(LEGACY_CHANNELS) == generated.split(FACE_CHANNELS)
 
 
+def roster_refresh(previous: bytes, generated: bytes, count: int) -> bool:
+    """Compare each profile, allowing new metadata and previously omitted defaults."""
+    header = rb'(?m)^entityDef "([^"]+)" \{\n'
+    old = re.split(header, previous)
+    new = re.split(header, generated)
+    if count <= 0 or len(new) != 2 * count + 1 or old[0] != new[0] or old[1::2] != new[1::2]:
+        return False
+    if generated.count(b'"personality" ') != count:
+        return False
+    for before, after in zip(old[2::2], new[2::2], strict=True):
+        fields = after.splitlines(keepends=True)
+        for line in before.splitlines(keepends=True):
+            if line not in fields:
+                return False
+            fields.remove(line)
+        if any(not re.fullmatch(rb'"(?:gender|personality|funname|color2|WP_\w+)" "[^"\r\n]*"\n', line)
+               for line in fields):
+            return False
+    return True
+
+
+def numbered_voice_refresh(previous: bytes, generated: bytes) -> bool:
+    """Every installed cue and group must survive exactly, including order and fallback."""
+    cue = rb'(?:death|choke)[123]'
+    voice = rb'jk[23]mp/voice/[\w-]+/' + cue
+    binding = rb'(?m)^"snd_' + cue + rb'" "' + voice + rb'"\n'
+    sample = (rb'(?m)^"' + voice + rb'"\n\{\nminDistance 80\nmaxDistance 1200\nvolumeDb 0\n'
+              rb'sound/jk[23]/mpbot/[\w/.-]+\.wav\n\}\n')
+    return bool(previous) and previous in (re.sub(binding, b'', generated), re.sub(sample, b'', generated))
+
+
 def cap_refresh(previous: bytes, generated: bytes) -> bool:
     """Only add omitted cut surfaces. Preserve every previously staged mesh block."""
     header = re.compile(rb"(?m)^numMeshes (\d+)\r?$")
@@ -108,11 +139,14 @@ def main():
         path.unlink(missing_ok=True)
     log = native_run(runtime / "jkx.exe", runtime, args.q4.resolve(), profile,
                      cache, label, ["+set", "s_noSound", "1", "+set", "win_xpos", str(args.x),
-                                    "+jkxQ3Convert", "--title", title, f"{title}-bots", str(args.retail_base.resolve())],
+                                    "+jkxQ3Convert", "--title", title, f"{title}-bots-stage", str(args.retail_base.resolve())],
                      600, visible=True)
     if f"exported {count} {game_name} bot personalities" not in log:
         raise RuntimeError(f"Check {label}.log for bot conversion errors")
-    source = profile / output if (profile / output).exists() else runtime / output
+    def candidate(relative):
+        return profile / "jkx/bot-stage" / Path(relative).relative_to("jkx")
+
+    source = candidate(output)
     data = source.read_text(encoding="ascii")
     names = re.findall(rf'entityDef "{title}mp_bot_([^"]+)"', data)
     if len(names) != count or len(set(names)) != count or "@STOPHERE" in data or data.count('"forceinfo"') != count:
@@ -122,6 +156,9 @@ def main():
             if data.count(f'"{key}"') != count:
                 raise ValueError(f"Incomplete Academy {key} declarations")
     def generated(relative):
+        if Path(relative).suffix == ".sndshd" or (Path(relative).suffix == ".def"
+                and Path(relative).name.startswith(f"{title}mp_")):
+            return candidate(relative)
         for root in (profile, runtime):
             if (root / relative).is_file():
                 return root / relative
@@ -272,6 +309,12 @@ def main():
         if relative in face_models and src.read_bytes().count(FACE_CHANNELS) != face_models[relative]:
             raise ValueError(f"Missing Academy head channels in {src}")
         if src != dst and dst.exists() and src.read_bytes() != dst.read_bytes():
+            if relative in (voices, sounds, Path("jkx/def/jk3mp_players.def"),
+                            Path("jkx/sound/jk3mp_players.sndshd")) and numbered_voice_refresh(
+                                dst.read_bytes(), src.read_bytes()):
+                continue
+            if relative == output and roster_refresh(dst.read_bytes(), src.read_bytes(), count):
+                continue
             if (relative.parent == Path(f"jkx/models/{title}") and
                     relative.name.endswith(("_cut_body.md5mesh", "_cut_trace.md5mesh", "_torso_cut.md5mesh"))
                     and cap_refresh(dst.read_bytes(), src.read_bytes())):

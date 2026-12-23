@@ -65,6 +65,7 @@ namespace q3converter {
 
 struct outputNamespace_t {
 	bool		academy = false;
+	bool		stageRoster = false;
 	const char *assets = "jk2";
 	const char *maps   = "q3convert";
 
@@ -13273,6 +13274,19 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 
 static bool PublishArenaDecl( const idStr &path, const idStr &text, idStrList &owned,
 							  const char *rotationKeys = NULL ) {
+	// During a roster refresh the mounted files can be an older generation.
+	// Keep these candidates outside the declaration search paths until the
+	// staging tool verifies the entire roster against the installed files.
+	if ( outputNamespace.stageRoster &&
+		 ( idStr::CheckExtension( path, ".sndshd" ) ||
+		   ( idStr::CheckExtension( path, ".def" ) && path.Find( "_forcecfg." ) < 0 ) ) ) {
+		const idStr candidate = "bot-stage/" + path;
+		if ( !PublishGeneratedFile( candidate, text.c_str( ), text.Length( ) ) ) {
+			return false;
+		}
+		owned.Append( candidate );
+		return true;
+	}
 	{
 		idFileLocal existing( fileSystem->OpenFileRead( path, false ) );
 		if ( static_cast<idFile *>( existing ) != NULL ) {
@@ -28236,7 +28250,7 @@ static bool ReadBotText( assetSet_t &assets, const char *path, idList<byte> &byt
 static bool BotPersonality( assetSet_t &assets, const char *path, idStr &decl ) {
 	idList<byte> bytes;
 	idLexer		 lexer;
-	if ( !ReadBotText( assets, path, bytes, lexer ) ) {
+	if ( !ReadBotText( assets, path, bytes, lexer ) || bytes.Num( ) > 131072 ) {
 		return false;
 	}
 	return ReadBotPersonality( lexer, decl );
@@ -28611,20 +28625,58 @@ static bool ExportForceTemplates( assetSet_t &assets, const idStr &prefix, idStr
 	return PublishArenaDecl( idStr( "def/" ) + prefix + "_forcecfg.def", decl, owned );
 }
 
+// A cached mesh from a previous roster does not prove that the selected
+// source archives contain the model or any of its three requested skins.
+static bool CheckBotBodySources( const assetSet_t &assets, const char *name ) {
+	idStr	  model = name;
+	const int slash = model.Find( '/' );
+	idStr	  skin	= "default";
+	if ( slash >= 0 ) {
+		skin = model.Mid( slash + 1, model.Length( ) - slash - 1 );
+		model.CapLength( slash );
+	}
+	if ( !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( skin ) ) {
+		return false;
+	}
+	const idStr		 root = idStr( "models/players/" ) + model + "/model";
+	assetReference_t file;
+	return assets.Find( root + ".glm", file ) && assets.Find( root + "_" + skin + ".skin", file ) &&
+		   assets.Find( root + "_red.skin", file ) && assets.Find( root + "_blue.skin", file );
+}
 
-static bool ExportBotRoster( const char *base ) {
-	assetSet_t	 assets;
+static bool LoadBotRosterFile( assetSet_t &assets, const char *path, idList<idDict> &profiles, idDict &ids ) {
 	idList<byte> bytes;
 	idLexer		 lexer;
-	if ( !OpenSources( base, assets ) || !ReadBotText( assets, "botfiles/bots.txt", bytes, lexer ) ) {
+	if ( !ReadBotText( assets, path, bytes, lexer ) || bytes.Num( ) > botRosterBytes ||
+		 !ReadBotRoster( lexer, outputNamespace.academy, profiles, ids ) ) {
+		common->Warning( "jkxQ3Convert: missing, invalid or conflicting bot roster %s", path );
 		return false;
+	}
+	return true;
+}
+
+// The native importer resolves G_LoadBots' startup-only g_botsFile against
+// the ordered source PK3s. The override replaces only the primary list.
+static bool ExportBotRoster( const char *base, const char *primary ) {
+	assetSet_t				 assets;
+	idList<idDict>			 profiles;
+	idDict					 ids;
+	idList<assetReference_t> extras;
+	if ( !OpenSources( base, assets ) || !LoadBotRosterFile( assets, primary, profiles, ids ) ||
+		 !assets.List( "scripts", ".bot", extras ) ) {
+		return false;
+	}
+	for ( int i = 0; i < extras.Num( ); ++i ) {
+		const char *path = extras[ i ].name;
+		if ( idStr::Icmp( primary, path ) && !LoadBotRosterFile( assets, path, profiles, ids ) ) {
+			return false;
+		}
 	}
 	const bool	academy = outputNamespace.academy;
 	const idStr prefix	= idStr( outputNamespace.assets ) + "mp";
 	idStr		roster	= idStr( "entityDef " ) + prefix + "_roster {\n";
 	idStrList	models;
 	idStr	  definitions;
-	idStrList names;
 	idStr		teamBodies;
 	idStr	  bodies;
 	idStr	  voices;
@@ -28632,42 +28684,21 @@ static bool ExportBotRoster( const char *base ) {
 	idStrList samples;
 	idStr		duelSounds;
 	idStr		teamSounds;
-	while ( lexer.CheckTokenString( "{" ) ) {
-		idDict entry;
-		while ( !lexer.CheckTokenString( "}" ) ) {
-			idToken key;
-			idToken value;
-			if ( !lexer.ReadToken( &key ) || !lexer.ReadTokenOnLine( &value ) ) {
-				return false;
-			}
-			entry.Set( key, value );
-		}
+	for ( int i = 0; i < profiles.Num( ); ++i ) {
+		const idDict &entry = profiles[ i ];
 		const idStr name = entry.GetString( "name" );
-		if ( name == "@STOPHERE" ) {
-			break;
+		const idStr	  id	= entry.GetString( "id" );
+		if ( !CheckBotBodySources( assets, entry.GetString( "model" ) ) ) {
+			common->Warning( "jkxQ3Convert: missing bot model or skin for %s", name.c_str( ) );
+			return false;
 		}
-		BotRosterDefaults( entry, academy );
-		idStr id = name;
-		if ( academy ) {
-			id.Replace( " ", "_" );
-		}
-		entry.Set( "id", id );
 		idStr path = entry.GetString( "personality" );
 		path.StripLeading( '/' );
-		if ( !idGameDirPolicy::IsPortableSegment( id ) || names.Num( ) >= 128 || names.FindIndex( id ) >= 0 ||
-			 path.Icmpn( "botfiles/", 9 ) || !path.CheckExtension( ".jkb" ) ) {
+		if ( path.Icmpn( "botfiles/", 9 ) || !path.CheckExtension( ".jkb" ) ) {
+			common->Warning( "jkxQ3Convert: invalid bot personality path %s", path.c_str( ) );
 			return false;
 		}
-		roster += va( "\"bot%d\" \"%s\"\n", names.Num( ), name.c_str( ) );
-		names.Append( id );
-		if ( !ExportBotBody( base, entry, bodies, models ) ||
-			 !ExportBotVoice( assets, entry, voices, shaders, samples, duelSounds, teamSounds ) ) {
-			return false;
-		}
-		if ( !ExportBotBody( base, entry, teamBodies, models, "red" ) ||
-			 !ExportBotBody( base, entry, teamBodies, models, "blue" ) ) {
-			return false;
-		}
+		roster += va( "\"bot%d\" \"%s\"\n", i, name.c_str( ) );
 		definitions += va( "entityDef \"%s_bot_%s\" {\n", prefix.c_str( ), id.c_str( ) );
 		if ( academy ) {
 			static const char *const keys[] = {
@@ -28679,6 +28710,7 @@ static bool ExportBotRoster( const char *base ) {
 			}
 		}
 		if ( !BotField( definitions, "bot_name", name ) ||
+			 ( entry.FindKey( "funname" ) && !BotField( definitions, "funname", entry.GetString( "funname" ) ) ) ||
 			 !BotField( definitions, "bot_model", entry.GetString( "model" ) ) ||
 			 !BotField( definitions, "gender", entry.GetString( "gender" ) ) ||
 			 !BotField( definitions, "personality", entry.GetString( "personality" ) ) ||
@@ -28690,11 +28722,21 @@ static bool ExportBotRoster( const char *base ) {
 		}
 		definitions += "}\n";
 	}
-	roster += va( "\"count\" \"%d\"\n}\n", names.Num( ) );
+	// Validate the full personality list before writing any body or voice media.
+	for ( int i = 0; i < profiles.Num( ); ++i ) {
+		const idDict &entry = profiles[ i ];
+		if ( !ExportBotBody( base, entry, bodies, models ) ||
+			 !ExportBotVoice( assets, entry, voices, shaders, samples, duelSounds, teamSounds ) ||
+			 !ExportBotBody( base, entry, teamBodies, models, "red" ) ||
+			 !ExportBotBody( base, entry, teamBodies, models, "blue" ) ) {
+			common->Warning( "jkxQ3Convert: missing bot media for %s", entry.GetString( "name" ) );
+			return false;
+		}
+	}
+	roster += va( "\"count\" \"%d\"\n}\n", profiles.Num( ) );
 	roster += definitions;
 	idStrList owned;
-	if ( !names.Num( ) || lexer.HadError( ) || !ExportForceTemplates( assets, prefix, owned ) ||
-		 !ExportForceStars( assets, owned ) ||
+	if ( !profiles.Num( ) || !ExportForceTemplates( assets, prefix, owned ) || !ExportForceStars( assets, owned ) ||
 		 ( academy && !ExportPlayerAppearances( base, assets, models, samples, owned, duelSounds, teamSounds ) ) ||
 		 ( !teamSounds.IsEmpty( ) && !PublishArenaDecl( "sound/" + prefix + "_team.sndshd", teamSounds, owned ) ) ||
 		 ( !duelSounds.IsEmpty( ) && !PublishArenaDecl( "sound/" + prefix + "_duel.sndshd", duelSounds, owned ) ) ||
@@ -28705,7 +28747,8 @@ static bool ExportBotRoster( const char *base ) {
 		 !PublishArenaDecl( idStr( "def/" ) + prefix + "_roster.def", roster, owned ) ) {
 		return false;
 	}
-	common->Printf( "jkxQ3Convert: exported %d %s bot personalities\n", names.Num( ), academy ? "Academy" : "Outcast" );
+	common->Printf( "jkxQ3Convert: exported %d %s bot personalities\n", profiles.Num( ),
+					academy ? "Academy" : "Outcast" );
 	return true;
 }
 
@@ -28727,8 +28770,14 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportArenaDeployables( args.Argv( 2 ) );
 		return;
 	}
-	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), outputNamespace.academy ? "jk3-bots" : "jk2-bots" ) ) {
-		if ( !ExportBotRoster( args.Argv( 2 ) ) ) {
+	const bool stageRoster =
+		!idStr::Icmp( args.Argv( 1 ), outputNamespace.academy ? "jk3-bots-stage" : "jk2-bots-stage" );
+	if ( ( args.Argc( ) == 3 || args.Argc( ) == 4 ) &&
+		 ( stageRoster || !idStr::Icmp( args.Argv( 1 ), outputNamespace.academy ? "jk3-bots" : "jk2-bots" ) ) ) {
+		outputNamespaceScope_t scope( outputNamespace.assets );
+		outputNamespace.stageRoster = stageRoster;
+		const char *primary			= args.Argv( 3 );
+		if ( !ExportBotRoster( args.Argv( 2 ), *primary ? primary : "botfiles/bots.txt" ) ) {
 			common->Warning( "jkxQ3Convert: bot roster export failed" );
 		}
 		return;

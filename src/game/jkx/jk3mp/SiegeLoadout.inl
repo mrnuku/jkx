@@ -132,7 +132,7 @@ static bool InitClassPowersJK3MP( const jkxMultiplayerPlayer &player, forceLoado
 
 static void BotPowersJK3MP( const jkxMultiplayerPlayer &player, forceLoadout_t &powers ) {
 	if ( gameLocal.isServer && !SiegeJK3MP( ) ) {
-		BotForceRanksJK3MP( botManager.SpawnSkillLevel( player.entityNumber, bot_skill.GetInteger( ) ), powers );
+		BotForceRanksJK3MP( botManager.SpawnSkillLevel( player.entityNumber, bot_skill.GetFloat( ) ), powers );
 	}
 }
 

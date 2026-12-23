@@ -27,7 +27,7 @@ constexpr bool ClassForceRanksJK3MP( const char *levels, forceLoadout_t &powers 
 
 // Raven deliberately gives non-Siege bots extra ranks after legalization.
 // Those ranks are not charged to the budget or filtered through it again.
-constexpr void BotForceRanksJK3MP( int skill, forceLoadout_t &powers ) {
+constexpr void BotForceRanksJK3MP( float skill, forceLoadout_t &powers ) {
 	using power = forceLoadout_t;
 	if ( skill < 1 ) {
 		return;

@@ -90,19 +90,34 @@ public:
 
 	// skillOverride is the optional per-bot level from "addbot <name> <skill>".
 	// -1 means "follow bot_skill", which is what every other caller wants.
-	void					Init( int clientNum, const char *name, int skillOverride = -1,
-							  bool requireExactCharacter = false );
-	void					Shutdown( void );
+							void Init( int clientNum, const char *name, float skillOverride = -1,
+									   bool requireExactCharacter = false );
+							void Shutdown( void );
 
-	// Re-point this bot at the character of the same name in a freshly parsed
-	// roster.  Every pointer handed out before a reload dangles, so this has to
-	// run for every live bot before anything reads a personality again.
-	void					RebindCharacter( void );
+							// Re-point this bot at the character of the same name in a freshly parsed
+							// roster.  Every pointer handed out before a reload dangles, so this has to
+							// run for every live bot before anything reads a personality again.
+							void RebindCharacter( void );
 
-	bool					IsActive( void ) const { return active; }
-	idEntity *				GetHordeTarget( void ) const { return hordeTarget.GetEntity(); }
-	int						GetClientNum( void ) const { return clientNum; }
-	const char *			GetName( void ) const { return name.c_str(); }
+							bool IsActive( void ) const {
+								return active;
+							}
+
+							idEntity *GetHordeTarget( void ) const {
+								return hordeTarget.GetEntity( );
+							}
+
+							int GetClientNum( void ) const {
+								return clientNum;
+							}
+
+							const char *GetName( void ) const {
+								return name.c_str( );
+							}
+
+							const char *GetProfileName( ) const {
+								return profileName.c_str( );
+							}
 
 	const rvBotCharacter *	GetCharacter( void ) const { return character; }
 	const botTraits_t &		GetTraits( void ) const { return traits; }
@@ -317,6 +332,7 @@ private:
 
 	int						clientNum;
 	idStr					name;
+	idStr					profileName;
 	bool					active;
 	bool					initialTeamAssignmentPending;	// ignore inherited slot userinfo once
 	int						teamAssignment;		// pre-spawn reservation, TEAM_NONE when unset
@@ -325,7 +341,7 @@ private:
 	// -- personality --
 	const rvBotCharacter *	character;			// NULL with bot_characters 0, or an empty roster
 	botTraits_t				traits;
-	int						skillOverride;		// per-bot level from addbot, -1 for bot_skill
+	float					skillOverride;		// per-bot level from addbot, -1 for bot_skill
 	int						skillLevel;			// integer level the traits were resolved from
 	float					effectiveSkill;		// that level after bot_skillVariance
 
@@ -611,8 +627,8 @@ public:
 
 	// Console entry points.  skillLevel is the optional per-bot override from
 	// "addbot <name> <skill>"; -1 means follow bot_skill.
-	bool AddBot( const char *name, int skillLevel = -1, bool requireExactCharacter = false, int delay = 0,
-				 int team = -1 );
+	bool AddBot( const char *name, float skillLevel = -1, bool requireExactCharacter = false, int delay = 0,
+				 int team = -1, const char *alternateName = NULL );
 	bool QueueBegin( int clientNum, const char *botName );
 
 	int RequestedTeam( ) const {
@@ -685,12 +701,12 @@ public:
 
 	bool IsBot( int clientNum ) const;
 
-	int SpawnSkillLevel( int clientNum, int defaultLevel ) const {
+	float SpawnSkillLevel( int clientNum, float defaultLevel ) const {
 		if ( !IsBot( clientNum ) ) {
 			return 0;
 		}
 		// Spawn loadouts run before OnPlayerRespawned refreshes the traits.
-		const int level = bots[ clientNum ].skillOverride;
+		const float level = bots[ clientNum ].skillOverride;
 		return level > 0 ? level : defaultLevel;
 	}
 	// The pad a bot is about to enter, with when it came within reach and the
@@ -814,7 +830,8 @@ private:
 	// AddBot allocates the client slot and the engine calls straight back into
 	// OnSpawnPlayer, which is where the bot is actually built - so a per-bot
 	// skill has to be parked here for the length of that call.
-	int						pendingSkill;
+	float					pendingSkill;
+	idStr					pendingProfile;
 	bool					pendingExactCharacter;
 	int						pendingDelay = 0;
 	int						pendingTeam	 = -1;

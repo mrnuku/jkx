@@ -309,7 +309,10 @@ static int CheckForShorterRoutes( idPlayer *self, int current, int destination )
 
 int GetBestIdleGoal( idPlayer *self, int current, int &highestWeight ) {
 	navigation_t &state	  = navigation[ self->entityNumber ];
-	const idDict *profile = jkxBot::FindProfile( gameLocal.userInfo[ self->entityNumber ].GetString( "ui_name" ) );
+	const idDict &info	  = gameLocal.userInfo[ self->entityNumber ];
+	const char	 *name	  = info.GetString( "ui_name" );
+	const idDict *profile =
+		jkxBot::FindProfile( botManager.IsBot( self->entityNumber ) ? info.GetString( "bot_profile", name ) : name );
 	if ( profile && profile->GetInt( "camper" ) == 2 ) {
 		state.randomNav = false;
 	} else if ( state.randomNavTime < gameLocal.time ) {

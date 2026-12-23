@@ -118,13 +118,16 @@ def check_item_poses(remote):
     assert still and spinning, samples
 
 
-def check_trace(text, source, count=2):
+def check_trace(text, source, count=2, aliases=None):
     roster = (RUNTIME / "jkx/def/jk2mp_roster.def").read_text(encoding="ascii")
     names = set(re.findall(r'entityDef "jk2mp_bot_([^"]+)"', roster))
     assert len(names) == 28 and "@STOPHERE" not in names
     assert not re.search(r"WARNING: .*file def/jk2mp_roster.def", text)
     assert "file sound/jk2mp_voices.sndshd" not in text and "No multiplayer voice" not in text
     joined = re.findall(r"addbot: '([^']+)' joined as client", text)
+    if aliases:
+        assert joined == [f"Alias{i}" for i in range(count)], joined
+        joined = aliases
     assert len(set(joined)) >= 2 and set(joined) <= names, joined
     items = [dict(re.findall(r'"([^"]+)"\s+"([^"]*)"', block))
              for block in re.findall(r"\{([^{}]+)\}", source) if '"arena_item"' in block]
@@ -481,6 +484,9 @@ def check_academy_profiles(names, expected, authority, peer, team_game):
 
 
 def roster_commands(args):
+    if args.aliases:
+        return "".join(f'addbot "{name}" {2.25 + slot * 0.5} free 0 "Alias{slot}"\n'
+                       for slot, name in enumerate(args.names))
     if args.names:
         return "".join(f'addbot "{name}" 3\n' for name in args.names)
     if args.observe:
@@ -510,7 +516,10 @@ def main():
     parser.add_argument("--route-fixture", choices=("stand", "crouch", "blocked", "jump", "hazard", "shield"))
     parser.add_argument("--latency", type=int, choices=(0, 100, 150), default=0)
     parser.add_argument("--names", nargs="+")
+    parser.add_argument("--aliases", action="store_true", help="Check fractional skill and alternate display names")
     args = parser.parse_args()
+    if args.aliases and not args.names:
+        parser.error("--aliases requires explicit --names")
     built = RUNTIME.parent / "builddir/jkx/game_x64.dll"
     if built.is_file() and not filecmp.cmp(built, RUNTIME / "jkx/game_x64.dll", shallow=False):
         raise RuntimeError("The JKX DLL differs from builddir/jkx. Stage jkx-mod before running bots.")
@@ -636,7 +645,16 @@ def main():
                 assert int(until) - 900 > int(selected) + 700, (slot, now, selected, until)
         counts["cuts"] = len(set(re.findall(r"JKX_CUT slot=(\d+) .*?start=(\d+) .*?clip=BOTH_A", text)))
         counts["bots"] = re.findall(r"addbot: '([^']+)' joined as client", text)
-        if args.names:
+        if args.aliases:
+            for slot, name in enumerate(args.names):
+                expected = (f'JKX_BOT_IDENTITY slot={slot} profile="{name}" alias="Alias{slot}" '
+                            f'skill={2.25 + slot * 0.5:.2f}')
+                if expected not in text:
+                    raise RuntimeError(f"Missing server identity {expected}")
+            assert counts["bots"] == [f"Alias{i}" for i in range(args.bots)]
+            counts["aliases"] = counts["bots"]
+            counts["bots"] = args.names
+        elif args.names:
             assert counts["bots"] == args.names
         if args.academy:
             if client and not duel and not args.ctf:
@@ -726,7 +744,8 @@ def main():
         if args.route_fixture:
             check_route_fixture(text, args.route_fixture)
             return
-        check_trace(text, (RUNTIME / "jkx/maps/jk2/ffa_raven.map").read_text(), args.bots)
+        check_trace(text, (RUNTIME / "jkx/maps/jk2/ffa_raven.map").read_text(), args.bots,
+                    args.names if args.aliases else None)
     finally:
         # Request both shutdowns before waiting for graphics driver cleanup.
         jobs = [job for job in (client, server) if job and job.poll() is None]
