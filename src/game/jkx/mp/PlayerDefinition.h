@@ -2,6 +2,16 @@
 #include "../GameVariant.h"
 
 namespace jkx {
+// CG_NewClientInfo uses the local model except for Outcast's fixed team
+// body. Never replace the server's posed collision rig on a listen host.
+constexpr const char *ForcedModelMP( gameVariant_t variant, bool client, bool server, bool enabled, bool teamGame,
+									 const char *model ) {
+	if ( !client || server || !enabled || ( variant != gameVariant_t::JK2MP && variant != gameVariant_t::JK3MP ) ) {
+		return "";
+	}
+	return ( teamGame && variant == gameVariant_t::JK2MP ) || !model || !model[ 0 ] ? "kyle" : model;
+}
+
 // One session chooses the base inventory for first spawn and every subsequent life.
 constexpr const char *MultiplayerPlayerDefinition( gameVariant_t variant ) {
 	if ( variant == gameVariant_t::JK3MP ) {

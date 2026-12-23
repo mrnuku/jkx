@@ -117,6 +117,9 @@ void jkxClassicHud::DrawClassicHud( idPlayer &player, int selected, int switchTi
 	if ( !ClassicHudActive( ) ) {
 		return;
 	}
+	if ( selected > 0 ) {
+		switchTime = Max( switchTime, player.classicSelector.spawnWeaponTime );
+	}
 	if ( MultiplayerActive( ) ) {
 		if ( datapad ) {
 			return;

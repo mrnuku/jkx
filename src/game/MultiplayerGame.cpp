@@ -12,6 +12,7 @@
 #include "jkx/entity/Usable.h"
 #include "jkx/entity/Teleporter.h"
 #include "jkx/mp/hud/ClassicHud.h"
+#include "jkx/mp/hud/Disconnect.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/ArenaRelic.h"
 #include "jkx/mp/ArenaSpecial.inl"
@@ -25147,13 +25148,18 @@ void idMultiplayerGame::UpdateHud( idUserInterface* _mphud ) {
 
 //RAVEN BEGIN
 //asalmon: Turn on/off the lag icon so that clients know that they are losing connection
-	if (  networkSystem->ClientGetTimeSinceLastPacket() > 0 && ( networkSystem->ClientGetTimeSinceLastPacket() > cvarSystem->GetCVarInteger("net_clientServerTimeout")*500 ) ) {
-		_mphud->SetStateBool("IsLagged", true);
+	const int packetAge	  = networkSystem->ClientGetTimeSinceLastPacket( );
+	bool	  interrupted = packetAge > 0 && packetAge > cvarSystem->GetCVarInteger( "net_clientServerTimeout" ) * 500;
+	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+	if ( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP ) {
+		// Prediction and server snapshots advance by command frames, including
+		// during a match pause. Keep Q4's earlier warning on short timeouts.
+		interrupted = gameLocal.isClient && gameLocal.GetDemoState( ) == DEMO_NONE &&
+					  jkx::DisconnectWarningMP( gameLocal.framenum, gameLocal.clientSnapshotFrame, MAX_USERCMD_BACKUP,
+												interrupted );
 	}
-	else{
-		_mphud->SetStateBool("IsLagged", false);
-	}
-//RAVEN END
+	_mphud->SetStateBool( "IsLagged", interrupted );
+	//RAVEN END
 
 	_mphud->SetStateInt( "marine_score", teamScore[ TEAM_MARINE ] );
 	_mphud->SetStateInt( "strogg_score", teamScore[ TEAM_STROGG ] );

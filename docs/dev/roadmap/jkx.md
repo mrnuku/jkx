@@ -634,11 +634,11 @@ Close a milestone only when each applicable outcome is implemented or has a conc
 
 #### Presentation
 
-**723 outcomes.** Consume the established gameplay events and ownership rules. Keep minimal feedback required for earlier checks with the producing milestone. H0–H6 establish client and camera state, H7–H13 cover sound and effects, H14–H21 cover the HUD and H22–H25 cover interaction. Verify native Q4 equivalents before adding UI code.
+**275 responsibilities.** Consume the established gameplay events and ownership rules. Keep minimal feedback required for earlier checks with the producing milestone. H0–H6 establish client and camera state, H7–H13 cover sound and effects, H14–H21 cover the HUD and H22–H25 cover interaction. Verify native Q4 equivalents before adding UI code.
 
 | Milestone | `presentation.` responsibilities | Observable check |
 |---|---|---|
-| **H0** Client state | `client-config`, `cvar-reactions`, `client-command-dispatch`, `server-command-dispatch`, `state-transition`, `map-change`, `disconnect` | Identify native owners and clear state on map, title or connection changes. |
+| **H0** Client state | `client-config`, `cvar-reactions`, `client-command-dispatch`, `server-command-dispatch`, `state-transition`, `map-change`, `disconnect` | [H0 client state](../jkx-presentation-source-inventory.md#h0-client-state) covers respawn and spectator cuts, model and team settings, command routing and connection warnings. Check map notices and dynamic media at H1, then revisit the remaining command consumers at H17–H25. |
 | **H1** Media and loading | `loading`, `connection-progress`, `map-graphics`, `map-audio`, `campaign-model-media`, `weapon-media`, `deferred-models`, `npc-client-lifetime`, `network-model-reset` | Check cold loads and reattachment after model replacement or reconnect. |
 | **H2** Scene and visibility | `scene-dispatch`, `client-world`, `static-visibility`, `range-fog`, `sky-portal`, `portal-surface`, `cloud-layer`, `weather-command`, `light-styles`, `shader-cvar`, `entity-light` | Compare visible surfaces, portals and lighting across view changes. |
 | **H3** Entity poses | `entity-interpolation`, `actor-lerp`, `actor-radius`, `model-axis`, `general-model`, `mover-model`, `animated-prop`, `tag-placement`, `server-bone-pose`, `pose-aim` | Match transforms, interpolation and attachment positions after correction. |

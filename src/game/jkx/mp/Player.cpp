@@ -35,6 +35,7 @@
 #include "../weapon/SaberClash.h"
 #include "../weapon/SaberMedia.h"
 #include "SaberFeedback.h"
+#include "../hud/ClassicHud.h"
 #include "../weapon/SaberSweep.h"
 #include "../weapon/ForcePresentation.h"
 #include "../weapon/ForceSpeed.h"
@@ -1062,6 +1063,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	painEvent				  = { };
 	damageFeedback			  = { };
 	localHealthLoss			  = 0;
+	localSounds				  = { };
 	if ( gameLocal.isServer ) {
 		armDamage = { };
 		armInjury = { };
@@ -1298,11 +1300,23 @@ void jkxMultiplayerPlayer::RecordPainMP( int damage, int armorSave, const char *
 	}
 }
 
+static bool PlayingForLocalSoundsMP( const idPlayer &player ) {
+	const mpGameState_t state =
+		gameLocal.mpGame.GetGameState( ) ? gameLocal.mpGame.GetGameState( )->GetMPGameState( ) : INACTIVE;
+	return !player.spectating && !player.wantSpectate && state != GAMEREVIEW && state != NEXTGAME && state != INACTIVE;
+}
+
 void jkxMultiplayerPlayer::DamageFeedbackMP( ) {
-	if ( !gameLocal.isServer || health <= 0 || spectating || pfl.dead ) {
+	if ( !gameLocal.isServer ) {
 		return;
 	}
-	if ( localHealthLoss > 3 && UsesLocalPainMP( ) ) {
+	const bool compare = gameLocal.isListenServer && UsesLocalPainMP( ) &&
+						 localSounds.Transition( team, PlayingForLocalSoundsMP( *this ), false );
+	if ( health <= 0 || spectating || pfl.dead ) {
+		localHealthLoss = 0;
+		return;
+	}
+	if ( compare && localHealthLoss > 3 ) {
 		PainEventMP( health );
 	}
 	localHealthLoss = 0;
@@ -2284,6 +2298,7 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	triggerPrediction		 = { };
 	const int previousHealth = health;
+	const int previousView	 = spectator;
 	idPlayer::ReadFromSnapshot( msg );
 	const int life = predicted.life;
 	const int previousShock = predicted.electrifyTime;
@@ -2307,6 +2322,19 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		isJediMaster = msg.ReadBits( 1 ) != 0;
 	}
 	predicted.Read( msg );
+	const bool newLife	   = life != predicted.life;
+	const bool viewChanged = spectator != previousView;
+	if ( newLife || viewChanged ) {
+		// CG_TransitionPlayerState rebases the old sample on a follow cut.
+		// A snapshot can skip death, so the native respawn alone is insufficient.
+		ResetPresentationViewState( );
+		classicSelector = { };
+		if ( newLife && !spectating ) {
+			classicSelector.spawnWeaponTime = gameLocal.time + WEAPON_SWITCH_DELAY;
+		}
+	}
+	const bool compareSounds =
+		UsesLocalPainMP( ) && localSounds.Transition( team, PlayingForLocalSoundsMP( *this ), newLife || viewChanged );
 	// Userinfo can arrive before or after this life transition. Predict
 	// from current settings until its authoritative ranks arrive.
 	if ( life != predicted.life && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.world &&
@@ -2336,7 +2364,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		jkxSeveredLimb::Reattach( *this );
 		renderEntity.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
 		painEvent = { };
-	} else if ( previousHealth - health > 3 && UsesLocalPainMP( ) ) {
+	} else if ( compareSounds && previousHealth - health > 3 ) {
 		PainEventMP( health );
 	}
 	if ( life != predicted.life || spectating || health > 0 ) {
@@ -5106,10 +5134,15 @@ void jkxMultiplayerPlayer::ClientPredictionThink( ) {
 	if ( pickupContacts.Num( ) ) {
 		ReconcilePickupsMP( !IsLocalClient( ) || health <= 0 || spectating );
 	}
-	if ( deferredModel && gameLocal.isNewFrame && health > 0 && !spectating && !IsActiveAF( ) &&
-		 ( queuedModel || !cg_deferPlayers.GetBool( ) || IsSpectatedClient( ) ||
-		   entityNumber == gameLocal.GetDemoFollowClient( ) ) ) {
-		SetupGameModelMP( false, true );
+	if ( gameLocal.isNewFrame && health > 0 && !spectating && !IsActiveAF( ) && !fl.networkStale ) {
+		// Each visible client consumes its own change. A stale actor or a
+		// replayed command must not clear a pending update for another slot.
+		if ( requestedModelTeam != team || forcedModelRequest.Icmp( ForcedPlayerModelMP( ) ) ) {
+			SetupGameModelMP( false, true );
+		} else if ( deferredModel && ( queuedModel || !cg_deferPlayers.GetBool( ) || IsSpectatedClient( ) ||
+									   entityNumber == gameLocal.GetDemoFollowClient( ) ) ) {
+			SetupGameModelMP( false, true );
+		}
 	}
 	if ( gameLocal.isNewFrame && IsLocalClient( ) ) {
 		predictedBolts.Update( *this );

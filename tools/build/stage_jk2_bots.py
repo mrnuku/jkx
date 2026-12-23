@@ -178,6 +178,13 @@ def main():
         raise ValueError("Missing voice profile")
     shaders = generated(sounds).read_text(encoding="ascii")
     files = {models, output, voices, sounds}
+    disconnect = Path(f"jkx/materials/{title}/disconnect.mtr")
+    material = generated(disconnect).read_text(encoding="ascii")
+    images = re.findall(r"^map (\S+)$", material, re.M)
+    if not material.startswith(f"{title}/classic/net\n") or images not in (
+            ["textures/jkx/gfx/2d/net.jpg"], [f"textures/{title}/classic/net.jpg"]):
+        raise ValueError(f"Invalid {game_name} connection icon")
+    files.update((disconnect, Path("jkx") / images[0]))
     extra = []
     if academy:
         players = Path("jkx/def/jk3mp_players.def")

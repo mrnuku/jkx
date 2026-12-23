@@ -2,6 +2,9 @@
 
 ## Campaign movement and multiplayer
 
+- The Classic HUD shows your weapon after respawn. Switching teams or spectator views clears stale feedback.
+- Multiplayer clients can use `cg_forceModel` to simplify player models and `cg_drawTeamOverlay` to hide teammate rows. The connection warning now detects missed commands even with the graph hidden.
+
 - Returning arena spectators can keep watching the same player after a restart. Changing match rules or reusing a player slot clears the old selection.
 
 - Multiplayer servers can give bots alternate display names and fractional skill levels, for example `addbot Luke 2.5 free 0 Mentor`. The chosen character keeps its model and personality.

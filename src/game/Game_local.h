@@ -824,6 +824,7 @@ public:
 	idLinkList<idEntity>	snapshotEntities;		// entities from the last snapshot
 	int						realClientTime;			// real client time
 	int						clientSnapshotTime;		// openQ4: game time of the last snapshot read, the server's clock as this client has it
+	int clientSnapshotFrame; // Validated snapshot baseline for the local command history, -1 before first snapshot.
 	bool					isNewFrame;				// true if this is a new game frame, not a rerun due to prediction
 	bool					inFrameCommandPresentation;	// openQ4 MP-26: true while running a presentation animation frame command (already executed locally on client replicas)
 	// openQ4: replay passes run since the last snapshot, and the count for the chain the last

@@ -135,6 +135,12 @@ def check_media(game):
               "lt_protect", "lt_absorb", "lt_healother", "dk_forceother", "dk_drain", "sight")
     icons.update("jk3/classic/f_icon_" + name for name in powers)
     outcast = game / "materials/jk2/force_stars.mtr"
+    for title in ("jk2", "jk3"):
+        if (game / f"def/{title}mp_roster.def").is_file():
+            net = (game / f"materials/{title}/disconnect.mtr").read_text(encoding="ascii")
+            images = re.findall(r"^map (\S+)$", net, re.M)
+            if not net.startswith(f"{title}/classic/net\n") or len(images) != 1 or not (game / images[0]).is_file():
+                raise ValueError(f"Check {title} connection icon")
     if outcast.is_file() and sorted(re.findall(r"^jk2/classic/f_icon_(\w+)", outcast.read_text(encoding="utf8"), re.M)) != sorted(powers):
         raise ValueError("Check Outcast arena Force selector icons")
     if not icons.issubset(declared) or len(set(declared)) != 105 or sorted(media) != sorted(declared) or len(paths) != len(media):

@@ -6,14 +6,21 @@
 
 static idCVar cg_deferPlayers( "cg_deferPlayers", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 							   "Defer cold remote model changes until the scoreboard or loaddeferred" );
+static idCVar cg_forceModel( "cg_forceModel", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+							 "Display arena players with one model on a remote client" );
 
-static idCVar modelMP( "model", "kyle", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO, "Multiplayer model" );
-static idCVar teamModelMP( "team_model", "kyle", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO,
-						   "Outcast multiplayer team model" );
+static idCVar		 modelMP( "model", "kyle", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO, "Multiplayer model" );
+static idCVar		 teamModelMP( "team_model", "kyle", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO,
+								  "Outcast multiplayer team model" );
 static constexpr int tintFlagsMP = CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO | CVAR_INTEGER;
 static idCVar		 redMP( "char_color_red", "255", tintFlagsMP, "Academy multiplayer red", 0, 255 );
 static idCVar		 greenMP( "char_color_green", "255", tintFlagsMP, "Academy multiplayer green", 0, 255 );
 static idCVar		 blueMP( "char_color_blue", "255", tintFlagsMP, "Academy multiplayer blue", 0, 255 );
+
+static const char *ForcedPlayerModelMP( ) {
+	return jkx::ForcedModelMP( gameLocal.GameVariant( ), gameLocal.isClient, gameLocal.isServer,
+							   cg_forceModel.GetBool( ), gameLocal.IsTeamGame( ), modelMP.GetString( ) );
+}
 
 static idVec3 PlayerTintJK3MP( const idDict &info, const char *teamSkin ) {
 	// BG_ValidateSkinForTeam keeps all three Jedi parts and changes the tint instead.
@@ -30,10 +37,10 @@ static idVec3 PlayerTintJK3MP( const idDict &info, const char *teamSkin ) {
 	return idVec3( red, green, blue ) / 255.0f;
 }
 
-static bool PlayerAppearanceJK3MP( const idDict &info, const char *teamSkin, idStr &name, idStr &voiceName,
-								   idStr &skinName, idVec3 &tint ) {
+static bool PlayerAppearanceJK3MP( const idDict &info, const char *modelRequest, const char *teamSkin, idStr &name,
+								   idStr &voiceName, idStr &skinName, idVec3 &tint ) {
 	const idDict *choices = gameLocal.FindEntityDefDict( "jk3mp_appearances", false );
-	idStr		  request = info.GetString( "model" );
+	idStr		  request = modelRequest;
 	if ( !choices || request.IsEmpty( ) || request.Length( ) >= 64 ) {
 		return false;
 	}
@@ -214,6 +221,29 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 	if ( ( !info && !rosterBot ) || !current ) {
 		return;
 	}
+	const bool	wasForced	  = !forcedModelRequest.IsEmpty( );
+	const char *forcedRequest = ForcedPlayerModelMP( );
+	// A userinfo update can arrive before the first frame after a cvar
+	// change. Consume the forced replacement immediately in either order.
+	loadNow				  = loadNow || forcedModelRequest.Icmp( forcedRequest ) != 0;
+	requestedModelTeam	  = team;
+	forcedModelRequest	  = forcedRequest;
+	const bool	forced	  = !forcedModelRequest.IsEmpty( );
+	const bool	useRoster = rosterBot && !forced;
+	const char *key		  = !academy && gameLocal.IsTeamGame( ) ? "team_model" : "model";
+	idStr		request	  = forced ? forcedModelRequest.c_str( ) : info ? info->GetString( key, "kyle" ) : "kyle";
+	// Academy keeps the subject's team skin when substituting a family.
+	// The normal appearance lookup validates parts and applies the team tint.
+	if ( forced && academy && gameLocal.IsTeamGame( ) && info ) {
+		const char *suffix = strchr( info->GetString( key ), '/' );
+		if ( suffix ) {
+			const int slash = request.Find( '/' );
+			if ( slash >= 0 ) {
+				request.CapLength( slash );
+			}
+			request += suffix;
+		}
+	}
 	// ClientUserinfoChanged reads a separate team model only in Outcast.
 	const char *teamSkin = NULL;
 	// CG_RegisterClientModelname and BG_ValidateSkinForTeam override the requested skin.
@@ -234,10 +264,10 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 	idStr	   voiceName;
 	idStr	   skinName;
 	idVec3	   tint( 1, 1, 1 );
-	if ( rosterBot || !academy || !PlayerAppearanceJK3MP( *info, teamSkin, name, voiceName, skinName, tint ) ) {
-		const char	 *key		 = !academy && gameLocal.IsTeamGame( ) ? "team_model" : "model";
-		const char	 *skin		 = NULL;
-		const idStr	  body		 = rosterBot ? idStr( identity ) : PlayerBodyMP( info->GetString( key, "kyle" ), skin );
+	if ( useRoster || !academy || !info ||
+		 !PlayerAppearanceJK3MP( *info, request, teamSkin, name, voiceName, skinName, tint ) ) {
+		const char *skin = NULL;
+		const idStr body = useRoster ? idStr( identity ) : PlayerBodyMP( request, skin );
 		// An entityDef parse itself precaches its model and would defeat postponement.
 		const idDeclEntityDef *cached =
 			static_cast<const idDeclEntityDef *>( declManager->FindDeclWithoutParsing( DECL_ENTITYDEF, body, false ) );
@@ -329,7 +359,7 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 		}
 	}
 	modelTeam = team;
-	if ( academy && !rosterBot ) {
+	if ( academy && ( !rosterBot || forced || wasForced ) ) {
 		// Init and power-up expiry restore idPlayer's saved base skin each frame.
 		spawnArgs.Set( "skin", parts ? parts->GetName( ) : "" );
 		spawnArgs.SetVector( "char_color", tint * 255.0f );

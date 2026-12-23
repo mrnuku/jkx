@@ -401,6 +401,7 @@ public:
 	idUserInterface *hud; // Common hud
 
 	struct {
+		int spawnWeaponTime = 0;
 		int forceEndTime = 0;
 		int itemEndTime	   = 0;
 		int item		   = 0;
