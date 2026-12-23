@@ -40,6 +40,20 @@ static constexpr int CAPABILITY_TAG = 0x4f513443;		// "OQ4C"
 static constexpr int CAPABILITY_DEFERRED_SERVERINFO = 1;
 static constexpr int CAPABILITIES = CAPABILITY_DEFERRED_SERVERINFO;
 
+// The game can reserve a revision of its own snapshot fields without
+// changing the engine protocol. Zero keeps legacy clients eligible.
+constexpr int ConnectCapabilities( int revision ) {
+	return CAPABILITIES | ( revision >= 1 && revision <= 255 ? revision << 16 : 0 );
+}
+
+constexpr int SnapshotRevision( int capabilities ) {
+	return ( capabilities >> 16 ) & 255;
+}
+
+constexpr bool AcceptSnapshotRevision( int required, int offered ) {
+	return required == 0 || required == offered;
+}
+
 // The keys the server browser, its filters and its details card read, most
 // important first. An info reply always carries those the server has.
 static const char *const BROWSER_KEYS[] = {

@@ -2219,6 +2219,12 @@ void idAsyncServer::ProcessUnreliableClientMessage( int clientNum, const idBitMs
 	client.acknowledgeSnapshotSequence = msg.ReadLong();
 
 	if ( client.clientState == SCS_CONNECTED ) {
+		// A map rotation can select a different game snapshot layout.
+		if ( !idOutOfBandReply::AcceptSnapshotRevision( cvarSystem->GetCVarInteger( "g_requiredSnapshotRevision" ),
+														client.snapshotRevision ) ) {
+			DropClient( clientNum, "#str_04842" );
+			return;
+		}
 
 		// openQ4: the game begins a client once for each connect (see the wrong-game
 		// branch above; a pure message from a client in the game led here as well)
@@ -3210,8 +3216,15 @@ void idAsyncServer::ProcessConnectMessage( const netadr_t from, const idBitMsg &
 	if ( msg.GetRemainingData() >= 2 + 8 ) {
 		msg.ReadShort();
 		if ( msg.ReadLong() == idOutOfBandReply::CAPABILITY_TAG ) {
-			capabilities = msg.ReadLong() & idOutOfBandReply::CAPABILITIES;
+			capabilities = msg.ReadLong( );
 		}
+	}
+	const int revision = idOutOfBandReply::SnapshotRevision( capabilities );
+	if ( !idOutOfBandReply::AcceptSnapshotRevision( cvarSystem->GetCVarInteger( "g_requiredSnapshotRevision" ),
+													revision ) ) {
+		idCrypto::SecureZero( password, sizeof( password ) );
+		PrintOOB( from, SERVER_PRINT_MISC, "#str_04842" );
+		return;
 	}
 	char reason[MAX_STRING_CHARS];
 	allowReply_t reply = game->ServerAllowClient(clientId, numClients, Sys_NetAdrToString( from ), guid, password, password, reason );
@@ -3339,6 +3352,7 @@ void idAsyncServer::ProcessConnectMessage( const netadr_t from, const idBitMsg &
 
 	serverPort.SendPacket( from, outMsg.GetData(), outMsg.GetSize() );
 
+	clients[ clientNum ].snapshotRevision = revision;
 	InitClient( clientNum, clientId, clientRate );
 
 	clients[clientNum].gameInitSequence = 1;

@@ -2397,6 +2397,11 @@ static void AddMissingNeutralFlag( idMapFile *map ) {
 	map->AddEntity( flag );
 }
 
+idCVar		  si_snapshotRevision( "si_snapshotRevision", "1", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ROM,
+								   "supported game snapshot revision" );
+static idCVar g_requiredSnapshotRevision( "g_requiredSnapshotRevision", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ROM,
+										  "snapshot revision required on the active server map" );
+
 void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 	int i;
 // RAVEN BEGIN
@@ -2475,6 +2480,11 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 		Error( "Saved title %s does not match map %s", jkx::GameTitleName( gameTitle ), mapName );
 	}
 	gameTitle = mapTitle;
+	const bool academyArena = GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	g_requiredSnapshotRevision.SetInteger( isServer && academyArena ? si_snapshotRevision.GetInteger( ) : 0 );
+	if ( isClient && academyArena && serverInfo.GetInt( "si_snapshotRevision" ) != si_snapshotRevision.GetInteger( ) ) {
+		Error( "%s", common->GetLocalizedString( "#str_04842" ) );
+	}
 	if ( isServer && isMultiplayer && gameTitle != jkx::TITLE_UNSET ) {
 		// The session can install local or retained userinfo before worldspawn
 		// supplies the title. Recheck it without replaying EnterGame.
@@ -4176,6 +4186,7 @@ idGameLocal::MapShutdown
 ============
 */
 void idGameLocal::MapShutdown( void ) {
+	g_requiredSnapshotRevision.SetInteger( 0 );
 	jkx::RestorePasswordMP( );
 	jkx::CloseForceMenuMP( );
 	gameTitle = jkx::TITLE_UNSET;

@@ -150,6 +150,8 @@ typedef struct serverClient_s {
 	// openQ4: the connect reply left the server info to the game-init message
 	// (OutOfBandReply.h); the client passed the pure checks before connecting.
 	bool				deferredServerInfo;
+	// Preserved across map changes, replaced on a new remote connection.
+	int snapshotRevision;
 	// openQ4: the game has begun this client since it connected; it begins once.
 	bool				gameBegun;
 	// the least time, in milliseconds, by which a command of this client's arrived before

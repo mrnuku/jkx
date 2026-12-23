@@ -3102,7 +3102,7 @@ void idAsyncClient::SetupConnection( void ) {
 		// openQ4: what this client can take (OutOfBandReply.h); servers that do
 		// not know the tag stop reading before it.
 		msg.WriteLong( idOutOfBandReply::CAPABILITY_TAG );
-		msg.WriteLong( idOutOfBandReply::CAPABILITIES );
+		msg.WriteLong( idOutOfBandReply::ConnectCapabilities( cvarSystem->GetCVarInteger( "si_snapshotRevision" ) ) );
 		clientPort.SendPacket( serverAddress, msg.GetData(), msg.GetSize() );
 		
 		if ( idAsyncNetwork::LANServer.GetBool() ) {
