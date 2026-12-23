@@ -1020,3 +1020,12 @@ The diagnostic build showed nonrandom searches at 48 ms without a single weighte
 The four-bot Raven run reached the portable shield attach cue and the server rejected its implicit declaration in WriteDecl. The WAV and converted declaration were both present. The SDK scans the sound directory without recursion. Keep the existing cue keys, samples and flags, and export jk2_deployables.sndshd, jk3_deployables.sndshd and jk3_melee.sndshd directly under sound. No protocol change.
 
 For existing development installs use `python tools/tests/jkx_mp_sound_decls.py --publish` to move unchanged outputs after verifying their conversion receipts. Without that option the test only checks declarations and WAVs. The staged content passed six Outcast and nine Academy deployable declarations plus Academy's four-sample punch. The dedicated server and Vulkan observer both requested sound/jk2/deployables/attach during the rerun, with the shield field established at 24,880 ms and no disconnect. Academy cue playback remains a separate check.
+
+### Arena route retest
+
+The linked, direct-run and installed Release DLLs matched SHA-256 4FB4432CB8E5886D1DC7A18CA8E10F5ADF4D419E0A4F18E4D23289D56F982B42. Both checks used the isolated prediction profiles, dedicated server and 720p Vulkan observer for 25 seconds of server ticks with jkx_mp_bots.py --observe --seconds 25. Five native fixtures and the bot goal contract passed. Eight reviewed bindings retained their MP callers and sharing. No SP decision or score changed.
+
+- **Raven** with --bots 4 --names Desann Luke Lando Galak. All 15 weighted items reached the association scan. The fixture independently checked authored distances, inventory candidates, score penalties and destination precedence. It recorded 115 ordered legs, four shortcuts, 80 resumes, four follow orders, 12 pickups, 21 shots and two deaths. Slot 2 followed slot 1 at 64 ms. This closes the missing route evidence above.
+- **FFA2** with --academy --names Reelo "Jedi Trainer". Three idle destinations, 62 command samples and two pickups, including the rocket launcher. A previous run ended before the shield taken at 10,624 ms could respawn and settle for a client pose sample. Give the observer extra time if necessary without extending the scoring window. The rerun sampled entity 18 at 359 degrees. One target and no shots were recorded, so this run verifies navigation only.
+
+Aggregate and Force ammunition eligibility, human command comparisons, a sparse-slot detonation and live objective traversal remain separate from these results.
