@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Multiplayer keeps long player names within the display limit when resolving duplicates. Academy servers recognize returning players after a port change.
+- Switching arenas clears pending movement and saber input from the previous arena.
 - Campaign pickups and thermal detonators follow their launch arcs more closely. In multiplayer, stopped flechette grenades stay visible at their landing point until detonation.
 
 - Campaign characters can resume a matching stride after a torso action. Use `g_synchSplitAnims 0` to disable phase matching.
