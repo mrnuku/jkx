@@ -946,3 +946,7 @@ The relevant callers in Outcast 85f5846 and Academy d71d53e8 are the multiplayer
 - **Explosives.** [BotSurfaceNear](../../src/game/jkx/mp/ai/BotTraps.inl "BotSurfaceNear") checks 64 units ahead after losing sight. Forced trap choice requires more than one shot. Movement stops for the placement hold. [BotCheckDetPacks](../../src/game/jkx/mp/ai/BotTraps.inl "BotCheckDetPacks") checks the first owned pack, distance to both players and a clear trace from the enemy. A fresh plant permits a short guess. Only the player's alternate attack can set the charge off.
 
 B6 must compare selected and accepted impulses, ammo, shots and damage for both titles, including a friend crossing a charged shot, losing rocket lock, a ledge interrupting approach, item contention and a fresh pack behind cover. Native roaming and hazard steering remain separate from combat aim.
+
+#### B3 offline qualification
+
+At 1e6363247 with register c7a8343 the LLVM 23.1.7 Release module, client and dedicated build passed. Combat policy compiled 68 B3 assertions covering aim, engagement, traps and weapon policies. All five focused tests passed (combat policy, saber sweep, Raven text, BSP and materials), as did mp_bot_goal_contracts. The Outcast MP crosswalk resolved 3,385 definitions. Fresh resolver diagnostics found no errors in consuming translation units. Isolated BotAim.inl and BotTraps.inl lack their surrounding declarations. The register refresh found zero affected mappings after review. B6 still owns live player-command acceptance, movement and actual hit results.
