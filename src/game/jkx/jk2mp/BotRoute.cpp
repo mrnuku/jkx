@@ -6,6 +6,11 @@
 #include "../../bots/BotObjective.h"
 #include "../../mp/GameState.h"
 #include "../mp/ai/BotFlag.h"
+#include "../mp/ai/BotObjectiveGoal.h"
+#include "../mp/ai/BotObjectiveBinding.h"
+#include "../mp/ai/BotOrders.h"
+#include "../mp/ai/BotEngagement.h"
+#include "ai/BotCombat.h"
 #include "../mp/ai/BotPriority.h"
 #include "../mp/ArenaSpecial.h"
 #include "../mp/ArenaRelic.h"
@@ -41,15 +46,17 @@ struct shortcut_t {
 };
 
 struct waypoint_t {
-	idList<shortcut_t> neighbors;
-	idVec3 origin;
-	int	   flags;
-	int				   forceJumpTo;
-	float  weight;
-	float  distToNext;
-	float				authoredWeight;
-	bool				authoredGoal;
-	idEntityPtr<idItem> item;
+	idList<shortcut_t>	  neighbors;
+	idVec3				  origin;
+	int					  flags;
+	int					  forceJumpTo;
+	float				  weight;
+	float				  distToNext;
+	float				  authoredWeight;
+	bool				  authoredGoal;
+	idEntityPtr<idItem>	  item;
+	idEntityPtr<idEntity> objective;
+	int					  authoredObjectives;
 };
 
 struct navigation_t {
@@ -149,6 +156,8 @@ int NearestVisible( idEntity *self, const idVec3 &origin, float bestDist, bool i
 	return bestIndex;
 }
 
+#include "../mp/ai/BotObjectiveBinding.inl"
+
 // ai_wpnav.c CalculateWeightGoals. Item origins are authored trBase positions,
 // independent of the model's resting height and idle animation.
 void AssociateItems( idPlayer *self ) {
@@ -160,9 +169,12 @@ void AssociateItems( idPlayer *self ) {
 	for ( int i = 0; i < trail.Num( ); i++ ) {
 		waypoint_t &point = trail[ i ];
 		point.item		  = NULL;
+		point.objective	  = NULL;
+		point.flags		  = ( point.flags & ~( WPFLAG_IMPERIALOBJ | WPFLAG_REBELOBJ ) ) | point.authoredObjectives;
 		point.weight	  = point.authoredWeight;
 		point.flags		  = ( point.flags & ~WPFLAG_GOALPOINT ) | ( point.authoredGoal ? WPFLAG_GOALPOINT : 0 );
 	}
+	AssociateObjectivesMP( *self );
 	// Raven walks the spawn table once. The last nonzero item at a
 	// waypoint wins, even if an earlier item had a higher weight.
 	for ( int index = 0; index < gameLocal.num_entities; ++index ) {
@@ -181,6 +193,9 @@ void AssociateItems( idPlayer *self ) {
 		const int	 i		= NearestVisible( item, origin, 64.0f, true );
 		if ( i >= 0 ) {
 			trail[ i ].item = item;
+			if ( trail[ i ].flags & ( WPFLAG_IMPERIALOBJ | WPFLAG_REBELOBJ ) ) {
+				trail[ i ].objective = item;
+			}
 			trail[ i ].flags |= WPFLAG_GOALPOINT;
 			trail[ i ].weight = weight;
 		}
@@ -1028,6 +1043,151 @@ bool jkxBotRoute::JMTakesPriority( idPlayer *self, idVec3 &goal, bool &direct ) 
 	return direct || state.wpDestination >= 0;
 }
 
+// Both TargetClosestObjective paths keep a usable destination even when
+// another flagged point has become nearer. Distance is to the waypoint,
+// while the sight trace and touch goal use the actual brush center.
+static idEntity *ObjectiveEntityMP( int point, int flag ) {
+	if ( point < 0 || point >= trail.Num( ) ) {
+		return NULL;
+	}
+	const waypoint_t &wp	 = trail[ point ];
+	idEntity		 *entity = wp.objective.GetEntity( );
+	return jkx::BotObjectivePointMP( wp.flags, flag, entity && BotObjectiveUsableMP( *entity ) ) ? entity : NULL;
+}
+
+static bool TargetClosestObjectiveMP( idPlayer *self, navigation_t &state, jkxBot &bot, const idVec3 &origin ) {
+	const int flag = BotObjectiveFlagMP( *self );
+	idEntity *goal = ObjectiveEntityMP( state.wpDestination, flag );
+	if ( !goal ) {
+		float best = idMath::INFINITY;
+		for ( int i = 0; i < trail.Num( ); i++ ) {
+			idEntity *candidate = ObjectiveEntityMP( i, flag );
+			if ( !candidate ) {
+				continue;
+			}
+			const float distance = ( trail[ i ].origin - origin ).Length( );
+			if ( distance < best ) {
+				best				= distance;
+				goal				= candidate;
+				state.wpDestination = i;
+			}
+		}
+	}
+	if ( !goal ) {
+		return false;
+	}
+	const float distance = ( trail[ state.wpDestination ].origin - origin ).Length( );
+	bool		visible	 = false;
+	if ( goal->fl.takedamage && distance < 1024 ) {
+		const idVec3   center = goal->GetPhysics( )->GetAbsBounds( ).GetCenter( );
+		const idBounds bounds( idVec3( -1, -1, -1 ), idVec3( 1, 1, 1 ) );
+		trace_t		   trace;
+		gameLocal.TraceBounds( self, trace, origin, center, bounds, MASK_SOLID, self );
+		visible = trace.fraction == 1 || trace.c.entityNum == goal->entityNumber;
+	}
+	const int						weapon = self->GetCurrentWeapon( );
+	const jkx::botObjectiveAction_t action =
+		jkx::BotObjectiveActionMP( distance, goal->fl.takedamage, visible, weapon == 2 || jkx::BotMeleeMP( weapon ) );
+	bot.shootGoal = action == jkx::botObjectiveAction_t::shoot ? goal : NULL;
+	bot.touchGoal = action == jkx::botObjectiveAction_t::touch ? goal : NULL;
+	return true;
+}
+
+static void DefendFromAttackersMP( idPlayer *self, navigation_t &state, const idVec3 &origin ) {
+	// Raven assumes the nearest opponent is probably on offense. Pick
+	// the opponent first, then test waypoint sight from their position.
+	idPlayer *nearest = NULL;
+	float	  best	  = 999999;
+	for ( int i = 0; i < gameLocal.numClients; i++ ) {
+		idPlayer *other = gameLocal.GetClientByNum( i );
+		if ( !other || other->GetInstance( ) != self->GetInstance( ) || other->team == self->team ||
+			 other->spectating || other->health <= 0 ) {
+			continue;
+		}
+		const float distance = ( other->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 ) - origin ).Length( );
+		if ( distance < best ) {
+			best	= distance;
+			nearest = other;
+		}
+	}
+	if ( nearest ) {
+		const idVec3 target = nearest->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+		const int	 point	= NearestVisible( nearest, target, 800, false );
+		if ( point >= 0 ) {
+			state.wpDestination		  = point;
+			state.destinationGrabTime = gameLocal.time + 10000;
+		}
+	}
+}
+
+static bool ObjectiveVisibleMP( idPlayer *self, idEntity *goal, const idVec3 &origin ) {
+	if ( goal->GetInstance( ) != self->GetInstance( ) || !BotObjectiveUsableMP( *goal ) ) {
+		return false;
+	}
+	const idVec3	  center  = goal->GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( origin );
+	const bool		  visible = gameLocal.pvs.InCurrentPVS( pvs, center );
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	if ( !visible ) {
+		return false;
+	}
+	trace_t trace;
+	gameLocal.TracePoint( self, trace, origin, center, MASK_SOLID, self );
+	return trace.fraction == 1 || trace.c.entityNum == goal->entityNumber;
+}
+
+bool jkxBotRoute::ObjectiveTakesPriorityMP( idPlayer *self ) {
+	if ( !gameLocal.mpGame.ObjectiveRoundMP( ) || !trail.Num( ) ||
+		 ( self->team != TEAM_MARINE && self->team != TEAM_STROGG ) ) {
+		return false;
+	}
+	navigation_t &state = navigation[ self->entityNumber ];
+	jkxBot		 &bot	= jkxBot::ForClient( self->entityNumber );
+	bot.touchGoal		= NULL;
+	const int now		= gameLocal.time;
+	if ( state.wpCurrent >= 0 && state.wpDestIgnoreTime <= now && state.dontGoBack <= now &&
+		 jkx::BotMayGrabDestination( state.destinationGrabTime, now ) ) {
+		AssociateItems( self );
+		const int saved	 = state.wpDestination;
+		const int age	 = now - state.lastDeadTime;
+		const int weapon = self->GetCurrentWeapon( );
+		int		  weight = 0;
+		const int idle	 = jkx::GatherFlagWeapon( weapon, age ) ? GetBestIdleGoal( self, state.wpCurrent, weight ) : -1;
+		if ( idle >= 0 ) {
+			if ( state.wpDestSwitchTime < now ) {
+				state.wpDestination = idle;
+			}
+		} else {
+			const idVec3 origin = self->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+			const int	 role	= BotObjectiveRoleMP( *self );
+			const bool found = role != jkx::botObjectiveDefend && TargetClosestObjectiveMP( self, state, bot, origin );
+			if ( jkx::BotDefendObjectiveMP( role, found ) ) {
+				DefendFromAttackersMP( self, state, origin );
+			}
+			idEntity *goal = bot.shootGoal.GetEntity( );
+			if ( goal && ( role != jkx::botObjectiveAttack || !found ) && !ObjectiveVisibleMP( self, goal, origin ) ) {
+				bot.shootGoal = NULL;
+			}
+			// Keep pursuing the weapon while still processing objective interactions.
+			if ( jkx::BotChaseObjectiveWeaponMP( weapon, age, saved >= 0 && trail[ saved ].weight != 0 ) ) {
+				state.wpDestination = saved;
+			}
+		}
+		state.refreshRoute = state.refreshRoute || state.wpDestination != saved;
+	}
+	if ( state.wpCurrent >= 0 && state.wpDestination >= 0 &&
+		 TotalTrailDistance( state.wpCurrent, state.wpDestination ) < 0 ) {
+		state.wpDestination		  = -1;
+		state.destinationGrabTime = jkx::BotDestinationDeadline( now, true );
+		state.refreshRoute		  = true;
+	}
+	// StandardBotAI shortens the destination hold while fighting.
+	state.destinationGrabTime = jkx::BotObjectiveDeadlineMP(
+		state.destinationGrabTime, now,
+		bot.targetId != -1 && jkx::BotReactionReadyMP( now, bot.timeToReact, bot.enemySeenTime ) );
+	return true;
+}
+
 // Both GetIdealDestination implementations pursue a grudge before
 // following the squad. Only a reachable choice spends the switch timer.
 bool jkxBotRoute::FollowLeaderMP( idPlayer *self, idPlayer *leader ) {
@@ -1240,14 +1400,15 @@ void jkxBotRoute::LoadPathData( const idMapFile &map ) {
 	idDict		order;
 	while ( index >= 0 && index < points.Num( ) && trail.Num( ) < points.Num( ) ) {
 		order.SetInt( points[ index ]->GetString( "name" ), sequence.Append( index ) );
-		const idDict &args = *points[ index ];
-		waypoint_t	 &wp   = trail.Alloc( );
-		wp.origin	  = args.GetVector( "origin" );
-		wp.flags	  = args.GetInt( "flags" );
-		wp.forceJumpTo = args.GetInt( "forceJumpTo" );
-		wp.authoredWeight  = bot_wp_clearweight.GetBool( ) ? 0 : args.GetFloat( "weight" );
-		wp.authoredGoal	   = !bot_wp_clearweight.GetBool( ) && ( wp.flags & WPFLAG_GOALPOINT );
-		wp.weight		   = wp.authoredWeight;
+		const idDict &args	  = *points[ index ];
+		waypoint_t	 &wp	  = trail.Alloc( );
+		wp.origin			  = args.GetVector( "origin" );
+		wp.flags			  = args.GetInt( "flags" );
+		wp.authoredObjectives = wp.flags & ( WPFLAG_IMPERIALOBJ | WPFLAG_REBELOBJ );
+		wp.forceJumpTo		  = args.GetInt( "forceJumpTo" );
+		wp.authoredWeight	  = bot_wp_clearweight.GetBool( ) ? 0 : args.GetFloat( "weight" );
+		wp.authoredGoal		  = !bot_wp_clearweight.GetBool( ) && ( wp.flags & WPFLAG_GOALPOINT );
+		wp.weight			  = wp.authoredWeight;
 		if ( !wp.authoredGoal ) {
 			wp.flags &= ~WPFLAG_GOALPOINT;
 		}
@@ -1337,8 +1498,8 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 		SetWaypoint( state, point );
 	}
 	const int current = state.wpCurrent;
-	if ( state.flagPoint < 0 && state.dontGoBack <= gameLocal.time && state.wpCamping < 0 &&
-		 state.wpDestIgnoreTime <= gameLocal.time &&
+	if ( state.flagPoint < 0 && !gameLocal.mpGame.ObjectiveRoundMP( ) && state.dontGoBack <= gameLocal.time &&
+		 state.wpCamping < 0 && state.wpDestIgnoreTime <= gameLocal.time &&
 		 jkx::BotMayGrabDestination( state.destinationGrabTime, gameLocal.time ) ) {
 		if ( bot_debug.GetInteger( ) ) {
 			gameLocal.Printf( "JKX_BOT_SEARCH slot=%d time=%d\n", self->entityNumber, gameLocal.time );
@@ -1354,7 +1515,7 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 								  state.wpDestination, highestWeight );
 			}
 		} else if ( state.wpDestination >= 0 && TotalTrailDistance( current, state.wpDestination ) < 0 ) {
-			state.wpDestination = -1;
+			state.wpDestination		  = -1;
 			state.destinationGrabTime = jkx::BotDestinationDeadline( gameLocal.time, true );
 		} else if ( state.wpDestination >= 0 && bot_debug.GetInteger( ) ) {
 			gameLocal.Printf( "JKX_BOT_RESUME slot=%d from=%d destination=%d time=%d\n", self->entityNumber, current,

@@ -10593,7 +10593,8 @@ void rvBot::Think( usercmd_t &cmd ) {
 		if ( state.plantContinue && state.plantContinue >= gameLocal.time ) {
 			return;
 		}
-		const bool escaping = jkxBotRoute::EscapeHazard( self, effectiveSkill );
+		const bool escaping =
+			state.objectiveChecked ? state.objectiveEscape : jkxBotRoute::EscapeHazard( self, effectiveSkill );
 		if ( !escaping &&
 			 jkxBotRoute::UpdateCamp( self, *profile, state.enemyVisible, effectiveSkill, aimAngles, cmd ) ) {
 			return;
@@ -10603,20 +10604,26 @@ void rvBot::Think( usercmd_t &cmd ) {
 		const bool	 flagGoal	   = !camping && !escaping && jkxBotRoute::CTFTakesPriority( self );
 		idVec3		 directGoal	   = state.saberMove ? state.saberGoal : state.lastEnemySpotted;
 		const bool	 directFlag	   = flagGoal && jkxBotRoute::CTFFlagMovement( self, directGoal );
-		bool		 looseSaber	   = false;
-		const bool	 masterGoal =
-			!camping && !escaping && !flagGoal && jkxBotRoute::JMTakesPriority( self, directGoal, looseSaber );
-		const bool following = !camping && !escaping && !flagGoal && !masterGoal &&
-							   jkxBotRoute::FollowLeaderMP( self, jkx::BotFollowLeaderMP( *self ) );
+		const bool	 objectiveGoal = state.objectiveGoal && !camping;
+		idEntity	*touch		   = objectiveGoal ? state.touchGoal.GetEntity( ) : NULL;
+		if ( touch && !state.saberMove && !state.meleeApproach ) {
+			directGoal = touch->GetPhysics( )->GetAbsBounds( ).GetCenter( );
+		}
+		bool	   looseSaber = false;
+		const bool masterGoal = !camping && !escaping && !flagGoal && !objectiveGoal &&
+								jkxBotRoute::JMTakesPriority( self, directGoal, looseSaber );
+		const bool following  = !camping && !escaping && !flagGoal && !objectiveGoal && !masterGoal &&
+								jkxBotRoute::FollowLeaderMP( self, jkx::BotFollowLeaderMP( *self ) );
 		if ( masterGoal || flagGoal ) {
 			state.runningToEscapeThreat = true;
 		}
-		const bool pursue = state.targetId != -1 && !following && !flagGoal && !masterGoal && !state.retreatToItem &&
-							!camping && !escaping;
+		const bool pursue = state.targetId != -1 && !following && !flagGoal && !objectiveGoal && !masterGoal &&
+							!state.retreatToItem && !camping && !escaping;
 		// StandardBotAI resolves close attacks after the squad destination,
 		// then gives a nearby dropped flag the last movement request.
-		const bool	 direct = directFlag || looseSaber ||
-							  ( ( pursue || following || flagGoal ) && ( state.meleeApproach || state.saberMove ) );
+		const bool direct =
+			directFlag || looseSaber || touch ||
+			( ( pursue || following || flagGoal || objectiveGoal ) && ( state.meleeApproach || state.saberMove ) );
 		const bool	 refreshGoal   = jkxBotRoute::UpdateDestination( self, pursue );
 		const bool	 wasRoaming	   = goalType == BOTGOAL_ROAM;
 		const idVec3 previousGoal  = goalOrigin;
@@ -10626,7 +10633,7 @@ void rvBot::Think( usercmd_t &cmd ) {
 			path.Clear( );
 			pathCorner = 0;
 			pathTime   = 0;
-		} else if ( state.retreatToItem && !following && !escaping && !flagGoal && !masterGoal ) {
+		} else if ( state.retreatToItem && !following && !escaping && !flagGoal && !objectiveGoal && !masterGoal ) {
 			if ( refreshGoal || goalType != BOTGOAL_ROAM || ( origin - goalOrigin ).Length( ) < 32 ||
 				 gameLocal.time >= goalGiveUpTime ) {
 				idVec3	  retreat;

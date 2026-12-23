@@ -5392,6 +5392,18 @@ static_assert( jkx::SiegeSpawnVitalsJK3MP( teamStart, 90, 45 ).armor == 45 );
 #include "B4DuelTest.inl"
 #include "B5AidTest.inl"
 #include "B5TeamTest.inl"
+#include "src/game/jkx/mp/ai/BotObjectiveAim.h"
+
+static_assert( jkx::BotAimObjectiveMP( 1, true, false, 0 ) );
+static_assert( !jkx::BotAimObjectiveMP( 1, true, true, 256 ) );
+static_assert( jkx::BotAimObjectiveMP( 1, true, true, 257 ) );
+static_assert( !jkx::BotAimObjectiveMP( 0, true, false, 0 ) );
+static_assert( !jkx::BotAimObjectiveMP( 1, false, false, 0 ) );
+static_assert( jkx::BotObjectiveConeMP( -15, 15 ) );
+static_assert( !jkx::BotObjectiveConeMP( -16, 0 ) && !jkx::BotObjectiveConeMP( 0, 16 ) );
+#include "B6OrderTest.inl"
+#include "B6GoalTest.inl"
+#include "B6BindingTest.inl"
 #include "B5FlagTest.inl"
 #include "ForceEligibilityTest.inl"
 #include "ForceTargetMPTest.inl"

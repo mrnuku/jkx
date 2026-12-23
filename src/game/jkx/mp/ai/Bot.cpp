@@ -162,7 +162,10 @@ void jkxBot::Reset( ) {
 
 void jkxBot::BeginFrame( usercmd_t &cmd ) {
 	cmd.flags	   = ( cmd.flags & ~UCF_IMPULSE_SEQUENCE ) | impulseSequence;
-	sentImpulse	   = false;
+	objectiveChecked = false;
+	objectiveEscape	 = false;
+	objectiveGoal	 = false;
+	sentImpulse		 = false;
 	forceSelection = -1;
 	forceHostile   = false;
 	saberMove	   = false;
@@ -434,7 +437,34 @@ static int BotTryAnotherWeapon( const jkxMultiplayerPlayer &self, int weapon ) {
 	return -1;
 }
 
+#include "BotOrders.inl"
 #include "BotSquad.inl"
+#include "BotObjectiveAim.h"
+
+// Both StandardBotAI paths aim at the brush center. A nearby opponent
+// keeps the bot's attention even when the objective is in plain sight.
+static bool BotShootGoalMP( jkxBot &state, jkxMultiplayerPlayer &self, const idDict &profile, float skill,
+							idAngles &angles, usercmd_t &cmd ) {
+	idEntity *goal = state.shootGoal.GetEntity( );
+	if ( !goal || goal->GetInstance( ) != self.GetInstance( ) ||
+		 !jkx::BotAimObjectiveMP( goal->health, goal->fl.takedamage, state.targetId != -1, state.enemyDistance ) ) {
+		return false;
+	}
+	const idVec3   center	 = goal->GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	const idAngles direction = ( center - self.GetEyePosition( ) ).ToAngles( );
+	BotChangeViewAngles( state, self, profile, skill, direction, angles, cmd );
+	if ( jkx::BotObjectiveConeMP(
+			 idMath::AngleDelta( idMath::AngleMod( direction.pitch ), idMath::AngleMod( self.viewAngles.pitch ) ),
+			 idMath::AngleDelta( idMath::AngleMod( direction.yaw ), idMath::AngleMod( self.viewAngles.yaw ) ) ) ) {
+		trace_t		 trace;
+		const idVec3 origin = self.GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+		gameLocal.TracePoint( &self, trace, origin, center, MASK_SOLID, &self );
+		if ( trace.fraction == 1 || trace.c.entityNum == goal->entityNumber ) {
+			cmd.buttons |= BUTTON_ATTACK;
+		}
+	}
+	return true;
+}
 
 bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, float skill, idAngles &angles,
 							usercmd_t &cmd ) {
@@ -476,7 +506,17 @@ bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, f
 	if ( state.typing ) {
 		return false;
 	}
-	GetIdealDestination( state, self, profile, enemy, weapon, distance );
+	if ( gameLocal.mpGame.ObjectiveRoundMP( ) ) {
+		state.objectiveChecked = true;
+		state.objectiveEscape  = jkxBotRoute::EscapeHazard( &self, skill );
+		state.objectiveGoal	   = !state.objectiveEscape && !jkxBotRoute::IsCamping( self.entityNumber ) &&
+								 jkxBotRoute::ObjectiveTakesPriorityMP( &self );
+	}
+	if ( state.objectiveGoal ) {
+		state.runningToEscapeThreat = state.siegeState != 0;
+	} else {
+		GetIdealDestination( state, self, profile, enemy, weapon, distance );
+	}
 	if ( trap && weapon != trap ) {
 		return false;
 	}
@@ -495,6 +535,9 @@ bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, f
 		if ( target.SetSpawnId( state.targetId ) && target.GetEntity( ) ) {
 			BotSaberCombatMP( self, state, *target.GetEntity( ), cmd );
 		}
+	}
+	if ( state.objectiveGoal && BotShootGoalMP( state, self, profile, level, angles, cmd ) ) {
+		return true;
 	}
 	if ( !enemy ) {
 		if ( state.targetId != -1 && jkx::BotReactionReadyMP( now, state.timeToReact, state.enemySeenTime ) ) {
