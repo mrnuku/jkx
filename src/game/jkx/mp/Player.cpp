@@ -2259,8 +2259,12 @@ bool jkxMultiplayerPlayer::ScopeZoom( usercmd_t &cmd, bool enabled, idInterpolat
 			if ( gameLocal.isNewFrame ) {
 				charge.life	 = predicted.life;
 				charge.frame = charging ? gameLocal.framenum : -1;
+				charge.arena = GetInstance( );
 			} else {
-				charging = disruptor && charge.life == predicted.life && charge.frame == gameLocal.framenum;
+				// Changing arenas can precede respawn. Never let a charge
+				// from the previous arena suppress this command's movement.
+				charging = disruptor && jkx::ForceCommandMatchesMP( gameLocal.framenum, predicted.life, GetInstance( ),
+																	charge.frame, charge.life, charge.arena );
 			}
 		}
 		const bool					  horizontal = cmd.forwardmove || cmd.rightmove;
@@ -5263,6 +5267,7 @@ void jkxMultiplayerPlayer::PredictImpulse( int impulse ) {
 		impulse_t &pending = impulses[ gameLocal.framenum % 256 ];
 		pending.life	   = predicted.life;
 		pending.frame	   = gameLocal.framenum;
+		pending.arena	   = GetInstance( );
 		pending.value	   = impulse;
 		pending.sequence   = ++localSequence;
 		pending.admitted   = AdmitGenericCommand( impulse );
@@ -5363,8 +5368,9 @@ void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed )
 	if ( gameLocal.isClient && IsLocalClient( ) && !gameLocal.isNewFrame ) {
 		const impulse_t &pending = impulses[ gameLocal.framenum % 256 ];
 		// The receipt clock is independent of rewound player snapshots.
-		if ( pending.admitted && pending.frame == gameLocal.framenum && pending.life == predicted.life &&
-			 pending.sequence > predicted.impulseSequence ) {
+		const bool same = jkx::ForceCommandMatchesMP( gameLocal.framenum, predicted.life, GetInstance( ), pending.frame,
+													  pending.life, pending.arena );
+		if ( jkx::ReplayImpulseMP( pending.admitted, same, pending.sequence, predicted.impulseSequence ) ) {
 			ApplyImpulseCommand( pending.value );
 		}
 	}

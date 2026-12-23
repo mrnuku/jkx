@@ -630,16 +630,18 @@ private:
 	struct scopeCharge_t {
 		int life  = 0;
 		int frame = -1;
+		int arena = -1;
 	};
 
 	scopeCharge_t scopeCharges[ 256 ];
 	bool		  scopeSlow = false;
 
 	struct impulse_t {
-		int life	 = 0;
-		int frame	 = -1;
-		int value	 = 0;
-		int sequence = 0;
+		int	 life	  = 0;
+		int	 frame	  = -1;
+		int	 arena	  = -1;
+		int	 value	  = 0;
+		int	 sequence = 0;
 		bool admitted = false;
 	};
 

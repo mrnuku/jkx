@@ -2452,3 +2452,7 @@ See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-c
 Arena nickname suffixes respect byte and display bounds. Campaign identities retain local validation. See [R0 admission](jkx-network-source-inventory.md#r0-reconnect-and-retained-names).
 
 Gait, launch and roll history now require matching instance, frame and lifetime. See [R2 arena command ownership](jkx-network-source-inventory.md#r2-arena-command-ownership).
+
+### R2 pending input
+
+Both arena players now reject a pending impulse or scoped charge from another native instance even before life changes. The accepted movement caps are unchanged. See [R2 replay across native instances](jkx-network-source-inventory.md#r2-replay-across-native-instances).

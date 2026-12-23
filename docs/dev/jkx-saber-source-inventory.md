@@ -5196,3 +5196,7 @@ Predicted saber movement and view angles reject samples from an earlier arena. S
 Academy w_saber.c (d71d53e8 lines 2217, 2568, 3599–3656, 4694 and 8962, OpenJK counterparts 2323, 2684, 3874, 5087 and 9415) separates direct face tests, posed refinement, box width and defense thresholds. JKX keeps Q4 actor bounds and posed meshes. Disabling refinement retains a held blade's hull hit. Replay uses the attacking blade index. Player and NPC facing checks use the same setting. Outcast 85f5846 w_saber.c:2816 keeps its fixed threshold.
 
 G0TraceSettingsTest covers direct and swept widths, extra width, face gates and defense boundaries. Verify secondary-hilt guard replay and low-damage hull-only parries separately in live duels. [Remaining dependencies](jkx-systems-source-inventory.md#g0-academy-saber-trace-settings).
+
+### R2 speed ownership
+
+The pending impulse check in AdjustClientSpeed now rejects another arena's input before it can change local combat state. The independent profile speed and gait decisions are unchanged. See [R2](jkx-network-source-inventory.md#r2-replay-across-native-instances).
