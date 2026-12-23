@@ -2,6 +2,9 @@
 
 ## Campaign movement and multiplayer
 
+- The Classic multiplayer scoreboard now groups the leading team first, shows flag carriers and matches team colors to player skins. Team notices stay with the team during spectator changes.
+- Academy Siege classes with teammate scanning can see health and ammo when aiming at allies. Use matching client and server builds and refresh older Siege class declarations on both.
+
 - Multiplayer spectators get smoother follow views. Force Sight now shows eligible players through walls. Set `cg_auraShell 0` to hide the aura.
 - Academy multiplayer aims the dynamic crosshair at animated models. Set `cg_dynamicCrosshairPrecision 0` to use bounding boxes or `cg_dynamicCrosshair 0` for a fixed crosshair.
 
