@@ -2690,3 +2690,5 @@ The [moving arena projectile correction](jkx-systems-source-inventory.md#g2-remo
 See [G2 campaign segment sampling](jkx-systems-source-inventory.md#g2-campaign-segment-sampling) for item flight, thermal Force redirection and native trajectory consumers.
 
 Direct missile damage and physical rebounds use separate clocks. A resting arena grenade retains its authoritative fuse. See [G2 impact time and remote rest](jkx-systems-source-inventory.md#g2-impact-time-and-remote-rest).
+
+See [G4 ceiling turret credit](jkx-systems-source-inventory.md#g4-ceiling-turret-credit) for capped weapon credit on the direct turret damage path.

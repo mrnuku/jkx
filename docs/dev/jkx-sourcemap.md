@@ -358,7 +358,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Combat | 28 | 42 | 41 | 0 | 0 | 0 | 0 | 12 | 14 | 7 | 0 | 0 |
 | World | 451 | 476 | 225 | 0 | 73 | 50 | 27 | 160 | 268 | 200 | 4 | 0 |
 | Presentation | 201 | 55 | 126 | 8 | 26 | 20 | 7 | 43 | 9 | 17 | 3 | 0 |
-| Systems | 77 | 87 | 49 | 0 | 2 | 3 | 0 | 9 | 14 | 7 | 2 | 0 |
+| Systems | 77 | 88 | 49 | 0 | 2 | 3 | 0 | 9 | 14 | 7 | 2 | 0 |
 | Npc | 10 | 388 | 6 | 0 | 30 | 110 | 0 | 312 | 172 | 171 | 1 | 0 |
 | Jedi | 0 | 114 | 5 | 0 | 9 | 6 | 0 | 84 | 116 | 64 | 0 | 0 |
 | Saber | 192 | 97 | 146 | 0 | 145 | 10 | 15 | 111 | 99 | 6 | 1 | 0 |
@@ -369,7 +369,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 2 | 46 | 0 | 0 | 0 | 3 | 0 | 65 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 8 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 1401 | 2015 | 1353 | 10 | 327 | 212 | 78 | 972 | 950 | 489 | 11 | 0 |
+| Total | 1401 | 2016 | 1353 | 10 | 327 | 212 | 78 | 972 | 950 | 489 | 11 | 0 |
 
 ### Sharing by variant
 
@@ -377,9 +377,9 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 4,112 | 3,861 | 39 | 212 |
+| JK2SP | 4,113 | 3,862 | 39 | 212 |
 | JK2MP | 2,863 | 2,769 | 16 | 78 |
-| JK3SP | 5,175 | 3,861 | 342 | 972 |
+| JK3SP | 5,176 | 3,862 | 342 | 972 |
 | JK3MP | 4,514 | 2,769 | 795 | 950 |
 
 ### Candidate overlap
@@ -410,9 +410,9 @@ Of 1,006 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 2580 explicit mappings · 2466 whole function · 114 partial function · 409 common · 1035 specialized.
 
-10,419 indexed symbols · 119,018 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,419 indexed symbols · 118,992 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-4270 unchanged | 3548 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+4271 unchanged | 3548 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
