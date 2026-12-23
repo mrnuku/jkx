@@ -3,6 +3,8 @@
 #include "G0SaberLockTest.inl"
 #include "MotionConsumerTest.inl"
 #include "G2ItemFlightTest.inl"
+#include "G2LimbTest.inl"
+#include "G2ThrownTest.inl"
 #include "ThermalFlightTest.inl"
 #include "G0AcademyFixTest.inl"
 #include "../../../src/game/jkx/jk3sp/weapon/SaberCombat.h"

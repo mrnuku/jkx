@@ -854,3 +854,5 @@ See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-c
 See [G2 campaign segment sampling](jkx-systems-source-inventory.md#g2-campaign-segment-sampling) for item flight, thermal Force redirection and native trajectory consumers.
 
 Incoming damage direction includes pending airborne gravity. The existing hit and accuracy owners remain authoritative. See [G2 impact time and remote rest](jkx-systems-source-inventory.md#g2-impact-time-and-remote-rest).
+
+See [limb sampling](jkx-systems-source-inventory.md#g2-campaign-objects-and-observer-dependency) for gravity changes after dismemberment, rethrow and rebound.

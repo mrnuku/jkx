@@ -4807,3 +4807,5 @@ See [G2 campaign segment sampling](jkx-systems-source-inventory.md#g2-campaign-s
 The native particle retains the stationary contact pose through the remainder of the arena grenade fuse. See [G2 impact time and remote rest](jkx-systems-source-inventory.md#g2-impact-time-and-remote-rest).
 
 The turret retains its damage multiplier, disruption and destruction sequence. See [campaign weapon credit](jkx-systems-source-inventory.md#g4-ceiling-turret-credit).
+
+See [campaign object sampling](jkx-systems-source-inventory.md#g2-campaign-objects-and-observer-dependency) for thrown-model gravity, ceiling stops and launch clocks.
