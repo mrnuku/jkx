@@ -1074,3 +1074,9 @@ The Release build through 71e28842e produced matching linked and staged game_x64
 Native RBSP and Raven text fixtures passed, including repeated vehicle fields and ordered lists. Retail score parsing yielded 26 Outcast profiles with 11 aliases and 5 bosses, and 24 Academy profiles with 9 aliases and 4 bosses. Combat policy and saber sweep fixtures passed. CheckItemMotion retained (12, 0, -320) for both campaigns and unset mode, selected (0, 0, -800) in both arenas and sampled (10, 4, -40) after 125 ms from (10, 4, 60).
 
 These are deterministic checks. Campaign vehicle activation after reconversion, live low-gravity drops, client flight and reflection remain for grouped validation. The incremental block review covered 19 modified bindings and left no stale entries among 7,775 tracked targets. Full campaign validation remains pending.
+
+## G0 campaign base speed
+
+Both pinned campaigns and OpenJK register g_speed as a cheat with default 250 and read it before the integer ClientAlterSpeed penalties in game/g_active.cpp. JKX previously sampled the command before forced moves (b73d8403d) but initialized the accumulator to 250 regardless of the console. BeginCampaignCvars now protects the existing setting, EndCampaignCvars restores its flags, and idPlayer::Think supplies the live value through jkxWeaponSaber::MovementSpeed for on-foot movement with or without a saber. Both MP g_active.c paths start at the server speed. Their JKX replay continues reading the active server dictionary. No network or saved state changes.
+
+Check stationary and running input at zero and 317, backward medium attacks and Academy staff recovery. Retain the native nonnegative integer range. The default argument in the policy fixture preserves the original 250 cases. The new base argument changes the semantic signature of the same campaign decision.

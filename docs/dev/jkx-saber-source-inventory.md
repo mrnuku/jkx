@@ -5176,3 +5176,7 @@ Release DLL `115757445AEE6C3319349D2E0E9B7EAB45DD6F39C739BFB13F3412C1A2A30345` m
 ## R3 remote actors
 
 Remote guard tests retain the emitter index across active blade samples and choose one nearest intercept. See [R3 pose and contact](jkx-network-source-inventory.md#pose-and-contact).
+
+### G0 speed scaling
+
+[Campaign base speed](jkx-systems-source-inventory.md#g0-campaign-base-speed) feeds ClientAlterSpeed before the integer spin, strike and retreat penalties. Academy hilt scaling still runs last.

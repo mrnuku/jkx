@@ -18,6 +18,7 @@ saberPreference_t saberPreferences[] = { { "g_saberAutoBlocking" },
 
 gameTitle_t activeTitle = TITLE_UNSET;
 int			gravityFlags;
+int			speedFlags;
 
 // Keep type, range and modification tracking on the registered variable.
 // In particular, realistic combat is serverinfo only outside campaign play.
@@ -50,6 +51,11 @@ static void BeginCampaignCvars( gameTitle_t title ) {
 	// Raven saves world gravity, not a user preference. The world and
 	// target_gravity can still use the native, authoritative SetFloat path.
 	SetCampaignFlags( g_gravity, CVAR_ROM );
+	// Both campaigns protect the base speed. Arena clients instead replay
+	// against the value published by the server.
+	idCVar &speed = *cvarSystem->Find( "g_speed" );
+	speedFlags	  = speed.GetFlags( );
+	SetCampaignFlags( speed, CVAR_CHEAT );
 	for ( saberPreference_t &entry : saberPreferences ) {
 		idCVar &setting = *cvarSystem->Find( entry.name );
 		entry.flags		= setting.GetFlags( );
@@ -72,6 +78,7 @@ static void EndCampaignCvars( ) {
 		return;
 	}
 	SetCampaignFlags( g_gravity, gravityFlags );
+	SetCampaignFlags( *cvarSystem->Find( "g_speed" ), speedFlags );
 	for ( saberPreference_t &entry : saberPreferences ) {
 		idCVar &setting = *cvarSystem->Find( entry.name );
 		if ( activeTitle == GAME_JK3 ) {

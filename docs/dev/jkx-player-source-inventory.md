@@ -2436,3 +2436,7 @@ The earlier missing-owner finding is historical. [Capture](../../src/game/jkx/ai
 ### N1 Academy arena gaze split
 
 [Humanoid look ownership](jkx-npc-source-inventory.md#n1-humanoid-look-ownership) uses the player pose's existing asymmetric yaw clamp and 10/30/60 joint weights. ApplyBodyPoseMP retains its spine correction. NPCs use the neutral base and the existing target event. The arena replication fixture checks the split for all three infantry profiles on two clients. No player snapshot fields changed.
+
+### G0 on-foot speed input
+
+The two campaign paths now sample [g_speed before penalties](jkx-systems-source-inventory.md#g0-campaign-base-speed) even with no saber equipped. Multiplayer continues replaying the published speed.

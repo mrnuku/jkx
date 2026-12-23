@@ -52,8 +52,7 @@ constexpr float airAccelerate	 = 4.0f;
 // Raven g_active.cpp ClientAlterSpeed. Player speed is integral before the next modifier.
 inline int ClientAlterSpeed( int style, bool saberAttack, bool spinning, bool saberInput, bool backward, bool running,
 							 bool grounded, bool leaping = false, float saberMoveSpeed = 1.0f, bool recovering = false,
-							 bool holdingClient = false ) {
-	int speed = 250;
+							 bool holdingClient = false, int speed = 250 ) {
 	const bool medium = style == 2 || style == 6 || style == 7;
 	// Academy checks the held actor before any attack or spin penalty.
 	if ( holdingClient ) {
