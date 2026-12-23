@@ -1,5 +1,9 @@
 #include "src/game/jkx/mp/RemotePose.h"
 
+static_assert( jkx::RemoteResetFrameMP( 0, false ) == -1 );
+static_assert( jkx::RemoteResetFrameMP( 124, false ) < 124 );
+static_assert( jkx::RemoteResetFrameMP( 124, true ) == 124 );
+
 static_assert( jkx::RemotePoseFractionMP( 20, 60, -10 ) == 0.0f );
 static_assert( jkx::RemotePoseFractionMP( 20, 60, 10 ) == 0.25f );
 static_assert( jkx::RemotePoseFractionMP( 20, 60, 50 ) == 1.0f );

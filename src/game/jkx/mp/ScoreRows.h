@@ -37,4 +37,16 @@ constexpr int ScorePowerupsMP( bool speed, bool cloak, bool light, bool dark, bo
 		   ( int( boon ) << 14 ) | ( int( ysalamiri ) << 15 );
 }
 
+constexpr int ScoreForceEffectsMP( bool academy, int now, int throwReady, bool pull, int gripUntil, int dodgeUntil ) {
+	// ClientEndFrame clears expired powerups strictly after their deadline.
+	// Both titles share PW_DISINT_4 between throws and Grip. Academy also
+	// records PW_PULL in the slot Outcast reserves for PW_HASTE.
+	const bool throwing = throwReady > 0 && throwReady >= now;
+	const bool gripping = gripUntil > 0 && gripUntil >= now;
+	// Jedi_DodgeEvasion sets PW_SPEEDBURST for the first 100 ms of the
+	// 300 ms dodge. The pose deadline is already on the enhancement event.
+	const bool burst = dodgeUntil > 0 && now >= dodgeUntil - 300 && now <= dodgeUntil - 200;
+	return ( int( academy && throwing && pull ) << 3 ) | ( int( burst ) << 8 ) | ( int( throwing || gripping ) << 9 );
+}
+
 } // namespace jkx

@@ -26305,6 +26305,10 @@ int idMultiplayerGame::ClassicScoreRowsMP( jkxScoreRow *rows ) {
 			row.powerups = jkx::ScorePowerupsMP( arena.ForceSpeedActive( gameLocal.time ), academy && arena.Cloaked( ),
 												 arena.HasEnlightenment( false ), arena.HasEnlightenment( true ),
 												 arena.HasForceBoon( ), arena.HasYsalamiri( ) );
+			const jkx::predictionState_t &state = arena.ForceGlowStateMP( );
+			row.powerups |=
+				jkx::ScoreForceEffectsMP( academy, arena.ForceGlowTimeMP( ), state.throwReady,
+										  state.enhancement.pullEffect, state.gripUntil, state.enhancement.dodgeUntil );
 			row.wins	 = GetWins( i );
 			row.losses	 = arena.duelLosses;
 		}

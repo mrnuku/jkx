@@ -6644,3 +6644,5 @@ Stationary campaign flechette effects point up. Arena grenade rest corrections r
 Arena name collisions preserve complete UTF-8 characters and color sequences before HUD publication. See [R0 admission](jkx-network-source-inventory.md#r0-reconnect-and-retained-names).
 
 Only Academy MP precise dynamic reticles confirm a body hit against its pose. See [R3 posed contacts](jkx-network-source-inventory.md#r3-confirming-posed-hull-contacts).
+
+See [R3 and R4 remote presentation](jkx-network-source-inventory.md#r3-and-r4-remote-presentation) for remote snap recovery and scoreboard flags.
