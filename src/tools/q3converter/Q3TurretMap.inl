@@ -67,7 +67,7 @@ static bool WriteMapTurrets( mapWriter_t &out, const mapSettings_t &settings ) {
 				return false;
 			}
 			const char *const arenaKeys[] = { "paintarget", "painwait",	  "customscale", "alliedteam",
-											  "teamnodmg",	"showhealth", "icon" };
+											  "teamnodmg",	"showhealth", "icon", "teamowner" };
 			for ( const char *key : arenaKeys ) {
 				if ( !WriteTargetString( out, entities, i, key, key ) ) {
 					return false;

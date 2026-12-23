@@ -22,6 +22,14 @@ void jkxSiegeBrush::Spawn( ) {
 	}
 }
 
+jkx::netHealthJK3MP_t jkxSiegeBrush::DisplayHealth( ) const {
+	// SP_func_breakable publishes its spawn health only for showhealth.
+	if ( GetGameTitle( ) != jkx::GAME_JK3 || !spawnArgs.GetInt( "showhealth" ) ) {
+		return { 0, 0 };
+	}
+	return jkx::ScaleNetHealthJK3MP( health, spawnArgs.GetInt( "health" ) );
+}
+
 void jkxSiegeBrush::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 							float damageScale, int location ) {
 	if ( gameLocal.isClient || !fl.takedamage || !gameLocal.isMultiplayer ) {

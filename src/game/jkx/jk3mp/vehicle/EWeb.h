@@ -11,6 +11,7 @@ public:
 	static void Command( jkxMultiplayerPlayer &player, usercmd_t &cmd );
 	static void Reset( jkxMultiplayerPlayer &player );
 	static const char *Legs( const jkxMultiplayerPlayer &player );
+	jkxMultiplayerPlayer *ResolveOwner( ) const;
 
 	void Spawn( );
 	~jkxEWeb( ) override;
@@ -25,7 +26,6 @@ public:
 private:
 	static jkxEWeb *Current( const jkxMultiplayerPlayer &player );
 	static bool Create( jkxMultiplayerPlayer &player );
-	jkxMultiplayerPlayer *ResolveOwner( ) const;
 	void Attach( jkxMultiplayerPlayer &player );
 	void Disattach( );
 	void SetBoneAnim( int clip, int startTime );

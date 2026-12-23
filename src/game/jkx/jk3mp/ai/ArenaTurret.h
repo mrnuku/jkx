@@ -8,6 +8,15 @@ class jkxArenaTurret : public idAnimatedEntity {
 public:
 	CLASS_PROTOTYPE( jkxArenaTurret );
 	void Spawn( );
+
+	int DisplayMaximum( ) const {
+		return spawnArgs.GetInt( "showhealth" ) ? initialHealth : 0;
+	}
+
+	int DisplayTeam( ) const {
+		const int side = spawnArgs.GetInt( "teamowner" );
+		return !side && kind == jkx::TURRET_HOTH ? spawnArgs.GetInt( "alliedteam" ) : side;
+	}
 	bool TryHeal( idPlayer &actor );
 	void Think( ) override;
 	void ClientPredictionThink( ) override;

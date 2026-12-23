@@ -162,6 +162,9 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	renderSystem->SetColor( color );
 	renderSystem->DrawStretchPic( screen.x - width * 0.5f, screen.y - height * 0.5f, width, height, 0, 0, 1, 1,
 								  material );
+	if ( target && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		jkxClassicMatchHud::DrawHealthBar( *this, *target, screen, height );
+	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 	if ( debug ) {

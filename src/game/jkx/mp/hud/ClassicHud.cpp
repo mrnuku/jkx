@@ -5,6 +5,13 @@
 #include "../../../Weapon.h"
 #include "../../weapon/WeaponRocket.h"
 #include "../RocketLock.h"
+#include "../SiegeBrush.h"
+#include "../vehicle/ArenaEmplaced.h"
+#include "../../jk3mp/ai/ArenaTurret.h"
+#include "../../jk3mp/ai/ArenaTurretHead.h"
+#include "../../jk3mp/vehicle/EWeb.h"
+#include "../../jk3mp/vehicle/EWebPolicy.h"
+#include "../../ai/NPC.h"
 #include "../../jk3mp/Siege.h"
 #include "../ForceMenu.h"
 #include "ForceMenu.inl"
@@ -72,6 +79,75 @@ static idCVar cg_lagometer( "cg_lagometer", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR
 
 static bool RedTeam( int team ) {
 	return team == ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? 0 : 1 );
+}
+
+static int HealthBarTeam( const idPlayer &player ) {
+	return player.team == TEAM_MARINE ? 1 : player.team == TEAM_STROGG ? 2 : 0;
+}
+
+static jkx::netHealthJK3MP_t TargetHealth( const idEntity &target, int &owner ) {
+	owner = target.spawnArgs.GetInt( "teamowner" );
+	if ( target.IsType( jkxSiegeBrush::Type ) ) {
+		return static_cast<const jkxSiegeBrush &>( target ).DisplayHealth( );
+	}
+	if ( target.IsType( jkxArenaEmplaced::Type ) ) {
+		// SP_emplaced_gun always publishes a maximum, even without showhealth.
+		return jkx::ScaleNetHealthJK3MP( target.health,
+										 static_cast<const jkxArenaEmplaced &>( target ).DisplayMaximum( ) );
+	}
+	if ( target.IsType( jkxEWeb::Type ) ) {
+		const jkxMultiplayerPlayer *user = static_cast<const jkxEWeb &>( target ).ResolveOwner( );
+		owner							 = user ? HealthBarTeam( *user ) : 0;
+		return jkx::ScaleNetHealthJK3MP( target.health, jkx::EWebHealth( 0 ) );
+	}
+	if ( target.IsType( jkxNPC::Type ) && target.spawnArgs.GetInt( "showhealth" ) ) {
+		// A replica without the spawner's maximum cannot infer it from
+		// current health. It may have entered the PVS after taking damage.
+		return jkx::ScaleNetHealthJK3MP( target.health, target.spawnArgs.GetInt( "maxhealth" ) );
+	}
+	const idEntity *base = &target;
+	if ( target.IsType( jkxArenaTurretHead::Type ) ) {
+		base = gameLocal.FindEntity( target.spawnArgs.GetString( "turret_base" ) );
+	}
+	if ( base && base->GetInstance( ) == target.GetInstance( ) && base->IsType( jkxArenaTurret::Type ) ) {
+		const jkxArenaTurret &gun = static_cast<const jkxArenaTurret &>( *base );
+		owner					  = gun.DisplayTeam( );
+		return jkx::ScaleNetHealthJK3MP( gun.health, gun.DisplayMaximum( ) );
+	}
+	return { 0, 0 };
+}
+
+void jkxClassicMatchHud::DrawHealthBar( const idPlayer &view, const idEntity &target, const idVec2 &screen,
+										float height ) {
+	if ( target.health <= 0 || target.IsHidden( ) || target.GetGameTitle( ) != jkx::GAME_JK3 ||
+		 !view.IsType( jkxMultiplayerPlayer::Type ) ||
+		 static_cast<const jkxMultiplayerPlayer &>( view ).FallingToDeath( ) ) {
+		return;
+	}
+	int			owner;
+	const float fill = jkx::HealthBarWidthJK3MP( TargetHealth( target, owner ) );
+	if ( fill <= 0 ) {
+		return;
+	}
+	// CG_DrawHealthBar follows the projected crosshair, including the
+	// actual reticle size. Its two translucent fills never overlap.
+	const float		  x		= screen.x - 25;
+	const float		  y		= screen.y + height * 0.5f + 8;
+	const idMaterial *white = declManager->FindMaterial( "_white" );
+	renderSystem->SetColor( colorBlack );
+	renderSystem->DrawStretchPic( x, y, 50, 1, 0, 0, 1, 1, white );
+	renderSystem->DrawStretchPic( x, y + 4, 50, 1, 0, 0, 1, 1, white );
+	renderSystem->DrawStretchPic( x, y, 1, 5, 0, 0, 1, 1, white );
+	renderSystem->DrawStretchPic( x + 49, y, 1, 5, 0, 0, 1, 1, white );
+	const int side = jkx::HealthBarSideJK3MP( gameLocal.IsTeamGame( ), owner, HealthBarTeam( view ) );
+	if ( fill > 1 ) {
+		renderSystem->SetColor4( side > 0 ? 0 : 1, side < 0 ? 0 : 1, 0, 0.4f );
+		renderSystem->DrawStretchPic( x + 1, y + 1, fill - 1, 4, 0, 0, 1, 1, white );
+	}
+	if ( fill < 49 ) {
+		renderSystem->SetColor4( 0.5f, 0.5f, 0.5f, 0.4f );
+		renderSystem->DrawStretchPic( x + fill, y + 1, 49 - fill, 4, 0, 0, 1, 1, white );
+	}
 }
 
 static void DrawGenericTimerBar( float height ) {

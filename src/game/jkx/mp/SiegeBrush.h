@@ -1,9 +1,12 @@
 #pragma once
 
+#include "../jk3mp/NetHealth.h"
+
 class jkxSiegeBrush : public idEntity {
 public:
 	CLASS_PROTOTYPE( jkxSiegeBrush );
 	void Spawn( );
+	jkx::netHealthJK3MP_t DisplayHealth( ) const;
 	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 				 float damageScale, int location ) override;
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;

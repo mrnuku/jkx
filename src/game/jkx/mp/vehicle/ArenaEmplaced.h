@@ -1,5 +1,7 @@
 #pragma once
 
+#include "EmplacedPolicy.h"
+
 class jkxMultiplayerPlayer;
 
 class jkxArenaEmplaced : public idAnimatedEntity {
@@ -19,6 +21,10 @@ public:
 	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
 	bool OccupiedBy( const jkxMultiplayerPlayer &player ) const;
 	bool TryHeal( idPlayer &actor );
+
+	int DisplayMaximum( ) const {
+		return jkx::EmplacedHealthMP( canRespawn );
+	}
 	void Release( );
 	void Command( jkxMultiplayerPlayer &player, usercmd_t &cmd );
 
