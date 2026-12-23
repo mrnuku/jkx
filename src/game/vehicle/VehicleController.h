@@ -52,6 +52,8 @@ public:
 	void			SelectWeapon		( int weapon );
 
 protected:
+	friend class idActor;
+	void SetMountReplica( rvVehicle &mount, idActor *driver );
 
 	idEntityPtr<rvVehicle>	mVehicle;
 	int						mPosition;

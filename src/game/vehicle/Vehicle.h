@@ -242,6 +242,7 @@ protected:
 
 	// twhitaker:
 	friend class rvVehicleDriver;
+	friend class rvVehicleController;
 	virtual void			RunPrePhysics			( void ) { }
 	virtual void			RunPostPhysics			( void ) { }
 

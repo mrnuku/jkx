@@ -5,6 +5,7 @@
 #include "jkx/ai/NPC.h"
 #include "jkx/ai/Replica.h"
 #include "jkx/mp/Player.h"
+#include "jkx/vehicle/Mount.h"
 #include "jkx/mp/AddressFilter.h"
 #include "jkx/mp/Broadcast.h"
 #include "jkx/mp/Password.h"
@@ -1262,6 +1263,21 @@ void idGameLocal::WriteSnapshot( snapshot_t *&clientSnapshot, entityState_t *ent
 	// create the snapshot (reuse one scratch state across unchanged entities to avoid per-entity alloc/free churn)
 	// Broadcast rights belong to the receiving client, not the followed camera.
 	const jkx::gameVariant_t	variant = GameVariant( );
+	// Even across a portal or a distance cutoff, a pilot and a followed
+	// pilot need the same seat snapshot as the bind in the player payload.
+	const jkxMount *pilotMount	= NULL;
+	const jkxMount *followMount = NULL;
+	if ( doPVS && variant == jkx::gameVariant_t::JK3MP ) {
+		if ( transmitEntity >= 0 && transmitEntity < MAX_CLIENTS && entities[ transmitEntity ] &&
+			 entities[ transmitEntity ]->IsType( jkxMultiplayerPlayer::Type ) ) {
+			pilotMount = static_cast<const jkxMultiplayerPlayer *>( entities[ transmitEntity ] )->CurrentMountJK3MP( );
+		}
+		if ( transmitEntity2 >= 0 && transmitEntity2 < MAX_CLIENTS && entities[ transmitEntity2 ] &&
+			 entities[ transmitEntity2 ]->IsType( jkxMultiplayerPlayer::Type ) ) {
+			followMount =
+				static_cast<const jkxMultiplayerPlayer *>( entities[ transmitEntity2 ] )->CurrentMountJK3MP( );
+		}
+	}
 	const jkxMultiplayerPlayer *sightViewer =
 		doPVS && transmitEntity2 >= 0 && transmitEntity2 < MAX_CLIENTS &&
 				( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP )
@@ -1293,7 +1309,8 @@ void idGameLocal::WriteSnapshot( snapshot_t *&clientSnapshot, entityState_t *ent
 		}
 
 		// if the entity is not in the player PVS
-		if ( doPVS && ent->entityNumber != transmitEntity && ent->entityNumber != transmitEntity2 &&
+		if ( doPVS && ent != pilotMount && ent != followMount && ent->entityNumber != transmitEntity &&
+			 ent->entityNumber != transmitEntity2 &&
 			 ( distanceCull == -1.0f ||
 			   !( remoteVisible[ ent->entityNumber >> 5 ] & ( 1u << ( ent->entityNumber & 31 ) ) ) ) &&
 			 ( !ent->PhysicsTeamInPVS( pvsHandle ) ||

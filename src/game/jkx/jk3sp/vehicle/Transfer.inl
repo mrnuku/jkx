@@ -1,60 +1,76 @@
-// Raven SP g_vehicles.cpp. The player has no persistent enemy pointer in Q4.
-// Only consider occupied enemy speeders actively engaging this rider.
+#include "Transfer.h"
+
+// G_CanJumpToEnemyVeh considers the rider's current enemy. The enemy's
+// attention affects G_ChooseLookEnemy's rating, not boarding permission.
 bool jkxMount::JumpToEnemyVeh( idActor &driver, int side ) {
-	if ( idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
+	if ( gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK3 || !driver.IsType( idPlayer::Type ) ||
+		 !side || idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
 		return false;
 	}
-	const float magnitude = physicsObj.GetLinearVelocity( ).Length( );
-	jkxMount   *target	  = NULL;
-	float		nearest	  = 70.0f;
-	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
-		if ( ent == this || !ent->IsType( jkxMount::Type ) || ent->health <= 0 ||
-			 idStr::Icmp( ent->spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
-			continue;
-		}
-		jkxMount *ride	= static_cast<jkxMount *>( ent );
-		idActor	 *pilot = ride->GetPosition( 0 )->GetDriver( );
-		if ( !pilot || !pilot->IsType( jkxNPC::Type ) || static_cast<jkxNPC *>( pilot )->GetEnemy( ) != &driver ||
-			 pilot->health <= 0 || !pilot->GetAnimator( )->GetAnim( "BOTH_VS_MOUNTTHROWEE" ) || ride->IsLocked( ) ||
-			 ride->IsFrozen( ) || ride->vfl.scripted || ride->IsFlipped( ) ||
-			 gameLocal.time < ride->spawnArgs.GetInt( "boardingUntil" ) ) {
-			continue;
-		}
-		idVec3		delta	 = pilot->GetPhysics( )->GetOrigin( ) - driver.GetPhysics( )->GetOrigin( );
-		const float height	 = delta.z;
+	idActor *pilot = jkx::PlayerLookEnemy( static_cast<idPlayer &>( driver ) );
+	if ( !pilot || !pilot->IsType( jkxNPC::Type ) || pilot->health <= 0 ||
+		 !pilot->GetAnimator( )->GetAnim( "BOTH_VS_MOUNTTHROWEE" ) ) {
+		return false;
+	}
+	rvVehicle *vehicle = pilot->GetVehicleController( ).GetVehicle( );
+	if ( !vehicle || vehicle == this || !vehicle->IsType( jkxMount::Type ) ||
+		 idStr::Icmp( vehicle->spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ||
+		 vehicle->GetPosition( 0 )->GetDriver( ) != pilot || vehicle->health <= 0 || vehicle->IsLocked( ) ||
+		 vehicle->IsFrozen( ) || vehicle->IsFlipped( ) || vehicle->spawnArgs.GetBool( "inactive" ) ||
+		 gameLocal.time < vehicle->spawnArgs.GetInt( "boardingUntil" ) ) {
+		return false;
+	}
+	jkxMount *target = static_cast<jkxMount *>( vehicle );
+	if ( target->vfl.scripted ) {
+		return false;
+	}
+	idVec3 delta = pilot->GetPhysics( )->GetOrigin( ) - driver.GetPhysics( )->GetOrigin( );
+	const float height = delta.z;
+	int jumpSide = jkx::SavedJumpSideJK3( gameLocal.time, spawnArgs.GetInt( "safeJumpMountTime" ),
+										   spawnArgs.GetFloat( "safeJumpMountRightDot" ), side, height );
+	if ( !jumpSide ) {
+		// Before the first physics tick after restore only velocity is available.
+		const float magnitude = resultSpeed >= 0 ? resultSpeed : physicsObj.GetLinearVelocity( ).Length( );
+		const float otherSpeed = target->resultSpeed >= 0 ? target->resultSpeed : target->physicsObj.GetLinearVelocity( ).Length( );
 		const float distance = delta.Normalize( );
+		const float right = -( delta * viewAxis[ 1 ] );
+		const float alignment = viewAxis[ 0 ] * target->viewAxis[ 0 ];
 		if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 			gameLocal.Printf(
 				"jumpCheck %d %s target=%s distance=%.1f dz=%.1f speeds=%.1f/%.1f side=%.2f alignment=%.2f\n",
-				gameLocal.time, GetName( ), ride->GetName( ), distance, height, magnitude,
-				ride->physicsObj.GetLinearVelocity( ).Length( ), -( delta * viewAxis[ 1 ] ),
-				viewAxis[ 0 ] * ride->viewAxis[ 0 ] );
+				gameLocal.time, GetName( ), target->GetName( ), distance, height, magnitude, otherSpeed, right, alignment );
 		}
-		if ( distance < nearest &&
-			 jkx::CanJumpToEnemyVeh( distance, height, magnitude, ride->physicsObj.GetLinearVelocity( ).Length( ), side,
-									 -( delta * viewAxis[ 1 ] ), viewAxis[ 0 ] * ride->viewAxis[ 0 ] ) ) {
-			nearest = distance;
-			target	= ride;
+		if ( !jkx::CanJumpToEnemyVeh( distance, height, magnitude, otherSpeed, side, right, alignment ) ) {
+			return false;
 		}
+		spawnArgs.SetInt( "safeJumpMountTime", gameLocal.time + 3000 + gameLocal.random.RandomInt( 1001 ) );
+		spawnArgs.SetFloat( "safeJumpMountRightDot", right );
+		jumpSide = right > 0 ? 1 : -1;
 	}
-	if ( !target || !driver.GetAnimator( )->GetAnim( side > 0 ? "BOTH_VS_MOUNTTHROW_L" : "BOTH_VS_MOUNTTHROW_R" ) ) {
+	if ( !driver.GetAnimator( )->GetAnim( jumpSide > 0 ? "BOTH_VS_MOUNTTHROW_L" : "BOTH_VS_MOUNTTHROW_R" ) ) {
 		return false;
 	}
-	// Q4 binds both actors into physics teams. Change those teams after the current physics tick.
-	PostEventMS( &EV_MountTransfer, 0, &driver, target->GetPosition( 0 )->GetDriver( ), side );
+	// Q4 binds both actors into physics teams. Pin the destination as well
+	// as both riders until those teams can safely change after physics.
+	spawnArgs.SetInt( "transferTarget", gameLocal.GetSpawnId( target ) );
+	PostEventMS( &EV_MountTransfer, 0, &driver, pilot, jumpSide );
 	return true;
 }
 
 void jkxMount::Event_Transfer( idEntity *rider, idEntity *pilot, int side ) {
-	if ( !rider || !pilot || rider->health <= 0 || pilot->health <= 0 || health <= 0 || IsLocked( ) ||
-		 GetPosition( 0 )->GetDriver( ) != rider || !pilot->IsType( jkxNPC::Type ) ) {
+	const int destination = spawnArgs.GetInt( "transferTarget" );
+	spawnArgs.Delete( "transferTarget" );
+	if ( gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK3 || !rider || !pilot || rider->health <= 0 ||
+		 pilot->health <= 0 || health <= 0 || IsLocked( ) || GetPosition( 0 )->GetDriver( ) != rider ||
+		 !pilot->IsType( jkxNPC::Type ) || !rider->IsType( idPlayer::Type ) ) {
 		return;
 	}
-	jkxNPC	  *oldPilot = static_cast<jkxNPC *>( pilot );
-	rvVehicle *vehicle	= oldPilot->GetVehicleController( ).GetVehicle( );
-	if ( !vehicle || !vehicle->IsType( jkxMount::Type ) || vehicle->GetPosition( 0 )->GetDriver( ) != pilot ||
-		 vehicle->health <= 0 || vehicle->IsLocked( ) || vehicle->IsFrozen( ) || vehicle->IsFlipped( ) ||
-		 vehicle->spawnArgs.GetBool( "inactive" ) || oldPilot->GetEnemy( ) != rider ) {
+	jkxNPC *oldPilot = static_cast<jkxNPC *>( pilot );
+	rvVehicle *vehicle = oldPilot->GetVehicleController( ).GetVehicle( );
+	if ( !vehicle || !vehicle->IsType( jkxMount::Type ) || gameLocal.GetSpawnId( vehicle ) != destination ||
+		 vehicle->GetPosition( 0 )->GetDriver( ) != pilot || vehicle->health <= 0 || vehicle->IsLocked( ) ||
+		 vehicle->IsFrozen( ) || vehicle->IsFlipped( ) || vehicle->spawnArgs.GetBool( "inactive" ) ||
+		 gameLocal.time < vehicle->spawnArgs.GetInt( "boardingUntil" ) ) {
 		return;
 	}
 	jkxMount *target = static_cast<jkxMount *>( vehicle );
@@ -69,6 +85,9 @@ void jkxMount::Event_Transfer( idEntity *rider, idEntity *pilot, int side ) {
 	pilot->CancelEvents( &AI_PostExitVehicle );
 	pilot->ProcessEvent( &AI_PostExitVehicle, true );
 	rider->ProcessEvent( &AI_PostExitVehicle, true );
+	// This is an atomic pilot swap. Both seats must also accept rollback.
+	target->spawnArgs.Delete( "reboardAfter" );
+	spawnArgs.Delete( "reboardAfter" );
 	target->spawnArgs.SetInt( "mountThrow", side );
 	rider->ProcessEvent( &AI_EnterVehicle, target );
 	target->spawnArgs.Delete( "mountThrow" );

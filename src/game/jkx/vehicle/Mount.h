@@ -6,6 +6,11 @@ public:
 	CLASS_PROTOTYPE( jkxMount );
 	~jkxMount( ) override;
 	void Spawn( );
+	bool OwnsSeatMP( const idActor &driver ) const;
+	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
+	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
+	void ClientPredictionThink( ) override;
+	bool ClientStale( ) override;
 	const char *ExitWeapon( ) const;
 	bool GetNominalShotRay( idVec3 &start, idVec3 &direction );
 	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
@@ -38,6 +43,13 @@ public:
 	void Restore( idRestoreGame *savefile );
 
 private:
+	void ReleaseReplicaMP( );
+	void CheckPilotMP( );
+	int			   boardingPose	 = 0;
+	int			   boardingStart = 0;
+	int			   pilotSpawnId	 = 0;
+	int			   pilotLife	 = 0;
+	int			   modelChoice	 = -1;
 	idRenderModel *exhaustModel	 = NULL;
 	int			   exhaustHandle = -1;
 	void StopExhaust( );
@@ -46,6 +58,7 @@ private:
 	bool HoverSupport( float hoverHeight, float &lift, idVec3 *normal = NULL );
 	void SetVehicleAngles( const idVec3 &normal, bool flying, float yaw, bool sliding );
 	void MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity );
+	float resultSpeed = -1.0f;
 	bool JumpToEnemyVeh( idActor &driver, int side );
 	void Event_Transfer( idEntity *rider, idEntity *pilot, int side );
 	void Event_Mount( idEntity *activator );

@@ -8,4 +8,5 @@ public:
 
 private:
 	void Event_Activate( idEntity *activator );
+	void Event_Create( );
 };

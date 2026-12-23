@@ -22,6 +22,19 @@ rvVehicleController::rvVehicleController ( void ) {
 	mPosition = 0;
 }
 
+// A snapshot already established the bind. SetDriver would bind a second
+// time and UpdateDrivers would repeat the authoritative AI and script events.
+void rvVehicleController::SetMountReplica( rvVehicle &mount, idActor *driver ) {
+	mVehicle				= driver ? &mount : NULL;
+	mPosition				= 0;
+	rvVehiclePosition *seat = mount.GetPosition( 0 );
+	if ( seat->GetDriver( ) != driver || !driver ) {
+		seat->fl.inputValid = false;
+	}
+	seat->mDriver = driver;
+	mount.drivers = driver ? 1 : 0;
+}
+
 /*
 =====================
 rvVehicleController::Save

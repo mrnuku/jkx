@@ -13651,6 +13651,12 @@ void idPlayer::PerformImpulse( int impulse, bool consoleRequest ) {
 			return;
 		}
 	}
+	// Reliable weapon selection can arrive after boarding. Acknowledge it
+	// above before discarding the on-foot command, including saber toggles.
+	if ( ( arenaWeapon || impulse == IMPULSE_13 ) && IsType( jkxMultiplayerPlayer::Type ) &&
+		 static_cast<jkxMultiplayerPlayer *>( this )->CurrentMountJK3MP( ) ) {
+		return;
+	}
 	// Team powers depend on server-only target acceptance. The client already sent EVENT_IMPULSE.
 	if ( ( impulse == jkx::teamHealImpulse || impulse == jkx::teamForceImpulse ) &&
 		 ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
@@ -15869,8 +15875,18 @@ void idPlayer::Think( void ) {
 		if ( !gameLocal.isMultiplayer ) {
 			UpdateVRVehicleFrame();
 		}
-		vehicleController.SetInput ( usercmd, viewAngles );
-				
+		if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+			jkxMultiplayerPlayer *pilot = static_cast<jkxMultiplayerPlayer *>( this );
+			if ( jkxMount *mount = pilot->CurrentMountJK3MP( ) ) {
+				UpdateViewAngles( );
+				pilot->MountCommandJK3MP( *mount, usercmd );
+			}
+		}
+		// A successful dismount consumes this command. Resume on foot next tic.
+		if ( IsInVehicle( ) ) {
+			vehicleController.SetInput( usercmd, viewAngles );
+		}
+
 		// calculate the exact bobbed view position, which is used to
 		// position the view weapon, among other things
 		CalculateFirstPersonView();
@@ -22292,9 +22308,19 @@ void idPlayer::LocalClientPredictionThink( void ) {
 		}
 	}
 
-	if ( IsInVehicle( ) ) {	
-		vehicleController.SetInput( usercmd, viewAngles );
-				
+	if ( IsInVehicle( ) ) {
+		jkxMultiplayerPlayer *pilot =
+			IsType( jkxMultiplayerPlayer::Type ) ? static_cast<jkxMultiplayerPlayer *>( this ) : NULL;
+		jkxMount *mount = pilot ? pilot->CurrentMountJK3MP( ) : NULL;
+		if ( mount ) {
+			UpdateViewAngles( );
+			pilot->MountCommandJK3MP( *mount, usercmd );
+		}
+		// Follow cameras share this path without owning the pilot command.
+		if ( !mount || IsLocalClient( ) ) {
+			vehicleController.SetInput( usercmd, viewAngles );
+		}
+
 		// calculate the exact bobbed view position, which is used to
 		// position the view weapon, among other things
 		CalculateFirstPersonView();
@@ -22527,6 +22553,17 @@ void idPlayer::NonLocalClientPredictionThink( void ) {
 
  	// clear the ik before we do anything else so the skeleton doesn't get updated twice
  	walkIK.ClearJointMods();
+
+	// A remote pilot's bind owns the body, even on the first prediction
+	// pass where limited prediction would otherwise run on-foot movement.
+	if ( IsType( jkxMultiplayerPlayer::Type ) && static_cast<jkxMultiplayerPlayer *>( this )->CurrentMountJK3MP( ) ) {
+		if ( !fl.hidden ) {
+			UpdateAnimation( );
+			UpdateMultiplayerVisibilityEffects( NULL );
+			Present( );
+		}
+		return;
+	}
 
 	if ( gameLocal.isNewFrame ) {
 		if ( ( usercmd.flags & UCF_IMPULSE_SEQUENCE ) != ( oldFlags & UCF_IMPULSE_SEQUENCE ) ) {

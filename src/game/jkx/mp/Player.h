@@ -97,12 +97,20 @@ struct predictionState_t {
 }
 
 class jkxArenaEmplaced;
+class jkxMount;
 
 class jkxMultiplayerPlayer : public idPlayer {
 public:
 	bool BlockThrownSaber( const idVec3 &point );
 	bool UsingEmplaced( ) const;
 	bool OperatingGun( ) const;
+	bool CanBoardJK3MP( const jkxMount &mount ) const;
+	jkxMount *CurrentMountJK3MP( ) const;
+	void MountCommandJK3MP( jkxMount &mount, usercmd_t &cmd );
+
+	int MountLifeMP( ) const {
+		return predicted.life;
+	}
 	bool CrosshairRayJK3MP( const renderView_t &view, idVec3 &start, idVec3 &direction, const idEntity *&ignore ) const;
 	void BatonShockMP( int duration );
 	void DempShockJK3MP( );

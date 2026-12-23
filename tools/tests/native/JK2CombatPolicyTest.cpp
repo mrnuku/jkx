@@ -903,12 +903,26 @@ static_assert( jkx::ATSTMuzzle( 641 * 641, true, true, true ) == 4 );
 static_assert( jkx::VehicleVariant( jkx::GAME_JK2, jkx::GAME_JK3, false ) == jkx::gameVariant_t::JK3SP );
 static_assert( jkx::VehicleVariant( jkx::GAME_JK3, jkx::TITLE_UNSET, true ) == jkx::gameVariant_t::JK3MP );
 static_assert( jkx::VehicleVariant( jkx::GAME_JK3, jkx::GAME_JK2, false ) == jkx::gameVariant_t::JK2SP );
+#include "V1TransferTest.inl"
+
 static_assert( jkx::CanBoardDriverSeat( 0, true, 1, 1, false ) );
 static_assert( !jkx::CanBoardDriverSeat( 1, true, 1, 1, false ) );
 static_assert( !jkx::CanBoardDriverSeat( 0, false, 1, 1, false ) );
 static_assert( !jkx::CanBoardDriverSeat( 0, true, 0, 1, false ) );
 static_assert( !jkx::CanBoardDriverSeat( 0, true, 1, 0, false ) );
 static_assert( !jkx::CanBoardDriverSeat( 0, true, 1, 1, true ) );
+static_assert( jkx::CanResolveMountMP( 42, 0, 42, 0, true, false, true, false ) );
+static_assert( !jkx::CanResolveMountMP( 0, 2, 0, 2, true, false, true, false ) );
+static_assert( !jkx::CanResolveMountMP( 42, 2, 43, 2, true, false, true, false ) );
+static_assert( !jkx::CanResolveMountMP( 42, 2, 42, 3, true, false, true, false ) );
+static_assert( !jkx::CanResolveMountMP( 42, 2, 42, 2, false, false, true, false ) );
+static_assert( !jkx::CanResolveMountMP( 42, 2, 42, 2, true, true, true, false ) );
+static_assert( !jkx::CanResolveMountMP( 42, 2, 42, 2, true, false, false, false ) );
+static_assert( !jkx::CanResolveMountMP( 42, 2, 42, 2, true, false, true, true ) );
+static_assert( jkx::ReboardBlockedJK3( false, false, 999, 1000 ) );
+static_assert( !jkx::ReboardBlockedJK3( false, false, 1000, 1000 ) );
+static_assert( !jkx::ReboardBlockedJK3( true, false, 999, 1000 ) );
+static_assert( !jkx::ReboardBlockedJK3( false, true, 999, 1000 ) );
 
 #include "src/game/jkx/jk3sp/force/Policy.h"
 #include "src/game/jkx/movement/Landing.h"

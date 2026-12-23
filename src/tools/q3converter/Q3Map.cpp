@@ -1457,10 +1457,56 @@ static bool OmitEmptyPlanarSurfaces( const bspView_t &bsp, const bspModel_t &mod
 static bool WriteTargetValue( mapWriter_t &out, const entityView_t &entities, const entityString_t *value,
 							  const char *dest, bool academyPrint );
 
+static bool VehicleSpawnInteger( const entityView_t &entities, int i, const char *key, int &value ) {
+	const entityString_t *field		 = entities.LastField( i, key );
+	char				  text[ 64 ] = { };
+	if ( field && !entities.CopyString( *field, text, sizeof( text ) ) ) {
+		return false;
+	}
+	const long long number = strtoll( text, NULL, 10 );
+	if ( number < -2147483648LL || number > 2147483647LL ) {
+		return false;
+	}
+	value = int( number );
+	return true;
+}
+
+static bool WriteArenaVehicleKeys( mapWriter_t &out, const entityView_t &entities, int i, bool named ) {
+	// codemp G_ParseField reads delay as an integer before SP_NPC_Vehicle
+	// scales it to milliseconds. Both team keys write the same member.
+	int delay;
+	if ( !VehicleSpawnInteger( entities, i, "delay", delay ) || delay < -2147483 || delay > 2147483 ||
+		 !WriteTargetValue( out, entities, entities.LastField( i, "alliedTeam", "teamuser" ), "alliedTeam", false ) ) {
+		return false;
+	}
+	if ( !named ) {
+		out.Text( "\"spawn_on_start\" \"1\"\n" );
+	}
+	out.Text( "\"vehicle_delay\" \"" );
+	out.Integer( delay * 1000 );
+	out.Text( "\"\n" );
+	static const char *const fields[][ 2 ] = { { "NPC_target", "vehicle_death_target" },
+											   { "dmg", "vehicle_damage" },
+											   { "speed", "vehicle_speed" },
+											   { "teamowner", "teamowner" },
+											   { "teamnodmg", "teamnodmg" },
+											   { "showhealth", "showhealth" },
+											   { "healingclass", "healingclass" },
+											   { "healingrate", "healingrate" },
+											   { "healingsound", "healingsound" } };
+	for ( const char *const *field : fields ) {
+		if ( !WriteTargetValue( out, entities, entities.LastField( i, field[ 0 ] ), field[ 1 ], false ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 // SP_NPC_Vehicle and SP_NPC_Droid_ATST can be dormant spawners. Do not materialize
 // a deferred or script-owned spawn as a live driver seat at map load.
 static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
-	if ( settings.multiplayerArena || ( !settings.academyScene && !settings.jk2Campaign ) || !settings.entities ) {
+	const bool arena = settings.multiplayerArena;
+	if ( ( !settings.academyScene && ( arena || !settings.jk2Campaign ) ) || !settings.entities ) {
 		return true;
 	}
 	const entityView_t &entities = *settings.entities;
@@ -1469,15 +1515,16 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 		if ( !type ) {
 			continue;
 		}
-		const bool drivable		= entities.Equal( *type, "misc_atst_drivable" );
-		const bool npc			= entities.Equal( *type, "NPC_Droid_ATST" );
+		const bool drivable		= !arena && entities.Equal( *type, "misc_atst_drivable" );
+		const bool npc			= !arena && entities.Equal( *type, "NPC_Droid_ATST" );
 		const bool configurable = settings.academyScene && entities.Equal( *type, "NPC_Vehicle" );
 		if ( !drivable && !npc && !configurable ) {
 			continue;
 		}
 		const entityString_t *trigger = configurable ? entities.LastField( i, "targetname" ) : NULL;
+		const bool			  spawner = arena || trigger;
 		if ( ( npc && entities.Find( i, "targetname" ) ) || entities.Find( i, "spawnscript" ) ||
-			 ( trigger && entities.Find( i, "deathscript" ) ) ) {
+			 ( spawner && entities.Find( i, "deathscript" ) ) ) {
 			++report.deferredVehicles;
 			continue;
 		}
@@ -1487,7 +1534,7 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 		} else if ( npc ) {
 			definition = settings.academyScene ? "academy_droid_atst" : "npc_droid_atst";
 		} else {
-			const entityString_t *profile	  = entities.LastField( i, "NPC_type", "saberType" );
+			const entityString_t *profile	  = entities.LastField( i, "NPC_type", arena ? NULL : "saberType" );
 			const char *const	  supported[] = { "swoop",		  "swoop_cin", "swoop_mp",	  "swoop_mp2",
 												  "atst_vehicle", "tauntaun",  "wildtauntaun" };
 			for ( const char *candidate : supported ) {
@@ -1516,9 +1563,9 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 		// Native hulls use the foot plane. The SP hull bottom is DEFAULT_MINS_2.
 		origin[ 2 ] -= 24.0f;
 		out.Text( "{\n\"classname\" \"" );
-		if ( trigger ) {
-			// NPC_VehicleSpawnUse calls G_VehicleSpawn directly. Keep the trigger
-			// on the spawner so activating it never boards the new mount.
+		if ( spawner ) {
+			// NPC_VehicleSpawnUse calls G_VehicleSpawn directly in SP and
+			// optionally after a delay in MP. Use never boards the new mount.
 			out.Text( "vehicle_spawner\"\n\"def_vehicle\" \"" );
 		}
 		if ( configurable ) {
@@ -1538,29 +1585,24 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 		// names on the spawned actor. The spawner itself keeps targetname.
 		if ( !drivable ) {
 			const entityString_t *actorName =
-				entities.LastField( i, "NPC_targetname", settings.academyScene ? "saberColor" : NULL );
-			if ( !WriteTargetValue( out, entities, trigger ? trigger : actorName, "source_targetname", false ) ||
+				entities.LastField( i, "NPC_targetname", settings.academyScene && !arena ? "saberColor" : NULL );
+			if ( !WriteTargetValue( out, entities, spawner ? trigger : actorName, "source_targetname", false ) ||
 				 !WriteTargetValue( out, entities, actorName,
-									trigger ? "spawn_actor_alias" : "source_script_targetname", false ) ) {
+									spawner ? "spawn_actor_alias" : "source_script_targetname", false ) ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
-			if ( trigger ) {
-				const entityString_t *count		 = entities.LastField( i, "count" );
-				char				  text[ 64 ] = { };
-				if ( count && !entities.CopyString( *count, text, sizeof( text ) ) ) {
+			if ( spawner ) {
+				int uses;
+				if ( !VehicleSpawnInteger( entities, i, "count", uses ) ||
+					 ( arena && !WriteArenaVehicleKeys( out, entities, i, trigger != NULL ) ) ) {
 					report.error = MAP_BAD_INPUT;
 					return false;
 				}
 				// G_VehicleSpawn defaults zero to one. NPC_Spawn_Do never
 				// decrements -1, used by the repeatable speeder spawners.
-				const long long uses = strtoll( text, NULL, 10 );
-				if ( uses < -2147483648LL || uses > 2147483647LL ) {
-					report.error = MAP_BAD_INPUT;
-					return false;
-				}
 				out.Text( "\"count\" \"" );
-				out.Integer( uses ? int( uses ) : 1 );
+				out.Integer( uses ? uses : 1 );
 				out.Text( "\"\n" );
 			}
 		}

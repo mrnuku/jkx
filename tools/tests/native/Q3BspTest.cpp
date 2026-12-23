@@ -1346,6 +1346,43 @@ static void TestEntities( ) {
 	testFile_t multiplayer;
 	Check( WriteCollisionMap( vehicleBsp, 0, multiplayer, course, report ) && report.vehicleCount == 0,
 		   "SP walker leaked into MP" );
+	const char arenaVehicles[] =
+		"{ classname worldspawn }\n"
+		"{ classname NPC_Vehicle origin \"1 2 32\" NPC_type swoop_mp NPC_targetname pilotless delay 2.5 }\n"
+		"{ classname NPC_Vehicle origin \"2 4 48\" NPC_type atst_vehicle targetname walker NPC_target walker "
+		"NPC_targetname rear saberColor ignored alliedTeam 2 teamuser 1 delay 10 count -1 teamowner 1 teamnodmg 1 "
+		"showhealth 1 healingclass \"imperial tech\" healingrate 250 healingsound sound/test.wav }\n"
+		"{ classname NPC_Vehicle origin \"4 4 48\" NPC_type swoop_mp2 targetname fast NPC_target fast "
+		"spawnflags 1 dmg 25000 speed 512 delay 5 count -1 }\n"
+		"{ classname misc_atst_drivable origin \"2 3 48\" }\n"
+		"{ classname NPC_Droid_ATST origin \"1 3 48\" }\n";
+	idList<unsigned char> arenaVehicleBytes = EntityFixture( arenaVehicles, sizeof( arenaVehicles ) );
+	bspView_t			  arenaVehicleBsp;
+	entityView_t		  arenaVehicleEntities;
+	Check( arenaVehicleBsp.Open( arenaVehicleBytes.Ptr( ), arenaVehicleBytes.Num( ) ) &&
+			   arenaVehicleEntities.Open( arenaVehicleBsp ),
+		   "arena vehicle entities invalid" );
+	course.academyScene = true;
+	course.jk2Campaign	= false;
+	course.entities		= &arenaVehicleEntities;
+	testFile_t arenaVehicleMap;
+	Check( WriteCollisionMap( arenaVehicleBsp, 0, arenaVehicleMap, course, report ) && report.vehicleCount == 3 &&
+			   report.deferredVehicles == 0,
+		   "Academy server vehicle dispatch" );
+	arenaVehicleMap.bytes.Append( 0 );
+	const char *arenaSeats = reinterpret_cast<const char *>( arenaVehicleMap.bytes.Ptr( ) );
+	Check( strstr( arenaSeats, "\"classname\" \"vehicle_spawner\"\n\"def_vehicle\" \"jk3_vehicle_swoop_mp\"" ) &&
+			   strstr( arenaSeats,
+					   "\"spawn_actor_alias\" \"pilotless\"\n\"spawn_on_start\" \"1\"\n\"vehicle_delay\" \"2000\"" ) &&
+			   !strstr( arenaSeats, "\"source_targetname\" \"pilotless\"" ) &&
+			   strstr( arenaSeats,
+					   "\"source_targetname\" \"walker\"\n\"spawn_actor_alias\" \"rear\"\n"
+					   "\"alliedTeam\" \"1\"\n\"vehicle_delay\" \"10000\"\n\"vehicle_death_target\" \"walker\"" ) &&
+			   strstr( arenaSeats, "\"healingclass\" \"imperial tech\"\n\"healingrate\" \"250\"\n"
+								   "\"healingsound\" \"sound/test.wav\"\n\"count\" \"-1\"" ) &&
+			   strstr( arenaSeats, "\"vehicle_delay\" \"5000\"\n\"vehicle_death_target\" \"fast\"\n"
+								   "\"vehicle_damage\" \"25000\"\n\"vehicle_speed\" \"512\"" ),
+		   "Academy arena vehicle activation, team, repair or death metadata" );
 	testFile_t json;
 	Check( WriteEntityProvenance( json, mapSettings, report ) && report.sourceEntities == 2,
 		   "entity provenance export failed" );
