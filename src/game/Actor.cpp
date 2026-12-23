@@ -9,6 +9,7 @@
 #include "Game_local.h"
 #include "jkx/ai/ActorShock.h"
 #include "jkx/sp/WeaponStats.h"
+#include "jkx/sp/Snapshot.h"
 #include "jkx/ai/PainVoice.h"
 #include "jkx/gamesys/Character.h"
 #include "jkx/gamesys/Idle.h"
@@ -3002,6 +3003,7 @@ idActor::Teleport
 */
 void idActor::Teleport( const idVec3 &origin, const idAngles &angles, idEntity *destination ) {
 	jkxSaberMoveController::Discontinuity( *this );
+	jkx::ResetActorHistorySP( *this );
 	GetPhysics()->SetOrigin( origin + idVec3( 0, 0, CM_CLIP_EPSILON ) );
 	GetPhysics()->SetLinearVelocity( vec3_origin );
 

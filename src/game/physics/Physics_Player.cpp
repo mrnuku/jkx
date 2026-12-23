@@ -4,6 +4,7 @@
 #include "../Game_local.h"
 #include "../bots/Bot.h"
 #include "../jkx/sp/MovementSpeed.h"
+#include "../jkx/sp/Snapshot.h"
 #include "../jkx/weapon/ForceSpeed.h"
 #include "../jkx/entity/TargetActions.h"
 #include "../jkx/movement/Movement.h"
@@ -1537,6 +1538,7 @@ void idPhysics_Player::CheckDuck( void ) {
 			if ( tuckFeet && !( current.movementFlags & PMF_DUCKED ) ) {
 				// Keep the top of Outcast's hull fixed when crouching in midair.
 				current.origin -= heightChange * gravityNormal;
+				jkx::ResetActorHistorySP( *self );
 			}
 			current.movementFlags |= PMF_DUCKED;
 		} else {
@@ -1552,6 +1554,9 @@ void idPhysics_Player::CheckDuck( void ) {
 					end = tuckFeet ? current.origin + heightChange * gravityNormal : current.origin;
 					if ( gameLocal.Contents( self, end, &standingModel, clipModel->GetAxis( ), clipMask, self ) == 0 ) {
 						current.origin = end;
+						if ( tuckFeet ) {
+							jkx::ResetActorHistorySP( *self );
+						}
 						current.movementFlags &= ~PMF_DUCKED;
 					}
 				} else {

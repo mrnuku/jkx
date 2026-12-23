@@ -96,6 +96,7 @@ void idEntity::Event_Objective( const char *id, int action ) {
 }
 
 #include "ActorPolicy.h"
+#include "../Snapshot.h"
 #include "FramePolicy.h"
 
 void idEntity::Event_SetScriptOrigin( const idVec3 &origin ) {
@@ -113,6 +114,7 @@ void idEntity::Event_SetScriptOrigin( const idVec3 &origin ) {
 		}
 		spawnArgs.SetVector( "source_origin", origin );
 	}
+	jkx::ResetActorHistorySP( *this );
 	SetOrigin( position );
 	if ( IsType( jkxNPC::Type ) ) {
 		static_cast<jkxNPC *>( this )->ClearPathAfterRelocation( );
