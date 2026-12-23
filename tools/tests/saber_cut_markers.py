@@ -15,7 +15,11 @@ def main():
     parser.add_argument("--academy", action="store_true", help="Check both Academy wrist tags")
     parser.add_argument("--publish-wrists", action="store_true",
                         help="Stage checked Academy marker declarations for the wrist playback fixture")
+    parser.add_argument("--publish-saber-sounds", action="store_true",
+                        help="Stage the native sound declarations after verifying all existing samples")
     args = parser.parse_args()
+    if args.publish_saber_sounds and not args.academy:
+        parser.error("--publish-saber-sounds requires --academy")
     if args.publish_wrists and not args.academy:
         parser.error("--publish-wrists requires --academy")
     root = Path(__file__).resolve().parents[2]
@@ -123,6 +127,22 @@ def main():
         catalog = (archive / "def/jk3_sabers.def").read_text(encoding="ascii")
         entries = dict(re.findall(r"entityDef jk3_saber_(\w+) \{([^}]*)\}", catalog))
         assert len(entries) == 29
+        shaders = archive / "sound/jk3_sabers.sndshd"
+        jobs = (archive / "jobs/sabers.txt").read_text(encoding="ascii")
+        names = re.findall(r"^sound \S+ (sab_\w+)$", jobs, re.M)
+        declarations = re.findall(r"^sound/jk3/(sab_\w+)\n\{\nsound/jk3/(\w+)\.wav\n\}$",
+                                  shaders.read_text(encoding="ascii"), re.M)
+        assert names and len(names) == len(set(names))
+        assert declarations == [(name, name) for name in names]
+        assert set(re.findall(r'"sound/jk3/(sab_\w+)\.wav"', catalog)) <= set(names)
+        if args.publish_saber_sounds:
+            if (runtime / "jkx/def/jk3_sabers.def").read_text(encoding="ascii") != catalog:
+                raise RuntimeError("The installed hilt catalog differs from the native export")
+            for name in names:
+                if not (runtime / f"jkx/sound/jk3/{name}.wav").is_file():
+                    raise FileNotFoundError(name)
+            shutil.copyfile(shaders, runtime / "jkx/sound" / shaders.name)
+        print(f"Verified {len(names)} explicit saber sound declarations")
         for name, body in entries.items():
             settings = dict(re.findall(r'^"([^"]+)" "([^"]*)"$', body, re.M))
             for blade in range(1, int(settings["numBlades"]) + 1):

@@ -461,8 +461,8 @@ def check_academy_profiles(names, expected, authority, peer, team_game):
 def roster_commands(args):
     if args.names:
         return "".join(f'addbot "{name}" 3\n' for name in args.names)
-    if args.academy and args.observe:
-        # Academy counts even a Duel spectator toward bot_minPlayers.
+    if args.observe:
+        # Both titles count the observer toward bot_minPlayers.
         # Bare addbot uses the same roster selection without making bot
         # slots depend on when the observer connects.
         return "addbot\n" * args.bots
@@ -482,6 +482,8 @@ def main():
     modes.add_argument("--ctf", action="store_true", help="Check flag assignments on Academy CTF1")
     modes.add_argument("--team", action="store_true", help="Check Team FFA target selection on Academy FFA2")
     parser.add_argument("--observe", action="store_true")
+    parser.add_argument("--duel-death", action="store_true",
+                        help="After a Duel8 observer joins, kill the first bot and check the replicated hilt sound")
     parser.add_argument("--gait", action="store_true", help="Release bot input twice to check gait recovery")
     parser.add_argument("--route-fixture", choices=("stand", "crouch", "blocked", "jump", "hazard", "shield"))
     parser.add_argument("--latency", type=int, choices=(0, 100, 150), default=0)
@@ -508,6 +510,8 @@ def main():
     args.hud_arena = arena.split("/")[1]
     args.hud = "ffa"
     args.lock = args.deploy = args.packs = args.empty = args.charge_guard = args.kick = False
+    if args.duel_death and not (args.duel and args.observe and args.seconds >= 12):
+        parser.error("--duel-death requires --academy --duel --observe and at least 12 seconds")
     roster = roster_commands(args)
     options = dict(net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=args.bots + 2, si_timeLimit=0, si_fragLimit=999, si_warmup=0,
                    bot_enable=1, bot_minPlayers=0 if roster else args.bots, bot_chat=1, bot_debug=1, g_mapRotation=0, g_mapQueue=0, g_mapPick=0)
@@ -531,6 +535,13 @@ def main():
         cfg.parent.mkdir(exist_ok=True, parents=True)
         delay = 4500 if args.route_fixture == "hazard" else 1000
         cfg.write_text(f"waitMsec {delay}\n" + roster)
+        if args.duel_death:
+            pump = cfg.with_name("bot_duel_pump.cfg")
+            action = cfg.with_name("bot_duel_death.cfg")
+            action.write_text("// Waiting for observer\n")
+            pump.write_text("waitMsec 250\nexec bot_duel_death.cfg\nvstr botDuelPump\n")
+            with cfg.open("a") as stream:
+                stream.write('set botDuelPump "exec bot_duel_pump.cfg"\nvstr botDuelPump\n')
         commands += ["+exec", cfg.name]
     client = server = None
     companion = OUT / "server/jkx/maps/jk2/ffa_raven.ent"
@@ -563,6 +574,11 @@ def main():
                 net_forceDrop=2 if args.latency else 0, net_forceSeed=40708,
                 g_autoExecAfterMapLoad=shots.name), ["+connect", "127.0.0.1:28990"])
             wait(client, capture, f"LightGrid setup for maps/{arena}", timeout=180, server=server)
+            if args.duel_death:
+                wait(client, capture, "MP_LOCAL client=2", timeout=90, server=server)
+                pending = action.with_suffix(".tmp")
+                pending.write_text('set botDuelPump ""\necho JKX_DUEL_DEATH_CHECK\nkill 0\n')
+                pending.replace(action)
         # Measure actual server ticks, including a slow host, independently of wall time.
         with log.open(errors="replace") as stream:
             start = None
@@ -636,6 +652,13 @@ def main():
                 counts["flag_orders"] = len(assignments)
             if args.team or args.ctf:
                 counts["enemy_selections"] = check_team_targets(text, args.bots)
+            if args.duel_death:
+                death = text.partition("JKX_DUEL_DEATH_CHECK")[2]
+                if "JKX_BOT_DEATH slot=0 " not in death or "sound/jk3/sab_audio_2" not in text:
+                    raise RuntimeError("Duel8 did not exercise the Academy death and shutdown cue")
+                if any("sound/jk3_sabers.sndshd" not in log_text or "ERROR:" in log_text
+                       for log_text in (text, remote)):
+                    raise RuntimeError("Missing or unusable network saber sound declarations")
             if duel:
                 starts = re.findall(r"JKX_DUEL_LOADOUT slot=(\d+) life=\d+ health=(\d+) max=\d+ armor=0", text)
                 health = {}
