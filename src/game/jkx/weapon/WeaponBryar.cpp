@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
+#include "../mp/ai/BotHearing.h"
 #include "WeaponBryar.h"
 #include "Bryar.h"
 #include "WeaponFire.h"
@@ -186,12 +187,18 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 	if ( empty && gameLocal.time >= nextAttackTime ) {
 		CancelCharge( );
 		nextAttackTime = gameLocal.time + 500;
+		if ( mp ) {
+			jkx::BotSoundEventMP( owner->entityNumber, jkx::botSoundMP_t::Other );
+		}
 		jkxWeaponFire::OutOfAmmoChange( *owner, pistol );
 		return SRESULT_WAIT;
 	}
 	if ( altFire ) {
 		if ( weaponChargeTime < 0 && ammo != 0 && ( !mp || ammo != 1 ) && gameLocal.time >= nextAttackTime ) {
 			weaponChargeTime = gameLocal.time;
+			if ( mp ) {
+				jkx::BotSoundEventMP( owner->entityNumber, jkx::botSoundMP_t::Other );
+			}
 			StartSound( "snd_charge", SND_CHANNEL_ITEM, 0, false, NULL );
 		}
 		if ( weaponChargeTime < 0 || ( freeShot ? jkx::FreePistolHeldJK3MP( gameLocal.time - weaponChargeTime )

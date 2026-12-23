@@ -90,8 +90,20 @@ void jkxMultiplayerPlayer::UseSelectedItemMP( int tag ) {
 		return;
 	}
 	itemPressFrame = gameLocal.framenum;
-	ApplyImpulseCommand( jkx::HoldableCommandMP( academy, tag ) );
-	if ( !gameLocal.isServer || !jkx::ConsumesHoldableMP( tag ) || HasHoldableMP( tag ) ) {
+	const int impulse = jkx::HoldableCommandMP( academy, tag );
+	ApplyImpulseCommand( impulse );
+	if ( !gameLocal.isServer ) {
+		return;
+	}
+	const bool carried = HasHoldableMP( tag );
+	// PM_ItemUsable silently rejects full-health bacta. The other admitted
+	// selections produce one predictable event, either EV_USE_ITEMn or
+	// EV_ITEMUSEFAIL for the seeker, shield and sentry placement checks.
+	// Generic use commands do not pass through this player-state event path.
+	if ( !carried || ( impulse != jkx::useBactaImpulse && impulse != jkx::useBactaBigImpulse ) ) {
+		jkx::BotSoundEventMP( entityNumber, jkx::botSoundMP_t::Other );
+	}
+	if ( !jkx::ConsumesHoldableMP( tag ) || carried ) {
 		return;
 	}
 	// PM_Weapon clears STAT_HOLDABLE_ITEM before cycling. Search from

@@ -496,6 +496,7 @@ public:
 	int ArenaExplosive( int current, int requested, bool wrapped = false ) const;
 	int RetailArenaWeapon( int current, int number, bool clean ) const;
 	int WeaponReserve( int slot ) const;
+	int ForceAmmoMP( ) const;
 	static int ArenaItemSlot( const idStr &item, bool academy = false );
 
 	int DangerTimeMP( ) const {

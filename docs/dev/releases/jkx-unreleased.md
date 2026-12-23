@@ -2,6 +2,7 @@
 
 ## Campaign movement and multiplayer
 
+- Multiplayer bots now hear more player actions, including weapon changes, charged jumps and equipment use. They also check Force ammunition separately from Force power.
 - Multiplayer bots can find weapons and equipment beyond long waypoint trails, including on Imperial Labs.
 - Fixed a server shutdown when deploying a portable shield. Refresh both titles’ deployable assets and Academy melee sounds on the server and clients.
 - Fixed a dedicated server shutdown when a Jedi Academy saber switched off in multiplayer. Regenerate Academy saber assets on both server and client if upgrading an existing conversion.

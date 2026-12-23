@@ -1100,6 +1100,11 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	// other ps.ammo entries it must not carry into a new life.
 	if ( gameLocal.isServer ) {
 		spawnArgs.SetInt( "ammo_emplaced", 0 );
+		// Both ClientSpawn paths leave AMMO_FORCE empty. RestoreInventory
+		// skips unnamed pools, so clear this one before the first Think.
+		if ( ForceAmmoMP( ) >= 0 ) {
+			inventory.ammo[ jkx::forceAmmoPoolMP ] = 0;
+		}
 	}
 	const jkx::siegeLoadout_t siege = arena && academy ? jkx::SiegeLoadoutJK3MP( *this ) : jkx::siegeLoadout_t( );
 	if ( academy ) {
@@ -2575,6 +2580,8 @@ bool jkxMultiplayerPlayer::ScopeZoom( usercmd_t &cmd, bool enabled, idInterpolat
 		}
 		if ( charging && moving && ( !gameLocal.isClient || gameLocal.isNewFrame ) ) {
 			if ( input.cancel && weapon->IsType( jkxWeapon::Type ) ) {
+				// Academy cancels the scoped charge with another EV_WEAPON_CHARGE.
+				jkx::BotSoundEventMP( entityNumber, jkx::botSoundMP_t::Other );
 				static_cast<jkxWeapon *>( weapon )->ReconcileCharge( -1, gameLocal.time );
 				weapon->nextAttackTime = jkx::DisruptorRecoveryMP( gameLocal.time, gameLocal.GetMSec( ) );
 				if ( gameLocal.isClient ) {
@@ -2591,6 +2598,9 @@ bool jkxMultiplayerPlayer::ScopeZoom( usercmd_t &cmd, bool enabled, idInterpolat
 		}
 		scope.Update( gameLocal.time, disruptor, weapon && gameLocal.time >= weapon->GetNextAttackTime( ) && !charging,
 					  ( cmd.buttons & BUTTON_ZOOM ) != 0, input.unzoom );
+		if ( active != scope.active && health > 0 && !spectating ) {
+			jkx::BotSoundEventMP( entityNumber, jkx::botSoundMP_t::Other );
+		}
 		// PM_AdjustAttackStates still records EF_ALT_FIRING while raising.
 		// Holding alt through a swap does not create a fresh zoom press.
 		if ( switching && health > 0 && !spectating ) {
@@ -6694,6 +6704,9 @@ void jkxMultiplayerPlayer::RequestTaunt( jkx::taunt_t taunt ) {
 		predicted.hand		= jkx::TauntHandMP( taunt );
 		predicted.handUntil = now + ( academy ? length : 1000 );
 		if ( !academy ) {
+			// Outcast PM_Animate queues EV_TAUNT on the player. Academy's
+			// generic gesture sends an external event instead.
+			jkx::BotSoundEventMP( entityNumber, jkx::botSoundMP_t::Other );
 			weapon->nextAttackTime = now + 100;
 		}
 	}
@@ -7106,8 +7119,24 @@ int jkxMultiplayerPlayer::RetailArenaWeapon( int current, int number, bool clean
 	return CanSelectArenaWeapon( slot ) ? slot : -1;
 }
 
-// Only Q4 blaster and rocket ammo live in the SDK inventory. The other
-// reserves use the same keys as HoldCharge and the JKX snapshot extension.
+int jkxMultiplayerPlayer::ForceAmmoMP( ) const {
+	static_assert( jkx::forceAmmoPoolMP < MAX_AMMO );
+	// A replacement ammo_types may already own this slot. Compare the
+	// numeric values just as GetAmmoIndexForName does, including "012".
+	const idDict *types = gameLocal.FindEntityDefDict( "ammo_types", false );
+	if ( !types ) {
+		return -1;
+	}
+	for ( int i = 0; i < types->GetNumKeyVals( ); ++i ) {
+		if ( atoi( types->GetKeyVal( i )->GetValue( ) ) == jkx::forceAmmoPoolMP ) {
+			return -1;
+		}
+	}
+	return Max( 0, inventory.ammo[ jkx::forceAmmoPoolMP ] );
+}
+
+// Only blaster and rocket weapon reserves live in the SDK inventory.
+// The other weapons use HoldCharge keys and the JKX snapshot extension.
 int jkxMultiplayerPlayer::WeaponReserve( int slot ) const {
 	slot = jkx::ArenaAmmoSlot( slot );
 	if ( slot == 1 || slot == 8 ) {
@@ -7233,7 +7262,7 @@ int jkxMultiplayerPlayer::ArenaItemSlot( const idStr &item, bool academy ) {
 	return definition ? definition->slot[ academy ] : -1;
 }
 
-static idCVar cg_predictItems( "cg_predictItems", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+static idCVar cg_predictItems( "cg_predictItems", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO | CVAR_BOOL,
 							   "Predict local multiplayer item pickups" );
 
 bool jkxMultiplayerPlayer::CanGrabArenaItem( const idDict &args, const jkx::arenaItemDef_t &definition ) const {
@@ -7294,6 +7323,9 @@ bool jkxMultiplayerPlayer::CanGrabArenaItem( const idDict &args, const jkx::aren
 		case jkx::arenaItemType_t::TEAM:
 			return false;
 		case jkx::arenaItemType_t::AMMO:
+			if ( item == "ammo_force" ) {
+				return jkx::CanGrabForceAmmoMP( ForceAmmoMP( ) );
+			}
 			if ( academy && item == "ammo_all" ) {
 				return true;
 			}
@@ -7427,6 +7459,11 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 	} else if ( definition->type == jkx::arenaItemType_t::ARMOR ) {
 		const int gain = jkx::ArenaArmorGain( academy, inventory.armor, inventory.maxHealth, *definition );
 		inventory.armor += gain;
+	} else if ( item == "ammo_force" ) {
+		// Both released Add_Ammo paths cap this unused pool at 100.
+		int &reserve = inventory.ammo[ jkx::forceAmmoPoolMP ];
+		reserve		 = jkx::ArenaAmmoAfterPickup( academy, reserve, jkx::forceAmmoMaxMP,
+												  count ? count : definition->quantity, false );
 	} else {
 		const int slot = definition->slot[ academy ];
 		const bool isWeapon = definition->type == jkx::arenaItemType_t::WEAPON;

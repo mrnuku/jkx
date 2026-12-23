@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
+#include "../mp/ai/BotHearing.h"
 #include "../../Projectile.h"
 #include "WeaponDetPack.h"
 #include "../mp/Player.h"
@@ -43,6 +44,10 @@ void jkxWeaponDetPack::ProcessTrigger( bool altFire ) {
 	}
 	if ( altFire ) {
 		if ( gameLocal.time >= nextAttackTime ) {
+			if ( gameLocal.isMultiplayer ) {
+				// Remote detonation bypasses projectile WeaponFireFeedback.
+				jkx::BotSoundEventMP( owner->entityNumber, jkx::botSoundMP_t::Attack );
+			}
 			const int count = gameLocal.isClient ? 0 : jkxDeployedCharge::FireDetPacks( owner );
 			nextAttackTime =
 				gameLocal.time + jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_DET_PACK, true ).fireTime;

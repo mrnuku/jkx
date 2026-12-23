@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
+#include "../mp/ai/BotHearing.h"
 #include "Weapon.h"
 #include "DeployedCharge.h"
 #include "../mp/Charge.h"
@@ -191,12 +192,18 @@ stateResult_t jkxWeapon::State_Idle( const stateParms_t &parms ) {
 								  gameLocal.framenum );
 			}
 			CancelTrigger( );
+			jkx::BotSoundEventMP( owner->entityNumber, jkx::botSoundMP_t::Other );
 			jkxWeaponFire::OutOfAmmoChange( *owner, type );
 			nextAttackTime = gameLocal.time + 500;
 			return SRESULT_WAIT;
 		}
 	}
+	const bool wasCharging = weaponChargeTime >= 0;
 	ProcessTrigger( altFire );
+	// PM_Weapon records the start once, independent of looping audio.
+	if ( gameLocal.isMultiplayer && !wasCharging && weaponChargeTime >= 0 ) {
+		jkx::BotSoundEventMP( owner->entityNumber, jkx::botSoundMP_t::Other );
+	}
 	return SRESULT_WAIT;
 }
 
