@@ -26,6 +26,12 @@ public:
 	void BeginFrame( usercmd_t &cmd );
 	bool RequestImpulse( usercmd_t &cmd, int impulse );
 	idEntityPtr<idPlayer> squadLeader;
+	idEntityPtr<idEntity> shootGoal;
+	idEntityPtr<idEntity> touchGoal;
+	int					  siegeState		   = 0;
+	bool				  objectiveGoal		   = false;
+	bool				  objectiveEscape	   = false;
+	bool				  objectiveChecked	   = false;
 	bool				  isSquadLeader		   = false;
 	int					  squadCannotLead	   = 0;
 	int					  squadRegroupInterval = 0;

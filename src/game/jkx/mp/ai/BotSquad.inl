@@ -116,7 +116,9 @@ static void CommanderBotAI( idPlayer &self, jkxBot &state ) {
 		BotDoTeamplayAI( state );
 	} else if ( gameLocal.gameType == GAME_CTF ) {
 		jkxBotRoute::CommanderBotCTFAI( &self );
-	} else if ( gameLocal.gameType == GAME_TDM && !gameLocal.mpGame.ObjectiveRoundMP( ) ) {
+	} else if ( gameLocal.mpGame.ObjectiveRoundMP( ) ) {
+		CommanderBotSiegeAI( self );
+	} else if ( gameLocal.gameType == GAME_TDM ) {
 		CommanderBotTeamplayAI( self, state );
 	}
 }

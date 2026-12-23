@@ -22,6 +22,7 @@ public:
 	static void CommanderBotCTFAI( idPlayer *leader );
 	static bool CTFFlagMovement( idPlayer *self, idVec3 &goal );
 	static bool CTFTakesPriority( idPlayer *self );
+	static bool ObjectiveTakesPriorityMP( idPlayer *self );
 	static bool UpdateDestination( idPlayer *self, bool pursuingEnemy );
 	static void LoadPathData( const idMapFile &map );
 	static bool RetreatGoal( idPlayer *self, const idVec3 &enemy, idVec3 &goal );
