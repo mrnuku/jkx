@@ -1085,3 +1085,14 @@ This closes the ordering finding above for bots.dispatch and the action dependen
 - B1 through B5 own the tactical inputs. Native Q4 retains signed movement projection, weapon impulses, hull movement and command processing. Those adaptations preclude inferring byte-identical retail commands from a shared decision. No change to client replay, campaign state or network layout.
 
 Run mp_bot_goal_contracts.py for server order and the combat policy fixture for cooldown, roll and jump boundaries. Use jkx_mp_bots.py --observe --command-use for per-slot draw and button checks.
+
+#### Final command qualification
+
+Release cd40c894f with register bcdc6e4, DLL SHA-256 `61523272B0C268F1D0E93CAB806613D082E45498216B65F4F40951C56001BE8A` at link output, direct run and stage. Warm diagnostics, combat policy and mp_bot_goal_contracts passed. Staged dedicated matches used the isolated prediction profiles with muted 720p Vulkan observers on Arc B580, 25-second harness windows and --observe --aliases --command-use.
+
+| Map | Slots | Checked use rolls | Pickups | Shots | Deaths |
+|---|---:|---:|---:|---:|---:|
+| Academy FFA2 | 2 | 3,994 | 2 | 0 | 0 |
+| Outcast FFA Raven | 4 | 7,124 | 17 | 13 | 1 |
+
+Every participating slot produced rolls. No duplicate slot and frame pairs or roll-to-button discrepancies occurred. The server continued recording briefly after each measurement. All recorded deadlines were zero, so these runs cannot establish lift suppression. The deadline equality and jump plus crouch cases have deterministic coverage only. FFA2 does not qualify weapon timing in this run.
