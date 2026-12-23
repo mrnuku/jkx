@@ -5,6 +5,9 @@
 #include "jkx/ai/NPC.h"
 #include "jkx/ai/Replica.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/AddressFilter.h"
+#include "jkx/mp/Password.h"
+#include "jkx/jk3mp/Admission.h"
 #include "jkx/mp/Corpse.h"
 #include "jkx/entity/LightSwitch.h"
 #include "jkx/entity/PortalSurface.h"
@@ -169,6 +172,33 @@ void idGameLocal::InitLocalClient( int clientNum ) {
 	}
 }
 
+static idCVar g_antiFakePlayer( "g_antiFakePlayer", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE,
+								"limit Academy connections from a single address" );
+static idCVar g_maxConnPerIP( "g_maxConnPerIP", "3", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
+							  "maximum existing Academy connections before refusing another", 0, MAX_CLIENTS );
+
+static bool RefuseConnectionJK3MP( const char *endpoint ) {
+	mpModAddress_t incoming;
+	int			   prefixBits = 0;
+	if ( !g_antiFakePlayer.GetBool( ) || !MPModParseAddress( endpoint, incoming, prefixBits ) ) {
+		return false;
+	}
+
+	// GetClientAddress can reuse the engine's endpoint formatting buffer.
+	const idStr source = endpoint;
+	int			count  = 0;
+	for ( int i = 0; i < MAX_CLIENTS; ++i ) {
+		if ( !jkx::CompareIPsJK3MP( incoming, gameLocal.GetClientModAddress( i ) ) ) {
+			continue;
+		}
+		// The same endpoint reconnecting takes its previous slot.
+		if ( source != networkSystem->GetClientAddress( i ) ) {
+			++count;
+		}
+	}
+	return jkx::TooManyConnectionsJK3MP( count, g_maxConnPerIP.GetInteger( ) );
+}
+
 /*
 ================
 idGameLocal::ServerAllowClient
@@ -180,7 +210,7 @@ allowReply_t idGameLocal::ServerAllowClient( int clientId, int numClients, const
 
 	// openQ4 MP-18: bans are by address. IP is the endpoint the connect came
 	// from, which proved its challenge there; the GUID is empty on every client.
-	if ( ModerationRefuseBanned( IP ) ) {
+	if ( ModerationRefuseBanned( IP ) || jkx::FilterPacketMP( IP ) ) {
 		idStr::snPrintf( reason, MAX_STRING_CHARS, "#str_107239" );
 		return ALLOW_NO;
 	}
@@ -198,6 +228,18 @@ allowReply_t idGameLocal::ServerAllowClient( int clientId, int numClients, const
 	// completely full
 	if ( numClients >= serverInfo.GetInt( "si_maxPlayers" ) ) {
 		idStr::snPrintf( reason, MAX_STRING_CHARS, "#str_107141" );
+		return ALLOW_NOTYET;
+	}
+
+	const jkx::gameVariant_t variant = GameVariant( );
+	const bool				 academy = variant == jkx::gameVariant_t::JK3MP;
+	const bool				 arena	 = academy || variant == jkx::gameVariant_t::JK2MP;
+	if ( arena && !jkx::PasswordMatchesMP( academy, cvarSystem->GetCVarString( "g_password" ), password ) ) {
+		idStr::snPrintf( reason, MAX_STRING_CHARS, "#str_107143" );
+		return ALLOW_BADPASS;
+	}
+	if ( academy && RefuseConnectionJK3MP( IP ) ) {
+		idStr::snPrintf( reason, MAX_STRING_CHARS, "#str_232640" );
 		return ALLOW_NOTYET;
 	}
 
@@ -228,10 +270,10 @@ allowReply_t idGameLocal::ServerAllowClient( int clientId, int numClients, const
 			idStr::snPrintf( reason, MAX_STRING_CHARS, "#str_107141" );
 			return ALLOW_NOTYET;
 		}
-	} 
-	
+	}
 
-	if ( !cvarSystem->GetCVarBool( "si_usePass" ) ) {
+
+	if ( arena || !cvarSystem->GetCVarBool( "si_usePass" ) ) {
 		return ALLOW_YES;
 	}
 

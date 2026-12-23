@@ -6722,6 +6722,8 @@ static bool ArenaCommandsMP( ) {
 	return variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP;
 }
 
+#include "../jkx/mp/AddressFilter.inl"
+
 static int CommandSubjectMP( const char *subject, bool serverConsole ) {
 	if ( !subject[ 0 ] ) {
 		return -1;
@@ -7500,6 +7502,11 @@ void idGameLocal::InitConsoleCommands( void ) {
 						   "assign an arena player to red, blue or spectator" );
 	cmdSystem->AddCommand( "forceTeamChange",				idMultiplayerGame::ForceTeamChange_f,			CMD_FL_GAME,		"force team change: forceTeamChange <id>" );
 	cmdSystem->AddCommand( "removeClientFromBanList",		idMultiplayerGame::RemoveClientFromBanList_f,	CMD_FL_GAME,		"lift a ban (the older name of unban): removeClientFromBanList <row of banlist|address[/prefix]>" );
+	cmdSystem->AddCommand( "addip", jkx::AddressCommandMP, CMD_FL_GAME | CMD_FL_RAWTEXT,
+						   "add an arena IPv4 filter, with zero or omitted octets matching any value" );
+	cmdSystem->AddCommand( "removeip", jkx::AddressCommandMP, CMD_FL_GAME | CMD_FL_RAWTEXT,
+						   "remove one exact arena IPv4 filter" );
+	cmdSystem->AddCommand( "listip", jkx::AddressCommandMP, CMD_FL_GAME, "list archived arena IPv4 filters" );
 	// openQ4 MP-18: server moderation (mp/Moderation.h). They run on the server: its console, a listen host, or rcon.
 	cmdSystem->AddCommand( "ban",					idGameLocal::Ban_f,			CMD_FL_GAME | CMD_FL_RAWTEXT,	"ban an address or a range and remove its players: ban <client slot|name|address[/prefix]> [time] [reason]" );
 	cmdSystem->AddCommand( "unban",					idGameLocal::Unban_f,		CMD_FL_GAME | CMD_FL_RAWTEXT,	"lift a ban: unban <row of banlist|address[/prefix]>" );

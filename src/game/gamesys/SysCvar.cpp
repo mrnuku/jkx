@@ -894,7 +894,7 @@ idCVar aas_showProblemAreas(		"aas_showProblemAreas",		"0",			CVAR_GAME | CVAR_I
 idCVar aas_showRevReach(			"aas_showRevReach",			"0",			CVAR_GAME | CVAR_INTEGER, "" );
 // RAVEN END
 
-idCVar g_password(					"g_password",				"",				CVAR_GAME | PC_CVAR_ARCHIVE, "game password" );
+idCVar g_password( "g_password", "", CVAR_GAME | PC_CVAR_ARCHIVE | CVAR_CASE_SENSITIVE, "game password" );
 idCVar password(					"password",					"",				CVAR_GAME | CVAR_NOCHEAT, "client password used when connecting" );
 
 // RAVEN BEGIN

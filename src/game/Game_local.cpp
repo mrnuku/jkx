@@ -34,6 +34,7 @@
 #include "jkx/jk3mp/Siege.h"
 #include "jkx/mp/ArenaPrecache.inl"
 #include "jkx/mp/ServerSettings.inl"
+#include "jkx/mp/UserInfo.inl"
 #include "jkx/mp/ItemEligibility.h"
 #include "jkx/jk3mp/CTF.inl"
 #include "jkx/jk3mp/Duel.inl"
@@ -1088,6 +1089,10 @@ void idGameLocal::Init( void ) {
 	idClass::Init();
 
 	InitConsoleCommands();
+	if ( IsMultiplayerMode( ) ) {
+		cmdSystem->AddCommand( "toggleuserinfovalidation", jkx::ToggleUserInfoValidationJK3MP, CMD_FL_GAME,
+							   "list or toggle Academy multiplayer userinfo checks" );
+	}
 	// load default scripts
 	moduleProgramInitStarted = true;
 	program.Startup( SCRIPT_DEFAULT );
@@ -1928,7 +1933,28 @@ const idDict* idGameLocal::SetUserInfo( int clientNum, const idDict &userInfo, b
 	this->isClient = isClient;
 
 	if ( clientNum >= 0 && clientNum < MAX_CLIENTS ) {
-		idGameLocal::userInfo[ clientNum ] = userInfo;
+		const jkx::gameVariant_t variant = GameVariant( );
+		const bool				 arena =
+			!isClient && ( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP );
+		idDict &accepted = idGameLocal::userInfo[ clientNum ];
+		if ( arena && !botManager.IsBot( clientNum ) && !jkx::ValidateUserInfoMP( variant, userInfo ) ) {
+			// Returning NULL would tell SendUserInfoBroadcast to publish the
+			// rejected input. Send the previous identity back to the owner too.
+			if ( accepted.GetNumKeyVals( ) && jkx::ValidateUserInfoMP( variant, accepted ) ) {
+				newInfo = accepted;
+				return &newInfo;
+			}
+			// A remote Academy client must establish a valid identity before
+			// EnterGame. Local profiles and Outcast use Raven's fallback.
+			if ( variant == jkx::gameVariant_t::JK3MP && isServer && !accepted.GetNumKeyVals( ) &&
+				 networkSystem->ServerDropClient( clientNum, "#str_07138" ) ) {
+				return NULL;
+			}
+			jkx::ResetUserInfoMP( variant, accepted );
+			modifiedInfo = true;
+		} else {
+			accepted = userInfo;
+		}
 
 		// A bot's user info is broadcast by the engine with nothing but a name
 		// in it, so restore the rest of its identity on every update.
@@ -1945,6 +1971,9 @@ const idDict* idGameLocal::SetUserInfo( int clientNum, const idDict &userInfo, b
 			// of the names g_reservedNames keeps for the people who run the server.
 			// (multiplayer module mode only: game_sp never rewrote its player's name)
 			if ( IsMultiplayerMode() ) {
+				if ( arena ) {
+					modifiedInfo |= jkx::CleanUserNameMP( accepted );
+				}
 				char cleanName[ MP_MOD_NAME_BYTES ];
 				if ( MPModCleanName( idGameLocal::userInfo[ clientNum ].GetString( "ui_name" ), cleanName, sizeof( cleanName ), MP_MOD_NAME_VISIBLE_MAX ) ) {
 					idGameLocal::userInfo[ clientNum ].Set( "ui_name", cleanName );
@@ -2447,6 +2476,18 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 	}
 	gameTitle = mapTitle;
 	if ( isServer && isMultiplayer && gameTitle != jkx::TITLE_UNSET ) {
+		// The session can install local or retained userinfo before worldspawn
+		// supplies the title. Recheck it without replaying EnterGame.
+		for ( int slot = 0; slot < MAX_CLIENTS; ++slot ) {
+			idDict &info = userInfo[ slot ];
+			if ( !info.GetNumKeyVals( ) ) {
+				continue;
+			}
+			if ( !botManager.IsBot( slot ) && !jkx::ValidateUserInfoMP( GameVariant( ), info ) ) {
+				jkx::ResetUserInfoMP( GameVariant( ), info );
+			}
+			jkx::CleanUserNameMP( info );
+		}
 		jkx::UpdateServerSettings( gameTitle, true );
 	}
 	if ( CampaignTitle( ) != jkx::TITLE_UNSET ) {
@@ -4135,6 +4176,7 @@ idGameLocal::MapShutdown
 ============
 */
 void idGameLocal::MapShutdown( void ) {
+	jkx::RestorePasswordMP( );
 	jkx::CloseForceMenuMP( );
 	gameTitle = jkx::TITLE_UNSET;
 	if ( mapGravityCvar != NULL ) {
