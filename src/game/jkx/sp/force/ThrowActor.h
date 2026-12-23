@@ -5,6 +5,18 @@ constexpr float ThrowAimConeSP( bool pull, int rank ) {
 	return rank >= 3 ? ( pull ? 0.8f : 0.6f ) : ( !pull && rank == 2 ? 0.8f : 1.0f );
 }
 
+constexpr int THROW_BASE_COST_SP = 15;
+
+// Both releases admit a cast at its base cost. Only after collecting
+// targets do they discount misses or charge extra for a wide cast.
+constexpr int ThrowCostSP( bool pull, int rank, int count ) {
+	if ( count <= 0 ) {
+		return 5;
+	}
+	const int cost = rank >= 3 ? THROW_BASE_COST_SP * count : !pull && rank == 2 ? 10 * count : THROW_BASE_COST_SP;
+	return cost < THROW_BASE_COST_SP ? THROW_BASE_COST_SP : cost > 50 ? 50 : cost;
+}
+
 constexpr int ThrowDebounceSP( bool npc, int torsoTime ) {
 	return npc ? 200 : torsoTime + 500;
 }

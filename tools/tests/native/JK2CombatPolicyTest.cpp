@@ -1925,6 +1925,18 @@ static_assert( jkx::AllyJediDelay( 4501 ) == 500 );
 #include "N18ReplicaTest.inl"
 #include "N18InfantryTest.inl"
 #include "src/game/jkx/jk3mp/ai/ActorState.h"
+static_assert( jkx::ScriptSaberToggleJK3MP( true, true, false ) );
+static_assert( jkx::ScriptSaberToggleJK3MP( false, false, false ) );
+static_assert( !jkx::ScriptSaberToggleJK3MP( true, true, true ) && !jkx::ScriptSaberToggleJK3MP( false, true, true ) );
+
+static constexpr bool CheckScriptScaleJK3MP( ) {
+	int percent = 0;
+	return jkx::ScriptScaleJK3MP( 1.259f, percent ) && percent == 125 && jkx::ScriptScaleJK3MP( -0.259f, percent ) &&
+		   percent == -25 && jkx::ScriptScaleJK3MP( 10.25f, percent ) && percent == 1025 &&
+		   !jkx::ScriptScaleJK3MP( 30000000.0f, percent );
+}
+
+static_assert( CheckScriptScaleJK3MP( ) );
 #include "src/game/jkx/ai/BeastTiming.h"
 
 static_assert( jkx::RequestSaberJK3MP( true, true, false, false, true, true ) );
@@ -5270,6 +5282,7 @@ static_assert( jkx::SiegeSpawnVitalsJK3MP( teamStart, 90, 45 ).armor == 45 );
 #include "ForceCounterSPTest.inl"
 #include "ThrowDefenseTest.inl"
 #include "ThrowActorTest.inl"
+#include "ScriptThrowTest.inl"
 #include "ThrowMPTest.inl"
 #include "JumpSPTest.inl"
 #include "JumpMPTest.inl"

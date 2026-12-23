@@ -14,6 +14,8 @@
 #include "../sp/weapon/ThermalDrop.h"
 #include "../sp/weapon/Melee.h"
 #include "../sp/script/ScriptAnimation.h"
+#include "../sp/script/Equipment.h"
+#include "../sp/DeathDrops.h"
 #include "../weapon/Blaster.h"
 #include "../force/Powers.h"
 #include "../../Projectile.h"
@@ -208,6 +210,104 @@ bool jkxNPC::UsesAlternateFire( const char *attackName ) const {
 
 // These are cinematic doubles, not all followers of the player. A script
 // setting an explicit weapon clears matchPlayerWeapon for the rest of the map.
+void jkx::ScriptWeaponChangeSP( idActor &actor ) {
+	const idDict *assets =
+		actor.GetGameTitle( ) == GAME_JK2 ? gameLocal.FindEntityDefDict( "force_assets", false ) : NULL;
+	const char			*cue   = assets								 ? assets->GetString( "snd_weapon_change" )
+								 : actor.GetGameTitle( ) == GAME_JK3 ? "duelist_change"
+																	 : "";
+	const idSoundShader *sound = *cue ? declManager->FindSound( cue, false ) : NULL;
+	if ( sound ) {
+		actor.StartSoundShader( sound, SND_CHANNEL_ANY, 0, false, NULL );
+	}
+}
+
+void jkxNPC::ReplaceLoadoutSP( jkx::weapon_t weapon ) {
+	// Both G_SetWeapon and the matching double replace the whole ownership
+	// mask, but leave unrelated reserves intact. This is not a pickup.
+	ChangeWeaponSP( jkxWeaponFire::AttackName( weapon ) );
+	spawnArgs.SetInt( "npc_weapons", jkx::NPCWeaponBit( weapon ) );
+	spawnArgs.SetBool( "weapon_none", false );
+	spawnArgs.SetBool( "owns_thermal", weapon == jkx::weapon_t::WP_THERMAL );
+	spawnArgs.SetBool( "owns_melee", weapon == jkx::weapon_t::WP_MELEE );
+	spawnArgs.SetBool( "owns_rocket_launcher", weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER );
+	jkx::SetNPCAmmo( spawnArgs, weapon, 999 );
+	if ( weapon == jkx::weapon_t::WP_SABER || weapon == jkx::weapon_t::WP_STUN_BATON ) {
+		// AMMO_FORCE is independent of the current Force power meter.
+		spawnArgs.SetInt( "ammo_force", 999 );
+	}
+}
+
+bool jkxNPC::SetScriptWeaponSP( int order ) {
+	using W		   = jkx::weapon_t;
+	const W weapon = jkx::ScriptWeaponSP( order );
+	if ( weapon == W::WP_NONE && order != 0 && order != -1 ) {
+		return false;
+	}
+	if ( order == -1 ) {
+		jkx::TossClientItems( *this, NULL, jkx::HL_NONE, "" );
+	}
+	const bool	had	   = ( spawnArgs.GetInt( "npc_weapons" ) & jkx::NPCWeaponBit( weapon ) ) != 0;
+	const char *attack = jkxWeaponFire::AttackName( weapon );
+	const bool	pistol = weapon == W::WP_BLASTER_PISTOL && *spawnArgs.GetString( "pistol_attachment" );
+	// Validate the replacement before detaching an existing saber.
+	if ( pistol || ( weapon == W::WP_BLASTER && *spawnArgs.GetString( "blaster_attachment" ) ) ) {
+		if ( !EquipBlaster( pistol ) ) {
+			return false;
+		}
+	} else if ( weapon != W::WP_NONE && weapon != W::WP_SABER && weapon != W::WP_MELEE && weapon != W::WP_BOT_LASER &&
+				!EnsureWeaponAttachment( attack ) ) {
+		return false;
+	}
+	if ( weapon != W::WP_SABER && spawnArgs.GetBool( "saber_equipped", IsType( jkxJedi::Type ) ? "1" : "0" ) ) {
+		if ( !spawnArgs.FindKey( "pickupNoRanged" ) ) {
+			spawnArgs.SetBool( "pickupNoRanged", false );
+		}
+		ReleasePickupSaber( );
+	}
+	if ( weapon == W::WP_NONE ) {
+		// Neither DROP nor WP_NONE clears STAT_WEAPONS. Disarm would.
+		ChangeWeaponSP( NULL );
+		spawnArgs.SetBool( "weapon_none", true );
+		spawnArgs.Set( "npc_weapon", "wp_none" );
+		RemoveGunAttachments( );
+		return true;
+	}
+
+	ReplaceLoadoutSP( weapon );
+	if ( weapon == W::WP_SABER ) {
+		RemoveGunAttachments( );
+		spawnArgs.SetBool( "saber_equipped", true );
+		if ( IsType( jkxJedi::Type ) ) {
+			static_cast<jkxJedi *>( this )->RefreshPickupHilts( !had );
+		} else {
+			ClearPickupHilts( );
+			if ( !had ) {
+				spawnArgs.SetBool( "saber_active", true );
+			}
+			idAnimatedEntity *hilt = CreateSaberHilts( );
+			if ( hilt ) {
+				spawnArgs.SetInt( "pickupHilt", gameLocal.GetSpawnId( hilt ) );
+			}
+		}
+	} else if ( weapon == W::WP_MELEE || weapon == W::WP_BOT_LASER ) {
+		RemoveGunAttachments( );
+	}
+	if ( pistol ) {
+		// Existing Academy Imperial clips and projectile use the Bryar attack.
+		spawnArgs.Set( "weapon_attack", "bryar" );
+	}
+	const idDict *data = jkx::WeaponDataSP( jkx::GameVariant( GetGameTitle( ), false ), weapon );
+	if ( data && data->FindKey( "source_weapontype" ) ) {
+		spawnArgs.Set( "npc_weapon", data->GetString( "source_weapontype" ) );
+	} else {
+		spawnArgs.Set( "npc_weapon", va( "wp_%s", attack ) );
+	}
+	ForceTacticalUpdate( );
+	jkx::ScriptWeaponChangeSP( *this );
+	return true;
+}
+
 void jkxNPC::MatchPlayerWeaponSP( bool initial ) {
 	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
 	if ( initial ) {
@@ -238,13 +338,7 @@ void jkxNPC::MatchPlayerWeaponSP( bool initial ) {
 	const bool	saber  = weapon == jkx::weapon_t::WP_SABER;
 	jkxJedi	   *jedi   = IsType( jkxJedi::Type ) ? static_cast<jkxJedi *>( this ) : NULL;
 	const char *attack = jkxWeaponFire::AttackName( weapon );
-	ChangeWeaponSP( attack );
-	spawnArgs.SetInt( "npc_weapons", jkx::NPCWeaponBit( weapon ) );
-	spawnArgs.SetBool( "weapon_none", false );
-	spawnArgs.SetBool( "owns_thermal", weapon == jkx::weapon_t::WP_THERMAL );
-	spawnArgs.SetBool( "owns_melee", false );
-	spawnArgs.SetBool( "owns_rocket_launcher", weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER );
-	jkx::SetNPCAmmo( spawnArgs, weapon, 999 );
+	ReplaceLoadoutSP( weapon );
 	if ( !saber ) {
 		if ( !initial && spawnArgs.GetBool( "saber_equipped" ) && !spawnArgs.FindKey( "pickupNoRanged" ) ) {
 			spawnArgs.SetBool( "pickupNoRanged", false );
@@ -261,9 +355,6 @@ void jkxNPC::MatchPlayerWeaponSP( bool initial ) {
 		spawnArgs.SetBool( "pickupNoRanged", spawnArgs.GetBool( "no_ranged_fire" ) );
 		spawnArgs.SetBool( "no_ranged_fire", true );
 		spawnArgs.SetBool( "saber_equipped", true );
-		// WP_SABER indexes AMMO_FORCE in both tables. This is the ammo
-		// array, not the independent Force power meter.
-		spawnArgs.SetInt( "ammo_force", 999 );
 		const jkxWeaponSaber *held	 = player->weapon && player->weapon->IsType( jkxWeaponSaber::Type )
 										   ? static_cast<const jkxWeaponSaber *>( player->weapon )
 										   : NULL;

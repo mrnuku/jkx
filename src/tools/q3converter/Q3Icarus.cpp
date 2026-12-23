@@ -1,6 +1,7 @@
 // Original offline reader for Raven ICARUS 1.57 compiled blocks. See JKX-R05.
 #include "Q3Icarus.h"
 #include "Q3Roff.h"
+#include "../../game/jkx/sp/script/Equipment.h"
 #include "../../framework/GameDirPolicy.h"
 #include "../../framework/MovieTransport.h"
 #include "../../idlib/Endian.h"
@@ -1497,14 +1498,50 @@ static bool CampaignDamageGuard( const char *field ) {
 
 static bool ActorCombatRead( const char *field, bool arena ) {
 	return field && ( AsciiEqual( field, "set_notarget" ) || AsciiEqual( field, "set_invincible" ) ||
-					  ( !arena && ( AsciiEqual( field, "set_no_impact_damage" ) || AsciiEqual( field, "set_shields" ) ||
+					  ( !arena && ( AsciiEqual( field, "set_no_force" ) || AsciiEqual( field, "set_no_acrobatics" ) ||
+									AsciiEqual( field, "set_no_impact_damage" ) || AsciiEqual( field, "set_shields" ) ||
 									AsciiEqual( field, "set_dismemberable" ) || AsciiEqual( field, "set_vampire" ) ||
 									AsciiEqual( field, "set_force_invincible" ) ||
 									AsciiEqual( field, "set_ignorepain" ) || AsciiEqual( field, "set_undying" ) ) ) );
 }
 
+static bool ServerEquipmentOrder( const char *field ) {
+	// The shipped g_ICARUScb handles scale and saber activation. Its
+	// equipment and Force level callbacks only warn and complete the task.
+	const char *const fields[] = { "set_scale",
+								   "set_saberactive",
+								   "set_weapon",
+								   "set_item",
+								   "set_addlhandbolt_model",
+								   "set_addrhandbolt_model",
+								   "set_removelhandbolt_model",
+								   "set_removerhandbolt_model",
+								   "set_force_heal_level",
+								   "set_force_jump_level",
+								   "set_force_speed_level",
+								   "set_force_push_level",
+								   "set_force_pull_level",
+								   "set_force_mindtrick_level",
+								   "set_force_grip_level",
+								   "set_force_lightning_level",
+								   "set_saber_throw",
+								   "set_saber_defense",
+								   "set_saber_offense",
+								   "set_no_force",
+								   "set_no_acrobatics",
+								   "set_no_mindtrick" };
+	for ( const char *name : fields ) {
+		if ( AsciiEqual( field, name ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static bool ServerActorField( const char *field ) {
-	return ( field && ( ServerMovementStub( field ) || ServerCombatOrder( field ) ) ) || ActorScalar( field ) ||
+	return ( field &&
+			 ( ServerMovementStub( field ) || ServerCombatOrder( field ) || ServerEquipmentOrder( field ) ) ) ||
+		   ActorScalar( field ) ||
 		   ( field && ( AsciiEqual( field, "set_copy_origin" ) || AsciiEqual( field, "set_fullname" ) ||
 						AsciiEqual( field, "set_player_team" ) || AsciiEqual( field, "set_enemy_team" ) ||
 						AsciiEqual( field, "set_lockyaw" ) ) );
@@ -1540,13 +1577,35 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 						 copy ? "jkxCopyScriptOrigin" : "jkxSetScriptFullName", text );
 		return true;
 	}
+	if ( AsciiEqual( field, "set_scale" ) ) {
+		if ( operand.type != TK_FLOAT || operand.length != 4 ) {
+			return false;
+		}
+		const uint32_t bits = ReadU32( operand.data );
+		memcpy( &value, &bits, sizeof( value ) );
+		const float stored = arena ? value * 100.0f : value;
+		if ( !( stored >= -2147483648.0f && stored < 2147483648.0f ) ) {
+			return false;
+		}
+		if ( arena ) {
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tif ( !owner.jkxSetScriptActorValue( \"SET_SCALE\", %.9g ) ) { return%s; }\n",
+							 double( value ), taskBody ? " 0" : "" );
+		} else {
+			// Both SP games truncate into entityState.scale. modelScale, the
+			// vector used by the renderer and Ghoul2, is a different field.
+			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxCrystalProperty( 0, %d ) ) { return%s; }\n",
+							 int( stored ), taskBody ? " 0" : "" );
+		}
+		return true;
+	}
 	if ( !arena && AsciiEqual( field, "set_clean_damaging_ents" ) ) {
 		// Raven treats this SET as an action, regardless of the supplied value.
 		idStr::Copynz( line, "\towner.jkxCleanDamagingEnts();\n", sizeof( line ) );
 		return true;
 	}
-	if ( ( arena && AsciiEqual( field, "set_no_knockback" ) ) || AsciiEqual( field, "set_notarget" ) ||
-		 ( !arena && CampaignDamageGuard( field ) ) ) {
+	if ( ( arena && ( AsciiEqual( field, "set_no_knockback" ) || AsciiEqual( field, "set_saberactive" ) ) ) ||
+		 AsciiEqual( field, "set_notarget" ) || ( !arena && CampaignDamageGuard( field ) ) ) {
 		const char *text = operand.Text( );
 		if ( !text || ( !AsciiEqual( text, "true" ) && !AsciiEqual( text, "false" ) ) ) {
 			return false;
@@ -1772,17 +1831,17 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				return false;
 			}
 		} else if ( AsciiEqual( field, "set_weapon" ) ) {
-			if ( AsciiEqual( text, "wp_blaster" ) ) {
-				value = 1;
-			} else if ( script.AcademySource( ) && AsciiEqual( text, "wp_blaster_pistol" ) ) {
-				value = 2;
-			} else if ( AsciiEqual( text, "wp_bot_laser" ) ) {
-				value = 3;
-			} else if ( AsciiEqual( text, "wp_none" ) ) {
-				value = 0;
-			} else {
+			const int order = jkx::ScriptWeaponOrderSP( text, script.AcademySource( ) );
+			if ( order < -1 ) {
 				return false;
 			}
+			value = float( order );
+		} else if ( AsciiEqual( field, "set_item" ) ) {
+			const int order = jkx::ScriptItemOrderSP( text );
+			if ( order < 0 ) {
+				return false;
+			}
+			value = float( order );
 		} else if ( AsciiEqual( field, "set_leader" ) ) {
 			if ( !AsciiEqual( text, "null" ) && !AsciiEqual( text, "none" ) ) {
 				if ( !ScriptText( text ) || text[ 0 ] == '\0' ) {
@@ -2592,52 +2651,37 @@ static bool ReadUnlitHilt( const icarusView_t &script, int begin, int end, int &
 }
 
 static bool FormatCinematicHandProp( const icarusView_t &script, const icarusInstruction_t &instruction,
-									 const char *field, const scriptBlock_t *blocks, int count, char ( &line )[ 384 ],
-									 bool taskBody ) {
-	if ( field == NULL || instruction.memberCount != 2 ) {
+									 const char *field, char ( &line )[ 384 ], bool taskBody ) {
+	if ( !field || instruction.memberCount != 2 ) {
 		return false;
 	}
-	const bool addLeft	   = AsciiEqual( field, "set_addlhandbolt_model" );
-	const bool addRight	   = AsciiEqual( field, "set_addrhandbolt_model" );
-	const bool removeRight = AsciiEqual( field, "set_removerhandbolt_model" );
-	if ( !addLeft && !addRight && !removeRight ) {
-		return false;
-	}
-	const scriptBlock_t *receiver = NULL;
-	for ( int i = 0; i < count; ++i ) {
-		const scriptBlock_t &block = blocks[ i ];
-		if ( block.opcode == ID_AFFECT && instruction.offset >= block.begin && instruction.offset < block.end &&
-			 ( receiver == NULL || block.begin > receiver->begin ) ) {
-			receiver = &block;
-		}
-	}
-	if ( receiver == NULL ) {
+	const bool left = AsciiEqual( field, "set_addlhandbolt_model" ) || AsciiEqual( field, "set_removelhandbolt_model" );
+	const bool remove =
+		AsciiEqual( field, "set_removelhandbolt_model" ) || AsciiEqual( field, "set_removerhandbolt_model" );
+	if ( !left && !remove && !AsciiEqual( field, "set_addrhandbolt_model" ) ) {
 		return false;
 	}
 	icarusMember_t operand;
-	if ( !script.ReadMember( instruction, 1, operand ) || operand.Text( ) == NULL ) {
+	if ( !script.ReadMember( instruction, 1, operand ) || !operand.Text( ) ) {
 		return false;
 	}
-	const char *prop = NULL;
-	if ( addLeft && script.AcademySource( ) && AsciiEqual( operand.Text( ), "models/items/datapad.glm" ) ) {
-		prop = "datapad";
-	}
-	if ( addLeft && AsciiEqual( receiver->name, "cinematic2_kyle" ) &&
-		 AsciiEqual( operand.Text( ), "models/map_objects/cinematics/comlink.glm" ) ) {
-		prop = "comlink";
-	}
-	if ( AsciiEqual( receiver->name, "cinematic3_kyle" ) || AsciiEqual( receiver->name, "cinematic3_mon_mothma" ) ) {
-		if ( addRight && AsciiEqual( operand.Text( ), "models/map_objects/cinematics/crystal.glm" ) ) {
+	const char *prop = "none";
+	if ( !remove ) {
+		if ( script.AcademySource( ) && AsciiEqual( operand.Text( ), "models/items/datapad.glm" ) ) {
+			prop = "datapad";
+		} else if ( script.AcademySource( ) &&
+					AsciiEqual( operand.Text( ), "models/weapons2/sith_scepter/sith_scepter_w.glm" ) ) {
+			prop = "scepter";
+		} else if ( AsciiEqual( operand.Text( ), "models/map_objects/cinematics/comlink.glm" ) ) {
+			prop = "comlink";
+		} else if ( AsciiEqual( operand.Text( ), "models/map_objects/cinematics/crystal.glm" ) ) {
 			prop = "crystal";
-		} else if ( removeRight && AsciiEqual( operand.Text( ), "null" ) ) {
-			prop = "none";
+		} else {
+			return false;
 		}
 	}
-	if ( prop == NULL ) {
-		return false;
-	}
 	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxCinematicHandProp( %d, \"%s\" ) ) { return%s; }\n",
-					 addLeft ? 0 : 1, prop, taskBody ? " 0" : "" );
+					 left ? 0 : 1, prop, taskBody ? " 0" : "" );
 	return true;
 }
 
@@ -2665,12 +2709,6 @@ static bool FormatCrystalProperty( const icarusView_t &script, const icarusInstr
 	icarusMember_t operand;
 	if ( !script.ReadMember( instruction, 1, operand ) ) {
 		return false;
-	}
-	if ( moving && AsciiEqual( field, "set_scale" ) && operand.type == TK_FLOAT && operand.length == 4 &&
-		 ReadU32( operand.data ) == 0x3e800000u ) {
-		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxCrystalProperty( 0, 0.250 ) ) { return%s; }\n",
-						 taskBody ? " 0" : "" );
-		return true;
 	}
 	const char *invisible = operand.Text( );
 	if ( AsciiEqual( field, "set_invisible" ) && invisible != NULL &&
@@ -4163,7 +4201,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				if ( !FormatMusicStateSet( script, instruction, line, taskBody ) ) {
 					return false;
 				}
-			} else if ( script.AcademySource( ) && !taskBody && !root && fieldName &&
+			} else if ( !arena && script.AcademySource( ) && !taskBody && !root && fieldName &&
 						AsciiEqual( fieldName, "set_weapon" ) &&
 						ReadUnlitHilt( script, instruction.offset, end, offset ) ) {
 				idStr::snPrintf( line, sizeof( line ),
@@ -4235,7 +4273,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatTriggerInactive( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCrystalProperty( script, instruction, fieldName, blocks, count, line, taskBody ) &&
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
-						!FormatCinematicHandProp( script, instruction, fieldName, blocks, count, line, taskBody ) &&
+						!FormatCinematicHandProp( script, instruction, fieldName, line, taskBody ) &&
 						!FormatObjective( script, instruction, fieldName, line, taskBody ) &&
 						!FormatTaggedOrigin( script, instruction, fieldName, line, taskBody ) &&
 						!FormatSpatialSet( script, instruction, fieldName, line, taskBody ) &&

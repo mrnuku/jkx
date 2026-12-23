@@ -103,6 +103,7 @@
 #include "jkx/OutcastRandom.h"
 #include "jkx/combat/Environment.h"
 #include "ai/AI_Manager.h"
+#include "jkx/sp/script/Allegiance.h"
 #include "Weapon.h"
 #include "jkx/weapon/WeaponSaber.h"
 #include "jkx/sp/weapon/SaberInput.h"
@@ -216,7 +217,6 @@ static const int   JK2_FORCE_RECOVERY_STEP	= 100;
 
 static const int JK2_FORCE_PUSH_IMPULSE	  = 54;
 static const int JK2_FORCE_PULL_IMPULSE	  = 55;
-static const int JK2_FORCE_THROW_COST	  = 15;
 
 static const int JK2_FORCE_SPEED_IMPULSE   = 56;
 static const int JK2_FORCE_HEAL_IMPULSE	   = 57;
@@ -2349,6 +2349,10 @@ void idPlayer::DisarmSP( ) {
 		inventory.UseAmmo( weapon->GetAmmoType( ), jkxWeaponFire::Profile( *this, equipped, false ).energyPerShot );
 	}
 	inventory.weapons = jkx::DisarmedWeaponsSP( inventory.weapons, currentWeapon, equipped );
+	UnequipSP( );
+}
+
+void idPlayer::UnequipSP( ) {
 	StopFiring( );
 	if ( weapon ) {
 		weapon->Hide( );
@@ -3301,6 +3305,9 @@ void idPlayer::Spawn( void ) {
 	tipUp = false;
 	objectiveUp = false;
 
+	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && entityNumber == gameLocal.localClientNum ) {
+		jkx::CheckPlayerDarkSideJK3( *this );
+	}
 	aiManager.AddTeammate( this );
 
 	if ( inventory.levelTriggers.Num() ) {

@@ -1,4 +1,5 @@
 #include "ForceRanks.h"
+#include "Equipment.h"
 #include "ScriptAnimation.h"
 #include "../../script/Movement.h"
 
@@ -211,9 +212,101 @@ bool idPlayer::SetScriptActorValue( const char *field, float value ) {
 	return true;
 }
 
+bool idPlayer::SetScriptItemSP( int order ) {
+	const char *counter = jkx::ScriptItemCounterSP( order );
+	if ( !counter ) {
+		return false;
+	}
+	int count = order == 2 || order == 4 ? spawnArgs.GetInt( counter ) : jkx::CountHoldableSP( *this, counter );
+	// Q3_SetItem assigns optics to exactly one even if ordinary pickups
+	// previously stacked. Outcast's initial binoculars are implicit.
+	if ( jkx::ScriptItemLimitSP( order ) == 1 ) {
+		for ( int i = inventory.items.Num( ) - 1; i >= 0 && count > 1; --i ) {
+			const char *held = jkx::PlayerHoldableSP( *inventory.items[ i ] );
+			if ( held && !idStr::Cmp( counter, held ) ) {
+				RemoveInventoryItem( inventory.items[ i ] );
+				--count;
+			}
+		}
+	}
+	if ( count >= jkx::ScriptItemLimitSP( order ) ) {
+		return true;
+	}
+	// Use the same inv_* entries as campaign pickups for the datapad,
+	// savegame and item-use commands. Deployables use their actor counters.
+	static const char *const sources[] = { "item_binoculars", "item_bacta", "item_seeker", "item_la_goggles",
+										   "item_sentry_gun" };
+	idDict					 item;
+	item.Set( "source_classname", sources[ order ] );
+	if ( order == 0 ) {
+		item.SetBool( "inv_binoculars", true );
+	} else if ( order == 1 ) {
+		item.SetBool( "inv_bacta", true );
+		item.Set( "inv_name", "#str_981113" );
+	} else if ( order == 3 ) {
+		item.Set( "inv_name", "#str_981128" );
+	}
+	return GiveInventoryItem( &item, false );
+}
+
+bool idPlayer::SetScriptWeaponSP( int order ) {
+	if ( order == -1 || order == 0 ) {
+		if ( order == -1 ) {
+			jkx::TossClientItems( *this, NULL, jkx::HL_NONE, "" );
+		}
+		// Q3_SetWeapon selects WP_NONE without WP_DropWeapon's inventory
+		// subtraction. A later selection can still use the player's reserve.
+		UnequipSP( );
+		return true;
+	}
+	const jkx::weapon_t kind = jkx::ScriptWeaponSP( order );
+	const char		   *name = jkx::GiveWeaponName( int( kind ) );
+	const int			slot = name ? SlotForWeapon( name ) : -1;
+	if ( slot < 0 || !gameLocal.FindEntityDefDict( name, false ) ) {
+		return false;
+	}
+	const jkx::npcAmmo_t ammo = jkx::NPCAmmo( kind );
+	if ( ammo.key ) {
+		const int maximum = jkxWeaponFire::AmmoMaximumSP( *this, ammo.key, ammo.maximum );
+		if ( !idStr::Icmp( ammo.key, "ammo_blaster" ) || !idStr::Icmp( ammo.key, "ammo_rocketlauncher" ) ) {
+			const int index = inventory.AmmoIndexForAmmoClass( ammo.key );
+			if ( index <= 0 || index >= MAX_AMMO ) {
+				return false;
+			}
+			inventory.ammo[ index ] = maximum;
+		} else {
+			spawnArgs.SetInt( ammo.key, maximum );
+		}
+	} else if ( kind == jkx::weapon_t::WP_SABER || kind == jkx::weapon_t::WP_STUN_BATON ) {
+		// AMMO_FORCE is separate from the player's current Force power.
+		spawnArgs.SetInt( "ammo_force", jkxWeaponFire::AmmoMaximumSP( *this, "ammo_force", 100 ) );
+	}
+	inventory.weapons |= 1 << slot;
+	inventory.ammoIndices[ slot ] = inventory.AmmoIndexForWeaponClass( name );
+	idealWeapon					  = slot;
+	SetWeapon( slot );
+	weaponCatchup = false;
+	weapon->SetReadyState( );
+	UpdateHudWeapon( );
+	if ( hud ) {
+		hud->SetStateString( "itemtext", common->GetLocalizedString( weapon->spawnArgs.GetString( "inv_name" ) ) );
+		hud->SetStateString( "itemicon", jkxClassicHud::WeaponHudIcon( weapon->spawnArgs ) );
+		hud->SetStateInt( "pickup_until", gameLocal.time + 3000 );
+		hud->HandleNamedEvent( "itemPickup" );
+	}
+	jkx::ScriptWeaponChangeSP( *this );
+	return true;
+}
+
 void idPlayer::Event_SetActor( const char *field, float value ) {
 	if ( !IsJK2ForceWorld( ) ) {
 		Event_SetActorUnsupported( field, value );
+		return;
+	}
+	if ( !gameLocal.isMultiplayer && ( !idStr::Icmp( field, "SET_WEAPON" ) || !idStr::Icmp( field, "SET_ITEM" ) ) ) {
+		const bool valid = value >= -1 && value <= 100 + int( jkx::weapon_t::WP_BOT_LASER ) && value == int( value );
+		idThread::ReturnInt( valid && ( !idStr::Icmp( field, "SET_WEAPON" ) ? SetScriptWeaponSP( int( value ) )
+																			: SetScriptItemSP( int( value ) ) ) );
 		return;
 	}
 	if ( SetScriptFace( field, value ) ) {
@@ -286,6 +379,18 @@ void idPlayer::Event_SetActor( const char *field, float value ) {
 	}
 	const char *rankKey = jkx::ForceRankSP( field, value, jkx::AcademyForce( *this ), false );
 	if ( rankKey ) {
+		// Academy disables the datapad update in Q3_SetForcePowerLevel.
+		// Outcast selects the first new rank when opening the Force page.
+		if ( GetGameTitle( ) == jkx::GAME_JK2 && value > 0 && value > spawnArgs.GetInt( rankKey ) &&
+			 jkxClassicHud::ClassicHudActive( ) ) {
+			if ( !spawnArgs.FindKey( "datapad_power_update" ) ) {
+				spawnArgs.Set( "datapad_power_update", rankKey );
+			}
+			spawnArgs.SetBool( "pending_objective_notice", true );
+			UpdateObjectiveNotice( *this );
+		}
+		spawnArgs.SetInt( "holocron_known",
+						  jkx::ScriptHolocronMaskSP( field, spawnArgs.GetInt( "holocron_known" ), int( value ) ) );
 		spawnArgs.SetInt( rankKey, int( value ) );
 		if ( !idStr::Cmp( rankKey, "saber_offense" ) && value > 0.0f && ( inventory.weapons & ( 1u << IMPULSE_2 ) ) ) {
 			const int baton = GetWeaponIndex( "weapon_baton" );

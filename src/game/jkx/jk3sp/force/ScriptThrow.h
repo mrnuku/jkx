@@ -2,6 +2,11 @@
 #include "../../force/Powers.h"
 
 namespace jkx {
+int GatherThrowSP( idActor &caster, bool pull, int rank, bool fake, idEntity *aimed, const idVec3 &forward,
+				   idList<idEntityPtr<idEntity>> &receivers );
+bool ApplyThrowObjectSP( idActor &caster, idEntity &entity, bool pull, int rank, const idVec3 &forward );
+idEntity *AimThrowSP( idActor &caster, const idVec3 &eye, const idVec3 &forward, float range );
+
 inline const char *ThrowRequestKey( bool pull ) {
 	return pull ? "script_force_pull" : "script_force_push";
 }

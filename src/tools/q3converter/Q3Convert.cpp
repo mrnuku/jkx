@@ -20878,6 +20878,7 @@ static void ExportJK2ForceAudio( const char *base ) {
 
 	const forceAudio_t cues[] = {
 		{ "select", "sound/interface/button1.mp3" },
+		{ "weapon_change", "sound/weapons/change.wav" },
 		{ "jump", "jump.mp3" },
 		{ "push", "push.mp3" },
 		{ "pull", "pull.mp3" },

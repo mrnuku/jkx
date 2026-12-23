@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Scripted equipment grants now refill weapons and respect inventory limits. Missed Force throws cost less, and wide casts can cost more. Reconvert scripted maps and refresh Outcast Force audio for the equipment changes.
+
 - Reconvert scripted maps to enable attack callbacks, cleanup of deployed explosives and scripted damage restrictions. Characters now recheck protected targets during queued blaster fire.
 
 - Reconvert scripted maps so characters can wait for a location or turn and resume a route after an animation without following a replacement actor of the same name.

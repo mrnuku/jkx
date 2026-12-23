@@ -1789,6 +1789,9 @@ private:
 	qhandle_t jk2ForceLightningHandle;
 	void StopJK2ForceGrip( );
 	void Event_SetActor( const char *field, float value );
+	bool SetScriptWeaponSP( int order );
+	void UnequipSP( );
+	bool SetScriptItemSP( int order );
 	void Event_PlayBodyAnim( const char *clip );
 	void Event_PlayUpperAnim( const char *clip );
 	void Event_PlayLowerAnim( const char *clip );

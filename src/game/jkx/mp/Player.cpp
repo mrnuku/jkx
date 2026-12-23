@@ -45,6 +45,7 @@
 #include "Deployment.h"
 #include "DeadSaber.h"
 #include "SaberActivation.h"
+#include "../jk3mp/ai/ActorState.h"
 #include "DeadSaberPolicy.h"
 #include "../combat/HitLocation.h"
 #include "Throw.h"
@@ -5407,6 +5408,14 @@ bool jkxMultiplayerPlayer::AdmitGenericCommand( int command ) {
 		return false;
 	}
 	return !itemHeld || !jkx::GenericItemMP( command );
+}
+
+void jkxMultiplayerPlayer::ScriptSaberJK3MP( bool active ) {
+	const bool lit	   = spawnArgs.GetBool( "saber_active", "1" );
+	const bool partial = lit && jkx::PairedStyleJK3MP( spawnArgs ) && !jkx::SecondBladeActive( spawnArgs );
+	if ( jkx::ScriptSaberToggleJK3MP( active, lit, partial ) ) {
+		ToggleSaberMP( );
+	}
 }
 
 // Count every saber selection on both peers, even if they disagree about the equipped slot.
