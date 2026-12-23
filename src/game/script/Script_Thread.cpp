@@ -17,6 +17,7 @@ const idEventDef EV_Thread_Pause( "pause", NULL );
 const idEventDef EV_Thread_Wait( "wait", "f" );
 static const idEventDef EV_Thread_IcarusFloat( "jkxIcarusFloat", "f", 'f' );
 const idEventDef		EV_Thread_IcarusWait( "jkxWait", "f" );
+static const idEventDef EV_Thread_IcarusWaitMS( "jkxWaitMS", "f" );
 const idEventDef EV_Thread_WaitFrame( "waitFrame" );
 const idEventDef EV_Thread_WaitFor( "waitFor", "e" );
 const idEventDef EV_Thread_WaitForThread( "waitForThread", "d" );
@@ -153,7 +154,8 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_Pause,					idThread::Event_Pause )
 	EVENT( EV_Thread_Wait,					idThread::Event_Wait )
 	EVENT( EV_Thread_IcarusFloat, idThread::Event_IcarusFloat )
-	EVENT( EV_Thread_IcarusWait, idThread::Event_Wait )
+	EVENT( EV_Thread_IcarusWait, idThread::Event_IcarusWait )
+	EVENT( EV_Thread_IcarusWaitMS, idThread::Event_IcarusWaitMS )
 	EVENT( EV_Thread_WaitFrame,				idThread::Event_WaitFrame )
 	EVENT( EV_Thread_WaitFor,				idThread::Event_WaitFor )
 	EVENT( EV_Thread_WaitForThread,			idThread::Event_WaitForThread )
@@ -334,15 +336,19 @@ void idThread::EndMultiFrameEvent( idEntity *ent, const idEventDef *event ) {
 	currentThread->interpreter.EndMultiFrameEvent( ent, event );
 }
 
-void idThread::WaitForParm( idEntity *owner, float milliseconds ) {
-	// CTaskManager::Wait caches RANDOM, but reevaluates GET on every update.
+bool idThread::WaitingForIcarusValue( ) const {
+	return interpreter.IsMultiFrameEvent( EV_WaitForParm ) || interpreter.IsMultiFrameEvent( EV_WaitForVariable );
+}
+
+void idThread::WaitForIcarusValue( idEntity *owner, const idEventDef &event, float milliseconds, bool valid ) {
+	// CTaskManager::Wait caches RANDOM but reevaluates GET on every update.
 	// Keep the event and its receiver on the interpreter stack until the
-	// strict deadline passes. A bad parameter returns failure to the caller.
-	BeginMultiFrameEvent( owner, &EV_WaitForParm );
-	if ( milliseconds < 0 || gameLocal.time - currentThread->lastExecuteTime > milliseconds ) {
-		EndMultiFrameEvent( owner, &EV_WaitForParm );
+	// strict deadline passes. A negative duration is a successful immediate wait.
+	BeginMultiFrameEvent( owner, &event );
+	if ( !valid || currentThread->lastExecuteTime + milliseconds < gameLocal.time ) {
+		EndMultiFrameEvent( owner, &event );
 		currentThread->lastExecuteTime = gameLocal.time;
-		ReturnFloat( milliseconds < 0 ? 0 : 1 );
+		ReturnFloat( valid ? 1 : 0 );
 	}
 }
 
@@ -451,12 +457,14 @@ idThread::~idThread() {
 			// interval lives on that block until completion. Reuse the sampled duration
 			// across every recall, leaving voice and animation deadlines absolute.
 			if ( interrupted->IsIcarusTask( ) && interrupted->waitingUntil > interrupted->lastExecuteTime &&
-				 interrupted->interpreter.IsAtSysEvent( EV_Thread_IcarusWait ) ) {
+				 ( interrupted->interpreter.IsAtSysEvent( EV_Thread_IcarusWait ) ||
+				   interrupted->interpreter.IsAtSysEvent( EV_Thread_IcarusWaitMS ) ) ) {
 				const int duration			 = interrupted->waitingUntil - interrupted->lastExecuteTime;
 				interrupted->lastExecuteTime = gameLocal.time;
-				interrupted->waitingUntil	 = gameLocal.time + duration;
+				interrupted->waitingUntil =
+					gameLocal.time + Min( duration, idMath::INT_MAX - Max( gameLocal.time, 0 ) );
 			}
-			if ( interrupted->IsIcarusTask( ) && interrupted->interpreter.IsMultiFrameEvent( EV_WaitForParm ) ) {
+			if ( interrupted->IsIcarusTask( ) && interrupted->WaitingForIcarusValue( ) ) {
 				// Recall reissues the wait block, even if the old duration elapsed
 				// while an INSERT held the receiver.
 				interrupted->lastExecuteTime = gameLocal.time;
@@ -957,7 +965,7 @@ bool idThread::Execute( void ) {
 
 	// A repeated WAIT(GET) instruction is still the same script execution.
 	// Its existing saved timestamp and event identify the entire wait.
-	if ( !interpreter.IsMultiFrameEvent( EV_WaitForParm ) ) {
+	if ( !WaitingForIcarusValue( ) ) {
 		lastExecuteTime = gameLocal.time;
 	}
 	ClearWaitFor();
@@ -1336,6 +1344,24 @@ idThread::Event_Wait
 */
 void idThread::Event_Wait( float time ) {
 	WaitSec( time );
+}
+
+void idThread::Event_IcarusWait( float seconds ) {
+	// Existing compiled campaign scripts pass seconds.
+	Event_IcarusWaitMS( seconds * 1000.0f );
+}
+
+void idThread::Event_IcarusWaitMS( float milliseconds ) {
+	// Keep the authored millisecond operand in floating point through the
+	// strict ICARUS deadline comparison, including the zero-duration yield.
+	const float deadline = gameLocal.time + milliseconds;
+	if ( FLOAT_IS_NAN( deadline ) || deadline < gameLocal.time ) {
+		return;
+	}
+	Pause( );
+	// The native event queue uses signed absolute millisecond timestamps.
+	// An unrepresentable wait must not wrap and run its continuation early.
+	waitingUntil = deadline >= float( idMath::INT_MAX ) ? idMath::INT_MAX : int( deadline ) + 1;
 }
 
 /*

@@ -172,45 +172,52 @@ void idEntity::Event_SetScriptParm( int slot, const char *value ) {
 	idThread::ReturnInt( jkx::SetParm( spawnArgs, key, value, false ) );
 }
 
-static double WaitParmMilliseconds( const idEntity &owner, int slot ) {
+static bool WaitParmMilliseconds( const idEntity &owner, int slot, float &milliseconds ) {
 	if ( slot < 1 || slot > 16 || !ScriptReceiver( owner ) ) {
-		return -1.0f;
+		return false;
 	}
 	char key[ 24 ];
 	idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
-	const char *text = owner.spawnArgs.GetString( key );
 	// Q3_GetFloat uses atof, accepting numeric prefixes and treating text as zero.
-	const double milliseconds = atof( text );
-	if ( !( milliseconds >= 0.0 && milliseconds <= 600000.0 ) ) {
+	milliseconds = float( atof( owner.spawnArgs.GetString( key ) ) );
+	if ( FLOAT_IS_NAN( milliseconds ) || FLOAT_IS_INF( milliseconds ) ) {
 		gameLocal.Warning( "JKX_WAIT_PARM_INVALID on '%s' (slot %d)", owner.GetName( ), slot );
-		return -1.0f;
+		return false;
 	}
-	return milliseconds;
+	return true;
 }
 
 // Older staged scripts still call this scalar getter before an ordinary wait.
 void idEntity::Event_GetWaitParm( int slot ) {
-	const double milliseconds = WaitParmMilliseconds( *this, slot );
-	idThread::ReturnFloat( milliseconds < 0 ? -1.0f : float( milliseconds * 0.001 ) );
+	float milliseconds;
+	idThread::ReturnFloat( WaitParmMilliseconds( *this, slot, milliseconds ) ? Max( 0.0f, milliseconds ) * 0.001f
+																			 : -1.0f );
 }
 
 void idEntity::Event_WaitForParm( int slot ) {
 	// Raven's Q3_GetFloat fails without a parms table. CTaskManager::Wait
 	// leaves the task pending and retries GET, even on a world runner.
 	// Once any slot exists, an untouched slot reads as an empty string (zero).
-	if ( slot >= 1 && slot <= 16 && ScriptReceiver( *this ) ) {
-		char key[ 24 ];
-		idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
-		if ( !*spawnArgs.GetString( key ) ) {
-			if ( !spawnArgs.MatchPrefix( "source_parm" ) ) {
-				idThread::BeginMultiFrameEvent( this, &EV_WaitForParm );
-				return;
-			}
-			idThread::WaitForParm( this, 0.0f );
-			return;
-		}
+	float	   milliseconds = 0.0f;
+	const bool valid		= WaitParmMilliseconds( *this, slot, milliseconds );
+	if ( valid && !spawnArgs.MatchPrefix( "source_parm" ) ) {
+		idThread::BeginMultiFrameEvent( this, &EV_WaitForParm );
+		return;
 	}
-	idThread::WaitForParm( this, float( WaitParmMilliseconds( *this, slot ) ) );
+	idThread::WaitForIcarusValue( this, EV_WaitForParm, milliseconds, valid );
+}
+
+void idEntity::Event_WaitForVariable( const char *name ) {
+	idStr				   key;
+	const scriptVariable_t type = ScriptVariable( *this, name, key );
+	// A failed GET leaves the same stamped task in the queue. A concurrent
+	// sequence can declare or replace the variable while this one waits.
+	if ( type != SCRIPT_FLOAT && ScriptReceiver( *this ) ) {
+		idThread::BeginMultiFrameEvent( this, &EV_WaitForVariable );
+		return;
+	}
+	const float milliseconds = type == SCRIPT_FLOAT ? gameLocal.world->spawnArgs.GetFloat( key ) : 0.0f;
+	idThread::WaitForIcarusValue( this, EV_WaitForVariable, milliseconds, type == SCRIPT_FLOAT );
 }
 
 void idEntity::Event_GetFloatVar( const char *name ) {

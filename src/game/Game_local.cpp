@@ -2820,6 +2820,27 @@ void idGameLocal::LocalMapRestart( int instance ) {
 
 	eventQueue.Shutdown();
 
+	// Only arena zero respawns the shared world. Keep the other matches'
+	// declarations and pending signals when their storage is replaced.
+	idDict otherScripts;
+	if ( instance >= 0 && isServer && world && GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		idDict &state = world->spawnArgs;
+		if ( instance == 0 ) {
+			for ( int arena = 1; arena < instances.Num( ); ++arena ) {
+				const idStr prefix = va( "instance_%d_icarus_", arena );
+				for ( const idKeyValue *entry = state.MatchPrefix( prefix ); entry;
+					  entry					  = state.MatchPrefix( prefix, entry ) ) {
+					otherScripts.Set( entry->GetKey( ), entry->GetValue( ) );
+				}
+			}
+		} else {
+			const idStr prefix = va( "instance_%d_icarus_", instance );
+			while ( const idKeyValue *entry = state.MatchPrefix( prefix ) ) {
+				state.Delete( entry->GetKey( ) );
+			}
+		}
+	}
+
 	MapClear( false, instance );
 
 	// clear the sound system
@@ -2851,6 +2872,9 @@ void idGameLocal::LocalMapRestart( int instance ) {
 	InitScriptForMap();
 
 	MapPopulate( instance );
+	if ( otherScripts.GetNumKeyVals( ) ) {
+		world->spawnArgs.Copy( otherScripts );
+	}
 	if ( isListenServer && instance > 0 ) {
 		jkxCinematicMusic::ResumeLevelMusic( );
 	}

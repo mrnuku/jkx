@@ -6686,7 +6686,7 @@ static void TestArenaUseScript( ) {
 	const char *script	 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *gate	 = strstr( script, "owner.jkxSetActor( \"SET_PLAYER_USABLE\", 0 )" );
 	const char *hide	 = strstr( script, "owner.jkxSetBrushVisible( 0 )" );
-	const char *wait	 = strstr( script, "sys.jkxWait(" );
+	const char *wait	 = strstr( script, "sys.jkxWaitMS(" );
 	const char *activate = strstr( script, "owner.useNamedTarget( \"gate\"" );
 	Check( strstr( script, "namespace jk3" ) && gate && hide && wait && activate && gate < hide && hide < wait &&
 			   wait < activate,
@@ -7043,7 +7043,7 @@ static void TestIcarusMoveTagParameter( ) {
 	output.bytes.Append( 0 );
 	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *move = strstr( text, "owner.jkxMoveToTagParameter( 2, 1.000 )" );
-	Check( move != NULL && strstr( move, "sys.jkxWait( 1.000000000 )" ) != NULL &&
+	Check( move != NULL && strstr( move, "sys.jkxWaitMS( 1000.000000000 )" ) != NULL &&
 			   strstr( move, "sys.waitFor( owner )" ) == NULL,
 		   "parameter-selected mover must use source duration and only the explicit source wait" );
 	bytes[ parameterOffset + sizeof( parm ) - 2 ] = '0';
@@ -7222,7 +7222,7 @@ static void TestIcarusRunClosure( ) {
 	output.bytes.Append( 0 );
 	const char *script		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *childFunction = strstr( script, "void icarus_start_run_1( entity owner )" );
-	const char *wait		  = strstr( script, "sys.jkxWait( 2.000000000 );" );
+	const char *wait		  = strstr( script, "sys.jkxWaitMS( 2000.000000000 );" );
 	const char *before		  = strstr( script, "sys.println( \"before\" )" );
 	const char *call		  = strstr( script, "icarus_start_run_1( owner );" );
 	const char *after		  = strstr( script, "sys.println( \"after\" )" );
@@ -7351,10 +7351,10 @@ static void TestIcarusTimedUseCycle( ) {
 		   "ICARUS timed USE cycle did not translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	const char *wait   = strstr( script, "sys.jkxWait( 3.000000000 );" );
+	const char *wait   = strstr( script, "sys.jkxWaitMS( 3000.000000000 );" );
 	const char *guard  = wait != NULL ? strstr( wait, "owner.getFloatKey( \"inactive\" )" ) : NULL;
 	const char *on	   = guard != NULL ? strstr( guard, "owner.useNamedTarget( \"c_on\"" ) : NULL;
-	const char *next   = on != NULL ? strstr( on, "sys.jkxWait( 3.000000000 );" ) : NULL;
+	const char *next   = on != NULL ? strstr( on, "sys.jkxWaitMS( 3000.000000000 );" ) : NULL;
 	Check( strstr( script, "scriptEvent void jkxWait( float seconds );" ) != NULL && next != NULL &&
 			   strstr( next, "owner.useNamedTarget( \"c_off\"" ) != NULL,
 		   "ICARUS timed USE cycle changed wait, cancellation or phase order" );
@@ -7424,9 +7424,9 @@ static void TestIcarusUseBeforeWaitCycle( ) {
 	output.bytes.Append( 0 );
 	const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *on		= strstr( script, "owner.useNamedTarget( \"mousebolt\"" );
-	const char *waitOn	= on != NULL ? strstr( on, "sys.jkxWait( 3.500000000 );" ) : NULL;
+	const char *waitOn	= on != NULL ? strstr( on, "sys.jkxWaitMS( 3500.000000000 );" ) : NULL;
 	const char *off		= waitOn != NULL ? strstr( waitOn, "owner.useNamedTarget( \"mousebolt\"" ) : NULL;
-	const char *waitOff = off != NULL ? strstr( off, "sys.jkxWait( 2.000000000 );" ) : NULL;
+	const char *waitOff = off != NULL ? strstr( off, "sys.jkxWaitMS( 2000.000000000 );" ) : NULL;
 	Check( waitOff != NULL && strstr( on, "Source target \"mousebolton\" has no receiver" ) != NULL &&
 			   strstr( off, "Source target \"mouseboltoff\" has no receiver" ) != NULL &&
 			   strstr( script, "owner.useNamedTarget( \"mousebolton\"" ) == NULL &&
@@ -7535,7 +7535,7 @@ static void TestIcarusElevatorMoves( ) {
 	const char *text   = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
 	const char *down   = strstr( text, "jkxMoveToTagZeroAngles( \"coolant_el_dn\", 2.000 )" );
 	const char *up	   = strstr( text, "jkxMoveToTagZeroAngles( \"coolant_el_up\", 2.000 )" );
-	const char *pause  = down != NULL ? strstr( down, "sys.jkxWait( 4.000000000 )" ) : NULL;
+	const char *pause  = down != NULL ? strstr( down, "sys.jkxWaitMS( 4000.000000000 )" ) : NULL;
 	const char *joined = down != NULL ? strstr( down, "sys.waitFor( owner )" ) : NULL;
 	Check( down != NULL && up != NULL && pause != NULL && joined != NULL && joined < pause && pause < up,
 		   "elevator MOVE lost arrival wait or the authored dwell before returning" );
@@ -7984,7 +7984,7 @@ static void TestIcarusMissionFailure( ) {
 		   "ICARUS Jan mission failure failed to translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	const char *wait   = strstr( script, "sys.jkxWait( 2.000000000 )" );
+	const char *wait   = strstr( script, "sys.jkxWaitMS( 2000.000000000 )" );
 	Check( wait != NULL && strstr( wait, "owner.jkxObjective( \"MISSIONFAILED_JAN\", 3 )" ) != NULL,
 		   "ICARUS Jan mission failure lost its authored delay or reason" );
 	bytes[ reason + 8 ] = 'X';
@@ -8399,7 +8399,7 @@ static void TestIcarusNamedParameterNavGoal( char slot ) {
 	idStr::snPrintf( keyRead, sizeof( keyRead ), "owner.getKey( \"source_parm%c\" )", slot );
 	const char *capture = strstr( script, keyRead );
 	const char *start	= strstr( script, "jkxNavStatus8 = owner.jkxStartNavGoal( jkxNavGoal8 )" );
-	const char *delay	= strstr( script, "sys.jkxWait( 0.750000000 );" );
+	const char *delay	= strstr( script, "sys.jkxWaitMS( 750.000000000 );" );
 	const char *join	= strstr( script, "jkxIcarusJoinNavGoal( owner, jkxNavGoal8, jkxNavStatus8 )" );
 	Check( capture != NULL && start != NULL && delay != NULL && join != NULL && capture < start && start < delay &&
 			   delay < join && strstr( capture + 1, "owner.getKey(" ) == NULL &&
@@ -8655,6 +8655,7 @@ static void TestIcarusInactive( ) {
 }
 
 #include "IcarusExpressionTest.inl"
+#include "IcarusTaskTest.inl"
 
 static void TestIcarusNestedDoorInsert( ) {
 	unsigned char bytes[ 768 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
@@ -9324,7 +9325,7 @@ static void TestIcarusAnnouncer( ) {
 	// The common prologue also contains the blocked teleport retry loop.
 	const char *cue = strstr( script, "void icarus_announcer( entity owner )" );
 	Check( cue && strstr( cue, "owner.startSoundShader( \"sound/jk2/jan_cue\", 0 );" ) != NULL &&
-			   strstr( cue, "sys.wait(" ) == NULL && strstr( cue, "sys.jkxWait(" ) == NULL,
+			   strstr( cue, "sys.wait(" ) == NULL && strstr( cue, "sys.jkxWaitMS(" ) == NULL,
 		   "ICARUS announcer cue blocked script execution or used the voice channel" );
 }
 
@@ -9346,10 +9347,10 @@ static void TestIcarusRandomWait( ) {
 		const char *script		= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		const char *declaration = strstr( script, "scriptEvent void jkxWait( float seconds );" );
 		const char *scope		= strstr( script, "namespace jk3 {" );
-		const char *wait		= strstr( script, "sys.jkxWait( 0.500000000 + sys.random( 0.750000000 ) );" );
+		const char *wait		= strstr( script, "sys.jkxWaitMS( 500.000000000 + sys.random( 750.000000000 ) );" );
 		Check( declaration && wait && declaration < wait &&
 				   ( !academy || ( scope && declaration < scope && scope < wait ) ) &&
-				   !strstr( wait + 1, "sys.jkxWait(" ),
+				   !strstr( wait + 1, "sys.jkxWaitMS(" ),
 			   "ICARUS random WAIT lost its global declaration, interval or single sample" );
 	}
 	// A stale size or cache must not shift the bounds or the next instruction.
@@ -9408,6 +9409,76 @@ static void TestIcarusRandomUseScript( ) {
 	PutInt( bytes + minimum + 8, 0x7fc00000 );
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "random_use", NULL, result ) && result.offset == 8,
 		   "ICARUS accepted a nonfinite random bound" );
+}
+
+static void TestIcarusTaskRouting( ) {
+	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusRunFixtureText( bytes, 8, 23, "notify" );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, 42, "notify" );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, 30, "middle" );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, 23, "notify" );
+	const int task			   = offset;
+	offset					   = AddIcarusRunFixtureText( bytes, offset, 41, "notify" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 27, 1 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 2 );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, 30, "repeat" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 250 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	for ( int academy = 0; academy <= 1; ++academy ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			output;
+		Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+				   WriteIcarusScript( view, "groups", &output, result ),
+			   "ICARUS forward task with bounded loop failed to translate" );
+		output.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		char		call[ 96 ];
+		idStr::snPrintf( call, sizeof( call ), "icarus_groups_task_%d( owner, 0 )", task );
+		const char *dispatch = strstr( script, call );
+		const char *midway	 = strstr( script, "owner.useNamedTarget( \"middle\"" );
+		Check( dispatch && midway && dispatch < midway && !strstr( dispatch + 1, call ) &&
+				   strstr( script, "owner.useNamedTarget( \"repeat\"" ) &&
+				   strstr( script, "while ( !!owner && jkxLoop" ),
+			   "ICARUS WAIT restarted the task or blocked a forward DO" );
+	}
+}
+
+static void TestIcarusRunRouteDraws( ) {
+	unsigned char root[ 128 ]  = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  rootEnd	   = AddIcarusRunFixtureText( root, 8, 29, "before" );
+	rootEnd					   = AddIcarusRunFixtureText( root, rootEnd, 32, "scenes/end" );
+	rootEnd					   = AddIcarusRunFixtureText( root, rootEnd, 32, "scenes/end" );
+	unsigned char child[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  end		   = AddIcarusLoopFixtureBlock( child, 8, 27, 3 );
+	end						   = AddCameraFixtureTypedFloat( child, end, 37, 0 );
+	end						   = AddIcarusLoopFixtureNumber( child, end, 1 );
+	end						   = AddIcarusLoopFixtureNumber( child, end, 3 );
+	end						   = AddIcarusRunFixtureText( child, end, 30, "ping" );
+	end						   = AddIcarusLoopFixtureBlock( child, end, 25, 0 );
+	for ( int academy = 0; academy <= 1; ++academy ) {
+		icarusRunFixture_t	fixture = { child, end, 0 };
+		icarusView_t		view;
+		icarusTranslation_t result;
+		char				failure[ 512 ];
+		uint64_t			work = 2048;
+		testFile_t			output;
+		Check( view.Open( root, rootEnd, bspSettings_t( ), academy != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "start", &output, result, failure, work,
+											  LoadIcarusRunFixture, &fixture ) &&
+				   fixture.loads == 1,
+			   "ICARUS repeated RUN lost dependency reuse" );
+		output.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		const char *before = strstr( script, "sys.println( \"before\" )" );
+		const char *call   = before ? strstr( before, "icarus_routed_start_run_1( owner );" ) : NULL;
+		Check( call && strstr( call + 1, "icarus_routed_start_run_1( owner );" ) &&
+				   strstr( script, "void icarus_start( entity owner ) {\n\tsys.random( 1 );\n\tsys.random( 1 );\n"
+								   "\ticarus_routed_start( owner );" ),
+			   "ICARUS repeated RUN must route twice before the first instruction and execute without rerouting" );
+	}
 }
 
 static void TestIcarusLoopConditions( ) {
@@ -9782,7 +9853,7 @@ static void TestIcarusArmMoverDispatchTasks( ) {
 											 : "jkxMoveToTag( \"pod2_grab\", 2.000 )" ) != NULL,
 			   "arm task preserves mover command and authored dispatch order" );
 		if ( rotate ) {
-			const char *wait	   = strstr( generated, "sys.jkxWait( 0.200000000 );" );
+			const char *wait	   = strstr( generated, "sys.jkxWaitMS( 200.000000000 );" );
 			const char *activation = strstr( generated, "owner.useNamedTarget( \"trigger_extend\"" );
 			Check( strstr( generated, "owner.jkxInsertAffect( \"kyle\"" ) != NULL && wait != NULL &&
 					   activation != NULL && wait < activation && voice.calls == 1,
@@ -9869,7 +9940,7 @@ static void TestIcarusView( ) {
 	const char *text = reinterpret_cast<const char *>( nativeScript.bytes.Ptr( ) );
 	Check( strstr( text, "owner.useNamedTarget( \"mouse_door\", \"simple:8\" );" ) != NULL &&
 			   strstr( text, "scriptEvent void useNamedTarget( string target, string source );" ) != NULL &&
-			   strstr( text, "sys.jkxWait( 1.250000000 );" ) != NULL,
+			   strstr( text, "sys.jkxWaitMS( 1250.000000000 );" ) != NULL,
 		   "translated USE target, source offset or WAIT units changed" );
 	testFile_t unsupported;
 	Check( view.Open( bytes, sizeof( bytes ) ) &&
@@ -10588,6 +10659,8 @@ int main( int argc, char **argv ) {
 	TestIcarusTimedBodyHold( );
 	TestIcarusRandomUseScript( );
 	TestIcarusLoopConditions( );
+	TestIcarusTaskRouting( );
+	TestIcarusRunRouteDraws( );
 	TestAcademyDisplayHilt( );
 	TestCampaignForceRanks( );
 	TestAcademyForcePull( );
@@ -10636,6 +10709,7 @@ int main( int argc, char **argv ) {
 	TestIcarusLiteralLoop( );
 	TestIcarusInactive( );
 	TestIcarusExpressions( );
+	TestIcarusTasks( );
 	TestIcarusSecurityKey( );
 	TestIcarusNestedDoorInsert( );
 	TestIcarusActorPatrol( );

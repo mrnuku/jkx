@@ -18,6 +18,7 @@ extern const idEventDef EV_Touch;
 extern const idEventDef EV_Use;
 extern const idEventDef EV_Activate;
 extern const idEventDef EV_WaitForParm;
+extern const idEventDef EV_WaitForVariable;
 extern const idEventDef EV_ActivateTargets;
 extern const idEventDef AI_StartNavGoal;
 extern const idEventDef AI_SetActor;
@@ -673,6 +674,7 @@ protected:
 	void Event_DamageEntity( float amount );
 	void Event_GetWaitParm( int slot );
 	void Event_WaitForParm( int slot );
+	void Event_WaitForVariable( const char *name );
 	void Event_TestFloatVar( const char *name, int comparison, float value );
 	void Event_Affect( const char *target, const char *callback, const char *source );
 	void Event_SetTriggerInactive( float inactive );

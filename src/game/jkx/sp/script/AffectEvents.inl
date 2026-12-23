@@ -54,11 +54,13 @@ static idEntity *FindAffectReceiver( const char *target ) {
 // Raven CIcarus::Signal latches a name once. The first successful WaitSignal consumes it.
 // The world dictionary follows map lifetime and is already serialized. Its keys ignore case.
 void idEntity::Event_ScriptSignal( const char *name, float publish ) {
-	if ( gameLocal.world == NULL || gameLocal.gameTitle == jkx::TITLE_UNSET || gameLocal.isMultiplayer || !name[ 0 ] ) {
+	if ( !ScriptReceiver( *this ) || !name[ 0 ] ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
-	idStr		key( "icarus_signal_" );
+	// All receivers in one arena share the interpreter's latch. Parallel
+	// matches on the same map must not consume one another's signals.
+	idStr		key = gameLocal.isMultiplayer ? va( "instance_%d_icarus_signal_", GetInstance( ) ) : "icarus_signal_";
 	const char *digits = "0123456789abcdef";
 	for ( const char *at = name; *at; ++at ) {
 		const unsigned char byte = static_cast<unsigned char>( *at );
@@ -227,9 +229,15 @@ void idEntity::Event_InsertAffect( const char *target, const char *callback, con
 }
 
 void idEntity::Event_FlushActor( ) {
-	if ( idThread::CurrentThread( ) == NULL || gameLocal.world == NULL || gameLocal.isMultiplayer ||
-		 ( !IsType( idAI::Type ) && this != gameLocal.GetLocalPlayer( ) ) ||
-		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
+	if ( gameLocal.isMultiplayer ) {
+		// Academy BSET_USE also gives world entities a sequencer. FLUSH
+		// keeps its current callback and drops the interrupted return chain.
+		if ( !idThread::CurrentThread( ) || !ScriptReceiver( *this ) ) {
+			return;
+		}
+	} else if ( idThread::CurrentThread( ) == NULL || gameLocal.world == NULL ||
+				( !IsType( idAI::Type ) && this != gameLocal.GetLocalPlayer( ) ) ||
+				gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		gameLocal.Error( "JKX actor FLUSH requires a campaign actor" );
 		return;
 	}

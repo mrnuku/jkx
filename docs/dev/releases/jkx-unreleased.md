@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Interrupted scripts now resume timed orders more reliably. Reconvert scripted maps for corrected task ordering and Academy multiplayer signals.
+
 - Mission scripts now preserve typed variables and signed parameter changes. Reconvert maps with scripted counters or random loops to pick up the corrected branching and timing.
 
 - Campaign scripts now address the most recently registered character when names overlap. Academy multiplayer clears old script orders on respawn. Reconvert affected arena maps to pick up nested use scripts.
