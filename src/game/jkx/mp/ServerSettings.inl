@@ -2,6 +2,9 @@
 #include "ServerSettings.h"
 
 namespace jkx {
+idCVar g_doWarmup( "g_doWarmup", "0", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT, "Enable Outcast arena warmup" );
+idCVar g_warmup( "g_warmup", "20", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE, "Arena warmup duration in seconds" );
+
 // Both releases announce these two settings. Pickup_Weapon still uses
 // the fixed team delay, and no weapon consumes the assigned s_quadFactor.
 static idCVar g_weaponTeamRespawn( "g_weaponTeamRespawn", "5", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
@@ -32,7 +35,11 @@ static void UpdateServerSettings( gameTitle_t title, bool registering ) {
 										   { "si_timeLimit", "timelimit" },
 										   { "si_captureLimit", "capturelimit" },
 										   { "si_teamDamage", "g_friendlyFire" },
-										   { "si_warmup", "g_doWarmup" },
+										   { "g_doWarmup" },
+										   { "g_warmup" },
+										   { "g_autoMapCycle" },
+										   { "g_redteam" },
+										   { "g_blueteam" },
 										   { "duel_fraglimit" },
 										   { "g_privateDuel" },
 										   { "g_forcePowerDisable" },
@@ -94,12 +101,19 @@ static void UpdateServerSettings( gameTitle_t title, bool registering ) {
 									  latched && setting.value != setting.EffectiveValue( ) ) ) {
 			continue;
 		}
-		// Only named numeric gameplay settings are public. Never echo arbitrary
-		// server variables, credentials or user-supplied strings to chat.
+		// Only the explicitly listed public settings are eligible. Keep
+		// team labels on one line and within the reliable print limit.
 		const char *name = setting.retailName ? setting.retailName : setting.name;
 		setting.value	 = setting.EffectiveValue( );
-		gameLocal.mpGame.PrintMessage( -1, va( "%s: %s = %s", common->GetLocalizedString( "#str_102047" ), name,
-											  setting.value.c_str( ) ) );
+		char notice[ MAX_PRINT_LEN ];
+		idStr::snPrintf( notice, sizeof( notice ), "%s: %s = %s", common->GetLocalizedString( "#str_102047" ), name,
+						 setting.value.c_str( ) );
+		for ( char *ch = notice; *ch; ++ch ) {
+			if ( *ch == '\r' || *ch == '\n' ) {
+				*ch = ' ';
+			}
+		}
+		gameLocal.mpGame.PrintMessage( -1, notice );
 	}
 }
 } // namespace jkx

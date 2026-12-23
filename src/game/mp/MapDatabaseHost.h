@@ -76,6 +76,7 @@ public:
 	// revert the settings of the map that is ending and apply the new map's.
 	void				ServerPrepareMap( const char *map );
 	void				ServerMapStarted( const char *map );
+	void RefreshArenaRotation( );
 	void				ServerMapShutdown( void );
 	void				NonServerMapStarted( void );
 	// Once a second: publishes the predicted next map.
@@ -87,6 +88,8 @@ public:
 	// Chooses the next map, consuming a queued map or the pick, and writes
 	// si_map.
 	mpMapAdvance_t		ServerAdvance( void );
+	// NULL leaves native vote handling in charge, "" rejects an unsupported mode.
+	const char *ServerVoteArenaMap( const char *gameType );
 	void				ServerClientDisconnect( int clientNum );
 	void				ServerReceiveRequest( int clientNum, const idBitMsg &msg );
 	// The map the rotation would load now, "" when it would stay.
@@ -133,6 +136,10 @@ private:
 	bool				RotationActive( void ) const;
 	bool				ClientRole( void ) const;
 	int					NextGameType( void ) const;
+	bool SelectArena( int current, int gameType, bool forced, mpMapSelection &selection ) const;
+	bool arenasLoaded = false;
+	bool autoMapCycle = false;
+	int	 arenaOrder[ MP_MAPDB_MAX_MAPS ];
 	void				ServerQueueSet( int clientNum, const char *path );
 	void				ServerQueueClear( int clientNum );
 	void				ServerQueueList( int clientNum );

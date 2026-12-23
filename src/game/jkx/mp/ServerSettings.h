@@ -1,6 +1,11 @@
 #pragma once
 
+class idCVar;
+
 namespace jkx {
+extern idCVar g_doWarmup;
+extern idCVar g_warmup;
+
 // G_UpdateCvars coalesces every edit since the last frame into one notice,
 // even if the final value matches the previous sample. Map-latched settings
 // instead follow the value the server actually published for this map.

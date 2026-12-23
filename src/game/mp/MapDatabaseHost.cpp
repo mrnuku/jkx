@@ -11,9 +11,14 @@
 #include "GameTypes.h"
 #include "MapDatabaseHost.h"
 #include "Modifiers.h"
+#include "../jkx/GameTitle.h"
+#include "../jkx/mp/Rotation.h"
 #include "Presets.h"
 
 mpMapDatabaseHost	mpMapHost;
+
+static idCVar g_autoMapCycle( "g_autoMapCycle", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_NORESET | CVAR_INTEGER,
+							  "at arena start, rotate installed arenas of this title in source order" );
 
 idCVar g_mapDatabase(	"g_mapDatabase",	"mapdb.txt",	CVAR_GAME | CVAR_ARCHIVE,
 	"the server's map database overrides: player bounds, gametypes, rotation and settings for each map - see the server setup guide" );
@@ -294,6 +299,16 @@ void mpMapDatabaseHost::Discover( void ) {
 				gameLocal.Warning( "map database: '%s' cannot be listed", path );
 			}
 			continue;
+		}
+		// A conversion can publish a declaration before the map has been
+		// compiled. Check once per discovery, outside the server frame loop.
+		arenaOrder[ index ] = -1;
+		const int order		= dict->GetInt( "arenaOrder", "-1" );
+		if ( order >= 0 ) {
+			const idStr base = idStr( "maps/" ) + database.Entry( index )->token;
+			if ( fileSystem->ReadFile( base + ".map", NULL ) > 0 && fileSystem->ReadFile( base + ".proc", NULL ) > 0 ) {
+				arenaOrder[ index ] = order;
+			}
 		}
 		int minPlayers = 0;
 		int maxPlayers = 0;
@@ -595,12 +610,17 @@ server, or touch a password.
 ================
 */
 bool mpMapDatabaseHost::SettingAllowed( const char *name, const char **reason ) const {
-	static const char *const refused[] = {
-		"si_map", "si_gameType", "si_mapCycle", "si_pure", "si_fps", "si_name", "si_maxPlayers",
-		"si_nextMap", "si_nextMapInfo", "si_mapPick", "si_mapPickVotes", "si_mapQueue", "si_mapQueueOpen", "si_cycleMeta",
-		"g_mapDatabase", "g_mapCycleFile", "g_mapRotation", "g_mapQueue", "g_mapPick", "g_mapCycle",
-		NULL
-	};
+	static const char *const refused[] = { "si_map",		  "si_gameType",
+										   "si_mapCycle",	  "si_pure",
+										   "si_fps",		  "si_name",
+										   "si_maxPlayers",	  "si_nextMap",
+										   "si_nextMapInfo",  "si_mapPick",
+										   "si_mapPickVotes", "si_mapQueue",
+										   "si_mapQueueOpen", "si_cycleMeta",
+										   "g_mapDatabase",	  "g_mapCycleFile",
+										   "g_mapRotation",	  "g_autoMapCycle",
+										   "g_mapQueue",	  "g_mapPick",
+										   "g_mapCycle",	  NULL };
 	*reason = "";
 	idCVar *cvar = cvarSystem->Find( name );
 	if ( cvar == NULL ) {
@@ -1053,7 +1073,15 @@ void mpMapDatabaseHost::ServerPrepareMap( const char *map ) {
 	mapChangePending = true;
 }
 
+void mpMapDatabaseHost::RefreshArenaRotation( ) {
+	// Both games load arenas inside G_InitBots, including on restart.
+	// A mid-map change announces the cvar without replacing nextmap.
+	arenasLoaded = gameLocal.gameTitle != jkx::TITLE_UNSET && bot_enable.GetBool( );
+	autoMapCycle = g_autoMapCycle.GetInteger( ) != 0;
+}
+
 void mpMapDatabaseHost::ServerMapStarted( const char *map ) {
+	RefreshArenaRotation( );
 	hostingNext = false;
 	Refresh();
 	mapChangePending = false;
@@ -1094,6 +1122,8 @@ void mpMapDatabaseHost::ServerMapShutdown( void ) {
 }
 
 void mpMapDatabaseHost::NonServerMapStarted( void ) {
+	arenasLoaded	 = false;
+	autoMapCycle	 = false;
 	hostingNext = false;
 	mapChangePending = false;
 	RevertCycleSettings();
@@ -1113,6 +1143,51 @@ void mpMapDatabaseHost::NonServerMapStarted( void ) {
 
 ===============================================================================
 */
+
+bool mpMapDatabaseHost::SelectArena( int current, int gameType, bool forced, mpMapSelection &selection ) const {
+	const bool configured =
+		activeCycle.Count( ) || database.HasExplicitRotation( ) || g_mapRotation.GetInteger( ) != MP_MAP_ROTATION_ORDER;
+	if ( !jkx::RefreshArenaMP( arenasLoaded, autoMapCycle, forced, configured ) || !RotationActive( ) ||
+		 gameLocal.gameTitle == jkx::TITLE_UNSET || current < 0 || arenaOrder[ current ] < 0 ) {
+		return false;
+	}
+	const idDict *loaded = MPMapDecl( database.Entry( current )->hostIndex );
+	if ( !loaded || jkx::ParseGameTitle( loaded->GetString( "title" ) ) != gameLocal.gameTitle ) {
+		return false;
+	}
+
+	// Ignore player-count recommendations, as in G_RefreshNextMap. Keep
+	// operator exclusions and the native server's playable mode checks.
+	int best = -1;
+	for ( int i = 0; i < database.Num( ); ++i ) {
+		if ( !jkx::EarlierArenaMP( arenaOrder[ current ], arenaOrder[ i ], best < 0 ? -1 : arenaOrder[ best ] ) ||
+			 !database.Supports( i, gameType ) || !( database.Entry( i )->flags & MP_MAPDB_ROTATION ) ) {
+			continue;
+		}
+		const idDict *candidate = MPMapDecl( database.Entry( i )->hostIndex );
+		if ( candidate && jkx::ParseGameTitle( candidate->GetString( "title" ) ) == gameLocal.gameTitle ) {
+			best = i;
+		}
+	}
+	selection.index	 = best >= 0 ? best : current;
+	selection.source = MP_MAPDB_SOURCE_ROTATION;
+	selection.owner	 = -1;
+	selection.votes	 = 0;
+	return true;
+}
+
+const char *mpMapDatabaseHost::ServerVoteArenaMap( const char *gameType ) {
+	const mpGameTypeInfo_t *mode = MPGameTypeByName( gameType );
+	if ( !mode || mode->type == gameLocal.gameType ) {
+		return NULL;
+	}
+	Refresh( );
+	mpMapSelection selection;
+	if ( !SelectArena( CurrentEntry( ), mode->type, true, selection ) ) {
+		return NULL;
+	}
+	return database.Supports( selection.index, mode->type ) ? database.Entry( selection.index )->token : "";
+}
 
 idStr mpMapDatabaseHost::ServerPredictNext( mpMapSelection *selectionOut, idStr *nextInfoOut ) {
 	Refresh();
@@ -1173,6 +1248,9 @@ idStr mpMapDatabaseHost::ServerPredictNext( mpMapSelection *selectionOut, idStr 
 
 	mpMapSelection selection = database.ChooseNext( current, NextGameType(), PlayerCount(),
 		mode == MP_MAP_ROTATION_SHUFFLE, mapSeed, false );
+	if ( MapDbRotationSource( selection.source ) || selection.index < 0 ) {
+		SelectArena( current, NextGameType( ), false, selection );
+	}
 	if ( MapDbRotationSource( selection.source ) && mode != MP_MAP_ROTATION_ORDER && mode != MP_MAP_ROTATION_SHUFFLE ) {
 		selection.index = -1;
 		selection.source = MP_MAPDB_SOURCE_NONE;
@@ -1264,9 +1342,10 @@ mpMapAdvance_t mpMapDatabaseHost::ServerAdvance( void ) {
 		return MP_MAP_ADVANCE_CHANGED;
 	}
 
-	const mpMapSelection selection = database.ChooseNext( current, nextGameType, PlayerCount(),
-		mode == MP_MAP_ROTATION_SHUFFLE, mapSeed, true );
+	mpMapSelection selection =
+		database.ChooseNext( current, nextGameType, PlayerCount( ), mode == MP_MAP_ROTATION_SHUFFLE, mapSeed, true );
 	if ( MapDbRotationSource( selection.source ) || selection.index < 0 ) {
+		SelectArena( current, nextGameType, false, selection );
 		if ( mode == MP_MAP_ROTATION_SCRIPT ) {
 			return MP_MAP_ADVANCE_SCRIPT;
 		}

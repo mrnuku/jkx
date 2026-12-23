@@ -6646,3 +6646,7 @@ Arena name collisions preserve complete UTF-8 characters and color sequences bef
 Only Academy MP precise dynamic reticles confirm a body hit against its pose. See [R3 posed contacts](jkx-network-source-inventory.md#r3-confirming-posed-hull-contacts).
 
 See [R3 and R4 remote presentation](jkx-network-source-inventory.md#r3-and-r4-remote-presentation) for remote snap recovery and scoreboard flags.
+
+### G0 Outcast countdown
+
+Classic DrawMatch (329008fd7) uses the native warmup deadline for [Outcast casual warmup](jkx-systems-source-inventory.md#g0-arena-warmup-team-labels-and-rotation). Verify a single three, two and one cue per second, suppression while following and unchanged Academy readiness, score, obituary and team rows.

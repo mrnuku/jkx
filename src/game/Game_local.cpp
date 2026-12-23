@@ -2955,6 +2955,9 @@ void idGameLocal::MapRestart( int instance ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, commitArena ? "rescanSI mapRestart" : "rescanSI" );
 
 		SetGameType();
+		if ( commitArena ) {
+			mpMapHost.RefreshArenaRotation( );
+		}
 
 		mpGame.isBuyingAllowedRightNow = false;
 
