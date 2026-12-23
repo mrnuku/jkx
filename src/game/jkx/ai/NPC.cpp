@@ -1635,6 +1635,14 @@ void jkxNPC::Think( ) {
 		UpdateVictimJK3( );
 	}
 	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		if ( spawnArgs.FindKey( "anim_hold_until" ) ) {
+			const jkx::animationHold_t hold = jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time );
+			if ( health <= 0 || hold.Done( ) ) {
+				jkx::ClearScriptAnimationJK3MP( spawnArgs );
+			} else {
+				jkx::WriteAnimationHold( spawnArgs, hold );
+			}
+		}
 		const int previousSense = nextSenseJK3MP;
 		ThinkJK3MP( );
 		if ( gameLocal.isServer ) {
@@ -4132,6 +4140,10 @@ void jkxNPC::Event_PlayLowerAnim( const char *clip ) {
 }
 
 bool jkxNPC::PlayLowerAnimation( const char *clip ) {
+	if ( gameLocal.isMultiplayer ) {
+		return jkx::PlayScriptJK3MP( *this, clip, false, true, spawnArgs.GetBool( "force_rage" ),
+									 spawnArgs.GetBool( "force_speed" ) );
+	}
 	if ( gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || aifl.dead || !animator.ModelDef( ) ||
 		 !animator.ModelDef( )->NumJointsOnChannel( ANIMCHANNEL_LEGS ) ) {
 		return false;
@@ -4160,6 +4172,10 @@ bool jkxNPC::PlayLowerAnimation( const char *clip ) {
 }
 
 bool jkxNPC::PlayAnimation( const char *clip, bool upperOnly ) {
+	if ( gameLocal.isMultiplayer ) {
+		return jkx::PlayScriptJK3MP( *this, clip, true, !upperOnly, spawnArgs.GetBool( "force_rage" ),
+									 spawnArgs.GetBool( "force_speed" ) );
+	}
 	const idDeclModelDef *model = animator.ModelDef( );
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 model == NULL || GetAnim( ANIMCHANNEL_TORSO, clip ) == 0 ) {
@@ -5215,10 +5231,13 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 				spawnArgs.Delete( "mind_trick_owner" );
 				spawnArgs.Delete( "mind_trick_until" );
 			}
-		} else if ( idStr::Icmp( field, "SET_MORELIGHT" ) == 0 && spawnArgs.GetBool( "actor_fill_material" ) ) {
-			// Raven adds 96 ambient units instead of 32. The opt-in MD5
-			// material uses the normalized difference as a diffuse fill.
-			SetShaderParm( 10, enabled ? 64.0f / 255.0f : 0.0f );
+		} else if ( idStr::Icmp( field, "SET_MORELIGHT" ) == 0 ) {
+			spawnArgs.SetBool( "script_more_light", enabled );
+			if ( spawnArgs.GetBool( "actor_fill_material" ) ) {
+				// Raven adds 96 ambient units instead of 32. The opt-in MD5
+				// material uses the normalized difference as a diffuse fill.
+				SetShaderParm( 10, enabled ? 64.0f / 255.0f : 0.0f );
+			}
 		} else if ( idStr::Icmp( field, "SET_NO_ALERT_TALK" ) == 0 ) {
 			spawnArgs.SetBool( "no_alert_talk", enabled );
 		} else if ( idStr::Icmp( field, "SET_NO_COMBAT_TALK" ) == 0 ) {

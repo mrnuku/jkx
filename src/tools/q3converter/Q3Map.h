@@ -339,6 +339,7 @@ struct mapScriptRunner_t {
 	bool			 securityKeyRelease;
 	bool			 hologram;
 	bool  referenceTag;
+	char				  tagOwner[ 128 ];
 	bool			 cameraTrackCorner;
 	bool			 lookPoint;
 	char			 cockpitSound[ 128 ];
@@ -494,7 +495,8 @@ struct mapSettings_t {
 	bool						skipProvisionalRamps = false;
 	bool					  bakeOnlyPoints	 = false;
 	bool					  groupPoints		 = false;
-	const mapScriptRunner_t	 *scriptRunners		 = NULL;
+	const idList<flightClip_t> *arenaRoffs			 = NULL;
+	const mapScriptRunner_t	   *scriptRunners		 = NULL;
 	int						  scriptRunnerCount	 = 0;
 	bool						jk2TavionDuel		 = false;
 	bool						multiplayerArena	 = false;

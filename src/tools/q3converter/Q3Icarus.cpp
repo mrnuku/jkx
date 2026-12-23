@@ -1497,12 +1497,14 @@ static bool CampaignDamageGuard( const char *field ) {
 }
 
 static bool ActorCombatRead( const char *field, bool arena ) {
-	return field && ( AsciiEqual( field, "set_notarget" ) || AsciiEqual( field, "set_invincible" ) ||
-					  ( !arena && ( AsciiEqual( field, "set_no_force" ) || AsciiEqual( field, "set_no_acrobatics" ) ||
-									AsciiEqual( field, "set_no_impact_damage" ) || AsciiEqual( field, "set_shields" ) ||
-									AsciiEqual( field, "set_dismemberable" ) || AsciiEqual( field, "set_vampire" ) ||
-									AsciiEqual( field, "set_force_invincible" ) ||
-									AsciiEqual( field, "set_ignorepain" ) || AsciiEqual( field, "set_undying" ) ) ) );
+	return field &&
+		   ( AsciiEqual( field, "set_anim_holdtime_lower" ) || AsciiEqual( field, "set_anim_holdtime_upper" ) ||
+			 AsciiEqual( field, "set_notarget" ) || AsciiEqual( field, "set_invincible" ) ||
+			 ( !arena && ( AsciiEqual( field, "set_morelight" ) || AsciiEqual( field, "set_no_force" ) ||
+						   AsciiEqual( field, "set_no_acrobatics" ) || AsciiEqual( field, "set_no_impact_damage" ) ||
+						   AsciiEqual( field, "set_shields" ) || AsciiEqual( field, "set_dismemberable" ) ||
+						   AsciiEqual( field, "set_vampire" ) || AsciiEqual( field, "set_force_invincible" ) ||
+						   AsciiEqual( field, "set_ignorepain" ) || AsciiEqual( field, "set_undying" ) ) ) );
 }
 
 static bool ServerEquipmentOrder( const char *field ) {
@@ -1539,8 +1541,11 @@ static bool ServerEquipmentOrder( const char *field ) {
 }
 
 static bool ServerActorField( const char *field ) {
-	return ( field &&
-			 ( ServerMovementStub( field ) || ServerCombatOrder( field ) || ServerEquipmentOrder( field ) ) ) ||
+	return ( field && ( ServerMovementStub( field ) || ServerCombatOrder( field ) || ServerEquipmentOrder( field ) ||
+						AsciiEqual( field, "set_morelight" ) || AsciiEqual( field, "set_adjust_area_portals" ) ||
+						AsciiEqual( field, "set_startframe" ) || AsciiEqual( field, "set_endframe" ) ||
+						AsciiEqual( field, "set_animframe" ) || AsciiEqual( field, "set_loop_anim" ) ||
+						AnimationHoldField( field ) ) ) ||
 		   ActorScalar( field ) ||
 		   ( field && ( AsciiEqual( field, "set_copy_origin" ) || AsciiEqual( field, "set_fullname" ) ||
 						AsciiEqual( field, "set_player_team" ) || AsciiEqual( field, "set_enemy_team" ) ||
@@ -2726,7 +2731,8 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 		return false;
 	}
 	const bool invisible = AsciiEqual( field, "set_invisible" );
-	if ( invisible || AsciiEqual( field, "set_solid" ) ) {
+	const bool portal	 = AsciiEqual( field, "set_adjust_area_portals" );
+	if ( portal || invisible || AsciiEqual( field, "set_solid" ) ) {
 		icarusMember_t operand;
 		if ( !script.ReadMember( instruction, 1, operand ) || operand.Text( ) == NULL ) {
 			return false;
@@ -2735,7 +2741,11 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 		if ( !enabled && !AsciiEqual( operand.Text( ), "false" ) ) {
 			return false;
 		}
-		if ( invisible ) {
+		if ( portal ) {
+			// Moving away from POS1 opens the portal. Setting the flag alone does not.
+			idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"adjust_area_portals\", \"%d\" );\n",
+							 enabled ? 1 : 0 );
+		} else if ( invisible ) {
 			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetInvisible( %d ) ) { return%s; }\n",
 							 enabled ? 1 : 0, taskBody ? " 0" : "" );
 		} else if ( enabled ) {
@@ -2803,33 +2813,58 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 	return true;
 }
 
-static bool FormatLiteralRotation( const icarusView_t &script, const icarusInstruction_t &instruction,
-								   char ( &line )[ 384 ], bool							  taskBody ) {
+static bool MotionVector( const icarusView_t &script, const icarusInstruction_t &instruction, int index, float limit,
+						  float values[ 3 ] ) {
 	icarusMember_t marker;
-	double		   seconds;
-	if ( instruction.memberCount != 5 || !script.ReadMember( instruction, 0, marker ) || marker.type != TK_VECTOR ||
-		 marker.length != 4 || ReadU32( marker.data ) != EncodedIdentifier( TK_VECTOR ) ||
-		 !WaitSeconds( script, instruction, 4, seconds ) ) {
+	if ( !script.ReadMember( instruction, index, marker ) || marker.type != TK_VECTOR || marker.length != 4 ||
+		 ReadU32( marker.data ) != EncodedIdentifier( TK_VECTOR ) ) {
+		return false;
+	}
+	for ( int axis = 0; axis < 3; ++axis ) {
+		icarusMember_t component;
+		if ( !script.ReadMember( instruction, index + axis + 1, component ) || component.type != TK_FLOAT ||
+			 component.length != 4 ) {
+			return false;
+		}
+		const uint32_t bits = ReadU32( component.data );
+		memcpy( &values[ axis ], &bits, sizeof( bits ) );
+		if ( !( values[ axis ] >= -limit && values[ axis ] <= limit ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool FormatLiteralMotion( const icarusView_t &script, const icarusInstruction_t &instruction,
+								 char ( &line )[ 384 ], bool							taskBody ) {
+	const bool move		= instruction.opcode == ID_MOVE;
+	const bool rotate	= !move || instruction.memberCount == 9;
+	const int  duration = move && rotate ? 8 : 4;
+	double	   seconds;
+	float	   origin[ 3 ];
+	float	   angles[ 3 ] = { };
+	if ( instruction.memberCount != duration + 1 || !WaitSeconds( script, instruction, duration, seconds ) ||
+		 ( move && !MotionVector( script, instruction, 0, 131072, origin ) ) ||
+		 ( rotate && !MotionVector( script, instruction, move ? 4 : 0, 3600, angles ) ) ) {
 		return false;
 	}
 	int milliDegrees[ 3 ];
 	for ( int axis = 0; axis < 3; ++axis ) {
-		icarusMember_t angle;
-		if ( !script.ReadMember( instruction, axis + 1, angle ) || angle.type != TK_FLOAT || angle.length != 4 ) {
-			return false;
-		}
-		const uint32_t bits = ReadU32( angle.data );
-		float		   degrees;
-		memcpy( &degrees, &bits, sizeof( degrees ) );
-		if ( !( degrees >= -3600.0f && degrees <= 3600.0f ) ) {
-			return false;
-		}
-		milliDegrees[ axis ] = int( std::round( double( degrees ) * 1000.0 ) );
+		milliDegrees[ axis ] = int( std::round( double( angles[ axis ] ) * 1000.0 ) );
 	}
 	const int milliseconds = int( seconds * 1000.0 + 0.5 );
-	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxRotateMover( '%d %d %d', %d.%03d ) ) { return%s; }\n%s",
-					 milliDegrees[ 0 ], milliDegrees[ 1 ], milliDegrees[ 2 ], milliseconds / 1000, milliseconds % 1000,
-					 taskBody ? " 0" : "", taskBody ? "\tsys.waitFor( owner );\n" : "" );
+	if ( move ) {
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tif ( !owner.jkxLerpMover( '%.9f %.9f %.9f', '%d %d %d', %d, %d.%03d ) ) { return%s; }\n%s",
+						 origin[ 0 ], origin[ 1 ], origin[ 2 ], milliDegrees[ 0 ], milliDegrees[ 1 ], milliDegrees[ 2 ],
+						 rotate ? 1 : 0, milliseconds / 1000, milliseconds % 1000, taskBody ? " 0" : "",
+						 taskBody ? "\tsys.waitFor( owner );\n" : "" );
+	} else {
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tif ( !owner.jkxRotateMover( '%d %d %d', %d.%03d ) ) { return%s; }\n%s", milliDegrees[ 0 ],
+						 milliDegrees[ 1 ], milliDegrees[ 2 ], milliseconds / 1000, milliseconds % 1000,
+						 taskBody ? " 0" : "", taskBody ? "\tsys.waitFor( owner );\n" : "" );
+	}
 	return true;
 }
 
@@ -3188,6 +3223,17 @@ static bool IsVoiceChannel( const char *channel ) {
 		   ( AsciiEqual( channel, "chan_voice" ) || VoiceSoundMode( channel ) != ICARUS_SOUND_DEFAULT );
 }
 
+static const char *ArenaRoffName( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+	icarusMember_t operation;
+	icarusMember_t path;
+	if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 0, operation ) || !operation.Text( ) ||
+		 !AsciiEqual( operation.Text( ), "play_roff" ) || !script.ReadMember( instruction, 1, path ) ||
+		 !ScriptText( path.Text( ) ) || !*path.Text( ) || strstr( path.Text( ), ".." ) ) {
+		return NULL;
+	}
+	return path.Text( );
+}
+
 static int RoffClipIndex( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t type;
 	icarusMember_t path;
@@ -3469,8 +3515,9 @@ static bool SynchronousTask( const icarusView_t &script, const scriptBlock_t &ta
 // Raven DO queues work without joining it. These receiver operations finish
 // in the current tick. Dispatch them in source order before the caller's
 // next USE. Solidification retries and timed movement require separate waits.
-static bool ImmediateModelTask( const icarusView_t &script, const scriptBlock_t &task ) {
-	if ( !script.AcademySource( ) || task.begin >= task.end ) {
+static bool ImmediateModelTask( const icarusView_t &script, const scriptBlock_t &task, bool requireFrame = false ) {
+	bool range = false;
+	if ( task.begin >= task.end ) {
 		return false;
 	}
 	int offset = task.begin;
@@ -3484,8 +3531,12 @@ static bool ImmediateModelTask( const icarusView_t &script, const scriptBlock_t 
 		if ( op.opcode == ID_SET ) {
 			char		line[ 384 ];
 			const char *field = first.Text( );
-			if ( AsciiEqual( field, "set_solid" ) || ( !FormatTaggedOrigin( script, op, field, line, true ) &&
-													   !FormatBrushSet( script, op, field, line, true ) ) ) {
+			range |= AsciiEqual( field, "set_endframe" );
+			if ( AsciiEqual( field, "set_solid" ) ||
+				 ( !FormatTaggedOrigin( script, op, field, line, true ) &&
+				   !FormatBrushSet( script, op, field, line, true ) &&
+				   !( ( AsciiEqual( field, "set_startframe" ) || AsciiEqual( field, "set_endframe" ) ) &&
+					  FormatSourceParmSet( script, op, field, line, true ) ) ) ) {
 				return false;
 			}
 		} else if ( op.opcode != ID_USE || op.memberCount != 1 ) {
@@ -3493,7 +3544,7 @@ static bool ImmediateModelTask( const icarusView_t &script, const scriptBlock_t 
 		}
 		offset = op.nextOffset;
 	}
-	return offset == task.end;
+	return offset == task.end && ( range || ( !requireFrame && script.AcademySource( ) ) );
 }
 
 static bool SingleMoveTask( const icarusView_t &script, const scriptBlock_t &block ) {
@@ -3678,7 +3729,9 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 		if ( block.opcode == ID_TASK && TaskScope( blocks, count, block.parentBegin ) == begin ) {
 			line[ 0 ]				= '\0';
 			const navGoalTask_t nav = SingleNavGoalTask( script, block );
-			if ( nav.IsValid( ) && !arena ) {
+			if ( !arena && ImmediateModelTask( script, block, true ) ) {
+				idStr::snPrintf( line, sizeof( line ), "\tstring jkxFrameSerial%d = \"\";\n", block.offset );
+			} else if ( nav.IsValid( ) && !arena ) {
 				idStr::snPrintf( line, sizeof( line ), "\tstring jkxNavSerial%d = \"\";\n", block.offset );
 				if ( !ScriptWrite( file, line, result ) ) {
 					return false;
@@ -3869,6 +3922,13 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\tif ( jkxNavStatus%d < 0 ) { return%s; }\n",
 								 failureValue, taskBlock.offset, nav.literal, taskBlock.offset, failureValue );
 				// A named WAIT joins the native movement without starting it again.
+			} else if ( !arena && ImmediateModelTask( script, taskBlock, true ) ) {
+				// ENDFRAME owns TID_ANIM_BOTH. Bind the join to this assignment so
+				// a replacement range cannot hold the previous task open.
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return%s; }\n"
+								 "\tjkxFrameSerial%d = owner.getKey( \"anim_serial\" );\n",
+								 stem, taskBlock.offset, failureValue, taskBlock.offset );
 			} else if ( voiceOnly ) {
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tjkxVoiceEnd%d = sys.getTime() + icarus_%s_task_%d( owner, 0 );\n", taskBlock.offset,
@@ -3929,6 +3989,14 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					return false;
 				}
 			}
+		} else if ( arena && instruction.opcode == ID_PLAY ) {
+			const char *path = ArenaRoffName( script, instruction );
+			if ( !path ) {
+				return false;
+			}
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tif ( !owner || owner.jkxStartNamedRoff( \"%s\" ) <= 0 ) { return%s; }\n", path,
+							 taskBody ? " 0" : "" );
 		} else if ( instruction.opcode == ID_PLAY ) {
 			const int flight = FlightClipIndex( script, instruction, blocks, count );
 			if ( !taskBody && flight >= 0 ) {
@@ -4008,7 +4076,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 			}
 		} else if ( instruction.opcode == ID_ROTATE ) {
-			if ( !FormatLiteralRotation( script, instruction, line, taskBody ) ) {
+			if ( !FormatLiteralMotion( script, instruction, line, taskBody ) ) {
 				icarusMember_t token;
 				icarusMember_t tag;
 				icarusMember_t kind;
@@ -4025,13 +4093,15 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				const int duration = int( seconds * 1000.0 + 0.5 );
 				idStr::snPrintf(
 					line, sizeof( line ),
-					"\tentity rotationTag%d = sys.jkxFindTag( \"%s\" );\n"
+					"\tentity rotationTag%d = sys.jkxOwnerTag( owner, \"%s\" );\n"
 					"\tif ( !rotationTag%d ) { return%s; }\n"
 					"\tif ( !owner.jkxRotateMover( rotationTag%d.getAngles() * 1000, %d.%03d ) ) { return%s; }\n%s",
 					instruction.offset, tag.Text( ), instruction.offset, taskBody ? " 0" : "", instruction.offset,
 					duration / 1000, duration % 1000, taskBody ? " 0" : "",
 					taskBody ? "\tsys.waitFor( owner );\n" : "" );
 			}
+		} else if ( instruction.opcode == ID_MOVE && FormatLiteralMotion( script, instruction, line, taskBody ) ) {
+			// The common writer emits the literal move below.
 		} else if ( instruction.opcode == ID_MOVE ) {
 			icarusMember_t tagToken;
 			icarusMember_t lookup;
@@ -4110,6 +4180,13 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 									 "{ return%s; }\n"
 									 "\tjkxNavStatus%d = 1;\n",
 									 nav.literal, task->offset, task->offset, taskBody ? " 0" : "", task->offset );
+				} else if ( !arena && ImmediateModelTask( script, *task, true ) ) {
+					idStr::snPrintf(
+						line, sizeof( line ),
+						"\twhile ( !!owner && jkxFrameSerial%d != \"\" && owner.getKey( \"anim_serial\" ) == "
+						"jkxFrameSerial%d && owner.getFloatKey( \"anim_pending\" ) ) { sys.waitFrame(); }\n"
+						"\tjkxFrameSerial%d = \"\";\n",
+						task->offset, task->offset, task->offset );
 				} else if ( MovementWaitTask( script, *task ) ) {
 					idStr::snPrintf( line, sizeof( line ),
 									 "\tif ( jkxOrderThread%d > 0 ) { sys.waitForThread( jkxOrderThread%d ); }\n"
@@ -4207,7 +4284,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tif ( !owner.jkxCinematicHandProp( 1, \"saber\" ) ) { return; }\n" );
 				result.instructions += 2;
-			} else if ( FormatTimedBodyAnimation( script, instruction, end, offset, line, taskBody ) ) {
+			} else if ( !arena && FormatTimedBodyAnimation( script, instruction, end, offset, line, taskBody ) ) {
 				++result.instructions;
 			} else if ( runs && runs->Num( ) && ( *runs )[ 0 ].modelCallbacks &&
 						IsModelUseCallback( script, instruction ) ) {
@@ -4480,154 +4557,157 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	if ( !ScriptWrite( file, waitDeclaration, result ) ) {
 		return false;
 	}
-	if ( !ScriptWrite( file,
-					   "#ifndef JKX_NATIVE_SIGNAL_EVENT\n#define JKX_NATIVE_SIGNAL_EVENT\n"
-					   "scriptEvent float jkxScriptSignal( string name, float publish );\n#endif\n"
-					   "#ifndef JKX_NATIVE_CAMERA_EVENTS\n#define JKX_NATIVE_CAMERA_EVENTS\n"
-					   "scriptEvent float jkxGetCount();\n"
-					   "scriptEvent void jkxDamageEntity( float amount );\n"
-					   "scriptEvent void jkxFlushActor();\n"
-					   "scriptEvent float jkxRegisterCinematicSkip( string sourceScript );\n"
-					   "scriptEvent float jkxVideoPlay( string name );\n"
-					   "scriptEvent float jkxVideoFade( string direction, float enabled );\n"
-					   "scriptEvent float jkxCameraCut( string tag );\n"
-					   "scriptEvent float jkxCameraBegin( string tag, float angle );\n"
-					   "scriptEvent float jkxCameraVector( float pan, vector destination, float seconds );\n"
-					   "scriptEvent float jkxCameraMove( string tag, float seconds );\n"
-					   "scriptEvent float jkxCameraPan( string tag, float seconds );\n"
-					   "scriptEvent float jkxCameraZoom( float angle, float seconds );\n"
-					   "scriptEvent float jkxCameraShake( float amplitude, float milliseconds );\n"
-					   "scriptEvent float jkxCameraGroup( entity owner, string group );\n"
-					   "scriptEvent float jkxCameraFollow( string group, float speed, float initialLerp );\n"
-					   "scriptEvent float jkxCameraFollowOffset( float offset );\n"
-					   "scriptEvent float jkxCameraTrack( string corner, float speed, float initialLerp );\n#endif\n"
-					   "#ifndef JKX_NATIVE_LOOP_SOUND_EVENT\n#define JKX_NATIVE_LOOP_SOUND_EVENT\n"
-					   "scriptEvent float jkxLoopSound( string sample );\n#endif\n"
-					   "#ifndef JKX_NATIVE_USE_EVENT\n#define JKX_NATIVE_USE_EVENT\n"
-					   "scriptEvent void useNamedTarget( string target, string source );\n#endif\n"
-					   "#ifndef JKX_NATIVE_MOVER_EVENT\n#define JKX_NATIVE_MOVER_EVENT\n"
-					   "scriptEvent float jkxMoveToTag( string tag, float seconds );\n"
-					   "scriptEvent float jkxRotateMover( vector milliDegrees, float seconds );\n"
-					   "scriptEvent float jkxSetMoverZOffset( float offset );\n"
-					   "scriptEvent float jkxMoveToTagZeroAngles( string tag, float seconds );\n"
-					   "scriptEvent float jkxMoveToTagParameter( float parameter, float seconds );\n"
-					   "scriptEvent float jkxStartRoff( float clip );\n"
-					   "scriptEvent float jkxRoffStatus( float token );\n"
-					   "scriptEvent float jkxCrystalProperty( float property, float value );\n#endif\n"
-					   "#ifndef JKX_NATIVE_CINEMATIC_HAND_PROP_EVENT\n#define JKX_NATIVE_CINEMATIC_HAND_PROP_EVENT\n"
-					   "scriptEvent float jkxCinematicHandProp( float hand, string prop );\n#endif\n"
-					   "#ifndef JKX_NATIVE_USE_SCRIPT_EVENT\n#define JKX_NATIVE_USE_SCRIPT_EVENT\n"
-					   "scriptEvent float jkxSetUseScript( float selection );\n#endif\n"
-					   "#ifndef JKX_NATIVE_SCRIPT_FIELD_EVENT\n#define JKX_NATIVE_SCRIPT_FIELD_EVENT\n"
-					   "scriptEvent float jkxSetScriptField( string field, string value );\n#endif\n"
-					   "#ifndef JKX_NATIVE_REMOVE_EVENT\n#define JKX_NATIVE_REMOVE_EVENT\n"
-					   "scriptEvent void removeNamedTarget( string target, string source );\n#endif\n"
-					   "#ifndef JKX_NATIVE_KILL_EVENT\n#define JKX_NATIVE_KILL_EVENT\n"
-					   "scriptEvent void jkxKill( string target, string source );\n"
-					   "scriptEvent void jkxCleanDamagingEnts();\n#endif\n"
-					   "#ifndef JKX_NATIVE_EXPRESSION_EVENTS\n#define JKX_NATIVE_EXPRESSION_EVENTS\n"
-					   "scriptEvent float jkxIcarusFloat( float value );\n"
-					   "scriptEvent float jkxSetScriptParm( float slot, string value );\n"
-					   "scriptEvent float jkxTextVar( string name, float operation, string value );\n"
-					   "scriptEvent float jkxTestTextVar( string name, float kind, string literal );\n"
-					   "scriptEvent string jkxGetTextVar( string name, float kind );\n#endif\n"
-					   "#ifndef JKX_NATIVE_FLOAT_VAR_EVENT\n#define JKX_NATIVE_FLOAT_VAR_EVENT\n"
-					   "scriptEvent float jkxFloatVar( string name, float operation, float value );\n"
-					   "scriptEvent float jkxGetFloatVar( string name );\n"
-					   "scriptEvent float jkxWaitForParm( float slot );\n"
-					   "scriptEvent float jkxTestFloatVar( string name, float comparison, float value );\n#endif\n"
-					   "#ifndef JKX_NATIVE_LOCATION_EVENT\n#define JKX_NATIVE_LOCATION_EVENT\n"
-					   "scriptEvent string jkxGetLocation();\n#endif\n"
-					   "#ifndef JKX_NATIVE_MATCH_LOCATION\n#define JKX_NATIVE_MATCH_LOCATION\n"
-					   "scriptEvent float jkxMatchLocation( string label );\n"
-					   "float jkxIcarusWaitLocation( entity owner, string label ) {\n"
-					   "\tif ( !owner ) { return 0; }\n"
-					   "\tif ( owner.jkxMatchLocation( label ) == 1 ) { return 1; }\n"
-					   "\tfloat request = owner.getFloatKey( \"location_request\" ) + 1;\n"
-					   "\tif ( request > 16777215 ) { request = 1; }\n"
-					   "\towner.setKey( \"location_request\", request );\n"
-					   "\twhile ( !!owner ) {\n"
-					   "\t\tif ( owner.getFloatKey( \"location_request\" ) != request ) { return 1; }\n"
-					   "\t\tif ( owner.jkxMatchLocation( label ) == 1 ) { return 1; }\n"
-					   "\t\tsys.waitFrame();\n\t}\n\treturn 0;\n}\n#endif\n"
-					   "#ifndef JKX_NATIVE_MATCH_ANIM_EVENT\n#define JKX_NATIVE_MATCH_ANIM_EVENT\n"
-					   "scriptEvent float jkxMatchAnimBoth( string clip );\n#endif\n"
-					   "#ifndef JKX_SECURITY_KEY\n#define JKX_SECURITY_KEY\n"
-					   "scriptEvent void jkxSecurityKey( string message );\n#endif\n"
-					   "#ifndef JKX_RAIL_CENTER\n#define JKX_RAIL_CENTER\n"
-					   "scriptEvent void jkxRailCenter( string track, float locked );\n#endif\n"
-					   "#ifndef JKX_NATIVE_TRIGGER_INACTIVE\n#define JKX_NATIVE_TRIGGER_INACTIVE\n"
-					   "scriptEvent float jkxSetTriggerInactive( float inactive );\n#endif\n"
-					   "#ifndef JKX_MOVER_LOCK\n#define JKX_MOVER_LOCK\nscriptEvent void lock( float state );\n#endif\n"
-					   "#ifndef JKX_NATIVE_ACTOR_SET_EVENT\n#define JKX_NATIVE_ACTOR_SET_EVENT\n"
-					   "scriptEvent float setNamedEnemy( string target );\n"
-					   "scriptEvent float jkxSetActor( string field, float value );\n"
-					   "scriptEvent float jkxFacingDone();\n"
-					   "void jkxIcarusWaitFacing( entity owner ) {\n"
-					   "\twhile ( !!owner ) {\n\t\tif ( owner.jkxFacingDone() ) { return; }\n"
-					   "\t\tsys.waitFrame();\n\t}\n}\n"
-					   "scriptEvent float setNamedLeader( string target );\n"
-					   "scriptEvent float jkxGetArmor();\n#endif\n"
-					   "#ifndef JKX_NATIVE_TELEPORT\n#define JKX_NATIVE_TELEPORT\n"
-					   "scriptEvent float jkxTryTeleport( vector dest );\n"
-					   "float jkxIcarusTeleport( entity owner, vector dest ) {\n"
-					   "\tfloat moved = owner.jkxTryTeleport( dest );\n"
-					   "\twhile ( moved == 0 ) {\n"
-					   "\t\tsys.wait( 0.1 );\n\t\tif ( !owner ) { return 0; }\n"
-					   "\t\tmoved = owner.jkxTryTeleport( dest );\n\t}\n"
-					   "\treturn moved > 0;\n}\n#endif\n"
-					   "#ifndef JKX_NATIVE_FIND_TAG\n#define JKX_NATIVE_FIND_TAG\n"
-					   "scriptEvent entity jkxFindTag( string tag );\n#endif\n"
-					   "#ifndef JKX_NATIVE_TAGGED_ORIGIN\n#define JKX_NATIVE_TAGGED_ORIGIN\n"
-					   "scriptEvent float jkxCompareActorValues( string left, float comparison, string right );\n"
-					   "scriptEvent float jkxSetScriptActorValue( string field, float value );\n"
-					   "scriptEvent void jkxCopyScriptOrigin( string target );\n"
-					   "scriptEvent void jkxSetScriptFullName( string value );\n"
-					   "scriptEvent void jkxSetScriptAngles( vector angles );\n"
-					   "scriptEvent void jkxSetScriptOrigin( vector origin );\n"
-					   "scriptEvent void jkxSetSaberOrigin( vector origin );\n"
-					   "void jkxIcarusSetAngles( entity owner, vector angles ) {\n"
-					   "\towner.jkxSetScriptAngles( angles );\n}\n"
-					   "float jkxIcarusTagAngles( entity owner, string tag ) {\n"
-					   "\tentity marker = sys.jkxFindTag( tag );\n"
-					   "\tif ( !owner || !marker ) { return 0; }\n"
-					   "\tjkxIcarusSetAngles( owner, marker.getAngles() );\n\treturn 1;\n}\n"
-					   "float jkxIcarusSetTaggedOrigin( entity owner, string tag ) {\n"
-					   "\tentity marker = sys.jkxFindTag( tag );\n"
-					   "\tif ( !owner || !marker ) {\n"
-					   "\t\tsys.println( \"JKX_TAGGED_ORIGIN_INVALID: \" + tag );\n"
-					   "\t\treturn 0;\n\t}\n"
-					   "\towner.jkxSetScriptOrigin( marker.getOrigin() );\n"
-					   "\treturn 1;\n}\n#endif\n"
-					   "#ifndef JKX_NATIVE_ANIM_EVENT\n#define JKX_NATIVE_ANIM_EVENT\n"
-					   "scriptEvent float playBodyAnim( string clip );\n"
-					   "scriptEvent float jkxPlayUpperAnim( string clip );\n"
-					   "scriptEvent float jkxPlayLowerAnim( string clip );\n"
-					   "scriptEvent float jkxHoldAnim();\n"
-					   "scriptEvent float jkxHoldUpperAnim();\n"
-					   "scriptEvent float scriptedDone();\n"
-					   "void jkxIcarusPlayAndHold( entity actor, string clip ) {\n"
-					   "\tif ( !actor || !actor.playBodyAnim( clip ) ) { return; }\n"
-					   "\twhile ( !!actor && ( actor.getFloatKey( \"anim_hold_until\" ) || actor.getFloatKey( "
-					   "\"anim_hold_legs_until\" ) ) ) { sys.waitFrame(); }\n"
-					   "\tif ( !!actor ) { actor.jkxHoldAnim(); }\n"
-					   "}\n#endif\n"
-					   "#ifndef JKX_NATIVE_LOOK_TARGET_EVENT\n#define JKX_NATIVE_LOOK_TARGET_EVENT\n"
-					   "scriptEvent float jkxLookTarget( string target );\n"
-					   "scriptEvent float jkxViewTarget( string target );\n"
-					   "scriptEvent float jkxSetViewEntity( string target );\n"
-					   "scriptEvent float jkxWatchTarget( string target );\n#endif\n"
-					   "#ifndef JKX_NATIVE_OBJECTIVE_EVENT\n#define JKX_NATIVE_OBJECTIVE_EVENT\n"
-					   "scriptEvent float jkxObjective( string id, float action );\n#endif\n"
-					   "#ifndef JKX_NATIVE_SOLIDITY_EVENT\n#define JKX_NATIVE_SOLIDITY_EVENT\n"
-					   "scriptEvent float jkxSetInvisible( float invisible );\n"
-					   "scriptEvent float jkxTrySolid();\n#endif\n#ifndef JKX_NATIVE_RETRY_SOLID_EVENT\n#define "
-					   "JKX_NATIVE_RETRY_SOLID_EVENT\nscriptEvent float jkxRetrySolid();\n#endif\n"
-					   "#ifndef JKX_NATIVE_BRUSH_FRAME_EVENT\n#define JKX_NATIVE_BRUSH_FRAME_EVENT\n"
-					   "scriptEvent float jkxSetBrushFrame( float setMode, float value );\n"
-					   "scriptEvent float jkxMakeNonSolid();\n"
-					   "scriptEvent float jkxSetBrushVisible( float value );\n#endif\n",
-					   result ) ) {
+	if ( !ScriptWrite(
+			 file,
+			 "#ifndef JKX_NATIVE_SIGNAL_EVENT\n#define JKX_NATIVE_SIGNAL_EVENT\n"
+			 "scriptEvent float jkxScriptSignal( string name, float publish );\n#endif\n"
+			 "#ifndef JKX_NATIVE_CAMERA_EVENTS\n#define JKX_NATIVE_CAMERA_EVENTS\n"
+			 "scriptEvent float jkxGetCount();\n"
+			 "scriptEvent void jkxDamageEntity( float amount );\n"
+			 "scriptEvent void jkxFlushActor();\n"
+			 "scriptEvent float jkxRegisterCinematicSkip( string sourceScript );\n"
+			 "scriptEvent float jkxVideoPlay( string name );\n"
+			 "scriptEvent float jkxVideoFade( string direction, float enabled );\n"
+			 "scriptEvent float jkxCameraCut( string tag );\n"
+			 "scriptEvent float jkxCameraBegin( string tag, float angle );\n"
+			 "scriptEvent float jkxCameraVector( float pan, vector destination, float seconds );\n"
+			 "scriptEvent float jkxCameraMove( string tag, float seconds );\n"
+			 "scriptEvent float jkxCameraPan( string tag, float seconds );\n"
+			 "scriptEvent float jkxCameraZoom( float angle, float seconds );\n"
+			 "scriptEvent float jkxCameraShake( float amplitude, float milliseconds );\n"
+			 "scriptEvent float jkxCameraGroup( entity owner, string group );\n"
+			 "scriptEvent float jkxCameraFollow( string group, float speed, float initialLerp );\n"
+			 "scriptEvent float jkxCameraFollowOffset( float offset );\n"
+			 "scriptEvent float jkxCameraTrack( string corner, float speed, float initialLerp );\n#endif\n"
+			 "#ifndef JKX_NATIVE_LOOP_SOUND_EVENT\n#define JKX_NATIVE_LOOP_SOUND_EVENT\n"
+			 "scriptEvent float jkxLoopSound( string sample );\n#endif\n"
+			 "#ifndef JKX_NATIVE_USE_EVENT\n#define JKX_NATIVE_USE_EVENT\n"
+			 "scriptEvent void useNamedTarget( string target, string source );\n#endif\n"
+			 "#ifndef JKX_NATIVE_MOVER_EVENT\n#define JKX_NATIVE_MOVER_EVENT\n"
+			 "scriptEvent float jkxMoveToTag( string tag, float seconds );\n"
+			 "scriptEvent float jkxLerpMover( vector origin, vector milliDegrees, float useAngles, float seconds "
+			 ");\nscriptEvent float jkxRotateMover( vector milliDegrees, float seconds );\n"
+			 "scriptEvent float jkxSetMoverZOffset( float offset );\n"
+			 "scriptEvent float jkxMoveToTagZeroAngles( string tag, float seconds );\n"
+			 "scriptEvent float jkxMoveToTagParameter( float parameter, float seconds );\n"
+			 "scriptEvent float jkxStartNamedRoff( string path );\nscriptEvent float jkxStartRoff( float clip );\n"
+			 "scriptEvent float jkxRoffStatus( float token );\n"
+			 "scriptEvent float jkxCrystalProperty( float property, float value );\n#endif\n"
+			 "#ifndef JKX_NATIVE_CINEMATIC_HAND_PROP_EVENT\n#define JKX_NATIVE_CINEMATIC_HAND_PROP_EVENT\n"
+			 "scriptEvent float jkxCinematicHandProp( float hand, string prop );\n#endif\n"
+			 "#ifndef JKX_NATIVE_USE_SCRIPT_EVENT\n#define JKX_NATIVE_USE_SCRIPT_EVENT\n"
+			 "scriptEvent float jkxSetUseScript( float selection );\n#endif\n"
+			 "#ifndef JKX_NATIVE_SCRIPT_FIELD_EVENT\n#define JKX_NATIVE_SCRIPT_FIELD_EVENT\n"
+			 "scriptEvent float jkxSetScriptField( string field, string value );\n#endif\n"
+			 "#ifndef JKX_NATIVE_REMOVE_EVENT\n#define JKX_NATIVE_REMOVE_EVENT\n"
+			 "scriptEvent void removeNamedTarget( string target, string source );\n#endif\n"
+			 "#ifndef JKX_NATIVE_KILL_EVENT\n#define JKX_NATIVE_KILL_EVENT\n"
+			 "scriptEvent void jkxKill( string target, string source );\n"
+			 "scriptEvent void jkxCleanDamagingEnts();\n#endif\n"
+			 "#ifndef JKX_NATIVE_EXPRESSION_EVENTS\n#define JKX_NATIVE_EXPRESSION_EVENTS\n"
+			 "scriptEvent float jkxIcarusFloat( float value );\n"
+			 "scriptEvent float jkxSetScriptParm( float slot, string value );\n"
+			 "scriptEvent float jkxTextVar( string name, float operation, string value );\n"
+			 "scriptEvent float jkxTestTextVar( string name, float kind, string literal );\n"
+			 "scriptEvent string jkxGetTextVar( string name, float kind );\n#endif\n"
+			 "#ifndef JKX_NATIVE_FLOAT_VAR_EVENT\n#define JKX_NATIVE_FLOAT_VAR_EVENT\n"
+			 "scriptEvent float jkxFloatVar( string name, float operation, float value );\n"
+			 "scriptEvent float jkxGetFloatVar( string name );\n"
+			 "scriptEvent float jkxWaitForParm( float slot );\n"
+			 "scriptEvent float jkxTestFloatVar( string name, float comparison, float value );\n#endif\n"
+			 "#ifndef JKX_NATIVE_LOCATION_EVENT\n#define JKX_NATIVE_LOCATION_EVENT\n"
+			 "scriptEvent string jkxGetLocation();\n#endif\n"
+			 "#ifndef JKX_NATIVE_MATCH_LOCATION\n#define JKX_NATIVE_MATCH_LOCATION\n"
+			 "scriptEvent float jkxMatchLocation( string label );\n"
+			 "float jkxIcarusWaitLocation( entity owner, string label ) {\n"
+			 "\tif ( !owner ) { return 0; }\n"
+			 "\tif ( owner.jkxMatchLocation( label ) == 1 ) { return 1; }\n"
+			 "\tfloat request = owner.getFloatKey( \"location_request\" ) + 1;\n"
+			 "\tif ( request > 16777215 ) { request = 1; }\n"
+			 "\towner.setKey( \"location_request\", request );\n"
+			 "\twhile ( !!owner ) {\n"
+			 "\t\tif ( owner.getFloatKey( \"location_request\" ) != request ) { return 1; }\n"
+			 "\t\tif ( owner.jkxMatchLocation( label ) == 1 ) { return 1; }\n"
+			 "\t\tsys.waitFrame();\n\t}\n\treturn 0;\n}\n#endif\n"
+			 "#ifndef JKX_NATIVE_MATCH_ANIM_EVENT\n#define JKX_NATIVE_MATCH_ANIM_EVENT\n"
+			 "scriptEvent float jkxMatchAnimBoth( string clip );\n#endif\n"
+			 "#ifndef JKX_SECURITY_KEY\n#define JKX_SECURITY_KEY\n"
+			 "scriptEvent void jkxSecurityKey( string message );\n#endif\n"
+			 "#ifndef JKX_RAIL_CENTER\n#define JKX_RAIL_CENTER\n"
+			 "scriptEvent void jkxRailCenter( string track, float locked );\n#endif\n"
+			 "#ifndef JKX_NATIVE_TRIGGER_INACTIVE\n#define JKX_NATIVE_TRIGGER_INACTIVE\n"
+			 "scriptEvent float jkxSetTriggerInactive( float inactive );\n#endif\n"
+			 "#ifndef JKX_MOVER_LOCK\n#define JKX_MOVER_LOCK\nscriptEvent void lock( float state );\n#endif\n"
+			 "#ifndef JKX_NATIVE_ACTOR_SET_EVENT\n#define JKX_NATIVE_ACTOR_SET_EVENT\n"
+			 "scriptEvent float setNamedEnemy( string target );\n"
+			 "scriptEvent float jkxSetActor( string field, float value );\n"
+			 "scriptEvent float jkxFacingDone();\n"
+			 "void jkxIcarusWaitFacing( entity owner ) {\n"
+			 "\twhile ( !!owner ) {\n\t\tif ( owner.jkxFacingDone() ) { return; }\n"
+			 "\t\tsys.waitFrame();\n\t}\n}\n"
+			 "scriptEvent float setNamedLeader( string target );\n"
+			 "scriptEvent float jkxGetArmor();\n#endif\n"
+			 "#ifndef JKX_NATIVE_TELEPORT\n#define JKX_NATIVE_TELEPORT\n"
+			 "scriptEvent float jkxTryTeleport( vector dest );\n"
+			 "float jkxIcarusTeleport( entity owner, vector dest ) {\n"
+			 "\tfloat moved = owner.jkxTryTeleport( dest );\n"
+			 "\twhile ( moved == 0 ) {\n"
+			 "\t\tsys.wait( 0.1 );\n\t\tif ( !owner ) { return 0; }\n"
+			 "\t\tmoved = owner.jkxTryTeleport( dest );\n\t}\n"
+			 "\treturn moved > 0;\n}\n#endif\n"
+			 "#ifndef JKX_NATIVE_FIND_TAG\n#define JKX_NATIVE_FIND_TAG\n"
+			 "scriptEvent entity jkxFindTag( string tag );\nscriptEvent entity jkxOwnerTag( entity owner, string tag "
+			 ");\n#endif\n"
+			 "#ifndef JKX_NATIVE_TAGGED_ORIGIN\n#define JKX_NATIVE_TAGGED_ORIGIN\n"
+			 "scriptEvent float jkxCompareActorValues( string left, float comparison, string right );\n"
+			 "scriptEvent float jkxSetScriptActorValue( string field, float value );\n"
+			 "scriptEvent void jkxCopyScriptOrigin( string target );\n"
+			 "scriptEvent void jkxSetScriptFullName( string value );\n"
+			 "scriptEvent void jkxSetScriptAngles( vector angles );\n"
+			 "scriptEvent void jkxSetScriptOrigin( vector origin );\n"
+			 "scriptEvent void jkxSetSaberOrigin( vector origin );\n"
+			 "void jkxIcarusSetAngles( entity owner, vector angles ) {\n"
+			 "\towner.jkxSetScriptAngles( angles );\n}\n"
+			 "float jkxIcarusTagAngles( entity owner, string tag ) {\n"
+			 "\tentity marker = sys.jkxOwnerTag( owner, tag );\n"
+			 "\tif ( !owner || !marker ) { return 0; }\n"
+			 "\tjkxIcarusSetAngles( owner, marker.getAngles() );\n\treturn 1;\n}\n"
+			 "float jkxIcarusSetTaggedOrigin( entity owner, string tag ) {\n"
+			 "\tentity marker = sys.jkxOwnerTag( owner, tag );\n"
+			 "\tif ( !owner || !marker ) {\n"
+			 "\t\tsys.println( \"JKX_TAGGED_ORIGIN_INVALID: \" + tag );\n"
+			 "\t\treturn 0;\n\t}\n"
+			 "\towner.jkxSetScriptOrigin( marker.getOrigin() );\n"
+			 "\treturn 1;\n}\n#endif\n"
+			 "#ifndef JKX_NATIVE_ANIM_EVENT\n#define JKX_NATIVE_ANIM_EVENT\n"
+			 "scriptEvent float playBodyAnim( string clip );\n"
+			 "scriptEvent float jkxPlayUpperAnim( string clip );\n"
+			 "scriptEvent float jkxPlayLowerAnim( string clip );\n"
+			 "scriptEvent float jkxHoldAnim();\n"
+			 "scriptEvent float jkxHoldUpperAnim();\n"
+			 "scriptEvent float scriptedDone();\n"
+			 "void jkxIcarusPlayAndHold( entity actor, string clip ) {\n"
+			 "\tif ( !actor || !actor.playBodyAnim( clip ) ) { return; }\n"
+			 "\twhile ( !!actor && ( actor.getFloatKey( \"anim_hold_until\" ) || actor.getFloatKey( "
+			 "\"anim_hold_legs_until\" ) ) ) { sys.waitFrame(); }\n"
+			 "\tif ( !!actor ) { actor.jkxHoldAnim(); }\n"
+			 "}\n#endif\n"
+			 "#ifndef JKX_NATIVE_LOOK_TARGET_EVENT\n#define JKX_NATIVE_LOOK_TARGET_EVENT\n"
+			 "scriptEvent float jkxLookTarget( string target );\n"
+			 "scriptEvent float jkxViewTarget( string target );\n"
+			 "scriptEvent float jkxSetViewEntity( string target );\n"
+			 "scriptEvent float jkxWatchTarget( string target );\n#endif\n"
+			 "#ifndef JKX_NATIVE_OBJECTIVE_EVENT\n#define JKX_NATIVE_OBJECTIVE_EVENT\n"
+			 "scriptEvent float jkxObjective( string id, float action );\n#endif\n"
+			 "#ifndef JKX_NATIVE_SOLIDITY_EVENT\n#define JKX_NATIVE_SOLIDITY_EVENT\n"
+			 "scriptEvent float jkxSetInvisible( float invisible );\n"
+			 "scriptEvent float jkxTrySolid();\n#endif\n#ifndef JKX_NATIVE_RETRY_SOLID_EVENT\n#define "
+			 "JKX_NATIVE_RETRY_SOLID_EVENT\nscriptEvent float jkxRetrySolid();\n#endif\n"
+			 "#ifndef JKX_NATIVE_BRUSH_FRAME_EVENT\n#define JKX_NATIVE_BRUSH_FRAME_EVENT\n"
+			 "scriptEvent float jkxSetBrushFrame( float setMode, float value );\n"
+			 "scriptEvent float jkxMakeNonSolid();\n"
+			 "scriptEvent float jkxSetBrushVisible( float value );\n#endif\n",
+			 result ) ) {
 		return false;
 	}
 	if ( !ScriptWrite( file,
@@ -4827,6 +4907,13 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 				char line[ 384 ];
 				supported = AttackBehaviorOrder( script, op ) || ActorCallbackKey( script, op ) ||
 							FormatActorCallbackClear( script, op, field, line );
+			} else if ( field && ( AsciiEqual( field, "set_solid" ) || AsciiEqual( field, "set_invisible" ) ) ) {
+				char line[ 384 ];
+				supported = FormatBrushSet( script, op, field, line, false );
+			} else if ( field && ( AsciiEqual( field, "set_anim_both" ) || AsciiEqual( field, "set_anim_upper" ) ||
+								   AsciiEqual( field, "set_anim_lower" ) ) ) {
+				char line[ 384 ];
+				supported = FormatAnimation( script, op, line, false );
 			} else if ( ServerActorField( field ) ) {
 				char line[ 384 ];
 				supported = FormatActorSet( script, op, field, line, false, true );
@@ -4834,6 +4921,11 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 				char literal[ 128 ];
 				supported = ActivationOperand( script, op, field, literal );
 			}
+		} else if ( op.opcode == ID_PLAY ) {
+			supported = ArenaRoffName( script, op ) != NULL;
+		} else if ( op.opcode == ID_MOVE || op.opcode == ID_ROTATE ) {
+			// The body writer checks the literal, tag and parameter encodings.
+			supported = op.memberCount >= 4 && op.memberCount <= 9;
 		} else if ( op.opcode == ID_AFFECT ) {
 			// CollectScriptBlocks checks the mode, receiver and matching end.
 			supported = op.memberCount == 2;
@@ -4874,10 +4966,11 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 				supported = script.ReadMember( op, n, operand );
 				if ( supported && operand.type == ID_GET ) {
 					icarusMember_t name;
-					supported = n + 2 < op.memberCount && script.ReadMember( op, n + 2, name ) && name.Text( ) &&
-								( RegisterName( name.Text( ) ) || ActorScalar( name.Text( ) ) ||
-								  ActorCombatRead( name.Text( ), true ) || AsciiEqual( name.Text( ), "set_fullname" ) ||
-								  AsciiEqual( name.Text( ), "set_count" ) );
+					supported =
+						n + 2 < op.memberCount && script.ReadMember( op, n + 2, name ) && name.Text( ) &&
+						( RegisterName( name.Text( ) ) || ActorScalar( name.Text( ) ) ||
+						  ActorCombatRead( name.Text( ), true ) || AsciiEqual( name.Text( ), "set_anim_both" ) ||
+						  AsciiEqual( name.Text( ), "set_fullname" ) || AsciiEqual( name.Text( ), "set_count" ) );
 				}
 			}
 		}

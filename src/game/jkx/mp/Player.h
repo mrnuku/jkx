@@ -18,6 +18,7 @@
 #include "../jk3mp/Jetpack.h"
 #include "../jk3mp/Cloak.h"
 #include "../jk3mp/Idle.h"
+#include "../jk3mp/ScriptAnimation.h"
 #include "../jk3mp/PowerDuel.h"
 #include "ForcePowers.h"
 #include "ForceEligibility.h"
@@ -240,6 +241,9 @@ public:
 	}
 
 	bool WriteInitialIdlePoseJK3( idBitMsg &msg );
+	bool WriteInitialScriptAnimationJK3MP( idBitMsg &msg );
+	void SendScriptAnimationJK3MP( );
+	void UpdateScriptAnimationJK3MP( );
 	bool WriteInitialDeathPose( idBitMsg &msg );
 	void SeverLimbMP( jkx::hitLoc_t region, const idVec3 &point, const idVec3 &direction );
 	bool WriteInitialLimbMP( idBitMsg &msg ) const;
@@ -822,8 +826,12 @@ private:
 		EVENT_ITEM_FAILURE,
 		EVENT_PRIVATE_DUEL,
 		EVENT_GRAPPLE,
-		EVENT_SABER_HIT
+		EVENT_SABER_HIT,
+		EVENT_SCRIPT_ANIMATION
 	};
+
+	jkx::scriptPoseJK3MP_t scriptPose = { };
+	bool WriteScriptAnimationJK3MP( idBitMsg &msg, bool initial );
 
 	jkx::damageFeedbackMP_t damageFeedback;
 	jkx::painEventMP_t		painEvent;

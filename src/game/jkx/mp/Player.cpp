@@ -16,6 +16,7 @@
 #include "../gamesys/Footstep.h"
 #include "../gamesys/Idle.h"
 #include "../movement/Gait.h"
+#include "../sp/script/ScriptAnimation.h"
 #include "../movement/Slope.h"
 #include "../movement/Impact.h"
 #include "../gamesys/ForceBindings.h"
@@ -830,6 +831,12 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	forcePowerSoundDebounce	  = 0;
 	drainFrame				  = -1;
 	predicted.life			  = nextLife;
+	if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+		jkx::ClearScriptAnimationJK3MP( spawnArgs );
+		if ( !gameLocal.isClient ) {
+			scriptPose = { };
+		}
+	}
 	weaponHand				  = { };
 	idlePose				  = jkx::idlePoseJK3MP_t( );
 	idleHealth				  = 0;
@@ -1172,6 +1179,7 @@ void jkxMultiplayerPlayer::ClearInstanceLimbsJK2MP( idEventQueue &queue ) {
 }
 
 #include "Grapple.inl"
+#include "ScriptAnimation.inl"
 
 void jkxMultiplayerPlayer::SendInstanceStateMP( idPlayer &viewer ) {
 	// Initial connections get their baseline after all peer spawn messages.
@@ -1188,6 +1196,10 @@ void jkxMultiplayerPlayer::SendInstanceStateMP( idPlayer &viewer ) {
 			continue;
 		}
 		jkxMultiplayerPlayer *actor = static_cast<jkxMultiplayerPlayer *>( entity );
+		if ( !( gameLocal.isListenServer && &viewer == gameLocal.GetLocalPlayer( ) ) &&
+			 actor->WriteInitialScriptAnimationJK3MP( msg ) ) {
+			networkSystem->ServerSendReliableMessage( viewer.entityNumber, msg );
+		}
 		if ( !( gameLocal.isListenServer && &viewer == gameLocal.GetLocalPlayer( ) ) &&
 			 actor->WriteInitialEnhancementMP( msg ) ) {
 			networkSystem->ServerSendReliableMessage( viewer.entityNumber, msg );
@@ -1659,6 +1671,22 @@ void jkxMultiplayerPlayer::SendPrivateDuelMP( ) const {
 #include "Pose.inl"
 
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_SCRIPT_ANIMATION ) {
+		if ( gameLocal.isClient && GetGameTitle( ) == jkx::GAME_JK3 &&
+			 msg.GetRemainingReadBits( ) == 8 * scriptAnimationBytes ) {
+			jkx::scriptPoseJK3MP_t next = { };
+			next.life					= msg.ReadLong( );
+			for ( jkx::scriptChannelJK3MP_t &channel : next.channels ) {
+				channel.animation = msg.ReadLong( );
+				channel.start	  = msg.ReadLong( );
+				channel.end		  = msg.ReadLong( );
+			}
+			if ( !msg.IsReadOverflowed( ) && next.Accept( predicted.life, scriptPose.life, time ) ) {
+				scriptPose = next;
+			}
+		}
+		return true;
+	}
 	if ( event == EVENT_GRAPPLE ) {
 		if ( gameLocal.isClient && GetGameTitle( ) == jkx::GAME_JK3 && msg.GetRemainingReadBits( ) == 104 ) {
 			const int life	= msg.ReadLong( );
@@ -2139,6 +2167,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		predictedTurnTime = 0;
 	}
 	if ( life != predicted.life ) {
+		if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
+			jkx::ClearScriptAnimationJK3MP( spawnArgs );
+		}
 		ClearLightning( );
 		inventory.ammoPredictTime = 0;
 		bladeCommandTime		  = 0;

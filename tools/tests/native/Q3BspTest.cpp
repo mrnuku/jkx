@@ -1116,6 +1116,38 @@ static void TestEntities( ) {
 		markers[ i ].sourceEntity = i + 1;
 		Check( !PlayerStartClass( mixedEntities, i + 1, false ), "Duel start leaked into a different variant" );
 	}
+	{
+		mapSettings_t		 motion = arena;
+		idList<flightClip_t> tracks;
+		flightClip_t		 clip = { };
+		clip.name				  = "tracks/elevator";
+		clip.milliseconds		  = 50;
+		clip.frameCount			  = 2;
+		clip.samples[ 2 ][ 0 ]	  = 12.5f;
+		clip.notes.Append( roffNote_t{ 1, "loop reset" } );
+		tracks.Append( clip );
+		motion.arenaRoffs			= &tracks;
+		mapScriptRunner_t tags[ 3 ] = { };
+		motion.scriptRunners		= tags;
+		motion.scriptRunnerCount	= 3;
+		for ( int i = 0; i < 3; ++i ) {
+			tags[ i ].referenceTag = true;
+			tags[ i ].sourceEntity = 70 + i;
+			idStr::Copynz( tags[ i ].targetName, "floor", sizeof( tags[ i ].targetName ) );
+		}
+		idStr::Copynz( tags[ 0 ].tagOwner, "lift", sizeof( tags[ 0 ].tagOwner ) );
+		testFile_t trackMap;
+		Check( WriteCollisionMap( mixedBsp, 0, trackMap, motion, report ), "arena motion export" );
+		trackMap.bytes.Append( 0 );
+		const char *text = reinterpret_cast<const char *>( trackMap.bytes.Ptr( ) );
+		Check( strstr( text, "\"roff_0_name\" \"tracks/elevator\"" ) && strstr( text, "\"roff_0_2_pos\" \"12.5" ) &&
+				   strstr( text, "\"roff_0_1_note0\" \"loop reset\"" ) && strstr( text, "\"roff_0_1_notes\" \"1\"" ),
+			   "world motion bank omitted its name, terminal sample or notes" );
+		Check( strstr( text, "\"ref_tag_name\" \"floor\"\n\"ownername\" \"lift\"\n\"name\" \"q3_ref_owned_70\"" ) &&
+				   strstr( text, "\"name\" \"q3_ref_tag_floor\"" ) &&
+				   strstr( text, "\"name\" \"q3_ref_duplicate_72\"" ),
+			   "source owner or duplicate tag registration lost" );
+	}
 	mapScriptRunner_t changes[ 2 ] = { };
 	mapSettings_t	  activation   = arena;
 	activation.scriptRunners	   = changes;
@@ -8046,7 +8078,7 @@ static void TestIcarusTaggedOrigin( ) {
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( script, "jkxIcarusSetTaggedOrigin( owner, \"jan_in_trouble\" )" ) != NULL &&
 			   strstr( script, "scriptEvent entity jkxFindTag( string tag );" ) != NULL &&
-			   strstr( script, "entity marker = sys.jkxFindTag( tag );" ) != NULL &&
+			   strstr( script, "entity marker = sys.jkxOwnerTag( owner, tag );" ) != NULL &&
 			   strstr( script, "if ( !owner || !marker )" ) != NULL &&
 			   strstr( script, "marker.getFloatKey( \"ref_tag\" )" ) == NULL &&
 			   strstr( script, "owner.jkxSetScriptOrigin( marker.getOrigin() )" ) != NULL,
@@ -9150,6 +9182,18 @@ static void TestRoffClip( ) {
 	Check( ReadRoffClip( data, sizeof( data ), clip ) && clip.frameCount == 2 && clip.milliseconds == 50 &&
 			   clip.samples[ 0 ][ 2 ] == 0.0f && clip.samples[ 1 ][ 2 ] == -4.0f && clip.samples[ 1 ][ 5 ] == 30.0f,
 		   "ROFF lost authored timing, axes, or Raven's terminal hold" );
+	unsigned char noted[ 96 ] = { };
+	memcpy( noted, data, sizeof( data ) );
+	PutInt( noted + 16, 1 );
+	PutInt( noted + 44, 0 );
+	PutInt( noted + 48, 1 );
+	memcpy( noted + 84, "loop\nloop 1", 12 );
+	Check( ReadRoffClip( noted, sizeof( noted ), clip, true ) && clip.notes.Num( ) == 2 && clip.notes[ 1 ].frame == 0 &&
+			   !strcmp( clip.notes[ 1 ].text, "loop 1" ) && clip.samples[ 2 ][ 2 ] == -103.0f,
+		   "Arena ROFF dropped a note or final delta" );
+	Check( !ReadRoffClip( noted, sizeof( noted ) - 1, clip, true ), "Unterminated ROFF note accepted" );
+	PutInt( noted + 48, 2 );
+	Check( !ReadRoffClip( noted, sizeof( noted ), clip, true ), "ROFF note range exceeded table" );
 	Check( !ReadRoffClip( data, sizeof( data ) - 1, clip ), "ROFF accepted truncation" );
 	PutInt( data + 12, 49 );
 	Check( !ReadRoffClip( data, sizeof( data ), clip ), "ROFF accepted a too-short interval" );
@@ -9741,8 +9785,9 @@ static void TestModelPlayback( ) {
 			icarusTranslation_t result;
 			testFile_t			output;
 			Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
-					   WriteIcarusScript( view, "playback", &output, result ) && !ArenaUseScript( view, result ),
-				   "model toggles must be campaign-only" );
+					   WriteIcarusScript( view, "playback", &output, result ) &&
+					   ArenaUseScript( view, result ) == ( academy && mode == 5 ),
+				   "Only Academy loop orders may reach the arena warning callback" );
 			output.bytes.Append( 0 );
 			const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 			const char *on =
@@ -10818,6 +10863,8 @@ int main( int argc, char **argv ) {
 	TestIcarusMovementOrders( );
 	TestIcarusCombatOrders( );
 	TestIcarusEquipmentOrders( );
+	TestIcarusWorldOrders( );
+	TestIcarusFrameJoin( );
 	TestIcarusSecurityKey( );
 	TestIcarusNestedDoorInsert( );
 	TestIcarusActorPatrol( );

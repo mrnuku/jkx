@@ -221,8 +221,9 @@ void idEntity::Event_InsertLoopClear( const char *target, const char *source ) {
 void idEntity::Event_MatchAnimBoth( const char *clip ) {
 	// Raven Q3_GetAnimBoth requires two valid names but returns the legs
 	// when the channels disagree. A failed GET must also fail a != test.
-	idAnimator *body =
-		gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && IsType( idActor::Type ) ? GetAnimator( ) : NULL;
+	const bool actor =
+		gameLocal.isMultiplayer ? IsType( idPlayer::Type ) || IsType( jkxNPC::Type ) : IsType( idActor::Type );
+	idAnimator *body = ScriptReceiver( *this ) && actor ? GetAnimator( ) : NULL;
 	if ( !body || !body->ModelDef( ) ) {
 		idThread::ReturnInt( -1 );
 		return;

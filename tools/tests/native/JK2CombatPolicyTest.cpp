@@ -4348,6 +4348,10 @@ static_assert( jkx::FallCueMP( 15, false, true ) == jkx::fallCueMP_t::Splat );
 static_assert( jkx::FallCueMP( 25, true, true ) == jkx::fallCueMP_t::Object );
 static_assert( jkx::FallCueMP( 26, true, true ) == jkx::fallCueMP_t::Splat );
 
+#include "M8MotionTest.inl"
+#include "M8WorldTest.inl"
+#include "M8AnimationTest.inl"
+
 int main( ) {
 	if ( !CheckSnapshotOwnerMP( ) ) {
 		return 1;

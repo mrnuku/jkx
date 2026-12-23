@@ -596,6 +596,31 @@ void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 	}
 }
 
+static void TriggerRoffJK2MP( const idEntity &trigger, idEntity *activator ) {
+	const char *path = trigger.spawnArgs.GetString( "roffname" );
+	if ( !*path ) {
+		return;
+	}
+	const char *name   = trigger.spawnArgs.GetString( "rofftarget" );
+	idEntity   *target = activator;
+	if ( *name ) {
+		// Outcast picks the first exact non-client match, even if it cannot
+		// play the motion. A missing named target never falls back to the activator.
+		target = NULL;
+		for ( int i = MAX_CLIENTS; i < gameLocal.num_entities; i++ ) {
+			idEntity *candidate = gameLocal.entities[ i ];
+			if ( candidate && candidate->GetInstance( ) == trigger.GetInstance( ) &&
+				 !idStr::Cmp( name, candidate->spawnArgs.GetString( "source_targetname" ) ) ) {
+				target = candidate;
+				break;
+			}
+		}
+	}
+	if ( target && target->GetInstance( ) == trigger.GetInstance( ) && target->IsType( idMover::Type ) ) {
+		static_cast<idMover *>( target )->StartNamedRoff( path );
+	}
+}
+
 void idTrigger_Multi::MultiTriggerRun( idEntity *activator ) {
 	const int			  now		= gameLocal.time;
 	const bool			  outcastMP = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2;
@@ -635,6 +660,12 @@ void idTrigger_Multi::MultiTriggerRun( idEntity *activator ) {
 	}
 	if ( !self.GetEntity( ) ) {
 		return;
+	}
+	if ( outcastMP && !gameLocal.isClient ) {
+		TriggerRoffJK2MP( *this, source.GetEntity( ) );
+		if ( !self.GetEntity( ) ) {
+			return;
+		}
 	}
 	spawnArgs.Delete( "trigger_firing" );
 	const char *sound = spawnArgs.GetString( "snd_trigger" );

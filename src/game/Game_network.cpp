@@ -817,6 +817,9 @@ void idGameLocal::ServerWriteInitialReliableMessages( int clientNum ) {
 			if ( actor->WriteInitialBodyDie( outMsg ) ) {
 				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
 			}
+			if ( actor->WriteInitialScriptAnimationJK3MP( outMsg ) ) {
+				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
+			}
 			if ( actor->WriteInitialEnhancementMP( outMsg ) ) {
 				networkSystem->ServerSendReliableMessage( clientNum, outMsg );
 			}

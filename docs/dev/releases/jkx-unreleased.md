@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Scripted movers can now follow owner-specific tags and play motion cues. Academy multiplayer can issue scripted upper and lower body animations. Reconvert affected maps and use matching client and server builds for player animation events.
+
 - Scripted equipment grants now refill weapons and respect inventory limits. Missed Force throws cost less, and wide casts can cost more. Reconvert scripted maps and refresh Outcast Force audio for the equipment changes.
 
 - Reconvert scripted maps to enable attack callbacks, cleanup of deployed explosives and scripted damage restrictions. Characters now recheck protected targets during queued blaster fire.

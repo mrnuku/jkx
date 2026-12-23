@@ -222,6 +222,29 @@ static bool WriteCampaignNumericParms( mapWriter_t &out, const mapScriptRunner_t
 	return true;
 }
 
+template<int FrameLimit>
+static void WriteRoffTrack( mapWriter_t &out, const roffTrack_t<FrameLimit> &clip, int clipIndex, bool arena ) {
+	AppendRoffNotes( out, clip, clipIndex );
+	if ( arena ) {
+		out.Text( "\"roff_" );
+		out.Integer( clipIndex );
+		out.Text( "_name\" \"" );
+		out.Text( clip.name );
+		out.Text( "\"\n" );
+	}
+	char header[ 96 ];
+	idStr::snPrintf( header, sizeof( header ), "\"roff_%d_frames\" \"%d\"\n\"roff_%d_interval\" \"%d\"\n", clipIndex,
+					 clip.frameCount, clipIndex, clip.milliseconds );
+	out.Text( header );
+	for ( int frame = 0; frame < clip.frameCount + int( arena ); ++frame ) {
+		char key[ 48 ];
+		idStr::snPrintf( key, sizeof( key ), "roff_%d_%d_pos", clipIndex, frame );
+		out.VectorKey( key, clip.samples[ frame ] );
+		idStr::snPrintf( key, sizeof( key ), "roff_%d_%d_ang", clipIndex, frame );
+		out.VectorKey( key, clip.samples[ frame ] + 3 );
+	}
+}
+
 static void WriteMoverRoffs( mapWriter_t &out, const mapScriptRunner_t &runner ) {
 	if ( runner.scriptedRoffs.Num( ) == 0 ) {
 		return;
@@ -235,17 +258,7 @@ static void WriteMoverRoffs( mapWriter_t &out, const mapScriptRunner_t &runner )
 	out.Text( "\"roff_mover\" \"1\"\n" );
 	for ( int clipIndex = 0; clipIndex < runner.scriptedRoffs.Num( ); ++clipIndex ) {
 		const roffClip_t &clip = runner.scriptedRoffs[ clipIndex ];
-		char			  header[ 96 ];
-		idStr::snPrintf( header, sizeof( header ), "\"roff_%d_frames\" \"%d\"\n\"roff_%d_interval\" \"%d\"\n",
-						 clipIndex, clip.frameCount, clipIndex, clip.milliseconds );
-		out.Text( header );
-		for ( int frame = 0; frame < clip.frameCount; ++frame ) {
-			char key[ 48 ];
-			idStr::snPrintf( key, sizeof( key ), "roff_%d_%d_pos", clipIndex, frame );
-			out.VectorKey( key, clip.samples[ frame ] );
-			idStr::snPrintf( key, sizeof( key ), "roff_%d_%d_ang", clipIndex, frame );
-			out.VectorKey( key, clip.samples[ frame ] + 3 );
-		}
+		WriteRoffTrack( out, clip, clipIndex, false );
 	}
 }
 
@@ -508,6 +521,12 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 			out.Text( "\"\n" );
 			out.VectorKey( "hide_angles", angles );
 		}
+	}
+	if ( settings.entities && settings.multiplayerArena && !settings.academyScene &&
+		 ( !WriteTargetString( out, *settings.entities, trigger.sourceEntity, "roffname", "roffname", false ) ||
+		   !WriteTargetString( out, *settings.entities, trigger.sourceEntity, "rofftarget", "rofftarget", false ) ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
 	}
 	if ( trigger.triggerFlags ) {
 		out.Text( "\"source_spawnflags\" \"" );
@@ -3150,6 +3169,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	}
 	mapWriter_t out( file, settings, report );
 	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n" );
+	if ( settings.arenaRoffs ) {
+		for ( int i = 0; i < settings.arenaRoffs->Num( ); ++i ) {
+			WriteRoffTrack( out, ( *settings.arenaRoffs )[ i ], i, true );
+		}
+	}
 	if ( modelIndex == 0 && settings.entities ) {
 		// Opt in only when the converter linked an arena callback.
 		// An unrelated script beside an ordinary arena must never be loaded.
@@ -4319,6 +4343,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n" );
 			}
 			if ( runner.scriptedMover ) {
+				if ( settings.entities &&
+					 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ) {
+					return false;
+				}
 				out.Text( "\"scripted_mover\" \"1\"\n\"cinematic\" \"1\"\n\"source_targetname\" \"" );
 				out.Text( runner.targetName );
 				out.Text( "\"\n\"source_script_targetname\" \"" );
@@ -4620,8 +4648,30 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		if ( runner.referenceTag ) {
 			out.Text( "{\n\"classname\" \"" );
 			out.Text( runner.cameraTag ? "func_cameraview" : "info_map_marker" );
-			out.Text( "\"\n\"name\" \"q3_ref_tag_" );
+			out.Text( "\"\n\"ref_tag_name\" \"" );
 			out.Text( runner.targetName );
+			// Keep the first public alias. Duplicate markers still need distinct native names.
+			bool duplicate = false;
+			for ( int prior = 0; prior < i; ++prior ) {
+				const mapScriptRunner_t &other = settings.scriptRunners[ prior ];
+				if ( other.referenceTag && !other.tagOwner[ 0 ] &&
+					 !idStr::Icmp( runner.targetName, other.targetName ) ) {
+					duplicate = true;
+					break;
+				}
+			}
+			if ( duplicate && !runner.tagOwner[ 0 ] ) {
+				out.Text( "\"\n\"name\" \"q3_ref_duplicate_" );
+				out.Integer( runner.sourceEntity );
+			} else if ( runner.tagOwner[ 0 ] ) {
+				out.Text( "\"\n\"ownername\" \"" );
+				out.Text( runner.tagOwner );
+				out.Text( "\"\n\"name\" \"q3_ref_owned_" );
+				out.Integer( runner.sourceEntity );
+			} else {
+				out.Text( "\"\n\"name\" \"q3_ref_tag_" );
+				out.Text( runner.targetName );
+			}
 			out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"ref_tag\" \"1\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n" );
@@ -4752,6 +4802,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"nopush\" \"1\"\n\"cinematic_crystal\" \"1\"\n\"angle\" \"" );
 				out.Scalar( runner.cinematicCrystalYaw );
 				out.Text( "\"\n" );
+			}
+			if ( settings.entities &&
+				 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ) {
+				return false;
 			}
 			WriteMoverRoffs( out, runner );
 			out.VectorKey( "origin", runner.origin );
@@ -5027,6 +5081,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 							  "\"source_use_script\" \"" );
 					out.Text( runner.sourceScript );
 					out.Text( "\"\n" );
+				}
+				if ( settings.entities &&
+					 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ) {
+					return false;
 				}
 				if ( runner.scriptedRoffs.Num( ) > 0 ) {
 					WriteMoverRoffs( out, runner );

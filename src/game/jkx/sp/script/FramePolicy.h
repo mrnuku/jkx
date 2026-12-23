@@ -27,4 +27,9 @@ constexpr int SetAnimFrame( int frame, int start, int end, int requested ) {
 	return requested >= start ? requested : frame;
 }
 
+// G_Animate releases TID_ANIM_BOTH on the tick *after* reaching the
+// endpoint, even for a loop which immediately wraps to the first frame.
+constexpr bool ModelFramePendingSP( int current, int end, bool advancing ) {
+	return current != end || advancing;
+}
 }

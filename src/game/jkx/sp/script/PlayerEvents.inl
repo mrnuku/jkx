@@ -59,6 +59,18 @@ void idPlayer::Event_HoldUpperAnim( ) {
 }
 
 bool idPlayer::PlayScriptAnimation( const char *clip, bool torso, bool legs ) {
+	if ( gameLocal.isMultiplayer ) {
+		if ( !IsType( jkxMultiplayerPlayer::Type ) || spectating || jkxSaberMoveController::IsPaired( this ) ) {
+			return false;
+		}
+		jkxMultiplayerPlayer &player = *static_cast<jkxMultiplayerPlayer *>( this );
+		if ( !jkx::PlayScriptJK3MP( player, clip, torso, legs, player.RageActiveMP( ),
+									player.ForceSpeedActive( gameLocal.time ) ) ) {
+			return false;
+		}
+		player.SendScriptAnimationJK3MP( );
+		return true;
+	}
 	if ( !IsJK2ForceWorld( ) || health <= 0 || !spawnArgs.GetBool( "player_body" ) || !animator.ModelDef( ) ||
 		 jkxSaberMoveController::IsPaired( this ) ) {
 		return false;
