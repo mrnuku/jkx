@@ -600,7 +600,7 @@ Close a milestone only when each applicable outcome is implemented or has a conc
 | **M12** Objectives | `guilt-deadline`, `key-drop`, `pilot-quota`, `victory-callback`, `prisoner-count`, `failure` | [M12 objectives and consequences](../jkx-mission-source-inventory.md#m12-objectives-and-consequences) covers failure precedence, counters, victory callbacks and key transfer. Check restore during the Vulkan batch. Academy inherited status strings remain partial. |
 | **M13** Progression | `academy-force-ranks`, `selection`, `change-level` | [M13 progression](../jkx-mission-source-inventory.md#m13-mission-selection-and-travel) covers Back, loadouts, summaries and isolated arena travel. Check hub restoration and the Outcast loading report with their session and UI owners. |
 
-**Gameplay gate.** Use the dedicated vehicle arena for both titles, including competing pilots and a mid-action reload. Compare Kejim Post and Yavin1 → Yavin1b for actor orders, dialogue, skip and travel. Exercise later transitions in fixtures where maps are unavailable.
+**Gameplay gate.** [Integrated script qualification](../jkx-mission-source-inventory.md#integrated-script-qualification) tracks the refreshed SP scripts and travel checks. Use the dedicated vehicle arena for both titles, including competing pilots and a mid-action reload. Compare Kejim Post and Yavin1 → Yavin1b for actor orders, dialogue, skip and travel. Exercise later transitions in fixtures where maps are unavailable.
 
 #### Multiplayer
 

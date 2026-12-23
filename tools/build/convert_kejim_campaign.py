@@ -743,7 +743,7 @@ def refresh_staged_script(args, kind: str) -> None:
     command[command.index("scene")] = "scene-script"
     log = native_run(runtime / ("jkx.exe" if os.name == "nt" else "openQ4-client_x64"),
                      runtime, args.q4_basepath.resolve(), profile, ROOT / ".tmp/jkx/runtime-cache",
-                     label, command, args.timeout)
+                     label, command, args.timeout, render_api="vulkan")
     generated = profile / relative
     if f"wrote campaign script maps/{ASSET_NAMESPACE}/{STEMS[kind]}.script" not in log:
         raise RuntimeError("No native script publication receipt")

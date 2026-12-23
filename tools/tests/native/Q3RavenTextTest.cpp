@@ -1,4 +1,5 @@
 #include "src/idlib/precompiled.h"
+#include "src/tools/q3converter/Q3SkipBinding.h"
 #include "src/game/jkx/sp/MissionStats.h"
 #include "src/game/anim/Anim_Library.h"
 #include "src/game/jkx/ai/FullName.h"
@@ -816,6 +817,15 @@ int main( int argc, char **argv ) {
 	TestCampaignItemIndex( );
 	TestSaberProfile( );
 	TestNPCProfile( );
+	idList<skipBinding_t> skips;
+	Check( AddSkipBinding( skips, "201", "intro.ibi", "jk3::icarus_skip_runner_174" ), "published skip" );
+	Check( !AddSkipBinding( skips, "201", "INTRO.ibi", "jk3::icarus_skip_runner_167" ), "ambiguous skip" );
+	Check( !AddSkipBinding( skips, "202", "exit.ibi", "jk3::icarus_skip_runner_174" ), "duplicate skip index" );
+	Check( !AddSkipBinding( skips, "202", "exit.ibi", "jk3::icarus_skip_runner_2147483648" ), "overflowing skip" );
+	Check( ConsumeSkipBinding( skips, 202, "intro.ibi" ) == -1 &&
+			   ConsumeSkipBinding( skips, 201, "intro.ibi" ) == 174 &&
+			   ConsumeSkipBinding( skips, 201, "intro.ibi" ) == -1,
+		   "skip parent and single consumption" );
 	TestMissionTotals( );
 	TestWeaponDamageDefaults( );
 	TestCampaignMessage( );
