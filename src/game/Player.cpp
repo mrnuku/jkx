@@ -4487,6 +4487,10 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 
 	Init();
 	jkx::ResetActorHistorySP( *this );
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::NONE && !spectating ) {
+		// CG_Respawn shows the equipped weapon without delaying the next input.
+		classicSelector.spawnWeaponTime = gameLocal.time + WEAPON_SWITCH_DELAY;
+	}
 
 	// openQ4: a respawn teleports the player, so every position the lag
 	// compensation recorded for them is now a lie about where they can be shot.
@@ -16842,6 +16846,7 @@ void idPlayer::ThinkMatchPaused( int deltaMsec ) {
 		SHIFT_PLAYER_TIME( stepUpTime );
 		SHIFT_PLAYER_TIME( landTime );
 		SHIFT_PLAYER_TIME( weaponSwitchTime );
+		SHIFT_PLAYER_TIME( classicSelector.spawnWeaponTime );
 		weaponSwitch.Shift( deltaMsec );
 		SHIFT_PLAYER_TIME( lastAirDamage );
 		SHIFT_PLAYER_TIME( demoViewAngleTime );

@@ -5866,6 +5866,18 @@ static_assert( !jkx::ClientWorldEffects( true, false, true ) );
 #include "ForceStatsTest.inl"
 #include "WeaponStatsTest.inl"
 #include "D0SessionTest.inl"
+#include "H0ConfigTest.inl"
+#include "H0DisconnectTest.inl"
+
+constexpr bool CheckLocalSoundTransitionsMP( ) {
+	jkx::localSoundsMP_t sounds;
+	return !sounds.Transition( 0, true, false ) && sounds.Transition( 0, true, false ) &&
+		   !sounds.Transition( 1, true, false ) && sounds.Transition( 1, true, false ) &&
+		   !sounds.Transition( 1, false, false ) && !sounds.Transition( 1, true, false ) &&
+		   !sounds.Transition( 1, true, true ) && sounds.Transition( 1, true, false );
+}
+
+static_assert( CheckLocalSoundTransitionsMP( ) );
 #include "JediMercTest.inl"
 #include "ArenaTeamTest.inl"
 #include "ArenaStartTest.inl"

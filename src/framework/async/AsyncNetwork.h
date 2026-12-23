@@ -52,7 +52,6 @@ const int ASYNC_PROTOCOL_VERSION	= ( ASYNC_PROTOCOL_MAJOR << 16 ) + ASYNC_PROTOC
 
 const int MAX_ASYNC_CLIENTS			= 32;
 
-const int MAX_USERCMD_BACKUP		= 256;
 // The wire protocol sends the current command plus at most ten backups.
 // Keep packet work bounded independently of the larger circular history.
 const int MAX_USERCMD_PACKET_COMMANDS = 11;

@@ -3,6 +3,20 @@
 #include "../../mp/match/MatchDeadline.h"
 
 namespace jkx {
+// CG_CheckLocalSounds compares successive views of the same player.
+// Team selection arrives through userinfo independently of health.
+struct localSoundsMP_t {
+	int	 team	= 0;
+	bool active = false;
+
+	constexpr bool Transition( int side, bool playing, bool newLife ) {
+		const bool compare = active && playing && !newLife && team == side;
+		team			   = side;
+		active			   = playing;
+		return compare;
+	}
+};
+
 struct painEventMP_t {
 	int	 time	   = 0;
 	bool direction = false;

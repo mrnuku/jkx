@@ -127,6 +127,7 @@ void idGameLocal::InitAsyncNetwork( void ) {
 	localClientNum = 0; // on a listen server SetLocalUser will set this right
 	realClientTime = 0;
 	clientSnapshotTime = 0;
+	clientSnapshotFrame = -1;
 	isNewFrame = true;
 	clientReplayTics = 0;
 	lastChainReplayTics = 0;
@@ -140,6 +141,7 @@ idGameLocal::ShutdownAsyncNetwork
 ================
 */
 void idGameLocal::ShutdownAsyncNetwork( void ) {
+	clientSnapshotFrame = -1;
 	entityStateAllocator.Shutdown();
 	snapshotAllocator.Shutdown();
 	eventQueue.Shutdown();
@@ -2949,6 +2951,7 @@ bool idGameLocal::ClientReadSnapshot( int clientNum, int snapshotSequence, const
 	}
 
 	// Publish the validated snapshot to the client history
+	clientSnapshotFrame = gameFrame;
 	ResolveMountedUsersMP( mountedGuns );
 	snapshot->next = clientSnapshots[clientNum];
 	clientSnapshots[clientNum] = snapshot;

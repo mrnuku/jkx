@@ -6,6 +6,7 @@
 #include "../jkx/jk3sp/Character.h"
 #include "../jkx/jk3sp/Grab.h"
 #include "../jkx/sp/Score.h"
+#include "../jkx/sp/hud/Datapad.h"
 #include "../jkx/gamesys/CommandSubject.h"
 #include "../jkx/gamesys/ForceBindings.h"
 #include "../jkx/hud/ClassicHud.h"
@@ -1249,6 +1250,10 @@ static bool QueueHoldable( idPlayer *player, int impulse ) {
 }
 
 static void Cmd_AdjustOptics_f( const idCmdArgs &args ) {
+	const bool zoom = !idStr::Icmp( args.Argv( 0 ), "zoom" );
+	if ( zoom && gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
+		return;
+	}
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player && player->IsType( jkxMultiplayerPlayer::Type ) ) {
 		if ( !idStr::Icmp( args.Argv( 0 ), "use_electrobinoculars" ) ) {
@@ -1261,7 +1266,7 @@ static void Cmd_AdjustOptics_f( const idCmdArgs &args ) {
 		return;
 	}
 	idDict	  &state	  = player->spawnArgs;
-	const bool toggle	  = idStr::Icmp( args.Argv( 0 ), "use_electrobinoculars" ) == 0;
+	const bool toggle	  = zoom || !idStr::Icmp( args.Argv( 0 ), "use_electrobinoculars" );
 	const bool increase	  = idStr::Icmp( args.Argv( 0 ), "opticsZoomIn" ) == 0;
 	const bool binoculars = state.GetBool( "binoculars_active" );
 	const bool scoped	  = state.GetBool( "disruptor_zoom" );
@@ -1292,6 +1297,9 @@ static void Cmd_AdjustOptics_f( const idCmdArgs &args ) {
 }
 
 static void Cmd_UseLightAmpGoggles_f( const idCmdArgs &args ) {
+	if ( !idStr::Icmp( args.Argv( 0 ), "la_zoom" ) && gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
+		return;
+	}
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player == NULL || !idPlayer::UsesJediMovementBounds( ) || player->health <= 0 || gameLocal.inCinematic ||
 		 gameLocal.GetCamera( ) != NULL || player->GetPrivateCameraView( ) != NULL || player->IsInVehicle( ) ||
@@ -6761,6 +6769,45 @@ static bool ArenaCommandsMP( ) {
 	return variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP;
 }
 
+static void Cmd_CycleWeapon_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::NONE || !player ) {
+		return;
+	}
+	// Keep selection, spectator cycling and arena prediction on the same usercmd as the wheel.
+	const bool next = !idStr::Icmp( args.Argv( 0 ), "weapnext" );
+	if ( ArenaCommandsMP( ) && ( player->usercmd.buttons & BUTTON_SCORES ) &&
+		 cvarSystem->GetCVarBool( "ui_scoreboardScrolls" ) ) {
+		gameLocal.mpGame.ScrollScoreboard( next ? 1 : -1 );
+		return;
+	}
+	cmdSystem->BufferCommandText( CMD_EXEC_INSERT, next ? "_impulse14\n" : "_impulse15\n" );
+}
+
+static void Cmd_ScrollScores_f( const idCmdArgs &args ) {
+	if ( ArenaCommandsMP( ) ) {
+		gameLocal.mpGame.ScrollScoreboard( !idStr::Icmp( args.Argv( 0 ), "scoresDown" ) ? 1 : -1 );
+	}
+}
+
+static void Cmd_DatapadSelection_f( const idCmdArgs &args ) {
+	idPlayer			  *player = gameLocal.GetLocalPlayer( );
+	const jkx::gameTitle_t title  = gameLocal.CampaignTitle( );
+	if ( title == jkx::TITLE_UNSET || !player || !player->objectiveSystemOpen || !player->objectiveSystem ) {
+		return;
+	}
+	// Raven's datapad selectors are independent of the equipped weapon and active power.
+	// In Academy the Moves list occupies the former inventory tab.
+	const char		*command = args.Argv( 0 );
+	const int		 page	 = !idStr::Icmpn( command, "dpweap", 6 ) ? 1 : !idStr::Icmpn( command, "dpinv", 5 ) ? 2 : 3;
+	idUserInterface &gui	 = *player->objectiveSystem;
+	if ( page != gui.GetStateInt( "datapad_page" ) || ( page == 2 && title == jkx::GAME_JK3 ) ) {
+		return;
+	}
+	const int delta = !idStr::Icmp( command + idStr::Length( command ) - 4, "next" ) ? 1 : -1;
+	jkxDatapad::UpdateDatapadSelection( *player, page, gui.GetStateInt( "datapad_index" ) + delta );
+}
+
 #include "../jkx/mp/AddressFilter.inl"
 
 static int CommandSubjectMP( const char *subject, bool serverConsole ) {
@@ -7447,6 +7494,11 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "invnext", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "select next inventory item" );
 	cmdSystem->AddCommand( "invprev", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "select previous inventory item" );
 	cmdSystem->AddCommand( "invuse", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "use selected inventory item" );
+	const char *const datapadCommands[] = { "dpweapnext", "dpweapprev",	 "dpinvnext",
+											"dpinvprev",  "dpforcenext", "dpforceprev" };
+	for ( const char *command : datapadCommands ) {
+		cmdSystem->AddCommand( command, Cmd_DatapadSelection_f, CMD_FL_GAME, "cycle the active campaign datapad list" );
+	}
 	cmdSystem->AddCommand( "forceNext", Cmd_ForceBinding_f, CMD_FL_GAME, "select the next unlocked JK2 Force power" );
 	cmdSystem->AddCommand( "forcePrev", Cmd_ForceBinding_f, CMD_FL_GAME,
 						   "select the previous unlocked JK2 Force power" );
@@ -7512,6 +7564,8 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "testVRHaptics",			Cmd_TestVRHaptics_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"drives a VR hit from one side or a nearby blast, for headless haptics tests" );
 	cmdSystem->AddCommand( "openq4_launchTestProjectile", Cmd_OpenQ4LaunchTestProjectile_f, CMD_FL_GAME|CMD_FL_CHEAT, "launch a projectile from the player's eye at an entity, for headless tests" );
 	cmdSystem->AddCommand( "use_electrobinoculars", Cmd_AdjustOptics_f, CMD_FL_GAME, "toggle electrobinoculars" );
+	cmdSystem->AddCommand( "zoom", Cmd_AdjustOptics_f, CMD_FL_GAME, "toggle campaign electrobinoculars" );
+	cmdSystem->AddCommand( "la_zoom", Cmd_UseLightAmpGoggles_f, CMD_FL_GAME, "toggle campaign light amplification" );
 	cmdSystem->AddCommand( "opticsZoomIn", Cmd_AdjustOptics_f, CMD_FL_GAME, "increase optical magnification" );
 	cmdSystem->AddCommand( "opticsZoomOut", Cmd_AdjustOptics_f, CMD_FL_GAME, "decrease optical magnification" );
 	cmdSystem->AddCommand( "use_lightamp_goggles", Cmd_UseLightAmpGoggles_f, CMD_FL_GAME,
@@ -7625,6 +7679,10 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "aiDumpState",			Cmd_AIDumpState_f,			CMD_FL_GAME,				"dumps AAS profile and live AI move/tactical state" );
 	cmdSystem->AddCommand( "testDamage",			Cmd_TestDamage_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"tests a damage def", idCmdSystem::ArgCompletion_Decl<DECL_ENTITYDEF> );
 	cmdSystem->AddCommand( "weapon", Cmd_Weapon_f, CMD_FL_GAME, "select a weapon by retail number" );
+	cmdSystem->AddCommand( "weapnext", Cmd_CycleWeapon_f, CMD_FL_GAME, "cycle to the next weapon" );
+	cmdSystem->AddCommand( "weapprev", Cmd_CycleWeapon_f, CMD_FL_GAME, "cycle to the previous weapon" );
+	cmdSystem->AddCommand( "scoresDown", Cmd_ScrollScores_f, CMD_FL_GAME, "scroll the visible arena scoreboard down" );
+	cmdSystem->AddCommand( "scoresUp", Cmd_ScrollScores_f, CMD_FL_GAME, "scroll the visible arena scoreboard up" );
 	cmdSystem->AddCommand( "weaponclean", Cmd_Weapon_f, CMD_FL_GAME,
 						   "select an Academy multiplayer weapon by its native number" );
 	cmdSystem->AddCommand( "weaponSplat",			Cmd_WeaponSplat_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"projects a blood splat on the player weapon" );

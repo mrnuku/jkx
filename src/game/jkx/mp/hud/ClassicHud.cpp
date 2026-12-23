@@ -1,6 +1,7 @@
 #include "../../../Game_local.h"
 #include "ClassicHud.h"
 #include "HudState.h"
+#include "Disconnect.h"
 #include "../ScoreRows.h"
 #include "../../jk2mp/Warmup.h"
 #include "../Player.h"
@@ -19,6 +20,11 @@
 #include "../ForceMenu.h"
 #include "ForceMenu.inl"
 #include "../../jk3mp/hud/SiegeRadar.inl"
+
+// Both releases always send status in team games. Keep the existing JKX
+// overlay enabled by default and let the viewer hide just the teammate rows.
+static idCVar cg_drawTeamOverlay( "cg_drawTeamOverlay", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+								  "Show teammates on the classic arena HUD" );
 
 void jkxClassicMatchHud::DrawRocketLock( idPlayer &view ) {
 	if ( view.weapon && view.weapon->IsType( jkxWeaponRocket::Type ) ) {
@@ -223,7 +229,7 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	Text( hud.GetStateString( "oq4_clock" ), 595, 15, 79, gold, 1.22f );
 	if ( gameLocal.IsTeamGame( ) ) {
 		const float radarHeight = academy ? DrawSiegeRadarJK3MP( view, scale ) : 0;
-		if ( view.team >= 0 && view.team < TEAM_MAX && !view.spectating ) {
+		if ( cg_drawTeamOverlay.GetBool( ) && view.team >= 0 && view.team < TEAM_MAX && !view.spectating ) {
 			const int count = Min( 5, hud.GetStateInt( va( "oq4_ts%d_count", view.team ) ) );
 			for ( int i = 0; i < count; i++ ) {
 				const idStr name   = hud.GetStateString( va( "oq4_ts%d_%d_name", view.team, i ) );
@@ -301,6 +307,15 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	// the graph is off. In the Academy release this was its only job.
 	if ( hud.GetStateBool( "IsLagged" ) ) {
 		Text( common->GetLocalizedString( "#str_981196" ), 320, 116, 430, colorRed, 1.3f );
+		if ( jkx::DisconnectIconMP( gameLocal.time ) ) {
+			const bool		  academyMap = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+			const idMaterial *icon =
+				declManager->FindMaterial( academyMap ? "jk3/classic/net" : "jk2/classic/net", false );
+			if ( icon ) {
+				renderSystem->SetColor( colorWhite );
+				renderSystem->DrawStretchPic( SCREEN_WIDTH - 48, SCREEN_HEIGHT - 48, 48, 48, 0, 0, 1, 1, icon );
+			}
+		}
 	}
 	if ( cg_lagometer.GetBool( ) ) {
 		Text( va( "%d ms   %d%%", hud.GetStateInt( "oq4_ping" ), hud.GetStateInt( "oq4_loss" ) ), 582, 83, 106, cyan );

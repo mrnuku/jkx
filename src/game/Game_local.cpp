@@ -850,6 +850,7 @@ void idGameLocal::Clear( void ) {
 	isTVClient = false;
 	realClientTime = 0;
 	clientSnapshotTime = 0;
+	clientSnapshotFrame		   = -1;
 	isNewFrame = true;
 	inFrameCommandPresentation = false;
 	clientReplayTics = 0;
@@ -2824,6 +2825,7 @@ idGameLocal::LocalMapRestart
 */
 void idGameLocal::LocalMapRestart( int instance ) {
 	int i, latchSpawnCount;
+	clientSnapshotFrame = -1;
 
 	Printf( "----------- Game Map Restart (%s) ------------\n", instance == -1 ? "all instances" : va( "instance %d", instance ) );
 

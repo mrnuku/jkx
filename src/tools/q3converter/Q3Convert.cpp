@@ -28539,17 +28539,18 @@ static bool ExportPlayerAppearances( const char *base, assetSet_t &assets, idStr
 		   PublishArenaDecl( "def/jk3mp_players.def", mappings + bodies + voices, owned );
 }
 
-static bool ExportForceArt( assetSet_t &assets, idStrList &owned, idStr &materials, const idStr &leaf, bool selector ) {
-	const idStr		 source = selector ? "gfx/mp/" + leaf + ".tga" : "gfx/menus/" + leaf + ".jpg";
+static bool ExportArenaHudArt( assetSet_t &assets, idStrList &owned, idStr &materials, const idStr &source, bool additive ) {
+	idStr leaf;
+	source.ExtractFileName( leaf );
 	assetReference_t ref;
 	idList<byte>	 bytes;
 	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 4u * 1024u * 1024u ) ) {
-		common->Warning( "jkxQ3Convert: missing Force allocation art %s", source.c_str( ) );
+		common->Warning( "jkxQ3Convert: missing arena HUD art %s", source.c_str( ) );
 		return false;
 	}
 	idStr path;
 	if ( !SharedSource( source, bytes, "image", path ) ) {
-		path = outputNamespace.Assets( "textures" ) + "classic/" + leaf + ( selector ? ".tga" : ".jpg" );
+		path = outputNamespace.Assets( "textures" ) + "classic/" + leaf;
 	}
 	idFileLocal prior( fileSystem->OpenFileRead( path, false ) );
 	if ( static_cast<idFile *>( prior ) != NULL ) {
@@ -28557,7 +28558,7 @@ static bool ExportForceArt( assetSet_t &assets, idStrList &owned, idStr &materia
 		existing.SetNum( bytes.Num( ) );
 		if ( prior->Length( ) != bytes.Num( ) || prior->Read( existing.Ptr( ), bytes.Num( ) ) != bytes.Num( ) ||
 			 memcmp( existing.Ptr( ), bytes.Ptr( ), bytes.Num( ) ) ) {
-			common->Warning( "jkxQ3Convert: conflicting Force allocation art %s", path.c_str( ) );
+			common->Warning( "jkxQ3Convert: conflicting arena HUD art %s", path.c_str( ) );
 			return false;
 		}
 	} else if ( !PublishGeneratedFile( path, bytes.Ptr( ), bytes.Num( ) ) ) {
@@ -28565,11 +28566,23 @@ static bool ExportForceArt( assetSet_t &assets, idStrList &owned, idStr &materia
 	} else {
 		owned.Append( path );
 	}
+	leaf.StripFileExtension( );
 	materials += outputNamespace.assets;
 	materials += "/classic/" + leaf + "\n{\nnoShadows\n{\n";
-	materials += selector ? "blend blend\n" : "blend add\n";
+	materials += additive ? "blend add\n" : "blend blend\n";
 	materials += "clamp\nmap " + path + "\ncolored\n}\n}\n";
 	return true;
+}
+
+static bool ExportDisconnectIcon( assetSet_t &assets, idStrList &owned ) {
+	idStr materials;
+	return ExportArenaHudArt( assets, owned, materials, "gfx/2d/net.jpg", false ) &&
+		   PublishArenaDecl( outputNamespace.Assets( "materials" ) + "disconnect.mtr", materials, owned );
+}
+
+static bool ExportForceArt( assetSet_t &assets, idStrList &owned, idStr &materials, const idStr &leaf, bool selector ) {
+	const idStr source = selector ? "gfx/mp/" + leaf + ".tga" : "gfx/menus/" + leaf + ".jpg";
+	return ExportArenaHudArt( assets, owned, materials, source, !selector );
 }
 
 static bool ExportForceStars( assetSet_t &assets, idStrList &owned ) {
@@ -28737,6 +28750,7 @@ static bool ExportBotRoster( const char *base, const char *primary ) {
 	roster += definitions;
 	idStrList owned;
 	if ( !profiles.Num( ) || !ExportForceTemplates( assets, prefix, owned ) || !ExportForceStars( assets, owned ) ||
+		 !ExportDisconnectIcon( assets, owned ) ||
 		 ( academy && !ExportPlayerAppearances( base, assets, models, samples, owned, duelSounds, teamSounds ) ) ||
 		 ( !teamSounds.IsEmpty( ) && !PublishArenaDecl( "sound/" + prefix + "_team.sndshd", teamSounds, owned ) ) ||
 		 ( !duelSounds.IsEmpty( ) && !PublishArenaDecl( "sound/" + prefix + "_duel.sndshd", duelSounds, owned ) ) ||

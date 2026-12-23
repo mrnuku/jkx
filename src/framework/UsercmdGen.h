@@ -39,6 +39,8 @@ If you have questions concerning this license or the applicable additional terms
 
 const int USERCMD_HZ			= 60;			// 60 frames per second
 const int USERCMD_MSEC			= 1000 / USERCMD_HZ;
+// Local circular history shared by prediction and its HUD stall check.
+const int MAX_USERCMD_BACKUP	= 256;
 
 
 // usercmd_t->button bits

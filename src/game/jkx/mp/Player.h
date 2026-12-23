@@ -636,11 +636,13 @@ private:
 
 	jkx::triggerPredictionMP_t triggerPrediction;
 	// Remote appearance is client presentation, never part of a replay or snapshot.
-	bool			deferredModel		  = false;
-	bool			queuedModel			  = false;
-	int				modelTeam			  = TEAM_NONE;
+	bool			deferredModel	   = false;
+	bool			queuedModel		   = false;
+	int				modelTeam		   = TEAM_NONE;
+	int				requestedModelTeam = TEAM_NONE;
+	idStr			forcedModelRequest;
 	int				deferredPlayerLoading = 0;
-	jkx::duelTeam_t replicatedDuelTeam = jkx::duelTeam_t::UNASSIGNED;
+	jkx::duelTeam_t replicatedDuelTeam	  = jkx::duelTeam_t::UNASSIGNED;
 	friend class jkxHudState;
 	bool				   hasDetPackPlanted  = false;
 	int					   detPackCommandTime = 0;
@@ -875,6 +877,7 @@ private:
 	jkx::scriptPoseJK3MP_t scriptPose = { };
 	bool WriteScriptAnimationJK3MP( idBitMsg &msg, bool initial );
 
+	jkx::localSoundsMP_t	localSounds;
 	jkx::damageFeedbackMP_t damageFeedback;
 	jkx::painEventMP_t		painEvent;
 	int						localHealthLoss = 0;
