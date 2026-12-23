@@ -108,7 +108,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 7,063 indexed functions under `src/game/jkx/`, 3,761 have an owner or block link. Reverse triage covers 1,631 functions, including 1,223 without those links. 2,079 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 7,067 indexed functions under `src/game/jkx/`, 3,761 have an owner or block link. Reverse triage covers 1,631 functions, including 1,223 without those links. 2,083 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -402,7 +402,7 @@ Of 1,040 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 | JK2SP | 110 | 0 |
 | JK2MP | 18 | 0 |
 | JK3SP | 506 | 0 |
-| JK3MP | 614 | 0 |
+| JK3MP | 609 | 0 |
 | Other | 351 | 0 |
 
 
@@ -410,9 +410,9 @@ Of 1,040 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 2771 explicit mappings · 2657 whole function · 114 partial function · 471 common · 1088 specialized.
 
-10,472 indexed symbols · 119,956 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,472 indexed symbols · 119,964 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-5611 unchanged | 3189 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+5613 unchanged | 3187 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

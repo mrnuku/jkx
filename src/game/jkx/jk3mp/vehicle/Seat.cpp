@@ -62,8 +62,129 @@ bool jkxMount::OwnsSeatMP( const idActor &driver ) const {
 								   player.health > 0, player.spectating );
 }
 
+int jkxMount::BoundRiderCount( ) const {
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || !Fighter( ) ||
+		 !spawnArgs.GetBool( "veh_hideRider" ) ) {
+		return 0;
+	}
+	return idMath::ClampInt( 0, maxPassengers, spawnArgs.GetInt( "veh_maxPassengers" ) );
+}
+
+int jkxMount::ReplicaSeatMP( const idActor &driver ) const {
+	if ( OwnsSeatMP( driver ) ) {
+		return 0;
+	}
+	if ( !pilotSpawnId || gameLocal.GetSpawnId( &driver ) == pilotSpawnId ||
+		 !driver.IsType( jkxMultiplayerPlayer::Type ) || driver.GetInstance( ) != GetInstance( ) ||
+		 driver.health <= 0 || static_cast<const jkxMultiplayerPlayer &>( driver ).spectating ) {
+		return -1;
+	}
+	// Hidden passengers share the same attachment and have no turret.
+	// Only the server needs their order. Never infer pilot authority from a bind.
+	int empty = -1;
+	for ( int i = 1; i < GetNumPositions( ); ++i ) {
+		const rvVehiclePosition *seat = GetPosition( i );
+		if ( seat->GetDriver( ) == &driver ) {
+			return i;
+		}
+		if ( empty < 0 && !seat->IsOccupied( ) ) {
+			empty = i;
+		}
+	}
+	return empty;
+}
+
+int jkxMount::BoardPassengerMP( idActor &driver ) {
+	if ( gameLocal.time < spawnArgs.GetInt( "boardingUntil" ) ) {
+		return -1;
+	}
+	for ( int i = 1; i < GetNumPositions( ); ++i ) {
+		rvVehiclePosition *seat = GetPosition( i );
+		if ( !seat->mDriver.GetSpawnId( ) && seat->SetDriver( &driver ) ) {
+			UpdateDrivers( 1 );
+			// FighterNPC::Board holds the craft for every successful boarding,
+			// including passengers. The same Use press must not eject them.
+			spawnArgs.SetInt( "boardingUntil", gameLocal.time + 1500 );
+			passengerLife[ i - 1 ] = static_cast<jkxMultiplayerPlayer &>( driver ).MountLifeMP( );
+			if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+				gameLocal.Printf( "passenger %d %s driver %s seat=%d\n", gameLocal.time, GetName( ), driver.GetName( ),
+								  i );
+			}
+			return i;
+		}
+	}
+	return -1;
+}
+
+bool jkxMount::PromotePassengerMP( ) {
+	// Academy Eject clears the old pilot command and promotes the first
+	// remaining passenger. Identical binds can move without an exit/entry.
+	int next = 0;
+	for ( int i = 1; i < GetNumPositions( ); ++i ) {
+		rvVehiclePosition	 *from	 = GetPosition( i );
+		jkxMultiplayerPlayer *driver = static_cast<jkxMultiplayerPlayer *>( from->GetDriver( ) );
+		if ( !driver || driver->MountLifeMP( ) != passengerLife[ i - 1 ] || driver->health <= 0 || driver->spectating ||
+			 driver->fl.networkStale || driver->GetInstance( ) != GetInstance( ) ||
+			 driver->GetVehicleController( ).GetVehicle( ) != this ) {
+			continue;
+		}
+		while ( next < i && GetPosition( next )->mDriver.GetSpawnId( ) ) {
+			++next;
+		}
+		if ( next == i ) {
+			++next;
+			continue;
+		}
+		rvVehiclePosition *seat = GetPosition( next );
+		from->mDriver			= NULL;
+		from->fl.inputValid		= false;
+		passengerLife[ i - 1 ]	= 0;
+		seat->mDriver			= driver;
+		seat->mInputCmd			= usercmd_t( );
+		seat->mOldInputCmd		= usercmd_t( );
+		seat->mInputAngles.Zero( );
+		seat->mOldInputAngles.Zero( );
+		seat->mOldInputFlags					  = 0;
+		seat->fl.inputValid						  = false;
+		driver->GetVehicleController( ).mPosition = next;
+		if ( !next ) {
+			pilotSpawnId = gameLocal.GetSpawnId( driver );
+			pilotLife	 = driver->MountLifeMP( );
+			team		 = driver->team;
+			spawnArgs.Delete( "boardingUntil" );
+			spawnArgs.Delete( "rocketTarget" );
+			spawnArgs.Delete( "chargingBank" );
+			if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+				gameLocal.Printf( "promote %d %s driver %s seat=0\n", gameLocal.time, GetName( ), driver->GetName( ) );
+			}
+		} else {
+			passengerLife[ next - 1 ] = driver->MountLifeMP( );
+		}
+		++next;
+	}
+	return pilotSpawnId != 0;
+}
+
 void jkxMount::CheckPilotMP( ) {
-	if ( !pilotSpawnId || GetNumPositions( ) != 1 ) {
+	for ( int i = GetNumPositions( ) - 1; i > 0; --i ) {
+		rvVehiclePosition	 *seat	= GetPosition( i );
+		jkxMultiplayerPlayer *rider = static_cast<jkxMultiplayerPlayer *>( seat->GetDriver( ) );
+		// Life zero is valid. The stale native reference still carries its spawn ID.
+		if ( !rider && seat->mDriver.GetSpawnId( ) ) {
+			seat->mDriver		   = NULL;
+			passengerLife[ i - 1 ] = 0;
+			seat->fl.inputValid	   = false;
+			UpdateDrivers( -1 );
+		} else if ( rider ) {
+			if ( rider->GetVehicleController( ).GetVehicle( ) != this ) {
+				RemoveDriver( i, true );
+			} else if ( passengerLife[ i - 1 ] != rider->MountLifeMP( ) || rider->health <= 0 || rider->spectating ||
+						rider->GetInstance( ) != GetInstance( ) || rider->fl.networkStale ) {
+				rider->ProcessEvent( &AI_PostExitVehicle, true );
+			}
+		}
+	}
+	if ( !pilotSpawnId || GetNumPositions( ) < 1 ) {
 		return;
 	}
 	idActor *driver = GetPosition( 0 )->GetDriver( );
@@ -72,9 +193,13 @@ void jkxMount::CheckPilotMP( ) {
 		pilotSpawnId					= 0;
 		pilotLife						= 0;
 		boardingPose					= 0;
+		GetPosition( 0 )->mDriver		= NULL;
 		GetPosition( 0 )->fl.inputValid = false;
 		if ( drivers ) {
 			UpdateDrivers( -1 );
+		}
+		if ( health > 0 ) {
+			PromotePassengerMP( );
 		}
 		return;
 	}
@@ -86,8 +211,8 @@ void jkxMount::CheckPilotMP( ) {
 }
 
 void jkxMount::ReleaseReplicaMP( ) {
-	if ( gameLocal.isClient && GetNumPositions( ) == 1 ) {
-		idActor *driver = GetPosition( 0 )->GetDriver( );
+	for ( int i = GetNumPositions( ) - 1; gameLocal.isClient && i >= 0; --i ) {
+		idActor *driver = GetPosition( i )->GetDriver( );
 		if ( driver ) {
 			driver->ReleaseMountMP( this );
 		}
@@ -250,7 +375,7 @@ void jkxMount::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 void jkxMount::PredictMountJK3MP( ) {
 	const bool walker  = ArenaWalker( *this );
 	const bool fighter = Fighter( );
-	if ( !gameLocal.isClient || ( !walker && !fighter && !ArenaGroundMount( ) ) || GetNumPositions( ) != 1 ||
+	if ( !gameLocal.isClient || ( !walker && !fighter && !ArenaGroundMount( ) ) || GetNumPositions( ) < 1 ||
 		 health <= 0 || IsFrozen( ) || !IsMovementEnabled( ) || vfl.scripted ||
 		 gameLocal.time < spawnArgs.GetInt( "boardingUntil" ) ) {
 		return;
@@ -279,7 +404,7 @@ void jkxMount::PredictMountJK3MP( ) {
 void jkxMount::ClientPredictionThink( ) {
 	// rvVehicleAnimated normally calls Think on clients. Never replay
 	// pilot orders, projectile creation or collision damage on a replica.
-	if ( GetNumPositions( ) != 1 || fl.networkStale ) {
+	if ( GetNumPositions( ) < 1 || fl.networkStale ) {
 		return;
 	}
 	idActor *previous = GetPosition( 0 )->GetDriver( );

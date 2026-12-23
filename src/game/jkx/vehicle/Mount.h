@@ -14,6 +14,8 @@ public:
 	void PredictMountJK3MP( );
 	void ThinkMatchPaused( int deltaMsec ) override;
 	bool OwnsSeatMP( const idActor &driver ) const;
+	int ReplicaSeatMP( const idActor &driver ) const;
+	int BoundRiderCount( ) const override;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	void ClientPredictionThink( ) override;
@@ -68,6 +70,10 @@ private:
 	bool CollideJK3MP( const trace_t &collision, const idVec3 &velocity );
 	void ReleaseReplicaMP( );
 	void CheckPilotMP( );
+	static constexpr int maxPassengers					= 10;
+	int					 passengerLife[ maxPassengers ] = { };
+	int BoardPassengerMP( idActor &driver );
+	bool PromotePassengerMP( );
 	int			   boardingPose	 = 0;
 	int			   boardingStart = 0;
 	int			   pilotSpawnId	 = 0;

@@ -358,7 +358,8 @@ void rvVehicle::SetPositions ( void ) {
 	}
 
 	// Initialize the positions
-	positions.SetNum ( positionCount );
+	const int riders = BoundRiderCount( );
+	positions.SetNum( positionCount + riders );
 
 	// Initialize all of the positions
 	index = 0;
@@ -373,8 +374,13 @@ void rvVehicle::SetPositions ( void ) {
 		}
 		
 		// Initialize the position
-		positions[index++].Init ( this, *dict );					
-				
+		positions[ index++ ].Init( this, *dict );
+		if ( index == 1 ) {
+			for ( int i = 0; i < riders; ++i ) {
+				positions[ positionCount + i ].Init( this, *dict );
+			}
+		}
+
 		kv = spawnArgs.MatchPrefix( "def_position", kv );
 	}		
 }
@@ -475,7 +481,8 @@ rvVehicle::WriteToSnapshot
 void rvVehicle::WriteToSnapshot ( idBitMsgDelta &msg ) const {
 	int i;
 	// TODO: Check that this conditional write to delta message is OK
-	for ( i = 0; i < positions.Num(); i ++ ) {
+	const int count = positions.Num( ) - BoundRiderCount( );
+	for ( i = 0; i < count; ++i ) {
 		positions[i].WriteToSnapshot ( msg );
 	}
 }
@@ -487,7 +494,8 @@ rvVehicle::ReadFromSnapshot
 */
 void rvVehicle::ReadFromSnapshot ( const idBitMsgDelta &msg ) {
 	int i;
-	for ( i = 0; i < positions.Num(); i ++ ) {
+	const int count = positions.Num( ) - BoundRiderCount( );
+	for ( i = 0; i < count; ++i ) {
 		positions[i].ReadFromSnapshot ( msg );
 	}
 }

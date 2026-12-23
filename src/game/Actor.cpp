@@ -4239,11 +4239,17 @@ const char *idActor::GetDamageGroup( int location ) {
 
 void idActor::ReleaseMountMP( rvVehicle *mount ) {
 	if ( !gameLocal.isClient || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || !mount ||
-		 !mount->IsType( jkxMount::Type ) || mount->GetNumPositions( ) != 1 ||
-		 vehicleController.GetVehicle( ) != mount ) {
+		 !mount->IsType( jkxMount::Type ) || vehicleController.GetVehicle( ) != mount ) {
 		return;
 	}
-	vehicleController.SetMountReplica( *mount, NULL );
+	const int position = vehicleController.GetPosition( );
+	if ( position >= 0 && position < mount->GetNumPositions( ) &&
+		 mount->GetPosition( position )->GetDriver( ) == this ) {
+		vehicleController.SetMountReplica( *mount, NULL, position );
+	} else {
+		vehicleController.mVehicle	= NULL;
+		vehicleController.mPosition = 0;
+	}
 	if ( hiddenByMountMP ) {
 		hiddenByMountMP = false;
 		if ( !fl.networkStale && !( IsType( idPlayer::Type ) && static_cast<idPlayer *>( this )->spectating ) ) {
@@ -4262,21 +4268,22 @@ void idActor::ResolveMountMP( ) {
 	}
 	idEntity *master = GetBindMaster( );
 	jkxMount *mount	 = master && master->IsType( jkxMount::Type ) ? static_cast<jkxMount *>( master ) : NULL;
-	if ( !mount || fl.networkStale || mount->fl.networkStale || mount->GetInstance( ) != GetInstance( ) ||
-		 mount->GetNumPositions( ) != 1 || !mount->GetPosition( 0 )->fl.bindDriver || GetBindBody( ) != -1 ||
-		 GetBindJoint( ) != mount->GetPosition( 0 )->mDriverJoint || !mount->OwnsSeatMP( *this ) ) {
+	const int position = mount ? mount->ReplicaSeatMP( *this ) : -1;
+	if ( position < 0 || fl.networkStale || mount->fl.networkStale || mount->GetInstance( ) != GetInstance( ) ||
+		 !mount->GetPosition( position )->fl.bindDriver || GetBindBody( ) != -1 ||
+		 GetBindJoint( ) != mount->GetPosition( position )->mDriverJoint ) {
 		ReleaseMountMP( previous );
 		return;
 	}
-	if ( previous != mount ) {
+	if ( previous != mount || vehicleController.GetPosition( ) != position ) {
 		ReleaseMountMP( previous );
 	}
-	idActor *oldDriver = mount->GetPosition( 0 )->GetDriver( );
+	idActor *oldDriver = mount->GetPosition( position )->GetDriver( );
 	if ( oldDriver && oldDriver != this ) {
 		oldDriver->ReleaseMountMP( mount );
 	}
-	vehicleController.SetMountReplica( *mount, this );
-	if ( !mount->GetPosition( 0 )->fl.driverVisible && !IsHidden( ) ) {
+	vehicleController.SetMountReplica( *mount, this, position );
+	if ( !mount->GetPosition( position )->fl.driverVisible && !IsHidden( ) ) {
 		hiddenByMountMP = true;
 		Hide( );
 	}

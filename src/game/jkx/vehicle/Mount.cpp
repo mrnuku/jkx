@@ -58,7 +58,7 @@ void jkxMount::Spawn( ) {
 	const bool				 legacy	 = spawnArgs.GetBool( "legacy_walker" );
 	const bool arena = variant == jkx::gameVariant_t::JK3MP && gameLocal.GameVariant( ) == variant && !legacy;
 	if ( ( !arena && variant != jkx::gameVariant_t::JK3SP && !( legacy && variant == jkx::gameVariant_t::JK2SP ) ) ||
-		 GetNumPositions( ) != 1 || !spawnArgs.FindKey( "veh_type" ) ) {
+		 GetNumPositions( ) != 1 + BoundRiderCount( ) || !spawnArgs.FindKey( "veh_type" ) ) {
 		gameLocal.Warning( "Invalid mount %s", GetName( ) );
 		PostEventMS( &EV_Remove, 0 );
 		return;
@@ -175,7 +175,7 @@ void jkxMount::SetWalkerHatch( bool open ) {
 }
 
 bool jkxMount::FindClearExitPoint( int pos, idVec3 &origin, idMat3 &axis ) const {
-	if ( pos == 0 && ( ConfiguredWalker( ) || Fighter( ) ) ) {
+	if ( ( pos == 0 && ConfiguredWalker( ) ) || Fighter( ) ) {
 		const rvVehiclePosition *seat  = GetPosition( pos );
 		const idActor			*pilot = seat ? seat->GetDriver( ) : NULL;
 		if ( !pilot ) {
@@ -192,6 +192,20 @@ bool jkxMount::FindClearExitPoint( int pos, idVec3 &origin, idMat3 &axis ) const
 		axis = idAngles( 0, viewAngles.yaw, 0 ).ToMat3( );
 		// Rear is first for Use. Raven's bottom case supplies no vector.
 		const idVec3 directions[] = { -axis[ 0 ], axis[ 2 ], axis[ 1 ], -axis[ 1 ], axis[ 0 ] };
+		// Hidden passengers share the pilot origin. Ignore only the other
+		// seated bodies during the sweep, never the hull at the destination.
+		idStaticList<idClipModel *, maxPassengers> occupants;
+		for ( int i = 0; i < GetNumPositions( ); ++i ) {
+			const idActor *other = GetPosition( i )->GetDriver( );
+			if ( other && i != pos ) {
+				idClipModel *clip = other->GetPhysics( )->GetClipModel( );
+				if ( clip && clip->IsEnabled( ) ) {
+					occupants.Append( clip );
+					clip->Disable( );
+				}
+			}
+		}
+		bool clear = false;
 		for ( const idVec3 &direction : directions ) {
 			const idVec3 end = start + direction * ( ( radius + rider ) * ( Fighter( ) ? 1.0f : 1.2f ) );
 			trace_t		 trace;
@@ -200,10 +214,14 @@ bool jkxMount::FindClearExitPoint( int pos, idVec3 &origin, idMat3 &axis ) const
 			if ( trace.fraction == 1.0f &&
 				 !gameLocal.Contents( pilot, end, body->GetClipModel( ), mat3_identity, MASK_PLAYERSOLID, pilot ) ) {
 				origin = end;
-				return true;
+				clear  = true;
+				break;
 			}
 		}
-		return false;
+		for ( int i = 0; i < occupants.Num( ); ++i ) {
+			occupants[ i ]->Enable( );
+		}
+		return clear;
 	}
 	if ( !spawnArgs.GetBool( "legacy_walker" ) || pos != 0 ) {
 		return rvVehicleAnimated::FindClearExitPoint( pos, origin, axis );
@@ -238,8 +256,11 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 	if ( spawnArgs.GetBool( "autonomous" ) ||
 		 !jkx::CanBoardDriverSeat( position, driver && !driver->IsInVehicle( ), driver ? driver->health : 0, health,
 								   IsLocked( ) || spawnArgs.GetBool( "inactive" ) ) ||
-		 IsFrozen( ) || GetPosition( 0 )->IsOccupied( ) || vfl.scripted ) {
+		 IsFrozen( ) || vfl.scripted ) {
 		return -1;
+	}
+	if ( GetPosition( 0 )->IsOccupied( ) ) {
+		return gameLocal.isMultiplayer && GetNumPositions( ) > 1 ? BoardPassengerMP( *driver ) : -1;
 	}
 	if ( spawnArgs.GetBool( "legacy_walker" ) ) {
 		const bool				player = driver->IsType( idPlayer::Type );
@@ -334,6 +355,14 @@ static jkxWeaponSaber *RiderSaber( idActor *driver ) {
 }
 
 bool jkxMount::RemoveDriver( int position, bool force ) {
+	if ( position > 0 && gameLocal.isMultiplayer ) {
+		if ( position >= GetNumPositions( ) || !rvVehicleAnimated::RemoveDriver( position, force ) ) {
+			return false;
+		}
+		passengerLife[ position - 1 ] = 0;
+		spawnArgs.SetInt( "reboardAfter", gameLocal.time + 1000 );
+		return true;
+	}
 	jkxWeaponSaber *saber = spawnArgs.GetBool( "riderSaber" ) ? RiderSaber( GetPosition( 0 )->GetDriver( ) ) : NULL;
 	idActor		   *previous = GetPosition( 0 )->GetDriver( );
 	const bool		legacy	 = spawnArgs.GetBool( "legacy_walker" );
@@ -364,6 +393,12 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	if ( previous ) {
 		previous->CancelEvents( &AI_ExitVehicle );
 		previous->CancelEvents( &AI_PostExitVehicle );
+	}
+	if ( gameLocal.isMultiplayer && GetNumPositions( ) > 1 && health > 0 && PromotePassengerMP( ) ) {
+		if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+			gameLocal.Printf( "mount %d %s released force=%d\n", gameLocal.time, GetName( ), force );
+		}
+		return true;
 	}
 	if ( previous && previous->IsType( jkxNPC::Type ) && previous->spawnArgs.FindKey( "pilotSide" ) ) {
 		static_cast<jkxNPC *>( previous )->FinishPilotSidearm( );
@@ -1311,14 +1346,17 @@ void jkxMount::Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int d
 		gameLocal.isMultiplayer ? static_cast<idEntity *>( gameLocal.world ) : gameLocal.GetLocalPlayer( );
 	if ( !spawnArgs.GetBool( "legacy_walker" ) ) {
 		// Destruction must finish the exit before rvVehicle::Killed visits the seat.
-		idActor *driver = GetPosition( 0 )->GetDriver( );
-		if ( driver ) {
+		for ( int i = GetNumPositions( ) - 1; i >= 0; --i ) {
+			idActor *driver = GetPosition( i )->GetDriver( );
+			if ( !driver ) {
+				continue;
+			}
 			OnExit( );
 			driver->CancelEvents( &AI_PostExitVehicle );
 			driver->ProcessEvent( &AI_PostExitVehicle, true );
 			// EjectAll uses campaign player or arena world credit. If the
 			// forced exit failed, native destruction still owns that seat.
-			if ( !HasDrivers( ) && spawnArgs.GetBool( "veh_killRiderOnDeath" ) ) {
+			if ( !GetPosition( i )->IsOccupied( ) && spawnArgs.GetBool( "veh_killRiderOnDeath" ) ) {
 				driver->StopSound( SND_CHANNEL_VOICE, false );
 				driver->Damage( credit, credit, vec3_origin, "damage_mount_suicide", 1.0f, INVALID_JOINT );
 			}

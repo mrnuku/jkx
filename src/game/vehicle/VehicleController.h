@@ -53,7 +53,8 @@ public:
 
 protected:
 	friend class idActor;
-	void SetMountReplica( rvVehicle &mount, idActor *driver );
+	friend class jkxMount;
+	void SetMountReplica( rvVehicle &mount, idActor *driver, int position );
 
 	idEntityPtr<rvVehicle>	mVehicle;
 	int						mPosition;
