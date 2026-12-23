@@ -12766,8 +12766,9 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 	if ( !assets.List( "scripts", ".arena", files ) ) {
 		return false;
 	}
-	if ( assets.Find( "scripts/arenas.txt", source ) ) {
-		files.Append( source );
+	// Outcast loads the master list first. Academy only scans .arena files.
+	if ( !outputNamespace.academy && assets.Find( "scripts/arenas.txt", source ) ) {
+		files.Insert( source, 0 );
 	}
 	idList<unsigned char> data;
 	for ( int i = 0; i < files.Num( ); i++ ) {
@@ -12830,7 +12831,8 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 
 #include "Q3Submaps.inl"
 
-static bool PublishArenaDecl( const idStr &path, const idStr &text, idStrList &owned ) {
+static bool PublishArenaDecl( const idStr &path, const idStr &text, idStrList &owned,
+							  const char *rotationKeys = NULL ) {
 	{
 		idFileLocal existing( fileSystem->OpenFileRead( path, false ) );
 		if ( static_cast<idFile *>( existing ) != NULL ) {
@@ -12841,11 +12843,14 @@ static bool PublishArenaDecl( const idStr &path, const idStr &text, idStrList &o
 				 !memcmp( contents.Ptr( ), text.c_str( ), text.Length( ) ) ) {
 				return true;
 			}
-			// Accept an older generated body only when the channels are the
-			// entire difference. Never replace a custom skin or voice mapping.
+			// Upgrade only an exact older generated body. Never replace
+			// custom map settings, skins or voice mappings.
 			idStr previous;
-			if ( path == "def/jk3mp_players.def" || path == "def/jk3mp_models.def" ||
-				 path == "def/jk3mp_team_models.def" ) {
+			if ( rotationKeys ) {
+				previous = text;
+				previous.Replace( rotationKeys, "" );
+			} else if ( path == "def/jk3mp_players.def" || path == "def/jk3mp_models.def" ||
+						path == "def/jk3mp_team_models.def" ) {
 				previous = text;
 				previous.Replace(
 					playerChannels,
@@ -13111,6 +13116,9 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 	const idStr prefix = idStr( auditOnly ? "q3convert/" : "def/" ) + outputNamespace.maps + "_";
 	idStr		decl   = va( "mapDef %s/%s {\n", outputNamespace.maps, stem );
 	decl += arena.MapNames( );
+	const idStr rotationKeys =
+		va( "\"title\" \"%s\"\n\"arenaOrder\" \"%d\"\n", outputNamespace.academy ? "jk3" : "jk2", arena.arenaOrder );
+	decl += rotationKeys;
 	if ( arena.deathmatch ) {
 		decl += "\"DM\" \"1\"\n";
 	}
@@ -13180,7 +13188,7 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 		decl += "\"Team DM\" \"1\"\n";
 	}
 	decl += "}\n";
-	if ( !PublishArenaDecl( prefix + stem + ".def", decl, owned ) ) {
+	if ( !PublishArenaDecl( prefix + stem + ".def", decl, owned, rotationKeys.c_str( ) ) ) {
 		return false;
 	}
 	if ( auditOnly ) {

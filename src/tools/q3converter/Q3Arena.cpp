@@ -58,12 +58,16 @@ bool ReadArena( const char *text, int length, const char *stem, arena_t &arena )
 		if ( key != "}" ) {
 			return false;
 		}
+		// G_LoadArenas numbers every entry, including other modes and maps
+		// that have not yet been converted. Keep counting across files.
+		const int order = arena.parsedArenas++;
 		if ( map.Icmp( stem ) ) {
 			continue;
 		}
 		if ( !arena.longName.IsEmpty( ) || name.IsEmpty( ) || strpbrk( name.c_str( ), "\"\\\r\n" ) ) {
 			return false;
 		}
+		arena.arenaOrder = order;
 		arena.longName = name;
 		idLexer modes( arenaLexerFlags );
 		if ( !modes.LoadMemory( type.c_str( ), type.Length( ), "arena type" ) ) {

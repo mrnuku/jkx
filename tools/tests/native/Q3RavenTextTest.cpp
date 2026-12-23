@@ -547,8 +547,11 @@ void TestArena( ) {
 	const char info[] =
 		"{ map other type duel }\n{ map \"ffa_test\" longname \"A: B\" type \"ffa jedimaster duel team\" }";
 	arena_t arena;
+	const char first[] = "{ map first type team }";
+	Check( ReadArena( first, sizeof( first ) - 1, "ffa_test", arena ) && arena.arenaOrder == -1,
+		   "unmatched master list" );
 	Check( ReadArena( info, sizeof( info ) - 1, "ffa_test", arena ) && arena.longName == "A: B" && arena.deathmatch &&
-			   arena.duel && arena.team,
+			   arena.duel && arena.team && arena.arenaOrder == 2,
 		   "arena metadata" );
 	Check( arena.MapNames( ) == "\"name\" \"A: B\"\n", "absent world message keeps the arena name" );
 	arena.loadingName = "BSP Title";
