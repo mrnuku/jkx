@@ -4817,3 +4817,7 @@ Arena gravity and fall decisions consume only movement history for the current i
 ### R5 stationary input
 
 Mounted input requires a live reciprocal attachment in both arena titles. Academy's deployed gun also checks for another seat taking control during its independent tick. See [R5 stationary command ownership](jkx-network-source-inventory.md#r5-stationary-command-ownership).
+
+### G0 arena metadata
+
+[Source order](jkx-systems-source-inventory.md#g0-arena-source-order) follows the source title at conversion. The worldspawn still decides active gameplay identity.

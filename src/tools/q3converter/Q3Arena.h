@@ -59,6 +59,8 @@ struct arenaNotice_t {
 };
 
 struct arena_t {
+	int			  arenaOrder   = -1;
+	int			  parsedArenas = 0;
 	arenaNotice_t notices[ 4 ];
 	siegeSide_t sides[ 2 ];
 	idStr longName;
