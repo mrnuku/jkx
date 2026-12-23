@@ -4811,3 +4811,5 @@ The turret retains its damage multiplier, disruption and destruction sequence. S
 See [campaign object sampling](jkx-systems-source-inventory.md#g2-campaign-objects-and-observer-dependency) for thrown-model gravity, ceiling stops and launch clocks.
 
 Map initialization rechecks retained arena identities in slot order before entity creation. See [R0 admission](jkx-network-source-inventory.md#r0-reconnect-and-retained-names).
+
+Arena gravity and fall decisions consume only movement history for the current instance. See [R2 arena command ownership](jkx-network-source-inventory.md#r2-arena-command-ownership).

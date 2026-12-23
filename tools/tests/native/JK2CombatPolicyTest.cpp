@@ -4201,6 +4201,7 @@ static_assert( jkx::EWebExitRadius( 41, 32, 24 ) == 49 );
 #include "F8MPTest.inl"
 #include "F8GlowTest.inl"
 #include "F9MPTest.inl"
+#include "R2ReplayTest.inl"
 #include "F9SPTest.inl"
 #include "GripAbsorbTest.inl"
 #include "ShooterFollowupTest.inl"

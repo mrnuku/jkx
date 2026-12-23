@@ -2015,9 +2015,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		// Restore the latch leaving the last acknowledged move, never the one
 		// from the speculative end of the command stream.
 		const rollGait_t &ack  = rollGaits[ gameLocal.framenum % 256 ];
-		forceButtonNeedRelease = jkx::ForceCommandMatchesMP( gameLocal.framenum, predicted.life, GetInstance( ),
-															 ack.frame, ack.life, ack.forceInstance ) &&
-								 ack.needRelease;
+		forceButtonNeedRelease = OwnsCommandMP( ack, gameLocal.framenum ) && ack.needRelease;
 		weaponHand.Reconcile( predicted.impulseSequence, predicted.handUntil, WeaponHandActive( ), gameLocal.framenum );
 	}
 	const int direction = directionHistory.Restore( gameLocal.framenum );
@@ -3708,6 +3706,12 @@ void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 static bool SpinningSaberMP( const char *clip, bool academy );
 static bool SaberAttackMP( jkx::saberMoveName_t move, bool academy );
 
+// An instance change can precede respawn. Bind every cached movement
+// decision to the same arena as the Force selection on this command.
+bool jkxMultiplayerPlayer::OwnsCommandMP( const rollGait_t &sample, int frame ) const {
+	return jkx::ForceCommandMatchesMP( frame, predicted.life, GetInstance( ), sample.frame, sample.life, sample.arena );
+}
+
 // PM_LegsSlopeBackTransition clears velocity even on a tick which
 // holds the same pose. Replay the original decision, not the current
 // animator, and respect corrected ground contact after a snapshot.
@@ -3717,7 +3721,7 @@ void jkxMultiplayerPlayer::StopOnSlopeReturn( idPhysics_Player &physics, bool re
 		return;
 	}
 	rollGait_t &gait = rollGaits[ gameLocal.framenum % 256 ];
-	if ( gait.frame != gameLocal.framenum || gait.life != predicted.life ) {
+	if ( !OwnsCommandMP( gait, gameLocal.framenum ) ) {
 		return;
 	}
 	if ( !gameLocal.isClient || gameLocal.isNewFrame ) {
@@ -3818,7 +3822,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		gait.launchTime		= -1;
 		gait.itemPress		= { };
 		gait.forceSelection = -1;
-		gait.forceInstance	= GetInstance( );
+		gait.arena			= GetInstance( );
 		gait.frame			= gameLocal.framenum;
 		gait.life		 = predicted.life;
 		gait.slopeStop	 = false;
@@ -3993,7 +3997,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		int					 moveEnd   = moves.EndTime( );
 		if ( gameLocal.isClient && !gameLocal.isNewFrame ) {
 			const rollGait_t		 &gait	   = rollGaits[ gameLocal.framenum % 256 ];
-			const bool				  same	   = gait.frame == gameLocal.framenum && gait.life == predicted.life;
+			const bool				  same	   = OwnsCommandMP( gait, gameLocal.framenum );
 			const jkx::saberSpeedMP_t heldMove = jkx::ReplaySaberSpeedMP(
 				gameLocal.time, processedCommandTime, predicted.rejected.attack, same, snapshotSaberSpeed, gait.saber );
 			move	  = heldMove.move;
@@ -4227,10 +4231,10 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 			}
 		}
 		const rollGait_t			 &sample = rollGaits[ gameLocal.framenum % 256 ];
-		const bool replay = !gameLocal.isNewFrame && sample.life == predicted.life &&
-							sample.frame == gameLocal.framenum && sample.launchTime == gameLocal.time &&
-							sample.launchTime > processedCommandTime && !predicted.rejected.attack &&
-							!predicted.rejected.jump && sample.launchMove == jkx::LS_JUMPATTACK_DUAL;
+		const bool replay = !gameLocal.isNewFrame && OwnsCommandMP( sample, gameLocal.framenum ) &&
+							sample.launchTime == gameLocal.time && sample.launchTime > processedCommandTime &&
+							!predicted.rejected.attack && !predicted.rejected.jump &&
+							sample.launchMove == jkx::LS_JUMPATTACK_DUAL;
 		// PM_SaberDualJumpAttackMove defers takeoff to the animation. Suppress
 		// native jump input only when the forward attack can take the command.
 		const bool busy = weapon->GetNextAttackTime( ) > gameLocal.time || GetCurrentWeapon( ) != GetIdealWeapon( ) ||
@@ -4294,7 +4298,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		return;
 	}
 	const rollGait_t &gait	   = rollGaits[ gameLocal.framenum % 256 ];
-	const bool		  sampled  = gait.frame == gameLocal.framenum && gait.life == predicted.life;
+	const bool		  sampled  = OwnsCommandMP( gait, gameLocal.framenum );
 	const bool	 allowed  = jkx::JumpAscentMP( predicted.levitating, predicted.jumpCharge, sampled && gait.jumpBlocked,
 											   ForceUse( ).CanUseFPNow( jkx::forceLoadout_t::Levitation ) );
 	const float	 height	  = physics.GetOrigin( ) * up - predicted.jumpStart;
@@ -5015,8 +5019,8 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 	// Weapon playback is new-frame only. Replay the accepted command's
 	// expense and impulse once after physics, without tracing a moved target.
 	const rollGait_t &sample = rollGaits[ gameLocal.framenum % 256 ];
-	if ( gameLocal.isClient && IsLocalClient( ) && !gameLocal.isNewFrame && sample.frame == gameLocal.framenum &&
-		 sample.life == predicted.life && sample.launchTime == gameLocal.time &&
+	if ( gameLocal.isClient && IsLocalClient( ) && !gameLocal.isNewFrame &&
+		 OwnsCommandMP( sample, gameLocal.framenum ) && sample.launchTime == gameLocal.time &&
 		 processedCommandTime < sample.launchTime && !predicted.rejected.attack && !predicted.rejected.jump &&
 		 health > 0 && !spectating && predicted.forcePower >= sample.launchCost && weapon &&
 		 weapon->IsType( jkxWeaponSaber::Type ) ) {
@@ -5432,7 +5436,7 @@ void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed )
 	if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
 		jkx::saberSpeedMP_t held;
 		if ( replay ) {
-			const bool sameCommand = gait.frame == gameLocal.framenum && gait.life == predicted.life;
+			const bool sameCommand = OwnsCommandMP( gait, gameLocal.framenum );
 			held = jkx::ReplaySaberSpeedMP( gameLocal.time, processedCommandTime, predicted.rejected.attack,
 											sameCommand, snapshotSaberSpeed, gait.saber );
 		} else {
@@ -5474,8 +5478,7 @@ void jkxMultiplayerPlayer::AdjustClientSpeed( float &speed, float &crouchSpeed )
 bool jkxMultiplayerPlayer::MustKeepSaberJK2MP( ) const {
 	const rollGait_t &gait = rollGaits[ gameLocal.framenum % 256 ];
 	return GetGameTitle( ) == jkx::GAME_JK2 &&
-		   jkx::KeepSaberJK2MP( predicted.jumpMove,
-								gait.frame == gameLocal.framenum && gait.life == predicted.life && gait.rolling );
+		   jkx::KeepSaberJK2MP( predicted.jumpMove, OwnsCommandMP( gait, gameLocal.framenum ) && gait.rolling );
 }
 
 bool jkxMultiplayerPlayer::UpdateRoll( jkx::speedMP_t &movement ) {
@@ -5547,8 +5550,8 @@ bool jkxMultiplayerPlayer::TryRoll( const idPhysics_Player &physics, const userc
 	jkxWeaponSaber *saber =
 		weapon && weapon->IsType( jkxWeaponSaber::Type ) ? static_cast<jkxWeaponSaber *>( weapon ) : NULL;
 	const rollGait_t &gait = rollGaits[ gameLocal.framenum % 256 ];
-	if ( gait.frame != gameLocal.framenum || gait.life != predicted.life || gait.rolling || gait.paired ||
-		 FallingToDeath( ) || ( academy && saber && jkx::HiltRestrictsMovementJK3( spawnArgs, "noRolls" ) ) ||
+	if ( !OwnsCommandMP( gait, gameLocal.framenum ) || gait.rolling || gait.paired || FallingToDeath( ) ||
+		 ( academy && saber && jkx::HiltRestrictsMovementJK3( spawnArgs, "noRolls" ) ) ||
 		 !jkx::RollAllowedMP( academy, entityNumber, saber != NULL, GetCurrentWeapon( ) == 12, gait.busy, gait.starting,
 							  gait.soulCal ) ) {
 		return false;
@@ -7461,8 +7464,7 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 	using fp		   = jkx::forceLoadout_t;
 	const bool	replay = gameLocal.isClient && !gameLocal.isNewFrame;
 	rollGait_t &sample = rollGaits[ gameLocal.framenum % 256 ];
-	if ( replay && !jkx::ForceCommandMatchesMP( gameLocal.framenum, predicted.life, GetInstance( ), sample.frame,
-												sample.life, sample.forceInstance ) ) {
+	if ( replay && !OwnsCommandMP( sample, gameLocal.framenum ) ) {
 		forceButtonNeedRelease = false;
 		return;
 	}

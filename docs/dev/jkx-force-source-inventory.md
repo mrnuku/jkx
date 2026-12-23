@@ -1225,3 +1225,5 @@ The Academy activation gates from `29667664f` and `8c9435e1f` now consult named 
 See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-campaign-channel-and-mode-settings) for split requests, combat gates and unchanged arena paths.
 
 See [G2 campaign segment sampling](jkx-systems-source-inventory.md#g2-campaign-segment-sampling) for item flight, thermal Force redirection and native trajectory consumers.
+
+The existing Force command ownership predicate now protects shared gait samples. See [R2 arena command ownership](jkx-network-source-inventory.md#r2-arena-command-ownership).

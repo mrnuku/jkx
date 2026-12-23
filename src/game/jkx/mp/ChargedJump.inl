@@ -9,8 +9,7 @@ void jkxMultiplayerPlayer::ChargeJumpMP( const usercmd_t &cmd, bool selected ) {
 	// Like the retail command-side charge, this is not on the wire. Restore
 	// the preceding command before replay and let snapshots own the launch.
 	if ( gameLocal.isClient ) {
-		const bool valid = jkx::ForceCommandMatchesMP( frame - 1, predicted.life, GetInstance( ), last.frame, last.life,
-													   last.forceInstance );
+		const bool valid	  = OwnsCommandMP( last, frame - 1 );
 		predicted.jumpCharge  = valid ? last.jumpCharge : 0.0f;
 		predicted.jumpAddTime = valid ? last.jumpAddTime : 0;
 	}

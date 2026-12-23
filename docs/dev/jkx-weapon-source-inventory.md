@@ -2692,3 +2692,5 @@ See [G2 campaign segment sampling](jkx-systems-source-inventory.md#g2-campaign-s
 Direct missile damage and physical rebounds use separate clocks. A resting arena grenade retains its authoritative fuse. See [G2 impact time and remote rest](jkx-systems-source-inventory.md#g2-impact-time-and-remote-rest).
 
 See [G4 ceiling turret credit](jkx-systems-source-inventory.md#g4-ceiling-turret-credit) for capped weapon credit on the direct turret damage path.
+
+Outcast saber retention now checks which instance owns the cached roll. See [R2 arena command ownership](jkx-network-source-inventory.md#r2-arena-command-ownership).
