@@ -32,7 +32,7 @@ echo MOUNT_DONE
 """
 
 
-def overlay(cleanup, title, arena):
+def overlay(cleanup, title, arena, pitched):
     source = net.RUNTIME / "jkx/maps/jk3/pit_mp_contact.map"
     data = source.read_bytes()
     if data.count(b'"title" "jk3"') != 1:
@@ -41,6 +41,9 @@ def overlay(cleanup, title, arena):
     data, count = re.subn(rb'\{[^{}]*"name" "duel_start_1"[^{}]*\}', b'', data)
     if count != 1 or b'"origin" "312 -1128 216"' not in data:
         raise ValueError("Unexpected contact fixture starts")
+    if pitched:
+        # 15 degrees down, with room for a second pitch input before the gun clamp.
+        data = data.replace(b'"angle" "90"', b'"rotation" "0 0.9659258 -0.258819 -1 0 0 0 0.258819 0.9659258"')
     # A 16-unit firing step puts the barrel at standing eye height.
     data += b"""
 {
@@ -69,7 +72,25 @@ def overlay(cleanup, title, arena):
     cfg = net.OUT / "client1/jkx/r5mount.cfg"
     with cfg.open("x") as stream:
         cleanup.callback(cfg.unlink, missing_ok=True)
-        stream.write(INPUT)
+        stream.write(INPUT.replace("viewpos", """viewpos
+set in_pitchspeed 40
+set in_movementProbe _lookDown
+waitMsec 160
+set in_movementProbe ""
+waitMsec 900
+viewpos""") if pitched else INPUT)
+
+
+def verify_pitch(log, path):
+    views = [float(p) for p in re.findall(r"origin: .* angles: \(([-.\d]+) ", path.read_text(errors="replace"))]
+    server = log.read_text(errors="replace")
+    uses = re.findall(r"JKX_USE slot=0 .* valid=1 .* aim=\(([-.\d]+) ", server)
+    shots = re.findall(r"JKX_EMPLACED shot .* pitch=([-.\d]+)", server)
+    if len(views) != 2 or abs(views[0] - 15) > 0.1 or not views[0] < views[1] < 30:
+        raise RuntimeError(f"Expected a pitched spawn and downward look input, got {views}")
+    if not uses or not shots or any(abs(float(p) - views[1]) > 0.1 for p in uses + shots):
+        raise RuntimeError(f"Pitch mismatch: view={views}, use={uses}, shots={shots}")
+    print("Pitch", views, "use", uses, "shots", shots, flush=True)
 
 
 def verify(log, path):
@@ -99,7 +120,7 @@ def run(args, title):
     settings = dict(r_renderApi="vulkan", developer=1, com_showFPS=1, com_showLightCount=1,
                     net_clientServerTimeout=240, net_serverClientTimeout=240)
     with ExitStack() as cleanup:
-        overlay(cleanup, title, arena)
+        overlay(cleanup, title, arena, args.pitched)
         jobs = []
         try:
             server, log = net.launch(args, "server", dict(settings, net_port=28990, net_serverDedicated=1,
@@ -115,6 +136,8 @@ def run(args, title):
             jobs.append(client)
             net.wait(client, path, "MOUNT_DONE", timeout=420, server=server)
             print(title, flush=True)
+            if args.pitched:
+                verify_pitch(log, path)
             verify(log, path)
         finally:
             for job in reversed(jobs):
@@ -127,6 +150,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--x", type=int, default=3840)
+    parser.add_argument("--pitched", action="store_true")
     parser.set_defaults(lock=None, hud=None, hud_arena=False, deploy=False, packs=False, empty=False,
                         charge_guard=False, kick=False)
     options = parser.parse_args()
