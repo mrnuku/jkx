@@ -150,6 +150,7 @@ static idItem *FindLookItem( idPlayer &player, const idVec3 &origin, const idVec
 
 static void UpdatePlayerLookEnemy( idPlayer &player, bool paired, bool backstab ) {
 	if ( paired ) {
+		player.spawnArgs.Delete( "scriptLookSpawnId" );
 		player.spawnArgs.SetInt( "lookTargetClearTime", gameLocal.time + 1000 );
 		return;
 	}
@@ -160,6 +161,9 @@ static void UpdatePlayerLookEnemy( idPlayer &player, bool paired, bool backstab 
 	if ( previous && backstab ) {
 		return;
 	}
+	// Q3_LookTarget passes a zero debounce, so the next eligible player
+	// scan replaces its choice. A scripted gaze never changes combat aim.
+	player.spawnArgs.Delete( "scriptLookSpawnId" );
 	const idVec3 origin	 = jkx::OutcastActorOrigin( player );
 	const idVec3 forward = idAngles( 0, player.viewAngles.yaw, 0 ).ToForward( );
 	idActor		*next	 = SaberLookEnemy( player, origin, forward );

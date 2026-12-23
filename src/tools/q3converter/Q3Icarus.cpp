@@ -1428,8 +1428,28 @@ static const char *AnimationHoldWait( const char *field, bool taskBody ) {
 		   "\"anim_hold_legs_until\" ) ) ) { sys.waitFrame(); }\n";
 }
 
+static bool VelocityField( const char *field ) {
+	return AsciiEqual( field, "set_xvelocity" ) || AsciiEqual( field, "set_yvelocity" ) ||
+		   AsciiEqual( field, "set_zvelocity" );
+}
+
+// These commands reach Q3_Set in Academy MP, but the release completes
+// them without passing the order on to an NPC. OpenJK later restored some.
+static bool ServerMovementStub( const char *field ) {
+	const char *const fields[] = { "set_forwardmove",  "set_rightmove", "set_location",		 "set_look_target",
+								   "set_running",	   "set_walking",	"set_chase_enemies", "set_crouched",
+								   "set_forced_march", "set_noavoid",	"set_dont_flee",	 "set_use_cp_nearest",
+								   "set_shot_spacing" };
+	for ( const char *name : fields ) {
+		if ( AsciiEqual( field, name ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static bool ServerActorScalar( const char *field ) {
-	return field && ( AsciiEqual( field, "set_health" ) || AsciiEqual( field, "set_armor" ) ||
+	return field && ( VelocityField( field ) || AsciiEqual( field, "set_health" ) || AsciiEqual( field, "set_armor" ) ||
 					  AsciiEqual( field, "set_gravity" ) );
 }
 
@@ -1437,10 +1457,13 @@ static bool ActorScalar( const char *field ) {
 	if ( !field ) {
 		return false;
 	}
-	const char *const fields[] = { "set_width",			"set_friction",	 "set_dyaw",	  "set_dpitch",
-								   "set_face_move_dir", "set_visrange",	 "set_earshot",	  "set_walkspeed",
-								   "set_runspeed",		"set_yawspeed",	 "set_shootdist", "set_aim",
-								   "set_aggression",	"set_vigilance", "set_hfov",	  "set_vfov" };
+	const char *const fields[] = { "set_shot_spacing",	 "set_forwardmove",	 "set_rightmove",	  "set_crouched",
+								   "set_running",		 "set_walking",		 "set_chase_enemies", "set_noavoid",
+								   "set_no_falltodeath", "set_no_knockback", "set_width",		  "set_friction",
+								   "set_dyaw",			 "set_dpitch",		 "set_face_move_dir", "set_visrange",
+								   "set_earshot",		 "set_walkspeed",	 "set_runspeed",	  "set_yawspeed",
+								   "set_shootdist",		 "set_aim",			 "set_aggression",	  "set_vigilance",
+								   "set_hfov",			 "set_vfov" };
 	for ( const char *name : fields ) {
 		if ( AsciiEqual( field, name ) ) {
 			return true;
@@ -1450,7 +1473,7 @@ static bool ActorScalar( const char *field ) {
 }
 
 static bool ServerActorField( const char *field ) {
-	return ActorScalar( field ) ||
+	return ( field && ServerMovementStub( field ) ) || ActorScalar( field ) ||
 		   ( field && ( AsciiEqual( field, "set_copy_origin" ) || AsciiEqual( field, "set_fullname" ) ||
 						AsciiEqual( field, "set_player_team" ) || AsciiEqual( field, "set_enemy_team" ) ||
 						AsciiEqual( field, "set_lockyaw" ) ) );
@@ -1486,6 +1509,16 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 						 copy ? "jkxCopyScriptOrigin" : "jkxSetScriptFullName", text );
 		return true;
 	}
+	if ( arena && AsciiEqual( field, "set_no_knockback" ) ) {
+		const char *text = operand.Text( );
+		if ( !text ) {
+			return false;
+		}
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tif ( !owner.jkxSetScriptActorValue( \"SET_NO_KNOCKBACK\", %d ) ) { return%s; }\n",
+						 AsciiEqual( text, "true" ) ? 1 : 0, taskBody ? " 0" : "" );
+		return true;
+	}
 	if ( arena && ServerActorField( field ) && !ServerActorScalar( field ) ) {
 		// The shipped Academy server warned and continued here. Later OpenJK restored
 		// several SP setters, but running their campaign owner would change a match.
@@ -1493,7 +1526,19 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 						 instruction.offset );
 		return true;
 	}
-	const bool scalar		= ServerActorScalar( field ) || AsciiEqual( field, "set_friction" );
+	if ( AsciiEqual( field, "set_location" ) ) {
+		const char *label = operand.Text( );
+		if ( !ScriptText( label ) || !*label ) {
+			return false;
+		}
+		// G_CheckTasksCompleted completes TID_LOCATION on contact. Do not turn a
+		// missing location (-1) into a successful test or issue a move.
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !jkxIcarusWaitLocation( owner, \"%s\" ) ) { return%s; }\n",
+						 label, taskBody ? " 0" : "" );
+		return true;
+	}
+	const bool scalar		= ServerActorScalar( field ) || AsciiEqual( field, "set_friction" ) ||
+							  AsciiEqual( field, "set_forwardmove" ) || AsciiEqual( field, "set_rightmove" );
 	const bool aim			= AsciiEqual( field, "set_aim" );
 	const bool moveSpeed	= AsciiEqual( field, "set_walkspeed" ) || AsciiEqual( field, "set_runspeed" );
 	const bool width		= AsciiEqual( field, "set_width" );
@@ -1626,7 +1671,9 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			return false;
 		}
 		value = float( speed );
-	} else if ( scalar ) {
+	} else if ( AsciiEqual( field, "set_lean" ) && operand.Text( ) ) {
+		value = AsciiEqual( operand.Text( ), "right" ) ? 1 : AsciiEqual( operand.Text( ), "left" ) ? -1 : 0;
+	} else if ( scalar || AsciiEqual( field, "set_shot_spacing" ) ) {
 		if ( operand.type != TK_FLOAT || operand.length != 4 ) {
 			return false;
 		}
@@ -1635,7 +1682,9 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		if ( !( value >= -2147483648.0f && value < 2147483648.0f ) ) {
 			return false;
 		}
-		value = float( int( value ) );
+		if ( !VelocityField( field ) ) {
+			value = float( int( value ) );
+		}
 	} else if ( aim || moveSpeed || AsciiEqual( field, "set_hfov" ) || AsciiEqual( field, "set_vfov" ) ||
 				AsciiEqual( field, "set_vigilance" ) || AsciiEqual( field, "set_yawspeed" ) ||
 				AsciiEqual( field, "set_visrange" ) ||
@@ -1775,8 +1824,10 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			value = AsciiEqual( text, "true" ) ? 1 : 0;
 		}
 	}
-	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\", %.9g ) ) { return%s; }\n",
-					 scalar ? "jkxSetScriptActorValue" : "jkxSetActor", field, double( value ), taskBody ? " 0" : "" );
+	const bool turn = AsciiEqual( field, "set_dyaw" ) || AsciiEqual( field, "set_dpitch" );
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\", %.9g ) ) { return%s; }\n%s",
+					 scalar ? "jkxSetScriptActorValue" : "jkxSetActor", field, double( value ), taskBody ? " 0" : "",
+					 turn ? "\tjkxIcarusWaitFacing( owner );\n" : "" );
 	for ( char *at = line; *at != '\0'; ++at ) {
 		if ( *at == ',' && at[ 1 ] >= '0' && at[ 1 ] <= '9' ) {
 			*at = '.';
@@ -2434,8 +2485,9 @@ static bool FormatNamedTarget( const icarusView_t &script, const icarusInstructi
 		idStr::snPrintf( line, sizeof( line ), "\tsetActorCaptureGoal( owner, \"%s\" );\n", target.Text( ) );
 		return true;
 	}
-	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\" ) ) { return%s; }\n", event, target.Text( ),
-					 taskBody ? " 0" : "" );
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\" ) ) { return%s; }\n%s", event, target.Text( ),
+					 taskBody ? " 0" : "",
+					 AsciiEqual( field, "set_viewtarget" ) ? "\tjkxIcarusWaitFacing( owner );\n" : "" );
 	return true;
 }
 
@@ -3209,7 +3261,7 @@ static const char *ReadNavGoal( const icarusView_t &script, const icarusInstruct
 	if ( instruction.opcode != ID_SET || instruction.flags != 0 || instruction.memberCount != 2 ||
 		 !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
 		 !AsciiEqual( field.Text( ), "set_navgoal" ) || !script.ReadMember( instruction, 1, goal ) ||
-		 !ScriptText( goal.Text( ) ) || goal.Text( )[ 0 ] == '\0' || AsciiEqual( goal.Text( ), "null" ) ) {
+		 !ScriptText( goal.Text( ) ) || goal.Text( )[ 0 ] == '\0' ) {
 		return NULL;
 	}
 	return goal.Text( );
@@ -3288,6 +3340,19 @@ static const scriptBlock_t *FindLocalTask( const scriptBlock_t *blocks, int coun
 		}
 	}
 	return NULL;
+}
+
+// A detached DO must leave the issuing sequence free to move the actor
+// into the requested location or supersede an outstanding turn.
+static bool MovementWaitTask( const icarusView_t &script, const scriptBlock_t &task ) {
+	icarusInstruction_t op;
+	icarusMember_t		field;
+	if ( task.opcode != ID_TASK || !script.ReadInstruction( task.begin, op ) || op.nextOffset != task.end ||
+		 op.opcode != ID_SET || op.flags || !script.ReadMember( op, 0, field ) || !field.Text( ) ) {
+		return false;
+	}
+	return AsciiEqual( field.Text( ), "set_location" ) || AsciiEqual( field.Text( ), "set_dyaw" ) ||
+		   AsciiEqual( field.Text( ), "set_dpitch" ) || AsciiEqual( field.Text( ), "set_viewtarget" );
 }
 
 // CTaskManager::Go blocks the current sequencer on explicit waits. These
@@ -3393,9 +3458,9 @@ static const scriptBlock_t *PreviousMoveTask( const icarusView_t &script, const 
 
 // A named WAIT may occur in a fresh INSERT thread on the original actor.
 // Its caller's Q4 locals do not cross the thread boundary. Join only an
-// already dispatched literal goal on that receiver, without issuing DO again.
-static const char *InsertedNavGoal( const icarusView_t &script, const scriptBlock_t *blocks, int count, int scope,
-									const char *name ) {
+// already dispatched goal on that receiver. Its parameter may have changed since DO.
+static const scriptBlock_t *InsertedNavGoal( const icarusView_t &script, const scriptBlock_t *blocks, int count,
+											 int scope, const char *name ) {
 	const scriptBlock_t *receiver = NULL;
 	int					 before	  = 0;
 	for ( int i = count - 1; i >= 0; --i ) {
@@ -3421,7 +3486,7 @@ static const char *InsertedNavGoal( const icarusView_t &script, const scriptBloc
 			if ( !MatchNamedCommand( script, start, ID_DO, name ) || start > before ) {
 				return NULL;
 			}
-			return SingleNavGoalTask( script, *task ).literal;
+			return SingleNavGoalTask( script, *task ).IsValid( ) ? task : NULL;
 		}
 		before = block.offset;
 	}
@@ -3531,6 +3596,12 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 		if ( block.opcode == ID_TASK && TaskScope( blocks, count, block.parentBegin ) == begin ) {
 			line[ 0 ]				= '\0';
 			const navGoalTask_t nav = SingleNavGoalTask( script, block );
+			if ( nav.IsValid( ) && !arena ) {
+				idStr::snPrintf( line, sizeof( line ), "\tstring jkxNavSerial%d = \"\";\n", block.offset );
+				if ( !ScriptWrite( file, line, result ) ) {
+					return false;
+				}
+			}
 			if ( nav.parameter ) {
 				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxNavStatus%d = 1;\n\tstring jkxNavGoal%d = \"\";\n",
 								 block.offset, block.offset );
@@ -3538,6 +3609,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxNavStatus%d = 1;\n", block.offset );
 			} else if ( IsVoiceOnlyTask( script, block ) ) {
 				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxVoiceEnd%d = 0;\n", block.offset );
+			} else if ( MovementWaitTask( script, block ) ) {
+				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxOrderThread%d = 0;\n", block.offset );
 			} else if ( SingleBodyAnimationTask( script, block ) != NULL ) {
 				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxAnimThread%d = 0;\n", block.offset );
 			}
@@ -3694,7 +3767,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const char			*clip	   = SingleBodyAnimationTask( script, taskBlock );
 			const navGoalTask_t	 nav	   = SingleNavGoalTask( script, taskBlock );
 			const char			*failureValue = taskBody ? " 0" : "";
-			if ( nav.parameter ) {
+			if ( arena && nav.IsValid( ) ) {
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tsys.println( \"JKX_ICARUS_SERVER_UNSUPPORTED SET_NAVGOAL at %d\" );\n",
+								 taskBlock.begin );
+			} else if ( nav.parameter ) {
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tif ( !owner ) { return%s; }\n"
 								 "\tjkxNavGoal%d = owner.getKey( \"source_parm%d\" );\n"
@@ -3715,6 +3792,12 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\tjkxVoiceEnd%d = sys.getTime() + icarus_%s_task_%d( owner, 0 );\n", taskBlock.offset,
 								 stem, taskBlock.offset );
 				// Let the ordinary WAIT path consume both adjacent and delayed joins.
+			} else if ( MovementWaitTask( script, taskBlock ) && !joined && !arena ) {
+				idStr::snPrintf( line, sizeof( line ), "\tjkxOrderThread%d = thread icarus_%s_task_%d( owner, 1 );\n",
+								 taskBlock.offset, stem, taskBlock.offset );
+			} else if ( MovementWaitTask( script, taskBlock ) && arena ) {
+				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return%s; }\n", stem,
+								 taskBlock.offset, failureValue );
 			} else if ( joined ) {
 				if ( clip != NULL ) {
 					idStr::snPrintf( line, sizeof( line ),
@@ -3748,6 +3831,20 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					idStr::snPrintf( line, sizeof( line ),
 									 "\tjkxAnimThread%d = thread icarus_%s_task_%d( owner, 1 );\n", taskBlock.offset,
 									 stem, taskBlock.offset );
+				}
+			}
+			if ( nav.IsValid( ) && !arena ) {
+				if ( !ScriptWrite( file, line, result ) ) {
+					return false;
+				}
+				// Bind WAIT to this DO, even if a later order names the same destination.
+				// Inserted callbacks share the receiver but cannot read our thread locals.
+				const int written = idStr::snPrintf( line, sizeof( line ),
+													 "\tjkxNavSerial%d = owner.getKey( \"navgoal_serial\" );\n"
+													 "\towner.setKey( \"navtask_%s_%d\", jkxNavSerial%d );\n",
+													 taskBlock.offset, stem, taskBlock.offset, taskBlock.offset );
+				if ( written <= 0 || written >= int( sizeof( line ) ) ) {
+					return false;
 				}
 			}
 		} else if ( instruction.opcode == ID_PLAY ) {
@@ -3894,32 +3991,48 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				const scriptBlock_t *task =
 					FindLocalTask( blocks, count, begin, icarusView_t::MAX_BYTES, name.Text( ) );
 				if ( task == NULL ) {
-					const char *goal = script.AcademySource( ) && !taskBody
-										   ? InsertedNavGoal( script, blocks, count, begin, name.Text( ) )
-										   : NULL;
-					if ( !goal ) {
+					const scriptBlock_t *outer = script.AcademySource( ) && !taskBody
+													 ? InsertedNavGoal( script, blocks, count, begin, name.Text( ) )
+													 : NULL;
+					if ( !outer ) {
 						return false;
 					}
-					idStr::snPrintf( line, sizeof( line ),
-									 "\tif ( !jkxIcarusJoinNavGoal( owner, \"%s\", 0 ) ) { return; }\n", goal );
-					if ( !ScriptWrite( file, line, result ) ) {
-						return false;
+					if ( !arena ) {
+						const int written =
+							idStr::snPrintf( line, sizeof( line ),
+											 "\tif ( !owner ) { return; }\n"
+											 "\tif ( !jkxIcarusJoinNavGoal( owner, owner.getKey( \"navgoal_task\" ), "
+											 "0, owner.getKey( \"navtask_%s_%d\" ) ) ) { return; }\n",
+											 stem, outer->offset );
+						if ( written <= 0 || written >= int( sizeof( line ) ) || !ScriptWrite( file, line, result ) ) {
+							return false;
+						}
 					}
 					++result.instructions;
 					continue;
 				}
 				const navGoalTask_t nav = SingleNavGoalTask( script, *task );
-				if ( nav.parameter ) {
-					idStr::snPrintf(
-						line, sizeof( line ),
-						"\tif ( !jkxIcarusJoinNavGoal( owner, jkxNavGoal%d, jkxNavStatus%d ) ) { return%s; }\n"
-						"\tjkxNavStatus%d = 1;\n",
-						task->offset, task->offset, taskBody ? " 0" : "", task->offset );
+				if ( nav.IsValid( ) && arena ) {
+					// The server acknowledged the unsupported request synchronously at DO.
+					++result.instructions;
+					continue;
+				} else if ( nav.parameter ) {
+					idStr::snPrintf( line, sizeof( line ),
+									 "\tif ( !jkxIcarusJoinNavGoal( owner, jkxNavGoal%d, jkxNavStatus%d, "
+									 "jkxNavSerial%d ) ) { return%s; }\n"
+									 "\tjkxNavStatus%d = 1;\n",
+									 task->offset, task->offset, task->offset, taskBody ? " 0" : "", task->offset );
 				} else if ( nav.literal != NULL ) {
 					idStr::snPrintf( line, sizeof( line ),
-									 "\tif ( !jkxIcarusJoinNavGoal( owner, \"%s\", jkxNavStatus%d ) ) { return%s; }\n"
+									 "\tif ( !jkxIcarusJoinNavGoal( owner, \"%s\", jkxNavStatus%d, jkxNavSerial%d ) ) "
+									 "{ return%s; }\n"
 									 "\tjkxNavStatus%d = 1;\n",
-									 nav.literal, task->offset, taskBody ? " 0" : "", task->offset );
+									 nav.literal, task->offset, task->offset, taskBody ? " 0" : "", task->offset );
+				} else if ( MovementWaitTask( script, *task ) ) {
+					idStr::snPrintf( line, sizeof( line ),
+									 "\tif ( jkxOrderThread%d > 0 ) { sys.waitForThread( jkxOrderThread%d ); }\n"
+									 "\tjkxOrderThread%d = 0;\n",
+									 task->offset, task->offset, task->offset );
 				} else if ( SingleBodyAnimationTask( script, *task ) != NULL ) {
 					idStr::snPrintf( line, sizeof( line ),
 									 "\tif ( jkxAnimThread%d > 0 ) { sys.waitForThread( jkxAnimThread%d ); }\n"
@@ -3989,6 +4102,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 				// Academy ships the instruction but Q3_Set has no handler for it.
 				idStr::snPrintf( line, sizeof( line ), "\t// SET_COLLIDABLE_ROFFS has no Academy SP setter.\n" );
+			} else if ( navGoal && arena ) {
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tsys.println( \"JKX_ICARUS_SERVER_UNSUPPORTED SET_NAVGOAL at %d\" );\n",
+								 instruction.offset );
 			} else if ( navGoal ) {
 				const char *goal = ReadNavGoal( script, instruction );
 				if ( goal != NULL ) {
@@ -4338,7 +4455,17 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "#ifndef JKX_NATIVE_LOCATION_EVENT\n#define JKX_NATIVE_LOCATION_EVENT\n"
 					   "scriptEvent string jkxGetLocation();\n#endif\n"
 					   "#ifndef JKX_NATIVE_MATCH_LOCATION\n#define JKX_NATIVE_MATCH_LOCATION\n"
-					   "scriptEvent float jkxMatchLocation( string label );\n#endif\n"
+					   "scriptEvent float jkxMatchLocation( string label );\n"
+					   "float jkxIcarusWaitLocation( entity owner, string label ) {\n"
+					   "\tif ( !owner ) { return 0; }\n"
+					   "\tif ( owner.jkxMatchLocation( label ) == 1 ) { return 1; }\n"
+					   "\tfloat request = owner.getFloatKey( \"location_request\" ) + 1;\n"
+					   "\tif ( request > 16777215 ) { request = 1; }\n"
+					   "\towner.setKey( \"location_request\", request );\n"
+					   "\twhile ( !!owner ) {\n"
+					   "\t\tif ( owner.getFloatKey( \"location_request\" ) != request ) { return 1; }\n"
+					   "\t\tif ( owner.jkxMatchLocation( label ) == 1 ) { return 1; }\n"
+					   "\t\tsys.waitFrame();\n\t}\n\treturn 0;\n}\n#endif\n"
 					   "#ifndef JKX_NATIVE_MATCH_ANIM_EVENT\n#define JKX_NATIVE_MATCH_ANIM_EVENT\n"
 					   "scriptEvent float jkxMatchAnimBoth( string clip );\n#endif\n"
 					   "#ifndef JKX_SECURITY_KEY\n#define JKX_SECURITY_KEY\n"
@@ -4351,6 +4478,10 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "#ifndef JKX_NATIVE_ACTOR_SET_EVENT\n#define JKX_NATIVE_ACTOR_SET_EVENT\n"
 					   "scriptEvent float setNamedEnemy( string target );\n"
 					   "scriptEvent float jkxSetActor( string field, float value );\n"
+					   "scriptEvent float jkxFacingDone();\n"
+					   "void jkxIcarusWaitFacing( entity owner ) {\n"
+					   "\twhile ( !!owner ) {\n\t\tif ( owner.jkxFacingDone() ) { return; }\n"
+					   "\t\tsys.waitFrame();\n\t}\n}\n"
 					   "scriptEvent float setNamedLeader( string target );\n"
 					   "scriptEvent float jkxGetArmor();\n#endif\n"
 					   "#ifndef JKX_NATIVE_TELEPORT\n#define JKX_NATIVE_TELEPORT\n"
@@ -4471,22 +4602,25 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   result ) ) {
 		return false;
 	}
-	if ( hasNavGoal && !ScriptWrite( file,
-									 "#ifndef JKX_NATIVE_NAVGOAL_EVENT\n#define JKX_NATIVE_NAVGOAL_EVENT\n"
-									 "scriptEvent float jkxStartNavGoal( string goal );\n"
-									 "scriptEvent float jkxNavGoalStatus( string goal );\n"
-									 "float jkxIcarusJoinNavGoal( entity owner, string goal, float status ) {\n"
-									 "\tif ( !owner ) { return 0; }\n"
-									 "\twhile ( status == 0 ) {\n"
-									 "\t\tsys.waitFrame();\n"
-									 "\t\tif ( !owner ) { return 0; }\n"
-									 "\t\tstatus = owner.jkxNavGoalStatus( goal );\n"
-									 "\t}\n\treturn status > 0;\n}\n"
-									 "float jkxIcarusWaitForNavGoal( entity owner, string goal ) {\n"
-									 "\tif ( !owner ) { return 0; }\n"
-									 "\treturn jkxIcarusJoinNavGoal( owner, goal, owner.jkxStartNavGoal( goal ) );\n"
-									 "}\n#endif\n",
-									 result ) ) {
+	if ( hasNavGoal &&
+		 !ScriptWrite( file,
+					   "#ifndef JKX_NATIVE_NAVGOAL_EVENT\n#define JKX_NATIVE_NAVGOAL_EVENT\n"
+					   "scriptEvent float jkxStartNavGoal( string goal );\n"
+					   "scriptEvent float jkxNavGoalStatus( string goal );\n"
+					   "float jkxIcarusJoinNavGoal( entity owner, string goal, float status, string serial ) {\n"
+					   "\tif ( !owner ) { return 0; }\n"
+					   "\twhile ( status == 0 ) {\n"
+					   "\t\tsys.waitFrame();\n"
+					   "\t\tif ( !owner ) { return 0; }\n"
+					   "\t\tif ( owner.getKey( \"navgoal_serial\" ) != serial ) { return 1; }\n"
+					   "\t\tstatus = owner.jkxNavGoalStatus( goal );\n"
+					   "\t}\n\treturn status > 0;\n}\n"
+					   "float jkxIcarusWaitForNavGoal( entity owner, string goal ) {\n"
+					   "\tif ( !owner ) { return 0; }\n"
+					   "\tfloat status = owner.jkxStartNavGoal( goal );\n"
+					   "\treturn jkxIcarusJoinNavGoal( owner, goal, status, owner.getKey( \"navgoal_serial\" ) );\n"
+					   "}\n#endif\n",
+					   result ) ) {
 		return false;
 	}
 	if ( script.AcademySource( ) && !ScriptWrite( file, "namespace jk3 {\n", result ) ) {
@@ -4585,9 +4719,11 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 		}
 		icarusMember_t first;
 		bool		   supported = op.opcode == ID_EOF && !op.memberCount && i == script.Count( ) - 1;
-		if ( op.opcode == ID_SET && script.ReadMember( op, 0, first ) && first.Text( ) &&
-			 ( AsciiEqual( first.Text( ), "set_origin" ) || AsciiEqual( first.Text( ), "set_teleport_dest" ) ||
-			   AsciiEqual( first.Text( ), "set_angles" ) ) ) {
+		if ( op.opcode == ID_SET && ( ReadNavGoal( script, op ) || ReadNavGoalParameter( script, op ) ) ) {
+			supported = true;
+		} else if ( op.opcode == ID_SET && script.ReadMember( op, 0, first ) && first.Text( ) &&
+					( AsciiEqual( first.Text( ), "set_origin" ) || AsciiEqual( first.Text( ), "set_teleport_dest" ) ||
+					  AsciiEqual( first.Text( ), "set_angles" ) ) ) {
 			char line[ 384 ];
 			supported = ( op.memberCount == 5 || op.memberCount == 2 ) &&
 						FormatSpatialSet( script, op, first.Text( ), line, false );

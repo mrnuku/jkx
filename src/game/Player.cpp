@@ -900,6 +900,8 @@ CLASS_DECLARATION( idActor, idPlayer )
 	EVENT( AI_HoldUpperAnim, idPlayer::Event_HoldUpperAnim )
 	EVENT( EV_Player_GetArmor, idPlayer::Event_GetArmor )
 	EVENT( EV_Player_SetViewEntity, idPlayer::Event_SetViewEntity )
+	EVENT( AI_LookTarget, idPlayer::Event_LookTarget )
+	EVENT( AI_ViewTarget, idPlayer::Event_ViewTarget )
 	// RAVEN END;
 	EVENT( EV_Player_SetExtraProjPassEntity,idPlayer::Event_SetExtraProjPassEntity )
 //MCG: direct damage
@@ -15734,12 +15736,32 @@ void idPlayer::Think( void ) {
 	}
 	// Both ClientThink_real paths compute the speed limit before G_CheckClampUcmd.
 	// An attack can then force forward motion even when the player was backing up.
+	// ClientAlterSpeed applies script axes after the player control lock
+	// but before attack motion clamps. Zero releases only the named axis.
+	const bool scriptedMove	 = IsJK2ForceWorld( ) && health > 0 && !spectating && !objectiveSystemOpen &&
+							   !spawnArgs.GetInt( "selection_page" );
+	const int  forcedForward = scriptedMove ? spawnArgs.GetInt( "forced_forwardmove" ) : 0;
+	const int  forcedRight	 = scriptedMove ? spawnArgs.GetInt( "forced_rightmove" ) : 0;
+	if ( forcedForward || forcedRight ) {
+		if ( control.Locked( ) ) {
+			usercmd.buttons = ( usercmd.buttons & BUTTON_MLOOK ) | BUTTON_RUN;
+		}
+		if ( forcedForward ) {
+			usercmd.forwardmove = static_cast<signed char>( forcedForward );
+		}
+		if ( forcedRight ) {
+			usercmd.rightmove = static_cast<signed char>( forcedRight );
+		}
+	}
 	const usercmd_t specialCommand = usercmd;
 	int campaignLimit = 0;
 	if ( jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET && !spectating && !noclip &&
 		 !physicsObj.OnLadder( ) && !IsInVehicle( ) ) {
 		campaignLimit =
 			jkxWeaponSaber::MovementSpeed( *this, physicsObj.HasWalkableSupport( ), jkx::RageRecoveryActive( *this ) );
+		if ( !campaignLimit && ( forcedForward || forcedRight ) ) {
+			campaignLimit = cvarSystem->GetCVarInteger( "g_speed" );
+		}
 	}
 	if ( IsJK2ForceWorld( ) && !control.Locked( ) ) {
 		jkxWeaponSaber::AdjustSaberAttackStates( *this );
@@ -15825,11 +15847,14 @@ void idPlayer::Think( void ) {
 		// The menus above still receive their own input. Suppress gameplay
 		// before zoom, use and held Force buttons. Grip leaves the separate
 		// Push impulse available.
-		usercmd.forwardmove = 0;
-		usercmd.rightmove	= 0;
+		usercmd.forwardmove = static_cast<signed char>( forcedForward );
+		usercmd.rightmove	= static_cast<signed char>( forcedRight );
 		usercmd.upmove		= 0;
 		// MLOOK is a native preference. Synthesizing a release recenters the view.
 		usercmd.buttons &= BUTTON_MLOOK;
+		if ( forcedForward || forcedRight ) {
+			usercmd.buttons |= BUTTON_RUN;
+		}
 		usercmd.flags &= ~( UCF_SABER_BLOCK | UCF_GESTURE | UCF_USE_ITEM | UCF_FORCE_FOCUS );
 		if ( control.scripted ) {
 			oldFlags = usercmd.flags;

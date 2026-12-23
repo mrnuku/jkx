@@ -22,6 +22,7 @@ extern const idEventDef EV_WaitForVariable;
 extern const idEventDef EV_ActivateTargets;
 extern const idEventDef AI_StartNavGoal;
 extern const idEventDef AI_SetActor;
+extern const idEventDef AI_FacingDone;
 extern const idEventDef AI_NavGoalStatus;
 extern const idEventDef EV_Hide;
 extern const idEventDef EV_Show;
@@ -650,6 +651,7 @@ protected:
 	void Event_RemoveNamedTarget( const char *target, const char *source );
 	void Event_Kill( const char *target, const char *source );
 	void Event_SetActorUnsupported( const char *field, float value );
+	void Event_FacingDone( );
 	void Event_Objective( const char *id, int action );
 	void Event_LoopSound( const char *sample );
 	void Event_SetScriptOrigin( const idVec3 &origin );

@@ -697,6 +697,13 @@ static_assert( jkx::RemovalCandidateJK3( 0, 3, true, false ) == 3 );
 #include "src/game/jkx/jk3mp/ForceRegen.h"
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
+#include "src/game/jkx/ai/Facing.h"
+#include "src/game/jkx/ai/Locomotion.h"
+static_assert( jkx::FacingExactSP( -0.01f, 0.01f ) );
+static_assert( !jkx::FacingExactSP( 0.02f, 0 ) && !jkx::FacingExactSP( 0, -0.02f ) );
+static_assert( jkx::ScriptCommandByte( 128 ) == -128 && jkx::ScriptCommandByte( 255 ) == -1 );
+static_assert( jkx::ScriptCommandSpeed( 300, true, false, true ) == 225 );
+static_assert( jkx::ScriptCommandSpeed( 300, true, true, true ) == 300 );
 static_assert( jkx::ScriptVital( 150, 100, false, false ) == 150 );
 static_assert( jkx::ScriptVital( 150, 100, true, false ) == 100 );
 static_assert( jkx::ScriptVital( -10, 100, false, false ) == 0 );
@@ -3997,6 +4004,7 @@ static bool CheckNPCClocksJK3MP( ) {
 	struct clocks_t {
 		timerFixture_t duck		 = { true, 0 };
 		timerFixture_t attack	 = { true, 500 };
+		timerFixture_t velocity	 = { true, 700 };
 		timerFixture_t unrelated = { true, 123 };
 
 		timerFixture_t *Find( const char *name ) {
@@ -4005,6 +4013,9 @@ static bool CheckNPCClocksJK3MP( ) {
 			}
 			if ( !std::strcmp( name, "attack_dmg2" ) ) {
 				return &attack;
+			}
+			if ( !std::strcmp( name, "scriptVelocityUntil" ) ) {
+				return &velocity;
 			}
 			return !std::strcmp( name, "respawnTime" ) ? &unrelated : nullptr;
 		}
@@ -4032,8 +4043,8 @@ static bool CheckNPCClocksJK3MP( ) {
 		return false;
 	}
 	jkx::TimerClear( timers, jkx::arenaTimersJK3MP );
-	return !timers.duck.present && !timers.attack.present && timers.unrelated.present &&
-		   !jkx::TimerDone2( timers.attack, "attack_dmg2", 900, true );
+	return !timers.duck.present && !timers.attack.present && timers.unrelated.present && timers.velocity.present &&
+		   timers.velocity.deadline == 850 && !jkx::TimerDone2( timers.attack, "attack_dmg2", 900, true );
 }
 }
 

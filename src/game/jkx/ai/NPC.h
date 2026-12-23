@@ -11,6 +11,8 @@
 #include "../weapon/SaberPresentation.h"
 #include "../../../idlib/AutoPtr.h"
 
+extern const idEventDef AI_LookTarget;
+extern const idEventDef AI_ViewTarget;
 extern const idEventDef AI_SetNamedEnemy;
 extern const idEventDef AI_HoldAnim;
 extern const idEventDef AI_HoldUpperAnim;
@@ -37,6 +39,11 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 
 class jkxNPC : public idAI {
 public:
+	int ScriptGaitFlags( ) const;
+
+	bool ScriptIgnoresObstacles( ) const {
+		return move.fl.ignoreObstacles;
+	}
 	bool SetScriptActorValue( const char *field, float value );
 	void SetScriptAngles( const idAngles &angles );
 	void BobaFlyStopJK3MP( );
@@ -151,6 +158,8 @@ public:
 	bool ApplySaberShoveDelta( idVec3 &delta, float speedScale );
 	void UpdateGait( idVec3 &delta );
 	void UpdateMoveIntent( idVec3 &delta );
+	void ApplyScriptInputSP( idVec3 &delta );
+	void UpdateGaitIntent( idVec3 &delta );
 	void UpdateGaitJK3MP( idVec3 &delta );
 	bool UpdateAngles( );
 	const char *ForwardGaitJK3MP( const char *clip );
@@ -572,6 +581,7 @@ private:
 	void Event_LookTarget( const char *target );
 	void Event_SetNamedEnemy( const char *target );
 	void Event_SetUseScript( float selection );
+	void Event_FacingDone( );
 	void Event_ViewTarget( const char *target );
 	void Event_CaptureGoal( const char *target );
 	void Event_WatchTarget( const char *target );

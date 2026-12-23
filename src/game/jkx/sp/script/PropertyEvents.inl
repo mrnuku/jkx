@@ -118,9 +118,19 @@ void idEntity::Event_Objective( const char *id, int action ) {
 #include "../Snapshot.h"
 #include "FramePolicy.h"
 
+void idEntity::Event_FacingDone( ) {
+	// Only NPCs have an asynchronous desired turn.
+	idThread::ReturnInt( 1 );
+}
+
 void idEntity::Event_SetScriptActorValue( const char *field, float value ) {
 	if ( !ScriptReceiver( *this ) || !( value >= -2147483648.0f && value < 2147483648.0f ) ) {
 		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_NO_KNOCKBACK" ) ) {
+		fl.noknockback = value != 0.0f;
+		idThread::ReturnInt( 1 );
 		return;
 	}
 	if ( IsType( idPlayer::Type ) ) {
@@ -137,7 +147,9 @@ void idEntity::Event_SetScriptActorValue( const char *field, float value ) {
 			spawnArgs.SetInt( "max_health", health );
 		}
 	} else if ( idStr::Icmp( field, "SET_GRAVITY" ) && idStr::Icmp( field, "SET_FRICTION" ) &&
-				idStr::Icmp( field, "SET_ARMOR" ) ) {
+				idStr::Icmp( field, "SET_ARMOR" ) && idStr::Icmp( field, "SET_FORWARDMOVE" ) &&
+				idStr::Icmp( field, "SET_RIGHTMOVE" ) && idStr::Icmp( field, "SET_XVELOCITY" ) &&
+				idStr::Icmp( field, "SET_YVELOCITY" ) && idStr::Icmp( field, "SET_ZVELOCITY" ) ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
@@ -224,7 +236,13 @@ void idEntity::Event_CopyScriptOrigin( const char *target ) {
 			} else {
 				spawnArgs.SetInt( "dodgeMoveUntil", gameLocal.time + 160 );
 			}
-			const idAngles angles = other->GetPhysics( )->GetAxis( ).ToAngles( );
+			// The upright collision hull does not turn with an actor's view.
+			idMat3 axis = other->GetPhysics( )->GetAxis( );
+			if ( other->IsType( idActor::Type ) ) {
+				idVec3 eye;
+				static_cast<idActor *>( other )->GetViewPos( eye, axis );
+			}
+			const idAngles angles = axis.ToAngles( );
 			Event_SetScriptAngles( idVec3( angles.pitch, angles.yaw, angles.roll ) );
 		}
 		RelocateScriptOwner( *this, position );

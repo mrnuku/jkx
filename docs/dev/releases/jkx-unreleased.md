@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Reconvert scripted maps so characters can wait for a location or turn and resume a route after an animation without following a replacement actor of the same name.
+
 - Reconvert scripted maps to pick up corrected NPC sight, movement, team changes and teleports. Academy multiplayer scripts can also change actor health and armor.
 
 - Reconvert scripted maps to pick up live target changes, delayed NPC orders and Academy multiplayer spawn and trigger callbacks.

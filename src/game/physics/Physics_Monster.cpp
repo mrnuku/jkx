@@ -3,6 +3,8 @@
 #pragma hdrstop
 
 #include "../Game_local.h"
+#include "../jkx/movement/Movement.h"
+#include "../jkx/sp/MovementSpeed.h"
 
 CLASS_DECLARATION( idPhysics_Actor, idPhysics_Monster )
 END_CLASS
@@ -789,19 +791,28 @@ bool idPhysics_Monster::Evaluate( int timeStepMSec, int endTimeMSec ) {
 
 		const bool campaignGround =
 			!fly && !forceDeltaMove && !gameLocal.isMultiplayer && self->GetGameTitle( ) != jkx::TITLE_UNSET;
-		if ( campaignGround && self->GetGameTitle( ) == jkx::GAME_JK3 && self->health > 0 &&
-			 self->spawnArgs.GetInt( "supportSlideUntil" ) > gameLocal.time ) {
-			// Academy PMF_TIME_NOFRICTION lets a Force jumper slide off a live
-			// actor. Preserve the landing velocity and steer at pm_airaccelerate.
+		const bool arenaGround =
+			!fly && !forceDeltaMove && gameLocal.isMultiplayer && self->GetGameTitle( ) == jkx::GAME_JK3;
+		const bool scriptVelocity =
+			( campaignGround || arenaGround ) && self->spawnArgs.GetInt( "scriptVelocityUntil" ) > gameLocal.time;
+		const bool supportSlide = campaignGround && self->GetGameTitle( ) == jkx::GAME_JK3 && self->health > 0 &&
+								  self->spawnArgs.GetInt( "supportSlideUntil" ) > gameLocal.time;
+		if ( supportSlide || ( arenaGround && scriptVelocity ) ) {
+			// Academy MP retains Q3_SetVelocity's knockback on the ground.
+			// Like a Force jumper sliding off a live actor in SP, preserve the
+			// landing velocity and steer at the title's pm_airaccelerate.
 			current.velocity -= gravityNormal * ( current.velocity * gravityNormal );
 			if ( !useVelocityMove ) {
-				idVec3		wish	= ( delta - gravityNormal * ( delta * gravityNormal ) ) / timeStep;
-				const float desired = wish.Normalize( );
-				current.velocity +=
-					wish * idMath::ClampFloat( 0.0f, desired * 4.0f * timeStep, desired - current.velocity * wish );
+				idVec3		wish		 = ( delta - gravityNormal * ( delta * gravityNormal ) ) / timeStep;
+				const float desired		 = wish.Normalize( );
+				const float acceleration = arenaGround ? jkx::AccelerationMP( true ) : jkx::airAccelerate;
+				current.velocity += wish * idMath::ClampFloat( 0.0f, desired * acceleration * timeStep,
+															   desired - current.velocity * wish );
 			}
 			delta = current.velocity * timeStep;
-		} else if ( campaignGround && self->spawnArgs.FindKey( "target_friction" ) ) {
+		} else if ( campaignGround && ( scriptVelocity || self->spawnArgs.FindKey( "target_friction" ) ) ) {
+			// Both SP versions of PM_WalkMove clear knockback on landing.
+			// A scripted impulse still carries momentum under normal friction.
 			// Treat navigation's ground delta as PM_WalkMove's wish velocity.
 			// Keep sideways momentum on ice instead of replacing it each step.
 			idVec3		wish	= useVelocityMove ? current.velocity : delta / timeStep;
@@ -810,11 +821,11 @@ bool idPhysics_Monster::Evaluate( int timeStepMSec, int endTimeMSec ) {
 			if ( speed < 1.0f ) {
 				current.velocity.Zero( );
 			} else {
-				const float drop = Max( speed, 100.0f ) * self->spawnArgs.GetFloat( "target_friction" ) * timeStep;
+				const float drop = Max( speed, 100.0f ) * self->spawnArgs.GetFloat( "target_friction", "6" ) * timeStep;
 				current.velocity *= Max( speed - drop, 0.0f ) / speed;
 			}
-			current.velocity +=
-				wish * idMath::ClampFloat( 0.0f, desired * 12.0f * timeStep, desired - current.velocity * wish );
+			current.velocity += wish * idMath::ClampFloat( 0.0f, desired * jkx::groundAccelerate * timeStep,
+														   desired - current.velocity * wish );
 			delta = current.velocity * timeStep;
 		} else if ( useVelocityMove ) {
 			delta = current.velocity * timeStep;

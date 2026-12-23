@@ -1801,6 +1801,8 @@ private:
 	void UpdateTauntJK3( );
 	void Event_GetArmor( );
 	void Event_SetViewEntity( const char *target );
+	void Event_LookTarget( const char *target );
+	void Event_ViewTarget( const char *target );
 
 	void					Event_SetExtraProjPassEntity( idEntity* _extraProjPassEntity );
 	void					Event_DamageEffect			( const char *damageDefName, idEntity* _damageFromEnt  );

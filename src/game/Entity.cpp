@@ -88,6 +88,7 @@ const idEventDef		EV_WaitForParm( "jkxWaitForParm", "d", 'f' );
 const idEventDef		EV_WaitForVariable( "jkxWaitForVariable", "s", 'f' );
 const idEventDef		EV_TestFloatVar( "jkxTestFloatVar", "sdf", 'd' );
 const idEventDef		AI_SetActor( "jkxSetActor", "sf", 'd' );
+const idEventDef		AI_FacingDone( "jkxFacingDone", NULL, 'd' );
 static const idEventDef EV_LoopSound( "jkxLoopSound", "s", 'd' );
 const idEventDef		EV_Objective( "jkxObjective", "sd", 'd' );
 const idEventDef		EV_SetBrushFrame( "jkxSetBrushFrame", "df", 'd' );
@@ -251,6 +252,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_InsertLoopClear, idEntity::Event_InsertLoopClear )
 	EVENT( AI_StartNavGoal, idEntity::Event_NavGoalUnsupported )
 	EVENT( AI_SetActor, idEntity::Event_SetActorUnsupported )
+	EVENT( AI_FacingDone, idEntity::Event_FacingDone )
 	EVENT( EV_Objective, idEntity::Event_Objective )
 	EVENT( EV_LoopSound, idEntity::Event_LoopSound )
 	EVENT( EV_SetSaberOrigin, idEntity::Event_SetSaberOrigin )

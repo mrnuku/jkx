@@ -71,6 +71,24 @@ bool jkxNPC::UpdateAngles( ) {
 		lookAng.pitch  = idMath::AngleNormalize180(
 			jk2::JediFacingCommand( target.pitch, idMath::AngleDelta( lookAng.pitch, target.pitch ), step ) );
 	}
+	if ( !gameLocal.isMultiplayer && spawnArgs.GetInt( "face_thread" ) ) {
+		// NPC_UpdateAngles completes TID_ANGLE_FACE on the first exact
+		// command. A watch target can take over either requested angle.
+		const float pitch = -spawnArgs.GetFloat( "view_pitch" );
+		// SDK head focus smooths independently after the movement command.
+		// Do not feed that visual interpolation back into the script wait.
+		float		command;
+		const float error = !face && spawnArgs.GetFloat( "face_pitch_command", "0", command )
+								? idMath::AngleDelta( command, pitch )
+								: 0;
+		if ( jkx::FacingExactSP( idMath::AngleDelta( move.current_yaw, move.ideal_yaw ), error ) ) {
+			spawnArgs.Delete( "face_thread" );
+			spawnArgs.Delete( "face_pitch_command" );
+		} else if ( error ) {
+			lookAng.pitch = idMath::AngleNormalize180( jk2::JediFacingCommand( pitch, error, step ) );
+			spawnArgs.SetFloat( "face_pitch_command", lookAng.pitch );
+		}
+	}
 	// NPC_KeepCurrentFacing leaves an unrequested axis alone. In particular
 	// don't quantize the current heading again while waiting at the goal.
 	if ( move.ideal_yaw != move.current_yaw ) {

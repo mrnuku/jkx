@@ -7056,7 +7056,7 @@ static void TestIcarusNamedNavGoal( ) {
 	const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *start	= strstr( script, "jkxNavStatus8 = owner.jkxStartNavGoal( \"post\" )" );
 	const char *midway	= strstr( script, "owner.useNamedTarget( \"midway\"" );
-	const char *join	= strstr( script, "jkxIcarusJoinNavGoal( owner, \"post\", jkxNavStatus8 )" );
+	const char *join	= strstr( script, "jkxIcarusJoinNavGoal( owner, \"post\", jkxNavStatus8, jkxNavSerial8 )" );
 	const char *arrived = strstr( script, "owner.useNamedTarget( \"arrived\"" );
 	Check( start != NULL && midway != NULL && join != NULL && arrived != NULL && start < midway && midway < join &&
 			   join < arrived &&
@@ -7075,6 +7075,13 @@ static void TestIcarusNamedNavGoal( ) {
 		   "unknown named movement WAIT did not report its source instruction" );
 	memcpy( bytes + waitTextOffset, "patrol", sizeof( "patrol" ) );
 	memcpy( bytes + goalTextOffset, "null", sizeof( "null" ) );
+	testFile_t cancel;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "named_nav", &cancel, translation ),
+		   "NULL navigation should cancel the current goal" );
+	cancel.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( cancel.bytes.Ptr( ) ), "owner.jkxStartNavGoal( \"null\" )" ),
+		   "NULL navigation dropped the cancellation" );
+	memcpy( bytes + goalTextOffset, "a\"bc", sizeof( "a\"bc" ) );
 	testFile_t invalidGoal;
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "named_nav", &invalidGoal, translation ) &&
 			   translation.offset == goalInstructionOffset && translation.opcode == 26,
@@ -7554,7 +7561,7 @@ static void TestIcarusUpperHold( ) {
 		const char *text = reinterpret_cast<const char *>( timed.bytes.Ptr( ) );
 		Check( strstr( text, "owner.jkxPlayUpperAnim( \"BOTH_COCKPIT_TALKR1START\" ) || !owner.jkxSetActor( "
 							 "\"SET_ANIM_HOLDTIME_UPPER\", 120 )" ) &&
-				   !strstr( text, "while ( !!owner" ),
+				   !strstr( strstr( text, "owner.jkxSetActor( \"SET_ANIM_HOLDTIME_" ), "while ( !!owner" ),
 			   "ICARUS timed upper hold must start before waiting for the actor" );
 	}
 }
@@ -7914,7 +7921,9 @@ static void TestAcademyInsertedNavigation( ) {
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *start  = strstr( script, "owner.jkxStartNavGoal( \"door\" )" );
 	Check( start && !strstr( start + 1, "owner.jkxStartNavGoal( \"door\" )" ) &&
-			   strstr( script, "jkxIcarusJoinNavGoal( owner, \"door\", 0 )" ) &&
+			   strstr( script, "jkxIcarusJoinNavGoal( owner, owner.getKey( \"navgoal_task\" ), 0, owner.getKey( "
+							   "\"navtask_insertnav_" ) &&
+			   strstr( script, "owner.getKey( \"navgoal_serial\" ) != serial" ) &&
 			   strstr( script, "owner.jkxInsertAffect( \"npc_Companion\"" ),
 		   "INSERT must reuse its receiver's active goal" );
 	AddIcarusRunFixtureText( bytes, wait, 23, "no" );
@@ -8481,9 +8490,10 @@ static void TestIcarusNamedParameterNavGoal( char slot ) {
 	const char *capture = strstr( script, keyRead );
 	const char *start	= strstr( script, "jkxNavStatus8 = owner.jkxStartNavGoal( jkxNavGoal8 )" );
 	const char *delay	= strstr( script, "sys.jkxWaitMS( 750.000000000 );" );
-	const char *join	= strstr( script, "jkxIcarusJoinNavGoal( owner, jkxNavGoal8, jkxNavStatus8 )" );
+	const char *join	= strstr( script, "jkxIcarusJoinNavGoal( owner, jkxNavGoal8, jkxNavStatus8, jkxNavSerial8 )" );
 	Check( capture != NULL && start != NULL && delay != NULL && join != NULL && capture < start && start < delay &&
-			   delay < join && strstr( capture + 1, "owner.getKey(" ) == NULL &&
+			   delay < join && strstr( capture + 1, keyRead ) == NULL &&
+			   strstr( start, "jkxNavSerial8 = owner.getKey( \"navgoal_serial\" )" ) &&
 			   strstr( start + sizeof( "jkxNavStatus8 = owner.jkxStartNavGoal(" ) - 1, "owner.jkxStartNavGoal(" ) ==
 				   NULL &&
 			   strstr( script, "icarus_named_parm_nav_task_8" ) == NULL,
@@ -9819,7 +9829,7 @@ static void TestIcarusTimedBodyHold( ) {
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( script, "owner.playBodyAnim( \"BOTH_CONSOLE1\" ) || !owner.jkxSetActor( "
 						   "\"SET_ANIM_HOLDTIME_BOTH\", 6000 )" ) != NULL &&
-			   strstr( script, "while ( !!owner" ) == NULL,
+			   strstr( strstr( script, "owner.jkxSetActor( \"SET_ANIM_HOLDTIME_" ), "while ( !!owner" ) == NULL,
 		   "ICARUS timed body animation must set its duration without blocking subsequent commands" );
 	// Without the paired hold, Outcast waits on both animation timers. Academy
 	// starts the same clip asynchronously until a task barrier requests a join.
@@ -10801,6 +10811,7 @@ int main( int argc, char **argv ) {
 	TestIcarusTasks( );
 	TestIcarusActivation( );
 	TestIcarusActorFields( );
+	TestIcarusMovementOrders( );
 	TestIcarusSecurityKey( );
 	TestIcarusNestedDoorInsert( );
 	TestIcarusActorPatrol( );

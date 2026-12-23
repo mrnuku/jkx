@@ -30,12 +30,35 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 	} else if ( !idStr::Icmp( name, "SET_WIDTH" ) && owner.GetPhysics( ) ) {
 		// All three releases return mins[0], not diameter or positive half-width.
 		value = owner.GetPhysics( )->GetBounds( )[ 0 ][ 0 ];
+	} else if ( ( player || npc ) && ( !idStr::Icmp( name, "SET_XVELOCITY" ) || !idStr::Icmp( name, "SET_YVELOCITY" ) ||
+									   !idStr::Icmp( name, "SET_ZVELOCITY" ) ) ) {
+		const int axis = !idStr::Icmp( name, "SET_XVELOCITY" ) ? 0 : !idStr::Icmp( name, "SET_YVELOCITY" ) ? 1 : 2;
+		value		   = owner.GetPhysics( )->GetLinearVelocity( )[ axis ];
+	} else if ( !idStr::Icmp( name, "SET_NO_KNOCKBACK" ) ) {
+		value = owner.fl.noknockback ? 2048.0f : 0.0f;
 	} else if ( gameLocal.isMultiplayer ) {
 		return false;
 	} else if ( !idStr::Icmp( name, "SET_FRICTION" ) && ( npc || player ) ) {
 		value = args.GetFloat( "target_friction", "6" );
+	} else if ( ( player || npc ) && !idStr::Icmp( name, "SET_FORWARDMOVE" ) ) {
+		value = args.GetFloat( "forced_forwardmove" );
+	} else if ( ( player || npc ) && !idStr::Icmp( name, "SET_RIGHTMOVE" ) ) {
+		value = args.GetFloat( "forced_rightmove" );
 	} else if ( !npc ) {
 		return false;
+	} else if ( !idStr::Icmp( name, "SET_SHOT_SPACING" ) ) {
+		value = args.GetFloat( "burstSpacing" );
+	} else if ( !idStr::Icmp( name, "SET_NOAVOID" ) ) {
+		value = static_cast<jkxNPC &>( owner ).ScriptIgnoresObstacles( ) ? 32.0f : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_CHASE_ENEMIES" ) ) {
+		value = args.GetBool( "no_enemy_chase" ) ? 0.0f : 1024.0f;
+	} else if ( !idStr::Icmp( name, "SET_NO_FALLTODEATH" ) ) {
+		value = args.GetBool( "no_fall_to_death" ) ? 4194304.0f : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_CROUCHED" ) || !idStr::Icmp( name, "SET_RUNNING" ) ||
+				!idStr::Icmp( name, "SET_WALKING" ) ) {
+		// Q3_GetFloat exposes the SCF bit, including 32 for running.
+		const int mask = !idStr::Icmp( name, "SET_CROUCHED" ) ? 1 : !idStr::Icmp( name, "SET_WALKING" ) ? 2 : 32;
+		value		   = float( static_cast<jkxNPC &>( owner ).ScriptGaitFlags( ) & mask );
 	} else if ( !idStr::Icmp( name, "SET_DPITCH" ) || !idStr::Icmp( name, "SET_DYAW" ) ) {
 		// Both SP Q3_GetFloat switches read desiredPitch even for DYAW.
 		value = -args.GetFloat( "view_pitch" );

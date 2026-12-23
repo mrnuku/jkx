@@ -982,6 +982,9 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			GetMuzzle( joint, muzzleOrigin, muzzleAxis );
 		}
 	}
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2 ) {
+		muzzleOrigin -= viewAxis[ 1 ] * spawnArgs.GetInt( "leanofs" );
+	}
 	if ( attack_pullback ) {
 		muzzleOrigin -= muzzleAxis[ 0 ] * attack_pullback;
 	}
@@ -1404,6 +1407,9 @@ void jkxNPC::UpdateWeaponPresentation( ) {
 	if ( !GetAttachedMuzzle( attack, origin, axis ) ) {
 		GetMuzzle( INVALID_JOINT, origin, axis );
 	}
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2 ) {
+		origin -= viewAxis[ 1 ] * spawnArgs.GetInt( "leanofs" );
+	}
 	weaponPresentation.UpdateMuzzle( origin );
 	if ( charging[ 0 ] != '\0' ) {
 		const jkx::weapon_t weapon	   = jkxWeaponFire::FromAttack( charging );
@@ -1669,7 +1675,8 @@ void jkxNPC::Event_Attack( const char *attackName, const char *jointName ) {
 					 ( !authoredFire && ( target == NULL || target->health <= 0 ) ) ) ) {
 		return;
 	}
-	if ( !Attack( attackName, animator.GetJointHandle( jointName ), target ) || !altE11 ) {
+	if ( !Attack( attackName, animator.GetJointHandle( jointName ), target ) || !altE11 ||
+		 spawnArgs.FindKey( "burstSpacing" ) ) {
 		return;
 	}
 
@@ -1817,10 +1824,12 @@ bool jkxNPC::EnemyInSaberDuel( ) const {
 idVec3 jkxNPC::InfantryMuzzle( const char *attackName ) {
 	idVec3 muzzle;
 	idMat3 axis;
-	if ( GetAttachedMuzzle( attackName, muzzle, axis ) ) {
-		return muzzle;
+	if ( !GetAttachedMuzzle( attackName, muzzle, axis ) ) {
+		GetMuzzle( INVALID_JOINT, muzzle, axis );
 	}
-	GetMuzzle( INVALID_JOINT, muzzle, axis );
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2 ) {
+		muzzle -= viewAxis[ 1 ] * spawnArgs.GetInt( "leanofs" );
+	}
 	return muzzle;
 }
 
@@ -2075,9 +2084,12 @@ void jkxNPC::UpdateCinematicFire( ) {
 	const char		   *attackName	 = spawnArgs.GetString( "weapon_attack" );
 	const jkx::weapon_t weapon		 = jkxWeaponFire::FromAttack( attackName );
 	const int			skill		 = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-	const int burstSpacing = jkx::ShotSpacingSP( weapon, true, UsesAlternateFire( attackName ), skill,
-												 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) );
-	if ( burstSpacing > 0 ) {
+	const bool			single		 = spawnArgs.FindKey( "burstSpacing" ) != NULL;
+	const int burstSpacing = single
+								 ? spawnArgs.GetInt( "burstSpacing" )
+								 : jkx::ShotSpacingSP( weapon, true, UsesAlternateFire( attackName ), skill,
+													   !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) );
+	if ( single || burstSpacing > 0 ) {
 		const int jitter = weapon == jkx::weapon_t::WP_BOT_LASER ? 0 : DecisionDelay( -100, 100 );
 		spawnArgs.SetInt( "NoAnimFireDelay",
 						  gameLocal.time + jkx::NPCDebounceSP( weapon, true, burstSpacing, skill, jitter ) );
