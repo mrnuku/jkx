@@ -2,6 +2,7 @@
 #include "SeveredLimb.h"
 #include "ItemMotion.h"
 #include "LimbMotion.h"
+#include "../movement/Trajectory.h"
 #include "../weapon/HitLocation.h"
 #include "../OutcastRandom.h"
 #include "../weapon/SaberBlade.h"
@@ -734,7 +735,8 @@ void jkxSeveredLimb::LaunchSP( idActor &actor, const idBounds &bounds, const idV
 	// LimbThink traces an axis-aligned box while the frozen pose spins.
 	physics.SetAxis( mat3_identity );
 	physics.GetClipModel( )->SetOwner( &actor );
-	physics.SetGravity( actor.GetPhysics( )->GetGravity( ) );
+	// TR_GRAVITY follows the world, not a flying or custom-gravity owner.
+	physics.SetGravity( gameLocal.GetGravity( ) );
 	physics.SetContents( CONTENTS_CORPSE );
 	physics.SetClipMask( MASK_SOLID );
 	physics.SetFriction( 0.0f, 0.0f, 0.0f );
@@ -749,6 +751,7 @@ void jkxSeveredLimb::LaunchSP( idActor &actor, const idBounds &bounds, const idV
 }
 
 void jkxSeveredLimb::ThrowSP( const idVec3 &velocity, float yaw ) {
+	spawnArgs.Delete( "limbBounceLead" );
 	spawnArgs.SetAngles( "limbAngleBase", LimbAngles( ) );
 	spawnArgs.SetAngles( "limbAngleDelta", idAngles( 0, yaw, 0 ) );
 	spawnArgs.SetInt( "limbAngleTime", gameLocal.time );
@@ -781,24 +784,35 @@ bool jkxSeveredLimb::Collide( const trace_t &collision, const idVec3 &velocity )
 }
 
 void jkxSeveredLimb::RunLimb( ) {
+	const int frame = gameLocal.time - gameLocal.previousTime;
+	const int lead	= spawnArgs.GetInt( "limbBounceLead" );
+	if ( body.GetGravity( ) != gameLocal.GetGravity( ) ) {
+		body.SetGravity( gameLocal.GetGravity( ) );
+	}
 	const idVec3 incoming = body.GetLinearVelocity( );
 	trace_t		 hit;
 	hit.fraction = 1.0f;
 	limbContact	 = &hit;
-	RunPhysics( );
+	if ( lead ) {
+		// The body is unbound and Think updates its visuals after this sweep.
+		// Advance the native hull once, including the saved rebound interval.
+		spawnArgs.Delete( "limbBounceLead" );
+		body.Evaluate( frame + lead, gameLocal.time );
+	} else {
+		RunPhysics( );
+	}
 	limbContact = NULL;
 	if ( hit.fraction == 1.0f && !body.IsAtRest( ) ) {
 		return;
 	}
 	if ( hit.fraction < 1.0f ) {
-		const int	 elapsed  = static_cast<int>( ( gameLocal.time - gameLocal.previousTime ) * hit.fraction );
-		const idVec3 velocity = incoming + body.GetGravity( ) * MS2SEC( elapsed );
+		const int	 elapsed  = lead + static_cast<int>( frame * hit.fraction );
+		const idVec3 velocity = jkx::GravityDelta( incoming, body.GetGravity( ), MS2SEC( elapsed ) );
 		const idVec3 outgoing = jkx::BounceItem(
 			velocity, hit.c.normal,
 			jkx::LimbBounceSP( spawnArgs.GetBool( "limbHand" ) || spawnArgs.GetBool( "limbSpeeder" ) ) );
 		if ( !jkx::LimbStopsSP( hit.c.normal.z, outgoing.z ) ) {
-			// Raven's ten-millisecond trajectory lead separates the bounce
-			// from the plane. Keep Q4's sweep at the contact plus one unit.
+			spawnArgs.SetInt( "limbBounceLead", jkx::BounceLeadSP( frame, hit.fraction ) );
 			body.SetOrigin( hit.endpos + hit.c.normal );
 			body.SetAngularVelocity( vec3_origin );
 			body.SetLinearVelocity( outgoing );
