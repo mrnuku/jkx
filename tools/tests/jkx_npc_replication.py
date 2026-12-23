@@ -16,6 +16,7 @@ ACTORS = {"r5d2": 1100, "wampa": 128}
 # sight lines to both existing deathmatch starts on the opposite platform.
 SCENARIOS = {
     "reuse": {"r5d2": (1100, -1080)},
+    "mission": {"r5d2": (1100, -1080)},
     "default": {kind: (x, -1080) for kind, x in ACTORS.items()},
     "droids": {
         "r2d2": (1056, -1144), "r2d2_imp": (1130, -1144), "gonk": (1204, -1144),
@@ -53,6 +54,67 @@ void recycleActor(entity controller) {
     sys.println("REUSE_WINDOW_CLOSED");
 }
 """
+DESTINATION = "jk3/ffa2"
+MISSION_ENTITIES = b"""
+{
+"classname" "script_runner"
+"name" "mission_world"
+"world_spawn" "1"
+"function" "missionWorld"
+}
+{
+"classname" "script_runner"
+"name" "mission_notice"
+"function" "missionNotice"
+"count" "1"
+"delay" "0.25"
+}
+{
+"classname" "world_target"
+"name" "mission_exit"
+"source_classname" "target_level_change"
+"mapname" "ffa2"
+"function" "missionExit"
+}
+"""
+MISSION = """
+scriptEvent float jkxFloatVar(string name, float operation, float value);
+scriptEvent float jkxTextVar(string name, float operation, string value);
+scriptEvent float jkxGetFloatVar(string name);
+scriptEvent float jkxScriptSignal(string name, float publish);
+scriptEvent void jkxArenaPrint(string text);
+
+void main() {
+    sys.println("MISSION_CAMPAIGN_MAIN");
+}
+
+void missionNotice(entity owner) {
+    sys.println("MISSION_NOTICE_USE");
+    if (owner.jkxGetFloatVar("missionCount") != 3) { return; }
+    if (!owner.jkxScriptSignal("missionSignal", 0)) { return; }
+    if (owner.jkxScriptSignal("missionSignal", 0)) { return; }
+    owner.jkxArenaPrint("!MISSION_READY");
+}
+
+void missionExit(entity owner) {
+    sys.println("MISSION_EXIT_USE");
+}
+
+void missionWorld(entity owner) {
+    entity notice;
+    while (sys.getcvar("missionProbe") != "ready") { sys.waitFrame(); }
+    sys.println("MISSION_WORLD_RUN");
+    if (!owner.jkxFloatVar("missionCount", 0, 0)) { return; }
+    if (!owner.jkxFloatVar("missionCount", 1, 1)) { return; }
+    if (!owner.jkxTextVar("missionCount", 3, "+2")) { return; }
+    if (!owner.jkxScriptSignal("missionSignal", 1)) { return; }
+    notice = sys.getEntity("mission_notice");
+    sys.trigger(notice);
+    sys.trigger(notice);
+    while (sys.getcvar("missionProbe") != "travel") { sys.waitFrame(); }
+    sys.trigger(sys.getEntity("mission_exit"));
+}
+"""
 WEAPONS = {"stormtrooper": "weapon_e11", "stcommander": "weapon_repeater", "stofficer": "weapon_flechette"}
 POSE = re.compile(
     r"JKX_NPC_POSE role=(\w+) entity=(\d+) spawn=(-?\d+) name=(\S+) type=(\w+) model=(\S+) "
@@ -65,8 +127,14 @@ def overlay(cleanup, scenario="default"):
     # Packaged maps take precedence over a same-name profile map.
     source = net.RUNTIME / "jkx/maps/jk3/pit_mp_contact.map"
     data = source.read_bytes()
-    if scenario == "reuse":
+    scripted = scenario in ("reuse", "mission")
+    if scripted:
         data = data.replace(b'"classname" "worldspawn"', b'"classname" "worldspawn"\n"arena_script" "1"', 1)
+    if scenario == "mission":
+        for suffix in (".map", ".proc"):
+            if not (net.RUNTIME / "jkx/maps" / (DESTINATION + suffix)).is_file():
+                raise RuntimeError(f"Missing staged mission destination {DESTINATION}{suffix}")
+        data += MISSION_ENTITIES
     if scenario != "default":
         declarations = net.RUNTIME / "jkx/def/jk3_arena_npcs.def"
         if declarations.is_file():
@@ -78,7 +146,7 @@ def overlay(cleanup, scenario="default"):
     facing = '"angle" "180"\n' if scenario == "infantry" else ""
     for kind, (x, y) in SCENARIOS[scenario].items():
         z = 220
-        if scenario == "reuse":
+        if scripted:
             facing = '"spawnscript" "recycleActor"\n'
         if scenario == "jedi":
             z = -31
@@ -99,10 +167,12 @@ def overlay(cleanup, scenario="default"):
     for role in ("server", "client1", "client2"):
         path = net.OUT / role / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        if scenario == "reuse" and role == "server":
+        if scripted and role == "server":
             script = path.with_suffix(".script")
             with script.open("x", encoding="utf-8") as stream:
                 cleanup.callback(script.unlink, missing_ok=True)
+                if scenario == "mission":
+                    stream.write(MISSION)
                 stream.write(REUSE)
         for suffix in (".cm", ".proc"):
             companion = path.with_suffix(suffix)
@@ -397,6 +467,60 @@ def verify_reuse(jobs, logs):
         print(path, "slot reuse", pair)
 
 
+def mission_config(cleanup, role):
+    gate = net.OUT / role / "jkx/mission_probe.cfg"
+    with gate.open("x", encoding="ascii") as stream:
+        cleanup.callback(gate.unlink, missing_ok=True)
+        if role != "server":
+            # AutoExec runs only on first draw. Reassert play intent when
+            # the command loop resumes after server-directed travel.
+            stream.write("set ui_spectate Play\nopenq4_reportMPState\n")
+        stream.write(f"waitMsec 500\nexec {gate.name}\n")
+    return gate
+
+
+def release_mission(gate, step):
+    pending = gate.with_suffix(".tmp")
+    with pending.open("x", encoding="ascii") as stream:
+        stream.write(f"set missionProbe {step}\n")
+        if step == "ready":
+            stream.write(f"waitMsec 500\nexec {gate.name}\n")
+    pending.replace(gate)
+
+
+def verify_mission(jobs, authority, peers, gate):
+    server = jobs[0]
+    clients = list(zip(jobs[1:], peers, strict=True))
+    for slot, (job, path) in enumerate(clients):
+        active = rf"^MP_LOCAL client={slot} entity={slot} [^\n]*spectating=0 "
+        net.wait(job, path, re.compile(active, re.M), server=server)
+    release_mission(gate, "ready")
+    for slot, (job, path) in enumerate(clients):
+        notice = rf"JKX_CENTER_PRINT slot={slot} [^\n]*notice=MISSION_READY\b"
+        net.wait(job, path, re.compile(notice), server=server)
+    release_mission(gate, "travel")
+    net.wait(server, authority, "MISSION_EXIT_USE")
+    for slot, (job, path) in enumerate(clients):
+        active = (rf"^Map: {re.escape(DESTINATION)}\s.*?^MP_LOCAL client={slot} entity={slot} "
+                  rf"[^\n]*spectating=0 ")
+        net.wait(job, path, re.compile(active, re.M | re.S), timeout=420, server=server)
+    expected = ["WORLD_RUN", "NOTICE_USE", "EXIT_USE"]
+    for index, path in enumerate([authority, *peers]):
+        data = path.read_text(errors="replace")
+        maps = re.findall(r"^Map: (\S+)", data, re.M)
+        if maps != [ARENA, DESTINATION]:
+            raise AssertionError((path, "unexpected travel", maps))
+        before, after = data.split(f"Map: {DESTINATION}\n")
+        markers = re.findall(r"MISSION_(WORLD_RUN|NOTICE_USE|EXIT_USE|CAMPAIGN_MAIN)", data)
+        if markers != ([] if index else expected) or "MISSION_EXIT_USE" in after or "REUSE_ORDER_STALE" in data:
+            raise AssertionError((path, "script execution", markers))
+        if index:
+            notices = re.findall(r"JKX_CENTER_PRINT slot=(\d+) [^\n]*notice=MISSION_READY\b", before)
+            if notices != [str(index - 1)] or "notice=MISSION_READY" in after:
+                raise AssertionError((path, "mission notice delivery", notices))
+        print(path, "mission", maps, markers)
+
+
 def check_sight(job, path, server, rank):
     gate = path.parent.parent / "npc_sight.cfg"
     gate.with_suffix(".tmp").write_text(
@@ -433,15 +557,29 @@ def run(args):
         jobs = []
         logs = []
         try:
+            commands = ["+spawnServer", ARENA]
+            if args.scenario == "mission":
+                gate = mission_config(cleanup, "server")
+                commands[:0] = ["+set", "missionProbe", "waiting"]
+                commands += ["+exec", gate.name]
             server, log = net.launch(args, "server", dict(settings, net_port=28990, net_serverDedicated=1,
                                      si_pure=0, si_maxPlayers=4, si_warmup=0, si_timeLimit=0, bot_minPlayers=0,
                                      g_mapRotation=0, g_mapQueue=0, g_mapPick=0, si_mapCycle=ARENA),
-                                     ["+spawnServer", ARENA])
+                                     commands)
             jobs.append(server)
             net.position_server_console(server, args.x)
             net.wait(server, log, "Server spawned on port 28990", timeout=420)
             for slot in (0, 1):
                 role = f"client{slot+1}"
+                if args.scenario == "mission":
+                    report = mission_config(cleanup, role)
+                    # Respect the eight-second ui_spectate throttle on both maps.
+                    enter = report.with_name("mission_enter.cfg")
+                    with enter.open("x", encoding="ascii") as stream:
+                        cleanup.callback(enter.unlink, missing_ok=True)
+                        stream.write("set ui_spectate Spectate\nwaitMsec 9500\nset ui_spectate Play\n"
+                                     f"waitMsec 1500\nexec {report.name}\n")
+                    settings.update(g_autoExecAfterMapLoad=enter.name, g_autoExecAfterMapLoadDelayMs=1000)
                 if args.sight:
                     gate = net.OUT / role / "jkx/npc_sight.cfg"
                     gate.write_text("waitMsec 250\nexec npc_sight.cfg\n")
@@ -488,8 +626,10 @@ def run(args):
                 net.wait(jobs[1], logs[0], f"JKX_NPC_CLASH entity={last[0]} contact={last[1]} ", timeout=8, server=server)
             if any(job.poll() is not None for job in jobs):
                 raise RuntimeError("A peer exited before late-join verification")
-            if args.scenario == "reuse":
+            if args.scenario in ("reuse", "mission"):
                 verify_reuse(jobs, [log, *logs])
+                if args.scenario == "mission":
+                    verify_mission(jobs, log, logs, gate)
             else:
                 verify(log, logs, args.scenario)
         finally:
@@ -505,7 +645,7 @@ if __name__ == "__main__":
     parser.add_argument("--x", type=int, default=3840)
     parser.add_argument("--sight", action="store_true", help="Check first and late viewers at ranks one and two")
     parser.add_argument("--scenario", choices=SCENARIOS, default="default",
-                        help="Default R5/Wampa, droids, Jedi duel, Wampa knockdown, infantry or arena NPC slot reuse")
+                        help="NPC replication presets, slot reuse, or mission callbacks and two-client arena travel")
     parser.set_defaults(lock=None, hud=None, hud_arena=False, deploy=False, packs=False, empty=False,
                         charge_guard=False, kick=False)
     options = parser.parse_args()
