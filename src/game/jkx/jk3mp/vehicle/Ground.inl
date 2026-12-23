@@ -123,6 +123,7 @@ void jkxMount::ProcessGroundJK3MP( const rvVehiclePosition &seat ) {
 	}
 	// Apply the ion slowdown after both forward and reverse limits.
 	speed			  = jkx::SpeederSpeedJK3MP( speed, modifier, shocked );
+	TraceGroundCommandJK3MP( *this, seat, speed, viewAngles.yaw );
 	const idVec3 wish = idAngles( 0, viewAngles.yaw, 0 ).ToForward( ) * speed;
 	if ( hover ) {
 		MoveSpeeder( flying, lift, wish );

@@ -1286,3 +1286,7 @@ Release DLL SHA-256 `9250924EF86AB2725B9BECA5AF99DA605B3B9DA3816857152632909FF91
 | Configured AT-ST | 1500 → 1465 → 1417 | 3204 ms | None | 3862 ms |
 
 These runs establish authoritative hit timing and client hull damage. V10 still needs a moving pilot and shooter to compare steering, fire suppression, pause recovery and restored command deadlines under packet loss. Neither test asserts a live occupied correction.
+
+### Occupied ground replay
+
+V10 follows d4d789f88 and the unoccupied 4c43048ce checks. The Academy arena server calls ProcessMoveCommandsJK3 after boarding. The predicting pilot enters [PredictMountJK3MP](../../src/game/jkx/jk3mp/vehicle/Seat.cpp "jkxMount::PredictMountJK3MP") only after matching the driver, bind, instance, spawn and life. A remote observer consumes the seat snapshot without driving it. Both routes use the V4 walker and V5 ground commands. The trace_vehicle diagnostic records command time, deadline, accepted speed, yaw and input before physics. Retain the last replay of each command when comparing to the server. A hovering craft can coast even when the requested speed is close to zero. No SP or Outcast path acquired this controller.

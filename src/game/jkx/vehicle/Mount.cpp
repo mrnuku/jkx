@@ -1159,6 +1159,18 @@ void jkxMount::MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity 
 	physicsObj.SetLinearVelocity( velocity );
 }
 
+// Log the accepted command after the family-specific limits, before
+// collision. Replayed commands may have several samples at the same tick.
+static void TraceGroundCommandJK3MP( const jkxMount &ride, const rvVehiclePosition &seat, float speed, float yaw ) {
+	if ( !seat.IsOccupied( ) || !ride.spawnArgs.GetBool( "trace_vehicle" ) ) {
+		return;
+	}
+	gameLocal.Printf( "JKX_GROUND actor=%d pilot=%d time=%d until=%d forward=%d fire=%d speed=%.4f yaw=%.4f\n",
+					  ride.entityNumber, seat.GetDriver( )->entityNumber, gameLocal.time,
+					  ride.spawnArgs.GetInt( "electrifyTime" ), int( seat.mInputCmd.forwardmove ),
+					  int( ( seat.mInputCmd.buttons & BUTTON_ATTACK ) != 0 ), speed, yaw );
+}
+
 #include "../jk3mp/vehicle/Walker.inl"
 #include "../jk3mp/vehicle/Ground.inl"
 #include "Fighter.h"
