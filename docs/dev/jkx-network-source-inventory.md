@@ -1093,3 +1093,7 @@ R5/V10 regression observed before 503d70805 in JK3MP. Run `jkx_ground_shock_mp.p
 | `--outcast-release` | 2737 | 300 → 292 | One projectile, no repeat. Dedicated pause and timein succeeded in JK2MP. |
 
 The initial 250 ms log polling interval allowed a second local prediction before notification in one Academy run. Polling at 10 ms requests the timeout earlier. The test checks both shot counts and fails on duplicates. This does not verify cancellation of an already predicted shot when a late pause arrives, or secondary charge behavior. Both SP paths retain the previous edge condition and were not launched.
+
+### Vacated seat prediction
+
+[V10 timeout re-entry](jkx-vehicle-source-inventory.md#vacated-seat-qualification) verified both the former pilot returning and a second client taking the empty seat. In each run the authority and new driver emitted post-admission commands while the observer did not. The seat snapshot format is unchanged. Passenger promotion is still unverified.
