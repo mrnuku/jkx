@@ -1,4 +1,5 @@
 #pragma once
+#include "../vehicle/Mount.h"
 
 namespace jkx {
 // Preserve the caller's contact for this hit only. Radius attacks supply
@@ -8,6 +9,9 @@ inline void DamageAtContactMP( idEntity &victim, idEntity *inflictor, idEntity *
 	if ( gameLocal.isMultiplayer && victim.IsType( idPlayer::Type ) && victim.GetGameTitle( ) != TITLE_UNSET ) {
 		static_cast<idPlayer &>( victim ).DamageAtContact( inflictor, attacker, dir, damageDefName, scale, location,
 														   &point );
+	} else if ( gameLocal.isMultiplayer && victim.IsType( jkxMount::Type ) ) {
+		static_cast<jkxMount &>( victim ).DamageAtContactJK3MP( inflictor, attacker, dir, damageDefName, scale,
+																location, point );
 	} else {
 		victim.Damage( inflictor, attacker, dir, damageDefName, scale, location );
 	}

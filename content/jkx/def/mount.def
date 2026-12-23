@@ -1,3 +1,10 @@
+// EjectAll still passes through ordinary protection before killing the pilot.
+entityDef damage_mount_suicide {
+	"damage" "10000"
+	"knockback" "0"
+	"noDifficultyScale" "1"
+}
+
 entityDef mount_position {
 	"bindDriver" "1"
 	"driverVisible" "1"

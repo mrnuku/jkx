@@ -496,6 +496,14 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 	if ( spawnArgs.FindKey( "monsterVictim" ) ) {
 		ReleaseVictimJK3( );
 	}
+	idVec3 pilotVelocity = vec3_origin;
+	if ( !gameLocal.isMultiplayer && !aifl.dead && IsInVehicle( ) &&
+		 vehicleController.GetVehicle( )->IsType( jkxMount::Type ) ) {
+		static_cast<jkxMount *>( vehicleController.GetVehicle( ) )->PilotKilledJK3SP( *this );
+		if ( !IsInVehicle( ) && spawnArgs.GetInt( "noRagTime" ) == -1 ) {
+			pilotVelocity = physicsObj.GetLinearVelocity( );
+		}
+	}
 	if ( IsInVehicle( ) && ( vehicleController.GetVehicle( )->IsType( jkxMount::Type ) ||
 							 vehicleController.GetVehicle( )->IsType( jkxEmplaced::Type ) ) ) {
 		ExitVehicle( true );
@@ -541,6 +549,10 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 		spawnArgs.SetInt( "deathTime", gameLocal.time );
 	}
 	idAI::Killed( inflictor, attacker, damage, dir, location );
+	if ( pilotVelocity != vec3_origin ) {
+		// Native death clips zero velocity. A thrown pilot keeps the ejection impulse.
+		physicsObj.SetLinearVelocity( pilotVelocity );
+	}
 	if ( firstDeath && gameLocal.isServer && GetGameTitle( ) == jkx::GAME_JK3 && gameLocal.isMultiplayer ) {
 		const char *target = spawnArgs.GetString( "source_target" );
 		if ( *target ) {

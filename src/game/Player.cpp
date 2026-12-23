@@ -16950,6 +16950,10 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 
 	assert( !gameLocal.isClient );
 
+	if ( !gameLocal.isMultiplayer && !pfl.dead && IsInVehicle( ) &&
+		 vehicleController.GetVehicle( )->IsType( jkxMount::Type ) ) {
+		static_cast<jkxMount *>( vehicleController.GetVehicle( ) )->PilotKilledJK3SP( *this );
+	}
 	// stop taking knockback once dead
 	fl.noknockback = true;
 	if ( health < -999 ) {
@@ -17167,7 +17171,9 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 
 		if ( arenaDrops && IsFlagCarrier( ) ) {
 			const idDecl *cause	  = declManager->DeclByIndex( DECL_ENTITYDEF, lastDamageDef, false );
-			const bool	  suicide = !isTelefragged && cause && !idStr::Icmp( cause->GetName( ), "damage_suicide" );
+			const bool	  suicide = !isTelefragged && cause &&
+									( !idStr::Icmp( cause->GetName( ), "damage_suicide" ) ||
+									  !idStr::Icmp( cause->GetName( ), "damage_mount_suicide" ) );
 			static_cast<jkxMultiplayerPlayer *>( this )->ReturnCarriedFlag( suicide, noDrop );
 		}
 

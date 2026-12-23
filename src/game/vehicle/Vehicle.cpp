@@ -1008,6 +1008,8 @@ void rvVehicle::Damage ( idEntity *inflictor, idEntity *attacker, const idVec3 &
 		}
 	}
 
+	damage = ApplyHullDamage( damage, *damageDef, inflictor );
+
 	// God Mode?
 	if ( vfl.godmode && !damageDef->GetBool( "noGod" ) )  {
 		godModeDamage += damage;

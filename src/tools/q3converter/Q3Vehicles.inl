@@ -136,6 +136,60 @@ static bool VehicleBurner( assetSet_t &assets, idStr &output ) {
 	return true;
 }
 
+static bool VehicleTagPoints( const glmView_t &mesh, const glaView_t &rig, int i, const idStr &prefix, bool axes,
+							  idStr &output ) {
+	for ( int vertex = axes ? 0 : 2; vertex <= 2; ++vertex ) {
+		const idStr			key = vertex == 2 ? prefix : idStr( va( "%sVertex%d", prefix.c_str( ), vertex ) );
+		ravenTagInfluence_t parts[ 4 ];
+		const int			count = ReadRavenTagOrigin( mesh, rig, i, parts, vertex );
+		if ( !count ) {
+			return false;
+		}
+		for ( int j = 0; j < count; ++j ) {
+			output += va( "\"%sBone%d\" \"%s\"\n\"%sPoint%d\" \"%s\"\n\"%sWeight%d\" \"%.8f\"\n", key.c_str( ), j,
+						  parts[ j ].joint, key.c_str( ), j, parts[ j ].offset.ToString( 7 ), key.c_str( ), j,
+						  parts[ j ].weight );
+		}
+	}
+	return true;
+}
+
+// The MD5 writer keeps the GLM traversal order, omitting unbound surfaces.
+// Use its actual skin predicate: the Z-95 omits both caps, the X-wing keeps
+// them, and multiple distinct wings can share a single material.
+static bool VehicleDamageTags( assetSet_t &assets, const idStr &root, const char *skin, const glmView_t &mesh,
+							   const glaView_t &rig, idStr &output ) {
+	idList<byte>			 bytes;
+	idList<ravenSkinEntry_t> entries;
+	if ( !idGameDirPolicy::IsPortableSegment( skin ) || !Source( assets, root + "model_" + skin + ".skin", bytes ) ||
+		 !ReadRavenSkin( bytes.Ptr( ), bytes.Num( ) - 1, entries ) ) {
+		return false;
+	}
+	int index = 0;
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		if ( RavenSurfaceShader( surface, entries ) ) {
+			if ( !idGameDirPolicy::IsPortableSegment( surface.name ) ) {
+				return false;
+			}
+			output += va( "\"veh_surface%d\" \"%s\"\n", index++, surface.name );
+		}
+		// CG_CreateSurfaceSmoke uses the first exhaust at the rear. Keep the
+		// actual nose and wing tag triangles even on ships with no nose mesh.
+		const char *const tags[] = { "*nosedamage",	  "*l_wingdamage", "*r_wingdamage",
+									 "*f_geardamage", "*l_geardamage", "*r_geardamage" };
+		for ( const char *tag : tags ) {
+			if ( !idStr::Icmp( surface.name, tag ) && !VehicleTagPoints( mesh, rig, i, tag + 1, true, output ) ) {
+				return false;
+			}
+		}
+	}
+	return index > 0;
+}
+
 static bool VehicleTags( assetSet_t &assets, const idStr &model, const idDict &fields, idStr &output ) {
 	const idStr		 root = "models/players/" + model + "/";
 	assetReference_t ref;
@@ -154,6 +208,9 @@ static bool VehicleTags( assetSet_t &assets, const idStr &model, const idDict &f
 	const bool walker  = !idStr::Icmp( fields.GetString( "type" ), "VH_WALKER" );
 	const bool fighter = !idStr::Icmp( fields.GetString( "type" ), "VH_FIGHTER" );
 	const bool burner  = !idStr::Icmp( fields.GetString( "exhaustFX" ), "ships/burner" );
+	if ( fighter && !VehicleDamageTags( assets, root, fields.GetString( "skin", "default" ), mesh, rig, output ) ) {
+		return false;
+	}
 	if ( burner && !VehicleBurner( assets, output ) ) {
 		return false;
 	}
@@ -175,18 +232,8 @@ static bool VehicleTags( assetSet_t &assets, const idStr &model, const idDict &f
 			if ( tag.Icmp( surface.name ) ) {
 				continue;
 			}
-			for ( int vertex = n ? 0 : 2; vertex <= 2; ++vertex ) {
-				const idStr			key = vertex == 2 ? prefix : idStr( va( "%sVertex%d", prefix.c_str( ), vertex ) );
-				ravenTagInfluence_t parts[ 4 ];
-				const int			count = ReadRavenTagOrigin( mesh, rig, i, parts, vertex );
-				if ( !count ) {
-					return false;
-				}
-				for ( int j = 0; j < count; ++j ) {
-					output += va( "\"%sBone%d\" \"%s\"\n\"%sPoint%d\" \"%s\"\n\"%sWeight%d\" \"%.8f\"\n", key.c_str( ),
-								  j, parts[ j ].joint, key.c_str( ), j, parts[ j ].offset.ToString( 7 ), key.c_str( ),
-								  j, parts[ j ].weight );
-				}
+			if ( !VehicleTagPoints( mesh, rig, i, prefix, n != 0, output ) ) {
+				return false;
 			}
 			found = true;
 			break;
@@ -265,12 +312,18 @@ static void VehicleShot( const idStr &key, const idDict &fields, int scale, cons
 // A profile may reuse a sample, but loop and one-shot shader identities differ.
 static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &sounds, idStr &actor,
 						   const char *prefix = "jk3/mounts/", bool exportSounds = true ) {
-	const char *const keys[] = { "soundOn",		"soundLoop",   "soundTurbo",   "soundFlyBy",
-								 "soundFlyBy2", "soundShift1", "soundShift2",  "soundShift3",
-								 "soundShift4", "hatchOpen",   "soundTakeOff", "soundEngineStart",
-								 "soundLand",	"soundOff",	   "soundHyper",   "loopSound" };
+	const char *const keys[] = { "soundOn",		 "soundLoop",		 "soundTurbo",	"soundFlyBy",  "soundFlyBy2",
+								 "soundShift1",	 "soundShift2",		 "soundShift3", "soundShift4", "hatchOpen",
+								 "soundTakeOff", "soundEngineStart", "soundLand",	"soundOff",	   "soundHyper",
+								 "loopSound",	 "vehicleFire" };
 	for ( const char *key : keys ) {
-		const char *member = fields.GetString( key );
+		// StartDeathDelay picks the same loop in both releases. SP checks
+		// armorGoneFX, MP checks flammable. The runtime decides when to play it.
+		const bool fire = !idStr::Icmp( key, "vehicleFire" );
+		if ( fire && !fields.GetBool( "flammable" ) && !fields.GetString( "armorGoneFX" )[ 0 ] ) {
+			continue;
+		}
+		const char *member = fire ? "sound/vehicles/common/fire_lp.wav" : fields.GetString( key );
 		if ( !*member ) {
 			continue;
 		}
@@ -299,7 +352,7 @@ static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &see
 			seen.Set( sample, path );
 		}
 		const bool	flight = !idStr::Icmp( key, "loopSound" );
-		const bool	loop   = flight || !idStr::Icmp( key, "soundLoop" );
+		const bool	loop   = flight || fire || !idStr::Icmp( key, "soundLoop" );
 		const idStr shader = idStr( prefix ) + stem + ( loop ? "_loop" : "_once" );
 		if ( exportSounds && !seen.FindKey( shader ) ) {
 			sounds += shader + "\n{\n";
@@ -368,6 +421,11 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 	output += "\"title\" \"jk3\"\n\"spawnclass\" \"jkxMount\"\n\"use_combat_bbox\" \"1\"\n\"sound_bone\" \"origin\"\n";
 	output += va( "\"def_position\" \"mount_%s_position\"\n\"mins\" \"-%d -%d 0\"\n\"maxs\" \"%d %d %d\"\n", seat,
 				  radius, radius, radius, radius, height );
+	const int	damage = fields.GetInt( "explosionDamage" );
+	const float range  = fields.GetFloat( "explosionRadius" );
+	if ( damage > 0 && range > 0.0f ) {
+		output += "\"def_vehicleExplosion\" \"mount_explosion_" + key + "\"\n";
+	}
 	// Fighter explosions use separate, multi-part graphs. Keep their source
 	// identifiers in the profile rather than binding a swoop burst.
 	if ( ( !fighter && ( !VehicleBurst( assets, fields, seen, sounds, output, false ) ||
@@ -397,6 +455,11 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 		start = i + 1;
 	}
 	output += "}\n\n";
+	if ( damage > 0 && range > 0.0f ) {
+		output += "entityDef mount_explosion_" + key + " {\n";
+		output += "\"inherit\" \"emplaced_splash\"\n\"arenaSplash\" \"1\"\n\"fixedBurst\" \"1\"\n";
+		output += va( "\"damage\" \"%d\"\n\"radius\" \"%g\"\n}\n\n", damage, range );
+	}
 	return true;
 }
 
@@ -528,6 +591,10 @@ static bool Vehicles( assetSet_t &assets, const idStr &task ) {
 		return false;
 	}
 	if ( !actors.IsEmpty( ) ) {
+		// G_FlyVehicleDestroySurface uses its own burst, independent of the
+		// final DeathUpdate explosion and excluding the source vehicle.
+		actors += "entityDef damage_fighter_surface {\n\"inherit\" \"emplaced_splash\"\n"
+				  "\"arenaSplash\" \"1\"\n\"fixedBurst\" \"1\"\n\"damage\" \"100\"\n\"radius\" \"500\"\n}\n\n";
 		// fl_blue2orange uses additive scroll, a fivefold wrap and constant wave gain.
 		if ( actors.Find( "\"burnerDelay\"" ) >= 0 &&
 			 ( !CopyImage( assets, "gfx/effects/fl_blue2orange.jpg", "textures/jk3/ships/fl_blue2orange.jpg" ) ||

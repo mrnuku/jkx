@@ -94,6 +94,7 @@ void jkxMount::FlyFighter( const rvVehiclePosition &seat ) {
 						   physicsObj.GetBounds( ), MASK_MONSTERSOLID & ~CONTENTS_BODY, this );
 	bool inSpace = false;
 	if ( gameLocal.isMultiplayer ) {
+		spawnArgs.SetFloat( "vehLandFraction", ground.fraction );
 		const idVec3 point = origin + idVec3( 0, 0, jkx::fighterCenterJK3MP );
 		idEntity	*nearby[ 64 ];
 		const int	 count =
@@ -137,6 +138,9 @@ void jkxMount::FlyFighter( const rvVehiclePosition &seat ) {
 												  : idMath::ClampFloat( 0, 100 * seconds * wish, wish - current );
 	velocity += viewAxis[ 0 ] * step;
 	velocity.z -= gravity * seconds;
+	if ( gameLocal.isMultiplayer ) {
+		approachVelocity = velocity;
+	}
 	physicsObj.UseFlyMove( true );
 	physicsObj.SetDelta( vec3_origin );
 	physicsObj.SetLinearVelocity( velocity );

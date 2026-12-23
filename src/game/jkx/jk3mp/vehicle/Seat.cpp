@@ -1,11 +1,13 @@
 #include "../../../Game_local.h"
 #include "../../mp/Player.h"
 #include "../../vehicle/Boarding.h"
+#include "../../vehicle/Damage.h"
 #include "../../vehicle/Hull.h"
 #include "../../vehicle/Mount.h"
 #include "../../vehicle/WalkerPose.h"
 #include "Fighter.h"
 #include "Ground.h"
+#include "Damage.inl"
 
 static bool ArenaWalker( const jkxMount &mount ) {
 	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && mount.GetGameTitle( ) == jkx::GAME_JK3 &&
@@ -68,9 +70,14 @@ bool jkxMount::ClientStale( ) {
 // Q4's position snapshot contains only the weapon index. The player bind
 // identifies a joint but can outlive a pilot's life, so require both records.
 void jkxMount::WriteToSnapshot( idBitMsgDelta &msg ) const {
+	if ( !jkx::MountModelJK3MP( modelChoice ) || spawnArgs.FindKey( "vehicleModel_254" ) ) {
+		gameLocal.Error( "Too many mount models on %s", GetName( ) );
+		return;
+	}
 	rvVehicleAnimated::WriteToSnapshot( msg );
 	msg.WriteLong( pilotSpawnId );
 	msg.WriteLong( pilotLife );
+	msg.WriteByte( jkx::mountDamageVersionJK3MP );
 	msg.WriteByte( modelChoice + 1 );
 	msg.WriteLong( health );
 	msg.WriteFloat( speed );
@@ -82,30 +89,43 @@ void jkxMount::WriteToSnapshot( idBitMsgDelta &msg ) const {
 		msg.WriteLong( timing.value );
 		msg.WriteLong( spawnArgs.GetInt( "boardingUntil" ) );
 		msg.WriteBits( timing.dropping, 1 );
-		return;
+	} else {
+		// Mount animations and drive poses never overlap. A zero boarding
+		// deadline selects the driving form of the existing two pose bits.
+		const int  until   = spawnArgs.GetInt( "boardingUntil" );
+		const bool driving = ArenaGroundMount( ) && gameLocal.time >= until;
+		const int  pose	   = driving ? ( spawnArgs.GetBool( "slideBraking" ) ? 1 : 0 ) : boardingPose;
+		msg.WriteBits( pose, 2 );
+		msg.WriteLong( boardingStart );
+		msg.WriteLong( driving ? 0 : until );
+		msg.WriteBits( spawnArgs.GetBool( "vehFlying" ), 1 );
 	}
-	// Mount animations and drive poses never overlap. A zero boarding
-	// deadline selects the driving form of the existing two pose bits.
-	const int  until   = spawnArgs.GetInt( "boardingUntil" );
-	const bool driving = ArenaGroundMount( ) && gameLocal.time >= until;
-	const int  pose	   = driving ? ( spawnArgs.GetBool( "slideBraking" ) ? 1 : 0 ) : boardingPose;
-	msg.WriteBits( pose, 2 );
-	msg.WriteLong( boardingStart );
-	msg.WriteLong( driving ? 0 : until );
-	msg.WriteBits( spawnArgs.GetBool( "vehFlying" ), 1 );
+	const jkx::shipStatusMP_t status = { spawnArgs.GetInt( "vehShields" ), spawnArgs.GetInt( "vehDamageFlags" ),
+										 spawnArgs.GetInt( "vehRemovedSurfaces" ) };
+	msg.WriteLong( status.Packed( ) );
+	msg.WriteLong( spawnArgs.GetInt( "electrifyTime" ) );
 }
 
 void jkxMount::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	rvVehicleAnimated::ReadFromSnapshot( msg );
 	const int incoming = msg.ReadLong( );
 	const int life	   = msg.ReadLong( );
+	if ( msg.ReadByte( ) != jkx::mountDamageVersionJK3MP || spawnArgs.FindKey( "vehicleModel_254" ) ) {
+		gameLocal.Error( "Incompatible Academy mount snapshot on %s", GetName( ) );
+		return;
+	}
+	const int choice = msg.ReadByte( ) - 1;
+	if ( !jkx::MountModelJK3MP( choice ) ) {
+		gameLocal.Error( "Invalid mount model index %d on %s", choice, GetName( ) );
+		return;
+	}
 	if ( incoming != pilotSpawnId || life != pilotLife ) {
 		ReleaseReplicaMP( );
 		pilotSpawnId = incoming;
 		pilotLife	 = life;
 	}
-	const int choice = msg.ReadByte( ) - 1;
-	if ( choice >= 0 && choice != modelChoice ) {
+	const bool changeModel = choice >= 0 && choice != modelChoice;
+	if ( changeModel ) {
 		const char *model = spawnArgs.GetString( va( "vehicleModel_%d", choice ) );
 		if ( *model ) {
 			modelChoice = choice;
@@ -119,7 +139,20 @@ void jkxMount::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	const int pose	= msg.ReadBits( 2 );
 	const int start = msg.ReadLong( );
 	spawnArgs.SetInt( "boardingUntil", msg.ReadLong( ) );
-	const bool flying = msg.ReadBits( 1 ) != 0;
+	const bool				  flying = msg.ReadBits( 1 ) != 0;
+	const jkx::shipStatusMP_t status = jkx::ShipStatusJK3MP( msg.ReadLong( ) );
+	spawnArgs.SetInt( "vehShields", status.shields );
+	spawnArgs.SetInt( "vehShieldTenths", jkx::ShieldTenthsJK3( status.shields, spawnArgs.GetInt( "veh_shields" ) ) );
+	spawnArgs.SetInt( "vehDamageFlags", status.flags );
+	spawnArgs.SetInt( "electrifyTime", msg.ReadLong( ) );
+	const int previous = spawnArgs.GetInt( "vehRemovedSurfaces" );
+	if ( previous != status.removed || changeModel ) {
+		// Rewind and demo seeks can reattach components. Leave the other
+		// native surface suppression bits alone, including the walker hatch.
+		renderEntity.suppressSurfaceMask &= ~jkx::ShipSurfaceMaskJK3MP( spawnArgs, previous );
+		renderEntity.suppressSurfaceMask |= jkx::ShipSurfaceMaskJK3MP( spawnArgs, status.removed );
+		spawnArgs.SetInt( "vehRemovedSurfaces", status.removed );
+	}
 	if ( Fighter( ) ) {
 		boardingPose						= 0;
 		boardingStart						= 0;

@@ -5836,3 +5836,7 @@ Academy MP only. Compare Raven d71d53e8 `bg_pmove.c` PM_Footsteps and `NPC_AI_Je
 Release compilation and the native combat policy fixture passed, including N3GaitTest and N3JediTest for clip selection and jump eligibility. Fresh clangd diagnostics found no errors in NPC.cpp or the fixture. The staged game DLL matched the linked module (SHA-256 prefix 0D087A2A5E7B). Live movement and foot contact remain unverified.
 
 See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-campaign-channel-and-mode-settings) for split requests, combat gates and unchanged arena paths.
+
+### V8 vehicle damage
+
+An Academy SP pilot can leave a moving speeder on death. Preserve the resulting throw velocity across native AI death clip setup. Other NPCs keep the prior forced exit, officer-loss and timer paths. [V8](jkx-vehicle-source-inventory.md#v8-vehicle-damage) tracks the boundaries and pending live checks.

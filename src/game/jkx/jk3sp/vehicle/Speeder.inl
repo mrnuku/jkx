@@ -230,12 +230,18 @@ void jkxMount::SaberDamageJK3( idActor &attacker, const idVec3 &dir, const char 
 						  !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) &&
 						  !EventIsPosted( &EV_MountDeathUpdate );
 	const int  before	= health;
-	const int  shields	= shieldHealth.GetCurrentValue( gameLocal.time );
+	const int  shields	= spawnArgs.GetInt( "vehShields" );
+	// Let the saber cut claim the deadline before ordinary armor loss rolls one.
+	selectingDeathDelay = eligible;
 	Damage( &attacker, &attacker, dir, damageDefName, scale, location );
+	selectingDeathDelay		= false;
 	const bool uncontrolled = spawnArgs.FindKey( "outOfControlVelocity" ) != NULL;
-	if ( !eligible || ( before <= health && shields <= shieldHealth.GetCurrentValue( gameLocal.time ) ) ||
+	if ( !eligible || ( before <= health && shields <= spawnArgs.GetInt( "vehShields" ) ) ||
 		 !jkx::CanCutSpeeder( speed, uncontrolled, thrown, 0 ) ||
 		 ( thrown && !jkx::CanCutSpeeder( speed, uncontrolled, true, gameLocal.random.RandomInt( 31 ) ) ) ) {
+		if ( eligible && health <= 0 ) {
+			Killed( &attacker, &attacker, before - health, dir, location );
+		}
 		return;
 	}
 
@@ -252,8 +258,7 @@ void jkxMount::SaberDamageJK3( idActor &attacker, const idVec3 &dir, const char 
 	spawnArgs.SetBool( "inactive", true );
 	health		  = 0;
 	fl.takedamage = false;
-	CancelEvents( &EV_MountDeathUpdate );
-	PostEventMS( &EV_MountDeathUpdate, 10000, &attacker, &attacker, before, dir, location );
+	StartDeathDelay( 10000, &attacker, &attacker, before, dir, location );
 	if ( !thrown && !attacker.IsInVehicle( ) ) {
 		jkx::StartSpeederRollJK3( attacker );
 	}
@@ -265,7 +270,40 @@ void jkxMount::SaberDamageJK3( idActor &attacker, const idVec3 &dir, const char 
 }
 
 #include "Impact.h"
+#include "Damage.h"
 #include "../../weapon/SpecialContact.h"
+
+void jkxMount::PilotKilledJK3SP( idActor &pilot ) {
+	if ( gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK3 || GetPosition( 0 )->GetDriver( ) != &pilot ||
+		 idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
+		return;
+	}
+
+	idVec3		direction = physicsObj.GetLinearVelocity( );
+	const float magnitude = direction.Normalize( );
+	pilot.ProcessEvent( &AI_PostExitVehicle, true );
+	const float runaway = jkx::PilotDeathSpeedJK3SP( magnitude, spawnArgs.GetFloat( "veh_speedMax" ), direction.z );
+	if ( runaway < 0.0f || HasDrivers( ) || health <= 0 || vfl.dead || EventIsPosted( &EV_MountDeathUpdate ) ) {
+		return;
+	}
+	spawnArgs.SetBool( "inactive", true );
+	spawnArgs.SetVector( "outOfControlVelocity", direction * runaway );
+	physicsObj.SetLinearVelocity( direction * runaway );
+	StartDeathDelay( 10000, this, &pilot, health, vec3_origin, INVALID_JOINT );
+
+	// Ejection resets native velocity. Throw the pilot along the original
+	// heading, with a little upward lift and scatter on near-axial travel.
+	if ( runaway > 0.0f && ( direction.x || direction.y ) ) {
+		pilot.spawnArgs.SetInt( "noRagTime", -1 );
+		direction.z = idMath::Fabs( direction.z + 0.3f );
+		for ( int i = 0; i < 2; i++ ) {
+			if ( idMath::Fabs( direction[ i ] ) < 0.2f ) {
+				direction[ i ] = gameLocal.random.CRandomFloat( ) * 0.5f;
+			}
+		}
+		jkx::ContactThrowSP( pilot, direction, magnitude < 500.0f ? 50.0f : magnitude / 10.0f );
+	}
+}
 
 bool jkxMount::CollideJK3SP( const trace_t &collision, const idVec3 &velocity ) {
 	const int number = collision.c.entityNum;
@@ -361,8 +399,12 @@ bool jkxMount::CollideJK3SP( const trace_t &collision, const idVec3 &velocity ) 
 			}
 			if ( magnitude >= 1 ) {
 				idEntity *credit = local ? static_cast<idEntity *>( local ) : gameLocal.world;
+				selectingDeathDelay = fatal;
 				Damage( credit, credit, vec3_origin, "damage_impact", int( magnitude ), INVALID_JOINT );
+				selectingDeathDelay = false;
 				if ( fatal && health <= 0 ) {
+					fl.takedamage = false;
+					health		  = 0;
 					CancelEvents( &EV_MountDeathUpdate );
 					PostEventMS( &EV_MountDeathUpdate, 0, credit, credit, int( magnitude ), normal, INVALID_JOINT );
 				}
