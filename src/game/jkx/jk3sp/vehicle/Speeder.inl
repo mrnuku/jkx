@@ -68,19 +68,15 @@ static void PilotUpdateFlyBy( jkxMount &ride, idActor &driver ) {
 	}
 }
 
-// Academy SP PM_SetVehicleAngles and ProcessOrientCommands. Strafe rams
-// already consumed their tick before this ordinary steering phase.
+// Academy SP PM_SetVehicleAngles follows the orientation command. The new
+// support trace sets angular velocity for the next command, including takeoff.
 void jkxMount::SetVehicleAngles( const idVec3 &normal, bool flying, float yaw, bool sliding ) {
-	if ( flying ) {
-		viewAngles.yaw = idMath::AngleNormalize180( viewAngles.yaw + spawnArgs.GetFloat( "speederYawDelta" ) );
-	} else {
-		const float delta = idMath::AngleNormalize180( yaw - viewAngles.yaw );
-		const float spin  = idMath::ClampFloat( -15.0f, 15.0f, delta );
-		if ( spawnArgs.GetFloat( "speederYawDelta" ) != spin ) {
-			spawnArgs.SetFloat( "speederYawDelta", spin );
-		}
-		viewAngles.yaw = yaw;
+	const float previous = spawnArgs.GetFloat( "speederYawDelta" );
+	const float spin	 = jkx::SpeederSpinJK3SP( flying, previous, yaw - viewAngles.yaw );
+	if ( previous != spin ) {
+		spawnArgs.SetFloat( "speederYawDelta", spin );
 	}
+	viewAngles.yaw		   = yaw;
 	const float rollLimit  = spawnArgs.GetFloat( "veh_rollLimit" );
 	const float pitchLimit = spawnArgs.GetFloat( "veh_pitchLimit" );
 	if ( spawnArgs.GetFloat( "veh_bankingSpeed" ) > 0 && ( rollLimit > 0 || pitchLimit > 0 ) ) {
@@ -103,8 +99,10 @@ void jkxMount::SetVehicleAngles( const idVec3 &normal, bool flying, float yaw, b
 		}
 		const float maximum	   = spawnArgs.GetFloat( gameLocal.time < turboTime ? "veh_turboSpeed" : "veh_speedMax" );
 		const float rightSpeed = -( physicsObj.GetLinearVelocity( ) * level[ 1 ] );
-		viewAngles.roll		   = jkx::VehicleBankRoll( roll, rightSpeed, maximum, rollLimit, sliding );
-		viewAngles.pitch	   = idMath::ClampFloat( -pitchLimit, pitchLimit, pitch );
+		if ( !spawnArgs.GetInt( "ramFrames" ) ) {
+			viewAngles.roll = jkx::VehicleBankRoll( roll, rightSpeed, maximum, rollLimit, sliding );
+		}
+		viewAngles.pitch = idMath::ClampFloat( -pitchLimit, pitchLimit, pitch );
 		if ( spawnArgs.GetBool( "trace_vehicle" ) &&
 			 ( flying || idMath::Fabs( viewAngles.pitch ) > 0.1f || idMath::Fabs( viewAngles.roll ) > 0.1f ) ) {
 			gameLocal.Printf( "bank %d %s flying=%d yaw=%.1f pitch=%.1f roll=%.1f side=%.1f\n", gameLocal.time,
@@ -147,17 +145,83 @@ bool jkxMount::StrafeRam( int rightMove, bool flying ) {
 			}
 		}
 	}
-	const int frames = spawnArgs.GetInt( "ramFrames" );
-	if ( !frames ) {
-		return false;
-	}
-	const int sign = frames > 0 ? 1 : -1;
-	const int left = idMath::Abs( frames ) - 1;
-	viewAngles.roll += sign * ( left < 4 ? -8.0f : 8.0f );
-	viewAxis = viewAngles.ToMat3( );
-	physicsObj.SetLinearVelocity( spawnArgs.GetVector( "ramVelocity" ) );
+	return spawnArgs.GetInt( "ramFrames" ) != 0;
+}
 
-	return true;
+void jkxMount::ProcessSpeederCommands( const rvVehiclePosition &seat, const idVec3 &normal, bool flying, float lift,
+									   float timeModifier, float prevSpeed ) {
+	const usercmd_t &cmd	   = seat.mInputCmd;
+	const bool		 pilot	   = !seat.GetDriver( )->IsType( idPlayer::Type );
+	const bool		 wasFlying = spawnArgs.GetBool( "speederWasFlying" );
+	const bool		 braking   = spawnArgs.GetBool( "slideBraking" );
+	const int		 frames	   = spawnArgs.GetInt( "ramFrames" );
+	// g_vehicles calls ProcessOrientCommands before ProcessMoveCommands.
+	// Flight overrides a slide, and both suspend the eight-step ram turn.
+	const bool turn = frames && !wasFlying && !braking;
+	if ( spawnArgs.GetBool( "ramTurn" ) != turn ) {
+		spawnArgs.SetBool( "ramTurn", turn );
+	}
+	float yaw = viewAngles.yaw;
+	if ( wasFlying ) {
+		yaw = idMath::AngleNormalize180( yaw + spawnArgs.GetFloat( "speederYawDelta" ) );
+	} else if ( turn ) {
+		viewAngles.roll += jkx::SpeederRamRollJK3SP( frames );
+	} else if ( !braking ) {
+		yaw = seat.mInputAngles.yaw;
+	}
+	const bool sliding = jkx::SpeederSlideJK3SP( braking, gameLocal.time, spawnArgs.GetInt( "lastSlideMove" ),
+												 turboTime, wasFlying, cmd.forwardmove, viewAngles.roll );
+	// Slide braking zeroes the previous throttle, even on release. The
+	// ordinary speed increment still runs, independently of physical drift.
+	if ( braking ) {
+		speed = 0;
+	}
+	if ( sliding != braking ) {
+		spawnArgs.SetBool( "slideBraking", sliding );
+		if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+			gameLocal.Printf( "slide %d %s braking=%d speed=%.1f roll=%.1f\n", gameLocal.time, GetName( ), sliding,
+							  speed, viewAngles.roll );
+		}
+	}
+	if ( wasFlying != flying ) {
+		spawnArgs.SetBool( "speederWasFlying", flying );
+	}
+	const float maximum	  = spawnArgs.GetFloat( gameLocal.time < turboTime ? "veh_turboSpeed" : "veh_speedMax" );
+	const float increment = spawnArgs.GetFloat( "veh_acceleration" ) * timeModifier * ( wasFlying ? 0.4f : 1.0f );
+	if ( pilot && ( spawnArgs.GetBool( "pilotYield" ) || spawnArgs.GetBool( "pilotBrake" ) ) ) {
+		speed = Max( 0.0f, speed - increment );
+	} else if ( pilot && spawnArgs.FindKey( "pilotSpeed" ) ) {
+		// BUTTON_VEH_SPEED overrides throttle. Keep JKX's physical cap:
+		// two pursuing pilots must not compound their requested speeds.
+		speed = idMath::ClampFloat( 0.0f, maximum, spawnArgs.GetFloat( "pilotSpeed" ) );
+	} else {
+		speed = jkx::SpeederSpeedJK3SP(
+			speed, cmd.forwardmove, increment, spawnArgs.GetFloat( "veh_decelIdle" ) * timeModifier,
+			spawnArgs.GetFloat( "veh_speedIdle" ), spawnArgs.GetFloat( "veh_speedMin" ), maximum );
+	}
+	if ( pilot && spawnArgs.FindKey( "pilotSpeedLimit" ) ) {
+		speed = Min( speed, Max( prevSpeed - increment, spawnArgs.GetFloat( "pilotSpeedLimit" ) ) );
+	}
+	const float halfMaxSpeed = spawnArgs.GetFloat( "veh_speedMax" ) * 0.5f;
+	if ( gameLocal.time > turboTime && gameLocal.time > spawnArgs.GetInt( "vehSoundDebounce" ) &&
+		 speed > halfMaxSpeed && ( prevSpeed < halfMaxSpeed || !gameLocal.random.RandomInt( 1001 ) ) ) {
+		VehicleShiftSound( *this );
+	}
+	if ( !pilot ) {
+		PilotUpdateFlyBy( *this, *seat.GetDriver( ) );
+	}
+	// SpeederNPC::Update uses the steering command's yaw and the previous
+	// ground pitch for this move. The support trace affects the next one.
+	const idAngles direction( wasFlying ? 0.0f : viewAngles.pitch, yaw, 0.0f );
+	if ( !cmd.rightmove && spawnArgs.GetInt( "strafeTime" ) && !wasFlying ) {
+		viewAxis = idAngles( viewAngles.pitch, yaw, viewAngles.roll ).ToMat3( );
+	}
+	const bool ram = StrafeRam( cmd.rightmove, wasFlying );
+	SetVehicleAngles( normal, flying, yaw, sliding );
+	const idVec3 wish = sliding ? physicsObj.GetLinearVelocity( )
+						: ram	? spawnArgs.GetVector( "ramVelocity" )
+								: direction.ToForward( ) * speed;
+	MoveSpeeder( flying, lift, wish );
 }
 
 void jkxMount::SaberDamageJK3( idActor &attacker, const idVec3 &dir, const char *damageDefName, float scale,

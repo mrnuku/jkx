@@ -5,6 +5,8 @@
 #include "../../Projectile.h"
 #include "Boarding.h"
 #include "Hull.inl"
+#include "Hover.h"
+#include "AnimalGait.inl"
 #include "WalkerPose.inl"
 #include "../movement/ImpactBrush.inl"
 #include "../sp/WeaponSelection.h"
@@ -364,6 +366,8 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	spawnArgs.Delete( "slideBraking" );
 	spawnArgs.Delete( "lastSlideMove" );
 	spawnArgs.Delete( "speederYawDelta" );
+	spawnArgs.Delete( "speederWasFlying" );
+	spawnArgs.Delete( "ramTurn" );
 	if ( ConfiguredWalker( ) || spawnArgs.GetFloat( "veh_hoverHeight" ) > 0 ) {
 		viewAngles.pitch = 0;
 	}
@@ -562,10 +566,13 @@ void jkxMount::Think( ) {
 	// the final velocity after the vehicle has already covered part of the step.
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && gameLocal.GetMSec( ) > 0 ) {
 		resultSpeed = ( physicsObj.GetOrigin( ) - start ).Length( ) / MS2SEC( gameLocal.GetMSec( ) );
+		if ( resultSpeed > 5.0f && spawnArgs.GetFloat( "veh_hoverHeight" ) > 0 ) {
+			spawnArgs.SetInt( "lastSlideMove", gameLocal.time );
+		}
 	}
 	UpdateExhaust( );
 	const int frames = spawnArgs.GetInt( "ramFrames" );
-	if ( frames && !IsFrozen( ) && !vfl.scripted && IsMovementEnabled( ) ) {
+	if ( frames && spawnArgs.GetBool( "ramTurn" ) && !IsFrozen( ) && !vfl.scripted && IsMovementEnabled( ) ) {
 		spawnArgs.SetInt( "ramFrames", frames + ( frames < 0 ? 1 : -1 ) );
 	}
 }
@@ -665,7 +672,7 @@ void jkxMount::AttachRiders( ) {
 		spawnArgs.Delete( "vehCrashing" );
 	}
 	const char *pose = animal ? "BOTH_VT_IDLE1" : "BOTH_VS_IDLE";
-	if ( gameLocal.time < turboTime ) {
+	if ( gameLocal.time < turboTime && ( !animal || speed > 0 ) ) {
 		pose = animal ? "BOTH_VT_TURBO" : "BOTH_VS_TURBO";
 	} else if ( !animal && spawnArgs.GetBool( "vehFlying" ) ) {
 		pose = "BOTH_VS_AIR";
@@ -766,13 +773,15 @@ void jkxMount::AttachRiders( ) {
 	}
 	if ( !animal && speed < -0.018f * spawnArgs.GetFloat( "veh_speedMax" ) ) {
 		pose = "BOTH_VS_REV";
-	} else if ( animal && speed > 0 && gameLocal.time >= turboTime ) {
-		pose = speed > spawnArgs.GetFloat( "veh_speedMax" ) * 0.275f ? "BOTH_VT_RUN_FWD" : "BOTH_VT_WALK_FWD";
+	} else if ( animal ) {
+		pose = jkx::AnimalRiderGaitJK3( speed, spawnArgs.GetFloat( "veh_speedMax" ),
+										!( seat->mInputCmd.buttons & BUTTON_RUN ), gameLocal.time < turboTime );
 	}
 	const int	clip  = rider->GetAnim( pose );
 	if ( clip && rider->CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ) {
-		rider->ClearAllAnims( gameLocal.time, 0 );
-		rider->CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 0 );
+		const int blend = animal ? ( speed > 0 && gameLocal.time < turboTime ? 50 : 300 ) : 0;
+		rider->ClearAllAnims( gameLocal.time, blend );
+		rider->CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, blend );
 		if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 			gameLocal.Printf( "rider %d %s pose=%s clip=%d\n", gameLocal.time, GetName( ), pose,
 							  rider->CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) );
@@ -782,6 +791,11 @@ void jkxMount::AttachRiders( ) {
 
 #include "../jk3sp/vehicle/Animal.inl"
 #include "../jk3sp/vehicle/Transfer.inl"
+
+void jkxMount::RunPostPhysics( ) {
+	rvVehicleAnimated::RunPostPhysics( );
+	FinishHoverJK3MP( );
+}
 
 void jkxMount::RunPrePhysics( ) {
 	rvVehicleAnimated::RunPrePhysics( );
@@ -816,9 +830,15 @@ void jkxMount::RunPrePhysics( ) {
 		return;
 	}
 	if ( !seat->IsOccupied( ) && health > 0 && !vfl.scripted && !IsFrozen( ) && IsMovementEnabled( ) &&
-		 !spawnArgs.GetBool( "inactive" ) && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
-		AnimalDefault( );
-		return;
+		 !spawnArgs.GetBool( "inactive" ) ) {
+		if ( gameLocal.isMultiplayer && ArenaGroundMount( ) ) {
+			ProcessGroundJK3MP( *seat );
+			return;
+		}
+		if ( !gameLocal.isMultiplayer && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
+			AnimalDefault( );
+			return;
+		}
 	}
 	if ( !seat->IsOccupied( ) || !seat->fl.inputValid || IsFrozen( ) || !IsMovementEnabled( ) || vfl.scripted ) {
 		if ( !vfl.scripted ) {
@@ -978,13 +998,60 @@ bool jkxMount::Collide( const trace_t &collision, const idVec3 &velocity ) {
 	return gameLocal.isMultiplayer ? CollideJK3MP( collision, velocity ) : CollideJK3SP( collision, velocity );
 }
 
-bool jkxMount::HoverSupport( float hoverHeight, float &lift, idVec3 *normal ) {
+bool jkxMount::HoverSupport( float hoverHeight, float &lift, idVec3 *normal, int *waterContact ) {
 	const float	 timeModifier = MS2SEC( gameLocal.GetMSec( ) ) * 60.0f;
 	const idVec3 start		  = physicsObj.GetOrigin( );
 	trace_t		 ground;
-	gameLocal.TraceBounds( this, ground, start, start - idVec3( 0, 0, hoverHeight * 3.0f ), physicsObj.GetBounds( ),
-						   MASK_SOLID, this );
-	const bool flying = ground.fraction >= 0.3f || ground.c.normal.z < spawnArgs.GetFloat( "veh_maxSlope" );
+	const bool		arena	 = gameLocal.isMultiplayer;
+	const idBounds &bounds	 = physicsObj.GetBounds( );
+	const float		buoyancy = spawnArgs.GetFloat( "veh_bouyancy" );
+	const idVec3	bottom	 = start + idVec3( 0, 0, bounds[ 0 ].z );
+	const int		water =
+		gameLocal.Contents( this, bottom + idVec3( 0, 0, 1 ), NULL, mat3_identity, MASK_WATER, this ) & MASK_WATER;
+	if ( waterContact ) {
+		*waterContact = water ? 2 : 0;
+	}
+	if ( water ) {
+		const float	 height	   = bounds[ 1 ].z - bounds[ 0 ].z;
+		const idVec3 top	   = bottom + idVec3( 0, 0, height );
+		const bool	 submerged = ( gameLocal.Contents( this, top, NULL, mat3_identity, water, this ) & water ) != 0;
+		// MP uses the discrete immersion level and stays in air movement.
+		// Campaign PM_HoverTrace instead uses depth and supports a partly dry hull.
+		float depth = height;
+		if ( arena ) {
+			const bool waist =
+				( gameLocal.Contents( this, ( top + bottom ) * 0.5f, NULL, mat3_identity, water, this ) & water ) != 0;
+			depth = submerged ? 3.0f : waist ? 2.0f : 1.0f;
+		} else if ( !submerged ) {
+			depth = gameLocal.LiquidBoundaryBetween( bottom + idVec3( 0, 0, 1 ), top, water, this ).z - bottom.z;
+		}
+		lift = jkx::WaterLiftJK3( buoyancy, height, hoverHeight, depth ) * timeModifier;
+		if ( normal ) {
+			*normal = idVec3( 0, 0, 1 );
+		}
+		const bool airborne = arena || submerged;
+		spawnArgs.SetBool( "vehFlying", airborne );
+		return !airborne;
+	}
+	const float distance = arena ? hoverHeight : hoverHeight * 3.0f;
+	const int	mask	 = buoyancy >= 2.0f ? MASK_SOLID | CONTENTS_WATER : MASK_SOLID;
+	gameLocal.TraceBounds( this, ground, start, start - idVec3( 0, 0, distance ), physicsObj.GetBounds( ), mask, this );
+	bool flying =
+		ground.fraction >= ( arena ? 1.0f : 0.3f ) || ground.c.normal.z < spawnArgs.GetFloat( "veh_maxSlope" );
+	if ( waterContact ) {
+		*waterContact = ground.fraction < 1.0f && ( ground.c.contents & MASK_WATER ) ? 1 : 0;
+	}
+	if ( arena && ground.fraction < 1.0f ) {
+		// PM_HoverTrace tests each lateral component separately.
+
+		const float slope = Max( idMath::Fabs( ground.c.normal.x ), idMath::Fabs( ground.c.normal.y ) );
+		if ( slope > 0.5f ) {
+			idVec3 velocity = physicsObj.GetLinearVelocity( );
+			velocity.z		= -300.0f * slope;
+			physicsObj.SetLinearVelocity( velocity );
+			flying = true;
+		}
+	}
 	if ( spawnArgs.GetBool( "vehFlying" ) != flying ) {
 		spawnArgs.SetBool( "vehFlying", flying );
 	}
@@ -992,7 +1059,7 @@ bool jkxMount::HoverSupport( float hoverHeight, float &lift, idVec3 *normal ) {
 		if ( normal ) {
 			*normal = ground.c.normal;
 		}
-		lift = ( 0.3f - ground.fraction ) * spawnArgs.GetFloat( "veh_hoverStrength" ) * timeModifier;
+		lift = jkx::HoverLiftJK3( arena, ground.fraction ) * spawnArgs.GetFloat( "veh_hoverStrength" ) * timeModifier;
 	}
 	return !flying;
 }
@@ -1000,28 +1067,39 @@ bool jkxMount::HoverSupport( float hoverHeight, float &lift, idVec3 *normal ) {
 void jkxMount::MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity ) {
 	const float seconds = MS2SEC( gameLocal.GetMSec( ) );
 	physicsObj.UseFlyMove( !flying );
-	// PM_AirMove supplies no wish velocity above the hover plane. Preserve
-	// physical momentum there and let Q4 handle gravity and impacts.
+	// Q4 integrates the resulting velocity and resolves gravity and impacts.
 	idVec3 velocity = physicsObj.GetLinearVelocity( );
 	if ( !flying ) {
 		// Q4 hoverpad damping projected onto this vertical support trace.
 		velocity.z *= Max( 0.0f, 1.0f - spawnArgs.GetFloat( "dampen", "10" ) * seconds );
-		velocity.z += lift;
 	}
+	velocity.z += lift;
 	const float magnitude = velocity.Length( );
 	if ( magnitude > 0.0f ) {
-		const float friction = flying ? 0.1f : spawnArgs.GetFloat( "veh_friction" );
+		const float friction = flying && !gameLocal.isMultiplayer ? 0.1f : spawnArgs.GetFloat( "veh_friction" );
 		const float drop	 = Max( magnitude, 100.0f ) * friction * seconds;
 		velocity *= Max( 0.0f, magnitude - drop ) / magnitude;
 	}
-	if ( !flying ) {
-		velocity.x = wishVelocity.x;
-		velocity.y = wishVelocity.y;
+	const bool arena   = gameLocal.isMultiplayer;
+	const bool braking = !arena && spawnArgs.GetBool( "slideBraking" );
+	if ( braking ) {
+		velocity *= 0.8f;
+	}
+	if ( !arena ) {
+		velocity.z = Min( velocity.z, 1000.0f );
+	}
+	if ( arena || ( !flying && !braking ) ) {
+		idVec3		direction = wishVelocity;
+		const float wish	  = direction.Normalize( );
+		const float traction  = spawnArgs.GetFloat( arena ? "veh_traction" : "veh_acceleration" );
+		velocity += direction * jkx::HoverAccelerationJK3( arena, velocity * direction, wish,
+														   flying ? traction : traction * 0.5f, seconds );
 	}
 	physicsObj.SetLinearVelocity( velocity );
 }
 
 #include "../jk3mp/vehicle/Walker.inl"
+#include "../jk3mp/vehicle/Ground.inl"
 
 void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 	if ( ConfiguredWalker( ) ) {
@@ -1053,13 +1131,22 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 		}
 		return;
 	}
+	if ( gameLocal.isMultiplayer ) {
+		if ( ArenaGroundMount( ) ) {
+			ProcessGroundJK3MP( seat );
+		}
+		return;
+	}
+	if ( !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
+		ProcessAnimalJK3SP( seat );
+		return;
+	}
 	const usercmd_t &cmd		  = seat.mInputCmd;
 	const float		 seconds	  = MS2SEC( gameLocal.GetMSec( ) );
 	const float		 timeModifier = seconds * 60.0f;
 	const float		 turboSpeed	  = spawnArgs.GetFloat( "veh_turboSpeed" );
 	const int		 duration	  = spawnArgs.GetInt( "veh_turboDuration" );
 	const float		 hoverHeight  = spawnArgs.GetFloat( "veh_hoverHeight" );
-	const bool		 animal		  = !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
 	const bool		 speeder	  = hoverHeight > 0.0f;
 	float			 lift		  = 0.0f;
 	idVec3			 normal		  = vec3_origin;
@@ -1087,96 +1174,18 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 		turboTime = gameLocal.time + duration;
 		speed	  = turboSpeed;
 	}
-	// SpeederNPC.cpp checks the bank before applying this frame's throttle.
-	const bool braking = speeder && spawnArgs.GetBool( "slideBraking" );
-	if ( braking ||
-		 ( speeder && jkx::StartSlideBrake( gameLocal.time, turboTime, flying, cmd.forwardmove, viewAngles.roll ) ) ) {
-		if ( !braking || physicsObj.GetLinearVelocity( ).LengthSqr( ) > Square( 5.0f ) ) {
-			spawnArgs.SetInt( "lastSlideMove", gameLocal.time );
-		}
-		const bool release =
-			braking && ( cmd.forwardmove >= 0 || gameLocal.time - spawnArgs.GetInt( "lastSlideMove" ) > 500 );
-		if ( !braking || release ) {
-			spawnArgs.SetBool( "slideBraking", !release );
-			if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
-				gameLocal.Printf( "slide %d %s braking=%d speed=%.1f roll=%.1f\n", gameLocal.time, GetName( ), !release,
-								  speed, viewAngles.roll );
-			}
-		}
-		if ( braking ) {
-			speed = 0;
-		}
-		if ( !release ) {
-			spawnArgs.Delete( "ramFrames" );
-			SetVehicleAngles( normal, flying, viewAngles.yaw, true );
-			MoveSpeeder( flying, lift, physicsObj.GetLinearVelocity( ) * 0.8f );
-			return;
-		}
-		viewAngles.roll = 0;
-		viewAxis		= viewAngles.ToMat3( );
-	}
-	const bool turbo	= gameLocal.time < turboTime;
-	float	   speedMax = turbo ? turboSpeed : spawnArgs.GetFloat( "veh_speedMax" );
-	if ( !speeder && !turbo && !( cmd.buttons & BUTTON_RUN ) ) {
-		speedMax *= 0.275f;
-	}
-	// Raven SpeederNPC reduces throttle authority while airborne. Scale the increment,
-	// not the existing speed, so leaving a ramp preserves the rider's momentum.
-	const float speedInc = spawnArgs.GetFloat( "veh_acceleration" ) * timeModifier * ( flying ? 0.4f : 1.0f );
-	const bool	pilot	 = speeder && !seat.GetDriver( )->IsType( idPlayer::Type );
-	if ( pilot && ( spawnArgs.GetBool( "pilotYield" ) || spawnArgs.GetBool( "pilotBrake" ) ) ) {
-		// The negative input branch would also request a banked slide.
-		// Apply the same braking increment without reversing or sliding.
-		speed = Max( 0.0f, speed - speedInc );
-	} else if ( pilot && spawnArgs.FindKey( "pilotSpeed" ) ) {
-		// Keep the flank request separate from achievable speed. Two pursuing pilots
-		// must not compound each other's requested speed on every server tick.
-		speed = idMath::ClampFloat( 0.0f, speedMax, spawnArgs.GetFloat( "pilotSpeed" ) );
-	} else {
-		speed = jkx::VehicleSpeedJK3(
-			speed, cmd.forwardmove, speedInc, spawnArgs.GetFloat( "veh_decelIdle" ) * timeModifier,
-			spawnArgs.GetFloat( "veh_speedIdle" ), spawnArgs.GetFloat( "veh_speedMin" ), speedMax );
-	}
-	if ( pilot && spawnArgs.FindKey( "pilotSpeedLimit" ) ) {
-		const float limit = spawnArgs.GetFloat( "pilotSpeedLimit" );
-		speed			  = Min( speed, Max( prevSpeed - speedInc, limit ) );
-	}
-	const float halfMaxSpeed = spawnArgs.GetFloat( "veh_speedMax" ) * 0.5f;
-	if ( gameLocal.time > turboTime && gameLocal.time > spawnArgs.GetInt( "vehSoundDebounce" ) &&
-		 speed > halfMaxSpeed && ( prevSpeed < halfMaxSpeed || !gameLocal.random.RandomInt( 1001 ) ) ) {
-		VehicleShiftSound( *this );
-	}
-	if ( speeder && seat.GetDriver( )->IsType( idPlayer::Type ) ) {
-		PilotUpdateFlyBy( *this, *seat.GetDriver( ) );
-	}
-	if ( speeder && StrafeRam( cmd.rightmove, flying ) ) {
-		return;
-	}
 	if ( speeder ) {
-		SetVehicleAngles( normal, flying, seat.mInputAngles.yaw, false );
-		// Hover support owns vertical movement, including on an incline.
-		MoveSpeeder( flying, lift, idAngles( 0, viewAngles.yaw, 0 ).ToForward( ) * speed );
+		ProcessSpeederCommands( seat, normal, flying, lift, timeModifier, prevSpeed );
 	} else {
+		// Swoop_cin has no hover pads. Leave collision and gravity with the ground controller.
+		speed = jkx::VehicleSpeedJK3( speed, cmd.forwardmove, spawnArgs.GetFloat( "veh_acceleration" ) * timeModifier,
+									  spawnArgs.GetFloat( "veh_decelIdle" ) * timeModifier,
+									  spawnArgs.GetFloat( "veh_speedIdle" ), spawnArgs.GetFloat( "veh_speedMin" ),
+									  gameLocal.time < turboTime ? turboSpeed : spawnArgs.GetFloat( "veh_speedMax" ) );
 		viewAngles.yaw = seat.mInputAngles.yaw;
 		viewAxis	   = viewAngles.ToMat3( );
 		physicsObj.UseFlyMove( false );
 		physicsObj.SetDelta( viewAxis[ 0 ] * speed * seconds );
-	}
-	const char *gait = "idle";
-	if ( !speeder && speed != 0.0f ) {
-		if ( speed < 0.0f ) {
-			gait = animal ? "BOTH_VT_WALK_REV" : "BOTH_WALKBACK1";
-		} else if ( animal && turbo ) {
-			gait = "BOTH_VT_TURBO";
-		} else if ( speed > spawnArgs.GetFloat( "veh_speedMax" ) * 0.275f ) {
-			gait = animal ? "BOTH_VT_RUN_FWD" : "BOTH_RUN1";
-		} else {
-			gait = animal ? "BOTH_VT_WALK_FWD" : "BOTH_WALK1";
-		}
-	}
-	const int clip = animator.GetAnim( gait );
-	if ( clip && animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ) {
-		animator.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 80 );
 	}
 }
 

@@ -49,6 +49,33 @@ constexpr bool StartSlideBrake( int now, int turboUntil, bool flying, int forwar
 	return now > turboUntil && !flying && forward < 0 && ( roll > 25.0f || roll < -25.0f );
 }
 
+constexpr bool SpeederSlideJK3SP( bool braking, int now, int lastMove, int turboUntil, bool flying, int forward,
+								  float roll ) {
+	return braking ? forward < 0 && now - lastMove <= 500 : StartSlideBrake( now, turboUntil, flying, forward, roll );
+}
+
+// The Raven release scales only the positive throttle cap, even outside
+// Xbox builds. OpenJK drops this step. The stored playerState speed is integral.
+constexpr int SpeederSpeedJK3SP( float speed, int forward, float acceleration, float deceleration, float idle,
+								 float minimum, float maximum ) {
+	const float cap = forward > 0 ? maximum * ( forward / 127.0f ) : maximum;
+	return int( VehicleSpeedJK3( speed, forward, acceleration, deceleration, idle, minimum, cap ) );
+}
+
+constexpr float SpeederSpinJK3SP( bool flying, float spin, float delta ) {
+	if ( !flying ) {
+		return 0.0f;
+	}
+	if ( spin == 0.0f ) {
+		spin = delta < -15.0f ? -15.0f : delta > 15.0f ? 15.0f : delta;
+	}
+	return spin * 0.95f;
+}
+
+constexpr float SpeederRamRollJK3SP( int frames ) {
+	return frames < 0 ? ( frames < -4 ? -8.0f : 8.0f ) : frames > 4 ? 8.0f : frames > 0 ? -8.0f : 0.0f;
+}
+
 enum class pilotAttack_t {
 	NONE,
 	FORWARD,

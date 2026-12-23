@@ -1031,6 +1031,12 @@ The staged Release game 1530CCDBB21F57E8 and Vulkan renderer 46C7C8D8AFC0D4CA ma
 
 ### V1 mobile seat replication
 
+See also [V5 pilot correction](#v5-pilot-correction) for the driving pose after boarding.
+
 The position snapshot carries the weapon index. The Academy ground mount adds the pilot spawn ID and life, skin index, health, speed, turbo deadline, boarding pose, start and deadline, and airborne bit. The field widths total 235 bits before delta encoding. Existing player and stationary gun payloads stay unchanged. The snapshot path reviewed at 11a6cf656 now includes the local or followed pilot's mount.
 
 ResolveMountMP checks the driver joint, spawn ID, life, arena instance and stale state together. SetMountReplica updates local occupancy without replaying boarding scripts or attacks. Check late delivery in both orders, pilot replacement, reconnect, spectator follow and PVS loss at [V10 qualification](jkx-vehicle-source-inventory.md#v1-seat-ownership-and-transfer). This is a source review only.
+
+### V5 pilot correction
+
+[PredictMountJK3MP](../../src/game/jkx/jk3mp/vehicle/Seat.cpp "jkxMount::PredictMountJK3MP") extends the V4 local walker gate to speeders and animals. Only the matching live and bound local pilot replays movement. The server owns boost effects and impacts. Ground mounts send a zero boarding deadline during driving. The two pose bits then carry the brake state, which the reader restores before replay. A positive deadline retains the original boarding pose. The 235-bit extension, native player state and JK2MP payload widths stay unchanged. At V10 compare held brake, rejected boost, late joins during boarding and release under packet loss. No live evidence is claimed here.
