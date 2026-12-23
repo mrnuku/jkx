@@ -9,6 +9,7 @@
 #include "Game_local.h"
 #include "jkx/weapon/SaberClash.h"
 #include "jkx/entity/Weather.h"
+#include "jkx/entity/PortalPolicy.h"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/sp/camera/PanelTurret.h"
@@ -809,17 +810,27 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		jkxWeather::Present( *view );
 		PresentShieldShell( );
 		PresentGoggles( *view );
+		idCamera		   *portalSky = gameLocal.GetPortalSky( );
+		const renderView_t *sceneView = view;
+		renderView_t		mainView;
+		if ( portalSky && gameLocal.gameTitle == jkx::GAME_JK3 &&
+			 !idStr::Icmp( portalSky->spawnArgs.GetString( "source_classname" ), "misc_skyportal" ) ) {
+			// Raven sets RDF_DRAWSKYBOX only for the secondary view. Keep the
+			// unmodified cube stage if the native PVS skipped the portal pass.
+			mainView									 = *view;
+			mainView.shaderParms[ jkx::SKY_PORTAL_PARM ] = -1.0f;
+			sceneView									 = &mainView;
+		}
 		if ( gameLocal.isMultiplayer ) {
-			idCamera *portalSky = gameLocal.GetPortalSky();
 			if ( portalSky ) {
 				renderView_t portalSkyView = *view;
 				portalSky->GetViewParms( &portalSkyView );
 				gameRenderWorld->RenderScene( &portalSkyView, ( renderFlags & ( ~RF_PRIMARY_VIEW ) ) | RF_DEFER_COMMAND_SUBMIT | RF_PORTAL_SKY );
 			}
-			gameRenderWorld->RenderScene( view, renderFlags | RF_PENUMBRA_MAP );
+			gameRenderWorld->RenderScene( sceneView, renderFlags | RF_PENUMBRA_MAP );
 		} else {
 			// single player renders through the game's scene targets and post-process chain
-			gameLocal.RenderScene( view, gameRenderWorld, gameLocal.GetPortalSky(), renderFlags );
+			gameLocal.RenderScene( sceneView, gameRenderWorld, portalSky, renderFlags );
 		}
 	}
 

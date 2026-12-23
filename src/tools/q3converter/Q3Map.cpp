@@ -3280,9 +3280,17 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 	}
 	if ( modelIndex == 0 && settings.entities ) {
-		// Opt in only when the converter linked an arena callback.
-		// An unrelated script beside an ordinary arena must never be loaded.
 		if ( settings.multiplayerArena && settings.academyScene ) {
+			// Academy cgame reads these overrides from the first entity before
+			// spawning the rest of the client scene. Keep fogstart independent
+			// of the BSP's local and global fog volumes.
+			if ( !WriteTargetString( out, *settings.entities, 0, "fogstart", "fogstart" ) ||
+				 !WriteTargetString( out, *settings.entities, 0, "radarrange", "radarrange" ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			// Opt in only when the converter linked an arena callback.
+			// An unrelated script beside an ordinary arena must never be loaded.
 			for ( int i = 0; i < settings.scriptRunnerCount; ++i ) {
 				const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
 				if ( runner.worldSpawn || runner.arenaSpawn || runner.arenaRunner || runner.triggerCallback ||
@@ -3690,6 +3698,11 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		}
 		out.Text( "}\n" );
 	}
+	bool onlyFogHere = false;
+	if ( modelIndex == 0 && !WriteSkyPortal( out, settings, onlyFogHere ) ) {
+		report.error = MAP_BAD_INPUT;
+		return false;
+	}
 	for ( int i = 0; i < settings.fogCount; ++i ) {
 		if ( !Poll( settings, report ) ) {
 			return false;
@@ -3697,6 +3710,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		const mapFog_t &fog = settings.fogs[ i ];
 		out.Text( "{\n\"classname\" \"light\"\n\"name\" \"q3_fog_" );
 		out.Integer( fog.sourceFog );
+		if ( onlyFogHere ) {
+			out.Text( "\"\n\"onlyfoghere\" \"1" );
+		}
 		out.Text( "\"\n\"texture\" \"" );
 		out.Text( settings.materialPrefix );
 		out.Text( "/fog\"\n\"noshadows\" \"1\"\n\"shaderParm3\" \"" );

@@ -14,7 +14,10 @@ static float DrawSiegeRadarJK3MP( const idPlayer &view, float scale ) {
 		return 0;
 	}
 	const float	 radius	 = 60.0f;
-	const float	 range	 = 2500.0f;
+	const float	 configured = gameLocal.world ? gameLocal.world->spawnArgs.GetFloat( "radarrange", "2500" ) : 2500.0f;
+	// CG_SpawnCGameEntFromVars only overrides the default for nonzero
+	// values. CG_DrawRadar divides by that range to project onto the disc.
+	const float	 range	 = configured != 0.0f ? configured : 2500.0f;
 	const float	 centerX = SCREEN_WIDTH - radius;
 	const float	 centerY = 15.0f / scale + 12.0f + radius;
 	const idMat3 axes	 = idAngles( 0, view.viewAngles.yaw, 0 ).ToMat3( );

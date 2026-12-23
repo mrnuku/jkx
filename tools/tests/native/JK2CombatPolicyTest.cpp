@@ -5685,6 +5685,7 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "ArenaItemsTest.inl"
 #include "H1MediaTest.inl"
 #include "H1ModelTest.inl"
+#include "H2PortalTest.inl"
 
 static constexpr bool CheckPickupSounds( bool academy ) {
 	for ( const jkx::arenaItemDef_t &item : jkx::arenaItems ) {

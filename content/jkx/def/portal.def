@@ -1,3 +1,9 @@
+entityDef sky_portal {
+	"spawnclass"	"rvCameraPortalSky"
+	"noclipmodel"	"1"
+	"source_classname"	"misc_skyportal"
+}
+
 entityDef portal_surface {
 	"spawnclass"	"jkxPortalSurface"
 	"noclipmodel"	"1"

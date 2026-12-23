@@ -2075,6 +2075,11 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 	}
 	if ( plan.sourceSky ) {
 		out.Text( "sky\nnoOverlays\n{\n" );
+		if ( settings.academySky ) {
+			// rvCameraPortalSky draws this cube in the secondary view. Only
+			// suppress it when the player is compositing that view behind the map.
+			out.Text( "if ( global7 >= 0 )\n" );
+		}
 		if ( plan.sourceNoCompression ) {
 			out.Text( "forceHighQuality\n" );
 		}

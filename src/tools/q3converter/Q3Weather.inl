@@ -1,5 +1,5 @@
 // Keep source order: Raven allocates weather configstrings while spawning.
-// An MP misc_weather_zone is immediately freed. Only the campaign reads its bounds.
+// Academy also parses zones on the client after the server frees the entity.
 static const char *WeatherClass( const entityView_t &entities, int i, const mapSettings_t &settings ) {
 	const entityString_t *type = entities.Find( i, "classname" );
 	if ( !type ) {
@@ -21,10 +21,13 @@ static const char *WeatherClass( const entityView_t &entities, int i, const mapS
 	if ( entities.Equal( *type, "fx_wind" ) ) {
 		return "fx_wind";
 	}
+	if ( entities.Equal( *type, "misc_weather_zone" ) ) {
+		return "misc_weather_zone";
+	}
 	if ( settings.multiplayerArena ) {
 		return entities.Equal( *type, "fx_spacedust" ) ? "fx_spacedust" : NULL;
 	}
-	const char *const local[] = { "fx_puff", "fx_wind_zone", "misc_weather_zone" };
+	const char *const local[] = { "fx_puff", "fx_wind_zone" };
 	for ( const char *name : local ) {
 		if ( entities.Equal( *type, name ) ) {
 			return name;
@@ -82,7 +85,8 @@ static bool WeatherFields( mapWriter_t &out, const entityView_t &entities, int i
 	return true;
 }
 
-static bool WriteWeatherZone( mapWriter_t &out, const bspView_t &bsp, const entityView_t &entities, int i ) {
+static bool WriteWeatherZone( mapWriter_t &out, const bspView_t &bsp, const entityView_t &entities, int i,
+							  bool multiplayer ) {
 	const entityString_t *brush = entities.Find( i, "model" );
 	char				  name[ 32 ];
 	int					  index;
@@ -92,17 +96,18 @@ static bool WriteWeatherZone( mapWriter_t &out, const bspView_t &bsp, const enti
 		 zone.brushCount <= 0 ) {
 		return false;
 	}
-	// CM_LoadSubmodels pads each side by one unit. Both SP_CreateWindZone
-	// and SP_misc_weather_zone pass these local bounds on without adding origin.
+	// SP uses CM_LoadSubmodels with a unit of padding. Raven's arena
+	// CG_CreateBrushEntData uses renderer bounds directly. Neither adds origin.
+	const float padding = multiplayer ? 0.0f : 1.0f;
 	out.Text( "\"weather_" );
 	out.Integer( i );
 	out.Text( "_bounds\" \"" );
 	for ( int axis = 0; axis < 3; ++axis ) {
-		out.Scalar( zone.minimum[ axis ] - 1.0f );
+		out.Scalar( zone.minimum[ axis ] - padding );
 		out.Text( " " );
 	}
 	for ( int axis = 0; axis < 3; ++axis ) {
-		out.Scalar( zone.maximum[ axis ] + 1.0f );
+		out.Scalar( zone.maximum[ axis ] + padding );
 		out.Text( axis == 2 ? "\"\n" : " " );
 	}
 	return true;
@@ -167,8 +172,9 @@ static bool WriteWeather( mapWriter_t &out, const bspView_t &bsp, const mapSetti
 		out.Text( "_fields\" \"" );
 		out.Integer( fields );
 		out.Text( "\"\n" );
-		if ( !WeatherFields( out, entities, i, type ) || ( ( localWind || !idStr::Icmp( type, "misc_weather_zone" ) ) &&
-														   !WriteWeatherZone( out, bsp, entities, i ) ) ) {
+		if ( !WeatherFields( out, entities, i, type ) ||
+			 ( ( localWind || !idStr::Icmp( type, "misc_weather_zone" ) ) &&
+			   !WriteWeatherZone( out, bsp, entities, i, settings.multiplayerArena ) ) ) {
 			return false;
 		}
 	}
