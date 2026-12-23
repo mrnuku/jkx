@@ -2302,6 +2302,11 @@ private:
 	int				siegeLastSide			   = 0;
 	idStr			siegeSwitchMap;
 	bool			siegeSecondRound = false;
+	int					  siegeLastWave	   = 0;
+	int					  siegeWaveDelay   = 0;
+	idEntityPtr<idPlayer> siegeRecruits[ MAX_CLIENTS ];
+	bool AdvanceSiegeWaveJK3MP( );
+	bool SiegeWaitJK3MP( idPlayer &player, bool release );
 	void			ClearTeamScores ( void );
 
 	// openQ4: last ready tally computed by AllPlayersReady, for the warmup HUD

@@ -2,7 +2,7 @@
 
 ## Campaign movement and multiplayer
 
-- Academy Siege swaps teams after a timed first round. Beat the first team's time or set `g_siegeTeamSwitch 0` for one round. Reconvert Siege arenas to include their end targets and class roles before playing.
+- Academy Siege swaps teams after a timed first round. Beat the first team's time or set `g_siegeTeamSwitch 0` for one round. Reinforcements arrive in 20-second waves by default. Set `g_siegeRespawn 0` for individual respawns. Reconvert Siege arenas to include their end targets and class roles before playing.
 
 - In freshly converted Academy Siege arenas, carry objectives to their delivery points, track them on the Classic radar and repair eligible targets as a technician. Reconvert Outcast arenas to pick up authored team protection on breakable objects.
 
