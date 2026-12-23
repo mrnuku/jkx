@@ -265,6 +265,11 @@ only be called when the back end thread is idle.
 static renderDebugHudStats_t debugHudStats;
 static int					 debugHudLastFrameMsec = 0;
 
+void idRenderSystemLocal::SetDebugHudTimings( int gameMsec, int waitingMsec ) {
+	frameData->debugHudGameMsec	   = Max( 0, gameMsec );
+	frameData->debugHudWaitingMsec = Max( 0, waitingMsec );
+}
+
 void idRenderSystemLocal::GetDebugHudStats( renderDebugHudStats_t &stats ) const {
 	stats = debugHudStats;
 }
@@ -1758,6 +1763,8 @@ void idRenderSystemLocal::BeginFrame( int windowWidth, int windowHeight ) {
 
 	// this is the ONLY place this is modified
 	frameCount++;
+	frameData->debugHudFrame = frameCount;
+	SetDebugHudTimings( 0, 0 );
 	R_RendererMetrics_BeginFrame( frameCount );
 	R_TemporalPresentation_BeginFrame( windowWidth, windowHeight, takingScreenshot );
 	R_RendererUpload_BeginFrame( frameCount );
@@ -2025,13 +2032,17 @@ void idRenderSystemLocal::CompleteBackEndFrame( void ) {
 
 	// print any other statistics and clear all of them
 	R_RecordLightSweepFrame( );
+	r_completedBackEndMsec = backEnd.pc.msec;
 	if ( cvarSystem->GetCVarInteger( "g_showDebugHud" ) > 0 ) {
 		const int completedMsec = Sys_Milliseconds( );
 		debugHudStats.totalMsec = 0;
-		if ( debugHudLastFrameMsec != 0 && debugHudStats.frame == frameCount - 1 ) {
+		if ( debugHudLastFrameMsec != 0 && debugHudStats.frame == submittedFrame->debugHudFrame - 1 ) {
 			debugHudStats.totalMsec = Max( 0, completedMsec - debugHudLastFrameMsec );
 		}
-		debugHudStats.frame			  = frameCount;
+		// The front end may already be building the next frame.
+		debugHudStats.frame			  = submittedFrame->debugHudFrame;
+		debugHudStats.gameMsec		  = submittedFrame->debugHudGameMsec;
+		debugHudStats.waitingMsec	  = submittedFrame->debugHudWaitingMsec;
 		debugHudLastFrameMsec		  = completedMsec;
 		debugHudStats.frontendMsec	  = pc.frontEndMsec;
 		debugHudStats.backendMsec	  = backEnd.pc.msec;
@@ -2051,7 +2062,6 @@ void idRenderSystemLocal::CompleteBackEndFrame( void ) {
 	} else {
 		debugHudLastFrameMsec = 0;
 	}
-	r_completedBackEndMsec = backEnd.pc.msec;
 	R_PerformanceCounters();
 
 	R_RetireRenderSnapshots( submittedFrame );

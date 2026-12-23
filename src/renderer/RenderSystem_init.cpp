@@ -3297,17 +3297,31 @@ static void R_RetainedLightProjectionTest_f( const idCmdArgs & ) {
 					valid && tested == 800 ? "PASS" : "FAIL", tested, worst );
 }
 
+static bool R_RoQTestCount( const char *text, int maximum, int &value ) {
+	value = 0;
+	for ( ; *text; ++text ) {
+		if ( *text < '0' || *text > '9' ) {
+			return false;
+		}
+		value = value * 10 + ( *text - '0' );
+		if ( value > maximum ) {
+			return false;
+		}
+	}
+	return value > 0;
+}
+
 static void R_RoQHoldSelfTest_f( const idCmdArgs &args ) {
-	if ( args.Argc( ) != 5 ) {
-		common->Printf( "rendererRoQHoldSelfTest <material> <video> <end-ms> <frames>\n" );
+	const bool truncated = args.Argc( ) == 6 && !idStr::Icmp( args.Argv( 5 ), "truncated" );
+	if ( args.Argc( ) != 5 && !truncated ) {
+		common->Printf( "rendererRoQHoldSelfTest <material> <video> <end-ms> <frames> [truncated]\n" );
 		return;
 	}
-	float			  endTime;
-	float			  frames;
+	int endTime;
+	int frames;
 	const idMaterial *material = declManager->FindMaterial( args.Argv( 1 ), false );
-	if ( material == NULL || material->GetNumStages( ) != 1 || !R_MaterialUvNumber( args.Argv( 3 ), endTime ) ||
-		 endTime < 1 || endTime > 600000 || !R_MaterialUvNumber( args.Argv( 4 ), frames ) || frames < 2 ||
-		 frames > 72000 ) {
+	if ( material == NULL || material->GetNumStages( ) != 1 || !R_RoQTestCount( args.Argv( 3 ), 600000, endTime ) ||
+		 !R_RoQTestCount( args.Argv( 4 ), 72000, frames ) || frames < 2 ) {
 		common->Warning( "RoQ hold self-test has invalid inputs" );
 		return;
 	}
@@ -3316,19 +3330,28 @@ static void R_RoQHoldSelfTest_f( const idCmdArgs &args ) {
 		common->Warning( "RoQ hold self-test material has no cinematic" );
 		return;
 	}
+	R_RenderThread_Sync( "RoQ hold self-test" );
 	held->ResetTime( 0 );
 	const cinData_t first	 = held->ImageForTime( 0 );
-	const cinData_t last	 = held->ImageForTime( int( endTime ) );
-	const cinData_t repeated = held->ImageForTime( int( endTime ) + 1000 );
+	const cinData_t last	 = held->ImageForTime( endTime );
+	const cinData_t repeated = held->ImageForTime( endTime + 1000 );
+	if ( truncated ) {
+		if ( first.image == NULL || last.frameSerial - first.frameSerial != frames - 1 || repeated.image != NULL ) {
+			common->Warning( "RoQ short-read self-test failed" );
+		} else {
+			common->Printf( "RoQ short-read self-test passed (%d decoded frames, no retained image)\n", frames );
+		}
+		return;
+	}
 	held->ResetTime( 0 );
 	const cinData_t restarted	= held->ImageForTime( 0 );
 	idCinematic	   *ordinary	= idCinematic::Alloc( );
 	const bool		initialized = ordinary->InitFromFile( args.Argv( 2 ), false );
 	ordinary->ResetTime( 0 );
-	ordinary->ImageForTime( int( endTime ) );
-	const cinData_t ordinaryAfterEnd = ordinary->ImageForTime( int( endTime ) + 1000 );
+	ordinary->ImageForTime( endTime );
+	const cinData_t ordinaryAfterEnd = ordinary->ImageForTime( endTime + 1000 );
 	delete ordinary;
-	if ( first.image == NULL || last.image == NULL || last.frameSerial - first.frameSerial != int( frames ) - 1 ||
+	if ( first.image == NULL || last.image == NULL || last.frameSerial - first.frameSerial != frames - 1 ||
 		 repeated.image != last.image || repeated.frameSerial != last.frameSerial || restarted.image == NULL ||
 		 restarted.frameSerial <= last.frameSerial || !initialized || ordinaryAfterEnd.image != NULL ) {
 		common->Warning( "RoQ hold self-test failed (frame serials %d %d %d %d)", first.frameSerial, last.frameSerial,
@@ -3336,7 +3359,7 @@ static void R_RoQHoldSelfTest_f( const idCmdArgs &args ) {
 		return;
 	}
 	common->Printf( "RoQ hold self-test passed (%d decoded frames, final frame retained and playback restarted)\n",
-					int( frames ) );
+					frames );
 }
 
 void R_TestVideo_f( const idCmdArgs &args ) {

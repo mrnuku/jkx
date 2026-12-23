@@ -13993,6 +13993,9 @@ int RB_STD_DrawShaderPasses( drawSurf_t **drawSurfs, int numDrawSurfs, rbShaderP
 	// Let the first actual material receiver restore its own rectangle.
 	backEnd.currentScissor.Clear( );
 	RB_SetSurfaceWinding( backEnd.currentSpace );
+	// Earlier passes may set hardware scissor without updating this cache.
+	// Let the first actual material receiver restore its own rectangle.
+	backEnd.currentScissor.Clear( );
 	for (i = 0  ; i < numDrawSurfs ; i++ ) {
 		if ( filter != NULL && !filter( drawSurfs[i] ) ) {
 			continue;
@@ -16304,7 +16307,10 @@ const LightGrid *RB_PrepareEnvironmentLightGrid( const drawSurf_t *surf, rbLight
 	// A portal can overlap the bounds of an entire merged wall or floor.
 	// Keep its own probes even when the neighboring atlas is unavailable.
 	if ( RB_SurfaceHasLightGridPortalBlend( surf, blend ) &&
-		 !RB_PrepareLightGridImages( blend.neighborLightGrid, backEnd.viewDef->renderWorld ) ) {
+		 ( blend.neighborLightGrid == grid ||
+		   !RB_PrepareLightGridImages( blend.neighborLightGrid, backEnd.viewDef->renderWorld ) ) ) {
+		// The weapon can cross before the camera. The surface's neighbor
+		// is then the camera grid itself, which needs one full-weight draw.
 		blend.neighborLightGrid = NULL;
 	}
 	return grid;
@@ -19479,10 +19485,10 @@ static bool RB_DecalSurface_RenderMask( drawSurf_t **drawSurfs, int numDrawSurfs
 				weaponHack ? 2.0f : 1.0f, 0.0f );
 		}
 		GL_Cull( shader->GetCullType() );
-		const idDrawVert *ac = (const idDrawVert *)vertexCache.Position( tri->ambientCache );
-		glVertexPointer( 3, GL_FLOAT, sizeof( idDrawVert ), ac->xyz.ToFloatPtr() );
-		glTexCoordPointer( 2, GL_FLOAT, sizeof( idDrawVert ), ac->st.ToFloatPtr() );
-		glColorPointer( 4, GL_UNSIGNED_BYTE, sizeof( idDrawVert ), ac->color );
+		const void *ac = vertexCache.Position( tri->ambientCache );
+		glVertexPointer( 3, GL_FLOAT, sizeof( idDrawVert ), RB_DrawVertAttributePointer( ac, offsetof( idDrawVert, xyz ) ) );
+		glTexCoordPointer( 2, GL_FLOAT, sizeof( idDrawVert ), RB_DrawVertAttributePointer( ac, offsetof( idDrawVert, st ) ) );
+		glColorPointer( 4, GL_UNSIGNED_BYTE, sizeof( idDrawVert ), RB_DrawVertAttributePointer( ac, offsetof( idDrawVert, color ) ) );
 
 		const float *regs = surf->shaderRegisters;
 		const bool isWet = shader->IsWetDecal();
@@ -19657,16 +19663,16 @@ static void RB_DecalSurface_DrawWetClearcoat( drawSurf_t **drawSurfs, int surfEn
 			glDisable( GL_POLYGON_OFFSET_FILL );
 		}
 
-		const idDrawVert *ac = (const idDrawVert *)vertexCache.Position( tri->ambientCache );
-		glVertexPointer( 3, GL_FLOAT, sizeof( idDrawVert ), ac->xyz.ToFloatPtr() );
-		glNormalPointer( GL_FLOAT, sizeof( idDrawVert ), ac->normal.ToFloatPtr() );
-		glColorPointer( 4, GL_UNSIGNED_BYTE, sizeof( idDrawVert ), ac->color );
+		const void *ac = vertexCache.Position( tri->ambientCache );
+		glVertexPointer( 3, GL_FLOAT, sizeof( idDrawVert ), RB_DrawVertAttributePointer( ac, offsetof( idDrawVert, xyz ) ) );
+		glNormalPointer( GL_FLOAT, sizeof( idDrawVert ), RB_DrawVertAttributePointer( ac, offsetof( idDrawVert, normal ) ) );
+		glColorPointer( 4, GL_UNSIGNED_BYTE, sizeof( idDrawVert ), RB_DrawVertAttributePointer( ac, offsetof( idDrawVert, color ) ) );
 		glClientActiveTextureARB( GL_TEXTURE0_ARB );
-		glTexCoordPointer( 2, GL_FLOAT, sizeof( idDrawVert ), ac->st.ToFloatPtr() );
+		glTexCoordPointer( 2, GL_FLOAT, sizeof( idDrawVert ), RB_DrawVertAttributePointer( ac, offsetof( idDrawVert, st ) ) );
 		glClientActiveTextureARB( GL_TEXTURE1_ARB );
-		glTexCoordPointer( 3, GL_FLOAT, sizeof( idDrawVert ), ac->tangents[ 0 ].ToFloatPtr() );
+		glTexCoordPointer( 3, GL_FLOAT, sizeof( idDrawVert ), RB_DrawVertAttributePointer( ac, DRAWVERT_TANGENT0_OFFSET ) );
 		glClientActiveTextureARB( GL_TEXTURE2_ARB );
-		glTexCoordPointer( 3, GL_FLOAT, sizeof( idDrawVert ), ac->tangents[ 1 ].ToFloatPtr() );
+		glTexCoordPointer( 3, GL_FLOAT, sizeof( idDrawVert ), RB_DrawVertAttributePointer( ac, DRAWVERT_TANGENT1_OFFSET ) );
 		glClientActiveTextureARB( GL_TEXTURE0_ARB );
 
 		const float *modelMatrix = surf->space != NULL ? surf->space->modelMatrix : viewDef->worldSpace.modelMatrix;
