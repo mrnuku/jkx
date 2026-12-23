@@ -186,7 +186,9 @@ def check_enforcement() -> None:
     network = read("src/game/Game_network.cpp")
     for signature in ("allowReply_t idGameLocal::ServerAllowClient(", "allowReply_t idGameLocal::RepeaterAllowClient("):
         body = function_body(network, signature)
-        refused = body.find("if ( ModerationRefuseBanned( IP ) ) {")
+        # Arena address filtering supplements the native ban on the game server only.
+        extra = " || jkx::FilterPacketMP( IP )" if "::ServerAllowClient" in signature else ""
+        refused = body.find(f"if ( ModerationRefuseBanned( IP ){extra} ) {{")
         require(0 < refused < body.find("si_pure"), f"{signature} refuses a banned address before anything else")
         require('"#str_107239"' in body[refused:refused + 200] and "return ALLOW_NO;" in body[refused:refused + 200],
                 "a banned address is told it is banned")
@@ -235,6 +237,14 @@ def check_enforcement() -> None:
             and 'gameLocal.ModerationLogClient( "kick", "admin", clientNum, "", 0 );' in mp, "vote and Admin page kicks reach the admin log")
 
     names = function_body(read("src/game/Game_local.cpp"), "const idDict* idGameLocal::SetUserInfo(")
+    names = " ".join(names.split()).replace("( )", "()")
+    arena = read("src/game/jkx/mp/UserInfo.inl")
+    taken = function_body(arena, "static bool NameTakenMP(")
+    finish = function_body(arena, "static bool FinishUserNameMP(")
+    require("jkx::FinishUserNameMP(" in names and "NameTakenMP(" in finish
+            and "MPModNameIsNumeric( name )" in taken and 'IcmpNoEscape( name, "server" )' in taken
+            and "MPModNameIsReserved(" in taken and 'IcmpNoEscape( name, roster[ i ].GetString( "ui_name" ) )' in taken,
+            "casual arenas reject numeric, server, reserved and duplicate names through the shared roster check")
     clean = names.find("MPModCleanName(")
     # one SetUserInfo serves both modes: the policy runs in the multiplayer mode, and the campaign keeps
     # Quake 4's own numeric-name rule (game_sp never rewrote its player's name)
@@ -244,7 +254,7 @@ def check_enforcement() -> None:
     require(0 < policy < clean < names.find("MPModNameIsNumeric(") and "MPModNameIsReserved(" in names
             and "g_reservedNames.GetString()" in names and numeric in names and names.count("idStr::IsNumeric(") == 1,
             "the name policy runs before the older name rules, and a name that only shows digits is no name")
-    require("if ( IsMultiplayerMode() && idStr::IcmpNoEscape( idGameLocal::userInfo[ clientNum ].GetString( \"ui_name\" ), \"server\" ) == 0 ) {" in names,
+    require("if ( !arena && IsMultiplayerMode() && idStr::IcmpNoEscape( idGameLocal::userInfo[ clientNum ].GetString( \"ui_name\" ), \"server\" ) == 0 ) {" in names,
             "only a multiplayer player is kept from signing as the server")
     clan = names.find('MPModCleanText( idGameLocal::userInfo[ clientNum ].GetString( "ui_clan" ), cleanClan,')
     require(clean < clan and 'MPModNameIsReserved( cleanClan, g_reservedNames.GetString() )' in names,
