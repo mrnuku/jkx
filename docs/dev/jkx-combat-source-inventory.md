@@ -858,3 +858,7 @@ Incoming damage direction includes pending airborne gravity. The existing hit an
 See [limb sampling](jkx-systems-source-inventory.md#g2-campaign-objects-and-observer-dependency) for gravity changes after dismemberment, rethrow and rebound.
 
 Arena corrections reject stale local movement while retaining server attack poses. See [R2 arena command ownership](jkx-network-source-inventory.md#r2-arena-command-ownership).
+
+## G3 paused pain gates
+
+[End-frame cooldowns](jkx-systems-source-inventory.md#g3-pain-clocks-on-match-pause) preserve the pending damage and voice interval while Q4 suspends both arena simulations. Damage application and event serialization stay with their existing owners.

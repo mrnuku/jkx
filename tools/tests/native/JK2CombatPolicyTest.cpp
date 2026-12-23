@@ -4268,6 +4268,7 @@ int main( ) {
 		return 1;
 	}
 #include "ForceTargetSPTest.inl"
+#include "G3PauseTest.inl"
 #include "SpeedF4Test.inl"
 #include "F5DrainTest.inl"
 #include "ThrowObjectTest.inl"

@@ -22,6 +22,7 @@ static void ShiftEnhancementMP( jkx::enhancementMP_t &state, int deltaMsec ) {
 
 void jkxMultiplayerPlayer::ThinkMatchPaused( int deltaMsec ) {
 	idPlayer::ThinkMatchPaused( deltaMsec );
+	jkx::ShiftPainMP( damageFeedback, painEvent, deltaMsec );
 	mpMatchShiftOptionalDeadline( useDelay, deltaMsec );
 	mpMatchShiftOptionalDeadline( retrieveAfter, deltaMsec );
 	jkx::saberFlight_t &flight = predicted.flight;
