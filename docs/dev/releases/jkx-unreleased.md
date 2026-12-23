@@ -2,6 +2,9 @@
 
 ## Campaign movement and multiplayer
 
+- Arena servers announce simultaneous rule changes in the original game order. Academy hosts can opt into public player identity logs, skip high-ping Duel challengers without losing their queue positions and adjust frag limits automatically on Duel votes.
+- Academy multiplayer now uses the server's saber collision settings for blade width and face checks during prediction and combat.
+
 - Outcast servers can enable a timed warmup with `g_doWarmup 1` and set its length with `g_warmup` in seconds. Leave `si_warmup` off to use this option.
 - Both games support `g_autoMapCycle 1` for newly converted arena definitions. With bots enabled, casual servers can cycle through installed maps of the same game and mode in arena order. Explicit playlists still take precedence.
 
