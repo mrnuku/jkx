@@ -17,8 +17,9 @@ SUPPORT = r'''
 #include <string>
 #include <vector>
 #include "game/mp/DemoAutoTrack.h"
+#include "game/jkx/mp/Spectator.h"
 template<class T>T Min(T a,T b){return std::min(a,b);}
-static const int MAX_CLIENTS=32,MAX_ARENAS=4,DEMO_NONE=0,GAME_TOURNEY=1;
+static const int MAX_CLIENTS=32,MAX_ARENAS=4,DEMO_NONE=0,GAME_TOURNEY=1,GAME_DUEL=2;
 static const int AS_INACTIVE=0,AS_DONE=2,BUTTON_ATTACK=1;
 struct idStr {static int Icmp(const char*a,const char*b){
     std::string x=a,y=b;for(char&c:x)c=static_cast<char>(tolower(c));for(char&c:y)c=static_cast<char>(tolower(c));return x.compare(y);
@@ -36,7 +37,8 @@ struct Common {
 } commonValue;
 Common *common=&commonValue;
 struct Bots {bool bots[MAX_CLIENTS]={};bool IsBot(int slot)const{return slot>=0&&slot<MAX_CLIENTS&&bots[slot];}}botManager;
-struct jkxMultiplayerPlayer { enum { Type = 1 }; };
+class idPlayer;
+struct jkxMultiplayerPlayer { enum { Type = 1 }; static void ResumeFollowMP(idPlayer&){} };
 struct idEntity {bool player=true;int spawnId=1;bool IsType(int)const{return player;}};
 class idPlayer:public idEntity {
 public:
@@ -47,7 +49,12 @@ public:
     mpDemoAutoTrack spectatorAutoTrack;
     bool spectating=false,fake=false,wantSpectate=false,connected=true,flag=false;
     int oldButtons=0;
-    struct {int rank=0;int GetInt(const char*)const{return rank;}void Delete(const char*){rank=0;}} spawnArgs;
+    struct {
+        int rank=0,cursor=0,resume=0;
+        int GetInt(const std::string& k)const{return k=="followRank"?rank:k=="followCursor"?cursor:resume;}
+        void SetInt(const std::string& k,int v){(k=="followRank"?rank:k=="followCursor"?cursor:resume)=v;}
+        void Delete(const std::string& k){SetInt(k,0);}
+    } spawnArgs;
     int GetInstance()const{return arena;}
     struct {int upmove=0,buttons=0;}usercmd;
     std::vector<byte> sent;
@@ -85,6 +92,8 @@ struct Multiplayer {
     bool CanSpectatorFollow(int observer,int target)const;
     bool arenaReview=true;
     bool ArenaIntermissionMP()const{return arenaReview;}
+    bool waiting=false;
+    bool SiegeWaitingJK3MP(const idPlayer&)const{return waiting;}
     bool allowEntry=true;
     bool EnterArenaFollow(idPlayer *p){return p->spectating=allowEntry;}
     // The grant itself is MatchSession state, exercised by mp_spectator_casting_contract.py.
@@ -94,6 +103,7 @@ struct Multiplayer {
 };
 namespace jkx {enum class gameVariant_t { STOCK, JK2MP, JK3MP };}
 struct Game {
+    struct {int capacity=4;int GetInt(const char*)const{return capacity;}} serverInfo;
     jkx::gameVariant_t variant=jkx::gameVariant_t::STOCK;
     jkx::gameVariant_t GameVariant()const{return variant;}
     bool isServer=true,isClient=false,isMultiplayer=true,isRepeater=false;
@@ -385,7 +395,9 @@ int main(){
         observer.usercmd.buttons=BUTTON_ATTACK;observer.UpdateSpectating();assert(observer.spectator==2);
         observer.oldButtons=BUTTON_ATTACK;Tick();observer.UpdateSpectating();assert(observer.spectator==2);
         observer.oldButtons=0;observer.usercmd.upmove=1;observer.UpdateSpectating();assert(observer.spectator==0);
-        Tick();Cmd_Follow_f({"followprev"});assert(observer.spectator==3);
+        // The last press advanced to 3 before jump detached. StopFollowing
+        // preserves sess.spectatorClient, so reverse starts at 2.
+        Tick();Cmd_Follow_f({"followprev"});assert(observer.spectator==2);
         Tick();Cmd_Follow_f({"follow"});assert(observer.spectator==0);
         observer.usercmd.upmove=0;observer.usercmd.buttons=0;observer.spawnArgs.rank=2;
         observer.UpdateSpectating();assert(observer.spectator==2);
@@ -395,6 +407,24 @@ int main(){
         gameLocal.mpGame.policy.lockedSpectatorSideMask=0;
         observer.UpdateSpectating();assert(observer.spectator==3);
         observer.usercmd.upmove=1;observer.UpdateSpectating();assert(observer.spectator==0&&!observer.spawnArgs.rank);
+        observer.usercmd.upmove=0;players[1].spectating=false;
+        observer.spawnArgs.rank=1;observer.UpdateSpectating();assert(observer.spectator==1);
+        Tick();Deliver(observer,Packet(idPlayer::SPECTATOR_FOLLOW_PLAYER,2,999));assert(observer.spawnArgs.rank==1);
+        Tick();Cmd_Follow_f({"follownext"});assert(observer.spectator==1&&!observer.spawnArgs.rank);
+        observer.spawnArgs.rank=2;observer.UpdateSpectating();assert(observer.spectator==2);
+        observer.usercmd.buttons=BUTTON_ATTACK;observer.UpdateSpectating();
+        assert(observer.spectator==3&&!observer.spawnArgs.rank);
+        gameLocal.serverInfo.capacity=8;observer.spawnArgs.rank=2;
+        observer.UpdateSpectating();assert(observer.spectator==1&&!observer.spawnArgs.rank);
+        observer.usercmd.buttons=0;gameLocal.gameType=GAME_DUEL;observer.spawnArgs.rank=1;
+        observer.UpdateSpectating();
+        assert(observer.spectator==(variant==jkx::gameVariant_t::JK3MP?0:1));
+        observer.spawnArgs.rank=2;observer.UpdateSpectating();
+        assert(observer.spectator==(variant==jkx::gameVariant_t::JK3MP?1:2));
+        if(variant==jkx::gameVariant_t::JK3MP){
+            gameLocal.mpGame.waiting=true;observer.usercmd.buttons=BUTTON_ATTACK;observer.usercmd.upmove=1;
+            observer.UpdateSpectating();assert(observer.spectator==1&&observer.spawnArgs.rank==2);
+        }
     }
 }
 '''

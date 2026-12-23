@@ -3415,7 +3415,7 @@ def foundations(args, jobs):
         (game / "foundation.cfg").write_text("waitMsec 3500\necho FOUNDATION_READY\nexec foundation_gate.cfg\n")
         returning = label == "rejoined"
         opts = dict(settings, net_port=28990 + peer + int(returning), ui_name=alternate if returning else requested,
-                    ui_spectate="Play", ui_ready="Not Ready", password=password,
+                    ui_spectate="Play", ui_joined=1, ui_ready="Not Ready", password=password,
                     net_forceLatency=args.latency, net_forceJitter=args.jitter, net_forceDrop=args.drop,
                     net_forceSeed=40708, g_autoExecAfterMapLoad="foundation.cfg", g_autoExecAfterMapLoadDelayMs=500,
                     win_xpos=args.x + 450 * (peer - 1), win_ypos=60 + 180 * (peer - 1))
@@ -3437,12 +3437,19 @@ def foundations(args, jobs):
         wait(proc, path, "FOUNDATION_END", timeout=100, server=server)
         return path.read_text(errors="replace").split("FOUNDATION_READY", 1)[1]
 
+    # Restart while client 1 is watching client 0. Gate the restart on
+    # actual client follow state so shader warmup cannot race admission.
+    server_game = OUT / "server" / "jkx"
+    server_game.mkdir(parents=True, exist_ok=True)
+    server_gate = server_game / "foundation_restart.cfg"
+    server_gate.write_text("waitMsec 250\nexec foundation_restart.cfg\n")
     # Stay in warmup. With only two players, switching one to spectator
     # during a ranked round sends the other into match review as well.
     server, authority = launch(args, "server", dict(settings, net_port=28990, net_serverDedicated=1,
                                si_spectators=1, si_warmup=1, si_minPlayers=3, bot_minPlayers=0, si_maxPlayers=4, si_pure=0,
                                g_mapRotation=0, g_mapQueue=0, g_mapPick=0,
-                               d_rejectFirstInput=1, si_mapCycle=arena, g_password=password), ["+spawnServer", arena])
+                               d_rejectFirstInput=1, si_mapCycle=arena, g_password=password,
+                               g_autoExecAfterMapLoad=server_gate.name, g_autoExecAfterMapLoadDelayMs=500), ["+spawnServer", arena])
     jobs.append(server)
     logs["server"] = authority
     try:
@@ -3465,18 +3472,36 @@ def foundations(args, jobs):
         board = 'set in_movementProbe _showScores\nwaitMsec 3000\nset in_movementProbe ""\n'
         jump = 'set in_movementProbe _moveUp\nwaitMsec 400\nset in_movementProbe ""\nwaitMsec 2000\n'
         report = "waitMsec 2500\nopenq4_reportMPState\n"
-        issue(owner, "waitMsec 3000\n" + board + jump + jump + "waitMsec 9000\n" + jump + report +
+        issue(owner, "team free\nwaitMsec 3000\n" + board + jump + jump + "waitMsec 9000\n" + jump + report +
               "echo FOUNDATION_END")
+        resume = observer[2].with_name("foundation_resume.cfg")
+        resume.write_text("waitMsec 250\nexec foundation_resume.cfg\n")
         issue(observer, "waitMsec 3000\n" + board + "set ui_spectate Spectate\nwaitMsec 8500\n" +
               "set in_presentationViewProbeAttack 1\nwaitMsec 120\nset in_presentationViewProbeAttack 0\n" +
-              report + "waitMsec 6500\n" + jump + report + "echo FOUNDATION_END\nwaitMsec 1800\ndisconnect\nwaitMsec 1500\nquit")
+              report + "echo FOUNDATION_WATCHING\nwaitMsec 500\nexec foundation_resume.cfg")
+        wait(observer[0], observer[1], "FOUNDATION_WATCHING", timeout=100, server=server)
+        # A restart establishes a new prediction life. Complete the rejection
+        # and retry in the original life before replacing the arena.
         local = finished(owner)
+        issue((server, authority, server_gate), "serverMapRestart\nwaitMsec 3000\necho FOUNDATION_RESTARTED")
+        wait(server, authority, "FOUNDATION_RESTARTED", timeout=100)
+        issue((observer[0], observer[1], resume), report + "echo FOUNDATION_RESUMED\n" + jump + report +
+              "echo FOUNDATION_END\nwaitMsec 1800\ndisconnect\nwaitMsec 1500\nquit")
         remote = finished(observer)
+        before, _, after = remote.partition("FOUNDATION_WATCHING")
+        resumed, _, released = after.partition("FOUNDATION_RESUMED")
+        for sample in (before, resumed):
+            if not re.search(r"MP_LOCAL client=1 .*spectator=0 .*spectating=1", sample):
+                raise AssertionError("Observer did not retain the followed slot through restart")
+        if "Game Map Restart (all instances)" not in authority.read_text(errors="replace"):
+            raise AssertionError("Missing server restart")
         observer[0].wait(timeout=45)
         shutil.copyfile(logs.pop("observer"), evidence / "observer.log")
         rejoined = connect(2, "rejoined")
-        issue(rejoined, report + board + "echo FOUNDATION_END")
-        again = finished(rejoined)
+        issue(rejoined, report + "echo FOUNDATION_RETURN\nteam free\nwaitMsec 6000\n" + report + board + "echo FOUNDATION_END")
+        entry, separator, again = finished(rejoined).partition("FOUNDATION_RETURN")
+        if not separator or not re.search(r"MP_LOCAL client=1 .*spectator=1 ", entry):
+            raise AssertionError("Reconnected slot inherited another player camera")
         host = authority.read_text(errors="replace")
         check_foundation_admission(host, requested, alternate)
         for label, data in (("owner", local), ("observer", remote), ("rejoined", again)):
@@ -3487,13 +3512,15 @@ def foundations(args, jobs):
             rows = set(re.findall(r"JKX_SCORE_ROW stats=1 (\d+) ", data))
             if rows != {"0", "1"}:
                 raise AssertionError((label, "score rows", rows))
-        print("Retry frames", foundation_retry(host, "DENY"), foundation_retry(local, "VETO"))
+        restart = "Game Map Restart (all instances)"
+        print("Retry frames", foundation_retry(host.partition(restart)[0], "DENY"),
+              foundation_retry(local.partition(restart)[0], "VETO"))
         for data, marker in ((remote, r"MP_LOCAL client=1 .*spectator=0 .*spectating=1"),
-                             (remote, r"MP_LOCAL client=1 .*spectator=1 .*spectating=1"),
+                             (released, r"MP_LOCAL client=1 .*spectator=1 .*spectating=1"),
                              (again, r"MP_LOCAL client=1 .*spectating=0")):
             if not re.search(marker, data):
                 raise AssertionError(marker)
-        print(arena, "rejection, retry, follow, free camera, reconnect and score rows passed", evidence)
+        print(arena, "rejection, retry, retained follow across restart, free camera, reconnect and score rows passed", evidence)
     finally:
         for label, path in logs.items():
             if path.exists():

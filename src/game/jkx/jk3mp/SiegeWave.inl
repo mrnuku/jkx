@@ -18,6 +18,11 @@ bool idMultiplayerGame::AdvanceSiegeWaveJK3MP( ) {
 	return due || !delay;
 }
 
+bool idMultiplayerGame::SiegeWaitingJK3MP( const idPlayer &player ) const {
+	const int slot = player.entityNumber;
+	return slot >= 0 && slot < MAX_CLIENTS && siegeRecruits[ slot ].GetEntity( ) == &player;
+}
+
 bool idMultiplayerGame::SiegeWaitJK3MP( idPlayer &player, bool release ) {
 	idEntityPtr<idPlayer> &waiting = siegeRecruits[ player.entityNumber ];
 	if ( SiegeDesiredTeamJK3MP( player ) == TEAM_NONE ) {
