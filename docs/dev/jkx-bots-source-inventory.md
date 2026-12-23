@@ -1074,3 +1074,14 @@ Muted 720p Vulkan observer on Arc B580, isolated prediction profiles, 25 seconds
 - FFA Raven with Desann, Luke, Lando and Galak at 2.25 through 3.75 in half-level steps recorded 41 shots, 13 pickups and two deaths. Desann and Lando retained both profile and skill in server identity traces after death.
 
 The ordinary addbot console summary rounds to one decimal. Use the two-decimal JKX_BOT_IDENTITY for comparison. These cases do not verify cross-map rejoin, delayed alias reuse, every playable skin or exact combat timing.
+
+### Final arena command
+
+This closes the ordering finding above for bots.dispatch and the action dependency in B1 traversal. Outcast 85f5846 and Academy d71d53e8 run BotAI for connected clients before BotUpdateInput and BotInputToUserCommand. OpenJK codemp retains that split. Neither SP variant publishes bot client commands. The native server supplies the command buffer. JKX owns arbitration and eligibility in the arena branches.
+
+- [Think](../../src/game/bots/Bot.cpp "rvBotManager::Think") gathers each connected bot's tactics before [FinishCommand](../../src/game/jkx/jk2mp/BotRoute.cpp "jkxBotRoute::FinishCommand") publishes the intent into its native slot. Early returns from chat, planting and camp no longer skip the switch probe from 9c7a68c0b. Draw once in slot order only when the deadline has passed. Rolls one through four of ten request use. Holdable selection remains independent. Native pause suppresses input. The player still applies its 100 ms delay and validates targets.
+- WaitingForNow inhibits use for two seconds on the wider lift approach. WPFLAG_NOMOVEFUNC touch inhibits it for four. Academy's extra 500 and 5000 ms writes are debug passenger controls behind bot_getinthecarrr and FINAL_BUILD guards. They never govern ordinary emplaced controls.
+- [ApplyTraversal](../../src/game/jkx/jk2mp/BotRoute.cpp "jkxBotRoute::ApplyTraversal") collects waypoint and saber jump intent before command publication. Ordinary requests respect the player jump-held flag. Held jumps still request forward input. EA_ResetInput and EA_Jump suppress consecutive jump actions even when an independent EA_Crouch canceled the last jump's vertical axis. Reset clears the history on a new life. Both death paths ask for EA_Attack, so the separate EA_Respawn hack cannot suppress that attack.
+- B1 through B5 own the tactical inputs. Native Q4 retains signed movement projection, weapon impulses, hull movement and command processing. Those adaptations preclude inferring byte-identical retail commands from a shared decision. No change to client replay, campaign state or network layout.
+
+Run mp_bot_goal_contracts.py for server order and the combat policy fixture for cooldown, roll and jump boundaries. Use jkx_mp_bots.py --observe --command-use for per-slot draw and button checks.

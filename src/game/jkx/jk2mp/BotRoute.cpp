@@ -82,6 +82,8 @@ struct navigation_t {
 	int						   campDuckUntil	   = 0;
 	int				duckTime			= 0;
 	int				jumpTime			= 0;
+	bool					   jumpRequested	   = false;
+	bool					   jumpedLastFrame	   = false;
 	int				jumpPrep			= 0;
 	int				jumpHoldTime		= 0;
 	bool			jumpForward			= false;
@@ -478,39 +480,56 @@ bool jkxBotRoute::BotFallbackNavigation( idPlayer *self, bool visibleEnemy, idAn
 	return true;
 }
 
-void jkxBotRoute::ApplyTraversal( int slot, usercmd_t &cmd ) {
-	const navigation_t &state = navigation[ slot ];
-	// BotInputToUserCommand probes for usable world objects independently
-	// of holdable equipment. Do not retrigger the lift we just used.
-	if ( state.noUseTime < gameLocal.time && jkx::BotUseNearbyMP( 1 + gameLocal.random.RandomInt( 10 ) ) ) {
+void jkxBotRoute::FinishCommand( int slot, usercmd_t &cmd ) {
+	navigation_t &state = navigation[ slot ];
+	const bool	  jump	= jkx::BotJumpActionMP( state.jumpRequested, state.jumpedLastFrame );
+	if ( state.jumpRequested ) {
+		cmd.upmove = jkx::BotVerticalMoveMP( jump, cmd.upmove < 0 );
+	}
+	state.jumpedLastFrame = jump;
+	state.jumpRequested	  = false;
+	// BotInputToUserCommand probes for nearby switches even if tactics
+	// stopped for chat or planting. Don't retrigger a lift or use a draw
+	// during its delay. Holdable equipment has a separate command.
+	if ( bot_pause.GetBool( ) || !jkx::BotUseReadyMP( gameLocal.time, state.noUseTime ) ) {
+		return;
+	}
+	const int roll = 1 + gameLocal.random.RandomInt( 10 );
+	if ( jkx::BotUseNearbyMP( roll ) ) {
 		cmd.buttons |= BUTTON_USE;
 	}
+	if ( bot_debug.GetInteger( ) >= 3 ) {
+		gameLocal.Printf( "JKX_BOT_USE slot=%d frame=%d time=%d deadline=%d roll=%d use=%d\n", slot, gameLocal.framenum,
+						  gameLocal.time, state.noUseTime, roll, int( ( cmd.buttons & BUTTON_USE ) != 0 ) );
+	}
+}
+
+void jkxBotRoute::ApplyTraversal( int slot, usercmd_t &cmd, bool saberJump ) {
+	navigation_t &state		= navigation[ slot ];
 	const bool campStill = jkx::BotCampStill( gameLocal.time, state.campHoldUntil );
-	if ( state.waitingForNow || state.beStill > gameLocal.time || campStill ) {
+	const bool	  still		= state.waitingForNow || state.beStill > gameLocal.time || campStill;
+	if ( still ) {
 		cmd.forwardmove = 0;
 		cmd.rightmove	= 0;
 		cmd.upmove		= 0;
 	}
-	// beStill suppresses path steering, not the later EA_Jump command.
-	if ( !state.waitingForNow && state.jumpHoldTime > gameLocal.time ) {
-		cmd.upmove = 127;
-		if ( state.jumpForward ) {
-			cmd.forwardmove = 127;
+	// A maintained jump can request EA_Jump while the player jump is
+	// held. An ordinary waypoint request waits for the button release.
+	const bool hold = !state.waitingForNow && state.jumpHoldTime > gameLocal.time;
+	if ( hold && state.jumpForward ) {
+		cmd.forwardmove = 127;
+	}
+	state.jumpRequested = hold || saberJump;
+	if ( !still && state.jumpTime > gameLocal.time ) {
+		const idEntity *self = gameLocal.entities[ slot ];
+		if ( self && self->IsType( jkxMultiplayerPlayer::Type ) &&
+			 !static_cast<const jkxMultiplayerPlayer *>( self )->BotState( ).jumpHeld ) {
+			state.jumpRequested = true;
 		}
 	}
-	if ( campStill ) {
-		if ( jkx::BotCampDuck( gameLocal.time, state.campDuckUntil ) ) {
-			cmd.upmove = -127;
-		}
-		return;
-	}
-	if ( state.waitingForNow || state.beStill > gameLocal.time ) {
-		return;
-	}
-	if ( state.duckTime > gameLocal.time ) {
+	if ( ( campStill && jkx::BotCampDuck( gameLocal.time, state.campDuckUntil ) ) ||
+		 ( !still && state.duckTime > gameLocal.time ) ) {
 		cmd.upmove = -127;
-	} else if ( state.jumpTime > gameLocal.time ) {
-		cmd.upmove = 127;
 	}
 }
 
