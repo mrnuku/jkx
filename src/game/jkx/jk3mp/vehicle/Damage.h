@@ -1,6 +1,22 @@
 #pragma once
 
 namespace jkx {
+// G_Damage checks for an expired effect before drawing. The expanding
+// pulse checks again after damage, so the first deadline wins.
+constexpr int DempDurationJK3MP( int now, int until, bool fighter, bool extended, int draw ) {
+	return fighter || until >= now ? 0 : ( extended ? 3000 : 300 ) + draw;
+}
+
+// G_MissileImpact extends the existing deadline, including the duration
+// granted by this same hit. Only ship-mounted ion guns affect a fighter.
+constexpr int DempImpactJK3MP( int now, int until, bool speeder, bool landed, bool suspended, int extra ) {
+	if ( !speeder || landed || suspended ) {
+		return until;
+	}
+	const int remaining = until > now ? until - now : 0;
+	return now + ( remaining >= 4000 - extra ? 4000 : remaining + extra );
+}
+
 // A pre-damage seat packet puts its model selector in this position.
 constexpr int mountDamageVersionJK3MP = 255;
 

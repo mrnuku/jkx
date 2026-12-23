@@ -1,5 +1,48 @@
 #include "Damage.h"
 #include "../mp/Damage.h"
+#include "../jk3mp/vehicle/Damage.h"
+
+void jkxMount::SetDempDeadlineJK3MP( const char *phase, int before, int until ) {
+	if ( before != until ) {
+		spawnArgs.SetInt( "electrifyTime", until );
+	}
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_VEHICLE_DEMP actor=%d type=%s phase=%s now=%d before=%d until=%d name=%s\n",
+						  entityNumber, spawnArgs.GetString( "veh_type" ), phase, gameLocal.time, before, until,
+						  GetName( ) );
+	}
+}
+
+void jkxMount::DempShockJK3MP( bool pulse ) {
+	if ( !gameLocal.isServer || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ||
+		 GetGameTitle( ) != jkx::GAME_JK3 || ( !ArenaGroundMount( ) && !ConfiguredWalker( ) ) ) {
+		return;
+	}
+	const int  now		= gameLocal.time;
+	const int  before	= spawnArgs.GetInt( "electrifyTime" );
+	const bool extended = ConfiguredWalker( ) || !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" );
+	const int  draw		= before < now ? gameLocal.random.RandomInt( extended ? 1001 : 501 ) : 0;
+	const int  duration = jkx::DempDurationJK3MP( now, before, Fighter( ), extended, draw );
+	SetDempDeadlineJK3MP( pulse ? "pulse" : "damage", before, duration ? now + duration : before );
+}
+
+void jkxMount::DempImpactJK3MP( ) {
+	if ( !gameLocal.isServer || !ArenaGroundMount( ) ) {
+		return;
+	}
+	const bool speeder = !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" );
+	const bool valid =
+		jkx::FighterGroundJK3( spawnArgs.GetFloat( "vehLandFraction", "1" ), spawnArgs.GetFloat( "vehLandNormalZ" ) );
+	const bool landed	 = jkx::FighterLandedJK3( valid, speed );
+	const bool suspended = ( spawnArgs.GetInt( "q3_spawnflags" ) & 2 ) != 0;
+	if ( !speeder || landed || suspended ) {
+		return;
+	}
+	const int before = spawnArgs.GetInt( "electrifyTime" );
+	const int extra	 = 200 + gameLocal.random.RandomInt( 301 );
+	SetDempDeadlineJK3MP( "impact", before,
+						  jkx::DempImpactJK3MP( gameLocal.time, before, speeder, landed, suspended, extra ) );
+}
 
 void jkxMount::RechargeShields( ) {
 	const int charge = spawnArgs.GetInt( "vehShields" );
@@ -66,8 +109,15 @@ void jkxMount::StartDeathDelay( int delayOverride, idEntity *inflictor, idEntity
 
 void jkxMount::DamageAtContactJK3MP( idEntity *inflictor, idEntity *attacker, const idVec3 &dir,
 									 const char *damageDefName, float scale, int location, const idVec3 &point ) {
-	const int before = health;
+	// Both firing modes call DamageAtContactMP. Only the missile carries
+	// the extra G_MissileImpact effect after the common damage call.
+	const bool directDemp = fl.takedamage && gameLocal.isServer && inflictor &&
+							inflictor->IsType( idProjectile::Type ) && !idStr::Icmp( damageDefName, "demp2_damage" );
+	const int  before	  = health;
 	Damage( inflictor, attacker, dir, damageDefName, scale, location );
+	if ( directDemp ) {
+		DempImpactJK3MP( );
+	}
 	if ( !gameLocal.isServer || before <= health || health <= 0 || !Fighter( ) || GetModelDefHandle( ) < 0 ) {
 		return;
 	}

@@ -1,6 +1,27 @@
 #include "src/game/jkx/jk3mp/vehicle/Damage.h"
 #include "src/game/jkx/jk3mp/vehicle/Impact.h"
 
+// Damage starts a timer only after strict expiry, and the expanding pulse
+// must not roll a second duration when damage has already started one.
+static_assert( jkx::DempDurationJK3MP( 1000, 999, false, false, 0 ) == 300 );
+static_assert( jkx::DempDurationJK3MP( 1000, 999, false, false, 500 ) == 800 );
+static_assert( jkx::DempDurationJK3MP( 1000, 999, false, true, 0 ) == 3000 );
+static_assert( jkx::DempDurationJK3MP( 1000, 999, false, true, 1000 ) == 4000 );
+static_assert( jkx::DempDurationJK3MP( 1000, 1000, false, true, 0 ) == 0 );
+static_assert( jkx::DempDurationJK3MP( 1000, 4000, false, true, 0 ) == 0 );
+static_assert( jkx::DempDurationJK3MP( 1000, 999, true, false, 0 ) == 0 );
+
+// G_MissileImpact extends a speeder's deadline after damage. Unlike the
+// damage timer, it can also start on the exact expiry tick.
+static_assert( jkx::DempImpactJK3MP( 1000, 4000, true, false, false, 200 ) == 4200 );
+static_assert( jkx::DempImpactJK3MP( 1000, 4800, true, false, false, 500 ) == 5000 );
+static_assert( jkx::DempImpactJK3MP( 1000, 1000, true, false, false, 200 ) == 1200 );
+static_assert( jkx::DempImpactJK3MP( 1000, 999, true, false, false, 500 ) == 1500 );
+static_assert( jkx::DempImpactJK3MP( 1000, 999, false, false, false, 500 ) == 999 );
+static_assert( jkx::DempImpactJK3MP( 1000, 4000, false, false, false, 500 ) == 4000 );
+static_assert( jkx::DempImpactJK3MP( 1000, 4000, true, true, false, 200 ) == 4000 );
+static_assert( jkx::DempImpactJK3MP( 1000, 4000, true, false, true, 200 ) == 4000 );
+
 static_assert( jkx::MountModelJK3MP( -1 ) && jkx::MountModelJK3MP( 253 ) );
 static_assert( !jkx::MountModelJK3MP( -2 ) && !jkx::MountModelJK3MP( 254 ) );
 static_assert( !jkx::ShipHitJK3MP( jkx::SHIP_FRONT, 100 ) && !jkx::ShipHitJK3MP( jkx::SHIP_BACK, 0 ) );

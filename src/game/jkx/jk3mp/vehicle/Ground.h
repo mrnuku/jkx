@@ -43,8 +43,28 @@ constexpr bool SpeederBoostWeaponJK3MP( int slot, int weapons, bool saberActive 
 	return slot == 12 || ( slot == 2 && !saberActive );
 }
 
-constexpr bool GroundBoostJK3MP( int now, int until, int recharge, float turboSpeed, bool alternate, bool allowed ) {
-	return alternate && allowed && turboSpeed > 0.0f && now - until > recharge;
+// Ground control recovers at equality. Fighter damage uses a different boundary.
+constexpr bool GroundShockJK3MP( int now, int until ) {
+	return now < until;
+}
+
+constexpr float WalkerLimitJK3MP( float maximum, bool walking, bool shocked ) {
+	const float limit = shocked ? maximum * 0.5f : maximum;
+	return walking ? limit * 0.275f : limit;
+}
+
+constexpr float SpeederSpeedJK3MP( float speed, float modifier, bool shocked ) {
+	return shocked ? speed * ( modifier / 60.0f ) : speed;
+}
+
+constexpr float SpeederShockYawJK3MP( float speed, float modifier, bool shocked, float wave ) {
+	return shocked && speed != 0.0f ? wave * 3.0f * modifier : 0.0f;
+}
+
+constexpr bool GroundBoostJK3MP( int now, int until, int recharge, float turboSpeed, bool alternate, bool allowed,
+								 bool shocked = false ) {
+	// Raven left automatic turbo disabled. Only the hand weapon test is bypassed.
+	return alternate && ( allowed || shocked ) && turboSpeed > 0.0f && now - until > recharge;
 }
 
 constexpr bool SlideBrakeJK3MP( bool braking, int now, int until, int forward, bool flying, float roll ) {

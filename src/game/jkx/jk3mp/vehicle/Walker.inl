@@ -8,6 +8,7 @@ void jkxMount::ProcessWalkerJK3MP( const rvVehiclePosition &seat ) {
 	const float maximum		 = spawnArgs.GetFloat( "veh_speedMax" );
 	const float turning		 = spawnArgs.GetFloat( "veh_turningSpeed" );
 	const bool	walking		 = !( seat.mInputCmd.buttons & BUTTON_RUN );
+	const bool	shocked		 = jkx::GroundShockJK3MP( gameLocal.time, spawnArgs.GetInt( "electrifyTime" ) );
 	// Both server Update and predicted PMove orient before processing throttle.
 	const float arc = seat.mInputAngles.yaw - viewAngles.yaw;
 	viewAngles.yaw = idMath::AngleNormalize180( viewAngles.yaw +
@@ -17,7 +18,7 @@ void jkxMount::ProcessWalkerJK3MP( const rvVehiclePosition &seat ) {
 	speed			 = jkx::VehicleSpeedJK3(
 		speed, seat.mInputCmd.forwardmove, spawnArgs.GetFloat( "veh_acceleration" ) * timeModifier,
 		spawnArgs.GetFloat( "veh_decelIdle" ) * timeModifier, spawnArgs.GetFloat( "veh_speedIdle" ),
-		spawnArgs.GetFloat( "veh_speedMin" ), walking ? maximum * 0.275f : maximum );
+		spawnArgs.GetFloat( "veh_speedMin" ), jkx::WalkerLimitJK3MP( maximum, walking, shocked ) );
 	if ( health <= 0 ) {
 		speed = 0.0f;
 	} else {

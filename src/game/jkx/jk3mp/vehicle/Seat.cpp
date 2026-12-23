@@ -1,4 +1,5 @@
 #include "../../../Game_local.h"
+#include "../../../mp/match/MatchDeadline.h"
 #include "../../mp/Player.h"
 #include "../../vehicle/Boarding.h"
 #include "../../vehicle/Damage.h"
@@ -18,6 +19,28 @@ bool jkxMount::ArenaGroundMount( ) const {
 	const char *type = spawnArgs.GetString( "veh_type" );
 	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && GetGameTitle( ) == jkx::GAME_JK3 &&
 		   ( !idStr::Icmp( type, "VH_SPEEDER" ) || !idStr::Icmp( type, "VH_ANIMAL" ) );
+}
+
+void jkxMount::ThinkMatchPaused( int deltaMsec ) {
+	rvVehicleAnimated::ThinkMatchPaused( deltaMsec );
+	if ( deltaMsec <= 0 || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || GetGameTitle( ) != jkx::GAME_JK3 ) {
+		return;
+	}
+
+	// Both server and predicting pilot keep engine time during a timeout.
+	// An expired turbo deadline still anchors the recharge interval.
+	mpMatchShiftTimeOrigin( turboTime, deltaMsec );
+	int until = spawnArgs.GetInt( "electrifyTime" );
+	if ( until > 0 ) {
+		mpMatchShiftOptionalDeadline( until, deltaMsec );
+		spawnArgs.SetInt( "electrifyTime", until );
+	}
+	until = spawnArgs.GetInt( "boardingUntil" );
+	if ( until > 0 ) {
+		mpMatchShiftOptionalDeadline( until, deltaMsec );
+		spawnArgs.SetInt( "boardingUntil", until );
+		mpMatchShiftTimeOrigin( boardingStart, deltaMsec );
+	}
 }
 
 bool jkxMount::OwnsSeatMP( const idActor &driver ) const {
