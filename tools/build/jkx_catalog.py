@@ -220,7 +220,7 @@ def academy(stem):
     recipe.require("def/yavin_score.def", "sound/yavin_score.sndshd")
     recipe.campaign("sabers")
     recipe.emit("jobs", "jobs/sabers.txt")
-    recipe.require("def/jk3_sabers.def", "textures/jk3/swordtrail.jpg",
+    recipe.require("def/jk3_sabers.def", "sound/jk3_sabers.sndshd", "textures/jk3/swordtrail.jpg",
                    "textures/jk3/saberburnmark2.tga", "textures/jk3/saberglowmark.jpg")
     recipe.convert("--title", "jk3", "saber-bounce", RETAIL)
     recipe.campaign("footsteps")

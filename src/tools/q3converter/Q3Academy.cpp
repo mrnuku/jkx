@@ -3636,7 +3636,9 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 		idStr definitions;
 		idStr jobs;
 		idStr model;
-		return SaberCatalog( assets, definitions, jobs, model ) && SaberPresentationMedia( assets, jobs ) &&
+		idStr shaders;
+		return SaberCatalog( assets, definitions, jobs, model, &shaders ) &&
+			   SaberPresentationMedia( assets, jobs, shaders ) && WriteText( "sound/jk3_sabers.sndshd", shaders ) &&
 			   WriteText( "jobs/sabers.txt", jobs ) && WriteText( "def/jk3_sabers.def", definitions );
 	}
 	if ( task == "arsenal" ) {

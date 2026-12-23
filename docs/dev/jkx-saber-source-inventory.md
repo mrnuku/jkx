@@ -5208,3 +5208,9 @@ Academy exposed riders enter the existing saber controller through seat input. A
 ### D6 special FFA rules
 
 The Master doubles held damage above five in Outcast and above one in Academy. A Master throw bypasses the normal block decision. Suppress the generic dead hilt in this mode and verify that the objective takes over the in-flight position on a kill. See [mode decisions and pending live checks](jkx-modes-source-inventory.md#d6-special-ffa-rules).
+
+### B6 Multiplayer hilt sounds
+
+Desann and Weequay on Duel8 exposed a fatal WriteDecl for the implicit sound/jk3/sab_audio_2. The native saber export now declares each extensionless sound key against its existing WAV, matching the SP default. This changes neither the saber controller nor the wire format. Regenerate sound/jk3_sabers.sndshd alongside the hilt definitions. The catalog fixture checked 29 unique sound jobs against the generated declarations and installed samples.
+
+The Vulkan observer and dedicated server both loaded the shutdown cue on demand. The observer stayed connected through a forced slot-zero death after joining. The cue appeared before the kill marker, so this checks sound resolution and death independently. Reproduce with jkx_mp_bots.py --academy --duel --observe --duel-death --names Desann Weequay --seconds 25.

@@ -1,17 +1,26 @@
 #include "Q3SaberProfile.inl"
 
-static bool SaberPresentationMedia( assetSet_t &assets, idStr &jobs ) {
+// Match idSoundShader::SetDefaultText under the extensionless decl key.
+// A local implicit WAV works in SP, but WriteDecl cannot transmit it.
+static void SaberSoundJob( idStr &jobs, idStr *shaders, const char *source, const char *stem ) {
+	jobs += va( "sound %s %s\n", source, stem );
+	if ( shaders ) {
+		*shaders += va( "sound/jk3/%s\n{\nsound/jk3/%s.wav\n}\n", stem, stem );
+	}
+}
+
+static bool SaberPresentationMedia( assetSet_t &assets, idStr &jobs, idStr &shaders ) {
 	for ( int i = 1; i <= 9; ++i ) {
-		jobs += va( "sound sound/weapons/saber/saberblock%d.mp3 sab_block%d\n", i, i );
+		SaberSoundJob( jobs, &shaders, va( "sound/weapons/saber/saberblock%d.mp3", i ), va( "sab_block%d", i ) );
 	}
 	for ( int i = 1; i <= 4; ++i ) {
-		jobs += va( "sound sound/weapons/sword/swing%d.mp3 sab_sword_swing%d\n", i, i );
+		SaberSoundJob( jobs, &shaders, va( "sound/weapons/sword/swing%d.mp3", i ), va( "sab_sword_swing%d", i ) );
 	}
 	for ( int i = 1; i <= 7; ++i ) {
 		assetReference_t ref;
 		const idStr		 source = va( "sound/weapons/sword/fall%d.mp3", i );
 		if ( assets.Find( source, ref ) ) {
-			jobs += va( "sound %s sab_sword_fall%d\n", source.c_str( ), i );
+			SaberSoundJob( jobs, &shaders, source.c_str( ), va( "sab_sword_fall%d", i ) );
 		} else {
 			common->Printf( "Academy sword fall sample unavailable %s\n", source.c_str( ) );
 		}
@@ -22,7 +31,8 @@ static bool SaberPresentationMedia( assetSet_t &assets, idStr &jobs ) {
 }
 
 // Resolve source identity here, never from mounted game data.
-static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, idStr &defaultModel ) {
+static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, idStr &defaultModel,
+						  idStr *shaders = NULL ) {
 	idList<assetReference_t> files;
 	if ( !assets.List( "ext_data/sabers", ".sab", files ) ) {
 		return false;
@@ -122,7 +132,7 @@ static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, i
 							sound.ToLower( );
 						}
 						sounds.Set( value, sound );
-						jobs += va( "sound %s %s\n", value.c_str( ), sound.c_str( ) );
+						SaberSoundJob( jobs, shaders, value.c_str( ), sound.c_str( ) );
 					}
 					value = va( "sound/jk3/%s.wav", sounds.GetString( value ) );
 				}

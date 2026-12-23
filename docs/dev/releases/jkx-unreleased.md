@@ -2,6 +2,7 @@
 
 ## Campaign movement and multiplayer
 
+- Fixed a dedicated server shutdown when a Jedi Academy saber switched off in multiplayer. Regenerate Academy saber assets on both server and client if upgrading an existing conversion.
 - On maps with bot routes, Saga and Siege bots can follow team orders to attack objectives or defend against nearby opponents. The original objective maps lack those routes.
 - Multiplayer bots form squads, send help to wounded teammates and switch CTF assignments when flags change hands.
 - Flag defenders can hold camp positions and Jedi Master bots chase the saber as it changes hands. Bots also respond to saber locks and incoming explosives.
