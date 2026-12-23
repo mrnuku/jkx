@@ -2095,6 +2095,9 @@ void idMultiplayerGame::RebaseCompetitivePauseFrame( int deltaMsec ) {
 	// proposal, authentication and ping clocks deliberately remain in engine or
 	// host time and are therefore not shifted here.
 	ShiftCompetitiveDeadline( matchStartedTime, deltaMsec );
+	if ( siegeWaveDelay ) {
+		siegeLastWave += deltaMsec;
+	}
 	ShiftCompetitiveDeadline( arenaResultReportTime, deltaMsec );
 	// openQ4: match-clock warnings follow the frozen match clock, while pause,
 	// timeout, resume-countdown and vote cues must play in real time during a
@@ -11546,6 +11549,8 @@ void idMultiplayerGame::Clear() {
 	siegeLastSide	 = 0;
 	siegeSecondRound = false;
 	siegeSwitchMap.Clear( );
+	siegeLastWave  = 0;
+	siegeWaveDelay = 0;
 	ResetVoiceState();
 	ResetReviewAdvance();
 	countdownCancelGraceTime = 0;
@@ -27669,6 +27674,7 @@ static int SiegeDesiredTeamJK3MP( const idPlayer &player ) {
 }
 
 #include "jkx/jk3mp/SiegeSwitch.inl"
+#include "jkx/jk3mp/SiegeWave.inl"
 
 bool idMultiplayerGame::SiegeTeamsReadyJK3MP( ) const {
 	int sides[ TEAM_MAX ] = { };
@@ -27699,6 +27705,7 @@ void idMultiplayerGame::SiegeRespawnJK3MP( idPlayer &player ) {
 
 void idMultiplayerGame::SiegeBeginRoundJK3MP( ) {
 	if ( SiegeRoundJK3MP( ) ) {
+		AdvanceSiegeWaveJK3MP( );
 		BeginSiegeClockJK3MP( );
 	}
 	const idDict *map	 = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
@@ -27721,6 +27728,9 @@ void idMultiplayerGame::CheckRespawns( idPlayer *spectator ) {
 	const idDict *map =
 		preround && SiegeRoundJK3MP( ) ? MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) ) : NULL;
 	const bool waiting = map && !map->GetInt( "siege_preround_state" );
+	const bool siege   = gameState && gameState->GetMPGameState( ) == GAMEON && SiegeRoundJK3MP( );
+	// G_RunFrame keeps checking empty waves during warmup as well.
+	const bool release = ( siege || map ) && !objectiveRoundEnded && AdvanceSiegeWaveJK3MP( );
 	for( int i = 0 ; i < gameLocal.numClients ; i++ ) {
 		idEntity *ent = gameLocal.entities[ i ];
 		
@@ -27730,6 +27740,9 @@ void idMultiplayerGame::CheckRespawns( idPlayer *spectator ) {
 
 		idPlayer *p = static_cast<idPlayer *>(ent);
 
+		if ( siege && SiegeWaitJK3MP( *p, release ) ) {
+			continue;
+		}
 		if ( waiting && !p->wantSpectate ) {
 			if ( !p->spectating ) {
 				p->ServerSpectate( true );
@@ -30027,6 +30040,9 @@ idMultiplayerGame::DisconnectClient
 ================
 */
 void idMultiplayerGame::DisconnectClient( int clientNum ) {
+	if ( clientNum >= 0 && clientNum < MAX_CLIENTS ) {
+		siegeRecruits[ clientNum ] = NULL;
+	}
 	if ( gameLocal.isServer && ArenaTeamsMP( ) && IsValidVotePlayerSlot( clientNum ) ) {
 		jkxArenaRelic::Release( *gameLocal.GetClientByNum( clientNum ), NULL, false );
 		WithdrawVoteMP( clientNum );
@@ -32537,6 +32553,13 @@ void idMultiplayerGame::PlayAnnouncerSounds( void ) {
 #include "jkx/mp/Objective.inl"
 
 void idMultiplayerGame::ClearTeamScores ( void ) {
+	if ( gameState && gameState->GetMPGameState( ) == NEXTGAME ) {
+		siegeLastWave  = 0;
+		siegeWaveDelay = 0;
+	}
+	for ( int i = 0; i < MAX_CLIENTS; ++i ) {
+		siegeRecruits[ i ] = NULL;
+	}
 	objectiveRoundEnded = false;
 	siegeAwaitingEnd	= false;
 	siegeTimedSide		= 0;

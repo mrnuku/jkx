@@ -37,6 +37,7 @@ static void UpdateServerSettings( gameTitle_t title, bool registering ) {
 	static trackedSetting_t settings[] = { { "g_debugMelee", NULL, GAME_JK3 },
 										   { "g_stepSlideFix", NULL, GAME_JK3 },
 										   { "g_noSpecMove", NULL, GAME_JK3 },
+										   { "g_siegeRespawn", NULL, GAME_JK3 },
 										   { "g_ff_objectives" },
 										   { "g_autoMapCycle" },
 										   { "dmflags" },

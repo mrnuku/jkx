@@ -5372,6 +5372,7 @@ static_assert( jkx::SiegeSpawnVitalsJK3MP( teamStart, 90, 45 ).armor == 45 );
 #include "D10RoundTest.inl"
 #include "D10UndoTest.inl"
 #include "D10SwitchTest.inl"
+#include "D10WaveTest.inl"
 #include "ForceEligibilityTest.inl"
 #include "ForceTargetMPTest.inl"
 #include "ForceCounterSPTest.inl"
