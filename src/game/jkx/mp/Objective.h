@@ -1,6 +1,26 @@
 #pragma once
 
 namespace jkx {
+// CenterPrint carries a side and one signed short. Reserve the low five
+// bits for objectives 1..16 (zero is round over), zero high bits for
+// world activation. Neither retail client displays the event's player.
+constexpr int ObjectiveNoticeMP( int objective, int slot ) {
+	return objective | ( ( slot + 1 ) << 5 );
+}
+
+constexpr int NoticeObjectiveMP( int notice ) {
+	return notice & 31;
+}
+
+constexpr int NoticeActivatorMP( int notice ) {
+	return ( notice >> 5 ) - 1;
+}
+
+// A final triggered for the other side must not credit the activator.
+constexpr int ObjectiveActivatorMP( bool final, bool sameTeam, int slot ) {
+	return final && !sameTeam ? -1 : slot;
+}
+
 // Both g_saga releases let a bonus objective fire its chain without
 // advancing the required count. An explicit final bypasses that count.
 constexpr bool ObjectiveEndsRoundMP( int final, int completed, int required ) {

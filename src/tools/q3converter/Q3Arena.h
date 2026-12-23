@@ -39,12 +39,17 @@ struct siegeObjective_t {
 	int	  final = 0;
 	idStr target;
 	bool  present = false;
+	idStr message[ 2 ];
+	idStr sound[ 2 ];
 };
 
 struct siegeSide_t {
 	idStr			 name;
 	idStr			 theme;
 	idStr			 roundTarget;
+	idStr			 roundMessage[ 2 ];
+	idStr			 roundSound[ 2 ];
+	int				 attackers = 0;
 	int				 timed	  = 0;
 	int				 required = 0;
 	bool			 present  = false;
@@ -80,6 +85,9 @@ struct arena_t {
 	bool		  jediMaster = false;
 	bool		  duel		 = false;
 	bool		  siege		 = false;
+	bool		  saga			= false;
+	int			  preroundState = -1;
+	idStr		  roundBeginTarget;
 	bool		  ctf		 = false;
 	bool		  team		 = false;
 	int	  levelFlags = -1;
@@ -87,7 +95,7 @@ struct arena_t {
 	idStr entities;
 
 	bool Playable( ) const {
-		return deathmatch || holocron || jediMaster || duel || team || ctf || siege;
+		return deathmatch || holocron || jediMaster || duel || team || ctf || siege || saga;
 	}
 
 	// CG_DrawInformation uses the BSP message independently of the
@@ -103,6 +111,7 @@ struct arena_t {
 
 // Raven g_bot.c arena blocks and ai_wpnav.c LoadPathData, independent of the runtime bot manager.
 bool ReadSiege( const char *text, int length, arena_t &arena );
+bool ReadSaga( const char *text, int length, arena_t &arena );
 bool BindSiegeClasses( arena_t &arena, const idList<siegeTeam_t> &teams, const idList<siegeClass_t> &classes );
 bool ReadArena( const char *text, int length, const char *stem, bool academy, arena_t &arena );
 bool ReadBotRoute( const char *text, int length, arena_t &arena );

@@ -13,6 +13,7 @@
 #include "../jkx/mp/ServerSettings.h"
 #include "../jkx/mp/ArenaResult.h"
 #include "../jkx/jk3mp/Siege.h"
+#include "../jkx/jk3mp/SiegeSpawn.h"
 #include "../jkx/jk3mp/DuelResult.inl"
 
 static const int ARENA_CAMPAIGN_ENTRANCE_MIN_MSEC = 3000;
@@ -659,6 +660,14 @@ void rvGameState::Run( void ) {
 		nextStateTime = 0;
 	}
 
+	// SiegeCheckTimers resets the entire countdown if either side leaves,
+	// including on the frame that would otherwise begin the round.
+	if ( currentState == COUNTDOWN && gameLocal.mpGame.SiegeRoundJK3MP( ) &&
+		 !gameLocal.mpGame.SiegeTeamsReadyJK3MP( ) ) {
+		gameLocal.mpGame.CancelMatchCountdown( "#str_41483" );
+		return;
+	}
+
 	const bool arenaReview =
 		currentState == GAMEREVIEW && nextState == NEXTGAME && gameLocal.mpGame.ArenaIntermissionMP( );
 	if ( arenaReview ) {
@@ -809,12 +818,13 @@ void rvGameState::Run( void ) {
 				if ( gameLocal.mpGame.CanCommitMatchPhaseTransition( COUNTDOWN ) &&
 						NewState( COUNTDOWN ) ) {
 					nextState = GAMEON;
-					nextStateTime = gameLocal.time;
+					if ( !gameLocal.mpGame.SiegeRoundJK3MP( ) ) {
+						nextStateTime = gameLocal.time;
+					}
 				}
-			} else if ( gameLocal.mpGame.CanCommitMatchPhaseTransition( COUNTDOWN ) &&
-					NewState( COUNTDOWN ) ) {
-				nextState = GAMEON;
-				nextStateTime = gameLocal.time + 1000 * gameLocal.serverInfo.GetInt( "si_countDown" );
+			} else if ( gameLocal.mpGame.CanCommitMatchPhaseTransition( COUNTDOWN ) ) {
+				// NewState owns the deadline, including Siege's five seconds.
+				NewState( COUNTDOWN );
 			}
 			break;
 		}
@@ -919,8 +929,11 @@ bool rvGameState::NewState( mpGameState_t newState ) {
 			// Every accepted entry, including a typed referee/operator force-ready,
 			// owns its start deadline. Run's automatic warmup path is only one
 			// caller and cannot be the sole place that schedules live play.
-			nextState = GAMEON;
-			nextStateTime = gameLocal.time + 1000 * gameLocal.serverInfo.GetInt( "si_countDown" );
+			nextState		   = GAMEON;
+			const int duration = gameLocal.mpGame.SiegeRoundJK3MP( )
+									 ? jkx::SIEGE_ROUND_BEGIN_TIME
+									 : 1000 * gameLocal.serverInfo.GetInt( "si_countDown" );
+			nextStateTime	   = gameLocal.time + duration;
 			// openQ4: MMREX-style non-combative countdown. Clear stray warmup
 			// projectiles so nothing detonates after weapons lock, revive any
 			// dead players cleanly, and restore living fighters to full health.
@@ -1028,6 +1041,7 @@ bool rvGameState::NewState( mpGameState_t newState ) {
 			// here closes that gate before the respawn rather than after it.
 			// (The assignment at the end of NewState then re-applies the same value.)
 			currentState = newState;
+			const bool siege = gameLocal.mpGame.SiegeRoundJK3MP( );
 
 			for( i = 0; i < gameLocal.numClients; i++ ) {
 				idEntity *ent = gameLocal.entities[ i ];
@@ -1045,6 +1059,10 @@ bool rvGameState::NewState( mpGameState_t newState ) {
 				// in normal gameplay modes, spawn the player in.  For tourney, the tourney manager handles spawning
 				if( gameLocal.gameType != GAME_TOURNEY ) {
 					p->JoinInstance( 0 );
+					if ( siege ) {
+						gameLocal.mpGame.SiegeRespawnJK3MP( *p );
+						continue;
+					}
 					// in team games, let UserInfoChanged() spawn people on the right teams
 					if( !gameLocal.IsTeamGame() || p->team != -1 ) {
 						const bool queued = gameLocal.gameType == GAME_DUEL &&
@@ -1075,6 +1093,9 @@ bool rvGameState::NewState( mpGameState_t newState ) {
 
 			gameLocal.mpGame.ClearTeamScores();
 			gameLocal.mpGame.OnMatchStarted();
+			if ( siege ) {
+				gameLocal.mpGame.SiegeBeginRoundJK3MP( );
+			}
 			// openQ4 MP-22: the server's autoaction starts with live play
 			gameLocal.mpGame.AutoActionMatchStarted( false );
 

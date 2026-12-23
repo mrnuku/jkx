@@ -17,9 +17,9 @@ constexpr bool RefreshArenaMP( bool loaded, bool automatic, bool changedMode, bo
 	return loaded && !explicitRotation && ( automatic || changedMode );
 }
 
-// Academy Siege uses the native Team DM transport. An automatic nextmap
+// Outcast Saga and Academy Siege use the native Team DM transport. An automatic nextmap
 // must stay in the same retail mode even when both accept that transport.
-constexpr bool SameArenaRuleMP( bool teamGame, bool siege, bool candidateSiege ) {
-	return !teamGame || siege == candidateSiege;
+constexpr bool SameArenaRuleMP( bool teamGame, bool objective, bool candidateObjective ) {
+	return !teamGame || objective == candidateObjective;
 }
 } // namespace jkx

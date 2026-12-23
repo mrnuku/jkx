@@ -1,4 +1,5 @@
 #include "Q3Arena.h"
+#include "Q3TargetPrint.h"
 #include "Q3RavenGroup.h"
 #include "../../idlib/Lexer.h"
 
@@ -80,6 +81,7 @@ bool ReadArena( const char *text, int length, const char *stem, bool academy, ar
 		arena.duel		 = type.Find( "duel" ) >= 0;
 		arena.ctf		 = type.Find( "ctf" ) >= 0;
 		arena.siege		 = academy && type.Find( "siege" ) >= 0;
+		arena.saga		 = !academy && type.Find( "saga" ) >= 0;
 	}
 	return !lexer.HadError( );
 }
@@ -437,9 +439,21 @@ bool ReadSiegeTeam( const char *text, int length, siegeTeam_t &out ) {
 	return true;
 }
 
-// The Teams block names both localized side groups. Resolve it before interpreting either group.
-bool ReadSiege( const char *text, int length, arena_t &arena ) {
-	if ( !arena.siege || !text || length <= 0 || length > 65536 || memchr( text, 0, length ) ) {
+static bool ReadMissionCue( idStr &out, const idStr &value, bool saga ) {
+	if ( value.Length( ) >= 1024 || strpbrk( value.c_str( ), "\"\\\r\n" ) ) {
+		return false;
+	}
+	const int key = saga ? 0 : AcademyTargetString( value );
+	if ( key ) {
+		out = va( "#str_%d", key );
+	} else {
+		out = value;
+	}
+	return true;
+}
+
+static bool ReadMissionGroups( const char *text, int length, arena_t &arena, bool saga ) {
+	if ( !text || length <= 0 || length > 65536 || memchr( text, 0, length ) ) {
 		return false;
 	}
 	// idLexer reads up to a terminating NUL, even for a shorter input span.
@@ -448,7 +462,15 @@ bool ReadSiege( const char *text, int length, arena_t &arena ) {
 	memcpy( input.Ptr( ), text, length );
 	input[ length ] = 0;
 	siegeSide_t sides[ 2 ];
-	for ( int pass = 0; pass < 2; ++pass ) {
+	// InitSagaMode uses fixed faction names. Academy must first resolve
+	// the localized side groups from Teams, which can occur after them.
+	if ( saga ) {
+		sides[ 0 ].name = "Imperial";
+		sides[ 1 ].name = "Rebel";
+	}
+	int	  preround = -1;
+	idStr roundBegin;
+	for ( int pass = saga ? 1 : 0; pass < 2; ++pass ) {
 		idLexer lexer( arenaLexerFlags | LEXFL_ONLYSTRINGS | LEXFL_ALLOWPATHNAMES );
 		if ( !lexer.LoadMemory( input.Ptr( ), length, "siege" ) ) {
 			return false;
@@ -513,14 +535,34 @@ bool ReadSiege( const char *text, int length, arena_t &arena ) {
 				}
 				continue;
 			}
-			if ( !pass && depth == 1 && !group.Icmp( "Teams" ) && ( !key.Icmp( "team1" ) || !key.Icmp( "team2" ) ) ) {
+			if ( !pass && !depth && !key.Icmp( "preround_state" ) && value.Length( ) ) {
+				if ( !SiegeNumber( value, preround ) ) {
+					return false;
+				}
+			} else if ( !pass && !depth && !key.Icmp( "roundbegin_target" ) && value.Length( ) ) {
+				if ( !SiegeName( value ) ) {
+					return false;
+				}
+				roundBegin = value;
+			} else if ( !pass && depth == 1 && !group.Icmp( "Teams" ) &&
+						( !key.Icmp( "team1" ) || !key.Icmp( "team2" ) ) ) {
 				idStr &name = sides[ key[ 4 ] - '1' ].name;
 				if ( !name.IsEmpty( ) || !SiegeName( value ) ) {
 					return false;
 				}
 				name = value;
 			} else if ( objective ) {
-				if ( !key.Icmp( "target" ) ) {
+				if ( !key.Icmp( saga ? "message_imperial" : "message_team1" ) ||
+					 !key.Icmp( saga ? "message_rebel" : "message_team2" ) ) {
+					const int index = !key.Icmp( saga ? "message_imperial" : "message_team1" ) ? 0 : 1;
+					if ( !ReadMissionCue( objective->message[ index ], value, saga ) ) {
+						return false;
+					}
+				} else if ( !key.Icmp( saga ? "sound_imperial" : "sound_team1" ) ) {
+					objective->sound[ 0 ] = value;
+				} else if ( !key.Icmp( saga ? "sound_rebel" : "sound_team2" ) ) {
+					objective->sound[ 1 ] = value;
+				} else if ( !key.Icmp( "target" ) ) {
 					if ( !SiegeName( value ) ) {
 						return false;
 					}
@@ -532,7 +574,17 @@ bool ReadSiege( const char *text, int length, arena_t &arena ) {
 					objective->final = atoi( value );
 				}
 			} else if ( side ) {
-				if ( !key.Icmp( "UseTeam" ) || !key.Icmp( "roundover_target" ) ) {
+				if ( !key.Icmp( "wonround" ) || !key.Icmp( "lostround" ) ) {
+					if ( !ReadMissionCue( side->roundMessage[ !key.Icmp( "wonround" ) ? 0 : 1 ], value, saga ) ) {
+						return false;
+					}
+				} else if ( !key.Icmp( "roundover_sound_wewon" ) ) {
+					side->roundSound[ 0 ] = value;
+				} else if ( !key.Icmp( "roundover_sound_welost" ) ) {
+					side->roundSound[ 1 ] = value;
+				} else if ( saga && !key.Icmp( "attackers" ) ) {
+					side->attackers = atoi( value );
+				} else if ( !saga && ( !key.Icmp( "UseTeam" ) || !key.Icmp( "roundover_target" ) ) ) {
 					if ( !SiegeName( value ) ) {
 						return false;
 					}
@@ -541,7 +593,7 @@ bool ReadSiege( const char *text, int length, arena_t &arena ) {
 					} else {
 						side->roundTarget = value;
 					}
-				} else if ( ( !key.Icmp( "Timed" ) && !SiegeNumber( value, side->timed ) ) ||
+				} else if ( ( !saga && !key.Icmp( "Timed" ) && !SiegeNumber( value, side->timed ) ) ||
 							( !key.Icmp( "RequiredObjectives" ) && !SiegeNumber( value, side->required ) ) ) {
 					return false;
 				}
@@ -553,13 +605,23 @@ bool ReadSiege( const char *text, int length, arena_t &arena ) {
 		}
 	}
 	for ( int i = 0; i < 2; ++i ) {
-		if ( !sides[ i ].present || sides[ i ].theme.IsEmpty( ) ) {
+		if ( !saga && ( !sides[ i ].present || sides[ i ].theme.IsEmpty( ) ) ) {
 			return false;
 		}
 	}
 	arena.sides[ 0 ] = sides[ 0 ];
 	arena.sides[ 1 ] = sides[ 1 ];
+	arena.preroundState	   = preround;
+	arena.roundBeginTarget = roundBegin;
 	return true;
+}
+
+bool ReadSiege( const char *text, int length, arena_t &arena ) {
+	return arena.siege && ReadMissionGroups( text, length, arena, false );
+}
+
+bool ReadSaga( const char *text, int length, arena_t &arena ) {
+	return arena.saga && length < 8192 && ReadMissionGroups( text, length, arena, true );
 }
 
 bool BindSiegeClasses( arena_t &arena, const idList<siegeTeam_t> &teams, const idList<siegeClass_t> &classes ) {

@@ -8909,8 +8909,8 @@ static bool ReadWorldMovers( const bspView_t &bsp, assetSet_t &assets, const cha
 	return true;
 }
 
-static bool ReadOutcastArenaTriggers( const bspView_t &bsp, assetSet_t &assets, campaignRunners_t &campaign,
-									  uint64_t &work ) {
+static bool ReadOutcastArenaTriggers( const bspView_t &bsp, assetSet_t &assets, const arena_t &arena,
+									  campaignRunners_t &campaign, uint64_t &work ) {
 	entityView_t	 entities;
 	entitySettings_t limits;
 	limits.limits.maximumReferences = work;
@@ -8921,6 +8921,47 @@ static bool ReadOutcastArenaTriggers( const bspView_t &bsp, assetSet_t &assets, 
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( type == NULL ) {
+			continue;
+		}
+		if ( arena.saga && entities.Equal( *type, "info_saga_objective" ) ) {
+			char number[ 64 ];
+			char side[ 64 ];
+			char notTeam[ 64 ];
+			char notTa[ 64 ];
+			char gametype[ 1024 ];
+			if ( !RunnerText( entities, i, "objective", number, sizeof( number ) ) ||
+				 !RunnerText( entities, i, "side", side, sizeof( side ) ) ||
+				 !RunnerText( entities, i, "notteam", notTeam, sizeof( notTeam ) ) ||
+				 !RunnerText( entities, i, "notta", notTa, sizeof( notTa ) ) ||
+				 !RunnerText( entities, i, "gametype", gametype, sizeof( gametype ) ) ) {
+				return false;
+			}
+			// SP_info_saga_objective frees incomplete links. sagaTriggerUse
+			// issues neither target if the authored group cannot be found.
+			const int objective = atoi( number );
+			const int team		= atoi( side );
+			if ( !team || !objective || atoi( notTeam ) || atoi( notTa ) ||
+				 ( entities.Find( i, "gametype" ) && !strstr( gametype, "saga" ) ) ) {
+				continue;
+			}
+			if ( objective < 1 || objective > 16 || team < 1 || team > 2 ) {
+				common->Warning( "jkxQ3Convert: unsupported Saga objective %d, side %d", objective, team );
+				return false;
+			}
+			if ( !arena.sides[ team - 1 ].objectives[ objective - 1 ].present ) {
+				continue;
+			}
+			mapScriptRunner_t receiver = { };
+			if ( campaign.entries.Num( ) >= 4096 ||
+				 !RunnerText( entities, i, "targetname", receiver.targetName, sizeof( receiver.targetName ) ) ||
+				 !RunnerText( entities, i, "target", receiver.relayTarget, sizeof( receiver.relayTarget ) ) ) {
+				return false;
+			}
+			receiver.sourceEntity	= i;
+			receiver.siegeTarget	= true;
+			receiver.siegeObjective = objective;
+			receiver.siegeSide		= team;
+			campaign.entries.Append( receiver );
 			continue;
 		}
 		const bool platform = entities.Equal( *type, "func_plat" );
@@ -12938,6 +12979,52 @@ static bool ReadSiegeProfiles( assetSet_t &assets, arena_t &arena ) {
 	return true;
 }
 
+static bool BindObjectiveSound( campaignSoundContext_t &sounds, idStr &name, const char *fallback ) {
+	if ( name.IsEmpty( ) && !fallback ) {
+		return true;
+	}
+	const char		*sample = name.IsEmpty( ) ? fallback : name.c_str( );
+	assetReference_t source;
+	if ( !ResolveIcarusSound( sounds.assets, sample, source ) ) {
+		// Academy names missing 40MOM clips. Outcast's prototype defaults
+		// also have no corresponding sample in the PC archives.
+		common->Warning( "jkxQ3Convert: missing objective announcer sound %s", sample );
+		name.Clear( );
+		return true;
+	}
+	char shader[ 128 ];
+	if ( !CollectCampaignAudio( sounds, sample, ICARUS_SOUND_GLOBAL, false, shader ) ) {
+		return false;
+	}
+	name = shader;
+	return true;
+}
+
+static bool BindObjectiveSounds( assetSet_t &assets, const char *stem, arena_t &arena,
+								 idList<icarusSoundEntry_t> &entries ) {
+	const idStr			   prefix = idStr( stem ) + "_objective";
+	campaignSoundContext_t sounds = { assets, prefix, entries };
+	const char			  *won	  = arena.saga ? "sound/chars/kyle/prototype/personal.mp3" : NULL;
+	const char			  *lost	  = arena.saga ? "sound/chars/kyle/prototype/isntworking.mp3" : NULL;
+	for ( int i = 0; i < 2; ++i ) {
+		siegeSide_t &side = arena.sides[ i ];
+		if ( !side.present ) {
+			continue;
+		}
+		if ( !BindObjectiveSound( sounds, side.roundSound[ 0 ], won ) ||
+			 !BindObjectiveSound( sounds, side.roundSound[ 1 ], lost ) ) {
+			return false;
+		}
+		for ( siegeObjective_t &objective : side.objectives ) {
+			if ( objective.present && ( !BindObjectiveSound( sounds, objective.sound[ 0 ], i == 0 ? won : lost ) ||
+										!BindObjectiveSound( sounds, objective.sound[ 1 ], i == 1 ? won : lost ) ) ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
 static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, const unsigned char *bytes,
 								  const char *sourceBsp, arena_t &arena, idFile_Memory &waypoints ) {
 	entityView_t entities;
@@ -12952,6 +13039,8 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 			   entities.Equal( *classname, "info_player_start" ) ||
 			   entities.Equal( *classname, "team_CTF_redplayer" ) ||
 			   entities.Equal( *classname, "team_CTF_blueplayer" ) ||
+			   ( !outputNamespace.academy && ( entities.Equal( *classname, "info_player_imperial" ) ||
+											   entities.Equal( *classname, "info_player_rebel" ) ) ) ||
 			   ( outputNamespace.academy &&
 				 ( entities.Equal( *classname, "misc_bsp" ) || entities.Equal( *classname, "info_player_duel" ) ||
 				   entities.Equal( *classname, "info_player_siegeteam1" ) ||
@@ -13005,6 +13094,22 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 	}
 	arena.loadingName = message;
 	data.Clear( );
+	if ( !outputNamespace.academy && arena.saga ) {
+		if ( !assets.Find( idStr( "maps/" ) + stem + ".saga", source ) || !assets.Read( source, data, 8191 ) ) {
+			common->Warning( "jkxQ3Convert: missing or oversized Saga definition %s", stem.c_str( ) );
+			arena.saga = false;
+			if ( !arena.Playable( ) ) {
+				return false;
+			}
+		} else {
+			data.Append( 0 );
+			if ( !ReadSaga( reinterpret_cast<const char *>( data.Ptr( ) ), data.Num( ) - 1, arena ) ) {
+				common->Warning( "jkxQ3Convert: invalid Saga definition %s", source.name );
+				return false;
+			}
+		}
+		data.Clear( );
+	}
 	if ( outputNamespace.academy && !ReadArenaWaypoints( assets, bsp, bytes, stem, waypoints ) ) {
 		return false;
 	}
@@ -13391,8 +13496,21 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 	if ( arena.ctf ) {
 		decl += "\"CTF\" \"1\"\n";
 	}
+	if ( arena.saga ) {
+		decl += "\"Saga\" \"1\"\n";
+		for ( int i = 0; i < 2; ++i ) {
+			decl += va( "\"siege%d_required\" \"%d\"\n\"siege%d_attackers\" \"%d\"\n", i + 1, arena.sides[ i ].required,
+						i + 1, arena.sides[ i ].attackers );
+		}
+	}
 	if ( outputNamespace.academy && arena.siege ) {
 		decl += "\"Siege\" \"1\"\n";
+		if ( arena.preroundState >= 0 ) {
+			decl += va( "\"siege_preround_state\" \"%d\"\n", arena.preroundState );
+		}
+		if ( !arena.roundBeginTarget.IsEmpty( ) ) {
+			decl += va( "\"siege_roundbegin_target\" \"%s\"\n", arena.roundBeginTarget.c_str( ) );
+		}
 		for ( const arenaNotice_t &notice : arena.notices ) {
 			if ( !auditOnly && !PublishArenaDecl( notice.file, notice.text, owned ) ) {
 				return false;
@@ -13436,6 +13554,21 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 			if ( !side.roundTarget.IsEmpty( ) ) {
 				decl += va( "\"siege%d_roundTarget\" \"%s\"\n", i + 1, side.roundTarget.c_str( ) );
 			}
+		}
+	}
+	if ( arena.saga || arena.siege ) {
+		for ( int i = 0; i < 2; ++i ) {
+			const siegeSide_t &side = arena.sides[ i ];
+			for ( int result = 0; result < 2; ++result ) {
+				if ( !side.roundMessage[ result ].IsEmpty( ) ) {
+					decl += va( "\"siege%d_%s\" \"%s\"\n", i + 1, result ? "lostround" : "wonround",
+								side.roundMessage[ result ].c_str( ) );
+				}
+				if ( !side.roundSound[ result ].IsEmpty( ) ) {
+					decl += va( "\"siege%d_roundover_sound_%s\" \"%s\"\n", i + 1, result ? "welost" : "wewon",
+								side.roundSound[ result ].c_str( ) );
+				}
+			}
 			for ( int j = 0; j < 16; ++j ) {
 				const siegeObjective_t &objective = side.objectives[ j ];
 				if ( objective.present ) {
@@ -13443,11 +13576,21 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 					if ( !objective.target.IsEmpty( ) ) {
 						decl += va( "\"siege%d_obj%d_target\" \"%s\"\n", i + 1, j + 1, objective.target.c_str( ) );
 					}
+					for ( int team = 0; team < 2; ++team ) {
+						if ( !objective.message[ team ].IsEmpty( ) ) {
+							decl += va( "\"siege%d_obj%d_message%d\" \"%s\"\n", i + 1, j + 1, team + 1,
+										objective.message[ team ].c_str( ) );
+						}
+						if ( !objective.sound[ team ].IsEmpty( ) ) {
+							decl += va( "\"siege%d_obj%d_sound%d\" \"%s\"\n", i + 1, j + 1, team + 1,
+										objective.sound[ team ].c_str( ) );
+						}
+					}
 				}
 			}
 		}
 	}
-	if ( arena.team || ( outputNamespace.academy && arena.siege ) ) {
+	if ( arena.team || arena.saga || ( outputNamespace.academy && arena.siege ) ) {
 		decl += "\"Team DM\" \"1\"\n";
 	}
 	decl += "}\n";
@@ -13872,7 +14015,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 				return;
 			}
 		} else if ( !outputNamespace.academy && isArena &&
-					!ReadOutcastArenaTriggers( bsp, assets, campaign, remainingWork ) ) {
+					!ReadOutcastArenaTriggers( bsp, assets, arena, campaign, remainingWork ) ) {
 			common->Warning( "jkxQ3Convert: Outcast multiplayer trigger preparation failed" );
 			return;
 		} else if ( outputNamespace.academy && modelIndex == 0 && !refreshMap &&
@@ -14137,6 +14280,11 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 			keyStorage += uint64_t( remaps.NumAllocated( ) ) * sizeof( mapRemap_t );
 		}
 		const outputNamespaceScope_t modelScope( remaps );
+		if ( success && ( arena.saga || arena.siege ) ) {
+			idList<icarusSoundEntry_t> sounds;
+			success = BindObjectiveSounds( assets, stem, arena, sounds );
+			campaign.sounds.Append( sounds );
+		}
 		for ( int i = 0; i < campaign.sounds.Num( ) && success; ++i ) {
 			const icarusSoundEntry_t &sound = campaign.sounds[ i ];
 			const uint64_t			  held	= assets.MemoryBytes( ) + library.MemoryBytes( ) + exportTableBudget +
@@ -29678,11 +29826,14 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		assetSet_t	  assets;
 		arena_t		  arena;
 		idFile_Memory waypointsData;
+		idList<icarusSoundEntry_t> objectiveSounds;
 		idStrList	  owned;
 		if ( !idGameDirPolicy::IsPortableSegment( stem ) || strlen( stem ) > 80 || mapName.Icmp( stem ) ||
 			 !OpenSources( args.Argv( 4 ), assets, settings.geometry.limits ) ||
 			 !ReadMultiplayerArena( assets, bsp, bytes.Ptr( ), args.Argv( 2 ), arena, waypointsData ) ||
-			 arena.longName.IsEmpty( ) || !arena.Playable( ) || !PublishMultiplayerArena( arena, stem, owned, true ) ) {
+			 arena.longName.IsEmpty( ) || !arena.Playable( ) ||
+			 ( ( arena.saga || arena.siege ) && !BindObjectiveSounds( assets, stem, arena, objectiveSounds ) ) ||
+			 !PublishMultiplayerArena( arena, stem, owned, true ) ) {
 			common->Warning( "jkxQ3Convert: failed arena declaration audit for %s", stem );
 		}
 		return;
