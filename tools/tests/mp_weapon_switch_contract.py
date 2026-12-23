@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parents[2]
 GAME_LIBS_ROOT = Path(os.environ.get("OPENQ4_GAMELIBS_REPO", ROOT)).resolve()
 
 # Both game trees are forks of the same source and both are shipped.
-GAME_TREES = ("game", "game")
+GAME_TREES = ("game",)
 
 
 def read(path: Path) -> str:
@@ -102,8 +102,9 @@ def validate_no_fire_while_switching() -> None:
 
         require(fire, "noFireWhileSwitching", f"{name} idPlayer::FireWeapon")
         require(
-            fire,
-            "gameLocal.isMultiplayer && idealWeapon != currentWeapon && weapon->NoFireWhileSwitching()",
+            "".join(fire.split()),
+            "noFireWhileSwitching=idealWeapon!=currentWeapon&&"
+            "(gameLocal.isMultiplayer?weapon->NoFireWhileSwitching():GetGameTitle()!=jkx::TITLE_UNSET);",
             f"{name} idPlayer::FireWeapon",
         )
 
@@ -155,8 +156,8 @@ def validate_world_model_is_reset() -> None:
 
         # The view model is cleared wholesale; the world model has to be cleared too, or
         # the outgoing weapon's looping effects play on over the incoming one.
-        init_view = body_of(weapon, "void rvWeapon::InitViewModel( void ) {", f"{name} Weapon.cpp")
-        require(init_view, "viewModel->Clear ( );", f"{name} rvWeapon::InitViewModel")
+        init_view = body_of(weapon, "void rvWeapon::InitViewModel( bool restoring ) {", f"{name} Weapon.cpp")
+        require(init_view, "viewModel->Clear( restoring );", f"{name} rvWeapon::InitViewModel")
 
         init_world = body_of(weapon, "void rvWeapon::InitWorldModel( void ) {", f"{name} Weapon.cpp")
         for call in ("ent->StopAllEffects();", "ent->StopSound( SND_CHANNEL_ANY, false );"):
