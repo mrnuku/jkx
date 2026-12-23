@@ -27,6 +27,10 @@ constexpr bool SightDepthMP( int rank ) {
 	return rank >= 2;
 }
 
+constexpr bool SightActorMP( bool stale, int instance, int viewerInstance, bool hidden, bool model ) {
+	return !stale && instance == viewerInstance && !hidden && model;
+}
+
 constexpr int SeeingDuration( int rank ) {
 	return rank >= 1 && rank <= 3 ? 10000 * rank : 0;
 }
