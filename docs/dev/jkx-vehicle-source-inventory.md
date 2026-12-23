@@ -1320,3 +1320,20 @@ A separate immediate pause on the swoop exposed [repeated fire](jkx-network-sour
 ### Vacated seat admission
 
 V2/V10 follow 7093e00fc and 852cac831. Academy MP g_vehicles.c Eject reserves a vacated seat for 1000 ms. The server calls TryUse, validates the actor and 64-unit trace, then enters the native vehicle controller. [AddDriver](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::AddDriver") reports a blocked request and its absolute deadline only for an arena mount with trace_vehicle enabled. The denial comes after CanBoardJK3MP, so a miss, weapon change or held-input gate cannot count as a successful cooldown check. Admission still belongs to the server. Legacy, campaign transfer and fighter dispatch decisions are unchanged. JK2MP has no Academy mounts.
+
+### Vacated seat qualification
+
+V10, bf50b2cc3. Run `tools/tests/jkx_ground_shock_mp.py --reboard` on the existing Pit contact overlay. Both cases used a dedicated server and two muted Vulkan clients at 720p with 100 ms forced latency. Release game_x64.dll SHA-256 matched the staged module at `4ED217E50BA9C647E54E1409382F66282D236CDB08AD6481ED7623A89C085B10`. The match entered GAMEON before choosing drivers. After a normal exit the server paused and resumed with a five-second countdown. Held Use spanned the return to play. Times are server milliseconds.
+
+| Academy MP seat | Exit | Frozen | Rejected requests | Deadline | Accepted |
+|---|---:|---:|---:|---:|---:|
+| AT-ST, same driver | 53872 | 6816 | 8 | 61688 | 61696 |
+| Swoop, other driver | 49504 | 6816 | 9 | 57320 | 57424 |
+
+The first eligible Use succeeded within one 112 ms retry period. Both server and accepted client resumed ground commands. The other client had no subsequent local ground commands. The final countdown and observer assertions were replayed on the recorded logs. This checks an empty seat, distinct from promotion of an already seated passenger.
+
+### Passenger and portal dependencies
+
+V7/V10 follow-up to 33f21852c and 446aba2cb. Academy MP g_vehicles.c in d71d53e8 admits passengers and promotes the first on pilot exit. The staged LambdaShuttle profile has four passenger places and hides riders. It can exercise the shared driver attachment without a separate turret rig. Current AddDriver, seat snapshots, controller replica binding and command prediction assume one pilot. The vehicle and replication owners need ordered passenger identities, lifetime checks, removal and promotion without granting passengers pilot input. Check three clients through admission, ejection, promotion, disconnect and late join. The YT-1300 turret rig is a separate dependency. The SP branch excludes multiplayer passenger admission. Campaign swoop takeover follows its own path.
+
+Academy MP g_trigger.c handles trigger_hyperspace. Neither campaign supplies this flight trigger. The world fixture owner needs paired markers, initial occupied contact, clearance for the three-second alignment interval at 10000 units per second and an observer at the exit. Check the rotated offset, retained pilot and recovery at four seconds. The current short Pit course and on-foot teleport test do not establish this.

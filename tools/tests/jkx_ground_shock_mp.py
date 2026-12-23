@@ -48,7 +48,7 @@ echo SHOCK_DONE
 """
 
 
-def overlay(cleanup, family, occupied, pause):
+def overlay(cleanup, family, occupied, pause, reboard):
     profile, _ = TARGETS[family]
     source = net.RUNTIME / "jkx/maps/jk3/pit_mp_contact.map"
     data = source.read_bytes()
@@ -112,6 +112,15 @@ def overlay(cleanup, family, occupied, pause):
         start = 518 if family == "swoop" else 500
         data += (f'{{\n"classname" "info_player_deathmatch"\n"name" "pilot_start"\n'
                  f'"origin" "{start} -1128 {216 + rise}"\n"angle" "0"\n}}\n').encode()
+    if reboard and family == "swoop":
+        # The side exit leaves the original driver outside Use range. Two
+        # players face the hull from opposite ends of the same firing step.
+        data = re.sub(rb'"origin" "312 -1128 216"\s+"angle" "0"',
+                      b'"origin" "518 -1148 216"\n"angle" "18.435"', data)
+        data = data.replace(b'"origin" "518 -1128 216"\n"angle" "0"',
+                            b'"origin" "518 -1108 216"\n"angle" "-18.435"')
+        if data.count(b'"origin" "518 -11') != 2:
+            raise ValueError("Missing converging starts")
     if pause:
         # The match rules require declared DM support before entering GAMEON.
         definition = net.RUNTIME / "jkx/def/jk3_pit_mp_ground_shock.def"
@@ -283,13 +292,19 @@ def occupied_run(args, family, jobs, authority, common):
     print(family, "starts", positions, flush=True)
     pilot = positions.index(max(positions))
     shooter = 1 - pilot
-    if not positions[shooter] < 350 < positions[pilot]:
+    if args.reboard and family == "swoop":
+        if positions != [518, 518]:
+            raise AssertionError(("unexpected swoop starts", positions))
+        step(shooter, ["_impulse1", "waitMsec 1800"], "NEXT_DRIVER")
+    elif not positions[shooter] < 350 < positions[pilot]:
         raise AssertionError(("unexpected starts", positions))
     step(pilot, ["_impulse1", "waitMsec 1800", "set in_movementProbe _use", "waitMsec 192",
                  'set in_movementProbe ""', "waitMsec 2500", REPORT], "BOARD_CHECK")
     net.wait(server, authority, "shock_target driver ", timeout=5)
     if not re.search(r"mount \d+ shock_target driver ", authority.read_text(errors="replace")):
         raise AssertionError("Server rejected Use")
+    if args.reboard:
+        return check_reboard(family, pilot, server, authority, clients)
     step(shooter, ["set in_movementProbe _forward", "waitMsec 250", 'set in_movementProbe ""',
                    "waitMsec 750", "_impulse6", "waitMsec 1800", REPORT], "ARMED_CHECK")
     # Exercise packet loss on impact or immediately after the timeout.
@@ -325,6 +340,69 @@ def occupied_run(args, family, jobs, authority, common):
         net.wait(job, path, "SHOCK_DONE", server=server)
     verify_occupied(family, pilot, authority.read_text(errors="replace"),
                     [path.read_text(errors="replace") for _, path in clients], args.pause, args.pause_on_hit)
+
+
+def check_reboard(family, pilot, server, authority, clients):
+    # The walker exits facing the hull. The swoop uses the second player.
+    candidate = pilot if family == "walker" else 1 - pilot
+    driver = clients[pilot][1].parent.parent
+    job, path = clients[candidate]
+    write_script(driver / "ground_live.cfg", ["waitMsec 100", "exec ground_live.cfg"])
+    write_script(driver / WAIT_GATE, [
+        "set in_movementProbe _use", "waitMsec 80", 'set in_movementProbe ""',
+        "waitMsec 100", "exec ground_live.cfg",
+    ])
+    net.wait(server, authority, "shock_target released force=0", poll_interval=0.01, timeout=6)
+    write_script(authority.parent.parent / GATE, [
+        "echo EMPTY_BEGIN", REPORT, "pause", "waitMsec 350", REPORT,
+        "waitMsec 1450", REPORT, "timein", "waitMsec 700", REPORT, "echo EMPTY_COUNTDOWN",
+        "waitMsec 4600", REPORT, "echo EMPTY_DONE",
+    ])
+    net.wait(server, authority, "EMPTY_COUNTDOWN", timeout=10)
+    # Start holding Use during the countdown, through the first live second.
+    gate = "ground_live.cfg" if candidate == pilot else WAIT_GATE
+    write_script(path.parent.parent / gate, [
+        "waitMsec 3600", "set in_movementProbe _use", "waitMsec 1950",
+        'set in_movementProbe ""', "waitMsec 2800", REPORT, "echo REBOARD_DONE",
+    ])
+    net.wait(job, path, "REBOARD_DONE", timeout=20, server=server)
+    verify_reboard(family, pilot, candidate, authority.read_text(errors="replace"),
+                   [log.read_text(errors="replace") for _, log in clients])
+
+
+def verify_reboard(family, pilot, candidate, host, clients):
+    if "EMPTY_BEGIN" not in host or "EMPTY_DONE" not in host:
+        raise AssertionError("Missing server pause window")
+    interval = host.split("EMPTY_BEGIN", 1)[1].split("EMPTY_DONE", 1)[0]
+    states = re.findall(r"MP_STATE time=(\d+) .*? phase=3 .*? pause=(\d+)", interval)
+    if [v for _, v in states] != ["0", "2", "2", "3", "0"]:
+        raise AssertionError(("timeout failed", states))
+    left = re.findall(r"mount (\d+) shock_target released force=(\d+)", host)
+    mounts = re.findall(r"mount (\d+) shock_target driver player(\d+)", host)
+    denies = re.findall(r"reboardBlocked (\d+) shock_target driver player(\d+) until=(\d+)", host)
+    print(family, "exit", left, "admitted", mounts, "first and last denial", denies[:1], denies[-1:])
+    if len(left) != 1 or left[0][1] != "0" or [int(slot) - 1 for _, slot in mounts] != [pilot, candidate]:
+        raise AssertionError("Unexpected driver handoff")
+    after = [(int(t), int(end)) for t, slot, end in denies
+             if int(slot) == candidate + 1 and int(t) > int(states[3][0])]
+    if len(after) < 2 or any(t >= end or end != after[0][1] for t, end in after):
+        raise AssertionError(("missing cooldown rejection", after))
+    deadline = after[0][1]
+    shift = deadline - int(left[0][0]) - 1000
+    # timein follows the third sample and starts a five-second countdown.
+    # The next 16 ms simulation frame consumes the transition.
+    elapsed = int(states[2][0]) + 5000 - int(states[0][0])
+    accepted = int(mounts[-1][0])
+    if abs(shift - elapsed) > 16 or not deadline <= accepted <= deadline + 112:
+        raise AssertionError(("re-entry deadline", shift, elapsed, accepted, deadline))
+    if any("Renderer API: vulkan" not in log for log in clients):
+        raise AssertionError("Missing Vulkan client")
+    if any(int(t) > accepted for _, _, t, *_ in GROUND.findall(clients[1 - candidate])):
+        raise AssertionError("Observer still predicting the mount")
+    for label, log in (("authority", host), ("candidate", clients[candidate])):
+        if not any(int(slot) == candidate and int(t) > accepted for _, slot, t, *_ in GROUND.findall(log)):
+            raise AssertionError(("second driver failed to control vehicle", label))
+    print("frozen", shift, "ms, admitted", accepted - deadline, "ms after expiry")
 
 
 GROUND = re.compile(
@@ -429,7 +507,7 @@ def run(args, family):
             arena = "jk2/pit_mp"
             install_scripts(cleanup, ("server", "client1", "client2"), True, True)
         else:
-            overlay(cleanup, family, args.occupied, args.pause)
+            overlay(cleanup, family, args.occupied, args.pause, args.reboard)
         jobs = []
         try:
             settings = dict(common, net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=4,
@@ -473,7 +551,12 @@ if __name__ == "__main__":
     parser.add_argument("--pause", action="store_true", help="Freeze an occupied mount after impact")
     parser.add_argument("--pause-on-hit", action="store_true", help="Request the timeout before waiting for trigger release")
     parser.add_argument("--outcast-release", action="store_true", help="Check shared trigger release on JK2 Pit MP")
+    parser.add_argument("--reboard", action="store_true", help="Hold Use after a vacated-seat timeout")
     options = parser.parse_args()
+    if options.reboard:
+        if options.outcast_release or options.pause_on_hit:
+            parser.error("--reboard is separate from fire tests")
+        options.pause = True
     if options.outcast_release:
         options.family = "outcast"
         options.pause = True
