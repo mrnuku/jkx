@@ -115,21 +115,6 @@ constexpr bool CanJumpToEnemyVeh( float distance, float height, float speed, flo
 		   ( ( side > 0 && rightDot > 0.2f ) || ( side < 0 && rightDot < -0.2f ) );
 }
 
-// G_ValidateBoard uses the right vector. Q4 axis 1 points left.
-constexpr const char *BoardingAnimJK3( bool animal, float rightDot ) {
-	if ( rightDot >= 0.5f ) {
-		return animal ? "BOTH_VT_MOUNT_R" : "BOTH_VS_MOUNT_R";
-	}
-	if ( rightDot <= -0.5f ) {
-		return animal ? "BOTH_VT_MOUNT_L" : "BOTH_VS_MOUNT_L";
-	}
-	return animal ? "BOTH_VT_MOUNT_B" : "BOTH_VS_MOUNTJUMP_L";
-}
-
-constexpr int BoardingDurationJK3( bool animal, int length ) {
-	return length * ( animal ? 7 : 4 ) / 10;
-}
-
 constexpr float PilotFlankSpeed( float maximum, bool turbo, float distance, float enemySpeed, float alignment ) {
 	float speed = maximum * ( turbo ? 1.35f : 1.15f );
 	if ( distance < 1000.0f ) {

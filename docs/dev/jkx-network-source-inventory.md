@@ -1028,3 +1028,9 @@ Release 15D6E231F9034631 matched the staged DLL. Combat policy, saber sweep, RBS
 GUI-only loading frames recycle frame storage while the 3D view number can stay unchanged. Interaction cleanup could therefore invalidate a previous view light in storage already reused for a GUI surface. The write offset fits both corrupted pointers above. The watchpoint did not capture the writer directly. Receiver lookup and invalidation now require an active view and matching frame and view numbers. Persistent interaction tracking still runs between views.
 
 The staged Release game 1530CCDBB21F57E8 and Vulkan renderer 46C7C8D8AFC0D4CA matched their linked outputs. The shadow compatibility checker passed. Three isolated JK3SP speeder runs completed loading, mounting, travel and release (8d2a9e92, 43899ed1, fa37dbaa). This checks the SP regression only. Mobile Academy MP seats still depend on vehicle replication.
+
+### V1 mobile seat replication
+
+The position snapshot carries the weapon index. The Academy ground mount adds the pilot spawn ID and life, skin index, health, speed, turbo deadline, boarding pose, start and deadline, and airborne bit. The field widths total 235 bits before delta encoding. Existing player and stationary gun payloads stay unchanged. The snapshot path reviewed at 11a6cf656 now includes the local or followed pilot's mount.
+
+ResolveMountMP checks the driver joint, spawn ID, life, arena instance and stale state together. SetMountReplica updates local occupancy without replaying boarding scripts or attacks. Check late delivery in both orders, pilot replacement, reconnect, spectator follow and PVS loss at [V10 qualification](jkx-vehicle-source-inventory.md#v1-seat-ownership-and-transfer). This is a source review only.

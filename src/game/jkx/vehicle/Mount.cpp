@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "Mount.h"
+#include "../mp/Player.h"
 #include "../ai/NPC.h"
 #include "../../Projectile.h"
 #include "Boarding.h"
@@ -27,14 +28,29 @@ END_CLASS
 void jkxMount::Spawn( ) {
 	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
 	const bool				 legacy	 = spawnArgs.GetBool( "legacy_walker" );
-	if ( ( variant != jkx::gameVariant_t::JK3SP && !( legacy && variant == jkx::gameVariant_t::JK2SP ) ) ||
+	const bool arena = variant == jkx::gameVariant_t::JK3MP && gameLocal.GameVariant( ) == variant && !legacy;
+	if ( ( !arena && variant != jkx::gameVariant_t::JK3SP && !( legacy && variant == jkx::gameVariant_t::JK2SP ) ) ||
 		 GetNumPositions( ) != 1 || !spawnArgs.FindKey( "veh_type" ) ) {
-		gameLocal.Warning( "Invalid campaign mount %s", GetName( ) );
+		gameLocal.Warning( "Invalid mount %s", GetName( ) );
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
 	if ( spawnArgs.FindKey( "vehicleModel_0" ) ) {
-		const char *model = spawnArgs.RandomPrefix( "vehicleModel_", gameLocal.random );
+		// The server chooses a skin once. A replica waits for that choice.
+		const char *model = arena && gameLocal.isClient ? spawnArgs.GetString( "vehicleModel_0" )
+														: spawnArgs.RandomPrefix( "vehicleModel_", gameLocal.random );
+		if ( arena ) {
+			for ( int i = 0; i < 255; ++i ) {
+				const char *candidate = spawnArgs.GetString( va( "vehicleModel_%d", i ) );
+				if ( !*candidate ) {
+					break;
+				}
+				if ( !idStr::Icmp( model, candidate ) ) {
+					modelChoice = i;
+					break;
+				}
+			}
+		}
 		SetModel( model );
 		spawnArgs.Set( "model", model );
 	}
@@ -77,6 +93,14 @@ static void PlayMountSound( jkxMount &ride, const char *key, s_channelType chann
 }
 
 int jkxMount::AddDriver( int position, idActor *driver ) {
+	if ( gameLocal.isMultiplayer && ( !driver || !driver->IsType( jkxMultiplayerPlayer::Type ) ||
+									  !static_cast<jkxMultiplayerPlayer *>( driver )->CanBoardJK3MP( *this ) ) ) {
+		return -1;
+	}
+	if ( jkx::ReboardBlockedJK3( spawnArgs.GetBool( "legacy_walker" ), spawnArgs.GetInt( "mountThrow" ) != 0,
+								 gameLocal.time, spawnArgs.GetInt( "reboardAfter" ) ) ) {
+		return -1;
+	}
 	if ( spawnArgs.GetBool( "autonomous" ) ||
 		 !jkx::CanBoardDriverSeat( position, driver && !driver->IsInVehicle( ), driver ? driver->health : 0, health,
 								   IsLocked( ) || spawnArgs.GetBool( "inactive" ) ) ||
@@ -88,7 +112,10 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 	approach.Normalize( );
 	const float rightDot = -( approach * viewAxis[ 1 ] );
 	const int added = rvVehicleAnimated::AddDriver( position, driver );
-	if ( added >= 0 && spawnArgs.GetBool( "legacy_walker" ) ) {
+	if ( added >= 0 && gameLocal.isMultiplayer ) {
+		pilotSpawnId = gameLocal.GetSpawnId( driver );
+		pilotLife	 = static_cast<jkxMultiplayerPlayer *>( driver )->MountLifeMP( );
+	} else if ( added >= 0 && spawnArgs.GetBool( "legacy_walker" ) ) {
 		spawnArgs.SetBool( "sideGuns", false );
 	} else if ( added >= 0 && GetPosition( 0 )->fl.driverVisible && spawnArgs.GetInt( "veh_numHands" ) == 2 &&
 				driver->IsType( idPlayer::Type ) && driver->GetGameTitle( ) == jkx::GAME_JK3 ) {
@@ -118,6 +145,10 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 			const int length = animal ? animator.AnimLength( animalClip ) : rider->AnimLength( clip );
 			const int until	 = gameLocal.time + ( transfer ? length : jkx::BoardingDurationJK3( animal, length ) );
 			spawnArgs.SetInt( "boardingUntil", until );
+			if ( gameLocal.isMultiplayer ) {
+				boardingPose  = rightDot >= 0.5f ? 1 : rightDot <= -0.5f ? 2 : 3;
+				boardingStart = gameLocal.time;
+			}
 			rider->ClearAllAnims( gameLocal.time, 0 );
 			rider->PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 0 );
 			if ( animal ) {
@@ -150,6 +181,18 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	idActor		   *previous = GetPosition( 0 )->GetDriver( );
 	if ( !rvVehicleAnimated::RemoveDriver( position, force ) ) {
 		return false;
+	}
+	// Academy Eject reserves the vacated vehicle for a second. Keep this
+	// separate from boardingUntil, which drives the seated mount animation.
+	pilotSpawnId = 0;
+	pilotLife	 = 0;
+	boardingPose = 0;
+	if ( !spawnArgs.GetBool( "legacy_walker" ) ) {
+		spawnArgs.SetInt( "reboardAfter", gameLocal.time + 1000 );
+	}
+	if ( previous ) {
+		previous->CancelEvents( &AI_ExitVehicle );
+		previous->CancelEvents( &AI_PostExitVehicle );
 	}
 	if ( previous && previous->IsType( jkxNPC::Type ) && previous->spawnArgs.FindKey( "pilotSide" ) ) {
 		static_cast<jkxNPC *>( previous )->FinishPilotSidearm( );
@@ -238,6 +281,7 @@ void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 }
 
 jkxMount::~jkxMount( ) {
+	ReleaseReplicaMP( );
 	StopExhaust( );
 }
 
@@ -356,8 +400,21 @@ void jkxMount::UpdateExhaust( ) {
 }
 
 void jkxMount::Think( ) {
+	if ( gameLocal.isMultiplayer ) {
+		if ( gameLocal.isClient ) {
+			ClientPredictionThink( );
+			return;
+		}
+		CheckPilotMP( );
+	}
 	// Keep Q4's seat and physics tick without accumulating a second root delta.
+	const idVec3 start = physicsObj.GetOrigin( );
 	rvVehicle::Think( );
+	// SP PMove measures the distance actually travelled. A slide can change
+	// the final velocity after the vehicle has already covered part of the step.
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && gameLocal.GetMSec( ) > 0 ) {
+		resultSpeed = ( physicsObj.GetOrigin( ) - start ).Length( ) / MS2SEC( gameLocal.GetMSec( ) );
+	}
 	UpdateExhaust( );
 	const int frames = spawnArgs.GetInt( "ramFrames" );
 	if ( frames && !IsFrozen( ) && !vfl.scripted && IsMovementEnabled( ) ) {
@@ -469,7 +526,7 @@ void jkxMount::AttachRiders( ) {
 	} else if ( !animal && idMath::Fabs( viewAngles.roll ) >= 20.0f ) {
 		pose = viewAngles.roll < 0 ? "BOTH_VS_LEANL" : "BOTH_VS_LEANR";
 	}
-	if ( driver->IsType( idPlayer::Type ) && driver->GetGameTitle( ) == jkx::GAME_JK3 &&
+	if ( !gameLocal.isMultiplayer && driver->IsType( idPlayer::Type ) && driver->GetGameTitle( ) == jkx::GAME_JK3 &&
 		 spawnArgs.GetInt( "veh_numHands" ) == 2 && health > 0 && driver->health > 0 ) {
 		idPlayer		&player = *static_cast<idPlayer *>( driver );
 		const usercmd_t &input = seat->mInputCmd;
@@ -635,7 +692,8 @@ void jkxMount::RunPrePhysics( ) {
 		return;
 	}
 	// Academy G_Vehicle rider jump. Walkers retain the native delayed exit.
-	if ( seat->fl.driverVisible && seat->mInputCmd.upmove > 0 && !IsLocked( ) && health > 0 ) {
+	if ( !gameLocal.isMultiplayer && seat->fl.driverVisible && seat->mInputCmd.upmove > 0 && !IsLocked( ) &&
+		 health > 0 ) {
 		seat->mInputCmd.upmove = 0;
 		idActor *driver		   = seat->GetDriver( );
 		if ( driver && seat->mInputCmd.rightmove && driver->IsType( idPlayer::Type ) &&

@@ -299,6 +299,8 @@ public:
 // bdube: added for vehicle
 	bool					IsInVehicle ( void ) const;
 	rvVehicleController&	GetVehicleController ( void );
+	void ResolveMountMP( );
+	void ReleaseMountMP( rvVehicle *mount );
 	virtual void			GuidedProjectileIncoming( idGuidedProjectile * projectile );
 
 	bool					DebugFilter	(const idCVar& test) const;
@@ -391,7 +393,8 @@ protected:
 // RAVEN BEGIN
 // bdube: vehicles
 	rvVehicleController		vehicleController;
-// bdube: flashlights
+	bool					hiddenByMountMP = false;
+	// bdube: flashlights
 	renderLight_t			flashlight;
 	int						flashlightHandle;
 	jointHandle_t			flashlightJoint;

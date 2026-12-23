@@ -1,8 +1,11 @@
 #include "../../Game_local.h"
 #include "Spawner.h"
 
+static const idEventDef EV_CreateVehicle( "<createVehicleJK3MP>" );
+
 CLASS_DECLARATION( idEntity, jkxVehicleSpawner )
 EVENT( EV_Activate, jkxVehicleSpawner::Event_Activate )
+EVENT( EV_CreateVehicle, jkxVehicleSpawner::Event_Create )
 END_CLASS
 
 void jkxVehicleSpawner::Spawn( ) {
@@ -11,11 +14,37 @@ void jkxVehicleSpawner::Spawn( ) {
 	if ( !spawnArgs.GetInt( "count" ) ) {
 		spawnArgs.SetInt( "count", 1 );
 	}
+	if ( gameLocal.isMultiplayer ) {
+		GetPhysics( )->SetContents( 0 );
+		if ( !gameLocal.isServer || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) {
+			PostEventMS( &EV_Remove, 0 );
+		} else if ( spawnArgs.GetBool( "spawn_on_start" ) ) {
+			PostEventMS( &EV_CreateVehicle, Max( 0, spawnArgs.GetInt( "vehicle_delay" ) ) );
+		}
+	}
 }
 
 void jkxVehicleSpawner::Event_Activate( idEntity *activator ) {
+	if ( gameLocal.isMultiplayer ) {
+		if ( !gameLocal.isServer || !*spawnArgs.GetString( "source_targetname" ) ) {
+			return;
+		}
+		// Academy MP NPC_VehicleSpawnUse replaces nextthink on repeated
+		// uses. SP calls G_VehicleSpawn directly, even on a delayed entity.
+		const int delay = spawnArgs.GetInt( "vehicle_delay" );
+		if ( delay > 0 ) {
+			CancelEvents( &EV_CreateVehicle );
+			PostEventMS( &EV_CreateVehicle, delay );
+			return;
+		}
+	}
+	Event_Create( );
+}
+
+void jkxVehicleSpawner::Event_Create( ) {
 	const int count = spawnArgs.GetInt( "count" );
-	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3SP || !count || spawnArgs.GetBool( "spawning" ) ) {
+	if ( gameLocal.gameTitle != jkx::GAME_JK3 || ( gameLocal.isMultiplayer && !gameLocal.isServer ) || !count ||
+		 spawnArgs.GetBool( "spawning" ) ) {
 		return;
 	}
 	const char	 *vehicle	 = spawnArgs.GetString( "def_vehicle" );
@@ -27,6 +56,17 @@ void jkxVehicleSpawner::Event_Activate( idEntity *activator ) {
 
 	idDict args;
 	args.Set( "classname", vehicle );
+	if ( gameLocal.isMultiplayer ) {
+		args.SetInt( "instance", GetInstance( ) );
+		const char *keys[] = {
+			"alliedTeam", "vehicle_death_target", "vehicle_damage", "vehicle_speed", "showhealth", "teamowner",
+			"teamnodmg",  "healingclass",		  "healingrate",	"healingsound" };
+		for ( const char *key : keys ) {
+			if ( spawnArgs.FindKey( key ) ) {
+				args.Set( key, spawnArgs.GetString( key ) );
+			}
+		}
+	}
 	args.SetVector( "origin", GetPhysics( )->GetOrigin( ) );
 	args.SetFloat( "angle", spawnArgs.GetFloat( "angle" ) );
 	args.SetInt( "q3_spawnflags", spawnArgs.GetInt( "q3_spawnflags" ) );

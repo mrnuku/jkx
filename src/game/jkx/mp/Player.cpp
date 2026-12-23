@@ -58,6 +58,7 @@
 #include "../ai/AlertEvents.h"
 #include "DuelContact.h"
 #include "vehicle/ArenaEmplaced.h"
+#include "../vehicle/Mount.h"
 #include "vehicle/EmplacedPolicy.h"
 #include "PosedTrace.h"
 #include "SiegeBrush.h"
@@ -2256,6 +2257,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 }
 
 bool jkxMultiplayerPlayer::ScopeZoom( usercmd_t &cmd, bool enabled, idInterpolate<float> &viewFov ) {
+	if ( CurrentMountJK3MP( ) ) {
+		return false;
+	}
 	jkx::disruptorScope_t &scope = predicted.scope;
 	const bool			   switching = WeaponDropping( ) || WeaponRaising( );
 	if ( !gameLocal.isClient || IsLocalClient( ) ) {
@@ -3589,6 +3593,10 @@ const char *jkxMultiplayerPlayer::EWebLegs( ) const {
 }
 
 bool jkxMultiplayerPlayer::SuppressHandWeapon( ) {
+	// TryUse boards after movement. The entry tic can still reach UpdateWeapon.
+	if ( CurrentMountJK3MP( ) ) {
+		return true;
+	}
 	if ( OperatingGun( ) ) {
 		if ( weapon && !weapon->IsHidden( ) ) {
 			weapon->Hide( );
@@ -3648,6 +3656,65 @@ void jkxMultiplayerPlayer::EmplacedCommand( idPhysics_Player &physics, usercmd_t
 
 #include "../jk3mp/Dispenser.inl"
 
+jkxMount *jkxMultiplayerPlayer::CurrentMountJK3MP( ) const {
+	if ( !IsInVehicle( ) || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) {
+		return NULL;
+	}
+	rvVehicle *vehicle = vehicleController.GetVehicle( );
+	return vehicle && vehicle->IsType( jkxMount::Type ) ? static_cast<jkxMount *>( vehicle ) : NULL;
+}
+
+bool jkxMultiplayerPlayer::CanBoardJK3MP( const jkxMount &mount ) const {
+	if ( !gameLocal.isServer || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ||
+		 GetGameTitle( ) != jkx::GAME_JK3 || mount.GetGameTitle( ) != jkx::GAME_JK3 ||
+		 GetInstance( ) != mount.GetInstance( ) || health <= 0 || spectating || noclip || FallingToDeath( ) ||
+		 IsInVehicle( ) || OperatingGun( ) || predicted.jetpack.active || predicted.usingBinoculars ||
+		 predicted.scope.active || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
+		return false;
+	}
+	// TryUse applies the vehicle's team restriction even outside Siege.
+	const int side = mount.spawnArgs.GetInt( "teamuser", mount.spawnArgs.GetString( "alliedTeam", "0" ) );
+	return !gameLocal.IsTeamGame( ) || !side || ( side == 1 && team == TEAM_MARINE ) ||
+		   ( side == 2 && team == TEAM_STROGG );
+}
+
+void jkxMultiplayerPlayer::MountCommandJK3MP( jkxMount &mount, usercmd_t &cmd ) {
+	// UpdateRider owns jump and roll. Never leave jump for the native seat's
+	// delayed eject, or run the campaign speeder transfer during replay.
+	const int up   = cmd.upmove;
+	cmd.upmove	   = 0;
+	const bool use = jkx::UseReadyMP( gameLocal.time, useDelay, ( cmd.buttons & BUTTON_USE ) != 0 );
+	cmd.buttons &= ~BUTTON_USE;
+	if ( !gameLocal.isServer ) {
+		return;
+	}
+	if ( use ) {
+		useDelay = gameLocal.time + 100;
+	}
+	if ( gameLocal.time < mount.spawnArgs.GetInt( "boardingUntil" ) || mount.health <= 0 || health <= 0 || spectating ||
+		 FallingToDeath( ) || mount.GetInstance( ) != GetInstance( ) ) {
+		return;
+	}
+	// codemp TryUse can release even a speeder. Walkers only use the hatch.
+	const bool walker = !idStr::Icmp( mount.spawnArgs.GetString( "veh_type" ), "VH_WALKER" );
+	if ( !use && ( !up || walker ) ) {
+		return;
+	}
+	const idVec3 velocity = mount.GetPhysics( )->GetLinearVelocity( );
+	const bool	 grounded = mount.GetPhysics( )->HasGroundContacts( );
+	if ( !ExitVehicle( false ) || IsInVehicle( ) ) {
+		return;
+	}
+	if ( !use && up > 0 ) {
+		idVec3 launch = velocity * 0.5f;
+		launch.z += jkx::normalJumpVelocity;
+		GetPhysics( )->SetLinearVelocity( launch );
+		predicted.jumpHeld = true;
+	} else if ( !use && up < 0 && grounded ) {
+		GetPhysics( )->SetLinearVelocity( velocity * 0.25f );
+	}
+}
+
 void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 	const int now = gameLocal.time;
 	if ( !gameLocal.isServer || !jkx::UseReadyMP( now, useDelay, ( cmd.buttons & BUTTON_USE ) != 0 ) ) {
@@ -3680,6 +3747,13 @@ void jkxMultiplayerPlayer::TryUse( const usercmd_t &cmd ) {
 		number >= ( academy ? 0 : 1 ) && number < ENTITYNUM_MAX_NORMAL ? gameLocal.entities[ number ] : NULL;
 	if ( target && target->GetInstance( ) != GetInstance( ) ) {
 		target = NULL;
+	}
+	if ( academy && target && target->IsType( jkxMount::Type ) ) {
+		jkxMount &mount = *static_cast<jkxMount *>( target );
+		if ( CanBoardJK3MP( mount ) ) {
+			EnterVehicle( &mount );
+		}
+		return;
 	}
 	if ( academy && hasDispenser && target && target->IsType( jkxMultiplayerPlayer::Type ) &&
 		 UseDispenserOnJK3MP( *static_cast<jkxMultiplayerPlayer *>( target ) ) ) {
@@ -4571,6 +4645,7 @@ void jkxMultiplayerPlayer::ConcussionImpulseJK3MP( ) {
 }
 
 void jkxMultiplayerPlayer::ClientPredictionThink( ) {
+	ResolveMountMP( );
 	triggerPrediction.BeginMove( gameLocal.isLastPredictFrame );
 	if ( pickupContacts.Num( ) ) {
 		ReconcilePickupsMP( !IsLocalClient( ) || health <= 0 || spectating );
@@ -5211,6 +5286,9 @@ idPlayer *jkxMultiplayerPlayer::AimedPlayer( float range, int mask ) {
 }
 
 bool jkxMultiplayerPlayer::AdmitGenericCommand( int command ) {
+	if ( CurrentMountJK3MP( ) ) {
+		return false;
+	}
 	if ( GetGameTitle( ) == jkx::GAME_JK3 && !genericCommand.Admit( command, gameLocal.time ) ) {
 		return false;
 	}
@@ -5271,6 +5349,9 @@ bool jkxMultiplayerPlayer::AcknowledgeSaberSelection( ) {
 		}
 	} else {
 		predicted.impulseSequence++;
+	}
+	if ( CurrentMountJK3MP( ) ) {
+		return false;
 	}
 	if ( !predicted.flight.rank && jkx::DuelCountdownMP( spawnArgs.GetInt( "privateDuelUntil" ), gameLocal.time ) ) {
 		return false;
@@ -6649,7 +6730,7 @@ void jkxMultiplayerPlayer::RemovePowerups( ) {
 void jkxMultiplayerPlayer::TossClientWeapon( const idVec3 &velocity ) {
 	// Mounted guns replace ps.weapon in Raven. The native mount hides
 	// the carried weapon instead, so never disarm that underlying slot.
-	if ( !gameLocal.isServer || health <= 0 || spectating || OperatingGun( ) ) {
+	if ( !gameLocal.isServer || health <= 0 || spectating || OperatingGun( ) || CurrentMountJK3MP( ) ) {
 		return;
 	}
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;

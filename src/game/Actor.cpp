@@ -28,6 +28,7 @@
 #include "jkx/force/Powers.h"
 #include "jkx/weapon/ForcePresentation.h"
 #include "jkx/mp/Player.h"
+#include "jkx/vehicle/Mount.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/SaberMoveController.h"
 #include "jkx/weapon/WeaponSaber.h"
@@ -1731,13 +1732,23 @@ void idActor::Event_ExitVehicle ( bool force ) {
 	ExitVehicle ( force );
 }
 
+static bool MountExitBlocked( const rvVehicle &ride, bool force ) {
+	if ( !ride.IsType( jkxMount::Type ) ) {
+		return false;
+	}
+	// A replica follows the confirmed bind. On the campaign side only a
+	// forced ejection can interrupt the boarding animation.
+	return gameLocal.isClient ||
+		   ( !gameLocal.isMultiplayer && !force && gameLocal.time < ride.spawnArgs.GetInt( "boardingUntil" ) );
+}
+
 /*
 =====================
 idActor::Event_PreExitVehicle
 =====================
 */
 void idActor::Event_PreExitVehicle ( bool force ) {
-	if ( !IsInVehicle ( ) ) {
+	if ( !IsInVehicle( ) || MountExitBlocked( *vehicleController.GetVehicle( ), force || health <= 0 ) ) {
 		return;
 	}
 
@@ -4142,6 +4153,50 @@ const char *idActor::GetDamageGroup( int location ) {
 	return damageGroups[ location ];
 }
 
+void idActor::ReleaseMountMP( rvVehicle *mount ) {
+	if ( !gameLocal.isClient || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || !mount ||
+		 !mount->IsType( jkxMount::Type ) || mount->GetNumPositions( ) != 1 ||
+		 vehicleController.GetVehicle( ) != mount ) {
+		return;
+	}
+	vehicleController.SetMountReplica( *mount, NULL );
+	if ( hiddenByMountMP ) {
+		hiddenByMountMP = false;
+		if ( !fl.networkStale && !( IsType( idPlayer::Type ) && static_cast<idPlayer *>( this )->spectating ) ) {
+			Show( );
+		}
+	}
+}
+
+void idActor::ResolveMountMP( ) {
+	if ( !gameLocal.isClient || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) {
+		return;
+	}
+	rvVehicle *previous = vehicleController.GetVehicle( );
+	if ( previous && !previous->IsType( jkxMount::Type ) ) {
+		return;
+	}
+	idEntity *master = GetBindMaster( );
+	jkxMount *mount	 = master && master->IsType( jkxMount::Type ) ? static_cast<jkxMount *>( master ) : NULL;
+	if ( !mount || fl.networkStale || mount->fl.networkStale || mount->GetInstance( ) != GetInstance( ) ||
+		 mount->GetNumPositions( ) != 1 || !mount->GetPosition( 0 )->fl.bindDriver || GetBindBody( ) != -1 ||
+		 GetBindJoint( ) != mount->GetPosition( 0 )->mDriverJoint || !mount->OwnsSeatMP( *this ) ) {
+		ReleaseMountMP( previous );
+		return;
+	}
+	if ( previous != mount ) {
+		ReleaseMountMP( previous );
+	}
+	idActor *oldDriver = mount->GetPosition( 0 )->GetDriver( );
+	if ( oldDriver && oldDriver != this ) {
+		oldDriver->ReleaseMountMP( mount );
+	}
+	vehicleController.SetMountReplica( *mount, this );
+	if ( !mount->GetPosition( 0 )->fl.driverVisible && !IsHidden( ) ) {
+		hiddenByMountMP = true;
+		Hide( );
+	}
+}
 
 // RAVEN BEGIN
 // bdube: added for vehicle
@@ -4158,6 +4213,9 @@ bool idActor::ExitVehicle ( bool force ) {
 		return false;
 	}
 
+	if ( MountExitBlocked( *vehicleController.GetVehicle( ), force ) ) {
+		return false;
+	}
 	if ( vehicleController.GetVehicle()->IsLocked() ) {
 		if ( force ) {
 			vehicleController.GetVehicle()->Unlock();
@@ -4175,7 +4233,10 @@ bool idActor::ExitVehicle ( bool force ) {
 		}
 	}
 
-	vehicleController.Eject ( force );
+	const bool mounted = vehicleController.GetVehicle( )->IsType( jkxMount::Type );
+	if ( !vehicleController.Eject( force ) && mounted ) {
+		return false;
+	}
 
 	GetPhysics()->SetOrigin( origin );
 	viewAxis = axis[0].ToMat3();
