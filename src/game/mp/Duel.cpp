@@ -9,6 +9,8 @@
 
 #include "../Game_local.h"
 #include "../jkx/jk3mp/DuelSettings.h"
+#include "../jkx/mp/DuelQueue.h"
+#include "../jkx/mp/DuelReview.h"
 #include "../jkx/mp/ServerSettings.h"
 #include "Duel.h"
 
@@ -50,6 +52,8 @@ void rvDuelGameState::Clear( void ) {
 	forfeitingContender = -1;
 	turnoverCancelled = false;
 	roundLoser				= -1;
+	powerDuelEnded			= false;
+	rotateAfter				= 0;
 	for ( int &deadline : switchDuelTeamTime ) {
 		deadline = 0;
 	}
@@ -141,6 +145,31 @@ int rvDuelGameState::GetQueuePosition( int clientNum ) const {
 	return 0;
 }
 
+void rvDuelGameState::RestoreQueueMP( int slot, int seat, int position ) {
+	if ( slot < 0 || slot >= MAX_CLIENTS || !gameLocal.isServer || gameLocal.gameType != GAME_DUEL ||
+		 !jkx::RegularDuelQueueMP( gameLocal.GameVariant( ), gameLocal.mpGame.IsManagedMatch( ), PowerDuel( ) ) ||
+		 IsContender( slot ) || GetQueuePosition( slot ) ) {
+		return;
+	}
+	if ( seat == 0 || seat == 1 ) {
+		if ( contenders[ seat ] < 0 ) {
+			contenders[ seat ]	   = slot;
+			queueAdmission[ slot ] = 0;
+			return;
+		}
+		// A delayed reconnect must not evict an active contestant.
+		position = 1;
+	}
+	if ( position > 0 ) {
+		int index = 0;
+		while ( index < queue.Num( ) && !jkx::DuelQueueBeforeMP( position, queueAdmission[ queue[ index ] ] ) ) {
+			index++;
+		}
+		queueAdmission[ slot ] = position;
+		queue.Insert( slot, index );
+	}
+}
+
 /*
 ================
 rvDuelGameState::UpdateQueue
@@ -152,13 +181,15 @@ gone to spectate by choice drops off it.
 */
 void rvDuelGameState::UpdateQueue( void ) {
 	int i;
+	const bool arena =
+		jkx::RegularDuelQueueMP( gameLocal.GameVariant( ), gameLocal.mpGame.IsManagedMatch( ), PowerDuel( ) );
 
 	// drop stale entries
 	for ( i = queue.Num() - 1; i >= 0; i-- ) {
 		idEntity *ent = gameLocal.entities[ queue[ i ] ];
 
-		if ( !ent || !ent->IsType( idPlayer::GetClassType() ) ||
-			 static_cast< idPlayer * >( ent )->wantSpectate ) {
+		if ( !ent || !ent->IsType( idPlayer::GetClassType( ) ) || static_cast<idPlayer *>( ent )->wantSpectate ||
+			 ( arena && !gameLocal.mpGame.IsInGame( queue[ i ] ) ) ) {
 			queue.RemoveIndex( i );
 		}
 	}
@@ -169,8 +200,8 @@ void rvDuelGameState::UpdateQueue( void ) {
 		}
 
 		idEntity *ent = gameLocal.entities[ contenders[ i ] ];
-		if ( !ent || !ent->IsType( idPlayer::GetClassType() ) ||
-			 static_cast< idPlayer * >( ent )->wantSpectate ) {
+		if ( !ent || !ent->IsType( idPlayer::GetClassType( ) ) || static_cast<idPlayer *>( ent )->wantSpectate ||
+			 ( arena && !gameLocal.mpGame.IsInGame( contenders[ i ] ) ) ) {
 			contenders[ i ] = -1;
 			eliminated[ i ] = false;
 		}
@@ -185,7 +216,9 @@ void rvDuelGameState::UpdateQueue( void ) {
 		}
 
 		idPlayer *p = static_cast< idPlayer * >( ent );
-		if ( p->wantSpectate ) {
+		// RequestTeamMP marks dedicated scoreboard and follow spectators
+		// as voluntary observers. Waiting contenders are only spectating.
+		if ( p->wantSpectate || ( arena && ( !gameLocal.mpGame.IsInGame( i ) || p->IsFakeClient( ) ) ) ) {
 			continue;
 		}
 
@@ -194,20 +227,54 @@ void rvDuelGameState::UpdateQueue( void ) {
 		}
 
 		if ( GetQueuePosition( i ) == 0 ) {
+			const int seated	= ( contenders[ 0 ] >= 0 ) + ( contenders[ 1 ] >= 0 );
+			queueAdmission[ i ] = arena && seated + queue.Num( ) < 2 && currentState != GAMEREVIEW ? -1 : 0;
 			queue.Append( i );
 		}
 	}
 }
 
+void rvDuelGameState::RotatePowerLosers( ) {
+	// RemovePowerDuelLosers moves every defeated player to the back.
+	// If nobody died, the timeout instead removes the ranked lone seat.
+	for ( int i = 0; i < 3; ++i ) {
+		if ( eliminated[ i ] || ( roundLoser >= 0 && contenders[ i ] == roundLoser ) ) {
+			contenders[ i ] = -1;
+		}
+		eliminated[ i ] = false;
+	}
+	powerDuelEnded = false;
+	roundLoser	   = -1;
+	UpdateQueue( );
+}
+
 void rvDuelGameState::AddPowerDuelPlayers( ) {
+	if ( powerDuelEnded ) {
+		return;
+	}
+	// A partner death alone never opens a seat. If the sole remaining
+	// partner (or the lone opponent) leaves, the next complete lineup
+	// must not inherit the previous death as a permanent respawn veto.
+	if ( currentState == GAMEON && ( eliminated[ 1 ] || eliminated[ 2 ] ) &&
+		 ( contenders[ 0 ] < 0 || contenders[ 1 ] < 0 || contenders[ 2 ] < 0 ) ) {
+		RotatePowerLosers( );
+	}
 	jkx::powerDuelCount_t total;
 	jkx::powerDuelCount_t active;
 	for ( jkx::duelTeam_t role : duelTeam ) {
 		total.Add( role );
 	}
 	// An eliminated player can already have requested a different role for next round.
+	bool reset = currentState == GAMEON;
 	for ( int i = 0; i < 3; i++ ) {
 		if ( contenders[ i ] >= 0 ) {
+			const int		slot   = contenders[ i ];
+			const idPlayer *player = gameLocal.GetClientByNum( slot );
+			if ( !player ||
+				 !jkx::PowerDuelActive( gameLocal.mpGame.IsInGame( slot ), player->spectating || player->wantSpectate,
+										player->health, eliminated[ i ] ) ) {
+				reset = false;
+			}
 			active.Add( i == 0 ? jkx::duelTeam_t::LONE : jkx::duelTeam_t::DOUBLE );
 		}
 	}
@@ -223,11 +290,10 @@ void rvDuelGameState::AddPowerDuelPlayers( ) {
 	if ( currentState == GAMEON && active.loners && active.doubles ) {
 		return;
 	}
-	const bool reset = currentState == GAMEON && !eliminated[ 0 ] && !eliminated[ 1 ] && !eliminated[ 2 ];
 	while ( !active.Complete( ) ) {
 		jkx::duelTeam_t waiting[ MAX_CLIENTS ];
 		for ( int i = 0; i < queue.Num( ); i++ ) {
-			waiting[ i ] = duelTeam[ queue[ i ] ];
+			waiting[ i ] = gameLocal.mpGame.IsInGame( queue[ i ] ) ? duelTeam[ queue[ i ] ] : jkx::duelTeam_t::FREE;
 		}
 		const int next = jkx::NextPowerDuelPlayer( active, waiting, queue.Num( ) );
 		if ( next < 0 ) {
@@ -255,13 +321,16 @@ void rvDuelGameState::AddPowerDuelPlayers( ) {
 DuelChallengerAllowed
 ================
 */
-static bool DuelChallengerAllowed( int slot ) {
-	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || gameLocal.mpGame.IsManagedMatch( ) ||
-		 botManager.IsBot( slot ) ) {
+static bool DuelChallengerAllowed( int slot, bool direct ) {
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || gameLocal.mpGame.IsManagedMatch( ) ) {
 		return true;
 	}
-	return jkx::DuelPingAllowedJK3MP( jkx::g_allowHighPingDuelist.GetBool( ),
-									  networkSystem->ServerGetClientPing( slot ) );
+	const idPlayer *player = static_cast<const idPlayer *>( gameLocal.entities[ slot ] );
+	const bool		pingOK =
+		botManager.IsBot( slot ) ||
+		jkx::DuelPingAllowedJK3MP( jkx::g_allowHighPingDuelist.GetBool( ), networkSystem->ServerGetClientPing( slot ) );
+	return jkx::DuelAdmissionMP( gameLocal.GameVariant( ), direct, player->isChatting, gameLocal.time,
+								 player->spawnedTime, pingOK );
 }
 
 void rvDuelGameState::PromoteFromQueue( void ) {
@@ -273,13 +342,15 @@ void rvDuelGameState::PromoteFromQueue( void ) {
 		}
 
 		int waiting = 0;
-		while ( waiting < queue.Num( ) && !DuelChallengerAllowed( queue[ waiting ] ) ) {
+		while ( waiting < queue.Num( ) &&
+				!DuelChallengerAllowed( queue[ waiting ], queueAdmission[ queue[ waiting ] ] < 0 ) ) {
 			++waiting;
 		}
 		if ( waiting == queue.Num( ) ) {
 			return;
 		}
 		contenders[ i ] = queue[ waiting ];
+		queueAdmission[ contenders[ i ] ] = 0;
 		if ( currentState == GAMEON ) {
 			// UpdateQueue checked the entity and its request to play this frame.
 			static_cast<idPlayer *>( gameLocal.entities[ contenders[ i ] ] )->forceRespawn = true;
@@ -295,6 +366,11 @@ void rvDuelGameState::PromoteFromQueue( void ) {
 					gameLocal.mpGame.ClearLocalReadyUI();
 				}
 			}
+		}
+		if ( ( currentState == GAMEON || currentState == GAMEREVIEW ) &&
+			 jkx::RegularDuelQueueMP( gameLocal.GameVariant( ), gameLocal.mpGame.IsManagedMatch( ), PowerDuel( ) ) ) {
+			// CheckTournament makes one AddTournamentPlayer call per frame.
+			return;
 		}
 	}
 }
@@ -319,7 +395,7 @@ void rvDuelGameState::PreferHumanContenders( void ) {
 
 		int waiting = -1;
 		for ( int i = 0; i < queue.Num(); i++ ) {
-			if ( !botManager.IsBot( queue[ i ] ) && DuelChallengerAllowed( queue[ i ] ) ) {
+			if ( !botManager.IsBot( queue[ i ] ) && DuelChallengerAllowed( queue[ i ], false ) ) {
 				waiting = i;
 				break;
 			}
@@ -331,6 +407,7 @@ void rvDuelGameState::PreferHumanContenders( void ) {
 		const int bot = contenders[ seat ];
 		const int human = queue[ waiting ];
 		contenders[ seat ] = human;
+		queueAdmission[ human ] = 0;
 		queue.RemoveIndex( waiting );
 		queue.Append( bot );
 
@@ -402,8 +479,9 @@ void rvDuelGameState::RotateLoser( void ) {
 		return;
 	}
 
-	// nobody waiting means the same pair simply plays again
-	if ( queue.Num() == 0 ) {
+	// Raven retires the loser even when alone in line. AddTournamentPlayer
+	// may immediately re-admit them, subject to the same eligibility gates.
+	if ( queue.Num( ) == 0 && !jkx::RegularDuelQueueMP( gameLocal.GameVariant( ), false, PowerDuel( ) ) ) {
 		return;
 	}
 
@@ -458,19 +536,22 @@ bool rvDuelGameState::NewState( mpGameState_t newState ) {
 		return true;
 	}
 
-	// Keep both finalists seated throughout review, including on remote HUDs.
-	// NEXTGAME still sees the final scores before warmup resets them.
-	if ( newState == NEXTGAME && PowerDuel( ) ) {
-		for ( int i = 0; i < 3; i++ ) {
-			if ( eliminated[ i ] || ( roundLoser >= 0 && contenders[ i ] == roundLoser ) ) {
-				// UpdateQueue appends defeated players behind waiting challengers.
-				contenders[ i ] = -1;
-				eliminated[ i ] = false;
-			}
+	// CheckIntermissionExit rotates the lineup during review, independently
+	// of the later map restart. Native Duel rotates at NEXTGAME.
+	if ( newState == GAMEREVIEW && gameLocal.mpGame.ArenaIntermissionMP( ) ) {
+		rotateAfter = gameLocal.time + 2000;
+	} else if ( newState == NEXTGAME && !gameLocal.mpGame.ArenaIntermissionMP( ) ) {
+		if ( PowerDuel( ) ) {
+			RotatePowerLosers( );
+		} else {
+			RotateLoser( );
 		}
-	} else if ( newState == NEXTGAME ) {
-		RotateLoser();
 	} else if ( newState == WARMUP ) {
+		rotateAfter	   = 0;
+		powerDuelEnded = false;
+		for ( bool &lost : eliminated ) {
+			lost = false;
+		}
 		roundLoser			= -1;
 		forfeitingContender = -1;
 		turnoverCancelled = false;
@@ -500,6 +581,9 @@ void rvDuelGameState::ClientDisconnect( idPlayer* player ) {
 	}
 
 	duelTeam[ player->entityNumber ]		   = jkx::duelTeam_t::UNASSIGNED;
+	if ( roundLoser == player->entityNumber ) {
+		roundLoser = -1;
+	}
 	switchDuelTeamTime[ player->entityNumber ] = 0;
 	i = GetQueuePosition( player->entityNumber );
 	if ( i > 0 ) {
@@ -523,7 +607,7 @@ bool rvDuelGameState::AllowRespawn( idPlayer* player ) {
 	}
 
 	// before the seats are filled there is nothing to keep anyone out of
-	if ( !PowerDuel( ) && contenders[ 0 ] < 0 && contenders[ 1 ] < 0 ) {
+	if ( !PowerDuel( ) && !gameLocal.mpGame.ArenaIntermissionMP( ) && contenders[ 0 ] < 0 && contenders[ 1 ] < 0 ) {
 		return rvDMGameState::AllowRespawn( player );
 	}
 
@@ -543,15 +627,27 @@ bool rvDuelGameState::AllowRespawn( idPlayer* player ) {
 
 void rvDuelGameState::PlayerDeath( idPlayer *dead, idPlayer *killer ) {
 	rvDMGameState::PlayerDeath( dead, killer );
-	if ( !PowerDuel( ) || !dead || currentState != GAMEON || PowerDuelOver( ) || contenders[ 0 ] < 0 ||
-		 contenders[ 1 ] < 0 || contenders[ 2 ] < 0 ) {
+	if ( !gameLocal.isServer || !PowerDuel( ) || !dead || currentState != GAMEON || PowerDuelOver( ) ) {
 		return;
 	}
 	for ( int i = 0; i < 3; i++ ) {
-		if ( contenders[ i ] == dead->entityNumber ) {
-			eliminated[ i ] = true;
-			return;
+		if ( contenders[ i ] != dead->entityNumber || eliminated[ i ] ) {
+			continue;
 		}
+		eliminated[ i ]				  = true;
+		const int		other		  = i == 1 ? 2 : 1;
+		const int		slot		  = contenders[ other ];
+		const idPlayer *partner		  = slot >= 0 ? gameLocal.GetClientByNum( slot ) : NULL;
+		const bool		livingPartner = partner && jkx::PowerDuelActive( gameLocal.mpGame.IsInGame( slot ),
+																		 partner->spectating || partner->wantSpectate,
+																		 partner->health, eliminated[ other ] );
+		if ( jkx::PowerDuelDecided( i, livingPartner ) ) {
+			// Award the actual living players before a role change, departure
+			// or slot reuse. The review delay cannot reopen the result.
+			powerDuelEnded = true;
+			AdjustTournamentScoresJK3( );
+		}
+		return;
 	}
 }
 
@@ -573,7 +669,17 @@ void rvDuelGameState::Run( void ) {
 	if ( !gameLocal.isClient ) {
 		UpdateQueue();
 
-		if ( PowerDuel( ) ) {
+		const bool arena = gameLocal.mpGame.ArenaIntermissionMP( );
+		if ( currentState == GAMEREVIEW && jkx::DuelRotationDue( rotateAfter, gameLocal.time ) ) {
+			rotateAfter = 0;
+			if ( PowerDuel( ) ) {
+				RotatePowerLosers( );
+				AddPowerDuelPlayers( );
+			} else {
+				RotateLoser( );
+				PromoteFromQueue( );
+			}
+		} else if ( PowerDuel( ) ) {
 			if ( currentState != GAMEREVIEW ) {
 				AddPowerDuelPlayers( );
 			}
@@ -581,12 +687,12 @@ void rvDuelGameState::Run( void ) {
 			PromoteFromQueue();
 			// AddTournamentPlayer never displaces a seated bot. Keep Q4's
 			// promotion when server rules require a human to leave warmup.
-			if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || gameLocal.mpGame.IsManagedMatch( ) ||
-				 !gameLocal.serverInfo.GetBool( "si_allowNoHumans" ) ) {
+			if ( !arena || !gameLocal.serverInfo.GetBool( "si_allowNoHumans" ) ) {
 				PreferHumanContenders( );
 			}
-		} else if ( currentState == GAMEON && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
-					!gameLocal.mpGame.IsManagedMatch( ) ) {
+		} else if ( currentState == GAMEON && arena &&
+					jkx::FillLiveDuelMP( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP, fragLimitTimeout != 0,
+										 contenders[ 0 ] >= 0 || contenders[ 1 ] >= 0 ) ) {
 			// CheckTournament fills vacant seats even after a solo start without warmup.
 			// Never replace a live contestant, including a bot, to admit a challenger.
 			PromoteFromQueue( );
@@ -595,7 +701,7 @@ void rvDuelGameState::Run( void ) {
 
 	rvDMGameState::Run();
 
-	if ( gameLocal.isClient ) {
+	if ( gameLocal.isClient || ( currentState == GAMEREVIEW && gameLocal.mpGame.ArenaIntermissionMP( ) ) ) {
 		return;
 	}
 

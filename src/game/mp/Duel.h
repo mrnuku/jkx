@@ -40,6 +40,7 @@ public:
 
 	// player numbers of everyone waiting for a turn, in arrival order
 	int				GetQueuePosition( int clientNum ) const;
+	void RestoreQueueMP( int slot, int seat, int position );
 	int				GetQueueLength( void ) const { return queue.Num(); }
 	int				GetQueueFront( void ) const { return queue.Num() > 0 ? queue[ 0 ] : -1; }
 	int				GetContender( int seat ) const {
@@ -67,7 +68,7 @@ public:
 	virtual void PlayerDeath( idPlayer *dead, idPlayer *killer );
 
 	bool PowerDuelOver( ) const {
-		return eliminated[ 0 ] || ( eliminated[ 1 ] && eliminated[ 2 ] );
+		return powerDuelEnded;
 	}
 
 	bool PairedDuelists( int first, int second ) const {
@@ -93,15 +94,21 @@ private:
 
 	// Academy Power Duel reserves seat zero for the lone duelist.
 	void AddPowerDuelPlayers( );
+	void RotatePowerLosers( );
+	bool			powerDuelEnded;
 	bool			eliminated[ 3 ];
 	jkx::duelTeam_t duelTeam[ MAX_CLIENTS ];
 	int				switchDuelTeamTime[ MAX_CLIENTS ];
 	int				contenders[ 3 ];
 	int				previousContenders[ 3 ];
 	int				roundLoser;
+	int				rotateAfter;
 	int				forfeitingContender;
 	bool			turnoverCancelled;
 	idList<int>		queue;
+	// Server-only, -1 for a direct admission, positive for a retained
+	// session rank, zero for an ordinary challenger.
+	int queueAdmission[ MAX_CLIENTS ] = { };
 
 	static gameStateType_t type;
 };

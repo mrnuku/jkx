@@ -13460,10 +13460,9 @@ bool idMultiplayerGame::EnoughClientsToPlay() {
 			}
 		}
 
-		// CheckTournament handles Academy vacancies while play continues.
+		// Both CheckTournament paths fill a vacancy while play continues.
 		// CheckAbortGame still ends a session without an active human.
-		if ( contenders > 0 && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
-			 gameState->GetMPGameState( ) == GAMEON && !IsManagedMatch( ) ) {
+		if ( contenders > 0 && gameState->GetMPGameState( ) == GAMEON && ArenaIntermissionMP( ) ) {
 			return true;
 		}
 		return contenders >= rvDuelGameState::SeatCount( );
@@ -30003,16 +30002,16 @@ void idMultiplayerGame::DisconnectClient( int clientNum ) {
 	}
 	// gameLocal.entities[ clientNum ] could be null if server is shutting down
 	if( gameLocal.entities[ clientNum ] ) {
+		if ( gameLocal.isServer && gameLocal.gameType == GAME_DUEL && gameState && ArenaIntermissionMP( ) &&
+			 !rvDuelGameState::PowerDuel( ) ) {
+			// Compare scores before ServerSpectate takes the departing slot out of the round.
+			jkx::DuelDisconnectJK3MP( *static_cast<rvDuelGameState *>( gameState ), clientNum );
+		}
 		// only kill non-spectators
 		if( !((idPlayer*)gameLocal.entities[ clientNum ])->spectating ) {
 			idPlayer *departing = static_cast<idPlayer *>( gameLocal.entities[ clientNum ] );
 			jkxTeleporter::SendPulse( *departing, false, departing->GetPhysics( )->GetOrigin( ) );
 			static_cast<idPlayer *>( gameLocal.entities[ clientNum ] )->Kill( true, true );
-		}
-		if ( gameLocal.isServer && gameLocal.gameType == GAME_DUEL &&
-			 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameState && !IsManagedMatch( ) &&
-			 !rvDuelGameState::PowerDuel( ) ) {
-			jkx::DuelDisconnectJK3MP( *static_cast<rvDuelGameState *>( gameState ), clientNum );
 		}
 		statManager->ClientDisconnect( clientNum );
 	}

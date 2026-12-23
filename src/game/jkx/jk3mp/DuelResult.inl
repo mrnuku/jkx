@@ -1,4 +1,4 @@
-// Included by GameState.cpp after a successful review transition, before spectator cleanup.
+// Duel results settle at review, except for Academy's immediate Power Duel death awards.
 #include "DuelResult.h"
 #include "../mp/Player.h"
 
@@ -28,10 +28,15 @@ static bool CasualDuelMP( ) {
 	return gameLocal.gameType == GAME_DUEL && gameLocal.mpGame.ArenaIntermissionMP( );
 }
 
-static bool DuelLimitHit( ) {
+static bool DuelLimitHit( bool activeOnly = false ) {
 	const int limit = duel_fraglimit.GetInteger( );
 	for ( int i = 0; i < gameLocal.numClients; i++ ) {
-		if ( gameLocal.mpGame.IsInGame( i ) && DuelWinLimitReached( gameLocal.mpGame.GetWins( i ), limit ) ) {
+		// CheckExitRules checks TEAM_FREE. Intermission instead examines
+		// every connected record, including the player just rotated out.
+		idPlayer *player = gameLocal.GetClientByNum( i );
+		if ( player && gameLocal.mpGame.IsInGame( i ) &&
+			 ( !activeOnly || gameLocal.mpGame.IsRankedParticipant( player ) ) &&
+			 DuelWinLimitReached( gameLocal.mpGame.GetWins( i ), limit ) ) {
 			return true;
 		}
 	}
@@ -58,16 +63,23 @@ void rvDuelGameState::ChangeDuelTeam( idPlayer *player, jkx::duelTeam_t requeste
 		return;
 	}
 	const int slot = player->entityNumber;
-	if ( slot < 0 || slot >= MAX_CLIENTS ||
+	if ( slot < 0 || slot >= MAX_CLIENTS || gameLocal.entities[ slot ] != player ||
+		 !gameLocal.mpGame.IsInGame( slot ) ||
 		 !jkx::CanChangeDuelTeam( duelTeam[ slot ], requested, gameLocal.time, switchDuelTeamTime[ slot ] ) ) {
 		return;
 	}
 	if ( IsContender( slot ) ) {
 		if ( currentState == GAMEON ) {
-			if ( !player->spectating && player->health > 0 ) {
+			const int seat = contenders[ 0 ] == slot ? 0 : ( contenders[ 1 ] == slot ? 1 : 2 );
+			if ( !eliminated[ seat ] ) {
+				// Do not change the role of a newly promoted player while their
+				// first spawn is pending. The assigned seat still owns the role.
+				if ( player->spectating || player->health <= 0 || PowerDuelOver( ) ) {
+					return;
+				}
 				// player_die evaluates the old team before Cmd_DuelTeam_f changes it.
 				player->Kill( false, false );
-				if ( player->health > 0 ) {
+				if ( player->health > 0 || !eliminated[ seat ] ) {
 					return;
 				}
 			}
@@ -93,7 +105,6 @@ void rvDuelGameState::ChangeDuelTeam( idPlayer *player, jkx::duelTeam_t requeste
 }
 
 void rvDuelGameState::AdjustTournamentScoresJK3( ) {
-	// A live disconnect can already have awarded the deciding win.
 	if ( PowerDuel( ) ) {
 		if ( !PowerDuelOver( ) ) {
 			// RemovePowerDuelLosers falls back to sortedClients[0] only when
@@ -107,15 +118,16 @@ void rvDuelGameState::AdjustTournamentScoresJK3( ) {
 		for ( int i = 0; i < 3; i++ ) {
 			const int slot	 = contenders[ i ];
 			idPlayer *player = slot >= 0 ? gameLocal.GetClientByNum( slot ) : NULL;
-			if ( !player || !player->IsType( jkxMultiplayerPlayer::Type ) ) {
+			if ( !player || !player->IsType( jkxMultiplayerPlayer::Type ) || !gameLocal.mpGame.IsInGame( slot ) ||
+				 duelTeam[ slot ] != ( i == 0 ? jkx::duelTeam_t::LONE : jkx::duelTeam_t::DOUBLE ) ) {
 				continue;
 			}
-			const bool			  won	  = ( i == 0 ) == loneWon;
+			const int result = jkx::PowerDuelResultJK3MP( ( i == 0 ) == loneWon, eliminated[ i ],
+														  player->spectating || player->wantSpectate, player->health );
 			jkxMultiplayerPlayer *duelist = static_cast<jkxMultiplayerPlayer *>( player );
-			if ( won && !eliminated[ i ] && !player->spectating && player->health > 0 ) {
+			if ( result > 0 ) {
 				gameLocal.mpGame.AddPlayerWin( player, 1 );
-			} else if ( !won && eliminated[ i ] &&
-						duelTeam[ slot ] == ( i == 0 ? jkx::duelTeam_t::LONE : jkx::duelTeam_t::DOUBLE ) ) {
+			} else if ( result < 0 ) {
 				duelist->duelLosses = Min( duelist->duelLosses + 1, MP_PLAYER_MAXWINS );
 			}
 			if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
@@ -126,7 +138,8 @@ void rvDuelGameState::AdjustTournamentScoresJK3( ) {
 		}
 		return;
 	}
-	if ( jkx::DuelLimitHit( ) ) {
+	// A live disconnect can already have awarded the deciding win.
+	if ( jkx::DuelLimitHit( true ) ) {
 		return;
 	}
 	const mpMatchTransitionReason_t reason = gameLocal.mpGame.GetMatchSession( ).GetLastTransition( ).reason;
@@ -136,7 +149,7 @@ void rvDuelGameState::AdjustTournamentScoresJK3( ) {
 	jkxMultiplayerPlayer *players[ 2 ];
 	for ( int i = 0; i < 2; i++ ) {
 		const int slot = contenders[ i ];
-		if ( slot < 0 || !gameLocal.entities[ slot ] ||
+		if ( slot < 0 || slot >= MAX_CLIENTS || !gameLocal.mpGame.IsInGame( slot ) || !gameLocal.entities[ slot ] ||
 			 !gameLocal.entities[ slot ]->IsType( jkxMultiplayerPlayer::Type ) ) {
 			return;
 		}

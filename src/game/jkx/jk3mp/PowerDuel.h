@@ -10,6 +10,16 @@ enum class duelTeam_t {
 	UNASSIGNED
 };
 
+// player_die tests for another living double, not merely an occupied
+// seat. A disconnected partner cannot keep a defeated side in play.
+constexpr bool PowerDuelDecided( int seat, bool livingPartner ) {
+	return seat == 0 || ( ( seat == 1 || seat == 2 ) && !livingPartner );
+}
+
+constexpr bool PowerDuelActive( bool connected, bool spectator, int health, bool eliminated ) {
+	return connected && !spectator && health > 0 && !eliminated;
+}
+
 constexpr bool CanChangeDuelTeam( duelTeam_t current, duelTeam_t requested, int now, int switchDuelTeamTime ) {
 	return requested >= duelTeam_t::FREE && requested <= duelTeam_t::DOUBLE && current != requested &&
 		   now >= switchDuelTeamTime;
