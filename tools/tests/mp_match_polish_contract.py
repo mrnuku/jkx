@@ -471,7 +471,9 @@ def check_overtime_deadzone_rounds_and_audio() -> None:
         "void idMultiplayerGame::CenterPrint( int to, const char *strId, centerPrintParm_t type1, int parm1, centerPrintParm_t type2, int parm2, bool persist )",
     )
     require(
-        "MPFormatLocalizedTemplate(" in center_print,
+        "MPFormatNotice(" in center_print
+        and "MPFormatNotice(" in function_body(mp, "void idMultiplayerGame::ReceiveCenterPrint(")
+        and "MPFormatLocalizedTemplate(" in function_body(mp, "static idStr MPFormatNotice("),
         "listen-host CenterPrint formats localized templates safely identically to ReceiveCenterPrint",
     )
     warmup_qual = function_body(mp, "bool idMultiplayerGame::WarmupRosterQualified(")
