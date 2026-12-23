@@ -1039,3 +1039,12 @@ The full scan overlapped the arena edits. Reindexing changed files and resolving
 
 - The native Min and Max clamps, spawn candidate list, command completion templates, Remote position delta, Academy wind pose, saber gesture and dropped-item pitch are still present at their original decision sites. A template missing from a resolver dependency list does not remove its source call.
 - Git history traces the shared Academy hilt table to 3ed1701aa, indexed blade sockets to ba55baba2 and the arena-only bounce parameter to 15582a533. The converter's BotField retained its signature after its linkage changed. None of those changes grants new scope or runtime credit.
+
+## G0 four-variant qualification
+
+Release game_x64.dll in builddir/content/jkx and .install/jkx matched at DA5A501BA41134B50D158982C3220FDE1F7CC4FEB9E17BBD88DDE45E3EEBFA1C. Tests used isolated profiles, muted 1280×720 Vulkan clients on the secondary display and the staged JKX runtime.
+
+- Campaign settings run settings_e6318514b20c moved Pit → Yavin1b → Pit → Yavin1b. A console gravity request of 123 left both maps at 800. Outcast retained movement and animation scales 1.25 and 1.5, automatic blocking and aiming off and realistic combat on. Academy retained 0.75 and 0.875 with the three switches reversed. A fresh process read the archive written on Academy and restored the Outcast settings on Pit.
+- The arena settings check on FFA Raven and FFA2 rejected all four protected overrides with cheats off. Both publication routes retained all five active restrictions until global restart. A late client on each map read gravity 640 and knockback 960 from its host. This establishes client physics values independently of the server dictionary check. Notice text and menu display remain separate checks.
+- Two-client checks passed rejection, retry, follow, free camera, reconnect and score rows. Server and owner retry frames agreed on FFA Raven and FFA2 at 2066 and 1980 respectively with no impairment, then 1735 and 1776 with 100 ms latency, 10 ms jitter and 1% packet loss.
+- The first Kejim sample r5_jk2_b5cb3fc3 emitted a player E-11 cue but the target stayed at 200. The hit-credit assertion failed before the Academy run. The trace does not establish why the shot missed. An unchanged repeat r5_jk2_5b4e4437 and r5_jk3_b0a09bd5 observed 200 → 190 on the shot and 190 → 184 at the same first Grip deadline across save and restore. Fresh map health and armor were 72/72 on Yavin1b and 38/0 on Pit. The first-shot check remains intermittent.
