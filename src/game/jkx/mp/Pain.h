@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../mp/match/MatchDeadline.h"
+
 namespace jkx {
 struct painEventMP_t {
 	int	 time	   = 0;
@@ -45,6 +47,14 @@ struct damageFeedbackMP_t {
 		return eligible;
 	}
 };
+
+inline void ShiftPainMP( damageFeedbackMP_t &feedback, painEventMP_t &voice, int deltaMsec ) {
+	// Zero means no quiet deadline, but the first twitch and voice
+	// still measure their 500 ms interval from the beginning of play.
+	mpMatchShiftOptionalDeadline( feedback.debounce, deltaMsec );
+	mpMatchShiftTimeOrigin( feedback.twitch.time, deltaMsec );
+	mpMatchShiftTimeOrigin( voice.time, deltaMsec );
+}
 
 constexpr int PainBandMP( int health ) {
 	return health < 25 ? 25 : health < 50 ? 50 : health < 75 ? 75 : 100;
