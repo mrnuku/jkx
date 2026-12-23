@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Releasing the trigger during a multiplayer timeout now stops automatic fire when play resumes.
+
 - Dedicated servers can pause and resume active matches with `pause` and `timein`. In Academy multiplayer the wait to board a recently vacated vehicle now stops during a timeout.
 
 - In Academy multiplayer, DEMP2 hits slow walkers and disrupt speeder steering and acceleration. Vehicle shock lasts through match pauses.

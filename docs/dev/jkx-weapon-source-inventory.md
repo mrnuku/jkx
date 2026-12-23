@@ -2714,3 +2714,7 @@ A replayed local charge belongs to its original instance. Outcast retains its ho
 ### V7 mounted weapons
 
 Configured Academy SP pilots select exposed hand weapons through the mounted debounce and 200 ms drop / 250 ms raise. Preserve the extra attack tick. Forced thermal equipment and interruption during hand changes still need campaign checks. Arena fallback validates melee, saber and E11. The native converter binds all six mounted gun clips on the base Jaden model and each of the six families. V10 should check side selection and interrupted weapon changes against [vehicle firing](jkx-vehicle-source-inventory.md#v7-mounted-weapons).
+
+### Timeout trigger release
+
+R5/V10, following 34b3bf013. Both MP PM_Weapon implementations in bg_pmove.c stop ordinary fire without a current trigger. Q4 instead polls a latched attack. Player pause handling inherited from 22159d559 masks everything except the scoreboard, so the first live Think and prediction overwrite oldButtons with a command missing the prior attack. [Weapon_Combat](../../src/game/Player.cpp "idPlayer::Weapon_Combat") now also ends an outstanding MP attack when the command no longer requests it. Held fire still enters FireWeapon first. The ordinary SP release edge, reload, alternate trigger, charge clocks, usercmd encoding and snapshots stay unchanged. Authority and local prediction use the same release path. The regression check requires a single DEMP2 primary across a timeout and the frozen release report.

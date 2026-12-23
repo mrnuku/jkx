@@ -450,7 +450,7 @@ def position_server_console(server, x):
     raise RuntimeError("Could not position the dedicated test console")
 
 
-def wait(proc, log, token, timeout=60, server=None):
+def wait(proc, log, token, timeout=60, server=None, poll_interval=0.25):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         if log.exists():
@@ -464,7 +464,7 @@ def wait(proc, log, token, timeout=60, server=None):
                 return
         if proc.poll() is not None or (server and server.poll() is not None):
             break
-        time.sleep(0.25)
+        time.sleep(poll_interval)
     raise RuntimeError(f"Missing {token} in {log}")
 
 

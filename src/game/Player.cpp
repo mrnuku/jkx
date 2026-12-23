@@ -9826,11 +9826,13 @@ void idPlayer::Weapon_Combat( void ) {
  	if ( !influenceActive ) {
  		if ( ( usercmd.buttons & BUTTON_ATTACK ) && !weaponGone ) {
  			FireWeapon();
- 		} else if ( oldButtons & BUTTON_ATTACK ) {
- 			pfl.attackHeld = false;
- 			weapon->EndAttack();
- 		}
- 	}
+		} else if ( ( oldButtons & BUTTON_ATTACK ) || ( gameLocal.isMultiplayer && pfl.attackHeld ) ) {
+			// A match pause masks the previous command. Honor a release even
+			// when the latch is the only remaining record of the held trigger.
+			pfl.attackHeld = false;
+			weapon->EndAttack();
+		}
+	}
 
 	if ( gameLocal.isMultiplayer && spectating ) {
 		UpdateHudWeapon();

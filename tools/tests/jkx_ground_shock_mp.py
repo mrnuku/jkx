@@ -128,6 +128,12 @@ def overlay(cleanup, family, occupied, pause):
             with path.open("xb") as stream:
                 cleanup.callback(path.unlink, missing_ok=True)
                 stream.write(data if suffix == ".map" else source.with_suffix(suffix).read_bytes())
+    install_scripts(cleanup, roles, occupied, pause)
+
+
+def install_scripts(cleanup, roles, occupied, pause):
+    for role in roles:
+        root = net.OUT / role / "jkx"
         if pause and role == "server":
             cfg = root / GATE
             with cfg.open("x", encoding="ascii") as stream:
@@ -238,6 +244,35 @@ def occupied_run(args, family, jobs, authority, common):
         write_script(path.parent.parent / ("ground_live.cfg" if args.pause else GATE), [*lines, f"echo {marker}", f"exec {WAIT_GATE}"])
         net.wait(job, path, marker, server=server)
 
+    if family == "outcast":
+        # Pit MP grants its prediction arsenal. No Academy mounts or pickups.
+        step(0, ["_impulse6", "waitMsec 2000"], "ARMED_CHECK")
+        shooter, path = clients[0]
+        write_script(path.parent.parent / WAIT_GATE, [
+            "set in_presentationViewProbeAttack 1", "waitMsec 1100",
+            "set in_presentationViewProbeAttack 0", "openq4_reportMPWorld player1",
+            "waitMsec 9000", "echo RELEASE_DONE",
+        ])
+        net.wait(server, authority, "JKX_SHOT slot=0", timeout=10, poll_interval=0.01)
+        write_script(authority.parent.parent / GATE, [
+            "pause", "waitMsec 1800", "openq4_reportMPState", "timein",
+            "waitMsec 5500", "openq4_reportMPState", "echo FREEZE_DONE",
+        ])
+        net.wait(server, authority, "FREEZE_DONE", timeout=20)
+        net.wait(shooter, path, "RELEASE_DONE", timeout=20, server=server)
+        client = path.read_text(errors="replace").split("ARMED_CHECK", 1)[-1]
+        host = authority.read_text(errors="replace")
+        if not re.search(r"MP_WORLD .*? frozen=1 ", client):
+            raise AssertionError("Outcast release outside timeout")
+        if re.findall(r"MP_STATE .*? phase=3 .*? pause=(\d+)", host) != ["2", "0"]:
+            raise AssertionError("Outcast match did not pause and resume")
+        for log in (host, client):
+            shots = re.findall(r"JKX_SHOT slot=0 frame=\d+ weapon=6 alt=0 cost=8 remaining=(\d+)", log)
+            if shots != ["292"]:
+                raise AssertionError(("Outcast DEMP2 through timeout", shots))
+        print("Outcast server and shooter released with 292 cells")
+        return
+
     # Admission and respawn may randomize which client got the closer start.
     positions = []
     for slot, (_, path) in enumerate(clients):
@@ -269,9 +304,14 @@ def occupied_run(args, family, jobs, authority, common):
     if args.pause:
         # Keep the pilot still until the competitive timeout and countdown end.
         fire[3] = "waitMsec 14800"
+    if args.pause_on_hit:
+        # Keep attack down across the freeze boundary. Release during the
+        # timeout so the first live input has no preceding button edge.
+        fire[1] = "waitMsec 1100"
+        fire.insert(3, REPORT)
     write_script(clients[shooter][1].parent.parent / WAIT_GATE, fire)
     if args.pause:
-        net.wait(server, authority, HIT, timeout=10)
+        net.wait(server, authority, HIT, timeout=10, poll_interval=0.01)
         write_script(authority.parent.parent / GATE, [
             # Let the server receive the release after the 125 ms trigger pulse.
             *([] if args.pause_on_hit else ["waitMsec 350"]),
@@ -284,7 +324,7 @@ def occupied_run(args, family, jobs, authority, common):
     for job, path in clients:
         net.wait(job, path, "SHOCK_DONE", server=server)
     verify_occupied(family, pilot, authority.read_text(errors="replace"),
-                    [path.read_text(errors="replace") for _, path in clients], args.pause)
+                    [path.read_text(errors="replace") for _, path in clients], args.pause, args.pause_on_hit)
 
 
 GROUND = re.compile(
@@ -293,7 +333,7 @@ GROUND = re.compile(
 )
 
 
-def verify_occupied(family, pilot, server, clients, pause=False):
+def verify_occupied(family, pilot, server, clients, pause=False, release=False):
     rows = HIT.findall(server)
     phases = ["damage", "impact"] if family == "swoop" else ["damage"]
     if [row[2] for row in rows] != phases:
@@ -313,10 +353,19 @@ def verify_occupied(family, pilot, server, clients, pause=False):
     # replica report. Account only for separately logged world damage.
     impacts = re.findall(r"impactMP (\d+) shock_target target=4094 .*?damage=(\d+) health=", server)
     collision = sum(int(damage) for tick, damage in impacts if int(tick) > start)
-    for data in clients:
+    if release:
+        shooter = clients[1 - pilot].split("ARMED_CHECK", 1)[-1]
+        if not re.search(r"MP_WORLD .*? frozen=1 ", shooter):
+            raise AssertionError("Trigger release missed the frozen interval")
+        for log in (server, shooter):
+            shots = re.findall(rf"JKX_SHOT slot={1 - pilot} frame=\d+ weapon=6 alt=0 cost=8 remaining=(\d+)", log)
+            if shots != ["92"]:
+                raise AssertionError(("expected one DEMP2 shot through timeout", shots))
+    for slot, data in enumerate(clients):
         health = re.findall(rf"MP_WORLD entity={actor} name=shock_target type=jkxMount .*?health=(\d+)", data)
-        if ("Renderer API: vulkan" not in data or len(health) != (4 if pause else 3)
-                or int(health[-2]) - int(health[-1]) != 35 + collision):
+        extra = int(release and slot != pilot)
+        if ("Renderer API: vulkan" not in data or len(health) != (4 if pause else 3) + extra
+                or int(health[-2 - extra]) - int(health[-1]) != 35 + collision):
             raise AssertionError(("unexpected replica health", health))
     if GROUND.search(clients[1 - pilot]) or not re.search(
             r'"net_forceDrop" is:"100".*?"net_forceDrop" is:"0"', clients[pilot], re.S):
@@ -375,13 +424,18 @@ def run(args, family):
     common = dict(r_renderApi="vulkan", developer=1, com_showFPS=1, com_showLightCount=1, net_forceDrop=0,
                   net_clientServerTimeout=240, net_serverClientTimeout=240)
     with ExitStack() as cleanup:
-        overlay(cleanup, family, args.occupied, args.pause)
+        arena = ARENA
+        if family == "outcast":
+            arena = "jk2/pit_mp"
+            install_scripts(cleanup, ("server", "client1", "client2"), True, True)
+        else:
+            overlay(cleanup, family, args.occupied, args.pause)
         jobs = []
         try:
             settings = dict(common, net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=4,
                             si_warmup=0, si_minPlayers=2, si_timeLimit=0, bot_minPlayers=0,
-                            g_mapRotation=0, g_mapQueue=0, g_mapPick=0, si_mapCycle=ARENA)
-            startup = ["+spawnServer", ARENA]
+                            g_mapRotation=0, g_mapQueue=0, g_mapPick=0, si_mapCycle=arena)
+            startup = ["+spawnServer", arena]
             if args.pause:
                 settings.update(si_warmup=1, si_useReady=0, g_doWarmup=0, si_countDown=4, si_fragLimit=10, bot_enable=0)
                 common.update(ui_ready="Ready")
@@ -418,7 +472,11 @@ if __name__ == "__main__":
                         charge_guard=False, kick=False)
     parser.add_argument("--pause", action="store_true", help="Freeze an occupied mount after impact")
     parser.add_argument("--pause-on-hit", action="store_true", help="Request the timeout before waiting for trigger release")
+    parser.add_argument("--outcast-release", action="store_true", help="Check shared trigger release on JK2 Pit MP")
     options = parser.parse_args()
+    if options.outcast_release:
+        options.family = "outcast"
+        options.pause = True
     if options.pause_on_hit:
         options.pause = True
     if options.pause:
