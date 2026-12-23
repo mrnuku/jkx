@@ -320,6 +320,7 @@ public:
 	virtual bool			CanPlayChatterSounds( void ) const;
 	bool					StartSound( const char *soundName, const s_channelType channel, int soundShaderFlags, bool broadcast, int *length );
 	bool					StartSoundShader( const idSoundShader *shader, const s_channelType channel, int soundShaderFlags, bool broadcast, int *length );
+	static void SendScriptLoopsJK3MP( int clientNum );
 	void					StopSound( const s_channelType channel, bool broadcast );	// pass SND_CHANNEL_ANY to stop all sounds
 	void					SetSoundVolume( float volume );
 	void					UpdateSound( void );
@@ -655,10 +656,14 @@ protected:
 	void Event_FacingDone( );
 	void Event_Objective( const char *id, int action );
 	void Event_LoopSound( const char *sample );
+	void Event_ArenaSound( const char *sample, const char *channel );
+	void Event_ArenaPrint( const char *text );
 	void Event_SetScriptOrigin( const idVec3 &origin );
 	void Event_CompareActorValues( const char *left, int comparison, const char *right );
 	void Event_SetScriptAngles( const idVec3 &angles );
 	void Event_SetScriptActorValue( const char *field, float value );
+	void Event_SetInterface( float enabled );
+	void Event_SetDisplayText( const char *field, const char *value );
 	void Event_CopyScriptOrigin( const char *target );
 	void Event_SetScriptFullName( const char *value );
 	void Event_SetSaberOrigin( const idVec3 &origin );
@@ -717,6 +722,9 @@ protected:
 	void					Event_Hide( void );
 	void					Event_Show( void );
 	void					Event_CacheSoundShader( const char *soundName );
+	int StartScriptSound( const char *soundName, int channel, int mode );
+	void Event_Voice( const char *soundName, int mode );
+	void Event_VoicePlaying( int token );
 	void					Event_StartSoundShader( const char *soundName, int channel );
 	void					Event_StopSound( int channel, int netSync );
 	void					Event_StartSound( const char *soundName, int channel, int netSync );

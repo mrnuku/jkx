@@ -141,7 +141,9 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure );
 enum icarusSoundMode_t {
 	ICARUS_SOUND_DEFAULT,
 	ICARUS_SOUND_ATTENUATED,
-	ICARUS_SOUND_GLOBAL
+	ICARUS_SOUND_GLOBAL,
+	ICARUS_SOUND_LOOP,
+	ICARUS_SOUND_ARENA
 };
 
 // An empty successful path explicitly completes an unavailable voice cue without playback.

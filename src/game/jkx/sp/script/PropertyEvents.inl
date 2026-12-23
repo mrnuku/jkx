@@ -63,17 +63,34 @@ void idEntity::Event_SetActorUnsupported( const char *field, float value ) {
 }
 
 void idEntity::Event_LoopSound( const char *sample ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+	if ( !ScriptReceiver( *this ) ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
-	if ( sample[ 0 ] == '\0' ) {
-		StopSound( SND_CHANNEL_AMBIENT, false );
+	const bool arena   = gameLocal.isMultiplayer;
+	const int  channel = arena ? scriptLoopChannel : SND_CHANNEL_AMBIENT;
+	if ( !*sample || !idStr::Icmp( sample, "NULL" ) || !idStr::Icmp( sample, "NONE" ) ) {
+		StopSound( channel, arena );
+		spawnArgs.Delete( "scriptLoopSound" );
 		idThread::ReturnInt( 1 );
 		return;
 	}
-	const idSoundShader *shader = declManager->FindSound( sample );
-	idThread::ReturnInt( StartSoundShader( shader, SND_CHANNEL_AMBIENT, SSF_LOOPING, false, NULL ) );
+	const idSoundShader *shader = declManager->FindSound( sample, !arena );
+	if ( !shader || ( arena && ( shader->IsImplicit( ) || !shader->GetParms( ) ||
+								 !( shader->GetParms( )->soundShaderFlags & SSF_LOOPING ) ) ) ) {
+		// Q3_SetLoopSound preserves the previous loop on lookup failure.
+		gameLocal.Warning( "JKX_LOOP_SOUND_INVALID '%s' on '%s'", sample, GetName( ) );
+		idThread::ReturnInt( 1 );
+		return;
+	}
+	if ( !arena || idStr::Icmp( sample, spawnArgs.GetString( "scriptLoopSound" ) ) ) {
+		StartSoundShader( shader, channel, SSF_LOOPING, arena, NULL );
+		if ( arena ) {
+			// A dedicated server broadcasts before declining local playback.
+			spawnArgs.Set( "scriptLoopSound", sample );
+		}
+	}
+	idThread::ReturnInt( 1 );
 }
 
 #include "../Inventory.h"

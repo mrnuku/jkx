@@ -128,7 +128,7 @@ static void UseTargetScore( idEntity *activator, int count ) {
 	gameLocal.mpGame.UpdatePlayerRanks( );
 }
 
-static void UseTargetPrint( idEntity *activator, const char *message, int flags, int instance ) {
+void UseTargetPrint( idEntity *activator, const char *message, int flags, int instance ) {
 	if ( !message[ 0 ] ) {
 		return;
 	}

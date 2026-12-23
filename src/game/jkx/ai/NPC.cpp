@@ -5136,6 +5136,9 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			static_cast<jkxStormtrooper *>( this )->SaboteurCloak( enabled );
 		} else if ( idStr::Icmp( field, "SET_NO_GROUPS" ) == 0 ) {
 			spawnArgs.SetBool( "no_groups", enabled );
+		} else if ( idStr::Icmp( field, "SET_GREET_ALLIES" ) == 0 ) {
+			// Both games expose this AI flag, but neither runs the old greeting scan.
+			spawnArgs.SetBool( "greet_allies", enabled );
 		} else if ( idStr::Icmp( field, "SET_NO_RESPONSE" ) == 0 ) {
 			spawnArgs.SetBool( "no_response", enabled );
 		} else if ( idStr::Icmp( field, "SET_LOOK_FOR_ENEMIES" ) == 0 ) {

@@ -845,6 +845,7 @@ void idGameLocal::ServerWriteInitialReliableMessages( int clientNum ) {
 		const int arena = entities[ clientNum ]->GetInstance( );
 		if ( arena >= 0 && arena < GetNumInstances( ) && GetInstance( arena ) ) {
 			GetInstance( arena )->SendShaderState( clientNum );
+			idEntity::SendScriptLoopsJK3MP( clientNum );
 		}
 	}
 

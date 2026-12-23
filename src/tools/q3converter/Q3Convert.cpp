@@ -1579,7 +1579,7 @@ static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &ref
 								 uint64_t *workBudget = NULL, bool refreshOwned = false );
 
 static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music = false,
-									 bool globalVoice = false, bool looping = false );
+									 bool globalVoice = false, bool looping = false, bool arena = false );
 static bool ExportJK2SceneCaptions( assetSet_t &assets, const char *sourceBsp, const char *stem,
 									const idList<icarusSoundEntry_t> &sounds, idStrList &owned );
 static bool PublishGeneratedFile( const idStr &output, const void *data, int length );
@@ -1946,7 +1946,8 @@ static bool AdmitMissingKejimPatrolVoice( const char *sample, int offset, char (
 
 static bool CollectCampaignSound( const char *sample, int offset, icarusSoundMode_t mode, char ( &path )[ 128 ],
 								  void *context ) {
-	return CollectCampaignAudio( *static_cast<campaignSoundContext_t *>( context ), sample, mode, false, path ) ||
+	return CollectCampaignAudio( *static_cast<campaignSoundContext_t *>( context ), sample, mode, false, path,
+								 mode == ICARUS_SOUND_LOOP ) ||
 		   ( !outputNamespace.academy && AdmitMissingKejimPatrolVoice( sample, offset, path ) );
 }
 
@@ -14035,7 +14036,8 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 				if ( sound.mode != ICARUS_SOUND_DEFAULT || sound.music || sound.looping ) {
 					idStr shader;
 					success = ExportIcarusSoundShader( sound.path, shader, remainingOutput, sound.music,
-													   sound.mode == ICARUS_SOUND_GLOBAL, sound.looping );
+													   sound.mode == ICARUS_SOUND_GLOBAL, sound.looping,
+													   sound.mode == ICARUS_SOUND_ARENA );
 					if ( success ) {
 						owned.Append( shader );
 					}
@@ -15608,7 +15610,7 @@ static void ExportJK2ObjectivePresentation( const char *base ) {
 }
 
 static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_t &outputBudget, bool music,
-									 bool globalVoice, bool looping ) {
+									 bool globalVoice, bool looping, bool arena ) {
 	idStr shader = sample;
 	shader.StripFileExtension( );
 	idStr basename = shader;
@@ -15617,8 +15619,9 @@ static bool ExportIcarusSoundShader( const idStr &sample, idStr &output, uint64_
 	output = idStr( "sound/" ) + outputNamespace.assets + "_" + basename + ".sndshd";
 	// Raven starts attenuation at 256 * 1.35 units and drops to zero after another 1 / 0.004 units.
 	// The native sound curve uses the same endpoints with its own interpolation and occlusion.
-	const char *parameters = music ? "\tglobal\n\tlooping\n\tnoRandomStart\n\tsoundClass 3\n"
-								   : ( globalVoice ? "\tglobal\n" : "\tminDistance 345.6\n\tmaxDistance 595.6\n" );
+	const char *parameters = arena	 ? ""
+							 : music ? "\tglobal\n\tlooping\n\tnoRandomStart\n\tsoundClass 3\n"
+									 : ( globalVoice ? "\tglobal\n" : "\tminDistance 345.6\n\tmaxDistance 595.6\n" );
 	const char *loopParameters = looping && !music ? "\tlooping\n\tnoRandomStart\n" : "";
 	const idStr decl		   = shader + "\n{\n" + parameters + loopParameters + "\t" + sample + "\n}\n";
 	if ( uint64_t( decl.Length( ) ) > outputBudget || fileSystem->ReadFile( output, NULL ) >= 0 ||
@@ -16130,8 +16133,9 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 			published.Append( sound.path );
 			if ( sound.mode != ICARUS_SOUND_DEFAULT ) {
 				idStr shader;
-				success = ExportIcarusSoundShader( sound.path, shader, outputBudget, false,
-												   sound.mode == ICARUS_SOUND_GLOBAL );
+				success =
+					ExportIcarusSoundShader( sound.path, shader, outputBudget, false, sound.mode == ICARUS_SOUND_GLOBAL,
+											 sound.mode == ICARUS_SOUND_LOOP, sound.mode == ICARUS_SOUND_ARENA );
 				if ( success ) {
 					published.Append( shader );
 				}

@@ -3,7 +3,11 @@
 #include "../GameVariant.h"
 #include "../sp/Inventory.h"
 
+class idEntity;
+
 namespace jkx {
+void UseTargetPrint( idEntity *activator, const char *message, int flags, int instance );
+
 // Campaign ICARUS and Academy arena scripts bind each sequence to the
 // receiving entity. Network clients only see the resulting world state.
 constexpr bool TargetScriptAuthority( gameVariant_t variant, bool client ) {

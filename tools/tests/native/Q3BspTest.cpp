@@ -7037,12 +7037,11 @@ static void TestIcarusVoiceMode( const char *channel, icarusSoundMode_t mode, bo
 		   "ICARUS voice did not preserve the source sample and channel mode" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	const char *completion =
-		silent ? "if ( !jkxWaitVoice ) { return 0; }" : "return owner.startSoundShader( \"sound/jk2/jan_cue\", 1 )";
+	const char *completion = silent ? "if ( !jkxWaitVoice ) { return 0; }" : "owner.jkxVoice( \"sound/jk2/jan_cue\", ";
 	Check( strstr( script, completion ) != NULL &&
-			   strstr( script, "jkxVoiceEnd8 = sys.getTime() + icarus_voice_mode_task_8( owner, 0 )" ) != NULL &&
-			   strstr( script, "sys.wait( jkxVoiceEnd8 - sys.getTime() )" ) != NULL,
-		   "ICARUS voice changed task startup or duration-based join" );
+			   strstr( script, "jkxVoiceToken8 = icarus_voice_mode_task_8( owner, 0 )" ) != NULL &&
+			   strstr( script, "owner.jkxVoicePlaying( jkxVoiceToken8 )" ) != NULL,
+		   "ICARUS voice changed task startup or playback-based join" );
 }
 
 static void TestIcarusNamedNavGoal( ) {
@@ -8728,12 +8727,12 @@ static void TestIcarusInactive( ) {
 										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ) &&
 			   child.loads == 1 && linked.bytes.Num( ) > 0,
 		   "Arena RUN failed to register the shared child once" );
-	child.length = AddIcarusRunFixtureText( bytes, offset, 29, "campaign only" );
+	child.length = AddIcarusRunFixtureText( bytes, offset, ravenIcarus::ID_CAMERA, "campaign only" );
 	testFile_t rejected;
 	Check( !WriteIcarusScriptWithRuns( parent, "scenes/start", "start", &rejected, result, failure, work,
 									   LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ) &&
-			   !strcmp( failure, "scripts/scenes/end.ibi" ) && result.offset == offset && result.opcode == 29 &&
-			   rejected.bytes.Num( ) == 0,
+			   !strcmp( failure, "scripts/scenes/end.ibi" ) && result.offset == offset &&
+			   result.opcode == ravenIcarus::ID_CAMERA && rejected.bytes.Num( ) == 0,
 		   "Arena RUN published an invalid child or lost its source location" );
 	bytes[ value + 8 ] = 'x';
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !ArenaUseScript( view, result ) &&
@@ -10932,6 +10931,7 @@ int main( int argc, char **argv ) {
 	TestIcarusInactive( );
 	TestIcarusExpressions( );
 	TestIcarusTasks( );
+	TestScriptPresentation( );
 	TestIcarusActivation( );
 	TestIcarusActorFields( );
 	TestIcarusMovementOrders( );

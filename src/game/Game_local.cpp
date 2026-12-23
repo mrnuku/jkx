@@ -10078,6 +10078,19 @@ void idGameLocal::SetCamera( idCamera *cam ) {
 		cinematicSkipRunner	 = NULL;
 	}
 	cinematicCameraOwned = owned;
+	if ( world && !isMultiplayer && CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		// A cut between reference tags keeps CGCam_Enable's original fade.
+		const bool bars = cam && cam->spawnArgs.GetBool( "ref_tag" );
+		if ( !cam && camera && camera->spawnArgs.GetBool( "ref_tag" ) ) {
+			// CGCam_Disable clears the caption without cutting the speaker's audio.
+			world->spawnArgs.Delete( "captionSpeaker" );
+			world->spawnArgs.Delete( "captionShader" );
+		}
+		if ( bars != world->spawnArgs.GetBool( "camera_bars" ) ) {
+			world->spawnArgs.SetBool( "camera_bars", bars );
+			world->spawnArgs.SetInt( "camera_bar_time", time );
+		}
+	}
 	camera = cam;
 	if ( camera ) {
 // RAVEN BEGIN

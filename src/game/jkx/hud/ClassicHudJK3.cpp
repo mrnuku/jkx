@@ -3,6 +3,7 @@
 #include "ForceSelector.h"
 #include "../jk3sp/weapon/SaberCombat.h"
 #include "ClassicHud.h"
+#include "../sp/camera/Interface.h"
 #include "../vehicle/Mount.h"
 #include "../mp/hud/ClassicHud.h"
 #include "../mp/Player.h"
@@ -371,38 +372,41 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	renderSystem->SetColor( colorWhite );
-	DrawElement( *layout, "lefthud", "jk3/classic/hudleft" );
-	DrawElement( *layout, "righthud", "jk3/classic/hudleft" );
-	DrawTics( *layout, "health", player.health, player.inventory.maxHealth );
-	DrawTics( *layout, "armor", player.inventory.armor, player.inventory.maxHealth );
-	DrawAmount( *layout, "healthamount", player.health, idVec4( .835f, .015f, .015f, 1 ) );
-	DrawAmount( *layout, "armoramount", player.inventory.armor, idVec4( 0, .613f, .097f, 1 ) );
-	if ( known ) {
-		const bool warning = player.classicSelector.forceFlashTime > gameLocal.time &&
-							 ( ( player.classicSelector.forceFlashTime - gameLocal.time ) / 400 ) % 2 == 0;
-		DrawTics( *layout, "force", force, JK2_FORCE_MAX_ENERGY, warning );
-		DrawAmount( *layout, "forceamount", force, warning ? colorRed : idVec4( .359f, .524f, .722f, 1 ) );
-	}
-	if ( gameLocal.isMultiplayer && !rvDuelGameState::PowerDuel( ) ) {
-		// ui/hud.menu score_line is relative to the signed righthud frame.
-		const idVec4 frame	= layout->GetVec4( "righthud" );
-		const float	 scale	= idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
-		const float	 aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
-							  ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
-		idStr score = va( "%s: %d", common->GetLocalizedString( "#str_981195" ), gameLocal.mpGame.GetScore( &player ) );
-		if ( gameLocal.gameType == GAME_DUEL ) {
-			score += va( "/%d", gameLocal.serverInfo.GetInt( "si_fragLimit" ) );
+	if ( !jkx::HideCampaignStatus( ) ) {
+		DrawElement( *layout, "lefthud", "jk3/classic/hudleft" );
+		DrawElement( *layout, "righthud", "jk3/classic/hudleft" );
+		DrawTics( *layout, "health", player.health, player.inventory.maxHealth );
+		DrawTics( *layout, "armor", player.inventory.armor, player.inventory.maxHealth );
+		DrawAmount( *layout, "healthamount", player.health, idVec4( .835f, .015f, .015f, 1 ) );
+		DrawAmount( *layout, "armoramount", player.inventory.armor, idVec4( 0, .613f, .097f, 1 ) );
+		if ( known ) {
+			const bool warning = player.classicSelector.forceFlashTime > gameLocal.time &&
+								 ( ( player.classicSelector.forceFlashTime - gameLocal.time ) / 400 ) % 2 == 0;
+			DrawTics( *layout, "force", force, JK2_FORCE_MAX_ENERGY, warning );
+			DrawAmount( *layout, "forceamount", force, warning ? colorRed : idVec4( .359f, .524f, .722f, 1 ) );
 		}
-		jkxClassicMatchHud::Text( score.c_str( ), frame.x - 150 * scale * aspect,
-								  SCREEN_HEIGHT + ( frame.y + 92 - SCREEN_HEIGHT ) * scale, 125, colorWhite, 1.f,
-								  true );
-	}
-	if ( gameLocal.isMultiplayer ) {
-		jkxClassicMatchHud::DrawRocketLock( player );
-	}
-	DrawAmmo( player, *layout, style );
-	if ( boss && boss->health > 0 ) {
-		DrawClassicHealthMeter( boss->health, playerHud->GetStateInt( "boss_maxhealth" ), true );
+		if ( gameLocal.isMultiplayer && !rvDuelGameState::PowerDuel( ) ) {
+			// ui/hud.menu score_line is relative to the signed righthud frame.
+			const idVec4 frame	= layout->GetVec4( "righthud" );
+			const float	 scale	= idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
+			const float	 aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
+								  ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
+			idStr		 score =
+				va( "%s: %d", common->GetLocalizedString( "#str_981195" ), gameLocal.mpGame.GetScore( &player ) );
+			if ( gameLocal.gameType == GAME_DUEL ) {
+				score += va( "/%d", gameLocal.serverInfo.GetInt( "si_fragLimit" ) );
+			}
+			jkxClassicMatchHud::Text( score.c_str( ), frame.x - 150 * scale * aspect,
+									  SCREEN_HEIGHT + ( frame.y + 92 - SCREEN_HEIGHT ) * scale, 125, colorWhite, 1.f,
+									  true );
+		}
+		if ( gameLocal.isMultiplayer ) {
+			jkxClassicMatchHud::DrawRocketLock( player );
+		}
+		DrawAmmo( player, *layout, style );
+		if ( boss && boss->health > 0 ) {
+			DrawClassicHealthMeter( boss->health, playerHud->GetStateInt( "boss_maxhealth" ), true );
+		}
 	}
 	DrawSelection( player, *layout, selected, switchTime );
 	const int	pickup = playerHud->State( ).GetInt( "pickup_until" ) - gameLocal.time;

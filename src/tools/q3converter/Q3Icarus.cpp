@@ -349,7 +349,7 @@ static bool ScriptText( const char *text ) {
 
 // Raven PRINT annotations contain Windows-1252 punctuation. Keep generated
 // script source ASCII and leave object names and dependency paths untouched.
-static bool FormatPrint( const char *text, char ( &line )[ 384 ] ) {
+static bool FormatPrint( const char *text, char ( &line )[ 384 ], bool arena ) {
 	if ( text == NULL ) {
 		return false;
 	}
@@ -372,7 +372,12 @@ static bool FormatPrint( const char *text, char ( &line )[ 384 ] ) {
 		}
 	}
 	message[ length ] = '\0';
-	idStr::snPrintf( line, sizeof( line ), "\tsys.println( \"%s\" );\n", message );
+	idStr::snPrintf(
+		line, sizeof( line ),
+		message[ 0 ] == '!' || message[ 0 ] == '@'
+			? ( arena ? "\towner.jkxArenaPrint( \"%s\" );\n" : "\towner.jkxSetDisplayText( \"ID_PRINT\", \"%s\" );\n" )
+			: "\tsys.println( \"%s\" );\n",
+		message );
 	return true;
 }
 
@@ -1496,17 +1501,29 @@ static bool CampaignDamageGuard( const char *field ) {
 		   AsciiEqual( field, "set_dmg_by_heavy_weap_only" ) || AsciiEqual( field, "set_shielded" );
 }
 
+static bool SpeechField( const char *field ) {
+	return AsciiEqual( field, "set_greet_allies" ) || AsciiEqual( field, "set_no_response" ) ||
+		   AsciiEqual( field, "set_no_combat_talk" ) || AsciiEqual( field, "set_no_alert_talk" ) ||
+		   AsciiEqual( field, "set_use_subtitles" );
+}
+
+static bool DisplayField( const char *field ) {
+	return AsciiEqual( field, "set_scrolltext" ) || AsciiEqual( field, "set_lcarstext" ) ||
+		   AsciiEqual( field, "set_captiontextcolor" ) || AsciiEqual( field, "set_centertextcolor" ) ||
+		   AsciiEqual( field, "set_scrolltextcolor" );
+}
+
 static bool ActorCombatRead( const char *field, bool arena ) {
 	return field &&
 		   ( AsciiEqual( field, "set_anim_holdtime_lower" ) || AsciiEqual( field, "set_anim_holdtime_upper" ) ||
 			 AsciiEqual( field, "set_notarget" ) || AsciiEqual( field, "set_invincible" ) ||
-			 ( !arena && ( AsciiEqual( field, "set_player_locked" ) || AsciiEqual( field, "set_lock_player_weapons" ) ||
-						   AsciiEqual( field, "set_timescale" ) || AsciiEqual( field, "set_morelight" ) ||
-						   AsciiEqual( field, "set_no_force" ) || AsciiEqual( field, "set_no_acrobatics" ) ||
-						   AsciiEqual( field, "set_no_impact_damage" ) || AsciiEqual( field, "set_shields" ) ||
-						   AsciiEqual( field, "set_dismemberable" ) || AsciiEqual( field, "set_vampire" ) ||
-						   AsciiEqual( field, "set_force_invincible" ) || AsciiEqual( field, "set_ignorepain" ) ||
-						   AsciiEqual( field, "set_undying" ) ) ) );
+			 ( !arena && ( SpeechField( field ) || AsciiEqual( field, "set_player_locked" ) ||
+						   AsciiEqual( field, "set_lock_player_weapons" ) || AsciiEqual( field, "set_timescale" ) ||
+						   AsciiEqual( field, "set_morelight" ) || AsciiEqual( field, "set_no_force" ) ||
+						   AsciiEqual( field, "set_no_acrobatics" ) || AsciiEqual( field, "set_no_impact_damage" ) ||
+						   AsciiEqual( field, "set_shields" ) || AsciiEqual( field, "set_dismemberable" ) ||
+						   AsciiEqual( field, "set_vampire" ) || AsciiEqual( field, "set_force_invincible" ) ||
+						   AsciiEqual( field, "set_ignorepain" ) || AsciiEqual( field, "set_undying" ) ) ) );
 }
 
 static bool ServerEquipmentOrder( const char *field ) {
@@ -1544,7 +1561,8 @@ static bool ServerEquipmentOrder( const char *field ) {
 
 static bool ServerActorField( const char *field ) {
 	return ( field &&
-			 ( AsciiEqual( field, "set_timescale" ) || AsciiEqual( field, "set_icarus_freeze" ) ||
+			 ( SpeechField( field ) || DisplayField( field ) || AsciiEqual( field, "set_interface" ) ||
+			   AsciiEqual( field, "set_timescale" ) || AsciiEqual( field, "set_icarus_freeze" ) ||
 			   AsciiEqual( field, "set_icarus_unfreeze" ) || AsciiEqual( field, "set_player_locked" ) ||
 			   AsciiEqual( field, "set_lock_player_weapons" ) || ServerMovementStub( field ) ||
 			   ServerCombatOrder( field ) || ServerEquipmentOrder( field ) || AsciiEqual( field, "set_morelight" ) ||
@@ -1845,6 +1863,18 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		if ( text == NULL ) {
 			return false;
 		}
+		if ( AsciiEqual( field, "set_interface" ) ) {
+			idStr::snPrintf( line, sizeof( line ), "\towner.jkxSetInterface( %d );\n",
+							 AsciiEqual( text, "true" ) ? 1 : 0 );
+			return true;
+		}
+		if ( DisplayField( field ) || ( !arena && script.AcademySource( ) && AsciiEqual( field, "set_centertext" ) ) ) {
+			if ( !ScriptText( text ) || strlen( text ) > 310 ) {
+				return false;
+			}
+			idStr::snPrintf( line, sizeof( line ), "\towner.jkxSetDisplayText( \"%s\", \"%s\" );\n", field, text );
+			return true;
+		}
 		if ( AsciiEqual( field, "set_player_locked" ) ) {
 			// Both campaigns stop client zero, even from a script running on another actor.
 			idStr::snPrintf( line, sizeof( line ), "\t$player1.jkxSetActor( \"SET_PLAYER_LOCKED\", %d );\n",
@@ -1955,7 +1985,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 					( AsciiEqual( field, "set_cloak" ) || AsciiEqual( field, "set_shields" ) ) ) &&
 				 !AsciiEqual( field, "set_player_usable" ) && !AsciiEqual( field, "set_locked_enemy" ) &&
 				 !AsciiEqual( field, "set_no_groups" ) && !AsciiEqual( field, "set_notarget" ) &&
-				 !AsciiEqual( field, "set_use_subtitles" ) && !AsciiEqual( field, "set_use_cp_nearest" ) ) {
+				 !AsciiEqual( field, "set_greet_allies" ) && !AsciiEqual( field, "set_use_subtitles" ) &&
+				 !AsciiEqual( field, "set_use_cp_nearest" ) ) {
 				return false;
 			}
 			const bool fleeDefault = AsciiEqual( field, "set_dont_flee" ) && AsciiEqual( text, "default" );
@@ -2494,8 +2525,8 @@ static bool FormatLoopSound( const icarusView_t &script, const icarusInstruction
 		return false;
 	}
 	char path[ 128 ] = { };
-	if ( !AsciiEqual( sample.Text( ), "null" ) &&
-		 ( sound == NULL || !sound( sample.Text( ), instruction.offset, ICARUS_SOUND_DEFAULT, path, context ) ||
+	if ( !AsciiEqual( sample.Text( ), "null" ) && !AsciiEqual( sample.Text( ), "none" ) &&
+		 ( sound == NULL || !sound( sample.Text( ), instruction.offset, ICARUS_SOUND_LOOP, path, context ) ||
 		   !ScriptText( path ) || path[ 0 ] == '\0' ) ) {
 		return false;
 	}
@@ -3314,9 +3345,8 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 	}
 	// Raven FLOAT GET of this actor field reads the same native policy as SET.
 	// Keep it outside the map's user-defined float-variable namespace.
-	if ( AsciiEqual( args[ 2 ].Text( ), "set_use_cp_nearest" ) ||
-		 AsciiEqual( args[ 2 ].Text( ), "set_use_subtitles" ) ) {
-		const char *key = AsciiEqual( args[ 2 ].Text( ), "set_use_subtitles" ) ? "use_subtitles" : "cover_nearest";
+	if ( AsciiEqual( args[ 2 ].Text( ), "set_use_cp_nearest" ) ) {
+		const char *key = "cover_nearest";
 		idStr::snPrintf( line, sizeof( line ), "\tif ( owner.getFloatKey( \"%s\" ) %s %s ) {\n", key,
 						 comparisons[ args[ 3 ].type - TK_GREATER_THAN ], number );
 		return true;
@@ -3867,7 +3897,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			} else if ( nav.literal != NULL ) {
 				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxNavStatus%d = 1;\n", block.offset );
 			} else if ( IsVoiceOnlyTask( script, block ) ) {
-				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxVoiceEnd%d = 0;\n", block.offset );
+				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxVoiceToken%d = 0;\n", block.offset );
 			} else if ( MovementWaitTask( script, block ) ) {
 				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxOrderThread%d = 0;\n", block.offset );
 			} else if ( SingleBodyAnimationTask( script, block ) != NULL ) {
@@ -4054,9 +4084,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\tjkxFrameSerial%d = owner.getKey( \"anim_serial\" );\n",
 								 stem, taskBlock.offset, failureValue, taskBlock.offset );
 			} else if ( voiceOnly ) {
-				idStr::snPrintf( line, sizeof( line ),
-								 "\tjkxVoiceEnd%d = sys.getTime() + icarus_%s_task_%d( owner, 0 );\n", taskBlock.offset,
-								 stem, taskBlock.offset );
+				idStr::snPrintf( line, sizeof( line ), "\tjkxVoiceToken%d = icarus_%s_task_%d( owner, 0 );\n",
+								 taskBlock.offset, stem, taskBlock.offset );
 				// Let the ordinary WAIT path consume both adjacent and delayed joins.
 			} else if ( MovementWaitTask( script, taskBlock ) && !joined && !arena ) {
 				idStr::snPrintf( line, sizeof( line ), "\tjkxOrderThread%d = thread icarus_%s_task_%d( owner, 1 );\n",
@@ -4322,10 +4351,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 									 "\tjkxAnimThread%d = 0;\n",
 									 task->offset, task->offset, task->offset );
 				} else if ( IsVoiceOnlyTask( script, *task ) ) {
-					idStr::snPrintf(
-						line, sizeof( line ),
-						"\tif ( jkxVoiceEnd%d > sys.getTime() ) { sys.wait( jkxVoiceEnd%d - sys.getTime() ); }\n",
-						task->offset, task->offset );
+					idStr::snPrintf( line, sizeof( line ),
+									 "\twhile ( !!owner && owner.jkxVoicePlaying( jkxVoiceToken%d ) ) { "
+									 "sys.waitFrame(); }\n\tjkxVoiceToken%d = 0;\n",
+									 task->offset, task->offset );
 				} else if ( SynchronousTask( script, *task ) || ImmediateModelTask( script, *task ) ||
 							IsDispatchTask( script, *task, blocks, count ) ) {
 					// The group completed during DO. WAIT never issues it again.
@@ -4500,8 +4529,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const bool voice = IsVoiceChannel( channel.Text( ) );
 			const bool				announcer	= AsciiEqual( channel.Text( ), "chan_announcer" );
 			char	   path[ 128 ] = { };
-			const icarusSoundMode_t mode		= announcer ? ICARUS_SOUND_GLOBAL : VoiceSoundMode( channel.Text( ) );
-			if ( script.AcademySource( ) && !taskBody && voice && AsciiEqual( sample.Text( ), "sound/null.wav" ) ) {
+			const icarusSoundMode_t mode		= arena		  ? ICARUS_SOUND_ARENA
+												  : announcer ? ICARUS_SOUND_GLOBAL
+															  : VoiceSoundMode( channel.Text( ) );
+			if ( !arena && script.AcademySource( ) && !taskBody && voice &&
+				 AsciiEqual( sample.Text( ), "sound/null.wav" ) ) {
 				if ( !ScriptWrite( file, "\towner.stopSound( 1, 0 );\n", result ) ) {
 					return false;
 				}
@@ -4518,15 +4550,24 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 				idStr::snPrintf( line, sizeof( line ), "\t// Missing retail voice cue at source byte %d.\n%s",
 								 instruction.offset, taskBody ? "\tif ( !jkxWaitVoice ) { return 0; }\n" : "" );
-			} else if ( voice && taskBody ) {
-				idStr::snPrintf( line, sizeof( line ),
-								 "\tif ( jkxWaitVoice ) { sys.wait( owner.startSoundShader( \"%s\", 1 ) ); } "
-								 "else { return owner.startSoundShader( \"%s\", 1 ); }\n",
-								 path, path );
-			} else if ( voice ) {
-				// Raven CTaskManager::Go advances the sequence while the voice task
-				// is still pending. Only a task join waits for the speaker.
-				idStr::snPrintf( line, sizeof( line ), "\towner.startSoundShader( \"%s\", 1 );\n", path );
+			} else if ( voice || arena ) {
+				// Raven's CTaskManager::Go advances immediately. A group join follows
+				// the issued cue, never a later replacement on the same actor.
+				char call[ 192 ];
+				if ( arena ) {
+					idStr::snPrintf( call, sizeof( call ), "owner.jkxArenaSound( \"%s\", \"%s\" )", path,
+									 channel.Text( ) );
+				} else {
+					idStr::snPrintf( call, sizeof( call ), "owner.jkxVoice( \"%s\", %d )", path, int( mode ) );
+				}
+				if ( voice && taskBody ) {
+					idStr::snPrintf( line, sizeof( line ),
+									 "\tfloat jkxCue%d = %s;\n\tif ( !jkxWaitVoice ) { return jkxCue%d; }\n\twhile ( "
+									 "!!owner && owner.jkxVoicePlaying( jkxCue%d ) ) { sys.waitFrame(); }\n",
+									 instruction.offset, call, instruction.offset, instruction.offset );
+				} else {
+					idStr::snPrintf( line, sizeof( line ), "\t%s;\n", call );
+				}
 			} else {
 				idStr::snPrintf( line, sizeof( line ), "\towner.startSoundShader( \"%s\", 0 );\n", path );
 			}
@@ -4602,7 +4643,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 										: ( instruction.opcode == ID_KILL ? "jkxKill" : "removeNamedTarget" );
 				idStr::snPrintf( line, sizeof( line ), "\towner.%s( \"%s\", \"%s:%d\" );\n", event, member.Text( ),
 								 stem, instruction.offset );
-			} else if ( !FormatPrint( member.Text( ), line ) ) {
+			} else if ( !FormatPrint( member.Text( ), line, arena ) ) {
 				return false;
 			}
 		} else {
@@ -4692,6 +4733,12 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 			 "scriptEvent float jkxRegisterCinematicSkip( string sourceScript );\n"
 			 "scriptEvent float jkxVideoPlay( string name );\n"
 			 "scriptEvent float jkxVideoFade( string direction, float enabled );\n"
+			 "scriptEvent float jkxVoice( string shader, float mode );\n"
+			 "scriptEvent float jkxVoicePlaying( float token );\n"
+			 "scriptEvent float jkxArenaSound( string shader, string channel );\n"
+			 "scriptEvent void jkxArenaPrint( string text );\n"
+			 "scriptEvent void jkxSetInterface( float enabled );\n"
+			 "scriptEvent void jkxSetDisplayText( string field, string value );\n"
 			 "scriptEvent void jkxFreeze( string name, float frozen );\n"
 			 "scriptEvent void jkxTimeScale( float scale );\n"
 			 "scriptEvent float jkxCameraPanTagDirection( string tag, vector direction, float seconds );\n"
@@ -5014,7 +5061,14 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 		}
 		icarusMember_t first;
 		bool		   supported = op.opcode == ID_EOF && !op.memberCount && i == script.Count( ) - 1;
-		if ( op.opcode == ID_SET && ( ReadNavGoal( script, op ) || ReadNavGoalParameter( script, op ) ) ) {
+		if ( op.opcode == ID_PRINT && op.memberCount == 1 && script.ReadMember( op, 0, first ) ) {
+			char line[ 384 ];
+			supported = FormatPrint( first.Text( ), line, true );
+		} else if ( op.opcode == ID_SOUND && op.memberCount == 2 && script.ReadMember( op, 0, first ) ) {
+			icarusMember_t sample;
+			supported = ScriptText( first.Text( ) ) && *first.Text( ) && script.ReadMember( op, 1, sample ) &&
+						ScriptText( sample.Text( ) ) && *sample.Text( );
+		} else if ( op.opcode == ID_SET && ( ReadNavGoal( script, op ) || ReadNavGoalParameter( script, op ) ) ) {
 			supported = true;
 		} else if ( op.opcode == ID_SET && script.ReadMember( op, 0, first ) && first.Text( ) &&
 					( AsciiEqual( first.Text( ), "set_origin" ) || AsciiEqual( first.Text( ), "set_teleport_dest" ) ||
@@ -5045,6 +5099,8 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 								   AsciiEqual( field, "set_anim_lower" ) ) ) {
 				char line[ 384 ];
 				supported = FormatAnimation( script, op, line, false );
+			} else if ( field && AsciiEqual( field, "set_loopsound" ) ) {
+				supported = script.ReadMember( op, 1, value ) && ScriptText( value.Text( ) ) && *value.Text( );
 			} else if ( ServerActorField( field ) ) {
 				char line[ 384 ];
 				supported = FormatActorSet( script, op, field, line, false, true );

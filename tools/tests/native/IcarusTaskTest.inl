@@ -468,3 +468,40 @@ static void TestIcarusFrameJoin( ) {
 		}
 	}
 }
+
+static void TestScriptPresentation( ) {
+	using namespace ravenIcarus;
+	for ( int pass = 0; pass < 3; pass++ ) {
+		unsigned char bytes[ 1024 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+		int			  offset		= AddIcarusRunFixtureText( bytes, 8, ID_PRINT, "!Hello" );
+		const char	 *fields[]		= { "SET_INTERFACE", "SET_GREET_ALLIES", "SET_LOOPSOUND", "SET_LOOPSOUND" };
+		const char	 *values[]		= { "false", "true", "sound/jan.wav", "none" };
+		for ( int i = 0; i < 4; ++i ) {
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+			offset = AddCameraFixtureText( bytes, offset, fields[ i ] );
+			offset = AddCameraFixtureText( bytes, offset, values[ i ] );
+		}
+		icarusTranslation_t	 result;
+		icarusView_t		 view;
+		testFile_t			 file;
+		char				 failure[ 512 ];
+		uint64_t			 work	 = 100000;
+		icarusRunFixture_t	 child	 = { };
+		icarusVoiceFixture_t fixture = { ICARUS_SOUND_LOOP, 0, false };
+		const bool			 arena	 = pass == 2;
+		Check( view.Open( bytes, offset, bspSettings_t( ), pass != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "display", &file, result, failure, work,
+											  LoadIcarusRunFixture, &child, TestIcarusVoiceSample, &fixture, false,
+											  false, arena ),
+			   "Script presentation translation failed" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		Check(
+			fixture.calls == 1 && strstr( script, "owner.jkxLoopSound( \"sound/jk2/jan_cue\"" ) &&
+				strstr( script, "owner.jkxLoopSound( \"\"" ) &&
+				strstr( script, arena ? "owner.jkxArenaPrint( \"!Hello\""
+									  : "owner.jkxSetDisplayText( \"ID_PRINT\", \"!Hello\"" ) &&
+				strstr( script, arena ? "JKX_ICARUS_SERVER_UNSUPPORTED SET_INTERFACE" : "owner.jkxSetInterface( 0 )" ),
+			"Script presentation lost loop or mode dispatch" );
+	}
+}
