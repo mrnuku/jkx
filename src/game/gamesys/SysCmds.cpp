@@ -5942,7 +5942,26 @@ void Cmd_AddBot_f( const idCmdArgs &args ) {
 			return;
 		}
 	}
-	if ( args.Argc() > 3 ) {
+	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+	const bool				 arena	 = variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP;
+	int						 delay	 = 0;
+	int						 team	 = TEAM_NONE;
+	if ( arena && args.Argc( ) > 3 && idStr::Icmp( args.Argv( 3 ), "exact" ) ) {
+		const char *side = args.Argv( 3 );
+		if ( !idStr::Icmp( side, "red" ) ) {
+			team = TEAM_MARINE;
+		} else if ( !idStr::Icmp( side, "blue" ) ) {
+			team = TEAM_STROGG;
+		} else if ( idStr::Icmp( side, "free" ) && idStr::Icmp( side, "auto" ) ) {
+			gameLocal.Printf( "addbot: expected red, blue, free or auto\n" );
+			return;
+		}
+		if ( args.Argc( ) > 5 || ( args.Argc( ) == 5 && !idStr::IsNumeric( args.Argv( 4 ) ) ) ) {
+			gameLocal.Printf( "usage: addbot name skill team [delayMs]\n" );
+			return;
+		}
+		delay = Max( 0, atoi( args.Argv( 4 ) ) );
+	} else if ( args.Argc( ) > 3 ) {
 		if ( idStr::Icmp( args.Argv( 3 ), "exact" ) != 0 || args.Argc() > 4 ) {
 			gameLocal.Printf( "usage: addbot [name] [skill 1-%d] [exact]\n", BOT_SKILL_LEVELS );
 			return;
@@ -5950,7 +5969,7 @@ void Cmd_AddBot_f( const idCmdArgs &args ) {
 		requireExactCharacter = true;
 	}
 
-	botManager.AddBot( name, skill, requireExactCharacter );
+	botManager.AddBot( name, skill, requireExactCharacter, delay, team );
 	jkxMultiplayerPlayer::LoadDeferredAfterAddBot( name );
 }
 

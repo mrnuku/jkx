@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Outcast team and Duel bots now use arena tactics. In either multiplayer game, use `addbot name 3 free 2000` to delay a bot's entry by two seconds, or choose `red` or `blue` for a team. Reconvert bot rosters to pick up personality metadata. Switching to Academy Siege by vote removes existing bots.
+
 - Academy Siege swaps teams after a timed first round. Beat the first team's time or set `g_siegeTeamSwitch 0` for one round. Reinforcements arrive in 20-second waves by default. Set `g_siegeRespawn 0` for individual respawns. Reconvert Siege arenas to include their end targets and class roles before playing.
 
 - In freshly converted Academy Siege arenas, carry objectives to their delivery points, track them on the Classic radar and repair eligible targets as a technician. Reconvert Outcast arenas to pick up authored team protection on breakable objects.

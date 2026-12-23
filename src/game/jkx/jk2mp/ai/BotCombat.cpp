@@ -114,10 +114,9 @@ int jkxBotCombat::BotSelectIdealWeapon( jkxMultiplayerPlayer &self, const idDict
 			continue;
 		}
 		available |= 1 << slot;
-		const int preference =
-			slot == 2 && gameLocal.gameType == GAME_DUEL && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP
-				? 13
-				: profile.GetInt( weights[ slot ] );
+		// In both arena games BotAISetupClient overrides the personality
+		// after loading it for a tournament opponent.
+		const int preference = slot == 2 && gameLocal.gameType == GAME_DUEL ? 13 : profile.GetInt( weights[ slot ] );
 		if ( preference > weight ) {
 			best   = slot;
 			weight = preference;

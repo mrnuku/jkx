@@ -11,6 +11,7 @@
 #include "../../jk3mp/ai/BotTeam.h"
 #include "../../weapon/WeaponThermal.h"
 #include "Bot.h"
+#include "BotFrame.h"
 
 bool jkxBot::UsesRoster( ) {
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
@@ -18,10 +19,14 @@ bool jkxBot::UsesRoster( ) {
 }
 
 bool jkxBot::UsesArenaCommands( ) {
-	if ( gameLocal.gameType == GAME_TDM || gameLocal.gameType == GAME_CTF || gameLocal.gameType == GAME_DUEL ) {
-		return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-	}
-	return UsesRoster( ) && gameLocal.gameType == GAME_DM;
+	const bool arenaMode = gameLocal.gameType == GAME_DM || gameLocal.gameType == GAME_TDM ||
+						   gameLocal.gameType == GAME_CTF || gameLocal.gameType == GAME_DUEL;
+	return jkx::BotCommandFrameMP( gameLocal.GameVariant( ), arenaMode );
+}
+
+bool jkxBot::RespawnAttack( int slot ) {
+	return jkx::BotRespawnAttackMP( gameLocal.GameVariant( ), gameLocal.random.RandomInt( 10 ), gameLocal.time,
+									jkxBotPersonality::ForClient( slot ).ChatTime( ) );
 }
 
 bool jkxBot::UsesRoutes( ) {

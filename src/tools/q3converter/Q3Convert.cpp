@@ -28653,6 +28653,7 @@ static bool ExportBotRoster( const char *base ) {
 		if ( name == "@STOPHERE" ) {
 			break;
 		}
+		BotRosterDefaults( entry, academy );
 		idStr id = name;
 		if ( academy ) {
 			id.Replace( " ", "_" );
@@ -28676,9 +28677,8 @@ static bool ExportBotRoster( const char *base ) {
 		}
 		definitions += va( "entityDef \"%s_bot_%s\" {\n", prefix.c_str( ), id.c_str( ) );
 		if ( academy ) {
-			static const char *const keys[] = { "saber1",		  "saber2",		 "color2",		   "sex",
-												"gender",		  "forcepowers", "char_color_red", "char_color_green",
-												"char_color_blue" };
+			static const char *const keys[] = {
+				"saber1", "saber2", "sex", "forcepowers", "char_color_red", "char_color_green", "char_color_blue" };
 			for ( const char *key : keys ) {
 				if ( entry.FindKey( key ) && !BotField( definitions, key, entry.GetString( key ) ) ) {
 					return false;
@@ -28687,7 +28687,10 @@ static bool ExportBotRoster( const char *base ) {
 		}
 		if ( !BotField( definitions, "bot_name", name ) ||
 			 !BotField( definitions, "bot_model", entry.GetString( "model" ) ) ||
+			 !BotField( definitions, "gender", entry.GetString( "gender" ) ) ||
+			 !BotField( definitions, "personality", entry.GetString( "personality" ) ) ||
 			 !BotField( definitions, "color1", entry.GetString( "color1" ) ) ||
+			 !BotField( definitions, "color2", entry.GetString( "color2" ) ) ||
 			 !BotPersonality( assets, path, definitions ) ) {
 			common->Warning( "jkxQ3Convert: invalid bot personality %s", path.c_str( ) );
 			return false;

@@ -23,6 +23,7 @@
 #define __GAME_MP_BOT_H__
 
 #include "BotFrameProfile.h"
+#include "../jkx/mp/ai/BotAdmission.h"
 
 // rvBot holds a botTraits_t by value and a character pointer, so the contract
 // header has to be complete here rather than forward declared.  Game_local.h
@@ -610,8 +611,13 @@ public:
 
 	// Console entry points.  skillLevel is the optional per-bot override from
 	// "addbot <name> <skill>"; -1 means follow bot_skill.
-	bool					AddBot( const char *name, int skillLevel = -1,
-								bool requireExactCharacter = false );
+	bool AddBot( const char *name, int skillLevel = -1, bool requireExactCharacter = false, int delay = 0,
+				 int team = -1 );
+	bool QueueBegin( int clientNum, const char *botName );
+
+	int RequestedTeam( ) const {
+		return pendingTeam;
+	}
 	bool					RemoveBot( const char *name );
 	void					RemoveAll( void );
 	void					ListBots( bool weaponDetail = false ) const;
@@ -810,6 +816,9 @@ private:
 	// skill has to be parked here for the length of that call.
 	int						pendingSkill;
 	bool					pendingExactCharacter;
+	int						pendingDelay = 0;
+	int						pendingTeam	 = -1;
+	jkx::botSpawnQueue_t	spawnQueue;
 
 	// Who is winning.  idMultiplayerGame::UpdateLeader is declared and never
 	// defined and the lead announcements in CommonRun are written for the local

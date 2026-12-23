@@ -3,10 +3,19 @@
 class jkxBotPersonality {
 public:
 	static jkxBotPersonality &ForClient( int slot );
+	static void FillIdentity( idDict &info, const char *profileName, float skill );
+
+	static constexpr int Handicap( float skill ) {
+		return skill >= 1 && skill < 4 ? ( skill < 2 ? 50 : skill < 3 ? 70 : 90 ) : 0;
+	}
 	static void Reset( int slot );
 	static bool PassLovedOneCheck( int slot, int other );
 	static void BotDeathNotify( int dead, int killer );
 	void UpdateChat( int slot, bool visible );
+
+	int ChatTime( ) const {
+		return chatTime;
+	}
 
 	int AimDivisor( int other ) const {
 		return other == revengeEnemy && revengeHateLevel > 1 ? revengeHateLevel : 1;

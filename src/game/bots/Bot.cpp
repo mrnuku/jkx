@@ -1282,6 +1282,9 @@ every user info update for a bot is topped up here instead.
 */
 void rvBot::FillUserInfo( idDict &info ) {
 	info.Set( "ui_name", name.c_str() );
+	if ( jkxBot::UsesRoster( ) ) {
+		jkxBotPersonality::FillIdentity( info, name.c_str( ), GetEffectiveSkill( ) );
+	}
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		jkxBot::FillUserInfoJK3( name, info );
 	} else if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
@@ -1348,7 +1351,10 @@ void rvBot::FillUserInfo( idDict &info ) {
 			}
 		}
 
-		if ( initialTeamAssignmentPending || teamAssignment < 0 || teamAssignment >= TEAM_MAX ) {
+		if ( botManager.RequestedTeam( ) >= 0 && botManager.RequestedTeam( ) < TEAM_MAX &&
+			 botManager.RequestedTeam( ) == teamAssignment ) {
+			initialTeamAssignmentPending = false;
+		} else if ( initialTeamAssignmentPending || teamAssignment < 0 || teamAssignment >= TEAM_MAX ) {
 			teamAssignment = botManager.BalancedTeamForBot( clientNum, teamAssignmentInstance );
 			initialTeamAssignmentPending = false;
 		} else if ( requestedTeam >= 0 && requestedTeam < TEAM_MAX ) {
@@ -10481,9 +10487,9 @@ void rvBot::Think( usercmd_t &cmd ) {
 		crouchSlideActive = false;
 		surfacingForAir = false;
 		if ( self->health <= 0 ) {
-			// idPlayer::EvaluateControls takes the attack button as a level, not
-			// an edge, so holding it is enough to claim the respawn.
-			cmd.buttons |= BUTTON_ATTACK;
+			if ( !arenaCommands || jkxBot::RespawnAttack( clientNum ) ) {
+				cmd.buttons |= BUTTON_ATTACK;
+			}
 		} else if ( gameLocal.time > nextRejoinTime && !gameLocal.mpGame.IsManagedMatch() ) {
 			// Attack does not rejoin from spectate - it cycles the spectator's
 			// view target.  Say the bot wants to play the way a human leaving
@@ -10772,6 +10778,7 @@ rvBotManager::Init
 ================
 */
 void rvBotManager::Init( void ) {
+	spawnQueue = jkx::botSpawnQueue_t( );
 	for ( int i = 0; i < MAX_CLIENTS; i++ ) {
 		bots[i].Shutdown();
 	}
@@ -10859,6 +10866,7 @@ rvBotManager::OnMapShutdown
 ================
 */
 void rvBotManager::OnMapShutdown( void ) {
+	spawnQueue = jkx::botSpawnQueue_t( );
 	jkxBotRoute::Clear( );
 	navMesh.Clear();
 	navBuilt	= false;
@@ -11834,7 +11842,7 @@ const char *rvBotManager::PickBotName( void ) const {
 rvBotManager::AddBot
 ================
 */
-bool rvBotManager::AddBot( const char *name, int skillLevel, bool requireExactCharacter ) {
+bool rvBotManager::AddBot( const char *name, int skillLevel, bool requireExactCharacter, int delay, int team ) {
 	if ( !gameLocal.isMultiplayer ) {
 		gameLocal.Printf( "addbot: bots are multiplayer only\n" );
 		return false;
@@ -11925,11 +11933,15 @@ bool rvBotManager::AddBot( const char *name, int skillLevel, bool requireExactCh
 	// SpawnPlayer, which is where OnSpawnPlayer registers the bot.  A per-bot
 	// skill has nowhere to travel through that call, so it is parked here for
 	// the length of it.
+	pendingDelay		  = delay;
+	pendingTeam			  = team;
 	pendingSkill = skillLevel;
 	pendingExactCharacter = requireExactCharacter;
 
 	const int clientNum = networkSystem->AllocateClientSlotForBot( botName, maxPlayers );
 
+	pendingDelay		  = 0;
+	pendingTeam			  = TEAM_NONE;
 	pendingSkill = -1;
 	pendingExactCharacter = false;
 
@@ -11943,6 +11955,10 @@ bool rvBotManager::AddBot( const char *name, int skillLevel, bool requireExactCh
 		return false;
 	}
 
+	if ( delay > 0 && !bots[ clientNum ].GetPlayer( ) ) {
+		gameLocal.Printf( "addbot: '%s' reserved client %d for %d ms\n", botName, clientNum, delay );
+		return true;
+	}
 	gameLocal.Printf( "addbot: '%s' joined as client %d at skill %.1f\n",
 					  bots[clientNum].GetName(), clientNum, bots[clientNum].GetEffectiveSkill() );
 
@@ -12251,6 +12267,21 @@ void rvBotManager::ListBots( bool weaponDetail ) const {
 					  navMesh.NumNodes(), navMesh.NumLinks(), navMesh.GetBuildMilliseconds() );
 }
 
+bool rvBotManager::QueueBegin( int clientNum, const char *botName ) {
+	if ( pendingDelay <= 0 || !jkxBot::UsesRoster( ) ) {
+		return false;
+	}
+	if ( !spawnQueue.Add( clientNum, gameLocal.time, pendingDelay ) ) {
+		// Both G_AddBot paths begin immediately on queue overflow.
+		gameLocal.Warning( "Unable to delay bot spawn" );
+		return false;
+	}
+	// The engine broadcasts userinfo as soon as the slot is reserved.
+	// Resolve the same character now, before the player entity exists.
+	OnSpawnPlayer( clientNum, true, botName );
+	return true;
+}
+
 /*
 ================
 rvBotManager::OnSpawnPlayer
@@ -12261,6 +12292,9 @@ void rvBotManager::OnSpawnPlayer( int clientNum, bool isBot, const char *botName
 		return;
 	}
 
+	if ( spawnQueue.Cancel( clientNum ) && isBot ) {
+		return;
+	}
 	if ( isBot ) {
 		// A bot re-begun after a map change never goes through AddBot, so this
 		// is the earliest point the new map's navmesh can be built.
@@ -12270,6 +12304,11 @@ void rvBotManager::OnSpawnPlayer( int clientNum, bool isBot, const char *botName
 			botName = jkxBot::SelectProfile( NULL, bots );
 		}
 		bots[clientNum].Init( clientNum, botName, pendingSkill, pendingExactCharacter );
+		if ( pendingTeam >= 0 && pendingTeam < TEAM_MAX && gameLocal.IsTeamGame( ) ) {
+			bots[ clientNum ].teamAssignment			   = pendingTeam;
+			bots[ clientNum ].teamAssignmentInstance	   = 0;
+			bots[ clientNum ].initialTeamAssignmentPending = false;
+		}
 		return;
 	}
 
@@ -12302,6 +12341,8 @@ void rvBotManager::OnClientDisconnect( int clientNum ) {
 		return;
 	}
 
+	// Do not begin a disconnected bot in the next occupant's slot.
+	spawnQueue.Cancel( clientNum );
 	if ( leaderClientNum == clientNum ) {
 		leaderClientNum = -1;
 	}
@@ -12759,18 +12800,52 @@ void rvBotManager::CheckMinPlayers( void ) {
 		return;
 	}
 	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-	if ( academy ) {
+	const bool outcast = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP;
+	if ( academy || outcast ) {
 		rvGameState		   *state = gameLocal.mpGame.GetGameState( );
 		const mpGameState_t phase = state ? state->GetMPGameState( ) : INACTIVE;
 		if ( !jkx::CheckMinimumPlayersJK3( gameLocal.time, nextMinPlayerCheck, phase == GAMEREVIEW || phase == NEXTGAME,
-										   jkx::SiegeJK3MP( ) ) ) {
+										   academy && jkx::SiegeJK3MP( ) ) ) {
 			return;
 		}
 	}
-	nextMinPlayerCheck = gameLocal.time + ( academy ? jkx::BOT_POPULATION_INTERVAL_JK3 : 2000 );
+	nextMinPlayerCheck = gameLocal.time + ( ( academy || outcast ) ? jkx::BOT_POPULATION_INTERVAL_JK3 : 2000 );
 
 	const int wanted = bot_minPlayers.GetInteger();
 	if ( wanted <= 0 || !bot_enable.GetBool() ) {
+		return;
+	}
+
+	if ( outcast ) {
+		const int  slots  = gameLocal.serverInfo.GetInt( "si_maxPlayers", "16" );
+		const bool teams  = gameLocal.IsTeamGame( );
+		const bool duel	  = gameLocal.gameType == GAME_DUEL;
+		const int  target = jkx::MinimumPlayersJK2( wanted, slots, teams );
+		for ( int side = 0; side < ( teams ? TEAM_MAX : 1 ); side++ ) {
+			// Raven counts only queue entries due this frame, before ClientBegin.
+			int count  = spawnQueue.Due( gameLocal.time );
+			int remove = -1;
+			for ( int slot = 0; slot < gameLocal.numClients; slot++ ) {
+				idEntity *ent = gameLocal.entities[ slot ];
+				if ( !ent || !ent->IsType( idPlayer::Type ) ) {
+					continue;
+				}
+				idPlayer *player = static_cast<idPlayer *>( ent );
+				if ( !duel && ( player->wantSpectate || ( teams && player->team != side ) ) ) {
+					continue;
+				}
+				count++;
+				if ( bots[ slot ].IsActive( ) &&
+					 ( remove < 0 || ( duel && player->spectating && !bots[ remove ].GetPlayer( )->spectating ) ) ) {
+					remove = slot;
+				}
+			}
+			if ( count < target ) {
+				AddBot( NULL, -1, false, 0, teams ? side : TEAM_NONE );
+			} else if ( count > target && remove >= 0 ) {
+				RemoveBotAt( remove );
+			}
+		}
 		return;
 	}
 
@@ -12799,7 +12874,7 @@ void rvBotManager::CheckMinPlayers( void ) {
 	if ( academy ) {
 		// Raven's G_CheckMinimumPlayers counted a human before the first spawn to avoid adding
 		// a bot just to kick it again. Follow OpenJK here and count actual connections.
-		players = connected;
+		players = connected + spawnQueue.Due( gameLocal.time );
 	}
 
 	// Never fill the last public slot on multi-player servers so newcomers do
@@ -13291,6 +13366,12 @@ void rvBotManager::Think( void ) {
 	}
 
 	CheckMinPlayers();
+	for ( const jkx::botSpawnQueue_t::entry_t &entry : spawnQueue.entries ) {
+		if ( entry.deadline && entry.deadline <= gameLocal.time ) {
+			const int slot = entry.slot;
+			gameLocal.ServerClientBegin( slot, true, bots[ slot ].GetName( ) );
+		}
+	}
 	UpdateLeaderChat();
 
 	if ( !gameLocal.usercmds ) {
@@ -13320,9 +13401,28 @@ void rvBotManager::Think( void ) {
 	// player's packet would have landed.
 	usercmd_t *cmds = const_cast<usercmd_t *>( gameLocal.usercmds );
 
+	// BotAIStartFrame finishes all tactical decisions before publishing any
+	// commands. A later slot must not see an earlier bot's new input.
+	const bool arena = jkxBot::UsesArenaCommands( );
+	usercmd_t  commands[ MAX_CLIENTS ];
+	bool	   publish[ MAX_CLIENTS ] = { };
 	for ( int i = 0; i < MAX_CLIENTS; i++ ) {
-		if ( bots[i].IsActive() ) {
-			bots[i].Think( cmds[i] );
+		if ( !bots[ i ].IsActive( ) ) {
+			continue;
+		}
+		if ( !arena ) {
+			bots[ i ].Think( cmds[ i ] );
+		} else if ( bots[ i ].GetPlayer( ) ) {
+			commands[ i ] = cmds[ i ];
+			bots[ i ].Think( commands[ i ] );
+			publish[ i ] = true;
+		}
+	}
+	if ( arena ) {
+		for ( int i = 0; i < MAX_CLIENTS; i++ ) {
+			if ( publish[ i ] ) {
+				cmds[ i ] = commands[ i ];
+			}
 		}
 	}
 
