@@ -410,7 +410,7 @@ Of 1,040 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 2771 explicit mappings · 2657 whole function · 114 partial function · 471 common · 1088 specialized.
 
-10,472 indexed symbols · 119,955 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,472 indexed symbols · 119,956 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
 5611 unchanged | 3189 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
