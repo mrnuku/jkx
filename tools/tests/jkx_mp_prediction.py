@@ -3110,6 +3110,100 @@ def foundations(args, jobs):
                 shutil.copyfile(path, evidence / f"{label}.log")
 
 
+def teleporter_fixture(source, title):
+    # One known approach on Pit's upper walkway. The destination faces down
+    # the lower landing used by the lock and lightning fixtures.
+    fixture = arena(source).replace('"title" "jk2"', f'"title" "{title}"', 1)
+    fixture, removed = re.subn(r'(?m)^\{\n"classname" "info_player_deathmatch"\n"name" "duel_start_1"\n[^}]+\}\n',
+                               "", fixture)
+    if removed != 1 or '"origin" "312 -1128 216"' not in fixture:
+        raise ValueError("Unexpected Pit spawn layout")
+    planes = ((-1, 0, 0, -32), (1, 0, 0, -32), (0, -1, 0, -48), (0, 1, 0, -48),
+              (0, 0, -1, -32), (0, 0, 1, -64))
+    fixture += ('{\n"classname" "world_teleport"\n"name" "portal"\n"model" "portal"\n'
+                '"origin" "312 -1040 216"\n"source_class" "trigger_teleport"\n'
+                '"brush_trigger" "1"\n"spawnflags" "128"\n"source_targetname" "entry"\n'
+                '"source_target" "exit_pad"\n{\nbrushDef3\n{\n')
+    fixture += "".join(
+        f'( {a} {b} {c} {d} ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) "textures/jk2/pit_m9/material"\n'
+        for a, b, c, d in planes)
+    fixture += ('}\n}\n}\n{\n"classname" "info_map_marker"\n"name" "arrival"\n'
+                '"origin" "264 -1088 32"\n"source_targetname" "exit_pad"\n"source_angles" "0 180 0"\n}\n')
+    if title == "jk3":
+        # Entering the same volume arms the server-side target_activate.
+        # FL_INACTIVE gates Touch_Teleport but never hides the client brush.
+        fixture += ('{\n"classname" "trigger_multiple"\n"name" "delay_entry"\n'
+                    '"origin" "312 -1040 216"\n"mins" "-32 -48 -32"\n"maxs" "32 48 64"\n'
+                    '"wait" "-1"\n"delay" "1.5"\n"target" "enable_entry"\n}\n'
+                    '{\n"classname" "siege_target"\n"name" "enable_entry"\n'
+                    '"source_classname" "target_activate"\n"set_active" "1"\n"source_target" "entry"\n}\n')
+    return fixture
+
+
+def check_teleporter(title, authority, local):
+    def samples(data):
+        return [(int(frame), float(z), float(x), float(y)) for frame, z, x, y in re.findall(
+            r"JKX_MOVE client=0 life=\d+ frame=(\d+) replay=0 up=-?\d+ z=(\S+) .*? x=(\S+) y=(\S+) ", data)]
+
+    for role, text in (("server", authority), ("client", local)):
+        departure = f"JKX_TELEPORT side={role} in=0 "
+        if text.count(departure) != 1:
+            raise AssertionError((role, "expected one portal exit pulse"))
+        before, after = text.split(departure)
+        if not re.search(rf"JKX_TELEPORT side={role} in=1 instance=\d+ origin=264 -1088 32\b", after):
+            raise AssertionError((role, "missing arrival at authored destination"))
+        landing = [(frame, x) for frame, z, x, y in samples(after)
+                   if abs(z - 8) < 3 and abs(y + 1088) < 2 and x < 264]
+        if not landing:
+            raise AssertionError((role, "no movement along the lower landing after transfer"))
+        if role == "server":
+            # At 16 ms per command the Academy delay lasts about 94 frames.
+            inside = [frame for frame, z, x, y in samples(before) if z > 180 and y > -1090]
+            if (title == "jk3" and len(inside) < 75) or (title == "jk2" and len(inside) > 3):
+                raise AssertionError((title, "unexpected inactive server dwell", len(inside)))
+
+    predicted = [int(frame) for frame, x, y, z in re.findall(
+        r"JKX_HYPERSPACE frame=(\d+) origin=([-\d.]+) ([-\d.]+) ([-\d.]+)", local)
+        if abs(float(x) - 312) < 2 and float(y) > -1100 and float(z) > 180]
+    if not predicted or (title == "jk3" and max(predicted) - min(predicted) < 60):
+        raise AssertionError((title, "missing predicted brush presentation", predicted))
+    settled = local.partition("R2_SETTLED")[2]
+    if "JKX_HYPERSPACE" in settled or not samples(settled):
+        raise AssertionError("Hyperspace did not clear during continued client play")
+    print(title, "server dwell commands", len(inside), "predicted frames", len(predicted),
+          "last client landing sample", landing[-1], flush=True)
+
+
+def teleport_trial(args, jobs, arena_name):
+    server, authority = launch(args, "server", dict(net_port=28990, net_serverDedicated=1,
+                               si_warmup=1, si_minPlayers=3, si_maxPlayers=4, si_pure=0, bot_minPlayers=0,
+                               g_mapRotation=0, g_mapQueue=0, g_mapPick=0, si_mapCycle=arena_name),
+                               ["+spawnServer", arena_name])
+    jobs.append(server)
+    position_server_console(server, args.x)
+    wait(server, authority, "Server spawned on port 28990", timeout=120)
+    probe = OUT / "client1/jkx/teleport_probe.cfg"
+    probe.parent.mkdir(parents=True, exist_ok=True)
+    with probe.open("x", encoding="ascii") as output:
+        output.write('waitMsec 3500\necho R2_ENTER\nset in_movementProbe _forward\nwaitMsec 200\n'
+                     'set in_movementProbe ""\nwaitMsec 3500\necho R2_SETTLED\nwaitMsec 600\necho R2_DONE\n')
+    try:
+        client, log = launch(args, "client1", dict(net_port=28991, ui_spectate="Play", ui_ready="Not Ready",
+                             r_renderApi="vulkan", com_showFPS=1, com_showLightCount=1, pm_thirdPerson=0,
+                             net_forceLatency=100, net_forceJitter=0, net_forceDrop=0, net_forceSeed=40708,
+                             g_autoExecAfterMapLoad=probe.name, g_autoExecAfterMapLoadDelayMs=500),
+                             ["+connect", "127.0.0.1:28990"])
+        jobs.append(client)
+        wait(client, log, "R2_DONE", timeout=180, server=server)
+        data = log.read_text(errors="replace")
+        for marker in (f"Map: {arena_name}\n", "Renderer API: vulkan", "Vulkan: created swapchain 1280x720"):
+            if marker not in data:
+                raise AssertionError(marker)
+        check_teleporter(args.teleport, authority.read_text(errors="replace"), data.partition("R2_ENTER")[2])
+    finally:
+        probe.unlink(missing_ok=True)
+
+
 def run(args):
     jobs = []
     try:
@@ -3153,14 +3247,17 @@ def run(args):
             arena_name = "jk3/pit_mp_fallers"
         if args.world_movers:
             arena_name = "jk3/pit_mp_movers" if args.academy_contact else "jk2/pit_mp_movers"
+        if args.teleport:
+            arena_name = args.teleport + "/pit_mp_teleport"
         if args.hud_arena:
             if not args.hud or args.compile or arena_name != MAP or not re.fullmatch(r"(?:jk[23]/)?[a-z0-9_]+", args.hud_arena):
                 raise ValueError("A staged arena requires --hud without compilation or fixture geometry")
             arena_name = args.hud_arena if "/" in args.hud_arena else "jk2/" + args.hud_arena
-        elif args.lock or args.hud or three_spawns:
+        elif args.lock or args.hud or three_spawns or args.teleport:
             declarations = RUNTIME / "jkx/def"
             declarations.mkdir(exist_ok=True)
-            (declarations / f"{Path(arena_name).name}.def").write_text(
+            leaf = arena_name.replace("/", "_") if args.teleport else Path(arena_name).name
+            (declarations / f"{leaf}.def").write_text(
                 f'mapDef {arena_name} {{\n"name" "Pit MP"\n"DM" "1"\n"Duel" "1"\n"Tourney" "1"\n}}\n')
         if (args.reconnect or academy_arsenal or args.fanout) and not args.compile:
             fixture_map = RUNTIME / f"jkx/maps/{arena_name}.map"
@@ -3172,7 +3269,11 @@ def run(args):
                             args.binoculars in ("pickup", "selector"), args.sentry, args.academy_pickup, args.academy_stores,
                             args.use_brush, args.fallers, args.world_movers, lightning_fanout=args.fanout,
                             lock_push=args.lock == "push")
-            if args.academy_contact or args.academy_pickup or args.academy_stores:
+            if args.teleport:
+                fixture = teleporter_fixture((directory / "pit.map").read_text(), args.teleport)
+                directory = RUNTIME / f"jkx/maps/{args.teleport}"
+                directory.mkdir(exist_ok=True)
+            elif args.academy_contact or args.academy_pickup or args.academy_stores:
                 directory = RUNTIME / "jkx/maps/jk3"
                 directory.mkdir(exist_ok=True)
                 if academy_arsenal:
@@ -3192,6 +3293,8 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
+        if args.teleport:
+            return teleport_trial(args, jobs, arena_name)
         rank = (2 if args.guard == "mutual" or args.bacta else 0) or args.throw_guard or (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.drain or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server_commands = ["+spawnServer", arena_name]
         if args.private_duel_exit in ("victory", "draw"):
@@ -5725,6 +5828,8 @@ if __name__ == "__main__":
     for option in ("latency", "jitter", "drop"):
         parser.add_argument("--" + option, type=int, default=0)
     scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument("--teleport", choices=("jk2", "jk3"),
+                          help="Predict an inactive-flag portal and verify authoritative arrival on Pit")
     scenario.add_argument("--arena-settings", choices=("jk2/ffa_raven", "jk3/ffa2"),
                           help="Check effective server restrictions before and after a global restart")
     scenario.add_argument("--foundations", choices=("jk2/ffa_raven", "jk3/ffa2"),
