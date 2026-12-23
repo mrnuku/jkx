@@ -1290,3 +1290,12 @@ These runs establish authoritative hit timing and client hull damage. V10 still 
 ### Occupied ground replay
 
 V10 follows d4d789f88 and the unoccupied 4c43048ce checks. The Academy arena server calls ProcessMoveCommandsJK3 after boarding. The predicting pilot enters [PredictMountJK3MP](../../src/game/jkx/jk3mp/vehicle/Seat.cpp "jkxMount::PredictMountJK3MP") only after matching the driver, bind, instance, spawn and life. A remote observer consumes the seat snapshot without driving it. Both routes use the V4 walker and V5 ground commands. The trace_vehicle diagnostic records command time, deadline, accepted speed, yaw and input before physics. Retain the last replay of each command when comparing to the server. A hovering craft can coast even when the requested speed is close to zero. No SP or Outcast path acquired this controller.
+
+Run `tools/tests/jkx_ground_shock_mp.py --occupied` with the staged client and dedicated server. Two muted Vulkan clients used independent prediction profiles at 100 ms forced latency. The pilot requested 100% packet loss for 320 ms around the other client's primary shot. Both clients observed 35 hull damage on each vehicle. Only the pilot ran local ground commands. Release game_x64.dll SHA-256 matched the linked module at `2FEAE75B84E0BD61E5D38A1F8A94C749EC1B94B11D9D2669C40FD7D0C5EF262B`.
+
+| Vehicle | Shock interval (ms) | Exact shocked ticks | Exact recovered ticks | Authority |
+|---|---|---:|---:|---|
+| Walker | 44960–48908 | 207/208 | 85/86 | Speed capped at 175, recovered to 350. Held fire produced its first laser at 48912. |
+| Swoop | 44992–48992 | 211/212 | 23/24 | Impact extended 48691 to the four-second cap. Speed request settled at 0.3122 with yaw disruption and exceeded 438 after expiry. |
+
+These are last-replay comparisons of forward commands by simulation time, including buttons, deadline, speed and yaw. Walker trigger onset, both input releases and the first swoop steering step each differed for one tick. The check rejects consecutive divergent ticks. The swoop recording used a shorter forward hold than the final fixture. These runs do not establish equal physical transforms, exact network loss timing, occupied charged shots or pause recovery.
