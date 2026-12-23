@@ -5188,3 +5188,5 @@ Remote guard tests retain the emitter index across active blade samples and choo
 See [G0 arena respawn and combat settings](jkx-systems-source-inventory.md#g0-arena-respawn-and-combat-settings) for dead input delivery, duel eligibility, falls and Academy wound timing.
 
 See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-campaign-channel-and-mode-settings) for split requests, combat gates and unchanged arena paths.
+
+Predicted saber movement and view angles reject samples from an earlier arena. See [R2 arena command ownership](jkx-network-source-inventory.md#r2-arena-command-ownership).

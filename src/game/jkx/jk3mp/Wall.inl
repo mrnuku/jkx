@@ -141,7 +141,7 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 	}
 	const int		  rank = ForceRank( "force_jump_level" );
 	const rollGait_t &gait = rollGaits[ gameLocal.framenum % 256 ];
-	if ( gait.frame != gameLocal.framenum || gait.life != predicted.life ) {
+	if ( !OwnsCommandMP( gait, gameLocal.framenum ) ) {
 		return false;
 	}
 	const bool saber = weapon && weapon->IsType( jkxWeaponSaber::Type );

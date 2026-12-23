@@ -676,7 +676,7 @@ private:
 		jkx::saberMoveName_t launchMove		= jkx::LS_NONE;
 		jkx::itemPressMP_t	itemPress;
 		int					forceSelection = -1;
-		int					forceInstance  = -1;
+		int					 arena			= -1;
 		bool				needRelease	   = false;
 		float				jumpCharge	   = 0.0f;
 		int					jumpAddTime	   = 0;
@@ -697,6 +697,7 @@ private:
 	};
 
 	rollGait_t rollGaits[ 256 ];
+	bool OwnsCommandMP( const rollGait_t &sample, int frame ) const;
 	jkx::saberSpeedMP_t snapshotSaberSpeed;
 	bool UpdateRoll( jkx::speedMP_t &movement );
 	bool TryRoll( const idPhysics_Player &physics, const usercmd_t &cmd, float delta );

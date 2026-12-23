@@ -246,7 +246,7 @@ void jkxMultiplayerPlayer::SaberAnglesMP( const idAngles &previous ) {
 	int							  remaining = moves.EndTime( ) - gameLocal.time;
 	if ( gameLocal.isClient && !gameLocal.isNewFrame ) {
 		const rollGait_t		 &gait = rollGaits[ gameLocal.framenum % 256 ];
-		const bool				  same = gait.frame == gameLocal.framenum && gait.life == predicted.life;
+		const bool				  same = OwnsCommandMP( gait, gameLocal.framenum );
 		const jkx::saberSpeedMP_t held = jkx::ReplaySaberSpeedMP(
 			gameLocal.time, processedCommandTime, predicted.rejected.attack, same, snapshotSaberSpeed, gait.saber );
 		move	  = held.move;

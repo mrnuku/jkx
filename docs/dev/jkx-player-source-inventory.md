@@ -2450,3 +2450,5 @@ See [G0 arena respawn and combat settings](jkx-systems-source-inventory.md#g0-ar
 See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-campaign-channel-and-mode-settings) for split requests, combat gates and unchanged arena paths.
 
 Arena nickname suffixes respect byte and display bounds. Campaign identities retain local validation. See [R0 admission](jkx-network-source-inventory.md#r0-reconnect-and-retained-names).
+
+Gait, launch and roll history now require matching instance, frame and lifetime. See [R2 arena command ownership](jkx-network-source-inventory.md#r2-arena-command-ownership).

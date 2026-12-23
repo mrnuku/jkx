@@ -856,3 +856,5 @@ See [G2 campaign segment sampling](jkx-systems-source-inventory.md#g2-campaign-s
 Incoming damage direction includes pending airborne gravity. The existing hit and accuracy owners remain authoritative. See [G2 impact time and remote rest](jkx-systems-source-inventory.md#g2-impact-time-and-remote-rest).
 
 See [limb sampling](jkx-systems-source-inventory.md#g2-campaign-objects-and-observer-dependency) for gravity changes after dismemberment, rethrow and rebound.
+
+Arena corrections reject stale local movement while retaining server attack poses. See [R2 arena command ownership](jkx-network-source-inventory.md#r2-arena-command-ownership).
