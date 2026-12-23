@@ -32,7 +32,12 @@ STUBS = r'''
 #include "game/mp/MatchPhase.h"
 #include "game/jkx/GameVariant.h"
 #include "game/jkx/jk3mp/PowerDuel.h"
+#include "game/jkx/jk3mp/DuelSettings.h"
 #include "game/mp/GameTypeIds.h"
+namespace jkx {
+struct { bool GetBool() const { return false; } } g_allowHighPingDuelist;
+}
+struct Network { int ServerGetClientPing(int) const { return 50; } } networkValue, *networkSystem = &networkValue;
 static unsigned arrayAllocations = 0;
 void *operator new[](std::size_t size) {
     ++arrayAllocations;
@@ -443,6 +448,11 @@ static void PowerDuelAdmission() {
     state.Run();
     CHECK(state.GetContender(0) == 1 && state.GetContender(1) == 0 && state.GetContender(2) == 2);
     CHECK(state.GetQueueFront() == 3 && !state.AllowRespawn(&players[3]));
+    gameLocal.mpGame.playerState[0].fragCount = 8;
+    gameLocal.mpGame.playerState[2].fragCount = 3;
+    gameLocal.mpGame.UpdatePlayerRanks();
+    CHECK(players[1].GetRank() == 0 && players[0].GetRank() == 1 && players[2].GetRank() == 2);
+    gameLocal.mpGame.playerState[0].fragCount = gameLocal.mpGame.playerState[2].fragCount = 0;
     idBitMsg valid; state.PackState(valid); CHECK(valid.bytes.size() == 19);
     for (int bad : {0, 1, MAX_CLIENTS}) {
         idBitMsg malformed = valid;

@@ -101,6 +101,7 @@
 #include "jkx/ai/Stormtrooper.h"
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/mp/Spectator.h"
+#include "jkx/mp/ArenaCamera.h"
 #include "jkx/mp/ClientSound.inl"
 #include "jkx/ai/GroundDroid.h"
 #include "jkx/ai/ImperialProbe.h"
@@ -4246,24 +4247,35 @@ void idPlayer::RevokeWarmupArsenal( void ) {
 	}
 }
 
-void idPlayer::ServerSpectate( bool spectate ) {
+void idPlayer::ServerSpectate( bool spectate, bool review ) {
 	assert( !gameLocal.isClient );
 
 	if ( spectating != spectate ) {
 		// if we select spectating on the client 
 		// mekberg: drop and clear powerups from the player.
-		DropPowerups();
+		if ( !review ) {
+			DropPowerups( );
+		}
 		ClearPowerUps();
  		Spectate( spectate );
 		gameLocal.mpGame.GetGameState()->Spectate( this );
    		if ( spectate ) {
 			rvStatManager::ResetKillStreak( entityNumber );
-  			SetSpectateOrigin( );
- 		} 
+			if ( !review ) {
+				SetSpectateOrigin( );
+			}
+		}
 	}
 	if ( !spectate ) {
 		SpawnFromSpawnSpot( );
 	}
+}
+
+static bool ArenaFollowIntermissionMP( );
+
+static bool ReviewCameraMP( const idPlayer &player ) {
+	return player.spectating && player.IsType( jkxMultiplayerPlayer::Type ) && !player.IsFakeClient( ) &&
+		   ArenaFollowIntermissionMP( ) && gameLocal.mpGame.ArenaIntermissionMP( );
 }
 
 static bool FindIntermissionPointMP( idPlayer &player, idVec3 &origin, idAngles &angles ) {
@@ -4271,6 +4283,10 @@ static bool FindIntermissionPointMP( idPlayer &player, idVec3 &origin, idAngles 
 		return false;
 	}
 	const idDict &world = gameLocal.world->spawnArgs;
+	if ( ReviewCameraMP( player ) && world.GetVector( "intermissionOrigin", "0 0 0", origin ) ) {
+		angles = world.GetAngles( "intermissionAngles" );
+		return true;
+	}
 	if ( world.GetVector( "spectator_origin", "0 0 0", origin ) ) {
 		angles			= world.GetAngles( "spectator_angles" );
 		const int count = jkx::SpectatorTargetCount( world.GetInt( "spectator_target_count" ) );
@@ -4307,6 +4323,41 @@ static bool FindIntermissionPointMP( idPlayer &player, idVec3 &origin, idAngles 
 	origin.z += 9.0f;
 	angles = spot->GetAxis( ).ToAngles( );
 	return true;
+}
+
+void idPlayer::EnterIntermissionMP( bool firstCamera ) {
+	assert( gameLocal.isServer && gameLocal.isMultiplayer );
+	// OpenJK also detaches the pilot before applying the fixed camera. Otherwise
+	// the next seat update binds the spectator back to the departing vehicle.
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && IsInVehicle( ) ) {
+		ExitVehicle( true );
+	}
+	ServerSpectate( true, true );
+	spectator			   = entityNumber;
+	spectatorFollowSlot	   = -1;
+	spectatorFollowSpawnId = 0;
+	spectatorAutoFollow	   = MP_AUTOTRACK_OFF;
+	spectatorAutoTrack.Reset( );
+	spawnArgs.Delete( "followRank" );
+	physicsObj.SetLinearVelocity( vec3_origin );
+	physicsObj.SetContents( 0 );
+	physicsObj.SetMovementType( PM_FREEZE );
+	// Both releases choose once in BeginIntermission, including the random
+	// target. Retain the same level pose for clients arriving during review.
+	idDict &world = gameLocal.world->spawnArgs;
+	if ( firstCamera || !world.FindKey( "intermissionOrigin" ) ) {
+		world.Delete( "intermissionOrigin" );
+		SetSpectateOrigin( );
+		world.SetVector( "intermissionOrigin", physicsObj.GetOrigin( ) );
+		world.SetAngles( "intermissionAngles", viewAngles );
+	} else {
+		SetOrigin( world.GetVector( "intermissionOrigin" ) );
+		SetViewAngles( world.GetAngles( "intermissionAngles" ) );
+	}
+	spawnAnglesSet = true;
+	if ( !CommandHasTrackedAim( usercmd ) ) {
+		SetDeltaViewAngles( viewAngles );
+	}
 }
 
 /*
@@ -4379,7 +4430,8 @@ void idPlayer::SpawnFromSpawnSpot( void ) {
 		 IsType( jkxMultiplayerPlayer::Type ) ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->CheckForceTeamJK3MP( );
 	}
-	if ( !( wantSpectate && FindIntermissionPointMP( *this, spawn_origin, spawn_angles ) ) &&
+	if ( !( ( wantSpectate || ReviewCameraMP( *this ) ) &&
+			FindIntermissionPointMP( *this, spawn_origin, spawn_angles ) ) &&
 		 !SelectSpawnPoint( spawn_origin, spawn_angles ) ) {
 		forceRespawn = true;
 		return;
@@ -4501,7 +4553,7 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 // RAVEN END
 	} else {
 		spec_origin = spawn_origin;
-		if ( !wantSpectate || !ArenaSpectatorMP( *this ) ) {
+		if ( !( wantSpectate || ReviewCameraMP( *this ) ) || !ArenaSpectatorMP( *this ) ) {
 			spec_origin[ 2 ] += MovementHullHeight( false );
 			spec_origin[ 2 ] += SPECTATE_RAISE;
 		}
@@ -10562,7 +10614,7 @@ void idPlayer::ServerSpectatorFollow( int operation, int targetSlot, int targetS
 		( operation == SPECTATOR_FOLLOW_CASTER && ( ( targetSlot != 0 && targetSlot != 1 ) || targetSpawnId != 0 ) ) ) {
 		return;
 	}
-	if ( operation <= SPECTATOR_FOLLOW_PLAYER && ArenaFollowIntermissionMP( ) ) {
+	if ( ArenaFollowIntermissionMP( ) ) {
 		return;
 	}
 	// Rate-limit rejected requests as well as successful camera changes.
@@ -10771,7 +10823,7 @@ void idPlayer::UpdateSpectating( void ) {
 	assert( !gameLocal.isClient || IsFakeClient() );
 	assert( IsHidden() );
 	idPlayer *player;
-	if ( !gameLocal.isMultiplayer ) {
+	if ( !gameLocal.isMultiplayer || ReviewCameraMP( *this ) ) {
 		return;
 	}
 	const int rank = ArenaFollowMP( ) ? spawnArgs.GetInt( "followRank" ) : 0;
@@ -12388,6 +12440,16 @@ idPlayer::UpdateViewAngles
 ================
 */
 void idPlayer::UpdateViewAngles( void ) {
+	if ( ReviewCameraMP( *this ) && !CommandHasTrackedAim( usercmd ) ) {
+		// PM_INTERMISSION has no view input. With zero command rotation the
+		// normal replicated command delta carries the camera's full angles.
+		if ( gameLocal.isClient ) {
+			viewAngles = deltaViewAngles;
+		} else {
+			SetDeltaViewAngles( viewAngles );
+		}
+		return;
+	}
 	if ( !gameLocal.isClient && spawnArgs.FindKey( "monsterHolder" ) && jkx::CapturedJK3( *this ) &&
 		 !privateCameraView && GetBindMaster( ) &&
 		 idStr::Icmp( GetBindMaster( )->spawnArgs.GetString( "npc_class" ), "sand_creature" ) ) {
@@ -13912,6 +13974,9 @@ idPlayer::PerformImpulse
 ==============
 */
 void idPlayer::PerformImpulse( int impulse, bool consoleRequest ) {
+	if ( ReviewCameraMP( *this ) ) {
+		return;
+	}
 	if ( jkx::CapturedJK3( *this ) || spawnArgs.GetInt( "monsterReleaseEnd" ) > gameLocal.time ) {
 		return;
 	}
@@ -14952,13 +15017,17 @@ void idPlayer::Move( void ) {
 	}
 	physicsObj.SetMaxJumpHeight( jumpHeight );
 
-	if ( noclip ) {
+	if ( ReviewCameraMP( *this ) ) {
+		physicsObj.SetContents( 0 );
+		physicsObj.SetMovementType( PM_FREEZE );
+	} else if ( noclip ) {
 		physicsObj.SetContents( 0 );
 		physicsObj.SetMovementType( PM_NOCLIP );
-	} else if ( spectating || ( gameLocal.isClient && gameLocal.GetLocalPlayer() && gameLocal.GetLocalPlayer()->GetInstance() != instance ) ) {
+	} else if ( spectating || ( gameLocal.isClient && gameLocal.GetLocalPlayer( ) &&
+								gameLocal.GetLocalPlayer( )->GetInstance( ) != instance ) ) {
 		physicsObj.SetContents( 0 );
 		physicsObj.SetMovementType( PM_SPECTATOR );
-	} else if ( gameLocal.isMultiplayer && gameLocal.mpGame.ArenaCampaignLocksPlayers() ) {
+	} else if ( gameLocal.isMultiplayer && gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
 		physicsObj.SetContents( health <= 0 ? corpseContents
 											: CONTENTS_BODY | ( use_combat_bbox ? CONTENTS_SOLID : 0 ) );
 		// PM_FREEZE returns from MovePlayer before gravity and before the ground
@@ -15925,6 +15994,9 @@ void idPlayer::Think( void ) {
 	usercmd.buttons &= ~buttonMask;
 	ApplyWeaponWheelInputMask();
 	ApplyTestInput();
+	if ( ReviewCameraMP( *this ) ) {
+		jkx::IntermissionInputMP( usercmd, BUTTON_SCORES, CommandHasTrackedAim( usercmd ) );
+	}
 	if ( gameLocal.inCinematic && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && gameLocal.GetCamera( ) &&
 		 gameLocal.GetCamera( )->spawnArgs.GetBool( "ref_tag" ) ) {
 		// Sample before the script lock suppresses the gameplay buttons.
@@ -16453,7 +16525,7 @@ void idPlayer::Think( void ) {
 		if ( !noclip && !spectating &&
 			 ( ( health > 0 && !IsHidden( ) ) || ( health <= 0 && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) ) ) {
 			TouchTriggersLerped( triggerOrigin );
-		} else if ( spectating && !noclip ) {
+		} else if ( spectating && !noclip && !ReviewCameraMP( *this ) ) {
 			TouchTriggers( &idTrigger_Multi::GetClassType() );
 			if ( gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET ) {
 				TouchTriggers( &jkxTeleporter::GetClassType( ) );
@@ -17136,13 +17208,9 @@ void idPlayer::Kill( bool delayRespawn, bool nodamage ) {
 			ServerSpectate( true );
 			forceRespawn = true;
 		} else {
-			rvVehicle *ride = vehicleController.GetVehicle( );
-			if ( gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type ) &&
-				 ( jkx::DuelOpponentMP( *this ) >= 0 ||
-				   ( GetGameTitle( ) == jkx::GAME_JK3 && ride && ride->IsType( jkxMount::Type ) ) ) ) {
-				// Cmd_Kill_f and Academy G_Kill go straight to player_die.
-				// A private duel filters self damage and a hidden pilot has
-				// damage disabled until the seat releases its occupant.
+			if ( gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type ) ) {
+				// Both Cmd_Kill_f implementations enter player_die directly,
+				// including during spawn protection and private duels.
 				if ( gameLocal.isClient ) {
 					return;
 				}
@@ -22734,6 +22802,9 @@ void idPlayer::LocalClientPredictionThink( void ) {
 	ApplyQuickChatInputMask();
 	MonsterInputJK3( *this, usercmd );
 
+	if ( ReviewCameraMP( *this ) ) {
+		jkx::IntermissionInputMP( usercmd, BUTTON_SCORES, CommandHasTrackedAim( usercmd ) );
+	}
 	if ( pfl.dead && !spectating && gameLocal.isNewFrame && IsLocalClient( ) && IsType( jkxMultiplayerPlayer::Type ) ) {
 		const bool down = ( usercmd.flags & UCF_USE_ITEM ) != 0;
 		if ( down != static_cast<jkxMultiplayerPlayer *>( this )->RespawnItemHeldMP( ) ) {
@@ -22845,7 +22916,7 @@ void idPlayer::LocalClientPredictionThink( void ) {
  		Move();
 		ReportVRRoomScaleWalk();
 
-		if ( remotePose.following ) {
+		if ( remotePose.following || ReviewCameraMP( *this ) ) {
 			// A spectator cannot predict a second teleport or pickup for the
 			// player being watched. The next snapshot owns that transition.
 			PredictionErrorDecay( );

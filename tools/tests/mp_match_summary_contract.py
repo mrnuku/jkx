@@ -108,6 +108,8 @@ struct idPlayer : idEntity {
     const idDict *GetUserInfo() const { return &userInfo; }
 };
 struct rvDuelGameState {
+    static bool PowerDuel() { return false; }
+    int GetContender(int seat) const { return seat; }
     static int GetClassType() { return 2; }
     bool IsType(int type) const { return type == GetClassType(); }
     bool IsContender(int slot) const { return slot < 2; }

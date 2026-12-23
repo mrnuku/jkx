@@ -2,6 +2,8 @@
 
 ## Campaign movement and multiplayer
 
+- Casual arena matches now use the original intermission camera and wait for player readiness. Press fire or use an item to request the next game. Automatic rotation keeps Academy Siege separate from Team FFA.
+
 - Reconvert arenas to pick up original start flags, player restrictions and spawn triggers. Casual multiplayer now supports team requests and automatic side selection. Academy servers can enable Jedi versus Mercenary kits with `g_jediVmerc 1`.
 
 - Newly converted multiplayer arenas use the original spectator camera when available. In casual matches, use `follow <player>` to switch to spectating and `follow` to return to free flight.

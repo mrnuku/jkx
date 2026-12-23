@@ -1614,6 +1614,12 @@ void Cmd_Kill_f( const idCmdArgs &args ) {
 			outMsg.WriteByte( GAME_RELIABLE_MESSAGE_KILL );
 			networkSystem->ClientSendReliableMessage( outMsg );
 		} else {
+			idPlayer *local = gameLocal.GetLocalPlayer( );
+			if ( args.Argc( ) == 1 && local && local->IsType( jkxMultiplayerPlayer::Type ) &&
+				 !local->IsFakeClient( ) ) {
+				gameLocal.mpGame.WantKilled( local->entityNumber );
+				return;
+			}
 			player = gameLocal.GetClientByCmdArgs( args );
 			if ( !player ) {
 				gameLocal.Printf( "kill <client nickname> or kill <client index>\n" );

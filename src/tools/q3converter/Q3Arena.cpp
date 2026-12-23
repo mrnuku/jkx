@@ -29,7 +29,7 @@ bool ReadDecimal( idLexer &lexer, idStr &number ) {
 }
 }
 
-bool ReadArena( const char *text, int length, const char *stem, arena_t &arena ) {
+bool ReadArena( const char *text, int length, const char *stem, bool academy, arena_t &arena ) {
 	idLexer lexer( arenaLexerFlags );
 	if ( length <= 0 || memchr( text, 0, length ) || !lexer.LoadMemory( text, length, "arena" ) ) {
 		return false;
@@ -69,21 +69,15 @@ bool ReadArena( const char *text, int length, const char *stem, arena_t &arena )
 		}
 		arena.arenaOrder = order;
 		arena.longName = name;
-		idLexer modes( arenaLexerFlags );
-		if ( !modes.LoadMemory( type.c_str( ), type.Length( ), "arena type" ) ) {
-			return false;
-		}
-		idToken mode;
-		while ( modes.ReadToken( &mode ) ) {
-			arena.deathmatch |= !mode.Icmp( "ffa" );
-			arena.duel |= !mode.Icmp( "duel" );
-			arena.team |= !mode.Icmp( "team" );
-			arena.ctf |= !mode.Icmp( "ctf" );
-			arena.siege |= !mode.Icmp( "siege" );
-		}
-		if ( modes.HadError( ) ) {
-			return false;
-		}
+		// G_GetMapTypeBits searches the type string, so "powerduel" also
+		// admits Duel. An absent type defaults to FFA alone. Explicit FFA
+		// admits team play too. OpenJK also accepts a standalone team tag.
+		const bool ffa	 = type.Find( "ffa" ) >= 0;
+		arena.deathmatch = type.IsEmpty( ) || ffa;
+		arena.team		 = ffa || ( academy && type.Find( "team" ) >= 0 );
+		arena.duel		 = type.Find( "duel" ) >= 0;
+		arena.ctf		 = type.Find( "ctf" ) >= 0;
+		arena.siege		 = academy && type.Find( "siege" ) >= 0;
 	}
 	return !lexer.HadError( );
 }

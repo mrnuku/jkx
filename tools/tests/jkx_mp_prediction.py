@@ -2035,7 +2035,13 @@ def academy_duel_series(jobs, clients, log):
             actions.append("waitMsec 1500")
             if slot == challenger:
                 actions.append("forfeit")
-            actions.extend(("waitMsec 2400", "openq4_reportMPState", "waitMsec 11000", "openq4_reportMPState"))
+            actions.extend(("waitMsec 2400", "openq4_reportMPState"))
+            # The first bout rotates automatically. A completed series waits
+            # for a fresh ready edge from the players still on the server.
+            if challenger == 2:
+                actions.extend(("set in_presentationViewProbeAttack 1", "waitMsec 160",
+                                "set in_presentationViewProbeAttack 0"))
+            actions.extend(("waitMsec 11000", "openq4_reportMPState"))
         actions.append("echo DUEL_SERIES_END")
         (path.parent.parent / "duel_action.cfg").write_text("\n".join(actions) + "\n")
     for job, path in zip(jobs[1:], clients, strict=True):

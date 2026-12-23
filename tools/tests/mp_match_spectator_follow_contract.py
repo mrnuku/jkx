@@ -36,6 +36,7 @@ struct Common {
 } commonValue;
 Common *common=&commonValue;
 struct Bots {bool bots[MAX_CLIENTS]={};bool IsBot(int slot)const{return slot>=0&&slot<MAX_CLIENTS&&bots[slot];}}botManager;
+struct jkxMultiplayerPlayer { enum { Type = 1 }; };
 struct idEntity {bool player=true;int spawnId=1;bool IsType(int)const{return player;}};
 class idPlayer:public idEntity {
 public:
@@ -82,6 +83,8 @@ struct Multiplayer {
     Multiplayer(){policy.Clear();recipient.Clear();}
     bool IsInGame(int slot)const{return slot>=0&&slot<MAX_CLIENTS&&ingame[slot];}
     bool CanSpectatorFollow(int observer,int target)const;
+    bool arenaReview=true;
+    bool ArenaIntermissionMP()const{return arenaReview;}
     bool allowEntry=true;
     bool EnterArenaFollow(idPlayer *p){return p->spectating=allowEntry;}
     // The grant itself is MatchSession state, exercised by mp_spectator_casting_contract.py.
@@ -367,6 +370,13 @@ int main(){
         Tick();Cmd_Follow_f({"follownext"});assert(!observer.spectating);
         gameLocal.mpGame.allowEntry=true;
         gameLocal.mpGame.state.phase=GAMEREVIEW;
+        observer.spectating=true;
+        assert(ReviewCameraMP(observer));
+        gameLocal.mpGame.arenaReview=false;
+        assert(!ReviewCameraMP(observer));
+        gameLocal.mpGame.arenaReview=true;
+        observer.spectating=false;
+        assert(!ReviewCameraMP(observer));
         Tick();Cmd_Follow_f({"follow","1"});assert(!observer.spectating);
         gameLocal.mpGame.state.phase=GAMEON;
         Tick();Cmd_Follow_f({"follow","1"});assert(observer.spectating&&observer.spectator==1);
@@ -427,6 +437,7 @@ def main() -> None:
     signatures = (
         "static bool ArenaFollowMP( )",
         "static bool ArenaFollowIntermissionMP( )",
+        "static bool ReviewCameraMP( const idPlayer &player )",
         "static bool ArenaFollowEntryMP( int operation )",
         "static idPlayer *SpectatorFollowClient( int slot )",
         "static idPlayer *RankedFollowMP( const idPlayer &observer, int rank )",
@@ -439,7 +450,7 @@ def main() -> None:
         "void idPlayer::NoteSpectatorAutoFollowKill( int attackerSlot, int victimSlot )",
         "void idPlayer::UpdateSpectating( void )",
     )
-    extracted = "\n".join(signature + " {" + function_body(player, signature) + "}\n" for signature in signatures)
+    extracted = "\n".join(signature + " {" + function_body(player, signature + " {") + "}\n" for signature in signatures)
     extracted += "bool idPlayer::ReceiveFollow(const idBitMsg &msg) {" + function_body(player, "case EVENT_SPECTATOR_FOLLOW:") + "}\n"
     extracted += "static void Cmd_Follow_f(const idCmdArgs &args) {" + function_body(commands, "static void Cmd_Follow_f(") + "}\n"
     extracted += "static void Cmd_Caster_f(const idCmdArgs &args) {" + function_body(commands, "static void Cmd_Caster_f(") + "}\n"

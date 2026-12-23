@@ -1190,7 +1190,8 @@ public:
 
 	// server side work for in/out of spectate. takes care of spawning it into the world as well
 	void					RevokeWarmupArsenal( void );
-	void					ServerSpectate( bool spectate );
+	void ServerSpectate( bool spectate, bool review = false );
+	void EnterIntermissionMP( bool firstCamera );
 
 	// for very specific usage. != GetPhysics()
 	idPhysics				*GetPlayerPhysics( void );

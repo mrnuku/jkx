@@ -1671,14 +1671,14 @@ static idCVar g_privateDuel( "g_privateDuel", "1", CVAR_GAME | CVAR_BOOL | CVAR_
 #include "PrivateDuel.inl"
 
 bool jkxMultiplayerPlayer::AllowKillCommandMP( ) const {
-	if ( spectating || health <= 0 ) {
+	const mpGameState_t state =
+		gameLocal.mpGame.GetGameState( ) ? gameLocal.mpGame.GetGameState( )->GetMPGameState( ) : INACTIVE;
+	if ( spectating || wantSpectate || health <= 0 || state == GAMEREVIEW || state == NEXTGAME ) {
 		return false;
 	}
 	if ( gameLocal.gameType != GAME_DUEL && gameLocal.gameType != GAME_TOURNEY ) {
 		return true;
 	}
-	const mpGameState_t state =
-		gameLocal.mpGame.GetGameState( ) ? gameLocal.mpGame.GetGameState( )->GetMPGameState( ) : INACTIVE;
 	int playing = 0;
 	for ( int i = 0; i < gameLocal.numClients; ++i ) {
 		idPlayer *player = gameLocal.GetClientByNum( i );

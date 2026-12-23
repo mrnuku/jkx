@@ -166,10 +166,11 @@ protected:
 	unsigned int warmupRevisionJK2MP = 0;
 
 	int				fragLimitTimeout;
+	bool CheckExitRulesMP( );
 
-// openQ4: replicated with the base header, so they must also appear in
-// operator==, operator!= and operator= or SendState's delta early-out will
-// silently never ship them.
+	// openQ4: replicated with the base header, so they must also appear in
+	// operator==, operator!= and operator= or SendState's delta early-out will
+	// silently never ship them.
 	int				overtimeCount;
 	int				overtimeAccumulatedMsec;
 	int				overtimeStartTime;

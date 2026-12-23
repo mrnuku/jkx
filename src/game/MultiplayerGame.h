@@ -778,8 +778,9 @@ public:
 	// intermissions). A player asks with a fresh fire press or the summary
 	// card's Next Game; the review ends when every player has asked, or a
 	// little after the first did, never before a short grace.
-	void			ResetReviewAdvance( void );
-	int				ServerReviewAdvanceTime( int deadline );
+	void ResetReviewAdvance( bool arena = false );
+	bool ArenaIntermissionMP( ) const;
+	int ServerReviewAdvanceTime( int deadline, bool nextRound );
 	void			ServerMarkReviewReady( int clientNum );
 	static void		SendReviewAdvance( void );
 	bool			LocalReviewAdvanceSent( void ) const { return localReviewAdvanceSent; }
@@ -1718,6 +1719,7 @@ private:
 	// from the match, when the review began and when the first player asked.
 	bool			reviewAdvanceReady[ MAX_CLIENTS ];
 	bool			reviewAdvanceHeld[ MAX_CLIENTS ];
+	bool			reviewItemHeld = false;
 	int				reviewAdvanceStartTime;
 	int				reviewAdvanceFirstTime;
 	bool			localReviewAdvanceSent;

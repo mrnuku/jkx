@@ -3,9 +3,9 @@
 #include "../mp/Player.h"
 
 namespace jkx {
-static idCVar duel_fraglimit( "duel_fraglimit", "10", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESET,
-							  "Academy Duel wins before changing maps (zero disables the limit)", 0,
-							  MP_PLAYER_MAXWINS );
+static idCVar duel_fraglimit( "duel_fraglimit", "10",
+							  CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESET,
+							  "Duel wins before changing maps (zero disables the limit)", 0, MP_PLAYER_MAXWINS );
 
 static idCVar si_powerDuel( "si_powerDuel", "0", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO,
 							"Academy casual Duel with one player against two" );
@@ -24,9 +24,8 @@ int DuelSpawnHealth( int slot ) {
 							g_powerDuelStartHealth.GetInteger( ), g_powerDuelEndHealth.GetInteger( ) );
 }
 
-static bool CasualDuelJK3MP( ) {
-	return gameLocal.gameType == GAME_DUEL && gameLocal.GameVariant( ) == gameVariant_t::JK3MP &&
-		   !gameLocal.mpGame.IsManagedMatch( );
+static bool CasualDuelMP( ) {
+	return gameLocal.gameType == GAME_DUEL && gameLocal.mpGame.ArenaIntermissionMP( );
 }
 
 static bool DuelLimitHit( ) {
@@ -146,8 +145,11 @@ void rvDuelGameState::AdjustTournamentScoresJK3( ) {
 	if ( reason == MP_MATCH_TRANSITION_FORFEIT && forfeitingContender < 0 ) {
 		return;
 	}
-	const int first	 = players[ 0 ]->health + players[ 0 ]->inventory.armor;
-	const int second = players[ 1 ]->health + players[ 1 ]->inventory.armor;
+	// A last frag during the queued transition can still tie Outcast's
+	// scores. Only Academy compares vitality before falling back to rank.
+	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const int  first   = academy ? players[ 0 ]->health + players[ 0 ]->inventory.armor : 0;
+	const int  second  = academy ? players[ 1 ]->health + players[ 1 ]->inventory.armor : 0;
 	roundLoser = jkx::DuelLoserJK3MP( contenders[ 0 ], contenders[ 1 ], gameLocal.mpGame.GetScore( players[ 0 ] ),
 									  gameLocal.mpGame.GetScore( players[ 1 ] ), first, second, forfeitingContender );
 	if ( roundLoser < 0 ) {
