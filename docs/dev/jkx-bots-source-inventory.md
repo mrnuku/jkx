@@ -1061,3 +1061,16 @@ This review supersedes the B0 alternate name, skill and file dependency findings
 - **Open dispatch check.** BotInputToUserCommand samples nearby use after tactics in both releases. JKX currently samples inside ApplyTraversal. Early returns for chat and planting can bypass that draw. Check noUseTime, lifts and the final command on stationary frames separately under bots.dispatch. The roster change preserves that ordering.
 
 Run jkx_mp_bots.py with --observe --aliases and --names to verify the server profile, display name and skill together. Recheck rejoin and slot reuse across maps separately.
+
+#### Roster identity qualification
+
+Release a6d831750 with register 6fa20c1. Linked, build and staged game DLL SHA-256 `DF0369F99CA9BB1DC933008EF27F2597584D0C0242429267499EEFEBA3D22961`. LLVM 23.1.7 diagnostics found no errors. Five native suites passed (Raven text, BSP, material, combat policy and saber sweep), along with the bot goal contract and two roster publication tests. Custom primary and additional lists have parser fixture coverage. Only the stock archives were staged.
+
+The first refresh rejected the pre-numbered Outcast voice bank. Native candidate generation and staged validation then verified 28 Outcast profiles, 84 meshes and 367 voice samples, plus 43 Academy profiles, 138 meshes and 715 samples. All previous stock roster fields survived. Academy's team bank resolved 1,653 calls.
+
+Muted 720p Vulkan observer on Arc B580, isolated prediction profiles, 25 seconds each with `jkx_mp_bots.py --observe --aliases`. Client SetClipModel records show the requested Alias0 through Alias1 or Alias3 in the matching slots.
+
+- FFA2 with Reelo and Jedi Trainer at 2.25 and 2.75 verified both network characters, two pickups and 66 command samples. No shots in this run.
+- FFA Raven with Desann, Luke, Lando and Galak at 2.25 through 3.75 in half-level steps recorded 41 shots, 13 pickups and two deaths. Desann and Lando retained both profile and skill in server identity traces after death.
+
+The ordinary addbot console summary rounds to one decimal. Use the two-decimal JKX_BOT_IDENTITY for comparison. These cases do not verify cross-map rejoin, delayed alias reuse, every playable skin or exact combat timing.
