@@ -14,12 +14,13 @@ static void WriteForceLoadoutJK3( const idDict &args, idBitMsgDelta &msg ) {
 	}
 }
 
-static void ReadForceLoadoutJK3( jkxMultiplayerPlayer &player, const idBitMsgDelta &msg ) {
+static int ReadForceLoadoutJK3( jkxMultiplayerPlayer &player, const idBitMsgDelta &msg ) {
 	idDict	 &args		= player.spawnArgs;
 	const int alignment = msg.ReadBits( 1 ) + 1;
-	const int side		= jkx::HasClassPowersJK3MP( player ) ? 0 : alignment;
-	if ( args.GetInt( "force_side" ) != side ) {
-		args.SetInt( "force_side", side );
+	// Siege restores neutral alignment with the admitted class below the
+	// command timestamps. The pending userinfo team cannot decide it.
+	if ( !jkx::SiegeJK3MP( ) && args.GetInt( "force_side" ) != alignment ) {
+		args.SetInt( "force_side", alignment );
 	}
 	for ( const char *key : forceKeysMP ) {
 		const int level = msg.ReadBits( 2 );
@@ -27,4 +28,5 @@ static void ReadForceLoadoutJK3( jkxMultiplayerPlayer &player, const idBitMsgDel
 			args.SetInt( key, level );
 		}
 	}
+	return alignment;
 }
