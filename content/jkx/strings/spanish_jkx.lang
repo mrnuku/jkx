@@ -55,5 +55,6 @@
 	"#str_989895" "Empate"
 	"#str_989896" "¡%s ha derrotado a %s en un duelo privado!"
 	"#str_989897" "Duelo interrumpido. Los jugadores se han alejado demasiado."
+	"#str_989898" "No puedes suicidarte durante un duelo."
 	"#str_91200524" "Esta empuñadura no está disponible."
 }

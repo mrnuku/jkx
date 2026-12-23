@@ -844,3 +844,5 @@ Both MP damage paths halve active Rage damage before armor. After armor, Protect
 ### Private duel boundaries
 
 Both MP titles reject third-party player damage and non-saber damage inside the pair before knockback. DEMP electrification runs first. World damage remains eligible. Campaigns bypass the gate. See [pair authority](jkx-modes-source-inventory.md#private-duel-authority).
+
+See [G0 arena respawn and combat settings](jkx-systems-source-inventory.md#g0-arena-respawn-and-combat-settings) for dead input delivery, duel eligibility, falls and Academy wound timing.

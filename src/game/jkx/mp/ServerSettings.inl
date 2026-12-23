@@ -1,6 +1,13 @@
 #include "Password.inl"
 
 namespace jkx {
+// Both releases announce these two settings. Pickup_Weapon still uses
+// the fixed team delay, and no weapon consumes the assigned s_quadFactor.
+static idCVar g_weaponTeamRespawn( "g_weaponTeamRespawn", "5", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
+								   "Retail team weapon setting, reported only" );
+static idCVar g_quadfactor( "g_quadfactor", "3", CVAR_GAME | CVAR_FLOAT | CVAR_NOCHEAT,
+							"Retail quad factor, reported only" );
+
 // G_RegisterCvars seeds the modification counts before G_UpdateCvars can
 // announce a change. Observe effective settings without consuming the engine's
 // modified flags, which still belong to replication and configuration saving.
@@ -19,6 +26,7 @@ struct trackedSetting_t {
 
 static void UpdateServerSettings( gameTitle_t title, bool registering ) {
 	static trackedSetting_t settings[] = { { "si_fragLimit", "fraglimit" },
+										   { "dmflags" },
 										   { "si_timeLimit", "timelimit" },
 										   { "si_captureLimit", "capturelimit" },
 										   { "si_teamDamage", "g_friendlyFire" },
@@ -36,6 +44,9 @@ static void UpdateServerSettings( gameTitle_t title, bool registering ) {
 										   { "g_mp_gravity", "g_gravity" },
 										   { "g_knockback" },
 										   { "g_weaponRespawn" },
+										   { "g_weaponTeamRespawn" },
+										   { "g_quadfactor" },
+										   { "g_forcerespawn" },
 										   { "g_adaptRespawn" },
 										   { "g_inactivity" },
 										   { "g_dismember" },
@@ -43,6 +54,10 @@ static void UpdateServerSettings( gameTitle_t title, bool registering ) {
 										   { "g_ff_objectives" },
 										   { "g_saberInterpolate", NULL, GAME_JK2 },
 										   { "g_allowNPC", NULL, GAME_JK3 },
+										   { "g_allowDuelSuicide", NULL, GAME_JK3 },
+										   { "g_saberDamageScale", NULL, GAME_JK3 },
+										   { "g_saberDmgDelay_Idle", NULL, GAME_JK3 },
+										   { "g_saberDmgDelay_Wound", NULL, GAME_JK3 },
 										   { "g_armBreakage", NULL, GAME_JK3 },
 										   { "g_debugMelee", NULL, GAME_JK3 },
 										   { "g_locationBasedDamage", NULL, GAME_JK3 },

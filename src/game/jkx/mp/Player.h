@@ -184,6 +184,7 @@ public:
 	void FallView( renderView_t &view ) const;
 	void SpaceTouch( idEntity &volume );
 	void DuelTeamCommand( const idCmdArgs &args );
+	bool AllowKillCommandMP( ) const;
 	void PrivateDuelCommand( );
 	bool WriteInitialDuelMP( idBitMsg &msg ) const;
 	bool ServerReceiveEvent( int event, int time, const idBitMsg &msg ) override;
@@ -212,6 +213,18 @@ public:
 
 	void TapItemMP( ) {
 		itemTap = true;
+	}
+
+	bool RespawnItemHeldMP( ) const {
+		return respawnItemHeld;
+	}
+
+	void SetRespawnItemHeldMP( bool down ) {
+		respawnItemHeld = down;
+	}
+
+	bool HasRespawnPoseMP( ) const {
+		return DeathAnimation( SelectedDeathPose( ) ? SelectedDeathPose( ) : 1 ) != 0;
 	}
 
 	bool WriteInitialIdlePoseJK3( idBitMsg &msg );
@@ -357,8 +370,7 @@ public:
 			saberBlockTime = jkx::SaberBlockUntil( gameLocal.time, ForceRank( "saber_defense" ) );
 		}
 		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-			jkx::RecordSaberWoundJK3MP( gameLocal.time, contact, saberIdleWound, saberAttackWound,
-										jkx::SaberDamageModeJK3MP( ) );
+			jkx::RecordSaberWoundJK3MP( gameLocal.time, contact, saberIdleWound, saberAttackWound );
 		} else {
 			saberAttackWound = jkx::SaberWoundUntil( gameLocal.time, contact != jkx::saberContact_t::HIT );
 		}
@@ -369,8 +381,7 @@ public:
 			return false;
 		}
 		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-			jkx::RecordSaberWoundJK3MP( gameLocal.time, jkx::saberContact_t::CLASH, saberIdleWound, saberAttackWound,
-										jkx::SaberDamageModeJK3MP( ) );
+			jkx::RecordSaberWoundJK3MP( gameLocal.time, jkx::saberContact_t::CLASH, saberIdleWound, saberAttackWound );
 		} else {
 			saberAttackWound = jkx::SaberWoundUntil( gameLocal.time, true );
 		}
@@ -890,6 +901,7 @@ private:
 	bool CanThrow( bool pull = false, bool counter = false ) const;
 	void TossClientWeapon( const idVec3 &velocity );
 	int selectedHoldable = 0;
+	bool respawnItemHeld  = false;
 	bool itemTap		  = false;
 	bool itemHeld		  = false;
 	bool itemAwaitRelease = true;

@@ -37,6 +37,7 @@
 #include "jkx/jk3mp/ForceRegen.h"
 #include "jkx/movement/Posture.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/Respawn.h"
 #include "jkx/mp/RemotePose.h"
 #include "jkx/mp/CommandPolicy.h"
 #include "jkx/mp/DuelContact.h"
@@ -345,6 +346,8 @@ const int	POWERUP_BLINKS		= 5;			// Number of times the powerup wear off sound p
 const int	POWERUP_BLINK_TIME	= 1000;			// Time between powerup wear off sounds
 const float MIN_BOB_SPEED		= 5.0f;			// minimum speed to bob and play run/walk animations at
 const int	MAX_RESPAWN_TIME	= 10000;
+static idCVar g_forcerespawn( "g_forcerespawn", "60", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
+							  "Arena automatic respawn delay in seconds after the death hold, zero disables" );
 const int	RAGDOLL_DEATH_TIME	= 3000;
 #ifdef _XENON
 	const int	RAGDOLL_DEATH_TIME_XEN_SP	= 1000;
@@ -13649,6 +13652,13 @@ void idPlayer::PerformImpulse( int impulse, bool consoleRequest ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->ForceTeamPower( impulse == jkx::teamHealImpulse );
 		return;
 	}
+	if ( ( impulse == jkx::respawnPressMP || impulse == jkx::respawnReleaseMP ) &&
+		 IsType( jkxMultiplayerPlayer::Type ) ) {
+		if ( pfl.dead && !spectating ) {
+			static_cast<jkxMultiplayerPlayer *>( this )->SetRespawnItemHeldMP( impulse == jkx::respawnPressMP );
+		}
+		return;
+	}
 	if ( jkx::ItemButtonImpulseMP( impulse ) && IsType( jkxMultiplayerPlayer::Type ) ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->ItemButtonEventMP( impulse );
 		return;
@@ -13953,16 +13963,19 @@ void idPlayer::EvaluateControls( int campaignLimit ) {
 	if ( ( pfl.dead || pfl.objectiveFailed ) && !( gameLocal.isMultiplayer && jkx::CapturedJK3( *this ) ) ) {
 		// RITUAL BEGIN
 		// squirrel: added DeadZone multiplayer mode
-		if( allowedToRespawn ) {
-		if ( ( gameLocal.time > minRespawnTime ) && ( usercmd.buttons & BUTTON_ATTACK ) ) {
+		if ( !allowedToRespawn ) {
+			Spectate( true );
+		} else if ( gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type ) ) {
+			const bool item =
+				( usercmd.flags & UCF_USE_ITEM ) || static_cast<jkxMultiplayerPlayer *>( this )->RespawnItemHeldMP( );
+			if ( !spectating &&
+				 jkx::RespawnRequestedMP( gameLocal.time, minRespawnTime, g_forcerespawn.GetInteger( ),
+										  rvDuelGameState::PowerDuel( ), usercmd.buttons & BUTTON_ATTACK, item ) ) {
+				forceRespawn = true;
+			}
+		} else if ( ( gameLocal.time > minRespawnTime && ( usercmd.buttons & BUTTON_ATTACK ) ) ||
+					gameLocal.time > maxRespawnTime ) {
 			forceRespawn = true;
-		} else if ( gameLocal.time > maxRespawnTime ) {
-			forceRespawn = true;
-		}
-	}
-		else
-		{
-			Spectate(true);
 		}
 // RITUAL END
 	}
@@ -16655,13 +16668,13 @@ void idPlayer::Kill( bool delayRespawn, bool nodamage ) {
 			} else {
 				Damage( this, this, vec3_origin, "damage_suicide", 1.0f, INVALID_JOINT );
 			}
-			if ( delayRespawn ) {
+			if ( delayRespawn && !IsType( jkxMultiplayerPlayer::Type ) ) {
 				forceRespawn = false;
 				int delay = spawnArgs.GetFloat( "respawn_delay" );
 				minRespawnTime = gameLocal.time + SEC2MS( delay );
 				maxRespawnTime = minRespawnTime + MAX_RESPAWN_TIME;
- 			}
- 		}
+			}
+		}
 	}
 }
 
@@ -16812,10 +16825,11 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 		maxRespawnTime = minRespawnTime + MAX_RESPAWN_TIME;
 	}
 
-	// openQ4: while a match is running on overtime the respawn delay grows, so
-	// trading deaths stops being a way to stall out the extension.  This is
-	// what Quake Live means by "sudden death" - a respawn penalty, not a phase.
-	if ( gameLocal.isMultiplayer && !gameLocal.isClient ) {
+	if ( gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type ) ) {
+		const bool pose = finisher != 0 || static_cast<jkxMultiplayerPlayer *>( this )->HasRespawnPoseMP( );
+		minRespawnTime	= gameLocal.time + jkx::RespawnDelayMP( pose );
+	} else if ( gameLocal.isMultiplayer && !gameLocal.isClient ) {
+		// Native overtime extends the hold to discourage trading deaths.
 		int overtimeDelay = gameLocal.mpGame.GetOvertimeRespawnDelay();
 
 		if ( overtimeDelay > 0 ) {
@@ -22217,6 +22231,13 @@ void idPlayer::LocalClientPredictionThink( void ) {
 	ApplyQuickChatInputMask();
 	MonsterInputJK3( *this, usercmd );
 
+	if ( pfl.dead && !spectating && gameLocal.isNewFrame && IsLocalClient( ) && IsType( jkxMultiplayerPlayer::Type ) ) {
+		const bool down = ( usercmd.flags & UCF_USE_ITEM ) != 0;
+		if ( down != static_cast<jkxMultiplayerPlayer *>( this )->RespawnItemHeldMP( ) ) {
+			PerformImpulse( down ? jkx::respawnPressMP : jkx::respawnReleaseMP );
+		}
+	}
+
 	// Spectators use attack to cycle cameras, including the offline demo viewer.
 	// Their inactive weapon state must not consume that camera command.
 	if ( !spectating && idealWeapon != currentWeapon ) {
@@ -23446,9 +23467,16 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		// fall, longer in overtime - which the Remastered HUD's respawn
 		// prompt counts down.
 		minRespawnTime = gameLocal.time + RAGDOLL_DEATH_TIME;
-		const int overtimeDelay = gameLocal.mpGame.GetOvertimeRespawnDelay();
-		if ( overtimeDelay > 0 ) {
-			minRespawnTime = Max( minRespawnTime, gameLocal.time + overtimeDelay );
+		if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+			// Combat-ready players publish a death pose, including the
+			// default pose used when a peer first sees an existing corpse.
+			const bool pose = static_cast<jkxMultiplayerPlayer *>( this )->HasRespawnPoseMP( );
+			minRespawnTime	= gameLocal.time + jkx::RespawnDelayMP( pose );
+		} else {
+			const int overtimeDelay = gameLocal.mpGame.GetOvertimeRespawnDelay( );
+			if ( overtimeDelay > 0 ) {
+				minRespawnTime = Max( minRespawnTime, gameLocal.time + overtimeDelay );
+			}
 		}
 		maxRespawnTime = minRespawnTime + MAX_RESPAWN_TIME;
 		ClearPowerUps();

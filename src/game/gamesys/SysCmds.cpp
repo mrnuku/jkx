@@ -1618,6 +1618,10 @@ void Cmd_Kill_f( const idCmdArgs &args ) {
 				gameLocal.Printf( "kill <client nickname> or kill <client index>\n" );
 				return;
 			}
+			if ( player->IsType( jkxMultiplayerPlayer::Type ) &&
+				 !static_cast<jkxMultiplayerPlayer *>( player )->AllowKillCommandMP( ) ) {
+				return;
+			}
 			player->Kill( false, false );
 // RAVEN BEGIN
 // rhummer: localized this string.. (killed client)

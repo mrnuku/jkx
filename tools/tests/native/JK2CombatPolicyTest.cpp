@@ -1,3 +1,4 @@
+#include "G0RespawnTest.inl"
 #include "CampaignSkillTest.inl"
 #include "CommandPolicyTest.inl"
 #include "BroadcastTest.inl"
@@ -5181,6 +5182,11 @@ static_assert( jkx::SiegeSpawnVitalsJK3MP( teamStart, 90, 45 ).armor == 45 );
 #include "ThrowMPTest.inl"
 #include "JumpSPTest.inl"
 #include "JumpMPTest.inl"
+static_assert( jkx::JumpDamageMP( 45, false, false, false, 8 ) == 0 );
+static_assert( jkx::JumpDamageMP( 15, true, true, false, 8 ) == 0 );
+static_assert( jkx::JumpDamageMP( 61, true, false, true, 8 | 32 ) == 0 );
+static_assert( jkx::JumpDamageMP( 61, true, false, true, 32 ) == 61 );
+static_assert( jkx::FallCueMP( 61, false, false ) == jkx::fallCueMP_t::VoiceSplat );
 #include "ChargedJumpTest.inl"
 static_assert( !jkx::KylePullReadyJK3( true, true, 1, 2999, 3000 ) );
 static_assert( jkx::KylePullReadyJK3( true, true, 1, 3000, 3000 ) );
@@ -5262,6 +5268,31 @@ constexpr bool AcademyWoundRecovery( ) {
 }
 
 static_assert( AcademyWoundRecovery( ) );
+static_assert( jkx::SaberAttackDamageJK3MP( 1, 3.0f ) == 1 );
+static_assert( jkx::SaberAttackDamageJK3MP( 35, 0.5f ) == 17 );
+static_assert( jkx::SaberAttackDamageJK3MP( 20, 0.0f ) == 0 );
+
+constexpr bool AcademyWoundSettings( ) {
+	int idle   = 0;
+	int attack = 40;
+	jkx::RecordSaberWoundJK3MP( 100, jkx::saberContact_t::BODY_PARRY, idle, attack, 0, 60, 25 );
+	if ( idle != 160 || attack != 40 ) {
+		return false;
+	}
+	jkx::RecordSaberWoundJK3MP( 100, jkx::saberContact_t::CLASH, idle, attack, 1, 0, 25 );
+	if ( idle != 100 || attack != 125 ) {
+		return false;
+	}
+	jkx::RecordSaberWoundJK3MP( 200, jkx::saberContact_t::HIT, idle, attack, 0, 45, 25 );
+	return idle == 245 && attack == 300;
+}
+
+static_assert( AcademyWoundSettings( ) );
+static_assert( !jkx::AllowDuelSuicideMP( false, true, true, 2 ) );
+static_assert( jkx::AllowDuelSuicideMP( true, true, true, 2 ) );
+static_assert( !jkx::AllowDuelSuicideMP( true, false, true, 3 ) );
+static_assert( jkx::AllowDuelSuicideMP( true, false, true, 1 ) );
+static_assert( jkx::AllowDuelSuicideMP( false, false, false, 2 ) );
 
 namespace {
 constexpr bool OutcastRegenDeadlines( ) {

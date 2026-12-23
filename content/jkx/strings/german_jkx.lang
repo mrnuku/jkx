@@ -56,5 +56,6 @@
 	"#str_989895" "Unentschieden"
 	"#str_989896" "%s hat %s im privaten Duell besiegt!"
 	"#str_989897" "Duell abgebrochen. Die Spieler haben sich zu weit voneinander entfernt."
+	"#str_989898" "Du kannst dich während eines Duells nicht selbst töten."
 	"#str_91200524" "Dieser Griff ist nicht verfügbar."
 }

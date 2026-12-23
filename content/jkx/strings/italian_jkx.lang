@@ -64,4 +64,5 @@
 	"#str_989895" "Pareggio"
 	"#str_989896" "%s ha sconfitto %s in un duello privato!"
 	"#str_989897" "Duello interrotto. I giocatori si sono allontanati troppo."
+	"#str_989898" "Non puoi ucciderti durante un duello."
 }

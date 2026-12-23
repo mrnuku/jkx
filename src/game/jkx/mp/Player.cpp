@@ -103,6 +103,8 @@ static idCVar g_debugMelee( "g_debugMelee", "0", CVAR_GAME | CVAR_BOOL | CVAR_SE
 							"Enable Academy melee kicks and grapples" );
 static idCVar g_speed( "g_speed", "250", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO,
 					   "Base on-foot speed in units per second", 0, 32767 );
+static idCVar g_dmflags( "dmflags", "0", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE,
+						 "Multiplayer rule flags (8 disables falling damage)" );
 
 static idCVar g_forceRegenTime( "g_forceRegenTime", "200", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_SERVERINFO,
 								"Multiplayer Force regeneration interval in milliseconds", 1, 60000 );
@@ -119,6 +121,14 @@ static idCVar cg_oldPainSounds( "cg_oldPainSounds", "0", CVAR_GAME | CVAR_BOOL,
 								"Use local health changes for Academy multiplayer pain sounds" );
 static idCVar g_saberDmgVelocityScale( "g_saberDmgVelocityScale", "0", CVAR_GAME | CVAR_FLOAT | CVAR_ARCHIVE,
 									   "Scale saber hit velocity in Academy multiplayer" );
+static idCVar g_saberDamageScale( "g_saberDamageScale", "1", CVAR_GAME | CVAR_FLOAT | CVAR_ARCHIVE | CVAR_SERVERINFO,
+								  "Academy multiplayer saber attack damage multiplier" );
+static idCVar g_saberDmgDelay_Idle( "g_saberDmgDelay_Idle", "350",
+									CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_SERVERINFO,
+									"Academy multiplayer idle saber contact delay in milliseconds" );
+static idCVar g_saberDmgDelay_Wound( "g_saberDmgDelay_Wound", "0",
+									 CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_SERVERINFO,
+									 "Academy multiplayer blade clash delay in milliseconds" );
 
 static idCVar g_ff_objectives( "g_ff_objectives", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT | CVAR_NORESET,
 							   "Allow interaction with friendly Siege objectives" );
@@ -694,6 +704,7 @@ bool jkxMultiplayerPlayer::ApplySpawnVitalsMP( ) {
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	respawnItemHeld = false;
 	EndPrivateDuelMP( false );
 	duelDeathFrame = -1;
 	if ( !gameLocal.isClient ) {
@@ -1427,6 +1438,7 @@ void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int 
 	if ( wasDead || !pfl.dead ) {
 		return;
 	}
+	respawnItemHeld = false;
 	jkx::DeathAlert( *this, attacker );
 	noCorpse = noCorpse || ( inflictor && inflictor->spawnArgs.GetBool( "nodrop" ) );
 	health	 = Max( health, jkx::gibHealthMP + 1 );
@@ -1504,9 +1516,36 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 
 #include "../jk3mp/Idle.inl"
 #include "../jk3mp/DuelTeam.inl"
+static idCVar g_allowDuelSuicide( "g_allowDuelSuicide", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE,
+								  "Allow suicide during Academy multiplayer duels" );
 static idCVar g_privateDuel( "g_privateDuel", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE | CVAR_SERVERINFO,
 							 "Allow private saber challenges outside team and duel modes" );
 #include "PrivateDuel.inl"
+
+bool jkxMultiplayerPlayer::AllowKillCommandMP( ) const {
+	if ( spectating || health <= 0 ) {
+		return false;
+	}
+	if ( gameLocal.gameType != GAME_DUEL && gameLocal.gameType != GAME_TOURNEY ) {
+		return true;
+	}
+	const mpGameState_t state =
+		gameLocal.mpGame.GetGameState( ) ? gameLocal.mpGame.GetGameState( )->GetMPGameState( ) : INACTIVE;
+	int playing = 0;
+	for ( int i = 0; i < gameLocal.numClients; ++i ) {
+		idPlayer *player = gameLocal.GetClientByNum( i );
+		if ( player && player->GetInstance( ) == GetInstance( ) && !player->spectating &&
+			 gameLocal.mpGame.CanPlay( player ) ) {
+			++playing;
+		}
+	}
+	if ( jkx::AllowDuelSuicideMP( GetGameTitle( ) == jkx::GAME_JK3, g_allowDuelSuicide.GetBool( ),
+								  state == GAMEON || state == SUDDENDEATH, playing ) ) {
+		return true;
+	}
+	gameLocal.ServerSendChatMessage( entityNumber, "server", "#str_989898" );
+	return false;
+}
 
 void jkxMultiplayerPlayer::PrivateDuelCommand( ) {
 	if ( !gameLocal.isClient ) {
@@ -1959,6 +1998,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		painEvent = { };
 	} else if ( previousHealth - health > 3 && UsesLocalPainMP( ) ) {
 		PainEventMP( health );
+	}
+	if ( life != predicted.life || spectating || health > 0 ) {
+		respawnItemHeld = false;
 	}
 	if ( life != predicted.life || health <= 0 || spectating ) {
 		directionHistory = jkx::movementDirHistory_t( );
@@ -4541,6 +4583,16 @@ int jkx::SaberDamageModeJK3MP( ) {
 	return gameLocal.serverInfo.GetInt( "d_saberSPStyleDamage", "1" );
 }
 
+int jkx::SaberAttackDamageJK3MP( int damage ) {
+	return SaberAttackDamageJK3MP( damage, gameLocal.serverInfo.GetFloat( "g_saberDamageScale", "1" ) );
+}
+
+void jkx::RecordSaberWoundJK3MP( int time, saberContact_t contact, int &idleWound, int &attackWound ) {
+	RecordSaberWoundJK3MP( time, contact, idleWound, attackWound, SaberDamageModeJK3MP( ),
+						   gameLocal.serverInfo.GetInt( "g_saberDmgDelay_Idle", "350" ),
+						   gameLocal.serverInfo.GetInt( "g_saberDmgDelay_Wound", "0" ) );
+}
+
 float jkxMultiplayerPlayer::TraceProfileJK3( jkx::saberMoveName_t move, int index, bool &transition ) const {
 	const idDict *hilt = jkx::SaberDefinition( spawnArgs.GetString( index >= 8 ? "sab_secondary" : "sab_primary" ) );
 	if ( !hilt ) {
@@ -4556,7 +4608,7 @@ static int ScaleBladeDamageJK3MP( int damage, float scale, int limbs ) {
 	if ( damage <= 1 ) {
 		return damage;
 	}
-	const int scaled = int( idMath::Ceil( damage * scale ) );
+	const int scaled = int( idMath::Ceil( jkx::SaberAttackDamageJK3MP( damage ) * scale ) );
 	// CheckSaberDamage checks the idle threshold before either multiplier.
 	return limbs ? jkx::InjuredSaberDamageJK3MP( Max( scaled, 2 ), limbs ) : Max( 0, scaled );
 }
@@ -4608,8 +4660,7 @@ void jkxMultiplayerPlayer::ReplaySaberWounds( ) {
 				int( SaberTraceJK3( command.move, command.style, command.time, command.strikeStart, command.strikeEnd,
 									command.power, command.profileScale, command.transition, command.superBreak ) );
 			if ( command.replayDamage ) {
-				jkx::RecordSaberWoundJK3MP( command.time, command.contact, saberIdleWound, saberAttackWound,
-											jkx::SaberDamageModeJK3MP( ) );
+				jkx::RecordSaberWoundJK3MP( command.time, command.contact, saberIdleWound, saberAttackWound );
 				if ( jkx::SaberRecoil( command.contact, command.replayDamage, command.style ) ) {
 					saberBlockTime = jkx::SaberBlockUntil( command.time, ForceRank( "saber_defense" ) );
 				}
@@ -4810,8 +4861,8 @@ int jkxMultiplayerPlayer::CrashLandEventMP( const idPhysics_Player &physics, flo
 		return severity;
 	}
 	const float scale = rvMPModifiers::FallDamageScale( );
-	const int  damage =
-		jkx::JumpDamageMP( severity, academy, jkx::ProneMP( predicted.hand ), academy && jkx::SiegeJK3MP( ) );
+	const int	damage = jkx::JumpDamageMP( severity, academy, jkx::ProneMP( predicted.hand ),
+											academy && jkx::SiegeJK3MP( ), g_dmflags.GetInteger( ) );
 	if ( damage > 0 && scale > 0 && health > 0 && !pfl.noFallingDamage ) {
 		SetPainDebounceTime( gameLocal.time + 200 );
 		landingDamage = true;

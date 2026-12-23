@@ -7,6 +7,12 @@ constexpr int	DUEL_COUNTDOWN_MS = 2000;
 constexpr int	DUEL_CHALLENGE_MS = 5000;
 constexpr int	DUEL_COOLDOWN_MS  = 10000;
 
+// Cmd_Kill_f in Outcast tournament always protects an active contest.
+// Academy adds the server switch for Duel and Power Duel.
+constexpr bool AllowDuelSuicideMP( bool academy, bool allow, bool live, int playing ) {
+	return !live || playing <= 1 || ( academy && allow );
+}
+
 // Cmd_EngageDuel_f deliberately permits an unholstered saber. The
 // outstanding challenge blocks another attempt through the last tick.
 constexpr bool CanChallengeMP( bool enabled, bool teamGame, bool duelMode, bool saber, bool saberThrown, bool active,

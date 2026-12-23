@@ -236,7 +236,7 @@ static void PrepareDuelDamage( idActor &owner, const heldBlade_t &sweep, contact
 	} else {
 		int idle   = owner.spawnArgs.GetInt( "saberIdleWound" );
 		int attack = owner.spawnArgs.GetInt( "saberAttackWound" );
-		RecordSaberWoundJK3MP( gameLocal.time, contact, idle, attack, SaberDamageModeJK3MP( ) );
+		RecordSaberWoundJK3MP( gameLocal.time, contact, idle, attack );
 		owner.spawnArgs.SetInt( "saberIdleWound", idle );
 		owner.spawnArgs.SetInt( "saberAttackWound", attack );
 	}

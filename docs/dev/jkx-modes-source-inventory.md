@@ -1314,3 +1314,5 @@ Two-client Vulkan runs passed Outcast victory and spectator exit, plus Academy s
 ## R4 match data
 
 [R4 Siege teammate reports](jkx-network-source-inventory.md#siege-teammate-reports) carry CFL_STATVIEWER through declaration export, class assignment and owner restore. Clear it on class loss. D8 must verify role switching with freshly converted classes. [R4 standings](jkx-network-source-inventory.md#requested-standings) consume existing counters without changing scoring or award policy.
+
+See [G0 arena respawn and combat settings](jkx-systems-source-inventory.md#g0-arena-respawn-and-combat-settings) for dead input delivery, duel eligibility, falls and Academy wound timing.
