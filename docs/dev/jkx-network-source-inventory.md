@@ -869,3 +869,5 @@ Server-side acceleration now follows the arena rules. The linear unsynchronized 
 See [G0 arena respawn and combat settings](jkx-systems-source-inventory.md#g0-arena-respawn-and-combat-settings) for dead input delivery, duel eligibility, falls and Academy wound timing.
 
 See [G0 arena world settings](jkx-systems-source-inventory.md#g0-arena-world-settings) for worldspawn defaults and unchanged campaign and instance paths.
+
+See [G0 effective setting notices](jkx-systems-source-inventory.md#g0-effective-setting-notices) for coalesced edits and map publication.

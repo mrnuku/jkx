@@ -54,7 +54,8 @@ struct idCVar {
 };
 static void Mem_Free(const void*){}
 struct idInternalCVar {
-    idStr nameString{"com_asyncInput"},valueString{"0"},resetString{"0"},descriptionString;
+	unsigned int modificationCount = 0;
+	idStr nameString{"com_asyncInput"},valueString{"0"},resetString{"0"},descriptionString;
     const char* value=valueString.c_str();const char* description="";const char** valueStrings=nullptr;void* valueCompletion=nullptr;
     int flags=CVAR_BOOL|CVAR_NOCHEAT,integerValue=0;float floatValue=0,valueMin=0,valueMax=0;
     void SetModified(){flags|=CVAR_MODIFIED;}
@@ -116,19 +117,32 @@ static void Cvars() {
         if(which==6){v.flags|=CVAR_ROM;v.Set("1",true,false);}
         CHECK(revokes==start+1 && v.GetBool());
         onRevoke={};const auto assigned=assignments;v.Set("1",true,false);CHECK(assignments==assigned && revokes==start+1);
-        onRevoke=[&]{CHECK(v.valueString.text=="1");};v.Reset();CHECK(!v.GetBool() && revokes==start+2);onRevoke={};
-    }
+		CHECK( v.modificationCount == 1 );
+		onRevoke=[&]{CHECK(v.valueString.text=="1");};v.Reset();CHECK(!v.GetBool() && revokes==start+2);onRevoke={};
+		CHECK( v.modificationCount == 2 );
+	}
     idInternalCVar v;const auto start=revokes;v.Set("1",false,false);v.Set("0",false,false);
     CHECK(revokes==start+2 && !v.GetBool());v.Reset();CHECK(revokes==start+2);
-    v.nameString="other";v.Set("1",true,false);v.Reset();CHECK(revokes==start+2);
+	CHECK( v.modificationCount == 2 );
+	v.nameString="other";v.Set("1",true,false);v.Reset();CHECK(revokes==start+2);
     v.nameString="COM_ASYNCINPUT";v.flags|=CVAR_ROM;v.Set("1",false,false);CHECK(!v.GetBool() && revokes==start+2);
-    v.InternalSetString("1");CHECK(v.GetBool() && revokes==start+3);
+	CHECK( v.modificationCount == 4 );
+	v.InternalSetString("1");CHECK(v.GetBool() && revokes==start+3);
     onRevoke=[&]{CHECK(v.valueString.text=="1");};v.Set(nullptr,true,false);CHECK(!v.GetBool());onRevoke={};
     idCVar metadata;const auto old=revokes;onRevoke=[&]{CHECK(v.valueMax==0);};metadata.maximum=1;v.Update(&metadata);
     CHECK(revokes==old+1 && v.valueMax==1);onRevoke={};
     v.flags=CVAR_CHEAT;sessionObject.multiplayer=true;idAsyncNetwork::cheats=false;v.Set("1",true,false);
     CHECK(!v.GetBool() && revokes==old+1);v.InternalServerSetString("1");CHECK(v.GetBool() && revokes==old+2);
     sessionObject.multiplayer=false;idAsyncNetwork::cheats=true;
+	idInternalCVar normalized;
+	normalized.nameString = "other";
+	normalized.Set( "1", true, false );
+	normalized.Set( "2", true, false );
+	CHECK( normalized.modificationCount == 1 );
+	normalized.flags |= CVAR_PRIVATE;
+	normalized.Reset( );
+	normalized.Set( "1", true, false );
+	CHECK( normalized.modificationCount == 1 );
 }
 static void SessionAndManager() {
     idSessionLocal s;idUserInterface a,b;s.guiActive=&a;openq4::NativeSessionPublication out;

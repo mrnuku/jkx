@@ -555,6 +555,11 @@ void idInternalCVar::Set( const char *newValue, bool force, bool fromServer ) {
 		return;
 	}
 
+	// Typed assignments can normalize back to the old value. Plain strings
+	// already passed the equality check. Never copy a private value here.
+	const bool normalize =
+		!( flags & CVAR_PRIVATE ) && ( ( flags & ( CVAR_BOOL | CVAR_INTEGER | CVAR_FLOAT ) ) || valueStrings );
+	const idStr previousValue( normalize ? valueString.c_str( ) : "" );
 	if (nameString.Icmp("com_asyncInput") == 0) openq4::NativeInputBeforeInputBlockerChange();
 #ifndef ID_DEDICATED
 	if ( flags & CVAR_RENDERER ) R_RendererModule_SyncConfiguration();
@@ -562,6 +567,9 @@ void idInternalCVar::Set( const char *newValue, bool force, bool fromServer ) {
 	CVar_AssignString( valueString, newValue, ( flags & CVAR_PRIVATE ) != 0 );
 	value = valueString.c_str();
 	UpdateValue();
+	if ( !( flags & CVAR_PRIVATE ) && ( !normalize || valueString.Cmp( previousValue.c_str( ) ) != 0 ) ) {
+		++modificationCount;
+	}
 
 	SetModified();
 	cvarSystem->SetModifiedFlags( flags );
@@ -573,6 +581,7 @@ idInternalCVar::Reset
 ============
 */
 void idInternalCVar::Reset( void ) {
+	const idStr previousValue( ( flags & CVAR_PRIVATE ) ? "" : valueString.c_str( ) );
 #ifndef ID_DEDICATED
 	if ( ( flags & CVAR_RENDERER ) && valueString.Cmp( resetString.c_str() ) != 0 ) R_RendererModule_SyncConfiguration();
 #endif
@@ -581,6 +590,9 @@ void idInternalCVar::Reset( void ) {
 	CVar_AssignString( valueString, resetString.c_str(), ( flags & CVAR_PRIVATE ) != 0 );
 	value = valueString.c_str();
 	UpdateValue();
+	if ( !( flags & CVAR_PRIVATE ) && valueString.Cmp( previousValue.c_str( ) ) != 0 ) {
+		++modificationCount;
+	}
 }
 
 /*
