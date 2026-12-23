@@ -64,6 +64,7 @@ idCVar gamename( "gamename", game_name.string, CVAR_GAME | CVAR_SERVERINFO | CVA
 #include "client/ClientMoveable.h"
 #include "AFEntity.h"
 #include "Item.h"
+#include "jkx/entity/ItemMotion.h"
 #include "Light.h"
 #include "Weapon.h"
 #include "jkx/weapon/WeaponSaber.h"
@@ -5521,6 +5522,8 @@ void idGameLocal::UpdateGravity( void ) {
 				}
 // RAVEN BEGIN
 // ddynerman: jump pads
+			} else if ( campaign && gravity == vec3_origin && previous != gravity && ent->IsType( idItem::Type ) ) {
+				jkx::WakeDropSP( *static_cast<idItem *>( ent ) );
 			} else if ( campaign && ent->IsType( jkxThrownModel::Type ) &&
 						ent->GetPhysics( )->GetGravity( ) == previous ) {
 				static_cast<jkxThrownModel *>( ent )->ChangeGravity( gravity );

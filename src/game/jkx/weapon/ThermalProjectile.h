@@ -12,6 +12,10 @@ public:
 	void Explode( const trace_t *collision, bool showExplodeFX, idEntity *ignore, const char *sndExplode ) override;
 
 	void Think( ) override;
+	void StartFlightSP( int epoch );
+	idVec3 FlightDeltaSP( ) const;
+	void AccelerateSP( );
+	idVec3 ImpactVelocitySP( ) const;
 
 private:
 	idAngles driftRate = ang_zero;

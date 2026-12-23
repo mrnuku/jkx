@@ -46,8 +46,14 @@ void jkxThermalProjectile::Launch( const idVec3 &start, const idVec3 &dir, const
 		}
 		return;
 	}
-	if ( !spawnArgs.GetBool( "thermal_alt" ) && !gameLocal.isMultiplayer ) {
+	if ( !gameLocal.isMultiplayer ) {
+		// FinishProjectile may still adjust the throw. Capture the segment
+		// on the first sweep, after the caller has supplied the final lift.
 		spawnArgs.SetInt( "thermalLaunch", gameLocal.time );
+		spawnArgs.Delete( "thermalBase" );
+		spawnArgs.Delete( "thermalDelta" );
+	}
+	if ( !spawnArgs.GetBool( "thermal_alt" ) && !gameLocal.isMultiplayer ) {
 		spawnArgs.SetInt( "thermalDeadline", gameLocal.time + 4000 );
 		spawnArgs.SetBool( "thermalProximity", player );
 		// idProjectile::Collide plays the bounce through its ricochet channel.
@@ -90,10 +96,38 @@ bool jkxThermalProjectile::ThermalImpactSP( const trace_t &trace, const idVec3 &
 		   reflections != spawnArgs.GetInt( "shield_reflections" );
 }
 
+void jkxThermalProjectile::StartFlightSP( int epoch ) {
+	const idVec3 base  = physicsObj.GetOrigin( );
+	const idVec3 delta = physicsObj.GetLinearVelocity( );
+	spawnArgs.SetInt( "thermalEpoch", epoch );
+	spawnArgs.Set( "thermalBase", va( "%.9g %.9g %.9g", base.x, base.y, base.z ) );
+	spawnArgs.Set( "thermalDelta", va( "%.9g %.9g %.9g", delta.x, delta.y, delta.z ) );
+}
+
+idVec3 jkxThermalProjectile::FlightDeltaSP( ) const {
+	idVec3 delta;
+	return spawnArgs.GetVector( "thermalDelta", NULL, delta ) ? delta : physicsObj.GetLinearVelocity( );
+}
+
+void jkxThermalProjectile::AccelerateSP( ) {
+	// ForceThrow scales trDelta in place. It doesn't start a new trajectory
+	// or multiply the gravity accumulated since launch.
+	const idVec3 delta = FlightDeltaSP( ) * 1.25f;
+	if ( !spawnArgs.FindKey( "thermalBase" ) ) {
+		physicsObj.SetLinearVelocity( delta );
+		return;
+	}
+	spawnArgs.Set( "thermalDelta", va( "%.9g %.9g %.9g", delta.x, delta.y, delta.z ) );
+}
+
+idVec3 jkxThermalProjectile::ImpactVelocitySP( ) const {
+	const int elapsed = gameLocal.time - spawnArgs.GetInt( "thermalEpoch" );
+	return jkx::GravityDelta( FlightDeltaSP( ), physicsObj.GetGravity( ), MS2SEC( elapsed ) );
+}
+
 void jkxThermalProjectile::RunProjectilePhysics( ) {
 	const jkx::gameVariant_t variant = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
-	if ( ( variant != jkx::gameVariant_t::JK2SP && variant != jkx::gameVariant_t::JK3SP ) ||
-		 spawnArgs.GetBool( "thermal_alt" ) || state != LAUNCHED ) {
+	if ( ( variant != jkx::gameVariant_t::JK2SP && variant != jkx::gameVariant_t::JK3SP ) || state != LAUNCHED ) {
 		idProjectile::RunProjectilePhysics( );
 		return;
 	}
@@ -106,26 +140,37 @@ void jkxThermalProjectile::RunProjectilePhysics( ) {
 		return;
 	}
 
-	const int lead = spawnArgs.GetInt( "thermalBounceLead" );
-	if ( lead ) {
+	idVec3 base;
+	if ( !spawnArgs.GetVector( "thermalBase", NULL, base ) ) {
+		// Saved throws which only carry the contact remainder resume here.
+		StartFlightSP( gameLocal.time - frame - spawnArgs.GetInt( "thermalBounceLead" ) );
 		spawnArgs.Delete( "thermalBounceLead" );
+		base = physicsObj.GetOrigin( );
 	}
-	const float	 elapsed  = MS2SEC( frame + lead );
-	const idVec3 gravity  = physicsObj.GetGravity( );
+	const int	 epoch	 = spawnArgs.GetInt( "thermalEpoch" );
+	const idVec3 gravity = gameLocal.GetCurrentGravity( this );
+	if ( gravity != physicsObj.GetGravity( ) ) {
+		physicsObj.SetGravity( gravity );
+	}
 	const idVec3 start	  = physicsObj.GetOrigin( );
-	const idVec3 velocity = physicsObj.GetLinearVelocity( );
-	const idVec3 end	  = start + ( velocity + gravity * ( 0.5f * elapsed ) ) * elapsed;
+	const idVec3 delta	  = FlightDeltaSP( );
+	const float	 elapsed  = MS2SEC( gameLocal.time - epoch );
+	const idVec3 end	  = jkx::ThermalPositionSP( base, delta, gravity, elapsed );
 	trace_t		 trace;
 	// idProjectile::Think owns liquid crossings over the complete displacement.
 	const int mask = physicsObj.GetClipMask( ) & ~MASK_WATER;
 	gameLocal.TraceBounds( this, trace, start, end, physicsObj.GetBounds( ), mask, this );
 	if ( trace.fraction == 1.0f ) {
 		physicsObj.SetOrigin( end );
-		physicsObj.SetLinearVelocity( jkx::GravityDelta( velocity, gravity, elapsed ) );
+		physicsObj.SetLinearVelocity( jkx::GravityDelta( delta, gravity, elapsed ) );
 	} else {
-		const idVec3 impact = jkx::GravityDelta( velocity, gravity, MS2SEC( lead + int( frame * trace.fraction ) ) );
+		const int	 hit	= jkx::ThermalHitTimeSP( gameLocal.previousTime, gameLocal.time, trace.fraction );
+		const idVec3 impact = jkx::GravityDelta( delta, gravity, MS2SEC( hit - epoch ) );
 		physicsObj.SetOrigin( trace.endpos );
 		if ( ThermalImpactSP( trace, impact ) ) {
+			if ( state == LAUNCHED && !IsHidden( ) ) {
+				StartFlightSP( gameLocal.time );
+			}
 			return;
 		}
 		const idVec3 rebound = BounceThermalSP( trace, impact );
@@ -136,7 +181,7 @@ void jkxThermalProjectile::RunProjectilePhysics( ) {
 			visualAngles  = rotation.GetCurrentValue( gameLocal.time ).ToMat3( ).ToAngles( );
 			applyRotation = false;
 		} else {
-			spawnArgs.SetInt( "thermalBounceLead", jkx::ThermalLeadSP( frame, trace.fraction ) );
+			StartFlightSP( gameLocal.time - jkx::ThermalLeadSP( frame, trace.fraction ) );
 		}
 		ThermalAlertSP( );
 	}

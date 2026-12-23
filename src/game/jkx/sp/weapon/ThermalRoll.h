@@ -3,6 +3,14 @@
 #include "../../movement/Trajectory.h"
 
 namespace jkx {
+template<class T> constexpr T ThermalPositionSP( const T &base, const T &delta, const T &gravity, float seconds ) {
+	return base + delta * seconds + GravityOffset( gravity, seconds );
+}
+
+constexpr int ThermalHitTimeSP( int previous, int now, float fraction ) {
+	return previous + static_cast<int>( ( now - previous ) * fraction );
+}
+
 constexpr bool ThermalRollSP( float normalZ, float reboundZ ) {
 	return normalZ > 0.7f && reboundZ < 40.0f;
 }
