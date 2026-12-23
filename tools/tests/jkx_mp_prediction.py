@@ -3022,6 +3022,169 @@ def foundation_retry(data, marker):
     raise AssertionError(("missing retry after correction", marker, life, frame))
 
 
+def foundation_settings(args, jobs, settings, evidence):
+    """Run the two live Team DM clients through map-start rules and rotation."""
+    from mp_map_rotation_smoke import Role
+    from mp_round_remote_smoke import write_script
+
+    arena = args.foundations
+    outcast = arena.startswith("jk2/")
+    arenas = (arena,) if outcast else (arena, "jk3/ctf1")
+    for token in arenas:
+        title, stem = token.split("/")
+        decl = (RUNTIME / f"jkx/def/{title}_{stem}.def").read_text(errors="replace")
+        if (f"mapDef {token} " not in decl or f'"title" "{title}"' not in decl
+                or not re.search(r'"arenaOrder"\s+"\d+"', decl) or '"Team DM" "1"' not in decl
+                or not all((RUNTIME / f"jkx/maps/{token}.{ext}").is_file() for ext in ("map", "proc"))):
+            raise RuntimeError(f"Restage the compiled Team DM arena and rotation metadata for {token}")
+
+    evidence.mkdir(parents=True, exist_ok=True)
+    roles = {}
+    processes = {}
+    for name in ("server", "client1", "client2"):
+        game = OUT / name / "jkx"
+        game.mkdir(parents=True, exist_ok=True)
+        role = Role("g0_" + name, game)
+        role.log = game / "logs/prediction.log"
+        write_script(game / "g0_start.cfg", role.start_lines())
+        roles[name] = role
+    # Keep the implicit rotation so Raven's arena selection runs. Explicitly
+    # exclude every other map, even if a regression uses native rotation.
+    # Only arena selection ignores the deliberately unmet population bounds.
+    server = roles["server"]
+    write_script(server.game / "g0_maps.txt", ["defaults { rotation 0 }"] +
+                 [f"map {token} {{ rotation 1 players 8 16 }}" for token in arenas])
+    settings = dict(settings, si_gameType="Team DM", g_autoExecAfterMapLoad="g0_start.cfg",
+                    g_autoExecAfterMapLoadDelayMs=500, sys_lang="english")
+
+    def start(name, opts, commands):
+        proc, path = launch(args, name, dict(settings, **opts), commands)
+        jobs.append(proc)
+        processes[name] = proc
+        if name == "server":
+            position_server_console(proc, args.x)
+        wait(proc, path, f"ROT_G0_{name.upper()}_MAP_LOADED", timeout=420, server=processes["server"])
+
+    def step(name, *commands):
+        role = roles[name]
+        begin, end = role.inject(list(commands))
+        # Echo_f appends one space after its final argument.
+        wait(processes[name], role.log, "\n" + end + " \n", timeout=420, server=processes["server"])
+        return role.log.read_text(errors="replace").partition("\n" + begin + " \n")[2].partition("\n" + end)[0]
+
+    def joined(phase):
+        for name in roles:
+            until = time.monotonic() + 120
+            while True:
+                report = step(name, "openq4_reportMPState")
+                state = re.search(r"MP_STATE time=(\d+) gametype=3 phase=(\d+) session_phase=(\d+)", report)
+                if name == "server":
+                    players = re.findall(r"MP_PLAYER slot=[01] bot=0 team=(\d) .*spectating=0 wantSpectate=0 ingame=1",
+                                         report)
+                    active = sorted(players) == ["0", "1"] and state and int(state[3]) == phase
+                else:
+                    active = re.search(r"MP_LOCAL client=[01] .*spectating=0", report)
+                if active and state and int(state[2]) == phase:
+                    break
+                if time.monotonic() > until:
+                    raise AssertionError((name, "expected two active teams in phase", phase, report[:900]))
+                time.sleep(0.5)
+
+    def forecast(current, destination):
+        text = step("server", "mapdb rotation")
+        listing = re.search(r"rotation \(every map\), 2 players, Team DM:\n(.*?)\nnext: ([^\n]+)", text, re.S)
+        expected = "the same map" if current == destination else destination
+        if not listing or listing[2] != f"{expected} (rotation)":
+            raise AssertionError(("unexpected rotation", text))
+        entries = listing[1].splitlines()
+        if (len(entries) != len(arenas) or not any(line.startswith("> " + current + " ") for line in entries)
+                or {line[2:].split()[0] for line in entries} != set(arenas)
+                or not all(line.endswith("outside its player bounds") for line in entries)):
+            raise AssertionError(("unsafe rotation", entries))
+
+    def notice(key, value, count):
+        token = f"Server: {key} = {value}"
+        for name, role in roles.items():
+            pattern = re.compile(r"[\s\S]*?".join([re.escape(token) + r"\n"] * count))
+            wait(processes[name], role.log, pattern, timeout=30, server=processes["server"])
+            lines = role.log.read_text(errors="replace").splitlines()
+            if sum(line.endswith(token) for line in lines) != count:
+                raise AssertionError((name, token, count))
+
+    try:
+        start("server", dict(net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=4,
+                             si_timeLimit=0, si_warmup=0, si_mapCycle="", g_mapCycleFile="",
+                             g_mapDatabase="g0_maps.txt", g_mapRotation=1, g_mapQueue=0, g_mapPick=0,
+                             bot_enable=1, bot_minPlayers=0, g_autoMapCycle=1, g_doWarmup=1, g_warmup=300,
+                             g_redteam="Empire", g_blueteam="Rebellion"),
+              ["+spawnServer", arena])
+        for i, side in enumerate(("Marine", "Strogg"), 1):
+            start(f"client{i}", dict(net_port=28990+i, ui_name=f"client{i}", ui_team=side, ui_spectate="Play",
+                                     ui_ready="Not Ready", net_forceLatency=args.latency, net_forceJitter=args.jitter,
+                                     net_forceDrop=args.drop, net_forceSeed=40708, win_xpos=args.x + 450 * (i-1),
+                                     win_ypos=60 + 180 * (i-1)), ["+connect", "127.0.0.1:28990"])
+        # The Academy release registers both cvars but suppresses its warmup.
+        joined(1 if outcast else 3)
+        step("server", "set g_doWarmup 0", "set g_autoMapCycle 0", "set g_redteam Imperials",
+             "set g_blueteam Rebels", "waitMsec 500")
+        notice("g_redteam", "Imperials", 1)
+        notice("g_blueteam", "Rebels", 1)
+        notice("g_doWarmup", 0, 1)
+        notice("g_autoMapCycle", 0, 1)
+        joined(1 if outcast else 3)
+        forecast(arena, arenas[-1])
+        step("server", "set g_doWarmup 1", "set g_autoMapCycle 1", "set g_warmup 4", "waitMsec 500")
+        notice("g_warmup", 4, 1)
+        joined(3)
+
+        # Restart with both clients already present. A same-frame 4→8→4
+        # restarts Outcast's timer and sends one final-value notice on both.
+        restart = step("server", "serverMapRestart", "waitMsec 1000", "openq4_reportMPState",
+                       "set g_warmup 8", "set g_warmup 4", "waitMsec 4500", "openq4_reportMPState")
+        states = re.findall(r"MP_STATE time=(\d+) gametype=3 phase=(\d+) session_phase=(\d+)", restart)
+        phases = re.findall(r"MP match phase: (\d+) -> (\d+) at (\d+)", restart)
+        if ("Game Map Restart (all instances)" not in restart or len(states) != 2
+                or states[0][1:] != (("1", "1") if outcast else ("3", "3")) or states[1][1:] != ("3", "3")
+                or [(a, b) for a, b, _ in phases] != [("0", "1"), ("1", "2"), ("2", "3")]):
+            raise AssertionError(("unexpected restarted match", states, phases))
+        elapsed = int(phases[1][2]) - int(states[0][0])
+        if outcast and not 3000 < elapsed < 3300:
+            raise AssertionError(("Outcast did not restart its four-second warmup", elapsed))
+        notice("g_warmup", 4, 2)
+        joined(3)
+
+        history = [arena]
+        for destination in (arenas[1:] + (arena,)):
+            forecast(history[-1], destination)
+            before = len(server.log.read_text(errors="replace"))
+            step("server", "serverNextMap")
+            if destination != history[-1]:
+                history.append(destination)
+                for name, role in roles.items():
+                    pattern = re.compile(rf"(?m)^Map: {re.escape(destination)}\n")
+                    until = time.monotonic() + 420
+                    while len(pattern.findall(role.log.read_text(errors="replace"))) < history.count(destination):
+                        if processes[name].poll() is not None or time.monotonic() > until:
+                            raise AssertionError((name, "did not load", destination))
+                        time.sleep(0.5)
+            joined(3)
+            result = server.log.read_text(errors="replace")[before:]
+            if (f"map database: next map {destination} (rotation, 2 players)" not in result
+                    or (outcast and "Game Map Restart (all instances)" not in result)):
+                raise AssertionError(("missing authoritative rotation", destination, result[:600]))
+        for name, role in roles.items():
+            text = role.log.read_text(errors="replace")
+            if re.findall(r"(?m)^Map: (\S+)$", text) != history or "Server: g_warmup = 8" in text:
+                raise AssertionError((name, "wrong map history or transient warmup notice", history))
+            if name != "server" and ("Renderer API: vulkan" not in text or "Vulkan: created swapchain 1280x720" not in text):
+                raise AssertionError((name, "missing Vulkan client"))
+        print(arena, "G0 warmup, coalesced notices, restart and rotation passed", evidence)
+    finally:
+        for name in processes:
+            if roles[name].log.exists():
+                shutil.copyfile(roles[name].log, evidence / f"{name}.log")
+
+
 def foundations(args, jobs):
     """Keep the original two peers in the same match through correction and follow."""
     arena = args.foundations
@@ -3029,6 +3192,8 @@ def foundations(args, jobs):
                     net_clientServerTimeout=240, net_serverClientTimeout=240, win_noActivate=1,
                     r_useLightGrid=1, developer=1)
     evidence = ROOT / ".tmp/jkx/foundations" / arena / f"{args.latency}-{args.jitter}-{args.drop}"
+    if args.g0:
+        return foundation_settings(args, jobs, settings, evidence / "g0")
     evidence.mkdir(parents=True, exist_ok=True)
     logs = {}
 
@@ -5834,6 +5999,7 @@ if __name__ == "__main__":
                           help="Check effective server restrictions before and after a global restart")
     scenario.add_argument("--foundations", choices=("jk2/ffa_raven", "jk3/ffa2"),
                           help="Two-client Vulkan rejection, scoreboard and spectator handoff on staged arenas")
+    parser.add_argument("--g0", action="store_true", help="Run the arena warmup, notice and rotation checks with --foundations")
     parser.add_argument("--academy-teams", action="store_true", help="Check Team FFA spawns and forced alignment")
     parser.add_argument("--academy-combat", action="store_true", help="Exercise saber and pistol after Academy spawn")
     scenario.add_argument("--academy-spawn", choices=("ffa3", "ffa1", "ffa2", "ffa4", "ffa5", "duel8", "ctf1"))
@@ -5958,6 +6124,8 @@ if __name__ == "__main__":
     duel_test.add_argument("--duel-drop", type=int, choices=(0, 1, 2))
     duel_test.add_argument("--duel-draw", action="store_true", help="Resolve a scoreless one-minute Academy Duel")
     args = parser.parse_args()
+    if args.g0 and not args.foundations:
+        parser.error("--g0 requires --foundations")
     if args.saber_menu:
         if (args.clients != 1 or args.latency or args.jitter or args.drop or args.academy_teams
                 or args.academy_combat or args.academy_hilts or args.academy_restrictions or args.academy_models
