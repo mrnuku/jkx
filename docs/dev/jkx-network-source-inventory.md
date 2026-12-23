@@ -1081,4 +1081,15 @@ The native mp_match_operations_contract exercises pause, resume, absent local au
 
 ### Timeout trigger release
 
-Open R5/V10 regression in JK3MP. Run `jkx_ground_shock_mp.py --pause-on-hit --family swoop` with 100 ms latency. On a pause 48 ms after the hit, client 1 logged one shot at frame 3097. After timein the server fired again from frame 3555 at 32-frame intervals until four rounds remained. Extra hits prolonged the shock. The reproduction is timing sensitive and the immediate walker run did not repeat it. Waiting 350 ms for release isolated the [vehicle timer check](jkx-vehicle-source-inventory.md#occupied-shock-through-timeout). Keep both checks. Trace command buttons and weapon latches across frozen frames in the MP player and native command transport. Require one accepted shot and eight ammunition consumed on both sides. Check JK2MP separately before attributing this to shared execution.
+R5/V10 regression observed before 503d70805 in JK3MP. Run `jkx_ground_shock_mp.py --pause-on-hit --family swoop` with 100 ms latency. On a pause 48 ms after the hit, client 1 logged one shot at frame 3097. After timein the server fired again from frame 3555 at 32-frame intervals until four rounds remained. Extra hits prolonged the shock. The reproduction is timing sensitive and the immediate walker run did not repeat it. Waiting 350 ms for release isolated the [vehicle timer check](jkx-vehicle-source-inventory.md#occupied-shock-through-timeout). Keep both checks. Trace command buttons and weapon latches across frozen frames in the MP player and native command transport. Require one accepted shot and eight ammunition consumed on both sides. Check JK2MP separately before attributing this to shared execution.
+
+### Timeout release qualification
+
+503d70805 reconciles the [primary latch](jkx-weapon-source-inventory.md#timeout-trigger-release) in the shared MP combat path. On a dedicated server and two muted 720p Vulkan clients with 100 ms simulated latency, the shooter held attack for 1100 ms through the pause and released while the replicated world reported frozen=1. The server entered active play before pausing and returned from countdown before the final shot count. Linked and staged Release game_x64.dll SHA-256 matched at `55AD352ED82536CA66808DA93A59789A07C2F18A95ABE90FF3FF96CF9F85F054`.
+
+| jkx_ground_shock_mp.py | Server and client shot frame | Cells before → after | Result |
+|---|---:|---|---|
+| `--pause-on-hit --family swoop` | 3083 | 100 → 92 | One projectile, no repeat. Swoop shock shifted 6816 ms. 262/265 drive samples matched. |
+| `--outcast-release` | 2737 | 300 → 292 | One projectile, no repeat. Dedicated pause and timein succeeded in JK2MP. |
+
+The initial 250 ms log polling interval allowed a second local prediction before notification in one Academy run. Polling at 10 ms requests the timeout earlier. The test checks both shot counts and fails on duplicates. This does not verify cancellation of an already predicted shot when a late pause arrives, or secondary charge behavior. Both SP paths retain the previous edge condition and were not launched.

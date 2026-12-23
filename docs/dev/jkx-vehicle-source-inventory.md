@@ -1315,4 +1315,4 @@ V10 used `tools/tests/jkx_ground_shock_mp.py --pause`, two Vulkan clients, 100 m
 
 The walker fired at 59504 after recovering. The swoop took 35 from the bolt and 7 more from four logged world impacts after acceleration. Both clients agreed. The walker recording used immediate pause. The swoop recording waited for trigger release. Final assertions were replayed against those recordings and both previous unpaused runs. Six isolated differences remain across 561 forward ticks.
 
-A separate immediate pause on the swoop exposed [repeated fire](jkx-network-source-inventory.md#timeout-trigger-release). V10 still needs a live vacated-seat trial, weapon recharge and impact cooldown checks, passenger transfers and portal traversal.
+A separate immediate pause on the swoop exposed [repeated fire](jkx-network-source-inventory.md#timeout-trigger-release). The [primary release retest](jkx-network-source-inventory.md#timeout-release-qualification) passed on both titles. V10 still needs a live vacated-seat trial, weapon recharge and impact cooldown checks, passenger transfers and portal traversal.
