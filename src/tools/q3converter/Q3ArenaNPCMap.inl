@@ -65,6 +65,7 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 										  { "alliedteam", "alliedteam" },
 										  { "showhealth", "showhealth" },
 										  { "health", "npc_map_health" },
+										  { "fullName", "fullName" },
 										  { "spawnflags", "spawnflags" },
 										  { "count", "count" },
 										  { "wait", "wait" },

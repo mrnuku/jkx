@@ -5562,6 +5562,12 @@ void idGameLocal::UpdateGravity( void ) {
 					phys->SetGravity( gravity );
 				}
 			} else if ( ent->IsType( idAI::GetClassType( ) ) && !( campaign && ent->IsType( jkxNPC::Type ) ) ) {
+				// Q3_SetGravity marks Academy NPCs with NPCAI_CUSTOM_GRAVITY.
+				// A later server gravity change leaves that actor's value alone.
+				if ( isMultiplayer && ent->GetGameTitle( ) == jkx::GAME_JK3 && ent->IsType( jkxNPC::Type ) &&
+					 ent->spawnArgs.GetBool( "custom_gravity" ) ) {
+					continue;
+				}
 				idPhysics *phys = ent->GetPhysics();
 				if ( phys ) {
 					idVec3 aiGravity = ent->spawnArgs.GetVector( "gravityDir", "0 0 -1" );

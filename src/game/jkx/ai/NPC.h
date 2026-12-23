@@ -37,6 +37,8 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 
 class jkxNPC : public idAI {
 public:
+	bool SetScriptActorValue( const char *field, float value );
+	void SetScriptAngles( const idAngles &angles );
 	void BobaFlyStopJK3MP( );
 	bool SaberActiveJK3MP( bool automatic, bool active );
 	bool JediPowerAvailableJK3MP( const char *power, int overrideCost = 0 ) const;

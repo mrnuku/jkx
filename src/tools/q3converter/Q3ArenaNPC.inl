@@ -477,7 +477,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	}
 	// NPC_Spawn_Do resets script flags after NPC_ParseParms. The Tusken
 	// sniper's authored altFire does not survive NPC_DefaultScriptFlags.
-	NPCProfileFields( profile, decl );
+	NPCProfileFields( profile, decl, true, !campaign );
 	decl += va( "\"turn_rate\" \"%g\"\n", profile.GetFloat( "yawSpeed", "90" ) );
 	if ( campaign ) {
 		decl += "}\n";

@@ -1,6 +1,25 @@
 #pragma once
 
 namespace jkx {
+constexpr int ScriptVital( int value, int maximum, bool capped, bool armor ) {
+	// Both campaigns only cap the local player. Arena caps every client,
+	// including NPCs. Q3_SetArmor, unlike Q3_SetHealth, has no lower clamp.
+	if ( !armor && value < 0 ) {
+		return 0;
+	}
+	return capped && value > maximum ? maximum : value;
+}
+
+constexpr float ScriptDesiredPitch( float pitch, int up, int down ) {
+	if ( pitch < -1 && pitch < 1 - up ) {
+		return float( 1 - up );
+	}
+	if ( pitch > 1 && pitch > down - 1 ) {
+		return float( down - 1 );
+	}
+	return pitch;
+}
+
 // Q3_SetAggression writes the authored stat directly. Jedi combat applies its own bounds later.
 constexpr bool ScriptAggression( int value ) {
 	return value >= 1 && value <= 5;

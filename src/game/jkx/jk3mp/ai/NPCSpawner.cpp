@@ -1,5 +1,6 @@
 #include "../../../Game_local.h"
 #include "../../ai/Cultist.h"
+#include "../../ai/FullName.h"
 #include "NPCSpawner.h"
 #include "NPCSpawn.h"
 
@@ -17,6 +18,7 @@ void jkxNPCSpawner::Spawn( ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
+	jkx::InitSpawnerFullName( spawnArgs );
 	// Draw once at spawner initialization, before blocked attempts or repeat uses.
 	const char *prefix = spawnArgs.GetString( "cultist_prefix" );
 	if ( *prefix ) {
@@ -112,6 +114,7 @@ void jkxNPCSpawner::Event_Create( ) {
 	args.SetInt( "spawnflags", flags );
 	args.SetInt( "npc_wait_ms", jkx::NPCSpawnWaitJK3MP( spawnArgs.GetFloat( "wait" ) ) );
 	args.SetInt( "npc_map_health", spawnArgs.GetInt( "npc_map_health" ) );
+	jkx::CopySpawnerFullName( args, spawnArgs, gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_npc" ), false ) );
 	args.Set( "source_targetname", spawnArgs.GetString( "npc_targetname" ) );
 	args.Set( "source_script_targetname", spawnArgs.GetString( "npc_targetname" ) );
 	const char *close = spawnArgs.GetString( "closetarget" );

@@ -3841,6 +3841,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( runner.checkSpawnFloor ) {
 				out.Text( "\"check_spawn_floor\" \"1\"\n" );
 			}
+			if ( settings.jk2Campaign && settings.entities &&
+				 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "fullName", "fullName" ) ) {
+				return false;
+			}
 			out.VectorKey( "source_origin", runner.origin );
 			const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 24.0f };
 			out.VectorKey( "origin", origin );
@@ -3971,6 +3975,10 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"angle\" \"" );
 			out.Scalar( runner.actorYaw );
 			out.Text( "\"\n" );
+			if ( settings.jk2Campaign && settings.entities &&
+				 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "fullName", "npc_map_fullname" ) ) {
+				return false;
+			}
 			out.VectorKey( "source_origin", runner.origin );
 			if ( !WriteCampaignCarrier( out, runner ) ) {
 				return false;

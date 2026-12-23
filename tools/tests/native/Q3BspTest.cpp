@@ -785,7 +785,7 @@ static void TestArenaInfantry( ) {
 	const char			  text[] = R"map(
 { classname worldspawn }
 { classname info_player_deathmatch origin "0 0 24" }
-{ classname NPC_Stormtrooper NPC_type snowtrooper spawnscript "scenes/start" parm16 tail origin "64 0 24" }
+{ classname NPC_Stormtrooper NPC_type snowtrooper fullName "Guard One" spawnscript "scenes/start" parm16 tail origin "64 0 24" }
 { classname NPC_StormtrooperOfficer spawnscript bs_cinematic origin "128 0 24" }
 { classname NPC_StormtrooperOfficer spawnflags 14 origin "192 0 24" }
 { classname NPC_SwampTrooper spawnflags 1 origin "256 0 24" }
@@ -819,7 +819,8 @@ static void TestArenaInfantry( ) {
 	map.bytes.Append( 0 );
 	const char *out = reinterpret_cast<const char *>( map.bytes.Ptr( ) );
 	Check( strstr( out, "\"spawnscript\" \"jk3::icarus_npc_spawn_2\"" ) &&
-			   strstr( out, "\"source_parm16\" \"tail\"" ) && strstr( out, "\"spawnscript\" \"bs_cinematic\"" ),
+			   strstr( out, "\"fullName\" \"Guard One\"" ) && strstr( out, "\"source_parm16\" \"tail\"" ) &&
+			   strstr( out, "\"spawnscript\" \"bs_cinematic\"" ),
 		   "Arena NPC lost its linked spawn handler or behavior order" );
 	Check( strstr( out, "jk3_fixture_npc_stormtrooper_spawner" ) &&
 			   strstr( out, "\"def_npc_alt\" \"jk3_fixture_npc_stormtrooper2\"" ) &&
@@ -10799,6 +10800,7 @@ int main( int argc, char **argv ) {
 	TestIcarusExpressions( );
 	TestIcarusTasks( );
 	TestIcarusActivation( );
+	TestIcarusActorFields( );
 	TestIcarusSecurityKey( );
 	TestIcarusNestedDoorInsert( );
 	TestIcarusActorPatrol( );

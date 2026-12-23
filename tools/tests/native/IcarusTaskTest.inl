@@ -125,3 +125,63 @@ static void TestIcarusActivation( ) {
 	Check( strstr( reinterpret_cast<const char *>( campaign.bytes.Ptr( ) ), "\"SET_DELAYSCRIPTTIME\", \"125.000000\"" ),
 		   "NPC delay was converted to seconds" );
 }
+
+static void TestIcarusActorFields( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 1024 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset		= AddIcarusLoopFixtureBlock( bytes, 8, ID_SET, 2 );
+	offset						= AddCameraFixtureText( bytes, offset, "SET_HEALTH" );
+	offset						= AddIcarusLoopFixtureNumber( bytes, offset, 0 );
+	offset						= AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+	offset						= AddCameraFixtureText( bytes, offset, "SET_COPY_ORIGIN" );
+	offset						= AddCameraFixtureText( bytes, offset, "source" );
+	offset						= AddIcarusLoopFixtureBlock( bytes, offset, ID_IF, 7 );
+	for ( int i = 0; i < 2; ++i ) {
+		if ( i ) {
+			offset = AddCameraFixtureTypedFloat( bytes, offset, TK_NOT, 0.0f );
+		}
+		offset = AddCameraFixtureTypedFloat( bytes, offset, ID_GET, float( ID_GET ) );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, float( TK_FLOAT ) );
+		offset = AddCameraFixtureText( bytes, offset, i ? "SET_ARMOR" : "SET_HEALTH" );
+	}
+	offset				  = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+	offset				  = AddCameraFixtureText( bytes, offset, "SET_HFOV" );
+	offset				  = AddIcarusLoopFixtureNumber( bytes, offset, 90 );
+	offset				  = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	const int campaignEnd = offset;
+	offset				  = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+	offset				  = AddCameraFixtureText( bytes, offset, "SET_FULLNAME" );
+	offset				  = AddCameraFixtureText( bytes, offset, "Officer" );
+	const int spEnd		  = offset;
+	offset				  = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+	offset				  = AddCameraFixtureText( bytes, offset, "SET_WALKSPEED" );
+	offset				  = AddCameraFixtureText( bytes, offset, "250" );
+	for ( int i = 0; i < 3; ++i ) {
+		const bool			arena = i == 2;
+		icarusView_t		view;
+		icarusTranslation_t result;
+		char				failure[ 512 ];
+		uint64_t			work  = 100000;
+		icarusRunFixture_t	child = { };
+		testFile_t			file;
+		Check( view.Open( bytes,
+						  i == 1  ? campaignEnd
+						  : arena ? offset
+								  : spEnd,
+						  bspSettings_t( ), i != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "properties", &file, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+			   "actor property translation" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		Check( ( !arena || ( strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_WALKSPEED" ) &&
+							 !strstr( script, "jkxFloatVar( \"SET_WALKSPEED\"" ) ) ) &&
+				   strstr( script, "owner.jkxSetScriptActorValue( \"SET_HEALTH\", 0 )" ) &&
+				   strstr( script, "owner.jkxCopyScriptOrigin( \"source\" )" ) &&
+				   strstr( script, "owner.jkxCompareActorValues( \"SET_HEALTH\", 18, \"SET_ARMOR\" ) > 0" ) &&
+				   ( strstr( script, "owner.jkxSetScriptFullName( \"Officer\" )" ) != NULL ) == ( i != 1 ) &&
+				   ( strstr( script, "owner.jkxSetActor( \"SET_HFOV\", 90 )" ) != NULL ) == !arena &&
+				   ( strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_HFOV" ) != NULL ) == arena,
+			   "actor property owner, failed GET guard or server stub" );
+	}
+}

@@ -45,7 +45,7 @@ bool idPlayer::PlayScriptAnimation( const char *clip, bool torso, bool legs ) {
 	// PM_SetAnimFinal tests the outgoing legs. Entering a scripted long leap
 	// can use Speed. Only requests made from that pose lose compensation.
 	const float timeScaleMod = jkx::GetTimeScaleMod( *this );
-	const int channel = legs ? ANIMCHANNEL_LEGS : ANIMCHANNEL_TORSO;
+	const int	channel		 = legs ? ANIMCHANNEL_LEGS : ANIMCHANNEL_TORSO;
 	animator.PlayAnim( channel, animation, gameLocal.time, 0 );
 	idAnimBlend *pose = animator.CurrentAnim( channel );
 	if ( pose->AnimNum( ) != animation ) {
@@ -118,6 +118,53 @@ void idPlayer::UpdateScriptAnimation( ) {
 	} else if ( pending.upper != hold.upper || pending.lower != hold.lower ) {
 		jkx::WriteAnimationHold( spawnArgs, pending );
 	}
+}
+
+#include "ActorPolicy.h"
+
+bool idPlayer::SetScriptActorValue( const char *field, float value ) {
+	if ( !( value >= -2147483648.0f && value < 2147483648.0f ) ) {
+		return false;
+	}
+	const int amount = int( value );
+	if ( !idStr::Icmp( field, "SET_ARMOR" ) ) {
+		inventory.armor = jkx::ScriptVital( amount, inventory.maxHealth, true, true );
+	} else if ( !idStr::Icmp( field, "SET_HEALTH" ) ) {
+		health = jkx::ScriptVital( amount, inventory.maxHealth, true, false );
+		if ( health == 0 && gameLocal.isMultiplayer ) {
+			// Academy MP invokes player_die directly, bypassing normal damage
+			// protection. A spectator is left alive with a single point.
+			health = 1;
+			if ( !spectating ) {
+				godmode = false;
+				health	= -999;
+				Killed( this, this, 100000, vec3_origin, INVALID_JOINT );
+			}
+		} else if ( health == 0 ) {
+			// Campaign SET_HEALTH simulates death without the ordinary
+			// damage callbacks. Hologram training keeps its scripts running.
+			physicsObj.SetMovementType( PM_DEAD );
+			minRespawnTime = gameLocal.time + 2000;
+			idStr mapName;
+			gameLocal.mapFileNameStripped.ExtractFileName( mapName );
+			if ( idStr::Icmpn( mapName, "_holo", 5 ) ) {
+				gameLocal.world->spawnArgs.SetBool( "stop_icarus", true );
+			}
+		}
+	} else if ( !idStr::Icmp( field, "SET_GRAVITY" ) ) {
+		// In the arena only NPCs retain the override on the next command.
+		if ( !gameLocal.isMultiplayer ) {
+			spawnArgs.SetInt( "target_gravity", amount );
+		}
+		GetPhysics( )->SetGravity( idVec3( 0, 0, -float( amount ) ) );
+	} else if ( !idStr::Icmp( field, "SET_FRICTION" ) ) {
+		if ( !gameLocal.isMultiplayer ) {
+			spawnArgs.SetInt( "target_friction", amount );
+		}
+	} else {
+		return false;
+	}
+	return true;
 }
 
 void idPlayer::Event_SetActor( const char *field, float value ) {
@@ -220,8 +267,9 @@ void idPlayer::Event_SetActor( const char *field, float value ) {
 				spawnArgs.SetInt( "force_lightning_until", 0 );
 			}
 		}
-	} else if ( idStr::Icmp( field, "SET_ARMOR" ) == 0 && value >= 0.0f && value <= 65535.0f ) {
-		Event_SetArmor( value );
+	} else if ( SetScriptActorValue( field, value ) ) {
+		idThread::ReturnInt( 1 );
+		return;
 	} else {
 		Event_SetActorUnsupported( field, value );
 		return;

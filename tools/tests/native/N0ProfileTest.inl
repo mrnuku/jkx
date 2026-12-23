@@ -27,6 +27,26 @@ void TestNPCProfile( ) {
 	}
 	idDict profile;
 	idStr  out;
+	idDict spawner;
+	idDict actor;
+	jkx::InitSpawnerFullName( spawner );
+	Check( !idStr::Cmp( spawner.GetString( "fullName" ), "Humanoid Lifeform" ), "Missing default ICARUS name" );
+	spawner.Set( "fullName", "Changed Guard" );
+	spawner.Set( "source_targetname", "patrol" );
+	jkx::CopySpawnerFullName( actor, spawner, &profile );
+	Check( !idStr::Cmp( actor.GetString( "fullName" ), "Changed Guard" ) && !actor.FindKey( "source_targetname" ),
+		   "Spawner name must remain separate from target lookup" );
+	actor.Clear( );
+	profile.Set( "fullName", "Guard One" );
+	jkx::CopySpawnerFullName( actor, spawner, &profile );
+	actor.SetDefaults( &profile );
+	Check( !idStr::Cmp( actor.GetString( "fullName" ), "Guard One" ), "Profile name must override spawner" );
+	NPCProfileFields( profile, out, false );
+	Check( out.Find( "\"fullName\" \"Guard One\"" ) >= 0, "Outcast profile lost its script name" );
+	out.Clear( );
+	NPCProfileFields( profile, out );
+	Check( out.Find( "fullName" ) < 0, "Academy campaign must ignore fullName" );
+	out.Clear( );
 	NPCProfileFields( profile, out, false );
 	Check( out.Find( "\"npc_rank\" \"civilian\"" ) >= 0 && out.Find( "\"vis_range\" \"1024\"" ) >= 0 &&
 			   out.Find( "\"reactions\" \"3\"" ) >= 0 && out.Find( "\"vfov\" \"60\"" ) >= 0 &&
@@ -68,11 +88,13 @@ void TestNPCProfile( ) {
 	NPCProfileFields( profile, out );
 	Check( out.Find( "shootDistance" ) < 0 && !NPCStatValid( "shootDistance", "-1" ), "Weapon range defaults" );
 	idDict arena;
+	arena.Set( "fullName", "Arena Guard" );
 	arena.Set( "playerTeam", "team_enemy" );
 	arena.Set( "enemyTeam", "team_player" );
 	NPCWeaponField( arena, "WP_TUSKEN_RIFLE", true );
 	out.Clear( );
-	NPCProfileFields( arena, out );
+	NPCProfileFields( arena, out, true, true );
+	Check( out.Find( "\"fullName\" \"Arena Guard\"" ) >= 0, "Academy arena profile lost its script name" );
 	Check( out.Find( "\"npc_team\" \"team_enemy\"" ) >= 0 && out.Find( "\"npc_enemy_team\" \"team_player\"" ) >= 0 &&
 			   out.Find( "npc_weapon" ) < 0,
 		   "Arena Tusken sniper must use team equipment" );

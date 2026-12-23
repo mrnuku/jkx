@@ -93,6 +93,11 @@ const idEventDef		EV_Objective( "jkxObjective", "sd", 'd' );
 const idEventDef		EV_SetBrushFrame( "jkxSetBrushFrame", "df", 'd' );
 static const idEventDef EV_SetSaberOrigin( "jkxSetSaberOrigin", "v" );
 static const idEventDef EV_SetScriptOrigin( "jkxSetScriptOrigin", "v" );
+static const idEventDef EV_CompareActorValues( "jkxCompareActorValues", "sds", 'd' );
+static const idEventDef EV_SetScriptAngles( "jkxSetScriptAngles", "v" );
+static const idEventDef EV_SetScriptActorValue( "jkxSetScriptActorValue", "sf", 'd' );
+static const idEventDef EV_CopyScriptOrigin( "jkxCopyScriptOrigin", "s" );
+static const idEventDef EV_SetScriptFullName( "jkxSetScriptFullName", "s" );
 static const idEventDef EV_TryTeleport( "jkxTryTeleport", "v", 'd' );
 static const idEventDef EV_AdvanceModelFrame( "<advanceModelFrame>" );
 const idEventDef		EV_SetScriptInvisible( "jkxSetInvisible", "f", 'd' );
@@ -250,6 +255,11 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_LoopSound, idEntity::Event_LoopSound )
 	EVENT( EV_SetSaberOrigin, idEntity::Event_SetSaberOrigin )
 	EVENT( EV_SetScriptOrigin, idEntity::Event_SetScriptOrigin )
+	EVENT( EV_CompareActorValues, idEntity::Event_CompareActorValues )
+	EVENT( EV_SetScriptAngles, idEntity::Event_SetScriptAngles )
+	EVENT( EV_SetScriptActorValue, idEntity::Event_SetScriptActorValue )
+	EVENT( EV_CopyScriptOrigin, idEntity::Event_CopyScriptOrigin )
+	EVENT( EV_SetScriptFullName, idEntity::Event_SetScriptFullName )
 	EVENT( EV_TryTeleport, idEntity::Event_TryTeleport )
 	EVENT( EV_SetBrushFrame, idEntity::Event_SetBrushFrame )
 	EVENT( EV_AdvanceModelFrame, idEntity::Event_AdvanceModelFrame )
