@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../movement/Trajectory.h"
+
 namespace jkx {
 constexpr bool ThermalRollSP( float normalZ, float reboundZ ) {
 	return normalZ > 0.7f && reboundZ < 40.0f;
@@ -11,9 +13,8 @@ constexpr bool ThermalSupportSP( float fraction, float velocityZ, float outward 
 	return fraction < 1.0f && !( velocityZ > 0.0f && outward > 10.0f );
 }
 
-// G_BounceMissile restarts gravity ten milliseconds before contact.
 constexpr int ThermalLeadSP( int frame, float fraction ) {
-	return frame - static_cast<int>( frame * fraction ) + 10;
+	return BounceLeadSP( frame, fraction );
 }
 
 constexpr float ThermalOverbounceSP( bool actor ) {

@@ -56,6 +56,14 @@ void idItem::RunItem( ) {
 	}
 
 	idPhysics *body = GetPhysics( );
+	// Campaign G_RunItem samples the current gravity even after launch.
+	// Leave arena drops on DEFAULT_GRAVITY and keep local gravity volumes.
+	if ( !gameLocal.isMultiplayer ) {
+		const idVec3 currentGravity = gameLocal.GetCurrentGravity( this );
+		if ( body->GetGravity( ) != currentGravity ) {
+			body->SetGravity( currentGravity );
+		}
+	}
 	const idVec3 gravity = body->GetGravity( );
 	const bool weightless = !gameLocal.isMultiplayer && gravity == vec3_origin;
 	if ( body->IsAtRest( ) ) {
@@ -108,7 +116,8 @@ void idItem::RunItem( ) {
 		}
 		return;
 	case jkx::itemContact_t::Embedded:
-		body->SetLinearVelocity( incoming + gravity * MS2SEC( gameLocal.time - gameLocal.previousTime ) );
+		body->SetLinearVelocity(
+			jkx::GravityDelta( incoming, gravity, MS2SEC( gameLocal.time - gameLocal.previousTime ) ) );
 		return;
 	case jkx::itemContact_t::Settle:
 		SetOrigin( jkx::RestItem( contact.endpos, gameLocal.isMultiplayer ) );
