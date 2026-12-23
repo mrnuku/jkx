@@ -1106,7 +1106,7 @@ bool idModeCVar::clientSessionSeen = false;
 // Mode cvars whose value follows the mode until the player sets one. si_pure,
 // whose defaults also differ, is left out: the Create Server page shows its
 // value and sets it, so the server starts with the value the page showed.
-static const char *const modeFollowingCVars[] = { "pm_usecylinder" };
+static const char *const modeFollowingCVars[] = { "pm_usecylinder", "broadsword" };
 
 idModeCVar::idModeCVar( const char *name, const char *spValue, int spFlags, const char *mpValue, int mpFlags,
 						const char *description, argCompletion_t valueCompletion ) :
@@ -1131,6 +1131,28 @@ idModeCVar::idModeCVar( const char *name, const char *spValue, int spFlags, cons
 	followingDefault( false ) {
 	modeCVars = this;
 }
+
+// Registration merges flags into the engine's retained cvar. When only one
+// mode publishes a setting, drop its outgoing policy before UpdateCheat runs.
+// Keep unrelated archive preferences (e.g. the map chosen in Create Server).
+static constexpr int RetiredServerFlags( int existing, int outgoing, int incoming ) {
+	if ( ( existing & ( CVAR_GAME | CVAR_STATIC ) ) != CVAR_GAME || !( ( outgoing ^ incoming ) & CVAR_SERVERINFO ) ||
+		 !( ( existing ^ incoming ) & CVAR_SERVERINFO ) ) {
+		return 0;
+	}
+	return existing & outgoing & ~incoming & ( CVAR_ARCHIVE | CVAR_SERVERINFO | CVAR_SERVERCHEAT | CVAR_CHEAT );
+}
+
+static_assert( RetiredServerFlags( CVAR_GAME | CVAR_ARCHIVE | CVAR_MODIFIED, CVAR_ARCHIVE,
+								   CVAR_SERVERINFO | CVAR_SERVERCHEAT ) == CVAR_ARCHIVE );
+static_assert( RetiredServerFlags( CVAR_GAME | CVAR_SERVERINFO | CVAR_SERVERCHEAT | CVAR_CHEAT,
+								   CVAR_SERVERINFO | CVAR_SERVERCHEAT,
+								   CVAR_ARCHIVE ) == ( CVAR_SERVERINFO | CVAR_SERVERCHEAT ) );
+static_assert( RetiredServerFlags( CVAR_GAME | CVAR_SERVERINFO, CVAR_SERVERINFO, CVAR_CHEAT ) == CVAR_SERVERINFO );
+static_assert( RetiredServerFlags( CVAR_ARCHIVE, CVAR_ARCHIVE, CVAR_SERVERINFO ) == 0 );
+static_assert( RetiredServerFlags( CVAR_GAME | CVAR_STATIC | CVAR_ARCHIVE, CVAR_ARCHIVE, CVAR_SERVERINFO ) == 0 );
+static_assert( RetiredServerFlags( CVAR_GAME | CVAR_SERVERINFO | CVAR_ARCHIVE, CVAR_ARCHIVE, CVAR_SERVERINFO ) == 0 );
+static_assert( RetiredServerFlags( CVAR_GAME | CVAR_ARCHIVE, CVAR_ARCHIVE, CVAR_INTEGER ) == 0 );
 
 /*
 ================
@@ -1159,6 +1181,16 @@ void idModeCVar::ApplyModuleMode( bool multiplayer ) {
 		cvar->followingDefault = cvar->FollowsMode() && cvar->FollowsDefaultAtLoad();
 		cvar->value = multiplayer ? cvar->mpValue : cvar->spValue;
 		cvar->flags = ( multiplayer ? cvar->mpFlags : cvar->spFlags ) | CVAR_STATIC;
+		// ReleaseModuleMode cleared STATIC on the engine copy. It can
+		// survive even when this is the first registration in a fresh DLL.
+		idCVar *existing = cvarSystem->Find( cvar->name );
+		if ( existing != NULL ) {
+			const int outgoing = multiplayer ? cvar->spFlags : cvar->mpFlags;
+			const int retired  = RetiredServerFlags( existing->GetFlags( ), outgoing, cvar->flags );
+			if ( retired ) {
+				existing->RemoveFlag( static_cast<cvarFlags_t>( retired ) );
+			}
+		}
 		if ( registeredInImage ) {
 			cvarSystem->Register( cvar );
 		}

@@ -848,3 +848,5 @@ Both MP titles reject third-party player damage and non-saber damage inside the 
 See [G0 arena respawn and combat settings](jkx-systems-source-inventory.md#g0-arena-respawn-and-combat-settings) for dead input delivery, duel eligibility, falls and Academy wound timing.
 
 See [G2 campaign rebound clock](jkx-systems-source-inventory.md#g2-campaign-rebound-clock) for moving drops, gravity changes and the saved limb contact interval.
+
+See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-campaign-channel-and-mode-settings) for split requests, combat gates and unchanged arena paths.

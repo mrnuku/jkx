@@ -10,6 +10,7 @@
 #include "jkx/ai/ActorShock.h"
 #include "jkx/sp/WeaponStats.h"
 #include "jkx/sp/Snapshot.h"
+#include "jkx/sp/SplitAnimation.h"
 #include "jkx/ai/PainVoice.h"
 #include "jkx/gamesys/Character.h"
 #include "jkx/gamesys/Idle.h"
@@ -231,6 +232,9 @@ void idAnimState::CycleAnim( int anim ) {
 			blendTime = static_cast<jkxNPC *>( self )->GaitBlendTime( channel, animator->GetAnim( anim ), blendTime );
 		}
 		animator->CycleAnim( channel, anim, gameLocal.time, blendTime );
+		if ( self->IsType( jkxNPC::Type ) && animator->CurrentAnim( channel )->AnimNum( ) == anim ) {
+			jkx::AlignSplitSP( *static_cast<jkxNPC *>( self ), *animator, channel );
+		}
 	}
 	animBlendFrames = 0;
 }
@@ -2454,8 +2458,9 @@ bool idActor::StartRagdoll( void ) {
 	return true;
 }
 
-static idCVar g_broadsword( "broadsword", "1", CVAR_GAME | CVAR_INTEGER,
-							"Academy humanoid ragdolls: 0 off, 1 motion or contact, 2 immediate" );
+static idModeCVar g_broadsword( "broadsword", "1", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "0",
+								CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
+								"Academy humanoid ragdolls: 0 off, 1 motion or contact, 2 immediate" );
 
 static bool RagDollContactJK3( idActor &actor ) {
 	// G_RagDoll always checks the hands, even before the death animation

@@ -1722,3 +1722,5 @@ Rechecking the recorded trace with this condition passed. The same
 transition failed the new-control check and a replay of the original
 staff-to-kick sequence still failed. The command fixture now pins legacy
 controls. A sampled exchange does not guarantee a Drain draw.
+
+See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-campaign-channel-and-mode-settings) for split requests, combat gates and unchanged arena paths.

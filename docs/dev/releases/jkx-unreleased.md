@@ -2,6 +2,9 @@
 
 ## Campaign movement and multiplayer
 
+- Campaign characters can resume a matching stride after a torso action. Use `g_synchSplitAnims 0` to disable phase matching.
+- Academy campaign saber locks now respond to `g_saberLockRandomNess` when attacks cross or meet a guard.
+- Arena servers now announce the final setting once when an operator changes it several times in one frame, even when it returns to the original value.
 - Multiplayer players can respawn with attack or use-item after the death pose. Servers can change the 60-second automatic respawn timer with `g_forcerespawn` or set it to zero to disable it.
 - With subtitles enabled, use `g_subtitles 1` for nearby dialogue, `2` for cinematics or `0` to hide ordinary lines. Scripted overrides still respect your subtitle preference.
 - Both Jedi campaigns now honor custom movement speed and use Knight-level opponents with a default 50-health cap on Master. An explicit handicap still takes priority.

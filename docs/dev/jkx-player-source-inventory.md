@@ -2446,3 +2446,5 @@ The two campaign paths now sample [g_speed before penalties](jkx-systems-source-
 [Campaign difficulty and Academy switches](jkx-systems-source-inventory.md#g0-campaign-difficulty-and-academy-switches) documents the Master health cap, saved selection, and Academy SP and MP step eligibility. Keep NPC monster physics separate.
 
 See [G0 arena respawn and combat settings](jkx-systems-source-inventory.md#g0-arena-respawn-and-combat-settings) for dead input delivery, duel eligibility, falls and Academy wound timing.
+
+See [G0 campaign channel and mode settings](jkx-systems-source-inventory.md#g0-campaign-channel-and-mode-settings) for split requests, combat gates and unchanged arena paths.

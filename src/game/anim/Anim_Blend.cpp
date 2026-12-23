@@ -14,6 +14,7 @@
 #include "Anim_Library.h"
 #include "../jkx/jk3sp/Character.h"
 #include "../jkx/weapon/SaberAudio.h"
+#include "../jkx/sp/SplitAnimation.inl"
 
 static const char *channelNames[ ANIM_NumAnimChannels ] = {
 	"all", "torso", "legs", "head", "eyelids"
