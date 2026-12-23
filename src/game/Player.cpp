@@ -36,6 +36,7 @@
 #include "jkx/jk3mp/ForceRegen.h"
 #include "jkx/movement/Posture.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/RemotePose.h"
 #include "jkx/mp/CommandPolicy.h"
 #include "jkx/mp/DuelContact.h"
 #include "jkx/mp/PlayerDefinition.h"
@@ -2119,6 +2120,11 @@ idPlayer::idPlayer() {
 	lastDamageLocation		= 0;
 
 	predictedFrame			= 0;
+	remotePose.snapshotBob	   = 0;
+	remotePose.start		   = 0;
+	remotePose.valid		   = false;
+	remotePose.pending		   = false;
+	remotePose.following	   = false;
 	remotePredictedTics		= 0;
 	remoteChainResimulatedTics = 0;
 	predictedOrigin			= vec3_zero;
@@ -11852,7 +11858,7 @@ void idPlayer::BobCycle( const idVec3 &pushVelocity ) {
 	// calculate speed and cycle to be used for
 	// all cyclic walking effects
 	//
-	velocity = physicsObj.GetLinearVelocity() - pushVelocity;
+	velocity = remotePose.following ? remotePose.display.velocity : physicsObj.GetLinearVelocity( ) - pushVelocity;
 
 	if ( noclip ) {
 		velocity.Zero ( );
@@ -11861,15 +11867,20 @@ void idPlayer::BobCycle( const idVec3 &pushVelocity ) {
 	gravityDir = physicsObj.GetGravityNormal();
 	vel = velocity - ( velocity * gravityDir ) * gravityDir;
 	xyspeed = vel.LengthFast();
-	
-	if ( !physicsObj.HasGroundContacts() || influenceActive == INFLUENCE_LEVEL2 || ( gameLocal.isMultiplayer && spectating ) ) {
+
+	if ( remotePose.following ) {
+		bobCycle   = remotePose.display.bob;
+		bobFoot	   = ( bobCycle & 128 ) >> 7;
+		bobfracsin = idMath::Fabs( idMath::Sin( ( bobCycle & 127 ) / 127.0f * idMath::PI ) );
+	} else if ( !physicsObj.HasGroundContacts( ) || influenceActive == INFLUENCE_LEVEL2 ||
+				( gameLocal.isMultiplayer && spectating ) ) {
 		// airborne
 		bobCycle = 0;
 		bobFoot = 0;
 		bobfracsin = 0;
- 	} else if ( ( !usercmd.forwardmove && !usercmd.rightmove ) || ( xyspeed <= MIN_BOB_SPEED ) ) {
- 		// start at beginning of cycle again
- 		bobCycle = 0;
+	} else if ( ( !usercmd.forwardmove && !usercmd.rightmove ) || ( xyspeed <= MIN_BOB_SPEED ) ) {
+		// start at beginning of cycle again
+		bobCycle = 0;
  		bobFoot = 0;
  		bobfracsin = 0;
 	} else {
@@ -17801,6 +17812,9 @@ void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity 
 	predictedFrame = gameLocal.framenum;
 	remotePredictedTics = 0;
 
+	if ( gameLocal.isClient && IsType( jkxMultiplayerPlayer::Type ) ) {
+		ResetRemotePoseMP( );
+	}
 	UpdateVisuals();
 
 	teleportEntity = transfer ? NULL : destination;
@@ -22246,6 +22260,11 @@ void idPlayer::LocalClientPredictionThink( void ) {
 
 	UpdateViewAngles();
 
+	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+		PrepareRemotePoseMP( entityNumber == gameLocal.GetDemoFollowClient( ) ||
+							 ( !IsLocalClient( ) && IsSpectatedClient( ) ) );
+	}
+
 	// openQ4 MP-26: keep client prediction gravity in sync with Horde Wildcard
 	// waves (Low Gravity / Pinball Night) so jumps never rubber-band on clients.
 	if ( gameLocal.isMultiplayer && !noclip && !spectating ) {
@@ -22258,7 +22277,12 @@ void idPlayer::LocalClientPredictionThink( void ) {
  		Move();
 		ReportVRRoomScaleWalk();
 
-		if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+		if ( remotePose.following ) {
+			// A spectator cannot predict a second teleport or pickup for the
+			// player being watched. The next snapshot owns that transition.
+			PredictionErrorDecay( );
+			UpdateVisuals( );
+		} else if ( IsType( jkxMultiplayerPlayer::Type ) ) {
 			static_cast<jkxMultiplayerPlayer *>( this )->PredictTriggerTouchesMP( );
 		} else if ( !noclip && !spectating && ( health > 0 ) && !IsHidden( ) ) {
 			TouchTriggers( &idItem::GetClassType() );
@@ -22502,6 +22526,9 @@ void idPlayer::NonLocalClientPredictionThink( void ) {
 	AdjustSpeed();
 
 	UpdateViewAngles();
+	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+		PrepareRemotePoseMP( false );
+	}
 
 	if ( !isLagged ) {
  		// don't allow client to move when lagged
@@ -22669,6 +22696,75 @@ bool idPlayer::GetMasterPosition( idVec3 &masterOrigin, idMat3 &masterAxis ) con
 	return true;
 }
 
+void idPlayer::ResetRemotePoseMP( ) {
+	remotePose.valid	 = false;
+	remotePose.pending	 = false;
+	remotePose.following = false;
+	predictionOriginError.Zero( );
+	predictionAnglesError.Zero( );
+	predictionErrorTime = gameLocal.time;
+	predictedFrame		= gameLocal.framenum;
+	predictedOrigin		= physicsObj.GetOrigin( ) + modelOffset * ( viewAxis * physicsObj.GetAxis( ) );
+	predictedAngles		= viewAngles;
+	predictedUpdated	= false;
+}
+
+void idPlayer::PrepareRemotePoseMP( bool following ) {
+	if ( !gameLocal.isClient || !gameLocal.isMultiplayer ) {
+		return;
+	}
+	if ( ( IsLocalClient( ) && !following ) || spectating || health <= 0 || IsActiveAF( ) || IsInVehicle( ) ||
+		 isLagged ) {
+		if ( remotePose.following ) {
+			ResetRemotePoseMP( );
+		}
+		remotePose.valid   = false;
+		remotePose.pending = false;
+		return;
+	}
+
+	// All players and the followed player's exact velocity and bob have
+	// been decoded by now, irrespective of snapshot entity order. Angles
+	// come from the first relayed command with the server's view delta.
+	if ( remotePose.pending || remotePose.following != following ) {
+		const int				 life	= static_cast<jkxMultiplayerPlayer *>( this )->LimbSeedMP( );
+		const remotePoseSample_t sample = { physicsObj.GetOrigin( ), physicsObj.GetLinearVelocity( ), viewAngles,
+											remotePose.snapshotBob, lastSnapshotTime };
+		const bool				 cut =
+			!remotePose.valid ||
+			jkx::RemotePoseCutMP(
+				remotePose.following != following, life != remotePose.life, GetInstance( ) != remotePose.instance,
+				sample.time - remotePose.current.time, ( sample.origin - remotePose.current.origin ).LengthSqr( ),
+				idMath::Fabs( idMath::AngleDelta( deltaViewAngles.yaw, remotePose.deltaYaw ) ) > 0.001f );
+		if ( cut ) {
+			ResetRemotePoseMP( );
+		}
+		remotePose.previous	 = cut ? sample : remotePose.current;
+		remotePose.current	 = sample;
+		remotePose.life		 = life;
+		remotePose.instance	 = GetInstance( );
+		remotePose.deltaYaw	 = deltaViewAngles.yaw;
+		remotePose.pending	 = false;
+		remotePose.valid	 = true;
+		remotePose.following = following;
+	}
+	if ( !remotePose.following ) {
+		return;
+	}
+
+	const remotePoseSample_t &from = remotePose.previous;
+	const remotePoseSample_t &to   = remotePose.current;
+	const float				  f =
+		WantSmoothing( ) ? jkx::RemotePoseFractionMP( from.time, to.time, gameLocal.time - remotePose.start ) : 1.0f;
+	remotePose.display.origin.Lerp( from.origin, to.origin, f );
+	remotePose.display.velocity.Lerp( from.velocity, to.velocity, f );
+	idAngles turn = to.angles - from.angles;
+	turn.Normalize180( );
+	remotePose.display.angles = from.angles + turn * f;
+	remotePose.display.angles.Normalize180( );
+	remotePose.display.bob = jkx::RemoteBobMP( from.bob, to.bob, f );
+}
+
 /*
 ===============
 idPlayer::PredictionErrorDecay
@@ -22676,6 +22772,16 @@ idPlayer::PredictionErrorDecay
 */
 void idPlayer::PredictionErrorDecay( void ) {
 	if ( predictedUpdated ) {
+		return;
+	}
+
+	if ( remotePose.following ) {
+		predictedOrigin	 = remotePose.display.origin + modelOffset * ( viewAxis * GetPhysics( )->GetAxis( ) );
+		predictedAngles	 = remotePose.display.angles;
+		predictedFrame	 = gameLocal.framenum;
+		predictedUpdated = true;
+		viewAngles		 = predictedAngles;
+		AdjustBodyAngles( );
 		return;
 	}
 
@@ -23052,6 +23158,10 @@ void idPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 
 	lastSnapshotSequence = snapshotSequence;
 	lastSnapshotTime = gameLocal.time;
+	if ( gameLocal.isClient && IsType( jkxMultiplayerPlayer::Type ) ) {
+		remotePose.pending = true;
+		remotePose.start   = Max( gameLocal.time, gameLocal.realClientTime );
+	}
 	// A snapshot begins a new replay chain, so the re-simulation budget starts over.  It is
 	// also the only point at which the client's prediction for a frame can be compared with
 	// the server's authoritative state for that same frame.
@@ -23492,6 +23602,11 @@ void idPlayer::ReadPlayerStateFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 
 	bobCycle = msg.ReadDeltaByte( 0 );
+	// A repeated entity baseline can omit the entire player state. Keep
+	// the last received phase separate from the phase advanced by Move.
+	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+		remotePose.snapshotBob = bobCycle;
+	}
 	stepUpTime = msg.ReadDeltaLong( 0 );
 	stepUpDelta = msg.ReadDeltaFloat( 0.0f );
 
@@ -25458,6 +25573,10 @@ idPlayer::ClientStale
 ===============
 */
 bool idPlayer::ClientStale( void ) {
+	remotePose.snapshotBob = 0;
+	remotePose.valid	   = false;
+	remotePose.pending	   = false;
+	remotePose.following   = false;
 	idEntity::ClientStale();
 	
 	// remove all powerup effects

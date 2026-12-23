@@ -6,6 +6,7 @@
 #include "jkx/ai/Replica.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/AddressFilter.h"
+#include "jkx/mp/Broadcast.h"
 #include "jkx/mp/Password.h"
 #include "jkx/jk3mp/Admission.h"
 #include "jkx/mp/Corpse.h"
@@ -1089,6 +1090,45 @@ bool idGameLocal::SnapshotExemptFromPVS( const idEntity *ent, bool exemptAllPlay
 	return PlayersShareSide() && exemptTeam != TEAM_NONE && other->team == exemptTeam;
 }
 
+static const jkxMultiplayerPlayer *SightViewerMP( int slot, int instance ) {
+	const idEntity *entity = gameLocal.entities[ slot ];
+	if ( !entity || entity->GetInstance( ) != instance || !entity->IsType( jkxMultiplayerPlayer::Type ) ) {
+		return NULL;
+	}
+	const jkxMultiplayerPlayer *viewer = static_cast<const jkxMultiplayerPlayer *>( entity );
+	const int					until  = viewer->ForceGlowStateMP( ).seeingUntil;
+	return !viewer->spectating && viewer->health > 0 && until && until >= gameLocal.time ? viewer : NULL;
+}
+
+static bool SightBroadcastMP( const idEntity &subject, const jkxMultiplayerPlayer &recipient ) {
+	if ( subject.entityNumber >= MAX_CLIENTS || !subject.IsType( jkxMultiplayerPlayer::Type ) || subject.health <= 0 ||
+		 static_cast<const jkxMultiplayerPlayer &>( subject ).spectating ||
+		 subject.GetInstance( ) != recipient.GetInstance( ) ) {
+		return false;
+	}
+	const idVec3 &origin = subject.GetPhysics( )->GetOrigin( );
+	const int lone = rvDuelGameState::PowerDuel( ) && gameLocal.mpGame.GetGameState( )
+						 ? static_cast<const rvDuelGameState *>( gameLocal.mpGame.GetGameState( ) )->GetContender( 0 )
+						 : -1;
+	jkx::sightRecipientMP_t first;
+	for ( int i = 0; i < gameLocal.numClients; i++ ) {
+		if ( i == subject.entityNumber ) {
+			continue;
+		}
+		const jkxMultiplayerPlayer *viewer = SightViewerMP( i, recipient.GetInstance( ) );
+		if ( viewer ) {
+			first.Consider( i, gameLocal.mpGame.GetScore( i ), lone,
+							( origin - viewer->GetPhysics( )->GetOrigin( ) ).LengthSqr( ) );
+		}
+	}
+	if ( first.slot != recipient.entityNumber ) {
+		return false;
+	}
+	const idAngles direction = ( origin - recipient.GetPhysics( )->GetOrigin( ) ).ToAngles( );
+	return jkx::BroadcastFovMP( idMath::AngleMod( direction.pitch ) - idMath::AngleMod( recipient.viewAngles.pitch ),
+								idMath::AngleMod( direction.yaw ) - idMath::AngleMod( recipient.viewAngles.yaw ) );
+}
+
 static float SnapshotDistanceCull( ) {
 	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameLocal.world
 			   ? gameLocal.world->spawnArgs.GetFloat( "distanceCull", "6000" )
@@ -1212,6 +1252,13 @@ void idGameLocal::WriteSnapshot( snapshot_t *&clientSnapshot, entityState_t *ent
 #endif
 
 	// create the snapshot (reuse one scratch state across unchanged entities to avoid per-entity alloc/free churn)
+	// Broadcast rights belong to the receiving client, not the followed camera.
+	const jkx::gameVariant_t	variant = GameVariant( );
+	const jkxMultiplayerPlayer *sightViewer =
+		doPVS && transmitEntity2 >= 0 && transmitEntity2 < MAX_CLIENTS &&
+				( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP )
+			? SightViewerMP( transmitEntity2, instance )
+			: NULL;
 	newBase = NULL;
 	for( ent = spawnedEntities.Next(); ent != NULL; ent = ent->spawnNode.Next() ) {	
 		// local fake client
@@ -1248,7 +1295,8 @@ void idGameLocal::WriteSnapshot( snapshot_t *&clientSnapshot, entityState_t *ent
 			// client was never told about. Everything that survives this is marked
 			// in snapshot->pvs below like any other entity, so the client treats it
 			// as present rather than as something that just popped in.
-			if ( !SnapshotExemptFromPVS( ent, pvsExemptAllPlayers, pvsExemptTeam ) ) {
+			if ( !SnapshotExemptFromPVS( ent, pvsExemptAllPlayers, pvsExemptTeam ) &&
+				 !( sightViewer && SightBroadcastMP( *ent, *sightViewer ) ) ) {
 				continue;
 			}
 		}

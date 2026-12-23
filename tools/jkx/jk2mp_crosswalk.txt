@@ -55,7 +55,7 @@ CG_BuildSolidList N q.LocalClientPredictionThink Q4 uses linked clip models in t
 CG_ClipMoveToEntities N p.SlideMove Clip world queries include linked entities.
 CG_Trace N p.SlideMove Native swept collision query.
 CG_PointContents N p.SetWaterLevel Q4 contents queries replace snapshot iteration.
-CG_InterpolatePlayerState N q.NonLocalClientPredictionThink Native remote smoothing and prediction.
+CG_InterpolatePlayerState D q.PrepareRemotePoseMP Follow and demo views interpolate adjacent samples with wrapped phase and angles. Normal remotes keep native prediction and cut smoothing on discontinuity.
 CG_TouchItem P q.LocalClientPredictionThink Living players test item contacts but the SDK client exits before granting ordinary items.
 CG_TouchTriggerPrediction D m.PredictTriggerTouchesMP Predict ordinary item and pad touches. Teleporter contact clears the view until authoritative relocation.
 CG_EntityStateToPlayerState N m.ReadFromSnapshot Q4 player payload plus JKX state replace entityState reconstruction.

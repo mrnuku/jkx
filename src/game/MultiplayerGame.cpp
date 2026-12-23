@@ -24819,12 +24819,17 @@ bool idMultiplayerGame::Draw( int clientNum ) {
 	}
 
 	SetShaderParms( viewPlayer->GetRenderView() );
+	const int originalViewID = viewPlayer->GetRenderView( )->viewID;
+	if ( player->IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( player )->PresentSightMP( *viewPlayer );
+	}
 
 	// use the hud of the local player
 	if ( !hud ) {
 		hud = player->hud;
 	}
 	viewPlayer->playerView.RenderPlayerView( hud );
+	viewPlayer->GetRenderView( )->viewID = originalViewID;
 	gameLocal.EndPresentationSceneForRender();
 
 	// allow force scoreboard to overwrite a fullscreen menu

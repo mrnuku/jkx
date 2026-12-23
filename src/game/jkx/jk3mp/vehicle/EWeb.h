@@ -23,8 +23,10 @@ public:
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 
-private:
 	static jkxEWeb *Current( const jkxMultiplayerPlayer &player );
+	bool Muzzle( idVec3 &point, idVec3 &direction );
+
+private:
 	static bool Create( jkxMultiplayerPlayer &player );
 	void Attach( jkxMultiplayerPlayer &player );
 	void Disattach( );

@@ -1,0 +1,27 @@
+#include "src/game/jkx/mp/Broadcast.h"
+
+static constexpr bool SightRecipientsMP( ) {
+	jkx::sightRecipientMP_t first;
+	first.Consider( 2, 20, -1, 1500.0f * 1500.0f + 1.0f );
+	if ( first.slot != -1 ) {
+		return false;
+	}
+	first.Consider( 3, -1, -1, 1500.0f * 1500.0f );
+	if ( first.slot != 3 ) {
+		return false;
+	}
+	first.Consider( 4, 3, -1, 0.0f );
+	first.Consider( 1, 3, -1, 1.0f );
+	if ( first.slot != 1 ) {
+		return false;
+	}
+	first.Consider( 5, -10, 5, 1.0f );
+	first.Consider( 6, 99, 5, 1.0f );
+	return first.slot == 5;
+}
+
+static_assert( SightRecipientsMP( ) );
+static_assert( jkx::BroadcastFovMP( -50.0f, 50.0f ) );
+static_assert( jkx::BroadcastFovMP( 310.0f, -359.0f ) );
+static_assert( !jkx::BroadcastFovMP( -50.01f, 0.0f ) );
+static_assert( !jkx::BroadcastFovMP( 0.0f, 309.99f ) );

@@ -1,4 +1,12 @@
 #include "CommandPolicyTest.inl"
+#include "BroadcastTest.inl"
+#include "RemotePoseTest.inl"
+#include "src/game/jkx/mp/Seeing.h"
+static_assert( !jkx::SightDepthMP( 1 ) && jkx::SightDepthMP( 2 ) );
+static_assert( jkx::SightAuraMP( false, false, true, false, false ) == jkx::auraMP_t::Yellow );
+static_assert( jkx::SightAuraMP( true, false, false, true, false ) == jkx::auraMP_t::Blue );
+static_assert( jkx::SightAuraMP( true, true, true, false, true ) == jkx::auraMP_t::Green );
+static_assert( jkx::SightAuraMP( true, true, false, true, false ) == jkx::auraMP_t::Red );
 #include "src/game/jkx/movement/Stride.h"
 #include "src/game/jkx/sp/force/ForceTarget.h"
 #include "src/game/jkx/jk3sp/ai/Disarm.h"
@@ -4216,6 +4224,12 @@ static_assert( !jkx::LearnHolocronSP( -1, 0, false ) && !jkx::LearnHolocronSP( 4
 #include "NetHealthTest.inl"
 
 #include "PredictTriggerTest.inl"
+#include "PosedTraceTest.inl"
+#include "src/game/jkx/jk3mp/SaberContact.h"
+static_assert( jkx::ReplayMaskJK3MP( 3, 0, false, false ) == 3 );
+static_assert( jkx::ReplayMaskJK3MP( 1, 1, false, false ) == 257 );
+static_assert( jkx::ReplayMaskJK3MP( 1, 1, true, false ) == 1 );
+static_assert( jkx::ReplayMaskJK3MP( 1, 1, false, true ) == 1 );
 #include "CommandRandomTest.inl"
 #include "RecoilReplayTest.inl"
 #include "src/game/jkx/mp/Jump.h"

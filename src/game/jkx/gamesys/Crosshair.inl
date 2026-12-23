@@ -1,3 +1,11 @@
+#include "../mp/PosedTrace.h"
+#include "../jk3mp/SnapshotCull.h"
+
+static idCVar cg_dynamicCrosshair( "cg_dynamicCrosshair", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE,
+								   "Aim the Academy multiplayer crosshair from the muzzle" );
+static idCVar cg_dynamicCrosshairPrecision( "cg_dynamicCrosshairPrecision", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE,
+											"Test the Academy multiplayer muzzle ray against posed models" );
+
 static idCVar cg_drawCrosshair( "cg_drawCrosshair", "1", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 								"JK2 projected reticle, 0 off or 1 through 10", 0, 10 );
 static idCVar cg_crosshairSize( "cg_crosshairSize", "24", CVAR_GAME | CVAR_FLOAT | CVAR_ARCHIVE,
@@ -54,7 +62,11 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	jkxMount  *ride	  = vehicle && vehicle->IsType( jkxMount::Type ) && jkxClassicHud::ClassicHudActive( )
 							? static_cast<jkxMount *>( vehicle )
 							: NULL;
-	const bool seated = mounted || ride;
+	jkxMultiplayerPlayer *arena =
+		gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && IsType( jkxMultiplayerPlayer::Type )
+			? static_cast<jkxMultiplayerPlayer *>( this )
+			: NULL;
+	const bool seated = mounted || ride || ( arena && arena->OperatingGun( ) );
 	if ( cg_drawCrosshair.GetInteger( ) == 0 || health <= 0 || disableHud || !g_showHud.GetBool( ) || spectating ||
 		 influenceActive != INFLUENCE_NONE || objectiveSystemOpen || gameDebug.IsHudActive( DBGHUD_ANY ) ||
 		 GuiActive( ) || privateCameraView || gameLocal.GetCamera( ) || gameLocal.inCinematic || IsVRHandAiming( ) ||
@@ -72,18 +84,43 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	}
 	idVec3	   start;
 	idVec3	   direction;
-	const bool hasShotRay = ride	  ? ride->GetNominalShotRay( start, direction )
-							: mounted ? mounted->GetNominalShotRay( start, direction )
-									  : weapon->GetNominalShotRay( start, direction );
-	if ( !hasShotRay ) {
-		return;
+	const idEntity *passEntity		 = this;
+	const idEntity *secondPassEntity = NULL;
+	int				mask			 = MASK_SHOT_RENDERMODEL;
+	float			range			 = 4096.0f;
+	if ( arena ) {
+		const bool	dynamic		 = cg_dynamicCrosshair.GetBool( );
+		const float distanceCull = gameLocal.world ? gameLocal.world->spawnArgs.GetFloat( "distanceCull", "6000" )
+												   : jkx::DEFAULT_DISTANCE_CULL;
+		const jkx::crosshairTrace_t scan =
+			jkx::CrosshairTraceJK3MP( dynamic, cg_dynamicCrosshairPrecision.GetBool( ), distanceCull );
+		// Native combat models refine the ray against the current pose. A
+		// missed triangle leaves the nearest earlier hit intact, as in CG_G2Trace.
+		mask  = scan.posed ? MASK_SHOT_RENDERMODEL : MASK_SHOT_BOUNDINGBOX;
+		range = scan.range;
+		if ( !dynamic ) {
+			start	  = view.vieworg;
+			direction = view.viewaxis[ 0 ];
+		} else if ( !arena->CrosshairRayJK3MP( view, start, direction, passEntity ) ) {
+			return;
+		} else if ( passEntity != this ) {
+			secondPassEntity = this;
+		}
+	} else {
+		const bool hasShotRay = ride	  ? ride->GetNominalShotRay( start, direction )
+								: mounted ? mounted->GetNominalShotRay( start, direction )
+										  : weapon->GetNominalShotRay( start, direction );
+		if ( !hasShotRay ) {
+			return;
+		}
+		if ( seated ) {
+			mask			 = MASK_SHOT_BOUNDINGBOX;
+			passEntity		 = vehicle;
+			secondPassEntity = this;
+		}
 	}
-	const int		mask			 = seated ? MASK_SHOT_BOUNDINGBOX : MASK_SHOT_RENDERMODEL;
-	const idEntity *passEntity		 = seated ? static_cast<const idEntity *>( vehicle ) : this;
-	const idEntity *secondPassEntity = seated ? this : NULL;
 	trace_t			hit;
-	clip->Translation( hit, start, start + direction * 4096.0f, NULL, mat3_identity, mask, passEntity,
-					   secondPassEntity );
+	clip->Translation( hit, start, start + direction * range, NULL, mat3_identity, mask, passEntity, secondPassEntity );
 	const idEntity *target = NULL;
 	if ( hit.fraction < 1.0f && hit.c.entityNum >= 0 && hit.c.entityNum < MAX_GENTITIES ) {
 		target = gameLocal.GetTraceEntity( hit );
@@ -115,7 +152,9 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		}
 	}
 	idVec2 screen;
-	if ( !WorldCoordToScreenCoordFloat( view, hit.endpos, screen ) ) {
+	if ( arena && !cg_dynamicCrosshair.GetBool( ) ) {
+		screen.Set( SCREEN_WIDTH * 0.5f, SCREEN_HEIGHT * 0.5f );
+	} else if ( !WorldCoordToScreenCoordFloat( view, hit.endpos, screen ) ) {
 		return;
 	}
 	idVec4 color = colorWhite;

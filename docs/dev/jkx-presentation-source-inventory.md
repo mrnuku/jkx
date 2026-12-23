@@ -6620,3 +6620,7 @@ The page opens in medium stance. Click the category or use Jump and Crouch to cy
 Vulkan on Yavin1b and Pit, staged DLL 9FBF958A53CE76620F02B7FE3E81DEBDB549629E2678FEA70427EA5134DE4FE7. The Classic harness observed 20 ordered category and row selections, wrapped to Mission, resumed and captured Outcast Inventory. All 54 source entries and their clips were checked separately. Live coverage samples each category, not every transition or translation.
 
 The targeted Moves asset check passes for all 15 languages, the background and ten cue files. Full Classic asset validation remains open on this stage. The Brazilian table lacks earlier HUD labels, and the standalone media check cannot find english_jk3_selector.lang. Neither file is supplied by the Moves-only refresh.
+
+## R3 remote actors
+
+The viewed player supplies the Force Sight rank and team colors. The receiving client controls aura visibility. See [R3 recipient filtering and view ownership](jkx-network-source-inventory.md#recipients-and-visibility).

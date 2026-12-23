@@ -284,14 +284,22 @@ bool jkxEWeb::PositionUser( jkxMultiplayerPlayer &player ) {
 	return true;
 }
 
-void jkxEWeb::Fire( jkxMultiplayerPlayer &player ) {
-	idVec3 point;
+bool jkxEWeb::Muzzle( idVec3 &point, idVec3 &direction ) {
 	idMat3 axis;
 	if ( !GetJointWorldTransform( muzzle, gameLocal.time, point, axis ) ) {
-		return;
+		return false;
 	}
 	point += offset * axis;
-	const idVec3 direction = muzzleAxis[ 1 ] * axis;
+	direction = muzzleAxis[ 1 ] * axis;
+	return true;
+}
+
+void jkxEWeb::Fire( jkxMultiplayerPlayer &player ) {
+	idVec3 point;
+	idVec3 direction;
+	if ( !Muzzle( point, direction ) ) {
+		return;
+	}
 	idDict		 args;
 	args.SetInt( "instance", player.GetInstance( ) );
 	idEntity	*shot = gameLocal.SpawnEntityDef( spawnArgs.GetString( "def_projectile" ), &args );

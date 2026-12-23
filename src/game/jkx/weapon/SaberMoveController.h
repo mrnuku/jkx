@@ -63,9 +63,9 @@ public:
 		int					 time		  = -1;
 	};
 
-	static bool ReplayGuard( idActor &owner, const idVec3 &base, const idVec3 &tip, const idVec3 &previousBase,
-							 const idVec3 &previousTip, const replayBlade_t &other, bool continuous, float &distance,
-							 float &fraction );
+	static bool ReplayGuard( idActor &owner, int index, idActor &defender, int guardIndex, const idVec3 &base,
+							 const idVec3 &tip, const idVec3 &previousBase, const idVec3 &previousTip,
+							 const replayBlade_t &other, bool continuous, float &distance, float &fraction );
 	void SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style, bool attackWindow,
 					  int bladeIndex, bool hitWall );
 	void ResetBladeSample( int bladeIndex );

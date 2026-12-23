@@ -5172,3 +5172,7 @@ The Classic campaign `saberMenu` command uses ui/saber.menu's segmented boxes, l
 The campaign and arena share proper-name resolution, drawing primitives and the native preview world. The arena filters through multiplayer hilt admission. Campaign models use the selected definition directly and use OpenJK's corrected rotation. Final widget coordinates are applied without interpolating the box transition. Directional input and confirmation are available. Direct pointer operation and front-end new-game navigation remain separate. The preview responsibility covers rendering the selection, independent of campaign unlock routing.
 
 Release DLL `115757445AEE6C3319349D2E0E9B7EAB45DD6F39C739BFB13F3412C1A2A30345` matched the linked module. Muted Vulkan 720p on the secondary display captured single, dual and staff on Yavin1b with `jkx_classic_runtime.py --saber-menu`. Cancelling a green single_2 preview retained the blue dual_2 staff. Confirming two single_2 hilts, then dual_2, then reopening and confirming again retained the staff. FFA2 loopback confirmed arena cancel, dual and staff on the same build. These command checks bypass live story reward delivery and physical key input. Shared editor routing now checks the SP draft before the MP command. The registered console name and MP admission policy are unchanged.
+
+## R3 remote actors
+
+Remote guard tests retain the emitter index across active blade samples and choose one nearest intercept. See [R3 pose and contact](jkx-network-source-inventory.md#pose-and-contact).

@@ -1495,7 +1495,35 @@ private:
 	int						hudHitDirTime;
 	int						lastDamageLocation;
 
-	int						predictedFrame;
+	int predictedFrame;
+
+	// Client presentation only. The renderer follows adjacent samples
+	// without writing interpolated positions back into prediction physics.
+	struct remotePoseSample_t {
+		idVec3	 origin;
+		idVec3	 velocity;
+		idAngles angles;
+		int		 bob;
+		int		 time;
+	};
+
+	struct remotePose_t {
+		remotePoseSample_t previous;
+		remotePoseSample_t current;
+		remotePoseSample_t display;
+		int				   start;
+		int				   life;
+		int				   instance;
+		int				   snapshotBob;
+		float			   deltaYaw;
+		bool			   valid;
+		bool			   pending;
+		bool			   following;
+	};
+
+	remotePose_t remotePose;
+	void PrepareRemotePoseMP( bool following );
+	void ResetRemotePoseMP( );
 	// Extra replay tics this remote has already been re-simulated for in the current
 	// chain.  Client-only transient state; deliberately not saved.
 	int						remotePredictedTics;

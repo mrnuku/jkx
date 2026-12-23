@@ -30,7 +30,7 @@ JK2MP retains unacknowledged local blade rays and the first body fraction. After
 
 ## Approach snapshots during the recoil window
 
-At 150 ms one-way delay with 10 ms jitter and 2% loss, the 21,872 ms clash had moving snapshots at +272 ms on both clients. A repeat at 22,544 ms logged native remote resimulation on the contact tick. Before the 22,894 ms deadline the two peers reconstructed XY (313.54, −1048.67) and (307.08, −1112.79) against rounded server positions (313.5, −1048.7) and (307.1, −1112.8). Earlier passes still held stationary or extrapolated positions. These are movement observations only.
+At 150 ms one-way delay with 10 ms jitter and 2% loss, the 21,872 ms clash had moving snapshots at +272 ms on both clients. A repeat at 22,544 ms logged native remote resimulation on the contact tick. Before the 22,894 ms deadline the two peers reconstructed XY (313.54, âˆ’1048.67) and (307.08, âˆ’1112.79) against rounded server positions (313.5, âˆ’1048.7) and (307.1, âˆ’1112.8). Earlier passes still held stationary or extrapolated positions. These are movement observations only.
 
 ## Sentry removal and native staleness
 
@@ -62,7 +62,7 @@ The caster uses the predicted deadline. Observers reuse the gesture clock derive
 
 ## Remote command availability in Pit MP
 
-AsyncServer relays commands in the snapshot. AsyncClient marks those commands with zero duplicates and fills later gaps through DuplicateUsercmd. With both prediction and battle logging enabled, JKX_RELAY identifies the received input tick and the current presentation clock during replay. At 150 ms one-way delay, jitter 10 ms and loss 2%, the first observed attack input was 16 ms before the server clash on one peer and 32 ms after it on the other. The first observed forward input was 224 and 240 ms late. Exact simultaneous contact prediction cannot assume an opponent’s unseen movement.
+AsyncServer relays commands in the snapshot. AsyncClient marks those commands with zero duplicates and fills later gaps through DuplicateUsercmd. With both prediction and battle logging enabled, JKX_RELAY identifies the received input tick and the current presentation clock during replay. At 150 ms one-way delay, jitter 10 ms and loss 2%, the first observed attack input was 16 ms before the server clash on one peer and 32 ms after it on the other. The first observed forward input was 224 and 240 ms late. Exact simultaneous contact prediction cannot assume an opponentâ€™s unseen movement.
 
 ## Held saber command ownership
 
@@ -126,7 +126,7 @@ During Pull, the server acknowledged frame 629 while the predicted selection wai
 
 ## Explosive cooldown ownership
 
-Slots 8–11 append one JK2MP shot-validity bit alongside the alternate-fire bit. A no-ammo switch can advance the deadline independently. Previously the observer received a valid detonation at snapshot 35728 with deadline 36112 and then dropped it at predicted time 36112. The snapshot clock now tests freshness once. The receiver deduplicates by deadline. Use matching JKX game modules on both ends.
+Slots 8â€“11 append one JK2MP shot-validity bit alongside the alternate-fire bit. A no-ammo switch can advance the deadline independently. Previously the observer received a valid detonation at snapshot 35728 with deadline 36112 and then dropped it at predicted time 36112. The snapshot clock now tests freshness once. The receiver deduplicates by deadline. Use matching JKX game modules on both ends.
 
 ## Authoritative JK2MP charge mounts
 
@@ -134,7 +134,7 @@ The JKX charge subclass appends a mounted bit and, while attached, the server ar
 
 ## Explosive command acknowledgement
 
-The JK2MP extension carries the owner’s planted-pack flag and an alternate-fire bit for slots 8 through 11. The base player payload and campaign saves are unchanged. Both peers need the same JKX build. A local detpack command retains the planted state and deadline until processedCommandTime acknowledges the command. Detonation has no ammo debit and cannot rely on ammoPredictTime. The largest observed player baseline was 2951 of 4096 bits.
+The JK2MP extension carries the ownerâ€™s planted-pack flag and an alternate-fire bit for slots 8 through 11. The base player payload and campaign saves are unchanged. Both peers need the same JKX build. A local detpack command retains the planted state and deadline until processedCommandTime acknowledges the command. Detonation has no ammo debit and cannot rely on ammoPredictTime. The largest observed player baseline was 2951 of 4096 bits.
 
 ## Remote rocket feedback
 
@@ -204,7 +204,7 @@ At 226c3c4f9 the extended four-client test (latency 150, jitter 10, drop 1) matc
 [Snapshot write](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::WriteToSnapshot") and [restore](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ReadFromSnapshot") add one side bit and eighteen two-bit ranks only in JK3MP, ahead of the replay state. Use matching Academy server and client builds. Native Q4 transport and JK2MP payload ordering are unchanged. Version rejection for mismatched Academy clients remains open.
 
 FFA2 with four clients at latency 100, jitter 10, drop 1 matched all four authoritative allocations on their owning clients. Default, mixed dark, no offense and mixed light requests produced weapon masks 5, 5, 4097 and 5. Largest observed baseline was 3,121 of 4,096 bits. Jump frames 992, 2238, 3539 and 4824 agreed with their clients, including the measured apex for each. This covers admission and rank transport, not remote power execution.
-The JK2MP Pit regression at latency 100 retained the 3,084-bit baseline and matched jump frame 593, Speed energy 25, E-11 ammo 294 and move 6 at 18,720–19,020 ms.
+The JK2MP Pit regression at latency 100 retained the 3,084-bit baseline and matched jump frame 593, Speed energy 25, E-11 ammo 294 and move 6 at 18,720â€“19,020 ms.
 
 ### Academy Duel standings
 
@@ -214,7 +214,7 @@ The native competition snapshot already publishes wins. Academy Duel adds losses
 
 Retail client info carries st, st2, c1 and c2 alongside player state. Q4 supplies player ownership and delta transport. The JKX [snapshot reader](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ReadFromSnapshot") decodes the approved pair before restoring predicted stance. Two four-bit hilt identities and two three-bit colors are followed by the prediction payload. Academy alone widens the stance, queue and held-move style from two to three bits. A two-client FFA2 run measured 3,138 of 4,096 bits. Both peers need the same Academy build. Explicit mismatch rejection remains open.
 
-FFA2 with four clients at 100 ms also peaked at 3,138 bits. Owners matched the server's dual, staff and fast attack phases. The player without saber proficiency used the pistol. Outcast Pit retained the 3,084-bit baseline and medium → strong → fast cycle.
+FFA2 with four clients at 100 ms also peaked at 3,138 bits. Owners matched the server's dual, staff and fast attack phases. The player without saber proficiency used the pistol. Outcast Pit retained the 3,084-bit baseline and medium â†’ strong â†’ fast cycle.
 
 Academy now sends one second-blade flag after the hilt pair and colors, restoring the mask before command replay. FFA2 --academy-hilts peaked at 3,139 of 4,096 bits with two clients at 100 ms. Outcast does not serialize this flag.
 
@@ -326,53 +326,53 @@ network.integrate.mp.1 maps the physics consumer. Raven explicitly splits long c
 
 ### Scope network-password-advertisement
 
-**Publish password requirements after server settings change** · `network.password-advertisement`
+**Publish password requirements after server settings change** Â· `network.password-advertisement`
 
 CheckCvars observes g_password modification count and updates g_needpass. ClientConnect authentication and player snapshot reconstruction are independent.
 
-- **JK2SP** · excluded · Outcast local campaign startup does not advertise a multiplayer server.
-- **JK2MP** · applies · Outcast advertises no requirement for empty or case-insensitive none passwords. `game/g_main.c:CheckCvars`
-- **JK3SP** · excluded · Academy SP transitions do not refresh a server-browser password indicator.
-- **JK3MP** · applies · Academy also replaces percent characters with periods before publishing the requirement. `game/g_main.c:CheckCvars`
+- **JK2SP** Â· excluded Â· Outcast local campaign startup does not advertise a multiplayer server.
+- **JK2MP** Â· applies Â· Outcast advertises no requirement for empty or case-insensitive none passwords. `game/g_main.c:CheckCvars`
+- **JK3SP** Â· excluded Â· Academy SP transitions do not refresh a server-browser password indicator.
+- **JK3MP** Â· applies Â· Academy also replaces percent characters with periods before publishing the requirement. `game/g_main.c:CheckCvars`
 
 Discovery evidence in [match lifecycle discovery](jkx-modes-source-inventory.md#match-lifecycle-discovery).
 
 ### Scope network-siege-teammate-stats
 
-**Send visible teammate stats to eligible Siege classes** · `network.siege-teammate-stats`
+**Send visible teammate stats to eligible Siege classes** Â· `network.siege-teammate-stats`
 
 G_RunFrame grants CFL_STATVIEWER a one-second update deadline. G_SiegeClientExData checks team and PVS before sending health, maximum health and current ammunition independently of modes.team-status.
 
-- **JK2SP** · excluded · Outcast SP NPC allegiance is unrelated to Siege stat recipients.
-- **JK2MP** · excluded · Outcast Saga and ordinary team overlays lack the Siege stat-viewer class flag.
-- **JK3SP** · excluded · Academy campaign teammates have no Siege class network update.
-- **JK3MP** · applies · Academy Siege class holders receive periodic visible-teammate data through G_SiegeClientExData. `game/g_saga.c:G_SiegeClientExData`
+- **JK2SP** Â· excluded Â· Outcast SP NPC allegiance is unrelated to Siege stat recipients.
+- **JK2MP** Â· excluded Â· Outcast Saga and ordinary team overlays lack the Siege stat-viewer class flag.
+- **JK3SP** Â· excluded Â· Academy campaign teammates have no Siege class network update.
+- **JK3MP** Â· applies Â· Academy Siege class holders receive periodic visible-teammate data through G_SiegeClientExData. `game/g_saga.c:G_SiegeClientExData`
 
 Discovery evidence in [client death and team discovery](jkx-combat-source-inventory.md#client-death-and-team-discovery).
 
 ### Scope network-special-broadcast
 
-**Expand snapshot recipients for the Master and Force Sight** · `network.special-broadcast`
+**Expand snapshot recipients for the Master and Force Sight** Â· `network.special-broadcast`
 
 G_UpdateClientBroadcasts selects additional viewers by range and field of view. Native Game_network spectator PVS exemptions and network.snapshot reconstruction address different decisions.
 
-- **JK2SP** · excluded · Outcast campaign visibility has no multiplayer broadcast mask.
-- **JK2MP** · applies · Outcast updates special broadcast recipients for Jedi Master and active FP_SEE after handling client commands. `game/g_active.c:G_UpdateClientBroadcasts`
-- **JK3SP** · excluded · Academy SP Force Sight presentation does not select remote snapshot recipients.
-- **JK3MP** · applies · Academy checks the subject’s Master state and each observer’s FP_SEE when building recipients. `game/g_active.c:G_UpdateClientBroadcasts`
+- **JK2SP** Â· excluded Â· Outcast campaign visibility has no multiplayer broadcast mask.
+- **JK2MP** Â· applies Â· Outcast updates special broadcast recipients for Jedi Master and active FP_SEE after handling client commands. `game/g_active.c:G_UpdateClientBroadcasts`
+- **JK3SP** Â· excluded Â· Academy SP Force Sight presentation does not select remote snapshot recipients.
+- **JK3MP** Â· applies Â· Academy checks the subjectâ€™s Master state and each observerâ€™s FP_SEE when building recipients. `game/g_active.c:G_UpdateClientBroadcasts`
 
 Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery).
 
 ### Scope network-stale-commands
 
-**Move a client with stale command timestamps to spectators** · `network.stale-commands`
+**Move a client with stale command timestamps to spectators** Â· `network.stale-commands`
 
 G_CheckClientTimeouts compares level time against the last command timestamp, independently of unchanged input. network.rejoin concerns predicted state after returning to play.
 
-- **JK2SP** · excluded · Outcast SP command processing lacks a server spectator timeout.
-- **JK2MP** · applies · Outcast G_RunFrame checks g_timeouttospec and exempts existing spectators before SetTeam. `game/g_active.c:G_CheckClientTimeouts`
-- **JK3SP** · excluded · Academy campaign command delays cannot change a client to TEAM_SPECTATOR.
-- **JK3MP** · applies · Academy forces spectator mode when the command age exceeds the configured seconds converted to milliseconds. `game/g_active.c:G_CheckClientTimeouts`
+- **JK2SP** Â· excluded Â· Outcast SP command processing lacks a server spectator timeout.
+- **JK2MP** Â· applies Â· Outcast G_RunFrame checks g_timeouttospec and exempts existing spectators before SetTeam. `game/g_active.c:G_CheckClientTimeouts`
+- **JK3SP** Â· excluded Â· Academy campaign command delays cannot change a client to TEAM_SPECTATOR.
+- **JK3MP** Â· applies Â· Academy forces spectator mode when the command age exceeds the configured seconds converted to milliseconds. `game/g_active.c:G_CheckClientTimeouts`
 
 Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery).
 
@@ -382,167 +382,167 @@ Discovery evidence in [native active client discovery](jkx-player-source-invento
 
 These definitions already had candidate assignments. The findings below confirm only the source consumer or explain why it remains uncertain. They preserve the original comparison axes, implementation state and gameplay evidence.
 
-- mapped `player.mp-taunt` · JK3SP × 1 · `G_SetTauntAnim`. Academy SP ClientCommand invokes G_SetTauntAnim despite the mp-taunt ID. Free torso, legs, weapon and lock state gate the request before hilt or stance animation selection. The registered retail relationship is unresolved.
+- mapped `player.mp-taunt` Â· JK3SP Ã— 1 Â· `G_SetTauntAnim`. Academy SP ClientCommand invokes G_SetTauntAnim despite the mp-taunt ID. Free torso, legs, weapon and lock state gate the request before hilt or stance animation selection. The registered retail relationship is unresolved.
 
 ### Retail first netplay
 
 Trace game rules and client protocol consumers independently. Native snapshot delivery cannot establish retail scoring, command acceptance or team policy.
 
-- new `network.skeletal-trace` · JK3MP × 1 · `CG_G2Trace`. Ghoul2 refinement in crosshair scans and third-person occlusion checks supplements the client collision trace.
-- supporting `network.command-replay` · JK3MP × 1 · `CG_PmoveClientPointerUpdate`. CG_Init supplies predicted client references to pmove before movement replay.
-- supporting `network.command-replay` · JK2MP × 1, JK3MP × 1 · `CG_TouchItem`. CG_TouchTriggerPrediction considers local pickup touch before authoritative confirmation.
-- supporting `network.snapshot` · JK2MP × 4, JK3MP × 4 · `CG_ReadNextSnapshot`, `CG_ResetEntity`, `CG_SetInitialSnapshot`, `CG_SetNextSnap`. CG_ProcessSnapshots selects initial and following states, resetting entity interpolation when CG_TransitionEntity detects discontinuity.
-- excluded · JK3MP × 1 · `Cmd_TeamTask_f`. The Academy teamtask command table entry is commented out.
-- excluded · JK2MP × 7, JK2SP × 14, JK3MP × 18, JK3SP × 15 · `CheatsOk`, `Cmd_KillOther_f`, `UserSpawn`. Developer and cheat commands bypass ordinary client inputs, inventory grants or mission activation. Presence in ClientCommand alone is not gameplay equivalence.
-- new `systems.client-commands` · JK2MP × 4, JK2SP × 4, JK3MP × 5, JK3SP × 4 · `ClientCommand`, `SanitizeString`, `cmdcmp`. ClientCommand identifies a client request and resolves argument text and recipients for the command handlers. This is independent of movement input.
-- supporting `bots.join` · JK3MP × 1 · `Cmd_AddBot_f`. Reject addbot issued by an Academy game client. Server-side administration remains separate.
-- new `modes.team-change` · JK2MP × 2, JK3MP × 2 · `BroadcastTeamChange`, `Cmd_Team_f`. Validate a requested team switch and broadcast the resulting team or spectator transition.
-- supporting `modes.team-vote` · JK2MP × 2, JK3MP × 3 · `Cmd_CallTeamVote_f`, `Cmd_TeamVote_f`, `G_TeamVoteLeader`. Route the team ballot and leadership proposal through team-only election checks.
-- new `modes.vote-kick` · JK3MP × 2 · `G_VoteClientkick`, `G_VoteKick`. Resolve a valid client slot or matching name before queuing a kick vote.
-- new `modes.vote-map` · JK3MP × 4 · `G_VoteGametype`, `G_VoteMap`, `G_VoteMapRestart`, `G_VoteNextmap`. Validate arena and mode requests or prepare nextmap and restart commands before voting.
-- new `modes.match-vote` · JK2MP × 2, JK3MP × 7 · `Cmd_CallVote_f`, `G_VoteFraglimit`, `Svcmd_ToggleAllowVote_f`. Check permitted vote commands, ballot eligibility and rule-limit changes separately from team votes.
-- new `modes.spectator-follow` · JK2MP × 2, JK3MP × 4 · `Cmd_FollowCycle_f`, `Cmd_FollowNext_f`, `Cmd_FollowPrev_f`, `Cmd_Follow_f`. Select or cycle valid follow targets with explicit direction and spectator state.
-- new `force.mp-validation` · JK2MP × 1, JK3MP × 1 · `Cmd_ForceChanged_f`. Reinitialize a spectator build immediately or notify an active player about delayed configuration changes.
-- new `modes.suicide` · JK2MP × 1, JK3MP × 2 · `Cmd_Kill_f`, `G_Kill`. Apply match and spectator restrictions before resolving an intentional self-kill.
-- new `modes.voice-command` · JK2MP × 5, JK3MP × 1 · `Cmd_VoiceCommand_f`, `Cmd_Voice_f`, `G_VoiceTo`. Route Outcast team, tell or taunt cues and Academy team voice events separately from text chat.
-- new `modes.chat` · JK2MP × 5, JK3MP × 6 · `Cmd_GameCommand_f`, `Cmd_Tell_f`, `G_SayTo`. Route text or fixed command messages to all players, allies or an addressed client.
-- excluded · JK2MP × 2, JK3MP × 2 · `Cmd_MapList_f`, `Cmd_Stats_f`, `Cmd_Where_f`. User-requested map, position or statistical output only. No vote, movement or score mutation.
-- new `modes.team-task` · JK2MP × 1 · `Cmd_TeamTask_f`. Store the Outcast team task in userinfo and notify the client-info consumer.
-- new `network.scoreboard-rows` · JK2MP × 1, JK3MP × 1 · `DeathmatchScoreboardMessage`. Encode the scoreboard rows for clients requesting current standings.
-- supporting `modes.duel-result` · JK2MP × 1 · `G_GetDuelWinner`. Find the duel winner from current participants before publishing results.
-- supporting `modes.private-duel` · JK2MP × 1, JK3MP × 1 · `G_OtherPlayersDueling`. Reject a concurrent private duel when another pairing is already active.
-- supporting `modes.power-duel` · JK3MP × 1 · `G_PowerDuelCheckFail`. Compare lone and paired occupancy against the requested role before allowing admission.
-- supporting `modes.siege-class` · JK3MP × 1 · `G_TeamForSiegeClass`. Resolve which team can select the supplied class.
-- new `saber.grapple` · JK3MP × 1 · `TryGrapple`. Check stance, equipment and animation availability before initiating a melee grapple.
-- new `network.address-filter` · JK2MP × 7, JK3MP × 8 · `AddIP`, `Svcmd_AddIP_f`, `UpdateIPBans`. Parse address filters and update the server ban list before admitting packets.
-- excluded · JK2MP × 1, JK3MP × 1 · `Svcmd_EntityList_f`. Administrative entity listing independent of simulation.
-- new `modes.team-change` · JK2MP × 1, JK3MP × 1 · `Svcmd_ForceTeam_f`. Resolve a client for an administrative team change before SetTeam.
-- new `modes.chat` · JK3MP × 1 · `Svcmd_Say_f`. Server console chat enters the broadcast path independently of player identity.
-- supporting `presentation.mover-view` · JK2SP × 1, JK3SP × 1 · `CG_OnMovingPlat`. Camera damping checks whether the player is moving with a platform.
-- supporting `player.view-input` · JK2SP × 2, JK3SP × 2 · `CG_CheckModifyUCmd`, `CG_SetClientViewAngles`. The campaign prediction path can modify the outgoing command and restore view angles on camera handoff.
-- new `weapon.pickup-touch` · JK2SP × 1, JK3SP × 1 · `CG_TouchItem`. Gate client-side pickup through distance and item eligibility before reporting the predicted event.
-- new `network.campaign-snapshots` · JK2SP × 6, JK3SP × 6 · `CG_ReadNextSnapshot`, `CG_SetEntityNextState`, `CG_SetNextSnap`. CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart. This is separate from MP command replay.
-- new `combat.campaign-suicide` · JK2SP × 1, JK3SP × 1 · `Cmd_Kill_f`. ClientCommand allows the campaign player to trigger the suicide path.
-- new `saber.drop-command` · JK3SP × 1 · `Cmd_SaberDrop_f`. Player command drops one or both equipped Academy sabers.
-- new `weapon.bacta` · JK2SP × 1, JK3SP × 1 · `Cmd_UseBacta_f`. Campaign item use checks and consumes the carried healing item.
-- new `weapon.campaign-binoculars` · JK2SP × 1, JK3SP × 1 · `Cmd_UseElectrobinoculars_f`. Enter or leave the active electrobinocular view from player input.
-- supporting `presentation.goggles` · JK2SP × 1, JK3SP × 1 · `Cmd_UseGoggles_f`. Toggle light amplification from the selected inventory item.
-- supporting `presentation.inventory-command` · JK2SP × 1, JK3SP × 1 · `Cmd_UseInventory_f`. Route the selected inventory item to its equipment-specific command.
-- new `weapon.outcast-seeker` · JK2SP × 1 · `Cmd_UseSeeker_f`. Choose a viable spawn point before deploying the personal seeker.
-- new `weapon.campaign-sentry` · JK2SP × 1, JK3SP × 1 · `Cmd_UseSentry_f`. Admit the campaign sentry request before creating the deployable NPC.
-- excluded · JK2SP × 2, JK3SP × 2 · `Cmd_ViewObjective_f`, `Cmd_Where_f`. Developer objective and position queries only. They do not change objective completion or movement.
-- new `player.campaign-taunt` · JK2SP × 2, JK3SP × 3 · `G_Taunt`, `G_TauntSound`, `G_Victory`. ClientCommand initiates a campaign taunt or victory cue independently of multiplayer gesture events.
-- supporting `mission.remote-view` · JK2SP × 4, JK3SP × 3 · `G_GetSelfForPlayerCmd`, `Svcmd_Control_f`, `Svcmd_ExitView_f`, `Svcmd_FollowProbe_f`. Resolve the controlled actor and initiate or release a remote view for player commands.
-- new `player.drag-target` · JK3SP × 3 · `G_GrabEntity`, `G_ReleaseEntity`, `Svcmd_Grab_f`. Establish or clear the selected held actor. The campaign drag update can also release its target.
-- supporting `player.academy-appearance` · JK3SP × 2 · `Svcmd_PlayerModel_f`, `Svcmd_PlayerTint_f`. Apply model or tint settings through the Academy console interface.
-- new `saber.configuration-command` · JK2SP × 1, JK3SP × 3 · `Svcmd_SaberBlade_f`, `Svcmd_SaberColor_f`, `Svcmd_Saber_f`. Change the selected hilt, blade activation or color from a campaign console command.
-- excluded · JK2SP × 9, JK3SP × 12 · `Svcmd_Difficulty_f`, `Svcmd_Knockdown_f`, `Svcmd_SetSaberAll_f`. Administrative diagnostics, skill, scripted test and cheat commands bypass ordinary mission progression and earned abilities.
-- unresolved · JK3MP × 1 · `StandardSetBodyAnim`. StandardSetBodyAnim has a body animation implementation in g_cmds but no proven command-table entry or direct caller.
-- new `systems.server-commands` · JK2MP × 2, JK2SP × 3, JK3MP × 3, JK3SP × 2 · `ClientForString`, `ConsoleCommand`, `svcmdcmp`. ConsoleCommand handles server-side command dispatch and server client lookup separately from player movement and user commands.
+- new `network.skeletal-trace` Â· JK3MP Ã— 1 Â· `CG_G2Trace`. Ghoul2 refinement in crosshair scans and third-person occlusion checks supplements the client collision trace.
+- supporting `network.command-replay` Â· JK3MP Ã— 1 Â· `CG_PmoveClientPointerUpdate`. CG_Init supplies predicted client references to pmove before movement replay.
+- supporting `network.command-replay` Â· JK2MP Ã— 1, JK3MP Ã— 1 Â· `CG_TouchItem`. CG_TouchTriggerPrediction considers local pickup touch before authoritative confirmation.
+- supporting `network.snapshot` Â· JK2MP Ã— 4, JK3MP Ã— 4 Â· `CG_ReadNextSnapshot`, `CG_ResetEntity`, `CG_SetInitialSnapshot`, `CG_SetNextSnap`. CG_ProcessSnapshots selects initial and following states, resetting entity interpolation when CG_TransitionEntity detects discontinuity.
+- excluded Â· JK3MP Ã— 1 Â· `Cmd_TeamTask_f`. The Academy teamtask command table entry is commented out.
+- excluded Â· JK2MP Ã— 7, JK2SP Ã— 14, JK3MP Ã— 18, JK3SP Ã— 15 Â· `CheatsOk`, `Cmd_KillOther_f`, `UserSpawn`. Developer and cheat commands bypass ordinary client inputs, inventory grants or mission activation. Presence in ClientCommand alone is not gameplay equivalence.
+- new `systems.client-commands` Â· JK2MP Ã— 4, JK2SP Ã— 4, JK3MP Ã— 5, JK3SP Ã— 4 Â· `ClientCommand`, `SanitizeString`, `cmdcmp`. ClientCommand identifies a client request and resolves argument text and recipients for the command handlers. This is independent of movement input.
+- supporting `bots.join` Â· JK3MP Ã— 1 Â· `Cmd_AddBot_f`. Reject addbot issued by an Academy game client. Server-side administration remains separate.
+- new `modes.team-change` Â· JK2MP Ã— 2, JK3MP Ã— 2 Â· `BroadcastTeamChange`, `Cmd_Team_f`. Validate a requested team switch and broadcast the resulting team or spectator transition.
+- supporting `modes.team-vote` Â· JK2MP Ã— 2, JK3MP Ã— 3 Â· `Cmd_CallTeamVote_f`, `Cmd_TeamVote_f`, `G_TeamVoteLeader`. Route the team ballot and leadership proposal through team-only election checks.
+- new `modes.vote-kick` Â· JK3MP Ã— 2 Â· `G_VoteClientkick`, `G_VoteKick`. Resolve a valid client slot or matching name before queuing a kick vote.
+- new `modes.vote-map` Â· JK3MP Ã— 4 Â· `G_VoteGametype`, `G_VoteMap`, `G_VoteMapRestart`, `G_VoteNextmap`. Validate arena and mode requests or prepare nextmap and restart commands before voting.
+- new `modes.match-vote` Â· JK2MP Ã— 2, JK3MP Ã— 7 Â· `Cmd_CallVote_f`, `G_VoteFraglimit`, `Svcmd_ToggleAllowVote_f`. Check permitted vote commands, ballot eligibility and rule-limit changes separately from team votes.
+- new `modes.spectator-follow` Â· JK2MP Ã— 2, JK3MP Ã— 4 Â· `Cmd_FollowCycle_f`, `Cmd_FollowNext_f`, `Cmd_FollowPrev_f`, `Cmd_Follow_f`. Select or cycle valid follow targets with explicit direction and spectator state.
+- new `force.mp-validation` Â· JK2MP Ã— 1, JK3MP Ã— 1 Â· `Cmd_ForceChanged_f`. Reinitialize a spectator build immediately or notify an active player about delayed configuration changes.
+- new `modes.suicide` Â· JK2MP Ã— 1, JK3MP Ã— 2 Â· `Cmd_Kill_f`, `G_Kill`. Apply match and spectator restrictions before resolving an intentional self-kill.
+- new `modes.voice-command` Â· JK2MP Ã— 5, JK3MP Ã— 1 Â· `Cmd_VoiceCommand_f`, `Cmd_Voice_f`, `G_VoiceTo`. Route Outcast team, tell or taunt cues and Academy team voice events separately from text chat.
+- new `modes.chat` Â· JK2MP Ã— 5, JK3MP Ã— 6 Â· `Cmd_GameCommand_f`, `Cmd_Tell_f`, `G_SayTo`. Route text or fixed command messages to all players, allies or an addressed client.
+- excluded Â· JK2MP Ã— 2, JK3MP Ã— 2 Â· `Cmd_MapList_f`, `Cmd_Stats_f`, `Cmd_Where_f`. User-requested map, position or statistical output only. No vote, movement or score mutation.
+- new `modes.team-task` Â· JK2MP Ã— 1 Â· `Cmd_TeamTask_f`. Store the Outcast team task in userinfo and notify the client-info consumer.
+- new `network.scoreboard-rows` Â· JK2MP Ã— 1, JK3MP Ã— 1 Â· `DeathmatchScoreboardMessage`. Encode the scoreboard rows for clients requesting current standings.
+- supporting `modes.duel-result` Â· JK2MP Ã— 1 Â· `G_GetDuelWinner`. Find the duel winner from current participants before publishing results.
+- supporting `modes.private-duel` Â· JK2MP Ã— 1, JK3MP Ã— 1 Â· `G_OtherPlayersDueling`. Reject a concurrent private duel when another pairing is already active.
+- supporting `modes.power-duel` Â· JK3MP Ã— 1 Â· `G_PowerDuelCheckFail`. Compare lone and paired occupancy against the requested role before allowing admission.
+- supporting `modes.siege-class` Â· JK3MP Ã— 1 Â· `G_TeamForSiegeClass`. Resolve which team can select the supplied class.
+- new `saber.grapple` Â· JK3MP Ã— 1 Â· `TryGrapple`. Check stance, equipment and animation availability before initiating a melee grapple.
+- new `network.address-filter` Â· JK2MP Ã— 7, JK3MP Ã— 8 Â· `AddIP`, `Svcmd_AddIP_f`, `UpdateIPBans`. Parse address filters and update the server ban list before admitting packets.
+- excluded Â· JK2MP Ã— 1, JK3MP Ã— 1 Â· `Svcmd_EntityList_f`. Administrative entity listing independent of simulation.
+- new `modes.team-change` Â· JK2MP Ã— 1, JK3MP Ã— 1 Â· `Svcmd_ForceTeam_f`. Resolve a client for an administrative team change before SetTeam.
+- new `modes.chat` Â· JK3MP Ã— 1 Â· `Svcmd_Say_f`. Server console chat enters the broadcast path independently of player identity.
+- supporting `presentation.mover-view` Â· JK2SP Ã— 1, JK3SP Ã— 1 Â· `CG_OnMovingPlat`. Camera damping checks whether the player is moving with a platform.
+- supporting `player.view-input` Â· JK2SP Ã— 2, JK3SP Ã— 2 Â· `CG_CheckModifyUCmd`, `CG_SetClientViewAngles`. The campaign prediction path can modify the outgoing command and restore view angles on camera handoff.
+- new `weapon.pickup-touch` Â· JK2SP Ã— 1, JK3SP Ã— 1 Â· `CG_TouchItem`. Gate client-side pickup through distance and item eligibility before reporting the predicted event.
+- new `network.campaign-snapshots` Â· JK2SP Ã— 6, JK3SP Ã— 6 Â· `CG_ReadNextSnapshot`, `CG_SetEntityNextState`, `CG_SetNextSnap`. CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart. This is separate from MP command replay.
+- new `combat.campaign-suicide` Â· JK2SP Ã— 1, JK3SP Ã— 1 Â· `Cmd_Kill_f`. ClientCommand allows the campaign player to trigger the suicide path.
+- new `saber.drop-command` Â· JK3SP Ã— 1 Â· `Cmd_SaberDrop_f`. Player command drops one or both equipped Academy sabers.
+- new `weapon.bacta` Â· JK2SP Ã— 1, JK3SP Ã— 1 Â· `Cmd_UseBacta_f`. Campaign item use checks and consumes the carried healing item.
+- new `weapon.campaign-binoculars` Â· JK2SP Ã— 1, JK3SP Ã— 1 Â· `Cmd_UseElectrobinoculars_f`. Enter or leave the active electrobinocular view from player input.
+- supporting `presentation.goggles` Â· JK2SP Ã— 1, JK3SP Ã— 1 Â· `Cmd_UseGoggles_f`. Toggle light amplification from the selected inventory item.
+- supporting `presentation.inventory-command` Â· JK2SP Ã— 1, JK3SP Ã— 1 Â· `Cmd_UseInventory_f`. Route the selected inventory item to its equipment-specific command.
+- new `weapon.outcast-seeker` Â· JK2SP Ã— 1 Â· `Cmd_UseSeeker_f`. Choose a viable spawn point before deploying the personal seeker.
+- new `weapon.campaign-sentry` Â· JK2SP Ã— 1, JK3SP Ã— 1 Â· `Cmd_UseSentry_f`. Admit the campaign sentry request before creating the deployable NPC.
+- excluded Â· JK2SP Ã— 2, JK3SP Ã— 2 Â· `Cmd_ViewObjective_f`, `Cmd_Where_f`. Developer objective and position queries only. They do not change objective completion or movement.
+- new `player.campaign-taunt` Â· JK2SP Ã— 2, JK3SP Ã— 3 Â· `G_Taunt`, `G_TauntSound`, `G_Victory`. ClientCommand initiates a campaign taunt or victory cue independently of multiplayer gesture events.
+- supporting `mission.remote-view` Â· JK2SP Ã— 4, JK3SP Ã— 3 Â· `G_GetSelfForPlayerCmd`, `Svcmd_Control_f`, `Svcmd_ExitView_f`, `Svcmd_FollowProbe_f`. Resolve the controlled actor and initiate or release a remote view for player commands.
+- new `player.drag-target` Â· JK3SP Ã— 3 Â· `G_GrabEntity`, `G_ReleaseEntity`, `Svcmd_Grab_f`. Establish or clear the selected held actor. The campaign drag update can also release its target.
+- supporting `player.academy-appearance` Â· JK3SP Ã— 2 Â· `Svcmd_PlayerModel_f`, `Svcmd_PlayerTint_f`. Apply model or tint settings through the Academy console interface.
+- new `saber.configuration-command` Â· JK2SP Ã— 1, JK3SP Ã— 3 Â· `Svcmd_SaberBlade_f`, `Svcmd_SaberColor_f`, `Svcmd_Saber_f`. Change the selected hilt, blade activation or color from a campaign console command.
+- excluded Â· JK2SP Ã— 9, JK3SP Ã— 12 Â· `Svcmd_Difficulty_f`, `Svcmd_Knockdown_f`, `Svcmd_SetSaberAll_f`. Administrative diagnostics, skill, scripted test and cheat commands bypass ordinary mission progression and earned abilities.
+- unresolved Â· JK3MP Ã— 1 Â· `StandardSetBodyAnim`. StandardSetBodyAnim has a body animation implementation in g_cmds but no proven command-table entry or direct caller.
+- new `systems.server-commands` Â· JK2MP Ã— 2, JK2SP Ã— 3, JK3MP Ã— 3, JK3SP Ã— 2 Â· `ClientForString`, `ConsoleCommand`, `svcmdcmp`. ConsoleCommand handles server-side command dispatch and server client lookup separately from player movement and user commands.
 
 ## Retail-first scope review
 
 ### Scope network-address-filter
 
-**Apply server IP admission filters** · `network.address-filter`
+**Apply server IP admission filters** Â· `network.address-filter`
 
 Native connection handling needs a separate comparison for persisted masks and filter direction.
 
-- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
-- **JK2MP** · applies · AddIP - Parse address filters and update the server ban list before admitting packets. `game/g_svcmds.c:AddIP`, `game/g_svcmds.c:G_FilterPacket`, `game/g_svcmds.c:G_ProcessIPBans`, `game/g_svcmds.c:StringToFilter`, `game/g_svcmds.c:Svcmd_AddIP_f`, `game/g_svcmds.c:Svcmd_RemoveIP_f`, `game/g_svcmds.c:UpdateIPBans`
-- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
-- **JK3MP** · applies · AddIP - Parse address filters and update the server ban list before admitting packets. `game/g_svcmds.c:AddIP`, `game/g_svcmds.c:G_FilterPacket`, `game/g_svcmds.c:G_ProcessIPBans`, `game/g_svcmds.c:StringToFilter`, `game/g_svcmds.c:Svcmd_AddIP_f`, `game/g_svcmds.c:Svcmd_ListIP_f`, `game/g_svcmds.c:Svcmd_RemoveIP_f`, `game/g_svcmds.c:UpdateIPBans`
+- **JK2SP** Â· excluded Â· campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** Â· applies Â· AddIP - Parse address filters and update the server ban list before admitting packets. `game/g_svcmds.c:AddIP`, `game/g_svcmds.c:G_FilterPacket`, `game/g_svcmds.c:G_ProcessIPBans`, `game/g_svcmds.c:StringToFilter`, `game/g_svcmds.c:Svcmd_AddIP_f`, `game/g_svcmds.c:Svcmd_RemoveIP_f`, `game/g_svcmds.c:UpdateIPBans`
+- **JK3SP** Â· excluded Â· campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** Â· applies Â· AddIP - Parse address filters and update the server ban list before admitting packets. `game/g_svcmds.c:AddIP`, `game/g_svcmds.c:G_FilterPacket`, `game/g_svcmds.c:G_ProcessIPBans`, `game/g_svcmds.c:StringToFilter`, `game/g_svcmds.c:Svcmd_AddIP_f`, `game/g_svcmds.c:Svcmd_ListIP_f`, `game/g_svcmds.c:Svcmd_RemoveIP_f`, `game/g_svcmds.c:UpdateIPBans`
 
 Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
 
 ### Scope network-campaign-snapshots
 
-**Reset campaign snapshot interpolation** · `network.campaign-snapshots`
+**Reset campaign snapshot interpolation** Â· `network.campaign-snapshots`
 
 SP presentation resets local entity histories without replaying multiplayer input.
 
-- **JK2SP** · applies · CG_ReadNextSnapshot - CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart. `cgame/cg_snapshot.cpp:CG_ReadNextSnapshot`, `cgame/cg_snapshot.cpp:CG_ResetEntity`, `cgame/cg_snapshot.cpp:CG_RestartLevel`, `cgame/cg_snapshot.cpp:CG_SetEntityNextState`, `cgame/cg_snapshot.cpp:CG_SetInitialSnapshot`, `cgame/cg_snapshot.cpp:CG_SetNextSnap`
-- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
-- **JK3SP** · applies · CG_ReadNextSnapshot - CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart. `cgame/cg_snapshot.cpp:CG_ReadNextSnapshot`, `cgame/cg_snapshot.cpp:CG_ResetEntity`, `cgame/cg_snapshot.cpp:CG_RestartLevel`, `cgame/cg_snapshot.cpp:CG_SetEntityNextState`, `cgame/cg_snapshot.cpp:CG_SetInitialSnapshot`, `cgame/cg_snapshot.cpp:CG_SetNextSnap`
-- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK2SP** Â· applies Â· CG_ReadNextSnapshot - CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart. `cgame/cg_snapshot.cpp:CG_ReadNextSnapshot`, `cgame/cg_snapshot.cpp:CG_ResetEntity`, `cgame/cg_snapshot.cpp:CG_RestartLevel`, `cgame/cg_snapshot.cpp:CG_SetEntityNextState`, `cgame/cg_snapshot.cpp:CG_SetInitialSnapshot`, `cgame/cg_snapshot.cpp:CG_SetNextSnap`
+- **JK2MP** Â· excluded Â· multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** Â· applies Â· CG_ReadNextSnapshot - CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart. `cgame/cg_snapshot.cpp:CG_ReadNextSnapshot`, `cgame/cg_snapshot.cpp:CG_ResetEntity`, `cgame/cg_snapshot.cpp:CG_RestartLevel`, `cgame/cg_snapshot.cpp:CG_SetEntityNextState`, `cgame/cg_snapshot.cpp:CG_SetInitialSnapshot`, `cgame/cg_snapshot.cpp:CG_SetNextSnap`
+- **JK3MP** Â· excluded Â· multiplayer uses a separate command and inventory path from SP.
 
 Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
 
 ### Scope network-client-admission
 
-**Admit a connecting multiplayer client** · `network.client-admission`
+**Admit a connecting multiplayer client** Â· `network.client-admission`
 
 Native client lifecycle precedes SpawnToPoint. Password and address restrictions need distinct comparison.
 
-- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
-- **JK2MP** · applies · ClientConnect - Validate a new client or bot before allocating play state, including Academy address comparison. `game/g_client.c:ClientConnect`
-- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
-- **JK3MP** · applies · ClientConnect - Validate a new client or bot before allocating play state, including Academy address comparison. `game/g_client.c:ClientConnect`, `game/g_client.c:CompareIPs`
+- **JK2SP** Â· excluded Â· campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** Â· applies Â· ClientConnect - Validate a new client or bot before allocating play state, including Academy address comparison. `game/g_client.c:ClientConnect`
+- **JK3SP** Â· excluded Â· campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** Â· applies Â· ClientConnect - Validate a new client or bot before allocating play state, including Academy address comparison. `game/g_client.c:ClientConnect`, `game/g_client.c:CompareIPs`
 
 Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
 
 ### Scope network-scaled-health
 
-**Compress entity health for display** · `network.scaled-health`
+**Compress entity health for display** Â· `network.scaled-health`
 
 SiegeBrush replication is one consumer. A display scale cannot be inferred from damage calculation.
 
-- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
-- **JK2MP** · excluded · ClientUserinfoChanged and ClientSpawn use maxHealth for players. They do not compress entity health into a scaled display field.
-- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
-- **JK3MP** · applies · G_ScaleNetHealth updates entity display health from damage and spawn paths. `game/g_utils.c:G_ScaleNetHealth`
+- **JK2SP** Â· excluded Â· campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** Â· excluded Â· ClientUserinfoChanged and ClientSpawn use maxHealth for players. They do not compress entity health into a scaled display field.
+- **JK3SP** Â· excluded Â· campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** Â· applies Â· G_ScaleNetHealth updates entity display health from damage and spawn paths. `game/g_utils.c:G_ScaleNetHealth`
 
 Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
 
 ### Scope network-scoreboard-rows
 
-**Encode scoreboard rows for clients** · `network.scoreboard-rows`
+**Encode scoreboard rows for clients** Â· `network.scoreboard-rows`
 
 Classic HUD consumes scores. The server chooses wire rows and visible fields before drawing.
 
-- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
-- **JK2MP** · applies · DeathmatchScoreboardMessage - Encode the scoreboard rows for clients requesting current standings. `game/g_cmds.c:DeathmatchScoreboardMessage`
-- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
-- **JK3MP** · applies · DeathmatchScoreboardMessage - Encode the scoreboard rows for clients requesting current standings. `game/g_cmds.c:DeathmatchScoreboardMessage`
+- **JK2SP** Â· excluded Â· campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** Â· applies Â· DeathmatchScoreboardMessage - Encode the scoreboard rows for clients requesting current standings. `game/g_cmds.c:DeathmatchScoreboardMessage`
+- **JK3SP** Â· excluded Â· campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** Â· applies Â· DeathmatchScoreboardMessage - Encode the scoreboard rows for clients requesting current standings. `game/g_cmds.c:DeathmatchScoreboardMessage`
 
 Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
 
 ### Scope network-skeletal-trace
 
-**Refine client traces against posed bodies** · `network.skeletal-trace`
+**Refine client traces against posed bodies** Â· `network.skeletal-trace`
 
 Q4 native traces need separate scrutiny for model refinement in targeting and camera obstruction.
 
-- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
-- **JK2MP** · excluded · CG_Trace clips against collision models and snapshots. No client Ghoul2 mesh refinement follows the coarse hit.
-- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
-- **JK3MP** · applies · CG_G2Trace - Ghoul2 refinement in crosshair scans and third-person occlusion checks supplements the client collision trace. `cgame/cg_predict.c:CG_G2Trace`
+- **JK2SP** Â· excluded Â· campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** Â· excluded Â· CG_Trace clips against collision models and snapshots. No client Ghoul2 mesh refinement follows the coarse hit.
+- **JK3SP** Â· excluded Â· campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** Â· applies Â· CG_G2Trace - Ghoul2 refinement in crosshair scans and third-person occlusion checks supplements the client collision trace. `cgame/cg_predict.c:CG_G2Trace`
 
 Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
 
 ### Scope network-team-command
 
-**Send a server command to one team** · `network.team-command`
+**Send a server command to one team** Â· `network.team-command`
 
 Native team chat is only one possible consumer. This filter applies to arbitrary team commands.
 
-- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
-- **JK2MP** · applies · G_TeamCommand - Team filter selects the recipients of a server command before transport. `game/g_utils.c:G_TeamCommand`
-- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
-- **JK3MP** · applies · G_TeamCommand - Team filter selects the recipients of a server command before transport. `game/g_utils.c:G_TeamCommand`
+- **JK2SP** Â· excluded Â· campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** Â· applies Â· G_TeamCommand - Team filter selects the recipients of a server command before transport. `game/g_utils.c:G_TeamCommand`
+- **JK3SP** Â· excluded Â· campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** Â· applies Â· G_TeamCommand - Team filter selects the recipients of a server command before transport. `game/g_utils.c:G_TeamCommand`
 
 Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
 
 ### Scope network-userinfo
 
-**Validate multiplayer names and userinfo** · `network.userinfo`
+**Validate multiplayer names and userinfo** Â· `network.userinfo`
 
 PlayerDefinition chooses a player class after admission. Name cleanup and configurable validation precede publication.
 
-- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
-- **JK2MP** · applies · ClientCleanName processes network names, independent of the later OpenJK validation mask. `game/g_client.c:ClientCleanName`
-- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
-- **JK3MP** · applies · ClientCleanName and configurable OpenJK G_ValidateUserinfo run before publication. `game/g_client.c:ClientCleanName`, `game/g_client.c:G_ValidateUserinfo`, `game/g_client.c:Svcmd_ToggleUserinfoValidation_f`
+- **JK2SP** Â· excluded Â· campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** Â· applies Â· ClientCleanName processes network names, independent of the later OpenJK validation mask. `game/g_client.c:ClientCleanName`
+- **JK3SP** Â· excluded Â· campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** Â· applies Â· ClientCleanName and configurable OpenJK G_ValidateUserinfo run before publication. `game/g_client.c:ClientCleanName`, `game/g_client.c:G_ValidateUserinfo`, `game/g_client.c:Svcmd_ToggleUserinfoValidation_f`
 
 Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
 
@@ -554,50 +554,50 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Apply server IP admission filters](#scope-network-address-filter)
 
-- **JK2MP, JK3MP** · partial · `network.address-filter.mp.owner1` · `src/game/Game_network.cpp:idGameLocal::ModerationRefuseBanned`. ServerAllowClient consults ModerationRefuseBanned for connection addresses. Native address prefixes differ from wildcard IP masks and reverse filtering.
+- **JK2MP, JK3MP** Â· partial Â· `network.address-filter.mp.owner1` Â· `src/game/Game_network.cpp:idGameLocal::ModerationRefuseBanned`. ServerAllowClient consults ModerationRefuseBanned for connection addresses. Native address prefixes differ from wildcard IP masks and reverse filtering.
 
 ### Implementation network-campaign-snapshots
 
 [Reset campaign snapshot interpolation](#scope-network-campaign-snapshots)
 
-- **JK3SP** · partial. `network.campaign-snapshots.sp.boundary`. CG_RestartLevel clears client entities and reacquires the initial snapshot. Q4 ExecuteMapChange instead unloads the world, calls MapShutdown and MapClear, then initializes the next map. RunGameTic drives the local simulation directly. This resets prior entities, but does not implement retail per-snapshot interpolation or teleport flags.
-- **JK2SP** · partial. `network.campaign-snapshots.sp.boundary`. CG_RestartLevel clears client entities and reacquires the initial snapshot. Q4 ExecuteMapChange instead unloads the world, calls MapShutdown and MapClear, then initializes the next map. RunGameTic drives the local simulation directly. This resets prior entities, but does not implement retail per-snapshot interpolation or teleport flags.
+- **JK3SP** Â· partial. `network.campaign-snapshots.sp.boundary`. CG_RestartLevel clears client entities and reacquires the initial snapshot. Q4 ExecuteMapChange instead unloads the world, calls MapShutdown and MapClear, then initializes the next map. RunGameTic drives the local simulation directly. This resets prior entities, but does not implement retail per-snapshot interpolation or teleport flags.
+- **JK2SP** Â· partial. `network.campaign-snapshots.sp.boundary`. CG_RestartLevel clears client entities and reacquires the initial snapshot. Q4 ExecuteMapChange instead unloads the world, calls MapShutdown and MapClear, then initializes the next map. RunGameTic drives the local simulation directly. This resets prior entities, but does not implement retail per-snapshot interpolation or teleport flags.
 
 ### Implementation network-client-admission
 
 [Admit a connecting multiplayer client](#scope-network-client-admission)
 
-- **JK2MP, JK3MP** · partial · `network.client-admission.mp.owner1` · `src/game/Game_network.cpp:idGameLocal::ServerAllowClient`. ServerAllowClient checks capacity, reserved slots and passwords before player creation. Raven duplicate address and userinfo rules remain separate.
+- **JK2MP, JK3MP** Â· partial Â· `network.client-admission.mp.owner1` Â· `src/game/Game_network.cpp:idGameLocal::ServerAllowClient`. ServerAllowClient checks capacity, reserved slots and passwords before player creation. Raven duplicate address and userinfo rules remain separate.
 
 ### Implementation network-scaled-health
 
 [Compress entity health for display](#scope-network-scaled-health)
 
-- **JK3MP** · partial · `network.scaled-health.mp.owner1` · `src/game/jkx/mp/SiegeBrush.cpp:jkxSiegeBrush::WriteToSnapshot`. SiegeBrush transmits nonnegative health in 16 bits and ReadFromSnapshot restores the absolute value. This replaces scaling for breakables only, without the retail normalized max/current pair.
+- **JK3MP** Â· partial Â· `network.scaled-health.mp.owner1` Â· `src/game/jkx/mp/SiegeBrush.cpp:jkxSiegeBrush::WriteToSnapshot`. SiegeBrush transmits nonnegative health in 16 bits and ReadFromSnapshot restores the absolute value. This replaces scaling for breakables only, without the retail normalized max/current pair.
 
 ### Implementation network-scoreboard-rows
 
 [Encode scoreboard rows for clients](#scope-network-scoreboard-rows)
 
-- **JK2MP, JK3MP** · partial · `network.scoreboard-rows.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::WriteToSnapshot`. Match snapshots carry scores into native client state. Classic match rows consume the replicated data, with Raven field packing and awards still to compare.
+- **JK2MP, JK3MP** Â· partial Â· `network.scoreboard-rows.mp.owner1` Â· `src/game/MultiplayerGame.cpp:idMultiplayerGame::WriteToSnapshot`. Match snapshots carry scores into native client state. Classic match rows consume the replicated data, with Raven field packing and awards still to compare.
 
 ### Implementation network-skeletal-trace
 
 [Refine client traces against posed bodies](#scope-network-skeletal-trace)
 
-- **JK3MP** · partial · `network.skeletal-trace.mp.owner1` · `src/game/jkx/gamesys/Crosshair.inl:idPlayer::DrawReticle`. DrawReticle uses MASK_SHOT_RENDERMODEL for an unmounted 4096-unit trace and resolves the hit actor. This covers crosshair refinement only, not every CG_G2Trace camera and event consumer.
+- **JK3MP** Â· partial Â· `network.skeletal-trace.mp.owner1` Â· `src/game/jkx/gamesys/Crosshair.inl:idPlayer::DrawReticle`. DrawReticle uses MASK_SHOT_RENDERMODEL for an unmounted 4096-unit trace and resolves the hit actor. This covers crosshair refinement only, not every CG_G2Trace camera and event consumer.
 
 ### Implementation network-team-command
 
 [Send a server command to one team](#scope-network-team-command)
 
-- **JK2MP, JK3MP** · missing. Retail target_print sends team-filtered center prints through G_TeamCommand. No corresponding converted target_print or team center-print path exists. ProcessChatMessage filters chat alone.
+- **JK2MP, JK3MP** Â· missing. Retail target_print sends team-filtered center prints through G_TeamCommand. No corresponding converted target_print or team center-print path exists. ProcessChatMessage filters chat alone.
 
 ### Implementation network-userinfo
 
 [Validate multiplayer names and userinfo](#scope-network-userinfo)
 
-- **JK2MP, JK3MP** · partial · `network.userinfo.mp.owner1` · `src/game/Game_local.cpp:idGameLocal::SetUserInfo`. Native game userinfo installation feeds player UserInfoChanged before presentation. Raven name stripping and configurable validation rules need separate review.
+- **JK2MP, JK3MP** Â· partial Â· `network.userinfo.mp.owner1` Â· `src/game/Game_local.cpp:idGameLocal::SetUserInfo`. Native game userinfo installation feeds player UserInfoChanged before presentation. Raven name stripping and configurable validation rules need separate review.
 
 ## Open outcome review at d4b7b7584
 
@@ -605,23 +605,23 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review network-command-replay
 
-- **JK3MP** · Predict trigger interaction · partial; Reconcile speculative recoil · partial · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ClientPredictionThink` · `network.command-replay.mp.1`. LocalClientPredictionThink tests active item and spectator multi-trigger touches without general teleport and push prediction. ReplayBladeContact and ReplaySaberWounds rebuild speculative Academy contact delays. Full recoil correction remains unverified. [Prior evidence](#academy-ffa-loopback)
+- **JK3MP** Â· Predict trigger interaction Â· partial; Reconcile speculative recoil Â· partial Â· `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ClientPredictionThink` Â· `network.command-replay.mp.1`. LocalClientPredictionThink tests active item and spectator multi-trigger touches without general teleport and push prediction. ReplayBladeContact and ReplaySaberWounds rebuild speculative Academy contact delays. Full recoil correction remains unverified. [Prior evidence](#academy-ffa-loopback)
 
 ### Review network-password-advertisement
 
-- **JK2MP, JK3MP** · Publish password requirements after server settings change · partial · `src/game/Game_network.cpp:idGameLocal::ServerAllowClient` · `network.password-advertisement.mp.review1`. ServerAllowClient uses the advertised si_usePass switch and warns on empty credentials. It does not derive that bit from the retail empty or none sentinel. [Prior evidence](#scope-network-password-advertisement)
+- **JK2MP, JK3MP** Â· Publish password requirements after server settings change Â· partial Â· `src/game/Game_network.cpp:idGameLocal::ServerAllowClient` Â· `network.password-advertisement.mp.review1`. ServerAllowClient uses the advertised si_usePass switch and warns on empty credentials. It does not derive that bit from the retail empty or none sentinel. [Prior evidence](#scope-network-password-advertisement)
 
 ### Review network-siege-teammate-stats
 
-- **JK3MP** · Send visible teammate stats to eligible Siege classes · missing. Siege class selection and ordinary client snapshots do not send a periodic visible-teammate report to eligible classes. [Prior evidence](#scope-network-siege-teammate-stats)
+- **JK3MP** Â· Send visible teammate stats to eligible Siege classes Â· missing. Siege class selection and ordinary client snapshots do not send a periodic visible-teammate report to eligible classes. [Prior evidence](#scope-network-siege-teammate-stats)
 
 ### Review network-special-broadcast
 
-- **JK2MP, JK3MP** · Expand snapshot recipients for the Master and Force Sight · missing. Native snapshot visibility lacks the per-observer Jedi Master and Sight recipient update after client commands. SP Sight rendering cannot extend MP delivery. [Prior evidence](#scope-network-special-broadcast)
+- **JK2MP, JK3MP** Â· Expand snapshot recipients for the Master and Force Sight Â· missing. Native snapshot visibility lacks the per-observer Jedi Master and Sight recipient update after client commands. SP Sight rendering cannot extend MP delivery. [Prior evidence](#scope-network-special-broadcast)
 
 ### Review network-stale-commands
 
-- **JK2MP, JK3MP** · Move a client with stale command timestamps to spectators · partial · `src/game/Player.cpp:idPlayer::CheckInactivity` · `network.stale-commands.mp.review1`. CheckInactivity can move humans to spectators or drop them. It times unchanged input rather than command age and exempts bots and frozen play. [Prior evidence](#scope-network-stale-commands)
+- **JK2MP, JK3MP** Â· Move a client with stale command timestamps to spectators Â· partial Â· `src/game/Player.cpp:idPlayer::CheckInactivity` Â· `network.stale-commands.mp.review1`. CheckInactivity can move humans to spectators or drop them. It times unchanged input rather than command age and exempts bots and frozen play. [Prior evidence](#scope-network-stale-commands)
 
 ### W8 Academy snapshot distance
 
@@ -639,9 +639,9 @@ Both arenas use the Q4 unreliable world event path for teleport and spawn feedba
 
 ### W8 Siege reserve pairs
 
-For network.snapshot.mp.1, the original and OpenJK Academy ClientSpawn double eligible pools. JKX keeps Q4 command replay and nine-bit field order. Siege encodes a large pool of 511 to 600 as its excess over 511 and adds 256 to the paired small pool. A small pool of −1 becomes 255 in that case. The decoder recognizes only that reserved range. Ordinary counts and the original unlimited codes retain their meanings. Both ends need this implementation for over-capacity Siege reserves. Other modes keep their previous encoding.
+For network.snapshot.mp.1, the original and OpenJK Academy ClientSpawn double eligible pools. JKX keeps Q4 command replay and nine-bit field order. Siege encodes a large pool of 511 to 600 as its excess over 511 and adds 256 to the paired small pool. A small pool of âˆ’1 becomes 255 in that case. The decoder recognizes only that reserved range. Ordinary counts and the original unlimited codes retain their meanings. Both ends need this implementation for over-capacity Siege reserves. Other modes keep their previous encoding.
 
-CheckSiegeAmmo round-tripped all 31,304 legal input pairs, including −1 on either side. The Release policy executable passed. This covers the codec. W9 must check both snapshot paths against rejected and accepted commands, a charge crossing 511 and respawn under latency. The existing life correction and remote limb consumers are unchanged.
+CheckSiegeAmmo round-tripped all 31,304 legal input pairs, including âˆ’1 on either side. The Release policy executable passed. This covers the codec. W9 must check both snapshot paths against rejected and accepted commands, a charge crossing 511 and respawn under latency. The existing life correction and remote limb consumers are unchanged.
 
 ### W8 Siege weapon grants
 
@@ -725,7 +725,7 @@ Both MP variants use Q4 player deltas and the JKX extension in [ReadFromSnapshot
 
 Academy ClientSpawn in d71d53e8 and OpenJK 260c59c2 retains the accepted Siege index. Previously 6e2435d26 inferred neutrality from the team and 4055ed2ab left the class stance on the server. The server and replica now install the same team and one-based class from the map declaration. The [reserve codec](../../src/game/jkx/jk3mp/SnapshotOwner.h "PackSiegeReservesJK3MP") preserves five nine-bit fields. Bits six and seven of each small pool carry the six-bit selection. The low six bits distinguish ordinary counts through 50 from unlimited. The carry and double-ammo flags keep bit eight. Zero clears the class. Installation precedes the ammunition acknowledgement check and never regrants equipment. Character and event-specific timing remain separate R2 and R3 checks.
 
-Academy requires matching snapshot revision 1. The existing connect capability word advertises the revision in bits 16–23. The server checks before admission and again on retained connections after map changes. The client checks full serverinfo during map load before player snapshots. Q4 protocol numbering and packet lengths stay unchanged. Legacy Outcast servers and clients have no revision requirement.
+Academy requires matching snapshot revision 1. The existing connect capability word advertises the revision in bits 16â€“23. The server checks before admission and again on retained connections after map changes. The client checks full serverinfo during map load before player snapshots. Q4 protocol numbering and packet lengths stay unchanged. Legacy Outcast servers and clients have no revision requirement.
 
 ### Health display
 
@@ -752,3 +752,27 @@ R5 must compare owner, observer and authority through duplicate commands, a forc
 ### R2 fixture evidence
 
 Release 15582a533 linked game module 39A634302C85, client and dedicated server. The native combat policy suite passed the timeout boundary, trigger filtering, spectator contact, replayed and rejected recoil, saber recovery and landing thresholds. The extended command test compares two executions of 99 draws for each of 65,536 low words against the fractional Q_random result, plus chained opener, bounce reroll and broken-arm cases. Fresh LLVM 23.1.7 resolver diagnostics reported no errors in the affected translation units. These checks do not establish live network or audio behavior.
+
+## R3 remote actors
+
+The two SP variants have local actors and no followed-client snapshot stream. Their existing Sight selection, objects, scripted hints and colors stay campaign-owned. The two MP variants use Q4 snapshot history, relayed commands and native collision. No save or network fields changed.
+
+### Pose and contact
+
+Both 85f5846 and d71d53e8 CG_InterpolatePlayerState, and OpenJK 260c59c2, interpolate follow and demo samples across an interval, using a short angle arc and wrapped bob cycle. Q4 has no future snapshot. [PrepareRemotePoseMP](../../src/game/Player.cpp "idPlayer::PrepareRemotePoseMP") uses the last received pair for the displayed origin, velocity, angles and bob. Local control and ordinary remote movement keep Q4 prediction. The follow view skips predicted touches. Handoff, stale removal, life or instance changes, explicit teleport, server yaw reset and large corrections cut the interpolation. A short same-yaw transfer cannot be identified exactly from the current world pulse and position delta. The transport owner must supply an actor discontinuity marker before testing that case independently of ordinary walking.
+
+R2's replay followed the primary socket from fb587ebb5 and 6c0652488. [SampleReplayBladesMP](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::SampleReplayBladesMP") now follows the active indexed emitters with the same model-space hand, wrist and blade offsets as the rendered equipment. Retain the source blade index when testing guard dimensions. A missing previous emitter cannot supply a swept triangle. Select the nearest intercept per local ray before applying one rebound. Server contact and damage remain authoritative.
+
+### Recipients and visibility
+
+The release G_UpdateForceSightBroadcasts implementations stop at the first other active Sight user in sorted order within 1,500 units, even if the subsequent pitch or yaw test fails. [SightBroadcastMP](../../src/game/Game_network.cpp "SightBroadcastMP") uses both inclusive 50-degree axes and the actual receiving client, preserving native PVS, instance and team rules. Equal scores retain slot order. Academy prioritizes the lone Power Duel contender. OpenJK codemp instead scans all observers and changes the distance constants. The Academy release calls a disabled Master helper. Outcast's active 2,500-unit Master rule remains blocked on the game-mode owner supplying GT_JEDIMASTER and carrier identity. Once available, verify multiple observers in the cone before and after transfer.
+
+Sight uses the existing enhancement deadline for Outcast and snapshot state for Academy. [PresentSightMP](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::PresentSightMP") follows the viewed player's rank and colors. It reuses the native campaign projection from bafc1583d, with separate client filtering and per-view depth. Check ordinary visibility at rank one, the through-wall shell at ranks two and three, a closed portal, a changed follow target, stale data and reconnect. Verify FFA yellow, team colors and Siege ally/enemy colors. This is the Q4 additive projection, with no separate Raven minimum-light rendering flag.
+
+### Academy posed traces
+
+Only JK3MP calls CG_G2Trace for precise dynamic reticles. [DrawReticle](../../src/game/jkx/gamesys/Crosshair.inl "idPlayer::DrawReticle") selects a native posed or bounding-box ray, with the Academy distance cull for dynamic traces. Use the actual E-Web muzzle or emplaced origin and pitch when seated. Both SP and Outcast MP retain their previous rays. The Academy missile mark producer is compiled out and the radius producer leaves roastPeople false in both d71d53e8 and OpenJK. Do not generate marks from those inactive branches. MP vehicles must supply a rider and camera profile at V10 before testing cameraAlpha and fighter retargeting. The FX test has a separate collision contract.
+
+Academy FxTemplate enables expensive physics for ghoul2Collision and FxPrimitives then requests G2Trace. Of 376 effective EFX files in assets0–3, only effects/mp/test_sparks.efx declares that flag. OpenJK cg_main registers it as a test effect. Native rvParticle::RunPhysics passes point or volume movement through idGameLocal::Translation with solid and render-model contents. Q3RunnerGraph imports debris usePhysics but does not bind that separate skeletal flag. Keep the FX test out of gameplay coverage. The converter and BSE owners should compare a limb-edge spark against the actor hull if that flag is used by a playable effect.
+
+R5 live checks include both FFA maps with owner, observer and late joiner. Compare local, follow and free-camera poses during a correction, verify remote single, staff and offhand contacts and compare Academy dynamic, imprecise and static targeting at a limb edge. Include the campaign Sight check on Yavin1b.

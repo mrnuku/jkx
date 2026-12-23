@@ -68,9 +68,9 @@ public:
 	}
 	bool ReplayReleasedCut( jkx::saberMoveName_t strike, int start, int style );
 	bool ReadReplayBlade( const idVec3 &modelOrigin, const idMat3 &modelAxis,
-						  jkxSaberMoveController::replayBlade_t &sample );
+						  jkxSaberMoveController::replayBlade_t &sample, int index );
 	bool ReadBladeSocket( idVec3 &origin, idMat3 &axis, const idVec3 *modelOrigin = NULL,
-						  const idMat3 *modelAxis = NULL );
+						  const idMat3 *modelAxis = NULL, int index = 0 );
 	bool ReadAttackingBlade( idVec3 &base, idVec3 &tip );
 	bool ReadThrow( idVec3 &position, idVec3 &direction, bool includeReturning ) const;
 	void ReturnSaber( );

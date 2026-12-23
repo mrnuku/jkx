@@ -114,6 +114,36 @@ inline void DrawForceGlows( idActor &actor, idList<forcePuff_t> &puffs, idList<q
 	puffs.SetNum( kept );
 }
 
+inline void SightImage( renderEntity_t &image, idEntity *ent, const renderView_t &view, int viewArea, int viewID,
+						bool throughWalls ) {
+	image = *ent->GetRenderEntity( );
+	// A Sight projection spans the sensed object and the viewer. Q4 links deferred
+	// render entities by their supplied local bounds, independently of the source.
+	image.entityNum	   = ent->entityNumber;
+	image.callbackData = NULL;
+	image.callback	   = NULL;
+	const int area	   = gameRenderWorld->PointInArea( image.origin );
+	if ( throughWalls && viewArea >= 0 && area != viewArea ) {
+		image.bounds = image.hModel->Bounds( &image );
+		image.bounds.AddPoint( ( view.vieworg - image.origin ) * image.axis.Transpose( ) );
+		image.callback = idEntity::ModelCallback;
+	}
+	image.noShadow				  = true;
+	image.suppressSurfaceInViewID = 0;
+	image.allowSurfaceInViewID	  = viewID;
+	image.weaponDepthHackInViewID = throughWalls ? viewID : 0;
+	image.customShader			  = declManager->FindMaterial( "jk3/force/sight" );
+}
+
+inline void SubmitSight( const renderEntity_t &image, idList<qhandle_t> &handles, int &slot ) {
+	if ( slot == handles.Num( ) ) {
+		handles.Append( gameRenderWorld->AddEntityDef( &image ) );
+	} else {
+		gameRenderWorld->UpdateEntityDef( handles[ slot ], &image );
+	}
+	++slot;
+}
+
 // Render the live pose only in the sensing player's view. Never change the target's materials.
 inline void PresentSight( idActor &viewer, const renderView_t &view, int rank, idList<qhandle_t> &handles, int &slot ) {
 	const int viewArea = gameRenderWorld->PointInArea( view.vieworg );
@@ -134,23 +164,8 @@ inline void PresentSight( idActor &viewer, const renderView_t &view, int rank, i
 		if ( !SightVisible( rank, actor, hint, distance, dir * view.viewaxis[ 0 ] ) ) {
 			continue;
 		}
-		renderEntity_t image				  = *ent->GetRenderEntity( );
-		// A Sight projection spans the sensed object and the viewer. Q4 links deferred
-		// render entities by their supplied local bounds, independently of the source.
-		image.entityNum	   = ent->entityNumber;
-		image.callbackData = NULL;
-		image.callback	   = NULL;
-		const int area	   = gameRenderWorld->PointInArea( image.origin );
-		if ( viewArea >= 0 && area != viewArea ) {
-			image.bounds = image.hModel->Bounds( &image );
-			image.bounds.AddPoint( ( view.vieworg - image.origin ) * image.axis.Transpose( ) );
-			image.callback = idEntity::ModelCallback;
-		}
-		image.noShadow						  = true;
-		image.suppressSurfaceInViewID		  = 0;
-		image.allowSurfaceInViewID			  = viewer.entityNumber + 1;
-		image.weaponDepthHackInViewID		  = image.allowSurfaceInViewID;
-		image.customShader					  = declManager->FindMaterial( "jk3/force/sight" );
+		renderEntity_t image;
+		SightImage( image, ent, view, viewArea, viewer.entityNumber + 1, true );
 		// CG_AddForceSightShell. Authored hints override ordinary team colors.
 		const bool blue						  = hint || ( actor && *ent->spawnArgs.GetString( "message" ) );
 		const bool enemy					  = actor && static_cast<idActor *>( ent )->team != viewer.team;
@@ -158,12 +173,7 @@ inline void PresentSight( idActor &viewer, const renderView_t &view, int rank, i
 		image.shaderParms[ SHADERPARM_GREEN ] = !blue && !enemy ? 0.21f : 0.025f;
 		image.shaderParms[ SHADERPARM_BLUE ]  = blue ? 0.21f : 0.025f;
 		image.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
-		if ( slot == handles.Num( ) ) {
-			handles.Append( gameRenderWorld->AddEntityDef( &image ) );
-		} else {
-			gameRenderWorld->UpdateEntityDef( handles[ slot ], &image );
-		}
-		++slot;
+		SubmitSight( image, handles, slot );
 	}
 }
 
