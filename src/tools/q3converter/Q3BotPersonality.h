@@ -14,7 +14,43 @@ inline bool BotField( idStr &decl, const idStr &key, const idStr &value ) {
 	return true;
 }
 
+// G_AddBot treats an explicitly empty field the same as an absent one.
+inline void BotRosterDefaults( idDict &entry, bool academy ) {
+	const char *const fields[][ 2 ] = { { "model", academy ? "kyle/default" : "visor/default" },
+										{ "personality", "botfiles/default.jkb" },
+										{ "gender", "male" },
+										{ "color1", "4" },
+										{ "color2", academy ? "4" : "5" },
+										{ "saber1", "single_1" },
+										{ "saber2", "none" } };
+	for ( const char *const *field : fields ) {
+		if ( !*entry.GetString( field[ 0 ] ) && ( academy || idStr::Icmpn( field[ 0 ], "saber", 5 ) ) ) {
+			entry.Set( field[ 0 ], field[ 1 ] );
+		}
+	}
+}
+
 inline bool ReadBotPersonality( idLexer &lexer, idStr &decl ) {
+	// BotAISetupClient seeds the weapon table before BotUtilizePersonality
+	// applies authored overrides. A missing field differs from a zero weight.
+	static const char *const weights[][ 2 ] = {
+		{ "WP_STUN_BATON", "1" }, { "WP_SABER", "10" },			  { "WP_BRYAR_PISTOL", "11" }, { "WP_BLASTER", "12" },
+		{ "WP_DISRUPTOR", "13" }, { "WP_BOWCASTER", "14" },		  { "WP_REPEATER", "15" },	   { "WP_DEMP2", "16" },
+		{ "WP_FLECHETTE", "17" }, { "WP_ROCKET_LAUNCHER", "18" }, { "WP_THERMAL", "14" },	   { "WP_TRIP_MINE", "0" },
+		{ "WP_DET_PACK", "0" } };
+	static const char *const general[][ 2 ] = { { "reflex", "100" },		{ "accuracy", "10" },
+												{ "turnspeed", "0.01" },	{ "turnspeed_combat", "0.05" },
+												{ "maxturn", "360" },		{ "perfectaim", "0" },
+												{ "chatability", "0" },		{ "chatfrequency", "5" },
+												{ "hatelevel", "3" },		{ "camper", "0" },
+												{ "saberspecialist", "0" }, { "forceinfo", "5-1-000000000000000000" } };
+	idDict					 defaults;
+	for ( const char *const *field : general ) {
+		defaults.Set( field[ 0 ], field[ 1 ] );
+	}
+	for ( const char *const *field : weights ) {
+		defaults.Set( field[ 0 ], field[ 1 ] );
+	}
 	idToken group;
 	idDict	seen;
 	idStr	fields;
@@ -86,6 +122,13 @@ inline bool ReadBotPersonality( idLexer &lexer, idStr &decl ) {
 				if ( keys.FindKey( key ) ) {
 					continue;
 				}
+				if ( !attachment ) {
+					// Keep the roster identity separate from unrecognized JKB keys.
+					if ( !defaults.FindKey( key ) || ( group == "BotWeaponWeights" ) != ( !key.Icmpn( "WP_", 3 ) ) ) {
+						continue;
+					}
+					defaults.Delete( key );
+				}
 				if ( !BotField( fields, attachment ? idStr( "attachment_" ) + key : idStr( key ), value ) ) {
 					return false;
 				}
@@ -98,6 +141,12 @@ inline bool ReadBotPersonality( idLexer &lexer, idStr &decl ) {
 	}
 	if ( lexer.HadError( ) ) {
 		return false;
+	}
+	for ( int i = 0; i < defaults.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = defaults.GetKeyVal( i );
+		if ( !BotField( fields, entry->GetKey( ), entry->GetValue( ) ) ) {
+			return false;
+		}
 	}
 	decl += fields;
 	return true;

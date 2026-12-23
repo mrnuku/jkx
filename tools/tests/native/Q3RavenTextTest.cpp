@@ -10,6 +10,7 @@
 #include "src/tools/q3converter/Q3NPCProfile.h"
 #include "src/tools/q3converter/Q3Arena.h"
 #include "src/tools/q3converter/Q3BotPersonality.h"
+#include "src/game/jkx/jk2mp/ai/BotPersonality.h"
 #include "src/tools/q3converter/Q3Loading.h"
 #include "src/framework/SessionLoading.h"
 #include "src/tools/q3converter/Q3Score.h"
@@ -247,17 +248,37 @@ void TestClassSetDontFlee( ) {
 }
 
 void TestBotGroups( ) {
+	static_assert( jkxBotPersonality::Handicap( 0.99f ) == 0 && jkxBotPersonality::Handicap( 1 ) == 50 &&
+				   jkxBotPersonality::Handicap( 1.99f ) == 50 && jkxBotPersonality::Handicap( 2 ) == 70 &&
+				   jkxBotPersonality::Handicap( 3 ) == 90 && jkxBotPersonality::Handicap( 4 ) == 0 );
+	idDict outcast;
+	BotRosterDefaults( outcast, false );
+	Check( !strcmp( outcast.GetString( "model" ), "visor/default" ) && outcast.GetInt( "color2" ) == 5 &&
+			   !outcast.FindKey( "saber1" ) && !strcmp( outcast.GetString( "personality" ), "botfiles/default.jkb" ),
+		   "Outcast bot defaults" );
+	idDict academy;
+	academy.Set( "color1", "0" );
+	academy.Set( "saber1", "" );
+	BotRosterDefaults( academy, true );
+	Check( !strcmp( academy.GetString( "model" ), "kyle/default" ) && academy.GetInt( "color1" ) == 0 &&
+			   academy.GetInt( "color2" ) == 4 && !strcmp( academy.GetString( "saber1" ), "single_1" ) &&
+			   !strcmp( academy.GetString( "saber2" ), "none" ),
+		   "Academy bot defaults or explicit red" );
 	const int  flags	= LEXFL_ONLYSTRINGS | LEXFL_ALLOWPATHNAMES | LEXFL_NOERRORS | LEXFL_NOWARNINGS |
 						  LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS;
 	const char source[] = "Other { GeneralBotInfo { reflex 900 } }\n"
 						  "GeneralBotInfo {\n reflex 15\n reflex 30\n Extra { nested { reflex 60 } }\n}\n"
 						  "GeneralBotInfo {\n reflex 120\n}\nEmotionalAttachment {\n Kyle 2\n}\n"
+						  "BotWeaponWeights {\n WP_BLASTER 0\n bot_name impostor\n}\n"
 						  "BEGIN_CHAT_GROUPS\nBeloved Killed\n{\n Miss %s\n}\nBelovedKilled\n{\n Duplicate\n}\n";
 	idLexer	   lexer( flags );
 	idStr	   fields;
 	Check( lexer.LoadMemory( source, sizeof( source ) - 1, "personality" ) && ReadBotPersonality( lexer, fields ) &&
-			   fields == "\"reflex\" \"15\"\n\"attachment_Kyle\" \"2\"\n\"chat_BelovedKilled_0\" \"Miss "
-						 "%s\"\n\"chat_BelovedKilled\" \"1\"\n",
+			   strstr( fields, "\"reflex\" \"15\"\n\"attachment_Kyle\" \"2\"\n\"WP_BLASTER\" \"0\"\n"
+							   "\"chat_BelovedKilled_0\" \"Miss %s\"\n\"chat_BelovedKilled\" \"1\"\n" ) &&
+			   !strstr( fields, "impostor" ) && !strstr( fields, "\"WP_BLASTER\" \"12\"" ) &&
+			   !strstr( fields, "\"reflex\" \"100\"" ) && !strstr( fields, "\"reflex\" \"120\"" ) &&
+			   strstr( fields, "\"WP_SABER\" \"10\"" ) && strstr( fields, "\"forceinfo\" \"5-1-000000000000000000\"" ),
 		   "bot group precedence, attachment alias or chat line changed" );
 	const char truncated[] = "GeneralBotInfo {\n reflex 10\n}\nExtra { Nested { }";
 	idLexer	   invalid( flags );

@@ -622,7 +622,7 @@ Close a milestone only when each applicable outcome is implemented or has a conc
 
 | Milestone | `bots.` responsibilities | Observable check |
 |---|---|---|
-| **B0** Bot lifetime | `roster`, `join`, `delayed-entry`, `frame`, `dispatch`, `mass-removal` | Verify one tactical owner and native command submission through join and removal. |
+| **B0** Bot lifetime | `roster`, `join`, `delayed-entry`, `frame`, `dispatch`, `mass-removal` | [B0 Bot lifetime](../jkx-bots-source-inventory.md#b0-bot-lifetime) covers reservations, population, frame dispatch and Siege removal. Verify queued slot reuse, team ownership and roster updates in the B6 live batch. |
 | **B1** Route choice | `idle`, `goal-items`, `progress`, `shortcuts`, `jump`, `rmg-trail` | Trace goal eligibility, traversal and recovery after an unreachable waypoint. |
 | **B2** Awareness | `perception`, `senses`, `attachment`, `chat` | Check concealment, relationships, reaction time and attributed chat. |
 | **B3** Combat | `weapon`, `equipment`, `aim`, `fire`, `melee-approach`, `retreat`, `detonation`, `trap-placement` | Compare accepted player commands, ammo and damage under equivalent restrictions. |

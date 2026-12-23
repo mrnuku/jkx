@@ -14733,6 +14733,21 @@ void idMultiplayerGame::ExecuteVote( void ) {
 	}
 	bool needRestart;
 	ClearVote();
+	if ( vote == VOTE_GAMETYPE && voteValue == "Siege" ) {
+		const char *arena = VoteSiegeMapJK3MP( );
+		if ( !arena ) {
+			return;
+		}
+		si_map.SetString( arena );
+		si_gameType.SetString( MPGameTypeName( GAME_TDM ) );
+		CorrectDuelVoteLimit( MPGameTypeName( GAME_TDM ) );
+		// CheckVote kicks bots only when the change actually executes.
+		// Like OpenJK, RemoveAll inserts slot kicks before the map command.
+		// Siege suppresses minimum-player checks without losing the setting.
+		botManager.RemoveAll( );
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n" );
+		return;
+	}
 	if ( ArenaTeamsMP( ) &&
 		 ( ( vote == VOTE_MAP && !VoteArenaModeMP( MPGameTypeName( gameLocal.gameType ), voteValue.c_str( ) ) ) ||
 		   ( vote == VOTE_NEXTMAP && !VoteNextArenaMP( ) ) ||
@@ -29047,6 +29062,12 @@ void idMultiplayerGame::CallVote_f( const idCmdArgs &args ) {
 				  ( !idStr::Icmp( szArg1, "g_gametype" ) ||
 					( academyVote && ( !idStr::Icmp( szArg1, "gt" ) || !idStr::Icmp( szArg1, "mode" ) ) ) ) ) ) {
 		if ( arenaTarget && ( academyVote || !idStr::Icmp( szArg1, "g_gametype" ) ) ) {
+			// A packed TDM index alone cannot distinguish Siege. Use the
+			// existing single-value mode request, never a client map path.
+			if ( academyVote && ( !idStr::Cmp( szArg2, "7" ) || !idStr::Icmp( szArg2, "siege" ) ) ) {
+				gameLocal.mpGame.ClientCallVote( VOTE_GAMETYPE, "Siege" );
+				return;
+			}
 			szArg2 = VoteModeNameMP( szArg2 );
 		}
 		if ( '\0' == *szArg2 ) {
@@ -29870,6 +29891,15 @@ void idMultiplayerGame::ServerCallVote( int clientNum, const idBitMsg &msg ) {
 			break;
 		}
 		case VOTE_GAMETYPE: {
+			if ( !idStr::Cmp( value, "Siege" ) ) {
+				if ( !VoteSiegeMapJK3MP( ) ) {
+					gameLocal.ServerSendChatMessage( clientNum, "server", "#str_41801" );
+					return;
+				}
+				ServerStartVote( clientNum, voteIndex, value );
+				ClientStartVote( clientNum, va( common->GetLocalizedString( "#str_104258" ), value ) );
+				break;
+			}
 // RAVEN BEGIN
 // shouchard:  removed magic numbers & added CTF type
 			if ( !ParseBoundedVoteInteger( value, MPVoteGameTypeCount(), vote_gameTypeIndex ) ) {

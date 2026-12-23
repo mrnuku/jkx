@@ -1,4 +1,4 @@
-// Outcast MP g_bot.c. The native converter owns bots.txt and JKB parsing.
+// Both arena games use g_bot.c. The native converter owns bots.txt and JKB parsing.
 #include "../../../Game_local.h"
 #include "../../../bots/Bot.h"
 #include "BotPersonality.h"
@@ -15,6 +15,32 @@ jkxBotPersonality &jkxBotPersonality::ForClient( int slot ) {
 	return profiles[ slot ];
 }
 
+void jkxBotPersonality::FillIdentity( idDict &info, const char *profileName, float skill ) {
+	const idDict *profile = jkxBot::FindProfile( profileName );
+	if ( !profile ) {
+		return;
+	}
+	const bool	academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const char *model	= profile->GetString( "bot_model", academy ? "kyle/default" : "visor/default" );
+	info.Set( "model", model );
+	if ( !academy ) {
+		info.Set( "team_model", model );
+	}
+	info.Set( "sex", profile->GetString( "gender", "male" ) );
+	info.Set( "color1", profile->GetString( "color1", "4" ) );
+	info.Set( "color2", profile->GetString( "color2", academy ? "4" : "5" ) );
+	info.Set( "personality", profile->GetString( "personality", "botfiles/default.jkb" ) );
+	info.Set( "skill", va( "%5.2f", skill ) );
+	// G_AddBot publishes this only for easy opponents. Both g_client.c
+	// versions ignore it for health. Q4's ui_handicap scales damage instead.
+	const int handicap = Handicap( skill );
+	if ( handicap ) {
+		info.SetInt( "handicap", handicap );
+	} else {
+		info.Delete( "handicap" );
+	}
+}
+
 void jkxBotPersonality::Reset( int slot ) {
 	ForClient( slot ) = jkxBotPersonality( );
 	for ( int i = 0; i < MAX_CLIENTS; i++ ) {
@@ -29,8 +55,7 @@ static const char *ClientName( int slot ) {
 
 bool jkxBotPersonality::PassLovedOneCheck( int slot, int other ) {
 	// Raven's PassLovedOneCheck suspends friendships in duels. A bot must fight its assigned opponent.
-	if ( ( gameLocal.gameType == GAME_DUEL && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ||
-		 !bot_attachments.GetBool( ) || !botManager.IsBot( other ) ) {
+	if ( gameLocal.gameType == GAME_DUEL || !bot_attachments.GetBool( ) || !botManager.IsBot( other ) ) {
 		return true;
 	}
 	const idDict *profile = jkxBot::FindProfile( ClientName( slot ) );

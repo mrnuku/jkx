@@ -11,7 +11,7 @@ enum class voteModeMP_t {
 };
 
 // GT_SINGLE_PLAYER moves one slot in Academy. Power Duel and Siege need
-// additional ruleset state, so never alias either to its transport alone.
+// additional ruleset state, so never alias either to its packed transport.
 constexpr voteModeMP_t VoteModeMP( gameVariant_t variant, int mode ) {
 	const bool academy = variant == gameVariant_t::JK3MP;
 	if ( !academy && variant != gameVariant_t::JK2MP ) {
@@ -27,6 +27,12 @@ constexpr voteModeMP_t VoteModeMP( gameVariant_t variant, int mode ) {
 		return voteModeMP_t::TEAM;
 	}
 	return mode == ( academy ? 8 : 7 ) ? voteModeMP_t::CTF : voteModeMP_t::INVALID;
+}
+
+// Only an explicit change to Academy Siege can evict the bot population.
+// An ordinary Team DM map ballot must retain its original ruleset.
+constexpr bool SiegeVoteMP( gameVariant_t variant, bool currentSiege, gameTitle_t title, bool siege, bool team ) {
+	return variant == gameVariant_t::JK3MP && !currentSiege && title == GAME_JK3 && siege && team;
 }
 
 // Academy SanitizeString2 is the case-sensitive fallback after the

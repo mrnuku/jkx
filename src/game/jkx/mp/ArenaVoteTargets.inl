@@ -57,6 +57,47 @@ static const char *VoteModeNameMP( const char *number ) {
 	}
 }
 
+static const char *VoteSiegeMapJK3MP( ) {
+	if ( !ArenaTeamsMP( ) || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) {
+		return NULL;
+	}
+	const bool			 siege	 = jkx::SiegeJK3MP( );
+	const mpMapDatabase &maps	 = mpMapHost.Database( );
+	const int			 current = maps.Find( gameLocal.GetMapName( ) );
+	if ( !mpMapHost.InstalledArena( current ) ) {
+		return NULL;
+	}
+	const idDict *loaded = MPMapDecl( maps.Entry( current )->hostIndex );
+	if ( !loaded ) {
+		return NULL;
+	}
+	// G_RefreshNextMap walks the authored order, wrapping once. Only
+	// accept installed arenas allowed for both rotation and voting.
+	const int	order	 = loaded->GetInt( "arenaOrder", "-1" );
+	const int	required = MP_MAPDB_ROTATION | MP_MAPDB_VOTE;
+	int			best	 = -1;
+	const char *token	 = NULL;
+	for ( int i = 0; i < maps.Num( ); ++i ) {
+		const mpMapEntry *entry = maps.Entry( i );
+		if ( !mpMapHost.InstalledArena( i ) || !maps.Supports( i, GAME_TDM ) ||
+			 ( entry->flags & required ) != required ) {
+			continue;
+		}
+		const idDict *map = MPMapDecl( entry->hostIndex );
+		if ( !map ||
+			 !jkx::SiegeVoteMP( gameLocal.GameVariant( ), siege, jkx::ParseGameTitle( map->GetString( "title" ) ),
+								map->GetBool( "Siege" ), map->GetBool( MPGameTypeName( GAME_TDM ) ) ) ) {
+			continue;
+		}
+		const int candidate = map->GetInt( "arenaOrder", "-1" );
+		if ( jkx::EarlierArenaMP( order, candidate, best ) ) {
+			best  = candidate;
+			token = entry->token;
+		}
+	}
+	return token;
+}
+
 static bool VoteArenaIndexMP( const mpMapDatabase &maps, int index, int mode ) {
 	if ( !mpMapHost.InstalledArena( index ) || !maps.Supports( index, mode ) ) {
 		return false;

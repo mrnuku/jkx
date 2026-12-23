@@ -11,6 +11,7 @@ public:
 	void CheckForFriendInLOF( jkxMultiplayerPlayer &self, usercmd_t &cmd );
 	static bool UsesRoster( );
 	static bool UsesArenaCommands( );
+	static bool RespawnAttack( int slot );
 	static bool UsesRoutes( );
 	static idStr PlayerDefinition( const char *name );
 	static void FillUserInfoJK3( const char *name, idDict &info );

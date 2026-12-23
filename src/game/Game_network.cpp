@@ -575,6 +575,9 @@ void idGameLocal::ServerClientBegin( int clientNum, bool isBot, const char* botN
 	idBitMsg	outMsg;
 	byte		msgBuf[MAX_GAME_MESSAGE_SIZE];
 
+	if ( isBot && botManager.QueueBegin( clientNum, botName ) ) {
+		return;
+	}
 	// spawn the player
 	SpawnPlayer( clientNum, isBot, botName );
 	jkxMultiplayerPlayer::RestoreDuelSession( clientNum );
