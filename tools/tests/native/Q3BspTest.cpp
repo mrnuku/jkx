@@ -1350,7 +1350,8 @@ static void TestEntities( ) {
 		"{ classname worldspawn }\n"
 		"{ classname NPC_Vehicle origin \"1 2 32\" NPC_type swoop_mp NPC_targetname pilotless delay 2.5 }\n"
 		"{ classname NPC_Vehicle origin \"2 4 48\" NPC_type atst_vehicle targetname walker NPC_target walker "
-		"NPC_targetname rear saberColor ignored alliedTeam 2 teamuser 1 delay 10 count -1 teamowner 1 teamnodmg 1 "
+		"NPC_targetname rear saberColor ignored alliedTeam 2 teamuser 1 delay 10 count -1 team 2 teamowner 1 teamnodmg "
+		"1 "
 		"showhealth 1 healingclass \"imperial tech\" healingrate 250 healingsound sound/test.wav }\n"
 		"{ classname NPC_Vehicle origin \"4 4 48\" NPC_type swoop_mp2 targetname fast NPC_target fast "
 		"spawnflags 1 dmg 25000 speed 512 delay 5 count -1 }\n"
@@ -1378,6 +1379,7 @@ static void TestEntities( ) {
 			   strstr( arenaSeats,
 					   "\"source_targetname\" \"walker\"\n\"spawn_actor_alias\" \"rear\"\n"
 					   "\"alliedTeam\" \"1\"\n\"vehicle_delay\" \"10000\"\n\"vehicle_death_target\" \"walker\"" ) &&
+			   strstr( arenaSeats, "\"npc_map_team\" \"2\"\n\"teamowner\" \"1\"" ) &&
 			   strstr( arenaSeats, "\"healingclass\" \"imperial tech\"\n\"healingrate\" \"250\"\n"
 								   "\"healingsound\" \"sound/test.wav\"\n\"count\" \"-1\"" ) &&
 			   strstr( arenaSeats, "\"vehicle_delay\" \"5000\"\n\"vehicle_death_target\" \"fast\"\n"

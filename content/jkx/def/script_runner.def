@@ -267,6 +267,11 @@ entityDef damage_impact {
 	"push" "0"
 }
 
+entityDef damage_vehicle_impact {
+	"inherit" "damage_impact"
+	"knockback" "1"
+}
+
 entityDef damage_hilt_crush_mp {
 	"inherit" "damage_impact"
 	"knockback" "1"

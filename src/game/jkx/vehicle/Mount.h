@@ -43,6 +43,8 @@ public:
 	void Restore( idRestoreGame *savefile );
 
 private:
+	bool CollideJK3SP( const trace_t &collision, const idVec3 &velocity );
+	bool CollideJK3MP( const trace_t &collision, const idVec3 &velocity );
 	void ReleaseReplicaMP( );
 	void CheckPilotMP( );
 	int			   boardingPose	 = 0;

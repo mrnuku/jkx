@@ -4,6 +4,8 @@
 #include "../ai/NPC.h"
 #include "../../Projectile.h"
 #include "Boarding.h"
+#include "Hull.inl"
+#include "../movement/ImpactBrush.inl"
 #include "../sp/WeaponSelection.h"
 #include "../sp/vehicle/WalkerShot.h"
 #include "../sp/LookEnemy.h"
@@ -34,6 +36,9 @@ void jkxMount::Spawn( ) {
 		gameLocal.Warning( "Invalid mount %s", GetName( ) );
 		PostEventMS( &EV_Remove, 0 );
 		return;
+	}
+	if ( arena ) {
+		jkx::ApplyGroundHullJK3MP( *this, physicsObj );
 	}
 	if ( spawnArgs.FindKey( "vehicleModel_0" ) ) {
 		// The server chooses a skin once. A replica waits for that choice.
@@ -189,6 +194,9 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	boardingPose = 0;
 	if ( !spawnArgs.GetBool( "legacy_walker" ) ) {
 		spawnArgs.SetInt( "reboardAfter", gameLocal.time + 1000 );
+		if ( previous ) {
+			spawnArgs.SetInt( "lastPilot", gameLocal.GetSpawnId( previous ) );
+		}
 	}
 	if ( previous ) {
 		previous->CancelEvents( &AI_ExitVehicle );
@@ -636,8 +644,8 @@ void jkxMount::AttachRiders( ) {
 #include "../jk3sp/vehicle/Transfer.inl"
 
 void jkxMount::RunPrePhysics( ) {
-	approachVelocity = vec3_origin;
 	rvVehicleAnimated::RunPrePhysics( );
+	approachVelocity		= physicsObj.GetLinearVelocity( );
 	rvVehiclePosition *seat = GetPosition( 0 );
 	if ( spawnArgs.GetBool( "autonomous" ) && health > 0 && !vfl.scripted && !IsFrozen( ) && IsMovementEnabled( ) ) {
 		ATSTAttack( );
@@ -650,7 +658,6 @@ void jkxMount::RunPrePhysics( ) {
 	if ( ( abandoned || transfer ) && !IsFrozen( ) && IsMovementEnabled( ) && !vfl.scripted ) {
 		float	   lift	  = 0;
 		const bool flying = !HoverSupport( spawnArgs.GetFloat( "veh_hoverHeight" ), lift );
-		approachVelocity  = physicsObj.GetLinearVelocity( );
 		MoveSpeeder( flying, lift, spawnArgs.GetVector( abandoned ? "outOfControlVelocity" : "boardingVelocity" ) );
 		const bool spinning = abandoned && spawnArgs.GetBool( "vehSpinning" );
 		if ( spinning ) {
@@ -745,9 +752,6 @@ void jkxMount::RunPrePhysics( ) {
 			}
 		}
 	} else {
-		if ( !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
-			approachVelocity = physicsObj.GetLinearVelocity( );
-		}
 		ProcessMoveCommandsJK3( *seat );
 		AttachRiders( );
 		UpdateWeapons( *seat );
@@ -823,6 +827,23 @@ void jkxMount::DriveATST( const usercmd_t &cmd, const idAngles &angles ) {
 }
 
 #include "../jk3sp/vehicle/Speeder.inl"
+#include "../jk3mp/vehicle/Impact.inl"
+
+bool jkxMount::Collide( const trace_t &collision, const idVec3 &velocity ) {
+	if ( spawnArgs.GetBool( "legacy_walker" ) ) {
+		return rvVehicleAnimated::Collide( collision, velocity );
+	}
+	if ( gameLocal.isClient ) {
+		return false;
+	}
+	if ( physicsObj.IsGroundProbe( ) ) {
+		if ( !gameLocal.isMultiplayer ) {
+			spawnArgs.SetInt( "vehLastGroundTime", gameLocal.time );
+		}
+		return false;
+	}
+	return gameLocal.isMultiplayer ? CollideJK3MP( collision, velocity ) : CollideJK3SP( collision, velocity );
+}
 
 bool jkxMount::HoverSupport( float hoverHeight, float &lift, idVec3 *normal ) {
 	const float	 timeModifier = MS2SEC( gameLocal.GetMSec( ) ) * 60.0f;

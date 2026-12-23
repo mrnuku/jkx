@@ -1,4 +1,4 @@
-#include "Impact.h"
+#include "ImpactBrush.inl"
 #include "../sp/force/ThrowActor.h"
 
 namespace jkx {
@@ -45,13 +45,8 @@ static bool ClientImpact( idPlayer &player, const trace_t &trace, const idVec3 &
 		return false;
 	}
 	const bool brush	= !world && other->spawnArgs.GetBool( "breakable" );
-	const int  material = brush ? other->spawnArgs.GetInt( "q3_material" ) : 0;
-	const bool glass	= brush && ( other->spawnArgs.GetBool( "breakable_glass" ) || material == 1 );
-	const bool grate	= brush && ( other->spawnArgs.GetBool( "breakable_grate" ) || material == 12 );
-	const int  flags =
-		brush ? other->spawnArgs.GetInt( "q3_spawnflags", other->spawnArgs.GetBool( "breakable_thin" ) ? "8" : "0" )
-			  : 0;
-	const bool easy = brush && EasyBreakBrush( variant, glass || material == 6, grate, flags, other->health );
+	bool glass = false;
+	const bool easy = brush && EasyBrushImpact( variant, *other, glass );
 	// Client_CheckImpactBBrush runs only on the Academy server. Its
 	// special-jump exclusion was commented out in the released source.
 	if ( variant == gameVariant_t::JK3MP && !easy ) {

@@ -440,6 +440,8 @@ int main( ) {
 	if ( jkx::ImpulseMode( jkx::GAME_JK2, "rocket_damage", false ) != jkx::impulseMode_t::DEATH ||
 		 jkx::ImpulseMode( jkx::GAME_JK2, "rocket_damage", true ) != jkx::impulseMode_t::DIRECT ||
 		 jkx::ImpulseMode( jkx::GAME_JK3, "concussion_damage", false ) != jkx::impulseMode_t::EXTRA ||
+		 jkx::ImpulseMode( jkx::GAME_JK3, "damage_vehicle_impact", false ) != jkx::impulseMode_t::EXTRA ||
+		 jkx::ImpulseMode( jkx::GAME_JK2, "damage_vehicle_impact", false ) != jkx::impulseMode_t::NONE ||
 		 jkx::ImpulseMode( jkx::GAME_JK3, "concussion_alt_damage", false ) != jkx::impulseMode_t::NONE ||
 		 jkx::ImpulseMode( jkx::GAME_JK3, "noghri_gas_damage", true ) != jkx::impulseMode_t::NONE ) {
 		return 202;

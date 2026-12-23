@@ -62,7 +62,11 @@ public:
 							// don't use delta movement
 	void					UseVelocityMove( bool force );
 							// get entity blocking the move
-	idEntity *				GetSlideMoveEntity( void ) const;
+	idEntity *GetSlideMoveEntity( void ) const;
+
+	bool IsGroundProbe( ) const {
+		return checkingGround;
+	}
 							// enable/disable activation by impact
 	void					EnableImpact( void );
 	void					DisableImpact( void );
@@ -111,6 +115,7 @@ private:
 	idVec3					delta;				// delta for next move
 
 	bool					forceDeltaMove;
+	bool					checkingGround = false;
 	bool					fly;
 	bool					useVelocityMove;
 	bool					noImpact;			// if true do not activate when another object collides
