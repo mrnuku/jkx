@@ -24,6 +24,12 @@ void jkxMount::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 	if ( gameLocal.isClient ) {
 		return;
 	}
+	// Both arena DEMP2 attacks pass the same damage type. Shock precedes
+	// CheckArmor so the initiating hit already bypasses the vehicle shield.
+	// The pulse uses its owner as inflictor, the direct hit uses the missile.
+	if ( gameLocal.isMultiplayer && fl.takedamage && !idStr::Icmp( damageDefName, "demp2_damage" ) ) {
+		DempShockJK3MP( inflictor == attacker );
+	}
 	const int before = health;
 	const int shields = spawnArgs.GetInt( "vehShields" );
 	rvVehicleAnimated::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );

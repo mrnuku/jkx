@@ -12,6 +12,7 @@ public:
 	bool ConfiguredWalker( ) const;
 	void LimitWalkerView( idPlayer &pilot ) const;
 	void PredictMountJK3MP( );
+	void ThinkMatchPaused( int deltaMsec ) override;
 	bool OwnsSeatMP( const idActor &driver ) const;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
@@ -56,6 +57,9 @@ private:
 	bool selectingDeathDelay = false;
 	int ApplyHullDamage( int damage, const idDict &damageDef, idEntity *inflictor ) override;
 	void RechargeShields( );
+	void DempShockJK3MP( bool pulse );
+	void DempImpactJK3MP( );
+	void SetDempDeadlineJK3MP( const char *phase, int before, int until );
 	void DamageSurfaceJK3MP( const char *surface, int take );
 	void DamageRegionJK3MP( int index, int take, bool force, bool collision );
 	void StartDeathDelay( int delayOverride, idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir,

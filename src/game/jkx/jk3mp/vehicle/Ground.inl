@@ -49,6 +49,7 @@ void jkxMount::ProcessGroundJK3MP( const rvVehiclePosition &seat ) {
 	const int	forward		 = occupied ? seat.mInputCmd.forwardmove : 0;
 	const int	buttons		 = occupied ? seat.mInputCmd.buttons : 0;
 	const int	now			 = gameLocal.time;
+	const bool	shocked		 = !animal && jkx::GroundShockJK3MP( now, spawnArgs.GetInt( "electrifyTime" ) );
 	const float seconds		 = MS2SEC( gameLocal.GetMSec( ) );
 	const float modifier	 = seconds * 60.0f;
 	const float maximum		 = spawnArgs.GetFloat( "veh_speedMax" );
@@ -68,6 +69,11 @@ void jkxMount::ProcessGroundJK3MP( const rvVehiclePosition &seat ) {
 		viewAngles.yaw = idMath::AngleNormalize180( viewAngles.yaw +
 													jkx::GroundYawStepJK3MP( arc, speed, maximum, limit, modifier ) );
 	}
+	// SpeederNPC perturbs the heading after steering using the previous
+	// speed, including when a moving speeder has just lost its pilot.
+	if ( shocked ) {
+		viewAngles.yaw += jkx::SpeederShockYawJK3MP( speed, modifier, shocked, idMath::Sin( now / 1000.0f ) );
+	}
 	viewAxis = viewAngles.ToMat3( );
 
 	const float turbo	= spawnArgs.GetFloat( "veh_turboSpeed" );
@@ -78,7 +84,7 @@ void jkxMount::ProcessGroundJK3MP( const rvVehiclePosition &seat ) {
 															  pilot.spawnArgs.GetBool( "saber_active", "1" ) );
 	}
 	if ( jkx::GroundBoostJK3MP( now, turboTime, spawnArgs.GetInt( "veh_turboRecharge" ), turbo,
-								( buttons & BUTTON_ZOOM ) != 0, allowed ) ) {
+								( buttons & BUTTON_ZOOM ) != 0, allowed, shocked ) ) {
 		turboTime = now + spawnArgs.GetInt( "veh_turboDuration" );
 		speed	  = turbo;
 		if ( gameLocal.isServer && !animal && spawnArgs.FindKey( "fx_turboStart" ) ) {
@@ -115,6 +121,8 @@ void jkxMount::ProcessGroundJK3MP( const rvVehiclePosition &seat ) {
 			jkx::VehicleSpeedJK3( speed, forward, acceleration, spawnArgs.GetFloat( "veh_decelIdle" ) * modifier,
 								  spawnArgs.GetFloat( "veh_speedIdle" ), spawnArgs.GetFloat( "veh_speedMin" ), limit );
 	}
+	// Apply the ion slowdown after both forward and reverse limits.
+	speed			  = jkx::SpeederSpeedJK3MP( speed, modifier, shocked );
 	const idVec3 wish = idAngles( 0, viewAngles.yaw, 0 ).ToForward( ) * speed;
 	if ( hover ) {
 		MoveSpeeder( flying, lift, wish );

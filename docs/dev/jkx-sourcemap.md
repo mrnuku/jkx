@@ -103,19 +103,19 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Network | 100.0% · 100.0% · 0.0% | 100.0% · 94.7% · 0.0% | 100.0% · 100.0% · 0.0% | 99.1% · 88.5% · 0.0% |
 | Modes | 60.0% · 0.0% · N/A | 100.0% · 9.5% · 0.0% | 60.0% · 0.0% · N/A | 100.0% · 15.4% · 0.0% |
 | Bots | N/A · N/A · N/A | 99.7% · 27.5% · 0.0% | N/A · N/A · N/A | 99.7% · 18.6% · 0.0% |
-| Vehicle | 100.0% · 80.0% · 0.0% | N/A · 0.0% · N/A | 97.9% · 50.0% · 0.0% | 98.7% · 36.7% · 0.0% |
-| All | 99.4% · 74.1% · 0.0% | 97.1% · 58.0% · 0.0% | 99.4% · 70.5% · 0.0% | 98.8% · 49.6% · 0.0% |
+| Vehicle | 100.0% · 80.0% · 0.0% | N/A · 0.0% · N/A | 97.9% · 50.0% · 0.0% | 98.7% · 43.3% · 0.0% |
+| All | 99.4% · 74.1% · 0.0% | 97.1% · 58.0% · 0.0% | 99.4% · 70.5% · 0.0% | 98.8% · 49.7% · 0.0% |
 
 ## JKX reverse discovery
 
-Of 7,052 indexed functions under `src/game/jkx/`, 3,752 have an owner or block link. Reverse triage covers 1,631 functions, including 1,223 without those links. 2,077 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 7,062 indexed functions under `src/game/jkx/`, 3,761 have an owner or block link. Reverse triage covers 1,631 functions, including 1,223 without those links. 2,078 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 1835 | 569 | 341 | 93 | 0 | 195 | 0 |
 | JK2MP | 1202 | 251 | 118 | 13 | 0 | 78 | 0 |
 | JK3SP | 2327 | 754 | 357 | 91 | 0 | 229 | 0 |
-| JK3MP | 2030 | 300 | 126 | 19 | 0 | 96 | 0 |
+| JK3MP | 2039 | 300 | 126 | 19 | 0 | 96 | 0 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
@@ -182,7 +182,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [Network](jkx-network-source-inventory.md) | 23 | 34 · 3/67 · 1/1 | 28 · 12/71 · 18/19 | 35 · 4/80 · 1/1 | 28 · 15/112 · 23/27 |
 | [Modes](jkx-modes-source-inventory.md) | 60 | 5 · 2/5 · 0/2 | 6 · 8/41 · 4/43 | 5 · 2/5 · 0/2 | 6 · 10/40 · 9/64 |
 | [Bots](jkx-bots-source-inventory.md) | 39 | 0 · N/A · — | 181 · 80/904 · 11/40 | 0 · N/A · — | 175 · 55/915 · 8/43 |
-| [Vehicle](jkx-vehicle-source-inventory.md) | 37 | 10 · 1/10 · 6/7 | 0 · N/A · 0/1 | 21 · 9/95 · 23/40 | 3 · 20/78 · 12/36 |
+| [Vehicle](jkx-vehicle-source-inventory.md) | 37 | 10 · 1/10 · 6/7 | 0 · N/A · 0/1 | 21 · 9/95 · 23/40 | 3 · 20/78 · 16/36 |
 
 Vehicles, customization and loadouts require explicit scope review before approval.
 
@@ -214,7 +214,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | JK2SP | 933 | 689 | 181 | 40 | 1 | 22 | 0 | 98.5 | 0 | 0 | 0 |
 | JK2MP | 643 | 370.83 | 182.5 | 77 | 2 | 10.67 | 0 | 87.83 | 0 | 0 | 0 |
 | JK3SP | 1166 | 817.78 | 263.22 | 51 | 2 | 32 | 0 | 108.43 | 0 | 0 | 0 |
-| JK3MP | 1180 | 579.67 | 358.33 | 206.33 | 8 | 27.67 | 0 | 87.17 | 0 | 0 | 0 |
+| JK3MP | 1180 | 583.67 | 354.33 | 206.33 | 8 | 27.67 | 0 | 87.17 | 0 | 0 | 0 |
 
 ## Outcast SP outcome audit
 
@@ -303,8 +303,8 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Network | 23 | 3 | 0 | 0 | 0 | 0 | 1 | 0 |
 | Modes | 10 | 34 | 21 | 0 | 0 | 0 | 5 | 0 |
 | Bots | 8 | 25 | 10 | 0 | 0 | 0 | 4 | 0 |
-| Vehicle | 11 | 15 | 0 | 4 | 0 | 0 | 2 | 0 |
-| Total | 590 | 358 | 207 | 7 | 28 | 0 | 61 | 0 |
+| Vehicle | 13 | 13 | 0 | 4 | 0 | 0 | 2 | 0 |
+| Total | 592 | 356 | 207 | 7 | 28 | 0 | 61 | 0 |
 
 ## Decision ownership
 
@@ -368,8 +368,8 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Network | 0 | 14 | 129 | 0 | 0 | 0 | 0 | 0 | 52 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 53 | 0 | 0 | 0 | 3 | 0 | 65 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 77 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
-| Vehicle | 0 | 39 | 0 | 0 | 139 | 0 | 0 | 42 | 101 | 0 | 0 | 0 |
-| Total | 1412 | 2203 | 1389 | 10 | 467 | 209 | 81 | 1025 | 1144 | 836 | 11 | 0 |
+| Vehicle | 0 | 39 | 0 | 0 | 139 | 0 | 0 | 42 | 114 | 0 | 0 | 0 |
+| Total | 1412 | 2203 | 1389 | 10 | 467 | 209 | 81 | 1025 | 1157 | 836 | 11 | 0 |
 
 ### Sharing by variant
 
@@ -380,7 +380,7 @@ Each active target counts once per participating variant. The same-mode column c
 | JK2SP | 4,655 | 4,401 | 45 | 209 |
 | JK2MP | 2,913 | 2,816 | 16 | 81 |
 | JK3SP | 5,908 | 4,401 | 482 | 1,025 |
-| JK3MP | 5,242 | 2,816 | 1,282 | 1,144 |
+| JK3MP | 5,255 | 2,816 | 1,282 | 1,157 |
 
 ### Candidate overlap
 
@@ -398,11 +398,11 @@ Of 1,040 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 | SP | 1504 | 0 |
 | MP | 1040 | 0 |
 | JK2 | 3 | 0 |
-| JK3 | 159 | 0 |
+| JK3 | 156 | 0 |
 | JK2SP | 110 | 0 |
 | JK2MP | 18 | 0 |
-| JK3SP | 503 | 0 |
-| JK3MP | 598 | 0 |
+| JK3SP | 506 | 0 |
+| JK3MP | 614 | 0 |
 | Other | 351 | 0 |
 
 
@@ -412,7 +412,7 @@ Of 1,040 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 10,472 indexed symbols · 119,955 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-5603 unchanged | 3184 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+5606 unchanged | 3194 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
