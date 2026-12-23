@@ -1,6 +1,6 @@
 #include "../../Game_local.h"
 #include "WeaponPresentation.h"
-#include "Bryar.h"
+#include "WeaponMedia.h"
 
 static idCVar g_weaponBloom( "g_weaponBloom", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 							 "use HDR emission for lightsabers and blaster bolts when bloom is active" );
@@ -111,21 +111,16 @@ void jkxWeaponPresentation::PresentChargeLight( idActor &actor, const idVec3 &mu
 
 void jkxWeaponPresentation::PresentCharge( idActor &actor, jkx::weapon_t weapon, const idDict &definition,
 										   const idVec3 &origin, const renderView_t *view, int viewID, int start ) {
-	const char *materialName   = "jkx/charge/bryar";
+	const char *materialName   = jkx::ChargeMaterial( weapon );
 	int			fullChargeTime = 1000;
 	idVec3		fallbackColor( 0.85f, 0.65f, 0.10f );
 	if ( weapon == jkx::weapon_t::WP_DEMP2 ) {
-		materialName = "jkx/charge/demp2";
 		fallbackColor.Set( 0.60f, 0.60f, 1.0f );
 	} else if ( weapon == jkx::weapon_t::WP_BOWCASTER ) {
-		materialName   = "jkx/charge/bowcaster";
 		fullChargeTime = 800;
 		fallbackColor.Set( 0.10f, 0.80f, 0.10f );
-	} else if ( !jkx::BryarPistol( weapon ) ) {
-		ClearChargePresentation( );
-		return;
 	}
-	if ( start < 0 || actor.health <= 0 || actor.IsHidden( ) || g_perfTest_weaponNoFX.GetBool( ) ) {
+	if ( !materialName || start < 0 || actor.health <= 0 || actor.IsHidden( ) || g_perfTest_weaponNoFX.GetBool( ) ) {
 		ClearChargePresentation( );
 		return;
 	}
@@ -135,7 +130,7 @@ void jkxWeaponPresentation::PresentCharge( idActor &actor, jkx::weapon_t weapon,
 	}
 	PresentChargeLight( actor, origin, viewID, start, fullChargeTime, fallbackColor );
 	const float progress = idMath::ClampFloat( 0.0f, 1.0f, MS2SEC( gameLocal.time - start ) );
-	float size = ( 1.5f + 6.0f * progress ) * ( idStr::Icmp( materialName, "jkx/charge/demp2" ) == 0 ? 1.75f : 1.0f );
+	float		   size		= ( 1.5f + 6.0f * progress ) * ( weapon == jkx::weapon_t::WP_DEMP2 ? 1.75f : 1.0f );
 	renderEntity_t sprite = { };
 	sprite.entityNum	  = actor.entityNumber;
 	sprite.origin		  = origin;

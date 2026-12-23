@@ -15,14 +15,18 @@ bool jkxNPC::PoseHiltJK3MP( int slot, const idDict &def ) {
 	if ( !*model ) {
 		return false;
 	}
+	// Release the render handle and all blade trails before replacing the
+	// animator whose joints they reference.
+	if ( arenaHilts[ slot ].get( ) && arenaHilts[ slot ]->pose.ModelDef( ) &&
+		 idStr::Icmp( arenaHilts[ slot ]->pose.ModelDef( )->GetName( ), model ) ) {
+		arenaHilts[ slot ].reset( );
+	}
 	if ( !arenaHilts[ slot ].get( ) ) {
 		arenaHilts[ slot ].reset( new arenaHilt_t );
 	}
 	arenaHilt_t &hilt = *arenaHilts[ slot ];
-	if ( !hilt.pose.ModelDef( ) || idStr::Icmp( hilt.pose.ModelDef( )->GetName( ), model ) ) {
-		if ( !hilt.pose.SetModel( model ) ) {
-			return false;
-		}
+	if ( !hilt.pose.ModelDef( ) && !hilt.pose.SetModel( model ) ) {
+		return false;
 	}
 	// G_SaberModelSetup and CG_InitG2SaberData use the matching wrist
 	// instead of the hand. The same attachment guides the return.
@@ -71,10 +75,12 @@ bool jkxNPC::ArenaBladeJK3MP( int index, idVec3 &base, idVec3 &tip ) {
 
 void jkxNPC::PresentHiltsJK3MP( ) {
 	idPlayer *viewer = gameLocal.GetLocalPlayer( );
-	if ( !viewer || !spawnArgs.FindKey( "saber" ) ) {
+	if ( !viewer && !IsNetworkReplica( ) ) {
+		// Dedicated server poses are still needed by the authoritative sweep.
 		return;
 	}
-	const bool visible = !aifl.dead && !IsHidden( ) && viewer->GetInstance( ) == GetInstance( );
+	const bool visible = jkx::ShowHiltsJK3MP( viewer && viewer->GetInstance( ) == GetInstance( ), fl.networkStale,
+											  aifl.dead, IsHidden( ), *spawnArgs.GetString( "saber" ) != 0 );
 	for ( int slot = 0; slot < 2; ++slot ) {
 		const idDict *def = visible && ( slot || !jediRetrieveAfter ) ? ArenaHiltDefinition( spawnArgs, slot ) : NULL;
 		if ( !def || !PoseHiltJK3MP( slot, *def ) ) {
@@ -103,11 +109,11 @@ void jkxNPC::PresentHiltsJK3MP( ) {
 			gameRenderWorld->UpdateEntityDef( hilt.handle, &model );
 		}
 		const int count = idMath::ClampInt( 1, 8, def->GetInt( "numBlades", "1" ) );
-		for ( int blade = 0; blade < count; ++blade ) {
+		for ( int blade = 0; blade < 8; ++blade ) {
 			const int index = slot * 8 + blade;
 			idVec3	  base;
 			idVec3	  tip;
-			if ( !spawnArgs.GetBool( "saber_active" ) ||
+			if ( blade >= count || !spawnArgs.GetBool( "saber_active" ) ||
 				 !jkx::NPCHeldBladeJK3MP( index, spawnArgs.GetInt( "saberHolstered" ), false,
 										  *spawnArgs.GetString( "saber2" ) != 0 ) ||
 				 !ArenaBladePoseJK3MP( hilt.pose, hilt.origin, hilt.axis, def, blade + 1, base, tip ) ) {

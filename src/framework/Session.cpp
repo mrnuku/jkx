@@ -2680,6 +2680,75 @@ static void Session_RestoreLoadingBackground( void ) {
 	common->DPrintf( "Expanded loading background '%s' restored after a video restart\n", background.imageName.c_str() );
 }
 
+static bool Session_PublishLoadingBackground( const idStr &resolvedCenterPath, idStr &imageName, idList<byte> &pixels,
+											  int outputWidth, int outputHeight ) {
+	sessionLoadingBackground_t &background = sessionLoadingBackground;
+	const idStr					name	   = va( SESSION_LOADING_BACKGROUND_IMAGE "_%dx%d", outputWidth, outputHeight );
+	if ( background.imageName.Icmp( name ) != 0 ) {
+		Session_ReleaseLoadingBackground( true );
+	}
+	background.imageName = name;
+	background.pixels.Swap( pixels );
+	background.width  = outputWidth;
+	background.height = outputHeight;
+
+	bool uploaded = Session_UploadLoadingBackground( );
+	if ( !uploaded ) {
+		common->Warning( "Could not upload expanded loading background '%s'; using the source levelshot",
+						 name.c_str( ) );
+	} else {
+		const idMaterial *material = declManager->FindMaterial( name.c_str( ) );
+		if ( material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) ) {
+			common->DPrintf( "Expanded loading background '%s' has no usable material; using the source levelshot\n",
+							 name.c_str( ) );
+			uploaded = false;
+		}
+	}
+	if ( !uploaded ) {
+		Session_ReleaseLoadingBackground( true );
+		return false;
+	}
+	common->DPrintf( "Expanded loading background '%s' composed in memory from '%s'\n", name.c_str( ),
+					 resolvedCenterPath.c_str( ) );
+	imageName = name;
+	return true;
+}
+
+// The same quicksave slot can contain a different picture every time.
+// Decode the recovered preview and replace the held upload, bypassing
+// material caching by filename. Invalid images leave the levelshot intact.
+static bool Session_PrepareSavePreview( idStr path, idStr &imageName ) {
+#ifdef ID_DEDICATED
+	return false;
+#else
+	if ( path.IsEmpty( ) || !renderSystem || !renderSystem->IsOpenGLRunning( ) ) {
+		return false;
+	}
+	if ( !Session_RelativeSaveFileExists( path ) ) {
+		path.SetFileExtension( ".tga" );
+	}
+	if ( !Session_RelativeSaveFileExists( path ) || !Session_ValidateStagedSavePreview( path ) ) {
+		return false;
+	}
+	byte *pic	 = NULL;
+	int	  width	 = 0;
+	int	  height = 0;
+	if ( !Session_LoadResolvedImageRGBA( path, pic, width, height ) ) {
+		return false;
+	}
+	const int limit = renderSystem->GetGLConfig( ).maxTextureSize;
+	if ( ( limit > 0 && ( width > limit || height > limit ) ) || width > idMath::INT_MAX / 4 / height ) {
+		R_StaticFree( pic );
+		return false;
+	}
+	idList<byte> pixels;
+	pixels.SetNum( width * height * 4 );
+	memcpy( pixels.Ptr( ), pic, pixels.Num( ) );
+	R_StaticFree( pic );
+	return Session_PublishLoadingBackground( path, imageName, pixels, width, height );
+#endif
+}
+
 static bool Session_PrepareExpandedLoadingBackground( const idStr &backgroundPath, idStr &imageName ) {
 	float windowAspect = 0.0f;
 	bool expandHorizontally = false;
@@ -2894,34 +2963,7 @@ static bool Session_PrepareExpandedLoadingBackground( const idStr &backgroundPat
 		return false;
 	}
 
-	sessionLoadingBackground_t &background = sessionLoadingBackground;
-	const idStr name = va( SESSION_LOADING_BACKGROUND_IMAGE "_%dx%d", outputWidth, outputHeight );
-	if ( background.imageName.Icmp( name ) != 0 ) {
-		Session_ReleaseLoadingBackground( true );
-	}
-	background.imageName = name;
-	background.pixels.Swap( pixels );
-	background.width = outputWidth;
-	background.height = outputHeight;
-
-	bool uploaded = Session_UploadLoadingBackground();
-	if ( !uploaded ) {
-		common->Warning( "Could not upload expanded loading background '%s'; using the source levelshot", name.c_str() );
-	} else {
-		const idMaterial *material = declManager->FindMaterial( name.c_str() );
-		if ( material == NULL || material->TestMaterialFlag( MF_DEFAULTED ) ) {
-			common->DPrintf( "Expanded loading background '%s' has no usable material; using the source levelshot\n",
-				name.c_str() );
-			uploaded = false;
-		}
-	}
-	if ( !uploaded ) {
-		Session_ReleaseLoadingBackground( true );
-		return false;
-	}
-	common->DPrintf( "Expanded loading background '%s' composed in memory from '%s'\n", name.c_str(), resolvedCenterPath.c_str() );
-	imageName = name;
-	return true;
+	return Session_PublishLoadingBackground( resolvedCenterPath, imageName, pixels, outputWidth, outputHeight );
 }
 
 void idSessionLocal::SetMainMenuBackgroundMontageGuiVars( void ) {
@@ -7845,6 +7887,29 @@ void idSessionLocal::PublishRetainedLoadingServer( const idDict &serverInfo ) {
 	ClearRetainedLoadingRoster();
 }
 
+// The outgoing game's identity is still available before InitGame clears
+// the connection. Pure servers already display a cancellable wait box.
+bool idSessionLocal::NotifyArenaMapChange( bool inGame, bool deferred, int current, int incoming, bool pureWait ) {
+	if ( !mapSpawned || IsDedicatedServer( ) ) {
+		return false;
+	}
+	idDict		  mapDecl;
+	const idDict &info = mapSpawnData.serverInfo;
+	if ( !Session_GetMapDeclDict( info.GetString( "si_map" ), info.GetString( "si_entityFilter" ), mapDecl ) ||
+		 !Session_ArenaMapChange( mapDecl.GetString( "title" ), inGame, deferred, current, incoming ) ) {
+		return false;
+	}
+	if ( !pureWait && !insideUpdateScreen && !insideExecuteMapChange && guiMsg && guiActive != guiMsg ) {
+		MessageBox( MSG_INFO, common->GetLanguageDict( )->GetString( "#str_104318" ),
+					common->GetLanguageDict( )->GetString( "#str_104317" ) );
+		if ( guiActive == guiMsg ) {
+			UpdateScreen( true );
+			StopBox( );
+		}
+	}
+	return true;
+}
+
 /*
 ===============
 idSessionLocal::LoadLoadingGui
@@ -7919,7 +7984,10 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 	}
 
 	idStr expandedLoadingBackground;
-	if ( Session_PrepareExpandedLoadingBackground( loadingBackground, expandedLoadingBackground ) ) {
+	const bool usePreview = mapDef && Session_UseSavePreview( mapDef->GetString( "jkx_campaign_title" ),
+															  isMultiplayerLoad, loadingSaveGame && savegameFile );
+	if ( ( usePreview && Session_PrepareSavePreview( loadingPreviewPath, expandedLoadingBackground ) ) ||
+		 Session_PrepareExpandedLoadingBackground( loadingBackground, expandedLoadingBackground ) ) {
 		loadingBackground = expandedLoadingBackground;
 		loadingBackgroundCanvasFill = true;
 	} else {
@@ -10646,6 +10714,7 @@ bool idSessionLocal::LoadGame( const char *saveName ) {
 	openq4::NativeInputBeforeSessionChange();
 	loadingSaveGame = true;
 	savegameFile = loadGameFile;
+	loadingPreviewPath = previewPath;
 	loadGameFile = NULL;
 
 	common->DPrintf( "loading a v%d savegame\n", savegameVersion );

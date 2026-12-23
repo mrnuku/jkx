@@ -1058,7 +1058,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	}
 	// Raven ClientSpawn increments the spawn count so a client can distinguish a new
 	// life in the same slot. Keep that identity across the reset of command state.
-	jkxSeveredLimb::Reattach( *this );
+	RestoreClientModelMP( *this );
 	const int nextLife		  = predicted.life + 1;
 	painEvent				  = { };
 	damageFeedback			  = { };
@@ -2361,7 +2361,10 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		trickFade.time		   = 0;
 		wasHidden			   = false;
 		forceButtonNeedRelease = false;
-		jkxSeveredLimb::Reattach( *this );
+		RestoreClientModelMP( *this );
+		if ( !IsLocalClient( ) && weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+			static_cast<jkxWeaponSaber *>( weapon )->ClearRemotePresentation( );
+		}
 		renderEntity.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
 		painEvent = { };
 	} else if ( compareSounds && previousHealth - health > 3 ) {

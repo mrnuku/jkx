@@ -178,6 +178,13 @@ def main():
         raise ValueError("Missing voice profile")
     shaders = generated(sounds).read_text(encoding="ascii")
     files = {models, output, voices, sounds}
+    pickups = Path(f"jkx/sound/{title}mp_pickups.sndshd")
+    cues = generated(pickups).read_text(encoding="ascii")
+    samples = re.findall(rf'^"{title}mp/pickup/(\w+/\w+)"\n\{{\n(sound/{title}/mpitem/\1\.wav)\n\}}$', cues, re.M)
+    if len(set(samples)) != (8 if academy else 7) or len(samples) != len(set(samples)):
+        raise ValueError(f"Invalid {game_name} pickup sounds")
+    files.add(pickups)
+    files.update(Path("jkx") / wave for _, wave in samples)
     disconnect = Path(f"jkx/materials/{title}/disconnect.mtr")
     material = generated(disconnect).read_text(encoding="ascii")
     images = re.findall(r"^map (\S+)$", material, re.M)

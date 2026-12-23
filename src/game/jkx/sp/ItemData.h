@@ -1,6 +1,8 @@
 #pragma once
 
 #include "WeaponData.h"
+#include "../weapon/ArsenalPickupPolicy.h"
+#include "../weapon/WeaponMedia.h"
 
 namespace jkx {
 // The native importer preserves the first g_items.h ordinal for each key.
@@ -44,6 +46,12 @@ inline void BindItemSP( idItem &item ) {
 	const gameVariant_t variant = GameVariant( item.GetGameTitle( ), gameLocal.isMultiplayer );
 	if ( variant != gameVariant_t::JK2SP && variant != gameVariant_t::JK3SP ) {
 		return;
+	}
+	const arsenalPickupPolicy_t *policy = ArsenalPickupPolicy( args.GetInt( "arsenal_slot", "-1" ) );
+	const char					*weapon = policy ? policy->weapon : args.GetString( "inv_weapon" );
+	if ( *weapon && PickupWeaponMediaSP( jkxWeaponFire::FromDefinition( weapon ), args.GetBool( "arsenal_ammo_only" ),
+										 variant == gameVariant_t::JK3SP ) ) {
+		rvWeapon::CacheWeapon( weapon );
 	}
 	const char *source = args.GetString( "source_classname", args.GetString( "source_class" ) );
 	if ( !*source && args.GetBool( "inv_bacta" ) ) {

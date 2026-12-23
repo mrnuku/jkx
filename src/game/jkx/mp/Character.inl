@@ -199,6 +199,19 @@ void jkxMultiplayerPlayer::ScoreboardFrame( bool visible ) {
 	}
 }
 
+static void RestoreClientModelMP( jkxMultiplayerPlayer &player ) {
+	jkxSeveredLimb::Reattach( player );
+	if ( player.GetGameTitle( ) == jkx::GAME_JK3 ) {
+		// Academy rcg/ircg restores the original body and weapon after copying
+		// the corpse. Our player owns both the body and head decal surfaces.
+		jkxSaberMoveController::InvalidateHeldPose( player );
+		const int handle = player.GetModelDefHandle( );
+		if ( gameRenderWorld && handle >= 0 ) {
+			gameRenderWorld->RemoveDecals( handle );
+		}
+	}
+}
+
 void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 	// Re-resolve the current userinfo at the safe point. A newer choice replaces
 	// the previous one, and reconnects never inherit a slot-indexed request.
@@ -308,11 +321,15 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 		}
 	}
 	const idDict *voice = !skinName.IsEmpty( ) && !parts ? NULL : gameLocal.FindEntityDefDict( voiceName, false );
-	idVec3		  currentTint;
-	GetColor( currentTint );
+	// Compare the saved appearance. Cloak and powerups can override the
+	// current render skin without changing the player's selection.
+	const bool manageSkin = academy && ( !rosterBot || forced || wasForced );
+	const bool sameSkin =
+		!manageSkin || ( !idStr::Icmp( spawnArgs.GetString( "skin" ), parts ? parts->GetName( ) : "" ) &&
+						 spawnArgs.GetVector( "char_color", "255 255 255" ).Compare( tint * 255.0f, 0.001f ) );
 	if ( !idStr::Icmp( current->GetName( ), name ) && voice &&
 		 !idStr::Icmp( voice->GetString( "snd_death" ), spawnArgs.GetString( "snd_death" ) ) &&
-		 ( !parts || ( GetSkin( ) == parts && currentTint == tint ) ) ) {
+		 !idStr::Icmp( voice->GetString( "snd_gasp" ), spawnArgs.GetString( "snd_gasp" ) ) && sameSkin ) {
 		modelTeam = team;
 		return;
 	}
@@ -340,6 +357,8 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 			GetAnimator( )->CaptureModelPose( pose );
 		}
 		jkxSaberMoveController::InvalidateHeldPose( *this );
+		// Restore the old mesh's surface mask while its identity still matches.
+		jkxSeveredLimb::Reattach( *this );
 		spawnArgs.Set( "model", name );
 		SetModel( name );
 		if ( preserve ) {
@@ -359,11 +378,15 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 		}
 	}
 	modelTeam = team;
-	if ( academy && ( !rosterBot || forced || wasForced ) ) {
+	if ( manageSkin ) {
 		// Init and power-up expiry restore idPlayer's saved base skin each frame.
 		spawnArgs.Set( "skin", parts ? parts->GetName( ) : "" );
 		spawnArgs.SetVector( "char_color", tint * 255.0f );
 		ApplyCharacterSkin( );
+	}
+	// Academy's optional gasp belongs to the voice, not the player slot.
+	if ( academy && !voice->FindKey( "snd_gasp" ) ) {
+		spawnArgs.Delete( "snd_gasp" );
 	}
 	const idKeyValue *cue = NULL;
 	while ( ( cue = voice->MatchPrefix( "snd_", cue ) ) != NULL ) {
@@ -371,6 +394,7 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 	}
 	if ( d_predictionLog.GetBool( ) ) {
 		if ( parts ) {
+			idVec3 currentTint;
 			GetColor( currentTint );
 			gameLocal.Printf( "JKX_PLAYER_PARTS slot=%d skin=%s tint=%s\n", entityNumber, GetSkin( )->GetName( ),
 							  ( currentTint * 255.0f ).ToString( 0 ) );

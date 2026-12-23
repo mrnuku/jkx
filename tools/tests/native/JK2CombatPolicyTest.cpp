@@ -5683,6 +5683,24 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 
 #include "src/game/jkx/mp/Pickup.h"
 #include "ArenaItemsTest.inl"
+#include "H1MediaTest.inl"
+#include "H1ModelTest.inl"
+
+static constexpr bool CheckPickupSounds( bool academy ) {
+	for ( const jkx::arenaItemDef_t &item : jkx::arenaItems ) {
+		const bool audible = item.index[ academy ] && item.type != jkx::arenaItemType_t::TEAM;
+		if ( ( jkx::ArenaPickupCue( item, academy ) != nullptr ) != audible ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static_assert( CheckPickupSounds( false ) && CheckPickupSounds( true ) );
+static_assert( jkx::ArenaPickupCue( *jkx::FindItemByTagMP( jkx::arenaItemType_t::AMMO, 7, false ), false )[ 0 ] ==
+			   'w' );
+static_assert( jkx::ArenaPickupCue( *jkx::FindItemByTagMP( jkx::arenaItemType_t::HOLDABLE, 10, true ), true )[ 0 ] ==
+			   'i' );
 #include "CampaignWeaponTriggerTest.inl"
 #include "TriggerTest.inl"
 #include "WeaponReplacementTest.inl"

@@ -76,6 +76,31 @@ inline constexpr arenaItemDef_t arenaItems[] = {
 	{ "item_bluecube", arenaItemType_t::TEAM, 0, { 41, 50 }, { 0, 0 }, { -1, -1 } },
 };
 
+// CG_RegisterItemSounds follows the bg_itemlist pickup cue, including
+// the weapon sound on explosive ammunition and the Academy E-Web exception.
+constexpr const char *ArenaPickupCue( const arenaItemDef_t &item, bool academy ) {
+	if ( !item.index[ academy ] ) {
+		return nullptr;
+	}
+	const int tag = item.tag[ academy ];
+	switch ( item.type ) {
+		case arenaItemType_t::ARMOR:
+			return "player/pickupshield";
+		case arenaItemType_t::HEALTH:
+			return "player/pickuphealth";
+		case arenaItemType_t::POWERUP:
+			return tag == 14 ? "player/boon" : tag == 15 ? "player/ysalimari" : "player/enlightenment";
+		case arenaItemType_t::AMMO:
+			return tag >= 7 && tag <= 9 ? "weapons/w_pkup" : "player/pickupenergy";
+		case arenaItemType_t::HOLDABLE:
+			return academy && tag == 10 ? "interface/shieldcon_empty" : "weapons/w_pkup";
+		case arenaItemType_t::WEAPON:
+			return "weapons/w_pkup";
+		default:
+			return nullptr;
+	}
+}
+
 constexpr const arenaItemDef_t *FindItemByTagMP( arenaItemType_t type, int tag, bool academy ) {
 	// Both cube placeholders have tag zero. Keep the first match.
 	for ( const arenaItemDef_t &item : arenaItems ) {
